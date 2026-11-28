@@ -104,7 +104,7 @@ def build_put_payload(live_wf: dict, cand_wf: dict, allow_conn_change: bool) -> 
         "connections": cand_wf["connections"],
         "settings": live_wf.get("settings", {}),
     }
-    if "staticData" in live_wf:
+    if live_wf.get("staticData") is not None:
         payload["staticData"] = live_wf["staticData"]
     return payload
 
@@ -151,7 +151,13 @@ def main() -> int:
         "name": live_wf.get("name"),
         "live_versionId": live_wf.get("versionId"),
         "live_active": live_wf.get("active"),
-        **pre_diff,
+        "live_node_count": pre_diff["live_node_count"],
+        "cand_node_count": pre_diff["cand_node_count"],
+        "added_nodes": pre_diff["added_nodes"],
+        "removed_nodes": pre_diff["removed_nodes"],
+        "js_changed_count": len(pre_diff["js_changed"]),
+        "js_changed_sample": pre_diff["js_changed"][:8],
+        "connections_equal": pre_diff["connections_equal"],
     }, indent=2))
 
     if args.dry_run and not args.push:
