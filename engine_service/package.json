@@ -1,0 +1,15 @@
+{
+  "name": "truth-debate-engine-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phase 0 standalone Node.js/TypeScript pure logic service & §27 parity harness for ORACLE_DEBATE_V1.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test test/*.test.ts",
+    "check:neutrality": "node test/rulings382_383_audit.ts"
+  }
+}
