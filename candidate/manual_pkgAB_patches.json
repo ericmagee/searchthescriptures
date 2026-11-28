@@ -1,0 +1,76 @@
+[
+  {
+    "id": "PKG-A-2A-2B-15.0",
+    "package": "Package A (2A + 2B)",
+    "part": "15.0",
+    "base_version": 337,
+    "base_md5": "aa78cb6c9c96aab1eba5ab8d73b7d97f",
+    "rationale": "Canonical home (\u00a715) for Shared Library selective byte-offset slicing (2A: /*MIDX*/ + /*LIDX*/) and 6-node Reread stub inventory (2B: 12 -> 18 three-copy nodes).",
+    "edits": [
+      {
+        "old": "  - THE SHARED LIBRARY (stub form 3): the Shared Library node holds the shared lines once (/*LIB*/) and, for each library node by name, its line list, own lines and source length (/*MAP*/). A library node's stub reads its entry by name, rebuilds its source, checks the length and runs it. A stub changes only when the nodes it reads change; every other library change is a change to the Shared Library node alone. Packing: gate/pack.cjs, form set by gate/STUBV.\n  - Library nodes include the 12 three-copy nodes Send Back Build, Send Back Record, Judge Enforcer Build, Judge Enforcer Record, each with its Alt and R2 Alt copy; each rebuilds its former code byte for byte. A change to any library node is made in the Shared Library sources and repacked.",
+        "new": "  - THE SHARED LIBRARY (stub form 3, selective indexed slicing): the Shared Library node holds the shared lines once (/*LIB*/), each library node's line list, own lines and source length (/*MAP*/), and after /*END*/ two byte-offset indexes: /*MIDX*/ (tab-delimited node MAP byte offsets) and /*LIDX*/ (fixed 12-character base36 start/end byte offsets per /*LIB*/ line). Each loader stub (95 main nodes across 134 sites; 16 child nodes in MqQHRl7mQQ0z8QdT across 16 sites) slices and parses only its own /*MAP*/ entry and deduplicated /*LIB*/ lines, checks the rebuilt byte length, and runs in an isolated new Function scope. Library Check, Library Sha (ASK 422a), and child Library Check (ASK 422a) still hash the parsed /*LIB*/ and /*MAP*/ (excluding __MAPEXTRA422). A stub changes only when the nodes it reads change; every other library change is a change to the Shared Library node alone. Packing and verification: tools/repack_lib.js writes /*MIDX*/ and /*LIDX*/, refreshes the header, and rebuilds stubs; tools/unpack_lib.js verifies V1-V5 and V1b byte offsets.\n  - Library nodes include the 18 three-copy nodes Send Back Build, Send Back Record, Judge Enforcer Build, Judge Enforcer Record, Reread Build, and Reread Record, each with its Alt and R2 Alt copy (with ASK 456 if(false){...} node-read declarations on line 1 of each stub); each rebuilds its source byte for byte. A change to any library node is made in the Shared Library sources and repacked."
+      }
+    ]
+  },
+  {
+    "id": "PKG-A-2B-09.6",
+    "package": "Package A (2B)",
+    "part": "09.6",
+    "base_version": 316,
+    "base_md5": "8f2883647c226c150cff0cef64abe370",
+    "rationale": "Keep child library reader count consistent with 2B stub consolidation (14 -> 16 readers, adding R2 Alt Reread Build and R2 Alt Reread Record).",
+    "edits": [
+      {
+        "old": "The child's 14 library readers (R2 Alternate Build, R2 Alternate Merge Seat, R2 Alt Judge Enforcer Build, R2 Alt Judge Enforcer Record, R2 Alt Send Back Build, R2 Alt Send Back Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alt Late Gate Build, R2 Alt Judge Enforcer Retry Build, R2 Alternate Payloads, R2 Alternate Cure Build, R2 Alternate Cure Normalize and R2 Alternate Merge) read the text from the output of \"Alternate Pass In\" (pass.lib).",
+        "new": "The child's 16 library readers (R2 Alternate Build, R2 Alternate Merge Seat, R2 Alt Judge Enforcer Build, R2 Alt Judge Enforcer Record, R2 Alt Send Back Build, R2 Alt Send Back Record, R2 Alt Reread Build, R2 Alt Reread Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alt Late Gate Build, R2 Alt Judge Enforcer Retry Build, R2 Alternate Payloads, R2 Alternate Cure Build, R2 Alternate Cure Normalize and R2 Alternate Merge) read the text from the output of \"Alternate Pass In\" (pass.lib); see section 15 for /*MIDX*///*LIDX*/ stub loading."
+      }
+    ]
+  },
+  {
+    "id": "PKG-A-2B-2C-AND-PKG-B-1B-09.3",
+    "package": "Package A (2B + 2C) + Package B (1B)",
+    "part": "09.3",
+    "base_version": 290,
+    "base_md5": "bbb2c170de7976a6d7161f44d01c2774",
+    "rationale": "Canonical home (\u00a79 Enforcers) for Second reading (E-REREAD) consolidation (2B), per-call POINTS AT ISSUE & first-reading reason hygiene (1B), and single-pass vp4Round parsing in Assume Check Build (2C).",
+    "edits": [
+      {
+        "old": "    - **Second reading (E-REREAD):** Send Back Record -> Reread Build -> Reread Needed? -> Reread Call deepseek -> Reread Record -> Gate Build (the same four nodes on the Alt and R2 Alt paths).\n      - Asked: each replaced line whose send-back reason opens \"(right:\" and whose answer is CHANGE. One DeepSeek call, with the first call's rules and ITEM block and the replaced line.",
+        "new": "    - **Second reading (E-REREAD):** Send Back Record -> Reread Build -> Reread Needed? -> Reread Call openrouter -> Reread Record -> Gate Build (the same pattern on the Alt and R2 Alt paths). All six Build and Record nodes are Shared Library form-3 stubs (sharing LIB lines for Reread Build and Reread Record, with ASK 456 if(false){...} declarations on line 1).\n      - Asked: each replaced line whose send-back reason opens \"(right:\" and whose answer is CHANGE. One enforcer call, with the first call's rules and ITEM block and the replaced line. Reread Build strips any \"THE JUDGES' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL...\" tail from call 0's rules header, harvests POINTS AT ISSUE entries across all Judge Enforcer Build calls keyed by item id, and attaches deduped entries only for the item ids present in each Reread call (keeping the ASK 516b \"[THE ROUNDS IN FULL: ...]\" line intact whether PS is empty or non-empty). HEAD directs reading the replaced line against the first reading's defect, and when x.reason is non-empty after trim, \"THE FIRST READING OF <id> (sent to the judge at the send-back): <reason>\" stands directly above \"THE REPLACED LINE of <id>\" (omitted when null or blank)."
+      },
+      {
+        "old": "    - Limits: option (b) (a judge's own ASSUMES clause as the source) is withdrawn; it would pass pkgBKC's two-word test by construction. A narrowed link whose round 2 quote is new (37281 D4) gains nothing, so its assumption is still not tested. For a round 1 premise in \"The defender wrote:\" form the first quote of 12 or more characters before ASSUMES is taken; a premise that quotes a verse first would key on the verse (not measured). The DeepSeek call and Assume Check Record are not replayed; whether E-ASSUME returns BOTH NOT STATED is a model output. Live and UNEXERCISED.",
+        "new": "    - Limits: option (b) (a judge's own ASSUMES clause as the source) is withdrawn; it would pass pkgBKC's two-word test by construction. A narrowed link whose round 2 quote is new (37281 D4) gains nothing, so its assumption is still not tested. For a round 1 premise in \"The defender wrote:\" form the first quote of 12 or more characters before ASSUMES is taken; a premise that quotes a verse first would key on the verse (not measured). Assume Check Build parses each round's UNSUPPORTED-L4 PREMISES list once through cached vp4Round(t) shared by vp4All and vp4List (leaving vp525R2 STEP: parsing untouched with identical outputs). The enforcer call and Assume Check Record are not replayed; whether E-ASSUME returns BOTH NOT STATED is a model output."
+      }
+    ]
+  },
+  {
+    "id": "PKG-B-1A-1C-09.1",
+    "package": "Package B (1A + 1C)",
+    "part": "09.1",
+    "base_version": 333,
+    "base_md5": "38c2ebc14b1127788728d1c60f388fdd",
+    "rationale": "Canonical home (\u00a79 Enforcers) for pkgES2 bidirectional two-sample E-ANS check (1C) and symmetric Commitment 8 Isaiah 28:10 fact test in RULE E-ANS with ESR_BASE=9292 (1A).",
+    "edits": [
+      {
+        "old": "  - Limits: see section 17. Resend Call copies retryOnFail with continueRegularOutput, so its own n8n retry does not fire either and the one resend is the only retry; a resend that aborts again costs up to 15 more minutes for nothing. Routing is simulated offline; a stored early reply that is an error fails that seat (as live). Only a live run shows the new nodes ran. The first-run check is in the grade plan (section 42).\n- WHAT DEEPSEEK IS GIVEN AND HOW ITS LINES ARE READ: each E-ANS and E-HOLD item carries THE ANSWER IN FULL, read from the answering round (the pressed verse's line and every line under it, including the MEANS-header form `**MEANS [CR3] P5.4: \"<press meaning>\"**`), and the rule says the answer is all of it.",
+        "new": "  - Limits: see section 17. Resend Call copies retryOnFail with continueRegularOutput, so its own n8n retry does not fire either and the one resend is the only retry; a resend that aborts again costs up to 15 more minutes for nothing. Routing is simulated offline; a stored early reply that is an error fails that seat (as live). Only a live run shows the new nodes ran.\n- BIDIRECTIONAL TWO-SAMPLE E-ANS CHECK (pkgES2; Judge Enforcer, Alt Judge Enforcer and R2 Alt Judge Enforcer; Retry Needed?[1] -> Resend Build -> Resend Needed? -> Resend Call openrouter -> Record):\n  - Dispatch (the three Judge Enforcer Resend Build nodes, with ASK 456 if(false){...} declarations): preserves existing pkgERC failed retry-half resends (ers_k), parses Sample 1 replies (including any executed Retry Call openrouter halves, with __eplSame and __sk seat-order support), collects every bidirectional E-ANS DISAGREE where (grade is MEETS and right is MISSES) or (grade is MISSES/FAILS and right is MEETS), strips any POINTS AT ISSUE tail from hdr0, groups by ITEM B<n> (CALL_CHARS=40000), preserves the ASK 516b rounds line, and emits ers_resend:true, ers_s2:true requests.\n  - Adjudication (Shared Library Judge Enforcer Record, Alt and R2 Alt): loads Sample 2 independently of Retry Call openrouter execution (filtering retry resends by ers_resend && !ers_s2 && ers_k !== undefined) and parses Sample 2 with __V2 (respecting __eplOK, __sk, and existing pkgETC/pkgEAW/pkgEAX holds). On Sample 2 confirmation (DISAGREE with the same right grade), keeps ENFORCER DISAGREE and appends \"[pkgES2 second sample confirmed DISAGREE (right: <grade>): ...]\". On Sample 2 disagreement, suppresses the push to \"ENFORCER HELD (pkgES2, RECORD-ONLY, not sent: second sample read ...)\" with cure_status null (0 send-backs, 0 drv_uncured). On Sample 2 error, timeout, finish_reason length, empty content or NO VERDICT, falls back safely to Sample 1 with \"[pkgES2 second sample unavailable: ...; sample 1 stands]\". Records es2 counts (calls, asked, confirmed, held, fallback, errors) in enf428.\n- WHAT THE ENFORCER IS GIVEN AND HOW ITS LINES ARE READ: each E-ANS and E-HOLD item carries THE ANSWER IN FULL, read from the answering round (the pressed verse's line and every line under it, including the MEANS-header form `**MEANS [CR3] P5.4: \"<press meaning>\"**`), and the rule says the answer is all of it. In Judge Enforcer Build, Alt Judge Enforcer Build and R2 Alt Judge Enforcer Build (Shared Library), RULE E-ANS carries the symmetric Commitment 8 (Isaiah 28:10) fact test (ESR_BASE=9292): when a judge grades an answer MISSES and names a fact that the quoted rows, read together, do not give, the enforcer DISAGREEs with RIGHT: MEETS only if it quotes in its reason the rows in the item that state or give that fact, and otherwise AGREEs with RIGHT: MISSES."
+      }
+    ]
+  },
+  {
+    "id": "PKG-B-1C-PTR-04.0",
+    "package": "Package B (1C pointer)",
+    "part": "04.0",
+    "base_version": 291,
+    "base_md5": "a83461e80078dd7c8262c33737688362",
+    "rationale": "Update stale 'Record nodes, library and wiring unchanged' note in pkgERC (04.0) to point at \u00a79 pkgES2 for the three Judge Enforcer retry paths.",
+    "edits": [
+      {
+        "old": "ers_why is \"no choices\", \"empty content\" or \"empty content (finish_reason length)\". Record nodes, library and wiring unchanged.",
+        "new": "ers_why is \"no choices\", \"empty content\" or \"empty content (finish_reason length)\". On the Enforcer path, Record, library and wiring are unchanged; on the three Judge Enforcer paths (panel, Alt, R2 Alt), Retry Needed? branch 1 routes through Resend Build for bidirectional two-sample E-ANS checks (section 9, BIDIRECTIONAL TWO-SAMPLE E-ANS CHECK, pkgES2)."
+      }
+    ]
+  }
+]
