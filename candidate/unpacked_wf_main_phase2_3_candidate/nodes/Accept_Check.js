@@ -1,0 +1,12 @@
+const __L={"Accept Build":()=>$('Accept Build'),"Accept Call openrouter":()=>$('Accept Call openrouter'),"Debate Start":()=>$('Debate Start'),"Dry Run Config":()=>$('Dry Run Config')};
+const POSTURE=(T=>{const L=JSON.parse(T.slice(T.indexOf('\n/*LIB*/')+8,T.lastIndexOf('\n/*MAP*/')));const M=JSON.parse(T.slice(T.lastIndexOf('\n/*MAP*/')+8,T.lastIndexOf('\n/*END*/')))['POSTURE Accept Check'];if(!M)throw new Error('ASK 575: the Shared Library holds no POSTURE Accept Check entry');const S=M.p.map(e=>typeof e==='number'?L[e]:typeof e[0]==='string'?e[0]:L.slice(e[0],e[1]+1).join('\n')).join('\n');if(S.length!==M.n)throw new Error('ASK 575: rebuilt POSTURE Accept Check is '+S.length+', expected '+M.n);return new Function(S+'\nreturn POSTURE;')();})($('Shared Library').params.jsCode);
+const __SRC=(()=>{for(const n of ['Debate Start','Dry Run Config']){try{if(__L[n]().isExecuted)return __L[n]().first().json;}catch(e){}}return {};})();
+const __B=(__SRC&&__SRC.body&&typeof __SRC.body==='object')?__SRC.body:__SRC;const RT=' execution='+$execution.id;
+const B=$('Accept Build').all().map(i=>i.json.acc);const R=$('Accept Call openrouter').all().map(i=>i.json);
+if(R.length!==B.length)throw new Error('FAIL-CLOSED: Accept Check read '+R.length+' replies for '+B.length+' acceptance calls.'+RT);
+let DSB=null,DSR=null;
+const all=B.map((b,i)=>({b,r:R[i]}));if(DSB)all.push({b:DSB,r:DSR});
+const seats=all.map(({b,r})=>{const e=POSTURE.env(r);const c=e.ok?POSTURE.check(e.text):{status:'ERROR',faults:['call failed: '+e.why],lines:{},accept_line:false};
+ return {seat:b.seat,role:b.role,api_model:b.api_model,fam:b.fam,first:{...c,text:e.ok?e.text:null,finish:e.ok?e.finish:null,model_served:(r&&r.model)||null}};});
+const ret=seats.map((s,i)=>s.first.status==='FAULT'?i:-1).filter(i=>i>=0);
+return [{json:{acc:{seats,ret}}}];

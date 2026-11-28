@@ -1,0 +1,12 @@
+# Ignore temporary/regenerable replay negative checks and OS artifacts
+replay/*negative_check*
+replay/*post_tools_check*
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+# Never commit secrets or env files
+.env
+.env.*
+*.key
+*.pem

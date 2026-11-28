@@ -1,0 +1,3123 @@
+{
+ "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\inputs\\wf_main_moMxiV4Irg1uRBZN.json",
+ "base_sha256": "f0033cfbd1b33ad10cb293b23cf942e62974c52f638bbbc1d9c1afd727dee845",
+ "cand": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_main_candidate.json",
+ "cand_sha256": "b89cf35d96e44189c93946fdd4224618d0d34626b876585fb00d79aaaddc49fd",
+ "inputs_sha256": {
+  "runs_5_rounds.json": "f734a015fc4eeec3aa1311f1ceaf47e932b4cb587a7c3bff57a553d332ff8c17",
+  "runs_5_judgments.json": "a5db7b38c5413fd1153e5e8234df98c5714f80c18085ffd5c7a656708e92eb59",
+  "runs_5_enforcer_log.json": "4d0db2872335f6743691fb9458b176d45f5e55b858c0688147af1c1b6bfc0f01",
+  "runs_5_removals_and_qr.json": "e2f0ed38a5c9fcef27afc62d27f9eda98178cec8606b92c65a094d867a060956"
+ },
+ "sections": {
+  "A_assume_check": {
+   "ODV1-43103-gkg7el4e": {
+    "run": "ODV1-43103-gkg7el4e",
+    "enforcer_model": "openai/gpt-6-luna",
+    "base": {
+     "acx_skip": false,
+     "why": null,
+     "prem": [
+      "DEFENDER 3",
+      "DEFENDER 5",
+      "CHALLENGER 1",
+      "CHALLENGER 3",
+      "CHALLENGER 4",
+      "CHALLENGER 5",
+      "CHALLENGER 91 (r2)",
+      "CHALLENGER 92 (r2)",
+      "CHALLENGER 93 (r2)",
+      "CHALLENGER 94 (r2)",
+      "CHALLENGER 95 (r2)",
+      "CHALLENGER 96 (r2)"
+     ],
+     "presses": 23,
+     "press_vq": 37,
+     "verses_DEFENDER": 24,
+     "verses_CHALLENGER": 13,
+     "prompt_sha256": "ed208690014ad5cb5d8f97192e08a8f27d5ee775be1727061f3e4ce7256dd9ec",
+     "prompt_len": 58249
+    },
+    "cand": {
+     "acx_skip": false,
+     "why": null,
+     "prem": [
+      "DEFENDER 3",
+      "DEFENDER 5",
+      "CHALLENGER 1",
+      "CHALLENGER 3",
+      "CHALLENGER 4",
+      "CHALLENGER 5",
+      "CHALLENGER 91 (r2)",
+      "CHALLENGER 92 (r2)",
+      "CHALLENGER 93 (r2)",
+      "CHALLENGER 94 (r2)",
+      "CHALLENGER 95 (r2)",
+      "CHALLENGER 96 (r2)"
+     ],
+     "presses": 23,
+     "press_vq": 136,
+     "verses_DEFENDER": 107,
+     "verses_CHALLENGER": 29,
+     "prompt_sha256": "5bc680bfe8828e007ab8491bed7adde3c136f62fcdb25cf59f462c1ae806a9aa",
+     "prompt_len": 75015
+    },
+    "version_limited": false,
+    "fidelity": {
+     "premises_equal": true,
+     "stored_premises": [
+      "CHALLENGER 1",
+      "CHALLENGER 3",
+      "CHALLENGER 4",
+      "CHALLENGER 5",
+      "CHALLENGER 91",
+      "CHALLENGER 92",
+      "CHALLENGER 93",
+      "CHALLENGER 94",
+      "CHALLENGER 95",
+      "CHALLENGER 96",
+      "DEFENDER 3",
+      "DEFENDER 5"
+     ],
+     "base_premises": [
+      "CHALLENGER 1",
+      "CHALLENGER 3",
+      "CHALLENGER 4",
+      "CHALLENGER 5",
+      "CHALLENGER 91",
+      "CHALLENGER 92",
+      "CHALLENGER 93",
+      "CHALLENGER 94",
+      "CHALLENGER 95",
+      "CHALLENGER 96",
+      "DEFENDER 3",
+      "DEFENDER 5"
+     ],
+     "base_extra_out_of_scope": [],
+     "presses_equal": true,
+     "stored_presses": 23,
+     "base_presses": 23,
+     "base_presses_in_scope": 23
+    },
+    "cand_prompt_changed": true,
+    "record": {
+     "reply_rebuilt_from_response_lines": 47,
+     "fidelity": {
+      "fact_status_equal": true,
+      "fact_rows": 24,
+      "fact_status_diff": [],
+      "items_equal_where_seated": true,
+      "stored_items": [
+       "sol CHALLENGER 92 F1",
+       "sol CHALLENGER 93 F1",
+       "sol CHALLENGER 94 F1",
+       "sol CHALLENGER 95 F2",
+       "sol CHALLENGER 96 F1",
+       "sol CHALLENGER 96 F2",
+       "sol CHALLENGER 96 F3",
+       "sol62 CHALLENGER 92 F1",
+       "sol62 CHALLENGER 93 F1",
+       "sol62 CHALLENGER 94 F1",
+       "sol62 CHALLENGER 95 F2",
+       "sol62 CHALLENGER 96 F1",
+       "sol62 CHALLENGER 96 F2",
+       "sol62 CHALLENGER 96 F3",
+       "sonnet CHALLENGER 92 F1",
+       "sonnet CHALLENGER 93 F1",
+       "sonnet CHALLENGER 94 F1",
+       "sonnet CHALLENGER 95 F2",
+       "sonnet CHALLENGER 96 F1",
+       "sonnet CHALLENGER 96 F2",
+       "sonnet CHALLENGER 96 F3"
+      ],
+      "base_items": [
+       "sol CHALLENGER 92 F1",
+       "sol CHALLENGER 93 F1",
+       "sol CHALLENGER 94 F1",
+       "sol CHALLENGER 95 F2",
+       "sol CHALLENGER 96 F1",
+       "sol CHALLENGER 96 F2",
+       "sol CHALLENGER 96 F3",
+       "sol62 CHALLENGER 92 F1",
+       "sol62 CHALLENGER 93 F1",
+       "sol62 CHALLENGER 94 F1",
+       "sol62 CHALLENGER 95 F2",
+       "sol62 CHALLENGER 96 F1",
+       "sol62 CHALLENGER 96 F2",
+       "sol62 CHALLENGER 96 F3",
+       "sonnet CHALLENGER 92 F1",
+       "sonnet CHALLENGER 93 F1",
+       "sonnet CHALLENGER 94 F1",
+       "sonnet CHALLENGER 95 F2",
+       "sonnet CHALLENGER 96 F1",
+       "sonnet CHALLENGER 96 F2",
+       "sonnet CHALLENGER 96 F3"
+      ],
+      "press_reads_equal": true,
+      "press_read_diff": [],
+      "stored_press_reads": {
+       "NOT FOOTED": 13,
+       "FOOTED": 10
+      },
+      "base_press_reads": {
+       "NOT FOOTED": 13,
+       "FOOTED": 10
+      },
+      "items_note": "items depend on each judge's CONCEDED LINKS line at Assume Check time; the export holds only the FINAL verdict_raw of the 3 seats stored in debate_judgments (seats: sonnet, sol, sol62), so items of removed seats and of lines a cure later rewrote cannot be reproduced"
+     },
+     "base": {
+      "facts": [
+       "DEFENDER 3 F1 INFERRED ACT/NO NAMES",
+       "DEFENDER 5 F1 INFERRED ACT/NO NAMES",
+       "CHALLENGER 1 F1 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 1 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 3 F1 INFERRED ACT/POSSIBLY STATED",
+       "CHALLENGER 3 F2 STATED/POSSIBLY STATED",
+       "CHALLENGER 3 F3 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 4 F1 STATED/POSSIBLY STATED",
+       "CHALLENGER 4 F2 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 5 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 91 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 91 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 92 F1 BOTH NOT STATED",
+       "CHALLENGER 92 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 92 F3 NOT STATED/NO NAMES",
+       "CHALLENGER 93 F1 BOTH NOT STATED",
+       "CHALLENGER 93 F2 STATED (verse words not found in the side's quoted verses)/NO NAMES",
+       "CHALLENGER 94 F1 BOTH NOT STATED",
+       "CHALLENGER 94 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 95 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 95 F2 BOTH NOT STATED",
+       "CHALLENGER 96 F1 BOTH NOT STATED",
+       "CHALLENGER 96 F2 BOTH NOT STATED",
+       "CHALLENGER 96 F3 BOTH NOT STATED"
+      ],
+      "items": [
+       "sonnet CHALLENGER 92 F1",
+       "sol CHALLENGER 92 F1",
+       "sol62 CHALLENGER 92 F1",
+       "sonnet CHALLENGER 93 F1",
+       "sol CHALLENGER 93 F1",
+       "sol62 CHALLENGER 93 F1",
+       "sonnet CHALLENGER 94 F1",
+       "sol CHALLENGER 94 F1",
+       "sol62 CHALLENGER 94 F1",
+       "sonnet CHALLENGER 95 F2",
+       "sol CHALLENGER 95 F2",
+       "sol62 CHALLENGER 95 F2",
+       "sonnet CHALLENGER 96 F1",
+       "sol CHALLENGER 96 F1",
+       "sol62 CHALLENGER 96 F1",
+       "sonnet CHALLENGER 96 F2",
+       "sol CHALLENGER 96 F2",
+       "sol62 CHALLENGER 96 F2",
+       "sonnet CHALLENGER 96 F3",
+       "sol CHALLENGER 96 F3",
+       "sol62 CHALLENGER 96 F3"
+      ],
+      "r2_items": 21,
+      "press_reads": {
+       "FOOTED": 23
+      },
+      "vq_DEFENDER": 64,
+      "vq_CHALLENGER": 42
+     },
+     "cand": {
+      "facts": [
+       "DEFENDER 3 F1 INFERRED ACT/NO NAMES",
+       "DEFENDER 5 F1 INFERRED ACT/NO NAMES",
+       "CHALLENGER 1 F1 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 1 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 3 F1 INFERRED ACT/POSSIBLY STATED",
+       "CHALLENGER 3 F2 STATED/POSSIBLY STATED",
+       "CHALLENGER 3 F3 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 4 F1 STATED/POSSIBLY STATED",
+       "CHALLENGER 4 F2 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 5 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 91 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 91 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 92 F1 BOTH NOT STATED",
+       "CHALLENGER 92 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 92 F3 NOT STATED/NO NAMES",
+       "CHALLENGER 93 F1 BOTH NOT STATED",
+       "CHALLENGER 93 F2 STATED/NO NAMES",
+       "CHALLENGER 94 F1 BOTH NOT STATED",
+       "CHALLENGER 94 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 95 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 95 F2 BOTH NOT STATED",
+       "CHALLENGER 96 F1 BOTH NOT STATED",
+       "CHALLENGER 96 F2 BOTH NOT STATED",
+       "CHALLENGER 96 F3 BOTH NOT STATED"
+      ],
+      "items": [],
+      "r2_items": 0,
+      "press_reads": {
+       "FOOTED": 23
+      },
+      "vq_DEFENDER": 139,
+      "vq_CHALLENGER": 50
+     },
+     "fact_status_changes": [
+      "CHALLENGER 93 F2 STATED (verse words not found in the side's quoted verses)/NO NAMES  ->  CHALLENGER 93 F2 STATED/NO NAMES"
+     ],
+     "press_read_changes": []
+    }
+   },
+   "ODV1-42528-dqwbcshc": {
+    "run": "ODV1-42528-dqwbcshc",
+    "enforcer_model": "openai/gpt-6-luna",
+    "base": {
+     "acx_skip": false,
+     "why": null,
+     "prem": [
+      "CHALLENGER 3",
+      "CHALLENGER 91 (r2)",
+      "CHALLENGER 92 (r2)",
+      "CHALLENGER 93 (r2)",
+      "CHALLENGER 94 (r2)",
+      "CHALLENGER 95 (r2)",
+      "CHALLENGER 96 (r2)"
+     ],
+     "presses": 46,
+     "press_vq": 155,
+     "verses_DEFENDER": 102,
+     "verses_CHALLENGER": 53,
+     "prompt_sha256": "723a94f4adcb3ad1d7565a7328956c45a0f2d71e040cef71d6a86d0ffc51ff2e",
+     "prompt_len": 50456
+    },
+    "cand": {
+     "acx_skip": false,
+     "why": null,
+     "prem": [
+      "CHALLENGER 3",
+      "CHALLENGER 91 (r2)",
+      "CHALLENGER 92 (r2)",
+      "CHALLENGER 93 (r2)",
+      "CHALLENGER 94 (r2)",
+      "CHALLENGER 95 (r2)",
+      "CHALLENGER 96 (r2)"
+     ],
+     "presses": 46,
+     "press_vq": 155,
+     "verses_DEFENDER": 102,
+     "verses_CHALLENGER": 53,
+     "prompt_sha256": "723a94f4adcb3ad1d7565a7328956c45a0f2d71e040cef71d6a86d0ffc51ff2e",
+     "prompt_len": 50456
+    },
+    "version_limited": false,
+    "fidelity": {
+     "premises_equal": true,
+     "stored_premises": [
+      "CHALLENGER 3",
+      "CHALLENGER 91",
+      "CHALLENGER 92",
+      "CHALLENGER 93",
+      "CHALLENGER 94",
+      "CHALLENGER 95",
+      "CHALLENGER 96"
+     ],
+     "base_premises": [
+      "CHALLENGER 3",
+      "CHALLENGER 91",
+      "CHALLENGER 92",
+      "CHALLENGER 93",
+      "CHALLENGER 94",
+      "CHALLENGER 95",
+      "CHALLENGER 96"
+     ],
+     "base_extra_out_of_scope": [],
+     "presses_equal": true,
+     "stored_presses": 46,
+     "base_presses": 46,
+     "base_presses_in_scope": 46
+    },
+    "cand_prompt_changed": false,
+    "record": {
+     "reply_rebuilt_from_response_lines": 61,
+     "fidelity": {
+      "fact_status_equal": true,
+      "fact_rows": 15,
+      "fact_status_diff": [],
+      "items_equal_where_seated": false,
+      "stored_items": [
+       "qwen4max CHALLENGER 95 F2",
+       "qwen4max CHALLENGER 96 F1",
+       "sol CHALLENGER 96 F1",
+       "sol62 CHALLENGER 95 F2",
+       "sol62 CHALLENGER 96 F1"
+      ],
+      "base_items": [
+       "qwen4max CHALLENGER 95 F2",
+       "qwen4max CHALLENGER 96 F1",
+       "sol CHALLENGER 95 F2",
+       "sol CHALLENGER 96 F1",
+       "sol62 CHALLENGER 95 F2"
+      ],
+      "press_reads_equal": true,
+      "press_read_diff": [],
+      "stored_press_reads": {
+       "NOT FOOTED": 31,
+       "FOOTED": 15
+      },
+      "base_press_reads": {
+       "NOT FOOTED": 31,
+       "FOOTED": 15
+      },
+      "items_note": "items depend on each judge's CONCEDED LINKS line at Assume Check time; the export holds only the FINAL verdict_raw of the 3 seats stored in debate_judgments (seats: qwen4max, sol, sol62), so items of removed seats and of lines a cure later rewrote cannot be reproduced"
+     },
+     "base": {
+      "facts": [
+       "CHALLENGER 3 F1 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 3 F2 BOTH NOT STATED",
+       "CHALLENGER 91 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 91 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 92 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 92 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 93 F1 INFERRED ACT/NO NAMES",
+       "CHALLENGER 93 F2 INFERRED ACT/NO NAMES",
+       "CHALLENGER 93 F3 NOT STATED/NO NAMES",
+       "CHALLENGER 94 F1 INFERRED ACT/NOT STATED",
+       "CHALLENGER 94 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 95 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 95 F2 BOTH NOT STATED",
+       "CHALLENGER 96 F1 BOTH NOT STATED",
+       "CHALLENGER 96 F2 NOT STATED/NO NAMES"
+      ],
+      "items": [
+       "qwen4max CHALLENGER 95 F2",
+       "sol CHALLENGER 95 F2",
+       "sol62 CHALLENGER 95 F2",
+       "qwen4max CHALLENGER 96 F1",
+       "sol CHALLENGER 96 F1"
+      ],
+      "r2_items": 5,
+      "press_reads": {
+       "FOOTED": 46
+      },
+      "vq_DEFENDER": 0,
+      "vq_CHALLENGER": 59
+     },
+     "cand": {
+      "facts": [
+       "CHALLENGER 3 F1 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 3 F2 BOTH NOT STATED",
+       "CHALLENGER 91 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 91 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 92 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 92 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 93 F1 INFERRED ACT/NO NAMES",
+       "CHALLENGER 93 F2 INFERRED ACT/NO NAMES",
+       "CHALLENGER 93 F3 NOT STATED/NO NAMES",
+       "CHALLENGER 94 F1 INFERRED ACT/NOT STATED",
+       "CHALLENGER 94 F2 NOT STATED/NO NAMES",
+       "CHALLENGER 95 F1 NOT STATED/NO NAMES",
+       "CHALLENGER 95 F2 BOTH NOT STATED",
+       "CHALLENGER 96 F1 BOTH NOT STATED",
+       "CHALLENGER 96 F2 NOT STATED/NO NAMES"
+      ],
+      "items": [],
+      "r2_items": 0,
+      "press_reads": {
+       "FOOTED": 46
+      },
+      "vq_DEFENDER": 0,
+      "vq_CHALLENGER": 59
+     },
+     "fact_status_changes": [],
+     "press_read_changes": []
+    }
+   },
+   "ODV1-42373-tg0w4edj": {
+    "run": "ODV1-42373-tg0w4edj",
+    "enforcer_model": "openai/gpt-6-luna",
+    "base": {
+     "acx_skip": false,
+     "why": null,
+     "prem": [
+      "DEFENDER 1",
+      "DEFENDER 2",
+      "DEFENDER 6",
+      "CHALLENGER 1",
+      "CHALLENGER 2",
+      "CHALLENGER 3",
+      "CHALLENGER 4",
+      "CHALLENGER 5",
+      "CHALLENGER 6",
+      "CHALLENGER 91 (r2)",
+      "CHALLENGER 92 (r2)",
+      "CHALLENGER 93 (r2)",
+      "CHALLENGER 94 (r2)",
+      "CHALLENGER 95 (r2)",
+      "CHALLENGER 96 (r2)"
+     ],
+     "presses": 60,
+     "press_vq": 253,
+     "verses_DEFENDER": 148,
+     "verses_CHALLENGER": 105,
+     "prompt_sha256": "ff7e92d22372c935716e86f0a383dc8d5132bfd8c455370cf5d22021f09174a9",
+     "prompt_len": 98063
+    },
+    "cand": {
+     "acx_skip": false,
+     "why": null,
+     "prem": [
+      "DEFENDER 1",
+      "DEFENDER 2",
+      "DEFENDER 6",
+      "CHALLENGER 1",
+      "CHALLENGER 2",
+      "CHALLENGER 3",
+      "CHALLENGER 4",
+      "CHALLENGER 5",
+      "CHALLENGER 6",
+      "CHALLENGER 91 (r2)",
+      "CHALLENGER 92 (r2)",
+      "CHALLENGER 93 (r2)",
+      "CHALLENGER 94 (r2)",
+      "CHALLENGER 95 (r2)",
+      "CHALLENGER 96 (r2)"
+     ],
+     "presses": 60,
+     "press_vq": 253,
+     "verses_DEFENDER": 148,
+     "verses_CHALLENGER": 105,
+     "prompt_sha256": "ff7e92d22372c935716e86f0a383dc8d5132bfd8c455370cf5d22021f09174a9",
+     "prompt_len": 98063
+    },
+    "version_limited": "stored rows carry only DEFENDER premises/presses: run made before the two-sided assumption/press check (ASKs 524/532); compared on the DEFENDER side only",
+    "fidelity": {
+     "premises_equal": true,
+     "stored_premises": [
+      "DEFENDER 1",
+      "DEFENDER 2",
+      "DEFENDER 6"
+     ],
+     "base_premises": [
+      "CHALLENGER 1",
+      "CHALLENGER 2",
+      "CHALLENGER 3",
+      "CHALLENGER 4",
+      "CHALLENGER 5",
+      "CHALLENGER 6",
+      "CHALLENGER 91",
+      "CHALLENGER 92",
+      "CHALLENGER 93",
+      "CHALLENGER 94",
+      "CHALLENGER 95",
+      "CHALLENGER 96",
+      "DEFENDER 1",
+      "DEFENDER 2",
+      "DEFENDER 6"
+     ],
+     "base_extra_out_of_scope": [
+      "CHALLENGER 1",
+      "CHALLENGER 2",
+      "CHALLENGER 3",
+      "CHALLENGER 4",
+      "CHALLENGER 5",
+      "CHALLENGER 6",
+      "CHALLENGER 91",
+      "CHALLENGER 92",
+      "CHALLENGER 93",
+      "CHALLENGER 94",
+      "CHALLENGER 95",
+      "CHALLENGER 96"
+     ],
+     "presses_equal": true,
+     "stored_presses": 30,
+     "base_presses": 60,
+     "base_presses_in_scope": 30
+    },
+    "cand_prompt_changed": false,
+    "record": {
+     "reply_rebuilt_from_response_lines": 33,
+     "fidelity": {
+      "fact_status_equal": true,
+      "fact_rows": 3,
+      "fact_status_diff": [],
+      "items_equal_where_seated": true,
+      "stored_items": [],
+      "base_items": [],
+      "press_reads_equal": true,
+      "press_read_diff": [],
+      "stored_press_reads": {
+       "NOT FOOTED": 19,
+       "FOOTED": 11
+      },
+      "base_press_reads": {
+       "NOT FOOTED": 19,
+       "FOOTED": 11
+      },
+      "items_note": "items depend on each judge's CONCEDED LINKS line at Assume Check time; the export holds only the FINAL verdict_raw of the 3 seats stored in debate_judgments (seats: sol62, chatgpt, sol), so items of removed seats and of lines a cure later rewrote cannot be reproduced"
+     },
+     "base": {
+      "facts": [
+       "DEFENDER 1 F1 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 2 F1 INFERRED ACT/NO NAMES",
+       "DEFENDER 6 F1 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 1 F0 NO ANSWER/POSSIBLY STATED",
+       "CHALLENGER 2 F0 NO ANSWER/NOT STATED",
+       "CHALLENGER 3 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 4 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 5 F0 NO ANSWER/POSSIBLY STATED",
+       "CHALLENGER 6 F0 NO ANSWER/POSSIBLY STATED",
+       "CHALLENGER 91 F0 NO ANSWER/NOT STATED",
+       "CHALLENGER 92 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 93 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 94 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 95 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 96 F0 NO ANSWER/NOT STATED"
+      ],
+      "items": [],
+      "r2_items": 0,
+      "press_reads": {
+       "FOOTED": 30,
+       "READ": 30
+      },
+      "vq_DEFENDER": 245,
+      "vq_CHALLENGER": 244
+     },
+     "cand": {
+      "facts": [
+       "DEFENDER 1 F1 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 2 F1 INFERRED ACT/NO NAMES",
+       "DEFENDER 6 F1 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 1 F0 NO ANSWER/POSSIBLY STATED",
+       "CHALLENGER 2 F0 NO ANSWER/NOT STATED",
+       "CHALLENGER 3 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 4 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 5 F0 NO ANSWER/POSSIBLY STATED",
+       "CHALLENGER 6 F0 NO ANSWER/POSSIBLY STATED",
+       "CHALLENGER 91 F0 NO ANSWER/NOT STATED",
+       "CHALLENGER 92 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 93 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 94 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 95 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 96 F0 NO ANSWER/NOT STATED"
+      ],
+      "items": [],
+      "r2_items": 0,
+      "press_reads": {
+       "FOOTED": 30,
+       "READ": 30
+      },
+      "vq_DEFENDER": 245,
+      "vq_CHALLENGER": 244
+     },
+     "fact_status_changes": [],
+     "press_read_changes": []
+    }
+   },
+   "ODV1-42071-uclot7fi": {
+    "run": "ODV1-42071-uclot7fi",
+    "enforcer_model": "openai/gpt-6-luna",
+    "base": {
+     "acx_skip": false,
+     "why": null,
+     "prem": [
+      "DEFENDER 1",
+      "DEFENDER 3",
+      "DEFENDER 4",
+      "CHALLENGER 2",
+      "CHALLENGER 91 (r2)",
+      "CHALLENGER 92 (r2)",
+      "CHALLENGER 93 (r2)",
+      "CHALLENGER 94 (r2)",
+      "CHALLENGER 95 (r2)",
+      "CHALLENGER 96 (r2)"
+     ],
+     "presses": 30,
+     "press_vq": 116,
+     "verses_DEFENDER": 75,
+     "verses_CHALLENGER": 41,
+     "prompt_sha256": "a087dc9374367cd8b1a5e6ccda8856d92293bde7e6a34f0255f8b01908dc76a5",
+     "prompt_len": 58182
+    },
+    "cand": {
+     "acx_skip": false,
+     "why": null,
+     "prem": [
+      "DEFENDER 1",
+      "DEFENDER 3",
+      "DEFENDER 4",
+      "CHALLENGER 2",
+      "CHALLENGER 91 (r2)",
+      "CHALLENGER 92 (r2)",
+      "CHALLENGER 93 (r2)",
+      "CHALLENGER 94 (r2)",
+      "CHALLENGER 95 (r2)",
+      "CHALLENGER 96 (r2)"
+     ],
+     "presses": 30,
+     "press_vq": 117,
+     "verses_DEFENDER": 76,
+     "verses_CHALLENGER": 41,
+     "prompt_sha256": "b2050bcdeb54d0adf6a733c36e34ad047bdb7b1015397cee0bbb9c01d452e01a",
+     "prompt_len": 58287
+    },
+    "version_limited": "stored rows carry no round 2 charge (91 and up): run made before ASK 525; compared without the r2 premises",
+    "fidelity": {
+     "premises_equal": true,
+     "stored_premises": [
+      "CHALLENGER 2",
+      "DEFENDER 1",
+      "DEFENDER 3",
+      "DEFENDER 4"
+     ],
+     "base_premises": [
+      "CHALLENGER 2",
+      "CHALLENGER 91",
+      "CHALLENGER 92",
+      "CHALLENGER 93",
+      "CHALLENGER 94",
+      "CHALLENGER 95",
+      "CHALLENGER 96",
+      "DEFENDER 1",
+      "DEFENDER 3",
+      "DEFENDER 4"
+     ],
+     "base_extra_out_of_scope": [
+      "CHALLENGER 91",
+      "CHALLENGER 92",
+      "CHALLENGER 93",
+      "CHALLENGER 94",
+      "CHALLENGER 95",
+      "CHALLENGER 96"
+     ],
+     "presses_equal": true,
+     "stored_presses": 30,
+     "base_presses": 30,
+     "base_presses_in_scope": 30
+    },
+    "cand_prompt_changed": true,
+    "record": {
+     "reply_rebuilt_from_response_lines": 34,
+     "fidelity": {
+      "fact_status_equal": true,
+      "fact_rows": 4,
+      "fact_status_diff": [],
+      "items_equal_where_seated": true,
+      "stored_items": [],
+      "base_items": [],
+      "press_reads_equal": true,
+      "press_read_diff": [],
+      "stored_press_reads": {
+       "NOT FOOTED": 13,
+       "FOOTED": 17
+      },
+      "base_press_reads": {
+       "NOT FOOTED": 13,
+       "FOOTED": 17
+      },
+      "items_note": "items depend on each judge's CONCEDED LINKS line at Assume Check time; the export holds only the FINAL verdict_raw of the 3 seats stored in debate_judgments (seats: gemini, spark, qwen4max), so items of removed seats and of lines a cure later rewrote cannot be reproduced"
+     },
+     "base": {
+      "facts": [
+       "DEFENDER 1 F1 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 3 F1 NOT STATED/POSSIBLY STATED",
+       "DEFENDER 4 F1 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 2 F1 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 91 F0 NO ANSWER/NOT STATED",
+       "CHALLENGER 92 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 93 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 94 F0 NO ANSWER/NOT STATED",
+       "CHALLENGER 95 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 96 F0 NO ANSWER/NOT STATED"
+      ],
+      "items": [],
+      "r2_items": 0,
+      "press_reads": {
+       "FOOTED": 30
+      },
+      "vq_DEFENDER": 122,
+      "vq_CHALLENGER": 52
+     },
+     "cand": {
+      "facts": [
+       "DEFENDER 1 F1 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 3 F1 NOT STATED/POSSIBLY STATED",
+       "DEFENDER 4 F1 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 2 F1 NOT STATED/POSSIBLY STATED",
+       "CHALLENGER 91 F0 NO ANSWER/NOT STATED",
+       "CHALLENGER 92 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 93 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 94 F0 NO ANSWER/NOT STATED",
+       "CHALLENGER 95 F0 NO ANSWER/NO NAMES",
+       "CHALLENGER 96 F0 NO ANSWER/NOT STATED"
+      ],
+      "items": [],
+      "r2_items": 0,
+      "press_reads": {
+       "FOOTED": 30
+      },
+      "vq_DEFENDER": 123,
+      "vq_CHALLENGER": 52
+     },
+     "fact_status_changes": [],
+     "press_read_changes": []
+    }
+   },
+   "ODV1-41822-nnfywk74": {
+    "run": "ODV1-41822-nnfywk74",
+    "enforcer_model": "openai/gpt-6-luna",
+    "base": {
+     "acx_skip": false,
+     "why": null,
+     "prem": [
+      "DEFENDER 1",
+      "DEFENDER 2",
+      "DEFENDER 3",
+      "DEFENDER 4",
+      "DEFENDER 5",
+      "DEFENDER 6"
+     ],
+     "presses": 37,
+     "press_vq": 59,
+     "verses_DEFENDER": 17,
+     "verses_CHALLENGER": 42,
+     "prompt_sha256": "7fe9730c64612c783d3fe7953b31d43b99f3b4291e3a4a0809c1edef032556be",
+     "prompt_len": 38297
+    },
+    "cand": {
+     "acx_skip": false,
+     "why": null,
+     "prem": [
+      "DEFENDER 1",
+      "DEFENDER 2",
+      "DEFENDER 3",
+      "DEFENDER 4",
+      "DEFENDER 5",
+      "DEFENDER 6"
+     ],
+     "presses": 37,
+     "press_vq": 117,
+     "verses_DEFENDER": 58,
+     "verses_CHALLENGER": 59,
+     "prompt_sha256": "9c9055a1909b7490df27cd545d8d3aa624e2fc6fc74dfea980cebfa66078370d",
+     "prompt_len": 46790
+    },
+    "version_limited": "stored rows carry no round 2 charge (91 and up): run made before ASK 525; compared without the r2 premises",
+    "fidelity": {
+     "premises_equal": true,
+     "stored_premises": [
+      "DEFENDER 1",
+      "DEFENDER 2",
+      "DEFENDER 3",
+      "DEFENDER 4",
+      "DEFENDER 5",
+      "DEFENDER 6"
+     ],
+     "base_premises": [
+      "DEFENDER 1",
+      "DEFENDER 2",
+      "DEFENDER 3",
+      "DEFENDER 4",
+      "DEFENDER 5",
+      "DEFENDER 6"
+     ],
+     "base_extra_out_of_scope": [],
+     "presses_equal": true,
+     "stored_presses": 37,
+     "base_presses": 37,
+     "base_presses_in_scope": 37
+    },
+    "cand_prompt_changed": true,
+    "record": {
+     "reply_rebuilt_from_response_lines": 46,
+     "fidelity": {
+      "fact_status_equal": true,
+      "fact_rows": 9,
+      "fact_status_diff": [],
+      "items_equal_where_seated": true,
+      "stored_items": [],
+      "base_items": [],
+      "press_reads_equal": true,
+      "press_read_diff": [],
+      "stored_press_reads": {
+       "FOOTED": 20,
+       "NOT FOOTED": 17
+      },
+      "base_press_reads": {
+       "FOOTED": 20,
+       "NOT FOOTED": 17
+      },
+      "items_note": "items depend on each judge's CONCEDED LINKS line at Assume Check time; the export holds only the FINAL verdict_raw of the 3 seats stored in debate_judgments (seats: argon, qwen4max, sol), so items of removed seats and of lines a cure later rewrote cannot be reproduced"
+     },
+     "base": {
+      "facts": [
+       "DEFENDER 1 F1 STATED/NO NAMES",
+       "DEFENDER 2 F1 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 2 F2 STATED/POSSIBLY STATED",
+       "DEFENDER 3 F1 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 3 F2 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 4 F1 NOT STATED/NO NAMES",
+       "DEFENDER 5 F1 STATED (verse words not found in the side's quoted verses)/POSSIBLY STATED",
+       "DEFENDER 5 F2 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 6 F1 NOT STATED/POSSIBLY STATED"
+      ],
+      "items": [],
+      "r2_items": 0,
+      "press_reads": {
+       "FOOTED": 37
+      },
+      "vq_DEFENDER": 45,
+      "vq_CHALLENGER": 0
+     },
+     "cand": {
+      "facts": [
+       "DEFENDER 1 F1 STATED/NO NAMES",
+       "DEFENDER 2 F1 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 2 F2 STATED/POSSIBLY STATED",
+       "DEFENDER 3 F1 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 3 F2 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 4 F1 NOT STATED/NO NAMES",
+       "DEFENDER 5 F1 STATED (verse words not found in the side's quoted verses)/POSSIBLY STATED",
+       "DEFENDER 5 F2 INFERRED ACT/POSSIBLY STATED",
+       "DEFENDER 6 F1 NOT STATED/POSSIBLY STATED"
+      ],
+      "items": [],
+      "r2_items": 0,
+      "press_reads": {
+       "FOOTED": 37
+      },
+      "vq_DEFENDER": 64,
+      "vq_CHALLENGER": 0
+     },
+     "fact_status_changes": [],
+     "press_read_changes": [
+      "DEFENDER 2 John 6:42 NOT FOOTED  ->  FOOTED"
+     ]
+    }
+   }
+  },
+  "B_eassume_sendbacks": {
+   "rows": [
+    {
+     "id": 55073,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sonnet",
+     "item": "challenger 92 F1",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "CURED",
+     "base_keep_reading": "CURED",
+     "base_why": "KEEP quotes verse words found in the challenger's quoted verses: \"for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" (pkgACX, A",
+     "cand_keep_reading": "CURED",
+     "cand_why": "KEEP quotes verse words found in the challenger's quoted verses: \"for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]\" (pkgACX, A",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55074,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sonnet",
+     "item": "challenger 93 F1",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "UNCURED",
+     "base_keep_reading": "UNCURED",
+     "base_why": "the KEEP quotes no verse words (4 or more in a row) found in the challenger's quoted verses (pkgACX, ASK 531)",
+     "cand_keep_reading": "CURED",
+     "cand_why": "KEEP quotes verse words found in the challenger's quoted verses: \"Behold, a virgin shall be with child, and shall bring forth a son\" (pkgACX, ASK 531)",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55075,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sonnet",
+     "item": "challenger 94 F1",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "CURED",
+     "base_keep_reading": "CURED",
+     "base_why": "KEEP quotes verse words found in the challenger's quoted verses: \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\" (pkgA",
+     "cand_keep_reading": "CURED",
+     "cand_why": "KEEP quotes verse words found in the challenger's quoted verses: \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee\" (pkgA",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55076,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sonnet",
+     "item": "challenger 95 F2",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "CURED",
+     "base_keep_reading": "CURED",
+     "base_why": "KEEP quotes verse words found in the challenger's quoted verses: \"And the Word was made flesh, and dwelt among us\" (pkgACX, ASK 531)",
+     "cand_keep_reading": "CURED",
+     "cand_why": "KEEP quotes verse words found in the challenger's quoted verses: \"And the Word was made flesh, and dwelt among us\" (pkgACX, ASK 531)",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55077,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sonnet",
+     "item": "challenger 96 F1",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "CURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55078,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sonnet",
+     "item": "challenger 96 F2",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "CURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55079,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sonnet",
+     "item": "challenger 96 F3",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "CURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55094,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol62",
+     "item": "challenger 92 F1",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55095,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol62",
+     "item": "challenger 93 F1",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55096,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol62",
+     "item": "challenger 94 F1",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55097,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol62",
+     "item": "challenger 95 F2",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "CURED",
+     "base_keep_reading": "CURED",
+     "base_why": "KEEP quotes verse words found in the challenger's quoted verses: \"And the Word was made flesh, and dwelt among us,\" (pkgACX, ASK 531)",
+     "cand_keep_reading": "CURED",
+     "cand_why": "KEEP quotes verse words found in the challenger's quoted verses: \"And the Word was made flesh, and dwelt among us,\" (pkgACX, ASK 531)",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55098,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol62",
+     "item": "challenger 96 F1",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55099,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol62",
+     "item": "challenger 96 F2",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55100,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol62",
+     "item": "challenger 96 F3",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55119,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol",
+     "item": "challenger 92 F1",
+     "r2": true,
+     "answer": "NO ANSWER",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55120,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol",
+     "item": "challenger 93 F1",
+     "r2": true,
+     "answer": "NO ANSWER",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55121,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol",
+     "item": "challenger 94 F1",
+     "r2": true,
+     "answer": "NO ANSWER",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55122,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol",
+     "item": "challenger 95 F2",
+     "r2": true,
+     "answer": "NO ANSWER",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55123,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol",
+     "item": "challenger 96 F1",
+     "r2": true,
+     "answer": "NO ANSWER",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55124,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol",
+     "item": "challenger 96 F2",
+     "r2": true,
+     "answer": "NO ANSWER",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55125,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol",
+     "item": "challenger 96 F3",
+     "r2": true,
+     "answer": "NO ANSWER",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 55213,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "chatgpt",
+     "item": "challenger 92 F1",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "CURED",
+     "base_keep_reading": "CURED",
+     "base_why": "KEEP quotes verse words found in the challenger's quoted verses: \"that which is conceived in her is of the Holy Ghost\" (pkgACX, ASK 531)",
+     "cand_keep_reading": "CURED",
+     "cand_why": "KEEP quotes verse words found in the challenger's quoted verses: \"that which is conceived in her is of the Holy Ghost\" (pkgACX, ASK 531)",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55214,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "chatgpt",
+     "item": "challenger 93 F1",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "UNCURED",
+     "base_keep_reading": "UNCURED",
+     "base_why": "the KEEP quotes no verse words (4 or more in a row) found in the challenger's quoted verses (pkgACX, ASK 531)",
+     "cand_keep_reading": "CURED",
+     "cand_why": "KEEP quotes verse words found in the challenger's quoted verses: \"To a virgin espoused to a man\" (pkgACX, ASK 531)",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55215,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "chatgpt",
+     "item": "challenger 94 F1",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "UNCURED",
+     "base_keep_reading": "UNCURED",
+     "base_why": "the KEEP quotes no verse words (4 or more in a row) found in the challenger's quoted verses (pkgACX, ASK 531)",
+     "cand_keep_reading": "UNCURED",
+     "cand_why": "the KEEP quotes no verse words (4 or more in a row) found in the challenger's quoted verses (pkgACX, ASK 531)",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55216,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "chatgpt",
+     "item": "challenger 95 F2",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "CURED",
+     "base_keep_reading": "CURED",
+     "base_why": "KEEP quotes verse words found in the challenger's quoted verses: \"And the Word was made flesh, and dwelt among us\" (pkgACX, ASK 531)",
+     "cand_keep_reading": "CURED",
+     "cand_why": "KEEP quotes verse words found in the challenger's quoted verses: \"And the Word was made flesh, and dwelt among us\" (pkgACX, ASK 531)",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55217,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "chatgpt",
+     "item": "challenger 96 F1",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "UNCURED",
+     "base_keep_reading": "UNCURED",
+     "base_why": "the KEEP quotes no verse words (4 or more in a row) found in the challenger's quoted verses (pkgACX, ASK 531)",
+     "cand_keep_reading": "UNCURED",
+     "cand_why": "the KEEP quotes no verse words (4 or more in a row) found in the challenger's quoted verses (pkgACX, ASK 531)",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55218,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "chatgpt",
+     "item": "challenger 96 F2",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "UNCURED",
+     "base_keep_reading": "UNCURED",
+     "base_why": "the KEEP quotes no verse words (4 or more in a row) found in the challenger's quoted verses (pkgACX, ASK 531)",
+     "cand_keep_reading": "UNCURED",
+     "cand_why": "the KEEP quotes no verse words (4 or more in a row) found in the challenger's quoted verses (pkgACX, ASK 531)",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 55219,
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "chatgpt",
+     "item": "challenger 96 F3",
+     "r2": true,
+     "answer": "KEEP",
+     "stored": "UNCURED",
+     "base_keep_reading": "UNCURED",
+     "base_why": "the KEEP quotes no verse words (4 or more in a row) found in the challenger's quoted verses (pkgACX, ASK 531)",
+     "cand_keep_reading": "UNCURED",
+     "cand_why": "the KEEP quotes no verse words (4 or more in a row) found in the challenger's quoted verses (pkgACX, ASK 531)",
+     "base_reproduces_stored": true,
+     "cand_item_exists": false
+    },
+    {
+     "id": 54514,
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "qwen4max",
+     "item": "challenger 95 F2",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "CURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 54515,
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "qwen4max",
+     "item": "challenger 96 F1",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "CURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 54528,
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "sol62",
+     "item": "challenger 95 F2",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "CURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 54529,
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "sol62",
+     "item": "challenger 96 F1",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "CURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 54551,
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "sol",
+     "item": "challenger 95 F2",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 54552,
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "sol",
+     "item": "challenger 96 F1",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "CURED",
+     "cand_item_exists": false
+    },
+    {
+     "id": 54708,
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "chatgpt",
+     "item": "challenger 96 F1",
+     "r2": true,
+     "answer": "CHANGE",
+     "stored": "UNCURED",
+     "cand_item_exists": false
+    }
+   ],
+   "total": 35,
+   "r2": 35,
+   "keep_rows": 12,
+   "keep_base_reproduces_stored": 12
+  },
+  "C_acx531Items": [
+   {
+    "run": "ODV1-43103-gkg7el4e",
+    "seat": "sonnet",
+    "base": [
+     "C92F1(r2)",
+     "C93F1(r2)",
+     "C94F1(r2)",
+     "C95F2(r2)",
+     "C96F1(r2)",
+     "C96F2(r2)",
+     "C96F3(r2)"
+    ],
+    "cand": [],
+    "stored_eassume_sendbacks": 7,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-43103-gkg7el4e",
+    "seat": "sol",
+    "base": [
+     "C92F1(r2)",
+     "C93F1(r2)",
+     "C94F1(r2)",
+     "C95F2(r2)",
+     "C96F1(r2)",
+     "C96F2(r2)",
+     "C96F3(r2)"
+    ],
+    "cand": [],
+    "stored_eassume_sendbacks": 7,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-43103-gkg7el4e",
+    "seat": "sol62",
+    "base": [
+     "C92F1(r2)",
+     "C93F1(r2)",
+     "C94F1(r2)",
+     "C95F2(r2)",
+     "C96F1(r2)",
+     "C96F2(r2)",
+     "C96F3(r2)"
+    ],
+    "cand": [],
+    "stored_eassume_sendbacks": 7,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-42528-dqwbcshc",
+    "seat": "qwen4max",
+    "base": [
+     "C95F2(r2)",
+     "C96F1(r2)"
+    ],
+    "cand": [],
+    "stored_eassume_sendbacks": 2,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-42528-dqwbcshc",
+    "seat": "sol",
+    "base": [
+     "C95F2(r2)",
+     "C96F1(r2)"
+    ],
+    "cand": [],
+    "stored_eassume_sendbacks": 2,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-42528-dqwbcshc",
+    "seat": "sol62",
+    "base": [
+     "C95F2(r2)"
+    ],
+    "cand": [],
+    "stored_eassume_sendbacks": 2,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-42373-tg0w4edj",
+    "seat": "sol62",
+    "base": [],
+    "cand": [],
+    "stored_eassume_sendbacks": 0,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-42373-tg0w4edj",
+    "seat": "chatgpt",
+    "base": [],
+    "cand": [],
+    "stored_eassume_sendbacks": 0,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-42373-tg0w4edj",
+    "seat": "sol",
+    "base": [],
+    "cand": [],
+    "stored_eassume_sendbacks": 0,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-42071-uclot7fi",
+    "seat": "gemini",
+    "base": [],
+    "cand": [],
+    "stored_eassume_sendbacks": 0,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-42071-uclot7fi",
+    "seat": "spark",
+    "base": [],
+    "cand": [],
+    "stored_eassume_sendbacks": 0,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-42071-uclot7fi",
+    "seat": "qwen4max",
+    "base": [],
+    "cand": [],
+    "stored_eassume_sendbacks": 0,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-41822-nnfywk74",
+    "seat": "argon",
+    "base": [],
+    "cand": [],
+    "stored_eassume_sendbacks": 0,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-41822-nnfywk74",
+    "seat": "qwen4max",
+    "base": [],
+    "cand": [],
+    "stored_eassume_sendbacks": 0,
+    "cand_non_r2_equal_base_non_r2": true
+   },
+   {
+    "run": "ODV1-41822-nnfywk74",
+    "seat": "sol",
+    "base": [],
+    "cand": [],
+    "stored_eassume_sendbacks": 0,
+    "cand_non_r2_equal_base_non_r2": true
+   }
+  ],
+  "D_segment_identity": "LIB[2768..2773] + LIB[1761] + LIB[2774] (the MAP order) is contained verbatim in the rebuilt Send Back Record, Alt Send Back Record and R2 Alt Send Back Record sources (base and candidate)",
+  "D_sendback_reader": {
+   "passes": [
+    {
+     "run": "ODV1-41822-nnfywk74",
+     "seat": "sol62",
+     "role": "panel",
+     "first_id": 52518,
+     "items": 14,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 3,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 3,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 3,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-41822-nnfywk74",
+     "seat": "chatgpt",
+     "role": "panel",
+     "first_id": 52532,
+     "items": 17,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 4,
+      "CHANGE": 13,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 4,
+      "CHANGE": 13,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 4,
+      "CHANGE": 13,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-41822-nnfywk74",
+     "seat": "sol",
+     "role": "panel",
+     "first_id": 52549,
+     "items": 18,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 9,
+      "CHANGE": 9,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 9,
+      "CHANGE": 9,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 9,
+      "CHANGE": 9,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-41822-nnfywk74",
+     "seat": "qwen4max",
+     "role": "alternate",
+     "first_id": 52700,
+     "items": 15,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 5,
+      "CHANGE": 10,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 5,
+      "CHANGE": 10,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 5,
+      "CHANGE": 10,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-41822-nnfywk74",
+     "seat": "argon",
+     "role": "alternate",
+     "first_id": 52826,
+     "items": 21,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 12,
+      "CHANGE": 9,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 12,
+      "CHANGE": 9,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 12,
+      "CHANGE": 9,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-42071-uclot7fi",
+     "seat": "qwen4max",
+     "role": "panel",
+     "first_id": 53135,
+     "items": 21,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 18,
+      "CHANGE": 3,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 18,
+      "CHANGE": 3,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 18,
+      "CHANGE": 3,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-42071-uclot7fi",
+     "seat": "gemini",
+     "role": "panel",
+     "first_id": 53156,
+     "items": 17,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 1,
+      "CHANGE": 16,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 1,
+      "CHANGE": 16,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 1,
+      "CHANGE": 16,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-42071-uclot7fi",
+     "seat": "spark",
+     "role": "panel",
+     "first_id": 53173,
+     "items": 11,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 5,
+      "CHANGE": 6,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 5,
+      "CHANGE": 6,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 5,
+      "CHANGE": 6,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-42071-uclot7fi",
+     "seat": "argon",
+     "role": "alternate",
+     "first_id": 53323,
+     "items": 23,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 5,
+      "CHANGE": 18,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 5,
+      "CHANGE": 18,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 5,
+      "CHANGE": 18,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-42373-tg0w4edj",
+     "seat": "chatgpt",
+     "role": "alternate",
+     "first_id": 54039,
+     "items": 13,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 2,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 2,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 2,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "qwen4max",
+     "role": "panel",
+     "first_id": 54501,
+     "items": 16,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 10,
+      "CHANGE": 6,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 10,
+      "CHANGE": 6,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 10,
+      "CHANGE": 6,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "sol62",
+     "role": "panel",
+     "first_id": 54517,
+     "items": 13,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 4,
+      "CHANGE": 9,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 4,
+      "CHANGE": 9,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 4,
+      "CHANGE": 9,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "sol",
+     "role": "panel",
+     "first_id": 54530,
+     "items": 25,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 5,
+      "CHANGE": 20,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 5,
+      "CHANGE": 20,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 5,
+      "CHANGE": 20,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-42528-dqwbcshc",
+     "seat": "chatgpt",
+     "role": "alternate",
+     "first_id": 54698,
+     "items": 11,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 0,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 0,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 0,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sonnet",
+     "role": "panel",
+     "first_id": 55065,
+     "items": 15,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 4,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 4,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 4,
+      "CHANGE": 11,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol62",
+     "role": "panel",
+     "first_id": 55080,
+     "items": 21,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 6,
+      "CHANGE": 15,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 6,
+      "CHANGE": 15,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 6,
+      "CHANGE": 15,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    },
+    {
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "sol",
+     "role": "panel",
+     "first_id": 55101,
+     "items": 25,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 0,
+      "CHANGE": 0,
+      "NO ANSWER": 25,
+      "WNR": 25
+     },
+     "base": {
+      "KEEP": 0,
+      "CHANGE": 0,
+      "NO ANSWER": 25,
+      "WNR": 25
+     },
+     "cand": {
+      "KEEP": 9,
+      "CHANGE": 16,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": [
+      {
+       "sid": "S1",
+       "id": 55101,
+       "rule": "E-ANS",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "ANSWER CHECK: Luke 1:35 -- [CR4] -- MEANS: \"the angel answers Mary's how with the Holy Ghost coming upon her for the holy birth\" -- ANSWER: ",
+       "cand_line": "SENDBACK S1: CHANGED -- The Luke 1:35 answer is MEETS: [CR4] positively explains the verbs as \"denot"
+      },
+      {
+       "sid": "S2",
+       "id": 55102,
+       "rule": "E-ANS",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "KEEP",
+       "cand_to": "",
+       "cand_line": "SENDBACK S2: KEPT -- [DR3] \"so sparing infamy stands with answering that stated conception\" fits Mat"
+      },
+      {
+       "sid": "S3",
+       "id": 55103,
+       "rule": "E-ANS",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "KEEP",
+       "cand_to": "",
+       "cand_line": "SENDBACK S3: KEPT -- [DR3] \"Matthew applies virgin shall be with child to this birth\" positively fit"
+      },
+      {
+       "sid": "S4",
+       "id": 55104,
+       "rule": "E-COL",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "D6 vs C4 (Matthew 1:20; Romans 1:3): UNDERDETERMINED -- POINT: P7 -- GROUND: [L1] Matthew 1:20 \"that which is conceived in her is of the Hol",
+       "cand_line": "SENDBACK S4: CHANGED -- D6 vs C4 is regraded UNDERDETERMINED in its collision line, because Genesis "
+      },
+      {
+       "sid": "S5",
+       "id": 55105,
+       "rule": "E-COL",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "RETRACTED: the former forced line for D6 vs C4; John 3:6 \"That which is born of the flesh is flesh; and that which is born of the Spirit is ",
+       "cand_line": "SENDBACK S5: CHANGED -- RETRACTED: the former forced line for D6 vs C4; John 3:6 \"That which is born"
+      },
+      {
+       "sid": "S6",
+       "id": 55106,
+       "rule": "E-COL",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "RETRACTED: the same former forced line for D6 vs C4, not a second independent ruling; [CR3] \"his flesh belongs to the flesh side\" is part of",
+       "cand_line": "SENDBACK S6: CHANGED -- RETRACTED: the same former forced line for D6 vs C4, not a second independen"
+      },
+      {
+       "sid": "S7",
+       "id": 55107,
+       "rule": "E-COL",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "D4 vs C4 (Luke 1:35; Matthew 1:20): UNDERDETERMINED -- POINT: P5 -- GROUND: [L1] Luke 1:35 \"The Holy Ghost shall come upon thee, and the pow",
+       "cand_line": "SENDBACK S7: CHANGED -- D4 vs C4 is regraded UNDERDETERMINED in its collision line, because Luke 1:3"
+      },
+      {
+       "sid": "S8",
+       "id": 55108,
+       "rule": "E-COL",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "RETRACTED: the former forced line for D4 vs C4; [CR4] \"denoting divine empowerment and cloud-presence\" answers the action-language instead o",
+       "cand_line": "SENDBACK S8: CHANGED -- RETRACTED: the former forced line for D4 vs C4; [CR4] \"denoting divine empow"
+      },
+      {
+       "sid": "S9",
+       "id": 55109,
+       "rule": "E-COL",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "D4 vs C4 (Luke 1:35; Matthew 1:20): UNDERDETERMINED -- POINT: P5 -- GROUND: [L1] Luke 1:35 \"The Holy Ghost shall come upon thee, and the pow",
+       "cand_line": "SENDBACK S9: CHANGED -- The replacement D4 vs C4 line exhibits Luke 1:35, Luke 1:32, Acts 1:8, Matth"
+      },
+      {
+       "sid": "S10",
+       "id": 55110,
+       "rule": "E-COL",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "RETRACTED: the same former forced line for D4 vs C4; Luke 1:35 \"shall be called the Son of God\" is weighed with Luke 1:32's title and throne",
+       "cand_line": "SENDBACK S10: CHANGED -- RETRACTED: the same former forced line for D4 vs C4; Luke 1:35 \"shall be ca"
+      },
+      {
+       "sid": "S11",
+       "id": 55111,
+       "rule": "E-COL",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "D6 vs C4 (Matthew 1:20; Romans 1:3): UNDERDETERMINED -- POINT: P7 -- GROUND: [L1] Matthew 1:20 \"that which is conceived in her is of the Hol",
+       "cand_line": "SENDBACK S11: CHANGED -- The replacement D6 vs C4 line is UNDERDETERMINED and includes Genesis 4:1 \""
+      },
+      {
+       "sid": "S12",
+       "id": 55112,
+       "rule": "E-ANS",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "ANSWER CHECK: Matthew 1:20 -- [DR3] -- MEANS: \"ek with gennáō and Spirit marks spiritual origin as the Anointed while Christ's flesh comes o",
+       "cand_line": "SENDBACK S12: CHANGED -- The replacement Matthew 1:20 answer check gives positive [L1] footing from "
+      },
+      {
+       "sid": "S13",
+       "id": 55113,
+       "rule": "E-ANS",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "ANSWER CHECK: Matthew 1:24 -- [DR3] -- MEANS: \"Joseph's taking unto him his wife sets the starting point of the subsequent abstinence while ",
+       "cand_line": "SENDBACK S13: CHANGED -- The replacement Matthew 1:24 answer check gives positive [L1] footing from "
+      },
+      {
+       "sid": "S14",
+       "id": 55114,
+       "rule": "E-HOLD",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "D2 vs C2 (Luke 3:23): UNDERDETERMINED -- POINT: P2 -- GROUND: [L1] Luke 3:23 \"being (as was supposed) the son of Joseph\" | [L3] Luke 2:48 \"t",
+       "cand_line": "SENDBACK S14: CHANGED -- The replacement D2 vs C2 line expressly leaves open biological versus house"
+      },
+      {
+       "sid": "S15",
+       "id": 55115,
+       "rule": "E-HOLD",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "D3 vs C5 (Matthew 1:25): UNDERDETERMINED -- POINT: P4 -- GROUND: [L1] Matthew 1:25 \"And knew her not till she had brought forth her firstbor",
+       "cand_line": "SENDBACK S15: CHANGED -- The replacement D3 vs C5 line expressly leaves open an act before the takin"
+      },
+      {
+       "sid": "S16",
+       "id": 55116,
+       "rule": "E-HOLD",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "D5 vs C6 (Isaiah 7:14; Matthew 1:23): UNDERDETERMINED -- POINT: P6 -- GROUND: [L1] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a ",
+       "cand_line": "SENDBACK S16: CHANGED -- The replacement D5 vs C6 line expressly states what remains open and weighs"
+      },
+      {
+       "sid": "S17",
+       "id": 55117,
+       "rule": "E-LAY",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "RESULT: UNDERDETERMINED -- D4 vs C4 and D6 vs C4 decide this correction: [L1] Matthew 1:20 \"that which is conceived in her is of the Holy Gh",
+       "cand_line": "SENDBACK S17: CHANGED -- The replacement RESULT names D4 vs C4 and D6 vs C4 and quotes their concept"
+      },
+      {
+       "sid": "S18",
+       "id": 55118,
+       "rule": "E-LAY",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "CHANGE",
+       "cand_to": "KEYSTONE: D6 -- STANDS -- D6 vs C4 does not establish incompatibility: [L1] Matthew 1:20 \"that which is conceived in her is of the Holy Ghos",
+       "cand_line": "SENDBACK S18: CHANGED -- The replacement KEYSTONE names D6 vs C4, quotes Matthew 1:20 and its suppor"
+      },
+      {
+       "sid": "S19",
+       "id": 55119,
+       "rule": "E-ASSUME",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "KEEP",
+       "cand_to": "",
+       "cand_line": "SENDBACK S19: KEPT AS TO THE COUNT -- The earlier charge that the challenger assumes physical begett"
+      },
+      {
+       "sid": "S20",
+       "id": 55120,
+       "rule": "E-ASSUME",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "KEEP",
+       "cand_to": "",
+       "cand_line": "SENDBACK S20: KEPT AS TO THE COUNT -- [DR3] infers virgin-with-child from Matthew 1:23 \"Behold, a vi"
+      },
+      {
+       "sid": "S21",
+       "id": 55121,
+       "rule": "E-ASSUME",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "KEEP",
+       "cand_to": "",
+       "cand_line": "SENDBACK S21: KEPT AS TO THE COUNT -- The charge \"permanently bar Joseph from knowing her\" is not th"
+      },
+      {
+       "sid": "S22",
+       "id": 55122,
+       "rule": "E-ASSUME",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "KEEP",
+       "cand_to": "",
+       "cand_line": "SENDBACK S22: KEPT -- [DR3] expressly quotes [L1] John 1:14 \"And the Word was made flesh, and dwelt "
+      },
+      {
+       "sid": "S23",
+       "id": 55123,
+       "rule": "E-ASSUME",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "KEEP",
+       "cand_to": "",
+       "cand_line": "SENDBACK S23: KEPT AS TO THE COUNT -- The earlier route proposed in [DR1], \"while his flesh was made"
+      },
+      {
+       "sid": "S24",
+       "id": 55124,
+       "rule": "E-ASSUME",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "KEEP",
+       "cand_to": "",
+       "cand_line": "SENDBACK S24: KEPT AS TO THE COUNT -- The same [DR1] proposed route is contextual material, whereas "
+      },
+      {
+       "sid": "S25",
+       "id": 55125,
+       "rule": "E-ASSUME",
+       "base": "NO ANSWER (WRITTEN, NOT READ)",
+       "cand": "KEEP",
+       "cand_to": "",
+       "cand_line": "SENDBACK S25: KEPT AS TO THE COUNT -- [DR1] distinguishes \"tribe reckoning and flesh of David\" rathe"
+      }
+     ]
+    },
+    {
+     "run": "ODV1-43103-gkg7el4e",
+     "seat": "chatgpt",
+     "role": "alternate",
+     "first_id": 55201,
+     "items": 19,
+     "reply": "TEXT",
+     "stored": {
+      "KEEP": 11,
+      "CHANGE": 8,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "base": {
+      "KEEP": 11,
+      "CHANGE": 8,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "cand": {
+      "KEEP": 11,
+      "CHANGE": 8,
+      "NO ANSWER": 0,
+      "WNR": 0
+     },
+     "fidelity_mismatches": [],
+     "cand_changes": []
+    }
+   ],
+   "totals": {
+    "rows": 315,
+    "sid_checked": 286,
+    "sid_mismatch": 0,
+    "base_ans_match": 315,
+    "base_to_match": 315,
+    "base_wnr_match": 315,
+    "cand_changed": 25
+   }
+  },
+  "E_question_round": {
+   "runs": [
+    {
+     "run": "ODV1-42373-tg0w4edj",
+     "rows": [
+      {
+       "n": 1,
+       "side": "defender",
+       "finish": "end_turn",
+       "stored_answer_len": 1662,
+       "base_answer": 1662,
+       "cand_answer": 1662,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "**How the two passages agree**\n\nBoth passages describe the same three words in M"
+      },
+      {
+       "n": 2,
+       "side": "challenger",
+       "finish": "end_turn",
+       "stored_answer_len": 1284,
+       "base_answer": 1284,
+       "cand_answer": 1284,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "**What the passage says.** \"This row\" is Luke 1:36, \"thy cousin Elisabeth.\" That"
+      },
+      {
+       "n": 3,
+       "side": "defender",
+       "finish": "end_turn",
+       "stored_answer_len": 1449,
+       "base_answer": 1449,
+       "cand_answer": 1449,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "**\"Knew\" in that passage means the marital union of husband and wife, the act by"
+      },
+      {
+       "n": 4,
+       "side": "challenger",
+       "finish": "end_turn",
+       "stored_answer_len": 1111,
+       "base_answer": 1111,
+       "cand_answer": 1111,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "The passage answers the press on Acts 2:30, \"of the fruit of his loins, accordin"
+      },
+      {
+       "n": 5,
+       "side": "defender",
+       "finish": "end_turn",
+       "stored_answer_len": 1484,
+       "base_answer": 1484,
+       "cand_answer": 1484,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "**What the phrase means**\n\n\"Places the knowing after the angel's word\" is a stat"
+      },
+      {
+       "n": 6,
+       "side": "challenger",
+       "finish": "end_turn",
+       "stored_answer_len": 1247,
+       "base_answer": 1247,
+       "cand_answer": 1247,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "\"A second line\" means a second genealogy, separate from Matthew's list, not a re"
+      }
+     ]
+    },
+    {
+     "run": "ODV1-42528-dqwbcshc",
+     "rows": [
+      {
+       "n": 1,
+       "side": "defender",
+       "finish": "stop",
+       "stored_answer_len": 1407,
+       "base_answer": 1407,
+       "cand_answer": 1407,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In that CR3 passage (the Answer to Matthew 1:25), \"the begetting occurred earlie"
+      },
+      {
+       "n": 2,
+       "side": "challenger",
+       "finish": "stop",
+       "stored_answer_len": 612,
+       "base_answer": 612,
+       "cand_answer": 612,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In that passage Acts 2:30 in [L3] is the \"of the fruit of his loins, according t"
+      },
+      {
+       "n": 3,
+       "side": "defender",
+       "finish": "length",
+       "stored_answer_len": 1354,
+       "base_answer": 1354,
+       "cand_answer": 1354,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In this passage (CR1, Section I.2), \"they had relations as husband and wife duri"
+      },
+      {
+       "n": 4,
+       "side": "challenger",
+       "finish": "stop",
+       "stored_answer_len": 489,
+       "base_answer": 489,
+       "cand_answer": 489,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In DR4 C3, \"with no man named as begetter\" describes what [L1]-[L3] state.\n\n[L1]"
+      },
+      {
+       "n": 5,
+       "side": "defender",
+       "finish": "stop",
+       "stored_answer_len": 1466,
+       "base_answer": 1466,
+       "cand_answer": 1466,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In 2 Samuel 7:12, God promises David, \"I will set up thy seed after thee, which "
+      },
+      {
+       "n": 6,
+       "side": "challenger",
+       "finish": "stop",
+       "stored_answer_len": 799,
+       "base_answer": 799,
+       "cand_answer": 799,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In that [L4] sentence, \"Spirit-origin causes flesh birth here\" explains how [L3]"
+      },
+      {
+       "n": 7,
+       "side": "defender",
+       "finish": "stop",
+       "stored_answer_len": 1225,
+       "base_answer": 1225,
+       "cand_answer": 1225,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In that passage (CR1, Section I.2), **\"during the espousal\"** specifies the time"
+      },
+      {
+       "n": 8,
+       "side": "challenger",
+       "finish": "stop",
+       "stored_answer_len": 665,
+       "base_answer": 665,
+       "cand_answer": 665,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In that [L4], \"so the flesh requirement is met by woman-becoming without stating"
+      },
+      {
+       "n": 9,
+       "side": "challenger",
+       "finish": "stop",
+       "stored_answer_len": 628,
+       "base_answer": 628,
+       "cand_answer": 628,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In that passage Acts 2:30 in [L3] is \"of the fruit of his loins, according to th"
+      }
+     ]
+    },
+    {
+     "run": "ODV1-43103-gkg7el4e",
+     "rows": [
+      {
+       "n": 1,
+       "side": "defender",
+       "finish": "stop",
+       "stored_answer_len": 1456,
+       "base_answer": 1456,
+       "cand_answer": 1456,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In this passage, \"the public household union\" refers to Joseph and Mary coming t"
+      },
+      {
+       "n": 2,
+       "side": "challenger",
+       "finish": "stop",
+       "stored_answer_len": 628,
+       "base_answer": 628,
+       "cand_answer": 628,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In that DR3 LINK 4 passage, John 1:14 is the [L3]:\n\n[L3] means \"And the Word was"
+      },
+      {
+       "n": 3,
+       "side": "defender",
+       "finish": "stop",
+       "stored_answer_len": 1347,
+       "base_answer": 1347,
+       "cand_answer": 1347,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In the quoted passage, Genesis 4:1 (\"And Adam knew Eve his wife; and she conceiv"
+      },
+      {
+       "n": 4,
+       "side": "challenger",
+       "finish": "stop",
+       "stored_answer_len": 423,
+       "base_answer": 423,
+       "cand_answer": 423,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In that passage, \"John's division\" means the two clauses stated in [L1] John 3:6"
+      },
+      {
+       "n": 5,
+       "side": "defender",
+       "finish": "length",
+       "stored_answer_len": 0,
+       "base_answer": 0,
+       "cand_answer": null,
+       "base_reproduces_stored": true,
+       "line_changed": true,
+       "cand_line_answer": "(no answer: the reply was cut off at its token limit)"
+      },
+      {
+       "n": 6,
+       "side": "challenger",
+       "finish": "stop",
+       "stored_answer_len": 607,
+       "base_answer": 607,
+       "cand_answer": 607,
+       "base_reproduces_stored": true,
+       "line_changed": false,
+       "cand_line_answer": "In that DR3 sentence, \"of David marks made according to the flesh\" explains the "
+      }
+     ]
+    }
+   ],
+   "max_tokens": {
+    "base": [
+     "QR Final: 4000x2 16000x0",
+     "QR Follow Final: 4000x2 16000x0"
+    ],
+    "cand": [
+     "QR Final: 4000x0 16000x2",
+     "QR Follow Final: 4000x0 16000x2"
+    ]
+   },
+   "note": "runs 42071 and 41822 have no odv1_question_round_log row in the export"
+  },
+  "F1_verse_lists": {
+   "ODV1-43103-gkg7el4e DEFENDER": {
+    "live": 24,
+    "cand": 107,
+    "reverse_quotes_in_text": 284,
+    "identical": false,
+    "added": 84,
+    "dropped_as_inside_longer_quote": 1,
+    "sample_added": [
+     "John 6:42 \"And they said, Is not this Jesus, the son of Joseph, whose father and mother we",
+     "Matthew 1:16 \"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is c",
+     "Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I hav"
+    ],
+    "sample_dropped": [
+     "John 6:42 \"the son of Joseph, whose father and mother we know\""
+    ]
+   },
+   "ODV1-43103-gkg7el4e CHALLENGER": {
+    "live": 13,
+    "cand": 29,
+    "reverse_quotes_in_text": 95,
+    "identical": false,
+    "added": 19,
+    "dropped_as_inside_longer_quote": 3,
+    "sample_added": [
+     "Matthew 1:18 \"Now the birth of Jesus Christ was on this wise: When as his mother Mary was ",
+     "Genesis 1:11 \"And God said, Let the earth bring forth grass, the herb yielding seed, [and]",
+     "Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I hav"
+    ],
+    "sample_dropped": [
+     "Matthew 1:18 \"When as his mother Mary was espoused to Joseph, before they came together, s",
+     "Genesis 1:11 \"And God said, Let the earth bring forth grass, the herb yielding seed, and t",
+     "Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I hav"
+    ]
+   },
+   "ODV1-42528-dqwbcshc DEFENDER": {
+    "live": 102,
+    "cand": 102,
+    "reverse_quotes_in_text": 9,
+    "identical": true,
+    "added": 0,
+    "dropped_as_inside_longer_quote": 0,
+    "sample_added": [],
+    "sample_dropped": []
+   },
+   "ODV1-42528-dqwbcshc CHALLENGER": {
+    "live": 53,
+    "cand": 53,
+    "reverse_quotes_in_text": 0,
+    "identical": true,
+    "added": 0,
+    "dropped_as_inside_longer_quote": 0,
+    "sample_added": [],
+    "sample_dropped": []
+   },
+   "ODV1-42373-tg0w4edj DEFENDER": {
+    "live": 148,
+    "cand": 148,
+    "reverse_quotes_in_text": 16,
+    "identical": true,
+    "added": 0,
+    "dropped_as_inside_longer_quote": 0,
+    "sample_added": [],
+    "sample_dropped": []
+   },
+   "ODV1-42373-tg0w4edj CHALLENGER": {
+    "live": 105,
+    "cand": 105,
+    "reverse_quotes_in_text": 7,
+    "identical": true,
+    "added": 0,
+    "dropped_as_inside_longer_quote": 0,
+    "sample_added": [],
+    "sample_dropped": []
+   },
+   "ODV1-42071-uclot7fi DEFENDER": {
+    "live": 75,
+    "cand": 76,
+    "reverse_quotes_in_text": 11,
+    "identical": false,
+    "added": 1,
+    "dropped_as_inside_longer_quote": 0,
+    "sample_added": [
+     "Matthew 1:24–25 \"took unto him his wife: And knew her not till she had brought forth her f"
+    ],
+    "sample_dropped": []
+   },
+   "ODV1-42071-uclot7fi CHALLENGER": {
+    "live": 41,
+    "cand": 41,
+    "reverse_quotes_in_text": 11,
+    "identical": true,
+    "added": 0,
+    "dropped_as_inside_longer_quote": 0,
+    "sample_added": [],
+    "sample_dropped": []
+   },
+   "ODV1-41822-nnfywk74 DEFENDER": {
+    "live": 17,
+    "cand": 58,
+    "reverse_quotes_in_text": 157,
+    "identical": false,
+    "added": 41,
+    "dropped_as_inside_longer_quote": 0,
+    "sample_added": [
+     "Genesis 4:1 \"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I hav",
+     "1 Samuel 1:19 \"And they rose up in the morning early, and worshipped before the LORD, and ",
+     "Genesis 35:11 \"And God said unto him, I [am] God Almighty: be fruitful and multiply; a nat"
+    ],
+    "sample_dropped": []
+   },
+   "ODV1-41822-nnfywk74 CHALLENGER": {
+    "live": 42,
+    "cand": 59,
+    "reverse_quotes_in_text": 103,
+    "identical": false,
+    "added": 30,
+    "dropped_as_inside_longer_quote": 13,
+    "sample_added": [
+     "Genesis 3:15 \"And I will put enmity between thee and the woman, and between thy seed and h",
+     "Luke 1:35 \"And the angel answered and said unto her, The Holy Ghost shall come upon thee, ",
+     "Hebrews 2:14 \"the children\""
+    ],
+    "sample_dropped": [
+     "Genesis 3:15 \"between thy seed and her seed\"",
+     "Luke 1:35 \"The Holy Ghost shall come upon thee, and the power of the Highest shall oversha",
+     "John 6:42 \"the son of Joseph, whose father and mother we know\""
+    ]
+   }
+  }
+ },
+ "controls": [
+  {
+   "fix": "FIX4",
+   "name": "QR Final and QR Follow Final answer calls carry max_tokens 16000 on both routes (no 4000 left)",
+   "ok": true,
+   "detail": "QR Final: 4000x0 16000x2; QR Follow Final: 4000x0 16000x2"
+  },
+  {
+   "fix": "FIX1",
+   "name": "P forward Ref \"quote\"",
+   "ok": true,
+   "detail": "base [\"Matthew 1:20 => fear not to take unto thee Mary thy wife\"] | cand [\"Matthew 1:20 => fear not to take unto thee Mary thy wife\"]"
+  },
+  {
+   "fix": "FIX1",
+   "name": "P forward Ref: \"quote\" and margin form",
+   "ok": true,
+   "detail": "base [\"Luke 1:27 => a virgin espoused to a man\",\"Matthew 1:20 => begotten\"] | cand [\"Luke 1:27 => a virgin espoused to a man\",\"Matthew 1:20 => begotten\"]"
+  },
+  {
+   "fix": "FIX1",
+   "name": "P reverse straight quotes",
+   "ok": true,
+   "detail": "base [] | cand [\"Matthew 1:18 => she was found with child of the Holy Ghost.\"]"
+  },
+  {
+   "fix": "FIX1",
+   "name": "P reverse curly quotes",
+   "ok": true,
+   "detail": "base [] | cand [\"Matthew 1:25 => And knew her not till she had brought forth\"]"
+  },
+  {
+   "fix": "FIX1",
+   "name": "P reverse numbered book and range",
+   "ok": true,
+   "detail": "base [] | cand [\"2 Samuel 7:12-13 => which shall proceed out of thy bowels\"]"
+  },
+  {
+   "fix": "FIX1",
+   "name": "P reverse en-dash range",
+   "ok": true,
+   "detail": "base [] | cand [\"Luke 1:31–33 => thou shalt conceive in thy womb\"]"
+  },
+  {
+   "fix": "FIX1",
+   "name": "P reverse with [L1] before the parenthesis",
+   "ok": true,
+   "detail": "base [] | cand [\"John 1:14 => the Word was made flesh\"]"
+  },
+  {
+   "fix": "FIX1",
+   "name": "P reverse with qualifier inside the parenthesis",
+   "ok": true,
+   "detail": "base [] | cand [\"Romans 1:3 => of the seed of David\"]"
+  },
+  {
+   "fix": "FIX1",
+   "name": "P multi-quote line binds Ref to the nearest quote only",
+   "ok": true,
+   "detail": "base [] | cand [\"John 3:6 => second words here\"]"
+  },
+  {
+   "fix": "FIX1",
+   "name": "P a quote inside a longer quote of the same verse is dropped",
+   "ok": true,
+   "detail": "base [] | cand [\"Matthew 1:25 => And knew her not till she had brought forth\"]"
+  },
+  {
+   "fix": "FIX1",
+   "name": "N \"claim\" (Commitment 7)",
+   "ok": true,
+   "detail": "base [] | cand []"
+  },
+  {
+   "fix": "FIX1",
+   "name": "N \"claim\" (DR2)",
+   "ok": true,
+   "detail": "base [] | cand []"
+  },
+  {
+   "fix": "FIX1",
+   "name": "N \"claim\" (G1080)",
+   "ok": true,
+   "detail": "base [] | cand []"
+  },
+  {
+   "fix": "FIX1",
+   "name": "N \"claim\" (see Luke 1:27)",
+   "ok": true,
+   "detail": "base [] | cand []"
+  },
+  {
+   "fix": "FIX1",
+   "name": "N no match across a newline",
+   "ok": true,
+   "detail": "base [] | cand []"
+  },
+  {
+   "fix": "FIX1",
+   "name": "N (margin \"begotten\") is not a reference",
+   "ok": true,
+   "detail": "base [] | cand []"
+  },
+  {
+   "fix": "FIX1",
+   "name": "N book with no chapter:verse",
+   "ok": true,
+   "detail": "base [] | cand []"
+  },
+  {
+   "fix": "FIX1",
+   "name": "on all 10 stored side-texts every live verse entry survives (or is inside a longer quote of the same verse), and a text with no reverse-order quote gives the identical list",
+   "ok": true,
+   "detail": "{\"ODV1-43103-gkg7el4e DEFENDER\":{\"live\":24,\"cand\":107,\"reverse_quotes_in_text\":284,\"identical\":false,\"added\":84,\"dropped_as_inside_longer_quote\":1,\"sample_added\":[\"John 6:42 \\\"And they said, Is not this Jesus, the son of Joseph, whose father and mother we\",\"Matthew 1:16 \\\"And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is c\",\"Genesis 4:1 \\\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I hav\"],\"sample_dropped\":[\"John 6:42 \\\"the son of Joseph, whose father and mother we know\\\"\"]},\"ODV1-43103-gkg7el4e CHALLENGER\":{\"live\":13,\"cand\":29,\"reverse_quotes_in_text\":95,\"identical\":false,\"added\":19,\"dropped_as_inside_longer_quote\":3,\"sample_added\":[\"Matthew 1:18 \\\"Now the birth of Jesus Christ was on this wise: When as his mother Mary was \",\"Genesis 1:11 \\\"And God said, Let the earth bring forth grass, the herb yielding seed, [and]\",\"Genesis 4:1 \\\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I hav\"],\"sample_dropped\":[\"Matthew 1:18 \\\"When as his mother Mary was espoused to Joseph, before they came together, s\",\"Genesis 1:11 \\\"And God said, Let the earth bring forth grass, the herb yielding seed, and t\",\"Genesis 4:1 \\\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I hav\"]},\"ODV1-42528-dqwbcshc DEFENDER\":{\"live\":102,\"cand\":102,\"reverse_quotes_in_text\":9,\"identical\":true,\"added\":0,\"dropped_as_inside_longer_quote\":0,\"sample_added\":[],\"sample_dropped\":[]},\"ODV1-42528-dqwbcshc CHALLENGER\":{\"live\":53,\"cand\":53,\"reverse_quotes_in_text\":0,\"identical\":true,\"added\":0,\"dropped_as_inside_longer_quote\":0,\"sample_added\":[],\"sample_dropped\":[]},\"ODV1-42373-tg0w4edj DEFENDER\":{\"live\":148,\"cand\":148,\"reverse_quotes_in_text\":16,\"identical\":true,\"added\":0,\"dropped_as_inside_longer_quote\":0,\"sample_added\":[],\"sample_dropped\":[]},\"ODV1-42373-tg0w4edj CHALLENGER\":{\"live\":105,\"cand\":105,\"reverse_quotes_in_text\":7,\"identical\":true,\"added\":0,\"dropped_as_inside_longer_quote\":0,\"sample_added\":[],\"sample_dropped\":[]},\"ODV1-42071-uclot7fi DEFENDER\":{\"live\":75,\"cand\":76,\"reverse_quotes_in_text\":11,\"identical\":false,\"added\":1,\"dropped_as_inside_longer_quote\":0,\"sample_added\":[\"Matthew 1:24–25 \\\"took unto him his wife: And knew her not till she had brought forth her f\"],\"sample_dropped\":[]},\"ODV1-42071-uclot7fi CHALLENGER\":{\"live\":41,\"cand\":41,\"reverse_quotes_in_text\":11,\"identical\":true,\"added\":0,\"dropped_as_inside_longer_quote\":0,\"sample_added\":[],\"sample_dropped\":[]},\"ODV1-41822-nnfywk74 DEFENDER\":{\"live\":17,\"cand\":58,\"reverse_quotes_in_text\":157,\"identical\":false,\"added\":41,\"dropped_as_inside_longer_quote\":0,\"sample_added\":[\"Genesis 4:1 \\\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I hav\",\"1 Samuel 1:19 \\\"And they rose up in the morning early, and worshipped before the LORD, and \",\"Genesis 35:11 \\\"And God said unto him, I [am] God Almighty: be fruitful and multiply; a nat\"],\"sample_dropped\":[]},\"ODV1-41822-nnfywk74 CHALLENGER\":{\"live\":42,\"cand\":59,\"reverse_quotes_in_text\":103,\"identical\":false,\"added\":30,\"dropped_as_inside_longer_quote\":13,\"sample_added\":[\"Genesis 3:15 \\\"And I will put enmity between thee and the woman, and between thy seed and h\",\"Luke 1:35 \\\"And the angel answered and said unto her, The Holy Ghost shall come upon thee, \",\"Hebrews 2:14 \\\"the children\\\"\"],\"sample_dropped\":[\"Genesis 3:15 \\\"between thy seed and her seed\\\"\",\"Luke 1:35 \\\"The Holy Ghost shall come upon thee, and the power of the Highest shall oversha\",\"John 6:42 \\\"the son of Joseph, whose father and mother we know\\\"\"]}}"
+  },
+  {
+   "fix": "FIX2",
+   "name": "P judge spares an r2 (92) charge both readers find NOT STATED: live raises an item, candidate does not",
+   "ok": true,
+   "detail": "base [\"C3\",\"C92r2\",\"D2\"] | cand [\"C3\",\"D2\"]"
+  },
+  {
+   "fix": "FIX2",
+   "name": "N round 3 premises (r2:false, C3 and D2) spared: still raised by the candidate, same as live",
+   "ok": true,
+   "detail": "cand [\"C3\",\"D2\"]"
+  },
+  {
+   "fix": "FIX2",
+   "name": "N round 3 premises counted: no item, live and candidate",
+   "ok": true,
+   "detail": "base [\"C92r2\"] | cand []"
+  },
+  {
+   "fix": "FIX2",
+   "name": "N acx531Cure (KEEP verse test, CHANGE count test, pkgPS refusal), acx531Apply, acx531R2 and acx531R2Charge are byte-identical live vs candidate",
+   "ok": true,
+   "detail": "compared by text"
+  },
+  {
+   "fix": "FIX2",
+   "name": "N round 3 E-ASSUME CHANGE: counting premise 3 is CURED; also regrading premise 5 is refused by pkgPS (live and candidate)",
+   "ok": true,
+   "detail": "base [\"CURED\",\"UNCURED\",\"the change regrades premise 5, which this item does not name (pkgPS) (pkgACX, ASK 531)\"] | cand [\"CURED\",\"UNCURED\",\"the change regrades premise 5, which this item does not name (pkgPS) (pkgACX, ASK 531)\"]"
+  },
+  {
+   "fix": "FIX2",
+   "name": "Assume Check Record (whole node): r2 premise 92 keeps its fact row but raises no ITEM; premise 3 still raises its ITEM",
+   "ok": true,
+   "detail": "items base seatA:3,seatA:92 | cand seatA:3 ; facts base 3:true,92:true | cand 3:true,92:true"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P || KEEP form unchanged",
+   "ok": true,
+   "detail": "base S1:KEEP | cand S1:KEEP | cand WHY: \"the counter-row\" is weighed"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P colon form KEPT",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:KEEP | cand WHY: the line stands on \"that which is conceived\""
+  },
+  {
+   "fix": "FIX3",
+   "name": "P colon form KEEP (grade #15 defect 1)",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:KEEP | cand WHY: the counter-row is weighed"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P colon form KEEP with a matching head line in the reply stays KEEP with no TO (grade #15 defect 1)",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:KEEP | cand WHY: stands"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P colon form KEEP AS TO THE COUNT",
+   "ok": true,
+   "detail": "base S4:NO ANSWER(WNR) | cand S4:KEEP | cand WHY: unchanged"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P lower-case colon form keep",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:KEEP | cand WHY: weighed"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P colon form KEPT AS TO THE COUNT",
+   "ok": true,
+   "detail": "base S4:NO ANSWER(WNR) | cand S4:KEEP | cand WHY: premise 92 is outside the ledger"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P colon form CHANGED, new line ABOVE the answers (sol layout)",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:CHANGE[D6 vs C4 (Matthew 1:20; Romans 1:3): UNDERDETERMINED -- both readings stand] | cand WHY: regraded UNDERDETERMINED"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P colon form CHANGED, new line BELOW the answers",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:CHANGE[D6 vs C4 (Matthew 1:20): STANDS -- answered] | cand WHY: regraded"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P CHANGED -- RETRACTED on a FORCED item with no FORCED line left",
+   "ok": true,
+   "detail": "base S3:NO ANSWER(WNR) | cand S3:CHANGE[RETRACTED: the former forced line for D6 vs C4] | cand WHY: RETRACTED: the former forced line for D6 vs C4"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P ANSWER CHECK matched on the same verse under another round bracket",
+   "ok": true,
+   "detail": "base S2:NO ANSWER(WNR) | cand S2:CHANGE[ANSWER CHECK: Luke 1:35 -- [CR4] -- MEANS: \"the angel answers how\" -- ANSWER: \"x] | cand WHY: now MEETS"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P two candidate lines: the one sharing most MEANS words is taken",
+   "ok": true,
+   "detail": "base S2:NO ANSWER(WNR) | cand S2:CHANGE[ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: \"the angel answers how with the Holy ] | cand WHY: regraded"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P ASK 527 \"Sn RESPONSE:\" unchanged",
+   "ok": true,
+   "detail": "base S4:KEEP | cand S4:KEEP | cand WHY: -- the count stands"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P JSON-wrapped reply (escaped newlines; trailing quote and brace stripped from the WHY)",
+   "ok": true,
+   "detail": "base S5:NO ANSWER(WNR) | cand S5:CHANGE[RESULT: UNDERDETERMINED -- x] | cand WHY: the result is now UNDERDETERMINED"
+  },
+  {
+   "fix": "FIX3",
+   "name": "P JSON-wrapped reply whose matched TO line ends the JSON string: TO carries no trailing quote or brace (grade #15 defect 2)",
+   "ok": true,
+   "detail": "base S5:NO ANSWER(WNR) | cand S5:CHANGE[RESULT: UNDERDETERMINED -- x] | cand WHY: fixed"
+  },
+  {
+   "fix": "FIX3",
+   "name": "N prose \"as noted in S4\" is not an answer",
+   "ok": true,
+   "detail": "base S4:NO ANSWER(WNR) | cand S4:NO ANSWER(WNR)"
+  },
+  {
+   "fix": "FIX3",
+   "name": "N \"SENDBACK S3 was reviewed\" (no colon, no answer word)",
+   "ok": true,
+   "detail": "base S3:NO ANSWER(WNR) | cand S3:NO ANSWER(WNR)"
+  },
+  {
+   "fix": "FIX3",
+   "name": "N \"SENDBACK S3: reviewed\" (no answer word after the colon)",
+   "ok": true,
+   "detail": "base S3:NO ANSWER(WNR) | cand S3:NO ANSWER(WNR)"
+  },
+  {
+   "fix": "FIX3",
+   "name": "N KEEPING is not KEEP",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:NO ANSWER(WNR)"
+  },
+  {
+   "fix": "FIX3",
+   "name": "N malformed CHANGED with no matching line stays WRITTEN, NOT READ (never coerced to KEEP)",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:NO ANSWER(WNR)"
+  },
+  {
+   "fix": "FIX3",
+   "name": "N true silence stays silent (not named, no answer)",
+   "ok": true,
+   "detail": "base S5:NO ANSWER | cand S5:NO ANSWER"
+  },
+  {
+   "fix": "FIX3",
+   "name": "N \"SENDBACK S1: CHANGE TO: ...\" without || is left to the || readers (live behaviour)",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:NO ANSWER(WNR)"
+  },
+  {
+   "fix": "FIX3",
+   "name": "N a || answer earlier in the reply wins over a later colon answer",
+   "ok": true,
+   "detail": "base S1:KEEP | cand S1:KEEP | cand WHY: a"
+  },
+  {
+   "fix": "FIX3",
+   "name": "N dash form (pkgGDS) unchanged",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:NO ANSWER(WNR)"
+  },
+  {
+   "fix": "FIX3",
+   "name": "N an answer line is never taken as the TO of another item",
+   "ok": true,
+   "detail": "base S1:NO ANSWER(WNR) | cand S1:NO ANSWER(WNR)"
+  },
+  {
+   "fix": "FIX3",
+   "name": "NULL control: a null reply leaves every item NO ANSWER and silent (not named), live and candidate",
+   "ok": true,
+   "detail": "base NO ANSWER,NO ANSWER,NO ANSWER,NO ANSWER,NO ANSWER | cand NO ANSWER,NO ANSWER,NO ANSWER,NO ANSWER,NO ANSWER"
+  },
+  {
+   "fix": "FIX3",
+   "name": "NULL control: a empty reply leaves every item NO ANSWER and silent (not named), live and candidate",
+   "ok": true,
+   "detail": "base NO ANSWER,NO ANSWER,NO ANSWER,NO ANSWER,NO ANSWER | cand NO ANSWER,NO ANSWER,NO ANSWER,NO ANSWER,NO ANSWER"
+  },
+  {
+   "fix": "FIX4",
+   "name": "P empty reply cut at the limit (43103 Q5 shape) reads as no answer, and says it was cut",
+   "ok": true,
+   "detail": "base \"\" | cand null | cand line: (no answer: the reply was cut off at its token limit)"
+  },
+  {
+   "fix": "FIX4",
+   "name": "P blank (whitespace) reply reads as no answer",
+   "ok": true,
+   "detail": "base \"  \\n \" | cand null | cand line: (no answer)"
+  },
+  {
+   "fix": "FIX4",
+   "name": "N normal answer unchanged",
+   "ok": true,
+   "detail": "base \"It fits because x.\" | cand \"It fits because x.\" | cand line: It fits because x."
+  },
+  {
+   "fix": "FIX4",
+   "name": "N non-empty answer cut at the limit is kept (42528 Q3 shape)",
+   "ok": true,
+   "detail": "base \"Partial answer\" | cand \"Partial answer\" | cand line: Partial answer"
+  },
+  {
+   "fix": "FIX4",
+   "name": "N no reply (null) stays no answer",
+   "ok": true,
+   "detail": "base null | cand null | cand line: (no answer)"
+  },
+  {
+   "fix": "FIX4",
+   "name": "N anthropic empty content stays no answer",
+   "ok": true,
+   "detail": "base null | cand null | cand line: (no answer: the reply was cut off at its token limit)"
+  },
+  {
+   "fix": "FIX4",
+   "name": "qfCheck rule \"x.answer==null -> has no answer to follow up\" is unchanged in QR Follow Build",
+   "ok": true,
+   "detail": "text check"
+  },
+  {
+   "fix": "NEUTRAL",
+   "name": "no drift-guard, corpus, conclusion or sight text in any added code (Rulings 382/383)",
+   "ok": true,
+   "detail": "0 hits"
+  },
+  {
+   "fix": "NEUTRAL",
+   "name": "no added code names one side to treat it differently (Fix 1 reads both sides' texts with one regex; Fix 3 reads every seat; Fix 4 both sides)",
+   "ok": true,
+   "detail": "scan of added text"
+  }
+ ],
+ "gates": [
+  {
+   "name": "A/ODV1-43103-gkg7el4e base Assume Check Build premises == stored E-ASSUME fact rows",
+   "ok": true,
+   "detail": "CHALLENGER 1, CHALLENGER 3, CHALLENGER 4, CHALLENGER 5, CHALLENGER 91, CHALLENGER 92, CHALLENGER 93, CHALLENGER 94, CHALLENGER 95, CHALLENGER 96, DEFENDER 3, DEFENDER 5"
+  },
+  {
+   "name": "A/ODV1-43103-gkg7el4e base Assume Check Build presses == stored E-PRESS rows",
+   "ok": true,
+   "detail": "23 stored, 23 base in scope"
+  },
+  {
+   "name": "A/ODV1-43103-gkg7el4e base Assume Check Record fact statuses == stored",
+   "ok": true,
+   "detail": "24 fact rows"
+  },
+  {
+   "name": "A/ODV1-43103-gkg7el4e base Assume Check Record press reads == stored",
+   "ok": true,
+   "detail": "{\"NOT FOOTED\":13,\"FOOTED\":10}"
+  },
+  {
+   "name": "A/ODV1-42528-dqwbcshc base Assume Check Build premises == stored E-ASSUME fact rows",
+   "ok": true,
+   "detail": "CHALLENGER 3, CHALLENGER 91, CHALLENGER 92, CHALLENGER 93, CHALLENGER 94, CHALLENGER 95, CHALLENGER 96"
+  },
+  {
+   "name": "A/ODV1-42528-dqwbcshc base Assume Check Build presses == stored E-PRESS rows",
+   "ok": true,
+   "detail": "46 stored, 46 base in scope"
+  },
+  {
+   "name": "A/ODV1-42528-dqwbcshc base Assume Check Record fact statuses == stored",
+   "ok": true,
+   "detail": "15 fact rows"
+  },
+  {
+   "name": "A/ODV1-42528-dqwbcshc base Assume Check Record press reads == stored",
+   "ok": true,
+   "detail": "{\"NOT FOOTED\":31,\"FOOTED\":15}"
+  },
+  {
+   "name": "A/ODV1-42373-tg0w4edj base Assume Check Build premises == stored E-ASSUME fact rows (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "DEFENDER 1, DEFENDER 2, DEFENDER 6"
+  },
+  {
+   "name": "A/ODV1-42373-tg0w4edj base Assume Check Build presses == stored E-PRESS rows (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "30 stored, 30 base in scope"
+  },
+  {
+   "name": "A/ODV1-42373-tg0w4edj base Assume Check Record fact statuses == stored (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "3 fact rows"
+  },
+  {
+   "name": "A/ODV1-42373-tg0w4edj base Assume Check Record press reads == stored (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "{\"NOT FOOTED\":19,\"FOOTED\":11}"
+  },
+  {
+   "name": "A/ODV1-42071-uclot7fi base Assume Check Build premises == stored E-ASSUME fact rows (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "CHALLENGER 2, DEFENDER 1, DEFENDER 3, DEFENDER 4"
+  },
+  {
+   "name": "A/ODV1-42071-uclot7fi base Assume Check Build presses == stored E-PRESS rows (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "30 stored, 30 base in scope"
+  },
+  {
+   "name": "A/ODV1-42071-uclot7fi base Assume Check Record fact statuses == stored (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "4 fact rows"
+  },
+  {
+   "name": "A/ODV1-42071-uclot7fi base Assume Check Record press reads == stored (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "{\"NOT FOOTED\":13,\"FOOTED\":17}"
+  },
+  {
+   "name": "A/ODV1-41822-nnfywk74 base Assume Check Build premises == stored E-ASSUME fact rows (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "DEFENDER 1, DEFENDER 2, DEFENDER 3, DEFENDER 4, DEFENDER 5, DEFENDER 6"
+  },
+  {
+   "name": "A/ODV1-41822-nnfywk74 base Assume Check Build presses == stored E-PRESS rows (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "37 stored, 37 base in scope"
+  },
+  {
+   "name": "A/ODV1-41822-nnfywk74 base Assume Check Record fact statuses == stored (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "9 fact rows"
+  },
+  {
+   "name": "A/ODV1-41822-nnfywk74 base Assume Check Record press reads == stored (VERSION-LIMITED)",
+   "ok": true,
+   "detail": "{\"FOOTED\":20,\"NOT FOOTED\":17}"
+  },
+  {
+   "name": "B base acx531Cure KEEP reading == stored cure_status on every stored E-ASSUME KEEP row",
+   "ok": true,
+   "detail": "12/12"
+  },
+  {
+   "name": "C candidate keeps every non-r2 E-ASSUME item of the live code (only r2 items removed)",
+   "ok": true,
+   "detail": "15 judgments"
+  },
+  {
+   "name": "D send-back pass reconstruction: stored SENDBACK Sn in response_line == reconstructed item number",
+   "ok": true,
+   "detail": "286 checked, 0 mismatches"
+  },
+  {
+   "name": "D base reader reproduces stored answer word on every stored send-back row",
+   "ok": true,
+   "detail": "315/315"
+  },
+  {
+   "name": "D base reader reproduces stored TO text on every stored send-back row",
+   "ok": true,
+   "detail": "315/315"
+  },
+  {
+   "name": "D base reader reproduces stored WRITTEN, NOT READ flag on every stored send-back row",
+   "ok": true,
+   "detail": "315/315"
+  },
+  {
+   "name": "E/ODV1-42373-tg0w4edj base qrQA reproduces every stored QR answer",
+   "ok": true,
+   "detail": "6/6"
+  },
+  {
+   "name": "E/ODV1-42528-dqwbcshc base qrQA reproduces every stored QR answer",
+   "ok": true,
+   "detail": "9/9"
+  },
+  {
+   "name": "E/ODV1-43103-gkg7el4e base qrQA reproduces every stored QR answer",
+   "ok": true,
+   "detail": "6/6"
+  }
+ ],
+ "summary": {
+  "controls": 61,
+  "controls_passed": 61,
+  "gates": 29,
+  "gates_passed": 29
+ },
+ "ok": true
+}

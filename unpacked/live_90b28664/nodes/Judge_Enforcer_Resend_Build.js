@@ -1,0 +1,3 @@
+const RB=$('Judge Enforcer Retry Build').all().map(x=>x.json),RR=$input.all().map(x=>x.json),out=[];  
+RB.forEach((h,k)=>{const r=RR[k];const c=r&&Array.isArray(r.choices)&&r.choices[0];const w=!c?'no choices':!String((c.message&&c.message.content)||'').trim()?(c.finish_reason==='length'?'empty content (finish_reason length)':'empty content'):null;if(h&&h.esr_retry===true&&h.body&&w)out.push({json:{ers_resend:true,ers_k:k,ers_why:w,body:h.body,model:h.model,run_token:h.run_token}});});
+return out.length?out:[{json:{ers_resend:false}}];

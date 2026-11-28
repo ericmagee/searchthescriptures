@@ -1,0 +1,33 @@
+const TOK=$('Init Seats').first().json.run_token;const RT=' run_token='+TOK;
+const S=$('Init Seats').first().json;const fail=m=>{throw new Error('ORACLE_DEBATE_V1 Resolve refused: '+m+RT);};
+const M={};$('Fetch Models').all().forEach(i=>{const x=i.json;if(x&&x.seat)M[x.seat]=x;});
+const need=k=>{const x=M[k];if(!x)fail('seat "'+k+'" has no ACTIVE model_config row.');if(!x.api_model)fail('seat "'+k+'" has no api_model.');const mt=Number(x.max_tokens)||0;if(mt<=0)fail('seat "'+k+'" has no max_tokens.');return x;};
+const tok=(fam,mt)=>fam==='anthropic'?Math.max(mt,6000):fam==='openai'?mt:mt;
+const __AID=m=>{const x=String(m||'');return /^anthropic\//.test(x)?x.slice(10).replace(/\./g,'-'):x;};const __AOK=id=>/^claude-(?:opus|sonnet|fable|mythos)-\d+(?:-\d+)?$/.test(String(id||''));
+const seatModel=s=>{const x=need(s.mc_seat);const dir=/^anthropic\//.test(String(x.api_model));if(dir&&!__AOK(__AID(x.api_model)))fail('VALIDATION: seat "'+s.mc_seat+'" api_model "'+x.api_model+'" maps to the direct Anthropic id "'+__AID(x.api_model)+'", which is not a known form (claude-<opus|sonnet|fable|mythos>-<n>[-<n>]); no call made.');const f=dir?'anthropic':s.fam;return {...s,fam:f,...(dir?{direct_model:__AID(x.api_model),via_engine_fam:s.fam}:{}),model:x.api_model,tok:tok(f,Number(x.max_tokens))};};
+const D=seatModel(S.defender);const C=seatModel(S.challenger);
+const enf=need('luna');const ds=M['deepseek']||enf;  
+const JFAM={deepseek:'deepseek',gemini:'openrouter',grok:'openrouter',chatgpt:'openrouter',mimo:'openrouter',glm:'openrouter',alt_minimax31:'openrouter',qwen:'openrouter',sol:'openrouter',sol62:'openrouter',luna:'openrouter',argon:'openrouter',hydrogen:'openrouter',neon:'openrouter'/* ASK 623 */,spark:'openrouter',ernie:'openrouter',ember:'openrouter',glm_legal:'openrouter',qwen4max:'openrouter',hy4:'openrouter',hy4_flash:'openrouter',sonnet:'openrouter'};  
+const judges=S.panel_order.map(k=>{const x=need(k);return {seat:k,fam:JFAM[k],api_model:x.api_model,max_tokens:Math.max(Number(x.max_tokens)||0,4000)};});
+const reserve0=(S.panel_reserve&&M[S.panel_reserve]&&M[S.panel_reserve].api_model&&Number(M[S.panel_reserve].max_tokens)>0)?{seat:S.panel_reserve,fam:JFAM[S.panel_reserve],api_model:M[S.panel_reserve].api_model,max_tokens:Math.max(Number(M[S.panel_reserve].max_tokens)||0,4000)}:null;
+const famOf=k=>{const x=M[k];const f=x&&x.family?String(x.family).trim().toLowerCase():'';if(!f)fail('seat "'+k+'" has no family in model_config (BB-6993).');return f;};
+const debFam=[famOf(D.mc_seat),famOf(C.mc_seat)];
+if(debFam.indexOf('minimax')>=0)fail('MiniMax never debates (BB-6997): a debater seat is of family minimax in model_config.');
+const __CC=k=>famOf(k)==='anthropic'&&debFam.every(f=>f==='anthropic');  
+const __MN601=m=>String(m||'').trim().toLowerCase().replace(/^anthropic\//,'').replace(/\./g,'-'); /* ASK 601: model match (trim, lower-case, drop anthropic/, . to -) */
+const __DM601=[D.model,C.model].map(__MN601);const __SM601=m=>!!m&&__DM601.indexOf(__MN601(m))>=0;
+S.panel_order.forEach(k=>{const x=M[k];if(x&&__SM601(x.api_model))fail('judge seat "'+k+'" runs '+x.api_model+', the same model as a debater (ASK 601).');});
+S.panel_order.forEach(k=>{if(!__CC(k)&&debFam.indexOf(famOf(k))>=0)fail('judge seat "'+k+'" is of family '+famOf(k)+', which debates in this debate (BB-6993).');});
+if(S.single_judge&&!__CC(S.single_judge)&&debFam.indexOf(famOf(S.single_judge))>=0)fail('single judge seat "'+S.single_judge+'" is of family '+famOf(S.single_judge)+', which debates in this debate (BB-6993).');
+const reserve=(reserve0&&!__SM601(reserve0.api_model)&&(__CC(reserve0.seat)||debFam.indexOf(famOf(reserve0.seat))<0))?reserve0:null;
+const __EF608=(()=>{const fo=k=>{const x=M[k];return x&&x.family?String(x.family).trim().toLowerCase():'';};if(debFam.indexOf(fo('luna'))<0)return {seat:'luna',x:enf};const k='glm';const x=M[k];const why='luna is of family '+fo('luna')+', which debates in this debate';if(!x||!x.api_model||!(Number(x.max_tokens)>0)||JFAM[k]!=='openrouter')fail('ENFORCER: '+why+', and the backup enforcer seat "'+k+'" has no active OpenRouter model_config row with api_model and max_tokens (ASK 608).');if(!fo(k)||debFam.indexOf(fo(k))>=0)fail('ENFORCER: '+why+', and the backup enforcer seat "'+k+'" is of family '+(fo(k)||'(none)')+', which may not enforce here (ASK 608).');if([...(S.panel_order||[]),S.panel_reserve,S.single_judge].indexOf(k)>=0)fail('ENFORCER: '+why+', and the backup enforcer seat "'+k+'" is seated as a judge in this run (ASK 608).');return {seat:k,x,barred:why};})(); /* ASK 608: ruling 537, the enforcer is never of a debater's family; luna stays unless barred, else the operator's backup seat */
+if(__EF608.barred)$execution.customData.set('enforcer_seat',__EF608.seat); /* ASK 608 */
+const alternates=(S.alt_order||[]).filter(k=>JFAM[k]==='openrouter'&&M[k]&&M[k].api_model&&Number(M[k].max_tokens)>0).map(k=>({seat:k,fam:'openrouter',api_model:M[k].api_model,max_tokens:Math.max(Number(M[k].max_tokens)||0,4000),family:famOf(k)})).filter(a=>(a.family==='anthropic'&&debFam.every(f=>f==='anthropic'))||debFam.indexOf(a.family)<0).filter(a=>!__SM601(a.api_model)).filter(a=>a.seat!==__EF608.seat); /* ASK 608: the enforcer is not an alternate */
+const debaters=[D,C].map((x,i)=>({engine:x.engine,model:x.model,family:debFam[i]}));
+const gRaw=$('Fetch Drift Guards').all().map(i=>i.json);const gSeen=new Set();const g=[];for(const x of gRaw){if(x&&x.rule_num!==undefined&&!gSeen.has(x.rule_num)){gSeen.add(x.rule_num);g.push(x);}}
+const t=$('Fetch Tensions').all().map(i=>i.json).filter(x=>x&&x.item);
+const guards=g.filter(x=>x.rule_num<=12||x.priority==='CRITICAL'||x.always_inject===true);const gsrc=guards.length>0?guards:g.slice(0,12);
+const gt=gsrc.length>0?'\n\nACTIVE DRIFT GUARDS (full text -- your private instructions, binding on you; never name or number a guard in the debate: argue what it holds, from the text):\n'+gsrc.map(x=>'DG-'+x.rule_num+' ['+(x.priority||'?')+'] '+x.subject+': '+x.rule).join('\n\n'):'';
+const tt=t.length>0?'\n\nOPEN TENSIONS:\n'+t.slice(0,10).map(x=>'- '+String(x.item).slice(0,120)+' ['+x.anchor_verse+']').join('\n'):'';
+$execution.customData.set('guard_count',String(gsrc.length));
+return [{json:{run_token:TOK,defender:D,challenger:C,deepseek:{api_model:ds.api_model,max_tokens:Number(ds.max_tokens)},enforcer:{seat:__EF608.seat,api_model:__EF608.x.api_model,max_tokens:Number(__EF608.x.max_tokens)},...(__EF608.barred?{enforcer_barred:{seat:'luna',why:__EF608.barred}}:{}),judges,reserve,alternates,debaters,gt,tt,gl:gsrc.length,jlabel:Object.fromEntries((judges||[]).map((j,i)=>[j&&j.seat,'Judge '+(i+1)]).filter(x=>x[0]))}}];

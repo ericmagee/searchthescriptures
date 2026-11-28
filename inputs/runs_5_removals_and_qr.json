@@ -1,0 +1,1139 @@
+[
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "replaced",
+      "seat": "chatgpt",
+      "api_model": "openai/gpt-6.1-terra",
+      "debate_id": "f810b760-5b90-4f1b-9aa2-bf15649dad7d",
+      "run_token": "ODV1-41822-nnfywk74",
+      "created_at": "2026-11-23T21:10:16.351186+00:00",
+      "drv_uncured": 1,
+      "replaced_by": "qwen4max",
+      "removed_rules": [
+        "E-COL UNCURED x1",
+        "UNREAD COUNTED LINE x1"
+      ],
+      "alternates_tried": null,
+      "replaced_by_model": "qwen/qwen4-max"
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "replaced",
+      "seat": "sol62",
+      "api_model": "openai/gpt-6.2-sol",
+      "debate_id": "f810b760-5b90-4f1b-9aa2-bf15649dad7d",
+      "run_token": "ODV1-41822-nnfywk74",
+      "created_at": "2026-11-23T21:10:16.351186+00:00",
+      "drv_uncured": 2,
+      "replaced_by": "argon",
+      "removed_rules": [
+        "E-GATE NOT APPLIED x2",
+        "UNREAD COUNTED LINE x4"
+      ],
+      "alternates_tried": null,
+      "replaced_by_model": "google/gemini-4-argon"
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "replaced",
+      "seat": "spark",
+      "api_model": "meta/muse-spark-1.3",
+      "debate_id": "e7f6922f-746c-41f6-9f86-d3e5d3bb53c8",
+      "run_token": "ODV1-42373-tg0w4edj",
+      "created_at": "2026-11-24T23:21:10.22689+00:00",
+      "drv_uncured": 2,
+      "replaced_by": "chatgpt",
+      "removed_rules": [
+        "K-B (cure) x1",
+        "K-G4 (cure) x1"
+      ],
+      "alternates_tried": null,
+      "replaced_by_model": "openai/gpt-6.1-terra"
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "not_counted",
+      "seat": "sol62",
+      "api_model": "openai/gpt-6.2-sol",
+      "debate_id": "0731a1ea-d7c0-4787-ab06-241968a1540c",
+      "run_token": "ODV1-43103-gkg7el4e",
+      "created_at": "2026-11-27T17:20:03.200513+00:00",
+      "drv_uncured": 6,
+      "replaced_by": null,
+      "removed_rules": [
+        "ASSUMPTION UNCURED x6",
+        "UNREAD COUNTED LINE x6 (read 12, count differs)"
+      ],
+      "alternates_tried": [
+        {
+          "why": "no pool model passes the guards: chatgpt G4: openai/gpt-6.1-terra is already offered to an earlier removed seat; sonnet G3: anthropic/claude-sonnet-5.5 already sits on this panel",
+          "seat": "sol62",
+          "model": "none",
+          "result": "NOT SEATED",
+          "alternate": "none"
+        }
+      ],
+      "replaced_by_model": null
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "not_counted",
+      "seat": "sonnet",
+      "api_model": "anthropic/claude-sonnet-5.5",
+      "debate_id": "0731a1ea-d7c0-4787-ab06-241968a1540c",
+      "run_token": "ODV1-43103-gkg7el4e",
+      "created_at": "2026-11-27T17:20:03.200513+00:00",
+      "drv_uncured": 1,
+      "replaced_by": null,
+      "removed_rules": null,
+      "alternates_tried": [
+        {
+          "why": "unseated after its enforcer send-back and gate: 5 uncured item(s)",
+          "seat": "sonnet",
+          "model": "openai/gpt-6.1-terra",
+          "result": "NOT SEATED",
+          "alternate": "chatgpt"
+        }
+      ],
+      "replaced_by_model": null
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "not_counted",
+      "seat": "sol62",
+      "api_model": "openai/gpt-6.2-sol",
+      "debate_id": "e0e528d8-0afa-4928-b2f9-d821952c91d6",
+      "run_token": "ODV1-42528-dqwbcshc",
+      "created_at": "2026-11-25T04:59:11.428198+00:00",
+      "drv_uncured": 1,
+      "replaced_by": null,
+      "removed_rules": [
+        "DECIDING LINE UNCURED x1"
+      ],
+      "alternates_tried": [
+        {
+          "why": "no pool model passes the guards: chatgpt G4: openai/gpt-6.1-terra is already offered to an earlier removed seat; sonnet G4: anthropic/claude-sonnet-5.5 is already offered to an earlier removed seat",
+          "seat": "sol62",
+          "model": "none",
+          "result": "NOT SEATED",
+          "alternate": "none"
+        }
+      ],
+      "replaced_by_model": null
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "not_counted",
+      "seat": "qwen4max",
+      "api_model": "qwen/qwen4-max",
+      "debate_id": "7124c5fb-d21b-4f3d-a036-25c628b3e955",
+      "run_token": "ODV1-42071-uclot7fi",
+      "created_at": "2026-11-24T03:57:22.13458+00:00",
+      "drv_uncured": 1,
+      "replaced_by": null,
+      "removed_rules": [
+        "E-COL UNCURED x1"
+      ],
+      "alternates_tried": [
+        {
+          "why": "no pool model passes the guards: argon G4: google/gemini-4-argon is already offered to an earlier removed seat",
+          "seat": "qwen4max",
+          "model": "none",
+          "result": "NOT SEATED",
+          "alternate": "none"
+        }
+      ],
+      "replaced_by_model": null
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "not_counted",
+      "seat": "sol",
+      "api_model": "openai/gpt-6.1-sol",
+      "debate_id": "e0e528d8-0afa-4928-b2f9-d821952c91d6",
+      "run_token": "ODV1-42528-dqwbcshc",
+      "created_at": "2026-11-25T04:59:11.428198+00:00",
+      "drv_uncured": 9,
+      "replaced_by": null,
+      "removed_rules": [
+        "E-COL UNCURED x6",
+        "COLLISION GRADE UNCURED x3",
+        "ASSUMPTION UNCURED x1",
+        "E-GATE NOT APPLIED x3",
+        "UNREAD COUNTED LINE x17 (read 30, count differs)"
+      ],
+      "alternates_tried": [
+        {
+          "why": "seat \"sonnet\" returned content null (finish_reason length). NO ROW IS WRITTEN. run_token=ODV1-42528-dqwbcshc",
+          "seat": "sol",
+          "model": "anthropic/claude-sonnet-5.5",
+          "result": "NOT SEATED",
+          "alternate": "sonnet"
+        },
+        {
+          "why": "no pool model passes the guards: chatgpt G5 (pkgA2R): openai/gpt-6.1-terra was tried in the first alternate round; sonnet G4: anthropic/claude-sonnet-5.5 is already offered to an earlier removed seat",
+          "seat": "sol",
+          "model": "none",
+          "result": "NOT SEATED",
+          "alternate": "none"
+        }
+      ],
+      "replaced_by_model": null
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "not_counted",
+      "seat": "qwen4max",
+      "api_model": "qwen/qwen4-max",
+      "debate_id": "e0e528d8-0afa-4928-b2f9-d821952c91d6",
+      "run_token": "ODV1-42528-dqwbcshc",
+      "created_at": "2026-11-25T04:59:11.428198+00:00",
+      "drv_uncured": 1,
+      "replaced_by": null,
+      "removed_rules": [
+        "DECIDING LINE UNCURED x1"
+      ],
+      "alternates_tried": [
+        {
+          "why": "unseated after its enforcer send-back and gate: 3 uncured item(s)",
+          "seat": "qwen4max",
+          "model": "openai/gpt-6.1-terra",
+          "result": "NOT SEATED",
+          "alternate": "chatgpt"
+        },
+        {
+          "why": "seat \"sonnet\" returned no JSON object. First 200 chars: (\"verdict_tag\":\"BROKEN\",\"defense_standing\":\"PROP-DEPENDENT\",\"challenge_standing\":\"PROP-DEPENDENT\",\"conceded_links\":1,\"challenger_conceded_links\":2,\"counted_premises_defender\":(6),\"counted_premises_cha run_token=ODV1-42528-dqwbcshc (finish_reaso",
+          "seat": "qwen4max",
+          "model": "anthropic/claude-sonnet-5.5",
+          "result": "NOT SEATED",
+          "alternate": "sonnet"
+        }
+      ],
+      "replaced_by_model": null
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "not_counted",
+      "seat": "sol",
+      "api_model": "openai/gpt-6.1-sol",
+      "debate_id": "0731a1ea-d7c0-4787-ab06-241968a1540c",
+      "run_token": "ODV1-43103-gkg7el4e",
+      "created_at": "2026-11-27T17:20:03.200513+00:00",
+      "drv_uncured": 23,
+      "replaced_by": null,
+      "removed_rules": [
+        "E-COL UNCURED x8",
+        "COLLISION GRADE UNCURED x3",
+        "LAYERS UNCURED x2",
+        "ABSENCE GRADE UNCURED x2",
+        "ASSUMPTION UNCURED x7",
+        "DECIDING LINE UNCURED x1"
+      ],
+      "alternates_tried": [
+        {
+          "why": "no pool model passes the guards: chatgpt G4: openai/gpt-6.1-terra is already offered to an earlier removed seat; sonnet G3: anthropic/claude-sonnet-5.5 already sits on this panel",
+          "seat": "sol",
+          "model": "none",
+          "result": "NOT SEATED",
+          "alternate": "none"
+        }
+      ],
+      "replaced_by_model": null
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "not_counted",
+      "seat": "spark",
+      "api_model": "meta/muse-spark-1.3",
+      "debate_id": "7124c5fb-d21b-4f3d-a036-25c628b3e955",
+      "run_token": "ODV1-42071-uclot7fi",
+      "created_at": "2026-11-24T03:57:22.13458+00:00",
+      "drv_uncured": 1,
+      "replaced_by": null,
+      "removed_rules": [
+        "E-COL UNCURED x1",
+        "UNREAD COUNTED LINE x2 (read 3, count differs)"
+      ],
+      "alternates_tried": [
+        {
+          "why": "no pool model passes the guards: argon G4: google/gemini-4-argon is already offered to an earlier removed seat",
+          "seat": "spark",
+          "model": "none",
+          "result": "NOT SEATED",
+          "alternate": "none"
+        }
+      ],
+      "replaced_by_model": null
+    }
+  },
+  {
+    "tbl": "removals",
+    "row_data": {
+      "kind": "not_counted",
+      "seat": "gemini",
+      "api_model": "google/gemini-3.8-flash",
+      "debate_id": "7124c5fb-d21b-4f3d-a036-25c628b3e955",
+      "run_token": "ODV1-42071-uclot7fi",
+      "created_at": "2026-11-24T03:57:22.13458+00:00",
+      "drv_uncured": 1,
+      "replaced_by": null,
+      "removed_rules": null,
+      "alternates_tried": [
+        {
+          "why": "unseated after its enforcer send-back and gate: 1 uncured item(s)",
+          "seat": "gemini",
+          "model": "google/gemini-4-argon",
+          "result": "NOT SEATED",
+          "alternate": "argon"
+        }
+      ],
+      "replaced_by_model": null
+    }
+  },
+  {
+    "tbl": "qr_log",
+    "row_data": {
+      "id": 3,
+      "dry": false,
+      "record": {
+        "qa": [
+          {
+            "n": 1,
+            "form": "AGREE",
+            "side": "defender",
+            "error": null,
+            "judge": "sol62",
+            "quote": "Matthew uses three words for three steps. The first is the coming together (synerchomai). The second is the taking (paralambanō), which Joseph does at Matthew 1:24 by the angel's word.",
+            "round": "CR4",
+            "route": "anthropic",
+            "answer": "**How the two passages agree**\n\nBoth passages describe the same three words in Matthew 1:18-25:\n\n- synerchomai, \"came together\" (1:18)\n- paralambanō, \"took unto him\" (1:24)\n- ginōskō, \"knew\" (1:25)\n\n**What CR3 says.** CR3 explains what synerchomai refers to. At 1:18, Matthew dates the finding \"before they came together\" but does not describe that coming together there. What follows tells it: the angel bids \"take unto thee\" (1:20), and Joseph \"took unto him his wife\" (1:24). So the coming together named ahead at 1:18 is carried out in the taking at 1:24. This matches the gloss I cited for paralambanō, \"receive near, i.e. associate with oneself\", which overlaps the gloss for synerchomai, \"associate with\".\n\n**What CR4 says.** CR4 counts Matthew's words in the order he tells them. The coming together is named first (1:18). The taking is narrated second (1:24). The knowing comes third (1:25).\n\n**Where they meet.** On this reading, the \"first\" and \"second\" steps of CR4 are one event in two places: named ahead as synerchomai and narrated as paralambanō. CR3 makes the same identification. Both passages then do the same work in my chain. They place the finding with child before the household union, and they place the knowing, under \"knew her not till\", after the taking.\n\n**A plain acknowledgement.** CR4's phrase \"three words for three steps\", like CR2's \"three acts\", reads most naturally as three separate events. Read that strictly, it sits uneasily with CR3. The two passages agree only if \"steps\" is taken as the order of Matthew's telling, not as three separate events. I cannot change either passage here, and the judge may weigh that tension.",
+            "finish": "end_turn",
+            "question": "How do these two passages agree?",
+            "new_verses": [],
+            "earlier_quote": "The coming together (synerchomai, 1:18) is told in what follows as the taking.",
+            "earlier_round": "CR3"
+          },
+          {
+            "n": 2,
+            "form": "FIT",
+            "side": "challenger",
+            "error": null,
+            "judge": "sol62",
+            "quote": "Mary's descent from David is carried by Luke 3:23-31, not by this row.",
+            "round": "DR3",
+            "route": "anthropic",
+            "answer": "**What the passage says.** \"This row\" is Luke 1:36, \"thy cousin Elisabeth.\" That verse names a blood relative of Mary but says nothing about David. So I pointed instead to Luke 3:23-31 as the place where Mary's descent from David is carried.\n\n**How it fits Luke 3:23.** Luke 3:23 reads: \"being (as was supposed) the son of Joseph, which was [the son] of Heli.\" Three features matter to my passage.\n\n1. \"As was supposed\" marks the sonship to Joseph as reckoned, not stated as a begetting.\n2. \"[The son]\" is bracketed in the KJV, so the text does not say \"begat\" at that step. Matthew 1:16 does say \"begat\" for Jacob and Joseph.\n3. The list then runs on to \"[the son] of Nathan, which was [the son] of David\" (Luke 3:31). That is a second line to David, apart from Matthew's line through Jechonias.\n\nI read Heli's line as standing at Mary's end. Luke 3:23 does not name Mary, so that placement is my reading of the bracketed words and the \"supposed,\" not something the verse states outright. Luke 1:5, \"his wife [was] of the daughters of Aaron,\" shows that this Gospel gives a woman's descent in its own words. So 3:23 fits my claim in this way. It lets Joseph be husband and head of the house, which I grant from Luke 2:4, while the seed to David is carried by the second line of 3:31.",
+            "finish": "end_turn",
+            "question": "How does this passage fit Luke 3:23?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 3,
+            "form": "MEANING",
+            "side": "defender",
+            "error": null,
+            "judge": "spark",
+            "quote": "So Joseph knew Mary his wife within the espousal. Matthew 1:18 dates the finding before the household union, and the \"till\" of Matthew 1:25 bounds the withholding from the taking to the birth.",
+            "round": "CR3",
+            "route": "anthropic",
+            "answer": "**\"Knew\" in that passage means the marital union of husband and wife, the act by which a wife conceives.**\n\n**The word.** In the footing for that link I glossed it as ginōskō (G1097): \"to 'know' (absolutely) in a great variety of applications.\" In Matthew 1:25, \"knew her not,\" it is the word Matthew uses for that union.\n\n**The sense, from the verses the passage leans on.** In the same footing I set the word beside two rows:\n- Genesis 4:1: \"And Adam knew Eve his wife; and she conceived\". Knowing and conceiving stand in one row.\n- 1 Samuel 1:19: \"and Elkanah knew Hannah his wife; and the LORD remembered her.\"\n\nSo \"knew\" in my sentence carries the sense of those rows: the husband's union with his wife, from which conception follows.\n\n**How it sits in the sentence.** In that passage I separated three acts by their three words:\n1. \"came together\" (synerchomai, Matthew 1:18), which I read as the household coming together;\n2. \"took unto him\" (paralambanō, 1:24), the receiving into his house;\n3. \"knew\" (ginōskō, 1:25), the union itself.\n\nSo \"Joseph knew Mary his wife within the espousal\" means that, on my reading, this union took place during the espousal. That is before the taking of 1:24. The \"knew her not till\" of 1:25 then names a withholding of that same union, running from the taking to the birth.\n\n**Scope.** This is the meaning I gave the word in that passage, within the case I made. It is not a further argument for that case.",
+            "finish": "end_turn",
+            "question": "What does \"knew\" in this passage mean?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 4,
+            "form": "FIT",
+            "side": "challenger",
+            "error": null,
+            "judge": "spark",
+            "quote": "Loins name the source across generations. Levi was \"in Abraham\" and \"in the loins of his father\" many steps down. So David's loins reach the child through the line Luke 3:31 gives, without the husband being the begetter. It fits the link.",
+            "round": "DR3",
+            "route": "anthropic",
+            "answer": "The passage answers the press on Acts 2:30, \"of the fruit of his loins, according to the flesh.\" There \"loins\" (osphys, \"procreative power\") names the source of the flesh, and I said that source need not be the nearest father.\n\nFor this I pointed to Hebrews 7:9-10. Levi \"payed tithes in Abraham\" and \"was yet in the loins of his father.\" Levi was in Abraham's loins though several generations stood between them. In the same way, David's loins can reach Christ's flesh across the intervening generations.\n\nLuke 3:31 supplies those generations: \"[the son] of Nathan, which was [the son] of David.\" This is the second line I named. It runs to David by Nathan, not by Jechonias. It stands in a chain that begins at Luke 3:23, where Joseph is \"as was supposed\" the son and then \"[the son] of Heli,\" with \"the son\" in the KJV's italics.\n\nSo the fit is this. The loins of Acts 2:30 are David's. They reach the child down the line of Luke 3:31, as Abraham's loins reached Levi. The husband is not the begetter in that line. He is the one by whom the house comes through taking and naming, which I granted at Luke 2:4.",
+            "finish": "end_turn",
+            "question": "How does this passage fit Luke 3:31?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 5,
+            "form": "MEANING",
+            "side": "defender",
+            "error": null,
+            "judge": "sol",
+            "quote": "A present state set beside a future conceiving places the knowing after the angel's word and inside the espousal (Luke 2:5).",
+            "round": "CR3",
+            "route": "anthropic",
+            "answer": "**What the phrase means**\n\n\"Places the knowing after the angel's word\" is a statement about timing within the passage's own two rows.\n\n- **\"The knowing\"** is ginōskō (G1097), the word I use throughout for the union of husband and wife. It is the word of \"Adam knew Eve his wife; and she conceived\" (Genesis 4:1), and the press's own verb at Luke 1:34.\n- **\"A present state\"** is Mary's \"I know not a man\" (Luke 1:34). The verb is present tense, so it describes her condition at the moment the angel was speaking. It says nothing beyond that moment.\n- **\"A future conceiving\"** is the angel's \"thou shalt conceive in thy womb\" (Luke 1:31). The conceiving still lay ahead when he spoke.\n\n**How the step works**\n\nSet side by side, the two rows say two things. When the angel spoke, no knowing had yet taken place. The conception was still to come. In my chain a wife conceives by her husband knowing her (link D2). So the knowing that leads to that future conception must fall later than the angel's word, not before it. That is all \"after the angel's word\" means: Mary's present-tense denial marks the starting point, and the knowing falls after it.\n\n**The last clause**\n\nThe clause \"inside the espousal (Luke 2:5)\" fixes the far end of the span. Luke 2:5 calls her \"Mary his espoused wife, being great with child.\" The pregnancy is already present while she is still called espoused. So the knowing falls in the span between the angel's word and Luke 2:5, which is within the espousal.",
+            "finish": "end_turn",
+            "question": "What does \"places the knowing after the angel's word\" in this passage mean?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 6,
+            "form": "MEANING",
+            "side": "challenger",
+            "error": null,
+            "judge": "sol",
+            "quote": "Matthew 1:16 gives Joseph's father as Jacob by \"begat\". Luke 3:23 gives \"Heli\", and the words \"the son\" are the KJV's own italics there. Luke 3:23 itself marks the sonship of Joseph as \"supposed\". So Luke's list is a second line, which reaches David by Nathan (3:31).",
+            "round": "DR3",
+            "route": "anthropic",
+            "answer": "\"A second line\" means a second genealogy, separate from Matthew's list, not a repeat of it.\n\n**The two lists.** Matthew 1:16 gives Joseph's father as Jacob, and every step before it is \"begat\" (Matthew 1:12, 1:15). Luke 3:23 gives \"Heli\". The two names differ, so the lists differ. Matthew's list runs through Jechonias (Matthew 1:12). Luke's list reaches David \"by Nathan\" (Luke 3:31).\n\n**The italics.** The KJV prints \"the son\" in italics at Luke 3:23, which means those words are supplied by the translators. I used this to say that Luke's list does not state the same begetting step by step that Matthew's does. Luke 3:23 also marks Joseph's sonship as \"supposed\".\n\n**What I used it for.** I did not treat Luke's list as Joseph's line of begetting. In that passage, Matthew's list is the house of Joseph. Luke's list is the second line, the one I read as carrying David's seed to the child at the woman's side. That is why I set it beside Matthew 1:16 (\"of whom was born\"), Genesis 3:15 (\"her seed\") and Luke 1:5, where a woman's descent is also given. My phrase \"It fits the link\" in that passage says only that this reading agrees with the premise (Link 1) that the seed comes through the woman, with Joseph as husband and head of the house.",
+            "finish": "end_turn",
+            "question": "What does \"a second line\" in this passage mean?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          }
+        ],
+        "skips": [
+          "follow-up: QR Follow Final: no follow-up was asked or none passed the checks"
+        ],
+        "checks": [
+          {
+            "form": "AGREE",
+            "side": "defender",
+            "term": null,
+            "judge": "sol62",
+            "quote": "Matthew uses three words for three steps. The first is the coming together (synerchomai). The second is the taking (paralambanō), which Joseph does at Matthew 1:24 by the angel's word.",
+            "round": "CR4",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "How do these two passages agree?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": "The coming together (synerchomai, 1:18) is told in what follows as the taking.",
+            "earlier_round": "CR3"
+          },
+          {
+            "form": "FIT",
+            "side": "challenger",
+            "term": null,
+            "judge": "sol62",
+            "quote": "Mary's descent from David is carried by Luke 3:23-31, not by this row.",
+            "round": "DR3",
+            "verse": "Luke 3:23-31",
+            "faults": [],
+            "status": "PASSED",
+            "question": "How does this passage fit Luke 3:23?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "MEANING",
+            "side": "defender",
+            "term": "knew",
+            "judge": "spark",
+            "quote": "So Joseph knew Mary his wife within the espousal. Matthew 1:18 dates the finding before the household union, and the \"till\" of Matthew 1:25 bounds the withholding from the taking to the birth.",
+            "round": "CR3",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "What does \"knew\" in this passage mean?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "FIT",
+            "side": "challenger",
+            "term": null,
+            "judge": "spark",
+            "quote": "Loins name the source across generations. Levi was \"in Abraham\" and \"in the loins of his father\" many steps down. So David's loins reach the child through the line Luke 3:31 gives, without the husband being the begetter. It fits the link.",
+            "round": "DR3",
+            "verse": "Luke 3:31",
+            "faults": [],
+            "status": "PASSED",
+            "question": "How does this passage fit Luke 3:31?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "MEANING",
+            "side": "defender",
+            "term": "places the knowing after the angel's word",
+            "judge": "sol",
+            "quote": "A present state set beside a future conceiving places the knowing after the angel's word and inside the espousal (Luke 2:5).",
+            "round": "CR3",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "What does \"places the knowing after the angel's word\" in this passage mean?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "MEANING",
+            "side": "challenger",
+            "term": "a second line",
+            "judge": "sol",
+            "quote": "Matthew 1:16 gives Joseph's father as Jacob by \"begat\". Luke 3:23 gives \"Heli\", and the words \"the son\" are the KJV's own italics there. Luke 3:23 itself marks the sonship of Joseph as \"supposed\". So Luke's list is a second line, which reaches David by Nathan (3:31).",
+            "round": "DR3",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "What does \"a second line\" in this passage mean?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "pass": "follow",
+            "side": "defender",
+            "judge": "sol62",
+            "status": "NONE"
+          },
+          {
+            "pass": "follow",
+            "side": "challenger",
+            "judge": "sol62",
+            "status": "NONE"
+          },
+          {
+            "pass": "follow",
+            "side": "defender",
+            "judge": "spark",
+            "status": "NONE"
+          },
+          {
+            "pass": "follow",
+            "side": "challenger",
+            "judge": "spark",
+            "status": "NONE"
+          },
+          {
+            "pass": "follow",
+            "side": "defender",
+            "judge": "sol",
+            "status": "NONE"
+          },
+          {
+            "pass": "follow",
+            "side": "challenger",
+            "judge": "sol",
+            "status": "NONE"
+          }
+        ],
+        "follow": true,
+        "status": "RAN"
+      },
+      "status": "RAN",
+      "regrade": false,
+      "run_token": "ODV1-42373-tg0w4edj",
+      "created_at": "2026-11-24T23:21:56.382625+00:00"
+    }
+  },
+  {
+    "tbl": "qr_log",
+    "row_data": {
+      "id": 5,
+      "dry": false,
+      "record": {
+        "qa": [
+          {
+            "n": 1,
+            "form": "MEANING",
+            "side": "defender",
+            "error": null,
+            "judge": "qwen4max",
+            "quote": "while the begetting occurred earlier within the espousal to fulfill the fruit of David's loins in Acts 2:30",
+            "round": "CR3",
+            "route": "openrouter",
+            "answer": "In that CR3 passage (the Answer to Matthew 1:25), \"the begetting occurred earlier within the espousal\" explains the nature and timing of Jesus' conception in relation to Matthew 1:18, 1:20, 1:24, 1:25, and Acts 2:30:\n\n- **\"the begetting\"**: This means Joseph procreating the child with Mary through marital knowing (G1097 *ginṓskō*, \"knew\" in Matthew 1:25; Matthew 1:20 also notes `[conceived: Gr. begotten]`), so that the child comes as \"the fruit of his [David's] loins, according to the flesh\" (Acts 2:30).\n- **\"occurred earlier\"**: In the passage's step-by-step reading, \"earlier\" means prior to Matthew 1:24 (\"took unto him his wife\"). Because Matthew 1:25 (\"And knew her not till she had brought forth her firstborn son\") stands directly after Matthew 1:24, the passage reads the abstinence bounded by G2193 *héōs* (\"till\") as running from the household taking in Matthew 1:24 until the birth—after Mary was already \"found with child\" in Matthew 1:18.\n- **\"within the espousal\"**: This locates that prior begetting during the period named in Matthew 1:18 (\"When as his mother Mary was espoused to Joseph\"), before the household taking (\"before they came together,\" Matthew 1:18; Matthew 1:24). Because Matthew 1:20 already calls Mary \"thy wife\" during that espousal, the passage places the conception within that espousal relation before Matthew 1:24's taking and Matthew 1:25's subsequent abstinence.",
+            "finish": "stop",
+            "question": "What does \"the begetting occurred earlier within the espousal\" in this passage mean?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 2,
+            "form": "FIT",
+            "side": "challenger",
+            "error": null,
+            "judge": "qwen4max",
+            "quote": "[L3] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"; Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" [L3]\n[L4] Seed G4690 sperma according to G4561 sarx states flesh lineage [L1][L2], but Galatians 4:4 states that becoming as \"made of a woman\" [L3], so the flesh requirement is met by woman-becoming without stating loins of a begetting man [L4].",
+            "round": "DR3",
+            "route": "openrouter",
+            "answer": "In that passage Acts 2:30 in [L3] is the \"of the fruit of his loins, according to the flesh, he would raise up Christ\" statement.\n\n[L4]'s \"Seed G4690 sperma according to G4561 sarx states flesh lineage [L1][L2]\" names what [L1][L2] give, and [L3] places Acts 2:30 beside Galatians 4:4's \"made of a woman.\"\n\nThe fit stated in [L4] is: Acts 2:30's loins / according-to-flesh phrase is taken as the flesh-lineage requirement, and Galatians 4:4's becoming is taken as \"made of a woman.\" The step \"but Galatians 4:4 states that becoming as 'made of a woman' [L3]\" is how the passage joins Acts 2:30 to Galatians 4:4.\n",
+            "finish": "stop",
+            "question": "How does this passage fit Acts 2:30?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 3,
+            "form": "MEANING",
+            "side": "defender",
+            "error": null,
+            "judge": "sol",
+            "quote": "Because the rows name them husband and wife in the espousal (Matthew 1:19, 1:20), and Scripture's stated way of conceiving is a husband knowing his wife (Genesis 4:1; 1 Samuel 1:19), they had relations as husband and wife during the espousal.",
+            "round": "CR1",
+            "route": "openrouter",
+            "answer": "In this passage (CR1, Section I.2), \"they had relations as husband and wife during the espousal\" means that Joseph and Mary engaged in conjugal sexual intercourse—what Genesis 4:1 and 1 Samuel 1:19 describe as a husband \"knowing\" his wife—while still in the espousal period, before Joseph took Mary into his household.\n\nEach element of the phrase corresponds to the rows cited in that step:\n\n- **\"As husband and wife\"**: Matthew 1:19 calls Joseph \"her husband,\" and Matthew 1:20 calls Mary \"thy wife.\" In the passage's reading, those titles show that Joseph and Mary already stood in a husband-and-wife relation during the espousal.\n- **\"Had relations\"**: The passage connects that husband-and-wife status with Genesis 4:1 (\"Adam knew Eve his wife; and she conceived\") and 1 Samuel 1:19 (\"Elkanah knew Hannah his wife\"), alongside G1080 (*gennaō*, \"to procreate (properly, of the father, but by extension of the mother)\") for \"conceived\" in Matthew 1:20. \"Had relations\" therefore refers specifically to marital \"knowing,\" the physical act between husband and wife through which conception occurs.\n- **\"During the espousal\"**: In Matthew 1:19–20, Mary is already with child (\"that which is conceived in her\") while Joseph is pondering putting her away and before the angel commands him, \"fear not to take unto thee Mary thy wife.\" The phrase thus locates",
+            "finish": "length",
+            "question": "What does \"they had relations as husband and wife during the espousal\" in this passage mean?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 4,
+            "form": "MEANING",
+            "side": "challenger",
+            "error": null,
+            "judge": "sol",
+            "quote": "From the [L1] making of a woman with the [L2] woman and the [L3] seed named of the woman, the source named for the Son is the woman, with no man named as begetter [L4].",
+            "round": "DR4",
+            "route": "openrouter",
+            "answer": "In DR4 C3, \"with no man named as begetter\" describes what [L1]-[L3] state.\n\n[L1] names \"made of a woman\" for the Son in Galatians 4:4. [L2] names G1135 *gyne* as \"a woman; specially, a wife\" for \"woman\" in that verse. [L3] names \"her seed\" of \"the woman\" in Genesis 3:15.\n\n\"The source named for the Son is the woman\" summarizes those wordings. \"With no man named as begetter\" means: in those quoted lines, no man is named as the one begetting — only the woman / her seed language is given.",
+            "finish": "stop",
+            "question": "What does \"with no man named as begetter\" in this passage mean?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 5,
+            "form": "FIT",
+            "side": "defender",
+            "error": null,
+            "judge": "sol62",
+            "quote": "G1097 ginṓskō bounded by G2193 héōs runs from the taking of Matthew 1:24 until the birth, leaving the espousal union intact so that the child is David's seed out of Joseph's body as 2 Samuel 7:12 requires.",
+            "round": "CR3",
+            "route": "openrouter",
+            "answer": "In 2 Samuel 7:12, God promises David, \"I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.\" As noted in the debate's lexical entries, \"seed\" (H2233 *zeraʻ*) and \"bowels\" (H4578 *mêʻeh*, the abdomen or seat of generation in men) specify physical male descent proceeding out of David's body, echoed in Acts 2:30 and Romans 1:3 as the fruit of David's loins and seed according to the flesh.\n\nThe quoted CR3 passage explains how Matthew 1:25 (\"And knew her not till she had brought forth her firstborn son\") aligns with that requirement. In Matthew's narrative order, Matthew 1:25 stands immediately after Joseph took Mary into his household in Matthew 1:24, which itself follows Mary already being named Joseph's \"wife\" and found with child in Matthew 1:18–20. Thus, in the passage's reading, G1097 *ginṓskō* (\"knew\") bounded by G2193 *héōs* (\"till\") restricts Joseph's abstinence to the span from the household taking in Matthew 1:24 until the birth.\n\nBy confining that abstinence to the post-taking period, the passage leaves marital knowing (as in Genesis 4:1) open during the prior espousal, when Joseph and Mary are already addressed as husband and wife (Matthew 1:19–20). Because Joseph is of David's house and lineage (Luke 2:4; Matthew 1:20), leaving the espousal union intact allows the child conceived in Mary to be David's real seed proceeding out of Joseph's body, matching the terms of 2 Samuel 7:12.",
+            "finish": "stop",
+            "question": "How does this passage fit 2 Samuel 7:12?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 6,
+            "form": "MEANING",
+            "side": "challenger",
+            "error": null,
+            "judge": "sol62",
+            "quote": "Born of flesh is flesh and born of Spirit is spirit with G1080 gennao [L1][L2] in new birth of John 3:5 [L3], but Matthew 1:20 states flesh conceived in her is of the Holy Ghost [L3], so Spirit-origin causes flesh birth here, not distinct from it [L4].",
+            "round": "DR3",
+            "route": "openrouter",
+            "answer": "In that [L4] sentence, \"Spirit-origin causes flesh birth here\" explains how [L3] Matthew 1:20 is being read:\n\n- \"Spirit-origin\" means the [L3] phrase \"is of the Holy Ghost.\"\n- \"flesh birth here\" means \"that which is conceived in her\" in that same [L3] verse — a conception in Mary.\n- \"causes\" means the \"of\" is taken as stating the origin from which that conceived flesh comes.\n\nThe first clause notes [L1] John 3:6 — \"That which is born of the flesh is flesh; and that which is born of the Spirit is spirit\" — with G1080 gennao, G4561 sarx, G4151 pneuma [L2], as stated for the new birth in [L3] John 3:5.\n\n\"not distinct from it here\" means that distinction is not applied to separate Spirit from flesh in Matthew 1:20; in this verse the Spirit is stated as the origin of what was conceived in her.",
+            "finish": "stop",
+            "question": "What does \"Spirit-origin causes flesh birth here\" in this passage mean?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 7,
+            "of": 3,
+            "form": "FOLLOW-UP",
+            "side": "defender",
+            "error": null,
+            "judge": "qwen4max",
+            "quote": "during the espousal",
+            "round": "CR1",
+            "route": "openrouter",
+            "answer": "In that passage (CR1, Section I.2), **\"during the espousal\"** specifies the timeframe in which the relations took place: the interval after Mary \"was espoused to Joseph\" (Matthew 1:18) and before their ceremonial or household union—referred to as \"before they came together\" (Matthew 1:18) and Joseph's act to \"take unto thee Mary thy wife\" / \"took unto him his wife\" (Matthew 1:20, 1:24).\n\nAs laid out in CR1, Section I, \"during the espousal\" denotes the period bounded by two points in Matthew's narrative:\n\n1. **Within the betrothed state**, when the text already names Joseph \"her husband\" (Matthew 1:19) and Mary \"thy wife\" (Matthew 1:20).\n2. **Prior to the household taking**, because Mary was already \"found with child\" (Matthew 1:18) and had \"that which is conceived in her\" (Matthew 1:20) while Joseph was still considering putting her away privily (Matthew 1:19)—before the angel commanded him to take her (Matthew 1:20), before he took her (Matthew 1:24), and before the post-taking abstinence until the birth (Matthew 1:25).\n\nThus, \"during the espousal\" locates the relations inside the espousal stage itself, after Joseph and Mary stood named as husband and wife and before Joseph brought her into his household.",
+            "finish": "stop",
+            "question": "Your answer to Q3 did not answer: \"during the espousal\". Please explain that part.",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 8,
+            "of": 2,
+            "form": "FOLLOW-UP",
+            "side": "challenger",
+            "error": null,
+            "judge": "sol",
+            "quote": "so the flesh requirement is met by woman-becoming without stating loins of a begetting man",
+            "round": "DR3",
+            "route": "openrouter",
+            "answer": "In that [L4], \"so the flesh requirement is met by woman-becoming without stating loins of a begetting man\" means:\n\n\"the flesh requirement\" is the name given in that sentence to what [L1][L2] called Seed G4690 sperma according to G4561 sarx;\n\n\"is met by woman-becoming\" is the name given to the step \"but Galatians 4:4 states that becoming as 'made of a woman' [L3]\";\n\n\"without stating loins of a begetting man\" describes how that joining is worded in [L4] — with Acts 2:30's \"of the fruit of his loins, according to the flesh\" placed beside it in [L3], and the meeting stated as by \"made of a woman,\" with no loins-of-a-begetting-man wording stated in that meeting.",
+            "finish": "stop",
+            "question": "Your answer to Q2 did not answer: \"so the flesh requirement is met by woman-becoming without stating loins of a begetting man\". Please explain that part.",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 9,
+            "of": 2,
+            "form": "FOLLOW-UP",
+            "side": "challenger",
+            "error": null,
+            "judge": "sol62",
+            "quote": "How does this passage fit Acts 2:30?",
+            "round": "DR3",
+            "route": "openrouter",
+            "answer": "In that passage Acts 2:30 in [L3] is \"of the fruit of his loins, according to the flesh, he would raise up Christ.\"\n\n[L4] fits it as the flesh-lineage requirement named by [L1][L2]: [L1] gives Romans 1:3 \"made of the seed of David according to the flesh,\" [L2] gives G4690 sperma and G4561 sarx, and [L4] calls that \"flesh lineage [L1][L2].\"\n\n[L3] places Acts 2:30 beside Galatians 4:4 \"made of a woman.\" [L4]'s \"but Galatians 4:4 states that becoming as 'made of a woman' [L3]\" is the stated meeting of that requirement, with \"without stating loins of a begetting man\" describing what [L4] says is not stated in that becoming.\n",
+            "finish": "stop",
+            "question": "Your answer to Q2 did not answer: \"How does this passage fit Acts 2:30?\". Please explain that part.",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          }
+        ],
+        "skips": [],
+        "checks": [
+          {
+            "form": "MEANING",
+            "side": "defender",
+            "term": "the begetting occurred earlier within the espousal",
+            "judge": "qwen4max",
+            "quote": "while the begetting occurred earlier within the espousal to fulfill the fruit of David's loins in Acts 2:30",
+            "round": "CR3",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "What does \"the begetting occurred earlier within the espousal\" in this passage mean?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "FIT",
+            "side": "challenger",
+            "term": null,
+            "judge": "qwen4max",
+            "quote": "[L3] Acts 2:30: \"Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;\"; Galatians 4:4: \"But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,\" [L3]\n[L4] Seed G4690 sperma according to G4561 sarx states flesh lineage [L1][L2], but Galatians 4:4 states that becoming as \"made of a woman\" [L3], so the flesh requirement is met by woman-becoming without stating loins of a begetting man [L4].",
+            "round": "DR3",
+            "verse": "Acts 2:30",
+            "faults": [],
+            "status": "PASSED",
+            "question": "How does this passage fit Acts 2:30?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "MEANING",
+            "side": "defender",
+            "term": "they had relations as husband and wife during the espousal",
+            "judge": "sol",
+            "quote": "Because the rows name them husband and wife in the espousal (Matthew 1:19, 1:20), and Scripture's stated way of conceiving is a husband knowing his wife (Genesis 4:1; 1 Samuel 1:19), they had relations as husband and wife during the espousal.",
+            "round": "CR1",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "What does \"they had relations as husband and wife during the espousal\" in this passage mean?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "MEANING",
+            "side": "challenger",
+            "term": "with no man named as begetter",
+            "judge": "sol",
+            "quote": "From the [L1] making of a woman with the [L2] woman and the [L3] seed named of the woman, the source named for the Son is the woman, with no man named as begetter [L4].",
+            "round": "DR4",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "What does \"with no man named as begetter\" in this passage mean?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "FIT",
+            "side": "defender",
+            "term": null,
+            "judge": "sol62",
+            "quote": "G1097 ginṓskō bounded by G2193 héōs runs from the taking of Matthew 1:24 until the birth, leaving the espousal union intact so that the child is David's seed out of Joseph's body as 2 Samuel 7:12 requires.",
+            "round": "CR3",
+            "verse": "2 Samuel 7:12",
+            "faults": [],
+            "status": "PASSED",
+            "question": "How does this passage fit 2 Samuel 7:12?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "MEANING",
+            "side": "challenger",
+            "term": "Spirit-origin causes flesh birth here",
+            "judge": "sol62",
+            "quote": "Born of flesh is flesh and born of Spirit is spirit with G1080 gennao [L1][L2] in new birth of John 3:5 [L3], but Matthew 1:20 states flesh conceived in her is of the Holy Ghost [L3], so Spirit-origin causes flesh birth here, not distinct from it [L4].",
+            "round": "DR3",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "What does \"Spirit-origin causes flesh birth here\" in this passage mean?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "of": 3,
+            "open": "during the espousal",
+            "pass": "follow",
+            "side": "defender",
+            "judge": "qwen4max",
+            "faults": [],
+            "status": "PASSED",
+            "question": "Your answer to Q3 did not answer: \"during the espousal\". Please explain that part."
+          },
+          {
+            "pass": "follow",
+            "side": "challenger",
+            "judge": "qwen4max",
+            "status": "NONE"
+          },
+          {
+            "pass": "follow",
+            "side": "defender",
+            "judge": "sol",
+            "status": "NONE"
+          },
+          {
+            "of": 2,
+            "open": "so the flesh requirement is met by woman-becoming without stating loins of a begetting man",
+            "pass": "follow",
+            "side": "challenger",
+            "judge": "sol",
+            "faults": [],
+            "status": "PASSED",
+            "question": "Your answer to Q2 did not answer: \"so the flesh requirement is met by woman-becoming without stating loins of a begetting man\". Please explain that part."
+          },
+          {
+            "pass": "follow",
+            "side": "defender",
+            "judge": "sol62",
+            "status": "NONE"
+          },
+          {
+            "of": 2,
+            "open": "How does this passage fit Acts 2:30?",
+            "pass": "follow",
+            "side": "challenger",
+            "judge": "sol62",
+            "faults": [],
+            "status": "PASSED",
+            "question": "Your answer to Q2 did not answer: \"How does this passage fit Acts 2:30?\". Please explain that part."
+          }
+        ],
+        "follow": true,
+        "status": "RAN"
+      },
+      "status": "RAN",
+      "regrade": false,
+      "run_token": "ODV1-42528-dqwbcshc",
+      "created_at": "2026-11-25T05:01:00.904303+00:00"
+    }
+  },
+  {
+    "tbl": "qr_log",
+    "row_data": {
+      "id": 6,
+      "dry": false,
+      "record": {
+        "qa": [
+          {
+            "n": 1,
+            "form": "MEANING",
+            "side": "defender",
+            "error": null,
+            "judge": "qwen4max",
+            "quote": "Matthew's narrative sets *synérchomai* (G4905, come together) as the public household union whose act is *paralambánō* (G3880, took unto him his wife, Matthew 1:24), distinct from *ginṓskō* (G1097, knew, Matthew 1:25), which matches Genesis 4:1's knowing by which a wife conceives.",
+            "round": "CR3",
+            "route": "openrouter",
+            "answer": "In this passage, \"the public household union\" refers to Joseph and Mary coming together to dwell in one shared home—the event Matthew 1:18 describes with *synérchomai* (\"came together,\" meaning to assemble or associate with). The passage identifies this union with the act narrated in Matthew 1:24 (and commanded in Matthew 1:20) by the verb *paralambánō* (\"took unto him his wife,\" meaning to receive near or associate with oneself).\n\nEach term in the phrase explains how the passage reads Matthew's sequence:\n\n- **\"Household union\":** It denotes the spouses entering into common residence and domestic life together, as distinct from sexual intercourse. The sentence explicitly separates *synérchomai* (Matthew 1:18) and *paralambánō* (Matthew 1:24) from *ginṓskō* (\"knew\" in Matthew 1:25), which it equates with the knowing of Genesis 4:1 by which a wife conceives.\n- **\"Public\":** It denotes the open, acknowledged taking of Mary as Joseph's wife (\"fear not to take unto thee Mary thy wife,\" Matthew 1:20; \"took unto him his wife,\" Matthew 1:24), standing in contrast to Joseph's prior plan in Matthew 1:19 to put her away \"privily\" (*láthra*) rather than expose her publicly (*paradeigmatízō*).\n\nThus, \"the public household union\" in this passage means Joseph's open domestic receiving of his espoused wife into his household at Matthew 1:24—the event that follows \"before they came together\" (Matthew 1:18) and precedes \"knew her not\" (Matthew 1:25).",
+            "finish": "stop",
+            "question": "What does \"the public household union\" in this passage mean?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 2,
+            "form": "FIT",
+            "side": "challenger",
+            "error": null,
+            "judge": "qwen4max",
+            "quote": "John 3:6 divides born of flesh as flesh and born of the Spirit as spirit [L1], and Matthew 1:20 states that begotten in her is of the Holy Ghost [L1][L2], with John 1:14 stating the Word was made flesh [L3], so Matthew places this begetting on the Spirit side of John's division while made flesh [L4]",
+            "round": "DR3",
+            "route": "openrouter",
+            "answer": "In that DR3 LINK 4 passage, John 1:14 is the [L3]:\n\n[L3] means \"And the Word was made flesh, and dwelt among us...\" is cited as stating made flesh.\n\nThe [L4] step uses it this way: John 3:6 [L1] states the division \"born of flesh as flesh and born of the Spirit as spirit,\" Matthew 1:20 [L1][L2] states \"that begotten in her is of the Holy Ghost,\" and John 1:14 [L3] states the Word was made flesh.\n\nSo the passage fits John 1:14 by placing John 1:14 alongside the other two sayings: the begetting named in Matthew 1:20 is put on the Spirit side of John's division in John 3:6, \"while made flesh\" from John 1:14 is kept with it.",
+            "finish": "stop",
+            "question": "How does this passage fit John 1:14?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 3,
+            "form": "FIT",
+            "side": "defender",
+            "error": null,
+            "judge": "sol",
+            "quote": "Therefore the abstinence of Matthew 1:25 follows the taking of Matthew 1:24 and covers the pregnancy after she was already found with child, while the Davidic seed promises (2 Samuel 7:12; Acts 2:30; Romans 1:3) and the canon's stated means of conceiving (Genesis 4:1) establish that Joseph knew Mary his wife within the espousal before the taking of 1:24.",
+            "round": "CR2",
+            "route": "openrouter",
+            "answer": "In the quoted passage, Genesis 4:1 (\"And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD\") is cited as \"the canon's stated means of conceiving.\" The passage fits Genesis 4:1 in two connected steps:\n\nFirst, Genesis 4:1 identifies what \"knew\" (*ginōskō*) means in Matthew 1:25: conjugal knowing between a husband and his wife that brings about conception. Because Matthew 1:25 places \"knew her not till she had brought forth\" after Joseph \"took unto him his wife\" in Matthew 1:24—when Mary was already found with child (Matthew 1:18)—the passage limits that abstinence to the span from the taking in 1:24 until the birth.\n\nSecond, Genesis 4:1 supplies the stated scriptural pattern for how a wife conceives: a husband knows his wife, and she conceives. Since Matthew 1:19-20 already names Joseph \"her husband\" and Mary \"thy wife\" during the espousal before Matthew 1:24, and since 2 Samuel 7:12, Acts 2:30, and Romans 1:3 speak of David's seed out of a man's bowels and loins according to the flesh, the passage reads the prior espousal through Genesis 4:1. Under that pattern, the pregnancy already present before Matthew 1:24 came about by Joseph knowing Mary his wife within the espousal, while the post-taking abstinence of Matthew 1:25 covers the remainder of the pregnancy until the birth.",
+            "finish": "stop",
+            "question": "How does this passage fit Genesis 4:1?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 4,
+            "form": "MEANING",
+            "side": "challenger",
+            "error": null,
+            "judge": "sol",
+            "quote": "John divides born of flesh and born of Spirit, and Matthew says that begotten in her is of the Holy Ghost, so Matthew places this begetting on the Spirit side of John's division",
+            "round": "DR2",
+            "route": "openrouter",
+            "answer": "In that passage, \"John's division\" means the two clauses stated in [L1] John 3:6: \"born of the flesh is flesh\" and \"born of the Spirit is spirit.\"\n\n\"Spirit side\" means the second clause: \"born of the Spirit is spirit.\"\n\n\"Places this begetting on the Spirit side\" means the [L4] labels the wording in [L3] Matthew 1:20 — \"that begotten in her is of the Holy Ghost\" — with the second clause of John 3:6 rather than the first.",
+            "finish": "stop",
+            "question": "What does \"Spirit side of John's division\" in this passage mean?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 5,
+            "form": "FIT",
+            "side": "defender",
+            "error": null,
+            "judge": "sol62",
+            "quote": "The \"therefore\" (*dio kai*) in Luke 1:35 connects back to Luke 1:32, where \"the throne of his father David\" and \"Son of the Highest\" are already declared",
+            "round": "CR3",
+            "route": "openrouter",
+            "answer": "",
+            "finish": "length",
+            "question": "How does this passage fit Luke 1:35?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "n": 6,
+            "form": "MEANING",
+            "side": "challenger",
+            "error": null,
+            "judge": "sol62",
+            "quote": "Matthew 1:20 states that begotten in her is of the Holy Ghost with from [L1][L2], and Romans 1:3 states made of the seed of David according to the flesh [L3], so of the Holy Ghost marks the begetting stated in Matthew while of David marks made according to the flesh [L4]",
+            "round": "DR3",
+            "route": "openrouter",
+            "answer": "In that DR3 sentence, \"of David marks made according to the flesh\" explains the [L3] clause:\n\n\"of David\" is short for the phrase in Romans 1:3 cited there: \"made of the seed of David according to the flesh.\"\n\n\"marks\" means indicates / is the wording for.\n\n\"made according to the flesh\" means the \"made\" wording in that same Romans 1:3 verse, as distinct from the \"begotten... of the Holy Ghost\" wording in Matthew 1:20 cited in [L1][L2].\n\nSo the sentence keeps the two cited wordings apart: \"of the Holy Ghost\" for the begetting stated in Matthew 1:20, \"of David\" for the made- wording stated in Romans 1:3.",
+            "finish": "stop",
+            "question": "What does \"of David marks made according to the flesh\" in this passage mean?",
+            "new_verses": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          }
+        ],
+        "skips": [
+          "follow-up: QR Follow Final: no follow-up was asked or none passed the checks"
+        ],
+        "checks": [
+          {
+            "form": "MEANING",
+            "side": "defender",
+            "term": "the public household union",
+            "judge": "qwen4max",
+            "quote": "Matthew's narrative sets *synérchomai* (G4905, come together) as the public household union whose act is *paralambánō* (G3880, took unto him his wife, Matthew 1:24), distinct from *ginṓskō* (G1097, knew, Matthew 1:25), which matches Genesis 4:1's knowing by which a wife conceives.",
+            "round": "CR3",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "What does \"the public household union\" in this passage mean?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "FIT",
+            "side": "challenger",
+            "term": null,
+            "judge": "qwen4max",
+            "quote": "John 3:6 divides born of flesh as flesh and born of the Spirit as spirit [L1], and Matthew 1:20 states that begotten in her is of the Holy Ghost [L1][L2], with John 1:14 stating the Word was made flesh [L3], so Matthew places this begetting on the Spirit side of John's division while made flesh [L4]",
+            "round": "DR3",
+            "verse": "John 1:14",
+            "faults": [],
+            "status": "PASSED",
+            "question": "How does this passage fit John 1:14?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "FIT",
+            "side": "defender",
+            "term": null,
+            "judge": "sol",
+            "quote": "Therefore the abstinence of Matthew 1:25 follows the taking of Matthew 1:24 and covers the pregnancy after she was already found with child, while the Davidic seed promises (2 Samuel 7:12; Acts 2:30; Romans 1:3) and the canon's stated means of conceiving (Genesis 4:1) establish that Joseph knew Mary his wife within the espousal before the taking of 1:24.",
+            "round": "CR2",
+            "verse": "Genesis 4:1",
+            "faults": [],
+            "status": "PASSED",
+            "question": "How does this passage fit Genesis 4:1?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "MEANING",
+            "side": "challenger",
+            "term": "Spirit side of John's division",
+            "judge": "sol",
+            "quote": "John divides born of flesh and born of Spirit, and Matthew says that begotten in her is of the Holy Ghost, so Matthew places this begetting on the Spirit side of John's division",
+            "round": "DR2",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "What does \"Spirit side of John's division\" in this passage mean?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "FIT",
+            "side": "defender",
+            "term": null,
+            "judge": "sol62",
+            "quote": "The \"therefore\" (*dio kai*) in Luke 1:35 connects back to Luke 1:32, where \"the throne of his father David\" and \"Son of the Highest\" are already declared",
+            "round": "CR3",
+            "verse": "Luke 1:35",
+            "faults": [],
+            "status": "PASSED",
+            "question": "How does this passage fit Luke 1:35?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "form": "MEANING",
+            "side": "challenger",
+            "term": "of David marks made according to the flesh",
+            "judge": "sol62",
+            "quote": "Matthew 1:20 states that begotten in her is of the Holy Ghost with from [L1][L2], and Romans 1:3 states made of the seed of David according to the flesh [L3], so of the Holy Ghost marks the begetting stated in Matthew while of David marks made according to the flesh [L4]",
+            "round": "DR3",
+            "verse": null,
+            "faults": [],
+            "status": "PASSED",
+            "question": "What does \"of David marks made according to the flesh\" in this passage mean?",
+            "redirect": null,
+            "first_faults": [],
+            "earlier_quote": null,
+            "earlier_round": null
+          },
+          {
+            "of": 5,
+            "open": "How does this passage fit Luke 1:35?",
+            "pass": "follow",
+            "side": "defender",
+            "judge": "qwen4max",
+            "reply": "{\"defender\":{\"q\":\"Q5\",\"open\":\"How does this passage fit Luke 1:35?\"},\"challenger\":\"NONE\"}",
+            "faults": [
+              "the open words are the whole of Q5; a follow-up names the part its answer left open"
+            ],
+            "status": "DROPPED",
+            "question": null
+          },
+          {
+            "pass": "follow",
+            "side": "challenger",
+            "judge": "qwen4max",
+            "status": "NONE"
+          },
+          {
+            "of": 5,
+            "open": "How does this passage fit Luke 1:35?",
+            "pass": "follow",
+            "side": "defender",
+            "judge": "sol",
+            "reply": "{\"defender\":{\"q\":\"Q5\",\"open\":\"How does this passage fit Luke 1:35?\"},\"challenger\":\"NONE\"}",
+            "faults": [
+              "the open words are the whole of Q5; a follow-up names the part its answer left open"
+            ],
+            "status": "DROPPED",
+            "question": null
+          },
+          {
+            "pass": "follow",
+            "side": "challenger",
+            "judge": "sol",
+            "status": "NONE"
+          },
+          {
+            "pass": "follow",
+            "side": "defender",
+            "judge": "sol62",
+            "status": "NONE"
+          },
+          {
+            "pass": "follow",
+            "side": "challenger",
+            "judge": "sol62",
+            "status": "NONE"
+          }
+        ],
+        "follow": true,
+        "status": "RAN"
+      },
+      "status": "RAN",
+      "regrade": false,
+      "run_token": "ODV1-43103-gkg7el4e",
+      "created_at": "2026-11-27T17:21:14.330157+00:00"
+    }
+  }
+]

@@ -1,0 +1,10 @@
+const __X1=$('C3 Extract').first().json;const __G=$('C3G Build').first().json;const __in=$input.first().json||{};
+const __keep=(why,second)=>[{json:{...__X1,press_resend:{resent:!!(__G&&__G.resend),kept:'first',why,first_check:__X1.press_check||null,second:second||null}}}];
+if(!__G||!__G.resend)return __keep(__G&&__G.why||'no re-call');
+if(__in.error)return __keep('the re-call failed: '+String(__in.error&&__in.error.message||__in.error).slice(0,200));
+let __X2=null;if(false){$('C1B Extract');$('C2B Extract');$('C3G Build');$('D1 Extract');$('D2B Extract');$('D3B Extract');$('Init Seats');$('Init with Guards');$('L2 Count Plan');$('Shared Library');}
+const __F579=(T=>{const L=JSON.parse(T.slice(T.indexOf('\n/*LIB*/')+8,T.lastIndexOf('\n/*MAP*/')));const M=JSON.parse(T.slice(T.lastIndexOf('\n/*MAP*/')+8,T.lastIndexOf('\n/*END*/')))["X2 C3G Extract"];if(!M)throw new Error('pkgX579: the Shared Library holds no X2 C3G Extract entry');const S=M.p.map(e=>typeof e==='number'?L[e]:typeof e[0]==='string'?e[0]:L.slice(e[0],e[1]+1).join('\n')).join('\n');if(S.length!==M.n)throw new Error('pkgX579: rebuilt X2 C3G Extract is '+S.length+', expected '+M.n);return new Function('$','$input','return '+S+';');})($('Shared Library').params.jsCode);
+try{__X2=__F579($,$input)[0].json;}catch(x){return __keep('the re-call reply was not read: '+String(x&&x.message||x).slice(0,200));}
+const __f=c=>!c||c.error||!c.applies?1e9:(c.missing||[]).length+(c.unanswered||[]).length;const __a=__f(__X1.press_check),__b=__f(__X2.press_check);
+if(__b<__a)return [{json:{...__X2,press_resend:{resent:true,kept:'second',why:'faults '+__a+' -> '+__b,first_check:__X1.press_check||null,first_raw_chars:String(__X1.raw||'').length}}}];
+return __keep('the re-call did not improve the answers (faults '+__a+' -> '+__b+')',{press_check:__X2.press_check,raw_chars:String(__X2.raw||'').length});

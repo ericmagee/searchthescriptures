@@ -1,0 +1,5 @@
+// pkgLIB: the shared library for the 22 library nodes (gate, cure, payload and merge nodes). ONE copy; each node reads it.
+// This node is not wired to anything and never runs. A stub reads this text through $('Shared Library').params.jsCode and rebuilds its own
+// full source from these lines. Do not edit by hand: patch the full sources and re-pack (pkgLIB/pack.cjs in the repo).
+// library sha 29d1bcf0f80f102c, 3946 lines
+return [];

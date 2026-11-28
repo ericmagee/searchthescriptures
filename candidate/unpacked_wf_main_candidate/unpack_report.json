@@ -1,0 +1,1702 @@
+{
+ "workflow": "moMxiV4Irg1uRBZN",
+ "name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
+ "versionId": "66ba992d-58b5-4dd8-8ca4-85bbfe79e447",
+ "file": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_main_candidate.json",
+ "file_sha256": "b89cf35d96e44189c93946fdd4224618d0d34626b876585fb00d79aaaddc49fd",
+ "checks": {
+  "V1_roundtrip_bytes_identical": true,
+  "V2_header_sha_matches": true,
+  "V2b_header_linecount_matches": true,
+  "V3_all_map_entries_rebuild_to_n": true,
+  "V4a_all_map_sources_compile": true,
+  "V4b_all_code_nodes_compile": true,
+  "V5_all_stubs_rebuild": true
+ },
+ "failures": [],
+ "lib_jsCode_sha256": "4fab894f06dd27bcd31033ff097f05a2e7951d1c9d1584188a8613b78434e355",
+ "lib_lines": 3910,
+ "header_sha": "05af59128eb40a64",
+ "header_lines": 3910,
+ "lib_sha16": "05af59128eb40a64",
+ "map_sha16_engine": "81420dec12b8b858",
+ "map_sha16_all": "1634894e6b3cb0f3",
+ "map_entries": {
+  "Alt Gate Build": {
+   "n": 267000,
+   "sha256": "b9daad1e4b5d584ddda61953bddabc738fd6dcf8a83974edb78eb936d021e89e",
+   "compiles": true
+  },
+  "Alt Gate Record": {
+   "n": 355501,
+   "sha256": "1d770dfa36a7f41c1da6db70ec567e6e27f761a2072cbf1a3d94a899204ac70c",
+   "compiles": true
+  },
+  "Alt Judge Enforcer Build": {
+   "n": 144174,
+   "sha256": "624b24589a1ff08dae18af888784d912febb1fc6a0fab910713ebeec1b61b701",
+   "compiles": true
+  },
+  "Alt Judge Enforcer Record": {
+   "n": 64445,
+   "sha256": "9a26381805b8df3c1a2fbc3704292717dd70315492b83973bb3da5db3979d110",
+   "compiles": true
+  },
+  "Alt Send Back Build": {
+   "n": 205072,
+   "sha256": "61ebfdca6b6389300890d089b30bf9b78434dd837f0196950647716be2739877",
+   "compiles": true
+  },
+  "Alt Send Back Record": {
+   "n": 206718,
+   "sha256": "aba28781e9c4d39b876438a179ec5adfcaa23f7596beabb8ae4d34c81292c75e",
+   "compiles": true
+  },
+  "Alternate Build": {
+   "n": 102161,
+   "sha256": "07a9f4621ce354e6250bac9b147031cd78e525ff09cc25caa175eaec901822b1",
+   "compiles": true
+  },
+  "Alternate Cure Build": {
+   "n": 100619,
+   "sha256": "727a7d8a12ce96f093e4c21f8d801b4306ad60efa6c75e59a2cfab7af098f746",
+   "compiles": true
+  },
+  "Alternate Cure Normalize": {
+   "n": 262267,
+   "sha256": "5fe629a482df617e6e6949c621c8a630e336ec2adcdb119e88a25759f27d7b3e",
+   "compiles": true
+  },
+  "Alternate Merge 1": {
+   "n": 196983,
+   "sha256": "81265746ccf22cd19f99fee4e94c313be5b2b57240897c085a6f72c823a1592c",
+   "compiles": true
+  },
+  "Alternate Merge Seat": {
+   "n": 414387,
+   "sha256": "11e5a9ec8fd097b70d3fe108706c24bc2b7ec7638383dfe46bc8ed60f41e4f86",
+   "compiles": true
+  },
+  "Alternate Payloads": {
+   "n": 258440,
+   "sha256": "88a08e8af94fa2f2c92e3d69984ccb7c66e91ba6c7a90a71d5f11237405250b5",
+   "compiles": true
+  },
+  "Cure Build": {
+   "n": 81107,
+   "sha256": "ebd3e1b05b4f7b19d02a09fbbeba4e576209e6ec1604a166869e9c4ed345bf7e",
+   "compiles": true
+  },
+  "Cure Check": {
+   "n": 314059,
+   "sha256": "3b618eb40117f48d502fcae70f5dd659658a22e73777c32b3b3d51c3159f72d8",
+   "compiles": true
+  },
+  "Cure Normalize": {
+   "n": 262260,
+   "sha256": "827947ef93d351d80453cb125525260c508b47ecb618fe76327764f0810258e3",
+   "compiles": true
+  },
+  "Extract Independent Verdict": {
+   "n": 270921,
+   "sha256": "ea78c6376b96a675c0ab1d5a05dd4f6b7248b96a62deda33b2678699aa5b946c",
+   "compiles": true
+  },
+  "Gate Build": {
+   "n": 268486,
+   "sha256": "67332d805812ec253cb6fc26813bd86d1c77bc0f677a15cfa3a4c8904118ff3c",
+   "compiles": true
+  },
+  "Gate Record": {
+   "n": 356965,
+   "sha256": "623e246ec24aabc8fa1bf7773cd931869a94eeacf1323accf336cb23051fd0dd",
+   "compiles": true
+  },
+  "Judge Enforcer Build": {
+   "n": 131089,
+   "sha256": "23acf20110d99c9b481d4bc5fcb8c954c6249afcaaf4c4f4d346908e38c8bb34",
+   "compiles": true
+  },
+  "Judge Enforcer Record": {
+   "n": 64239,
+   "sha256": "f7497d9fc3f2113123eb5dc3286721b1ba2ebc8991199682bd25859353f8ef1d",
+   "compiles": true
+  },
+  "Panel Cure Build 1": {
+   "n": 102125,
+   "sha256": "1f479dc8e85434ca2bc9f95929b9b75fe6f0700b44404da9ece5f736ae65f103",
+   "compiles": true
+  },
+  "Panel Cure Build 2": {
+   "n": 102125,
+   "sha256": "40c0c9f5fa07f4259fb29592aca7bf854a27ccd96da256102303ca6c7d318e8b",
+   "compiles": true
+  },
+  "Panel Cure Build 3": {
+   "n": 102125,
+   "sha256": "d356343cf3ff92e7d024253440df68a1c269900e7a0b4e02b99e39464a4a797c",
+   "compiles": true
+  },
+  "Panel Cure Check": {
+   "n": 313077,
+   "sha256": "4dc002d82ac57956afcb0ae25848778ee670cd8f5358324a4e77328f24faede5",
+   "compiles": true
+  },
+  "Panel Cure Normalize 1": {
+   "n": 262276,
+   "sha256": "bba60003a31a25ed6c8c98e9f6c577f702ec3c0b04a75632bf053396f592859b",
+   "compiles": true
+  },
+  "Panel Cure Normalize 2": {
+   "n": 262276,
+   "sha256": "676155bdc7154e9b127a0fd4d6bbc50930ab2ad828131798a76d4c03f7ebc5b8",
+   "compiles": true
+  },
+  "Panel Cure Normalize 3": {
+   "n": 262276,
+   "sha256": "52820102dac5eb11cd5ad807d27f9f22a1784242c9bab3e561ef1ebf2d73cc34",
+   "compiles": true
+  },
+  "Panel Payloads": {
+   "n": 264310,
+   "sha256": "16887c4d5035680c2e99e2dabec4938eed0adae674ff079ac80fe40301258905",
+   "compiles": true
+  },
+  "R2 Alt Gate Build": {
+   "n": 267021,
+   "sha256": "fafe931a28aa2d7712e67f23177fc39745c0ef7ec167a09cc684cfc103864a07",
+   "compiles": true
+  },
+  "R2 Alt Gate Record": {
+   "n": 355537,
+   "sha256": "a6268e1ce78c9c5c4857e4b25b6516830bda82e3bc7b3824491dedc46615e15b",
+   "compiles": true
+  },
+  "R2 Alt Judge Enforcer Build": {
+   "n": 144219,
+   "sha256": "ae00e1b55091f1116b6aa134a0909337b80ca753e931dbbbfcf4119c2fc5ba47",
+   "compiles": true
+  },
+  "R2 Alt Judge Enforcer Record": {
+   "n": 64475,
+   "sha256": "9c1ff5dfaf475d396c359fe881b479b3e44d857abbfd8e5d103d9d16bb63a3b9",
+   "compiles": true
+  },
+  "R2 Alt Send Back Build": {
+   "n": 205044,
+   "sha256": "94605a2a0ce4012cf8eef56a5dc973ffc1659df1074395f4c73aad69a5a49eab",
+   "compiles": true
+  },
+  "R2 Alt Send Back Record": {
+   "n": 206772,
+   "sha256": "9189f0330f63fe17df40b55607f648fb97fc5d7ae05ab3d621137c2aada19683",
+   "compiles": true
+  },
+  "R2 Alternate Build": {
+   "n": 102538,
+   "sha256": "4367dc296c7b89fca44c2816e9e02a0cb4013d4236e097fd0bd3418ef886b290",
+   "compiles": true
+  },
+  "R2 Alternate Cure Build": {
+   "n": 100622,
+   "sha256": "fcf37336aae33d5a45399a960cdf24afc360f4053982b7c66a7011eb04e426b4",
+   "compiles": true
+  },
+  "R2 Alternate Cure Normalize": {
+   "n": 262273,
+   "sha256": "b8c4f9785bcb8237c5ca3f3fb115afe3a39f677eb6fb18ee84dc63c435c419ab",
+   "compiles": true
+  },
+  "R2 Alternate Merge": {
+   "n": 197043,
+   "sha256": "e706a0629cf3f7931346b789680fa51e39ac58a1c3ca1aaafcba6d9e3b29f1ff",
+   "compiles": true
+  },
+  "R2 Alternate Merge Seat": {
+   "n": 414411,
+   "sha256": "dbec93df1d2e3c38f341692a6438b3e72c188f0df37b56dd01c200e93cab1a78",
+   "compiles": true
+  },
+  "R2 Alternate Payloads": {
+   "n": 258346,
+   "sha256": "024c05ad2b8097f63d78bc918eb24a7780aa6bd4927972c64f775f506d9faf62",
+   "compiles": true
+  },
+  "Send Back Build": {
+   "n": 206327,
+   "sha256": "f72c22498f3c90f868fcba0314b34db2a9d66a700db1106ab1c7007a44a8df48",
+   "compiles": true
+  },
+  "Send Back Record": {
+   "n": 206758,
+   "sha256": "a68bfa9460a4847315453b3b1f8f45a6d6a96fddc8be635478f197e845096866",
+   "compiles": true
+  },
+  "Late Gate Build": {
+   "n": 335492,
+   "sha256": "ffc3b836617703e1b6444b243c3e6aa699b0a1675d2ed137658436f1849dda4e",
+   "compiles": true
+  },
+  "Alt Late Gate Build": {
+   "n": 333998,
+   "sha256": "3e9631f728f86576166e75213ec4243d3931d40f8529a0e2bd822f892c5da0d6",
+   "compiles": true
+  },
+  "R2 Alt Late Gate Build": {
+   "n": 334013,
+   "sha256": "9bb2be56d3e4e5386fd26c8f7a3e4dfa858c662a7ba96a888f521598faab2ba0",
+   "compiles": true
+  },
+  "Alternate Merge ERT": {
+   "n": 33781,
+   "sha256": "f2ed47e6e0d7c3623ec76f50d709dc86d2cd44a723734ac82ab91716f8760cca",
+   "compiles": true
+  },
+  "REFP": {
+   "n": 8333,
+   "sha256": "9a40954d50f8633d7bb6f9fc0c13f1343fb470b75092b44bc3f47d87f46dbbc0",
+   "compiles": true
+  },
+  "LAY": {
+   "n": 16191,
+   "sha256": "dcfbb72d36790eb506e06d6903c562a57774c55382006acdcc22c469f010fba9",
+   "compiles": true
+  },
+  "Alternate Merge CPD": {
+   "n": 39247,
+   "sha256": "974567b78824640ef3da652eb7d7077e2ce7364586777ce6d19f817df6cf9495",
+   "compiles": true
+  },
+  "L2C Extract": {
+   "n": 24152,
+   "sha256": "ef0bc3c8a63518d61417ccf01d1ec41d67feb2e4478f927004b5306e500e53fe",
+   "compiles": true
+  },
+  "L2C Build": {
+   "n": 24628,
+   "sha256": "0f5e9b23d6487fc18d21b6d90d45281258d13dd357c4aff167ff51d8f3808c0c",
+   "compiles": true
+  },
+  "L2C Citation Scan": {
+   "n": 14716,
+   "sha256": "4198fbe8580f03a53f870a5037cd962b72cbf9a288eefb6e5e871108809c984b",
+   "compiles": true
+  },
+  "L2C Quote Report": {
+   "n": 4411,
+   "sha256": "98efb330b25abcc7f2d074386cff6486401d51ef11f8ce81795870fefb4e4317",
+   "compiles": true
+  },
+  "L2C Lexicon Plan": {
+   "n": 5937,
+   "sha256": "8a4c5b3f7c69b33f04abea7cd1604f2ffebe00ffa212aa07ee9579329af5faca",
+   "compiles": true
+  },
+  "L2C L2 Lexicon Plan": {
+   "n": 5837,
+   "sha256": "73a1272c6a754e877a097dc56106754840805e06d73e84b4c94357623eab1f41",
+   "compiles": true
+  },
+  "L2C Count Plan": {
+   "n": 17296,
+   "sha256": "93f85ac473d113acfec6952ebfbbc19a6f6f037867ed8d487959485393c3fec4",
+   "compiles": true
+  },
+  "__RL": {
+   "n": 16453,
+   "sha256": "e1e4a9d1c753ed293d2d8d52856636dc8191d488e647b828643a997b37bda894",
+   "compiles": true
+  },
+  "POSTURE Accept Build": {
+   "n": 19011,
+   "sha256": "3282c57e9494f474f0c8cdd22c0016c2f24d6e08c5d4bd4d3a55a0a6c81bfb1f",
+   "compiles": true
+  },
+  "POSTURE Accept Check": {
+   "n": 20930,
+   "sha256": "e9ba156644bb64276c90d4f488cd158d0e36bd0199293ba4ae847bd8670fbbf5",
+   "compiles": true
+  },
+  "POSTURE Accept Return Build": {
+   "n": 19145,
+   "sha256": "9a49a4326c1fee1d9982f01ee01058906feced46f40e138b3b065dce5abb75db",
+   "compiles": true
+  },
+  "POSTURE Accept Final": {
+   "n": 21357,
+   "sha256": "4c1d1437ac7973b6a2bbc9c7e03833e8d9f0fbb22d63f89754fefdbf267a3cdc",
+   "compiles": true
+  },
+  "IMP B Build": {
+   "n": 4804,
+   "sha256": "19a4f4eba1281d400bf6a8592f9244782742614e879bb993563a376dc0cf4497",
+   "compiles": true
+  },
+  "IMP B Extract": {
+   "n": 6396,
+   "sha256": "794503db356539f55645cb7b1f5d03d78c0cf44302166406af5de1e7d2cc8038",
+   "compiles": true
+  },
+  "IMP C4B Extract": {
+   "n": 6137,
+   "sha256": "286959861c520adf78f491084191415b4a4c0d994813dc0d57ec2fc29af2c38b",
+   "compiles": true
+  },
+  "O423 C2B Extract": {
+   "n": 24300,
+   "sha256": "0fd6f7ebd5a8d45cc65a2f94345794e800a11a6bf0cb7246de52bc48745f52a4",
+   "compiles": true
+  },
+  "O423 D3B Extract": {
+   "n": 25557,
+   "sha256": "6f2c5579b93a3b544e247b9e8167ec925e048991f1ce02312b8434a06e5495ee",
+   "compiles": true
+  },
+  "O423 C3B Extract": {
+   "n": 28698,
+   "sha256": "8d7868a550f3ec0166cd950307593d8c5c85f3086a5d57b5ae6da1acec3e902e",
+   "compiles": true
+  },
+  "X2 C4G Extract": {
+   "n": 24428,
+   "sha256": "78604847a1340e99282cb840a96ba2f25c2c95d1511c0928dee376c0bfd5c302",
+   "compiles": true
+  },
+  "X2 C3G Extract": {
+   "n": 16678,
+   "sha256": "3b67175035e9304cd79f6df75b8de9d40e986def478a627987a5f6a2b188431d",
+   "compiles": true
+  },
+  "X2 C1B Extract": {
+   "n": 12610,
+   "sha256": "e369a24b0670ff49ae8ea9da5592237bffd2fb62c93abf3a7ae8f13eb12bd2c2",
+   "compiles": true
+  },
+  "X2 D2B Extract": {
+   "n": 12859,
+   "sha256": "f647097681099b9a1c4f250fad89cd615e3a28c2ac25124835b90f4fbfd30fa1",
+   "compiles": true
+  },
+  "X2 D4B Extract": {
+   "n": 22457,
+   "sha256": "cd3e4b19d0807c2abc131b338372a4e9c0ba7af8060d3c17cfd817ba5913777a",
+   "compiles": true
+  },
+  "X2 C4B Extract": {
+   "n": 24428,
+   "sha256": "80abf3f156a18e50e039b72106d0d5baf168205fbf6c62ab71807c29c7f23604",
+   "compiles": true
+  },
+  "PRESS LIST": {
+   "n": 1138,
+   "sha256": "ee49d47f1247dd478c336dec26c47a55dc473d289d2ce5098cd1ae370cc84a4b",
+   "compiles": true
+  },
+  "Panel Tokens": {
+   "n": 8795,
+   "sha256": "52a5f2b4821651cfc34762202cd43a638fb6b07506afa2f926cbfee57781c111",
+   "compiles": true
+  },
+  "PRESS LAYERS": {
+   "n": 13717,
+   "sha256": "f88739d1af42ecf04c7bf6669037c8c788a199d9234d21b0d79c66c151170057",
+   "compiles": true
+  }
+ },
+ "nodes": {
+  "Init Seats": {
+   "sha256": "9566227bf7f2e43b9bd0df6dded494a1de12ec16d0c904024f7a0f0a56d4b667",
+   "len": 11837,
+   "compiles": true
+  },
+  "Resolve Seats": {
+   "sha256": "234a756a90985919656961091fa1a2d50d4dd5b403c88d9d95a28ec385d276dc",
+   "len": 6664,
+   "compiles": true
+  },
+  "Retrieval Check": {
+   "sha256": "af7fb5aaa3a16b7b2bb38f014b956a0bac4d9c8630cad49c86a4c483b54d4a6f",
+   "len": 673,
+   "compiles": true
+  },
+  "Init with Guards": {
+   "sha256": "5da7b10b55fe3fbd05a58740979db5ee0e337bd8589099fb9242cce638f81ce0",
+   "len": 34909,
+   "compiles": true
+  },
+  "D1 Build": {
+   "sha256": "b92534e66056bb1fc898e3a03a237822c5173451654fda2d090a51cdd32cc4f3",
+   "len": 10184,
+   "compiles": true
+  },
+  "D1 Extract": {
+   "sha256": "ae2533d2012684b8d091ae93fc643fc0731ed8f8670388438570abfdc1b61679",
+   "len": 8566,
+   "compiles": true
+  },
+  "C1 Build": {
+   "sha256": "ccd96e68e8b6bbaacf5487ebba9d07d7033d651f68260f532f55b6b8aeee530c",
+   "len": 7688,
+   "compiles": true
+  },
+  "C1 Extract": {
+   "sha256": "57755e4d547a70808bc443fd6aff6c4fb111f31e251f5b8b98197a7e72148a39",
+   "len": 12597,
+   "compiles": true
+  },
+  "D2 Build": {
+   "sha256": "3ecedb6982fec4137a17ea4a89c1267454241336f9eb523e92cf3cde1d8e6598",
+   "len": 11393,
+   "compiles": true
+  },
+  "D2 Extract": {
+   "sha256": "bcbe053a1a443512ac2149f06444978d2743d1e27d1e55e5d81409ba08ec77c0",
+   "len": 12846,
+   "compiles": true
+  },
+  "C2 Build": {
+   "sha256": "2035ac03d565b3d31f7ae93762ce30584cd47c0a33b0a09603d6e72a8891b07d",
+   "len": 14669,
+   "compiles": true
+  },
+  "C2 Extract": {
+   "sha256": "2abe1d09601e0d0997178189087677aa43a64d0bdda282531ae258cf5006a77a",
+   "len": 12680,
+   "compiles": true
+  },
+  "D3 Build": {
+   "sha256": "af78bc69ef1a86beec409c3bee115817e066a9f46ac8c832c8296e2d0928e74c",
+   "len": 25248,
+   "compiles": true
+  },
+  "D3 Extract": {
+   "sha256": "0d3945de529df2eba712fe561ddf9c1f180f08b4d4fd57e99e8aa91420456d50",
+   "len": 13820,
+   "compiles": true
+  },
+  "C3 Build": {
+   "sha256": "1d3a9f654e322721055ca9667156e6e927a901d5a6251e46583c7c5b2c4719a7",
+   "len": 25405,
+   "compiles": true
+  },
+  "C3 Extract": {
+   "sha256": "e12f834db3e6e38861afc1469eeea44b317d0b2b6d76b0e0da225469521cccc5",
+   "len": 16665,
+   "compiles": true
+  },
+  "Build Synthesis": {
+   "sha256": "0557282211641d37e949d45d56c7c09804c2bcfb7ae63e0b63f23b65c9030656",
+   "len": 23996,
+   "compiles": true
+  },
+  "Final Output": {
+   "sha256": "b0699f5e343f1ef8a08c191cdf128e8892f9f11c4f0246f8aafb4c4116d98758",
+   "len": 1058,
+   "compiles": true
+  },
+  "Build Independent Verdict": {
+   "sha256": "2b1d33140bc992a571bae2007660d3901839b975a661aea5a65bd3a27201b8b7",
+   "len": 129699,
+   "compiles": true
+  },
+  "Extract Independent Verdict": {
+   "sha256": "d91a646c6284c1d271b2db5024c8cd26ee38e6c58ab11f8272bf962f3025ae52",
+   "len": 905,
+   "compiles": true
+  },
+  "Build Diagnostic Prompt": {
+   "sha256": "1d401c09a8ddc827ada647659f2e06ceec6f40a49c1c47183ad56f111262a23d",
+   "len": 5292,
+   "compiles": true
+  },
+  "Extract Diagnostic": {
+   "sha256": "4f7be4609671e4bd62469cc4a7a4e2654e85924e5f9d284f2bf6542583e47b53",
+   "len": 882,
+   "compiles": true
+  },
+  "Build Save Body": {
+   "sha256": "40b8bc6488602b1bf956e49a7180133f5bded8e1f9fd91b2a5ef30a2d5f62605",
+   "len": 70938,
+   "compiles": true
+  },
+  "Check Save": {
+   "sha256": "67b2470a275cdb545ec5c77a140ed56fb2003c0121fbc3aa9627ea38fe4e7cee",
+   "len": 357,
+   "compiles": true
+  },
+  "Panel Build": {
+   "sha256": "3680231ec1c295f56c4ac68b1bc0caea5d394d2c012b0f70ad6c1b09bb42bc10",
+   "len": 162082,
+   "compiles": true
+  },
+  "Panel Judge 2 openrouter": {
+   "sha256": "4c940cac52edc88b0389bb0245f8491d45881076258c7b6dd19732566bbfa583",
+   "len": 939,
+   "compiles": true
+  },
+  "Panel Judge 3 openrouter": {
+   "sha256": "24d5bcfaec30b7cee30a35402c9cc1f5f051aea6739149fbfff310f6cb16f042",
+   "len": 939,
+   "compiles": true
+  },
+  "Panel Payloads": {
+   "sha256": "eff29d18d80c36df7f6d9132060882d58f3bd6c45d02a03e58e506eb5379f31a",
+   "len": 1153,
+   "compiles": true
+  },
+  "Panel Done": {
+   "sha256": "e8b3478b9a3ce645346b8b452ebb5e29b6a16089da1356566513ed1144430248",
+   "len": 2537,
+   "compiles": true
+  },
+  "Stop: Call Failed": {
+   "sha256": "b0e8c15f5d75143874cbe59e21abafe1d2b59bfa543126669088c4b18d219c40",
+   "len": 379,
+   "compiles": true
+  },
+  "Format Markdown": {
+   "sha256": "9800b46ebde7eb7aa8b3a8c76249720d3d85089eed824ec5d1d765ead1896b1f",
+   "len": 95299,
+   "compiles": true
+  },
+  "Plain Rule Lines": {
+   "sha256": "52cc7d943d4fddb13fcb1a270225ad9faff2fc3cab3f0131f900e7226298bbb6",
+   "len": 3708,
+   "compiles": true
+  },
+  "Citation Scan": {
+   "sha256": "8363cd93d993d5bfce740c9bf11c2dde1ce3cea795f672c36a96789e0d129972",
+   "len": 19487,
+   "compiles": true
+  },
+  "Quote Compare": {
+   "sha256": "65ba862d734786c286ea6e68415b0c66157cb91e09b9a63f7671869c9954649a",
+   "len": 5460,
+   "compiles": true
+  },
+  "Quote Report": {
+   "sha256": "0628bb2ca79d617b6cc60867939adad051c887687786ed1a528cfd7a18e804e7",
+   "len": 5906,
+   "compiles": true
+  },
+  "Synthesis Normalizer": {
+   "sha256": "18ccbf258520748945bdc63c3f5832dc9ed48c47a365f848fdbd9e8b9d5a5b5a",
+   "len": 1198,
+   "compiles": true
+  },
+  "Diagnostic Normalizer": {
+   "sha256": "30877c54acc4fd29bf3fa201afa1dbe0b463bc71ac22a0946c967e7bce27a5ed",
+   "len": 1199,
+   "compiles": true
+  },
+  "Verdict Normalizer": {
+   "sha256": "920156ac2d7c80a78ad51aacd7a1c6b85f58627d94b573ba04efde8b987be899",
+   "len": 1196,
+   "compiles": true
+  },
+  "Panel Judge 1 openrouter": {
+   "sha256": "ee5f41099fa38bfed6ac3c1167451852adba783271bb90df903c3c175e87130a",
+   "len": 939,
+   "compiles": true
+  },
+  "Panel Failure Note": {
+   "sha256": "9244a9e85ef43738517664db71a6242112779b54b344f037ecf5bfd1a5f158ed",
+   "len": 434,
+   "compiles": true
+  },
+  "Raise If Incomplete": {
+   "sha256": "11a253c8b6e78de6d3f27c55ade218fd21e36ad7399f62702ef5b9f887f53c1f",
+   "len": 416,
+   "compiles": true
+  },
+  "Regrade Load": {
+   "sha256": "48e405a02835d0409c2371c6e6ddbe5fb884918e9f7cb29850605ff4865d6e15",
+   "len": 3341,
+   "compiles": true
+  },
+  "Replay Rows": {
+   "sha256": "7aedaa5d54c14966b4789ea77fa69ed971737f9aab7f29ac2a55aaee821af95f",
+   "len": 2851,
+   "compiles": true
+  },
+  "Replay Done": {
+   "sha256": "73e691fd0024820aaffe1c520cc3565f58a403421c3324f9e98a84b7f47cee5c",
+   "len": 392,
+   "compiles": true
+  },
+  "Dry Failure Stop": {
+   "sha256": "b3aea181dbb51f98c584eccd45f5b556395035dbe03b129091ce229062b4b668",
+   "len": 259,
+   "compiles": true
+  },
+  "Fence Check": {
+   "sha256": "d8b609e622afe24e29dd5c14f97b0377c9ea78d17084f164749e964a41e14a76",
+   "len": 507,
+   "compiles": true
+  },
+  "Panel Check": {
+   "sha256": "7c12fbfedec410fe602c944b97689c9214d005af7266113d1b8025f96ab781c8",
+   "len": 8424,
+   "compiles": true
+  },
+  "Reserve Build": {
+   "sha256": "09661136e807fb7f4f9868d61056c604955ae44da56dda81ddfc887609bc7a3d",
+   "len": 29049,
+   "compiles": true
+  },
+  "Failure Salvage": {
+   "sha256": "30be815eb85baf2ec468d8c2908c1a47859c5f7ffb268182efac4a8bd8297843",
+   "len": 7955,
+   "compiles": true
+  },
+  "Salvage Stop": {
+   "sha256": "222fd9924227178753fba89e7fac01e9f43b0bd1cab6bad3b736a99d3ca98d09",
+   "len": 652,
+   "compiles": true
+  },
+  "Panel Tokens": {
+   "sha256": "1f131872a53d0db7ae78b3809f1c41e024b8a89732d5dc764d49d24862a75720",
+   "len": 3527,
+   "compiles": true
+  },
+  "Cure Build": {
+   "sha256": "c805ff2b9064b581d44fadcab2703639b66a23f2f5548f44e11294372f92fe2f",
+   "len": 818,
+   "compiles": true
+  },
+  "Cure Normalize": {
+   "sha256": "79348457bda2aade8b97ef0e23f9c28e7af3b0b53793b757eaacd10afa2f39de",
+   "len": 779,
+   "compiles": true
+  },
+  "Cure Check": {
+   "sha256": "c3f70d46be306dedff880e5db011aec7fe498b99520daaf2168e4f433a4f6a45",
+   "len": 882,
+   "compiles": true
+  },
+  "Panel Cure Build 1": {
+   "sha256": "bd29ef1c3f94239d147e772ee70ee9c5def5b2260d253f2575257ce6cb9e8025",
+   "len": 815,
+   "compiles": true
+  },
+  "Panel Cure Normalize 1": {
+   "sha256": "a05f18b0d2c5dfae6c5a02658394194ba4526a17cd1042a147303d9d4b4a5e21",
+   "len": 803,
+   "compiles": true
+  },
+  "Panel Cure Build 2": {
+   "sha256": "1fb906a63a670f1a12d43b573827fb14e97e39966a111572faba23d0ea715b1a",
+   "len": 815,
+   "compiles": true
+  },
+  "Panel Cure Normalize 2": {
+   "sha256": "f948e3b7d76f5dc99269e4b42bbc8e22d6ac91aaeec9f5a02b05979c7dd1077d",
+   "len": 803,
+   "compiles": true
+  },
+  "Panel Cure Build 3": {
+   "sha256": "7985c9f3f65f0dd93b2a0bd9e9ba1aa26bd50707aa17ee0a8fe1a3f96d8dcf25",
+   "len": 815,
+   "compiles": true
+  },
+  "Panel Cure Normalize 3": {
+   "sha256": "9652720b0aaab0476806e7a292a83575588950737dd876ea974777699fe1d048",
+   "len": 803,
+   "compiles": true
+  },
+  "Panel Cure Check": {
+   "sha256": "c2d3e78298be12db6fc707938318ade2132affff13f01dd6ff01a6826f2cb830",
+   "len": 940,
+   "compiles": true
+  },
+  "Alternate Build": {
+   "sha256": "d427076cacfa799b1e45bf1f9af5c58437decd14dfaa3f50ad20031593738ee5",
+   "len": 1967,
+   "compiles": true
+  },
+  "Alternate Payloads": {
+   "sha256": "4291fcc83207a44ca6bb7383e3c9e43084e8e6e5a5eee582da0eddc59f92f7e9",
+   "len": 1194,
+   "compiles": true
+  },
+  "Alternate Cure Build": {
+   "sha256": "07fa501fc78c6ca31079fca644654d87b5e2836bbf5bee042530e2b0dc06c71f",
+   "len": 773,
+   "compiles": true
+  },
+  "Alternate Cure Normalize": {
+   "sha256": "f7881912715396cc164e495759b5ce07f53c84dcc240c198a7e4498854ec56e0",
+   "len": 809,
+   "compiles": true
+  },
+  "Alternate Merge Seat": {
+   "sha256": "b2e43a6035d2ba3e657a0e2285a1ac18e30d0691a3dd870c0c25928907418d5b",
+   "len": 1064,
+   "compiles": true
+  },
+  "D4 Build": {
+   "sha256": "d102d74364f6bbf553854f4469d99227a7974835aa7baecbc3428710ed7c8b1a",
+   "len": 50650,
+   "compiles": true
+  },
+  "D4 Extract": {
+   "sha256": "dde209c223c3953d6b79c3e82bde85380ad2b4ab966e1d7dc199f0237a5e37e4",
+   "len": 22444,
+   "compiles": true
+  },
+  "C4 Build": {
+   "sha256": "f432cc94fbfc0e47507e1ef0090595966f32059df74a4c465c95913fc3a0f85d",
+   "len": 35689,
+   "compiles": true
+  },
+  "C4 Extract": {
+   "sha256": "c7434eac82de4bd2a1a3be425184ea6f127abf63e0d346977ce25e0c6855a48b",
+   "len": 24415,
+   "compiles": true
+  },
+  "Accept Build": {
+   "sha256": "5c17ab88c21ff146ba55f7ff75efc8602791bab469f00da6c81382f9c0599715",
+   "len": 4092,
+   "compiles": true
+  },
+  "Accept Check": {
+   "sha256": "ea55a9b11dce83042b401018cbb39357866cc7941592b3b9c81d7c4267768591",
+   "len": 1826,
+   "compiles": true
+  },
+  "Accept Return Build": {
+   "sha256": "aac8bd3904edb2bb85fd58c1bb986ea320e47e5e4570fd87716d7183d0608d59",
+   "len": 1115,
+   "compiles": true
+  },
+  "Accept Final": {
+   "sha256": "63cae3f915ce013909d6a2f642366afa5fd76dc9d04e4e3d9c989df01dc7153c",
+   "len": 2677,
+   "compiles": true
+  },
+  "Accept DS Return Build": {
+   "sha256": "c84e920aa2de51bccfd5dcf79d0fc9758d41a860d9372282b8fee0072529984e",
+   "len": 1037,
+   "compiles": true
+  },
+  "D2 Words Plan": {
+   "sha256": "88b668b86f7c158413cc49905fa80d3cce6935f1ea9e4125105393f6a7d56d6a",
+   "len": 250,
+   "compiles": true
+  },
+  "D2 Lexicon Plan": {
+   "sha256": "fde4de19eab41773732ab948875c980781c4367f467087879998a4fb96b6b85f",
+   "len": 1136,
+   "compiles": true
+  },
+  "C2 Words Plan": {
+   "sha256": "86fb4ab76857c88d73060ad0b000dc79f220b8d1a7ef759fa1cbc068f23bdaf1",
+   "len": 250,
+   "compiles": true
+  },
+  "C2 Lexicon Plan": {
+   "sha256": "ee9d6b7da69c75af1130b54cabf728a0b8fd2d5a1544769308fc03454e35b407",
+   "len": 1150,
+   "compiles": true
+  },
+  "D3 Words Plan": {
+   "sha256": "c734c86e2686ff5a3b404d7ffe5f5864cc9451004febe57685626246fc8f7100",
+   "len": 250,
+   "compiles": true
+  },
+  "D3 Lexicon Plan": {
+   "sha256": "4b269f272ef3a7e658235ea7ec8260876eeb2d1e278cc5af7318c97de12f393a",
+   "len": 1164,
+   "compiles": true
+  },
+  "C3 Words Plan": {
+   "sha256": "df867563321af5b3c258bda282e3ea331a9b6a29d14b562621f4aafe3dc13073",
+   "len": 250,
+   "compiles": true
+  },
+  "C3 Lexicon Plan": {
+   "sha256": "0d3647d84b49ce2b42ef43fd5a2504509a696e9f51b6d6f834f278a6ca15b489",
+   "len": 1178,
+   "compiles": true
+  },
+  "D4 Words Plan": {
+   "sha256": "93b0457a761d5c19cd281f1e27af13e2f80fdb37bfcd1478f22a312ac21b221f",
+   "len": 250,
+   "compiles": true
+  },
+  "D4 Lexicon Plan": {
+   "sha256": "2711c39249e61a998b1a0fea55808129f772ee9b92af9676483cb87b2ab23551",
+   "len": 1192,
+   "compiles": true
+  },
+  "C4 Words Plan": {
+   "sha256": "acf8f11ae1322cf7c3b6f89c15f15fd5175a93c2f2f3083ceec33827509fc1f6",
+   "len": 250,
+   "compiles": true
+  },
+  "C4 Lexicon Plan": {
+   "sha256": "0c7f1fd3dd299969d0e19a0f64af2438d3b75fb72b6085f2531cadd868aef30f",
+   "len": 1206,
+   "compiles": true
+  },
+  "L2 Words Plan": {
+   "sha256": "f44c69c8ca03d6c45c8f1c34fda25477fb7e6f8e111c08456ded854985a7086e",
+   "len": 252,
+   "compiles": true
+  },
+  "L2 Lexicon Plan": {
+   "sha256": "e35568c015e9d6217230a992397270bd044b6b451d0d4a91c00296894e513b23",
+   "len": 1030,
+   "compiles": true
+  },
+  "L2 Count Plan": {
+   "sha256": "9d684d7aba8646c4adfdb8b84ffa4b69426019978855e931b323a491ad4279f2",
+   "len": 30742,
+   "compiles": true
+  },
+  "QR Ask Build": {
+   "sha256": "ba330500226fd95c6140cc7dc7673bdedcb4f9602b2ec37877d4fb90d0397053",
+   "len": 10018,
+   "compiles": true
+  },
+  "QR Check": {
+   "sha256": "f56af2b4b00f34b689c8a41de5606446c0776fb9ef9bf5b26d6eeb51f7d3bad9",
+   "len": 9477,
+   "compiles": true
+  },
+  "QR Final": {
+   "sha256": "bf8635c2328106977fc25def6a7179d31a4ec993504a90bb764af98d6b7f054b",
+   "len": 11081,
+   "compiles": true
+  },
+  "QR Merge": {
+   "sha256": "16d3130e23af47352aeb5a067b623aaced67a752a6b9b8d11e8e5c97a92b9a4a",
+   "len": 14903,
+   "compiles": true
+  },
+  "Enforcer Build": {
+   "sha256": "e5a65d17719603b470aa372df861201973b1e6d38ce2106a2d9c727aeae803ed",
+   "len": 32286,
+   "compiles": true
+  },
+  "Enforcer Call openrouter": {
+   "sha256": "2feb30976eb4d7616839b8bc65282ac0895d4121c9d5281c9361a7b7f0da7270",
+   "len": 370,
+   "compiles": true
+  },
+  "Enforcer Record": {
+   "sha256": "e44add5786c9a76529efdeb663496610c754fbb9c8b4421b30c95ccb262feb9b",
+   "len": 5646,
+   "compiles": true
+  },
+  "Anticheat Build": {
+   "sha256": "e301d44f0ee8557b18379138ebc4fd06ee008623a6cbbf6231318536ed085937",
+   "len": 6221,
+   "compiles": true
+  },
+  "Anticheat Call openrouter": {
+   "sha256": "4353119fd85dec30a7bc26f141f6ed42860102a9e674ff9643c921b0c5b81d32",
+   "len": 626,
+   "compiles": true
+  },
+  "Anticheat Record": {
+   "sha256": "79bc9cfae2ef5285f9a6832bfdb2bfb40ad3217c5f942525ce79700ca7a0ec53",
+   "len": 5121,
+   "compiles": true
+  },
+  "Judge Enforcer Build": {
+   "sha256": "c0472ae3a064b613e99d7ab5cb1ee0057902737cbd13f0f51ebaec642a06f925",
+   "len": 1022,
+   "compiles": true
+  },
+  "Judge Enforcer Call openrouter": {
+   "sha256": "127ab0ccb89c5dccfab6b4a603ad6f133a38b1cf78cd16bb34810a5c2a4d7e40",
+   "len": 370,
+   "compiles": true
+  },
+  "Judge Enforcer Record": {
+   "sha256": "fa5d06a37811c79831b286af3ead3061359cdf43d29d276be5253670aae06fa7",
+   "len": 1100,
+   "compiles": true
+  },
+  "Send Back Build": {
+   "sha256": "b8e3fd75c1011a306012f59e69a00376455edb0ee121067595bb186b1cde0729",
+   "len": 1173,
+   "compiles": true
+  },
+  "Send Back Record": {
+   "sha256": "9f6f0e72b613067f13cee04666a9f1d70508314a19d0534b893fbc7a89bfbe25",
+   "len": 1003,
+   "compiles": true
+  },
+  "Gate Build": {
+   "sha256": "046b90b64617659164db9a1c99c20ec71ee86fb25238dc6d075fb72cfc323569",
+   "len": 868,
+   "compiles": true
+  },
+  "Gate Record": {
+   "sha256": "2b1541dac69380a2824c0a68bc46a5ffd42e34cc646b70f869d3b3b7f5133f73",
+   "len": 979,
+   "compiles": true
+  },
+  "Alt Seated": {
+   "sha256": "3c74df14ca67434f7909ff5ecf0db718e9105e7f5a46f3f26aa17091bff20ab6",
+   "len": 1051,
+   "compiles": true
+  },
+  "Alt Judge Enforcer Build": {
+   "sha256": "3d67b13a5e0873bd15c6d04761edb8f3601d3b69886300e936241cc64a54c237",
+   "len": 1044,
+   "compiles": true
+  },
+  "Alt Judge Enforcer Record": {
+   "sha256": "3ef5f81cc47d03516034350d672136b5ab58e0562b02c89086da721949cba428",
+   "len": 1127,
+   "compiles": true
+  },
+  "Alt Send Back Build": {
+   "sha256": "c146fd050cba249494984072c6c099ede955d2dc5219aa8a5d4c5298a014e325",
+   "len": 1221,
+   "compiles": true
+  },
+  "Alt Send Back Record": {
+   "sha256": "0f7c28a5307937a7735c108b08a8de8dbd0bb5578f03f8da0e6a4c31fc073ba0",
+   "len": 1019,
+   "compiles": true
+  },
+  "Alt Gate Build": {
+   "sha256": "d7cd91b4d81450b90125970a941e40d01a0a8bd3c0daaeb01e7b9aaf8b42e585",
+   "len": 865,
+   "compiles": true
+  },
+  "Alt Gate Record": {
+   "sha256": "944f279d6cf8964b8d37a8a80836f218c25633233e37af0815680862b4d6b774",
+   "len": 988,
+   "compiles": true
+  },
+  "Alternate Merge 1": {
+   "sha256": "3e4746f33d0969a2c7926ac31c4eaa591ac391e756646d3f80c0ab3a4cc525ed",
+   "len": 1025,
+   "compiles": true
+  },
+  "C4G Build": {
+   "sha256": "d44b2febb7f8a3cf7278e74c2ba911c7ce03a2ddbc3ce249de95bddb868b0948",
+   "len": 1699,
+   "compiles": true
+  },
+  "C4G Extract": {
+   "sha256": "1a622a88e8a876545609c91dd115b6b7c493fb18cb3d192457d0d9c754e732af",
+   "len": 1893,
+   "compiles": true
+  },
+  "C3G Build": {
+   "sha256": "158d6454d79de9724a674147078ec2f5f941b582b507fff2257b0045f2d4a15e",
+   "len": 1896,
+   "compiles": true
+  },
+  "C3G Extract": {
+   "sha256": "6832537b3617dfdb9c276647faa9b3d6380449a5ecba77b6e4343906e4b767ff",
+   "len": 1871,
+   "compiles": true
+  },
+  "C1B Build": {
+   "sha256": "a3842a2505fdf239eab265b79d4a14d575df967d1a81107ca22f86d4db62c82d",
+   "len": 5725,
+   "compiles": true
+  },
+  "C1B Extract": {
+   "sha256": "c9d1da106bdbaa65957d99c6663637ae7a75af3a458e9f99896a617eb3be30a5",
+   "len": 6243,
+   "compiles": true
+  },
+  "D2B Build": {
+   "sha256": "eea10c536324f4f1a76f416bc5b0419a6e7ac30e344d8db66049c4a2040f405e",
+   "len": 5799,
+   "compiles": true
+  },
+  "D2B Extract": {
+   "sha256": "f9a01ad5cd76fc65bb127c07f7c180312996f14b975f1e2966d0b514764bc72e",
+   "len": 6377,
+   "compiles": true
+  },
+  "C2B Build": {
+   "sha256": "23bb4da3a7d36f0dd4e483948d272f6b2fee6e788812d346c42571ef82422f6d",
+   "len": 8139,
+   "compiles": true
+  },
+  "C2B Extract": {
+   "sha256": "ea58fb7946717e0c1a0f7935d9592b84e974c481c309cfd912c36abb2d0028cb",
+   "len": 3740,
+   "compiles": true
+  },
+  "D3B Build": {
+   "sha256": "4e68018fb9e27111515df4ab9c258e65ae68fe2ddf0e4d67583f08667a4eba27",
+   "len": 7069,
+   "compiles": true
+  },
+  "D3B Extract": {
+   "sha256": "acfc468b7c827932681f5ba57279e0b62ea4df7d7b1f67cc6bee7f16ef3ab315",
+   "len": 3812,
+   "compiles": true
+  },
+  "C3B Build": {
+   "sha256": "7960468096fd423ad42080889e1e71abadead1a8cd6ef03c1d23290b403e5062",
+   "len": 6235,
+   "compiles": true
+  },
+  "C3B Extract": {
+   "sha256": "bb5a6d6b3f4caa222274566325256ec101825f7889425b189a0865722147518d",
+   "len": 3775,
+   "compiles": true
+  },
+  "D4B Build": {
+   "sha256": "6d69796ada67348999478ede59d5ba72fcf3bc7121045feddb99281b83ea3a93",
+   "len": 8772,
+   "compiles": true
+  },
+  "D4B Extract": {
+   "sha256": "906a85d1c59225b8b82e18e4ced22550cae5779337b213ba72292f08d7d01f68",
+   "len": 6929,
+   "compiles": true
+  },
+  "C4B Build": {
+   "sha256": "d534c73cc3b6f6e0322f6e50f20fa5913e4e3dab68a060455f9d477f68d9f588",
+   "len": 6478,
+   "compiles": true
+  },
+  "C4B Extract": {
+   "sha256": "5107980a644bc2352b54d480b090fd43973eb286ae6077bd1bac2e71c7a94cb4",
+   "len": 7233,
+   "compiles": true
+  },
+  "Judge Enforcer Retry Build": {
+   "sha256": "7f3a85c8acb799ba39f8956bf179ee810ba910b27299a0c46c98afc0d73d71f6",
+   "len": 3389,
+   "compiles": true
+  },
+  "Alt Judge Enforcer Retry Build": {
+   "sha256": "f2bc9b05ec4d6f74c5da09e44eac1b60a1460ed7069a7445d70ec8d212cdaae8",
+   "len": 3394,
+   "compiles": true
+  },
+  "Shared Library": {
+   "sha256": "4fab894f06dd27bcd31033ff097f05a2e7951d1c9d1584188a8613b78434e355",
+   "len": 1306739,
+   "compiles": "n/a (data node)"
+  },
+  "Panel Judges Prep": {
+   "sha256": "7414a92a69867a231435ad662139d54ba2e1e346fd849c6b6736dd131fee3feb",
+   "len": 821,
+   "compiles": true
+  },
+  "Panel Judges Collect": {
+   "sha256": "00a06dab6dad307668d7f565379dc26862040d3cc51d4decc22b7815c681875c",
+   "len": 917,
+   "compiles": true
+  },
+  "Early Alternate Build": {
+   "sha256": "0c768e1961b7b813e58220f7fffcae82f32f578acd9655ecd8b0e28b9970eca2",
+   "len": 3783,
+   "compiles": true
+  },
+  "Early Alternate Reply": {
+   "sha256": "06efdbe78a85331b0782f8b0c22a6e35b0e4e497a12311f44eee0916f54035ea",
+   "len": 58,
+   "compiles": true
+  },
+  "Second Alternate?": {
+   "sha256": "ea6d3498fcff43a131f3f5d114d7cc37882ea3f8155ee9cb7fff465a6c74cf9a",
+   "len": 2188,
+   "compiles": true
+  },
+  "Alternate Merge": {
+   "sha256": "64a918d1a9463f4cfaf8efc4a639c898ff4f44ce4de4348cfe171746487ff63d",
+   "len": 16428,
+   "compiles": true
+  },
+  "Enforcer Retry Build": {
+   "sha256": "b0b461198c0a7a7e93c904ddbe66829f80e79063dbc22fdba1762c6ab69a09d5",
+   "len": 2682,
+   "compiles": true
+  },
+  "FUM Merge Panel 1": {
+   "sha256": "522a45ffe6a6e6bd45287269e11be23ca064d31445b7f1950a6187300f0fff92",
+   "len": 403,
+   "compiles": true
+  },
+  "FUM Merge Panel 2": {
+   "sha256": "847c097b98b676a7800396ba3fe0cde8898fb4033b6c12ee63e4750791c51a38",
+   "len": 403,
+   "compiles": true
+  },
+  "FUM Merge Panel 3": {
+   "sha256": "32f969d18f7582931829b5c881abd60a0dff8ddae21c183a88ce57f6841dfaff",
+   "len": 403,
+   "compiles": true
+  },
+  "FUM Merge Alternate": {
+   "sha256": "60d168d4b7c010c9983c92bff0ebeb6adbf8330c4d6d3c5225acd639273847a9",
+   "len": 407,
+   "compiles": true
+  },
+  "FUM Merge Cure": {
+   "sha256": "318ca3bbaa04a8ea1a51920e8bc0ed4d70f2a3f49967648c680b81edd7343a4f",
+   "len": 397,
+   "compiles": true
+  },
+  "Provider Removed Stop": {
+   "sha256": "3921595c74eba04e2997837fdedfc5052c222f9fa8984f21ec22d5c1c38df81c",
+   "len": 383,
+   "compiles": true
+  },
+  "SJ Re-ask Build": {
+   "sha256": "a0533378d5cb42d4029a341bf195ea80b1f6716a452fa5da673c1a478ab0369c",
+   "len": 2038,
+   "compiles": true
+  },
+  "SJ Re-ask Pick": {
+   "sha256": "3da9246d21f52ba3299b39bc34933ad064aaa465242687fa7d297b897c4e2193",
+   "len": 1651,
+   "compiles": true
+  },
+  "Close Enforcer Build": {
+   "sha256": "1c52ed316b3feadb81e8b48d64d3dd3edcc7c0286525f23d7ace05ae479d0767",
+   "len": 39141,
+   "compiles": true
+  },
+  "Close Enforcer Call openrouter": {
+   "sha256": "0c98fd954819af77d07f7d32b46d372e1a4a29fea31ef7dff8a46034c393578e",
+   "len": 626,
+   "compiles": true
+  },
+  "Close Enforcer Record": {
+   "sha256": "cb956217fad05954d31dd27846b29159ad7174dc9aca61e5c7f82e01a7632db8",
+   "len": 19827,
+   "compiles": true
+  },
+  "Judge Contradiction Build": {
+   "sha256": "6e3d0481e2d21a5f43b42c510604df9acd51f41d8fa252864da42df334104b76",
+   "len": 12594,
+   "compiles": true
+  },
+  "Judge Contradiction Record": {
+   "sha256": "d3fa7d7bfb48894354a645391ce680190f6218f9e2a69ecd4e8bc6dadc7527fe",
+   "len": 11068,
+   "compiles": true
+  },
+  "Reread Build": {
+   "sha256": "8a1239b1f85971bdd9c1b689ae36fa08f17645f7fbe226cf03a3b766215f57c0",
+   "len": 3965,
+   "compiles": true
+  },
+  "Reread Record": {
+   "sha256": "e2257c64c43bc912f81a4d7598b5531ccb7bde91f58966a2494ad1a88f50242d",
+   "len": 4339,
+   "compiles": true
+  },
+  "Alt Reread Build": {
+   "sha256": "f24ede33598d5eda14301417ce0e4e02da2e4b7f29844508080191dee8789141",
+   "len": 3973,
+   "compiles": true
+  },
+  "Alt Reread Record": {
+   "sha256": "455a2fe5f0ae823408f76763be0cb2ade27d36a2c347c23e27a36699b0c63808",
+   "len": 4355,
+   "compiles": true
+  },
+  "Assume Check Build": {
+   "sha256": "76bc88db2ce7423d052203f5a81a5a41c0b7cfd83bc34c6f0f717ea6cb3e2323",
+   "len": 16479,
+   "compiles": true
+  },
+  "Assume Check Call openrouter": {
+   "sha256": "6c4f83c33b7eddc89c5a52be13a85acaa571d43828af5b8188e668347814131c",
+   "len": 626,
+   "compiles": true
+  },
+  "Assume Check Record": {
+   "sha256": "1df2f8bfd4eb127d88c6e2bb3d3248b10151d37fd563bf4b4a199fb4e6fa5498",
+   "len": 21523,
+   "compiles": true
+  },
+  "Enforcer Resend Build": {
+   "sha256": "beec3a92c59e098fada49461a13d2ad8380e518c9427f949255a9c465b1b9156",
+   "len": 535,
+   "compiles": true
+  },
+  "Judge Enforcer Resend Build": {
+   "sha256": "abd0dd9eed64cbc643138d0fd164566a36f347870029677213881edd5b806e80",
+   "len": 541,
+   "compiles": true
+  },
+  "Alt Judge Enforcer Resend Build": {
+   "sha256": "c0eb6f49f28bee9aacf81eca000aea2434f2c26cd3b1f89fcb3ac11078658b30",
+   "len": 545,
+   "compiles": true
+  },
+  "Close Group Batch Build": {
+   "sha256": "246e046ad586eac8710a8c60b0819be34596a927e7697517dc9dc2642542bedd",
+   "len": 354,
+   "compiles": true
+  },
+  "Close Enforcer Resume": {
+   "sha256": "f4134cd701142931929197f1617a3e8b23aed42175adece484ee196d4586b2d7",
+   "len": 41,
+   "compiles": true
+  },
+  "Anticheat Resume": {
+   "sha256": "2c2d654cf39efb858076a6e8588bc150a979cba8462a4d6210353c918d9d6931",
+   "len": 36,
+   "compiles": true
+  },
+  "Assume Check Resume": {
+   "sha256": "24624c3a8958ca8b3a79952a33f46e1654f54c0803bcba27d0681f7248c897f9",
+   "len": 39,
+   "compiles": true
+  },
+  "Enforcer Group Batch Build": {
+   "sha256": "3e9a44fc545ce03dd763e22c07e5eef8d4d9f00f7bbd4169140cd603f67674ca",
+   "len": 357,
+   "compiles": true
+  },
+  "Enforcer Resume": {
+   "sha256": "79d8cd69e1ab54d6305866f1ad2f4c0fa9cadc2d11016e54ec5a4dca93091c82",
+   "len": 35,
+   "compiles": true
+  },
+  "Judge Enforcer Resume": {
+   "sha256": "bb53f0192fb2ebbf7204ee9dc2b21621f98eff03a270cacdd6828b3683a63503",
+   "len": 289,
+   "compiles": true
+  },
+  "SJ Off": {
+   "sha256": "125b3fe1f6bc3c9c440ef9f56d2311e05c7750ab79701ded8a709a460bba1d6f",
+   "len": 81,
+   "compiles": true
+  },
+  "Late Gate Build": {
+   "sha256": "444850c66010690f329f7b16d79b4c7ece0524787d0be64d9db82920c47d4f3a",
+   "len": 906,
+   "compiles": true
+  },
+  "Alt Late Gate Build": {
+   "sha256": "1e88dde82478c715bf30e57a12db97c2da1072d4438404b1a5ceb1e2adf96dcc",
+   "len": 903,
+   "compiles": true
+  },
+  "Close Group Retry Build": {
+   "sha256": "0c04a45b291ea70597fda844765e2190bd1721cc8fdac4709eec8ae6fe32afb0",
+   "len": 733,
+   "compiles": true
+  },
+  "L2 Gloss Plan": {
+   "sha256": "4e821d2a1a11145bf4ecafcf763bd5c1699f9a8f19a248bfc66cb11d76f707f8",
+   "len": 6554,
+   "compiles": true
+  },
+  "Pass Accumulate": {
+   "sha256": "087fcbbd05f4f32e4ac795b4c4b6ce7e02b3d4ac7ec7b288a4cbb76b5a051c33",
+   "len": 4439,
+   "compiles": true
+  },
+  "L2 Gloss Pages Plan": {
+   "sha256": "08007aed9e469a6c53d91f8173f9305541c589188e0550ec26f72434418a28d5",
+   "len": 791,
+   "compiles": true
+  },
+  "Library Sha (ASK 422a)": {
+   "sha256": "86db797def70d15cde10dedb6b8775e9a22f20bfe4aa835750b8d48592772e0b",
+   "len": 3193,
+   "compiles": true
+  },
+  "Library Check": {
+   "sha256": "a23c43a33630ae73bdce2c6c251e71ca3f951d46202bdc22ec6ead4ac5f1890a",
+   "len": 2825,
+   "compiles": true
+  },
+  "D1 Check": {
+   "sha256": "fa9606ddafe03a1030d032d5ea50d74408a3ddc0751800f4540c7b9031482372",
+   "len": 8899,
+   "compiles": true
+  },
+  "QR Answer D Build": {
+   "sha256": "f3ebbdfc342f19733cd6d9c2fc5550c1b397d2ce0eaac517aca40e3808768542",
+   "len": 7809,
+   "compiles": true
+  },
+  "QR Answer D Done": {
+   "sha256": "c3399a4c552976ac2ca7eebe90d1ab7877e071788be315bd1c12fb34b8f1196f",
+   "len": 7629,
+   "compiles": true
+  },
+  "QR Answer C Build": {
+   "sha256": "c8dbfae9ae8d3c51dbd02d240d5ac38100c974a8b26cf9272f4ce61309f09ce5",
+   "len": 7825,
+   "compiles": true
+  },
+  "QR Answer C Done": {
+   "sha256": "1c63e89fcf093ddec91c7288617b28e25632a02769ac91eb0ba4bdb30fe8ff8b",
+   "len": 7639,
+   "compiles": true
+  },
+  "QR Follow Build": {
+   "sha256": "34066938da85e4cd4d7bf8dec5b30a41856088aeb8561050f22f4081ee1b341c",
+   "len": 15363,
+   "compiles": true
+  },
+  "QR Follow Final": {
+   "sha256": "aa6562e4e2732f6c0adc7106df83dc0513ddf1f170d199b06b01be59b7816379",
+   "len": 15862,
+   "compiles": true
+  },
+  "QR Follow D Build": {
+   "sha256": "ba0319901dfe0edc145e11eedcbadd9b73981e0482a69603587c498cf0a8e610",
+   "len": 7816,
+   "compiles": true
+  },
+  "QR Follow D Done": {
+   "sha256": "26ed32f7a4333cfc159a09feac3802cc0691a6bc696d27f92191f0a9bcdedbfc",
+   "len": 7629,
+   "compiles": true
+  },
+  "QR Follow C Build": {
+   "sha256": "2a46a2cb191506e5879ed9ee192b4ad40a710b716006118dc13b25fd3a151bc7",
+   "len": 7832,
+   "compiles": true
+  },
+  "QR Follow C Done": {
+   "sha256": "a66477be642c562da820dad21eff1f0c8ff5ad290b8358ad9b15d292740e97eb",
+   "len": 7639,
+   "compiles": true
+  },
+  "QR Record Build": {
+   "sha256": "78bb68c7eac7545de67f3712f02c3365767e4984a7a5653f3735e1ce454682db",
+   "len": 1072,
+   "compiles": true
+  },
+  "Salvage Tokens": {
+   "sha256": "1f131872a53d0db7ae78b3809f1c41e024b8a89732d5dc764d49d24862a75720",
+   "len": 3527,
+   "compiles": true
+  }
+ },
+ "stubs": {
+  "Init with Guards": [
+   "REFP"
+  ],
+  "C1 Extract": [
+   "L2C Extract",
+   "REFP"
+  ],
+  "D2 Build": [
+   "L2C Build",
+   "REFP"
+  ],
+  "D2 Extract": [
+   "L2C Extract",
+   "REFP"
+  ],
+  "C2 Build": [
+   "L2C Build",
+   "REFP"
+  ],
+  "C2 Extract": [
+   "L2C Extract",
+   "REFP"
+  ],
+  "D3 Build": [
+   "L2C Build",
+   "REFP"
+  ],
+  "D3 Extract": [
+   "L2C Extract",
+   "REFP"
+  ],
+  "C3 Build": [
+   "L2C Build",
+   "REFP"
+  ],
+  "C3 Extract": [
+   "L2C Extract",
+   "REFP"
+  ],
+  "Build Synthesis": [
+   "REFP"
+  ],
+  "Build Independent Verdict": [
+   "PRESS LIST",
+   "REFP"
+  ],
+  "Extract Independent Verdict": [
+   "Extract Independent Verdict"
+  ],
+  "Build Save Body": [
+   "PRESS LIST",
+   "__RL",
+   "REFP"
+  ],
+  "Panel Build": [
+   "PRESS LIST",
+   "REFP"
+  ],
+  "Panel Payloads": [
+   "Panel Payloads"
+  ],
+  "Format Markdown": [
+   "__RL",
+   "REFP"
+  ],
+  "Citation Scan": [
+   "L2C Citation Scan",
+   "REFP"
+  ],
+  "Quote Report": [
+   "L2C Quote Report"
+  ],
+  "Panel Tokens": [
+   "Panel Tokens"
+  ],
+  "Cure Build": [
+   "Cure Build"
+  ],
+  "Cure Normalize": [
+   "Cure Normalize"
+  ],
+  "Cure Check": [
+   "Cure Check"
+  ],
+  "Panel Cure Build 1": [
+   "Panel Cure Build 1"
+  ],
+  "Panel Cure Normalize 1": [
+   "Panel Cure Normalize 1"
+  ],
+  "Panel Cure Build 2": [
+   "Panel Cure Build 2"
+  ],
+  "Panel Cure Normalize 2": [
+   "Panel Cure Normalize 2"
+  ],
+  "Panel Cure Build 3": [
+   "Panel Cure Build 3"
+  ],
+  "Panel Cure Normalize 3": [
+   "Panel Cure Normalize 3"
+  ],
+  "Panel Cure Check": [
+   "Panel Cure Check"
+  ],
+  "Alternate Build": [
+   "Alternate Build"
+  ],
+  "Alternate Payloads": [
+   "Alternate Payloads"
+  ],
+  "Alternate Cure Build": [
+   "Alternate Cure Build"
+  ],
+  "Alternate Cure Normalize": [
+   "Alternate Cure Normalize"
+  ],
+  "Alternate Merge Seat": [
+   "Alternate Merge Seat"
+  ],
+  "D4 Build": [
+   "L2C Build",
+   "PRESS LIST",
+   "REFP"
+  ],
+  "D4 Extract": [
+   "L2C Extract",
+   "REFP"
+  ],
+  "C4 Build": [
+   "L2C Build",
+   "REFP"
+  ],
+  "C4 Extract": [
+   "REFP"
+  ],
+  "Accept Build": [
+   "POSTURE Accept Build"
+  ],
+  "Accept Check": [
+   "POSTURE Accept Check"
+  ],
+  "Accept Return Build": [
+   "POSTURE Accept Return Build"
+  ],
+  "Accept Final": [
+   "POSTURE Accept Final"
+  ],
+  "Accept DS Return Build": [
+   "POSTURE Accept Return Build"
+  ],
+  "D2 Lexicon Plan": [
+   "L2C Lexicon Plan"
+  ],
+  "C2 Lexicon Plan": [
+   "L2C Lexicon Plan"
+  ],
+  "D3 Lexicon Plan": [
+   "L2C Lexicon Plan"
+  ],
+  "C3 Lexicon Plan": [
+   "L2C Lexicon Plan"
+  ],
+  "D4 Lexicon Plan": [
+   "L2C Lexicon Plan"
+  ],
+  "C4 Lexicon Plan": [
+   "L2C Lexicon Plan"
+  ],
+  "L2 Lexicon Plan": [
+   "L2C L2 Lexicon Plan"
+  ],
+  "L2 Count Plan": [
+   "L2C Count Plan",
+   "REFP"
+  ],
+  "Enforcer Build": [
+   "__RL"
+  ],
+  "Judge Enforcer Build": [
+   "Judge Enforcer Build"
+  ],
+  "Judge Enforcer Record": [
+   "Judge Enforcer Record"
+  ],
+  "Send Back Build": [
+   "Send Back Build"
+  ],
+  "Send Back Record": [
+   "Send Back Record"
+  ],
+  "Gate Build": [
+   "Gate Build"
+  ],
+  "Gate Record": [
+   "Gate Record"
+  ],
+  "Alt Judge Enforcer Build": [
+   "Alt Judge Enforcer Build"
+  ],
+  "Alt Judge Enforcer Record": [
+   "Alt Judge Enforcer Record"
+  ],
+  "Alt Send Back Build": [
+   "Alt Send Back Build"
+  ],
+  "Alt Send Back Record": [
+   "Alt Send Back Record"
+  ],
+  "Alt Gate Build": [
+   "Alt Gate Build"
+  ],
+  "Alt Gate Record": [
+   "Alt Gate Record"
+  ],
+  "Alternate Merge 1": [
+   "Alternate Merge 1"
+  ],
+  "C4G Extract": [
+   "X2 C4G Extract"
+  ],
+  "C3G Extract": [
+   "X2 C3G Extract"
+  ],
+  "C1B Build": [
+   "IMP B Build",
+   "LAY"
+  ],
+  "C1B Extract": [
+   "X2 C1B Extract",
+   "IMP B Extract",
+   "LAY"
+  ],
+  "D2B Build": [
+   "IMP B Build",
+   "LAY"
+  ],
+  "D2B Extract": [
+   "X2 D2B Extract",
+   "IMP B Extract",
+   "LAY"
+  ],
+  "C2B Build": [
+   "IMP B Build",
+   "LAY"
+  ],
+  "C2B Extract": [
+   "O423 C2B Extract"
+  ],
+  "D3B Build": [
+   "IMP B Build",
+   "PRESS LAYERS",
+   "LAY"
+  ],
+  "D3B Extract": [
+   "O423 D3B Extract"
+  ],
+  "C3B Build": [
+   "IMP B Build",
+   "LAY"
+  ],
+  "C3B Extract": [
+   "O423 C3B Extract"
+  ],
+  "D4B Build": [
+   "IMP B Build",
+   "PRESS LAYERS",
+   "PRESS LIST",
+   "LAY"
+  ],
+  "D4B Extract": [
+   "X2 D4B Extract",
+   "IMP B Extract",
+   "LAY"
+  ],
+  "C4B Build": [
+   "IMP B Build",
+   "LAY"
+  ],
+  "C4B Extract": [
+   "X2 C4B Extract",
+   "IMP C4B Extract",
+   "LAY"
+  ],
+  "Judge Enforcer Retry Build": [
+   "__RL"
+  ],
+  "Alt Judge Enforcer Retry Build": [
+   "__RL"
+  ],
+  "Early Alternate Build": [
+   "Alternate Build"
+  ],
+  "Alternate Merge": [
+   "Alternate Merge ERT",
+   "Alternate Merge CPD"
+  ],
+  "Late Gate Build": [
+   "Late Gate Build"
+  ],
+  "Alt Late Gate Build": [
+   "Alt Late Gate Build"
+  ],
+  "L2 Gloss Plan": [
+   "L2C Count Plan"
+  ],
+  "Library Sha (ASK 422a)": "(library reader: sha/header only, rebuilds no entry)",
+  "Library Check": "(library reader: sha/header only, rebuilds no entry)",
+  "D1 Check": [
+   "LAY"
+  ],
+  "Salvage Tokens": [
+   "Panel Tokens"
+  ]
+ },
+ "code_nodes": 195,
+ "stub_nodes": 93,
+ "ok": true
+}

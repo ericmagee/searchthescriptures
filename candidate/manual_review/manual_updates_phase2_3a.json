@@ -1,0 +1,44 @@
+{
+  "description": "Engine manual updates for published stacked Phase 2 rev 2 + Phase 3A (live main 90b28664-7de4-4ada-9172-3c652bb761ab, live child 90938225-0054-4316-8a0c-aa6a8ebedb06, audit 43117).",
+  "parts": [
+    {
+      "part": "10.0",
+      "base_version": 332,
+      "base_md5": "c5e5a64c22f29578519422356e6a4873",
+      "expect_md5": "95c2d8e7363fcd595eac0af6ca816181",
+      "expect_len": 63927,
+      "pairs": [
+        {
+          "old": "The substitution is printed in the transcript as one line: the seat, the reason (error, timeout, empty reply, unreadable, refused), the reserve, the HTTP status where the node exposes it, and the reply length.",
+          "new": "Panel Check reads e.code alongside e.httpCode, e.status and e.statusCode on error objects, tests code as well as message text for timeout patterns (timeout, timed out, ETIMEDOUT, ECONNABORTED), and records http_status only when the error code is an integer from 100 to 599 (null otherwise). The substitution is printed in the transcript as one line: the seat, the reason (error, timeout, empty reply, unreadable, refused), the reserve, the HTTP status where the node exposes it, and the reply length."
+        }
+      ]
+    },
+    {
+      "part": "14.0",
+      "base_version": 331,
+      "base_md5": "1f513052a353442dfc010a9031718166",
+      "expect_md5": "cd6c7149bd6a924216444f574659cff7",
+      "expect_len": 8581,
+      "pairs": [
+        {
+          "old": "    - The answer: from the debater's own seat model by its own route (the direct Anthropic route or OpenRouter), the defender first, then the challenger; at most 250 words.",
+          "new": "    - The answer: from the debater's own seat model by its own route (the direct Anthropic route or OpenRouter), the defender first, then the challenger; at most 250 words. QR Final and QR Follow Final send max_tokens 16000 on both routes. In qrQA (QR Follow Build, QR Follow Final, QR Merge), a blank or whitespace-only answer is stored as null rather than an empty string; when answer is null and finish is length or max_tokens, qrLine prints \"(no answer: the reply was cut off at its token limit)\" so an empty cut-off reply is never treated as answered."
+        }
+      ]
+    },
+    {
+      "part": "11.1",
+      "base_version": 336,
+      "base_md5": "27ba08f97e483da0fa9c5930464eeab0",
+      "expect_md5": "a9dc007c6f81373a1565382d2b7e6347",
+      "expect_len": 51725,
+      "pairs": [
+        {
+          "old": "      8. Marks for the next run: a flagged_line over 1,500 characters is stored whole; no E-COL send-back reads \"no deciding step\" on a line that carries \"-- WHY IT FAILS:\"; no pkgLAY KEYSTONE item reads \"names no collision line of D<k>\" when the judge wrote no \"D<k> vs C\" line; an E-REREAD row whose changed line carries the first reading's grade reads RECORD-ONLY; an AUDIT v25 line with \"counted as one CHALLENGER LINK BROKEN\" has a RECOMPUTED RESULT that is not CHALLENGER WINS, and the same seat's last AUDIT v61 WORD is not CHALLENGER WINS; removed_rules carries no UNREAD COUNTED LINE from a SEND-BACK ITEM line.",
+          "new": "      8. Marks for the next run: a flagged_line over 1,500 characters is stored whole; no E-COL send-back reads \"no deciding step\" on a line that carries \"-- WHY IT FAILS:\"; no pkgLAY KEYSTONE item reads \"names no collision line of D<k>\" when the judge wrote no \"D<k> vs C\" line; an E-REREAD row whose changed line carries the first reading's grade reads RECORD-ONLY; an AUDIT v25 line with \"counted as one CHALLENGER LINK BROKEN\" has a RECOMPUTED RESULT that is not CHALLENGER WINS, and the same seat's last AUDIT v61 WORD is not CHALLENGER WINS; removed_rules carries no UNREAD COUNTED LINE from a SEND-BACK ITEM line.\n  - ASSUMPTION VERSE QUOTATIONS, R2 RECORD-ONLY GUARD, COLON SEND-BACK READER AND SECOND-READING CHECKS (engine and child MqQHRl7mQQ0z8QdT):\n    - ASSUMPTION VERSE READER (Assume Check Build, vp524Verses): extracts both `Reference: \"quote\"` and inline parenthetical `\"quote\" (Reference)` forms (with optional `[L1]` to `[L4]` layer tag before or inside the parentheses), feeding `case_quotes`, `acx.vq` and `press_vq`. Limit: a quotation written both ways for two different references is listed under both, and `(Ref; Ref2)` binds the first reference only.\n    - ROUND-2 ASSUMPTION CHARGES STAY RECORD-ONLY (Shared Library line 3563 `acx531Items` and Assume Check Record): round-2 challenger charges (`r2`, numbered 91 and up; ASK 525) remain logged in `acx.facts` and `acx_log` with judge grades, and raise no E-ASSUME send-back item. `acx531R2` and `acx531R2Charge` (K-UNX RANGE exemption) are unchanged.\n    - COLON-FORM SEND-BACK READER (pkgSBC; Shared Library line 2773, used by Send Back Record, Alt Send Back Record and R2 Alt Send Back Record): reads `SENDBACK S<n>: KEEP|KEPT|CHANGE|CHANGED [AS TO THE COUNT] -- <why>` lines without `||` when no earlier line answered item `S<n>`. `KEEP` and `KEPT` map to `KEEP`; `CHANGE` and `CHANGED` resolve `TO` by ASK 527 head-matching across reply lines (later lines first, then earlier lines nearest first, never a `SENDBACK` line, with `ANSWER CHECK` verse fallback and `MEANS` content-word overlap tie-breaker), or from `WHY` when it begins `RETRACTED` or `WITHDRAWN`; with neither, the item stays `WRITTEN, NOT READ`. On JSON replies, trailing quote, comma and closing brackets are stripped from both `WHY` and `TO`. Limit: does not read `SENDBACK S<n>: CHANGE TO:` without `||` or range forms (`SENDBACK S5-S8: KEPT`).\n    - SECOND-READING CHECKS T1, T2 AND T3 (pkgRRV; Reread Build, Alt Reread Build, R2 Alt Reread Build; Reread Record, Alt Reread Record, R2 Alt Reread Record): each Reread Build carries the first reading's `flagged_line` as `from` on its item metadata without changing the prompt text. Each Reread Record runs `__wd` and `__rv` on `DISAGREE` rows: T1 (`T1: FIRST READING NOT CONFIRMED`) fires when first and second `right:` grades differ; T2 (`T2: GROUND CHANGED BY THE REPLACEMENT`) fires on non-`E-RES` rules when `r1 === r2` and the replaced line already carries that grade word; T3 (`T3: NEW DEFECT IN REPLACED TEXT`) fires on `E-RES` or `E-KEY` when a quoted span in `v.why` appears in normalized `to` and not in normalized `from`. A row pushes to `rr_dlu` and carries the `DECIDING LINE, pkgDLU, ASK 523` label only when `st === 'DISAGREE'`, rule is `E-RES` or `E-KEY`, ASK 586 C2 (`__fr`) does not fire, and `__rv` returns null; every other row carries `RECORD-ONLY: nothing is sent back, nothing is counted, no seat is removed` plus `; NOT COUNTED (<reason>)` when suppressed by T1, T2, T3 or C2. Limit: T3 runs only when `from` is non-empty."
+        }
+      ]
+    }
+  ]
+}

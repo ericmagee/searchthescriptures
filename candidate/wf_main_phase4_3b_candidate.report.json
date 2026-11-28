@@ -1,0 +1,467 @@
+{
+ "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_main_phase4_eff_candidate.json",
+ "base_versionId": "90b28664-7de4-4ada-9172-3c652bb761ab",
+ "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\patch_phase3b_prompts.json",
+ "patch_sha256": "192e79f88d0b9d7eae3331a8a89dc02853d7817c45a3a4d67963e3fce7867d4b",
+ "lib_lines_changed": [
+  {
+   "lib_index": 3192,
+   "users": [
+    "Alt Judge Enforcer Build",
+    "Judge Enforcer Build",
+    "R2 Alt Judge Enforcer Build"
+   ],
+   "old_sha256": "af53242c1e17e076011bb590ba2c734e2cb5f9380c5b2d56e05f924be12585d6",
+   "new_sha256": "6ff138a8e949470581bb076c737f38926775170b3bac47a148981adf6366ca29",
+   "old_len": 2608,
+   "new_len": 3066
+  },
+  {
+   "lib_index": 3206,
+   "users": [
+    "Alt Judge Enforcer Build",
+    "Judge Enforcer Build",
+    "R2 Alt Judge Enforcer Build"
+   ],
+   "old_sha256": "d781ba247e124adfd113a50e647549903e7fd02de846da7cde2b3ce460e9e51c",
+   "new_sha256": "9bb9c0db30e506a633711dc3f7d07df8d765aa55148e1423e493afb86678c646",
+   "old_len": 234,
+   "new_len": 234
+  },
+  {
+   "lib_index": 3456,
+   "users": [
+    "Alt Judge Enforcer Record",
+    "Judge Enforcer Record",
+    "R2 Alt Judge Enforcer Record"
+   ],
+   "old_sha256": "884862b97169f4ee20d014664e7007c45b5df05a65ea40d148f29fa5033059dd",
+   "new_sha256": "8e0dc5d90ffdd44d1f05c44c91bbd6150da1bbfe57aea89c740a928cb9c628c0",
+   "old_len": 196,
+   "new_len": 4194
+  },
+  {
+   "lib_index": 3458,
+   "users": [
+    "Alt Judge Enforcer Record",
+    "Judge Enforcer Record",
+    "R2 Alt Judge Enforcer Record"
+   ],
+   "old_sha256": "d4668f19cc9213b368eb51be48c14c5c3a5ad42b2b534d607b87d096f127397a",
+   "new_sha256": "a9f87252a203e593d94225071e636182250b0081449c47bbb3a369e7f6e7408f",
+   "old_len": 219,
+   "new_len": 229
+  },
+  {
+   "lib_index": 3916,
+   "users": [
+    "Reread Build",
+    "Alt Reread Build",
+    "R2 Alt Reread Build"
+   ],
+   "old_sha256": "306aefb9249f04e8acbae4e62e6c5abac18c674a60bedc308d9545126679d898",
+   "new_sha256": "2eab04b424ecca019df107b6e2ce1bbdb2b0c77e0dec7c8c23d7702bde90b0dc",
+   "old_len": 136,
+   "new_len": 286
+  },
+  {
+   "lib_index": 3917,
+   "users": [
+    "Reread Build",
+    "Alt Reread Build",
+    "R2 Alt Reread Build"
+   ],
+   "old_sha256": "2748d044091b8c1661153e101e8045ddbb4586faa1bc5c85754f93fcd23b6ce4",
+   "new_sha256": "196b3f8f8340b6d41661dbf8a7d34dd8d39f781a5c1e2b469f74ff35192ddf78",
+   "old_len": 252,
+   "new_len": 767
+  },
+  {
+   "lib_index": 3918,
+   "users": [
+    "Reread Build",
+    "Alt Reread Build",
+    "R2 Alt Reread Build"
+   ],
+   "old_sha256": "9fecacaa6c9408d71cc6c4d4fd8b57c9a3ab8e92df9982c52347f8123cd88583",
+   "new_sha256": "0dcc76faefd2dfc4d14f2655bb75401b0d09ba3869eef7cc1eb3f2ac2477478d",
+   "old_len": 494,
+   "new_len": 605
+  },
+  {
+   "lib_index": 3923,
+   "users": [
+    "Reread Build",
+    "Alt Reread Build",
+    "R2 Alt Reread Build"
+   ],
+   "old_sha256": "70c8bfaa6abf9f68e8fcdab38eed78fd70340e3e12dd582aa5931050e1c92cc6",
+   "new_sha256": "476986a6dcb6ed55eb68bb36be4b26d48a5382b5e852e9a636a4ca5fc7766031",
+   "old_len": 208,
+   "new_len": 353
+  },
+  {
+   "lib_index": 3928,
+   "users": [
+    "Reread Build",
+    "Alt Reread Build",
+    "R2 Alt Reread Build"
+   ],
+   "old_sha256": "34df9ff1c64cc39b3f43473cc87ed6e20adf08e8b8e0d790e2e6aa86e39d0b6a",
+   "new_sha256": "d2b69d57656e69c9319819f4ea0b3ee316f767ea37baa07815410a3a90caa057",
+   "old_len": 226,
+   "new_len": 717
+  },
+  {
+   "lib_index": 3929,
+   "users": [
+    "Reread Build",
+    "Alt Reread Build",
+    "R2 Alt Reread Build"
+   ],
+   "old_sha256": "78df13dc8ea425678b9f9abf781e831b06452a3585aaa8059b3c4d8829b3c0c3",
+   "new_sha256": "152b84486af42caf399c561e10ddcf915f1500051a9e33122e75573aba2f7dce",
+   "old_len": 207,
+   "new_len": 211
+  }
+ ],
+ "map_n_changed": {
+  "Alt Judge Enforcer Build": {
+   "old": 144174,
+   "new": 144632
+  },
+  "Alt Judge Enforcer Record": {
+   "old": 64445,
+   "new": 68891
+  },
+  "Judge Enforcer Build": {
+   "old": 131089,
+   "new": 131547
+  },
+  "Judge Enforcer Record": {
+   "old": 64239,
+   "new": 68673
+  },
+  "R2 Alt Judge Enforcer Build": {
+   "old": 144219,
+   "new": 144677
+  },
+  "R2 Alt Judge Enforcer Record": {
+   "old": 64475,
+   "new": 68930
+  },
+  "Reread Build": {
+   "old": 4029,
+   "new": 5445
+  },
+  "Alt Reread Build": {
+   "old": 4037,
+   "new": 5453
+  },
+  "R2 Alt Reread Build": {
+   "old": 4043,
+   "new": 5459
+  }
+ },
+ "nodes_changed": [
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Shared Library",
+   "old_sha256": "74d53bafd2a9ad222262d5d5e9c25723ecac0ae697eff064b5d0335128c8e282",
+   "new_sha256": "88563a56cfd4ed376838ec877e0ab29fead199e20c1da02b057bb17809358a1d",
+   "old_len": 1370009,
+   "new_len": 1377294
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Judge Enforcer Resend Build",
+   "old_sha256": "abd0dd9eed64cbc643138d0fd164566a36f347870029677213881edd5b806e80",
+   "new_sha256": "59170e7ba4dcf75a815e7fe1cccf1fca8796ccbc4bfd521e9fb0b02f79756353",
+   "old_len": 541,
+   "new_len": 6140,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Alt Judge Enforcer Resend Build",
+   "old_sha256": "c0eb6f49f28bee9aacf81eca000aea2434f2c26cd3b1f89fcb3ac11078658b30",
+   "new_sha256": "d5e3c626328d378783e9dd5a442811423b5d9e775e666d7a5f1067419cc459c7",
+   "old_len": 545,
+   "new_len": 6180,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "MqQHRl7mQQ0z8QdT",
+   "node": "R2 Alt Judge Enforcer Resend Build",
+   "old_sha256": "84044d00908a43efe0f2a94bf87f0cf4328c6a276021c95d11007d42296dd6cc",
+   "new_sha256": "a9a6501256a702174fa9547566a1ecec21b48de4106f9d554f6a609c5206ffab",
+   "old_len": 548,
+   "new_len": 6210,
+   "new_computed_dollar": 0
+  }
+ ],
+ "ops": [
+  {
+   "id": "P3B-1A-RULE-EANS",
+   "occurrences": 1,
+   "delta_chars": 458,
+   "target": "LIB[3192]"
+  },
+  {
+   "id": "P3B-1A-ESR-BASE",
+   "occurrences": 1,
+   "delta_chars": 0,
+   "target": "LIB[3206]"
+  },
+  {
+   "id": "P3B-1C-record-pkgES2",
+   "occurrences": 1,
+   "delta_chars": 3998,
+   "target": "LIB[3456]"
+  },
+  {
+   "id": "P3B-1C-enf428-es2",
+   "occurrences": 1,
+   "delta_chars": 10,
+   "target": "LIB[3458]"
+  },
+  {
+   "id": "P3B-1B-strip-jb0-points",
+   "occurrences": 1,
+   "delta_chars": 150,
+   "target": "LIB[3916]"
+  },
+  {
+   "id": "P3B-1B-harvest-points",
+   "occurrences": 1,
+   "delta_chars": 515,
+   "target": "LIB[3917]"
+  },
+  {
+   "id": "P3B-1B-head-reason",
+   "occurrences": 1,
+   "delta_chars": 111,
+   "target": "LIB[3918]"
+  },
+  {
+   "id": "P3B-1B-show-first-reason",
+   "occurrences": 1,
+   "delta_chars": 145,
+   "target": "LIB[3923]"
+  },
+  {
+   "id": "P3B-1B-collect-points",
+   "occurrences": 1,
+   "delta_chars": 491,
+   "target": "LIB[3928]"
+  },
+  {
+   "id": "P3B-1B-attach-points",
+   "occurrences": 1,
+   "delta_chars": 4,
+   "target": "LIB[3929]"
+  },
+  {
+   "id": "P3B-1C-map-s2load-JudgeEnforcerRecord",
+   "occurrences": 1,
+   "delta_chars": 426,
+   "target": "MAP[Judge Enforcer Record].p[7]"
+  },
+  {
+   "id": "P3B-1C-map-s2load-AltJudgeEnforcerRecord",
+   "occurrences": 1,
+   "delta_chars": 438,
+   "target": "MAP[Alt Judge Enforcer Record].p[7]"
+  },
+  {
+   "id": "P3B-1C-map-s2load-R2AltJudgeEnforcerRecord",
+   "occurrences": 1,
+   "delta_chars": 447,
+   "target": "MAP[R2 Alt Judge Enforcer Record].p[7]"
+  },
+  {
+   "id": "P3B-1C-resend-build-JudgeEnforcerResendBuild",
+   "occurrences": 1,
+   "delta_chars": 5599,
+   "target": "Judge Enforcer Resend Build"
+  },
+  {
+   "id": "P3B-1C-resend-build-AltJudgeEnforcerResendBuild",
+   "occurrences": 1,
+   "delta_chars": 5635,
+   "target": "Alt Judge Enforcer Resend Build"
+  },
+  {
+   "id": "P3B-1C-wire-main",
+   "occurrences": 1,
+   "delta_chars": 0,
+   "target": "main:conn:Judge Enforcer Retry Needed?[1]"
+  },
+  {
+   "id": "P3B-1C-wire-alt",
+   "occurrences": 1,
+   "delta_chars": 0,
+   "target": "main:conn:Alt Judge Enforcer Retry Needed?[1]"
+  },
+  {
+   "id": "P3B-1C-resend-build-R2AltJudgeEnforcerResendBuild",
+   "occurrences": 1,
+   "delta_chars": 5662,
+   "target": "child:R2 Alt Judge Enforcer Resend Build"
+  },
+  {
+   "id": "P3B-1C-wire-r2",
+   "occurrences": 1,
+   "delta_chars": 0,
+   "target": "child:conn:R2 Alt Judge Enforcer Retry Needed?[1]"
+  }
+ ],
+ "lib_lines_appended": [],
+ "map_added": [],
+ "map_edits": [
+  {
+   "id": "P3B-1C-map-s2load-JudgeEnforcerRecord",
+   "key": "Judge Enforcer Record",
+   "p_index": 7
+  },
+  {
+   "id": "P3B-1C-map-s2load-AltJudgeEnforcerRecord",
+   "key": "Alt Judge Enforcer Record",
+   "p_index": 7
+  },
+  {
+   "id": "P3B-1C-map-s2load-R2AltJudgeEnforcerRecord",
+   "key": "R2 Alt Judge Enforcer Record",
+   "p_index": 7
+  }
+ ],
+ "idx_built": true,
+ "new_lib_sha16": "79bfc276fca02551",
+ "base_lib_sha16": "29d1bcf0f80f102c",
+ "new_map_sha16_engine": "5e2da81c9097eebd",
+ "base_map_sha16_engine": "218b849e8b3eb4eb",
+ "connections_changed": [
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "wfLabel": "main",
+   "from_node": "Judge Enforcer Retry Needed?",
+   "branch": 1,
+   "old_to": "Judge Enforcer Record",
+   "new_to": "Judge Enforcer Resend Build"
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "wfLabel": "main",
+   "from_node": "Alt Judge Enforcer Retry Needed?",
+   "branch": 1,
+   "old_to": "Alt Judge Enforcer Record",
+   "new_to": "Alt Judge Enforcer Resend Build"
+  },
+  {
+   "workflow": "MqQHRl7mQQ0z8QdT",
+   "wfLabel": "child",
+   "from_node": "R2 Alt Judge Enforcer Retry Needed?",
+   "branch": 1,
+   "old_to": "R2 Alt Judge Enforcer Record",
+   "new_to": "R2 Alt Judge Enforcer Resend Build"
+  }
+ ],
+ "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_main_phase4_3b_candidate.json",
+ "out_sha256": "6a04407bd38c751f4b0efd78cb41706e1a2586dd8f20ed47407109bd5d4ce8b5",
+ "child_out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_child_phase4_3b_candidate.json",
+ "child_out_sha256": "88f8ca0c61f1facb33b81f90363ff5b208e4cd9289835e34c15277f9894aa927",
+ "child_changed": true,
+ "map_sources_changed": [
+  {
+   "entry": "Alt Judge Enforcer Build",
+   "added": false,
+   "old_n": 144174,
+   "new_n": 144632,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Alt Judge Enforcer Record",
+   "added": false,
+   "old_n": 64445,
+   "new_n": 68891,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Judge Enforcer Build",
+   "added": false,
+   "old_n": 131089,
+   "new_n": 131547,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Judge Enforcer Record",
+   "added": false,
+   "old_n": 64239,
+   "new_n": 68673,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alt Judge Enforcer Build",
+   "added": false,
+   "old_n": 144219,
+   "new_n": 144677,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alt Judge Enforcer Record",
+   "added": false,
+   "old_n": 64475,
+   "new_n": 68930,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Reread Build",
+   "added": false,
+   "old_n": 4029,
+   "new_n": 5445,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Alt Reread Build",
+   "added": false,
+   "old_n": 4037,
+   "new_n": 5453,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alt Reread Build",
+   "added": false,
+   "old_n": 4043,
+   "new_n": 5459,
+   "new_computed_dollar": 0
+  }
+ ],
+ "verify_main": {
+  "checks": {
+   "V1_roundtrip_bytes_identical": true,
+   "V1b_idx_matches_exact_offsets": true,
+   "V2_header_sha_matches": true,
+   "V2b_header_linecount_matches": true,
+   "V3_all_map_entries_rebuild_to_n": true,
+   "V4a_all_map_sources_compile": true,
+   "V4b_all_code_nodes_compile": true,
+   "V5_all_stubs_rebuild": true
+  },
+  "failures": [],
+  "lib_sha16": "79bfc276fca02551",
+  "header_sha": "79bfc276fca02551",
+  "map_sha16_engine": "5e2da81c9097eebd"
+ },
+ "verify_child": {
+  "checks": {
+   "V4b_all_code_nodes_compile": true,
+   "V5_all_stubs_rebuild": true
+  },
+  "failures": [],
+  "stub_nodes": 16
+ },
+ "verify_child_rest_of_json_identical": true,
+ "verify_rest_of_json_identical": true,
+ "verify_no_new_computed_dollar": true,
+ "ok": true
+}

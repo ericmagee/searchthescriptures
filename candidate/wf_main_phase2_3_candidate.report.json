@@ -1,0 +1,231 @@
+{
+ "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_main_candidate.json",
+ "base_versionId": "66ba992d-58b5-4dd8-8ca4-85bbfe79e447",
+ "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\patch_phase3.json",
+ "patch_sha256": "b07462cae3f953b2da2caae659731be4b845b0e5d9fb33e3291bc22b7971c194",
+ "lib_lines_changed": [],
+ "map_n_changed": {},
+ "nodes_changed": [
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Reread Build",
+   "old_sha256": "8a1239b1f85971bdd9c1b689ae36fa08f17645f7fbe226cf03a3b766215f57c0",
+   "new_sha256": "7542c041ffaf29453d8889c088c535805329efb46b902d5659f487d6be7c306d",
+   "old_len": 3965,
+   "new_len": 4029,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Alt Reread Build",
+   "old_sha256": "f24ede33598d5eda14301417ce0e4e02da2e4b7f29844508080191dee8789141",
+   "new_sha256": "6b927c7b22336fb067e2f49947e9f5403bef901c8aee78a38d6aec06193ef357",
+   "old_len": 3973,
+   "new_len": 4037,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Reread Record",
+   "old_sha256": "e2257c64c43bc912f81a4d7598b5531ccb7bde91f58966a2494ad1a88f50242d",
+   "new_sha256": "75ca96edc71f99fcddbcd14df070dfaff08282fc811b21b0e4cacf5919ef8b9f",
+   "old_len": 4339,
+   "new_len": 6442,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Alt Reread Record",
+   "old_sha256": "455a2fe5f0ae823408f76763be0cb2ade27d36a2c347c23e27a36699b0c63808",
+   "new_sha256": "9bbcf04819736adb9d2294f0703a81ddb35cd178a381239ba996d0a6e54450a3",
+   "old_len": 4355,
+   "new_len": 6458,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Panel Check",
+   "old_sha256": "7c12fbfedec410fe602c944b97689c9214d005af7266113d1b8025f96ab781c8",
+   "new_sha256": "992cfb549dbed639e393c677ffbddd4ac57f56beb90c1d74ed15c91190822f7c",
+   "old_len": 8424,
+   "new_len": 8564,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "MqQHRl7mQQ0z8QdT",
+   "node": "R2 Alt Reread Build",
+   "old_sha256": "456a7d8d19738a44684ea82609a5922247388724d7c4ce39bb6687ab72da26d1",
+   "new_sha256": "eeb09bcf319a9b58cf49014d798035154275bc647f59a10177f8bebd85e3925a"
+  },
+  {
+   "workflow": "MqQHRl7mQQ0z8QdT",
+   "node": "R2 Alt Reread Record",
+   "old_sha256": "4e7ac54add65dcfdccc4784a9d32783e113497219a3b40317c983c59e8f07d5c",
+   "new_sha256": "2055f8825d1e634fd95469496c27a8ab11c8d906d55e2b498d07e5797f3dc430"
+  }
+ ],
+ "ops": [
+  {
+   "id": "P3-A1-from-RereadBuild",
+   "occurrences": 1,
+   "delta_chars": 52,
+   "target": "Reread Build"
+  },
+  {
+   "id": "P3-A1-ids-RereadBuild",
+   "occurrences": 1,
+   "delta_chars": 12,
+   "target": "Reread Build"
+  },
+  {
+   "id": "P3-A1-from-AltRereadBuild",
+   "occurrences": 1,
+   "delta_chars": 52,
+   "target": "Alt Reread Build"
+  },
+  {
+   "id": "P3-A1-ids-AltRereadBuild",
+   "occurrences": 1,
+   "delta_chars": 12,
+   "target": "Alt Reread Build"
+  },
+  {
+   "id": "P3-A2-helpers-RereadRecord",
+   "occurrences": 1,
+   "delta_chars": 1979,
+   "target": "Reread Record"
+  },
+  {
+   "id": "P3-A2-checks-RereadRecord",
+   "occurrences": 1,
+   "delta_chars": 122,
+   "target": "Reread Record"
+  },
+  {
+   "id": "P3-A2-label-RereadRecord",
+   "occurrences": 1,
+   "delta_chars": 61,
+   "target": "Reread Record"
+  },
+  {
+   "id": "P3-A2-count-RereadRecord",
+   "occurrences": 1,
+   "delta_chars": -59,
+   "target": "Reread Record"
+  },
+  {
+   "id": "P3-A2-helpers-AltRereadRecord",
+   "occurrences": 1,
+   "delta_chars": 1979,
+   "target": "Alt Reread Record"
+  },
+  {
+   "id": "P3-A2-checks-AltRereadRecord",
+   "occurrences": 1,
+   "delta_chars": 122,
+   "target": "Alt Reread Record"
+  },
+  {
+   "id": "P3-A2-label-AltRereadRecord",
+   "occurrences": 1,
+   "delta_chars": 61,
+   "target": "Alt Reread Record"
+  },
+  {
+   "id": "P3-A2-count-AltRereadRecord",
+   "occurrences": 1,
+   "delta_chars": -59,
+   "target": "Alt Reread Record"
+  },
+  {
+   "id": "P3-B1a-PanelCheck-code",
+   "occurrences": 1,
+   "delta_chars": 8,
+   "target": "Panel Check"
+  },
+  {
+   "id": "P3-B1b-PanelCheck-timeout",
+   "occurrences": 1,
+   "delta_chars": 15,
+   "target": "Panel Check"
+  },
+  {
+   "id": "P3-B1c-PanelCheck-http_status",
+   "occurrences": 1,
+   "delta_chars": 117,
+   "target": "Panel Check"
+  },
+  {
+   "id": "P3-A1-from-R2AltRereadBuild",
+   "occurrences": 1,
+   "delta_chars": 52,
+   "target": "child:R2 Alt Reread Build"
+  },
+  {
+   "id": "P3-A1-ids-R2AltRereadBuild",
+   "occurrences": 1,
+   "delta_chars": 12,
+   "target": "child:R2 Alt Reread Build"
+  },
+  {
+   "id": "P3-A2-helpers-R2AltRereadRecord",
+   "occurrences": 1,
+   "delta_chars": 1979,
+   "target": "child:R2 Alt Reread Record"
+  },
+  {
+   "id": "P3-A2-checks-R2AltRereadRecord",
+   "occurrences": 1,
+   "delta_chars": 122,
+   "target": "child:R2 Alt Reread Record"
+  },
+  {
+   "id": "P3-A2-label-R2AltRereadRecord",
+   "occurrences": 1,
+   "delta_chars": 61,
+   "target": "child:R2 Alt Reread Record"
+  },
+  {
+   "id": "P3-A2-count-R2AltRereadRecord",
+   "occurrences": 1,
+   "delta_chars": -59,
+   "target": "child:R2 Alt Reread Record"
+  }
+ ],
+ "new_lib_sha16": "05af59128eb40a64",
+ "base_lib_sha16": "05af59128eb40a64",
+ "new_map_sha16_engine": "81420dec12b8b858",
+ "base_map_sha16_engine": "81420dec12b8b858",
+ "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_main_phase2_3_candidate.json",
+ "out_sha256": "8367a068e667c156308a543faee9157897d607777bcabedeb557fdbfe0e9833b",
+ "child_out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_child_phase2_3_candidate.json",
+ "child_out_sha256": "791e386178e215ced8e3564ea9bb44de30d464e121b150861f9b7d467991d70f",
+ "child_changed": true,
+ "map_sources_changed": [],
+ "verify_main": {
+  "checks": {
+   "V1_roundtrip_bytes_identical": true,
+   "V2_header_sha_matches": true,
+   "V2b_header_linecount_matches": true,
+   "V3_all_map_entries_rebuild_to_n": true,
+   "V4a_all_map_sources_compile": true,
+   "V4b_all_code_nodes_compile": true,
+   "V5_all_stubs_rebuild": true
+  },
+  "failures": [],
+  "lib_sha16": "05af59128eb40a64",
+  "header_sha": "05af59128eb40a64",
+  "map_sha16_engine": "81420dec12b8b858"
+ },
+ "verify_child": {
+  "checks": {
+   "V4b_all_code_nodes_compile": true,
+   "V5_all_stubs_rebuild": true
+  },
+  "failures": [],
+  "stub_nodes": 14
+ },
+ "verify_rest_of_json_identical": true,
+ "verify_no_new_computed_dollar": true,
+ "ok": true
+}

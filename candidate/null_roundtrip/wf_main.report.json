@@ -1,0 +1,46 @@
+{
+ "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\inputs\\wf_main_moMxiV4Irg1uRBZN.json",
+ "base_versionId": "66ba992d-58b5-4dd8-8ca4-85bbfe79e447",
+ "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\patch_null.json",
+ "patch_sha256": "349954f39d2c74ea9d48246821400f90aef2e7ceeabacbbce45050af2c425c0c",
+ "lib_lines_changed": [],
+ "map_n_changed": {},
+ "nodes_changed": [],
+ "ops": [],
+ "new_lib_sha16": "fb8658437cad8fbf",
+ "base_lib_sha16": "fb8658437cad8fbf",
+ "new_map_sha16_engine": "2baa80e9e6217752",
+ "base_map_sha16_engine": "2baa80e9e6217752",
+ "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\null_roundtrip\\wf_main.json",
+ "out_sha256": "75fdab4661bf6c66d1809189ba53ea3d362086bc33c629fb5bcea0a6f651f4ee",
+ "child_out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\null_roundtrip\\wf_child.json",
+ "child_out_sha256": "fac192180c1addfe22d47815b7bcadbe18b655703090e3372fcbb64393cf0f4c",
+ "child_changed": false,
+ "map_sources_changed": [],
+ "verify_main": {
+  "checks": {
+   "V1_roundtrip_bytes_identical": true,
+   "V2_header_sha_matches": true,
+   "V2b_header_linecount_matches": true,
+   "V3_all_map_entries_rebuild_to_n": true,
+   "V4a_all_map_sources_compile": true,
+   "V4b_all_code_nodes_compile": true,
+   "V5_all_stubs_rebuild": true
+  },
+  "failures": [],
+  "lib_sha16": "fb8658437cad8fbf",
+  "header_sha": "fb8658437cad8fbf",
+  "map_sha16_engine": "2baa80e9e6217752"
+ },
+ "verify_child": {
+  "checks": {
+   "V4b_all_code_nodes_compile": true,
+   "V5_all_stubs_rebuild": true
+  },
+  "failures": [],
+  "stub_nodes": 14
+ },
+ "verify_rest_of_json_identical": true,
+ "verify_no_new_computed_dollar": true,
+ "ok": true
+}

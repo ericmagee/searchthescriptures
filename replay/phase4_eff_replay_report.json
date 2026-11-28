@@ -1,0 +1,265 @@
+{
+ "files": {
+  "base": {
+   "path": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_live_draft_90b28664.json",
+   "sha256": "ccbcaf6867b9e232a1691d0fc0833cbbc62e412e9a705d5e1af9d50b7137bad0"
+  },
+  "cand": {
+   "path": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_main_phase4_eff_candidate.json",
+   "sha256": "4c0bdef96616288b5a226a4a74ad305521c6b976738a297c266f4014111cdfb5"
+  },
+  "baseChild": {
+   "path": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_child_live_draft_90938225.json",
+   "sha256": "72125388fdc2341403b72cbee89d328b9c36781ad08a813c1ce9e577d4015778"
+  },
+  "candChild": {
+   "path": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_child_phase4_eff_candidate.json",
+   "sha256": "21bc7010140e22aaa5f9e390b265736f32020813be68d6438e945230c6c37b0e"
+  }
+ },
+ "sections": {
+  "benchmark_2A": {
+   "live_bytes_per_site": 1306276,
+   "live_sites": 144,
+   "live_total_parsed_bytes": 188103744,
+   "main_130_live_bytes": 169815880,
+   "main_130_cand_bytes": 8730457,
+   "main_130_reduction_pct": 94.86,
+   "child_14_live_bytes": 18287864,
+   "child_14_cand_bytes": 3007519,
+   "cand_sites_preexisting": 144,
+   "cand_total_parsed_bytes_preexisting": 11737976,
+   "cand_reduction_pct_preexisting": 93.76,
+   "cand_sites_all_including_2B": 150,
+   "cand_total_parsed_bytes_all": 11770502,
+   "cand_min_bytes": 1204,
+   "cand_median_bytes": 17244,
+   "cand_max_bytes": 420794,
+   "wall_ms_base_144_sites": 241.43,
+   "wall_ms_cand_all_sites": 158.47
+  },
+  "assume_check_2C": {
+   "runs": [
+    {
+     "run": "ODV1-43103-gkg7el4e",
+     "equal": true,
+     "prem_count": 12,
+     "presses_count": 23,
+     "prompt_sha256": "5bc680bfe8828e007ab8491bed7adde3c136f62fcdb25cf59f462c1ae806a9aa"
+    },
+    {
+     "run": "ODV1-42528-dqwbcshc",
+     "equal": true,
+     "prem_count": 7,
+     "presses_count": 46,
+     "prompt_sha256": "723a94f4adcb3ad1d7565a7328956c45a0f2d71e040cef71d6a86d0ffc51ff2e"
+    },
+    {
+     "run": "ODV1-42373-tg0w4edj",
+     "equal": true,
+     "prem_count": 15,
+     "presses_count": 60,
+     "prompt_sha256": "ff7e92d22372c935716e86f0a383dc8d5132bfd8c455370cf5d22021f09174a9"
+    },
+    {
+     "run": "ODV1-42071-uclot7fi",
+     "equal": true,
+     "prem_count": 10,
+     "presses_count": 30,
+     "prompt_sha256": "b2050bcdeb54d0adf6a733c36e34ad047bdb7b1015397cee0bbb9c01d452e01a"
+    },
+    {
+     "run": "ODV1-41822-nnfywk74",
+     "equal": true,
+     "prem_count": 6,
+     "presses_count": 37,
+     "prompt_sha256": "9c9055a1909b7490df27cd545d8d3aa624e2fc6fc74dfea980cebfa66078370d"
+    }
+   ],
+   "parse_calls_base": {
+    "tot": 24,
+    "perRun": {
+     "41822": 4,
+     "42071": 5,
+     "42373": 5,
+     "42528": 5,
+     "43103": 5
+    }
+   },
+   "parse_calls_cand": {
+    "tot": 15,
+    "perRun": {
+     "41822": 3,
+     "42071": 3,
+     "42373": 3,
+     "42528": 3,
+     "43103": 3
+    }
+   }
+  },
+  "phase2_non_regression": {
+   "exit": 0,
+   "summary": {
+    "controls": 61,
+    "controls_passed": 61,
+    "gates": 29,
+    "gates_passed": 29
+   },
+   "identical_to_graded_phase2": true
+  }
+ },
+ "gates": [
+  {
+   "name": "1. Unpack & verify candidate main (V1-V5, V1b /*MIDX*//*LIDX*/) passes ok:true",
+   "ok": true,
+   "detail": "{\"V1_roundtrip_bytes_identical\":true,\"V1b_idx_matches_exact_offsets\":true,\"V2_header_sha_matches\":true,\"V2b_header_linecount_matches\":true,\"V3_all_map_entries_rebuild_to_n\":true,\"V4a_all_map_sources_compile\":true,\"V4b_all_code_nodes_compile\":true,\"V5_all_stubs_rebuild\":true}"
+  },
+  {
+   "name": "1. Unpack & verify candidate child (V4b, V5, indexed rebuild) passes ok:true",
+   "ok": true,
+   "detail": "{\"V4b_all_code_nodes_compile\":true,\"V5_all_stubs_rebuild\":true}"
+  },
+  {
+   "name": "1. Package A efficiency transforms actually applied (Shared Library has /*MIDX*//*LIDX*/, 6 Reread nodes are stubs, all loader sites indexed)",
+   "ok": true,
+   "detail": "lib_lines=3946 map=82"
+  },
+  {
+   "name": "1. ASK 445 revert restores 100% byte-identical workflow objects for BOTH main and child",
+   "ok": true,
+   "detail": "main reverted=97 nodes (true), child reverted=16 nodes (true)"
+  },
+  {
+   "name": "1. headerParameters preserved cleanly (61/61 main, child unchanged)",
+   "ok": true,
+   "detail": "main=61 child=4"
+  },
+  {
+   "name": "1. LIB[0..3909] byte-identical, child non-target Reread Record untouched, zero DG/corpus/doctrine (Rulings 382/383)",
+   "ok": true,
+   "detail": "libSame=true childRR=true guardHits=0"
+  },
+  {
+   "name": "5. Phase 2 replay on Package A exits 0 with 61/61 controls, 29/29 gates, and identical sections to graded PHASE2-CANDIDATE rev 2",
+   "ok": true,
+   "detail": "{\"exit\":0,\"summary\":{\"controls\":61,\"controls_passed\":61,\"gates\":29,\"gates_passed\":29},\"sectionsIdentical\":true}"
+  }
+ ],
+ "controls": [
+  {
+   "fix": "2A",
+   "name": "P Library Check, Library Sha (ASK 422a), and child Library Check (ASK 422a) pass with matching SHAs (same:true, pass.lib stripped)",
+   "ok": true,
+   "detail": "{\"lib422\":\"29d1bcf0f80f102c\",\"map422\":\"218b849e8b3eb4eb\",\"child\":{\"engine\":\"29d1bcf0f80f102c\",\"child\":\"29d1bcf0f80f102c\",\"engine_map\":\"218b849e8b3eb4eb\",\"child_map\":\"218b849e8b3eb4eb\",\"same\":true}}"
+  },
+  {
+   "fix": "2A",
+   "name": "P every loader site (150 total: 134 main + 16 child) executes in fresh isolated scope and rebuilds 100% byte-identical MAP source vs C.rebuild",
+   "ok": true,
+   "detail": "150 indexed sites; issues: none"
+  },
+  {
+   "fix": "2A",
+   "name": "P every non-2B MAP key across 76 original MAP entries produces 100% byte-identical source between live 90b28664 and candidate",
+   "ok": true,
+   "detail": "76/76 identical"
+  },
+  {
+   "fix": "2A",
+   "name": "P benchmark shows >90% parsed JSON byte reduction (93.76% saved; 188103744 B -> 11737976 B)",
+   "ok": true,
+   "detail": "{\"live_bytes_per_site\":1306276,\"live_sites\":144,\"live_total_parsed_bytes\":188103744,\"main_130_live_bytes\":169815880,\"main_130_cand_bytes\":8730457,\"main_130_reduction_pct\":94.86,\"child_14_live_bytes\":18287864,\"child_14_cand_bytes\":3007519,\"cand_sites_preexisting\":144,\"cand_total_parsed_bytes_preexisting\":11737976,\"cand_reduction_pct_preexisting\":93.76,\"cand_sites_all_including_2B\":150,\"cand_total_parsed_bytes_all\":11770502,\"cand_min_bytes\":1204,\"cand_median_bytes\":17244,\"cand_max_bytes\":420794,\"wall_ms_base_144_sites\":241.43,\"wall_ms_cand_all_sites\":158.47}"
+  },
+  {
+   "fix": "2A",
+   "name": "P isolated execution without globalThis works for helper-returning Form B modules (REFP, __RL, POSTURE Accept Build)",
+   "ok": true,
+   "detail": "Init with Guards:REFP=8333; Enforcer Build:__RL=16453; Accept Build:POSTURE Accept Build=19011"
+  },
+  {
+   "fix": "2A",
+   "name": "N 1-byte tamper in /*LIB*/ text fails closed in main Library Check (pkgLIB2) and child Library Check (pkgLIB1)",
+   "ok": true,
+   "detail": "pkgLIB2: Shared Library text sha 09d9efbf74b44961 differs from its header sha 29d1bcf0f80f102c | pkgLIB1: the library text received differs from the engine library, engine lib 29d1bcf0f80f102c map 218b849e8b3eb4eb, received lib 09d9efbf74b44961 map 218b849e8b3eb4eb"
+  },
+  {
+   "fix": "2A",
+   "name": "N 1-byte tamper in ASK 661 header fails closed (pkgLIB2)",
+   "ok": true,
+   "detail": "pkgLIB2: Shared Library text sha 29d1bcf0f80f102c differs from its header sha 09d1bcf0f80f102c"
+  },
+  {
+   "fix": "2A",
+   "name": "N 1-byte /*LIDX*/ slice tamper and missing /*MIDX*/ both fail closed in stub (pkgLIB:)",
+   "ok": true,
+   "detail": "pkgLIB: bad slice 3559 | pkgLIB: the Shared Library holds no entry for Judge Enforcer Build"
+  },
+  {
+   "fix": "2B",
+   "name": "P all 6 Reread Build/Record nodes are stubs whose rebuilt sources match live 90b28664/90938225 byte-for-byte",
+   "ok": true,
+   "detail": "Reread Build(exact=true,missing456=none); Alt Reread Build(exact=true,missing456=none); R2 Alt Reread Build(exact=true,missing456=none); Reread Record(exact=true,missing456=none); Alt Reread Record(exact=true,missing456=none); R2 Alt Reread Record(exact=true,missing456=none)"
+  },
+  {
+   "fix": "2B",
+   "name": "P ASK 456 Read-Line Gate: all 6 Reread stubs literally declare every $() node read in if(false){...} (+ Alternate Pass In in child)",
+   "ok": true,
+   "detail": "Reread Build(exact=true,missing456=none); Alt Reread Build(exact=true,missing456=none); R2 Alt Reread Build(exact=true,missing456=none); Reread Record(exact=true,missing456=none); Alt Reread Record(exact=true,missing456=none); R2 Alt Reread Record(exact=true,missing456=none)"
+  },
+  {
+   "fix": "2B",
+   "name": "P __MAPEXTRA422 unchanged and child Library Check (ASK 422a) reports same:true with 82 total MAP entries",
+   "ok": true,
+   "detail": "map_entries=82 child_same=true"
+  },
+  {
+   "fix": "2B",
+   "name": "P Reread Record / Alt Reread Record / R2 Alt Reread Record produce 100% byte-identical runtime output (0 diffs across 101/101 rows, main & child)",
+   "ok": true,
+   "detail": "rows=101 diffs=none"
+  },
+  {
+   "fix": "2B",
+   "name": "P Reread Build / Alt Reread Build / R2 Alt Reread Build stubs produce 100% byte-identical JSON output (including prompts & from)",
+   "ok": true,
+   "detail": "main=true alt=true r2=true"
+  },
+  {
+   "fix": "2C",
+   "name": "P Assume Check Build produces 100% byte-identical output across all 5 stored runs (prem, presses, press_vq, prompt_sha256)",
+   "ok": true,
+   "detail": "43103:OK(12p) 42528:OK(7p) 42373:OK(15p) 42071:OK(10p) 41822:OK(6p)"
+  },
+  {
+   "fix": "2C",
+   "name": "P edge cases (NULL, empty, missing heading, duplicate heading + GR1 carry-forward + no ASSUMES + STEP:) produce 100% byte-identical output",
+   "ok": true,
+   "detail": "NULL Final Output=true; Empty rounds=true; No UNSUPPORTED-L4 heading=true; Duplicate UNSUPPORTED-L4 heading + # markdown items=true"
+  },
+  {
+   "fix": "2C",
+   "name": "P single-pass parse benchmark reduces UNSUPPORTED-L4 PREMISES transcript parses across 5 runs (24 -> 15, <= 4/run including vp525R2)",
+   "ok": true,
+   "detail": "base={\"tot\":24,\"perRun\":{\"41822\":4,\"42071\":5,\"42373\":5,\"42528\":5,\"43103\":5}} | cand={\"tot\":15,\"perRun\":{\"41822\":3,\"42071\":3,\"42373\":3,\"42528\":3,\"43103\":3}}"
+  },
+  {
+   "fix": "3A",
+   "name": "P Phase 3A Panel Check (http_status + timeout + LIB[3562] dlu523RR) zero-regression",
+   "ok": true,
+   "detail": "pcNodeEq=true 403=refused/403 ETIMEDOUT=timeout"
+  },
+  {
+   "fix": "42373",
+   "name": "P clean run 42373 Assume Check & Reread behavior preserved 100% identically live vs candidate",
+   "ok": true,
+   "detail": "{\"run\":\"ODV1-42373-tg0w4edj\",\"equal\":true,\"prem_count\":15,\"presses_count\":60,\"prompt_sha256\":\"ff7e92d22372c935716e86f0a383dc8d5132bfd8c455370cf5d22021f09174a9\"}"
+  }
+ ],
+ "summary": {
+  "controls": 18,
+  "controls_passed": 18,
+  "gates": 7,
+  "gates_passed": 7
+ },
+ "ok": true
+}

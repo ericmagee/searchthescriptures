@@ -1,0 +1,190 @@
+{
+ "files": {
+  "base": {
+   "path": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_main_phase4_eff_candidate.json",
+   "sha256": "4c0bdef96616288b5a226a4a74ad305521c6b976738a297c266f4014111cdfb5"
+  },
+  "cand": {
+   "path": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_main_phase4_3b_candidate.json",
+   "sha256": "6a04407bd38c751f4b0efd78cb41706e1a2586dd8f20ed47407109bd5d4ce8b5"
+  },
+  "baseChild": {
+   "path": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_child_phase4_eff_candidate.json",
+   "sha256": "21bc7010140e22aaa5f9e390b265736f32020813be68d6438e945230c6c37b0e"
+  },
+  "candChild": {
+   "path": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_child_phase4_3b_candidate.json",
+   "sha256": "88f8ca0c61f1facb33b81f90363ff5b208e4cd9289835e34c15277f9894aa927"
+  }
+ },
+ "sections": {
+  "audit_1C_5runs": {
+   "runs": [
+    {
+     "run": "ODV1-43103-gkg7el4e",
+     "eans_disagree_db": 12,
+     "s2_triggered": 12,
+     "meets_to_misses": 10,
+     "misses_fails_to_meets": 2,
+     "unique_blocks": 8,
+     "s2_calls": 1,
+     "s2_chars": 15674,
+     "no_decoys_and_516b": true
+    },
+    {
+     "run": "ODV1-42528-dqwbcshc",
+     "eans_disagree_db": 21,
+     "s2_triggered": 21,
+     "meets_to_misses": 6,
+     "misses_fails_to_meets": 15,
+     "unique_blocks": 20,
+     "s2_calls": 1,
+     "s2_chars": 15523,
+     "no_decoys_and_516b": true
+    },
+    {
+     "run": "ODV1-42373-tg0w4edj",
+     "eans_disagree_db": 19,
+     "s2_triggered": 19,
+     "meets_to_misses": 11,
+     "misses_fails_to_meets": 8,
+     "unique_blocks": 13,
+     "s2_calls": 1,
+     "s2_chars": 24813,
+     "no_decoys_and_516b": true
+    },
+    {
+     "run": "ODV1-42071-uclot7fi",
+     "eans_disagree_db": 22,
+     "s2_triggered": 22,
+     "meets_to_misses": 4,
+     "misses_fails_to_meets": 18,
+     "unique_blocks": 12,
+     "s2_calls": 1,
+     "s2_chars": 27419,
+     "no_decoys_and_516b": true
+    },
+    {
+     "run": "ODV1-41822-nnfywk74",
+     "eans_disagree_db": 27,
+     "s2_triggered": 27,
+     "meets_to_misses": 20,
+     "misses_fails_to_meets": 7,
+     "unique_blocks": 11,
+     "s2_calls": 2,
+     "s2_chars": 47743,
+     "no_decoys_and_516b": true
+    }
+   ],
+   "totals": {
+    "eans_disagree_db": 101,
+    "s2_triggered": 101,
+    "meets_to_misses": 51,
+    "misses_fails_to_meets": 50,
+    "unique_blocks": 64,
+    "s2_calls": 6,
+    "s2_chars": 131172
+   }
+  }
+ },
+ "gates": [
+  {
+   "name": "1. Candidate stacked cleanly on Package A (PHASE4-EFFICIENCY: /*MIDX*//*LIDX*/ + 2B stubs) and unpacks V1..V5/V1b ok:true on main & child",
+   "ok": true,
+   "detail": "{\"main\":{\"V1_roundtrip_bytes_identical\":true,\"V1b_idx_matches_exact_offsets\":true,\"V2_header_sha_matches\":true,\"V2b_header_linecount_matches\":true,\"V3_all_map_entries_rebuild_to_n\":true,\"V4a_all_map_sources_compile\":true,\"V4b_all_code_nodes_compile\":true,\"V5_all_stubs_rebuild\":true},\"child\":{\"V4b_all_code_nodes_compile\":true,\"V5_all_stubs_rebuild\":true},\"main_sha\":\"79bfc276fca02551\",\"child_sha\":\"79bfc276fca02551\"}"
+  },
+  {
+   "name": "1. Only target nodes changed (main: Shared Library + 2 Resend Builds; child: R2 Alt Resend Build) and zero new nodes added",
+   "ok": true,
+   "detail": "mainChanged=[\"Shared Library\",\"Judge Enforcer Resend Build\",\"Alt Judge Enforcer Resend Build\"] childChanged=[\"R2 Alt Judge Enforcer Resend Build\"]"
+  },
+  {
+   "name": "1. ASK 445 revert restores 100% byte-identical workflow objects (jsCode AND connections) for BOTH main and child back to Package A",
+   "ok": true,
+   "detail": "{\"main\":{\"ok\":true,\"nodes\":3,\"conns\":2},\"child\":{\"ok\":true,\"nodes\":1,\"conns\":1}}"
+  },
+  {
+   "name": "1. headerParameters preserved (61/61 main, child unchanged), zero reasoning/param edits, zero DG/corpus/doctrine (Rulings 382/383)",
+   "ok": true,
+   "detail": "mainHdr=61 guardHits=0 otherParamDiff=false"
+  },
+  {
+   "name": "1. Child Library Check (ASK 422a) reports same:true against candidate Shared Library SHAs",
+   "ok": true,
+   "detail": "{\"engine\":\"79bfc276fca02551\",\"child\":\"79bfc276fca02551\",\"engine_map\":\"5e2da81c9097eebd\",\"child_map\":\"5e2da81c9097eebd\",\"same\":true}"
+  },
+  {
+   "name": "1C. Wiring (Retry Needed?[1] -> Resend Build), ASK 456 Read-Line Gate, & ASK 516b Resend Call jsonBody valid across panel, Alt, and child R2 Alt",
+   "ok": true,
+   "detail": "{\"main\":[\"Judge Enforcer Resend Build\"],\"alt\":[\"Alt Judge Enforcer Resend Build\"],\"r2\":[\"R2 Alt Judge Enforcer Resend Build\"],\"ask456\":true,\"rx516b\":true}"
+  },
+  {
+   "name": "5. Phase 2 replay exits 0 with 61/61 controls, 29/29 gates, identical sections to graded PHASE2-CANDIDATE rev 2",
+   "ok": true,
+   "detail": "{\"exit\":0,\"summary\":{\"controls\":61,\"controls_passed\":61,\"gates\":29,\"gates_passed\":29},\"p2Same\":true}"
+  }
+ ],
+ "controls": [
+  {
+   "fix": "1A",
+   "name": "P RULE E-ANS Commitment 8 sentence (+458 chars) & ESR_BASE=9292 present identically in all 3 Enforcer Build MAP entries, symmetric across Defender/Challenger, exact +458 delta",
+   "ok": true,
+   "detail": "458B, 458B, 458B"
+  },
+  {
+   "fix": "1A",
+   "name": "P Runtime 42373 parity + Alt/R2 Alt execution + empty skip: +458 chars RULE E-ANS only, identical batching/ids/rounds516, empty->je_skip:true",
+   "ok": true,
+   "detail": "panelCalls=5 altLen=57521 r2Len=57521"
+  },
+  {
+   "fix": "1B",
+   "name": "P Reread Build prompt hygiene across ALL 3 paths (strip JB[0] POINTS, attach per-call matched deduped POINTS, show THE FIRST READING, HEAD cure wording, null/zero-POINTS safe, ASK 516b intact)",
+   "ok": true,
+   "detail": "Panel:split(true,true),dedup(true),noPi(true) | Alt:split(true,true),dedup(true),noPi(true) | R2Alt:split(true,true),dedup(true),noPi(true)"
+  },
+  {
+   "fix": "1C",
+   "name": "P 5-run bidirectional E-ANS audit matches #44 exactly (101 DISAGREEs = 51 MEETS->MISSES + 50 MISSES/FAILS->MEETS; 0 decoys/non-E-ANS triggered; ASK 516b valid)",
+   "ok": true,
+   "detail": "{\"eans_disagree_db\":101,\"s2_triggered\":101,\"meets_to_misses\":51,\"misses_fails_to_meets\":50,\"unique_blocks\":64,\"s2_calls\":6,\"s2_chars\":131172}"
+  },
+  {
+   "fix": "1C",
+   "name": "P 3-way end-to-end bidirectional pkgES2 state machine (skip, confirm MEETS<->MISSES, hold MEETS<->MISSES -> 0 send-backs/RECORD-ONLY, retry-coexistence, 4 fail-safes) across panel, Alt, R2 Alt",
+   "ok": true,
+   "detail": "panel(skip=true,conf=true,hold=true,retryCo=true,failSafe=true) | alt(skip=true,conf=true,hold=true,retryCo=true,failSafe=true) | r2(skip=true,conf=true,hold=true,retryCo=true,failSafe=true)"
+  },
+  {
+   "fix": "1C",
+   "name": "P pkgEAW early hold respected without double-hold AND Reread Record T1 reads (right: ...) cleanly through pkgES2 confirm tag",
+   "ok": true,
+   "detail": "{\"eawPreserved\":true,\"t1Caught\":true}"
+  },
+  {
+   "fix": "1C",
+   "name": "P multi-batch s2_calls>=3 (partial batch-1 timeout fallback + batch-2 bare fanout __eplOK + batch-3 seat-order __sk parse)",
+   "ok": true,
+   "detail": "{\"rsCalls\":3,\"es2\":{\"calls\":3,\"asked\":4,\"confirmed\":2,\"held\":1,\"fallback\":1,\"errors\":[\"s2 call 1: no reply (timeout on s2 batch 1)\"]}}"
+  },
+  {
+   "fix": "2C-NR",
+   "name": "P Assume Check Build zero-diff across all 5 stored runs (base Package A == cand Package B)",
+   "ok": true,
+   "detail": "runs=5"
+  },
+  {
+   "fix": "2B-NR",
+   "name": "P Reread Record across all 101 stored E-REREAD rows produces byte-identical T1/T2/T3/cure output (Package A == Package B)",
+   "ok": true,
+   "detail": "rows=101"
+  }
+ ],
+ "summary": {
+  "controls": 9,
+  "controls_passed": 9,
+  "gates": 7,
+  "gates_passed": 7
+ },
+ "ok": true
+}

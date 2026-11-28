@@ -1,0 +1,6 @@
+const POSTURE=(T=>{const L=JSON.parse(T.slice(T.indexOf('\n/*LIB*/')+8,T.lastIndexOf('\n/*MAP*/')));const M=JSON.parse(T.slice(T.lastIndexOf('\n/*MAP*/')+8,T.lastIndexOf('\n/*END*/')))['POSTURE Accept Return Build'];if(!M)throw new Error('ASK 575: the Shared Library holds no POSTURE Accept Return Build entry');const S=M.p.map(e=>typeof e==='number'?L[e]:typeof e[0]==='string'?e[0]:L.slice(e[0],e[1]+1).join('\n')).join('\n');if(S.length!==M.n)throw new Error('ASK 575: rebuilt POSTURE Accept Return Build is '+S.length+', expected '+M.n);return new Function(S+'\nreturn POSTURE;')();})($('Shared Library').params.jsCode);
+const A=$('Accept Check').first().json.acc;const all=$('Accept Build').all().map(i=>i.json.acc);let DSB=null;if(DSB)all.push(DSB);
+const out=A.ret.filter(i=>A.seats[i].fam==='openrouter').map(i=>{const s=A.seats[i];const body=JSON.parse(JSON.stringify(all[i].body));
+ body.messages=body.messages.concat([{role:'assistant',content:s.first.text},{role:'user',content:POSTURE.RET(s.first.faults)}]);
+ return {json:{acc:{idx:i,seat:s.seat,body}}};});
+return out.length?out:[{json:{skip:true}}];
