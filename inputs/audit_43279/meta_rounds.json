@@ -1,0 +1,11 @@
+{
+  "id": "a554e312-b7ef-425c-9169-c1ceb1a4ae3a",
+  "run_token": "ODV1-43279-881dcs17",
+  "topic": "Did Christ have a biological father?",
+  "defender_engine": "hydrogen",
+  "defender_model": "google/gemini-4-hydrogen",
+  "defender_profile": "oracle",
+  "challenger_engine": "spark",
+  "challenger_model": "meta/muse-spark-1.3",
+  "challenger_profile": "plain"
+}

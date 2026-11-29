@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node src/server.ts",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test test/*.test.ts tests/*.test.ts",
     "check:neutrality": "node test/rulings382_383_audit.ts"
   }
 }

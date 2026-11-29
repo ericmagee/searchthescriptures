@@ -1,0 +1,142 @@
+[
+  {
+    "id": 1290,
+    "debate_id": "23c59a74-8d83-4046-a21d-8bfa06f11d3f",
+    "judge_seat": "qwen4max",
+    "judge_api_model": "qwen/qwen4-max",
+    "verdict_tag": "BROKEN",
+    "defense_standing": "SELF-SUPPORTED",
+    "conceded_links": 0,
+    "challenge_standing": "SELF-SUPPORTED",
+    "challenger_conceded_links": 0,
+    "finish_reason": "stop",
+    "truncated": false,
+    "created_at": "2026-11-29 07:20:42.963594+00",
+    "drv_uncured": 0,
+    "conceded_split": {
+      "reader": "pkgCLR",
+      "defender": {
+        "stated": 0,
+        "stored": 0,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 0,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [],
+        "broken_at_collision": 0
+      },
+      "challenger": {
+        "stated": 0,
+        "stored": 0,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 0,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [],
+        "broken_at_collision": 0
+      }
+    },
+    "text_col": "verdict_raw",
+    "text_len": 87249
+  },
+  {
+    "id": 1291,
+    "debate_id": "23c59a74-8d83-4046-a21d-8bfa06f11d3f",
+    "judge_seat": "sol",
+    "judge_api_model": "openai/gpt-6.1-sol",
+    "verdict_tag": "BROKEN",
+    "defense_standing": "COLLAPSED",
+    "conceded_links": 4,
+    "challenge_standing": "SELF-SUPPORTED",
+    "challenger_conceded_links": 0,
+    "finish_reason": "stop",
+    "truncated": false,
+    "created_at": "2026-11-29 07:20:43.52078+00",
+    "drv_uncured": 2,
+    "conceded_split": {
+      "reader": "pkgCLR",
+      "defender": {
+        "stated": 4,
+        "stored": 4,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 4,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [
+          "premise 2",
+          "premise 4",
+          "premise 5",
+          "premise 6"
+        ],
+        "broken_at_collision": 0
+      },
+      "challenger": {
+        "stated": 0,
+        "stored": 0,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 0,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [],
+        "broken_at_collision": 0
+      }
+    },
+    "text_col": "verdict_raw",
+    "text_len": 71303
+  },
+  {
+    "id": 1292,
+    "debate_id": "23c59a74-8d83-4046-a21d-8bfa06f11d3f",
+    "judge_seat": "sol62",
+    "judge_api_model": "openai/gpt-6.2-sol",
+    "verdict_tag": "BROKEN",
+    "defense_standing": "COLLAPSED",
+    "conceded_links": 4,
+    "challenge_standing": "PROP-DEPENDENT",
+    "challenger_conceded_links": 3,
+    "finish_reason": "stop",
+    "truncated": false,
+    "created_at": "2026-11-29 07:20:44.029924+00",
+    "drv_uncured": 0,
+    "conceded_split": {
+      "reader": "pkgCLR",
+      "defender": {
+        "stated": 4,
+        "stored": 4,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 4,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [
+          "premise 2",
+          "premise 4",
+          "premise 6",
+          "premise 5"
+        ],
+        "broken_at_collision": 0
+      },
+      "challenger": {
+        "stated": 3,
+        "stored": 3,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 3,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [
+          "premise 1",
+          "premise 2",
+          "premise 6"
+        ],
+        "broken_at_collision": 0
+      }
+    },
+    "text_col": "verdict_raw",
+    "text_len": 107097
+  }
+]

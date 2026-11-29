@@ -1,0 +1,145 @@
+[
+  {
+    "id": 1287,
+    "debate_id": "a554e312-b7ef-425c-9169-c1ceb1a4ae3a",
+    "judge_seat": "qwen4max",
+    "judge_api_model": "qwen/qwen4-max",
+    "verdict_tag": "BROKEN",
+    "defense_standing": "COLLAPSED",
+    "conceded_links": 5,
+    "challenge_standing": "PROP-DEPENDENT",
+    "challenger_conceded_links": 1,
+    "finish_reason": "stop",
+    "truncated": false,
+    "drv_uncured": 3,
+    "conceded_split": {
+      "reader": "pkgCLR",
+      "defender": {
+        "stated": 5,
+        "stored": 5,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 5,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [
+          "premise 1",
+          "premise 3",
+          "premise 4",
+          "premise 5",
+          "premise 6"
+        ],
+        "broken_at_collision": 0
+      },
+      "challenger": {
+        "stated": 1,
+        "stored": 1,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 1,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [
+          "premise 1"
+        ],
+        "broken_at_collision": 0
+      }
+    },
+    "created_at": "2026-11-29 04:23:41.963634+00",
+    "verdict_raw_len": 90947,
+    "file": "judge_1287_qwen4max.md"
+  },
+  {
+    "id": 1288,
+    "debate_id": "a554e312-b7ef-425c-9169-c1ceb1a4ae3a",
+    "judge_seat": "sol",
+    "judge_api_model": "openai/gpt-6.1-sol",
+    "verdict_tag": "BROKEN",
+    "defense_standing": "PROP-DEPENDENT",
+    "conceded_links": 1,
+    "challenge_standing": "SELF-SUPPORTED",
+    "challenger_conceded_links": 0,
+    "finish_reason": "stop",
+    "truncated": false,
+    "drv_uncured": 1,
+    "conceded_split": {
+      "reader": "pkgCLR",
+      "defender": {
+        "stated": 1,
+        "stored": 1,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 1,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [
+          "premise 6"
+        ],
+        "broken_at_collision": 0
+      },
+      "challenger": {
+        "stated": 0,
+        "stored": 0,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 0,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [],
+        "broken_at_collision": 0
+      }
+    },
+    "created_at": "2026-11-29 04:23:42.505744+00",
+    "verdict_raw_len": 110661,
+    "file": "judge_1288_sol.md"
+  },
+  {
+    "id": 1289,
+    "debate_id": "a554e312-b7ef-425c-9169-c1ceb1a4ae3a",
+    "judge_seat": "sol62",
+    "judge_api_model": "openai/gpt-6.2-sol",
+    "verdict_tag": "BROKEN",
+    "defense_standing": "PROP-DEPENDENT",
+    "conceded_links": 3,
+    "challenge_standing": "PROP-DEPENDENT",
+    "challenger_conceded_links": 1,
+    "finish_reason": "stop",
+    "truncated": false,
+    "drv_uncured": 2,
+    "conceded_split": {
+      "reader": "pkgCLR",
+      "defender": {
+        "stated": 3,
+        "stored": 3,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 3,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [
+          "premise 1",
+          "premise 5",
+          "premise 6"
+        ],
+        "broken_at_collision": 0
+      },
+      "challenger": {
+        "stated": 1,
+        "stored": 1,
+        "granted": 0,
+        "unnamed": 0,
+        "unexhibited": 2,
+        "broken_items": [],
+        "granted_items": [],
+        "unexhibited_items": [
+          "premise 1",
+          "premise 4"
+        ],
+        "broken_at_collision": 0
+      }
+    },
+    "created_at": "2026-11-29 04:23:43.013752+00",
+    "verdict_raw_len": 120411,
+    "file": "judge_1289_sol62.md"
+  }
+]
