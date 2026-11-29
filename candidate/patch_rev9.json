@@ -1,0 +1,130 @@
+{
+  "package": "REV9-43362-OPUS",
+  "description": "Revision 9 on top of live Rev 8 (0bf62b37 / ff37b161): 9.1 gateAnsGround2024 quote/disclaimer strip; 9.2a Alternate Merge 1 & R2 Alternate Merge MAP scope fix; 9.2b LIB[2471] Gate-resolved RECORD-ONLY E-APPLY parity; 9.2c unxSegs case-insensitive spared + skip spared lists + preserve STEP/ASSUMES/ROWS GIVE; 9.3 6.4e non-doubled Commitment 5, optional (verse) in 6.4e-1, KEYSTONE/Premise RULING sync + 6.4e-6 APPLIED tail; 9.4 CLR LBL RULING\\b; 9.5 Init Seats / Resolve Seats / Accept Build opus allow-list.",
+  "expect_base_versionId": "0bf62b37-5262-4dc5-b2f5-03731729d5bb",
+  "expect_lib_sha16": "11988b923229abec",
+  "build_idx": true,
+  "ops": [
+    {
+      "id": "REV9-9.1-GATE-ANS-GROUND",
+      "target": "lib",
+      "lib_index": 1667,
+      "find": "if(rx.test(zl.slice(at+z.grade.length))){const __k='ANSWER GROUND|'",
+      "replace": "const __ag=zl.slice(at+z.grade.length).replace(/\\s+--\\s+(?:MEETS|ANSWER)\\b(?:\\s*\\[[^\\]]*\\])?\\s*:?[\\s\\S]*?(?=\\s+--\\s+(?:WHY\\s+IT\\s+FAILS|GROUND|POINT|DECIDES|FROM|CARRIED\\s+BY|FAILS)\\b|$)/gi,' ').replace(/\\bnot\\s+(?:on\\s+)?(?:using|treating|reading|resting\\s+on|relying\\s+on|counting|appealing\\s+to)\\b(?:[^.;\\n-]|-(?!-))*/gi,' ');if(rx.test(__ag)){const __k='ANSWER GROUND|'",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.2a-ALTMERGE1-SCOPE",
+      "target": "map_move",
+      "key": "Alternate Merge 1",
+      "entry": 3563,
+      "from_index": 0,
+      "after_entry": [
+        2450,
+        2455
+      ]
+    },
+    {
+      "id": "REV9-9.2a-R2ALTMERGE-SCOPE",
+      "target": "map_move",
+      "key": "R2 Alternate Merge",
+      "entry": 3563,
+      "from_index": 0,
+      "after_entry": [
+        2450,
+        2455
+      ]
+    },
+    {
+      "id": "REV9-9.2b-ALTMERGE-GATE-PARITY",
+      "target": "lib",
+      "lib_index": 2471,
+      "find": "(R?R.items:[]).forEach(z=>log.push({run_token:AS.run_token,seat:s.seat,seat_role:'alternate',judge_model:s.api_model,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'UNCURED',cure_reason:'answered at the gate (Alt Gate Record): '+z.why,at:T}));}",
+      "replace": "const __agRows=(GR&&Array.isArray(GR.gate_rows))?GR.gate_rows:[];(R?R.items:[]).forEach(z=>{const __agHit=__agRows.find(r=>r&&r.seat===s.seat&&String(r.item||'').includes('(E-APPLY '+z.sid+')'));const __agDone=__agHit&&(__agHit.cure_status==='CURED'||__agHit.cure_status==='RECORD-ONLY'||/RECORD-ONLY/.test(String(__agHit.cure_reason||'')));if(__agDone){log.push({run_token:AS.run_token,seat:s.seat,seat_role:'alternate',judge_model:s.api_model,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'RECORD-ONLY',cure_reason:'resolved at E-GATE ('+__agHit.item+', '+__agHit.cure_status+'): '+z.why,at:T});return;}log.push({run_token:AS.run_token,seat:s.seat,seat_role:'alternate',judge_model:s.api_model,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'UNCURED',cure_reason:'answered at the gate (Alt Gate Record): '+z.why,at:T});});}",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.2c-UNXSEGS-423",
+      "target": "lib",
+      "lib_index": 423,
+      "find": "for(const h of s.matchAll(/\\bPremises?\\s+(\\d+(?:\\s*(?:,\\s*(?:and|or|&)?|and|&|or)\\s*\\d+)*)/gi))H.push({i:h.index,ns:h[1].match(/\\d+/g).map(Number)});",
+      "replace": "for(const h of s.matchAll(/\\bPremises?\\s+(\\d+(?:\\s*(?:,\\s*(?:and|or|&)?|and|&|or)\\s*\\d+)*)/gi)){if(/^(?:\\s*(?:[-\\u2013\\u2014,:]|to|through|and|or|&)\\s*\\d+)*\\s*(?:are\\s+|is\\s+|were\\s+|was\\s+|remain(?:s)?\\s+|stay(?:s)?\\s+|stand(?:s)?\\s*|:\\s*)?\\bspared\\b/i.test(s.slice(h.index+h[0].length)))continue;H.push({i:h.index,ns:h[1].match(/\\d+/g).map(Number)});}",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.2c-UNXSEGS-425",
+      "target": "lib",
+      "lib_index": 425,
+      "find": "for(const h of s.matchAll(/\\bSpared\\b/g))H.push({i:h.index,ns:[]});",
+      "replace": "for(const h of s.matchAll(/\\bSpared\\b/gi)){if(/^\\s*(?:--|\\u2014|\\u2013|[.;,])?\\s*(?:STEP|ASSUMES|ROWS\\s+GIVE)\\b/i.test(s.slice(h.index+h[0].length)))continue;H.push({i:h.index,ns:[]});}",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.3a-64E1-OPT-VERSE",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "const __sbj=String(r.f.subject||'').replace(/[*_`]+/g,'').trim();const sm=__sbj.match(/^(D\\d+)\\s+vs\\.?\\s+(C\\d+)$/i);const __pm=!sm&&__sbj.match(/^P(\\d+)$/i);const lk=sm?__rk(sm[1]+' VS '+sm[2]):(__pm?__ptMap.get('P'+__pm[1])||null:null);if(!lk)continue;",
+      "replace": "const __sbj=String(r.f.subject||'').replace(/[*_`]+/g,'').trim();const sm=__sbj.match(/^(D\\d+)\\s+vs\\.?\\s+(C\\d+)(?:\\s*\\([^)]*\\))?$/i);const __pm=!sm&&__sbj.match(/^P(\\d+)(?:\\s*\\([^)]*\\))?$/i);const lk=sm?__rk(sm[1]+' VS '+sm[2]):(__pm?__ptMap.get('P'+__pm[1])||null:null);if(!lk)continue;",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.3b-64E1B-RULING-SYNC",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "   // 6.4e-2 & 6.4e-3:",
+      "replace": "   // 6.4e-1b: sync KEYSTONE RULING cards (e.g. P9, D6 and keystone) & Premise RULING cards after clean E-GATE/KEYSTONE/count flips (BUG-43362-3)\n   {const __P0k=rcLines(text),__P1k=rcLines(build(map));const __krx=/^KEYSTONE\\s*:\\s*(D\\d+)\\s*(?:--|\\u2014|-|:)?\\s*(STANDS|BROKEN)\\b/;\n    const __km0=__P0k.key?ri5Key2024(__P0k.key.raw,__P0k.key.u,__krx,['STANDS','BROKEN']):null;\n    const __km1=__P1k.key?ri5Key2024(__P1k.key.raw,__P1k.key.u,__krx,['STANDS','BROKEN']):null;\n    if(__km0&&__km1&&__km0[1]===__km1[1]&&__km0[2]==='BROKEN'&&__km1[2]==='STANDS'&&!__pCols1.some(z=>U(z.link).startsWith(__km1[1]+' VS')&&/LINK BROKEN$/.test(String(z.grade||'')))){\n     for(const l of lines){if(map.has(l))continue;let r;try{r=__RL.readLine(String(l).trim());}catch(e){r=null;}if(!r||r.form!=='RULING'||!r.f||r.f.restated)continue;\n      const __sbj=String(r.f.subject||'').replace(/[*_`]+/g,'').trim();if(!/\\bkeystone\\b/i.test(__sbj)||/\\bpremise\\b/i.test(__sbj))continue;\n      const cg=U(String(r.f.grade||'').replace(/[*_`]+/g,'').replace(/\\s+/g,' ').trim()).replace(/\\s*\\(.*$/,'');if(!/^(?:DEFENDER\\s+LINK\\s+)?BROKEN$/.test(cg))continue;\n      const __pns=[...__sbj.matchAll(/\\bP(\\d+)\\b/gi)].map(m=>__ptMap.get('P'+m[1])).filter(Boolean);\n      const __prs=[...__sbj.matchAll(/\\b(D\\d+)\\s+vs\\.?\\s+(C\\d+)\\b/gi)].map(m=>__rk(m[1]+' VS '+m[2]));\n      const __allL=[...new Set([...__pns,...__prs])];\n      if(__allL.some(lk=>/LINK BROKEN$/.test(String(__g1.get(lk)||''))))continue;\n      if(__allL.length&&!__allL.some(lk=>/LINK BROKEN$/.test(String(__g0.get(lk)||''))&&!/LINK BROKEN$/.test(String(__g1.get(lk)||''))))continue;\n      const k=U(l).lastIndexOf(cg);if(k<0)continue;if([...map.values()].some(c=>nrm(c.to)===nrm(l)))continue;\n      const sids=[...new Set([...map].filter(([o,c])=>!c.derived&&c.sid!=='RULING (derived)'&&(__allL.some(lk=>__rk(c.to).includes(lk)||__rk(o).includes(lk))||/\\bKEYSTONE\\b/i.test(c.to))).map(([o,c])=>c.sid))];\n      map.set(l,{sid:'RULING (derived)',to:l.slice(0,k)+'STANDS (derived by the engine from KEYSTONE '+__km1[1]+' STANDS after '+(sids.join(', ')||'the send-back')+'; pkgRCD, as W3 2362)'+l.slice(k+cg.length),over:[],derived:true});}}}\n   {const __bTxt1=build(map);const __cMap=new Map([['DEFENDER','CONCEDED LINKS'],['CHALLENGER','CHALLENGER CONCEDED LINKS']]);\n    const __hdMoved={DEFENDER:false,CHALLENGER:false};\n    const __hdRx={DEFENDER:/^\\s*(?:[-\\u2022>]\\s*|\\d+[.)]\\s*)?(?:DEFENDER\\s+)?CONCEDED LINKS\\b/i,CHALLENGER:/^\\s*(?:[-\\u2022>]\\s*|\\d+[.)]\\s*)?CHALLENGER CONCEDED LINKS\\b/i};\n    for(const [o,c] of map){for(const [sd,rx] of Object.entries(__hdRx)){if(rx.test(nrm(o))||rx.test(nrm(c.to)))__hdMoved[sd]=true;}}\n    const __getSet=(src,sd)=>{if(typeof psGrades!=='function')return null;const rx=__hdRx[sd];const ls=String(src||'').split('\\n');const hi=ls.findIndex(x=>rx.test(nrm(x)));if(hi<0)return null;const blk=[ls[hi]];for(let j=hi+1;j<ls.length&&j<hi+15;j++){if(!/^\\s*(?:[-\\u2022>]\\s*|\\d+[.)]\\s+)?[*_`]*\\s*(?:Premises?|Links?)\\s+\\d+\\s*:/i.test(ls[j]))break;blk.push(ls[j]);}const pg=psGrades(blk.join('\\n'),true);return pg?{blk:blk.join('\\n'),pg}:null;};\n    for(const l of lines){if(map.has(l))continue;let r;try{r=__RL.readLine(String(l).trim());}catch(e){r=null;}if(!r||r.form!=='RULING'||!r.f||r.f.restated)continue;\n     const __sbj=String(r.f.subject||'').replace(/[*_`]+/g,'').trim();if(/\\bkeystone\\b/i.test(__sbj))continue;\n     const pm=__sbj.match(/^(?:(Defender|Challenger)\\s+)?Premise\\s+(\\d+)(?:\\s*\\((?:[^)]*?)\\)|\\s+against\\s+the\\s+(defender|challenger).*)?$/i);if(!pm)continue;\n     const p=+pm[2];const sd=(pm[1]||pm[3])?(pm[1]||pm[3]).toUpperCase():(/\\bLINK\\s+\\d+\\s*(?:=|,)?\\s*C\\d+\\b|\\(C\\d+\\)/i.test(__sbj)?'CHALLENGER':/\\bLINK\\s+\\d+\\s*(?:=|,)?\\s*D\\d+\\b|\\(D\\d+\\)/i.test(__sbj)?'DEFENDER':null);\n     const cands=sd?[sd]:['DEFENDER','CHALLENGER'].filter(s=>{const g0=__getSet(text,s),g1=__getSet(__bTxt1,s);return __hdMoved[s]&&g0&&g1&&g0.pg.g[p]==='COUNTED'&&g1.pg.g[p]!=='COUNTED';});\n     if(cands.length!==1)continue;const S=cands[0];if(!__hdMoved[S])continue;\n     const g0=__getSet(text,S),g1=__getSet(__bTxt1,S);if(!g0||!g1)continue;\n     if(g0.pg.g[p]!=='COUNTED'||g1.pg.g[p]==='COUNTED')continue;\n     if(new RegExp('\\\\bPremises?\\\\s+'+p+'\\\\b[^.;\\\\n]{0,40}\\\\bVOID\\\\b','i').test(g1.blk))continue;\n     const cg=U(String(r.f.grade||'').replace(/[*_`]+/g,'').replace(/\\s+/g,' ').trim()).replace(/\\s*\\(.*$/,'');if(cg!=='UNEXHIBITED')continue;\n     const lp=(S==='DEFENDER'?'D':'C')+p;if(__pCols1.some(z=>U(z.link).startsWith(lp+' VS')&&z.grade===S+' LINK BROKEN'))continue;\n     const sids=[...new Set([...map].filter(([o,c])=>!c.derived&&c.sid!=='RULING (derived)'&&(__hdRx[S].test(nrm(o))||__rk(c.to).includes(lp+' VS'))).map(([o,c])=>c.sid))];\n     const hasC5=/\\bUNEXHIBITED\\b\\s*\\(\\s*Commitments?\\s+5\\s*\\)/i.test(l);\n     const rep=l.replace(/\\bUNEXHIBITED\\b(?:\\s*\\(\\s*Commitments?\\s+5\\s*\\))?/i,'SPARED'+(hasC5?' (Commitment 5)':'')+' (derived by the engine from the updated count after '+(sids.join(', ')||'the send-back')+'; pkgRCD)');\n     if(rep!==l)map.set(l,{sid:sids.join(', ')||'RULING (derived)',to:rep,over:[],derived:true});}}\n   // 6.4e-2 & 6.4e-3:",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.3c-64E4-NO-DOUBLE-C5",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "for(const __p of __sp){const __rrx=new RegExp('^\\\\s*(?:[-\\\\u2022]|\\\\d+[.)])?\\\\s*[*_`]*RULING\\\\s*(?:--|\\\\u2014|\\\\u2013|:)\\\\s*'+(__sd==='DEFENDER'?'Defender':'Challenger')+'\\\\s+premise\\\\s+'+__p+'\\\\b','i');const __rl=lines.find(l=>!map.has(l)&&__rrx.test(nrm(l))&&/\\bUNEXHIBITED\\b/i.test(l));if(__rl)map.set(__rl,{sid:__sdList,to:__rl.replace(/\\bUNEXHIBITED\\b/i,'SPARED (Commitment 5; moved to MEETS after '+__sdList+')'),over:[],derived:true});}",
+      "replace": "for(const __p of __sp){const __pfxS=__sd==='DEFENDER'?'D':'C';const __rrx=new RegExp('^\\\\s*(?:[-\\\\u2022]|\\\\d+[.)])?\\\\s*[*_`]*RULING\\\\s*(?:--|\\\\u2014|\\\\u2013|:)\\\\s*(?:'+(__sd==='DEFENDER'?'Defender':'Challenger')+'\\\\s+premise\\\\s+'+__p+'\\\\b|Premise\\\\s+'+__p+'(?:\\\\s*\\\\((?:LINK\\\\s+'+__p+'\\\\s*(?:=|,)?\\\\s*)?'+__pfxS+__p+'\\\\b|\\\\s+against\\\\s+the\\\\s+'+__sd.toLowerCase()+'\\\\b))','i');const __rl=lines.find(l=>!map.has(l)&&__rrx.test(nrm(l))&&/\\bUNEXHIBITED\\b/i.test(l));if(__rl)map.set(__rl,{sid:__sdList,to:__rl.replace(/\\bUNEXHIBITED\\b(?:\\s*\\(\\s*Commitments?\\s+5\\s*\\))?/i,'SPARED (Commitment 5; moved to MEETS after '+__sdList+')'),over:[],derived:true});}",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.3d-64E6-APPLIED-TAIL",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "/;\\s*so\\s+(?:(?:(?:Premise|Link)\\s+\\d+|[DC]\\d+)\\s+(?:is|are|was|were|remains?|stands?)\\s+)?(?:UNEXHIBITED",
+      "replace": "/;\\s*so\\s+(?:(?:(?:(?:Premise|Link)\\s+\\d+|[DC]\\d+|(?:the\\s+)?keystone)(?:\\s+(?:and|,)\\s+(?:the\\s+)?(?:keystone|(?:Premise|Link)\\s+\\d+|[DC]\\d+))*\\s+(?:is|are|was|were|remains?|stands?)\\s+))?(?:UNEXHIBITED",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.4-CLR-LBL-RULING",
+      "target": "lib",
+      "lib_index": 2004,
+      "find": "|CLAUSE\\b|#)/;",
+      "replace": "|CLAUSE\\b|RULING\\b|#)/;",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.5a-INIT-SEATS-OPUS",
+      "target": "node",
+      "workflow": "main",
+      "node": "Init Seats",
+      "find": "hy4_flash:'openrouter',sonnet:'openrouter'};",
+      "replace": "hy4_flash:'openrouter',sonnet:'openrouter',opus:'openrouter'};",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.5b-RESOLVE-SEATS-OPUS",
+      "target": "node",
+      "workflow": "main",
+      "node": "Resolve Seats",
+      "find": "hy4_flash:'openrouter',sonnet:'openrouter'};",
+      "replace": "hy4_flash:'openrouter',sonnet:'openrouter',opus:'openrouter'};",
+      "count": 1
+    },
+    {
+      "id": "REV9-9.5c-ACCEPT-BUILD-OPUS",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Accept Build",
+      "find": "ember:'ember',sonnet:'sonnet'};",
+      "replace": "ember:'ember',sonnet:'sonnet',opus:'opus'};",
+      "count": 1
+    }
+  ]
+}

@@ -19,6 +19,7 @@ o += '## Shared Library\n\nLIB lines changed: ' + (rep.lib_lines_changed.length 
 o += '## Every edit (exact find -> replace; each matched exactly the stated number of times)\n\n';
 for (const op of patch.ops) {
   if (op.target === 'connection') { o += '### ' + op.id + '\n\nTarget: ' + (op.workflow || 'main') + ' connection `' + op.from_node + '` main[' + op.branch + ']: `' + op.expect_to + '` -> `' + op.new_to + '`\n\n'; continue; }
+  if (op.target === 'map_move') { o += '### ' + op.id + '\n\nTarget: Shared Library MAP[' + op.key + ']\n\nMove entry `' + JSON.stringify(op.entry) + '` from `p[' + op.from_index + ']` to right after `' + JSON.stringify(op.after_entry) + '`\n\n'; continue; }
   const tgt = op.target === 'lib' ? 'Shared Library LIB[' + op.lib_index + ']' : op.target === 'map_edit' ? 'Shared Library MAP[' + op.key + '].p[' + op.p_index + ']' : op.target === 'lib_append' ? 'Shared Library LIB[' + op.expect_index + '..]' : op.target === 'map_add' ? 'Shared Library MAP[' + op.key + ']' : (op.workflow || 'main') + ' node "' + op.node + '"';
   o += '### ' + op.id + '\n\nTarget: ' + tgt + ' — occurrences: ' + (op.count == null ? 1 : op.count) + '\n\nOLD:\n' + fence(op.find || '(append)') + 'NEW:\n' + fence(op.replace || '') + '\n';
 }

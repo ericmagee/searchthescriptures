@@ -99,6 +99,29 @@ function repack(basePath, patchPath, outPath, childPath, childOut) {
     ledger.map_edits.push({ id: op.id, key: op.key, p_index: op.p_index });
     ledger.ops.push(...r.done.map(d => ({ ...d, target: 'MAP[' + op.key + '].p[' + op.p_index + ']' })));
   }
+  // 1e. MAP element move ops
+  ledger.map_moved = [];
+  for (const op of (patch.ops || []).filter(o => o.target === 'map_move')) {
+    const entry = parts.map[op.key];
+    if (!entry || !Array.isArray(entry.p)) throw new Error(op.id + ': MAP key not found: ' + op.key);
+    const sameEl = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const fromIdx = op.from_index != null ? op.from_index : entry.p.findIndex(x => sameEl(x, op.entry));
+    if (fromIdx < 0 || fromIdx >= entry.p.length || !sameEl(entry.p[fromIdx], op.entry)) {
+      throw new Error(op.id + ': MAP[' + op.key + '].p[' + fromIdx + '] does not match expected entry ' + JSON.stringify(op.entry));
+    }
+    const [moved] = entry.p.splice(fromIdx, 1);
+    const afterIdx = op.after_entry !== undefined ? entry.p.findIndex(x => sameEl(x, op.after_entry)) : -1;
+    if (op.after_entry !== undefined && afterIdx < 0) {
+      throw new Error(op.id + ': MAP[' + op.key + '] after_entry not found: ' + JSON.stringify(op.after_entry));
+    }
+    const toIdx = op.after_entry !== undefined ? afterIdx + 1 : op.to_index;
+    if (!Number.isInteger(toIdx) || toIdx < 0 || toIdx > entry.p.length) {
+      throw new Error(op.id + ': invalid to_index for MAP[' + op.key + ']: ' + toIdx);
+    }
+    entry.p.splice(toIdx, 0, moved);
+    ledger.map_moved.push({ id: op.id, key: op.key, entry: op.entry, from_index: fromIdx, to_index: toIdx });
+    ledger.ops.push({ id: op.id, target: 'MAP[' + op.key + ']', count: 1, sha_before: null, sha_after: null });
+  }
   // 2. MAP n recompute
   for (const k of Object.keys(parts.map)) { const S = C.rebuild(parts.lines, parts.map[k]); if (baseMap[k] && S.length !== parts.map[k].n) { ledger.map_n_changed[k] = { old: parts.map[k].n, new: S.length }; parts.map[k].n = S.length; } }
   // 3. header (ASK 661) and /*MIDX*//*LIDX*/ tail if already indexed or requested
