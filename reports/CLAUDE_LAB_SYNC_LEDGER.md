@@ -1,0 +1,247 @@
+# Cross-Lab AAR Sync Ledger (Antigravity Lab to Claude Lab)
+
+- **Document Version:** 1.1 (Living Ledger, updated after every live deploy, manual update, database change, or completed live run)
+- **Last Updated:** 2026-11-29 13:24 CST
+- **Prepared By:** Antigravity Coordinator Seat (`Anti_Neon_C1`, working note `md_notes_hermes` hand `anti_neon_c1`, load session `1ee4df6b-8266-4f9d-8ebf-601598ca2a94`)
+- **Intended Consumer:** Claude Lab Seat 36 / W3 (sole writer of `public.ask_aar_snapshots` and `public.ask_aar_builders`)
+- **Purpose:** Provide one verified, append-only handoff record mapped directly to the columns of `public.ask_aar_snapshots` and `public.ask_aar_builders` so the Claude team can synchronize every Antigravity production change, Engine Manual revision, database edit, and live verification run into the shared Supabase AAR tables without dual-writer conflicts.
+- **Authority Note:** Nothing in this file authorizes any write on its own. Every production change listed below was executed under explicit operator approval and is independently verifiable in live `public.audit_log`, live n8n workflow version history, live `public.debate_results`, and local Git repository `Debate_Engine` (branch `main`).
+
+---
+
+## 1. Sync Anchor and Current Live State
+
+| Surface | Claude Lab Baseline (Last `ask_aar_snapshots` Row `id = 265`, 2026-11-27 12:31 CST) | Current Live Production State (2026-11-29 12:54 CST) |
+|---|---|---|
+| Main Debate Workflow (`TRUTH - ORACLE_DEBATE_V1 (BB-4607)`, `moMxiV4Irg1uRBZN`) | Version `66ba992d-58b5-4dd8-8ca4-85bbfe79e447` (`426` nodes) | **Revision 8** `0bf62b37-5262-4dc5-b2f5-03731729d5bb` (`431` nodes, `active: true`, `errorWorkflow: v02XXRlIhoHzMTjJ`, Shared Library `lib_sha16: 11988b923229abec`, `map_sha16_engine: fca9d01368a8a6e3`, `audit_log` `43161`) |
+| Alternate Pass Child Workflow (`ODV1 Alternate Pass`, `MqQHRl7mQQ0z8QdT`) | Version `aad0ad9c-ecc7-49a1-9079-57a065d9ec74` (`155` nodes) | **Revision 7** `ff37b161-b388-490d-be83-295687d827ce` (`155` nodes, `active: true`, `errorWorkflow: v02XXRlIhoHzMTjJ`, inherits Revision 8 `Shared Library` dynamically via `pass.lib`, `audit_log` `43157`) |
+| Early Alternate Child Workflow (`WALL-2024 Early Alternate`, `SX4ZWtgHNs96uBOo`) | Version `497ffa2c` (`4` nodes) | Unchanged (`497ffa2c`, `4` nodes; MCP enabled by operator 2026-11-28, audited read-only) |
+| Cure Call Child Workflow (`ODV1 Cure Call`, `c7366RPLb8vdMQg6`) | MCP disabled | Unchanged (MCP disabled; zero edits) |
+| Engine Manual (`public.engine_manual_parts`) | `v338` (`803,764` characters across `31` parts) | **`v360`** (`591,201` characters across `31` parts; `-212,563` characters / `-26.4%`, `verify_manual_pointers.py` `0` findings; `audit_log` `43118`-`43122`, `43124`-`43131`, `43134`-`43142`) |
+| Judge Panel Roster (`public.odv1_judge_order`) | `v6` (`7` alternates) | **`v8`** (restored `7`-alternate roster `[sol, sol62, spark, chatgpt, argon, sonnet, neon]`; `audit_log` `43152`) |
+| Database Helper Functions (`odv1_record_panel_substitution`, `dash_judge_lineup`) | Pre-2026-11-28 definitions | Updated (`glm` added to `v_seats`; `deepseek` OpenRouter branch added; `anon`/`authenticated`/`PUBLIC` `EXECUTE` verified `false`; `audit_log` `43146`-`43148`) |
+| Model Config (`public.model_config`) | `deepseek` inactive, `glm` active | `deepseek` inactive (`active = false`, `audit_log` `43152`), `glm` active (`active = true`, debater/backup-enforcer only) |
+| Doctrinal Corpus (`kb_sights`, `kb_conclusions`, `drift_guards`) | Unchanged | **ZERO edits** (audited read-only 2026-11-29 11:43 CST; Sight `1822` verified complete) |
+| Latest Completed Live Verification Run | Run `43103` (`ODV1-43103-gkg7el4e`, 2026-11-27) | **Run `43362`** (`ODV1-43362-k689prqw`, 2026-11-29 12:49 CST, `3-0` panel seated, `$8.49`, `0` errors; 5-seat Section 7.4 AAR complete, `MD5 01edeb936a18a5faea69a5b321f24382`) |
+
+### Recommended Cross-Lab Sync Method Going Forward
+
+1. **Single Writer for Supabase AAR Tables:** Claude Seat 36 remains the sole writer of `public.ask_aar_snapshots` and `public.ask_aar_builders` (preventing sequence/prior_row collisions and preserving Seat 36's schema discipline).
+2. **Living Handoff Ledger in Shared Drive:** Antigravity maintains this single file (`reports/CLAUDE_LAB_SYNC_LEDGER.md`) and increments its document version after every live change or completed verification run.
+3. **Immutable Primary Proof in Supabase:** Every entry in this ledger cites exact `public.audit_log` row IDs, n8n `activeVersionId` UUIDs, `public.debate_results` UUIDs and run tokens, and file MD5/SHA-256 hashes verified on disk so Seat 36 can cross-check live Supabase rows directly before inserting snapshots.
+4. **Clear Boundary on Unassigned ASK Numbers:** Because Antigravity did not mint Wall ASK numbers (per operator ruling 2026-11-28 10:48 CST), each entry carries a stable Antigravity package key (for example `AGY-DEPLOY-01` through `AGY-DEPLOY-06`) that Seat 36 can either map to newly allocated ASK numbers or record under its preferred tracking convention.
+
+---
+
+## 2. Live Workflow Deployments (Mapped to `ask_aar_snapshots` and `ask_aar_builders`)
+
+### AGY-DEPLOY-01: Phase 2 + Phase 3A Enforcer and Alternate Reread Hardening (SUPERSEDED)
+- **status:** `superseded` (superseded by `AGY-DEPLOY-02` and `AGY-DEPLOY-03`)
+- **owner_seat / builder_seats:** `Anti_Neon_C1` / `["Anti_Neon_C1:builder"]`
+- **audit_ids:** `[43117]`
+- **aar_at (deploy time):** `2026-11-28 09:18 CST`
+- **operator_words:** Operator approved Option 1 live deploy (`2026-11-28 08:03 CST`).
+- **objective:** Stack Phase 2 rev 2 and Phase 3A hardening fixes across the Main workflow (`12` Code nodes including `Shared Library`) and Child workflow (`2` R2 Alt Reread nodes) to close enforcer and alternate reread failure modes identified in prior runs.
+- **objects:**
+  - Main workflow (`moMxiV4Irg1uRBZN`): `66ba992d-58b5-4dd8-8ca4-85bbfe79e447` -> `90b28664-7de4-4ada-9172-3c652bb761ab` (`426` nodes, `12` `jsCode` updated, `lib_sha16: 05af59128eb40a64`, `map_sha16: 81420dec12b8b858`).
+  - Child workflow (`MqQHRl7mQQ0z8QdT`): `aad0ad9c-ecc7-49a1-9079-57a065d9ec74` -> `90938225-0054-4316-8a0c-aa6a8ebedb06` (`155` nodes, `2` `jsCode` updated: `R2 Alt Reread Build`, `R2 Alt Reread Record`).
+- **build_files:**
+  - `candidate/wf_main_phase2_3_candidate.json` (`MD5 c108c121df064d7d152afd24e443f38e`)
+  - `candidate/wf_child_phase2_3_candidate.json` (`MD5 6e42efd5f73339ecdc92895bb03540b6`)
+- **revert:**
+  - `candidate/revert_phase2.json` (`MD5 859861e7227705f64a3dc32efff384f9`, `sha256_16 cc7b86d6edbb1170`)
+  - `candidate/revert_phase3.json` (`MD5 8153edf54584810326870693486a6591`, `sha256_16 0e382c61570620a9`)
+- **grades:** Independent grader `PASS` (swarm `#17` Phase 2 rev 2, `#30` stacked Phase 3A).
+- **tests:** Phase 2 replay `61/61` controls + `29/29` gates `PASS`; Phase 3A replay `28/28` controls + `8/8` gates `PASS` (`101/101` `E-REREAD` matrix exact match).
+- **readbacks:** Live fetch-back verified `0` `jsCode` diffs and `100%` identical connections.
+- **manuals:** Engine Manual Parts `10.0` (`v339`), `14.0` (`v340`), `11.1` (`v341`) (`audit_ids [43118, 43119, 43120]`).
+- **objective_met:** `in part` (later carried forward into `AGY-DEPLOY-02` through `AGY-DEPLOY-06` and exercised in live runs `43236`, `43279`, `43296`, `43310`, `43362`).
+
+---
+
+### AGY-DEPLOY-02: Package A / Phase 4 Efficiency (`2A + 2B + 2C`) (SUPERSEDED)
+- **status:** `superseded` (superseded by `AGY-DEPLOY-03` stacked directly on top)
+- **owner_seat / builder_seats:** `Anti_Neon_C1` / `["Anti_Neon_C1:builder"]`
+- **audit_ids:** `[43123]`
+- **aar_at (deploy time):** `2026-11-28 12:01 CST`
+- **operator_words:** Operator approved `A1+B1` deployment sequence `3,2,4,1` (`2026-11-28 11:45 CST`).
+- **objective:** Eliminate redundant runtime JSON parsing across Main and Child workflows (`-94.86%` main / `-93.76%` combined runtime JSON parse overhead; `Assume Check Build` round parses reduced from `24` to `15`) with zero doctrinal or behavioral change.
+- **objects:**
+  - Main workflow (`moMxiV4Irg1uRBZN`): `90b28664-7de4-4ada-9172-3c652bb761ab` -> `7661eafc-7621-4ae1-abfe-12f3ac12e007` (`426` nodes, `lib_sha16: 29d1bcf0f80f102c`, `map_sha16: 218b849e8b3eb4eb`).
+  - Child workflow (`MqQHRl7mQQ0z8QdT`): `90938225-0054-4316-8a0c-aa6a8ebedb06` -> `542e86a8-0eb9-4a2b-95e4-281039fa18aa` (`155` nodes).
+- **build_files:**
+  - `candidate/wf_main_phase4_eff_candidate.json` (`MD5 3adfe41b9e398dcfe914c2571dd42d95`)
+  - `candidate/wf_child_phase4_eff_candidate.json` (`MD5 d84bc2482911444893bfd9279f4fc9fd`)
+- **revert:** `candidate/revert_phase4_efficiency.json` (`MD5 a30143f90e55564363dcdad18b28b572`, `sha256_16 4c3adcfa7a1d6440`).
+- **grades:** Independent grader `PASS` (swarm `#47`).
+- **tests:** Replay controls `18/18 PASS`.
+- **readbacks:**
+  - `live_snapshots/wf_main_pkgA_readback.json` (`MD5 86035c311198af26a4722346cf506add`, `0` diffs across `426/426` nodes and all connections)
+  - `live_snapshots/wf_child_pkgA_readback.json` (`MD5 e853e6f2b1b18c4e2d71e84234b965b0`, `0` diffs across `155/155` nodes and all connections)
+- **objective_met:** `yes` (carried forward unchanged and exercised across all subsequent live runs `43236` through `43362`).
+
+---
+
+### AGY-DEPLOY-03: Package B / Phase 3B Prompts (`1A + 1B + Bidirectional 1C`) (SUPERSEDED)
+- **status:** `superseded` (superseded by `AGY-DEPLOY-04`)
+- **owner_seat / builder_seats:** `Anti_Neon_C1` / `["Anti_Neon_C1:builder"]`
+- **audit_ids:** `[43132]`
+- **aar_at (deploy time):** `2026-11-28 13:20 CST`
+- **operator_words:** Operator approved order `3,1` (`2026-11-28 12:55 CST`) following clean Section 27 dry regrade `43227`.
+- **objective:** Tighten judge enforcer retry routing (adding `3` clean retry edges `* Judge Enforcer Retry Needed?[1] -> * Judge Enforcer Resend Build`) and prompt precision (`1A`, `1B`, bidirectional `1C`) while keeping provider-default reasoning untouched (`engine_manual 04.0`).
+- **objects:**
+  - Main workflow (`moMxiV4Irg1uRBZN`): `7661eafc-7621-4ae1-abfe-12f3ac12e007` -> `f7717c69-42ae-4a6f-b10b-6584e017941d` (`426` nodes, `lib_sha16: 79bfc276fca02551`, `map_sha16: 5e2da81c9097eebd`).
+  - Child workflow (`MqQHRl7mQQ0z8QdT`): `542e86a8-0eb9-4a2b-95e4-281039fa18aa` -> `a3efc1e0-102b-4a83-a92e-50b0ca7e494e` (`155` nodes).
+- **build_files:**
+  - `candidate/wf_main_phase4_3b_candidate.json` (`MD5 65ad7bf819cdb3ecc7717efcbd315064`)
+  - `candidate/wf_child_phase4_3b_candidate.json` (`MD5 5b1fb998fde438765e04878f5e4ab3fe`)
+- **revert:** `candidate/revert_phase3b_prompts.json` (`MD5 f7b9a05a6ce9f47cca34f6078caf42f9`, `sha256_16 52f646de8c378c37`).
+- **grades:** Independent grader `PASS` (swarm `#53`).
+- **tests:** Section 27 dry regrade execution `43227` on `ODV1-42528-dqwbcshc` (`24m 22s`, `status: success`, `3/3` panel judges passed first pass, replay rows `353`-`355`, `0` errors, `0` production writes).
+- **readbacks:**
+  - `live_snapshots/wf_main_pkgB_readback.json` (`MD5 a372a131914ea016566f6417819b5399`, `0` diffs)
+  - `live_snapshots/wf_child_pkgB_readback.json` (`MD5 89fd1a8461f0d47c63fd94b047f1f416`, `0` diffs)
+- **run_evidence:**
+  - Live Run `43236` (`ODV1-43236-okyqn8vo`, `2026-11-28 13:27-14:21 CST`, `53m 59s`, `$7.37`, `70` calls, `0` errors, `UNDERDETERMINED` / `HELD`, `2-0`, `SELF-SUPPORTED` vs `SELF-SUPPORTED`). Full AAR: `reports/AAR_43236_ODV1-43236-okyqn8vo.md` (`MD5 ffd034b39f8743860ee9d98ae59e0eb8`).
+  - Live Run `43279` (`ODV1-43279-881dcs17`, `2026-11-28 21:08-22:24 CST`, `76m 04s`, `$11.80`, `85` calls, Child `43289` `9m 54s`, `0` errors, `UNGRADED` `0-0`). Surfaced `6` isolated engine bugs fixed in Revision 6. Full AAR: `reports/AAR_43279_ODV1-43279-881dcs17.md` (`MD5 0cd2ae24e9ac52ca553c056dfe61c77e`).
+- **manuals:** Engine Manual Parts `15.0` (`v347`), `09.6` (`v348`), `09.3` (`v349`), `09.1` (`v350`), `04.0` (`v351`) (`audit_ids [43127, 43128, 43129, 43130, 43131]`).
+- **objective_met:** `yes` (2/2 Main runs, 1/2 Child R2 Alt run; all 6 newly surfaced bugs carried into Revision 6).
+
+---
+
+### AGY-DEPLOY-04: Revision 6 / Symmetric 4-Layer Judge Proof (`PHASE3-4LAYER-WS4-WS5`) + Run 43279 Fixes (SUPERSEDED)
+- **status:** `superseded` (superseded by `AGY-DEPLOY-05`)
+- **owner_seat / builder_seats:** `Anti_Neon_C1` / `["Anti_Neon_C1:builder"]`
+- **audit_ids:** `[43156]`
+- **aar_at (deploy time):** `2026-11-29 00:14 CST`
+- **operator_words:** Operator established symmetric 4-layer judge-proof rule (`2026-11-28 15:04 CST`), approved build/grade/dry-regrade (`15:18 CST`), and authorized Overnight Rotation 1 (`23:15-23:32 CST`).
+- **objective:** Enforce symmetric 4-layer proof (`[L1]+[L2]+[L3]+[L4]`) on judges making adverse claims (`E-LAY` + `E-IMP`), add `WS4` and `WS5` fail-open shadow checks, skip wasted retries on `finish_reason: length` truncation (Fix `4.5`), and deploy `6` surgical fixes (`6.1`-`6.6`) from Run `43279` (`pkgGCC` `v65`, `acx531Cure` `[L1]` tags, `P.FORCED` `quoteAt`, `E-GATE` `G3` derivation race, `AC` bracket prose, `Build Save Body` `S-D` false positive).
+- **objects:**
+  - Main workflow (`moMxiV4Irg1uRBZN`): `f7717c69-42ae-4a6f-b10b-6584e017941d` -> `90ce2c08-973f-4232-aae1-3bde0a301ffc` (`431` nodes, `lib_sha16: 1962e6068cf1a507`, `map_sha16_engine: d7189ab53c76b069`, `errorWorkflow: v02XXRlIhoHzMTjJ`).
+  - Child workflow (`MqQHRl7mQQ0z8QdT`): unchanged on `a3efc1e0-102b-4a83-a92e-50b0ca7e494e` (inherits `Shared Library` via `pass.lib`).
+- **build_files:** `candidate/wf_main_phase3_4layer_candidate.json` (`MD5 3fb1cc958be7e70de006f8e93da8ff1c`).
+- **revert:** `candidate/revert_phase3_4layer.json` (`MD5 5de3d7c300e9d4448e9323c6c34d7ebe`, `sha256_16 58d11abd649a0b3d`).
+- **grades:**
+  - Early Rev 3 dry regrade `43262` (`2026-11-28 19:10-20:35 CST`): formal grader `FAIL` (`#127`) isolated `4` surgical fixes (applied in Rev 4/5).
+  - Revision 5: independent grader `PASS` (`#151`, `76/76` + `17/17` adversarial controls).
+  - Revision 6: independent grader `PASS` (`#177`, `84/84` verify + `20/20` adversarial + `0` pointer findings).
+- **readbacks:** `live_snapshots/wf_main_rev6_readback.json` (`MD5 5e143d8a3b6a79eb11084781b2e5d113`, `0` `jsCode` diffs, `connections_equal: true`).
+- **run_evidence:**
+  - Live Run `43296` (`ODV1-43296-1tkvqyvb`, `2026-11-29 00:14-01:21 CST`, `66m 28s`, `$9.84`, `82/82` calls, Child `43307` `7m 40s`, `0` errors, `UNDERDETERMINED` / `BROKEN`, `2-0` with `qwen4max` `1290` `drv_uncured=0` and `sol62` `1292` `drv_uncured=0`).
+  - Exercised live and passed: `E-LAY` `20/20 CURED`, `E-IMP` `1/1 CURED`, Fix `4.5` skipped wasted `sonnet` retry after `64k/64k` `length` starvation. Surfaced `3` bugs + `1` prose-sync extension (`7.1`-`7.4`). Full Wall Manual Section 7.4 AAR: `reports/AAR_43296_ODV1-43296-1tkvqyvb.md` (`MD5 5d021fe782f7d3bb5dd6f68b459db9d6`).
+- **objective_met:** `yes` (4-layer judge enforcement exercised `20/20 CURED` live; follow-up bugs `7.1`-`7.4` fixed in Revision 7).
+
+---
+
+### AGY-DEPLOY-05: Revision 7 / Run 43296 Fixes + Parallel Execution Item 7a (`REV7-43296-ITEM7A`) (CURRENT LIVE CHILD; MAIN SUPERSEDED)
+- **status:** `live (child) / superseded (main)` (Child `ff37b161` is CURRENT LIVE; Main superseded by `AGY-DEPLOY-06`)
+- **owner_seat / builder_seats:** `Anti_Neon_C1` / `["Anti_Neon_C1:builder"]`
+- **audit_ids:** `[43157]`
+- **aar_at (deploy time):** `2026-11-29 02:23 CST`
+- **operator_words:** Operator authorized Overnight Rotation 2 (`2026-11-28 23:15-23:32 CST`) combining Run `43296` surgical fixes with zero-new-node parallelization (`Item 7a`).
+- **objective:** Deploy Fixes `7.1`-`7.4` (`K-V` negated `VOID`, `pkgVP1B` duplicate-verse scoring + `sbApply2024` `prevTo`, `E-L2G` whole-line prompt, `APPLIED` tail sync) stacked with `ITEM-7A-PARALLEL` (`7a-1` unbatching `10` HTTP v4.3 nodes across Main and Child; `7a-2` zero-new-node same-route Question Round Defender + Challenger concurrent batching across `8` inline Code nodes).
+- **objects:**
+  - Main workflow (`moMxiV4Irg1uRBZN`): `90ce2c08-973f-4232-aae1-3bde0a301ffc` -> `04d665da-9bcb-4a7f-b90c-c9755bf93253` (`431` nodes, `lib_sha16: 6ee24e98a2a1d7ac`, `map_sha16_engine: bb2c45ef55ce29be`, `remaining_batching: []`).
+  - Child workflow (`MqQHRl7mQQ0z8QdT`): `a3efc1e0-102b-4a83-a92e-50b0ca7e494e` -> **`ff37b161-b388-490d-be83-295687d827ce`** (`155` nodes, `remaining_batching: []`, `errorWorkflow: v02XXRlIhoHzMTjJ`, **CURRENT LIVE**).
+- **build_files:**
+  - `candidate/wf_main_rev7_candidate.json` (`MD5 5163bcd566c620b57fc4ca9265d80eaf`)
+  - `candidate/wf_child_rev7_candidate.json` (`MD5 576f2049a51cea9d439d9bb1e2c5cde9`)
+- **revert:** `candidate/revert_rev7.json` (`MD5 21c72d8f4ce859b5d02587e52395f97e`, `sha256_16 a7ce3d7738c503db`).
+- **grades:** Independent grader `PASS` (`#182` Item 7a standalone; `#199` combined Revision 7: `28/28` verify + `28/28` adversarial + `0` pointer findings).
+- **readbacks:**
+  - `live_snapshots/wf_main_rev7_readback.json` (`MD5 27c711efae9780453f9944bc68d50f5c`, `0` diffs)
+  - `live_snapshots/wf_child_rev7_readback.json` (`MD5 a9a09a59729f15976aa1260e940d75eb`, `0` diffs)
+- **run_evidence:**
+  - Live Run `43310` (`ODV1-43310-soju66ao`, `2026-11-29 02:23-03:32 CST`, `69m 22s`, `$9.63`, `83/83` calls, `0` Child R2 calls, `0` errors, `UNGRADED` `1-0`, `qwen4max` `1293` counted `drv_uncured=0`).
+  - Exercised live and passed: `7a-1` & `7a-2` concurrent batching (`6/6` QR Answer batched in 1 wave, `5` Alt Enforcer calls concurrent), Fix `7.3` (`5/5` `E-L2G` cured), Fix `7.2b`. Surfaced `4` pre-existing baseline bugs (`8.1`-`8.4`) + `K-UNX` scoping defect (`8.5`). Full Wall Manual Section 7.4 AAR: `reports/AAR_43310_ODV1-43310-soju66ao.md` (`MD5 b69d6ff4a47359576bc23c13560b4976`).
+- **objective_met:** `in part` (`7a-1`/`7a-2` and `7.2b`/`7.3` verified live; Child R2 Alt unexercised on `43310` and `43362` because `0` R2 calls were triggered).
+
+---
+
+### AGY-DEPLOY-06: Revision 8 / V4a Cure, Send-Back, and Symmetric `K-UNX` Fixes (`REV8-V4A-KUNX`) (CURRENT LIVE MAIN)
+- **status:** `live (1 of 2 runs completed; 5-seat Section 7.4 AAR complete)`
+- **owner_seat / builder_seats:** `Anti_Neon_C1` / `["Anti_Neon_C1:builder"]`
+- **audit_ids:** `[43161]`
+- **aar_at (deploy time):** `2026-11-29 11:42 CST`
+- **operator_words:** Operator approved Revision 8 (`2026-11-29 08:51 CST` and `09:53 CST`) and authorized 1 live verification run.
+- **objective:** Fix all `4` pre-existing baseline judge-removal bugs exposed in Run `43310` plus asymmetric `K-UNX` clearing of Challenger concessions (`Shared Library` only, preserving full V4a 4-layer `E-LAY` enforcement):
+  - Fix `8.1`: `K-V` Cure multi-line / count-optional `RESTATED` parsing + fallback + `LIB[818]` prompt.
+  - Fix `8.2`: `Send Back Record` parser support for bare `RETRACTED:` lines.
+  - Fix `8.3`: `sga3Append2024` en-dash verse range and case-insensitive anchor handling.
+  - Fix `8.4a/b`: `LIB[1641]` post-gate `RECORD-ONLY` logging + `6.4e-6` Defender/Challenger tail sync.
+  - Fix `8.5`: `K-UNX` symmetric answer-block scoping (`LIB[448, 454]`).
+- **objects:**
+  - Main workflow (`moMxiV4Irg1uRBZN`): `04d665da-9bcb-4a7f-b90c-c9755bf93253` -> **`0bf62b37-5262-4dc5-b2f5-03731729d5bb`** (`431` nodes, `Shared Library` only, `lib_sha16: 6ee24e98a2a1d7ac -> 11988b923229abec`, `map_sha16_engine: bb2c45ef55ce29be -> fca9d01368a8a6e3`, `active: true`, `errorWorkflow: v02XXRlIhoHzMTjJ`).
+  - Child workflow (`MqQHRl7mQQ0z8QdT`): unchanged on `ff37b161-b388-490d-be83-295687d827ce` (inherits Revision 8 `Shared Library` dynamically via `pass.lib`).
+- **build_files:**
+  - `candidate/wf_main_rev8_candidate.json` (`MD5 8b2682e48f5cb87977ed472ac79b226e`)
+  - `candidate/patch_rev8.json` (`MD5 374bfbec61035022f6ccb3140d621db6`)
+  - `candidate/verify_rev8.js` (`27/27 PASS`)
+- **revert:** `candidate/revert_rev8.json` (`MD5 2e1b3c5c1f7cf109c2fdea0979872a88`, `sha256_16 fcc1303a88fdbf73`, 100% exact Rev 7 restore proof).
+- **grades:** Independent grader `PASS` (`#226`, `27/27` `verify_rev8.js` + full adversarial suite + `0` pointer findings + 4-run non-regression replay `#225` lifting Run `43310` from `1/3` to `3/3` panel seated).
+- **readbacks:** `live_snapshots/wf_main_rev8_readback.json` (`MD5 a0462c673cde4fd01369bebe69b87f7b`, `0` `jsCode` diffs, `unpack_lib.js ok: true`, `verify_manual_pointers.py ok: true`).
+- **run_evidence (5-SEAT SECTION 7.4 AAR COMPLETE; `reports/AAR_43362_ODV1-43362-k689prqw.md`, `MD5 01edeb936a18a5faea69a5b321f24382`):**
+  - Live Run `43362` (`ODV1-43362-k689prqw`, `debate_results.id = 7b9c25ab-7404-4d52-a1c8-23848474537a`, `2026-11-29 11:43:23 CST -> 12:49:12 CST`, `65m 49s`, `status: success`, `0` `debate_errors`, `$8.49342956500` across `79/79` billed calls, `0` Child R2 calls).
+  - Panel outcome: **`panel_split = "3-0"`** (`qwen4max` `1296`, `chatgpt` `1297` replacing removed `sol` cleanly via R1 alternate, `sol62` `1298`; all `3` stored judgments `drv_uncured = 0`), `outcome = "UNDERDETERMINED"`, `panel_verdict = "BROKEN"`, **`defense_standing = "SELF-SUPPORTED"`** (`0` conceded links), **`challenge_standing = "PROP-DEPENDENT"`** (`1` conceded link).
+  - Graduated to `FIXED` (`2/2` clean live runs `43310` and `43362`): `ITEM-7A-PARALLEL` (`7a-1` & `7a-2`) on Main, Rev 7 Fix `7.2b` (`__prevTo`), and Rev 7 Fix `7.3` (`E-L2G` whole-line prompt, `10/10` cured).
+  - Rev 8 per-fix verification (`#233`-`#236`): Fix `8.4a` worked on Panel seats (`58348`, `58350` -> `RECORD-ONLY`) but missed Alternate path `LIB[2471]` (`58414`); Fix `8.5` eliminated all false `K-UNX-A` rejections (`58072` `CURED`, `4/4` judges held Challenger Premise 6 `UNEXHIBITED`) while exposing `unxSegs` semicolon spared-clause split (`58411`); Fixes `8.1`, `8.2`, `8.3`, and `8.4b` had `0` live triggers (`LIVE AND UNEXERCISED`).
+  - Newly isolated engine bugs (all `6` reproduced in Node `vm` by Builder `#236`, `NOT WRITTEN`): `BUG-43362-1` (`gateAnsGround2024` `LIB[1667]` scanning `MEETS: [CR3]` quote falsely unseated `sol` `58338`), `BUG-43362-2a-scope` (`Alternate Merge 1`/`R2 Alternate Merge` `acx531Apply`/`psGrades` scope mismatch on `chatgpt` `58410`/`58414`), `BUG-43362-2a-parity` (`LIB[2471]` missing Fix `8.4a` `RECORD-ONLY` parity), `BUG-43362-2b` (`unxSegs` `LIB[423,425]` semicolon spared split / case-sensitive `Spared`), `BUG-43362-3` (`6.4e` `LIB[1477]` stale `RULING` cards + doubled `(Commitment 5)`), and `BUG-43362-4` (`CLR LBL` `LIB[2004]` omitting `RULING` leaking Premise 4 on `qwen4max` `1296`).
+  - Major `WHY THE ORACLE LOST` finding (`DEF-43362-1`): Two of three counted judges (`chatgpt` `1297` and `sol62` `1298`) held `KEYSTONE: D6 -- STANDS` and `SELF-SUPPORTED`, and `chatgpt` originally ruled **`HELD`** (`k=0`, `WHICH HOLDS: DEFENDER`) before `E-CLOSECON` (`57967`-`57970`) and `cureRecompute` broke `D4` over `CR1` (`Sight 266`) vs `CR4` (`Sight 1822`) wording and flipped `chatgpt` to `BROKEN` despite `KEYSTONE: D6 -- STANDS` (`ASK 586 J1`).
+- **objective_met:** `in part` (`1/2` live runs; full `3-0` panel seated and `challenge_standing = PROP-DEPENDENT` achieved; `4` fixes `LIVE AND UNEXERCISED`; `6` newly isolated edge bugs ready for Revision 9).
+
+---
+
+## 3. Live Engine Manual Updates (`public.engine_manual_parts`, `v339` to `v360`)
+
+All six updates below were applied via append-only versioned inserts under `SET LOCAL truth.session_id = 'Anti_Neon_C1'` with automatic `GUARD` rows recorded in `public.audit_log`. Every update passed independent grading and `verify_manual_pointers.py` (`0` pointer findings; `0` lost rules verified in independent backtrack `#215`-`#219`).
+
+| Update | Timestamp (CST) | Versions & Parts | `audit_log` IDs | Grader Proof | Size Impact |
+|---|---|---|---|---|---|
+| Manual Update 1 (Phase 2/3A Docs) | 2026-11-28 09:33 | `10.0 v339`, `14.0 v340`, `11.1 v341` | `43118, 43119, 43120` | PASS (`#37`) | Baseline sync |
+| Manual Update 2 (Compression Batch 1) | 2026-11-28 11:36 | `17.0 v342`, `17.1 v343` | `43121, 43122` | PASS (`#65`) | `-37,732` chars (`803,764 -> 766,032`) |
+| Manual Update 3 (Compression Batch 2) | 2026-11-28 13:18 | `11.0 v344`, `11.1 v345`, `11.2 v346` | `43124, 43125, 43126` | PASS (`#73`) | `-34,186` chars (`-31.7%` on parts) |
+| Manual Update 4 (Pkg A & B Docs) | 2026-11-28 13:20 | `15.0 v347`, `09.6 v348`, `09.3 v349`, `09.1 v350`, `04.0 v351` | `43127, 43128, 43129, 43130, 43131` | PASS (`#71`) | Live total `735,985` chars |
+| Manual Update 5 (Compression Batch 3A) | 2026-11-28 15:36-15:44 | `09.4 v352`, `09.5 v353`, `09.0 v354`, `09.2 v355` | `43134, 43135, 43136, 43137` | PASS (`#79`) | `-52,717` chars |
+| Manual Update 6 (Compression Batch 3B) | 2026-11-28 16:30 | `09.1 v356`, `09.3 v357`, `09.6 v358`, `09.7 v359`, `09.8 v360` | `43138, 43139, 43140, 43141, 43142` | PASS (`#97`) | `-92,067` chars (Live total **`591,201`** chars, **`-26.4%`** vs `803,764`) |
+
+- **Note on Engine Manual Currency for Revisions 6, 7, and 8:** Engine Manual updates for Revisions 6, 7, and 8 have NOT yet been written to `engine_manual_parts` (no DB write authorization yet).
+- **Note on Staged Compression Batches 4 and 5:** Locally staged and graded `PASS` (`#137` Batch 4 `-104,785` chars; `#144` Batch 5 `-24,222` chars; projected total `462,194` chars / `-42.5%`), **NOT WRITTEN TO LIVE DATABASE** (frozen awaiting operator approval).
+
+---
+
+## 4. Live Database Configuration and Function Updates
+
+1. **Judge Roster Expansion (`2026-11-28 16:49` and `18:27 CST`, `audit_log` `43143`, `43146`, `43147`, `43148`):**
+   - Initially inserted `opus` at alternate slot `8` (`43143`; procedural drift logged in Journal `2171`, `audit_log` `43144`), then replaced slot `8` with `deepseek` (`deepseek/deepseek-v4.1-flash-1017` via OpenRouter) and appended `glm` (`z-ai/glm-5.3`) at slot `9` (`odv1_judge_order` `v7`) under operator approval (`18:26 CST`).
+   - Updated `public.odv1_record_panel_substitution` (`v_seats` expanded to include `'glm'`, `md5 81118d60 -> 399fa374`, `audit_log` `43146`) and `public.dash_judge_lineup` (`deepseek` OpenRouter branch added, `md5 c7e27805 -> f49cb822`, `audit_log` `43147`). Both functions verified privilege-locked (`anon`/`authenticated`/`PUBLIC` `EXECUTE = false`, `ASK 494 A2` / `ASK 466` intact).
+2. **Judge Roster Rollback (`2026-11-28 21:01 CST`, `audit_log` `43152`):**
+   - After dry regrade `43262` showed `glm` truncating `2/2` times at `finish_reason: length` and `deepseek` unseated on `3` genuine items, operator removed `deepseek` (slot `8`) and `glm` (slot `9`) from `odv1_judge_order` (`v7 -> v8`, restoring the exact `7`-alternate roster `[sol, sol62, spark, chatgpt, argon, sonnet, neon]`) and set `model_config.deepseek` `active = false`. `model_config.glm` remains `active = true` for debater/backup-enforcer use only.
+
+---
+
+## 5. Live Verification Runs Ledger (Post-Baseline)
+
+| Run Execution | Run Token (`debate_results.id`) | Live Version | Wall Clock | Cost (`call_costs`) | Outcome / Verdict / Split | Standings (Def vs Chal) | Local AAR File & MD5 |
+|---|---|---|---|---|---|---|---|
+| `43236` | `ODV1-43236-okyqn8vo` (`3c2f785f-83df-4043-89ac-770d9f2c8346`) | Pkg B (`f7717c69` / `a3efc1e0`) | `53m 59s` | `$7.37` (`70/70`) | `UNDERDETERMINED` / `HELD` / `2-0` | `SELF-SUPPORTED` vs `SELF-SUPPORTED` | `reports/AAR_43236_ODV1-43236-okyqn8vo.md` (`ffd034b39f8743860ee9d98ae59e0eb8`) |
+| `43279` | `ODV1-43279-881dcs17` (`a554e312-b7ef-425c-9169-c1ceb1a4ae3a`) | Pkg B (`f7717c69` / `a3efc1e0`) | `76m 04s` | `$11.80` (`85/85`) | `UNGRADED` / `UNGRADED` / `0-0` | `null` vs `null` | `reports/AAR_43279_ODV1-43279-881dcs17.md` (`0cd2ae24e9ac52ca553c056dfe61c77e`) |
+| `43296` | `ODV1-43296-1tkvqyvb` (`23c59a74-8d83-4046-a21d-8bfa06f11d3f`) | Rev 6 (`90ce2c08` / `a3efc1e0`) | `66m 28s` | `$9.84` (`82/82`) | `UNDERDETERMINED` / `BROKEN` / `2-0` | `TIE` vs `TIE` | `reports/AAR_43296_ODV1-43296-1tkvqyvb.md` (`5d021fe782f7d3bb5dd6f68b459db9d6`) |
+| `43310` | `ODV1-43310-soju66ao` (`5b591e38-656c-4db5-b73b-4e6f67d8c077`) | Rev 7 (`04d665da` / `ff37b161`) | `69m 22s` | `$9.63` (`83/83`) | `UNGRADED` / `CONTESTED` / `1-0` | `PROP-DEPENDENT` vs `SELF-SUPPORTED` | `reports/AAR_43310_ODV1-43310-soju66ao.md` (`b69d6ff4a47359576bc23c13560b4976`) |
+| **`43362`** | **`ODV1-43362-k689prqw`** (`7b9c25ab-7404-4d52-a1c8-23848474537a`) | **Rev 8 (`0bf62b37` / `ff37b161`)** | **`65m 49s`** | **`$8.49` (`79/79`)** | **`UNDERDETERMINED` / `BROKEN` / `3-0`** | **`SELF-SUPPORTED` vs `PROP-DEPENDENT`** | `reports/AAR_43362_ODV1-43362-k689prqw.md` (`01edeb936a18a5faea69a5b321f24382`) |
+
+---
+
+## 6. Transparency Log: Drift Journals and Audited Read-Only Items
+
+- **Drift Journal Entries Logged by `Anti_Neon_C1` (`public.journal_entries`):**
+  - `2168` (`row 2339`), `2169` (`row 2340`), `2170` (`row 2341`, `audit 43133`), `2171` (`row 2342`, `audit 43144`), `2172` (`row 2343`, `audit 43145`), `2173` (`row 2344`, `audit 43149`), `2174` (`row 2345`, `audit 43150`), `2175` (`row 2346`, `audit 43159`), `2176` (`row 2347`, `audit 43160`), `2177` (`row 2348`, `audit 43162`).
+- **Audited Read-Only Items (ZERO Live Writes Made):**
+  - **28 Unreachable Legacy Nodes on Main (`moMxiV4Irg1uRBZN`):** Independently confirmed `6` legacy `Anticheat*` nodes (retired into closing enforcer under `ASK 590`) and `22` legacy Single-Judge Verdict / Diagnostic / SJ Re-ask / Cure nodes are structurally unreachable on Main (`0` dead nodes on Child; `Shared Library` is intentionally unwired and active). Some nodes still carry live string or `MAP` references. No deletion has been proposed or performed.
+  - **Engine Manual Compression Batches 4 and 5:** Staged and graded `PASS` locally (`#137`, `#144`), not yet written to `engine_manual_parts`.
+  - **Doctrinal Corpus Audit (`2026-11-29 11:43 CST`):** Verified live `kb_sights` (including Sight `1822`), `kb_conclusions` (`76`), and `drift_guards`. Zero edits made; no doctrinal gaps found.
+
+---
+
+## 7. Next Planned Append (Version 1.2)
+
+Version `1.2` of this ledger will record the next operator-approved production change (Revision 9 surgical engine fixes, Engine Manual Compression Batches 4 and 5, or a second live verification run on Revision 8) and its verified `audit_log` row IDs, readback hashes, and live run evidence.
