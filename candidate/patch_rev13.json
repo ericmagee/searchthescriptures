@@ -1,0 +1,1191 @@
+{
+  "package": "REV13-COST-DIRECT",
+  "note": "Direct 6-provider routing, DeepSeek Synthesis, Option 1 trims (flag-gated), Prompt caching repairs, and Token accounting",
+  "expect_base_versionId": "3434f88a-1934-4806-9779-0329d644c450",
+  "ops": [
+    {
+      "id": "lib-cure-fams-7",
+      "target": "lib",
+      "lib_index": 796,
+      "find": "const CURE_FAMS=['deepseek','openai','gemini','grok','mimo','openrouter'];",
+      "replace": "const CURE_FAMS=['deepseek','openai','gemini','grok','mimo','openrouter','__skip__','anthropic'];",
+      "count": 1
+    },
+    {
+      "id": "lib-enf-silent-trial-skip",
+      "target": "lib",
+      "lib_index": 517,
+      "find": "const enfSilent=x=>!!(x&&x.silent===true&&x.rule!=='K-ML'&&x.rule!=='K-SU'&&x.rule!=='K-RUD'&&x.rule!=='K-GLS');",
+      "replace": "const enfSilent=x=>!!(x&&x.silent===true&&x.trial_skipped!==true&&x.rule!=='K-ML'&&x.rule!=='K-SU'&&x.rule!=='K-RUD'&&x.rule!=='K-GLS');",
+      "count": 1
+    },
+    {
+      "id": "lib-enf-trial-why-skip",
+      "target": "lib",
+      "lib_index": 519,
+      "find": "const enfTrialWhy=(x,why)=>enfLive(x)?why:(enfSilent(x)?'TRIAL rule, NO WRITTEN RESPONSE: counts in drv_uncured like a LIVE item (silence count)':'TRIAL rule (recorded and answered; it removes no seat)')+(why?': '+why:'');",
+      "replace": "const enfTrialWhy=(x,why)=>enfLive(x)?why:(x&&x.trial_skipped?'TRIAL rule (skipped LLM cure under cure_trial_resend=false; it removes no seat)':enfSilent(x)?'TRIAL rule, NO WRITTEN RESPONSE: counts in drv_uncured like a LIVE item (silence count)':'TRIAL rule (recorded and answered; it removes no seat)')+(why?': '+why:'');",
+      "count": 1
+    },
+    {
+      "id": "lib-cure-verdicts-trial-skip",
+      "target": "lib",
+      "lib_index": 1055,
+      "find": "if(!reply||!reply.ok)return res('UNCURED','cure call failed: '+(reply?reply.why:'no reply'),null);",
+      "replace": "if(!reply||!reply.ok){const __ts=((reply&&reply.trial_only_skip)||(x&&x.trial_skipped)||(!reply&&!enfLive(x)));const z=res('UNCURED',__ts?'skipped LLM cure under cure_trial_resend=false (0 enforced K- defects)':'cure call failed: '+(reply?reply.why:'no reply'),null);if(__ts)z.trial_skipped=true;return z;}",
+      "count": 1
+    },
+    {
+      "id": "lib-panel-cure-skip-trial-only",
+      "target": "lib",
+      "lib_index": 3333,
+      "find": "if(!s||!items.length)return [{json:{cure:{who:'panel',idx:i,seat:s?s.seat:null,skip:'no violation in this seat',items:[]}}}];",
+      "replace": "const __ctTrial=(($('Init Seats').first().json||{}).cure_trial_resend===true);const __hasEnf=items.some(x=>enfLive(x)||enfSilent(x));if(!s||!items.length)return [{json:{cure:{who:'panel',idx:i,seat:s?s.seat:null,skip:'no violation in this seat',items:[]}}}];if(!__ctTrial&&!__hasEnf){items.forEach(x=>{if(x&&typeof x==='object')x.trial_skipped=true;});return [{json:{cure:{who:'panel',idx:i,seat:s.seat,skip:'trial-only items (0 enforced K- defects; cure_trial_resend=false)',trial_only_skip:true,items}}}];}",
+      "count": 1
+    },
+    {
+      "id": "lib-cure-body-append",
+      "target": "lib",
+      "lib_index": 3321,
+      "find": "b.messages=(b.messages||[]).concat([{role:'assistant',content:answer},{role:'user',content:ask}]);",
+      "replace": "b.messages=(b.messages||[]).concat([{role:'assistant',content:answer},{role:'user',content:ask}]);if(b.system&&typeof b.system==='string')b.system=[{type:'text',text:b.system,cache_control:{type:'ephemeral',ttl:'1h'}}];",
+      "count": 1
+    },
+    {
+      "id": "lib-alt-cure-fam",
+      "target": "lib",
+      "lib_index": 3344,
+      "find": "out.push({json:{cure:{who:'alternate',k,idx:a.idx,seat:a.seat,fam:'openrouter',model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody('openrouter',a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});",
+      "replace": "const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;out.push({json:{cure:{who:'alternate',k,idx:a.idx,seat:a.seat,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});",
+      "count": 1
+    },
+    {
+      "id": "lib-cure-norm-trial-skip-1",
+      "target": "lib",
+      "lib_index": 2000,
+      "find": "const __fd=!!(it.json&&it.json.fum_done);const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,why:it.json.cure.skip}:cureText(it.json);",
+      "replace": "const __fd=!!(it.json&&it.json.fum_done);const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,trial_only_skip:__ts,why:it.json.cure.skip}:cureText(it.json);",
+      "count": 1
+    },
+    {
+      "id": "lib-cure-norm-trial-skip-2",
+      "target": "lib",
+      "lib_index": 2002,
+      "find": "const __fd=!!(it.json&&it.json.fum_done);const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,why:it.json.cure.skip}:cureText(it.json);",
+      "replace": "const __fd=!!(it.json&&it.json.fum_done);const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,trial_only_skip:__ts,why:it.json.cure.skip}:cureText(it.json);",
+      "count": 1
+    },
+    {
+      "id": "lib-sb-allow-all-fams",
+      "target": "lib",
+      "lib_index": 2927,
+      "find": "if(j.fam!=='openrouter'){list.forEach(x=>not_sent.push({seat,rule:x.rule,item:x.item,why:'call family '+j.fam+' has no send-back route'}));continue;}",
+      "replace": "if(!j||!j.body){list.forEach(x=>not_sent.push({seat,rule:x.rule,item:x.item,why:'call family '+(j&&j.fam)+' has no request body for send-back'}));continue;}",
+      "count": 1
+    },
+    {
+      "id": "lib-sb-gemini-body",
+      "target": "lib",
+      "lib_index": 2958,
+      "find": "const body={...j.body,messages:[...j.body.messages,{role:'assistant',content:asst},{role:'user',content:msg+__agrTail(j.body.messages)}]};",
+      "replace": "const body=Array.isArray(j.body.contents)?{...j.body,contents:[...j.body.contents,{role:'model',parts:[{text:asst}]},{role:'user',parts:[{text:msg+__agrTail(j.body.contents)}]}]}:{...j.body,messages:[...(j.body.messages||[]),{role:'assistant',content:asst},{role:'user',content:msg+__agrTail(j.body.messages)}]};",
+      "count": 1
+    },
+    {
+      "id": "lib-sb-pass-fam",
+      "target": "lib",
+      "lib_index": 2959,
+      "find": "out.push({json:{sb_skip:false,seat,api_model:j.api_model,run_token:PB.run_token||null,",
+      "replace": "out.push({json:{sb_skip:false,seat,fam:j.fam||'openrouter',api_model:j.api_model,run_token:PB.run_token||null,",
+      "count": 1
+    },
+    {
+      "id": "lib-gate-gemini-body",
+      "target": "lib",
+      "lib_index": 2401,
+      "find": "const __b0=__sbOk?sb.body:j.body;const __a0=__sbOk?sbTxt:cureJText(p.verdict_raw,true);const body={...__b0,messages:[...__b0.messages,{role:'assistant',content:__a0},{role:'user',content:msg+__agrTail(__b0.messages)}]};",
+      "replace": "const __b0=__sbOk?sb.body:j.body;const __a0=__sbOk?sbTxt:cureJText(p.verdict_raw,true);const body=Array.isArray(__b0.contents)?{...__b0,contents:[...__b0.contents,{role:'model',parts:[{text:__a0}]},{role:'user',parts:[{text:msg+__agrTail(__b0.contents)}]}]}:{...__b0,messages:[...(__b0.messages||[]),{role:'assistant',content:__a0},{role:'user',content:msg+__agrTail(__b0.messages)}]};",
+      "count": 1
+    },
+    {
+      "id": "lib-gate-pass-fam",
+      "target": "lib",
+      "lib_index": 2402,
+      "find": "out.push({json:{gate_skip:false,seat,idx:i,api_model:(sb&&sb.api_model)||(j&&j.api_model)||(j&&j.body&&j.body.model)||null,",
+      "replace": "out.push({json:{gate_skip:false,seat,idx:i,fam:(sb&&sb.fam)||(j&&j.fam)||'openrouter',api_model:(sb&&sb.api_model)||(j&&j.api_model)||(j&&j.body&&j.body.model)||null,",
+      "count": 1
+    },
+    {
+      "id": "lib-late-gate-gemini",
+      "target": "lib",
+      "lib_index": 3489,
+      "find": "const body={...g.body,messages:[...g.body.messages,{role:'assistant',content:txt},{role:'user',content:msg}]};",
+      "replace": "const body=Array.isArray(g.body.contents)?{...g.body,contents:[...g.body.contents,{role:'model',parts:[{text:txt}]},{role:'user',parts:[{text:msg}]}]}:{...g.body,messages:[...(g.body.messages||[]),{role:'assistant',content:txt},{role:'user',content:msg}]};",
+      "count": 1
+    },
+    {
+      "id": "lib-late-gate-fam",
+      "target": "lib",
+      "lib_index": 3490,
+      "find": "out.push({json:{lgs_send:true,seat:g.seat,ci,idx:g.idx,api_model:g.api_model||null,",
+      "replace": "out.push({json:{lgs_send:true,seat:g.seat,ci,idx:g.idx,fam:g.fam||'openrouter',api_model:g.api_model||null,",
+      "count": 1
+    },
+    {
+      "id": "lib-alt-lazy-accept-read",
+      "target": "lib",
+      "lib_index": 3284,
+      "find": "const __PALT=$('Init Seats').first().json.posture===true?$('Accept Final').first().json.acc:null;",
+      "replace": "const __PALT=$('Init Seats').first().json.posture===true?((()=>{try{if($('Lazy Accept Early Alt Merge').isExecuted)return $('Lazy Accept Early Alt Merge').first().json.lazy_acc;}catch(e){}try{if($('Lazy Accept Reserve Merge').isExecuted)return $('Lazy Accept Reserve Merge').first().json.lazy_acc;}catch(e){}return $('Accept Final').first().json.acc;})()):null;",
+      "count": 1
+    },
+    {
+      "id": "lib-alt-build-fam-var",
+      "target": "lib",
+      "lib_index": 3302,
+      "find": "const msgs=[{role:'system',content:SYS}].concat(__AA?POSTURE.head(__AA,false):[],[{role:'user',content:user}]);",
+      "replace": "const __afam=a.fam||'openrouter';const msgs=[{role:'system',content:SYS}].concat(__AA?POSTURE.head(__AA,false):[],[{role:'user',content:user}]);",
+      "count": 1
+    },
+    {
+      "id": "lib-alt-build-direct-body",
+      "target": "lib",
+      "lib_index": 3303,
+      "find": "const body=/^openai\\//.test(a.api_model)?{model:a.api_model,max_tokens:a.max_tokens,messages:msgs}:a.seat==='glm'?{model:a.api_model,max_tokens:a.max_tokens,messages:msgs}:a.seat==='qwen'?{model:a.api_model,max_tokens:a.max_tokens,messages:msgs,response_format:{type:'json_object'}}:/^xiaomi\\//.test(a.api_model)?{model:a.api_model,max_tokens:a.max_tokens,messages:msgs}:{model:a.api_model,max_tokens:a.max_tokens,messages:msgs};",
+      "replace": "let body;if(__afam==='gemini'){body={systemInstruction:{parts:[{text:SYS}]},contents:(__AA?POSTURE.head(__AA,true):[]).concat([{role:'user',parts:[{text:user}]}]),generationConfig:{maxOutputTokens:a.max_tokens,temperature:0}};}else if(__afam==='anthropic'){body={model:a.api_model,max_tokens:a.max_tokens,system:[{type:'text',text:SYS,cache_control:{type:'ephemeral',ttl:'1h'}}],messages:(__AA?POSTURE.head(__AA,false):[]).concat([{role:'user',content:[{type:'text',text:user,cache_control:{type:'ephemeral',ttl:'1h'}}]}])};}else if(__afam==='openai'){body={model:a.api_model,max_completion_tokens:a.max_tokens,messages:msgs};}else if(__afam==='deepseek'){body={model:a.api_model,max_tokens:Math.max(a.max_tokens,65536),temperature:0,messages:msgs};}else if(__afam==='grok'){body={model:a.api_model,max_tokens:a.max_tokens,temperature:0,messages:msgs};}else if(__afam==='mimo'){body={model:a.api_model,max_tokens:Math.max(a.max_tokens,65536),messages:msgs};}else{body=a.seat==='qwen'?{model:a.api_model,max_tokens:a.max_tokens,messages:msgs,response_format:{type:'json_object'}}:{model:a.api_model,max_tokens:a.max_tokens,messages:msgs};}",
+      "count": 1
+    },
+    {
+      "id": "lib-alt-build-emit-fam",
+      "target": "lib",
+      "lib_index": 3304,
+      "find": "out.push({json:{alt:{...base,seat:QA?a.seat+'_q'+(i+1):a.seat,pool_seat:a.seat,api_model:a.api_model,max_tokens:a.max_tokens,body:__orc(body,'openrouter',a.api_model,$('Init Seats').first().json.run_token+':alternate:'+a.seat),...(__AA?{posture:{status:__AA.status,placed:!!__AA.placed,lines:__AA.lines||{}}}:{})}}});",
+      "replace": "out.push({json:{alt:{...base,seat:QA?a.seat+'_q'+(i+1):a.seat,pool_seat:a.seat,fam:__afam,api_model:a.api_model,max_tokens:a.max_tokens,body:__orc(body,__afam,a.api_model,$('Init Seats').first().json.run_token+':judge:'+a.seat),...(__AA?{posture:{status:__AA.status,placed:!!__AA.placed,lines:__AA.lines||{}}}:{})}}});",
+      "count": 1
+    },
+    {
+      "id": "lib-eone-flag-gate",
+      "target": "lib",
+      "lib_index": 3457,
+      "find": "/* ASK 530 (record-only TRIAL, ruling 428): one E-ONE row per E-COL item and seat */try{const __e1=[];",
+      "replace": "/* ASK 530 (record-only TRIAL, ruling 428): one E-ONE row per E-COL item and seat (gated by e_one_enabled in REV13) */try{if((($('Init Seats').first().json||{}).e_one_enabled)===true){const __e1=[];",
+      "count": 1
+    },
+    {
+      "id": "lib-eone-flag-gate-end",
+      "target": "lib",
+      "lib_index": 3457,
+      "find": "}catch(__e530){}rows.push(...CODE);",
+      "replace": "}}catch(__e530){}rows.push(...CODE);",
+      "count": 1
+    },
+    {
+      "id": "lib-reread-flag-gate",
+      "target": "lib",
+      "lib_index": 3910,
+      "find": "const skip=(why,nc)=>[{json:{rr_skip:true,rr_why:why,not_checked:nc||[]}}];",
+      "replace": "const skip=(why,nc)=>[{json:{rr_skip:true,rr_why:why,not_checked:nc||[]}}];try{let __is=null;try{__is=$('Init Seats').first().json;}catch(e){__is=($('Alternate Pass In').first().json.pass||{}).sa;}if(!__is||__is.reread_enabled!==true)return skip('E-REREAD gated off by reread_enabled=false (REV13 Option 1)',[]);}catch(e){}",
+      "count": 1
+    },
+    {
+      "id": "lib-panel-tokens-L-extend",
+      "target": "lib",
+      "lib_index": 3860,
+      "find": "\"R2 Alternate Cure Call openrouter\":()=>__A379('R2 Alternate Cure Call openrouter')};",
+      "replace": "\"R2 Alternate Cure Call openrouter\":()=>__A379('R2 Alternate Cure Call openrouter'),\"D1 Call direct\":()=>$('D1 Call direct'),\"C1 Call direct\":()=>$('C1 Call direct'),\"D2 Call direct\":()=>$('D2 Call direct'),\"C2 Call direct\":()=>$('C2 Call direct'),\"D3 Call direct\":()=>$('D3 Call direct'),\"C3 Call direct\":()=>$('C3 Call direct'),\"D4 Call direct\":()=>$('D4 Call direct'),\"C4 Call direct\":()=>$('C4 Call direct'),\"C1B Call direct\":()=>$('C1B Call direct'),\"D2B Call direct\":()=>$('D2B Call direct'),\"C2B Call direct\":()=>$('C2B Call direct'),\"D3B Call direct\":()=>$('D3B Call direct'),\"C3B Call direct\":()=>$('C3B Call direct'),\"D4B Call direct\":()=>$('D4B Call direct'),\"C4B Call direct\":()=>$('C4B Call direct'),\"C3G Call direct\":()=>$('C3G Call direct'),\"C4G Call direct\":()=>$('C4G Call direct'),\"Panel Reserve direct\":()=>$('Panel Reserve direct'),\"Synthesis Call direct\":()=>$('Synthesis Call direct'),\"Diagnostic Call direct\":()=>$('Diagnostic Call direct'),\"Verdict Call direct\":()=>$('Verdict Call direct'),\"QR Answer D direct\":()=>$('QR Answer D direct'),\"QR Answer C direct\":()=>$('QR Answer C direct'),\"QR Follow D direct\":()=>$('QR Follow D direct'),\"QR Follow C direct\":()=>$('QR Follow C direct'),\"Enforcer Batch Primer\":()=>$('Enforcer Batch Primer'),\"Enforcer Batch Rest Direct openai\":()=>$('Enforcer Batch Rest Direct openai'),\"Enforcer Batch Rest Call openrouter\":()=>$('Enforcer Batch Rest Call openrouter'),\"Close Batch Primer\":()=>$('Close Batch Primer'),\"Close Batch Rest Direct openai\":()=>$('Close Batch Rest Direct openai'),\"Close Batch Rest Call openrouter\":()=>$('Close Batch Rest Call openrouter'),\"Lazy Accept SJ Call\":()=>$('Lazy Accept SJ Call'),\"Lazy Accept SJ Return Call\":()=>$('Lazy Accept SJ Return Call'),\"Lazy Accept Reserve Call\":()=>$('Lazy Accept Reserve Call'),\"Lazy Accept Reserve Return Call\":()=>$('Lazy Accept Reserve Return Call'),\"Lazy Accept Early Alt Call\":()=>$('Lazy Accept Early Alt Call'),\"Lazy Accept Early Alt Return Call\":()=>$('Lazy Accept Early Alt Return Call'),\"Lazy Accept Alt Call\":()=>$('Lazy Accept Alt Call'),\"R2 Lazy Accept Alt Call\":()=>__A379('R2 Lazy Accept Alt Call')};",
+      "count": 1
+    },
+    {
+      "id": "lib-panel-tokens-NODES",
+      "target": "lib",
+      "lib_index": 3862,
+      "find": "const NODES=[\"Panel Judge 2 openrouter\", \"Panel Judge 3 openrouter\", \"Panel Judge 1 openrouter\", \"Panel Reserve openrouter\"];",
+      "replace": "const NODES=[\"Panel Judge 2 openrouter\", \"Panel Judge 3 openrouter\", \"Panel Judge 1 openrouter\", \"Panel Reserve openrouter\", \"Panel Reserve direct\"];",
+      "count": 1
+    },
+    {
+      "id": "lib-panel-tokens-add-anthropic-ds",
+      "target": "lib",
+      "lib_index": 3866,
+      "find": "else if(j.usage){const u=j.usage;add.i+=Number(u.prompt_tokens)||0;add.o+=Number(u.completion_tokens)||0;add.w+=Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0;add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens)||u.prompt_cache_hit_tokens)||0;seen.push(n);}}",
+      "replace": "else if(j.usage){const u=j.usage;if(u.input_tokens!==undefined){const xw=Number(u.cache_creation_input_tokens)||0,xr=Number(u.cache_read_input_tokens)||0;add.i+=(Number(u.input_tokens)||0)+xw+xr;add.o+=Number(u.output_tokens)||0;add.w+=xw;add.r+=xr;}else if(u.prompt_cache_hit_tokens!==undefined){add.i+=(Number(u.prompt_cache_miss_tokens)||0)+(Number(u.prompt_cache_hit_tokens)||0);add.o+=Number(u.completion_tokens)||0;add.r+=Number(u.prompt_cache_hit_tokens)||0;}else{add.i+=Number(u.prompt_tokens)||0;add.o+=Number(u.completion_tokens)||0;add.w+=Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0;add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens)||u.prompt_cache_hit_tokens)||0;}seen.push(n);}}",
+      "count": 1
+    },
+    {
+      "id": "lib-panel-tokens-cure-add-anthropic-ds",
+      "target": "lib",
+      "lib_index": 3869,
+      "find": "else if(j.usage){const u=j.usage;add.i+=Number(u.prompt_tokens)||0;add.o+=Number(u.completion_tokens)||0;add.w+=Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0;add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens)||u.prompt_cache_hit_tokens)||0;seen.push(n);}}}",
+      "replace": "else if(j.usage){const u=j.usage;if(u.input_tokens!==undefined){const xw=Number(u.cache_creation_input_tokens)||0,xr=Number(u.cache_read_input_tokens)||0;add.i+=(Number(u.input_tokens)||0)+xw+xr;add.o+=Number(u.output_tokens)||0;add.w+=xw;add.r+=xr;}else if(u.prompt_cache_hit_tokens!==undefined){add.i+=(Number(u.prompt_cache_miss_tokens)||0)+(Number(u.prompt_cache_hit_tokens)||0);add.o+=Number(u.completion_tokens)||0;add.r+=Number(u.prompt_cache_hit_tokens)||0;}else{add.i+=Number(u.prompt_tokens)||0;add.o+=Number(u.completion_tokens)||0;add.w+=Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0;add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens)||u.prompt_cache_hit_tokens)||0;}seen.push(n);}}}",
+      "count": 1
+    },
+    {
+      "id": "lib-panel-tokens-cure-anthropic",
+      "target": "lib",
+      "lib_index": 3867,
+      "find": "['deepseek','openai','gemini','grok','mimo','openrouter']",
+      "replace": "['deepseek','openai','gemini','grok','mimo','openrouter','anthropic']",
+      "count": 1
+    },
+    {
+      "id": "lib-panel-tokens-CL-extend",
+      "target": "lib",
+      "lib_index": 3870,
+      "find": "()=>__A379('R2 Alt Judge Enforcer Resend Call openrouter')];",
+      "replace": "()=>__A379('R2 Alt Judge Enforcer Resend Call openrouter'),()=>$('D1 Call direct'),()=>$('C1 Call direct'),()=>$('D2 Call direct'),()=>$('C2 Call direct'),()=>$('D3 Call direct'),()=>$('C3 Call direct'),()=>$('D4 Call direct'),()=>$('C4 Call direct'),()=>$('C1B Call direct'),()=>$('D2B Call direct'),()=>$('C2B Call direct'),()=>$('D3B Call direct'),()=>$('C3B Call direct'),()=>$('D4B Call direct'),()=>$('C4B Call direct'),()=>$('C3G Call direct'),()=>$('C4G Call direct'),()=>$('Panel Reserve direct'),()=>$('Synthesis Call direct'),()=>$('Diagnostic Call direct'),()=>$('Verdict Call direct'),()=>$('QR Answer D direct'),()=>$('QR Answer C direct'),()=>$('QR Follow D direct'),()=>$('QR Follow C direct'),()=>$('Enforcer Batch Primer'),()=>$('Enforcer Batch Rest Direct openai'),()=>$('Enforcer Batch Rest Call openrouter'),()=>$('Close Batch Primer'),()=>$('Close Batch Rest Direct openai'),()=>$('Close Batch Rest Call openrouter'),()=>$('Lazy Accept SJ Call'),()=>$('Lazy Accept SJ Return Call'),()=>$('Lazy Accept Reserve Call'),()=>$('Lazy Accept Reserve Return Call'),()=>$('Lazy Accept Early Alt Call'),()=>$('Lazy Accept Early Alt Return Call'),()=>$('Lazy Accept Alt Call'),()=>__A379('R2 Lazy Accept Alt Call')];",
+      "count": 1
+    },
+    {
+      "id": "lib-cu-gemini-clamp",
+      "target": "lib",
+      "lib_index": 3873,
+      "find": "if(g){e.f='gemini';e.cr=__N(g.cachedContentTokenCount);e.i=__N(g.promptTokenCount)-e.cr;e.o=__N(g.candidatesTokenCount)+__N(g.thoughtsTokenCount);}",
+      "replace": "if(g){e.f='gemini';e.cr=__N(g.cachedContentTokenCount);e.i=Math.max(0,__N(g.promptTokenCount)-e.cr);e.o=__N(g.candidatesTokenCount)+__N(g.thoughtsTokenCount);}",
+      "count": 1
+    },
+    {
+      "id": "lib-cu-early-alt-gemini",
+      "target": "lib",
+      "lib_index": 3880,
+      "find": "if(n==='Get Early Alternate'){j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage)return;}",
+      "replace": "if(n==='Get Early Alternate'){j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage&&!j.usageMetadata)return;}",
+      "count": 1
+    },
+    {
+      "id": "accept-build-rev13",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Accept Build",
+      "find": "const body=/^x-ai\\/|^google\\//.test(x.api_model)?{model:x.api_model,max_tokens:mt,temperature:0,messages:m}:/^xiaomi\\//.test(x.api_model)?{model:x.api_model,max_tokens:Math.max(mt,65536),messages:m}:{model:x.api_model,max_tokens:mt,messages:m};\n out.push({json:{acc:{seat:s,role:'judge',api_model:x.api_model,fam:'openrouter',body:__orc(body,x.api_model,$execution.id+':accept:'+s)},ds}});}\nif(!out.length)throw new Error('FAIL-CLOSED: Accept Build: no openrouter judge seat to ask.'+RT);\nout.forEach(o=>{o.json.ds=ds;});\nreturn out;",
+      "replace": "const __p=String(x.provider||'').trim().toLowerCase();\n const fam=__p==='google'?'gemini':(__p==='xai'||__p==='x-ai')?'grok':__p==='xiaomi'?'mimo':(__p==='openai'||__p==='anthropic'||__p==='deepseek')?__p:'openrouter';\n const body=/^x-ai\\/|^google\\//.test(x.api_model)?{model:x.api_model,max_tokens:mt,temperature:0,messages:m}:/^xiaomi\\//.test(x.api_model)?{model:x.api_model,max_tokens:Math.max(mt,65536),messages:m}:{model:x.api_model,max_tokens:mt,messages:m};\n out.push({json:{acc:{seat:s,role:'judge',api_model:x.api_model,fam,body:__orc(body,x.api_model,$execution.id+':accept:'+s)},ds}});}\nif(!out.length)throw new Error('FAIL-CLOSED: Accept Build: no judge seat to ask.'+RT);\nconst __lazy=(__B.lazy_accept!==false);\nlet ask=out;\nif(__lazy){\n const __altSet=new Set(__JO.alternate||[]);\n const __moved=new Set(Object.values(M).filter(r=>r&&r.seat&&r.jfl_move===true).map(r=>r.seat));\n const __ord=out.filter(o=>!__moved.has(o.json.acc.seat)&&!__altSet.has(o.json.acc.seat))\n   .concat(out.filter(o=>__moved.has(o.json.acc.seat)&&!__altSet.has(o.json.acc.seat)))\n   .concat(out.filter(o=>__altSet.has(o.json.acc.seat)));\n ask=__ord.slice(0,3);\n}\nask.forEach(o=>{o.json.ds=ds;o.json.lazy_accept=__lazy;});\nreturn ask;",
+      "count": 1
+    },
+    {
+      "id": "accept-return-all-fams",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Accept Return Build",
+      "find": "const out=A.ret.filter(i=>A.seats[i].fam==='openrouter').map(i=>{const s=A.seats[i];const body=JSON.parse(JSON.stringify(all[i].body));\n body.messages=body.messages.concat([{role:'assistant',content:s.first.text},{role:'user',content:POSTURE.RET(s.first.faults)}]);\n return {json:{acc:{idx:i,seat:s.seat,body}}};});",
+      "replace": "const out=A.ret.filter(i=>i>=0&&A.seats[i]&&all[i]&&all[i].body).map(i=>{const s=A.seats[i];const body=JSON.parse(JSON.stringify(all[i].body));\n body.messages=body.messages.concat([{role:'assistant',content:s.first.text},{role:'user',content:POSTURE.RET(s.first.faults)}]);\n return {json:{acc:{idx:i,seat:s.seat,fam:s.fam,api_model:s.api_model,body}}};});",
+      "count": 1
+    },
+    {
+      "id": "init-seats-jfam-and-flags",
+      "target": "node",
+      "workflow": "main",
+      "node": "Init Seats",
+      "find": "const JFAM_I={deepseek:'deepseek',gemini:'openrouter',grok:'openrouter',chatgpt:'openrouter',mimo:'openrouter',glm:'openrouter',alt_minimax31:'openrouter',qwen:'openrouter',sol:'openrouter',sol62:'openrouter',luna:'openrouter',argon:'openrouter',hydrogen:'openrouter',neon:'openrouter'/* ASK 623 */,spark:'openrouter',ernie:'openrouter',ember:'openrouter',glm_legal:'openrouter',qwen4max:'openrouter',hy4:'openrouter',hy4_flash:'openrouter',sonnet:'openrouter',opus:'openrouter'};",
+      "replace": "const __DBFAM=p=>{p=String(p||'').trim().toLowerCase();return p==='google'?'gemini':(p==='xai'||p==='x-ai')?'grok':p==='xiaomi'?'mimo':(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter';};\nconst __MPROV={};try{$('Accept Models').all().forEach(i=>{const x=i.json;if(x&&x.seat)__MPROV[x.seat]=__DBFAM(x.provider);});}catch(e){}\nconst JFAM_I=new Proxy(__MPROV,{get:(t,k)=>k in t?t[k]:'openrouter'});",
+      "count": 1
+    },
+    {
+      "id": "init-seats-alt-order-direct",
+      "target": "node",
+      "workflow": "main",
+      "node": "Init Seats",
+      "find": "const ALT_ORDER=pfree.slice(3).filter(        s=>(JFAM_I[s]==='openrouter'||__d(s,'not an OpenRouter seat'))&&(s!=='mimo'||__d(s,'mimo is never an alternate'))&&(JUDGE_TIME_REMOVED.indexOf(s)<0||__d(s,'removed for judge time')));",
+      "replace": "const ALT_ORDER=pfree.slice(3).filter(        s=>(['openai','gemini','grok','mimo','openrouter','anthropic'].includes(JFAM_I[s])||__d(s,'not a judge seat'))&&(s!=='mimo'||__d(s,'mimo is never an alternate'))&&(JUDGE_TIME_REMOVED.indexOf(s)<0||__d(s,'removed for judge time')));",
+      "count": 1
+    },
+    {
+      "id": "init-seats-option1-flags",
+      "target": "node",
+      "workflow": "main",
+      "node": "Init Seats",
+      "find": "...((RG!==null?b.question_trial===true:b.question_trial!==false)?{question_trial:true}:{}),...(((RG!==null?b.question_trial===true:b.question_trial!==false)&&b.qr_follow!==false)?{qr_follow:true}:{})",
+      "replace": "...((b.question_trial===true||b.qr_enabled===true)?{question_trial:true,qr_enabled:true}:{question_trial:false,qr_enabled:false}),...(((b.question_trial===true||b.qr_enabled===true)&&b.qr_follow===true)?{qr_follow:true}:{qr_follow:false}),ply_resend:(b.ply_resend===true),cure_trial_resend:(b.cure_trial_resend===true),lazy_accept:(b.lazy_accept!==false),reread_enabled:(b.reread_enabled===true),e_one_enabled:(b.e_one_enabled===true)",
+      "count": 1
+    },
+    {
+      "id": "resolve-seats-rev13",
+      "target": "node",
+      "workflow": "main",
+      "node": "Resolve Seats",
+      "find": "const seatModel=s=>{const x=need(s.mc_seat);const dir=/^anthropic\\//.test(String(x.api_model));if(dir&&!__AOK(__AID(x.api_model)))fail('VALIDATION: seat \"'+s.mc_seat+'\" api_model \"'+x.api_model+'\" maps to the direct Anthropic id \"'+__AID(x.api_model)+'\", which is not a known form (claude-<opus|sonnet|fable|mythos>-<n>[-<n>]); no call made.');const f=dir?'anthropic':s.fam;return {...s,fam:f,...(dir?{direct_model:__AID(x.api_model),via_engine_fam:s.fam}:{}),model:x.api_model,tok:tok(f,Number(x.max_tokens))};};\nconst D=seatModel(S.defender);const C=seatModel(S.challenger);\nconst enf=need('luna');const ds=M['deepseek']||enf;  \nconst JFAM={deepseek:'deepseek',gemini:'openrouter',grok:'openrouter',chatgpt:'openrouter',mimo:'openrouter',glm:'openrouter',alt_minimax31:'openrouter',qwen:'openrouter',sol:'openrouter',sol62:'openrouter',luna:'openrouter',argon:'openrouter',hydrogen:'openrouter',neon:'openrouter'/* ASK 623 */,spark:'openrouter',ernie:'openrouter',ember:'openrouter',glm_legal:'openrouter',qwen4max:'openrouter',hy4:'openrouter',hy4_flash:'openrouter',sonnet:'openrouter',opus:'openrouter'};",
+      "replace": "const __dbFam=p=>{p=String(p||'').trim().toLowerCase();return p==='google'?'gemini':(p==='xai'||p==='x-ai')?'grok':p==='xiaomi'?'mimo':(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter';};\nconst seatModel=s=>{const x=need(s.mc_seat);const f=__dbFam(x.provider);if(f==='anthropic'&&/^anthropic\\//.test(String(x.api_model))&&!__AOK(__AID(x.api_model)))fail('VALIDATION: seat \"'+s.mc_seat+'\" api_model \"'+x.api_model+'\" maps to the direct Anthropic id \"'+__AID(x.api_model)+'\", which is not a known form (claude-<opus|sonnet|fable|mythos>-<n>[-<n>]); no call made.');return {...s,fam:f,...(f==='anthropic'?{direct_model:__AID(x.api_model),via_engine_fam:s.fam}:{}),model:x.api_model,tok:tok(f,Number(x.max_tokens))};};\nconst D=seatModel(S.defender);const C=seatModel(S.challenger);\nconst enf=need('luna');const __synRow=M['deepseek_debate']||{api_model:'deepseek-flash',max_tokens:64000,provider:'deepseek',family:'deepseek'};const ds=M['deepseek']||__synRow;\nconst JFAM=Object.fromEntries(Object.keys(M).map(k=>[k,__dbFam(M[k].provider)]));",
+      "count": 1
+    },
+    {
+      "id": "resolve-seats-ef608-and-alternates",
+      "target": "node",
+      "workflow": "main",
+      "node": "Resolve Seats",
+      "find": "const __EF608=(()=>{const fo=k=>{const x=M[k];return x&&x.family?String(x.family).trim().toLowerCase():'';};if(debFam.indexOf(fo('luna'))<0)return {seat:'luna',x:enf};const k='glm';const x=M[k];const why='luna is of family '+fo('luna')+', which debates in this debate';if(!x||!x.api_model||!(Number(x.max_tokens)>0)||JFAM[k]!=='openrouter')fail('ENFORCER: '+why+', and the backup enforcer seat \"'+k+'\" has no active OpenRouter model_config row with api_model and max_tokens (ASK 608).');if(!fo(k)||debFam.indexOf(fo(k))>=0)fail('ENFORCER: '+why+', and the backup enforcer seat \"'+k+'\" is of family '+(fo(k)||'(none)')+', which may not enforce here (ASK 608).');if([...(S.panel_order||[]),S.panel_reserve,S.single_judge].indexOf(k)>=0)fail('ENFORCER: '+why+', and the backup enforcer seat \"'+k+'\" is seated as a judge in this run (ASK 608).');return {seat:k,x,barred:why};})(); /* ASK 608: ruling 537, the enforcer is never of a debater's family; luna stays unless barred, else the operator's backup seat */\nif(__EF608.barred)$execution.customData.set('enforcer_seat',__EF608.seat); /* ASK 608 */\nconst alternates=(S.alt_order||[]).filter(k=>JFAM[k]==='openrouter'&&M[k]&&M[k].api_model&&Number(M[k].max_tokens)>0).map(k=>({seat:k,fam:'openrouter',api_model:M[k].api_model,max_tokens:Math.max(Number(M[k].max_tokens)||0,4000),family:famOf(k)})).filter(a=>(a.family==='anthropic'&&debFam.every(f=>f==='anthropic'))||debFam.indexOf(a.family)<0).filter(a=>!__SM601(a.api_model)).filter(a=>a.seat!==__EF608.seat);",
+      "replace": "const __EF608=(()=>{const fo=k=>{const x=M[k];return x&&x.family?String(x.family).trim().toLowerCase():'';};if(debFam.indexOf(fo('luna'))<0)return {seat:'luna',fam:__dbFam(enf.provider),x:enf};const k='glm';const x=M[k];const why='luna is of family '+fo('luna')+', which debates in this debate';if(!x||!x.api_model||!(Number(x.max_tokens)>0))fail('ENFORCER: '+why+', and the backup enforcer seat \"'+k+'\" has no active model_config row with api_model and max_tokens (ASK 608).');if(!fo(k)||debFam.indexOf(fo(k))>=0)fail('ENFORCER: '+why+', and the backup enforcer seat \"'+k+'\" is of family '+(fo(k)||'(none)')+', which may not enforce here (ASK 608).');if([...(S.panel_order||[]),S.panel_reserve,S.single_judge].indexOf(k)>=0)fail('ENFORCER: '+why+', and the backup enforcer seat \"'+k+'\" is seated as a judge in this run (ASK 608).');return {seat:k,fam:__dbFam(x.provider),x,barred:why};})(); /* ASK 608: ruling 537, the enforcer is never of a debater's family; luna stays unless barred, else the operator's backup seat */\nif(__EF608.barred)$execution.customData.set('enforcer_seat',__EF608.seat); /* ASK 608 */\nconst alternates=(S.alt_order||[]).filter(k=>M[k]&&M[k].api_model&&Number(M[k].max_tokens)>0).map(k=>({seat:k,fam:JFAM[k]||'openrouter',api_model:M[k].api_model,max_tokens:Math.max(Number(M[k].max_tokens)||0,4000),family:famOf(k)})).filter(a=>(a.family==='anthropic'&&debFam.every(f=>f==='anthropic'))||debFam.indexOf(a.family)<0).filter(a=>!__SM601(a.api_model)).filter(a=>a.seat!==__EF608.seat);",
+      "count": 1
+    },
+    {
+      "id": "resolve-seats-output-syn-and-enf",
+      "target": "node",
+      "workflow": "main",
+      "node": "Resolve Seats",
+      "find": "return [{json:{run_token:TOK,defender:D,challenger:C,deepseek:{api_model:ds.api_model,max_tokens:Number(ds.max_tokens)},enforcer:{seat:__EF608.seat,api_model:__EF608.x.api_model,max_tokens:Number(__EF608.x.max_tokens)},",
+      "replace": "const synthesis={seat:'deepseek_debate',fam:__dbFam(__synRow.provider||'deepseek'),api_model:__synRow.api_model||'deepseek-flash',max_tokens:Math.max(Number(__synRow.max_tokens)||0,20000)};\nreturn [{json:{run_token:TOK,defender:D,challenger:C,deepseek:{api_model:ds.api_model,max_tokens:Number(ds.max_tokens)},synthesis,enforcer:{seat:__EF608.seat,fam:__EF608.fam,api_model:__EF608.x.api_model,max_tokens:Number(__EF608.x.max_tokens)},",
+      "count": 1
+    },
+    {
+      "id": "build-synthesis-deepseek-direct",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Synthesis",
+      "find": "const __JFAM2={deepseek:'deepseek',gemini:'openrouter',grok:'openrouter',chatgpt:'openrouter',mimo:'openrouter',glm:'openrouter',alt_minimax31:'openrouter',qwen:'openrouter',sol:'openrouter',sol62:'openrouter',luna:'openrouter',hydrogen:'openrouter',neon:'openrouter'/* ASK 623 */,argon:'openrouter',spark:'openrouter',ernie:'openrouter',ember:'openrouter',glm_legal:'openrouter',qwen4max:'openrouter',hy4:'openrouter',hy4_flash:'openrouter',sonnet:'openrouter'};  \nconst __sj2=__S2.single_judge;const __fam2=__JFAM2[__sj2];\nif(!__fam2)throw new Error('ORACLE_DEBATE_V1 Build Synthesis refused: single_judge \"'+__sj2+'\" has no family map.'+__RT2);\nconst __M2={};$('Fetch Models').all().forEach(i=>{const x=i.json;if(x&&x.seat)__M2[x.seat]=x;});\nconst __row2=__M2[__sj2];\nif(!__row2||!__row2.api_model)throw new Error('ORACLE_DEBATE_V1 Build Synthesis refused: single_judge \"'+__sj2+'\" has no ACTIVE model_config row with api_model.'+__RT2);\nconst __model2=__row2.api_model;const __base2=Math.max(Number(__row2.max_tokens)||0,20000);\nconst __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5};const __jidx2=__JIDX2[__fam2];",
+      "replace": "const __synSeat=$('Resolve Seats').first().json.synthesis||{seat:'deepseek_debate',fam:'deepseek',api_model:'deepseek-flash',max_tokens:64000};\nconst __sj2=__S2.single_judge||'deepseek_debate';\nconst __M2={};$('Fetch Models').all().forEach(i=>{const x=i.json;if(x&&x.seat)__M2[x.seat]=x;});\nconst __rowSyn=__M2['deepseek_debate']||{};\nconst __pSyn=String(__rowSyn.provider||__synSeat.fam||'deepseek').trim().toLowerCase();\nconst __fam2=__pSyn==='openrouter'?'openrouter':'deepseek';\nconst __model2=__fam2==='deepseek'?(__rowSyn.api_model||__synSeat.api_model||'deepseek-flash'):(__rowSyn.api_model||'deepseek/deepseek-v4.1-flash-1017');\nconst __base2=Math.max(Number(__rowSyn.max_tokens||__synSeat.max_tokens)||0,20000);\nconst __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};const __jidx2=__JIDX2[__fam2];",
+      "count": 1
+    },
+    {
+      "id": "build-synthesis-out-fam",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Synthesis",
+      "find": "__out[__bf]=__orc(__nb,__fam2,__model2,__S2.run_token+':synthesis:'+__sj2);__out.jidx=__jidx2;__out.judge_model=__model2;",
+      "replace": "__out[__bf]=__orc(__nb,__fam2,__model2,__S2.run_token+':synthesis:deepseek_debate');__out.jidx=__jidx2;__out.fam=__fam2;__out.judge_model=__model2;",
+      "count": 1
+    },
+    {
+      "id": "Build Diagnostic Prompt-jfam-dyn",
+      "target": "node",
+      "workflow": "main",
+      "node": "Build Diagnostic Prompt",
+      "find": "const __JFAM2={deepseek:'deepseek',gemini:'openrouter',grok:'openrouter',chatgpt:'openrouter',mimo:'openrouter',glm:'openrouter',alt_minimax31:'openrouter',qwen:'openrouter',sol:'openrouter',sol62:'openrouter',luna:'openrouter',hydrogen:'openrouter',neon:'openrouter'/* ASK 623 */,argon:'openrouter',spark:'openrouter',ernie:'openrouter',ember:'openrouter',glm_legal:'openrouter',qwen4max:'openrouter',hy4:'openrouter',hy4_flash:'openrouter',sonnet:'openrouter'};  \nconst __sj2=__S2.single_judge;const __fam2=__JFAM2[__sj2];\nif(!__fam2)throw new Error('ORACLE_DEBATE_V1 Build Diagnostic Prompt refused: single_judge \"'+__sj2+'\" has no family map.'+__RT2);\nconst __M2={};$('Fetch Models').all().forEach(i=>{const x=i.json;if(x&&x.seat)__M2[x.seat]=x;});\nconst __row2=__M2[__sj2];\nif(!__row2||!__row2.api_model)throw new Error('ORACLE_DEBATE_V1 Build Diagnostic Prompt refused: single_judge \"'+__sj2+'\" has no ACTIVE model_config row with api_model.'+__RT2);\nconst __model2=__row2.api_model;const __base2=Math.max(Number(__row2.max_tokens)||0,6000);\nconst __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5};const __jidx2=__JIDX2[__fam2];",
+      "replace": "const __dbFam2=p=>{p=String(p||'').trim().toLowerCase();return p==='google'?'gemini':(p==='xai'||p==='x-ai')?'grok':p==='xiaomi'?'mimo':(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter';};\nconst __M2={};$('Fetch Models').all().forEach(i=>{const x=i.json;if(x&&x.seat)__M2[x.seat]=x;});\nconst __sj2=__S2.single_judge;\nconst __row2=__M2[__sj2];\nif(!__row2||!__row2.api_model)throw new Error('ORACLE_DEBATE_V1 Build Diagnostic Prompt refused: single_judge \"'+__sj2+'\" has no ACTIVE model_config row with api_model.'+__RT2);\nconst __fam2=__dbFam2(__row2.provider);\nconst __model2=__row2.api_model;const __base2=Math.max(Number(__row2.max_tokens)||0,6000);\nconst __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};const __jidx2=__JIDX2[__fam2];",
+      "count": 1
+    },
+    {
+      "id": "Build Diagnostic Prompt-out-fam",
+      "target": "node",
+      "workflow": "main",
+      "node": "Build Diagnostic Prompt",
+      "find": "__out.jidx=__jidx2;__out.judge_model=__model2;",
+      "replace": "__out.jidx=__jidx2;__out.fam=__fam2;__out.judge_model=__model2;",
+      "count": 1
+    },
+    {
+      "id": "Build Independent Verdict-jfam-dyn",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Independent Verdict",
+      "find": "const __JFAM2={deepseek:'deepseek',gemini:'openrouter',grok:'openrouter',chatgpt:'openrouter',mimo:'openrouter',glm:'openrouter',alt_minimax31:'openrouter',qwen:'openrouter',sol:'openrouter',sol62:'openrouter',luna:'openrouter',hydrogen:'openrouter',neon:'openrouter'/* ASK 623 */,argon:'openrouter',spark:'openrouter',ernie:'openrouter',ember:'openrouter',glm_legal:'openrouter',qwen4max:'openrouter',hy4:'openrouter',hy4_flash:'openrouter',sonnet:'openrouter'};  \nconst __sj2=__S2.single_judge;const __fam2=__JFAM2[__sj2];\nif(!__fam2)throw new Error('ORACLE_DEBATE_V1 Build Independent Verdict refused: single_judge \"'+__sj2+'\" has no family map.'+__RT2);\nconst __M2={};$('Fetch Models').all().forEach(i=>{const x=i.json;if(x&&x.seat)__M2[x.seat]=x;});\nconst __row2=__M2[__sj2];\nif(!__row2||!__row2.api_model)throw new Error('ORACLE_DEBATE_V1 Build Independent Verdict refused: single_judge \"'+__sj2+'\" has no ACTIVE model_config row with api_model.'+__RT2);\nconst __model2=__row2.api_model;const __base2=Math.max(Number(__row2.max_tokens)||0,8000);\nconst __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5};const __jidx2=__JIDX2[__fam2];",
+      "replace": "const __dbFam2=p=>{p=String(p||'').trim().toLowerCase();return p==='google'?'gemini':(p==='xai'||p==='x-ai')?'grok':p==='xiaomi'?'mimo':(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter';};\nconst __M2={};$('Fetch Models').all().forEach(i=>{const x=i.json;if(x&&x.seat)__M2[x.seat]=x;});\nconst __sj2=__S2.single_judge;\nconst __row2=__M2[__sj2];\nif(!__row2||!__row2.api_model)throw new Error('ORACLE_DEBATE_V1 Build Independent Verdict refused: single_judge \"'+__sj2+'\" has no ACTIVE model_config row with api_model.'+__RT2);\nconst __fam2=__dbFam2(__row2.provider);\nconst __model2=__row2.api_model;const __base2=Math.max(Number(__row2.max_tokens)||0,8000);\nconst __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};const __jidx2=__JIDX2[__fam2];",
+      "count": 1
+    },
+    {
+      "id": "Build Independent Verdict-out-fam",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Independent Verdict",
+      "find": "__out.jidx=__jidx2;__out.judge_model=__model2;",
+      "replace": "__out.jidx=__jidx2;__out.fam=__fam2;__out.judge_model=__model2;",
+      "count": 1
+    },
+    {
+      "id": "D1-unified-orc",
+      "target": "node",
+      "workflow": "main",
+      "node": "D1 Build",
+      "find": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);return o;};",
+      "replace": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model)))o.max_tokens=131072;if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}return o;};",
+      "count": 1
+    },
+    {
+      "id": "D1-anthropic-5m",
+      "target": "node",
+      "workflow": "main",
+      "node": "D1 Build",
+      "find": "const __cc={type:'ephemeral',ttl:'1h'};",
+      "replace": "const __cc={type:'ephemeral'};",
+      "count": 1
+    },
+    {
+      "id": "D1-mk-update",
+      "target": "node",
+      "workflow": "main",
+      "node": "D1 Build",
+      "find": "const __mk=m=>m.map((x,k)=>k===m.length-1&&typeof x.content==='string'?{role:x.role,content:[{type:'text',text:x.content,cache_control:__cc}]}:x);",
+      "replace": "const __mk=m=>{const c=m.map(x=>typeof x.content==='string'?x:{...x,content:Array.isArray(x.content)?x.content.map(p=>typeof p==='object'&&p?{type:p.type||'text',text:p.text}:p):String(x.content||'')});const k=c.length-1;if(k>=0&&typeof c[k].content==='string')c[k]={role:c[k].role,content:[{type:'text',text:c[k].content,cache_control:__cc}]};return c;};",
+      "count": 1
+    },
+    {
+      "id": "C1-unified-orc",
+      "target": "node",
+      "workflow": "main",
+      "node": "C1 Build",
+      "find": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);return o;};",
+      "replace": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model)))o.max_tokens=131072;if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}return o;};",
+      "count": 1
+    },
+    {
+      "id": "C1-anthropic-5m",
+      "target": "node",
+      "workflow": "main",
+      "node": "C1 Build",
+      "find": "const __cc={type:'ephemeral',ttl:'1h'};",
+      "replace": "const __cc={type:'ephemeral'};",
+      "count": 1
+    },
+    {
+      "id": "C1-mk-update",
+      "target": "node",
+      "workflow": "main",
+      "node": "C1 Build",
+      "find": "const __mk=m=>m.map((x,k)=>k===m.length-1&&typeof x.content==='string'?{role:x.role,content:[{type:'text',text:x.content,cache_control:__cc}]}:x);",
+      "replace": "const __mk=m=>{const c=m.map(x=>typeof x.content==='string'?x:{...x,content:Array.isArray(x.content)?x.content.map(p=>typeof p==='object'&&p?{type:p.type||'text',text:p.text}:p):String(x.content||'')});const k=c.length-1;if(k>=0&&typeof c[k].content==='string')c[k]={role:c[k].role,content:[{type:'text',text:c[k].content,cache_control:__cc}]};return c;};",
+      "count": 1
+    },
+    {
+      "id": "D2-unified-orc",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D2 Build",
+      "find": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);return o;};",
+      "replace": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model)))o.max_tokens=131072;if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}return o;};",
+      "count": 1
+    },
+    {
+      "id": "D2-anthropic-5m",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D2 Build",
+      "find": "const __cc={type:'ephemeral',ttl:'1h'};",
+      "replace": "const __cc={type:'ephemeral'};",
+      "count": 1
+    },
+    {
+      "id": "D2-mk-update",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D2 Build",
+      "find": "const __mk=m=>m.map((x,k)=>k===m.length-1&&typeof x.content==='string'?{role:x.role,content:[{type:'text',text:x.content,cache_control:__cc}]}:x);",
+      "replace": "const __mk=m=>{const c=m.map(x=>typeof x.content==='string'?x:{...x,content:Array.isArray(x.content)?x.content.map(p=>typeof p==='object'&&p?{type:p.type||'text',text:p.text}:p):String(x.content||'')});const k=c.length-1;if(k>=0&&typeof c[k].content==='string')c[k]={role:c[k].role,content:[{type:'text',text:c[k].content,cache_control:__cc}]};return c;};",
+      "count": 1
+    },
+    {
+      "id": "C2-unified-orc",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C2 Build",
+      "find": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);return o;};",
+      "replace": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model)))o.max_tokens=131072;if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}return o;};",
+      "count": 1
+    },
+    {
+      "id": "C2-anthropic-5m",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C2 Build",
+      "find": "const __cc={type:'ephemeral',ttl:'1h'};",
+      "replace": "const __cc={type:'ephemeral'};",
+      "count": 1
+    },
+    {
+      "id": "C2-fix-mk-last",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C2 Build",
+      "find": "const __mk=m=>m.map((x,k)=>k===0&&typeof x.content==='string'?{role:x.role,content:[{type:'text',text:x.content,cache_control:__cc}]}:x);",
+      "replace": "const __mk=m=>{const c=m.map(x=>typeof x.content==='string'?x:{...x,content:Array.isArray(x.content)?x.content.map(p=>typeof p==='object'&&p?{type:p.type||'text',text:p.text}:p):String(x.content||'')});const k=c.length-1;if(k>=0&&typeof c[k].content==='string')c[k]={role:c[k].role,content:[{type:'text',text:c[k].content,cache_control:__cc}]};return c;};",
+      "count": 1
+    },
+    {
+      "id": "D3-unified-orc",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D3 Build",
+      "find": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);return o;};",
+      "replace": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model)))o.max_tokens=131072;if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}return o;};",
+      "count": 1
+    },
+    {
+      "id": "D3-anthropic-5m",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D3 Build",
+      "find": "const __cc={type:'ephemeral',ttl:'1h'};",
+      "replace": "const __cc={type:'ephemeral'};",
+      "count": 1
+    },
+    {
+      "id": "D3-mk-update",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D3 Build",
+      "find": "const __mk=m=>m.map((x,k)=>k===m.length-1&&typeof x.content==='string'?{role:x.role,content:[{type:'text',text:x.content,cache_control:__cc}]}:x);",
+      "replace": "const __mk=m=>{const c=m.map(x=>typeof x.content==='string'?x:{...x,content:Array.isArray(x.content)?x.content.map(p=>typeof p==='object'&&p?{type:p.type||'text',text:p.text}:p):String(x.content||'')});const k=c.length-1;if(k>=0&&typeof c[k].content==='string')c[k]={role:c[k].role,content:[{type:'text',text:c[k].content,cache_control:__cc}]};return c;};",
+      "count": 1
+    },
+    {
+      "id": "D3-zh-all-providers",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D3 Build",
+      "find": "const __ZH=(side,prev,seat,ms)=>{if(!(seat&&seat.fam==='openrouter'&&/^(?:z-ai|qwen)\\//.test(String(seat.model||''))))return ms;try{const pb=__L[side+prev+' Build']().first().json.call.body;const raw=__L[side+prev+'B Extract']().first().json.raw;  if(!pb||!Array.isArray(pb.messages)||typeof raw!=='string'||!raw)return ms;return pb.messages.filter(m=>m&&m.role!=='system').concat([{role:'assistant',content:raw}],ms);}catch(e){return ms;}};",
+      "replace": "const __ZH=(side,prev,seat,ms)=>{try{const pb=__L[side+prev+' Build']().first().json.call.body;const raw=__L[side+prev+'B Extract']().first().json.raw;if(!pb||typeof raw!=='string'||!raw)return ms;const txt=c=>typeof c==='string'?c:Array.isArray(c)?c.map(p=>p&&typeof p.text==='string'?p.text:'').join('\\n'):'';if(Array.isArray(pb.messages))return pb.messages.filter(m=>m&&m.role!=='system').map(m=>({role:m.role,content:txt(m.content)})).concat([{role:'assistant',content:raw}],ms);if(Array.isArray(pb.contents))return pb.contents.map(c=>({role:c&&c.role==='model'?'assistant':'user',content:Array.isArray(c&&c.parts)?c.parts.map(p=>p&&p.text||'').join('\\n'):''})).concat([{role:'assistant',content:raw}],ms);return ms;}catch(e){return ms;}};",
+      "count": 1
+    },
+    {
+      "id": "C3-unified-orc",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C3 Build",
+      "find": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);return o;};",
+      "replace": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model)))o.max_tokens=131072;if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}return o;};",
+      "count": 1
+    },
+    {
+      "id": "C3-anthropic-5m",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C3 Build",
+      "find": "const __cc={type:'ephemeral',ttl:'1h'};",
+      "replace": "const __cc={type:'ephemeral'};",
+      "count": 1
+    },
+    {
+      "id": "C3-mk-restore",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C3 Build",
+      "find": "const bodyFor=(fam,model,tok,sys,msgs)=>{\n if(fam==='anthropic')return {model:__AIDV(model),max_tokens:tok,system:__sysB(sys),messages:msgs,diagnostics:{previous_message_id:__DPREV}};",
+      "replace": "const __mk=m=>{const c=m.map(x=>typeof x.content==='string'?x:{...x,content:Array.isArray(x.content)?x.content.map(p=>typeof p==='object'&&p?{type:p.type||'text',text:p.text}:p):String(x.content||'')});const k=c.length-1;if(k>=0&&typeof c[k].content==='string')c[k]={role:c[k].role,content:[{type:'text',text:c[k].content,cache_control:__cc}]};return c;};\nconst bodyFor=(fam,model,tok,sys,msgs)=>{\n if(fam==='anthropic')return {model:__AIDV(model),max_tokens:tok,system:__sysB(sys),messages:__mk(msgs),diagnostics:{previous_message_id:__DPREV}};",
+      "count": 1
+    },
+    {
+      "id": "C3-zh-all-providers",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C3 Build",
+      "find": "const __ZH=(side,prev,seat,ms)=>{if(!(seat&&seat.fam==='openrouter'&&/^z-ai\\//.test(String(seat.model||''))))return ms;try{const pb=__L[side+prev+' Build']().first().json.call.body;const raw=__L[side+prev+'B Extract']().first().json.raw;  if(!pb||!Array.isArray(pb.messages)||typeof raw!=='string'||!raw)return ms;return pb.messages.filter(m=>m&&m.role!=='system').concat([{role:'assistant',content:raw}],ms);}catch(e){return ms;}};",
+      "replace": "const __ZH=(side,prev,seat,ms)=>{try{const pb=__L[side+prev+' Build']().first().json.call.body;const raw=__L[side+prev+'B Extract']().first().json.raw;if(!pb||typeof raw!=='string'||!raw)return ms;const txt=c=>typeof c==='string'?c:Array.isArray(c)?c.map(p=>p&&typeof p.text==='string'?p.text:'').join('\\n'):'';if(Array.isArray(pb.messages))return pb.messages.filter(m=>m&&m.role!=='system').map(m=>({role:m.role,content:txt(m.content)})).concat([{role:'assistant',content:raw}],ms);if(Array.isArray(pb.contents))return pb.contents.map(c=>({role:c&&c.role==='model'?'assistant':'user',content:Array.isArray(c&&c.parts)?c.parts.map(p=>p&&p.text||'').join('\\n'):''})).concat([{role:'assistant',content:raw}],ms);return ms;}catch(e){return ms;}};",
+      "count": 1
+    },
+    {
+      "id": "D4-unified-orc",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D4 Build",
+      "find": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);return o;};",
+      "replace": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model)))o.max_tokens=131072;if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}return o;};",
+      "count": 1
+    },
+    {
+      "id": "D4-anthropic-5m",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D4 Build",
+      "find": "const __cc={type:'ephemeral',ttl:'1h'};",
+      "replace": "const __cc={type:'ephemeral'};",
+      "count": 1
+    },
+    {
+      "id": "D4-mk-update",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D4 Build",
+      "find": "const __mk=m=>m.map((x,k)=>k===m.length-1&&typeof x.content==='string'?{role:x.role,content:[{type:'text',text:x.content,cache_control:__cc}]}:x);",
+      "replace": "const __mk=m=>{const c=m.map(x=>typeof x.content==='string'?x:{...x,content:Array.isArray(x.content)?x.content.map(p=>typeof p==='object'&&p?{type:p.type||'text',text:p.text}:p):String(x.content||'')});const k=c.length-2;if(k>=0&&typeof c[k].content==='string')c[k]={role:c[k].role,content:[{type:'text',text:c[k].content,cache_control:__cc}]};return c;};",
+      "count": 1
+    },
+    {
+      "id": "D4-zh-all-providers",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D4 Build",
+      "find": "const __ZH=(side,prev,seat,ms)=>{if(!(seat&&seat.fam==='openrouter'&&/^(?:z-ai|qwen)\\//.test(String(seat.model||''))))return ms;try{const pb=__L[side+prev+' Build']().first().json.call.body;const raw=__L[side+prev+'B Extract']().first().json.raw;  if(!pb||!Array.isArray(pb.messages)||typeof raw!=='string'||!raw)return ms;return pb.messages.filter(m=>m&&m.role!=='system').concat([{role:'assistant',content:raw}],ms);}catch(e){return ms;}};",
+      "replace": "const __ZH=(side,prev,seat,ms)=>{try{const pb=__L[side+prev+' Build']().first().json.call.body;const raw=__L[side+prev+'B Extract']().first().json.raw;if(!pb||typeof raw!=='string'||!raw)return ms;const txt=c=>typeof c==='string'?c:Array.isArray(c)?c.map(p=>p&&typeof p.text==='string'?p.text:'').join('\\n'):'';if(Array.isArray(pb.messages))return pb.messages.filter(m=>m&&m.role!=='system').map(m=>({role:m.role,content:txt(m.content)})).concat([{role:'assistant',content:raw}],ms);if(Array.isArray(pb.contents))return pb.contents.map(c=>({role:c&&c.role==='model'?'assistant':'user',content:Array.isArray(c&&c.parts)?c.parts.map(p=>p&&p.text||'').join('\\n'):''})).concat([{role:'assistant',content:raw}],ms);return ms;}catch(e){return ms;}};",
+      "count": 1
+    },
+    {
+      "id": "C4-unified-orc",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C4 Build",
+      "find": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);return o;};",
+      "replace": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model)))o.max_tokens=131072;if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}return o;};",
+      "count": 1
+    },
+    {
+      "id": "C4-anthropic-5m",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C4 Build",
+      "find": "const __cc={type:'ephemeral',ttl:'1h'};",
+      "replace": "const __cc={type:'ephemeral'};",
+      "count": 1
+    },
+    {
+      "id": "C4-mk-restore",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C4 Build",
+      "find": "const bodyFor=(fam,model,tok,sys,msgs)=>{\n if(fam==='anthropic')return {model:__AIDV(model),max_tokens:tok,system:__sysB(sys),messages:msgs,diagnostics:{previous_message_id:__DPREV}};",
+      "replace": "const __mk=m=>{const c=m.map(x=>typeof x.content==='string'?x:{...x,content:Array.isArray(x.content)?x.content.map(p=>typeof p==='object'&&p?{type:p.type||'text',text:p.text}:p):String(x.content||'')});const k=c.length-2;if(k>=0&&typeof c[k].content==='string')c[k]={role:c[k].role,content:[{type:'text',text:c[k].content,cache_control:__cc}]};return c;};\nconst bodyFor=(fam,model,tok,sys,msgs)=>{\n if(fam==='anthropic')return {model:__AIDV(model),max_tokens:tok,system:__sysB(sys),messages:__mk(msgs),diagnostics:{previous_message_id:__DPREV}};",
+      "count": 1
+    },
+    {
+      "id": "C4-zh-all-providers",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C4 Build",
+      "find": "const __ZH=(side,prev,seat,ms)=>{if(!(seat&&seat.fam==='openrouter'&&/^z-ai\\//.test(String(seat.model||''))))return ms;try{const pb=__L[side+prev+' Build']().first().json.call.body;const raw=__L[side+prev+'B Extract']().first().json.raw;  if(!pb||!Array.isArray(pb.messages)||typeof raw!=='string'||!raw)return ms;return pb.messages.filter(m=>m&&m.role!=='system').concat([{role:'assistant',content:raw}],ms);}catch(e){return ms;}};",
+      "replace": "const __ZH=(side,prev,seat,ms)=>{try{const pb=__L[side+prev+' Build']().first().json.call.body;const raw=__L[side+prev+'B Extract']().first().json.raw;if(!pb||typeof raw!=='string'||!raw)return ms;const txt=c=>typeof c==='string'?c:Array.isArray(c)?c.map(p=>p&&typeof p.text==='string'?p.text:'').join('\\n'):'';if(Array.isArray(pb.messages))return pb.messages.filter(m=>m&&m.role!=='system').map(m=>({role:m.role,content:txt(m.content)})).concat([{role:'assistant',content:raw}],ms);if(Array.isArray(pb.contents))return pb.contents.map(c=>({role:c&&c.role==='model'?'assistant':'user',content:Array.isArray(c&&c.parts)?c.parts.map(p=>p&&p.text||'').join('\\n'):''})).concat([{role:'assistant',content:raw}],ms);return ms;}catch(e){return ms;}};",
+      "count": 1
+    },
+    {
+      "id": "d3b-ply-resend-gate",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D3B Build",
+      "find": "if(c.pass&&!__ln&&!__pn)return pass(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested',c);\nif(/\\[TRUNCATED:/i.test(String(X.raw||'')))return pass('first round truncated at token limit; skipping re-call',c);\nif(!B||!B.body)return pass('no call to continue',c);\nconst note=[__ln?LAY.note(__lc,!c.pass):'',c.pass?'':BAR.note(c),__pn?PLY.note(__ply.items):''].filter(Boolean).join('\\n\\n');",
+      "replace": "const __plyResend=(($('Init Seats').first().json||{}).ply_resend===true);\nif(c.pass&&!__ln&&(!__pn||!__plyResend))return pass((__pn?'ASK 654 PLY telemetry only (ply_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested')),c);\nif(/\\[TRUNCATED:/i.test(String(X.raw||'')))return pass('first round truncated at token limit; skipping re-call',c);\nif(!B||!B.body)return pass('no call to continue',c);\nconst note=[__ln?LAY.note(__lc,!c.pass):'',c.pass?'':BAR.note(c),(__pn&&__plyResend)?PLY.note(__ply.items):''].filter(Boolean).join('\\n\\n');",
+      "count": 1
+    },
+    {
+      "id": "d4b-ply-resend-gate",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D4B Build",
+      "find": "if(c.pass&&!__ln&&!__un.length&&!__pn)return pass(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested',c);\nif(/\\[TRUNCATED:/i.test(String(X.raw||'')))return pass('first round truncated at token limit; skipping re-call',c);\nif(!B||!B.body)return pass('no call to continue',c);\nconst note=[__ln?LAY.note(__lc,!c.pass):'',c.pass?'':BAR.note(c),__un.length?'PRESSED VERSES WITH NO ANSWER LINE -- computed by the system, not by a model: the challenger carried these verses under PRESSED WITH in its rounds 1 to 3, and your close has no ANSWER line for them ('+__un.length+'): '+__un.join('; ')+'.\\nWrite your whole close again, the same case, with one ANSWER line for each of them in the ANSWER form your instructions give. Return the whole round; this is the only request of its kind.':'',__pn?PLY.note(__ply.items):''].filter(Boolean).join('\\n\\n');",
+      "replace": "const __plyResend=(($('Init Seats').first().json||{}).ply_resend===true);\nif(c.pass&&!__ln&&!__un.length&&(!__pn||!__plyResend))return pass((__pn?'ASK 654 PLY telemetry only (ply_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested')),c);\nif(/\\[TRUNCATED:/i.test(String(X.raw||'')))return pass('first round truncated at token limit; skipping re-call',c);\nif(!B||!B.body)return pass('no call to continue',c);\nconst note=[__ln?LAY.note(__lc,!c.pass):'',c.pass?'':BAR.note(c),__un.length?'PRESSED VERSES WITH NO ANSWER LINE -- computed by the system, not by a model: the challenger carried these verses under PRESSED WITH in its rounds 1 to 3, and your close has no ANSWER line for them ('+__un.length+'): '+__un.join('; ')+'.\\nWrite your whole close again, the same case, with one ANSWER line for each of them in the ANSWER form your instructions give. Return the whole round; this is the only request of its kind.':'',(__pn&&__plyResend)?PLY.note(__ply.items):''].filter(Boolean).join('\\n\\n');",
+      "count": 1
+    },
+    {
+      "id": "panel-build-7fams-anthropic-1h",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Panel Build",
+      "find": "const JIDX={openai:0,gemini:1,grok:2,mimo:3,openrouter:4};const JIDX0={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5};",
+      "replace": "const JIDX={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};const JIDX0=JIDX;",
+      "count": 1
+    },
+    {
+      "id": "panel-build-orc",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Panel Build",
+      "find": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model))){o.max_tokens=131072;}  if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);return o;};",
+      "replace": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model)))o.max_tokens=131072;if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}return o;};",
+      "count": 1
+    },
+    {
+      "id": "panel-build-anthropic-branch",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Panel Build",
+      "find": "if(j.fam==='gemini')body={systemInstruction:{parts:[{text:SYS}]},contents:__PH(j.seat,true).concat([{role:'user',parts:[{text:user}]}]),generationConfig:{maxOutputTokens:j.max_tokens,temperature:0}};\n else{const m=[{role:'system',content:SYS}].concat(__PH(j.seat,false),[{role:'user',content:user}]);\n  if(j.fam==='deepseek')body={model:j.api_model,max_tokens:Math.max(j.max_tokens,65536),temperature:0,messages:m};",
+      "replace": "if(j.fam==='gemini')body={systemInstruction:{parts:[{text:SYS}]},contents:__PH(j.seat,true).concat([{role:'user',parts:[{text:user}]}]),generationConfig:{maxOutputTokens:j.max_tokens,temperature:0}};\n else if(j.fam==='anthropic')body={model:j.api_model,max_tokens:j.max_tokens,system:[{type:'text',text:SYS,cache_control:{type:'ephemeral',ttl:'1h'}}],messages:__PH(j.seat,false).concat([{role:'user',content:[{type:'text',text:user,cache_control:{type:'ephemeral',ttl:'1h'}}]}])};\n else{const m=[{role:'system',content:SYS}].concat(__PH(j.seat,false),[{role:'user',content:user}]);\n  if(j.fam==='deepseek')body={model:j.api_model,max_tokens:Math.max(j.max_tokens,65536),temperature:0,messages:m};",
+      "count": 1
+    },
+    {
+      "id": "panel-build-cache-key",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Panel Build",
+      "find": "body:__orc(body,j.fam,j.api_model,TOK+':panel:'+j.seat)",
+      "replace": "body:__orc(body,j.fam,j.api_model,TOK+':judge:'+j.seat)",
+      "count": 1
+    },
+    {
+      "id": "reserve-build-7fams",
+      "target": "node",
+      "workflow": "main",
+      "node": "Reserve Build",
+      "find": "const JIDX0={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5};",
+      "replace": "const JIDX0={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};",
+      "count": 1
+    },
+    {
+      "id": "reserve-build-orc",
+      "target": "node",
+      "workflow": "main",
+      "node": "Reserve Build",
+      "find": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model))){o.max_tokens=131072;}  if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);return o;};",
+      "replace": "const __orc=(b,fam,model,key)=>{if(fam!=='openrouter'||!b||!Array.isArray(b.messages))return b;const o={...b,session_id:String(key).slice(0,128)};if(/^xiaomi\\/mimo-v2\\.6-pro$/.test(String(model)))o.max_tokens=131072;if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}return o;};",
+      "count": 1
+    },
+    {
+      "id": "reserve-build-anthropic-branch",
+      "target": "node",
+      "workflow": "main",
+      "node": "Reserve Build",
+      "find": "if(j.fam==='gemini')body={systemInstruction:{parts:[{text:SYS}]},contents:__RH(true).concat([{role:'user',parts:[{text:user}]}]),generationConfig:{maxOutputTokens:j.max_tokens,temperature:0}};\nelse{const m=[{role:'system',content:SYS}].concat(__RH(false),[{role:'user',content:user}]);\n if(j.fam==='deepseek')body={model:j.api_model,max_tokens:Math.max(j.max_tokens,65536),temperature:0,messages:m};",
+      "replace": "if(j.fam==='gemini')body={systemInstruction:{parts:[{text:SYS}]},contents:__RH(true).concat([{role:'user',parts:[{text:user}]}]),generationConfig:{maxOutputTokens:j.max_tokens,temperature:0}};\nelse if(j.fam==='anthropic')body={model:j.api_model,max_tokens:j.max_tokens,system:[{type:'text',text:SYS,cache_control:{type:'ephemeral',ttl:'1h'}}],messages:__RH(false).concat([{role:'user',content:[{type:'text',text:user,cache_control:{type:'ephemeral',ttl:'1h'}}]}])};\nelse{const m=[{role:'system',content:SYS}].concat(__RH(false),[{role:'user',content:user}]);\n if(j.fam==='deepseek')body={model:j.api_model,max_tokens:Math.max(j.max_tokens,65536),temperature:0,messages:m};",
+      "count": 1
+    },
+    {
+      "id": "reserve-build-cache-key",
+      "target": "node",
+      "workflow": "main",
+      "node": "Reserve Build",
+      "find": "body:__orc(body,j.fam,j.api_model,TOK+':reserve:'+j.seat)",
+      "replace": "body:__orc(body,j.fam,j.api_model,TOK+':judge:'+j.seat)",
+      "count": 1
+    },
+    {
+      "id": "pjp-7-providers",
+      "target": "node",
+      "workflow": "main",
+      "node": "Panel Judges Prep",
+      "find": "const P1=[\"deepseek\",\"openai\",\"gemini\",\"grok\",\"mimo\",\"openrouter\"],P23=[\"openai\",\"gemini\",\"grok\",\"mimo\",\"openrouter\"];\nconst PB=$('Panel Build').first().json;\nconst out=[];const nonce=(()=>{let z='';for(let i=0;i<4;i++)z+=Math.random().toString(36).slice(2,10);return 'ppj-'+$execution.id+'-'+z;})();  const t0=Date.now();\nfor(const k of [1,2,3]){const jd=(PB.judges||[])[k-1]||{};const ix=k===1?jd.jidx0:jd.jidx;const L=k===1?P1:P23;const provider=L[ix];\n if(!provider)throw new Error('FAIL-CLOSED: pkgPPJ judge '+k+' route index '+ix+' has no provider');\n /* ASK 611: the body is built at the send (Panel Judges Parallel), by these same steps */\n\n out.push({json:{ppj_slot:k,ppj_provider:provider,seat:jd.seat,api_model:PB.judges[k-1].api_model,conv_id:\"odv1-\" + $execution.id,ppj_nonce:nonce,ppj_t0:t0}});}",
+      "replace": "const PALL=[\"deepseek\",\"openai\",\"gemini\",\"grok\",\"mimo\",\"openrouter\",\"anthropic\"];\nconst PB=$('Panel Build').first().json;\nconst out=[];const nonce=(()=>{let z='';for(let i=0;i<4;i++)z+=Math.random().toString(36).slice(2,10);return 'ppj-'+$execution.id+'-'+z;})();  const t0=Date.now();\nfor(const k of [1,2,3]){const jd=(PB.judges||[])[k-1]||{};const ix=k===1?jd.jidx0:jd.jidx;const provider=PALL[ix]||jd.fam;\n if(!provider||PALL.indexOf(provider)<0)throw new Error('FAIL-CLOSED: pkgPPJ judge '+k+' route index '+ix+' has no provider');\n out.push({json:{ppj_slot:k,ppj_provider:provider,seat:jd.seat,api_model:PB.judges[k-1].api_model,run_token:PB.run_token,conv_id:\"odv1-\" + $execution.id,ppj_nonce:nonce,ppj_t0:t0}});}",
+      "count": 1
+    },
+    {
+      "id": "pj1-dynamic-provider",
+      "target": "node",
+      "workflow": "main",
+      "node": "Panel Judge 1 openrouter",
+      "find": "const K=1,P=\"openrouter\";const it=$('Panel Judges Collect').all();",
+      "replace": "const K=1;const _pjPrep=$('Panel Judges Prep').all().find(i=>i&&i.json&&i.json.ppj_slot===K);const P=(_pjPrep&&_pjPrep.json&&_pjPrep.json.ppj_provider)||'openrouter';const it=$('Panel Judges Collect').all();",
+      "count": 1
+    },
+    {
+      "id": "pj2-dynamic-provider",
+      "target": "node",
+      "workflow": "main",
+      "node": "Panel Judge 2 openrouter",
+      "find": "const K=2,P=\"openrouter\";const it=$('Panel Judges Collect').all();",
+      "replace": "const K=2;const _pjPrep=$('Panel Judges Prep').all().find(i=>i&&i.json&&i.json.ppj_slot===K);const P=(_pjPrep&&_pjPrep.json&&_pjPrep.json.ppj_provider)||'openrouter';const it=$('Panel Judges Collect').all();",
+      "count": 1
+    },
+    {
+      "id": "pj3-dynamic-provider",
+      "target": "node",
+      "workflow": "main",
+      "node": "Panel Judge 3 openrouter",
+      "find": "const K=3,P=\"openrouter\";const it=$('Panel Judges Collect').all();",
+      "replace": "const K=3;const _pjPrep=$('Panel Judges Prep').all().find(i=>i&&i.json&&i.json.ppj_slot===K);const P=(_pjPrep&&_pjPrep.json&&_pjPrep.json.ppj_provider)||'openrouter';const it=$('Panel Judges Collect').all();",
+      "count": 1
+    },
+    {
+      "id": "panel-check-qradd-suffix",
+      "target": "node",
+      "workflow": "main",
+      "node": "Panel Check",
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "reserve-build-qradd-suffix",
+      "target": "node",
+      "workflow": "main",
+      "node": "Reserve Build",
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "lib-620-qradd-suffix-gemini",
+      "target": "lib",
+      "lib_index": 620,
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "lib-1523-qradd-suffix-gemini",
+      "target": "lib",
+      "lib_index": 1523,
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "lib-1934-qradd-suffix-gemini",
+      "target": "lib",
+      "lib_index": 1934,
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "lib-2297-qradd-suffix-gemini",
+      "target": "lib",
+      "lib_index": 2297,
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "lib-3266-qradd-suffix-gemini",
+      "target": "lib",
+      "lib_index": 3266,
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "lib-3332-qradd-suffix-gemini",
+      "target": "lib",
+      "lib_index": 3332,
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "lib-3493-qradd-suffix-gemini",
+      "target": "lib",
+      "lib_index": 3493,
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "map-sb-119-qradd-suffix-gemini",
+      "target": "map_edit",
+      "key": "Send Back Build",
+      "p_index": 119,
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "map-lgb-284-qradd-suffix-gemini",
+      "target": "map_edit",
+      "key": "Late Gate Build",
+      "p_index": 284,
+      "find": "(function(body,TXT){const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');})",
+      "replace": "(function(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');})",
+      "count": 1
+    },
+    {
+      "id": "lib-3493-gemini-rounds-read",
+      "target": "lib",
+      "lib_index": 3493,
+      "find": "((J&&J.body.messages)||[]).forEach(m=>{if(m&&m.role!=='assistant')add(m.content);});",
+      "replace": "((J&&(J.body.messages||J.body.contents))||[]).forEach(m=>{if(m&&m.role!=='assistant'&&m.role!=='model')add(m.content!==undefined?m.content:m.parts);});",
+      "count": 1
+    },
+    {
+      "id": "lib-2298-reserve-nodes-direct",
+      "target": "lib",
+      "lib_index": 2298,
+      "find": "const RESERVE_NODES=['Panel Reserve openrouter'];",
+      "replace": "const RESERVE_NODES=['Panel Reserve openrouter','Panel Reserve direct'];",
+      "count": 1
+    },
+    {
+      "id": "map-pp-reserve-direct-L",
+      "target": "map_edit",
+      "key": "Panel Payloads",
+      "p_index": 1,
+      "find": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter')",
+      "replace": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter'),\"Panel Reserve direct\":()=>$('Panel Reserve direct')",
+      "count": 1
+    },
+    {
+      "id": "map-ap-reserve-direct-L",
+      "target": "map_edit",
+      "key": "Alternate Payloads",
+      "p_index": 1,
+      "find": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter')",
+      "replace": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter'),\"Panel Reserve direct\":()=>$('Panel Reserve direct')",
+      "count": 1
+    },
+    {
+      "id": "map-r2ap-reserve-direct-L",
+      "target": "map_edit",
+      "key": "R2 Alternate Payloads",
+      "p_index": 1,
+      "find": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter')",
+      "replace": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter'),\"Panel Reserve direct\":()=>$('Panel Reserve direct')",
+      "count": 1
+    },
+    {
+      "id": "map-sb-reserve-direct-L",
+      "target": "map_edit",
+      "key": "Send Back Build",
+      "p_index": 31,
+      "find": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter')",
+      "replace": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter'),\"Panel Reserve direct\":()=>$('Panel Reserve direct')",
+      "count": 1
+    },
+    {
+      "id": "map-asb-reserve-direct-L",
+      "target": "map_edit",
+      "key": "Alt Send Back Build",
+      "p_index": 31,
+      "find": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter')",
+      "replace": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter'),\"Panel Reserve direct\":()=>$('Panel Reserve direct')",
+      "count": 1
+    },
+    {
+      "id": "map-r2asb-reserve-direct-L",
+      "target": "map_edit",
+      "key": "R2 Alt Send Back Build",
+      "p_index": 31,
+      "find": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter')",
+      "replace": "\"Panel Reserve openrouter\":()=>$('Panel Reserve openrouter'),\"Panel Reserve direct\":()=>$('Panel Reserve direct')",
+      "count": 1
+    },
+    {
+      "id": "map-sb-reserve-direct-XN",
+      "target": "map_edit",
+      "key": "Send Back Build",
+      "p_index": 163,
+      "find": "if(/^x-ai\\//.test(String(j.api_model||j.body.model||''))){const XN=['Panel Judge 1 openrouter','Panel Judge 2 openrouter','Panel Judge 3 openrouter','Panel Reserve openrouter'",
+      "replace": "if(/^(?:x-ai\\/|grok-)/i.test(String(j.api_model||j.body.model||''))){const XN=['Panel Judge 1 openrouter','Panel Judge 2 openrouter','Panel Judge 3 openrouter','Panel Reserve openrouter','Panel Reserve direct'",
+      "count": 1
+    },
+    {
+      "id": "map-sb-grok-match",
+      "target": "map_edit",
+      "key": "Send Back Build",
+      "p_index": 163,
+      "find": "if(/^x-ai\\//.test(String(xj.model||''))&&typeof xc==='string'",
+      "replace": "if(/^(?:x-ai\\/|grok-)/i.test(String(xj.model||''))&&typeof xc==='string'",
+      "count": 1
+    },
+    {
+      "id": "map-asb-reserve-direct-XN",
+      "target": "map_edit",
+      "key": "Alt Send Back Build",
+      "p_index": 147,
+      "find": "if(/^x-ai\\//.test(String(j.api_model||j.body.model||''))){const XN=['Alternate Call openrouter','Early Alternate Reply','Alternate Cure Call openrouter','Panel Judge 1 openrouter','Panel Judge 2 openrouter','Panel Judge 3 openrouter','Panel Reserve openrouter'",
+      "replace": "if(/^(?:x-ai\\/|grok-)/i.test(String(j.api_model||j.body.model||''))){const XN=['Alternate Call openrouter','Early Alternate Reply','Alternate Cure Call openrouter','Panel Judge 1 openrouter','Panel Judge 2 openrouter','Panel Judge 3 openrouter','Panel Reserve openrouter','Panel Reserve direct'",
+      "count": 1
+    },
+    {
+      "id": "map-asb-grok-match",
+      "target": "map_edit",
+      "key": "Alt Send Back Build",
+      "p_index": 147,
+      "find": "if(/^x-ai\\//.test(String(xj.model||''))&&typeof xc==='string'",
+      "replace": "if(/^(?:x-ai\\/|grok-)/i.test(String(xj.model||''))&&typeof xc==='string'",
+      "count": 1
+    },
+    {
+      "id": "map-r2asb-reserve-direct-XN",
+      "target": "map_edit",
+      "key": "R2 Alt Send Back Build",
+      "p_index": 147,
+      "find": "if(/^x-ai\\//.test(String(j.api_model||j.body.model||''))){const XN=['R2 Alternate Call openrouter','R2 Alternate Cure Call openrouter','Panel Judge 1 openrouter','Panel Judge 2 openrouter','Panel Judge 3 openrouter','Panel Reserve openrouter'",
+      "replace": "if(/^(?:x-ai\\/|grok-)/i.test(String(j.api_model||j.body.model||''))){const XN=['R2 Alternate Call openrouter','R2 Alternate Cure Call openrouter','Panel Judge 1 openrouter','Panel Judge 2 openrouter','Panel Judge 3 openrouter','Panel Reserve openrouter','Panel Reserve direct'",
+      "count": 1
+    },
+    {
+      "id": "map-r2asb-grok-match",
+      "target": "map_edit",
+      "key": "R2 Alt Send Back Build",
+      "p_index": 147,
+      "find": "if(/^x-ai\\//.test(String(xj.model||''))&&typeof xc==='string'",
+      "replace": "if(/^(?:x-ai\\/|grok-)/i.test(String(xj.model||''))&&typeof xc==='string'",
+      "count": 1
+    },
+    {
+      "id": "Panel Payloads-stub-reserve-direct",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Panel Payloads",
+      "find": "$(\"Panel Reserve openrouter\");",
+      "replace": "$(\"Panel Reserve openrouter\");$(\"Panel Reserve direct\");",
+      "count": 1
+    },
+    {
+      "id": "Alternate Payloads-stub-reserve-direct",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Alternate Payloads",
+      "find": "$(\"Panel Reserve openrouter\");",
+      "replace": "$(\"Panel Reserve openrouter\");$(\"Panel Reserve direct\");",
+      "count": 1
+    },
+    {
+      "id": "Send Back Build-stub-reserve-direct",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Send Back Build",
+      "find": "$(\"Panel Reserve openrouter\");",
+      "replace": "$(\"Panel Reserve openrouter\");$(\"Panel Reserve direct\");",
+      "count": 1
+    },
+    {
+      "id": "Alt Send Back Build-stub-reserve-direct",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Alt Send Back Build",
+      "find": "$(\"Panel Reserve openrouter\");",
+      "replace": "$(\"Panel Reserve openrouter\");$(\"Panel Reserve direct\");",
+      "count": 1
+    },
+    {
+      "id": "qr-merge-qradd-suffix",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Merge",
+      "find": "const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';\nfunction qrAdd(body,TXT){const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');}",
+      "replace": "function qrAdd(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');}",
+      "count": 1
+    },
+    {
+      "id": "qr-follow-build-qradd-suffix",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Follow Build",
+      "find": "const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';\nfunction qrAdd(body,TXT){const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');}",
+      "replace": "function qrAdd(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');}",
+      "count": 1
+    },
+    {
+      "id": "qr-follow-final-qradd-suffix",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Follow Final",
+      "find": "const QR_AT='DEBATE TRANSCRIPT\\n\\n=== ';\nfunction qrAdd(body,TXT){const ins=u=>{const k=String(u).indexOf(QR_AT);if(k<0)throw new Error('a judge body holds no transcript anchor');return u.slice(0,k)+TXT+'\\n\\n'+u.slice(k);};\n const b=JSON.parse(JSON.stringify(body));const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(p=>p&&typeof p.text==='string'&&p.text.includes(QR_AT));if(!p)throw new Error('a judge body holds no transcript anchor');p.text=ins(p.text);return b;}}throw new Error('a judge body has no user message');}",
+      "replace": "function qrAdd(body,TXT){if(!TXT)return body;const ANCHOR='DEBATE TRANSCRIPT\\n\\n';const ins=u=>{const s=String(u);if(!s.includes(ANCHOR))throw new Error('a judge body holds no transcript anchor');return s.replace(/\\s+$/,'')+'\\n\\n'+TXT;};const b=JSON.parse(JSON.stringify(body));if(Array.isArray(b.contents)){for(let i=b.contents.length-1;i>=0;i--){const x=b.contents[i];if(!x||x.role!=='user'||!Array.isArray(x.parts))continue;const p=x.parts.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}throw new Error('a gemini judge body holds no transcript anchor');}const m=b.messages;if(!Array.isArray(m))throw new Error('a judge body has no messages or contents');for(let i=m.length-1;i>=0;i--){const x=m[i];if(!x||x.role!=='user')continue;if(typeof x.content==='string'&&x.content.includes(ANCHOR)){x.content=ins(x.content);return b;}if(Array.isArray(x.content)){const p=x.content.find(pt=>pt&&typeof pt.text==='string'&&pt.text.includes(ANCHOR));if(p){p.text=ins(p.text);return b;}}}throw new Error('a judge body holds no user transcript message');}",
+      "count": 1
+    },
+    {
+      "id": "qr-ask-allow-all-fams",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Ask Build",
+      "find": "return PB.judges.map((j,i)=>{if(j.fam!=='openrouter')throw new Error('seat '+j.seat+' is '+j.fam+'; the question round routes only OpenRouter judge seats');\n return {json:{i,seat:j.seat,body:addUser(j.body,ASK)}};});",
+      "replace": "return PB.judges.map((j,i)=>{const __b=Array.isArray(j.body&&j.body.contents)?Object.assign({},j.body,{contents:j.body.contents.concat([{role:'model',parts:[{text:'I will not judge yet. I will first put one question to each debater.'}]},{role:'user',parts:[{text:ASK+'\\n\\nQUESTION ROUND: reply ONLY with the JSON of two questions.'}]}])}):addUser(j.body,ASK);\n return {json:{i,seat:j.seat,fam:j.fam||'openrouter',api_model:j.api_model,run_token:PB.run_token,body:__b}};});",
+      "count": 1
+    },
+    {
+      "id": "qr-follow-allow-all-fams",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Follow Build",
+      "find": "return PB.judges.map((j,i)=>{if(j.fam!=='openrouter')throw new Error('seat '+j.seat+' is '+j.fam+'; the follow-up pass routes only OpenRouter judge seats');\n const b=qrAdd(j.body,TXT);b.messages.push({role:'assistant',content:'I will not judge yet. I will first decide whether any answer needs a follow-up.'});b.messages.push({role:'user',content:ASK(j.seat)});b.messages.push({role:'system',content:'FOLLOW-UP: this reply is only the JSON of at most two follow-ups. Do not write a judgment, a verdict or any verdict field in this reply; the judgment comes in a later turn.'});delete b.response_format;\n return {json:{i,seat:j.seat,body:b}};});",
+      "replace": "return PB.judges.map((j,i)=>{const __qb=qrAdd(j.body,TXT);let b=__qb;if(Array.isArray(b&&b.contents)){b=Object.assign({},b,{contents:b.contents.concat([{role:'model',parts:[{text:'I will not judge yet. I will decide whether any answer needs a follow-up.'}]},{role:'user',parts:[{text:ASK(j.seat)+'\\n\\nFOLLOW-UP: reply ONLY with JSON.'}]}])});}else{b.messages.push({role:'assistant',content:'I will not judge yet. I will first decide whether any answer needs a follow-up.'});b.messages.push({role:'user',content:ASK(j.seat)});b.messages.push({role:'system',content:'FOLLOW-UP: this reply is only the JSON of at most two follow-ups. Do not write a judgment, a verdict or any verdict field in this reply; the judgment comes in a later turn.'});}delete b.response_format;\n return {json:{i,seat:j.seat,fam:j.fam||'openrouter',api_model:j.api_model,run_token:PB.run_token,body:b}};});",
+      "count": 1
+    },
+    {
+      "id": "qr-check-carry-fam",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Check",
+      "find": "return {json:{...out,retry:bad.length>0||rs.length>0,why:bad,redirect:rd,body}};",
+      "replace": "return {json:{...out,fam:a.fam||'openrouter',api_model:a.api_model,run_token:a.run_token,retry:bad.length>0||rs.length>0,why:bad,redirect:rd,body}};",
+      "count": 1
+    },
+    {
+      "id": "QR Answer D Build-allow-direct",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Answer D Build",
+      "find": "if(r!=='anthropic'&&r!=='openrouter')return [{json:{route:'skip',side:'defender',why:D[0].q.route_why||'no route'}}];",
+      "replace": "if(!r||r==='skip')return [{json:{route:'skip',side:'defender',why:(D[0].q.route_why||'no route')}}];",
+      "count": 1
+    },
+    {
+      "id": "QR Answer C Build-allow-direct",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Answer C Build",
+      "find": "if(r!=='anthropic'&&r!=='openrouter')return [{json:{route:'skip',side:'challenger',why:D[0].q.route_why||'no route'}}];",
+      "replace": "if(!r||r==='skip')return [{json:{route:'skip',side:'challenger',why:(D[0].q.route_why||'no route')}}];",
+      "count": 1
+    },
+    {
+      "id": "QR Answer C Build-batch-direct",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Answer C Build",
+      "find": "if(__DB.length&&__DB[0].batch===true&&(__DB[0].route==='openrouter'||__DB[0].route==='anthropic')){let __R=null;try{const __hn=__DB[0].route==='openrouter'?$('QR Answer'):$('QR Answer D anthropic');",
+      "replace": "if(__DB.length&&__DB[0].batch===true&&(__DB[0].route==='openrouter'||__DB[0].route==='anthropic'||['openai','gemini','grok','mimo','deepseek'].includes(__DB[0].route))){let __R=null;try{const __hn=__DB[0].route==='openrouter'?$('QR Answer'):__DB[0].route==='anthropic'?$('QR Answer D anthropic'):$('QR Answer D direct');",
+      "count": 1
+    },
+    {
+      "id": "QR Follow D Build-allow-direct",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Follow D Build",
+      "find": "if(r!=='anthropic'&&r!=='openrouter')return [{json:{route:'skip',side:'defender',why:D[0].q.route_why||'no route'}}];",
+      "replace": "if(!r||r==='skip')return [{json:{route:'skip',side:'defender',why:(D[0].q.route_why||'no route')}}];",
+      "count": 1
+    },
+    {
+      "id": "QR Follow C Build-allow-direct",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Follow C Build",
+      "find": "if(r!=='anthropic'&&r!=='openrouter')return [{json:{route:'skip',side:'challenger',why:D[0].q.route_why||'no route'}}];",
+      "replace": "if(!r||r==='skip')return [{json:{route:'skip',side:'challenger',why:(D[0].q.route_why||'no route')}}];",
+      "count": 1
+    },
+    {
+      "id": "QR Follow C Build-batch-direct",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Follow C Build",
+      "find": "if(__DB.length&&__DB[0].batch===true&&(__DB[0].route==='openrouter'||__DB[0].route==='anthropic')){let __R=null;try{const __hn=__DB[0].route==='openrouter'?$('QR Follow D openrouter'):$('QR Follow D anthropic');",
+      "replace": "if(__DB.length&&__DB[0].batch===true&&(__DB[0].route==='openrouter'||__DB[0].route==='anthropic'||['openai','gemini','grok','mimo','deepseek'].includes(__DB[0].route))){let __R=null;try{const __hn=__DB[0].route==='openrouter'?$('QR Follow D openrouter'):__DB[0].route==='anthropic'?$('QR Follow D anthropic'):$('QR Follow D direct');",
+      "count": 1
+    },
+    {
+      "id": "QR Final-route-all-fams",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Final",
+      "find": "x.fam==='anthropic'?{route:'anthropic',model:x.direct_model||aid(x.model)}:x.fam==='openrouter'?{route:'openrouter',model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'}",
+      "replace": "x.fam==='anthropic'?{route:'anthropic',model:x.direct_model||aid(x.model)}:x.fam==='openrouter'?{route:'openrouter',model:x.model}:(['openai','gemini','grok','mimo','deepseek'].includes(x.fam)?{route:x.fam,model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'})",
+      "count": 1
+    },
+    {
+      "id": "QR Final-body-all-fams",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Final",
+      "find": "const body=rt.route==='anthropic'?{model:rt.model,max_tokens:16000,system:SYS(side),messages:[{role:'user',content:U}]}:rt.route==='openrouter'?{model:rt.model,max_tokens:16000,messages:[{role:'system',content:SYS(side)},{role:'user',content:U}]}:null;",
+      "replace": "const body=rt.route==='anthropic'?{model:rt.model,max_tokens:16000,system:SYS(side),messages:[{role:'user',content:U}]}:(rt.route&&rt.route!=='skip')?{model:rt.model,max_tokens:16000,messages:[{role:'system',content:SYS(side)},{role:'user',content:U}]}:null;",
+      "count": 1
+    },
+    {
+      "id": "QR Follow Final-route-all-fams",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Follow Final",
+      "find": "x.fam==='anthropic'?{route:'anthropic',model:x.direct_model||aid(x.model)}:x.fam==='openrouter'?{route:'openrouter',model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'}",
+      "replace": "x.fam==='anthropic'?{route:'anthropic',model:x.direct_model||aid(x.model)}:x.fam==='openrouter'?{route:'openrouter',model:x.model}:(['openai','gemini','grok','mimo','deepseek'].includes(x.fam)?{route:x.fam,model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'})",
+      "count": 1
+    },
+    {
+      "id": "QR Follow Final-body-all-fams",
+      "target": "node",
+      "workflow": "main",
+      "node": "QR Follow Final",
+      "find": "const body=rt.route==='anthropic'?{model:rt.model,max_tokens:16000,system:SYS(side),messages:[{role:'user',content:U}]}:rt.route==='openrouter'?{model:rt.model,max_tokens:16000,messages:[{role:'system',content:SYS(side)},{role:'user',content:U}]}:null;",
+      "replace": "const body=rt.route==='anthropic'?{model:rt.model,max_tokens:16000,system:SYS(side),messages:[{role:'user',content:U}]}:(rt.route&&rt.route!=='skip')?{model:rt.model,max_tokens:16000,messages:[{role:'system',content:SYS(side)},{role:'user',content:U}]}:null;",
+      "count": 1
+    },
+    {
+      "id": "bsb-decl-L",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Save Body",
+      "find": "const __L={\"D1 Extract\":()=>$('D1 Extract'),\"C1 Extract\":()=>$('C1 Extract'),\"D2 Extract\":()=>$('D2 Extract'),\"C2 Extract\":()=>$('C2 Extract'),\"D3 Extract\":()=>$('D3 Extract'),\"C3 Extract\":()=>$('C3 Extract'),\"D4 Extract\":()=>$('D4 Extract'),\"C4 Extract\":()=>$('C4 Extract'),\"Synthesis Normalizer\":()=>$('Synthesis Normalizer'),\"Verdict Normalizer\":()=>$('Verdict Normalizer'),\"Diagnostic Normalizer\":()=>$('Diagnostic Normalizer'),\"Cure Call openrouter\":()=>$('Cure Call openrouter')};",
+      "replace": "const __L={\"D1 Extract\":()=>$('D1 Extract'),\"C1 Extract\":()=>$('C1 Extract'),\"D2 Extract\":()=>$('D2 Extract'),\"C2 Extract\":()=>$('C2 Extract'),\"D3 Extract\":()=>$('D3 Extract'),\"C3 Extract\":()=>$('C3 Extract'),\"D4 Extract\":()=>$('D4 Extract'),\"C4 Extract\":()=>$('C4 Extract'),\"Synthesis Normalizer\":()=>$('Synthesis Normalizer'),\"Verdict Normalizer\":()=>$('Verdict Normalizer'),\"Diagnostic Normalizer\":()=>$('Diagnostic Normalizer'),\"Cure Call openrouter\":()=>$('Cure Call openrouter'),\"Lazy Accept SJ Call\":()=>$('Lazy Accept SJ Call'),\"Lazy Accept SJ Return Call\":()=>$('Lazy Accept SJ Return Call')};",
+      "count": 1
+    },
+    {
+      "id": "bsb-usage-all-fams",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Save Body",
+      "find": "const __U=(n)=>{try{return __L[n]().first().json.usage||{};}catch(e){return {};}};const __R=['D1','C1','D2','C2','D3','C3','D4','C4'].map(r=>__U(r+' Extract'));  const __J=['Synthesis Normalizer','Verdict Normalizer','Diagnostic Normalizer'].map(n=>{const x=__U(n);return {input_tokens:Number(x.prompt_tokens)||0,output_tokens:Number(x.completion_tokens)||0,cache_creation_input_tokens:Number(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:Number((x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens)||0};});\nconst __CU=['deepseek','openai','gemini','grok','mimo','openrouter'].map(f=>{let j=null;try{if(!__L['Cure Call '+f]().isExecuted)return null;j=__L['Cure Call '+f]().first().json;}catch(e){return null;}if(!j)return null;if(j.usageMetadata){const m=j.usageMetadata;return {input_tokens:Number(m.promptTokenCount)||0,output_tokens:(Number(m.candidatesTokenCount)||0)+(Number(m.thoughtsTokenCount)||0),cache_creation_input_tokens:0,cache_read_input_tokens:Number(m.cachedContentTokenCount)||0};}const u=j.usage||{};return {input_tokens:Number(u.prompt_tokens)||0,output_tokens:Number(u.completion_tokens)||0,cache_creation_input_tokens:Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens)||u.prompt_cache_hit_tokens)||0};}).filter(Boolean);",
+      "replace": "const __normU=(j)=>{if(!j||typeof j!=='object')return {input_tokens:0,output_tokens:0,cache_creation_input_tokens:0,cache_read_input_tokens:0};if(j.usageMetadata){const m=j.usageMetadata;return {input_tokens:Number(m.promptTokenCount)||0,output_tokens:(Number(m.candidatesTokenCount)||0)+(Number(m.thoughtsTokenCount)||0),cache_creation_input_tokens:0,cache_read_input_tokens:Number(m.cachedContentTokenCount)||0};}const u=j.usage||{};if(u.input_tokens!==undefined&&u.prompt_tokens===undefined&&u.prompt_cache_hit_tokens===undefined){const xw=Number(u.cache_creation_input_tokens)||0,xr=Number(u.cache_read_input_tokens)||0;return {input_tokens:(Number(u.input_tokens)||0)+xw+xr,output_tokens:Number(u.output_tokens)||0,cache_creation_input_tokens:xw,cache_read_input_tokens:xr};}if(u.prompt_cache_hit_tokens!==undefined){const cr=Number(u.prompt_cache_hit_tokens)||0,mi=Number(u.prompt_cache_miss_tokens)||0;return {input_tokens:mi+cr,output_tokens:Number(u.completion_tokens)||0,cache_creation_input_tokens:0,cache_read_input_tokens:cr};}return {input_tokens:Number(u.prompt_tokens)||0,output_tokens:Number(u.completion_tokens)||0,cache_creation_input_tokens:Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens)||0)||0};};\nconst __U=(n)=>{try{return __L[n]().first().json.usage||{};}catch(e){return {};}};const __R=['D1','C1','D2','C2','D3','C3','D4','C4'].map(r=>__U(r+' Extract'));  const __J=['Synthesis Normalizer','Verdict Normalizer','Diagnostic Normalizer','Lazy Accept SJ Call','Lazy Accept SJ Return Call'].map(n=>{try{if(!__L[n]().isExecuted)return null;return __normU(__L[n]().first().json);}catch(e){return null;}}).filter(Boolean);\nconst __CU=['Cure Call openrouter'].map(f=>{let j=null;try{if(!__L[f]().isExecuted)return null;j=__L[f]().first().json;}catch(e){return null;}return __normU(j);}).filter(Boolean);",
+      "count": 1
+    },
+    {
+      "id": "panel-tokens-stub-decls",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Panel Tokens",
+      "find": "$(\"Close Group Retry Call openrouter\");$(String());",
+      "replace": "$(\"D1 Call direct\");$(\"C1 Call direct\");$(\"D2 Call direct\");$(\"C2 Call direct\");$(\"D3 Call direct\");$(\"C3 Call direct\");$(\"D4 Call direct\");$(\"C4 Call direct\");$(\"C1B Call direct\");$(\"D2B Call direct\");$(\"C2B Call direct\");$(\"D3B Call direct\");$(\"C3B Call direct\");$(\"D4B Call direct\");$(\"C4B Call direct\");$(\"C3G Call direct\");$(\"C4G Call direct\");$(\"Panel Reserve direct\");$(\"Synthesis Call direct\");$(\"Diagnostic Call direct\");$(\"Verdict Call direct\");$(\"QR Answer D direct\");$(\"QR Answer C direct\");$(\"QR Follow D direct\");$(\"QR Follow C direct\");$(\"Enforcer Batch Primer\");$(\"Enforcer Batch Rest Direct openai\");$(\"Enforcer Batch Rest Call openrouter\");$(\"Close Batch Primer\");$(\"Close Batch Rest Direct openai\");$(\"Close Batch Rest Call openrouter\");$(\"Lazy Accept SJ Call\");$(\"Lazy Accept SJ Return Call\");$(\"Lazy Accept Reserve Call\");$(\"Lazy Accept Reserve Return Call\");$(\"Lazy Accept Early Alt Call\");$(\"Lazy Accept Early Alt Return Call\");$(\"Lazy Accept Alt Call\");$(\"Close Group Retry Call openrouter\");$(String());",
+      "count": 1
+    },
+    {
+      "id": "salvage-tokens-stub-decls",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Salvage Tokens",
+      "find": "$(\"Close Group Retry Call openrouter\");$(String());",
+      "replace": "$(\"D1 Call direct\");$(\"C1 Call direct\");$(\"D2 Call direct\");$(\"C2 Call direct\");$(\"D3 Call direct\");$(\"C3 Call direct\");$(\"D4 Call direct\");$(\"C4 Call direct\");$(\"C1B Call direct\");$(\"D2B Call direct\");$(\"C2B Call direct\");$(\"D3B Call direct\");$(\"C3B Call direct\");$(\"D4B Call direct\");$(\"C4B Call direct\");$(\"C3G Call direct\");$(\"C4G Call direct\");$(\"Panel Reserve direct\");$(\"Synthesis Call direct\");$(\"Diagnostic Call direct\");$(\"Verdict Call direct\");$(\"QR Answer D direct\");$(\"QR Answer C direct\");$(\"QR Follow D direct\");$(\"QR Follow C direct\");$(\"Enforcer Batch Primer\");$(\"Enforcer Batch Rest Direct openai\");$(\"Enforcer Batch Rest Call openrouter\");$(\"Close Batch Primer\");$(\"Close Batch Rest Direct openai\");$(\"Close Batch Rest Call openrouter\");$(\"Lazy Accept SJ Call\");$(\"Lazy Accept SJ Return Call\");$(\"Lazy Accept Reserve Call\");$(\"Lazy Accept Reserve Return Call\");$(\"Lazy Accept Early Alt Call\");$(\"Lazy Accept Early Alt Return Call\");$(\"Lazy Accept Alt Call\");$(\"Close Group Retry Call openrouter\");$(String());",
+      "count": 1
+    }
+  ]
+}

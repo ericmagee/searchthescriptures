@@ -1,0 +1,491 @@
+{
+  "name": "ODV1 Direct LLM Call",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "fam",
+              "type": "string"
+            },
+            {
+              "name": "model",
+              "type": "string"
+            },
+            {
+              "name": "body",
+              "type": "any"
+            },
+            {
+              "name": "cache_key",
+              "type": "string"
+            },
+            {
+              "name": "conv_id",
+              "type": "string"
+            },
+            {
+              "name": "stage",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "id": "70cd6ccc-180d-40ed-8011-8e0abd58860c",
+      "name": "Direct LLM In"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst DIRECT_FAM_ORDER = ['anthropic', 'openai', 'gemini', 'grok', 'mimo', 'openrouter', 'deepseek'];\nconst FORBIDDEN_04_KEYS = new Set([\n  'reasoning',\n  'effort',\n  'reasoning_effort',\n  'thinking',\n  'thinkingConfig',\n  'thinkingBudget',\n  'thinking_budget',\n  'budget_tokens'\n]);\n\nfunction deepCleanClone(val) {\n  if (Array.isArray(val)) return val.map(deepCleanClone);\n  if (val && typeof val === 'object') {\n    const out = {};\n    for (const [k, v] of Object.entries(val)) {\n      if (FORBIDDEN_04_KEYS.has(k)) continue;\n      out[k] = deepCleanClone(v);\n    }\n    return out;\n  }\n  return val;\n}\n\nfunction normalizeFam(rawFam, rawModel) {\n  const f = String(rawFam || '').trim().toLowerCase();\n  if (f === 'google') return 'gemini';\n  if (f === 'xai' || f === 'x-ai') return 'grok';\n  if (f === 'xiaomi') return 'mimo';\n  if (DIRECT_FAM_ORDER.includes(f)) return f;\n  if (f) throw new Error('FAIL-CLOSED (REV13): unsupported provider fam \"' + f + '\"');\n  const m = String(rawModel || '').trim().toLowerCase();\n  if (/^anthropic\\/|^claude-/.test(m)) return 'anthropic';\n  if (/^openai\\/|^gpt-/.test(m)) return 'openai';\n  if (/^(?:google\\/|models\\/)?gemini-/.test(m)) return 'gemini';\n  if (/^(?:x-ai\\/)?grok-/.test(m)) return 'grok';\n  if (/^(?:deepseek\\/)?deepseek-/.test(m)) return 'deepseek';\n  if (/^(?:xiaomi\\/)?mimo-/.test(m)) return 'mimo';\n  return 'openrouter';\n}\n\nfunction normalizeDirectModel(fam, rawModel) {\n  const m = String(rawModel || '').trim();\n  if (!m) throw new Error('FAIL-CLOSED (REV13): missing model for fam \"' + fam + '\"');\n  if (fam === 'anthropic') {\n    return m.replace(/^anthropic\\//i, '').replace(/(\\d)\\.(\\d)/g, '$1-$2');\n  }\n  if (fam === 'openai') return m.replace(/^openai\\//i, '');\n  if (fam === 'gemini') return m.replace(/^google\\//i, '').replace(/^models\\//i, '');\n  if (fam === 'grok') return m.replace(/^x-ai\\//i, '');\n  if (fam === 'deepseek') {\n    if (/^(?:deepseek\\/)?deepseek-v4\\.1-flash-1017$/i.test(m)) return 'deepseek-flash';\n    return m.replace(/^deepseek\\//i, '');\n  }\n  if (fam === 'mimo') return m.replace(/^xiaomi\\//i, '');\n  return m;\n}\n\nfunction flattenContent(c) {\n  if (typeof c === 'string') return c;\n  if (Array.isArray(c)) {\n    return c.map(p => (typeof p === 'string' ? p : (p && typeof p.text === 'string' ? p.text : ''))).join('\\n');\n  }\n  return c == null ? '' : String(c);\n}\n\nfunction geminiToMessages(body) {\n  const msgs = [];\n  if (body.systemInstruction) {\n    const sysText = Array.isArray(body.systemInstruction.parts)\n      ? body.systemInstruction.parts.map(p => p && p.text || '').join('\\n')\n      : flattenContent(body.systemInstruction);\n    if (sysText) msgs.push({ role: 'system', content: sysText });\n  }\n  if (Array.isArray(body.contents)) {\n    for (const c of body.contents) {\n      const role = c && c.role === 'model' ? 'assistant' : 'user';\n      const text = Array.isArray(c && c.parts) ? c.parts.map(p => p && p.text || '').join('\\n') : '';\n      msgs.push({ role, content: text });\n    }\n  }\n  return msgs;\n}\n\nfunction sanitizeAnthropicBreakpoints(sys, msgs) {\n  const refs = [];\n  if (Array.isArray(sys)) {\n    sys.forEach((b, i) => {\n      if (b && typeof b === 'object' && b.cache_control) refs.push({ kind: 'sys', b, idx: i });\n    });\n  }\n  if (Array.isArray(msgs)) {\n    msgs.forEach((m, mi) => {\n      if (m && Array.isArray(m.content)) {\n        m.content.forEach((b, bi) => {\n          if (b && typeof b === 'object' && b.cache_control) refs.push({ kind: 'msg', b, mi, bi });\n        });\n      }\n    });\n  }\n  // Anthropic allows max 4 cache_control breakpoints: keep earliest system breakpoints and latest message breakpoint(s).\n  if (refs.length > 4) {\n    const sysRefs = refs.filter(r => r.kind === 'sys');\n    const msgRefs = refs.filter(r => r.kind === 'msg');\n    const keep = new Set();\n    for (const r of sysRefs.slice(0, 2)) keep.add(r);\n    const rem = 4 - keep.size;\n    for (const r of msgRefs.slice(-rem)) keep.add(r);\n    for (const r of refs) {\n      if (!keep.has(r)) delete r.b.cache_control;\n    }\n  }\n}\n\nfunction sanitizeRequest(input) {\n  const fam = normalizeFam(input.fam, input.model || (input.body && input.body.model));\n  const rawBody = input.body;\n  if (!rawBody || typeof rawBody !== 'object') {\n    throw new Error('FAIL-CLOSED (REV13): body must be an object for fam \"' + fam + '\"');\n  }\n  const o = deepCleanClone(rawBody);\n  const directModel = normalizeDirectModel(fam, input.model || o.model);\n  const convId = String(input.conv_id || '');\n  const stage = String(input.stage || '');\n\n  if (fam === 'openai') {\n    const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);\n    const cleanMsgs = msgs.map(m => ({ role: m.role === 'model' ? 'assistant' : m.role, content: flattenContent(m.content) }));\n    const req = {\n      model: directModel,\n      messages: cleanMsgs,\n      max_completion_tokens: o.max_completion_tokens != null\n        ? o.max_completion_tokens\n        : (o.max_tokens != null ? o.max_tokens : (o.generationConfig && o.generationConfig.maxOutputTokens != null ? o.generationConfig.maxOutputTokens : 8192))\n    };\n    if (o.response_format) req.response_format = o.response_format;\n    const rawCk = String(input.cache_key || o.prompt_cache_key || convId || ('odv1:' + (stage || 'call')));\n    req.prompt_cache_key = rawCk.slice(0, 64);\n    req.prompt_cache_retention = '24h';\n    // Temperature intentionally omitted on direct OpenAI reasoning models (prevents HTTP 400).\n    return { fam, model: directModel, req_body: req };\n  }\n\n  if (fam === 'gemini') {\n    if (Array.isArray(o.contents)) {\n      const genCfg = Object.assign({}, o.generationConfig || {});\n      for (const k of Array.from(FORBIDDEN_04_KEYS)) delete genCfg[k];\n      const contents = o.contents.map(c => ({\n        role: c && c.role === 'assistant' ? 'model' : (c && c.role ? c.role : 'user'),\n        parts: Array.isArray(c && c.parts) ? c.parts.map(p => ({ text: String((p && p.text) || '') })) : [{ text: flattenContent(c && c.content) }]\n      }));\n      const req = {};\n      if (o.systemInstruction) req.systemInstruction = o.systemInstruction;\n      req.contents = contents;\n      if (Object.keys(genCfg).length) req.generationConfig = genCfg;\n      return { fam, model: directModel, req_body: req };\n    }\n    const msgs = Array.isArray(o.messages) ? o.messages : [];\n    const sysParts = [];\n    const contents = [];\n    for (const m of msgs) {\n      if (!m) continue;\n      const txt = flattenContent(m.content);\n      if (m.role === 'system') {\n        if (txt) sysParts.push(txt);\n        continue;\n      }\n      const gRole = m.role === 'assistant' || m.role === 'model' ? 'model' : 'user';\n      if (contents.length && contents[contents.length - 1].role === gRole) {\n        contents[contents.length - 1].parts.push({ text: txt });\n      } else {\n        contents.push({ role: gRole, parts: [{ text: txt }] });\n      }\n    }\n    if (!contents.length) contents.push({ role: 'user', parts: [{ text: '' }] });\n    if (contents[0].role !== 'user') contents.unshift({ role: 'user', parts: [{ text: '(continue)' }] });\n    const genCfg = {};\n    if (typeof o.temperature === 'number') genCfg.temperature = o.temperature;\n    const maxTok = o.max_completion_tokens != null ? o.max_completion_tokens : o.max_tokens;\n    if (maxTok != null) genCfg.maxOutputTokens = maxTok;\n    if (o.response_format && o.response_format.type === 'json_object') genCfg.responseMimeType = 'application/json';\n    const req = {};\n    if (sysParts.length) req.systemInstruction = { parts: [{ text: sysParts.join('\\n\\n') }] };\n    req.contents = contents;\n    if (Object.keys(genCfg).length) req.generationConfig = genCfg;\n    return { fam, model: directModel, req_body: req };\n  }\n\n  if (fam === 'anthropic') {\n    const isDebater = /^(?:d|c)[1-4](?:b)?\\b/i.test(stage);\n    const msgsIn = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);\n    const sysTexts = [];\n    const nonSys = [];\n    for (const m of msgsIn) {\n      if (!m) continue;\n      if (m.role === 'system') sysTexts.push(flattenContent(m.content));\n      else nonSys.push(m);\n    }\n    let sysOut = o.system;\n    if (sysOut === undefined && sysTexts.length) {\n      const cc = isDebater ? { type: 'ephemeral' } : { type: 'ephemeral', ttl: '1h' };\n      sysOut = [{ type: 'text', text: sysTexts.join('\\n\\n'), cache_control: cc }];\n    }\n    const cleanedMsgs = [];\n    for (const m of nonSys) {\n      const role = m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user';\n      let content = m.content;\n      if (Array.isArray(content)) {\n        content = content.map(b => {\n          if (typeof b === 'string') return { type: 'text', text: b };\n          const nb = Object.assign({}, b);\n          if (nb.type == null) nb.type = 'text';\n          return nb;\n        });\n      } else {\n        content = String(content == null ? '' : content);\n      }\n      if (cleanedMsgs.length && cleanedMsgs[cleanedMsgs.length - 1].role === role) {\n        const prev = cleanedMsgs[cleanedMsgs.length - 1];\n        const prevArr = Array.isArray(prev.content) ? prev.content : [{ type: 'text', text: prev.content }];\n        const curArr = Array.isArray(content) ? content : [{ type: 'text', text: content }];\n        prev.content = prevArr.concat(curArr);\n      } else {\n        cleanedMsgs.push({ role, content });\n      }\n    }\n    if (!cleanedMsgs.length) cleanedMsgs.push({ role: 'user', content: '' });\n    if (sysOut !== undefined) sanitizeAnthropicBreakpoints(sysOut, cleanedMsgs);\n    else sanitizeAnthropicBreakpoints(null, cleanedMsgs);\n    const req = {\n      model: directModel,\n      max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192)\n    };\n    if (sysOut !== undefined) req.system = sysOut;\n    req.messages = cleanedMsgs;\n    if (typeof o.temperature === 'number') req.temperature = o.temperature;\n    return { fam, model: directModel, req_body: req };\n  }\n\n  if (fam === 'grok' || fam === 'deepseek' || fam === 'mimo') {\n    const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);\n    const req = {\n      model: directModel,\n      messages: msgs.map(m => ({ role: m.role === 'model' ? 'assistant' : m.role, content: flattenContent(m.content) })),\n      max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192)\n    };\n    if (typeof o.temperature === 'number') req.temperature = o.temperature;\n    if (o.response_format) req.response_format = o.response_format;\n    return { fam, model: directModel, req_body: req };\n  }\n\n  // OpenRouter unified WRAPPER_V1 fallback (meta/, qwen/, google/, anthropic/; excludes openai/)\n  const req = Object.assign({}, o, { model: directModel });\n  delete req.prompt_cache_key;\n  delete req.prompt_cache_retention;\n  if (!req.session_id && convId) req.session_id = convId.slice(0, 64);\n  if (/^z-ai\\//.test(directModel)) {\n    req.provider = { order: ['z-ai'], allow_fallbacks: false };\n  }\n  if (/^(?:meta|qwen|google|anthropic)\\//.test(directModel) && Array.isArray(req.messages)) {\n    let longestIdx = -1, longestLen = 0;\n    req.messages.forEach((m, i) => {\n      if (m && m.role === 'user' && typeof m.content === 'string' && m.content.length > longestLen) {\n        longestLen = m.content.length;\n        longestIdx = i;\n      }\n    });\n    let marks = 0;\n    req.messages = req.messages.map((m, i) => {\n      if (!m) return m;\n      if (m.role === 'system' && typeof m.content === 'string' && m.content.length > 0 && marks < 4) {\n        marks++;\n        return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] };\n      }\n      if (i === longestIdx && typeof m.content === 'string' && marks < 4) {\n        marks++;\n        return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] };\n      }\n      return m;\n    });\n  }\n  return { fam: 'openrouter', model: directModel, req_body: req };\n}\n\nconst ORDER = ['anthropic', 'openai', 'gemini', 'grok', 'mimo', 'openrouter', 'deepseek'];\nreturn $input.all().map(it => {\n  const j = (it && it.json) || {};\n  const res = sanitizeRequest({\n    fam: j.fam,\n    model: j.model,\n    body: j.body,\n    cache_key: j.cache_key,\n    conv_id: j.conv_id,\n    stage: j.stage\n  });\n  return {\n    json: {\n      fam: res.fam,\n      model: res.model,\n      route_idx: ORDER.indexOf(res.fam),\n      conv_id: String(j.conv_id || ''),\n      stage: String(j.stage || ''),\n      req_body: res.req_body\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "id": "64c97c69-57d4-4a48-9cd1-11c3fbf6be6f",
+      "name": "Prepare Direct Request"
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 7,
+        "output": "={{ $json.route_idx }}"
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        520,
+        300
+      ],
+      "id": "6479dbb4-68df-43e6-9409-306137493e50",
+      "name": "Direct Route"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        800,
+        60
+      ],
+      "id": "a7806b91-676e-47b3-8a76-c87e8ddb8b80",
+      "name": "Direct Call anthropic",
+      "credentials": {
+        "anthropicApi": {
+          "id": "rGnzgJBTBRDmDPA4",
+          "name": "Anthropic key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        800,
+        170
+      ],
+      "id": "fc39a033-d9e5-4d10-9af7-2e77a1a880fb",
+      "name": "Direct Call openai",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "dA6k9ZaS4cl8JimR",
+          "name": "OpenAI Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + String($json.model || '').replace(/^models\\//, '') + ':generateContent' }}",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        800,
+        280
+      ],
+      "id": "35abcc3f-a26c-4b01-af50-8753c5e72887",
+      "name": "Direct Call gemini",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "81PQ7Yd7S5c2ezLr",
+          "name": "Gemini API Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.x.ai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-grok-conv-id",
+              "value": "={{ $json.conv_id || \"\" }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        800,
+        390
+      ],
+      "id": "1cdbe1d8-943f-42bd-84d6-6a912082c4c2",
+      "name": "Direct Call grok",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "2bQmRJpPY4najNac",
+          "name": "Grok API Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.xiaomimimo.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        800,
+        500
+      ],
+      "id": "52794d5e-508b-42c9-b381-9f5491b26e32",
+      "name": "Direct Call mimo",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ccfYSDcnTVvKUTRk",
+          "name": "MiMo-V2.6-Pro"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-grok-conv-id",
+              "value": "={{ $json.conv_id || \"\" }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        800,
+        610
+      ],
+      "id": "e888ba0f-d727-4a65-bce0-a30179df5bef",
+      "name": "Direct Call openrouter",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3KOXDCYCjkii6i56",
+          "name": "OpenRouter"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        800,
+        720
+      ],
+      "id": "59e7c3ca-1279-4252-a6f3-5af23f0ff2ab",
+      "name": "Direct Call deepseek",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "R3waesZPK7vpsV8E",
+          "name": "DeepSeek Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nfunction normalizeEnvelope(j, fallbackModel) {\n  if (!j || typeof j !== 'object') return { error: { message: 'empty response object' } };\n  if (j.error) return j;\n  const out = Object.assign({}, j);\n  if (!out.model) {\n    if (out.modelVersion) out.model = out.modelVersion;\n    else if (fallbackModel) out.model = fallbackModel;\n  }\n  if (!Array.isArray(out.choices) || !out.choices.length) {\n    if (Array.isArray(out.candidates) && out.candidates.length) {\n      const c0 = out.candidates[0] || {};\n      const parts = (c0.content && Array.isArray(c0.content.parts)) ? c0.content.parts : [];\n      const text = parts.filter(p => p && !p.thought).map(p => String(p.text || '')).join('');\n      const frRaw = String(c0.finishReason || 'STOP').toUpperCase();\n      const fr = frRaw === 'STOP' ? 'stop' : (frRaw === 'MAX_TOKENS' ? 'length' : frRaw.toLowerCase());\n      out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n    } else if (Array.isArray(out.content)) {\n      const text = out.content.filter(b => b && b.type === 'text').map(b => String(b.text || '')).join('');\n      const sr = String(out.stop_reason || 'end_turn');\n      const fr = sr === 'end_turn' ? 'stop' : (sr === 'max_tokens' ? 'length' : sr);\n      out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n    }\n  }\n  return out;\n}\n\nlet prepList = [];\ntry { prepList = $('Prepare Direct Request').all(); } catch (e) { prepList = []; }\nreturn $input.all().map((it, i) => {\n  let req = null;\n  try { req = $('Prepare Direct Request').itemMatching(i).json; } catch (e) {\n    req = (prepList[i] && prepList[i].json) || (prepList[0] && prepList[0].json) || {};\n  }\n  return { json: normalizeEnvelope((it && it.json) || {}, req && req.model) };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "id": "cf4b1d7c-75c5-4fbc-b1cf-788bad3cfeb2",
+      "name": "Normalize Direct Response"
+    }
+  ],
+  "connections": {
+    "Direct LLM In": {
+      "main": [
+        [
+          {
+            "node": "Prepare Direct Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Direct Request": {
+      "main": [
+        [
+          {
+            "node": "Direct Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Direct Route": {
+      "main": [
+        [
+          {
+            "node": "Direct Call anthropic",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Direct Call openai",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Direct Call gemini",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Direct Call grok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Direct Call mimo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Direct Call openrouter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Direct Call deepseek",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Direct Call anthropic": {
+      "main": [
+        [
+          {
+            "node": "Normalize Direct Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Direct Call openai": {
+      "main": [
+        [
+          {
+            "node": "Normalize Direct Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Direct Call gemini": {
+      "main": [
+        [
+          {
+            "node": "Normalize Direct Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Direct Call grok": {
+      "main": [
+        [
+          {
+            "node": "Normalize Direct Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Direct Call mimo": {
+      "main": [
+        [
+          {
+            "node": "Normalize Direct Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Direct Call openrouter": {
+      "main": [
+        [
+          {
+            "node": "Normalize Direct Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Direct Call deepseek": {
+      "main": [
+        [
+          {
+            "node": "Normalize Direct Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "v02XXRlIhoHzMTjJ",
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  },
+  "staticData": null,
+  "pinData": {},
+  "tags": [
+    {
+      "name": "subworkflow"
+    },
+    {
+      "name": "odv1"
+    }
+  ]
+}

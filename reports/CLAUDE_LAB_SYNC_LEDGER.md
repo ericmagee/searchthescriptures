@@ -385,3 +385,24 @@ All nine updates below were applied via append-only versioned inserts (`engine_m
 ## 7. Next Planned Append (Version 1.9)
 
 Version `1.9` of this ledger will record completed live verification Run `43424` (`Rev 12` `3434f88a`), its full five-seat Section 7.4 AAR, `E-PRESS` / `E-ASSUME` live symmetry measurements, and any resulting graduations or Engine Manual Rev 12 doc updates.
+
+---
+
+## 10. Revision 13 Live Deploy (REV13-COST-DIRECT) & Judge Order v11 (2026-11-30 11:38-12:25 CST)
+
+- **Audit & Authorization:** Full 30-day cost & cache audit (`scratch/cost_cache_routing_audit.md` #313, `scratch/cost_vs_quality_audit.md` #314); operator approved Option 1 trims + DeepSeek-V4.1-Flash-1017 direct Synthesis + MCP access + direct key routing for all 6 providers (OpenAI, Google, Anthropic, Grok, DeepSeek, MiMo) at 09:25 CST and Option 1 health-check-gated deploy at 11:03 CST.
+- **Independent Section 29 Grade:** Formal **PASS** (#327; `333/333` `candidate/verify_rev13.js` + `16/16` grader adversarial checks; `0` missing refs across 6 workflows; `5/5` revert bundles SHA-verified; `0` pointer findings; `engine_manual 04.0` zero reasoning fields; Rulings 382/383 neutrality PASS).
+- **Direct-Key Health Check (`13/13` PASS HTTP 200):** Created & published `ODV1 Direct LLM Call` (`4mskYC013vUJARaE`, `cc674820`, `11` nodes, `active: true`, `availableInMCP: true`, `errorWorkflow: v02XXRlIhoHzMTjJ`). Verified HTTP 200 across all 6 direct keys: OpenAI (`gpt-6.1-sol`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`), Google (`gemini-4-hydrogen`, `gemini-4-argon`, `gemini-4-neon`, `gemini-3.8-flash`), Anthropic (`claude-sonnet-5-5`, `claude-opus-5-5`), Grok (`grok-4.7`), DeepSeek (`deepseek-flash`), MiMo (`mimo-v2.6-pro`). Temporary probe workflows deleted.
+- **Live Workflows Published & Readback-Verified (`0` js_diffs, `connections_equal: true`, `active: true`, `availableInMCP: true`, audit `43214`):**
+  1. `WALL-2024 Panel Judge Call` (`Y1VIsNB6KBrs1znP`): `d19d8de6 -> c8656aae` (`6 -> 13` nodes, `availableInMCP: true`).
+  2. `ODV1 Cure Call` (`c7366RPLb8vdMQg6`): `65444f6f -> 966201a8` (`5 -> 13` nodes).
+  3. `WALL-2024 Early Alternate` (`SX4ZWtgHNs96uBOo`): `497ffa2c -> be6107bb` (`4 -> 13` nodes).
+  4. `ODV1 Alternate Pass` (`MqQHRl7mQQ0z8QdT`): `ff37b161 -> fc9719f1` (`155 -> 162` nodes; `unpack_lib V4b/V5 ok: true`).
+  5. `TRUTH - ORACLE_DEBATE_V1 (BB-4607)` (`moMxiV4Irg1uRBZN`): `3434f88a -> 82dbf49b` (`431 -> 495` nodes; `lib_sha16: ebf6267635acc897`, `map_sha16_engine: a5e3c4e82059bda8`, `unpack_lib V1..V5 ok: true`, `verify_manual_pointers: 0 findings`).
+- **Database Updates Live (ASK 494 A2 grants verified):**
+  - `model_prices`: 10 direct models seeded (13 rows total).
+  - `record_debate_row_tokens`: model-name normalization + longest-prefix dated snapshot match + `$0` OpenRouter guard.
+  - `model_config`: all 6 direct provider routes active; `deepseek_debate` (`deepseek-flash`) active for Synthesis; `deepseek` judge row `active=false`; `luna` active for enforcers.
+  - `odv1_record_panel_substitution` (`+opus`, `+grok`), `dash_judge_lineup` (`+opus`).
+  - `odv1_judge_order` **v11**: `panel: [grok, qwen4max, hydrogen, gemini]`, `alternate: [sol, sol62, chatgpt, spark, neon, argon, opus, sonnet]` (`luna` removed from judging; `sonnet` kept dead last; Grok JFL history kept intact per operator 12:29 CST).
+- **Live Run Status:** Zero live debates started (LIVE AND UNEXERCISED: `0/2`).
