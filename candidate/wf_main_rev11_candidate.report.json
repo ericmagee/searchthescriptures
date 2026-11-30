@@ -1,0 +1,1156 @@
+{
+ "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev10_readback.json",
+ "base_versionId": "9264394b-ae88-4bf8-aea0-52d56b3adb16",
+ "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\patch_rev11.json",
+ "patch_sha256": "d066146a33a99f46f8fa9b09c109ddf070af367efaf5088583667c3503e74bf8",
+ "lib_lines_changed": [
+  {
+   "lib_index": 1477,
+   "users": [
+    "Alt Gate Build",
+    "Alt Gate Record",
+    "Alternate Merge 1",
+    "Alternate Merge Seat",
+    "Gate Build",
+    "Gate Record",
+    "R2 Alt Gate Build",
+    "R2 Alt Gate Record",
+    "R2 Alternate Merge",
+    "R2 Alternate Merge Seat",
+    "Late Gate Build",
+    "Alt Late Gate Build",
+    "R2 Alt Late Gate Build"
+   ],
+   "old_sha256": "612f1efe54aa1a2ca4623481912ec1795e2053ec2dc981cdeb7613d692b42d23",
+   "new_sha256": "e6fa06a79f1b2e6e5a18c60e11cfa076e5cb01f4e72e2c74ea969abae57b719f",
+   "old_len": 15495,
+   "new_len": 15457
+  },
+  {
+   "lib_index": 1831,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record",
+    "Late Gate Build",
+    "Alt Late Gate Build",
+    "R2 Alt Late Gate Build"
+   ],
+   "old_sha256": "429efb279381bc7968a1971f8229f70323c80e8148527c06507db83eee89d1e0",
+   "new_sha256": "fecf459940842a4a2fbcf71c02cf1f3b609111218fd050f9375068242c9500e1",
+   "old_len": 114,
+   "new_len": 602
+  },
+  {
+   "lib_index": 1921,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "ea90ae97ae5cd82cc2956371e764c69c55de6b03d86b1359db4e47cae8e1d619",
+   "new_sha256": "c1a14bcb8fff6a2dab199eb26fb305802c7ce7693e6f621908422e187854015f",
+   "old_len": 15630,
+   "new_len": 15816
+  },
+  {
+   "lib_index": 1926,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "6211a56f44ccdd2b53c614de1138ff58b8141db243e6ac9b842fade725d24e58",
+   "new_sha256": "4095f12af0d145b7a3addd7a446f10aa6a68adc39f2d27d15c92a948e5918f47",
+   "old_len": 150,
+   "new_len": 349
+  },
+  {
+   "lib_index": 1927,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "0894da0ff2f7f5ce9d41f3bf23c694143a68fee9d32c9bc4ae58d6a54ec0e005",
+   "new_sha256": "af7d10471e2e2f022423ed2169a60de110ea9f479829a344fc0b374229594d4b",
+   "old_len": 232,
+   "new_len": 425
+  },
+  {
+   "lib_index": 1932,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "a72694109a83c55635875552d78caa4647ba5d7d157d0e0195fe15e3e47f5884",
+   "new_sha256": "d19259a0fd3cfde4502b0b66d7fa6e80d80686b03721be5ad7a55c9687e8d308",
+   "old_len": 761,
+   "new_len": 906
+  },
+  {
+   "lib_index": 2385,
+   "users": [
+    "Alt Gate Build",
+    "Gate Build",
+    "R2 Alt Gate Build"
+   ],
+   "old_sha256": "8d2e7f3b97b54b7278c39646f6eefc1207bed7cfa169c578271e5e4f29b3be3b",
+   "new_sha256": "2ee188263e6e2c9dbbb9a30eb13223a6d0a775c36eef03296fddc364122df4d1",
+   "old_len": 104,
+   "new_len": 60
+  },
+  {
+   "lib_index": 2388,
+   "users": [
+    "Alt Gate Build",
+    "Gate Build",
+    "R2 Alt Gate Build"
+   ],
+   "old_sha256": "731903a88e9aba10462482cffabc79704dbc074122d591b80a4cbe52b4c5f13f",
+   "new_sha256": "b517bd520f695c0332780a2a74c9032dd982996274becd66faffb200774b83d8",
+   "old_len": 184,
+   "new_len": 156
+  },
+  {
+   "lib_index": 2389,
+   "users": [
+    "Alt Gate Build",
+    "Gate Build",
+    "R2 Alt Gate Build"
+   ],
+   "old_sha256": "efe93b48bab059393377b1c5abb1b5c2e472ef0d9ef089ef066116c4d694d7c0",
+   "new_sha256": "a23023eee4d583c0dcb02f0e1e9d8004985a90e717cbe40c1ba7e566c256ad5c",
+   "old_len": 138,
+   "new_len": 175
+  },
+  {
+   "lib_index": 2394,
+   "users": [
+    "Alt Gate Build",
+    "Gate Build",
+    "R2 Alt Gate Build"
+   ],
+   "old_sha256": "823a72636cfb5c02739b2f8697708ee2fca8076615c370c7a13c11e5b7ba8532",
+   "new_sha256": "dca8289766039de74629e61a2704875981bb427a63be53b335c718c661714d96",
+   "old_len": 162,
+   "new_len": 333
+  },
+  {
+   "lib_index": 2395,
+   "users": [
+    "Alt Gate Build",
+    "Gate Build",
+    "R2 Alt Gate Build"
+   ],
+   "old_sha256": "87972a3b85d39098a3eae64166633c19263dcfdb8ef55a1cc7b0b96e06f14803",
+   "new_sha256": "6d9f4da98d9f45ccfb2e405eb55ba2da93361a7bf90bcd4acfb6db74c987c7d9",
+   "old_len": 366,
+   "new_len": 421
+  },
+  {
+   "lib_index": 2397,
+   "users": [
+    "Alt Gate Build",
+    "Gate Build",
+    "R2 Alt Gate Build"
+   ],
+   "old_sha256": "99296faf16aee83a33b89dfcea85f806c810a92dd00539be184d5a484d8f054f",
+   "new_sha256": "aaf575eb9805bc7acad0a1a496fbe7f8eae139cce2702a10d2e445c994da2951",
+   "old_len": 245,
+   "new_len": 313
+  },
+  {
+   "lib_index": 2401,
+   "users": [
+    "Alt Gate Build",
+    "Gate Build",
+    "R2 Alt Gate Build"
+   ],
+   "old_sha256": "148a9e0447d56bd451afd8010e0a59cc3b8ae0d1d9d533e8b0437eb20f7c8853",
+   "new_sha256": "7a896c1723ea3b8424f957108bc7f6b2d32cb10e2ceba20cb68d65ea05f56414",
+   "old_len": 143,
+   "new_len": 220
+  },
+  {
+   "lib_index": 2402,
+   "users": [
+    "Alt Gate Build",
+    "Gate Build",
+    "R2 Alt Gate Build"
+   ],
+   "old_sha256": "01a3e9ed3429f28526689f51a43f939f86422ef139f12b5adbc6175b1db0a628",
+   "new_sha256": "7ff15fbf5c83baab6188d7d78cf0e80edade5c0e09bc195076bcf893c3f344ae",
+   "old_len": 133,
+   "new_len": 228
+  },
+  {
+   "lib_index": 2613,
+   "users": [
+    "Alt Send Back Build",
+    "Alt Send Back Record",
+    "R2 Alt Send Back Build",
+    "R2 Alt Send Back Record",
+    "Send Back Build",
+    "Send Back Record"
+   ],
+   "old_sha256": "c43c41f04030b1887d60f6f5e893684570e5c0a1f0462c21589084bc32c71320",
+   "new_sha256": "8a4f07e952389eb6a2b40e4f134f68e3780ea8ca5795d8ded605f3188e61f9fe",
+   "old_len": 392,
+   "new_len": 817
+  },
+  {
+   "lib_index": 2621,
+   "users": [
+    "Alt Send Back Record",
+    "R2 Alt Send Back Record",
+    "Send Back Record"
+   ],
+   "old_sha256": "6543fe8f5f484936d9320bb69c1fb31e3324da5ce6d1921d36c3d5c754849a14",
+   "new_sha256": "9b256a0c0ca34c0f13a34f7b6abdacb269698ddfe9641fe6c176161d0056a83d",
+   "old_len": 158,
+   "new_len": 1120
+  },
+  {
+   "lib_index": 2785,
+   "users": [
+    "Alt Send Back Record",
+    "R2 Alt Send Back Record",
+    "Send Back Record"
+   ],
+   "old_sha256": "162db1ce65da989d1ecf8b01da78b902c8633d7f84493cc89c8a2c3f76b84be8",
+   "new_sha256": "44cd60d18eaebd3d4fa5a098002b54c260fe01d27e369280d442fb2d46267d9b",
+   "old_len": 208,
+   "new_len": 224
+  },
+  {
+   "lib_index": 2796,
+   "users": [
+    "Alt Send Back Record",
+    "R2 Alt Send Back Record",
+    "Send Back Record"
+   ],
+   "old_sha256": "8a6ff6f427dbf7f043eedcd1800b73d064675c43a42481eb2fb94fcaba97af97",
+   "new_sha256": "6a63b3131375213d0b3eeff02a09be40b8dd719e4e40df5a294364fc37bdfa71",
+   "old_len": 1158,
+   "new_len": 1390
+  },
+  {
+   "lib_index": 3462,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record",
+    "Late Gate Build",
+    "Alt Late Gate Build",
+    "R2 Alt Late Gate Build"
+   ],
+   "old_sha256": "67bf352d7ec1f4cc5a2c09bb7714b3f10bbf90861099310e0a29b552cdf0f7ed",
+   "new_sha256": "f415953018649c64a591493c8c749745f635e322158c041316d1cea18c6bf422",
+   "old_len": 809,
+   "new_len": 826
+  },
+  {
+   "lib_index": 3467,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "8cec9615b0e9dc7cc486fb474e661921c2c447a8b50a55a6f7d2bcdbab3eb1f8",
+   "new_sha256": "a721e03a75b510b765f15169bd7504d558970b53f1eb84ffab3c26b428b312d8",
+   "old_len": 463,
+   "new_len": 473
+  },
+  {
+   "lib_index": 3471,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "7c716910b15a9332c4a4734b007c16160ffb039e34eb7ee3d4db7fa5b8b4839c",
+   "new_sha256": "95595a2792486aef56c25cd0e8c3f8afa0ee469dc87ce5e2c79ac3c2f163dece",
+   "old_len": 1666,
+   "new_len": 566
+  },
+  {
+   "lib_index": 3472,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "83e427480153c2ef3c616e20ae8fb87f1f7599e1538c12a075bc85bf33d0a220",
+   "new_sha256": "02ed69df51d43f1f941c815ed66c246d4c57f370c42c20247b0eb165e9fb3110",
+   "old_len": 812,
+   "new_len": 857
+  },
+  {
+   "lib_index": 3474,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "64c50bb5868f5430482f5d620302d8818b6ad43238801ef8457aa0e6dbf3f35a",
+   "new_sha256": "857a0b4a36c851c2400ffc551d16d6f2c533a0fc815c4da19ccf3ee87420194a",
+   "old_len": 1765,
+   "new_len": 1367
+  },
+  {
+   "lib_index": 3475,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "4657e5ea0cda1e81c50f53797053947c42df1b6e15f98a4c8d6698f1f5f0b9bf",
+   "new_sha256": "8498b2c702888ec53108a1f08e79a7de34fabd766b0cd0c546210207cd515c22",
+   "old_len": 182,
+   "new_len": 245
+  },
+  {
+   "lib_index": 3476,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "6d1b05f0aa7734c0c40bd823aa67d51540e632c005e6e7623233331cf0f882eb",
+   "new_sha256": "445882796ee7ed577e7103c644f85c7134f1304f3f053836ca62922f2ae04248",
+   "old_len": 228,
+   "new_len": 310
+  },
+  {
+   "lib_index": 3478,
+   "users": [
+    "Alt Gate Record",
+    "Gate Record",
+    "R2 Alt Gate Record"
+   ],
+   "old_sha256": "c3674cf7b897badf5b9e4bf8ae7d2c81cf1521996f9805ef66ecd04152a6bf1e",
+   "new_sha256": "af2f817a4fc7bd1b5ae01aa4f0f9fc9237bcbcbbcf5fa3a29b1569c6a7d37f1f",
+   "old_len": 1281,
+   "new_len": 803
+  },
+  {
+   "lib_index": 3481,
+   "users": [
+    "Late Gate Build",
+    "Alt Late Gate Build",
+    "R2 Alt Late Gate Build"
+   ],
+   "old_sha256": "f63fdcf53be6c7122339fe99d0d640891500f6268c566505ae22b2149a242051",
+   "new_sha256": "266c918f917c343f6b2741ce43bbb63dd1c5cfc96fdce101074c818d1fa538ea",
+   "old_len": 90,
+   "new_len": 254
+  },
+  {
+   "lib_index": 3482,
+   "users": [
+    "Late Gate Build",
+    "Alt Late Gate Build",
+    "R2 Alt Late Gate Build"
+   ],
+   "old_sha256": "4d357c61fbc9894f1819278902a4cf289d60f6223072465d1f4bf68a4092da5c",
+   "new_sha256": "02e91ae9f582fafddaafbd56bfb946a90d3c9439c8ee8252b6a8bff9287f0bd8",
+   "old_len": 669,
+   "new_len": 734
+  }
+ ],
+ "map_n_changed": {
+  "Alt Gate Build": {
+   "old": 288669,
+   "new": 298121
+  },
+  "Alt Gate Record": {
+   "old": 381375,
+   "new": 405244
+  },
+  "Alt Send Back Build": {
+   "old": 217589,
+   "new": 218014
+  },
+  "Alt Send Back Record": {
+   "old": 218503,
+   "new": 220138
+  },
+  "Alternate Merge 1": {
+   "old": 217900,
+   "new": 217862
+  },
+  "Alternate Merge Seat": {
+   "old": 440170,
+   "new": 440132
+  },
+  "Gate Build": {
+   "old": 290155,
+   "new": 299607
+  },
+  "Gate Record": {
+   "old": 382839,
+   "new": 406708
+  },
+  "R2 Alt Gate Build": {
+   "old": 288690,
+   "new": 298142
+  },
+  "R2 Alt Gate Record": {
+   "old": 381411,
+   "new": 405280
+  },
+  "R2 Alt Send Back Build": {
+   "old": 217561,
+   "new": 217986
+  },
+  "R2 Alt Send Back Record": {
+   "old": 218557,
+   "new": 220192
+  },
+  "R2 Alternate Merge": {
+   "old": 217960,
+   "new": 217922
+  },
+  "R2 Alternate Merge Seat": {
+   "old": 440194,
+   "new": 440156
+  },
+  "Send Back Build": {
+   "old": 218840,
+   "new": 219265
+  },
+  "Send Back Record": {
+   "old": 218543,
+   "new": 220178
+  },
+  "Late Gate Build": {
+   "old": 357337,
+   "new": 382488
+  },
+  "Alt Late Gate Build": {
+   "old": 355843,
+   "new": 380994
+  },
+  "R2 Alt Late Gate Build": {
+   "old": 355858,
+   "new": 381009
+  }
+ },
+ "nodes_changed": [
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Shared Library",
+   "old_sha256": "9fc9f0e1ae699a39dd4c5d00893d202e96c402374698da4f79ffbd853aeea423",
+   "new_sha256": "0b667ef28f9360bc1d147310e4e78cc7f97566c231b25dbc995f9e0285613d4d",
+   "old_len": 1427625,
+   "new_len": 1437193
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "C1B Build",
+   "old_sha256": "4f92bd8cd52f7c84289f16ba384f4e63fcff91ae8376193b52f8fc19bb1055ea",
+   "new_sha256": "186e349e0d9cb3cdd6230895261e81d42ed4a26ab90eeb2af6e7ab18ef8aa4da",
+   "old_len": 7284,
+   "new_len": 7400,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "D2B Build",
+   "old_sha256": "af66a7cb0a30fad8a14738cfa2f13044ca084032d86a171ba0fcf86f2f386af3",
+   "new_sha256": "8e05e7b5b0ec7d3a4eb8493f30536c7c2dbe77f89ed29b536d9c35c35b99cb43",
+   "old_len": 7358,
+   "new_len": 7474,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "C2B Build",
+   "old_sha256": "a9477f02a8325506db129ad8c27f48918e3b8d20b5ac118c8cc9c8a680596b1c",
+   "new_sha256": "a5bb3098218c7f42e942d3ce6eb76ef8df5f74330dd2d15a6c8dfd7b7938b4ec",
+   "old_len": 9698,
+   "new_len": 9814,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "D3B Build",
+   "old_sha256": "280121d8648e51807b5a7a274839b7af87b907a9d3be577e7030b9e5fca9267e",
+   "new_sha256": "125214bc96bfd5cd570e86678262be8503396c83e4a1d3390b35ce5eb93f990e",
+   "old_len": 9406,
+   "new_len": 9522,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "C3B Build",
+   "old_sha256": "3dccd958cd0992b01b8d08d45fdec9256590ccbe573cbb0244b85de40d099d09",
+   "new_sha256": "9674f227c5bbf432688e442e7beaf3ce1cd3347eaae87514934908805d601c1a",
+   "old_len": 7794,
+   "new_len": 7910,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "D4B Build",
+   "old_sha256": "c71b493a4011f9cb06b40617df70558c7672bcc0b93c712b4b637ad76fa52fac",
+   "new_sha256": "fe6f3764b2ea84ff7d0ff03696ce03c12f2ef569f45e5934051245ce4d859048",
+   "old_len": 11887,
+   "new_len": 12003,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "C4B Build",
+   "old_sha256": "7b2d9d23a0f95b5460e146032dadcf03560439769bea2df7142340c37dd8b23e",
+   "new_sha256": "45d6999ea289289260d553aa8d7b0168636754070eaddbffe2b0100f04a55bb7",
+   "old_len": 8037,
+   "new_len": 8153,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "C3G Build",
+   "old_sha256": "158d6454d79de9724a674147078ec2f5f941b582b507fff2257b0045f2d4a15e",
+   "new_sha256": "81cb58667fa84146c897689100375fa5aaae3130aef8977240f2740f83a6ae85",
+   "old_len": 1896,
+   "new_len": 2010,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "C4G Build",
+   "old_sha256": "d44b2febb7f8a3cf7278e74c2ba911c7ce03a2ddbc3ce249de95bddb868b0948",
+   "new_sha256": "4a3fe64e9fd1f0cca23f4e54ac86306409def2ae91e186763c09f11e4927ceee",
+   "old_len": 1699,
+   "new_len": 1813,
+   "new_computed_dollar": 0
+  }
+ ],
+ "ops": [
+  {
+   "id": "REV11-11.3-LIB1477-64E1B",
+   "occurrences": 1,
+   "delta_chars": -36,
+   "target": "LIB[1477]"
+  },
+  {
+   "id": "REV11-11.4-LIB1477-64E4",
+   "occurrences": 1,
+   "delta_chars": -7,
+   "target": "LIB[1477]"
+  },
+  {
+   "id": "REV11-11.4-LIB1477-64E4-NOBADPAREN",
+   "occurrences": 1,
+   "delta_chars": 5,
+   "target": "LIB[1477]"
+  },
+  {
+   "id": "REV11-11.6-LIB1831-GATE-CURE-ELAY",
+   "occurrences": 1,
+   "delta_chars": 488,
+   "target": "LIB[1831]"
+  },
+  {
+   "id": "REV11-11.2-LIB1921-GATESKIP-SCK",
+   "occurrences": 1,
+   "delta_chars": 186,
+   "target": "LIB[1921]"
+  },
+  {
+   "id": "REV11-11.2-LIB1926-GR-FIRST-ESCK",
+   "occurrences": 1,
+   "delta_chars": 199,
+   "target": "LIB[1926]"
+  },
+  {
+   "id": "REV11-11.2-LIB1927-GR-REG-FALLBACK",
+   "occurrences": 1,
+   "delta_chars": 193,
+   "target": "LIB[1927]"
+  },
+  {
+   "id": "REV11-11.2-LIB1932-NON-GB-SCK-REC",
+   "occurrences": 1,
+   "delta_chars": 145,
+   "target": "LIB[1932]"
+  },
+  {
+   "id": "REV11-11.2-LIB2385-NO-EARLY-SB-SKIP",
+   "occurrences": 1,
+   "delta_chars": -44,
+   "target": "LIB[2385]"
+  },
+  {
+   "id": "REV11-11.2-LIB2388-NO-SEAT-SB-SKIP",
+   "occurrences": 1,
+   "delta_chars": -28,
+   "target": "LIB[2388]"
+  },
+  {
+   "id": "REV11-11.2-11.6-LIB2389-GBEMIT",
+   "occurrences": 1,
+   "delta_chars": 37,
+   "target": "LIB[2389]"
+  },
+  {
+   "id": "REV11-11.2-LIB2394-GB-BODY-FALLBACK",
+   "occurrences": 1,
+   "delta_chars": 171,
+   "target": "LIB[2394]"
+  },
+  {
+   "id": "REV11-11.2-LIB2395-GB-MSG-INTRO",
+   "occurrences": 1,
+   "delta_chars": 55,
+   "target": "LIB[2395]"
+  },
+  {
+   "id": "REV11-11.2-LIB2397-GB-RENDER-ESCK",
+   "occurrences": 1,
+   "delta_chars": 68,
+   "target": "LIB[2397]"
+  },
+  {
+   "id": "REV11-11.2-LIB2401-GB-FALLBACK-MSGS",
+   "occurrences": 1,
+   "delta_chars": 77,
+   "target": "LIB[2401]"
+  },
+  {
+   "id": "REV11-11.2-LIB2402-GB-FALLBACK-META",
+   "occurrences": 1,
+   "delta_chars": 95,
+   "target": "LIB[2402]"
+  },
+  {
+   "id": "REV11-11.1-LIB2613-PAB-CHARGES-SPARED",
+   "occurrences": 1,
+   "delta_chars": 425,
+   "target": "LIB[2613]"
+  },
+  {
+   "id": "REV11-11.1-LIB2621-PAB-CURE-UNNEG",
+   "occurrences": 1,
+   "delta_chars": 962,
+   "target": "LIB[2621]"
+  },
+  {
+   "id": "REV11-11.6-LIB2785-SHOWN-REF",
+   "occurrences": 1,
+   "delta_chars": 16,
+   "target": "LIB[2785]"
+  },
+  {
+   "id": "REV11-11.6-LIB2796-ELAY-GATE-RETRY",
+   "occurrences": 1,
+   "delta_chars": 232,
+   "target": "LIB[2796]"
+  },
+  {
+   "id": "REV11-11.6-LIB3462-OPA-SKIP-ELAY",
+   "occurrences": 1,
+   "delta_chars": 17,
+   "target": "LIB[3462]"
+  },
+  {
+   "id": "REV11-11.2-LIB3467-LGS-KEEP-SCK1",
+   "occurrences": 1,
+   "delta_chars": 10,
+   "target": "LIB[3467]"
+  },
+  {
+   "id": "REV11-11.2-LIB3471-USE-SCKEVAL",
+   "occurrences": 1,
+   "delta_chars": -1100,
+   "target": "LIB[3471]"
+  },
+  {
+   "id": "REV11-11.2-LIB3472-COUNT-SCK1",
+   "occurrences": 1,
+   "delta_chars": 45,
+   "target": "LIB[3472]"
+  },
+  {
+   "id": "REV11-11.2-LIB3474-AUDIT-SCK1-SHARED",
+   "occurrences": 1,
+   "delta_chars": -398,
+   "target": "LIB[3474]"
+  },
+  {
+   "id": "REV11-11.2-LIB3475-ADD-SCK1",
+   "occurrences": 1,
+   "delta_chars": 63,
+   "target": "LIB[3475]"
+  },
+  {
+   "id": "REV11-11.2-LIB3476-SEATS-SCK1",
+   "occurrences": 1,
+   "delta_chars": 82,
+   "target": "LIB[3476]"
+  },
+  {
+   "id": "REV11-11.2-LIB3478-ROWS-SCK1-SHARED",
+   "occurrences": 1,
+   "delta_chars": -478,
+   "target": "LIB[3478]"
+  },
+  {
+   "id": "REV11-11.2-LIB3481-LGB-ESCK",
+   "occurrences": 1,
+   "delta_chars": 164,
+   "target": "LIB[3481]"
+  },
+  {
+   "id": "REV11-11.2-LIB3482-LGB-NODUP",
+   "occurrences": 1,
+   "delta_chars": 65,
+   "target": "LIB[3482]"
+  },
+  {
+   "id": "REV11-HELPERS-APPEND",
+   "occurrences": 7,
+   "delta_chars": 7458,
+   "target": "LIB[3946..3952]"
+  },
+  {
+   "id": "REV11-11.2-MAP-Gate_Build-SCK",
+   "target": "MAP[Gate Build]",
+   "occurrences": 2,
+   "delta_chars": 7557
+  },
+  {
+   "id": "REV11-11.2-MAP-Gate_Build-GBEMIT",
+   "target": "MAP[Gate Build]",
+   "occurrences": 1,
+   "delta_chars": 1500
+  },
+  {
+   "id": "REV11-11.2-MAP-Alt_Gate_Build-SCK",
+   "target": "MAP[Alt Gate Build]",
+   "occurrences": 2,
+   "delta_chars": 7557
+  },
+  {
+   "id": "REV11-11.2-MAP-Alt_Gate_Build-GBEMIT",
+   "target": "MAP[Alt Gate Build]",
+   "occurrences": 1,
+   "delta_chars": 1500
+  },
+  {
+   "id": "REV11-11.2-MAP-R2_Alt_Gate_Build-SCK",
+   "target": "MAP[R2 Alt Gate Build]",
+   "occurrences": 2,
+   "delta_chars": 7557
+  },
+  {
+   "id": "REV11-11.2-MAP-R2_Alt_Gate_Build-GBEMIT",
+   "target": "MAP[R2 Alt Gate Build]",
+   "occurrences": 1,
+   "delta_chars": 1500
+  },
+  {
+   "id": "REV11-11.2-MAP-Late_Gate_Build-LAY-HELPERS",
+   "target": "MAP[Late Gate Build]",
+   "occurrences": 2,
+   "delta_chars": 24454
+  },
+  {
+   "id": "REV11-11.2-MAP-Alt_Late_Gate_Build-LAY-HELPERS",
+   "target": "MAP[Alt Late Gate Build]",
+   "occurrences": 2,
+   "delta_chars": 24454
+  },
+  {
+   "id": "REV11-11.2-MAP-R2_Alt_Late_Gate_Build-LAY-HELPERS",
+   "target": "MAP[R2 Alt Late Gate Build]",
+   "occurrences": 2,
+   "delta_chars": 24454
+  },
+  {
+   "id": "REV11-11.2-MAP-Gate_Record-LAY-HELPERS",
+   "target": "MAP[Gate Record]",
+   "occurrences": 2,
+   "delta_chars": 24454
+  },
+  {
+   "id": "REV11-11.2-MAP-Alt_Gate_Record-LAY-HELPERS",
+   "target": "MAP[Alt Gate Record]",
+   "occurrences": 2,
+   "delta_chars": 24454
+  },
+  {
+   "id": "REV11-11.2-MAP-R2_Alt_Gate_Record-LAY-HELPERS",
+   "target": "MAP[R2 Alt Gate Record]",
+   "occurrences": 2,
+   "delta_chars": 24454
+  },
+  {
+   "id": "REV11-11.5-C1B_Build",
+   "occurrences": 1,
+   "delta_chars": 116,
+   "target": "C1B Build"
+  },
+  {
+   "id": "REV11-11.5-D2B_Build",
+   "occurrences": 1,
+   "delta_chars": 116,
+   "target": "D2B Build"
+  },
+  {
+   "id": "REV11-11.5-C2B_Build",
+   "occurrences": 1,
+   "delta_chars": 116,
+   "target": "C2B Build"
+  },
+  {
+   "id": "REV11-11.5-D3B_Build",
+   "occurrences": 1,
+   "delta_chars": 116,
+   "target": "D3B Build"
+  },
+  {
+   "id": "REV11-11.5-C3B_Build",
+   "occurrences": 1,
+   "delta_chars": 116,
+   "target": "C3B Build"
+  },
+  {
+   "id": "REV11-11.5-D4B_Build",
+   "occurrences": 1,
+   "delta_chars": 116,
+   "target": "D4B Build"
+  },
+  {
+   "id": "REV11-11.5-C4B_Build",
+   "occurrences": 1,
+   "delta_chars": 116,
+   "target": "C4B Build"
+  },
+  {
+   "id": "REV11-11.5-C3G_Build",
+   "occurrences": 1,
+   "delta_chars": 114,
+   "target": "C3G Build"
+  },
+  {
+   "id": "REV11-11.5-C4G_Build",
+   "occurrences": 1,
+   "delta_chars": 114,
+   "target": "C4G Build"
+  }
+ ],
+ "lib_lines_appended": [
+  {
+   "id": "REV11-HELPERS-APPEND",
+   "start": 3946,
+   "count": 7,
+   "end": 3952
+  }
+ ],
+ "map_added": [],
+ "map_inserted": [
+  {
+   "id": "REV11-11.2-MAP-Gate_Build-SCK",
+   "key": "Gate Build",
+   "entries": [
+    3559,
+    3858
+   ],
+   "to_index": 1
+  },
+  {
+   "id": "REV11-11.2-MAP-Gate_Build-GBEMIT",
+   "key": "Gate Build",
+   "entries": [
+    3950
+   ],
+   "to_index": 282
+  },
+  {
+   "id": "REV11-11.2-MAP-Alt_Gate_Build-SCK",
+   "key": "Alt Gate Build",
+   "entries": [
+    3559,
+    3858
+   ],
+   "to_index": 1
+  },
+  {
+   "id": "REV11-11.2-MAP-Alt_Gate_Build-GBEMIT",
+   "key": "Alt Gate Build",
+   "entries": [
+    3950
+   ],
+   "to_index": 282
+  },
+  {
+   "id": "REV11-11.2-MAP-R2_Alt_Gate_Build-SCK",
+   "key": "R2 Alt Gate Build",
+   "entries": [
+    3559,
+    3858
+   ],
+   "to_index": 1
+  },
+  {
+   "id": "REV11-11.2-MAP-R2_Alt_Gate_Build-GBEMIT",
+   "key": "R2 Alt Gate Build",
+   "entries": [
+    3950
+   ],
+   "to_index": 282
+  },
+  {
+   "id": "REV11-11.2-MAP-Late_Gate_Build-LAY-HELPERS",
+   "key": "Late Gate Build",
+   "entries": [
+    3497,
+    [
+     3946,
+     3952
+    ]
+   ],
+   "to_index": 282
+  },
+  {
+   "id": "REV11-11.2-MAP-Alt_Late_Gate_Build-LAY-HELPERS",
+   "key": "Alt Late Gate Build",
+   "entries": [
+    3497,
+    [
+     3946,
+     3952
+    ]
+   ],
+   "to_index": 282
+  },
+  {
+   "id": "REV11-11.2-MAP-R2_Alt_Late_Gate_Build-LAY-HELPERS",
+   "key": "R2 Alt Late Gate Build",
+   "entries": [
+    3497,
+    [
+     3946,
+     3952
+    ]
+   ],
+   "to_index": 282
+  },
+  {
+   "id": "REV11-11.2-MAP-Gate_Record-LAY-HELPERS",
+   "key": "Gate Record",
+   "entries": [
+    3497,
+    [
+     3946,
+     3952
+    ]
+   ],
+   "to_index": 282
+  },
+  {
+   "id": "REV11-11.2-MAP-Alt_Gate_Record-LAY-HELPERS",
+   "key": "Alt Gate Record",
+   "entries": [
+    3497,
+    [
+     3946,
+     3952
+    ]
+   ],
+   "to_index": 282
+  },
+  {
+   "id": "REV11-11.2-MAP-R2_Alt_Gate_Record-LAY-HELPERS",
+   "key": "R2 Alt Gate Record",
+   "entries": [
+    3497,
+    [
+     3946,
+     3952
+    ]
+   ],
+   "to_index": 282
+  }
+ ],
+ "map_edits": [],
+ "map_moved": [],
+ "idx_built": true,
+ "new_lib_sha16": "4231a77b722d67f8",
+ "base_lib_sha16": "2a5b1bbb640695cd",
+ "new_map_sha16_engine": "b595be02d5b2711d",
+ "base_map_sha16_engine": "2551074c8c3d8c03",
+ "connections_changed": [],
+ "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_main_rev11_candidate.json",
+ "out_sha256": "4b7e29d02a05f9328b5e0cab562b41bf31a4cfa58e1e4a4f752bfa65226405eb",
+ "child_out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\wf_child_rev11_candidate.json",
+ "child_out_sha256": "22b7d8a2198faf79707c4f9029527931c24e6c69b75fcaa84b5698cc7267a6e6",
+ "child_changed": false,
+ "map_sources_changed": [
+  {
+   "entry": "Alt Gate Build",
+   "added": false,
+   "old_n": 288669,
+   "new_n": 298121,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Alt Gate Record",
+   "added": false,
+   "old_n": 381375,
+   "new_n": 405244,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Alt Send Back Build",
+   "added": false,
+   "old_n": 217589,
+   "new_n": 218014,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Alt Send Back Record",
+   "added": false,
+   "old_n": 218503,
+   "new_n": 220138,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Alternate Merge 1",
+   "added": false,
+   "old_n": 217900,
+   "new_n": 217862,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Alternate Merge Seat",
+   "added": false,
+   "old_n": 440170,
+   "new_n": 440132,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Gate Build",
+   "added": false,
+   "old_n": 290155,
+   "new_n": 299607,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Gate Record",
+   "added": false,
+   "old_n": 382839,
+   "new_n": 406708,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alt Gate Build",
+   "added": false,
+   "old_n": 288690,
+   "new_n": 298142,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alt Gate Record",
+   "added": false,
+   "old_n": 381411,
+   "new_n": 405280,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alt Send Back Build",
+   "added": false,
+   "old_n": 217561,
+   "new_n": 217986,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alt Send Back Record",
+   "added": false,
+   "old_n": 218557,
+   "new_n": 220192,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alternate Merge",
+   "added": false,
+   "old_n": 217960,
+   "new_n": 217922,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alternate Merge Seat",
+   "added": false,
+   "old_n": 440194,
+   "new_n": 440156,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Send Back Build",
+   "added": false,
+   "old_n": 218840,
+   "new_n": 219265,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Send Back Record",
+   "added": false,
+   "old_n": 218543,
+   "new_n": 220178,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Late Gate Build",
+   "added": false,
+   "old_n": 357337,
+   "new_n": 382488,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Alt Late Gate Build",
+   "added": false,
+   "old_n": 355843,
+   "new_n": 380994,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alt Late Gate Build",
+   "added": false,
+   "old_n": 355858,
+   "new_n": 381009,
+   "new_computed_dollar": 0
+  }
+ ],
+ "verify_main": {
+  "checks": {
+   "V1_roundtrip_bytes_identical": true,
+   "V1b_idx_matches_exact_offsets": true,
+   "V2_header_sha_matches": true,
+   "V2b_header_linecount_matches": true,
+   "V3_all_map_entries_rebuild_to_n": true,
+   "V4a_all_map_sources_compile": true,
+   "V4b_all_code_nodes_compile": true,
+   "V5_all_stubs_rebuild": true
+  },
+  "failures": [],
+  "lib_sha16": "4231a77b722d67f8",
+  "header_sha": "4231a77b722d67f8",
+  "map_sha16_engine": "b595be02d5b2711d"
+ },
+ "verify_child": {
+  "checks": {
+   "V4b_all_code_nodes_compile": true,
+   "V5_all_stubs_rebuild": true
+  },
+  "failures": [],
+  "stub_nodes": 16
+ },
+ "verify_child_rest_of_json_identical": true,
+ "verify_rest_of_json_identical": true,
+ "verify_no_new_computed_dollar": true,
+ "ok": true
+}

@@ -55,7 +55,7 @@ function repack(basePath, patchPath, outPath, childPath, childOut) {
   const baseLines = parts.lines.slice();
   const baseMap = JSON.parse(JSON.stringify(parts.map));
   const baseSrc = {}; for (const k of Object.keys(parts.map)) baseSrc[k] = C.rebuild(baseLines, parts.map[k]);
-  ledger.lib_lines_appended = []; ledger.map_added = [];
+  ledger.lib_lines_appended = []; ledger.map_added = []; ledger.map_inserted = [];
 
   // 1. library line ops
   const byLine = {};
@@ -121,6 +121,30 @@ function repack(basePath, patchPath, outPath, childPath, childOut) {
     entry.p.splice(toIdx, 0, moved);
     ledger.map_moved.push({ id: op.id, key: op.key, entry: op.entry, from_index: fromIdx, to_index: toIdx });
     ledger.ops.push({ id: op.id, target: 'MAP[' + op.key + ']', count: 1, sha_before: null, sha_after: null });
+  }
+  // 1f. MAP element insert ops
+  for (const op of (patch.ops || []).filter(o => o.target === 'map_insert')) {
+    const entry = parts.map[op.key];
+    if (!entry || !Array.isArray(entry.p)) throw new Error(op.id + ': MAP key not found: ' + op.key);
+    if (!Array.isArray(op.entries) || !op.entries.length) throw new Error(op.id + ': map_insert requires non-empty entries array');
+    const sameEl = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    let toIdx;
+    if (op.before_entry !== undefined) {
+      toIdx = entry.p.findIndex(x => sameEl(x, op.before_entry));
+      if (toIdx < 0) throw new Error(op.id + ': MAP[' + op.key + '] before_entry not found: ' + JSON.stringify(op.before_entry));
+    } else if (op.after_entry !== undefined) {
+      const ai = entry.p.findIndex(x => sameEl(x, op.after_entry));
+      if (ai < 0) throw new Error(op.id + ': MAP[' + op.key + '] after_entry not found: ' + JSON.stringify(op.after_entry));
+      toIdx = ai + 1;
+    } else {
+      toIdx = op.to_index;
+    }
+    if (!Number.isInteger(toIdx) || toIdx < 0 || toIdx > entry.p.length) {
+      throw new Error(op.id + ': invalid to_index for MAP[' + op.key + ']: ' + toIdx);
+    }
+    entry.p.splice(toIdx, 0, ...op.entries);
+    ledger.map_inserted.push({ id: op.id, key: op.key, entries: op.entries, to_index: toIdx });
+    ledger.ops.push({ id: op.id, target: 'MAP[' + op.key + ']', occurrences: op.entries.length, delta_chars: C.rebuild(parts.lines, { p: op.entries }).length });
   }
   // 2. MAP n recompute
   for (const k of Object.keys(parts.map)) { const S = C.rebuild(parts.lines, parts.map[k]); if (baseMap[k] && S.length !== parts.map[k].n) { ledger.map_n_changed[k] = { old: parts.map[k].n, new: S.length }; parts.map[k].n = S.length; } }

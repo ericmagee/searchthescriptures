@@ -1,0 +1,250 @@
+[
+  {
+    "part": "00.0",
+    "order_index": "100",
+    "title": "Preamble (title and notice before section 0)",
+    "version": 242,
+    "chars": 1230,
+    "md5": "42920134381584c00403ad9f1907462b"
+  },
+  {
+    "part": "00.1",
+    "order_index": "200",
+    "title": "0. How to read this manual",
+    "version": 247,
+    "chars": 3185,
+    "md5": "5bc72deb04ef4c43fba112bdd1c6380d"
+  },
+  {
+    "part": "01.0",
+    "order_index": "300",
+    "title": "1. What the engine is",
+    "version": 242,
+    "chars": 961,
+    "md5": "931cb49d04173fae08926b9cf1ba5213"
+  },
+  {
+    "part": "02.0",
+    "order_index": "400",
+    "title": "2. Firing a run and reading it",
+    "version": 283,
+    "chars": 1788,
+    "md5": "27333415279f688690a2ef36b9ca9c6f"
+  },
+  {
+    "part": "03.0",
+    "order_index": "500",
+    "title": "3. Request rules (Init Seats, in this order)",
+    "version": 305,
+    "chars": 3078,
+    "md5": "017b028531b5828dbb91bd6254d8eb7a"
+  },
+  {
+    "part": "04.0",
+    "order_index": "600",
+    "title": "4. Seats, models, tokens, caching",
+    "version": 291,
+    "chars": 14932,
+    "md5": "a83461e80078dd7c8262c33737688362"
+  },
+  {
+    "part": "05.0",
+    "order_index": "700",
+    "title": "5. What each seat is given",
+    "version": 242,
+    "chars": 14317,
+    "md5": "779c8a43f712441d71996516835e39a7"
+  },
+  {
+    "part": "06.0",
+    "order_index": "800",
+    "title": "6. Rounds",
+    "version": 324,
+    "chars": 25688,
+    "md5": "9f478e3e2267497767f68df37c31291e"
+  },
+  {
+    "part": "07.0",
+    "order_index": "900",
+    "title": "7. Synthesis, single judge, diagnostic",
+    "version": 242,
+    "chars": 14737,
+    "md5": "95a51c57c2db6ecff545ade7c8e08021"
+  },
+  {
+    "part": "08.0",
+    "order_index": "1000",
+    "title": "8. The judges' rulebook",
+    "version": 325,
+    "chars": 54001,
+    "md5": "a30e2c42d30816dd759bc42815b97171"
+  },
+  {
+    "part": "09.0",
+    "order_index": "1100",
+    "title": "9. Enforcers (part 1 of 9)",
+    "version": 330,
+    "chars": 40947,
+    "md5": "b0d86b904a03a9380080281fe40d1205"
+  },
+  {
+    "part": "09.1",
+    "order_index": "1200",
+    "title": "9. Enforcers (part 2 of 9)",
+    "version": 333,
+    "chars": 47479,
+    "md5": "38c2ebc14b1127788728d1c60f388fdd"
+  },
+  {
+    "part": "09.2",
+    "order_index": "1300",
+    "title": "9. Enforcers (part 3 of 9)",
+    "version": 295,
+    "chars": 45546,
+    "md5": "bd64e6b06d8011e271905d517182b008"
+  },
+  {
+    "part": "09.3",
+    "order_index": "1400",
+    "title": "9. Enforcers (part 4 of 9)",
+    "version": 290,
+    "chars": 38816,
+    "md5": "bbb2c170de7976a6d7161f44d01c2774"
+  },
+  {
+    "part": "09.4",
+    "order_index": "1500",
+    "title": "9. Enforcers (part 5 of 9)",
+    "version": 256,
+    "chars": 36578,
+    "md5": "711fb2177625b2d2581eefea25cbe4ca"
+  },
+  {
+    "part": "09.5",
+    "order_index": "1600",
+    "title": "9. Enforcers (part 6 of 9)",
+    "version": 288,
+    "chars": 40075,
+    "md5": "2c823d052f142c499684ee77a8318457"
+  },
+  {
+    "part": "09.6",
+    "order_index": "1700",
+    "title": "9. Enforcers (part 7 of 9)",
+    "version": 316,
+    "chars": 41455,
+    "md5": "8f2883647c226c150cff0cef64abe370"
+  },
+  {
+    "part": "09.7",
+    "order_index": "1800",
+    "title": "9. Enforcers (part 8 of 9)",
+    "version": 334,
+    "chars": 40564,
+    "md5": "aad0512ad7d348f1d3e7cb57cfda4c52"
+  },
+  {
+    "part": "09.8",
+    "order_index": "1900",
+    "title": "9. Enforcers (part 9 of 9)",
+    "version": 319,
+    "chars": 28911,
+    "md5": "604a01ec5bde58c1d7cd655fb29318dd"
+  },
+  {
+    "part": "10.0",
+    "order_index": "2000",
+    "title": "10. The panel",
+    "version": 339,
+    "chars": 63927,
+    "md5": "95c2d8e7363fcd595eac0af6ca816181"
+  },
+  {
+    "part": "11.0",
+    "order_index": "2100",
+    "title": "11. Persistence and the column map (crossed columns: read before any query) (part 1 of 3)",
+    "version": 329,
+    "chars": 37585,
+    "md5": "733a91fa121868c31971f87266c8c534"
+  },
+  {
+    "part": "11.1",
+    "order_index": "2200",
+    "title": "11. Persistence and the column map (crossed columns: read before any query) (part 2 of 3)",
+    "version": 341,
+    "chars": 51725,
+    "md5": "a9dc007c6f81373a1565382d2b7e6347"
+  },
+  {
+    "part": "11.2",
+    "order_index": "2300",
+    "title": "11. Persistence and the column map (crossed columns: read before any query) (part 3 of 3)",
+    "version": 315,
+    "chars": 18648,
+    "md5": "9c844df7f756a1af4d5ffe6cb048a9b8"
+  },
+  {
+    "part": "12.0",
+    "order_index": "2400",
+    "title": "12. Citation check against the KJV",
+    "version": 335,
+    "chars": 38785,
+    "md5": "3477f5571e035e3cb5e50704ab163de7"
+  },
+  {
+    "part": "13.0",
+    "order_index": "2500",
+    "title": "13. Debate documents",
+    "version": 328,
+    "chars": 19298,
+    "md5": "804faeba73633d37783917420a5a4c03"
+  },
+  {
+    "part": "14.0",
+    "order_index": "2600",
+    "title": "14. Regrade and dry regrade",
+    "version": 340,
+    "chars": 8581,
+    "md5": "cd6c7149bd6a924216444f574659cff7"
+  },
+  {
+    "part": "15.0",
+    "order_index": "2700",
+    "title": "15. Verifying a change",
+    "version": 337,
+    "chars": 7045,
+    "md5": "aa78cb6c9c96aab1eba5ab8d73b7d97f"
+  },
+  {
+    "part": "16.0",
+    "order_index": "2800",
+    "title": "16. Troubleshooting (symptom -> cause -> what to do)",
+    "version": 338,
+    "chars": 2776,
+    "md5": "c9017a4d3cc412b403bd6540d2c0387c"
+  },
+  {
+    "part": "17.0",
+    "order_index": "2900",
+    "title": "17. Known open items (verify live before acting) (part 1 of 2)",
+    "version": 287,
+    "chars": 39942,
+    "md5": "a49428ba838bfecb4bc6bac8f3360ed7"
+  },
+  {
+    "part": "17.1",
+    "order_index": "3000",
+    "title": "17. Known open items (verify live before acting) (part 2 of 2)",
+    "version": 301,
+    "chars": 20614,
+    "md5": "0469af33a4a8ec55fb3906972ad4a6f2"
+  },
+  {
+    "part": "18.0",
+    "order_index": "3100",
+    "title": "18. Write register",
+    "version": 242,
+    "chars": 550,
+    "md5": "539029bf51c1bfcfd3d6fcca40cd12d1"
+  }
+]
