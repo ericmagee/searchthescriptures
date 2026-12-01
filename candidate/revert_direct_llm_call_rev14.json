@@ -1,15 +1,21 @@
 {
-  "package": "REV14-QWEN-DIRECT",
+  "package": "REV14-QWEN-META-DIRECT",
   "workflow": "4mskYC013vUJARaE",
   "name": "ODV1 Direct LLM Call",
   "versionId": "cc674820-d82c-4505-876a-64fddcb9ef73",
   "base_file": "live_snapshots/wf_direct_llm_call_rev13_readback.json",
   "base_file_sha256": "ffcfce7eb22e5c76b5d04900a125e7beb63803c830d2f09bd1b982b3395f10ea",
   "cand_file": "candidate/wf_direct_llm_call_rev14_candidate.json",
-  "cand_file_sha256": "5f5bd5354f2a6e31bd11d59b7923de326eec45e7e5f047004c2d49d937c37d50",
+  "cand_file_sha256": "d33471095681f4c0f626eca35163a920e5bb445c83b7cef41129522c2abc23c2",
   "summary": {
-    "added_node": "Direct Call qwen",
-    "route_idx": 7
+    "added_nodes": [
+      "Direct Call qwen",
+      "Direct Call meta"
+    ],
+    "route_idx": {
+      "qwen": 7,
+      "meta": 8
+    }
   },
   "base_snapshot": {
     "name": "ODV1 Direct LLM Call",

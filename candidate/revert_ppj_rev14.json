@@ -1,16 +1,22 @@
 {
-  "package": "REV14-QWEN-DIRECT",
+  "package": "REV14-QWEN-META-DIRECT",
   "workflow": "Y1VIsNB6KBrs1znP",
   "name": "WALL-2024 Panel Judge Call",
   "versionId": "c8656aae-818b-476c-8729-c06006f58922",
   "base_file": "live_snapshots/wf_ppj_rev13_readback.json",
   "base_file_sha256": "bfc4fa0945a615db34b334bc3b1e451576d7a7be9e44e5cfcc08cb56baa5f56a",
   "cand_file": "candidate/wf_ppj_rev14_candidate.json",
-  "cand_file_sha256": "66f33d591b3906f984d64e58d25d7aecae16ee0b63fadd325adbbd97c049b937",
+  "cand_file_sha256": "8cf296c907c21ef57c12e70b022a8b5c270c6304d56c3c1acd0b8c5b3c2c7718",
   "summary": {
-    "added_node": "Call qwen",
-    "route_idx": 7,
-    "fallback_shifted": "7->8"
+    "added_nodes": [
+      "Call qwen",
+      "Call meta"
+    ],
+    "route_idx": {
+      "qwen": 7,
+      "meta": 8
+    },
+    "fallback_shifted": "7->9"
   },
   "base_snapshot": {
     "name": "WALL-2024 Panel Judge Call",

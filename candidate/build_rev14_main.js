@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // candidate/build_rev14_main.js
-// Builds REV14-QWEN-DIRECT candidate Main workflow (`candidate/wf_main_rev14_candidate.json`),
+// Builds REV14-QWEN-META-DIRECT candidate Main workflow (`candidate/wf_main_rev14_candidate.json`),
 // `candidate/patch_rev14.json`, and `candidate/revert_main_rev14.json` on top of
 // `live_snapshots/wf_main_rev13_readback.json` (versionId 82dbf49b-34e0-4020-9647-205e66512491).
 // ZERO live n8n or Supabase writes.
@@ -81,18 +81,44 @@ function buildPatchOps(liveMain) {
     ops.push({ id, target, node, find, replace, count });
   };
 
-  // 1. Shared Library edits
+  // 1. Shared Library edits (CURE_FAMS + Panel Tokens cache_read fallback for top-level usage.cached_tokens + Cure node list)
   addLibOp(
-    'rev14_lib796_cure_fams_add_qwen',
+    'rev14_lib796_cure_fams_qwen_meta',
     796,
     "const CURE_FAMS=['deepseek','openai','gemini','grok','mimo','openrouter','__skip__','anthropic'];",
-    "const CURE_FAMS=['deepseek','openai','gemini','grok','mimo','openrouter','__skip__','anthropic','qwen'];"
+    "const CURE_FAMS=['deepseek','openai','gemini','grok','mimo','openrouter','__skip__','anthropic','qwen','meta'];"
   );
   addLibOp(
-    'rev14_lib3867_panel_tokens_add_qwen',
+    'rev14_lib3866_panel_tokens_cached_tokens',
+    3866,
+    "add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens)||u.prompt_cache_hit_tokens)||0;",
+    "add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens!=null?u.prompt_tokens_details.cached_tokens:(u.cached_tokens!=null?u.cached_tokens:u.prompt_cache_hit_tokens)))||0;"
+  );
+  addLibOp(
+    'rev14_lib3867_panel_tokens_add_qwen_meta',
     3867,
     "['deepseek','openai','gemini','grok','mimo','openrouter','anthropic'].map(f=>'Panel Cure Call '+k+' '+f)",
-    "['deepseek','openai','gemini','grok','mimo','openrouter','anthropic','qwen'].map(f=>'Panel Cure Call '+k+' '+f)"
+    "['deepseek','openai','gemini','grok','mimo','openrouter','anthropic','qwen','meta'].map(f=>'Panel Cure Call '+k+' '+f)"
+  );
+  addLibOp(
+    'rev14_lib3869_panel_cure_tokens_cached_tokens',
+    3869,
+    "add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens)||u.prompt_cache_hit_tokens)||0;",
+    "add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens!=null?u.prompt_tokens_details.cached_tokens:(u.cached_tokens!=null?u.cached_tokens:u.prompt_cache_hit_tokens)))||0;"
+  );
+  addLibOp(
+    'rev14_lib3877_cu_top_level_cached_tokens',
+    3877,
+    "e.cr=__N(d.cached_tokens);",
+    "e.cr=__N(d.cached_tokens!=null?d.cached_tokens:u.cached_tokens);"
+  );
+
+  // Build Save Body __normU fallback for top-level usage.cached_tokens
+  addNodeOp(
+    'rev14_build_save_body_normu_cached_tokens',
+    'Build Save Body',
+    "cache_read_input_tokens:Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens)||0)||0",
+    "cache_read_input_tokens:Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens!=null?u.prompt_tokens_details.cached_tokens:u.cached_tokens)||0)||0"
   );
 
   // 2. MAP['Cure Build'] bugfix: resolve CURE_FAMS index from B.fam instead of panel __JIDX2 index
@@ -113,12 +139,13 @@ function buildPatchOps(liveMain) {
 
   // 3. Init Seats / Resolve Seats / Accept Build / Lazy Accept Checks / Alt Seated
   addNodeOp('rev14_init_seats_eng_qwen4max', 'Init Seats', "qwen4max:{fam:'openrouter',mc:'qwen4max'}", "qwen4max:{fam:'qwen',mc:'qwen4max'}");
-  addNodeOp('rev14_init_seats_dbfam_qwen', 'Init Seats', "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'", "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'");
-  addNodeOp('rev14_init_seats_alt_order_qwen', 'Init Seats', "['openai','gemini','grok','mimo','openrouter','anthropic'].includes(JFAM_I[s])", "['openai','gemini','grok','mimo','openrouter','anthropic','qwen'].includes(JFAM_I[s])");
-  addNodeOp('rev14_resolve_seats_dbfam_qwen', 'Resolve Seats', "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'", "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'");
-  addNodeOp('rev14_accept_build_qwen', 'Accept Build', "(__p==='openai'||__p==='anthropic'||__p==='deepseek')?__p:'openrouter'", "(__p==='openai'||__p==='anthropic'||__p==='deepseek'||__p==='qwen')?__p:'openrouter'");
+  addNodeOp('rev14_init_seats_eng_spark', 'Init Seats', "spark:{fam:'openrouter',mc:'spark'}", "spark:{fam:'meta',mc:'spark'}");
+  addNodeOp('rev14_init_seats_dbfam', 'Init Seats', "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'", "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen'||p==='meta')?p:'openrouter'");
+  addNodeOp('rev14_init_seats_alt_order', 'Init Seats', "['openai','gemini','grok','mimo','openrouter','anthropic'].includes(JFAM_I[s])", "(Boolean(JFAM_I[s])&&JFAM_I[s]!=='deepseek')");
+  addNodeOp('rev14_resolve_seats_dbfam', 'Resolve Seats', "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'", "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen'||p==='meta')?p:'openrouter'");
+  addNodeOp('rev14_accept_build_fam', 'Accept Build', "(__p==='openai'||__p==='anthropic'||__p==='deepseek')?__p:'openrouter'", "(__p==='openai'||__p==='anthropic'||__p==='deepseek'||__p==='qwen'||__p==='meta')?__p:'openrouter'");
   for (const laName of ['Lazy Accept SJ Check', 'Lazy Accept Reserve Check', 'Lazy Accept Early Alt Check']) {
-    addNodeOp(`rev14_${laName.toLowerCase().replace(/\s+/g, '_')}_qwen`, laName, "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'", "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'");
+    addNodeOp(`rev14_${laName.toLowerCase().replace(/\s+/g, '_')}_fam`, laName, "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'", "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen'||p==='meta')?p:'openrouter'");
   }
   addNodeOp(
     'rev14_alt_seated_preserve_fam',
@@ -130,88 +157,88 @@ function buildPatchOps(liveMain) {
   // 4. All 8 Debater Build nodes (D1..D4, C1..C4)
   for (const r of ['D1', 'C1', 'D2', 'C2', 'D3', 'C3', 'D4', 'C4']) {
     addNodeOp(
-      `rev14_${r.toLowerCase()}_build_fams_qwen`,
+      `rev14_${r.toLowerCase()}_build_fams`,
       `${r} Build`,
       "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek'];",
-      "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek','qwen'];"
+      "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek','qwen','meta'];"
     );
   }
 
   // 5. Panel / Reserve / Synthesis / Diagnostic / Verdict Build + Panel Judges Prep
   addNodeOp(
-    'rev14_panel_build_jidx_qwen',
+    'rev14_panel_build_jidx',
     'Panel Build',
     'const JIDX={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};const JIDX0=JIDX;',
-    'const JIDX={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7};const JIDX0=JIDX;'
+    'const JIDX={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7,meta:8};const JIDX0=JIDX;'
   );
   addNodeOp(
-    'rev14_reserve_build_jidx0_qwen',
+    'rev14_reserve_build_jidx0',
     'Reserve Build',
     'const JIDX0={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};',
-    'const JIDX0={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7};'
+    'const JIDX0={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7,meta:8};'
   );
   addNodeOp(
-    'rev14_panel_judges_prep_pall_qwen',
+    'rev14_panel_judges_prep_pall',
     'Panel Judges Prep',
     'const PALL=["deepseek","openai","gemini","grok","mimo","openrouter","anthropic"];',
-    'const PALL=["deepseek","openai","gemini","grok","mimo","openrouter","anthropic","qwen"];'
+    'const PALL=["deepseek","openai","gemini","grok","mimo","openrouter","anthropic","qwen","meta"];'
   );
   for (const nm of ['Build Independent Verdict', 'Build Diagnostic Prompt']) {
     const tag = nm.toLowerCase().replace(/\s+/g, '_');
-    addNodeOp(`rev14_${tag}_dbfam2_qwen`, nm, "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'", "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'");
-    addNodeOp(`rev14_${tag}_jidx2_qwen`, nm, 'const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};', 'const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7};');
+    addNodeOp(`rev14_${tag}_dbfam2`, nm, "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'", "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen'||p==='meta')?p:'openrouter'");
+    addNodeOp(`rev14_${tag}_jidx2`, nm, 'const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};', 'const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7,meta:8};');
   }
   addNodeOp(
-    'rev14_build_synthesis_fam2_qwen',
+    'rev14_build_synthesis_fam2',
     'Build Synthesis',
     "const __fam2=__pSyn==='openrouter'?'openrouter':'deepseek';",
-    "const __fam2=__pSyn==='google'?'gemini':(__pSyn==='xai'||__pSyn==='x-ai')?'grok':__pSyn==='xiaomi'?'mimo':(__pSyn==='openai'||__pSyn==='anthropic'||__pSyn==='deepseek'||__pSyn==='qwen')?__pSyn:'openrouter';"
+    "const __fam2=__pSyn==='google'?'gemini':(__pSyn==='xai'||__pSyn==='x-ai')?'grok':__pSyn==='xiaomi'?'mimo':(__pSyn==='openai'||__pSyn==='anthropic'||__pSyn==='deepseek'||__pSyn==='qwen'||__pSyn==='meta')?__pSyn:'openrouter';"
   );
   addNodeOp(
-    'rev14_build_synthesis_jidx2_qwen',
+    'rev14_build_synthesis_jidx2',
     'Build Synthesis',
     'const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};',
-    'const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7};'
+    'const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7,meta:8};'
   );
 
   // 6. Question Round Code nodes
   for (const qr of ['QR Final', 'QR Follow Final']) {
     const tag = qr.toLowerCase().replace(/\s+/g, '_');
     addNodeOp(
-      `rev14_${tag}_rgr_qwen`,
+      `rev14_${tag}_rgr`,
       qr,
       ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:{route:'openrouter',model:m};",
-      ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^qwen4-max$/i.test(m)?{route:'qwen',model:m}:{route:'openrouter',model:m};"
+      ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^(?:qwen\\/)?qwen4-max$/i.test(m)?{route:'qwen',model:m}:/^(?:meta\\/)?muse-spark-/i.test(m)?{route:'meta',model:m}:{route:'openrouter',model:m};"
     );
     addNodeOp(
-      `rev14_${tag}_live_qwen`,
+      `rev14_${tag}_live`,
       qr,
       "['openai','gemini','grok','mimo','deepseek'].includes(x.fam)",
-      "['openai','gemini','grok','mimo','deepseek','qwen'].includes(x.fam)"
+      "['openai','gemini','grok','mimo','deepseek','qwen','meta'].includes(x.fam)"
     );
   }
   for (const qr of ['QR Merge', 'QR Follow Build']) {
     const tag = qr.toLowerCase().replace(/\s+/g, '_');
     addNodeOp(
-      `rev14_${tag}_rgr_qwen`,
+      `rev14_${tag}_rgr`,
       qr,
       ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:{route:'openrouter',model:m};",
-      ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^qwen4-max$/i.test(m)?{route:'qwen',model:m}:{route:'openrouter',model:m};"
+      ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^(?:qwen\\/)?qwen4-max$/i.test(m)?{route:'qwen',model:m}:/^(?:meta\\/)?muse-spark-/i.test(m)?{route:'meta',model:m}:{route:'openrouter',model:m};"
     );
     addNodeOp(
-      `rev14_${tag}_live_direct_plus_qwen`,
+      `rev14_${tag}_live_direct_plus_qwen_meta`,
       qr,
       ":x.fam==='openrouter'?{route:'openrouter',model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'};",
-      ":x.fam==='openrouter'?{route:'openrouter',model:x.model}:(['openai','gemini','grok','mimo','deepseek','qwen'].includes(x.fam)?{route:x.fam,model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'});"
+      ":x.fam==='openrouter'?{route:'openrouter',model:x.model}:(['openai','gemini','grok','mimo','deepseek','qwen','meta'].includes(x.fam)?{route:x.fam,model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'});"
     );
   }
   for (const qrc of ['QR Answer C Build', 'QR Follow C Build']) {
     const tag = qrc.toLowerCase().replace(/\s+/g, '_');
     addNodeOp(
-      `rev14_${tag}_batch_qwen`,
+      `rev14_${tag}_batch`,
       qrc,
       "['openai','gemini','grok','mimo','deepseek'].includes(__DB[0].route)",
-      "['openai','gemini','grok','mimo','deepseek','qwen'].includes(__DB[0].route)"
+      "['openai','gemini','grok','mimo','deepseek','qwen','meta'].includes(__DB[0].route)"
     );
   }
 
@@ -221,52 +248,59 @@ function buildPatchOps(liveMain) {
 function applyStructuralRev14(wf) {
   const byName = new Map(wf.nodes.map(n => [n.name, n]));
 
-  // 1. 8 primary debater Route switches (7 -> 8 outputs, 7 -> '<Stage> Call direct')
+  // 1. 8 primary debater Route switches (7 -> 9 outputs, 7 -> Call direct (qwen), 8 -> Call direct (meta))
   for (const stage of ['D1', 'C1', 'D2', 'C2', 'D3', 'C3', 'D4', 'C4']) {
     const swName = `${stage} Route`;
     const sw = byName.get(swName);
     if (!sw || sw.parameters.numberOutputs !== 7) throw new Error(`Unexpected switch ${swName}`);
-    sw.parameters.numberOutputs = 8;
+    sw.parameters.numberOutputs = 9;
     const arr = wf.connections[swName] && wf.connections[swName].main;
     if (!Array.isArray(arr) || arr.length !== 7) throw new Error(`Unexpected connections on ${swName}`);
     arr.push([{ node: `${stage} Call direct`, type: 'main', index: 0 }]);
+    arr.push([{ node: `${stage} Call direct`, type: 'main', index: 0 }]);
   }
 
-  // 2. 9 B/G debater Route switches (8 -> 9 outputs, 7 -> '<Stage> Call direct', 8 -> '<Stage> Extract', ': 7' -> ': 8')
+  // 2. 9 B/G debater Route switches (8 -> 10 outputs, 7 -> Call direct, 8 -> Call direct, 9 -> Extract, ': 7' -> ': 9')
   for (const stage of ['C1B', 'D2B', 'C2B', 'D3B', 'C3B', 'D4B', 'C4B', 'C3G', 'C4G']) {
     const swName = `${stage} Route`;
     const sw = byName.get(swName);
     if (!sw || sw.parameters.numberOutputs !== 8) throw new Error(`Unexpected switch ${swName}`);
-    sw.parameters.numberOutputs = 9;
+    sw.parameters.numberOutputs = 10;
     sw.parameters.output = mustReplace(
       sw.parameters.output,
       '={{ $json.resend ? $json.call.fam_idx : 7 }}',
-      '={{ $json.resend ? $json.call.fam_idx : 8 }}',
+      '={{ $json.resend ? $json.call.fam_idx : 9 }}',
       swName + ':output'
     );
     const arr = wf.connections[swName] && wf.connections[swName].main;
     if (!Array.isArray(arr) || arr.length !== 8 || !arr[7] || !arr[7][0] || arr[7][0].node !== `${stage} Extract`) {
       throw new Error(`Unexpected connections on ${swName}`);
     }
-    arr.splice(7, 0, [{ node: `${stage} Call direct`, type: 'main', index: 0 }]);
+    arr.splice(7, 0,
+      [{ node: `${stage} Call direct`, type: 'main', index: 0 }],
+      [{ node: `${stage} Call direct`, type: 'main', index: 0 }]
+    );
   }
 
-  // 3. 3 Panel Judge switches (7 -> 8 outputs + shift Provider Removed Stop 7 -> 8)
+  // 3. 3 Panel Judge switches (7 -> 9 outputs + shift Provider Removed Stop 7 -> 9)
   for (const k of [1, 2, 3]) {
     const swName = `Panel Judge ${k} Route`;
     const sw = byName.get(swName);
     if (!sw || sw.parameters.numberOutputs !== 7 || sw.parameters.fallbackOutput !== 'extra') {
       throw new Error(`Unexpected switch ${swName}`);
     }
-    sw.parameters.numberOutputs = 8;
+    sw.parameters.numberOutputs = 9;
     const arr = wf.connections[swName] && wf.connections[swName].main;
     if (!Array.isArray(arr) || arr.length !== 8 || !arr[7] || !arr[7][0] || arr[7][0].node !== 'Provider Removed Stop') {
       throw new Error(`Unexpected connections on ${swName}`);
     }
-    arr.splice(7, 0, [{ node: `Panel Judge ${k} openrouter`, type: 'main', index: 0 }]);
+    arr.splice(7, 0,
+      [{ node: `Panel Judge ${k} openrouter`, type: 'main', index: 0 }],
+      [{ node: `Panel Judge ${k} openrouter`, type: 'main', index: 0 }]
+    );
   }
 
-  // 4. Reserve + Synthesis + Diagnostic + Verdict Judge Route switches (7 -> 8 + shift Provider Removed Stop 7 -> 8)
+  // 4. Reserve + Synthesis + Diagnostic + Verdict Judge Route switches (7 -> 9 + shift Provider Removed Stop 7 -> 9)
   for (const [swName, targetNode] of [
     ['Reserve Route', 'Panel Reserve direct'],
     ['Synthesis Judge Route', 'Synthesis Call direct'],
@@ -277,12 +311,15 @@ function applyStructuralRev14(wf) {
     if (!sw || sw.parameters.numberOutputs !== 7 || sw.parameters.fallbackOutput !== 'extra') {
       throw new Error(`Unexpected switch ${swName}`);
     }
-    sw.parameters.numberOutputs = 8;
+    sw.parameters.numberOutputs = 9;
     const arr = wf.connections[swName] && wf.connections[swName].main;
     if (!Array.isArray(arr) || arr.length !== 8 || !arr[7] || !arr[7][0] || arr[7][0].node !== 'Provider Removed Stop') {
       throw new Error(`Unexpected connections on ${swName}`);
     }
-    arr.splice(7, 0, [{ node: targetNode, type: 'main', index: 0 }]);
+    arr.splice(7, 0,
+      [{ node: targetNode, type: 'main', index: 0 }],
+      [{ node: targetNode, type: 'main', index: 0 }]
+    );
   }
 
   // 5. 4 Question Round Route switches
@@ -292,16 +329,16 @@ function applyStructuralRev14(wf) {
     sw.parameters.output = mustReplace(
       sw.parameters.output,
       "['openai','gemini','grok','mimo','deepseek'].includes($json.route)",
-      "['openai','gemini','grok','mimo','deepseek','qwen'].includes($json.route)",
+      "['openai','gemini','grok','mimo','deepseek','qwen','meta'].includes($json.route)",
       swName
     );
   }
 
-  // 6. All Main executeWorkflow inline mappers (Direct + Cure/FUM)
+  // 6. All Main executeWorkflow inline mappers (26 Direct + 10 Cure/FUM)
   const MIMO_TAIL = "if(/^(?:xiaomi\\/)?mimo-/.test(m))return 'mimo';return 'openrouter';";
-  const QWEN_TAIL = "if(/^(?:xiaomi\\/)?mimo-/.test(m))return 'mimo';if(/^(?:qwen\\/)?qwen4-max$/i.test(m))return 'qwen';return 'openrouter';";
+  const NEW_TAIL = "if(/^(?:xiaomi\\/)?mimo-/.test(m))return 'mimo';if(/^(?:qwen\\/)?qwen4-max$/i.test(m))return 'qwen';if(/^(?:meta\\/)?muse-spark-/i.test(m))return 'meta';return 'openrouter';";
   const CURE_ARR_OLD = "['deepseek','openai','gemini','grok','mimo','openrouter','__skip__','anthropic']";
-  const CURE_ARR_NEW = "['deepseek','openai','gemini','grok','mimo','openrouter','__skip__','anthropic','qwen']";
+  const CURE_ARR_NEW = "['deepseek','openai','gemini','grok','mimo','openrouter','__skip__','anthropic','qwen','meta']";
 
   const directExecPatched = [];
   const cureExecPatched = [];
@@ -310,10 +347,10 @@ function applyStructuralRev14(wf) {
     const val = n.parameters && n.parameters.workflowInputs && n.parameters.workflowInputs.value;
     if (!val) continue;
     if (typeof val.fam === 'string' && val.fam.includes('mimo-')) {
-      val.fam = mustReplace(val.fam, MIMO_TAIL, QWEN_TAIL, `Main:${n.name}:fam`);
+      val.fam = mustReplace(val.fam, MIMO_TAIL, NEW_TAIL, `Main:${n.name}:fam`);
       directExecPatched.push(n.name);
     } else if (typeof val.route === 'string' && val.route.includes('mimo-')) {
-      val.route = mustReplace(val.route, MIMO_TAIL, QWEN_TAIL, `Main:${n.name}:route_fam`);
+      val.route = mustReplace(val.route, MIMO_TAIL, NEW_TAIL, `Main:${n.name}:route_fam`);
       val.route = mustReplace(val.route, CURE_ARR_OLD, CURE_ARR_NEW, `Main:${n.name}:route_arr`);
       cureExecPatched.push(n.name);
     }
@@ -332,8 +369,8 @@ function main() {
   const { ops } = buildPatchOps(liveMain);
 
   const patchDoc = {
-    package: 'REV14-QWEN-DIRECT',
-    note: 'Add qwen as 8th native direct provider (Alibaba Model Studio TokenPlan qwen4-max) and fix MAP[Cure Build] CURE_FAMS index bug',
+    package: 'REV14-QWEN-META-DIRECT',
+    note: 'Add qwen (Alibaba Model Studio TokenPlan qwen4-max) and meta (Meta AI muse-spark-1.3) as native direct providers + top-level usage.cached_tokens handling + MAP[Cure Build] index bugfix',
     expect_base_versionId: liveMain.versionId,
     ops
   };
@@ -379,7 +416,7 @@ function main() {
     .map(n => n.name);
 
   const revertDoc = {
-    package: 'REV14-QWEN-DIRECT',
+    package: 'REV14-QWEN-META-DIRECT',
     workflow: liveMain.id,
     name: liveMain.name,
     versionId: liveMain.versionId,

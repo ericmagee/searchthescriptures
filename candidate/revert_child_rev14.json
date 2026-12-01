@@ -1,12 +1,12 @@
 {
-  "package": "REV14-QWEN-DIRECT",
+  "package": "REV14-QWEN-META-DIRECT",
   "workflow": "MqQHRl7mQQ0z8QdT",
   "name": "ODV1 Alternate Pass",
   "versionId": "fc9719f1-5f92-40ca-87ef-b1e3f67d576c",
   "base_file": "live_snapshots/wf_child_rev13_readback.json",
   "base_file_sha256": "3fc2bd37098f8569a40354034ff9ba3af0802e22e3a410b23860c0a2db8fcc9f",
   "cand_file": "candidate/wf_child_rev14_candidate.json",
-  "cand_file_sha256": "7d632ee8bd0ec9e88c05cf360ef820ec7d6afd9bb201093f0530b1196bdcc309",
+  "cand_file_sha256": "22c7a96258889a2cc71cf59f71cff7d99b856c10bd7a95565315ec71dd86b76c",
   "summary": {
     "modified_nodes": [
       "R2 Alt Seated"

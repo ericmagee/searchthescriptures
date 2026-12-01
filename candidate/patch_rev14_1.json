@@ -1,0 +1,29 @@
+{
+  "package": "REV14.1-ENFLIVE-FIX",
+  "note": "Include LIB[515..519] (enfStatus, enfLive, enfSilent, enfUncured, enfTrialWhy) right after [512,514] in Panel Cure Build 1, 2, 3 so LIB[3333] enfLive/enfSilent references resolve at runtime",
+  "expect_base_versionId": "dcc93cb5-7576-4bc2-8c84-531ebda2eff4",
+  "expect_lib_sha16": "8abd075858a4b979",
+  "ops": [
+    {
+      "id": "rev14_1_panel_cure_build_1_enf_helpers",
+      "target": "map_insert",
+      "key": "Panel Cure Build 1",
+      "after_entry": [512, 514],
+      "entries": [[515, 519]]
+    },
+    {
+      "id": "rev14_1_panel_cure_build_2_enf_helpers",
+      "target": "map_insert",
+      "key": "Panel Cure Build 2",
+      "after_entry": [512, 514],
+      "entries": [[515, 519]]
+    },
+    {
+      "id": "rev14_1_panel_cure_build_3_enf_helpers",
+      "target": "map_insert",
+      "key": "Panel Cure Build 3",
+      "after_entry": [512, 514],
+      "entries": [[515, 519]]
+    }
+  ]
+}

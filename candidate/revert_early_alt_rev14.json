@@ -1,15 +1,21 @@
 {
-  "package": "REV14-QWEN-DIRECT",
+  "package": "REV14-QWEN-META-DIRECT",
   "workflow": "SX4ZWtgHNs96uBOo",
   "name": "WALL-2024 Early Alternate",
   "versionId": "be6107bb-b46d-4d71-aaed-3fb3899eea4d",
   "base_file": "live_snapshots/wf_early_alt_rev13_readback.json",
   "base_file_sha256": "8add337a9351af04d6e51b0c15c48606f6dcb91c4ab863928f999faeeb0e39c1",
   "cand_file": "candidate/wf_early_alt_rev14_candidate.json",
-  "cand_file_sha256": "1486dbf1b454bc3492629c634924460680fe2f12d6fc97583c3e0f587ef360f7",
+  "cand_file_sha256": "dd9ec40312d6d306000818a83afe08f05a4cc497ea573bf29303fd0b5a38766f",
   "summary": {
-    "added_node": "Early Alt Call qwen",
-    "route_idx": 7
+    "added_nodes": [
+      "Early Alt Call qwen",
+      "Early Alt Call meta"
+    ],
+    "route_idx": {
+      "qwen": 7,
+      "meta": 8
+    }
   },
   "base_snapshot": {
     "name": "WALL-2024 Early Alternate",

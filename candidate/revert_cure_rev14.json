@@ -1,16 +1,22 @@
 {
-  "package": "REV14-QWEN-DIRECT",
+  "package": "REV14-QWEN-META-DIRECT",
   "workflow": "c7366RPLb8vdMQg6",
   "name": "ODV1 Cure Call",
   "versionId": "966201a8-4dc4-4248-bf5d-40da3da24388",
   "base_file": "live_snapshots/wf_cure_rev13_readback.json",
   "base_file_sha256": "d49325812ced8670cf4a488bb834287bf74da0080d102f3ab27b1bef71df4d90",
   "cand_file": "candidate/wf_cure_rev14_candidate.json",
-  "cand_file_sha256": "674242446fd8e7be7d982b76d320003b0f4425ce06df34f1b7a9835a02dd306d",
+  "cand_file_sha256": "7b7440ed15b1732b6aa0709f2d2198a1bbe072216372a14082fe6fd2ade57a4a",
   "summary": {
-    "added_node": "Cure Call qwen",
-    "route_idx": 8,
-    "fallback_shifted": "8->9"
+    "added_nodes": [
+      "Cure Call qwen",
+      "Cure Call meta"
+    ],
+    "route_idx": {
+      "qwen": 8,
+      "meta": 9
+    },
+    "fallback_shifted": "8->10"
   },
   "base_snapshot": {
     "name": "ODV1 Cure Call",
