@@ -1,4 +1,4 @@
-ASK 683 PLAN, rev 0. Seat names out of the operational document; the team's assignments into the team's md_notes.
+ASK 683 PLAN, rev 1 (replaces rev 0; changed: SCOPE, P1, the previews, C2, C3). Seat names out of the operational document; the team's assignments into the team's md_notes.
 Nothing is written by this plan. Each write waits for a grade and the operator's card.
 
 1. OBJECTIVE.
@@ -19,14 +19,14 @@ operational_doc v148 (bb190d3b, 77,496 characters): 13 hits.
 the_wall_manual v21 (370fff76, 13,678 characters): 3 hits, in sections 7.3 and 7.4, all W4. One of them cites "operational_doc §29, seats are named", which will no longer be true.
 Other manuals, latest version of each, same pattern and the phrases "single writer of the manuals", "W4 alone", "seats are named", "operational_doc §29": tandem_manual v66, blackboard_manual v39, oracle_manual v1, session_load_manual v1, book_walk_manual v1, fold_manual v1, llm_seat_manual v3, remote_llm_manual v7, wake_link_manual v56, tlink_manual v2: 0 hits each.
 Engine manual (whole): 9 seat-name hits, 0 of the phrases. It is this team's own manual. NOT IN SCOPE.
-NOT IN SCOPE, named so the operator can rule if he wishes: "the coordinator's seat (seat 36)" in section 29 of the operational document; the engine manual's 9 hits.
+NOT IN SCOPE, named so the operator can rule if he wishes: the three mentions of seat 36 in section 29 of the operational document ("the coordinator's seat (seat 36)"; "registers to seat 36 before it inserts a row"; "a session registered to seat 36 at or before its aar_at"), which describe what the ASK AAR table enforces and assign no work; the engine manual's 9 hits.
 No engine, child or workflow text is touched. No node reads these sentences.
 
 THE CHANGES TO THE OPERATIONAL DOCUMENT (five pairs; each OLD occurs once, by SQL).
 P1, section 29, first paragraph.
 OLD: The working seats are named W1 to W4. Among them W3 is the single writer of the manuals, and W4 alone writes to n8n and starts runs, unless the operator names another seat. A package is graded by one seat that did not build it (operator, 02:05 CST 11-23: "update the manual to just 1 grader."); W4 may grade, and W3 is not required on every grade.
-NEW: A package is graded by one seat that did not build it (operator, 02:05 CST 11-23: "update the manual to just 1 grader."); any seat that did not build it may grade. A team's standing assignments of work to its seats are kept in that team's md_notes, not in this document.
-The last sentence of NEW is the only sentence this plan adds. It can be cut with no other effect.
+NEW: A package is graded by one seat that did not build it (operator, 02:05 CST 11-23: "update the manual to just 1 grader."); any seat that did not build it may grade.
+Rev 0 added a sentence here on where assignments are kept. It is cut: it was not asked for, and it would stand against the seat 36 sentences that stay.
 P2, section 29, ASK AAR SNAPSHOT CHECK.
 OLD: Who: the grader of the AAR (W1 or W2), never the coordinator.
 NEW: Who: the grader of the AAR, never the coordinator.
@@ -39,7 +39,7 @@ NEW: and before the queue is reported empty, every seat
 P5, section 30, THE REVIEW AFTER A RUN.
 OLD: W3 folds the replies into one draft
 NEW: The seat the team assigns folds the replies into one draft
-PREVIEW, by SQL: v149 md5 f64a06375de9be99d6a0131e4df7a7bd, 77,462 characters (34 fewer). The one seat-name hit left is the workflow family name in section 7.
+PREVIEW, by SQL: v149 md5 21d68cf6c19f8cb1fe52a61e12a21bee, 77,355 characters (141 fewer). The one seat-name hit left is the workflow family name in section 7.
 
 THE CHANGES TO THE WALL MANUAL (two pairs).
 P6, section 7.3.
@@ -48,6 +48,7 @@ NEW: The anchor is the run report post for the run; each review names its Wall n
 P7, section 7.4.
 OLD: naming W4's report post for the run by its Wall number.
 NEW: naming the run report post by its Wall number.
+PREVIEW, by SQL (W1): v22 md5 c211a5a05cf0a82712a9952c891b91d0, 13,600 characters (78 fewer).
 
 THE TEXT FOR THIS TEAM'S MD_NOTES (the same block in the notes of seats 32, 33, 34, 35 and 36).
 TEAM ROLES, DEBATE ENGINE TEAM (ASK 683; moved here from operational_doc sections 29 and 30 and Wall manual 7.3 on the operator's word of 18:00 CST 11-30. These are this team's working assignments. They bind no seat outside this team. The operator may name another seat at any time.)
@@ -63,8 +64,8 @@ ONE DIFFERENCE FROM THE OLD SENTENCE, for W1 and W4 to check: the old text says 
 
 4. CRITERIA and DONE.
 C1. After the write, the whole-word search for W1 to W4 in the operational document returns 1 hit, the workflow family name in section 7.
-C2. The written v149 has md5 f64a0637 and 77,462 characters, read back by a second seat.
-C3. The Wall manual search for W4 returns 0 hits, and "seats are named" returns 0.
+C2. The written v149 has md5 21d68cf6 and 77,355 characters, read back by a second seat.
+C3. The written Wall manual v22 has md5 c211a5a0 and 13,600 characters; its search for W1 to W4 returns 0 hits, and "seats are named" returns 0.
 C4. Each of the five notes holds the TEAM ROLES block, read by SQL.
 C5. Order: the notes are written first, so no assignment is ever held nowhere.
 "Found nothing" is not a legitimate result for C4.
