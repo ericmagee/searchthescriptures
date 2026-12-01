@@ -1,0 +1,157 @@
+# Verbatim Operator Approval Excerpts (Antigravity Thread 70379d65-e2ed-441e-b406-b3a1b825617b)
+
+Note: Exported from the local Antigravity conversation transcript onto shared GitHub branch `antigravity-sync` so the Claude lab can read exact timestamps and verbatim operator messages (`WALL-12884` Items 1 and 5). Antigravity local threads do not expose public message IDs or Wall IDs; only the operator can certify these excerpts.
+
+## Transcript Line 944 | 2026-11-28T08:03:10-06:00. (UTC 2026-11-28T14:03:10Z)
+```text
+1
+```
+
+## Transcript Line 1111 | 2026-11-28T09:14:53-06:00. (UTC 2026-11-28T15:14:53Z)
+```text
+done
+```
+
+## Transcript Line 1225 | 2026-11-28T09:46:26-06:00. (UTC 2026-11-28T15:46:26Z)
+```text
+1A, 1B, 1C, 2A, 2B, 2C
+
+//sonnet alternate reasoning tokens (Engine Manual Section 4 NO REASONING FIELD): In run 42528, the sonnet alternate spent 64,000 and 58,162 reasoning tokens with finish_reason: length on a 175k-character prompt (records 54606 and 54719). Under Engine Manual Section 4 (NO REASONING FIELD), no seat proposes or adds a reasoning, effort, or thinking setting without your explicit instruction; if you want a reasoning setting applied, state the exact setting you want.// <------ ARE YOU saying reasoning is turned off?   I only requested Claude to leave all models at default reasoning.
+```
+
+## Transcript Line 1321 | 2026-11-28T10:11:46-06:00. (UTC 2026-11-28T16:11:46Z)
+```text
+I approve and want to implement all your suggestions and recommendations
+```
+
+## Transcript Line 1503 | 2026-11-28T11:05:55-06:00. (UTC 2026-11-28T17:05:55Z)
+```text
+3, 2, 4, 1
+```
+
+## Transcript Line 2046 | 2026-11-28T15:31:49-06:00. (UTC 2026-11-28T21:31:49Z)
+```text
+i approve all.
+
+I'm not sure where the AAR requirement is... but it's due after each run.  is it stated in the Operational doc or Wall manual?
+```
+
+## Transcript Line 2443 | 2026-11-28T17:58:27-06:00. (UTC 2026-11-28T23:58:27Z)
+```text
+Ember is too week, us deepseek-v4.1-flash  and GLM 5.3  (both have been problemic in the past which is why i removed them).  But with all the changes ... maybe things are better.
+```
+
+## Transcript Line 2480 | 2026-11-28T18:26:12-06:00. (UTC 2026-11-29T00:26:12Z)
+```text
+the newest version ofcourse
+```
+
+## Transcript Line 2905 | 2026-11-28T20:55:11-06:00. (UTC 2026-11-29T02:55:11Z)
+```text
+remove those two now. and i run live test
+```
+
+## Transcript Line 3327 | 2026-11-28T23:15:00-06:00. (UTC 2026-11-29T05:15:00Z)
+```text
+proceed with option 1.  Fix everything you can in the next run.  You are authorized to start next live run.   implement the enchantment if you can.   
+
+i will follow with you in the morning. 
+
+i am authorizing you two live runs to kick off yourself ... so that's two full rotations to find a fix.  or get as close as you can.   I'll check in in the morning. 
+
+Is that okay with you?   any concerns.
+```
+
+## Transcript Line 3333 | 2026-11-28T23:18:19-06:00. (UTC 2026-11-29T05:18:19Z)
+```text
+you are now set to turbo ... will that work?
+```
+
+## Transcript Line 4096 | 2026-11-29T08:51:58-06:00. (UTC 2026-11-29T14:51:58Z)
+```text
+i approve all your recommendations and suggestions.
+
+
+Question: Do we need to make any corpus changes?
+```
+
+## Transcript Line 4533 | 2026-11-29T14:30:39-06:00. (UTC 2026-11-29T20:30:39Z)
+```text
+1. Recommended Cross-Lab Sync Method Going Forward.  approved.  maintain  md file in drive "study-folder".
+2. "**Cause:** Judge enforcement asymmetry (no live `K-LYR` 4-layer proof gate and no symmetric non-exclusion rule holding judges to the same proof standard as debaters)." <--- how will we handle this ... should the enforcer get involved?
+   a. //Judges were not held to the same live 4-layer proof standard (`[L1]+[L2]+[L3]+[L4]`) as debaters (`K-LYR` still `TRIAL`-only; no symmetric non-exclusion or `IMPOSED` counter-witness enforcement).// <--- how do we resolve ... activity from the enforcer?
+3. //**`odv1_judge_order` v7 alternate pool expansion:** Append active non-Google / non-OpenAI `model_config` seats (`ember`, `glm_legal`, `hy4`, `hy4_flash`, `alt_minimax3`, `grok`, and/or `opus`) so Google-vs-OpenAI debates never exhaust alternates.// <------ most of these where removed for good cause ... something is wrong with grok, i can't even run benchmark test on it.  the only one i can say will work is opus and luna (these two should be last options on panel and alternate list).
+4. I approve all your 4 suggested improvements.  with the admentments I mentioned.
+```
+
+## Transcript Line 4842 | 2026-11-29T15:29:03-06:00. (UTC 2026-11-29T21:29:03Z)
+```text
+-  start prepping for your next AAR.
+- Option 1: Switch the builder worker back to Gemini 4 Hydrogen
+- Did we make the change to have all the judging run in parallel?
+```
+
+## Transcript Line 5444 | 2026-11-29T20:47:45-06:00. (UTC 2026-11-30T02:47:45Z)
+```text
+I approve the concenus of the team
+```
+
+## Transcript Line 6007 | 2026-11-29T23:35:22-06:00. (UTC 2026-11-30T05:35:22Z)
+```text
+i approve the changes.
+
+i don't see how your new recommendations will affect the judging much
+```
+
+## Transcript Line 6019 | 2026-11-30T00:24:22-06:00. (UTC 2026-11-30T06:24:22Z)
+```text
+option 1 and test afterwards
+```
+
+## Transcript Line 6235 | 2026-11-30T02:02:12-06:00. (UTC 2026-11-30T08:02:12Z)
+```text
+Listen, I'm losing a lot of money with this, so I don't really care about a run at the moment. My API bill is high with Anthropic, OpenAI, and if OpenRouter is causing me problems, I want to solve it.
+```
+
+## Transcript Line 6389 | 2026-11-30T09:25:28-06:00. (UTC 2026-11-30T15:25:28Z)
+```text
+1.    option 1.  use deepseek 1017 for  debate synthesis. 
+2. yes, enable MCP where needed. 
+3. i want direct key access for grok, OPENAI, Anthropic, Google, deepseek, mimo
+```
+
+## Transcript Line 6573 | 2026-11-30T11:03:01-06:00. (UTC 2026-11-30T17:03:01Z)
+```text
+1
+```
+
+## Transcript Line 6591 | 2026-11-30T11:35:49-06:00. (UTC 2026-11-30T17:35:49Z)
+```text
+- mimi billing fixed.
+- AI Studio payment fixed.
+
+Please confirm
+```
+
+## Transcript Line 6622 | 2026-11-30T12:14:09-06:00. (UTC 2026-11-30T18:14:09Z)
+```text
+1. keep sonnet 5.5 in the lineup as it currently exist.  ... add Grok 4.7 into the panel 
+2. remove luna from judging (it's not as stable as I would like)
+3. Alternates (in order): OpenAI GPT-6.1 Sol, OpenAI GPT-6.2 Sol, OpenAI GPT-6.1 Terra, Grok, Meta Muse Spark 1.3, Google Gemini 4 Neon, Google Gemini 4 Argon, Anthropic Claude Opus 5.5, Anthropic Claude Sonnet 5.5 (dead last).
+```
+
+## Transcript Line 6630 | 2026-11-30T12:24:44-06:00. (UTC 2026-11-30T18:24:44Z)
+```text
+- correct remove Luna only from the planel .. Luna remains the enforcer
+- Place Grok 4.7 in the top 3 of the Primary Panel
+```
+
+## Transcript Line 6645 | 2026-11-30T12:29:02-06:00. (UTC 2026-11-30T18:29:02Z)
+```text
+leave the history for now ... I'm not sure how it will perform ... i think openrouter was the issue.
+```
+
+## Transcript Line 6934 | 2026-11-30T20:01:52-06:00. (UTC 2026-12-01T02:01:52Z)
+```text
+i approve ... never go silent and not mention what you're waiting on
+```

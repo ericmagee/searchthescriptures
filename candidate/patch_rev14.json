@@ -1,0 +1,329 @@
+{
+  "package": "REV14-QWEN-DIRECT",
+  "note": "Add qwen as 8th native direct provider (Alibaba Model Studio TokenPlan qwen4-max) and fix MAP[Cure Build] CURE_FAMS index bug",
+  "expect_base_versionId": "82dbf49b-34e0-4020-9647-205e66512491",
+  "ops": [
+    {
+      "id": "rev14_lib796_cure_fams_add_qwen",
+      "target": "lib",
+      "lib_index": 796,
+      "find": "const CURE_FAMS=['deepseek','openai','gemini','grok','mimo','openrouter','__skip__','anthropic'];",
+      "replace": "const CURE_FAMS=['deepseek','openai','gemini','grok','mimo','openrouter','__skip__','anthropic','qwen'];",
+      "count": 1
+    },
+    {
+      "id": "rev14_lib3867_panel_tokens_add_qwen",
+      "target": "lib",
+      "lib_index": 3867,
+      "find": "['deepseek','openai','gemini','grok','mimo','openrouter','anthropic'].map(f=>'Panel Cure Call '+k+' '+f)",
+      "replace": "['deepseek','openai','gemini','grok','mimo','openrouter','anthropic','qwen'].map(f=>'Panel Cure Call '+k+' '+f)",
+      "count": 1
+    },
+    {
+      "id": "rev14_map_cure_build_fam_index",
+      "target": "map_edit",
+      "key": "Cure Build",
+      "p_index": 331,
+      "find": "const items=(E.debate_rule_violations||[]);const fam=CURE_FAMS[B.jidx];",
+      "replace": "const items=(E.debate_rule_violations||[]);const fam=B.fam||CURE_FAMS[B.jidx];const __cjidx=CURE_FAMS.indexOf(fam)>=0?CURE_FAMS.indexOf(fam):B.jidx;",
+      "count": 1
+    },
+    {
+      "id": "rev14_map_cure_build_jidx_field",
+      "target": "map_edit",
+      "key": "Cure Build",
+      "p_index": 334,
+      "find": "jidx:B.jidx",
+      "replace": "jidx:__cjidx",
+      "count": 1
+    },
+    {
+      "id": "rev14_init_seats_eng_qwen4max",
+      "target": "node",
+      "node": "Init Seats",
+      "find": "qwen4max:{fam:'openrouter',mc:'qwen4max'}",
+      "replace": "qwen4max:{fam:'qwen',mc:'qwen4max'}",
+      "count": 1
+    },
+    {
+      "id": "rev14_init_seats_dbfam_qwen",
+      "target": "node",
+      "node": "Init Seats",
+      "find": "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'",
+      "replace": "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'",
+      "count": 1
+    },
+    {
+      "id": "rev14_init_seats_alt_order_qwen",
+      "target": "node",
+      "node": "Init Seats",
+      "find": "['openai','gemini','grok','mimo','openrouter','anthropic'].includes(JFAM_I[s])",
+      "replace": "['openai','gemini','grok','mimo','openrouter','anthropic','qwen'].includes(JFAM_I[s])",
+      "count": 1
+    },
+    {
+      "id": "rev14_resolve_seats_dbfam_qwen",
+      "target": "node",
+      "node": "Resolve Seats",
+      "find": "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'",
+      "replace": "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'",
+      "count": 1
+    },
+    {
+      "id": "rev14_accept_build_qwen",
+      "target": "stub_upgrade",
+      "node": "Accept Build",
+      "find": "(__p==='openai'||__p==='anthropic'||__p==='deepseek')?__p:'openrouter'",
+      "replace": "(__p==='openai'||__p==='anthropic'||__p==='deepseek'||__p==='qwen')?__p:'openrouter'",
+      "count": 1
+    },
+    {
+      "id": "rev14_lazy_accept_sj_check_qwen",
+      "target": "stub_upgrade",
+      "node": "Lazy Accept SJ Check",
+      "find": "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'",
+      "replace": "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'",
+      "count": 1
+    },
+    {
+      "id": "rev14_lazy_accept_reserve_check_qwen",
+      "target": "stub_upgrade",
+      "node": "Lazy Accept Reserve Check",
+      "find": "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'",
+      "replace": "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'",
+      "count": 1
+    },
+    {
+      "id": "rev14_lazy_accept_early_alt_check_qwen",
+      "target": "stub_upgrade",
+      "node": "Lazy Accept Early Alt Check",
+      "find": "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'",
+      "replace": "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'",
+      "count": 1
+    },
+    {
+      "id": "rev14_alt_seated_preserve_fam",
+      "target": "node",
+      "node": "Alt Seated",
+      "find": "const judges=AB.map(a=>({seat:a.seat,fam:'openrouter',api_model:a.api_model,body:a.body}));",
+      "replace": "const judges=AB.map(a=>({seat:a.seat,fam:a.fam||'openrouter',api_model:a.api_model,body:a.body}));",
+      "count": 1
+    },
+    {
+      "id": "rev14_d1_build_fams_qwen",
+      "target": "node",
+      "node": "D1 Build",
+      "find": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek'];",
+      "replace": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek','qwen'];",
+      "count": 1
+    },
+    {
+      "id": "rev14_c1_build_fams_qwen",
+      "target": "node",
+      "node": "C1 Build",
+      "find": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek'];",
+      "replace": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek','qwen'];",
+      "count": 1
+    },
+    {
+      "id": "rev14_d2_build_fams_qwen",
+      "target": "stub_upgrade",
+      "node": "D2 Build",
+      "find": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek'];",
+      "replace": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek','qwen'];",
+      "count": 1
+    },
+    {
+      "id": "rev14_c2_build_fams_qwen",
+      "target": "stub_upgrade",
+      "node": "C2 Build",
+      "find": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek'];",
+      "replace": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek','qwen'];",
+      "count": 1
+    },
+    {
+      "id": "rev14_d3_build_fams_qwen",
+      "target": "stub_upgrade",
+      "node": "D3 Build",
+      "find": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek'];",
+      "replace": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek','qwen'];",
+      "count": 1
+    },
+    {
+      "id": "rev14_c3_build_fams_qwen",
+      "target": "stub_upgrade",
+      "node": "C3 Build",
+      "find": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek'];",
+      "replace": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek','qwen'];",
+      "count": 1
+    },
+    {
+      "id": "rev14_d4_build_fams_qwen",
+      "target": "stub_upgrade",
+      "node": "D4 Build",
+      "find": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek'];",
+      "replace": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek','qwen'];",
+      "count": 1
+    },
+    {
+      "id": "rev14_c4_build_fams_qwen",
+      "target": "stub_upgrade",
+      "node": "C4 Build",
+      "find": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek'];",
+      "replace": "const FAMS=['anthropic','openai','gemini','grok','mimo','openrouter','deepseek','qwen'];",
+      "count": 1
+    },
+    {
+      "id": "rev14_panel_build_jidx_qwen",
+      "target": "stub_upgrade",
+      "node": "Panel Build",
+      "find": "const JIDX={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};const JIDX0=JIDX;",
+      "replace": "const JIDX={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7};const JIDX0=JIDX;",
+      "count": 1
+    },
+    {
+      "id": "rev14_reserve_build_jidx0_qwen",
+      "target": "node",
+      "node": "Reserve Build",
+      "find": "const JIDX0={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};",
+      "replace": "const JIDX0={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7};",
+      "count": 1
+    },
+    {
+      "id": "rev14_panel_judges_prep_pall_qwen",
+      "target": "node",
+      "node": "Panel Judges Prep",
+      "find": "const PALL=[\"deepseek\",\"openai\",\"gemini\",\"grok\",\"mimo\",\"openrouter\",\"anthropic\"];",
+      "replace": "const PALL=[\"deepseek\",\"openai\",\"gemini\",\"grok\",\"mimo\",\"openrouter\",\"anthropic\",\"qwen\"];",
+      "count": 1
+    },
+    {
+      "id": "rev14_build_independent_verdict_dbfam2_qwen",
+      "target": "stub_upgrade",
+      "node": "Build Independent Verdict",
+      "find": "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'",
+      "replace": "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'",
+      "count": 1
+    },
+    {
+      "id": "rev14_build_independent_verdict_jidx2_qwen",
+      "target": "stub_upgrade",
+      "node": "Build Independent Verdict",
+      "find": "const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};",
+      "replace": "const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7};",
+      "count": 1
+    },
+    {
+      "id": "rev14_build_diagnostic_prompt_dbfam2_qwen",
+      "target": "node",
+      "node": "Build Diagnostic Prompt",
+      "find": "(p==='openai'||p==='anthropic'||p==='deepseek')?p:'openrouter'",
+      "replace": "(p==='openai'||p==='anthropic'||p==='deepseek'||p==='qwen')?p:'openrouter'",
+      "count": 1
+    },
+    {
+      "id": "rev14_build_diagnostic_prompt_jidx2_qwen",
+      "target": "node",
+      "node": "Build Diagnostic Prompt",
+      "find": "const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};",
+      "replace": "const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7};",
+      "count": 1
+    },
+    {
+      "id": "rev14_build_synthesis_fam2_qwen",
+      "target": "stub_upgrade",
+      "node": "Build Synthesis",
+      "find": "const __fam2=__pSyn==='openrouter'?'openrouter':'deepseek';",
+      "replace": "const __fam2=__pSyn==='google'?'gemini':(__pSyn==='xai'||__pSyn==='x-ai')?'grok':__pSyn==='xiaomi'?'mimo':(__pSyn==='openai'||__pSyn==='anthropic'||__pSyn==='deepseek'||__pSyn==='qwen')?__pSyn:'openrouter';",
+      "count": 1
+    },
+    {
+      "id": "rev14_build_synthesis_jidx2_qwen",
+      "target": "stub_upgrade",
+      "node": "Build Synthesis",
+      "find": "const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6};",
+      "replace": "const __JIDX2={deepseek:0,openai:1,gemini:2,grok:3,mimo:4,openrouter:5,anthropic:6,qwen:7};",
+      "count": 1
+    },
+    {
+      "id": "rev14_qr_final_rgr_qwen",
+      "target": "node",
+      "node": "QR Final",
+      "find": ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:{route:'openrouter',model:m};",
+      "replace": ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^qwen4-max$/i.test(m)?{route:'qwen',model:m}:{route:'openrouter',model:m};",
+      "count": 1
+    },
+    {
+      "id": "rev14_qr_final_live_qwen",
+      "target": "node",
+      "node": "QR Final",
+      "find": "['openai','gemini','grok','mimo','deepseek'].includes(x.fam)",
+      "replace": "['openai','gemini','grok','mimo','deepseek','qwen'].includes(x.fam)",
+      "count": 1
+    },
+    {
+      "id": "rev14_qr_follow_final_rgr_qwen",
+      "target": "node",
+      "node": "QR Follow Final",
+      "find": ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:{route:'openrouter',model:m};",
+      "replace": ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^qwen4-max$/i.test(m)?{route:'qwen',model:m}:{route:'openrouter',model:m};",
+      "count": 1
+    },
+    {
+      "id": "rev14_qr_follow_final_live_qwen",
+      "target": "node",
+      "node": "QR Follow Final",
+      "find": "['openai','gemini','grok','mimo','deepseek'].includes(x.fam)",
+      "replace": "['openai','gemini','grok','mimo','deepseek','qwen'].includes(x.fam)",
+      "count": 1
+    },
+    {
+      "id": "rev14_qr_merge_rgr_qwen",
+      "target": "node",
+      "node": "QR Merge",
+      "find": ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:{route:'openrouter',model:m};",
+      "replace": ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^qwen4-max$/i.test(m)?{route:'qwen',model:m}:{route:'openrouter',model:m};",
+      "count": 1
+    },
+    {
+      "id": "rev14_qr_merge_live_direct_plus_qwen",
+      "target": "node",
+      "node": "QR Merge",
+      "find": ":x.fam==='openrouter'?{route:'openrouter',model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'};",
+      "replace": ":x.fam==='openrouter'?{route:'openrouter',model:x.model}:(['openai','gemini','grok','mimo','deepseek','qwen'].includes(x.fam)?{route:x.fam,model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'});",
+      "count": 1
+    },
+    {
+      "id": "rev14_qr_follow_build_rgr_qwen",
+      "target": "node",
+      "node": "QR Follow Build",
+      "find": ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:{route:'openrouter',model:m};",
+      "replace": ":/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^qwen4-max$/i.test(m)?{route:'qwen',model:m}:{route:'openrouter',model:m};",
+      "count": 1
+    },
+    {
+      "id": "rev14_qr_follow_build_live_direct_plus_qwen",
+      "target": "node",
+      "node": "QR Follow Build",
+      "find": ":x.fam==='openrouter'?{route:'openrouter',model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'};",
+      "replace": ":x.fam==='openrouter'?{route:'openrouter',model:x.model}:(['openai','gemini','grok','mimo','deepseek','qwen'].includes(x.fam)?{route:x.fam,model:x.model}:{route:'skip',why:'the '+side+' seat is of family '+x.fam+', which the question round does not route'});",
+      "count": 1
+    },
+    {
+      "id": "rev14_qr_answer_c_build_batch_qwen",
+      "target": "node",
+      "node": "QR Answer C Build",
+      "find": "['openai','gemini','grok','mimo','deepseek'].includes(__DB[0].route)",
+      "replace": "['openai','gemini','grok','mimo','deepseek','qwen'].includes(__DB[0].route)",
+      "count": 1
+    },
+    {
+      "id": "rev14_qr_follow_c_build_batch_qwen",
+      "target": "node",
+      "node": "QR Follow C Build",
+      "find": "['openai','gemini','grok','mimo','deepseek'].includes(__DB[0].route)",
+      "replace": "['openai','gemini','grok','mimo','deepseek','qwen'].includes(__DB[0].route)",
+      "count": 1
+    }
+  ]
+}
