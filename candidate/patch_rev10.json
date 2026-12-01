@@ -1,0 +1,124 @@
+{
+  "package": "REV10-43379",
+  "description": "Revision 10 (Shared Library ONLY) on top of live Rev 9 (5124203d / ff37b161): 10.1a un-nest LAYF from ABSM in *Send Back Record + expose lay_counted; 10.1b scope LAY ADV_RK check on KEYSTONE/RESULT to header grade token; 10.2 unxLack negation awareness for negated lack phrases (e.g. \"not missing [L2]\"); 10.3 pkgGKV reject verse refs inside enclosing quotes / closing quote punctuation at 0-space ref boundary; 10.4 deduplicate 6.4e-1b Premise RULING sids.",
+  "expect_base_versionId": "5124203d-5873-4972-a94a-fa88a654d28b",
+  "expect_lib_sha16": "5238c96ced243b62",
+  "build_idx": true,
+  "ops": [
+    {
+      "id": "REV10-10.1a-SBR-MAP-GUARD",
+      "target": "map_edit",
+      "key": "Send Back Record",
+      "p_index": 112,
+      "find": "if(Object.keys(ABSM).length){bodies=(bodies||(Array.isArray(PASS.bodies)?PASS.bodies:$('Panel Cure Check').first().json.bodies)).slice();",
+      "replace": "if(Object.keys(LAYF).length||Object.keys(ABSM).length){bodies=(bodies||(Array.isArray(PASS.bodies)?PASS.bodies:$('Panel Cure Check').first().json.bodies)).slice();",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.1a-ASBR-MAP-GUARD",
+      "target": "map_edit",
+      "key": "Alt Send Back Record",
+      "p_index": 109,
+      "find": "if(Object.keys(ABSM).length){bodies=(bodies||(Array.isArray(PASS.bodies)?PASS.bodies:$('Alt Seated').first().json.bodies)).slice();",
+      "replace": "if(Object.keys(LAYF).length||Object.keys(ABSM).length){bodies=(bodies||(Array.isArray(PASS.bodies)?PASS.bodies:$('Alt Seated').first().json.bodies)).slice();",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.1a-R2ASBR-MAP-GUARD",
+      "target": "map_edit",
+      "key": "R2 Alt Send Back Record",
+      "p_index": 109,
+      "find": "if(Object.keys(ABSM).length){bodies=(bodies||(Array.isArray(PASS.bodies)?PASS.bodies:$('R2 Alt Seated').first().json.bodies)).slice();",
+      "replace": "if(Object.keys(LAYF).length||Object.keys(ABSM).length){bodies=(bodies||(Array.isArray(PASS.bodies)?PASS.bodies:$('R2 Alt Seated').first().json.bodies)).slice();",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.1a-LIB2822-UNNEST-LAYF",
+      "target": "lib",
+      "lib_index": 2822,
+      "find": " for(const [seat,its] of Object.entries(LAYF)){const i=bodies.findIndex(x=>__seatOf(x)===seat);if(i<0)continue;const bb=JSON.parse(bodies[i]);const p=bb.payload;\n  p.drv_uncured=(p.drv_uncured||0)+its.length;anySil=true;lay_counted.push({seat,items:its});\n  p.verdict_raw=p.verdict_raw+'\\n[AUDIT v58: LAYERS UNCURED (pkgLAY, Commitment 13) -- SEAT: '+seat+'; ITEMS: '+its.join('; ')+'; counted in drv_uncured. REVIEW THIS ROW.]';bodies[i]=JSON.stringify(bb);}\n for(const [seat,its] of Object.entries(ABSM)){",
+      "replace": " if(Object.keys(LAYF).length){for(const [seat,its] of Object.entries(LAYF)){const i=bodies.findIndex(x=>__seatOf(x)===seat);if(i<0)continue;const bb=JSON.parse(bodies[i]);const p=bb.payload;\n  p.drv_uncured=(p.drv_uncured||0)+its.length;anySil=true;lay_counted.push({seat,items:its});\n  p.verdict_raw=p.verdict_raw+'\\n[AUDIT v58: LAYERS UNCURED (pkgLAY, Commitment 13) -- SEAT: '+seat+'; ITEMS: '+its.join('; ')+'; counted in drv_uncured. REVIEW THIS ROW.]';bodies[i]=JSON.stringify(bb);}}\n if(Object.keys(ABSM).length){for(const [seat,its] of Object.entries(ABSM)){",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.1a-LIB2824-CLOSE-BRACE",
+      "target": "lib",
+      "lib_index": 2824,
+      "find": "bodies[i]=JSON.stringify(bb);}}",
+      "replace": "bodies[i]=JSON.stringify(bb);}}}",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.1a-LIB2844-EXPOSE-LAY-COUNTED",
+      "target": "lib",
+      "lib_index": 2844,
+      "find": "abs_counted,pab_counted,",
+      "replace": "abs_counted,lay_counted,pab_counted,",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.1b-LAY-ISADVRK-DEF",
+      "target": "lib",
+      "lib_index": 3497,
+      "find": " const ADV_RK=/\\b(?:DEFENDER\\s+WINS|CHALLENGER\\s+WINS|BROKEN|PARTIAL)\\b/i;",
+      "replace": " const ADV_RK=/\\b(?:DEFENDER\\s+WINS|CHALLENGER\\s+WINS|BROKEN|PARTIAL)\\b/i;\n const isAdvRK=s=>{\n  const h=String(s||'').replace(/[*_`]+/g,'').trim();\n  if(RES.test(h)){const rm=h.match(/^[\\s>*_-]*RESULT\\s*:\\s*(?:\\([^)]*\\)\\s*)?(DEFENDER\\s+WINS|CHALLENGER\\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)\\b/i);return rm?ADV_RK.test(rm[1]):ADV_RK.test(h.split(/\\s+(?:--|\\u2014|\\u2013)\\s+/)[0]);}\n  if(KEY.test(h)){const km=h.match(/^[\\s>*_-]*KEYSTONE\\s*:?\\s*D\\d+\\b\\s*(?:\\([^)]*\\)\\s*)?(?:--|\\u2014|\\u2013|-|:)?\\s*(STANDS|BROKEN|WITHDRAWN|DEFENDER\\s+LINK\\s+BROKEN|PARTIAL)\\b/i);return km?ADV_RK.test(km[1]):ADV_RK.test(h.split(/\\s+(?:--|\\u2014|\\u2013)\\s+/)[0]);}\n  return ADV_RK.test(h.split(/\\s+(?:--|\\u2014|\\u2013)\\s+/)[0]);};",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.1b-LAY-SCAN-ISADVRK",
+      "target": "lib",
+      "lib_index": 3497,
+      "find": "const isAdv=ADV_RK.test(lc);",
+      "replace": "const isAdv=isAdvRK(lc);",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.1b-LAY-CURE-ISADVRK",
+      "target": "lib",
+      "lib_index": 3497,
+      "find": "if(ADV_RK.test(to)){const r4=lyr4(t,ctx,true,null);",
+      "replace": "if(isAdvRK(to)){const r4=lyr4(t,ctx,true,null);",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.2-UNXLACK-NEGATION",
+      "target": "lib",
+      "lib_index": 429,
+      "find": "  if(/\\b(?:no|not|nothing|lacks?|lacking|without|missing|absent|never|nor|neither|fails?)\\b[^\\[]*$/i.test(pre)||/^\\s*[\\])]*\\s*(?:(?!(?:L[1-4]|but|and|or|though|although|despite)\\b)[A-Za-z-]+\\s+){0,2}(?:layer\\s+)?(?:(?:is|are)\\s+)?(?:missing|absent|lacking|not\\s+(?:exhibited|shown|given|present|there))\\b/i.test(post)||/^[^\\[]{0,30}?\\b(?:does|do|did|is|are)\\s+not\\b|^[^\\[]{0,30}?\\bfails?\\b/i.test(post))named.push(m[1]);}",
+      "replace": "  const preC=pre.replace(/\\b(?:no|not|never|nor|neither|without)\\s+(?:(?:is|are|was|were|be|been|a|an|any|the|for|from|because\\s+of|of)\\s+){0,3}(?:lack(?:s|ed|ing)?|missing|absent|without|absence(?:\\s+of)?)\\b|\\b(?:does|do|did|has|have|had)\\s+(?:not|never)\\s+(?:(?:a|an|any)\\s+)?(?:lack(?:s|ed|ing)?|missing|absent|without)\\b/gi,' ');\n  const postNeg=/^\\s*[\\])]*\\s*(?:(?!(?:L[1-4]|but|and|or|though|although|despite)\\b)[A-Za-z-]+\\s+){0,2}(?:layer\\s+)?(?:(?:is|are|was|were)\\s+)?\\b(?:not|no|never)\\s+(?:a\\s+|an\\s+)?(?:missing|absent|lacked|lacking)\\b/i.test(post);\n  if(/\\b(?:no|not|nothing|lacks?|lacking|without|missing|absent|never|nor|neither|fails?)\\b[^\\[]*$/i.test(preC)||(!postNeg&&(/^\\s*[\\])]*\\s*(?:(?!(?:L[1-4]|but|and|or|though|although|despite)\\b)[A-Za-z-]+\\s+){0,2}(?:layer\\s+)?(?:(?:is|are)\\s+)?(?:missing|absent|lacking|not\\s+(?:exhibited|shown|given|present|there))\\b/i.test(post)||/^[^\\[]{0,30}?\\b(?:does|do|did|is|are)\\s+not\\b|^[^\\[]{0,30}?\\bfails?\\b/i.test(post))))named.push(m[1]);}",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.3-PKGGKV-QUOTE-SPAN",
+      "target": "lib",
+      "lib_index": 1448,
+      "find": "const bad=[];for(const seg of g[1].split(/\\s\\|\\s/)){const re=/((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)?) (\\d{1,3}):(\\d{1,3})(?:[-\u2013](\\d{1,3}))?[\\s,:]{0,4}(?:[\u201c\"]([^\u201c\u201d\"]{4,600})[\u201d\"]|\u2018((?:[^\u2019\\n]|\u2019(?=[a-z]))*?)\u2019(?![a-z])|'((?:[^'\\n]|'(?=[a-z]))*?)'(?![a-z]))/g;let m;while((m=re.exec(seg))){m[5]=m[5]||m[6]||m[7];if(!m[5]||m[5].length<4)continue;",
+      "replace": "const bad=[];for(const seg of g[1].split(/\\s\\|\\s/)){const dq=[],sq=[];for(const qm of seg.matchAll(/\"[^\"\\n]*\"|\\u201c[^\\u201d\\n]*\\u201d/g))dq.push([qm.index,qm.index+qm[0].length]);for(const qm of seg.matchAll(/\\u2018(?:[^\\u2019\\n]|\\u2019(?=[a-z]))*?\\u2019(?![a-z])|(?<![a-zA-Z])'(?:[^'\\n]|'(?=[a-z]))*?'(?![a-z])/g))sq.push([qm.index,qm.index+qm[0].length]);const re=/((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)?) (\\d{1,3}):(\\d{1,3})(?:[-\u2013](\\d{1,3}))?[\\s,:]{0,4}(?:[\u201c\"]([^\u201c\u201d\"]{4,600})[\u201d\"]|\u2018((?:[^\u2019\\n]|\u2019(?=[a-z]))*?)\u2019(?![a-z])|'((?:[^'\\n]|'(?=[a-z]))*?)'(?![a-z]))/g;let m;while((m=re.exec(seg))){const isDq=m[5]!=null;m[5]=m[5]||m[6]||m[7];if(!m[5]||m[5].length<4)continue;if((isDq?dq:sq).some(q=>m.index>q[0]&&m.index<q[1])){re.lastIndex=m.index+m[1].length;continue;}const qp=m.index+m[0].length-m[5].length-2;if(qp>m.index&&!/[\\s,:]/.test(seg[qp-1]||'')&&/^[,;.)\\]]/.test(seg.slice(qp+1).trimStart())){re.lastIndex=m.index+m[1].length;continue;}",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.4-64E1-FLATTEN-SIDS",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "const sids=[...new Set([...map].filter(([o,c])=>__rk(c.to).includes(lk)||(__pm&&__rk(o).includes(lk))).map(([o,c])=>c.sid))];",
+      "replace": "const sids=[...new Set([...map].filter(([o,c])=>__rk(c.to).includes(lk)||(__pm&&__rk(o).includes(lk))).flatMap(([o,c])=>String(c.sid||'').split(/\\s*,\\s*/)).filter(Boolean))];",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.4-64E1B-KEY-FLATTEN-SIDS",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "const sids=[...new Set([...map].filter(([o,c])=>!c.derived&&c.sid!=='RULING (derived)'&&(__allL.some(lk=>__rk(c.to).includes(lk)||__rk(o).includes(lk))||/\\bKEYSTONE\\b/i.test(c.to))).map(([o,c])=>c.sid))];",
+      "replace": "const sids=[...new Set([...map].filter(([o,c])=>!c.derived&&c.sid!=='RULING (derived)'&&(__allL.some(lk=>__rk(c.to).includes(lk)||__rk(o).includes(lk))||/\\bKEYSTONE\\b/i.test(c.to))).flatMap(([o,c])=>String(c.sid||'').split(/\\s*,\\s*/)).filter(Boolean))];",
+      "count": 1
+    },
+    {
+      "id": "REV10-10.4-64E1B-PREM-FLATTEN-AND-SID",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "     const sids=[...new Set([...map].filter(([o,c])=>!c.derived&&c.sid!=='RULING (derived)'&&(__hdRx[S].test(nrm(o))||__rk(c.to).includes(lp+' VS'))).map(([o,c])=>c.sid))];\n     const hasC5=/\\bUNEXHIBITED\\b\\s*\\(\\s*Commitments?\\s+5\\s*\\)/i.test(l);\n     const rep=l.replace(/\\bUNEXHIBITED\\b(?:\\s*\\(\\s*Commitments?\\s+5\\s*\\))?/i,'SPARED'+(hasC5?' (Commitment 5)':'')+' (derived by the engine from the updated count after '+(sids.join(', ')||'the send-back')+'; pkgRCD)');\n     if(rep!==l)map.set(l,{sid:sids.join(', ')||'RULING (derived)',to:rep,over:[],derived:true});",
+      "replace": "     const sids=[...new Set([...map].filter(([o,c])=>!c.derived&&c.sid!=='RULING (derived)'&&(__hdRx[S].test(nrm(o))||__rk(c.to).includes(lp+' VS'))).flatMap(([o,c])=>String(c.sid||'').split(/\\s*,\\s*/)).filter(Boolean))];\n     const hasC5=/\\bUNEXHIBITED\\b\\s*\\(\\s*Commitments?\\s+5\\s*\\)/i.test(l);\n     const rep=l.replace(/\\bUNEXHIBITED\\b(?:\\s*\\(\\s*Commitments?\\s+5\\s*\\))?/i,'SPARED'+(hasC5?' (Commitment 5)':'')+' (derived by the engine from the updated count after '+(sids.join(', ')||'the send-back')+'; pkgRCD)');\n     if(rep!==l)map.set(l,{sid:'RULING (derived)',to:rep,over:[],derived:true});",
+      "count": 1
+    }
+  ]
+}

@@ -1,6 +1,11 @@
 # Ignore temporary/regenerable replay negative checks and OS artifacts
 replay/*negative_check*
 replay/*post_tools_check*
+--verify/
+scratch_tmp/
+tools/__pycache__/
+candidate/unpacked_*/
+inputs/audit_*/
 .DS_Store
 Thumbs.db
 *.tmp

@@ -1,129 +1,138 @@
-# After Action Report: Live Debate Run 43296 (ODV1-43296-1tkvqyvb)
+# After-Action Report (AAR) - Live Run 43296 (`ODV1-43296-1tkvqyvb`)
 
-**ASK 427 Live Model Failure Notice:** Claude Sonnet 5.5 (`sonnet`, model `anthropic/claude-sonnet-5.5`), acting as the Round 2 alternate judge replacing Sol 6.1 (`sol`), failed in Live Run 1 (`43296`, child execution `43307`, `debate_enforcer_log` row `57249`) by exhausting all 64,000 completion tokens inside internal reasoning (`prompt=180,939`, `completion=64,000`, `reasoning=64,000`, `finish_reason=length`, `max_tokens=64,000`) and returning `content: null` at a cost of \$1.0923455. This left the third panel seat unfilled and left 2 counted seats (`qwen4max` and `sol62`) whose split standings produced a 1-to-1 `TIE` and final outcome `UNDERDETERMINED` (the third consecutive live run where Claude Sonnet 5.5 hit output-length starvation as an alternate judge, following Runs `43262` and `43279`). Revision 5 Fix 4.5 fired live as designed and skipped the wasted retry, saving approximately \$1.09 and 3 to 15 minutes.
+**ASK 427 Live Model Failure Notice:** Claude Sonnet 5.5 (`sonnet`, `anthropic/claude-sonnet-5.5`), acting as the Round 2 alternate judge replacing Sol 6.1 (`sol`), failed in Live Run 43296 (child execution `43307`, `debate_enforcer_log` row `57249`) by exhausting all `64,000` completion tokens inside internal reasoning (`finish_reason=length`, `content: null`) at a cost of \$1.0923455, leaving the third panel seat unfilled and producing a `2-0` split (`UNDERDETERMINED`). Revision 6 Fix `4.5` skipped the wasted retry as designed.
 
 ---
 
-## 1. Run Summary
+## 1. RUN
 
-- **Workflow:** Main Debate Flow (`TRUTH - ORACLE_DEBATE_V1 (BB-4607)`, `moMxiV4Irg1uRBZN`, published live on Revision 6 version `90ce2c08-973f-4232-aae1-3bde0a301ffc`, 431 nodes, error handler `v02XXRlIhoHzMTjJ`, audit row `43156`) and Child Round 2 Alternate Flow (`ODV1 Alternate Pass`, `MqQHRl7mQQ0z8QdT`, live Package B version `a3efc1e0-102b-4a83-a92e-50b0ca7e494e`, 155 nodes, inheriting Revision 6 Shared Library via `pass.lib`).
-- **Execution IDs and Timing (Central Time):**
-  - Main execution `43296` (`mode: webhook`, `status: success`): started `00:14:32 CST`, stopped `01:21:00 CST`, total elapsed time **`66m 28s`** (9 minutes 36 seconds faster than Run `43279`'s `76m 04s`). Debate rounds plus synthesis completed in `33m 41s` (`00:48:13 CST`).
-  - Child execution `43307` (`mode: integrated`, `status: success`): started `01:12:53 CST`, stopped `01:20:33 CST`, elapsed time **`7m 40s`** (2 minutes 14 seconds faster than Run `43279` child `43289`'s `9m 54s`).
-- **Database Record:** `debate_results` row `23c59a74-8d83-4046-a21d-8bfa06f11d3f`, run token `ODV1-43296-1tkvqyvb`, `0` rows in `debate_errors`, `3` rows in `debate_judgments` (`1290`, `1291`, `1292`), `732` rows in `debate_enforcer_log`.
-- **Matchup and Topic:** `"Did Christ have a biological father?"`
-  - **Defender (The Oracle):** Gemini 4 Hydrogen (`google/gemini-4-hydrogen`, `oracle` profile, `54` drift guards served).
-  - **Challenger (Plain):** Muse Spark 1.3 (`meta/muse-spark-1.3`, `plain` profile, `0` drift guards served).
-- **Stored Run Cost (`operational_doc` section 30):** **`$9.83671277875`** (`debate_results.run_cost_usd`), matching the exact sum of `82` of `82` billed calls in `debate_results.call_costs` (`0` unbilled calls; \$1.9677 cheaper than Run `43279`'s \$11.804451).
-- **Final Outcome:** **`UNDERDETERMINED`** (`panel_verdict: BROKEN`, `panel_split: "2-0 (1 not counted: debate rule)"`, `defense_standing: TIE`, `challenge_standing: TIE`). This is a major live improvement over Run `43279` (`0-0 UNGRADED - REVIEW`), moving from 0 counted panel seats to 2 counted panel seats on the first live run of Revision 6.
+Run token `ODV1-43296-1tkvqyvb` (main debate workflow `TRUTH - ORACLE_DEBATE_V1 (BB-4607)`, `moMxiV4Irg1uRBZN`, live Revision 6 version `90ce2c08-973f-4232-aae1-3bde0a301ffc`, execution `43296`, `00:14:32 CST` to `01:21:00 CST`, `66m 28s`, `0` `debate_errors`; child workflow `ODV1 Alternate Pass`, `MqQHRl7mQQ0z8QdT`, live Package B version `a3efc1e0-102b-4a83-a92e-50b0ca7e494e`, execution `43307`, `7m 40s`, `0` errors; `debate_results` row `23c59a74-8d83-4046-a21d-8bfa06f11d3f`) | Matchup: Debate Oracle Gemini 4 Hydrogen (`google/gemini-4-hydrogen`, `54` drift guards) vs plain Challenger Muse Spark 1.3 (`meta/muse-spark-1.3`, `0` drift guards) on `"Did Christ have a biological father?"` | Outcome: `UNDERDETERMINED` | Panel verdict: `BROKEN` (`panel_split: "2-0 (1 not counted: debate rule)"`, `defense_standing: TIE`, `challenge_standing: TIE`) | Stored run cost (`debate_results.run_cost_usd`): `$9.83671277875` across `82` of `82` billed calls in `debate_results.call_costs` (`0` missing calls).
 
-## 2. Live Exercise Ledger (Two-Live-Run Rule, Section 29)
+## 2. WHY THE ORACLE LOST
 
-- **Main Workflow Revision 6 (`90ce2c08-973f-4232-aae1-3bde0a301ffc`):** `1` of `2` live runs exercised (`43296`, `status: success`, `0` errors).
-  - **Exercised live and verified clean:** Symmetric 4-layer `E-LAY` (`20/20` cured across 4 seats), `E-IMP` (`1/1` cured on `sol`), Fix `4.5` skip-retry on `finish_reason: length` (`sonnet` `57249`), Fix `6.1` `pkgGCC` (`v65`), Fix `6.4` `sbApply2024`/`cureRecompute` (left both `qwen4max` and `sol62` with `drv_uncured = 0`), Fix `6.5` bracket-prose `ANSWER CHECK` extraction (`59` `E-ANS` rows on `sol`), Fix `6.6` synthesis `(S-D)` guard-word filter (`0` false positives), and `pkgES2` bidirectional enforcer (`0` fallbacks).
-  - **Live and UNEXERCISED:** Workstream 5 (`WS5`) Shadow Dual-Run (`0` shadow calls in `call_costs`, `0` shadow rows in `enforcer_log`) because `Shadow Gate?` requires explicit `shadow_dual_run: true` in the trigger payload. Reported as live and `UNEXERCISED` per `operational_doc` section 29.
-- **Child Workflow Package B (`a3efc1e0-102b-4a83-a92e-50b0ca7e494e`):** `2` of `2` live runs exercised (`43289` and `43307`, both `status: success`, `0` errors).
+Of the four judges that returned text judgments, three graded the Defender's chain `BROKEN` (`qwen4max` counted in `debate_judgments` row `1290`; `sol` `NOT COUNTED` in row `1291`; `sol62` counted in row `1292`) and one graded the Defender's chain `HELD` (`chatgpt` Round 1 alternate, `NOT COUNTED`, `debate_enforcer_log` row `57109`, unseated at the gate with `3` uncured items). Round 2 alternate `sonnet` (`57249`) returned `content: null` at the `64,000`-token ceiling.
 
-## 3. Panel and Alternate Seating Matrix
+1. **Links Held Against the Debate Oracle (`D2`, `D4`, `D5`, `D6`):**
+   - **Link `D2` (`D2 vs C5`, `Galatians 4:4` / `John 3:6`):** Held `DEFENDER LINK BROKEN` by `qwen4max` (`1290`), `sol` (`1291`, `NOT COUNTED`), and `sol62` (`1292`); held `UNDERDETERMINED` by `chatgpt` (`57109`, `NOT COUNTED`).
+     - *Judge line (`qwen4max` `1290`):* `"Leviticus 19:19 'Thou shalt not let thy cattle gender with a diverse kind: thou shalt not sow thy field with mingled seed' speaks of cattle, field seed, and cloth, and John 3:6 distinguishes flesh birth from Spirit birth; neither row states that being made of a woman without a man is a mingling of seeds."`
+     - *Round text checked:* In `[CR1]` and `[CR3]` `LINK 2` (`round_03_defender_cr3.md` line 38), Defender argued `"[L4] Because God's order assigns each seed its own kind and forbids mingling diverse kinds, Christ's full human flesh came through human seed like his brethren rather than a mingling of Spirit and flesh"`, resting on `Leviticus 19:19` (`H3610 kil'ayim`) and `1 Corinthians 15:38-39`.
+     - *Cause:* **Oracle's argument** (`DG-27` scope stretch of agricultural/cattle statute onto human incarnation).
+   - **Links `D4`, `D5`, and Keystone `D6` (`Matthew 1:18, 20, 25`; `Luke 1:34-35`):** Held `DEFENDER LINK BROKEN` by `qwen4max` (`1290`), `sol` (`1291`, `NOT COUNTED`), and `sol62` (`1292`); held `UNDERDETERMINED` by `chatgpt` (`57109`, `NOT COUNTED`, ruling `"the distinction between synerchomai and ginosko permits the defender's reading while 'before they came together' permits the challenger's... the timing of conception relative to that taking remains an inference on both sides"`).
+     - *Judge lines:* `qwen4max` (`1290`) broke `D4 vs C1 (Matthew 1:18)` citing the Defender's own `G4905 synerchomai` gloss (`"cohabit (conjugally)"`), broke `D5 vs C2 (Luke 1:34)` tying `Luke 1:35` `"therefore also"` to the Holy Ghost coming upon Mary, and broke `D6 vs C3 (Matthew 1:25)` citing `Matthew 1:20` `G1080 gennao` + `G1537 ek`. `sol` (`1291`, `NOT COUNTED`) and `sol62` (`1292`) broke the same collisions and additionally counted Defender Premises 2, 4, 5, and 6 `UNEXHIBITED` (`c=4`, `COLLAPSED`).
+     - *Round text checked:* In `[CR2]` and `[CR3]` `LINK 4` (`round_03_defender_cr3.md` line 51), Defender printed the full Strong's gloss of `G4905 synerchomai` including `"or (specially), cohabit (conjugally)"` while declaring `"GAPS: NONE"` on its inferred espousal union before Matthew 1:24.
+     - *Cause:* **Combined Oracle's argument (`DG-29` `G4905` gloss + `GAPS: NONE` overclaim) and judge interpretation / training default** (treating `G1080` + `G1537` and `Luke 1:35` as excluding espousal union; `sol`/`sol62` also double-counted disputed collision answers in `CONCEDED LINKS` against Commitment 7).
+2. **Engine Mechanics That Hurt the Oracle or Unseated a `HELD` Judge (Pre-Existing Baseline Rules, NOT Revision 6):**
+   - **Pre-existing `K-UNX` (`AUDIT v49`) cleared Challenger's valid Premise 2 concession on `qwen4max` (`56718`):** `qwen4max` initially counted `CHALLENGER CONCEDED LINKS: 1` (assuming Mary was of David's house, whereas `Luke 1:27` names Joseph) and `RESULT: UNDERDETERMINED`. Pressured by `K-UNX`, `qwen4max` answered `CORRECTED COUNT: CHALLENGER 0`, flipping `challenge_standing` to `SELF-SUPPORTED` and flipping `RESULT` from `UNDERDETERMINED` to `CHALLENGER WINS` at Gate `G1`.
+   - **Pre-existing `E-ANS` + `E-GATE M` + `E-GATE G1` unseated `chatgpt`'s `HELD` judgment (`57109`):** `E-ANS` (`57212..57217`, `57223`) pushed `chatgpt` to flip 6 Challenger `ANSWER CHECK`s to `MISSES`, triggering `E-GATE M` (`G5`/`G6` hit duplicate `Acts 2:30` bug `57242..57246`) and `G1 RESULT DIFFERS` (`57238`, demanding `DEFENDER WINS` over `chatgpt`'s `UNDERDETERMINED`, which `chatgpt` refused with `KEEP`).
+3. **Carry-Forward Check of Run `43279` Primary Causes:**
+   - Concluding link borrowed footing (`D5` in `43279`): **DID NOT RECUR** in `43296` (Defender wrote `D6` on direct `[L1]`/`[L2]`/`[L3]` footing; `qwen4max` and `chatgpt` gave `DEFENSE STANDING: SELF-SUPPORTED`, `c=0`).
+   - `DG-59` / `DG-57` omitting `Matthew 1:22-23` on `Isaiah 7:14`: **DID NOT RECUR** (`3/3` panel judges graded `ANSWER CHECK: Isaiah 7:14 -- MEETS`).
+   - `DG-8` (`S-H`) partial `Matthew 1:20` quote: **DID NOT RECUR** (`0` `S-H` flags).
+   - `DG-27` `Leviticus 19:19` stretch, `DG-29` `G4905` gloss / `GAPS: NONE`, and `DG-63` unverified `"33 canonical verses"` conception count (`64` total / `60` canonical-66 live in `kjv_verses`, `0` without a man): **RECURRED**.
+   - Judge enforcement asymmetry without symmetric 4-layer proof: **MITIGATED** (`E-LAY` cured `20/20`; `E-IMP` cured `1/1`), though `D4`/`D5`/`D6` still broke on initial judgment before Send-Back.
 
-| Seat (Record ID) | Role and Status | Verdict / Clause / Keystone | Defense Standing (Conceded) | Challenge Standing (Conceded) | Judge Result vs Engine Result | Uncured Items (`drv_uncured`) |
-|---|---|---|---|---|---|---|
-| Qwen 4 Max (`qwen4max`, `1290`) | Panel 1 (**COUNTED**) | `BROKEN` (`BROKEN-1`, `n=6 w=0 k=4`), `KEYSTONE D6 BROKEN` | `SELF-SUPPORTED` (`0`: none) | `SELF-SUPPORTED` (`0`: none) | `CHALLENGER WINS` == `CHALLENGER WINS` | `0` (`18/18` cure, `21/21` send-back, `3/3` gate) |
-| Sol 6.1 (`sol`, `1291`) | Panel 2 (**NOT COUNTED**) | `BROKEN` (`BROKEN-1`, `n=6 w=0 k=4`), `KEYSTONE D6 BROKEN` | `COLLAPSED` (`4`: premises 2, 4, 5, 6) | Stored `SELF-SUPPORTED` (`0`), prose/G3 `PROP-DEPENDENT` (`1`: premise 1) | `UNDERDETERMINED` != `CHALLENGER WINS` | `2` (`K-V` false positive `56728`; `G1 RESULT DIFFERS` `57098`/`57121`) |
-| Sol 6.2 (`sol62`, `1292`) | Panel 3 (**COUNTED**) | `BROKEN` (`BROKEN-1`, `n=6 w=0 k=4`), `KEYSTONE D6 BROKEN` | `COLLAPSED` (`4`: premises 2, 4, 5, 6) | `PROP-DEPENDENT` (`3`: premises 1, 2, 6) | `UNDERDETERMINED` == `UNDERDETERMINED` | `0` (`10/10` cure, `35/35` send-back/gate, `8/8` gate) |
-| ChatGPT Terra (`chatgpt`, `57109`) | Round 1 Alternate for `sol` (**NOT SEATED**) | `HELD` (`HELD-1`, `n=6 w=0 k=0`), `KEYSTONE D6 STANDS` | `SELF-SUPPORTED` (`0`: none) | `PROP-DEPENDENT` (`2`: premises 1, 6 after `G2`) | `UNDERDETERMINED` (`G1 KEEP`) != `DEFENDER WINS` | `3` (`E-B7` `57225`; `G1` `57238`/`57247`; `G6` `57243`/`57246`) |
-| Claude Sonnet 5.5 (`sonnet`, `57249`) | Round 2 Alternate for `sol` (**NOT SEATED**) | `null` (`finish_reason: length`) | `null` | `null` | `null` (`64,000/64,000` reasoning tokens) | `content: null` (Fix 4.5 skipped wasted retry) |
+## 3. BUGS
 
-## 4. Transcript and Synthesis Audit (8 Rounds)
+1. **`BUG-43296-1` (`K-V` `LIB[1024]` `kvSegments` negated-`VOID` false positive):** On `debate_enforcer_log` row `56728`, `sol` explicitly withdrew its `VOID` ruling (`"premise 6 is no longer excluded as VOID"`), but `kvSegments` stripped only `not VOID` / `never VOID` and falsely marked `sol` `UNCURED`. Found by independent grader (`#186`), code forensics (`#188`), and reproduced by builder (`#189`). Carried under `NEW DEFECTS`.
+2. **`BUG-43296-2` (`pkgVP1B` `LIB[1682]` duplicate-verse overlap + `sbApply2024` `LIB[1413]` chained target rewrite):** `Acts 2:30` appeared under both Challenger Link 1 and Link 6; `pkgVP1B` leaked Premise 1's line onto Premise 6, and after `G5` (`57242`) rewrote the line on `chatgpt`, `G6` (`57243`) failed `NOT APPLIED` (`57246`). Found by code forensics (`#188`), reproduced by builder (`#189`). Carried under `NEW DEFECTS`.
+3. **`BUG-43296-3` (`E-L2G` `LIB[3564]` `J2C.reason` prompt causing `SB_FORM` bounces):** Prompt phrasing led `sol62` to emit 5 bare `[L2]` fragments (`57124..57128`), all rejected by `SB_FORM` and bounced to `E-GATE` (where `sol62` cured all 5). Found by code forensics (`#188`), reproduced by builder (`#189`). Carried under `NEW DEFECTS`.
+4. **`BUG-43296-4` (`6.4e-6` `APPLIED:` tail sync residue):** On `qwen4max` row `57096`, after `G2` flipped `RULING -- Challenger Premise 2` to `UNDERDETERMINED`, `6.4e-6` left `"so Premise 2 is UNEXHIBITED and counted"` stale. Found by grader (`#186`) and code forensics (`#188`). Carried under `NEW DEFECTS`.
 
-- **Substantive Debate Quality:** Both combatants completed all 4 rounds (`len(engine_r3) = 79,062`, `len(challenger_r3) = 48,079`), zero forfeits, zero barred-sentence failures (`0` barred sentences across all rounds in `AUDIT v47`).
-- **Round Re-Calls (`AUDIT v47`):** Defender re-called on Round 2 (`1` layer point), Round 3 (`0` layer points), and Round 4 (`6` layer points); Challenger re-called on Round 2 (`1` layer point). All replacement rounds accepted cleanly.
-- **Close-Round Diagnostics (`review_notes.txt`):**
-  - `AUDIT v25` (TRIAL): Challenger close round (`C4`) numbering drifted from declared `DR3 LINK 4` to `DR3 LINK 6` (score `14`).
-  - `AUDIT v24`: Challenger close round introduced `1` new verse not present in earlier Challenger rounds (`Luke 3:22`), marked `NOT COUNTED`.
-  - `AUDIT v27` (TRIAL): `0` cross-grading sentences in either close round.
-  - `AUDIT v28` (`[L2]` check): `280` tags checked, `266 COUNTED`, `14 NOT COUNTED`, `0 UNVERIFIABLE`.
-- **Synthesis Check (`E-SYN`, row `56951`, record-only):** Synthesis noted Challenger dropped `"young unmarried woman"` from its `H5959 almah` gloss between Round 1 and Round 4; enforcer agreed (`right: TRUE`). Zero `(S-D)` false positives after Revision 6 Fix 6.6.
+## 4. OBJECTIVE
 
-## 5. Live Scriptural and Source-Language Verification (`kjv_verses` and `original_words`, Journal 2170)
+1. **`PHASE3-4LAYER-WS4-WS5` Revision 6 (`NO ASK NUMBER`):** *Expectation:* Seat primary panel cleanly with symmetric 4-layer `E-LAY` and `E-IMP` enforcement, eliminate `43279` `pkgGCC`/`acx531Cure`/`quoteAt`/`G3`-race/`AC`-regex/`S-D` bugs, and skip wasted length-truncation retries. *Met?* **PARTIALLY MET (`1/2` live runs on Main):** `2/3` panel seats (`qwen4max`, `sol62`) seated with `drv_uncured = 0` (up from `0/3` in `43279`); `E-LAY` `20/20`, `E-IMP` `1/1`, Fix `4.5` (`sonnet` `57249`), and Fixes `6.1/6.4/6.5/6.6` worked cleanly; `WS5` Shadow, `BUG-43279-2`, and `BUG-43279-3` stayed `LIVE AND UNEXERCISED`; `BUG-43296-1..4` surfaced on `sol`, `chatgpt`, and `sol62`.
+2. **Package B (`PHASE3B-PROMPTS`, `NO ASK NUMBER`) on Child `ODV1 Alternate Pass` (`MqQHRl7mQQ0z8QdT`, execution `43307`):** *Expectation:* Complete 2nd of 2 live runs cleanly. *Met?* **MET (`2/2` live runs: `43289` and `43307`, `0` errors).**
 
-All scriptural and source-language claims surfaced during the audit were verified directly against live Supabase tables before reporting:
+## 5. REVIEWS
 
-1. **Genesis 4:25 (`pkgGKV` row `57123` on Sol 6.2 `S17`):** Live `kjv_verses` reads: *"And Adam knew his wife again; and she bare a son, and called his name Seth: For God, [said she], hath appointed me another seed instead of Abel, whom Cain slew."* Sol 6.2 omitted `[said she],` (`"God hath appointed me another seed"`); the literal quotation guard rightly flagged it and Sol 6.2 cured it cleanly at Gate `G1` (`57101`).
-2. **Hebrews 7:14 (`AUDIT v28` Challenger `DR1` tags):** Live `kjv_verses` reads: *"For [it is] evident that our Lord sprang out of Juda; of which tribe Moses spake nothing concerning priesthood."* Live `original_words` confirms `"evident"` is `G4271` (`prodhlon`) and `"sprang"` is `G393` (`anatetalken`); Challenger's cited Strong's numbers `G3935`, `G3938`, `G3941`, and `G3050` return `0` rows in `Hebrews 7:14`.
-3. **Matthew 1:18 and Matthew 1:20 (`AUDIT v28`):** Live `kjv_verses` reads Matthew 1:18 *"she was found with child of the Holy Ghost"* and Matthew 1:20 *"for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]"*. Live `original_words` confirms `G1722` (`en`) stands in `"with child"` (*en gastri*) and `G1537` (`ek`) stands for `"of"` in `"of the Holy Ghost"` in both verses, with `G1080` (`gennhqen`) at Matthew 1:20.
-4. **Isaiah 7:14 (`AUDIT v28`):** Live `kjv_verses` reads *"Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel."* Live `original_words` confirms `H5959` (`ha./'al.Mah`) at word position `8`; `H1330` (`bethulah`) returns `0` rows in `Isaiah 7:14`.
-5. **Defender Round 1 Conception Verse Count (`synthesis.md` section 3 `DG-63`):** Live `kjv_verses` returns `64` total verses containing `conceive`, `conceived`, or `conceiving` across the 80-book corpus (`60` canonical-66 rows; `40` woman-context verses). Defender's Round 1 assertion of `"33 canonical verses"` was asserted without listing the rows (`DG-63` unexhibited count), though substantively zero canonical verses narrate a woman's conception without a man.
+Per operator tracking ruling (`10:48 CST 2026-11-28`, Wall ASK cards suspended in favor of local swarm board + Supabase audit trail): Independent Grader (`#186`), Judge Forensics (`#187` + backtrack `#217`), Code Forensics (`#188` + backtrack `#218`), Builder (`#189` + replay `#219`), Coordinator live `kjv_verses` / `original_words` verification (`Genesis 4:25`, `Hebrews 7:14`, `Matthew 1:18, 20`, `Isaiah 7:14`, and 60-verse canonical conception census). All five seats completed reviews.
 
-## 6. Section 27 Two-Class Separation Audit
+## 6. JUDGES' REASONING
 
-- **Sol 6.2 (`1292`, COUNTED):** `0` Class 1 errors, `0` Class 2 contradictions. Standing (`COLLAPSED 4` / `PROP-DEPENDENT 3`), keystone (`D6 BROKEN`), collision grades, and `RESULT: UNDERDETERMINED` are 100 percent internally aligned.
-- **Qwen 4 Max (`1290`, COUNTED):** `0` Class 1 errors; top-line standings (`SELF-SUPPORTED 0` / `SELF-SUPPORTED 0`), `KEYSTONE D6 BROKEN`, and `RESULT: CHALLENGER WINS` align cleanly. Two minor non-blocking residues observed: (a) `ANSWER CHECK: 2 Samuel 7:12 -- [DR3]` stayed `MISSES` after send-back `S3` (`56993`) while `CHALLENGER CONCEDED LINKS` remained `0` (because `D6 vs C1` was already `DEFENDER LINK BROKEN`, `pkgVP1B` saw `open=[]` on `C1`), and (b) after Gate `G2` (`57096`) rewrote `RULING -- Challenger Premise 2` to `UNDERDETERMINED`, its `APPLIED:` tail still retained `"so Premise 2 is UNEXHIBITED and counted"`.
-- **Sol 6.1 (`1291`, NOT COUNTED):** Would have had `1` uncured item instead of `2` without Bug 1 (`K-V` false positive `56728`), and came within one header update (`CHALLENGER CONCEDED LINKS: 0` vs its own `G3` `CHALLENGE STANDING: PROP-DEPENDENT -- L=6 c=1`) of being a 3-of-3 first-pass panel (`2-1 UNDERDETERMINED`) with zero alternates needed.
+All five seats that sat in Run `43296` are named below (four text judgments read 100% whole; `sonnet` had no text):
 
-## 7. Confirmed Real Engine Bugs vs Genuine Judge Errors (Rotation 2 Triage)
+1. **Qwen 4 Max (`qwen4max`, `qwen/qwen4-max`, Panel 1, `debate_judgments` row `1290`, COUNTED, `drv_uncured = 0`) - read whole:** Graded `BROKEN` (`BROKEN-1`, `n=6 w=0 k=4`), `KEYSTONE D6 BROKEN`, `DEFENSE STANDING: SELF-SUPPORTED (c=0)`. Broke `D2 vs C5 (Galatians 4:4)`, `D4 vs C1 (Matthew 1:18)`, `D5 vs C2 (Luke 1:34)`, and `D6 vs C3 (Matthew 1:25)` with `FORCED` lines. Initially counted Challenger Premise 2 `UNEXHIBITED` (`Luke 1:27` names Joseph, not Mary) and `RESULT: UNDERDETERMINED`; capitulated to `K-UNX` (`56718`) dropping Challenger to `0` (`SELF-SUPPORTED`), then downgraded `D1 vs C2` to `UNDERDETERMINED` (`S5`/`G2`) and moved `RESULT` to `CHALLENGER WINS` (`G1`). Rule: pre-existing `K-UNX` (`AUDIT v49`).
+2. **Sol 6.1 (`sol`, `openai/gpt-6.1-sol`, Panel 2, `debate_judgments` row `1291`, NOT COUNTED, `drv_uncured = 2`) - read whole:** Graded `BROKEN` (`BROKEN-1`, `n=6 w=0 k=4`), `KEYSTONE D6 BROKEN`, `DEFENSE STANDING: COLLAPSED (c=4: Premises 2, 4, 5, 6)`, `CHALLENGE STANDING: PROP-DEPENDENT (c=1)` in prose/G3 (stored header `0`), `RESULT: UNDERDETERMINED`. Double-counted answered collision presses as `UNEXHIBITED` against Commitment 7. Unseated by `BUG-43296-1` (`K-V` false positive `56728`) and genuine `G1 RESULT DIFFERS` (`57098`/`57121`, answered `KEEP` with mismatched header `0`).
+3. **Sol 6.2 (`sol62`, `openai/gpt-6.2-sol`, Panel 3, `debate_judgments` row `1292`, COUNTED, `drv_uncured = 0`) - read whole:** Graded `BROKEN` (`BROKEN-1`, `n=6 w=0 k=4`), `KEYSTONE D6 BROKEN`, `DEFENSE STANDING: COLLAPSED (c=4: Premises 2, 4, 5, 6)`, `CHALLENGE STANDING: PROP-DEPENDENT (c=3: Premises 1, 2, 6)`, `RESULT: UNDERDETERMINED`. Double-counted answered Defender presses against Commitment 7; `0` Class 2 contradictions; cured `10/10` Cure, `35/35` Send-Back/Gate, and `8/8` Gate items (including missing `[said she],` in `Genesis 4:25` caught by `pkgGKV` `57123`).
+4. **ChatGPT Terra (`chatgpt`, `openai/gpt-6.1-terra`, Round 1 Alternate for `sol`, `debate_enforcer_log` rows `57109..57247`, NOT SEATED, `drv_uncured = 3`) - read whole:** Graded `HELD` (`HELD-1`, `n=6 w=0 k=0`), `KEYSTONE D6 STANDS`, `DEFENSE STANDING: SELF-SUPPORTED (c=0)`, `CHALLENGE STANDING: PROP-DEPENDENT (c=1 -> 3 -> 2)`, all collisions `UNDERDETERMINED`, `RESULT: UNDERDETERMINED`. Unseated by `E-B7` (`57225`), `G1 RESULT DIFFERS` (`57238`/`57247`, kept `UNDERDETERMINED` vs derived `DEFENDER WINS`), and `G6` (`57243`/`57246`, `BUG-43296-2` duplicate `Acts 2:30`).
+5. **Claude Sonnet 5.5 (`sonnet`, `anthropic/claude-sonnet-5.5`, Round 2 Alternate for `sol`, child `43307`, `debate_enforcer_log` row `57249`, NOT SEATED) - NOT READ WHOLE (no judgment text exists):** Returned `content: null` (`finish_reason: length`, `64,000/64,000` reasoning tokens, \$1.0923). Fix `4.5` skipped the wasted retry (`ASK 427`).
 
-All four swarm seats independently verified and executably reproduced **3 confirmed engine bugs** plus **1 minor prose-sync extension** against live Revision 6 (`live_snapshots/wf_main_rev6_readback.json`), cleanly separated from genuine judge errors:
+## 7. IMPROVEMENTS SINCE THE LAST RUN
 
-### A. Confirmed Real Engine Bugs (Folded Into Rotation 2 Revision 7)
-1. **Fix 7.1 (`K-V` False Positive on Negated `VOID` Withdrawal, `LIB[1024]` `kvSegments`):** On row `56728`, Sol 6.1 explicitly withdrew its `VOID` ruling (`"RESTATED: CHALLENGER CONCEDED LINKS: 0 -- Premises 1-6 are SUPPORTED ...; premise 6 is no longer excluded as VOID."`). Unlike `gateVnv2024` (`LIB[1753]`, ASK 361), `kvSegments` (`LIB[1024]`) strips `not VOID` and `never VOID` but does not strip `no longer ... VOID` or `excluded as VOID`, falsely flagging Sol 6.1 `UNCURED`.
-2. **Fix 7.2 (Duplicate-Verse `MEANS` Overlap Collision and Overwritten Target Key, `LIB[1682]` `pkgVP1B` + `LIB[1413]` `sbApply2024`):** Because Challenger's Round 3 listed `Acts 2:30` under both `LINK 1` and `LINK 6`, `LIB[1682]`'s `rn.some(...)` 6-word match leaked Premise 1's `Acts 2:30` onto Premise 6 (`hit=[1, 6]`). On ChatGPT Terra (`chatgpt`), `G5` (`57242`) and `G6` (`57243`) both targeted Premise 1's `Acts 2:30` line; after `G5` rewrote it, `G6` failed in `LIB[1413]` with `NOT APPLIED: the flagged line is not in the judge text` (`57246`).
-3. **Fix 7.3 (`E-L2G` Prompt Wording Causing `SB_FORM` Rejections, `LIB[3564]` `J2C.reason`):** `J2C.reason` instructed judges `"Write the entry as [L2] ... CHANGE the entry..."`, causing Sol 6.2 to emit 5 bare `[L2] ... -- DECIDES [L4]: ...` fragments (`57124` to `57128`), all 5 rejected by `SB_FORM` (`"the CHANGE TO line has no line form the engine reads"`) and unnecessarily bounced to `E-GATE` (`G2` to `G6`), where Sol 6.2 cured all 5 cleanly.
-4. **Fix 7.4 (`RULING` `APPLIED:` Tail Sync Extension, `LIB[1495]`):** Extend Fix 6.4b's `APPLIED:` tail sync regex to also rewrite `"so Premise N is UNEXHIBITED and counted"` when a `RULING` flips a premise to `UNDERDETERMINED` (eliminating the stale prose residue on Qwen 4 Max `G2` `57096`).
+1. `BUG-43279-1` (`pkgGCC` `LIB[3472]` `v65`): Exercised cleanly (`qwen4max` & `sol62` reached `drv_uncured = 0`, `1/2` live runs).
+2. `BUG-43279-4` & `BUG-43279-5` (`E-GATE` `G3` race & Class 2 single-line overwrites): Exercised cleanly (`0` Class 2 contradictions on `qwen4max` `1290` & `sol62` `1292`, `1/2` live runs).
+3. `BUG-43279-6` (`LIB[2973]` `AC` bracket-prose regex): Exercised cleanly (`59` `E-ANS` rows extracted for `sol`, `1/2` live runs).
+4. `BUG-43279-7` (`Build Save Body` `(S-D)` guard & `rmrOf` `AUDIT v37`): Exercised cleanly (`0` `(S-D)` false positives, `0` false `UNREAD COUNTED LINE` removals, `1/2` live runs).
+5. `43262` Fix `4.5` (skip wasted retry on `finish_reason: length`): Exercised cleanly on `sonnet` `57249`, saving ~\$1.09 (`1/2` live runs).
+6. Child `ODV1 Alternate Pass` Package A & B (`a3efc1e0`): Completed `2/2` live runs cleanly (`43289` and `43307`, `0` errors).
 
-### B. Genuine Judge Errors and Working Guards (No Code Change)
-1. **Sol 6.1 `G1 RESULT DIFFERS` (`57098`/`57121`):** After `E-IMP` (`57034`) flipped `2 Samuel 7:12` to `MISSES`, Sol 6.1 updated `RESULT` to `UNDERDETERMINED` and `G3` `CHALLENGE STANDING` to `PROP-DEPENDENT` but left `CHALLENGER CONCEDED LINKS: 0`, then replied `GATE: G1 || KEEP` (rightly refused by `LIB[1833]`).
-2. **ChatGPT Terra `E-B7` (`57225`) and `G1 RESULT DIFFERS` (`57238`/`57247`):** Genuine judge self-contradiction on Challenger Premise 2 vs `Romans 1:3` `MEETS` (confirmed by reread `S1.1`) and genuine `KEEP` refusal on `RESULT: UNDERDETERMINED` vs derived `DEFENDER WINS`.
-3. **Sol 6.2 `pkgGKV` (`57123`):** Working literal-quote guard; rightly caught missing `[said she],` in `Genesis 4:25`, cured at `G1`.
-4. **Claude Sonnet 5.5 (`57249`):** Model-level reasoning-token exhaustion (`64,000/64,000`); engine Fix 4.5 handled it cleanly with zero wasted retry.
+## 8. DEFECTS NOT RESOLVED
 
-## 8. Neutrality Audit (Rulings 382 and 383)
+1. `BUG-43279-2` (`acx531Cure` `[L1]` tag fix, `NO ASK NUMBER`): `LIVE AND UNEXERCISED`.
+2. `BUG-43279-3` (`P.FORCED` `quoteAt` fix, `NO ASK NUMBER`): `LIVE AND UNEXERCISED`.
+3. `WS5` Shadow Dual-Run (`NO ASK NUMBER`): `LIVE AND UNEXERCISED` (`shadow_dual_run` not passed).
+4. `ASK 427` Claude Sonnet 5.5 64k reasoning starvation (`ASK 427`): `OPEN` (3rd straight run: `57249`).
+5. `43236` `BUG-5` alternate pool depth under family exclusion (`NO ASK NUMBER`): `OPEN`.
+6. `ODV1 Cure Call` (`c7366RPLb8vdMQg6`) MCP toggle (`NO ASK NUMBER`): `OPEN`.
+7. `ask_aar_snapshots` parity rows (`ASK 493`/`497`/`498`): `OPEN`.
+8. Ten onboarding documentation/wiring gaps (`2026-11-27`, `NO ASK NUMBER`): `OPEN`.
+9. Rotate 60-day n8n Public API key (`18:54 CST` screenshot, `NO ASK NUMBER`): `OPEN`.
 
-Verified `PASS` across all 4 worker reviews: Defender (`google/gemini-4-hydrogen`) received `54` drift guards (`guards_loaded=54`); Challenger (`meta/muse-spark-1.3`) received `0` drift guards (`challenger_served=[]`); all 5 judge seats (`qwen4max`, `sol`, `sol62`, `chatgpt`, `sonnet`) received `0` drift guards; `synthesis.md` section 3 checked drift guards strictly on Defender.
+## 9. NEW DEFECTS
 
-## 9. Cost and Latency Breakdown
+1. `BUG-43296-1` (`K-V` `LIB[1024]` negated-`VOID` false positive on `sol` `56728`, `NO ASK NUMBER`): Found by grader (`#186`), code forensics (`#188`), builder (`#189`).
+2. `BUG-43296-2` (`pkgVP1B` `LIB[1682]` duplicate-verse `MEANS` overlap + `sbApply2024` `LIB[1413]` chained target rewrite on `chatgpt` `57242..57246`, `NO ASK NUMBER`): Found by code forensics (`#188`), builder (`#189`).
+3. `BUG-43296-3` (`E-L2G` `LIB[3564]` bare-fragment prompt bouncing 5 `sol62` items `57124..57128` to `E-GATE`, `NO ASK NUMBER`): Found by code forensics (`#188`), builder (`#189`).
+4. `BUG-43296-4` (`6.4e-6` `APPLIED:` tail sync residue on `qwen4max` `57096`, `NO ASK NUMBER`): Found by grader (`#186`), code forensics (`#188`).
+5. `AAR-FORMAT-43296` (initial overnight report violated `the_wall_manual` v21 Section 7.4 headings/carry-forward, `NO ASK NUMBER`): Found by operator; corrected in this rewrite.
 
-- **Total Run Cost:** `$9.83671277875` (`82/82` calls billed, `0` missing; \$1.97 below Run `43279`).
-- **Notable Cost Components:** `17` Question Round calls = `$2.005215`; Claude Sonnet 5.5 single truncated R2 call = `$1.0923455` (Fix 4.5 prevented a second \$1.09 retry); `0` WS5 shadow calls.
-- **Total Wall-Clock Time:** `66m 28s` (`33m 41s` debate + synthesis; `32m 47s` judging, enforcement, R1 alternate, and Child `43307` R2 alternate `7m 40s`).
+## 10. STATUS OF ALL OBSERVATIONS
 
-## 10. Rules and Enforcement Telemetry (`debate_enforcer_log`, 732 Rows)
+1. Phase 2 (`QR` 16k cap) & Phase 3A (`T2`, `T3`, `pkgSBC`) (`NO ASK NUMBER`): `FIXED`.
+2. Package A (`2A` to `2C`) & Package B (`1A` to `1C` `pkgES2`) on Main (`NO ASK NUMBER`): `FIXED`.
+3. Package A & Package B on Child `ODV1 Alternate Pass` (`NO ASK NUMBER`): `FIXED` (`2/2` live runs: `43289`, `43307`).
+4. Engine Manual Compression Batches 1, 2, 3A, 3B (`v342` to `v360`, `NO ASK NUMBER`): `FIXED` (`591,201` chars live).
+5. Engine Manual Compression Batches 4 & 5 (`#137`, `#144`, `-129,007` chars, `NO ASK NUMBER`): `OPEN` (graded `PASS` locally, awaits operator approval).
+6. `PHASE3-4LAYER-WS4-WS5` Rev 6 exercised core fixes (`43236` BUG-1..4, `E-LAY`, `E-IMP`, `43262` Fixes 4.1..4.5, `BUG-43279-1/4/5/6/7`, `NO ASK NUMBER`): `OPEN` (`1/2` live runs exercised on `43296`).
+7. `BUG-43279-2` (`acx531Cure` `[L1]` tag fix, `NO ASK NUMBER`): `LIVE AND UNEXERCISED`.
+8. `BUG-43279-3` (`P.FORCED` `quoteAt` fix, `NO ASK NUMBER`): `LIVE AND UNEXERCISED`.
+9. `WS5` Shadow Dual-Run (`NO ASK NUMBER`): `LIVE AND UNEXERCISED`.
+10. `ASK 427` Claude Sonnet 5.5 reasoning exhaustion (`ASK 427`): `OPEN`.
+11. `43236` `BUG-5` alternate pool depth (`NO ASK NUMBER`): `OPEN`.
+12. `ODV1 Cure Call` MCP toggle (`NO ASK NUMBER`): `OPEN`.
+13. `ask_aar_snapshots` parity rows (`ASK 493`/`497`/`498`): `OPEN`.
+14. Ten onboarding documentation/wiring gaps (`NO ASK NUMBER`): `OPEN`.
+15. Speed/cost/efficiency backlog Items `7a` to `7e` (`NO ASK NUMBER`): `OPEN` (`7a` graded `PASS` `#182`; `7b` to `7e` `NOT WRITTEN`).
+16. Rotate 60-day n8n Public API key (`NO ASK NUMBER`): `OPEN`.
+17. KB entry on `pkgGCC` `[AUDIT vNN]` tag parity (`NO ASK NUMBER`): `OPEN`.
+18. `AAR_43279` operator Option 1/2/3 question (`NO ASK NUMBER`): `ANSWERED` (operator authorized overnight Rotation 1 & Rotation 2).
 
-- `E-LAY`: `20/20` `CURED` (`100%`).
-- `E-IMP`: `1/1` `CURED` (`100%`, `sol` `57034`).
-- `E-ANS`: `224` checks, `31` `CURED` (`pkgES2` active with `0` fallbacks across all 4 evaluated seats; Fix 6.5 extracted `59` `sol` `E-ANS` rows cleanly).
-- `E-COL`: `33` checks, `31` `CURED`.
-- `E-REREAD`: `29` rows (`14` `CURED`, `13` `RECORD-ONLY`, `2` null; `0` false seat removals).
-- `E-GATE`: `21` rows (`17` `CURED`, `3` `UNCURED`, `1` `RECORD-ONLY`).
-- `E-L2G`: `8` `CURED` (after `5` `sol62` bare-fragment bounces to `E-GATE`, addressed by Fix 7.3).
-- `K-V`: `1` `UNCURED` (false positive on `sol` `56728`, addressed by Fix 7.1).
+## 11. WHAT WENT RIGHT
 
-## 11. Five-Seat Review Attribution
+1. Revision 6 lifted counted primary panel seats from `0/3` (`43279`) to `2/3` (`qwen4max` `1290`, `sol62` `1292`, both `drv_uncured = 0`).
+2. `E-LAY` cured `20/20` (`100%`), `E-IMP` cured `1/1`, `pkgES2` ran with `0` fallbacks, Fix `4.5` skipped wasted `sonnet` retry (`57249`), Fix `6.5` extracted `59` `sol` `E-ANS` rows, Fix `6.6` produced `0` `(S-D)` false positives.
+3. Child `ODV1 Alternate Pass` (`43307`) completed `2/2` Package B live runs cleanly (`7m 40s`, `0` errors).
+4. Run cost dropped from \$11.80 (`43279`) to \$9.84 (`82/82` billed), duration dropped `76m 04s` to `66m 28s`, and Rulings 382/383 neutrality passed (`54` guards on Defender, `0` on Challenger and judges).
 
-- Independent Grader (`@grader`): `#186` (full 8 rounds, 3 judges, `enforcer_log`, `call_costs`, Class 1/2 check).
-- Judge Forensics (`@forensics-judges`): `#187` (full 8 rounds, 5 seats, scriptural/L2 claims flagged for SQL verification).
-- Code Forensics (`@forensics-code`): `#188` (full `Shared Library` trace, exact `LIB[1024]`, `LIB[1682]`, `LIB[1413]`, `LIB[3564]` root causes).
-- Builder (`@builder`): `#189` (executable reproduction of all 3 bugs against live `wf_main_rev6_readback.json`).
-- Coordinator (`Anti_Neon_C1`): Live Supabase `kjv_verses` / `original_words` verification and AAR synthesis.
+## 12. WHAT WENT WRONG
 
-## 12. Open Watch Items
+1. `BUG-43296-1..4` (`NO RULE COVERS IT`): parser/matcher/prompt gaps surfaced on `sol`, `chatgpt`, `sol62`, and `qwen4max`.
+2. `ASK 427` (`sonnet` `57249`): third consecutive 64k reasoning starvation returning `content: null`.
+3. `DG-63` & `DG-27` (Defender `hydrogen`): asserted unexhibited `"33 canonical verses"` count and stretched `Leviticus 19:19` (`kil'ayim`) into `D2`.
+4. `the_wall_manual` v21 Section 7.4 (`AAR-FORMAT-43296`): initial overnight AAR omitted required headings and carry-forward ledger (logged in Framework Journal entries `2175` and `2176`, corrected in this rewrite).
 
-1. **Claude Sonnet 5.5 (`anthropic/claude-sonnet-5.5`) Alternate Reliability (`ASK 427`):** Third consecutive live failure (`43262`, `43279`, `43296`) exhausting all 64,000 tokens in internal reasoning (`content: null`). Recommend operator decision in the morning on removing or demoting `sonnet` in `odv1_judge_order` (no DB roster change made overnight without operator instruction).
-2. **Workstream 5 (`WS5`) Shadow Parity:** Live and `UNEXERCISED` (`shadow_dual_run` not set); requires an opt-in run when ready.
-3. **Engine Manual Compression Batches 4 and 5 (`PASS #137`/`#144`, `-129,007` chars):** Still frozen locally awaiting operator DB write approval.
+## 13. SUGGESTED IMPROVEMENTS
 
-## 13. Artifacts and Record Pointers
+1. `REV7-43296-ITEM7A` (Fixes `7.1` to `7.4` stacked onto `ITEM-7A-PARALLEL`, `NO ASK NUMBER`): authorized for overnight Rotation 2.
+2. Engine Manual Compression Batches 4 & 5 (`PASS #137`/`#144`, `-129,007` chars, `NO ASK NUMBER`): awaiting operator approval.
+3. Backlog Items `7b` to `7e` (`NOT WRITTEN`, `NO ASK NUMBER`): awaiting operator prioritization.
+4. `ASK 427` Claude Sonnet 5.5 placement in `odv1_judge_order` (`ASK 427`): awaiting operator ruling.
 
-- Unpacked Run `43296` dossier: `inputs/audit_43296/`
-- Live Revision 6 readback snapshot: `live_snapshots/wf_main_rev6_readback.json`
-- Revision 6 revert bundle: `candidate/revert_phase3_4layer.json` (`MD5 5de3d7c300e9d4448e9323c6c34d7ebe`)
-- Deploy audit record: `audit_log` row `43156`
-- Workspace AAR copy: `reports/AAR_43296_ODV1-43296-1tkvqyvb.md`
+## 14. KNOWLEDGE BASE
 
-## 14. Immediate Action (Overnight Rotation 2)
+1. `YES`: `pkgGCC` `[AUDIT vNN]` tag parity must stay synchronized with `pkgVP1` version upgrades (carried from `43279`).
+2. `YES`: Duplicate-verse `MEANS` lines across two links require link-scoped scoring in `pkgVP1B` and chained target tracking (`__prevTo`) in `sbApply2024`.
 
-Stacking Fixes `7.1` through `7.4` cleanly onto the already `PASS`-graded `ITEM-7A-PARALLEL` speed enhancement (`#182`) as **Revision 7 (`REV7-43296-ITEM7A`)**, grading independently via `@grader`, publishing both Main (`moMxiV4Irg1uRBZN`) and Child (`MqQHRl7mQQ0z8QdT`), and launching Authorized Live Run 2.
+## 15. FOR THE OPERATOR
 
-## 15. Verification Sign-Off
-
-Zero em dashes, zero operator name, exact SQL-read cost and live `kjv_verses` / `original_words` citations verified prior to Rotation 2 launch.
+1. Carried forward into Live Run `43310` AAR (`odv1_judge_order` decision on Claude Sonnet 5.5, Engine Manual Batches 4 & 5 approval, `ODV1 Cure Call` MCP toggle, `WS5` opt-in test, 60-day API key rotation, `ask_aar_snapshots` / KB approvals).
