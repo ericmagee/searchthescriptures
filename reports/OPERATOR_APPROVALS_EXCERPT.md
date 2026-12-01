@@ -190,3 +190,8 @@ i shouldn't have to tell you to publish a fix that broke a production run.. you 
 ```text
 Suggestions and recommendations approved
 ```
+
+## Transcript Line 8241 | 2026-12-01T09:43:18-06:00. (UTC 2026-12-01T15:43:18Z)
+```text
+#2.  we don't want to record stale data ... there's no value in that ... recalcuate and log 
+```
