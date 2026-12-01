@@ -1,7 +1,7 @@
 # Cross-Lab AAR Sync Ledger (Antigravity Lab to Claude Lab)
 
-- **Document Version:** 2.0 (Living Ledger; updated after every live deploy, manual update, database change, completed live run, or cross-lab compliance review)
-- **Last Updated:** 2026-11-30 19:20 CST
+- **Document Version:** 2.1 (Living Ledger; updated after every live deploy, manual update, database change, completed live run, or cross-lab compliance review)
+- **Last Updated:** 2026-11-30 20:15 CST
 - **Prepared By:** Antigravity Coordinator Seat (`Anti_Neon_C1`, working note `md_notes_hermes` hand `anti_neon_c1`, load session `1ee4df6b-8266-4f9d-8ebf-601598ca2a94`, conversation `70379d65-e2ed-441e-b406-b3a1b825617b`, model `gemini-4-neon-high`)
 - **Intended Consumer:** Claude Lab Seat 36 / W3 (`Debate_Coordinator`, sole writer of `public.ask_aar_snapshots` and `public.ask_aar_builders`; standing channel `WALL-12873`)
 - **ASK Number Policy (`WALL-12873` Item 4):** Seat 36 alone assigns ASK numbers (operator 18:24 CST 2026-11-30). Every new row leaves the ASK number blank (`""`). Existing imported packages (`AGY-DEPLOY-01` through `REV13-COST-DIRECT`, Manual Compression, Judge Roster `v7`/`v8`/`v10`) carry a read-only cross-reference to Seat 36's already-inserted rows (`ASK 684` through `ASK 696`, `ask_aar_snapshots` rows `266` through `279`) strictly for traceability.
@@ -17,15 +17,16 @@ Seat 36 can diff-import ONLY the items below on top of `ask_aar_snapshots` rows 
 |---|---|---|
 | `v1.0` to `v1.8` | 2026-11-29 13:24 to 2026-11-30 01:05 | Initial ledger covering `AGY-DEPLOY-01` through `AGY-DEPLOY-10` (Revisions 1-12), Engine Manual `v339`-`v383`, Judge Orders `v7`-`v9`, and live runs `43236` through `43407` (imported by Seat 36 into `ask_aar_snapshots` rows `266`-`279`). |
 | `v1.9` | 2026-11-30 12:30 | Appended summary of `REV13-COST-DIRECT` and Judge Order `v11` (Section 10). |
-| **`v2.0`** | **2026-11-30 19:20** | **Full `WALL-12873` compliance release:** (1) Added verbatim operator approval quotes + Central timestamps + transcript line refs for every package; (2) Added exact seat, worker conversationId, and model identity for every builder and independent grader across all packages; (3) Added canonical `(sorted nodes[name,type,jsCode] + connections)` MD5 proving `20/20` exact graded-vs-live match alongside raw candidate/readback MD5s and `Shared Library` hashes; (4) Added full `WHY THE ORACLE LOST` summaries for all 9 post-baseline runs (`43236`..`43424`); (5) Expanded `REV13-COST-DIRECT` with all 6 full n8n version UUIDs, candidate/revert/readback hashes, all DB audit IDs (`43205`-`43214`, `43217`-`43220`), and Judge Orders `v10` (`11:40 CST`) and `v11` (`12:25 CST`); (6) Corrected Run `43424` from `running` to `RUN INCOMPLETE` (OpenRouter 403 key limit, 10 calls, `$0.74006755125`, no verdict, Rev 12 `objective_met = not yet`); (7) Concurred with operator `18:34 CST` ruling updating `objective_met` to `no` on `AGY-DEPLOY-02` (`ASK 685`), `AGY-DEPLOY-03` (`ASK 686`), and `AGY-DEPLOY-04` (`ASK 687`) under the two-clean-live-runs rule; (8) Fixed Rev 9 audit citation (`43164`/`43167` DDL vs `43165`-`43166`/`43168`-`43169` REVOKE/GRANT), noted Run `43236` `call_costs` `$0` entry, documented all 6 intermediate n8n Main version IDs (`1cc1d48e`, `53ce0412`, `3f4dc212`, `5d0fe49b`, `3e813bba`, `888379c8`), added Plan summaries per package, left future ASK fields blank, noted Engine Manual Rev 12-13 update staged locally for grading, and added the exact 24-row before-and-after SQL version map for all compressed Engine Manual parts (`Item 5`). |
+| `v2.0` | 2026-11-30 19:20 | Full `WALL-12873` compliance release (`WALL-12873` Reply `12877`): verbatim operator approvals, worker conversationIds/models, `20/20` canonical graded-vs-live MD5 parity, all 9 runs' `WHY THE ORACLE LOST` digests, full Rev 13 UUIDs/hashes/audit IDs (`43205`-`43214`, `43217`-`43220`) + Judge Orders `v10`/`v11`, Run `43424` `RUN INCOMPLETE`, concurrence on `ASK 685`-`687 = no`, Rev 9 DDL vs REVOKE/GRANT citation fix, Run `43236` `$0` `call_costs` note, 6 intermediate Main saves, blank future ASK fields, and 24-row before/after compressed Engine Manual SQL map. |
+| **`v2.1`** | **2026-11-30 20:15** | **Engine Manual Revisions 12 & 13 Applied Live (`v384`-`v403`) + Shared GitHub Sync Branch:** (1) All 20 independently Section 12/29 PASS-graded (`#341`, `Anti_Neon_C1:grader`) Engine Manual sections applied live via `engine_manual_part_apply` (`v384`-`v403`, `id 265`-`284`, `audit_log 43315`-`43334`, verbatim operator approval `"i approve"` at `20:01 CST 2026-11-30`; live `engine_manual_full()` = `v403`, `484,232` chars, `md5 aaf69fad06e9893af3c6fe90d77cb46a`, `verify_manual_pointers.py` `0` findings vs live Rev 13 `82dbf49b`); (2) Documented shared GitHub archive remote `https://github.com/ericmagee/searchthescriptures.git` branch `antigravity-sync` (`WALL-12873` Reply `12878`, `0` secrets) and added Journal `2192` (`md_notes_hermes v64`). ASK number left blank (`""`) for Seat 36. |
 
 ---
 
 ## 1. Sync Anchor, Team Identities, and Hash Verification Method
 
-### 1.1 Current Live Production State (`2026-11-30 19:20 CST`)
+### 1.1 Current Live Production State (`2026-11-30 20:15 CST`)
 
-| Surface | Claude Lab Baseline (`ask_aar_snapshots` `id = 265`, 2026-11-27 12:31 CST) | Current Live Production State (`2026-11-30 19:20 CST`) |
+| Surface | Claude Lab Baseline (`ask_aar_snapshots` `id = 265`, 2026-11-27 12:31 CST) | Current Live Production State (`2026-11-30 20:15 CST`) |
 |---|---|---|
 | Main Debate Workflow (`TRUTH - ORACLE_DEBATE_V1 (BB-4607)`, `moMxiV4Irg1uRBZN`) | `66ba992d-58b5-4dd8-8ca4-85bbfe79e447` (`426` nodes) | **Revision 13** `82dbf49b-34e0-4020-9647-205e66512491` (`495` nodes, `active: true`, `availableInMCP: true`, `errorWorkflow: v02XXRlIhoHzMTjJ`, `lib_sha16: ebf6267635acc897`, `map_sha16_engine: a5e3c4e82059bda8`, `audit_log` `43214`, `0/2` live runs) |
 | Direct LLM Router (`ODV1 Direct LLM Call`, `4mskYC013vUJARaE`) | Did not exist | **NEW in Rev 13** `cc674820-d82c-4505-876a-64fddcb9ef73` (`11` nodes, `active: true`, `availableInMCP: true`, `errorWorkflow: v02XXRlIhoHzMTjJ`, 13/13 direct models HTTP 200 verified) |
@@ -33,7 +34,7 @@ Seat 36 can diff-import ONLY the items below on top of `ask_aar_snapshots` rows 
 | Cure Call (`ODV1 Cure Call`, `c7366RPLb8vdMQg6`) | `65444f6f-c141-4507-8968-604c10826c68` (`5` nodes, MCP off) | **Rev 13** `966201a8-4dc4-4248-bf5d-40da3da24388` (`13` nodes, `active: true`, `availableInMCP: true`) |
 | Early Alternate (`WALL-2024 Early Alternate`, `SX4ZWtgHNs96uBOo`) | `497ffa2c` (`4` nodes, MCP off) | **Rev 13** `be6107bb-b46d-4d71-aaed-3fb3899eea4d` (`13` nodes, `active: true`, `availableInMCP: true`) |
 | Alternate Pass (`ODV1 Alternate Pass`, `MqQHRl7mQQ0z8QdT`) | `aad0ad9c-ecc7-49a1-9079-57a065d9ec74` (`155` nodes) | **Rev 13** `fc9719f1-5f92-40ca-87ef-b1e3f67d576c` (`162` nodes, `active: true`, `availableInMCP: true`) |
-| Engine Manual (`public.engine_manual_parts`) | `v338` (`803,764` chars across `31` parts) | **`v383`** (`473,835` chars, `md5 40bc039c747a7e404550697227f93af9`, current through **Revision 11** only; **Revisions 12 & 13 update currently staged & grading locally** in `candidate/manual_rev12_13_draft/`, zero live DB writes pending operator approval) |
+| Engine Manual (`public.engine_manual_parts`) | `v338` (`803,764` chars across `31` parts) | **`v403`** (`484,232` chars across `31` parts, live `engine_manual_full()` `md5 aaf69fad06e9893af3c6fe90d77cb46a`, current through **Revision 13 + Judge Order `v11`**, `audits 43315`-`43334`, Grader `#341` PASS, `verify_manual_pointers.py` `0` findings vs live Rev 13 `82dbf49b`) |
 | Judge Panel Roster (`public.odv1_judge_order`) | `v6` (`panel: [gemini,qwen4max,hydrogen]`, `7` alternates) | **`v11`** (`odv1_judge_order_log id = 11`, `audit 43220`, `12:25 CST 2026-11-30`): `panel: [grok, qwen4max, hydrogen, gemini]`, `alternate: [sol, sol62, chatgpt, spark, neon, argon, opus, sonnet]` (`luna` removed from judging, remains active enforcer; Grok JFL history kept intact per operator `12:29 CST`) |
 | Database Pricing & Helper Functions | Pre-2026-11-28 | `model_prices` (13 rows incl. 10 direct models), `record_debate_row_tokens` (`43205`-`43207`), `odv1_record_panel_substitution` (`+glm`, `+opus`, `+grok`, `43208`-`43210`, `43217`-`43219`), `dash_judge_lineup` (`+deepseek`, `+opus`, `43211`-`43213`), `model_config` (6 direct provider routes + `deepseek_debate` active; `deepseek` judge inactive). All `ASK 494 A2` grants verified (`anon/authenticated/PUBLIC = false`; `service_role/lab_seat = true`). |
 | Doctrinal Corpus (`kb_sights`, `kb_conclusions`, `drift_guards`) | Unchanged | **ZERO edits** across entire session |
@@ -398,7 +399,7 @@ W4 (`WALL-12866`) noted six intermediate Main (`moMxiV4Irg1uRBZN`) version IDs i
 - **judge_order_changes:**
   - `odv1_judge_order_log id = 10` (`2026-11-30 11:40 CST`, saved by `Anti_Neon_C1`, paired with `audit 43214`): moved `sonnet` dead last (`alternates: [sol, sol62, spark, chatgpt, argon, neon, opus, luna, sonnet]`).
   - `odv1_judge_order_log id = 11` (`2026-11-30 12:25 CST`, saved by `Anti_Neon_C1`, `audit 43220`): `panel: [grok, qwen4max, hydrogen, gemini]`, `alternate: [sol, sol62, chatgpt, spark, neon, argon, opus, sonnet]` (`luna` removed from judging, remains active enforcer; Grok JFL history kept intact per operator `12:29 CST`).
-- **manuals:** Engine Manual Rev 12-13 update currently staged & grading locally (`candidate/manual_rev12_13_draft/`, zero live DB writes pending operator approval).
+- **manuals:** **APPLIED LIVE (`v384`-`v403`, `20/20` sections, `audits 43315`-`43334`, Section 3.2 below)**; live `engine_manual_full()` = `v403` (`484,232` chars, `md5 aaf69fad06e9893af3c6fe90d77cb46a`, `0` pointer findings).
 - **run_evidence:** Zero live debates started (`LIVE AND UNEXERCISED: 0/2`; paused on OpenRouter `$250.39/$250.00` cap affecting `Meta Muse Spark 1.3` and `Qwen 4 Max`).
 - **objective_met:** **`not yet`** (`0/2` live runs).
 
@@ -441,7 +442,40 @@ W4 (`WALL-12866`) noted six intermediate Main (`moMxiV4Irg1uRBZN`) version IDs i
 | Batch 4 | `10.0` | `339` | `63,927` | `95c2d8e7363fcd595eac0af6ca816181` | `369` | `26,763` | `3a3ebbed2eaf4538c67c6078b60e739b` | `-37,164` | 2026-11-29 14:57 | `43178` |
 | Batch 4 | `08.0` | `325` | `54,001` | `a30e2c42d30816dd759bc42815b97171` | `370` | `34,904` | `629f3d38d134475e7e0b81edbfcb666d` | `-19,097` | 2026-11-29 14:59 | `43179` |
 
-*(Non-compression doc updates also in `public.engine_manual_parts`: Update 1 `v339`-`v341` audits `43118`-`43120`; Update 4 `v347`-`v351` audits `43127`-`43131`; Update 9 Rev 6-11 `v371`-`v383` audits `43187`-`43199`.)*
+*(Non-compression doc updates also in `public.engine_manual_parts`: Update 1 `v339`-`v341` audits `43118`-`43120`; Update 4 `v347`-`v351` audits `43127`-`43131`; Update 9 Rev 6-11 `v371`-`v383` audits `43187`-`43199`; Update 10 Rev 12-13 `v384`-`v403` audits `43315`-`43334` below.)*
+
+### 3.2 Engine Manual Revisions 12 & 13 Live Update (`v384`-`v403`, `2026-11-30 20:05-20:14 CST`)
+
+- **ask_number (Seat 36 owns):** `""` (left blank for Seat 36 assignment per `WALL-12873` Item 4)
+- **status:** `written` (all `20/20` parts applied via `engine_manual_part_apply`, `SET LOCAL truth.session_id = 'Anti_Neon_C1'`, `SET LOCAL truth.card = 'operator approve 20:01 CST Anti_Neon_C1'`)
+- **owner_seat:** `Anti_Neon_C1` (`gemini-4-neon-high`)
+- **builder_seat:** `Anti_Neon_C1:builder` (`gemini-4-hydrogen-xhigh`, conv `9588eee5-f429-4b94-8f43-48e676f8b8e0`, staging script `scratch/stage_manual_rev12_13.js`, board `#329`/`#332`/`#340`)
+- **grader_seat:** `Anti_Neon_C1:grader` (`gemini-4-neon-high`, conv `12c34acd-a0a1-4ef2-97ee-ca9f342812ee`, formal Section 12 & 29 **PASS** board `#341` after catching and re-verifying 4 defects in `#331`/`#334`)
+- **operator_words (verbatim):** `2026-11-30 20:01 CST`: `"i approve ... never go silent and not mention what you're waiting on"`
+- **live_verification:** `SELECT version, length(content), md5(content) FROM engine_manual_full()` -> **`v403`**, **`484,232` chars** (`+10,397` net vs `v383` `473,835`), **`md5 aaf69fad06e9893af3c6fe90d77cb46a`**; `python tools/verify_manual_pointers.py --opdoc inputs/operational_doc_v148.md --manual-dir inputs/manual_all_v341 --main-wf live_snapshots/wf_main_rev13_readback.json` -> `ok: true`, `pointer_findings_count: 0`, `header_sha === computed_lib_sha === ebf6267635acc897` (`3953` lines, `82` map entries); `0` em dashes; `0` Body Law Section 0 violations; `11` untouched parts byte-identical to `v383`.
+
+| Part | Row ID | Before Ver | Before MD5 | After Ver | After Chars | After MD5 | Audit ID |
+|---|---|---|---|---|---|---|---|
+| `01.0` | `265` | `242` | `931cb49d04173fae08926b9cf1ba5213` | `384` | `1,491` | `d0a96a02bf6b870bf4e3aa37c91edd29` | `43315` |
+| `03.0` | `266` | `305` | `017b028531b5828dbb91bd6254d8eb7a` | `385` | `3,771` | `960e92f0367b0e76149f240661efdb06` | `43316` |
+| `04.0` | `267` | `371` | `c22aab7fc59d73c5b838a2efed599947` | `386` | `12,167` | `d1bb75c2c44d73ec1d0bac998445e30a` | `43317` |
+| `06.0` | `268` | `372` | `0b4b235e81b00d07b69ecb9d8b7a69d0` | `387` | `16,449` | `be1950a629241d13ec6b693af57ced22` | `43318` |
+| `07.0` | `269` | `361` | `22be5888f5e6720b95cab033c00cec17` | `388` | `7,618` | `74f7f45a5426fc81d3a12a78277647f7` | `43319` |
+| `09.0` | `270` | `354` | `f96ce51249ccb4005769f8598ac66a19` | `389` | `36,635` | `1d0a617666a7e1bfcf9a75c9a0b9b356` | `43320` |
+| `09.1` | `271` | `383` | `5e4ca5e386d9965a3bdeada3b1b5b939` | `390` | `49,697` | `56c6cdfbd36bd1f139d44e633898e8b7` | `43321` |
+| `09.2` | `272` | `355` | `455e07d05f1329edc7a8d9734b154d35` | `391` | `37,862` | `b3ac0cf3dfcb065bfc5da5d34e2c3e35` | `43322` |
+| `09.3` | `273` | `373` | `2340a3f10e5e14c3b87074993d47d329` | `392` | `25,922` | `b8029b2300e567fe12f7d1b7b1d6ea30` | `43323` |
+| `09.6` | `274` | `358` | `2ff83afa5c5f299408959e95629d2179` | `393` | `16,058` | `3ac0aa90e24d3f8634a75c34058fba77` | `43324` |
+| `09.7` | `275` | `375` | `665f0f45ad1b053a398f8b5a5de0d0bf` | `394` | `14,213` | `16333f321914f149121fcf30a605a1bd` | `43325` |
+| `10.0` | `276` | `382` | `90d5e972113f903dc9e7756a717f609b` | `395` | `28,743` | `d9d47785710533634fa2e8aada82c639` | `43326` |
+| `11.0` | `277` | `344` | `a49309419173944a6466611f40e62d75` | `396` | `23,570` | `d16723dc1ec74fe01f4b63f3b2900834` | `43327` |
+| `11.1` | `278` | `345` | `0609a77c5dcd9cc1894a35268873b794` | `397` | `38,460` | `8c701b8c3fb942cb9186f033b162688f` | `43328` |
+| `13.0` | `279` | `366` | `304d9495de9170a8049c01e0b3267416` | `398` | `7,565` | `6a438f87d94d41acbafd2d016d6b907c` | `43329` |
+| `14.0` | `280` | `378` | `9f71ff88e373c2fbcf0d4c0f87ec99e4` | `399` | `6,727` | `a8dc3d1d491ed87aba38cc0cb4411cdd` | `43330` |
+| `15.0` | `281` | `379` | `0cd872dab90fde168242d880a6976044` | `400` | `6,014` | `1ac4ef8e7135ecf27a5f8eab218e6899` | `43331` |
+| `16.0` | `282` | `338` | `c9017a4d3cc412b403bd6540d2c0387c` | `401` | `3,024` | `2ad1b48d30438ad10f9811d87e58d635` | `43332` |
+| `17.0` | `283` | `380` | `1e848a2420eb627f24770986166dffb0` | `402` | `12,667` | `b4ffb916cad3d0917e9ef74d4645a378` | `43333` |
+| `17.1` | `284` | `343` | `75c03e837bfd4788e56ac6079d83ecb8` | `403` | `11,146` | `3648ac0951afe7816418fb685ee1d9f8` | `43334` |
 
 ---
 
@@ -489,12 +523,12 @@ W4 (`WALL-12866`) noted six intermediate Main (`moMxiV4Irg1uRBZN`) version IDs i
 
 ---
 
-## 6. Local Repository Artifacts Inventory (`WALL-12873` Item 1.4)
+## 6. Shared GitHub Archive & Local Repository Artifacts Inventory (`WALL-12873` Item 1.4)
 
-All candidates, reverts, readbacks, verification scripts, and 9 run AARs reside in local Git repository `c:\Users\ericm\My Drive\Claude.ai\Debate_Engine` (branch `main`, latest commit `d382188`, LF enforced). Per `operational_doc` Section 8 (`DG-47`), Antigravity has NOT hand-copied these additional repository files into Google Drive without operator instruction; operator confirmation is being requested on whether to share them via a dedicated Drive Study Folder subfolder or a shared Git remote accessible to the Claude lab.
+All candidates, reverts, readbacks, verification scripts, Engine Manual `v403` files, and all 9 run AARs are committed in local Git repository `c:\Users\ericm\My Drive\Claude.ai\Debate_Engine` (branch `main`, LF enforced, `0` secret scan hits) AND pushed to the operator's shared GitHub repository **`https://github.com/ericmagee/searchthescriptures.git`** on isolated sync branch **`refs/heads/antigravity-sync`** (zero impact on `main` or any Claude branch; initial push `76140fab40943a0fe3955ce994b8e8b8b7e4890d` announced in `WALL-12873` Reply `12878`, updated alongside Ledger `v2.1` and Engine Manual `v403`).
 
 ---
 
 ## 7. Drift Journals Logged by `Anti_Neon_C1` (`public.journal_entries`)
 
-`2168` (`2339`), `2169` (`2340`), `2170` (`2341`, `43133`), `2171` (`2342`, `43144`), `2172` (`2343`, `43145`), `2173` (`2344`, `43149`), `2174` (`2345`, `43150`), `2175` (`2346`, `43159`), `2176` (`2347`, `43160`), `2177` (`2348`, `43162`), `2178` (`2349`, `43163`), `2179` (`2350`), `2180` (`43203`), `2190` (`2361`), `2191` (`2362`, `md_notes_hermes` `v63`).
+`2168` (`2339`), `2169` (`2340`), `2170` (`2341`, `43133`), `2171` (`2342`, `43144`), `2172` (`2343`, `43145`), `2173` (`2344`, `43149`), `2174` (`2345`, `43150`), `2175` (`2346`, `43159`), `2176` (`2347`, `43160`), `2177` (`2348`, `43162`), `2178` (`2349`, `43163`), `2179` (`2350`), `2180` (`43203`), `2190` (`2361`, `43304`), `2191` (`2362`, `43305`, `md_notes_hermes` `v63`), `2192` (`2363`, `43308`, `md_notes_hermes` `v64`).
