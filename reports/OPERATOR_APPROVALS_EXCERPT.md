@@ -155,3 +155,38 @@ leave the history for now ... I'm not sure how it will perform ... i think openr
 ```text
 i approve ... never go silent and not mention what you're waiting on
 ```
+
+## Transcript Line 7418 | 2026-11-30T22:56:14-06:00. (UTC 2026-12-01T04:56:14Z)
+```text
+why would you put in hard coded values... that's a problem waiting to happen
+```
+
+## Transcript Line 7424 | 2026-11-30T22:57:24-06:00. (UTC 2026-12-01T04:57:24Z)
+```text
+#5. i don't have a monthly plan .. it's pay as you go for API keys that we need.
+```
+
+## Transcript Line 7429 | 2026-11-30T22:59:46-06:00. (UTC 2026-12-01T04:59:46Z)
+```text
+you're right .. it's monthly ... but it's still pay-as-you-go ... i get confused on how different vendors bill ... it's a monthly plan we i can get the API keys we need
+```
+
+## Transcript Line 7461 | 2026-11-30T23:11:07-06:00. (UTC 2026-12-01T05:11:07Z)
+```text
+2
+```
+
+## Transcript Line 7605 | 2026-12-01T00:50:47-06:00. (UTC 2026-12-01T06:50:47Z)
+```text
+i shouldn't have to tell you to publish a fix that broke a production run.. you think I'm going to tell you wait?
+```
+
+## Transcript Line 7618 | 2026-12-01T00:58:45-06:00. (UTC 2026-12-01T06:58:45Z)
+```text
+1
+```
+
+## Transcript Line 7983 | 2026-12-01T07:49:07-06:00. (UTC 2026-12-01T13:49:07Z)
+```text
+Suggestions and recommendations approved
+```
