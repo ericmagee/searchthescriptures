@@ -1,0 +1,129 @@
+{
+  "description": "Run 44407 pre-panel token parity fixture extracted from debate_result_44407.json call_costs[10..17, 19].",
+  "run_token": "ODV1-44407-hcahj4wp",
+  "stored_pre_panel": {
+    "input_tokens": 1028549,
+    "output_tokens": 102594,
+    "cache_write_tokens": 230941,
+    "cache_read_tokens": 454495
+  },
+  "pre_panel_calls": [
+    {
+      "index": 10,
+      "f": "openai",
+      "i": 69512,
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "n": "D1 Call direct",
+      "o": 5622,
+      "cr": 0,
+      "w5": 0,
+      "src": "price list",
+      "usd": 0.195244
+    },
+    {
+      "index": 11,
+      "f": "other",
+      "i": 7908,
+      "k": 0,
+      "m": "muse-spark-1.3",
+      "n": "C1 Call direct",
+      "o": 12520,
+      "cr": 0,
+      "w5": 0,
+      "src": "price list",
+      "usd": 0.063095
+    },
+    {
+      "index": 12,
+      "f": "openai",
+      "i": 48615,
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "n": "D2 Call direct",
+      "o": 5688,
+      "cr": 69509,
+      "w5": 0,
+      "src": "price list",
+      "usd": 0.161061
+    },
+    {
+      "index": 13,
+      "f": "other",
+      "i": 59177,
+      "k": 0,
+      "m": "muse-spark-1.3",
+      "n": "C2 Call direct",
+      "o": 28042,
+      "cr": 0,
+      "w5": 0,
+      "src": "price list",
+      "usd": 0.19315
+    },
+    {
+      "index": 14,
+      "f": "openai",
+      "i": 53161,
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "n": "D3 Call direct",
+      "o": 10437,
+      "cr": 118121,
+      "w5": 0,
+      "src": "price list",
+      "usd": 0.222504
+    },
+    {
+      "index": 15,
+      "f": "other",
+      "i": 60315,
+      "k": 0,
+      "m": "muse-spark-1.3",
+      "n": "C3 Call direct",
+      "o": 7943,
+      "cr": 59121,
+      "w5": 0,
+      "src": "price list",
+      "usd": 0.11802
+    },
+    {
+      "index": 16,
+      "f": "openai",
+      "i": 59665,
+      "k": 0,
+      "m": "gpt-6.2-sol",
+      "n": "D4 Call direct",
+      "o": 8083,
+      "cr": 171279,
+      "w5": 0,
+      "src": "price list",
+      "usd": 0.217288
+    },
+    {
+      "index": 17,
+      "f": "other",
+      "i": 168290,
+      "k": 0,
+      "m": "muse-spark-1.3",
+      "n": "C4 Call direct",
+      "o": 3290,
+      "cr": 7793,
+      "w5": 0,
+      "src": "price list",
+      "usd": 0.225514
+    },
+    {
+      "index": 19,
+      "f": "deepseek",
+      "i": 47411,
+      "k": 0,
+      "m": "deepseek-flash",
+      "n": "Synthesis Call direct",
+      "o": 20969,
+      "t": 1796234514,
+      "cr": 28672,
+      "src": "price list",
+      "usd": 0.019779
+    }
+  ]
+}

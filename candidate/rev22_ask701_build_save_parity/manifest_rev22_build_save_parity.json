@@ -1,0 +1,35 @@
+{
+  "package": "REVISION 22 BUILD SAVE PARITY (ASK 701 / WALL-13747b / WALL-13749)",
+  "strictly_offline": true,
+  "child_changed": false,
+  "lib_sha256_16": "2d81d280afe2220a",
+  "base_main": {
+    "path": "candidate/rev22_oracle_prompts/wf_main_rev22b_candidate.json",
+    "canon_md5": "48adb97d74a9153edc4659b765c61a87",
+    "canon_bytes": 3388275,
+    "sha256_16": "d1c35d76d23360e1"
+  },
+  "cand_main": {
+    "path": "candidate/rev22_ask701_build_save_parity/wf_main_rev22_bsb_candidate.json",
+    "canon_md5": "e8fe943e3b03dd0f543e5286bdbef735",
+    "canon_bytes": 3389033,
+    "sha256_16": "a5bb4d311c33f866"
+  },
+  "modified_nodes": [
+    {
+      "node": "Build Save Body",
+      "old_sha256": "781814d7f97e8b29031540a4e58a1a6283ad33a86754b2c3130dfbcd716cf9b7",
+      "new_sha256": "45ff7591627ba7b2070c5ca1498f8bfd07646d031ff01db47f9ff259142a51a5",
+      "old_chars": 74983,
+      "new_chars": 75739
+    }
+  ],
+  "files": {
+    "cand_main": "candidate/rev22_ask701_build_save_parity/wf_main_rev22_bsb_candidate.json",
+    "revert_main": "candidate/rev22_ask701_build_save_parity/revert_main_rev22_bsb.json",
+    "patch_main": "candidate/rev22_ask701_build_save_parity/patch_rev22_bsb_main.json",
+    "diffs": "candidate/rev22_ask701_build_save_parity/s1_verbatim_diffs.md",
+    "fixture": "candidate/rev22_ask701_build_save_parity/replay_data/rev22c_bsb_44407_fixture.json",
+    "verifier": "candidate/rev22_ask701_build_save_parity/verify_rev22_build_save_parity.js"
+  }
+}
