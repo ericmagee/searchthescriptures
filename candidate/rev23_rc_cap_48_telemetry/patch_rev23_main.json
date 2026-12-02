@@ -1,0 +1,42 @@
+{
+  "package": "REVISION 23 (REV23-RC-CAP-48-TELEMETRY)",
+  "base_main": {
+    "path": "live_snapshots/wf_main_rev22_bsb_readback.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "versionId": "efde2e31-07b5-4e6a-b214-d98f3e5a0c15",
+    "canon_md5": "e8fe943e3b03dd0f543e5286bdbef735",
+    "canon_bytes": 3389033,
+    "lib_sha16": "f574dcd26526e58a"
+  },
+  "target_main": {
+    "canon_md5": "85458b1c925c210c867b5c0d71cab555",
+    "canon_bytes": 3390534,
+    "lib_sha16": "f574dcd26526e58a"
+  },
+  "ops": [
+    {
+      "id": "R23-INIT-CAP48",
+      "node": "Init with Guards",
+      "target": "let rcRaw=[];try{rcRaw=$('Retrieve Held Conclusions').all().map(i=>i.json).filter(x=>x&&x.id!==undefined);}catch(e){rcRaw=[];}\nconst rcSeen=new Set();const rc=[];for(const x of rcRaw){const k=String(x.status)+'#'+String(x.id);if(!rcSeen.has(k)&&rc.length<40){rcSeen.add(k);rc.push(x);}}\nconst rcLab=x=>((x.kind==='SIGHT'||String(x.status).indexOf('SIGHT/')===0)?('S-'+x.id):('#'+x.id));const labels=rc.map(rcLab);",
+      "replacement": "const rcLab=x=>((x.kind==='SIGHT'||String(x.status).indexOf('SIGHT/')===0)?('S-'+x.id):('#'+x.id));\nlet rcRaw=[];let rc_rpc_error=null;try{const __all=$('Retrieve Held Conclusions').all().map(i=>i.json);const __err=__all.find(x=>x&&(x.error!==undefined||(x.message!==undefined&&x.id===undefined)||(x.code!==undefined&&x.id===undefined)));if(__err)rc_rpc_error=String(typeof __err.error==='object'&&__err.error?(__err.error.message||JSON.stringify(__err.error)):(__err.error||__err.message||__err.code||'rpc error')).replace(/[\\[\\]\\r\\n]+/g,' ').slice(0,200);rcRaw=__all.filter(x=>x&&x.id!==undefined);}catch(e){rcRaw=[];rc_rpc_error=String(e&&e.message||e).replace(/[\\[\\]\\r\\n]+/g,' ').slice(0,200);}\nconst RC_CAP=48;const rcSeen=new Set();const rc=[];const rc_dropped_labels=[];let rc_raw_count=0;for(const x of rcRaw){const k=String(x.status)+'#'+String(x.id);if(rcSeen.has(k))continue;rcSeen.add(k);rc_raw_count++;if(rc.length<RC_CAP)rc.push(x);else rc_dropped_labels.push(rcLab(x));}\nconst labels=rc.map(rcLab);"
+    },
+    {
+      "id": "R23-INIT-CUSTOMDATA",
+      "node": "Init with Guards",
+      "target": "$execution.customData.set('rc_count',String(rc.length));$execution.customData.set('rc_linked_count',String(rcLinked.length));",
+      "replacement": "$execution.customData.set('rc_count',String(rc.length));$execution.customData.set('rc_raw_count',String(rc_raw_count));$execution.customData.set('rc_linked_count',String(rcLinked.length));"
+    },
+    {
+      "id": "R23-INIT-OUTPUT",
+      "node": "Init with Guards",
+      "target": "rc_labels:labels,rc_linked:rcLinked,",
+      "replacement": "rc_labels:labels,rc_linked:rcLinked,rc_count:rc.length,rc_raw_count,rc_dropped_labels,rc_rpc_error,"
+    },
+    {
+      "id": "R23-BSB-AUDIT",
+      "node": "Build Save Body",
+      "target": "const RN=FF.length?FF.join(' '):null;",
+      "replacement": "try{const __ig=$('Init with Guards').first().json||{};const __rcN=Number(__ig.rc_count!=null?__ig.rc_count:((__ig.rc_labels||[]).length));const __rcR=Number(__ig.rc_raw_count!=null?__ig.rc_raw_count:__rcN);const __rcD=Array.isArray(__ig.rc_dropped_labels)?__ig.rc_dropped_labels:[];const __rcE=__ig.rc_rpc_error?String(__ig.rc_rpc_error).replace(/[\\[\\]\\r\\n]+/g,' ').slice(0,200):null;if(__rcR>__rcN)FF.push('[AUDIT: HELD RECORD CAP (record-only) -- RAW: '+__rcR+'; KEPT: '+__rcN+'; DROPPED ('+__rcD.length+'): '+(__rcD.length?__rcD.join(', '):'none')+']');if(__rcE||__rcR===0)FF.push('[AUDIT: HELD RECORD EMPTY/ERROR (record-only) -- '+(__rcE?'RPC ERROR: '+__rcE:'0 ROWS RETURNED (fought without held record)')+'; RAW: '+__rcR+'; KEPT: '+__rcN+']');}catch(e){}\nconst RN=FF.length?FF.join(' '):null;"
+    }
+  ]
+}

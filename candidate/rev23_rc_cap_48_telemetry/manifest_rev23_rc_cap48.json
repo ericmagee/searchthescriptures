@@ -1,0 +1,70 @@
+{
+  "package": "REVISION 23 (REV23-RC-CAP-48-TELEMETRY)",
+  "scope": "WALL-13788 Part B (Init with Guards rc cap 40->48 + dropped/empty/RPC-error telemetry in Build Save Body review_notes)",
+  "base_main": {
+    "path": "live_snapshots/wf_main_rev22_bsb_readback.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "versionId": "efde2e31-07b5-4e6a-b214-d98f3e5a0c15",
+    "lib_sha16": "f574dcd26526e58a",
+    "canon_md5": "e8fe943e3b03dd0f543e5286bdbef735",
+    "canon_bytes": 3389033
+  },
+  "base_child": {
+    "path": "live_snapshots/wf_child_rev19_readback.json",
+    "id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "d070fc9a-5fa1-428f-bfe3-259c2ec5beb7",
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "canon_bytes": 81895
+  },
+  "child_changed": false,
+  "shared_library_changed": false,
+  "main": {
+    "ops_count": 4,
+    "nodes_modified": [
+      "Init with Guards",
+      "Build Save Body"
+    ],
+    "node_hashes": {
+      "Init with Guards": {
+        "before_len": 36722,
+        "after_len": 37448,
+        "before_sha256": "b460e3f2eabc4f78bb48aa52b57353921e60445bc01ba63a62eb6caf07cc6939",
+        "after_sha256": "ff5eec696c094c8794b048a600ea087e05199584b64c7aade87353a90636266e"
+      },
+      "Build Save Body": {
+        "before_len": 75739,
+        "after_len": 76500,
+        "before_sha256": "45ff7591627ba7b2070c5ca1498f8bfd07646d031ff01db47f9ff259142a51a5",
+        "after_sha256": "d21e6080834609a98779197d95198737e71df935fee915c5edc8bd1d5de028b9"
+      }
+    },
+    "lib_sha16": "f574dcd26526e58a",
+    "canon_md5": "85458b1c925c210c867b5c0d71cab555",
+    "canon_bytes": 3390534,
+    "revert_exact_match": true,
+    "guardrails": {
+      "emDash": 0,
+      "cr": 0,
+      "r040": 0,
+      "s3": 0
+    }
+  },
+  "files": {
+    "wf_main_rev23_candidate.json": {
+      "bytes": 7930438,
+      "sha256_16": "44700a0efc243a0b"
+    },
+    "patch_rev23_main.json": {
+      "bytes": 3717,
+      "sha256_16": "a87aa417495810b3"
+    },
+    "revert_main_rev23.json": {
+      "bytes": 115775,
+      "sha256_16": "824b4b5e2a77e34b"
+    },
+    "s1_verbatim_diffs.md": {
+      "bytes": 3792,
+      "sha256_16": "2abf40a849d9c76b"
+    }
+  }
+}
