@@ -22,7 +22,9 @@
 +  g8 AS (SELECT gr.gid FROM gr ORDER BY gr.guard_num, gr.ord LIMIT 18),
 ```
 
-## 3. `public.guard_served_sets` (`guard_num = 8`)
+## 3. `public.guard_served_sets` CHECK constraint + `guard_num = 8`
+- Prior CHECK constraint (`guard_served_sets_sight_numbers_check`): `cardinality(sight_numbers) >= 1 AND cardinality(sight_numbers) <= 12`
+- Candidate CHECK constraint (`guard_served_sets_sight_numbers_check`, altered BEFORE `UPDATE`, restored AFTER revert `UPDATE`): `cardinality(sight_numbers) >= 1 AND cardinality(sight_numbers) <= 18`
 - Prior `sight_numbers` (12): `ARRAY[1578,1822,519,10,8,9,32,23,25,50,55,266]`
 - Candidate `sight_numbers` (18): `ARRAY[1578,1822,519,10,8,9,32,23,25,50,55,266,6,1825,1826,1824,1827,1828]`
-- Appended `ruled_ref` provenance (zero operator name per section 0(7)): `P2a+P4 (WALL-13683, WALL-13734, WALL-13736): +6,1825,1826,1824,1827,1828; cap 12->18`
+- Appended `ruled_ref` provenance (zero operator name per section 0(7)): `Sights 6, 1825, 1826, 1824, 1827, 1828 added and limit raised to 18 on the operator's approval 2026-12-02 14:17-14:18 CST (project chat team-fix ruling, WALL-13761) and 14:34-14:35 CST (Anti_Neon_C1 thread, P2a+P4, WALL-13683, WALL-13734, WALL-13736, WALL-13758)`

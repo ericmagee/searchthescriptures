@@ -1,5 +1,5 @@
--- Revert Revision 22D (P2a + P4 Served-Set Expansion): Restore exact prior live state
--- Restores debate_arsenal_guarded (c1c3261ee50c190497e9280ce17c8a7b), debate_sight_links (d47c9ad63fa0f0f60a7c71873cce5516), and guard_served_sets(8) (12 sights).
+-- Revert Revision 22D v2 (P2a + P4 Served-Set Expansion): Restore exact prior live state
+-- Restores debate_arsenal_guarded (c1c3261ee50c190497e9280ce17c8a7b), debate_sight_links (d47c9ad63fa0f0f60a7c71873cce5516), guard_served_sets(8) (12 sights), and guard_served_sets_sight_numbers_check (<= 12).
 -- Operational Doc v151 section 20: another executing seat should replace Anti_Neon_C1 with its own fireable session_id in the same call.
 BEGIN;
 SET LOCAL truth.session_id = 'Anti_Neon_C1';
@@ -119,17 +119,23 @@ $function$;
 REVOKE ALL ON FUNCTION public.debate_sight_links(text, integer, integer) FROM PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.debate_sight_links(text, integer, integer) TO anon, service_role, lab_seat;
 
+-- Revert sight_numbers (18 -> 12) FIRST so restoring CHECK (<= 12) succeeds cleanly
 UPDATE public.guard_served_sets
    SET sight_numbers = ARRAY[1578,1822,519,10,8,9,32,23,25,50,55,266],
-       ruled_ref = replace(replace(coalesce(ruled_ref, ''), '; P2a+P4 (WALL-13683, WALL-13734, WALL-13736): +6,1825,1826,1824,1827,1828; cap 12->18', ''), 'P2a+P4 (WALL-13683, WALL-13734, WALL-13736): +6,1825,1826,1824,1827,1828; cap 12->18', ''),
+       ruled_ref = replace(replace(coalesce(ruled_ref, ''), '; Sights 6, 1825, 1826, 1824, 1827, 1828 added and limit raised to 18 on the operator''s approval 2026-12-02 14:17-14:18 CST (project chat team-fix ruling, WALL-13761) and 14:34-14:35 CST (Anti_Neon_C1 thread, P2a+P4, WALL-13683, WALL-13734, WALL-13736, WALL-13758)', ''), 'Sights 6, 1825, 1826, 1824, 1827, 1828 added and limit raised to 18 on the operator''s approval 2026-12-02 14:17-14:18 CST (project chat team-fix ruling, WALL-13761) and 14:34-14:35 CST (Anti_Neon_C1 thread, P2a+P4, WALL-13683, WALL-13734, WALL-13736, WALL-13758)', ''),
        updated_at = now()
  WHERE guard_num = 8;
+
+ALTER TABLE public.guard_served_sets
+  DROP CONSTRAINT guard_served_sets_sight_numbers_check,
+  ADD CONSTRAINT guard_served_sets_sight_numbers_check CHECK (cardinality(sight_numbers) >= 1 AND cardinality(sight_numbers) <= 12);
 
 DO $$
 DECLARE
   v_arsenal_md5 text;
   v_links_md5 text;
   v_sights integer[];
+  v_chk text;
 BEGIN
   SELECT md5(p.prosrc) INTO v_arsenal_md5
     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -150,6 +156,16 @@ BEGIN
   SELECT sight_numbers INTO v_sights FROM public.guard_served_sets WHERE guard_num = 8;
   IF v_sights IS DISTINCT FROM ARRAY[1578,1822,519,10,8,9,32,23,25,50,55,266] THEN
     RAISE EXCEPTION 'Rev 22D revert mismatch on guard_served_sets(8): got %', coalesce(v_sights::text, '<missing>');
+  END IF;
+
+  SELECT pg_get_constraintdef(c.oid) INTO v_chk
+    FROM pg_constraint c
+    JOIN pg_class t ON t.oid = c.conrelid
+    JOIN pg_namespace n ON n.oid = t.relnamespace
+   WHERE n.nspname = 'public' AND t.relname = 'guard_served_sets'
+     AND c.conname = 'guard_served_sets_sight_numbers_check';
+  IF v_chk IS NULL OR v_chk NOT LIKE '%<= 12%' THEN
+    RAISE EXCEPTION 'Rev 22D revert mismatch on guard_served_sets_sight_numbers_check: expected <= 12, got %', coalesce(v_chk, '<missing>');
   END IF;
 END $$;
 

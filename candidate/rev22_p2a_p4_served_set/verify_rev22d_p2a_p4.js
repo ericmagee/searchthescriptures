@@ -125,6 +125,16 @@ test('T3: Prior/post assertions, grants, and guard_served_sets(8) priority order
   assert(fwdSql.includes('ARRAY[1578,1822,519,10,8,9,32,23,25,50,55,266]'));
   assert(fwdSql.includes('ARRAY[1578,1822,519,10,8,9,32,23,25,50,55,266,6,1825,1826,1824,1827,1828]'));
   assert(fwdSql.includes('coalesce(production_safe, true) = true'));
+  assert(fwdSql.includes("v_chk IS NULL OR v_chk NOT LIKE '%<= 12%'"), 'Missing prior CHECK <= 12 assertion');
+  assert(fwdSql.includes("v_chk IS NULL OR v_chk NOT LIKE '%<= 18%'"), 'Missing post CHECK <= 18 assertion');
+  const altIdx = fwdSql.indexOf('ADD CONSTRAINT guard_served_sets_sight_numbers_check CHECK (cardinality(sight_numbers) >= 1 AND cardinality(sight_numbers) <= 18);');
+  const updIdx = fwdSql.indexOf('UPDATE public.guard_served_sets');
+  assert(altIdx > 0 && updIdx > altIdx, 'ALTER TABLE CHECK <= 18 must precede UPDATE public.guard_served_sets');
+  const revUpdIdx = revSql.indexOf('UPDATE public.guard_served_sets');
+  const revAltIdx = revSql.indexOf('ADD CONSTRAINT guard_served_sets_sight_numbers_check CHECK (cardinality(sight_numbers) >= 1 AND cardinality(sight_numbers) <= 12);');
+  assert(revUpdIdx > 0 && revAltIdx > revUpdIdx, 'Revert UPDATE (18->12) must precede ALTER TABLE CHECK <= 12');
+  assert(revSql.includes("v_chk IS NULL OR v_chk NOT LIKE '%<= 12%'"), 'Missing post-revert CHECK <= 12 assertion');
+  assert(fwdSql.includes('WALL-13761') && fwdSql.includes('WALL-13758'), 'Missing WALL-13758/13761 ruled_ref provenance');
   assert(fwdSql.includes('REVOKE ALL ON FUNCTION public.debate_arsenal_guarded(text) FROM PUBLIC, authenticated;'));
   assert(fwdSql.includes('GRANT EXECUTE ON FUNCTION public.debate_arsenal_guarded(text) TO anon, service_role, lab_seat;'));
   assert(fwdSql.includes('REVOKE ALL ON FUNCTION public.debate_sight_links(text, integer, integer) FROM PUBLIC, authenticated;'));
