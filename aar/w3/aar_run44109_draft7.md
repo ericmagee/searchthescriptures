@@ -143,7 +143,7 @@ WHAT WENT WRONG
 - The Oracle, found by W3: Isaiah 7:14 and Matthew 1:23 left after round 2; Luke 1:35; round 4 repeats. NO RULE COVERS IT.
 - The Oracle, found by the other lab: Deuteronomy 22:23-24 as footing. Rule broken: guard 8.
 - The Oracle, found by W3: link D4 says Luke 1:34-35 states Mary's state "before marriage" while link D3 says "husband and wife from the espousal"; Luke 1:27 calls her "a virgin espoused" at the announcement. No judge cited it.
-- The engine, found by the other lab and proven or read by W4: both removals (bugs 1 and 2). In both the judge's answer was sound in substance and was lost to a reader: a seat was removed each time. NO RULE COVERS IT.
+- The engine, found by the other lab and proven or read by W4: both removals (bugs 1 and 2). In bug 2 the judge's quotation was correct and a reader misread it; in bug 1 the judge's FORCED line was not read. A seat was removed each time. NO RULE COVERS IT.
 - The engine, found by W3: stale stored text at terra and grok; send-back answers not read (bugs 3 and 5).
 - The enforcer, found by W3: the push at sol62 on Luke 1:35.
 
