@@ -1,0 +1,127 @@
+{
+  "package": "rev17_obj11_je_prefix_cache",
+  "base_snapshot": "live_snapshots/wf_main_rev16_readback.json",
+  "base_version_id": "1bf4ef91",
+  "child_base_snapshot": "live_snapshots/wf_child_rev14_readback.json",
+  "child_workflow_id": "MqQHRl7mQQ0z8QdT",
+  "scope": "ORACLE_DEBATE_V1 local staging ONLY (4-message Judge Enforcer prefix-cache refactor; zero live writes; Rulings 382/383 & 04.0 NO REASONING FIELD preserved)",
+  "fixed_assistant_ack": "Understood. I have the rules and the full debate rounds in context. Send the items to check.",
+  "shared_library_line_patches": [
+    {
+      "lib_index": 3191,
+      "description": "Expose __REC515.prefix() (static rounds placeholder/text) and __REC515.psForCall(c) (per-call POINTS AT ISSUE) alongside forCall(c) and held().",
+      "target": "return (ph()||rounds())+PS;};return {forCall,held:()=>ph()?rounds():null};}catch(e){const __m=String(e&&e.message||e).slice(0,200);return {forCall:()=>'THE ROUNDS IN FULL: (rounds not available: '+__m+')\\n\\n',held:()=>null};}})();",
+      "replacement": "return PS;};const prefix=()=>ph()||rounds();const forCall=c=>prefix()+psForCall(c);return {prefix,psForCall,forCall,held:()=>ph()?rounds():null};}catch(e){const __m=String(e&&e.message||e).slice(0,200);const __fb=()=>'THE ROUNDS IN FULL: (rounds not available: '+__m+')\\n\\n';return {prefix:__fb,psForCall:()=>'',forCall:__fb,held:()=>null};}})();",
+      "pre_target": "const forCall=c=>{let PS='';",
+      "pre_replacement": "const psForCall=c=>{let PS='';"
+    },
+    {
+      "lib_index": 3247,
+      "description": "Split Judge Enforcer Build / Alt Judge Enforcer Build / R2 Alt Judge Enforcer Build request into 4 messages: system(SYS+__JAGR), user(RULES+rounds516_placeholder), assistant(fixed_ack), user(PS+items).",
+      "target": "ids:c.flatMap(x=>x.ids),body:{model:ds.api_model,max_tokens:Math.max(Number(ds.max_tokens)||0,16000),temperature:0,messages:[{role:'system',content:SYS+__JAGR},{role:'user',content:RULES+'\\n\\n'+((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\\n\\n')  }]},",
+      "replacement": "ids:c.flatMap(x=>x.ids),body:{model:ds.api_model,max_tokens:Math.max(Number(ds.max_tokens)||0,16000),temperature:0,messages:[{role:'system',content:SYS+__JAGR},{role:'user',content:RULES+'\\n\\n'+((typeof __REC515!=='undefined'&&__REC515&&__REC515.prefix)?__REC515.prefix():'')},{role:'assistant',content:'Understood. I have the rules and the full debate rounds in context. Send the items to check.'},{role:'user',content:((typeof __REC515!=='undefined'&&__REC515&&__REC515.psForCall)?__REC515.psForCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\\n\\n')}]},",
+      "pre_target": null,
+      "pre_replacement": null
+    },
+    {
+      "lib_index": 3405,
+      "description": "Judge Enforcer Record / Alt / R2 Alt: record full prompt_sent from messages[1] + messages[3] when 4-message body is present.",
+      "target": "(b.body.messages[1].content,",
+      "replacement": "((b.body.messages.length>=4?(String(b.body.messages[1].content||'')+'\\n\\n'+String(b.body.messages[3].content||'')):b.body.messages[1].content),",
+      "pre_target": null,
+      "pre_replacement": null
+    },
+    {
+      "lib_index": 3915,
+      "description": "Reread Build / Alt / R2 Alt: read static prefix from messages[1], fixed ack from messages[2], and ITEM blocks from messages[3] (with 2-message fallback).",
+      "target": "const SYS=String(JB[0].body.messages[0].content||'');const U0=String(JB[0].body.messages[1].content||'');const at=U0.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);",
+      "replacement": "const __m4=Array.isArray(JB[0].body.messages)&&JB[0].body.messages.length>=4;const SYS=String(JB[0].body.messages[0].content||'');const ACK=__m4?String(JB[0].body.messages[2].content||''):null;const U0=String((__m4?JB[0].body.messages[3]:JB[0].body.messages[1]).content||'');const at=U0.search(/(?:^|\\n\\n)ITEM [A-Z]+\\d+ \\(/);",
+      "pre_target": null,
+      "pre_replacement": null
+    },
+    {
+      "lib_index": 3916,
+      "description": "Reread Build / Alt / R2 Alt: preserve static RULES+rounds516 from messages[1] directly when 4-message body is present.",
+      "target": "if(at<0)return skip('the first enforcer call holds no ITEM block',RET.concat(want.map(x=>x.seat+' '+x.sid)));const RULES0=U0.slice(0,at);const piAt=RULES0.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');const RULES=piAt>=0?RULES0.slice(0,piAt):RULES0;",
+      "replacement": "if(at<0)return skip('the first enforcer call holds no ITEM block',RET.concat(want.map(x=>x.seat+' '+x.sid)));const RULES0=U0.slice(0,at);const piAt=RULES0.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');const RULES=__m4?String(JB[0].body.messages[1].content||''):(piAt>=0?RULES0.slice(0,piAt):RULES0);",
+      "pre_target": null,
+      "pre_replacement": null
+    },
+    {
+      "lib_index": 3917,
+      "description": "Reread Build / Alt / R2 Alt: extract PS and ITEM blocks from messages[3] when 4-message body is present (supporting PS at index 0).",
+      "target": "const blocks={};const ids=[];const piById={};for(const j of JB){const u=String(j.body.messages[1].content||'');const ia=u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);const hd=ia>=0?u.slice(0,ia):u;const pm=hd.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');if(pm>=0){const bp=hd.slice(pm+2).replace(/^[^\\n]*\\n?/,'');for(const ln of bp.split(/\\n(?=- for )/)){const m=ln.match(/^- for ([^()]+?) \\((.+? vs .+?, the judge's own P\\d+)\\): ([\\s\\S]*)$/);if(!m)continue;for(const id of m[1].split(/\\s*,\\s*/)){const k=id.trim();if(k)(piById[k]=piById[k]||[]).push({meta:m[2],e:m[3]});}}}for(const p of u.split(/\\n\\n(?=ITEM [A-Z]+\\d+ \\()/)){const m=p.match(/^ITEM ([A-Z]+\\d+) \\(/);if(m&&!(m[1] in blocks))blocks[m[1]]=p;}for(const x of j.ids)ids.push(x);}",
+      "replacement": "const blocks={};const ids=[];const piById={};for(const j of JB){const u=String((Array.isArray(j.body.messages)&&j.body.messages.length>=4?j.body.messages[3]:j.body.messages[1]).content||'');const ia=u.search(/(?:^|\\n\\n)ITEM [A-Z]+\\d+ \\(/);const hd=ia>=0?u.slice(0,ia):u;const pm=hd.indexOf('THE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');if(pm>=0){const bp=hd.slice(pm).replace(/^[^\\n]*\\n?/,'');for(const ln of bp.split(/\\n(?=- for )/)){const m=ln.match(/^- for ([^()]+?) \\((.+? vs .+?, the judge's own P\\d+)\\): ([\\s\\S]*)$/);if(!m)continue;for(const id of m[1].split(/\\s*,\\s*/)){const k=id.trim();if(k)(piById[k]=piById[k]||[]).push({meta:m[2],e:m[3]});}}}for(const p of u.split(/(?:^|\\n\\n)(?=ITEM [A-Z]+\\d+ \\()/)){const m=p.match(/^ITEM ([A-Z]+\\d+) \\(/);if(m&&!(m[1] in blocks))blocks[m[1]]=p;}for(const x of j.ids)ids.push(x);}",
+      "pre_target": null,
+      "pre_replacement": null
+    },
+    {
+      "lib_index": 3929,
+      "description": "Reread Build / Alt / R2 Alt: emit 4-message body sharing byte-identical messages[0..2] with Judge Enforcer Build.",
+      "target": "body:{model,max_tokens:Math.max(Number(JB[0].body.max_tokens)||0,8000),temperature:0,messages:[{role:'system',content:SYS},{role:'user',content:RULES+PS+'\\n\\n'+HEAD+'\\n\\n'+c.map(x=>x.text).join('\\n\\n')}]}}};});",
+      "replacement": "body:{model,max_tokens:Math.max(Number(JB[0].body.max_tokens)||0,8000),temperature:0,messages:__m4?[{role:'system',content:SYS},{role:'user',content:RULES},{role:'assistant',content:ACK},{role:'user',content:(PS?PS.replace(/^\\n\\n/,'')+'\\n\\n':'')+HEAD+'\\n\\n'+c.map(x=>x.text).join('\\n\\n')}]:[{role:'system',content:SYS},{role:'user',content:RULES+PS+'\\n\\n'+HEAD+'\\n\\n'+c.map(x=>x.text).join('\\n\\n')}]}}};});",
+      "pre_target": null,
+      "pre_replacement": null
+    },
+    {
+      "lib_index": 3941,
+      "description": "Reread Record / Alt / R2 Alt: record full prompt_sent from messages[1] + messages[3] when 4-message body is present.",
+      "target": "String(b.body&&b.body.messages&&b.body.messages[1]&&b.body.messages[1].content||'')",
+      "replacement": "(b.body&&Array.isArray(b.body.messages)&&b.body.messages.length>=4?(String(b.body.messages[1].content||'')+'\\n\\n'+String(b.body.messages[3].content||'')):String(b.body&&b.body.messages&&b.body.messages[1]&&b.body.messages[1].content||''))",
+      "pre_target": null,
+      "pre_replacement": null
+    }
+  ],
+  "node_patches": [
+    {
+      "nodes": ["Enforcer Batch Split"],
+      "description": "Resolve rounds516 in messages[1] (with Alt Judge Enforcer Build fallback) while preserving 4-message [0..3] prefix layout identically for Enforcer Batch Primer.",
+      "target": "let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(typeof r!=='string'||r.length!==Number(m[1]))throw new Error('pkgREC 516b: THE ROUNDS IN FULL missing');return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});}",
+      "replacement": "let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(typeof r!=='string'||r.length!==Number(m[1])){try{r=$('Alt Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}}if(typeof r!=='string'||r.length!==Number(m[1]))throw new Error('pkgREC 516b: THE ROUNDS IN FULL missing');return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});}"
+    },
+    {
+      "nodes": ["Enforcer Batch Rest Prep"],
+      "description": "Resolve rounds516 in messages[1] (with Alt Judge Enforcer Build fallback) and preserve all 4 messages[0..3] byte-identically for OpenAI and OpenRouter rest calls.",
+      "target": "let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(typeof r!=='string'||r.length!==Number(m[1]))throw new Error('pkgREC 516b: THE ROUNDS IN FULL missing');return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});}",
+      "replacement": "let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(typeof r!=='string'||r.length!==Number(m[1])){try{r=$('Alt Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}}if(typeof r!=='string'||r.length!==Number(m[1]))throw new Error('pkgREC 516b: THE ROUNDS IN FULL missing');return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});}"
+    },
+    {
+      "nodes": ["Judge Enforcer Retry Build", "Alt Judge Enforcer Retry Build"],
+      "description": "Split failed Judge Enforcer calls on messages[3] (when 4-message layout is active) while preserving messages[0..2] byte-identically.",
+      "target": " const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\\d+) \\(/)||[])[1]}));\n if(its.length<2)return;\n const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;\n const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}\n [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const body={...b.body,messages:[b.body.messages[0],{...b.body.messages[1],content:head+'\\n\\n'+g.map(x=>x.t).join('\\n\\n')}]};",
+      "replacement": " const m4=b.body.messages.length>=4;const msg=String((m4?b.body.messages[3]:b.body.messages[1])&&((m4?b.body.messages[3]:b.body.messages[1]).content)||'');const parts=m4?(/^ITEM [A-Z]\\d+ \\(/.test(msg)?[''].concat(msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/)):msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/)):msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\\d+) \\(/)||[])[1]}));\n if(its.length<2)return;\n const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;\n const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}\n [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const tail=(head?head+'\\n\\n':'')+g.map(x=>x.t).join('\\n\\n');const body={...b.body,messages:m4?[b.body.messages[0],b.body.messages[1],b.body.messages[2],{...b.body.messages[3],content:tail}]:[b.body.messages[0],{...b.body.messages[1],content:tail}]};"
+    },
+    {
+      "nodes": ["Judge Enforcer Resend Build", "Alt Judge Enforcer Resend Build"],
+      "description": "Extract E-ANS sample-2 items from messages[3] and emit 4-message resend body preserving messages[0..2] byte-identically.",
+      "target": "  const byBlk=new Map();let sys0=null,hdr0=null;\n  nb.forEach((b,i)=>{if(!b||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages)||b.body.messages.length<2)return;\n   if(sys0==null)sys0=String(b.body.messages[0].content||'');\n   const u=String(b.body.messages[1].content||'');const at=u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);\n   if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}\n   const blks={};for(const p of u.split(/\\n\\n(?=ITEM [A-Z]+\\d+ \\()/)){const m=p.match(/^ITEM ([A-Z]+\\d+) \\(/);if(m)blks[m[1]]=p;}",
+      "replacement": "  const byBlk=new Map();let sys0=null,hdr0=null,ack0=null;\n  nb.forEach((b,i)=>{if(!b||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages)||b.body.messages.length<2)return;\n   const m4=b.body.messages.length>=4;\n   if(sys0==null)sys0=String(b.body.messages[0].content||'');\n   if(m4){if(hdr0==null)hdr0=String(b.body.messages[1].content||'');if(ack0==null)ack0=String(b.body.messages[2].content||'');}\n   const u=String((m4?b.body.messages[3]:b.body.messages[1]).content||'');const at=u.search(/(?:^|\\n\\n)ITEM [A-Z]+\\d+ \\(/);\n   if(!m4&&hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}\n   const blks={};for(const p of u.split(/(?:^|\\n\\n)(?=ITEM [A-Z]+\\d+ \\()/)){const m=p.match(/^ITEM ([A-Z]+\\d+) \\(/);if(m)blks[m[1]]=p;}"
+    },
+    {
+      "nodes": ["Judge Enforcer Resend Build", "Alt Judge Enforcer Resend Build"],
+      "description": "Emit 4-message body on sample-2 E-ANS resend calls when ack0 is present.",
+      "target": "   batches.forEach((c,ci)=>{if(!c.length)return;const body={model:b0.model,max_tokens:mt,temperature:0,messages:[{role:'system',content:sys0},{role:'user',content:hdr0+'\\n\\n'+c.map(z=>z.txt).join('\\n\\n')}]};",
+      "replacement": "   batches.forEach((c,ci)=>{if(!c.length)return;const body={model:b0.model,max_tokens:mt,temperature:0,messages:ack0!=null?[{role:'system',content:sys0},{role:'user',content:hdr0},{role:'assistant',content:ack0},{role:'user',content:c.map(z=>z.txt).join('\\n\\n')}]:[{role:'system',content:sys0},{role:'user',content:hdr0+'\\n\\n'+c.map(z=>z.txt).join('\\n\\n')}]};"
+    }
+  ],
+  "child_node_patches": [
+    {
+      "nodes": ["R2 Alt Judge Enforcer Retry Build"],
+      "description": "Child MqQHRl7mQQ0z8QdT parity (ASK 465 / KB-0082): split failed R2 Alt Judge Enforcer calls on messages[3] when 4-message layout is active while preserving messages[0..2] byte-identically.",
+      "target": " const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\\d+) \\(/)||[])[1]}));\n if(its.length<2)return;\n const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;\n const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}\n [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const body={...b.body,messages:[b.body.messages[0],{...b.body.messages[1],content:head+'\\n\\n'+g.map(x=>x.t).join('\\n\\n')}]};",
+      "replacement": " const m4=b.body.messages.length>=4;const msg=String((m4?b.body.messages[3]:b.body.messages[1])&&((m4?b.body.messages[3]:b.body.messages[1]).content)||'');const parts=m4?(/^ITEM [A-Z]\\d+ \\(/.test(msg)?[''].concat(msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/)):msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/)):msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\\d+) \\(/)||[])[1]}));\n if(its.length<2)return;\n const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;\n const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}\n [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const tail=(head?head+'\\n\\n':'')+g.map(x=>x.t).join('\\n\\n');const body={...b.body,messages:m4?[b.body.messages[0],b.body.messages[1],b.body.messages[2],{...b.body.messages[3],content:tail}]:[b.body.messages[0],{...b.body.messages[1],content:tail}]};"
+    },
+    {
+      "nodes": ["R2 Alt Judge Enforcer Resend Build"],
+      "description": "Child MqQHRl7mQQ0z8QdT parity (ASK 465 / KB-0082): extract E-ANS sample-2 items from messages[3] and preserve messages[0..2] byte-identically.",
+      "target": "  const byBlk=new Map();let sys0=null,hdr0=null;\n  nb.forEach((b,i)=>{if(!b||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages)||b.body.messages.length<2)return;\n   if(sys0==null)sys0=String(b.body.messages[0].content||'');\n   const u=String(b.body.messages[1].content||'');const at=u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);\n   if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}\n   const blks={};for(const p of u.split(/\\n\\n(?=ITEM [A-Z]+\\d+ \\()/)){const m=p.match(/^ITEM ([A-Z]+\\d+) \\(/);if(m)blks[m[1]]=p;}",
+      "replacement": "  const byBlk=new Map();let sys0=null,hdr0=null,ack0=null;\n  nb.forEach((b,i)=>{if(!b||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages)||b.body.messages.length<2)return;\n   const m4=b.body.messages.length>=4;\n   if(sys0==null)sys0=String(b.body.messages[0].content||'');\n   if(m4){if(hdr0==null)hdr0=String(b.body.messages[1].content||'');if(ack0==null)ack0=String(b.body.messages[2].content||'');}\n   const u=String((m4?b.body.messages[3]:b.body.messages[1]).content||'');const at=u.search(/(?:^|\\n\\n)ITEM [A-Z]+\\d+ \\(/);\n   if(!m4&&hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}\n   const blks={};for(const p of u.split(/(?:^|\\n\\n)(?=ITEM [A-Z]+\\d+ \\()/)){const m=p.match(/^ITEM ([A-Z]+\\d+) \\(/);if(m)blks[m[1]]=p;}"
+    },
+    {
+      "nodes": ["R2 Alt Judge Enforcer Resend Build"],
+      "description": "Child MqQHRl7mQQ0z8QdT parity (ASK 465 / KB-0082): emit 4-message body on R2 Alt sample-2 E-ANS resend calls when ack0 is present.",
+      "target": "   batches.forEach((c,ci)=>{if(!c.length)return;const body={model:b0.model,max_tokens:mt,temperature:0,messages:[{role:'system',content:sys0},{role:'user',content:hdr0+'\\n\\n'+c.map(z=>z.txt).join('\\n\\n')}]};",
+      "replacement": "   batches.forEach((c,ci)=>{if(!c.length)return;const body={model:b0.model,max_tokens:mt,temperature:0,messages:ack0!=null?[{role:'system',content:sys0},{role:'user',content:hdr0},{role:'assistant',content:ack0},{role:'user',content:c.map(z=>z.txt).join('\\n\\n')}]:[{role:'system',content:sys0},{role:'user',content:hdr0+'\\n\\n'+c.map(z=>z.txt).join('\\n\\n')}]};"
+    }
+  ]
+}
