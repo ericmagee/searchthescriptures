@@ -25,7 +25,7 @@ WHAT CHANGES, IN PLAIN WORDS
   F6. The word-order detail of the exclusion kind, and the cure-side line of the negated VOID entry other than the removed name.
   F7. The figures of the past-verdict caveat.
   F8. The phrase list of the negated VOID reader; the ranges and side words in detail; the pass-over logic of the press ledger.
-- NOT YET DONE: a read of this text against the Revision 17 library change. W4 is asked whether that change touches any line here; the write waits for the answer and for the live run to end.
+- REVISION 17: W4 read the library change of Revision 17 line by line against this part (Wall 13231). None of the library lines this part describes changed. The write waits until no run is live.
 - The full list of every change, with its source: part_09.7_notes_draft2.md.
 
 LIVE TEXT (version 394)
