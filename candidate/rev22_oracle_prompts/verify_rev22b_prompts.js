@@ -201,9 +201,12 @@ test('T3: Init with Guards VM execution (P1b, P1c, P3, P5b + Rulings 382/383 + D
   const bA = runCodeNode(baseInitCode, mA)[0].json;
   const cA = runCodeNode(candInitCode, mA)[0].json;
   assert(cA.dsys.includes('INLINE [L4] FOOTING.'), 'Missing P1b in Oracle dsys');
-  assert(cA.dsys.includes('GUARD-PROTECTED LEXICAL DISTINCTIONS.'), 'Missing P1c in Oracle dsys');
+  assert(cA.dsys.includes('rows from at least two lower layer kinds ([L1], [L2], or [L3])'), 'Missing WALL-13742 FIX 1 sentence 1 in P1b');
+  assert(cA.dsys.includes('without exhibiting rows of those two kinds right there.'), 'Missing WALL-13742 FIX 1 sentence 2 in P1b');
+  assert(cA.dsys.includes('GUARD-PROTECTED LEXICAL DISTINCTIONS. Never state, grant, concede, or adopt a lexical sense that a served drift guard excludes. State the distinction the guard draws and quote its verses.'), 'Missing WALL-13742 FIX 2 in P1c');
   assert(cA.dsys.includes('SELF-CONTAINED LINK FOOTING.'), 'Missing P3 in Oracle dsys');
   assert(cA.dsys.includes('VERBATIM VERSE CARRY-FORWARD.'), 'Missing P5b in Oracle dsys');
+  assert(cA.dsys.includes('copy it from the verse sheet word for word'), 'Missing WALL-13742 Note 4 in P5b');
   assert(cA.dsys.includes('it is never the union, whose word is "knew" (Matt 1:25).'), 'DG-8 full text missing from Oracle dsys');
   assert.strictEqual(cA.csys, bA.csys, 'Rulings 382/383 violation: Scholar csys changed');
   assert(!cA.csys.includes('INLINE [L4] FOOTING.'), 'P1b leaked into csys');

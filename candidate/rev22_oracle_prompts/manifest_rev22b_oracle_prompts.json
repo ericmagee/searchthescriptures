@@ -35,9 +35,9 @@
     "node_hashes": {
       "Init with Guards": {
         "before_len": 35690,
-        "after_len": 36767,
+        "after_len": 36722,
         "before_sha256": "da6b3f72f28c31b1480fe47ddd3eb48972fe2c058fe31f53f75d1998a8c44ebb",
-        "after_sha256": "a56c6275c767819ad992577a21c39ef86605e9ed6c331271134afa1a7e52da72"
+        "after_sha256": "b460e3f2eabc4f78bb48aa52b57353921e60445bc01ba63a62eb6caf07cc6939"
       },
       "D3 Build": {
         "before_len": 27787,
@@ -59,8 +59,8 @@
       }
     },
     "lib_sha16": "f574dcd26526e58a",
-    "canon_md5": "e136916f230c861a91415aa47fa3f6b1",
-    "canon_bytes": 3388320,
+    "canon_md5": "48adb97d74a9153edc4659b765c61a87",
+    "canon_bytes": 3388275,
     "revert_exact_match": true,
     "guardrails": {
       "emDash": 0,
@@ -73,20 +73,20 @@
   },
   "files": {
     "wf_main_rev22b_candidate.json": {
-      "bytes": 3939459,
-      "sha256_16": "ae997628ff47ef5b"
+      "bytes": 3939414,
+      "sha256_16": "d1c35d76d23360e1"
     },
     "patch_rev22b_main.json": {
-      "bytes": 5886,
-      "sha256_16": "ac1ed1487b04e11a"
+      "bytes": 5841,
+      "sha256_16": "d76790f5c06bde0a"
     },
     "revert_main_rev22b.json": {
       "bytes": 197242,
-      "sha256_16": "250a822621d24988"
+      "sha256_16": "67ababcd22e2178e"
     },
     "s1_verbatim_diffs.md": {
-      "bytes": 6250,
-      "sha256_16": "5516a36e96536666"
+      "bytes": 6205,
+      "sha256_16": "e7ae081a29bc6283"
     },
     "replay_data/rev22b_44407_fixture.json": {
       "bytes": 115749,

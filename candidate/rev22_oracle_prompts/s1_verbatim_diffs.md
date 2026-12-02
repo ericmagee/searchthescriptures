@@ -1,14 +1,14 @@
 # Revision 22B (`REV22B-ORACLE-PROMPTS`) Verbatim Node Diffs
 
 - Base Main: `candidate/rev21_44407_fixes/wf_main_rev21_candidate.json` (`canon_md5=d43b89aff75475a6eb45b982abe93746`, `canon_bytes=3386051`, `lib_sha16=f574dcd26526e58a`)
-- Candidate Main: `candidate/rev22_oracle_prompts/wf_main_rev22b_candidate.json` (`canon_md5=e136916f230c861a91415aa47fa3f6b1`, `canon_bytes=3388320`, `lib_sha16=f574dcd26526e58a`)
+- Candidate Main: `candidate/rev22_oracle_prompts/wf_main_rev22b_candidate.json` (`canon_md5=48adb97d74a9153edc4659b765c61a87`, `canon_bytes=3388275`, `lib_sha16=f574dcd26526e58a`)
 - Live Child: `live_snapshots/wf_child_rev19_readback.json` (`versionId=d070fc9a-5fa1-428f-bfe3-259c2ec5beb7`, `canon_md5=717b8670b45d14556dbb024ede83a48f`, `child_changed=false`)
 - Shared Library modified: `false`
 - Guardrail scan on added lines: `{"emDash":0,"cr":0,"r040":0,"s3":0,"bibleVerses":0,"strongs":0}`
 
 ## Node: `Init with Guards`
 - Before: `35690` chars (`sha256_16=da6b3f72f28c31b1`)
-- After: `36767` chars (`sha256_16=a56c6275c767819a`)
+- After: `36722` chars (`sha256_16=b460e3f2eabc4f78`)
 
 ### Op `R22B-INIT-CONST` (P1b+P1c+P3+P5b)
 Before:
@@ -18,7 +18,7 @@ const __OCB1="\n\nCONTRADICTION WATCH. This debate is held as a court room, and 
 After:
 ```js
 const __OCB1="\n\nCONTRADICTION WATCH. This debate is held as a court room, and a contradiction is perjury. From your opponent's first round on, keep track of what your opponent states. If your opponent's closing round states something that cannot be true together with something your opponent stated in an earlier round, that is a contradiction. Once the enforcer confirms it, it breaks, by default, the chain link it belongs to. A withdrawal made after the contradiction does not undo it: your opponent is caught at that point. The same rule binds you: do not contradict in your closing round anything you stated earlier.";
-const __DEF_R22="\n\nINLINE [L4] FOOTING. Every load-bearing [L4] step, especially when answering a press on timing, sequence, or mechanism, must exhibit at least two prior-layer footing rows ([L1], [L2], or [L3]) inline in that same answer and trace the link from them. Never label a claim an inference without exhibiting those two prior-layer rows right there.\n\nGUARD-PROTECTED LEXICAL DISTINCTIONS. Never concede or adopt an opponent's lexical gloss that contradicts a served drift guard. Quote the served guard's exact lexical distinction and its underlying verses instead of yielding the word.\n\nSELF-CONTAINED LINK FOOTING. Foot every link's [L4] inference on its own quoted prior-layer rows ([L1], [L2], or [L3]). Never cite another link's conclusion or [L4] statement as the footing for a link.\n\nVERBATIM VERSE CARRY-FORWARD. Whenever you carry forward or re-quote a verse cited in an earlier round, copy its exact KJV wording word for word without altering, dropping, or paraphrasing any word; a misquoted verse is not counted.";
+const __DEF_R22="\n\nINLINE [L4] FOOTING. Every load-bearing [L4] step, especially when answering a press on timing, sequence, or mechanism, must exhibit rows from at least two lower layer kinds ([L1], [L2], or [L3]) inline in that same answer and trace the link from them. Never label a claim an inference without exhibiting rows of those two kinds right there.\n\nGUARD-PROTECTED LEXICAL DISTINCTIONS. Never state, grant, concede, or adopt a lexical sense that a served drift guard excludes. State the distinction the guard draws and quote its verses.\n\nSELF-CONTAINED LINK FOOTING. Foot every link's [L4] inference on its own quoted prior-layer rows ([L1], [L2], or [L3]). Never cite another link's conclusion or [L4] statement as the footing for a link.\n\nVERBATIM VERSE CARRY-FORWARD. Whenever you carry forward or re-quote a verse cited in an earlier round, copy it from the verse sheet word for word without altering, dropping, or paraphrasing any word; a misquoted verse is not counted.";
 ```
 
 ### Op `R22B-INIT-WIRE` (P1b+P1c+P3+P5b)

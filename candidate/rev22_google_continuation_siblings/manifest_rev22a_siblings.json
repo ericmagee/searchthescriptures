@@ -1,0 +1,63 @@
+{
+  "package": "REVISION 22A-SIBLINGS (REV22A-GOOGLE-CONTINUATION-SIBLINGS)",
+  "strictly_offline": true,
+  "base_early_alt": {
+    "path": "live_snapshots/wf_early_alt_rev14_readback.json",
+    "id": "SX4ZWtgHNs96uBOo",
+    "versionId": "01e255d9-a31e-4436-878d-50dae589d214",
+    "nodes": 15,
+    "canon_md5": "ecfdd01afa668234b6e224c44a6df160",
+    "canon_bytes": 20053
+  },
+  "base_cure": {
+    "path": "live_snapshots/wf_cure_rev19_readback.json",
+    "id": "c7366RPLb8vdMQg6",
+    "versionId": "7d539a8e-e74c-49a7-abf0-1f0ff2fe2cdd",
+    "nodes": 15,
+    "canon_md5": "6acc8545027f02374701ba4c009b1074",
+    "canon_bytes": 19522
+  },
+  "cand_early_alt": {
+    "path": "candidate/rev22_google_continuation_siblings/wf_early_alt_rev22a_candidate.json",
+    "id": "SX4ZWtgHNs96uBOo",
+    "nodes": 18,
+    "canon_md5": "9ad147b06637cfb4b1006e9c723b6042",
+    "canon_bytes": 27378,
+    "norm_old_sha256": "3d6409a2048e7c87c53a2a05cfc692957287a29a905afa61a21126d47ce0ae2e",
+    "norm_new_sha256": "3bb98d088165ce9b3cf5be57afec2157f8a913b51e601fa51bb593eef80525ad"
+  },
+  "cand_cure": {
+    "path": "candidate/rev22_google_continuation_siblings/wf_cure_rev22a_candidate.json",
+    "id": "c7366RPLb8vdMQg6",
+    "nodes": 18,
+    "canon_md5": "1a0ebbc3d8ac42180c26f8c9834625ba",
+    "canon_bytes": 26847,
+    "norm_old_sha256": "e7f137c35c102763926c9c0d25f632a23003a893850a66ebfd128a1118a68834",
+    "norm_new_sha256": "a771a330727d8dbd0124ae4143c9b00a5e5aadda3aab1dba9b6456339c8df7be"
+  },
+  "loop_limits": {
+    "max_hops": 4,
+    "max_out_tokens": 262144
+  },
+  "shared_added_nodes": {
+    "Gemini Hop Prep": {
+      "sha256": "1e929c6b0b0fdaab6eaa846c3401715ae3662c17abfb22b3406cbd3202556e02"
+    },
+    "Gemini Hop Collect": {
+      "sha256": "d921ce9d4af7fd97152cec69ccc2a5088262dcc4a38ab640dd680f5b8dae3d52"
+    },
+    "Gemini Continue?": {
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    }
+  },
+  "files": {
+    "early_alt_candidate": "candidate/rev22_google_continuation_siblings/wf_early_alt_rev22a_candidate.json",
+    "cure_candidate": "candidate/rev22_google_continuation_siblings/wf_cure_rev22a_candidate.json",
+    "revert_early_alt": "candidate/rev22_google_continuation_siblings/revert_early_alt_rev22a.json",
+    "revert_cure": "candidate/rev22_google_continuation_siblings/revert_cure_rev22a.json",
+    "diffs": "candidate/rev22_google_continuation_siblings/s1_verbatim_diffs.md",
+    "fixture": "candidate/rev22_google_continuation_siblings/replay_data/siblings_continuation_fixture.json",
+    "verifier": "candidate/rev22_google_continuation_siblings/verify_rev22a_siblings.js"
+  }
+}
