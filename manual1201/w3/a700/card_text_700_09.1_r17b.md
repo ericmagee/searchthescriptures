@@ -1,7 +1,7 @@
 ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 09.1, ONE PASSAGE ADDED FOR REVISION 17 (Enforcers; the send-back step and a judge request in the Gemini form).
 
 Asked: approve writing the NEW TEXT below as part 09.1 of the engine manual, in place of the LIVE TEXT below.
-Graded by W1 (PASS on draft 2, Wall 13333; the one clause changed in draft 3: see the Wall entry named beside this card). Engine facts read by W4 from the live library of Revision 17 (5ad08982), Wall 13329 and 13330; W1 rebuilt the three steps and checked each point (Wall 13332).
+Graded by W1 (PASS on draft 3, Wall 13336; draft 2 passed at Wall 13333 and one clause was then changed on W1's recommendation). Engine facts read by W4 from the live library of Revision 17 (5ad08982), Wall 13329 and 13330; W1 rebuilt the three steps and checked each point (Wall 13332).
 Live part: version 417, 58,739 characters as stored, md5 256f37dee430f1e7f7c81ae33c516856. New text: 59,272 characters, md5 e25acf2673cf8808b2144ae4069ae5ce (stored with its leading line break: 59,273, md5 fb547002e7fa164ea6bbf2d66588fba5).
 
 WHAT CHANGES, IN PLAIN WORDS
