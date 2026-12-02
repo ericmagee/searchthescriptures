@@ -1,0 +1,22 @@
+{
+ "package": "rev21_44407_fixes",
+ "note": "Revert = write each node base_jsCode back by name and id, then verify sha256 matches base_sha256.",
+ "workflow": "Y1VIsNB6KBrs1znP",
+ "name": "WALL-2024 Panel Judge Call",
+ "versionId": "05a88e36-e890-4e18-9067-1507327cdf8d",
+ "base_file": "live_snapshots/wf_ppj_rev19_readback.json",
+ "base_file_sha256": "05afbc1a774875fd915cf71c8a25d46af15922989e9b216f46eee2a2a81d7ed4",
+ "cand_file": "candidate/rev21_44407_fixes/wf_ppj_rev21_candidate.json",
+ "cand_file_sha256": "6cfdcf13fd904a2d85f080437905025711cf13ca03b668a1484edfc853da99af",
+ "nodes": [
+  {
+   "node": "Wrap",
+   "id": "bd3f0e4a-d284-0efb-b904-7dacf5d35cbc",
+   "base_sha256": "f9e770ad89b884ddef484beae58ef3177c58ceaf43599a4361ae4d02b7a78048",
+   "cand_sha256": "b9cf370e4946f141429a7de6776150d96ffc19853811575d9fbe84f6f2c9daa3",
+   "base_len": 2929,
+   "cand_len": 2959,
+   "base_jsCode": "\nfunction normalizeEnvelope(j, fallbackModel) {\n  if (!j || typeof j !== 'object') return { error: { message: 'empty response object' } };\n  if (j.error) return j;\n  const out = Object.assign({}, j);\n  if (!out.model) {\n    if (out.modelVersion) out.model = out.modelVersion;\n    else if (fallbackModel) out.model = fallbackModel;\n  }\n  if (!Array.isArray(out.choices) || !out.choices.length) {\n    if (Array.isArray(out.candidates) && out.candidates.length) {\n      const c0 = out.candidates[0] || {};\n      const parts = (c0.content && Array.isArray(c0.content.parts)) ? c0.content.parts : [];\n      const text = parts.filter(p => p && !p.thought).map(p => String(p.text || '')).join('');\n      const frRaw = String(c0.finishReason || 'STOP').toUpperCase();\n      const fr = frRaw === 'STOP' ? 'stop' : (frRaw === 'MAX_TOKENS' ? 'length' : frRaw.toLowerCase());\n      out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n    } else if (Array.isArray(out.content)) {\n      const text = out.content.filter(b => b && b.type === 'text').map(b => String(b.text || '')).join('');\n      const sr = String(out.stop_reason || 'end_turn');\n      const fr = sr === 'end_turn' ? 'stop' : (sr === 'max_tokens' ? 'length' : sr);\n      out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n    }\n  }\n  if (out.usage && typeof out.usage === 'object') {\n    const u = Object.assign({}, out.usage);\n    if (u.cached_tokens != null) {\n      const ptd = Object.assign({}, u.prompt_tokens_details || {});\n      if (ptd.cached_tokens == null) ptd.cached_tokens = Number(u.cached_tokens) || 0;\n      u.prompt_tokens_details = ptd;\n    }\n    if (u.reasoning_tokens != null) {\n      const ctd = Object.assign({}, u.completion_tokens_details || {});\n      if (ctd.reasoning_tokens == null) ctd.reasoning_tokens = Number(u.reasoning_tokens) || 0;\n      u.completion_tokens_details = ctd;\n    }\n    out.usage = u;\n  }\n  return out;\n}\n\nconst q = $('Panel Judge Call').first().json.body || {};\nlet prep = {};\ntry { prep = $('Prepare PPJ Request').first().json || {}; } catch (e) { prep = {}; }\nconst j = $json || {};\nconst pe = e => {\n  const o = { message: String((typeof e === 'string') ? e : ((e && (e.message || e.description)) || JSON.stringify(e))) };\n  if (e && typeof e === 'object') {\n    for (const f of Object.keys(e)) if (e[f] != null && typeof e[f] !== 'object' && !(f in o)) o[f] = e[f];\n    for (const f of ['name', 'description', 'httpCode', 'status', 'statusCode', 'code']) if (e[f] != null && typeof e[f] !== 'object') o[f] = e[f];\n  }\n  return o;\n};\nconst response = j.error\n  ? Object.assign({}, j, { error: pe(j.error) })\n  : normalizeEnvelope(j, prep.model || (q.body && q.body.model));\nreturn [{ json: { payload: { nonce: q.ppj_nonce, slot: q.ppj_slot, provider: q.ppj_provider, seat: q.seat || null, response_text: JSON.stringify(response) } } }];\n"
+  }
+ ]
+}

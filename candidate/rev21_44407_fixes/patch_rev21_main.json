@@ -1,0 +1,20 @@
+{
+  "package": "rev21_44407_fixes_main",
+  "base": "live_snapshots/wf_main_rev20_readback.json",
+  "ops": [
+    {
+      "id": "R21-LIB-159",
+      "target": "lib",
+      "lib_index": 159,
+      "find": "  for(const m of t.matchAll(/\\[L2\\]/g)){const i=m.index;let e=t.length;const nx=t.slice(i+4).search(/\\[L[1-4]\\]|\\n/);if(nx>=0)e=i+4+nx;let seg=t.slice(i+4,Math.min(e,i+4+500));",
+      "replace": "  for(const m of t.matchAll(/\\[L2\\]/g)){const i=m.index;let e=t.length;const nx=t.slice(i+4).search(/\\[L[1-4]\\]|\\n/);if(nx>=0)e=i+4+nx;const __cap=(a,b)=>{let z=Math.min(b,a+4000);if(z<b)while(z<b&&z-a<4120&&/[A-Za-z0-9\\u00c0-\\u024f\\u1e00-\\u1eff\\u0370-\\u03ff\\u1f00-\\u1fff\\u0590-\\u05ff]/.test(t[z]))z++;return z;};let seg=t.slice(i+4,__cap(i+4,e));"
+    },
+    {
+      "id": "R21-LIB-160",
+      "target": "lib",
+      "lib_index": 160,
+      "find": "   if(!seg.replace(/[*_\\s:.\\-]+/g,'').length){const nl=t.indexOf('\\n',e+1);seg=t.slice(e,nl<0?t.length:Math.min(nl,e+500));}",
+      "replace": "   if(!seg.replace(/[*_\\s:.\\-]+/g,'').length){const nl=t.indexOf('\\n',e+1);seg=t.slice(e,__cap(e,nl<0?t.length:nl));}"
+    }
+  ]
+}

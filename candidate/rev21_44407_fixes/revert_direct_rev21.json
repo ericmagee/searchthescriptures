@@ -1,0 +1,22 @@
+{
+ "package": "rev21_44407_fixes",
+ "note": "Revert = write each node base_jsCode back by name and id, then verify sha256 matches base_sha256.",
+ "workflow": "4mskYC013vUJARaE",
+ "name": "ODV1 Direct LLM Call",
+ "versionId": "64ae7660-a6c4-4158-874c-0900803ba2ba",
+ "base_file": "live_snapshots/wf_direct_llm_call_rev14_readback.json",
+ "base_file_sha256": "469446e1174b639d22423f0c29c0cc4b95df4a425136e6352e6734d561bd25aa",
+ "cand_file": "candidate/rev21_44407_fixes/wf_direct_rev21_candidate.json",
+ "cand_file_sha256": "4910cdae491ccfe7850aacd42aa5824eb70c3df8ada2823717028017cef5541a",
+ "nodes": [
+  {
+   "node": "Normalize Direct Response",
+   "id": "cf4b1d7c-75c5-4fbc-b1cf-788bad3cfeb2",
+   "base_sha256": "9f0b4d9a4d29d246cad7a05e3907a9b6af072b457ce6b439208d30cb1064cf2f",
+   "cand_sha256": "aa496c156877bacb1fa95ae420a5eb1ffd6cf44483e11bd3b6dcb5541997fde4",
+   "base_len": 2404,
+   "cand_len": 2434,
+   "base_jsCode": "\nfunction normalizeEnvelope(j, fallbackModel) {\n  if (!j || typeof j !== 'object') return { error: { message: 'empty response object' } };\n  if (j.error) return j;\n  const out = Object.assign({}, j);\n  if (!out.model) {\n    if (out.modelVersion) out.model = out.modelVersion;\n    else if (fallbackModel) out.model = fallbackModel;\n  }\n  if (!Array.isArray(out.choices) || !out.choices.length) {\n    if (Array.isArray(out.candidates) && out.candidates.length) {\n      const c0 = out.candidates[0] || {};\n      const parts = (c0.content && Array.isArray(c0.content.parts)) ? c0.content.parts : [];\n      const text = parts.filter(p => p && !p.thought).map(p => String(p.text || '')).join('');\n      const frRaw = String(c0.finishReason || 'STOP').toUpperCase();\n      const fr = frRaw === 'STOP' ? 'stop' : (frRaw === 'MAX_TOKENS' ? 'length' : frRaw.toLowerCase());\n      out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n    } else if (Array.isArray(out.content)) {\n      const text = out.content.filter(b => b && b.type === 'text').map(b => String(b.text || '')).join('');\n      const sr = String(out.stop_reason || 'end_turn');\n      const fr = sr === 'end_turn' ? 'stop' : (sr === 'max_tokens' ? 'length' : sr);\n      out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n    }\n  }\n  if (out.usage && typeof out.usage === 'object') {\n    const u = Object.assign({}, out.usage);\n    if (u.cached_tokens != null) {\n      const ptd = Object.assign({}, u.prompt_tokens_details || {});\n      if (ptd.cached_tokens == null) ptd.cached_tokens = Number(u.cached_tokens) || 0;\n      u.prompt_tokens_details = ptd;\n    }\n    if (u.reasoning_tokens != null) {\n      const ctd = Object.assign({}, u.completion_tokens_details || {});\n      if (ctd.reasoning_tokens == null) ctd.reasoning_tokens = Number(u.reasoning_tokens) || 0;\n      u.completion_tokens_details = ctd;\n    }\n    out.usage = u;\n  }\n  return out;\n}\n\nlet prepList = [];\ntry { prepList = $('Prepare Direct Request').all(); } catch (e) { prepList = []; }\nreturn $input.all().map((it, i) => {\n  let req = null;\n  try { req = $('Prepare Direct Request').itemMatching(i).json; } catch (e) {\n    req = (prepList[i] && prepList[i].json) || (prepList[0] && prepList[0].json) || {};\n  }\n  return { json: normalizeEnvelope((it && it.json) || {}, req && req.model) };\n});\n"
+  }
+ ]
+}
