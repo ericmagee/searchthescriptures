@@ -76,7 +76,7 @@ JUDGES' REASONING
 
 IMPROVEMENTS SINCE THE LAST RUN
 - Isaiah 7:14 answered in its place with Matthew 1:22-23; no seat broke it.
-- Mary's descent laid in rows (Luke 1:5, 1:36; Ezra 2:61-62). Whether a judge weighed them is NOT CHECKED.
+- Mary's descent laid in rows (Luke 1:5, 1:36; Ezra 2:61-62). No judge cited any of the three.
 - Stored cost and output tokens now whole (Revision 16 item 1).
 - The Oracle's answers were graded MEETS 15 of 16 at grok and 14 of 14 counted at sol62, with 2 more not counted (43759: 7 to 11 of 15 to 16). At qwen4max 8 of 16.
 - No working text leaked into the Oracle's rounds.
