@@ -688,7 +688,7 @@ test('R2.3-R2.6. its=[] initial mismatch, !resTo after SB, KB-0030 tie mismatch 
   assert.ok(postSbMis.items.some(x => x.sid === 'RESULT' && x.kind === 'RESULT DIFFERS' && /UNDERDETERMINED/.test(x.why)), 'R2.4 !resTo after SB caught');
   assert.ok(/RESULT: CHALLENGER WINS/.test(postSbMis.text), 'R2.4 P.result.raw NOT overwritten');
 
-  // R2.5: KB-0030 tie mismatch (HELD, equal PROP-DEPENDENT 1 vs PROP-DEPENDENT 1, no LINK BROKEN, judge wrote DEFENDER WINS -> UNDERDETERMINED (TIE KB-0030))
+  // R2.5: tie rule mismatch (HELD, equal PROP-DEPENDENT 1 vs PROP-DEPENDENT 1, no LINK BROKEN, judge wrote DEFENDER WINS -> UNDERDETERMINED (tie rule), ZERO KB numbers to judge)
   const txtTie = [
     'HELD',
     'RESULT: DEFENDER WINS -- equal standings but wrote DEFENDER WINS.',
@@ -701,7 +701,7 @@ test('R2.3-R2.6. its=[] initial mismatch, !resTo after SB, KB-0030 tie mismatch 
     'D1 vs C1 (Matthew 1:18): UNDERDETERMINED -- open.',
   ].join('\n');
   const tieMis = cEnv.sbApply2024('sol', txtTie, { verdict_tag: 'HELD', defense_standing: 'PROP-DEPENDENT', conceded_links: 1, challenge_standing: 'PROP-DEPENDENT', challenger_conceded_links: 1 }, [], R43866);
-  assert.ok(tieMis.items.some(x => x.kind === 'RESULT DIFFERS' && /TIE KB-0030/.test(x.why)), 'R2.5 KB-0030 tie mismatch caught');
+  assert.ok(tieMis.items.some(x => x.kind === 'RESULT DIFFERS' && /\(tie rule\)/.test(x.why) && !/KB-\d+|ASK\s+\d+|ruling\s+\d+/i.test(x.why)), 'R2.5 tie mismatch uses "(tie rule)" with zero KB/ASK/ruling numbers');
 
   // R2.6: Positive control (matching RESULT: DEFENDER WINS when c_d=0, c_c=1) -> 0 false RESULT DIFFERS
   const matchOk = cEnv.sbApply2024('sol', sampleText.replace('RESULT: UNDERDETERMINED -- both sides stand.', 'RESULT: DEFENDER WINS -- c_c=1.'), F0, [], R43866);
@@ -799,34 +799,69 @@ test('R2.7. WALL-13132 Ruling 428 KEEP + WALL-13125 F4: full Gate Build/Record/A
       ...sbMocks,
     }), { first: () => ({ json: {} }), all: () => [] });
 
-    return { gbOut, gbActive, lgbActive, grOut: grOut[0].json, amOut: amOut[0].json };
+    const ertSrc = C.rebuild(candLib.lines, candLib.map['Alternate Merge ERT']);
+    const ertFn = new Function('$', ertSrc + '\nreturn ert386;')(makeDollar({ 'Cited Verses': CITED_43866 }));
+    const amJson = amOut[0].json;
+    amJson.bodies = amJson.bodies.map(s => {
+      const j = JSON.parse(s);
+      const p = j.payload || {};
+      p.verdict_raw = ertFn(p.verdict_raw, p.judge_seat, p);
+      j.payload = p;
+      return JSON.stringify(j);
+    });
+    const finalPayload = JSON.parse(amJson.bodies[0]).payload;
+
+    return { gbOut, gbActive, lgbActive, grOut: grOut[0].json, amOut: amJson, finalPayload };
   };
 
-  // Case (a): written != derived -> RESULT DIFFERS sent back with 0 overwrite + prompt carries ruling 428 KEEP note
+  // Exact JS port of scratch/live_judgment_result_word.sql (judgment_result_word L384-398)
+  const judgmentResultWordSql = (pRaw, pSeat, pCs) => {
+    const raw = String(pRaw || '');
+    const v61 = [...raw.matchAll(/\[AUDIT v61: ENGINE RESULT -- SEAT: ([^;\]]*); WORD: (DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED|none);/g)]
+      .filter(m => m[1] === pSeat);
+    if (v61.length) {
+      const w = v61[v61.length - 1][2];
+      return w === 'none' ? null : w;
+    }
+    const rm = raw.match(/RESULT[ \t*_]*:[ \t*_]*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)/);
+    return rm ? rm[1] : null;
+  };
+
+  // Proof that WALL-13189 R1(a) leaves LIB[1286], LIB[1501], LIB[1499] unchanged vs Rev 16 baseline
+  assert.strictEqual(candLib.lines[1286], baseLib.lines[1286], 'R1(a): LIB[1286] (ert386 / [AUDIT v61]) 100% unchanged');
+  assert.strictEqual(candLib.lines[1499], baseLib.lines[1499], 'R1(a): LIB[1499] ([AUDIT v37]) 100% unchanged');
+
+  // Case (a): written != derived -> RESULT DIFFERS sent back with 0 overwrite + prompt uses exact WALL-13189 R1(a)/R4 wording (zero ruling numbers)
   const resA = runPipeline(sampleText, [], null);
   assert.strictEqual(resA.gbActive.length, 1, 'Case (a): Gate Build emits RESULT DIFFERS send-back');
   assert.strictEqual(resA.gbActive[0].items[0].kind, 'RESULT DIFFERS');
-  assert.ok(/the judge keeps the decision and its written RESULT stands \(ruling 428\)/.test(resA.gbActive[0].msg), 'Gate Build prompt tells judge KEEP answers RESULT DIFFERS');
+  assert.ok(/A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and you stay counted; the panel counts the result derived from the corrected lines\./.test(resA.gbActive[0].msg), 'Case (a) R1(a)+R4: Gate Build speaks as "you" with exact truth & zero ruling numbers');
+  assert.ok(/is kept \(other than a KEEP named above\), or is still raised/.test(resA.gbActive[0].msg), 'Case (a) R4: Closing sentence does not contradict KEEP');
+  assert.ok(!/RESULT DIFFERS[\s\S]{0,200}\bruling\s+\d+/i.test(resA.gbActive[0].msg), 'Case (a) R4: zero ruling numbers in RESULT DIFFERS prompt');
   assert.strictEqual(cEnv.gateItems2024('sol', sampleText, F0, [], { R: R43866 }).R1.rp.length, 0, 'Case (a): 0 silent overwrite');
 
   // Case (b): judge answers CHANGE TO: RESULT: DEFENDER WINS -> clears RESULT DIFFERS & applies judge line
   const resB = runPipeline(sampleText, [], 'GATE: G1 || CHANGE TO: RESULT: DEFENDER WINS -- challenger link conceded. || challenger link conceded.');
-  const pB = JSON.parse(resB.amOut.bodies[0]).payload;
+  const pB = resB.finalPayload;
   assert.strictEqual(pB.drv_uncured, 0, 'Case (b): CHANGE TO clears RESULT DIFFERS (drv_uncured=0)');
   assert.strictEqual(resB.amOut.drv_removed.length, 0, 'Case (b): seat stays in panel count');
   assert.ok(/RESULT: DEFENDER WINS -- challenger link conceded\./.test(pB.verdict_raw), 'Case (b): judge CHANGE TO applied');
   assert.strictEqual(resB.grOut.gate_rows.find(r => /RESULT DIFFERS/.test(r.item)).cure_status, 'CURED', 'Case (b): Gate log CURED');
+  assert.strictEqual(judgmentResultWordSql(pB.verdict_raw, 'sol', pB.challenge_standing), 'DEFENDER WINS', 'Case (b) SQL: judgment_result_word === DEFENDER WINS');
 
-  // Case (c1): judge answers KEEP at Initial Gate -> NOT marked UNCURED, stays in panel count, written RESULT stands!
+  // Case (c1): Initial Gate KEEP -> NOT UNCURED, written RESULT stays in text, panel still counts derived DEFENDER WINS (R1(a) WALL-13189)
   const resC1 = runPipeline(sampleText, [], 'GATE: G1 || KEEP || I judge D1 vs C1 open and keep UNDERDETERMINED.');
-  const pC1 = JSON.parse(resC1.amOut.bodies[0]).payload;
+  const pC1 = resC1.finalPayload;
   assert.strictEqual(pC1.drv_uncured, 0, 'Case (c1): Initial Gate KEEP -> drv_uncured === 0');
   assert.strictEqual(resC1.amOut.drv_removed.length, 0, 'Case (c1): seat NOT removed from panel count');
   assert.strictEqual(resC1.amOut.bodies.length, 1, 'Case (c1): judge remains in bodies');
-  assert.strictEqual(resC1.grOut.gate_rows.find(r => /RESULT DIFFERS/.test(r.item)).cure_status, 'CURED', 'Case (c1): NOT marked UNCURED in gate_rows');
+  const grC1 = resC1.grOut.gate_rows.find(r => /RESULT DIFFERS/.test(r.item));
+  assert.strictEqual(grC1.cure_status, 'CURED', 'Case (c1): NOT marked UNCURED in gate_rows');
+  assert.ok(!/written RESULT stands/.test(grC1.cure_reason) && /written RESULT stays in its text.*panel counts the result derived/i.test(grC1.cure_reason), 'Case (c1) R1(a): LIB[1833] cure reason accurately describes text preserved & panel counting derived result');
   assert.ok(!/\[AUDIT v38: E-GATE[^\n]*G1 RESULT DIFFERS[^\n]*UNCURED/.test(pC1.verdict_raw), 'Case (c1): AUDIT v38 NOT marked UNCURED');
-  assert.ok(/RESULT: UNDERDETERMINED -- D1 vs C1 is left open\./.test(pC1.verdict_raw), 'Case (c1): judge own written RESULT stands verbatim');
+  assert.ok(/RESULT: UNDERDETERMINED -- D1 vs C1 is left open\./.test(pC1.verdict_raw), 'Case (c1): judge own written RESULT stays verbatim in text');
   assert.strictEqual(resC1.amOut.enforcer_log.filter(r => r.cure_status === 'UNCURED').length, 0, 'Case (c1): 0 UNCURED rows anywhere in enforcer_log');
+  assert.strictEqual(judgmentResultWordSql(pC1.verdict_raw, 'sol', pC1.challenge_standing), 'DEFENDER WINS', 'Case (c1) R1(a): [AUDIT v61] & judgment_result_word() count derived DEFENDER WINS unchanged');
 
   // Case (c2): Late Gate KEEP (E-GATE G1 NOT APPLIED changes CONCEDED LINKS: 0 -> shifts derived RESULT to DEFENDER WINS -> Late Gate G2 RESULT DIFFERS -> judge answers KEEP)
   const lateTextPre = sampleText
@@ -840,14 +875,16 @@ test('R2.7. WALL-13132 Ruling 428 KEEP + WALL-13125 F4: full Gate Build/Record/A
   assert.strictEqual(resC2.gbActive[0].items[0].kind, 'NOT APPLIED');
   assert.strictEqual(resC2.lgbActive.length, 1, 'Case (c2): Late Gate sends RESULT DIFFERS');
   assert.strictEqual(resC2.lgbActive[0].items[0].kind, 'RESULT DIFFERS');
-  assert.ok(/the judge keeps the decision and its written RESULT stands \(ruling 428\)/.test(resC2.lgbActive[0].msg), 'Case (c2): Late Gate prompt includes ruling 428 KEEP note');
-  const pC2 = JSON.parse(resC2.amOut.bodies[0]).payload;
+  assert.ok(/A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and you stay counted; the panel counts the result derived from the corrected lines\./.test(resC2.lgbActive[0].msg), 'Case (c2) R1(a)+R4: Late Gate prompt uses exact second-person truth with zero ruling numbers');
+  assert.ok(!/RESULT DIFFERS[\s\S]{0,200}\bruling\s+\d+/i.test(resC2.lgbActive[0].msg), 'Case (c2) R4: Late Gate zero ruling numbers');
+  const pC2 = resC2.finalPayload;
   assert.strictEqual(pC2.drv_uncured, 0, 'Case (c2): Late Gate KEEP refunds G1 hang -> drv_uncured === 0');
   assert.strictEqual(resC2.amOut.drv_removed.length, 0, 'Case (c2): seat stays in panel count after Late Gate KEEP');
-  assert.ok(/RESULT: UNDERDETERMINED -- D1 vs C1 is left open\./.test(pC2.verdict_raw), 'Case (c2): judge own written RESULT stands after Late Gate KEEP');
+  assert.ok(/RESULT: UNDERDETERMINED -- D1 vs C1 is left open\./.test(pC2.verdict_raw), 'Case (c2): judge own written RESULT stays verbatim in text after Late Gate KEEP');
   assert.strictEqual(resC2.grOut.gate_rows.find(r => /LATE G\d+ RESULT DIFFERS/.test(r.item)).cure_status, 'CURED', 'Case (c2): Late Gate log CURED');
   const eApplyC2 = resC2.amOut.enforcer_log.find(r => r.rule === 'E-APPLY' && /RESULT DIFFERS/.test(r.item));
   assert.ok(eApplyC2 && eApplyC2.cure_status === 'RECORD-ONLY', 'Case (c2): E-APPLY RESULT DIFFERS resolved at Late Gate is RECORD-ONLY, not UNCURED');
+  assert.strictEqual(judgmentResultWordSql(pC2.verdict_raw, 'sol', pC2.challenge_standing), 'DEFENDER WINS', 'Case (c2) R1(a): [AUDIT v61] & judgment_result_word() count derived DEFENDER WINS unchanged');
 
   // Negative controls proving ONLY KEEP on RESULT DIFFERS cures
   assert.strictEqual(cEnv.gateCure2024('sol', sampleText, F0, [], [{ gid: 'G1', src: 'E-APPLY RESULT', kind: 'RESULT DIFFERS', lines: ['RESULT: UNDERDETERMINED -- D1 vs C1 is left open.'], live: true }], '', { R: R43866 }).uncured, 1, 'Silence on RESULT DIFFERS remains UNCURED');
@@ -875,7 +912,7 @@ test('R2.7. WALL-13132 Ruling 428 KEEP + WALL-13125 F4: full Gate Build/Record/A
   assert.ok(unrChangeTo.trig.some(t => /ENGINE RECORD: RESULT change could not be read/.test(t)), 'F4(b): ENGINE RECORD recorded in trig');
   assert.ok(/\[AUDIT v37: ENGINE RECORD ONLY/.test(unrChangeTo.audit) && !/cannot read/.test(unrChangeTo.audit), 'F4(b): ENGINE RECORD ONLY in audit, never blames judge');
 
-  return 'WALL-13132 KEEP (Initial+Late Gate: drv_uncured=0, in panel, written RESULT stands) + F4 unreadable RESULT (engine record only) all verified';
+  return 'WALL-13189 R1(a)/R2/R4 KEEP (Initial+Late Gate: drv_uncured=0, in panel, written RESULT stays in text, panel counts derived) + F4 unreadable RESULT (engine record only) all verified';
 });
 
 // =========================================================================

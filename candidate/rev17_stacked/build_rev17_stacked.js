@@ -136,8 +136,8 @@ function main() {
 
   const combinedPatch = {
     package: 'REV17-STACKED-CORE',
-    version: 'v2-main-only',
-    description: 'Revision 17 Core Stack v2 (Main Shared Library ONLY; OBJ-11 & Child MqQHRl7mQQ0z8QdT untouched per #562 / WALL-13127): Track 1 bugs (minus 4b, 4c disjoint #550), Operator Rulings 2 & 3 + WALL-13125 F1..F4 + WALL-13132 Ruling 428 KEEP outcome.',
+    version: 'v3-main-only',
+    description: 'Revision 17 Core Stack v3 (Main Shared Library ONLY; OBJ-11 & Child MqQHRl7mQQ0z8QdT untouched per #562 / WALL-13127): Track 1 bugs (minus 4b, 4c disjoint #550), Operator Rulings 2 & 3 + WALL-13125 F1..F4 + WALL-13132 KEEP + WALL-13189 R1(a)/R2/R3/R4 fixes.',
     expect_base_versionId: baseMain.versionId,
     expect_lib_sha16: C.libSha16(baseLibParts.lines),
     ops: [
@@ -330,7 +330,7 @@ function main() {
   const report = {
     ok: true,
     package: 'REV17-STACKED-CORE',
-    version: 'v2-main-only',
+    version: 'v3-main-only',
     built_at_utc: new Date().toISOString(),
     files: {
       patch: path.relative(ROOT, OUT_PATCH).replace(/\\/g, '/'),
@@ -373,6 +373,11 @@ function main() {
     },
     call_costs_4c_proofs: ccProofs,
     repack_summary: repackOut,
+    explicit_disclosures: {
+      lib_1478_1493_no_change_result_differs: 'LIB[1478] & LIB[1493] intentionally inspect P.result on EVERY gated seat even when its send-back item list (its) and RESULT change request (resTo) are empty: when RESULT: exists in the seat text, LIB[1478] keeps sbApply2024 active until LIB[1493] checks whether written RESULT matches derived RESULT (res). Readable mismatch raises E-APPLY RESULT DIFFERS for Gate review (with zero silent overwrite); unreadable RESULT logs ENGINE RECORD ONLY in trig/[AUDIT v37] with zero send-back; matching RESULT or absent RESULT: preserves normal return null.',
+      lib_3497_lay_missing_layers_text: 'LIB[3497] (BUG4_LAY_LACKS_TYPO, Track 1 BUG-43866-4d) intentionally modifies subline 52 inside LAY so adverse KEYSTONE/RESULT failure text reads "is missing required layer(s): " + r4.why instead of "lacks " + r4.why, eliminating double negatives such as "lacks no [L2]".',
+      wall_13189_r1a_r2_r4: 'R1(a) (WALL-13189): how a seat is counted is UNCHANGED — LIB[1286] (ert386 / [AUDIT v61]), LIB[1501] (sbApply2024.result), Alternate Merge, verdict_tag, and Postgres judgment_result_word() are 100% untouched from v2; LIB[1833] cure-reason string and LIB[2396]/LIB[3486] judge prompts accurately state that on KEEP your written RESULT stays in your text and you stay counted, while the panel counts the result derived from the corrected lines. R2: LIB[1493] uses "(tie rule)" instead of "(TIE KB-0030)" so zero record/KB numbers reach judges. R4: LIB[2396] and LIB[3486] address the judge as "you" with zero ruling numbers and close LIB[2396] with "is kept (other than a KEEP named above)".',
+    },
     s1_verbatim_diffs: {
       lib_lines_count: libDiffs.length,
       lib_lines: libDiffs,
@@ -384,7 +389,7 @@ function main() {
 
   // Also emit clean human/grader-readable Markdown of all verbatim S1 diffs & 4c Run 43866 proof
   const mdLines = [
-    '# REV17-STACKED-CORE v2 (Main-Only) -- Verbatim S1 Diffs & Build Proof',
+    '# REV17-STACKED-CORE v3 (Main-Only) -- Verbatim S1 Diffs & Build Proof',
     '',
     `- **Main Base -> Candidate:** \`${report.hashes.base_main_versionId}\` -> \`${path.relative(ROOT, OUT_MAIN).replace(/\\/g, '/')}\``,
     `  - \`canon_md5\`: ${canonMainOut[0]} | ${canonMainOut[1]}`,
@@ -400,7 +405,13 @@ function main() {
       `| ${f} | ${b.calls} | ${b.i} | ${b.cr} | ${b.w1 + b.w5} | ${b.o} | ${b.ov_count} | ${b.usd.toFixed(6)} |`),
     `| **TOTAL** | **${ccProofs['43866'].total.calls}** | **${ccProofs['43866'].total.i}** | **${ccProofs['43866'].total.cr}** | **${ccProofs['43866'].total.w1 + ccProofs['43866'].total.w5}** | **${ccProofs['43866'].total.o}** | **${ccProofs['43866'].total.ov_count}** | **${ccProofs['43866'].total.usd.toFixed(6)}** |`,
     '',
-    `## 2. Verbatim Shared Library Line Diffs (\`${libDiffs.length}\` Lines)`,
+    '## 2. Explicit Scope & Disclosure Notes (WALL-13189 R1(a), R2, R3, R4)',
+    '',
+    '- **R3(a) `LIB[1478]` & `LIB[1493]` no-change-path `RESULT DIFFERS` check on every gated seat:** ' + report.explicit_disclosures.lib_1478_1493_no_change_result_differs,
+    '- **R3(b) `LIB[3497]` (`BUG4_LAY_LACKS_TYPO`) wording fix:** ' + report.explicit_disclosures.lib_3497_lay_missing_layers_text,
+    '- **R1(a) / R2 / R4 summary:** ' + report.explicit_disclosures.wall_13189_r1a_r2_r4,
+    '',
+    `## 3. Verbatim Shared Library Line Diffs (\`${libDiffs.length}\` Lines)`,
     '',
     ...libDiffs.flatMap(d => [
       `### LIB[${d.lib_index}] (${d.track}; sha16 \`${d.old_sha16}\` -> \`${d.new_sha16}\`; users: ${d.users.join(', ')})`,
@@ -414,7 +425,7 @@ function main() {
       '```',
       '',
     ]),
-    `## 3. Verbatim Non-Library Node Diffs (\`${nodeDiffs.length}\` Changed -- Main \`Shared Library\` ONLY, Child UNTOUCHED)`,
+    `## 4. Verbatim Non-Library Node Diffs (\`${nodeDiffs.length}\` Changed -- Main \`Shared Library\` ONLY, Child UNTOUCHED)`,
     '',
     ...(nodeDiffs.length ? nodeDiffs.flatMap(d => [
       `### ${d.workflow}: ${d.node} (stub=${d.is_stub}; sha16 \`${d.old_sha16}\` -> \`${d.new_sha16}\`)`,
@@ -433,7 +444,7 @@ function main() {
 
   console.log(JSON.stringify({
     ok: true,
-    version: 'v2-main-only',
+    version: 'v3-main-only',
     base_lib_sha16: report.hashes.base_lib_sha16,
     new_lib_sha16: report.hashes.new_lib_sha16,
     canon_md5_lines: canonMainOut,

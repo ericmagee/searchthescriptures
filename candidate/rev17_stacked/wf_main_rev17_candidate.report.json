@@ -2,7 +2,7 @@
  "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev16_readback.json",
  "base_versionId": "1bf4ef91-7efc-4bb8-b34e-8356d66eb7d6",
  "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev17_stacked\\patch_rev17_stacked.json",
- "patch_sha256": "9ca42e77730e4c4e260542274eda204126ed5c95ed1a744a18f0c8176250df4c",
+ "patch_sha256": "7d209935710b7914d8e45941e265cd1fe0e850131d619c59500c4cde43be806e",
  "lib_lines_changed": [
   {
    "lib_index": 312,
@@ -361,9 +361,9 @@
     "R2 Alt Late Gate Build"
    ],
    "old_sha256": "9a865f1231c559021421e50b0caa15b433b179ac6113a474412dfa05dbf87f9d",
-   "new_sha256": "fee3db2391680b90b7c3f88bdd23dbe2f8da24fe18019be91fa6aba4c6b194d0",
+   "new_sha256": "dee48ce1a6a3cdf8e8ec875ca0e2ecdb3501391d8c6e0e5617434f4a01ac5d41",
    "old_len": 1215,
-   "new_len": 1188
+   "new_len": 1182
   },
   {
    "lib_index": 1494,
@@ -626,9 +626,9 @@
     "R2 Alt Late Gate Build"
    ],
    "old_sha256": "3474e2b841a6726b0e9de023a5f47cf42d44f99481126625f92f1cd92fca80b1",
-   "new_sha256": "4b3ed9d1f8f42cead60f9ba8094e8c7779d7acb218bcf22498646785c1868150",
+   "new_sha256": "fb643689f206439ae5e9542010022ba97934a05a7b4437aab454e9407b441757",
    "old_len": 242,
-   "new_len": 401
+   "new_len": 481
   },
   {
    "lib_index": 1837,
@@ -681,9 +681,9 @@
     "R2 Alt Gate Build"
    ],
    "old_sha256": "2ba52ec5cdbbc4b016c0f7bc0bd54f5a9b132789d3237cb11ff6ffad8c0acf20",
-   "new_sha256": "b717988242b2f97a73754de0b3d2622296900a877d87fe745f819d0a540a0296",
+   "new_sha256": "1a2d9f04c487fab27c578df50f3fc20c766de8bf92bfa4fc7340438d84a34cfe",
    "old_len": 1074,
-   "new_len": 1244
+   "new_len": 1326
   },
   {
    "lib_index": 2398,
@@ -848,9 +848,9 @@
     "R2 Alt Late Gate Build"
    ],
    "old_sha256": "5a67e676f789852a69e6248131e6451da5db8bf1674738c0e8ba3aff745ee874",
-   "new_sha256": "6566dbb8e6f4c09d7c692d16d25f0e37cdd6b27c3c5e2fe2538b354b54d432ae",
+   "new_sha256": "44565b084147a82fac9632d0f699ec25feb7c91689db83bad11212f6ad1ddecd",
    "old_len": 911,
-   "new_len": 1071
+   "new_len": 1126
   },
   {
    "lib_index": 3497,
@@ -938,11 +938,11 @@
  "map_n_changed": {
   "Alt Gate Build": {
    "old": 305999,
-   "new": 312393
+   "new": 312469
   },
   "Alt Gate Record": {
    "old": 415247,
-   "new": 424073
+   "new": 424147
   },
   "Alt Judge Enforcer Build": {
    "old": 148631,
@@ -974,11 +974,11 @@
   },
   "Alternate Merge 1": {
    "old": 227179,
-   "new": 228214
+   "new": 228208
   },
   "Alternate Merge Seat": {
    "old": 453636,
-   "new": 455211
+   "new": 455205
   },
   "Alternate Payloads": {
    "old": 263536,
@@ -1002,11 +1002,11 @@
   },
   "Gate Build": {
    "old": 307832,
-   "new": 314226
+   "new": 314302
   },
   "Gate Record": {
    "old": 417058,
-   "new": 425884
+   "new": 425958
   },
   "Judge Enforcer Build": {
    "old": 135546,
@@ -1050,11 +1050,11 @@
   },
   "R2 Alt Gate Build": {
    "old": 306020,
-   "new": 312414
+   "new": 312490
   },
   "R2 Alt Gate Record": {
    "old": 415283,
-   "new": 424109
+   "new": 424183
   },
   "R2 Alt Judge Enforcer Build": {
    "old": 148676,
@@ -1086,11 +1086,11 @@
   },
   "R2 Alternate Merge": {
    "old": 227239,
-   "new": 228274
+   "new": 228268
   },
   "R2 Alternate Merge Seat": {
    "old": 453660,
-   "new": 455235
+   "new": 455229
   },
   "R2 Alternate Payloads": {
    "old": 263442,
@@ -1106,15 +1106,15 @@
   },
   "Late Gate Build": {
    "old": 393008,
-   "new": 402242
+   "new": 402371
   },
   "Alt Late Gate Build": {
    "old": 391167,
-   "new": 400401
+   "new": 400530
   },
   "R2 Alt Late Gate Build": {
    "old": 391182,
-   "new": 400416
+   "new": 400545
   },
   "Alternate Merge ERT": {
    "old": 34256,
@@ -1138,9 +1138,9 @@
    "workflow": "moMxiV4Irg1uRBZN",
    "node": "Shared Library",
    "old_sha256": "cf1f7e72f0bd48e5e7ada6eea6e978bab17bdebdaaf38d26be397b33d1f50e8c",
-   "new_sha256": "1e8793f34bed0d13b18f1dd5a5958f0486605fd9ba40a48456243ec40a8977d5",
+   "new_sha256": "24a8d0b7e39b68a6c048bca1736347cb429f4608e6fad6501079026cf8f4438c",
    "old_len": 1471131,
-   "new_len": 1485552
+   "new_len": 1485764
   }
  ],
  "ops": [
@@ -1237,7 +1237,7 @@
   {
    "id": "RULING2_SBAPPLY_DETECT_ALL_RESULT_DIFFERS",
    "occurrences": 1,
-   "delta_chars": -27,
+   "delta_chars": -33,
    "target": "LIB[1493]"
   },
   {
@@ -1333,7 +1333,7 @@
   {
    "id": "WALL13132_GATECURE_RESULT_DIFFERS_KEEP",
    "occurrences": 1,
-   "delta_chars": 159,
+   "delta_chars": 239,
    "target": "LIB[1833]"
   },
   {
@@ -1357,7 +1357,7 @@
   {
    "id": "WALL13132_GATEBUILD_KEEP_PROMPT",
    "occurrences": 1,
-   "delta_chars": 170,
+   "delta_chars": 252,
    "target": "LIB[2396]"
   },
   {
@@ -1453,7 +1453,7 @@
   {
    "id": "WALL13132_LATEGATEBUILD_KEEP_PROMPT",
    "occurrences": 1,
-   "delta_chars": 160,
+   "delta_chars": 215,
    "target": "LIB[3486]"
   },
   {
@@ -1493,26 +1493,26 @@
  "map_edits": [],
  "map_moved": [],
  "idx_built": true,
- "new_lib_sha16": "bd27e4fc266c7805",
+ "new_lib_sha16": "f535026e1d8f2e98",
  "base_lib_sha16": "e0a246fcc73fe39a",
- "new_map_sha16_engine": "8fe1f3cbbe06cf28",
+ "new_map_sha16_engine": "e8507bc425a23166",
  "base_map_sha16_engine": "73209818384b94f7",
  "connections_changed": [],
  "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev17_stacked\\wf_main_rev17_candidate.json",
- "out_sha256": "2ea46db13565696a221e948dc3ef7c94583d528241481e408d6430f462ef0c64",
+ "out_sha256": "a408a8c7db5f1773c5b9a7c0fdf5061c89ade4c0b43f7246f66386431c1d8d53",
  "map_sources_changed": [
   {
    "entry": "Alt Gate Build",
    "added": false,
    "old_n": 305999,
-   "new_n": 312393,
+   "new_n": 312469,
    "new_computed_dollar": 0
   },
   {
    "entry": "Alt Gate Record",
    "added": false,
    "old_n": 415247,
-   "new_n": 424073,
+   "new_n": 424147,
    "new_computed_dollar": 0
   },
   {
@@ -1568,14 +1568,14 @@
    "entry": "Alternate Merge 1",
    "added": false,
    "old_n": 227179,
-   "new_n": 228214,
+   "new_n": 228208,
    "new_computed_dollar": 0
   },
   {
    "entry": "Alternate Merge Seat",
    "added": false,
    "old_n": 453636,
-   "new_n": 455211,
+   "new_n": 455205,
    "new_computed_dollar": 0
   },
   {
@@ -1617,14 +1617,14 @@
    "entry": "Gate Build",
    "added": false,
    "old_n": 307832,
-   "new_n": 314226,
+   "new_n": 314302,
    "new_computed_dollar": 0
   },
   {
    "entry": "Gate Record",
    "added": false,
    "old_n": 417058,
-   "new_n": 425884,
+   "new_n": 425958,
    "new_computed_dollar": 0
   },
   {
@@ -1701,14 +1701,14 @@
    "entry": "R2 Alt Gate Build",
    "added": false,
    "old_n": 306020,
-   "new_n": 312414,
+   "new_n": 312490,
    "new_computed_dollar": 0
   },
   {
    "entry": "R2 Alt Gate Record",
    "added": false,
    "old_n": 415283,
-   "new_n": 424109,
+   "new_n": 424183,
    "new_computed_dollar": 0
   },
   {
@@ -1764,14 +1764,14 @@
    "entry": "R2 Alternate Merge",
    "added": false,
    "old_n": 227239,
-   "new_n": 228274,
+   "new_n": 228268,
    "new_computed_dollar": 0
   },
   {
    "entry": "R2 Alternate Merge Seat",
    "added": false,
    "old_n": 453660,
-   "new_n": 455235,
+   "new_n": 455229,
    "new_computed_dollar": 0
   },
   {
@@ -1799,21 +1799,21 @@
    "entry": "Late Gate Build",
    "added": false,
    "old_n": 393008,
-   "new_n": 402242,
+   "new_n": 402371,
    "new_computed_dollar": 0
   },
   {
    "entry": "Alt Late Gate Build",
    "added": false,
    "old_n": 391167,
-   "new_n": 400401,
+   "new_n": 400530,
    "new_computed_dollar": 0
   },
   {
    "entry": "R2 Alt Late Gate Build",
    "added": false,
    "old_n": 391182,
-   "new_n": 400416,
+   "new_n": 400545,
    "new_computed_dollar": 0
   },
   {
@@ -1857,9 +1857,9 @@
    "V5_all_stubs_rebuild": true
   },
   "failures": [],
-  "lib_sha16": "bd27e4fc266c7805",
-  "header_sha": "bd27e4fc266c7805",
-  "map_sha16_engine": "8fe1f3cbbe06cf28"
+  "lib_sha16": "f535026e1d8f2e98",
+  "header_sha": "f535026e1d8f2e98",
+  "map_sha16_engine": "e8507bc425a23166"
  },
  "verify_rest_of_json_identical": true,
  "verify_no_new_computed_dollar": true,
