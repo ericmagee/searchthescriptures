@@ -6,7 +6,7 @@ Live part: version 403, 11,146 characters as stored, md5 3648ac0951afe7816418fb6
 
 WHAT CHANGES, IN PLAIN WORDS
 - The full text that the 11-28 compression removed is back: 58 entries, each the open limits of one package. The live part holds 11,146 characters; the text before the compression held 20,614. The three losses named on Wall 12883 return: the finding that hydrogen at the default has not returned a complete verdict on a full judge body; the cache check owed (pkgCCM); and that n8n's own retry does not fire on the resend calls.
-- Fourteen entries are corrected or given a status, against the live code and the record:
+- Fourteen entries are corrected or given a status, against the live code and the record, listed here in twelve points (point 8 covers three entries):
   1. The enforcer model is now luna; "DeepSeek" in the entries names the enforcer of that time.
   2. Early alternate replies (pkgEAS): one taken in place of an alternate call is shown by a run; the seat-by-seat routing is not shown.
   3. Enforcer resends (pkgERS): the resend nodes have n8n's retry off and continue on error; resends are shown by runs; that a resend cured its half is not shown.
