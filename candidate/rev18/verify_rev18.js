@@ -22,16 +22,19 @@ const D44109 = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/deb
 const J44109 = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/judgments.json'), 'utf8'));
 const E44109 = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/enforcer_log.json'), 'utf8'));
 
+// Uncrossed §27 round mapping: CR* = Defender (record's reading), DR* = Challenger (standard reading)
 const R44109 = {
   CR1: D44109.claude_r1,
   CR2: D44109.claude_r2,
-  CR3: D44109.challenger_r3,
-  CR4: D44109.challenger_r4,
+  CR3: D44109.engine_r3,
+  CR4: D44109.defender_r4,
   DR1: D44109.engine_r1,
   DR2: D44109.engine_r2,
-  DR3: D44109.engine_r3,
-  DR4: D44109.defender_r4
+  DR3: D44109.challenger_r3,
+  DR4: D44109.challenger_r4
 };
+for (const k of ['CR1', 'CR2', 'CR3', 'CR4']) assert(/^DEFENDER\b/i.test(String(R44109[k] || '').trim()), 'R44109.' + k + ' header mismatch');
+for (const k of ['DR1', 'DR2', 'DR3', 'DR4']) assert(/^CHALLENGER\b/i.test(String(R44109[k] || '').trim()), 'R44109.' + k + ' header mismatch');
 
 function loadLib(wfPath, mainLibPath) {
   const wf = C.loadWorkflow(fs.readFileSync(wfPath, 'utf8')).wf;
@@ -133,13 +136,13 @@ function check(id, desc, cond, detail = '') {
   console.log('AFTER  (Rev 18):', JSON.stringify(outAfter));
 
   check('18A-1', 'Row 62479 BEFORE returns null (prose precedes FORCED:)', outBefore === null, String(outBefore));
-  check('18A-2', 'Row 62479 AFTER extracts FORCED: at sentence start and runs K-F check', outAfter !== null && /^FORCED: D1 vs C5/i.test(outAfter.line) && /K-F test/.test(outAfter.why), JSON.stringify(outAfter));
+  check('18A-2', 'Row 62479 AFTER extracts FORCED: at sentence start and passes K-F check under uncrossed CR3/DR3 (cured=true)', outAfter !== null && /^FORCED: D1 vs C5/i.test(outAfter.line) && outAfter.cured === true && /ruling 411/.test(outAfter.why), JSON.stringify(outAfter));
   check('18A-3', 'Child R2 Alt Gate Record parity on Row 62479', JSON.stringify(outChildAfter) === JSON.stringify(outAfter), JSON.stringify(outChildAfter));
 
-  // Real verbatim CR3 MEANS + DR3 ANSWER/FAILS positive control from Run 44109 debate_row.json
-  const realForced = 'FORCED: D1 vs C5 -- MEANS [CR3]: "Requires male Davidic seed according to the flesh, defined as fruit of the loins." -- ANSWER [DR3]: "Joseph and Mary are named husband and wife in the espousal" -- FAILS: "named husband and wife in the espousal"';
+  // Real verbatim CR3 MEANS + DR3 ANSWER/FAILS positive control from Run 44109 debate_row.json (uncrossed CR3=engine_r3, DR3=challenger_r3)
+  const realForced = 'FORCED: D1 vs C5 -- MEANS [CR3]: "Requires male Davidic seed according to the flesh, defined as fruit of the loins." -- ANSWER [DR3]: "therefore Davidic seed according to flesh is satisfied made of woman bearing her seed" -- FAILS: "is satisfied made of woman bearing her seed"';
   const segStart = { ans: 'KEEP', to: '', why: realForced, fz: '', line: '' };
-  const dotSent = { ans: 'KEEP', to: '', why: 'The defender argues espousal standing. ' + realForced, fz: '', line: '' };
+  const dotSent = { ans: 'KEEP', to: '', why: 'The challenger claims woman-only seed. ' + realForced, fz: '', line: '' };
   const nlStart = { ans: 'KEEP', to: '', why: 'Intro line.\n' + realForced, fz: '', line: '' };
   const nlIndentStart = { ans: 'KEEP', to: '', why: 'Intro line.\n  ' + realForced, fz: '', line: '' };
   check('18A-4', 'Segment-start FORCED: cured with verbatim 44109 quotes (pin #621)', hAfter.exports.gateForced2024(x479, segStart, { R: R44109 }).cured === true);
@@ -154,19 +157,28 @@ function check(id, desc, cond, detail = '') {
     srcBefore.slice(srcBefore.indexOf('function gateForcedM2024'), srcBefore.indexOf('function __kg1lCount')) === srcAfter.slice(srcAfter.indexOf('function gateForcedM2024'), srcAfter.indexOf('function __kg1lCount')) &&
     hAfter.exports.gateForcedM2024(xM, aM, { R: R44109 }) === null);
 
-  // Negative & apostrophe controls (F2 + W1-1)
+  // Negative & apostrophe controls (F2 + W1-1 including plural possessive inside single quotes)
   const quotedStraight = { ans: 'KEEP', to: '', why: 'I reject "' + realForced.replace(/"/g, '\\"') + '".', fz: '', line: '' };
   const quotedCurly = { ans: 'KEEP', to: '', why: 'See \u201c' + realForced + '\u201d', fz: '', line: '' };
   const singleQuotedStart = { ans: 'KEEP', to: '', why: "'" + realForced + "'", fz: '', line: '' };
   const singleQuotedSent = { ans: 'KEEP', to: '', why: "I reject 'Note. " + realForced + "'", fz: '', line: '' };
   const curlySingleQuoted = { ans: 'KEEP', to: '', why: '\u2018' + realForced + '\u2019', fz: '', line: '' };
+  const pluralInStraightSq = { ans: 'KEEP', to: '', why: "'the judges' view. " + realForced + "'", fz: '', line: '' };
+  const pluralInStraightSqCap = { ans: 'KEEP', to: '', why: "'the judges' View. " + realForced + "'", fz: '', line: '' };
+  const pluralInCurlySq = { ans: 'KEEP', to: '', why: '\u2018the judges\u2019 view. ' + realForced + '\u2019', fz: '', line: '' };
   const midSentence = { ans: 'KEEP', to: '', why: 'This line discusses ' + realForced, fz: '', line: '' };
   const qMarkSent = { ans: 'KEEP', to: '', why: 'Why? ' + realForced, fz: '', line: '' };
   const exclSent = { ans: 'KEEP', to: '', why: 'Stop! ' + realForced, fz: '', line: '' };
-  const aposPoss = { ans: 'KEEP', to: '', why: "The defender's claim fails. " + realForced, fz: '', line: '' };
+  const aposPoss = { ans: 'KEEP', to: '', why: "The defender's view. " + realForced, fz: '', line: '' };
   const aposContr = { ans: 'KEEP', to: '', why: "This doesn't hold. " + realForced, fz: '', line: '' };
-  const curlyApos = { ans: 'KEEP', to: '', why: 'The defender\u2019s claim fails. ' + realForced, fz: '', line: '' };
-  const pluralApos = { ans: 'KEEP', to: '', why: "Both judges' claim fails. " + realForced, fz: '', line: '' };
+  const curlyApos = { ans: 'KEEP', to: '', why: 'The defender\u2019s view. ' + realForced, fz: '', line: '' };
+  const pluralApos = { ans: 'KEEP', to: '', why: "The judges' view. " + realForced, fz: '', line: '' };
+  const b1Reg1 = { ans: 'KEEP', to: '', why: "The word 'begotten' doesn't prove agency. " + realForced, fz: '', line: '' };
+  const b1Reg2 = { ans: 'KEEP', to: '', why: "The phrase 'only Son' is the defender's anchor. " + realForced, fz: '', line: '' };
+  const b1Reg3 = { ans: 'KEEP', to: '', why: 'Both \u2018firstborn\u2019 and \u2018begotten\u2019 fail. ' + realForced, fz: '', line: '' };
+  const b1Reg4 = { ans: 'KEEP', to: '', why: 'The word \u2018begotten\u2019 is the defender\u2019s anchor. ' + realForced, fz: '', line: '' };
+  const b1MosesPos = { ans: 'KEEP', to: '', why: "The word 'Moses' is the defender's anchor. " + realForced, fz: '', line: '' };
+  const b1MosesCurly = { ans: 'KEEP', to: '', why: 'The word \u2018Moses\u2019 is key and \u2018begotten\u2019 fails. ' + realForced, fz: '', line: '' };
   const wrongPair = { ans: 'KEEP', to: '', why: 'Note. ' + realForced.replace('D1 vs C5', 'D2 vs C5'), fz: '', line: '' };
   const fakeQuote = { ans: 'KEEP', to: '', why: 'Note. FORCED: D1 vs C5 -- MEANS [CR3]: "Completely fabricated prose never in CR3" -- ANSWER [DR3]: "Also fake quote never in DR3" -- FAILS: "Also fake"', fz: '', line: '' };
 
@@ -180,10 +192,19 @@ function check(id, desc, cond, detail = '') {
   check('18A-W1-SQ1', "Straight single-quoted 'FORCED: ...' rejected (null)", hAfter.exports.gateForced2024(x479, singleQuotedStart, { R: R44109 }) === null);
   check('18A-W1-SQ2', "Straight single-quoted 'Note. FORCED: ...' rejected (null)", hAfter.exports.gateForced2024(x479, singleQuotedSent, { R: R44109 }) === null);
   check('18A-W1-CSQ', 'Curly single-quoted \\u2018FORCED: ...\\u2019 rejected (null)', hAfter.exports.gateForced2024(x479, curlySingleQuoted, { R: R44109 }) === null);
-  check('18A-W1-APOS1', "Possessive defender's claim. FORCED: extracted & cured", hAfter.exports.gateForced2024(x479, aposPoss, { R: R44109 }).cured === true);
+  check('18A-W1-SQ-PLURAL', "W1-1 (a): plural possessive inside straight single quote 'the judges' view. FORCED: ...' rejected (null)", hAfter.exports.gateForced2024(x479, pluralInStraightSq, { R: R44109 }) === null);
+  check('18A-W1-SQ-PLURAL-CAP', "W1-1 companion: capitalized plural possessive 'the judges' View. FORCED: ...' rejected (null)", hAfter.exports.gateForced2024(x479, pluralInStraightSqCap, { R: R44109 }) === null);
+  check('18A-W1-CSQ-PLURAL', 'W1-1 (b): plural possessive inside curly single quote \\u2018the judges\\u2019 view. FORCED: ...\\u2019 rejected (null)', hAfter.exports.gateForced2024(x479, pluralInCurlySq, { R: R44109 }) === null);
+  check('18A-W1-APOS1', "Possessive The defender's view. FORCED: extracted & cured", hAfter.exports.gateForced2024(x479, aposPoss, { R: R44109 }).cured === true);
   check('18A-W1-APOS2', "Contraction doesn't hold. FORCED: extracted & cured", hAfter.exports.gateForced2024(x479, aposContr, { R: R44109 }).cured === true);
-  check('18A-W1-APOS3', 'Curly apostrophe defender\\u2019s claim. FORCED: extracted & cured', hAfter.exports.gateForced2024(x479, curlyApos, { R: R44109 }).cured === true);
-  check('18A-W1-APOS4', "Plural possessive judges' claim. FORCED: extracted & cured", hAfter.exports.gateForced2024(x479, pluralApos, { R: R44109 }).cured === true);
+  check('18A-W1-APOS3', 'Curly apostrophe The defender\\u2019s view. FORCED: extracted & cured', hAfter.exports.gateForced2024(x479, curlyApos, { R: R44109 }).cured === true);
+  check('18A-W1-APOS4', "Plural possessive The judges' view. FORCED: extracted & cured", hAfter.exports.gateForced2024(x479, pluralApos, { R: R44109 }).cured === true);
+  check('18A-W1-B1-1', "Grader B1 #1: 'begotten' + doesn't -> extracted & cured", hAfter.exports.gateForced2024(x479, b1Reg1, { R: R44109 }).cured === true);
+  check('18A-W1-B1-2', "Grader B1 #2: 'only Son' + defender's -> extracted & cured", hAfter.exports.gateForced2024(x479, b1Reg2, { R: R44109 }).cured === true);
+  check('18A-W1-B1-3', 'Grader B1 #3: \\u2018firstborn\\u2019 and \\u2018begotten\\u2019 -> extracted & cured', hAfter.exports.gateForced2024(x479, b1Reg3, { R: R44109 }).cured === true);
+  check('18A-W1-B1-4', 'Grader B1 #4: \\u2018begotten\\u2019 + defender\\u2019s -> extracted & cured', hAfter.exports.gateForced2024(x479, b1Reg4, { R: R44109 }).cured === true);
+  check('18A-W1-B1-MOSES', "Grader B1 extra: 'Moses' + defender's -> extracted & cured", hAfter.exports.gateForced2024(x479, b1MosesPos, { R: R44109 }).cured === true);
+  check('18A-W1-B1-MOSES-CURLY', 'Grader B1 extra: \\u2018Moses\\u2019 + \\u2018begotten\\u2019 -> extracted & cured', hAfter.exports.gateForced2024(x479, b1MosesCurly, { R: R44109 }).cured === true);
 }
 
 // ============================================================================
@@ -600,21 +621,16 @@ function check(id, desc, cond, detail = '') {
   // 3. F5 Negative: NOT HELD on S3 -> UNCURED
   const sbrNegNotHeld = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s3AcItem, s15B7Item],
     'SENDBACK S3 || CHANGE TO: NOT HELD -- CONCEDED LINKS: 0 || dispute\nSENDBACK S15 || KEEP || Cured by S3.', rawLuke35);
-  // 4. F5 Negative: S3 flagged line NOT in verdict_raw (NOT APPLIED) -> UNCURED!
-  const sbrNegMissingRaw = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s3AcItem, s15B7Item], s3AcMissesReply, 'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).');
-  // 5. F5 Negative: E-PREM S20 refused by pkgPS (silently drops Premise 5) -> UNCURED!
+  // 4. F5 Negative: E-PREM S20 refused by pkgPS (silently drops Premise 5) -> UNCURED!
   const sbrNegPkgPs = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s15B7Item, s20PremOneItem],
     'SENDBACK S15 || KEEP || Cured by S20.\nSENDBACK S20 || CHANGE TO: CONCEDED LINKS: 0 -- Premises 1-6 are spared. || Spared both.', rawTwoPrem);
-  // 6. F5 Negative: E-ASSUME S20 refused by pkgACX -> UNCURED!
+  // 5. F5 Negative: E-ASSUME S20 refused by pkgACX -> UNCURED!
   const sbrNegAcx = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s15B7Item, s20AcxItem],
     'SENDBACK S15 || KEEP || Cured by S20.\nSENDBACK S20 || CHANGE TO: CONCEDED LINKS: 0 -- Premises 1-6 are spared. || Assumed not shown.', rawLuke35);
-  // 7. F5 Negative: E-PREM S20 refused by pkgNSG (Assume Check Record BOTH NOT STATED) -> UNCURED!
-  const sbrNegNsg = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s15B7Item, { ...s20PremOneItem, line: 'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).' }],
-    'SENDBACK S15 || KEEP || Cured by S20.\nSENDBACK S20 || CHANGE TO: CONCEDED LINKS: 0 -- Premises 1-6 are spared. || Spared.', rawLuke35, [{ side: 'DEFENDER', n: 4, both_not_stated: true }]);
-  // 8. F5 Negative: S3 is E-ANS for John 3:16 but replies with Luke 1:35 MISSES (enf428Cure UNCURED wrong verse) -> UNCURED!
+  // 6. F5 Negative: S3 is E-ANS for John 3:16 but replies with Luke 1:35 MISSES (enf428Cure UNCURED wrong verse) -> UNCURED!
   const sbrNegWrongVerse = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s3JohnAcItem, s15B7Item], s3AcMissesReply, rawLuke35);
 
-  // 9. Grader B1 regression: E-B7 self-CHANGE TO: ANSWER CHECK: ... -- MISSES cures cleanly (both with b7.ac present and absent) while missing AC from raw fails
+  // 7. Narrowed F5 (F5a dropped): E-B7 self-CHANGE TO: ANSWER CHECK: ... -- MISSES passes straight to B7.cure without pre-gating (even when rawLuke35 absent)
   const s1SelfB7Item = {
     ...s15B7Item,
     sid: 'S1',
@@ -625,10 +641,9 @@ function check(id, desc, cond, detail = '') {
   };
   const s1SelfAcReply = 'SENDBACK S1 || CHANGE TO: ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: "Coming upon and overshadowing." -- ANSWER: "Divine Spirit causes conception" -- MISSES -- [L1] Luke 1:35 "the power of the Highest shall overshadow thee" || Regraded MISSES.';
   const sbrB1SelfAcPos = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s1SelfB7Item], s1SelfAcReply, rawLuke35);
-  const sbrB1SelfAcNoArr = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [{ ...s15B7Item, sid: 'S1' }], s1SelfAcReply, rawLuke35);
-  const sbrB1SelfAcNotInRaw = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s1SelfB7Item], s1SelfAcReply, 'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).');
+  const sbrB1SelfAcNoRaw = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [{ ...s15B7Item, sid: 'S1' }], s1SelfAcReply, null);
 
-  // 10. Grader B2 regression: unnumbered E-PREM item (nmSet.size === 0) does NOT throw ReferenceError: __sbrN is not defined
+  // 8. Non-crash on unnumbered E-PREM item + verify LIB[2775] stays tiny (no __sbrAppOk / __oaRaw)
   const s20UnnumberedPrem = {
     sid: 'S20', rule: 'E-PREM', item: 'CONCEDED LINKS unnumbered',
     line: 'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).',
@@ -638,13 +653,7 @@ function check(id, desc, cond, detail = '') {
     'SENDBACK S20 || CHANGE TO: CONCEDED LINKS: 0 -- Premises 1-6 are spared. || Spared.\nSENDBACK S15 || KEEP || Cured by S20.', rawLuke35);
 
   const rowOf = (res, sid) => res.sb_rows.find(r => String(r.flagged_line).includes('CONCEDED LINKS') && r.rule === 'E-B7');
-  check('G1-F5-B1-SELF-AC', 'Grader B1: E-B7 self-CHANGE TO: ANSWER CHECK: ... -- MISSES cures in Send Back Record -> CURED',
-    rowOf(sbrB1SelfAcPos).cure_status === 'CURED' && sbrB1SelfAcPos.sendback.b7_counted.length === 0 &&
-    rowOf(sbrB1SelfAcNoArr).cure_status === 'CURED');
-  check('G1-F5-B1-SELF-AC-NEG', 'Grader B1 neg: E-B7 self-CHANGE TO: ANSWER CHECK when AC line missing from verdict_raw -> UNCURED',
-    rowOf(sbrB1SelfAcNotInRaw).cure_status === 'UNCURED' && sbrB1SelfAcNotInRaw.sendback.b7_counted.length === 1);
-  check('G1-F5-B2-NO-CRASH', 'Grader B2: unnumbered E-PREM (nmSet.size===0) does not crash __sbrAppOk with ReferenceError',
-    rowOf(sbrB2Unnumbered).cure_status === 'UNCURED' && Array.isArray(sbrB2Unnumbered.sb_rows) && sbrB2Unnumbered.sb_rows.length === 2);
+  check('G1-F5-MINIMAL-LIB2775', 'F5 (#649): LIB[2775] drops __sbrAppOk/__oaRaw re-implementation', !sbrAfter.includes('__sbrAppOk'));
   check('G1-F5-POS-MAIN', 'F5 Send Back Record: applied S3 MISSES cures E-B7 S15 -> CURED',
     rowOf(sbrPos).cure_status === 'CURED' && sbrPos.sendback.b7_counted.length === 0, JSON.stringify(rowOf(sbrPos)));
   check('G1-F5-POS-CHILD', 'F5 Child R2 Alt Send Back Record parity -> CURED',
@@ -653,16 +662,17 @@ function check(id, desc, cond, detail = '') {
     rowOf(sbrOrder).cure_status === 'CURED');
   check('G1-F5-NEG-NOTHELD', 'F5 negative: NOT HELD on S3 does NOT cure E-B7 S15 -> UNCURED',
     rowOf(sbrNegNotHeld).cure_status === 'UNCURED' && sbrNegNotHeld.sendback.b7_counted.length === 1);
-  check('G1-F5-NEG-NOTINRAW', 'F5 negative: unapplied S3 (flagged line missing from verdict_raw) does NOT cure E-B7 -> UNCURED',
-    rowOf(sbrNegMissingRaw).cure_status === 'UNCURED' && sbrNegMissingRaw.sendback.b7_counted.length === 1);
   check('G1-F5-NEG-PKGPS', 'F5 negative: S20 refused by pkgPS (drops Premise 5) does NOT cure E-B7 -> UNCURED',
     rowOf(sbrNegPkgPs).cure_status === 'UNCURED' && sbrNegPkgPs.sendback.b7_counted.length === 1);
   check('G1-F5-NEG-ACX', 'F5 negative: S20 refused by pkgACX does NOT cure E-B7 -> UNCURED',
     rowOf(sbrNegAcx).cure_status === 'UNCURED' && sbrNegAcx.sendback.b7_counted.length === 1);
-  check('G1-F5-NEG-NSG', 'F5 negative: S20 refused by pkgNSG (BOTH NOT STATED) does NOT cure E-B7 -> UNCURED',
-    rowOf(sbrNegNsg).cure_status === 'UNCURED' && sbrNegNsg.sendback.b7_counted.length === 1);
   check('G1-F5-NEG-VERSE', 'F5 negative: S3 wrong-verse change (John 3:16 -> Luke 1:35) UNCURED -> E-B7 UNCURED',
     rowOf(sbrNegWrongVerse).cure_status === 'UNCURED' && sbrNegWrongVerse.sendback.b7_counted.length === 1);
+  check('G1-F5-B1-SELF-AC', 'F5a dropped / B1: E-B7 self-CHANGE TO: ANSWER CHECK: ... -- MISSES passes straight to B7.cure -> CURED (with & without raw)',
+    rowOf(sbrB1SelfAcPos).cure_status === 'CURED' && sbrB1SelfAcPos.sendback.b7_counted.length === 0 &&
+    rowOf(sbrB1SelfAcNoRaw).cure_status === 'CURED');
+  check('G1-F5-B2-NO-CRASH', 'B2: unnumbered E-PREM completes without error',
+    rowOf(sbrB2Unnumbered).cure_status === 'UNCURED' && Array.isArray(sbrB2Unnumbered.sb_rows) && sbrB2Unnumbered.sb_rows.length === 2);
 
   // Gate negative: unapplied G10 CHANGE (NOT HELD) does NOT cure G9 E-B7
   const g1GateUnapplied = hGrAfter.exports.gateCure2024('sol62', fakeRawT0, F0, sbForLate,
@@ -743,7 +753,9 @@ function check(id, desc, cond, detail = '') {
   });
   const jeBefore = getRebuiltSource(BASE_MAIN, 'Judge Enforcer Build');
   const D43866 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/audit_43866/debate_row.json'), 'utf8'));
-  const R43866 = { CR1: D43866.claude_r1, CR2: D43866.claude_r2, CR3: D43866.challenger_r3, CR4: D43866.challenger_r4, DR1: D43866.engine_r1, DR2: D43866.engine_r2, DR3: D43866.engine_r3, DR4: D43866.defender_r4 };
+  const R43866 = { CR1: D43866.claude_r1, CR2: D43866.claude_r2, CR3: D43866.engine_r3, CR4: D43866.defender_r4, DR1: D43866.engine_r1, DR2: D43866.engine_r2, DR3: D43866.challenger_r3, DR4: D43866.challenger_r4 };
+  for (const k of ['CR1', 'CR2', 'CR3', 'CR4']) assert(/^DEFENDER\b/i.test(String(R43866[k] || '').trim()), 'R43866.' + k + ' header mismatch');
+  for (const k of ['DR1', 'DR2', 'DR3', 'DR4']) assert(/^CHALLENGER\b/i.test(String(R43866[k] || '').trim()), 'R43866.' + k + ' header mismatch');
   const J43866 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/audit_43866/judgments.json'), 'utf8'));
   const DR43866 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/audit_43866/drv_removed.json'), 'utf8'));
   const f7Verdicts = [
