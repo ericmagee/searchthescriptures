@@ -1,6 +1,6 @@
 PART 11.0, DRAFT 1: NOTES FOR THE GRADER (ASK 700)
 
-Draft: part_11.0_draft1.md, md5 104e9cd2817ec162d8a89744b2bf9546, 41,166 characters, the stored form whole (it opens with a line break and has none at its end, as version 329 and version 396 do). Build: build_11.0_draft1.py on part_11.0_baseline_v329.md (= engine_manual_parts 11.0 version 329, md5 733a91fa121868c31971f87266c8c534, 37,585). 46 lines changed, 1 line added (the head line before the entries), none dropped. Live is version 396 (d16723dc1ec74fe01f4b63f3b2900834, 23,570).
+Draft: part_11.0_draft1.md, md5 8674056b0d6b426ded436175d426be45, 41,177 characters, the stored form whole (it opens with a line break and has none at its end, as version 329 and version 396 do). Build: build_11.0_draft1.py on part_11.0_baseline_v329.md (= engine_manual_parts 11.0 version 329, md5 733a91fa121868c31971f87266c8c534, 37,585). 46 lines changed, 1 line added (the head line before the entries), none dropped. Live is version 396 (d16723dc1ec74fe01f4b63f3b2900834, 23,570).
 
 N1. Full repair: the text before the compression is the base. Lines 1 to 28 are equal in versions 329 and 396.
 N2. The three lines version 396 changed after the compression are carried in plain words, corrected by the reads: model_prices (15 rows, not 13; the id matching and the $0 bill rule moved here from the EXECUTE line; the glm limit from W1 13438 B1, a code read); ASK 484 (direct call of sol62; the name WRAPPER_V1 is not carried, W4 13439 A1); opus and grok admitted (line 109).

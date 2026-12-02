@@ -43,7 +43,7 @@ add(38,' Since ASK 494 A2 (below) anon holds no EXECUTE on the engine write func
 add(41,' Status: no permission error (42501) is on record in `debate_errors` since; the three log nodes are not checked.')
 # 42, 44, 45 ASK 484 (A1; B8)
 rep(42,'(ASK 484; every OpenRouter body wrapper:','(ASK 484; at the write every OpenRouter body wrapper:')
-add(44,' Today the clause stands in 29 engine nodes (27 HTTP nodes named "... openrouter", Panel Judges Parallel and Early Alternate Build) and in no node of the child or of Direct LLM Call. The seat sol62 is now called at api.openai.com directly (its `model_config` row gives the provider openai, and Resolve Seats routes by that row), so the clause acts only if that row is set back to an OpenRouter provider.')
+add(44,' Today the clause stands in 29 engine nodes (26 HTTP nodes named "... openrouter", QR Answer, Panel Judges Parallel and Early Alternate Build) and in no node of the child or of Direct LLM Call. The seat sol62 is now called at api.openai.com directly (its `model_config` row gives the provider openai, and Resolve Seats routes by that row), so the clause acts only if that row is set back to an OpenRouter provider.')
 add(45,' Status: not checked for an Azure cut; sol62 has been on the panel in runs since.')
 # 48, 50 ASK 485 (A2)
 rep(48,'one helper, RSV, wraps','one inline wrapper, marked by the comment "ASK 485: the seated reserve joins the judge list", wraps')
