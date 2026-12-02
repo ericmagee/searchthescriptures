@@ -1,5 +1,5 @@
 ASK 700, PART 08.0 (The judges' rulebook). NOTES ON DRAFT 5 (after W4 Wall 13102, 13105, 13108, 13111 and W1 Wall 13104, 13107, 13109).
-Sources: baseline version 325 (54,005 characters, 136 text lines); live version 381 (35,277 characters; a compressed text); handoff draft (55,756; the baseline with code marks and six changes). Draft 1 is built from the baseline line by line (script p08/build.py); line numbers below are baseline line numbers.
+Sources: baseline version 325 (54,001 characters, md5 a30e2c42, per W1 Wall 13113; 136 text lines); live version 381 (35,268 characters, md5 1c00c084; a compressed text); handoff draft (55,756; the baseline with code marks and six changes). Draft 1 is built from the baseline line by line (script p08/build.py); line numbers below are baseline line numbers.
 
 KEPT WHOLE FROM THE BASELINE (no change): lines 2, 3, 6 to 9, 12, 14, 19 to 21, 23 to 39, 41, 42, 44 to 46, 48 to 50, 52 to 57, 59 to 61, 63 to 65, 79 to 85, 91, 92, 100 to 105, 112, 123, 135.
 
