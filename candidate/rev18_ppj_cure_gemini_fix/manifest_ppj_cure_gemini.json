@@ -1,0 +1,37 @@
+{
+  "package": "REV18-PPJ-CURE-GEMINI",
+  "ppj": {
+    "wfId": "Y1VIsNB6KBrs1znP",
+    "wfName": "WALL-2024 Panel Judge Call",
+    "versionId": "abbcde20-7bf0-4543-9abb-792bc9efdbd4",
+    "node": "Prepare PPJ Request",
+    "line": 312,
+    "findLine": "    model: q.body.model,",
+    "replaceLine": "    model: q.body.model || q.api_model,",
+    "base_jsCode_sha256": "09946d97cbd00e6dc96899383f83f04e474fc2e7339130f3f0dc224975b80176",
+    "cand_jsCode_sha256": "17aef8f8c3f9358d76e323613e2351ee0b31e95feae2b6a62cc9504055b99afb",
+    "canon_md5": "373ceef017a2fe8d3fa69b243e5e643d",
+    "canon_bytes": 19812,
+    "base_canon_md5": "9b58ec35ba014b3136686d79674e6dde"
+  },
+  "cure": {
+    "wfId": "c7366RPLb8vdMQg6",
+    "wfName": "ODV1 Cure Call",
+    "versionId": "84200a6b-1d02-4dce-b7ab-2ee2868918df",
+    "node": "Prepare Cure Request",
+    "line": 309,
+    "findLine": "    model: raw.body.model,",
+    "replaceLine": "    model: raw.body.model || raw.api_model || raw.model || cureObj.api_model || cureObj.model || itemObj.api_model || itemObj.model,",
+    "base_jsCode_sha256": "1a7864c6823eb786f04d2f795f32c3385914ca11e02c5d351645c1402ab14ee5",
+    "cand_jsCode_sha256": "bb338537c57e268bb3bf33ff10adbb3a52e8e8f89d33f04988aacda3732bb6c4",
+    "canon_md5": "6acc8545027f02374701ba4c009b1074",
+    "canon_bytes": 19522,
+    "base_canon_md5": "356aabf6fa749da1c6e897f0abe752bf"
+  },
+  "files": {
+    "ppj_candidate": "candidate/rev18_ppj_cure_gemini_fix/wf_ppj_candidate.json",
+    "cure_candidate": "candidate/rev18_ppj_cure_gemini_fix/wf_cure_candidate.json",
+    "revert": "candidate/rev18_ppj_cure_gemini_fix/revert_ppj_cure.json",
+    "diffs": "candidate/rev18_ppj_cure_gemini_fix/s1_verbatim_diffs.md"
+  }
+}

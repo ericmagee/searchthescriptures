@@ -2,7 +2,7 @@
 
 - **Base Main:** `live_snapshots/wf_main_rev18_readback.json` (`versionId=e650cdb9-6e0f-4327-88fa-838c21b5dbfc`, `lib_sha16=3305118449b3ae71`)
 - **Base Child:** `live_snapshots/wf_child_rev14_readback.json` (`versionId=d5608c72-db3c-4487-affa-ec6ee9481b86`)
-- **Candidate Main:** `candidate/rev19_obj18e/wf_main_rev19_obj18e_candidate.json` (`lib_sha16=f1a11452cdbea424`, `map_sha16_engine=de8c85b04c398976`)
+- **Candidate Main:** `candidate/rev19_obj18e/wf_main_rev19_obj18e_candidate.json` (`lib_sha16=73544fbefee3a1ce`, `map_sha16_engine=f468e1c407cb60e8`)
 - **Candidate Child:** `candidate/rev19_obj18e/wf_child_rev19_obj18e_candidate.json` (`child_changed=true`)
 
 ## Core Library + Code Node Ops (27)
@@ -16,7 +16,7 @@
 ### `18E-LIB-3247` (`lib LIB[3247]`)
 ```diff
 - messages:[{role:'system',content:SYS+__JAGR},{role:'user',content:RULES+'\n\n'+((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\n\n')  }]
-+ messages:[{role:'system',content:SYS+__JAGR+RULES+'\n\n'+((typeof __REC515!=='undefined'&&__REC515&&__REC515.roundsPrefix)?__REC515.roundsPrefix():'')},{role:'user',content:((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\n\n')  }]
++ messages:[{role:'system',content:SYS+__JAGR+'\n\n'+RULES+'\n\n'+((typeof __REC515!=='undefined'&&__REC515&&__REC515.roundsPrefix)?__REC515.roundsPrefix():'')},{role:'user',content:((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\n\n')  }]
 ```
 
 ### `18E-LIB-3405` (`lib LIB[3405]`)
@@ -371,7 +371,7 @@
 
 ## Changed Nodes (Main: 7 Code + 9 executeWorkflow; Child: 2 Code + 4 executeWorkflow)
 
-- `moMxiV4Irg1uRBZN:Shared Library` (Code `sha256` `b94405e0afe262db` -> `3f36f00b7942c62c`, len `1494759` -> `1495624`)
+- `moMxiV4Irg1uRBZN:Shared Library` (Code `sha256` `b94405e0afe262db` -> `0fa815c41a699d1e`, len `1494759` -> `1495633`)
 - `moMxiV4Irg1uRBZN:Enforcer Batch Split` (Code `sha256` `6a1e662727889005` -> `5e0066a87857ac2a`, len `1104` -> `1137`)
 - `moMxiV4Irg1uRBZN:Enforcer Batch Rest Prep` (Code `sha256` `7d05ed6505842f63` -> `04c0770f8344c2d4`, len `1600` -> `1633`)
 - `moMxiV4Irg1uRBZN:Judge Enforcer Retry Build` (Code `sha256` `6df7f6f59f2c4b0b` -> `88b53dfbb54e7de8`, len `4170` -> `4273`)

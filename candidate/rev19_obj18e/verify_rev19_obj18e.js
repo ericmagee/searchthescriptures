@@ -259,16 +259,16 @@ async function main() {
   const baseChildCallExpr = baseChildWf.nodes.find((n) => n.name === 'R2 Alt Judge Enforcer Call openrouter').parameters.workflowInputs.value.body;
   const candChildCallExpr = candChildWf.nodes.find((n) => n.name === 'R2 Alt Judge Enforcer Call openrouter').parameters.workflowInputs.value.body;
 
-  // Verify pre-expansion AND post-expansion Condition 1 (WALL-13358) parity across ALL Run 44109 batches (Main + Alt + Child)
+  // Verify pre-expansion AND post-expansion Condition 1 + Tweak D ('\n\n' between __JAGR and RULES, 0 altered words) across ALL Run 44109 batches (Main + Alt + Child)
   let t1PanelOk = true;
   for (let i = 0; i < jeCandMain.length; i++) {
     const bPre = jeBaseMain[i].body;
     const cPre = jeCandMain[i].body;
-    if ((bPre.messages[0].content + bPre.messages[1].content) !== (cPre.messages[0].content + cPre.messages[1].content)) t1PanelOk = false;
+    if ((bPre.messages[0].content + '\n\n' + bPre.messages[1].content) !== (cPre.messages[0].content + cPre.messages[1].content)) t1PanelOk = false;
 
     const bPost = evalBodyExpr(baseAltCallExpr, bPre, { 'Judge Enforcer Build': [{ rounds516: baseRounds516 }] });
     const cPost = evalBodyExpr(candAltCallExpr, cPre, { 'Alt Judge Enforcer Build': [], 'Judge Enforcer Build': [{ rounds516: candRounds516 }] });
-    if ((bPost.messages[0].content + bPost.messages[1].content) !== (cPost.messages[0].content + cPost.messages[1].content)) t1PanelOk = false;
+    if ((bPost.messages[0].content + '\n\n' + bPost.messages[1].content) !== (cPost.messages[0].content + cPost.messages[1].content)) t1PanelOk = false;
   }
   const altBaseRounds = altBaseMain[0].rounds516;
   const altCandRounds = altCandMain[0].rounds516;
@@ -279,10 +279,13 @@ async function main() {
   const bChildPost = evalBodyExpr(baseChildCallExpr, r2BaseChild[0].body, { 'R2 Alt Judge Enforcer Build': [{ rounds516: r2BaseRounds }] });
   const cChildPost = evalBodyExpr(candChildCallExpr, r2CandChild[0].body, { 'R2 Alt Judge Enforcer Build': [{ rounds516: r2CandRounds }] });
 
-  check('T1-44109-PANEL', 'Condition 1 byte-for-byte (messages[0]+messages[1]) MD5 parity across ALL real Run 44109 JE batches',
+  check('T1-44109-PANEL', 'Condition 1 + Tweak D exact MD5 parity (base[0]+\"\\n\\n\"+base[1] === cand[0]+cand[1]) across ALL real Run 44109 JE batches',
     t1PanelOk &&
-    (bAltPost.messages[0].content + bAltPost.messages[1].content) === (cAltPost.messages[0].content + cAltPost.messages[1].content) &&
-    (bChildPost.messages[0].content + bChildPost.messages[1].content) === (cChildPost.messages[0].content + cChildPost.messages[1].content),
+    (bAltPost.messages[0].content + '\n\n' + bAltPost.messages[1].content) === (cAltPost.messages[0].content + cAltPost.messages[1].content) &&
+    (bChildPost.messages[0].content + '\n\n' + bChildPost.messages[1].content) === (cChildPost.messages[0].content + cChildPost.messages[1].content) &&
+    cAltPost.messages[0].content.includes('Repeated offenses will result in disqualification.\n\nRULE ONE VERSE') &&
+    !cAltPost.messages[0].content.includes('disqualification.RULE') &&
+    cChildPost.messages[0].content.includes('Repeated offenses will result in disqualification.\n\nRULE ONE VERSE'),
     `alt_md5=${md5(cAltPost.messages[0].content + cAltPost.messages[1].content)}`);
 
   // Test synthetic 3-batch variants (with PS, without PS, single-item without PS) AND missing-rounds error branch
@@ -343,13 +346,13 @@ async function main() {
   const sNoRounds = synthBatchCompare(baseMainInfo.libParts, candMainInfo.libParts, null);
   let synthExact = true;
   for (let i = 0; i < 3; i++) {
-    const jb = s3.baseOut[i].body.messages[0].content + s3.baseOut[i].body.messages[1].content;
+    const jb = s3.baseOut[i].body.messages[0].content + '\n\n' + s3.baseOut[i].body.messages[1].content;
     const jc = s3.candOut[i].body.messages[0].content + s3.candOut[i].body.messages[1].content;
     if (jb !== jc) synthExact = false;
   }
-  const errExact = (sNoRounds.baseOut[0].body.messages[0].content + sNoRounds.baseOut[0].body.messages[1].content) ===
+  const errExact = (sNoRounds.baseOut[0].body.messages[0].content + '\n\n' + sNoRounds.baseOut[0].body.messages[1].content) ===
     (sNoRounds.candOut[0].body.messages[0].content + sNoRounds.candOut[0].body.messages[1].content);
-  check('T1-SYNTH-AND-ERR', 'Condition 1 MD5 parity for PS, no-PS, single-item no-PS batches AND missing-rounds fallback',
+  check('T1-SYNTH-AND-ERR', 'Condition 1 + Tweak D exact MD5 parity for PS, no-PS, single-item no-PS batches AND missing-rounds fallback',
     synthExact && errExact && !s3.candOut[1].body.messages[1].content.startsWith('RULE ') && s3.candOut[2].body.messages[1].content.startsWith('ITEM R2'));
 
   // ============================================================================
@@ -390,9 +393,11 @@ async function main() {
   const CANON_SYS = splitOutJ[0].json.body.messages[0].content;
   const CANON_SYS_SHA = sha16(CANON_SYS);
 
-  check('T2-BATCH-PREFIX', 'Enforcer Batch Split & Rest Prep produce byte-identical messages[0] across all JE calls (pure J + mixed E/J)',
+  check('T2-BATCH-PREFIX', 'Enforcer Batch Split & Rest Prep produce byte-identical messages[0] with Tweak D separator across all JE calls',
     CANON_SYS.length > 170000 &&
     CANON_SYS.includes('THE ROUNDS IN FULL (pkgREC') &&
+    CANON_SYS.includes('Repeated offenses will result in disqualification.\n\nRULE ONE VERSE') &&
+    !CANON_SYS.includes('disqualification.RULE') &&
     restOutJ.every((r) => sha16(r.json.req_body.messages[0].content) === CANON_SYS_SHA) &&
     splitOutMix[0].json.body.messages[0].content === 'E-SYS' &&
     restOutMix.every((r) => sha16(r.json.req_body.messages[0].content) === CANON_SYS_SHA),

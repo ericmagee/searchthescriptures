@@ -16,7 +16,7 @@
       "target": "lib",
       "lib_index": 3247,
       "find": "messages:[{role:'system',content:SYS+__JAGR},{role:'user',content:RULES+'\\n\\n'+((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\\n\\n')  }]",
-      "replace": "messages:[{role:'system',content:SYS+__JAGR+RULES+'\\n\\n'+((typeof __REC515!=='undefined'&&__REC515&&__REC515.roundsPrefix)?__REC515.roundsPrefix():'')},{role:'user',content:((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\\n\\n')  }]"
+      "replace": "messages:[{role:'system',content:SYS+__JAGR+'\\n\\n'+RULES+'\\n\\n'+((typeof __REC515!=='undefined'&&__REC515&&__REC515.roundsPrefix)?__REC515.roundsPrefix():'')},{role:'user',content:((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\\n\\n')  }]"
     },
     {
       "id": "18E-LIB-3405",

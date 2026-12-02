@@ -63,13 +63,13 @@ coreOps.push({
   replace: "return PS;};return {forCall,roundsPrefix:()=>ph()||rounds(),held:()=>ph()?rounds():null};}catch(e){const __m=String(e&&e.message||e).slice(0,200);return {forCall:()=>'',roundsPrefix:()=>'THE ROUNDS IN FULL: (rounds not available: '+__m+')\\n\\n',held:()=>null};}})();"
 });
 
-// 2. LIB[3247]: Condition 1 (WALL-13358) split with ZERO added/removed characters
+// 2. LIB[3247]: Condition 1 (WALL-13358) + tweak D (WALL-13576/13577): split with '\n\n' between __JAGR and RULES, zero altered rule words
 coreOps.push({
   id: '18E-LIB-3247',
   target: 'lib',
   lib_index: 3247,
   find: "messages:[{role:'system',content:SYS+__JAGR},{role:'user',content:RULES+'\\n\\n'+((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\\n\\n')  }]",
-  replace: "messages:[{role:'system',content:SYS+__JAGR+RULES+'\\n\\n'+((typeof __REC515!=='undefined'&&__REC515&&__REC515.roundsPrefix)?__REC515.roundsPrefix():'')},{role:'user',content:((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\\n\\n')  }]"
+  replace: "messages:[{role:'system',content:SYS+__JAGR+'\\n\\n'+RULES+'\\n\\n'+((typeof __REC515!=='undefined'&&__REC515&&__REC515.roundsPrefix)?__REC515.roundsPrefix():'')},{role:'user',content:((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\\n\\n')  }]"
 });
 
 // 3. LIB[3405]: Judge Enforcer Record prompt_sent telemetry from messages[0] + messages[1]
