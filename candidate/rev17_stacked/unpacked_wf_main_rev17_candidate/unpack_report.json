@@ -3,7 +3,7 @@
  "name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
  "versionId": "1bf4ef91-7efc-4bb8-b34e-8356d66eb7d6",
  "file": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev17_stacked\\wf_main_rev17_candidate.json",
- "file_sha256": "f9b5433e31a9e2b08a4f78396668ae3733a77c28e48f631b1a64388da4bb0904",
+ "file_sha256": "2ea46db13565696a221e948dc3ef7c94583d528241481e408d6430f462ef0c64",
  "checks": {
   "V1_roundtrip_bytes_identical": true,
   "V1b_idx_matches_exact_offsets": true,
@@ -22,32 +22,32 @@
   "midx_bytes": 2274,
   "lidx_bytes": 47446
  },
- "lib_jsCode_sha256": "f1283944560700efbb33a3440c0bca794bf928ead39cd01e9989183ca7e7015d",
+ "lib_jsCode_sha256": "1e8793f34bed0d13b18f1dd5a5958f0486605fd9ba40a48456243ec40a8977d5",
  "lib_lines": 3953,
- "header_sha": "cb5e3aed70b55d0d",
+ "header_sha": "bd27e4fc266c7805",
  "header_lines": 3953,
- "lib_sha16": "cb5e3aed70b55d0d",
- "map_sha16_engine": "fe57c78fc92df975",
- "map_sha16_all": "ec9fe4fc8ce4310f",
+ "lib_sha16": "bd27e4fc266c7805",
+ "map_sha16_engine": "8fe1f3cbbe06cf28",
+ "map_sha16_all": "2f37fac2bfe7af97",
  "map_entries": {
   "Alt Gate Build": {
-   "n": 310925,
-   "sha256": "ec759b96b9e01e5c05d78f3643ff2b733850b7f471c40db0b9dd44f04a724077",
+   "n": 312393,
+   "sha256": "ad372daa15e925bc78996ced1f8c9a14b907e446337b1069644a94866194f62d",
    "compiles": true
   },
   "Alt Gate Record": {
-   "n": 422604,
-   "sha256": "a5b15c20bbc811b6af5fde784c7f21d9280a038836ea39680479b0e4ae08be26",
+   "n": 424073,
+   "sha256": "fd7ce842f9b28771174caf705c868f79b13408c4b549d2dd0e5b1e5300902625",
    "compiles": true
   },
   "Alt Judge Enforcer Build": {
-   "n": 149006,
-   "sha256": "26b38e063bbda4ff0bde2f29648e8acd466ef86fc88f31204605bcb55eef7aa2",
+   "n": 148642,
+   "sha256": "91c149cd0bd55b3551ec894fab127eeae7e2e52d8018a60b0fbf89ecc78185c6",
    "compiles": true
   },
   "Alt Judge Enforcer Record": {
-   "n": 74632,
-   "sha256": "e2fb368ca79eada6b7ebadef0ee0076cd27ff12410cd76213154578afa685111",
+   "n": 74517,
+   "sha256": "6d2f343b53b2f639ebe8bed33670937edf9a101360dcb033695665948ce5c699",
    "compiles": true
   },
   "Alt Send Back Build": {
@@ -76,13 +76,13 @@
    "compiles": true
   },
   "Alternate Merge 1": {
-   "n": 227939,
-   "sha256": "218c9e50c16427fff735a6ba9e823fb6b61508907b402b4753f543394222e5d5",
+   "n": 228214,
+   "sha256": "dc4faab9f56e84ec1783d3ad645b0164a775d204297f1f0724e9b4f5078f1799",
    "compiles": true
   },
   "Alternate Merge Seat": {
-   "n": 454936,
-   "sha256": "726a43d8f0fb0fe1bda83861ece0f1553dd8fc8c8917aeeea58b0cdaeb588bd8",
+   "n": 455211,
+   "sha256": "786c2916b63bcae6d2eb1327fedf27d6412ac37fe881c6c0315b50071cf85cd0",
    "compiles": true
   },
   "Alternate Payloads": {
@@ -111,23 +111,23 @@
    "compiles": true
   },
   "Gate Build": {
-   "n": 312758,
-   "sha256": "0ac82c37aa2d1b371817b8a644f1e8fd1736085af044ea435abd50505b30ffe5",
+   "n": 314226,
+   "sha256": "05c91a4a176ef0012fdaa552de25c9b39375a4d877ad827063bfa2c54dd9e8ac",
    "compiles": true
   },
   "Gate Record": {
-   "n": 424415,
-   "sha256": "7cd7df3756cd152b8c11cda9e347a35272b4def96aeaaf65b009b1ec124e70d0",
+   "n": 425884,
+   "sha256": "8162f17661150d54b39433b2a6b3edd74dd0086d508df52c888584ca23c1181d",
    "compiles": true
   },
   "Judge Enforcer Build": {
-   "n": 135921,
-   "sha256": "7d748eb8d58eb85c056e4932343732a051731d5c1c30b467581b7dabbb8d744c",
+   "n": 135557,
+   "sha256": "5f206e95e69d4a81381bd965affb9390af91b83db6ba5665cb409e814e272c41",
    "compiles": true
   },
   "Judge Enforcer Record": {
-   "n": 74414,
-   "sha256": "a8c80dcf67fc0584f75da85e22c56ea0818f2a96182508484fcc8369de7634c9",
+   "n": 74299,
+   "sha256": "9f9f53cf456ee4f0d55fe24fe75cd7fe0e26106773f1ac16aba5e78a6a032a5b",
    "compiles": true
   },
   "Panel Cure Build 1": {
@@ -171,23 +171,23 @@
    "compiles": true
   },
   "R2 Alt Gate Build": {
-   "n": 310946,
-   "sha256": "cbc639b751336d689aa054a672b08041d5cef562f0e9c02511d51e7d91439e98",
+   "n": 312414,
+   "sha256": "a07674d4cc75ce905273a81ee3e2fb283d314b0c76b407e2440d84480824ef4c",
    "compiles": true
   },
   "R2 Alt Gate Record": {
-   "n": 422640,
-   "sha256": "db4ccad48022b1e03883247c0de2f131d2ae94b55e7152350d75037b461b8ae4",
+   "n": 424109,
+   "sha256": "51876ad09a0a8462e2f033a9df10c6699a27a77eddd50f4f2f477f897996115b",
    "compiles": true
   },
   "R2 Alt Judge Enforcer Build": {
-   "n": 149051,
-   "sha256": "c2f8c30b98a395865c26867a0df978252efc046e136b825fa04739970f1ba5f5",
+   "n": 148687,
+   "sha256": "9e11bf935529811896c35a1daed81045ca0b2aa69a6ac39397925d4fb90c4ea1",
    "compiles": true
   },
   "R2 Alt Judge Enforcer Record": {
-   "n": 74671,
-   "sha256": "a120311158a46d9b13d18ecdfee64bf5ed4e552e99e033f2a3620bdb98968117",
+   "n": 74556,
+   "sha256": "08927ae377d87d60a8eb3e9e03ea1f7d2902e7ef3cfcdca799b6d6df0056cf5b",
    "compiles": true
   },
   "R2 Alt Send Back Build": {
@@ -216,13 +216,13 @@
    "compiles": true
   },
   "R2 Alternate Merge": {
-   "n": 227999,
-   "sha256": "afb6d0307ce96c81758469672ae22c347943f0e8a51b86c42c9c4a248bef5db9",
+   "n": 228274,
+   "sha256": "960fdfc9c47e30779226ffc8b07f0800be599fa1451ca67960990822a98c6e29",
    "compiles": true
   },
   "R2 Alternate Merge Seat": {
-   "n": 454960,
-   "sha256": "030ea93fd88091e36ed8082c5feeeacf60f94b1e54724ef296ffc326bbaa7de6",
+   "n": 455235,
+   "sha256": "5a2b53da714422cd3416e1b245e6fcfe423058ff9cc837bdc0b35c1b711d4ec4",
    "compiles": true
   },
   "R2 Alternate Payloads": {
@@ -241,18 +241,18 @@
    "compiles": true
   },
   "Late Gate Build": {
-   "n": 400601,
-   "sha256": "40fa8ed8890282639ebe00270719f929602aac4feafbb0aebe3470eedf1d04dc",
+   "n": 402242,
+   "sha256": "557a58da3d513269d2ea45981e73831c88206cb888259fb575d691e32b45de3e",
    "compiles": true
   },
   "Alt Late Gate Build": {
-   "n": 398760,
-   "sha256": "fb88480cf8c6d45cb21f607ea608ace2c9d571ec4c2900d43dd80ceacc459992",
+   "n": 400401,
+   "sha256": "9ccf1ca9aff81b8a3cfb2701f17268b44ba379ba6b72956cbae79ab0b0d3bf28",
    "compiles": true
   },
   "R2 Alt Late Gate Build": {
-   "n": 398775,
-   "sha256": "612c09b250f9c5cf84a8cedcceaeb0c5b6bb0533bfc53fe1670e0a62e2d11930",
+   "n": 400416,
+   "sha256": "c22cde3f97257659f137ab9a0ec837b524d55debcde3ef16b79cf6bf6ec5c16a",
    "compiles": true
   },
   "Alternate Merge ERT": {
@@ -411,33 +411,33 @@
    "compiles": true
   },
   "Reread Build": {
-   "n": 6200,
-   "sha256": "b7aeffc6a649c4b0a67a63bc2b7f27bdd5147df7c39d1a5afa77e88b8792946b",
+   "n": 5693,
+   "sha256": "f22206f2094bfa876073ec5a32bbbb0d3700f2fc937f4eca3fd0d4dd218447ff",
    "compiles": true
   },
   "Alt Reread Build": {
-   "n": 6208,
-   "sha256": "d642beca332120e52f6bc6794254eb1f7b5dbd0ca5429dc92b969ebbdc0ee9c8",
+   "n": 5701,
+   "sha256": "6210b7d68eabfdceee81476fefb2c2cb2631092443de2fa305ddea435e7f69a0",
    "compiles": true
   },
   "R2 Alt Reread Build": {
-   "n": 6214,
-   "sha256": "ec84681d292b6be0e9b2e2f18aa629b86d22f02d945a12f0a93a3f982bdfefcf",
+   "n": 5707,
+   "sha256": "3d91b0d3b89badc3ad1ceffa2f141a913fc0e3d93c30ecda1bee49c8ecc2c052",
    "compiles": true
   },
   "Reread Record": {
-   "n": 6707,
-   "sha256": "ee1456b78c8cb0623eb1d61326e3fb0c73ea7cc9d98fce49c27529fe5de75966",
+   "n": 6552,
+   "sha256": "18fab9453cf216b8471835143fb9024b85ebe3aa1842b484c5a88cb1595cd5ab",
    "compiles": true
   },
   "Alt Reread Record": {
-   "n": 6723,
-   "sha256": "097dae73f3f838b5eace98e70ea46059768d03b35d50c709fcefdfeca8fa9d39",
+   "n": 6568,
+   "sha256": "7e6e7448f4f2f209f20ed285be904c35beaf287c22b75bbec2485bca6cc1f349",
    "compiles": true
   },
   "R2 Alt Reread Record": {
-   "n": 6729,
-   "sha256": "af6db42897c52a594379005f125a4b469d7a49504504cc990f60d336a9cc1392",
+   "n": 6574,
+   "sha256": "8867f6c8716603ad79377ea1f24d36a1ccd615a65435989c08c54eeea41507e2",
    "compiles": true
   }
  },
@@ -1108,18 +1108,18 @@
    "compiles": true
   },
   "Judge Enforcer Retry Build": {
-   "sha256": "c61884b6345603b8aaa3906eefcd01d908994d8a27ae797b96121ad0d3e6b6db",
-   "len": 4504,
+   "sha256": "6df7f6f59f2c4b0b63676a6edc9ea6bb2f9e8b74e614254d7966d43c35fccda4",
+   "len": 4170,
    "compiles": true
   },
   "Alt Judge Enforcer Retry Build": {
-   "sha256": "76e8a637ff08a76dfef623e5018fbe389a845e3862d2c1f62333b0057cb12756",
-   "len": 4509,
+   "sha256": "26ea011cda392c52c86763fcc7829aeb7f5712750957c24bb730c34df63876a3",
+   "len": 4175,
    "compiles": true
   },
   "Shared Library": {
-   "sha256": "f1283944560700efbb33a3440c0bca794bf928ead39cd01e9989183ca7e7015d",
-   "len": 1484850,
+   "sha256": "1e8793f34bed0d13b18f1dd5a5958f0486605fd9ba40a48456243ec40a8977d5",
+   "len": 1485552,
    "compiles": "n/a (data node)"
   },
   "Panel Judges Prep": {
@@ -1263,13 +1263,13 @@
    "compiles": true
   },
   "Judge Enforcer Resend Build": {
-   "sha256": "076ab794e3f27783616b00d4355111811ae8ca3e8f20693cb18e90de668d3e6e",
-   "len": 6510,
+   "sha256": "59170e7ba4dcf75a815e7fe1cccf1fca8796ccbc4bfd521e9fb0b02f79756353",
+   "len": 6140,
    "compiles": true
   },
   "Alt Judge Enforcer Resend Build": {
-   "sha256": "9ba2b24511bb2dbd68be042d6d5fa23f9eb860fc58ba34999c74aa7e9e09d322",
-   "len": 6550,
+   "sha256": "d5e3c626328d378783e9dd5a442811423b5d9e775e666d7a5f1067419cc459c7",
+   "len": 6180,
    "compiles": true
   },
   "Close Group Batch Build": {
@@ -1438,13 +1438,13 @@
    "compiles": true
   },
   "Enforcer Batch Split": {
-   "sha256": "90b8a8f148830ff97090159e2a11f6d021379ebfde00c692ad5f64326b420dd4",
-   "len": 1231,
+   "sha256": "6a1e66272788900596e20c1c8acf42a07f865a2b864e85f85035542d4776239b",
+   "len": 1104,
    "compiles": true
   },
   "Enforcer Batch Rest Prep": {
-   "sha256": "5840ca9f42e278c5b1f1e2a87914e4381ac2da02d248a1f5c0ea882b93a1c3e2",
-   "len": 1727,
+   "sha256": "7d05ed6505842f63d894523fa460313d2eeb63e4c724d625cacb75c8fd304556",
+   "len": 1600,
    "compiles": true
   },
   "Close Batch Split": {

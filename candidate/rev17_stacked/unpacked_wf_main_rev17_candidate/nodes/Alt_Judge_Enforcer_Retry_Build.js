@@ -8,10 +8,10 @@ const why=(r,b)=>{if(!r)return 'no reply';if(r.error)return 'error: '+String(r.e
 const __eplOK=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const g=x=>x.rule==='E-PREM'?((()=>{const r=__ri12(x.flagged_line,'CONCEDED');return r?r.f.n===0:/CONCEDED LINKS\s*:\s*0\b/i.test(String(x.flagged_line||''));})()?'SPARED':null)  :(String(x.grade||'')+'|'+String(x.flagged_line||''));const a=ids.map(g);return a[0]!==null&&a.every(y=>y===a[0]);};
 const out=[];
 B.forEach((b,i)=>{if(!b||b.je_skip||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages))return;const w=why(R[i],b);if(!w)return;
- const m4=b.body.messages.length>=4;const msg=String((m4?b.body.messages[3]:b.body.messages[1])&&((m4?b.body.messages[3]:b.body.messages[1]).content)||'');const parts=m4?(/^ITEM [A-Z]\d+ \(/.test(msg)?[''].concat(msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/)):msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/)):msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\d+) \(/)||[])[1]}));
+ const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\d+) \(/)||[])[1]}));
  if(its.length<2)return;
  const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;
  const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}
- [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const tail=(head?head+'\n\n':'')+g.map(x=>x.t).join('\n\n');const body={...b.body,messages:m4?[b.body.messages[0],b.body.messages[1],b.body.messages[2],{...b.body.messages[3],content:tail}]:[b.body.messages[0],{...b.body.messages[1],content:tail}]};
+ [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const body={...b.body,messages:[b.body.messages[0],{...b.body.messages[1],content:head+'\n\n'+g.map(x=>x.t).join('\n\n')}]};
   out.push({json:{esr_retry:true,esr_of:i,esr_half:h+1,esr_why:w,ids:g.flatMap(x=>own(x.p)),body,model:b.model,run_token:b.run_token}});});});
 return out.length?out:[{json:{esr_retry:false}}];

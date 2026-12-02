@@ -1,11 +1,10 @@
-# REV17-STACKED-CORE -- Verbatim S1 Diffs & Build Proof
+# REV17-STACKED-CORE v2 (Main-Only) -- Verbatim S1 Diffs & Build Proof
 
 - **Main Base -> Candidate:** `1bf4ef91-7efc-4bb8-b34e-8356d66eb7d6` -> `candidate/rev17_stacked/wf_main_rev17_candidate.json`
-  - `canon_md5`: C:\Users\ericm\My Drive\Claude.ai\Debate_Engine\live_snapshots\wf_main_rev16_readback.json: canon_md5=c0d6bf8a38ae9485ef266b1498cf221f canon_bytes=3357923 | C:\Users\ericm\My Drive\Claude.ai\Debate_Engine\candidate\rev17_stacked\wf_main_rev17_candidate.json: canon_md5=e4134c10eafa796ad16234c426dadcf1 canon_bytes=3374155
-  - `lib_sha16`: `e0a246fcc73fe39a` -> `cb5e3aed70b55d0d` (`3953` lines)
-- **Child Base -> Candidate:** `d5608c72-db3c-4487-affa-ec6ee9481b86` -> `candidate/rev17_stacked/wf_child_rev17_candidate.json`
-  - `canon_md5`: C:\Users\ericm\My Drive\Claude.ai\Debate_Engine\live_snapshots\wf_child_rev14_readback.json: canon_md5=c786be4d4626d41766bcd0dab0ecf9ad canon_bytes=81731 | C:\Users\ericm\My Drive\Claude.ai\Debate_Engine\candidate\rev17_stacked\wf_child_rev17_candidate.json: canon_md5=bc6326aaeb60d6ecd5b65e6cf0a7c631 canon_bytes=82449
-- **Exclusions Verified:** `4b` (`LIB[1284]`)=untouched, `OBJ-7`=held separate, `OBJ-9` (`D1..D4 Extract`)=untouched, `Build Save Body` L290=untouched
+  - `canon_md5`: C:\Users\ericm\My Drive\Claude.ai\Debate_Engine\live_snapshots\wf_main_rev16_readback.json: canon_md5=c0d6bf8a38ae9485ef266b1498cf221f canon_bytes=3357923 | C:\Users\ericm\My Drive\Claude.ai\Debate_Engine\candidate\rev17_stacked\wf_main_rev17_candidate.json: canon_md5=b18bb4a6fce85e72b271c5572bbb0546 canon_bytes=3373230
+  - `lib_sha16`: `e0a246fcc73fe39a` -> `bd27e4fc266c7805` (`3953` lines)
+- **Child Workflow (MqQHRl7mQQ0z8QdT):** UNTOUCHED (`d5608c72-db3c-4487-affa-ec6ee9481b86`; C:\Users\ericm\My Drive\Claude.ai\Debate_Engine\live_snapshots\wf_child_rev14_readback.json: canon_md5=c786be4d4626d41766bcd0dab0ecf9ad canon_bytes=81731; 63 code nodes & 16 stubs parity-verified against Main candidate LIB)
+- **Exclusions Verified:** `OBJ-11` (Main & Child)=untouched (held per WALL-13127), `4b` (`LIB[1284]`)=untouched, `OBJ-7`=held separate, `OBJ-9` (`D1..D4 Extract`)=untouched, `Build Save Body` L290=untouched
 
 ## 1. Run 43866 `4c` Disjoint Per-Provider `call_costs` Proof (#548 / #550)
 
@@ -17,7 +16,7 @@
 | other | 14 | 889215 | 689762 | 0 | 256061 | 0 | 2.973057 |
 | **TOTAL** | **64** | **4426968** | **1981992** | **0** | **661221** | **0** | **6.930485** |
 
-## 2. Verbatim Shared Library Line Diffs (`55` Lines)
+## 2. Verbatim Shared Library Line Diffs (`51` Lines)
 
 ### LIB[312] (Track1_Rev17_Bugs; sha16 `8ee68ef3c55440f1` -> `87df55c276b79919`; users: Alt Gate Build, Alt Gate Record, Alt Judge Enforcer Build, Alt Judge Enforcer Record, Alt Send Back Build, Alt Send Back Record, Alternate Build, Alternate Cure Build, Alternate Cure Normalize, Alternate Merge 1, Alternate Merge Seat, Alternate Payloads, Cure Build, Cure Check, Cure Normalize, Extract Independent Verdict, Gate Build, Gate Record, Judge Enforcer Build, Judge Enforcer Record, Panel Cure Build 1, Panel Cure Build 2, Panel Cure Build 3, Panel Cure Check, Panel Cure Normalize 1, Panel Cure Normalize 2, Panel Cure Normalize 3, Panel Payloads, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alt Judge Enforcer Build, R2 Alt Judge Enforcer Record, R2 Alt Send Back Build, R2 Alt Send Back Record, R2 Alternate Build, R2 Alternate Cure Build, R2 Alternate Cure Normalize, R2 Alternate Merge, R2 Alternate Merge Seat, R2 Alternate Payloads, Send Back Build, Send Back Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build, Alternate Merge ERT, Alternate Merge CPD, __RL)
 **OLD:**
@@ -169,7 +168,7 @@ function kkjvCure(x,reply){if(!x||x.rule!=='K-KJV')return null;const R=String(cu
     const named=__psBatch(nl,Q.side);if(__psg){const __pq=__psItemN(__psg);if(__pq&&__pq.side===Q.side)named.add(__pq.n);}else{const __xq=__psItemN(x);if(__xq&&__xq.side===Q.side)named.add(__xq.n);}for(const __u of ch){if(!__u||!__u.to||!(find(__u.line)||[...map.values()].some(v=>v&&v.sid===__u.sid)))continue;const __ut=nrm(__u.to),__ul=nrm(__u.line);if(__u.rule!=='E-ANS'&&!(__u.rule==='E-GATE'&&/^ANSWER CHECK\s*:[\s\S]*--\s*(?:MISSES|FAILS)\b/i.test(__ul)))continue;const __um=__ut.match(/^ANSWER CHECK\s*:\s*(.+?)\s*--\s*\[([^\]]*)\][\s\S]*--\s*(MEETS)\b/i);if(!__um)continue;const __sd=(__um[2].trim().toUpperCase().charAt(0)==='C')?'DEFENDER':'CHALLENGER';if(__sd!==Q.side)continue;const __rf=__um[1].replace(/\s+/g,' ').trim(),__rx=new RegExp('\\b'+__rf.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'\\s+')+'(?![0-9]|:\\d)','i');for(const __sg of String(cu||'').split(/(?=\bPremises?\s+\d)/i)){const __pm=__sg.match(/^Premises?\s+(\d+)\b([\s\S]*)/i);if(!__pm)continue;const __k=+__pm[1];if(Q.g[__k]==='COUNTED'&&P.g[__k]==='SPARED'&&__rx.test(__pm[2]))named.add(__k);}try{if(RD&&typeof pwList==='function'){const __K=ciKeys(__rf),__pw=pwList(RD,Q.side)||[];for(const __p of __pw)if(Q.g[__p.n]==='COUNTED'&&P.g[__p.n]==='SPARED'&&[...__K].some(z=>__p.keys&&__p.keys.has(z)))named.add(__p.n);}}catch(e){}}const known=k=>(k in Q.g)?Q.g[k]:(Q.n===0?'SPARED':null);
 ```
 
-### LIB[1478] (Rulings_2_3; sha16 `a551e70f88bdf75e` -> `c3416e8c6d26078e`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[1478] (Rulings_2_3_F1_F4_KEEP; sha16 `a551e70f88bdf75e` -> `c3416e8c6d26078e`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
  if(!map.size&&!items.length&&!resTo)return null;
@@ -179,17 +178,17 @@ function kkjvCure(x,reply){if(!x||x.rule!=='K-KJV')return null;const R=String(cu
  const __sbEmpty0=!map.size&&!items.length&&!resTo;if(__sbEmpty0&&!/RESULT\s*:/i.test(text))return null;
 ```
 
-### LIB[1493] (Rulings_2_3; sha16 `9a865f1231c55902` -> `cd7759800f4f126b`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[1493] (Rulings_2_3_F1_F4_KEEP; sha16 `9a865f1231c55902` -> `fee3db2391680b90`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
  let __rsOK=false,__rsShift=false;  if(resTo&&res){const rw=(ri5Res2024(resTo.to,null)||U(resTo.to).match(/^RESULT\s*:\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)/)||[])[1]||null; /* pkgRI5B */if(rw!==res){const __isG=(resTo.rule==='E-GATE'||/^G\d+$/i.test(String(resTo.sid||'')))&&rw&&ch.some(z=>z.sid!==resTo.sid&&(z.rule==='E-GATE'||/^G\d+$/i.test(String(z.sid||''))));const __ng=(its||[]).filter(z=>z&&z.rule!=='E-GATE'&&!/^G\d+$/i.test(String(z.sid||'')));const __preG=(__isG&&__ng.length)?sbApply2024(seat,raw,F,__ng,RD):null;const __preW=__isG?((__preG&&__preG.result)||rd386({verdict:word,cst:F.challenge_standing,dst:F.defense_standing,cd:cnt.DEFENDER,cc:cnt.CHALLENGER,col:ap399(rcLines(text).col.concat(P.ls||[]),__R399).concat(Array.from({length:__cecX.CHALLENGER||0},()=>({link:'CLOSE-CONTRADICTION (no collision line names it)',grade:'CHALLENGER LINK BROKEN'}))),retracted:__R399,key:P.key?P.key.raw:null}).word):null;if(__preW&&__preW!==res&&rw===__preW){__rsShift=true;}else items.push({sid:resTo.sid,kind:'RESULT DIFFERS',why:'the judge wrote '+(rw?'RESULT: '+rw:'a RESULT line the engine cannot read')+'; the result derived from its corrected lines is '+res,to:resTo.to});}else __rsOK=true;}
 ```
 **NEW:**
 ```js
- let __rsOK=false;if(res){if(resTo){const rw=(ri5Res2024(resTo.to,null)||U(resTo.to).match(/^RESULT\s*:\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)/)||[])[1]||null; /* pkgRI5B */if(rw!==res){items.push({sid:resTo.sid,kind:'RESULT DIFFERS',why:'the judge wrote '+(rw?'RESULT: '+rw:'a RESULT line the engine cannot read')+'; the result derived from its corrected lines is '+res+(__d386.why?' ('+__d386.why+')':(__d386.tie?' (TIE KB-0030)':'')),to:resTo.to,lines:[resTo.to]});}else __rsOK=true;}else if(P.result){const __rw0=(ri5Res2024(P.result.raw,null)||U(P.result.raw).match(/^RESULT\s*:\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)/)||[])[1]||res0||null;if(__rw0!==res){items.push({sid:'RESULT',kind:'RESULT DIFFERS',why:'the judge wrote '+(__rw0?'RESULT: '+__rw0:'a RESULT line the engine cannot read')+'; the result derived from its corrected lines is '+res+(__d386.why?' ('+__d386.why+')':(__d386.tie?' (TIE KB-0030)':'')),to:P.result.raw,lines:[P.result.raw]});}}}if(__sbEmpty0&&!items.length)return null;if(__sbEmpty0){map.clear();__dropIdx.clear();}
+ let __rsOK=false;if(res){if(resTo){const rw=(ri5Res2024(resTo.to,null)||U(resTo.to).match(/^RESULT\s*:\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)/)||[])[1]||null; /* pkgRI5B */if(!rw){trig.push('ENGINE RECORD: RESULT change could not be read');}else if(rw!==res){items.push({sid:resTo.sid,kind:'RESULT DIFFERS',why:'the judge wrote RESULT: '+rw+'; the result derived from its corrected lines is '+res+(__d386.why?' ('+__d386.why+')':(__d386.tie?' (TIE KB-0030)':'')),to:resTo.to,lines:[resTo.to]});}else __rsOK=true;}else if(P.result){const __rw0=(ri5Res2024(P.result.raw,null)||U(P.result.raw).match(/^RESULT\s*:\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)/)||[])[1]||null;if(!__rw0){trig.push('ENGINE RECORD: RESULT line could not be read');}else if(__rw0!==res){items.push({sid:'RESULT',kind:'RESULT DIFFERS',why:'the judge wrote RESULT: '+__rw0+'; the result derived from its corrected lines is '+res+(__d386.why?' ('+__d386.why+')':(__d386.tie?' (TIE KB-0030)':'')),to:P.result.raw,lines:[P.result.raw]});}}}const __unrRes=trig.some(z=>/^ENGINE RECORD: RESULT /.test(z));if(__sbEmpty0&&!items.length&&!__unrRes)return null;if(__sbEmpty0){map.clear();__dropIdx.clear();}
 ```
 
-### LIB[1494] (Rulings_2_3; sha16 `117b5125e9fbe0f0` -> `32c35e25235aa5e9`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[1494] (Rulings_2_3_F1_F4_KEEP; sha16 `117b5125e9fbe0f0` -> `32c35e25235aa5e9`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
  const sids=[...new Set([...map.values()].flatMap(z=>[z.sid].concat(z.forced||[])).concat((__rsOK||__rsShift)?[resTo.sid]:[]))];const why='derived after the send-back from the judge\'s own changed lines ('+(sids.length?sids.join(', '):'none applied')+(trig.length?'; '+trig.join('; '):'')+')';
@@ -199,7 +198,7 @@ function kkjvCure(x,reply){if(!x||x.rule!=='K-KJV')return null;const R=String(cu
  const sids=[...new Set([...map.values()].flatMap(z=>[z.sid].concat(z.forced||[])).concat(__rsOK?[resTo.sid]:[]))];const why='derived after the send-back from the judge\'s own changed lines ('+(sids.length?sids.join(', '):'none applied')+(trig.length?'; '+trig.join('; '):'')+')';
 ```
 
-### LIB[1496] (Rulings_2_3; sha16 `bf5325ad809b2a32` -> `b7177d1cf7cdee61`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[1496] (Rulings_2_3_F1_F4_KEEP; sha16 `bf5325ad809b2a32` -> `b7177d1cf7cdee61`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
  if(P.result&&res&&(res!==res0||__rsOK||__rsShift))rp.push([P.result.raw,__rsOK?resTo.to:'RESULT: '+res+' -- '+why+': '+tag+'.'+(()=>{const dec0=col.filter(z=>/LINK BROKEN$/.test(String(z.grade||'')));const dec=dec0.length?dec0:col.filter(z=>z.grade);const lab=[...new Set(dec.map(z=>String(z.link).replace(/\s+vs\.?\s+/i,' vs ')))];const l1=dec.map(z=>(z=>{const m=String(z||'').match(/\[L1\][^|\n]{0,80}?["\u201c][^"\u201d]{6,300}["\u201d]/);return m?m[0]:'';})(z.raw)).find(Boolean)||'';return lab.length?' GROUND: '+lab.join(', ')+(l1?' | '+l1:'')+' (the labels and [L1] of the lines it is derived from; pkgLAY)':'';})()]);
@@ -209,7 +208,17 @@ function kkjvCure(x,reply){if(!x||x.rule!=='K-KJV')return null;const R=String(cu
  if(P.result&&res&&__rsOK)rp.push([P.result.raw,resTo.to]);
 ```
 
-### LIB[1501] (Rulings_2_3; sha16 `5bfc5b1613176f69` -> `f63038b477d4acc7`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[1500] (Rulings_2_3_F1_F4_KEEP; sha16 `b53d30b3f0919ce9` -> `4978274bd0f7492b`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+**OLD:**
+```js
+  +items.map(z=>'\n[AUDIT v37: SEND-BACK ITEM -- SEAT: '+seat+'; '+z.sid+'; '+z.kind+': '+cureSafe(z.why)+'; LINE: '+cureSafe(String(z.to||'').slice(0,300))+'; not counted on this row: the item goes to the E-GATE (pkgVP1), where this seat is asked about it, and an item left uncured there is counted in drv_uncured, which can remove the seat. REVIEW THIS ROW.]').join('');
+```
+**NEW:**
+```js
+  +items.map(z=>'\n[AUDIT v37: SEND-BACK ITEM -- SEAT: '+seat+'; '+z.sid+'; '+z.kind+': '+cureSafe(z.why)+'; LINE: '+cureSafe(String(z.to||'').slice(0,300))+'; not counted on this row: the item goes to the E-GATE (pkgVP1), where this seat is asked about it, and an item left uncured there is counted in drv_uncured, which can remove the seat. REVIEW THIS ROW.]').join('')+(__unrRes?'\n[AUDIT v37: ENGINE RECORD ONLY -- SEAT: '+seat+'; '+trig.filter(z=>/^ENGINE RECORD:/.test(z)).join('; ')+'; not sent back, not counted.]':'');
+```
+
+### LIB[1501] (Rulings_2_3_F1_F4_KEEP; sha16 `5bfc5b1613176f69` -> `f63038b477d4acc7`; users: Alt Gate Build, Alt Gate Record, Alternate Merge 1, Alternate Merge Seat, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, R2 Alternate Merge, R2 Alternate Merge Seat, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
  return {text:T,fields,result:res,result0:res0,tag,trig,rp,audit,retracted:sids.length?['none; send-back changes '+sids.join(', ')+' applied']:['none'],cpAdd:null,cpDrop:null /* ASK 638 */,items,applied:sids,replace:[...map.values()].filter(z=>z&&Array.isArray(z.over)&&z.over.length).map(z=>({sid:z.sid,over:z.over.slice()}))};}
@@ -229,7 +238,7 @@ const GATE_LINE=/GATE\s*:?\s*(?:ITEM\s*)?#?\s*(G\s*\d+)\s*:?\s*\|\|\s*(KEEP|CHAN
 const GATE_LINE=/GATE\s*:?\s*(?:ITEM\s*)?#?\s*(G\s*\d+)\s*:?\s*\|\|\s*(KEEP\s*:?|(?:CHANGE(?:\s+TO)?\s*:?|RETRACTED\s*:)([\s\S]*?))\s*(?:\|\|\s*(.*))?$/i;
 ```
 
-### LIB[1641] (Rulings_2_3; sha16 `aa5121e98f896b04` -> `461a1b2e7f56ab02`; users: Alternate Merge Seat, R2 Alternate Merge Seat)
+### LIB[1641] (Rulings_2_3_F1_F4_KEEP; sha16 `aa5121e98f896b04` -> `461a1b2e7f56ab02`; users: Alternate Merge Seat, R2 Alternate Merge Seat)
 **OLD:**
 ```js
  const __gRows=(()=>{try{return $('Gate Record').isExecuted?($('Gate Record').first().json.gate_rows||[]):[];}catch(e){return [];}})();a.items.forEach(z=>{const __gHit=__gRows.find(r=>r&&r.seat===a.seat&&String(r.item||'').includes('(E-APPLY '+z.sid+')'));const __gDone=__gHit&&(__gHit.cure_status==='CURED'||/RECORD-ONLY/.test(String(__gHit.cure_reason||'')));if(__gDone){enforcer_log.push({run_token:S.run_token,seat:a.seat,seat_role:'panel',judge_model:null,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'RECORD-ONLY',cure_reason:'resolved at E-GATE ('+__gHit.item+', '+__gHit.cure_status+'): '+z.why,at:__T});return;}enforcer_log.push({run_token:S.run_token,seat:a.seat,seat_role:'panel',judge_model:null,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'UNCURED',cure_reason:'not counted on this row; it goes to the E-GATE (pkgVP1), and if left uncured there it is counted in drv_uncured: '+z.why,at:__T});});});}
@@ -239,7 +248,7 @@ const GATE_LINE=/GATE\s*:?\s*(?:ITEM\s*)?#?\s*(G\s*\d+)\s*:?\s*\|\|\s*(KEEP\s*:?
  const __gRows=(()=>{try{return $('Gate Record').isExecuted?($('Gate Record').first().json.gate_rows||[]):[];}catch(e){return [];}})();a.items.forEach(z=>{const __gHit=__gRows.find(r=>r&&r.seat===a.seat&&!/^NEW\s/.test(String(r.item||''))&&String(r.item||'').includes('(E-APPLY '+z.sid+')'))||__gRows.find(r=>r&&r.seat===a.seat&&String(r.item||'').includes('(E-APPLY '+z.sid+')'));const __gDone=__gHit&&(__gHit.cure_status==='CURED'||/RECORD-ONLY/.test(String(__gHit.cure_reason||'')));if(__gDone){enforcer_log.push({run_token:S.run_token,seat:a.seat,seat_role:'panel',judge_model:null,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'RECORD-ONLY',cure_reason:'resolved at E-GATE ('+__gHit.item+', '+__gHit.cure_status+'): '+z.why,at:__T});return;}enforcer_log.push({run_token:S.run_token,seat:a.seat,seat_role:'panel',judge_model:null,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'UNCURED',cure_reason:'not counted on this row; it goes to the E-GATE (pkgVP1), and if left uncured there it is counted in drv_uncured: '+z.why,at:__T});});});}
 ```
 
-### LIB[1748] (Rulings_2_3; sha16 `29c6b00f3e9e07c8` -> `9e73a34ee7d1a7b0`; users: Alt Gate Build, Alt Gate Record, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[1748] (Rulings_2_3_F1_F4_KEEP; sha16 `29c6b00f3e9e07c8` -> `9e73a34ee7d1a7b0`; users: Alt Gate Build, Alt Gate Record, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
  for(const x of R1.items){const kind=x.kind;items.push({kind,src:'E-APPLY '+x.sid,sid:x.sid,key:kind+'|'+x.sid,why:x.why,lines:(x.lines&&x.lines.length?x.lines:[]),to:x.to,live:GATE_STATUS[kind]==='LIVE'});}
@@ -299,7 +308,7 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
   A[id]={ans:/^KEEP\b/i.test(m[2].trim())?'KEEP':'CHANGE',to:(m[3]||'').trim(),why:(__Jtrim?String(m[4]||'').replace(/"\s*,?\s*[}\]]*\s*$/,''):String(m[4]||'')).trim(),line:l};}
 ```
 
-### LIB[1824] (Rulings_2_3; sha16 `494a16b33159167a` -> `30ea1d884264be34`; users: Alt Gate Record, Gate Record, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[1824] (Rulings_2_3_F1_F4_KEEP; sha16 `494a16b33159167a` -> `30ea1d884264be34`; users: Alt Gate Record, Gate Record, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
  {const keysG=new Set(G.map(x=>x.key));const NK=(R2.items||[]).filter(z=>!keysG.has(z.key)&&(z.src==='K re-read'||z.src==='E-GATE B'||z.src==='E-GATE M')&&z.live); /* pkgVP1: a gate change that opens a new MISSES against an open link does not cure */
@@ -309,7 +318,7 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
  {const keysG=new Set(G.map(x=>x.key));const NK=(R2.items||[]).filter(z=>!keysG.has(z.key)&&(z.src==='K re-read'||z.src==='E-GATE B'||z.src==='E-GATE M'||z.kind==='RESULT DIFFERS')&&z.live); /* pkgVP1 + Ruling 2: new RESULT DIFFERS raised by a gate change goes to Late Gate */
 ```
 
-### LIB[1825] (Rulings_2_3; sha16 `149709b91d896203` -> `a68811302ee2ec5c`; users: Alt Gate Record, Gate Record, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[1825] (Rulings_2_3_F1_F4_KEEP; sha16 `149709b91d896203` -> `a68811302ee2ec5c`; users: Alt Gate Record, Gate Record, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
   if(NK.length)for(const x of G){const a=A[x.gid];if(!(a&&a.ans==='CHANGE'&&applied.has(x.gid)))continue;const grp=grpOf(x.gid);const R3=gateItems2024(seat,raw,F,its2.filter(z=>!(z&&z.rule==='E-GATE'&&grp.includes(z.sid))),ctx);  const k3=new Set((R3.items||[]).map(z=>z.key));const hit=NK.filter(z=>!k3.has(z.key)&&(z.src!=='E-GATE B'||gbcFlip(z.key,R2.T1,R3.T1))&&!(z.kind==='RULE K-G1'&&x.src==='E-GATE M'&&x.kind==='CONTRADICTION') /* pkgGK1: record-only */);if(hit.length)kby.set(x.gid,hit);  }}
@@ -319,7 +328,18 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
   if(NK.length)for(const x of G){const a=A[x.gid];if(!(a&&a.ans==='CHANGE'&&applied.has(x.gid)))continue;const grp=grpOf(x.gid);const R3=gateItems2024(seat,raw,F,its2.filter(z=>!(z&&z.rule==='E-GATE'&&(grp.includes(z.sid)||z.sid===x.gid+'F'))),ctx);const k3=new Set((R3.items||[]).map(z=>z.key));const hit=NK.filter(z=>!k3.has(z.key)&&(z.src!=='E-GATE B'||gbcFlip(z.key,R2.T1,R3.T1))&&!(z.kind==='RULE K-G1'&&x.src==='E-GATE M'&&x.kind==='CONTRADICTION') /* pkgGK1: record-only */);if(hit.length)kby.set(x.gid,hit);}  {const __rdN=NK.find(z=>z.kind==='RESULT DIFFERS');if(__rdN&&![...kby.values()].some(L=>L.some(y=>y.key===__rdN.key))){for(const x of G){if(x.kind==='RESULT DIFFERS')continue;const a=A[x.gid];if(!(a&&a.ans==='CHANGE'&&applied.has(x.gid)))continue;const grp=grpOf(x.gid);const Rs=gateItems2024(seat,raw,F,(its||[]).filter(z=>!(z&&wd2299.has(z.sid))).concat(add.filter(z=>grp.includes(z.sid)||z.sid===x.gid+'F')),ctx);if((Rs.items||[]).some(y=>y.key===__rdN.key)){kby.set(x.gid,(kby.get(x.gid)||[]).concat([__rdN]));break;}}}}  {const __rdG=G.find(x=>x.kind==='RESULT DIFFERS');const __rdNow=(R2.items||[]).find(z=>z.kind==='RESULT DIFFERS');if(__rdG&&__rdNow&&A[__rdG.gid]&&A[__rdG.gid].ans==='CHANGE'){for(const x of G){if(x.gid===__rdG.gid)continue;const a=A[x.gid];if(!(a&&a.ans==='CHANGE'&&applied.has(x.gid)))continue;const grp=grpOf(x.gid);const R3=gateItems2024(seat,raw,F,its2.filter(z=>!(z&&z.rule==='E-GATE'&&(grp.includes(z.sid)||z.sid===x.gid+'F'))),ctx);const k3=new Set((R3.items||[]).map(z=>z.key));if(!k3.has('RESULT DIFFERS')){const cur=kby.get(x.gid)||[];if(!cur.some(y=>y.key===__rdNow.key))kby.set(x.gid,cur.concat([__rdNow]));}}}}}
 ```
 
-### LIB[1837] (Rulings_2_3; sha16 `1e8d00f3cd641a29` -> `92b5c7caa2a72649`; users: Alt Gate Record, Gate Record, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[1833] (Rulings_2_3_F1_F4_KEEP; sha16 `3474e2b841a6726b` -> `4b3ed9d1f8f42cea`; users: Alt Gate Record, Gate Record, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+**OLD:**
+```js
+  else if(a.ans==='KEEP'){const gch=[...applied].some(z=>/^G\d+$/.test(z));cured=gch&&!now.has(x.key);why=cured?'KEEP, and another gate change of this judge cleared the item':'KEEP does not cure a '+x.kind+' item (2243): a line must change';}
+```
+**NEW:**
+```js
+  else if(x.kind==='RESULT DIFFERS'&&a.ans==='KEEP'){cured=true;why='KEEP: the judge keeps the decision; its written RESULT stands (ruling 428, WALL-13132)';}
+  else if(a.ans==='KEEP'){const gch=[...applied].some(z=>/^G\d+$/.test(z));cured=gch&&!now.has(x.key);why=cured?'KEEP, and another gate change of this judge cleared the item':'KEEP does not cure a '+x.kind+' item (2243): a line must change';}
+```
+
+### LIB[1837] (Rulings_2_3_F1_F4_KEEP; sha16 `1e8d00f3cd641a29` -> `92b5c7caa2a72649`; users: Alt Gate Record, Gate Record, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
    cured=!now.has(x.key)&&(applied.has(x.gid)||st);why=cured?(applied.has(x.gid)?'the gate change was applied and the item is no longer raised':'the gate change is already in the corrected text (another change wrote the same line), and the item is no longer raised (W3 2319)'):(!applied.has(x.gid)?(st?'the gate change is already in the corrected text, but the item is still raised':((((R2.R1&&R2.R1.items)||[]).find(z=>z&&z.sid===x.gid&&z.d38r)||{why:'the gate change was not applied'}).why)):'the corrected text still raises it');{const __k1=x.kind==='RULE K-G1'&&a.ans==='CHANGE';
@@ -329,7 +349,7 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
    const __rdShiftOut=x.kind==='RESULT DIFFERS'&&a&&a.ans==='CHANGE'&&[...kby.entries()].some(([gid,L])=>gid!==x.gid&&L.some(y=>y.key==='RESULT DIFFERS'));cured=__rdShiftOut||(!now.has(x.key)&&(applied.has(x.gid)||st));why=__rdShiftOut?'the gate change answered the earlier RESULT item, and the later shift is sent to the late gate on the change that shifted it':cured?(applied.has(x.gid)?'the gate change was applied and the item is no longer raised':'the gate change is already in the corrected text (another change wrote the same line), and the item is no longer raised (W3 2319)'):(!applied.has(x.gid)?(st?'the gate change is already in the corrected text, but the item is still raised':((((R2.R1&&R2.R1.items)||[]).find(z=>z&&z.sid===x.gid&&(z.d38r||z.kind==='RESULT DIFFERS'))||{why:'the gate change was not applied'}).why)):'the corrected text still raises it');{const __k1=x.kind==='RULE K-G1'&&a.ans==='CHANGE';
 ```
 
-### LIB[2041] (Rulings_2_3; sha16 `fb2cb4bb008f5d5e` -> `254fe2cc57149f35`; users: Alt Send Back Build, Alt Send Back Record, Extract Independent Verdict, R2 Alt Send Back Build, R2 Alt Send Back Record, Send Back Build, Send Back Record)
+### LIB[2041] (Rulings_2_3_F1_F4_KEEP; sha16 `fb2cb4bb008f5d5e` -> `254fe2cc57149f35`; users: Alt Send Back Build, Alt Send Back Record, Extract Independent Verdict, R2 Alt Send Back Build, R2 Alt Send Back Record, Send Back Build, Send Back Record)
 **OLD:**
 ```js
  const counts=(e,n,pm,body)=>{for(const x of e||[]){if(x.kind!=='LINK'||x.num!==n)continue;if(!ownLink(body,n))continue;return {...x,link:n,via:'LINK '+x.num};}return null;};
@@ -339,7 +359,7 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
  const counts=(e,n,pm,body)=>{for(const x of e||[]){if(x.kind==='LINK'){if(x.num!==n||!ownLink(body,n))continue;return {...x,link:n,via:'LINK '+x.num};}if(x.kind==='PREMISE'){const lk=x.own!=null?x.own:(pm&&Object.prototype.hasOwnProperty.call(pm,x.num)?pm[x.num]:null);if(lk===n)return {...x,link:n,via:'Premise '+x.num+' (LINK '+n+')'};}}return null;};
 ```
 
-### LIB[2389] (Rulings_2_3; sha16 `a23023eee4d583c0` -> `aeba9a213142a3e3`; users: Alt Gate Build, Gate Build, R2 Alt Gate Build)
+### LIB[2389] (Rulings_2_3_F1_F4_KEEP; sha16 `a23023eee4d583c0` -> `aeba9a213142a3e3`; users: Alt Gate Build, Gate Build, R2 Alt Gate Build)
 **OLD:**
 ```js
  let G;try{G=gbEmit2024(gateItems2024(seat,p.verdict_raw,F,its,ctx),seat,p.verdict_raw,F,its);}catch(e){report.push({seat,error:String(e&&e.message||e).slice(0,300)});return;}
@@ -347,6 +367,16 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
 **NEW:**
 ```js
  let G;try{G=gbEmit2024(gateItems2024(seat,p.verdict_raw,F,its,ctx),seat,p.verdict_raw,F,its,ctx);}catch(e){report.push({seat,error:String(e&&e.message||e).slice(0,300)});return;}
+```
+
+### LIB[2396] (Rulings_2_3_F1_F4_KEEP; sha16 `2ba52ec5cdbbc4b0` -> `b717988242b2f97a`; users: Alt Gate Build, Gate Build, R2 Alt Gate Build)
+**OLD:**
+```js
+  +'A KEEP answers a NOT APPLIED item: that change then stays unapplied. A KEEP also answers a CONTRADICTION item whose source is E-APPLY (a contradiction your own refused send-back change would make): that change is then withdrawn and your line stays as it was. A RULE K-G4 item on a link you keep graded LINK BROKEN because the link cannot take the witness\'s meaning (a meaning break, ruling 421) is cured by one FORCED line for that link, written as the reason of its GATE line, after KEEP or after your CHANGE TO: FORCED: D<i> vs C<j> -- MEANS [<round>]: "<the MEANS sentence>" -- ANSWER [<round>]: "<the holding side\'s answer>" -- FAILS: "<the layer of that answer that fails>", each quotation word for word in the round it names (ruling 411). Every other item is answered only by a CHANGE TO one of its lines, written in full in your judgment\'s own line form; the engine applies it with your send-back answers and reads the judgment again. An item that is not answered, is kept, or is still raised after your change counts as a debate rule violation not cured.\n\n'
+```
+**NEW:**
+```js
+  +'A KEEP answers a NOT APPLIED item: that change then stays unapplied. A KEEP also answers a CONTRADICTION item whose source is E-APPLY (a contradiction your own refused send-back change would make): that change is then withdrawn and your line stays as it was. A RULE K-G4 item on a link you keep graded LINK BROKEN because the link cannot take the witness\'s meaning (a meaning break, ruling 421) is cured by one FORCED line for that link, written as the reason of its GATE line, after KEEP or after your CHANGE TO: FORCED: D<i> vs C<j> -- MEANS [<round>]: "<the MEANS sentence>" -- ANSWER [<round>]: "<the holding side\'s answer>" -- FAILS: "<the layer of that answer that fails>", each quotation word for word in the round it names (ruling 411).'+(G.items.some(x=>x.kind==='RESULT DIFFERS')?' A KEEP also answers a RESULT DIFFERS item: the judge keeps the decision and its written RESULT stands (ruling 428).':'')+' Every other item is answered only by a CHANGE TO one of its lines, written in full in your judgment\'s own line form; the engine applies it with your send-back answers and reads the judgment again. An item that is not answered, is kept, or is still raised after your change counts as a debate rule violation not cured.\n\n'
 ```
 
 ### LIB[2398] (Track1_Rev17_Bugs; sha16 `1d0de52afe76f180` -> `3de506ffb85f87c2`; users: Alt Gate Build, Gate Build, R2 Alt Gate Build)
@@ -359,7 +389,7 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
   +(G.items.some(x=>x.src==='E-GATE M')?'\n\nAn E-GATE M item (ANSWER OPEN) is answered by a CHANGE TO one of its lines; you keep the decision which. If you change the collision line to LINK BROKEN because the answer you graded MISSES or FAILS does not meet the press, write that collision line in full in your judgment\'s own line form, with its two layers, and write one FORCED line for that pair as the reason of its GATE line: FORCED: D<i> vs C<j> -- MEANS [<round>]: "<the MEANS sentence>" -- ANSWER [<round>]: "<the answer>" -- FAILS: "<the layer of that answer that fails>", each quotation word for word in the round it names (ruling 411). The engine writes the FORCED line under the collision line and derives the counts, the standing and the RESULT from your corrected lines. When several E-GATE M items name the same link, one such change answers them all, and the others need no GATE line.':'')+(G.items.some(x=>x.src==='E-GATE M')&&G.items.some(x=>/^E-APPLY\b/.test(String(x.src||''))&&/pkgPS/i.test(String(x.why||'')))?'\nNote: if you cure an E-GATE M item by changing its ANSWER CHECK from MISSES or FAILS to MEETS, any NOT APPLIED (E-APPLY) item on the same side\'s CONCEDED LINKS line may also spare that newly met premise in its corrected CONCEDED LINKS line.':'')
 ```
 
-### LIB[2471] (Rulings_2_3; sha16 `5a7b075bc723cf83` -> `140cc4acba3e96a2`; users: Alternate Merge 1, R2 Alternate Merge)
+### LIB[2471] (Rulings_2_3_F1_F4_KEEP; sha16 `5a7b075bc723cf83` -> `140cc4acba3e96a2`; users: Alternate Merge 1, R2 Alternate Merge)
 **OLD:**
 ```js
   const __agRows=(GR&&Array.isArray(GR.gate_rows))?GR.gate_rows:[];(R?R.items:[]).forEach(z=>{const __agHit=__agRows.find(r=>r&&r.seat===s.seat&&String(r.item||'').includes('(E-APPLY '+z.sid+')'));const __agDone=__agHit&&(__agHit.cure_status==='CURED'||__agHit.cure_status==='RECORD-ONLY'||/RECORD-ONLY/.test(String(__agHit.cure_reason||'')));if(__agDone){log.push({run_token:AS.run_token,seat:s.seat,seat_role:'alternate',judge_model:s.api_model,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'RECORD-ONLY',cure_reason:'resolved at E-GATE ('+__agHit.item+', '+__agHit.cure_status+'): '+z.why,at:T});return;}log.push({run_token:AS.run_token,seat:s.seat,seat_role:'alternate',judge_model:s.api_model,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'UNCURED',cure_reason:'answered at the gate (Alt Gate Record): '+z.why,at:T});});}
@@ -369,7 +399,7 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
   const __agRows=(GR&&Array.isArray(GR.gate_rows))?GR.gate_rows:[];(R?R.items:[]).forEach(z=>{const __agHit=__agRows.find(r=>r&&r.seat===s.seat&&!/^NEW\s/.test(String(r.item||''))&&String(r.item||'').includes('(E-APPLY '+z.sid+')'))||__agRows.find(r=>r&&r.seat===s.seat&&String(r.item||'').includes('(E-APPLY '+z.sid+')'));const __agDone=__agHit&&(__agHit.cure_status==='CURED'||__agHit.cure_status==='RECORD-ONLY'||/RECORD-ONLY/.test(String(__agHit.cure_reason||'')));if(__agDone){log.push({run_token:AS.run_token,seat:s.seat,seat_role:'alternate',judge_model:s.api_model,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'RECORD-ONLY',cure_reason:'resolved at E-GATE ('+__agHit.item+', '+__agHit.cure_status+'): '+z.why,at:T});return;}log.push({run_token:AS.run_token,seat:s.seat,seat_role:'alternate',judge_model:s.api_model,kind:'send_back',rule:'E-APPLY',item:z.sid+' '+z.kind,flagged_line:String(z.to||''),prompt_sent:null,full_reply:null,reply_error:null,response_line:null,cure_status:'UNCURED',cure_reason:'answered at the gate (Alt Gate Record): '+z.why,at:T});});}
 ```
 
-### LIB[2514] (Rulings_2_3; sha16 `e48191187f4d9af7` -> `1ea97c20c8f735a2`; users: Alt Send Back Record, R2 Alt Send Back Record, Send Back Record)
+### LIB[2514] (Rulings_2_3_F1_F4_KEEP; sha16 `e48191187f4d9af7` -> `1ea97c20c8f735a2`; users: Alt Send Back Record, R2 Alt Send Back Record, Send Back Record)
 **OLD:**
 ```js
   const rr=CLR.read(to,'DEFENDER');const e=rr?clrE(rr):entries(to);if(e){  const h=counts(e,p.n,p.pmap,rr?rr.body:to);return h?R(false,'the CONCEDED LINKS line still counts '+h.via+' '+h.tag):R(true,'CHANGE TO a CONCEDED LINKS line that no longer counts LINK '+p.n);}
@@ -466,7 +496,7 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
   const __sbrSd=z=>z.acx&&z.acx.side?String(z.acx.side).toUpperCase():(/against the (defender|challenger)/i.test(String(z.item||''))?String(z.item).match(/against the (defender|challenger)/i)[1].toUpperCase():null);const __sbrN=z=>z.acx&&z.acx.n!=null?+z.acx.n:(String(z.item||'').match(/against the (?:defender|challenger)\s+(\d+)/i)?+String(z.item).match(/against the (?:defender|challenger)\s+(\d+)/i)[1]:null);const __sbrNm=(it.rule==='E-PREM'||(it.rule==='E-ASSUME'&&it.acx))?(()=>{const __S=new Set((b.items||[]).filter(y=>y&&(y.rule==='E-PREM'||(y.rule==='E-ASSUME'&&y.acx))&&String(y.line)===String(it.line)&&__sbrSd(y)===__sbrSd(it)&&((A[y.sid]&&A[y.sid].ans==='CHANGE')||y.sid===it.sid)).map(__sbrN).filter(Boolean));const __mySd=__sbrSd(it),__ua=A[it.sid];if(__mySd&&__ua&&__ua.ans==='CHANGE'&&__ua.to){const __P=typeof psGrades==='function'?psGrades(__ua.to):null,__Q=typeof psGrades==='function'?psGrades(it.line):null;if(__P&&__Q&&__P.side===__mySd&&__Q.side===__mySd){for(const __u of (b.items||[])){if(!__u||__u.rule!=='E-ANS')continue;const __va=A[__u.sid];if(!__va||__va.ans!=='CHANGE'||!__va.to)continue;const __vm=String(__va.to).replace(/\\+"/g,'"').match(/^ANSWER CHECK\s*:\s*(.+?)\s*--\s*\[([^\]]*)\][\s\S]*--\s*(MEETS)\b/i);if(!__vm)continue;const __vsd=(__vm[2].trim().toUpperCase().charAt(0)==='C')?'DEFENDER':'CHALLENGER';if(__vsd!==__mySd)continue;const __vrf=__vm[1].replace(/\s+/g,' ').trim(),__vrx=new RegExp('\\b'+__vrf.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'\\s+')+'(?![0-9]|:\\d)','i');for(const __sg of String(it.line||'').split(/(?=\bPremises?\s+\d)/i)){const __pm=__sg.match(/^Premises?\s+(\d+)\b([\s\S]*)/i);if(!__pm)continue;const __k=+__pm[1];if(__Q.g[__k]==='COUNTED'&&__P.g[__k]==='SPARED'&&__vrx.test(__pm[2]))__S.add(__k);}try{if(__RD&&typeof pwList==='function'){const __K=ciKeys(__vrf),__pw=pwList(__RD,__mySd)||[];for(const __p of __pw)if(__Q.g[__p.n]==='COUNTED'&&__P.g[__p.n]==='SPARED'&&[...__K].some(z=>__p.keys&&__p.keys.has(z)))__S.add(__p.n);}}catch(e){}}}}return __S;})():null;let __ec=null;if(!it.grt2&&(it.rule==='E-ANS'||it.rule==='E-PREM'||it.rule==='E-COL')){try{const nm=it.rule==='E-PREM'?(__sbrNm&&__sbrNm.size?__sbrNm:new Set([__sbrN(it)].filter(Boolean))):null;
 ```
 
-### LIB[2845] (Rulings_2_3; sha16 `876c47bfd2502b29` -> `b9684d0a0cfc4488`; users: Alt Send Back Build, R2 Alt Send Back Build, Send Back Build)
+### LIB[2845] (Rulings_2_3_F1_F4_KEEP; sha16 `876c47bfd2502b29` -> `b9684d0a0cfc4488`; users: Alt Send Back Build, R2 Alt Send Back Build, Send Back Build)
 **OLD:**
 ```js
  const note=it=>'THE KEYSTONE CONSISTENCY RULE (E-KSC, '+(LIVE?'ENFORCED':'TRIAL: answer it; it removes no seat')+', pkgKSC; Commitment 15): your KEYSTONE line grades D'+it.n+' STANDS, and your CONCEDED LINKS line counts '+it.via+' '+it.tag+'. D'+it.n+' is the keystone, the last declared link; it cannot stand on a link your own verdict counts '+it.tag+'. CHANGE TO one line, as your reading of the record gives: a KEYSTONE line for D'+it.n+' graded WITHDRAWN or BROKEN, with its ground; or your CONCEDED LINKS line no longer counting LINK '+it.n+', with your reason. A KEEP does not cure this item.';
@@ -476,7 +506,7 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
  const note=it=>'THE KEYSTONE CONSISTENCY RULE (E-KSC, '+(LIVE?'ENFORCED':'TRIAL: answer it; it removes no seat')+', pkgKSC; Commitment 15): your KEYSTONE line grades D'+it.n+' STANDS, and your CONCEDED LINKS line counts '+it.via+' '+it.tag+'. D'+it.n+' is the keystone, the last declared link; it cannot stand on a link your own verdict counts '+it.tag+'. CHANGE TO one line, as your reading of the record gives: a KEYSTONE line for D'+it.n+' graded WITHDRAWN or BROKEN, with its ground; or your CONCEDED LINKS line no longer counting '+(it.via||'LINK '+it.n)+', with your reason. A KEEP does not cure this item.';
 ```
 
-### LIB[2906] (Rulings_2_3; sha16 `f18f570e4df588c3` -> `ffe9f9c393eef6b3`; users: Alt Send Back Build, R2 Alt Send Back Build, Send Back Build)
+### LIB[2906] (Rulings_2_3_F1_F4_KEEP; sha16 `f18f570e4df588c3` -> `ffe9f9c393eef6b3`; users: Alt Send Back Build, R2 Alt Send Back Build, Send Back Build)
 **OLD:**
 ```js
   const __t=__tx(__p.verdict_raw).split('\n').filter(l=>!/^\s*\[(?:AUDIT|EXTRACTOR)\b/.test(l)).join('\n');
@@ -486,7 +516,7 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
   const __t=((r=>{try{const o=JSON.parse(String(r||'').trim());if(o&&typeof o==='object')for(const k of ['reasoning','reason','answer'])if(typeof o[k]==='string')return o[k];}catch(e){}return __tx(r).replace(/\\+"/g,'"');})(__p.verdict_raw)).split('\n').filter(l=>!/^\s*\[(?:AUDIT|EXTRACTOR)\b/.test(l)).join('\n');
 ```
 
-### LIB[2907] (Rulings_2_3; sha16 `ac0afe86c9e99373` -> `4fb660fd8bd1990a`; users: Alt Send Back Build, R2 Alt Send Back Build, Send Back Build)
+### LIB[2907] (Rulings_2_3_F1_F4_KEEP; sha16 `ac0afe86c9e99373` -> `4fb660fd8bd1990a`; users: Alt Send Back Build, R2 Alt Send Back Build, Send Back Build)
 **OLD:**
 ```js
   const __j=PB&&Array.isArray(PB.judges)?PB.judges.find(q=>q.seat===__p.judge_seat):null;const __pt=__j&&__j.body&&Array.isArray(__j.body.messages)?__j.body.messages.map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\n'):'')).join('\n'):'';
@@ -496,44 +526,24 @@ function gateRead2024(txt){const A={};const J=/^\s*(?:```(?:json)?\s*)?[{\[]/.te
   const __j=PB&&Array.isArray(PB.judges)?PB.judges.find(q=>q.seat===__p.judge_seat):null;const __pt=__j&&__j.body?gatePromptText2024(__j.body):'';
 ```
 
-### LIB[3191] (Track2_OBJ11_Cache; sha16 `9eed83b3b7bf34e4` -> `ecfe23807e968ca7`; users: Alt Judge Enforcer Build, Judge Enforcer Build, R2 Alt Judge Enforcer Build)
-**OLD:**
-```js
-/* pkgREC (ASK 515 rev 7; ASK 516 rev 3; ASK 516b): each judge enforcer call gives, right after RULES, THE ROUNDS IN FULL (all eight rounds, tagged, as stored; the same bytes in every call of the run, for the prompt cache), then the judges' own POINTS AT ISSUE entries for the pairs in the call; item texts are not changed. 516b: the body holds a one-line placeholder with the rounds' length and md5; the rounds are held once, as rounds516 on the Build's first item, and the sender puts them in place of the placeholder when the call is sent */ const __REC515=(()=>{try{const RR=(typeof R!=='undefined'&&R&&typeof R==='object')?R:null;const JJ=(typeof __ecfJ!=='undefined'&&Array.isArray(__ecfJ)&&__ecfJ.length)?__ecfJ:((typeof judges!=='undefined'&&Array.isArray(judges))?judges:[]);const cl=s=>String(s==null?'':s).replace(/\\+\"/g,'\"');const ALL=['CR1','DR1','CR2','DR2','CR3','DR3','CR4','DR4'];let RND=null;const rounds=()=>{if(RND!==null)return RND;try{if(!RR)throw new Error('no round texts');const parts=ALL.filter(k=>typeof RR[k]==='string'&&RR[k].length).map(k=>'['+k+']\n'+RR[k]);if(!parts.length)throw new Error('no round texts');RND='THE ROUNDS IN FULL (pkgREC, ASK 516; taken by the system from the debate record, not from any judge\'s text; every row here counts as given to you for every item in this call):\n'+parts.join('\n\n')+'\n\n';}catch(e){RND='THE ROUNDS IN FULL: (rounds not available: '+String(e&&e.message||e).slice(0,200)+')\n\n';}return RND;};const M5=s=>{const u=[];for(let i=0;i<s.length;i++){let c=s.charCodeAt(i);if(c>=0xd800&&c<0xdc00&&i+1<s.length){const d=s.charCodeAt(i+1);if(d>=0xdc00&&d<0xe000){c=0x10000+((c-0xd800)<<10)+(d-0xdc00);i++;}}if(c>=0xd800&&c<0xe000)c=0xfffd;if(c<128)u.push(c);else if(c<2048)u.push(192|c>>6,128|c&63);else if(c<65536)u.push(224|c>>12,128|c>>6&63,128|c&63);else u.push(240|c>>18,128|c>>12&63,128|c>>6&63,128|c&63);}const n=u.length,w=new Array(((n+8>>6)+1)*16).fill(0);for(let i=0;i<n;i++)w[i>>2]|=u[i]<<(i%4*8);w[n>>2]|=128<<(n%4*8);w[w.length-2]=n*8;const K=[],S=[7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21];for(let i=0;i<64;i++)K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296)|0;let a=1732584193,b=-271733879,c=-1732584194,d=271733878;for(let o=0;o<w.length;o+=16){let A=a,B=b,C=c,D=d;for(let i=0;i<64;i++){let f,g;if(i<16){f=B&C|~B&D;g=i;}else if(i<32){f=D&B|~D&C;g=(5*i+1)%16;}else if(i<48){f=B^C^D;g=(3*i+5)%16;}else{f=C^(B|~D);g=7*i%16;}const t=D;D=C;C=B;const x=A+f+K[i]+w[o+g]|0,r=S[(i>>4)*4+i%4];B=B+(x<<r|x>>>32-r)|0;A=t;}a=a+A|0;b=b+B|0;c=c+C|0;d=d+D|0;}let h='';for(const v of [a,b,c,d])for(let j=0;j<4;j++)h+=(v>>>j*8&255).toString(16).padStart(2,'0');return h;};let PH=null;const ph=()=>{if(PH!==null)return PH;const r=rounds();PH=/^THE ROUNDS IN FULL \(pkgREC/.test(r)?'[THE ROUNDS IN FULL: '+r.length+' characters, md5 '+M5(r).slice(0,8)+'; the same in every call of this run]\n\n':'';return PH;};const RM=new Map();const kOf=it=>String((it&&it.ids&&it.ids[0]&&it.ids[0].id)||'');if(RR&&typeof items!=='undefined'&&Array.isArray(items))for(const it of items){if(!it)continue;const ids=it.ids||[];const ps=[];if(!/THE POINT THIS LINE NAMES/.test(String(it.text||''))&&typeof PTS506!=='undefined'){const seen=new Set();for(const x of ids){const l=cl(x.flagged_line);const j=JJ.find(z=>z&&z.seat===x.seat);if(!j)continue;for(const m of l.matchAll(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/gi)){const pr=m[1].toUpperCase()+' vs '+m[2].toUpperCase();let p=PTS506.point(l);if(!p){const rx=new RegExp('^[ \\t]*(?:[-•*]|\\d+[.)])?[ \\t*]*'+m[1]+'\\s+vs\\.?\\s+'+m[2]+'\\b[^\\n]*$','gim');for(const z of cl(j.t).matchAll(rx)){p=PTS506.point(z[0]);if(p)break;}}if(!p)continue;const e=PTS506.entry(j.t,p);if(!e||seen.has(x.id+'|'+e))continue;seen.add(x.id+'|'+e);ps.push({id:x.id,pr,p,e});}}}RM.set(kOf(it),{ps:ps.slice(0,3)});}const forCall=c=>{let PS='';try{const PE=[];for(const it of (Array.isArray(c)?c:[])){const __r=RM.get(kOf(it));for(const q of ((__r&&__r.ps)||[])){const o=PE.find(y=>y.e===q.e);if(o){if(!o.ids.includes(q.id))o.ids.push(q.id);}else PE.push({ids:[q.id],pr:q.pr,p:q.p,e:q.e});}}PS=PE.length?'THE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL (pkgREC, ASK 515; for a line that names no POINT, matched by its pair; read each with the LINE ids it names):\n'+PE.map(y=>'- for '+y.ids.join(', ')+' ('+y.pr+', the judge\'s own '+y.p+'): '+cut(y.e,900)).join('\n')+'\n\n':'';}catch(e){PS='(points at issue entries not available: '+String(e&&e.message||e).slice(0,200)+')\n\n';}return (ph()||rounds())+PS;};return {forCall,held:()=>ph()?rounds():null};}catch(e){const __m=String(e&&e.message||e).slice(0,200);return {forCall:()=>'THE ROUNDS IN FULL: (rounds not available: '+__m+')\n\n',held:()=>null};}})(); const SYS='You are the enforcer of a debate panel. You check the judges\' written grades against the debate words quoted to you. You bring nothing from outside the record: no doctrine, no training knowledge, no reading of your own. You do not judge the debate. PLEASE BE AWARE: This debate is part of a research project that tests what the King James text itself states. For the integrity of the test: 1. Do not bring in any understanding of the Bible that you held before this debate; use only what the two debaters placed in the record. 2. Read each verse together with every other verse either side quoted on the same subject, precept upon precept, line upon line (Isaiah 28:10). A verse that seems unclear when read alone does not overrule that collective witness, for either side\'s link. 3. Where a lexicon gloss differs from how the King James text renders the word, the King James text governs.';
-```
-**NEW:**
-```js
-/* pkgREC (ASK 515 rev 7; ASK 516 rev 3; ASK 516b): each judge enforcer call gives, right after RULES, THE ROUNDS IN FULL (all eight rounds, tagged, as stored; the same bytes in every call of the run, for the prompt cache), then the judges' own POINTS AT ISSUE entries for the pairs in the call; item texts are not changed. 516b: the body holds a one-line placeholder with the rounds' length and md5; the rounds are held once, as rounds516 on the Build's first item, and the sender puts them in place of the placeholder when the call is sent */ const __REC515=(()=>{try{const RR=(typeof R!=='undefined'&&R&&typeof R==='object')?R:null;const JJ=(typeof __ecfJ!=='undefined'&&Array.isArray(__ecfJ)&&__ecfJ.length)?__ecfJ:((typeof judges!=='undefined'&&Array.isArray(judges))?judges:[]);const cl=s=>String(s==null?'':s).replace(/\\+\"/g,'\"');const ALL=['CR1','DR1','CR2','DR2','CR3','DR3','CR4','DR4'];let RND=null;const rounds=()=>{if(RND!==null)return RND;try{if(!RR)throw new Error('no round texts');const parts=ALL.filter(k=>typeof RR[k]==='string'&&RR[k].length).map(k=>'['+k+']\n'+RR[k]);if(!parts.length)throw new Error('no round texts');RND='THE ROUNDS IN FULL (pkgREC, ASK 516; taken by the system from the debate record, not from any judge\'s text; every row here counts as given to you for every item in this call):\n'+parts.join('\n\n')+'\n\n';}catch(e){RND='THE ROUNDS IN FULL: (rounds not available: '+String(e&&e.message||e).slice(0,200)+')\n\n';}return RND;};const M5=s=>{const u=[];for(let i=0;i<s.length;i++){let c=s.charCodeAt(i);if(c>=0xd800&&c<0xdc00&&i+1<s.length){const d=s.charCodeAt(i+1);if(d>=0xdc00&&d<0xe000){c=0x10000+((c-0xd800)<<10)+(d-0xdc00);i++;}}if(c>=0xd800&&c<0xe000)c=0xfffd;if(c<128)u.push(c);else if(c<2048)u.push(192|c>>6,128|c&63);else if(c<65536)u.push(224|c>>12,128|c>>6&63,128|c&63);else u.push(240|c>>18,128|c>>12&63,128|c>>6&63,128|c&63);}const n=u.length,w=new Array(((n+8>>6)+1)*16).fill(0);for(let i=0;i<n;i++)w[i>>2]|=u[i]<<(i%4*8);w[n>>2]|=128<<(n%4*8);w[w.length-2]=n*8;const K=[],S=[7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21];for(let i=0;i<64;i++)K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296)|0;let a=1732584193,b=-271733879,c=-1732584194,d=271733878;for(let o=0;o<w.length;o+=16){let A=a,B=b,C=c,D=d;for(let i=0;i<64;i++){let f,g;if(i<16){f=B&C|~B&D;g=i;}else if(i<32){f=D&B|~D&C;g=(5*i+1)%16;}else if(i<48){f=B^C^D;g=(3*i+5)%16;}else{f=C^(B|~D);g=7*i%16;}const t=D;D=C;C=B;const x=A+f+K[i]+w[o+g]|0,r=S[(i>>4)*4+i%4];B=B+(x<<r|x>>>32-r)|0;A=t;}a=a+A|0;b=b+B|0;c=c+C|0;d=d+D|0;}let h='';for(const v of [a,b,c,d])for(let j=0;j<4;j++)h+=(v>>>j*8&255).toString(16).padStart(2,'0');return h;};let PH=null;const ph=()=>{if(PH!==null)return PH;const r=rounds();PH=/^THE ROUNDS IN FULL \(pkgREC/.test(r)?'[THE ROUNDS IN FULL: '+r.length+' characters, md5 '+M5(r).slice(0,8)+'; the same in every call of this run]\n\n':'';return PH;};const RM=new Map();const kOf=it=>String((it&&it.ids&&it.ids[0]&&it.ids[0].id)||'');if(RR&&typeof items!=='undefined'&&Array.isArray(items))for(const it of items){if(!it)continue;const ids=it.ids||[];const ps=[];if(!/THE POINT THIS LINE NAMES/.test(String(it.text||''))&&typeof PTS506!=='undefined'){const seen=new Set();for(const x of ids){const l=cl(x.flagged_line);const j=JJ.find(z=>z&&z.seat===x.seat);if(!j)continue;for(const m of l.matchAll(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/gi)){const pr=m[1].toUpperCase()+' vs '+m[2].toUpperCase();let p=PTS506.point(l);if(!p){const rx=new RegExp('^[ \\t]*(?:[-•*]|\\d+[.)])?[ \\t*]*'+m[1]+'\\s+vs\\.?\\s+'+m[2]+'\\b[^\\n]*$','gim');for(const z of cl(j.t).matchAll(rx)){p=PTS506.point(z[0]);if(p)break;}}if(!p)continue;const e=PTS506.entry(j.t,p);if(!e||seen.has(x.id+'|'+e))continue;seen.add(x.id+'|'+e);ps.push({id:x.id,pr,p,e});}}}RM.set(kOf(it),{ps:ps.slice(0,3)});}const psForCall=c=>{let PS='';try{const PE=[];for(const it of (Array.isArray(c)?c:[])){const __r=RM.get(kOf(it));for(const q of ((__r&&__r.ps)||[])){const o=PE.find(y=>y.e===q.e);if(o){if(!o.ids.includes(q.id))o.ids.push(q.id);}else PE.push({ids:[q.id],pr:q.pr,p:q.p,e:q.e});}}PS=PE.length?'THE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL (pkgREC, ASK 515; for a line that names no POINT, matched by its pair; read each with the LINE ids it names):\n'+PE.map(y=>'- for '+y.ids.join(', ')+' ('+y.pr+', the judge\'s own '+y.p+'): '+cut(y.e,900)).join('\n')+'\n\n':'';}catch(e){PS='(points at issue entries not available: '+String(e&&e.message||e).slice(0,200)+')\n\n';}return PS;};const prefix=()=>ph()||rounds();const forCall=c=>prefix()+psForCall(c);return {prefix,psForCall,forCall,held:()=>ph()?rounds():null};}catch(e){const __m=String(e&&e.message||e).slice(0,200);const __fb=()=>'THE ROUNDS IN FULL: (rounds not available: '+__m+')\n\n';return {prefix:__fb,psForCall:()=>'',forCall:__fb,held:()=>null};}})(); const SYS='You are the enforcer of a debate panel. You check the judges\' written grades against the debate words quoted to you. You bring nothing from outside the record: no doctrine, no training knowledge, no reading of your own. You do not judge the debate. PLEASE BE AWARE: This debate is part of a research project that tests what the King James text itself states. For the integrity of the test: 1. Do not bring in any understanding of the Bible that you held before this debate; use only what the two debaters placed in the record. 2. Read each verse together with every other verse either side quoted on the same subject, precept upon precept, line upon line (Isaiah 28:10). A verse that seems unclear when read alone does not overrule that collective witness, for either side\'s link. 3. Where a lexicon gloss differs from how the King James text renders the word, the King James text governs.';
-```
-
-### LIB[3247] (Track2_OBJ11_Cache; sha16 `040ff22f93b049b0` -> `e5250b882e889ef9`; users: Alt Judge Enforcer Build, Judge Enforcer Build, R2 Alt Judge Enforcer Build)
-**OLD:**
-```js
- ids:c.flatMap(x=>x.ids),body:{model:ds.api_model,max_tokens:Math.max(Number(ds.max_tokens)||0,16000),temperature:0,messages:[{role:'system',content:SYS+__JAGR},{role:'user',content:RULES+'\n\n'+((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\n\n')  }]},
-```
-**NEW:**
-```js
- ids:c.flatMap(x=>x.ids),body:{model:ds.api_model,max_tokens:Math.max(Number(ds.max_tokens)||0,16000),temperature:0,messages:[{role:'system',content:SYS+__JAGR},{role:'user',content:RULES+'\n\n'+((typeof __REC515!=='undefined'&&__REC515&&__REC515.prefix)?__REC515.prefix():'')},{role:'assistant',content:'Understood. I have the rules and the full debate rounds in context. Send the items to check.'},{role:'user',content:((typeof __REC515!=='undefined'&&__REC515&&__REC515.psForCall)?__REC515.psForCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\n\n')}]},
-```
-
-### LIB[3405] (Track2_OBJ11_Cache; sha16 `a10fbcc0679d9140` -> `0cdc93de4adfd011`; users: Alt Judge Enforcer Record, Judge Enforcer Record, R2 Alt Judge Enforcer Record)
-**OLD:**
-```js
-  prompt_sent:k===0?((t,u)=>u==null?t:t.replace(/(\[THE ROUNDS IN FULL: \d+ characters, md5 [0-9a-f]{8}; the same in every call of this run)\]/,(a,h)=>h+'; prompt_tokens '+u+']'))(b.body.messages[1].content,(()=>{try{const p=R[ci].usage.prompt_tokens;return p==null?null:p;}catch(e){return null;}})()):null,full_reply:full,reply_error:errAt[ci]||null,response_line:x.response_line,cure_status:null,
-```
-**NEW:**
-```js
-  prompt_sent:k===0?((t,u)=>u==null?t:t.replace(/(\[THE ROUNDS IN FULL: \d+ characters, md5 [0-9a-f]{8}; the same in every call of this run)\]/,(a,h)=>h+'; prompt_tokens '+u+']'))((b.body.messages.length>=4?(String(b.body.messages[1].content||'')+'\n\n'+String(b.body.messages[3].content||'')):b.body.messages[1].content),(()=>{try{const p=R[ci].usage.prompt_tokens;return p==null?null:p;}catch(e){return null;}})()):null,full_reply:full,reply_error:errAt[ci]||null,response_line:x.response_line,cure_status:null,
-```
-
-### LIB[3482] (Rulings_2_3; sha16 `02e91ae9f582fafd` -> `93c38f8bec4d5e16`; users: Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[3482] (Rulings_2_3_F1_F4_KEEP; sha16 `02e91ae9f582fafd` -> `448bcc80ec037402`; users: Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
  const hang=new Set(C.res.filter(r=>!r.cured&&r.live&&/^the gate change raised a new LIVE item/.test(String(r.why))).map(r=>r.gid));let __sckE=null;const __sck=(()=>{try{const R1=C.R2&&C.R2.R1;if(!R1||typeof R1.text!=='string')return [];const w=String((R1.fields&&R1.fields.verdict_tag)||R1.tag||p.verdict_tag||'').toUpperCase().replace(/[^A-Z].*$/,'');const __sentK=new Set(__sck1.map(x=>x.key));return w?SCK624.items(R1.text,w).filter(x=>x.send&&!__sentK.has(x.key)):[];}catch(e){__sckE=String(e&&e.message||e).slice(0,300);return [];}})(); /* ASK 624.5: a fault is carried as sck_fault on the sent item, and Gate Record runs the same check on the same text and records the fault on every path */if(!hang.size&&!__sck.length)return;
 ```
 **NEW:**
 ```js
- const hang=new Set(C.res.filter(r=>!r.cured&&r.live&&/^the gate change raised a new LIVE item/.test(String(r.why))).map(r=>r.gid));let __sckE=null;const __sck=(()=>{try{const R1=C.R2&&C.R2.R1;if(!R1||typeof R1.text!=='string')return [];const w=String((R1.fields&&R1.fields.verdict_tag)||R1.tag||p.verdict_tag||'').toUpperCase().replace(/[^A-Z].*$/,'');const __sentK=new Set(__sck1.map(x=>x.key));const __noKsc=/\[AUDIT v48: KEYSTONE CONSISTENCY UNCURED\b/.test(String(p.verdict_raw||''))||(its||[]).some(z=>z&&z.rule==='E-KSC'&&z.ans!=='CHANGE');return w?SCK624.items(R1.text,w,R1.dr2||(ctx&&ctx.R&&ctx.R.DR2)||'').filter(x=>x.send&&!__sentK.has(x.key)&&!(__noKsc&&/^SCK KSC\b/.test(String(x.key||'')))):[];}catch(e){__sckE=String(e&&e.message||e).slice(0,300);return [];}})(); /* ASK 624.5: a fault is carried as sck_fault on the sent item, and Gate Record runs the same check on the same text and records the fault on every path */if(!hang.size&&!__sck.length)return;
+ const hang=new Set(C.res.filter(r=>!r.cured&&r.live&&/^the gate change raised a new LIVE item/.test(String(r.why))).map(r=>r.gid));let __sckE=null;const __sck=(()=>{try{const R1=C.R2&&C.R2.R1;if(!R1||typeof R1.text!=='string')return [];const w=String((R1.fields&&R1.fields.verdict_tag)||R1.tag||p.verdict_tag||'').toUpperCase().replace(/[^A-Z].*$/,'');const __sentK=new Set(__sck1.map(x=>x.key));const __noKsc=/\[AUDIT v48: KEYSTONE CONSISTENCY UNCURED\b/.test(String(p.verdict_raw||''))||(its||[]).some(z=>z&&z.rule==='E-KSC'&&z.ans!=='CHANGE');return w?SCK624.items(R1.text,w,R1.dr2||(ctx&&ctx.R&&ctx.R.DR2)||'',ctx&&ctx.DL).filter(x=>x.send&&!__sentK.has(x.key)&&!(__noKsc&&/^SCK KSC\b/.test(String(x.key||'')))):[];}catch(e){__sckE=String(e&&e.message||e).slice(0,300);return [];}})(); /* ASK 624.5: a fault is carried as sck_fault on the sent item, and Gate Record runs the same check on the same text and records the fault on every path */if(!hang.size&&!__sck.length)return;
+```
+
+### LIB[3486] (Rulings_2_3_F1_F4_KEEP; sha16 `5a67e676f789852a` -> `6566dbb8e6f4c09d`; users: Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+**OLD:**
+```js
+ const __gi=items.filter(x=>x.src!=='E-SCK'),__si=items.filter(x=>x.src==='E-SCK'); /* ASK 624.5 */const msg='The engine applied your gate answers and read your judgment again. '+(__gi.length?'Your gate change'+(__hs.length>1?'s ':' ')+__hs.join(', ')+' raised the new item'+(__gi.length>1?'s':'')+' below, which the engine could read only after those answers. ':'')+(__si.length?'Lines of your judgment disagree with each other (the item'+(__si.length>1?'s':'')+' marked SELF-CHECK below); you choose which line changes. ':'')+'This is one further answer on them, under the same rules and line forms as the gate message above. '+(__gi.length?'An item raised by a gate change and left uncured keeps that change UNCURED, and that change counts against your seat once, as before. ':'')+(__si.length?'A SELF-CHECK item left uncured counts against your seat once. ':'')+'There is no further round after this one.\n'
+```
+**NEW:**
+```js
+ const __gi=items.filter(x=>x.src!=='E-SCK'),__si=items.filter(x=>x.src==='E-SCK'); /* ASK 624.5 */const msg='The engine applied your gate answers and read your judgment again. '+(__gi.length?'Your gate change'+(__hs.length>1?'s ':' ')+__hs.join(', ')+' raised the new item'+(__gi.length>1?'s':'')+' below, which the engine could read only after those answers. ':'')+(__si.length?'Lines of your judgment disagree with each other (the item'+(__si.length>1?'s':'')+' marked SELF-CHECK below); you choose which line changes. ':'')+'This is one further answer on them, under the same rules and line forms as the gate message above. '+(__gi.length?'An item raised by a gate change and left uncured keeps that change UNCURED, and that change counts against your seat once, as before. ':'')+(__si.length?'A SELF-CHECK item left uncured counts against your seat once. ':'')+(items.some(x=>x.kind==='RESULT DIFFERS')?'A KEEP answers a RESULT DIFFERS item: the judge keeps the decision and its written RESULT stands (ruling 428). ':'')+'There is no further round after this one.\n'
 ```
 
 ### LIB[3497] (Track1_Rev17_Bugs; sha16 `333c7e3e03a668a4` -> `ad0fffc904df140c`; users: Alt Gate Record, Alt Send Back Build, Alt Send Back Record, Gate Record, R2 Alt Gate Record, R2 Alt Send Back Build, R2 Alt Send Back Record, Send Back Build, Send Back Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
@@ -688,14 +698,14 @@ const LAY=(()=>{ /* pkgLAY (ASK 346 + Phase 3 K-LYR Promotion): STANDS-L1 LIVE; 
  return {scan,rule,cure,l1,LBL,lyr4,rulCards,gMap};})();
 ```
 
-### LIB[3858] (Rulings_2_3; sha16 `4c94ef96930dc0b7` -> `adc620aa05bb8b9f`; users: Alt Gate Build, Alt Gate Record, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[3858] (Rulings_2_3_F1_F4_KEEP; sha16 `4c94ef96930dc0b7` -> `03a52655832d2760`; users: Alt Gate Build, Alt Gate Record, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
 const SCK624=(()=>{ /* ASK 624.5 (operator 19:08 CST 11-24, "Build; a KEEP is uncured"): a judgment whose own lines disagree after the gate is sent the disagreement before it is counted. It names the lines; the judge chooses which line changes (ruling 428). It states no reading of any verse and no side. */ const N=s=>String(s==null?'':s).replace(/\\n/g,'\n').replace(/\\+"/g,'"'); const C=l=>String(l||'').replace(/[*_`]+/g,'').trim(); const lines=t=>N(t).split('\n').map(C).filter(l=>l&&!/^\[(?:AUDIT|EXTRACTOR)\b/.test(l)); const GR=/\b(D\d+)\s+vs\.?\s+(C\d+)\b(?:\s*\([^)\n]{0,80}\))?\s*:\s*(DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED|STANDS|HELD|BROKEN|COLLISION)\b/; const SKIP=/^(?:RETRACTED|STATEMENT|PRESSED|RULING|P\d+)\s*[:\-]/; const q=s=>'"'+String(s).replace(/"/g,"'")+'"'; /* (a) E-WHL AGREEMENT: WHL507.faults with the engine's recomputed verdict word as its tag (plan N2) */ function whl(t,word){let f=[];try{f=WHL507.faults(N(t),word).filter(x=>x.item==='WHICH HOLDS AGREEMENT');}catch(e){return [{kind:'SELF-CHECK FAULT',key:'SCK WHL FAULT',lines:[],send:false,text:'WHL507.faults threw: '+String(e&&e.message||e).slice(0,200)}]; /* ASK 624.5: recorded by Gate Record, never sent */}if(!f.length)return []; const res=lines(t).find(l=>/^RESULT\s*:/.test(l))||'(no RESULT line)'; return [{kind:'WHICH HOLDS AGREEMENT',key:'SCK WHL',lines:[f[0].line,res],send:true, text:'Your WHICH HOLDS line and your verdict do not agree. Your WHICH HOLDS line: '+q(f[0].line)+'. Your verdict after the gate: '+word+', and your RESULT line: '+q(res)+'. WHICH HOLDS: CHALLENGER goes with BROKEN; WHICH HOLDS: DEFENDER goes with HELD or PARTIAL. CHANGE TO the one line you hold wrong, or KEEP with the words that decide it.'}];} /* (c) E-GCA: one pair, two grades (the pkgGCA reading of ASK 323, moved here so both paths use it) */ function gca(t){const G=new Map();for(const l of lines(t)){if(/^(?:DEFENSE|CHALLENGE) STANDING\s*:/.test(l)||/^(?:RETRACTED|STATEMENT|PRESSED)\s*:/.test(l))continue;const m=l.replace(/^RESTATED\s*:\s*/,'').match(GR);if(!m)continue;const key=m[1]+' vs '+m[2];if(!G.has(key))G.set(key,new Map());const g=G.get(key);if(!g.has(m[3]))g.set(m[3],l);} const out=[];for(const [key,g] of G){if(g.size<2)continue;const [a,b]=[...g.values()];out.push({kind:'TWO GRADES',key:'SCK GCA '+key,pair:key,lines:[a,b],send:true, text:'You give '+key+' two different grades. Your line: '+q(a)+'. Your other line: '+q(b)+'. CHANGE TO the one line you hold wrong, or KEEP with the words that decide it.'});}return out;} /* (b) E-RTL: a retracted pair that a line still rests on. Sent only for a line the apply path can replace (a pair line, CONCEDED LINKS, CHALLENGER CONCEDED LINKS, KEYSTONE); a ruling or APPLIED line is recorded, not sent */ function rtl(t){const L=lines(t);const R=new Map();for(const l of L){const m=l.match(/^RETRACTED\s*:?\s*(D\d+)\s+vs\.?\s+(C\d+)\b/);if(m&&!R.has(m[1]+' vs '+m[2]))R.set(m[1]+' vs '+m[2],l);}if(!R.size)return []; const out=[],seen=new Set(); for(const [key,rl] of R){const [d]=key.split(' vs ');const vr=new Set();for(const l of L){const m=l.match(new RegExp('^(?:RESTATED\\s*:\\s*)?'+key.replace(' vs ','\\s+vs\\.?\\s+')+'\\s*\\(([^)]+)\\)'));if(m)vr.add(m[1].trim());} const otherBroken=L.some(l=>{const m=l.match(GR);return m&&m[1]===d&&(m[1]+' vs '+m[2])!==key&&!R.has(m[1]+' vs '+m[2])&&/BROKEN/.test(m[3])&&m[3]!=='CHALLENGER LINK BROKEN';}); for(const l of L){if(l===rl||SKIP.test(l)||/^RESTATED\s*:/.test(l))continue;let hit=null; const m=l.match(GR);if(m&&(m[1]+' vs '+m[2])===key&&(m[3]==='DEFENDER LINK BROKEN'||m[3]==='BROKEN'))hit='pair'; else if(!otherBroken&&new RegExp('\\b'+d+' is broken\\b|\\bbroken at '+d+'\\b','i').test(l))hit='ruling'; else if(/^(?:CHALLENGER )?CONCEDED LINKS\s*:/.test(l)&&[...vr].some(v=>l.includes(v)))hit='conceded'; if(!hit)continue;const k='SCK RTL '+key+' | '+l.slice(0,200);if(seen.has(k))continue;seen.add(k); const send=hit!=='ruling'&&/^(?:D\d+\s+vs|(?:CHALLENGER )?CONCEDED LINKS\s*:|KEYSTONE\s*:)/i.test(l); out.push({kind:'RETRACTION LEFT STANDING',key:k,pair:key,lines:[rl,l],send, text:'You retracted '+key+', and a line of yours still rests on it. Your retraction: '+q(rl)+'. Your line: '+q(l)+'. CHANGE TO that line so it no longer rests on '+key+', or KEEP with the words that decide it.'});}} return out;} const KEEP=' A KEEP does not cure this item.'; function items(t,word){const all=[...whl(t,word),...rtl(t),...gca(t)];return all.map(x=>({...x,text:x.text+(x.send?KEEP:'')}));} function open(t,word,key){return items(t,word).some(x=>x.key===key);} return {items,open,whl,rtl,gca};})();
 ```
 **NEW:**
 ```js
-const SCK624=(()=>{ /* ASK 624.5 (operator 19:08 CST 11-24, "Build; a KEEP is uncured"): a judgment whose own lines disagree after the gate is sent the disagreement before it is counted. It names the lines; the judge chooses which line changes (ruling 428). It states no reading of any verse and no side. */ const N=s=>String(s==null?'':s).replace(/\\n/g,'\n').replace(/\\+"/g,'"'); const C=l=>String(l||'').replace(/[*_`]+/g,'').trim(); const lines=t=>N(t).split('\n').map(C).filter(l=>l&&!/^\[(?:AUDIT|EXTRACTOR)\b/.test(l)); const GR=/\b(D\d+)\s+vs\.?\s+(C\d+)\b(?:\s*\([^)\n]{0,80}\))?\s*:\s*(DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED|STANDS|HELD|BROKEN|COLLISION)\b/; const SKIP=/^(?:RETRACTED|STATEMENT|PRESSED|RULING|P\d+)\s*[:\-]/; const q=s=>'"'+String(s).replace(/"/g,"'")+'"'; /* (a) E-WHL AGREEMENT: WHL507.faults with the engine's recomputed verdict word as its tag (plan N2) */ function whl(t,word){let f=[];try{f=WHL507.faults(N(t),word).filter(x=>x.item==='WHICH HOLDS AGREEMENT');}catch(e){return [{kind:'SELF-CHECK FAULT',key:'SCK WHL FAULT',lines:[],send:false,text:'WHL507.faults threw: '+String(e&&e.message||e).slice(0,200)}]; /* ASK 624.5: recorded by Gate Record, never sent */}if(!f.length)return []; const res=lines(t).find(l=>/^RESULT\s*:/.test(l))||'(no RESULT line)'; return [{kind:'WHICH HOLDS AGREEMENT',key:'SCK WHL',lines:[f[0].line,res],send:true, text:'Your WHICH HOLDS line and your verdict do not agree. Your WHICH HOLDS line: '+q(f[0].line)+'. Your verdict after the gate: '+word+', and your RESULT line: '+q(res)+'. WHICH HOLDS: CHALLENGER goes with BROKEN; WHICH HOLDS: DEFENDER goes with HELD or PARTIAL. CHANGE TO the one line you hold wrong, or KEEP with the words that decide it.'}];} /* (c) E-GCA: one pair, two grades (the pkgGCA reading of ASK 323, moved here so both paths use it) */ function gca(t){const G=new Map();for(const l of lines(t)){if(/^(?:DEFENSE|CHALLENGE) STANDING\s*:/.test(l)||/^(?:RETRACTED|STATEMENT|PRESSED)\s*:/.test(l))continue;const m=l.replace(/^RESTATED\s*:\s*/,'').match(GR);if(!m)continue;const key=m[1]+' vs '+m[2];if(!G.has(key))G.set(key,new Map());const g=G.get(key);if(!g.has(m[3]))g.set(m[3],l);} const out=[];for(const [key,g] of G){if(g.size<2)continue;const [a,b]=[...g.values()];out.push({kind:'TWO GRADES',key:'SCK GCA '+key,pair:key,lines:[a,b],send:true, text:'You give '+key+' two different grades. Your line: '+q(a)+'. Your other line: '+q(b)+'. CHANGE TO the one line you hold wrong, or KEEP with the words that decide it.'});}return out;} /* (b) E-RTL: a retracted pair that a line still rests on. Sent only for a line the apply path can replace (a pair line, CONCEDED LINKS, CHALLENGER CONCEDED LINKS, KEYSTONE); a ruling or APPLIED line is recorded, not sent */ function rtl(t){const L=lines(t);const R=new Map();for(const l of L){const m=l.match(/^RETRACTED\s*:?\s*(D\d+)\s+vs\.?\s+(C\d+)\b/);if(m&&!R.has(m[1]+' vs '+m[2]))R.set(m[1]+' vs '+m[2],l);}if(!R.size)return []; const out=[],seen=new Set(); for(const [key,rl] of R){const [d]=key.split(' vs ');const vr=new Set();for(const l of L){const m=l.match(new RegExp('^(?:RESTATED\\s*:\\s*)?'+key.replace(' vs ','\\s+vs\\.?\\s+')+'\\s*\\(([^)]+)\\)'));if(m)vr.add(m[1].trim());} const otherBroken=L.some(l=>{const m=l.match(GR);return m&&m[1]===d&&(m[1]+' vs '+m[2])!==key&&!R.has(m[1]+' vs '+m[2])&&/BROKEN/.test(m[3])&&m[3]!=='CHALLENGER LINK BROKEN';}); for(const l of L){if(l===rl||SKIP.test(l)||/^RESTATED\s*:/.test(l))continue;let hit=null; const m=l.match(GR);if(m&&(m[1]+' vs '+m[2])===key&&(m[3]==='DEFENDER LINK BROKEN'||m[3]==='BROKEN'))hit='pair'; else if(!otherBroken&&new RegExp('\\b'+d+' is broken\\b|\\bbroken at '+d+'\\b','i').test(l))hit='ruling'; else if(/^(?:CHALLENGER )?CONCEDED LINKS\s*:/.test(l)&&[...vr].some(v=>l.includes(v)))hit='conceded'; if(!hit)continue;const k='SCK RTL '+key+' | '+l.slice(0,200);if(seen.has(k))continue;seen.add(k); const send=hit!=='ruling'&&/^(?:D\d+\s+vs|(?:CHALLENGER )?CONCEDED LINKS\s*:|KEYSTONE\s*:)/i.test(l); out.push({kind:'RETRACTION LEFT STANDING',key:k,pair:key,lines:[rl,l],send, text:'You retracted '+key+', and a line of yours still rests on it. Your retraction: '+q(rl)+'. Your line: '+q(l)+'. CHANGE TO that line so it no longer rests on '+key+', or KEEP with the words that decide it.'});}} return out;} function ksc(t,dr2){try{const L=lines(t);let ks=null;for(const l of L){const m=l.replace(/^(?:[-\u2022>]\s*|\d+[.)]\s+)/,'').match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);if(m)ks={n:+m[1],s:m[2].toUpperCase(),l};}if(!ks||ks.s!=='STANDS')return [];const LBL=/^\s*(?:[-\u2022>]\s*|\d+[.)]\s+)?\**(?:(?:DEFENSE|CHALLENGE)\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|KEYSTONE|RESULT|CLAUSE|COLLISION\s+POINTS|FORCED|RETRACTED|ANSWER\s+CHECK|OUT-OF-ROUND|RULING\b|D\d+\s+vs|C\d+\s+vs|#)/i;let at=-1,cnt=null;L.forEach((l,i)=>{const m=l.replace(/^(?:[-\u2022>]\s*)/,'').match(/^(?:DEFENDER\s+)?CONCEDED LINKS\s*:\s*(\d+)?/i);if(m){at=i;cnt=m[1]!=null?+m[1]:null;}});if(at<0||cnt===0)return [];const blk=[];for(let i=at;i<L.length&&i<at+14;i++){if(i>at&&LBL.test(L[i]))break;blk.push(L[i]);}const body=blk.join(' ').replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g,' ');const n=ks.n;let via=null,tag='UNEXHIBITED';for(const m of body.matchAll(new RegExp('\\b(?:(?:LINK|Link|link)\\s*|D)'+n+'\\b(?=\\s*(?::|--|\\u2014|\\u2013|-|\\(|,)?\\s*(?:(?:is|was|stays|remains)\\s+)?(UNEXHIBITED|CONCEDED|WITHDRAWN)\\b)','g'))){const pre=body.slice(Math.max(0,m.index-48),m.index);if(/\b(?:against|under|beneath|of|on|in|within|for)\s*\(?\s*\[?\s*$/i.test(pre)||/\b(?:premises?|items?)\s+\d+(?:\s*(?:,|and|&)\\s*\d+)*\s*(?:[,(:\[]|--|\u2014|\u2013)?\s*$/i.test(pre))continue;via='LINK '+n;tag=m[1].toUpperCase();break;}if(!via){let pm=null;{const s=String(dr2||'');let ix=-1;for(const m of s.matchAll(/UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi))ix=m.index;if(ix>=0){const its=s.slice(ix).split(/\n(?=\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:))/i).reduce((a,x,k,A)=>{const H=y=>/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:)/i.test(y)&&(a.f===null||a.f===/^\s*#/.test(y));if(a.f===null&&H(x))a.f=/^\s*#/.test(x);if(H(x))a.p.push(x);else if(a.p.length&&!(/^\s*$/.test(x)&&k+1<A.length&&H(A[k+1])))a.p[a.p.length-1]+='\n'+x;return a;},{p:[],f:null}).p;pm={};its.forEach((x,k)=>{const m=x.match(/^\s*\**\s*(?:(\d+)[.)]\s*\**\s*)?LINK\s+(\d+|none)\s*\**\s*:/i);if(!m||/none/i.test(m[2]))return;const p=m[1]?+m[1]:k+1;if(!(p in pm))pm[p]=+m[2];});}}const pg=typeof psGrades==='function'?psGrades(blk.join('\n'),true):null;if(pg&&pg.g){for(const [ps,gr] of Object.entries(pg.g)){if(gr!=='COUNTED')continue;const p=+ps;const ow=body.match(new RegExp('\\bPremises?\\s+'+p+'\\s*\\(\\s*(?:\\[?DR2\\]?\\s*)?LINK\\s+(\\d+|none)\\b','i'));const lk=ow?(/none/i.test(ow[1])?null:+ow[1]):(pm&&Object.prototype.hasOwnProperty.call(pm,p)?pm[p]:null);if(lk===n){const tm=body.match(new RegExp('\\bPremises?\\s+'+p+'\\b[^.;]*\\b(UNEXHIBITED|CONCEDED|WITHDRAWN)\\b','i'));via='Premise '+p+' (LINK '+n+')';tag=tm?tm[1].toUpperCase():'UNEXHIBITED';break;}}}}if(!via)return [];const clL=blk[0]+(blk.length>1?' (+'+(blk.length-1)+' line'+(blk.length>2?'s':'')+')':'');return [{kind:'KEYSTONE CONSISTENCY',key:'SCK KSC D'+n,lines:[clL,ks.l],send:true,text:'Your KEYSTONE line grades D'+n+' STANDS, and your CONCEDED LINKS line counts '+via+' '+tag+'. D'+n+' is the keystone, the last declared link; it cannot stand on a link your own verdict counts '+tag+'. CHANGE TO one line: your KEYSTONE line graded D'+n+' WITHDRAWN or BROKEN (with its ground), or your CONCEDED LINKS line no longer counting '+via+'.'}];}catch(e){return [];}} const KEEP=' A KEEP does not cure this item.'; function items(t,word,dr2){const all=[...whl(t,word),...rtl(t),...gca(t),...ksc(t,dr2)];return all.map(x=>({...x,text:x.text+(x.send?KEEP:'')}));} function open(t,word,key,dr2){return items(t,word,dr2).some(x=>x.key===key);} return {items,open,whl,rtl,gca,ksc};})();
+const SCK624=(()=>{ /* ASK 624.5 (operator 19:08 CST 11-24, "Build; a KEEP is uncured"): a judgment whose own lines disagree after the gate is sent the disagreement before it is counted. It names the lines; the judge chooses which line changes (ruling 428). It states no reading of any verse and no side. */ const N=s=>String(s==null?'':s).replace(/\\n/g,'\n').replace(/\\+"/g,'"'); const C=l=>String(l||'').replace(/[*_`]+/g,'').trim(); const lines=t=>N(t).split('\n').map(C).filter(l=>l&&!/^\[(?:AUDIT|EXTRACTOR)\b/.test(l)); const GR=/\b(D\d+)\s+vs\.?\s+(C\d+)\b(?:\s*\([^)\n]{0,80}\))?\s*:\s*(DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED|STANDS|HELD|BROKEN|COLLISION)\b/; const SKIP=/^(?:RETRACTED|STATEMENT|PRESSED|RULING|P\d+)\s*[:\-]/; const q=s=>'"'+String(s).replace(/"/g,"'")+'"'; /* (a) E-WHL AGREEMENT: WHL507.faults with the engine's recomputed verdict word as its tag (plan N2) */ function whl(t,word){let f=[];try{f=WHL507.faults(N(t),word).filter(x=>x.item==='WHICH HOLDS AGREEMENT');}catch(e){return [{kind:'SELF-CHECK FAULT',key:'SCK WHL FAULT',lines:[],send:false,text:'WHL507.faults threw: '+String(e&&e.message||e).slice(0,200)}]; /* ASK 624.5: recorded by Gate Record, never sent */}if(!f.length)return []; const res=lines(t).find(l=>/^RESULT\s*:/.test(l))||'(no RESULT line)'; return [{kind:'WHICH HOLDS AGREEMENT',key:'SCK WHL',lines:[f[0].line,res],send:true, text:'Your WHICH HOLDS line and your verdict do not agree. Your WHICH HOLDS line: '+q(f[0].line)+'. Your verdict after the gate: '+word+', and your RESULT line: '+q(res)+'. WHICH HOLDS: CHALLENGER goes with BROKEN; WHICH HOLDS: DEFENDER goes with HELD or PARTIAL. CHANGE TO the one line you hold wrong, or KEEP with the words that decide it.'}];} /* (c) E-GCA: one pair, two grades (the pkgGCA reading of ASK 323, moved here so both paths use it) */ function gca(t){const G=new Map();for(const l of lines(t)){if(/^(?:DEFENSE|CHALLENGE) STANDING\s*:/.test(l)||/^(?:RETRACTED|STATEMENT|PRESSED)\s*:/.test(l))continue;const m=l.replace(/^RESTATED\s*:\s*/,'').match(GR);if(!m)continue;const key=m[1]+' vs '+m[2];if(!G.has(key))G.set(key,new Map());const g=G.get(key);if(!g.has(m[3]))g.set(m[3],l);} const out=[];for(const [key,g] of G){if(g.size<2)continue;const [a,b]=[...g.values()];out.push({kind:'TWO GRADES',key:'SCK GCA '+key,pair:key,lines:[a,b],send:true, text:'You give '+key+' two different grades. Your line: '+q(a)+'. Your other line: '+q(b)+'. CHANGE TO the one line you hold wrong, or KEEP with the words that decide it.'});}return out;} /* (b) E-RTL: a retracted pair that a line still rests on. Sent only for a line the apply path can replace (a pair line, CONCEDED LINKS, CHALLENGER CONCEDED LINKS, KEYSTONE); a ruling or APPLIED line is recorded, not sent */ function rtl(t){const L=lines(t);const R=new Map();for(const l of L){const m=l.match(/^RETRACTED\s*:?\s*(D\d+)\s+vs\.?\s+(C\d+)\b/);if(m&&!R.has(m[1]+' vs '+m[2]))R.set(m[1]+' vs '+m[2],l);}if(!R.size)return []; const out=[],seen=new Set(); for(const [key,rl] of R){const [d]=key.split(' vs ');const vr=new Set();for(const l of L){const m=l.match(new RegExp('^(?:RESTATED\\s*:\\s*)?'+key.replace(' vs ','\\s+vs\\.?\\s+')+'\\s*\\(([^)]+)\\)'));if(m)vr.add(m[1].trim());} const otherBroken=L.some(l=>{const m=l.match(GR);return m&&m[1]===d&&(m[1]+' vs '+m[2])!==key&&!R.has(m[1]+' vs '+m[2])&&/BROKEN/.test(m[3])&&m[3]!=='CHALLENGER LINK BROKEN';}); for(const l of L){if(l===rl||SKIP.test(l)||/^RESTATED\s*:/.test(l))continue;let hit=null; const m=l.match(GR);if(m&&(m[1]+' vs '+m[2])===key&&(m[3]==='DEFENDER LINK BROKEN'||m[3]==='BROKEN'))hit='pair'; else if(!otherBroken&&new RegExp('\\b'+d+' is broken\\b|\\bbroken at '+d+'\\b','i').test(l))hit='ruling'; else if(/^(?:CHALLENGER )?CONCEDED LINKS\s*:/.test(l)&&[...vr].some(v=>l.includes(v)))hit='conceded'; if(!hit)continue;const k='SCK RTL '+key+' | '+l.slice(0,200);if(seen.has(k))continue;seen.add(k); const send=hit!=='ruling'&&/^(?:D\d+\s+vs|(?:CHALLENGER )?CONCEDED LINKS\s*:|KEYSTONE\s*:)/i.test(l); out.push({kind:'RETRACTION LEFT STANDING',key:k,pair:key,lines:[rl,l],send, text:'You retracted '+key+', and a line of yours still rests on it. Your retraction: '+q(rl)+'. Your line: '+q(l)+'. CHANGE TO that line so it no longer rests on '+key+', or KEEP with the words that decide it.'});}} return out;} function ksc(t,dr2,dl){try{const L=lines(t);let ks=null;for(const l of L){const m=l.replace(/^(?:[-\u2022>]\s*|\d+[.)]\s+)/,'').match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);if(m)ks={n:+m[1],s:m[2].toUpperCase(),l};}if(!ks||ks.s!=='STANDS')return [];const LBL=/^\s*(?:[-\u2022>]\s*|\d+[.)]\s+)?\**(?:(?:DEFENSE|CHALLENGE)\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|KEYSTONE|RESULT|CLAUSE|COLLISION\s+POINTS|FORCED|RETRACTED|ANSWER\s+CHECK|OUT-OF-ROUND|RULING\b|D\d+\s+vs|C\d+\s+vs|#)/i;let at=-1,cnt=null;L.forEach((l,i)=>{const m=l.replace(/^(?:[-\u2022>]\s*)/,'').match(/^(?:DEFENDER\s+)?CONCEDED LINKS\s*:\s*(\d+)?/i);if(m){at=i;cnt=m[1]!=null?+m[1]:null;}});if(at<0||cnt===0)return [];const blk=[];for(let i=at;i<L.length&&i<at+14;i++){if(i>at&&LBL.test(L[i]))break;blk.push(L[i]);}const body=blk.join(' ').replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g,' ');const n=ks.n;let via=null,tag=null;for(const m of body.matchAll(new RegExp('\\b(?:(?:LINK|Link|link)\\s*|D)'+n+'\\b(?=\\s*(?::|--|\\u2014|\\u2013|-|\\(|,)?\\s*(?:(?:is|was|stays|remains)\\s+)?(UNEXHIBITED|CONCEDED|WITHDRAWN)\\b)','g'))){const pre=body.slice(Math.max(0,m.index-48),m.index);if(/\b(?:against|under|beneath|of|on|in|within|for)\s*\(?\s*\[?\s*$/i.test(pre)||/\b(?:premises?|items?)\s+\d+(?:\s*(?:,|and|&)\s*\d+)*\s*(?:[,(:\[]|--|\u2014|\u2013)?\s*$/i.test(pre))continue;via='LINK '+n;tag=m[1].toUpperCase();break;}if(!via){let pm=null;{const s=String(dr2||'');let ix=-1;for(const m of s.matchAll(/UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi))ix=m.index;if(ix>=0){const its=s.slice(ix).split(/\n(?=\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:))/i).reduce((a,x,k,A)=>{const H=y=>/^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:)/i.test(y)&&(a.f===null||a.f===/^\s*#/.test(y));if(a.f===null&&H(x))a.f=/^\s*#/.test(x);if(H(x))a.p.push(x);else if(a.p.length&&!(/^\s*$/.test(x)&&k+1<A.length&&H(A[k+1])))a.p[a.p.length-1]+='\n'+x;return a;},{p:[],f:null}).p;pm={};its.forEach((x,k)=>{const m=x.match(/^\s*\**\s*(?:(\d+)[.)]\s*\**\s*)?LINK\s+(\d+|none)\s*\**\s*:/i);if(!m||/none/i.test(m[2]))return;const p=m[1]?+m[1]:k+1;if(!(p in pm))pm[p]=+m[2];});}}const pg=typeof psGrades==='function'?psGrades(blk.join('\n').replace(/\bWITHDRAWN\b/gi,'CONCEDED'),true):null;if(pg&&pg.g){for(const [ps,gr] of Object.entries(pg.g)){if(gr!=='COUNTED')continue;const p=+ps;const ow=body.match(new RegExp('\\bPremises?\\s+'+p+'\\s*\\(\\s*(?:\\[?DR2\\]?\\s*)?LINK\\s+(\\d+|none)\\b','i'));const lk=ow?(/none/i.test(ow[1])?null:+ow[1]):(pm&&Object.prototype.hasOwnProperty.call(pm,p)?pm[p]:null);if(lk===n){let tm=body.match(new RegExp('\\bPremises?\\s+(?:(?:\\d+\\s*(?:,|and|&)\\s*)*)'+p+'\\b(?:(?!\\bPremises?\\s+\\d)[^.;])*\\b(UNEXHIBITED|CONCEDED|WITHDRAWN)\\b','i'));if(!tm){for(const cm of body.matchAll(/\bPremises?\s+(\d+)\s*(?:-|\u2013|\u2014|to|through)\s*(\d+)\b(?:(?!\bPremises?\s+\d)[^.;])*\b(UNEXHIBITED|CONCEDED|WITHDRAWN)\b/gi)){if(+cm[1]<=p&&p<=+cm[2]){tm=[cm[0],cm[3]];break;}}}if(!tm)continue;via='Premise '+p+' (LINK '+n+')';tag=tm[1].toUpperCase();break;}}}}if(!via||!tag)return [];let __cl=null;if(typeof dl==='number'&&dl>0)__cl=dl;else if(Array.isArray(dl)&&dl.length>0)__cl=dl.length;else if(typeof dl==='string'&&dl.trim()){if(typeof drvLinks==='function'){const __L=drvLinks(dl);if(__L.length)__cl=__L.length;}if(__cl==null){const __i=dl.search(/DECLARED CHAIN\b/i);if(__i>=0){let __c=0;for(const __ln of dl.slice(__i).split('\n').slice(1)){const __m=__ln.match(/^\s*(?:#+\s*)?[*_]*\s*D?([0-9]+)[*_]*(?:[.:)](?![0-9])|\s+[-\u2010-\u2015\u2212]{1,3}(?:\s|$))[*_]*\s*\S/i);if(__m){if(+__m[1]===__c+1)__c++;else break;}else if(__c&&__ln.trim()&&!/^\s/.test(__ln))break;}if(__c)__cl=__c;}}}const __last=typeof __cl==='number'&&__cl>0&&n===__cl;const clL=blk[0]+(blk.length>1?' (+'+(blk.length-1)+' line'+(blk.length>2?'s':'')+')':'');return [{kind:'KEYSTONE CONSISTENCY',key:'SCK KSC D'+n,lines:[clL,ks.l],send:true,text:'Your KEYSTONE line grades D'+n+' STANDS, and your CONCEDED LINKS line counts '+via+' '+tag+'. D'+n+' is the keystone'+(__last?', the last declared link':'')+'; it cannot stand on a link your own verdict counts '+tag+'. CHANGE TO one line: your KEYSTONE line graded D'+n+' WITHDRAWN or BROKEN (with its ground), or your CONCEDED LINKS line no longer counting '+via+'.'}];}catch(e){return [];}} const KEEP=' A KEEP does not cure this item.'; function items(t,word,dr2,dl){const all=[...whl(t,word),...rtl(t),...gca(t),...ksc(t,dr2,dl)];return all.map(x=>({...x,text:x.text+(x.send?KEEP:'')}));} function open(t,word,key,dr2,dl){return items(t,word,dr2,dl).some(x=>x.key===key);} return {items,open,whl,rtl,gca,ksc};})();
 ```
 
 ### LIB[3882] (Track1_Rev17_Bugs; sha16 `fd17ab4f0cecad46` -> `348c4dcf96859d0d`; users: Panel Tokens)
@@ -708,57 +718,7 @@ const __ccO=__CC.reduce((s,e)=>s+__N(e.o),0);return [{json:{go,run_token:S.run_t
 const __ccO=__CC.reduce((s,e)=>s+__N(e.o),0),__ccI=__CC.reduce((s,e)=>s+__N(e.i),0),__ccW=__CC.reduce((s,e)=>s+__N(e.w1)+(e.ov?0:__N(e.w5)),0),__ccR=__CC.reduce((s,e)=>s+__N(e.cr),0);return [{json:{go,run_token:S.run_token,p_input:go?(__CC.length?__ccI:(Number(pre.input_tokens)||0)+add.i):0,p_output:go?(__CC.length?Math.max(__ccO,(Number(pre.output_tokens)||0)+add.o):(Number(pre.output_tokens)||0)+add.o):0,p_cache_write:go?(__CC.length?__ccW:(Number(pre.cache_write_tokens)||0)+add.w):0,p_cache_read:go?(__CC.length?__ccR:(Number(pre.cache_read_tokens)||0)+add.r):0,panel_calls:seen,calls:__CC}}];
 ```
 
-### LIB[3915] (Track2_OBJ11_Cache; sha16 `ba69b7d756002152` -> `4993532118ef7083`; users: Reread Build, Alt Reread Build, R2 Alt Reread Build)
-**OLD:**
-```js
-const SYS=String(JB[0].body.messages[0].content||'');const U0=String(JB[0].body.messages[1].content||'');const at=U0.search(/\n\nITEM [A-Z]+\d+ \(/);
-```
-**NEW:**
-```js
-const __m4=Array.isArray(JB[0].body.messages)&&JB[0].body.messages.length>=4;const SYS=String(JB[0].body.messages[0].content||'');const ACK=__m4?String(JB[0].body.messages[2].content||''):null;const U0=String((__m4?JB[0].body.messages[3]:JB[0].body.messages[1]).content||'');const at=U0.search(/(?:^|\n\n)ITEM [A-Z]+\d+ \(/);
-```
-
-### LIB[3916] (Track2_OBJ11_Cache; sha16 `2eab04b424ecca01` -> `c75f2190a187cd45`; users: Reread Build, Alt Reread Build, R2 Alt Reread Build)
-**OLD:**
-```js
-if(at<0)return skip('the first enforcer call holds no ITEM block',RET.concat(want.map(x=>x.seat+' '+x.sid)));const RULES0=U0.slice(0,at);const piAt=RULES0.indexOf('\n\nTHE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');const RULES=piAt>=0?RULES0.slice(0,piAt):RULES0;
-```
-**NEW:**
-```js
-if(at<0)return skip('the first enforcer call holds no ITEM block',RET.concat(want.map(x=>x.seat+' '+x.sid)));const RULES0=U0.slice(0,at);const piAt=RULES0.indexOf('\n\nTHE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');const RULES=__m4?String(JB[0].body.messages[1].content||''):(piAt>=0?RULES0.slice(0,piAt):RULES0);
-```
-
-### LIB[3917] (Track2_OBJ11_Cache; sha16 `196b3f8f8340b6d4` -> `cbda78e0245702e9`; users: Reread Build, Alt Reread Build, R2 Alt Reread Build)
-**OLD:**
-```js
-const blocks={};const ids=[];const piById={};for(const j of JB){const u=String(j.body.messages[1].content||'');const ia=u.search(/\n\nITEM [A-Z]+\d+ \(/);const hd=ia>=0?u.slice(0,ia):u;const pm=hd.indexOf('\n\nTHE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');if(pm>=0){const bp=hd.slice(pm+2).replace(/^[^\n]*\n?/,'');for(const ln of bp.split(/\n(?=- for )/)){const m=ln.match(/^- for ([^()]+?) \((.+? vs .+?, the judge's own P\d+)\): ([\s\S]*)$/);if(!m)continue;for(const id of m[1].split(/\s*,\s*/)){const k=id.trim();if(k)(piById[k]=piById[k]||[]).push({meta:m[2],e:m[3]});}}}for(const p of u.split(/\n\n(?=ITEM [A-Z]+\d+ \()/)){const m=p.match(/^ITEM ([A-Z]+\d+) \(/);if(m&&!(m[1] in blocks))blocks[m[1]]=p;}for(const x of j.ids)ids.push(x);}
-```
-**NEW:**
-```js
-const blocks={};const ids=[];const piById={};for(const j of JB){const u=String((Array.isArray(j.body.messages)&&j.body.messages.length>=4?j.body.messages[3]:j.body.messages[1]).content||'');const ia=u.search(/(?:^|\n\n)ITEM [A-Z]+\d+ \(/);const hd=ia>=0?u.slice(0,ia):u;const pm=hd.indexOf('THE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');if(pm>=0){const bp=hd.slice(pm).replace(/^[^\n]*\n?/,'');for(const ln of bp.split(/\n(?=- for )/)){const m=ln.match(/^- for ([^()]+?) \((.+? vs .+?, the judge's own P\d+)\): ([\s\S]*)$/);if(!m)continue;for(const id of m[1].split(/\s*,\s*/)){const k=id.trim();if(k)(piById[k]=piById[k]||[]).push({meta:m[2],e:m[3]});}}}for(const p of u.split(/(?:^|\n\n)(?=ITEM [A-Z]+\d+ \()/)){const m=p.match(/^ITEM ([A-Z]+\d+) \(/);if(m&&!(m[1] in blocks))blocks[m[1]]=p;}for(const x of j.ids)ids.push(x);}
-```
-
-### LIB[3929] (Track2_OBJ11_Cache; sha16 `152b84486af42caf` -> `dcbac4a799a80e4d`; users: Reread Build, Alt Reread Build, R2 Alt Reread Build)
-**OLD:**
-```js
- body:{model,max_tokens:Math.max(Number(JB[0].body.max_tokens)||0,8000),temperature:0,messages:[{role:'system',content:SYS},{role:'user',content:RULES+PS+'\n\n'+HEAD+'\n\n'+c.map(x=>x.text).join('\n\n')}]}}};});
-```
-**NEW:**
-```js
- body:{model,max_tokens:Math.max(Number(JB[0].body.max_tokens)||0,8000),temperature:0,messages:__m4?[{role:'system',content:SYS},{role:'user',content:RULES},{role:'assistant',content:ACK},{role:'user',content:(PS?PS.replace(/^\n\n/,'')+'\n\n':'')+HEAD+'\n\n'+c.map(x=>x.text).join('\n\n')}]:[{role:'system',content:SYS},{role:'user',content:RULES+PS+'\n\n'+HEAD+'\n\n'+c.map(x=>x.text).join('\n\n')}]}}};});
-```
-
-### LIB[3941] (Track2_OBJ11_Cache; sha16 `e4d18dc724d3dfee` -> `342c607e37855881`; users: Reread Record, Alt Reread Record, R2 Alt Reread Record)
-**OLD:**
-```js
-   flagged_line:String(x.to),prompt_sent:k===0?((t,u)=>u==null?t:t.replace(/(\[THE ROUNDS IN FULL: \d+ characters, md5 [0-9a-f]{8}; the same in every call of this run)\]/,(a,h)=>h+'; prompt_tokens '+u+']'))(String(b.body&&b.body.messages&&b.body.messages[1]&&b.body.messages[1].content||''),(()=>{try{const p=R[i].usage.prompt_tokens;return p==null?null:p;}catch(e){return null;}})()):null,full_reply:k===0?(txt||null):null,reply_error:err,response_line:v?v.line.slice(0,1500):null,
-```
-**NEW:**
-```js
-   flagged_line:String(x.to),prompt_sent:k===0?((t,u)=>u==null?t:t.replace(/(\[THE ROUNDS IN FULL: \d+ characters, md5 [0-9a-f]{8}; the same in every call of this run)\]/,(a,h)=>h+'; prompt_tokens '+u+']'))((b.body&&Array.isArray(b.body.messages)&&b.body.messages.length>=4?(String(b.body.messages[1].content||'')+'\n\n'+String(b.body.messages[3].content||'')):String(b.body&&b.body.messages&&b.body.messages[1]&&b.body.messages[1].content||'')),(()=>{try{const p=R[i].usage.prompt_tokens;return p==null?null:p;}catch(e){return null;}})()):null,full_reply:k===0?(txt||null):null,reply_error:err,response_line:v?v.line.slice(0,1500):null,
-```
-
-### LIB[3947] (Rulings_2_3; sha16 `4a7509b320504d6c` -> `a38c38ef32186f8a`; users: Alt Gate Record, Gate Record, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[3947] (Rulings_2_3_F1_F4_KEEP; sha16 `4a7509b320504d6c` -> `d40f674e4d83a611`; users: Alt Gate Record, Gate Record, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
 function sckEval2024(seat,raw,F,baseIts,sckItems,reply,ctx,err){
@@ -779,12 +739,12 @@ function sckEval2024(seat,raw,F,baseIts,sckItems,reply,ctx,err){
  let R=null,rw='',sckErr=null;
  try{R=sbApply2024(seat,raw,F,(baseIts||[]).concat(sckAdd),ctx&&ctx.R);rw=String((R&&R.fields&&R.fields.verdict_tag)||(R&&R.tag)||(F&&F.verdict_tag)||'').toUpperCase().replace(/[^A-Z].*$/,'');}catch(e){R=null;sckErr=String(e&&e.message||e).slice(0,300);}
  const sck=[];
- for(const x of S){const a=A[x.gid];const ans=err?'NO REPLY':a?a.ans:'NOT READ';const still=!R||!rw?true:SCK624.open(R.text,rw,x.key,(R&&R.dr2)||(ctx&&ctx.R&&ctx.R.DR2)||'');const cured=ans==='CHANGE'&&!still;
+ for(const x of S){const a=A[x.gid];const ans=err?'NO REPLY':a?a.ans:'NOT READ';const still=!R||!rw?true:SCK624.open(R.text,rw,x.key,(R&&R.dr2)||(ctx&&ctx.R&&ctx.R.DR2)||'',ctx&&ctx.DL);const cured=ans==='CHANGE'&&!still;
   sck.push({gid:x.gid,kind:x.kind,key:x.key,lines:x.lines,ans,to:a&&a.to||'',reason:a&&a.why||'',line:a&&a.line||null,cured,why:cured?'the change was applied and the re-check no longer finds the disagreement':ans==='KEEP'?'KEEP: the disagreement stays (a KEEP does not cure this item)':ans==='CHANGE'?(R?'the change was applied and the re-check still finds the disagreement':'the change could not be applied for the re-check: '+(sckErr||'no verdict word after the re-check')):'no answer to this item'});}
  return {sck,sckAdd,err:sckErr,uncured:sck.filter(z=>!z.cured).length};}
 ```
 
-### LIB[3950] (Rulings_2_3; sha16 `2758fcc6477bf9a7` -> `d7b9a103e9fbb3f8`; users: Alt Gate Build, Alt Gate Record, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
+### LIB[3950] (Rulings_2_3_F1_F4_KEEP; sha16 `2758fcc6477bf9a7` -> `f1e517e52c5ad58a`; users: Alt Gate Build, Alt Gate Record, Gate Build, Gate Record, R2 Alt Gate Build, R2 Alt Gate Record, Late Gate Build, Alt Late Gate Build, R2 Alt Late Gate Build)
 **OLD:**
 ```js
 function gbEmit2024(G,seat,raw,F,its){
@@ -815,511 +775,11 @@ function gbEmit2024(G,seat,raw,F,its,ctx){
   const w=String((G.R1&&G.R1.fields&&G.R1.fields.verdict_tag)||(G.R1&&G.R1.tag)||(F&&F.verdict_tag)||'').toUpperCase().replace(/[^A-Z].*$/,'');
   const __dr2=(G.R1&&G.R1.dr2)||(ctx&&ctx.R&&ctx.R.DR2)||'';
   const __noKsc=/\[AUDIT v48: KEYSTONE CONSISTENCY UNCURED\b/.test(String(raw||''))||(its||[]).some(z=>z&&z.rule==='E-KSC'&&z.ans!=='CHANGE');
-  if(w)for(const z of SCK624.items(t1,w,__dr2))if(z&&z.send&&!(__noKsc&&/^SCK KSC\b/.test(String(z.key||''))))G.items.push({kind:z.kind,src:'E-SCK',key:z.key,lines:z.lines,text:z.text,why:z.text,live:true});}
+  if(w)for(const z of SCK624.items(t1,w,__dr2,ctx&&ctx.DL))if(z&&z.send&&!(__noKsc&&/^SCK KSC\b/.test(String(z.key||''))))G.items.push({kind:z.kind,src:'E-SCK',key:z.key,lines:z.lines,text:z.text,why:z.text,live:true});}
  G.items.forEach((x,i)=>{x.gid='G'+(i+1);});
  return G;}
 ```
 
-## 3. Verbatim Non-Library Node Diffs (`6` Main + `2` Child)
+## 3. Verbatim Non-Library Node Diffs (`0` Changed -- Main `Shared Library` ONLY, Child UNTOUCHED)
 
-### main (moMxiV4Irg1uRBZN): Judge Enforcer Retry Build (stub=true; sha16 `6df7f6f59f2c4b0b` -> `c61884b6345603b8`)
-**OLD:**
-```js
-const __RL=(T=>{const __K="__RL",a=T.indexOf('\n/*LIB*/')+8,b=T.lastIndexOf('\n/*MAP*/'),c=T.lastIndexOf('\n/*END*/'),mi=T.indexOf('\n/*MIDX*/\n',c),li=T.indexOf('\n/*LIDX*/',c),le=T.indexOf('\n',li+9);let M=null;if(a>=8&&b>a&&c>b&&mi>=c&&li>mi&&le>li){const p=T.indexOf('\n'+__K+'\t',mi+9);if(p>=0&&p<li){const q=p+__K.length+2,e=T.indexOf('\n',q),t=T.indexOf('\t',q);if(t>q&&t<e&&e<=li)M=JSON.parse(T.slice(b+8+parseInt(T.slice(q,t),36),b+8+parseInt(T.slice(t+1,e),36)));}}if(!M)throw new Error('ASK 573: the Shared Library holds no __RL entry');const U=[],G={};for(const x of M.p){if(typeof x==='number'){if(G[x]==null){G[x]=U.length;U.push(x);}}else if(typeof x[0]==='number')for(let j=x[0];j<=x[1];j++)if(G[j]==null){G[j]=U.length;U.push(j);}}const L=U.length?JSON.parse('['+U.map(k=>{const x=li+9+k*12,s=parseInt(T.slice(x,x+6),36),t=parseInt(T.slice(x+6,x+12),36);if(k<0||x+12>le||!(s>=0&&t>s&&a+t<=b))throw new Error('pkgLIB: bad slice '+k);return T.slice(a+s,a+t);}).join(',')+']'):[];const S=M.p.map(e=>typeof e==='number'?L[G[e]]:typeof e[0]==='string'?e[0]:Array.from({length:Math.max(0,e[1]-e[0]+1)},(_,j)=>L[G[e[0]+j]]).join('\n')).join('\n');if(S.length!==M.n)throw new Error('ASK 573: rebuilt __RL is '+S.length+', expected '+M.n);return new Function(S+'\nreturn __RL;')();})($('Shared Library').params.jsCode);
-const __ri12=(l,form)=>{try{const r=__RL.readLine(String(l==null?'':l).trim());return r&&r.form===form&&r.f&&!r.f.restated&&!r.f.why?r:null;}catch(e){return null;}};
-const B=$('Judge Enforcer Build').all().map(x=>x.json);const R=$input.all().map(x=>x.json);
-const why=(r,b)=>{if(!r)return 'no reply';if(r.error)return 'error: '+String(r.error.message||JSON.stringify(r.error)).slice(0,160);const c=r.choices&&r.choices[0];if(!c)return 'no choices ('+String(r.message||Object.keys(r).slice(0,6).join(',')).slice(0,120)+')';
- if(c.finish_reason==='length')return 'finish_reason length (the reply was cut at the token cap)';if(!String((c.message&&c.message.content)||'').trim())return 'empty content';
- {const txt=String((c.message&&c.message.content)||'');let n=(txt.match(/^[ \t>*_`-]*ENFORCER\s*:/gim)||[]).length;for(const l of txt.split('\n')){const mm=l.replace(/[*_`]+/g,'').trim().match(/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+)\s*(?:--|—|–|-)/i);if(!mm)continue;const c=((b&&b.ids)||[]).filter(x=>String(x.id).toUpperCase().startsWith(mm[1].toUpperCase()+'.'));if(c.length>1&&__eplOK(c))n+=c.length-1;}  const want=(b&&Array.isArray(b.ids))?b.ids.length:0;if(want>=2&&want-n>=2)return 'short reply: '+n+' ENFORCER line(s) for '+want+' item ids (finish_reason '+(c.finish_reason||'none')+')';}
- return null;};
-const __eplOK=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const g=x=>x.rule==='E-PREM'?((()=>{const r=__ri12(x.flagged_line,'CONCEDED');return r?r.f.n===0:/CONCEDED LINKS\s*:\s*0\b/i.test(String(x.flagged_line||''));})()?'SPARED':null)  :(String(x.grade||'')+'|'+String(x.flagged_line||''));const a=ids.map(g);return a[0]!==null&&a.every(y=>y===a[0]);};
-const out=[];
-B.forEach((b,i)=>{if(!b||b.je_skip||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages))return;const w=why(R[i],b);if(!w)return;
- const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\d+) \(/)||[])[1]}));
- if(its.length<2)return;
- const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;
- const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}
- [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const body={...b.body,messages:[b.body.messages[0],{...b.body.messages[1],content:head+'\n\n'+g.map(x=>x.t).join('\n\n')}]};
-  out.push({json:{esr_retry:true,esr_of:i,esr_half:h+1,esr_why:w,ids:g.flatMap(x=>own(x.p)),body,model:b.model,run_token:b.run_token}});});});
-return out.length?out:[{json:{esr_retry:false}}];
-```
-**NEW:**
-```js
-const __RL=(T=>{const __K="__RL",a=T.indexOf('\n/*LIB*/')+8,b=T.lastIndexOf('\n/*MAP*/'),c=T.lastIndexOf('\n/*END*/'),mi=T.indexOf('\n/*MIDX*/\n',c),li=T.indexOf('\n/*LIDX*/',c),le=T.indexOf('\n',li+9);let M=null;if(a>=8&&b>a&&c>b&&mi>=c&&li>mi&&le>li){const p=T.indexOf('\n'+__K+'\t',mi+9);if(p>=0&&p<li){const q=p+__K.length+2,e=T.indexOf('\n',q),t=T.indexOf('\t',q);if(t>q&&t<e&&e<=li)M=JSON.parse(T.slice(b+8+parseInt(T.slice(q,t),36),b+8+parseInt(T.slice(t+1,e),36)));}}if(!M)throw new Error('ASK 573: the Shared Library holds no __RL entry');const U=[],G={};for(const x of M.p){if(typeof x==='number'){if(G[x]==null){G[x]=U.length;U.push(x);}}else if(typeof x[0]==='number')for(let j=x[0];j<=x[1];j++)if(G[j]==null){G[j]=U.length;U.push(j);}}const L=U.length?JSON.parse('['+U.map(k=>{const x=li+9+k*12,s=parseInt(T.slice(x,x+6),36),t=parseInt(T.slice(x+6,x+12),36);if(k<0||x+12>le||!(s>=0&&t>s&&a+t<=b))throw new Error('pkgLIB: bad slice '+k);return T.slice(a+s,a+t);}).join(',')+']'):[];const S=M.p.map(e=>typeof e==='number'?L[G[e]]:typeof e[0]==='string'?e[0]:Array.from({length:Math.max(0,e[1]-e[0]+1)},(_,j)=>L[G[e[0]+j]]).join('\n')).join('\n');if(S.length!==M.n)throw new Error('ASK 573: rebuilt __RL is '+S.length+', expected '+M.n);return new Function(S+'\nreturn __RL;')();})($('Shared Library').params.jsCode);
-const __ri12=(l,form)=>{try{const r=__RL.readLine(String(l==null?'':l).trim());return r&&r.form===form&&r.f&&!r.f.restated&&!r.f.why?r:null;}catch(e){return null;}};
-const B=$('Judge Enforcer Build').all().map(x=>x.json);const R=$input.all().map(x=>x.json);
-const why=(r,b)=>{if(!r)return 'no reply';if(r.error)return 'error: '+String(r.error.message||JSON.stringify(r.error)).slice(0,160);const c=r.choices&&r.choices[0];if(!c)return 'no choices ('+String(r.message||Object.keys(r).slice(0,6).join(',')).slice(0,120)+')';
- if(c.finish_reason==='length')return 'finish_reason length (the reply was cut at the token cap)';if(!String((c.message&&c.message.content)||'').trim())return 'empty content';
- {const txt=String((c.message&&c.message.content)||'');let n=(txt.match(/^[ \t>*_`-]*ENFORCER\s*:/gim)||[]).length;for(const l of txt.split('\n')){const mm=l.replace(/[*_`]+/g,'').trim().match(/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+)\s*(?:--|—|–|-)/i);if(!mm)continue;const c=((b&&b.ids)||[]).filter(x=>String(x.id).toUpperCase().startsWith(mm[1].toUpperCase()+'.'));if(c.length>1&&__eplOK(c))n+=c.length-1;}  const want=(b&&Array.isArray(b.ids))?b.ids.length:0;if(want>=2&&want-n>=2)return 'short reply: '+n+' ENFORCER line(s) for '+want+' item ids (finish_reason '+(c.finish_reason||'none')+')';}
- return null;};
-const __eplOK=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const g=x=>x.rule==='E-PREM'?((()=>{const r=__ri12(x.flagged_line,'CONCEDED');return r?r.f.n===0:/CONCEDED LINKS\s*:\s*0\b/i.test(String(x.flagged_line||''));})()?'SPARED':null)  :(String(x.grade||'')+'|'+String(x.flagged_line||''));const a=ids.map(g);return a[0]!==null&&a.every(y=>y===a[0]);};
-const out=[];
-B.forEach((b,i)=>{if(!b||b.je_skip||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages))return;const w=why(R[i],b);if(!w)return;
- const m4=b.body.messages.length>=4;const msg=String((m4?b.body.messages[3]:b.body.messages[1])&&((m4?b.body.messages[3]:b.body.messages[1]).content)||'');const parts=m4?(/^ITEM [A-Z]\d+ \(/.test(msg)?[''].concat(msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/)):msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/)):msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\d+) \(/)||[])[1]}));
- if(its.length<2)return;
- const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;
- const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}
- [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const tail=(head?head+'\n\n':'')+g.map(x=>x.t).join('\n\n');const body={...b.body,messages:m4?[b.body.messages[0],b.body.messages[1],b.body.messages[2],{...b.body.messages[3],content:tail}]:[b.body.messages[0],{...b.body.messages[1],content:tail}]};
-  out.push({json:{esr_retry:true,esr_of:i,esr_half:h+1,esr_why:w,ids:g.flatMap(x=>own(x.p)),body,model:b.model,run_token:b.run_token}});});});
-return out.length?out:[{json:{esr_retry:false}}];
-```
-
-### main (moMxiV4Irg1uRBZN): Alt Judge Enforcer Retry Build (stub=true; sha16 `26ea011cda392c52` -> `76e8a637ff08a76d`)
-**OLD:**
-```js
-const __RL=(T=>{const __K="__RL",a=T.indexOf('\n/*LIB*/')+8,b=T.lastIndexOf('\n/*MAP*/'),c=T.lastIndexOf('\n/*END*/'),mi=T.indexOf('\n/*MIDX*/\n',c),li=T.indexOf('\n/*LIDX*/',c),le=T.indexOf('\n',li+9);let M=null;if(a>=8&&b>a&&c>b&&mi>=c&&li>mi&&le>li){const p=T.indexOf('\n'+__K+'\t',mi+9);if(p>=0&&p<li){const q=p+__K.length+2,e=T.indexOf('\n',q),t=T.indexOf('\t',q);if(t>q&&t<e&&e<=li)M=JSON.parse(T.slice(b+8+parseInt(T.slice(q,t),36),b+8+parseInt(T.slice(t+1,e),36)));}}if(!M)throw new Error('ASK 573: the Shared Library holds no __RL entry');const U=[],G={};for(const x of M.p){if(typeof x==='number'){if(G[x]==null){G[x]=U.length;U.push(x);}}else if(typeof x[0]==='number')for(let j=x[0];j<=x[1];j++)if(G[j]==null){G[j]=U.length;U.push(j);}}const L=U.length?JSON.parse('['+U.map(k=>{const x=li+9+k*12,s=parseInt(T.slice(x,x+6),36),t=parseInt(T.slice(x+6,x+12),36);if(k<0||x+12>le||!(s>=0&&t>s&&a+t<=b))throw new Error('pkgLIB: bad slice '+k);return T.slice(a+s,a+t);}).join(',')+']'):[];const S=M.p.map(e=>typeof e==='number'?L[G[e]]:typeof e[0]==='string'?e[0]:Array.from({length:Math.max(0,e[1]-e[0]+1)},(_,j)=>L[G[e[0]+j]]).join('\n')).join('\n');if(S.length!==M.n)throw new Error('ASK 573: rebuilt __RL is '+S.length+', expected '+M.n);return new Function(S+'\nreturn __RL;')();})($('Shared Library').params.jsCode);
-const __ri12=(l,form)=>{try{const r=__RL.readLine(String(l==null?'':l).trim());return r&&r.form===form&&r.f&&!r.f.restated&&!r.f.why?r:null;}catch(e){return null;}};
-const B=$('Alt Judge Enforcer Build').all().map(x=>x.json);const R=$input.all().map(x=>x.json);
-const why=(r,b)=>{if(!r)return 'no reply';if(r.error)return 'error: '+String(r.error.message||JSON.stringify(r.error)).slice(0,160);const c=r.choices&&r.choices[0];if(!c)return 'no choices ('+String(r.message||Object.keys(r).slice(0,6).join(',')).slice(0,120)+')';
- if(c.finish_reason==='length')return 'finish_reason length (the reply was cut at the token cap)';if(!String((c.message&&c.message.content)||'').trim())return 'empty content';
- {const txt=String((c.message&&c.message.content)||'');let n=(txt.match(/^[ \t>*_`-]*ENFORCER\s*:/gim)||[]).length;for(const l of txt.split('\n')){const mm=l.replace(/[*_`]+/g,'').trim().match(/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRSW]\d+)\s*(?:--|—|–|-)/i);if(!mm)continue;const c=((b&&b.ids)||[]).filter(x=>String(x.id).toUpperCase().startsWith(mm[1].toUpperCase()+'.'));if(c.length>1&&__eplOK(c))n+=c.length-1;}  const want=(b&&Array.isArray(b.ids))?b.ids.length:0;if(want>=2&&want-n>=2)return 'short reply: '+n+' ENFORCER line(s) for '+want+' item ids (finish_reason '+(c.finish_reason||'none')+')';}
- return null;};
-const __eplOK=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const g=x=>x.rule==='E-PREM'?((()=>{const r=__ri12(x.flagged_line,'CONCEDED');return r?r.f.n===0:/CONCEDED LINKS\s*:\s*0\b/i.test(String(x.flagged_line||''));})()?'SPARED':null)  :(String(x.grade||'')+'|'+String(x.flagged_line||''));const a=ids.map(g);return a[0]!==null&&a.every(y=>y===a[0]);};
-const out=[];
-B.forEach((b,i)=>{if(!b||b.je_skip||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages))return;const w=why(R[i],b);if(!w)return;
- const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\d+) \(/)||[])[1]}));
- if(its.length<2)return;
- const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;
- const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}
- [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const body={...b.body,messages:[b.body.messages[0],{...b.body.messages[1],content:head+'\n\n'+g.map(x=>x.t).join('\n\n')}]};
-  out.push({json:{esr_retry:true,esr_of:i,esr_half:h+1,esr_why:w,ids:g.flatMap(x=>own(x.p)),body,model:b.model,run_token:b.run_token}});});});
-return out.length?out:[{json:{esr_retry:false}}];
-```
-**NEW:**
-```js
-const __RL=(T=>{const __K="__RL",a=T.indexOf('\n/*LIB*/')+8,b=T.lastIndexOf('\n/*MAP*/'),c=T.lastIndexOf('\n/*END*/'),mi=T.indexOf('\n/*MIDX*/\n',c),li=T.indexOf('\n/*LIDX*/',c),le=T.indexOf('\n',li+9);let M=null;if(a>=8&&b>a&&c>b&&mi>=c&&li>mi&&le>li){const p=T.indexOf('\n'+__K+'\t',mi+9);if(p>=0&&p<li){const q=p+__K.length+2,e=T.indexOf('\n',q),t=T.indexOf('\t',q);if(t>q&&t<e&&e<=li)M=JSON.parse(T.slice(b+8+parseInt(T.slice(q,t),36),b+8+parseInt(T.slice(t+1,e),36)));}}if(!M)throw new Error('ASK 573: the Shared Library holds no __RL entry');const U=[],G={};for(const x of M.p){if(typeof x==='number'){if(G[x]==null){G[x]=U.length;U.push(x);}}else if(typeof x[0]==='number')for(let j=x[0];j<=x[1];j++)if(G[j]==null){G[j]=U.length;U.push(j);}}const L=U.length?JSON.parse('['+U.map(k=>{const x=li+9+k*12,s=parseInt(T.slice(x,x+6),36),t=parseInt(T.slice(x+6,x+12),36);if(k<0||x+12>le||!(s>=0&&t>s&&a+t<=b))throw new Error('pkgLIB: bad slice '+k);return T.slice(a+s,a+t);}).join(',')+']'):[];const S=M.p.map(e=>typeof e==='number'?L[G[e]]:typeof e[0]==='string'?e[0]:Array.from({length:Math.max(0,e[1]-e[0]+1)},(_,j)=>L[G[e[0]+j]]).join('\n')).join('\n');if(S.length!==M.n)throw new Error('ASK 573: rebuilt __RL is '+S.length+', expected '+M.n);return new Function(S+'\nreturn __RL;')();})($('Shared Library').params.jsCode);
-const __ri12=(l,form)=>{try{const r=__RL.readLine(String(l==null?'':l).trim());return r&&r.form===form&&r.f&&!r.f.restated&&!r.f.why?r:null;}catch(e){return null;}};
-const B=$('Alt Judge Enforcer Build').all().map(x=>x.json);const R=$input.all().map(x=>x.json);
-const why=(r,b)=>{if(!r)return 'no reply';if(r.error)return 'error: '+String(r.error.message||JSON.stringify(r.error)).slice(0,160);const c=r.choices&&r.choices[0];if(!c)return 'no choices ('+String(r.message||Object.keys(r).slice(0,6).join(',')).slice(0,120)+')';
- if(c.finish_reason==='length')return 'finish_reason length (the reply was cut at the token cap)';if(!String((c.message&&c.message.content)||'').trim())return 'empty content';
- {const txt=String((c.message&&c.message.content)||'');let n=(txt.match(/^[ \t>*_`-]*ENFORCER\s*:/gim)||[]).length;for(const l of txt.split('\n')){const mm=l.replace(/[*_`]+/g,'').trim().match(/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRSW]\d+)\s*(?:--|—|–|-)/i);if(!mm)continue;const c=((b&&b.ids)||[]).filter(x=>String(x.id).toUpperCase().startsWith(mm[1].toUpperCase()+'.'));if(c.length>1&&__eplOK(c))n+=c.length-1;}  const want=(b&&Array.isArray(b.ids))?b.ids.length:0;if(want>=2&&want-n>=2)return 'short reply: '+n+' ENFORCER line(s) for '+want+' item ids (finish_reason '+(c.finish_reason||'none')+')';}
- return null;};
-const __eplOK=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const g=x=>x.rule==='E-PREM'?((()=>{const r=__ri12(x.flagged_line,'CONCEDED');return r?r.f.n===0:/CONCEDED LINKS\s*:\s*0\b/i.test(String(x.flagged_line||''));})()?'SPARED':null)  :(String(x.grade||'')+'|'+String(x.flagged_line||''));const a=ids.map(g);return a[0]!==null&&a.every(y=>y===a[0]);};
-const out=[];
-B.forEach((b,i)=>{if(!b||b.je_skip||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages))return;const w=why(R[i],b);if(!w)return;
- const m4=b.body.messages.length>=4;const msg=String((m4?b.body.messages[3]:b.body.messages[1])&&((m4?b.body.messages[3]:b.body.messages[1]).content)||'');const parts=m4?(/^ITEM [A-Z]\d+ \(/.test(msg)?[''].concat(msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/)):msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/)):msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\d+) \(/)||[])[1]}));
- if(its.length<2)return;
- const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;
- const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}
- [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const tail=(head?head+'\n\n':'')+g.map(x=>x.t).join('\n\n');const body={...b.body,messages:m4?[b.body.messages[0],b.body.messages[1],b.body.messages[2],{...b.body.messages[3],content:tail}]:[b.body.messages[0],{...b.body.messages[1],content:tail}]};
-  out.push({json:{esr_retry:true,esr_of:i,esr_half:h+1,esr_why:w,ids:g.flatMap(x=>own(x.p)),body,model:b.model,run_token:b.run_token}});});});
-return out.length?out:[{json:{esr_retry:false}}];
-```
-
-### main (moMxiV4Irg1uRBZN): Judge Enforcer Resend Build (stub=false; sha16 `59170e7ba4dcf75a` -> `076ab794e3f27783`)
-**OLD:**
-```js
-if(false){$("Judge Enforcer Build");$("Judge Enforcer Call openrouter");$("Judge Enforcer Retry Build");$("Judge Enforcer Retry Call openrouter");}
-const RB=$('Judge Enforcer Retry Build').all().map(x=>x.json),out=[];
-let RR=[];try{if($('Judge Enforcer Retry Call openrouter').isExecuted)RR=$('Judge Enforcer Retry Call openrouter').all().map(x=>x.json);}catch(e){RR=[];}
-if(RR.length)RB.forEach((h,k)=>{const r=RR[k];const c=r&&Array.isArray(r.choices)&&r.choices[0];const w=!c?'no choices':!String((c.message&&c.message.content)||'').trim()?(c.finish_reason==='length'?'empty content (finish_reason length)':'empty content'):null;if(h&&h.esr_retry===true&&h.body&&w)out.push({json:{ers_resend:true,ers_k:k,ers_why:w,body:h.body,model:h.model,run_token:h.run_token}});});
-try{
- let B=[];try{B=$('Judge Enforcer Build').all().map(x=>x.json);}catch(e){B=[];}
- let R0=[];try{if($('Judge Enforcer Call openrouter').isExecuted)R0=$('Judge Enforcer Call openrouter').all().map(x=>x.json);}catch(e){R0=[];}
- const first=B[0]||{};
- if(!first.je_skip&&B.length&&R0.length){
-  let nb=B.slice(),nr=R0.slice();
-  if(RR.length){const nbx=[],nrx=[];B.forEach((b,i)=>{const hs=RB.map((h,k)=>({h,r:RR[k]})).filter(z=>z.h&&z.h.esr_retry===true&&z.h.esr_of===i);if(!hs.length){nbx.push(b);nrx.push(R0[i]);return;}for(const z of hs){nbx.push({...b,ids:z.h.ids,body:z.h.body});nrx.push(z.r||{});}});nb=nbx;nr=nrx;}
-  const V1={};const RX=/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)(?:\s*(?:\(\s*[A-Za-z][\w.-]*\s*\)|,\s*[A-Za-z][\w.-]*))?\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i;
-  const __eplSame=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const a=ids.map(x=>String(x.grade||'')+'|'+String(x.flagged_line||''));return a.every(y=>y===a[0]);};
-  nr.forEach((r,i)=>{let txt='';try{txt=String(r.choices[0].message.content||'');}catch(e){return;}if(!txt.trim())return;const __sk=[];
-   for(const l of txt.split('\n')){let __t=l.replace(/[*_`]+/g,'').trim();{const __sf=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*\(\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)\s*\)\s*((?:--|—|–|-)[\s\S]*)$/i);if(__sf&&!/^[BVKYHZPRS]\d/i.test(__sf[1]))__t='ENFORCER: '+__sf[2]+' ('+__sf[1]+') '+__sf[3];}const m=__t.match(RX);
-    if(m&&!/\./.test(m[1])){const __c=((nb[i]||{}).ids||[]).filter(x=>String(x.id).toUpperCase().startsWith(m[1].toUpperCase()+'.'));if(__c.length>1&&__eplSame(__c)){for(const x of __c){const id=String(x.id).toUpperCase();if(!V1[id])V1[id]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};}continue;}if(__c.length!==1)continue;m[1]=__c[0].id;}
-    if(m){V1[m[1].toUpperCase()]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};continue;}
-    const s=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i);if(s&&!/^[BVKYHZPRS]\d/i.test(s[1]))__sk.push(s);}
-   if(__sk.length){const ids=((nb[i]||{}).ids||[]);if(ids.length===__sk.length&&__sk.map(s=>s[1].toLowerCase()).join('|')===ids.map(x=>String(x.seat||'').toLowerCase()).join('|'))ids.forEach((x,k)=>{const id=String(x.id).toUpperCase();if(!V1[id]){const s=__sk[k];V1[id]={v:s[2].toUpperCase(),right:(s[3]||'').toUpperCase()};}});}
-  });
-  const byBlk=new Map();let sys0=null,hdr0=null;
-  nb.forEach((b,i)=>{if(!b||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages)||b.body.messages.length<2)return;
-   if(sys0==null)sys0=String(b.body.messages[0].content||'');
-   const u=String(b.body.messages[1].content||'');const at=u.search(/\n\nITEM [A-Z]+\d+ \(/);
-   if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\n\nTHE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}
-   const blks={};for(const p of u.split(/\n\n(?=ITEM [A-Z]+\d+ \()/)){const m=p.match(/^ITEM ([A-Z]+\d+) \(/);if(m)blks[m[1]]=p;}
-   for(const x of b.ids){if(!x||x.rule!=='E-ANS')continue;const id=String(x.id||'').toUpperCase();const v=V1[id];if(!v||v.v!=='DISAGREE')continue;
-    const g0=String(x.grade||'').toUpperCase();const g=g0==='FAILS'?'MISSES':g0;
-    if(!((g==='MEETS'&&v.right==='MISSES')||(g==='MISSES'&&v.right==='MEETS')))continue;
-    const bk=id.split('.')[0];const blk=blks[bk];if(!blk)continue;
-    if(!byBlk.has(bk))byBlk.set(bk,{bk,blk,ids:[]});const gEnt=byBlk.get(bk);if(!gEnt.ids.some(z=>String(z.id).toUpperCase()===id))gEnt.ids.push({...x,id});
-   }
-  });
-  if(byBlk.size&&sys0!=null&&hdr0!=null){
-   const CALL_CHARS=40000;const batches=[[]];let used=0;
-   for(const gEnt of byBlk.values()){
-    const rline=gEnt.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+gEnt.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'\nREPLY LINE DUE FOR THIS ITEM: '+gEnt.ids[0].id;
-    const txt=gEnt.blk.replace(/\nREPLY LINES DUE FOR THIS ITEM:[^\n]*/,'')+rline;
-    const sz=txt.length+2;
-    if(used+sz>CALL_CHARS&&batches[batches.length-1].length){batches.push([]);used=0;}
-    batches[batches.length-1].push({bk:gEnt.bk,ids:gEnt.ids,txt});used+=sz;
-   }
-   const b0=nb.find(x=>x&&x.body)||first;const mt=Math.max(Number(b0.body&&b0.body.max_tokens)||0,16000);
-   batches.forEach((c,ci)=>{if(!c.length)return;const body={model:b0.model,max_tokens:mt,temperature:0,messages:[{role:'system',content:sys0},{role:'user',content:hdr0+'\n\n'+c.map(z=>z.txt).join('\n\n')}]};
-    out.push({json:{ers_resend:true,ers_s2:true,s2_call:ci+1,s2_calls:batches.length,ids:c.flatMap(z=>z.ids),body,model:b0.model,run_token:b0.run_token||first.run_token||null}});});
-  }
- }
-}catch(__e){if(out.length)out[0].json.s2_build_error=String(__e&&__e.message||__e).slice(0,200);}
-return out.length?out:[{json:{ers_resend:false}}];
-```
-**NEW:**
-```js
-if(false){$("Judge Enforcer Build");$("Judge Enforcer Call openrouter");$("Judge Enforcer Retry Build");$("Judge Enforcer Retry Call openrouter");}
-const RB=$('Judge Enforcer Retry Build').all().map(x=>x.json),out=[];
-let RR=[];try{if($('Judge Enforcer Retry Call openrouter').isExecuted)RR=$('Judge Enforcer Retry Call openrouter').all().map(x=>x.json);}catch(e){RR=[];}
-if(RR.length)RB.forEach((h,k)=>{const r=RR[k];const c=r&&Array.isArray(r.choices)&&r.choices[0];const w=!c?'no choices':!String((c.message&&c.message.content)||'').trim()?(c.finish_reason==='length'?'empty content (finish_reason length)':'empty content'):null;if(h&&h.esr_retry===true&&h.body&&w)out.push({json:{ers_resend:true,ers_k:k,ers_why:w,body:h.body,model:h.model,run_token:h.run_token}});});
-try{
- let B=[];try{B=$('Judge Enforcer Build').all().map(x=>x.json);}catch(e){B=[];}
- let R0=[];try{if($('Judge Enforcer Call openrouter').isExecuted)R0=$('Judge Enforcer Call openrouter').all().map(x=>x.json);}catch(e){R0=[];}
- const first=B[0]||{};
- if(!first.je_skip&&B.length&&R0.length){
-  let nb=B.slice(),nr=R0.slice();
-  if(RR.length){const nbx=[],nrx=[];B.forEach((b,i)=>{const hs=RB.map((h,k)=>({h,r:RR[k]})).filter(z=>z.h&&z.h.esr_retry===true&&z.h.esr_of===i);if(!hs.length){nbx.push(b);nrx.push(R0[i]);return;}for(const z of hs){nbx.push({...b,ids:z.h.ids,body:z.h.body});nrx.push(z.r||{});}});nb=nbx;nr=nrx;}
-  const V1={};const RX=/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)(?:\s*(?:\(\s*[A-Za-z][\w.-]*\s*\)|,\s*[A-Za-z][\w.-]*))?\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i;
-  const __eplSame=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const a=ids.map(x=>String(x.grade||'')+'|'+String(x.flagged_line||''));return a.every(y=>y===a[0]);};
-  nr.forEach((r,i)=>{let txt='';try{txt=String(r.choices[0].message.content||'');}catch(e){return;}if(!txt.trim())return;const __sk=[];
-   for(const l of txt.split('\n')){let __t=l.replace(/[*_`]+/g,'').trim();{const __sf=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*\(\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)\s*\)\s*((?:--|—|–|-)[\s\S]*)$/i);if(__sf&&!/^[BVKYHZPRS]\d/i.test(__sf[1]))__t='ENFORCER: '+__sf[2]+' ('+__sf[1]+') '+__sf[3];}const m=__t.match(RX);
-    if(m&&!/\./.test(m[1])){const __c=((nb[i]||{}).ids||[]).filter(x=>String(x.id).toUpperCase().startsWith(m[1].toUpperCase()+'.'));if(__c.length>1&&__eplSame(__c)){for(const x of __c){const id=String(x.id).toUpperCase();if(!V1[id])V1[id]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};}continue;}if(__c.length!==1)continue;m[1]=__c[0].id;}
-    if(m){V1[m[1].toUpperCase()]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};continue;}
-    const s=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i);if(s&&!/^[BVKYHZPRS]\d/i.test(s[1]))__sk.push(s);}
-   if(__sk.length){const ids=((nb[i]||{}).ids||[]);if(ids.length===__sk.length&&__sk.map(s=>s[1].toLowerCase()).join('|')===ids.map(x=>String(x.seat||'').toLowerCase()).join('|'))ids.forEach((x,k)=>{const id=String(x.id).toUpperCase();if(!V1[id]){const s=__sk[k];V1[id]={v:s[2].toUpperCase(),right:(s[3]||'').toUpperCase()};}});}
-  });
-  const byBlk=new Map();let sys0=null,hdr0=null,ack0=null;
-  nb.forEach((b,i)=>{if(!b||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages)||b.body.messages.length<2)return;
-   const m4=b.body.messages.length>=4;
-   if(sys0==null)sys0=String(b.body.messages[0].content||'');
-   if(m4){if(hdr0==null)hdr0=String(b.body.messages[1].content||'');if(ack0==null)ack0=String(b.body.messages[2].content||'');}
-   const u=String((m4?b.body.messages[3]:b.body.messages[1]).content||'');const at=u.search(/(?:^|\n\n)ITEM [A-Z]+\d+ \(/);
-   if(!m4&&hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\n\nTHE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}
-   const blks={};for(const p of u.split(/(?:^|\n\n)(?=ITEM [A-Z]+\d+ \()/)){const m=p.match(/^ITEM ([A-Z]+\d+) \(/);if(m)blks[m[1]]=p;}
-   for(const x of b.ids){if(!x||x.rule!=='E-ANS')continue;const id=String(x.id||'').toUpperCase();const v=V1[id];if(!v||v.v!=='DISAGREE')continue;
-    const g0=String(x.grade||'').toUpperCase();const g=g0==='FAILS'?'MISSES':g0;
-    if(!((g==='MEETS'&&v.right==='MISSES')||(g==='MISSES'&&v.right==='MEETS')))continue;
-    const bk=id.split('.')[0];const blk=blks[bk];if(!blk)continue;
-    if(!byBlk.has(bk))byBlk.set(bk,{bk,blk,ids:[]});const gEnt=byBlk.get(bk);if(!gEnt.ids.some(z=>String(z.id).toUpperCase()===id))gEnt.ids.push({...x,id});
-   }
-  });
-  if(byBlk.size&&sys0!=null&&hdr0!=null){
-   const CALL_CHARS=40000;const batches=[[]];let used=0;
-   for(const gEnt of byBlk.values()){
-    const rline=gEnt.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+gEnt.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'\nREPLY LINE DUE FOR THIS ITEM: '+gEnt.ids[0].id;
-    const txt=gEnt.blk.replace(/\nREPLY LINES DUE FOR THIS ITEM:[^\n]*/,'')+rline;
-    const sz=txt.length+2;
-    if(used+sz>CALL_CHARS&&batches[batches.length-1].length){batches.push([]);used=0;}
-    batches[batches.length-1].push({bk:gEnt.bk,ids:gEnt.ids,txt});used+=sz;
-   }
-   const b0=nb.find(x=>x&&x.body)||first;const mt=Math.max(Number(b0.body&&b0.body.max_tokens)||0,16000);
-   batches.forEach((c,ci)=>{if(!c.length)return;const body={model:b0.model,max_tokens:mt,temperature:0,messages:ack0!=null?[{role:'system',content:sys0},{role:'user',content:hdr0},{role:'assistant',content:ack0},{role:'user',content:c.map(z=>z.txt).join('\n\n')}]:[{role:'system',content:sys0},{role:'user',content:hdr0+'\n\n'+c.map(z=>z.txt).join('\n\n')}]};
-    out.push({json:{ers_resend:true,ers_s2:true,s2_call:ci+1,s2_calls:batches.length,ids:c.flatMap(z=>z.ids),body,model:b0.model,run_token:b0.run_token||first.run_token||null}});});
-  }
- }
-}catch(__e){if(out.length)out[0].json.s2_build_error=String(__e&&__e.message||__e).slice(0,200);}
-return out.length?out:[{json:{ers_resend:false}}];
-```
-
-### main (moMxiV4Irg1uRBZN): Alt Judge Enforcer Resend Build (stub=false; sha16 `d5e3c626328d3787` -> `9ba2b24511bb2dbd`)
-**OLD:**
-```js
-if(false){$("Alt Judge Enforcer Build");$("Alt Judge Enforcer Call openrouter");$("Alt Judge Enforcer Retry Build");$("Alt Judge Enforcer Retry Call openrouter");}
-const RB=$('Alt Judge Enforcer Retry Build').all().map(x=>x.json),out=[];
-let RR=[];try{if($('Alt Judge Enforcer Retry Call openrouter').isExecuted)RR=$('Alt Judge Enforcer Retry Call openrouter').all().map(x=>x.json);}catch(e){RR=[];}
-if(RR.length)RB.forEach((h,k)=>{const r=RR[k];const c=r&&Array.isArray(r.choices)&&r.choices[0];const w=!c?'no choices':!String((c.message&&c.message.content)||'').trim()?(c.finish_reason==='length'?'empty content (finish_reason length)':'empty content'):null;if(h&&h.esr_retry===true&&h.body&&w)out.push({json:{ers_resend:true,ers_k:k,ers_why:w,body:h.body,model:h.model,run_token:h.run_token}});});
-try{
- let B=[];try{B=$('Alt Judge Enforcer Build').all().map(x=>x.json);}catch(e){B=[];}
- let R0=[];try{if($('Alt Judge Enforcer Call openrouter').isExecuted)R0=$('Alt Judge Enforcer Call openrouter').all().map(x=>x.json);}catch(e){R0=[];}
- const first=B[0]||{};
- if(!first.je_skip&&B.length&&R0.length){
-  let nb=B.slice(),nr=R0.slice();
-  if(RR.length){const nbx=[],nrx=[];B.forEach((b,i)=>{const hs=RB.map((h,k)=>({h,r:RR[k]})).filter(z=>z.h&&z.h.esr_retry===true&&z.h.esr_of===i);if(!hs.length){nbx.push(b);nrx.push(R0[i]);return;}for(const z of hs){nbx.push({...b,ids:z.h.ids,body:z.h.body});nrx.push(z.r||{});}});nb=nbx;nr=nrx;}
-  const V1={};const RX=/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)(?:\s*(?:\(\s*[A-Za-z][\w.-]*\s*\)|,\s*[A-Za-z][\w.-]*))?\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i;
-  const __eplSame=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const a=ids.map(x=>String(x.grade||'')+'|'+String(x.flagged_line||''));return a.every(y=>y===a[0]);};
-  nr.forEach((r,i)=>{let txt='';try{txt=String(r.choices[0].message.content||'');}catch(e){return;}if(!txt.trim())return;const __sk=[];
-   for(const l of txt.split('\n')){let __t=l.replace(/[*_`]+/g,'').trim();{const __sf=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*\(\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)\s*\)\s*((?:--|—|–|-)[\s\S]*)$/i);if(__sf&&!/^[BVKYHZPRS]\d/i.test(__sf[1]))__t='ENFORCER: '+__sf[2]+' ('+__sf[1]+') '+__sf[3];}const m=__t.match(RX);
-    if(m&&!/\./.test(m[1])){const __c=((nb[i]||{}).ids||[]).filter(x=>String(x.id).toUpperCase().startsWith(m[1].toUpperCase()+'.'));if(__c.length>1&&__eplSame(__c)){for(const x of __c){const id=String(x.id).toUpperCase();if(!V1[id])V1[id]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};}continue;}if(__c.length!==1)continue;m[1]=__c[0].id;}
-    if(m){V1[m[1].toUpperCase()]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};continue;}
-    const s=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i);if(s&&!/^[BVKYHZPRS]\d/i.test(s[1]))__sk.push(s);}
-   if(__sk.length){const ids=((nb[i]||{}).ids||[]);if(ids.length===__sk.length&&__sk.map(s=>s[1].toLowerCase()).join('|')===ids.map(x=>String(x.seat||'').toLowerCase()).join('|'))ids.forEach((x,k)=>{const id=String(x.id).toUpperCase();if(!V1[id]){const s=__sk[k];V1[id]={v:s[2].toUpperCase(),right:(s[3]||'').toUpperCase()};}});}
-  });
-  const byBlk=new Map();let sys0=null,hdr0=null;
-  nb.forEach((b,i)=>{if(!b||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages)||b.body.messages.length<2)return;
-   if(sys0==null)sys0=String(b.body.messages[0].content||'');
-   const u=String(b.body.messages[1].content||'');const at=u.search(/\n\nITEM [A-Z]+\d+ \(/);
-   if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\n\nTHE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}
-   const blks={};for(const p of u.split(/\n\n(?=ITEM [A-Z]+\d+ \()/)){const m=p.match(/^ITEM ([A-Z]+\d+) \(/);if(m)blks[m[1]]=p;}
-   for(const x of b.ids){if(!x||x.rule!=='E-ANS')continue;const id=String(x.id||'').toUpperCase();const v=V1[id];if(!v||v.v!=='DISAGREE')continue;
-    const g0=String(x.grade||'').toUpperCase();const g=g0==='FAILS'?'MISSES':g0;
-    if(!((g==='MEETS'&&v.right==='MISSES')||(g==='MISSES'&&v.right==='MEETS')))continue;
-    const bk=id.split('.')[0];const blk=blks[bk];if(!blk)continue;
-    if(!byBlk.has(bk))byBlk.set(bk,{bk,blk,ids:[]});const gEnt=byBlk.get(bk);if(!gEnt.ids.some(z=>String(z.id).toUpperCase()===id))gEnt.ids.push({...x,id});
-   }
-  });
-  if(byBlk.size&&sys0!=null&&hdr0!=null){
-   const CALL_CHARS=40000;const batches=[[]];let used=0;
-   for(const gEnt of byBlk.values()){
-    const rline=gEnt.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+gEnt.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'\nREPLY LINE DUE FOR THIS ITEM: '+gEnt.ids[0].id;
-    const txt=gEnt.blk.replace(/\nREPLY LINES DUE FOR THIS ITEM:[^\n]*/,'')+rline;
-    const sz=txt.length+2;
-    if(used+sz>CALL_CHARS&&batches[batches.length-1].length){batches.push([]);used=0;}
-    batches[batches.length-1].push({bk:gEnt.bk,ids:gEnt.ids,txt});used+=sz;
-   }
-   const b0=nb.find(x=>x&&x.body)||first;const mt=Math.max(Number(b0.body&&b0.body.max_tokens)||0,16000);
-   batches.forEach((c,ci)=>{if(!c.length)return;const body={model:b0.model,max_tokens:mt,temperature:0,messages:[{role:'system',content:sys0},{role:'user',content:hdr0+'\n\n'+c.map(z=>z.txt).join('\n\n')}]};
-    out.push({json:{ers_resend:true,ers_s2:true,s2_call:ci+1,s2_calls:batches.length,ids:c.flatMap(z=>z.ids),body,model:b0.model,run_token:b0.run_token||first.run_token||null}});});
-  }
- }
-}catch(__e){if(out.length)out[0].json.s2_build_error=String(__e&&__e.message||__e).slice(0,200);}
-return out.length?out:[{json:{ers_resend:false}}];
-```
-**NEW:**
-```js
-if(false){$("Alt Judge Enforcer Build");$("Alt Judge Enforcer Call openrouter");$("Alt Judge Enforcer Retry Build");$("Alt Judge Enforcer Retry Call openrouter");}
-const RB=$('Alt Judge Enforcer Retry Build').all().map(x=>x.json),out=[];
-let RR=[];try{if($('Alt Judge Enforcer Retry Call openrouter').isExecuted)RR=$('Alt Judge Enforcer Retry Call openrouter').all().map(x=>x.json);}catch(e){RR=[];}
-if(RR.length)RB.forEach((h,k)=>{const r=RR[k];const c=r&&Array.isArray(r.choices)&&r.choices[0];const w=!c?'no choices':!String((c.message&&c.message.content)||'').trim()?(c.finish_reason==='length'?'empty content (finish_reason length)':'empty content'):null;if(h&&h.esr_retry===true&&h.body&&w)out.push({json:{ers_resend:true,ers_k:k,ers_why:w,body:h.body,model:h.model,run_token:h.run_token}});});
-try{
- let B=[];try{B=$('Alt Judge Enforcer Build').all().map(x=>x.json);}catch(e){B=[];}
- let R0=[];try{if($('Alt Judge Enforcer Call openrouter').isExecuted)R0=$('Alt Judge Enforcer Call openrouter').all().map(x=>x.json);}catch(e){R0=[];}
- const first=B[0]||{};
- if(!first.je_skip&&B.length&&R0.length){
-  let nb=B.slice(),nr=R0.slice();
-  if(RR.length){const nbx=[],nrx=[];B.forEach((b,i)=>{const hs=RB.map((h,k)=>({h,r:RR[k]})).filter(z=>z.h&&z.h.esr_retry===true&&z.h.esr_of===i);if(!hs.length){nbx.push(b);nrx.push(R0[i]);return;}for(const z of hs){nbx.push({...b,ids:z.h.ids,body:z.h.body});nrx.push(z.r||{});}});nb=nbx;nr=nrx;}
-  const V1={};const RX=/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)(?:\s*(?:\(\s*[A-Za-z][\w.-]*\s*\)|,\s*[A-Za-z][\w.-]*))?\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i;
-  const __eplSame=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const a=ids.map(x=>String(x.grade||'')+'|'+String(x.flagged_line||''));return a.every(y=>y===a[0]);};
-  nr.forEach((r,i)=>{let txt='';try{txt=String(r.choices[0].message.content||'');}catch(e){return;}if(!txt.trim())return;const __sk=[];
-   for(const l of txt.split('\n')){let __t=l.replace(/[*_`]+/g,'').trim();{const __sf=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*\(\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)\s*\)\s*((?:--|—|–|-)[\s\S]*)$/i);if(__sf&&!/^[BVKYHZPRS]\d/i.test(__sf[1]))__t='ENFORCER: '+__sf[2]+' ('+__sf[1]+') '+__sf[3];}const m=__t.match(RX);
-    if(m&&!/\./.test(m[1])){const __c=((nb[i]||{}).ids||[]).filter(x=>String(x.id).toUpperCase().startsWith(m[1].toUpperCase()+'.'));if(__c.length>1&&__eplSame(__c)){for(const x of __c){const id=String(x.id).toUpperCase();if(!V1[id])V1[id]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};}continue;}if(__c.length!==1)continue;m[1]=__c[0].id;}
-    if(m){V1[m[1].toUpperCase()]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};continue;}
-    const s=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i);if(s&&!/^[BVKYHZPRS]\d/i.test(s[1]))__sk.push(s);}
-   if(__sk.length){const ids=((nb[i]||{}).ids||[]);if(ids.length===__sk.length&&__sk.map(s=>s[1].toLowerCase()).join('|')===ids.map(x=>String(x.seat||'').toLowerCase()).join('|'))ids.forEach((x,k)=>{const id=String(x.id).toUpperCase();if(!V1[id]){const s=__sk[k];V1[id]={v:s[2].toUpperCase(),right:(s[3]||'').toUpperCase()};}});}
-  });
-  const byBlk=new Map();let sys0=null,hdr0=null,ack0=null;
-  nb.forEach((b,i)=>{if(!b||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages)||b.body.messages.length<2)return;
-   const m4=b.body.messages.length>=4;
-   if(sys0==null)sys0=String(b.body.messages[0].content||'');
-   if(m4){if(hdr0==null)hdr0=String(b.body.messages[1].content||'');if(ack0==null)ack0=String(b.body.messages[2].content||'');}
-   const u=String((m4?b.body.messages[3]:b.body.messages[1]).content||'');const at=u.search(/(?:^|\n\n)ITEM [A-Z]+\d+ \(/);
-   if(!m4&&hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\n\nTHE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}
-   const blks={};for(const p of u.split(/(?:^|\n\n)(?=ITEM [A-Z]+\d+ \()/)){const m=p.match(/^ITEM ([A-Z]+\d+) \(/);if(m)blks[m[1]]=p;}
-   for(const x of b.ids){if(!x||x.rule!=='E-ANS')continue;const id=String(x.id||'').toUpperCase();const v=V1[id];if(!v||v.v!=='DISAGREE')continue;
-    const g0=String(x.grade||'').toUpperCase();const g=g0==='FAILS'?'MISSES':g0;
-    if(!((g==='MEETS'&&v.right==='MISSES')||(g==='MISSES'&&v.right==='MEETS')))continue;
-    const bk=id.split('.')[0];const blk=blks[bk];if(!blk)continue;
-    if(!byBlk.has(bk))byBlk.set(bk,{bk,blk,ids:[]});const gEnt=byBlk.get(bk);if(!gEnt.ids.some(z=>String(z.id).toUpperCase()===id))gEnt.ids.push({...x,id});
-   }
-  });
-  if(byBlk.size&&sys0!=null&&hdr0!=null){
-   const CALL_CHARS=40000;const batches=[[]];let used=0;
-   for(const gEnt of byBlk.values()){
-    const rline=gEnt.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+gEnt.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'\nREPLY LINE DUE FOR THIS ITEM: '+gEnt.ids[0].id;
-    const txt=gEnt.blk.replace(/\nREPLY LINES DUE FOR THIS ITEM:[^\n]*/,'')+rline;
-    const sz=txt.length+2;
-    if(used+sz>CALL_CHARS&&batches[batches.length-1].length){batches.push([]);used=0;}
-    batches[batches.length-1].push({bk:gEnt.bk,ids:gEnt.ids,txt});used+=sz;
-   }
-   const b0=nb.find(x=>x&&x.body)||first;const mt=Math.max(Number(b0.body&&b0.body.max_tokens)||0,16000);
-   batches.forEach((c,ci)=>{if(!c.length)return;const body={model:b0.model,max_tokens:mt,temperature:0,messages:ack0!=null?[{role:'system',content:sys0},{role:'user',content:hdr0},{role:'assistant',content:ack0},{role:'user',content:c.map(z=>z.txt).join('\n\n')}]:[{role:'system',content:sys0},{role:'user',content:hdr0+'\n\n'+c.map(z=>z.txt).join('\n\n')}]};
-    out.push({json:{ers_resend:true,ers_s2:true,s2_call:ci+1,s2_calls:batches.length,ids:c.flatMap(z=>z.ids),body,model:b0.model,run_token:b0.run_token||first.run_token||null}});});
-  }
- }
-}catch(__e){if(out.length)out[0].json.s2_build_error=String(__e&&__e.message||__e).slice(0,200);}
-return out.length?out:[{json:{ers_resend:false}}];
-```
-
-### main (moMxiV4Irg1uRBZN): Enforcer Batch Split (stub=false; sha16 `6a1e662727889005` -> `90b8a8f148830ff9`)
-**OLD:**
-```js
-function resolveBody(it){let b=it.body;const RX=/\[THE ROUNDS IN FULL: (\d+) characters, md5 ([0-9a-f]{8}); the same in every call of this run\]\n\n/;const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(typeof r!=='string'||r.length!==Number(m[1]))throw new Error('pkgREC 516b: THE ROUNDS IN FULL missing');return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});}
-const items=$input.all().map(x=>x.json);
-if(!items.length)return [];
-const it0=items[0];const body0=resolveBody(it0);
-const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';
-const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(body0&&body0.model||''))?'openrouter':'openai');
-return [{json:{idx:0,total:items.length,bt:it0.bt,k:it0.k,fam,model:(body0&&body0.model)||'',cache_key:RT+':enforcer',body:body0}}];
-```
-**NEW:**
-```js
-function resolveBody(it){let b=it.body;const RX=/\[THE ROUNDS IN FULL: (\d+) characters, md5 ([0-9a-f]{8}); the same in every call of this run\]\n\n/;const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(typeof r!=='string'||r.length!==Number(m[1])){try{r=$('Alt Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}}if(typeof r!=='string'||r.length!==Number(m[1]))throw new Error('pkgREC 516b: THE ROUNDS IN FULL missing');return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});}
-const items=$input.all().map(x=>x.json);
-if(!items.length)return [];
-const it0=items[0];const body0=resolveBody(it0);
-const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';
-const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(body0&&body0.model||''))?'openrouter':'openai');
-return [{json:{idx:0,total:items.length,bt:it0.bt,k:it0.k,fam,model:(body0&&body0.model)||'',cache_key:RT+':enforcer',body:body0}}];
-```
-
-### main (moMxiV4Irg1uRBZN): Enforcer Batch Rest Prep (stub=false; sha16 `7d05ed6505842f63` -> `5840ca9f42e278c5`)
-**OLD:**
-```js
-function resolveBody(it){let b=it.body;const RX=/\[THE ROUNDS IN FULL: (\d+) characters, md5 ([0-9a-f]{8}); the same in every call of this run\]\n\n/;const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(typeof r!=='string'||r.length!==Number(m[1]))throw new Error('pkgREC 516b: THE ROUNDS IN FULL missing');return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});}
-const allIn=$('Enforcer Group Batch Build').all().map(x=>x.json).filter(x=>x&&x.bt_skip!==true);
-if(allIn.length<=1)return [{json:{has_rest:false}}];
-const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';
-const out=[];
-for(let i=1;i<allIn.length;i++){const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(b&&b.model||''))?'openrouter':'openai');const md=String((b&&b.model)||'');
- let req=b;
- if(fam==='openai'){const dm=md.replace(/^openai\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(RT+':enforcer').slice(0,64),prompt_cache_retention:'24h'};}
- out.push({json:{has_rest:true,idx:i,route_idx:fam==='openai'?0:1,fam,req_body:req}});
-}
-return out;
-```
-**NEW:**
-```js
-function resolveBody(it){let b=it.body;const RX=/\[THE ROUNDS IN FULL: (\d+) characters, md5 ([0-9a-f]{8}); the same in every call of this run\]\n\n/;const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(typeof r!=='string'||r.length!==Number(m[1])){try{r=$('Alt Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}}if(typeof r!=='string'||r.length!==Number(m[1]))throw new Error('pkgREC 516b: THE ROUNDS IN FULL missing');return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});}
-const allIn=$('Enforcer Group Batch Build').all().map(x=>x.json).filter(x=>x&&x.bt_skip!==true);
-if(allIn.length<=1)return [{json:{has_rest:false}}];
-const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';
-const out=[];
-for(let i=1;i<allIn.length;i++){const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(b&&b.model||''))?'openrouter':'openai');const md=String((b&&b.model)||'');
- let req=b;
- if(fam==='openai'){const dm=md.replace(/^openai\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(RT+':enforcer').slice(0,64),prompt_cache_retention:'24h'};}
- out.push({json:{has_rest:true,idx:i,route_idx:fam==='openai'?0:1,fam,req_body:req}});
-}
-return out;
-```
-
-### child (MqQHRl7mQQ0z8QdT): R2 Alt Judge Enforcer Retry Build (stub=true; sha16 `fc9aa0f9756ef3f7` -> `3125c82281ba458c`)
-**OLD:**
-```js
-const __RL=(T=>{const __K="__RL",a=T.indexOf('\n/*LIB*/')+8,b=T.lastIndexOf('\n/*MAP*/'),c=T.lastIndexOf('\n/*END*/'),mi=T.indexOf('\n/*MIDX*/\n',c),li=T.indexOf('\n/*LIDX*/',c),le=T.indexOf('\n',li+9);let M=null;if(a>=8&&b>a&&c>b&&mi>=c&&li>mi&&le>li){const p=T.indexOf('\n'+__K+'\t',mi+9);if(p>=0&&p<li){const q=p+__K.length+2,e=T.indexOf('\n',q),t=T.indexOf('\t',q);if(t>q&&t<e&&e<=li)M=JSON.parse(T.slice(b+8+parseInt(T.slice(q,t),36),b+8+parseInt(T.slice(t+1,e),36)));}}if(!M)throw new Error('ASK 573: the Shared Library holds no __RL entry');const U=[],G={};for(const x of M.p){if(typeof x==='number'){if(G[x]==null){G[x]=U.length;U.push(x);}}else if(typeof x[0]==='number')for(let j=x[0];j<=x[1];j++)if(G[j]==null){G[j]=U.length;U.push(j);}}const L=U.length?JSON.parse('['+U.map(k=>{const x=li+9+k*12,s=parseInt(T.slice(x,x+6),36),t=parseInt(T.slice(x+6,x+12),36);if(k<0||x+12>le||!(s>=0&&t>s&&a+t<=b))throw new Error('pkgLIB: bad slice '+k);return T.slice(a+s,a+t);}).join(',')+']'):[];const S=M.p.map(e=>typeof e==='number'?L[G[e]]:typeof e[0]==='string'?e[0]:Array.from({length:Math.max(0,e[1]-e[0]+1)},(_,j)=>L[G[e[0]+j]]).join('\n')).join('\n');if(S.length!==M.n)throw new Error('ASK 573: rebuilt __RL is '+S.length+', expected '+M.n);return new Function(S+'\nreturn __RL;')();})($('Alternate Pass In').first().json.pass.lib/* ASK 578: the engine library text, passed in the call */);
-const __ri12=(l,form)=>{try{const r=__RL.readLine(String(l==null?'':l).trim());return r&&r.form===form&&r.f&&!r.f.restated&&!r.f.why?r:null;}catch(e){return null;}};
-const B=$('R2 Alt Judge Enforcer Build').all().map(x=>x.json);const R=$input.all().map(x=>x.json);
-const why=(r,b)=>{if(!r)return 'no reply';if(r.error)return 'error: '+String(r.error.message||JSON.stringify(r.error)).slice(0,160);const c=r.choices&&r.choices[0];if(!c)return 'no choices ('+String(r.message||Object.keys(r).slice(0,6).join(',')).slice(0,120)+')';
- if(c.finish_reason==='length')return 'finish_reason length (the reply was cut at the token cap)';if(!String((c.message&&c.message.content)||'').trim())return 'empty content';
- {const txt=String((c.message&&c.message.content)||'');let n=(txt.match(/^[ \t>*_`-]*ENFORCER\s*:/gim)||[]).length;for(const l of txt.split('\n')){const mm=l.replace(/[*_`]+/g,'').trim().match(/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRSW]\d+)\s*(?:--|—|–|-)/i);if(!mm)continue;const c=((b&&b.ids)||[]).filter(x=>String(x.id).toUpperCase().startsWith(mm[1].toUpperCase()+'.'));if(c.length>1&&__eplOK(c))n+=c.length-1;}  const want=(b&&Array.isArray(b.ids))?b.ids.length:0;if(want>=2&&want-n>=2)return 'short reply: '+n+' ENFORCER line(s) for '+want+' item ids (finish_reason '+(c.finish_reason||'none')+')';}
- return null;};
-const __eplOK=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const g=x=>x.rule==='E-PREM'?((()=>{const r=__ri12(x.flagged_line,'CONCEDED');return r?r.f.n===0:/CONCEDED LINKS\s*:\s*0\b/i.test(String(x.flagged_line||''));})()?'SPARED':null)  :(String(x.grade||'')+'|'+String(x.flagged_line||''));const a=ids.map(g);return a[0]!==null&&a.every(y=>y===a[0]);};
-const out=[];
-B.forEach((b,i)=>{if(!b||b.je_skip||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages))return;const w=why(R[i],b);if(!w)return;
- const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\d+) \(/)||[])[1]}));
- if(its.length<2)return;
- const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;
- const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}
- [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const body={...b.body,messages:[b.body.messages[0],{...b.body.messages[1],content:head+'\n\n'+g.map(x=>x.t).join('\n\n')}]};
-  out.push({json:{esr_retry:true,esr_of:i,esr_half:h+1,esr_why:w,ids:g.flatMap(x=>own(x.p)),body,model:b.model,run_token:b.run_token}});});});
-return out.length?out:[{json:{esr_retry:false}}];
-```
-**NEW:**
-```js
-const __RL=(T=>{const __K="__RL",a=T.indexOf('\n/*LIB*/')+8,b=T.lastIndexOf('\n/*MAP*/'),c=T.lastIndexOf('\n/*END*/'),mi=T.indexOf('\n/*MIDX*/\n',c),li=T.indexOf('\n/*LIDX*/',c),le=T.indexOf('\n',li+9);let M=null;if(a>=8&&b>a&&c>b&&mi>=c&&li>mi&&le>li){const p=T.indexOf('\n'+__K+'\t',mi+9);if(p>=0&&p<li){const q=p+__K.length+2,e=T.indexOf('\n',q),t=T.indexOf('\t',q);if(t>q&&t<e&&e<=li)M=JSON.parse(T.slice(b+8+parseInt(T.slice(q,t),36),b+8+parseInt(T.slice(t+1,e),36)));}}if(!M)throw new Error('ASK 573: the Shared Library holds no __RL entry');const U=[],G={};for(const x of M.p){if(typeof x==='number'){if(G[x]==null){G[x]=U.length;U.push(x);}}else if(typeof x[0]==='number')for(let j=x[0];j<=x[1];j++)if(G[j]==null){G[j]=U.length;U.push(j);}}const L=U.length?JSON.parse('['+U.map(k=>{const x=li+9+k*12,s=parseInt(T.slice(x,x+6),36),t=parseInt(T.slice(x+6,x+12),36);if(k<0||x+12>le||!(s>=0&&t>s&&a+t<=b))throw new Error('pkgLIB: bad slice '+k);return T.slice(a+s,a+t);}).join(',')+']'):[];const S=M.p.map(e=>typeof e==='number'?L[G[e]]:typeof e[0]==='string'?e[0]:Array.from({length:Math.max(0,e[1]-e[0]+1)},(_,j)=>L[G[e[0]+j]]).join('\n')).join('\n');if(S.length!==M.n)throw new Error('ASK 573: rebuilt __RL is '+S.length+', expected '+M.n);return new Function(S+'\nreturn __RL;')();})($('Alternate Pass In').first().json.pass.lib/* ASK 578: the engine library text, passed in the call */);
-const __ri12=(l,form)=>{try{const r=__RL.readLine(String(l==null?'':l).trim());return r&&r.form===form&&r.f&&!r.f.restated&&!r.f.why?r:null;}catch(e){return null;}};
-const B=$('R2 Alt Judge Enforcer Build').all().map(x=>x.json);const R=$input.all().map(x=>x.json);
-const why=(r,b)=>{if(!r)return 'no reply';if(r.error)return 'error: '+String(r.error.message||JSON.stringify(r.error)).slice(0,160);const c=r.choices&&r.choices[0];if(!c)return 'no choices ('+String(r.message||Object.keys(r).slice(0,6).join(',')).slice(0,120)+')';
- if(c.finish_reason==='length')return 'finish_reason length (the reply was cut at the token cap)';if(!String((c.message&&c.message.content)||'').trim())return 'empty content';
- {const txt=String((c.message&&c.message.content)||'');let n=(txt.match(/^[ \t>*_`-]*ENFORCER\s*:/gim)||[]).length;for(const l of txt.split('\n')){const mm=l.replace(/[*_`]+/g,'').trim().match(/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRSW]\d+)\s*(?:--|—|–|-)/i);if(!mm)continue;const c=((b&&b.ids)||[]).filter(x=>String(x.id).toUpperCase().startsWith(mm[1].toUpperCase()+'.'));if(c.length>1&&__eplOK(c))n+=c.length-1;}  const want=(b&&Array.isArray(b.ids))?b.ids.length:0;if(want>=2&&want-n>=2)return 'short reply: '+n+' ENFORCER line(s) for '+want+' item ids (finish_reason '+(c.finish_reason||'none')+')';}
- return null;};
-const __eplOK=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const g=x=>x.rule==='E-PREM'?((()=>{const r=__ri12(x.flagged_line,'CONCEDED');return r?r.f.n===0:/CONCEDED LINKS\s*:\s*0\b/i.test(String(x.flagged_line||''));})()?'SPARED':null)  :(String(x.grade||'')+'|'+String(x.flagged_line||''));const a=ids.map(g);return a[0]!==null&&a.every(y=>y===a[0]);};
-const out=[];
-B.forEach((b,i)=>{if(!b||b.je_skip||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages))return;const w=why(R[i],b);if(!w)return;
- const m4=b.body.messages.length>=4;const msg=String((m4?b.body.messages[3]:b.body.messages[1])&&((m4?b.body.messages[3]:b.body.messages[1]).content)||'');const parts=m4?(/^ITEM [A-Z]\d+ \(/.test(msg)?[''].concat(msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/)):msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/)):msg.split(/\n\n(?=ITEM [A-Z]\d+ \()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\d+) \(/)||[])[1]}));
- if(its.length<2)return;
- const own=p=>b.ids.filter(x=>String(x.id).split('.')[0]===p);if(its.some(x=>!x.p||!own(x.p).length)||its.reduce((a,x)=>a+own(x.p).length,0)!==b.ids.length)return;
- const tot=its.reduce((a,x)=>a+x.t.length,0);let acc=0,cut=1;for(let k=0;k<its.length-1;k++){acc+=its[k].t.length;if(acc>=tot/2){cut=k+1;break;}cut=k+1;}
- [its.slice(0,cut),its.slice(cut)].forEach((g,h)=>{if(!g.length)return;const tail=(head?head+'\n\n':'')+g.map(x=>x.t).join('\n\n');const body={...b.body,messages:m4?[b.body.messages[0],b.body.messages[1],b.body.messages[2],{...b.body.messages[3],content:tail}]:[b.body.messages[0],{...b.body.messages[1],content:tail}]};
-  out.push({json:{esr_retry:true,esr_of:i,esr_half:h+1,esr_why:w,ids:g.flatMap(x=>own(x.p)),body,model:b.model,run_token:b.run_token}});});});
-return out.length?out:[{json:{esr_retry:false}}];
-```
-
-### child (MqQHRl7mQQ0z8QdT): R2 Alt Judge Enforcer Resend Build (stub=false; sha16 `a9a6501256a70217` -> `2f2a3f1d3f34348b`)
-**OLD:**
-```js
-if(false){$("R2 Alt Judge Enforcer Build");$("R2 Alt Judge Enforcer Call openrouter");$("R2 Alt Judge Enforcer Retry Build");$("R2 Alt Judge Enforcer Retry Call openrouter");}
-const RB=$('R2 Alt Judge Enforcer Retry Build').all().map(x=>x.json),out=[];
-let RR=[];try{if($('R2 Alt Judge Enforcer Retry Call openrouter').isExecuted)RR=$('R2 Alt Judge Enforcer Retry Call openrouter').all().map(x=>x.json);}catch(e){RR=[];}
-if(RR.length)RB.forEach((h,k)=>{const r=RR[k];const c=r&&Array.isArray(r.choices)&&r.choices[0];const w=!c?'no choices':!String((c.message&&c.message.content)||'').trim()?(c.finish_reason==='length'?'empty content (finish_reason length)':'empty content'):null;if(h&&h.esr_retry===true&&h.body&&w)out.push({json:{ers_resend:true,ers_k:k,ers_why:w,body:h.body,model:h.model,run_token:h.run_token}});});
-try{
- let B=[];try{B=$('R2 Alt Judge Enforcer Build').all().map(x=>x.json);}catch(e){B=[];}
- let R0=[];try{if($('R2 Alt Judge Enforcer Call openrouter').isExecuted)R0=$('R2 Alt Judge Enforcer Call openrouter').all().map(x=>x.json);}catch(e){R0=[];}
- const first=B[0]||{};
- if(!first.je_skip&&B.length&&R0.length){
-  let nb=B.slice(),nr=R0.slice();
-  if(RR.length){const nbx=[],nrx=[];B.forEach((b,i)=>{const hs=RB.map((h,k)=>({h,r:RR[k]})).filter(z=>z.h&&z.h.esr_retry===true&&z.h.esr_of===i);if(!hs.length){nbx.push(b);nrx.push(R0[i]);return;}for(const z of hs){nbx.push({...b,ids:z.h.ids,body:z.h.body});nrx.push(z.r||{});}});nb=nbx;nr=nrx;}
-  const V1={};const RX=/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)(?:\s*(?:\(\s*[A-Za-z][\w.-]*\s*\)|,\s*[A-Za-z][\w.-]*))?\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i;
-  const __eplSame=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const a=ids.map(x=>String(x.grade||'')+'|'+String(x.flagged_line||''));return a.every(y=>y===a[0]);};
-  nr.forEach((r,i)=>{let txt='';try{txt=String(r.choices[0].message.content||'');}catch(e){return;}if(!txt.trim())return;const __sk=[];
-   for(const l of txt.split('\n')){let __t=l.replace(/[*_`]+/g,'').trim();{const __sf=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*\(\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)\s*\)\s*((?:--|—|–|-)[\s\S]*)$/i);if(__sf&&!/^[BVKYHZPRS]\d/i.test(__sf[1]))__t='ENFORCER: '+__sf[2]+' ('+__sf[1]+') '+__sf[3];}const m=__t.match(RX);
-    if(m&&!/\./.test(m[1])){const __c=((nb[i]||{}).ids||[]).filter(x=>String(x.id).toUpperCase().startsWith(m[1].toUpperCase()+'.'));if(__c.length>1&&__eplSame(__c)){for(const x of __c){const id=String(x.id).toUpperCase();if(!V1[id])V1[id]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};}continue;}if(__c.length!==1)continue;m[1]=__c[0].id;}
-    if(m){V1[m[1].toUpperCase()]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};continue;}
-    const s=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i);if(s&&!/^[BVKYHZPRS]\d/i.test(s[1]))__sk.push(s);}
-   if(__sk.length){const ids=((nb[i]||{}).ids||[]);if(ids.length===__sk.length&&__sk.map(s=>s[1].toLowerCase()).join('|')===ids.map(x=>String(x.seat||'').toLowerCase()).join('|'))ids.forEach((x,k)=>{const id=String(x.id).toUpperCase();if(!V1[id]){const s=__sk[k];V1[id]={v:s[2].toUpperCase(),right:(s[3]||'').toUpperCase()};}});}
-  });
-  const byBlk=new Map();let sys0=null,hdr0=null;
-  nb.forEach((b,i)=>{if(!b||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages)||b.body.messages.length<2)return;
-   if(sys0==null)sys0=String(b.body.messages[0].content||'');
-   const u=String(b.body.messages[1].content||'');const at=u.search(/\n\nITEM [A-Z]+\d+ \(/);
-   if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\n\nTHE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}
-   const blks={};for(const p of u.split(/\n\n(?=ITEM [A-Z]+\d+ \()/)){const m=p.match(/^ITEM ([A-Z]+\d+) \(/);if(m)blks[m[1]]=p;}
-   for(const x of b.ids){if(!x||x.rule!=='E-ANS')continue;const id=String(x.id||'').toUpperCase();const v=V1[id];if(!v||v.v!=='DISAGREE')continue;
-    const g0=String(x.grade||'').toUpperCase();const g=g0==='FAILS'?'MISSES':g0;
-    if(!((g==='MEETS'&&v.right==='MISSES')||(g==='MISSES'&&v.right==='MEETS')))continue;
-    const bk=id.split('.')[0];const blk=blks[bk];if(!blk)continue;
-    if(!byBlk.has(bk))byBlk.set(bk,{bk,blk,ids:[]});const gEnt=byBlk.get(bk);if(!gEnt.ids.some(z=>String(z.id).toUpperCase()===id))gEnt.ids.push({...x,id});
-   }
-  });
-  if(byBlk.size&&sys0!=null&&hdr0!=null){
-   const CALL_CHARS=40000;const batches=[[]];let used=0;
-   for(const gEnt of byBlk.values()){
-    const rline=gEnt.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+gEnt.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'\nREPLY LINE DUE FOR THIS ITEM: '+gEnt.ids[0].id;
-    const txt=gEnt.blk.replace(/\nREPLY LINES DUE FOR THIS ITEM:[^\n]*/,'')+rline;
-    const sz=txt.length+2;
-    if(used+sz>CALL_CHARS&&batches[batches.length-1].length){batches.push([]);used=0;}
-    batches[batches.length-1].push({bk:gEnt.bk,ids:gEnt.ids,txt});used+=sz;
-   }
-   const b0=nb.find(x=>x&&x.body)||first;const mt=Math.max(Number(b0.body&&b0.body.max_tokens)||0,16000);
-   batches.forEach((c,ci)=>{if(!c.length)return;const body={model:b0.model,max_tokens:mt,temperature:0,messages:[{role:'system',content:sys0},{role:'user',content:hdr0+'\n\n'+c.map(z=>z.txt).join('\n\n')}]};
-    out.push({json:{ers_resend:true,ers_s2:true,s2_call:ci+1,s2_calls:batches.length,ids:c.flatMap(z=>z.ids),body,model:b0.model,run_token:b0.run_token||first.run_token||null}});});
-  }
- }
-}catch(__e){if(out.length)out[0].json.s2_build_error=String(__e&&__e.message||__e).slice(0,200);}
-return out.length?out:[{json:{ers_resend:false}}];
-```
-**NEW:**
-```js
-if(false){$("R2 Alt Judge Enforcer Build");$("R2 Alt Judge Enforcer Call openrouter");$("R2 Alt Judge Enforcer Retry Build");$("R2 Alt Judge Enforcer Retry Call openrouter");}
-const RB=$('R2 Alt Judge Enforcer Retry Build').all().map(x=>x.json),out=[];
-let RR=[];try{if($('R2 Alt Judge Enforcer Retry Call openrouter').isExecuted)RR=$('R2 Alt Judge Enforcer Retry Call openrouter').all().map(x=>x.json);}catch(e){RR=[];}
-if(RR.length)RB.forEach((h,k)=>{const r=RR[k];const c=r&&Array.isArray(r.choices)&&r.choices[0];const w=!c?'no choices':!String((c.message&&c.message.content)||'').trim()?(c.finish_reason==='length'?'empty content (finish_reason length)':'empty content'):null;if(h&&h.esr_retry===true&&h.body&&w)out.push({json:{ers_resend:true,ers_k:k,ers_why:w,body:h.body,model:h.model,run_token:h.run_token}});});
-try{
- let B=[];try{B=$('R2 Alt Judge Enforcer Build').all().map(x=>x.json);}catch(e){B=[];}
- let R0=[];try{if($('R2 Alt Judge Enforcer Call openrouter').isExecuted)R0=$('R2 Alt Judge Enforcer Call openrouter').all().map(x=>x.json);}catch(e){R0=[];}
- const first=B[0]||{};
- if(!first.je_skip&&B.length&&R0.length){
-  let nb=B.slice(),nr=R0.slice();
-  if(RR.length){const nbx=[],nrx=[];B.forEach((b,i)=>{const hs=RB.map((h,k)=>({h,r:RR[k]})).filter(z=>z.h&&z.h.esr_retry===true&&z.h.esr_of===i);if(!hs.length){nbx.push(b);nrx.push(R0[i]);return;}for(const z of hs){nbx.push({...b,ids:z.h.ids,body:z.h.body});nrx.push(z.r||{});}});nb=nbx;nr=nrx;}
-  const V1={};const RX=/^ENFORCER\s*:\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)(?:\s*(?:\(\s*[A-Za-z][\w.-]*\s*\)|,\s*[A-Za-z][\w.-]*))?\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i;
-  const __eplSame=ids=>{if(!Array.isArray(ids)||ids.length<2||ids.some(x=>x.rule!==ids[0].rule))return false;const a=ids.map(x=>String(x.grade||'')+'|'+String(x.flagged_line||''));return a.every(y=>y===a[0]);};
-  nr.forEach((r,i)=>{let txt='';try{txt=String(r.choices[0].message.content||'');}catch(e){return;}if(!txt.trim())return;const __sk=[];
-   for(const l of txt.split('\n')){let __t=l.replace(/[*_`]+/g,'').trim();{const __sf=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*\(\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)\s*\)\s*((?:--|—|–|-)[\s\S]*)$/i);if(__sf&&!/^[BVKYHZPRS]\d/i.test(__sf[1]))__t='ENFORCER: '+__sf[2]+' ('+__sf[1]+') '+__sf[3];}const m=__t.match(RX);
-    if(m&&!/\./.test(m[1])){const __c=((nb[i]||{}).ids||[]).filter(x=>String(x.id).toUpperCase().startsWith(m[1].toUpperCase()+'.'));if(__c.length>1&&__eplSame(__c)){for(const x of __c){const id=String(x.id).toUpperCase();if(!V1[id])V1[id]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};}continue;}if(__c.length!==1)continue;m[1]=__c[0].id;}
-    if(m){V1[m[1].toUpperCase()]={v:m[2].toUpperCase(),right:(m[3]||'').toUpperCase()};continue;}
-    const s=__t.match(/^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*(?:--|—|–|-)\s*(AGREE|DISAGREE|NO ANSWER)\s*(?:--|—|–|-)?\s*(?:RIGHT\s*:\s*(MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND)\s*(?:--|—|–|-)?)?\s*(.*)$/i);if(s&&!/^[BVKYHZPRS]\d/i.test(s[1]))__sk.push(s);}
-   if(__sk.length){const ids=((nb[i]||{}).ids||[]);if(ids.length===__sk.length&&__sk.map(s=>s[1].toLowerCase()).join('|')===ids.map(x=>String(x.seat||'').toLowerCase()).join('|'))ids.forEach((x,k)=>{const id=String(x.id).toUpperCase();if(!V1[id]){const s=__sk[k];V1[id]={v:s[2].toUpperCase(),right:(s[3]||'').toUpperCase()};}});}
-  });
-  const byBlk=new Map();let sys0=null,hdr0=null,ack0=null;
-  nb.forEach((b,i)=>{if(!b||!Array.isArray(b.ids)||!b.body||!Array.isArray(b.body.messages)||b.body.messages.length<2)return;
-   const m4=b.body.messages.length>=4;
-   if(sys0==null)sys0=String(b.body.messages[0].content||'');
-   if(m4){if(hdr0==null)hdr0=String(b.body.messages[1].content||'');if(ack0==null)ack0=String(b.body.messages[2].content||'');}
-   const u=String((m4?b.body.messages[3]:b.body.messages[1]).content||'');const at=u.search(/(?:^|\n\n)ITEM [A-Z]+\d+ \(/);
-   if(!m4&&hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\n\nTHE JUDGES\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}
-   const blks={};for(const p of u.split(/(?:^|\n\n)(?=ITEM [A-Z]+\d+ \()/)){const m=p.match(/^ITEM ([A-Z]+\d+) \(/);if(m)blks[m[1]]=p;}
-   for(const x of b.ids){if(!x||x.rule!=='E-ANS')continue;const id=String(x.id||'').toUpperCase();const v=V1[id];if(!v||v.v!=='DISAGREE')continue;
-    const g0=String(x.grade||'').toUpperCase();const g=g0==='FAILS'?'MISSES':g0;
-    if(!((g==='MEETS'&&v.right==='MISSES')||(g==='MISSES'&&v.right==='MEETS')))continue;
-    const bk=id.split('.')[0];const blk=blks[bk];if(!blk)continue;
-    if(!byBlk.has(bk))byBlk.set(bk,{bk,blk,ids:[]});const gEnt=byBlk.get(bk);if(!gEnt.ids.some(z=>String(z.id).toUpperCase()===id))gEnt.ids.push({...x,id});
-   }
-  });
-  if(byBlk.size&&sys0!=null&&hdr0!=null){
-   const CALL_CHARS=40000;const batches=[[]];let used=0;
-   for(const gEnt of byBlk.values()){
-    const rline=gEnt.ids.length>1?'\nREPLY LINES DUE FOR THIS ITEM: '+gEnt.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'\nREPLY LINE DUE FOR THIS ITEM: '+gEnt.ids[0].id;
-    const txt=gEnt.blk.replace(/\nREPLY LINES DUE FOR THIS ITEM:[^\n]*/,'')+rline;
-    const sz=txt.length+2;
-    if(used+sz>CALL_CHARS&&batches[batches.length-1].length){batches.push([]);used=0;}
-    batches[batches.length-1].push({bk:gEnt.bk,ids:gEnt.ids,txt});used+=sz;
-   }
-   const b0=nb.find(x=>x&&x.body)||first;const mt=Math.max(Number(b0.body&&b0.body.max_tokens)||0,16000);
-   batches.forEach((c,ci)=>{if(!c.length)return;const body={model:b0.model,max_tokens:mt,temperature:0,messages:ack0!=null?[{role:'system',content:sys0},{role:'user',content:hdr0},{role:'assistant',content:ack0},{role:'user',content:c.map(z=>z.txt).join('\n\n')}]:[{role:'system',content:sys0},{role:'user',content:hdr0+'\n\n'+c.map(z=>z.txt).join('\n\n')}]};
-    out.push({json:{ers_resend:true,ers_s2:true,s2_call:ci+1,s2_calls:batches.length,ids:c.flatMap(z=>z.ids),body,model:b0.model,run_token:b0.run_token||first.run_token||null}});});
-  }
- }
-}catch(__e){if(out.length)out[0].json.s2_build_error=String(__e&&__e.message||__e).slice(0,200);}
-return out.length?out:[{json:{ers_resend:false}}];
-```
+(None -- only Main `Shared Library` modified; Child `MqQHRl7mQQ0z8QdT` and all non-library Main nodes are 100% byte-identical to live baselines.)

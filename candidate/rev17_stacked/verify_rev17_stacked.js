@@ -3,15 +3,16 @@
 /**
  * candidate/rev17_stacked/verify_rev17_stacked.js
  *
- * Unified BEFORE vs AFTER offline VM replay, unit, and adversarial suite for REV17-STACKED-CORE:
- *   - Structural, AST compile (82 MAP + Main + Child), Child stub & revert verification,
- *     plus exclusions (4b dropped, OBJ-7 absent, OBJ-9 dropped, BSB L290 untouched).
- *   - Track 1 (BUG-43866-1, 2, 3, 4a, 4c #550 disjoint rollup, 4d) + 4b exclusion check.
- *   - Track 2 (OBJ-11 4-message Oracle Enforcer cache on Main + Child + Reread/Record + 2-msg compat).
- *   - Operator Ruling 2 (BUG-43866-5: send back RESULT mismatches, Gate/Late-Gate shifts,
- *     !resTo, its=[] initial mismatch, KB-0030 tie, 0 silent P.result overwrite).
- *   - Operator Ruling 3 (POLICY-43390-1(b): E-KSC & SCK624 Premise <p> via [DR2] premiseMap,
- *     43390 chatgpt 1302 & sol62 1304, shifted pm, Gemini .contents, post-SB SCK, AUDIT v48 dedup).
+ * Unified BEFORE vs AFTER offline VM replay, unit, and adversarial suite for REV17-STACKED-CORE v2 (Main-only):
+ *   - Structural, AST compile (82 MAP + Main + live untouched Child stubs & nodes), revert verification,
+ *     plus exclusions (OBJ-11 Main & Child held per WALL-13127, 4b dropped, OBJ-7 absent, OBJ-9 dropped, BSB L290 untouched).
+ *   - Track 1 (BUG-43866-1, 2, 3, 4a, 4c #550 disjoint rollup, 4d) + 4b & OBJ-11 exclusion checks.
+ *   - Operator Ruling 2 (BUG-43866-5 / WALL-13132 KEEP / WALL-13125 F4): send back RESULT mismatches, Gate/Late-Gate shifts,
+ *     !resTo, its=[] initial mismatch, KB-0030 tie, 0 silent P.result overwrite, KEEP cures RESULT DIFFERS & keeps written RESULT
+ *     & seat in panel count, and unreadable RESULT line -> engine record only (never res0 attribution, never send-back).
+ *   - Operator Ruling 3 (POLICY-43390-1(b) / WALL-13125 F1..F3): E-KSC & SCK624 Premise <p> via [DR2] premiseMap,
+ *     F1 premise-list skip regex ("premises 2, 3 "), F2 declared-chain verification before "the last declared link",
+ *     F3 no default UNEXHIBITED fallback, AUDIT v48 dedup & negative controls.
  *
  * 0 skips, exit 1 on any failure. ZERO live n8n or DB calls.
  */
@@ -26,7 +27,6 @@ const ROOT = path.resolve(__dirname, '../..');
 const BASE_MAIN = path.join(ROOT, 'live_snapshots', 'wf_main_rev16_readback.json');
 const BASE_CHILD = path.join(ROOT, 'live_snapshots', 'wf_child_rev14_readback.json');
 const CAND_MAIN = path.join(__dirname, 'wf_main_rev17_candidate.json');
-const CAND_CHILD = path.join(__dirname, 'wf_child_rev17_candidate.json');
 const REPORT_PATH = path.join(__dirname, 'build_rev17_stacked.report.json');
 
 const AUDIT_43866 = path.join(ROOT, 'inputs', 'audit_43866');
@@ -36,7 +36,6 @@ const AUDIT_43759 = path.join(ROOT, 'inputs', 'audit_43759');
 const baseWf = C.loadWorkflow(fs.readFileSync(BASE_MAIN, 'utf8')).wf;
 const candWf = C.loadWorkflow(fs.readFileSync(CAND_MAIN, 'utf8')).wf;
 const baseChildWf = C.loadWorkflow(fs.readFileSync(BASE_CHILD, 'utf8')).wf;
-const candChildWf = C.loadWorkflow(fs.readFileSync(CAND_CHILD, 'utf8')).wf;
 
 const baseLib = C.splitLib(baseWf.nodes.find(n => n.name === 'Shared Library').parameters.jsCode);
 const candLib = C.splitLib(candWf.nodes.find(n => n.name === 'Shared Library').parameters.jsCode);
@@ -232,27 +231,14 @@ function buildSbrEnv(lib, overrides = {}) {
 }
 
 // =========================================================================
-// 0. STACKED STRUCTURE, COMPILE, EXCLUSIONS & CHILD STUBS
+// 0. STACKED STRUCTURE, COMPILE, EXCLUSIONS & LIVE CHILD STUBS
 // =========================================================================
-test('0. Stacked build integrity, 82 MAP compile, Main/Child node compile, exclusions & hygiene', () => {
+test('0. Stacked build integrity, Shared Library only (OBJ-11 removed), 82 MAP + Child stubs, exclusions & hygiene', () => {
   assert.strictEqual(baseWf.nodes.length, candWf.nodes.length, 'Main node count unchanged');
-  assert.strictEqual(baseChildWf.nodes.length, candChildWf.nodes.length, 'Child node count unchanged');
+  assert.ok(!fs.existsSync(path.join(__dirname, 'wf_child_rev17_candidate.json')), 'No stale wf_child_rev17_candidate.json (Child untouched)');
 
   const changedMain = candWf.nodes.filter((n, i) => JSON.stringify(n) !== JSON.stringify(baseWf.nodes[i])).map(n => n.name);
-  const changedChild = candChildWf.nodes.filter((n, i) => JSON.stringify(n) !== JSON.stringify(baseChildWf.nodes[i])).map(n => n.name);
-  assert.deepStrictEqual(changedMain.sort(), [
-    'Alt Judge Enforcer Resend Build',
-    'Alt Judge Enforcer Retry Build',
-    'Enforcer Batch Rest Prep',
-    'Enforcer Batch Split',
-    'Judge Enforcer Resend Build',
-    'Judge Enforcer Retry Build',
-    'Shared Library',
-  ].sort(), 'Exact Main nodes changed (Shared Library + 6 OBJ-11 nodes, NO D1..D4 Extract!)');
-  assert.deepStrictEqual(changedChild.sort(), [
-    'R2 Alt Judge Enforcer Resend Build',
-    'R2 Alt Judge Enforcer Retry Build',
-  ].sort(), 'Exact Child nodes changed (2 OBJ-11 nodes only)');
+  assert.deepStrictEqual(changedMain, ['Shared Library'], 'ONLY Main Shared Library changed (0 OBJ-11 nodes, 0 D1..D4 Extract)');
 
   let mapCount = 0;
   for (const [k, entry] of Object.entries(candLib.map)) {
@@ -264,13 +250,12 @@ test('0. Stacked build integrity, 82 MAP compile, Main/Child node compile, exclu
   assert.strictEqual(mapCount, 82, '82/82 MAP entries compile cleanly');
 
   let childStubCount = 0;
-  for (const n of candChildWf.nodes) {
+  for (const n of baseChildWf.nodes) {
     const code = n.parameters && n.parameters.jsCode;
     if (!code) continue;
     new vm.Script(`(async function($, $input, $json){\n${code}\n})`, { filename: `CHILD_${n.name}` });
     if (C.isStub(code)) {
       new vm.Script(`(async function($, $input, $json){\n${code}\n})`, { filename: `CHILD_STUB_${n.name}` });
-      // Also test IDX stub resolution on Shared Library
       const k = C.stubKeys(code);
       assert.ok(k.length > 0, `Child stub ${n.name} declares keys ${k.join(',')}`);
       for (const key of k) {
@@ -279,21 +264,26 @@ test('0. Stacked build integrity, 82 MAP compile, Main/Child node compile, exclu
       childStubCount++;
     }
   }
-  assert.ok(childStubCount >= 10, `All ${childStubCount} child stubs verified against stacked candLib`);
+  assert.ok(childStubCount >= 10, `All ${childStubCount} live untouched child stubs verified against stacked candLib`);
 
   // Exclusions
   assert.strictEqual(candLib.lines[1284], baseLib.lines[1284], '4b LIB[1284] untouched (dropped per #548)');
+  for (const idx of [3191, 3247, 3405, 3915, 3916, 3917, 3929, 3941]) {
+    assert.strictEqual(candLib.lines[idx], baseLib.lines[idx], `OBJ-11 LIB[${idx}] untouched (held per WALL-13127)`);
+  }
   for (const d of ['D1 Extract', 'D2 Extract', 'D3 Extract', 'D4 Extract']) {
     assert.strictEqual(candWf.nodes.find(x => x.name === d).parameters.jsCode, baseWf.nodes.find(x => x.name === d).parameters.jsCode, `OBJ-9 ${d} untouched`);
   }
   assert.strictEqual(candWf.nodes.find(x => x.name === 'Build Save Body').parameters.jsCode.split('\n')[289], baseWf.nodes.find(x => x.name === 'Build Save Body').parameters.jsCode.split('\n')[289], 'Build Save Body L290 untouched');
   const rpt = JSON.parse(fs.readFileSync(REPORT_PATH, 'utf8'));
-  assert.strictEqual(rpt.s1_verbatim_diffs.lib_lines_count, 55, '55 LIB lines changed');
+  assert.strictEqual(rpt.s1_verbatim_diffs.lib_lines_count, 51, '51 LIB lines changed');
+  assert.strictEqual(rpt.s1_verbatim_diffs.non_lib_nodes_count, 0, '0 non-lib Main/Child nodes changed');
   for (const d of rpt.s1_verbatim_diffs.lib_lines) {
     assert.ok(!/\r/.test(d.new_text), `Zero CR in LIB[${d.lib_index}]`);
     assert.ok(!/DG-\d+/i.test(d.new_text), `Zero DG- ref in LIB[${d.lib_index}]`);
+    assert.ok(!(!/\u2014/.test(d.old_text) && /\u2014/.test(d.new_text)), `Zero newly introduced raw em-dash in LIB[${d.lib_index}]`);
   }
-  return `Main changed=7, Child changed=2; 82/82 MAP + ${childStubCount} child stubs OK; 4b/OBJ-7/OBJ-9 excluded`;
+  return `Main changed=['Shared Library'] (51 LIB lines); 82/82 MAP + ${childStubCount} Child stubs OK; OBJ-11/4b/OBJ-7/OBJ-9 excluded`;
 });
 
 // =========================================================================
@@ -534,169 +524,28 @@ test('4d. Track 1 BUG-43866-4d: LAY double-negative typo fixed (sol 61678)', () 
 });
 
 // =========================================================================
-// TRACK 2 OBJ-11 TESTS (4-message Oracle Enforcer prefix cache on Main & Child)
+// TRACK 2 OBJ-11 EXCLUSION CONTROL (held per WALL-13127 / #562)
 // =========================================================================
-test('OBJ-11: 4-msg prefix cache, Split/Rest Prep, Main & Child Retry/Resend, Reread & Record + 2-msg compat', () => {
-  // 1. Check Judge Enforcer Build / Alt / R2 Alt MAP sources build 4 messages with exact fixed ack
-  const ackStr = 'Understood. I have the rules and the full debate rounds in context. Send the items to check.';
+test('OBJ-11 EXCLUSION CONTROL: 4-msg refactor held completely (2-msg JE intact, 0 OBJ-11 node/LIB diffs)', () => {
+  for (const name of [
+    'Enforcer Batch Split',
+    'Enforcer Batch Rest Prep',
+    'Judge Enforcer Retry Build',
+    'Alt Judge Enforcer Retry Build',
+    'Judge Enforcer Resend Build',
+    'Alt Judge Enforcer Resend Build',
+  ]) {
+    assert.strictEqual(candWf.nodes.find(x => x.name === name).parameters.jsCode, baseWf.nodes.find(x => x.name === name).parameters.jsCode, `${name} byte-identical to Rev 16`);
+  }
   for (const mk of ['Judge Enforcer Build', 'Alt Judge Enforcer Build', 'R2 Alt Judge Enforcer Build']) {
     const src = C.rebuild(candLib.lines, candLib.map[mk]);
-    assert.ok(src.includes("__REC515.prefix()"), `${mk} emits __REC515.prefix() in msg[1]`);
-    assert.ok(src.includes(ackStr), `${mk} emits fixed assistant ack in msg[2]`);
-    assert.ok(src.includes("__REC515.psForCall(c)"), `${mk} puts per-call POINTS AT ISSUE in msg[3]`);
+    assert.ok(!src.includes('__REC515.prefix('), `${mk} does not emit 4-msg __REC515.prefix()`);
+    assert.ok(!src.includes('__REC515.psForCall('), `${mk} does not emit 4-msg __REC515.psForCall()`);
+    assert.ok(src.includes('__REC515.forCall(c)'), `${mk} keeps live 2-msg __REC515.forCall(c)`);
   }
-
-  // 2. Execute __REC515 prefix + psForCall in VM across two batches
-  const recSrc = candLib.lines[3191];
-  const sampleItems = [
-    { ids: [{ id: 'A1.1', seat: 'sol', flagged_line: 'D1 vs C1 (John 1:1): UNDERDETERMINED' }], text: 'ITEM A1 (John 1:1)' },
-    { ids: [{ id: 'B2.1', seat: 'sol', flagged_line: 'D2 vs C2 (John 1:14): UNDERDETERMINED' }], text: 'ITEM B2 (John 1:14)' },
-  ];
-  const buildCallBody = (callItems, rec, extraPs) => ({
-    model: 'openai/gpt-6.1-sol', max_tokens: 16000, temperature: 0,
-    messages: [
-      { role: 'system', content: 'SYSTEM RULES v1' },
-      { role: 'user', content: 'RULES BODY\n\n' + rec.prefix() },
-      { role: 'assistant', content: ackStr },
-      { role: 'user', content: (extraPs != null ? extraPs : rec.psForCall(callItems)) + callItems.map(x => x.text).join('\n\n') },
-    ],
-  });
-  const recEnv = new Function('R', 'judges', 'items', 'PTS506', 'cut', `${recSrc}\nreturn __REC515;`)(
-    R43866, [{ seat: 'sol', t: 'P1: D1 vs C1\nP2: D2 vs C2' }], sampleItems, undefined, s => s
-  );
-  const phPrefix = recEnv.prefix();
-  const heldRounds = recEnv.held();
-  assert.ok(/^\[THE ROUNDS IN FULL: \d+ characters, md5 [0-9a-f]{8}; the same in every call of this run\]/.test(phPrefix));
-  assert.ok(heldRounds && /^THE ROUNDS IN FULL \(pkgREC/.test(heldRounds));
-
-  const call0 = { ids: sampleItems[0].ids, body: buildCallBody([sampleItems[0]], recEnv), rounds516: heldRounds, model: 'openai/gpt-6.1-sol', run_token: 'rt1' };
-  const call1 = { ids: sampleItems[1].ids, body: buildCallBody([sampleItems[1]], recEnv), model: 'openai/gpt-6.1-sol', run_token: 'rt1' };
-
-  // 3. Execute Enforcer Batch Split & Enforcer Batch Rest Prep
-  const splitCode = candWf.nodes.find(n => n.name === 'Enforcer Batch Split').parameters.jsCode;
-  const prepCode = candWf.nodes.find(n => n.name === 'Enforcer Batch Rest Prep').parameters.jsCode;
-  const splitDollar = makeDollar({ 'Judge Enforcer Build': [call0], 'Resolve Seats': { judge_enforcer_batch_mode: false, run_token: 'rt1', enforcer: { fam: 'openrouter' } }, 'Init Seats': { run_token: 'rt1' } });
-  const splitRes = new Function('$', '$input', `const $json=$input.first().json;\n${splitCode}`)(splitDollar, { first: () => ({ json: call0 }), all: () => [{ json: call0 }, { json: call1 }] });
-  const splitBody = splitRes[0].json.body;
-  assert.strictEqual(splitBody.messages.length, 4);
-  assert.ok(splitBody.messages[1].content.includes('THE ROUNDS IN FULL (pkgREC'), 'Split resolved placeholder in messages[1]');
-  assert.ok(!splitBody.messages[3].content.includes('[THE ROUNDS IN FULL'), 'No placeholder in messages[3]');
-
-  const prepDollar = makeDollar({ 'Judge Enforcer Build': [call0, call1], 'Enforcer Group Batch Build': [call0, call1], 'Resolve Seats': { judge_enforcer_batch_mode: false, run_token: 'rt1', enforcer: { fam: 'openrouter' } }, 'Init Seats': { run_token: 'rt1' } });
-  const prepRes = new Function('$', '$input', `const $json=$input.first().json;\n${prepCode}`)(prepDollar, { first: () => ({ json: call0 }), all: () => [{ json: call0 }, { json: call1 }] });
-  const restCall = prepRes.find(x => x.json.req_body).json;
-  assert.strictEqual(sha16(JSON.stringify(splitBody.messages.slice(0, 3))), sha16(JSON.stringify(restCall.req_body.messages.slice(0, 3))), 'Split & Rest Prep share identical messages[0..2] sha256');
-  const prepOpenaiDollar = makeDollar({ 'Judge Enforcer Build': [call0, call1], 'Enforcer Group Batch Build': [call0, call1], 'Resolve Seats': { judge_enforcer_batch_mode: false, run_token: 'rt1', enforcer: { fam: 'openai' } }, 'Init Seats': { run_token: 'rt1' } });
-  const prepOpenaiRes = new Function('$', '$input', `const $json=$input.first().json;\n${prepCode}`)(prepOpenaiDollar, { first: () => ({ json: call0 }), all: () => [{ json: call0 }, { json: call1 }] });
-  assert.strictEqual(prepOpenaiRes[0].json.req_body.prompt_cache_retention, '24h', 'OpenAI route retains 24h prompt_cache_retention');
-
-  // 4. Execute Main Judge Enforcer Retry Build + Alt Judge Enforcer Retry Build + Child R2 Alt Judge Enforcer Retry Build
-  const multiBody = {
-    model: 'openai/gpt-6.1-sol', max_tokens: 16000, temperature: 0,
-    messages: [
-      splitBody.messages[0],
-      splitBody.messages[1],
-      splitBody.messages[2],
-      { role: 'user', content: "THE JUDGES' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL:\n- for A1.1: P1 entry\n\nITEM A1 (A)\n\nITEM B2 (B)" },
-    ],
-  };
-  const multiReq = { ids: [{ id: 'A1.1', seat: 'sol', grade: 'MEETS' }, { id: 'B2.1', seat: 'sol', grade: 'MISSES' }], body: multiBody, model: 'openai/gpt-6.1-sol', run_token: 'rt1' };
-  const emptyLenResp = { choices: [{ finish_reason: 'length', message: { content: '' } }] };
-
-  for (const [wfObj, prefixName, nodeName] of [
-    [candWf, 'Judge Enforcer', 'Judge Enforcer Retry Build'],
-    [candWf, 'Alt Judge Enforcer', 'Alt Judge Enforcer Retry Build'],
-    [candChildWf, 'R2 Alt Judge Enforcer', 'R2 Alt Judge Enforcer Retry Build'],
-  ]) {
-    const code = wfObj.nodes.find(n => n.name === nodeName).parameters.jsCode;
-    const dm = {
-      [prefixName + ' Build']: [multiReq],
-      [prefixName + ' Call openrouter']: [emptyLenResp],
-      'Shared Library': { params: { jsCode: candLibCode } },
-      'Alternate Pass In': { pass: { lib: candLibCode } },
-    };
-    const rOut = new Function('$', '$input', `${code}`)(makeDollar(dm), { first: () => ({ json: {} }), all: () => [emptyLenResp].map(j => ({ json: j })) });
-    assert.strictEqual(rOut.length, 2, `${nodeName} splits 2-item batch into 2 single-item retries`);
-    for (const ro of rOut) {
-      assert.strictEqual(ro.json.body.messages.length, 4, `${nodeName} retry keeps 4 messages`);
-      assert.strictEqual(sha16(JSON.stringify(ro.json.body.messages.slice(0, 3))), sha16(JSON.stringify(multiBody.messages.slice(0, 3))), `${nodeName} preserves prefix byte-for-byte`);
-      assert.ok(ro.json.body.messages[3].content.includes('POINTS AT ISSUE ENTRIES'), `${nodeName} preserves PS header in msg[3]`);
-    }
-    assert.ok(rOut[0].json.body.messages[3].content.includes('ITEM A1') && !rOut[0].json.body.messages[3].content.includes('ITEM B2'));
-    assert.ok(rOut[1].json.body.messages[3].content.includes('ITEM B2') && !rOut[1].json.body.messages[3].content.includes('ITEM A1'));
-  }
-
-  // 5. Execute Main Judge Enforcer Resend Build + Alt + Child R2 Alt Judge Enforcer Resend Build (Stage 1 Retry-Resend + Stage 2 DISAGREE E-ANS Resend)
-  const retryReq1 = { esr_retry: true, esr_of: 0, ids: [multiReq.ids[0]], body: { ...multiBody, messages: [multiBody.messages[0], multiBody.messages[1], multiBody.messages[2], { role: 'user', content: 'ITEM A1 (A)' }] }, model: 'openai/gpt-6.1-sol', run_token: 'rt1' };
-  const s2Reply = { choices: [{ finish_reason: 'stop', message: { content: 'ENFORCER: B2.1 -- DISAGREE -- RIGHT: MISSES -- pressed witness left unanswered' } }] };
-  const bItem0 = { ...multiReq, ids: [multiReq.ids[0]], body: multiBody };
-  const bItem1 = { ...multiReq, ids: [{ ...multiReq.ids[1], rule: 'E-ANS', grade: 'MEETS' }], body: multiBody };
-  for (const [wfObj, prefixName, nodeName] of [
-    [candWf, 'Judge Enforcer', 'Judge Enforcer Resend Build'],
-    [candWf, 'Alt Judge Enforcer', 'Alt Judge Enforcer Resend Build'],
-    [candChildWf, 'R2 Alt Judge Enforcer', 'R2 Alt Judge Enforcer Resend Build'],
-  ]) {
-    const code = wfObj.nodes.find(n => n.name === nodeName).parameters.jsCode;
-    const dm1 = {
-      [prefixName + ' Retry Build']: [retryReq1],
-      [prefixName + ' Retry Call openrouter']: [emptyLenResp],
-      [prefixName + ' Build']: [bItem0, bItem1],
-      [prefixName + ' Call openrouter']: [emptyLenResp, s2Reply],
-      'Resolve Seats': { judge_enforcer_batch_mode: false },
-      'Enforcer Batch Split': [], 'Enforcer Call First openrouter': [], 'Enforcer Batch Rest Prep': [], 'Enforcer Call Rest openrouter': [],
-    };
-    const resOut = new Function('$', '$input', `${code}`)(makeDollar(dm1), { first: () => ({ json: {} }), all: () => [] });
-    assert.ok(resOut.some(x => x.json.ers_resend && !x.json.ers_s2), `${nodeName} emits Stage 1 retry resend`);
-    assert.ok(resOut.some(x => x.json.ers_s2), `${nodeName} emits Stage 2 E-ANS disagree resend`);
-    for (const ro of resOut) {
-      assert.strictEqual(ro.json.body.messages.length, 4, `${nodeName} resend keeps 4 messages`);
-      assert.strictEqual(sha16(JSON.stringify(ro.json.body.messages.slice(0, 3))), sha16(JSON.stringify(multiBody.messages.slice(0, 3))), `${nodeName} preserves prefix byte-for-byte`);
-    }
-  }
-
-  // 6. Execute Reread Build (candLib.map['Reread Build']) across 4-msg JB batches
-  const rrSrc = C.rebuild(candLib.lines, candLib.map['Reread Build']);
-  const jb0 = {
-    ids: [{ id: 'A1.1', seat: 'sol', side: 'JUDGE', rule: 'E-ANS', item: 'ANSWER CHECK', line: 'ANSWER CHECK: Luke 1:35', grade: 'MEETS' }],
-    body: {
-      model: 'openai/gpt-6.1-sol', max_tokens: 16000,
-      messages: [
-        splitBody.messages[0], splitBody.messages[1], splitBody.messages[2],
-        { role: 'user', content: "THE JUDGES' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL:\n- for A1.1 (D5 vs C5, the judge's own P5): D5 vs C5 entry\n\nITEM A1 (A)" },
-      ],
-    },
-  };
-  const rrDollar = makeDollar({
-    'Judge Enforcer Build': [jb0],
-    'Judge Enforcer Record': { je_rows: [{ id: 'A1.1', seat: 'sol', side: 'JUDGE', rule: 'E-ANS', item: 'ANSWER CHECK', flagged_line: 'orig line', response_line: 'ENFORCER: A1.1 -- DISAGREE -- RIGHT: MISSES -- explanation', reason: '(right: MISSES)', cure_status: 'UNCURED' }] },
-    'Send Back Build': { bodies: [JSON.stringify({ payload: { judge_seat: 'sol', verdict_raw: JSON.stringify({ reasoning: 'ANSWER CHECK: Luke 1:35 -- replacement' }) } })] },
-    'Send Back Record': { sendback: {}, sb_items: [{ seat: 'sol', sid: 'S1', rule: 'E-ANS', item: 'ANSWER CHECK', ans: 'CHANGE', to: 'ANSWER CHECK: Luke 1:35 -- replaced', line: 'orig line', reason: '(right: MISSES)' }], sb_rows: [{ seat: 'sol', sid: 'S1', rule: 'E-ANS', item: 'ANSWER CHECK', ans: 'CHANGE', to: 'ANSWER CHECK: Luke 1:35 -- replaced', line: 'orig line', reason: '(right: MISSES)' }] },
-    'Resolve Seats': { model: 'openai/gpt-6.1-sol', judge_enforcer_models: ['openai/gpt-6.1-sol'] },
-    'Alternate Merge Seat': {}, 'Gate Record': {}, 'Init Seats': { regrade: false, dry: false, reread_enabled: true },
-  });
-  const rrOut = new Function('$', '$input', `const $json={}; return (async()=>{ ${rrSrc} })();`)(rrDollar, { first: () => ({ json: {} }), all: () => [] });
-  return rrOut.then(rrCalls => {
-    assert.ok(Array.isArray(rrCalls) && rrCalls.length >= 1 && rrCalls[0].json.body, 'Reread Build returned reread batch call');
-    const rm = rrCalls[0].json.body.messages;
-    assert.strictEqual(rm.length, 4, 'Reread Build emits 4 messages');
-    assert.strictEqual(sha16(JSON.stringify(rm.slice(0, 3))), sha16(JSON.stringify(splitBody.messages.slice(0, 3))), 'Reread Build prefix [0..2] matches Enforcer Batch Split prefix byte-for-byte!');
-    assert.ok(!rm[1].content.includes('ITEM ') && rm[3].content.includes('ITEM '), 'msg[1] prefix has no ITEMs, msg[3] carries PS + ITEMs');
-
-    // 7. Record lines (LIB[3405] / LIB[3941]) join msg[1] + '\n\n' + msg[3] cleanly on 4-msg AND msg[1] on 2-msg
-    assert.ok(candLib.lines[3405].includes('b.body.messages.length>=4') && candLib.lines[3405].includes('b.body.messages[3].content'));
-    assert.ok(candLib.lines[3941].includes('b.body.messages.length>=4') && candLib.lines[3941].includes('b.body.messages[3].content'));
-    // Legacy 2-msg Retry Build backward compatibility
-    const legRetryCode = candWf.nodes.find(n => n.name === 'Judge Enforcer Retry Build').parameters.jsCode;
-    const legBody = { model: 'openai/gpt-6.1-sol', max_tokens: 16000, messages: [{ role: 'system', content: 'S' }, { role: 'user', content: 'RULES\n\nITEM A1 (A)\n\nITEM B2 (B)' }] };
-    const legOut = new Function('$', '$input', `${legRetryCode}`)(makeDollar({
-      'Judge Enforcer Build': [{ ids: multiReq.ids, body: legBody, model: 'openai/gpt-6.1-sol', run_token: 'rt' }],
-      'Judge Enforcer Call openrouter': [emptyLenResp],
-      'Shared Library': { params: { jsCode: candLibCode } },
-    }), { first: () => ({ json: {} }), all: () => [emptyLenResp].map(j => ({ json: j })) });
-    assert.strictEqual(legOut.length, 2);
-    assert.strictEqual(legOut[0].json.body.messages.length, 2, 'Legacy 2-msg Retry Build backward compatibility intact');
-    return `4-msg prefix sha=${sha16(JSON.stringify(rm.slice(0, 3)))} unified across Enforcer/Split/Prep/Retry/Resend/Reread (Main+Child)`;
-  });
+  assert.ok(!JSON.stringify(candLib.lines[3247]).includes("role:'assistant'"), 'LIB[3247] keeps 2-msg messages array');
+  assert.ok(!JSON.stringify(candWf.nodes.find(x => x.name === 'Judge Enforcer Retry Build')).includes('messages[3]'), 'Judge Enforcer Retry Build keeps 2-msg retry');
+  return 'OBJ-11 confirmed completely removed (Main inline + LIB[3191..3941] + Child MqQHRl7mQQ0z8QdT untouched)';
 });
 
 // =========================================================================
@@ -747,14 +596,15 @@ test('R2.1. Run 43866 sol62 J1316: NEW RESULT DIFFERS sent to Gate -> Late Gate 
   assert.strictEqual(cGate.fresh[0].kind, 'RESULT DIFFERS');
   assert.ok(cGate.fresh[0].by && /^G[12]$/.test(cGate.fresh[0].by), 'Hung cleanly on single causal G item');
 
-  // Verify Late Gate CURE vs UNCURED KEEP
+  // Verify Late Gate CURE vs KEEP (WALL-13132: KEEP on RESULT DIFFERS cures & preserves written RESULT)
   const lateItems = cGate.R2.items.filter(x => x && x.kind === 'RESULT DIFFERS');
   const lateGid = lateItems[0].gid;
   const lateCure = cEnv.gateCure2024('sol62', JSON.stringify({ reasoning: sol62BaseText }), sbF, preGateItems.concat(cGate.add), lateItems, `GATE: ${lateGid} || CHANGE TO: RESULT: DEFENDER WINS -- D4 vs C3 and D5 vs C5 are UNDERDETERMINED. || All defended links stand.`, { R: R43866 });
   assert.strictEqual(lateCure.uncured, 0, 'sol62 Late Gate CHANGE TO DEFENDER WINS cures');
   const lateKeep = cEnv.gateCure2024('sol62', JSON.stringify({ reasoning: sol62BaseText }), sbF, preGateItems.concat(cGate.add), lateItems, `GATE: ${lateGid} || KEEP || I keep UNDERDETERMINED.`, { R: R43866 });
-  assert.strictEqual(lateKeep.uncured, 1, 'sol62 Late Gate KEEP remains UNCURED (never silently overwritten)');
-  return `sol62 RESULT DIFFERS sent back; 0 silent overwrite; redundant G1/G2 hung once on ${cGate.fresh[0].by} (Late Gate cure=0, keep=1)`;
+  assert.strictEqual(lateKeep.uncured, 0, 'sol62 Late Gate KEEP cures RESULT DIFFERS (WALL-13132: written RESULT stands, 0 uncured)');
+  assert.strictEqual(lateKeep.res[0].cured, true, 'sol62 Late Gate KEEP NOT marked UNCURED');
+  return `sol62 RESULT DIFFERS sent back; 0 silent overwrite; redundant G1/G2 hung once on ${cGate.fresh[0].by} (Late Gate cure=0, keep=0)`;
 });
 
 test('R2.2. Run 43866 grok J1315 Gate shift: __rsShift removed, G1 not double-counted, Late Gate triggers on G2', () => {
@@ -798,12 +648,12 @@ test('R2.2. Run 43866 grok J1315 Gate shift: __rsShift removed, G1 not double-co
   const lateItems = cGate.R2.items.filter(x => x && x.kind === 'RESULT DIFFERS');
   assert.ok(lateItems.length === 1 && /judge wrote RESULT: DEFENDER WINS/.test(lateItems[0].why), 'Late Gate receives RESULT DIFFERS on G1/G2 shift');
 
-  // Late Gate cure vs keep
+  // Late Gate cure vs keep (WALL-13132)
   const lateCure = cEnv.gateCure2024('grok', JSON.stringify({ reasoning: preGrokText }), F0, gItems.concat(cGate.add), lateItems, `GATE: ${lateItems[0].gid} || CHANGE TO: ${resUnder} || Tied 0/0.`, { R: R43866 });
   assert.strictEqual(lateCure.uncured, 0, 'grok Late Gate CHANGE TO UNDERDETERMINED cures');
   const lateKeep = cEnv.gateCure2024('grok', JSON.stringify({ reasoning: preGrokText }), F0, gItems.concat(cGate.add), lateItems, `GATE: ${lateItems[0].gid} || KEEP || Keeping DEFENDER WINS.`, { R: R43866 });
-  assert.strictEqual(lateKeep.uncured, 1, 'grok Late Gate KEEP stays UNCURED');
-  return 'grok G1/G2 shift detected, G1 not double-counted, Late Gate raised on G2 (cure=0, keep=1)';
+  assert.strictEqual(lateKeep.uncured, 0, 'grok Late Gate KEEP cures RESULT DIFFERS (WALL-13132)');
+  return 'grok G1/G2 shift detected, G1 not double-counted, Late Gate raised on G2 (cure=0, keep=0)';
 });
 
 test('R2.3-R2.6. its=[] initial mismatch, !resTo after SB, KB-0030 tie mismatch & matching positive control', () => {
@@ -857,6 +707,175 @@ test('R2.3-R2.6. its=[] initial mismatch, !resTo after SB, KB-0030 tie mismatch 
   const matchOk = cEnv.sbApply2024('sol', sampleText.replace('RESULT: UNDERDETERMINED -- both sides stand.', 'RESULT: DEFENDER WINS -- c_c=1.'), F0, [], R43866);
   assert.strictEqual(matchOk, null, 'R2.6 Positive control: empty sb with matching RESULT returns null');
   return 'its=[], !resTo, KB-0030 tie all caught with 0 overwrite; matching positive control clean';
+});
+
+test('R2.7. WALL-13132 Ruling 428 KEEP + WALL-13125 F4: full Gate Build/Record/Alternate Merge Seat 4-case proof', () => {
+  const cEnv = buildLateGateEnv(candLib);
+  const sampleText = [
+    'HELD',
+    'RESULT: UNDERDETERMINED -- D1 vs C1 is left open.',
+    'CLAUSE: HELD-1 -- n=6 w=0 k=0',
+    'KEYSTONE: D6 -- STANDS -- ok',
+    'DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0',
+    'CONCEDED LINKS: 0 -- All 6 spared.',
+    'CHALLENGE STANDING: PROP-DEPENDENT -- L=5 c=1',
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:18).',
+    'D1 vs C1 (Matthew 1:18): UNDERDETERMINED -- open.',
+  ].join('\n');
+  const F0 = { verdict_tag: 'HELD', defense_standing: 'SELF-SUPPORTED', conceded_links: 0, challenge_standing: 'PROP-DEPENDENT', challenger_conceded_links: 1 };
+  const promptRounds = Object.entries(R43866).map(([k, v]) => `=== [${k}] ===\n${v}`).join('\n\n');
+
+  const runPipeline = (rawPayloadText, sbItems, gateReply, lateReply = null, fOverride = F0) => {
+    const bodyObj = {
+      debate_id: '00000000-0000-0000-0000-000000000001',
+      judge_seat: 'sol',
+      judge_api_model: 'openai/gpt-6.1-sol',
+      verdict_raw: JSON.stringify({ reasoning: rawPayloadText, ...fOverride }),
+      ...fOverride,
+      drv_uncured: 0,
+    };
+    const bodies = [JSON.stringify({ payload: bodyObj })];
+    const pb = { judges: [{ seat: 'sol', fam: 'openrouter', api_model: 'openai/gpt-6.1-sol', body: { model: 'openai/gpt-6.1-sol', messages: [{ role: 'user', content: promptRounds }] } }] };
+    const sbSent = sbItems.length ? { sent: [{ seat: 'sol', fam: 'openrouter', items: sbItems }] } : {};
+    const pass = { run_token: 'rt-428', bodies, sb_items: sbItems, sendback: sbSent, alt_needed: false };
+    const sbMocks = sbItems.length ? {
+      'Send Back Build': [{ seat: 'sol', fam: 'openrouter', send_skip: false, body: { messages: [{ role: 'user', content: 'sb' }] } }],
+      'Send Back Call openrouter': [{ choices: [{ message: { content: sbItems.map(x => `SENDBACK: ${x.sid} || CHANGE TO: ${x.to} || reason`).join('\n') } }] }],
+    } : {};
+
+    const gbSrc = C.rebuild(candLib.lines, candLib.map['Gate Build']);
+    const gbOut = new Function('$', '$input', gbSrc)(makeDollar({
+      'Send Back Record': pass,
+      'Panel Cure Check': { bodies, summary: [{ seat: 'sol', model: 'openai/gpt-6.1-sol' }] },
+      'Panel Build': pb,
+      'Cited Verses': CITED_43866,
+      'Assume Check Record': { acx: { facts: [], presses: [] } },
+      'Close Enforcer Record': { cec: { confirmed: [] } },
+      'Final Output': {},
+      ...sbMocks,
+    }), { first: () => ({ json: {} }), all: () => [] });
+
+    const gbActive = gbOut.filter(x => x.json && x.json.gate_skip === false).map(x => x.json);
+    if (!gbActive.length || gateReply == null) {
+      return { gbOut, gbActive, lgbActive: [], grOut: null, amOut: null };
+    }
+
+    const lgbSrc = C.rebuild(candLib.lines, candLib.map['Late Gate Build']);
+    const lgbDollarMap = {
+      'Send Back Record': pass,
+      'Panel Cure Check': { bodies, summary: [{ seat: 'sol', model: 'openai/gpt-6.1-sol' }] },
+      'Gate Build': gbActive,
+      'Gate Call openrouter': [{ choices: [{ message: { content: gateReply } }] }],
+      'Panel Build': pb,
+      'Cited Verses': CITED_43866,
+      'Assume Check Record': { acx: { facts: [], presses: [] } },
+      'Close Enforcer Record': { cec: { confirmed: [] } },
+      'Final Output': {},
+      ...sbMocks,
+    };
+    const lgbOut = new Function('$', '$input', lgbSrc)(makeDollar(lgbDollarMap), { first: () => ({ json: {} }), all: () => [{ json: { choices: [{ message: { content: gateReply } }] } }] });
+    const lgbActive = lgbOut.filter(x => x.json && x.json.lgs_send === true).map(x => x.json);
+
+    const grSrc = C.rebuild(candLib.lines, candLib.map['Gate Record']);
+    const grDollarMap = {
+      ...lgbDollarMap,
+      'Late Gate Build': lgbActive,
+      'Late Gate Call openrouter': lateReply != null ? [{ choices: [{ message: { content: lateReply } }] }] : [],
+    };
+    const grOut = new Function('$', '$input', grSrc)(makeDollar(grDollarMap), { first: () => ({ json: {} }), all: () => [] });
+
+    const amSrc = C.rebuild(candLib.lines, candLib.map['Alternate Merge Seat']);
+    const amOut = new Function('$', '$input', amSrc)(makeDollar({
+      'Panel Cure Check': { bodies, summary: [{ seat: 'sol', model: 'openai/gpt-6.1-sol' }] },
+      'Gate Record': grOut[0].json,
+      'Init Seats': { run_token: 'rt-428', panel_order: ['sol'] },
+      'Send Back Record': pass,
+      'Panel Build': pb,
+      'Panel Payloads': { kkjv_report: [], vc_single: [] },
+      'Cited Verses': CITED_43866,
+      'Assume Check Record': { acx: { facts: [], presses: [] } },
+      'Close Enforcer Record': { cec: { confirmed: [] } },
+      'Final Output': {},
+      ...sbMocks,
+    }), { first: () => ({ json: {} }), all: () => [] });
+
+    return { gbOut, gbActive, lgbActive, grOut: grOut[0].json, amOut: amOut[0].json };
+  };
+
+  // Case (a): written != derived -> RESULT DIFFERS sent back with 0 overwrite + prompt carries ruling 428 KEEP note
+  const resA = runPipeline(sampleText, [], null);
+  assert.strictEqual(resA.gbActive.length, 1, 'Case (a): Gate Build emits RESULT DIFFERS send-back');
+  assert.strictEqual(resA.gbActive[0].items[0].kind, 'RESULT DIFFERS');
+  assert.ok(/the judge keeps the decision and its written RESULT stands \(ruling 428\)/.test(resA.gbActive[0].msg), 'Gate Build prompt tells judge KEEP answers RESULT DIFFERS');
+  assert.strictEqual(cEnv.gateItems2024('sol', sampleText, F0, [], { R: R43866 }).R1.rp.length, 0, 'Case (a): 0 silent overwrite');
+
+  // Case (b): judge answers CHANGE TO: RESULT: DEFENDER WINS -> clears RESULT DIFFERS & applies judge line
+  const resB = runPipeline(sampleText, [], 'GATE: G1 || CHANGE TO: RESULT: DEFENDER WINS -- challenger link conceded. || challenger link conceded.');
+  const pB = JSON.parse(resB.amOut.bodies[0]).payload;
+  assert.strictEqual(pB.drv_uncured, 0, 'Case (b): CHANGE TO clears RESULT DIFFERS (drv_uncured=0)');
+  assert.strictEqual(resB.amOut.drv_removed.length, 0, 'Case (b): seat stays in panel count');
+  assert.ok(/RESULT: DEFENDER WINS -- challenger link conceded\./.test(pB.verdict_raw), 'Case (b): judge CHANGE TO applied');
+  assert.strictEqual(resB.grOut.gate_rows.find(r => /RESULT DIFFERS/.test(r.item)).cure_status, 'CURED', 'Case (b): Gate log CURED');
+
+  // Case (c1): judge answers KEEP at Initial Gate -> NOT marked UNCURED, stays in panel count, written RESULT stands!
+  const resC1 = runPipeline(sampleText, [], 'GATE: G1 || KEEP || I judge D1 vs C1 open and keep UNDERDETERMINED.');
+  const pC1 = JSON.parse(resC1.amOut.bodies[0]).payload;
+  assert.strictEqual(pC1.drv_uncured, 0, 'Case (c1): Initial Gate KEEP -> drv_uncured === 0');
+  assert.strictEqual(resC1.amOut.drv_removed.length, 0, 'Case (c1): seat NOT removed from panel count');
+  assert.strictEqual(resC1.amOut.bodies.length, 1, 'Case (c1): judge remains in bodies');
+  assert.strictEqual(resC1.grOut.gate_rows.find(r => /RESULT DIFFERS/.test(r.item)).cure_status, 'CURED', 'Case (c1): NOT marked UNCURED in gate_rows');
+  assert.ok(!/\[AUDIT v38: E-GATE[^\n]*G1 RESULT DIFFERS[^\n]*UNCURED/.test(pC1.verdict_raw), 'Case (c1): AUDIT v38 NOT marked UNCURED');
+  assert.ok(/RESULT: UNDERDETERMINED -- D1 vs C1 is left open\./.test(pC1.verdict_raw), 'Case (c1): judge own written RESULT stands verbatim');
+  assert.strictEqual(resC1.amOut.enforcer_log.filter(r => r.cure_status === 'UNCURED').length, 0, 'Case (c1): 0 UNCURED rows anywhere in enforcer_log');
+
+  // Case (c2): Late Gate KEEP (E-GATE G1 NOT APPLIED changes CONCEDED LINKS: 0 -> shifts derived RESULT to DEFENDER WINS -> Late Gate G2 RESULT DIFFERS -> judge answers KEEP)
+  const lateTextPre = sampleText
+    .replace('KEYSTONE: D6 -- STANDS -- ok', 'KEYSTONE: D5 -- STANDS -- ok')
+    .replace('DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0', 'DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=1')
+    .replace('CONCEDED LINKS: 0 -- All 6 spared.', 'CONCEDED LINKS: 1 -- LINK 6: UNEXHIBITED.');
+  const lateF = { verdict_tag: 'HELD', defense_standing: 'PROP-DEPENDENT', conceded_links: 1, challenge_standing: 'PROP-DEPENDENT', challenger_conceded_links: 1 };
+  const lateSbNotApp = [{ seat: 'sol', sid: 'S1', rule: 'E-HOLD', item: 'D9 vs C9', line: 'D9 vs C9 (Luke 2:48): UNDERDETERMINED.', ans: 'CHANGE', to: 'D9 vs C9 (Luke 2:48): DEFENDER LINK BROKEN.' }];
+  const resC2 = runPipeline(lateTextPre, lateSbNotApp, 'GATE: G1 || CHANGE TO: CONCEDED LINKS: 0 -- All 6 spared. || All 6 links are spared.', 'GATE: G2 || KEEP || I keep UNDERDETERMINED.', lateF);
+  assert.strictEqual(resC2.gbActive.length, 1, 'Case (c2): Gate Build emits G1 (NOT APPLIED), 0 initial RESULT DIFFERS');
+  assert.strictEqual(resC2.gbActive[0].items[0].kind, 'NOT APPLIED');
+  assert.strictEqual(resC2.lgbActive.length, 1, 'Case (c2): Late Gate sends RESULT DIFFERS');
+  assert.strictEqual(resC2.lgbActive[0].items[0].kind, 'RESULT DIFFERS');
+  assert.ok(/the judge keeps the decision and its written RESULT stands \(ruling 428\)/.test(resC2.lgbActive[0].msg), 'Case (c2): Late Gate prompt includes ruling 428 KEEP note');
+  const pC2 = JSON.parse(resC2.amOut.bodies[0]).payload;
+  assert.strictEqual(pC2.drv_uncured, 0, 'Case (c2): Late Gate KEEP refunds G1 hang -> drv_uncured === 0');
+  assert.strictEqual(resC2.amOut.drv_removed.length, 0, 'Case (c2): seat stays in panel count after Late Gate KEEP');
+  assert.ok(/RESULT: UNDERDETERMINED -- D1 vs C1 is left open\./.test(pC2.verdict_raw), 'Case (c2): judge own written RESULT stands after Late Gate KEEP');
+  assert.strictEqual(resC2.grOut.gate_rows.find(r => /LATE G\d+ RESULT DIFFERS/.test(r.item)).cure_status, 'CURED', 'Case (c2): Late Gate log CURED');
+  const eApplyC2 = resC2.amOut.enforcer_log.find(r => r.rule === 'E-APPLY' && /RESULT DIFFERS/.test(r.item));
+  assert.ok(eApplyC2 && eApplyC2.cure_status === 'RECORD-ONLY', 'Case (c2): E-APPLY RESULT DIFFERS resolved at Late Gate is RECORD-ONLY, not UNCURED');
+
+  // Negative controls proving ONLY KEEP on RESULT DIFFERS cures
+  assert.strictEqual(cEnv.gateCure2024('sol', sampleText, F0, [], [{ gid: 'G1', src: 'E-APPLY RESULT', kind: 'RESULT DIFFERS', lines: ['RESULT: UNDERDETERMINED -- D1 vs C1 is left open.'], live: true }], '', { R: R43866 }).uncured, 1, 'Silence on RESULT DIFFERS remains UNCURED');
+  assert.strictEqual(cEnv.gateCure2024('sol', sampleText, F0, [], [{ gid: 'G1', src: 'E-APPLY RESULT', kind: 'RESULT DIFFERS', lines: ['RESULT: UNDERDETERMINED -- D1 vs C1 is left open.'], live: true }], 'GATE: G1 || CHANGE TO: RESULT: CHALLENGER WINS -- wrong. || wrong', { R: R43866 }).uncured, 1, 'Wrong CHANGE TO on RESULT DIFFERS remains UNCURED');
+  assert.strictEqual(cEnv.gateCure2024('sol', sampleText, F0, [], [{ gid: 'G1', src: 'K re-read', key: 'RULE|K-G1|DEFENDER', kind: 'RULE K-G1', lines: ['CONCEDED LINKS: 0 -- All 6 spared.'], live: true }], 'GATE: G1 || KEEP || keeping.', { R: R43866 }).uncured, 1, 'KEEP on non-RESULT-DIFFERS item remains UNCURED');
+
+  // Case (d): WALL-13125 F4 unreadable RESULT line -> engine record only, NO send-back, NO res0 attribution
+  assert.ok(!/\bres0\b/.test(candLib.lines[1493]) && !candLib.lines[1493].includes('a RESULT line the engine cannot read'), 'F4 source check: no res0 fallback and no blame string in LIB[1493]');
+  const unrText = sampleText.replace('RESULT: UNDERDETERMINED -- D1 vs C1 is left open.', 'RESULT: INDETERMINATE -- nonstandard token.');
+  const unrNoChangeEmpty = cEnv.sbApply2024('sol', unrText, F0, [], R43866);
+  assert.ok(unrNoChangeEmpty, 'F4(a): unreadable RESULT returns engine record object (empty items & rp)');
+  assert.strictEqual(unrNoChangeEmpty.items.length, 0, 'F4(a) its=[]: 0 send-back items');
+  assert.strictEqual(unrNoChangeEmpty.rp.length, 0, 'F4(a) its=[]: 0 silent overwrites');
+  assert.ok(unrNoChangeEmpty.trig.some(t => /ENGINE RECORD: RESULT line could not be read/.test(t)), 'F4(a) its=[]: recorded in trig as ENGINE RECORD');
+  assert.ok(/\[AUDIT v37: ENGINE RECORD ONLY/.test(unrNoChangeEmpty.audit) && !/the judge wrote/.test(unrNoChangeEmpty.audit), 'F4(a) its=[]: ENGINE RECORD ONLY in audit, never attributed to judge');
+
+  const unrWithNonResSb = cEnv.sbApply2024('sol', unrText, F0, [{ sid: 'S1', rule: 'E-HOLD', line: 'D1 vs C1 (Matthew 1:18): UNDERDETERMINED -- open.', ans: 'CHANGE', to: 'D1 vs C1 (Matthew 1:18): UNDERDETERMINED -- clarified.' }], R43866);
+  assert.strictEqual(unrWithNonResSb.items.length, 0, 'F4(a) with other SB: 0 RESULT DIFFERS send-back');
+  assert.ok(unrWithNonResSb.trig.some(t => /ENGINE RECORD: RESULT line could not be read/.test(t)), 'F4(a) with other SB: engine record present');
+  assert.strictEqual(runPipeline(unrText, [], null).gbActive.length, 0, 'F4(a): Gate Build sends 0 items on unreadable RESULT');
+
+  const unrChangeTo = cEnv.sbApply2024('sol', sampleText, F0, [{ sid: 'S14', rule: 'E-RES', line: 'RESULT: UNDERDETERMINED -- D1 vs C1 is left open.', ans: 'CHANGE', to: 'RESULT: INDETERMINATE -- nonstandard.' }], R43866);
+  assert.strictEqual(unrChangeTo.items.length, 0, 'F4(b) CHANGE TO unreadable: 0 send-back items');
+  assert.strictEqual(unrChangeTo.rp.length, 0, 'F4(b) CHANGE TO unreadable: 0 overwrites');
+  assert.ok(unrChangeTo.trig.some(t => /ENGINE RECORD: RESULT change could not be read/.test(t)), 'F4(b): ENGINE RECORD recorded in trig');
+  assert.ok(/\[AUDIT v37: ENGINE RECORD ONLY/.test(unrChangeTo.audit) && !/cannot read/.test(unrChangeTo.audit), 'F4(b): ENGINE RECORD ONLY in audit, never blames judge');
+
+  return 'WALL-13132 KEEP (Initial+Late Gate: drv_uncured=0, in panel, written RESULT stands) + F4 unreadable RESULT (engine record only) all verified';
 });
 
 // =========================================================================
@@ -957,6 +976,52 @@ test('R3.3-R3.6. Shifted pm (P6->L5), post-SB SCK624 on 43390 sol62, AUDIT v48 d
   assert.strictEqual(cKsc.KSC.items('KEYSTONE: D6 -- STANDS\nCONCEDED LINKS: 1 -- Premise 6: UNEXHIBITED.', noneDr2).length, 0, 'NEG CONTROL: LINK none -> 0');
   assert.strictEqual(cKsc.KSC.items('KEYSTONE: D6 -- STANDS\nCONCEDED LINKS: 0 -- Premises 1-6 are spared; "Premise 6: UNEXHIBITED" is quoted.', dr2_43390).length, 0, 'NEG CONTROL: quoted Premise 6 with c=0 -> 0');
   return 'Shifted pm P6->L5, post-SB 43390 sol62 SCK624, AUDIT v48 dedup & 3 neg controls passed';
+});
+
+test('R3.7. WALL-13125 F1, F2, F3: premise-list skip regex ("premises 2, 3 "), declared-chain check, and no default UNEXHIBITED fallback', () => {
+  const cEnv = buildLateGateEnv(candLib);
+
+  // F1: direct regex check on extracted LIB[3858] premise-list skip regex & end-to-end SCK624.ksc test
+  assert.ok(!candLib.lines[3858].includes('(?:,|and|&)\\\\s*\\d+'), 'F1: double-escaped \\\\s* removed from LIB[3858]');
+  assert.ok(candLib.lines[3858].includes('(?:,|and|&)\\s*\\d+'), 'F1: single-escaped \\s* present in LIB[3858]');
+  const premSkipRx = /\b(?:premises?|items?)\s+\d+(?:\s*(?:,|and|&)\s*\d+)*\s*(?:[,(:\[]|--|\u2014|\u2013)?\s*$/i;
+  assert.ok(premSkipRx.test('borrowed from premises 2, 3 '), 'F1: exact regex matches "premises 2, 3 "');
+  assert.ok(!new RegExp('\\b(?:premises?|items?)\\s+\\d+(?:\\s*(?:,|and|&)\\\\s*\\d+)*\\s*(?:[,(:\\[]|--|\\u2014|\\u2013)?\\s*$', 'i').test('borrowed from premises 2, 3 '), 'F1 BEFORE: double-escaped regex failed "premises 2, 3 "');
+  const dr2_p1Only = '### UNSUPPORTED-L4 PREMISES\n1. LINK 1: "p1"\nPREMISE COUNT: 1';
+  assert.strictEqual(cEnv.SCK624.ksc('KEYSTONE: D4 -- STANDS -- ok\nCONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (against premises 2, 3 D4 CONCEDED).', dr2_p1Only).length, 0, 'F1 end-to-end: skips "premises 2, 3 D4 CONCEDED" without false SCK KSC D4');
+  assert.strictEqual(cEnv.SCK624.ksc('KEYSTONE: D4 -- STANDS -- ok\nCONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (borrowed from premises 2, 3, D4 CONCEDED).', dr2_p1Only).length, 0, 'F1 end-to-end: skips "premises 2, 3, D4 CONCEDED"');
+
+  // F2: declared chain length verification before stating "the last declared link"
+  const dr2_56 = '### UNSUPPORTED-L4 PREMISES\n5. LINK 5: "p5"\n6. LINK 6: "p6"\nPREMISE COUNT: 6';
+  const ks6 = 'KEYSTONE: D6 -- STANDS -- ok\nCONCEDED LINKS: 1 -- Premise 6: UNEXHIBITED.';
+  const ks5 = 'KEYSTONE: D5 -- STANDS -- ok\nCONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED.';
+  const cr1_6 = 'DECLARED CHAIN\nD1. one\nD2. two\nD3. three\nD4. four\nD5. five\nD6. six';
+  const kNoDl = cEnv.SCK624.ksc(ks6, dr2_56);
+  assert.strictEqual(kNoDl.length, 1);
+  assert.ok(!/the last declared link/.test(kNoDl[0].text), 'F2: omits "the last declared link" when declared chain not verified');
+  const kWrongN = cEnv.SCK624.ksc(ks5, dr2_56, ['D1', 'D2', 'D3', 'D4', 'D5', 'D6']);
+  assert.strictEqual(kWrongN.length, 1);
+  assert.ok(!/the last declared link/.test(kWrongN[0].text), 'F2: omits "the last declared link" when D5 !== 6 declared links');
+  const kRightArray = cEnv.SCK624.ksc(ks6, dr2_56, ['D1', 'D2', 'D3', 'D4', 'D5', 'D6']);
+  assert.ok(/the last declared link/.test(kRightArray[0].text), 'F2: states "the last declared link" when n===DL.length (array)');
+  const kRightCr1 = cEnv.SCK624.ksc(ks6, dr2_56, cr1_6);
+  assert.ok(/the last declared link/.test(kRightCr1[0].text), 'F2: states "the last declared link" when CR1 DECLARED CHAIN has 6 links');
+  const gbWith6 = cEnv.gbEmit2024({ T1: ks6, items: [] }, 'sol62', JSON.stringify({ reasoning: ks6 }), { verdict_tag: 'HELD' }, [], { R: { DR2: dr2_56 }, DL: ['D1', 'D2', 'D3', 'D4', 'D5', 'D6'] });
+  assert.ok(gbWith6.items.some(x => x.key === 'SCK KSC D6' && /the last declared link/.test(x.text)), 'F2 gbEmit2024 with ctx.DL length 6 verifies last link');
+  const gbWith7 = cEnv.gbEmit2024({ T1: ks6, items: [] }, 'sol62', JSON.stringify({ reasoning: ks6 }), { verdict_tag: 'HELD' }, [], { R: { DR2: dr2_56 }, DL: ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'] });
+  assert.ok(gbWith7.items.some(x => x.key === 'SCK KSC D6' && !/the last declared link/.test(x.text)), 'F2 gbEmit2024 with ctx.DL length 7 omits "the last declared link"');
+
+  // F3: NO default 'UNEXHIBITED' fallback when no tag word follows premise
+  assert.strictEqual(cEnv.SCK624.ksc('KEYSTONE: D6 -- STANDS -- ok\nCONCEDED LINKS: 1 -- Premise 6 is COUNTED.', dr2_43390).length, 0, 'F3: bare "Premise 6 is COUNTED" without tag raises 0');
+  assert.strictEqual(cEnv.SCK624.ksc('KEYSTONE: D6 -- STANDS -- ok\nCONCEDED LINKS: 1 -- Premise 6 (no tag word given; counted).', dr2_43390).length, 0, 'F3: no explicit tag word -> 0 (no UNEXHIBITED fallback)');
+  assert.strictEqual(cEnv.SCK624.ksc('KEYSTONE: D6 -- STANDS -- ok\nCONCEDED LINKS: 2 -- Premise 5: SPARED, Premise 6: see note COUNTED, Premise 7: UNEXHIBITED.', dr2_43390 + '\n7. LINK 7: "p7"').length, 0, 'F3: Premise 6 without tag does not steal Premise 7 UNEXHIBITED across comma');
+  const kConc = cEnv.SCK624.ksc('KEYSTONE: D6 -- STANDS -- ok\nCONCEDED LINKS: 1 -- Premise 6: CONCEDED.', dr2_43390);
+  assert.ok(kConc.length === 1 && /Premise 6 \(LINK 6\) CONCEDED/.test(kConc[0].text), 'F3: explicit Premise 6 CONCEDED raises cleanly');
+  const kRng = cEnv.SCK624.ksc('KEYSTONE: D6 -- STANDS -- ok\nCONCEDED LINKS: 2 -- Premises 5-6: WITHDRAWN.', dr2_43390);
+  assert.ok(kRng.length === 1 && /WITHDRAWN/.test(kRng[0].text), 'F3: explicit ranged Premises 5-6 WITHDRAWN raises cleanly');
+  assert.strictEqual(cEnv.SCK624.ksc('KEYSTONE: D6 -- STANDS -- ok\nCONCEDED LINKS: 0 -- Premises 5-6: NOT WITHDRAWN.', dr2_43390).length, 0, 'F3 neg control: NOT WITHDRAWN -> 0');
+
+  return 'WALL-13125 F1 (premises 2, 3 skip), F2 (declared chain length), and F3 (0 UNEXHIBITED default) verified';
 });
 
 (async () => {
