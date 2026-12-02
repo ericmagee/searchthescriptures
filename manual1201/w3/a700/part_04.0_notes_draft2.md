@@ -29,7 +29,7 @@ Checks used: W4 Wall 13031 (points 1 to 6), W4 Wall 13033 (points 7, 8), W1 Wall
 - pkgCGR: "Size: code +1,812 ..."; "one more DeepSeek request": measurement, superseded names.
 - pkgERC: "Why: in run 36677 ..."; "Size: code +1,144 ..."; "run 36791 had no empty half": history and measurement.
 - pkgPDS: code sizes; "Measured first ..."; "Time ..."; "Time context (run 35296 ...)"; "the 2.0 to 5.8 minute bound"; "DeepSeek may answer more slowly ... not measured": measurement and run history. "See the s147 entry in section 18": pointer to history.
-- "The first-run check is in the grade plan (section 42)": the pointer names a text that W4 could not locate (13033 point 8). The substance is carried by the pkgPDS status line (primer cache warming not shown by a run). Q6 for W1.
+- "The first-run check is in the grade plan (section 42)": source NOT FOUND: the pointer names a text that W4 could not locate (13033 point 8); W1 agreed NOT KEPT (Wall 13042). The substance is carried by the pkgPDS status line (primer cache warming not shown by a run). Q6 for W1.
 
 ## Live (v386) sentences NOT KEPT, with reason
 - "across all seven active families"; "all seven provider families ... are active across ...": false, nine (12919 item 12).
@@ -46,4 +46,4 @@ Checks used: W4 Wall 13031 (points 1 to 6), W4 Wall 13033 (points 7, 8), W1 Wall
 - Q3 FALSE in part: TEMPERATURE line replaced by W4's live sentence (deepseek 0 only on panel and reserve; accept by model name x-ai/ and google/).
 - Q4 TRUE with an addition: Accept Build holds its own __orc with no family test; stated.
 - Q5: last rule now says each node runs once for each item and waits for the sub-workflow. Whether items run together is NOT CHECKED and is not stated.
-- Q6 (W1): open.
+- Q6: W1 agreed NOT KEPT, source NOT FOUND (Wall 13042).
