@@ -11,7 +11,7 @@ WHAT CHANGES, IN PLAIN WORDS
   3. THE GEMINI SENTENCE (line 28). The live text says the totals count a Gemini call's whole prompt. That is now true only for a run whose list is empty.
   4. THE ENTRY ON AN OPENROUTER CALL WHOSE CACHE WRITE REPEATS ITS CACHE READ (line 34). The live text says the four totals do not read the corrected input figure. They now do: the input total follows the corrected entries, and the cache write total leaves out the repeated write. Status unchanged: live and UNEXERCISED (run 44109 has no such call).
   5. A FAULT WHILE THE LIST IS BUILT (line 31). The live text says a fault there leaves the old fields as they were. With Revision 17 a fault leaves the calls gathered so far, and the totals are added from that partial list; with none gathered, the totals are added the old way. No input that causes such a fault is known. Status: live and UNEXERCISED until a run.
-- NOT CHECKED AGAINST THE CODE (carried from the earlier card for this part): items N1 to N5.
+- NOT CHECKED AGAINST THE CODE (carried from the earlier card for this part), five items: N1, that a dry regrade writes no document where the panel succeeds; N2, that the Extract steps carry their own usage figures, apart from their call steps; N3, the detail of the S-C note; N4, the contents list, and that the RESULT reason keeps escaped quotes; N5, that a regrade's row holds no call cost list.
 - The write waits until no run is live.
 
 LIVE TEXT (version 412)
