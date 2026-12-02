@@ -21,4 +21,4 @@ N13. Line 45: ASK 408 line wording today (E10 a).
 N14. Line 48: Init with Guards 35,690 characters (E10).
 N15. LAST line added before the closing break: heads given today that the part does not describe, and the order of GUARDHOLD (E10, E11); "not checked" for which part describes each.
 
-NOT CHANGED AND NOT RE-READ: line 26 (whether the doctrine sentence of Sight 266 still stands in the longer summary: W1 "not read by me"); lines 5 and 6 beyond E3; the analyst head of E11 is left out of the LAST line because line 8 area (E8) covers the analysts.
+NOT CHANGED AND NOT RE-READ: line 26 (whether the doctrine sentence of Sight 266 still stands in the longer summary: W1 "not read by me"); lines 5 and 6 beyond E3; the analyst head of E11 is left out of the LAST line; whether the part should name it is asked of the grader (K5).
