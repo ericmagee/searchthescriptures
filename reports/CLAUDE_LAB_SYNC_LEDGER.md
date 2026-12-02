@@ -626,7 +626,10 @@ W4 (`WALL-12866`) noted six intermediate Main (`moMxiV4Irg1uRBZN`) version IDs i
 - **Live Verification (`Run 43866`, `ODV1-43866-rynfpp36`, `debate_results` `1fda6270-d26c-4c38-8b37-057b5e22197f`, `16:54:55 -> 17:55:37 CST`, `60m 42s`, `0` errors, `64/64` direct calls, `0` `$0` rows, `$6.930485` exact stored cost, `output_tokens = 661,221 === sum(call_costs.o)`, Panel Verdict `HELD 2-1`, Outcome `UNDERDETERMINED`, per-seat standings: `grok 1315` `HELD` 0v0 `SELF-SUPPORTED`, `sol62 1316` `HELD` 1v2 `engine RESULT: DEFENDER WINS` vs written `RESULT: UNDERDETERMINED`, `qwen4max 1314` `BROKEN` 0v0, removed `sol` `drv_uncured=10`, Reconciled AAR `reports/AAR_43866_ODV1-43866-rynfpp36.md` `31,026` B `md5 8d92e9059acc97e2dcfd6ef6878592f3`, `WALL-13010` / `WALL-13039`):**
   - **Rev 16 Exercised & Held (`1/2` -> `OPEN`, reconciled per `WALL-13054 A1`):** `OBJ-1a` (direct xAI `reasoning_tokens`: `grok` `o=117,993` / `$1.519270`), `OBJ-1b` (`output_tokens 661,221 === sum(cc.o)`), `OBJ-2a` (ground-line remedy, `W4 WALL-12980/13037`, `grok` seated `drv_uncured=0`), `OBJ-4` (`48/48` `E-PRESS`, `0` scrapes), `OBJ-5d+EDGE-2` (`grok TRIGGER: recomputed; ORIGINAL:`), `OBJ-5e`, `OBJ-6a` (`__show 1800+cp`).
   - **Rev 16 LIVE AND UNEXERCISED (`0/2`, reconciled per `WALL-13054 A1`):** `OBJ-2b` (nested quotes) & `EDGE-1`, `OBJ-3` (`to`/`through` ranges), `OBJ-5a`/`5b`/`5c` (multi-item Gate merge & `pkgRMR` recount), `OBJ-6a pkgEPB` & `OBJ-6b` (`K-RECHK`).
-  - **Prior Fixes Graduated to `FIXED` (`2/2` clean live runs `43759 + 43866`):** Rev 11 Fix `11.2` (`E-SCK`: `43759` `61038`; `43866` `61686, 61809`), Rev 15 Fixes `15.1b` (`43759` `61036`; `43866` `61682, 61688`), `15.2` (`43759` `60947, 61143, 61144`; `43866` `61778`), `15.6` (`0` `E-PTS` in both), `15.7a` (`43759` `60692-60695, 60719-60720`; `43866` `61358-61361, 61383-61384`), `15.7b` (`AUDIT v50` unclipped in both), `15.7c` (`43759` `42/42`, `43866` `44/44` OpenAI direct `f='openai' w5=0`).
+  - **Prior Fixes Reconciled Under Safeguard `S2` (`WALL-13081`, `WALL-13137`, `WALL-13140`):**
+    - **`FIXED` (`2/2` clean live runs `43759 + 43866`):** Rev 11 Fix `11.2` (`E-SCK`: `43759` `61038`; `43866` `61686, 61809`), Rev 15 Fix `15.7a` (`43759` `60692-60695, 60719-60720`; `43866` `61358-61361, 61383-61384`), Rev 15 Fix `15.7c` (`43759` `42/42`, `43866` `44/44` OpenAI direct `f='openai' w5=0`).
+    - **Consistent by Absence:** Rev 15 Fix `15.6` (`0` `E-PTS` in both runs).
+    - **`OPEN` (`< 2/2` under `S2`):** Rev 15 Fix `15.1b`, Rev 15 Fix `15.2`, and Rev 15 Fix `15.7b` (`1/2`; lines reside in `debate_results.drv_removed`, not `review_notes`).
   - **Run `43866` `WHY THE ORACLE LOST` Digest (`B1`/`B3`/`B7`, citing `WALL-13024` & `WALL-13010`):** Argument-level pressures per `WALL-13024` sections 1-6 (`Luke 1:35`, `Matthew 1:18 & 1:25`, `"of the Holy Ghost"`, `Leviticus 19:19`, father namings, Round 4 repetition; Sights `1824..1828` unserved IN FULL for the 3rd consecutive run), plus panel mechanics (`BUG-43866-1` conditional cost, `BUG-43866-4` `sol62` Premise 4, `qwen4max` panel measure).
   - **Run `43866` Five Engine Bugs + Open Questions (`WALL-13054 A2, A3, A4, C4`):**
     1. `BUG-43866-1` (High, `unxaCheck` defined `LIB[3461]`, fired `LIB[458-459]`): `[L3]`-tag bleed on `grok` `S20` (`61663`) -> false `E-GATE G2` (`61684`) flipping `grok` from `0-1 DEFENDER WINS` back to `0-0 UNDERDETERMINED` (panel-level cost is **conditional** on `sol62` sitting due to `BUG-43866-2` and engine `DEFENDER WINS` standing over `sol62` written `UNDERDETERMINED`; with all three fixed, outcome is `UNDERDETERMINED`).
@@ -646,15 +649,14 @@ W4 (`WALL-12866`) noted six intermediate Main (`moMxiV4Irg1uRBZN`) version IDs i
 ## 6. Shared GitHub Archive, PASS-Graded Local Staging (`51f7c3c`) & Open Operator Decisions
 
 - **Shared GitHub Archive:** All Rev 14, Rev 14.1, Rev 15, and Rev 16 artifacts, `reports/AAR_UPCOMING_prep.md` (`15,944` B, `md5 5ecc3f40b3e5766475be97e0c2fcdcbd`), `reports/AAR_43866_ODV1-43866-rynfpp36.md` (`31,026` B, `md5 8d92e9059acc97e2dcfd6ef6878592f3`), Sync Ledger `v2.6`, and all 4 locally staged `PASS`-graded Rev 17 tracks (`51f7c3c`, `WALL-13048`) are pushed to **`https://github.com/ericmagee/searchthescriptures.git`** on **`refs/heads/antigravity-sync`**.
-- **Locally Staged & Independently Graded `PASS` Tracks (ZERO Live Writes; Under Safeguard `S1` Cross-Lab Review & Held Pending Operator Approval per `WALL-13054 C6`):**
-  1. Track 1 (`REV17-43866-BUGS`, `PASS` `#544`): `BUG-43866-1..4` + `input_tokens` aux rollup + `E-LAY` typo (awaiting Claude `S1` read + operator approval).
-  2. Track 2 (`OBJ-7`, `OBJ-9`, `OBJ-11` Main + Child, `PASS` `#539`): `OBJ-11` awaiting Claude `S1` read + operator approval; `OBJ-7` (Oracle wording, `S5`) and `OBJ-9` (round text, Ruling 383) held pending explicit operator approval.
-  3. Track 3 (`OBJ-8`, `PASS` `#540`): Four-layer check + sight-link SQL held pending explicit operator approval (corpus/sight writes W3/operator-gated).
-  4. Track 4 (`OBJ-10`, `PASS` `#538`): Offline Enforcer comparison harness only; zero live paid API calls without explicit operator approval.
+- **Locally Staged & Reconciled Revision 17 Scope (ZERO Live Writes; Under Safeguard `S1` Cross-Lab Review):**
+  1. Track 1 + Operator `19:32 CST` Send-Back Rulings (Main-only rebuild in progress per `WALL-13125` `F1`–`F4` and `WALL-13132`/`13136`): `BUG-43866-1..4a/4c/4d` (disjoint 4-bucket `4c`, `4b` dropped), Ruling 428 (`send back to fix`; `KEEP` keeps judge counted with written `RESULT` standing), `POLICY-43390-1(b)` (`send back to fix`).
+  2. Track 2 (`OBJ-11`, `OBJ-7`, `OBJ-9`): `OBJ-11` (4-message Enforcer prefix-cache refactor) **HELD** out of Revision 17 per operator ruling (`WALL-13127`, `20:52 CST`); `OBJ-7` (general-only, `+1,052` chars) held separately for operator verbatim sign-off (`S5` / `ASK 659`); `OBJ-9` dropped (`WALL-13086`/`13089`).
+  3. Track 3 (`OBJ-8`, `PASS` `#540`): Handed to Claude W3 (`WALL-13085`) per DB sight-link check constraint.
+  4. Track 4 (`OBJ-10`, `PASS` `#538`): Operator approved the paid live Enforcer comparison benchmark (`WALL-13128`, `20:52 CST`); executed through temporary n8n webhook wrapper (archived immediately after) with `gpt-6.2-sol` outperforming `gpt-6.1-sol` and `gpt-6-luna`.
 - **Open Operator Decisions:**
-  1. Ruling 428 (`BUG-43866-5`, `WALL-12982` 5.2 / `WALL-13054 A2/A11`): `sol62` written `RESULT: UNDERDETERMINED` vs engine `DEFENDER WINS`.
-  2. `POLICY-43390-1(b)`: `E-KEY` vs Commitment 15 when `KEYSTONE: D6 -- STANDS` coexists with Premise 6 `UNEXHIBITED`.
-  3. Live apply / execution authorization for Tracks 1-4 (after Claude `S1` read on Tracks 1 and 2 `OBJ-11`).
+  1. Verbatim sign-off on general-only `OBJ-7` Oracle wording (`S5` / `ASK 659`).
+  2. Live publish approval for clean Main-only Revision 17 once rebuilt, independently graded `PASS`, and cleared by Claude's Safeguard `S1` re-read.
 
 ---
 
