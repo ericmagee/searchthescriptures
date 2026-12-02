@@ -16,31 +16,29 @@ const BASE_MAIN = path.join(ROOT, 'live_snapshots/wf_main_rev17_readback.json');
 const BASE_CHILD = path.join(ROOT, 'live_snapshots/wf_child_rev14_readback.json');
 const CAND_MAIN = path.join(__dirname, 'wf_main_rev18_candidate.json');
 const CAND_CHILD = path.join(__dirname, 'wf_child_rev18_candidate.json');
+const REV18_REVERT = path.join(__dirname, 'revert_rev18.json');
 const WF_CURE = path.join(ROOT, 'live_snapshots/wf_cure_rev14_readback.json');
 
-const D44109 = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/debate_row.json'), 'utf8'));
-const J44109 = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/judgments.json'), 'utf8'));
-const E44109 = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/enforcer_log.json'), 'utf8'));
+const F44109 = JSON.parse(fs.readFileSync(path.join(__dirname, 'replay_data/run_44109_f7.json'), 'utf8'));
+const E44109 = JSON.parse(fs.readFileSync(path.join(__dirname, 'replay_data/run_44109_enforcer_subset.json'), 'utf8'));
+const F43866 = JSON.parse(fs.readFileSync(path.join(__dirname, 'replay_data/run_43866_f7.json'), 'utf8'));
 
 // Uncrossed §27 round mapping: CR* = Defender (record's reading), DR* = Challenger (standard reading)
-const R44109 = {
-  CR1: D44109.claude_r1,
-  CR2: D44109.claude_r2,
-  CR3: D44109.engine_r3,
-  CR4: D44109.defender_r4,
-  DR1: D44109.engine_r1,
-  DR2: D44109.engine_r2,
-  DR3: D44109.challenger_r3,
-  DR4: D44109.challenger_r4
-};
+const R44109 = F44109.rounds;
+const R43866 = F43866.rounds;
+const J44109 = F44109.verdicts.filter(v => v.source === 'judgments.json').map(v => ({ judge_seat: v.seat, verdict_raw: v.verdict_raw }));
 for (const k of ['CR1', 'CR2', 'CR3', 'CR4']) assert(/^DEFENDER\b/i.test(String(R44109[k] || '').trim()), 'R44109.' + k + ' header mismatch');
 for (const k of ['DR1', 'DR2', 'DR3', 'DR4']) assert(/^CHALLENGER\b/i.test(String(R44109[k] || '').trim()), 'R44109.' + k + ' header mismatch');
 
 function loadLib(wfPath, mainLibPath) {
-  const wf = C.loadWorkflow(fs.readFileSync(wfPath, 'utf8')).wf;
+  if (wfPath === BASE_MAIN && !fs.existsSync(BASE_MAIN)) {
+    const rev = JSON.parse(fs.readFileSync(REV18_REVERT, 'utf8'));
+    return { wf: null, parts: C.splitLib(rev.main.nodes[0].base_jsCode) };
+  }
+  const actualWf = (!fs.existsSync(wfPath) && wfPath === BASE_CHILD) ? CAND_CHILD : wfPath;
+  const wf = C.loadWorkflow(fs.readFileSync(actualWf, 'utf8')).wf;
   const slNode = wf.nodes.find(n => n.name === 'Shared Library');
-  const libWf = slNode ? wf : C.loadWorkflow(fs.readFileSync(mainLibPath, 'utf8')).wf;
-  const parts = C.splitLib(libWf.nodes.find(n => n.name === 'Shared Library').parameters.jsCode);
+  const parts = slNode ? C.splitLib(slNode.parameters.jsCode) : loadLib(mainLibPath).parts;
   return { wf, parts };
 }
 
@@ -652,6 +650,10 @@ function check(id, desc, cond, detail = '') {
   const sbrB2Unnumbered = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s20UnnumberedPrem, s15B7Item],
     'SENDBACK S20 || CHANGE TO: CONCEDED LINKS: 0 -- Premises 1-6 are spared. || Spared.\nSENDBACK S15 || KEEP || Cured by S20.', rawLuke35);
 
+  // 9. G-B7M guard: when __br.cure_status === 'UNCURED' was already set before LIB[2814] (e.g., E-UNG), B7M.push is skipped
+  const sbrB7mNormal = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s15B7Item], 'SENDBACK S15 || KEEP || No fix.', rawLuke35);
+  const sbrGb7m = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [{ ...s15B7Item, rule: 'E-UNG' }], 'SENDBACK S15 || KEEP || No fix.', rawLuke35);
+
   const rowOf = (res, sid) => res.sb_rows.find(r => String(r.flagged_line).includes('CONCEDED LINKS') && r.rule === 'E-B7');
   check('G1-F5-MINIMAL-LIB2775', 'F5 (#649): LIB[2775] drops __sbrAppOk/__oaRaw re-implementation', !sbrAfter.includes('__sbrAppOk'));
   check('G1-F5-POS-MAIN', 'F5 Send Back Record: applied S3 MISSES cures E-B7 S15 -> CURED',
@@ -673,6 +675,9 @@ function check(id, desc, cond, detail = '') {
     rowOf(sbrB1SelfAcNoRaw).cure_status === 'CURED');
   check('G1-F5-B2-NO-CRASH', 'B2: unnumbered E-PREM completes without error',
     rowOf(sbrB2Unnumbered).cure_status === 'UNCURED' && Array.isArray(sbrB2Unnumbered.sb_rows) && sbrB2Unnumbered.sb_rows.length === 2);
+  check('G1-F5-GB7M', 'G-B7M (#654): LIB[2814] skips B7M.push when __br.cure_status === UNCURED was set earlier',
+    sbrB7mNormal.sendback.b7_counted.length === 1 && sbrGb7m.sb_rows[0].cure_status === 'UNCURED' && sbrGb7m.sendback.b7_counted.length === 0,
+    JSON.stringify({ normal: sbrB7mNormal.sendback.b7_counted, guarded: sbrGb7m.sendback.b7_counted, status: sbrGb7m.sb_rows[0].cure_status }));
 
   // Gate negative: unapplied G10 CHANGE (NOT HELD) does NOT cure G9 E-B7
   const g1GateUnapplied = hGrAfter.exports.gateCure2024('sol62', fakeRawT0, F0, sbForLate,
@@ -752,17 +757,11 @@ function check(id, desc, cond, detail = '') {
     return { item: id.item, rule: id.rule, flagged_line: id.flagged_line, response_line: id.response_line, b7: id.b7 };
   });
   const jeBefore = getRebuiltSource(BASE_MAIN, 'Judge Enforcer Build');
-  const D43866 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/audit_43866/debate_row.json'), 'utf8'));
-  const R43866 = { CR1: D43866.claude_r1, CR2: D43866.claude_r2, CR3: D43866.engine_r3, CR4: D43866.defender_r4, DR1: D43866.engine_r1, DR2: D43866.engine_r2, DR3: D43866.challenger_r3, DR4: D43866.challenger_r4 };
   for (const k of ['CR1', 'CR2', 'CR3', 'CR4']) assert(/^DEFENDER\b/i.test(String(R43866[k] || '').trim()), 'R43866.' + k + ' header mismatch');
   for (const k of ['DR1', 'DR2', 'DR3', 'DR4']) assert(/^CHALLENGER\b/i.test(String(R43866[k] || '').trim()), 'R43866.' + k + ' header mismatch');
-  const J43866 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/audit_43866/judgments.json'), 'utf8'));
-  const DR43866 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/audit_43866/drv_removed.json'), 'utf8'));
   const f7Verdicts = [
-    ...J44109.map(j => ({ run: '44109', src: 'judgments.json', seat: j.judge_seat, text: j.verdict_raw, R: R44109 })),
-    ...(D44109.drv_removed || []).map(r => ({ run: '44109', src: 'drv_removed', seat: r.seat, text: r.verdict_raw, R: R44109 })),
-    ...J43866.map(j => ({ run: '43866', src: 'judgments.json', seat: j.judge_seat, text: j.verdict_raw, R: R43866 })),
-    ...DR43866.map(r => ({ run: '43866', src: 'drv_removed.json', seat: r.seat, text: r.verdict_raw, R: R43866 }))
+    ...F44109.verdicts.map(v => ({ run: '44109', src: v.source, seat: v.seat, text: v.verdict_raw, R: R44109 })),
+    ...F43866.verdicts.map(v => ({ run: '43866', src: v.source, seat: v.seat, text: v.verdict_raw, R: R43866 }))
   ];
   console.log('\n=== F7 B7.scan BEFORE (Rev 17 LIB[3175..3189]) vs AFTER (Rev 18 LIB[2491..2508]) REPLAY (' + f7Verdicts.length + ' stored verdicts) ===');
   let f7AllExact = true;

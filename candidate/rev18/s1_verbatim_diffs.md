@@ -2,7 +2,7 @@
 
 - **Base Main:** `live_snapshots/wf_main_rev17_readback.json` (`versionId=5ad08982-98b2-4da4-a6bd-550d18dff381`, `lib_sha16=81025431c60b1568`)
 - **Base Child:** `live_snapshots/wf_child_rev14_readback.json` (`versionId=d5608c72-db3c-4487-affa-ec6ee9481b86`)
-- **Candidate Main:** `candidate/rev18/wf_main_rev18_candidate.json` (`lib_sha16=8fe282b0bf6a8bfd`, `map_sha16_engine=bce28f472f46c6a0`)
+- **Candidate Main:** `candidate/rev18/wf_main_rev18_candidate.json` (`lib_sha16=3305118449b3ae71`, `map_sha16_engine=93be875442dda58a`)
 - **Candidate Child:** `candidate/rev18/wf_child_rev18_candidate.json` (`child_changed=false`)
 
 ## Patch Operations (61)
@@ -193,7 +193,7 @@
 ### `G1-2814` (`lib LIB[2814]`)
 ```diff
 - });});
-+ if(!it.b7&&a&&a.ans==='CHANGE'&&a.to&&!/^\s*NOT HELD\b/i.test(String(a.to||'').replace(/\\+"/g,'"').replace(/[*_`]+/g,'').trim())&&rows[rows.length-1].cure_status!=='UNCURED'){__b7App.push({sid:it.sid,rule:it.rule,to:a.to,why:a.why});}});for(const __q of __b7Q){let __bec;try{const __bo=__b7App.filter(o=>o.sid!==__q.it.sid);__bec=B7.cure(__q.it,__q.a||{ans:'NO ANSWER'},__bo);}catch(e){__bec={status:'UNREAD',why:'self-contradiction cure reading error: '+String(e&&e.message||e).slice(0,160)};}const __br=rows[__q.rowIdx];if(__br&&__br.cure_reason)__br.cure_reason=__br.cure_reason.replace(/PENDING -- $/,'')+__bec.status+' -- '+String(__bec.why).slice(0,400);if(__bec&&__bec.status!=='CURED'&&!__q.silent&&!__q.err){if(!__oaSkip(__q.it,__q.a,__br,b.seat))(B7M[b.seat]=B7M[b.seat]||[]).push(__q.it.sid+' (E-B7 '+String(__q.it.item||'').slice(0,60)+': '+String(__bec.why).slice(0,160)+')');if(__br)__br.cure_status='UNCURED';}else if(__bec&&__bec.status==='CURED'&&__br&&__br.cure_status!=='UNCURED')__br.cure_status='CURED';}});
++ if(!it.b7&&a&&a.ans==='CHANGE'&&a.to&&!/^\s*NOT HELD\b/i.test(String(a.to||'').replace(/\\+"/g,'"').replace(/[*_`]+/g,'').trim())&&rows[rows.length-1].cure_status!=='UNCURED'){__b7App.push({sid:it.sid,rule:it.rule,to:a.to,why:a.why});}});for(const __q of __b7Q){let __bec;try{const __bo=__b7App.filter(o=>o.sid!==__q.it.sid);__bec=B7.cure(__q.it,__q.a||{ans:'NO ANSWER'},__bo);}catch(e){__bec={status:'UNREAD',why:'self-contradiction cure reading error: '+String(e&&e.message||e).slice(0,160)};}const __br=rows[__q.rowIdx];if(__br&&__br.cure_reason)__br.cure_reason=__br.cure_reason.replace(/PENDING -- $/,'')+__bec.status+' -- '+String(__bec.why).slice(0,400);if(__bec&&__bec.status!=='CURED'&&!__q.silent&&!__q.err){if(__br&&__br.cure_status!=='UNCURED'&&!__oaSkip(__q.it,__q.a,__br,b.seat))(B7M[b.seat]=B7M[b.seat]||[]).push(__q.it.sid+' (E-B7 '+String(__q.it.item||'').slice(0,60)+': '+String(__bec.why).slice(0,160)+')');if(__br)__br.cure_status='UNCURED';}else if(__bec&&__bec.status==='CURED'&&__br&&__br.cure_status!=='UNCURED')__br.cure_status='CURED';}});
 ```
 
 ### `18D-3175` (`lib LIB[3175]`)
@@ -343,4 +343,4 @@
 
 ## Changed Nodes (`1`)
 
-- `moMxiV4Irg1uRBZN:Shared Library` (`sha256` `f65acb37a54184b1` -> `7cf47dd069ab7676`, len `1485799` -> `1494723`)
+- `moMxiV4Irg1uRBZN:Shared Library` (`sha256` `f65acb37a54184b1` -> `b94405e0afe262db`, len `1485799` -> `1494759`)

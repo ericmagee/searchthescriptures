@@ -19,12 +19,21 @@ const C = require('../../tools/libcore');
 const ROOT = path.resolve(__dirname, '../..');
 const BASE_MAIN = path.join(ROOT, 'live_snapshots/wf_main_rev17_readback.json');
 const CAND_MAIN = path.join(__dirname, 'wf_main_rev18_candidate.json');
+const REV18_REVERT = path.join(__dirname, 'revert_rev18.json');
 const DATA_44109 = path.join(__dirname, 'replay_data/run_44109_f7.json');
 const DATA_43866 = path.join(__dirname, 'replay_data/run_43866_f7.json');
 
 function getJeSource(wfPath) {
-  const wf = C.loadWorkflow(fs.readFileSync(wfPath, 'utf8')).wf;
-  const parts = C.splitLib(wf.nodes.find(n => n.name === 'Shared Library').parameters.jsCode);
+  let parts;
+  if (fs.existsSync(wfPath)) {
+    const wf = C.loadWorkflow(fs.readFileSync(wfPath, 'utf8')).wf;
+    parts = C.splitLib(wf.nodes.find(n => n.name === 'Shared Library').parameters.jsCode);
+  } else if (wfPath === BASE_MAIN && fs.existsSync(REV18_REVERT)) {
+    const rev = JSON.parse(fs.readFileSync(REV18_REVERT, 'utf8'));
+    parts = C.splitLib(rev.main.nodes[0].base_jsCode);
+  } else {
+    throw new Error('Workflow snapshot not found: ' + wfPath);
+  }
   return C.rebuild(parts.lines, parts.map['Judge Enforcer Build']);
 }
 
