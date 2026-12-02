@@ -1,16 +1,18 @@
 -- REV20-PANEL-DIVERSITY-ENFORCER Companion SQL Update (STAGED LOCAL SQL - ZERO LIVE EXECUTION UNTIL APPROVED)
--- Syncs public.dash_judge_lineup(text, text, jsonb, text[]) with Revision 20 workflow logic:
---   1. Removes hard-coded FAM jsonb and JFAM_OR text[] allowlist (S3 compliant; reads model_config_jfl.family dynamically).
+-- Syncs public.dash_judge_lineup(text, text, jsonb, text[]) with Revision 20 v3 workflow logic:
+--   1. Removes hard-coded seat->family jsonb and allowlist (S3 compliant; reads model_config_jfl.family dynamically).
 --   2. Resolves active Enforcer chain ['luna', 'grok', 'neon'] (never glm; never debater family or ASK 601 model),
---      and excludes the chosen enforcer seat BEFORE primary panel selection.
---   3. Selects primary panel[1:3] in 2 passes: Pass 1 max 1 seat per family, Pass 2 ordered fallback if < 3 families.
---   4. Computes rem = pfree minus panel (instead of pfree[4:]), selects reserve preferring an unseen family first
---      then first eligible non-time-removed non-moved seat, and derives alternates over rem.
+--      and excludes the chosen enforcer seat AND 'mimo' BEFORE primary panel selection ('mimo' stays a valid debater).
+--   3. Selects primary panel in 3 passes: Pass 1 max 1 non-anthropic seat per family; Pass 2a remaining non-anthropic
+--      capable seats; Pass 2b anthropic fallback only when < 3 cheaper capable seats qualify.
+--   4. Computes rem = pfree minus panel; selects reserve preferring unseen non-anthropic family first, then any
+--      cheaper non-anthropic capable seat, falling back to anthropic only when no cheaper seat remains in rem.
 --   5. Preserves ASK 494 A2 privilege fence (REVOKE FROM PUBLIC/anon/authenticated; GRANT TO postgres, service_role, lab_seat).
+--
+-- EXECUTE NOTE (operational_doc v151 §20): Before executing via execute_sql, prefix the same SQL call with:
+--   SET LOCAL truth.session_id = '<your fireable session_id>';
 
 BEGIN;
-
-SET LOCAL truth.session_id = 'Anti_Neon_C1';
 
 -- ---------------------------------------------------------------------------
 -- 0. Prior-state assertions (fail-closed before replacing dash_judge_lineup)
@@ -46,7 +48,7 @@ CREATE OR REPLACE FUNCTION public.dash_judge_lineup(p_def text, p_ch text, p_ord
  SET search_path TO 'public'
 AS $function$
 DECLARE
-  NOT_PANEL constant text[] := ARRAY['deepseek','qwen'];
+  NOT_PANEL constant text[] := ARRAY['deepseek','qwen','mimo'];
   TIME_REMOVED constant text[] := ARRAY['qwen'];
   l jsonb := coalesce(p_order, odv1_judge_order_lists());
   pan text[]; alt text[]; ord0 text[]; moved text[]; dfam text[]; bothc boolean; deb text[];
@@ -96,11 +98,20 @@ BEGIN
   FOREACH s IN ARRAY pfree LOOP
     EXIT WHEN cardinality(panel) >= 3;
     SELECT lower(btrim(m.family)) INTO f FROM model_config_jfl m WHERE m.active AND m.seat = s LIMIT 1;
-    IF f IS NULL OR f = '' OR NOT (f = ANY (seen_fam)) THEN
+    IF coalesce(f, '') <> 'anthropic' AND (f IS NULL OR f = '' OR NOT (f = ANY (seen_fam))) THEN
       panel := panel || s;
       IF f IS NOT NULL AND f <> '' THEN seen_fam := seen_fam || f; END IF;
     END IF;
   END LOOP;
+  IF cardinality(panel) < 3 THEN
+    FOREACH s IN ARRAY pfree LOOP
+      EXIT WHEN cardinality(panel) >= 3;
+      SELECT lower(btrim(m.family)) INTO f FROM model_config_jfl m WHERE m.active AND m.seat = s LIMIT 1;
+      IF coalesce(f, '') <> 'anthropic' AND NOT (s = ANY (panel)) THEN
+        panel := panel || s;
+      END IF;
+    END LOOP;
+  END IF;
   IF cardinality(panel) < 3 THEN
     FOREACH s IN ARRAY pfree LOOP
       EXIT WHEN cardinality(panel) >= 3;
@@ -118,13 +129,25 @@ BEGIN
   FOREACH s IN ARRAY rem LOOP
     IF NOT (s = ANY (TIME_REMOVED)) AND NOT (s = ANY (moved)) THEN
       SELECT lower(btrim(m.family)) INTO f FROM model_config_jfl m WHERE m.active AND m.seat = s LIMIT 1;
-      IF (f IS NULL OR f = '' OR NOT (f = ANY (pan_fam)))
+      IF coalesce(f, '') <> 'anthropic' AND (f IS NULL OR f = '' OR NOT (f = ANY (pan_fam)))
          AND EXISTS (SELECT 1 FROM model_config_jfl m WHERE m.seat = s AND m.active AND m.api_model IS NOT NULL AND coalesce(m.max_tokens,0) > 0
-                     AND (f IS NULL OR f = '' OR (f = 'anthropic' AND mfam <@ ARRAY['anthropic']) OR NOT (f = ANY (mfam)))) THEN
+                     AND (f IS NULL OR f = '' OR NOT (f = ANY (mfam)))) THEN
         reserve := s; EXIT;
       END IF;
     END IF;
   END LOOP;
+  IF reserve IS NULL THEN
+    FOREACH s IN ARRAY rem LOOP
+      IF NOT (s = ANY (TIME_REMOVED)) AND NOT (s = ANY (moved)) THEN
+        SELECT lower(btrim(m.family)) INTO f FROM model_config_jfl m WHERE m.active AND m.seat = s LIMIT 1;
+        IF coalesce(f, '') <> 'anthropic'
+           AND EXISTS (SELECT 1 FROM model_config_jfl m WHERE m.seat = s AND m.active AND m.api_model IS NOT NULL AND coalesce(m.max_tokens,0) > 0
+                       AND (f IS NULL OR f = '' OR NOT (f = ANY (mfam)))) THEN
+          reserve := s; EXIT;
+        END IF;
+      END IF;
+    END LOOP;
+  END IF;
   IF reserve IS NULL THEN
     FOREACH s IN ARRAY rem LOOP
       IF NOT (s = ANY (TIME_REMOVED)) AND NOT (s = ANY (moved)) THEN
@@ -158,37 +181,43 @@ DECLARE
   v_ord jsonb := '{"panel":["grok","qwen4max","hydrogen","gemini"],"alternate":["sol","sol62","chatgpt","spark","neon","argon","opus","sonnet"]}'::jsonb;
   v_res jsonb;
   v_live jsonb;
-  v_nfam int;
+  v_bad_cost boolean;
   c_def text; c_ch text; c_enf text;
 BEGIN
   -- A. Deterministic ordered-panel checks with explicit p_order and p_moved
   v_res := public.dash_judge_lineup('sol62', 'spark', v_ord, ARRAY['grok']);
-  IF v_res ? 'error' OR (v_res->'panel') <> '["qwen4max","hydrogen","opus"]'::jsonb
-     OR v_res->>'reserve' <> 'gemini' OR v_res->>'enforcer' <> 'grok' THEN
+  IF v_res ? 'error' OR (v_res->'panel') <> '["qwen4max","hydrogen","gemini"]'::jsonb
+     OR v_res->>'reserve' <> 'neon' OR v_res->>'enforcer' <> 'grok' THEN
     RAISE EXCEPTION 'REV20 SQL post-check sol62 vs spark (moved=[grok]) failed: %', v_res;
   END IF;
 
   v_res := public.dash_judge_lineup('sol62', 'grok', v_ord, ARRAY['grok']);
   IF v_res ? 'error' OR (v_res->'panel') <> '["qwen4max","hydrogen","spark"]'::jsonb
-     OR v_res->>'reserve' <> 'opus' OR v_res->>'enforcer' <> 'neon' THEN
+     OR v_res->>'reserve' <> 'gemini' OR v_res->>'enforcer' <> 'neon' THEN
     RAISE EXCEPTION 'REV20 SQL post-check sol62 vs grok (moved=[grok]) failed: %', v_res;
   END IF;
 
   v_res := public.dash_judge_lineup('hydrogen', 'spark', v_ord, ARRAY['grok']);
   IF v_res ? 'error' OR (v_res->'panel') <> '["qwen4max","grok","sol"]'::jsonb
-     OR v_res->>'reserve' <> 'opus' OR v_res->>'enforcer' <> 'luna' THEN
+     OR v_res->>'reserve' <> 'sol62' OR v_res->>'enforcer' <> 'luna' THEN
     RAISE EXCEPTION 'REV20 SQL post-check hydrogen vs spark (moved=[grok]) failed: %', v_res;
   END IF;
 
   v_res := public.dash_judge_lineup('hydrogen', 'spark', v_ord, ARRAY[]::text[]);
   IF v_res ? 'error' OR (v_res->'panel') <> '["grok","qwen4max","sol"]'::jsonb
-     OR v_res->>'reserve' <> 'opus' OR v_res->>'enforcer' <> 'luna' THEN
+     OR v_res->>'reserve' <> 'sol62' OR v_res->>'enforcer' <> 'luna' THEN
     RAISE EXCEPTION 'REV20 SQL post-check hydrogen vs spark (moved=[]) failed: %', v_res;
+  END IF;
+
+  v_res := public.dash_judge_lineup('hydrogen', 'sol62', v_ord, ARRAY['grok']);
+  IF v_res ? 'error' OR (v_res->'panel') <> '["qwen4max","spark","opus"]'::jsonb
+     OR v_res->>'reserve' <> 'sonnet' OR v_res->>'enforcer' <> 'grok' THEN
+    RAISE EXCEPTION 'REV20 SQL post-check hydrogen vs sol62 fallback failed: %', v_res;
   END IF;
 
   v_res := public.dash_judge_lineup('glm', 'spark', v_ord, ARRAY['grok']);
   IF v_res ? 'error' OR (v_res->'panel') <> '["qwen4max","hydrogen","grok"]'::jsonb
-     OR v_res->>'enforcer' <> 'luna' THEN
+     OR v_res->>'reserve' <> 'sol' OR v_res->>'enforcer' <> 'luna' THEN
     RAISE EXCEPTION 'REV20 SQL post-check glm vs spark failed: %', v_res;
   END IF;
 
@@ -201,15 +230,27 @@ BEGIN
        OR (v_live->>'enforcer') <> c_enf
        OR (v_live->'panel') @> jsonb_build_array(c_enf)
        OR coalesce(v_live->>'reserve', '') = c_enf
-       OR coalesce(v_live->'alternates', '[]'::jsonb) @> jsonb_build_array(c_enf) THEN
+       OR coalesce(v_live->'alternates', '[]'::jsonb) @> jsonb_build_array(c_enf)
+       OR (v_live->'panel') @> '["mimo"]'::jsonb
+       OR coalesce(v_live->>'reserve', '') = 'mimo'
+       OR coalesce(v_live->'alternates', '[]'::jsonb) @> '["mimo"]'::jsonb THEN
       RAISE EXCEPTION 'REV20 SQL live invariant failed for % vs %: %', c_def, c_ch, v_live;
     END IF;
-    SELECT count(DISTINCT lower(btrim(m.family))) INTO v_nfam
-      FROM jsonb_array_elements_text(v_live->'panel') p(seat)
-      JOIN public.model_config_jfl m ON m.active AND m.seat = p.seat
-     WHERE m.family IS NOT NULL AND btrim(m.family) <> '';
-    IF v_nfam <> 3 THEN
-      RAISE EXCEPTION 'REV20 SQL live panel family diversity failed (% distinct) for % vs %: %', v_nfam, c_def, c_ch, v_live;
+    -- Ensure no expensive anthropic seat was placed on panel while a cheaper non-anthropic capable seat stayed in alternates
+    SELECT (
+      EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(v_live->'panel') p(seat)
+        JOIN public.model_config_jfl m ON m.active AND m.seat = p.seat
+        WHERE lower(btrim(m.family)) = 'anthropic'
+      )
+      AND EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(coalesce(v_live->'alternates', '[]'::jsonb)) a(seat)
+        JOIN public.model_config_jfl m ON m.active AND m.seat = a.seat
+        WHERE lower(btrim(m.family)) <> 'anthropic'
+      )
+    ) INTO v_bad_cost;
+    IF v_bad_cost THEN
+      RAISE EXCEPTION 'REV20 SQL live cost invariant failed for % vs %: %', c_def, c_ch, v_live;
     END IF;
   END LOOP;
 END $$;

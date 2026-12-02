@@ -190,18 +190,18 @@ check('T0.1 Manifest hashes and unpack status match candidate artifact', () => {
 // ---------------------------------------------------------------------------
 // T1: Matchup Matrix (#696 12 matchups + #701/#702 Enforcer matchups + Before/After)
 // ---------------------------------------------------------------------------
-check('T1.1 BEFORE vs AFTER on sol62 vs spark (BUG-44365-3 + grok backup enforcer)', () => {
+check('T1.1 BEFORE vs AFTER on sol62 vs spark (BUG-44365-3 + grok backup enforcer + v3 Anthropic cost cap)', () => {
   const before = runPipeline(baseMainWf, 'sol62', 'spark', { grokMoved: true });
-  assert.deepStrictEqual(before.S.panel_order, ['qwen4max', 'hydrogen', 'gemini']); // 2 google
+  assert.deepStrictEqual(before.S.panel_order, ['qwen4max', 'hydrogen', 'gemini']); // 2 google (gemini pulled before grok)
   assert.strictEqual(before.S.panel_reserve, 'neon'); // 3 of 4 google!
   assert.strictEqual(before.RS.enforcer.seat, 'glm'); // old glm fallback
 
   for (const grokMoved of [true, false]) {
     const after = runPipeline(candMainWf, 'sol62', 'spark', { grokMoved });
-    assert.deepStrictEqual(after.askedSeats, ['qwen4max', 'hydrogen', 'opus']);
-    assert.deepStrictEqual(after.S.panel_order, ['qwen4max', 'hydrogen', 'opus']);
-    assert.strictEqual(after.S.panel_reserve, 'gemini');
-    assert.deepStrictEqual(after.S.alt_order, ['gemini', 'neon', 'argon', 'sonnet']);
+    assert.deepStrictEqual(after.askedSeats, ['qwen4max', 'hydrogen', 'gemini']);
+    assert.deepStrictEqual(after.S.panel_order, ['qwen4max', 'hydrogen', 'gemini']);
+    assert.strictEqual(after.S.panel_reserve, 'neon'); // cheaper capable seat (NOT opus!)
+    assert.deepStrictEqual(after.S.alt_order, ['neon', 'argon', 'opus', 'sonnet']);
     assert.strictEqual(after.RS.enforcer.seat, 'grok');
     assert.strictEqual(after.RS.enforcer.fam, 'grok');
     assert.strictEqual(after.RS.enforcer.api_model, 'x-ai/grok-4.7');
@@ -211,25 +211,25 @@ check('T1.1 BEFORE vs AFTER on sol62 vs spark (BUG-44365-3 + grok backup enforce
   }
 });
 
-check('T1.2 Full 16-matchup matrix across grokMoved=true & grokMoved=false (Ask->Init->Resolve 100% parity)', () => {
+check('T1.2 Full 16-matchup matrix across grokMoved=true & grokMoved=false (Ask->Init->Resolve 100% parity + cost rule)', () => {
   const CASES = [
     // [def, ch, expEnf, panelWhenGrokMoved, panelWhenGrokUnmoved, expectedReserve]
-    ['sol62',    'spark',    'grok', ['qwen4max', 'hydrogen', 'opus'],  ['qwen4max', 'hydrogen', 'opus'],  'gemini'],
-    ['hydrogen', 'spark',    'luna', ['qwen4max', 'grok', 'sol'],       ['grok', 'qwen4max', 'sol'],       'opus'],
-    ['claude',   'spark',    'luna', ['qwen4max', 'hydrogen', 'grok'],  ['grok', 'qwen4max', 'hydrogen'],  'sol'],
-    ['opus',     'spark',    'luna', ['qwen4max', 'hydrogen', 'grok'],  ['grok', 'qwen4max', 'hydrogen'],  'sol'],
-    ['chatgpt',  'spark',    'grok', ['qwen4max', 'hydrogen', 'opus'],  ['qwen4max', 'hydrogen', 'opus'],  'gemini'],
-    ['grok',     'spark',    'luna', ['qwen4max', 'hydrogen', 'sol'],   ['qwen4max', 'hydrogen', 'sol'],   'opus'],
-    ['qwen4max', 'spark',    'luna', ['hydrogen', 'grok', 'sol'],       ['grok', 'hydrogen', 'sol'],       'opus'],
-    ['neon',     'spark',    'luna', ['qwen4max', 'grok', 'sol'],       ['grok', 'qwen4max', 'sol'],       'opus'],
-    ['hydrogen', 'neon',     'luna', ['qwen4max', 'grok', 'sol'],       ['grok', 'qwen4max', 'sol'],       'spark'],
-    ['hydrogen', 'sol62',    'grok', ['qwen4max', 'spark', 'opus'],     ['qwen4max', 'spark', 'opus'],     'sonnet'],
-    ['hydrogen', 'grok',     'luna', ['qwen4max', 'sol', 'spark'],      ['qwen4max', 'sol', 'spark'],      'opus'],
-    ['claude',   'opus',     'luna', ['qwen4max', 'hydrogen', 'grok'],  ['grok', 'qwen4max', 'hydrogen'],  'sol'],
-    ['claude',   'sol62',    'grok', ['qwen4max', 'hydrogen', 'spark'], ['qwen4max', 'hydrogen', 'spark'], 'gemini'],
-    ['sol62',    'grok',     'neon', ['qwen4max', 'hydrogen', 'spark'], ['qwen4max', 'hydrogen', 'spark'], 'opus'],   // #702 3rd enforcer neon!
-    ['glm',      'spark',    'luna', ['qwen4max', 'hydrogen', 'grok'],  ['grok', 'qwen4max', 'hydrogen'],  'sol'],    // #701 glm valid debater
-    ['sol62',    'glm',      'grok', ['qwen4max', 'hydrogen', 'spark'], ['qwen4max', 'hydrogen', 'spark'], 'opus']  // #701 glm never backup enforcer
+    ['sol62',    'spark',    'grok', ['qwen4max', 'hydrogen', 'gemini'], ['qwen4max', 'hydrogen', 'gemini'], 'neon'],
+    ['hydrogen', 'spark',    'luna', ['qwen4max', 'grok', 'sol'],        ['grok', 'qwen4max', 'sol'],        'sol62'],
+    ['claude',   'spark',    'luna', ['qwen4max', 'hydrogen', 'grok'],   ['grok', 'qwen4max', 'hydrogen'],   'sol'],
+    ['opus',     'spark',    'luna', ['qwen4max', 'hydrogen', 'grok'],   ['grok', 'qwen4max', 'hydrogen'],   'sol'],
+    ['chatgpt',  'spark',    'grok', ['qwen4max', 'hydrogen', 'gemini'], ['qwen4max', 'hydrogen', 'gemini'], 'neon'],
+    ['grok',     'spark',    'luna', ['qwen4max', 'hydrogen', 'sol'],    ['qwen4max', 'hydrogen', 'sol'],    'gemini'],
+    ['qwen4max', 'spark',    'luna', ['hydrogen', 'grok', 'sol'],        ['grok', 'hydrogen', 'sol'],        'gemini'],
+    ['neon',     'spark',    'luna', ['qwen4max', 'grok', 'sol'],        ['grok', 'qwen4max', 'sol'],        'sol62'],
+    ['hydrogen', 'neon',     'luna', ['qwen4max', 'grok', 'sol'],        ['grok', 'qwen4max', 'sol'],        'spark'],
+    ['hydrogen', 'sol62',    'grok', ['qwen4max', 'spark', 'opus'],      ['qwen4max', 'spark', 'opus'],      'sonnet'],
+    ['hydrogen', 'grok',     'luna', ['qwen4max', 'sol', 'spark'],       ['qwen4max', 'sol', 'spark'],       'sol62'],
+    ['claude',   'opus',     'luna', ['qwen4max', 'hydrogen', 'grok'],   ['grok', 'qwen4max', 'hydrogen'],   'sol'],
+    ['claude',   'sol62',    'grok', ['qwen4max', 'hydrogen', 'spark'],  ['qwen4max', 'hydrogen', 'spark'],  'gemini'],
+    ['sol62',    'grok',     'neon', ['qwen4max', 'hydrogen', 'spark'],  ['qwen4max', 'hydrogen', 'spark'],  'gemini'], // #702 3rd enforcer neon + reserve gemini (not opus!)
+    ['glm',      'spark',    'luna', ['qwen4max', 'hydrogen', 'grok'],   ['grok', 'qwen4max', 'hydrogen'],   'sol'],    // #701 glm valid debater
+    ['sol62',    'glm',      'grok', ['qwen4max', 'hydrogen', 'spark'],  ['qwen4max', 'hydrogen', 'spark'],  'gemini']  // #701 glm never backup enforcer; reserve gemini (not opus!)
   ];
 
   const famOf = Object.fromEntries(ACTIVE_MC_BASE.map((r) => [r.seat, r.family]));
@@ -243,9 +243,13 @@ check('T1.2 Full 16-matchup matrix across grokMoved=true & grokMoved=false (Ask-
       assert.deepStrictEqual(askedSeats, S.panel_order, `${tag}: Accept Build !== panel_order`);
       assert.strictEqual(S.panel_reserve, expRes, `${tag}: panel_reserve`);
 
-      // Primary panel max 1 per family
-      const pFams = S.panel_order.map((s) => famOf[s]);
-      assert.strictEqual(new Set(pFams).size, 3, `${tag}: duplicate family in panel: ${pFams}`);
+      // Non-anthropic panel slots are distinct-family first; anthropic appears on panel ONLY if <3 cheaper seats qualified
+      const nonAnthPanelFams = S.panel_order.filter((s) => famOf[s] !== 'anthropic').map((s) => famOf[s]);
+      if (S.panel_order.some((s) => famOf[s] === 'anthropic')) {
+        for (const a of S.alt_order) assert.strictEqual(famOf[a], 'anthropic', `${tag}: anthropic seated while cheaper seat ${a} remained in alt_order`);
+      } else if (new Set(S.panel_order.concat(S.alt_order).filter((s) => famOf[s] !== 'anthropic').map((s) => famOf[s])).size >= 3) {
+        assert.strictEqual(new Set(nonAnthPanelFams).size, 3, `${tag}: duplicate family when >=3 cheaper families existed: ${nonAnthPanelFams}`);
+      }
 
       // Zero duplicates or enforcer leaks across panel, reserve, alt_order, single_judge
       const panSet = new Set(S.panel_order);
@@ -283,6 +287,35 @@ check('T2.1 Pass 2 fallback (<3 distinct families) & reserve fallback (no unseen
   const fb = runPipeline(candMainWf, 'sol62', 'spark', { models: noAnthModels, judgeOrder: noAnthOrder });
   assert.deepStrictEqual(fb.S.panel_order, ['qwen4max', 'hydrogen', 'gemini']); // 2 google via Pass 2
   assert.strictEqual(fb.S.panel_reserve, 'neon'); // reserve fallback hits non-moved neon
+  // T2.1b: Even when opus precedes a cheaper seat in pfree/rem, cheaper seats beat opus on panel AND reserve (WALL-13637..13641)
+  const opusBeforeCheaperPanel = { version: 96, panel: ['opus', 'qwen4max', 'hydrogen'], alternate: ['neon', 'sonnet'] };
+  const pCost = runPipeline(candMainWf, 'sol62', 'spark', { judgeOrder: opusBeforeCheaperPanel, grokMoved: false });
+  assert.deepStrictEqual(pCost.askedSeats, ['qwen4max', 'hydrogen', 'neon']);
+  assert.deepStrictEqual(pCost.S.panel_order, ['qwen4max', 'hydrogen', 'neon']);
+  assert.strictEqual(pCost.S.panel_reserve, 'opus'); // only anthropic remains in rem
+
+  const opusBeforeCheaperReserve = { version: 95, panel: ['qwen4max', 'hydrogen', 'gemini'], alternate: ['opus', 'neon'] };
+  const rCost = runPipeline(candMainWf, 'sol62', 'spark', { judgeOrder: opusBeforeCheaperReserve, grokMoved: false });
+  assert.deepStrictEqual(rCost.S.panel_order, ['qwen4max', 'hydrogen', 'gemini']);
+  assert.strictEqual(rCost.S.panel_reserve, 'neon'); // skips opus at rem[0] to pick cheaper neon!
+
+  // T2.1c: Full mimo guard (WALL-13640, 13642, 13643): even if mimo is placed in panel[0] / single_judge slot 0,
+  // Accept Build, Init Seats (panel, reserve, alt_order, single_judge) never ask/seat mimo; mimo stays a valid debater!
+  const mimoFirstOrder = { version: 94, panel: ['mimo', 'qwen4max', 'hydrogen', 'gemini'], alternate: ['sol', 'spark', 'opus'] };
+  for (const lazyOpt of [true, false]) {
+    const abMimo = runNode(candMainWf, 'Accept Build', {
+      'Debate Start': [{ topic: 'Test mimo bar', defender: { engine: 'sol62', profile: 'oracle' }, challenger: { engine: 'spark', profile: 'plain' }, ...(lazyOpt ? {} : { lazy_accept: false }) }],
+      'Judge Order Read': [mimoFirstOrder]
+    }, makeModels(false));
+    const abSeats = abMimo.out.map((x) => x.json.acc.seat);
+    assert(!abSeats.includes('mimo'), `Accept Build (lazy=${lazyOpt}) must never pre-ask mimo: ${abSeats}`);
+  }
+  const mBar = runPipeline(candMainWf, 'sol62', 'spark', { judgeOrder: mimoFirstOrder, grokMoved: false });
+  assert(!mBar.S.panel_order.includes('mimo'));
+  assert.notStrictEqual(mBar.S.panel_reserve, 'mimo');
+  assert(!mBar.S.alt_order.includes('mimo'));
+  assert.notStrictEqual(mBar.S.single_judge, 'mimo');
+  assert(mBar.S.seat_left_out.some((x) => x.seat === 'mimo' && x.reason === 'not a panel seat'));
 });
 
 check('T2.2 mimo dynamic family resolution excludes xiaomi family dynamically (Accept Build + Init Seats)', () => {
@@ -314,10 +347,10 @@ check('T2.2 mimo dynamic family resolution excludes xiaomi family dynamically (A
 check('T2.3 Non-lazy recovery if one panel seat rejects posture & ASK 608 fail-closed negative controls', () => {
   const rec = runPipeline(candMainWf, 'sol62', 'spark', {
     lazy_accept: false,
-    rejectedSeats: ['opus']
+    rejectedSeats: ['gemini']
   });
-  assert.deepStrictEqual(rec.S.panel_order, ['qwen4max', 'hydrogen', 'sonnet']);
-  assert.strictEqual(rec.S.panel_reserve, 'gemini');
+  assert.deepStrictEqual(rec.S.panel_order, ['qwen4max', 'hydrogen', 'neon']);
+  assert.strictEqual(rec.S.panel_reserve, 'argon');
   assert.strictEqual(rec.RS.enforcer.seat, 'grok');
 
   // Negative control 1: Resolve Seats refuses if candidate enforcer was somehow seated as panel/reserve/single_judge
@@ -331,9 +364,10 @@ check('T2.3 Non-lazy recovery if one panel seat rejects posture & ASK 608 fail-c
   }, []), /candidate enforcer seat "grok" is seated as a judge/);
 
   // Negative control 2: Resolve Seats fails closed if all 3 enforcer candidates (luna, grok, neon) lack active rows
+  const noEnfS = { ...rec.S, panel_order: ['qwen4max', 'hydrogen', 'gemini'], panel_reserve: 'argon' };
   const noEnfModels = makeModels(true).filter((m) => !['luna', 'grok', 'neon'].includes(m.seat));
   assert.throws(() => runNode(candMainWf, 'Resolve Seats', {
-    'Init Seats': [rec.S],
+    'Init Seats': [noEnfS],
     'Fetch Models': noEnfModels,
     'Fetch Drift Guards': [],
     'Fetch Tensions': []
@@ -395,11 +429,13 @@ check('T4.1 dash_judge_lineup_rev20.sql & candidate workflow pass static contrac
   assert(!/\r/.test(sqlText), 'CR in SQL file');
   assert(!/\u2014/.test(sqlText), 'U+2014 in SQL file');
   assert(/\bBEGIN;/.test(sqlText) && /\bCOMMIT;/.test(sqlText));
-  assert(/SET LOCAL truth\.session_id = 'Anti_Neon_C1';/.test(sqlText));
+  assert(!/Anti_Neon_C1/.test(sqlText), 'Hard-coded Anti_Neon_C1 must be removed from SQL file (WALL-13633 F)');
+  assert(/SET LOCAL truth\.session_id = '<your fireable session_id>'/.test(sqlText), 'SQL file must carry operational_doc §20 session_id note');
   assert(/CREATE OR REPLACE FUNCTION public\.dash_judge_lineup/.test(sqlText));
   assert(/REVOKE ALL ON FUNCTION public\.dash_judge_lineup\(text, text, jsonb, text\[\]\) FROM PUBLIC, anon, authenticated;/.test(sqlText));
   assert(/GRANT EXECUTE ON FUNCTION public\.dash_judge_lineup\(text, text, jsonb, text\[\]\) TO postgres, service_role, lab_seat;/.test(sqlText));
   assert(/ARRAY\['luna','grok','neon'\]/.test(sqlText));
+  assert(/ARRAY\['deepseek','qwen','mimo'\]/.test(sqlText));
   assert(/NOT \(s = ANY \(TIME_REMOVED\)\)/.test(sqlText));
   const fnMatch = sqlText.match(/AS \$function\$([\s\S]*?)\$function\$;/);
   assert(fnMatch, 'Missing AS $function$ body in SQL file');
@@ -422,6 +458,9 @@ check('T4.1 dash_judge_lineup_rev20.sql & candidate workflow pass static contrac
   const resolveCode = getCode(candMainWf, 'Resolve Seats');
   const acceptCode = getCode(candMainWf, 'Accept Build');
   assert(!/\bFAM_PANEL\s*[=\[]/.test(initCode), 'FAM_PANEL assignment/lookup left in Init Seats');
+  assert(/NOT_PANEL=\['deepseek','qwen','mimo'\]/.test(initCode), 'mimo missing from Init Seats NOT_PANEL');
+  assert(/NOT_PANEL\.indexOf\(s\)<0/.test(initCode), 'NOT_PANEL guard missing from Init Seats single_judge');
+  assert(/s!=='mimo'/.test(acceptCode), 'mimo guard missing from Accept Build');
   assert(!/['"]glm['"]/.test(resolveCode), 'glm left in Resolve Seats');
   for (const [nm, c] of [['Accept Build', acceptCode], ['Init Seats', initCode], ['Resolve Seats', resolveCode]]) {
     assert(!/\r/.test(c), `CR in ${nm}`);

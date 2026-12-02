@@ -22,16 +22,16 @@
     {
       "node": "Accept Build",
       "old_sha256": "3842651044efc2a22d4589eddb1352af8b6ab71c4114de5f8b0f3997a5daf942",
-      "new_sha256": "92da94b76828f0c795a354222dfe90e9c95bca5908aeeb958902495cf06937e9",
+      "new_sha256": "1f8eac9c97fd33a58a2c92a577ca1cb89562d6e0bb1ca7550722e976cdf58d69",
       "old_len": 5600,
-      "new_len": 6225
+      "new_len": 6411
     },
     {
       "node": "Init Seats",
       "old_sha256": "d19e114626827565323fe13d6fb1262c58a3485f2e085aae1aa4e1a57d2f3c51",
-      "new_sha256": "00b0b4b5852cabd4b8a6c899b25c6c7909e8880cf8eb4ee1d0e7876e3aff3025",
+      "new_sha256": "83af0ebd338f10c4297ff09e1802b93aff09f53dc58330362dd08c0fdaf9fb6d",
       "old_len": 12295,
-      "new_len": 12853
+      "new_len": 13249
     },
     {
       "node": "Resolve Seats",
@@ -41,8 +41,8 @@
       "new_len": 6902
     }
   ],
-  "main_canon_md5": "d363d24d1cffdd6e80e4fb7c01044beb",
-  "main_canon_bytes": 3385275,
+  "main_canon_md5": "3222cc5ec011419cfc8347b2b3aaad40",
+  "main_canon_bytes": 3385857,
   "main_unpack_ok": true,
   "main_code_nodes": 214,
   "main_stub_nodes": 108,
