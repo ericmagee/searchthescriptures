@@ -1,0 +1,19 @@
+{
+  "package": "REVISION 24 (REV24-RETRIEVAL-CHECK-FAIL-CLOSED)",
+  "reverts_to": {
+    "path": "live_snapshots/wf_main_rev23_readback.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "versionId": "632aa414-7b55-4a05-a075-6d116e58a43b",
+    "canon_md5": "85458b1c925c210c867b5c0d71cab555",
+    "canon_bytes": 3390534
+  },
+  "nodes": [
+    {
+      "name": "Retrieval Check",
+      "id": "72ef2038-c202-44c6-9509-e54f3d11e588",
+      "before_sha256": "af7fb5aaa3a16b7b2bb38f014b956a0bac4d9c8630cad49c86a4c483b54d4a6f",
+      "after_sha256": "02628ed3b6cb220b6e9d8300a55114b0dc23e66e2b71c06b3845498eaceb3d4e",
+      "jsCode": "const TOK=$('Init Seats').first().json.run_token;const RT=' run_token='+TOK;\nconst S=$('Init Seats').first().json;const items=$input.all().map(i=>i.json);const er=items.find(x=>x&&x.error);\nlet msg=null;if(er){const e=er.error;msg=(e&&(e.message||e.description))?String(e.message||e.description).slice(0,300):JSON.stringify(e).slice(0,300);}\nif(er&&(S.defender.profile==='oracle'||S.challenger.profile==='oracle'))throw new Error('ORACLE_DEBATE_V1: held-conclusion retrieval (debate_arsenal) failed on a run with an Oracle seat; stopped before any engine call. '+msg+RT);\nreturn [{json:{run_token:TOK,retrieval_error:msg,rows:items.filter(x=>x&&x.id!==undefined).length}}];"
+    }
+  ]
+}

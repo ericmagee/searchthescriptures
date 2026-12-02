@@ -1,0 +1,64 @@
+{
+  "package": "REVISION 24 (REV24-RETRIEVAL-CHECK-FAIL-CLOSED)",
+  "scope": "WALL-13799 Part A (Retrieval Check fail-closed on both .error and PostgREST {code, message} error payloads without id)",
+  "base_main": {
+    "path": "live_snapshots/wf_main_rev23_readback.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "versionId": "632aa414-7b55-4a05-a075-6d116e58a43b",
+    "lib_sha16": "f574dcd26526e58a",
+    "canon_md5": "85458b1c925c210c867b5c0d71cab555",
+    "canon_bytes": 3390534
+  },
+  "base_child": {
+    "path": "live_snapshots/wf_child_rev19_readback.json",
+    "id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "d070fc9a-5fa1-428f-bfe3-259c2ec5beb7",
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "canon_bytes": 81895
+  },
+  "child_changed": false,
+  "shared_library_changed": false,
+  "main": {
+    "ops_count": 1,
+    "nodes_modified": [
+      "Retrieval Check"
+    ],
+    "node_hashes": {
+      "Retrieval Check": {
+        "id": "72ef2038-c202-44c6-9509-e54f3d11e588",
+        "before_len": 673,
+        "after_len": 899,
+        "before_sha256": "af7fb5aaa3a16b7b2bb38f014b956a0bac4d9c8630cad49c86a4c483b54d4a6f",
+        "after_sha256": "02628ed3b6cb220b6e9d8300a55114b0dc23e66e2b71c06b3845498eaceb3d4e"
+      }
+    },
+    "lib_sha16": "f574dcd26526e58a",
+    "canon_md5": "74e2f10f13615ea602d9c4d7718f0ce6",
+    "canon_bytes": 3390760,
+    "revert_exact_match": true,
+    "guardrails": {
+      "emDash": 0,
+      "cr": 0,
+      "r040": 0,
+      "s3": 0
+    }
+  },
+  "files": {
+    "wf_main_rev24_candidate.json": {
+      "bytes": 7932165,
+      "sha256_16": "36caf61e6201d376"
+    },
+    "patch_rev24_main.json": {
+      "bytes": 1443,
+      "sha256_16": "9f7262433ae31dcd"
+    },
+    "revert_main_rev24.json": {
+      "bytes": 1306,
+      "sha256_16": "9fd39e3cc537c38c"
+    },
+    "s1_verbatim_diffs.md": {
+      "bytes": 1702,
+      "sha256_16": "96c77a88e37601ba"
+    }
+  }
+}

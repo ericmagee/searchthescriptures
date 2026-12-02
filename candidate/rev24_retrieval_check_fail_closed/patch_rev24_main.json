@@ -1,0 +1,25 @@
+{
+  "package": "REVISION 24 (REV24-RETRIEVAL-CHECK-FAIL-CLOSED)",
+  "base_main": {
+    "path": "live_snapshots/wf_main_rev23_readback.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "versionId": "632aa414-7b55-4a05-a075-6d116e58a43b",
+    "canon_md5": "85458b1c925c210c867b5c0d71cab555",
+    "canon_bytes": 3390534,
+    "lib_sha16": "f574dcd26526e58a"
+  },
+  "target_main": {
+    "canon_md5": "74e2f10f13615ea602d9c4d7718f0ce6",
+    "canon_bytes": 3390760,
+    "lib_sha16": "f574dcd26526e58a"
+  },
+  "ops": [
+    {
+      "id": "R24-RC-FAIL-CLOSED",
+      "node": "Retrieval Check",
+      "node_id": "72ef2038-c202-44c6-9509-e54f3d11e588",
+      "target": "const S=$('Init Seats').first().json;const items=$input.all().map(i=>i.json);const er=items.find(x=>x&&x.error);\nlet msg=null;if(er){const e=er.error;msg=(e&&(e.message||e.description))?String(e.message||e.description).slice(0,300):JSON.stringify(e).slice(0,300);}",
+      "replacement": "const S=$('Init Seats').first().json;const items=$input.all().map(i=>i.json);const er=items.find(x=>x&&(x.error!==undefined||(x.message!==undefined&&x.id===undefined)||(x.code!==undefined&&x.id===undefined)));\nlet msg=null;if(er){const e=er.error!==undefined?er.error:er;msg=(e&&(e.message||e.description))?((er.error===undefined&&er.code?String(er.code)+': ':'')+String(e.message||e.description)).slice(0,300):String(typeof e==='string'?(e||'empty error'):JSON.stringify(e)).slice(0,300);}"
+    }
+  ]
+}
