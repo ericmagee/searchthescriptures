@@ -1,0 +1,64 @@
+{
+  "package": "REVISION 22A (REV22A-GOOGLE-CONTINUATION)",
+  "strictly_offline": true,
+  "base_ppj": {
+    "path": "candidate/rev21_44407_fixes/wf_ppj_rev21_candidate.json",
+    "id": "Y1VIsNB6KBrs1znP",
+    "versionId": "05a88e36-e890-4e18-9067-1507327cdf8d",
+    "nodes": 15,
+    "canon_md5": "d176980f3cf01d8932034a776641b02e",
+    "canon_bytes": 19842
+  },
+  "base_direct": {
+    "path": "candidate/rev21_44407_fixes/wf_direct_rev21_candidate.json",
+    "id": "4mskYC013vUJARaE",
+    "versionId": "64ae7660-a6c4-4158-874c-0900803ba2ba",
+    "nodes": 13,
+    "canon_md5": "823a67782892c4538810e7b16c2ac104",
+    "canon_bytes": 18270
+  },
+  "cand_ppj": {
+    "path": "candidate/rev22_google_continuation/wf_ppj_rev22a_candidate.json",
+    "id": "Y1VIsNB6KBrs1znP",
+    "nodes": 18,
+    "canon_md5": "12c502f70f35076f3bf4369aa38562f0",
+    "canon_bytes": 27107,
+    "wrap_old_sha256": "b9cf370e4946f141429a7de6776150d96ffc19853811575d9fbe84f6f2c9daa3",
+    "wrap_new_sha256": "c7ede1770b0573a5f1e322206a24c482ceffb4123d8f0af690b5c6a25f832a63"
+  },
+  "cand_direct": {
+    "path": "candidate/rev22_google_continuation/wf_direct_rev22a_candidate.json",
+    "id": "4mskYC013vUJARaE",
+    "nodes": 16,
+    "canon_md5": "7c02dc48c7f0d4ae94ca8548cc4c847b",
+    "canon_bytes": 25565,
+    "norm_old_sha256": "aa496c156877bacb1fa95ae420a5eb1ffd6cf44483e11bd3b6dcb5541997fde4",
+    "norm_new_sha256": "86edc5d45e33f22f3fb3e5fac3f752dadbbae3b559c6c6d1d2d7628a0d194c51"
+  },
+  "loop_limits": {
+    "max_hops": 4,
+    "max_out_tokens": 262144
+  },
+  "shared_added_nodes": {
+    "Gemini Hop Prep": {
+      "sha256": "1e929c6b0b0fdaab6eaa846c3401715ae3662c17abfb22b3406cbd3202556e02"
+    },
+    "Gemini Hop Collect": {
+      "sha256": "d921ce9d4af7fd97152cec69ccc2a5088262dcc4a38ab640dd680f5b8dae3d52"
+    },
+    "Gemini Continue?": {
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    }
+  },
+  "files": {
+    "ppj_candidate": "candidate/rev22_google_continuation/wf_ppj_rev22a_candidate.json",
+    "direct_candidate": "candidate/rev22_google_continuation/wf_direct_rev22a_candidate.json",
+    "revert_ppj": "candidate/rev22_google_continuation/revert_ppj_rev22a.json",
+    "revert_direct": "candidate/rev22_google_continuation/revert_direct_rev22a.json",
+    "sql_neon": "candidate/rev22_google_continuation/sql_neon_max_tokens_131072.sql",
+    "diffs": "candidate/rev22_google_continuation/s1_verbatim_diffs.md",
+    "fixture": "candidate/rev22_google_continuation/replay_data/rev22a_continuation_fixture.json",
+    "verifier": "candidate/rev22_google_continuation/verify_rev22_continuation.js"
+  }
+}

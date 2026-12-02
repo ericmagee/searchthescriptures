@@ -1,0 +1,88 @@
+{
+  "package": "REVISION 22D (REV22D-P2A-P4-SERVED-SET)",
+  "scope": "WALL-13683, WALL-13733..13738",
+  "workflow_changed": false,
+  "init_with_guards_cap_check": {
+    "guard_set_dg8": 18,
+    "held_conclusions": 1,
+    "linked_rows": 10,
+    "sight_link_cap": 6,
+    "total_max": 35,
+    "init_cap": 40,
+    "within_cap": true
+  },
+  "functions": {
+    "debate_arsenal_guarded": {
+      "prior_prosrc_md5": "c1c3261ee50c190497e9280ce17c8a7b",
+      "prior_prosrc_len": 2134,
+      "new_prosrc_md5": "991a5935291e0efa92a6c57a3b23eadb",
+      "new_prosrc_len": 2134
+    },
+    "debate_sight_links": {
+      "prior_prosrc_md5": "d47c9ad63fa0f0f60a7c71873cce5516",
+      "prior_prosrc_len": 3180,
+      "new_prosrc_md5": "aa007685c17e73aaab7589a076764560",
+      "new_prosrc_len": 3180
+    }
+  },
+  "guard_served_sets_dg8": {
+    "prior_count": 12,
+    "prior_sights": [
+      1578,
+      1822,
+      519,
+      10,
+      8,
+      9,
+      32,
+      23,
+      25,
+      50,
+      55,
+      266
+    ],
+    "added_sights": [
+      6,
+      1825,
+      1826,
+      1824,
+      1827,
+      1828
+    ],
+    "new_count": 18,
+    "new_sights": [
+      1578,
+      1822,
+      519,
+      10,
+      8,
+      9,
+      32,
+      23,
+      25,
+      50,
+      55,
+      266,
+      6,
+      1825,
+      1826,
+      1824,
+      1827,
+      1828
+    ]
+  },
+  "files": {
+    "sql_rev22d_p2a_p4_served_set.sql": {
+      "bytes": 11912,
+      "sha256_16": "a70cb236e25f33fb"
+    },
+    "revert_sql_rev22d_p2a_p4_served_set.sql": {
+      "bytes": 8530,
+      "sha256_16": "34a5b56c690a64ca"
+    },
+    "s1_verbatim_diffs.md": {
+      "bytes": 1830,
+      "sha256_16": "ca3c398bad7b34c8"
+    }
+  }
+}
