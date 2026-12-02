@@ -1,7 +1,7 @@
 ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 02.0 (2. Firing a run and reading it).
 
 Asked: approve writing the NEW TEXT below as part 02.0 of the engine manual, in place of the LIVE TEXT below.
-Graded by W1: draft 1 failed on one sentence (Wall 13541; Error W3 and W1: it said "two refusals" and named four); draft 2 corrects it; draft 3 adds one sentence to the launcher entry after a later read (Walls 13546, 13547, 13548; Error W1, Wall 13547: the two engine lists were not compared at the grade). Engine facts read on the live Revision 17 engine (5ad08982) by W4 (Wall 13536) and graded by W1 (Wall 13537). Record reads by W1 (Wall 13535).
+Graded by W1: draft 1 failed on one sentence (Wall 13541; Error W3 and W1: it said "two refusals" and named four); draft 2 corrects it; draft 3 adds one sentence to the launcher entry after a later read (Walls 13546, 13547, 13548; Error W1, Wall 13547: the two engine lists were not compared at the grade). Engine facts read on the live Revision 17 engine (5ad08982) by W4 (Wall 13536) and graded by W1 (Wall 13537). Record reads by W1 (Wall 13535). Checked again by W1 after Revision 20 went live (Wall 13669): the new text is not touched by Revision 20; its one contact, the acceptance calls, still holds.
 Live part: version 283, 1,788 characters as stored, md5 27333415279f688690a2ef36b9ca9c6f (shown below without its opening and closing line breaks: 1,786 characters, md5 d7d086e8e754d58065eaa53b157b3e61). New text: 4,151 characters as stored, md5 435ade21ea156b6685bcd09935fe49fa (shown below without its opening and closing line breaks: 4,149 characters, md5 3cbcdfcc86a9e96b8a4409ab34deb8e6). Both are stored with an opening and a closing line break.
 
 WHAT CHANGES, IN PLAIN WORDS
