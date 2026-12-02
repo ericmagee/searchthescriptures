@@ -835,7 +835,7 @@ test('R2.7. WALL-13132 Ruling 428 KEEP + WALL-13125 F4: full Gate Build/Record/A
   const resA = runPipeline(sampleText, [], null);
   assert.strictEqual(resA.gbActive.length, 1, 'Case (a): Gate Build emits RESULT DIFFERS send-back');
   assert.strictEqual(resA.gbActive[0].items[0].kind, 'RESULT DIFFERS');
-  assert.ok(/A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and you stay counted; the panel counts the result derived from the corrected lines\./.test(resA.gbActive[0].msg), 'Case (a) R1(a)+R4: Gate Build speaks as "you" with exact truth & zero ruling numbers');
+  assert.ok(/A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and this item does not count against you; the panel counts the result derived from the corrected lines\./.test(resA.gbActive[0].msg), 'Case (a) R1(a)+R4: Gate Build speaks as "you" with exact truth & zero ruling numbers');
   assert.ok(/is kept \(other than a KEEP named above\), or is still raised/.test(resA.gbActive[0].msg), 'Case (a) R4: Closing sentence does not contradict KEEP');
   assert.ok(!/RESULT DIFFERS[\s\S]{0,200}\bruling\s+\d+/i.test(resA.gbActive[0].msg), 'Case (a) R4: zero ruling numbers in RESULT DIFFERS prompt');
   assert.strictEqual(cEnv.gateItems2024('sol', sampleText, F0, [], { R: R43866 }).R1.rp.length, 0, 'Case (a): 0 silent overwrite');
@@ -857,7 +857,7 @@ test('R2.7. WALL-13132 Ruling 428 KEEP + WALL-13125 F4: full Gate Build/Record/A
   assert.strictEqual(resC1.amOut.bodies.length, 1, 'Case (c1): judge remains in bodies');
   const grC1 = resC1.grOut.gate_rows.find(r => /RESULT DIFFERS/.test(r.item));
   assert.strictEqual(grC1.cure_status, 'CURED', 'Case (c1): NOT marked UNCURED in gate_rows');
-  assert.ok(!/written RESULT stands/.test(grC1.cure_reason) && /written RESULT stays in its text.*panel counts the result derived/i.test(grC1.cure_reason), 'Case (c1) R1(a): LIB[1833] cure reason accurately describes text preserved & panel counting derived result');
+  assert.ok(!/written RESULT stands|stays counted/.test(grC1.cure_reason) && /written RESULT stays in its text and this item is cured; the panel counts the result derived/i.test(grC1.cure_reason), 'Case (c1) R1(a)+M1: LIB[1833] cure reason accurately describes text preserved, item cured, & panel counting derived result');
   assert.ok(!/\[AUDIT v38: E-GATE[^\n]*G1 RESULT DIFFERS[^\n]*UNCURED/.test(pC1.verdict_raw), 'Case (c1): AUDIT v38 NOT marked UNCURED');
   assert.ok(/RESULT: UNDERDETERMINED -- D1 vs C1 is left open\./.test(pC1.verdict_raw), 'Case (c1): judge own written RESULT stays verbatim in text');
   assert.strictEqual(resC1.amOut.enforcer_log.filter(r => r.cure_status === 'UNCURED').length, 0, 'Case (c1): 0 UNCURED rows anywhere in enforcer_log');
@@ -875,7 +875,7 @@ test('R2.7. WALL-13132 Ruling 428 KEEP + WALL-13125 F4: full Gate Build/Record/A
   assert.strictEqual(resC2.gbActive[0].items[0].kind, 'NOT APPLIED');
   assert.strictEqual(resC2.lgbActive.length, 1, 'Case (c2): Late Gate sends RESULT DIFFERS');
   assert.strictEqual(resC2.lgbActive[0].items[0].kind, 'RESULT DIFFERS');
-  assert.ok(/A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and you stay counted; the panel counts the result derived from the corrected lines\./.test(resC2.lgbActive[0].msg), 'Case (c2) R1(a)+R4: Late Gate prompt uses exact second-person truth with zero ruling numbers');
+  assert.ok(/A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and this item does not count against you; the panel counts the result derived from the corrected lines\./.test(resC2.lgbActive[0].msg), 'Case (c2) R1(a)+R4: Late Gate prompt uses exact second-person truth with zero ruling numbers');
   assert.ok(!/RESULT DIFFERS[\s\S]{0,200}\bruling\s+\d+/i.test(resC2.lgbActive[0].msg), 'Case (c2) R4: Late Gate zero ruling numbers');
   const pC2 = resC2.finalPayload;
   assert.strictEqual(pC2.drv_uncured, 0, 'Case (c2): Late Gate KEEP refunds G1 hang -> drv_uncured === 0');

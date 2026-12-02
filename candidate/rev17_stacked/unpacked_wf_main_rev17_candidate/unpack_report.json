@@ -3,7 +3,7 @@
  "name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
  "versionId": "1bf4ef91-7efc-4bb8-b34e-8356d66eb7d6",
  "file": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev17_stacked\\wf_main_rev17_candidate.json",
- "file_sha256": "a408a8c7db5f1773c5b9a7c0fdf5061c89ade4c0b43f7246f66386431c1d8d53",
+ "file_sha256": "073742a770ad2a53d3a20cadf2cc9ea6521c47c5f39d8d712c866456d66a480c",
  "checks": {
   "V1_roundtrip_bytes_identical": true,
   "V1b_idx_matches_exact_offsets": true,
@@ -22,22 +22,22 @@
   "midx_bytes": 2274,
   "lidx_bytes": 47446
  },
- "lib_jsCode_sha256": "24a8d0b7e39b68a6c048bca1736347cb429f4608e6fad6501079026cf8f4438c",
+ "lib_jsCode_sha256": "f65acb37a54184b1f30acd519eb94e4926bf5e6765ecc575c8df4b06251b13a4",
  "lib_lines": 3953,
- "header_sha": "f535026e1d8f2e98",
+ "header_sha": "81025431c60b1568",
  "header_lines": 3953,
- "lib_sha16": "f535026e1d8f2e98",
- "map_sha16_engine": "e8507bc425a23166",
- "map_sha16_all": "e88a178445956ea3",
+ "lib_sha16": "81025431c60b1568",
+ "map_sha16_engine": "95fd6356358db9ec",
+ "map_sha16_all": "42bc0dfce50bca70",
  "map_entries": {
   "Alt Gate Build": {
-   "n": 312469,
-   "sha256": "705c898291a07d4a1417b5a6c202ac96e285e3543ba03ca01686c0143fcfb787",
+   "n": 312489,
+   "sha256": "44df9b9083ef3650cb1f2e6b8c2eb8c2d3a65e74040f040e0466776f21202115",
    "compiles": true
   },
   "Alt Gate Record": {
-   "n": 424147,
-   "sha256": "6acb9e22144a1233278e964ad0bcd44aa67377c16eeb5ce1237f9777359cd5c7",
+   "n": 424142,
+   "sha256": "20fb0c0bd6220bf30a37244cc93ec2e59aec6bd50d06bdf66d2116f3a33fc60f",
    "compiles": true
   },
   "Alt Judge Enforcer Build": {
@@ -111,13 +111,13 @@
    "compiles": true
   },
   "Gate Build": {
-   "n": 314302,
-   "sha256": "1838c5cc98e926385a748cd9383eaac022aad022b20b0c72514753198ed5595a",
+   "n": 314322,
+   "sha256": "81295fa055511c0be87bb6cfc1e7748be596497fb085591ab551bb15a9bb52b8",
    "compiles": true
   },
   "Gate Record": {
-   "n": 425958,
-   "sha256": "1c50b372107df5a06d7d0a3d15feaeb924b552a44e0207a13390223568465828",
+   "n": 425953,
+   "sha256": "8accd4d9f0bec22c9097b9277ac8f9542b41be5e9dda54e925e3a305a5e2b00a",
    "compiles": true
   },
   "Judge Enforcer Build": {
@@ -171,13 +171,13 @@
    "compiles": true
   },
   "R2 Alt Gate Build": {
-   "n": 312490,
-   "sha256": "936a3d85464f8f72c06e29cddf1da662f3d709ee4d3f53e5f364d981ce956993",
+   "n": 312510,
+   "sha256": "d63208dc1f0de8a2f8ff5489d771df6b3327729de149d24b44cb18217653e719",
    "compiles": true
   },
   "R2 Alt Gate Record": {
-   "n": 424183,
-   "sha256": "4df61ec93faf6473a5c6df9f604c24e1aaa6e998c5b2b4e7efdbb94cd9f59134",
+   "n": 424178,
+   "sha256": "84d8d5f761809f69e38b7c905e09b9eff1ac220e02690179e84b7220fe074d09",
    "compiles": true
   },
   "R2 Alt Judge Enforcer Build": {
@@ -241,18 +241,18 @@
    "compiles": true
   },
   "Late Gate Build": {
-   "n": 402371,
-   "sha256": "19fc07390b6a97b41010e8d453119433f72277f95cb0fdb118f6796755021ece",
+   "n": 402386,
+   "sha256": "ad18a759c3a81f24960704377ca37add47e6261580c105c4249aca53577678b7",
    "compiles": true
   },
   "Alt Late Gate Build": {
-   "n": 400530,
-   "sha256": "788523ca74d18c7dc5b3199ed8e9f7ee371202cc8efb80b73a6243c6607513a5",
+   "n": 400545,
+   "sha256": "9313c743cffe61a5513b862dd94d8d08ab662d5c0dede9710bd199faae41d095",
    "compiles": true
   },
   "R2 Alt Late Gate Build": {
-   "n": 400545,
-   "sha256": "0276f70e8c5167c9a0b5c4bd80b62e0f4624e4ccecce577ce4a21dd08d72a536",
+   "n": 400560,
+   "sha256": "b4e7e68aaf8ae6958c572d33ac56e0c14e559666f2e7f3d218043c0ebd3d44a3",
    "compiles": true
   },
   "Alternate Merge ERT": {
@@ -1118,8 +1118,8 @@
    "compiles": true
   },
   "Shared Library": {
-   "sha256": "24a8d0b7e39b68a6c048bca1736347cb429f4608e6fad6501079026cf8f4438c",
-   "len": 1485764,
+   "sha256": "f65acb37a54184b1f30acd519eb94e4926bf5e6765ecc575c8df4b06251b13a4",
+   "len": 1485799,
    "compiles": "n/a (data node)"
   },
   "Panel Judges Prep": {

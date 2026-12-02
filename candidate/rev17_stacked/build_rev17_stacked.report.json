@@ -1,8 +1,8 @@
 {
   "ok": true,
   "package": "REV17-STACKED-CORE",
-  "version": "v3-main-only",
-  "built_at_utc": "2026-12-02T04:06:55.315Z",
+  "version": "v4-main-only",
+  "built_at_utc": "2026-12-02T04:26:02.237Z",
   "files": {
     "patch": "candidate/rev17_stacked/patch_rev17_stacked.json",
     "cand_main": "candidate/rev17_stacked/wf_main_rev17_candidate.json",
@@ -13,16 +13,16 @@
     "base_main_versionId": "1bf4ef91-7efc-4bb8-b34e-8356d66eb7d6",
     "base_child_versionId": "d5608c72-db3c-4487-affa-ec6ee9481b86",
     "base_lib_sha16": "e0a246fcc73fe39a",
-    "new_lib_sha16": "f535026e1d8f2e98",
+    "new_lib_sha16": "81025431c60b1568",
     "base_map_sha16_engine": "73209818384b94f7",
-    "new_map_sha16_engine": "e8507bc425a23166",
+    "new_map_sha16_engine": "95fd6356358db9ec",
     "lib_line_count_base": 3953,
     "lib_line_count_new": 3953,
-    "cand_main_sha256": "a408a8c7db5f1773c5b9a7c0fdf5061c89ade4c0b43f7246f66386431c1d8d53"
+    "cand_main_sha256": "073742a770ad2a53d3a20cadf2cc9ea6521c47c5f39d8d712c866456d66a480c"
   },
   "canon_md5_lines": [
     "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev16_readback.json: canon_md5=c0d6bf8a38ae9485ef266b1498cf221f canon_bytes=3357923",
-    "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev17_stacked\\wf_main_rev17_candidate.json: canon_md5=099bf7009d888abb3577f15b5d9d279b canon_bytes=3373444",
+    "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev17_stacked\\wf_main_rev17_candidate.json: canon_md5=19efd57f2ed875267bf0682d549f6a86 canon_bytes=3373479",
     "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_child_rev14_readback.json: canon_md5=c786be4d4626d41766bcd0dab0ecf9ad canon_bytes=81731"
   ],
   "verify_manual_pointers": {
@@ -86,21 +86,21 @@
     "pointer_findings": [],
     "library_integrity": {
       "ok": true,
-      "header_sha": "f535026e1d8f2e98",
-      "computed_lib_sha": "f535026e1d8f2e98",
+      "header_sha": "81025431c60b1568",
+      "computed_lib_sha": "81025431c60b1568",
       "header_lines": 3953,
       "computed_lib_lines": 3953,
       "map_entries": 82,
-      "map_sha": "562385bbfe56b8a6",
-      "file_sha256": "24a8d0b7e39b68a6c048bca1736347cb429f4608e6fad6501079026cf8f4438c"
+      "map_sha": "28b27b81bffdcd66",
+      "file_sha256": "f65acb37a54184b1f30acd519eb94e4926bf5e6765ecc575c8df4b06251b13a4"
     },
     "ok": true
   },
   "child_parity_check": {
     "workflow": "MqQHRl7mQQ0z8QdT",
     "versionId": "d5608c72-db3c-4487-affa-ec6ee9481b86",
-    "lib_sha16": "f535026e1d8f2e98",
-    "map_sha16_engine": "e8507bc425a23166",
+    "lib_sha16": "81025431c60b1568",
+    "map_sha16_engine": "95fd6356358db9ec",
     "lib_from": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev17_stacked\\wf_main_rev17_candidate.json",
     "code_nodes": 63,
     "stub_nodes": 16,
@@ -303,9 +303,9 @@
   "repack_summary": {
     "ok": true,
     "base_lib_sha16": "e0a246fcc73fe39a",
-    "new_lib_sha16": "f535026e1d8f2e98",
+    "new_lib_sha16": "81025431c60b1568",
     "base_map_sha16_engine": "73209818384b94f7",
-    "new_map_sha16_engine": "e8507bc425a23166",
+    "new_map_sha16_engine": "95fd6356358db9ec",
     "lib_lines_changed": [
       "312 (48 users)",
       "313 (48 users)",
@@ -362,11 +362,11 @@
     "map_n_changed": {
       "Alt Gate Build": {
         "old": 305999,
-        "new": 312469
+        "new": 312489
       },
       "Alt Gate Record": {
         "old": 415247,
-        "new": 424147
+        "new": 424142
       },
       "Alt Judge Enforcer Build": {
         "old": 148631,
@@ -426,11 +426,11 @@
       },
       "Gate Build": {
         "old": 307832,
-        "new": 314302
+        "new": 314322
       },
       "Gate Record": {
         "old": 417058,
-        "new": 425958
+        "new": 425953
       },
       "Judge Enforcer Build": {
         "old": 135546,
@@ -474,11 +474,11 @@
       },
       "R2 Alt Gate Build": {
         "old": 306020,
-        "new": 312490
+        "new": 312510
       },
       "R2 Alt Gate Record": {
         "old": 415283,
-        "new": 424183
+        "new": 424178
       },
       "R2 Alt Judge Enforcer Build": {
         "old": 148676,
@@ -530,15 +530,15 @@
       },
       "Late Gate Build": {
         "old": 393008,
-        "new": 402371
+        "new": 402386
       },
       "Alt Late Gate Build": {
         "old": 391167,
-        "new": 400530
+        "new": 400545
       },
       "R2 Alt Late Gate Build": {
         "old": 391182,
-        "new": 400545
+        "new": 400560
       },
       "Alternate Merge ERT": {
         "old": 34256,
@@ -750,7 +750,7 @@
       {
         "id": "WALL13132_GATECURE_RESULT_DIFFERS_KEEP",
         "occurrences": 1,
-        "delta_chars": 239,
+        "delta_chars": 234,
         "target": "LIB[1833]"
       },
       {
@@ -774,7 +774,7 @@
       {
         "id": "WALL13132_GATEBUILD_KEEP_PROMPT",
         "occurrences": 1,
-        "delta_chars": 252,
+        "delta_chars": 272,
         "target": "LIB[2396]"
       },
       {
@@ -870,7 +870,7 @@
       {
         "id": "WALL13132_LATEGATEBUILD_KEEP_PROMPT",
         "occurrences": 1,
-        "delta_chars": 215,
+        "delta_chars": 235,
         "target": "LIB[3486]"
       },
       {
@@ -916,9 +916,9 @@
         "V5_all_stubs_rebuild": true
       },
       "failures": [],
-      "lib_sha16": "f535026e1d8f2e98",
-      "header_sha": "f535026e1d8f2e98",
-      "map_sha16_engine": "e8507bc425a23166"
+      "lib_sha16": "81025431c60b1568",
+      "header_sha": "81025431c60b1568",
+      "map_sha16_engine": "95fd6356358db9ec"
     },
     "verify_rest_of_json_identical": true,
     "verify_no_new_computed_dollar": true
@@ -926,7 +926,7 @@
   "explicit_disclosures": {
     "lib_1478_1493_no_change_result_differs": "LIB[1478] & LIB[1493] intentionally inspect P.result on EVERY gated seat even when its send-back item list (its) and RESULT change request (resTo) are empty: when RESULT: exists in the seat text, LIB[1478] keeps sbApply2024 active until LIB[1493] checks whether written RESULT matches derived RESULT (res). Readable mismatch raises E-APPLY RESULT DIFFERS for Gate review (with zero silent overwrite); unreadable RESULT logs ENGINE RECORD ONLY in trig/[AUDIT v37] with zero send-back; matching RESULT or absent RESULT: preserves normal return null.",
     "lib_3497_lay_missing_layers_text": "LIB[3497] (BUG4_LAY_LACKS_TYPO, Track 1 BUG-43866-4d) intentionally modifies subline 52 inside LAY so adverse KEYSTONE/RESULT failure text reads \"is missing required layer(s): \" + r4.why instead of \"lacks \" + r4.why, eliminating double negatives such as \"lacks no [L2]\".",
-    "wall_13189_r1a_r2_r4": "R1(a) (WALL-13189): how a seat is counted is UNCHANGED — LIB[1286] (ert386 / [AUDIT v61]), LIB[1501] (sbApply2024.result), Alternate Merge, verdict_tag, and Postgres judgment_result_word() are 100% untouched from v2; LIB[1833] cure-reason string and LIB[2396]/LIB[3486] judge prompts accurately state that on KEEP your written RESULT stays in your text and you stay counted, while the panel counts the result derived from the corrected lines. R2: LIB[1493] uses \"(tie rule)\" instead of \"(TIE KB-0030)\" so zero record/KB numbers reach judges. R4: LIB[2396] and LIB[3486] address the judge as \"you\" with zero ruling numbers and close LIB[2396] with \"is kept (other than a KEEP named above)\"."
+    "wall_13189_r1a_r2_r4": "R1(a) + M1 (WALL-13189 / WALL-13194): how a seat is counted is UNCHANGED — LIB[1286] (ert386 / [AUDIT v61]), LIB[1501] (sbApply2024.result), Alternate Merge, verdict_tag, and Postgres judgment_result_word() are 100% untouched; LIB[1833] cure-reason string (\"this item is cured\") and LIB[2396]/LIB[3486] judge prompts accurately state that on KEEP your written RESULT stays in your text and this item does not count against you, while the panel counts the result derived from the corrected lines. R2: LIB[1493] uses \"(tie rule)\" instead of \"(TIE KB-0030)\" so zero record/KB numbers reach judges. R4: LIB[2396] and LIB[3486] address the judge as \"you\" with zero ruling numbers and close LIB[2396] with \"is kept (other than a KEEP named above)\"."
   },
   "s1_verbatim_diffs": {
     "lib_lines_count": 51,
@@ -1581,9 +1581,9 @@
           "R2 Alt Late Gate Build"
         ],
         "old_sha16": "3474e2b841a6726b",
-        "new_sha16": "fb643689f206439a",
+        "new_sha16": "86ce847e7391d40e",
         "old_text": "  else if(a.ans==='KEEP'){const gch=[...applied].some(z=>/^G\\d+$/.test(z));cured=gch&&!now.has(x.key);why=cured?'KEEP, and another gate change of this judge cleared the item':'KEEP does not cure a '+x.kind+' item (2243): a line must change';}",
-        "new_text": "  else if(x.kind==='RESULT DIFFERS'&&a.ans==='KEEP'){cured=true;why='KEEP: the judge\\'s written RESULT stays in its text and the judge stays counted; the panel counts the result derived from the corrected lines (ruling 428, WALL-13189)';}\n  else if(a.ans==='KEEP'){const gch=[...applied].some(z=>/^G\\d+$/.test(z));cured=gch&&!now.has(x.key);why=cured?'KEEP, and another gate change of this judge cleared the item':'KEEP does not cure a '+x.kind+' item (2243): a line must change';}"
+        "new_text": "  else if(x.kind==='RESULT DIFFERS'&&a.ans==='KEEP'){cured=true;why='KEEP: the judge\\'s written RESULT stays in its text and this item is cured; the panel counts the result derived from the corrected lines (ruling 428, WALL-13194)';}\n  else if(a.ans==='KEEP'){const gch=[...applied].some(z=>/^G\\d+$/.test(z));cured=gch&&!now.has(x.key);why=cured?'KEEP, and another gate change of this judge cleared the item':'KEEP does not cure a '+x.kind+' item (2243): a line must change';}"
       },
       {
         "lib_index": 1837,
@@ -1640,9 +1640,9 @@
           "R2 Alt Gate Build"
         ],
         "old_sha16": "2ba52ec5cdbbc4b0",
-        "new_sha16": "1a2d9f04c487fab2",
+        "new_sha16": "8c46166454a6f19c",
         "old_text": "  +'A KEEP answers a NOT APPLIED item: that change then stays unapplied. A KEEP also answers a CONTRADICTION item whose source is E-APPLY (a contradiction your own refused send-back change would make): that change is then withdrawn and your line stays as it was. A RULE K-G4 item on a link you keep graded LINK BROKEN because the link cannot take the witness\\'s meaning (a meaning break, ruling 421) is cured by one FORCED line for that link, written as the reason of its GATE line, after KEEP or after your CHANGE TO: FORCED: D<i> vs C<j> -- MEANS [<round>]: \"<the MEANS sentence>\" -- ANSWER [<round>]: \"<the holding side\\'s answer>\" -- FAILS: \"<the layer of that answer that fails>\", each quotation word for word in the round it names (ruling 411). Every other item is answered only by a CHANGE TO one of its lines, written in full in your judgment\\'s own line form; the engine applies it with your send-back answers and reads the judgment again. An item that is not answered, is kept, or is still raised after your change counts as a debate rule violation not cured.\\n\\n'",
-        "new_text": "  +'A KEEP answers a NOT APPLIED item: that change then stays unapplied. A KEEP also answers a CONTRADICTION item whose source is E-APPLY (a contradiction your own refused send-back change would make): that change is then withdrawn and your line stays as it was. A RULE K-G4 item on a link you keep graded LINK BROKEN because the link cannot take the witness\\'s meaning (a meaning break, ruling 421) is cured by one FORCED line for that link, written as the reason of its GATE line, after KEEP or after your CHANGE TO: FORCED: D<i> vs C<j> -- MEANS [<round>]: \"<the MEANS sentence>\" -- ANSWER [<round>]: \"<the holding side\\'s answer>\" -- FAILS: \"<the layer of that answer that fails>\", each quotation word for word in the round it names (ruling 411).'+(G.items.some(x=>x.kind==='RESULT DIFFERS')?' A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and you stay counted; the panel counts the result derived from the corrected lines.':'')+' Every other item is answered only by a CHANGE TO one of its lines, written in full in your judgment\\'s own line form; the engine applies it with your send-back answers and reads the judgment again. An item that is not answered, is kept (other than a KEEP named above), or is still raised after your change counts as a debate rule violation not cured.\\n\\n'"
+        "new_text": "  +'A KEEP answers a NOT APPLIED item: that change then stays unapplied. A KEEP also answers a CONTRADICTION item whose source is E-APPLY (a contradiction your own refused send-back change would make): that change is then withdrawn and your line stays as it was. A RULE K-G4 item on a link you keep graded LINK BROKEN because the link cannot take the witness\\'s meaning (a meaning break, ruling 421) is cured by one FORCED line for that link, written as the reason of its GATE line, after KEEP or after your CHANGE TO: FORCED: D<i> vs C<j> -- MEANS [<round>]: \"<the MEANS sentence>\" -- ANSWER [<round>]: \"<the holding side\\'s answer>\" -- FAILS: \"<the layer of that answer that fails>\", each quotation word for word in the round it names (ruling 411).'+(G.items.some(x=>x.kind==='RESULT DIFFERS')?' A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and this item does not count against you; the panel counts the result derived from the corrected lines.':'')+' Every other item is answered only by a CHANGE TO one of its lines, written in full in your judgment\\'s own line form; the engine applies it with your send-back answers and reads the judgment again. An item that is not answered, is kept (other than a KEEP named above), or is still raised after your change counts as a debate rule violation not cured.\\n\\n'"
       },
       {
         "lib_index": 2398,
@@ -1821,9 +1821,9 @@
           "R2 Alt Late Gate Build"
         ],
         "old_sha16": "5a67e676f789852a",
-        "new_sha16": "44565b084147a82f",
+        "new_sha16": "0071379deebeace2",
         "old_text": " const __gi=items.filter(x=>x.src!=='E-SCK'),__si=items.filter(x=>x.src==='E-SCK'); /* ASK 624.5 */const msg='The engine applied your gate answers and read your judgment again. '+(__gi.length?'Your gate change'+(__hs.length>1?'s ':' ')+__hs.join(', ')+' raised the new item'+(__gi.length>1?'s':'')+' below, which the engine could read only after those answers. ':'')+(__si.length?'Lines of your judgment disagree with each other (the item'+(__si.length>1?'s':'')+' marked SELF-CHECK below); you choose which line changes. ':'')+'This is one further answer on them, under the same rules and line forms as the gate message above. '+(__gi.length?'An item raised by a gate change and left uncured keeps that change UNCURED, and that change counts against your seat once, as before. ':'')+(__si.length?'A SELF-CHECK item left uncured counts against your seat once. ':'')+'There is no further round after this one.\\n'",
-        "new_text": " const __gi=items.filter(x=>x.src!=='E-SCK'),__si=items.filter(x=>x.src==='E-SCK'); /* ASK 624.5 */const msg='The engine applied your gate answers and read your judgment again. '+(__gi.length?'Your gate change'+(__hs.length>1?'s ':' ')+__hs.join(', ')+' raised the new item'+(__gi.length>1?'s':'')+' below, which the engine could read only after those answers. ':'')+(__si.length?'Lines of your judgment disagree with each other (the item'+(__si.length>1?'s':'')+' marked SELF-CHECK below); you choose which line changes. ':'')+'This is one further answer on them, under the same rules and line forms as the gate message above. '+(__gi.length?'An item raised by a gate change and left uncured keeps that change UNCURED, and that change counts against your seat once, as before. ':'')+(__si.length?'A SELF-CHECK item left uncured counts against your seat once. ':'')+(items.some(x=>x.kind==='RESULT DIFFERS')?'A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and you stay counted; the panel counts the result derived from the corrected lines. ':'')+'There is no further round after this one.\\n'"
+        "new_text": " const __gi=items.filter(x=>x.src!=='E-SCK'),__si=items.filter(x=>x.src==='E-SCK'); /* ASK 624.5 */const msg='The engine applied your gate answers and read your judgment again. '+(__gi.length?'Your gate change'+(__hs.length>1?'s ':' ')+__hs.join(', ')+' raised the new item'+(__gi.length>1?'s':'')+' below, which the engine could read only after those answers. ':'')+(__si.length?'Lines of your judgment disagree with each other (the item'+(__si.length>1?'s':'')+' marked SELF-CHECK below); you choose which line changes. ':'')+'This is one further answer on them, under the same rules and line forms as the gate message above. '+(__gi.length?'An item raised by a gate change and left uncured keeps that change UNCURED, and that change counts against your seat once, as before. ':'')+(__si.length?'A SELF-CHECK item left uncured counts against your seat once. ':'')+(items.some(x=>x.kind==='RESULT DIFFERS')?'A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and this item does not count against you; the panel counts the result derived from the corrected lines. ':'')+'There is no further round after this one.\\n'"
       },
       {
         "lib_index": 3497,
