@@ -499,29 +499,30 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
   assert(newModuleDgHits.length === 0, `T7b2: Zero DG-* citations of any kind in all new Phase 1/2 modules (${runtimeFiles.length - 1} files)`);
   assert(reasoningHits.length === 0, `T7c: 04.0 NO REASONING FIELD clean across all ${runtimeFiles.length} runtime TS files`);
 
-  // S3 zero model hardcoding check across new Phase 2 modules
-  const phase2Files = ['core/cure.ts', 'core/sendback.ts', 'core/gate.ts', 'handlers/parse_judgment.ts'];
+  // S3 zero model hardcoding check across new Phase 2/3 modules
+  const phase2Files = ['core/cure.ts', 'core/sendback.ts', 'core/gate.ts', 'handlers/parse_judgment.ts', 'handlers/phase3_routes.ts'];
   const modelHardcodeRx = /\b(?:qwen4max|grok-4|gpt-5|gpt-6|claude-opus|claude-sonnet|gemini-2\.5|deepseek-chat|sol62|chatgpt)\b/i;
   const modelHardcodeHits = phase2Files.filter(rel => modelHardcodeRx.test(fs.readFileSync(path.join(EDGE_DIR, rel), 'utf8')));
-  assert(modelHardcodeHits.length === 0, `T7d (S3): Zero model hardcoding across all ${phase2Files.length} new Phase 2 modules`);
+  assert(modelHardcodeHits.length === 0, `T7d (S3): Zero model hardcoding across all ${phase2Files.length} new Phase 2/3 modules`);
 }
 
 // ============================================================================
-// 9. PHASE 2 REGRESSION SUITE (Rev 18 OBJ-18A..18D + G1 + G2 + Ruling 428 + parse-judgment)
+// 9. PHASE 2 & PHASE 3 REGRESSION SUITE (Live Rev 18 OBJ-18A..18D + G1 + G2 + Ruling 428 + HTTP routes)
 // ============================================================================
 {
   const D44109 = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/debate_row.json'), 'utf8')) as Record<string, string>;
   const J44109 = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/judgments.json'), 'utf8')) as Array<Record<string, unknown>>;
   const E44109 = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/enforcer_log.json'), 'utf8')) as Array<Record<string, unknown>>;
+  // §27 uncrossed round mapping: CR1..CR4 = DEFENDER rounds; DR1..DR4 = CHALLENGER rounds.
   const R44109 = {
     CR1: D44109.claude_r1,
     CR2: D44109.claude_r2,
-    CR3: D44109.challenger_r3,
-    CR4: D44109.challenger_r4,
+    CR3: D44109.engine_r3,
+    CR4: D44109.defender_r4,
     DR1: D44109.engine_r1,
     DR2: D44109.engine_r2,
-    DR3: D44109.engine_r3,
-    DR4: D44109.defender_r4,
+    DR3: D44109.challenger_r3,
+    DR4: D44109.challenger_r4,
   };
 
   // P2-1: OBJ-18A (Row 62479 qwen4max G5 + sentence-start/newline-start + negative controls)
@@ -534,8 +535,10 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
     'P2-1a (OBJ-18A): Row 62479 qwen4max G5 extracts FORCED: at sentence start and runs K-F test',
   );
 
+  // P2-1b / P2-11 note: with §27 uncrossed rounds (CR3=engine_r3 DEFENDER, DR3=challenger_r3 CHALLENGER),
+  // Row 62479's real FORCED: D1 vs C5 quotes CR3 (defender) and DR3 (challenger) verbatim!
   const realForced =
-    'FORCED: D1 vs C5 -- MEANS [CR3]: "Requires male Davidic seed according to the flesh, defined as fruit of the loins." -- ANSWER [DR3]: "Joseph and Mary are named husband and wife in the espousal" -- FAILS: "named husband and wife in the espousal"';
+    'FORCED: D1 vs C5 -- MEANS [CR3]: "Joseph and Mary are named husband and wife in the espousal" -- ANSWER [DR3]: "Requires male Davidic seed according to the flesh, defined as fruit of the loins." -- FAILS: "Requires male Davidic seed according to the flesh"';
   const posSeg = gateForcedCheck(x479, { ans: 'KEEP', to: '', why: realForced, line: '' }, R44109);
   const posDot = gateForcedCheck(x479, { ans: 'KEEP', to: '', why: `Prose intro. ${realForced}`, line: '' }, R44109);
   const posNl = gateForcedCheck(x479, { ans: 'KEEP', to: '', why: `Intro.\n  ${realForced}`, line: '' }, R44109);
@@ -863,7 +866,7 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
     {
       ans: 'KEEP',
       to: '',
-      why: 'FORCED: D1 vs C5 -- MEANS [CR3]: "Requires male Davidic seed according to the flesh, defined as fruit of the loins." -- ANSWER [DR3]: "Joseph and Mary are named husband and wife in the espousal" -- FAILS: "seed of David according to the flesh"',
+      why: 'FORCED: D1 vs C5 -- MEANS [CR3]: "Joseph and Mary are named husband and wife in the espousal" -- ANSWER [DR3]: "Requires male Davidic seed according to the flesh" -- FAILS: "fruit of the loins"',
       line: '',
     },
     R44109,
@@ -873,7 +876,7 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
     {
       ans: 'KEEP',
       to: '',
-      why: 'FORCED: D1 vs C5 -- MEANS [CR3]: "Requires male Davidic seed according to the flesh, defined as fruit of the loins." -- ANSWER [DR3]: "Joseph and Mary are named husband and wife in the espousal" -- FAILS: "completely fabricated fails text not in DR3"',
+      why: 'FORCED: D1 vs C5 -- MEANS [CR3]: "Joseph and Mary are named husband and wife in the espousal" -- ANSWER [DR3]: "Requires male Davidic seed according to the flesh" -- FAILS: "completely fabricated fails text not in DR3"',
       line: '',
     },
     R44109,
@@ -906,6 +909,43 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
     && f2QuestionMark.length === 0
     && /--\s*CUSTOM:\s*bar/.test(f3Custom) && !/"foo"/.test(f3Custom),
     'P2-12 (B5 + Rev 18 v2 F2/W1-1/F3): [AUDIT v61] WORD wins over raw RESULT:; apostrophe-safe single-quote & `. ` boundary; eclGround stops at next `--`',
+  );
+
+  // P3-1: Live Rev 18 W1-1 v5 plural-possessive + single-quote regression controls
+  const w1Cases: Array<[string, number]> = [
+    [`The word 'begotten' doesn't prove agency. ${realForced}`, 1],
+    [`The phrase 'only Son' is the defender's anchor. ${realForced}`, 1],
+    [`Both \u2018firstborn\u2019 and \u2018begotten\u2019 fail. ${realForced}`, 1],
+    [`The word \u2018begotten\u2019 is the defender\u2019s anchor. ${realForced}`, 1],
+    [`The judges' view fails. ${realForced}`, 1],
+    [`'the judges' view. ${realForced}'`, 0],
+    [`'the judges' View. ${realForced}'`, 0],
+    [`\u2018the judges\u2019 view. ${realForced}\u2019`, 0],
+  ];
+  const w1AllOk = w1Cases.every(([txt, exp]) => gateForcedSegs2024([txt]).length === exp);
+  assert(w1AllOk, `P3-1 (Rev 18 W1-1 v5): All ${w1Cases.length}/${w1Cases.length} plural-possessive and single-quote controls match live Rev 18 LIB[1776]`);
+
+  // P3-2: Phase 3 HTTP Edge Function routes (cure-unwrap, sendback-apply, gate-evaluate) with fail-closed auth & x-output-sha256
+  const p3Call = async (route: string, input: Record<string, unknown>) =>
+    handleRequest(
+      new Request(`https://edge.local/debate-engine-ts/v1/execute/${route}`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer secret123', 'content-type': 'application/json' },
+        body: JSON.stringify({ schema_version: SCHEMA_VERSION, input }),
+      }),
+      { authToken: 'secret123', engineSha: 'phase3-sha' },
+    );
+  const rCure = await p3Call('cure-unwrap', { operation: 'krul', raw_text: fencedJson });
+  const rSb = await p3Call('sendback-apply', { operation: 'ruling_428', item_kind: 'RESULT DIFFERS', answer: { ans: 'KEEP' } });
+  const rGate = await p3Call('gate-evaluate', { operation: 'ecl_check', line: `FORCED: X -- GROUND: ${grokLine}`, kjv_rows: kjvRows });
+  const jCure = (await rCure.json()) as { ok: boolean; data: { T: string } };
+  const jSb = (await rSb.json()) as { ok: boolean; data: { cured: boolean } };
+  const jGate = (await rGate.json()) as { ok: boolean; data: { l1_check: { l1: string } } };
+  assert(
+    rCure.status === 200 && Boolean(rCure.headers.get('x-output-sha256')) && jCure.data.T === 'RULING -- keystone -- STANDS'
+    && rSb.status === 200 && Boolean(rSb.headers.get('x-output-sha256')) && jSb.data.cured === true
+    && rGate.status === 200 && Boolean(rGate.headers.get('x-output-sha256')) && jGate.data.l1_check.l1 === 'COUNTED',
+    'P3-2 (HTTP Routes): cure-unwrap, sendback-apply, and gate-evaluate respond 200 + x-output-sha256 via index.ts',
   );
 }
 

@@ -152,10 +152,10 @@ export function gateRead(rawText: unknown): Record<string, ParsedReplyEntry> {
 }
 
 /**
- * Rev 18 v2 OBJ-18A (`#641` F2 + W1-1): quote-aware sentence-start (`. `) and newline-start
- * extractor for FORCED: / FORCED (Commitment N): segments. Tracks straight/curly double quotes
- * AND apostrophe-safe single quotes (`'` ignored between word chars like `defender's`, plus
- * curly `\u2018`/`\u2019`). Rejects quoted and mid-sentence occurrences.
+ * Live Rev 18 OBJ-18A (`LIB[1776]` / W1-1 v5+): quote-aware sentence-start (`. `) and
+ * newline-start extractor for FORCED: / FORCED (Commitment N): segments. Matches live Rev 18
+ * verbatim: tracks double quotes (`"`, `\u201c`/`\u201d`), apostrophe-safe single quotes
+ * (`'` / `\u2018`/`\u2019`), and plural possessives (`judges'`, `Moses'`, `'the judges' View'`).
  */
 export function gateForcedSegs2024(arr: Array<string | null | undefined>): string[] {
   const out: string[] = [];
@@ -169,45 +169,68 @@ export function gateForcedSegs2024(arr: Array<string | null | undefined>): strin
       out.push(s);
       continue;
     }
-    let dq = false;
-    let dqc = 0;
+    let q = false;
+    let qc = 0;
     let sq = false;
-    let sqc = 0;
+    let sc = 0;
     for (let i = 0; i < s.length; i++) {
       const ch = s[i];
       if (ch === '\n') {
-        dq = false;
-        dqc = 0;
+        q = false;
+        qc = 0;
         sq = false;
-        sqc = 0;
+        sc = 0;
         continue;
       }
       if (ch === '"') {
-        dq = !dq;
+        q = !q;
       } else if (ch === '\u201c') {
-        dqc++;
+        qc++;
       } else if (ch === '\u201d') {
-        if (dqc > 0) dqc--;
-      } else if (ch === "'") {
-        const prev = i > 0 ? s[i - 1] : '';
-        const next = i + 1 < s.length ? s[i + 1] : '';
-        // Apostrophe-safe: ignore straight single quote directly between two word chars (e.g. defender's).
-        if (!(/[A-Za-z0-9]/.test(prev) && /[A-Za-z0-9]/.test(next))) {
-          sq = !sq;
+        if (qc > 0) qc--;
+      } else if (ch === "'" || ch === '\u2019') {
+        const nl = s.indexOf('\n', i);
+        const rest = s.slice(i + 1, nl >= 0 ? nl : s.length);
+        const wordMid =
+          i > 0 &&
+          i + 1 < s.length &&
+          /[A-Za-z0-9]/.test(s[i - 1]) &&
+          /[A-Za-z0-9]/.test(s[i + 1]);
+        const openSq = ch === "'" ? !sq : sc === 0;
+        const pluralOpen = openSq && i > 0 && /[sS]/.test(s[i - 1]);
+        let hasClose = false;
+        if (!openSq && i > 0 && /[sS]/.test(s[i - 1]) && /^[ \t]+[A-Za-z]/.test(rest)) {
+          let n = 0;
+          let o = 0;
+          for (let j = 0; j < rest.length; j++) {
+            const rc = rest[j];
+            if (rc === '\u2018') {
+              o++;
+            } else if (
+              rc === ch &&
+              !(
+                j > 0 &&
+                j + 1 < rest.length &&
+                /[A-Za-z0-9]/.test(rest[j - 1]) &&
+                /[A-Za-z0-9]/.test(rest[j + 1])
+              )
+            ) {
+              n++;
+            }
+          }
+          hasClose = ch === "'" ? n % 2 === 1 : n > o;
+        }
+        if (!wordMid && !pluralOpen && !hasClose) {
+          if (ch === "'") sq = !sq;
+          else if (sc > 0) sc--;
         }
       } else if (ch === '\u2018') {
-        sqc++;
-      } else if (ch === '\u2019') {
-        const prev = i > 0 ? s[i - 1] : '';
-        const next = i + 1 < s.length ? s[i + 1] : '';
-        if (sqc > 0 && !(/[A-Za-z0-9]/.test(prev) && /[A-Za-z0-9]/.test(next))) {
-          sqc--;
-        }
+        sc++;
       } else if (
-        !dq &&
-        dqc === 0 &&
+        !q &&
+        qc === 0 &&
         !sq &&
-        sqc === 0 &&
+        sc === 0 &&
         (ch === 'f' || ch === 'F') &&
         i > 0 &&
         /(?:\n[ \t]*|\.[ \t]+)$/.test(s.slice(Math.max(0, i - 16), i))

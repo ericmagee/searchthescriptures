@@ -1,5 +1,5 @@
 export const SERVICE_NAME = 'truth-debate-engine-ts';
-export const SERVICE_VERSION = '0.3.0';
+export const SERVICE_VERSION = '0.4.0';
 export const SCHEMA_VERSION = '2026-11-28.phase0.v1';
 
 export const SUPPORTED_HANDLERS = [
@@ -14,6 +14,9 @@ export const SUPPORTED_HANDLERS = [
   'validate-gate-decision',
   'score-panel',
   'parse-judgment',
+  'cure-unwrap',
+  'sendback-apply',
+  'gate-evaluate',
 ] as const;
 
 export type HandlerName = (typeof SUPPORTED_HANDLERS)[number];

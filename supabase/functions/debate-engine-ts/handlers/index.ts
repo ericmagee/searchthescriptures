@@ -18,6 +18,14 @@ import {
 } from './enforcer_resend.ts';
 import { runPanelCheck, type PanelCheckInput } from './panel_check.ts';
 import { runParseJudgment, type ParseJudgmentInput } from './parse_judgment.ts';
+import {
+  runCureUnwrapHandler,
+  runGateEvaluateHandler,
+  runSendBackApplyHandler,
+  type CureUnwrapHandlerInput,
+  type GateEvaluateHandlerInput,
+  type SendBackApplyHandlerInput,
+} from './phase3_routes.ts';
 import { runRereadBuild, runRereadRecord, type RereadBuildInput, type RereadRecordInput } from './reread.ts';
 import { runValidateReviewDecision, type ValidateReviewDecisionInput } from './review_decision.ts';
 import { runScorePanel, type ScorePanelInput } from './score_panel.ts';
@@ -37,6 +45,9 @@ export const HANDLERS: Record<HandlerName, HandlerFn> = {
   'validate-gate-decision': input => runValidateReviewDecision('gate', input as unknown as ValidateReviewDecisionInput),
   'score-panel': input => runScorePanel(input as unknown as ScorePanelInput),
   'parse-judgment': input => runParseJudgment(input as unknown as ParseJudgmentInput),
+  'cure-unwrap': input => runCureUnwrapHandler(input as unknown as CureUnwrapHandlerInput),
+  'sendback-apply': input => runSendBackApplyHandler(input as unknown as SendBackApplyHandlerInput),
+  'gate-evaluate': input => runGateEvaluateHandler(input as unknown as GateEvaluateHandlerInput),
 };
 
 export function isSupportedHandler(name: string): name is HandlerName {

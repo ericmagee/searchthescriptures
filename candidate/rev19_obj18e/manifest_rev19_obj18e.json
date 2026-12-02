@@ -1,0 +1,105 @@
+{
+  "package": "REVISION 19 (REV19-OBJ18E)",
+  "base_main": {
+    "path": "live_snapshots/wf_main_rev18_readback.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "versionId": "e650cdb9-6e0f-4327-88fa-838c21b5dbfc",
+    "lib_sha16": "3305118449b3ae71",
+    "canon_md5": "12723e5457042ac0ec6880dac50e6650"
+  },
+  "base_child": {
+    "path": "live_snapshots/wf_child_rev14_readback.json",
+    "id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "d5608c72-db3c-4487-affa-ec6ee9481b86",
+    "canon_md5": "c786be4d4626d41766bcd0dab0ecf9ad"
+  },
+  "scope_confirmations_683": {
+    "reread_cache_key_unified_to_enforcer": [
+      "main:Reread Call openrouter",
+      "main:Alt Reread Call openrouter",
+      "child:R2 Alt Reread Call openrouter"
+    ],
+    "main_alt_rounds516_fallback": [
+      "main:Alt Judge Enforcer Call openrouter",
+      "main:Alt Judge Enforcer Retry Call openrouter",
+      "main:Alt Judge Enforcer Resend Call openrouter",
+      "main:Alt Reread Call openrouter"
+    ]
+  },
+  "ops_count": 60,
+  "ops_breakdown": {
+    "lib_ops": 8,
+    "main_code_ops": 14,
+    "child_code_ops": 5,
+    "main_workflow_input_ops": 24,
+    "child_workflow_input_ops": 9
+  },
+  "lib_lines_changed": 8,
+  "lib_indices_changed": [
+    3191,
+    3247,
+    3405,
+    3915,
+    3916,
+    3917,
+    3929,
+    3941
+  ],
+  "map_n_changed": 12,
+  "base_lib_sha16": "3305118449b3ae71",
+  "new_lib_sha16": "f1a11452cdbea424",
+  "shared_library_sha256": "3f36f00b7942c62c8c81bb83c83cac926209eddc04dab32b5bbf850c3bc5c857",
+  "new_map_sha16_engine": "de8c85b04c398976",
+  "nodes_changed_total": 22,
+  "nodes_changed_breakdown": {
+    "main_code_nodes": [
+      "Shared Library",
+      "Enforcer Batch Split",
+      "Enforcer Batch Rest Prep",
+      "Judge Enforcer Retry Build",
+      "Alt Judge Enforcer Retry Build",
+      "Judge Enforcer Resend Build",
+      "Alt Judge Enforcer Resend Build"
+    ],
+    "main_execute_workflow_nodes": [
+      "Judge Enforcer Retry Call openrouter",
+      "Judge Enforcer Resend Call openrouter",
+      "Enforcer Retry Call openrouter",
+      "Enforcer Resend Call openrouter",
+      "Reread Call openrouter",
+      "Alt Judge Enforcer Call openrouter",
+      "Alt Judge Enforcer Retry Call openrouter",
+      "Alt Judge Enforcer Resend Call openrouter",
+      "Alt Reread Call openrouter"
+    ],
+    "child_code_nodes": [
+      "R2 Alt Judge Enforcer Retry Build",
+      "R2 Alt Judge Enforcer Resend Build"
+    ],
+    "child_execute_workflow_nodes": [
+      "R2 Alt Reread Call openrouter",
+      "R2 Alt Judge Enforcer Call openrouter",
+      "R2 Alt Judge Enforcer Retry Call openrouter",
+      "R2 Alt Judge Enforcer Resend Call openrouter"
+    ]
+  },
+  "child_changed": true,
+  "main_canon_md5": "a71d2b453d7d81e196b94a0c65b2ae1a",
+  "main_canon_bytes": 3384044,
+  "child_canon_md5": "717b8670b45d14556dbb024ede83a48f",
+  "child_canon_bytes": 81895,
+  "main_unpack_ok": true,
+  "main_code_nodes": 214,
+  "main_stub_nodes": 108,
+  "child_unpack_ok": true,
+  "child_code_nodes": 63,
+  "child_stub_nodes": 16,
+  "files": {
+    "patch": "candidate/rev19_obj18e/patch_rev19_obj18e.json",
+    "main": "candidate/rev19_obj18e/wf_main_rev19_obj18e_candidate.json",
+    "child": "candidate/rev19_obj18e/wf_child_rev19_obj18e_candidate.json",
+    "revert": "candidate/rev19_obj18e/revert_rev19_obj18e.json",
+    "diffs": "candidate/rev19_obj18e/s1_verbatim_diffs.md",
+    "fixture": "candidate/rev19_obj18e/replay_data/run_44109_obj18e.json"
+  }
+}

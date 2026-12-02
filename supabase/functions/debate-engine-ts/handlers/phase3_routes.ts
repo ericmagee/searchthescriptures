@@ -1,0 +1,182 @@
+import { ContractError } from '../core/contracts.ts';
+import {
+  b7Cure,
+  b7Diff,
+  b7Scan,
+  buildCureEnvelope,
+  cureUnwrap,
+  krulText,
+  type B7CureAnswer,
+  type B7Metadata,
+  type B7OtherChange,
+  type CureEnvelopeInput,
+  type DebateRoundsMap,
+} from '../core/cure.ts';
+import {
+  eclCheckL1,
+  eclGround,
+  gateCheckPostSendBack,
+  gateEvaluateReply,
+  gateForcedCheck,
+  gateRead,
+  type GateForcedItem,
+  type GateItemSpec,
+  type KjvVerseRow,
+} from '../core/gate.ts';
+import {
+  evaluateResultDiffersKeep,
+  parseSendBackReply,
+  sbApply,
+  type SendBackItemSpec,
+} from '../core/sendback.ts';
+
+export interface CureUnwrapHandlerInput {
+  operation?: 'unwrap' | 'krul' | 'envelope' | 'b7_scan' | 'b7_diff' | 'b7_cure';
+  raw_text?: unknown;
+  t0?: string;
+  t1?: string;
+  rounds?: DebateRoundsMap | null;
+  envelope?: CureEnvelopeInput;
+  b7_item?: { sid?: string; gid?: string; b7?: Partial<B7Metadata> };
+  b7_answer?: B7CureAnswer | null;
+  b7_others?: B7OtherChange[];
+}
+
+export interface SendBackApplyHandlerInput {
+  operation?: 'parse' | 'apply' | 'parse_and_apply' | 'ruling_428';
+  raw_reply?: unknown;
+  raw_judgment?: string;
+  items?: SendBackItemSpec[];
+  expected_result_word?: string | null;
+  item_kind?: string;
+  answer?: { ans?: string } | null;
+}
+
+export interface GateEvaluateHandlerInput {
+  operation?: 'read' | 'forced_check' | 'ecl_check' | 'post_sendback' | 'evaluate_reply';
+  raw_reply?: unknown;
+  forced_item?: GateForcedItem;
+  forced_answer?: { ans?: 'KEEP' | 'CHANGE'; to?: string; why?: string; fz?: string; line?: string };
+  line?: string;
+  kjv_rows?: KjvVerseRow[];
+  raw_judgment?: string;
+  sb_changes?: SendBackItemSpec[];
+  base_text_t1?: string;
+  gate_items?: GateItemSpec[];
+  rounds?: DebateRoundsMap;
+}
+
+export function runCureUnwrapHandler(input: CureUnwrapHandlerInput): Record<string, unknown> {
+  if (!input || typeof input !== 'object') {
+    throw new ContractError(422, 'INVALID_INPUT', 'cure-unwrap input must be an object');
+  }
+  const op = input.operation || 'krul';
+  if (op === 'unwrap') {
+    return { unwrapped: cureUnwrap(input.raw_text) };
+  }
+  if (op === 'krul') {
+    return { ...krulText(input.raw_text) };
+  }
+  if (op === 'envelope') {
+    if (!input.envelope || typeof input.envelope !== 'object') {
+      throw new ContractError(422, 'MISSING_ENVELOPE', 'envelope is required for operation=envelope');
+    }
+    return { ...buildCureEnvelope(input.envelope) };
+  }
+  if (op === 'b7_scan') {
+    const text = typeof input.raw_text === 'string' ? krulText(input.raw_text).T : String(input.raw_text ?? '');
+    const hits = b7Scan(text, input.rounds || null);
+    return { hits, count: hits.length };
+  }
+  if (op === 'b7_diff') {
+    const items = b7Diff(String(input.t0 || ''), String(input.t1 || ''), input.rounds || null);
+    return { items, count: items.length };
+  }
+  if (op === 'b7_cure') {
+    if (!input.b7_item || typeof input.b7_item !== 'object') {
+      throw new ContractError(422, 'MISSING_B7_ITEM', 'b7_item is required for operation=b7_cure');
+    }
+    return { ...b7Cure(input.b7_item, input.b7_answer, input.b7_others) };
+  }
+  throw new ContractError(422, 'INVALID_OPERATION', `unsupported cure-unwrap operation: ${String(op)}`);
+}
+
+export function runSendBackApplyHandler(input: SendBackApplyHandlerInput): Record<string, unknown> {
+  if (!input || typeof input !== 'object') {
+    throw new ContractError(422, 'INVALID_INPUT', 'sendback-apply input must be an object');
+  }
+  const op = input.operation || 'parse_and_apply';
+  if (op === 'parse') {
+    const parsed = parseSendBackReply(input.raw_reply, input.items || []);
+    return { parsed, count: Object.keys(parsed).length };
+  }
+  if (op === 'apply') {
+    if (typeof input.raw_judgment !== 'string') {
+      throw new ContractError(422, 'MISSING_RAW_JUDGMENT', 'raw_judgment string is required for operation=apply');
+    }
+    return { ...sbApply(input.raw_judgment, input.items || [], input.expected_result_word) };
+  }
+  if (op === 'ruling_428') {
+    return { ...evaluateResultDiffersKeep(String(input.item_kind || ''), input.answer) };
+  }
+  if (op === 'parse_and_apply') {
+    const parsed = parseSendBackReply(input.raw_reply, input.items || []);
+    const merged: SendBackItemSpec[] = (input.items || []).map(it => {
+      const p = parsed[String(it.sid || '').toUpperCase()];
+      return p
+        ? { ...it, ans: p.ans, to: p.to, why: p.why }
+        : it;
+    });
+    const applied =
+      typeof input.raw_judgment === 'string'
+        ? sbApply(input.raw_judgment, merged, input.expected_result_word)
+        : null;
+    return { parsed, count: Object.keys(parsed).length, applied };
+  }
+  throw new ContractError(422, 'INVALID_OPERATION', `unsupported sendback-apply operation: ${String(op)}`);
+}
+
+export function runGateEvaluateHandler(input: GateEvaluateHandlerInput): Record<string, unknown> {
+  if (!input || typeof input !== 'object') {
+    throw new ContractError(422, 'INVALID_INPUT', 'gate-evaluate input must be an object');
+  }
+  const op = input.operation || 'evaluate_reply';
+  if (op === 'read') {
+    const parsed = gateRead(input.raw_reply);
+    return { parsed, count: Object.keys(parsed).length };
+  }
+  if (op === 'forced_check') {
+    if (!input.forced_item || typeof input.forced_item !== 'object') {
+      throw new ContractError(422, 'MISSING_FORCED_ITEM', 'forced_item is required for operation=forced_check');
+    }
+    const result = gateForcedCheck(input.forced_item, input.forced_answer || null, input.rounds || {});
+    return { matched: result !== null, result };
+  }
+  if (op === 'ecl_check') {
+    const line = String(input.line || '');
+    return {
+      ground: eclGround(line),
+      l1_check: eclCheckL1(line, input.kjv_rows || []),
+    };
+  }
+  if (op === 'post_sendback') {
+    if (typeof input.raw_judgment !== 'string') {
+      throw new ContractError(422, 'MISSING_RAW_JUDGMENT', 'raw_judgment string is required for operation=post_sendback');
+    }
+    return { ...gateCheckPostSendBack(input.raw_judgment, input.sb_changes || [], input.rounds || {}) };
+  }
+  if (op === 'evaluate_reply') {
+    if (typeof input.base_text_t1 !== 'string') {
+      throw new ContractError(422, 'MISSING_BASE_TEXT', 'base_text_t1 string is required for operation=evaluate_reply');
+    }
+    return {
+      ...gateEvaluateReply(
+        input.base_text_t1,
+        input.gate_items || [],
+        String(input.raw_reply || ''),
+        input.rounds || {},
+      ),
+    };
+  }
+  throw new ContractError(422, 'INVALID_OPERATION', `unsupported gate-evaluate operation: ${String(op)}`);
+}

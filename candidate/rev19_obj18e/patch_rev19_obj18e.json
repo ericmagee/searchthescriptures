@@ -1,0 +1,515 @@
+{
+  "package": "rev19_obj18e",
+  "description": "Revision 19 (REV19-OBJ18E): Condition-1 Judge Enforcer 2-message prompt-cache split + Main/Child REC516B & Retry/Resend/Reread + Reread cache_key unification (:reread -> :enforcer) + Main Alt rounds516 fallback (#673, #683)",
+  "expect_base_versionId": "e650cdb9-6e0f-4327-88fa-838c21b5dbfc",
+  "expect_lib_sha16": "3305118449b3ae71",
+  "ops": [
+    {
+      "id": "18E-LIB-3191",
+      "target": "lib",
+      "lib_index": 3191,
+      "find": "return (ph()||rounds())+PS;};return {forCall,held:()=>ph()?rounds():null};}catch(e){const __m=String(e&&e.message||e).slice(0,200);return {forCall:()=>'THE ROUNDS IN FULL: (rounds not available: '+__m+')\\n\\n',held:()=>null};}})();",
+      "replace": "return PS;};return {forCall,roundsPrefix:()=>ph()||rounds(),held:()=>ph()?rounds():null};}catch(e){const __m=String(e&&e.message||e).slice(0,200);return {forCall:()=>'',roundsPrefix:()=>'THE ROUNDS IN FULL: (rounds not available: '+__m+')\\n\\n',held:()=>null};}})();"
+    },
+    {
+      "id": "18E-LIB-3247",
+      "target": "lib",
+      "lib_index": 3247,
+      "find": "messages:[{role:'system',content:SYS+__JAGR},{role:'user',content:RULES+'\\n\\n'+((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\\n\\n')  }]",
+      "replace": "messages:[{role:'system',content:SYS+__JAGR+RULES+'\\n\\n'+((typeof __REC515!=='undefined'&&__REC515&&__REC515.roundsPrefix)?__REC515.roundsPrefix():'')},{role:'user',content:((typeof __REC515!=='undefined'&&__REC515)?__REC515.forCall(c):'')+c.map(x=>x.text+(Array.isArray(x.ids)&&x.ids.length>1?'\\nREPLY LINES DUE FOR THIS ITEM: '+x.ids.map(y=>y.id).join(', ')+' (one ENFORCER line for each; the ITEM id alone is not a label)':'')).join('\\n\\n')  }]"
+    },
+    {
+      "id": "18E-LIB-3405",
+      "target": "lib",
+      "lib_index": 3405,
+      "find": "prompt_sent:k===0?((t,u)=>u==null?t:t.replace(/(\\[THE ROUNDS IN FULL: \\d+ characters, md5 [0-9a-f]{8}; the same in every call of this run)\\]/,(a,h)=>h+'; prompt_tokens '+u+']'))(b.body.messages[1].content,(()=>{try{const p=R[ci].usage.prompt_tokens;return p==null?null:p;}catch(e){return null;}})()):null",
+      "replace": "prompt_sent:k===0?((s,t,u)=>{const m=String(s||'').match(/\\[THE ROUNDS IN FULL: \\d+ characters, md5 [0-9a-f]{8}; the same in every call of this run\\]/);const h=m?(u==null?m[0]:m[0].replace(/\\]$/,'; prompt_tokens '+u+']'))+'\\n\\n':'';return h+(u==null?t:t.replace(/(\\[THE ROUNDS IN FULL: \\d+ characters, md5 [0-9a-f]{8}; the same in every call of this run)\\]/,(a,x)=>x+'; prompt_tokens '+u+']'));})(b.body&&b.body.messages&&b.body.messages[0]&&b.body.messages[0].content,b.body.messages[1].content,(()=>{try{const p=R[ci].usage.prompt_tokens;return p==null?null:p;}catch(e){return null;}})()):null"
+    },
+    {
+      "id": "18E-LIB-3915",
+      "target": "lib",
+      "lib_index": 3915,
+      "find": "const at=U0.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);",
+      "replace": "const at=/^ITEM [A-Z]+\\d+ \\(/.test(U0)?0:U0.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);"
+    },
+    {
+      "id": "18E-LIB-3916",
+      "target": "lib",
+      "lib_index": 3916,
+      "find": "const piAt=RULES0.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');const RULES=piAt>=0?RULES0.slice(0,piAt):RULES0;",
+      "replace": "const piAt=RULES0.indexOf('THE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');const RULES=piAt>=0?RULES0.slice(0,piAt).replace(/\\n\\n$/,''):RULES0;"
+    },
+    {
+      "id": "18E-LIB-3917",
+      "target": "lib",
+      "lib_index": 3917,
+      "find": "const ia=u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);const hd=ia>=0?u.slice(0,ia):u;const pm=hd.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');if(pm>=0){const bp=hd.slice(pm+2).replace(/^[^\\n]*\\n?/,'');",
+      "replace": "const ia=/^ITEM [A-Z]+\\d+ \\(/.test(u)?0:u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);const hd=ia>=0?u.slice(0,ia):u;const pm=hd.indexOf('THE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');if(pm>=0){const bp=hd.slice(pm).replace(/^[^\\n]*\\n?/,'');"
+    },
+    {
+      "id": "18E-LIB-3929",
+      "target": "lib",
+      "lib_index": 3929,
+      "find": "{role:'user',content:RULES+PS+'\\n\\n'+HEAD+'\\n\\n'+c.map(x=>x.text).join('\\n\\n')}",
+      "replace": "{role:'user',content:(RULES?RULES:'')+(PS?(RULES?PS:PS.replace(/^\\n\\n/,'')):'')+(RULES||PS?'\\n\\n':'')+HEAD+'\\n\\n'+c.map(x=>x.text).join('\\n\\n')}"
+    },
+    {
+      "id": "18E-LIB-3941",
+      "target": "lib",
+      "lib_index": 3941,
+      "find": "prompt_sent:k===0?((t,u)=>u==null?t:t.replace(/(\\[THE ROUNDS IN FULL: \\d+ characters, md5 [0-9a-f]{8}; the same in every call of this run)\\]/,(a,h)=>h+'; prompt_tokens '+u+']'))(String(b.body&&b.body.messages&&b.body.messages[1]&&b.body.messages[1].content||''),(()=>{try{const p=R[i].usage.prompt_tokens;return p==null?null:p;}catch(e){return null;}})()):null",
+      "replace": "prompt_sent:k===0?((s,t,u)=>{const m=String(s||'').match(/\\[THE ROUNDS IN FULL: \\d+ characters, md5 [0-9a-f]{8}; the same in every call of this run\\]/);const h=m?(u==null?m[0]:m[0].replace(/\\]$/,'; prompt_tokens '+u+']'))+'\\n\\n':'';return h+(u==null?t:t.replace(/(\\[THE ROUNDS IN FULL: \\d+ characters, md5 [0-9a-f]{8}; the same in every call of this run)\\]/,(a,x)=>x+'; prompt_tokens '+u+']'));})(b.body&&b.body.messages&&b.body.messages[0]&&b.body.messages[0].content,String(b.body&&b.body.messages&&b.body.messages[1]&&b.body.messages[1].content||''),(()=>{try{const p=R[i].usage.prompt_tokens;return p==null?null:p;}catch(e){return null;}})()):null"
+    },
+    {
+      "id": "18E-BATCH-Enforcer_Batch_Split",
+      "target": "node",
+      "workflow": "main",
+      "node": "Enforcer Batch Split",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-BATCH-MAP-Enforcer_Batch_Split",
+      "target": "node",
+      "workflow": "main",
+      "node": "Enforcer Batch Split",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-BATCH-Enforcer_Batch_Rest_Prep",
+      "target": "node",
+      "workflow": "main",
+      "node": "Enforcer Batch Rest Prep",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-BATCH-MAP-Enforcer_Batch_Rest_Prep",
+      "target": "node",
+      "workflow": "main",
+      "node": "Enforcer Batch Rest Prep",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-RETRY1-main-Judge_Enforcer_Retry_Build",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Judge Enforcer Retry Build",
+      "find": "const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\\d+) \\(/)||[])[1]}));",
+      "replace": "const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/);const hasHead=parts.length>0&&!/^ITEM [A-Z]\\d+ \\(/.test(parts[0]);const head=hasHead?parts[0]:'';const its=(hasHead?parts.slice(1):parts).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\\d+) \\(/)||[])[1]}));"
+    },
+    {
+      "id": "18E-RETRY2-main-Judge_Enforcer_Retry_Build",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Judge Enforcer Retry Build",
+      "find": "content:head+'\\n\\n'+g.map(x=>x.t).join('\\n\\n')",
+      "replace": "content:(head?head+'\\n\\n':'')+g.map(x=>x.t).join('\\n\\n')"
+    },
+    {
+      "id": "18E-RETRY1-main-Alt_Judge_Enforcer_Retry_Build",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Retry Build",
+      "find": "const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\\d+) \\(/)||[])[1]}));",
+      "replace": "const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/);const hasHead=parts.length>0&&!/^ITEM [A-Z]\\d+ \\(/.test(parts[0]);const head=hasHead?parts[0]:'';const its=(hasHead?parts.slice(1):parts).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\\d+) \\(/)||[])[1]}));"
+    },
+    {
+      "id": "18E-RETRY2-main-Alt_Judge_Enforcer_Retry_Build",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Retry Build",
+      "find": "content:head+'\\n\\n'+g.map(x=>x.t).join('\\n\\n')",
+      "replace": "content:(head?head+'\\n\\n':'')+g.map(x=>x.t).join('\\n\\n')"
+    },
+    {
+      "id": "18E-RETRY1-child-R2_Alt_Judge_Enforcer_Retry_Build",
+      "target": "stub_upgrade",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Retry Build",
+      "find": "const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/);const head=parts[0];const its=parts.slice(1).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\\d+) \\(/)||[])[1]}));",
+      "replace": "const msg=String(b.body.messages[1]&&b.body.messages[1].content||'');const parts=msg.split(/\\n\\n(?=ITEM [A-Z]\\d+ \\()/);const hasHead=parts.length>0&&!/^ITEM [A-Z]\\d+ \\(/.test(parts[0]);const head=hasHead?parts[0]:'';const its=(hasHead?parts.slice(1):parts).map(t=>({t,p:(t.match(/^ITEM ([A-Z]\\d+) \\(/)||[])[1]}));"
+    },
+    {
+      "id": "18E-RETRY2-child-R2_Alt_Judge_Enforcer_Retry_Build",
+      "target": "stub_upgrade",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Retry Build",
+      "find": "content:head+'\\n\\n'+g.map(x=>x.t).join('\\n\\n')",
+      "replace": "content:(head?head+'\\n\\n':'')+g.map(x=>x.t).join('\\n\\n')"
+    },
+    {
+      "id": "18E-RESEND1-main-Judge_Enforcer_Resend_Build",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Judge Enforcer Resend Build",
+      "find": "const u=String(b.body.messages[1].content||'');const at=u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);",
+      "replace": "const u=String(b.body.messages[1].content||'');const at=/^ITEM [A-Z]+\\d+ \\(/.test(u)?0:u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);"
+    },
+    {
+      "id": "18E-RESEND2-main-Judge_Enforcer_Resend_Build",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Judge Enforcer Resend Build",
+      "find": "if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}",
+      "replace": "if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('THE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi).replace(/\\n\\n$/,''):h0;}"
+    },
+    {
+      "id": "18E-RESEND3-main-Judge_Enforcer_Resend_Build",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Judge Enforcer Resend Build",
+      "find": "{role:'user',content:hdr0+'\\n\\n'+c.map(z=>z.txt).join('\\n\\n')}",
+      "replace": "{role:'user',content:(hdr0?hdr0+'\\n\\n':'')+c.map(z=>z.txt).join('\\n\\n')}"
+    },
+    {
+      "id": "18E-RESEND1-main-Alt_Judge_Enforcer_Resend_Build",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Resend Build",
+      "find": "const u=String(b.body.messages[1].content||'');const at=u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);",
+      "replace": "const u=String(b.body.messages[1].content||'');const at=/^ITEM [A-Z]+\\d+ \\(/.test(u)?0:u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);"
+    },
+    {
+      "id": "18E-RESEND2-main-Alt_Judge_Enforcer_Resend_Build",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Resend Build",
+      "find": "if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}",
+      "replace": "if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('THE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi).replace(/\\n\\n$/,''):h0;}"
+    },
+    {
+      "id": "18E-RESEND3-main-Alt_Judge_Enforcer_Resend_Build",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Resend Build",
+      "find": "{role:'user',content:hdr0+'\\n\\n'+c.map(z=>z.txt).join('\\n\\n')}",
+      "replace": "{role:'user',content:(hdr0?hdr0+'\\n\\n':'')+c.map(z=>z.txt).join('\\n\\n')}"
+    },
+    {
+      "id": "18E-RESEND1-child-R2_Alt_Judge_Enforcer_Resend_Build",
+      "target": "stub_upgrade",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Resend Build",
+      "find": "const u=String(b.body.messages[1].content||'');const at=u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);",
+      "replace": "const u=String(b.body.messages[1].content||'');const at=/^ITEM [A-Z]+\\d+ \\(/.test(u)?0:u.search(/\\n\\nITEM [A-Z]+\\d+ \\(/);"
+    },
+    {
+      "id": "18E-RESEND2-child-R2_Alt_Judge_Enforcer_Resend_Build",
+      "target": "stub_upgrade",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Resend Build",
+      "find": "if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('\\n\\nTHE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi):h0;}",
+      "replace": "if(hdr0==null&&at>=0){const h0=u.slice(0,at);const pi=h0.indexOf('THE JUDGES\\' OWN POINTS AT ISSUE ENTRIES FOR THE PAIRS IN THIS CALL');hdr0=pi>=0?h0.slice(0,pi).replace(/\\n\\n$/,''):h0;}"
+    },
+    {
+      "id": "18E-RESEND3-child-R2_Alt_Judge_Enforcer_Resend_Build",
+      "target": "stub_upgrade",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Resend Build",
+      "find": "{role:'user',content:hdr0+'\\n\\n'+c.map(z=>z.txt).join('\\n\\n')}",
+      "replace": "{role:'user',content:(hdr0?hdr0+'\\n\\n':'')+c.map(z=>z.txt).join('\\n\\n')}"
+    }
+  ],
+  "workflow_input_ops": [
+    {
+      "id": "18E-EW-BODY-main-Judge_Enforcer_Retry_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Judge Enforcer Retry Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-MAP-main-Judge_Enforcer_Retry_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Judge Enforcer Retry Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-main-Judge_Enforcer_Resend_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Judge Enforcer Resend Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-MAP-main-Judge_Enforcer_Resend_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Judge Enforcer Resend Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-main-Enforcer_Retry_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Enforcer Retry Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-MAP-main-Enforcer_Retry_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Enforcer Retry Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-main-Enforcer_Resend_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Enforcer Resend Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-MAP-main-Enforcer_Resend_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Enforcer Resend Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-main-Reread_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Reread Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-MAP-main-Reread_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Reread Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-main-Alt_Judge_Enforcer_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-ALT-main-Alt_Judge_Enforcer_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Call openrouter",
+      "field": "body",
+      "find": "let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}",
+      "replace": "let r=null;try{r=$('Alt Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(!r)try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}"
+    },
+    {
+      "id": "18E-EW-MAP-main-Alt_Judge_Enforcer_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-main-Alt_Judge_Enforcer_Retry_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Retry Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-ALT-main-Alt_Judge_Enforcer_Retry_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Retry Call openrouter",
+      "field": "body",
+      "find": "let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}",
+      "replace": "let r=null;try{r=$('Alt Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(!r)try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}"
+    },
+    {
+      "id": "18E-EW-MAP-main-Alt_Judge_Enforcer_Retry_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Retry Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-main-Alt_Judge_Enforcer_Resend_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Resend Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-ALT-main-Alt_Judge_Enforcer_Resend_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Resend Call openrouter",
+      "field": "body",
+      "find": "let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}",
+      "replace": "let r=null;try{r=$('Alt Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(!r)try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}"
+    },
+    {
+      "id": "18E-EW-MAP-main-Alt_Judge_Enforcer_Resend_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Judge Enforcer Resend Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-main-Alt_Reread_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Reread Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-ALT-main-Alt_Reread_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Reread Call openrouter",
+      "field": "body",
+      "find": "let r=null;try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}",
+      "replace": "let r=null;try{r=$('Alt Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}if(!r)try{r=$('Judge Enforcer Build').first().json.rounds516;}catch(e){r=null;}"
+    },
+    {
+      "id": "18E-EW-MAP-main-Alt_Reread_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Reread Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-child-R2_Alt_Reread_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "child",
+      "node": "R2 Alt Reread Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-MAP-child-R2_Alt_Reread_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "child",
+      "node": "R2 Alt Reread Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-child-R2_Alt_Judge_Enforcer_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-MAP-child-R2_Alt_Judge_Enforcer_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-child-R2_Alt_Judge_Enforcer_Retry_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Retry Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-MAP-child-R2_Alt_Judge_Enforcer_Retry_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Retry Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-EW-BODY-child-R2_Alt_Judge_Enforcer_Resend_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Resend Call openrouter",
+      "field": "body",
+      "find": "const u=b&&Array.isArray(b.messages)&&b.messages[1]&&typeof b.messages[1].content==='string'?b.messages[1].content:'';const m=u.match(RX);if(!m)return b;",
+      "replace": "const mi=b&&Array.isArray(b.messages)?b.messages.findIndex(x=>x&&typeof x.content==='string'&&RX.test(x.content)):-1;if(mi<0)return b;const u=b.messages[mi].content;const m=u.match(RX);"
+    },
+    {
+      "id": "18E-EW-MAP-child-R2_Alt_Judge_Enforcer_Resend_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "child",
+      "node": "R2 Alt Judge Enforcer Resend Call openrouter",
+      "field": "body",
+      "find": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===1?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});",
+      "replace": "return Object.assign({},b,{messages:b.messages.map((x,i)=>i===mi?Object.assign({},x,{content:u.replace(RX,()=>r)}):x)});"
+    },
+    {
+      "id": "18E-CACHEKEY-main-Reread_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Reread Call openrouter",
+      "field": "cache_key",
+      "find": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':reread' }}",
+      "replace": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enforcer' }}"
+    },
+    {
+      "id": "18E-CACHEKEY-main-Alt_Reread_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "main",
+      "node": "Alt Reread Call openrouter",
+      "field": "cache_key",
+      "find": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':reread' }}",
+      "replace": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enforcer' }}"
+    },
+    {
+      "id": "18E-CACHEKEY-child-R2_Alt_Reread_Call_openrouter",
+      "target": "workflow_input",
+      "workflow": "child",
+      "node": "R2 Alt Reread Call openrouter",
+      "field": "cache_key",
+      "find": "={{ ($json.run_token || ($('Alternate Pass In').first().json.pass && $('Alternate Pass In').first().json.pass.sa && $('Alternate Pass In').first().json.pass.sa.run_token || 'odv1')) + ':reread' }}",
+      "replace": "={{ ($json.run_token || ($('Alternate Pass In').first().json.pass && $('Alternate Pass In').first().json.pass.sa && $('Alternate Pass In').first().json.pass.sa.run_token || 'odv1')) + ':enforcer' }}"
+    }
+  ]
+}
