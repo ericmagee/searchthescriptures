@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Build Revision 18 candidate (OBJ-18A, OBJ-18B, OBJ-18C, OBJ-18D, G1, G2) from locked snapshots:
+ * Build Revision 18 candidate (OBJ-18A, OBJ-18B, OBJ-18D, G1, G2) from locked snapshots:
  *   Base Main : live_snapshots/wf_main_rev17_readback.json  (id: moMxiV4Irg1uRBZN)
  *   Base Child: live_snapshots/wf_child_rev14_readback.json (id: MqQHRl7mQQ0z8QdT)
  *
  * Strictly offline local staging only. Zero live n8n or Supabase writes.
- * Per #621 (WALL-13358): builds ONLY the 6 agreed items (18A..18D + G1 + G2); OBJ-18E excluded.
+ * Excludes OBJ-18E (per #621) and OBJ-18C (on hold per #669 / 09:03 CST ruling).
  */
 const fs = require('fs');
 const path = require('path');
@@ -82,38 +82,6 @@ coreOps.push({
   lib_index: 1854,
   find: "const ground=l=>String(l||'').replace(/\\\\+\"/g,'\"').replace(/--\\s*ANSWER\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*ANSWER\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*DECIDES\\b[\\s\\S]*?(?=--\\s*GROUND\\s*:|$)/i,' ');",
   replace: "const ground=l=>String(l||'').replace(/\\\\+\"/g,'\"').replace(/--\\s*MEANS\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=\\s*--|$)/gi,' ').replace(/--\\s*MEANS\\s*:[\\s\\S]*?(?=\\s*--|$)/gi,' ').replace(/--\\s*ANSWER\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*ANSWER\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*DECIDES\\b[\\s\\S]*?(?=--\\s*GROUND\\s*:|$)/i,' ');"
-});
-
-// ---------------------------------------------------------------------------
-// OBJ-18C: Propagate run_token into Panel Cure Build 1..3, Alternate Cure Build, and Child R2 Alternate Cure Build (F1: Cure Build untouched)
-// ---------------------------------------------------------------------------
-coreOps.push({
-  id: '18C-2407',
-  target: 'lib',
-  lib_index: 2407,
-  find: "const res={alt:a,ok:false,why:null,body:null,summary:null,drv:[]};",
-  replace: "const res={alt:a,run_token:TOK,ok:false,why:null,body:null,summary:null,drv:[]};"
-});
-coreOps.push({
-  id: '18C-3332',
-  target: 'lib',
-  lib_index: 3332,
-  find: "const PP=$('Panel Payloads').first().json;",
-  replace: "const PP=$('Panel Payloads').first().json;const __rt=(PP&&PP.run_token)||(()=>{try{return $('Init Seats').first().json.run_token||null;}catch(e){return null;}})();"
-});
-coreOps.push({
-  id: '18C-3339',
-  target: 'lib',
-  lib_index: 3339,
-  find: "return [{json:{cure:{who:'panel',idx:i,seat:s.seat,fam:jd.fam,jidx,model:jd.api_model,items,broken:cureBroken(wt),rounds:cureRounds(jd.body),body:cureBody(jd.fam,jd.body,answer,cureAsk(items,cureBroken(wt))+POSTURE.quote(items,jd.posture))}}}];",
-  replace: "const __rt0=__rt||(P&&P.run_token)||null;return [{json:{...(__rt0?{run_token:__rt0}:{}),cure:{...(__rt0?{run_token:__rt0}:{}),who:'panel',idx:i,seat:s.seat,fam:jd.fam,jidx,model:jd.api_model,items,broken:cureBroken(wt),rounds:cureRounds(jd.body),body:cureBody(jd.fam,jd.body,answer,cureAsk(items,cureBroken(wt))+POSTURE.quote(items,jd.posture))}}}];"
-});
-coreOps.push({
-  id: '18C-3344',
-  target: 'lib',
-  lib_index: 3344,
-  find: "const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;out.push({json:{cure:{who:'alternate',k,idx:a.idx,seat:a.seat,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});",
-  replace: "const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;const __art=r.run_token||a.run_token||(String((a&&a.body&&a.body.prompt_cache_key)||'').split(':')[0]||null);out.push({json:{...(__art?{run_token:__art}:{}),cure:{...(__art?{run_token:__art}:{}),who:'alternate',k,idx:a.idx,seat:a.seat,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});"
 });
 
 // ---------------------------------------------------------------------------
@@ -374,7 +342,7 @@ const outDiffMd = path.join(OUT_DIR, 's1_verbatim_diffs.md');
 
 const patchDoc = {
   package: 'rev18',
-  description: 'Revision 18 (REV18-44109): OBJ-18A, OBJ-18B, OBJ-18C, OBJ-18D, G1, G2 (excludes OBJ-18E per #621)',
+  description: 'Revision 18 (REV18-44109): OBJ-18A, OBJ-18B, OBJ-18D, G1, G2 (excludes OBJ-18C per #669 & OBJ-18E per #621)',
   expect_base_versionId: baseMainWf.versionId,
   expect_lib_sha16: baseLibSha16,
   ops: coreOps
@@ -404,8 +372,9 @@ const manifest = {
   package: 'REVISION 18 (REV18-44109)',
   base_main: { path: 'live_snapshots/wf_main_rev17_readback.json', id: baseMainWf.id, versionId: baseMainWf.versionId, lib_sha16: baseLibSha16 },
   base_child: { path: 'live_snapshots/wf_child_rev14_readback.json', id: baseChildWf.id, versionId: baseChildWf.versionId },
-  items: ['OBJ-18A', 'OBJ-18B', 'OBJ-18C', 'OBJ-18D', 'G1', 'G2'],
+  items: ['OBJ-18A', 'OBJ-18B', 'OBJ-18D', 'G1', 'G2'],
   excluded_per_621: ['OBJ-18E'],
+  excluded_on_hold_per_669: ['OBJ-18C'],
   ops_count: coreOps.length,
   base_lib_sha16: ledger.base_lib_sha16,
   new_lib_sha16: ledger.new_lib_sha16,

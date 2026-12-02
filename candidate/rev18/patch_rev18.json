@@ -1,6 +1,6 @@
 {
   "package": "rev18",
-  "description": "Revision 18 (REV18-44109): OBJ-18A, OBJ-18B, OBJ-18C, OBJ-18D, G1, G2 (excludes OBJ-18E per #621)",
+  "description": "Revision 18 (REV18-44109): OBJ-18A, OBJ-18B, OBJ-18D, G1, G2 (excludes OBJ-18C per #669 & OBJ-18E per #621)",
   "expect_base_versionId": "5ad08982-98b2-4da4-a6bd-550d18dff381",
   "expect_lib_sha16": "81025431c60b1568",
   "ops": [
@@ -91,34 +91,6 @@
       "lib_index": 1854,
       "find": "const ground=l=>String(l||'').replace(/\\\\+\"/g,'\"').replace(/--\\s*ANSWER\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*ANSWER\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*DECIDES\\b[\\s\\S]*?(?=--\\s*GROUND\\s*:|$)/i,' ');",
       "replace": "const ground=l=>String(l||'').replace(/\\\\+\"/g,'\"').replace(/--\\s*MEANS\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=\\s*--|$)/gi,' ').replace(/--\\s*MEANS\\s*:[\\s\\S]*?(?=\\s*--|$)/gi,' ').replace(/--\\s*ANSWER\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*ANSWER\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*DECIDES\\b[\\s\\S]*?(?=--\\s*GROUND\\s*:|$)/i,' ');"
-    },
-    {
-      "id": "18C-2407",
-      "target": "lib",
-      "lib_index": 2407,
-      "find": "const res={alt:a,ok:false,why:null,body:null,summary:null,drv:[]};",
-      "replace": "const res={alt:a,run_token:TOK,ok:false,why:null,body:null,summary:null,drv:[]};"
-    },
-    {
-      "id": "18C-3332",
-      "target": "lib",
-      "lib_index": 3332,
-      "find": "const PP=$('Panel Payloads').first().json;",
-      "replace": "const PP=$('Panel Payloads').first().json;const __rt=(PP&&PP.run_token)||(()=>{try{return $('Init Seats').first().json.run_token||null;}catch(e){return null;}})();"
-    },
-    {
-      "id": "18C-3339",
-      "target": "lib",
-      "lib_index": 3339,
-      "find": "return [{json:{cure:{who:'panel',idx:i,seat:s.seat,fam:jd.fam,jidx,model:jd.api_model,items,broken:cureBroken(wt),rounds:cureRounds(jd.body),body:cureBody(jd.fam,jd.body,answer,cureAsk(items,cureBroken(wt))+POSTURE.quote(items,jd.posture))}}}];",
-      "replace": "const __rt0=__rt||(P&&P.run_token)||null;return [{json:{...(__rt0?{run_token:__rt0}:{}),cure:{...(__rt0?{run_token:__rt0}:{}),who:'panel',idx:i,seat:s.seat,fam:jd.fam,jidx,model:jd.api_model,items,broken:cureBroken(wt),rounds:cureRounds(jd.body),body:cureBody(jd.fam,jd.body,answer,cureAsk(items,cureBroken(wt))+POSTURE.quote(items,jd.posture))}}}];"
-    },
-    {
-      "id": "18C-3344",
-      "target": "lib",
-      "lib_index": 3344,
-      "find": "const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;out.push({json:{cure:{who:'alternate',k,idx:a.idx,seat:a.seat,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});",
-      "replace": "const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;const __art=r.run_token||a.run_token||(String((a&&a.body&&a.body.prompt_cache_key)||'').split(':')[0]||null);out.push({json:{...(__art?{run_token:__art}:{}),cure:{...(__art?{run_token:__art}:{}),who:'alternate',k,idx:a.idx,seat:a.seat,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});"
     },
     {
       "id": "G1-2495",

@@ -275,7 +275,7 @@ function check(id, desc, cond, detail = '') {
 }
 
 // ============================================================================
-// 3. OBJ-18C: Cure cache key <run_token>:judge:<seat> (Main + Child + wfCure)
+// 3. OBJ-18C (ON HOLD per #669): ZERO prompt-caching / run_token changes from Rev 17
 // ============================================================================
 {
   const TOK = 'ODV1-44109-81fsx3wp';
@@ -290,7 +290,14 @@ function check(id, desc, cond, detail = '') {
     return out[0].json;
   }
 
-  // Test Main Panel Cure Build 1, Alternate Cure Build, Cure Build, Panel Cure Normalize 1 AND Child R2 Alternate Cure Build
+  const baseLibParts = loadLib(BASE_MAIN).parts;
+  const candLibParts = loadLib(CAND_MAIN).parts;
+  for (const idx of [2407, 3332, 3339, 3344]) {
+    check('18C-HOLD-LIB-' + idx, 'OBJ-18C on hold (#669): LIB[' + idx + '] matches Rev 17 base byte-for-byte',
+      candLibParts.lines[idx] === baseLibParts.lines[idx]);
+  }
+
+  // Verify Main Panel Cure Build 1..3, Alternate Cure Build, Cure Build AND Child R2 Alternate Cure Build remain byte-identical and inject zero run_token
   const sampleBody = { model: 'openai/gpt-6.1-sol', messages: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'DEBATE TRANSCRIPT\n\n[CR1] test' }], prompt_cache_key: TOK + ':judge:sol' };
   const sampleNodesBase = {
     'Init Seats': [{ run_token: TOK, cure_trial_resend: true, single_judge: { judge_model: 'openai/gpt-6.1-sol' } }],
@@ -308,48 +315,40 @@ function check(id, desc, cond, detail = '') {
     return vm.runInContext('(function(){' + src + '})()', ctx);
   }
 
-  for (const [label, wfPath, mapKey, mainLib, inputArr] of [
-    ['Panel Cure Build 1 BEFORE', BASE_MAIN, 'Panel Cure Build 1', null, [{}]],
-    ['Panel Cure Build 1 AFTER', CAND_MAIN, 'Panel Cure Build 1', null, [{}]],
-    ['Alternate Cure Build BEFORE', BASE_MAIN, 'Alternate Cure Build', null, sampleNodesBase['Alternate Payloads']],
-    ['Alternate Cure Build AFTER', CAND_MAIN, 'Alternate Cure Build', null, sampleNodesBase['Alternate Payloads']],
-    ['R2 Alternate Cure Build BEFORE (Child)', BASE_CHILD, 'R2 Alternate Cure Build', BASE_MAIN, sampleNodesBase['R2 Alternate Payloads']],
-    ['R2 Alternate Cure Build AFTER (Child)', CAND_CHILD, 'R2 Alternate Cure Build', CAND_MAIN, sampleNodesBase['R2 Alternate Payloads']]
+  for (const [label, baseWf, candWf, mapKey, candMainLib, inputArr] of [
+    ['Panel Cure Build 1', BASE_MAIN, CAND_MAIN, 'Panel Cure Build 1', null, [{}]],
+    ['Panel Cure Build 2', BASE_MAIN, CAND_MAIN, 'Panel Cure Build 2', null, [{}]],
+    ['Panel Cure Build 3', BASE_MAIN, CAND_MAIN, 'Panel Cure Build 3', null, [{}]],
+    ['Alternate Cure Build', BASE_MAIN, CAND_MAIN, 'Alternate Cure Build', null, sampleNodesBase['Alternate Payloads']],
+    ['Cure Build', BASE_MAIN, CAND_MAIN, 'Cure Build', null, [{}]],
+    ['R2 Alternate Cure Build (Child)', BASE_CHILD, CAND_CHILD, 'R2 Alternate Cure Build', CAND_MAIN, sampleNodesBase['R2 Alternate Payloads']]
   ]) {
-    const src = getRebuiltSource(wfPath, mapKey, mainLib);
-    const out = evalWholeNode(src, { nodes: sampleNodesBase, input: inputArr })[0].json;
-    assert(out.cure && out.cure.body, label + ' returned no cure.body: ' + JSON.stringify(out));
-    const req = runPrepareCureRequest(out, out.cure.body);
-    const gotCk = req.req_body && req.req_body.prompt_cache_key;
-    const wantSeat = out.cure.seat;
-    const expectedAfter = TOK + ':judge:' + wantSeat;
-    if (label.includes('BEFORE')) {
-      check('18C-' + label, label + ' falls back to parent_exec 44109', gotCk === '44109:judge:' + wantSeat, gotCk);
-    } else {
-      check('18C-' + label, label + ' sets exact ' + expectedAfter, gotCk === expectedAfter && out.run_token === TOK && out.cure.run_token === TOK, gotCk);
+    const baseSrc = getRebuiltSource(baseWf, mapKey, baseWf === BASE_CHILD ? BASE_MAIN : null);
+    const candSrc = getRebuiltSource(candWf, mapKey, candMainLib);
+    check('18C-HOLD-SRC-' + label.replace(/[^A-Za-z0-9]/g, '_'), 'OBJ-18C on hold (#669): ' + label + ' matches Rev 17/14 byte-for-byte', candSrc === baseSrc);
+    if (!label.includes('Build 2') && !label.includes('Build 3') && label !== 'Cure Build') {
+      const outB = evalWholeNode(baseSrc, { nodes: sampleNodesBase, input: inputArr })[0].json;
+      const outA = evalWholeNode(candSrc, { nodes: sampleNodesBase, input: inputArr })[0].json;
+      assert(outA.cure && outA.cure.body, label + ' returned no cure.body');
+      const reqA = runPrepareCureRequest(outA, outA.cure.body);
+      const gotCk = reqA.req_body && reqA.req_body.prompt_cache_key;
+      const wantSeat = outA.cure.seat;
+      check('18C-HOLD-RUNTIME-' + label.replace(/[^A-Za-z0-9]/g, '_'),
+        'OBJ-18C on hold (#669): ' + label + ' matches Rev 17 runtime (no run_token propagation; 44109:judge:' + wantSeat + ')',
+        JSON.stringify(outA) === JSON.stringify(outB) && gotCk === '44109:judge:' + wantSeat && outA.run_token === undefined && outA.cure.run_token === undefined,
+        gotCk);
     }
   }
-  check('18C-F1-CUREBUILD-UNTOUCHED', 'F1: Single-judge Cure Build MAP/source untouched from Rev 17 base',
-    getRebuiltSource(BASE_MAIN, 'Cure Build') === getRebuiltSource(CAND_MAIN, 'Cure Build'));
 
-  // Test Alternate Payloads / R2 Alternate Payloads BEFORE vs AFTER emits res.run_token
   for (const [label, wfPath, mapKey, mainLib] of [
-    ['Alternate Payloads BEFORE', BASE_MAIN, 'Alternate Payloads', null],
-    ['Alternate Payloads AFTER', CAND_MAIN, 'Alternate Payloads', null],
-    ['R2 Alternate Payloads AFTER (Child)', CAND_CHILD, 'R2 Alternate Payloads', CAND_MAIN]
+    ['Alternate Payloads', CAND_MAIN, 'Alternate Payloads', null],
+    ['R2 Alternate Payloads (Child)', CAND_CHILD, 'R2 Alternate Payloads', CAND_MAIN]
   ]) {
     const src = getRebuiltSource(wfPath, mapKey, mainLib);
-    const marker = "const out=ALTB.map((a,k)=>{const raw=callOut[k];const res={alt:a,";
-    assert(src.includes(marker), 'Expected res init in ' + label);
-    check('18C-AP-' + label, label + ' has run_token:TOK', label.includes('BEFORE') ? !src.includes('run_token:TOK,') : src.includes('run_token:TOK,'));
+    const marker = 'const out=ALTB.map((a,k)=>{const raw=callOut[k];const res={alt:a,ok:false,';
+    check('18C-HOLD-AP-' + label.replace(/[^A-Za-z0-9]/g, '_'), label + ' keeps Rev 17 res init with zero run_token propagation',
+      src.includes(marker) && !src.includes('run_token:TOK,'));
   }
-
-  // Check Panel Cure Normalize 1 preserves cure.run_token on FUM retry
-  const normSrc = getRebuiltSource(CAND_MAIN, 'Panel Cure Normalize 1');
-  const normMarker = 'const C=$(\'Panel Cure Build';
-  const pcBuildOut = evalWholeNode(getRebuiltSource(CAND_MAIN, 'Panel Cure Build 1'), { nodes: sampleNodesBase, input: [{}] })[0].json;
-  const fumSample = { ...pcBuildOut.cure, body: { ...pcBuildOut.cure.body, messages: [...pcBuildOut.cure.body.messages, { role: 'user', content: 'item' }] } };
-  check('18C-FUM', 'Panel Cure Build cure carries run_token for FUM preserve', fumSample.run_token === TOK);
 }
 
 // ============================================================================
