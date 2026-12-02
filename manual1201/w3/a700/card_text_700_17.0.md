@@ -1,11 +1,11 @@
 ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 17.0 (17. Known open items). This is the last part of the repair.
 
 Asked: approve writing the NEW TEXT below as part 17.0 of the engine manual, in place of the LIVE TEXT below.
-Graded by W1: draft 1 failed on three sentences (Wall 13550); draft 2 makes the three corrections. Code reads on the live Revision 17 engine (5ad08982), its child and the four call sub-workflows by W4 (Walls 13546, 13548), graded by W1 on the items W1 checked (Wall 13547). Record reads by W1 (Wall 13545).
+Graded by W1: draft 1 failed on three sentences (Wall 13550); draft 2 makes the three corrections and passed (Wall 13552). Code reads on the live Revision 17 engine (5ad08982), its child and the four call sub-workflows by W4 (Walls 13546, 13548), graded by W1 on the items W1 checked (Wall 13547). Record reads by W1 (Wall 13545).
 Live part: version 402, 12,667 characters as stored, md5 b4ffb916cad3d0917e9ef74d4645a378 (shown below without its opening line break: 12,666 characters, md5 df189d20c2a76b9ed9f2ee5e5a574017). New text: 49,991 characters as stored, md5 c63c34a91d847b75ce0d76daf8857755 (shown below without its opening line break: 49,990 characters, md5 145234139e9bcceb8204b2a536238381). Both are stored with an opening line break and no closing one.
 
 WHAT CHANGES, IN PLAIN WORDS
-- The full text that the compression removed is back: the text before the compression (version 287) held 39,942 characters in 67 lines; the live part holds 12,667 in 44 lines. The limits that the review of the compression named as lost return with it (among them: the first character of every cure reply is to be watched; no build recommended on the close prompt unless a run shows a contradiction dropped; the 4,000-character cut; the limits of the single judge's re-ask; and "Not proven on a live run" on about 20 packages).
+- The full text that the compression removed is back: the text before the compression (version 287) held 39,942 characters in 67 lines; the live part holds 12,667 in 44 lines. The limits that the review of the compression named as lost return with it (among them: the first character of every cure reply is to be watched; no build recommended on the close prompt unless a run shows a contradiction dropped; the 4,000-character cut; the limits of the single judge's re-ask; and "Not proven on a live run" on 17 packages).
 - Every line of the older text stands as written. 43 lines gain closing sentences that begin "Today" (or say that a point is not checked). Five lines are added: a head line on how to read the part, and four open items.
 - Statements of the older text that are no longer true, each now followed by what stands today:
   1. The dashboard orders judges by a list without sol. Today the list holds sol.
@@ -14,7 +14,7 @@ WHAT CHANGES, IN PLAIN WORDS
   4. The Sight 32 item: one of the two clauses it names (synerchomai "can name married union") is gone from the sight; the grammar clause still stands. The correction still awaits you.
   5. "The engine and the child hold no step that calls DeepSeek." Today each of the four call sub-workflows holds a direct DeepSeek call, and Synthesis uses it. DeepSeek still does not debate or judge.
   6. Several checks "unexercised": two of them (K-G9, K-LB) and the close-round concession check are shown by runs; two cannot be told from the record.
-  7. A judgment that is not valid JSON is read "only by the recompute". Today a second reader does the same for the gate, send-back and enforcer steps.
+  7. A judgment that is not valid JSON "is read for its reasoning by the recompute; the other checks that parse the object have no such fallback". Today a second reader does the same for the gate, send-back and enforcer steps.
   8. "No debate_prompts table exists." A table of that name exists and holds 282 prompt bodies captured in July; it is not a backup of the live prompts.
   9. Alternates: "a debate where chatgpt debates ... is still refused before any call". The engine holds no such refusal today (read by W4, not checked by W1). The second alternate "had not run on live": two runs show it (41822, 44109).
   10. The answer check's call cap of 10: today it is 25.
@@ -22,7 +22,7 @@ WHAT CHANGES, IN PLAIN WORDS
   12. The grok alternate package, points (b), (c) and (d): the refusal message no longer misstates the reason, the reserve list holds grok, and mimo is refused by name.
 - Statements added to the live part after the compression and NOT carried, because the reads show them false or unread: "Gemini 4 Hydrogen capped at 65,536 output tokens" (it runs at 131,072); the words "superseding ASK 458-461" and "ASK 494 A2". The true additions (Opus called at Anthropic directly; the DeepSeek call nodes; the $0 cost rule; who may call the token function; grok in the reserve list) are carried, restated from the reads.
 - Four items you are asked to rule on stay open exactly as written; the new text settles none: a correct quotation under the wrong reference; K-G4 on a timing ground; whether an unexhibited premise breaks its link; the count taken off after a regrade (ASK 357 Part B). For the third, the new text names four later rulings that bear on it (one of them a ruling of the team, marked so) and weighs none. For the fourth it adds that the words of ruling 421 name no regrade.
-- The four added open items, none changed in the engine by this card; all four are already with the coordinator:
+- The four added open items, none changed in the engine by this card; items 13 to 15 are already with the coordinator, and item 16 goes to the coordinator with this card:
   13. The removed-seat lines of ASK 550 cannot be written as the engine is wired.
   14. The row cap of 40 against five limits that sum to 42.
   15. Three rules of section 15 that the live code does not keep.
