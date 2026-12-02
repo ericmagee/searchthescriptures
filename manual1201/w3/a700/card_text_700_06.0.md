@@ -1,8 +1,8 @@
 ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 06.0 (Rounds).
 
 Asked: approve writing the NEW TEXT below as part 06.0 of the engine manual, in place of the LIVE TEXT below.
-Graded by W1 (Wall 13055, PASS WITH C1 TO C4; the four conditions are applied in this text). Engine facts checked against the live engine 1bf4ef91 by W4 (Wall 13050).
-Live part: version 387, 16,449 characters, md5 be1950a629241d13ec6b693af57ced22. New text: 23,827 characters, md5 8a972f908c554a11dc96650c4684ae42.
+Graded by W1 (Wall 13055, PASS WITH C1 TO C4; the four conditions are applied in this text, with one further correction from W4, Wall 13059). Engine facts checked against the live engine 1bf4ef91 by W4 (Wall 13050, 13059).
+Live part: version 387, 16,449 characters, md5 be1950a629241d13ec6b693af57ced22. New text: 23,747 characters, md5 521c37bc5498b9389a2b6026cb0a7282.
 
 WHAT CHANGES, IN PLAIN WORDS
 - The full rule text that the 11-30 rewrite compressed is back: the round 2 rules for the Oracle seat (premise-list round, charging an assumed fact, carrying a charge into the premise list), the barred-move finder's phrases, the grant words and the grants list with their limits, the three close-round book checks, the side's own record in the close request, and the close prompt's contradiction rule.
@@ -10,7 +10,7 @@ WHAT CHANGES, IN PLAIN WORDS
 - Status lines, as of today: the re-call record line (ASK 633) is shown by runs; the round 2 placeholder (ASK 337) is live and unexercised; the close prompt's contradiction text is unproven.
 - The own-record sources are corrected to what the live code reads.
 - Not carried from the old text: character counts and code sizes, run numbers given as history, "Why" paragraphs that tell how a rule came about, a duplicate statement of the close prompt rule, and a pointer to a "grade plan section 34" that no seat can find.
-- The full list of every change, with its reason: part_06.0_notes_draft3.md.
+- The full list of every change, with its reason: part_06.0_notes_draft4.md.
 
 ===== LIVE TEXT (version 387) =====
 
@@ -109,7 +109,7 @@ D1 -> C1 -> D2 -> C2 -> D3 -> C3 -> D4 -> C4; each Build -> Route (by family) ->
   - THE CLOSE REQUEST LISTS THE SIDE'S OWN RECORD (pkgOWR; D4 Build and C4 Build):
     - Each close request carries a block headed "YOUR OWN RECORD", placed just before "CLOSE ROUND --" and computed by code from the transcript. It says the close may keep these or go further and may not deny any of them, or restore what they narrowed, conceded, withdrew or dropped.
     - Listed, word for word with the round: every line of the side's rounds 1 to 3 that begins "LINK n" or "D<n>" / "C<n>" (an optional bracket or parenthesis after it), then a colon and NARROWED TO, CONCEDED, WITHDRAWN or DROPPED, cut at 260 characters; and every grant sentence the grants finder (the harvester of THE GRANTS LIST) takes from those rounds. For this block only, the finder also takes a sentence holding "is" or "are", an optional adverb (readily, freely, fully, plainly, also, therefore, thus, so), then "granted" or "conceded" (pkgOWR rev 3; "was" and "were" are not read). Such a sentence is skipped when its lead begins with nothing, none, no, neither, nor or what; when its lead holds where, if, unless, once, when, whether, until, after, since, because, though or although; when "by the defender", "by the challenger", "by the other side" or "by the opponent" follows the word; or when its lead already holds an "I grant" form (grant, concede, withdraw, drop, admit, retract). When the lead begins with that, this, it, these, those, both, each or which, the sentence before it is carried in front, cut at 200 characters, and the entry is cut at 420 characters in place of 260. THE GRANTS LIST and the close extract checks do not use the wider form.
-    - Sources: the defender's [CR1] to [CR3] from D1 Extract, D2B Extract and D3B Extract; the challenger's [DR1] to [DR3] from C1B Extract, C2B Extract and C3B Extract (`D4 Build`'s own-record block reads `D1 Extract`, `D2B Extract` and `D3B Extract` only; in `C4 Build`, the own-record harvest (`OGR.harvest`) reads `D1 Extract`, `D2B Extract`, `D3B Extract` and `D4B Extract`, `G1F` reads `D1 Extract` and `C3B Extract`, and `RW` reads `C1B Extract`, `C2B Extract` and `C3B Extract`). D4 Build holds its own copy of the grants finder.
+    - Sources: the defender's [CR1] to [CR3] from D1 Extract, D2B Extract and D3B Extract; the challenger's [DR1] to [DR3] from C1B Extract, C2B Extract and C3B Extract (`D4 Build`'s own-record block reads `D1 Extract`, `D2B Extract` and `D3B Extract` only; `C4 Build`'s own-record block reads `C1B Extract`, `C2B Extract` and `C3B Extract` through `RW`, and its `G1F` reads `D1 Extract` and `C3B Extract`). D4 Build holds its own copy of the grants finder.
     - With nothing to list, or on an error, no block is sent and the request is as before.
   - CLOSE PROMPT STATES THE CONTRADICTION RULE (pkgCPR; D4 Build and C4 Build):
     - D4 Build (defender close) and C4 Build (challenger close) append the same fixed text to the close-round instruction, after "narrow it ... do not add links or re-seat the chain." in D4 Build and after "this round answers nothing new." in C4 Build: "Narrowing or conceding carries no conduct penalty: it is weighed on the merits, and a part left out of a narrowed restatement counts as dropped. A close sentence that denies what your earlier rounds granted, or restores a link or a part you narrowed, conceded or dropped, contradicts your own record: your chain is broken by default, the system sends no request to correct it, and a later withdrawal does not undo it."
