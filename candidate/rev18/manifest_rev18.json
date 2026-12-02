@@ -1,0 +1,53 @@
+{
+  "package": "REVISION 18 (REV18-44109)",
+  "base_main": {
+    "path": "live_snapshots/wf_main_rev17_readback.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "versionId": "5ad08982-98b2-4da4-a6bd-550d18dff381",
+    "lib_sha16": "81025431c60b1568"
+  },
+  "base_child": {
+    "path": "live_snapshots/wf_child_rev14_readback.json",
+    "id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "d5608c72-db3c-4487-affa-ec6ee9481b86"
+  },
+  "items": [
+    "OBJ-18A",
+    "OBJ-18B",
+    "OBJ-18C",
+    "OBJ-18D",
+    "G1",
+    "G2"
+  ],
+  "excluded_per_621": [
+    "OBJ-18E"
+  ],
+  "ops_count": 63,
+  "base_lib_sha16": "81025431c60b1568",
+  "new_lib_sha16": "d2973b9b6a8a4a6c",
+  "new_map_sha16_engine": "c06b9707dba2119d",
+  "lib_lines_changed": 46,
+  "map_n_changed": 38,
+  "nodes_changed": [
+    "moMxiV4Irg1uRBZN:Shared Library"
+  ],
+  "child_changed": false,
+  "main_unpack_ok": true,
+  "main_code_nodes": 214,
+  "main_stub_nodes": 108,
+  "child_unpack_ok": true,
+  "child_code_nodes": 63,
+  "child_stub_nodes": 16,
+  "verify_rest_of_json_identical": true,
+  "canon_md5_output": [
+    "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev18\\wf_main_rev18_candidate.json: canon_md5=24f77f4d2d57afdf7a75e9620b06e07c canon_bytes=3382900",
+    "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev18\\wf_child_rev18_candidate.json: canon_md5=c786be4d4626d41766bcd0dab0ecf9ad canon_bytes=81731"
+  ],
+  "files": {
+    "patch": "candidate/rev18/patch_rev18.json",
+    "main": "candidate/rev18/wf_main_rev18_candidate.json",
+    "child": "candidate/rev18/wf_child_rev18_candidate.json",
+    "revert": "candidate/rev18/revert_rev18.json",
+    "diffs": "candidate/rev18/s1_verbatim_diffs.md"
+  }
+}

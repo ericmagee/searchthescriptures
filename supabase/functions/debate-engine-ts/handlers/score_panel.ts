@@ -1,0 +1,109 @@
+import { ContractError } from '../core/contracts.ts';
+
+export interface PanelSeatScoreInput {
+  seat: string;
+  framework_verdict: string;
+  defense_standing: string;
+  challenge_standing: string;
+  conceded_links: number;
+  challenger_conceded_links: number;
+  removed?: boolean;
+}
+
+export interface ScorePanelInput {
+  run_token?: string;
+  judgments: PanelSeatScoreInput[];
+}
+
+export interface SeatConsistencyFlag {
+  seat: string;
+  issue: string;
+}
+
+export interface ScorePanelResult {
+  run_token: string | null;
+  seated_count: number;
+  removed_count: number;
+  verdict_counts: Record<string, number>;
+  panel_verdict: 'HELD' | 'BROKEN' | 'TIE' | 'SPLIT' | 'NO VERDICT';
+  outcome: 'DEFENDER PREVAILS' | 'CHALLENGER PREVAILS' | 'SPLIT' | 'NO VERDICT';
+  defender_conceded_total: number;
+  challenger_conceded_total: number;
+  consistency_flags: SeatConsistencyFlag[];
+}
+
+function normVerdict(raw: string): 'HELD' | 'BROKEN' | 'TIE' | 'OTHER' {
+  const v = String(raw || '').trim().toUpperCase();
+  if (v === 'HELD' || v === 'DEFENDER WINS' || v === 'DEFENDER PREVAILS') return 'HELD';
+  if (v === 'BROKEN' || v === 'CHALLENGER WINS' || v === 'CHALLENGER PREVAILS') return 'BROKEN';
+  if (v === 'TIE' || v === 'UNDERDETERMINED') return 'TIE';
+  return 'OTHER';
+}
+
+export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
+  if (!input || !Array.isArray(input.judgments)) {
+    throw new ContractError(422, 'INVALID_INPUT', 'judgments array is required');
+  }
+
+  const seated = input.judgments.filter(j => j && j.removed !== true);
+  const removedCount = input.judgments.length - seated.length;
+  const counts: Record<string, number> = { HELD: 0, BROKEN: 0, TIE: 0, OTHER: 0 };
+  const flags: SeatConsistencyFlag[] = [];
+  let defConceded = 0;
+  let chalConceded = 0;
+
+  for (const j of seated) {
+    const v = normVerdict(j.framework_verdict);
+    counts[v] = (counts[v] || 0) + 1;
+    const ds = String(j.defense_standing || '').trim().toUpperCase();
+    const cs = String(j.challenge_standing || '').trim().toUpperCase();
+    const dc = Number(j.conceded_links || 0);
+    const cc = Number(j.challenger_conceded_links || 0);
+    defConceded += dc;
+    chalConceded += cc;
+
+    // KB-0030 / operational_doc section 27 consistency checks (live engine standing enums)
+    if (v === 'HELD' && ds === 'COLLAPSED') {
+      flags.push({ seat: j.seat, issue: 'KB-0030: HELD verdict with COLLAPSED defense_standing' });
+    }
+    if (v === 'HELD' && dc >= 2) {
+      flags.push({ seat: j.seat, issue: `KB-0030: HELD verdict with ${dc} defender conceded_links` });
+    }
+    if (v === 'BROKEN' && ds === 'SELF-SUPPORTED' && cs === 'COLLAPSED' && dc === 0) {
+      flags.push({ seat: j.seat, issue: 'KB-0030: BROKEN verdict while defense SELF-SUPPORTED (0 conceded) and challenge COLLAPSED' });
+    }
+  }
+
+  let panel_verdict: ScorePanelResult['panel_verdict'] = 'NO VERDICT';
+  let outcome: ScorePanelResult['outcome'] = 'NO VERDICT';
+
+  // Panel quorum requires at least 2 seated judges (matches live derive_debate_outcome quorum).
+  if (seated.length >= 2) {
+    const maj = Math.floor(seated.length / 2) + 1;
+    if (counts.HELD >= maj) {
+      panel_verdict = 'HELD';
+      outcome = 'DEFENDER PREVAILS';
+    } else if (counts.BROKEN >= maj) {
+      panel_verdict = 'BROKEN';
+      outcome = 'CHALLENGER PREVAILS';
+    } else if (counts.TIE >= maj) {
+      panel_verdict = 'TIE';
+      outcome = 'SPLIT';
+    } else {
+      panel_verdict = 'SPLIT';
+      outcome = 'SPLIT';
+    }
+  }
+
+  return {
+    run_token: input.run_token || null,
+    seated_count: seated.length,
+    removed_count: removedCount,
+    verdict_counts: counts,
+    panel_verdict,
+    outcome,
+    defender_conceded_total: defConceded,
+    challenger_conceded_total: chalConceded,
+    consistency_flags: flags,
+  };
+}

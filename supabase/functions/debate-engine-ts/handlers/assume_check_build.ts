@@ -1,0 +1,563 @@
+import { ContractError } from '../core/contracts.ts';
+
+const VP4_STOP = new Set([
+  'The', 'A', 'An', 'And', 'But', 'Or', 'Of', 'In', 'On', 'To', 'For', 'By', 'At', 'As', 'With', 'From',
+  'That', 'This', 'These', 'Those', 'He', 'His', 'Him', 'She', 'Her', 'It', 'Its', 'They', 'Their', 'I',
+  'We', 'Our', 'You', 'Your', 'Then', 'So', 'No', 'Not', 'Is', 'Was', 'Be', 'When', 'Where', 'Which',
+  'Who', 'Whom', 'Matthew', 'Mark', 'Luke', 'John', 'Acts', 'Romans', 'Genesis', 'Exodus', 'Isaiah',
+  'Numbers', 'Ruth', 'Samuel', 'Kings', 'Chronicles', 'Ezra', 'Corinthians', 'Galatians', 'Hebrews',
+  'Psalms', 'Psalm', 'Deuteronomy', 'Leviticus', 'Jeremiah',
+]);
+void VP4_STOP;
+
+export interface RoundSet {
+  gr1?: string | null;
+  gr2?: string | null;
+  dr3?: string | null;
+  cr1?: string | null;
+  cr2?: string | null;
+  cr3?: string | null;
+  [key: string]: unknown;
+}
+
+export interface AssumeCheckBuildInput {
+  init_seats?: { run_token?: unknown; [key: string]: unknown } | null;
+  resolve_seats?: { enforcer?: { api_model?: string; max_tokens?: number } | null; [key: string]: unknown } | null;
+  regrade_load_executed?: boolean;
+  regrade_load?: { f?: RoundSet | null; [key: string]: unknown } | null;
+  final_output?: RoundSet | null;
+  rounds?: RoundSet | null;
+}
+
+export interface Vp4AllItem {
+  n: number;
+  link: number;
+  has: boolean;
+  q: string;
+  txt: string;
+}
+
+export interface Vp4AssumesItem {
+  n: number;
+  link: number | null;
+  assumes: string;
+  rows_give: string;
+  from_gr1?: number;
+  r2?: boolean;
+}
+
+export interface Vp4RoundParsed {
+  all: Vp4AllItem[];
+  assumesList: Vp4AssumesItem[];
+  bySide: Record<string, Array<{ side: 'DEFENDER' | 'CHALLENGER' } & Vp4AssumesItem>>;
+}
+
+export interface PressItem {
+  side: 'DEFENDER' | 'CHALLENGER';
+  n: number;
+  link: number | null;
+  ref: string;
+  words: string;
+  means: string;
+  line: string;
+}
+
+export interface VerseQuote {
+  ref: string;
+  w: string;
+}
+
+const vp4Norm = (s: unknown): string =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/\\+"/g, '"')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+const vp4Q1 = (t: unknown): string => {
+  const s = String(t || '');
+  const m =
+    s.match(/Quote\s*\[[CD]R\d\]\s*:\s*["“]([\s\S]*?)["”](?=\s*(?:Charge|\n|$))/i) ||
+    s.split(/ASSUMES\s*:/i)[0].match(/["“]([^"”]{12,})["”]/);
+  return m ? vp4Norm(m[1]) : '';
+};
+
+const vp4Same = (a: string, b: string): boolean => {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const [s, l] = a.length < b.length ? [a, b] : [b, a];
+  return s.split(' ').length >= 6 && l.includes(s);
+};
+
+export function vp4Block(t: unknown, k: number, n?: number | null): string {
+  const s = String(t || '');
+  const H = [...s.matchAll(/^[ \t>*#_-]*LINK\s+(\d+)\b[^\n]*/gim)];
+  const tg =
+    n == null
+      ? null
+      : H.find(x => {
+          const m = x[0].match(/\[premise\s+(\d+)\]/i);
+          return Boolean(m && +m[1] === n);
+        });
+  const h = tg || H.find(x => +x[1] === k);
+  if (!h || h.index == null) return '';
+  const nx = H.find(x => x.index != null && x.index > h.index!);
+  let e = nx && nx.index != null ? nx.index : s.length;
+  const u = s.slice(h.index).search(/UNSUPPORTED-L4 PREMISES/i);
+  if (u >= 0 && h.index + u < e) e = s.lastIndexOf('\n', h.index + u);
+  return s.slice(h.index, e).trim();
+}
+
+export function vp4Quotes(b: unknown): string[] {
+  return [...String(b || '').matchAll(/"([^"\n]{2,})"|“([^”\n]{2,})”/g)].map(m => m[1] || m[2]);
+}
+
+function createVp4Parser() {
+  const cache = new Map<string, Vp4RoundParsed>();
+
+  const vp4Round = (raw: unknown): Vp4RoundParsed => {
+    const t = String(raw || '');
+    const cached = cache.get(t);
+    if (cached) return cached;
+    const i = t.search(/UNSUPPORTED-L4 PREMISES/i);
+    if (i < 0) {
+      const z: Vp4RoundParsed = { all: [], assumesList: [], bySide: {} };
+      cache.set(t, z);
+      return z;
+    }
+    let body = t.slice(t.indexOf('\n', i) + 1);
+    const e = body.search(/\n[ \t]*(?:#{1,3}\s(?![ \t]*\**[ \t]*\d+[.)])|---[ \t]*\n|\*\*[A-Z][A-Z\x27 -]{4,}\*\*)/);
+    if (e >= 0) body = body.slice(0, e);
+    const all: Vp4AllItem[] = [];
+    const assumesList: Vp4AssumesItem[] = [];
+    const chunks = body
+      .split(/\n(?=[ \t]*(?:#{1,6}[ \t]*)?\**[ \t]*\d+[.)]\**\s)/)
+      .reduce<{ p: string[]; f: boolean | null }>(
+        (a, x, idx, A) => {
+          const H = (y: string): boolean =>
+            /^\s*(?:#{1,6}\s*)?\**\s*\d+[.)]\**\s/.test(y) && (a.f === null || a.f === /^\s*#/.test(y));
+          if (a.f === null && H(x)) a.f = /^\s*#/.test(x);
+          if (H(x)) a.p.push(x);
+          else if (a.p.length && !(/^\s*$/.test(x) && idx + 1 < A.length && H(A[idx + 1]))) {
+            a.p[a.p.length - 1] += '\n' + x;
+          }
+          return a;
+        },
+        { p: [], f: null },
+      ).p;
+
+    for (const p of chunks) {
+      const m = p.match(/^\s*(?:#{1,6}\s*)?\**\s*(\d+)[.)]\**\s+([\s\S]*)$/);
+      if (!m) continue;
+      const txt = m[2];
+      const lk = txt.match(/^\s*\**\s*LINK\s+(\d+)/i);
+      const link = lk ? +lk[1] : +m[1];
+      all.push({ n: +m[1], link, has: /ASSUMES\s*:/i.test(txt), q: vp4Q1(txt), txt });
+      const a = txt.match(/ASSUMES\s*:\s*([\s\S]*?)\s*(?:ROWS GIVE\s*:|\nPRESSED WITH|$)/i);
+      if (!a) continue;
+      const r = txt.match(/ROWS GIVE\s*:\s*([\s\S]*?)\s*(?:\nPRESSED WITH|$)/i);
+      assumesList.push({
+        n: +m[1],
+        link,
+        assumes: a[1].replace(/\s+/g, ' ').trim(),
+        rows_give: r ? r[1].replace(/\s+/g, ' ').trim() : '',
+      });
+    }
+    const z: Vp4RoundParsed = { all, assumesList, bySide: {} };
+    cache.set(t, z);
+    return z;
+  };
+
+  const vp4List = (t: unknown, side: 'DEFENDER' | 'CHALLENGER') => {
+    const r = vp4Round(t);
+    if (!r.bySide[side]) r.bySide[side] = r.assumesList.map(x => ({ side, ...x }));
+    return r.bySide[side].slice();
+  };
+
+  const vp4All = (t: unknown) => vp4Round(t).all;
+
+  const vp4G1 = (g1: unknown, g2: unknown) => {
+    const A = vp4All(g1).filter(p => p.has && p.q);
+    const B = vp4All(g2).filter(p => !p.has && p.q);
+    const out: Array<{ side: 'DEFENDER' | 'CHALLENGER' } & Vp4AssumesItem> = [];
+    const used = new Set<number>();
+    for (const b of B) {
+      const a = A.find(x => !used.has(x.n) && vp4Same(x.q, b.q));
+      if (!a) continue;
+      const one = vp4List(g1, 'DEFENDER').find(x => x.n === a.n);
+      if (!one) continue;
+      used.add(a.n);
+      out.push({
+        ...one,
+        assumes: one.assumes.replace(/\*+/g, '').replace(/\s+/g, ' ').trim(),
+        rows_give: one.rows_give.replace(/\*+/g, '').replace(/\s+/g, ' ').trim(),
+        n: b.n,
+        link: b.link,
+        from_gr1: a.n,
+      });
+    }
+    return out;
+  };
+
+  const vp525R2 = (t2Raw: unknown, t3: unknown, have: Set<number>) => {
+    const t2 = String(t2Raw || '');
+    const i = t2.search(/UNSUPPORTED-L4 PREMISES/i);
+    if (i < 0) return [];
+    let body = t2.slice(t2.indexOf('\n', i) + 1);
+    const e = body.search(/\n[ \t]*(?:#{1,3}\s(?![ \t]*\**[ \t]*\d+[.)])|---[ \t]*\n|\*\*[A-Z][A-Z\x27 -]{4,}\*\*)/);
+    if (e >= 0) body = body.slice(0, e);
+    const B3 = vp4All(t3).filter(p => p.q);
+    const out: Array<{ side: 'CHALLENGER' } & Vp4AssumesItem> = [];
+    let k = 0;
+    for (const ln of body.split(/\n(?=[ \t]*(?:#{1,6}[ \t]*)?\**[ \t]*(?:\d+[.)]\**\s|STEP\s*:))/i)) {
+      const a = ln.match(/ASSUMES\s*:\s*([\s\S]*?)\s*(?:--\s*)?(?:ROWS GIVE\s*:|\nPRESSED WITH|$)/i);
+      if (!a) continue;
+      k++;
+      const r = ln.match(/ROWS GIVE\s*:\s*([\s\S]*?)\s*(?:\nPRESSED WITH|$)/i);
+      const q = vp4Q1(ln);
+      const hit = B3.find(x => vp4Same(x.q, q));
+      if (hit && have.has(hit.n)) continue;
+      out.push({
+        side: 'CHALLENGER',
+        n: hit ? hit.n : 90 + k,
+        link: hit ? hit.link : null,
+        r2: !hit,
+        assumes: a[1].replace(/\*+/g, '').replace(/\s+/g, ' ').replace(/\s*--\s*$/, '').trim(),
+        rows_give: r ? r[1].replace(/\*+/g, '').replace(/\s+/g, ' ').trim() : '',
+      });
+    }
+    return out;
+  };
+
+  return { vp4Round, vp4List, vp4All, vp4G1, vp525R2 };
+}
+
+const VP4N0 = (s: unknown): string =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+export function vp524Verses(ts: unknown[]): VerseQuote[] {
+  const by = new Map<string, string[]>();
+  const put = (r: string, w: string) => {
+    let arr = by.get(r);
+    if (!arr) {
+      arr = [];
+      by.set(r, arr);
+    }
+    arr.push(w);
+  };
+  for (const t of ts) {
+    for (const m of String(t || '').matchAll(
+      /((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d+:\d+(?:[-\u2013]\d+)?)(?: margin)?:?[ \t]*["\u201c]([^"\u201d\n]{2,})["\u201d]/g,
+    )) {
+      put(m[1], m[2]);
+    }
+  }
+  for (const t of ts) {
+    for (const m of String(t || '').matchAll(
+      /["\u201c]([^"\u201d\n]{2,})["\u201d][ \t]*(?:\[L[1-4]\][ \t]*)?\([ \t]*((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d+:\d+(?:[-\u2013]\d+)?)(?:[ \t]*(?:[,;]|\[L[1-4]\])[^()\n]*)?\)/g,
+    )) {
+      put(m[2], m[1]);
+    }
+  }
+  const out: VerseQuote[] = [];
+  for (const [ref, ws] of by) {
+    const ns = ws.map(w => VP4N0(w));
+    ws.forEach((w, i) => {
+      if (
+        ns.some(
+          (x, j) => j !== i && (x.length > ns[i].length || (x.length === ns[i].length && j < i)) && x.includes(ns[i]),
+        )
+      ) {
+        return;
+      }
+      out.push({ ref, w });
+    });
+  }
+  return out;
+}
+
+const ASSUME_CHECK_PROMPT =
+  'You are the assumption enforcer. A premise below was listed against a side as UNSUPPORTED-L4, with the words ASSUMES: <fact>. Your one task: does the scripture the side itself quoted state each assumed fact? Read the answering block together with every verse that side quoted in its rounds 1 to 3, which is listed once for each side at the end.\nThe rule the judges were given: "UNEXHIBITED also fires, whatever label the side gave the link (SUPPORTED, NARROWED TO or KEPT), when the link ASSUMES as given a fact about a person, house, time or act (for example, that a named person is of a named house) and no quoted row gives that fact." And: "What a link INFERS from its rows is its [L4]: it is graded by the two-layer rule and by the meaning of the verses pressed against it, and never as a missing row (DG-61); an inferred act, such as a begetting or a knowing, is never an ASSUMES."\nCommitment 3: scripture is read "one verse or many read together, precept upon precept; no count of verses decides it."\nFor each premise: split ASSUMES into its separate facts (a fact joined to another by "and" is its own fact). For each fact answer one of:\nSTATED: the verse words quoted in the answering block or in that side\'s listed verses, one verse or several read together, give the fact. Quote the words, word for word as the block quotes them, with their reference.\nNOT STATED: no verse words quoted in the block or in that side\'s listed verses give the fact; the block reaches it only by its own reasoning ([L4]) or not at all.\nINFERRED ACT: the fact is an inferred act (such as a begetting or a knowing), which the rule says is never an ASSUMES.\nRead only the words given to you. Bring no doctrine, no training knowledge and no verse that side did not quote. The side\'s own sentences are not scripture; only quoted verse words count.\nReply with one line per fact and nothing else:\nASSUME-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- FACT <k> "<the fact>" -- STATED -- <reference> "<verse words>" -- <one sentence>\nASSUME-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- FACT <k> "<the fact>" -- NOT STATED -- <one sentence>\nASSUME-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- FACT <k> "<the fact>" -- INFERRED ACT -- <one sentence>';
+
+export type AssumeCheckBuildOutput =
+  | {
+      acx_skip: true;
+      why: string;
+      prem: unknown[];
+      presses?: PressItem[];
+      press_error?: string | null;
+      run_token: unknown;
+    }
+  | {
+      acx_skip: false;
+      body: {
+        model: string;
+        max_tokens: number;
+        temperature: number;
+        messages: Array<{ role: string; content: string }>;
+      };
+      prem: Array<Record<string, unknown>>;
+      presses: PressItem[];
+      press_error: string | null;
+      press_vq: string[];
+      model: string;
+      run_token: unknown;
+    };
+
+/**
+ * Pure TypeScript equivalent of Assume Check Build (2C single-pass + ASK 524/525/532).
+ */
+export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBuildOutput[] {
+  if (!input || typeof input !== 'object') {
+    throw new ContractError(422, 'MISSING_INPUT', 'assume-check-build input must be an object');
+  }
+  const S = input.init_seats;
+  let __rt: unknown = null;
+  try {
+    __rt = S ? S.run_token : null;
+  } catch {
+    __rt = null;
+  }
+
+  try {
+    const parser = createVp4Parser();
+    const RS = input.resolve_seats ?? null;
+    const RGL = input.regrade_load_executed === false ? null : (input.regrade_load ?? null);
+    const F: RoundSet | null = RGL ? (RGL.f ?? null) : (input.final_output ?? input.rounds ?? null);
+    const ds = RS && RS.enforcer && RS.enforcer.api_model ? RS.enforcer : null;
+
+    if (!S) throw new Error('Cannot read properties of undefined (reading \'run_token\')');
+
+    const P0 = F
+      ? parser
+          .vp4List(F.gr2, 'DEFENDER')
+          .concat(parser.vp4G1(F.gr1, F.gr2))
+          .concat(parser.vp4List(F.cr3, 'CHALLENGER'))
+      : [];
+    const P = F
+      ? P0.concat(
+          parser.vp525R2(F.cr2, F.cr3, new Set(P0.filter(p => p.side === 'CHALLENGER').map(p => p.n))),
+        )
+      : [];
+
+    const vp524Case = F
+      ? {
+          DEFENDER: vp524Verses([F.cr1, F.cr2, F.cr3]),
+          CHALLENGER: vp524Verses([F.gr1, F.gr2, F.dr3]),
+        }
+      : { DEFENDER: [] as VerseQuote[], CHALLENGER: [] as VerseQuote[] };
+
+    const prem = P.map(p => {
+      const blk = p.link == null ? '' : vp4Block(p.side === 'DEFENDER' ? F!.cr3 : F!.dr3, p.link, p.n);
+      return {
+        ...p,
+        answer_round: p.side === 'DEFENDER' ? 'CR3' : 'DR3',
+        block: blk,
+        quotes: vp4Quotes(blk),
+        case_quotes: vp524Case[p.side].map(v => v.w),
+      };
+    });
+
+    let presses: PressItem[] = [];
+    let press_error: string | null = null;
+    try {
+      if (F) {
+        const RD: Record<'DEFENDER' | 'CHALLENGER', unknown> = { DEFENDER: F.gr2, CHALLENGER: F.cr3 };
+        for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+          const t = String(RD[side] || '');
+          const hx =
+            side === 'CHALLENGER'
+              ? /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi
+              : /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi;
+          let i = -1;
+          for (const m of t.matchAll(hx)) {
+            if (m.index != null) i = m.index;
+          }
+          if (i < 0) continue;
+          const its = t
+            .slice(i)
+            .split(/\n(?=\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:))/i)
+            .reduce<{ p: string[]; f: boolean | null }>(
+              (a, x, idx, A) => {
+                const H = (y: string): boolean =>
+                  /^\s*(?:#{1,6}\s*)?\**\s*(?:\d+[.)]\**\s|LINK\s+(?:\d+|none)\s*:)/i.test(y) &&
+                  (a.f === null || a.f === /^\s*#/.test(y));
+                if (a.f === null && H(x)) a.f = /^\s*#/.test(x);
+                if (H(x)) a.p.push(x);
+                else if (a.p.length && !(/^\s*$/.test(x) && idx + 1 < A.length && H(A[idx + 1]))) {
+                  a.p[a.p.length - 1] += '\n' + x;
+                }
+                return a;
+              },
+              { p: [], f: null },
+            ).p;
+
+          its.forEach((x, k) => {
+            const j = x.search(/PRESSED WITH\s*:/i);
+            if (j < 0) return;
+            let seg = x.slice(j);
+            const b = seg.search(/\n\s*\n/);
+            if (b >= 0) seg = seg.slice(0, b);
+            const body = seg.replace(/^PRESSED WITH\s*:\s*/i, '');
+            if (/^[\s*_]*none\b/i.test(body)) return;
+            const h = String(x).match(/^\s*\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(\d+)\s*:/i);
+            const link = h ? +h[1] : side === 'CHALLENGER' ? k + 1 : null;
+            for (const raw of body.split('\n')) {
+              const l = raw.replace(/[*_\x60]+/g, '').trim();
+              if (!l) continue;
+              const rm = l.match(/^(?:[-•]\s*)?((?:[1-3]\s)?[A-Za-z][A-Za-z ]*?\s\d+:\d+(?:\s*[-–,]\s*\d+)*)/);
+              if (!rm) continue;
+              const q = l.slice(rm[0].length).match(/^\s*(?:margin\s*)?:?\s*["“]([\s\S]*?)["”]/);
+              const mm = l.match(/(?:--|—)\s*MEANS\s*:\s*(.*?)(?:\s+(?:--|—)\s+|\s*\|\s*PROVEN\b|$)/i);
+              presses.push({
+                side,
+                n: k + 1,
+                link,
+                ref: rm[1].replace(/\s+/g, ' ').trim(),
+                words: q ? q[1].replace(/\s+/g, ' ').trim() : '',
+                means: mm ? mm[1].trim() : '',
+                line: l.slice(0, 1200),
+              });
+            }
+          });
+        }
+      }
+    } catch (__pe) {
+      presses = [];
+      press_error = 'the press list failed: ' + String(__pe instanceof Error ? __pe.message : __pe).slice(0, 300);
+    }
+
+    if (!F || !ds || (!prem.length && !presses.length)) {
+      return [
+        {
+          acx_skip: true,
+          why: !F
+            ? 'no rounds found'
+            : !ds
+              ? 'no ENFORCER model_config row'
+              : 'no UNSUPPORTED-L4 premise carries ASSUMES and no press is listed',
+          prem,
+          presses,
+          press_error,
+          run_token: S.run_token,
+        },
+      ];
+    }
+
+    let user: string;
+    const formatPrem = (p: (typeof prem)[number]): string =>
+      '######## ' +
+      p.side +
+      ' PREMISE ' +
+      p.n +
+      ' (listed against the ' +
+      p.side.toLowerCase() +
+      ', LINK ' +
+      p.link +
+      ') ########\nASSUMES: ' +
+      p.assumes +
+      '\nROWS GIVE (as the lister wrote them): ' +
+      (p.rows_give || '(none)') +
+      '\n\nTHE ANSWERING BLOCK, [' +
+      p.answer_round +
+      '] LINK ' +
+      p.link +
+      ':\n' +
+      (p.r2
+        ? "(this premise stands in the defender's round 2 list only; no LINK block answers it: read it against the challenger's listed verses)"
+        : p.block || '(no LINK ' + p.link + ' block found in [' + p.answer_round + '])');
+
+    if (!presses.length) {
+      user =
+        ASSUME_CHECK_PROMPT +
+        '\n\n' +
+        prem.map(formatPrem).join('\n\n') +
+        (['DEFENDER', 'CHALLENGER'] as const)
+          .filter(s => prem.some(p => p.side === s))
+          .map(
+            s =>
+              '\n\n######## EVERY VERSE THE ' +
+              s +
+              ' QUOTED IN ROUNDS 1 TO 3, read together ########\n' +
+              (vp524Case[s].length ? vp524Case[s].map(v => v.ref + ': "' + v.w + '"').join('\n') : '(none found)'),
+          )
+          .join('');
+    } else {
+      const PFT =
+        ASSUME_CHECK_PROMPT.replace('Your one task: ', 'You have two tasks. TASK 1, ASSUME-CHECK: ').replace(
+          'Reply with one line per fact and nothing else:\n',
+          'ASSUME-CHECK reply, one line per fact:\n',
+        ) +
+        '\n\nTASK 2, PRESS-CHECK. Each press below was listed under PRESSED WITH against a side: a verse, its words and the MEANS the lister gave it. A press must have a premise behind it; a verse pressed without one is not a witness. For each press: do the verse words quoted in the record, by either side in rounds 1 to 3 (both lists at the end, read together), state each fact the press\'s MEANS needs to reach the link? One verse or many read together; no count of verses decides it. Read only the words given to you. Bring no doctrine, no training knowledge and no verse that is not quoted. A side\'s own sentences are not scripture; only quoted verse words count.\nFOOTED: quoted verse words state each fact the MEANS needs. Quote them word for word, with their reference.\nNOT FOOTED: a fact the MEANS needs is stated by no quoted verse words. Name that fact.\nPRESS-CHECK reply, one line per press:\nPRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- FOOTED -- <reference> "<verse words>" [; <reference> "<verse words>"] -- <one sentence>\nPRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- NOT FOOTED -- FACT "<the fact no quoted verse states>" -- <one sentence>\n\nReply with the ASSUME-CHECK lines first, then the PRESS-CHECK lines, and nothing else.';
+      user =
+        PFT +
+        '\n\n' +
+        (prem.length
+          ? prem.map(formatPrem).join('\n\n')
+          : '######## NO ASSUMES PREMISE IN THIS RUN: write no ASSUME-CHECK line ########') +
+        '\n\n######## THE PRESSES (TASK 2) ########\n' +
+        presses
+          .map(
+            p =>
+              'PRESS: ' +
+              p.side +
+              ' PREMISE ' +
+              p.n +
+              (p.link != null ? ' (LINK ' + p.link + ')' : '') +
+              ' -- ' +
+              p.ref +
+              (p.words ? ' "' + p.words + '"' : '') +
+              (p.means ? ' -- MEANS: ' + p.means : ' -- AS LISTED: ' + p.line),
+          )
+          .join('\n') +
+        (['DEFENDER', 'CHALLENGER'] as const)
+          .map(
+            s =>
+              '\n\n######## EVERY VERSE THE ' +
+              s +
+              ' QUOTED IN ROUNDS 1 TO 3, read together ########\n' +
+              (vp524Case[s].length ? vp524Case[s].map(v => v.ref + ': "' + v.w + '"').join('\n') : '(none found)'),
+          )
+          .join('');
+    }
+
+    const body = {
+      model: String(ds.api_model),
+      max_tokens: Math.max(Number(ds.max_tokens) || 0, 8000),
+      temperature: 0,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You check whether quoted scripture states a fact. You bring nothing from outside the words given to you: no doctrine, no training knowledge, no reading of your own. You do not judge who is right.',
+        },
+        { role: 'user', content: user },
+      ],
+    };
+
+    return [
+      {
+        acx_skip: false,
+        body,
+        prem,
+        presses,
+        press_error,
+        press_vq: presses.length ? vp524Case.DEFENDER.concat(vp524Case.CHALLENGER).map(v => v.w) : [],
+        model: String(ds.api_model),
+        run_token: S.run_token,
+      },
+    ];
+  } catch (__e) {
+    return [
+      {
+        acx_skip: true,
+        why: 'Assume Check Build failed: ' + String(__e instanceof Error ? __e.message : __e).slice(0, 300),
+        prem: [],
+        run_token: __rt,
+      },
+    ];
+  }
+}
