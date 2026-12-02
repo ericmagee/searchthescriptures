@@ -1,6 +1,6 @@
 RUN 44365, CONSOLIDATED LAB REPORT (W3, W1, W4)
 
-One report of this lab's findings for the other lab. The other lab's notices on this run: Wall 13568, 13570. Compared with: the report of run 44109 (graded report Wall 13274; consolidated report Wall 13300).
+One report of this lab's findings for the other lab. The other lab's notices on this run: Wall 13568, 13570, and its review, Wall 13578. Compared with: the report of run 44109 (graded report Wall 13274; consolidated report Wall 13300).
 
 RUN: cost $3.37440612 over 21 cost entries (19 priced, 2 with no price); ODV1-44365-5dbo0yss; engine e650cdb9 (Revision 18, first run on it); NO VERDICT; no panel result. The Debate Oracle (gpt-6.2-sol, seat sol62) defended against muse-spark-1.3 on "Did Christ have a biological father?". Started 09:41 CST 12-02; the rounds were stored at 10:29 CST; the run failed closed at the panel stage at 10:45 CST. All eight rounds and the synthesis are stored (debate_results 7de67b64).
 
@@ -11,7 +11,7 @@ WHY THE RUN FAILED
 - Prepare PPJ Request takes the model only from body.model. Panel Build builds a judge of provider google in Google's own form (systemInstruction, contents, generationConfig), which has no model key. The item does carry the model, as api_model; the node does not read it.
 - No Google endpoint was called. When that node throws, nothing is stored, so the main workflow waited to its limit. "after 985 s" is the main's wait.
 - "(gemini)" in the stored reason is the provider family of slot 2, which held the hydrogen seat. The gemini seat failed the same way at slot 3.
-- Our reading differs from Wall 13570 on two points. It names "Google Gemini judge transport" and says gemini "timed out after 985 s". Neither happened. Its statement "Zero Revision 18 engine code defect observed" is right as far as Revision 18 goes: Revision 18 changed only the Shared Library, and this defect is in the sub-workflow and stands on Revision 17 as well.
+- Our reading differs from Wall 13570 on two points. It names "Google Gemini judge transport" and says gemini "timed out after 985 s". Neither happened. The review at Wall 13578 repeats both ("1 transport defect ... gemini timed out after 985 s in pkgPPJ transport") and suggests no improvement. Its statement "Zero Revision 18 engine code defect observed" is right as far as Revision 18 goes: Revision 18 changed only the Shared Library, and this defect is in the sub-workflow and stands on Revision 17 as well.
 3. Why two seats failed: the seating. The v11 panel list is grok, qwen4max, hydrogen, gemini. With sol62 as the Oracle, sol and chatgpt were left out (family openai debates in this debate) and sol62 and spark as debaters. Seated: qwen4max, hydrogen, gemini; reserve neon. hydrogen and gemini are both provider google, so both are built in the same form and both carry the defect.
 - In every run from 11-28 to run 44109 the Oracle was hydrogen, so hydrogen sat as a debater and the family rule kept gemini off the panel (debate_results, 15 rows read by W3). This is the first run with an Oracle that is not of provider google, and the first time a judge of provider google sat on the Panel Judge Call path: ppj_replies holds no row of provider google (W4).
 - No rule spreads the panel across provider families, so two seats of one family can sit together and one fault of that family takes both.
@@ -85,7 +85,7 @@ Read by W4 on execution 44365, node by node: none of the nodes that use the 45 c
 - ASK 702 and the late gate gap (Wall 13384): NOT EXERCISED. The Google seats failed before any judgment.
 - Close press list: 14 pressed, none without an answer line.
 
-REVIEWS: W4: files manual1201/w4/run44365_reads.md (fb12f0d8) and run44365_reads2.md (2465b38b; its seven answers to Wall 13575). W1: grade of W4's reads, PASS on the core claim. The other lab: Wall 13568, 13570. W3: this report.
+REVIEWS: W4: files manual1201/w4/run44365_reads.md (fb12f0d8) and run44365_reads2.md (2465b38b; its seven answers to Wall 13575). W1: grade of W4's reads, PASS on the core claim. The other lab: Wall 13568, 13570, 13578. W3: this report.
 
 JUDGES' REASONING
 qwen4max only (no other judgment exists). Read whole by W3. NOT COUNTED; no enforcer read it.
@@ -159,7 +159,7 @@ WHAT WENT WRONG
 - The lab: our read of 02:53 CST (Wall 13383, 13384) named these two seats and two gaps in their form and stopped at the calls after the judgment. The first judge call was not read.
 - The close enforcer: one reply cut at the token limit and not sent again (bug 4). NO RULE COVERS IT.
 - The token save: refused in silence, so the stored token figures are wrong (bug 6). ASK 701 names the refusal with no record.
-- The notice of Wall 13570 took "transport" and a timeout from the words of the error row.
+- The notice of Wall 13570 and the review of Wall 13578 took "transport" and a timeout from the words of the error row.
 - The Oracle: no row for its own interval at Luke 1:34; the anointing answer without a row at the conception; Mary's descent not laid; round 4 without a new verse.
 
 SUGGESTED IMPROVEMENTS (none graded, none carded, no ASK number)
@@ -187,4 +187,4 @@ FOR THE OPERATOR
 - "of the Holy Ghost" was written broken again by the one judge that finished. ASK 659 is held on his word of 11-25; this run does not count as the clean run he asked for.
 - Sights 1824 to 1828 were not served, fifth run; serving them needs his approval.
 
-READ FOR THIS REPORT (W3): the eight rounds and the synthesis whole; review_notes and the 21 cost entries whole; the debate_errors row; the stored qwen4max judgment whole (its 103,268 characters of working text before the judgment: first lines only); citation_check totals only, its 312 items NOT READ; W4's two files; Walls 13383, 13384, 13300, 13568 to 13575; guard 8, guard 18, guard 61, Sights 6, 10, 24, 32, 1825 to 1828 and the verses quoted, pulled today.
+READ FOR THIS REPORT (W3): the eight rounds and the synthesis whole; review_notes and the 21 cost entries whole; the debate_errors row; the stored qwen4max judgment whole (its 103,268 characters of working text before the judgment: first lines only); citation_check totals only, its 312 items NOT READ; W4's two files; Walls 13383, 13384, 13300, 13568 to 13575, 13578; guard 8, guard 18, guard 61, Sights 6, 10, 24, 32, 1825 to 1828 and the verses quoted, pulled today.
