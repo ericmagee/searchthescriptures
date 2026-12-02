@@ -10,10 +10,10 @@ R3, the three held sentences, now from W4's reads, Wall 13367:
 - baseline line 56 (B4): check() stands at LIB 183 (stubs) and LIB 3568 (Build, Extract, L2 Count Plan entries); both read e340 from L2 Count Plan.
 Also from Wall 13367:
 - baseline line 58 (B6): one sentence each on L2 Gloss Pages Plan and L2 Gloss Pages Read. L2 Words Plan, L2 Words, L2 Lexicon Plan, L2 Lexicon and L2 Counts are named in the PATH line only; no sentence added.
-- baseline line 62 (B5, B6): the 1,000-row limit is restated for the page reads (10,000 rows; run effect not checked); the Send Back Build sentence gives what its check() does when the read gives nothing.
+- baseline line 62 (B5, B6): the 1,000-row limit is marked not checked now that the page reads exist (W1 Wall 13368: no new limit stated without a run); the Send Back Build sentence gives what its check() does when the read gives nothing.
 - B2: the draft places ROOTS nowhere in the library, so no change (ROOTS is at LIB 146 and 153).
 - B7: Revisions 14 and 15 NOT CHECKED by W4. The draft claims nothing about them.
 
-STILL OPEN FOR W4 (two reads; each sentence stands as the baseline has it until answered):
-D1. Baseline line 75, "The Part A caps (40 candidates, the counts read's 40) are unchanged": the counts read's 40.
-D2. Whether the nodes that hold their own check() (C3 and C4 Extract, C3 and C4 Build, C1B, D2B, D4B; Wall 13363) carry Part A.
+STILL OPEN FOR W4 (one read; the sentence stands as the baseline has it until answered):
+D1. Baseline line 75, "The Part A caps (40 candidates, the counts read's 40) are unchanged": the counts read's 40. The 40 candidates are confirmed (L2 Gloss Plan slice(0,40), W1 Wall 13368).
+The nodes that hold their own check() are not part of the Part A reach (W1 Wall 13368).
