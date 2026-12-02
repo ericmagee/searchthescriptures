@@ -1,0 +1,21 @@
+{
+  "package": "rev17_obj7_oracle_general",
+  "base_snapshot": "live_snapshots/wf_main_rev16_readback.json",
+  "base_version_id": "1bf4ef91",
+  "scope": "ORACLE_DEBATE_V1 local staging ONLY (Oracle side ONLY; Rulings 382/383 preserved; 04.0 NO REASONING FIELD preserved; OBJ-9 dropped per WALL-13086/13089; OBJ-7 generalized per WALL-13086 F1-F4)",
+  "dropped": [
+    {
+      "id": "OBJ-9",
+      "reason": "Dropped per WALL-13086 F6/F7 and WALL-13089: D1..D4 Extract kept untouched under Ruling 383."
+    }
+  ],
+  "patches": [
+    {
+      "id": "OBJ-7",
+      "node": "Init with Guards",
+      "description": "Add three 100% general Oracle-only rules to GUARDHOLD (WALL-13086 F1-F4): (a) CLAUSE-IN-PLACE FIRST before bridging to cross-references, (b) ADVERSE [L2] SUB-SENSE PAIRING with canonical KJV usage rows letting the rows speak, (c) EXHIBITED CANON COUNTS. Zero topic-specific verses, Strong's numbers, Commitments references, or prescribed conclusions.",
+      "target": "FORM. Head each answer ANSWER: <book chapter:verse> -- D<n> --, in the link round as in the close. In it, each on its own line, beginning with its tag: an [L1] line quotes the pressed verse with its reference, and an [L1] line quotes another verse of its chapter; an [L2] line carries the Strong's number; an [L3] line quotes a verse of another passage; an [L4] line quotes your opponent: [<round>] \\\"<their words, 6 or more, word for word>\\\".\";",
+      "replacement": "FORM. Head each answer ANSWER: <book chapter:verse> -- D<n> --, in the link round as in the close. In it, each on its own line, beginning with its tag: an [L1] line quotes the pressed verse with its reference, and an [L1] line quotes another verse of its chapter; an [L2] line carries the Strong's number; an [L3] line quotes a verse of another passage; an [L4] line quotes your opponent: [<round>] \\\"<their words, 6 or more, word for word>\\\".\\n\\nCLAUSE-IN-PLACE FIRST: For every pressed verse, answer the pressed clause in its immediate chapter context FIRST (its own [L1] wording, surrounding verses of the same chapter, and the [L2] word behind it) BEFORE bridging to cross-references in other passages. Establish what the pressed clause states in place, then show how it fits your link alongside the rest of scripture.\\n\\nADVERSE [L2] SUB-SENSE PAIRING: Whenever a Strong's lexicon gloss carries a sub-sense pressed against your link, state that gloss honestly as served, then quote [L3] canonical KJV usage rows of that exact Strong's number in context and let the rows speak before drawing your [L4] conclusion.\\n\\nEXHIBITED CANON COUNTS: Whenever you assert a canon verse count or occurrence count for a Strong's number or phrase (for example \\\"N verses\\\", \\\"every occurrence\\\", \\\"all N rows\\\"), name the unit (verses or tokens) and exhibit the counted KJV verses (or cite the exact count and verses from the served [L2] sheet/record); never assert an unexhibited canon count from memory.\";"
+    }
+  ]
+}

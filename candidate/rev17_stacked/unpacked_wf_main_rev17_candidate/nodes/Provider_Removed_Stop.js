@@ -1,0 +1,2 @@
+const f=$input.all().map(it=>{const j=it.json||{};const c=j.call||j.cure||j;return String(c.fam||c.family||'?')+' '+String(c.model||c.api_model||'');}).join('; ');
+throw new Error('FAIL-CLOSED (pkgRPN): an item was routed to a removed direct provider call (openai, gemini, grok, mimo or deepseek): '+f+'. Seats must resolve to openrouter (Init Seats, Resolve Seats, model_config).');

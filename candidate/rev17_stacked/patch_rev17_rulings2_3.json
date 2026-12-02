@@ -1,0 +1,154 @@
+{
+  "package": "rev17_rulings2_3",
+  "base_snapshot": "live_snapshots/wf_main_rev16_readback.json",
+  "description": "Operator Ruling 2 (BUG-43866-5: send back RESULT mismatch to fix, never silently overwrite, including Gate/Late-Gate shifts and !resTo) and Operator Ruling 3 (POLICY-43390-1(b): E-KSC catches KEYSTONE STANDS + Premise UNEXHIBITED/CONCEDED/WITHDRAWN via [DR2] premiseMap pre-send-back and post-send-back).",
+  "ops": [
+    {
+      "id": "RULING2_SBAPPLY_NONEMPTY_ON_RESULT_MISMATCH",
+      "target": "lib",
+      "lib_index": 1478,
+      "find": " if(!map.size&&!items.length&&!resTo)return null;",
+      "replace": " const __sbEmpty0=!map.size&&!items.length&&!resTo;if(__sbEmpty0&&!/RESULT\\s*:/i.test(text))return null;"
+    },
+    {
+      "id": "RULING2_SBAPPLY_DETECT_ALL_RESULT_DIFFERS",
+      "target": "lib",
+      "lib_index": 1493,
+      "find": " let __rsOK=false,__rsShift=false;  if(resTo&&res){const rw=(ri5Res2024(resTo.to,null)||U(resTo.to).match(/^RESULT\\s*:\\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)/)||[])[1]||null; /* pkgRI5B */if(rw!==res){const __isG=(resTo.rule==='E-GATE'||/^G\\d+$/i.test(String(resTo.sid||'')))&&rw&&ch.some(z=>z.sid!==resTo.sid&&(z.rule==='E-GATE'||/^G\\d+$/i.test(String(z.sid||''))));const __ng=(its||[]).filter(z=>z&&z.rule!=='E-GATE'&&!/^G\\d+$/i.test(String(z.sid||'')));const __preG=(__isG&&__ng.length)?sbApply2024(seat,raw,F,__ng,RD):null;const __preW=__isG?((__preG&&__preG.result)||rd386({verdict:word,cst:F.challenge_standing,dst:F.defense_standing,cd:cnt.DEFENDER,cc:cnt.CHALLENGER,col:ap399(rcLines(text).col.concat(P.ls||[]),__R399).concat(Array.from({length:__cecX.CHALLENGER||0},()=>({link:'CLOSE-CONTRADICTION (no collision line names it)',grade:'CHALLENGER LINK BROKEN'}))),retracted:__R399,key:P.key?P.key.raw:null}).word):null;if(__preW&&__preW!==res&&rw===__preW){__rsShift=true;}else items.push({sid:resTo.sid,kind:'RESULT DIFFERS',why:'the judge wrote '+(rw?'RESULT: '+rw:'a RESULT line the engine cannot read')+'; the result derived from its corrected lines is '+res,to:resTo.to});}else __rsOK=true;}",
+      "replace": " let __rsOK=false;if(res){if(resTo){const rw=(ri5Res2024(resTo.to,null)||U(resTo.to).match(/^RESULT\\s*:\\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)/)||[])[1]||null; /* pkgRI5B */if(rw!==res){items.push({sid:resTo.sid,kind:'RESULT DIFFERS',why:'the judge wrote '+(rw?'RESULT: '+rw:'a RESULT line the engine cannot read')+'; the result derived from its corrected lines is '+res+(__d386.why?' ('+__d386.why+')':(__d386.tie?' (TIE KB-0030)':'')),to:resTo.to,lines:[resTo.to]});}else __rsOK=true;}else if(P.result){const __rw0=(ri5Res2024(P.result.raw,null)||U(P.result.raw).match(/^RESULT\\s*:\\s*(DEFENDER WINS|CHALLENGER WINS|UNDERDETERMINED)/)||[])[1]||res0||null;if(__rw0!==res){items.push({sid:'RESULT',kind:'RESULT DIFFERS',why:'the judge wrote '+(__rw0?'RESULT: '+__rw0:'a RESULT line the engine cannot read')+'; the result derived from its corrected lines is '+res+(__d386.why?' ('+__d386.why+')':(__d386.tie?' (TIE KB-0030)':'')),to:P.result.raw,lines:[P.result.raw]});}}}if(__sbEmpty0&&!items.length)return null;if(__sbEmpty0){map.clear();__dropIdx.clear();}"
+    },
+    {
+      "id": "RULING2_SBAPPLY_SIDS",
+      "target": "lib",
+      "lib_index": 1494,
+      "find": " const sids=[...new Set([...map.values()].flatMap(z=>[z.sid].concat(z.forced||[])).concat((__rsOK||__rsShift)?[resTo.sid]:[]))];const why='derived after the send-back from the judge\\'s own changed lines ('+(sids.length?sids.join(', '):'none applied')+(trig.length?'; '+trig.join('; '):'')+')';",
+      "replace": " const sids=[...new Set([...map.values()].flatMap(z=>[z.sid].concat(z.forced||[])).concat(__rsOK?[resTo.sid]:[]))];const why='derived after the send-back from the judge\\'s own changed lines ('+(sids.length?sids.join(', '):'none applied')+(trig.length?'; '+trig.join('; '):'')+')';"
+    },
+    {
+      "id": "RULING2_SBAPPLY_NO_SILENT_OVERWRITE",
+      "target": "lib",
+      "lib_index": 1496,
+      "find": " if(P.result&&res&&(res!==res0||__rsOK||__rsShift))rp.push([P.result.raw,__rsOK?resTo.to:'RESULT: '+res+' -- '+why+': '+tag+'.'+(()=>{const dec0=col.filter(z=>/LINK BROKEN$/.test(String(z.grade||'')));const dec=dec0.length?dec0:col.filter(z=>z.grade);const lab=[...new Set(dec.map(z=>String(z.link).replace(/\\s+vs\\.?\\s+/i,' vs ')))];const l1=dec.map(z=>(z=>{const m=String(z||'').match(/\\[L1\\][^|\\n]{0,80}?[\"\\u201c][^\"\\u201d]{6,300}[\"\\u201d]/);return m?m[0]:'';})(z.raw)).find(Boolean)||'';return lab.length?' GROUND: '+lab.join(', ')+(l1?' | '+l1:'')+' (the labels and [L1] of the lines it is derived from; pkgLAY)':'';})()]);",
+      "replace": " if(P.result&&res&&__rsOK)rp.push([P.result.raw,resTo.to]);"
+    },
+    {
+      "id": "RULING2_SBAPPLY_EXPOSE_DR2",
+      "target": "lib",
+      "lib_index": 1501,
+      "find": ",replace:[...map.values()]",
+      "replace": ",dr2:(RD&&RD.DR2)||'',replace:[...map.values()]"
+    },
+    {
+      "id": "RULING2_ALTMERGE_AGHIT_PANEL",
+      "target": "lib",
+      "lib_index": 1641,
+      "find": "const __gHit=__gRows.find(r=>r&&r.seat===a.seat&&String(r.item||'').includes('(E-APPLY '+z.sid+')'));",
+      "replace": "const __gHit=__gRows.find(r=>r&&r.seat===a.seat&&!/^NEW\\s/.test(String(r.item||''))&&String(r.item||'').includes('(E-APPLY '+z.sid+')'))||__gRows.find(r=>r&&r.seat===a.seat&&String(r.item||'').includes('(E-APPLY '+z.sid+')'));"
+    },
+    {
+      "id": "RULING2_GATEITEMS_CANON_RESULT_KEY",
+      "target": "lib",
+      "lib_index": 1748,
+      "find": "key:kind+'|'+x.sid",
+      "replace": "key:kind==='RESULT DIFFERS'?kind:(kind+'|'+x.sid)"
+    },
+    {
+      "id": "RULING2_GATECURE_NK_INCLUDE_RESULT_DIFFERS",
+      "target": "lib",
+      "lib_index": 1824,
+      "find": " {const keysG=new Set(G.map(x=>x.key));const NK=(R2.items||[]).filter(z=>!keysG.has(z.key)&&(z.src==='K re-read'||z.src==='E-GATE B'||z.src==='E-GATE M')&&z.live); /* pkgVP1: a gate change that opens a new MISSES against an open link does not cure */",
+      "replace": " {const keysG=new Set(G.map(x=>x.key));const NK=(R2.items||[]).filter(z=>!keysG.has(z.key)&&(z.src==='K re-read'||z.src==='E-GATE B'||z.src==='E-GATE M'||z.kind==='RESULT DIFFERS')&&z.live); /* pkgVP1 + Ruling 2: new RESULT DIFFERS raised by a gate change goes to Late Gate */"
+    },
+    {
+      "id": "RULING2_GATECURE_KBY_RESULT_SHIFT",
+      "target": "lib",
+      "lib_index": 1825,
+      "find": "  if(NK.length)for(const x of G){const a=A[x.gid];if(!(a&&a.ans==='CHANGE'&&applied.has(x.gid)))continue;const grp=grpOf(x.gid);const R3=gateItems2024(seat,raw,F,its2.filter(z=>!(z&&z.rule==='E-GATE'&&grp.includes(z.sid))),ctx);  const k3=new Set((R3.items||[]).map(z=>z.key));const hit=NK.filter(z=>!k3.has(z.key)&&(z.src!=='E-GATE B'||gbcFlip(z.key,R2.T1,R3.T1))&&!(z.kind==='RULE K-G1'&&x.src==='E-GATE M'&&x.kind==='CONTRADICTION') /* pkgGK1: record-only */);if(hit.length)kby.set(x.gid,hit);  }}",
+      "replace": "  if(NK.length)for(const x of G){const a=A[x.gid];if(!(a&&a.ans==='CHANGE'&&applied.has(x.gid)))continue;const grp=grpOf(x.gid);const R3=gateItems2024(seat,raw,F,its2.filter(z=>!(z&&z.rule==='E-GATE'&&(grp.includes(z.sid)||z.sid===x.gid+'F'))),ctx);const k3=new Set((R3.items||[]).map(z=>z.key));const hit=NK.filter(z=>!k3.has(z.key)&&(z.src!=='E-GATE B'||gbcFlip(z.key,R2.T1,R3.T1))&&!(z.kind==='RULE K-G1'&&x.src==='E-GATE M'&&x.kind==='CONTRADICTION') /* pkgGK1: record-only */);if(hit.length)kby.set(x.gid,hit);}  {const __rdN=NK.find(z=>z.kind==='RESULT DIFFERS');if(__rdN&&![...kby.values()].some(L=>L.some(y=>y.key===__rdN.key))){for(const x of G){if(x.kind==='RESULT DIFFERS')continue;const a=A[x.gid];if(!(a&&a.ans==='CHANGE'&&applied.has(x.gid)))continue;const grp=grpOf(x.gid);const Rs=gateItems2024(seat,raw,F,(its||[]).filter(z=>!(z&&wd2299.has(z.sid))).concat(add.filter(z=>grp.includes(z.sid)||z.sid===x.gid+'F')),ctx);if((Rs.items||[]).some(y=>y.key===__rdN.key)){kby.set(x.gid,(kby.get(x.gid)||[]).concat([__rdN]));break;}}}}  {const __rdG=G.find(x=>x.kind==='RESULT DIFFERS');const __rdNow=(R2.items||[]).find(z=>z.kind==='RESULT DIFFERS');if(__rdG&&__rdNow&&A[__rdG.gid]&&A[__rdG.gid].ans==='CHANGE'){for(const x of G){if(x.gid===__rdG.gid)continue;const a=A[x.gid];if(!(a&&a.ans==='CHANGE'&&applied.has(x.gid)))continue;const grp=grpOf(x.gid);const R3=gateItems2024(seat,raw,F,its2.filter(z=>!(z&&z.rule==='E-GATE'&&(grp.includes(z.sid)||z.sid===x.gid+'F'))),ctx);const k3=new Set((R3.items||[]).map(z=>z.key));if(!k3.has('RESULT DIFFERS')){const cur=kby.get(x.gid)||[];if(!cur.some(y=>y.key===__rdNow.key))kby.set(x.gid,cur.concat([__rdNow]));}}}}}"
+    },
+    {
+      "id": "RULING2_GATECURE_RES_REASON_AND_SHIFT",
+      "target": "lib",
+      "lib_index": 1837,
+      "find": "   cured=!now.has(x.key)&&(applied.has(x.gid)||st);why=cured?(applied.has(x.gid)?'the gate change was applied and the item is no longer raised':'the gate change is already in the corrected text (another change wrote the same line), and the item is no longer raised (W3 2319)'):(!applied.has(x.gid)?(st?'the gate change is already in the corrected text, but the item is still raised':((((R2.R1&&R2.R1.items)||[]).find(z=>z&&z.sid===x.gid&&z.d38r)||{why:'the gate change was not applied'}).why)):'the corrected text still raises it');{const __k1=x.kind==='RULE K-G1'&&a.ans==='CHANGE';",
+      "replace": "   const __rdShiftOut=x.kind==='RESULT DIFFERS'&&a&&a.ans==='CHANGE'&&[...kby.entries()].some(([gid,L])=>gid!==x.gid&&L.some(y=>y.key==='RESULT DIFFERS'));cured=__rdShiftOut||(!now.has(x.key)&&(applied.has(x.gid)||st));why=__rdShiftOut?'the gate change answered the earlier RESULT item, and the later shift is sent to the late gate on the change that shifted it':cured?(applied.has(x.gid)?'the gate change was applied and the item is no longer raised':'the gate change is already in the corrected text (another change wrote the same line), and the item is no longer raised (W3 2319)'):(!applied.has(x.gid)?(st?'the gate change is already in the corrected text, but the item is still raised':((((R2.R1&&R2.R1.items)||[]).find(z=>z&&z.sid===x.gid&&(z.d38r||z.kind==='RESULT DIFFERS'))||{why:'the gate change was not applied'}).why)):'the corrected text still raises it');{const __k1=x.kind==='RULE K-G1'&&a.ans==='CHANGE';"
+    },
+    {
+      "id": "RULING2_ALTMERGE_AGHIT_ALT",
+      "target": "lib",
+      "lib_index": 2471,
+      "find": "const __agHit=__agRows.find(r=>r&&r.seat===s.seat&&String(r.item||'').includes('(E-APPLY '+z.sid+')'));",
+      "replace": "const __agHit=__agRows.find(r=>r&&r.seat===s.seat&&!/^NEW\\s/.test(String(r.item||''))&&String(r.item||'').includes('(E-APPLY '+z.sid+')'))||__agRows.find(r=>r&&r.seat===s.seat&&String(r.item||'').includes('(E-APPLY '+z.sid+')'));"
+    },
+    {
+      "id": "RULING3_KSC_COUNTS_PREMISE_MAP",
+      "target": "lib",
+      "lib_index": 2041,
+      "find": " const counts=(e,n,pm,body)=>{for(const x of e||[]){if(x.kind!=='LINK'||x.num!==n)continue;if(!ownLink(body,n))continue;return {...x,link:n,via:'LINK '+x.num};}return null;};",
+      "replace": " const counts=(e,n,pm,body)=>{for(const x of e||[]){if(x.kind==='LINK'){if(x.num!==n||!ownLink(body,n))continue;return {...x,link:n,via:'LINK '+x.num};}if(x.kind==='PREMISE'){const lk=x.own!=null?x.own:(pm&&Object.prototype.hasOwnProperty.call(pm,x.num)?pm[x.num]:null);if(lk===n)return {...x,link:n,via:'Premise '+x.num+' (LINK '+n+')'};}}return null;};"
+    },
+    {
+      "id": "RULING3_KSC_CURE_VIA",
+      "target": "lib",
+      "lib_index": 2514,
+      "find": "return h?R(false,'the CONCEDED LINKS line still counts '+h.via+' '+h.tag):R(true,'CHANGE TO a CONCEDED LINKS line that no longer counts LINK '+p.n);",
+      "replace": "return h?R(false,'the CONCEDED LINKS line still counts '+h.via+' '+h.tag):R(true,'CHANGE TO a CONCEDED LINKS line that no longer counts '+(p.via||'LINK '+p.n));"
+    },
+    {
+      "id": "RULING3_KSC_NOTE_VIA",
+      "target": "lib",
+      "lib_index": 2845,
+      "find": "no longer counting LINK '+it.n+', with your reason.",
+      "replace": "no longer counting '+(it.via||'LINK '+it.n)+', with your reason."
+    },
+    {
+      "id": "RULING3_SENDBACKBUILD_JSON_UNWRAP",
+      "target": "lib",
+      "lib_index": 2906,
+      "find": "  const __t=__tx(__p.verdict_raw).split('\\n').filter(l=>!/^\\s*\\[(?:AUDIT|EXTRACTOR)\\b/.test(l)).join('\\n');",
+      "replace": "  const __t=((r=>{try{const o=JSON.parse(String(r||'').trim());if(o&&typeof o==='object')for(const k of ['reasoning','reason','answer'])if(typeof o[k]==='string')return o[k];}catch(e){}return __tx(r).replace(/\\\\+\"/g,'\"');})(__p.verdict_raw)).split('\\n').filter(l=>!/^\\s*\\[(?:AUDIT|EXTRACTOR)\\b/.test(l)).join('\\n');"
+    },
+    {
+      "id": "RULING3_SENDBACKBUILD_PROMPT_TEXT",
+      "target": "lib",
+      "lib_index": 2907,
+      "find": "  const __j=PB&&Array.isArray(PB.judges)?PB.judges.find(q=>q.seat===__p.judge_seat):null;const __pt=__j&&__j.body&&Array.isArray(__j.body.messages)?__j.body.messages.map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):'')).join('\\n'):'';",
+      "replace": "  const __j=PB&&Array.isArray(PB.judges)?PB.judges.find(q=>q.seat===__p.judge_seat):null;const __pt=__j&&__j.body?gatePromptText2024(__j.body):'';"
+    },
+    {
+      "id": "RULING3_GATEBUILD_PASS_CTX",
+      "target": "lib",
+      "lib_index": 2389,
+      "find": "let G;try{G=gbEmit2024(gateItems2024(seat,p.verdict_raw,F,its,ctx),seat,p.verdict_raw,F,its);}catch(e){report.push({seat,error:String(e&&e.message||e).slice(0,300)});return;}",
+      "replace": "let G;try{G=gbEmit2024(gateItems2024(seat,p.verdict_raw,F,its,ctx),seat,p.verdict_raw,F,its,ctx);}catch(e){report.push({seat,error:String(e&&e.message||e).slice(0,300)});return;}"
+    },
+    {
+      "id": "RULING3_LATEGATEBUILD_PASS_DR2",
+      "target": "lib",
+      "lib_index": 3482,
+      "find": "const __sentK=new Set(__sck1.map(x=>x.key));return w?SCK624.items(R1.text,w).filter(x=>x.send&&!__sentK.has(x.key)):[];",
+      "replace": "const __sentK=new Set(__sck1.map(x=>x.key));const __noKsc=/\\[AUDIT v48: KEYSTONE CONSISTENCY UNCURED\\b/.test(String(p.verdict_raw||''))||(its||[]).some(z=>z&&z.rule==='E-KSC'&&z.ans!=='CHANGE');return w?SCK624.items(R1.text,w,R1.dr2||(ctx&&ctx.R&&ctx.R.DR2)||'').filter(x=>x.send&&!__sentK.has(x.key)&&!(__noKsc&&/^SCK KSC\\b/.test(String(x.key||'')))):[];"
+    },
+    {
+      "id": "RULING3_SCK624_POST_SENDBACK_KSC",
+      "target": "lib",
+      "lib_index": 3858,
+      "find": "const KEEP=' A KEEP does not cure this item.'; function items(t,word){const all=[...whl(t,word),...rtl(t),...gca(t)];return all.map(x=>({...x,text:x.text+(x.send?KEEP:'')}));} function open(t,word,key){return items(t,word).some(x=>x.key===key);} return {items,open,whl,rtl,gca};})();",
+      "replace": "function ksc(t,dr2){try{const L=lines(t);let ks=null;for(const l of L){const m=l.replace(/^(?:[-\\u2022>]\\s*|\\d+[.)]\\s+)/,'').match(/^KEYSTONE\\s*:\\s*D(\\d+)\\s*(?:--|\\u2014|\\u2013|-|:)\\s*(STANDS|BROKEN|WITHDRAWN)\\b/i);if(m)ks={n:+m[1],s:m[2].toUpperCase(),l};}if(!ks||ks.s!=='STANDS')return [];const LBL=/^\\s*(?:[-\\u2022>]\\s*|\\d+[.)]\\s+)?\\**(?:(?:DEFENSE|CHALLENGE)\\s+STANDING|CHALLENGER\\s+CONCEDED\\s+LINKS|CONCEDED\\s+LINKS|KEYSTONE|RESULT|CLAUSE|COLLISION\\s+POINTS|FORCED|RETRACTED|ANSWER\\s+CHECK|OUT-OF-ROUND|RULING\\b|D\\d+\\s+vs|C\\d+\\s+vs|#)/i;let at=-1,cnt=null;L.forEach((l,i)=>{const m=l.replace(/^(?:[-\\u2022>]\\s*)/,'').match(/^(?:DEFENDER\\s+)?CONCEDED LINKS\\s*:\\s*(\\d+)?/i);if(m){at=i;cnt=m[1]!=null?+m[1]:null;}});if(at<0||cnt===0)return [];const blk=[];for(let i=at;i<L.length&&i<at+14;i++){if(i>at&&LBL.test(L[i]))break;blk.push(L[i]);}const body=blk.join(' ').replace(/\"[^\"]*\"|\\u201c[^\\u201d]*\\u201d/g,' ');const n=ks.n;let via=null,tag='UNEXHIBITED';for(const m of body.matchAll(new RegExp('\\\\b(?:(?:LINK|Link|link)\\\\s*|D)'+n+'\\\\b(?=\\\\s*(?::|--|\\\\u2014|\\\\u2013|-|\\\\(|,)?\\\\s*(?:(?:is|was|stays|remains)\\\\s+)?(UNEXHIBITED|CONCEDED|WITHDRAWN)\\\\b)','g'))){const pre=body.slice(Math.max(0,m.index-48),m.index);if(/\\b(?:against|under|beneath|of|on|in|within|for)\\s*\\(?\\s*\\[?\\s*$/i.test(pre)||/\\b(?:premises?|items?)\\s+\\d+(?:\\s*(?:,|and|&)\\\\s*\\d+)*\\s*(?:[,(:\\[]|--|\\u2014|\\u2013)?\\s*$/i.test(pre))continue;via='LINK '+n;tag=m[1].toUpperCase();break;}if(!via){let pm=null;{const s=String(dr2||'');let ix=-1;for(const m of s.matchAll(/UNSUPPORTED-?\\s*\\[?L4\\]?\\s*PREMISES/gi))ix=m.index;if(ix>=0){const its=s.slice(ix).split(/\\n(?=\\s*(?:#{1,6}\\s*)?\\**\\s*(?:\\d+[.)]\\**\\s|LINK\\s+(?:\\d+|none)\\s*:))/i).reduce((a,x,k,A)=>{const H=y=>/^\\s*(?:#{1,6}\\s*)?\\**\\s*(?:\\d+[.)]\\**\\s|LINK\\s+(?:\\d+|none)\\s*:)/i.test(y)&&(a.f===null||a.f===/^\\s*#/.test(y));if(a.f===null&&H(x))a.f=/^\\s*#/.test(x);if(H(x))a.p.push(x);else if(a.p.length&&!(/^\\s*$/.test(x)&&k+1<A.length&&H(A[k+1])))a.p[a.p.length-1]+='\\n'+x;return a;},{p:[],f:null}).p;pm={};its.forEach((x,k)=>{const m=x.match(/^\\s*\\**\\s*(?:(\\d+)[.)]\\s*\\**\\s*)?LINK\\s+(\\d+|none)\\s*\\**\\s*:/i);if(!m||/none/i.test(m[2]))return;const p=m[1]?+m[1]:k+1;if(!(p in pm))pm[p]=+m[2];});}}const pg=typeof psGrades==='function'?psGrades(blk.join('\\n'),true):null;if(pg&&pg.g){for(const [ps,gr] of Object.entries(pg.g)){if(gr!=='COUNTED')continue;const p=+ps;const ow=body.match(new RegExp('\\\\bPremises?\\\\s+'+p+'\\\\s*\\\\(\\\\s*(?:\\\\[?DR2\\\\]?\\\\s*)?LINK\\\\s+(\\\\d+|none)\\\\b','i'));const lk=ow?(/none/i.test(ow[1])?null:+ow[1]):(pm&&Object.prototype.hasOwnProperty.call(pm,p)?pm[p]:null);if(lk===n){const tm=body.match(new RegExp('\\\\bPremises?\\\\s+'+p+'\\\\b[^.;]*\\\\b(UNEXHIBITED|CONCEDED|WITHDRAWN)\\\\b','i'));via='Premise '+p+' (LINK '+n+')';tag=tm?tm[1].toUpperCase():'UNEXHIBITED';break;}}}}if(!via)return [];const clL=blk[0]+(blk.length>1?' (+'+(blk.length-1)+' line'+(blk.length>2?'s':'')+')':'');return [{kind:'KEYSTONE CONSISTENCY',key:'SCK KSC D'+n,lines:[clL,ks.l],send:true,text:'Your KEYSTONE line grades D'+n+' STANDS, and your CONCEDED LINKS line counts '+via+' '+tag+'. D'+n+' is the keystone, the last declared link; it cannot stand on a link your own verdict counts '+tag+'. CHANGE TO one line: your KEYSTONE line graded D'+n+' WITHDRAWN or BROKEN (with its ground), or your CONCEDED LINKS line no longer counting '+via+'.'}];}catch(e){return [];}} const KEEP=' A KEEP does not cure this item.'; function items(t,word,dr2){const all=[...whl(t,word),...rtl(t),...gca(t),...ksc(t,dr2)];return all.map(x=>({...x,text:x.text+(x.send?KEEP:'')}));} function open(t,word,key,dr2){return items(t,word,dr2).some(x=>x.key===key);} return {items,open,whl,rtl,gca,ksc};})();"
+    },
+    {
+      "id": "RULING3_SCKEVAL_PASS_DR2",
+      "target": "lib",
+      "lib_index": 3947,
+      "find": "const still=!R||!rw?true:SCK624.open(R.text,rw,x.key);",
+      "replace": "const still=!R||!rw?true:SCK624.open(R.text,rw,x.key,(R&&R.dr2)||(ctx&&ctx.R&&ctx.R.DR2)||'');"
+    },
+    {
+      "id": "RULING3_GBEMIT_PASS_DR2_AND_DEDUP",
+      "target": "lib",
+      "lib_index": 3950,
+      "find": "function gbEmit2024(G,seat,raw,F,its){\n if(!G||!Array.isArray(G.items))return G;\n const t1=String((G.R1&&typeof G.R1.text==='string'&&G.R1.text)||G.T1||cureJText(raw,true)||'');const ls=t1.split('\\n');\n const one=s=>String(s==null?'':s).replace(/\\+/g,'').replace(/[*_`]+/g,'').replace(/\\s+/g,' ').trim();\n for(const it of (its||[])){if(!it||!it.lay_gate)continue;\n  const target=it.lay_gate.line||it.to||it.line||'';const tn=one(target);const tl=sbLabel(target);\n  const cur=ls.find(l=>tn&&one(l)===tn)||(tl?ls.find(l=>sbLabel(l)===tl):null)||target;\n  G.items.push({kind:'LAYERS',src:'E-LAY',sid:it.sid,key:'E-LAY|'+it.sid,why:it.lay_gate.oa!==false?'your send-back answer '+it.sid+' kept the same grade and count (Option A) and was applied to your judgment, but Commitment 13 (pkgLAY) requires all four layers ([L1] verse quote, [L2] Hebrew/Greek word, [L3] cross-reference quote, [L4] deciding step) on every adverse line ('+String(it.lay_gate.why||'missing layer')+'). Write CHANGE TO the complete corrected line carrying every required layer; Option A does not waive missing layers.':'your send-back answer '+it.sid+' was applied to your judgment, but Commitment 13 (pkgLAY) still finds a layer defect ('+String(it.lay_gate.why||'missing layer')+'). Write CHANGE TO the complete corrected line carrying every required layer ([L1], [L2], [L3], and [L4]; or for an ADVERSE-AC MEETS downgrade, a counted KJV verse quote and >=6 words of the round answer).',lines:[cur],lay:it.lay_gate.lay,live:true});}\n if(t1&&typeof SCK624==='object'){\n  const w=String((G.R1&&G.R1.fields&&G.R1.fields.verdict_tag)||(G.R1&&G.R1.tag)||(F&&F.verdict_tag)||'').toUpperCase().replace(/[^A-Z].*$/,'');\n  if(w)for(const z of SCK624.items(t1,w))if(z&&z.send)G.items.push({kind:z.kind,src:'E-SCK',key:z.key,lines:z.lines,text:z.text,why:z.text,live:true});}\n G.items.forEach((x,i)=>{x.gid='G'+(i+1);});\n return G;}",
+      "replace": "function gbEmit2024(G,seat,raw,F,its,ctx){\n if(!G||!Array.isArray(G.items))return G;\n const t1=String((G.R1&&typeof G.R1.text==='string'&&G.R1.text)||G.T1||cureJText(raw,true)||'');const ls=t1.split('\\n');\n const one=s=>String(s==null?'':s).replace(/\\+/g,'').replace(/[*_`]+/g,'').replace(/\\s+/g,' ').trim();\n for(const it of (its||[])){if(!it||!it.lay_gate)continue;\n  const target=it.lay_gate.line||it.to||it.line||'';const tn=one(target);const tl=sbLabel(target);\n  const cur=ls.find(l=>tn&&one(l)===tn)||(tl?ls.find(l=>sbLabel(l)===tl):null)||target;\n  G.items.push({kind:'LAYERS',src:'E-LAY',sid:it.sid,key:'E-LAY|'+it.sid,why:it.lay_gate.oa!==false?'your send-back answer '+it.sid+' kept the same grade and count (Option A) and was applied to your judgment, but Commitment 13 (pkgLAY) requires all four layers ([L1] verse quote, [L2] Hebrew/Greek word, [L3] cross-reference quote, [L4] deciding step) on every adverse line ('+String(it.lay_gate.why||'missing layer')+'). Write CHANGE TO the complete corrected line carrying every required layer; Option A does not waive missing layers.':'your send-back answer '+it.sid+' was applied to your judgment, but Commitment 13 (pkgLAY) still finds a layer defect ('+String(it.lay_gate.why||'missing layer')+'). Write CHANGE TO the complete corrected line carrying every required layer ([L1], [L2], [L3], and [L4]; or for an ADVERSE-AC MEETS downgrade, a counted KJV verse quote and >=6 words of the round answer).',lines:[cur],lay:it.lay_gate.lay,live:true});}\n if(t1&&typeof SCK624==='object'){\n  const w=String((G.R1&&G.R1.fields&&G.R1.fields.verdict_tag)||(G.R1&&G.R1.tag)||(F&&F.verdict_tag)||'').toUpperCase().replace(/[^A-Z].*$/,'');\n  const __dr2=(G.R1&&G.R1.dr2)||(ctx&&ctx.R&&ctx.R.DR2)||'';\n  const __noKsc=/\\[AUDIT v48: KEYSTONE CONSISTENCY UNCURED\\b/.test(String(raw||''))||(its||[]).some(z=>z&&z.rule==='E-KSC'&&z.ans!=='CHANGE');\n  if(w)for(const z of SCK624.items(t1,w,__dr2))if(z&&z.send&&!(__noKsc&&/^SCK KSC\\b/.test(String(z.key||''))))G.items.push({kind:z.kind,src:'E-SCK',key:z.key,lines:z.lines,text:z.text,why:z.text,live:true});}\n G.items.forEach((x,i)=>{x.gid='G'+(i+1);});\n return G;}"
+    }
+  ]
+}
