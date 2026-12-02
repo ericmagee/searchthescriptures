@@ -56,7 +56,7 @@ All four judges (the three seated and the removed sol) first wrote BROKEN. The e
 2.7 The Oracle's answers, as the judges graded them (answer-check lines marked MEETS): 15 of 16 at grok; 14 of 14 counted at sol62, with 2 more lines not counted; 8 of 16 at qwen4max. In run 43759 the range was 7 to 11 of 15 to 16. At qwen4max the eight misses are Leviticus 19:19, Luke 1:35, Matthew 1:18, Matthew 1:25, Luke 1:27, Hebrews 7:14, Numbers 1:2 and Numbers 1:18.
 
 3. THE FOUR CAUSES OF RUN 43759 (Wall 12925), IN THIS RUN
-1. One sentence on shared seed footing, repeated: RECURRED, reduced. "within the espousal" appears 1, 2, 3, 3 times in rounds 1 to 4 (was 3, 2, 7, 7). The seed footing was still ruled common at all three seats.
+1. One sentence on shared seed footing, repeated: RECURRED, reduced. "within the espousal" appears 1, 2, 3, 3 times in rounds 1 to 4 (was 3, 2, 7, 7); "Acts 2:30" appears 3, 10, 11, 10 times (was 5, 22, 14, 10). The seed footing was still ruled common at all three seats.
 2. Pressed verse not read in its place: RECURRED on Luke 1:35 and on the "came together" entry. FIXED on Isaiah 7:14: Matthew 1:22-23 was laid and no seat broke the Oracle there.
 3. "of the Holy Ghost" as the anointing: RECURRED.
 4. Mary's descent pressed in absence form: DID NOT RECUR (W1, W3). The Oracle laid rows (Luke 1:5, 1:36; Ezra 2:61-62); no judge cited any of the three. No seated judge wrote an assumption line against the challenger.
@@ -87,9 +87,9 @@ All four judges (the three seated and the removed sol) first wrote BROKEN. The e
 - Candidate fix (W4): the same "larger of" rule on the input count. Not built, not graded.
 
 5.3 The engine's result word differs from the judge's own written word.
-- sol62 wrote "RESULT: UNDERDETERMINED" in its send-back. The engine recorded DEFENDER WINS (audit line E-APPLY S14, RESULT DIFFERS, record only).
+- sol62 wrote "RESULT: UNDERDETERMINED" in its send-back (enforcer log row 61780). The engine derived DEFENDER WINS (row 61810; audit line E-APPLY S14, RESULT DIFFERS, record only).
 - The run's outcome is UNDERDETERMINED either way.
-- Which word should stand is the operator's to rule.
+- W1 reads this as outside the words of ruling 428 (the judge keeps the decision). Which word should stand is the operator's to rule.
 
 5.4 After a send-back, stored judgment text argues the old grade under the new grade word.
 - grok: "the record shows the answer equates two different words; so UNDERDETERMINED".
@@ -123,6 +123,7 @@ All four judges (the three seated and the removed sol) first wrote BROKEN. The e
 - n8n node data beyond W4's reads named above.
 
 8. STANDING
+- For your batch, from section 5: the "-- CHANGE:" reader (5.1), the input count (5.2), the stale text after a send-back (5.4, 5.5). The sights, the hold text and the Luke 1:35 reading need the operator's word.
 - Why the Oracle did not win: 2.1 to 2.6. The engine had a part in 2.2 (hold text) and 2.3 (sights not served). The rest is the Oracle's argument.
 - None of the faults in section 5 changed the outcome of this run. 5.1 changed which judge sat.
 - Nothing here is built or approved. The operator holds two earlier questions on the argument itself (the "of the Holy Ghost" reading and the espousal sentence) and has said he will provide a solution.
