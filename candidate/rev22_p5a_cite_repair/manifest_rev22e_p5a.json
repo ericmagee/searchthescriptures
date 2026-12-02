@@ -1,0 +1,86 @@
+{
+  "package": "REVISION 22E (REV22E-P5A-CITE-REPAIR)",
+  "scope": "P5a Option 1 (D2..D4 per-round citation wording repair piggybacked on D2B/D3B/D4B)",
+  "base_main": {
+    "path": "candidate/rev22_oracle_prompts/wf_main_rev22b_candidate.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "lib_sha16": "f574dcd26526e58a",
+    "canon_md5": "48adb97d74a9153edc4659b765c61a87",
+    "canon_bytes": 3388275
+  },
+  "base_child": {
+    "path": "live_snapshots/wf_child_rev19_readback.json",
+    "id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "d070fc9a-5fa1-428f-bfe3-259c2ec5beb7",
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "canon_bytes": 81895
+  },
+  "child_changed": false,
+  "shared_library_changed": false,
+  "main": {
+    "added_nodes": [
+      "D2 Cite Scan",
+      "D2 Cited Verses",
+      "D2 Cite Compare",
+      "D3 Cite Scan",
+      "D3 Cited Verses",
+      "D3 Cite Compare",
+      "D4 Cite Scan",
+      "D4 Cited Verses",
+      "D4 Cite Compare"
+    ],
+    "modified_nodes": [
+      "D2B Build",
+      "D3B Build",
+      "D4B Build"
+    ],
+    "node_hashes": {
+      "D2B Build": {
+        "before_len": 7474,
+        "after_len": 7743,
+        "before_sha256": "8e05e7b5b0ec7d3a4eb8493f30536c7c2dbe77f89ed29b536d9c35c35b99cb43",
+        "after_sha256": "c164fb956507e3f59581c79acbfc8a7d64c4bce8c4caa004ae9a1f402fba8ad9"
+      },
+      "D3B Build": {
+        "before_len": 9684,
+        "after_len": 9953,
+        "before_sha256": "602417265bab0a402cdb0bb828744c868a697086c1a724739a78dee1f19a0664",
+        "after_sha256": "9e173224f5f0a825195b5471874e1171f26e3ea8ce41447d60088484a0330fe0"
+      },
+      "D4B Build": {
+        "before_len": 12165,
+        "after_len": 12434,
+        "before_sha256": "55e5d5f2784bc09d615ffc1fc385794a2b0a027d4c6a25f181eef39d46bb93a6",
+        "after_sha256": "44afc12271b903ffef48899bff1766457df828e7cc91f5776feeae719d118f09"
+      }
+    },
+    "lib_sha16": "f574dcd26526e58a",
+    "canon_md5": "854ed9c5c3559d2b5fcb4ffcbe1c9124",
+    "canon_bytes": 3439980,
+    "revert_exact_match": true,
+    "guardrails": {
+      "emDash": 0,
+      "cr": 0,
+      "r040": 0,
+      "s3": 0
+    }
+  },
+  "files": {
+    "wf_main_rev22e_candidate.json": {
+      "bytes": 3995364,
+      "sha256_16": "13b116ca50d8a553"
+    },
+    "revert_main_rev22e.json": {
+      "bytes": 31971,
+      "sha256_16": "291b018760057032"
+    },
+    "s1_verbatim_diffs.md": {
+      "bytes": 4768,
+      "sha256_16": "b873ff1c3286f2ac"
+    },
+    "replay_data/rev22e_44407_fixture.json": {
+      "bytes": 38849,
+      "sha256_16": "5969dcb4110c8786"
+    }
+  }
+}
