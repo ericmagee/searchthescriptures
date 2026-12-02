@@ -38,6 +38,7 @@ rep(62,"numbers with more than 1,000 rendering rows (G2532, G3739) give NO ANSWE
 rep(69," Not shown by a run."," Status: shown by runs (the ASK 406 clause of the AUDIT v57 line).")
 rep(75,"Limits: not shown by a run. -ee verbs","Limits: -ee verbs")
 b[74]+=' Status: the lists by use (ASK 436) are shown by runs; the raised caps (ASK 438) are shown by a run (114 new-form glosses read, none left out); the -d and -ed forms (ASK 430) are live and UNEXERCISED (the AUDIT v57 line lists only glosses not found).'
+rep(75,"The Part A caps (40 candidates, the counts read's 40) are unchanged.","The 40-candidate cap of Part A (in L2 Gloss Plan) and the counts read's cap of 40 distinct Strong's numbers (countsUrl, LIB 222 counted from 0) are unchanged.")
 rep(81,"Limits: not shown by a run; its mark is","Limits: live and UNEXERCISED (the panel prompt is not stored); its mark is")
 rep(87,'Limits: not shown by a run; its mark is the run\'s AUDIT v57 line reading "250-gloss and 100-number caps".','Status: shown by runs (the AUDIT v57 line reads "250-gloss and 100-number caps").')
 # 93, 97, 98 ASK 435
