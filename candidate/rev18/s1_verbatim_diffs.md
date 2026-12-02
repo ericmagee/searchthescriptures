@@ -2,10 +2,10 @@
 
 - **Base Main:** `live_snapshots/wf_main_rev17_readback.json` (`versionId=5ad08982-98b2-4da4-a6bd-550d18dff381`, `lib_sha16=81025431c60b1568`)
 - **Base Child:** `live_snapshots/wf_child_rev14_readback.json` (`versionId=d5608c72-db3c-4487-affa-ec6ee9481b86`)
-- **Candidate Main:** `candidate/rev18/wf_main_rev18_candidate.json` (`lib_sha16=2325aff0dd186c8a`, `map_sha16_engine=5c2bd6c5b216acb3`)
+- **Candidate Main:** `candidate/rev18/wf_main_rev18_candidate.json` (`lib_sha16=3305118449b3ae71`, `map_sha16_engine=93be875442dda58a`)
 - **Candidate Child:** `candidate/rev18/wf_child_rev18_candidate.json` (`child_changed=false`)
 
-## Patch Operations (57)
+## Patch Operations (61)
 
 ### `G2-624` (`lib LIB[624]`)
 ```diff
@@ -42,6 +42,30 @@
 ```diff
 - const ground=l=>String(l||'').replace(/\\+"/g,'"').replace(/--\s*ANSWER\s*\[[^\]]*\]\s*:[\s\S]*?(?=--\s*(?:MEETS(?!\s*:)|MISSES(?!\s*:)|FAILS(?!\s*:)|GROUND)\b|$)/gi,' ').replace(/--\s*ANSWER\s*:[\s\S]*?(?=--\s*(?:MEETS(?!\s*:)|MISSES(?!\s*:)|FAILS(?!\s*:)|GROUND)\b|$)/gi,' ').replace(/--\s*DECIDES\b[\s\S]*?(?=--\s*GROUND\s*:|$)/i,' ');
 + const ground=l=>String(l||'').replace(/\\+"/g,'"').replace(/--\s*MEANS\s*\[[^\]]*\]\s*:[\s\S]*?(?=\s*--|$)/gi,' ').replace(/--\s*MEANS\s*:[\s\S]*?(?=\s*--|$)/gi,' ').replace(/--\s*ANSWER\s*\[[^\]]*\]\s*:[\s\S]*?(?=--\s*(?:MEETS(?!\s*:)|MISSES(?!\s*:)|FAILS(?!\s*:)|GROUND)\b|$)/gi,' ').replace(/--\s*ANSWER\s*:[\s\S]*?(?=--\s*(?:MEETS(?!\s*:)|MISSES(?!\s*:)|FAILS(?!\s*:)|GROUND)\b|$)/gi,' ').replace(/--\s*DECIDES\b[\s\S]*?(?=--\s*GROUND\s*:|$)/i,' ');
+```
+
+### `18C-2407` (`lib LIB[2407]`)
+```diff
+- const res={alt:a,ok:false,why:null,body:null,summary:null,drv:[]};
++ const res={alt:a,run_token:TOK,ok:false,why:null,body:null,summary:null,drv:[]};
+```
+
+### `18C-3332` (`lib LIB[3332]`)
+```diff
+- const PP=$('Panel Payloads').first().json;
++ const PP=$('Panel Payloads').first().json;const __rt=(PP&&PP.run_token)||(()=>{try{return $('Init Seats').first().json.run_token||null;}catch(e){return null;}})();
+```
+
+### `18C-3339` (`lib LIB[3339]`)
+```diff
+- return [{json:{cure:{who:'panel',idx:i,seat:s.seat,fam:jd.fam,jidx,model:jd.api_model,items,broken:cureBroken(wt),rounds:cureRounds(jd.body),body:cureBody(jd.fam,jd.body,answer,cureAsk(items,cureBroken(wt))+POSTURE.quote(items,jd.posture))}}}];
++ const __rt0=__rt||(P&&P.run_token)||null;return [{json:{...(__rt0?{run_token:__rt0}:{}),cure:{...(__rt0?{run_token:__rt0}:{}),who:'panel',idx:i,seat:s.seat,fam:jd.fam,jidx,model:jd.api_model,items,broken:cureBroken(wt),rounds:cureRounds(jd.body),body:cureBody(jd.fam,jd.body,answer,cureAsk(items,cureBroken(wt))+POSTURE.quote(items,jd.posture))}}}];
+```
+
+### `18C-3344` (`lib LIB[3344]`)
+```diff
+- const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;out.push({json:{cure:{who:'alternate',k,idx:a.idx,seat:a.seat,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});
++ const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;const __art=r.run_token||a.run_token||(String((a&&a.body&&a.body.prompt_cache_key)||'').split(':')[0]||null);out.push({json:{...(__art?{run_token:__art}:{}),cure:{...(__art?{run_token:__art}:{}),who:'alternate',k,idx:a.idx,seat:a.seat,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});
 ```
 
 ### `G1-2495` (`lib LIB[2495]`)
@@ -319,4 +343,4 @@
 
 ## Changed Nodes (`1`)
 
-- `moMxiV4Irg1uRBZN:Shared Library` (`sha256` `f65acb37a54184b1` -> `3389019e8bc59b44`, len `1485799` -> `1494346`)
+- `moMxiV4Irg1uRBZN:Shared Library` (`sha256` `f65acb37a54184b1` -> `b94405e0afe262db`, len `1485799` -> `1494759`)
