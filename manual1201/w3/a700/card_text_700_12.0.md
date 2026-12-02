@@ -16,7 +16,7 @@ WHAT CHANGES, IN PLAIN WORDS
   7. The two caps of 40 are named apart: 40 candidates in L2 Gloss Plan, and 40 distinct Strong's numbers in the counts read.
   8. The shared reference reader: 21 loader steps (the older text said 30); the child workflow holds no library of its own.
 - Statuses as of today. Shown by runs: the "compare" and joined-word root forms, the own-language trial lines (ASK 329), the binding re-read (ASK 405), ASK 406, 436, 439, the reference reader loaders. Shown by a run: the raised caps (ASK 438). Live and unexercised: the "akin to" root form, ASK 329 R3, the -d and -ed forms (ASK 430), ASK 431, bare references (ASK 435). The grant label rule, the run-on verse rule and the verse-number reading keep the older text's wording (not shown by a run).
-- Removed from the body: three ruling dates and times, one date span, and the Wall and file names in one replay sentence.
+- Removed from the body: two ruling dates and times, one date span, and the Wall and file names in one replay sentence.
 - Checked by one seat only (W4's read, not re-read by W1): the stub and loader counts, the child's handling of the library, the Send Back stub sentences, the paging details, and the chain between Close Enforcer Build and Close Enforcer Record. Revisions 14 and 15 were not read by any seat; the text claims nothing about them.
 
 ===== LIVE TEXT (version 367) =====
