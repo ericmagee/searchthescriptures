@@ -66,6 +66,14 @@ export interface GateEvaluateHandlerInput {
   rounds?: DebateRoundsMap;
 }
 
+function assertOptionalArray<T>(val: unknown, field: string): T[] {
+  if (val === undefined) return [];
+  if (!Array.isArray(val)) {
+    throw new ContractError(422, 'INVALID_INPUT', `${field} must be an array`);
+  }
+  return val as T[];
+}
+
 export function runCureUnwrapHandler(input: CureUnwrapHandlerInput): Record<string, unknown> {
   if (!input || typeof input !== 'object') {
     throw new ContractError(422, 'INVALID_INPUT', 'cure-unwrap input must be an object');
@@ -96,7 +104,8 @@ export function runCureUnwrapHandler(input: CureUnwrapHandlerInput): Record<stri
     if (!input.b7_item || typeof input.b7_item !== 'object') {
       throw new ContractError(422, 'MISSING_B7_ITEM', 'b7_item is required for operation=b7_cure');
     }
-    return { ...b7Cure(input.b7_item, input.b7_answer, input.b7_others) };
+    const others = assertOptionalArray<B7OtherChange>(input.b7_others, 'b7_others');
+    return { ...b7Cure(input.b7_item, input.b7_answer, others) };
   }
   throw new ContractError(422, 'INVALID_OPERATION', `unsupported cure-unwrap operation: ${String(op)}`);
 }
@@ -107,21 +116,24 @@ export function runSendBackApplyHandler(input: SendBackApplyHandlerInput): Recor
   }
   const op = input.operation || 'parse_and_apply';
   if (op === 'parse') {
-    const parsed = parseSendBackReply(input.raw_reply, input.items || []);
+    const items = assertOptionalArray<SendBackItemSpec>(input.items, 'items');
+    const parsed = parseSendBackReply(input.raw_reply, items);
     return { parsed, count: Object.keys(parsed).length };
   }
   if (op === 'apply') {
     if (typeof input.raw_judgment !== 'string') {
       throw new ContractError(422, 'MISSING_RAW_JUDGMENT', 'raw_judgment string is required for operation=apply');
     }
-    return { ...sbApply(input.raw_judgment, input.items || [], input.expected_result_word) };
+    const items = assertOptionalArray<SendBackItemSpec>(input.items, 'items');
+    return { ...sbApply(input.raw_judgment, items, input.expected_result_word) };
   }
   if (op === 'ruling_428') {
     return { ...evaluateResultDiffersKeep(String(input.item_kind || ''), input.answer) };
   }
   if (op === 'parse_and_apply') {
-    const parsed = parseSendBackReply(input.raw_reply, input.items || []);
-    const merged: SendBackItemSpec[] = (input.items || []).map(it => {
+    const items = assertOptionalArray<SendBackItemSpec>(input.items, 'items');
+    const parsed = parseSendBackReply(input.raw_reply, items);
+    const merged: SendBackItemSpec[] = items.map(it => {
       const p = parsed[String(it.sid || '').toUpperCase()];
       return p
         ? { ...it, ans: p.ans, to: p.to, why: p.why }
@@ -154,25 +166,28 @@ export function runGateEvaluateHandler(input: GateEvaluateHandlerInput): Record<
   }
   if (op === 'ecl_check') {
     const line = String(input.line || '');
+    const kjvRows = assertOptionalArray<KjvVerseRow>(input.kjv_rows, 'kjv_rows');
     return {
       ground: eclGround(line),
-      l1_check: eclCheckL1(line, input.kjv_rows || []),
+      l1_check: eclCheckL1(line, kjvRows),
     };
   }
   if (op === 'post_sendback') {
     if (typeof input.raw_judgment !== 'string') {
       throw new ContractError(422, 'MISSING_RAW_JUDGMENT', 'raw_judgment string is required for operation=post_sendback');
     }
-    return { ...gateCheckPostSendBack(input.raw_judgment, input.sb_changes || [], input.rounds || {}) };
+    const sbChanges = assertOptionalArray<SendBackItemSpec>(input.sb_changes, 'sb_changes');
+    return { ...gateCheckPostSendBack(input.raw_judgment, sbChanges, input.rounds || {}) };
   }
   if (op === 'evaluate_reply') {
     if (typeof input.base_text_t1 !== 'string') {
       throw new ContractError(422, 'MISSING_BASE_TEXT', 'base_text_t1 string is required for operation=evaluate_reply');
     }
+    const gateItems = assertOptionalArray<GateItemSpec>(input.gate_items, 'gate_items');
     return {
       ...gateEvaluateReply(
         input.base_text_t1,
-        input.gate_items || [],
+        gateItems,
         String(input.raw_reply || ''),
         input.rounds || {},
       ),

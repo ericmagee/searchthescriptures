@@ -947,6 +947,16 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
     && rGate.status === 200 && Boolean(rGate.headers.get('x-output-sha256')) && jGate.data.l1_check.l1 === 'COUNTED',
     'P3-2 (HTTP Routes): cure-unwrap, sendback-apply, and gate-evaluate respond 200 + x-output-sha256 via index.ts',
   );
+
+  // P3-3 (Advisory A1): non-array optional array fields return 422 INVALID_INPUT (never 500)
+  const badSbItems = await p3Call('sendback-apply', { operation: 'parse', raw_reply: 'S1 || KEEP', items: 'not-an-array' });
+  const badGateItems = await p3Call('gate-evaluate', { operation: 'evaluate_reply', base_text_t1: 'x', gate_items: 123 });
+  const badKjvRows = await p3Call('gate-evaluate', { operation: 'ecl_check', line: 'x', kjv_rows: { bad: true } });
+  const badB7Others = await p3Call('cure-unwrap', { operation: 'b7_cure', b7_item: { sid: 'S1', b7: g1B7 }, b7_answer: { ans: 'KEEP', why: 'x' }, b7_others: 'bad' });
+  assert(
+    badSbItems.status === 422 && badGateItems.status === 422 && badKjvRows.status === 422 && badB7Others.status === 422,
+    'P3-3 (Advisory A1): non-array items/gate_items/kjv_rows/b7_others return 422 INVALID_INPUT cleanly',
+  );
 }
 
 console.log(`\nSUMMARY: ${passed} PASS, ${failed} FAIL`);

@@ -15,7 +15,13 @@ function getArg(flag: string, fallback: string): string {
 }
 
 const RUN_DIR = path.resolve(ROOT, getArg('--run-dir', 'scratch/run_44109'));
-const REV18_PATH = path.resolve(ROOT, getArg('--rev18', 'live_snapshots/wf_main_rev18_readback.json'));
+const DEFAULT_WF = fs.existsSync(path.join(ROOT, 'live_snapshots/wf_main_rev19_readback.json'))
+  ? 'live_snapshots/wf_main_rev19_readback.json'
+  : 'live_snapshots/wf_main_rev18_readback.json';
+const WF_ARG = process.argv.includes('--wf')
+  ? getArg('--wf', DEFAULT_WF)
+  : getArg('--rev18', DEFAULT_WF);
+const LIVE_WF_PATH = path.resolve(ROOT, WF_ARG);
 const AUTH_TOKEN = 'shadow-verify-token';
 
 async function callEdge(handler: string, input: Record<string, unknown>): Promise<{
@@ -53,8 +59,9 @@ function buildUncrossedRounds(d: Record<string, unknown>): Record<string, string
   };
 }
 
-function loadLiveRev18Helpers(wfPath: string): {
+function loadLiveWorkflowHelpers(wfPath: string): {
   B7: { scan: (t: string, r: Record<string, string>) => Array<{ sd: string; n: number; refs: string[]; verses: string; entry: string }> };
+  krulText: (raw: string) => { T: string; J: Record<string, unknown> | null };
   gateForcedSegs2024: (arr: string[]) => string[];
   eclGround: (l: string) => string;
 } | null {
@@ -62,40 +69,55 @@ function loadLiveRev18Helpers(wfPath: string): {
   const C = require(path.join(ROOT, 'tools/libcore.js'));
   const wf = C.loadWorkflow(fs.readFileSync(wfPath, 'utf8')).wf;
   const parts = C.splitLib(wf.nodes.find((n: { name: string }) => n.name === 'Shared Library').parameters.jsCode);
+  const makeSb = () => {
+    const stub = () => ({ isExecuted: false, first: () => ({ json: {} }), all: () => [] });
+    return vm.createContext({
+      console,
+      Buffer,
+      URL,
+      Date,
+      Math,
+      JSON,
+      Set,
+      Map,
+      RegExp,
+      Array,
+      Object,
+      String,
+      Number,
+      Boolean,
+      Error,
+      parseInt,
+      parseFloat,
+      isNaN,
+      isFinite,
+      $input: { first: () => ({ json: {} }), all: () => [] },
+      $: stub,
+      $execution: { id: 'shadow' },
+      __out: null,
+    });
+  };
+
+  // Load B7, gateForcedSegs2024, ECL.ground from Gate Record
   const gateSrc = C.rebuild(parts.lines, parts.map['Gate Record']);
   const idx = gateSrc.indexOf('const PASS=dlu523RR(');
   const tailAt = gateSrc.lastIndexOf('\nfunction __af330');
   const wnAt = tailAt >= 0 ? tailAt : gateSrc.lastIndexOf('\nfunction wnOff390');
   const head = idx > 0 ? gateSrc.slice(0, idx) : gateSrc;
   const tail = idx > 0 && wnAt > idx ? gateSrc.slice(wnAt) : '';
-  const stub = () => ({ isExecuted: false, first: () => ({ json: {} }), all: () => [] });
-  const ctx = vm.createContext({
-    console,
-    Buffer,
-    URL,
-    Date,
-    Math,
-    JSON,
-    Set,
-    Map,
-    RegExp,
-    Array,
-    Object,
-    String,
-    Number,
-    Boolean,
-    Error,
-    parseInt,
-    parseFloat,
-    isNaN,
-    isFinite,
-    $input: { first: () => ({ json: {} }), all: () => [] },
-    $: stub,
-    $execution: { id: 'shadow' },
-    __out: null,
-  });
-  vm.runInContext(`${head}\n${tail}\n;__out = { B7, gateForcedSegs2024, eclGround: ECL.ground };`, ctx);
-  return ctx.__out;
+  const gateCtx = makeSb();
+  vm.runInContext(`${head}\n${tail}\n;__out = { B7, gateForcedSegs2024, eclGround: ECL.ground };`, gateCtx);
+
+  // Load krulText (G2) from Panel Payloads so A2 verifies unwrap parity independently
+  const ppSrc = C.rebuild(parts.lines, parts.map['Panel Payloads']);
+  const ppIdx = ppSrc.indexOf('P.judges.forEach(');
+  const ppCtx = makeSb();
+  vm.runInContext(`${ppIdx > 0 ? ppSrc.slice(0, ppIdx) : ppSrc}\n;__out = { krulText };`, ppCtx);
+
+  return {
+    ...gateCtx.__out,
+    krulText: ppCtx.__out.krulText,
+  };
 }
 
 interface StageReport {
@@ -132,11 +154,11 @@ const enforcerLog = fs.existsSync(enforcerLogPath)
 
 const rounds = buildUncrossedRounds(debateRow);
 const runToken = String(debateRow.run_token || debateRow.id || path.basename(RUN_DIR));
-const liveRev18 = loadLiveRev18Helpers(REV18_PATH);
+const liveWf = loadLiveWorkflowHelpers(LIVE_WF_PATH);
 
 console.log(`=== DEBATE-ENGINE-TS PHASE 3 SHADOW/DUAL-VERIFY RUNNER ===`);
 console.log(`Run Dir: ${RUN_DIR} (run_token=${runToken}, judgments=${judgments.length}, enforcer_rows=${enforcerLog.length})`);
-console.log(`Live Rev 18 Reference: ${liveRev18 ? REV18_PATH : 'NOT FOUND (skipping VM comparison)'}`);
+console.log(`Live Workflow Reference: ${liveWf ? LIVE_WF_PATH : 'NOT FOUND (skipping VM comparison)'}`);
 
 // 1. Stage A: parse-judgment HTTP parity across ALL stored judgments
 for (const j of judgments) {
@@ -231,9 +253,13 @@ for (const j of judgments) {
     const b7Hits = (b7Res.body.data as { hits: Array<{ sd: string; n: number; refs: string[]; entry: string }> }).hits;
 
     let liveMatch = true;
+    let krulExact = true;
     let liveCount = b7Hits.length;
-    if (liveRev18) {
-      const liveHits = liveRev18.B7.scan(krulData.T, rounds);
+    if (liveWf) {
+      // Advisory A2: unwrap independently via live krulText(v.raw).T and assert exact unwrap parity before B7.scan.
+      const liveT = liveWf.krulText(v.raw).T;
+      krulExact = krulData.T === liveT;
+      const liveHits = liveWf.B7.scan(liveT, rounds);
       liveCount = liveHits.length;
       const norm = (arr: Array<{ sd: string; n: number; refs: string[]; entry: string }>) =>
         arr.map(x => `${x.sd}|${x.n}|${[...x.refs].sort().join(',')}|entry=${Boolean(x.entry)}`).sort();
@@ -241,8 +267,8 @@ for (const j of judgments) {
     }
     record(
       'cure_and_b7',
-      krulRes.status === 200 && b7Res.status === 200 && Boolean(krulData.T.trim()) && liveMatch,
-      `${v.label}: unwrapped=${krulData.T.length}c, b7_hits=${b7Hits.length} (live_rev18=${liveCount}, exact=${liveMatch})`,
+      krulRes.status === 200 && b7Res.status === 200 && Boolean(krulData.T.trim()) && krulExact && liveMatch,
+      `${v.label}: unwrapped=${krulData.T.length}c (krul_exact=${krulExact}), b7_hits=${b7Hits.length} (live=${liveCount}, exact=${liveMatch})`,
     );
   }
 }
@@ -333,11 +359,11 @@ for (const j of judgments) {
         ],
       });
       const eclData = eclRes.body.data as { ground: string; l1_check: { l1: string } };
-      const liveGroundMatch = liveRev18 ? eclData.ground === liveRev18.eclGround(`FORCED: X -- GROUND: ${m[1]}`) : true;
+      const liveGroundMatch = liveWf ? eclData.ground === liveWf.eclGround(`FORCED: X -- GROUND: ${m[1]}`) : true;
       record(
         'gate',
         eclRes.status === 200 && eclData.l1_check.l1 === 'COUNTED' && liveGroundMatch,
-        `Row 62493 grok G13 OBJ-18B -> l1=${eclData.l1_check.l1}, live_rev18_ground_exact=${liveGroundMatch}`,
+        `Row 62493 grok G13 OBJ-18B -> l1=${eclData.l1_check.l1}, live_wf_ground_exact=${liveGroundMatch}`,
       );
     }
   }

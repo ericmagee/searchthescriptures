@@ -1,0 +1,322 @@
+{
+  "source": "supabase bhffmkginddovmdcpnty snapshot (model_config_with_family + odv1_judge_order v9/v11)",
+  "model_config_with_family": [
+    {
+      "seat": "claude_synthesis",
+      "active": true,
+      "provider": "anthropic",
+      "family": "anthropic",
+      "api_model": "anthropic/claude-sonnet-5.5",
+      "endpoint": "https://api.anthropic.com/v1/messages",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "opus",
+      "active": true,
+      "provider": "openrouter",
+      "family": "anthropic",
+      "api_model": "anthropic/claude-opus-5.5",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "sonnet",
+      "active": true,
+      "provider": "openrouter",
+      "family": "anthropic",
+      "api_model": "anthropic/claude-sonnet-5.5",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "argon",
+      "active": true,
+      "provider": "openrouter",
+      "family": "google",
+      "api_model": "google/gemini-4-argon",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "gemini",
+      "active": true,
+      "provider": "openrouter",
+      "family": "google",
+      "api_model": "google/gemini-3.8-flash",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "hydrogen",
+      "active": true,
+      "provider": "openrouter",
+      "family": "google",
+      "api_model": "google/gemini-4-hydrogen",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 131072
+    },
+    {
+      "seat": "neon",
+      "active": true,
+      "provider": "openrouter",
+      "family": "google",
+      "api_model": "google/gemini-4-neon",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "ember",
+      "active": true,
+      "provider": "openrouter",
+      "family": "meta",
+      "api_model": "meta/muse-ember",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "spark",
+      "active": true,
+      "provider": "openrouter",
+      "family": "meta",
+      "api_model": "meta/muse-spark-1.3",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "alt_minimax3",
+      "active": true,
+      "provider": "openrouter",
+      "family": "minimax",
+      "api_model": "minimax/minimax-m3",
+      "endpoint": null,
+      "max_tokens": 64000
+    },
+    {
+      "seat": "kimi",
+      "active": true,
+      "provider": "moonshot",
+      "family": "moonshot",
+      "api_model": "kimi-k3",
+      "endpoint": "https://api.moonshot.ai/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "chatgpt",
+      "active": true,
+      "provider": "openrouter",
+      "family": "openai",
+      "api_model": "openai/gpt-6.1-terra",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "luna",
+      "active": true,
+      "provider": "openrouter",
+      "family": "openai",
+      "api_model": "openai/gpt-6-luna",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "sol",
+      "active": true,
+      "provider": "openrouter",
+      "family": "openai",
+      "api_model": "openai/gpt-6.1-sol",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "sol62",
+      "active": true,
+      "provider": "openrouter",
+      "family": "openai",
+      "api_model": "openai/gpt-6.2-sol",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "qwen",
+      "active": true,
+      "provider": "openrouter",
+      "family": "qwen",
+      "api_model": "qwen/qwen3.8-max-0902",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "qwen_flash",
+      "active": true,
+      "provider": "openrouter",
+      "family": "qwen",
+      "api_model": "qwen/qwen3.8-flash",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "qwen4max",
+      "active": true,
+      "provider": "openrouter",
+      "family": "qwen",
+      "api_model": "qwen/qwen4-max",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 131072
+    },
+    {
+      "seat": "hy4",
+      "active": true,
+      "provider": "openrouter",
+      "family": "tencent",
+      "api_model": "tencent/hy4",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "hy4_flash",
+      "active": true,
+      "provider": "openrouter",
+      "family": "tencent",
+      "api_model": "tencent/hy4-flash",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "grok",
+      "active": true,
+      "provider": "xai",
+      "family": "xai",
+      "api_model": "x-ai/grok-4.7",
+      "endpoint": "https://api.x.ai/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "mimo",
+      "active": true,
+      "provider": "xiaomi",
+      "family": "xiaomi",
+      "api_model": "xiaomi/mimo-v2.6-pro",
+      "endpoint": "https://api.xiaomimimo.com/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "glm",
+      "active": true,
+      "provider": "openrouter",
+      "family": "zhipu",
+      "api_model": "z-ai/glm-5.3",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 131072
+    },
+    {
+      "seat": "glm_legal",
+      "active": true,
+      "provider": "openrouter",
+      "family": "zhipu",
+      "api_model": "z-ai/glm-5.3-flashx-legal",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "haiku",
+      "active": false,
+      "provider": "openrouter",
+      "family": "anthropic",
+      "api_model": "anthropic/claude-haiku-5.5",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "ernie",
+      "active": false,
+      "provider": "openrouter",
+      "family": "baidu",
+      "api_model": "baidu/ernie-5.5-flash-preview:free",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "deepseek",
+      "active": false,
+      "provider": "openrouter",
+      "family": "deepseek",
+      "api_model": "deepseek/deepseek-v4.1-flash-1017",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "deepseek_debate",
+      "active": false,
+      "provider": "deepseek",
+      "family": "deepseek",
+      "api_model": "deepseek-flash",
+      "endpoint": "https://api.deepseek.com/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "gemini_deb",
+      "active": false,
+      "provider": "openrouter",
+      "family": "google",
+      "api_model": "google/gemini-4-hydrogen",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    },
+    {
+      "seat": "alt_minimax31",
+      "active": false,
+      "provider": "openrouter",
+      "family": "minimax",
+      "api_model": "minimax/minimax-m3.1-flash",
+      "endpoint": null,
+      "max_tokens": 64000
+    },
+    {
+      "seat": "glm_flash",
+      "active": false,
+      "provider": "openrouter",
+      "family": "zhipu",
+      "api_model": "z-ai/glm-5.3-flash",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "max_tokens": 64000
+    }
+  ],
+  "odv1_judge_order_v9": {
+    "panel": [
+      "gemini",
+      "qwen4max",
+      "hydrogen"
+    ],
+    "version": 9,
+    "alternate": [
+      "sol",
+      "sol62",
+      "spark",
+      "chatgpt",
+      "argon",
+      "sonnet",
+      "neon",
+      "opus",
+      "luna"
+    ]
+  },
+  "odv1_judge_order_v11": {
+    "version": 11,
+    "panel": [
+      "grok",
+      "qwen4max",
+      "hydrogen",
+      "gemini"
+    ],
+    "alternate": [
+      "sol",
+      "sol62",
+      "chatgpt",
+      "spark",
+      "neon",
+      "argon",
+      "opus",
+      "sonnet"
+    ]
+  }
+}

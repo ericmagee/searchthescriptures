@@ -1,0 +1,58 @@
+{
+  "package": "REVISION 20 (REV20-PANEL-DIVERSITY-ENFORCER)",
+  "base_main": {
+    "path": "live_snapshots/wf_main_rev19_readback.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "versionId": "60564580-469c-4844-995d-db8af68d6ef7",
+    "lib_sha16": "73544fbefee3a1ce",
+    "canon_md5": "c3618c13708be2ad83cc517897739227",
+    "canon_bytes": 3384057
+  },
+  "base_child": {
+    "path": "live_snapshots/wf_child_rev14_readback.json",
+    "id": "MqQHRl7mQQ0z8QdT",
+    "canon_md5": "c786be4d4626d41766bcd0dab0ecf9ad",
+    "canon_bytes": 81731
+  },
+  "ops_count": 10,
+  "lib_lines_changed": 0,
+  "lib_sha16": "73544fbefee3a1ce",
+  "child_changed": false,
+  "nodes_changed": [
+    {
+      "node": "Accept Build",
+      "old_sha256": "3842651044efc2a22d4589eddb1352af8b6ab71c4114de5f8b0f3997a5daf942",
+      "new_sha256": "92da94b76828f0c795a354222dfe90e9c95bca5908aeeb958902495cf06937e9",
+      "old_len": 5600,
+      "new_len": 6225
+    },
+    {
+      "node": "Init Seats",
+      "old_sha256": "d19e114626827565323fe13d6fb1262c58a3485f2e085aae1aa4e1a57d2f3c51",
+      "new_sha256": "00b0b4b5852cabd4b8a6c899b25c6c7909e8880cf8eb4ee1d0e7876e3aff3025",
+      "old_len": 12295,
+      "new_len": 12853
+    },
+    {
+      "node": "Resolve Seats",
+      "old_sha256": "94efb5d8368ee94d015119cdff4670719f374a8d7827395ef883172692bbc45c",
+      "new_sha256": "c3670cff8ea80543634f4e4eb2c6d95fe2f2c2d70709096b174ad56d86721a8b",
+      "old_len": 6863,
+      "new_len": 6902
+    }
+  ],
+  "main_canon_md5": "d363d24d1cffdd6e80e4fb7c01044beb",
+  "main_canon_bytes": 3385275,
+  "main_unpack_ok": true,
+  "main_code_nodes": 214,
+  "main_stub_nodes": 108,
+  "files": {
+    "patch": "candidate/rev20_panel_diversity/patch_rev20_panel_diversity.json",
+    "main": "candidate/rev20_panel_diversity/wf_main_rev20_panel_diversity_candidate.json",
+    "revert": "candidate/rev20_panel_diversity/revert_rev20_panel_diversity.json",
+    "diffs": "candidate/rev20_panel_diversity/s1_verbatim_diffs.md",
+    "sql": "candidate/rev20_panel_diversity/dash_judge_lineup_rev20.sql",
+    "verifier": "candidate/rev20_panel_diversity/verify_rev20_panel_diversity.js",
+    "fixture": "candidate/rev20_panel_diversity/replay_data/rev20_models_fixture.json"
+  }
+}
