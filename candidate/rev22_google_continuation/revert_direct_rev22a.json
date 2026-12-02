@@ -7,7 +7,7 @@
  "base_file": "candidate/rev21_44407_fixes/wf_direct_rev21_candidate.json",
  "base_file_sha256": "4910cdae491ccfe7850aacd42aa5824eb70c3df8ada2823717028017cef5541a",
  "cand_file": "candidate/rev22_google_continuation/wf_direct_rev22a_candidate.json",
- "cand_file_sha256": "d8595ab2adc92691c79a0b64bc799fc5d53a24d775e091e01c5612299ee8d38c",
+ "cand_file_sha256": "cb0e20e0bbe89323503b2c704162a76d8de1c55bbbb09febb0f2f5fc4cd7bc5c",
  "added_nodes": [
   "Gemini Hop Prep",
   "Gemini Hop Collect",

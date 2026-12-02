@@ -47,7 +47,7 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
   const recordedCalls = [];
   const terminalOutputs = {};
 
-  const makeAccessor = (nodeName) => ({
+  const makeAccessor = (currentItems = []) => (nodeName) => ({
     first() {
       const runs = nodeOutputs.get(nodeName);
       if (!runs || !runs.length || !runs[0] || !runs[0][0] || !runs[0][0].length) {
@@ -68,10 +68,15 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
       return runPorts[port] || [];
     },
     itemMatching(i) {
-      // Simulate n8n pairedItem loss when multiple items traverse loop Code nodes
       const runs = nodeOutputs.get(nodeName);
       if (!runs || !runs.length) throw new Error(`No paired item for ${nodeName}[${i}]`);
       const arr = runs[runs.length - 1][0] || [];
+      const cur = currentItems[i];
+      const pi = cur && cur.pairedItem && typeof cur.pairedItem.item === 'number' ? cur.pairedItem.item : null;
+      if (pi !== null) {
+        if (!arr[pi]) throw new Error(`Invalid pairedItem ${pi} for ${nodeName}`);
+        return arr[pi];
+      }
       if (arr.length > 1) {
         throw new Error(`Multiple items in ${nodeName} without explicit pairedItem link`);
       }
@@ -101,6 +106,7 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
     runCounts.set(node.name, runIdx + 1);
 
     let outPorts = [[]];
+    const accessorForTask = makeAccessor(task.items);
 
     if (node.type === 'n8n-nodes-base.webhook' || node.type === 'n8n-nodes-base.executeWorkflowTrigger') {
       outPorts = [task.items];
@@ -108,7 +114,7 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
       const fn = new Function('$input', '$json', '$', '$runIndex', node.parameters.jsCode);
       const $input = { all: () => task.items };
       const $json = task.items[0] ? task.items[0].json : undefined;
-      const res = fn($input, $json, makeAccessor, runIdx);
+      const res = fn($input, $json, accessorForTask, runIdx);
       const normRes = Array.isArray(res) ? res : (res ? [res] : []);
       outPorts = [normRes.map((x) => (x && typeof x === 'object' && 'json' in x ? x : { json: x }))];
     } else if (node.type === 'n8n-nodes-base.switch') {
@@ -120,7 +126,7 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
         const idx = evalN8nExpr(node.parameters.output, {
           $json: it.json || {},
           $runIndex: runIdx,
-          $: makeAccessor
+          $: accessorForTask
         });
         const n = Number(idx);
         if (Number.isInteger(n) && n >= 0 && n < numOut) {
@@ -139,7 +145,7 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
           const left = evalN8nExpr(c.leftValue, {
             $json: it.json || {},
             $runIndex: runIdx,
-            $: makeAccessor
+            $: accessorForTask
           });
           const op = c.operator && c.operator.operation;
           if (op === 'true') return Boolean(left) === true;
@@ -154,12 +160,12 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
       const outItems = [];
       for (let i = 0; i < task.items.length; i++) {
         const it = task.items[i];
-        const url = evalN8nExpr(node.parameters.url, { $json: it.json || {}, $runIndex: runIdx, $: makeAccessor });
-        const body = evalN8nExpr(node.parameters.jsonBody, { $json: it.json || {}, $runIndex: runIdx, $: makeAccessor });
+        const url = evalN8nExpr(node.parameters.url, { $json: it.json || {}, $runIndex: runIdx, $: accessorForTask });
+        const body = evalN8nExpr(node.parameters.jsonBody, { $json: it.json || {}, $runIndex: runIdx, $: accessorForTask });
         const callRec = { nodeName: node.name, runIdx, itemIdx: i, url, body: JSON.parse(JSON.stringify(body)), itemJson: it.json };
         recordedCalls.push(callRec);
         const resp = httpMock(callRec);
-        outItems.push({ json: resp });
+        outItems.push({ json: resp, ...(it.pairedItem !== undefined ? { pairedItem: it.pairedItem } : {}) });
       }
       outPorts = [outItems];
     } else {
@@ -491,6 +497,11 @@ check('T1.2', 'Early Alternate 3-item multi-hop Gemini batch (__early prepList[i
     }
   });
   assert.strictEqual(batchRun.recordedCalls.length, 6);
+  const collectRunsEa = batchRun.nodeOutputs.get('Gemini Hop Collect');
+  const collectFinalEa = collectRunsEa[collectRunsEa.length - 1][0];
+  collectFinalEa.forEach((it, idx) => {
+    assert.deepStrictEqual(it.pairedItem, { item: idx }, 'Missing explicit pairedItem on Early Alternate Gemini Hop Collect');
+  });
   const recs = batchRun.terminalOutputs['Record Early Alternate'][0].map((x) => x.json);
   assert.strictEqual(recs.length, 3);
   for (let idx = 0; idx < 3; idx++) {
@@ -531,7 +542,21 @@ check('T1.2', 'Early Alternate 3-item multi-hop Gemini batch (__early prepList[i
   assert.strictEqual(hopCapRec.p_reply.choices[0].finish_reason, 'length');
   assert.strictEqual(hopCapRec.p_reply.long_decode.truncated_by_hop_cap, true);
 
-  // Hop-2 error -> p_reply: null, p_error set, __early intact, _gem_continue deleted
+  // Hop-1 error -> p_reply: null, p_error set, __early intact, _gem_continue deleted
+  const errHop1Run = executeWorkflowGraph(eaCand, {
+    entryNodeName: 'Early Alternate In',
+    terminalStopNodes: ['Record Early Alternate'],
+    inputItems: makeEarlyAltInput(),
+    httpMock: () => ({ error: { message: 'early alt hop1 429', status: 429 } })
+  });
+  const errHop1Norm = errHop1Run.nodeOutputs.get('Normalize Early Alt Response')[0][0][0].json;
+  assert(!('_gem_continue' in errHop1Norm));
+  const errHop1Rec = errHop1Run.terminalOutputs['Record Early Alternate'][0][0].json;
+  assert.strictEqual(errHop1Rec.p_reply, null);
+  assert.strictEqual(errHop1Rec.p_error, 'early alt hop1 429');
+  assert.strictEqual(errHop1Rec.p_alt_seat, 'neon_alt');
+
+  // Hop-2 error (WALL-13766) -> preserves Hop-1 partial text as MAX_TOKENS/length + p_error=null + __early intact + _gem_continue deleted
   const errRun = executeWorkflowGraph(eaCand, {
     entryNodeName: 'Early Alternate In',
     terminalStopNodes: ['Record Early Alternate'],
@@ -543,8 +568,12 @@ check('T1.2', 'Early Alternate 3-item multi-hop Gemini batch (__early prepList[i
   const errNorm = errRun.nodeOutputs.get('Normalize Early Alt Response')[0][0][0].json;
   assert(!('_gem_continue' in errNorm));
   const errRec = errRun.terminalOutputs['Record Early Alternate'][0][0].json;
-  assert.strictEqual(errRec.p_reply, null);
-  assert.strictEqual(errRec.p_error, 'early alt 429');
+  assert.strictEqual(errRec.p_error, null);
+  assert.strictEqual(errRec.p_reply.choices[0].message.content, 'ok-');
+  assert.strictEqual(errRec.p_reply.choices[0].finish_reason, 'length');
+  assert.strictEqual(errRec.p_reply.long_decode.truncated_by_hop_error, true);
+  assert.strictEqual(errRec.p_reply.long_decode.error_on_hop, 2);
+  assert.strictEqual(errRec.p_reply.long_decode.hop_error, 'early alt 429');
   assert.strictEqual(errRec.p_alt_seat, 'neon_alt');
 
   // ppj_310 OpenRouter pass-through identical to Rev 14 base
@@ -569,7 +598,7 @@ check('T1.2', 'Early Alternate 3-item multi-hop Gemini batch (__early prepList[i
   assert.strictEqual(orCand.recordedCalls[0].nodeName, 'Early Alternate Call openrouter');
   assert.deepStrictEqual(orCand.terminalOutputs['Record Early Alternate'], orBase.terminalOutputs['Record Early Alternate']);
 
-  return 'batch3_early_ordered=true fix1_no_tok=length hop_cap=4 err_clean=true ppj_310_identical=true';
+  return 'batch3_early_ordered=true pairedItem=ok fix1_no_tok=length hop_cap=4 hop2_err=partial_length hop1_err=null ppj_310_identical=true';
 });
 
 // ==================== T2.1 ====================
@@ -630,7 +659,17 @@ check('T2.1', 'ODV1 Cure Call BEFORE/AFTER 2-hop recovery + FIX 1 + caps + err +
   assert.strictEqual(cureTokOut.choices[0].finish_reason, 'length');
   assert.strictEqual(cureTokOut.long_decode.truncated_by_token_cap, true);
 
-  // Hop-2 error -> preserves Hop-1 accumulated usage/cost and strips _gem_continue
+  // Hop-1 error -> emits { error } cleanly & strips _gem_continue
+  const cureHop1Err = executeWorkflowGraph(cureCand, {
+    entryNodeName: 'Cure Call In',
+    inputItems: makeCureInput(),
+    httpMock: () => ({ error: { message: 'cure auth 401', statusCode: 401 } })
+  });
+  const cureHop1ErrOut = cureHop1Err.nodeOutputs.get('Normalize Cure Response')[0][0][0].json;
+  assert(!('_gem_continue' in cureHop1ErrOut));
+  assert.strictEqual(cureHop1ErrOut.error.message, 'cure auth 401');
+
+  // Hop-2 error (WALL-13766) -> preserves Hop-1 partial RESPONSE text as MAX_TOKENS/length + usage/cost + strips _gem_continue
   const cureErr = executeWorkflowGraph(cureCand, {
     entryNodeName: 'Cure Call In',
     inputItems: makeCureInput(),
@@ -640,10 +679,14 @@ check('T2.1', 'ODV1 Cure Call BEFORE/AFTER 2-hop recovery + FIX 1 + caps + err +
   });
   const cureErrOut = cureErr.nodeOutputs.get('Normalize Cure Response')[0][0][0].json;
   assert(!('_gem_continue' in cureErrOut));
-  assert.strictEqual(cureErrOut.error.message, 'cure timeout');
+  assert.strictEqual(cureErrOut.error, undefined);
+  assert.strictEqual(cureErrOut.choices[0].message.content, 'part1');
+  assert.strictEqual(cureErrOut.choices[0].finish_reason, 'length');
   assert.strictEqual(cureErrOut.usageMetadata.candidatesTokenCount, 50);
   assert.strictEqual(cureErrOut.cost_usd, 0.01);
+  assert.strictEqual(cureErrOut.long_decode.truncated_by_hop_error, true);
   assert.strictEqual(cureErrOut.long_decode.error_on_hop, 2);
+  assert.strictEqual(cureErrOut.long_decode.hop_error, '504: cure timeout');
 
   // route=6 Skip Return untouched
   const skipItem = { route: 6, parent_exec: '99201', item: { keep_me: 'skip-ok', idx: 7 } };

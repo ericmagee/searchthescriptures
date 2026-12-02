@@ -21,8 +21,8 @@
     "path": "candidate/rev22_google_continuation_siblings/wf_early_alt_rev22a_candidate.json",
     "id": "SX4ZWtgHNs96uBOo",
     "nodes": 18,
-    "canon_md5": "9ad147b06637cfb4b1006e9c723b6042",
-    "canon_bytes": 27378,
+    "canon_md5": "a46eea17d106cc87bc1d825d2606f950",
+    "canon_bytes": 29474,
     "norm_old_sha256": "3d6409a2048e7c87c53a2a05cfc692957287a29a905afa61a21126d47ce0ae2e",
     "norm_new_sha256": "3bb98d088165ce9b3cf5be57afec2157f8a913b51e601fa51bb593eef80525ad"
   },
@@ -30,8 +30,8 @@
     "path": "candidate/rev22_google_continuation_siblings/wf_cure_rev22a_candidate.json",
     "id": "c7366RPLb8vdMQg6",
     "nodes": 18,
-    "canon_md5": "1a0ebbc3d8ac42180c26f8c9834625ba",
-    "canon_bytes": 26847,
+    "canon_md5": "9663d0c965e8ad2a20ad1cf1d71331ea",
+    "canon_bytes": 28943,
     "norm_old_sha256": "e7f137c35c102763926c9c0d25f632a23003a893850a66ebfd128a1118a68834",
     "norm_new_sha256": "a771a330727d8dbd0124ae4143c9b00a5e5aadda3aab1dba9b6456339c8df7be"
   },
@@ -41,10 +41,10 @@
   },
   "shared_added_nodes": {
     "Gemini Hop Prep": {
-      "sha256": "1e929c6b0b0fdaab6eaa846c3401715ae3662c17abfb22b3406cbd3202556e02"
+      "sha256": "d4d4d627075a88db4d77f78d39a8b0dbc5a6fd139a1d69bcb9639ba18f126283"
     },
     "Gemini Hop Collect": {
-      "sha256": "d921ce9d4af7fd97152cec69ccc2a5088262dcc4a38ab640dd680f5b8dae3d52"
+      "sha256": "6d54b264363a64c622bc7c7bd410af6f6094a77e0012df1dff1b01ed4b5c5f4b"
     },
     "Gemini Continue?": {
       "type": "n8n-nodes-base.if",

@@ -52,7 +52,7 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
   const recordedCalls = [];
   const terminalOutputs = {};
 
-  const makeAccessor = (nodeName) => ({
+  const makeAccessor = (currentItems = []) => (nodeName) => ({
     first() {
       const runs = nodeOutputs.get(nodeName);
       if (!runs || !runs.length || !runs[0] || !runs[0][0] || !runs[0][0].length) {
@@ -73,10 +73,15 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
       return runPorts[port] || [];
     },
     itemMatching(i) {
-      // Simulate n8n itemMatching failure when intermediate Code nodes don't emit pairedItem
       const runs = nodeOutputs.get(nodeName);
       if (!runs || !runs.length) throw new Error(`No paired item for ${nodeName}[${i}]`);
       const arr = runs[runs.length - 1][0] || [];
+      const cur = currentItems[i];
+      const pi = cur && cur.pairedItem && typeof cur.pairedItem.item === 'number' ? cur.pairedItem.item : null;
+      if (pi !== null) {
+        if (!arr[pi]) throw new Error(`Invalid pairedItem ${pi} for ${nodeName}`);
+        return arr[pi];
+      }
       if (arr.length > 1) {
         throw new Error(`Multiple items in ${nodeName} without explicit pairedItem link`);
       }
@@ -106,6 +111,7 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
     runCounts.set(node.name, runIdx + 1);
 
     let outPorts = [[]]; // default 1 output port
+    const accessorForTask = makeAccessor(task.items);
 
     if (node.type === 'n8n-nodes-base.webhook' || node.type === 'n8n-nodes-base.executeWorkflowTrigger') {
       outPorts = [task.items];
@@ -113,7 +119,7 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
       const fn = new Function('$input', '$json', '$', '$runIndex', node.parameters.jsCode);
       const $input = { all: () => task.items };
       const $json = task.items[0] ? task.items[0].json : undefined;
-      const res = fn($input, $json, makeAccessor, runIdx);
+      const res = fn($input, $json, accessorForTask, runIdx);
       const normRes = Array.isArray(res) ? res : (res ? [res] : []);
       outPorts = [normRes.map((x) => (x && typeof x === 'object' && 'json' in x ? x : { json: x }))];
     } else if (node.type === 'n8n-nodes-base.switch') {
@@ -125,7 +131,7 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
         const idx = evalN8nExpr(node.parameters.output, {
           $json: it.json || {},
           $runIndex: runIdx,
-          $: makeAccessor
+          $: accessorForTask
         });
         const n = Number(idx);
         if (Number.isInteger(n) && n >= 0 && n < numOut) {
@@ -144,7 +150,7 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
           const left = evalN8nExpr(c.leftValue, {
             $json: it.json || {},
             $runIndex: runIdx,
-            $: makeAccessor
+            $: accessorForTask
           });
           const op = c.operator && c.operator.operation;
           if (op === 'true') return Boolean(left) === true;
@@ -159,12 +165,12 @@ function executeWorkflowGraph(wf, { entryNodeName, terminalStopNodes = [], input
       const outItems = [];
       for (let i = 0; i < task.items.length; i++) {
         const it = task.items[i];
-        const url = evalN8nExpr(node.parameters.url, { $json: it.json || {}, $runIndex: runIdx, $: makeAccessor });
-        const body = evalN8nExpr(node.parameters.jsonBody, { $json: it.json || {}, $runIndex: runIdx, $: makeAccessor });
+        const url = evalN8nExpr(node.parameters.url, { $json: it.json || {}, $runIndex: runIdx, $: accessorForTask });
+        const body = evalN8nExpr(node.parameters.jsonBody, { $json: it.json || {}, $runIndex: runIdx, $: accessorForTask });
         const callRec = { nodeName: node.name, runIdx, itemIdx: i, url, body: JSON.parse(JSON.stringify(body)), itemJson: it.json };
         recordedCalls.push(callRec);
         const resp = httpMock(callRec);
-        outItems.push({ json: resp });
+        outItems.push({ json: resp, ...(it.pairedItem !== undefined ? { pairedItem: it.pairedItem } : {}) });
       }
       outPorts = [outItems];
     } else {
@@ -469,7 +475,18 @@ check('T1.1', 'Run 44407 ppj_309 2-hop recovery + BEFORE/AFTER diff + usageMetad
   assert.strictEqual(cu.inTok, 161518);
   assert.strictEqual(cu.outTok, 8647);
   assert.strictEqual(cu.thTok, 58539);
-  return `before_len=${beforeResp.choices[0].message.content.length}(length) -> after_len=${afterResp.choices[0].message.content.length}(stop) hops=2 cost=0.04`;
+
+  // WALL-13766 Note (1): Exact Run 44407 gemini-4-hydrogen 2-hop USD calculation (model_prices: in=$1.50/1M, cr=$0.075/1M, out=$7.50/1M) using Postgres-exact integer billionths round-half-up
+  const priceHyd = (inTot, cr, outTot) => Math.round(((inTot - cr) * 1500 + cr * 75 + outTot * 7500) / 1000) / 1e6;
+  const usdHop1 = priceHyd(80759, 0, 8197 + 57339); // $0.612659 (exact Run 44407 call_costs[8])
+  const usd2HopUncached = priceHyd(80759 * 2, 0, 8197 + 57339 + 450 + 1200);
+  const usd2HopCached50k = priceHyd(80759 * 2, 50000, 8197 + 57339 + 450 + 1200);
+  const usd2HopMax131k = priceHyd(80759 * 2, 0, 131072);
+  assert.strictEqual(usdHop1, 0.612659);
+  assert.strictEqual(usd2HopUncached, 0.746172);
+  assert.strictEqual(usd2HopCached50k, 0.674922);
+  assert.strictEqual(usd2HopMax131k, 1.225317);
+  return `before_len=${beforeResp.choices[0].message.content.length}(length) -> after_len=${afterResp.choices[0].message.content.length}(stop) hops=2 hyd_2hop_usd=${usd2HopUncached}(uncached)/${usd2HopCached50k}(cr50k)/max131k=${usd2HopMax131k}`;
 });
 
 // ==================== T1.2 ====================
@@ -625,7 +642,7 @@ check('T1.5', 'Single-hop controls (ppj_308 STOP, MAX_TOKENS, missing token, SAF
   assert.strictEqual(rSafe.recordedCalls.length, 1);
   assert.strictEqual(JSON.parse(rSafe.terminalOutputs['Store Reply'][0][0].json.payload.response_text).choices[0].finish_reason, 'safety');
 
-  // T1.5e: Mid-loop Hop 2 HTTP/API error preserves Hop 1 accumulated usage/cost & strips _gem_continue
+  // T1.5e (WALL-13766): Mid-loop Hop 2 HTTP/API error preserves Hop 1 partial text as MAX_TOKENS/length + usage/cost + long_decode
   const rErr = executeWorkflowGraph(ppjCand, {
     entryNodeName: 'Panel Judge Call',
     terminalStopNodes: ['Store Reply'],
@@ -634,21 +651,47 @@ check('T1.5', 'Single-hop controls (ppj_308 STOP, MAX_TOKENS, missing token, SAF
       ? {
         candidates: [{ content: { role: 'model', parts: [{ text: 'partial-' }] }, finishReason: 'CONTINUATION', continuationToken: 'tok-e' }],
         usageMetadata: { promptTokenCount: 4000, candidatesTokenCount: 15000, thoughtsTokenCount: 5000, totalTokenCount: 24000 },
-        cost_usd: 0.03
+        cost_usd: 0.03,
+        modelVersion: 'gemini-2.5-pro',
+        responseId: 'resp-hop1'
       }
       : { error: { message: 'rate limit exceeded', statusCode: 429 } })
   });
   assert.strictEqual(rErr.recordedCalls.length, 2);
   const oErr = JSON.parse(rErr.terminalOutputs['Store Reply'][0][0].json.payload.response_text);
-  assert(!('_gem_continue' in oErr), '_gem_continue leaked into error payload');
-  assert.strictEqual(oErr.error.message, 'rate limit exceeded');
-  assert.strictEqual(oErr.error.statusCode, 429);
+  assert(!('_gem_continue' in oErr), '_gem_continue leaked into hop2-error cut payload');
+  assert.strictEqual(oErr.error, undefined, 'Hop >= 2 error with prior text must not return {error}');
+  assert.strictEqual(oErr.choices[0].message.content, 'partial-');
+  assert.strictEqual(oErr.choices[0].finish_reason, 'length');
   assert.strictEqual(oErr.usageMetadata.candidatesTokenCount, 15000);
   assert.strictEqual(oErr.usageMetadata.thoughtsTokenCount, 5000);
   assert.strictEqual(oErr.cost_usd, 0.03);
-  assert.strictEqual(oErr.long_decode.error_on_hop, 2);
-  assert.strictEqual(oErr.long_decode.partial_text_len, 8);
-  return 'ppj_308=stop MAX_TOKENS=length missing_tok=length SAFETY=safety mid_err=usage_preserved&_gem_continue_deleted';
+  assert.deepStrictEqual(oErr.long_decode, {
+    hops: 2,
+    hop_cap: 4,
+    token_cap: 262144,
+    truncated_by_hop_cap: false,
+    truncated_by_token_cap: false,
+    truncated_by_hop_error: true,
+    error_on_hop: 2,
+    partial_text_len: 8,
+    hop_error: '429: rate limit exceeded',
+    final_finish_reason: 'MAX_TOKENS'
+  });
+
+  // T1.5f: Hop 1 error (zero prior successful hops) continues to emit { error } & strips _gem_continue
+  const rHop1Err = executeWorkflowGraph(ppjCand, {
+    entryNodeName: 'Panel Judge Call',
+    terminalStopNodes: ['Store Reply'],
+    inputItems: makePpjGoogleInput(),
+    httpMock: () => ({ error: { message: 'bad api key', statusCode: 401 } })
+  });
+  assert.strictEqual(rHop1Err.recordedCalls.length, 1);
+  const oHop1Err = JSON.parse(rHop1Err.terminalOutputs['Store Reply'][0][0].json.payload.response_text);
+  assert(!('_gem_continue' in oHop1Err));
+  assert.strictEqual(oHop1Err.error.message, 'bad api key');
+  assert.strictEqual(oHop1Err.error.statusCode, 401);
+  return 'ppj_308=stop MAX_TOKENS=length missing_tok=length SAFETY=safety hop2_err=partial_length hop1_err=error_clean';
 });
 
 // ==================== T2.1 ====================
@@ -712,6 +755,11 @@ check('T2.1', 'Direct LLM Call 3-item multi-hop Gemini batch + error cleanup + p
   // Round 1 called 3 items, Round 2 called 2 pending items, Round 3 called 1 pending item = 6 HTTP calls total
   assert.strictEqual(directRun.recordedCalls.length, 6, 'Expected 3+2+1=6 HTTP calls in staggered batch');
   assert.strictEqual(directRun.runCounts.get('Normalize Direct Response'), 1, 'Normalize Direct Response must execute ONCE when all slots finish');
+  const collectRunsDir = directRun.nodeOutputs.get('Gemini Hop Collect');
+  const collectFinalDir = collectRunsDir[collectRunsDir.length - 1][0];
+  collectFinalDir.forEach((it, idx) => {
+    assert.deepStrictEqual(it.pairedItem, { item: idx }, 'Missing explicit pairedItem on Direct Gemini Hop Collect');
+  });
   const outRuns = directRun.nodeOutputs.get('Normalize Direct Response');
   const normItems = outRuns[0][0].map((x) => x.json);
   assert.strictEqual(normItems.length, 3);
@@ -725,7 +773,7 @@ check('T2.1', 'Direct LLM Call 3-item multi-hop Gemini batch + error cleanup + p
   assert.strictEqual(normItems[2].usageMetadata.candidatesTokenCount, 150);
   for (const ni of normItems) assert(!('_gem_continue' in ni), '_gem_continue leaked in Direct normalized output');
 
-  // T2.1b: Direct error strips _gem_continue
+  // T2.1b: Direct Hop-1 error preserves { error } and strips _gem_continue
   const directErrRun = executeWorkflowGraph(directCand, {
     entryNodeName: 'Direct LLM In',
     inputItems: [batchInputs[0]],
@@ -734,6 +782,41 @@ check('T2.1', 'Direct LLM Call 3-item multi-hop Gemini batch + error cleanup + p
   const directErrOut = directErrRun.nodeOutputs.get('Normalize Direct Response')[0][0][0].json;
   assert(!('_gem_continue' in directErrOut), '_gem_continue leaked in Direct error output');
   assert.strictEqual(directErrOut.error.message, 'direct boom');
+
+  // T2.1d: Direct staggered 3-item batch where item 1 hits Hop-2 503 error (WALL-13766 preserves Hop-1 partial text cleanly)
+  const batchErrRun = executeWorkflowGraph(directCand, {
+    entryNodeName: 'Direct LLM In',
+    inputItems: batchInputs,
+    httpMock: ({ body }) => {
+      const prompt = body.contents[0].parts[0].text;
+      const tok = body.continuationToken || '';
+      if (prompt === 'Item0 prompt') {
+        return { candidates: [{ content: { role: 'model', parts: [{ text: 'B0-ok' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 10, totalTokenCount: 110 } };
+      }
+      if (prompt === 'Item1 prompt') {
+        if (!tok) return { candidates: [{ content: { role: 'model', parts: [{ text: 'B1-partial' }] }, finishReason: 'CONTINUATION', continuationToken: 'b1-t' }], usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 20, totalTokenCount: 220 }, cost_usd: 0.02 };
+        return { error: { message: 'upstream 503', statusCode: 503 } };
+      }
+      if (prompt === 'Item2 prompt') {
+        if (!tok) return { candidates: [{ content: { role: 'model', parts: [{ text: 'B2-a+' }] }, finishReason: 'CONTINUATION', continuationToken: 'b2-t' }], usageMetadata: { promptTokenCount: 300, candidatesTokenCount: 30, totalTokenCount: 330 } };
+        return { candidates: [{ content: { role: 'model', parts: [{ text: 'B2-b' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 300, candidatesTokenCount: 40, totalTokenCount: 340 } };
+      }
+      throw new Error(`Unexpected prompt: ${prompt}`);
+    }
+  });
+  const bErrItems = batchErrRun.nodeOutputs.get('Normalize Direct Response')[0][0].map((x) => x.json);
+  assert.strictEqual(bErrItems.length, 3);
+  assert.strictEqual(bErrItems[0].choices[0].message.content, 'B0-ok');
+  assert.strictEqual(bErrItems[0].choices[0].finish_reason, 'stop');
+  assert.strictEqual(bErrItems[1].error, undefined);
+  assert.strictEqual(bErrItems[1].choices[0].message.content, 'B1-partial');
+  assert.strictEqual(bErrItems[1].choices[0].finish_reason, 'length');
+  assert.strictEqual(bErrItems[1].long_decode.truncated_by_hop_error, true);
+  assert.strictEqual(bErrItems[1].long_decode.error_on_hop, 2);
+  assert.strictEqual(bErrItems[1].cost_usd, 0.02);
+  assert.strictEqual(bErrItems[2].choices[0].message.content, 'B2-a+B2-b');
+  assert.strictEqual(bErrItems[2].choices[0].finish_reason, 'stop');
+  for (const bi of bErrItems) assert(!('_gem_continue' in bi));
 
   // T2.1c: Non-Google pass-through (ppj_310 OpenRouter) bypasses Gemini loop completely in BOTH workflows
   const ppj310Input = makePpjGoogleInput({

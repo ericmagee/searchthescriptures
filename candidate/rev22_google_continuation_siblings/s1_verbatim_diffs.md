@@ -1,9 +1,9 @@
 # Revision 22A-Siblings (`REV22A-GOOGLE-CONTINUATION-SIBLINGS`) Verbatim Diffs (`s1_verbatim_diffs`)
 
 - **Base Early Alternate (Rev 14):** `live_snapshots/wf_early_alt_rev14_readback.json` (`id=SX4ZWtgHNs96uBOo`, `versionId=01e255d9-a31e-4436-878d-50dae589d214`, `nodes=15`, `canon_md5=ecfdd01afa668234b6e224c44a6df160`, `canon_bytes=20053`)
-- **Candidate Early Alternate (Rev 22A):** `candidate/rev22_google_continuation_siblings/wf_early_alt_rev22a_candidate.json` (`nodes=18`, `canon_md5=9ad147b06637cfb4b1006e9c723b6042`, `canon_bytes=27378`)
+- **Candidate Early Alternate (Rev 22A):** `candidate/rev22_google_continuation_siblings/wf_early_alt_rev22a_candidate.json` (`nodes=18`, `canon_md5=a46eea17d106cc87bc1d825d2606f950`, `canon_bytes=29474`)
 - **Base ODV1 Cure Call (Rev 19):** `live_snapshots/wf_cure_rev19_readback.json` (`id=c7366RPLb8vdMQg6`, `versionId=7d539a8e-e74c-49a7-abf0-1f0ff2fe2cdd`, `nodes=15`, `canon_md5=6acc8545027f02374701ba4c009b1074`, `canon_bytes=19522`)
-- **Candidate ODV1 Cure Call (Rev 22A):** `candidate/rev22_google_continuation_siblings/wf_cure_rev22a_candidate.json` (`nodes=18`, `canon_md5=1a0ebbc3d8ac42180c26f8c9834625ba`, `canon_bytes=26847`)
+- **Candidate ODV1 Cure Call (Rev 22A):** `candidate/rev22_google_continuation_siblings/wf_cure_rev22a_candidate.json` (`nodes=18`, `canon_md5=9663d0c965e8ad2a20ad1cf1d71331ea`, `canon_bytes=28943`)
 
 ## 1. Graph Topology Change (4-Workflow Parity with PPJ & Direct LLM Call)
 
@@ -18,14 +18,18 @@
 
 ## 2. Shared Added Nodes (`Gemini Hop Prep` & `Gemini Hop Collect`)
 
-- **`Gemini Hop Prep` jsCode sha256 (4-workflow identical):** `1e929c6b0b0fdaab6eaa846c3401715ae3662c17abfb22b3406cbd3202556e02`
-- **`Gemini Hop Collect` jsCode sha256 (4-workflow identical):** `d921ce9d4af7fd97152cec69ccc2a5088262dcc4a38ab640dd680f5b8dae3d52`
+- **`Gemini Hop Prep` jsCode sha256 (4-workflow identical):** `d4d4d627075a88db4d77f78d39a8b0dbc5a6fd139a1d69bcb9639ba18f126283`
+- **`Gemini Hop Collect` jsCode sha256 (4-workflow identical):** `6d54b264363a64c622bc7c7bd410af6f6094a77e0012df1dff1b01ed4b5c5f4b`
 
 ```javascript
-const items = $input.all().map((it) => (it && it.json) || {});
+const rawIn = $input.all();
+const items = rawIn.map((it) => (it && it.json) || {});
 if (!items.length) return [];
 if (items[0]._gem_loop === true && items[0]._gem_slotState) {
-  return items.map((it) => ({ json: it }));
+  return rawIn.map((it, idx) => ({
+    json: (it && it.json) || {},
+    pairedItem: (it && it.pairedItem !== undefined) ? it.pairedItem : { item: idx }
+  }));
 }
 const slots = items.map((it, idx) => ({
   idx,
@@ -33,6 +37,9 @@ const slots = items.map((it, idx) => ({
   baseReqBody: it.req_body,
   hops: 0,
   textParts: [],
+  lastGoodModel: null,
+  lastGoodModelVersion: null,
+  lastGoodResponseId: null,
   promptTokenCount: 0,
   candidatesTokenCount: 0,
   thoughtsTokenCount: 0,
@@ -47,14 +54,15 @@ const slots = items.map((it, idx) => ({
   done: false,
   result: null
 }));
-return items.map((it, idx) => ({
+return rawIn.map((it, idx) => ({
   json: {
     model: slots[idx].baseModel,
-    req_body: it.req_body,
+    req_body: (it && it.json && it.json.req_body),
     _gem_loop: true,
     _gem_orig_idx: idx,
     _gem_slotState: idx === 0 ? slots : null
-  }
+  },
+  pairedItem: (it && it.pairedItem !== undefined) ? it.pairedItem : { item: idx }
 }));
 ```
 
@@ -74,7 +82,7 @@ const holder = prepItems.find((p) => Array.isArray(p && p._gem_slotState)) || {}
 const slots = JSON.parse(JSON.stringify(holder._gem_slotState || []));
 
 if (!slots.length) {
-  return resps.map((r) => ({ json: Object.assign({}, r, { _gem_continue: false }) }));
+  return resps.map((r, idx) => ({ json: Object.assign({}, r, { _gem_continue: false }), pairedItem: { item: idx } }));
 }
 
 const buildUsage = (s) => {
@@ -121,20 +129,48 @@ for (let i = 0; i < resps.length; i++) {
   }
 
   if (resp.error) {
+    const combinedErrText = s.textParts.join('');
+    const rawErr = resp.error;
+    const errMsg = typeof rawErr === 'string'
+      ? rawErr
+      : String((rawErr && (rawErr.message || rawErr.description || rawErr.status || rawErr.statusCode || rawErr.code)) || JSON.stringify(rawErr));
+    const errCode = rawErr && typeof rawErr === 'object' ? (rawErr.statusCode || rawErr.status || rawErr.code || null) : null;
+    const shortHopErr = (((errCode && !errMsg.includes(String(errCode))) ? (String(errCode) + ': ') : '') + errMsg).slice(0, 200);
+    if (s.hops > 1 || combinedErrText.length > 0) {
+      const cutOut = {
+        candidates: [{
+          content: { role: 'model', parts: [{ text: combinedErrText }] },
+          finishReason: 'MAX_TOKENS',
+          index: 0
+        }],
+        long_decode: {
+          hops: s.hops,
+          hop_cap: MAX_HOPS,
+          token_cap: MAX_OUT_TOKENS,
+          truncated_by_hop_cap: false,
+          truncated_by_token_cap: false,
+          truncated_by_hop_error: true,
+          error_on_hop: s.hops,
+          partial_text_len: combinedErrText.length,
+          hop_error: shortHopErr,
+          final_finish_reason: 'MAX_TOKENS'
+        }
+      };
+      if (s.lastGoodModel) cutOut.model = s.lastGoodModel;
+      else if (s.baseModel) cutOut.model = s.baseModel;
+      if (s.lastGoodModelVersion) cutOut.modelVersion = s.lastGoodModelVersion;
+      if (s.lastGoodResponseId) cutOut.responseId = s.lastGoodResponseId;
+      if (s.hasUsage) cutOut.usageMetadata = buildUsage(s);
+      if (s.hasCost) cutOut.cost_usd = Number(s.costSum.toFixed(10));
+      s.done = true;
+      s.baseReqBody = null;
+      s.pendingToken = null;
+      s.result = cutOut;
+      continue;
+    }
     const errOut = Object.assign({}, resp);
     if (s.hasUsage) errOut.usageMetadata = buildUsage(s);
     if (s.hasCost) errOut.cost_usd = Number(s.costSum.toFixed(10));
-    if (s.hops > 1) {
-      errOut.long_decode = {
-        hops: s.hops,
-        hop_cap: MAX_HOPS,
-        token_cap: MAX_OUT_TOKENS,
-        truncated_by_hop_cap: false,
-        truncated_by_token_cap: false,
-        partial_text_len: s.textParts.join('').length,
-        error_on_hop: s.hops
-      };
-    }
     if (!errOut.model && s.baseModel) errOut.model = s.baseModel;
     s.done = true;
     s.baseReqBody = null;
@@ -142,6 +178,10 @@ for (let i = 0; i < resps.length; i++) {
     s.result = errOut;
     continue;
   }
+
+  if (resp.model) s.lastGoodModel = resp.model;
+  if (resp.modelVersion) s.lastGoodModelVersion = resp.modelVersion;
+  if (resp.responseId) s.lastGoodResponseId = resp.responseId;
 
   const cands = Array.isArray(resp.candidates) ? resp.candidates : [];
   const c0 = cands[0] || null;
@@ -210,15 +250,17 @@ if (pending.length) {
         _gem_continue: true,
         _gem_orig_idx: s.idx,
         _gem_slotState: k === 0 ? slots : null
-      }
+      },
+      pairedItem: { item: k }
     };
   });
 }
 
-return slots.map((s) => ({
+return slots.map((s, idx) => ({
   json: Object.assign({}, s.result || { error: { message: 'Gemini continuation loop exited cleanly without result' } }, {
     _gem_continue: false
-  })
+  }),
+  pairedItem: { item: typeof s.idx === 'number' ? s.idx : idx }
 }));
 ```
 

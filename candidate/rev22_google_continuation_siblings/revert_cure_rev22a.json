@@ -7,7 +7,7 @@
  "base_file": "live_snapshots/wf_cure_rev19_readback.json",
  "base_file_sha256": "e63ff4bf73dd0d20c30f594783925da42ad5cfb42929b486371fb13e98a0a304",
  "cand_file": "candidate/rev22_google_continuation_siblings/wf_cure_rev22a_candidate.json",
- "cand_file_sha256": "482177389840dfea4385706f6cda81fbd178b5f9dd0b6cc2d3e522035d0dfe59",
+ "cand_file_sha256": "b2db6c15709ba24b9379bbd52805d087c2ac96b7aa1a2e39fe2ce2b42231194c",
  "added_nodes": [
   "Gemini Hop Prep",
   "Gemini Hop Collect",
