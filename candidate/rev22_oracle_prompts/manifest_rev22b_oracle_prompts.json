@@ -1,0 +1,96 @@
+{
+  "package": "REVISION 22B (REV22B-ORACLE-PROMPTS)",
+  "items": [
+    "P1b",
+    "P1c",
+    "P3",
+    "P5b",
+    "P6a",
+    "P6b"
+  ],
+  "base_main": {
+    "path": "candidate/rev21_44407_fixes/wf_main_rev21_candidate.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "lib_sha16": "f574dcd26526e58a",
+    "canon_md5": "d43b89aff75475a6eb45b982abe93746",
+    "canon_bytes": 3386051
+  },
+  "base_child": {
+    "path": "live_snapshots/wf_child_rev19_readback.json",
+    "id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "d070fc9a-5fa1-428f-bfe3-259c2ec5beb7",
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "canon_bytes": 81895
+  },
+  "child_changed": false,
+  "shared_library_changed": false,
+  "main": {
+    "ops_count": 6,
+    "nodes_modified": [
+      "Init with Guards",
+      "D3 Build",
+      "D4 Build",
+      "Build Save Body"
+    ],
+    "node_hashes": {
+      "Init with Guards": {
+        "before_len": 35690,
+        "after_len": 36767,
+        "before_sha256": "da6b3f72f28c31b1480fe47ddd3eb48972fe2c058fe31f53f75d1998a8c44ebb",
+        "after_sha256": "a56c6275c767819ad992577a21c39ef86605e9ed6c331271134afa1a7e52da72"
+      },
+      "D3 Build": {
+        "before_len": 27787,
+        "after_len": 28097,
+        "before_sha256": "39cd79a3ae29e00cfc1f73657597d5faccd3cb0b5e6b2bcfe92c729672b5cf1e",
+        "after_sha256": "0f594d916237ce3bd08d88680be85b024e637b221c2956409bd16c4caedd1100"
+      },
+      "D4 Build": {
+        "before_len": 53967,
+        "after_len": 54201,
+        "before_sha256": "dcd69e5a522f96aaf3d068ec25a67b7d4f36768345a877f8f511b5105093af1e",
+        "after_sha256": "66591e7d4a25174c5e07f8198cda1bff755dcc0af6b32ebb953390c3195b8c1f"
+      },
+      "Build Save Body": {
+        "before_len": 74347,
+        "after_len": 74983,
+        "before_sha256": "161fe10c1aaeaba0c716752750ae58eb02a938602425eb0eea5306981f7a7e22",
+        "after_sha256": "781814d7f97e8b29031540a4e58a1a6283ad33a86754b2c3130dfbcd716cf9b7"
+      }
+    },
+    "lib_sha16": "f574dcd26526e58a",
+    "canon_md5": "e136916f230c861a91415aa47fa3f6b1",
+    "canon_bytes": 3388320,
+    "revert_exact_match": true,
+    "guardrails": {
+      "emDash": 0,
+      "cr": 0,
+      "r040": 0,
+      "s3": 0,
+      "bibleVerses": 0,
+      "strongs": 0
+    }
+  },
+  "files": {
+    "wf_main_rev22b_candidate.json": {
+      "bytes": 3939459,
+      "sha256_16": "ae997628ff47ef5b"
+    },
+    "patch_rev22b_main.json": {
+      "bytes": 5886,
+      "sha256_16": "ac1ed1487b04e11a"
+    },
+    "revert_main_rev22b.json": {
+      "bytes": 197242,
+      "sha256_16": "250a822621d24988"
+    },
+    "s1_verbatim_diffs.md": {
+      "bytes": 6250,
+      "sha256_16": "5516a36e96536666"
+    },
+    "replay_data/rev22b_44407_fixture.json": {
+      "bytes": 115749,
+      "sha256_16": "fa924c5ac3f6c5b1"
+    }
+  }
+}
