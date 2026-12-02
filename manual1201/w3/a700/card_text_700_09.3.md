@@ -11,7 +11,7 @@ WHAT CHANGES, IN PLAIN WORDS
 - 29 lines of the older text are corrected or given a status:
   1. Error in the live part, corrected: it says the gate takes off a send-back count made under the layers rule (v58) and the self-check rule (v60). The code does not: the gate's test takes the counts of v40 to v49, v51, v64 and v65 only. W1 has sent the question whether that is intended to the coordinator; the manual now states the fact. No engine change follows from this card.
   2. The assumption check (E-ASSUME) is no longer a trial. It is ENFORCED: its item is sent back to the judge, and an uncured item counts against the seat (AUDIT v65). The older text said trial, record-only. Where its nodes run today is written.
-  3. The second reading (E-REREAD) is off by default since Revision 13: it runs only when a launch sends reread_enabled true. 1,096 second-reading rows are on record; none stands in the six runs since the last one.
+  3. The second reading (E-REREAD) is off by default: it runs only when a launch sends reread_enabled true. 1,096 second-reading rows are on record; none stands in the six runs since the last one. The gate's reason text names Revision 13; when it went live is not checked.
   4. A limit of the ANSWER OPEN gate item is false today and says so: the gate does not run "only for a seat that had send-back items"; Gate Build reads every panel seat.
   5. A pointer to a package pkgRTE is corrected: that package has no code in the engine today.
   6. The reason text for a withheld engine break line ends "(pkgECB)" today.
