@@ -10,7 +10,7 @@ const OUT_DIR = __dirname;
 const REPLAY_DIR = path.join(OUT_DIR, 'replay_data');
 fs.mkdirSync(REPLAY_DIR, { recursive: true });
 
-const BASE_MAIN_REL = 'candidate/rev22_oracle_prompts/wf_main_rev22b_candidate.json';
+const BASE_MAIN_REL = 'live_snapshots/wf_main_rev22_bsb_readback.json';
 const BASE_CHILD_REL = 'live_snapshots/wf_child_rev19_readback.json';
 const RUN_44407_DIR = path.join(ROOT, 'scratch', 'run_44407');
 
@@ -199,7 +199,7 @@ function applyOp(src, target, replacement, label) {
 
 const candMain = JSON.parse(baseMainRaw);
 const addedNodeNames = [];
-const modifiedNodeNames = ['D2B Build', 'D3B Build', 'D4B Build'];
+const modifiedNodeNames = ['D2B Build', 'D3B Build', 'D4B Build', 'Build Save Body'];
 const beforeCode = {};
 const afterCode = {};
 const priorConnections = {};
@@ -230,13 +230,16 @@ for (const n of [2, 3, 4]) {
   candMain.connections[httpNode.name] = { main: [[{ node: cmpNode.name, type: 'main', index: 0 }]] };
   candMain.connections[cmpNode.name] = { main: [[{ node: bNode.name, type: 'main', index: 0 }]] };
 
-  // Patch D<n>B Build
+  // Patch D<n>B Build (including WALL-13771 Part B pass-record cite_check summary)
   let code = bNode.parameters.jsCode;
-  const ccInit = "let __cc5a=null;try{const __x=$('D" + n + " Cite Compare');if(__x&&__x.isExecuted)__cc5a=__x.first().json;}catch(e){__cc5a=null;}const __cn=__cc5a&&Array.isArray(__cc5a.flagged)?__cc5a.flagged.length:0;";
+  const passT = "let __lc=null;const pass=(why,c)=>[{json:{run_token:X.run_token,round:'D" + n + "B',resend:false,why,bar_check:c||null,lay_check:__lc}}];";
+  const passR = "let __lc=null,__cc5a=null;try{const __x=$('D" + n + " Cite Compare');if(__x&&__x.isExecuted)__cc5a=__x.first().json;}catch(e){__cc5a=null;}const __cn=__cc5a&&Array.isArray(__cc5a.flagged)?__cc5a.flagged.length:0;const __cc5s=__cc5a?{scanned:Number(__cc5a.scanned||0),read_ok:__cc5a.read_ok!==false,flagged:__cn,skip:!!__cc5a.skip}:null;const pass=(why,c)=>[{json:{run_token:X.run_token,round:'D" + n + "B',resend:false,why,bar_check:c||null,lay_check:__lc,cite_check:__cc5s}}];";
+  code = applyOp(code, passT, passR, 'D' + n + 'B-pass');
+  diffEntries.push({ node: 'D' + n + 'B Build', id: 'R22E-D' + n + 'B-PASS', target: passT, replacement: passR });
 
   if (n === 2) {
     const t1 = "if(!c.applies)return pass('no round text',c);if(c.pass&&!__ln)return pass(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested',c);";
-    const r1 = ccInit + "\nif(!c.applies)return pass('no round text',c);if(c.pass&&!__ln&&!__cn)return pass(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested',c);";
+    const r1 = "if(!c.applies)return pass('no round text',c);if(c.pass&&!__ln&&!__cn)return pass(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested',c);";
     code = applyOp(code, t1, r1, 'D2B-gate');
     diffEntries.push({ node: 'D2B Build', id: 'R22E-D2B-GATE', target: t1, replacement: r1 });
 
@@ -251,7 +254,7 @@ for (const n of [2, 3, 4]) {
     diffEntries.push({ node: 'D2B Build', id: 'R22E-D2B-OUT', target: t3, replacement: r3 });
   } else if (n === 3) {
     const t1 = "if(c.pass&&!__ln&&(!__pn||!__plyResend))return pass(";
-    const r1 = ccInit + "\nif(c.pass&&!__ln&&!__cn&&(!__pn||!__plyResend))return pass(";
+    const r1 = "if(c.pass&&!__ln&&!__cn&&(!__pn||!__plyResend))return pass(";
     code = applyOp(code, t1, r1, 'D3B-gate');
     diffEntries.push({ node: 'D3B Build', id: 'R22E-D3B-GATE', target: t1, replacement: r1 });
 
@@ -266,7 +269,7 @@ for (const n of [2, 3, 4]) {
     diffEntries.push({ node: 'D3B Build', id: 'R22E-D3B-OUT', target: t3, replacement: r3 });
   } else if (n === 4) {
     const t1 = "if(c.pass&&!__ln&&!__un.length&&(!__pn||!__plyResend))return pass(";
-    const r1 = ccInit + "\nif(c.pass&&!__ln&&!__un.length&&!__cn&&(!__pn||!__plyResend))return pass(";
+    const r1 = "if(c.pass&&!__ln&&!__un.length&&!__cn&&(!__pn||!__plyResend))return pass(";
     code = applyOp(code, t1, r1, 'D4B-gate');
     diffEntries.push({ node: 'D4B Build', id: 'R22E-D4B-GATE', target: t1, replacement: r1 });
 
@@ -284,6 +287,20 @@ for (const n of [2, 3, 4]) {
   new vm.Script('(async function(){\n' + code + '\n})');
   bNode.parameters.jsCode = code;
   afterCode[bNode.name] = code;
+}
+
+// Patch Build Save Body to emit explicit record-only P5a telemetry in review_notes (WALL-13771 Part B)
+{
+  const bsbNode = candMain.nodes.find(x => x.name === 'Build Save Body');
+  beforeCode['Build Save Body'] = bsbNode.parameters.jsCode;
+  const bsbT = "const RN=FF.length?FF.join(' '):null;";
+  const bsbLine = "try{const __P5=[];for(const nm of ['D2B Build','D3B Build','D4B Build']){try{const nd=$(nm);if(nd&&nd.isExecuted){const j=nd.first().json||{};const ck=j.cite_check;if(ck){const fc=Array.isArray(ck.flagged)?ck.flagged.length:Number(ck.flagged||0);__P5.push(nm.slice(0,2)+': '+(ck.skip?'skip':'scanned='+(ck.scanned||0)+' read_ok='+(ck.read_ok!==false)+' flagged='+fc)+(j.resend&&fc>0?' (repaired)':' (pass)'));}}}catch(e){}}if(__P5.length)FF.push('[AUDIT: P5a CITE REPAIR (record-only) -- '+__P5.join('; ')+']');}catch(e){}";
+  const bsbR = bsbLine + "\n" + bsbT;
+  const newBsb = applyOp(bsbNode.parameters.jsCode, bsbT, bsbR, 'BSB-P5a-audit');
+  new vm.Script('(async function(){\n' + newBsb + '\n})');
+  bsbNode.parameters.jsCode = newBsb;
+  afterCode['Build Save Body'] = newBsb;
+  diffEntries.push({ node: 'Build Save Body', id: 'R22E-BSB-P5A-AUDIT', target: bsbT, replacement: bsbR });
 }
 
 // Guardrail scan on all new code

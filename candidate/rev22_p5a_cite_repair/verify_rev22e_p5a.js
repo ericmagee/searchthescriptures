@@ -240,6 +240,24 @@ test('T4: Zero-cost clean round control (fixed Matthew 17:5 -> 0 flagged -> rese
   const c2 = runCodeNode(cmpCode, { ...cleanShortMocks, 'D2 Cite Scan': s2 })[0].json;
   const b2 = runCodeNode(d2bCode, { ...cleanShortMocks, 'D2 Cite Compare': c2 })[0].json;
   assert.strictEqual(b2.resend, false, 'Clean round must not trigger resend');
+  assert(b2.cite_check && b2.cite_check.scanned === 1 && b2.cite_check.read_ok === true && b2.cite_check.flagged === 0 && b2.cite_check.skip === false, 'WALL-13771 Part B pass-record cite_check missing or wrong');
+
+  // Verify Build Save Body P5a record-only audit line in review_notes
+  const bsbCode = candMain.nodes.find(x => x.name === 'Build Save Body').parameters.jsCode;
+  const p5aLine = bsbCode.split('\n').find(l => l.includes('AUDIT: P5a CITE REPAIR (record-only)'));
+  assert(p5aLine, 'P5a audit line missing from Build Save Body');
+  const FF = [];
+  const mockDollar = nm => {
+    if (nm === 'D2B Build') return { isExecuted: true, first: () => ({ json: { resend: false, cite_check: b2.cite_check } }) };
+    if (nm === 'D3B Build') return { isExecuted: true, first: () => ({ json: { resend: true, cite_check: { scanned: 10, read_ok: true, flagged: [{}], skip: false } } }) };
+    if (nm === 'D4B Build') return { isExecuted: true, first: () => ({ json: { resend: false, cite_check: { scanned: 0, read_ok: true, flagged: 0, skip: true } } }) };
+    return { isExecuted: false };
+  };
+  new Function('$', 'FF', p5aLine)(mockDollar, FF);
+  assert.strictEqual(
+    FF[0],
+    '[AUDIT: P5a CITE REPAIR (record-only) -- D2: scanned=1 read_ok=true flagged=0 (pass); D3: scanned=10 read_ok=true flagged=1 (repaired); D4: skip (pass)]'
+  );
 });
 
 test('T5: Strict gating, fail-open, paraphrase filter, and D3/D4 wiring controls', () => {
