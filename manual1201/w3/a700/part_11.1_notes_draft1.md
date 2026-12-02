@@ -1,0 +1,15 @@
+PART 11.1 DRAFT 1, NOTES (ASK 700). W3.
+Text: part_11.1_draft1.md md5 0124489db48d339a3fd7e661357bd4ff, 56,943 characters, 155 lines; stored form (one leading line break, as version 341 is stored) 56,944, md5 c8170d24b04b1cd97e8c725a1d4791e9. Build: build_11.1_draft1.py on part_11.1_baseline_v341.md (a9dc007c, 51,725 = engine_manual_parts 11.1 version 341). Live part: version 397, 8c701b8c, 38,460.
+Sources: W4 Wall 13399 (code, Revision 17 5ad08982, child d5608c72); W1 Wall 13400 (record).
+
+CHANGED BASELINE LINES (37) AND ADDED LINES (2): see the build script; each edit names its source.
+
+N1. CARRIED FROM VERSION 341 AND NOT RE-READ ON REVISION 17: every Shared Library line number of the baseline except those W4 confirmed (PLY LIB 3883 to 3909; LIB 3457; LIB 3563 not re-read). Part 07.0 says a cited line is found by its text, never by its number. Also carried: "both copies" wherever it stands; the MAP n figures; the plan file names and md5s; all "Shown offline" lines with their seat names and run numbers; the heading "ENGINE STACK OF 2026-11-23".
+N2. NOT CHECKED BY W4 AND CARRIED: ASK 587 A in full, B and C1; the E-COL skips of ASK 547 and the ASK 548 branch; ASK 550 beyond the two strings; whether an Alt call can run when Judge Enforcer Build has not run (not stated in the draft).
+N3. LIVE VERSION 397 TEXT NOT CARRIED, WITH REASON: "G3F" (not in the library, W4-5); "bare D<n> vs C<m> matching" (not checked); "hoists press_lex safely" (a build note, not a behaviour); the line numbers 1458, 1468, 1477 and 3877 (N1 rule; W4 gives pkgRCD at 1469 and 1477); "both copies" was already cut from the ASK 530 line in version 397 and stands again here from the baseline: W4 to say whether to cut it.
+N4. HANDOFF DRAFT (f0163b2c) ITEMS: the ASK 515 bracket is carried in other words (lines 20 and 31); e_one_enabled carried (line 77); the "--" form of the Oracle quote NOT carried (the node holds em dashes, W4-6; W1 S13); the REV 15 DELTAS block is carried as the rewritten line 151 and the two new entries; "r2 is boolean" needs no change (the baseline does not say otherwise).
+N5. REMOVED FROM THE BODY: six dates or times of the operator's words (lines 3, 15, 59, 90, 96, 103) and "W4 thread" (line 3); the date in line 20.
+N6. FOUR EM DASHES STAND in line 131 (file line 130 of the draft), inside the quotation of the Oracle's instruction, exactly as the node holds them. No other em dash or en dash.
+N7. INFERENCE OF MINE, FOR THE GRADER: line 23, "This limit ended with the per-link record: the rounds in full carry every round."
+N8. FINDING CARRIED INTO THE TEXT: ASK 550 status NOT MET (W1 13400). Cause not read; the coordinator has it for the failure list.
+N9. WALL 12883 ITEM 4, EACH LOSS: ASK 571 "A fix to the sheet code is now made in the Library" back (line 104); ASK 516 "Every row there counts as given" back (line 29); ASK 654 item 7 back whole (line 137); item 9 two checks back (line 139); ASK 550 "must show it" back (line 114); ASK 515/516 reading stated (lines 20, 35); attribution stated (lines 20, 31).
