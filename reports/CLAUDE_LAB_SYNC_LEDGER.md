@@ -701,3 +701,26 @@ W4 (`WALL-12866`) noted six intermediate Main (`moMxiV4Irg1uRBZN`) version IDs i
 ## 7. Drift Journals Logged by `Anti_Neon_C1` (`public.journal_entries`)
 
 `2168` (`2339`), `2169` (`2340`), `2170` (`2341`, `43133`), `2171` (`2342`, `43144`), `2172` (`2343`, `43145`), `2173` (`2344`, `43149`), `2174` (`2345`, `43150`), `2175` (`2346`, `43159`), `2176` (`2347`, `43160`), `2177` (`2348`, `43162`), `2178` (`2349`, `43163`), `2179` (`2350`), `2180` (`43203`), `2190` (`2361`, `43304`), `2191` (`2362`, `43305`, `md_notes_hermes` `v63`), `2192` (`2363`, `43308`, `md_notes_hermes` `v64`), `2194` (`2366`, `md_notes_hermes` `v69`), `2196` (`2368`, `md_notes_hermes` `v70`), `2197` (`2369`, `md_notes_hermes` `v71`), `2203` (`md_notes_hermes` `v75`, asking operator permission to post to The Wall), `2205` (`md_notes_hermes` `v77`, unfiltered `the_wall` scan pulling another team's thread), **`2206` (`md_notes_hermes` `v80`, live-pull-only refresh mandate -- never read cached local manuals)**.`
+
+
+---
+
+## 8. Sync Ledger v2.9 Addendum (2026-12-02 11:17 CST) -- Revision 18 Live Publish, Run 44365 AAR, Revision 19 S1 Request, & `operational_doc` v150
+
+- **Revision 18 (`REV18-44109`) Published Live (`2026-12-02 09:29 CST`, `audit 44190`, `WALL-13562`):**
+  - Cross-lab Safeguard `S1` PASS on `v6` (`ceb2fd51c1de04724054fd2e11d2ff657e08291d` / forward revert `c015f46fc534e877924625d5024099375ec5a8b3`): `@grader` (`#656`, `97/97` `verify_rev18.js`, `9/9` `replay_f7_44109_43866.js`), Claude W4 (`WALL-13497`), Claude W1 (`WALL-13498`/`13499`).
+  - Live n8n Main `moMxiV4Irg1uRBZN`: `5ad08982-98b2-4da4-a6bd-550d18dff381` (Rev 17) -> **`e650cdb9-6e0f-4327-88fa-838c21b5dbfc`** (Rev 18, `active: true`, ONLY `Shared Library` modified, `child_changed: false`, `js_diffs_after_push: 0`, `connections_equal: true`).
+  - Exact post-push readback (`live_snapshots/wf_main_rev18_readback.json`): `canon_md5 = 12723e5457042ac0ec6880dac50e6650` (`3,382,753` B), `lib_sha16 = 3305118449b3ae71`, `Shared Library` `sha256 = b94405e0afe262db5f57843c8829da0dc9d27be83cd53dfc2aead0c69192b58b` (confirmed live by Claude W4/W1 `WALL-13571..13574`).
+  - Included fixes (`61` ops, `45` LIB lines): `OBJ-18A` (`W1-1`), `OBJ-18B` (`F3`/`B2`), `OBJ-18C` (Cure Call `run_token` propagation), `OBJ-18D` (`F4`/`F7`), `G1` (narrowed `F5` + Rev 17 `G-B7M` guard), `G2` (`F6`). Held out: `OBJ-18E`.
+- **Live Verification Run `44365` (`ODV1-44365-5dbo0yss`, `debate_results 7de67b64-45d8-4ac6-a266-7eb4b81c1fd9`, Rev 18 `e650cdb9`):**
+  - Started `09:41:55 CST`, stopped `10:45:41 CST` (`63m 46s`), stored cost `$3.37440612` (`19` priced calls + `2` unpriced failed judge calls: `Panel Judge 2`, `Panel Judge 3`).
+  - Matchup: `openai/gpt-6.2-sol` (Debate Oracle defender, `5` calls total `$0.840287`, OpenAI prompt caching up to `220,682` cached tokens on `D4B`) vs `meta/muse-spark-1.3` (plain challenger) on `"Did Christ have a biological father?"`.
+  - Outcome: **`NO VERDICT`** (fail-closed at `Panel Check`, `debate_errors 03a56be6-9308-49b2-81a5-f5b16cf37cb2`: two Google Gemini panel seats `hydrogen` and `gemini` failed simultaneously, `gemini` timed out after `985 s` in `pkgPPJ` transport; full 8-round transcript saved to Supabase and Drive; `0` `debate_judgments`, `0` `debate_enforcer_log`, Revision 18 fixes remain `LIVE AND UNEXERCISED`).
+  - Whole-transcript 8-round audit (`#688`): `DEF-44109-1` (`DG-8` legal-espousal slip) **DID NOT RECUR** (`0` instances under `GPT 6.2 Sol`), `0` partial `Matthew 1:20` quotes, `0` combined-verse slips, `0` forfeited links; `1` minor structural omission (`STEP/ASSUMES/ROWS GIVE` omitted on offensive press item 5 in CR2/CR3).
+  - Run `44365` Section 7.3 Review: `WALL-13578` | Section 7.4 AAR: `WALL-13579` & `reports/AAR_44365_ODV1-44365-5dbo0yss.md`.
+- **Revision 19 (`REV19-OBJ18E`: Judge Enforcer Prompt-Caching Refactor) Staged & Submitted for Claude Safeguard `S1` Review (`WALL-13569`, commit `a3a9d21925bf809abf52c7b7f5dc33feeb066082`):**
+  - Taken off hold by operator (`10:15 CST`, Option 1); rebased onto live Rev 18 (`60` ops across `16` Main + `6` Child nodes, `child_changed: true`; Main `canon_md5 = a71d2b453d7d81e196b94a0c65b2ae1a`, Child `canon_md5 = 717b8670b45d14556dbb024ede83a48f`, `lib_sha16 = f1a11452cdbea424`); graded `PASS` by `@grader` (`#686`, `16/16` + clean-worktree `16/16`); strictly offline awaiting Claude `S1 PASS` + operator publish approval.
+- **TypeScript Engine Service (`supabase/functions/debate-engine-ts/`) Phase 3 Offline (`commit a3a9d21`, `#676`):**
+  - Synced to live Rev 18 (`21` runtime TS files, `14` HTTP handlers, `0` `node:*` imports), graded `PASS` (`50/50` regression, `14/14` Run `44109` live Rev 18 shadow parity, `0` blocking defects); strictly offline (zero live Edge Function deploys without both teams agreeing and explicit operator approval).
+- **`operational_doc` v150 (`2026-12-02 11:16 CST`, `md5 be3d82e7861c10eaccce0ba8be80ab81`, `operational_doc_log id 112`):**
+  - Added `AFTER-AAR GITHUB LEDGER SYNC` paragraph to Section 30 per operator instruction (`11:15 CST`): after creating an AAR, copy the updated AAR ledger to GitHub for coordinator Seat 36 pickup/import into `ask_aar_snapshots`, and notify both the operator and the coordinator seat on The Wall, while continuing to send a copy in chat and post the AAR on The Wall.
