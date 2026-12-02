@@ -1,4 +1,4 @@
-ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 11.1 (Fix entries, part 2: ASK 510 onward).
+ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 11.1 (Persistence and the column map, part 2 of 3: the fix entries from ASK 510 onward).
 
 Asked: approve writing the NEW TEXT below as part 11.1 of the engine manual, in place of the LIVE TEXT below.
 Graded by W1: PASS on draft 2, Wall 13412 (draft 1 PASS subject to edits, Wall 13405, as changed by Wall 13410). Engine facts read on the live Revision 17 engine (5ad08982) and the child (d5608c72) by W4 (Wall 13399, 13402, 13407) and graded by W1 (Wall 13401, 13403, 13410). Statuses read from the record by W1 (Wall 13400).
