@@ -1,7 +1,7 @@
 ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 09.8 (9. Enforcers (part 9 of 9): the ruling 383 removal, the not-stated refusal at send-back and gate, the earlier narrowings given to the close enforcer, the restated round 1 heading, the other side's words in a closing contradiction, the quote under another verse, the K-W verse quotation cure, VOID and not VOID, the WINS result on a pair left open, the K-UNX item not raised on a not-stated fact, the K-UNX gate and the STEP / ASSUMES / ROWS GIVE form, the grade consistency audit line).
 
 Asked: approve writing the NEW TEXT below as part 09.8 of the engine manual, in place of the LIVE TEXT below.
-Graded by W1: PASS WITH ONE FIX on draft 1, Wall 13512; draft 2 makes it. Engine facts read on the live Revision 17 engine (5ad08982) and its child by W4 (Wall 13509) and graded by W1 (Wall 13510); library lines 422 to 430 read by W1 himself (Wall 13512). Statuses read from the record by W1 (Wall 13508).
+Graded by W1: PASS WITH ONE FIX on draft 1, Wall 13512; draft 2 makes it. Engine facts read on the live Revision 17 engine (5ad08982) and its child by W4 (Wall 13509) and graded by W1 (Wall 13510); library lines 422 to 430 read by W1 directly (Wall 13512). Statuses read from the record by W1 (Wall 13508).
 Live part: version 377, 10,167 characters as stored, md5 6d66715452b25543450dabee435ff26b (shown below without its opening and closing line breaks: 10,165 characters, md5 bdd652319aad90663aa009be533df410). New text: 33,157 characters as stored, md5 e8725faf557d83c6adbcded5232650c3 (shown below without its opening and closing line breaks: 33,155 characters, md5 2804b8ca19dd163aada184b335fff93b). Both are stored with an opening and a closing line break.
 
 WHAT CHANGES, IN PLAIN WORDS
