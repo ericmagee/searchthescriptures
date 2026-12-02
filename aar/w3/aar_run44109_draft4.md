@@ -117,7 +117,7 @@ STATUS OF ALL OBSERVATIONS (Wall 13024)
 - Bug 4 (two CORRECTED RESULT lines at grok): OPEN, NO ASK NUMBER; not seen as a conflict in this run.
 - Bug 5 (input tokens short): OPEN, NO ASK NUMBER; not seen in this run (stored figures equal the sums; W4).
 - Bug 6 (qwen4max audit lines, link broken while the premise is not counted): not seen in this run (0 such lines in the five judgments); OPEN, NO ASK NUMBER.
-- No recheck rows: CLOSED; three rows in this run, rule K-RECHK, record only (rows 62821 sol62, 62822 qwen4max, 62823 grok; W4, Wall 13250; read again by W3).
+- No recheck rows: OPEN, NO ASK NUMBER; not seen in this run: three rows were written, rule K-RECHK, record only (rows 62821 sol62, 62822 qwen4max, 62823 grok; W4, Wall 13250; read again by W3 and W1).
 - The enforcer's push at sol62 on another item's ground: OPEN, NO ASK NUMBER; a push seen again, on the item's own ground.
 - Sights 1824 to 1828 not served: OPEN, NO ASK NUMBER.
 - Working text leak at Luke 1:13: OPEN, NO ASK NUMBER; not seen in the lines read in this run.
