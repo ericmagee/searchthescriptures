@@ -144,7 +144,7 @@ WHAT WENT WRONG
 - The Oracle, found by the other lab: Deuteronomy 22:23-24 as footing. Rule broken: guard 8.
 - The Oracle, found by W3: link D4 says Luke 1:34-35 states Mary's state "before marriage" while link D3 says "husband and wife from the espousal"; Luke 1:27 calls her "a virgin espoused" at the announcement. No judge cited it.
 - The engine, found by the other lab and proven or read by W4: both removals (bugs 1 and 2). In bug 2 the judge's quotation was correct and a reader misread it; in bug 1 the judge's FORCED line was not read. A seat was removed each time. NO RULE COVERS IT.
-- The engine, found by W3: stale stored text at terra and grok; send-back answers not read (bugs 3 and 5).
+- The engine, found by W3: stale stored text at terra and grok; send-back answers refused for their form (bugs 3 and 5).
 - The enforcer, found by W3: the push at sol62 on Luke 1:35.
 
 SUGGESTED IMPROVEMENTS
@@ -159,5 +159,6 @@ FOR THE OPERATOR
 - Isaiah 7:14 with Matthew 1:23 was lost again after one run without a loss on it. Sight 24 is not served.
 - Luke 1:35 was lost again at sol62; ASK 659 and 660 are held on his word.
 - The Oracle used Deuteronomy 22:23-24 as footing, which guard 8 forbids.
+- Both removed seats were removed on the engine's reading of a judge's line: grok by a proven reader fault (bug 2), qwen4max most likely the same (bug 1, an inference). Neither changed the outcome word.
 
 READ FOR THIS REPORT (W3): the challenger's four rounds whole; the Oracle's round 1 whole; in the Oracle's rounds 2, 3 and 4 every heading, answer sentence, [L4] line, MEANS line and premise line whole, and their [L1], [L2] and [L3] quotation lines NOT READ (211, 154 and 201 lines); the five judgments as stated above; Walls 13235, 13238, 13239 and 13242.
