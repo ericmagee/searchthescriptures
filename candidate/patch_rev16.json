@@ -1,0 +1,361 @@
+{
+  "package": "REV16-43759",
+  "note": "Revision 16 targeted bug-fix & token accounting package (OBJ-1a, OBJ-1b, OBJ-2a, OBJ-2b, OBJ-3, OBJ-4, OBJ-5a..e, OBJ-6a, OBJ-6b). Note conceded_split intentionally skipped per coordinator #493 / WALL-12963. Strictly local staging until grader PASS.",
+  "expect_base_versionId": "bcf72b8c-fc8d-435d-8f31-ec7ac84a38e8",
+  "expect_lib_sha16": "fda71cc32f9fd391",
+  "ops": [
+    {
+      "id": "OBJ1A_PT_NODES",
+      "target": "lib",
+      "lib_index": 3866,
+      "find": "else if(j.usage){const u=j.usage;if(u.input_tokens!==undefined){const xw=Number(u.cache_creation_input_tokens)||0,xr=Number(u.cache_read_input_tokens)||0;add.i+=(Number(u.input_tokens)||0)+xw+xr;add.o+=Number(u.output_tokens)||0;add.w+=xw;add.r+=xr;}else if(u.prompt_cache_hit_tokens!==undefined){add.i+=(Number(u.prompt_cache_miss_tokens)||0)+(Number(u.prompt_cache_hit_tokens)||0);add.o+=Number(u.completion_tokens)||0;add.r+=Number(u.prompt_cache_hit_tokens)||0;}else{add.i+=Number(u.prompt_tokens)||0;add.o+=Number(u.completion_tokens)||0;add.w+=Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0;add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens!=null?u.prompt_tokens_details.cached_tokens:(u.cached_tokens!=null?u.cached_tokens:u.prompt_cache_hit_tokens)))||0;}seen.push(n);}",
+      "replace": "else if(j.usage){const u=j.usage;if(u.input_tokens!==undefined){const xw=Number(u.cache_creation_input_tokens)||0,xr=Number(u.cache_read_input_tokens)||0;add.i+=(Number(u.input_tokens)||0)+xw+xr;add.o+=Number(u.output_tokens)||0;add.w+=xw;add.r+=xr;}else if(u.prompt_cache_hit_tokens!==undefined){add.i+=(Number(u.prompt_cache_miss_tokens)||0)+(Number(u.prompt_cache_hit_tokens)||0);add.o+=Number(u.completion_tokens)||0;add.r+=Number(u.prompt_cache_hit_tokens)||0;}else{const __bc=(u.cost!=null?Number(u.cost)||0:0)+(u.is_byok?Number(u.cost_details&&u.cost_details.upstream_inference_cost)||0:0);const __hasB=u.cost!=null&&(__bc>0||((Number(u.prompt_tokens)||0)===0&&(Number(u.completion_tokens)||0)===0));const __xr=!__hasB&&!/ Normalizer$/.test(n)?Math.max(0,(Number(u.total_tokens)||0)-(Number(u.prompt_tokens)||0)-(Number(u.completion_tokens)||0)):0;add.i+=Number(u.prompt_tokens)||0;add.o+=(Number(u.completion_tokens)||0)+__xr;add.w+=Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0;add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens!=null?u.prompt_tokens_details.cached_tokens:(u.cached_tokens!=null?u.cached_tokens:u.prompt_cache_hit_tokens)))||0;}seen.push(n);}"
+    },
+    {
+      "id": "OBJ1A_PT_CURE",
+      "target": "lib",
+      "lib_index": 3869,
+      "find": "  else if(j.usage){const u=j.usage;if(u.input_tokens!==undefined){const xw=Number(u.cache_creation_input_tokens)||0,xr=Number(u.cache_read_input_tokens)||0;add.i+=(Number(u.input_tokens)||0)+xw+xr;add.o+=Number(u.output_tokens)||0;add.w+=xw;add.r+=xr;}else if(u.prompt_cache_hit_tokens!==undefined){add.i+=(Number(u.prompt_cache_miss_tokens)||0)+(Number(u.prompt_cache_hit_tokens)||0);add.o+=Number(u.completion_tokens)||0;add.r+=Number(u.prompt_cache_hit_tokens)||0;}else{add.i+=Number(u.prompt_tokens)||0;add.o+=Number(u.completion_tokens)||0;add.w+=Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0;add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens!=null?u.prompt_tokens_details.cached_tokens:(u.cached_tokens!=null?u.cached_tokens:u.prompt_cache_hit_tokens)))||0;}seen.push(n);}",
+      "replace": "  else if(j.usage){const u=j.usage;if(u.input_tokens!==undefined){const xw=Number(u.cache_creation_input_tokens)||0,xr=Number(u.cache_read_input_tokens)||0;add.i+=(Number(u.input_tokens)||0)+xw+xr;add.o+=Number(u.output_tokens)||0;add.w+=xw;add.r+=xr;}else if(u.prompt_cache_hit_tokens!==undefined){add.i+=(Number(u.prompt_cache_miss_tokens)||0)+(Number(u.prompt_cache_hit_tokens)||0);add.o+=Number(u.completion_tokens)||0;add.r+=Number(u.prompt_cache_hit_tokens)||0;}else{const __bc=(u.cost!=null?Number(u.cost)||0:0)+(u.is_byok?Number(u.cost_details&&u.cost_details.upstream_inference_cost)||0:0);const __hasB=u.cost!=null&&(__bc>0||((Number(u.prompt_tokens)||0)===0&&(Number(u.completion_tokens)||0)===0));const __xr=!__hasB&&!/ Normalizer$/.test(n)?Math.max(0,(Number(u.total_tokens)||0)-(Number(u.prompt_tokens)||0)-(Number(u.completion_tokens)||0)):0;add.i+=Number(u.prompt_tokens)||0;add.o+=(Number(u.completion_tokens)||0)+__xr;add.w+=Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0;add.r+=Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens!=null?u.prompt_tokens_details.cached_tokens:(u.cached_tokens!=null?u.cached_tokens:u.prompt_cache_hit_tokens)))||0;}seen.push(n);}"
+    },
+    {
+      "id": "OBJ1A_PT_CU",
+      "target": "lib",
+      "lib_index": 3877,
+      "find": " /* ASK 632: OpenRouter's cache write can repeat the read (gemini-3.8-flash); then uncached input is prompt minus read, and ov marks it */e.o=__N(u.completion_tokens);if(__hasB)e.b=__bc;}",
+      "replace": " /* ASK 632: OpenRouter's cache write can repeat the read (gemini-3.8-flash); then uncached input is prompt minus read, and ov marks it */e.o=__N(u.completion_tokens)+(!__hasB?Math.max(0,__N(u.total_tokens)-__N(u.prompt_tokens)-__N(u.completion_tokens)):0);if(__hasB)e.b=__bc;}"
+    },
+    {
+      "id": "OBJ1B_PT_OUT",
+      "target": "lib",
+      "lib_index": 3882,
+      "find": "return [{json:{go,run_token:S.run_token,p_input:go?(Number(pre.input_tokens)||0)+add.i:0,p_output:go?(Number(pre.output_tokens)||0)+add.o:0,p_cache_write:go?(Number(pre.cache_write_tokens)||0)+add.w:0,p_cache_read:go?(Number(pre.cache_read_tokens)||0)+add.r:0,panel_calls:seen,calls:__CC}}];",
+      "replace": "const __ccO=__CC.reduce((s,e)=>s+__N(e.o),0);return [{json:{go,run_token:S.run_token,p_input:go?(Number(pre.input_tokens)||0)+add.i:0,p_output:go?(__CC.length?Math.max(__ccO,(Number(pre.output_tokens)||0)+add.o):(Number(pre.output_tokens)||0)+add.o):0,p_cache_write:go?(Number(pre.cache_write_tokens)||0)+add.w:0,p_cache_read:go?(Number(pre.cache_read_tokens)||0)+add.r:0,panel_calls:seen,calls:__CC}}];"
+    },
+    {
+      "id": "OBJ1A_READENV",
+      "target": "lib",
+      "lib_index": 3640,
+      "find": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};u={input_tokens:x.prompt_tokens||0,output_tokens:x.completion_tokens||0,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}",
+      "replace": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};const __bc=(x.cost!=null?Number(x.cost)||0:0)+(x.is_byok?Number(x.cost_details&&x.cost_details.upstream_inference_cost)||0:0);const __hb=x.cost!=null&&(__bc>0||((Number(x.prompt_tokens)||0)===0&&(Number(x.completion_tokens)||0)===0));const __xr=!__hb&&fam!=='gemini'&&fam!=='anthropic'&&fam!=='deepseek'&&fam!=='openrouter'&&x.prompt_cache_hit_tokens===undefined&&x.input_tokens===undefined?Math.max(0,(Number(x.total_tokens)||0)-(Number(x.prompt_tokens)||0)-(Number(x.completion_tokens)||0)):0;u={input_tokens:x.prompt_tokens||0,output_tokens:(Number(x.completion_tokens)||0)+__xr,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}"
+    },
+    {
+      "id": "OBJ2A_ECL_GROUND",
+      "target": "lib",
+      "lib_index": 1854,
+      "find": " const ground=l=>String(l||'').replace(/\\\\+\"/g,'\"').replace(/--\\s*ANSWER\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=--\\s*GROUND\\s*:|$)/i,' ').replace(/--\\s*DECIDES\\b[\\s\\S]*?(?=--\\s*GROUND\\s*:|$)/i,' '); /* ASK 504: the DECIDES segment is read by dec504, not counted as the judge's layers */",
+      "replace": " const ground=l=>String(l||'').replace(/\\\\+\"/g,'\"').replace(/--\\s*ANSWER\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*ANSWER\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*DECIDES\\b[\\s\\S]*?(?=--\\s*GROUND\\s*:|$)/i,' '); /* ASK 504: the DECIDES segment is read by dec504, not counted as the judge's layers */"
+    },
+    {
+      "id": "OBJ2B_LAY_L1Q",
+      "target": "lib",
+      "lib_index": 3497,
+      "find": " const l1q=(t,ctx)=>{const c=l1(t,ctx);if(c.ok)return c;const rs=ctx&&Array.isArray(ctx.rows)?ctx.rows:[];if(!rs.length||typeof kkjvStands!=='function')return c;const idx={};for(const r of rs)if(r&&r.book)idx[r.book+' '+r.chapter+':'+r.verse]=r.text;const refs=[...new Set([...String(t||'').matchAll(new RegExp(REF,'g'))].map(m=>m[1].replace(/\\s+/g,' ')))];const qSrc=String(t||'').replace(/--\\s*MEANS\\s*(?:\\[[^\\]]*\\])?\\s*:[\\s\\S]*?(?=--\\s*(?:ANSWER|MEETS)\\b|$)/ig,' ').replace(/--\\s*ANSWER\\s*(?:\\[[^\\]]*\\])?\\s*:[\\s\\S]*?(?=--\\s*MEETS\\b|$)/ig,' ');const qs=[];qSrc.replace(/\\\\+\"/g,'\"').replace(/\"([^\"\\n]{6,400})\"|\\u201c([^\\u201d\\n]{6,400})\\u201d/g,(_,a,b)=>{qs.push(a||b);});const hit=refs.some(rf=>{const k=idx[rf]||idx[rf.replace(/^Psalm /,'Psalms ')];return k&&qs.some(q=>kkjvStands(q,k)&&(typeof kkjvIsVerseQuote!=='function'||kkjvIsVerseQuote(q,k)));});return hit?{ok:true,s:'COUNTED'}:c;};",
+      "replace": " const l1q=(t,ctx)=>{const c=l1(t,ctx);if(c.ok)return c;const rs=ctx&&Array.isArray(ctx.rows)?ctx.rows:[];if(!rs.length||typeof kkjvStands!=='function')return c;const idx={};for(const r of rs)if(r&&r.book)idx[r.book+' '+r.chapter+':'+r.verse]=r.text;const refs=[...new Set([...String(t||'').matchAll(new RegExp(REF,'g'))].map(m=>m[1].replace(/\\s+/g,' ')))];const qSrc=String(t||'').replace(/--\\s*MEANS\\s*(?:\\[[^\\]]*\\])?\\s*:[\\s\\S]*?(?=--\\s*(?:ANSWER|MEETS)\\b|$)/ig,' ').replace(/--\\s*ANSWER\\s*(?:\\[[^\\]]*\\])?\\s*:[\\s\\S]*?(?=--\\s*MEETS\\b|$)/ig,' ');const __uw=s=>{let p,u=s;const rx=/(^|[\\s,(:\\[])[\"\\u201c]((?:(?:\\[(?:L[1-4]|[CD]R[1-4])\\]|(?:[1-3]\\s+)?[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?\\s+\\d{1,3}:\\d{1,3}(?:[-\\u2013]\\d{1,3})?)[^\\n\"\\u201c\\u201d]{0,80}?)(?<=[\\s,:])[\"\\u201c](?=\\S)[^\"\\u201c\\u201d\\n]{6,400}(?<=\\S)[\"\\u201d](?:[^\\n\"\\u201c\\u201d]{0,80}?[\"\\u201c](?=\\S)[^\"\\u201c\\u201d\\n]{6,400}(?<=\\S)[\"\\u201d])*[^\\n\"\\u201c\\u201d]*?)[\"\\u201d](?=$|[\\s.,;)|])/g;do{p=u;u=u.replace(rx,'$1$2');}while(u!==p);return u;};const qs=[];__uw(qSrc.replace(/\\\\+\"/g,'\"')).replace(/\"([^\"\\n]{6,400})\"|\\u201c([^\\u201d\\n]{6,400})\\u201d/g,(_,a,b)=>{qs.push(a||b);});const hit=refs.some(rf=>{const k=idx[rf]||idx[rf.replace(/^Psalm /,'Psalms ')];return k&&qs.some(q=>kkjvStands(q,k)&&(typeof kkjvIsVerseQuote!=='function'||kkjvIsVerseQuote(q,k)));});return hit?{ok:true,s:'COUNTED'}:c;};"
+    },
+    {
+      "id": "OBJ3_PSG_LIB",
+      "target": "lib",
+      "lib_index": 1379,
+      "find": "  .replace(/\\b(premises\\s+)(\\d)\\s+(?:through|to)\\s+(\\d)\\b/ig,'$1$2-$3').replace(/\\b(\\d)\\s*[–—-]\\s*(\\d)\\b/g,(x,a,b)=>{const o=[];for(let i=+a;i<=+b;i++)o.push(i);return o.join(', ');});",
+      "replace": "  .replace(/(?<!\\bfrom\\s+)\\b(?:(from\\s+premises?\\s+)|(premises?\\s+))?(\\d+)\\s+(?:through|thru|to)\\s+(\\d+)\\b/ig,(x,f,p,a,b)=>{if(f)return x;a=+a;b=+b;if(b<a||b-a>20)return p||'';const o=[];for(let i=a;i<=b;i++)o.push(i);return (p||'')+o.join(', ');}).replace(/\\b(\\d+)\\s*[\\u2013\\u2014-]\\s*(\\d+)\\b/g,(x,a,b)=>{a=+a;b=+b;if(b<a||b-a>20)return '';const o=[];for(let i=a;i<=b;i++)o.push(i);return o.join(', ');});"
+    },
+    {
+      "id": "OBJ3_ACX_LIB_RANGE",
+      "target": "lib",
+      "lib_index": 3563,
+      "find": "  .replace(/\\b(\\d)\\s*[\\u2013\\u2014-]\\s*(\\d)\\b/g,(x,a,b)=>{const o=[];for(let i=+a;i<=+b;i++)o.push(i);return o.join(', ');});",
+      "replace": "  .replace(/(?<!\\bfrom\\s+)\\b(?:(from\\s+premises?\\s+)|(premises?\\s+))?(\\d+)\\s+(?:through|thru|to)\\s+(\\d+)\\b/ig,(x,f,p,a,b)=>{if(f)return x;a=+a;b=+b;if(b<a||b-a>20)return p||'';const o=[];for(let i=a;i<=b;i++)o.push(i);return (p||'')+o.join(', ');}).replace(/\\b(\\d+)\\s*[\\u2013\\u2014-]\\s*(\\d+)\\b/g,(x,a,b)=>{a=+a;b=+b;if(b<a||b-a>20)return '';const o=[];for(let i=a;i<=b;i++)o.push(i);return o.join(', ');});"
+    },
+    {
+      "id": "OBJ3_ACX_LIB_Z1",
+      "target": "lib",
+      "lib_index": 3563,
+      "find": "(!Object.keys(r.g).length&&r.n===0?'SPARED':null)",
+      "replace": "(r.n===0?'SPARED':null)"
+    },
+    {
+      "id": "OBJ3_ACX_LIB_Z2",
+      "target": "lib",
+      "lib_index": 3563,
+      "count": 2,
+      "find": "(!Object.keys(Q.g).length&&Q.n===0?'SPARED':null)",
+      "replace": "(Q.n===0?'SPARED':null)"
+    },
+    {
+      "id": "OBJ5A_ACX_CURE",
+      "target": "lib",
+      "lib_index": 3563,
+      "find": "function acx531Cure(it,a){/* ASK 531 (pkgACX) cure reading */const x=it.acx||{};const sd=String(x.side||'').toLowerCase();const R=(c,w)=>({status:c?'CURED':'UNCURED',why:w+' (pkgACX, ASK 531)'});\n if(!a||a.ans==='NO ANSWER')return R(false,'no answer to the send-back');\n if(a.ans==='KEEP'){const ac=acx531Acx();const vq=ac&&ac.vq&&Array.isArray(ac.vq[x.side])?ac.vq[x.side]:[];const V=' '+vq.map(acx531Norm).join(' | ')+' ';\n  const qs=[...String(a.why||'').replace(/\\\\+\"/g,'\"').matchAll(/[\"\\u201c]([^\"\\u201d]{2,})[\"\\u201d]/g)].map(m=>m[1]);const hit=qs.find(q=>{const ws=acx531Norm(String(q).replace(/\\[L[1-4]\\]/gi,' ')).split(' ').filter(Boolean);for(let i=0;i<=ws.length-4;i++){if(V.includes(' '+ws.slice(i,i+4).join(' ')+' '))return true;}return false;});\n  return hit?R(true,'KEEP quotes verse words found in the '+sd+'\\'s quoted verses: \"'+hit.slice(0,120)+'\"'):R(false,'the KEEP quotes no verse words (4 or more in a row) found in the '+sd+'\\'s quoted verses');}\n if(a.ans!=='CHANGE')return R(false,'no KEEP or CHANGE');const to=String(a.to||'');const P=typeof psGrades==='function'?psGrades(to,true):null;\n if(!P||P.side!==x.side)return R(false,'the CHANGE TO is not the '+sd+' CONCEDED LINKS line');const cn=P.g[x.n]==='COUNTED';\n const ks=x.r2?Object.keys(P.g).map(Number).filter(k=>k!==x.n&&P.g[k]==='COUNTED'&&acx531Same(x.fact,acx531Seg(to,k))):[];\n if(cn&&ks.length)return R(false,'the same fact is counted twice (premise '+x.n+' and premise '+ks.join(', ')+')');\n const Q=psGrades(it.line,true);if(Q){const known=k=>(k in Q.g)?Q.g[k]:(Q.n===0?'SPARED':null);const out=Object.keys(P.g).map(Number).filter(k=>k!==x.n&&!ks.includes(k)&&known(k)!=null&&known(k)!==P.g[k]);\n  if(out.length)return R(false,'the change regrades premise'+(out.length>1?'s ':' ')+out.join(', ')+', which this item does not name (pkgPS)');}",
+      "replace": "function acx531Cure(it,a,batchNm){/* ASK 531 (pkgACX) cure reading */const x=it.acx||{};const sd=String(x.side||'').toLowerCase();const R=(c,w)=>({status:c?'CURED':'UNCURED',why:w+' (pkgACX, ASK 531)'});\n if(!a||a.ans==='NO ANSWER')return R(false,'no answer to the send-back');\n if(a.ans==='KEEP'){const ac=acx531Acx();const vq=ac&&ac.vq&&Array.isArray(ac.vq[x.side])?ac.vq[x.side]:[];const V=' '+vq.map(acx531Norm).join(' | ')+' ';\n  const qs=[...String(a.why||'').replace(/\\\\+\"/g,'\"').matchAll(/[\"\\u201c]([^\"\\u201d]{2,})[\"\\u201d]/g)].map(m=>m[1]);const hit=qs.find(q=>{const ws=acx531Norm(String(q).replace(/\\[L[1-4]\\]/gi,' ')).split(' ').filter(Boolean);for(let i=0;i<=ws.length-4;i++){if(V.includes(' '+ws.slice(i,i+4).join(' ')+' '))return true;}return false;});\n  return hit?R(true,'KEEP quotes verse words found in the '+sd+'\\'s quoted verses: \"'+hit.slice(0,120)+'\"'):R(false,'the KEEP quotes no verse words (4 or more in a row) found in the '+sd+'\\'s quoted verses');}\n if(a.ans!=='CHANGE')return R(false,'no KEEP or CHANGE');const to=String(a.to||'');const P=typeof psGrades==='function'?psGrades(to,true):null;\n if(!P||P.side!==x.side)return R(false,'the CHANGE TO is not the '+sd+' CONCEDED LINKS line');const cn=P.g[x.n]==='COUNTED';\n const ks=x.r2?Object.keys(P.g).map(Number).filter(k=>k!==x.n&&P.g[k]==='COUNTED'&&acx531Same(x.fact,acx531Seg(to,k))):[];\n if(cn&&ks.length)return R(false,'the same fact is counted twice (premise '+x.n+' and premise '+ks.join(', ')+')');\n const Q=psGrades(it.line,true);if(Q){const named=new Set([x.n].concat(ks).concat(batchNm?[...batchNm]:[]));const known=k=>(k in Q.g)?Q.g[k]:(Q.n===0?'SPARED':null);const out=Object.keys(P.g).map(Number).filter(k=>!named.has(k)&&known(k)!=null&&known(k)!==P.g[k]);\n  if(out.length)return R(false,'the change regrades premise'+(out.length>1?'s ':' ')+out.join(', ')+', which this item does not name (pkgPS)');}"
+    },
+    {
+      "id": "OBJ5A_ACX_APPLY",
+      "target": "lib",
+      "lib_index": 3563,
+      "find": "function acx531Apply(x,to,cu){/* ASK 531 (pkgACX): the apply path for an E-ASSUME change; returns the refusal, or null */const a=x.acx||{};const P=typeof psGrades==='function'?psGrades(to,true):null,Q=typeof psGrades==='function'?psGrades(cu,true):null;\n if(!P)return 'the change for an E-ASSUME item must be the '+String(a.side||'').toLowerCase()+' CONCEDED LINKS line with its label and count (pkgACX)';if(!Q)return null;if(P.side!==Q.side)return 'the change moves the '+Q.side+' CONCEDED LINKS line to the '+P.side+' side (pkgPS)';\n const ks=a.r2?Object.keys(P.g).map(Number).filter(k=>k!==a.n&&P.g[k]==='COUNTED'&&acx531Same(a.fact,acx531Seg(to,k))):[];if(P.g[a.n]==='COUNTED'&&ks.length)return 'the same fact is counted twice (premise '+a.n+' and premise '+ks.join(', ')+'; pkgACX: count it once)';\n const named=new Set([a.n].concat(ks));const known=k=>(k in Q.g)?Q.g[k]:(Q.n===0?'SPARED':null);const out=Object.keys(P.g).map(Number).filter(k=>!named.has(k)&&known(k)!=null&&known(k)!==P.g[k]);\n const jump=P.n!=null&&Q.n!=null&&Math.abs(P.n-Q.n)>named.size;if(out.length||jump)return 'the change regrades '+(out.length?'premise'+(out.length>1?'s ':' ')+out.join(', '):'the count from '+Q.n+' to '+P.n)+', which its item does not name (named: '+[...named].join(', ')+'; pkgPS)';return null;}",
+      "replace": "function acx531Apply(x,to,cu,batchNm){/* ASK 531 (pkgACX): the apply path for an E-ASSUME change; returns the refusal, or null */const a=x.acx||{};const P=typeof psGrades==='function'?psGrades(to,true):null,Q=typeof psGrades==='function'?psGrades(cu,true):null;\n if(!P)return 'the change for an E-ASSUME item must be the '+String(a.side||'').toLowerCase()+' CONCEDED LINKS line with its label and count (pkgACX)';if(!Q)return null;if(P.side!==Q.side)return 'the change moves the '+Q.side+' CONCEDED LINKS line to the '+P.side+' side (pkgPS)';\n const ks=a.r2?Object.keys(P.g).map(Number).filter(k=>k!==a.n&&P.g[k]==='COUNTED'&&acx531Same(a.fact,acx531Seg(to,k))):[];if(P.g[a.n]==='COUNTED'&&ks.length)return 'the same fact is counted twice (premise '+a.n+' and premise '+ks.join(', ')+'; pkgACX: count it once)';\n const named=new Set([a.n].concat(ks).concat(batchNm?[...batchNm]:[]));const known=k=>(k in Q.g)?Q.g[k]:(Q.n===0?'SPARED':null);const out=Object.keys(P.g).map(Number).filter(k=>!named.has(k)&&known(k)!=null&&known(k)!==P.g[k]);\n const jump=P.n!=null&&Q.n!=null&&Math.abs(P.n-Q.n)>named.size;if(out.length||jump)return 'the change regrades '+(out.length?'premise'+(out.length>1?'s ':' ')+out.join(', '):'the count from '+Q.n+' to '+P.n)+', which its item does not name (named: '+[...named].join(', ')+'; pkgPS)';return null;}"
+    },
+    {
+      "id": "OBJ5A_SBAPPLY_PREM",
+      "target": "lib",
+      "lib_index": 1435,
+      "find": "  if(x.rule==='E-ASSUME'&&x.acx&&typeof acx531Apply==='function'){const __ar=acx531Apply(x,to,map.has(o)?map.get(o).to:o);if(__ar){items.push({sid:x.sid,kind:'NOT APPLIED',why:__ar,to,lines:[o]});continue;}} /* ASK 531 (pkgACX) */const __psg=x.rule==='E-GATE'&&x.psrc?ch.find(y=>y.sid===x.psrc&&y.rule==='E-PREM')||null:null;",
+      "replace": "  const __psIq=s=>{const m=String(s||'').match(/against the (defender|challenger)\\s+(\\d+)/i);return m?{side:m[1].toUpperCase(),n:+m[2]}:null;};const __psItemN=y=>{if(!y)return null;if(y.acx&&y.acx.n!=null)return {side:String(y.acx.side||'').toUpperCase(),n:+y.acx.n};return __psIq(y.item);};const __psBatch=(nl,sd)=>{const S=new Set();for(const y of ch){if(!y)continue;if((y.rule==='E-PREM'||y.rule==='E-ASSUME')&&nrm(y.line)===nl){const q=__psItemN(y);if(q&&(!sd||q.side===sd))S.add(q.n);}else if(y.rule==='E-GATE'&&y.psrc){const py=(its||[]).find(z=>z&&z.sid===y.psrc&&(z.rule==='E-PREM'||z.rule==='E-ASSUME'));if(py&&nrm(py.line)===nl){const q=__psItemN(py);if(q&&(!sd||q.side===sd))S.add(q.n);}}}return S;};const __psMapBase=map.has(o)&&map.get(o).psSet&&(x.rule==='E-GATE'&&x.psrc)?map.get(o).baseTo:(map.has(o)?map.get(o).to:o);if(x.rule==='E-ASSUME'&&x.acx&&typeof acx531Apply==='function'){const __ar=acx531Apply(x,to,map.has(o)?map.get(o).to:o,__psBatch(nrm(x.line),x.acx.side));if(__ar){items.push({sid:x.sid,kind:'NOT APPLIED',why:__ar,to,lines:[o]});continue;}} /* ASK 531 (pkgACX) */const __psg=x.rule==='E-GATE'&&x.psrc?(its||ch).find(y=>y&&y.sid===x.psrc&&(y.rule==='E-PREM'||y.rule==='E-ASSUME'))||null:null;"
+    },
+    {
+      "id": "OBJ5A_SBAPPLY_CHECK",
+      "target": "lib",
+      "lib_index": 1436,
+      "find": "  if(x.rule==='E-PREM'||__psg){const cu=map.has(o)?map.get(o).to:o;const P=psGrades(to),Q=psGrades(cu);",
+      "replace": "  if(x.rule==='E-PREM'||__psg){const cu=__psg?__psMapBase:(map.has(o)?map.get(o).to:o);const P=psGrades(to),Q=psGrades(cu);"
+    },
+    {
+      "id": "OBJ5A_SBAPPLY_IQ",
+      "target": "lib",
+      "lib_index": 1437,
+      "find": "   if(P&&Q){const iq=s=>{const m=String(s||'').match(/against the (defender|challenger)\\s+(\\d+)/i);return m?{side:m[1].toUpperCase(),n:+m[2]}:null;};const nl=nrm(__psg?__psg.line:x.line);",
+      "replace": "   if(P&&Q){const nl=nrm(__psg?__psg.line:x.line);"
+    },
+    {
+      "id": "OBJ5A_SBAPPLY_NAMED",
+      "target": "lib",
+      "lib_index": 1438,
+      "find": "    const named=new Set(ch.filter(y=>y.rule==='E-PREM'&&nrm(y.line)===nl).map(y=>iq(y.item)).filter(Boolean).map(y=>y.n));const known=k=>(k in Q.g)?Q.g[k]:(!Object.keys(Q.g).length&&Q.n===0?'SPARED':null);",
+      "replace": "    const named=__psBatch(nl,Q.side);if(__psg){const __pq=__psItemN(__psg);if(__pq&&__pq.side===Q.side)named.add(__pq.n);}else{const __xq=__psItemN(x);if(__xq&&__xq.side===Q.side)named.add(__xq.n);}const known=k=>(k in Q.g)?Q.g[k]:(Q.n===0?'SPARED':null);"
+    },
+    {
+      "id": "OBJ5B_SBAPPLY_MERGE",
+      "target": "lib",
+      "lib_index": 1450,
+      "find": "  const __fk=(()=>{if(!lk||!same.length||same.includes(o))return false;const m=nrm(o).match(/^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*FORCED(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:\\s*(D\\d+)\\s+VS\\.?\\s+(C\\d+)\\b/i);return !!m&&(m[1]+' VS '+m[2]).toUpperCase()===lk;})(); /* ASK 362: a FORCED line of pair P changed to P's collision line, with P's collision line standing, is struck, so the line is written once */  for(const o2 of [...new Set([o].concat(same))]){const p=map.get(o2);if(p&&p.to&&nrm(p.to)!=='')__prevTo.set(nrm(p.to),o2);map.set(o2,{sid:x.sid,to:(__fk&&o2===o)?'':to,over:p&&p.sid!==x.sid?(p.over||[]).concat(p.sid):(p?p.over:[])});}}",
+      "replace": "  const __fk=(()=>{if(!lk||!same.length||same.includes(o))return false;const m=nrm(o).match(/^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*FORCED(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:\\s*(D\\d+)\\s+VS\\.?\\s+(C\\d+)\\b/i);return !!m&&(m[1]+' VS '+m[2]).toUpperCase()===lk;})(); /* ASK 362: a FORCED line of pair P changed to P's collision line, with P's collision line standing, is struck, so the line is written once */  const __psMrg=(pTo,xTo,ns)=>{if(!ns.length||!/^(?:CHALLENGER\\s+)?CONCEDED LINKS$/.test(String(lk||'')))return null;try{const __exp=t=>String(t||'').replace(/\\b(Premises\\s+)(\\d+)\\s*(?:\\u2013|\\u2014|-)\\s*(\\d+)(\\s+(?:are|were)?\\s*(?:spared|counted|not\\s+counted|void|unexhibited|conceded))/gi,(_,a,d1,d2,b)=>{const o0=[];for(let i=+d1;i<=+d2&&i<=+d1+20;i++)o0.push(i);return o0.length>1?a+(o0.length===2?o0[0]+' and '+o0[1]:o0.slice(0,-1).join(', ')+' and '+o0[o0.length-1])+b:_;}).replace(/\\b(Premises\\s+)(\\d+)\\s+(?:to|through|thru)\\s+(\\d+)(\\s+(?:are|were)?\\s*(?:spared|counted|not\\s+counted|void|unexhibited|conceded))/gi,(_,a,d1,d2,b)=>{const o0=[];for(let i=+d1;i<=+d2&&i<=+d1+20;i++)o0.push(i);return o0.length>1?a+(o0.length===2?o0[0]+' and '+o0[1]:o0.slice(0,-1).join(', ')+' and '+o0[o0.length-1])+b:_;});const __splitCL=src=>{const s=String(src||'');const hm=s.match(/^(\\s*(?:[-\\u2022]|\\d+[.)])?\\s*(?:DEFENDER\\s+|CHALLENGER\\s+)?CONCEDED LINKS\\s*:\\s*\\d*\\s*(?:--|\\u2014|\\u2013|-)?\\s*)/i);const hd=hm?hm[1]:'',bd=s.slice(hd.length);const segs=[];let st=0,par=0,dq=0,trail='';for(let i=0;i<bd.length;i++){const ch=bd[i];if(dq===1){if(ch==='\\\\'&&i+1<bd.length){i++;continue;}if(ch==='\"')dq=0;continue;}if(dq===2){if(ch==='\\u201d')dq=0;continue;}if(ch==='\"'){dq=1;continue;}if(ch==='\\u201c'){dq=2;continue;}if(ch==='('){par++;continue;}if(ch===')'){if(par>0)par--;continue;}if(par===0){if((i===0||/\\s/.test(bd[i-1]))&&/^\\[L1\\]\\s+(?!\\[L)/i.test(bd.slice(i))){if(i>st)segs.push(bd.slice(st,i).trim());trail=bd.slice(i).trim();st=bd.length;break;}if(i>st&&/(?:[.;]|--)\\s*$/.test(bd.slice(st,i))&&/^Premises?\\s+\\d+\\b/i.test(bd.slice(i))){segs.push(bd.slice(st,i).trim());st=i;}}}if(st<bd.length)segs.push(bd.slice(st).trim());return {hd,segs:segs.filter(Boolean),trail};};const __isOwn=(s,k)=>{const m=s.match(/^\\s*Premises?\\s+(\\d+)\\b(?!\\s*(?:,|and\\b|&))/i);return !!(m&&+m[1]===k);};const __jnt=s=>s.match(/^(\\s*Premises\\s+)((?:\\d+\\s*(?:,\\s*(?:and\\s+)?|and\\s+|&\\s*))+\\d+)([\\s\\S]*)$/i);const __seg=(src,k)=>{const P=__splitCL(src);for(const s0 of P.segs)if(__isOwn(s0,k))return s0.trim();for(const s0 of P.segs){const jm=__jnt(__exp(s0));if(jm&&(jm[2].match(/\\d+/g)||[]).map(Number).includes(k))return 'Premise '+k+jm[3].replace(/^(\\s*)(are|were)\\b/i,(_,sp,v)=>sp+(/^were$/i.test(v)?'was':'is'));}return null;};let P0=__splitCL(pTo);for(const k of ns){const sg=__seg(xTo,k);if(!sg)return null;const nxt=[];for(const rawS of P0.segs){const s0=__exp(rawS);if(__isOwn(s0,k))continue;const jm=__jnt(s0);if(jm){const nums=(jm[2].match(/\\d+/g)||[]).map(Number);if(nums.includes(k)){const rem=nums.filter(n=>n!==k);if(rem.length){const nl=rem.length===1?String(rem[0]):(rem.length===2?rem[0]+' and '+rem[1]:rem.slice(0,-1).join(', ')+', and '+rem[rem.length-1]);nxt.push((rem.length===1?'Premise ':jm[1])+nl+jm[3].replace(/^(\\s*)(are|were)\\b/i,(_,sp,v)=>rem.length===1?sp+(/^were$/i.test(v)?'was':'is'):sp+v));}continue;}}nxt.push(rawS);}nxt.push(sg.replace(/[\\s.;]+$/,''));P0={hd:P0.hd,segs:nxt,trail:P0.trail};}const res=P0.hd+P0.segs.map(z=>/[.;]$/.test(z)?z:z+'.').join(' ')+(P0.trail?' '+P0.trail:'');const P2=psGrades(res);if(!P2)return null;const cnt=Object.keys(P2.g).filter(k=>P2.g[k]==='COUNTED').length;return res.replace(/^(\\s*(?:[-\\u2022]|\\d+[.)])?\\s*(?:DEFENDER\\s+|CHALLENGER\\s+)?CONCEDED LINKS\\s*:\\s*)\\d+/i,'$1'+cnt);}catch(e){return null;}};for(const o2 of [...new Set([o].concat(same))]){const p=map.get(o2);if(p&&p.psSet&&x.rule==='E-GATE'&&x.psrc&&!( __fk&&o2===o)){const __pq=__psItemN(__psg||{acx:x.acx,item:x.item});const __addNs=__pq? [__pq.n]:[];const __mrg=__psMrg(p.to,to,__addNs);if(__mrg){if(p.to&&nrm(p.to)!=='')__prevTo.set(nrm(p.to),o2);map.set(o2,{sid:x.sid,to:__mrg,baseTo:p.baseTo,over:p.sid!==x.sid?(p.over||[]).concat(p.sid):p.over,psSet:[...new Set(p.psSet.concat(__addNs))]});continue;}}if(p&&p.to&&nrm(p.to)!=='')__prevTo.set(nrm(p.to),o2);const __isPs=x.rule==='E-GATE'&&x.psrc&&/^(?:CHALLENGER\\s+)?CONCEDED LINKS$/.test(String(lk||''))&&!(__fk&&o2===o);const __pq0=__isPs?__psItemN(__psg||{acx:x.acx,item:x.item}):null;map.set(o2,{sid:x.sid,to:(__fk&&o2===o)?'':to,over:p&&p.sid!==x.sid?(p.over||[]).concat(p.sid):(p?p.over:[]),...(__isPs&&__pq0?{baseTo:p?p.to:o2,psSet:[__pq0.n]}:{})});}}"
+    },
+    {
+      "id": "OBJ3_ENFCURE_ZERO",
+      "target": "lib",
+      "lib_index": 2665,
+      "find": "  {const Q=typeof psGrades==='function'?psGrades(it.line):null;if(P&&Q){const nm=named&&named.size?named:new Set([n]);const known=k=>(k in Q.g)?Q.g[k]:(!Object.keys(Q.g).length&&Q.n===0?'SPARED':null);const out=Object.keys(P.g).map(Number).filter(k=>known(k)!=null&&known(k)!==P.g[k]&&!nm.has(k));",
+      "replace": "  {const Q=typeof psGrades==='function'?psGrades(it.line):null;if(P&&Q){const nm=named&&named.size?named:new Set([n]);const known=k=>(k in Q.g)?Q.g[k]:(Q.n===0?'SPARED':null);const out=Object.keys(P.g).map(Number).filter(k=>known(k)!=null&&known(k)!==P.g[k]&&!nm.has(k));"
+    },
+    {
+      "id": "OBJ5A_SBR_PREM",
+      "target": "lib",
+      "lib_index": 2776,
+      "find": "  let __ec=null;if(!it.grt2&&(it.rule==='E-ANS'||it.rule==='E-PREM'||it.rule==='E-COL')){try{const nm=it.rule==='E-PREM'?new Set((b.items||[]).filter(y=>y.rule==='E-PREM'&&String(y.line)===String(it.line)).map(y=>+((String(y.item||'').match(/(\\d+)\\s*$/)||[])[1]))):null;",
+      "replace": "  const __sbrSd=z=>z.acx&&z.acx.side?String(z.acx.side).toUpperCase():(/against the (defender|challenger)/i.test(String(z.item||''))?String(z.item).match(/against the (defender|challenger)/i)[1].toUpperCase():null);const __sbrN=z=>z.acx&&z.acx.n!=null?+z.acx.n:(String(z.item||'').match(/against the (?:defender|challenger)\\s+(\\d+)/i)?+String(z.item).match(/against the (?:defender|challenger)\\s+(\\d+)/i)[1]:null);const __sbrNm=(it.rule==='E-PREM'||(it.rule==='E-ASSUME'&&it.acx))?new Set((b.items||[]).filter(y=>y&&(y.rule==='E-PREM'||(y.rule==='E-ASSUME'&&y.acx))&&String(y.line)===String(it.line)&&__sbrSd(y)===__sbrSd(it)&&((A[y.sid]&&A[y.sid].ans==='CHANGE')||y.sid===it.sid)).map(__sbrN).filter(Boolean)):null;let __ec=null;if(!it.grt2&&(it.rule==='E-ANS'||it.rule==='E-PREM'||it.rule==='E-COL')){try{const nm=it.rule==='E-PREM'?(__sbrNm&&__sbrNm.size?__sbrNm:new Set([__sbrN(it)].filter(Boolean))):null;"
+    },
+    {
+      "id": "OBJ5A_SBR_ACX",
+      "target": "lib",
+      "lib_index": 2781,
+      "find": "  if(it.acx){try{__ec=acx531Cure(it,a||{ans:'NO ANSWER'});}catch(e){__ec={status:'UNREAD',why:'assumption cure reading error: '+String(e&&e.message||e).slice(0,160)};}} /* ASK 531 (pkgACX) */",
+      "replace": "  if(it.acx){try{__ec=acx531Cure(it,a||{ans:'NO ANSWER'},__sbrNm);}catch(e){__ec={status:'UNREAD',why:'assumption cure reading error: '+String(e&&e.message||e).slice(0,160)};}} /* ASK 531 (pkgACX) */"
+    },
+    {
+      "id": "OBJ5C_RMR_INIT",
+      "target": "lib",
+      "lib_index": 1579,
+      "find": "function rmrOf(raw,drv,isLive){const by={};const add=(k,n)=>{by[k]=(by[k]||0)+n;};const __gN=s=>String(s==null?'':s).replace(/\\\\+/g,'').replace(/[*_`\"“”]+/g,'').replace(/\\s+/g,' ').trim().toUpperCase();const __gOff={};for(const l of String(raw==null?'':raw).split('\\n')){const q=l.match(/^\\[AUDIT v52: CURE COUNT OFF \\(pkgGCP\\) -- SEAT: [^;]*; ITEM: (.*?); RULE: ([^;]+?); /);if(q){const k=q[2].trim()+'|'+__gN(q[1]);__gOff[k]=(__gOff[k]||0)+1;}} /* ASK 360: a count pkgGCP took off (AUDIT v52) is not read as a counted line, one for one on RULE and ITEM */",
+      "replace": "function rmrOf(raw,drv,isLive){const by={};const add=(k,n)=>{by[k]=(by[k]||0)+n;};const __gN=s=>String(s==null?'':s).replace(/\\\\+/g,'').replace(/[*_`\"\\u201c\\u201d]+/g,'').replace(/\\s+/g,' ').trim().toUpperCase();const __gOff={};const __sbOff=new Set();for(const l of String(raw==null?'':raw).split('\\n')){const q=l.match(/^\\[AUDIT v52: CURE COUNT OFF \\(pkgGCP\\) -- SEAT: [^;]*; ITEM: (.*?); RULE: ([^;]+?); /);if(q){const k=q[2].trim()+'|'+__gN(q[1]);__gOff[k]=(__gOff[k]||0)+1;}const sg=l.match(/^\\[AUDIT v38: E-GATE -- [^;\\]]+; [^\\]]*\\(E-APPLY (S\\d+)\\);[^;\\]]+; CURED:[^\\]]*its send-back count comes off/);if(sg)__sbOff.add(sg[1]);} /* ASK 360: AUDIT v52 + E-GATE send-back count-off */"
+    },
+    {
+      "id": "OBJ5C_RMR_TOP",
+      "target": "lib",
+      "lib_index": 1580,
+      "find": " const top=(s,sep)=>{const o=[];let d=0,cur='';for(let i=0;i<s.length;i++){const ch=s[i];if(ch==='('||ch==='[')d++;else if((ch===')'||ch===']')&&d>0)d--;if(d===0&&s.startsWith(sep,i)){o.push(cur);cur='';i+=sep.length-1;continue;}cur+=ch;}if(cur.trim())o.push(cur);return o.filter(x=>x.trim()).length;};",
+      "replace": " const top=(s,sep)=>{const o=[];let d=0,cur='';for(let i=0;i<s.length;i++){const ch=s[i];if(ch==='('||ch==='[')d++;else if((ch===')'||ch===']')&&d>0)d--;if(d===0&&s.startsWith(sep,i)){o.push(cur);cur='';i+=sep.length-1;continue;}cur+=ch;}if(cur.trim())o.push(cur);return o.filter(x=>x.trim());};"
+    },
+    {
+      "id": "OBJ5C_RMR_ADD",
+      "target": "lib",
+      "lib_index": 1587,
+      "find": "  if(m){const tag=m[2].replace(/\\s*\\(.*$/,'').trim();add(tag,top(m[3],m[1]==='40'?', ':'; '));continue;}",
+      "replace": "  if(m){const tag=m[2].replace(/\\s*\\(.*$/,'').trim();const rem=top(m[3],m[1]==='40'?', ':'; ').filter(x=>{const sm=x.trim().match(/^(S\\d+)\\b/);return !(sm&&__sbOff.has(sm[1]));});if(rem.length)add(tag,rem.length);continue;}"
+    },
+    {
+      "id": "OBJ5D_CRW_PANEL",
+      "target": "lib",
+      "lib_index": 1558,
+      "find": "   s=s.slice(0,a)+j+cr+__cpd+s.slice(b);}}",
+      "replace": "   let __tail=s.slice(b);if(/^\\[AUDIT v37:/.test(String((R&&R.audit)||''))){const __up=[];for(const r0 of (R.rp||[])){if(/^RETRACTED\\b/i.test(String(r0[2]||'')))continue;const m0=String(r0[1]||'').replace(/[*_`]+/g,'').match(/^\\s*(?:[-\\u2022*]|\\d+[.)])?\\s*(?:FORCED\\b[^:]*:\\s*)?(D\\d+)\\s+vs\\.?\\s+(C\\d+)\\b/i);if(m0)__up.push(m0[1].toUpperCase()+'\\\\s+vs\\\\.?\\\\s+'+m0[2].toUpperCase());}if(__up.length){const __clr=t=>{let o0=t;for(const p0 of __up){const rx=new RegExp('RETRACTED\\\\s+'+p0+'\\\\s*\\\\([^)]*\\\\)(?:\\\\s*[;,]\\\\s*)?|\\\\s*[;,]\\\\s*RETRACTED\\\\s+'+p0+'\\\\s*\\\\([^)]*\\\\)','gi');o0=o0.replace(rx,' ');}return o0.replace(/\\(\\s*[;,]\\s*/g,'(').replace(/\\s*[;,]\\s*\\)/g,')').replace(/from the cured lines \\(\\s*\\)/g,'from the cured lines (recomputed)').replace(/TRIGGER:\\s*(?=;|ORIGINAL:|$)/g,'TRIGGER: recomputed; ').replace(/ {2,}/g,' ');};j=j.split('\\\\n').map(l=>/recomputed after the cure/i.test(l)?__clr(l):l).join('\\\\n');__tail=__tail.split('\\n').map(l=>/^\\[AUDIT v25:/i.test(l)?__clr(l):l).join('\\n');}}s=s.slice(0,a)+j+cr+__cpd+__tail;}}"
+    },
+    {
+      "id": "OBJ5D_CRW_NONPANEL",
+      "target": "lib",
+      "lib_index": 1559,
+      "find": " else{const i=s.indexOf('\\n\\n[AUDIT');let t=i<0?s:s.slice(0,i);const rest=i<0?'':s.slice(i);for(const [o0,n0] of R.rp){const __r=crwRep(t,o0,n0,false);if(__r!=null)t=__r;}s=t+rest;}",
+      "replace": " else{const i=s.indexOf('\\n\\n[AUDIT');let t=i<0?s:s.slice(0,i);let rest=i<0?'':s.slice(i);for(const [o0,n0] of R.rp){const __r=crwRep(t,o0,n0,false);if(__r!=null)t=__r;}if(/^\\[AUDIT v37:/.test(String((R&&R.audit)||''))){const __up=[];for(const r0 of (R.rp||[])){if(/^RETRACTED\\b/i.test(String(r0[2]||'')))continue;const m0=String(r0[1]||'').replace(/[*_`]+/g,'').match(/^\\s*(?:[-\\u2022*]|\\d+[.)])?\\s*(?:FORCED\\b[^:]*:\\s*)?(D\\d+)\\s+vs\\.?\\s+(C\\d+)\\b/i);if(m0)__up.push(m0[1].toUpperCase()+'\\\\s+vs\\\\.?\\\\s+'+m0[2].toUpperCase());}if(__up.length){const __clr=x=>{let o0=x;for(const p0 of __up){const rx=new RegExp('RETRACTED\\\\s+'+p0+'\\\\s*\\\\([^)]*\\\\)(?:\\\\s*[;,]\\\\s*)?|\\\\s*[;,]\\\\s*RETRACTED\\\\s+'+p0+'\\\\s*\\\\([^)]*\\\\)','gi');o0=o0.replace(rx,' ');}return o0.replace(/\\(\\s*[;,]\\s*/g,'(').replace(/\\s*[;,]\\s*\\)/g,')').replace(/from the cured lines \\(\\s*\\)/g,'from the cured lines (recomputed)').replace(/TRIGGER:\\s*(?=;|ORIGINAL:|$)/g,'TRIGGER: recomputed; ').replace(/ {2,}/g,' ');};t=t.split('\\n').map(l=>/recomputed after the cure/i.test(l)?__clr(l):l).join('\\n');rest=rest.split('\\n').map(l=>/^\\[AUDIT v25:/i.test(l)?__clr(l):l).join('\\n');}}s=t+rest;}"
+    },
+    {
+      "id": "OBJ5E_KCNT_ASM",
+      "target": "lib",
+      "lib_index": 1220,
+      "find": "   if(x.asm){const cs0=o.count.filter(c=>c.side===x.side);{const __bn=(()=>{try{const a=$('Assume Check Record');if(!a||!a.isExecuted)return null;return (((a.first().json||{}).acx||{}).facts||[]).find(f=>f&&f.both_not_stated&&f.side===x.side&&+f.n===+x.premise)||null;}catch(e){return null;}})();if(__bn&&cs0.length&&cs0.every(c=>c.n<(x.conc||0)))return res('UNCURED','TRIAL rule (E-ASM): E-ASSUME found the fact \"'+String(__bn.fact).slice(0,160)+'\" BOTH NOT STATED for '+x.side+' premise '+x.premise+'; a CORRECTED COUNT cannot take the premise out of the count while no quoted verse states that fact (pkgBNS, ASK 295)',cs0.map(c=>c.line));} if(cs0.length&&cs0.every(c=>c.n<(x.conc||0)))return res('CURED','TRIAL rule (E-ASM): CORRECTED COUNT '+cs0[0].n+' takes the premise out of the count',cs0.map(c=>c.line));",
+      "replace": "   const __uxDropSz=sd=>Math.max(1,new Set((items||[]).filter(y=>y&&y.side===sd&&y.rule==='K-UNX'&&y.premise!=null).map(y=>+y.premise)).size);const __uxRestOk=(sd,n)=>{const lab=sd==='CHALLENGER'?'CHALLENGER CONCEDED LINKS':'CONCEDED LINKS';return o.restated.some(r=>{if(r.link!==lab)return false;const tx=String(r.text||'').replace(/\\\\+\"/g,'\"').replace(/[*_`]+/g,'');const hm=tx.match(/^\\s*(\\d+)\\b/);if(hm&&+hm[1]!==n)return false;let c=0;const t=tx.replace(/^\\s*\\d+\\s*(?:--|\\u2014|\\u2013|-|:)?\\s*/,'').replace(/\\([^()]*\\)/g,' ').replace(/\"[^\"\\n]*\"|\\u201c[^\\u201d\\n]*\\u201d/g,' ');for(const cl of t.split(/;|\\.(?=\\s|$)|,\\s*(?=(?:and|but|while|whereas)\\s+premises?\\s+\\d)/i)){if(!/\\b(?:UNEXHIBITED|CONCEDED|COUNTED)\\b/i.test(cl)||/\\b(?:not|never)\\s+(?:counted|unexhibited|conceded)\\b|\\buncounted\\b/i.test(cl))continue;const ps=(cl.match(/\\bpremises?\\s+\\d+(?:\\s*(?:,|and|&)\\s*\\d+)*/gi)||[]).join(' ').match(/\\d+/g)||[];const ns=ps.length?ps:(cl.match(/\\b\\d+\\b/g)||[]);c+=new Set(ns.map(Number).filter(k=>k>0)).size;}return c===n;});};if(x.asm){const cs0=o.count.filter(c=>c.side===x.side);{const __bn=(()=>{try{const a=$('Assume Check Record');if(!a||!a.isExecuted)return null;return (((a.first().json||{}).acx||{}).facts||[]).find(f=>f&&f.both_not_stated&&f.side===x.side&&+f.n===+x.premise)||null;}catch(e){return null;}})();if(__bn&&cs0.length&&cs0.every(c=>c.n<(x.conc||0)))return res('UNCURED','TRIAL rule (E-ASM): E-ASSUME found the fact \"'+String(__bn.fact).slice(0,160)+'\" BOTH NOT STATED for '+x.side+' premise '+x.premise+'; a CORRECTED COUNT cannot take the premise out of the count while no quoted verse states that fact (pkgBNS, ASK 295)',cs0.map(c=>c.line));} if(cs0.length&&cs0.every(c=>c.n<(x.conc||0))){if(cs0.every(c=>c.n>0&&(x.conc||0)-c.n>__uxDropSz(x.side))&&!__uxRestOk(x.side,cs0[0].n))return res('UNCURED','TRIAL rule (E-ASM): CORRECTED COUNT '+cs0[0].n+' lowers the count by '+((x.conc||0)-cs0[0].n)+' from '+(x.conc||0)+' while this rule drops '+__uxDropSz(x.side)+' premise(s), and no RESTATED CONCEDED LINKS line names the '+cs0[0].n+' kept counted premise(s)',cs0.map(c=>c.line));return res('CURED','TRIAL rule (E-ASM): CORRECTED COUNT '+cs0[0].n+' takes the premise out of the count',cs0.map(c=>c.line));}"
+    },
+    {
+      "id": "OBJ5E_KCNT_UNXA",
+      "target": "lib",
+      "lib_index": 1225,
+      "find": "   const cs=o.count.filter(c=>c.side===x.side);{const __bn=(()=>{try{const a=$('Assume Check Record');if(!a||!a.isExecuted)return null;return (((a.first().json||{}).acx||{}).facts||[]).find(f=>f&&f.both_not_stated&&f.side===x.side&&+f.n===+x.premise)||null;}catch(e){return null;}})();if(__bn&&cs.length&&cs.every(c=>c.n<(x.conc||0)))return res('UNCURED','TRIAL rule (K-UNX-A): E-ASSUME found the fact \"'+String(__bn.fact).slice(0,160)+'\" BOTH NOT STATED for '+x.side+' premise '+x.premise+'; a CORRECTED COUNT cannot take the premise out of the count while no quoted verse states that fact (pkgBNS, ASK 295)',cs.map(c=>c.line));} if(cs.length&&cs.every(c=>c.n<(x.conc||0)))return res('CURED','TRIAL rule (K-UNX-A): CORRECTED COUNT '+cs[0].n+' takes the premise out of the count',cs.map(c=>c.line));",
+      "replace": "   const cs=o.count.filter(c=>c.side===x.side);{const __bn=(()=>{try{const a=$('Assume Check Record');if(!a||!a.isExecuted)return null;return (((a.first().json||{}).acx||{}).facts||[]).find(f=>f&&f.both_not_stated&&f.side===x.side&&+f.n===+x.premise)||null;}catch(e){return null;}})();if(__bn&&cs.length&&cs.every(c=>c.n<(x.conc||0)))return res('UNCURED','TRIAL rule (K-UNX-A): E-ASSUME found the fact \"'+String(__bn.fact).slice(0,160)+'\" BOTH NOT STATED for '+x.side+' premise '+x.premise+'; a CORRECTED COUNT cannot take the premise out of the count while no quoted verse states that fact (pkgBNS, ASK 295)',cs.map(c=>c.line));} if(cs.length&&cs.every(c=>c.n<(x.conc||0))){if(cs.every(c=>c.n>0&&(x.conc||0)-c.n>__uxDropSz(x.side))&&!__uxRestOk(x.side,cs[0].n))return res('UNCURED','TRIAL rule (K-UNX-A): CORRECTED COUNT '+cs[0].n+' lowers the count by '+((x.conc||0)-cs[0].n)+' from '+(x.conc||0)+' while this rule drops '+__uxDropSz(x.side)+' premise(s), and no RESTATED CONCEDED LINKS line names the '+cs[0].n+' kept counted premise(s)',cs.map(c=>c.line));return res('CURED','TRIAL rule (K-UNX-A): CORRECTED COUNT '+cs[0].n+' takes the premise out of the count',cs.map(c=>c.line));}"
+    },
+    {
+      "id": "OBJ5E_KCNT_UNX",
+      "target": "lib",
+      "lib_index": 1228,
+      "find": "   const cs=o.count.filter(c=>c.side===x.side);if(cs.length&&cs.every(c=>c.n<(x.conc||0)))return res('CURED','TRIAL rule (K-UNX): CORRECTED COUNT '+cs[0].n+' takes the premise out of the count',cs.map(c=>c.line));",
+      "replace": "   const cs=o.count.filter(c=>c.side===x.side);if(cs.length&&cs.every(c=>c.n<(x.conc||0))){if(cs.every(c=>c.n>0&&(x.conc||0)-c.n>__uxDropSz(x.side))&&!__uxRestOk(x.side,cs[0].n))return res('UNCURED','TRIAL rule (K-UNX): CORRECTED COUNT '+cs[0].n+' lowers the count by '+((x.conc||0)-cs[0].n)+' from '+(x.conc||0)+' while this rule drops '+__uxDropSz(x.side)+' premise(s), and no RESTATED CONCEDED LINKS line names the '+cs[0].n+' kept counted premise(s)',cs.map(c=>c.line));return res('CURED','TRIAL rule (K-UNX): CORRECTED COUNT '+cs[0].n+' takes the premise out of the count',cs.map(c=>c.line));}"
+    },
+    {
+      "id": "OBJ5E_RECOMP_REST",
+      "target": "lib",
+      "lib_index": 1333,
+      "find": "  if(cs&&cs[sd]&&cs[sd].n!=null){n=cs[sd].n;from=null;trig.push('CORRECTED COUNT '+sd+' '+n);}",
+      "replace": "  if(cs&&cs[sd]&&cs[sd].n!=null){n=cs[sd].n;const __rg=rc.length===1&&typeof psGrades==='function'?psGrades(lab[sd]+': '+rc[0].text):null;const __rcnt=__rg?Object.keys(__rg.g).filter(k=>__rg.g[k]==='COUNTED').length:0;from=(rc.length===1&&__rg&&(__rg.n==null||__rg.n===n)&&__rcnt===n)?rc[0].text:null;trig.push('CORRECTED COUNT '+sd+' '+n);}"
+    },
+    {
+      "id": "OBJ6A_SHOW",
+      "target": "lib",
+      "lib_index": 3106,
+      "find": "const __show=(sd,x,n)=>{if(!__rc(x))return cut(x.line,900);const cp=x.j&&x.j.cp?x.j.cp[sd]:null;const o=x.j&&x.j.orig?x.j.orig[sd]:null;const L=(sd==='D'?'D':'C')+n;",
+      "replace": "const __show=(sd,x,n)=>{const cp=x.j&&x.j.cp?x.j.cp[sd]:null;if(!__rc(x))return cut(x.line,1800)+(cp?'\\n    STORED COUNTED PREMISES FOR THIS SIDE: '+(cp.length?cp.join(', '):'none')+' -- premise '+n+' is '+(cp.includes(n)?'COUNTED':'not counted (SPARED)')+' in this judge\\'s stored ruling':'');const o=x.j&&x.j.orig?x.j.orig[sd]:null;const L=(sd==='D'?'D':'C')+n;"
+    },
+    {
+      "id": "OBJ6A_JER_PREM",
+      "target": "lib",
+      "lib_index": 3402,
+      "find": "B.forEach((b,ci)=>{(b.ids||[]).forEach((x,k)=>{const v=V[x.id.toUpperCase()];const __ec=v&&(v.v==='DISAGREE'||v.v==='NO ANSWER')?(x.rule==='E-B7'&&v.v==='DISAGREE'&&v.right!=='SAME GROUND'?(v.right||'NO RIGHT'):ETC(x.rule,v.right,v.why,x.flagged_line)):null;  const verdict=__ec?'CONTRADICTED':(v?v.v:'NO VERDICT');tally[x.rule][verdict]=(tally[x.rule][verdict]||0)+1;",
+      "replace": "const __epbCtx=(()=>{const cpMap={};try{((PASS&&PASS.bodies)||[]).forEach(bs=>{try{const p=(typeof bs==='string'?JSON.parse(bs):bs).payload||{};if(p.judge_seat)cpMap[p.judge_seat]={D:(Array.isArray(p.counted_premises_defender)&&p.conceded_links!=null&&p.counted_premises_defender.length===Number(p.conceded_links))?p.counted_premises_defender:null,C:(Array.isArray(p.counted_premises_challenger)&&p.challenger_conceded_links!=null&&p.counted_premises_challenger.length===Number(p.challenger_conceded_links))?p.counted_premises_challenger:null};}catch(e){}});}catch(e){}const bns=new Set();try{const a=$('Assume Check Record');if(a&&a.isExecuted)(((a.first().json||{}).acx||{}).facts||[]).forEach(f=>{if(f&&f.both_not_stated&&!f.r2&&f.side&&f.n!=null)bns.add(String(f.side).toUpperCase()+'|'+Number(f.n));});}catch(e){}const gOf=(seat,sd,n,fl)=>{const c0=cpMap[seat]&&cpMap[seat][sd];if(Array.isArray(c0)){if(c0.includes(n))return 'COUNTED';if(fl&&new RegExp('\\\\bpremises?\\\\s+'+n+'\\\\b[^.;]{0,40}\\\\bvoid\\\\b','i').test(fl))return 'VOID';return 'SPARED';}if(!fl)return null;const t=String(fl).replace(/\\\\+\"/g,'\"').replace(/[*_`]+/g,'');const m=t.match(/^\\s*(?:[-\\u2022]\\s*|\\d+[.)]\\s*)?(DEFENDER\\s+|CHALLENGER\\s+)?CONCEDED LINKS\\s*:\\s*(\\d+)?\\s*(?:--|\\u2014|\\u2013)?/i);if(!m)return null;const n0=m[2]!=null?+m[2]:null;const g={};let bd=t.slice(m[0].length).replace(/\\([^()]*\\)/g,' ');for(let __q;(__q=bd.replace(/\\([^()]*\\)/g,x=>/\\b(?:VOID|UNEXHIBITED|CONCEDED|counted|spared|SUPPORTED|NARROWED|STANDS)\\b/i.test(x)?x.replace(/[()]/g,' '):' '))!==bd;)bd=__q;bd=bd.replace(/\"[^\"\\n]*\"|\\u201c[^\\u201d\\n]*\\u201d/g,q=>/[.!?]\\s*[\"\\u201d]$/.test(q)?' . ':' ').replace(/(^|[\\s(\\[:;,])(['\\u2018](?:[^'\\u2019\\n]|['\\u2019](?=[A-Za-z]))+?['\\u2019])(?=$|[\\s.,;:!?)\\]])/g,(x,a,q)=>a+(/[.!?]\\s*['\\u2019]$/.test(q)?' . ':' ')).replace(/\\[[^\\]]*\\]/g,' ').replace(/\\b\\d+:\\d+(?:[-\\u2013]\\d+)?\\b/g,' ').replace(/\\b(?:Commitment|Link|LINK|links?)\\s+\\d+\\b/g,' ').replace(/\\b[CDL]\\d+\\b/g,' ').replace(/\\b[123]\\s+(?:Samuel|Kings|Chronicles|Corinthians|Thessalonians|Timothy|Peter|John)\\b/g,' ').replace(/(?<!\\bfrom\\s+)\\b(?:(from\\s+premises?\\s+)|(premises?\\s+))?(\\d+)\\s+(?:through|thru|to)\\s+(\\d+)\\b/ig,(x,f,p,a,b)=>{if(f)return x;a=+a;b=+b;if(b<a||b-a>20)return p||'';const o=[];for(let i=a;i<=b;i++)o.push(i);return (p||'')+o.join(', ');}).replace(/\\b(\\d+)\\s*[\\u2013\\u2014-]\\s*(\\d+)\\b/g,(x,a,b)=>{a=+a;b=+b;if(b<a||b-a>20)return '';const o=[];for(let i=a;i<=b;i++)o.push(i);return o.join(', ');});const W=/\\b(VOID|UNEXHIBITED|CONCEDED|counted|spared|SUPPORTED|NARROWED|STANDS)\\b/ig;for(const c1 of bd.split(/;|\\.(?=\\s|$)/).flatMap(x=>x.split(/,\\s*(?=(?:and|but|while|whereas)\\s+premises?\\s+\\d)/i).reduce((o,y)=>{const l=o.length-1;if(l>=0&&!(W.lastIndex=0,W.test(o[l])))o[l]+=', '+y;else o.push(y);return o;},[]))){const c=c1.replace(/\\b(?:(?:are|is|were|was|be|been)\\s+)?(?:not|never)\\s+(?:VOID|UNEXHIBITED|CONCEDED|counted|spared|SUPPORTED|NARROWED|STANDS)\\s*,?\\s+but\\s+(?:(?:it\\s+is|is|are|rather)\\s+)?((?:not|never)\\s+)?(VOID|UNEXHIBITED|CONCEDED|counted|spared|SUPPORTED|NARROWED|STANDS)\\b/ig,(x,ng,y)=>' '+(ng||'')+y+' ').replace(/\\bnone\\s+counted\\b/ig,' ').replace(/\\b(?:(?:are|is|were|was|be|been)\\s+)?(?:not|never)\\s+(?:counted|void|unexhibited|conceded)\\b|\\buncounted\\b/ig,' spared ');W.lastIndex=0;const w=W.exec(c);if(!w)continue;const k=w[1].toUpperCase();const G=k==='VOID'?'VOID':(k==='UNEXHIBITED'||k==='CONCEDED'||k==='COUNTED')?'COUNTED':'SPARED';for(const u of (c.match(n>=91?/\\b(?:\\d|9\\d)\\b/g:/\\b\\d\\b/g)||[]).map(Number))if(u>0&&!(u in g))g[u]=G;}return (n in g)?g[n]:(n0===0?'SPARED':null);};return {bns,gOf};})();B.forEach((b,ci)=>{(b.ids||[]).forEach((x,k)=>{let v=V[x.id.toUpperCase()];if(x.rule==='E-PREM'&&v&&v.v==='DISAGREE'&&(v.right==='SPARED'||v.right==='COUNTED')){const im=String(x.item||'').match(/against the (defender|challenger)\\s+(\\d+)/i);if(im){const jg=__epbCtx.gOf(x.seat,im[1][0].toUpperCase(),+im[2],x.flagged_line);if(jg&&jg===v.right)v={...v,v:'AGREE',why:'[pkgEPB: judge already graded '+im[1].toUpperCase()+' premise '+im[2]+' '+jg+'] '+String(v.why||'')};}}const __ec=v&&(v.v==='DISAGREE'||v.v==='NO ANSWER')?(x.rule==='E-B7'&&v.v==='DISAGREE'&&v.right!=='SAME GROUND'?(v.right||'NO RIGHT'):ETC(x.rule,v.right,v.why,x.flagged_line)):null;  const verdict=__ec?'CONTRADICTED':(v?v.v:'NO VERDICT');tally[x.rule][verdict]=(tally[x.rule][verdict]||0)+1;"
+    },
+    {
+      "id": "OBJ6A_JER_HOLD",
+      "target": "lib",
+      "lib_index": 3406,
+      "find": "  cure_reason:(()=>{const __h=epsHold(x,v);const base='ENFORCER '+verdict+(v&&v.right?' (right: '+v.right+')':'')+(v&&v.why?': '+v.why.slice(0,600):'')+(__ec?' [pkgETC: written '+v.v+' with right: '+v.right+', but its own reason concludes '+__ec+'; recorded, not sent back]':'')+' (judge wrote '+x.grade+'; '+ECW.label(x.rule)+', ruling 428)';if(!__h)return base;const note=__h.replace(/[()]/g,' ');return (EPS_STATUS==='LIVE'||/^the push counts the premise on this judge.s ANSWER CHECK on /.test(__h))?base.replace(/^ENFORCER DISAGREE/,'ENFORCER HELD (pkgEPS, not sent; W3 2842: '+note+')'):base+' (TRIAL pkgEPS: would not be sent: '+note+')';})(),at:T});});});",
+      "replace": "  cure_reason:(()=>{const __h=epsHold(x,v);const __epb=(x.rule==='E-PREM'&&verdict==='DISAGREE'&&v&&v.right==='SPARED')?(()=>{const im=String(x.item||'').match(/against the (defender|challenger)\\s+(\\d+)/i);if(!im)return null;const sk=im[1].toUpperCase()+'|'+Number(im[2]);return __epbCtx&&__epbCtx.bns.has(sk)?im[1].toUpperCase()+' premise '+im[2]+' BOTH NOT STATED in E-ASSUME; ASK 531 counts it':null;})():null;const base='ENFORCER '+verdict+(v&&v.right?' (right: '+v.right+')':'')+(v&&v.why?': '+v.why.slice(0,600):'')+(__ec?' [pkgETC: written '+v.v+' with right: '+v.right+', but its own reason concludes '+__ec+'; recorded, not sent back]':'')+' (judge wrote '+x.grade+'; '+ECW.label(x.rule)+', ruling 428)';if(__epb)return base.replace(/^ENFORCER DISAGREE/,'ENFORCER HELD (pkgEPB, not sent: '+__epb+')');if(!__h)return base;const note=__h.replace(/[()]/g,' ');return (EPS_STATUS==='LIVE'||/^the push counts the premise on this judge.s ANSWER CHECK on /.test(__h))?base.replace(/^ENFORCER DISAGREE/,'ENFORCER HELD (pkgEPS, not sent; W3 2842: '+note+')'):base+' (TRIAL pkgEPS: would not be sent: '+note+')';})(),at:T});});});"
+    },
+    {
+      "id": "OBJ6B_RECHK_DRV",
+      "target": "lib",
+      "lib_index": 2450,
+      "find": " (AM.alternates_tried||[]).forEach(x=>{if(x&&x.verdict_raw)texts.push([x.alternate||null,x.verdict_raw]);});",
+      "replace": " (AM.alternates_tried||[]).forEach(x=>{if(x&&x.verdict_raw)texts.push([x.alternate||null,x.verdict_raw]);});(AM.drv_removed||[]).forEach(x=>{if(x&&x.verdict_raw){texts.push([x.seat||null,x.verdict_raw]);if(x.seat&&!model[x.seat])model[x.seat]=x.api_model||null;}});"
+    },
+    {
+      "id": "OBJ3_ACR_ACX531G",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Record",
+      "find": "  .replace(/\\b(\\d)\\s*[\\u2013\\u2014-]\\s*(\\d)\\b/g,(x,a,b)=>{const o=[];for(let i=+a;i<=+b;i++)o.push(i);return o.join(', ');});",
+      "replace": "  .replace(/(?<!\\bfrom\\s+)\\b(?:(from\\s+premises?\\s+)|(premises?\\s+))?(\\d+)\\s+(?:through|thru|to)\\s+(\\d+)\\b/ig,(x,f,p,a,b)=>{if(f)return x;a=+a;b=+b;if(b<a||b-a>20)return p||'';const o=[];for(let i=a;i<=b;i++)o.push(i);return (p||'')+o.join(', ');}).replace(/\\b(\\d+)\\s*[\\u2013\\u2014-]\\s*(\\d+)\\b/g,(x,a,b)=>{a=+a;b=+b;if(b<a||b-a>20)return '';const o=[];for(let i=a;i<=b;i++)o.push(i);return o.join(', ');});"
+    },
+    {
+      "id": "OBJ3_ACR_PSG",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Record",
+      "find": "  .replace(/\\b(\\d)\\s*[–—-]\\s*(\\d)\\b/g,(x,a,b)=>{const o=[];for(let i=+a;i<=+b;i++)o.push(i);return o.join(', ');});",
+      "replace": "  .replace(/(?<!\\bfrom\\s+)\\b(?:(from\\s+premises?\\s+)|(premises?\\s+))?(\\d+)\\s+(?:through|thru|to)\\s+(\\d+)\\b/ig,(x,f,p,a,b)=>{if(f)return x;a=+a;b=+b;if(b<a||b-a>20)return p||'';const o=[];for(let i=a;i<=b;i++)o.push(i);return (p||'')+o.join(', ');}).replace(/\\b(\\d+)\\s*[\\u2013\\u2014-]\\s*(\\d+)\\b/g,(x,a,b)=>{a=+a;b=+b;if(b<a||b-a>20)return '';const o=[];for(let i=a;i<=b;i++)o.push(i);return o.join(', ');});"
+    },
+    {
+      "id": "OBJ3_ACR_Z1",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Record",
+      "find": "(!Object.keys(r.g).length&&r.n===0?'SPARED':null)",
+      "replace": "(r.n===0?'SPARED':null)",
+      "count": 2
+    },
+    {
+      "id": "OBJ3_ACR_Z2",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Record",
+      "find": "(!Object.keys(Q.g).length&&Q.n===0?'SPARED':null)",
+      "replace": "(Q.n===0?'SPARED':null)",
+      "count": 2
+    },
+    {
+      "id": "OBJ4_ACR_PFT",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Record",
+      "find": "   const qs=[...x.rest.matchAll(/[\"\\u201c](.+?)[\"\\u201d]/g)].map(z=>z[1]).filter(z=>VP4N(z).split(' ').filter(Boolean).length>=2);",
+      "replace": "   const __pftSrc=(s=>{let dq=false,cq=0;for(let i=0;i<s.length;i++){const c=s[i];if(c==='\\\\'){i++;continue;}if(!cq&&c==='\"')dq=!dq;else if(!dq&&c==='\\u201c')cq++;else if(!dq&&c==='\\u201d'&&cq>0)cq--;else if(!dq&&!cq&&(s.slice(i,i+2)==='--'||c==='\\u2014'))return s.slice(0,i);}return s;})(x.rest);const qs=[...__pftSrc.matchAll(/[\"\\u201c](.+?)[\"\\u201d]/g)].map(z=>z[1]).filter(z=>VP4N(z).split(' ').filter(Boolean).length>=2);"
+    },
+    {
+      "id": "OBJ1A_EXT_D1",
+      "target": "node",
+      "workflow": "main",
+      "node": "D1 Extract",
+      "find": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};u={input_tokens:x.prompt_tokens||0,output_tokens:x.completion_tokens||0,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}",
+      "replace": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};const __bc=(x.cost!=null?Number(x.cost)||0:0)+(x.is_byok?Number(x.cost_details&&x.cost_details.upstream_inference_cost)||0:0);const __hb=x.cost!=null&&(__bc>0||((Number(x.prompt_tokens)||0)===0&&(Number(x.completion_tokens)||0)===0));const __xr=!__hb&&fam!=='gemini'&&fam!=='anthropic'&&fam!=='deepseek'&&fam!=='openrouter'&&x.prompt_cache_hit_tokens===undefined&&x.input_tokens===undefined?Math.max(0,(Number(x.total_tokens)||0)-(Number(x.prompt_tokens)||0)-(Number(x.completion_tokens)||0)):0;u={input_tokens:x.prompt_tokens||0,output_tokens:(Number(x.completion_tokens)||0)+__xr,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}"
+    },
+    {
+      "id": "OBJ1A_EXT_C1",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C1 Extract",
+      "find": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};u={input_tokens:x.prompt_tokens||0,output_tokens:x.completion_tokens||0,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}",
+      "replace": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};const __bc=(x.cost!=null?Number(x.cost)||0:0)+(x.is_byok?Number(x.cost_details&&x.cost_details.upstream_inference_cost)||0:0);const __hb=x.cost!=null&&(__bc>0||((Number(x.prompt_tokens)||0)===0&&(Number(x.completion_tokens)||0)===0));const __xr=!__hb&&fam!=='gemini'&&fam!=='anthropic'&&fam!=='deepseek'&&fam!=='openrouter'&&x.prompt_cache_hit_tokens===undefined&&x.input_tokens===undefined?Math.max(0,(Number(x.total_tokens)||0)-(Number(x.prompt_tokens)||0)-(Number(x.completion_tokens)||0)):0;u={input_tokens:x.prompt_tokens||0,output_tokens:(Number(x.completion_tokens)||0)+__xr,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}"
+    },
+    {
+      "id": "OBJ1A_EXT_D2",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D2 Extract",
+      "find": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};u={input_tokens:x.prompt_tokens||0,output_tokens:x.completion_tokens||0,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}",
+      "replace": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};const __bc=(x.cost!=null?Number(x.cost)||0:0)+(x.is_byok?Number(x.cost_details&&x.cost_details.upstream_inference_cost)||0:0);const __hb=x.cost!=null&&(__bc>0||((Number(x.prompt_tokens)||0)===0&&(Number(x.completion_tokens)||0)===0));const __xr=!__hb&&fam!=='gemini'&&fam!=='anthropic'&&fam!=='deepseek'&&fam!=='openrouter'&&x.prompt_cache_hit_tokens===undefined&&x.input_tokens===undefined?Math.max(0,(Number(x.total_tokens)||0)-(Number(x.prompt_tokens)||0)-(Number(x.completion_tokens)||0)):0;u={input_tokens:x.prompt_tokens||0,output_tokens:(Number(x.completion_tokens)||0)+__xr,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}"
+    },
+    {
+      "id": "OBJ1A_EXT_C2",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C2 Extract",
+      "find": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};u={input_tokens:x.prompt_tokens||0,output_tokens:x.completion_tokens||0,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}",
+      "replace": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};const __bc=(x.cost!=null?Number(x.cost)||0:0)+(x.is_byok?Number(x.cost_details&&x.cost_details.upstream_inference_cost)||0:0);const __hb=x.cost!=null&&(__bc>0||((Number(x.prompt_tokens)||0)===0&&(Number(x.completion_tokens)||0)===0));const __xr=!__hb&&fam!=='gemini'&&fam!=='anthropic'&&fam!=='deepseek'&&fam!=='openrouter'&&x.prompt_cache_hit_tokens===undefined&&x.input_tokens===undefined?Math.max(0,(Number(x.total_tokens)||0)-(Number(x.prompt_tokens)||0)-(Number(x.completion_tokens)||0)):0;u={input_tokens:x.prompt_tokens||0,output_tokens:(Number(x.completion_tokens)||0)+__xr,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}"
+    },
+    {
+      "id": "OBJ1A_EXT_D3",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D3 Extract",
+      "find": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};u={input_tokens:x.prompt_tokens||0,output_tokens:x.completion_tokens||0,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}",
+      "replace": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};const __bc=(x.cost!=null?Number(x.cost)||0:0)+(x.is_byok?Number(x.cost_details&&x.cost_details.upstream_inference_cost)||0:0);const __hb=x.cost!=null&&(__bc>0||((Number(x.prompt_tokens)||0)===0&&(Number(x.completion_tokens)||0)===0));const __xr=!__hb&&fam!=='gemini'&&fam!=='anthropic'&&fam!=='deepseek'&&fam!=='openrouter'&&x.prompt_cache_hit_tokens===undefined&&x.input_tokens===undefined?Math.max(0,(Number(x.total_tokens)||0)-(Number(x.prompt_tokens)||0)-(Number(x.completion_tokens)||0)):0;u={input_tokens:x.prompt_tokens||0,output_tokens:(Number(x.completion_tokens)||0)+__xr,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}"
+    },
+    {
+      "id": "OBJ1A_EXT_C3",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C3 Extract",
+      "find": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};u={input_tokens:x.prompt_tokens||0,output_tokens:x.completion_tokens||0,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}",
+      "replace": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};const __bc=(x.cost!=null?Number(x.cost)||0:0)+(x.is_byok?Number(x.cost_details&&x.cost_details.upstream_inference_cost)||0:0);const __hb=x.cost!=null&&(__bc>0||((Number(x.prompt_tokens)||0)===0&&(Number(x.completion_tokens)||0)===0));const __xr=!__hb&&fam!=='gemini'&&fam!=='anthropic'&&fam!=='deepseek'&&fam!=='openrouter'&&x.prompt_cache_hit_tokens===undefined&&x.input_tokens===undefined?Math.max(0,(Number(x.total_tokens)||0)-(Number(x.prompt_tokens)||0)-(Number(x.completion_tokens)||0)):0;u={input_tokens:x.prompt_tokens||0,output_tokens:(Number(x.completion_tokens)||0)+__xr,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}"
+    },
+    {
+      "id": "OBJ1A_EXT_D4",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D4 Extract",
+      "find": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};u={input_tokens:x.prompt_tokens||0,output_tokens:x.completion_tokens||0,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}",
+      "replace": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};const __bc=(x.cost!=null?Number(x.cost)||0:0)+(x.is_byok?Number(x.cost_details&&x.cost_details.upstream_inference_cost)||0:0);const __hb=x.cost!=null&&(__bc>0||((Number(x.prompt_tokens)||0)===0&&(Number(x.completion_tokens)||0)===0));const __xr=!__hb&&fam!=='gemini'&&fam!=='anthropic'&&fam!=='deepseek'&&fam!=='openrouter'&&x.prompt_cache_hit_tokens===undefined&&x.input_tokens===undefined?Math.max(0,(Number(x.total_tokens)||0)-(Number(x.prompt_tokens)||0)-(Number(x.completion_tokens)||0)):0;u={input_tokens:x.prompt_tokens||0,output_tokens:(Number(x.completion_tokens)||0)+__xr,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}"
+    },
+    {
+      "id": "OBJ1A_EXT_C4",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C4 Extract",
+      "find": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};u={input_tokens:x.prompt_tokens||0,output_tokens:x.completion_tokens||0,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}",
+      "replace": " else{const c=(d.choices||[])[0]||{};text=(c.message&&c.message.content)||null;trunc=(c.finish_reason==='length'||c.finish_reason==='model_context_window_exceeded');const x=d.usage||{};const __bc=(x.cost!=null?Number(x.cost)||0:0)+(x.is_byok?Number(x.cost_details&&x.cost_details.upstream_inference_cost)||0:0);const __hb=x.cost!=null&&(__bc>0||((Number(x.prompt_tokens)||0)===0&&(Number(x.completion_tokens)||0)===0));const __xr=!__hb&&fam!=='gemini'&&fam!=='anthropic'&&fam!=='deepseek'&&fam!=='openrouter'&&x.prompt_cache_hit_tokens===undefined&&x.input_tokens===undefined?Math.max(0,(Number(x.total_tokens)||0)-(Number(x.prompt_tokens)||0)-(Number(x.completion_tokens)||0)):0;u={input_tokens:x.prompt_tokens||0,output_tokens:(Number(x.completion_tokens)||0)+__xr,cache_creation_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:(x.prompt_tokens_details&&x.prompt_tokens_details.cached_tokens)||x.prompt_cache_hit_tokens||0};}"
+    },
+    {
+      "id": "OBJ1A_BSB_NORMU",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Save Body",
+      "find": "const __normU=(j)=>{if(!j||typeof j!=='object')return {input_tokens:0,output_tokens:0,cache_creation_input_tokens:0,cache_read_input_tokens:0};if(j.usageMetadata){const m=j.usageMetadata;return {input_tokens:Number(m.promptTokenCount)||0,output_tokens:(Number(m.candidatesTokenCount)||0)+(Number(m.thoughtsTokenCount)||0),cache_creation_input_tokens:0,cache_read_input_tokens:Number(m.cachedContentTokenCount)||0};}const u=j.usage||{};if(u.input_tokens!==undefined&&u.prompt_tokens===undefined&&u.prompt_cache_hit_tokens===undefined){const xw=Number(u.cache_creation_input_tokens)||0,xr=Number(u.cache_read_input_tokens)||0;return {input_tokens:(Number(u.input_tokens)||0)+xw+xr,output_tokens:Number(u.output_tokens)||0,cache_creation_input_tokens:xw,cache_read_input_tokens:xr};}if(u.prompt_cache_hit_tokens!==undefined){const cr=Number(u.prompt_cache_hit_tokens)||0,mi=Number(u.prompt_cache_miss_tokens)||0;return {input_tokens:mi+cr,output_tokens:Number(u.completion_tokens)||0,cache_creation_input_tokens:0,cache_read_input_tokens:cr};}return {input_tokens:Number(u.prompt_tokens)||0,output_tokens:Number(u.completion_tokens)||0,cache_creation_input_tokens:Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens!=null?u.prompt_tokens_details.cached_tokens:u.cached_tokens)||0)||0};};\nconst __U=(n)=>{try{return __L[n]().first().json.usage||{};}catch(e){return {};}};const __R=['D1','C1','D2','C2','D3','C3','D4','C4'].map(r=>__U(r+' Extract'));  const __J=['Synthesis Normalizer','Verdict Normalizer','Diagnostic Normalizer','Lazy Accept SJ Call','Lazy Accept SJ Return Call'].map(n=>{try{if(!__L[n]().isExecuted)return null;return __normU(__L[n]().first().json);}catch(e){return null;}}).filter(Boolean);",
+      "replace": "const __normU=(j,_n)=>{if(!j||typeof j!=='object')return {input_tokens:0,output_tokens:0,cache_creation_input_tokens:0,cache_read_input_tokens:0};if(j.usageMetadata){const m=j.usageMetadata;return {input_tokens:Number(m.promptTokenCount)||0,output_tokens:(Number(m.candidatesTokenCount)||0)+(Number(m.thoughtsTokenCount)||0),cache_creation_input_tokens:0,cache_read_input_tokens:Number(m.cachedContentTokenCount)||0};}const u=j.usage||{};if(u.input_tokens!==undefined&&u.prompt_tokens===undefined&&u.prompt_cache_hit_tokens===undefined){const xw=Number(u.cache_creation_input_tokens)||0,xr=Number(u.cache_read_input_tokens)||0;return {input_tokens:(Number(u.input_tokens)||0)+xw+xr,output_tokens:Number(u.output_tokens)||0,cache_creation_input_tokens:xw,cache_read_input_tokens:xr};}if(u.prompt_cache_hit_tokens!==undefined){const cr=Number(u.prompt_cache_hit_tokens)||0,mi=Number(u.prompt_cache_miss_tokens)||0;return {input_tokens:mi+cr,output_tokens:Number(u.completion_tokens)||0,cache_creation_input_tokens:0,cache_read_input_tokens:cr};}const __bc=(u.cost!=null?Number(u.cost)||0:0)+(u.is_byok?Number(u.cost_details&&u.cost_details.upstream_inference_cost)||0:0);const __hb=u.cost!=null&&(__bc>0||((Number(u.prompt_tokens)||0)===0&&(Number(u.completion_tokens)||0)===0));const __xr=!__hb&&!(_n&&/ Normalizer$/.test(_n)&&!j.model&&!j.id)?Math.max(0,(Number(u.total_tokens)||0)-(Number(u.prompt_tokens)||0)-(Number(u.completion_tokens)||0)):0;return {input_tokens:Number(u.prompt_tokens)||0,output_tokens:(Number(u.completion_tokens)||0)+__xr,cache_creation_input_tokens:Number(u.prompt_tokens_details&&u.prompt_tokens_details.cache_write_tokens)||0,cache_read_input_tokens:Number((u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens!=null?u.prompt_tokens_details.cached_tokens:u.cached_tokens)||0)||0};};\nconst __U=(n)=>{try{return __L[n]().first().json.usage||{};}catch(e){return {};}};const __R=['D1','C1','D2','C2','D3','C3','D4','C4'].map(r=>__U(r+' Extract'));  const __J=['Synthesis Normalizer','Verdict Normalizer','Diagnostic Normalizer','Lazy Accept SJ Call','Lazy Accept SJ Return Call'].map(n=>{try{if(!__L[n]().isExecuted)return null;return __normU(__L[n]().first().json,n);}catch(e){return null;}}).filter(Boolean);"
+    }
+  ]
+}

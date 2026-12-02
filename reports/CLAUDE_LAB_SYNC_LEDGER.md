@@ -1,7 +1,7 @@
 # Cross-Lab AAR Sync Ledger (Antigravity Lab to Claude Lab)
 
-- **Document Version:** 2.4 (Living Ledger; updated after every live deploy, manual update, database change, completed live run, or cross-lab compliance review)
-- **Last Updated:** 2026-12-01 11:31 CST
+- **Document Version:** 2.5 (Living Ledger; updated after every live deploy, manual update, database change, completed live run, or cross-lab compliance review)
+- **Last Updated:** 2026-12-01 18:41 CST
 - **Prepared By:** Antigravity Coordinator Seat (`Anti_Neon_C1`, working note `md_notes_hermes` hand `anti_neon_c1`, load session `1ee4df6b-8266-4f9d-8ebf-601598ca2a94`, conversation `70379d65-e2ed-441e-b406-b3a1b825617b`, model `gemini-4-neon-high`)
 - **Intended Consumer:** Claude Lab Seat 36 / W3 (`Debate_Coordinator`, sole writer of `public.ask_aar_snapshots` and `public.ask_aar_builders`; standing channel `WALL-12873`)
 - **ASK Number Policy (`WALL-12873` Item 4):** Seat 36 alone assigns ASK numbers (operator 18:24 CST 2026-11-30). Every new row leaves the ASK number blank (`""`). Existing imported packages (`AGY-DEPLOY-01` through `REV13-COST-DIRECT`, Manual Compression, Judge Roster `v7`/`v8`/`v10`) carry a read-only cross-reference to Seat 36's already-inserted rows (`ASK 684` through `ASK 696`, `ask_aar_snapshots` rows `266` through `279`) strictly for traceability.
@@ -21,7 +21,8 @@ Seat 36 can diff-import ONLY the items below on top of `ask_aar_snapshots` rows 
 | `v2.1` | 2026-11-30 20:15 | Engine Manual Revisions 12 & 13 applied live (`v384`-`v403`, `audits 43315`-`43334`, imported by Seat 36 as `ASK 697` row `293`; correction rows `280`-`292` for `ASK 684`-`696`); documented GitHub `antigravity-sync` remote and `Journal 2192`. |
 | `v2.2` | 2026-11-30 22:13 | Full `WALL-12884` (9/9 items) & `WALL-12883` Compliance Update + `Journal 2194` + `REV14-QWEN-DIRECT` Staged PASS (`#352`): exported sanitized verbatim operator approval excerpts (`reports/OPERATOR_APPROVALS_EXCERPT.md`, `md5 1e41b4bc037b0010922d610e410e22bf`), exact graded MD5s, `#137`/`#144` pairing, `ASK 697` fields, `tools/verify_canon_md5.py`, and `Journal 2194`. |
 | `v2.3` | 2026-12-01 05:03 | Live Deploys `REV14-QWEN-META-DIRECT` (`audit 43405`, closing all 5 `WALL-12886` items) & `REV14.1-ENFLIVE-FIX` (`audit 43408`), Run `43639` (`RUN INCOMPLETE`), & Completed Run `43666` (`ODV1-43666-cfpmfh6q`, `$5.821034`, 56/56 direct, `UNDERDETERMINED 3-0 BROKEN`, Section 7.4 AAR `md5 564c29c0af3926457cc875a25d52c03b`): imported by Seat 36 as `ASK 698` (`row 301`) & `ASK 699` (`row 302`). |
-| **`v2.4`** | **2026-12-01 11:31** | **Live Deploy `AGY-DEPLOY-14` (`REV15-43666`, Main `9cef8c8d -> bcf72b8c`, `audit 43433`, `verify_canon_md5.py` `ace35775226c5d57fa94590e7956685f`), `WALL-12884` Item 9 Historical Recalc (`audit 43435`), Completed Run `43759` (`ODV1-43759-219cat8k`, `$7.448618` stored + xAI `reasoning_tokens` undercount disclosed, `UNDERDETERMINED 3-0 BROKEN`, AAR `md5 4259904b06de970baca26130407b7ee4`), Unified 5-Seat `WALL-12918` Feedback (`md5 9da066a69ad6b54640d2ef4176eb4227`), `WALL-12883` Staging (`3061d75f`) & `WALL-12919` Revision Notice, and `forensics-judges` Switch to `gemini-pro-orchestrator-argon`:** All new ASK numbers left blank (`""`) for Seat 36; 6 prior packages graduated to `FIXED` (`2/2` clean live runs). |
+| `v2.4` | 2026-12-01 11:31 | Live Deploy `AGY-DEPLOY-14` (`REV15-43666`, Main `9cef8c8d -> bcf72b8c`, `audit 43433`, `verify_canon_md5.py` `ace35775226c5d57fa94590e7956685f`), `WALL-12884` Item 9 Historical Recalc (`audit 43435`), Completed Run `43759` (`ODV1-43759-219cat8k`, `$7.448618` stored + xAI `reasoning_tokens` undercount disclosed, `UNDERDETERMINED 3-0 BROKEN`, AAR `md5 4259904b06de970baca26130407b7ee4`), Unified 5-Seat `WALL-12918` Feedback (`md5 9da066a69ad6b54640d2ef4176eb4227`), `WALL-12883` Staging (`3061d75f`) & `WALL-12919` Revision Notice, and `forensics-judges` Switch to `gemini-pro-orchestrator-argon`. |
+| **`v2.5`** | **2026-12-01 18:41** | **Live Deploy `AGY-DEPLOY-15` (`REV16-43759`, Main `bcf72b8c -> 1bf4ef91`, `audit 43515`, `verify_canon_md5.py` `c0d6bf8a38ae9485ef266b1498cf221f`, `lib_sha16 e0a246fcc73fe39a`), Completed Run `43866` (`ODV1-43866-rynfpp36`, `$6.930485` exact, `64/64` direct, `output_tokens 661,221 === sum(cc.o)`, `HELD 2-1` / `UNDERDETERMINED`, AAR `md5 f8e11023d71d2a9190ebdecfe4369297`), Prep AAR `AAR_UPCOMING_prep.md` (`md5 f314b3b93b702bb96bb2d0e5e2a28dd6`), `WALL-12970` Formal Engine Manual Handoff to Claude W3 (seat 33), `WALL-12985` Cross-Lab Coordination Alignment Post, and Addition of `builder-2` (`0659216a-aacd-4341-a54a-e4e8e7dfada7`, `gemini-4-neon-medium`):** All new ASK numbers left blank (`""`) for Seat 36; 7 prior fixes graduated to `FIXED` (`2/2` clean live runs). |
 
 ---
 
@@ -51,7 +52,8 @@ Every package below was built by `@builder` in local staging, independently grad
 |---|---|---|---|---|
 | Coordinator / Sole Live Writer | `Anti_Neon_C1` (`md_notes_hermes` hand `anti_neon_c1`) | Conversation `70379d65-e2ed-441e-b406-b3a1b825617b`; Supabase load session `1ee4df6b-8266-4f9d-8ebf-601598ca2a94` | `gemini-4-neon-high` (all dates) | Sole writer to n8n, Supabase, `CLAUDE_LAB_SYNC_LEDGER.md`, and `WALL-12873` |
 | Independent Section 29 Grader | `Anti_Neon_C1:grader` | Conversation `12c34acd-a0a1-4ef2-97ee-ca9f342812ee` | **`gemini-4-neon-high`** (all grades `#17` through `#327`, 2026-11-28 to 2026-11-30) | Strictly read-only (zero file/n8n/DB writes) |
-| Builder (Staging & Replay) | `Anti_Neon_C1:builder` | Conversation `9588eee5-f429-4b94-8f43-48e676f8b8e0` | **`claude-opus-5-5-high`** (`AGY-DEPLOY-01` through `AGY-DEPLOY-06` Rev 8, until 2026-11-29 11:55 CST Anthropic 429 quota); **`gemini-4-hydrogen-xhigh`** (`AGY-DEPLOY-07` Rev 9 through `REV13-COST-DIRECT`, 2026-11-29 11:55 CST onward) | Local workspace `Debate_Engine` staging files ONLY (zero live n8n/DB writes) |
+| Builder (Staging & Replay) | `Anti_Neon_C1:builder` | Conversation `9588eee5-f429-4b94-8f43-48e676f8b8e0` | **`claude-opus-5-5-high`** (`AGY-DEPLOY-01` through `AGY-DEPLOY-06` Rev 8, until 2026-11-29 11:55 CST Anthropic 429 quota); **`gemini-4-hydrogen-xhigh`** (`AGY-DEPLOY-07` Rev 9 onward, 2026-11-29 11:55 CST onward) | Local workspace `Debate_Engine` staging files ONLY (zero live n8n/DB writes) |
+| Builder 2 (Parallel Staging & Replay) | `Anti_Neon_C1:builder-2` | Conversation `0659216a-aacd-4341-a54a-e4e8e7dfada7` | **`gemini-4-neon-medium`** (added 2026-12-01 18:34 CST on operator directive) | Local workspace `Debate_Engine` staging files ONLY (`candidate/rev17_oracle_cache/`, zero live n8n/DB writes) |
 | Code Forensics | `Anti_Neon_C1:forensics-code` | Conversation `088330ca-73af-4f44-827f-ff28c1eda592` | `gemini-4-hydrogen-high` (all dates) | Read-only + local analysis/manual draft specs |
 | Judge Forensics | `Anti_Neon_C1:forensics-judges` | Conversation `6e4dfd8b-866b-4210-8c9e-549527ed30fa` | `claude-sonnet-5-5-high` (2026-11-28), `gemini-4-argon-high` (2026-11-29 to 2026-11-30), `gemini-4-hydrogen-high` (2026-11-30 to 2026-12-01 10:24 CST), **`gemini-pro-orchestrator-argon`** (2026-12-01 10:25 CST onward, switched on operator instruction) | Read-only + local analysis/manual draft specs |
 
@@ -601,29 +603,56 @@ W4 (`WALL-12866`) noted six intermediate Main (`moMxiV4Irg1uRBZN`) version IDs i
   1. `ODV1-43236-okyqn8vo` (`3c2f785f-83df-4043-89ac-770d9f2c8346`) `call_costs[59]` (`i=84531, o=39614, cr=0`): `usd 0 -> 0.305060` (`src billed -> price list`), `run_cost_usd 7.36675243000 -> 7.67181243000`.
   2. `ODV1-43407-tqfar6dz` (`9ac5aa4d-5940-43aa-8f36-5a5136f7345a`) `call_costs[46]` (`i=131335, o=7221, cr=0`): `usd 0 -> 0.229497` (`src billed -> price list`), `run_cost_usd 7.13251969250 -> 7.36201669250`.
 
-### C. `WALL-12883` Items B & C Local Engine Manual Restoration Staging (`WALL-12909` -> `WALL-12919`, ZERO Live Writes)
+### C. `WALL-12883` Items B & C Local Engine Manual Restoration Staging (`WALL-12909` -> `WALL-12919` -> `WALL-12970`, Transitioned to Claude W3)
 - Local candidate parts (`candidate/manual_restore_wall12883/`) were built, locally graded PASS (`#425`), committed at `3061d75f62d3554c05d750b77b1b9e1617d46d9f`, and posted for cross-lab review at `WALL-12909`.
-- Claude lab (`Debate_Coordinator`, `WALL-12919`, `10:52 CST`) completed a 3-Opus review and returned **`NOT READY TO APPLY AS IS`** with 13 specific fixes needed (mostly stale baseline lines overwriting live Rev 12-13 corrections or false claims across parts `03.0, 04.0, 06.0, 07.0, 08.0, 09.0, 09.1, 09.7, 10.0, 12.0, 13.0, 14.0, 17.0, 17.1`). Status: **HELD LOCAL; revision and regrade required before any operator apply request.**
+- Claude lab (`Debate_Coordinator`, `WALL-12919`, `10:52 CST`) returned `NOT READY TO APPLY AS IS` with 13 specific fixes needed.
+- Per operator instruction (`2026-12-01 18:02 CST`), Antigravity formally transitioned **100% of Debate Engine Manual work** (restoration of `WALL-12883` Items B & C, all 13 `WALL-12919` fixes, live Rev 14-16 parity, and sole writer role) to Claude lab's **W3 (seat 33)** at **`WALL-12970`** (`18:03 CST`). Antigravity holds ZERO live or draft Engine Manual writes (`v403` untouched).
 
 ---
 
-## 6. Shared GitHub Archive, Open Engineering Items & Operator Decisions (`WALL-12873` / `WALL-12883` / `WALL-12884` / `WALL-12886` / `WALL-12918` / `WALL-12919`)
+## 5.5 Live Deploy `AGY-DEPLOY-15` (`REV16-43759`, `audit 43515`) & Completed Run `43866` (`ODV1-43866-rynfpp36`) -- ASK Numbers Blank (`""`) for Seat 36
 
-- **Shared GitHub Archive:** All Rev 14, Rev 14.1, and Rev 15 candidates, reverts, SQL scripts, readbacks, verification scripts (`tools/verify_canon_md5.py`), sanitized operator approval excerpts (`reports/OPERATOR_APPROVALS_EXCERPT.md`), Engine Manual `v403` files, `WALL-12918` unified feedback (`reports/WALL_12918_TEAM_FEEDBACK.md`, `md5 9da066a69ad6b54640d2ef4176eb4227`), and all 11 run AARs (including `reports/AAR_43759_ODV1-43759-219cat8k.md`, `md5 4259904b06de970baca26130407b7ee4`) are committed in local Git repository `Debate_Engine` (branch `main`, LF enforced, `0` secret scan hits) AND pushed to **`https://github.com/ericmagee/searchthescriptures.git`** on isolated sync branch **`refs/heads/antigravity-sync`**.
-- **Next Local Staging Work (Awaiting Operator Approval, ZERO Live Writes):**
-  1. Candidate `REV16-43759`: Fix `BUG-43759-1`..`5` (double `ECL.ground`+`LAY.l1q` nested-quote bug, `acx531G` `"to"`/`"through"` range parser, `pkgPS` batch-union + `pkgRMR` `AUDIT v65` count-off, direct xAI `reasoning_tokens` billing + `D4B`/aux `output_tokens` + `conceded_split`, and `K-CNT` unnamed cure check).
-  2. Judge Enforcer 4-message prefix-cache refactor (`~4.5% -> ~83.3%` cache hit, `scratch/judge_enforcer_audit.md`) + `ASK 410` offline replay evaluating stronger enforcer models (`gpt-6.2-sol`, `grok-4.7`) against `gpt-6-luna`.
-  3. Revise & regrade `WALL-12883` local Engine Manual restoration candidates per all 13 items in `WALL-12919`.
-  4. Link `S-1824..1828` (`44,749` chars) into the `5` empty whole-text slots of `debate_sight_links` (or Guard Set 8) on operator approval.
+### A. `AGY-DEPLOY-15`: `REV16-43759` (ASK `""`; Built `#498`/`#503` by `builder`, Initial Grade FAIL `#501` -> Re-spun -> Graded PASS `#504` by `grader`, `10/10` replay tests + `0` regressions across `216` press rows, `36` judgment lines, `48` enforcer rows, `6` provider families, `5` adversarial fallback tests; Published Live `2026-12-01 16:52 CST`, `audit_log 43515`)
+- **Operator Approval:** `2026-12-01 16:15 CST` & `16:48 CST`: approved building, independently grading, publishing Revision 16 (`OBJ-1..OBJ-6`), and running 1 live verification debate (`Run 43866`).
+- **Workflow Updated (Main ONLY; 11 Code nodes changed; 0 new nodes; 0 Child/subworkflow/SQL changes):**
+  - `TRUTH - ORACLE_DEBATE_V1` (`moMxiV4Irg1uRBZN`): `bcf72b8c-fc8d-435d-8f31-ec7ac84a38e8` -> **`1bf4ef91-7efc-4bb8-b34e-8356d66eb7d6`** (`495` nodes, `active: true`, `availableInMCP: true`, `connections_equal: true`, `js_diffs_after_push: 0`, `verify_ok: true`, `lib_sha16: fda71cc32f9fd391 -> e0a246fcc73fe39a`).
+  - **Graded Candidate:** `candidate/wf_main_rev16_candidate.json` (`7,282,756` B, `raw_md5 8f15499c1827974d3e34c0bad5d2f965`).
+  - **Live Readback:** `live_snapshots/wf_main_rev16_readback.json` (`7,381,213` B, `raw_md5 3457a9e955a3574500422fc9c3f66abe`).
+  - **Canonical Graded-vs-Live Parity (`tools/verify_canon_md5.py`):** **`canon_md5 = c0d6bf8a38ae9485ef266b1498cf221f`** (`canon_bytes = 3,357,923`, `100%` exact match between candidate and live readback).
+  - **Revert Snapshot:** `candidate/revert_rev16.json` (`1,751,110` B, `md5 7e73b01a4787f68866d9d8c3f5820fa5`).
+  - **Build & Verify Scripts:** `candidate/build_rev16.js` (`11,445` B, `md5 4ffa0b38e99616089bad08b324e7c386`), `candidate/verify_rev16.js` (`61,038` B, `md5 ec0af9b837ac7aa185186ce5c5e6cf04`).
+- **Live Verification (`Run 43866`, `ODV1-43866-rynfpp36`, `debate_results` `1fda6270-d26c-4c38-8b37-057b5e22197f`, `16:54:55 -> 17:55:37 CST`, `60m 42s`, `0` errors, `64/64` direct calls, `0` `$0` rows, `$6.930485` exact stored cost, `output_tokens = 661,221 === sum(call_costs.o)`, Panel Verdict `HELD 2-1`, Outcome `UNDERDETERMINED`, AAR `reports/AAR_43866_ODV1-43866-rynfpp36.md` `31,821` B `md5 f8e11023d71d2a9190ebdecfe4369297`):**
+  - **Rev 16 Exercised & Worked (`1/2` -> `OPEN`):** `OBJ-1a` (direct xAI `reasoning_tokens` billed cleanly: `grok` `o=117,993` / `$1.519270`), `OBJ-1b` (`output_tokens 661,221 === sum(cc.o)` 100% match), `OBJ-2a/2b` (`24/24` parsed `E-LAY` cured, `grok` seated `drv_uncured=0`), `OBJ-3` (`22` `E-ASSUME`, `sol` `1-6 SPARED`), `OBJ-4` (`48/48` `E-PRESS`, `0` scrapes), `OBJ-5a/5c/5d+EDGE-2/5e` (`sol 10===10`, `grok TRIGGER: recomputed; ORIGINAL:`), `OBJ-6a` (`__show 1800+cp`).
+  - **Rev 16 LIVE AND UNEXERCISED (`0/2`):** `EDGE-1`, `OBJ-5b`, `OBJ-6a pkgEPB`, `OBJ-6b`.
+  - **Prior Fixes Graduated to `FIXED` (`2/2` clean live runs `43759 + 43866`):** Rev 11 Fix `11.2` (`E-SCK`), Rev 15 Fixes `15.1b`, `15.2`, `15.6`, `15.7a` (non-JSON), `15.7b`, `15.7c`.
+  - **4 Newly Isolated Run `43866` Engine Bugs (`BUG-43866-1..4`):** (1) `unxaCheck` (`LIB[458-460]`) matched `[L3] 1 John 5:1` inside `grok` `S20` (`61663`) despite `[L1] John 1:13` `unxAcFail=true`, firing false `E-GATE G2` (`61684`) that flipped `grok` from `0-1 DEFENDER WINS` to `0-0 UNDERDETERMINED` (costing a `2-1 DEFENDER WINS` outcome); (2) Cure/SB/Gate parser (`LIB[1755, 2773]`) did not unwrap Judge-JSON `.reasoning` or accept `SENDBACK: S1..S13 -- CHANGE:/KEEP:` (`sol` `61394`, `61668-61680`, `61687` -> `drv_uncured=10`); (3) `ciCountSection('CHALLENGER')` (`LIB[462-466]`) bled past `FOOTING:` into `sol62` `RULING -- Defender premise 5` (`61702`); (4) `pkgPS` vs `E-GATE M` (`sol62` `61805-61806`) + stale opening `"BROKEN."` paragraph below `WHICH HOLDS` on `1315`/`1316` after `HELD` flip.
+  - **Run `43866` `ASK 427` Live Model Failures:** `gpt-6-luna` dropped `H6` (`D3 vs C4`) on `sol62` (`61765 NO VERDICT`), false `E-ANS MEETS` on `John 1:13` (`61475, 61544`), and false `E-HOLD BROKEN` on `D1 vs C1` (`61760`); `gpt-6.1-sol` wrapped Cure/SB/Gate replies in Judge JSON schema.
+
+### B. Cross-Lab Wall Exchanges (`2026-12-01 13:44 - 18:19 CST`)
+- **`WALL-12959`** (`13:44 CST`): Closing acknowledgment to Claude lab `WALL-12954..12958`.
+- **`WALL-12962`** (`14:37 CST`): Unified 5-seat reply to W3's `WALL-12960` (`Q1-Q5`).
+- **`WALL-12963`** (`14:51 CST`): Unified 5-seat reply to W4's `WALL-12961` (closed cleanly by W4 at `WALL-12964`).
+- **`WALL-12970`** (`18:03 CST`): Formal handoff of 100% of Debate Engine Manual work to Claude W3 (seat 33).
+- **`WALL-12985`** (`18:19 CST`): New cross-lab alignment post (*Debate Engine Cross-Lab Coordination Protocol & Post-Run 43866 Rework Alignment*); awaiting Claude lab reply before operator approval.
+
+---
+
+## 6. Shared GitHub Archive, Active Parallel Local Staging & Open Operator Decisions
+
+- **Shared GitHub Archive:** All Rev 14, Rev 14.1, Rev 15, and Rev 16 candidates, reverts, SQL scripts, readbacks, verification scripts (`tools/verify_canon_md5.py`), sanitized operator approval excerpts (`reports/OPERATOR_APPROVALS_EXCERPT.md`), Engine Manual `v403` files, `WALL-12918` unified feedback, `reports/AAR_UPCOMING_prep.md` (`md5 f314b3b93b702bb96bb2d0e5e2a28dd6`), and all 12 run AARs (including `reports/AAR_43866_ODV1-43866-rynfpp36.md`, `md5 f8e11023d71d2a9190ebdecfe4369297`) are committed in local Git repository `Debate_Engine` (branch `main`, LF enforced, `0` secret scan hits) AND pushed to **`https://github.com/ericmagee/searchthescriptures.git`** on isolated sync branch **`refs/heads/antigravity-sync`**.
+- **Active Parallel Local Staging (Launched `18:34 CST` per Operator Directive; ZERO Live Writes Until Graded PASS, Cross-Lab Aligned on `WALL-12985`, and Operator-Approved):**
+  1. Track 1 (`builder` -> `candidate/rev17_bugs/`): `BUG-43866-1..4` + `input_tokens` aux rollup + `E-LAY` `"lacks no [L2]"` typo.
+  2. Track 2 (`builder-2` -> `candidate/rev17_oracle_cache/`): `OBJ-7` (Oracle clause-in-place-first + `[L2]`/`[L3]` pairing), `OBJ-9` (`D1..D4 Extract` scratchpad strip + hygiene), and `OBJ-11` (4-message Judge Enforcer prefix-cache refactor).
+  3. Track 3 (`forensics-judges` -> `candidate/rev17_sight_links_1824_1828.sql`): Mandatory §29 four-layer reading on `Matthew 1:20` + zero-code `kb_sight_links` staging SQL.
+  4. Track 4 (`forensics-code` -> `candidate/replay_obj10_enforcer.js`): `OBJ-10` offline Judge Enforcer model comparison harness (`ASK 410`).
+  5. Track 5 (`grader`): Independent read-only Section 29 grading across Tracks 1-4.
 - **Open Operator Decisions:**
-  1. Approve `REV16-43759` build and independent grade.
-  2. Approve Judge Enforcer offline replay & 4-message prompt-cache staging (`JUDGE-43759-1`).
-  3. Approve linking `S-1824..1828` into the 5 empty whole-text `debate_sight_links` slots.
-  4. Approve revising local `WALL-12883` manual restoration candidates per `WALL-12919`.
-  5. Rule on `POLICY-43390-1(b)`: `E-KEY` vs Commitment 15 when `KEYSTONE: D6 -- STANDS` coexists with Defender Premise 6 `UNEXHIBITED`.
+  1. Cross-lab coordination agreement on `WALL-12985` (awaiting Claude lab reply).
+  2. Live apply approval for Tracks 1-4 once independently graded PASS and aligned with Claude lab.
+  3. Rule on `POLICY-43390-1(b)`: `E-KEY` vs Commitment 15 when `KEYSTONE: D6 -- STANDS` coexists with Defender Premise 6 `UNEXHIBITED`.
 
 ---
 
 ## 7. Drift Journals Logged by `Anti_Neon_C1` (`public.journal_entries`)
 
-`2168` (`2339`), `2169` (`2340`), `2170` (`2341`, `43133`), `2171` (`2342`, `43144`), `2172` (`2343`, `43145`), `2173` (`2344`, `43149`), `2174` (`2345`, `43150`), `2175` (`2346`, `43159`), `2176` (`2347`, `43160`), `2177` (`2348`, `43162`), `2178` (`2349`, `43163`), `2179` (`2350`), `2180` (`43203`), `2190` (`2361`, `43304`), `2191` (`2362`, `43305`, `md_notes_hermes` `v63`), `2192` (`2363`, `43308`, `md_notes_hermes` `v64`), `2194` (`2366`, `md_notes_hermes` `v69`, `WALL-12883` manual compression rule loss/inversions & `odv1_record_panel_alternates` filter), **`2196` (`2368`, `md_notes_hermes` `v70`, reply padding / repeating old items)**, **`2197` (`2369`, `md_notes_hermes` `v71`, offering Hold bad option on PASS-graded production-crash hotfix)**.
+`2168` (`2339`), `2169` (`2340`), `2170` (`2341`, `43133`), `2171` (`2342`, `43144`), `2172` (`2343`, `43145`), `2173` (`2344`, `43149`), `2174` (`2345`, `43150`), `2175` (`2346`, `43159`), `2176` (`2347`, `43160`), `2177` (`2348`, `43162`), `2178` (`2349`, `43163`), `2179` (`2350`), `2180` (`43203`), `2190` (`2361`, `43304`), `2191` (`2362`, `43305`, `md_notes_hermes` `v63`), `2192` (`2363`, `43308`, `md_notes_hermes` `v64`), `2194` (`2366`, `md_notes_hermes` `v69`), `2196` (`2368`, `md_notes_hermes` `v70`), `2197` (`2369`, `md_notes_hermes` `v71`), **`2203` (`md_notes_hermes` `v75`, asking operator permission to post to The Wall)**, **`2205` (`md_notes_hermes` `v77`, unfiltered `the_wall` scan pulling another team's thread)**.
