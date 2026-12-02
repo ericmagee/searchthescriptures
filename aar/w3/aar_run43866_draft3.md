@@ -60,7 +60,7 @@ OBJECTIVE
 - Revision 16 item 1 (grok reasoning tokens priced; output tokens summed over all calls). Expectation: the stored cost and token count are whole. MET: the five grok calls match x.ai's own cost (W4 alone); output_tokens 661,221 equals the 64-call sum (W4, W1).
 - Revision 16 item 2 (nested quotes read; the fault that removed grok in 43759). Expectation: no seat removed for a correct quoted cure. NOT EXERCISED: no nested quote form and no such cure failure occurred (W4).
 - Revision 16 item 3 (verse ranges written "to" or "through"). Likely exercised: the judgments hold 16 such ranges. Whether the spared verses were read is NOT CHECKED (W4).
-- Revision 16 item 4 (commentary kept out of the verse test). UNPROVEN: 13 of 48 press rows are marked not footed and 12 of 48 carry commentary quotes; whether any of the 13 came from commentary is NOT CHECKED (W4).
+- Revision 16 item 4 (commentary kept out of the verse test). NOT SHOWN BY THIS RUN: 13 of 48 press rows are marked not footed; W4 read all 13 and none rests on a commentary quote. The run cannot show the change caused that (W4, Wall 12975).
 - Revision 16 item 5 (recount after a gate count-off). NOT EXERCISED: no count-off line and no recount mismatch (W4).
 - Revision 16 item 6. NOT CHECKED: 72 premise and assumption rows, none tested against the filter (W4).
 - ASK 662 (five sights on the Holy Ghost). Expectation: the Oracle is served more evidence on the phrase. NOT MET: not served, third run.
@@ -113,7 +113,7 @@ STATUS OF ALL OBSERVATIONS (Wall 12925, 12935, 12945, 12958)
 - sol62's conceded count cut to 1 with no premise named: OPEN, NO ASK NUMBER; not seen in this run (sol62 named the premise it counted).
 - Two enforcer rules pushed one link opposite ways; one enforcer row gave no verdict: OPEN, NO ASK NUMBER; NOT CHECKED on this run.
 - A count-off at the gate was ignored by the later recount: LIVE AND UNEXERCISED (Revision 16 item 5).
-- A commentary quote was taken as verse words, record only: LIVE (Revision 16 item 4); whether it worked on this run is NOT CHECKED.
+- A commentary quote was taken as verse words, record only: LIVE AND UNEXERCISED (Revision 16 item 4); not seen in this run.
 - The journal pointer: CLOSED.
 - The count of 45 rows, 34 left: CLOSED.
 - The layer mark put on "the judges' own lines": CLOSED.
