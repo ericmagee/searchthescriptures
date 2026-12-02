@@ -1,0 +1,26 @@
+{
+  "package": "REVISION 22C (REV22C-ASK701-TOKENS)",
+  "ask": "ASK 701 / BUG-44407-2",
+  "workflow_changed": false,
+  "function": "public.record_debate_row_tokens(text, bigint, bigint, bigint, bigint, jsonb)",
+  "prior_prosrc_md5": "92a05caa3d86fb2ec94e97376bf9b055",
+  "prior_prosrc_len": 3420,
+  "new_prosrc_md5": "7774b66923e6425cd549de6f513abd53",
+  "new_prosrc_len": 3409,
+  "pricing_block_identical": true,
+  "pricing_block_len": 2875,
+  "files": {
+    "sql_record_debate_row_tokens_rev22c.sql": {
+      "bytes": 5571,
+      "sha256_16": "0af82cecfbb34bfd"
+    },
+    "revert_sql_record_debate_row_tokens_rev22c.sql": {
+      "bytes": 4996,
+      "sha256_16": "abcaf8a47b2368f7"
+    },
+    "s1_verbatim_diffs.md": {
+      "bytes": 2196,
+      "sha256_16": "a0a0ea4cab69bb6b"
+    }
+  }
+}
