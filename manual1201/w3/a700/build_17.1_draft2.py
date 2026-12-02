@@ -17,7 +17,7 @@ add(4,' Status: resend calls are shown by runs; that a resend cured its half is 
 rep(5,"Judge Enforcer Call on live had retryOnFail false and an explicit batching option, its batch node is a copy of the Close Enforcer Call node (no effect expected, not measured); ","")
 add(5,' Since then the two batches are Code nodes (Enforcer Group Batch Call and Close Group Batch Call), each joining a Primer call and a Rest call, and Judge Enforcer Call picks its replies out of the Enforcer Group batch; the times above were measured on the DeepSeek form.')
 # 7 question round (U3)
-rep(7,"not shown by a run; the reads of Final Output and Resolve Seats and both answer routes are first exercised by a live run; the record row in odv1_question_round_log (ASK 588 R) is first written by a run; the review_notes line never writes;","shown by runs (the question calls, and the record rows in odv1_question_round_log, ASK 588 R); the review_notes line never writes;")
+rep(7,"not shown by a run; the reads of Final Output and Resolve Seats and both answer routes are first exercised by a live run; the record row in odv1_question_round_log (ASK 588 R) is first written by a run; the review_notes line never writes;","shown by runs (the question calls, and the record rows in odv1_question_round_log, ASK 588 R); Build Save Body writes a QUESTION ROUND line to review_notes when QR Merge ran (shown by a run);")
 # 10 pkgECB (T5)
 rep(10,"a real Haiku's answers.","a real Haiku's answers (no Haiku seat or call remains in the engine).")
 # 40 pkgSJO (T5)
