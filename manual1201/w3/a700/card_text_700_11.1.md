@@ -1,8 +1,8 @@
 ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 11.1 (Fix entries, part 2: ASK 510 onward).
 
 Asked: approve writing the NEW TEXT below as part 11.1 of the engine manual, in place of the LIVE TEXT below.
-Graded by W1: PASS on draft 2, Wall 13412 (draft 1 PASS with two edits, Wall 13405). Engine facts read on the live Revision 17 engine (5ad08982) and the child (d5608c72) by W4 (Wall 13399, 13402, 13407) and graded by W1 (Wall 13401, 13403). Statuses read from the record by W1 (Wall 13400).
-Live part: version 397, 38,460 characters as stored, md5 8c701b8c3fb942cb9186f033b162688f. New text: 57,525 characters, md5 b45e00d2fe72e65b94f7c872a9eea6c7 (stored with one leading line break, as the text before the compression was: 57,526, md5 75eab0f3af9e7233527ee19c1f7a43fe).
+Graded by W1: PASS on draft 2, Wall 13412 (draft 1 PASS subject to edits, Wall 13405, as changed by Wall 13410). Engine facts read on the live Revision 17 engine (5ad08982) and the child (d5608c72) by W4 (Wall 13399, 13402, 13407) and graded by W1 (Wall 13401, 13403, 13410). Statuses read from the record by W1 (Wall 13400).
+Live part: version 397, 38,460 characters as stored, md5 8c701b8c3fb942cb9186f033b162688f (shown below without its two wrapper line breaks: 38,458 characters, md5 e806244761d10f326a14a3a15d513862). New text: 57,525 characters, md5 b45e00d2fe72e65b94f7c872a9eea6c7 (stored with one leading line break, as the text before the compression was: 57,526, md5 75eab0f3af9e7233527ee19c1f7a43fe).
 
 WHAT CHANGES, IN PLAIN WORDS
 - The full text that the compression removed is back: the text before the compression held 51,725 characters, the live part holds 38,460. The losses named on Wall 12883 return: a fix to the verse sheet code is made in the Library, not in a node; every row of the rounds counts as given for every item in an enforcer call; the [L3] mark in code is a floor the team set, and the requirement is the words "another passage"; the two points to read at the next run with an Oracle seat; and that a run with an alternate written NOT SEATED must show its line.
