@@ -147,23 +147,43 @@ function check(id, desc, cond, detail = '') {
   check('18A-6', 'Newline-start FORCED: cured with verbatim 44109 quotes', hAfter.exports.gateForced2024(x479, nlStart, { R: R44109 }).cured === true);
   check('18A-6B', 'Indented newline-start FORCED: cured', hAfter.exports.gateForced2024(x479, nlIndentStart, { R: R44109 }).cured === true);
 
-  // gateForcedM2024 sentence-start
+  // gateForcedM2024 stays untouched (F2: LIB[1687..1692] dropped)
   const xM = { src: 'E-GATE M', key: 'M|P1|CHALLENGER|C5', lines: [r479.flagged_line] };
   const aM = { ans: 'CHANGE', to: 'D1 vs C5 (Romans 1:3): CHALLENGER LINK BROKEN -- POINT: P1 -- GROUND: [L1] Romans 1:3 "made of the seed of David according to the flesh"', why: dotSent.why, fz: '' };
-  check('18A-7', 'gateForcedM2024 Before=null vs After=line', hBefore.exports.gateForcedM2024(xM, aM, { R: R44109 }) === null && /^FORCED: D1 vs C5/i.test((hAfter.exports.gateForcedM2024(xM, aM, { R: R44109 }) || {}).line || ''));
+  check('18A-F2-M-UNTOUCHED', 'F2: gateForcedM2024 source unchanged & sentence-start on E-GATE M remains null',
+    srcBefore.slice(srcBefore.indexOf('function gateForcedM2024'), srcBefore.indexOf('function __kg1lCount')) === srcAfter.slice(srcAfter.indexOf('function gateForcedM2024'), srcAfter.indexOf('function __kg1lCount')) &&
+    hAfter.exports.gateForcedM2024(xM, aM, { R: R44109 }) === null);
 
-  // Negative controls
+  // Negative & apostrophe controls (F2 + W1-1)
   const quotedStraight = { ans: 'KEEP', to: '', why: 'I reject "' + realForced.replace(/"/g, '\\"') + '".', fz: '', line: '' };
   const quotedCurly = { ans: 'KEEP', to: '', why: 'See \u201c' + realForced + '\u201d', fz: '', line: '' };
+  const singleQuotedStart = { ans: 'KEEP', to: '', why: "'" + realForced + "'", fz: '', line: '' };
+  const singleQuotedSent = { ans: 'KEEP', to: '', why: "I reject 'Note. " + realForced + "'", fz: '', line: '' };
+  const curlySingleQuoted = { ans: 'KEEP', to: '', why: '\u2018' + realForced + '\u2019', fz: '', line: '' };
   const midSentence = { ans: 'KEEP', to: '', why: 'This line discusses ' + realForced, fz: '', line: '' };
+  const qMarkSent = { ans: 'KEEP', to: '', why: 'Why? ' + realForced, fz: '', line: '' };
+  const exclSent = { ans: 'KEEP', to: '', why: 'Stop! ' + realForced, fz: '', line: '' };
+  const aposPoss = { ans: 'KEEP', to: '', why: "The defender's claim fails. " + realForced, fz: '', line: '' };
+  const aposContr = { ans: 'KEEP', to: '', why: "This doesn't hold. " + realForced, fz: '', line: '' };
+  const curlyApos = { ans: 'KEEP', to: '', why: 'The defender\u2019s claim fails. ' + realForced, fz: '', line: '' };
+  const pluralApos = { ans: 'KEEP', to: '', why: "Both judges' claim fails. " + realForced, fz: '', line: '' };
   const wrongPair = { ans: 'KEEP', to: '', why: 'Note. ' + realForced.replace('D1 vs C5', 'D2 vs C5'), fz: '', line: '' };
   const fakeQuote = { ans: 'KEEP', to: '', why: 'Note. FORCED: D1 vs C5 -- MEANS [CR3]: "Completely fabricated prose never in CR3" -- ANSWER [DR3]: "Also fake quote never in DR3" -- FAILS: "Also fake"', fz: '', line: '' };
 
-  check('18A-NEG-1', 'Straight-quoted FORCED: rejected (null)', hAfter.exports.gateForced2024(x479, quotedStraight, { R: R44109 }) === null);
-  check('18A-NEG-2', 'Curly-quoted FORCED: rejected (null)', hAfter.exports.gateForced2024(x479, quotedCurly, { R: R44109 }) === null);
+  check('18A-NEG-1', 'Double-quoted FORCED: rejected (null)', hAfter.exports.gateForced2024(x479, quotedStraight, { R: R44109 }) === null);
+  check('18A-NEG-2', 'Curly double-quoted FORCED: rejected (null)', hAfter.exports.gateForced2024(x479, quotedCurly, { R: R44109 }) === null);
   check('18A-NEG-3', 'Mid-sentence FORCED: rejected (null)', hAfter.exports.gateForced2024(x479, midSentence, { R: R44109 }) === null);
   check('18A-NEG-4', 'Wrong pair id() check LIB[1778] rejected (null)', hAfter.exports.gateForced2024(x479, wrongPair, { R: R44109 }) === null);
   check('18A-NEG-5', 'Sentence-start fake quotes caught by K-F (cured=false)', hAfter.exports.gateForced2024(x479, fakeQuote, { R: R44109 }).cured === false);
+  check('18A-W1-QMARK', 'Question-mark boundary "? FORCED:" rejected (null)', hAfter.exports.gateForced2024(x479, qMarkSent, { R: R44109 }) === null);
+  check('18A-W1-EXCL', 'Exclamation boundary "! FORCED:" rejected (null)', hAfter.exports.gateForced2024(x479, exclSent, { R: R44109 }) === null);
+  check('18A-W1-SQ1', "Straight single-quoted 'FORCED: ...' rejected (null)", hAfter.exports.gateForced2024(x479, singleQuotedStart, { R: R44109 }) === null);
+  check('18A-W1-SQ2', "Straight single-quoted 'Note. FORCED: ...' rejected (null)", hAfter.exports.gateForced2024(x479, singleQuotedSent, { R: R44109 }) === null);
+  check('18A-W1-CSQ', 'Curly single-quoted \\u2018FORCED: ...\\u2019 rejected (null)', hAfter.exports.gateForced2024(x479, curlySingleQuoted, { R: R44109 }) === null);
+  check('18A-W1-APOS1', "Possessive defender's claim. FORCED: extracted & cured", hAfter.exports.gateForced2024(x479, aposPoss, { R: R44109 }).cured === true);
+  check('18A-W1-APOS2', "Contraction doesn't hold. FORCED: extracted & cured", hAfter.exports.gateForced2024(x479, aposContr, { R: R44109 }).cured === true);
+  check('18A-W1-APOS3', 'Curly apostrophe defender\\u2019s claim. FORCED: extracted & cured', hAfter.exports.gateForced2024(x479, curlyApos, { R: R44109 }).cured === true);
+  check('18A-W1-APOS4', "Plural possessive judges' claim. FORCED: extracted & cured", hAfter.exports.gateForced2024(x479, pluralApos, { R: R44109 }).cured === true);
 }
 
 // ============================================================================
@@ -215,13 +235,19 @@ function check(id, desc, cond, detail = '') {
   // Negative controls: bad [L1] quote still NOT COUNTED even with valid verse in -- MEANS:
   const badL1WithMeans = 'FORCED: X -- GROUND: ANSWER CHECK: John 1:13 -- [DR3] -- MEANS: "Matches John 1:12 to them gave he power to become the sons of God." -- ANSWER: "abc" -- MISSES -- [L1] John 1:13 "totally fabricated quote never in the KJV text"';
   const onlyMeansRef = 'FORCED: X -- GROUND: ANSWER CHECK: John 1:13 -- [DR3] -- MEANS: "Matches John 1:12." -- ANSWER: "abc" -- MISSES -- [L4] mere assertion with no verses quoted';
-  const dashedMeans = 'FORCED: X -- GROUND: ANSWER CHECK: John 1:13 -- [DR3] -- MEANS: "Links John 1:12 -- and not John 1:1" -- ANSWER: "abc" -- MISSES -- [L1] John 1:13 "Which were born, not of blood, nor of the will of the flesh"';
+  const customSeg = 'FORCED: X -- MEANS: foo -- CUSTOM: bar -- [L1] John 1:13 "Which were born, not of blood, nor of the will of the flesh"';
+  const customBracketSeg = 'FORCED: X -- MEANS [CR3]: foo John 1:12 -- CUSTOM: bar -- [L1] John 1:13 "Which were born, not of blood, nor of the will of the flesh"';
   const meansToL1 = 'ANSWER CHECK: John 1:12 -- [CR3] -- MEANS: "Matching John 1:12." -- [L1] John 1:13 "Which were born, not of blood, nor of the will of the flesh" -- MISSES';
   const meansToQuotedL1 = 'ANSWER CHECK: John 1:12 -- [CR3] -- MEANS: "Matching John 1:12." -- "[L1] John 1:13 "Which were born, not of blood, nor of the will of the flesh"" -- MISSES';
 
   check('18B-NEG-1', 'Bad [L1] quote fails (NOT COUNTED) despite MEANS ref', hAfter.exports.ECL.check(badL1WithMeans, { rows: kjvRows, ow: [] }).l1 === 'NOT COUNTED');
   check('18B-NEG-2', 'Ref only inside MEANS gives l1 === NONE', hAfter.exports.ECL.check(onlyMeansRef, { rows: kjvRows, ow: [] }).l1 === 'NONE');
-  check('18B-3B', 'Prose "-- " inside MEANS quote still stripped up to -- ANSWER:', hAfter.exports.ECL.check(dashedMeans, { rows: kjvRows, ow: [] }).l1 === 'COUNTED');
+  check('18B-F3-CUSTOM', 'F3: -- MEANS: foo -- CUSTOM: bar stops at -- and preserves -- CUSTOM: bar',
+    /-- CUSTOM: bar/.test(hAfter.exports.ECL.ground(customSeg)) && !/foo/.test(hAfter.exports.ECL.ground(customSeg)) &&
+    hAfter.exports.ECL.check(customSeg, { rows: kjvRows, ow: [] }).l1 === 'COUNTED');
+  check('18B-F3-CUSTOM-BRK', 'F3: -- MEANS [CR3]: foo -- CUSTOM: bar stops at -- and preserves -- CUSTOM: bar',
+    /-- CUSTOM: bar/.test(hAfter.exports.ECL.ground(customBracketSeg)) && !/John 1:12/.test(hAfter.exports.ECL.ground(customBracketSeg)) &&
+    hAfter.exports.ECL.check(customBracketSeg, { rows: kjvRows, ow: [] }).l1 === 'COUNTED');
   check('18B-B2-L1', 'Grader B2: -- MEANS: followed directly by -- [L1] preserves [L1] ground (COUNTED)',
     hAfter.exports.ECL.check('FORCED: X -- GROUND: ' + meansToL1, { rows: kjvRows, ow: [] }).l1 === 'COUNTED' &&
     /\[L1\] John 1:13/.test(hAfter.exports.ECL.ground(meansToL1)));
@@ -269,9 +295,7 @@ function check(id, desc, cond, detail = '') {
     ['Alternate Cure Build BEFORE', BASE_MAIN, 'Alternate Cure Build', null, sampleNodesBase['Alternate Payloads']],
     ['Alternate Cure Build AFTER', CAND_MAIN, 'Alternate Cure Build', null, sampleNodesBase['Alternate Payloads']],
     ['R2 Alternate Cure Build BEFORE (Child)', BASE_CHILD, 'R2 Alternate Cure Build', BASE_MAIN, sampleNodesBase['R2 Alternate Payloads']],
-    ['R2 Alternate Cure Build AFTER (Child)', CAND_CHILD, 'R2 Alternate Cure Build', CAND_MAIN, sampleNodesBase['R2 Alternate Payloads']],
-    ['Cure Build BEFORE', BASE_MAIN, 'Cure Build', null, [{ debate_rule_violations: [{ rule: 'K-F', live: true, line: 'x' }] }]],
-    ['Cure Build AFTER', CAND_MAIN, 'Cure Build', null, [{ debate_rule_violations: [{ rule: 'K-F', live: true, line: 'x' }] }]]
+    ['R2 Alternate Cure Build AFTER (Child)', CAND_CHILD, 'R2 Alternate Cure Build', CAND_MAIN, sampleNodesBase['R2 Alternate Payloads']]
   ]) {
     const src = getRebuiltSource(wfPath, mapKey, mainLib);
     const out = evalWholeNode(src, { nodes: sampleNodesBase, input: inputArr })[0].json;
@@ -286,6 +310,8 @@ function check(id, desc, cond, detail = '') {
       check('18C-' + label, label + ' sets exact ' + expectedAfter, gotCk === expectedAfter && out.run_token === TOK && out.cure.run_token === TOK, gotCk);
     }
   }
+  check('18C-F1-CUREBUILD-UNTOUCHED', 'F1: Single-judge Cure Build MAP/source untouched from Rev 17 base',
+    getRebuiltSource(BASE_MAIN, 'Cure Build') === getRebuiltSource(CAND_MAIN, 'Cure Build'));
 
   // Test Alternate Payloads / R2 Alternate Payloads BEFORE vs AFTER emits res.run_token
   for (const [label, wfPath, mapKey, mainLib] of [
@@ -503,8 +529,147 @@ function check(id, desc, cond, detail = '') {
     { R: R44109 });
   check('G1-GATE-SAME-REPLY', 'GateCure2024 cures E-B7 G9 when same-reply G10 regrades Luke 1:35 MISSES', g1GateSameReply.res.find(r => r.gid === 'G9').cured === true);
 
-  // Full end-to-end Send Back Record vm check passing b.items + A through LIB[2775, 2779]
-  const fullSbrRes = hSbrAfter.exports.B7.cure(g1Item, { ans: 'NO ANSWER' }); // smoke
+  // End-to-end Send Back Record VM replay (Main + Child) testing F5 applied-only filter & order independence
+  function evalSbrCase(wfPath, mapKey, mainLib, items, replyTxt, verdictRaw, acxFacts) {
+    const sbrSrc = getRebuiltSource(wfPath, mapKey, mainLib);
+    const isR2 = mapKey.includes('R2');
+    const jNode = isR2 ? 'R2 Alt Judge Enforcer Record' : 'Judge Enforcer Record';
+    const bNode = isR2 ? 'R2 Alt Send Back Build' : 'Send Back Build';
+    const rawBodies = verdictRaw != null ? [JSON.stringify({ payload: { judge_seat: 'sol62', verdict_raw: verdictRaw } })] : [];
+    const nodes = {
+      [jNode]: [{ bodies: rawBodies, alt_needed: false }],
+      [bNode]: [{ run_token: 'ODV1-44109-81fsx3wp', seat: 'sol62', api_model: 'openai/gpt-6.2-sol', msg: 'prompt', items }],
+      'Panel Cure Check': [{ bodies: rawBodies }],
+      'Alt Seated': [{ bodies: rawBodies }],
+      'R2 Alt Seated': [{ bodies: rawBodies }],
+      'Panel Cure Normalize 1': [{ cure: { rounds: R44109 } }],
+      'Assume Check Record': acxFacts ? [{ acx: { facts: acxFacts } }] : [],
+      'Cited Verses': [],
+      'L2 Words': [],
+      'L2 Lexicon': []
+    };
+    const ctx = makeSandbox({ nodes, input: [{ choices: [{ message: { content: replyTxt } }] }] });
+    return vm.runInContext('(function(){' + sbrSrc + '})()', ctx)[0].json;
+  }
+
+  const rawLuke35 = [
+    'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).',
+    'CHALLENGER CONCEDED LINKS: 0 -- none.',
+    'ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: "Coming upon and overshadowing." -- ANSWER: "Divine Spirit causes conception" -- MEETS -- [L1] Luke 1:35 "overshadow thee"',
+    'ANSWER CHECK: John 3:16 -- [CR3] -- MEANS: "God so loved." -- ANSWER: "world" -- MEETS'
+  ].join('\n');
+  const rawTwoPrem = [
+    'CONCEDED LINKS: 2 -- Premise 4 UNEXHIBITED (Luke 1:35); Premise 5 UNEXHIBITED (Galatians 4:4).',
+    'ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: "Coming upon and overshadowing." -- ANSWER: "Divine Spirit causes conception" -- MEETS -- [L1] Luke 1:35 "overshadow thee"'
+  ].join('\n');
+  const s3AcItem = {
+    sid: 'S3', rule: 'E-ANS', item: 'ANSWER CHECK Luke 1:35 [CR3]',
+    line: 'ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: "Coming upon and overshadowing." -- ANSWER: "Divine Spirit causes conception" -- MEETS -- [L1] Luke 1:35 "overshadow thee"',
+    reason: '(right: MISSES)'
+  };
+  const s3JohnAcItem = {
+    sid: 'S3', rule: 'E-ANS', item: 'ANSWER CHECK John 3:16 [CR3]',
+    line: 'ANSWER CHECK: John 3:16 -- [CR3] -- MEANS: "God so loved." -- ANSWER: "world" -- MEETS',
+    reason: '(right: MISSES)'
+  };
+  const s20PremOneItem = {
+    sid: 'S20', rule: 'E-PREM', item: 'against the defender 4',
+    line: 'CONCEDED LINKS: 2 -- Premise 4 UNEXHIBITED (Luke 1:35); Premise 5 UNEXHIBITED (Galatians 4:4).',
+    reason: '(right: SPARED)'
+  };
+  const s20AcxItem = {
+    sid: 'S20', rule: 'E-ASSUME', item: 'against the defender 4',
+    line: 'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).',
+    reason: 'both not stated',
+    acx: { side: 'DEFENDER', n: 4, both_not_stated: true }
+  };
+  const s15B7Item = {
+    sid: 'S15', rule: 'E-B7', item: 'SELF-CONTRADICTION defender premise 4 on Luke 1:35',
+    line: 'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).',
+    reason: 'E-B7',
+    b7: { side: 'DEFENDER', n: 4, refs: ['luke 1:35'], verses: 'Luke 1:35', round: 'CR', entry: 'Davidic male seed', means: ['Coming upon and overshadowing'] }
+  };
+  const s3AcMissesReply = 'SENDBACK S3 || CHANGE TO: ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: "Coming upon and overshadowing." -- ANSWER: "Divine Spirit causes conception" -- MISSES -- [L1] Luke 1:35 "the power of the Highest shall overshadow thee" || Regraded MISSES.\nSENDBACK S15 || KEEP || Cured by S3.';
+
+  // 1. Positive end-to-end SBR: S3 applied & S15 AFTER -> CURED (both Main & Child)
+  const sbrPos = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s3AcItem, s15B7Item], s3AcMissesReply, rawLuke35);
+  const sbrPosChild = evalSbrCase(CAND_CHILD, 'R2 Alt Send Back Record', CAND_MAIN, [s3AcItem, s15B7Item], s3AcMissesReply, rawLuke35);
+  // 2. Positive order-independence: S15 BEFORE S20 (later item cures earlier E-B7!) -> CURED
+  const sbrOrder = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [{ ...s15B7Item, sid: 'S1' }, { ...s3AcItem, sid: 'S20' }],
+    s3AcMissesReply.replace(/S3/g, 'S20').replace(/S15/g, 'S1'), rawLuke35);
+  // 3. F5 Negative: NOT HELD on S3 -> UNCURED
+  const sbrNegNotHeld = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s3AcItem, s15B7Item],
+    'SENDBACK S3 || CHANGE TO: NOT HELD -- CONCEDED LINKS: 0 || dispute\nSENDBACK S15 || KEEP || Cured by S3.', rawLuke35);
+  // 4. F5 Negative: S3 flagged line NOT in verdict_raw (NOT APPLIED) -> UNCURED!
+  const sbrNegMissingRaw = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s3AcItem, s15B7Item], s3AcMissesReply, 'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).');
+  // 5. F5 Negative: E-PREM S20 refused by pkgPS (silently drops Premise 5) -> UNCURED!
+  const sbrNegPkgPs = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s15B7Item, s20PremOneItem],
+    'SENDBACK S15 || KEEP || Cured by S20.\nSENDBACK S20 || CHANGE TO: CONCEDED LINKS: 0 -- Premises 1-6 are spared. || Spared both.', rawTwoPrem);
+  // 6. F5 Negative: E-ASSUME S20 refused by pkgACX -> UNCURED!
+  const sbrNegAcx = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s15B7Item, s20AcxItem],
+    'SENDBACK S15 || KEEP || Cured by S20.\nSENDBACK S20 || CHANGE TO: CONCEDED LINKS: 0 -- Premises 1-6 are spared. || Assumed not shown.', rawLuke35);
+  // 7. F5 Negative: E-PREM S20 refused by pkgNSG (Assume Check Record BOTH NOT STATED) -> UNCURED!
+  const sbrNegNsg = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s15B7Item, { ...s20PremOneItem, line: 'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).' }],
+    'SENDBACK S15 || KEEP || Cured by S20.\nSENDBACK S20 || CHANGE TO: CONCEDED LINKS: 0 -- Premises 1-6 are spared. || Spared.', rawLuke35, [{ side: 'DEFENDER', n: 4, both_not_stated: true }]);
+  // 8. F5 Negative: S3 is E-ANS for John 3:16 but replies with Luke 1:35 MISSES (enf428Cure UNCURED wrong verse) -> UNCURED!
+  const sbrNegWrongVerse = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s3JohnAcItem, s15B7Item], s3AcMissesReply, rawLuke35);
+
+  // 9. Grader B1 regression: E-B7 self-CHANGE TO: ANSWER CHECK: ... -- MISSES cures cleanly (both with b7.ac present and absent) while missing AC from raw fails
+  const s1SelfB7Item = {
+    ...s15B7Item,
+    sid: 'S1',
+    b7: {
+      ...s15B7Item.b7,
+      ac: ['ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: "Coming upon and overshadowing." -- ANSWER: "Divine Spirit causes conception" -- MEETS -- [L1] Luke 1:35 "overshadow thee"']
+    }
+  };
+  const s1SelfAcReply = 'SENDBACK S1 || CHANGE TO: ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: "Coming upon and overshadowing." -- ANSWER: "Divine Spirit causes conception" -- MISSES -- [L1] Luke 1:35 "the power of the Highest shall overshadow thee" || Regraded MISSES.';
+  const sbrB1SelfAcPos = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s1SelfB7Item], s1SelfAcReply, rawLuke35);
+  const sbrB1SelfAcNoArr = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [{ ...s15B7Item, sid: 'S1' }], s1SelfAcReply, rawLuke35);
+  const sbrB1SelfAcNotInRaw = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s1SelfB7Item], s1SelfAcReply, 'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).');
+
+  // 10. Grader B2 regression: unnumbered E-PREM item (nmSet.size === 0) does NOT throw ReferenceError: __sbrN is not defined
+  const s20UnnumberedPrem = {
+    sid: 'S20', rule: 'E-PREM', item: 'CONCEDED LINKS unnumbered',
+    line: 'CONCEDED LINKS: 1 -- Premise 4 UNEXHIBITED (Luke 1:35).',
+    reason: '(right: SPARED)'
+  };
+  const sbrB2Unnumbered = evalSbrCase(CAND_MAIN, 'Send Back Record', null, [s20UnnumberedPrem, s15B7Item],
+    'SENDBACK S20 || CHANGE TO: CONCEDED LINKS: 0 -- Premises 1-6 are spared. || Spared.\nSENDBACK S15 || KEEP || Cured by S20.', rawLuke35);
+
+  const rowOf = (res, sid) => res.sb_rows.find(r => String(r.flagged_line).includes('CONCEDED LINKS') && r.rule === 'E-B7');
+  check('G1-F5-B1-SELF-AC', 'Grader B1: E-B7 self-CHANGE TO: ANSWER CHECK: ... -- MISSES cures in Send Back Record -> CURED',
+    rowOf(sbrB1SelfAcPos).cure_status === 'CURED' && sbrB1SelfAcPos.sendback.b7_counted.length === 0 &&
+    rowOf(sbrB1SelfAcNoArr).cure_status === 'CURED');
+  check('G1-F5-B1-SELF-AC-NEG', 'Grader B1 neg: E-B7 self-CHANGE TO: ANSWER CHECK when AC line missing from verdict_raw -> UNCURED',
+    rowOf(sbrB1SelfAcNotInRaw).cure_status === 'UNCURED' && sbrB1SelfAcNotInRaw.sendback.b7_counted.length === 1);
+  check('G1-F5-B2-NO-CRASH', 'Grader B2: unnumbered E-PREM (nmSet.size===0) does not crash __sbrAppOk with ReferenceError',
+    rowOf(sbrB2Unnumbered).cure_status === 'UNCURED' && Array.isArray(sbrB2Unnumbered.sb_rows) && sbrB2Unnumbered.sb_rows.length === 2);
+  check('G1-F5-POS-MAIN', 'F5 Send Back Record: applied S3 MISSES cures E-B7 S15 -> CURED',
+    rowOf(sbrPos).cure_status === 'CURED' && sbrPos.sendback.b7_counted.length === 0, JSON.stringify(rowOf(sbrPos)));
+  check('G1-F5-POS-CHILD', 'F5 Child R2 Alt Send Back Record parity -> CURED',
+    rowOf(sbrPosChild).cure_status === 'CURED');
+  check('G1-F5-ORDER', 'F5 Send Back Record: earlier S1 (E-B7) cured by later applied S20 -> CURED',
+    rowOf(sbrOrder).cure_status === 'CURED');
+  check('G1-F5-NEG-NOTHELD', 'F5 negative: NOT HELD on S3 does NOT cure E-B7 S15 -> UNCURED',
+    rowOf(sbrNegNotHeld).cure_status === 'UNCURED' && sbrNegNotHeld.sendback.b7_counted.length === 1);
+  check('G1-F5-NEG-NOTINRAW', 'F5 negative: unapplied S3 (flagged line missing from verdict_raw) does NOT cure E-B7 -> UNCURED',
+    rowOf(sbrNegMissingRaw).cure_status === 'UNCURED' && sbrNegMissingRaw.sendback.b7_counted.length === 1);
+  check('G1-F5-NEG-PKGPS', 'F5 negative: S20 refused by pkgPS (drops Premise 5) does NOT cure E-B7 -> UNCURED',
+    rowOf(sbrNegPkgPs).cure_status === 'UNCURED' && sbrNegPkgPs.sendback.b7_counted.length === 1);
+  check('G1-F5-NEG-ACX', 'F5 negative: S20 refused by pkgACX does NOT cure E-B7 -> UNCURED',
+    rowOf(sbrNegAcx).cure_status === 'UNCURED' && sbrNegAcx.sendback.b7_counted.length === 1);
+  check('G1-F5-NEG-NSG', 'F5 negative: S20 refused by pkgNSG (BOTH NOT STATED) does NOT cure E-B7 -> UNCURED',
+    rowOf(sbrNegNsg).cure_status === 'UNCURED' && sbrNegNsg.sendback.b7_counted.length === 1);
+  check('G1-F5-NEG-VERSE', 'F5 negative: S3 wrong-verse change (John 3:16 -> Luke 1:35) UNCURED -> E-B7 UNCURED',
+    rowOf(sbrNegWrongVerse).cure_status === 'UNCURED' && sbrNegWrongVerse.sendback.b7_counted.length === 1);
+
+  // Gate negative: unapplied G10 CHANGE (NOT HELD) does NOT cure G9 E-B7
+  const g1GateUnapplied = hGrAfter.exports.gateCure2024('sol62', fakeRawT0, F0, sbForLate,
+    [lateItemG, { gid: 'G10', kind: 'CONTRADICTION', src: 'E-GATE M', lines: [r62749], live: true }],
+    'GATE: G9 || KEEP || Cleared by G10 below.\nGATE: G10 || CHANGE TO: NOT HELD -- ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: "x" -- ANSWER: "y" -- MISSES || refused',
+    { R: R44109 });
+  check('G1-GATE-NEG-UNAPPLIED', 'GateCure2024 keeps E-B7 G9 UNCURED when G10 CHANGE is NOT APPLIED', g1GateUnapplied.res.find(r => r.gid === 'G9').cured === false);
   check('G1-NO-REGRESS-62761', 'Run 44109 sol62 row 62761 (no same-reply fix) remains UNCURED', (() => {
     const r = E44109.find(x => x.id === 62761);
     const it = { sid: 'S15', rule: 'E-B7', b7: scanT0.find(x => x.sd === 'C' && x.n === 6) };
@@ -538,9 +703,66 @@ function check(id, desc, cond, detail = '') {
       } })
     )
   };
+  // F4 check: Gate Build (LIB[2396]) & Late Gate Build (LIB[3486]) contain NO new judge-facing wording
+  const gbWordingBefore = getRebuiltSource(BASE_MAIN, 'Gate Build');
+  const gbWordingAfter = getRebuiltSource(CAND_MAIN, 'Gate Build');
+  const lgbSrcBefore = getRebuiltSource(BASE_MAIN, 'Late Gate Build');
   const lgbSrcAfter = getRebuiltSource(CAND_MAIN, 'Late Gate Build');
-  check('18D-LGB-INSTR', 'Late Gate Build contains E-B7 instruction clause (LIB[3486])', lgbSrcAfter.includes('A KEEP also answers a SELF-CONTRADICTION (E-GATE B7) item ONLY when'));
-  check('18D-JE-B7-SCAN', 'Judge Enforcer Build B7.scan runs cleanly on T0_sol62', hJeAfter.exports.B7.scan(J44109.find(j=>j.judge_seat==='sol62').verdict_raw, R44109).length >= 0);
+  check('18D-F4-NO-WORDING', 'F4: Gate Build & Late Gate Build have 0 new judge-facing wording vs Rev 17 base',
+    !gbWordingAfter.includes('A KEEP also answers a SELF-CONTRADICTION') &&
+    !lgbSrcAfter.includes('A KEEP also answers a SELF-CONTRADICTION') &&
+    gbWordingAfter.includes('RESULT DIFFERS') === gbWordingBefore.includes('RESULT DIFFERS') &&
+    lgbSrcAfter.includes('RESULT DIFFERS') === lgbSrcBefore.includes('RESULT DIFFERS'));
+
+  // F7: Deterministic before-vs-after B7.scan replay comparing Rev 17 LIB[3175..3189] vs Rev 18 B7.scan across ALL stored judgments of Run 44109 AND Run 43866
+  function replayJeB7Scan(jeSrc, R, judgeList) {
+    const bodies = judgeList.map(j => JSON.stringify({ payload: { judge_seat: j.seat, verdict_raw: j.text, verdict_tag: 'BROKEN', defense_standing: 'COLLAPSED', conceded_links: 0, challenge_standing: 'COLLAPSED', challenger_conceded_links: 0 } }));
+    const ctx = makeSandbox({ nodes: {
+      'Resolve Seats': [{ enforcer: { api_model: 'deepseek/deepseek-v3' } }],
+      'Panel Cure Check': [{ bodies }],
+      'Init Seats': [{ run_token: 'F7-REPLAY' }],
+      'Panel Cure Normalize 1': [{ cure: { rounds: R } }],
+      'Cited Verses': [], 'L2 Words': [], 'L2 Lexicon': []
+    } });
+    const headPart = jeSrc.slice(0, jeSrc.indexOf('const AG=[];'));
+    const laIdx = jeSrc.indexOf('const lastAfter=', jeSrc.indexOf('const AG=[];'));
+    const listPart = jeSrc.slice(laIdx, jeSrc.indexOf('const VG=[];', laIdx));
+    const refsLine = jeSrc.slice(jeSrc.indexOf('const refsOf='), jeSrc.indexOf('const HOLD='));
+    const ri11Idx = jeSrc.indexOf('const __ri11=');
+    const ri11Line = jeSrc.slice(ri11Idx, jeSrc.indexOf('\n', ri11Idx) + 1);
+    const b7Start = jeSrc.indexOf(jeSrc.includes('{const __acG=a=>{') ? '{const __acG=a=>{' : '{const __seen=new Set();let __si=0;');
+    const b7End = jeSrc.indexOf('\nif(!items.length');
+    const wnAt = jeSrc.lastIndexOf('\nfunction wnOff390');
+    const wnTail = wnAt > b7End ? jeSrc.slice(wnAt) : '';
+    const body = headPart + '\n' + listPart + '\n' + refsLine + '\n' + ri11Line + '\nconst items=[];\n' + jeSrc.slice(b7Start, b7End) + '\n' + wnTail + '\nreturn items;\n';
+    return vm.runInContext('(function(){' + body + '})()', ctx);
+  }
+  const normB7Rows = its => its.map(x => {
+    const id = x.ids[0];
+    return { item: id.item, rule: id.rule, flagged_line: id.flagged_line, response_line: id.response_line, b7: id.b7 };
+  });
+  const jeBefore = getRebuiltSource(BASE_MAIN, 'Judge Enforcer Build');
+  const D43866 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/audit_43866/debate_row.json'), 'utf8'));
+  const R43866 = { CR1: D43866.claude_r1, CR2: D43866.claude_r2, CR3: D43866.challenger_r3, CR4: D43866.challenger_r4, DR1: D43866.engine_r1, DR2: D43866.engine_r2, DR3: D43866.engine_r3, DR4: D43866.defender_r4 };
+  const J43866 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/audit_43866/judgments.json'), 'utf8'));
+  const DR43866 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/audit_43866/drv_removed.json'), 'utf8'));
+  const f7Verdicts = [
+    ...J44109.map(j => ({ run: '44109', src: 'judgments.json', seat: j.judge_seat, text: j.verdict_raw, R: R44109 })),
+    ...(D44109.drv_removed || []).map(r => ({ run: '44109', src: 'drv_removed', seat: r.seat, text: r.verdict_raw, R: R44109 })),
+    ...J43866.map(j => ({ run: '43866', src: 'judgments.json', seat: j.judge_seat, text: j.verdict_raw, R: R43866 })),
+    ...DR43866.map(r => ({ run: '43866', src: 'drv_removed.json', seat: r.seat, text: r.verdict_raw, R: R43866 }))
+  ];
+  console.log('\n=== F7 B7.scan BEFORE (Rev 17 LIB[3175..3189]) vs AFTER (Rev 18 LIB[2491..2508]) REPLAY (' + f7Verdicts.length + ' stored verdicts) ===');
+  let f7AllExact = true;
+  for (const fv of f7Verdicts) {
+    const rb = normB7Rows(replayJeB7Scan(jeBefore, fv.R, [{ seat: fv.seat, text: fv.text }]));
+    const ra = normB7Rows(replayJeB7Scan(jeAfter, fv.R, [{ seat: fv.seat, text: fv.text }]));
+    const eq = JSON.stringify(rb) === JSON.stringify(ra);
+    if (!eq) f7AllExact = false;
+    console.log('F7 [' + fv.run + ' ' + fv.seat + ' (' + fv.src + ')] exact=' + eq + ' BEFORE=' + JSON.stringify(rb.map(z => z.item)) + ' AFTER=' + JSON.stringify(ra.map(z => z.item)));
+  }
+  check('18D-F7-ALL-MATCH', 'F7: Rev 17 LIB[3175..3189] vs Rev 18 B7.scan 100% exact deep match across all 9 stored verdicts (Run 44109 x5 + Run 43866 x4)', f7AllExact && f7Verdicts.length === 9);
+  check('18D-JE-B7-SCAN', 'Judge Enforcer Build B7.scan runs cleanly on sol62', hJeAfter.exports.B7.scan(J44109.find(j=>j.judge_seat==='sol62').verdict_raw, R44109).length >= 0);
 
   const fencedJson = '```json\n{"reasoning":"RULING -- keystone -- STANDS\\n\\n[AUDIT v1: x]","counted_premises_defender":[1,4]}\n```';
   const reasonKeyJson = '{"reason":"RULING -- premise 1 -- SPARED","counted_premises_challenger":[2]}';
@@ -569,10 +791,13 @@ function check(id, desc, cond, detail = '') {
     hEivAfter.exports.krulText(fencedJson).T === 'RULING -- keystone -- STANDS' &&
     hR2After.exports.krulText(fencedJson).T === 'RULING -- keystone -- STANDS');
 
-  check('G2-2967-SYNC', 'Judge Enforcer Build LIB[2967] cureUnwrap unwraps fenced, reason, and loose JSON',
-    hJeAfter.exports.cureUnwrap(fencedJson).includes('RULING -- keystone -- STANDS') &&
-    hJeAfter.exports.cureUnwrap(reasonKeyJson) === 'RULING -- premise 1 -- SPARED' &&
-    hJeAfter.exports.cureUnwrap('{"reasoning":"L1\\nL2\\nL3"}').includes('L1'));
+  check('G2-F6-2967-UNTOUCHED', 'F6: Judge Enforcer Build LIB[2967] untouched from Rev 17 base',
+    getRebuiltSource(BASE_MAIN, 'Judge Enforcer Build') !== '' &&
+    (() => {
+      const mBase = loadLib(BASE_MAIN).parts.lines[2967];
+      const mCand = loadLib(CAND_MAIN).parts.lines[2967];
+      return mBase === mCand;
+    })());
 }
 
 console.log('\n=== SUMMARY ===');

@@ -34,7 +34,7 @@ const baseLibSha16 = C.libSha16(baseLib.lines);
 const coreOps = [];
 
 // ---------------------------------------------------------------------------
-// G2: krulText (LIB[624]) calls cureUnwrap (LIB[903]) first; sync LIB[2967]
+// G2: krulText (LIB[624]) calls cureUnwrap (LIB[903]) first (F6: LIB[2967] untouched)
 // ---------------------------------------------------------------------------
 coreOps.push({
   id: 'G2-624',
@@ -42,15 +42,6 @@ coreOps.push({
   lib_index: 624,
   find: "function krulText(text){let T=String(text||'');let J=null;const s=T.trim();if(s[0]==='{'){const i=s.lastIndexOf('}');try{J=JSON.parse(s.slice(0,i+1));if(J&&typeof J.reasoning==='string')T=J.reasoning;}catch(e){J=null;}}return {T:T.replace(/\\n\\n\\[AUDIT v[\\s\\S]*$/,''),J};}",
   replace: "function krulText(text){const raw=String(text||'');const s=raw.trim().replace(/^```(?:json)?\\s*|\\s*```$/g,'');let J=null,jEnd=-1;if(s[0]==='{'){let d=0,q=false,e=false;for(let k=0;k<s.length;k++){const c=s[k];if(e){e=false;continue;}if(c==='\\\\'&&q){e=true;continue;}if(c==='\"'){q=!q;continue;}if(!q){if(c==='{')d++;else if(c==='}'&&--d===0){jEnd=k;break;}}}const slice=jEnd>0?s.slice(0,jEnd+1):(s.lastIndexOf('}')>0?s.slice(0,s.lastIndexOf('}')+1):'');if(slice){try{J=JSON.parse(slice);}catch(err){J=null;}}}const src=J?s.slice(0,jEnd>0?jEnd+1:s.lastIndexOf('}')+1):raw;let T=typeof cureUnwrap==='function'?String(cureUnwrap(src)||''):raw;if(J&&T===src&&typeof J.reasoning==='string')T=J.reasoning;return {T:T.replace(/\\n\\n\\[AUDIT v[\\s\\S]*$/,''),J};}"
-});
-
-// Sync Judge Enforcer Build's inline cureUnwrap (LIB[2967]) with LIB[903..904] loose-JSON fallback
-coreOps.push({
-  id: 'G2-2967',
-  target: 'lib',
-  lib_index: 2967,
-  find: "const cureUnwrap=t=>{try{const j=JSON.parse(String(t).trim().replace(/^```(?:json)?\\s*|\\s*```$/g,''));if(j&&typeof j==='object'){for(const k of ['reasoning','reason','answer'])if(typeof j[k]==='string')return j[k];}}catch(e){}return t;};",
-  replace: "const cureUnwrap=t=>{const z=String(t==null?'':t).trim().replace(/^```(?:json)?\\s*|\\s*```$/g,'');try{const j=JSON.parse(z);if(j&&typeof j==='object'){for(const k of ['reasoning','reason','answer'])if(typeof j[k]==='string')return j[k];}}catch(e){}if(z[0]==='{'&&/\\\\n/.test(z)){const m=z.match(/\"(?:reasoning|reason|answer)\"\\s*:\\s*\"/);if(m)return z.slice(m.index+m[0].length).replace(/\"\\s*\\}\\s*$/,'').replace(/\\\\n/g,'\\n').replace(/\\\\\"/g,'\"');}return t;};"
 });
 
 // Insert [903, 905] (cureUnwrap + cjrLoose2024) right before [622, 624] into the 4 MAP entries calling krulText without 903
@@ -65,21 +56,14 @@ for (const k of ['Panel Payloads', 'Extract Independent Verdict', 'Alternate Pay
 }
 
 // ---------------------------------------------------------------------------
-// OBJ-18A: gateForced2024 & gateForcedM2024 sentence-start FORCED: outside quotes
+// OBJ-18A: gateForced2024 sentence-start FORCED: outside straight/curly single & double quotes (F2 + W1-1: LIB[1687..1692] untouched)
 // ---------------------------------------------------------------------------
 coreOps.push({
-  id: '18A-1687',
+  id: '18A-1776',
   target: 'lib',
-  lib_index: 1687,
-  find: "function gateForcedM2024(x,a,ctx){if(!x||x.src!=='E-GATE M'||!a||a.ans!=='CHANGE'||!a.to)return null;const id=String(x.key||'').split('|')[3]||'';const sd=id.charAt(0)==='D'?'DEFENDER':id.charAt(0)==='C'?'CHALLENGER':null;if(!sd)return null;",
-  replace: "function gateForcedSegs2024(arr){const re=/^FORCED(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:/i;const out=[];for(const raw of (arr||[])){const s=String(raw||'').replace(/\\\\+\"/g,'\"').replace(/[*_`]+/g,'').trim();if(!s)continue;if(ri4IsF2024(s,re)){out.push(s);continue;}let q=false,qc=0;for(let i=0;i<s.length;i++){const ch=s[i];if(ch==='\\n'){q=false;qc=0;continue;}if(ch==='\"')q=!q;else if(ch==='\\u201c')qc++;else if(ch==='\\u201d'){if(qc>0)qc--;}else if(!q&&qc===0&&(ch==='f'||ch==='F')&&i>0&&/(?:\\n[ \\t]*|[.?!][\"'\\u201d\\u2019)\\]]*[ \\t]+)$/.test(s.slice(Math.max(0,i-16),i))){const nl=s.indexOf('\\n',i);const c=(nl>=0?s.slice(i,nl):s.slice(i)).trim();if(re.test(c)&&ri4IsF2024(c,re)){out.push(c);if(nl<0)break;}}}}return out;}\nfunction gateForcedM2024(x,a,ctx){if(!x||x.src!=='E-GATE M'||!a||a.ans!=='CHANGE'||!a.to)return null;const id=String(x.key||'').split('|')[3]||'';const sd=id.charAt(0)==='D'?'DEFENDER':id.charAt(0)==='C'?'CHALLENGER':null;if(!sd)return null;"
-});
-coreOps.push({
-  id: '18A-1690',
-  target: 'lib',
-  lib_index: 1690,
-  find: "const segs=[a.why,a.fz].concat(String(a.line||'').split('||')).map(s=>String(s||'').replace(/\\\\+\"/g,'\"').replace(/[*_`]+/g,'').trim()).filter(s=>ri4IsF2024(s,/^FORCED(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:/i));",
-  replace: "const segs=gateForcedSegs2024([a.why,a.fz].concat(String(a.line||'').split('||')));"
+  lib_index: 1776,
+  find: "function gateForced2024(x,a,ctx){if(!a||x.kind!=='RULE K-G4')return null;const lk=String(x.key||'').split('|')[3]||'';if(!lk)return null;",
+  replace: "function gateForcedSegs2024(arr){const re=/^FORCED(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:/i;const out=[];for(const raw of (arr||[])){const s=String(raw||'').replace(/\\\\+\"/g,'\"').replace(/[*_`]+/g,'').trim();if(!s)continue;if(ri4IsF2024(s,re)){out.push(s);continue;}let q=false,qc=0,sq=false,sc=0;for(let i=0;i<s.length;i++){const ch=s[i];if(ch==='\\n'){q=false;qc=0;sq=false;sc=0;continue;}if(ch==='\"')q=!q;else if(ch==='\\u201c')qc++;else if(ch==='\\u201d'){if(qc>0)qc--;}else if(ch===\"'\"&&(!sq?(!i||!/[A-Za-z0-9]/.test(s[i-1])):!(i>0&&i+1<s.length&&/[A-Za-z0-9]/.test(s[i-1])&&/[A-Za-z0-9]/.test(s[i+1]))))sq=!sq;else if(ch==='\\u2018')sc++;else if(ch==='\\u2019'&&!(i>0&&i+1<s.length&&/[A-Za-z0-9]/.test(s[i-1])&&/[A-Za-z0-9]/.test(s[i+1]))){if(sc>0)sc--;}else if(!q&&qc===0&&!sq&&sc===0&&(ch==='f'||ch==='F')&&i>0&&/(?:\\n[ \\t]*|\\.[ \\t]+)$/.test(s.slice(Math.max(0,i-16),i))){const nl=s.indexOf('\\n',i);const c=(nl>=0?s.slice(i,nl):s.slice(i)).trim();if(re.test(c)&&ri4IsF2024(c,re)){out.push(c);if(nl<0)break;}}}}return out;}\nfunction gateForced2024(x,a,ctx){if(!a||x.kind!=='RULE K-G4')return null;const lk=String(x.key||'').split('|')[3]||'';if(!lk)return null;"
 });
 coreOps.push({
   id: '18A-1777',
@@ -90,18 +74,18 @@ coreOps.push({
 });
 
 // ---------------------------------------------------------------------------
-// OBJ-18B: ECL.ground (LIB[1854]) strips "-- MEANS [<round>]:" and "-- MEANS:" up to next "--" segment
+// OBJ-18B: ECL.ground (LIB[1854]) strips "-- MEANS [<round>]:" and "-- MEANS:" up to next "--" segment (F3)
 // ---------------------------------------------------------------------------
 coreOps.push({
   id: '18B-1854',
   target: 'lib',
   lib_index: 1854,
   find: "const ground=l=>String(l||'').replace(/\\\\+\"/g,'\"').replace(/--\\s*ANSWER\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*ANSWER\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*DECIDES\\b[\\s\\S]*?(?=--\\s*GROUND\\s*:|$)/i,' ');",
-  replace: "const ground=l=>String(l||'').replace(/\\\\+\"/g,'\"').replace(/--\\s*MEANS\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=--\\s*(?:ANSWER(?:\\s*\\[[^\\]]*\\])?\\s*:|(?:MEETS|MISSES|FAILS)(?!\\s*:)|FAILS\\s*:|(?:GROUND|CARRIED\\s+BY|DECIDES|FROM|WHY\\s+IT\\s+FAILS|POINT|MEANS)\\b|[\"'\\u201c\\u2018]?\\[L[1-4]\\])|$)/gi,' ').replace(/--\\s*MEANS\\s*:[\\s\\S]*?(?=--\\s*(?:ANSWER(?:\\s*\\[[^\\]]*\\])?\\s*:|(?:MEETS|MISSES|FAILS)(?!\\s*:)|FAILS\\s*:|(?:GROUND|CARRIED\\s+BY|DECIDES|FROM|WHY\\s+IT\\s+FAILS|POINT|MEANS)\\b|[\"'\\u201c\\u2018]?\\[L[1-4]\\])|$)/gi,' ').replace(/--\\s*ANSWER\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*ANSWER\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*DECIDES\\b[\\s\\S]*?(?=--\\s*GROUND\\s*:|$)/i,' ');"
+  replace: "const ground=l=>String(l||'').replace(/\\\\+\"/g,'\"').replace(/--\\s*MEANS\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=\\s*--|$)/gi,' ').replace(/--\\s*MEANS\\s*:[\\s\\S]*?(?=\\s*--|$)/gi,' ').replace(/--\\s*ANSWER\\s*\\[[^\\]]*\\]\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*ANSWER\\s*:[\\s\\S]*?(?=--\\s*(?:MEETS(?!\\s*:)|MISSES(?!\\s*:)|FAILS(?!\\s*:)|GROUND)\\b|$)/gi,' ').replace(/--\\s*DECIDES\\b[\\s\\S]*?(?=--\\s*GROUND\\s*:|$)/i,' ');"
 });
 
 // ---------------------------------------------------------------------------
-// OBJ-18C: Propagate run_token into Panel Cure Build 1..3, Alternate Cure Build, Child R2 Alternate Cure Build, and Cure Build
+// OBJ-18C: Propagate run_token into Panel Cure Build 1..3, Alternate Cure Build, and Child R2 Alternate Cure Build (F1: Cure Build untouched)
 // ---------------------------------------------------------------------------
 coreOps.push({
   id: '18C-2407',
@@ -131,24 +115,16 @@ coreOps.push({
   find: "const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;out.push({json:{cure:{who:'alternate',k,idx:a.idx,seat:a.seat,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});",
   replace: "const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;const __art=r.run_token||a.run_token||(String((a&&a.body&&a.body.prompt_cache_key)||'').split(':')[0]||null);out.push({json:{...(__art?{run_token:__art}:{}),cure:{...(__art?{run_token:__art}:{}),who:'alternate',k,idx:a.idx,seat:a.seat,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});"
 });
-coreOps.push({
-  id: '18C-CureBuild-MAP',
-  target: 'map_edit',
-  key: 'Cure Build',
-  p_index: 334,
-  find: "return [{json:{cure:{who:'single',seat:B.judge_model,fam,jidx:__cjidx,model:B.judge_model,items,broken:cureBroken(answer),rounds:cureRounds(B.verdictBody),body:cureBody(fam,B.verdictBody,answer,cureAsk(items,cureBroken(answer))+__sjQuote(items))}}}];",
-  replace: "const __srt=(()=>{try{return (B&&B.run_token)||$('Init Seats').first().json.run_token||null;}catch(e){return null;}})();return [{json:{...(__srt?{run_token:__srt}:{}),cure:{...(__srt?{run_token:__srt}:{}),who:'single',seat:B.judge_model,fam,jidx:__cjidx,model:B.judge_model,items,broken:cureBroken(answer),rounds:cureRounds(B.verdictBody),body:cureBody(fam,B.verdictBody,answer,cureAsk(items,cureBroken(answer))+__sjQuote(items))}}}];"
-});
 
 // ---------------------------------------------------------------------------
 // G1 + OBJ-18D:
 //   - Upgrade B7 (LIB[2495..2508]) with:
 //       * G1: chkTo() + same-reply other applied answers (third arg `others`) so a same-reply regrade removing the contradiction cures E-B7
 //       * 18D: B7.scan(T, R, opts) + B7.diff(T0, T1, R) implementing exact E-B7 rule post-sendback & post-gate
-//   - Pass other applied CHANGE answers into B7.cure at LIB[2775, 2779]
+//   - Pass ONLY applied same-reply CHANGE answers into B7.cure in Send Back Record (F5: LIB[2775, 2779, 2795, 2806, 2807, 2814])
 //   - Insert [2491, 2508] into Judge Enforcer Build x3 & Gate Build/Record/Late Gate x9
 //   - Reuse B7.scan at LIB[3175..3189], hook B7.diff at LIB[1752], route via NK (LIB[1824]) + B7.cure (LIB[1831])
-//   - Add conditional instructions at LIB[2396] (Gate Build) & LIB[3486] (Late Gate Build)
+//   - (F4: LIB[2396] and LIB[3486] left untouched — 0 new judge-facing wording)
 // ---------------------------------------------------------------------------
 const oldB7Body = baseLib.lines.slice(2495, 2509).join('\n');
 if (!oldB7Body.startsWith(' function cure(it,a){') || !oldB7Body.endsWith(' return {LIVE,cure};})();')) {
@@ -214,20 +190,48 @@ coreOps.push({
   replace: "  const __AC=/^ANSWER CHECK:\\s*(.+?)\\s*--\\s*\\[((?:CR|DR)[1-4](?:\\s*[;,]\\s*(?:CR|DR)[1-4])*)(?:\\s*[;,][^\\]\\n]*)?\\]\\s*--\\s*MEANS:\\s*[\"'\\u201c\\u2018]([\\s\\S]*?)[\"'\\u201d\\u2019]\\s*--\\s*ANSWER:\\s*[\"'\\u201c\\u2018]([\\s\\S]*)[\"'\\u201d\\u2019]\\s*--\\s*(MEETS|MISSES|FAILS)\\b/i;\n  const entryFor=(R,sd,n)=>{const lastAfter=(t,re)=>{t=String(t||'');let i=-1;for(const m of t.matchAll(re))i=m.index;return i<0?'':t.slice(i);};const txt=sd==='D'?lastAfter(R&&R.DR2,/UNSUPPORTED-?\\s*\\[?L4\\]?\\s*PREMISES/gi):lastAfter(R&&R.CR3,/CHALLENGER.{0,2}S\\s+UNSUPPORTED-?\\s*\\[?L4\\]?\\s*PREMISES/gi);if(!txt)return null;const parts=txt.split(/\\n(?=\\s*(?:\\*\\*)?\\s*\\d{1,2}[.)]\\s)/);for(const p of parts){const m=p.match(/^\\s*(?:\\*\\*)?\\s*(\\d{1,2})[.)]\\s/);if(m&&+m[1]===n)return p.trim();}return null;};\n  const parseAc=(a,ri11)=>{if(typeof ri11==='function'){const r=ri11(a);if(r&&r.f&&r.f.rounds&&r.f.rounds.length){const am=String(a).match(__AC);return {v:r.f.verse,rl:r.f.rounds[0][0].toUpperCase(),g:/^(MEETS|MISSES|FAILS)$/.test(r.f.grade)?r.f.grade:null,m:am?am[3]:((String(a).match(/MEANS\\s*:\\s*[\"'\\u201c\\u2018]([^\"'\\u201d\\u2019]*)/i)||[])[1]||'')};}}if(typeof __acRead==='function'){const r=__acRead(a);if(r&&Array.isArray(r.rounds)&&r.rounds.length&&r.verse){const gg=[...String(a).matchAll(/--\\s*(MEETS|MISSES|FAILS)\\b/g)];return {v:r.verse,rl:String(r.rounds[0])[0].toUpperCase(),g:gg.length?gg[gg.length-1][1].toUpperCase():(r.grade||null),m:r.means||''};}}const m=String(a).match(/^ANSWER CHECK:\\s*(.+?)\\s*--\\s*\\[\\s*([CD])R/);if(!m)return null;const am=String(a).match(__AC);const gg=[...String(a).matchAll(/--\\s*(MEETS|MISSES|FAILS)\\b/g)];return {v:m[1],rl:m[2].toUpperCase(),g:am?am[5].toUpperCase():(gg.length?gg[gg.length-1][1].toUpperCase():null),m:am?am[3]:((String(a).match(/MEANS\\s*:\\s*[\"'\\u201c\\u2018]([^\"'\\u201d\\u2019]*)/i)||[])[1]||'')};};\n  function scan(T,R,opts){const ri11=opts&&opts.ri11;const ls=String(T||'').split('\\n').map(l0=>l0.replace(/^[\\s*\\u2022\\-]+/,'').replace(/[*_`]+/g,'')).filter(l=>l&&!/^\\[(?:AUDIT|EXTRACTOR)\\b/.test(l));const acs=ls.filter(l=>/^ANSWER CHECK:/.test(l)).map(a=>({a,p:parseAc(a,ri11)})).filter(x=>x.p);const out=[];const seen=new Set();\n   for(const l of ls){const h=l.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\\s*:(.*)$/i);if(!h)continue;const sd=/^CHALLENGER/i.test(h[1])?'C':'D';const rl=sd==='D'?'C':'D';\n    for(const seg of h[2].split(/(?=\\bpremises?\\s+\\d+)/i)){const pm=seg.match(/^premises?\\s+(\\d+)/i);if(!pm||!/\\bUNEXHIBITED\\b/i.test(seg))continue;const n=+pm[1];const hit=[],own=[],byRef={};\n     for(const r of refs(seg)){const o=acs.filter(x=>x.p.rl===rl&&refs(x.p.v).has(r));if(o.length&&o.every(x=>x.p.g==='MEETS')){hit.push(r);byRef[r]=o.map(x=>({l:x.a,m:x.p.m}));for(const x of o)if(!own.includes(x.a))own.push(x.a);}}\n     if(!hit.length)continue;const key=sd+'|'+n;if(seen.has(key))continue;seen.add(key);const V=hit.map(r=>r.replace(/\\b[a-z]/g,c=>c.toUpperCase())).join(', ');const e=entryFor(R,sd,n)||'';const means=own.map(a=>(acs.find(x=>x.a===a)||{}).p).map(z=>z?z.m:'').filter(Boolean);\n     out.push({sd,n,key:'E-B7|'+sd+'|'+n,refs:hit,byRef,verses:V,side:sd==='D'?'DEFENDER':'CHALLENGER',sideW:sd==='D'?'defender':'challenger',round:rl+'R',line:l,seg:seg.trim(),entry:e,means,ac:own});}}return out;}\n  function diff(T0,T1,R){const s0=scan(T0,R),s1=scan(T1,R);const m0=new Map(s0.map(x=>[x.key,new Set(x.refs)]));const out=[];const cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+' [...]':s;};\n   for(const c of s1){const p0=m0.get(c.key);const nr=p0?c.refs.filter(r=>!p0.has(r)):c.refs;if(!nr.length)continue;const own=[],means=[];for(const r of nr)for(const z of (c.byRef[r]||[])){if(!own.includes(z.l))own.push(z.l);if(z.m&&!means.includes(z.m))means.push(z.m);}const V=nr.map(r=>r.replace(/\\b[a-z]/g,x=>x.toUpperCase())).join(', ');const S=c.side==='CHALLENGER'?'CHALLENGER ':'';\n    out.push({kind:'SELF-CONTRADICTION',src:'E-GATE B7',key:c.key,lines:[c.line].concat(own),live:LIVE,why:'THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your '+S+'CONCEDED LINKS line counts premise '+c.n+' UNEXHIBITED on '+V+', while every ANSWER CHECK line on '+V+' for the '+c.sideW+'\\'s answer now reads MEETS. The rule treats them as the same ground; both cannot stand. PREMISE '+c.n+': '+(c.entry?cut(c.entry,600):'(list entry not read)')+'. CHANGE TO your '+S+'CONCEDED LINKS line without premise '+c.n+' counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS ('+(means[0]?cut(means[0],220):'given above')+') and saying how the two grounds differ.',b7:{side:c.side,n:c.n,refs:nr,verses:V,round:c.round,entry:String(c.entry||'').slice(0,1500),seg:c.seg.slice(0,600),means:means.map(x=>x.slice(0,600)),ac:own.map(a=>a.slice(0,900))}});}return out;}\n  return {LIVE,cure,scan,diff};})();"
 });
 
-// Send Back Record LIB[2775, 2779]: build same-reply applied CHANGE list and pass to B7.cure
+// Send Back Record (F5): evaluate all non-b7 items first, collect ONLY applied same-reply CHANGE answers (__sbrAppOk), then run B7.cure on queued b7 items
 coreOps.push({
   id: 'G1-2775',
   target: 'lib',
   lib_index: 2775,
   find: "(b.items||[]).forEach((it,k)=>{const a=A[it.sid];const ans=a?a.ans:'NO ANSWER';tally[ans]++;",
-  replace: "const __b7All=(b.items||[]).filter(y=>y&&A[y.sid]&&A[y.sid].ans==='CHANGE'&&A[y.sid].to).map(y=>({sid:y.sid,rule:y.rule,to:A[y.sid].to,why:A[y.sid].why}));(b.items||[]).forEach((it,k)=>{const a=A[it.sid];const ans=a?a.ans:'NO ANSWER';tally[ans]++;"
+  replace: "const __raw0=__oaRaw(b.seat);const __rawU=(()=>{if(__raw0==null)return null;let s=String(__raw0),t=s.trim();if(t[0]==='{'){let d=0,q=false,e=false,je=-1;for(let k=0;k<t.length;k++){const c=t[k];if(e){e=false;continue;}if(c==='\\\\'&&q){e=true;continue;}if(c==='\"'){q=!q;continue;}if(!q){if(c==='{')d++;else if(c==='}'&&--d===0){je=k;break;}}}const sl=je>0?t.slice(0,je+1):t;try{const j=JSON.parse(sl);if(j&&typeof j.reasoning==='string')s=j.reasoning;}catch(err){const m=sl.match(/\"reasoning\"\\s*:\\s*\"/);if(m)s=sl.slice(m.index+m[0].length);}}return s.replace(/\\\\+\"/g,'\"').replace(/\\\\n/g,'\\n').replace(/[*_`]+/g,'');})();const __rawLs=__rawU!=null?__rawU.split('\\n'):null;const __nrm=s=>String(s==null?'':s).replace(/\\\\+/g,'').replace(/[*_`]+/g,'').replace(/\\s+/g,' ').trim();const __rawN=__rawU!=null?__nrm(__rawU):null;const __bns=(()=>{try{const x=$('Assume Check Record');return (x&&x.isExecuted&&Array.isArray(((x.first().json||{}).acx||{}).facts))?x.first().json.acx.facts.filter(f=>f&&f.both_not_stated):[];}catch(e){return [];}})();const __sbrAppOk=(y,ay,ecSt,uSt,nmSet)=>{if(!ay||ay.ans!=='CHANGE'||!ay.to)return false;const __to=String(ay.to||'').replace(/\\\\+\"/g,'\"').replace(/^[\"\\u201c]+([\\s\\S]*?)[\"\\u201d]+$/,(m,c)=>c).replace(/[*_`]+/g,'').trim();if(!/\\S/.test(__to)||/^\\s*(?:NOT HELD|OUT-OF-ROUND)\\b/i.test(__to))return false;const __isCL=/^(?:[-\\u2022]\\s*|\\d+[.)]\\s*)?(?:DEFENDER\\s+|CHALLENGER\\s+)?CONCEDED\\s+LINKS\\s*:/i.test(__to);const __isAC=/^(?:[-\\u2022]\\s*|\\d+[.)]\\s*)?ANSWER\\s+CHECK\\s*:/i.test(__to);if(!__isCL&&!__isAC)return false;if(ecSt==='UNCURED'||uSt==='UNCURED')return false;const __yl=String((y&&y.line)||'').replace(/[*_`]+/g,'').trim();if(__isAC&&!(y&&y.b7)&&!/^ANSWER\\s+CHECK\\s*:/i.test(__yl.replace(/^(?:[-\\u2022]|\\d+[.)])\\s*/,'')))return false;if(__isCL){if(/^(?:FORCED\\b|D\\d+\\s+vs\\.?\\s+C\\d+|KEYSTONE\\b|(?:DEFENDER|CHALLENGER)\\s+CHAIN\\s+MARK\\b|ANSWER\\s+CHECK\\s*:)/i.test(__yl.replace(/^(?:[-\\u2022]|\\d+[.)])\\s*/,'')))return false;const __P=typeof psGrades==='function'?psGrades(__to):null;if(!__P)return false;const __Q=typeof psGrades==='function'?psGrades(y.line):null;if((y.rule==='E-PREM'||y.acx)&&__Q){const __itemN=z=>{if(z&&z.acx&&z.acx.n!=null)return +z.acx.n;const m=String((z&&z.item)||'').match(/against the (?:defender|challenger)\\s+(\\d+)/i);return m?+m[1]:null;};const __nm=nmSet&&nmSet.size?nmSet:new Set([__itemN(y)].filter(Boolean));const __kn=v=>(v in __Q.g)?__Q.g[v]:(__Q.n===0?'SPARED':null);const __out=Object.keys(__P.g).map(Number).filter(v=>__kn(v)!=null&&__kn(v)!==__P.g[v]&&!__nm.has(v));if(__out.length||__P.side!==__Q.side||(__P.n!=null&&__Q.n!=null&&Math.abs(__P.n-__Q.n)>__nm.size))return false;}if(__bns.length&&__Q){const __sq=/CHALLENGER/i.test(String(__Q.side||''))?'CHALLENGER':'DEFENDER';const __sp=/CHALLENGER/i.test(String(__P.side||''))?'CHALLENGER':'DEFENDER';if(__sq===__sp){const __inC=g=>g==='COUNTED'||g==='VOID';for(const __k of Object.keys(__Q.g)){if(!__inC(__Q.g[__k]))continue;if(!__bns.some(f=>f.side===__sq&&+f.n===+__k))continue;const __g=(__k in __P.g)?__P.g[__k]:'not counted';if(!__inC(__g))return false;}}}}if(__rawLs){let __inRaw=false;if(y&&y.b7&&__isAC){const __acs=Array.isArray(y.b7.ac)&&y.b7.ac.length?y.b7.ac:[];if(__acs.length){__inRaw=__acs.some(a0=>{const an=__nrm(a0);return (an&&__rawLs.some(l=>__nrm(l)===an))||(an.length>=30&&__rawN.split(an).length===2);});}else{const __am=__to.match(/^ANSWER\\s+CHECK\\s*:\\s*(.+?)\\s*--\\s*\\[\\s*([CD]R[1-4])/i);const __av=__am?__nrm(__am[1]).toUpperCase():'';const __ar=__am?__am[2].toUpperCase():'';__inRaw=!!(__av&&__rawLs.some(l=>{const u=__nrm(l).toUpperCase();return /^ANSWER\\s+CHECK\\s*:/.test(u)&&u.includes(__av)&&new RegExp('\\\\[\\\\s*'+__ar+'\\\\b').test(u);}));}}else{const __yn=__nrm(y&&y.line);__inRaw=(__yn&&__rawLs.some(l=>__nrm(l)===__yn))||(__isCL&&(()=>{const __sc=/CHALLENGER/i.test(__to.split(':')[0])?'C':'D';const __rx=__sc==='C'?/^CHALLENGER CONCEDED LINKS\\s*:/:/^(?:DEFENDER\\s+)?CONCEDED LINKS\\s*:/;return __rawLs.filter(l=>__rx.test(__nrm(l).toUpperCase())).length===1;})())||(__yn.length>=30&&__rawN.split(__yn).length===2);}if(!__inRaw)return false;}return true;};const __b7App=[],__b7Q=[];(b.items||[]).forEach((it,k)=>{let __uSt=null;const a=A[it.sid];const ans=a?a.ans:'NO ANSWER';tally[ans]++;"
 });
 coreOps.push({
   id: 'G1-2779',
   target: 'lib',
   lib_index: 2779,
   find: "if(it.b7){try{__ec=B7.cure(it,a||{ans:'NO ANSWER'});}catch(e){__ec={status:'UNREAD',why:'self-contradiction cure reading error: '+String(e&&e.message||e).slice(0,160)};}}",
-  replace: "if(it.b7){try{const __b7O=__b7All.filter(o=>o.sid!==it.sid);__ec=B7.cure(it,a||{ans:'NO ANSWER'},__b7O);}catch(e){__ec={status:'UNREAD',why:'self-contradiction cure reading error: '+String(e&&e.message||e).slice(0,160)};}}"
+  replace: "if(it.b7){__ec={status:'PENDING',why:''};}"
+});
+coreOps.push({
+  id: 'G1-2795',
+  target: 'lib',
+  lib_index: 2795,
+  find: "else if(__u.status==='CURED')rows[rows.length-1].cure_status='CURED';}",
+  replace: "else if(__u.status==='CURED')rows[rows.length-1].cure_status='CURED';__uSt=__u.status;}"
+});
+coreOps.push({
+  id: 'G1-2806',
+  target: 'lib',
+  lib_index: 2806,
+  find: "if(it.b7&&__ec&&__ec.status!=='CURED'&&!silent&&!err){if(rows[rows.length-1].cure_status!=='UNCURED'&&!__oaSkip(it,a,rows[rows.length-1],b.seat))(B7M[b.seat]=B7M[b.seat]||[]).push(it.sid+' (E-B7 '+String(it.item||'').slice(0,60)+': '+String(__ec.why).slice(0,160)+')');rows[rows.length-1].cure_status='UNCURED';}",
+  replace: "if(it.b7){__b7Q.push({it,a,silent,err,rowIdx:rows.length-1});}else if(a&&a.ans==='CHANGE'&&a.to&&__sbrAppOk(it,a,__ec&&__ec.status,__uSt,__sbrNm)){__b7App.push({sid:it.sid,rule:it.rule,to:a.to,why:a.why});}"
+});
+coreOps.push({
+  id: 'G1-2807',
+  target: 'lib',
+  lib_index: 2807,
+  find: "else if(it.b7&&__ec&&__ec.status==='CURED'&&rows[rows.length-1].cure_status!=='UNCURED')rows[rows.length-1].cure_status='CURED';",
+  replace: ""
+});
+coreOps.push({
+  id: 'G1-2814',
+  target: 'lib',
+  lib_index: 2814,
+  find: "});});",
+  replace: "});for(const __q of __b7Q){if(__q.a&&__q.a.ans==='CHANGE'&&__q.a.to&&__sbrAppOk(__q.it,__q.a,null,null,null))__b7App.push({sid:__q.it.sid,rule:__q.it.rule,to:__q.a.to,why:__q.a.why});}for(const __q of __b7Q){let __bec;try{const __bo=__b7App.filter(o=>o.sid!==__q.it.sid);if(__q.a&&__q.a.ans==='CHANGE'&&!__sbrAppOk(__q.it,__q.a,null,null,null)){__bec={status:'UNCURED',why:'the send-back change was not applied'};}else{__bec=B7.cure(__q.it,__q.a||{ans:'NO ANSWER'},__bo);}}catch(e){__bec={status:'UNREAD',why:'self-contradiction cure reading error: '+String(e&&e.message||e).slice(0,160)};}const __br=rows[__q.rowIdx];if(__br&&__br.cure_reason)__br.cure_reason=__br.cure_reason.replace(/PENDING -- $/,'')+__bec.status+' -- '+String(__bec.why).slice(0,400);if(__bec&&__bec.status!=='CURED'&&!__q.silent&&!__q.err){if(!__oaSkip(__q.it,__q.a,__br,b.seat))(B7M[b.seat]=B7M[b.seat]||[]).push(__q.it.sid+' (E-B7 '+String(__q.it.item||'').slice(0,60)+': '+String(__bec.why).slice(0,160)+')');if(__br)__br.cure_status='UNCURED';}else if(__bec&&__bec.status==='CURED'&&__br&&__br.cure_status!=='UNCURED')__br.cure_status='CURED';}});"
 });
 
 // Unify Judge Enforcer Build LIB[3175..3189] onto B7.scan(j.t, R, {ri11})
@@ -293,22 +297,6 @@ coreOps.push({
   lib_index: 1831,
   find: "else if(x.src==='E-LAY'){",
   replace: "else if(x.b7){const __bo=Object.keys(A).filter(k=>k!==x.gid&&A[k]&&A[k].ans==='CHANGE'&&A[k].to&&(applied.has(k)||supBy.has(k))).map(k=>({sid:k,to:A[k].to,why:A[k].why}));const __bc=B7.cure(x,a,__bo);const __chgOk=a.ans!=='CHANGE'||applied.has(x.gid)||supBy.has(x.gid)||gateStands2024(a.to,R2.T1);if(a.ans==='CHANGE'&&!__chgOk){cured=false;why='the gate change was not applied ('+__bc.why+')';}else if(a.ans==='CHANGE'&&__bc.status==='CURED'&&now.has(x.key)){cured=false;why='the gate change did not clear the self-contradiction on the corrected text ('+__bc.why+')';}else{cured=__bc.status==='CURED';why=__bc.why;}}\n  else if(x.src==='E-LAY'){"
-});
-
-// Gate Build & Late Gate Build instructions when an E-B7 item is sent
-coreOps.push({
-  id: '18D-2396',
-  target: 'lib',
-  lib_index: 2396,
-  find: "+(G.items.some(x=>x.kind==='RESULT DIFFERS')?' A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and this item does not count against you; the panel counts the result derived from the corrected lines.':'')",
-  replace: "+(G.items.some(x=>x.kind==='RESULT DIFFERS')?' A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and this item does not count against you; the panel counts the result derived from the corrected lines.':'')+(G.items.some(x=>x.b7)?' A KEEP also answers a SELF-CONTRADICTION (E-GATE B7) item ONLY when your reason quotes >=6 words in a row of the premise entry AND >=6 words in a row of the press MEANS and says how the two grounds differ; otherwise CHANGE TO one of its lines.':'')"
-});
-coreOps.push({
-  id: '18D-3486',
-  target: 'lib',
-  lib_index: 3486,
-  find: "+(items.some(x=>x.kind==='RESULT DIFFERS')?'A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and this item does not count against you; the panel counts the result derived from the corrected lines. ':'')",
-  replace: "+(items.some(x=>x.kind==='RESULT DIFFERS')?'A KEEP also answers a RESULT DIFFERS item: your written RESULT stays in your text and this item does not count against you; the panel counts the result derived from the corrected lines. ':'')+(items.some(x=>x.b7)?'A KEEP also answers a SELF-CONTRADICTION (E-GATE B7) item ONLY when your reason quotes >=6 words in a row of the premise entry AND >=6 words in a row of the press MEANS and says how the two grounds differ; otherwise CHANGE TO one of its lines. ':'')"
 });
 
 function checkHygiene(mainPath, childPath, baseM, baseC, ledger) {

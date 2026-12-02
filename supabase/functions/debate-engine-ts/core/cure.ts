@@ -1,0 +1,602 @@
+import { wnOff390 } from './text_utils.ts';
+
+export interface DebateRoundsMap {
+  CR1?: string;
+  CR2?: string;
+  CR3?: string;
+  CR4?: string;
+  DR1?: string;
+  DR2?: string;
+  DR3?: string;
+  DR4?: string;
+  [key: string]: string | undefined;
+}
+
+export interface KrulTextResult {
+  T: string;
+  J: Record<string, unknown> | null;
+}
+
+export interface CureEnvelopeInput {
+  who: 'panel' | 'alternate' | 'single';
+  seat: string;
+  fam: string;
+  jidx: number;
+  model: string;
+  run_token?: string | null;
+  parent_exec?: string | null;
+  items: unknown[];
+  broken?: unknown[];
+  rounds?: string;
+  body: Record<string, unknown>;
+  idx?: number;
+  k?: number;
+}
+
+export interface CureEnvelopeOutput {
+  run_token?: string;
+  prompt_cache_key: string;
+  cure: {
+    run_token?: string;
+    who: 'panel' | 'alternate' | 'single';
+    idx?: number;
+    k?: number;
+    seat: string;
+    fam: string;
+    jidx: number;
+    model: string;
+    items: unknown[];
+    broken?: unknown[];
+    rounds?: string;
+    body: Record<string, unknown>;
+  };
+}
+
+export interface B7Metadata {
+  side: 'DEFENDER' | 'CHALLENGER';
+  n: number;
+  refs: string[];
+  verses: string;
+  round: 'CR' | 'DR';
+  entry: string;
+  seg: string;
+  means: string[];
+  ac: string[];
+}
+
+export interface B7ScanHit {
+  sd: 'D' | 'C';
+  n: number;
+  key: string;
+  refs: string[];
+  byRef: Record<string, Array<{ l: string; m: string }>>;
+  verses: string;
+  side: 'DEFENDER' | 'CHALLENGER';
+  sideW: 'defender' | 'challenger';
+  round: 'CR' | 'DR';
+  line: string;
+  seg: string;
+  entry: string;
+  means: string[];
+  ac: string[];
+}
+
+export interface B7DiffItem {
+  kind: 'SELF-CONTRADICTION';
+  src: 'E-GATE B7';
+  key: string;
+  lines: string[];
+  live: boolean;
+  why: string;
+  b7: B7Metadata;
+}
+
+export interface B7CureAnswer {
+  ans: string;
+  to?: string;
+  why?: string;
+}
+
+export interface B7OtherChange {
+  sid?: string;
+  gid?: string;
+  rule?: string;
+  to?: string;
+  why?: string;
+}
+
+export interface B7CureResult {
+  status: 'CURED' | 'UNCURED';
+  why: string;
+}
+
+/**
+ * Rev 18 G2 (LIB[2967]): deterministic JSON + loose/truncated JSON unwrapper for
+ * judge reasoning / reason / answer payloads.
+ */
+export function cureUnwrap(t: unknown): string {
+  const raw = t == null ? '' : String(t);
+  const z = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  try {
+    const j = JSON.parse(z);
+    if (j && typeof j === 'object' && !Array.isArray(j)) {
+      const rec = j as Record<string, unknown>;
+      for (const k of ['reasoning', 'reason', 'answer']) {
+        if (typeof rec[k] === 'string') return rec[k] as string;
+      }
+    }
+  } catch {
+    // Fall through to loose extraction.
+  }
+  if (z[0] === '{' && /\\n/.test(z)) {
+    const m = z.match(/"(?:reasoning|reason|answer)"\s*:\s*"/);
+    if (m && m.index !== undefined) {
+      return z
+        .slice(m.index + m[0].length)
+        .replace(/"\s*,?\s*"(?:verdict_tag|defense_standing|challenge_standing|conceded_links|challenger_conceded_links|counted_premises_[a-z]+)"[\s\S]*$/, '')
+        .replace(/"\s*\}\s*$/, '')
+        .replace(/\\n/g, '\n')
+        .replace(/\\"/g, '"');
+    }
+  }
+  return raw;
+}
+
+/**
+ * Rev 18 G2 (LIB[624]): balanced-brace JSON scanner + cureUnwrap + trailing [AUDIT v...] strip.
+ * Handles fenced JSON, "reason"/"answer" keys, loose truncated JSON, and trailing audit tags
+ * containing curly braces.
+ */
+export function krulText(text: unknown): KrulTextResult {
+  const raw = String(text ?? '');
+  const s = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  let J: Record<string, unknown> | null = null;
+  let jEnd = -1;
+
+  if (s[0] === '{') {
+    let d = 0;
+    let q = false;
+    let e = false;
+    for (let k = 0; k < s.length; k++) {
+      const c = s[k];
+      if (e) {
+        e = false;
+        continue;
+      }
+      if (c === '\\' && q) {
+        e = true;
+        continue;
+      }
+      if (c === '"') {
+        q = !q;
+        continue;
+      }
+      if (!q) {
+        if (c === '{') d++;
+        else if (c === '}' && --d === 0) {
+          jEnd = k;
+          break;
+        }
+      }
+    }
+    const slice = jEnd > 0 ? s.slice(0, jEnd + 1) : s.lastIndexOf('}') > 0 ? s.slice(0, s.lastIndexOf('}') + 1) : '';
+    if (slice) {
+      try {
+        const parsed = JSON.parse(slice);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          J = parsed as Record<string, unknown>;
+        }
+      } catch {
+        J = null;
+      }
+    }
+  }
+
+  const src = J ? s.slice(0, jEnd > 0 ? jEnd + 1 : s.lastIndexOf('}') + 1) : raw;
+  let T = String(cureUnwrap(src) || '');
+  if (J && T === src && typeof J.reasoning === 'string') {
+    T = J.reasoning;
+  }
+  return {
+    T: T.replace(/\n\n\[AUDIT v[\s\S]*$/, ''),
+    J,
+  };
+}
+
+/**
+ * Rev 18 OBJ-18C: deterministic Cure cache key builder (<run_token>:judge:<seat>).
+ * Falls back to parent_exec only when run_token is absent.
+ */
+export function buildCureCacheKey(
+  runToken: string | null | undefined,
+  seat: string,
+  parentExec?: string | null,
+): string {
+  const tok = String(runToken || '').trim() || String(parentExec || '').trim() || 'no-run';
+  return `${tok}:judge:${String(seat || '').trim()}`;
+}
+
+/**
+ * Rev 18 OBJ-18C: builds a Cure request envelope carrying run_token at both top-level and cure
+ * plus synchronized prompt_cache_key on the outgoing body.
+ */
+export function buildCureEnvelope(input: CureEnvelopeInput): CureEnvelopeOutput {
+  const existingBodyKey =
+    input.body && typeof input.body.prompt_cache_key === 'string'
+      ? input.body.prompt_cache_key.split(':')[0]
+      : '';
+  const rt = String(input.run_token || existingBodyKey || '').trim() || null;
+  const prompt_cache_key = buildCureCacheKey(rt, input.seat, input.parent_exec);
+  const bodyClone: Record<string, unknown> = {
+    ...input.body,
+    prompt_cache_key,
+  };
+  const cure: CureEnvelopeOutput['cure'] = {
+    ...(rt ? { run_token: rt } : {}),
+    who: input.who,
+    ...(input.idx !== undefined ? { idx: input.idx } : {}),
+    ...(input.k !== undefined ? { k: input.k } : {}),
+    seat: input.seat,
+    fam: input.fam,
+    jidx: input.jidx,
+    model: input.model,
+    items: input.items,
+    ...(input.broken !== undefined ? { broken: input.broken } : {}),
+    ...(input.rounds !== undefined ? { rounds: input.rounds } : {}),
+    body: bodyClone,
+  };
+  return {
+    ...(rt ? { run_token: rt } : {}),
+    prompt_cache_key,
+    cure,
+  };
+}
+
+// ============================================================================
+// Rev 18 OBJ-18D + G1: E-B7 Self-Contradiction Detector (scan / diff / cure)
+// ============================================================================
+
+const B7_LIVE = true;
+const B7_AC_RE =
+  /^ANSWER CHECK:\s*(.+?)\s*--\s*\[((?:CR|DR)[1-4](?:\s*[;,]\s*(?:CR|DR)[1-4])*)(?:\s*[;,][^\]\n]*)?\]\s*--\s*MEANS:\s*["'\u201c\u2018]([\s\S]*?)["'\u201d\u2019]\s*--\s*ANSWER:\s*["'\u201c\u2018]([\s\S]*)["'\u201d\u2019]\s*--\s*(MEETS|MISSES|FAILS)\b/i;
+
+function b7Norm(s: unknown): string {
+  return String(s == null ? '' : wnOff390(s))
+    .toLowerCase()
+    .replace(/\\+"/g, '"')
+    .replace(/[\u2018\u2019\u201c\u201d"'`*_]/g, '')
+    .replace(/[\u2014\u2013-]/g, ' ')
+    .replace(/[^a-z0-9 :]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function b7Six(t: unknown, src: unknown): string | null {
+  const normSrc = b7Norm(src);
+  const n = Math.min(6, normSrc.split(' ').filter(Boolean).length);
+  if (n < 3) return null;
+  const w = b7Norm(t).split(' ').filter(Boolean);
+  const s = ` ${normSrc} `;
+  for (let i = 0; i + n <= w.length; i++) {
+    const gram = w.slice(i, i + n).join(' ');
+    if (s.includes(` ${gram} `)) return gram;
+  }
+  return null;
+}
+
+export function b7Refs(s: unknown): Set<string> {
+  const o = new Set<string>();
+  for (const m of String(s || '').matchAll(/\b((?:[1-3]\s)?[A-Z][a-z]+)\s+(\d+):(\d+)/g)) {
+    o.add(`${m[1].toLowerCase()} ${m[2]}:${m[3]}`);
+  }
+  return o;
+}
+
+function b7EntryFor(R: DebateRoundsMap | null | undefined, sd: 'D' | 'C', n: number): string | null {
+  const lastAfter = (t: string | undefined, re: RegExp): string => {
+    const str = String(t || '');
+    let idx = -1;
+    for (const m of str.matchAll(re)) {
+      if (m.index !== undefined) idx = m.index;
+    }
+    return idx < 0 ? '' : str.slice(idx);
+  };
+  const txt =
+    sd === 'D'
+      ? lastAfter(R?.DR2, /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi)
+      : lastAfter(R?.CR3, /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi);
+  if (!txt) return null;
+  const parts = txt.split(/\n(?=\s*(?:\*\*)?\s*\d{1,2}[.)]\s)/);
+  for (const p of parts) {
+    const m = p.match(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s/);
+    if (m && Number(m[1]) === n) return p.trim();
+  }
+  return null;
+}
+
+function b7ParseAc(line: string): { v: string; rl: 'C' | 'D'; g: string | null; m: string } | null {
+  const m = String(line).match(/^ANSWER CHECK:\s*(.+?)\s*--\s*\[\s*([CD])R/);
+  if (!m) return null;
+  const am = String(line).match(B7_AC_RE);
+  const gg = [...String(line).matchAll(/--\s*(MEETS|MISSES|FAILS)\b/g)];
+  const grade = am ? am[5].toUpperCase() : gg.length ? gg[gg.length - 1][1].toUpperCase() : null;
+  const means = am
+    ? am[3]
+    : (String(line).match(/MEANS\s*:\s*["'\u201c\u2018]([^"'\u201d\u2019]*)/i) || [])[1] || '';
+  return {
+    v: m[1],
+    rl: m[2].toUpperCase() as 'C' | 'D',
+    g: grade,
+    m: means,
+  };
+}
+
+function b7ChkTo(
+  p: Partial<B7Metadata>,
+  rawTo: unknown,
+): { ok: boolean; kind: 'CL' | 'AC' | null; why: string } {
+  const to = String(rawTo || '')
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '')
+    .trim()
+    .replace(/^(?:[-\u2022>]\s*|\d+[.)]\s+)/, '');
+
+  const h = to.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+  if (h) {
+    const sd = /^CHALLENGER/i.test(h[1]) ? 'CHALLENGER' : 'DEFENDER';
+    if (sd !== p.side) {
+      return { ok: false, kind: 'CL', why: "the CHANGE TO is the other side's CONCEDED LINKS line" };
+    }
+    const still = h[2].split(/(?=\bpremises?\s+\d+)/i).some(seg => {
+      const m = seg.match(/^premises?\s+(\d+)/i);
+      return Boolean(m && Number(m[1]) === Number(p.n) && /\bUNEXHIBITED\b/i.test(seg));
+    });
+    return {
+      ok: !still,
+      kind: 'CL',
+      why: still
+        ? `the CHANGE TO still counts premise ${p.n} UNEXHIBITED`
+        : `the CHANGE TO no longer counts premise ${p.n} UNEXHIBITED`,
+    };
+  }
+
+  const m = to.match(/^ANSWER CHECK:\s*(.+?)\s*--\s*\[\s*([CD])R(?:\d(?:\s*[;,]\s*(?:CR|DR)\d)*)?/);
+  if (m) {
+    const on = [...b7Refs(m[1])].some(r => (p.refs || []).includes(r));
+    const g = [...to.matchAll(/--\s*(MEETS|MISSES|FAILS)\b/g)].map(x => x[1].toUpperCase()).pop();
+    if (!on) {
+      return {
+        ok: false,
+        kind: 'AC',
+        why: `the CHANGE TO is an ANSWER CHECK on another verse than ${p.verses || 'the one sent'}`,
+      };
+    }
+    if (String(p.round || '')[0] !== m[2].toUpperCase()) {
+      return { ok: false, kind: 'AC', why: "the CHANGE TO grades the other side's answer" };
+    }
+    return {
+      ok: g === 'MISSES' || g === 'FAILS',
+      kind: 'AC',
+      why: `the CHANGE TO grades the answer ${g || 'with no grade'}`,
+    };
+  }
+
+  return {
+    ok: false,
+    kind: null,
+    why: `the CHANGE TO is neither the CONCEDED LINKS line nor an ANSWER CHECK line on ${p.verses || 'the verse'}`,
+  };
+}
+
+function b7ChKey(rawTo: unknown): string | null {
+  const to = String(rawTo || '')
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '')
+    .trim()
+    .replace(/^(?:[-\u2022>]\s*|\d+[.)]\s+)/, '');
+  const h = to.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+  if (h) return `CL|${/^CHALLENGER/i.test(h[1]) ? 'C' : 'D'}`;
+  const m = to.match(/^ANSWER CHECK:\s*(.+?)\s*--\s*\[\s*((?:CR|DR)[1-4])/i);
+  if (m) {
+    const rs = [...b7Refs(m[1])].sort().join(',');
+    return rs ? `AC|${rs}|${m[2].toUpperCase()}` : null;
+  }
+  return null;
+}
+
+function b7Result(ok: boolean, w: string): B7CureResult {
+  return {
+    status: ok ? 'CURED' : 'UNCURED',
+    why: `${w} (pkgEB7${B7_LIVE ? '' : '; TRIAL'})`,
+  };
+}
+
+/**
+ * Rev 18 OBJ-18D (LIB[2508]): scan a judgment text for E-B7 self-contradictions where a
+ * CONCEDED LINKS line counts Premise N UNEXHIBITED on verse V while every ANSWER CHECK line
+ * on V for that side's answer reads MEETS.
+ */
+export function b7Scan(T: string, R?: DebateRoundsMap | null): B7ScanHit[] {
+  const ls = String(T || '')
+    .split('\n')
+    .map(l0 => l0.replace(/^[\s*\u2022\-]+/, '').replace(/[*_`]+/g, ''))
+    .filter(l => l && !/^\[(?:AUDIT|EXTRACTOR)\b/.test(l));
+  const acs = ls
+    .filter(l => /^ANSWER CHECK:/.test(l))
+    .map(a => ({ a, p: b7ParseAc(a) }))
+    .filter((x): x is { a: string; p: NonNullable<ReturnType<typeof b7ParseAc>> } => x.p !== null);
+
+  const out: B7ScanHit[] = [];
+  const seen = new Set<string>();
+
+  for (const l of ls) {
+    const h = l.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+    if (!h) continue;
+    const sd: 'C' | 'D' = /^CHALLENGER/i.test(h[1]) ? 'C' : 'D';
+    const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
+
+    for (const seg of h[2].split(/(?=\bpremises?\s+\d+)/i)) {
+      const pm = seg.match(/^premises?\s+(\d+)/i);
+      if (!pm || !/\bUNEXHIBITED\b/i.test(seg)) continue;
+      const n = Number(pm[1]);
+      const hit: string[] = [];
+      const own: string[] = [];
+      const byRef: Record<string, Array<{ l: string; m: string }>> = {};
+
+      for (const r of b7Refs(seg)) {
+        const o = acs.filter(x => x.p.rl === rl && b7Refs(x.p.v).has(r));
+        if (o.length && o.every(x => x.p.g === 'MEETS')) {
+          hit.push(r);
+          byRef[r] = o.map(x => ({ l: x.a, m: x.p.m }));
+          for (const x of o) {
+            if (!own.includes(x.a)) own.push(x.a);
+          }
+        }
+      }
+      if (!hit.length) continue;
+      const key = `${sd}|${n}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const V = hit.map(r => r.replace(/\b[a-z]/g, c => c.toUpperCase())).join(', ');
+      const e = b7EntryFor(R, sd, n) || '';
+      const means = own
+        .map(a => acs.find(x => x.a === a)?.p.m || '')
+        .filter(Boolean);
+
+      out.push({
+        sd,
+        n,
+        key: `E-B7|${sd}|${n}`,
+        refs: hit,
+        byRef,
+        verses: V,
+        side: sd === 'D' ? 'DEFENDER' : 'CHALLENGER',
+        sideW: sd === 'D' ? 'defender' : 'challenger',
+        round: `${rl}R` as 'CR' | 'DR',
+        line: l,
+        seg: seg.trim(),
+        entry: e,
+        means,
+        ac: own,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Rev 18 OBJ-18D (LIB[2508]): diff T0 -> T1 to raise ONLY newly introduced E-B7
+ * self-contradictions for Gate / Late Gate routing.
+ */
+export function b7Diff(T0: string, T1: string, R?: DebateRoundsMap | null): B7DiffItem[] {
+  const s0 = b7Scan(T0, R);
+  const s1 = b7Scan(T1, R);
+  const m0 = new Map(s0.map(x => [x.key, new Set(x.refs)]));
+  const out: B7DiffItem[] = [];
+  const cut = (s: string, n: number): string => {
+    const str = String(s || '');
+    return str.length > n ? `${str.slice(0, n)} [...]` : str;
+  };
+
+  for (const c of s1) {
+    const p0 = m0.get(c.key);
+    const nr = p0 ? c.refs.filter(r => !p0.has(r)) : c.refs;
+    if (!nr.length) continue;
+    const own: string[] = [];
+    const means: string[] = [];
+    for (const r of nr) {
+      for (const z of c.byRef[r] || []) {
+        if (!own.includes(z.l)) own.push(z.l);
+        if (z.m && !means.includes(z.m)) means.push(z.m);
+      }
+    }
+    const V = nr.map(r => r.replace(/\b[a-z]/g, x => x.toUpperCase())).join(', ');
+    const S = c.side === 'CHALLENGER' ? 'CHALLENGER ' : '';
+    out.push({
+      kind: 'SELF-CONTRADICTION',
+      src: 'E-GATE B7',
+      key: c.key,
+      lines: [c.line].concat(own),
+      live: B7_LIVE,
+      why:
+        `THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your ${S}CONCEDED LINKS line counts premise ${c.n} UNEXHIBITED on ${V}, while every ANSWER CHECK line on ${V} for the ${c.sideW}'s answer now reads MEETS. The rule treats them as the same ground; both cannot stand. PREMISE ${c.n}: ${c.entry ? cut(c.entry, 600) : '(list entry not read)'}. CHANGE TO your ${S}CONCEDED LINKS line without premise ${c.n} counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS (${means[0] ? cut(means[0], 220) : 'given above'}) and saying how the two grounds differ.`,
+      b7: {
+        side: c.side,
+        n: c.n,
+        refs: nr,
+        verses: V,
+        round: c.round,
+        entry: String(c.entry || '').slice(0, 1500),
+        seg: c.seg.slice(0, 600),
+        means: means.map(x => x.slice(0, 600)),
+        ac: own.map(a => a.slice(0, 900)),
+      },
+    });
+  }
+  return out;
+}
+
+/**
+ * Rev 18 G1 (LIB[2495..2507]): evaluate an E-B7 cure answer (KEEP with 6+6 quotes,
+ * CHANGE TO CONCEDED LINKS / ANSWER CHECK, or cured by same-reply change in ascending
+ * numeric item order where last change wins per target key).
+ */
+export function b7Cure(
+  it: { sid?: string; gid?: string; b7?: Partial<B7Metadata> },
+  a: B7CureAnswer | null | undefined,
+  others?: B7OtherChange[],
+): B7CureResult {
+  const p = it.b7 || {};
+  if (!a || a.ans === 'NO ANSWER') {
+    return b7Result(false, 'no answer to the send-back');
+  }
+
+  let failWhy: string | null = null;
+  if (a.ans === 'KEEP') {
+    const q1 = b7Six(a.why, p.entry || '');
+    const q2 = (p.means || []).map(m => b7Six(a.why, m)).find(Boolean) || null;
+    if (q1 && q2) {
+      return b7Result(true, `KEEP quoting the premise ("${q1}") and the press MEANS ("${q2}")`);
+    }
+    failWhy =
+      'KEEP whose sentence does not quote both 6 words in a row of the premise entry and 6 words in a row of a MEANS' +
+      (q1 ? ' (premise quoted, no MEANS)' : q2 ? ' (MEANS quoted, no premise)' : '');
+  }
+
+  if (a.ans === 'CHANGE') {
+    const c = b7ChkTo(p, a.to);
+    if (c.ok) return b7Result(true, c.why);
+    failWhy = c.why;
+  }
+
+  if (Array.isArray(others) && others.length) {
+    const me = it.sid || it.gid || 'self';
+    const ord = (x: { sid?: string; gid?: string }): number => {
+      const m = String(x.sid || x.gid || '').match(/(\d+)/);
+      return m ? Number(m[1]) : 1e9;
+    };
+    const eff = new Map<string, { sid: string; to: string }>();
+    const selfArr = a.ans === 'CHANGE' && a.to ? [{ sid: me, to: a.to }] : [];
+    const otherArr = others
+      .filter((o): o is B7OtherChange & { to: string } => Boolean(o && o.to))
+      .map(o => ({ sid: o.sid || o.gid || '', to: o.to }));
+    const seq = selfArr.concat(otherArr).sort((x, y) => ord(x) - ord(y));
+    for (const o of seq) {
+      const k = b7ChKey(o.to);
+      if (k) eff.set(k, o);
+    }
+    for (const o of eff.values()) {
+      if (o.sid === me) continue;
+      const c = b7ChkTo(p, o.to);
+      if (c.ok) {
+        return b7Result(true, `cured by same-reply change ${o.sid}: ${c.why}`);
+      }
+    }
+  }
+
+  return b7Result(
+    false,
+    failWhy || `the CHANGE TO is neither the CONCEDED LINKS line nor an ANSWER CHECK line on ${p.verses || 'the verse'}`,
+  );
+}

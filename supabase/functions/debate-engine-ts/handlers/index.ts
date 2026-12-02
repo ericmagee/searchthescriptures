@@ -17,6 +17,7 @@ import {
   type ResendBuildInput,
 } from './enforcer_resend.ts';
 import { runPanelCheck, type PanelCheckInput } from './panel_check.ts';
+import { runParseJudgment, type ParseJudgmentInput } from './parse_judgment.ts';
 import { runRereadBuild, runRereadRecord, type RereadBuildInput, type RereadRecordInput } from './reread.ts';
 import { runValidateReviewDecision, type ValidateReviewDecisionInput } from './review_decision.ts';
 import { runScorePanel, type ScorePanelInput } from './score_panel.ts';
@@ -35,6 +36,7 @@ export const HANDLERS: Record<HandlerName, HandlerFn> = {
   'validate-sendback-decision': input => runValidateReviewDecision('sendback', input as unknown as ValidateReviewDecisionInput),
   'validate-gate-decision': input => runValidateReviewDecision('gate', input as unknown as ValidateReviewDecisionInput),
   'score-panel': input => runScorePanel(input as unknown as ScorePanelInput),
+  'parse-judgment': input => runParseJudgment(input as unknown as ParseJudgmentInput),
 };
 
 export function isSupportedHandler(name: string): name is HandlerName {

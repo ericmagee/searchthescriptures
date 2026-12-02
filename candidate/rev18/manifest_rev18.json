@@ -22,12 +22,12 @@
   "excluded_per_621": [
     "OBJ-18E"
   ],
-  "ops_count": 63,
+  "ops_count": 62,
   "base_lib_sha16": "81025431c60b1568",
-  "new_lib_sha16": "d2973b9b6a8a4a6c",
-  "new_map_sha16_engine": "c06b9707dba2119d",
+  "new_lib_sha16": "e8d7ac54731b8f60",
+  "new_map_sha16_engine": "5fdbc54143d9519b",
   "lib_lines_changed": 46,
-  "map_n_changed": 38,
+  "map_n_changed": 37,
   "nodes_changed": [
     "moMxiV4Irg1uRBZN:Shared Library"
   ],
@@ -40,7 +40,7 @@
   "child_stub_nodes": 16,
   "verify_rest_of_json_identical": true,
   "canon_md5_output": [
-    "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev18\\wf_main_rev18_candidate.json: canon_md5=24f77f4d2d57afdf7a75e9620b06e07c canon_bytes=3382900",
+    "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev18\\wf_main_rev18_candidate.json: canon_md5=6fb11b5b4261fdf4ae11379a8f8408c2 canon_bytes=3386916",
     "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev18\\wf_child_rev18_candidate.json: canon_md5=c786be4d4626d41766bcd0dab0ecf9ad canon_bytes=81731"
   ],
   "files": {
