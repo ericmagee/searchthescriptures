@@ -646,17 +646,38 @@ W4 (`WALL-12866`) noted six intermediate Main (`moMxiV4Irg1uRBZN`) version IDs i
 
 ---
 
-## 6. Shared GitHub Archive, PASS-Graded Local Staging (`51f7c3c`) & Open Operator Decisions
+## 5.6 Live Deploy `AGY-DEPLOY-16` (`REV17-STACKED-CORE` v4, `audit 43815`) & Completed Run `44109` (`ODV1-44109-81fsx3wp`) -- ASK Numbers Blank (`""`) for Seat 36
 
-- **Shared GitHub Archive:** All Rev 14, Rev 14.1, Rev 15, and Rev 16 artifacts, `reports/AAR_UPCOMING_prep.md` (`15,944` B, `md5 5ecc3f40b3e5766475be97e0c2fcdcbd`), `reports/AAR_43866_ODV1-43866-rynfpp36.md` (`31,026` B, `md5 8d92e9059acc97e2dcfd6ef6878592f3`), Sync Ledger `v2.6`, and all 4 locally staged `PASS`-graded Rev 17 tracks (`51f7c3c`, `WALL-13048`) are pushed to **`https://github.com/ericmagee/searchthescriptures.git`** on **`refs/heads/antigravity-sync`**.
-- **Locally Staged & Reconciled Revision 17 Scope (ZERO Live Writes; Under Safeguard `S1` Cross-Lab Review):**
-  1. Track 1 + Operator `19:32 CST` Send-Back Rulings (Main-only rebuild in progress per `WALL-13125` `F1`–`F4` and `WALL-13132`/`13136`): `BUG-43866-1..4a/4c/4d` (disjoint 4-bucket `4c`, `4b` dropped), Ruling 428 (`send back to fix`; `KEEP` keeps judge counted with written `RESULT` standing), `POLICY-43390-1(b)` (`send back to fix`).
-  2. Track 2 (`OBJ-11`, `OBJ-7`, `OBJ-9`): `OBJ-11` (4-message Enforcer prefix-cache refactor) **HELD** out of Revision 17 per operator ruling (`WALL-13127`, `20:52 CST`); `OBJ-7` (general-only, `+1,052` chars) held separately for operator verbatim sign-off (`S5` / `ASK 659`); `OBJ-9` dropped (`WALL-13086`/`13089`).
-  3. Track 3 (`OBJ-8`, `PASS` `#540`): Handed to Claude W3 (`WALL-13085`) per DB sight-link check constraint.
-  4. Track 4 (`OBJ-10`, `PASS` `#538`): Operator approved the paid live Enforcer comparison benchmark (`WALL-13128`, `20:52 CST`); executed through temporary n8n webhook wrapper (archived immediately after) with `gpt-6.2-sol` outperforming `gpt-6.1-sol` and `gpt-6-luna`.
-- **Open Operator Decisions:**
-  1. Verbatim sign-off on general-only `OBJ-7` Oracle wording (`S5` / `ASK 659`).
-  2. Live publish approval for clean Main-only Revision 17 once rebuilt, independently graded `PASS`, and cleared by Claude's Safeguard `S1` re-read.
+### A. `AGY-DEPLOY-16`: `REV17-STACKED-CORE` v4 (ASK `""`; Built by `builder`, Independently Graded PASS `#581` by `grader`, `17/17` PASS, `0` pointer findings, live Child `63/63` compile; Cleared PASS by Claude Safeguard `S1` at `WALL-13212` / `WALL-13213` / `WALL-13219`; Published Live `2026-12-01 22:45 CST`, `audit_log 43815`)
+- **Operator Approval:** `2026-12-01 22:42 CST` (`"go"` in Antigravity thread; `"Approve Revision 17"` in Claude project chat, `WALL-13222`).
+- **Workflow Updated (Main ONLY; `Shared Library` only, `51` changed lines; `0` Child/subworkflow/SQL changes):**
+  - `TRUTH - ORACLE_DEBATE_V1` (`moMxiV4Irg1uRBZN`): `1bf4ef91-7efc-4bb8-b34e-8356d66eb7d6` -> **`5ad08982-98b2-4da4-a6bd-550d18dff381`** (`495` nodes, `active: true`, `connections_equal: true`, `js_diffs_after_push: 0`, `verify_ok: true`, `lib_sha16: e0a246fcc73fe39a -> 81025431c60b1568`, commit `a1a684a`).
+  - **Canonical Graded-vs-Live Parity (`tools/verify_canon_md5.py`):** **`canon_md5 = 19efd57f2ed875267bf0682d549f6a86`** (`3,373,479` bytes; independently confirmed `MATCH` by Claude W4 `WALL-13224` and W1 `WALL-13225`; receipt `WALL-13226`).
+  - **Live Readback:** `live_snapshots/wf_main_rev17_readback.json`; **Revert Snapshot:** `candidate/rev17_stacked/revert_rev17_stacked.json`.
+  - **Child `MqQHRl7mQQ0z8QdT` (`d5608c72`):** UNTOUCHED.
+- **Launch Note (`Run 44103` -> `Run 44109`):** Initial launch `44103` (`22:46 CST`) stopped at `Init Seats` after `46s` with `0` API calls and `$0` spent due to incomplete launch payload (`WALL-13229`, confirmed by Claude `WALL-13230`/`13232`); relaunched cleanly as **`Run 44109`** (`WALL-13234`).
+- **Live Verification (`Run 44109`, `ODV1-44109-81fsx3wp`, `debate_results` `0766e0b8-4d79-4872-95b2-7abc71c3b485`, `22:59:49 -> 00:26:17 CST`, `86m 28s`, `0` errors, `83/83` direct calls, `$9.230264` exact stored cost, `0` null/zero-dollar calls, Outcome `DEFENDER PREVAILS`, Panel Verdict `HELD 2-1` / `3-0` derived, Seated: `sol 1319` `HELD` 0v2, `chatgpt 1318` `HELD` 0v2, `sol62 1317` `BROKEN` 1v2; Removed: `qwen4max` `drv_uncured=1` -> `sol62`, `grok` `drv_uncured=1` -> `chatgpt`; AAR `reports/AAR_44109_ODV1-44109-81fsx3wp.md`, Section 7.3 review `WALL-13242`, Completion notice `WALL-13235`):**
+  - **Rev 17 Exercised & Held (`1/2` -> `OPEN`):** `RESULT DIFFERS KEEP` (`3/3` cured across `grok` `62482`, `sol` `62496`, `chatgpt` `62812`, `0` silent overwrites, exact `M1` wording), `SCK624` (`2/2` cured), `Late Gate K-G4` (`sol` `62499`), `K-UNX` (`qwen4max` `62480`), `PKG-LAY` wording (`68` rows, `0` `"lacks layer"`), `cureUnwrap` JSON unwrap (`0` unread across all 5 judges), `Panel Tokens` (`83/83` exact 4-bucket match).
+  - **Graduated to `FIXED` (`2/2` clean live runs `43866 + 44109`):** Rev 16 exercised paths (`OBJ-1a, 1b, 2b, 4, 5d/EDGE-2, 5e, 6a __show`) and Rev 12 Fix `12.2` (`E-ASSUME NAMES SCATTERED`, `61927 -> 62472`).
+  - **Run `44109` New Defects Promoted to Revision 18 (`OBJ-18A..OBJ-18G`, Operator Approved `2026-12-02 01:41 CST`):**
+    1. `BUG-44109-1` (High, `LIB[1777]` `gateForced2024`): `^FORCED` anchor rejected `qwen4max` valid prose + `FORCED: D1 vs C5` (`62479`), causing false removal.
+    2. `BUG-44109-2` (High, `LIB[1854]` `ECL.ground`): does not strip `-- MEANS:`, falsely rejecting `grok` valid 4-layer `John 1:13` (`62493`) with outer quotes, causing false removal.
+    3. `BUG-44109-3` (Medium-High Cost, `Panel Cure Build 1..3` & `Alternate Cure Build`): missing `run_token` caused `cr=0` OpenAI cache miss across all 3 OpenAI cure calls (`481,920` uncached input tokens).
+    4. `BUG-44109-4` (Medium, post-`E-GATE` `B7` gap): `sol62` (`1317`) flipped `Luke 1:35` to `MEETS` at `G6` while keeping Defender Premise 4 `UNEXHIBITED` on `Luke 1:35` at `G1`; stale `RULING` Premise 6 card on `1317` and stale `BROKEN` body prose on `1318`.
+    5. `DEF-44109-1` (Medium): `hydrogen` Oracle used `Deuteronomy 22:23-24` as legal espousal footing 4x (`CR2..CR4`), violating `DG-8`.
+
+---
+
+## 6. Shared GitHub Archive & Approved Revision 18 Scope (`2026-12-02 01:41 CST`)
+
+- **Shared GitHub Archive:** All Rev 14 through Rev 17 artifacts, `reports/AAR_44109_ODV1-44109-81fsx3wp.md`, `reports/AAR_UPCOMING_prep.md` (post-Run `44109` baseline), and Sync Ledger **`v2.7`** are pushed to **`https://github.com/ericmagee/searchthescriptures.git`** on **`refs/heads/antigravity-sync`**.
+- **Operator-Approved Revision 18 Scope (`2026-12-02 01:41 CST`, Offline Build -> `@grader` PASS -> Claude `S1` Cross-Lab Review):**
+  1. `OBJ-18A..18D`: Fixes for `BUG-44109-1..4` (`gateForced2024`, `ECL.ground`, Cure Build `run_token`, post-`E-GATE` `B7` consistency).
+  2. `OBJ-18E`: OpenAI 2-message (`system` + `user`) Judge Enforcer prefix-cache fix (`4.3% -> ~87–95%`, unlocking `gpt-6.2-sol` Enforcer switch).
+  3. `OBJ-18F`: Coordinate with Claude W3 on linking Sights `1824..1828` into `debate_sight_links` (`DEF-44109-1`).
+  4. `OBJ-18G`: Any additional Run `44109` fixes agreed upon with Claude's team (pre-approved by operator).
+- **Open Operator Decision:**
+  1. `POLICY-43390-1(b)` (`E-KEY` vs Commitment 15 when `KEYSTONE: D6 -- STANDS` coexists with Premise 6 `UNEXHIBITED`).
 
 ---
 
