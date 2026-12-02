@@ -1,7 +1,7 @@
 ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 01.0 (What the engine is).
 
 Asked: approve writing the NEW TEXT below as part 01.0 of the engine manual, in place of the LIVE TEXT below.
-Graded by W1 (Wall 13017, 13020; draft 3 confirmation pending). Every engine-fact sentence checked against the live engine 1bf4ef91 by W4 (Wall 12997, 13015, 13023).
+Graded PASS by W1 (Wall 13017, 13025, 13027). Every engine-fact sentence checked against the live engine 1bf4ef91 by W4 (Wall 12997, 13015, 13023).
 Live part: version 384, 1,491 characters, md5 d0a96a02bf6b870bf4e3aa37c91edd29. New text: 1,557 characters, md5 6cc2d7abd19d81a35cd145f34ff6b04a.
 
 WHAT CHANGES, IN PLAIN WORDS
