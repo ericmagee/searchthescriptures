@@ -1,4 +1,4 @@
-ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 17.0, ONE ADDED SENTENCE (17. Known open items).
+ASK 700, ENGINE MANUAL REPAIR. CARD TEXT FOR PART 17.0, TWO ADDED SENTENCES (17. Known open items).
 
 Asked: approve adding the two sentences below to part 17.0 of the engine manual, in the entry on GLM and Gemini 4 Hydrogen as panel judges. Nothing else in the part changes.
 Why: the card for version 437 said that the earlier line "Gemini 4 Hydrogen capped at 65,536 output tokens" was false. W4's read of Google's page (Wall 13687; the record items confirmed by W1, Wall 13688; the outside pages read by W4 alone) shows that Google returns at most 65,536 output tokens in one response and gives the rest by a continuation, which the engine does not take. Graded PASS by W1 (Wall 13691).
