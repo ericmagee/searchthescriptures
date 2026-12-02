@@ -2,7 +2,7 @@ ASK 700, ENGINE MANUAL REPAIR. PART 09.1 (Enforcers, second part: close-round ch
 
 Sources: baseline version 350 (md5 bf1da61d6714022d292db43a3c3d8422, 49,576 characters as stored, 77 lines); the compressed version 356 (c3bf59e8be352623d015cd7be9489cfd, 45,083); live (md5 56c6cdfbd36bd1f139d44e633898e8b7, 49,697 characters as stored, 66 lines of text); the Antigravity handoff draft.
 Draft 1: part_09.1_draft1.md (md5 08686be23772102b8727f02428410010, 50,080 characters, 66 lines; stored form with its leading line break 50,081, md5 409dabb60a63f27e8ac230f5f3f51ac3), built by build_09.1_draft1.py.
-Method: Wall 12994 to 12996, built on the LIVE lines as part 09.0 was. Reason: 45 of the 66 live lines are word for word the baseline lines, and the other 21 were rewritten after the compression to describe engine Revisions 12 to 16 (the layer check on adverse lines, the layer item at the gate, the self-check at the first gate, the batch enforcer call, the direct call workflow). The baseline does not describe those; the live lines do.
+Method: Wall 12994 to 12996, built on the LIVE lines as part 09.0 was. Reason: 44 of the 66 live lines are word for word the baseline lines, and the other 22 differ; most of those were rewritten to describe engine Revisions 12 to 16 (the layer check on adverse lines, the layer item at the gate, the self-check at the first gate, the batch enforcer call, the direct call workflow). The baseline does not describe those; the live lines do.
 Requirements: Wall 12883 item 8 (pkgLAY: the one-run limit of the TRIAL items and the AAR ruling were lost); Wall 12883 (pkgERS: the retryOnFail sentence, absent at version 356: it is in the live line now); Wall 12919 item 11 (the layer item at the gate matches live code and contradicts every earlier manual version; "every answered item" was too broad); the status lines.
 
 A. WHAT THE BASELINE HELD THAT THE LIVE TEXT DOES NOT (by a line compare; baseline line numbers)
@@ -35,5 +35,5 @@ C7. The TRIAL limit of pkgLAY (A2): has the operator ruled on STANDS-FIT, UND-SI
 C8. Whether pkgPCQ, pkgES2, the late gate and the layer item at the gate (Revision 15) need a status line of their own.
 
 D. NOT CHECKED BY W3
-D1. No sentence of the live text was checked against the code by W3; the 45 lines that equal the baseline are carried, and the 21 rewritten lines are for W4.
+D1. No sentence of the live text was checked against the code by W3; the 44 lines that equal the baseline are carried, and the 22 that differ are for W4.
 D2. Wall 12919 item 11 asks that the operator's approval of Revision 15 be named for the layer item at the gate. It belongs in the log row of this write, not in the body; W1 to name the record.
