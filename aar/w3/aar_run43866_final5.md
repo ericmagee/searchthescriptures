@@ -104,6 +104,7 @@ NEW DEFECTS
 - Bugs 1, 2, 4, 6 and 7 above. Bug 5 is older than Revision 16 (short in runs 43759 and 43103 too; W1).
 - No recheck rows in this run, against 7, 3, 3 and 3 in the four runs before; cause NOT CHECKED (W4).
 - Leviticus 19:19 link carried no seat (item 4 above).
+- The enforcer (gpt-6-luna) pushed sol62 toward BROKEN on a ground that belongs to another item: OPEN, NO ASK NUMBER. Enforcer log row 61760, E-HOLD on the collision of defender premise 1 with challenger premise 1 (Romans 1:3): sol62 wrote UNDERDETERMINED; the enforcer answered DISAGREE (right: BROKEN) because sol62 had graded the challenger's Galatians 4:4 answer MISSES. That MISSES is on a press of challenger premise 6, not on challenger premise 1. sol62 answered by moving the collision to STANDS. The line "Two enforcer checks gave different grades on one collision" under STATUS OF ALL OBSERVATIONS ("none toward BROKEN") counts pairs of checks that differ and does not cover this row. Error: W3 and W1, not in the reports of Wall 12982, 12986 and 12988; found by Antigravity (Wall 13010), confirmed by W1 (Wall 13016).
 
 STATUS OF ALL OBSERVATIONS (Wall 12925, 12935, 12945, 12958)
 - Cause 1: OPEN, ASK 660.
@@ -123,7 +124,6 @@ STATUS OF ALL OBSERVATIONS (Wall 12925, 12935, 12945, 12958)
 - Anthropic usage branch not checked on a reply: OPEN, NO ASK NUMBER.
 - sol62's conceded count cut to 1 with no premise named: OPEN, NO ASK NUMBER; not seen in this run (sol62 named the premise it counted).
 - Two enforcer checks gave different grades on one collision; one enforcer row gave no verdict: OPEN, NO ASK NUMBER. SEEN AGAIN, narrower in kind: four collisions (three at grok, one at the removed sol) where the checks differ between STANDS and UNDERDETERMINED, none toward BROKEN; one row with no verdict at sol62 (W1, Wall 12977). Whether each pair read the same version of the judge's line is NOT CHECKED.
-- The enforcer (gpt-6-luna) pushed sol62 toward BROKEN on a ground that belongs to another item: OPEN, NO ASK NUMBER. Enforcer log row 61760, E-HOLD on the collision of defender premise 1 with challenger premise 1 (Romans 1:3): sol62 wrote UNDERDETERMINED; the enforcer answered DISAGREE (right: BROKEN) because sol62 had graded the challenger's Galatians 4:4 answer MISSES. That MISSES is on a press of challenger premise 6, not on challenger premise 1. sol62 answered by moving the collision to STANDS. The line above ("none toward BROKEN") counts pairs of checks that differ and does not cover this row. Error: W3 and W1, not in the reports of Wall 12982, 12986 and 12988; found by Antigravity (Wall 13010), confirmed by W1 (Wall 13016).
 - A count-off at the gate was ignored by the later recount: LIVE AND UNEXERCISED (Revision 16 item 5).
 - A commentary quote was taken as verse words, record only: LIVE AND UNEXERCISED (Revision 16 item 4); not seen in this run.
 - The journal pointer: CLOSED.
