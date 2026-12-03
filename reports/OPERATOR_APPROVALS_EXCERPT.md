@@ -217,3 +217,13 @@ kick off live run
 ```text
 i approve all suggested improvements
 ```
+
+## 2026-12-03 09:35 CST | Ruling 372 / md_notes_rulings 412 Item 2 Preservation (WALL-13921)
+```text
+Keep 372: counts UNEXHIBITED
+```
+
+## 2026-12-03 10:34 CST | Live Verification Run 44708 Release (Antigravity Thread)
+```text
+start next live run
+```
