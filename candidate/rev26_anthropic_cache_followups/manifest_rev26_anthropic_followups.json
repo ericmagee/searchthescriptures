@@ -1,14 +1,14 @@
 {
   "package": "REVISION 26 (REV26-ANTHROPIC-CACHE-FOLLOWUPS)",
   "strictly_offline": true,
-  "scope": "Follow-up 1 (isTerminalTail vs isOneShot + Prepare Cure Request fum stage), Follow-up 2 (OpenRouter ^anthropic/ req.system array/string normalization + sanitization), Follow-up 3 (QR Ask / QR Follow reminder moved into trailing/turn user block so req.system stays byte-identical across QR Ask -> QR Follow -> Panel Judges).",
+  "scope": "Follow-up 1 (isTerminalTail vs isOneShot + Prepare Cure Request fum stage), Follow-up 2 (OpenRouter ^anthropic/ req.system array/string normalization + sanitization), Follow-up 3 (QR Ask / QR Follow reminder moved into trailing/turn user block so req.system stays byte-identical across QR Ask -> QR Follow -> Panel Judges), WALL-13829 FIX 1 (enforcer_primer and close_primer promoted back to multi-turn 1h write), and WALL-13829 FIX 2 (unmarked isTerminalTail requests with zero upstream cache_control place one 1h marker on last system block/message while keeping req.cache_control deleted).",
   "main_changed": false,
   "child_changed": false,
   "shared_library_changed": false,
   "sibling_helper_parity": {
     "identical": true,
-    "helper_len": 21505,
-    "helper_sha256": "7472c866af14808c99e88e5ef38c0dee6bb13af3738ed716f1e74b7dfdb632b4"
+    "helper_len": 24344,
+    "helper_sha256": "1be2dbc2a0e3bb8389ad81c8f8833bccb7be3a8875a047e2fa15eefdb2a665f2"
   },
   "guardrails": {
     "emDash": 0,
@@ -23,8 +23,8 @@
       "base_versionId": "2026451b-2e2d-4760-9472-b493a0be974b",
       "base_canon_md5": "ed054d00ce857613e54c034afaf2dcf4",
       "base_canon_bytes": 35508,
-      "cand_canon_md5": "8b91605a4841aaa6450fce56ba698621",
-      "cand_canon_bytes": 38506,
+      "cand_canon_md5": "bd962a370ef8cb1b831b7023f853f4c8",
+      "cand_canon_bytes": 41404,
       "ops_count": 3,
       "nodes_modified": [
         "Prepare PPJ Request"
@@ -33,9 +33,9 @@
         "Prepare PPJ Request": {
           "id": "630e71f4-289f-45c0-83da-6371e3c6e428",
           "before_len": 19927,
-          "after_len": 22892,
+          "after_len": 25731,
           "before_sha256": "ba8d1faf76620449278f5a3211ec6b2ac7931aa61edab9a2db25a656c508feed",
-          "after_sha256": "c21108968882b513f2018796ad2c835b5e74579ae2aca4a76df0b1ca96e2be34"
+          "after_sha256": "51be8ceea26c1ebf451fd606734fabf63345afc51d8dbe69289be74775c98e37"
         }
       },
       "revert_exact_match": true
@@ -46,8 +46,8 @@
       "base_versionId": "99fac452-60b4-4aaa-9331-990de0d860b3",
       "base_canon_md5": "2178cd9f1c441d2f09e747f877553b9d",
       "base_canon_bytes": 33966,
-      "cand_canon_md5": "3441d111644bd1c9327cbe1589425730",
-      "cand_canon_bytes": 36964,
+      "cand_canon_md5": "6b137cedc546478228f0170edcfc35f1",
+      "cand_canon_bytes": 39862,
       "ops_count": 3,
       "nodes_modified": [
         "Prepare Direct Request"
@@ -56,9 +56,9 @@
         "Prepare Direct Request": {
           "id": "64c97c69-57d4-4a48-9cd1-11c3fbf6be6f",
           "before_len": 19106,
-          "after_len": 22071,
+          "after_len": 24910,
           "before_sha256": "c9a778f832239998ddd5b76f4add8522f57999a8b172cd8281a77d54921ede01",
-          "after_sha256": "198a5fe7ca4e6d807500aece272da3aaaa44337db2b92dc2dafe685d499cb508"
+          "after_sha256": "5311565fb4aa1a2004a0dd1cea35ebcedebf716b7755fbaa32a15aceed500e20"
         }
       },
       "revert_exact_match": true
@@ -69,8 +69,8 @@
       "base_versionId": "dd45118b-4bea-4a23-983a-15de5aa8fbe7",
       "base_canon_md5": "8f5583d11a7339d91cfcb8a7c480f2be",
       "base_canon_bytes": 35779,
-      "cand_canon_md5": "998e894107bddea3b16794b7ecce9cb4",
-      "cand_canon_bytes": 38777,
+      "cand_canon_md5": "1a5fc75ee855f8dfa0158a5919908fd0",
+      "cand_canon_bytes": 41675,
       "ops_count": 3,
       "nodes_modified": [
         "Prepare Early Alt Request"
@@ -79,9 +79,9 @@
         "Prepare Early Alt Request": {
           "id": "81a42f6b-2893-4699-87af-4906e4672715",
           "before_len": 19502,
-          "after_len": 22467,
+          "after_len": 25306,
           "before_sha256": "ed36b60523b27c5ee3ba7d713e7507b0fb2cd009bc5a033b25d40792887f87ca",
-          "after_sha256": "676f46b89ff18592d7324cf13d6dba8f14a4c60324c0163fac3ed5f3d0b7669b"
+          "after_sha256": "f52b3fabe06aeb61609bf4caff0db4032f801e1328fdee7deea9fe3ced3ee9f2"
         }
       },
       "revert_exact_match": true
@@ -92,8 +92,8 @@
       "base_versionId": "8bcdc32b-553d-493f-b3b2-095ec7d77ecc",
       "base_canon_md5": "f7cb8849bc9b6fa7f4d22344bd45256d",
       "base_canon_bytes": 35248,
-      "cand_canon_md5": "1e93fabb2bf282d943799bc44b661344",
-      "cand_canon_bytes": 38268,
+      "cand_canon_md5": "fab881e11848cc90fe6af2b5e9af1cfd",
+      "cand_canon_bytes": 41166,
       "ops_count": 4,
       "nodes_modified": [
         "Prepare Cure Request"
@@ -102,9 +102,9 @@
         "Prepare Cure Request": {
           "id": "da555ab2-1ff2-44c7-8967-3de7c6c6f7d4",
           "before_len": 19882,
-          "after_len": 22869,
+          "after_len": 25708,
           "before_sha256": "30f7d02922e6c5a8192cfef3a5fe391968e2fff4fedcf598d0a5ddb40f9b4a0b",
-          "after_sha256": "b007e86d50b76d3f63f2d1ab08585c0d7d13acdd8d6ce6e12a96a910e8cbff0d"
+          "after_sha256": "8715d87f68a93c4ef51acd57fae1401c7425ff1724a4422649bc7e28bc0a07ed"
         }
       },
       "revert_exact_match": true
@@ -112,56 +112,56 @@
   },
   "files": {
     "wf_ppj_rev26_candidate.json": {
-      "bytes": 104695,
-      "sha256_16": "d28a769fbbae0a62"
+      "bytes": 107593,
+      "sha256_16": "bd3f2e0b6461099d"
     },
     "patch_rev26_ppj.json": {
-      "bytes": 17429,
-      "sha256_16": "6dc3f75c3f766588"
+      "bytes": 20327,
+      "sha256_16": "784f373d0c771499"
     },
     "revert_ppj_rev26.json": {
       "bytes": 21101,
-      "sha256_16": "104d191bb8a01635"
+      "sha256_16": "056452b7bbed7ca8"
     },
     "wf_direct_rev26_candidate.json": {
-      "bytes": 99219,
-      "sha256_16": "d4f1a1afef82e44f"
+      "bytes": 102117,
+      "sha256_16": "55943e7a2466cf5e"
     },
     "patch_rev26_direct.json": {
-      "bytes": 17444,
-      "sha256_16": "32fbd5708c5e2b88"
+      "bytes": 20342,
+      "sha256_16": "435a4d34439c9ce3"
     },
     "revert_direct_rev26.json": {
       "bytes": 20270,
-      "sha256_16": "3b2a8244f27e6684"
+      "sha256_16": "88ba3ef9e4fdf855"
     },
     "wf_early_alt_rev26_candidate.json": {
-      "bytes": 103895,
-      "sha256_16": "2d6840c8293f591a"
+      "bytes": 106793,
+      "sha256_16": "22312a429dad56ca"
     },
     "patch_rev26_early_alt.json": {
-      "bytes": 17459,
-      "sha256_16": "f40c78c615694849"
+      "bytes": 20357,
+      "sha256_16": "f8b4ce62c9e8aac9"
     },
     "revert_early_alt_rev26.json": {
       "bytes": 20684,
-      "sha256_16": "9ee8140bcfd376f1"
+      "sha256_16": "7511c5fb1eac34f2"
     },
     "wf_cure_rev26_candidate.json": {
-      "bytes": 102634,
-      "sha256_16": "9580feda66137af3"
+      "bytes": 105532,
+      "sha256_16": "107e5544c964ec90"
     },
     "patch_rev26_cure.json": {
-      "bytes": 17806,
-      "sha256_16": "e2c70a031b93ccd2"
+      "bytes": 20704,
+      "sha256_16": "5873f5b271252ef5"
     },
     "revert_cure_rev26.json": {
       "bytes": 21053,
-      "sha256_16": "09a396dfb768904a"
+      "sha256_16": "6c9ae0979d73e519"
     },
     "s1_verbatim_diffs.md": {
-      "bytes": 17010,
-      "sha256_16": "3d63d6b30c01774b"
+      "bytes": 19888,
+      "sha256_16": "763ac878f5b0a09d"
     }
   }
 }

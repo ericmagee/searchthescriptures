@@ -1,4 +1,4 @@
-# Revision 26 (`REV26-ANTHROPIC-CACHE-FOLLOWUPS`, `WALL-13819` Follow-ups 1, 2, 3 & `#809`) Verbatim Diffs
+# Revision 26 v2 (`REV26-ANTHROPIC-CACHE-FOLLOWUPS`, `WALL-13819` Follow-ups 1, 2, 3, `#809`, & `WALL-13829` FIX 1 + FIX 2 `#813`) Verbatim Diffs
 
 - Main Workflow (`moMxiV4Irg1uRBZN`, `3956ec63`): UNCHANGED (`main_changed=false`).
 - Child Workflow (`MqQHRl7mQQ0z8QdT`, `d070fc9a`): UNCHANGED (`child_changed=false`).
@@ -14,7 +14,7 @@ After:
 ```js
   const stage = String(input.stage || '');
   const stNorm = stage.trim().toLowerCase();
-  const isOneShot = /^(?:synthesis|diagnostic|accept(?:_return)?|lazy_accept_[a-z0-9_]+|r2_lazy_accept_[a-z0-9_]+|judge_contradiction|enforcer_primer|close_primer|close_retry)$/.test(stNorm);
+  const isOneShot = /^(?:synthesis|diagnostic|accept(?:_return)?|lazy_accept_[a-z0-9_]+|r2_lazy_accept_[a-z0-9_]+|judge_contradiction|close_retry)$/.test(stNorm);
   const isTerminalTail = !isOneShot && /^(?:(?:alt_|r2_alt_)?late_gate|fum|sj_reask|qr_follow_ask|qr_retry_ask|qr_answer_[dc]|qr_follow_[dc]|(?:alt_|r2_alt_)?reread|(?:alt_|r2_alt_)?je(?:_retry|_resend)?|enf_(?:retry|resend))$/.test(stNorm);
 ```
 
@@ -204,6 +204,21 @@ After:
         return t;
       });
     }
+    if (isTerminalTail) {
+      const hasAntMark =
+        (Array.isArray(sysOut) && sysOut.some(b => b && typeof b === 'object' && b.cache_control)) ||
+        cleanedMsgs.some(m => m && Array.isArray(m.content) && m.content.some(b => b && typeof b === 'object' && b.cache_control)) ||
+        (Array.isArray(toolsOut) && toolsOut.some(t => t && typeof t === 'object' && t.cache_control));
+      if (!hasAntMark && Array.isArray(sysOut) && sysOut.length) {
+        for (let si = sysOut.length - 1; si >= 0; si--) {
+          const lastS = sysOut[si];
+          if (lastS && typeof lastS === 'object' && (lastS.text === undefined || String(lastS.text).length > 0)) {
+            lastS.cache_control = Object.assign({}, cc);
+            break;
+          }
+        }
+      }
+    }
     const topCc = (isOneShot || isTerminalTail) ? null : Object.assign({}, cc);
     sanitizeAnthropicBreakpoints(sysOut !== undefined ? sysOut : null, cleanedMsgs, topCc, toolsOut);
     const req = {
@@ -316,6 +331,50 @@ After:
       if (Array.isArray(req.tools)) req.tools.forEach(t => { if (t && typeof t === 'object') delete t.cache_control; });
     } else if (isTerminalTail) {
       delete req.cache_control;
+      const hasOrMark =
+        (Array.isArray(req.system) && req.system.some(b => b && typeof b === 'object' && b.cache_control)) ||
+        req.messages.some(m => m && Array.isArray(m.content) && m.content.some(b => b && typeof b === 'object' && b.cache_control)) ||
+        (Array.isArray(req.tools) && req.tools.some(t => t && typeof t === 'object' && t.cache_control));
+      if (!hasOrMark) {
+        const orCc = { type: 'ephemeral', ttl: '1h' };
+        let marked = false;
+        if (typeof req.system === 'string' && req.system.length > 0) {
+          req.system = [{ type: 'text', text: req.system, cache_control: Object.assign({}, orCc) }];
+          marked = true;
+        } else if (Array.isArray(req.system) && req.system.length) {
+          for (let si = req.system.length - 1; si >= 0; si--) {
+            const b = req.system[si];
+            if (b && typeof b === 'object' && (b.text === undefined || String(b.text).length > 0)) {
+              b.cache_control = Object.assign({}, orCc);
+              marked = true;
+              break;
+            }
+          }
+        }
+        if (!marked) {
+          for (let mi = req.messages.length - 1; mi >= 0; mi--) {
+            const m = req.messages[mi];
+            if (!m || m.role !== 'system') continue;
+            if (typeof m.content === 'string' && m.content.length > 0) {
+              req.messages[mi] = Object.assign({}, m, {
+                content: [{ type: 'text', text: m.content, cache_control: Object.assign({}, orCc) }],
+              });
+              marked = true;
+              break;
+            } else if (Array.isArray(m.content) && m.content.length) {
+              for (let bi = m.content.length - 1; bi >= 0; bi--) {
+                const b = m.content[bi];
+                if (b && typeof b === 'object' && (b.text === undefined || String(b.text).length > 0)) {
+                  b.cache_control = Object.assign({}, orCc);
+                  marked = true;
+                  break;
+                }
+              }
+              if (marked) break;
+            }
+          }
+        }
+      }
       sanitizeAnthropicBreakpoints(Array.isArray(req.system) ? req.system : null, req.messages, null, req.tools);
     } else {
       const orCc = { type: 'ephemeral', ttl: '1h' };

@@ -453,7 +453,7 @@ test('T4: Follow-up 1 -- One-Shot vs Terminal Tail vs Multi-Turn Matrix + Prepar
   const oneShotStages = [
     'synthesis', 'diagnostic', 'accept', 'accept_return',
     'lazy_accept_reserve', 'lazy_accept_early_alt', 'lazy_accept_alt', 'lazy_accept_sj', 'r2_lazy_accept_alt',
-    'judge_contradiction', 'enforcer_primer', 'close_primer', 'close_retry',
+    'judge_contradiction', 'close_retry',
   ];
   const terminalTailStages = [
     'late_gate', 'alt_late_gate', 'r2_alt_late_gate', 'fum', 'sj_reask',
@@ -465,6 +465,7 @@ test('T4: Follow-up 1 -- One-Shot vs Terminal Tail vs Multi-Turn Matrix + Prepar
   const multiTurnStages = [
     'd1', 'c1b', 'c3g', 'd4', 'panel', 'panel_reserve', 'early_alt', 'alternate', 'r2_alt:sonnet',
     'single_verdict', 'cure', 'send_back', 'alt_send_back', 'r2_alt_sb', 'gate', 'alt_gate', 'r2_alt_gate', 'qr_ask',
+    'enforcer_primer', 'close_primer',
   ];
 
   // 4a. One-Shot: strips ALL cache_control across direct Anthropic & OpenRouter anthropic/
@@ -538,7 +539,7 @@ test('T4: Follow-up 1 -- One-Shot vs Terminal Tail vs Multi-Turn Matrix + Prepar
     assertValidAnthropicRequest(orOut.req_body, 'T4b:or:' + st);
   }
 
-  // 4b2. Terminal Tail on uncached plain string system/user (e.g. reread / enf_retry without upstream marks) adds ZERO 2x 1h write
+  // 4b2. Terminal Tail on uncached plain string system/user (WALL-13829 FIX 2: reread / enf_retry without upstream marks) places 1h on last system block while keeping topCc undefined
   const uncachedTt = runSiblingPrep(candWfs.direct, PREP_NAMES.direct, {
     fam: 'anthropic', model: 'claude-opus-4-6', stage: 'reread', conv_id: 'c-rr',
     body: {
@@ -546,8 +547,10 @@ test('T4: Follow-up 1 -- One-Shot vs Terminal Tail vs Multi-Turn Matrix + Prepar
       messages: [{ role: 'system', content: 'Fresh system' }, { role: 'user', content: 'Read this line' }],
     },
   });
-  assert.strictEqual(uncachedTt.req_body.cache_control, undefined);
-  assert.strictEqual(collectCacheRefs(uncachedTt.req_body).length, 0);
+  assert.strictEqual(uncachedTt.req_body.cache_control, undefined, 'uncached terminal tail must still omit topCc');
+  assert.strictEqual(collectCacheRefs(uncachedTt.req_body).length, 1, 'uncached terminal tail must place 1h on last system block');
+  assert.deepStrictEqual(uncachedTt.req_body.system[0].cache_control, { type: 'ephemeral', ttl: '1h' });
+  assertValidAnthropicRequest(uncachedTt.req_body, 'T4b2:uncached_tt');
 
   // 4c. Multi-turn stages retain 1h auto-cache + <= 3 explicit
   for (const st of multiTurnStages) {
@@ -832,6 +835,176 @@ test('T7: End-to-End Sibling Graph Replay & Non-Anthropic Zero-Regression Parity
   const eaCall = gEa.recordedCalls.find(c => c.nodeName === 'Early Alt Call anthropic');
   assert(eaCall && eaCall.body.cache_control && eaCall.body.cache_control.ttl === '1h');
   assertValidAnthropicRequest(eaCall.body, 'T7:graph:early_alt');
+
+  const gEnfPrimer = runSiblingGraph(candWfs.direct, buildSiblingEnvelope('direct', {
+    fam: 'anthropic', model: 'claude-opus-4-6', stage: 'enforcer_primer',
+    body: { messages: [{ role: 'system', content: 'EnforcerPrimer SYS' }, { role: 'user', content: 'Item 1 transcript' }] },
+  }), mkResp);
+  const enfPrimerCall = gEnfPrimer.recordedCalls.find(c => c.nodeName === 'Direct Call anthropic');
+  assert(enfPrimerCall && enfPrimerCall.body.cache_control && enfPrimerCall.body.cache_control.ttl === '1h', 'enforcer_primer graph call must carry topCc 1h');
+  assertValidAnthropicRequest(enfPrimerCall.body, 'T7:graph:enforcer_primer');
+
+  const gReread = runSiblingGraph(candWfs.direct, buildSiblingEnvelope('direct', {
+    fam: 'anthropic', model: 'claude-opus-4-6', stage: 'reread',
+    body: { messages: [{ role: 'system', content: 'Reread SYS' }, { role: 'user', content: 'Reread user' }] },
+  }), mkResp);
+  const rereadCall = gReread.recordedCalls.find(c => c.nodeName === 'Direct Call anthropic');
+  assert(rereadCall && rereadCall.body.cache_control === undefined && rereadCall.body.system[0].cache_control.ttl === '1h', 'reread graph call must mark system 1h and omit topCc');
+  assertValidAnthropicRequest(rereadCall.body, 'T7:graph:reread');
+});
+
+test('T8: WALL-13829 FIX 1 (enforcer_primer/close_primer Multi-Turn 1h) & FIX 2 (Unmarked Terminal Tail 1h System Marker Across All Shapes & Siblings)', () => {
+  // 8a. FIX 1: enforcer_primer & close_primer write 1h cache across Direct Anthropic & OpenRouter anthropic/ while judge_contradiction & close_retry remain one-shot
+  for (const sibKey of ['direct', 'ppj', 'early_alt', 'cure']) {
+    const primerStages = sibKey === 'direct' ? ['enforcer_primer', 'close_primer'] : ['panel'];
+    for (const st of primerStages) {
+      const antRes = runSiblingPrep(candWfs[sibKey], PREP_NAMES[sibKey], buildSiblingEnvelope(sibKey, {
+        fam: 'anthropic', model: 'claude-opus-4-6', stage: st,
+        body: {
+          messages: [
+            { role: 'system', content: 'Enforcer System Prompt' },
+            { role: 'user', content: [{ type: 'text', text: 'Rounds prefix', cache_control: { type: 'ephemeral', ttl: '1h' } }] },
+          ],
+        },
+      }));
+      assert.deepStrictEqual(antRes.req_body.cache_control, { type: 'ephemeral', ttl: '1h' }, sibKey + ':' + st + ': direct primer must carry topCc 1h');
+      assert.deepStrictEqual(antRes.req_body.system[0].cache_control, { type: 'ephemeral', ttl: '1h' }, sibKey + ':' + st + ': direct primer must mark system 1h');
+      assert.strictEqual(collectCacheRefs(antRes.req_body).length, 2, sibKey + ':' + st + ': direct primer must keep sys + u0 explicit marks');
+      assertValidAnthropicRequest(antRes.req_body, 'T8a:direct:' + sibKey + ':' + st);
+
+      const orRes = runSiblingPrep(candWfs[sibKey], PREP_NAMES[sibKey], buildSiblingEnvelope(sibKey, {
+        fam: 'openrouter', model: 'anthropic/claude-opus-4.6', stage: st,
+        body: {
+          messages: [
+            { role: 'system', content: 'OR Enforcer System Prompt' },
+            { role: 'user', content: 'Long rounds prefix '.repeat(25) },
+          ],
+        },
+      }));
+      assert.deepStrictEqual(orRes.req_body.cache_control, { type: 'ephemeral', ttl: '1h' }, sibKey + ':' + st + ': OR primer must carry topCc 1h');
+      assert.deepStrictEqual(orRes.req_body.messages[0].content[0].cache_control, { type: 'ephemeral', ttl: '1h' });
+      assertValidAnthropicRequest(orRes.req_body, 'T8a:or:' + sibKey + ':' + st);
+    }
+  }
+  for (const osSt of ['judge_contradiction', 'close_retry']) {
+    const res = runSiblingPrep(candWfs.direct, PREP_NAMES.direct, buildSiblingEnvelope('direct', {
+      fam: 'anthropic', model: 'claude-opus-4-6', stage: osSt,
+      body: { system: [{ type: 'text', text: 'OS Sys', cache_control: { type: 'ephemeral', ttl: '1h' } }], messages: [{ role: 'user', content: 'U' }] },
+    }));
+    assert.strictEqual(res.req_body.cache_control, undefined);
+    assert.strictEqual(collectCacheRefs(res.req_body).length, 0, osSt + ' must remain one-shot');
+  }
+
+  // 8b. FIX 2: Unmarked enforcer-shape terminal tails get exactly ONE 1h marker on last system block/message + topCc === undefined across Direct Anthropic & OpenRouter anthropic/
+  const unmarkedTtStages = ['reread', 'alt_reread', 'r2_alt_reread', 'je', 'je_retry', 'je_resend', 'alt_je', 'alt_je_retry', 'alt_je_resend', 'r2_alt_je', 'r2_alt_je_retry', 'r2_alt_je_resend', 'enf_retry', 'enf_resend'];
+  for (const st of unmarkedTtStages) {
+    // Shape 1: OpenAI-style { messages: [{role:'system', content:'...'}, {role:'user', content:'...'}] } (Enforcer/JE/Reread builder output)
+    const d1 = runSiblingPrep(candWfs.direct, PREP_NAMES.direct, buildSiblingEnvelope('direct', {
+      fam: 'anthropic', model: 'claude-opus-4-6', stage: st,
+      body: { messages: [{ role: 'system', content: 'Enforcer/JE SYS' }, { role: 'user', content: 'Rounds + Judge Output' }] },
+    }));
+    assert.strictEqual(d1.req_body.cache_control, undefined, st + ' direct Shape1: no topCc');
+    assert.strictEqual(collectCacheRefs(d1.req_body).length, 1, st + ' direct Shape1: exactly 1 explicit mark');
+    assert.deepStrictEqual(d1.req_body.system, [{ type: 'text', text: 'Enforcer/JE SYS', cache_control: { type: 'ephemeral', ttl: '1h' } }]);
+    assert.strictEqual(typeof d1.req_body.messages[0].content, 'string', st + ' direct Shape1: user must remain unmarked string');
+    assertValidAnthropicRequest(d1.req_body, 'T8b:d1:' + st);
+
+    const or1 = runSiblingPrep(candWfs.direct, PREP_NAMES.direct, buildSiblingEnvelope('direct', {
+      fam: 'openrouter', model: 'anthropic/claude-opus-4.6', stage: st,
+      body: {
+        cache_control: { type: 'ephemeral', ttl: '1h' }, // stale top-level must be stripped AND must not block FIX 2 system mark
+        messages: [{ role: 'system', content: 'Enforcer/JE SYS' }, { role: 'user', content: 'Rounds + Judge Output '.repeat(25) }],
+      },
+    }));
+    assert.strictEqual(or1.req_body.cache_control, undefined, st + ' OR Shape1: no topCc');
+    assert.strictEqual(collectCacheRefs(or1.req_body).length, 1, st + ' OR Shape1: exactly 1 explicit mark');
+    assert.deepStrictEqual(or1.req_body.messages[0], { role: 'system', content: [{ type: 'text', text: 'Enforcer/JE SYS', cache_control: { type: 'ephemeral', ttl: '1h' } }] });
+    assert.strictEqual(typeof or1.req_body.messages[1].content, 'string', st + ' OR Shape1: user must remain unmarked string');
+    assertValidAnthropicRequest(or1.req_body, 'T8b:or1:' + st);
+  }
+
+  // Shape 2 & Shape 3: Plain-string o.system, multi-block o.system array, multi role:'system' messages on OpenRouter, and empty-system graceful fallback
+  for (const famCfg of [{ fam: 'anthropic', model: 'claude-opus-4-6' }, { fam: 'openrouter', model: 'anthropic/claude-opus-4.6' }]) {
+    const strSys = runSiblingPrep(candWfs.direct, PREP_NAMES.direct, buildSiblingEnvelope('direct', {
+      ...famCfg, stage: 'je_retry',
+      body: { system: 'Plain string JE SYS', messages: [{ role: 'user', content: 'JE prompt' }] },
+    }));
+    assert.strictEqual(strSys.req_body.cache_control, undefined);
+    assert.strictEqual(collectCacheRefs(strSys.req_body).length, 1);
+    assert.deepStrictEqual(strSys.req_body.system, [{ type: 'text', text: 'Plain string JE SYS', cache_control: { type: 'ephemeral', ttl: '1h' } }]);
+    assertValidAnthropicRequest(strSys.req_body, 'T8b:strSys:' + famCfg.fam);
+
+    const arrInput = {
+      system: [{ type: 'text', text: 'Block 1' }, { type: 'text', text: 'Block 2' }],
+      messages: [{ role: 'user', content: 'Unmarked user' }],
+    };
+    const arrSys = runSiblingPrep(candWfs.direct, PREP_NAMES.direct, buildSiblingEnvelope('direct', {
+      ...famCfg, stage: 'enf_resend', body: arrInput,
+    }));
+    assert.strictEqual(arrSys.req_body.cache_control, undefined);
+    assert.strictEqual(collectCacheRefs(arrSys.req_body).length, 1);
+    assert.strictEqual(arrSys.req_body.system[0].cache_control, undefined);
+    assert.deepStrictEqual(arrSys.req_body.system[1].cache_control, { type: 'ephemeral', ttl: '1h' });
+    assert.strictEqual(arrInput.system[1].cache_control, undefined, 'must not mutate caller system array');
+    assertValidAnthropicRequest(arrSys.req_body, 'T8b:arrSys:' + famCfg.fam);
+
+    // No system anywhere on terminal tail -> leaves 0 marks cleanly and no topCc
+    const noSys = runSiblingPrep(candWfs.direct, PREP_NAMES.direct, buildSiblingEnvelope('direct', {
+      ...famCfg, stage: 'reread',
+      body: { messages: [{ role: 'user', content: 'User-only reread' }] },
+    }));
+    assert.strictEqual(noSys.req_body.cache_control, undefined);
+    assert.strictEqual(collectCacheRefs(noSys.req_body).length, 0);
+    assertValidAnthropicRequest(noSys.req_body, 'T8b:noSys:' + famCfg.fam);
+  }
+
+  // Shape 4 (OpenRouter only): Multiple {role:'system'} messages -> marks ONLY the LAST {role:'system'} message
+  const orMultiSys = runSiblingPrep(candWfs.direct, PREP_NAMES.direct, buildSiblingEnvelope('direct', {
+    fam: 'openrouter', model: 'anthropic/claude-opus-4.6', stage: 'alt_reread',
+    body: {
+      messages: [
+        { role: 'system', content: 'Base Sys 1' },
+        { role: 'system', content: [{ type: 'text', text: 'Sys 2A' }, { type: 'text', text: 'Sys 2B' }] },
+        { role: 'user', content: 'Reread item' },
+      ],
+    },
+  }));
+  assert.strictEqual(orMultiSys.req_body.cache_control, undefined);
+  assert.strictEqual(collectCacheRefs(orMultiSys.req_body).length, 1);
+  assert.strictEqual(typeof orMultiSys.req_body.messages[0].content, 'string');
+  assert.strictEqual(orMultiSys.req_body.messages[1].content[0].cache_control, undefined);
+  assert.deepStrictEqual(orMultiSys.req_body.messages[1].content[1].cache_control, { type: 'ephemeral', ttl: '1h' });
+  assertValidAnthropicRequest(orMultiSys.req_body, 'T8b:orMultiSys');
+
+  // 8c. Negative controls: terminal tails that ALREADY have ANY upstream mark (even 5m on tools/messages/earlier system) add ZERO extra marks
+  const markedCases = [
+    // qr_answer_d with plain-string system + 5m on messages[0] -> must keep system UNMARKED
+    buildSiblingEnvelope('direct', {
+      fam: 'anthropic', model: 'claude-opus-4-6', stage: 'qr_answer_d',
+      body: { system: 'Debater SYS', messages: [{ role: 'user', content: [{ type: 'text', text: 'roundsHead', cache_control: { type: 'ephemeral' } }] }, { role: 'user', content: 'Q1' }] },
+    }),
+    // late_gate with 2-block system where sys[0] has 1h and u0 has 1h -> must NOT mark sys[1]
+    buildSiblingEnvelope('direct', {
+      fam: 'anthropic', model: 'claude-opus-4-6', stage: 'late_gate',
+      body: { system: [{ type: 'text', text: 'S0', cache_control: { type: 'ephemeral', ttl: '1h' } }, { type: 'text', text: 'S1' }], messages: [{ role: 'user', content: [{ type: 'text', text: 'U0', cache_control: { type: 'ephemeral', ttl: '1h' } }] }] },
+    }),
+    // OR late_gate with 1 upstream mark in tools + plain string system -> must NOT mark system
+    buildSiblingEnvelope('direct', {
+      fam: 'openrouter', model: 'anthropic/claude-opus-4.6', stage: 'alt_late_gate',
+      body: {
+        system: 'Judge SYS',
+        tools: [{ name: 't', description: 'd', input_schema: { type: 'object' }, cache_control: { type: 'ephemeral' } }],
+        messages: [{ role: 'user', content: 'Late gate user' }],
+      },
+    }),
+  ];
+  for (let idx = 0; idx < markedCases.length; idx++) {
+    const res = runSiblingPrep(candWfs.direct, PREP_NAMES.direct, markedCases[idx]);
+    assert.strictEqual(res.req_body.cache_control, undefined, 'T8c negative #' + idx + ': topCc must stay undefined');
+    const refs = collectCacheRefs(res.req_body);
+    assert.strictEqual(refs.length, idx === 1 ? 2 : 1, 'T8c negative #' + idx + ': must not add extra system mark');
+    assertValidAnthropicRequest(res.req_body, 'T8c:neg:' + idx);
+  }
 });
 
 console.log(JSON.stringify({ ok: fail === 0, pass, fail, mode: FORCE_REVERT ? 'force_revert_fallback' : 'default', baseModes, results }, null, 2));
