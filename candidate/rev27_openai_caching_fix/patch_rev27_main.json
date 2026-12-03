@@ -1,0 +1,180 @@
+{
+  "package": "REVISION 27 (REV27-OPENAI-CACHING-FIX)",
+  "workflow": "main",
+  "base": {
+    "path": "live_snapshots/wf_main_rev25_readback.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "versionId": "3956ec63-2e19-4932-af4f-3744339d122c",
+    "canon_md5": "3e108535dc4da6a5d494696e7e59ec28",
+    "canon_bytes": 3398443
+  },
+  "target": {
+    "canon_md5": "9ab0bf4e11b682e4d896ed148f98506b",
+    "canon_bytes": 3400778
+  },
+  "ops": [
+    {
+      "id": "R27-SL-3344",
+      "workflow": "main",
+      "target": "lib",
+      "lib_index": 3344,
+      "find": "const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;const __art=r.run_token||a.run_token||(String((a&&a.body&&a.body.prompt_cache_key)||'').split(':')[0]||null);out.push({json:{...(__art?{run_token:__art}:{}),cure:{...(__art?{run_token:__art}:{}),who:'alternate',k,idx:a.idx,seat:a.seat,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});});",
+      "replace": "const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;const __art=r.run_token||a.run_token||(String((a&&a.body&&a.body.prompt_cache_key)||'').split(':')[0]||null);const __aps=a.pool_seat||a.seat;out.push({json:{...(__art?{run_token:__art}:{}),pool_seat:__aps,cure:{...(__art?{run_token:__art}:{}),who:'alternate',k,idx:a.idx,seat:a.seat,pool_seat:__aps,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});});"
+    },
+    {
+      "id": "R27-MAP-CURE",
+      "workflow": "main",
+      "target": "map_edit",
+      "key": "Cure Build",
+      "p_index": 334,
+      "find": "return [{json:{cure:{who:'single',seat:B.judge_model,fam,jidx:__cjidx,model:B.judge_model,items,broken:cureBroken(answer),rounds:cureRounds(B.verdictBody),body:cureBody(fam,B.verdictBody,answer,cureAsk(items,cureBroken(answer))+__sjQuote(items))}}}];",
+      "replace": "const __sc=(()=>{try{return $('Init Seats').first().json||{};}catch(e){return {};}})();const __srt=__sc.run_token||B.run_token||null;const __sseat=__sc.single_judge||B.judge_model;return [{json:{...(__srt?{run_token:__srt}:{}),cure:{...(__srt?{run_token:__srt}:{}),who:'single',seat:__sseat,fam,jidx:__cjidx,model:B.judge_model,items,broken:cureBroken(answer),rounds:cureRounds(B.verdictBody),body:cureBody(fam,B.verdictBody,answer,cureAsk(items,cureBroken(answer))+__sjQuote(items))}}}];"
+    },
+    {
+      "id": "R27-ENF-SPLIT",
+      "workflow": "main",
+      "target": "node",
+      "node": "Enforcer Batch Split",
+      "node_id": "3156ccee-eded-4ad0-b64b-09127cbbf594",
+      "target_text": "const it0=items[0];const body0=resolveBody(it0);\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(body0&&body0.model||''))?'openrouter':'openai');\nreturn [{json:{idx:0,total:items.length,bt:it0.bt,k:it0.k,fam,model:(body0&&body0.model)||'',cache_key:RT+':enforcer',body:body0}}];",
+      "replacement": "const jIdx=items.findIndex(x=>x&&x.bt==='J');\nconst primerIdx=jIdx>=0?jIdx:0;\nconst it0=items[primerIdx];const body0=resolveBody(it0);\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(body0&&body0.model||''))?'openrouter':'openai');\nconst primerCk=RT+(it0&&it0.bt==='E'?':enf_e':':enforcer');\nreturn [{json:{idx:primerIdx,total:items.length,bt:it0.bt,k:it0.k,fam,model:(body0&&body0.model)||'',cache_key:primerCk,body:body0}}];"
+    },
+    {
+      "id": "R27-ENF-REST",
+      "workflow": "main",
+      "target": "node",
+      "node": "Enforcer Batch Rest Prep",
+      "node_id": "2fb9a0e0-fc9d-43e2-a830-e7f527ff0e51",
+      "target_text": "const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst out=[];\nfor(let i=1;i<allIn.length;i++){const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':'openai');const md=String((b&&b.model)||'');\n let req=b;\n if(fam==='openai'){const dm=md.replace(/^openai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(RT+':enforcer').slice(0,64),prompt_cache_retention:'24h'};}\n out.push({json:{has_rest:true,idx:i,route_idx:fam==='openai'?0:1,fam,req_body:req}});\n}",
+      "replacement": "const jIdx=allIn.findIndex(x=>x&&x.bt==='J');\nconst primerIdx=jIdx>=0?jIdx:0;\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst out=[];\nfor(let i=0;i<allIn.length;i++){if(i===primerIdx)continue;const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':'openai');const md=String((b&&b.model)||'');\n const ck=RT+(it&&it.bt==='E'?':enf_e':':enforcer');\n let req=b;\n if(fam==='openai'){const dm=md.replace(/^openai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(ck).slice(0,64),prompt_cache_retention:'24h'};}\n out.push({json:{has_rest:true,idx:i,bt:it.bt,k:it.k,route_idx:fam==='openai'?0:1,fam,cache_key:ck,req_body:req}});\n}"
+    },
+    {
+      "id": "R27-ENF-MERGE",
+      "workflow": "main",
+      "target": "node",
+      "node": "Enforcer Group Batch Call openrouter",
+      "node_id": "ab1e59aa-38db-4853-b2c5-553f98b39cba",
+      "target_text": "const p0 = $('Enforcer Batch Primer').all().map(x => ({ json: x.json }));\nlet rOa = [], rOr = [];\ntry { if ($('Enforcer Batch Rest Direct openai').isExecuted) rOa = $('Enforcer Batch Rest Direct openai').all().map(x => ({ json: x.json })); } catch (e) { rOa = []; }\ntry { if ($('Enforcer Batch Rest Call openrouter').isExecuted) rOr = $('Enforcer Batch Rest Call openrouter').all().map(x => ({ json: x.json })); } catch (e) { rOr = []; }\nreturn p0.concat(rOa.length ? rOa : rOr);",
+      "replacement": "const p0 = $('Enforcer Batch Primer').all().map(x => ({ json: x.json }));\nlet rOa = [], rOr = [];\ntry { if ($('Enforcer Batch Rest Direct openai').isExecuted) rOa = $('Enforcer Batch Rest Direct openai').all().map(x => ({ json: x.json })); } catch (e) { rOa = []; }\ntry { if ($('Enforcer Batch Rest Call openrouter').isExecuted) rOr = $('Enforcer Batch Rest Call openrouter').all().map(x => ({ json: x.json })); } catch (e) { rOr = []; }\nconst rRest = rOa.length ? rOa : rOr;\nlet primerIdx = 0;\ntry { const sp = $('Enforcer Batch Split').first().json; if (sp && Number.isInteger(sp.idx) && sp.idx >= 0) primerIdx = sp.idx; } catch (e) { primerIdx = 0; }\nlet restPrep = [];\ntry { if ($('Enforcer Batch Rest Prep').isExecuted) restPrep = $('Enforcer Batch Rest Prep').all().map(x => x.json).filter(x => x && x.has_rest === true); } catch (e) { restPrep = []; }\nif (!restPrep.length) return p0.concat(rRest);\nconst maxIdx = Math.max(primerIdx, ...restPrep.map(x => (x && Number.isInteger(x.idx)) ? x.idx : 0));\nconst ordered = new Array(maxIdx + 1);\nif (p0.length) ordered[primerIdx] = p0[0];\nfor (let ri = 0; ri < rRest.length; ri++) {\n  const ti = (restPrep[ri] && Number.isInteger(restPrep[ri].idx)) ? restPrep[ri].idx : (ri < primerIdx ? ri : ri + 1);\n  ordered[ti] = rRest[ri];\n}\nfor (let i = 0; i < ordered.length; i++) { if (!ordered[i]) ordered[i] = { json: { error: 'pkgPDS: missing batch response slot ' + i } }; }\nreturn ordered;"
+    },
+    {
+      "id": "R27-ENF-RETRY-CK",
+      "workflow": "main",
+      "target": "workflowInput_cache_key",
+      "node": "Enforcer Retry Call openrouter",
+      "node_id": "acfac834-061c-45e2-bdd6-699a185d2874",
+      "target_text": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enforcer' }}",
+      "replacement": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enf_e' }}"
+    },
+    {
+      "id": "R27-ENF-RESEND-CK",
+      "workflow": "main",
+      "target": "workflowInput_cache_key",
+      "node": "Enforcer Resend Call openrouter",
+      "node_id": "9a5a1537-08da-493f-9ef1-47d95990306b",
+      "target_text": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enforcer' }}",
+      "replacement": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enf_e' }}"
+    },
+    {
+      "id": "R27-AJE-CALL-CK",
+      "workflow": "main",
+      "target": "workflowInput_cache_key",
+      "node": "Alt Judge Enforcer Call openrouter",
+      "node_id": "36e473bb-24c5-533e-af50-58c34c24c2e8",
+      "target_text": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enforcer' }}",
+      "replacement": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + (($json.eak || !/RULE ONE VERSE/.test(String(($json.body && $json.body.messages && $json.body.messages[0] && $json.body.messages[0].content) || ''))) ? ':alt_eak' : ':enforcer') }}"
+    },
+    {
+      "id": "R27-AJE-RETRY-CK",
+      "workflow": "main",
+      "target": "workflowInput_cache_key",
+      "node": "Alt Judge Enforcer Retry Call openrouter",
+      "node_id": "ad508ba4-8ae2-adce-b758-8dab946c4387",
+      "target_text": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enforcer' }}",
+      "replacement": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + (($json.eak || !/RULE ONE VERSE/.test(String(($json.body && $json.body.messages && $json.body.messages[0] && $json.body.messages[0].content) || ''))) ? ':alt_eak' : ':enforcer') }}"
+    },
+    {
+      "id": "R27-AJE-RESEND-CK",
+      "workflow": "main",
+      "target": "workflowInput_cache_key",
+      "node": "Alt Judge Enforcer Resend Call openrouter",
+      "node_id": "fc93d11b-64c2-4f46-a252-415fb5f40ae8",
+      "target_text": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enforcer' }}",
+      "replacement": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + (($json.eak || !/RULE ONE VERSE/.test(String(($json.body && $json.body.messages && $json.body.messages[0] && $json.body.messages[0].content) || ''))) ? ':alt_eak' : ':enforcer') }}"
+    },
+    {
+      "id": "R27-CLOSE-SPLIT",
+      "workflow": "main",
+      "target": "node",
+      "node": "Close Batch Split",
+      "node_id": "9dc83618-0f4d-46dc-b9a2-b714a963d821",
+      "target_text": "const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(body0&&body0.model||''))?'openrouter':'openai');\nreturn [{json:{idx:0,total:items.length,bt:it0.bt,k:it0.k,fam,model:(body0&&body0.model)||'',cache_key:RT+':enforcer',body:body0}}];",
+      "replacement": "function closeSuffix(it){if(!it||it.bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];return (j&&j.side==='CHALLENGER')?':close_c':':close_d';}\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(body0&&body0.model||''))?'openrouter':'openai');\nreturn [{json:{idx:0,total:items.length,bt:it0.bt,k:it0.k,fam,model:(body0&&body0.model)||'',cache_key:RT+closeSuffix(it0),body:body0}}];"
+    },
+    {
+      "id": "R27-CLOSE-REST",
+      "workflow": "main",
+      "target": "node",
+      "node": "Close Batch Rest Prep",
+      "node_id": "2af059b5-f98d-4ef0-b517-cd5bea83e37b",
+      "target_text": "const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst out=[];\nfor(let i=1;i<allIn.length;i++){const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':'openai');const md=String((b&&b.model)||'');\n let req=b;\n if(fam==='openai'){const dm=md.replace(/^openai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(RT+':enforcer').slice(0,64),prompt_cache_retention:'24h'};}\n out.push({json:{has_rest:true,idx:i,route_idx:fam==='openai'?0:1,fam,req_body:req}});\n}",
+      "replacement": "function closeSuffix(it){if(!it||it.bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];return (j&&j.side==='CHALLENGER')?':close_c':':close_d';}\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst out=[];\nfor(let i=1;i<allIn.length;i++){const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':'openai');const md=String((b&&b.model)||'');\n const ck=RT+closeSuffix(it);\n let req=b;\n if(fam==='openai'){const dm=md.replace(/^openai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(ck).slice(0,64),prompt_cache_retention:'24h'};}\n out.push({json:{has_rest:true,idx:i,bt:it.bt,k:it.k,route_idx:fam==='openai'?0:1,fam,cache_key:ck,req_body:req}});\n}"
+    },
+    {
+      "id": "R27-CLOSE-REST-OA-OPT",
+      "workflow": "main",
+      "target": "http_options",
+      "node": "Close Batch Rest Direct openai",
+      "node_id": "8200ee17-5f12-4e11-813e-52bef34864b3",
+      "target_obj": {
+        "timeout": 900000
+      },
+      "replacement_obj": {
+        "batching": {
+          "batch": {
+            "batchSize": 1,
+            "batchInterval": 0
+          }
+        },
+        "timeout": 900000
+      }
+    },
+    {
+      "id": "R27-CLOSE-REST-OR-OPT",
+      "workflow": "main",
+      "target": "http_options",
+      "node": "Close Batch Rest Call openrouter",
+      "node_id": "8dbf9130-fce1-42b7-bb3d-18b4251cf568",
+      "target_obj": {
+        "timeout": 900000
+      },
+      "replacement_obj": {
+        "batching": {
+          "batch": {
+            "batchSize": 1,
+            "batchInterval": 0
+          }
+        },
+        "timeout": 900000
+      }
+    },
+    {
+      "id": "R27-CLOSE-RETRY-BLD",
+      "workflow": "main",
+      "target": "node",
+      "node": "Close Group Retry Build",
+      "node_id": "c9bda76c-b685-4345-ad35-d95e8243d103",
+      "target_text": "R.forEach((r,i)=>{const __b=P[i]?(P[i].body||__RB(P[i].bt,P[i].k)):undefined;if(r&&r.error&&P[i]&&__b)out.push({json:{rt:i,body:__b}});});",
+      "replacement": "const __CS=(bt,k)=>{if(bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[k];return (j&&j.side==='CHALLENGER')?':close_c':':close_d';};R.forEach((r,i)=>{const __b=P[i]?(P[i].body||__RB(P[i].bt,P[i].k)):undefined;if(r&&r.error&&P[i]&&__b)out.push({json:{rt:i,cache_suffix:__CS(P[i].bt,P[i].k),body:__b}});});"
+    },
+    {
+      "id": "R27-CLOSE-RETRY-CK",
+      "workflow": "main",
+      "target": "workflowInput_cache_key",
+      "node": "Close Group Retry Call openrouter",
+      "node_id": "46ac0bc6-b019-4197-acda-c4d72f9304ae",
+      "target_text": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enforcer' }}",
+      "replacement": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ($json.cache_suffix || ':close_d') }}"
+    }
+  ]
+}

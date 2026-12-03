@@ -1,0 +1,35 @@
+{
+  "package": "REVISION 27 (REV27-OPENAI-CACHING-FIX)",
+  "workflow": "child",
+  "reverts_to": {
+    "path": "live_snapshots/wf_child_rev19_readback.json",
+    "id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "d070fc9a-5fa1-428f-bfe3-259c2ec5beb7",
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "canon_bytes": 81895
+  },
+  "nodes": [],
+  "params": [
+    {
+      "name": "R2 Alt Judge Enforcer Call openrouter",
+      "id": "771628d2-8c3d-5be4-af0c-f4e8a8f054b0",
+      "path": "workflowInputs.value.cache_key",
+      "before": "={{ ($json.run_token || ($('Alternate Pass In').first().json.pass && $('Alternate Pass In').first().json.pass.sa && $('Alternate Pass In').first().json.pass.sa.run_token || 'odv1')) + ':enforcer' }}",
+      "after": "={{ ($json.run_token || ($('Alternate Pass In').first().json.pass && $('Alternate Pass In').first().json.pass.sa && $('Alternate Pass In').first().json.pass.sa.run_token || 'odv1')) + (($json.eak || !/RULE ONE VERSE/.test(String(($json.body && $json.body.messages && $json.body.messages[0] && $json.body.messages[0].content) || ''))) ? ':alt_eak' : ':enforcer') }}"
+    },
+    {
+      "name": "R2 Alt Judge Enforcer Retry Call openrouter",
+      "id": "18f711f4-6534-5bc1-a3ed-92594cafa7b9",
+      "path": "workflowInputs.value.cache_key",
+      "before": "={{ ($json.run_token || ($('Alternate Pass In').first().json.pass && $('Alternate Pass In').first().json.pass.sa && $('Alternate Pass In').first().json.pass.sa.run_token || 'odv1')) + ':enforcer' }}",
+      "after": "={{ ($json.run_token || ($('Alternate Pass In').first().json.pass && $('Alternate Pass In').first().json.pass.sa && $('Alternate Pass In').first().json.pass.sa.run_token || 'odv1')) + (($json.eak || !/RULE ONE VERSE/.test(String(($json.body && $json.body.messages && $json.body.messages[0] && $json.body.messages[0].content) || ''))) ? ':alt_eak' : ':enforcer') }}"
+    },
+    {
+      "name": "R2 Alt Judge Enforcer Resend Call openrouter",
+      "id": "b9bbb7be-a3e9-440d-a2bb-1e5014bf8685",
+      "path": "workflowInputs.value.cache_key",
+      "before": "={{ ($json.run_token || ($('Alternate Pass In').first().json.pass && $('Alternate Pass In').first().json.pass.sa && $('Alternate Pass In').first().json.pass.sa.run_token || 'odv1')) + ':enforcer' }}",
+      "after": "={{ ($json.run_token || ($('Alternate Pass In').first().json.pass && $('Alternate Pass In').first().json.pass.sa && $('Alternate Pass In').first().json.pass.sa.run_token || 'odv1')) + (($json.eak || !/RULE ONE VERSE/.test(String(($json.body && $json.body.messages && $json.body.messages[0] && $json.body.messages[0].content) || ''))) ? ':alt_eak' : ':enforcer') }}"
+    }
+  ]
+}

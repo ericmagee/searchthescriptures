@@ -1,0 +1,285 @@
+{
+  "package": "REVISION 27 (REV27-OPENAI-CACHING-FIX)",
+  "strictly_offline": true,
+  "scope": "Bug A1 (Enforcer Batch Split/Rest Prep pick first J primer on :enforcer, isolate E on :enf_e including Retry/Resend, restore exact index mapping in Enforcer Group Batch Call openrouter), Bug A2 (isolate Alt Judge Enforcer & R2 Alt Judge Enforcer eak items onto :alt_eak while J stays on :enforcer; isolate Close Group Batch keys :close_d / :close_c / :acx + Close Group Retry and serialize Close Batch Rest via v4.3 batchSize=1), Bug B (Cure Build run_token + single_judge + :single: scope; Alternate Cure & R2 Alternate Cure pool_seat; Prepare Cure Request pool_seat + single scope).",
+  "main_changed": true,
+  "child_changed": true,
+  "cure_changed": true,
+  "ppj_changed": false,
+  "direct_changed": false,
+  "early_alt_changed": false,
+  "shared_library_changed": true,
+  "shared_library": {
+    "base_sha16": "f574dcd26526e58a",
+    "new_sha16": "a490f053d12480af",
+    "base_map_sha16_engine": "5dee8ec2b1ebcb97",
+    "new_map_sha16_engine": "54b73b9837549a97",
+    "lines_count": 3953,
+    "lines_changed": [
+      3344
+    ],
+    "map_n_changed": {
+      "Alternate Cure Build": {
+        "old": 102486,
+        "new": 102550
+      },
+      "Cure Build": {
+        "old": 81943,
+        "new": 82181
+      },
+      "R2 Alternate Cure Build": {
+        "old": 102489,
+        "new": 102553
+      }
+    },
+    "idx_verified": true,
+    "main_unpack_ok": true,
+    "main_stub_nodes": 108,
+    "child_unpack_ok": true,
+    "child_stub_nodes": 16
+  },
+  "guardrails": {
+    "emDash": 0,
+    "cr": 0,
+    "r040": 0,
+    "s3": 0
+  },
+  "workflows": {
+    "main": {
+      "id": "moMxiV4Irg1uRBZN",
+      "base_path": "live_snapshots/wf_main_rev25_readback.json",
+      "base_versionId": "3956ec63-2e19-4932-af4f-3744339d122c",
+      "base_canon_md5": "3e108535dc4da6a5d494696e7e59ec28",
+      "base_canon_bytes": 3398443,
+      "cand_canon_md5": "9ab0bf4e11b682e4d896ed148f98506b",
+      "cand_canon_bytes": 3400778,
+      "ops_count": 16,
+      "nodes_modified": [
+        "Shared Library",
+        "Enforcer Batch Split",
+        "Enforcer Batch Rest Prep",
+        "Enforcer Group Batch Call openrouter",
+        "Close Batch Split",
+        "Close Batch Rest Prep",
+        "Close Group Retry Build",
+        "Enforcer Retry Call openrouter",
+        "Enforcer Resend Call openrouter",
+        "Alt Judge Enforcer Call openrouter",
+        "Alt Judge Enforcer Retry Call openrouter",
+        "Alt Judge Enforcer Resend Call openrouter",
+        "Close Batch Rest Direct openai",
+        "Close Batch Rest Call openrouter",
+        "Close Group Retry Call openrouter"
+      ],
+      "node_hashes": {
+        "Shared Library": {
+          "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+          "type": "n8n-nodes-base.code",
+          "before_sha256": "45399dbe49ce4916818f7f491b65516f27fdee55f8bae3b19257be436cefbdd1",
+          "after_sha256": "2a79640e467c5ce513b9ce566705debdd5679d4dcedf50db88e8c229228d97a1",
+          "before_js_len": 1495807,
+          "after_js_len": 1496109
+        },
+        "Enforcer Batch Split": {
+          "id": "3156ccee-eded-4ad0-b64b-09127cbbf594",
+          "type": "n8n-nodes-base.code",
+          "before_sha256": "92df84b8f54838ad998fcd61502e7996405cec64b9f9554551131145770f9f47",
+          "after_sha256": "3a06ade4bdb3ea92f93b50c1f2c0dad83f21fd8243c8a837971b7c388bef28ca",
+          "before_js_len": 1137,
+          "after_js_len": 1285
+        },
+        "Enforcer Batch Rest Prep": {
+          "id": "2fb9a0e0-fc9d-43e2-a830-e7f527ff0e51",
+          "type": "n8n-nodes-base.code",
+          "before_sha256": "1fdb5d1a4abc8a9b9c02e74730448edb7fca6b695c88efbdc1ec36b9eb68eb63",
+          "after_sha256": "971b43f3a7f33dc4f75534e5876713d27afb9c87474673af3bfb4cf09b57075d",
+          "before_js_len": 1633,
+          "after_js_len": 1807
+        },
+        "Enforcer Group Batch Call openrouter": {
+          "id": "ab1e59aa-38db-4853-b2c5-553f98b39cba",
+          "type": "n8n-nodes-base.code",
+          "before_sha256": "f973cfd427c1a1998eca1fb5b38ab92da8409a5c54192188d5686f32dac95ae9",
+          "after_sha256": "bb326e8e63d3a018c10fa0be34383a20ea327c65c9b1eee4b2e987f2ebde4f3f",
+          "before_js_len": 479,
+          "after_js_len": 1437
+        },
+        "Close Batch Split": {
+          "id": "9dc83618-0f4d-46dc-b9a2-b714a963d821",
+          "type": "n8n-nodes-base.code",
+          "before_sha256": "fa5af0d2746772735f0875da330c675c3be6f28d4dbc1da2dbaccbcd2cd7b45d",
+          "after_sha256": "4a29bf17218e2abb827be6304478a46ea711873408949c91c81a3ac00863be82",
+          "before_js_len": 868,
+          "after_js_len": 1093
+        },
+        "Close Batch Rest Prep": {
+          "id": "2af059b5-f98d-4ef0-b517-cd5bea83e37b",
+          "type": "n8n-nodes-base.code",
+          "before_sha256": "225357b9023d0ca8d3696a4b13b9332b6a44fad7d32c2074737f87b331d78b25",
+          "after_sha256": "57eebfe5bcf30f196d3f8294165c4cc09b0f5b220e97d615482b449c1d3a1a9a",
+          "before_js_len": 1361,
+          "after_js_len": 1628
+        },
+        "Close Group Retry Build": {
+          "id": "c9bda76c-b685-4345-ad35-d95e8243d103",
+          "type": "n8n-nodes-base.code",
+          "before_sha256": "f74b221fedc9e2984d2762e989b64f1bf30c1906ee733c747335bd3fe8b92cf5",
+          "after_sha256": "65868de6896384312aac157ad2e2c97f0c5578ef032d762aa054f58423f40482",
+          "before_js_len": 733,
+          "after_js_len": 971
+        },
+        "Enforcer Retry Call openrouter": {
+          "id": "acfac834-061c-45e2-bdd6-699a185d2874",
+          "type": "n8n-nodes-base.executeWorkflow",
+          "before_sha256": "878a7203f667ca11b39c996fb1f0c3411e938de1a80e131a62f2d86d90c7a385",
+          "after_sha256": "64eff964cb0c73eed5767c04acf560113e0359886f7e3f7a16c6ee4ac7e0409c"
+        },
+        "Enforcer Resend Call openrouter": {
+          "id": "9a5a1537-08da-493f-9ef1-47d95990306b",
+          "type": "n8n-nodes-base.executeWorkflow",
+          "before_sha256": "b57d025ccb7ea9fa9e283d6219ceaa1e10634c75e9815255b7c499676aef680e",
+          "after_sha256": "92f18a9184854f662a58c42066063425da21fffb0292ca76d88c477d99927909"
+        },
+        "Alt Judge Enforcer Call openrouter": {
+          "id": "36e473bb-24c5-533e-af50-58c34c24c2e8",
+          "type": "n8n-nodes-base.executeWorkflow",
+          "before_sha256": "8719983942d14bfd460344caafc39496e3bcb6d9222e2a0c0be4a86143e27118",
+          "after_sha256": "a4d5a9907cc179c11307b4c8534335dda8387d9229c9e3ecdb4324488cb8ed07"
+        },
+        "Alt Judge Enforcer Retry Call openrouter": {
+          "id": "ad508ba4-8ae2-adce-b758-8dab946c4387",
+          "type": "n8n-nodes-base.executeWorkflow",
+          "before_sha256": "345b2a82bd561870ea77c13391efe11582c426f1ded1d6a55c0879049eec2364",
+          "after_sha256": "316612ab12781e7004b2cf6376deaae09e0bbf34b7b078fc7df6fe4d4266dc89"
+        },
+        "Alt Judge Enforcer Resend Call openrouter": {
+          "id": "fc93d11b-64c2-4f46-a252-415fb5f40ae8",
+          "type": "n8n-nodes-base.executeWorkflow",
+          "before_sha256": "2f4ea21dbbb11a1dda2d866a2c4cf487e3d1de5b22a3a37ed7447b33e063f001",
+          "after_sha256": "2f9b54e42493cc60e451a251d2cc573a852647ec40c51f9d8955b8c0de25b1eb"
+        },
+        "Close Batch Rest Direct openai": {
+          "id": "8200ee17-5f12-4e11-813e-52bef34864b3",
+          "type": "n8n-nodes-base.httpRequest",
+          "before_sha256": "10b64f4b72058e52b9d411ad8decd0e030fec8a4aee653f029381c5cd59dd98f",
+          "after_sha256": "c9b12e3ef25289707f5bef499e2edae249f310dbd87ade50ba9495d30a7e1957"
+        },
+        "Close Batch Rest Call openrouter": {
+          "id": "8dbf9130-fce1-42b7-bb3d-18b4251cf568",
+          "type": "n8n-nodes-base.httpRequest",
+          "before_sha256": "3efdca6feaca34dc3fe11fd3f8b6a5a1a62777266d8a356ea368ed1e0ab66e17",
+          "after_sha256": "3d2c2696b32ce612c8d238669dbdd184d6c48d4df7b11c70ba607b9332b56a87"
+        },
+        "Close Group Retry Call openrouter": {
+          "id": "46ac0bc6-b019-4197-acda-c4d72f9304ae",
+          "type": "n8n-nodes-base.executeWorkflow",
+          "before_sha256": "436cf66c13e8435c1e6e9e57cd0b4da3abd39a183afec0ffa280c5c14b352b86",
+          "after_sha256": "abc7335d6218bb11bd585db797aa9bfad190b4c56faecc5dacda647a08e4d76e"
+        }
+      },
+      "revert_exact_match": true
+    },
+    "child": {
+      "id": "MqQHRl7mQQ0z8QdT",
+      "base_path": "live_snapshots/wf_child_rev19_readback.json",
+      "base_versionId": "d070fc9a-5fa1-428f-bfe3-259c2ec5beb7",
+      "base_canon_md5": "717b8670b45d14556dbb024ede83a48f",
+      "base_canon_bytes": 81895,
+      "cand_canon_md5": "717b8670b45d14556dbb024ede83a48f",
+      "cand_canon_bytes": 81895,
+      "ops_count": 3,
+      "nodes_modified": [
+        "R2 Alt Judge Enforcer Call openrouter",
+        "R2 Alt Judge Enforcer Retry Call openrouter",
+        "R2 Alt Judge Enforcer Resend Call openrouter"
+      ],
+      "node_hashes": {
+        "R2 Alt Judge Enforcer Call openrouter": {
+          "id": "771628d2-8c3d-5be4-af0c-f4e8a8f054b0",
+          "type": "n8n-nodes-base.executeWorkflow",
+          "before_sha256": "c686adf2e8324aae8a75e25b3f0b80bbda95cf3496f2a0435da12f30f8af91a4",
+          "after_sha256": "ab941fbeba0dd307d46356bce7411b295588aebc66e349c36db08254c80a7d70"
+        },
+        "R2 Alt Judge Enforcer Retry Call openrouter": {
+          "id": "18f711f4-6534-5bc1-a3ed-92594cafa7b9",
+          "type": "n8n-nodes-base.executeWorkflow",
+          "before_sha256": "3a7da74987f2dd1f0a93284927339db88578a890f26aeb596f46fd9f60473866",
+          "after_sha256": "d7f9af4c61149da1e5f71d8abe0033095fe5269965ee12bb9cada1bad7f1ddbe"
+        },
+        "R2 Alt Judge Enforcer Resend Call openrouter": {
+          "id": "b9bbb7be-a3e9-440d-a2bb-1e5014bf8685",
+          "type": "n8n-nodes-base.executeWorkflow",
+          "before_sha256": "44b9b50b3380235cdc74edc58208017c562388efad5da7ff83012bd9c76d865b",
+          "after_sha256": "5794de5e2d01d0f918d966ccb0f96cfa08ff16f9e7a3a46a0dff4eb3e57c07d1"
+        }
+      },
+      "revert_exact_match": true
+    },
+    "cure": {
+      "id": "c7366RPLb8vdMQg6",
+      "base_path": "candidate/rev26_anthropic_cache_followups/wf_cure_rev26_candidate.json",
+      "base_versionId": "8bcdc32b-553d-493f-b3b2-095ec7d77ecc",
+      "base_canon_md5": "fab881e11848cc90fe6af2b5e9af1cfd",
+      "base_canon_bytes": 41166,
+      "cand_canon_md5": "0e6feaadd406b0d82e6e7575ff4d5cc2",
+      "cand_canon_bytes": 41465,
+      "ops_count": 1,
+      "nodes_modified": [
+        "Prepare Cure Request"
+      ],
+      "node_hashes": {
+        "Prepare Cure Request": {
+          "id": "da555ab2-1ff2-44c7-8967-3de7c6c6f7d4",
+          "type": "n8n-nodes-base.code",
+          "before_sha256": "1e475273ca3cd2d2c30c9379c4462cdd81282d32d439a4af26b1ea4d5f8b0bf3",
+          "after_sha256": "6686253f930c1f658dc7f35bf95433a982b71ed59219ed492e01300e286fe594",
+          "before_js_len": 25708,
+          "after_js_len": 26006
+        }
+      },
+      "revert_exact_match": true
+    }
+  },
+  "files": {
+    "wf_main_rev27_candidate.json": {
+      "bytes": 7950881,
+      "sha256_16": "44ddf24bcb00afe7"
+    },
+    "patch_rev27_main.json": {
+      "bytes": 16330,
+      "sha256_16": "6f82d151572b2ef2"
+    },
+    "revert_main_rev27.json": {
+      "bytes": 1566887,
+      "sha256_16": "cbdc50aa44a3dee1"
+    },
+    "wf_child_rev27_candidate.json": {
+      "bytes": 435189,
+      "sha256_16": "ed9f10b695207098"
+    },
+    "patch_rev27_child.json": {
+      "bytes": 2966,
+      "sha256_16": "921130d66d09fec5"
+    },
+    "revert_child_rev27.json": {
+      "bytes": 2677,
+      "sha256_16": "83d15ca249acf1c7"
+    },
+    "wf_cure_rev27_candidate.json": {
+      "bytes": 105831,
+      "sha256_16": "fc9b7210f79d7744"
+    },
+    "patch_rev27_cure.json": {
+      "bytes": 2320,
+      "sha256_16": "ee62599f57cfcac1"
+    },
+    "revert_cure_rev27.json": {
+      "bytes": 27008,
+      "sha256_16": "67b21bb5c859c6bc"
+    },
+    "s1_verbatim_diffs.md": {
+      "bytes": 18146,
+      "sha256_16": "fc77c58cb48f39d2"
+    }
+  }
+}
