@@ -1,0 +1,332 @@
+{
+  "package": "REVISION 30 (REV30-UXDROP-SCOPE-FIX)",
+  "strictly_offline": true,
+  "scope": "Hoist const __uxDropSz=... and const __uxRestOk=... out of block LIB[1220] (`if(x.rule==='K-UNX'&&x.a)`) to LIB[1219] immediately above `if(x.rule==='K-UNX'&&x.a)` in Shared Library so plain `!x.a` `K-UNX` branch at LIB[1228] no longer throws `ReferenceError: __uxDropSz is not defined`. All 10 consumer MAP sources rebuilt inside Shared Library (`/*MIDX*/`, `/*LIDX*/`, `/*MAP*/`, header); all 8 Main consumer nodes + 2 Child `R2` nodes are dynamic runtime `/*STUB*/` loaders with identical `jsCode`. Child & 4 sibling sub-workflows untouched.",
+  "workflow_id": "moMxiV4Irg1uRBZN",
+  "workflow_name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
+  "base_snapshot": "live_snapshots/wf_main_rev29_readback.json",
+  "base_version_id": "1f8f51b0-d5b7-48cb-abaf-f7ac9e3beb0b",
+  "base_canon_md5": "ac298475ba3a7cebe65171649c7065fe",
+  "base_canon_bytes": 3416964,
+  "candidate_file": "candidate/rev30_uxdrop_scope_fix/wf_main_rev30_candidate.json",
+  "candidate_canon_md5": "46ecc27974af0535785c4b04a45fa1c4",
+  "candidate_canon_bytes": 3416964,
+  "base_lib_sha16": "b05389ec95a7aa29",
+  "lib_sha16": "80fd95616e55b350",
+  "shared_library_changed": true,
+  "child_changed": false,
+  "ppj_changed": false,
+  "direct_changed": false,
+  "early_alt_changed": false,
+  "cure_changed": false,
+  "modified_node_count": 1,
+  "modified_nodes": [
+    "Shared Library"
+  ],
+  "consumer_map_entries_rebuilt_count": 10,
+  "consumer_map_entries_rebuilt": [
+    "Alternate Cure Normalize",
+    "Alternate Merge Seat",
+    "Cure Check",
+    "Cure Normalize",
+    "Panel Cure Check",
+    "Panel Cure Normalize 1",
+    "Panel Cure Normalize 2",
+    "Panel Cure Normalize 3",
+    "R2 Alternate Cure Normalize",
+    "R2 Alternate Merge Seat"
+  ],
+  "node_hashes": {
+    "Shared Library": {
+      "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+      "type": "n8n-nodes-base.code",
+      "added": false,
+      "before_sha256": "a46b2317df24bb161134db412063fd5dbf34581c7e07e6bc6eea92d48e69b85f",
+      "after_sha256": "a182c441f12bdda35d42113a838b8159cbe8fe5ab3f6f08d71577d7754ac7b92",
+      "before_js_sha256": "ab7dee645ee088c635c8e712a1df64ec83d69a0ec235e469d763fe2bdc76ca89",
+      "after_js_sha256": "3596f866c6ef6f3bf386f94059f9a3b13419d9b813ed894983fb0e5d61507a9b",
+      "before_js_len": 1496575,
+      "after_js_len": 1496575
+    }
+  },
+  "unchanged_main_consumer_stubs": {
+    "Cure Normalize": {
+      "id": "e16abfe7-43f7-4a59-b088-859e43f9b2e9",
+      "type": "n8n-nodes-base.code",
+      "role": "main_runtime_stub_reads_shared_library",
+      "modified": false,
+      "sha256": "de18bbad0fb7f66d42bcb7f78dbaa906030f1b4a68e25edc761aa21a0e66e692",
+      "js_sha256": "fd6f0e427b8c567fafff93e8e3df636a09bb013f4c20fc4a87e019d4d81523c0",
+      "js_len": 1511
+    },
+    "Cure Check": {
+      "id": "16b07c74-a403-4172-9b9a-4a6acfea9d62",
+      "type": "n8n-nodes-base.code",
+      "role": "main_runtime_stub_reads_shared_library",
+      "modified": false,
+      "sha256": "46b4beb1ea56edb898d146d04be5f41e2405a0f315db59899dc4b0c67db043d8",
+      "js_sha256": "25f5944a73e3e95fe57391096a1e03325f9bd3306f628bf9e2b539a175b2de54",
+      "js_len": 1614
+    },
+    "Panel Cure Normalize 1": {
+      "id": "4aa6acfd-6c25-4668-9155-a522404f9157",
+      "type": "n8n-nodes-base.code",
+      "role": "main_runtime_stub_reads_shared_library",
+      "modified": false,
+      "sha256": "0fb5a0c0ea618048f578b79368e2ed5bc8d10458902e23ad83d133dc8463c5ec",
+      "js_sha256": "4db07d5c716d13f7174ff026b1ebbd25ca17f812f9d696e97815e1810a1eef6f",
+      "js_len": 1535
+    },
+    "Panel Cure Normalize 2": {
+      "id": "ec037816-6aa3-420a-b51e-f2a6ab24a58d",
+      "type": "n8n-nodes-base.code",
+      "role": "main_runtime_stub_reads_shared_library",
+      "modified": false,
+      "sha256": "d413e552de129a27b88069649a45c9244c54273eea26a661a01f605ade65ebcb",
+      "js_sha256": "d28c398d70c8ea31bff933704fb35a843811ea7e1572712012499e0485c13b28",
+      "js_len": 1535
+    },
+    "Panel Cure Normalize 3": {
+      "id": "d41fd40f-1c92-4739-9815-bfdf93e35260",
+      "type": "n8n-nodes-base.code",
+      "role": "main_runtime_stub_reads_shared_library",
+      "modified": false,
+      "sha256": "4d2d9820163f79452fcd8bf60927135ef5a7db7bd7004fb29a8ee2be21b50bbc",
+      "js_sha256": "b6f9a39459d7b1f8f651305d216dd8fe43a3feba7c7aa6062541e4d97075107a",
+      "js_len": 1535
+    },
+    "Panel Cure Check": {
+      "id": "007bd090-db2f-46e1-88ea-a3e2623077ca",
+      "type": "n8n-nodes-base.code",
+      "role": "main_runtime_stub_reads_shared_library",
+      "modified": false,
+      "sha256": "db9239f2c3659c0acc36c3b040c437734cbe192334f5ebf2ee35ab0b843744c5",
+      "js_sha256": "9f086845985d854ad43b87827dfdbee01aa1234a5127997fc14e1848078acf12",
+      "js_len": 1672
+    },
+    "Alternate Cure Normalize": {
+      "id": "3303c1be-fdb2-4008-9a45-79ae7adab238",
+      "type": "n8n-nodes-base.code",
+      "role": "main_runtime_stub_reads_shared_library",
+      "modified": false,
+      "sha256": "685d328ab7e5e18bd3a22ef476a06257d6e7b8090bcd4c5a30a1c292b49ea87b",
+      "js_sha256": "4ed94107d15265fa50db5fe85b901dca0a9b49d9c5ea7d32430b820d397b25ae",
+      "js_len": 1541
+    },
+    "Alternate Merge Seat": {
+      "id": "8d8b179a-c064-4a4f-b8b5-ea6298d23ce3",
+      "type": "n8n-nodes-base.code",
+      "role": "main_runtime_stub_reads_shared_library",
+      "modified": false,
+      "sha256": "49ee5d818b0439c238acadd8f39c3671b7ed766d76ea58b9ae57f76a7fca9b1e",
+      "js_sha256": "94da183ae1fbee24721e57102202eb2a77d0f70a1b968ab22ba082545e4bc91d",
+      "js_len": 1796
+    }
+  },
+  "rebuilt_map_consumers": {
+    "Alternate Cure Normalize": {
+      "location": "main static stub ($Shared Library)",
+      "node_id_main": "3303c1be-fdb2-4008-9a45-79ae7adab238",
+      "node_id_child": null,
+      "before_n": 271033,
+      "after_n": 271033,
+      "delta_bytes": 0,
+      "before_src_sha256": "eea3ee3289d34c393a5f3b36c1a33a630313192f55d029626a58b835700a6ed2",
+      "after_src_sha256": "e89ca0b7f36124824ecd81a59edee984a784a5d47046818bfa68310fab6d32d2",
+      "compile_ok": true
+    },
+    "Alternate Merge Seat": {
+      "location": "main static stub ($Shared Library)",
+      "node_id_main": "8d8b179a-c064-4a4f-b8b5-ea6298d23ce3",
+      "node_id_child": null,
+      "before_n": 455848,
+      "after_n": 455848,
+      "delta_bytes": 0,
+      "before_src_sha256": "4abd2b7d9d25132ecb36c86cf73696fa0bc13c81777d11790b3f243aa518eb68",
+      "after_src_sha256": "678aba7953e8aaf31daefcb23bf73de4d7a610eab2b5a0d7ab314dc232624c6e",
+      "compile_ok": true
+    },
+    "Cure Check": {
+      "location": "main (primary static stub) + child (pass.h dynamic)",
+      "node_id_main": "16b07c74-a403-4172-9b9a-4a6acfea9d62",
+      "node_id_child": "a379-h5",
+      "before_n": 326478,
+      "after_n": 326478,
+      "delta_bytes": 0,
+      "before_src_sha256": "eac50fb88d4fdb2c6b88a41113e9fa83d59c4c99482f4eff9dd2f133ff80e0ea",
+      "after_src_sha256": "806199a4391981a07ca2bb8835894885392ae3b0d277b4caf1e30d4ce491fef8",
+      "compile_ok": true
+    },
+    "Cure Normalize": {
+      "location": "main static stub ($Shared Library)",
+      "node_id_main": "e16abfe7-43f7-4a59-b088-859e43f9b2e9",
+      "node_id_child": null,
+      "before_n": 271026,
+      "after_n": 271026,
+      "delta_bytes": 0,
+      "before_src_sha256": "7d9d97d2e53723890e1b5b34b1561e10453e09ef14645b9ea89b41bdd6d5806f",
+      "after_src_sha256": "94f161212a77d2a354992c51b6aac3ba40b9c95afb29698eed01f494cc01f4d6",
+      "compile_ok": true
+    },
+    "Panel Cure Check": {
+      "location": "main (primary static stub) + child (pass.h dynamic)",
+      "node_id_main": "007bd090-db2f-46e1-88ea-a3e2623077ca",
+      "node_id_child": "a379-h21",
+      "before_n": 325496,
+      "after_n": 325496,
+      "delta_bytes": 0,
+      "before_src_sha256": "94b42ae9b2c995f7d7742414fc893c57fe41e53a4852388adfc1bf751bb22b66",
+      "after_src_sha256": "1a326ed66107b0166df864abf957029e9f2b68c6f67f2c19ae3fea5228ba7469",
+      "compile_ok": true
+    },
+    "Panel Cure Normalize 1": {
+      "location": "main (primary static stub) + child (pass.h dynamic)",
+      "node_id_main": "4aa6acfd-6c25-4668-9155-a522404f9157",
+      "node_id_child": "a379-h22",
+      "before_n": 271042,
+      "after_n": 271042,
+      "delta_bytes": 0,
+      "before_src_sha256": "b4edd83cd7f0dee9940de0f90fa3a7cdce312fb699ac5c0d0a0b4c4704ffccc7",
+      "after_src_sha256": "45440ce909d6f309912c830df56d9a2d95a23c4cdcc0ee517e7427946e0f7144",
+      "compile_ok": true
+    },
+    "Panel Cure Normalize 2": {
+      "location": "main (primary static stub) + child (pass.h dynamic)",
+      "node_id_main": "ec037816-6aa3-420a-b51e-f2a6ab24a58d",
+      "node_id_child": "a379-h23",
+      "before_n": 271042,
+      "after_n": 271042,
+      "delta_bytes": 0,
+      "before_src_sha256": "14b184dfc0b86767b9ab9aa29cc291834dbaca51f447f9a125554472008741d0",
+      "after_src_sha256": "6c0292f7a5c7da0c6ca28ccd26bc52ea23c4ad19cce881061afa2498ed2086fd",
+      "compile_ok": true
+    },
+    "Panel Cure Normalize 3": {
+      "location": "main (primary static stub) + child (pass.h dynamic)",
+      "node_id_main": "d41fd40f-1c92-4739-9815-bfdf93e35260",
+      "node_id_child": "a379-h24",
+      "before_n": 271042,
+      "after_n": 271042,
+      "delta_bytes": 0,
+      "before_src_sha256": "40dc0ee17d4a6651aa91649b4071d203678a5865c297aa88c4cb72dc0ff47b13",
+      "after_src_sha256": "5863f5119723611308cc245b75ef89ea401296a9575ac151543833c3609152ff",
+      "compile_ok": true
+    },
+    "R2 Alternate Cure Normalize": {
+      "location": "child dynamic stub (ASK 578 pass.lib)",
+      "node_id_main": null,
+      "node_id_child": "68e43670-1d23-5d5f-a8c2-57e18decee18",
+      "before_n": 271039,
+      "after_n": 271039,
+      "delta_bytes": 0,
+      "before_src_sha256": "b0a5939a3a8e6de1147b3d7fb7242c91889864f0dc7e6dd86803c9eeaa67e4b6",
+      "after_src_sha256": "14637e082423d0db5fa7e5164459d470709bbf4208b12cf77968abc7e53293cf",
+      "compile_ok": true
+    },
+    "R2 Alternate Merge Seat": {
+      "location": "child dynamic stub (ASK 578 pass.lib)",
+      "node_id_main": null,
+      "node_id_child": "1988051b-46a1-5df1-a944-536f020ffa81",
+      "before_n": 455872,
+      "after_n": 455872,
+      "delta_bytes": 0,
+      "before_src_sha256": "8f749fcb1a40b3f0093b9dba86a2e77a55f28b4dce9baea37986a2c2f0e12097",
+      "after_src_sha256": "51255f753670053bb25dbbf8ad1e18a55a7bd6b18385fa71518ec9cb1025cc23",
+      "compile_ok": true
+    }
+  },
+  "child_ref": {
+    "id": "MqQHRl7mQQ0z8QdT",
+    "base_path": "live_snapshots/wf_child_rev27_readback.json",
+    "versionId": "5e17ecd9-bd4a-4c98-9ad0-dc33eeaac6b8",
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "canon_bytes": 81895
+  },
+  "shared_library": {
+    "base_sha16": "b05389ec95a7aa29",
+    "new_sha16": "80fd95616e55b350",
+    "base_map_sha16_engine": "a2db1498459e485e",
+    "new_map_sha16_engine": "a2db1498459e485e",
+    "lines_count": 3953,
+    "lines_changed": [
+      1219,
+      1220
+    ],
+    "map_n_changed": {},
+    "idx_verified": true,
+    "main_unpack_ok": true,
+    "main_stub_nodes": 108,
+    "child_unpack_ok": true,
+    "child_stub_nodes": 16
+  },
+  "ast_scope_audit": {
+    "map_entries_parsed": 82,
+    "map_entries_total": 82,
+    "non_stub_nodes_parsed": 172,
+    "parse_errors_count": 0,
+    "out_of_scope_lexical_count": 0,
+    "same_block_tdz_count": 0
+  },
+  "guardrails": {
+    "emDash": 0,
+    "cr": 0,
+    "r040": 0,
+    "s3": 0
+  },
+  "workflows": {
+    "main": {
+      "id": "moMxiV4Irg1uRBZN",
+      "base_path": "live_snapshots/wf_main_rev29_readback.json",
+      "base_versionId": "1f8f51b0-d5b7-48cb-abaf-f7ac9e3beb0b",
+      "base_canon_md5": "ac298475ba3a7cebe65171649c7065fe",
+      "base_canon_bytes": 3416964,
+      "cand_canon_md5": "46ecc27974af0535785c4b04a45fa1c4",
+      "cand_canon_bytes": 3416964,
+      "ops_count": 1,
+      "nodes_modified": [
+        "Shared Library"
+      ],
+      "nodes_added": [],
+      "node_hashes": {
+        "Shared Library": {
+          "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "a46b2317df24bb161134db412063fd5dbf34581c7e07e6bc6eea92d48e69b85f",
+          "after_sha256": "a182c441f12bdda35d42113a838b8159cbe8fe5ab3f6f08d71577d7754ac7b92",
+          "before_js_sha256": "ab7dee645ee088c635c8e712a1df64ec83d69a0ec235e469d763fe2bdc76ca89",
+          "after_js_sha256": "3596f866c6ef6f3bf386f94059f9a3b13419d9b813ed894983fb0e5d61507a9b",
+          "before_js_len": 1496575,
+          "after_js_len": 1496575
+        }
+      },
+      "revert_exact_match": true
+    }
+  },
+  "files": {
+    "wf_main_rev30_candidate.json": {
+      "bytes": 7432088,
+      "sha256_16": "49375029f190ca9c"
+    },
+    "patch_rev30_main.json": {
+      "bytes": 2683,
+      "sha256_16": "3b152ba6ca725e7c"
+    },
+    "update_workflow_ops_rev30.json": {
+      "bytes": 1555808,
+      "sha256_16": "62e715f474e1b84d"
+    },
+    "revert_rev30.json": {
+      "bytes": 1556059,
+      "sha256_16": "66c537468aecc282"
+    },
+    "s1_verbatim_diffs.md": {
+      "bytes": 7510,
+      "sha256_16": "d60a01e4ffb198a9"
+    },
+    "audit_rev30_report.json": {
+      "bytes": 25487,
+      "sha256_16": "9d99c98a34e8ae66"
+    }
+  }
+}

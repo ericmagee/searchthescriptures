@@ -1,0 +1,516 @@
+{
+  "workflowId": "moMxiV4Irg1uRBZN",
+  "baseVersionId": "1f8f51b0-d5b7-48cb-abaf-f7ac9e3beb0b",
+  "operations": [
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Panel Cure Normalize 1",
+      "nodeId": "4aa6acfd-6c25-4668-9155-a522404f9157",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Panel Cure Normalize 1",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Panel Cure Normalize 2",
+      "nodeId": "ec037816-6aa3-420a-b51e-f2a6ab24a58d",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Panel Cure Normalize 2",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Panel Cure Normalize 3",
+      "nodeId": "d41fd40f-1c92-4739-9815-bfdf93e35260",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Panel Cure Normalize 3",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Panel Cure Check",
+      "nodeId": "007bd090-db2f-46e1-88ea-a3e2623077ca",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Panel Cure Check",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Alternate Cure Normalize",
+      "nodeId": "3303c1be-fdb2-4008-9a45-79ae7adab238",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Alternate Cure Normalize",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Alternate Merge Seat",
+      "nodeId": "8d8b179a-c064-4a4f-b8b5-ea6298d23ce3",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Alternate Merge Seat",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Panel Cure Build 1",
+      "nodeId": "1c7e600c-5b02-4d8e-80c1-275d0995e9b7",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Panel Cure Build 1",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Panel Cure Build 2",
+      "nodeId": "93038507-1a2f-4bcb-b69b-8d85fe801184",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Panel Cure Build 2",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Panel Cure Build 3",
+      "nodeId": "1bb655d0-eca5-4f8c-b201-e4fd060eaabc",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Panel Cure Build 3",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Panel Cure Call 1 openrouter",
+      "nodeId": "76c009e4-d6a7-4f4c-8cc6-8dbe806ad3f3",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Panel Cure Call 1 openrouter",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Panel Cure Call 2 openrouter",
+      "nodeId": "a1f062eb-b1b8-408b-b98d-14db610ac165",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Panel Cure Call 2 openrouter",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Panel Cure Call 3 openrouter",
+      "nodeId": "03cfa183-8d9c-417c-ad85-7883a577db05",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Panel Cure Call 3 openrouter",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Alternate Cure Build",
+      "nodeId": "1133cadf-9f55-4aa9-92df-71c3c271ced3",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Alternate Cure Build",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Alternate Cure Call openrouter",
+      "nodeId": "feadcc5a-e429-429f-9bc2-2b92fd4e167a",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Alternate Cure Call openrouter",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "FUM Call Panel 1 openrouter",
+      "nodeId": "f3e6af2c-d815-4c0f-a70e-a610754a8bcf",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "FUM Call Panel 1 openrouter",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "FUM Call Panel 2 openrouter",
+      "nodeId": "3007b519-eddb-440f-a2e7-e976c0137a80",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "FUM Call Panel 2 openrouter",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "FUM Call Panel 3 openrouter",
+      "nodeId": "88dea168-4689-4c20-a129-ac2066d78787",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "FUM Call Panel 3 openrouter",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "FUM Call Alternate openrouter",
+      "nodeId": "92995174-1f9c-4f8b-a3dc-170df45632f6",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "FUM Call Alternate openrouter",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "FUM Merge Panel 1",
+      "nodeId": "87fa36d2-3c1c-447d-a105-676b2fa987d5",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "FUM Merge Panel 1",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "FUM Merge Panel 2",
+      "nodeId": "fda3e5cb-2cb1-4abc-a149-7408398da070",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "FUM Merge Panel 2",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "FUM Merge Panel 3",
+      "nodeId": "7c5a35dd-e1a7-4abc-aa4b-2611f95c333f",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "FUM Merge Panel 3",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "FUM Merge Alternate",
+      "nodeId": "b967bce5-1d1d-4d93-a210-0d9415dab7db",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "FUM Merge Alternate",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Alternate Build",
+      "nodeId": "8c37a3db-a61d-4cda-88ba-62dd25eb5f36",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Alternate Build",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Alternate Payloads",
+      "nodeId": "58b84db2-1576-4a6c-b227-d507b2f06d97",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Alternate Payloads",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Alt Seated",
+      "nodeId": "3d91d8c4-32c2-5d8f-95a4-ffdf263a7217",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Alt Seated",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Alternate Merge 1",
+      "nodeId": "1e3f96ef-fb8a-5962-bca6-1c8a21886301",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Alternate Merge 1",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Alternate Merge",
+      "nodeId": "82682dd6-bced-5e2a-a132-49ff124ae4c9",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Alternate Merge",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Second Alternate?",
+      "nodeId": "6abba492-3e55-545a-a5cd-fa43b2251b41",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Second Alternate?",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Library Sha (ASK 422a)",
+      "nodeId": "a422a0e1-0000-4000-8000-000000000001",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Library Sha (ASK 422a)",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    },
+    {
+      "type": "setNodeSettings",
+      "nodeName": "Pass Accumulate",
+      "nodeId": "a379-acc",
+      "settings": {
+        "onError": "continueErrorOutput"
+      }
+    },
+    {
+      "type": "addConnection",
+      "source": "Pass Accumulate",
+      "target": "Panel Failure Note",
+      "sourceOutput": "main",
+      "sourceIndex": 1,
+      "targetInput": "main",
+      "targetIndex": 0
+    }
+  ]
+}

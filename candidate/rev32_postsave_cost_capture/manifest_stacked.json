@@ -1,0 +1,261 @@
+{
+  "package": "REV30-31-32-STACKED",
+  "workflow_id": "moMxiV4Irg1uRBZN",
+  "workflow_name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
+  "base_snapshot": "candidate/rev31_d4close_audit_fp/wf_main_rev30_31_stacked.json",
+  "base_version_id": "1f8f51b0-d5b7-48cb-abaf-f7ac9e3beb0b",
+  "base_canon_md5": "434ef27ebc959d5d7b5427fad1156e3f",
+  "base_canon_bytes": 3417998,
+  "candidate_file": "candidate/rev32_postsave_cost_capture/wf_main_rev30_31_32_stacked.json",
+  "candidate_canon_md5": "22902788c8efafbf0aecac1d2c0b1212",
+  "candidate_canon_bytes": 3419858,
+  "shared_library_changed": false,
+  "child_changed": false,
+  "parameters_changed_count": 0,
+  "wired_node_count": 30,
+  "wired_nodes": [
+    "Panel Cure Normalize 1",
+    "Panel Cure Normalize 2",
+    "Panel Cure Normalize 3",
+    "Panel Cure Check",
+    "Alternate Cure Normalize",
+    "Alternate Merge Seat",
+    "Panel Cure Build 1",
+    "Panel Cure Build 2",
+    "Panel Cure Build 3",
+    "Panel Cure Call 1 openrouter",
+    "Panel Cure Call 2 openrouter",
+    "Panel Cure Call 3 openrouter",
+    "Alternate Cure Build",
+    "Alternate Cure Call openrouter",
+    "FUM Call Panel 1 openrouter",
+    "FUM Call Panel 2 openrouter",
+    "FUM Call Panel 3 openrouter",
+    "FUM Call Alternate openrouter",
+    "FUM Merge Panel 1",
+    "FUM Merge Panel 2",
+    "FUM Merge Panel 3",
+    "FUM Merge Alternate",
+    "Alternate Build",
+    "Alternate Payloads",
+    "Alt Seated",
+    "Alternate Merge 1",
+    "Alternate Merge",
+    "Second Alternate?",
+    "Library Sha (ASK 422a)",
+    "Pass Accumulate"
+  ],
+  "sink_node": "Panel Failure Note",
+  "node_hashes": {
+    "Panel Cure Normalize 1": {
+      "id": "4aa6acfd-6c25-4668-9155-a522404f9157",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "f05829b93d4a02a16cda319250d567e895d116942fa621c639043d9704d468ce",
+      "after_state_sha256": "08ac67e3a76b1c7081890a74ba3b82186ddc39ebb73427c0724b14bf81817fdf",
+      "parameters_sha256": "0fb5a0c0ea618048f578b79368e2ed5bc8d10458902e23ad83d133dc8463c5ec"
+    },
+    "Panel Cure Normalize 2": {
+      "id": "ec037816-6aa3-420a-b51e-f2a6ab24a58d",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "1f89f5528629ecb6890bdfa5b1a46018428b47f14a8b5b32caf8bf22f2322a6d",
+      "after_state_sha256": "450c436099d86dee0cc67bd44d5bf22d308cafeba2cf7a3d96507dae02b0ba11",
+      "parameters_sha256": "d413e552de129a27b88069649a45c9244c54273eea26a661a01f605ade65ebcb"
+    },
+    "Panel Cure Normalize 3": {
+      "id": "d41fd40f-1c92-4739-9815-bfdf93e35260",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "33238b4f1688dabbc13c16aa82a83243ec73d214f4f3814ada873f01f6a21f7f",
+      "after_state_sha256": "77c780eb0106dbac11c853cdcf35424a3c5c6edeb6687c2395903b565122b6b1",
+      "parameters_sha256": "4d2d9820163f79452fcd8bf60927135ef5a7db7bd7004fb29a8ee2be21b50bbc"
+    },
+    "Panel Cure Check": {
+      "id": "007bd090-db2f-46e1-88ea-a3e2623077ca",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "7d7bf606130958641cf1a5f472ac654475fcc986fb61ddb23e9d2e54a2560b5e",
+      "after_state_sha256": "288eb796e8c5baf89a5dafa6d07ccc95c2f20ce192ba21c066991a490c6dd2c1",
+      "parameters_sha256": "db9239f2c3659c0acc36c3b040c437734cbe192334f5ebf2ee35ab0b843744c5"
+    },
+    "Alternate Cure Normalize": {
+      "id": "3303c1be-fdb2-4008-9a45-79ae7adab238",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "b8e0c6b464839d57ffe875d43604259ce3038c3dd04c38d97ae575e22e703e0c",
+      "after_state_sha256": "7a514d5d5e80659b3e38699de014b89aa242c8cfaba0894d1a07e8a684482b75",
+      "parameters_sha256": "685d328ab7e5e18bd3a22ef476a06257d6e7b8090bcd4c5a30a1c292b49ea87b"
+    },
+    "Alternate Merge Seat": {
+      "id": "8d8b179a-c064-4a4f-b8b5-ea6298d23ce3",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "4223d7e4c1cc6057c08b9538ba5fe10bf7f5c96581aa2f1845f719f3d4dc697c",
+      "after_state_sha256": "cb5428bd2813e8969e26f6e32c6d37976b7c3f19a018d405659cd672ed66cee6",
+      "parameters_sha256": "49ee5d818b0439c238acadd8f39c3671b7ed766d76ea58b9ae57f76a7fca9b1e"
+    },
+    "Panel Cure Build 1": {
+      "id": "1c7e600c-5b02-4d8e-80c1-275d0995e9b7",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "a07dcabd351987a0c7501c60d8610b8543511ebfadc6bccf002b2fc6b53ede2e",
+      "after_state_sha256": "75e57bbc7135f8f2b752ec68d837074c6cff0e8265eb297c48d30b39601ca99c",
+      "parameters_sha256": "ee8a11e210547eafd1cee7e75e83d0adcaaf36c3f3051ae8699778b12bec8ea1"
+    },
+    "Panel Cure Build 2": {
+      "id": "93038507-1a2f-4bcb-b69b-8d85fe801184",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "4169437b6699e457356d138635fbc3fa6b92d5366e591f55c96b5a1773de7730",
+      "after_state_sha256": "931c8a2d317d9df57086a25dab035b15ee8997b0d9c2000670ac23d69d74f807",
+      "parameters_sha256": "b592b760bc6cd82d1dcaa45ce2aee2e456965cdae2463595610675eeae234d45"
+    },
+    "Panel Cure Build 3": {
+      "id": "1bb655d0-eca5-4f8c-b201-e4fd060eaabc",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "d950088935600633b3a7b68866ea63ca1a768ebd6f186fd4f731c570a0a58af2",
+      "after_state_sha256": "4798c2d8b6739faf0dda5684e8bff3778383136092f7bf0508c0a3fe9d20612b",
+      "parameters_sha256": "35d5a272b7324129e009e2c57cf691928d4812038136471a9570e280e000f77d"
+    },
+    "Panel Cure Call 1 openrouter": {
+      "id": "76c009e4-d6a7-4f4c-8cc6-8dbe806ad3f3",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "before_state_sha256": "2c5c8781a4e48193fd58a6302ef2fa2fc016e5b7aecfd385922dab73cd2bc3b8",
+      "after_state_sha256": "a6c02d6d939f3254c751d2b01696ea1970a07e0de6d81db32f9db84c31a55be1",
+      "parameters_sha256": "dc4b4d265bcacf423efc7b28a15a5391930ad0b0a14908129ca416b951cbd37d"
+    },
+    "Panel Cure Call 2 openrouter": {
+      "id": "a1f062eb-b1b8-408b-b98d-14db610ac165",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "before_state_sha256": "5265af1e69fbc1247f040bc7d55d9f0b252aa15d0388c8e018619f633b29442b",
+      "after_state_sha256": "e4de5c7f71fd5a4278e06382150c6623248772ac9745f7b63357bdbb45c962d1",
+      "parameters_sha256": "dc4b4d265bcacf423efc7b28a15a5391930ad0b0a14908129ca416b951cbd37d"
+    },
+    "Panel Cure Call 3 openrouter": {
+      "id": "03cfa183-8d9c-417c-ad85-7883a577db05",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "before_state_sha256": "f40751c61df1741213ad7bb85374a2c1c3719b491361805b206d66fa223a705a",
+      "after_state_sha256": "1e080f10f44b44907539e4d6e1663e2a12b84ff4b8f2ba17e13c060efe3741f8",
+      "parameters_sha256": "dc4b4d265bcacf423efc7b28a15a5391930ad0b0a14908129ca416b951cbd37d"
+    },
+    "Alternate Cure Build": {
+      "id": "1133cadf-9f55-4aa9-92df-71c3c271ced3",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "0f0dd1babc2b78b110eb336cfb9d1d0938255d09f2f34d464a74a665712035a1",
+      "after_state_sha256": "376ae2e129489da6b6118b1cdbfdbaedb43b10e42d7b474e767786de7a8f5bf7",
+      "parameters_sha256": "93c211128e3b5c3c65240890ea6bf533b514a199994d36a88c74f76565f3c94d"
+    },
+    "Alternate Cure Call openrouter": {
+      "id": "feadcc5a-e429-429f-9bc2-2b92fd4e167a",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "before_state_sha256": "1cb1f2d40d1ad88484e7f4334de284a5bc073d7441dc28462f4017582cdc86bf",
+      "after_state_sha256": "d5fe15c85edebeb70a5666fcc19165c4c451ba6b11f19427958f249a354ab723",
+      "parameters_sha256": "dc4b4d265bcacf423efc7b28a15a5391930ad0b0a14908129ca416b951cbd37d"
+    },
+    "FUM Call Panel 1 openrouter": {
+      "id": "f3e6af2c-d815-4c0f-a70e-a610754a8bcf",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "before_state_sha256": "6abf639d7568ef12e352568958831c5daab2b34f1766e40f1e2a9282fa625e01",
+      "after_state_sha256": "a1b67eccb05eee318f3fa71b152fd35932c09578f981525385fff5b3192e5107",
+      "parameters_sha256": "67258d814b19fc9cbc09d7b72d9ac29d8881b44d582888d8502ccfa0ccc117d1"
+    },
+    "FUM Call Panel 2 openrouter": {
+      "id": "3007b519-eddb-440f-a2e7-e976c0137a80",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "before_state_sha256": "f257db9ad8e21c00600ef30ac3ac10f450ec3a01cab475eaf8d314d78f23a039",
+      "after_state_sha256": "2512e48241affdd80b138ac582198d214db11d538cc4fc2bba061e3425d92d39",
+      "parameters_sha256": "67258d814b19fc9cbc09d7b72d9ac29d8881b44d582888d8502ccfa0ccc117d1"
+    },
+    "FUM Call Panel 3 openrouter": {
+      "id": "88dea168-4689-4c20-a129-ac2066d78787",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "before_state_sha256": "723a0ab31378fe30b807a0118008d34b46aa991f07c150c264aa6c17c35cb82e",
+      "after_state_sha256": "665377e91a0631e79303aa8e288c32b5fa2cf969b164a6c46191dd8b21ccf40c",
+      "parameters_sha256": "67258d814b19fc9cbc09d7b72d9ac29d8881b44d582888d8502ccfa0ccc117d1"
+    },
+    "FUM Call Alternate openrouter": {
+      "id": "92995174-1f9c-4f8b-a3dc-170df45632f6",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "before_state_sha256": "5b3641b35e872d5cd8823013b0a878c33b359274094381328cb3437537e301d3",
+      "after_state_sha256": "2d77b26a06dadb54e401450ecc03dfbcda09fe333b3e3a2a1cda38bd27822e71",
+      "parameters_sha256": "67258d814b19fc9cbc09d7b72d9ac29d8881b44d582888d8502ccfa0ccc117d1"
+    },
+    "FUM Merge Panel 1": {
+      "id": "87fa36d2-3c1c-447d-a105-676b2fa987d5",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "2c5c8781a4e48193fd58a6302ef2fa2fc016e5b7aecfd385922dab73cd2bc3b8",
+      "after_state_sha256": "a6c02d6d939f3254c751d2b01696ea1970a07e0de6d81db32f9db84c31a55be1",
+      "parameters_sha256": "d738bfa5eaeec6c0c0b01e336838bc1540519c2c595217f19d1fc26b3ad05c46"
+    },
+    "FUM Merge Panel 2": {
+      "id": "fda3e5cb-2cb1-4abc-a149-7408398da070",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "5265af1e69fbc1247f040bc7d55d9f0b252aa15d0388c8e018619f633b29442b",
+      "after_state_sha256": "e4de5c7f71fd5a4278e06382150c6623248772ac9745f7b63357bdbb45c962d1",
+      "parameters_sha256": "3d942f07f74c734d21e8369ed90e59ff6340338b816852009c701f4a1ee53cdb"
+    },
+    "FUM Merge Panel 3": {
+      "id": "7c5a35dd-e1a7-4abc-aa4b-2611f95c333f",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "f40751c61df1741213ad7bb85374a2c1c3719b491361805b206d66fa223a705a",
+      "after_state_sha256": "1e080f10f44b44907539e4d6e1663e2a12b84ff4b8f2ba17e13c060efe3741f8",
+      "parameters_sha256": "a7460c3053612949401468c3de15ef66e01030aa188a1323679d5638a3707259"
+    },
+    "FUM Merge Alternate": {
+      "id": "b967bce5-1d1d-4d93-a210-0d9415dab7db",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "1cb1f2d40d1ad88484e7f4334de284a5bc073d7441dc28462f4017582cdc86bf",
+      "after_state_sha256": "d5fe15c85edebeb70a5666fcc19165c4c451ba6b11f19427958f249a354ab723",
+      "parameters_sha256": "21bb5fb0e7498e678863e531c6820e023d46f96cf5ca9ab9ae1a9b45f316ded9"
+    },
+    "Alternate Build": {
+      "id": "8c37a3db-a61d-4cda-88ba-62dd25eb5f36",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "2be36642a9a8fbe482c5ca775efe23eebfed485e440930bc8b24646d82f114e9",
+      "after_state_sha256": "b0a2a197a35b1b8e13616200da24d563bcc034c8688def5daeb1d3ad648ac896",
+      "parameters_sha256": "84d9c531bc8184eb5b2c1b85f1ae1e9051636703a2c624f6dab2ab8d4d664f29"
+    },
+    "Alternate Payloads": {
+      "id": "58b84db2-1576-4a6c-b227-d507b2f06d97",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "af0e98f898a21e1adaad06f3f79e4721ca36d402fddc3de114889c2259ec1dae",
+      "after_state_sha256": "7226fff69f81c70a8d09db36bb05225733cb9b50be745a07b1b71d812016ff9a",
+      "parameters_sha256": "dca44cf1d3d96186a5e0a877c28637b92e575782c1ada8797224608d3d5b3ff8"
+    },
+    "Alt Seated": {
+      "id": "3d91d8c4-32c2-5d8f-95a4-ffdf263a7217",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "e5959665a10faeb17299f9452fc73ffec8b4868120b1faa99b62e53655dba39b",
+      "after_state_sha256": "c2ab272c77ee5f30f9eb6bf95c37d56bb8f1996a82b32cdc711bb2637e77e3b8",
+      "parameters_sha256": "4bd751f0dfb213639e450edb29704233d27c5ac7ae71daefa8ec64518c288d9f"
+    },
+    "Alternate Merge 1": {
+      "id": "1e3f96ef-fb8a-5962-bca6-1c8a21886301",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "fb1d45e9e140a297e1e6a602f7761ce6b1ea734ce055108a5ffea6f39faff9c7",
+      "after_state_sha256": "c411c91bb0e3e72267b3d9dc0ece86892d2dc13b45ea6ec1b0fa779fe3c9bece",
+      "parameters_sha256": "9d48cbfd265f4de0c09e3ac94af1d5c7e29ce2024599e6fe53e7f99182f2a99b"
+    },
+    "Alternate Merge": {
+      "id": "82682dd6-bced-5e2a-a132-49ff124ae4c9",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "d648a118cccfb87ae19dea2b842777616ef185aae347a40f6df57dd4fb34b856",
+      "after_state_sha256": "774231de680d1c4d939144a70592f0f264334f2f31f55d11da2efec34e8e6731",
+      "parameters_sha256": "24de4512b2f12d414d57671db58b180ed35f2691e69494a28237621749ecc0a0"
+    },
+    "Second Alternate?": {
+      "id": "6abba492-3e55-545a-a5cd-fa43b2251b41",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "3c1ffbe7e50a9a7fb8acfc164703cdd3350904db87f7ca5282d5fc9b3cb6bdf7",
+      "after_state_sha256": "2171c36318547b4e33d106e258f6b606fde1087e806ae85dec5af4c44b01a2f4",
+      "parameters_sha256": "3831877b21acc922601d3742de3092e71e9973700d3b45c2ffa5bd0854c76c4c"
+    },
+    "Library Sha (ASK 422a)": {
+      "id": "a422a0e1-0000-4000-8000-000000000001",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "f5a5c128dcfa67a4837b56691705944c7e98dc152c04fa4f37ea798e1420b8b7",
+      "after_state_sha256": "37cb514859789a4430cd0c54e3ea9ee6ef02643f67233432b8c077d2b9109a8d",
+      "parameters_sha256": "9187c2281463395997bd5091c8f7983a09805ea80531ade1b7612d8973ba1419"
+    },
+    "Pass Accumulate": {
+      "id": "a379-acc",
+      "type": "n8n-nodes-base.code",
+      "before_state_sha256": "fb1d45e9e140a297e1e6a602f7761ce6b1ea734ce055108a5ffea6f39faff9c7",
+      "after_state_sha256": "c411c91bb0e3e72267b3d9dc0ece86892d2dc13b45ea6ec1b0fa779fe3c9bece",
+      "parameters_sha256": "da8f2cbe737d0a7fa6c9ed4587a7a85e71d644c5a8f7126209063963ae6dfd52"
+    }
+  }
+}

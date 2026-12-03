@@ -1,0 +1,22 @@
+{
+  "package": "REVISION 30 (REV30-UXDROP-SCOPE-FIX)",
+  "workflow": "main",
+  "expect_base_versionId": "1f8f51b0-d5b7-48cb-abaf-f7ac9e3beb0b",
+  "expect_lib_sha16": "b05389ec95a7aa29",
+  "ops": [
+    {
+      "id": "R30-SL-1219",
+      "target": "lib",
+      "lib_index": 1219,
+      "find": "}if(x.rule==='K-UNX'&&x.a){",
+      "replace": "}const __uxDropSz=sd=>Math.max(1,new Set((items||[]).filter(y=>y&&y.side===sd&&y.rule==='K-UNX'&&y.premise!=null).map(y=>+y.premise)).size);const __uxRestOk=(sd,n)=>{const lab=sd==='CHALLENGER'?'CHALLENGER CONCEDED LINKS':'CONCEDED LINKS';return o.restated.some(r=>{if(r.link!==lab)return false;const tx=String(r.text||'').replace(/\\\\+\"/g,'\"').replace(/[*_`]+/g,'');const hm=tx.match(/^\\s*(\\d+)\\b/);if(hm&&+hm[1]!==n)return false;let c=0;const t=tx.replace(/^\\s*\\d+\\s*(?:--|\\u2014|\\u2013|-|:)?\\s*/,'').replace(/\\([^()]*\\)/g,' ').replace(/\"[^\"\\n]*\"|\\u201c[^\\u201d\\n]*\\u201d/g,' ');for(const cl of t.split(/;|\\.(?=\\s|$)|,\\s*(?=(?:and|but|while|whereas)\\s+premises?\\s+\\d)/i)){if(!/\\b(?:UNEXHIBITED|CONCEDED|COUNTED)\\b/i.test(cl)||/\\b(?:not|never)\\s+(?:counted|unexhibited|conceded)\\b|\\buncounted\\b/i.test(cl))continue;const ps=(cl.match(/\\bpremises?\\s+\\d+(?:\\s*(?:,|and|&)\\s*\\d+)*/gi)||[]).join(' ').match(/\\d+/g)||[];const ns=ps.length?ps:(cl.match(/\\b\\d+\\b/g)||[]);c+=new Set(ns.map(Number).filter(k=>k>0)).size;}return c===n;});};if(x.rule==='K-UNX'&&x.a){"
+    },
+    {
+      "id": "R30-SL-1220",
+      "target": "lib",
+      "lib_index": 1220,
+      "find": "   const __uxDropSz=sd=>Math.max(1,new Set((items||[]).filter(y=>y&&y.side===sd&&y.rule==='K-UNX'&&y.premise!=null).map(y=>+y.premise)).size);const __uxRestOk=(sd,n)=>{const lab=sd==='CHALLENGER'?'CHALLENGER CONCEDED LINKS':'CONCEDED LINKS';return o.restated.some(r=>{if(r.link!==lab)return false;const tx=String(r.text||'').replace(/\\\\+\"/g,'\"').replace(/[*_`]+/g,'');const hm=tx.match(/^\\s*(\\d+)\\b/);if(hm&&+hm[1]!==n)return false;let c=0;const t=tx.replace(/^\\s*\\d+\\s*(?:--|\\u2014|\\u2013|-|:)?\\s*/,'').replace(/\\([^()]*\\)/g,' ').replace(/\"[^\"\\n]*\"|\\u201c[^\\u201d\\n]*\\u201d/g,' ');for(const cl of t.split(/;|\\.(?=\\s|$)|,\\s*(?=(?:and|but|while|whereas)\\s+premises?\\s+\\d)/i)){if(!/\\b(?:UNEXHIBITED|CONCEDED|COUNTED)\\b/i.test(cl)||/\\b(?:not|never)\\s+(?:counted|unexhibited|conceded)\\b|\\buncounted\\b/i.test(cl))continue;const ps=(cl.match(/\\bpremises?\\s+\\d+(?:\\s*(?:,|and|&)\\s*\\d+)*/gi)||[]).join(' ').match(/\\d+/g)||[];const ns=ps.length?ps:(cl.match(/\\b\\d+\\b/g)||[]);c+=new Set(ns.map(Number).filter(k=>k>0)).size;}return c===n;});};if(x.asm){",
+      "replace": "   if(x.asm){"
+    }
+  ]
+}

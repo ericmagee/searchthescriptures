@@ -1,0 +1,181 @@
+{
+  "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev29_readback.json",
+  "base_versionId": "1f8f51b0-d5b7-48cb-abaf-f7ac9e3beb0b",
+  "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev30_uxdrop_scope_fix\\patch_rev30_main.json",
+  "patch_sha256": "3b152ba6ca725e7c1c5e3e8bd3945af1bb4e9d6c693a15ccaeedb6b3394fadca",
+  "lib_lines_changed": [
+    {
+      "lib_index": 1219,
+      "users": [
+        "Alternate Cure Normalize",
+        "Alternate Merge Seat",
+        "Cure Check",
+        "Cure Normalize",
+        "Panel Cure Check",
+        "Panel Cure Normalize 1",
+        "Panel Cure Normalize 2",
+        "Panel Cure Normalize 3",
+        "R2 Alternate Cure Normalize",
+        "R2 Alternate Merge Seat"
+      ],
+      "old_sha256": "1fedcddf086704bfd6e16d6449c36411614f7a5394b490aeb9609aa7259e173e",
+      "new_sha256": "db94b634d2cba10238a7f90ce763b57fb92b731be543ce691436b6a2dd715874",
+      "old_len": 820,
+      "new_len": 1849
+    },
+    {
+      "lib_index": 1220,
+      "users": [
+        "Alternate Cure Normalize",
+        "Alternate Merge Seat",
+        "Cure Check",
+        "Cure Normalize",
+        "Panel Cure Check",
+        "Panel Cure Normalize 1",
+        "Panel Cure Normalize 2",
+        "Panel Cure Normalize 3",
+        "R2 Alternate Cure Normalize",
+        "R2 Alternate Merge Seat"
+      ],
+      "old_sha256": "1f8840dc3abfdd96f2ef09fd727bf58d7cd0255b5a7fe443a16f5c3ce3073111",
+      "new_sha256": "1190c406a015b0d91b7ad0fd848e0468ccbc1e7a4ab8470b9cd480d14c3dba4f",
+      "old_len": 2233,
+      "new_len": 1204
+    }
+  ],
+  "map_n_changed": {},
+  "nodes_changed": [
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Shared Library",
+      "old_sha256": "ab7dee645ee088c635c8e712a1df64ec83d69a0ec235e469d763fe2bdc76ca89",
+      "new_sha256": "3596f866c6ef6f3bf386f94059f9a3b13419d9b813ed894983fb0e5d61507a9b",
+      "old_len": 1496575,
+      "new_len": 1496575
+    }
+  ],
+  "ops": [
+    {
+      "id": "R30-SL-1219",
+      "occurrences": 1,
+      "delta_chars": 1029,
+      "target": "LIB[1219]"
+    },
+    {
+      "id": "R30-SL-1220",
+      "occurrences": 1,
+      "delta_chars": -1029,
+      "target": "LIB[1220]"
+    }
+  ],
+  "lib_lines_appended": [],
+  "map_added": [],
+  "map_inserted": [],
+  "map_edits": [],
+  "map_moved": [],
+  "idx_built": true,
+  "new_lib_sha16": "80fd95616e55b350",
+  "base_lib_sha16": "b05389ec95a7aa29",
+  "new_map_sha16_engine": "a2db1498459e485e",
+  "base_map_sha16_engine": "a2db1498459e485e",
+  "connections_changed": [],
+  "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev30_uxdrop_scope_fix\\wf_main_rev30_candidate.json",
+  "out_sha256": "49375029f190ca9c978194a86928bc598fe62fd4b60c853da9ea334dccff1184",
+  "map_sources_changed": [
+    {
+      "entry": "Alternate Cure Normalize",
+      "added": false,
+      "old_n": 271033,
+      "new_n": 271033,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alternate Merge Seat",
+      "added": false,
+      "old_n": 455848,
+      "new_n": 455848,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Cure Check",
+      "added": false,
+      "old_n": 326478,
+      "new_n": 326478,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Cure Normalize",
+      "added": false,
+      "old_n": 271026,
+      "new_n": 271026,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Check",
+      "added": false,
+      "old_n": 325496,
+      "new_n": 325496,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Normalize 1",
+      "added": false,
+      "old_n": 271042,
+      "new_n": 271042,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Normalize 2",
+      "added": false,
+      "old_n": 271042,
+      "new_n": 271042,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Normalize 3",
+      "added": false,
+      "old_n": 271042,
+      "new_n": 271042,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alternate Cure Normalize",
+      "added": false,
+      "old_n": 271039,
+      "new_n": 271039,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alternate Merge Seat",
+      "added": false,
+      "old_n": 455872,
+      "new_n": 455872,
+      "new_computed_dollar": 0
+    }
+  ],
+  "verify_main": {
+    "checks": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "failures": [],
+    "lib_sha16": "80fd95616e55b350",
+    "header_sha": "80fd95616e55b350",
+    "map_sha16_engine": "a2db1498459e485e"
+  },
+  "verify_child": {
+    "checks": {
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "failures": [],
+    "stub_nodes": 16
+  },
+  "ok": true
+}
