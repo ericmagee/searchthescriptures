@@ -1,0 +1,152 @@
+{
+  "ok": true,
+  "base_lib_sha16": "80fd95616e55b350",
+  "new_lib_sha16": "45a52b1aba88367b",
+  "base_map_sha16_engine": "a2db1498459e485e",
+  "new_map_sha16_engine": "c9d22ab7081f8abb",
+  "lib_lines_changed": [
+    "452 (9 users)",
+    "3460 (6 users)"
+  ],
+  "map_n_changed": {
+    "Alt Gate Build": {
+      "old": 321416,
+      "new": 321629
+    },
+    "Alt Gate Record": {
+      "old": 435289,
+      "new": 435502
+    },
+    "Alt Send Back Record": {
+      "old": 234474,
+      "new": 235291
+    },
+    "Alternate Merge Seat": {
+      "old": 455848,
+      "new": 456061
+    },
+    "Alternate Payloads": {
+      "old": 265081,
+      "new": 265294
+    },
+    "Extract Independent Verdict": {
+      "old": 276128,
+      "new": 276341
+    },
+    "Gate Build": {
+      "old": 323249,
+      "new": 323462
+    },
+    "Gate Record": {
+      "old": 437100,
+      "new": 437313
+    },
+    "Panel Payloads": {
+      "old": 270842,
+      "new": 271055
+    },
+    "R2 Alt Gate Build": {
+      "old": 321437,
+      "new": 321650
+    },
+    "R2 Alt Gate Record": {
+      "old": 435325,
+      "new": 435538
+    },
+    "R2 Alt Send Back Record": {
+      "old": 234528,
+      "new": 235345
+    },
+    "R2 Alternate Merge Seat": {
+      "old": 455872,
+      "new": 456085
+    },
+    "R2 Alternate Payloads": {
+      "old": 264987,
+      "new": 265200
+    },
+    "Send Back Record": {
+      "old": 234514,
+      "new": 235331
+    },
+    "Late Gate Build": {
+      "old": 413533,
+      "new": 413746
+    },
+    "Alt Late Gate Build": {
+      "old": 411692,
+      "new": 411905
+    },
+    "R2 Alt Late Gate Build": {
+      "old": 411707,
+      "new": 411920
+    }
+  },
+  "nodes_changed": [
+    "moMxiV4Irg1uRBZN:Shared Library",
+    "moMxiV4Irg1uRBZN:Panel Build",
+    "moMxiV4Irg1uRBZN:Build Independent Verdict"
+  ],
+  "ops": [
+    {
+      "id": "rev34_item2_lib452_unxAcFail",
+      "occurrences": 1,
+      "delta_chars": 213,
+      "target": "LIB[452]"
+    },
+    {
+      "id": "rev34_item2_lib3460_unxAcFail",
+      "occurrences": 1,
+      "delta_chars": 213,
+      "target": "LIB[3460]"
+    },
+    {
+      "id": "rev34_n4_map_send_back_record",
+      "target": "MAP[Send Back Record]",
+      "occurrences": 4,
+      "delta_chars": 816
+    },
+    {
+      "id": "rev34_n4_map_alt_send_back_record",
+      "target": "MAP[Alt Send Back Record]",
+      "occurrences": 4,
+      "delta_chars": 816
+    },
+    {
+      "id": "rev34_n4_map_r2_alt_send_back_record",
+      "target": "MAP[R2 Alt Send Back Record]",
+      "occurrences": 4,
+      "delta_chars": 816
+    },
+    {
+      "id": "rev34_item2_panel_build_ruling411",
+      "occurrences": 1,
+      "delta_chars": 477,
+      "target": "Panel Build"
+    },
+    {
+      "id": "rev34_item2_indep_verdict_ruling411",
+      "occurrences": 1,
+      "delta_chars": 477,
+      "target": "Build Independent Verdict"
+    }
+  ],
+  "verify_main": {
+    "checks": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "failures": [],
+    "lib_sha16": "45a52b1aba88367b",
+    "header_sha": "45a52b1aba88367b",
+    "map_sha16_engine": "c9d22ab7081f8abb"
+  },
+  "verify_rest_of_json_identical": true,
+  "verify_no_new_computed_dollar": true
+}

@@ -1,0 +1,218 @@
+{
+  "package": "REV33-CLOSE-ROUND-NUMBERING-AND-D4N3",
+  "workflow_id": "moMxiV4Irg1uRBZN",
+  "workflow_name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
+  "base_snapshot": "live_snapshots/wf_main_rev31_readback.json",
+  "base_version_id": "00895e8e-1098-4fbd-b83b-2dc9509fc0ea",
+  "base_canon_md5": "5983bdac0bcce4a0e1cb792102658440",
+  "base_canon_bytes": 3420722,
+  "base_lib_sha16": "80fd95616e55b350",
+  "candidate_file": "candidate/rev33_close_numbering/wf_main_rev33_candidate.json",
+  "candidate_canon_md5": "9afb0183021d3d42a812fe72a67e1112",
+  "candidate_canon_bytes": 3428202,
+  "lib_sha16": "8479abd1a21a45a3",
+  "shared_library_changed": true,
+  "shared_library_lib_lines_changed": [
+    {
+      "lib_index": 3763,
+      "users": [
+        "X2 C4G Extract",
+        "X2 D4B Extract",
+        "X2 C4B Extract"
+      ]
+    },
+    {
+      "lib_index": 3764,
+      "users": [
+        "X2 C4G Extract",
+        "X2 D4B Extract",
+        "X2 C4B Extract"
+      ]
+    },
+    {
+      "lib_index": 3765,
+      "users": [
+        "X2 C4G Extract",
+        "X2 D4B Extract",
+        "X2 C4B Extract"
+      ]
+    },
+    {
+      "lib_index": 3767,
+      "users": [
+        "X2 C4G Extract",
+        "X2 D4B Extract",
+        "X2 C4B Extract"
+      ]
+    },
+    {
+      "lib_index": 3770,
+      "users": [
+        "X2 C4G Extract",
+        "X2 D4B Extract",
+        "X2 C4B Extract"
+      ]
+    },
+    {
+      "lib_index": 3791,
+      "users": [
+        "X2 C4G Extract",
+        "X2 D4B Extract",
+        "X2 C4B Extract"
+      ]
+    },
+    {
+      "lib_index": 3792,
+      "users": [
+        "X2 C4G Extract",
+        "X2 D4B Extract",
+        "X2 C4B Extract"
+      ]
+    },
+    {
+      "lib_index": 3794,
+      "users": [
+        "X2 C4G Extract",
+        "X2 D4B Extract",
+        "X2 C4B Extract"
+      ]
+    },
+    {
+      "lib_index": 3809,
+      "users": [
+        "X2 C4G Extract",
+        "X2 C4B Extract"
+      ]
+    },
+    {
+      "lib_index": 3820,
+      "users": [
+        "X2 C4G Extract",
+        "X2 C4B Extract"
+      ]
+    },
+    {
+      "lib_index": 3842,
+      "users": [
+        "X2 D4B Extract"
+      ]
+    }
+  ],
+  "shared_library_map_sources_changed": [
+    "X2 C4G Extract",
+    "X2 D4B Extract",
+    "X2 C4B Extract"
+  ],
+  "child_changed": false,
+  "modified_node_count": 10,
+  "modified_nodes": [
+    "Build Independent Verdict",
+    "Build Save Body",
+    "Build Synthesis",
+    "C4 Build",
+    "C4 Extract",
+    "D4 Build",
+    "D4 Extract",
+    "Format Markdown",
+    "Panel Build",
+    "Shared Library"
+  ],
+  "ast_scope_audit": {
+    "parsed": 234,
+    "out_of_scope_lexical": 0,
+    "same_block_tdz": 0,
+    "parse_errors": 0
+  },
+  "node_hashes": {
+    "Build Synthesis": {
+      "id": "f1e00b33-96c1-4a79-bb6d-5e5a8ecb641a",
+      "before_sha256": "ae432f39499f3d16685be64da447ba5949eca3795aa98d588749604aa7a461c4",
+      "after_sha256": "137eaf3f1695fed6c7aecd349b4c662a4494f5056a371a18d23403f6b97145cc",
+      "before_js_sha256": "683ef1b58058570deb7e8788c2f6d17844a1142c1e439c4e0f2e12992d819522",
+      "after_js_sha256": "ea6f45332fb80fe2cda63f37ca0eeb118f2547f824068b36ffe1d114f1e1fe4c",
+      "before_js_len": 24681,
+      "after_js_len": 25412
+    },
+    "Build Independent Verdict": {
+      "id": "e2c80149-750b-479d-960a-30eab74cc1ce",
+      "before_sha256": "a67f3d61c7f68e08c9e683fc258a820d9df808b9c0f6f1d73de7a39bd2c25505",
+      "after_sha256": "a2cf75864fc442003d78bf8b9195d30c2b90f43151a02b25cc6fdc9c3202c5f2",
+      "before_js_sha256": "a28fc156fd085ad4d0749b9be65b4fa7e0c4f7055a06b26a83eb11c760739175",
+      "after_js_sha256": "062726c9323b8fcb2d07e4ac1bef6bb43e1bf193ac187723c299c72549ea3832",
+      "before_js_len": 131106,
+      "after_js_len": 131829
+    },
+    "Build Save Body": {
+      "id": "1a405a1c-1064-40e3-82a4-e2b65b556035",
+      "before_sha256": "d75dca3d144369edcc61fc739fd548fda0dcac9a71a8d2b71d096e28468d5829",
+      "after_sha256": "71db9891e341f77975540c4e7763eb089100c60b98fc90d9d5f96e4514ba776c",
+      "before_js_sha256": "413b0415616aa5fcce3a3e0678867ef6dceabe835d466c8de51b56620b26f5cc",
+      "after_js_sha256": "acfbece835fcc0950762cfd0eeca225ed7e8aca488511a712a0782dcc433d9f5",
+      "before_js_len": 78281,
+      "after_js_len": 78938
+    },
+    "Panel Build": {
+      "id": "15cbe1bd-3a00-4bed-800e-f7f5bd843020",
+      "before_sha256": "e920eb9171936527dbaf678c14a07043ce901c90b05471290194817c8e81a765",
+      "after_sha256": "66589f0de2b5f8a7cae000f094111bd8cf4efaba31cacdb04b4f4f790e9dbe2b",
+      "before_js_sha256": "b87ddcafa176afeea0bfaadb7cca330243c01277f29d6ab1377ccbd676412e21",
+      "after_js_sha256": "88c5256d6a3c70481c485ec139beece01a635442ca021298c850183e5d6c95e9",
+      "before_js_len": 165127,
+      "after_js_len": 165850
+    },
+    "Format Markdown": {
+      "id": "94e366b1-9190-4ccd-a71b-e422a6ad2bdb",
+      "before_sha256": "e63facdc9a934d35aa47fe15fa0ba76989b7538336a474d9dbce0e4a17b27458",
+      "after_sha256": "5f3aae12a059b5a4dd92ec16fe6dc24fa91439224aef2e0fd37810e1b6bdb0be",
+      "before_js_sha256": "1dbfbb255452448d897e484fae0e0096bcb5d5758316f5a11285b65162bf5723",
+      "after_js_sha256": "e7779880dff5137f34d6fb2566bb8052b1d5a1c4c99d689fa215e3afe60b11f7",
+      "before_js_len": 96861,
+      "after_js_len": 97620
+    },
+    "D4 Build": {
+      "id": "cf08b09f-5c23-5870-993a-7d9340db01ff",
+      "before_sha256": "82a8eeea67de8f7500b62976d0b33714b74bfc132e021db8676dd8d3f8eacfc3",
+      "after_sha256": "6887951e9784290b94da6a7f304a93e8b0aba23865dfa7a772fbcbc5e0680f12",
+      "before_js_sha256": "e363e8d270e5dbc0ea73270828620d26237d715f53ed5ab23d9c73ce6a24632d",
+      "after_js_sha256": "d55806a97fde2aa5715a0873a9d1502f871cfcfb852a30cf8ac1d7390fdd88a0",
+      "before_js_len": 55213,
+      "after_js_len": 55982
+    },
+    "D4 Extract": {
+      "id": "cfc80d65-e67a-5b87-afd5-b8a3f1ca9f01",
+      "before_sha256": "db43ef56e2723fa62ba82f0fcd023e96131ae6ca7bca456ed2460d91c6cc8f18",
+      "after_sha256": "9bcbfadcfa0ccfaba268d78f8d466abceff1bc8c97dbc45f5a5f3de4d887b05f",
+      "before_js_sha256": "5963a30a036d5682273dd6b6e590c7bf02525f78b9450bd2beea5cc94dd4a02e",
+      "after_js_sha256": "827837be68835b014e100ef17ec4976a281b895d18ec8b8527714bb2ff37d135",
+      "before_js_len": 24513,
+      "after_js_len": 25170
+    },
+    "C4 Build": {
+      "id": "bf2b3eaa-2464-5c82-9e61-1532aee0d654",
+      "before_sha256": "b547d1af35aa00510eb42e8bc817632a9998a963684252030cf6b9276ab6bd9a",
+      "after_sha256": "3028bafb463d2f679e3f25ff5f07980ef93ef6249342d4749910b353d0efc3e8",
+      "before_js_sha256": "49dec2f2fd43fd439fd33d93cad4a643f1e00b11e875aeecbf739139fb17114f",
+      "after_js_sha256": "4561dda4cabbe03b2da52e08d4bf574a1bdb4d28c1293787e9de2283b5a2c5b6",
+      "before_js_len": 39360,
+      "after_js_len": 40321
+    },
+    "C4 Extract": {
+      "id": "403fa31a-6291-5816-8914-0228f513408a",
+      "before_sha256": "8678f45404a72dcda7e376b97d9de9fa5f30af01bf0b16f28d80011f9a50c5a4",
+      "after_sha256": "2865eeaae3b2b79f768d78047ff9265cc029937576fe3924926c326a01766b88",
+      "before_js_sha256": "7e66ed73df653a5ec21f7b4948c8089e4b32b412fdf8385d309fcdd3be2a178e",
+      "after_js_sha256": "32ced308e79f3b480f30f15fef8bfd5ab5b84e707df1055eece97c184c9b3051",
+      "before_js_len": 25706,
+      "after_js_len": 26401
+    },
+    "Shared Library": {
+      "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+      "before_sha256": "a182c441f12bdda35d42113a838b8159cbe8fe5ab3f6f08d71577d7754ac7b92",
+      "after_sha256": "d01d3c67b45d37380ef766befc8fe44279c61cfbcada8cdb5b92eb34caf63ac6",
+      "before_js_sha256": "3596f866c6ef6f3bf386f94059f9a3b13419d9b813ed894983fb0e5d61507a9b",
+      "after_js_sha256": "61bec32d4d51c4d5a0055903178b56a2ea0e4551b6c9e604c3575621bb182e6a",
+      "before_js_len": 1496575,
+      "after_js_len": 1497283
+    }
+  }
+}
