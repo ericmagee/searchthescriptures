@@ -1,6 +1,6 @@
 {
-  "name": "REV35-V2-GEMINI-SENDBACK-STAND-SE-C4P",
-  "description": "Revision 35 v2: (1) ASK 485 Gemini body.contents support across all 7 Shared Library sites (LIB[1953/1965] fumAsk2024, LIB[2393/2394] Gate Build, LIB[2886/2887/2890] ABS/__pt, LIB[2912] LAY.scan __pt, LIB[2926] Send Back Build, LIB[3480] Late Gate Build) + 3 Lazy Accept Parse nodes; (2) stand() respecting brk[sd] in LIB[1346] and LIB[1488] (simplified to PROP-DEPENDENT when c=0 & brk>=1); (3) S-E negation clause lookback + .** sentence boundary in Build Save Body L206-207; (4) case-insensitive /DECLARED CHAIN\\b/i across all 15 live sites (3 LIB + 9 C4P + 3 cecDeclared).",
+  "name": "REV35-V3-GEMINI-SENDBACK-KG7-SE-C4P",
+  "description": "Revision 35 v3: (1) ASK 485 Gemini body.contents support across all 7 Shared Library sites (LIB[1953/1965] fumAsk2024, LIB[2393/2394] Gate Build, LIB[2886/2887/2890] ABS/__pt, LIB[2912] LAY.scan __pt, LIB[2926] Send Back Build, LIB[3480] Late Gate Build) + 3 Lazy Accept Parse nodes; (2) K-G7 FORCED-line exemption at LIB[2094] matching LIB[785] (respecting __kfHas pair+side, markdown stripping, ruling 421, and refusing retracted/malformed FORCED lines; BUG-44708-4 stand() removed per ASK 517 operator ruling); (3) S-E negation clause lookback + .** sentence boundary in Build Save Body L206-207; (4) case-insensitive /DECLARED CHAIN\\b/i across all 15 live sites (3 LIB + 9 C4P + 3 cecDeclared).",
   "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
   "ops": [
     {
@@ -111,19 +111,11 @@
       "expect": 1
     },
     {
-      "id": "rev35_fix2_lib1346_stand_brk",
+      "id": "rev35_fix2_lib2094_kg7_forced",
       "target": "lib",
-      "lib_index": 1346,
-      "find": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:'SELF-SUPPORTED';",
-      "replace": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:(brk[sd]>=1?'PROP-DEPENDENT':'SELF-SUPPORTED');",
-      "expect": 1
-    },
-    {
-      "id": "rev35_fix2_lib1488_stand_brk",
-      "target": "lib",
-      "lib_index": 1488,
-      "find": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:'SELF-SUPPORTED';};",
-      "replace": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:(brk[sd]>=1?'PROP-DEPENDENT':'SELF-SUPPORTED');};",
+      "lib_index": 2094,
+      "find": "  if((prior||[]).some(x=>x.rule==='K-G1'&&x.link===id))continue;",
+      "replace": "  const __sd7=g[1].split(' ')[0];if((prior||[]).some(x=>x.rule==='K-G1'&&x.link===id)||(typeof __kfHas==='function'&&__kfHas(text,id,__sd7)&&!T.replace(/\\\\n/g,'\\n').split('\\n').some(l=>{const rm=l.replace(/\\\\+/g,'').replace(/^(?:[-•>]|\\d+[.)])\\s*/,'').trim().match(/^RETRACTED\\s*:\\s*(?:K-[A-Z]+\\d*\\s+|FORCED(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:\\s*)?(D\\d+\\s+VS\\.?\\s+C\\d+)\\b/i);return !!rm&&rm[1].replace(/\\s+VS\\.?\\s+/i,' vs ').toUpperCase()===id.toUpperCase();})))continue;",
       "expect": 1
     },
     {

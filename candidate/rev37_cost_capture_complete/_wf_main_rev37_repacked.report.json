@@ -1,0 +1,391 @@
+{
+ "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev33_34_readback.json",
+ "base_versionId": "03f82822-58c8-48ef-b844-00b8f8ba948a",
+ "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev37_cost_capture_complete\\patch_rev37_main.json",
+ "patch_sha256": "5801d87dea02ab0cc19d457d3f5f2371e0940e87a859bd603c0fc1ded84ced34",
+ "lib_lines_changed": [
+  {
+   "lib_index": 1642,
+   "users": [
+    "Alternate Merge Seat",
+    "R2 Alternate Merge Seat"
+   ],
+   "old_sha256": "c17544afb9a95ecb1954a459918ba3d29327470cfd0b6b3e5e779a96fea11616",
+   "new_sha256": "0dd067b0758ac4609e43987395c47fccc41800ecbe198a51eb70e2c4ef835829",
+   "old_len": 235,
+   "new_len": 387
+  },
+  {
+   "lib_index": 2000,
+   "users": [
+    "Cure Normalize",
+    "Panel Cure Normalize 1",
+    "Panel Cure Normalize 2",
+    "Panel Cure Normalize 3"
+   ],
+   "old_sha256": "f00a835e42c24f502b7ccef28e702321009c10f3c134ee06b5a193956a68fc4b",
+   "new_sha256": "f136f7ff7d513a92a24ac8c9ca8220952f5c93b27967e30f52324c78da3c011a",
+   "old_len": 429,
+   "new_len": 1205
+  },
+  {
+   "lib_index": 2001,
+   "users": [
+    "Alternate Cure Normalize",
+    "Cure Normalize",
+    "Panel Cure Normalize 1",
+    "Panel Cure Normalize 2",
+    "Panel Cure Normalize 3",
+    "R2 Alternate Cure Normalize"
+   ],
+   "old_sha256": "f1fa08d0b757889c6690dfb559e2e772350b57b58dfe006e5cff2b49e6cb908a",
+   "new_sha256": "6b4641a65e6d580c5eb2963adcff43c0e45a513da673a412298ff5b96b90ef30",
+   "old_len": 234,
+   "new_len": 248
+  },
+  {
+   "lib_index": 2002,
+   "users": [
+    "Alternate Cure Normalize",
+    "R2 Alternate Cure Normalize"
+   ],
+   "old_sha256": "0c808724779959a57da8be63890cbab6dc9bafc694bfb839b3def5758ae6451e",
+   "new_sha256": "4d95c9582ac2818cce3acba1dd667c2b23af817ad578c4ae44592c103acbfc3b",
+   "old_len": 416,
+   "new_len": 979
+  },
+  {
+   "lib_index": 3859,
+   "users": [
+    "Panel Tokens"
+   ],
+   "old_sha256": "d30c33a41a21a321e6c412f57c16ba8f0794be1bb1014943fbb4af034323b5b0",
+   "new_sha256": "48ce006b91c2f77dec6af227e76ee04b495f1508324f3f3277987f189fe3b5c1",
+   "old_len": 497,
+   "new_len": 1063
+  },
+  {
+   "lib_index": 3870,
+   "users": [
+    "Panel Tokens"
+   ],
+   "old_sha256": "938941cc0bb54ffa846f159744ba3ea4b5ab1c693e2f11eb51090e62df5f7e9d",
+   "new_sha256": "e43a9fa126d5645fb934e3b63010b54d3be9344f3621fc294dc34a28cf352f45",
+   "old_len": 4804,
+   "new_len": 4838
+  },
+  {
+   "lib_index": 3879,
+   "users": [
+    "Panel Tokens"
+   ],
+   "old_sha256": "5ca1d800dadb627266d54596fb6a31f6ff7f1457999e8864ea4e1445759ea6f4",
+   "new_sha256": "76ceb95e5c321e86265314ba75eaf9515cafb5c61db2aeda6532550bfacda487",
+   "old_len": 162,
+   "new_len": 237
+  },
+  {
+   "lib_index": 3880,
+   "users": [
+    "Panel Tokens"
+   ],
+   "old_sha256": "7eb31526706315c28c776121bc2cc0e9168a6438d3451d09c390d4592037bed0",
+   "new_sha256": "8e09b30ec8e3bc22392a87a683ebd3f33928cf14cf76969f0c4ef0ec83ee3ded",
+   "old_len": 249,
+   "new_len": 1913
+  }
+ ],
+ "map_n_changed": {
+  "Alternate Cure Normalize": {
+   "old": 271033,
+   "new": 271610
+  },
+  "Alternate Merge Seat": {
+   "old": 455848,
+   "new": 456000
+  },
+  "Cure Normalize": {
+   "old": 271026,
+   "new": 271816
+  },
+  "Panel Cure Check": {
+   "old": 325496,
+   "new": 325648
+  },
+  "Panel Cure Normalize 1": {
+   "old": 271042,
+   "new": 271832
+  },
+  "Panel Cure Normalize 2": {
+   "old": 271042,
+   "new": 271832
+  },
+  "Panel Cure Normalize 3": {
+   "old": 271042,
+   "new": 271832
+  },
+  "R2 Alternate Cure Normalize": {
+   "old": 271039,
+   "new": 271616
+  },
+  "R2 Alternate Merge Seat": {
+   "old": 455872,
+   "new": 456024
+  },
+  "Panel Tokens": {
+   "old": 15102,
+   "new": 17441
+  }
+ },
+ "nodes_changed": [
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Shared Library",
+   "old_sha256": "8004941741a59edb1f7947a8231de195c8287582e19856621b29025528da4fd9",
+   "new_sha256": "cb4319e0e0386026f559f9666b202c07b9c2298eb5875e1b1286e6dc60500818",
+   "old_len": 1497711,
+   "new_len": 1501707
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Pass Accumulate",
+   "old_sha256": "087fcbbd05f4f32e4ac795b4c4b6ce7e02b3d4ac7ec7b288a4cbb76b5a051c33",
+   "new_sha256": "68b0a1d2c76629acae4e59a8bcf4685eab31ce85ce06627280e89596c0f61d35",
+   "old_len": 4439,
+   "new_len": 4477,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Alternate Merge",
+   "old_sha256": "cd5db085a5c8923d09ae19af6530a9e1231f1548b29da75502b247e5e44e608e",
+   "new_sha256": "1114ef55f9a82676ae35f0f23e8db87b06e53d762121c7a3adb92d61f31d4d30",
+   "old_len": 14718,
+   "new_len": 14788,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Panel Done",
+   "old_sha256": "e8b3478b9a3ce645346b8b452ebb5e29b6a16089da1356566513ed1144430248",
+   "new_sha256": "bdf1ca170746a32452088c70a84e9ef4615ec4b306e076f347180c2cdeb06a56",
+   "old_len": 2537,
+   "new_len": 2909,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Panel Tokens",
+   "old_sha256": "72bbefa39984e5a6e867cfd3c3f873101969ba9e8d887ef7c0c0443220f412a3",
+   "new_sha256": "8356efa6d51863ebbd2eb09a90f9671873930b402196defb06b2b1931d1a4b5f",
+   "old_len": 5382,
+   "new_len": 5471,
+   "new_computed_dollar": 0
+  },
+  {
+   "workflow": "moMxiV4Irg1uRBZN",
+   "node": "Salvage Tokens",
+   "old_sha256": "72bbefa39984e5a6e867cfd3c3f873101969ba9e8d887ef7c0c0443220f412a3",
+   "new_sha256": "8356efa6d51863ebbd2eb09a90f9671873930b402196defb06b2b1931d1a4b5f",
+   "old_len": 5382,
+   "new_len": 5471,
+   "new_computed_dollar": 0
+  }
+ ],
+ "ops": [
+  {
+   "id": "rev37_part1_lib1642_ams_carry_cc",
+   "occurrences": 1,
+   "delta_chars": 152,
+   "target": "LIB[1642]"
+  },
+  {
+   "id": "rev37_part1_lib2000_panel_cure_cc",
+   "occurrences": 1,
+   "delta_chars": 776,
+   "target": "LIB[2000]"
+  },
+  {
+   "id": "rev37_part1_lib2001_return_cc",
+   "occurrences": 1,
+   "delta_chars": 14,
+   "target": "LIB[2001]"
+  },
+  {
+   "id": "rev37_part1_lib2002_alt_cure_cc",
+   "occurrences": 1,
+   "delta_chars": 563,
+   "target": "LIB[2002]"
+  },
+  {
+   "id": "rev37_part2_lib3859_a379_carried",
+   "occurrences": 1,
+   "delta_chars": 566,
+   "target": "LIB[3859]"
+  },
+  {
+   "id": "rev37_part3_lib3870_add_ea_save",
+   "occurrences": 1,
+   "delta_chars": 34,
+   "target": "LIB[3870]"
+  },
+  {
+   "id": "rev37_part1_part3_lib3879_3880_dedupe_and_carry",
+   "occurrences": 1,
+   "delta_chars": 75,
+   "target": "LIB[3879]"
+  },
+  {
+   "id": "rev37_part1_part3_lib3880_dedupe_and_carry",
+   "occurrences": 1,
+   "delta_chars": 1664,
+   "target": "LIB[3880]"
+  },
+  {
+   "id": "rev37_part1_map_pcc_carry_cc",
+   "occurrences": 1,
+   "delta_chars": 152,
+   "target": "MAP[Panel Cure Check].p[200]"
+  },
+  {
+   "id": "rev37_part2_pass_accumulate_nodes_in_passes",
+   "occurrences": 1,
+   "delta_chars": 38,
+   "target": "Pass Accumulate"
+  },
+  {
+   "id": "rev37_part2_alternate_merge_forward_passes",
+   "occurrences": 1,
+   "delta_chars": 70,
+   "target": "Alternate Merge"
+  },
+  {
+   "id": "rev37_part2_part3_panel_done_forward",
+   "occurrences": 1,
+   "delta_chars": 372,
+   "target": "Panel Done"
+  },
+  {
+   "id": "rev37_part3_panel_tokens_stub",
+   "occurrences": 1,
+   "delta_chars": 89,
+   "target": "Panel Tokens"
+  },
+  {
+   "id": "rev37_part3_salvage_tokens_stub",
+   "occurrences": 1,
+   "delta_chars": 89,
+   "target": "Salvage Tokens"
+  }
+ ],
+ "lib_lines_appended": [],
+ "map_added": [],
+ "map_inserted": [],
+ "map_edits": [
+  {
+   "id": "rev37_part1_map_pcc_carry_cc",
+   "key": "Panel Cure Check",
+   "p_index": 200
+  }
+ ],
+ "map_moved": [],
+ "idx_built": true,
+ "new_lib_sha16": "7c2b094d0787c1b4",
+ "base_lib_sha16": "171e5ebb4ca4b86d",
+ "new_map_sha16_engine": "56ed8df10f0ef377",
+ "base_map_sha16_engine": "d71cdd65995d47c4",
+ "connections_changed": [],
+ "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev37_cost_capture_complete\\_wf_main_rev37_repacked.json",
+ "out_sha256": "37d51696505dcbf598dcb13224b13ec4f3cf931d17b1265d6db6a3fc47ad53e6",
+ "map_sources_changed": [
+  {
+   "entry": "Alternate Cure Normalize",
+   "added": false,
+   "old_n": 271033,
+   "new_n": 271610,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Alternate Merge Seat",
+   "added": false,
+   "old_n": 455848,
+   "new_n": 456000,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Cure Normalize",
+   "added": false,
+   "old_n": 271026,
+   "new_n": 271816,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Panel Cure Check",
+   "added": false,
+   "old_n": 325496,
+   "new_n": 325648,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Panel Cure Normalize 1",
+   "added": false,
+   "old_n": 271042,
+   "new_n": 271832,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Panel Cure Normalize 2",
+   "added": false,
+   "old_n": 271042,
+   "new_n": 271832,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Panel Cure Normalize 3",
+   "added": false,
+   "old_n": 271042,
+   "new_n": 271832,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alternate Cure Normalize",
+   "added": false,
+   "old_n": 271039,
+   "new_n": 271616,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "R2 Alternate Merge Seat",
+   "added": false,
+   "old_n": 455872,
+   "new_n": 456024,
+   "new_computed_dollar": 0
+  },
+  {
+   "entry": "Panel Tokens",
+   "added": false,
+   "old_n": 15102,
+   "new_n": 17441,
+   "new_computed_dollar": 0
+  }
+ ],
+ "verify_main": {
+  "checks": {
+   "V1_roundtrip_bytes_identical": true,
+   "V1b_idx_matches_exact_offsets": true,
+   "V2_header_sha_matches": true,
+   "V2b_header_linecount_matches": true,
+   "V3_all_map_entries_rebuild_to_n": true,
+   "V4a_all_map_sources_compile": true,
+   "V4b_all_code_nodes_compile": true,
+   "V5_all_stubs_rebuild": true
+  },
+  "failures": [],
+  "lib_sha16": "7c2b094d0787c1b4",
+  "header_sha": "7c2b094d0787c1b4",
+  "map_sha16_engine": "56ed8df10f0ef377"
+ },
+ "verify_rest_of_json_identical": true,
+ "verify_no_new_computed_dollar": true,
+ "ok": true
+}

@@ -1,56 +1,45 @@
 {
   "ok": true,
   "base_lib_sha16": "171e5ebb4ca4b86d",
-  "new_lib_sha16": "8e3dfe3ee7f00065",
+  "new_lib_sha16": "5c409393cadfe136",
   "base_map_sha16_engine": "d71cdd65995d47c4",
-  "new_map_sha16_engine": "5d0bb1571a5ec1ed",
+  "new_map_sha16_engine": "b4f6c0371cf64b05",
   "lib_lines_changed": [
-    "1346 (4 users)",
-    "1488 (13 users)",
     "1647 (13 users)",
     "1953 (6 users)",
     "1965 (6 users)",
+    "2094 (4 users)",
     "2199 (4 users)",
     "2393 (3 users)",
     "2394 (3 users)",
     "2886 (3 users)",
     "2887 (3 users)",
     "2890 (3 users)",
+    "2912 (3 users)",
     "2926 (3 users)",
+    "3480 (3 users)",
     "3763 (3 users)"
   ],
   "map_n_changed": {
     "Alt Gate Build": {
       "old": 321416,
-      "new": 321899
+      "new": 321818
     },
     "Alt Gate Record": {
       "old": 435289,
-      "new": 435371
+      "new": 435290
     },
     "Alt Send Back Build": {
       "old": 221482,
-      "new": 222177
+      "new": 222300
     },
     "Alternate Cure Normalize": {
       "old": 271033,
       "new": 271408
     },
-    "Alternate Merge 1": {
-      "old": 228208,
-      "new": 228289
-    },
-    "Alternate Merge Seat": {
-      "old": 455848,
-      "new": 456010
-    },
     "Alternate Payloads": {
       "old": 265081,
-      "new": 265083
-    },
-    "Cure Check": {
-      "old": 326478,
-      "new": 326559
+      "new": 265492
     },
     "Cure Normalize": {
       "old": 271026,
@@ -58,19 +47,15 @@
     },
     "Extract Independent Verdict": {
       "old": 276128,
-      "new": 276130
+      "new": 276539
     },
     "Gate Build": {
       "old": 323249,
-      "new": 323732
+      "new": 323651
     },
     "Gate Record": {
       "old": 437100,
-      "new": 437182
-    },
-    "Panel Cure Check": {
-      "old": 325496,
-      "new": 325577
+      "new": 437101
     },
     "Panel Cure Normalize 1": {
       "old": 271042,
@@ -86,51 +71,43 @@
     },
     "Panel Payloads": {
       "old": 270842,
-      "new": 270844
+      "new": 271253
     },
     "R2 Alt Gate Build": {
       "old": 321437,
-      "new": 321920
+      "new": 321839
     },
     "R2 Alt Gate Record": {
       "old": 435325,
-      "new": 435407
+      "new": 435326
     },
     "R2 Alt Send Back Build": {
       "old": 221454,
-      "new": 222149
+      "new": 222272
     },
     "R2 Alternate Cure Normalize": {
       "old": 271039,
       "new": 271414
     },
-    "R2 Alternate Merge": {
-      "old": 228268,
-      "new": 228349
-    },
-    "R2 Alternate Merge Seat": {
-      "old": 455872,
-      "new": 456034
-    },
     "R2 Alternate Payloads": {
       "old": 264987,
-      "new": 264989
+      "new": 265398
     },
     "Send Back Build": {
       "old": 223080,
-      "new": 223775
+      "new": 223898
     },
     "Late Gate Build": {
       "old": 413533,
-      "new": 413615
+      "new": 413568
     },
     "Alt Late Gate Build": {
       "old": 411692,
-      "new": 411774
+      "new": 411727
     },
     "R2 Alt Late Gate Build": {
       "old": 411707,
-      "new": 411789
+      "new": 411742
     },
     "X2 C4G Extract": {
       "old": 25978,
@@ -147,6 +124,9 @@
   },
   "nodes_changed": [
     "moMxiV4Irg1uRBZN:Shared Library",
+    "moMxiV4Irg1uRBZN:Lazy Accept Reserve Parse",
+    "moMxiV4Irg1uRBZN:Lazy Accept Early Alt Parse",
+    "moMxiV4Irg1uRBZN:Lazy Accept SJ Parse",
     "moMxiV4Irg1uRBZN:Build Save Body",
     "moMxiV4Irg1uRBZN:Build Synthesis",
     "moMxiV4Irg1uRBZN:Build Independent Verdict",
@@ -161,18 +141,6 @@
     "moMxiV4Irg1uRBZN:Judge Contradiction Record"
   ],
   "ops": [
-    {
-      "id": "rev35_fix2_lib1346_stand_brk",
-      "occurrences": 1,
-      "delta_chars": 81,
-      "target": "LIB[1346]"
-    },
-    {
-      "id": "rev35_fix2_lib1488_stand_brk",
-      "occurrences": 1,
-      "delta_chars": 81,
-      "target": "LIB[1488]"
-    },
     {
       "id": "rev35_fix4_lib1647_dc_ci",
       "occurrences": 1,
@@ -190,6 +158,12 @@
       "occurrences": 1,
       "delta_chars": 339,
       "target": "LIB[1965]"
+    },
+    {
+      "id": "rev35_fix2_lib2094_kg7_forced",
+      "occurrences": 1,
+      "delta_chars": 409,
+      "target": "LIB[2094]"
     },
     {
       "id": "rev35_fix4_lib2199_dc_ci",
@@ -228,16 +202,46 @@
       "target": "LIB[2890]"
     },
     {
+      "id": "rev35_fix1_lib2912_lay_pt",
+      "occurrences": 1,
+      "delta_chars": 123,
+      "target": "LIB[2912]"
+    },
+    {
       "id": "rev35_fix1_lib2926_sendback_guard",
       "occurrences": 1,
       "delta_chars": 34,
       "target": "LIB[2926]"
     },
     {
+      "id": "rev35_fix1_lib3480_lategate_guard",
+      "occurrences": 1,
+      "delta_chars": 34,
+      "target": "LIB[3480]"
+    },
+    {
       "id": "rev35_fix4_lib3763_dc_ci",
       "occurrences": 1,
       "delta_chars": 1,
       "target": "LIB[3763]"
+    },
+    {
+      "id": "rev35_fix1_lazy_accept_reserve_parse",
+      "occurrences": 1,
+      "delta_chars": 176,
+      "target": "Lazy Accept Reserve Parse"
+    },
+    {
+      "id": "rev35_fix1_lazy_accept_early_alt_parse",
+      "occurrences": 1,
+      "delta_chars": 176,
+      "target": "Lazy Accept Early Alt Parse"
+    },
+    {
+      "id": "rev35_fix1_lazy_accept_sj_parse",
+      "occurrences": 1,
+      "delta_chars": 176,
+      "target": "Lazy Accept SJ Parse"
     },
     {
       "id": "rev35_fix3_bsb_se_split_and_neg",
@@ -330,9 +334,9 @@
       "V5_all_stubs_rebuild": true
     },
     "failures": [],
-    "lib_sha16": "8e3dfe3ee7f00065",
-    "header_sha": "8e3dfe3ee7f00065",
-    "map_sha16_engine": "5d0bb1571a5ec1ed"
+    "lib_sha16": "5c409393cadfe136",
+    "header_sha": "5c409393cadfe136",
+    "map_sha16_engine": "b4f6c0371cf64b05"
   },
   "verify_rest_of_json_identical": true,
   "verify_no_new_computed_dollar": true

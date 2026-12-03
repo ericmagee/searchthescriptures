@@ -1,3 +1,0 @@
- 
-const P=$('Close Group Batch Build').all().map(x=>x.json);let R=[];try{if($('Close Group Batch Call openrouter').isExecuted){R=$('Close Group Batch Call openrouter').all().map(x=>x.json);try{if($('Close Group Retry Call openrouter').isExecuted){const T=$('Close Group Retry Build').all().map(x=>x.json),Q=$('Close Group Retry Call openrouter').all().map(x=>x.json);T.forEach((t,j)=>{if(Q[j]&&!Q[j].error&&t.rt!==undefined)R[t.rt]=Q[j];});}}catch(e){}}}catch(e){R=[];}
-return $input.all().map((x,i)=>{const k=P.findIndex(p=>p.bt==='A'&&p.k===i);return {json:(k>=0&&R[k])?R[k]:{error:'pkgPDS: no reply in the batch call'}};});

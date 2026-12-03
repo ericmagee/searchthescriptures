@@ -98,6 +98,8 @@ function main() {
     fs.renameSync(TMP_REPACK_PATH + '.report.json', OUT_PATH + '.report.json');
   }
   if (fs.existsSync(TMP_REPACK_PATH)) fs.unlinkSync(TMP_REPACK_PATH);
+  const unpackedTmpDir = path.join(__dirname, 'unpacked_' + path.basename(TMP_REPACK_PATH, '.json'));
+  if (fs.existsSync(unpackedTmpDir)) fs.rmSync(unpackedTmpDir, { recursive: true, force: true });
 
   // Build update_workflow ops + byte-exact revert ops
   const updateOps = [];
@@ -145,14 +147,14 @@ function main() {
 
   fs.writeFileSync(OPS_PATH, JSON.stringify({
     workflowId: 'moMxiV4Irg1uRBZN',
-    package: 'REV37-COST-CAPTURE-COMPLETE',
+    package: 'REV37-V2-COST-CAPTURE-COMPLETE',
     base_version_id: baseWf.versionId,
     operations: updateOps,
   }, null, 2) + '\n', 'utf8');
 
   fs.writeFileSync(REVERT_PATH, JSON.stringify({
     workflowId: 'moMxiV4Irg1uRBZN',
-    package: 'REV37-COST-CAPTURE-COMPLETE',
+    package: 'REV37-V2-COST-CAPTURE-COMPLETE',
     reverts_to_version_id: baseWf.versionId,
     operations: revertOps,
   }, null, 2) + '\n', 'utf8');
@@ -166,7 +168,7 @@ function main() {
   }));
 
   const manifest = {
-    package: 'REV37-COST-CAPTURE-COMPLETE',
+    package: 'REV37-V2-COST-CAPTURE-COMPLETE',
     workflow_id: 'moMxiV4Irg1uRBZN',
     base_file: 'live_snapshots/wf_main_rev33_34_readback.json',
     base_version_id: baseWf.versionId,

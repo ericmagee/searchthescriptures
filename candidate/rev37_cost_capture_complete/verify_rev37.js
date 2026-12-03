@@ -263,7 +263,41 @@ function main() {
     inputItems: [{ __cc_carried: [], __a379_passes: [], __ea_save: [ea44708] }],
   });
   assert.strictEqual(ptT4b.calls.length, 1, 'Matched Early Alternate Reply + Get Early Alternate + Get Early Alternate Save must dedupe to 1 entry');
-  console.log('PASS T4: Run 44708 ea_id35 billed once (f=gemini, i=195462, o=77996, cr=0); matched responseId deduped to 1 entry');
+
+  // (c) WALL-13989 Item 5: exact live get_early_alternate() JSONB shape (NO row.id, NO reply.id, NO reply.responseId)
+  // Both with payload_sha AND without payload_sha (fallback seat_for|alt_seat|api_model|ms) must dedupe across
+  // Get Early Alternate + Get Early Alternate Save + __ea_save and bill strictly once each!
+  const eaLiveShapeSha = {
+    seat_for: 'gemini',
+    alt_seat: 'neon',
+    api_model: 'google/gemini-4-neon',
+    payload_sha: 'sha256_deadbeef_wall13989',
+    reply: { modelVersion: 'gemini-4-neon', usageMetadata: { promptTokenCount: 195462, candidatesTokenCount: 11872, thoughtsTokenCount: 66124, cachedContentTokenCount: 0 } },
+    error: null,
+    ms: 42000,
+  };
+  const eaLiveShapeNoSha = {
+    seat_for: 'qwen4max',
+    alt_seat: 'argon',
+    api_model: 'google/gemini-4-argon',
+    payload_sha: null,
+    reply: { modelVersion: 'gemini-4-argon', usageMetadata: { promptTokenCount: 100000, candidatesTokenCount: 5000, thoughtsTokenCount: 10000, cachedContentTokenCount: 0 } },
+    error: null,
+    ms: 31000,
+  };
+  const ptT4c = runPanelTokens(candWf, {
+    nodes: {
+      'Init Seats': { items: [{ run_token: 'ODV1-44708-0v78mnlv', dry: false, regrade: false }] },
+      'Build Save Body': { items: [{ saveBody: { input_tokens: 0, output_tokens: 0, cache_write_tokens: 0, cache_read_tokens: 0 } }] },
+      'Get Early Alternate': { items: [eaLiveShapeSha, eaLiveShapeNoSha] },
+      'Get Early Alternate Save': { items: [eaLiveShapeSha, eaLiveShapeNoSha] },
+    },
+    inputItems: [{ __cc_carried: [], __a379_passes: [], __ea_save: [eaLiveShapeSha, eaLiveShapeNoSha] }],
+  });
+  assert.strictEqual(ptT4c.calls.length, 2, 'Live get_early_alternate() shape (no row.id, no reply.id/responseId) must dedupe to strictly 1 per row (2 total, not 6)');
+  assert.strictEqual(ptT4c.calls[0].i, 195462);
+  assert.strictEqual(ptT4c.calls[1].i, 100000);
+  console.log('PASS T4: Run 44708 ea_id35 billed once (f=gemini, i=195462, o=77996, cr=0); matched responseId & WALL-13989 live get_early_alternate() no-id/no-responseId shapes deduped cleanly');
 
   // T5: Known-good (Rev 32 49 baseline calls parity)
   console.log('--- T5: Known-good (Run 44708 49 baseline call_costs parity) ---');

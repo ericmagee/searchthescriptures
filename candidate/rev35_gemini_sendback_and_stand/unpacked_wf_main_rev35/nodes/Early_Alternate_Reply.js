@@ -1,1 +1,0 @@
-return $input.all().map(x=>({json:x.json.__early_reply}));

@@ -1,9 +1,9 @@
 'use strict';
 /**
- * Comprehensive offline verification suite for Revision 35 (REV35-GEMINI-SENDBACK-STAND-SE-C4P):
- *   T1: Exact 13/499 node diff, canonical UTF-8 hashes, byte-exact revert roundtrip
- *   T2: Fix 1 (ASK 485 Gemini body.contents across LIB[1953/1965], LIB[2393/2394], LIB[2886/2887/2890], LIB[2926])
- *   T3: Fix 2 (stand() respecting brk[sd] in LIB[1346] & LIB[1488] on qwen4max 1320 + known-good controls)
+ * Comprehensive offline verification suite for Revision 35 v3 (REV35-V3-GEMINI-SENDBACK-KG7-SE-C4P):
+ *   T1: Exact 16/499 node diff, canonical UTF-8 hashes, byte-exact revert roundtrip, LIB 1346/1488 baseline parity
+ *   T2: Fix 1 (ASK 485 Gemini body.contents across all 7 Shared Library sites + 3 Lazy Accept Parse nodes)
+ *   T3: Fix 2 (K-G7 FORCED-line check at LIB[2094] on REAL Run 44708 gemini drv_removed[0] + hydrogen/qwen4max/argon + edge controls)
  *   T4: Fix 3 (S-E negation + .** boundary on real Run 44708 09_synthesis.md L43 + affirmative positive control)
  *   T5: Fix 4 (/DECLARED CHAIN\b/i across all 15 sites on real Run 44708 02_engine_r1.md Title Case heading)
  *   T6: Formal hygiene (zero new U+2014, zero CR, zero \uXXXX, zero 04.0 reasoning fields)
@@ -23,6 +23,8 @@ const REVERT_PATH = path.join(__dirname, 'revert_rev35.json');
 const PATCH_PATH = path.join(__dirname, 'patch_rev35_main.json');
 const SYNTH_44708 = path.join(ROOT, 'inputs', 'run_44708', '09_synthesis.md');
 const DR1_44708 = path.join(ROOT, 'inputs', 'run_44708', '02_engine_r1.md');
+const RESULT_44708 = path.join(ROOT, 'inputs', 'run_44708', 'debate_result.json');
+const JUDGMENTS_44708 = path.join(ROOT, 'inputs', 'run_44708', 'debate_judgments.json');
 
 const sha256 = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
 
@@ -165,31 +167,137 @@ function main() {
   }
   console.log('PASS T2: All 7 LIB Gemini body.contents sites + 3 Lazy Accept Parse nodes verified with OpenAI/Anthropic preserved');
 
-  // T3: Fix 2 — stand() respecting brk[sd] in LIB[1346] & LIB[1488]
-  console.log('--- T3: Fix 2 (stand() respecting brk[sd] on qwen4max 1320 + controls) ---');
-  function evalStand(standSrc, { cVal, brkVal, orig, L, unkLen }) {
-    const ctx = {
-      P: { st: { DEFENSE: { u: 'DEFENSE STANDING: ' + orig } } },
-      Lof: () => L,
-      c: { DEFENDER: cVal },
-      brk: { DEFENDER: brkVal },
-      unk: Array(unkLen || 0).fill(1),
+  // T3: Fix 2 — Blocking A (LIB 1346/1488 baseline identity) + Blocking B (K-G7 FORCED-line exemption on real Run 44708 replay + controls)
+  console.log('--- T3: Fix 2 (Blocking A LIB[1346/1488] restored + Blocking B K-G7 FORCED check on Run 44708) ---');
+  assert.strictEqual(candLib.lines[1346], baseLib.lines[1346], 'Blocking A: LIB[1346] must match baseline 03f82822 byte-for-byte');
+  assert.strictEqual(candLib.lines[1488], baseLib.lines[1488], 'Blocking A: LIB[1488] must match baseline 03f82822 byte-for-byte');
+
+  const dr44708 = JSON.parse(fs.readFileSync(RESULT_44708, 'utf8'));
+  const dj44708 = JSON.parse(fs.readFileSync(JUDGMENTS_44708, 'utf8'));
+  const gemRemoved = dr44708.drv_removed && dr44708.drv_removed[0];
+  assert(gemRemoved && gemRemoved.seat === 'gemini', 'Run 44708 drv_removed[0] must be gemini');
+  const gemRawVR = String(gemRemoved.verdict_raw || '');
+  assert.strictEqual(gemRawVR.length, 39997, 'Run 44708 gemini verdict_raw length expected 39997');
+  const forcedAt = gemRawVR.indexOf('FORCED: D5 vs C2');
+  assert(forcedAt >= 8700 && forcedAt <= 8720, 'Run 44708 gemini FORCED: D5 vs C2 expected near char 8707, got ' + forcedAt);
+
+  // Build real Run 44708 ptext using rebuilt Panel Build PWL.judgeBlock + rounds from debate_result.json
+  const pbCode = candWf.nodes.find(n => n.name === 'Panel Build').parameters.jsCode;
+  const pwlStart = pbCode.indexOf('const PWL=(()=>{');
+  const pwlEnd = pbCode.indexOf('\nconst __PCL=', pwlStart);
+  assert(pwlStart >= 0 && pwlEnd > pwlStart, 'PWL block not found in Panel Build');
+  const ctxPB = {};
+  vm.runInNewContext(C.rebuild(candLib.lines, candLib.map['REFP']) + '\nconst l2Data=()=>null;\nconst KJV_BOOKS=[];\n' + pbCode.slice(pwlStart, pwlEnd) + '\nthis.PWL=PWL;', ctxPB);
+  const ledger44708 = ctxPB.PWL.judgeBlock({
+    cr1: dr44708.claude_r1, gr1: dr44708.engine_r1,
+    cr2: dr44708.claude_r2, gr2: dr44708.engine_r2,
+    cr3: dr44708.challenger_r3, dr3: dr44708.engine_r3,
+    cr4: dr44708.challenger_r4,
+  });
+  const ptext44708 = [
+    '=== [CR1] ===\n' + dr44708.claude_r1,
+    '=== [DR1] ===\n' + dr44708.engine_r1,
+    '=== [CR2] ===\n' + dr44708.claude_r2,
+    '=== [DR2] ===\n' + dr44708.engine_r2,
+    '=== [CR3] ===\n' + dr44708.challenger_r3,
+    '=== [DR3] ===\n' + dr44708.engine_r3,
+    '=== [CR4] ===\n' + dr44708.challenger_r4,
+    '=== [DR4] ===\n' + dr44708.defender_r4,
+    ledger44708,
+  ].join('\n\n');
+
+  const loadPayloadsApi = (lib, mapKey) => {
+    const src = C.rebuild(lib.lines, lib.map[mapKey]);
+    const markers = {
+      'Panel Payloads': 'const __VCW=[];',
+      'Alternate Payloads': "const __AB=$('Alternate Build')",
+      'R2 Alternate Payloads': "const ALTB=$('R2 Alternate Build')",
+      'Extract Independent Verdict': 'PRS_CTX.R=ciRounds(drvPromptText(',
     };
-    vm.runInNewContext(standSrc + "\nthis.res = stand('DEFENDER','DEFENSE'," + JSON.stringify(orig) + ');', ctx);
-    return ctx.res;
+    const cutAt = src.indexOf(markers[mapKey]);
+    assert(cutAt > 0, 'Cut marker not found for MAP ' + mapKey);
+    const slice = src.slice(0, cutAt);
+    const mock$ = () => ({ isExecuted: false, first: () => ({ json: { run_token: dr44708.run_token, debate_id: dr44708.id, judges: [], slots: [], substitute: null } }), all: () => [] });
+    const mockInput = { first: () => ({ json: { choices: [{ message: { content: 'UNKNOWN' } }] } }) };
+    const ctx = { $: mock$, $input: mockInput };
+    vm.runInNewContext(slice + '\nthis.api={drvCheck,drvBroken,__kfHas,drvLinkMap,drvLinks,ciRounds,PRS_CTX,verdict:typeof verdict==="function"?verdict:null};', ctx);
+    ctx.api.PRS_CTX.R = ctx.api.ciRounds(ptext44708);
+    return ctx.api;
+  };
+  const basePP = loadPayloadsApi(baseLib, 'Panel Payloads');
+  const candPP = loadPayloadsApi(candLib, 'Panel Payloads');
+
+  // Verify real Run 44708 ledger maps LINK 5 -> premise 1
+  assert.strictEqual(JSON.stringify(candPP.drvLinkMap(ptext44708)['5']), '[1]', 'Run 44708 ledger must map LINK 5 to premise 1');
+
+  const gemJsonStr = gemRawVR.slice(0, gemRawVR.indexOf('\n\n[AUDIT'));
+  const gemV = candPP.verdict('gemini', gemJsonStr);
+  const gemWT = gemV.reasoning;
+  const gemCP = { DEFENDER: gemV.counted_premises_defender, CHALLENGER: gemV.counted_premises_challenger };
+  const dl44708 = candPP.drvLinks(ptext44708);
+
+  // Baseline control: reproduces K-G7 false raise on Run 44708 gemini drv_removed[0]
+  const baseGemDrv = basePP.drvCheck(gemWT, gemV.conceded_links, gemV.challenger_conceded_links, gemV.defense_standing, gemV.challenge_standing, true, dl44708);
+  const baseGemDB = basePP.drvBroken(gemWT, gemV.conceded_links, gemV.defense_standing, baseGemDrv.items, gemV.challenger_conceded_links, gemV.challenge_standing, ptext44708, gemCP);
+  assert.strictEqual(baseGemDB.items.length, 1, 'Baseline must reproduce Run 44708 K-G7 false raise');
+  assert.strictEqual(baseGemDB.items[0].rule, 'K-G7');
+  assert.strictEqual(baseGemDB.items[0].link, 'D5 vs C2');
+
+  // (a) Positive replay: actual Run 44708 drv_removed[0].verdict_raw unchanged -> 0 K-G7 violations
+  const candGemDrv = candPP.drvCheck(gemWT, gemV.conceded_links, gemV.challenger_conceded_links, gemV.defense_standing, gemV.challenge_standing, true, dl44708);
+  const candGemDB = candPP.drvBroken(gemWT, gemV.conceded_links, gemV.defense_standing, candGemDrv.items, gemV.challenger_conceded_links, gemV.challenge_standing, ptext44708, gemCP);
+  assert.strictEqual(candGemDB.items.length, 0, 'Rev35 v3 must raise 0 K-G7 on unchanged Run 44708 gemini');
+  assert.strictEqual(candGemDB.marks.length, 0, 'Rev35 v3 must emit 0 K-G7 marks on unchanged Run 44708 gemini');
+
+  // (b) Negative replay: same drv_removed[0].verdict_raw with FORCED: D5 vs C2 line stripped -> K-G7 IS raised for D5 vs C2
+  const strippedRawVR = gemRawVR.split('\n').map(l => l.replace(/\\nFORCED: D5 vs C2[^\n]*?(?=\\n[A-Z])/g, '')).join('\n');
+  assert(strippedRawVR.indexOf('FORCED: D5 vs C2') < 0 || strippedRawVR.indexOf('FORCED: D5 vs C2') !== forcedAt, 'Must strip initial FORCED: D5 vs C2 line');
+  const strippedV = candPP.verdict('gemini', strippedRawVR.slice(0, strippedRawVR.indexOf('\n\n[AUDIT')));
+  assert(!strippedV.reasoning.includes('FORCED: D5 vs C2'), 'Stripped reasoning must have no FORCED: D5 vs C2 line');
+  const negDrv = candPP.drvCheck(strippedV.reasoning, strippedV.conceded_links, strippedV.challenger_conceded_links, strippedV.defense_standing, strippedV.challenge_standing, true, dl44708);
+  const negDB = candPP.drvBroken(strippedV.reasoning, strippedV.conceded_links, strippedV.defense_standing, negDrv.items, strippedV.challenger_conceded_links, strippedV.challenge_standing, ptext44708, { DEFENDER: strippedV.counted_premises_defender, CHALLENGER: strippedV.counted_premises_challenger });
+  assert.strictEqual(negDB.items.length, 1, 'Negative control with FORCED stripped must raise K-G7');
+  assert.strictEqual(negDB.items[0].rule, 'K-G7');
+  assert.strictEqual(negDB.items[0].link, 'D5 vs C2');
+  assert.strictEqual(negDB.items[0].premise, 1);
+
+  // Also check other 3 Run 44708 panel judges (hydrogen, qwen4max, argon) raise 0 K-G7 with candidate
+  for (const row of dj44708) {
+    const rvr = String(row.verdict_raw || '');
+    const rv = candPP.verdict(row.judge_seat, rvr.slice(0, rvr.indexOf('\n\n[AUDIT')));
+    const rdrv = candPP.drvCheck(rv.reasoning, rv.conceded_links, rv.challenger_conceded_links, rv.defense_standing, rv.challenge_standing, true, dl44708);
+    const rdb = candPP.drvBroken(rv.reasoning, rv.conceded_links, rv.defense_standing, rdrv.items, rv.challenger_conceded_links, rv.challenge_standing, ptext44708, { DEFENDER: rv.counted_premises_defender, CHALLENGER: rv.counted_premises_challenger });
+    assert.strictEqual(rdb.items.length, 0, 'Run 44708 ' + row.judge_seat + ' must have 0 K-G7 with Rev35 v3');
   }
-  const baseStand1346 = baseLib.lines[1345] + '\n' + baseLib.lines[1346];
-  const candStand1346 = candLib.lines[1345] + '\n' + candLib.lines[1346];
-  // qwen4max Run 44708 row 1320: c=0, brk=2, orig='PROP-DEPENDENT'
-  assert.strictEqual(evalStand(baseStand1346, { cVal: 0, brkVal: 2, orig: 'PROP-DEPENDENT', L: 6 }), 'SELF-SUPPORTED', 'Base LIB[1346] reproduces qwen4max bug');
-  assert.strictEqual(evalStand(candStand1346, { cVal: 0, brkVal: 2, orig: 'PROP-DEPENDENT', L: 6 }), 'PROP-DEPENDENT', 'Rev35 v2 LIB[1346] preserves PROP-DEPENDENT when brk>=1');
-  assert.strictEqual(evalStand(candStand1346, { cVal: 0, brkVal: 2, orig: 'COLLAPSED', L: 6 }), 'PROP-DEPENDENT', 'Rev35 v2 LIB[1346] simplifies c=0, brk>=1 from COLLAPSED to PROP-DEPENDENT (A2)');
-  assert.strictEqual(evalStand(candStand1346, { cVal: 0, brkVal: 0, orig: 'PROP-DEPENDENT', L: 6 }), 'SELF-SUPPORTED', 'Rev35 v2 LIB[1346] returns SELF-SUPPORTED when c=0 & brk=0');
-  assert.strictEqual(evalStand(candLib.lines[1488], { cVal: 0, brkVal: 2, orig: 'PROP-DEPENDENT', L: 6 }), 'PROP-DEPENDENT', 'Rev35 v2 LIB[1488] preserves PROP-DEPENDENT when brk>=1');
-  assert.strictEqual(evalStand(candLib.lines[1488], { cVal: 0, brkVal: 2, orig: 'COLLAPSED', L: 6 }), 'PROP-DEPENDENT', 'Rev35 v2 LIB[1488] simplifies c=0, brk>=1 from COLLAPSED to PROP-DEPENDENT (A2)');
-  assert.strictEqual(evalStand(candLib.lines[1488], { cVal: 0, brkVal: 0, orig: 'PROP-DEPENDENT', L: 6 }), 'SELF-SUPPORTED', 'Rev35 v2 LIB[1488] returns SELF-SUPPORTED when c=0 & brk=0');
-  assert.strictEqual(evalStand(candLib.lines[1488], { cVal: 4, brkVal: 2, orig: 'COLLAPSED', L: 6 }), 'COLLAPSED');
-  console.log('PASS T3: Both LIB[1346] & LIB[1488] fix qwen4max (c=0, brk=2 -> PROP-DEPENDENT), simplify A2, and preserve c=0, brk=0 -> SELF-SUPPORTED');
+
+  // Edge controls: markdown/Commitment format, retracted, restated, malformed, wrong side, Challenger FORCED, and all 4 MAPs
+  const synthBase = strippedV.reasoning;
+  const runSynth = (extraLine, chMode) => {
+    const t = synthBase + '\n' + extraLine;
+    return candPP.drvBroken(t, 0, 'PROP-DEPENDENT', [], 0, 'SELF-SUPPORTED', ptext44708, { DEFENDER: [], CHALLENGER: [] });
+  };
+  const validMd = '- **FORCED (Commitment 3):** **D5 vs. C2** -- **MEANS** [DR2]: "a" -- **ANSWER** [CR4]: "b" -- **FAILS**: "b"';
+  assert.strictEqual(runSynth(validMd).items.length, 0, 'Markdown + Commitment FORCED line must skip K-G7');
+  assert.strictEqual(runSynth('RETRACTED: FORCED: D5 vs C2 -- MEANS [DR2]: "a" -- ANSWER [CR4]: "b" -- FAILS: "b"').items.length, 1, 'RETRACTED: FORCED single-line must NOT skip K-G7');
+  assert.strictEqual(runSynth('FORCED: D5 vs C2 -- MEANS [DR2]: "a" -- ANSWER [CR4]: "b" -- FAILS: "b"\n- RETRACTED: FORCED: D5 vs C2').items.length, 1, 'Separate-line RETRACTED: FORCED must NOT skip K-G7');
+  assert.strictEqual(runSynth('FORCED: D5 vs C2 -- MEANS [DR2]: "a" -- ANSWER [CR4]: "b" -- FAILS: "b"\nRETRACTED: D5 vs C2').items.length, 1, 'Separate-line RETRACTED: <pair> must NOT skip K-G7');
+  assert.strictEqual(runSynth('RESTATED: FORCED: D5 vs C2 -- MEANS [DR2]: "a" -- ANSWER [CR4]: "b" -- FAILS: "b"').items.length, 1, 'RESTATED: FORCED must NOT skip K-G7');
+  assert.strictEqual(runSynth('FORCED: D5 vs C2 -- MEANS [DR2]: "a" -- ANSWER [CR4]: "b"').items.length, 1, 'Malformed FORCED missing FAILS must NOT skip K-G7');
+  assert.strictEqual(runSynth('FORCED: D5 vs C2 -- MEANS [CR2]: "a" -- ANSWER [DR3]: "b" -- FAILS: "b"').items.length, 1, 'Wrong-side [CR2] FORCED on DEFENDER LINK BROKEN must NOT skip K-G7');
+  const chLine = 'D2 vs C3 (Acts 2:30): CHALLENGER LINK BROKEN -- left unanswered by challenger';
+  const chForced = 'FORCED: D2 vs C3 -- MEANS [CR1]: "a" -- ANSWER [DR2]: "b" -- FAILS: "b"';
+  assert.strictEqual(candPP.drvBroken(chLine, 0, 'SELF-SUPPORTED', [], 0, 'PROP-DEPENDENT', ptext44708, null).items.length, 1, 'CHALLENGER without FORCED must raise K-G7');
+  assert.strictEqual(candPP.drvBroken(chLine + '\n' + chForced, 0, 'SELF-SUPPORTED', [], 0, 'PROP-DEPENDENT', ptext44708, null).items.length, 0, 'CHALLENGER with [CR1] FORCED must skip K-G7');
+
+  // Verify all other 3 MAPs using drvBroken ('Alternate Payloads', 'R2 Alternate Payloads', 'Extract Independent Verdict') behave identically
+  for (const mk of ['Alternate Payloads', 'R2 Alternate Payloads', 'Extract Independent Verdict']) {
+    const api = loadPayloadsApi(candLib, mk);
+    const outOk = api.drvBroken(gemWT, gemV.conceded_links, gemV.defense_standing, candGemDrv.items, gemV.challenger_conceded_links, gemV.challenge_standing, ptext44708, gemCP);
+    const outNeg = api.drvBroken(strippedV.reasoning, strippedV.conceded_links, strippedV.defense_standing, negDrv.items, strippedV.challenger_conceded_links, strippedV.challenge_standing, ptext44708, { DEFENDER: strippedV.counted_premises_defender, CHALLENGER: strippedV.counted_premises_challenger });
+    assert.strictEqual(outOk.items.length, 0, mk + ' positive Run 44708 replay must raise 0 K-G7');
+    assert.strictEqual(outNeg.items.length, 1, mk + ' negative Run 44708 replay must raise K-G7');
+  }
+  console.log('PASS T3: LIB[1346/1488] baseline-exact; Run 44708 gemini replay (FORCED at char ' + forcedAt + ') 1->0 K-G7 + stripped negative control ->1 K-G7; 4/4 MAPs + all controls verified');
 
   // T4: Fix 3 — S-E negation + .** sentence boundary on real Run 44708 09_synthesis.md
   console.log('--- T4: Fix 3 (S-E negation + .** boundary on Run 44708 09_synthesis.md + positive control) ---');

@@ -1,2 +1,0 @@
-let P={};try{P=$('C2B Extract').first().json||{};}catch(e){P={};}const U=Array.isArray(P.l2_urls)&&P.l2_urls.length?P.l2_urls:['https://bhffmkginddovmdcpnty.supabase.co/rest/v1/original_words?select=book&id=eq.-1'];
-return U.map(url=>({json:{url}}));

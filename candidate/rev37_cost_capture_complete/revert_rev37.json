@@ -1,6 +1,6 @@
 {
   "workflowId": "moMxiV4Irg1uRBZN",
-  "package": "REV37-COST-CAPTURE-COMPLETE",
+  "package": "REV37-V2-COST-CAPTURE-COMPLETE",
   "reverts_to_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
   "operations": [
     {

@@ -1,1 +1,0 @@
-return $('Anticheat Build').all();  

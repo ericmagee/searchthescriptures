@@ -1,7 +1,0 @@
-function resolveBody(it){const n=it.bt==='C'?'Close Enforcer Build':'Assume Check Build';const s=it.bt==='C'?'cec_skip':'acx_skip';const a=$(n).all().map(x=>x.json).filter(j=>j&&j[s]!==true);const j=a[it.k];if(!j)return undefined;if(j.body)return j.body;if(j.copy===2&&a[it.k-1]&&a[it.k-1].side===j.side&&a[it.k-1].body)return Object.assign({},a[it.k-1].body);return undefined;}
-const items=$input.all().map(x=>x.json);
-if(!items.length)return [];
-function closeSuffix(it){if(!it||it.bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];return (j&&j.side==='CHALLENGER')?':close_c':':close_d';}
-function closePrimers(arr){const idxs=[];const seen=new Set();arr.forEach((it,i)=>{if(!it||it.bt!=='C')return;const s=closeSuffix(it);if(!seen.has(s)){seen.add(s);idxs.push(i);}});if(!idxs.length&&arr.length)idxs.push(0);return idxs;}
-const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';
-return closePrimers(items).map(idx=>{const it=items[idx];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(b&&b.model||''))?'openrouter':(/^(?:x-ai\/)?grok-/i.test(String(b&&b.model||''))?'grok':(/^(?:google\/|models\/)?gemini-/i.test(String(b&&b.model||''))?'gemini':'openai')));return {json:{idx,total:items.length,bt:it.bt,k:it.k,fam,model:(b&&b.model)||'',cache_key:RT+closeSuffix(it),body:b}};});

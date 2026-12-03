@@ -1,1 +1,0 @@
-return $('Close Enforcer Build').all();  

@@ -1,19 +1,19 @@
 {
-  "package": "REV35-36-37-STACKED",
+  "package": "REV35V3-36-37V2-STACKED",
   "packages_included": [
-    "REV35-V2-GEMINI-SENDBACK-STAND-SE-C4P",
+    "REV35-V3-GEMINI-SENDBACK-KG7-SE-C4P",
     "REV36-GATE-B7-CURE-FP-AND-PRESS",
-    "REV37-COST-CAPTURE-COMPLETE"
+    "REV37-V2-COST-CAPTURE-COMPLETE"
   ],
   "workflow_id": "moMxiV4Irg1uRBZN",
   "base_file": "live_snapshots/wf_main_rev33_34_readback.json",
   "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
   "base_lib_sha16": "171e5ebb4ca4b86d",
-  "new_lib_sha16": "a5ceb38f6e03e1bf",
+  "new_lib_sha16": "818dcd14a1fceecb",
   "base_map_sha16_engine": "d71cdd65995d47c4",
-  "new_map_sha16_engine": "f2d954a1dd06dd9b",
+  "new_map_sha16_engine": "e6f5fb982bc94a0d",
   "candidate_file": "candidate/rev35_36_37_stacked/wf_main_rev35_36_37_stacked.json",
-  "candidate_sha256": "fb4e75615c74c25652fe95e826273ea5e12c959e81fb089bacec278434caebf7",
+  "candidate_sha256": "00fbcef135ffbbdc71d872e29fbbe35193165aed2d406e4ea248c07280132e90",
   "base_nodes_count": 499,
   "cand_nodes_count": 500,
   "nodes_modified_count": 22,
@@ -217,10 +217,10 @@
     "Shared Library": {
       "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
       "base_sha256": "8004941741a59edb1f7947a8231de195c8287582e19856621b29025528da4fd9",
-      "cand_sha256": "f4c0b717ea6a63a113a7a2568260fafd0358498377f7f544ddf4edeae2897844",
+      "cand_sha256": "07545cf4aaec6f9540d7938ed8fe4320db002d3b6354992a733a867eea072534",
       "base_len": 1497711,
-      "cand_len": 1503264,
-      "delta_chars": 5553
+      "cand_len": 1504007,
+      "delta_chars": 6296
     }
   },
   "ops_file": "candidate/rev35_36_37_stacked/update_workflow_ops_rev35_36_37.json",

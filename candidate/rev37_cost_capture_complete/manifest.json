@@ -1,14 +1,14 @@
 {
-  "package": "REV37-COST-CAPTURE-COMPLETE",
+  "package": "REV37-V2-COST-CAPTURE-COMPLETE",
   "workflow_id": "moMxiV4Irg1uRBZN",
   "base_file": "live_snapshots/wf_main_rev33_34_readback.json",
   "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
   "base_lib_sha16": "171e5ebb4ca4b86d",
-  "new_lib_sha16": "d8ac132bbde400dd",
+  "new_lib_sha16": "7c2b094d0787c1b4",
   "base_map_sha16_engine": "d71cdd65995d47c4",
-  "new_map_sha16_engine": "5ffa61cdb8641449",
+  "new_map_sha16_engine": "56ed8df10f0ef377",
   "candidate_file": "candidate/rev37_cost_capture_complete/wf_main_rev37.json",
-  "candidate_sha256": "5138086001b1afd480bb2e2694e859209448b8ae51521668423aba550d81f781",
+  "candidate_sha256": "f4f56067578ae9ef93fede4e9f97c8769df57b13b2b04ce1dddd931dcaa1cf5b",
   "base_nodes_count": 499,
   "cand_nodes_count": 500,
   "nodes_modified_count": 6,
@@ -67,10 +67,10 @@
     "Shared Library": {
       "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
       "base_sha256": "8004941741a59edb1f7947a8231de195c8287582e19856621b29025528da4fd9",
-      "cand_sha256": "12faf3a91008d1c4f69adf8b72710e6b0811f2569afa186d66492b9071417286",
+      "cand_sha256": "cb4319e0e0386026f559f9666b202c07b9c2298eb5875e1b1286e6dc60500818",
       "base_len": 1497711,
-      "cand_len": 1501343,
-      "delta_chars": 3632
+      "cand_len": 1501707,
+      "delta_chars": 3996
     }
   },
   "map_sources_changed_count": 10,
@@ -120,8 +120,8 @@
     {
       "entry": "Panel Tokens",
       "old_n": 15102,
-      "new_n": 17077,
-      "sha256": "2dad92c84a9ac5866c5b4006d470d83bfe96939b1f5372656d41b4a7da9ca8eb"
+      "new_n": 17441,
+      "sha256": "ed9b6a099da625b15efe3366442d267304e629cface91fa90a851ef6da3b5fd9"
     },
     {
       "entry": "R2 Alternate Cure Normalize",

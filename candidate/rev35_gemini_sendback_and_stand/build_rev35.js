@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Build Revision 35 (REV35-GEMINI-SENDBACK-STAND-SE-C4P) on base live 03f82822.
+ * Build Revision 35 v3 (REV35-V3-GEMINI-SENDBACK-KG7-SE-C4P) on base live 03f82822.
  * Strictly OFFLINE. Zero live n8n, Supabase, or git writes.
  * Usage:
  *   node candidate/rev35_gemini_sendback_and_stand/build_rev35.js [--base <path>] [--out-dir <path>]
@@ -46,8 +46,14 @@ function main() {
   process.stdout.write(repackOut);
 
   const summary = JSON.parse(repackOut);
-  if (!fs.existsSync(candPath + '.report.json')) {
-    fs.writeFileSync(candPath + '.report.json', JSON.stringify(summary, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(candPath + '.report.json', JSON.stringify(summary, null, 2) + '\n', 'utf8');
+  const unpackedTmp = path.join(args.outDir, 'unpacked_' + path.basename(candPath, '.json'));
+  if (fs.existsSync(unpackedTmp)) {
+    fs.rmSync(unpackedTmp, { recursive: true, force: true });
+  }
+  const legacyRep = path.join(args.outDir, 'wf_main_rev35.report.json');
+  if (fs.existsSync(legacyRep)) {
+    fs.rmSync(legacyRep, { force: true });
   }
 
   const baseRaw = fs.readFileSync(args.base, 'utf8');
@@ -114,20 +120,20 @@ function main() {
 
   fs.writeFileSync(opsPath, JSON.stringify({
     workflowId: candWf.id,
-    package: 'REV35-V2-GEMINI-SENDBACK-STAND-SE-C4P',
+    package: 'REV35-V3-GEMINI-SENDBACK-KG7-SE-C4P',
     base_version_id: baseWf.versionId || null,
     operations: updateOps,
   }, null, 2) + '\n', 'utf8');
 
   fs.writeFileSync(revertPath, JSON.stringify({
     workflowId: baseWf.id,
-    package: 'REV35-GEMINI-SENDBACK-STAND-SE-C4P_REVERT',
+    package: 'REV35-V3-GEMINI-SENDBACK-KG7-SE-C4P_REVERT',
     target_version_id: baseWf.versionId || null,
     operations: revertOps,
   }, null, 2) + '\n', 'utf8');
 
   const manifest = {
-    package: 'REV35-V2-GEMINI-SENDBACK-STAND-SE-C4P',
+    package: 'REV35-V3-GEMINI-SENDBACK-KG7-SE-C4P',
     workflow_id: candWf.id,
     base_file: path.relative(ROOT, args.base).replace(/\\/g, '/'),
     base_version_id: baseWf.versionId || null,

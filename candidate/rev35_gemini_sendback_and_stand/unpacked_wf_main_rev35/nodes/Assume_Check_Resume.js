@@ -1,1 +1,0 @@
-return $('Assume Check Build').all();  

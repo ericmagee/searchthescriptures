@@ -1,1 +1,0 @@
-return $('Judge Enforcer Build').all().map(x=>{if(!x||!x.json||!Object.prototype.hasOwnProperty.call(x.json,'rounds516'))return x;const j=Object.assign({},x.json);delete j.rounds516;return Object.assign({},x,{json:j});}); /* ASK 516b: the rounds are held once, on Judge Enforcer Build */  

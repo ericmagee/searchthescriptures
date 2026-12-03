@@ -88,9 +88,11 @@ function buildPartialStack(label, opsList, includeEaSave) {
     wf.connections['Derive Outcome'].main[0] = [{ node: EA_SAVE_NAME, type: 'main', index: 0 }];
     wf.connections[EA_SAVE_NAME] = { main: [[{ node: 'Panel Done', type: 'main', index: 0 }]] };
   }
-  for (const f of [tmpPatch, tmpOut, tmpOut + '.report.json']) {
+  for (const f of [tmpPatch, tmpOut, tmpOut + '.report.json', tmpOut.replace(/\.json$/, '.report.json')]) {
     if (fs.existsSync(f)) fs.unlinkSync(f);
   }
+  const unpackedPartial = path.join(__dirname, 'unpacked_' + path.basename(tmpOut, '.json'));
+  if (fs.existsSync(unpackedPartial)) fs.rmSync(unpackedPartial, { recursive: true, force: true });
   return wf;
 }
 
@@ -129,8 +131,8 @@ function main() {
   assertZeroCollisions(p35, p36, p37);
 
   const combinedPatch = {
-    name: 'REV35-36-37-STACKED',
-    description: 'ASK 445 Combined 3-Package Stack: Rev 35 v2 (Gemini body.contents + stand() + S-E + DECLARED CHAIN/i) + Rev 36 (E-GATE B7 + drvStripQ + Cure/K-G7 + Assume Check Build) + Rev 37 (Cure/FUM __cc_carried + multi-pass R2 __a379_passes + Get Early Alternate Save).',
+    name: 'REV35V3-36-37V2-STACKED',
+    description: 'ASK 445 Combined 3-Package Stack v2: Rev 35 v3 (Gemini body.contents + LIB[2094] K-G7 standing FORCED + S-E + DECLARED CHAIN/i; ASK 517 stand() untouched) + Rev 36 (E-GATE B7 + drvStripQ + Cure/K-G7 + Assume Check Build) + Rev 37 v2 (Cure/FUM __cc_carried + multi-pass R2 __a379_passes + Get Early Alternate Save + WALL-13989 payload_sha dedupe).',
     base_version_id: '03f82822-58c8-48ef-b844-00b8f8ba948a',
     ops: [...p35.ops, ...p36.ops, ...p37.ops],
   };
@@ -175,7 +177,13 @@ function main() {
   if (fs.existsSync(TMP_REPACK_PATH + '.report.json')) {
     fs.renameSync(TMP_REPACK_PATH + '.report.json', OUT_PATH + '.report.json');
   }
+  const altRepackRep = TMP_REPACK_PATH.replace(/\.json$/, '.report.json');
+  if (fs.existsSync(altRepackRep)) {
+    fs.renameSync(altRepackRep, OUT_PATH + '.report.json');
+  }
   if (fs.existsSync(TMP_REPACK_PATH)) fs.unlinkSync(TMP_REPACK_PATH);
+  const unpackedMain = path.join(__dirname, 'unpacked_' + path.basename(TMP_REPACK_PATH, '.json'));
+  if (fs.existsSync(unpackedMain)) fs.rmSync(unpackedMain, { recursive: true, force: true });
 
   // Build full forward ops + full revert ops
   const updateOps = [];
@@ -218,8 +226,8 @@ function main() {
   fs.writeFileSync(path.join(__dirname, 'revert_pkg_rev37_from_stack.json'), JSON.stringify(diffToOps(candWf, wf35_36, 'REVERT-REV37-FROM-STACK'), null, 2) + '\n', 'utf8');
 
   const manifest = {
-    package: 'REV35-36-37-STACKED',
-    packages_included: ['REV35-V2-GEMINI-SENDBACK-STAND-SE-C4P', 'REV36-GATE-B7-CURE-FP-AND-PRESS', 'REV37-COST-CAPTURE-COMPLETE'],
+    package: 'REV35V3-36-37V2-STACKED',
+    packages_included: ['REV35-V3-GEMINI-SENDBACK-KG7-SE-C4P', 'REV36-GATE-B7-CURE-FP-AND-PRESS', 'REV37-V2-COST-CAPTURE-COMPLETE'],
     workflow_id: 'moMxiV4Irg1uRBZN',
     base_file: 'live_snapshots/wf_main_rev33_34_readback.json',
     base_version_id: baseWf.versionId,

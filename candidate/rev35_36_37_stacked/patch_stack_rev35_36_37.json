@@ -1,6 +1,6 @@
 {
-  "name": "REV35-36-37-STACKED",
-  "description": "ASK 445 Combined 3-Package Stack: Rev 35 v2 (Gemini body.contents + stand() + S-E + DECLARED CHAIN/i) + Rev 36 (E-GATE B7 + drvStripQ + Cure/K-G7 + Assume Check Build) + Rev 37 (Cure/FUM __cc_carried + multi-pass R2 __a379_passes + Get Early Alternate Save).",
+  "name": "REV35V3-36-37V2-STACKED",
+  "description": "ASK 445 Combined 3-Package Stack v2: Rev 35 v3 (Gemini body.contents + LIB[2094] K-G7 standing FORCED + S-E + DECLARED CHAIN/i; ASK 517 stand() untouched) + Rev 36 (E-GATE B7 + drvStripQ + Cure/K-G7 + Assume Check Build) + Rev 37 v2 (Cure/FUM __cc_carried + multi-pass R2 __a379_passes + Get Early Alternate Save + WALL-13989 payload_sha dedupe).",
   "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
   "ops": [
     {
@@ -111,19 +111,11 @@
       "expect": 1
     },
     {
-      "id": "rev35_fix2_lib1346_stand_brk",
+      "id": "rev35_fix2_lib2094_kg7_forced",
       "target": "lib",
-      "lib_index": 1346,
-      "find": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:'SELF-SUPPORTED';",
-      "replace": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:(brk[sd]>=1?'PROP-DEPENDENT':'SELF-SUPPORTED');",
-      "expect": 1
-    },
-    {
-      "id": "rev35_fix2_lib1488_stand_brk",
-      "target": "lib",
-      "lib_index": 1488,
-      "find": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:'SELF-SUPPORTED';};",
-      "replace": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:(brk[sd]>=1?'PROP-DEPENDENT':'SELF-SUPPORTED');};",
+      "lib_index": 2094,
+      "find": "  if((prior||[]).some(x=>x.rule==='K-G1'&&x.link===id))continue;",
+      "replace": "  const __sd7=g[1].split(' ')[0];if((prior||[]).some(x=>x.rule==='K-G1'&&x.link===id)||(typeof __kfHas==='function'&&__kfHas(text,id,__sd7)&&!T.replace(/\\\\n/g,'\\n').split('\\n').some(l=>{const rm=l.replace(/\\\\+/g,'').replace(/^(?:[-•>]|\\d+[.)])\\s*/,'').trim().match(/^RETRACTED\\s*:\\s*(?:K-[A-Z]+\\d*\\s+|FORCED(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:\\s*)?(D\\d+\\s+VS\\.?\\s+C\\d+)\\b/i);return !!rm&&rm[1].replace(/\\s+VS\\.?\\s+/i,' vs ').toUpperCase()===id.toUpperCase();})))continue;",
       "expect": 1
     },
     {
@@ -530,7 +522,7 @@
       "target": "lib",
       "lib_index": 3880,
       "find": " a.forEach((x,k)=>{let j=(x&&x.json)||{};if(n==='Get Early Alternate'){j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage&&!j.usageMetadata)return;}  if(j.id){if(__SN.has(j.id))return;__SN.add(j.id);}__CC.push(__CU(n,k,j));});}}catch(x){}",
-      "replace": " a.forEach((x,k)=>{let j=(x&&x.json)||{};let __eaRowId=null;if(n==='Get Early Alternate'||n==='Get Early Alternate Save'){__eaRowId=x&&x.json&&x.json.id!=null?'ea_row:'+x.json.id:null;j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage&&!j.usageMetadata)return;}const __dk=j.id||j.responseId||__eaRowId;if(__dk){if(__SN.has(__dk))return;__SN.add(__dk);}__CC.push(__CU(n,k,j));});}}catch(x){__ccErr.push('loop: '+String(x&&x.message||x).slice(0,120));}try{let __cr=[];try{const __in0=$input.first().json||{};if(Array.isArray(__in0.__cc_carried))__cr=__in0.__cc_carried;}catch(e){}if(!__cr.length){for(const __fn of [()=>$('Panel Done'),()=>$('Alternate Merge'),()=>$('Panel Cure Check')]){try{if(__fn().isExecuted){const __v=__fn().first().json&&__fn().first().json.__cc_carried;if(Array.isArray(__v)&&__v.length){__cr=__v;break;}}}catch(e){}}}let __ck=0;for(const c of __cr){if(!c||(!c.usage&&!c.usageMetadata))continue;const __dk=c.id||c.responseId||null;if(__dk){if(__SN.has(__dk))continue;__SN.add(__dk);}else if(__CC.some(e=>e.n===c.n))continue;__CC.push(__CU(c.n||'Carried Cure Call',__ck++,c));}}catch(x){}try{const __in0=$input.first().json||{};const __eas=Array.isArray(__in0.__ea_save)?__in0.__ea_save:[];__eas.forEach((r,k)=>{if(!r||!r.reply||typeof r.reply!=='object')return;const j=r.reply;if(!j.usage&&!j.usageMetadata)return;const __eaRowId=r.id!=null?'ea_row:'+r.id:null;const __dk=j.id||j.responseId||__eaRowId;if(__dk){if(__SN.has(__dk))return;__SN.add(__dk);}__CC.push(__CU('Get Early Alternate Save',k,j));});}catch(x){}",
+      "replace": " a.forEach((x,k)=>{const __eaKey=r=>!r?null:(typeof r.payload_sha==='string'&&r.payload_sha?'ea_row:'+r.payload_sha:'ea_row:'+(r.seat_for||'')+'|'+(r.alt_seat||'')+'|'+(r.api_model||'')+'|'+(r.ms==null?'':r.ms));let j=(x&&x.json)||{};let __eaRowId=null;if(n==='Get Early Alternate'||n==='Get Early Alternate Save'){__eaRowId=__eaKey(x&&x.json);j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage&&!j.usageMetadata)return;}const __dk=j.id||j.responseId||__eaRowId;if(__dk){if(__SN.has(__dk))return;__SN.add(__dk);}__CC.push(__CU(n,k,j));});}}catch(x){__ccErr.push('loop: '+String(x&&x.message||x).slice(0,120));}try{let __cr=[];try{const __in0=$input.first().json||{};if(Array.isArray(__in0.__cc_carried))__cr=__in0.__cc_carried;}catch(e){}if(!__cr.length){for(const __fn of [()=>$('Panel Done'),()=>$('Alternate Merge'),()=>$('Panel Cure Check')]){try{if(__fn().isExecuted){const __v=__fn().first().json&&__fn().first().json.__cc_carried;if(Array.isArray(__v)&&__v.length){__cr=__v;break;}}}catch(e){}}}const __preN=new Set(__CC.map(e=>e.n));let __ck=0;for(const c of __cr){if(!c||(!c.usage&&!c.usageMetadata))continue;const __dk=c.id||c.responseId||null;if(__dk){if(__SN.has(__dk))continue;__SN.add(__dk);}else if(__preN.has(c.n))continue;__CC.push(__CU(c.n||'Carried Cure Call',__ck++,c));}}catch(x){}try{const __eaKey=r=>!r?null:(typeof r.payload_sha==='string'&&r.payload_sha?'ea_row:'+r.payload_sha:'ea_row:'+(r.seat_for||'')+'|'+(r.alt_seat||'')+'|'+(r.api_model||'')+'|'+(r.ms==null?'':r.ms));const __in0=$input.first().json||{};const __eas=Array.isArray(__in0.__ea_save)?__in0.__ea_save:[];__eas.forEach((r,k)=>{if(!r||!r.reply||typeof r.reply!=='object')return;const j=r.reply;if(!j.usage&&!j.usageMetadata)return;const __eaRowId=__eaKey(r);const __dk=j.id||j.responseId||__eaRowId;if(__dk){if(__SN.has(__dk))return;__SN.add(__dk);}__CC.push(__CU('Get Early Alternate Save',k,j));});}catch(x){}",
       "expect": 1
     },
     {
