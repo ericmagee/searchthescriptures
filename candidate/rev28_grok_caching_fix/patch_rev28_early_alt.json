@@ -1,0 +1,26 @@
+{
+  "package": "REVISION 28 (REV28-GROK-CACHING-FIX)",
+  "workflow": "early_alt",
+  "base": {
+    "path": "live_snapshots/wf_early_alt_rev26_readback.json",
+    "id": "SX4ZWtgHNs96uBOo",
+    "versionId": "34eacbf7-2445-4c52-8d33-ab7830ac5542",
+    "canon_md5": "1a5fc75ee855f8dfa0158a5919908fd0",
+    "canon_bytes": 41675
+  },
+  "target": {
+    "canon_md5": "8c29aed75bcbd69bddad116638e10b5c",
+    "canon_bytes": 41731
+  },
+  "ops": [
+    {
+      "id": "R28-EARLY-ALT-CONV-ID",
+      "workflow": "early_alt",
+      "target": "node",
+      "node": "Prepare Early Alt Request",
+      "node_id": "81a42f6b-2893-4699-87af-4906e4672715",
+      "target_text": "      route_idx,\n      conv_id: convId,\n      req_body: res.req_body,",
+      "replacement": "      route_idx,\n      conv_id: res.fam === 'grok' ? String(cacheKey || convId || '') : convId,\n      req_body: res.req_body,"
+    }
+  ]
+}

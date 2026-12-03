@@ -1,0 +1,404 @@
+{
+  "package": "REVISION 28 (REV28-GROK-CACHING-FIX)",
+  "strictly_offline": true,
+  "scope": "Bug G1 (Enforcer Batch Rest Route & Close Batch Rest Route add 3rd output for RS.enforcer.fam === grok -> Enforcer Batch Rest Direct grok & Close Batch Rest Direct grok targeting https://api.x.ai/v1/chat/completions with Grok API Key 2bQmRJpPY4najNac, model ^x-ai/ stripped, header x-grok-conv-id = $json.cache_key, clean {role, content} messages, exact index reconstruction, and Panel/Salvage Tokens + Shared Library LIB[3860]/[3870] tracking), Bug G2 (set output conv_id to String(cacheKey || convId) when res.fam === grok in all 4 sibling Prepare * Request nodes + fix Call grok x-grok-conv-id expression in wf_ppj so scoped $json.conv_id takes precedence over raw Panel Judge Call body.conv_id; preserve clean {role, content} messages on api.x.ai and keep reasoning_details forwarding strictly on openrouter). Child untouched.",
+  "main_changed": true,
+  "ppj_changed": true,
+  "direct_changed": true,
+  "early_alt_changed": true,
+  "cure_changed": true,
+  "child_changed": false,
+  "child_ref": {
+    "id": "MqQHRl7mQQ0z8QdT",
+    "base_path": "live_snapshots/wf_child_rev27_readback.json",
+    "versionId": "5e17ecd9-bd4a-4c98-9ad0-dc33eeaac6b8",
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "canon_bytes": 81895
+  },
+  "shared_library_changed": true,
+  "shared_library": {
+    "base_sha16": "a490f053d12480af",
+    "new_sha16": "18aa651faeff7b56",
+    "base_map_sha16_engine": "54b73b9837549a97",
+    "new_map_sha16_engine": "6d9684b01cb83822",
+    "lines_count": 3953,
+    "lines_changed": [
+      3860,
+      3870
+    ],
+    "map_n_changed": {
+      "Panel Tokens": {
+        "old": 14644,
+        "new": 14867
+      }
+    },
+    "idx_verified": true,
+    "main_unpack_ok": true,
+    "main_stub_nodes": 108,
+    "child_unpack_ok": true,
+    "child_stub_nodes": 16
+  },
+  "sibling_helper": {
+    "sha256": "1be2dbc2a0e3bb8389ad81c8f8833bccb7be3a8875a047e2fa15eefdb2a665f2",
+    "len": 24344,
+    "byte_identical_across": [
+      "ppj",
+      "direct",
+      "early_alt",
+      "cure"
+    ]
+  },
+  "guardrails": {
+    "emDash": 0,
+    "cr": 0,
+    "r040": 0,
+    "s3": 0
+  },
+  "workflows": {
+    "main": {
+      "id": "moMxiV4Irg1uRBZN",
+      "base_path": "live_snapshots/wf_main_rev27_readback.json",
+      "base_versionId": "1f644a19-3bd8-401a-a3b6-7e815af1c659",
+      "base_canon_md5": "f8bdcb00dbeccc177e64e0277b962c2d",
+      "base_canon_bytes": 3403131,
+      "cand_canon_md5": "55586901d5f723b62073f6517d08ebac",
+      "cand_canon_bytes": 3406986,
+      "ops_count": 14,
+      "nodes_modified": [
+        "Shared Library",
+        "Panel Tokens",
+        "Salvage Tokens",
+        "Enforcer Batch Split",
+        "Enforcer Batch Rest Prep",
+        "Enforcer Batch Rest Route",
+        "Enforcer Batch Rest Direct grok",
+        "Enforcer Group Batch Call openrouter",
+        "Close Batch Split",
+        "Close Batch Rest Prep",
+        "Close Batch Rest Route",
+        "Close Batch Rest Direct grok",
+        "Close Group Batch Call openrouter"
+      ],
+      "nodes_added": [
+        "Enforcer Batch Rest Direct grok",
+        "Close Batch Rest Direct grok"
+      ],
+      "node_hashes": {
+        "Shared Library": {
+          "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "0496f8449e5756b92ba6df1b0af0e8c6c705e3c3082c8960963d967f17794e33",
+          "after_sha256": "6733e13c2529635596914062115936d35681725db347d51e16125d4628497eb6",
+          "before_js_sha256": "4b9d8d2b1f00cb00886551c1108519d31eca7257d873ddcfed05ac711761040e",
+          "after_js_sha256": "6d08868967f85ee781b44aebe81fc8f30b3f3cff42ea4b46995fe142db44bc58",
+          "before_js_len": 1496109,
+          "after_js_len": 1496336
+        },
+        "Panel Tokens": {
+          "id": "e8d1e98d-0f5a-43e0-a125-37e36fad1729",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "e360ec926736f50bf044b1954b2eab1863da376028593f74c453e18ff0f93211",
+          "after_sha256": "a14e2742c5888455fab6100f2b1e9a5bbf6eb3b6af88c02ace4edbf297c1b159",
+          "before_js_sha256": "3c33e8735eb7ad9b5e82206ee1af54de66948e28d29a4d4fa62270eb87db5426",
+          "after_js_sha256": "de868ed4b056f022302affef5b03950b5f756b55d02fe73cd68f27da2e2de517",
+          "before_js_len": 5236,
+          "after_js_len": 5307
+        },
+        "Salvage Tokens": {
+          "id": "9ee71bd5-5900-4598-a920-b8f2821f4b3f",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "e360ec926736f50bf044b1954b2eab1863da376028593f74c453e18ff0f93211",
+          "after_sha256": "a14e2742c5888455fab6100f2b1e9a5bbf6eb3b6af88c02ace4edbf297c1b159",
+          "before_js_sha256": "3c33e8735eb7ad9b5e82206ee1af54de66948e28d29a4d4fa62270eb87db5426",
+          "after_js_sha256": "de868ed4b056f022302affef5b03950b5f756b55d02fe73cd68f27da2e2de517",
+          "before_js_len": 5236,
+          "after_js_len": 5307
+        },
+        "Enforcer Batch Split": {
+          "id": "3156ccee-eded-4ad0-b64b-09127cbbf594",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "2cbd4ce9086c2d4bfd110cfdb2e8ddc1c59dbc29312fad92ef66f5ce83842a52",
+          "after_sha256": "9533848d33105e629bbcd9ac2f8841466e12987b38b7511ea27e049b9dd40f51",
+          "before_js_sha256": "774a2b859f01ea082981fd3b959007d138c1e82a27627df4680e910399271ca5",
+          "after_js_sha256": "ed0f215959d133e6892c6f16b1c3cabbb2d776f006229eb62aaf989bada77676",
+          "before_js_len": 1285,
+          "after_js_len": 1352
+        },
+        "Enforcer Batch Rest Prep": {
+          "id": "2fb9a0e0-fc9d-43e2-a830-e7f527ff0e51",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "77a1af68376cdebb50ce7f43b644b057851dbd4e7bfb5032e3ad9434ba0d272c",
+          "after_sha256": "faba72a9a62c1ce43eef0dfe381ee56cad8bba070034c0d255ebd7be3d34e0bf",
+          "before_js_sha256": "96218173630c9419417c978dd501ec75dd26040ea4a1123e76eab232b85d786f",
+          "after_js_sha256": "48b89a77bde76a826e4a0d3c74db066dc1883f412cf0bcc9ece6228c223f9a8d",
+          "before_js_len": 1807,
+          "after_js_len": 2468
+        },
+        "Enforcer Batch Rest Route": {
+          "id": "bedc9feb-8204-4371-82e5-735720eb7f2d",
+          "type": "n8n-nodes-base.switch",
+          "added": false,
+          "before_sha256": "c4fe20e3444d3ac57026ce277e41611d67b74f3b0ffd13f6fc8f56a1a576ee20",
+          "after_sha256": "c13da9dda4bfd7fddb074dc3185008d2bb2bcf8a68ba1f866bbaad2afe8b15cc"
+        },
+        "Enforcer Batch Rest Direct grok": {
+          "id": "c8e2a101-7f4d-4b8c-9e1a-28e001000001",
+          "type": "n8n-nodes-base.httpRequest",
+          "added": true,
+          "before_sha256": null,
+          "after_sha256": "97cd0bc2458a3eb9ec0d919b73343fa7eb5b32254d3c35ba198e2ca7257c4a28"
+        },
+        "Enforcer Group Batch Call openrouter": {
+          "id": "ab1e59aa-38db-4853-b2c5-553f98b39cba",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "185ffdcb8d571fa4f3f5674a73677dd178a29a41e4c7ded76fbc4c4451ac36db",
+          "after_sha256": "73661b1e5e18e9b939f5360794cbe28b43c0238dfe8a17545b35bebfb3351d17",
+          "before_js_sha256": "541d18411dc4c6fb896b2a60071f709f5fb46f2c1d4a747d07a2ac21377b1227",
+          "after_js_sha256": "591945d7457c774d59bf10adf5d94e9fb151d35c6034e6597dcc99ae3449e786",
+          "before_js_len": 1437,
+          "after_js_len": 2129
+        },
+        "Close Batch Split": {
+          "id": "9dc83618-0f4d-46dc-b9a2-b714a963d821",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "128b0a3e5d646b49a293a04f9e4bf28e2d00494f503645b6f2dd3d144e9d4e5a",
+          "after_sha256": "f1640cfb0c5fd1dca14188be7c5212020748c3c82a6d79c7a12980e1c4f09f08",
+          "before_js_sha256": "4f0a985036f2eb0b7d510c2dca2291e3a3fde6aaa960718df4942bfd6ab6124b",
+          "after_js_sha256": "1715d7e5db83a6a13c58c96e02ae1598167c45550d3893cf6e510e1115bf897c",
+          "before_js_len": 1335,
+          "after_js_len": 1394
+        },
+        "Close Batch Rest Prep": {
+          "id": "2af059b5-f98d-4ef0-b517-cd5bea83e37b",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "4ac9bca06b09fe4af77edc6dc3bc507e1c35dd6bacc003233e42651cc4acab9b",
+          "after_sha256": "a8a249936f3bbeb6bc43f7d634b6cce39c85c2a7fe94347c2e904fde0c2d31d6",
+          "before_js_sha256": "c7efac39cca785871c021f942ca91f256124d1cf70343f44ed56ba18753a08bc",
+          "after_js_sha256": "7049a6b587810fa50649fba6ec9c6145d4a6cff0290bc6f2dd91dc6948b7340b",
+          "before_js_len": 2162,
+          "after_js_len": 2823
+        },
+        "Close Batch Rest Route": {
+          "id": "871676dc-3f82-4092-a4df-3eb65fe6fb3a",
+          "type": "n8n-nodes-base.switch",
+          "added": false,
+          "before_sha256": "c4fe20e3444d3ac57026ce277e41611d67b74f3b0ffd13f6fc8f56a1a576ee20",
+          "after_sha256": "c13da9dda4bfd7fddb074dc3185008d2bb2bcf8a68ba1f866bbaad2afe8b15cc"
+        },
+        "Close Batch Rest Direct grok": {
+          "id": "c8e2a102-7f4d-4b8c-9e1a-28e001000002",
+          "type": "n8n-nodes-base.httpRequest",
+          "added": true,
+          "before_sha256": null,
+          "after_sha256": "97cd0bc2458a3eb9ec0d919b73343fa7eb5b32254d3c35ba198e2ca7257c4a28"
+        },
+        "Close Group Batch Call openrouter": {
+          "id": "8d7c69e3-9ee6-499a-b0ce-599644de6178",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "e6aaf51676ea61ec95d966abcb34561cc5b409029f8c4870ad0414cb3505a3f9",
+          "after_sha256": "2053e105e5564db3f7eafb28ae07f6acd07c030444aade705b5094430f2ae931",
+          "before_js_sha256": "b4508878dbcc69bb2d713a5a66e38f425daf3183ed22e3476c9676d42b10d793",
+          "after_js_sha256": "35600ccd16674b0e74b3f63a2bf928805b1c023bfea1df518467811076f64969",
+          "before_js_len": 2015,
+          "after_js_len": 2777
+        }
+      },
+      "revert_exact_match": true
+    },
+    "ppj": {
+      "id": "Y1VIsNB6KBrs1znP",
+      "base_path": "live_snapshots/wf_ppj_rev26_readback.json",
+      "base_versionId": "36847e9b-b6ba-4f12-9e86-c1dc99af0169",
+      "base_canon_md5": "bd962a370ef8cb1b831b7023f853f4c8",
+      "base_canon_bytes": 41404,
+      "cand_canon_md5": "a4f9253c6bfdf1d141d66373a8ed1bee",
+      "cand_canon_bytes": 41465,
+      "ops_count": 2,
+      "nodes_modified": [
+        "Prepare PPJ Request",
+        "Call grok"
+      ],
+      "nodes_added": [],
+      "node_hashes": {
+        "Prepare PPJ Request": {
+          "id": "630e71f4-289f-45c0-83da-6371e3c6e428",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "bb5cd928e5010e3fd579ec4e9afad91bb7d80914788434e3dc9e2f6b53ffb2f2",
+          "after_sha256": "38e390596be734c88c54c1b5bf4b706b51cd46fca1042b5477b8743a6c16c80e",
+          "before_js_sha256": "51be8ceea26c1ebf451fd606734fabf63345afc51d8dbe69289be74775c98e37",
+          "after_js_sha256": "209b1d31b930367ddae4765012152fb322707a7ce56fbbe422857f2b56cb2a45",
+          "before_js_len": 25731,
+          "after_js_len": 25792
+        },
+        "Call grok": {
+          "id": "c6182809-08ef-4cc9-8674-cd3a73b732e6",
+          "type": "n8n-nodes-base.httpRequest",
+          "added": false,
+          "before_sha256": "2578ef0e1b03f2b88cb1a07539fe07b850aaeedb41b527683f1232823cd826c2",
+          "after_sha256": "ce9e2a12a99e3433eef7513e164777fcdbb41032bdd9fe3ee4c72eda99407fb9"
+        }
+      },
+      "revert_exact_match": true
+    },
+    "direct": {
+      "id": "4mskYC013vUJARaE",
+      "base_path": "live_snapshots/wf_direct_rev26_readback.json",
+      "base_versionId": "8fa0b4d6-8953-4fce-9135-2d71a46fb5a1",
+      "base_canon_md5": "6b137cedc546478228f0170edcfc35f1",
+      "base_canon_bytes": 39862,
+      "cand_canon_md5": "54487d5277808af89d16e22b332f3e9b",
+      "cand_canon_bytes": 39924,
+      "ops_count": 1,
+      "nodes_modified": [
+        "Prepare Direct Request"
+      ],
+      "nodes_added": [],
+      "node_hashes": {
+        "Prepare Direct Request": {
+          "id": "64c97c69-57d4-4a48-9cd1-11c3fbf6be6f",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "19fbd55e32e098512c35bd6f02589cd0d23d03fb6afe3067e90dfc0dd5a31ee7",
+          "after_sha256": "129f6bf450efff25fc21ee10b10c7844125a90bd5f3cea4f199b2ceab97e6878",
+          "before_js_sha256": "5311565fb4aa1a2004a0dd1cea35ebcedebf716b7755fbaa32a15aceed500e20",
+          "after_js_sha256": "2f90a36fb958fa07d2b35ce052a74a6ad72e25d57590041bc4e7a3fa7b5252a3",
+          "before_js_len": 24910,
+          "after_js_len": 24972
+        }
+      },
+      "revert_exact_match": true
+    },
+    "early_alt": {
+      "id": "SX4ZWtgHNs96uBOo",
+      "base_path": "live_snapshots/wf_early_alt_rev26_readback.json",
+      "base_versionId": "34eacbf7-2445-4c52-8d33-ab7830ac5542",
+      "base_canon_md5": "1a5fc75ee855f8dfa0158a5919908fd0",
+      "base_canon_bytes": 41675,
+      "cand_canon_md5": "8c29aed75bcbd69bddad116638e10b5c",
+      "cand_canon_bytes": 41731,
+      "ops_count": 1,
+      "nodes_modified": [
+        "Prepare Early Alt Request"
+      ],
+      "nodes_added": [],
+      "node_hashes": {
+        "Prepare Early Alt Request": {
+          "id": "81a42f6b-2893-4699-87af-4906e4672715",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "118aab3973c0cea610c233a7af96436609c3bc97c3a8a87d0024ca933668fbd9",
+          "after_sha256": "b394f873fd52f49c4e75ce0c67a88a24ceb1a80d9a4c970cefdac5fc459c80a0",
+          "before_js_sha256": "f52b3fabe06aeb61609bf4caff0db4032f801e1328fdee7deea9fe3ced3ee9f2",
+          "after_js_sha256": "f021794723150f10ebb0e998d226b35f455e97a79de5c1a0b4368f3ef0364230",
+          "before_js_len": 25306,
+          "after_js_len": 25362
+        }
+      },
+      "revert_exact_match": true
+    },
+    "cure": {
+      "id": "c7366RPLb8vdMQg6",
+      "base_path": "live_snapshots/wf_cure_rev27_readback.json",
+      "base_versionId": "8d37afc4-e5fc-410b-bad1-9b9ae280be98",
+      "base_canon_md5": "0e6feaadd406b0d82e6e7575ff4d5cc2",
+      "base_canon_bytes": 41465,
+      "cand_canon_md5": "d3d562c3bc833505947aa53a7737e6c5",
+      "cand_canon_bytes": 41551,
+      "ops_count": 1,
+      "nodes_modified": [
+        "Prepare Cure Request"
+      ],
+      "nodes_added": [],
+      "node_hashes": {
+        "Prepare Cure Request": {
+          "id": "da555ab2-1ff2-44c7-8967-3de7c6c6f7d4",
+          "type": "n8n-nodes-base.code",
+          "added": false,
+          "before_sha256": "4e042a574564aa1be3e0a4e3e57a50af64886673ae89b3d226c4373e7303656b",
+          "after_sha256": "f407d159fa3cdfd849e4504444e03704db9d74496935ae204992715fee82f104",
+          "before_js_sha256": "6529ad78f930b24b397eb8d269739c3fa05a1b377cd0b7fe8fbc0e7673ae2fb6",
+          "after_js_sha256": "8decb5fdebcd8724c90f0fed6d30ca182e876e46a32db0498f86dcc5a6fa0a77",
+          "before_js_len": 26006,
+          "after_js_len": 26091
+        }
+      },
+      "revert_exact_match": true
+    }
+  },
+  "files": {
+    "wf_main_rev28_candidate.json": {
+      "bytes": 7964389,
+      "sha256_16": "0e4e2c9f46d40ea5"
+    },
+    "patch_rev28_main.json": {
+      "bytes": 21615,
+      "sha256_16": "4ba1d051ab6f607a"
+    },
+    "revert_main_rev28.json": {
+      "bytes": 1580562,
+      "sha256_16": "6539edb73014fa8a"
+    },
+    "wf_ppj_rev28_candidate.json": {
+      "bytes": 113550,
+      "sha256_16": "f246b81f4fd661f3"
+    },
+    "patch_rev28_ppj.json": {
+      "bytes": 1301,
+      "sha256_16": "83ce90b016f1aec8"
+    },
+    "revert_ppj_rev28.json": {
+      "bytes": 27392,
+      "sha256_16": "b6b6b4429312d251"
+    },
+    "wf_direct_rev28_candidate.json": {
+      "bytes": 108075,
+      "sha256_16": "1cd2ad1c91555bdf"
+    },
+    "patch_rev28_direct.json": {
+      "bytes": 976,
+      "sha256_16": "ad45760283efba2e"
+    },
+    "revert_direct_rev28.json": {
+      "bytes": 26215,
+      "sha256_16": "a89ffbceb1ae8bc9"
+    },
+    "wf_early_alt_rev28_candidate.json": {
+      "bytes": 112745,
+      "sha256_16": "c9c032c5946444c4"
+    },
+    "patch_rev28_early_alt.json": {
+      "bytes": 891,
+      "sha256_16": "0f2c95a243ca0ba0"
+    },
+    "revert_early_alt_rev28.json": {
+      "bytes": 26629,
+      "sha256_16": "c169ce15749bb550"
+    },
+    "wf_cure_rev28_candidate.json": {
+      "bytes": 112134,
+      "sha256_16": "4d9b007833cc1dbe"
+    },
+    "patch_rev28_cure.json": {
+      "bytes": 1804,
+      "sha256_16": "f221710d182e74a6"
+    },
+    "revert_cure_rev28.json": {
+      "bytes": 27319,
+      "sha256_16": "be508f72ec55ff7d"
+    },
+    "s1_verbatim_diffs.md": {
+      "bytes": 22319,
+      "sha256_16": "35a4e3221eb196f7"
+    }
+  }
+}

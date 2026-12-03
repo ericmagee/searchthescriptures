@@ -1,0 +1,1515 @@
+{
+  "id": "Y1VIsNB6KBrs1znP",
+  "name": "WALL-2024 Panel Judge Call",
+  "description": null,
+  "active": true,
+  "activeVersionId": "36847e9b-b6ba-4f12-9e86-c1dc99af0169",
+  "createdAt": "2026-11-07T20:55:11.235Z",
+  "updatedAt": "2026-12-03T01:22:38.149Z",
+  "isArchived": false,
+  "versionId": "36847e9b-b6ba-4f12-9e86-c1dc99af0169",
+  "versionCounter": 14,
+  "sourceWorkflowId": null,
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "id": "847cdaca-b2a0-434a-f034-2438d4e42a90",
+      "name": "Panel Judge Call",
+      "webhookId": "750ffa3b-58e2-d238-2fa1-a8d36edb244e",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wall2024-panel-judge-call",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "zk6msfC1IPqVh1jC",
+          "name": "WALL-2024 PPJ webhook"
+        }
+      }
+    },
+    {
+      "id": "630e71f4-289f-45c0-83da-6371e3c6e428",
+      "name": "Prepare PPJ Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        300
+      ],
+      "parameters": {
+        "jsCode": "\nconst DIRECT_FAM_ORDER = ['anthropic', 'openai', 'gemini', 'grok', 'mimo', 'openrouter', 'deepseek', 'qwen', 'meta'];\nconst FORBIDDEN_04_KEYS = new Set([\n  'reasoning',\n  'effort',\n  'reasoning_effort',\n  'thinking',\n  'thinkingConfig',\n  'thinkingBudget',\n  'thinking_budget',\n  'budget_tokens'\n]);\n\nfunction deepCleanClone(val) {\n  if (Array.isArray(val)) return val.map(deepCleanClone);\n  if (val && typeof val === 'object') {\n    const out = {};\n    for (const [k, v] of Object.entries(val)) {\n      if (FORBIDDEN_04_KEYS.has(k)) continue;\n      out[k] = deepCleanClone(v);\n    }\n    return out;\n  }\n  return val;\n}\n\nfunction normalizeFam(rawFam, rawModel) {\n  const f = String(rawFam || '').trim().toLowerCase();\n  if (f === 'google') return 'gemini';\n  if (f === 'xai' || f === 'x-ai') return 'grok';\n  if (f === 'xiaomi') return 'mimo';\n  if (DIRECT_FAM_ORDER.includes(f)) return f;\n  if (f) throw new Error('FAIL-CLOSED (REV13): unsupported provider fam \"' + f + '\"');\n  const m = String(rawModel || '').trim().toLowerCase();\n  if (/^anthropic\\/|^claude-/.test(m)) return 'anthropic';\n  if (/^openai\\/|^gpt-/.test(m)) return 'openai';\n  if (/^(?:google\\/|models\\/)?gemini-/.test(m)) return 'gemini';\n  if (/^(?:x-ai\\/)?grok-/.test(m)) return 'grok';\n  if (/^(?:deepseek\\/)?deepseek-/.test(m)) return 'deepseek';\n  if (/^(?:xiaomi\\/)?mimo-/.test(m)) return 'mimo';\n  if (/^(?:qwen\\/)?qwen4-max$/i.test(m)) return 'qwen';\n  if (/^(?:meta\\/)?muse-spark-/i.test(m)) return 'meta';\n  return 'openrouter';\n}\n\nfunction normalizeDirectModel(fam, rawModel) {\n  const m = String(rawModel || '').trim();\n  if (!m) throw new Error('FAIL-CLOSED (REV13): missing model for fam \"' + fam + '\"');\n  if (fam === 'anthropic') {\n    return m.replace(/^anthropic\\//i, '').replace(/(\\d)\\.(\\d)/g, '$1-$2');\n  }\n  if (fam === 'openai') return m.replace(/^openai\\//i, '');\n  if (fam === 'gemini') return m.replace(/^google\\//i, '').replace(/^models\\//i, '');\n  if (fam === 'grok') return m.replace(/^x-ai\\//i, '');\n  if (fam === 'deepseek') {\n    if (/^(?:deepseek\\/)?deepseek-v4\\.1-flash-1017$/i.test(m)) return 'deepseek-flash';\n    return m.replace(/^deepseek\\//i, '');\n  }\n  if (fam === 'mimo') return m.replace(/^xiaomi\\//i, '');\n  if (fam === 'qwen') return m.replace(/^qwen\\//i, '');\n  if (fam === 'meta') return m.replace(/^meta\\//i, '');\n  return m;\n}\n\nfunction flattenContent(c) {\n  if (typeof c === 'string') return c;\n  if (Array.isArray(c)) {\n    return c.map(p => (typeof p === 'string' ? p : (p && typeof p.text === 'string' ? p.text : ''))).join('\\n');\n  }\n  return c == null ? '' : String(c);\n}\n\nfunction geminiToMessages(body) {\n  const msgs = [];\n  if (body.systemInstruction) {\n    const sysText = Array.isArray(body.systemInstruction.parts)\n      ? body.systemInstruction.parts.map(p => p && p.text || '').join('\\n')\n      : flattenContent(body.systemInstruction);\n    if (sysText) msgs.push({ role: 'system', content: sysText });\n  }\n  if (Array.isArray(body.contents)) {\n    for (const c of body.contents) {\n      const role = c && c.role === 'model' ? 'assistant' : 'user';\n      const text = Array.isArray(c && c.parts) ? c.parts.map(p => p && p.text || '').join('\\n') : '';\n      msgs.push({ role, content: text });\n    }\n  }\n  return msgs;\n}\n\nfunction ttlRank(cc) {\n  return cc && cc.ttl === '1h' ? 2 : 1;\n}\n\nfunction normCc(ttl) {\n  return ttl === '1h' ? { type: 'ephemeral', ttl: '1h' } : { type: 'ephemeral' };\n}\n\nfunction sanitizeAnthropicBreakpoints(sys, msgs, topCc, tools) {\n  const refs = [];\n  if (Array.isArray(tools)) {\n    tools.forEach((b, i) => {\n      if (b && typeof b === 'object' && b.cache_control) refs.push({ kind: 'tools', b, idx: i });\n    });\n  }\n  if (Array.isArray(sys)) {\n    sys.forEach((b, i) => {\n      if (b && typeof b === 'object' && b.cache_control) refs.push({ kind: 'sys', b, idx: i });\n    });\n  }\n  if (Array.isArray(msgs)) {\n    msgs.forEach((m, mi) => {\n      if (m && Array.isArray(m.content)) {\n        m.content.forEach((b, bi) => {\n          if (b && typeof b === 'object' && b.cache_control) refs.push({ kind: 'msg', b, mi, bi });\n        });\n      }\n    });\n  }\n  // Rule 3: When top-level automatic caching is set, prevent last-block TTL mismatch.\n  const topRank = topCc ? ttlRank(topCc) : 0;\n  if (topCc) {\n    let finalB = null;\n    if (Array.isArray(msgs) && msgs.length) {\n      const lastMsg = msgs[msgs.length - 1];\n      if (lastMsg && Array.isArray(lastMsg.content)) {\n        for (let bi = lastMsg.content.length - 1; bi >= 0; bi--) {\n          const blk = lastMsg.content[bi];\n          if (blk && typeof blk === 'object' && (blk.text === undefined || String(blk.text).length > 0)) {\n            finalB = blk;\n            break;\n          }\n        }\n      }\n    } else if (Array.isArray(sys) && sys.length) {\n      finalB = sys[sys.length - 1];\n    }\n    if (finalB && typeof finalB === 'object' && finalB.cache_control && ttlRank(finalB.cache_control) !== topRank) {\n      finalB.cache_control = normCc(topCc.ttl);\n    }\n  }\n  // Rule 2: Strict descending TTL (tools -> system -> messages -> top-level auto): a 1h block must never follow a 5m block.\n  let minLater = topRank;\n  for (let i = refs.length - 1; i >= 0; i--) {\n    const r = refs[i];\n    const cur = ttlRank(r.b.cache_control);\n    if (cur < minLater) {\n      r.b.cache_control = normCc('1h');\n    } else {\n      minLater = Math.max(minLater, cur);\n    }\n  }\n  // Rule 1: Anthropic allows max 4 total breakpoints; reserve 1 slot whenever top-level cache_control is active (max 3 explicit).\n  const maxExplicit = topCc ? 3 : 4;\n  if (refs.length > maxExplicit) {\n    const toolRefs = refs.filter(r => r.kind === 'tools');\n    const sysRefs = refs.filter(r => r.kind === 'sys');\n    const msgRefs = refs.filter(r => r.kind === 'msg');\n    const keep = new Set();\n    for (const r of toolRefs) { if (keep.size < maxExplicit) keep.add(r); }\n    for (const r of sysRefs.slice(0, 2)) { if (keep.size < maxExplicit) keep.add(r); }\n    const rem = maxExplicit - keep.size;\n    if (rem > 0) {\n      for (const r of msgRefs.slice(-rem)) keep.add(r);\n    }\n    for (const r of refs) {\n      if (!keep.has(r)) delete r.b.cache_control;\n    }\n  }\n}\n\nfunction sanitizeRequest(input) {\n  const fam = normalizeFam(input.fam, input.model || (input.body && input.body.model));\n  const rawBody = input.body;\n  if (!rawBody || typeof rawBody !== 'object') {\n    throw new Error('FAIL-CLOSED (REV13): body must be an object for fam \"' + fam + '\"');\n  }\n  const o = deepCleanClone(rawBody);\n  const directModel = normalizeDirectModel(fam, input.model || o.model);\n  const convId = String(input.conv_id || '');\n  const stage = String(input.stage || '');\n  const stNorm = stage.trim().toLowerCase();\n  const isOneShot = /^(?:synthesis|diagnostic|accept(?:_return)?|lazy_accept_[a-z0-9_]+|r2_lazy_accept_[a-z0-9_]+|judge_contradiction|close_retry)$/.test(stNorm);\n  const isTerminalTail = !isOneShot && /^(?:(?:alt_|r2_alt_)?late_gate|fum|sj_reask|qr_follow_ask|qr_retry_ask|qr_answer_[dc]|qr_follow_[dc]|(?:alt_|r2_alt_)?reread|(?:alt_|r2_alt_)?je(?:_retry|_resend)?|enf_(?:retry|resend))$/.test(stNorm);\n\n  if (fam === 'openai') {\n    const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);\n    const cleanMsgs = msgs.map(m => ({ role: m.role === 'model' ? 'assistant' : m.role, content: flattenContent(m.content) }));\n    const req = {\n      model: directModel,\n      messages: cleanMsgs,\n      max_completion_tokens: o.max_completion_tokens != null\n        ? o.max_completion_tokens\n        : (o.max_tokens != null ? o.max_tokens : (o.generationConfig && o.generationConfig.maxOutputTokens != null ? o.generationConfig.maxOutputTokens : 8192))\n    };\n    if (o.response_format) req.response_format = o.response_format;\n    const rawCk = String(input.cache_key || o.prompt_cache_key || convId || ('odv1:' + (stage || 'call')));\n    req.prompt_cache_key = rawCk.slice(0, 64);\n    req.prompt_cache_retention = '24h';\n    // Temperature intentionally omitted on direct OpenAI reasoning models (prevents HTTP 400).\n    return { fam, model: directModel, req_body: req };\n  }\n\n  if (fam === 'gemini') {\n    if (Array.isArray(o.contents)) {\n      const genCfg = Object.assign({}, o.generationConfig || {});\n      for (const k of Array.from(FORBIDDEN_04_KEYS)) delete genCfg[k];\n      const contents = o.contents.map(c => ({\n        role: c && c.role === 'assistant' ? 'model' : (c && c.role ? c.role : 'user'),\n        parts: Array.isArray(c && c.parts) ? c.parts.map(p => ({ text: String((p && p.text) || '') })) : [{ text: flattenContent(c && c.content) }]\n      }));\n      const req = {};\n      if (o.systemInstruction) req.systemInstruction = o.systemInstruction;\n      req.contents = contents;\n      if (Object.keys(genCfg).length) req.generationConfig = genCfg;\n      return { fam, model: directModel, req_body: req };\n    }\n    const msgs = Array.isArray(o.messages) ? o.messages : [];\n    const sysParts = [];\n    const contents = [];\n    for (const m of msgs) {\n      if (!m) continue;\n      const txt = flattenContent(m.content);\n      if (m.role === 'system') {\n        if (txt) sysParts.push(txt);\n        continue;\n      }\n      const gRole = m.role === 'assistant' || m.role === 'model' ? 'model' : 'user';\n      if (contents.length && contents[contents.length - 1].role === gRole) {\n        contents[contents.length - 1].parts.push({ text: txt });\n      } else {\n        contents.push({ role: gRole, parts: [{ text: txt }] });\n      }\n    }\n    if (!contents.length) contents.push({ role: 'user', parts: [{ text: '' }] });\n    if (contents[0].role !== 'user') contents.unshift({ role: 'user', parts: [{ text: '(continue)' }] });\n    const genCfg = {};\n    if (typeof o.temperature === 'number') genCfg.temperature = o.temperature;\n    const maxTok = o.max_completion_tokens != null ? o.max_completion_tokens : o.max_tokens;\n    if (maxTok != null) genCfg.maxOutputTokens = maxTok;\n    if (o.response_format && o.response_format.type === 'json_object') genCfg.responseMimeType = 'application/json';\n    const req = {};\n    if (sysParts.length) req.systemInstruction = { parts: [{ text: sysParts.join('\\n\\n') }] };\n    req.contents = contents;\n    if (Object.keys(genCfg).length) req.generationConfig = genCfg;\n    return { fam, model: directModel, req_body: req };\n  }\n\n  if (fam === 'anthropic') {\n    const cc = { type: 'ephemeral', ttl: '1h' };\n    const msgsIn = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);\n    const hasBaseSys = o.system !== undefined && !(typeof o.system === 'string' && o.system.length === 0) && !(Array.isArray(o.system) && o.system.length === 0);\n    const sysTexts = [];\n    const deferredExtraSys = [];\n    const cleanedMsgs = [];\n    for (const m of msgsIn) {\n      if (!m) continue;\n      if (m.role === 'system') {\n        const st = flattenContent(m.content);\n        if (!st) continue;\n        if (hasBaseSys) {\n          const prev = cleanedMsgs.length ? cleanedMsgs[cleanedMsgs.length - 1] : null;\n          if (prev && prev.role === 'user') {\n            if (Array.isArray(prev.content)) prev.content.push({ type: 'text', text: st });\n            else prev.content = [{ type: 'text', text: String(prev.content == null ? '' : prev.content) }, { type: 'text', text: st }];\n          } else {\n            deferredExtraSys.push(st);\n          }\n        } else {\n          sysTexts.push(st);\n        }\n        continue;\n      }\n      const role = m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user';\n      let content = m.content;\n      if (Array.isArray(content)) {\n        content = content.map(b => {\n          if (typeof b === 'string') return { type: 'text', text: b };\n          const nb = Object.assign({}, b);\n          if (nb.type == null) nb.type = 'text';\n          if (isOneShot && nb.cache_control) delete nb.cache_control;\n          return nb;\n        });\n      } else {\n        content = String(content == null ? '' : content);\n      }\n      if (cleanedMsgs.length && cleanedMsgs[cleanedMsgs.length - 1].role === role) {\n        const prev = cleanedMsgs[cleanedMsgs.length - 1];\n        const prevArr = Array.isArray(prev.content) ? prev.content : [{ type: 'text', text: prev.content }];\n        const curArr = Array.isArray(content) ? content : [{ type: 'text', text: content }];\n        prev.content = prevArr.concat(curArr);\n      } else {\n        cleanedMsgs.push({ role, content });\n      }\n    }\n    if (deferredExtraSys.length) {\n      const extraStr = deferredExtraSys.join('\\n\\n');\n      const lastM = cleanedMsgs.length ? cleanedMsgs[cleanedMsgs.length - 1] : null;\n      if (lastM && lastM.role === 'user') {\n        if (Array.isArray(lastM.content)) lastM.content.push({ type: 'text', text: extraStr });\n        else lastM.content = [{ type: 'text', text: String(lastM.content == null ? '' : lastM.content) }, { type: 'text', text: extraStr }];\n      } else {\n        cleanedMsgs.push({ role: 'user', content: extraStr });\n      }\n    }\n    let sysOut = o.system;\n    if (sysOut === undefined) {\n      if (sysTexts.length) {\n        const st = sysTexts.join('\\n\\n');\n        sysOut = (isOneShot || isTerminalTail) ? [{ type: 'text', text: st }] : [{ type: 'text', text: st, cache_control: Object.assign({}, cc) }];\n      }\n    } else if (typeof sysOut === 'string') {\n      if (sysOut.length > 0) {\n        sysOut = (isOneShot || isTerminalTail)\n          ? [{ type: 'text', text: sysOut }]\n          : [{ type: 'text', text: sysOut, cache_control: Object.assign({}, cc) }];\n      } else if (sysTexts.length) {\n        const st = sysTexts.join('\\n\\n');\n        sysOut = (isOneShot || isTerminalTail) ? [{ type: 'text', text: st }] : [{ type: 'text', text: st, cache_control: Object.assign({}, cc) }];\n      }\n    } else if (Array.isArray(sysOut)) {\n      sysOut = sysOut\n        .filter(b => b != null)\n        .map(b => typeof b === 'string' ? { type: 'text', text: b } : Object.assign({ type: 'text' }, b));\n      if (!isOneShot && !isTerminalTail && sysOut.length && !sysOut.some(b => b && b.cache_control)) {\n        const lastS = sysOut[sysOut.length - 1];\n        if (lastS && (lastS.text === undefined || String(lastS.text).length > 0)) {\n          lastS.cache_control = Object.assign({}, cc);\n        }\n      } else if (!hasBaseSys && sysTexts.length) {\n        const st = sysTexts.join('\\n\\n');\n        sysOut = (isOneShot || isTerminalTail) ? [{ type: 'text', text: st }] : [{ type: 'text', text: st, cache_control: Object.assign({}, cc) }];\n      }\n    }\n    if (!cleanedMsgs.length) cleanedMsgs.push({ role: 'user', content: '' });\n    if (isOneShot && Array.isArray(sysOut)) {\n      sysOut.forEach(b => { if (b && typeof b === 'object' && b.cache_control) delete b.cache_control; });\n    }\n    let toolsOut = o.tools;\n    if (isOneShot && Array.isArray(toolsOut)) {\n      toolsOut = toolsOut.map(t => {\n        if (t && typeof t === 'object' && t.cache_control) { const nt = Object.assign({}, t); delete nt.cache_control; return nt; }\n        return t;\n      });\n    }\n    if (isTerminalTail) {\n      const hasAntMark =\n        (Array.isArray(sysOut) && sysOut.some(b => b && typeof b === 'object' && b.cache_control)) ||\n        cleanedMsgs.some(m => m && Array.isArray(m.content) && m.content.some(b => b && typeof b === 'object' && b.cache_control)) ||\n        (Array.isArray(toolsOut) && toolsOut.some(t => t && typeof t === 'object' && t.cache_control));\n      if (!hasAntMark && Array.isArray(sysOut) && sysOut.length) {\n        for (let si = sysOut.length - 1; si >= 0; si--) {\n          const lastS = sysOut[si];\n          if (lastS && typeof lastS === 'object' && (lastS.text === undefined || String(lastS.text).length > 0)) {\n            lastS.cache_control = Object.assign({}, cc);\n            break;\n          }\n        }\n      }\n    }\n    const topCc = (isOneShot || isTerminalTail) ? null : Object.assign({}, cc);\n    sanitizeAnthropicBreakpoints(sysOut !== undefined ? sysOut : null, cleanedMsgs, topCc, toolsOut);\n    const req = {\n      model: directModel,\n      max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192)\n    };\n    if (topCc) req.cache_control = topCc;\n    if (sysOut !== undefined) req.system = sysOut;\n    req.messages = cleanedMsgs;\n    if (toolsOut !== undefined) req.tools = toolsOut;\n    if (typeof o.temperature === 'number') req.temperature = o.temperature;\n    return { fam, model: directModel, req_body: req };\n  }\n\n  if (fam === 'grok' || fam === 'deepseek' || fam === 'mimo' || fam === 'qwen' || fam === 'meta') {\n    const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);\n    const req = {\n      model: directModel,\n      messages: msgs.map(m => ({ role: m.role === 'model' ? 'assistant' : m.role, content: flattenContent(m.content) })),\n      max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192)\n    };\n    if (typeof o.temperature === 'number') req.temperature = o.temperature;\n    if (o.response_format) req.response_format = o.response_format;\n    return { fam, model: directModel, req_body: req };\n  }\n\n  // OpenRouter unified WRAPPER_V1 fallback (meta/, qwen/, google/, anthropic/; excludes openai/)\n  const req = Object.assign({}, o, { model: directModel });\n  delete req.prompt_cache_key;\n  delete req.prompt_cache_retention;\n  if (!req.session_id && convId) req.session_id = convId.slice(0, 64);\n  if (/^z-ai\\//.test(directModel)) {\n    req.provider = { order: ['z-ai'], allow_fallbacks: false };\n  }\n  if (/^anthropic\\//i.test(directModel) && Array.isArray(req.messages)) {\n    const cloneArrBlocks = arr => arr.filter(b => b != null).map(b => {\n      if (typeof b === 'string') return { type: 'text', text: b };\n      if (typeof b === 'object') {\n        const nb = Object.assign({}, b);\n        if (nb.type == null) nb.type = 'text';\n        if (nb.cache_control) nb.cache_control = Object.assign({}, nb.cache_control);\n        return nb;\n      }\n      return b;\n    });\n    if (Array.isArray(req.system)) req.system = cloneArrBlocks(req.system);\n    req.messages = req.messages.map(m => {\n      if (m && Array.isArray(m.content)) return Object.assign({}, m, { content: cloneArrBlocks(m.content) });\n      return m;\n    });\n    if (Array.isArray(req.tools)) {\n      req.tools = req.tools.map(t => (t && typeof t === 'object') ? Object.assign({}, t, t.cache_control ? { cache_control: Object.assign({}, t.cache_control) } : {}) : t);\n    }\n    if (isOneShot) {\n      delete req.cache_control;\n      if (Array.isArray(req.system)) req.system.forEach(b => { if (b && typeof b === 'object') delete b.cache_control; });\n      req.messages.forEach(m => { if (m && Array.isArray(m.content)) m.content.forEach(b => { if (b && typeof b === 'object') delete b.cache_control; }); });\n      if (Array.isArray(req.tools)) req.tools.forEach(t => { if (t && typeof t === 'object') delete t.cache_control; });\n    } else if (isTerminalTail) {\n      delete req.cache_control;\n      const hasOrMark =\n        (Array.isArray(req.system) && req.system.some(b => b && typeof b === 'object' && b.cache_control)) ||\n        req.messages.some(m => m && Array.isArray(m.content) && m.content.some(b => b && typeof b === 'object' && b.cache_control)) ||\n        (Array.isArray(req.tools) && req.tools.some(t => t && typeof t === 'object' && t.cache_control));\n      if (!hasOrMark) {\n        const orCc = { type: 'ephemeral', ttl: '1h' };\n        let marked = false;\n        if (typeof req.system === 'string' && req.system.length > 0) {\n          req.system = [{ type: 'text', text: req.system, cache_control: Object.assign({}, orCc) }];\n          marked = true;\n        } else if (Array.isArray(req.system) && req.system.length) {\n          for (let si = req.system.length - 1; si >= 0; si--) {\n            const b = req.system[si];\n            if (b && typeof b === 'object' && (b.text === undefined || String(b.text).length > 0)) {\n              b.cache_control = Object.assign({}, orCc);\n              marked = true;\n              break;\n            }\n          }\n        }\n        if (!marked) {\n          for (let mi = req.messages.length - 1; mi >= 0; mi--) {\n            const m = req.messages[mi];\n            if (!m || m.role !== 'system') continue;\n            if (typeof m.content === 'string' && m.content.length > 0) {\n              req.messages[mi] = Object.assign({}, m, {\n                content: [{ type: 'text', text: m.content, cache_control: Object.assign({}, orCc) }],\n              });\n              marked = true;\n              break;\n            } else if (Array.isArray(m.content) && m.content.length) {\n              for (let bi = m.content.length - 1; bi >= 0; bi--) {\n                const b = m.content[bi];\n                if (b && typeof b === 'object' && (b.text === undefined || String(b.text).length > 0)) {\n                  b.cache_control = Object.assign({}, orCc);\n                  marked = true;\n                  break;\n                }\n              }\n              if (marked) break;\n            }\n          }\n        }\n      }\n      sanitizeAnthropicBreakpoints(Array.isArray(req.system) ? req.system : null, req.messages, null, req.tools);\n    } else {\n      const orCc = { type: 'ephemeral', ttl: '1h' };\n      let existingMarks = 0;\n      if (Array.isArray(req.system)) {\n        req.system.forEach(b => { if (b && typeof b === 'object' && b.cache_control) { b.cache_control = Object.assign({}, orCc); existingMarks++; } });\n      }\n      req.messages.forEach(m => {\n        if (m && Array.isArray(m.content)) {\n          m.content.forEach(b => { if (b && typeof b === 'object' && b.cache_control) { b.cache_control = Object.assign({}, orCc); existingMarks++; } });\n        }\n      });\n      if (Array.isArray(req.tools)) {\n        req.tools.forEach(t => { if (t && typeof t === 'object' && t.cache_control) { t.cache_control = Object.assign({}, orCc); existingMarks++; } });\n      }\n      if (typeof req.system === 'string' && req.system.length > 0 && existingMarks < 3) {\n        existingMarks++;\n        req.system = [{ type: 'text', text: req.system, cache_control: Object.assign({}, orCc) }];\n      }\n      let longestIdx = -1, longestLen = 0;\n      req.messages.forEach((m, i) => {\n        if (m && m.role === 'user' && typeof m.content === 'string' && m.content.length > longestLen) {\n          longestLen = m.content.length;\n          longestIdx = i;\n        }\n      });\n      let marks = existingMarks;\n      req.messages = req.messages.map((m, i) => {\n        if (!m) return m;\n        if (m.role === 'system' && typeof m.content === 'string' && m.content.length > 0 && marks < 3) {\n          marks++;\n          return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: Object.assign({}, orCc) }] };\n        }\n        if (i === longestIdx && typeof m.content === 'string' && marks < 3) {\n          marks++;\n          return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: Object.assign({}, orCc) }] };\n        }\n        return m;\n      });\n      sanitizeAnthropicBreakpoints(Array.isArray(req.system) ? req.system : null, req.messages, orCc, req.tools);\n      req.cache_control = Object.assign({}, orCc);\n    }\n  } else if (/^(?:meta|qwen|google)\\//.test(directModel) && Array.isArray(req.messages)) {\n    let longestIdx = -1, longestLen = 0;\n    req.messages.forEach((m, i) => {\n      if (m && m.role === 'user' && typeof m.content === 'string' && m.content.length > longestLen) {\n        longestLen = m.content.length;\n        longestIdx = i;\n      }\n    });\n    let marks = 0;\n    req.messages = req.messages.map((m, i) => {\n      if (!m) return m;\n      if (m.role === 'system' && typeof m.content === 'string' && m.content.length > 0 && marks < 4) {\n        marks++;\n        return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] };\n      }\n      if (i === longestIdx && typeof m.content === 'string' && marks < 4) {\n        marks++;\n        return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] };\n      }\n      return m;\n    });\n  }\n  return { fam: 'openrouter', model: directModel, req_body: req };\n}\n\nconst PPJ_ORDER = ['deepseek', 'openai', 'gemini', 'grok', 'mimo', 'openrouter', 'anthropic', 'qwen', 'meta'];\nreturn $input.all().map(it => {\n  const raw = (it && it.json) || {};\n  const q = raw.body || {};\n  const prov = String(q.ppj_provider || '').trim().toLowerCase();\n  const famAlias = prov === 'google' ? 'gemini' : (prov === 'xai' || prov === 'x-ai') ? 'grok' : prov === 'xiaomi' ? 'mimo' : prov;\n  const route_idx = PPJ_ORDER.indexOf(famAlias);\n  if (route_idx < 0 || !q.body || typeof q.body !== 'object') {\n    return {\n      json: {\n        fam: famAlias || 'unknown',\n        route_idx: -1,\n        ppj_provider: prov,\n        ppj_slot: q.ppj_slot,\n        conv_id: q.conv_id || ''\n      }\n    };\n  }\n  const cacheKey = String(q.cache_key || (q.run_token ? (q.run_token + ':judge:' + (q.seat || ('slot' + (q.ppj_slot || 0)))) : (q.conv_id || 'odv1:ppj'))).slice(0, 64);\n  const res = sanitizeRequest({\n    fam: famAlias,\n    model: q.body.model || q.api_model,\n    body: q.body,\n    cache_key: cacheKey,\n    conv_id: q.conv_id || '',\n    stage: 'ppj_slot_' + String(q.ppj_slot || '')\n  });\n  return {\n    json: {\n      fam: res.fam,\n      model: res.model,\n      route_idx,\n      conv_id: res.fam === 'grok' ? String(cacheKey || q.conv_id || '') : (q.conv_id || ''),\n      req_body: res.req_body,\n      ppj_nonce: q.ppj_nonce,\n      ppj_slot: q.ppj_slot,\n      ppj_provider: q.ppj_provider,\n      seat: q.seat || null\n    }\n  };\n});\n"
+      }
+    },
+    {
+      "id": "8807ed5e-146e-42c6-9d52-18a7290d3ef6",
+      "name": "Provider Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        540,
+        300
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 9,
+        "output": "={{ $json.route_idx }}",
+        "fallbackOutput": "extra"
+      }
+    },
+    {
+      "id": "d9d24b38-3406-4f75-acf3-21fbce283fad",
+      "name": "Call deepseek",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "onError": "continueRegularOutput",
+      "position": [
+        780,
+        -40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "R3waesZPK7vpsV8E",
+          "name": "DeepSeek Key"
+        }
+      }
+    },
+    {
+      "id": "cd2d323b-9928-4bf2-bc5e-00dfb8b8a39e",
+      "name": "Call openai",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "onError": "continueRegularOutput",
+      "position": [
+        780,
+        65
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "dA6k9ZaS4cl8JimR",
+          "name": "OpenAI Key"
+        }
+      }
+    },
+    {
+      "id": "c9825c95-40f2-4389-ad3d-44ebe680fae1",
+      "name": "Call gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "onError": "continueRegularOutput",
+      "position": [
+        780,
+        170
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + String($json.model || '').replace(/^models\\//, '') + ':generateContent' }}",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "81PQ7Yd7S5c2ezLr",
+          "name": "Gemini API Key"
+        }
+      }
+    },
+    {
+      "id": "c6182809-08ef-4cc9-8674-cd3a73b732e6",
+      "name": "Call grok",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "onError": "continueRegularOutput",
+      "position": [
+        780,
+        275
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.x.ai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-grok-conv-id",
+              "value": "={{ $json.conv_id || $('Panel Judge Call').first().json.body.conv_id || '' }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "2bQmRJpPY4najNac",
+          "name": "Grok API Key"
+        }
+      }
+    },
+    {
+      "id": "8bdb6912-acb6-4c31-b5b4-7054d3b1ab06",
+      "name": "Call mimo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "onError": "continueRegularOutput",
+      "position": [
+        780,
+        380
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.xiaomimimo.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ccfYSDcnTVvKUTRk",
+          "name": "MiMo-V2.6-Pro"
+        }
+      }
+    },
+    {
+      "id": "c86d7ad7-4f03-9503-afe7-4d20fb00b58f",
+      "name": "Call openrouter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "onError": "continueRegularOutput",
+      "position": [
+        780,
+        485
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-grok-conv-id",
+              "value": "={{ $('Panel Judge Call').first().json.body.conv_id || $json.conv_id || '' }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3KOXDCYCjkii6i56",
+          "name": "OpenRouter"
+        }
+      }
+    },
+    {
+      "id": "fce67d93-c4be-4f9a-8280-a1d17e67898d",
+      "name": "Call anthropic",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "onError": "continueRegularOutput",
+      "position": [
+        780,
+        590
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        },
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": "rGnzgJBTBRDmDPA4",
+          "name": "Anthropic key"
+        }
+      }
+    },
+    {
+      "id": "460a0000-0000-4000-8000-00000000d5e1",
+      "name": "Provider Removed Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        740
+      ],
+      "parameters": {
+        "jsCode": "const q=$('Panel Judge Call').first().json.body||{};\nreturn [{json:{error:{message:'FAIL-CLOSED (REV13): panel slot '+q.ppj_slot+' was routed to unknown provider '+String(q.ppj_provider)+'. Allowed: deepseek, openai, gemini, grok, mimo, openrouter, anthropic, qwen, meta.'}}}];"
+      }
+    },
+    {
+      "id": "bd3f0e4a-d284-0efb-b904-7dacf5d35cbc",
+      "name": "Wrap",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "onError": "stopWorkflow",
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "jsCode": "\nfunction normalizeEnvelope(j, fallbackModel) {\n  if (!j || typeof j !== 'object') return { error: { message: 'empty response object' } };\n  if (j.error) return j;\n  const out = Object.assign({}, j);\n  if (!out.model) {\n    if (out.modelVersion) out.model = out.modelVersion;\n    else if (fallbackModel) out.model = fallbackModel;\n  }\n  if (!Array.isArray(out.choices) || !out.choices.length) {\n    if (Array.isArray(out.candidates) && out.candidates.length) {\n      const c0 = out.candidates[0] || {};\n      const parts = (c0.content && Array.isArray(c0.content.parts)) ? c0.content.parts : [];\n      const text = parts.filter(p => p && !p.thought).map(p => String(p.text || '')).join('');\n      const frRaw = String(c0.finishReason || 'STOP').toUpperCase();\n      const fr = frRaw === 'STOP' ? 'stop' : ((frRaw === 'MAX_TOKENS' || frRaw === 'CONTINUATION') ? 'length' : frRaw.toLowerCase());\n      out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n    } else if (Array.isArray(out.content)) {\n      const text = out.content.filter(b => b && b.type === 'text').map(b => String(b.text || '')).join('');\n      const sr = String(out.stop_reason || 'end_turn');\n      const fr = sr === 'end_turn' ? 'stop' : (sr === 'max_tokens' ? 'length' : sr);\n      out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n    }\n  }\n  if (out.usage && typeof out.usage === 'object') {\n    const u = Object.assign({}, out.usage);\n    if (u.cached_tokens != null) {\n      const ptd = Object.assign({}, u.prompt_tokens_details || {});\n      if (ptd.cached_tokens == null) ptd.cached_tokens = Number(u.cached_tokens) || 0;\n      u.prompt_tokens_details = ptd;\n    }\n    if (u.reasoning_tokens != null) {\n      const ctd = Object.assign({}, u.completion_tokens_details || {});\n      if (ctd.reasoning_tokens == null) ctd.reasoning_tokens = Number(u.reasoning_tokens) || 0;\n      u.completion_tokens_details = ctd;\n    }\n    out.usage = u;\n  }\n  return out;\n}\n\nconst q = $('Panel Judge Call').first().json.body || {};\nlet prep = {};\ntry { prep = $('Prepare PPJ Request').first().json || {}; } catch (e) { prep = {}; }\nconst j = Object.assign({}, $json || {});\ndelete j._gem_continue;\nconst pe = e => {\n  const o = { message: String((typeof e === 'string') ? e : ((e && (e.message || e.description)) || JSON.stringify(e))) };\n  if (e && typeof e === 'object') {\n    for (const f of Object.keys(e)) if (e[f] != null && typeof e[f] !== 'object' && !(f in o)) o[f] = e[f];\n    for (const f of ['name', 'description', 'httpCode', 'status', 'statusCode', 'code']) if (e[f] != null && typeof e[f] !== 'object') o[f] = e[f];\n  }\n  return o;\n};\nconst response = j.error\n  ? Object.assign({}, j, { error: pe(j.error) })\n  : normalizeEnvelope(j, prep.model || (q.body && q.body.model));\nreturn [{ json: { payload: { nonce: q.ppj_nonce, slot: q.ppj_slot, provider: q.ppj_provider, seat: q.seat || null, response_text: JSON.stringify(response) } } }];\n"
+      }
+    },
+    {
+      "id": "6f8db0ff-40bd-771e-be2b-d90f3900a143",
+      "name": "Store Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://bhffmkginddovmdcpnty.supabase.co/rest/v1/rpc/ppj_put",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 60000
+        },
+        "nodeCredentialType": "supabaseApi"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "0Ap4HeISSH05ZS9s",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "id": "8476d0e9-8646-b6a9-9e06-3713dff3524a",
+      "name": "Call qwen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "onError": "continueRegularOutput",
+      "position": [
+        780,
+        845
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "fGKTN4cTXlfr9fGp",
+          "name": "Qwen API Key"
+        }
+      }
+    },
+    {
+      "id": "bacf7ffe-339e-d108-3cd1-19ce26a4d7ba",
+      "name": "Call meta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "onError": "continueRegularOutput",
+      "position": [
+        780,
+        950
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.meta.ai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ApgQeG9gX9U10m31",
+          "name": "Meta API Key"
+        }
+      }
+    },
+    {
+      "id": "22a00001-0001-4000-8000-000000000001",
+      "name": "Gemini Hop Prep",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        170
+      ],
+      "parameters": {
+        "jsCode": "const rawIn = $input.all();\nconst items = rawIn.map((it) => (it && it.json) || {});\nif (!items.length) return [];\nif (items[0]._gem_loop === true && items[0]._gem_slotState) {\n  return rawIn.map((it, idx) => ({\n    json: (it && it.json) || {},\n    pairedItem: (it && it.pairedItem !== undefined) ? it.pairedItem : { item: idx }\n  }));\n}\nconst slots = items.map((it, idx) => ({\n  idx,\n  baseModel: it.model || (it.req_body && it.req_body.model) || '',\n  baseReqBody: it.req_body,\n  hops: 0,\n  textParts: [],\n  lastGoodModel: null,\n  lastGoodModelVersion: null,\n  lastGoodResponseId: null,\n  promptTokenCount: 0,\n  candidatesTokenCount: 0,\n  thoughtsTokenCount: 0,\n  cachedContentTokenCount: 0,\n  totalTokenCount: 0,\n  hasCached: false,\n  hasThoughts: false,\n  hasUsage: false,\n  serviceTier: null,\n  costSum: 0,\n  hasCost: false,\n  done: false,\n  result: null\n}));\nreturn rawIn.map((it, idx) => ({\n  json: {\n    model: slots[idx].baseModel,\n    req_body: (it && it.json && it.json.req_body),\n    _gem_loop: true,\n    _gem_orig_idx: idx,\n    _gem_slotState: idx === 0 ? slots : null\n  },\n  pairedItem: (it && it.pairedItem !== undefined) ? it.pairedItem : { item: idx }\n}));"
+      }
+    },
+    {
+      "id": "22a00001-0002-4000-8000-000000000002",
+      "name": "Gemini Hop Collect",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        140
+      ],
+      "parameters": {
+        "jsCode": "const MAX_HOPS = 4;\nconst MAX_OUT_TOKENS = 262144;\n\nconst runIdx = typeof $runIndex === 'number' ? $runIndex : 0;\nlet prepItems = [];\ntry {\n  prepItems = $('Gemini Hop Prep').all(0, runIdx).map((it) => (it && it.json) || {});\n} catch (e) {\n  prepItems = $('Gemini Hop Prep').all().map((it) => (it && it.json) || {});\n}\nconst resps = $input.all().map((it) => (it && it.json) || {});\nconst holder = prepItems.find((p) => Array.isArray(p && p._gem_slotState)) || {};\nconst slots = JSON.parse(JSON.stringify(holder._gem_slotState || []));\n\nif (!slots.length) {\n  return resps.map((r, idx) => ({ json: Object.assign({}, r, { _gem_continue: false }), pairedItem: { item: idx } }));\n}\n\nconst buildUsage = (s) => {\n  const accUsage = {\n    promptTokenCount: s.promptTokenCount,\n    candidatesTokenCount: s.candidatesTokenCount,\n    totalTokenCount: s.totalTokenCount || (s.promptTokenCount + s.candidatesTokenCount + s.thoughtsTokenCount)\n  };\n  if (s.hasThoughts) accUsage.thoughtsTokenCount = s.thoughtsTokenCount;\n  if (s.hasCached) accUsage.cachedContentTokenCount = s.cachedContentTokenCount;\n  if (s.serviceTier) accUsage.serviceTier = s.serviceTier;\n  return accUsage;\n};\n\nfor (let i = 0; i < resps.length; i++) {\n  const resp = resps[i] || {};\n  const prep = prepItems[i] || {};\n  const slotIdx = typeof prep._gem_orig_idx === 'number' ? prep._gem_orig_idx : i;\n  const s = slots[slotIdx];\n  if (!s) continue;\n\n  s.hops += 1;\n\n  const um = resp.usageMetadata && typeof resp.usageMetadata === 'object' ? resp.usageMetadata : null;\n  if (um) {\n    s.promptTokenCount += Number(um.promptTokenCount) || 0;\n    s.candidatesTokenCount += Number(um.candidatesTokenCount) || 0;\n    if (um.thoughtsTokenCount != null) {\n      s.thoughtsTokenCount += Number(um.thoughtsTokenCount) || 0;\n      s.hasThoughts = true;\n    }\n    if (um.cachedContentTokenCount != null) {\n      s.cachedContentTokenCount += Number(um.cachedContentTokenCount) || 0;\n      s.hasCached = true;\n    }\n    s.totalTokenCount += Number(um.totalTokenCount) || ((Number(um.promptTokenCount) || 0) + (Number(um.candidatesTokenCount) || 0) + (Number(um.thoughtsTokenCount) || 0));\n    if (um.serviceTier) s.serviceTier = um.serviceTier;\n    s.hasUsage = true;\n  }\n\n  if (resp.cost_usd != null && resp.cost_usd !== '' && Number.isFinite(Number(resp.cost_usd))) {\n    s.costSum += Number(resp.cost_usd);\n    s.hasCost = true;\n  }\n\n  if (resp.error) {\n    const combinedErrText = s.textParts.join('');\n    const rawErr = resp.error;\n    const errMsg = typeof rawErr === 'string'\n      ? rawErr\n      : String((rawErr && (rawErr.message || rawErr.description || rawErr.status || rawErr.statusCode || rawErr.code)) || JSON.stringify(rawErr));\n    const errCode = rawErr && typeof rawErr === 'object' ? (rawErr.statusCode || rawErr.status || rawErr.code || null) : null;\n    const shortHopErr = (((errCode && !errMsg.includes(String(errCode))) ? (String(errCode) + ': ') : '') + errMsg).slice(0, 200);\n    if (s.hops > 1 || combinedErrText.length > 0) {\n      const cutOut = {\n        candidates: [{\n          content: { role: 'model', parts: [{ text: combinedErrText }] },\n          finishReason: 'MAX_TOKENS',\n          index: 0\n        }],\n        long_decode: {\n          hops: s.hops,\n          hop_cap: MAX_HOPS,\n          token_cap: MAX_OUT_TOKENS,\n          truncated_by_hop_cap: false,\n          truncated_by_token_cap: false,\n          truncated_by_hop_error: true,\n          error_on_hop: s.hops,\n          partial_text_len: combinedErrText.length,\n          hop_error: shortHopErr,\n          final_finish_reason: 'MAX_TOKENS'\n        }\n      };\n      if (s.lastGoodModel) cutOut.model = s.lastGoodModel;\n      else if (s.baseModel) cutOut.model = s.baseModel;\n      if (s.lastGoodModelVersion) cutOut.modelVersion = s.lastGoodModelVersion;\n      if (s.lastGoodResponseId) cutOut.responseId = s.lastGoodResponseId;\n      if (s.hasUsage) cutOut.usageMetadata = buildUsage(s);\n      if (s.hasCost) cutOut.cost_usd = Number(s.costSum.toFixed(10));\n      s.done = true;\n      s.baseReqBody = null;\n      s.pendingToken = null;\n      s.result = cutOut;\n      continue;\n    }\n    const errOut = Object.assign({}, resp);\n    if (s.hasUsage) errOut.usageMetadata = buildUsage(s);\n    if (s.hasCost) errOut.cost_usd = Number(s.costSum.toFixed(10));\n    if (!errOut.model && s.baseModel) errOut.model = s.baseModel;\n    s.done = true;\n    s.baseReqBody = null;\n    s.pendingToken = null;\n    s.result = errOut;\n    continue;\n  }\n\n  if (resp.model) s.lastGoodModel = resp.model;\n  if (resp.modelVersion) s.lastGoodModelVersion = resp.modelVersion;\n  if (resp.responseId) s.lastGoodResponseId = resp.responseId;\n\n  const cands = Array.isArray(resp.candidates) ? resp.candidates : [];\n  const c0 = cands[0] || null;\n  const parts = c0 && c0.content && Array.isArray(c0.content.parts) ? c0.content.parts : [];\n  const visibleHopText = parts\n    .filter((p) => p && !p.thought && typeof p.text === 'string')\n    .map((p) => p.text)\n    .join('');\n  if (visibleHopText) s.textParts.push(visibleHopText);\n\n  const frRaw = c0 && c0.finishReason != null ? String(c0.finishReason).toUpperCase() : '';\n  const tok = c0 && typeof c0.continuationToken === 'string' ? c0.continuationToken : '';\n  const accOutTokens = s.candidatesTokenCount + s.thoughtsTokenCount;\n\n  const wantsContinue = frRaw === 'CONTINUATION' && tok.length > 0;\n  const hitHopCap = wantsContinue && s.hops >= MAX_HOPS;\n  const hitTokenCap = wantsContinue && accOutTokens >= MAX_OUT_TOKENS;\n\n  if (wantsContinue && !hitHopCap && !hitTokenCap) {\n    s.pendingToken = tok;\n    continue;\n  }\n\n  const merged = Object.assign({}, resp);\n  delete merged.continuationToken;\n  const combinedText = s.textParts.join('');\n  if (cands.length) {\n    const finalCand = Object.assign({}, c0, {\n      content: Object.assign({}, (c0 && c0.content) || { role: 'model' }, {\n        parts: [{ text: combinedText }]\n      }),\n      finishReason: (c0 && c0.finishReason) || 'STOP'\n    });\n    delete finalCand.continuationToken;\n    merged.candidates = [finalCand].concat(cands.slice(1));\n  }\n  if (s.hasUsage) merged.usageMetadata = buildUsage(s);\n  if (s.hasCost) merged.cost_usd = Number(s.costSum.toFixed(10));\n  if (!merged.model && !merged.modelVersion && s.baseModel) merged.model = s.baseModel;\n  if (s.hops > 1 || hitHopCap || hitTokenCap) {\n    merged.long_decode = {\n      hops: s.hops,\n      hop_cap: MAX_HOPS,\n      token_cap: MAX_OUT_TOKENS,\n      truncated_by_hop_cap: Boolean(hitHopCap),\n      truncated_by_token_cap: Boolean(hitTokenCap),\n      final_finish_reason: frRaw || 'STOP'\n    };\n  }\n  s.done = true;\n  s.baseReqBody = null;\n  s.pendingToken = null;\n  s.result = merged;\n}\n\nconst pending = slots.filter((s) => !s.done);\nif (pending.length) {\n  return pending.map((s, k) => {\n    const nextReq = JSON.parse(JSON.stringify(s.baseReqBody || {}));\n    nextReq.continuationToken = s.pendingToken;\n    return {\n      json: {\n        model: s.baseModel,\n        req_body: nextReq,\n        _gem_loop: true,\n        _gem_continue: true,\n        _gem_orig_idx: s.idx,\n        _gem_slotState: k === 0 ? slots : null\n      },\n      pairedItem: { item: k }\n    };\n  });\n}\n\nreturn slots.map((s, idx) => ({\n  json: Object.assign({}, s.result || { error: { message: 'Gemini continuation loop exited cleanly without result' } }, {\n    _gem_continue: false\n  }),\n  pairedItem: { item: typeof s.idx === 'number' ? s.idx : idx }\n}));"
+      }
+    },
+    {
+      "id": "22a00001-0003-4000-8000-000000000003",
+      "name": "Gemini Continue?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "22a00001-0004-4000-8000-000000000004",
+              "leftValue": "={{ Boolean($json._gem_continue) && $runIndex < 4 }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          }
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Panel Judge Call": {
+      "main": [
+        [
+          {
+            "node": "Prepare PPJ Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare PPJ Request": {
+      "main": [
+        [
+          {
+            "node": "Provider Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provider Route": {
+      "main": [
+        [
+          {
+            "node": "Call deepseek",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call openai",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini Hop Prep",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call grok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call mimo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call openrouter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call anthropic",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call qwen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call meta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Provider Removed Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provider Removed Reply": {
+      "main": [
+        [
+          {
+            "node": "Wrap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wrap": {
+      "main": [
+        [
+          {
+            "node": "Store Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call deepseek": {
+      "main": [
+        [
+          {
+            "node": "Wrap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call openai": {
+      "main": [
+        [
+          {
+            "node": "Wrap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call gemini": {
+      "main": [
+        [
+          {
+            "node": "Gemini Hop Collect",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call grok": {
+      "main": [
+        [
+          {
+            "node": "Wrap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call mimo": {
+      "main": [
+        [
+          {
+            "node": "Wrap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call openrouter": {
+      "main": [
+        [
+          {
+            "node": "Wrap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call anthropic": {
+      "main": [
+        [
+          {
+            "node": "Wrap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call qwen": {
+      "main": [
+        [
+          {
+            "node": "Wrap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call meta": {
+      "main": [
+        [
+          {
+            "node": "Wrap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Hop Prep": {
+      "main": [
+        [
+          {
+            "node": "Call gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Hop Collect": {
+      "main": [
+        [
+          {
+            "node": "Gemini Continue?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Continue?": {
+      "main": [
+        [
+          {
+            "node": "Gemini Hop Prep",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wrap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": true
+  },
+  "staticData": null,
+  "pinData": null,
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "Y1VIsNB6KBrs1znP",
+      "projectId": "vLdbLAhJzbgMlbPZ",
+      "project": {
+        "id": "vLdbLAhJzbgMlbPZ",
+        "name": "ERIC MAGEE <ericmagee@hotmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "a275e8c6-ad98-4d70-95b4-00bf6bba1cef",
+        "createdAt": "2026-05-26T09:15:14.727Z",
+        "updatedAt": "2026-06-06T23:38:59.366Z"
+      },
+      "createdAt": "2026-11-07T20:55:11.237Z",
+      "updatedAt": "2026-11-07T20:55:11.237Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "36847e9b-b6ba-4f12-9e86-c1dc99af0169",
+    "workflowId": "Y1VIsNB6KBrs1znP",
+    "nodes": [
+      {
+        "id": "847cdaca-b2a0-434a-f034-2438d4e42a90",
+        "name": "Panel Judge Call",
+        "webhookId": "750ffa3b-58e2-d238-2fa1-a8d36edb244e",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          240,
+          300
+        ],
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "wall2024-panel-judge-call",
+          "authentication": "headerAuth",
+          "responseMode": "onReceived",
+          "options": {}
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "zk6msfC1IPqVh1jC",
+            "name": "WALL-2024 PPJ webhook"
+          }
+        }
+      },
+      {
+        "id": "630e71f4-289f-45c0-83da-6371e3c6e428",
+        "name": "Prepare PPJ Request",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          360,
+          300
+        ],
+        "parameters": {
+          "jsCode": "\nconst DIRECT_FAM_ORDER = ['anthropic', 'openai', 'gemini', 'grok', 'mimo', 'openrouter', 'deepseek', 'qwen', 'meta'];\nconst FORBIDDEN_04_KEYS = new Set([\n  'reasoning',\n  'effort',\n  'reasoning_effort',\n  'thinking',\n  'thinkingConfig',\n  'thinkingBudget',\n  'thinking_budget',\n  'budget_tokens'\n]);\n\nfunction deepCleanClone(val) {\n  if (Array.isArray(val)) return val.map(deepCleanClone);\n  if (val && typeof val === 'object') {\n    const out = {};\n    for (const [k, v] of Object.entries(val)) {\n      if (FORBIDDEN_04_KEYS.has(k)) continue;\n      out[k] = deepCleanClone(v);\n    }\n    return out;\n  }\n  return val;\n}\n\nfunction normalizeFam(rawFam, rawModel) {\n  const f = String(rawFam || '').trim().toLowerCase();\n  if (f === 'google') return 'gemini';\n  if (f === 'xai' || f === 'x-ai') return 'grok';\n  if (f === 'xiaomi') return 'mimo';\n  if (DIRECT_FAM_ORDER.includes(f)) return f;\n  if (f) throw new Error('FAIL-CLOSED (REV13): unsupported provider fam \"' + f + '\"');\n  const m = String(rawModel || '').trim().toLowerCase();\n  if (/^anthropic\\/|^claude-/.test(m)) return 'anthropic';\n  if (/^openai\\/|^gpt-/.test(m)) return 'openai';\n  if (/^(?:google\\/|models\\/)?gemini-/.test(m)) return 'gemini';\n  if (/^(?:x-ai\\/)?grok-/.test(m)) return 'grok';\n  if (/^(?:deepseek\\/)?deepseek-/.test(m)) return 'deepseek';\n  if (/^(?:xiaomi\\/)?mimo-/.test(m)) return 'mimo';\n  if (/^(?:qwen\\/)?qwen4-max$/i.test(m)) return 'qwen';\n  if (/^(?:meta\\/)?muse-spark-/i.test(m)) return 'meta';\n  return 'openrouter';\n}\n\nfunction normalizeDirectModel(fam, rawModel) {\n  const m = String(rawModel || '').trim();\n  if (!m) throw new Error('FAIL-CLOSED (REV13): missing model for fam \"' + fam + '\"');\n  if (fam === 'anthropic') {\n    return m.replace(/^anthropic\\//i, '').replace(/(\\d)\\.(\\d)/g, '$1-$2');\n  }\n  if (fam === 'openai') return m.replace(/^openai\\//i, '');\n  if (fam === 'gemini') return m.replace(/^google\\//i, '').replace(/^models\\//i, '');\n  if (fam === 'grok') return m.replace(/^x-ai\\//i, '');\n  if (fam === 'deepseek') {\n    if (/^(?:deepseek\\/)?deepseek-v4\\.1-flash-1017$/i.test(m)) return 'deepseek-flash';\n    return m.replace(/^deepseek\\//i, '');\n  }\n  if (fam === 'mimo') return m.replace(/^xiaomi\\//i, '');\n  if (fam === 'qwen') return m.replace(/^qwen\\//i, '');\n  if (fam === 'meta') return m.replace(/^meta\\//i, '');\n  return m;\n}\n\nfunction flattenContent(c) {\n  if (typeof c === 'string') return c;\n  if (Array.isArray(c)) {\n    return c.map(p => (typeof p === 'string' ? p : (p && typeof p.text === 'string' ? p.text : ''))).join('\\n');\n  }\n  return c == null ? '' : String(c);\n}\n\nfunction geminiToMessages(body) {\n  const msgs = [];\n  if (body.systemInstruction) {\n    const sysText = Array.isArray(body.systemInstruction.parts)\n      ? body.systemInstruction.parts.map(p => p && p.text || '').join('\\n')\n      : flattenContent(body.systemInstruction);\n    if (sysText) msgs.push({ role: 'system', content: sysText });\n  }\n  if (Array.isArray(body.contents)) {\n    for (const c of body.contents) {\n      const role = c && c.role === 'model' ? 'assistant' : 'user';\n      const text = Array.isArray(c && c.parts) ? c.parts.map(p => p && p.text || '').join('\\n') : '';\n      msgs.push({ role, content: text });\n    }\n  }\n  return msgs;\n}\n\nfunction ttlRank(cc) {\n  return cc && cc.ttl === '1h' ? 2 : 1;\n}\n\nfunction normCc(ttl) {\n  return ttl === '1h' ? { type: 'ephemeral', ttl: '1h' } : { type: 'ephemeral' };\n}\n\nfunction sanitizeAnthropicBreakpoints(sys, msgs, topCc, tools) {\n  const refs = [];\n  if (Array.isArray(tools)) {\n    tools.forEach((b, i) => {\n      if (b && typeof b === 'object' && b.cache_control) refs.push({ kind: 'tools', b, idx: i });\n    });\n  }\n  if (Array.isArray(sys)) {\n    sys.forEach((b, i) => {\n      if (b && typeof b === 'object' && b.cache_control) refs.push({ kind: 'sys', b, idx: i });\n    });\n  }\n  if (Array.isArray(msgs)) {\n    msgs.forEach((m, mi) => {\n      if (m && Array.isArray(m.content)) {\n        m.content.forEach((b, bi) => {\n          if (b && typeof b === 'object' && b.cache_control) refs.push({ kind: 'msg', b, mi, bi });\n        });\n      }\n    });\n  }\n  // Rule 3: When top-level automatic caching is set, prevent last-block TTL mismatch.\n  const topRank = topCc ? ttlRank(topCc) : 0;\n  if (topCc) {\n    let finalB = null;\n    if (Array.isArray(msgs) && msgs.length) {\n      const lastMsg = msgs[msgs.length - 1];\n      if (lastMsg && Array.isArray(lastMsg.content)) {\n        for (let bi = lastMsg.content.length - 1; bi >= 0; bi--) {\n          const blk = lastMsg.content[bi];\n          if (blk && typeof blk === 'object' && (blk.text === undefined || String(blk.text).length > 0)) {\n            finalB = blk;\n            break;\n          }\n        }\n      }\n    } else if (Array.isArray(sys) && sys.length) {\n      finalB = sys[sys.length - 1];\n    }\n    if (finalB && typeof finalB === 'object' && finalB.cache_control && ttlRank(finalB.cache_control) !== topRank) {\n      finalB.cache_control = normCc(topCc.ttl);\n    }\n  }\n  // Rule 2: Strict descending TTL (tools -> system -> messages -> top-level auto): a 1h block must never follow a 5m block.\n  let minLater = topRank;\n  for (let i = refs.length - 1; i >= 0; i--) {\n    const r = refs[i];\n    const cur = ttlRank(r.b.cache_control);\n    if (cur < minLater) {\n      r.b.cache_control = normCc('1h');\n    } else {\n      minLater = Math.max(minLater, cur);\n    }\n  }\n  // Rule 1: Anthropic allows max 4 total breakpoints; reserve 1 slot whenever top-level cache_control is active (max 3 explicit).\n  const maxExplicit = topCc ? 3 : 4;\n  if (refs.length > maxExplicit) {\n    const toolRefs = refs.filter(r => r.kind === 'tools');\n    const sysRefs = refs.filter(r => r.kind === 'sys');\n    const msgRefs = refs.filter(r => r.kind === 'msg');\n    const keep = new Set();\n    for (const r of toolRefs) { if (keep.size < maxExplicit) keep.add(r); }\n    for (const r of sysRefs.slice(0, 2)) { if (keep.size < maxExplicit) keep.add(r); }\n    const rem = maxExplicit - keep.size;\n    if (rem > 0) {\n      for (const r of msgRefs.slice(-rem)) keep.add(r);\n    }\n    for (const r of refs) {\n      if (!keep.has(r)) delete r.b.cache_control;\n    }\n  }\n}\n\nfunction sanitizeRequest(input) {\n  const fam = normalizeFam(input.fam, input.model || (input.body && input.body.model));\n  const rawBody = input.body;\n  if (!rawBody || typeof rawBody !== 'object') {\n    throw new Error('FAIL-CLOSED (REV13): body must be an object for fam \"' + fam + '\"');\n  }\n  const o = deepCleanClone(rawBody);\n  const directModel = normalizeDirectModel(fam, input.model || o.model);\n  const convId = String(input.conv_id || '');\n  const stage = String(input.stage || '');\n  const stNorm = stage.trim().toLowerCase();\n  const isOneShot = /^(?:synthesis|diagnostic|accept(?:_return)?|lazy_accept_[a-z0-9_]+|r2_lazy_accept_[a-z0-9_]+|judge_contradiction|close_retry)$/.test(stNorm);\n  const isTerminalTail = !isOneShot && /^(?:(?:alt_|r2_alt_)?late_gate|fum|sj_reask|qr_follow_ask|qr_retry_ask|qr_answer_[dc]|qr_follow_[dc]|(?:alt_|r2_alt_)?reread|(?:alt_|r2_alt_)?je(?:_retry|_resend)?|enf_(?:retry|resend))$/.test(stNorm);\n\n  if (fam === 'openai') {\n    const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);\n    const cleanMsgs = msgs.map(m => ({ role: m.role === 'model' ? 'assistant' : m.role, content: flattenContent(m.content) }));\n    const req = {\n      model: directModel,\n      messages: cleanMsgs,\n      max_completion_tokens: o.max_completion_tokens != null\n        ? o.max_completion_tokens\n        : (o.max_tokens != null ? o.max_tokens : (o.generationConfig && o.generationConfig.maxOutputTokens != null ? o.generationConfig.maxOutputTokens : 8192))\n    };\n    if (o.response_format) req.response_format = o.response_format;\n    const rawCk = String(input.cache_key || o.prompt_cache_key || convId || ('odv1:' + (stage || 'call')));\n    req.prompt_cache_key = rawCk.slice(0, 64);\n    req.prompt_cache_retention = '24h';\n    // Temperature intentionally omitted on direct OpenAI reasoning models (prevents HTTP 400).\n    return { fam, model: directModel, req_body: req };\n  }\n\n  if (fam === 'gemini') {\n    if (Array.isArray(o.contents)) {\n      const genCfg = Object.assign({}, o.generationConfig || {});\n      for (const k of Array.from(FORBIDDEN_04_KEYS)) delete genCfg[k];\n      const contents = o.contents.map(c => ({\n        role: c && c.role === 'assistant' ? 'model' : (c && c.role ? c.role : 'user'),\n        parts: Array.isArray(c && c.parts) ? c.parts.map(p => ({ text: String((p && p.text) || '') })) : [{ text: flattenContent(c && c.content) }]\n      }));\n      const req = {};\n      if (o.systemInstruction) req.systemInstruction = o.systemInstruction;\n      req.contents = contents;\n      if (Object.keys(genCfg).length) req.generationConfig = genCfg;\n      return { fam, model: directModel, req_body: req };\n    }\n    const msgs = Array.isArray(o.messages) ? o.messages : [];\n    const sysParts = [];\n    const contents = [];\n    for (const m of msgs) {\n      if (!m) continue;\n      const txt = flattenContent(m.content);\n      if (m.role === 'system') {\n        if (txt) sysParts.push(txt);\n        continue;\n      }\n      const gRole = m.role === 'assistant' || m.role === 'model' ? 'model' : 'user';\n      if (contents.length && contents[contents.length - 1].role === gRole) {\n        contents[contents.length - 1].parts.push({ text: txt });\n      } else {\n        contents.push({ role: gRole, parts: [{ text: txt }] });\n      }\n    }\n    if (!contents.length) contents.push({ role: 'user', parts: [{ text: '' }] });\n    if (contents[0].role !== 'user') contents.unshift({ role: 'user', parts: [{ text: '(continue)' }] });\n    const genCfg = {};\n    if (typeof o.temperature === 'number') genCfg.temperature = o.temperature;\n    const maxTok = o.max_completion_tokens != null ? o.max_completion_tokens : o.max_tokens;\n    if (maxTok != null) genCfg.maxOutputTokens = maxTok;\n    if (o.response_format && o.response_format.type === 'json_object') genCfg.responseMimeType = 'application/json';\n    const req = {};\n    if (sysParts.length) req.systemInstruction = { parts: [{ text: sysParts.join('\\n\\n') }] };\n    req.contents = contents;\n    if (Object.keys(genCfg).length) req.generationConfig = genCfg;\n    return { fam, model: directModel, req_body: req };\n  }\n\n  if (fam === 'anthropic') {\n    const cc = { type: 'ephemeral', ttl: '1h' };\n    const msgsIn = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);\n    const hasBaseSys = o.system !== undefined && !(typeof o.system === 'string' && o.system.length === 0) && !(Array.isArray(o.system) && o.system.length === 0);\n    const sysTexts = [];\n    const deferredExtraSys = [];\n    const cleanedMsgs = [];\n    for (const m of msgsIn) {\n      if (!m) continue;\n      if (m.role === 'system') {\n        const st = flattenContent(m.content);\n        if (!st) continue;\n        if (hasBaseSys) {\n          const prev = cleanedMsgs.length ? cleanedMsgs[cleanedMsgs.length - 1] : null;\n          if (prev && prev.role === 'user') {\n            if (Array.isArray(prev.content)) prev.content.push({ type: 'text', text: st });\n            else prev.content = [{ type: 'text', text: String(prev.content == null ? '' : prev.content) }, { type: 'text', text: st }];\n          } else {\n            deferredExtraSys.push(st);\n          }\n        } else {\n          sysTexts.push(st);\n        }\n        continue;\n      }\n      const role = m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user';\n      let content = m.content;\n      if (Array.isArray(content)) {\n        content = content.map(b => {\n          if (typeof b === 'string') return { type: 'text', text: b };\n          const nb = Object.assign({}, b);\n          if (nb.type == null) nb.type = 'text';\n          if (isOneShot && nb.cache_control) delete nb.cache_control;\n          return nb;\n        });\n      } else {\n        content = String(content == null ? '' : content);\n      }\n      if (cleanedMsgs.length && cleanedMsgs[cleanedMsgs.length - 1].role === role) {\n        const prev = cleanedMsgs[cleanedMsgs.length - 1];\n        const prevArr = Array.isArray(prev.content) ? prev.content : [{ type: 'text', text: prev.content }];\n        const curArr = Array.isArray(content) ? content : [{ type: 'text', text: content }];\n        prev.content = prevArr.concat(curArr);\n      } else {\n        cleanedMsgs.push({ role, content });\n      }\n    }\n    if (deferredExtraSys.length) {\n      const extraStr = deferredExtraSys.join('\\n\\n');\n      const lastM = cleanedMsgs.length ? cleanedMsgs[cleanedMsgs.length - 1] : null;\n      if (lastM && lastM.role === 'user') {\n        if (Array.isArray(lastM.content)) lastM.content.push({ type: 'text', text: extraStr });\n        else lastM.content = [{ type: 'text', text: String(lastM.content == null ? '' : lastM.content) }, { type: 'text', text: extraStr }];\n      } else {\n        cleanedMsgs.push({ role: 'user', content: extraStr });\n      }\n    }\n    let sysOut = o.system;\n    if (sysOut === undefined) {\n      if (sysTexts.length) {\n        const st = sysTexts.join('\\n\\n');\n        sysOut = (isOneShot || isTerminalTail) ? [{ type: 'text', text: st }] : [{ type: 'text', text: st, cache_control: Object.assign({}, cc) }];\n      }\n    } else if (typeof sysOut === 'string') {\n      if (sysOut.length > 0) {\n        sysOut = (isOneShot || isTerminalTail)\n          ? [{ type: 'text', text: sysOut }]\n          : [{ type: 'text', text: sysOut, cache_control: Object.assign({}, cc) }];\n      } else if (sysTexts.length) {\n        const st = sysTexts.join('\\n\\n');\n        sysOut = (isOneShot || isTerminalTail) ? [{ type: 'text', text: st }] : [{ type: 'text', text: st, cache_control: Object.assign({}, cc) }];\n      }\n    } else if (Array.isArray(sysOut)) {\n      sysOut = sysOut\n        .filter(b => b != null)\n        .map(b => typeof b === 'string' ? { type: 'text', text: b } : Object.assign({ type: 'text' }, b));\n      if (!isOneShot && !isTerminalTail && sysOut.length && !sysOut.some(b => b && b.cache_control)) {\n        const lastS = sysOut[sysOut.length - 1];\n        if (lastS && (lastS.text === undefined || String(lastS.text).length > 0)) {\n          lastS.cache_control = Object.assign({}, cc);\n        }\n      } else if (!hasBaseSys && sysTexts.length) {\n        const st = sysTexts.join('\\n\\n');\n        sysOut = (isOneShot || isTerminalTail) ? [{ type: 'text', text: st }] : [{ type: 'text', text: st, cache_control: Object.assign({}, cc) }];\n      }\n    }\n    if (!cleanedMsgs.length) cleanedMsgs.push({ role: 'user', content: '' });\n    if (isOneShot && Array.isArray(sysOut)) {\n      sysOut.forEach(b => { if (b && typeof b === 'object' && b.cache_control) delete b.cache_control; });\n    }\n    let toolsOut = o.tools;\n    if (isOneShot && Array.isArray(toolsOut)) {\n      toolsOut = toolsOut.map(t => {\n        if (t && typeof t === 'object' && t.cache_control) { const nt = Object.assign({}, t); delete nt.cache_control; return nt; }\n        return t;\n      });\n    }\n    if (isTerminalTail) {\n      const hasAntMark =\n        (Array.isArray(sysOut) && sysOut.some(b => b && typeof b === 'object' && b.cache_control)) ||\n        cleanedMsgs.some(m => m && Array.isArray(m.content) && m.content.some(b => b && typeof b === 'object' && b.cache_control)) ||\n        (Array.isArray(toolsOut) && toolsOut.some(t => t && typeof t === 'object' && t.cache_control));\n      if (!hasAntMark && Array.isArray(sysOut) && sysOut.length) {\n        for (let si = sysOut.length - 1; si >= 0; si--) {\n          const lastS = sysOut[si];\n          if (lastS && typeof lastS === 'object' && (lastS.text === undefined || String(lastS.text).length > 0)) {\n            lastS.cache_control = Object.assign({}, cc);\n            break;\n          }\n        }\n      }\n    }\n    const topCc = (isOneShot || isTerminalTail) ? null : Object.assign({}, cc);\n    sanitizeAnthropicBreakpoints(sysOut !== undefined ? sysOut : null, cleanedMsgs, topCc, toolsOut);\n    const req = {\n      model: directModel,\n      max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192)\n    };\n    if (topCc) req.cache_control = topCc;\n    if (sysOut !== undefined) req.system = sysOut;\n    req.messages = cleanedMsgs;\n    if (toolsOut !== undefined) req.tools = toolsOut;\n    if (typeof o.temperature === 'number') req.temperature = o.temperature;\n    return { fam, model: directModel, req_body: req };\n  }\n\n  if (fam === 'grok' || fam === 'deepseek' || fam === 'mimo' || fam === 'qwen' || fam === 'meta') {\n    const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);\n    const req = {\n      model: directModel,\n      messages: msgs.map(m => ({ role: m.role === 'model' ? 'assistant' : m.role, content: flattenContent(m.content) })),\n      max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192)\n    };\n    if (typeof o.temperature === 'number') req.temperature = o.temperature;\n    if (o.response_format) req.response_format = o.response_format;\n    return { fam, model: directModel, req_body: req };\n  }\n\n  // OpenRouter unified WRAPPER_V1 fallback (meta/, qwen/, google/, anthropic/; excludes openai/)\n  const req = Object.assign({}, o, { model: directModel });\n  delete req.prompt_cache_key;\n  delete req.prompt_cache_retention;\n  if (!req.session_id && convId) req.session_id = convId.slice(0, 64);\n  if (/^z-ai\\//.test(directModel)) {\n    req.provider = { order: ['z-ai'], allow_fallbacks: false };\n  }\n  if (/^anthropic\\//i.test(directModel) && Array.isArray(req.messages)) {\n    const cloneArrBlocks = arr => arr.filter(b => b != null).map(b => {\n      if (typeof b === 'string') return { type: 'text', text: b };\n      if (typeof b === 'object') {\n        const nb = Object.assign({}, b);\n        if (nb.type == null) nb.type = 'text';\n        if (nb.cache_control) nb.cache_control = Object.assign({}, nb.cache_control);\n        return nb;\n      }\n      return b;\n    });\n    if (Array.isArray(req.system)) req.system = cloneArrBlocks(req.system);\n    req.messages = req.messages.map(m => {\n      if (m && Array.isArray(m.content)) return Object.assign({}, m, { content: cloneArrBlocks(m.content) });\n      return m;\n    });\n    if (Array.isArray(req.tools)) {\n      req.tools = req.tools.map(t => (t && typeof t === 'object') ? Object.assign({}, t, t.cache_control ? { cache_control: Object.assign({}, t.cache_control) } : {}) : t);\n    }\n    if (isOneShot) {\n      delete req.cache_control;\n      if (Array.isArray(req.system)) req.system.forEach(b => { if (b && typeof b === 'object') delete b.cache_control; });\n      req.messages.forEach(m => { if (m && Array.isArray(m.content)) m.content.forEach(b => { if (b && typeof b === 'object') delete b.cache_control; }); });\n      if (Array.isArray(req.tools)) req.tools.forEach(t => { if (t && typeof t === 'object') delete t.cache_control; });\n    } else if (isTerminalTail) {\n      delete req.cache_control;\n      const hasOrMark =\n        (Array.isArray(req.system) && req.system.some(b => b && typeof b === 'object' && b.cache_control)) ||\n        req.messages.some(m => m && Array.isArray(m.content) && m.content.some(b => b && typeof b === 'object' && b.cache_control)) ||\n        (Array.isArray(req.tools) && req.tools.some(t => t && typeof t === 'object' && t.cache_control));\n      if (!hasOrMark) {\n        const orCc = { type: 'ephemeral', ttl: '1h' };\n        let marked = false;\n        if (typeof req.system === 'string' && req.system.length > 0) {\n          req.system = [{ type: 'text', text: req.system, cache_control: Object.assign({}, orCc) }];\n          marked = true;\n        } else if (Array.isArray(req.system) && req.system.length) {\n          for (let si = req.system.length - 1; si >= 0; si--) {\n            const b = req.system[si];\n            if (b && typeof b === 'object' && (b.text === undefined || String(b.text).length > 0)) {\n              b.cache_control = Object.assign({}, orCc);\n              marked = true;\n              break;\n            }\n          }\n        }\n        if (!marked) {\n          for (let mi = req.messages.length - 1; mi >= 0; mi--) {\n            const m = req.messages[mi];\n            if (!m || m.role !== 'system') continue;\n            if (typeof m.content === 'string' && m.content.length > 0) {\n              req.messages[mi] = Object.assign({}, m, {\n                content: [{ type: 'text', text: m.content, cache_control: Object.assign({}, orCc) }],\n              });\n              marked = true;\n              break;\n            } else if (Array.isArray(m.content) && m.content.length) {\n              for (let bi = m.content.length - 1; bi >= 0; bi--) {\n                const b = m.content[bi];\n                if (b && typeof b === 'object' && (b.text === undefined || String(b.text).length > 0)) {\n                  b.cache_control = Object.assign({}, orCc);\n                  marked = true;\n                  break;\n                }\n              }\n              if (marked) break;\n            }\n          }\n        }\n      }\n      sanitizeAnthropicBreakpoints(Array.isArray(req.system) ? req.system : null, req.messages, null, req.tools);\n    } else {\n      const orCc = { type: 'ephemeral', ttl: '1h' };\n      let existingMarks = 0;\n      if (Array.isArray(req.system)) {\n        req.system.forEach(b => { if (b && typeof b === 'object' && b.cache_control) { b.cache_control = Object.assign({}, orCc); existingMarks++; } });\n      }\n      req.messages.forEach(m => {\n        if (m && Array.isArray(m.content)) {\n          m.content.forEach(b => { if (b && typeof b === 'object' && b.cache_control) { b.cache_control = Object.assign({}, orCc); existingMarks++; } });\n        }\n      });\n      if (Array.isArray(req.tools)) {\n        req.tools.forEach(t => { if (t && typeof t === 'object' && t.cache_control) { t.cache_control = Object.assign({}, orCc); existingMarks++; } });\n      }\n      if (typeof req.system === 'string' && req.system.length > 0 && existingMarks < 3) {\n        existingMarks++;\n        req.system = [{ type: 'text', text: req.system, cache_control: Object.assign({}, orCc) }];\n      }\n      let longestIdx = -1, longestLen = 0;\n      req.messages.forEach((m, i) => {\n        if (m && m.role === 'user' && typeof m.content === 'string' && m.content.length > longestLen) {\n          longestLen = m.content.length;\n          longestIdx = i;\n        }\n      });\n      let marks = existingMarks;\n      req.messages = req.messages.map((m, i) => {\n        if (!m) return m;\n        if (m.role === 'system' && typeof m.content === 'string' && m.content.length > 0 && marks < 3) {\n          marks++;\n          return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: Object.assign({}, orCc) }] };\n        }\n        if (i === longestIdx && typeof m.content === 'string' && marks < 3) {\n          marks++;\n          return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: Object.assign({}, orCc) }] };\n        }\n        return m;\n      });\n      sanitizeAnthropicBreakpoints(Array.isArray(req.system) ? req.system : null, req.messages, orCc, req.tools);\n      req.cache_control = Object.assign({}, orCc);\n    }\n  } else if (/^(?:meta|qwen|google)\\//.test(directModel) && Array.isArray(req.messages)) {\n    let longestIdx = -1, longestLen = 0;\n    req.messages.forEach((m, i) => {\n      if (m && m.role === 'user' && typeof m.content === 'string' && m.content.length > longestLen) {\n        longestLen = m.content.length;\n        longestIdx = i;\n      }\n    });\n    let marks = 0;\n    req.messages = req.messages.map((m, i) => {\n      if (!m) return m;\n      if (m.role === 'system' && typeof m.content === 'string' && m.content.length > 0 && marks < 4) {\n        marks++;\n        return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] };\n      }\n      if (i === longestIdx && typeof m.content === 'string' && marks < 4) {\n        marks++;\n        return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] };\n      }\n      return m;\n    });\n  }\n  return { fam: 'openrouter', model: directModel, req_body: req };\n}\n\nconst PPJ_ORDER = ['deepseek', 'openai', 'gemini', 'grok', 'mimo', 'openrouter', 'anthropic', 'qwen', 'meta'];\nreturn $input.all().map(it => {\n  const raw = (it && it.json) || {};\n  const q = raw.body || {};\n  const prov = String(q.ppj_provider || '').trim().toLowerCase();\n  const famAlias = prov === 'google' ? 'gemini' : (prov === 'xai' || prov === 'x-ai') ? 'grok' : prov === 'xiaomi' ? 'mimo' : prov;\n  const route_idx = PPJ_ORDER.indexOf(famAlias);\n  if (route_idx < 0 || !q.body || typeof q.body !== 'object') {\n    return {\n      json: {\n        fam: famAlias || 'unknown',\n        route_idx: -1,\n        ppj_provider: prov,\n        ppj_slot: q.ppj_slot,\n        conv_id: q.conv_id || ''\n      }\n    };\n  }\n  const cacheKey = String(q.cache_key || (q.run_token ? (q.run_token + ':judge:' + (q.seat || ('slot' + (q.ppj_slot || 0)))) : (q.conv_id || 'odv1:ppj'))).slice(0, 64);\n  const res = sanitizeRequest({\n    fam: famAlias,\n    model: q.body.model || q.api_model,\n    body: q.body,\n    cache_key: cacheKey,\n    conv_id: q.conv_id || '',\n    stage: 'ppj_slot_' + String(q.ppj_slot || '')\n  });\n  return {\n    json: {\n      fam: res.fam,\n      model: res.model,\n      route_idx,\n      conv_id: q.conv_id || '',\n      req_body: res.req_body,\n      ppj_nonce: q.ppj_nonce,\n      ppj_slot: q.ppj_slot,\n      ppj_provider: q.ppj_provider,\n      seat: q.seat || null\n    }\n  };\n});\n"
+        }
+      },
+      {
+        "id": "8807ed5e-146e-42c6-9d52-18a7290d3ef6",
+        "name": "Provider Route",
+        "type": "n8n-nodes-base.switch",
+        "typeVersion": 3.2,
+        "position": [
+          540,
+          300
+        ],
+        "parameters": {
+          "mode": "expression",
+          "numberOutputs": 9,
+          "output": "={{ $json.route_idx }}",
+          "fallbackOutput": "extra"
+        }
+      },
+      {
+        "id": "d9d24b38-3406-4f75-acf3-21fbce283fad",
+        "name": "Call deepseek",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          780,
+          -40
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.deepseek.com/v1/chat/completions",
+          "authentication": "genericCredentialType",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          },
+          "genericAuthType": "httpHeaderAuth"
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "R3waesZPK7vpsV8E",
+            "name": "DeepSeek Key"
+          }
+        }
+      },
+      {
+        "id": "cd2d323b-9928-4bf2-bc5e-00dfb8b8a39e",
+        "name": "Call openai",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          780,
+          65
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.openai.com/v1/chat/completions",
+          "authentication": "genericCredentialType",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          },
+          "genericAuthType": "httpHeaderAuth"
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "dA6k9ZaS4cl8JimR",
+            "name": "OpenAI Key"
+          }
+        }
+      },
+      {
+        "id": "c9825c95-40f2-4389-ad3d-44ebe680fae1",
+        "name": "Call gemini",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          780,
+          170
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + String($json.model || '').replace(/^models\\//, '') + ':generateContent' }}",
+          "authentication": "genericCredentialType",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          },
+          "genericAuthType": "httpHeaderAuth"
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "81PQ7Yd7S5c2ezLr",
+            "name": "Gemini API Key"
+          }
+        }
+      },
+      {
+        "id": "c6182809-08ef-4cc9-8674-cd3a73b732e6",
+        "name": "Call grok",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          780,
+          275
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.x.ai/v1/chat/completions",
+          "authentication": "genericCredentialType",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          },
+          "genericAuthType": "httpHeaderAuth",
+          "sendHeaders": true,
+          "specifyHeaders": "keypair",
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "x-grok-conv-id",
+                "value": "={{ $('Panel Judge Call').first().json.body.conv_id || $json.conv_id || '' }}"
+              }
+            ]
+          }
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "2bQmRJpPY4najNac",
+            "name": "Grok API Key"
+          }
+        }
+      },
+      {
+        "id": "8bdb6912-acb6-4c31-b5b4-7054d3b1ab06",
+        "name": "Call mimo",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          780,
+          380
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.xiaomimimo.com/v1/chat/completions",
+          "authentication": "genericCredentialType",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          },
+          "genericAuthType": "httpHeaderAuth"
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "ccfYSDcnTVvKUTRk",
+            "name": "MiMo-V2.6-Pro"
+          }
+        }
+      },
+      {
+        "id": "c86d7ad7-4f03-9503-afe7-4d20fb00b58f",
+        "name": "Call openrouter",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          780,
+          485
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://openrouter.ai/api/v1/chat/completions",
+          "authentication": "genericCredentialType",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          },
+          "genericAuthType": "httpHeaderAuth",
+          "sendHeaders": true,
+          "specifyHeaders": "keypair",
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "x-grok-conv-id",
+                "value": "={{ $('Panel Judge Call').first().json.body.conv_id || $json.conv_id || '' }}"
+              }
+            ]
+          }
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "3KOXDCYCjkii6i56",
+            "name": "OpenRouter"
+          }
+        }
+      },
+      {
+        "id": "fce67d93-c4be-4f9a-8280-a1d17e67898d",
+        "name": "Call anthropic",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          780,
+          590
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "authentication": "predefinedCredentialType",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          },
+          "nodeCredentialType": "anthropicApi",
+          "sendHeaders": true,
+          "specifyHeaders": "keypair",
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "anthropic-version",
+                "value": "2023-06-01"
+              }
+            ]
+          }
+        },
+        "credentials": {
+          "anthropicApi": {
+            "id": "rGnzgJBTBRDmDPA4",
+            "name": "Anthropic key"
+          }
+        }
+      },
+      {
+        "id": "460a0000-0000-4000-8000-00000000d5e1",
+        "name": "Provider Removed Reply",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          780,
+          740
+        ],
+        "parameters": {
+          "jsCode": "const q=$('Panel Judge Call').first().json.body||{};\nreturn [{json:{error:{message:'FAIL-CLOSED (REV13): panel slot '+q.ppj_slot+' was routed to unknown provider '+String(q.ppj_provider)+'. Allowed: deepseek, openai, gemini, grok, mimo, openrouter, anthropic, qwen, meta.'}}}];"
+        }
+      },
+      {
+        "id": "bd3f0e4a-d284-0efb-b904-7dacf5d35cbc",
+        "name": "Wrap",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "onError": "stopWorkflow",
+        "position": [
+          1040,
+          300
+        ],
+        "parameters": {
+          "jsCode": "\nfunction normalizeEnvelope(j, fallbackModel) {\n  if (!j || typeof j !== 'object') return { error: { message: 'empty response object' } };\n  if (j.error) return j;\n  const out = Object.assign({}, j);\n  if (!out.model) {\n    if (out.modelVersion) out.model = out.modelVersion;\n    else if (fallbackModel) out.model = fallbackModel;\n  }\n  if (!Array.isArray(out.choices) || !out.choices.length) {\n    if (Array.isArray(out.candidates) && out.candidates.length) {\n      const c0 = out.candidates[0] || {};\n      const parts = (c0.content && Array.isArray(c0.content.parts)) ? c0.content.parts : [];\n      const text = parts.filter(p => p && !p.thought).map(p => String(p.text || '')).join('');\n      const frRaw = String(c0.finishReason || 'STOP').toUpperCase();\n      const fr = frRaw === 'STOP' ? 'stop' : ((frRaw === 'MAX_TOKENS' || frRaw === 'CONTINUATION') ? 'length' : frRaw.toLowerCase());\n      out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n    } else if (Array.isArray(out.content)) {\n      const text = out.content.filter(b => b && b.type === 'text').map(b => String(b.text || '')).join('');\n      const sr = String(out.stop_reason || 'end_turn');\n      const fr = sr === 'end_turn' ? 'stop' : (sr === 'max_tokens' ? 'length' : sr);\n      out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n    }\n  }\n  if (out.usage && typeof out.usage === 'object') {\n    const u = Object.assign({}, out.usage);\n    if (u.cached_tokens != null) {\n      const ptd = Object.assign({}, u.prompt_tokens_details || {});\n      if (ptd.cached_tokens == null) ptd.cached_tokens = Number(u.cached_tokens) || 0;\n      u.prompt_tokens_details = ptd;\n    }\n    if (u.reasoning_tokens != null) {\n      const ctd = Object.assign({}, u.completion_tokens_details || {});\n      if (ctd.reasoning_tokens == null) ctd.reasoning_tokens = Number(u.reasoning_tokens) || 0;\n      u.completion_tokens_details = ctd;\n    }\n    out.usage = u;\n  }\n  return out;\n}\n\nconst q = $('Panel Judge Call').first().json.body || {};\nlet prep = {};\ntry { prep = $('Prepare PPJ Request').first().json || {}; } catch (e) { prep = {}; }\nconst j = Object.assign({}, $json || {});\ndelete j._gem_continue;\nconst pe = e => {\n  const o = { message: String((typeof e === 'string') ? e : ((e && (e.message || e.description)) || JSON.stringify(e))) };\n  if (e && typeof e === 'object') {\n    for (const f of Object.keys(e)) if (e[f] != null && typeof e[f] !== 'object' && !(f in o)) o[f] = e[f];\n    for (const f of ['name', 'description', 'httpCode', 'status', 'statusCode', 'code']) if (e[f] != null && typeof e[f] !== 'object') o[f] = e[f];\n  }\n  return o;\n};\nconst response = j.error\n  ? Object.assign({}, j, { error: pe(j.error) })\n  : normalizeEnvelope(j, prep.model || (q.body && q.body.model));\nreturn [{ json: { payload: { nonce: q.ppj_nonce, slot: q.ppj_slot, provider: q.ppj_provider, seat: q.seat || null, response_text: JSON.stringify(response) } } }];\n"
+        }
+      },
+      {
+        "id": "6f8db0ff-40bd-771e-be2b-d90f3900a143",
+        "name": "Store Reply",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "retryOnFail": true,
+        "maxTries": 5,
+        "waitBetweenTries": 5000,
+        "position": [
+          1200,
+          300
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://bhffmkginddovmdcpnty.supabase.co/rest/v1/rpc/ppj_put",
+          "authentication": "predefinedCredentialType",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json }}",
+          "options": {
+            "timeout": 60000
+          },
+          "nodeCredentialType": "supabaseApi"
+        },
+        "credentials": {
+          "supabaseApi": {
+            "id": "0Ap4HeISSH05ZS9s",
+            "name": "Supabase account"
+          }
+        }
+      },
+      {
+        "id": "8476d0e9-8646-b6a9-9e06-3713dff3524a",
+        "name": "Call qwen",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          780,
+          845
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          }
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "fGKTN4cTXlfr9fGp",
+            "name": "Qwen API Key"
+          }
+        }
+      },
+      {
+        "id": "bacf7ffe-339e-d108-3cd1-19ce26a4d7ba",
+        "name": "Call meta",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          780,
+          950
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.meta.ai/v1/chat/completions",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          }
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "ApgQeG9gX9U10m31",
+            "name": "Meta API Key"
+          }
+        }
+      },
+      {
+        "id": "22a00001-0001-4000-8000-000000000001",
+        "name": "Gemini Hop Prep",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          660,
+          170
+        ],
+        "parameters": {
+          "jsCode": "const rawIn = $input.all();\nconst items = rawIn.map((it) => (it && it.json) || {});\nif (!items.length) return [];\nif (items[0]._gem_loop === true && items[0]._gem_slotState) {\n  return rawIn.map((it, idx) => ({\n    json: (it && it.json) || {},\n    pairedItem: (it && it.pairedItem !== undefined) ? it.pairedItem : { item: idx }\n  }));\n}\nconst slots = items.map((it, idx) => ({\n  idx,\n  baseModel: it.model || (it.req_body && it.req_body.model) || '',\n  baseReqBody: it.req_body,\n  hops: 0,\n  textParts: [],\n  lastGoodModel: null,\n  lastGoodModelVersion: null,\n  lastGoodResponseId: null,\n  promptTokenCount: 0,\n  candidatesTokenCount: 0,\n  thoughtsTokenCount: 0,\n  cachedContentTokenCount: 0,\n  totalTokenCount: 0,\n  hasCached: false,\n  hasThoughts: false,\n  hasUsage: false,\n  serviceTier: null,\n  costSum: 0,\n  hasCost: false,\n  done: false,\n  result: null\n}));\nreturn rawIn.map((it, idx) => ({\n  json: {\n    model: slots[idx].baseModel,\n    req_body: (it && it.json && it.json.req_body),\n    _gem_loop: true,\n    _gem_orig_idx: idx,\n    _gem_slotState: idx === 0 ? slots : null\n  },\n  pairedItem: (it && it.pairedItem !== undefined) ? it.pairedItem : { item: idx }\n}));"
+        }
+      },
+      {
+        "id": "22a00001-0002-4000-8000-000000000002",
+        "name": "Gemini Hop Collect",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          900,
+          140
+        ],
+        "parameters": {
+          "jsCode": "const MAX_HOPS = 4;\nconst MAX_OUT_TOKENS = 262144;\n\nconst runIdx = typeof $runIndex === 'number' ? $runIndex : 0;\nlet prepItems = [];\ntry {\n  prepItems = $('Gemini Hop Prep').all(0, runIdx).map((it) => (it && it.json) || {});\n} catch (e) {\n  prepItems = $('Gemini Hop Prep').all().map((it) => (it && it.json) || {});\n}\nconst resps = $input.all().map((it) => (it && it.json) || {});\nconst holder = prepItems.find((p) => Array.isArray(p && p._gem_slotState)) || {};\nconst slots = JSON.parse(JSON.stringify(holder._gem_slotState || []));\n\nif (!slots.length) {\n  return resps.map((r, idx) => ({ json: Object.assign({}, r, { _gem_continue: false }), pairedItem: { item: idx } }));\n}\n\nconst buildUsage = (s) => {\n  const accUsage = {\n    promptTokenCount: s.promptTokenCount,\n    candidatesTokenCount: s.candidatesTokenCount,\n    totalTokenCount: s.totalTokenCount || (s.promptTokenCount + s.candidatesTokenCount + s.thoughtsTokenCount)\n  };\n  if (s.hasThoughts) accUsage.thoughtsTokenCount = s.thoughtsTokenCount;\n  if (s.hasCached) accUsage.cachedContentTokenCount = s.cachedContentTokenCount;\n  if (s.serviceTier) accUsage.serviceTier = s.serviceTier;\n  return accUsage;\n};\n\nfor (let i = 0; i < resps.length; i++) {\n  const resp = resps[i] || {};\n  const prep = prepItems[i] || {};\n  const slotIdx = typeof prep._gem_orig_idx === 'number' ? prep._gem_orig_idx : i;\n  const s = slots[slotIdx];\n  if (!s) continue;\n\n  s.hops += 1;\n\n  const um = resp.usageMetadata && typeof resp.usageMetadata === 'object' ? resp.usageMetadata : null;\n  if (um) {\n    s.promptTokenCount += Number(um.promptTokenCount) || 0;\n    s.candidatesTokenCount += Number(um.candidatesTokenCount) || 0;\n    if (um.thoughtsTokenCount != null) {\n      s.thoughtsTokenCount += Number(um.thoughtsTokenCount) || 0;\n      s.hasThoughts = true;\n    }\n    if (um.cachedContentTokenCount != null) {\n      s.cachedContentTokenCount += Number(um.cachedContentTokenCount) || 0;\n      s.hasCached = true;\n    }\n    s.totalTokenCount += Number(um.totalTokenCount) || ((Number(um.promptTokenCount) || 0) + (Number(um.candidatesTokenCount) || 0) + (Number(um.thoughtsTokenCount) || 0));\n    if (um.serviceTier) s.serviceTier = um.serviceTier;\n    s.hasUsage = true;\n  }\n\n  if (resp.cost_usd != null && resp.cost_usd !== '' && Number.isFinite(Number(resp.cost_usd))) {\n    s.costSum += Number(resp.cost_usd);\n    s.hasCost = true;\n  }\n\n  if (resp.error) {\n    const combinedErrText = s.textParts.join('');\n    const rawErr = resp.error;\n    const errMsg = typeof rawErr === 'string'\n      ? rawErr\n      : String((rawErr && (rawErr.message || rawErr.description || rawErr.status || rawErr.statusCode || rawErr.code)) || JSON.stringify(rawErr));\n    const errCode = rawErr && typeof rawErr === 'object' ? (rawErr.statusCode || rawErr.status || rawErr.code || null) : null;\n    const shortHopErr = (((errCode && !errMsg.includes(String(errCode))) ? (String(errCode) + ': ') : '') + errMsg).slice(0, 200);\n    if (s.hops > 1 || combinedErrText.length > 0) {\n      const cutOut = {\n        candidates: [{\n          content: { role: 'model', parts: [{ text: combinedErrText }] },\n          finishReason: 'MAX_TOKENS',\n          index: 0\n        }],\n        long_decode: {\n          hops: s.hops,\n          hop_cap: MAX_HOPS,\n          token_cap: MAX_OUT_TOKENS,\n          truncated_by_hop_cap: false,\n          truncated_by_token_cap: false,\n          truncated_by_hop_error: true,\n          error_on_hop: s.hops,\n          partial_text_len: combinedErrText.length,\n          hop_error: shortHopErr,\n          final_finish_reason: 'MAX_TOKENS'\n        }\n      };\n      if (s.lastGoodModel) cutOut.model = s.lastGoodModel;\n      else if (s.baseModel) cutOut.model = s.baseModel;\n      if (s.lastGoodModelVersion) cutOut.modelVersion = s.lastGoodModelVersion;\n      if (s.lastGoodResponseId) cutOut.responseId = s.lastGoodResponseId;\n      if (s.hasUsage) cutOut.usageMetadata = buildUsage(s);\n      if (s.hasCost) cutOut.cost_usd = Number(s.costSum.toFixed(10));\n      s.done = true;\n      s.baseReqBody = null;\n      s.pendingToken = null;\n      s.result = cutOut;\n      continue;\n    }\n    const errOut = Object.assign({}, resp);\n    if (s.hasUsage) errOut.usageMetadata = buildUsage(s);\n    if (s.hasCost) errOut.cost_usd = Number(s.costSum.toFixed(10));\n    if (!errOut.model && s.baseModel) errOut.model = s.baseModel;\n    s.done = true;\n    s.baseReqBody = null;\n    s.pendingToken = null;\n    s.result = errOut;\n    continue;\n  }\n\n  if (resp.model) s.lastGoodModel = resp.model;\n  if (resp.modelVersion) s.lastGoodModelVersion = resp.modelVersion;\n  if (resp.responseId) s.lastGoodResponseId = resp.responseId;\n\n  const cands = Array.isArray(resp.candidates) ? resp.candidates : [];\n  const c0 = cands[0] || null;\n  const parts = c0 && c0.content && Array.isArray(c0.content.parts) ? c0.content.parts : [];\n  const visibleHopText = parts\n    .filter((p) => p && !p.thought && typeof p.text === 'string')\n    .map((p) => p.text)\n    .join('');\n  if (visibleHopText) s.textParts.push(visibleHopText);\n\n  const frRaw = c0 && c0.finishReason != null ? String(c0.finishReason).toUpperCase() : '';\n  const tok = c0 && typeof c0.continuationToken === 'string' ? c0.continuationToken : '';\n  const accOutTokens = s.candidatesTokenCount + s.thoughtsTokenCount;\n\n  const wantsContinue = frRaw === 'CONTINUATION' && tok.length > 0;\n  const hitHopCap = wantsContinue && s.hops >= MAX_HOPS;\n  const hitTokenCap = wantsContinue && accOutTokens >= MAX_OUT_TOKENS;\n\n  if (wantsContinue && !hitHopCap && !hitTokenCap) {\n    s.pendingToken = tok;\n    continue;\n  }\n\n  const merged = Object.assign({}, resp);\n  delete merged.continuationToken;\n  const combinedText = s.textParts.join('');\n  if (cands.length) {\n    const finalCand = Object.assign({}, c0, {\n      content: Object.assign({}, (c0 && c0.content) || { role: 'model' }, {\n        parts: [{ text: combinedText }]\n      }),\n      finishReason: (c0 && c0.finishReason) || 'STOP'\n    });\n    delete finalCand.continuationToken;\n    merged.candidates = [finalCand].concat(cands.slice(1));\n  }\n  if (s.hasUsage) merged.usageMetadata = buildUsage(s);\n  if (s.hasCost) merged.cost_usd = Number(s.costSum.toFixed(10));\n  if (!merged.model && !merged.modelVersion && s.baseModel) merged.model = s.baseModel;\n  if (s.hops > 1 || hitHopCap || hitTokenCap) {\n    merged.long_decode = {\n      hops: s.hops,\n      hop_cap: MAX_HOPS,\n      token_cap: MAX_OUT_TOKENS,\n      truncated_by_hop_cap: Boolean(hitHopCap),\n      truncated_by_token_cap: Boolean(hitTokenCap),\n      final_finish_reason: frRaw || 'STOP'\n    };\n  }\n  s.done = true;\n  s.baseReqBody = null;\n  s.pendingToken = null;\n  s.result = merged;\n}\n\nconst pending = slots.filter((s) => !s.done);\nif (pending.length) {\n  return pending.map((s, k) => {\n    const nextReq = JSON.parse(JSON.stringify(s.baseReqBody || {}));\n    nextReq.continuationToken = s.pendingToken;\n    return {\n      json: {\n        model: s.baseModel,\n        req_body: nextReq,\n        _gem_loop: true,\n        _gem_continue: true,\n        _gem_orig_idx: s.idx,\n        _gem_slotState: k === 0 ? slots : null\n      },\n      pairedItem: { item: k }\n    };\n  });\n}\n\nreturn slots.map((s, idx) => ({\n  json: Object.assign({}, s.result || { error: { message: 'Gemini continuation loop exited cleanly without result' } }, {\n    _gem_continue: false\n  }),\n  pairedItem: { item: typeof s.idx === 'number' ? s.idx : idx }\n}));"
+        }
+      },
+      {
+        "id": "22a00001-0003-4000-8000-000000000003",
+        "name": "Gemini Continue?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          900,
+          220
+        ],
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "22a00001-0004-4000-8000-000000000004",
+                "leftValue": "={{ Boolean($json._gem_continue) && $runIndex < 4 }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": ""
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 1
+            }
+          },
+          "options": {}
+        }
+      }
+    ],
+    "connections": {
+      "Panel Judge Call": {
+        "main": [
+          [
+            {
+              "node": "Prepare PPJ Request",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare PPJ Request": {
+        "main": [
+          [
+            {
+              "node": "Provider Route",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Provider Route": {
+        "main": [
+          [
+            {
+              "node": "Call deepseek",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Call openai",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Gemini Hop Prep",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Call grok",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Call mimo",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Call openrouter",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Call anthropic",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Call qwen",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Call meta",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Provider Removed Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Provider Removed Reply": {
+        "main": [
+          [
+            {
+              "node": "Wrap",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Wrap": {
+        "main": [
+          [
+            {
+              "node": "Store Reply",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call deepseek": {
+        "main": [
+          [
+            {
+              "node": "Wrap",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call openai": {
+        "main": [
+          [
+            {
+              "node": "Wrap",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call gemini": {
+        "main": [
+          [
+            {
+              "node": "Gemini Hop Collect",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call grok": {
+        "main": [
+          [
+            {
+              "node": "Wrap",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call mimo": {
+        "main": [
+          [
+            {
+              "node": "Wrap",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call openrouter": {
+        "main": [
+          [
+            {
+              "node": "Wrap",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call anthropic": {
+        "main": [
+          [
+            {
+              "node": "Wrap",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call qwen": {
+        "main": [
+          [
+            {
+              "node": "Wrap",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call meta": {
+        "main": [
+          [
+            {
+              "node": "Wrap",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Gemini Hop Prep": {
+        "main": [
+          [
+            {
+              "node": "Call gemini",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Gemini Hop Collect": {
+        "main": [
+          [
+            {
+              "node": "Gemini Continue?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Gemini Continue?": {
+        "main": [
+          [
+            {
+              "node": "Gemini Hop Prep",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Wrap",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "ERIC MAGEE",
+    "name": null,
+    "description": null,
+    "autosaved": false,
+    "createdAt": "2026-12-03T01:22:38.150Z",
+    "updatedAt": "2026-12-03T01:22:38.150Z",
+    "workflowPublishHistory": [
+      {
+        "id": 3863,
+        "workflowId": "Y1VIsNB6KBrs1znP",
+        "versionId": "36847e9b-b6ba-4f12-9e86-c1dc99af0169",
+        "event": "activated",
+        "userId": "a275e8c6-ad98-4d70-95b4-00bf6bba1cef",
+        "createdAt": "2026-12-03T01:22:38.380Z"
+      }
+    ]
+  },
+  "parentFolder": null
+}

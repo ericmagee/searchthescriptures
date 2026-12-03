@@ -1,0 +1,26 @@
+{
+  "package": "REVISION 28 (REV28-GROK-CACHING-FIX)",
+  "workflow": "direct",
+  "base": {
+    "path": "live_snapshots/wf_direct_rev26_readback.json",
+    "id": "4mskYC013vUJARaE",
+    "versionId": "8fa0b4d6-8953-4fce-9135-2d71a46fb5a1",
+    "canon_md5": "6b137cedc546478228f0170edcfc35f1",
+    "canon_bytes": 39862
+  },
+  "target": {
+    "canon_md5": "54487d5277808af89d16e22b332f3e9b",
+    "canon_bytes": 39924
+  },
+  "ops": [
+    {
+      "id": "R28-DIRECT-CONV-ID",
+      "workflow": "direct",
+      "target": "node",
+      "node": "Prepare Direct Request",
+      "node_id": "64c97c69-57d4-4a48-9cd1-11c3fbf6be6f",
+      "target_text": "      route_idx: ORDER.indexOf(res.fam),\n      conv_id: String(j.conv_id || ''),\n      stage: String(j.stage || ''),",
+      "replacement": "      route_idx: ORDER.indexOf(res.fam),\n      conv_id: res.fam === 'grok' ? String(j.cache_key || j.conv_id || '') : String(j.conv_id || ''),\n      stage: String(j.stage || ''),"
+    }
+  ]
+}

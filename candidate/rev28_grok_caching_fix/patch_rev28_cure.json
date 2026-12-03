@@ -1,0 +1,26 @@
+{
+  "package": "REVISION 28 (REV28-GROK-CACHING-FIX)",
+  "workflow": "cure",
+  "base": {
+    "path": "live_snapshots/wf_cure_rev27_readback.json",
+    "id": "c7366RPLb8vdMQg6",
+    "versionId": "8d37afc4-e5fc-410b-bad1-9b9ae280be98",
+    "canon_md5": "0e6feaadd406b0d82e6e7575ff4d5cc2",
+    "canon_bytes": 41465
+  },
+  "target": {
+    "canon_md5": "d3d562c3bc833505947aa53a7737e6c5",
+    "canon_bytes": 41551
+  },
+  "ops": [
+    {
+      "id": "R28-CURE-CONV-ID",
+      "workflow": "cure",
+      "target": "node",
+      "node": "Prepare Cure Request",
+      "node_id": "da555ab2-1ff2-44c7-8967-3de7c6c6f7d4",
+      "target_text": "  const convId = 'odv1-' + String(raw.parent_exec || '');\n  const res = sanitizeRequest({\n    fam,\n    model: raw.body.model || raw.api_model || raw.model || cureObj.api_model || cureObj.model || itemObj.api_model || itemObj.model,\n    body: raw.body,\n    cache_key: runToken + ':' + scope + ':' + seat,\n    conv_id: convId,\n    stage: itemObj.fum ? 'fum' : 'cure'\n  });\n  return {\n    json: {\n      route_idx: r,\n      fam: res.fam,\n      model: res.model,\n      conv_id: convId,\n      req_body: res.req_body,",
+      "replacement": "  const convId = 'odv1-' + String(raw.parent_exec || '');\n  const cacheKey = runToken + ':' + scope + ':' + seat;\n  const res = sanitizeRequest({\n    fam,\n    model: raw.body.model || raw.api_model || raw.model || cureObj.api_model || cureObj.model || itemObj.api_model || itemObj.model,\n    body: raw.body,\n    cache_key: cacheKey,\n    conv_id: convId,\n    stage: itemObj.fum ? 'fum' : 'cure'\n  });\n  return {\n    json: {\n      route_idx: r,\n      fam: res.fam,\n      model: res.model,\n      conv_id: res.fam === 'grok' ? String(cacheKey || convId || '') : convId,\n      req_body: res.req_body,"
+    }
+  ]
+}
