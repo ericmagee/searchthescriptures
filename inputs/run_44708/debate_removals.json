@@ -1,0 +1,46 @@
+{
+  "debate_removals": [
+    {
+      "debate_id": "cfd21d31-7904-4cd4-af07-b8462b00a374",
+      "run_token": "ODV1-44708-0v78mnlv",
+      "created_at": "2026-12-03T17:08:19.390657+00:00",
+      "seat": "gemini",
+      "api_model": "google/gemini-3.8-flash",
+      "drv_uncured": 1,
+      "kind": "replaced",
+      "replaced_by": "argon",
+      "replaced_by_model": "google/gemini-4-argon",
+      "removed_rules": ["K-G7 (cure) x1"],
+      "alternates_tried": null
+    },
+    {
+      "debate_id": "cfd21d31-7904-4cd4-af07-b8462b00a374",
+      "run_token": "ODV1-44708-0v78mnlv",
+      "created_at": "2026-12-03T17:08:19.390657+00:00",
+      "seat": "qwen4max",
+      "api_model": "qwen/qwen4-max",
+      "drv_uncured": 1,
+      "kind": "not_counted",
+      "replaced_by": null,
+      "replaced_by_model": null,
+      "removed_rules": ["E-GATE SELF-CONTRADICTION x1"],
+      "alternates_tried": [
+        {"why": "1 uncured item(s)", "seat": "qwen4max", "model": "google/gemini-4-neon", "result": "NOT SEATED", "alternate": "neon"},
+        {"why": "unseated after its enforcer send-back and gate: 1 uncured item(s) (E-GATE G4 SELF-CONTRADICTION (E-GATE B7))", "seat": "qwen4max", "model": "anthropic/claude-opus-5.5", "result": "NOT SEATED", "alternate": "opus"},
+        {"why": "unseated after its enforcer send-back and gate: 5 uncured item(s) (E-GATE G1 NOT APPLIED (E-APPLY S2); E-GATE G3 NOT APPLIED (E-APPLY S4); E-GATE G5 NOT APPLIED (E-APPLY S6); E-GATE G6 NOT APPLIED (E-APPLY S16); E-GATE G8 LAYERS (E-LAY))", "seat": "qwen4max", "model": "anthropic/claude-sonnet-5.5", "result": "NOT SEATED", "alternate": "sonnet"}
+      ]
+    }
+  ],
+  "drv_removals": [
+    {
+      "debate_id": "cfd21d31-7904-4cd4-af07-b8462b00a374",
+      "run_token": "ODV1-44708-0v78mnlv",
+      "created_at": "2026-12-03T17:08:19.390657+00:00",
+      "seat": "gemini",
+      "api_model": "google/gemini-3.8-flash",
+      "drv_uncured": 1,
+      "replaced_by": "argon",
+      "replaced_by_model": "google/gemini-4-argon"
+    }
+  ]
+}
