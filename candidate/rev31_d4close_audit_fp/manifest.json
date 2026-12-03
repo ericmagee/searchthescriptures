@@ -2,14 +2,14 @@
   "package": "REV31-D4CLOSE-AND-AUDIT-FP",
   "workflow_id": "moMxiV4Irg1uRBZN",
   "workflow_name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
-  "base_snapshot": "live_snapshots/wf_main_rev29_readback.json",
-  "base_version_id": "1f8f51b0-d5b7-48cb-abaf-f7ac9e3beb0b",
-  "base_canon_md5": "ac298475ba3a7cebe65171649c7065fe",
-  "base_canon_bytes": 3416964,
+  "base_snapshot": "live_snapshots/wf_main_rev30_32_readback.json",
+  "base_version_id": "6d06ea27-7e7c-4420-ac2f-3f33eab5be89",
+  "base_canon_md5": "505fe9217b4f6f48fd51b0d477deec1a",
+  "base_canon_bytes": 3418824,
   "candidate_file": "candidate/rev31_d4close_audit_fp/wf_main_rev31_candidate.json",
-  "candidate_canon_md5": "2ea65d254dc94599197ae29886fafc71",
-  "candidate_canon_bytes": 3417998,
-  "lib_sha16": "b05389ec95a7aa29",
+  "candidate_canon_md5": "5983bdac0bcce4a0e1cb792102658440",
+  "candidate_canon_bytes": 3420722,
+  "lib_sha16": "80fd95616e55b350",
   "shared_library_changed": false,
   "child_changed": false,
   "modified_node_count": 2,
@@ -21,9 +21,9 @@
     "Build Save Body": {
       "id": "1a405a1c-1064-40e3-82a4-e2b65b556035",
       "before_sha256": "eea85c9cbafae5b2340dbca751a1e20a7b3c0d857326e35a720d451283ed1c1a",
-      "after_sha256": "6af09e8a55fd25405d79b210dc5bcba8e0885a0a4f224e5471f33d4ad66c1bef",
+      "after_sha256": "d75dca3d144369edcc61fc739fd548fda0dcac9a71a8d2b71d096e28468d5829",
       "before_js_len": 76500,
-      "after_js_len": 77464
+      "after_js_len": 78281
     },
     "D4 Build": {
       "id": "cf08b09f-5c23-5870-993a-7d9340db01ff",

@@ -11,7 +11,7 @@ function argVal(flag, defVal) {
   const i = process.argv.indexOf(flag);
   return (i >= 0 && i + 1 < process.argv.length) ? process.argv[i + 1] : defVal;
 }
-const BASE_PATH = path.resolve(ROOT, argVal('--base', 'live_snapshots/wf_main_rev29_readback.json'));
+const BASE_PATH = path.resolve(ROOT, argVal('--base', 'live_snapshots/wf_main_rev30_32_readback.json'));
 const CAND_PATH = path.resolve(ROOT, argVal('--cand', 'candidate/rev31_d4close_audit_fp/wf_main_rev31_candidate.json'));
 const REVERT_PATH = path.join(DIR, 'revert_rev31.json');
 const MANIFEST_PATH = path.resolve(ROOT, argVal('--manifest', 'candidate/rev31_d4close_audit_fp/manifest.json'));
@@ -166,6 +166,44 @@ test('T3: Rev 31 S-H still catches genuine Oracle Matt 1:20 truncations (quoted 
   const sh3 = runAuditV23(candWf, { d: dUnquoted }).filter(x => x.includes('(S-H)'));
   assert.strictEqual(sh3.length, 1, 'Expected S-H to fire on unquoted Oracle Matt 1:20 truncation');
   assert.ok(sh3[0].includes('in: CR1;'), 'Expected CR1 in S-H: ' + sh3[0]);
+});
+
+// T3b: Run 36791 regression (Oracle is Challenger; elided pure-KJV Matt 1:20 quote ALSO present in opponent CR3 -> MUST FIRE S-H)
+test('T3b: Run 36791 regression -- elided pure-KJV Matt 1:20 quote also in opponent MUST fire S-H', () => {
+  const elided = 'fear not ... for that which is conceived in her is of the Holy Ghost.';
+  const d36791 = {
+    ...run44610,
+    gr1: '',
+    gr2: '',
+    dr4: '',
+    cr3: run44610.cr3 + '\nOpponent CR3 also wrote "' + elided + '"',
+    dr3: '**[L1]** Matthew 1:20 says "' + elided + '"'
+  };
+  const sh = runAuditV23(candWf, { d: d36791, defenderProfile: 'plain', challengerProfile: 'oracle' }).filter(x => x.includes('(S-H)'));
+  assert.strictEqual(sh.length, 1, 'Expected S-H to fire on Run 36791 elided pure-KJV quote, got: ' + JSON.stringify(sh));
+  assert.ok(sh[0].includes('in: DR3;'), 'Expected DR3 in S-H: ' + sh[0]);
+});
+
+// T3c: Run 43379 regression (Oracle CR4 re-quoting its own [CR3] prose also quoted by Challenger -> MUST FIRE S-H)
+test('T3c: Run 43379 regression -- Oracle re-quoting its own [CR3] prose also in Challenger MUST fire S-H', () => {
+  const selfProse = 'Matthew 1:20 teaches that which is conceived in her is of the Holy Ghost as a covenant marker.';
+  const d43379 = {
+    ...run44610,
+    dr3: run44610.dr3 + '\nThe defender wrote "' + selfProse + '"',
+    cr4: run44610.cr4 + '\nAs established in [CR3]: "' + selfProse + '"'
+  };
+  const sh = runAuditV23(candWf, { d: d43379 }).filter(x => x.includes('(S-H)'));
+  assert.strictEqual(sh.length, 1, 'Expected S-H to fire on Run 43379 self-round re-quote, got: ' + JSON.stringify(sh));
+  assert.ok(sh[0].includes('in: CR4;'), 'Expected CR4 in S-H: ' + sh[0]);
+
+  // Also test unattributed non-opponent quote matching opponent text -> MUST FIRE S-H
+  const dUnattr = {
+    ...run44610,
+    dr3: run44610.dr3 + '\nSome note: "' + selfProse + '"',
+    cr4: run44610.cr4 + '\nIn summary: "' + selfProse + '"'
+  };
+  const sh2 = runAuditV23(candWf, { d: dUnattr }).filter(x => x.includes('(S-H)'));
+  assert.strictEqual(sh2.length, 1, 'Expected S-H to fire on unattributed quote, got: ' + JSON.stringify(sh2));
 });
 
 // T4: Rev 31 S-E excludes all negated forms AND still catches genuine unsupported concession claims

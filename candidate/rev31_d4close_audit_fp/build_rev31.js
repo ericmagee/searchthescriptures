@@ -11,7 +11,7 @@ function argVal(flag, defVal) {
   return (i >= 0 && i + 1 < process.argv.length) ? process.argv[i + 1] : defVal;
 }
 
-const BASE_PATH = path.resolve(ROOT, argVal('--base', 'live_snapshots/wf_main_rev29_readback.json'));
+const BASE_PATH = path.resolve(ROOT, argVal('--base', 'live_snapshots/wf_main_rev30_32_readback.json'));
 const OUT_WF_NAME = argVal('--out-wf', 'wf_main_rev31_candidate.json');
 const OUT_MANIFEST_NAME = argVal('--out-manifest', 'manifest.json');
 const IS_STACKED = OUT_WF_NAME !== 'wf_main_rev31_candidate.json';
@@ -70,18 +70,24 @@ const FIX1_REPLACEMENT =
   'NO NEW VERSES IN CLOSE. Do not cite any verse in this close round that was not already named in rounds 1 to 3 by either side; any verse new in the close round is marked NEW IN CLOSE and NOT COUNTED by the judges. Answer every press using verses already introduced in rounds 1 to 3.';
 
 // Fix 2: Build Save Body L224 AUDIT v23 (S-H) -- exclude opponent-quoted prose spans containing Matt 1:20
-// while still catching any genuine Oracle truncation of Matt 1:20 (including pure KJV fragments).
+// while NEVER excluding pure/elided KJV Matt 1:20 quotes (Run 36791) or self-round / unattributed quotes (Run 43379).
 const FIX2_TARGET =
   "const CUTG=new RegExp(CUT.source,'gi');const cutN=t=>{let n=0;for(const m of String(t||'').matchAll(CUTG))if(!HEAD.test(String(t).slice(Math.max(0,m.index-200),m.index)))n++;return n;};\n" +
   "   for(const [side,rs] of OR){const cut=rs.map((t,i)=>{const n=cutN(t);return n?RN[side][i]+(n>1?' ('+n+' times)':''):null;}).filter(Boolean);";
 
 const FIX2_REPLACEMENT =
   "const CUTG=new RegExp(CUT.source,'gi'),M120=QF('But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. conceived: Gr. begotten');" +
-  "const oppQ=(t,idx,opp)=>{if(!opp)return false;const s=String(t||''),ls=s.lastIndexOf('\\n',idx)+1,le=s.indexOf('\\n',idx),ln=s.slice(ls,le<0?s.length:le),rel=idx-ls;" +
-  "for(const qm of ln.matchAll(/[\"“]([^\"”\\n]+)[\"”]/g)){if(rel>=qm.index&&rel<qm.index+qm[0].length){const q=qm[1],nq=QF(q);if(nq&&!M120.includes(nq)&&opp.includes(nq))return true;" +
-  "for(const seg of q.split(/\\.{3}|…/)){if(CUT.test(seg)){const ns=QF(seg);if(ns&&!M120.includes(ns)&&opp.includes(ns))return true;}}return false;}}return false;};" +
-  "const cutN=(t,opp)=>{let n=0;for(const m of String(t||'').matchAll(CUTG))if(!HEAD.test(String(t).slice(Math.max(0,m.index-200),m.index))&&!oppQ(t,m.index,opp))n++;return n;};\n" +
-  "   for(const [side,rs] of OR){const opp=side==='defender'?CHA:DEF;const cut=rs.map((t,i)=>{const n=cutN(t,opp);return n?RN[side][i]+(n>1?' ('+n+' times)':''):null;}).filter(Boolean);";
+  "const oppQ=(t,idx,opp,side)=>{if(!opp)return false;const s=String(t||''),ls=s.lastIndexOf('\\n',idx)+1,le=s.indexOf('\\n',idx),ln=s.slice(ls,le<0?s.length:le),rel=idx-ls;" +
+  "const selfR=side==='defender'?/\\bCR[1-4]\\b|\\bmy\\s+(?:own\\s+)?(?:round|R[1-4]|claim|link|words)\\b/i:/\\bDR[1-4]\\b|\\bmy\\s+(?:own\\s+)?(?:round|R[1-4]|claim|link|words)\\b/i;" +
+  "const oppR=side==='defender'?/\\bDR[1-4]\\b|\\b(?:challenger(?:['’]s)?|opponent(?:['’]s)?|(?:their|its)\\s+(?:claim|premise|words|round|link))\\b/i:/\\bCR[1-4]\\b|\\b(?:defender(?:['’]s)?|oracle(?:['’]s)?|opponent(?:['’]s)?|(?:their|its)\\s+(?:claim|premise|words|round|link))\\b/i;" +
+  "const oppL=side==='defender'?/^\\s*(?:\\d+[.)]\\s*)?\\*{0,2}C\\d+\\b/i:/^\\s*(?:\\d+[.)]\\s*)?\\*{0,2}D\\d+\\b/i;" +
+  "for(const qm of ln.matchAll(/[\"“]([^\"”\\n]+)[\"”]/g)){if(rel>=qm.index&&rel<qm.index+qm[0].length){const q=qm[1],segs=q.split(/\\.{2,}|…/).map(QF).filter(Boolean);" +
+  "if(!segs.length||segs.every(x=>M120.includes(x)))return false;" +
+  "const pre=ln.slice(Math.max(0,qm.index-160),qm.index);if(selfR.test(pre)||!(oppR.test(pre)||oppL.test(ln.slice(0,qm.index))))return false;" +
+  "const nq=QF(q);if(nq&&!M120.includes(nq)&&opp.includes(nq))return true;" +
+  "for(const seg of q.split(/\\.{2,}|…/)){if(CUT.test(seg)){const ns=QF(seg);if(ns&&!M120.includes(ns)&&opp.includes(ns))return true;}}return false;}}return false;};" +
+  "const cutN=(t,opp,side)=>{let n=0;for(const m of String(t||'').matchAll(CUTG))if(!HEAD.test(String(t).slice(Math.max(0,m.index-200),m.index))&&!oppQ(t,m.index,opp,side))n++;return n;};\n" +
+  "   for(const [side,rs] of OR){const opp=side==='defender'?CHA:DEF;const cut=rs.map((t,i)=>{const n=cutN(t,opp,side);return n?RN[side][i]+(n>1?' ('+n+' times)':''):null;}).filter(Boolean);";
 
 // Fix 3: Build Save Body L207 AUDIT v23 (S-E) -- exclude direct post-verb negation (e.g. "concedes no defender link", "conceded nothing", "concedes none", "concedes 0") and contracted pre-verb negation ("hasn't conceded"), while keeping "conceded not only D1, but D2"
 const FIX3_TARGET =
