@@ -1,0 +1,237 @@
+{
+  "package": "REVISION 29 (REV29-DIRECT-KEY-FALLBACK-FIX)",
+  "workflow": "main",
+  "base": {
+    "path": "live_snapshots/wf_main_rev28_readback.json",
+    "id": "moMxiV4Irg1uRBZN",
+    "versionId": "b74f32fc-46a7-4a54-810a-7c76e2160cfd",
+    "canon_md5": "55586901d5f723b62073f6517d08ebac",
+    "canon_bytes": 3406986
+  },
+  "target": {
+    "canon_md5": "ac298475ba3a7cebe65171649c7065fe",
+    "canon_bytes": 3416964
+  },
+  "ops": [
+    {
+      "id": "R29-SL-3860",
+      "workflow": "main",
+      "target": "lib",
+      "lib_index": 3860,
+      "find": ",\"Enforcer Batch Primer\":()=>$('Enforcer Batch Primer'),\"Enforcer Batch Rest Direct openai\":()=>$('Enforcer Batch Rest Direct openai'),\"Enforcer Batch Rest Direct grok\":()=>$('Enforcer Batch Rest Direct grok'),\"Enforcer Batch Rest Call openrouter\":()=>$('Enforcer Batch Rest Call openrouter'),\"Close Batch Primer\":()=>$('Close Batch Primer'),\"Close Batch Rest Direct openai\":()=>$('Close Batch Rest Direct openai'),\"Close Batch Rest Direct grok\":()=>$('Close Batch Rest Direct grok'),\"Close Batch Rest Call openrouter\":()=>$('Close Batch Rest Call openrouter'),",
+      "replace": ",\"Enforcer Batch Primer\":()=>$('Enforcer Batch Primer'),\"Enforcer Batch Rest Direct openai\":()=>$('Enforcer Batch Rest Direct openai'),\"Enforcer Batch Rest Direct grok\":()=>$('Enforcer Batch Rest Direct grok'),\"Enforcer Batch Rest Direct gemini\":()=>$('Enforcer Batch Rest Direct gemini'),\"Enforcer Batch Rest Call openrouter\":()=>$('Enforcer Batch Rest Call openrouter'),\"Close Batch Primer\":()=>$('Close Batch Primer'),\"Close Batch Rest Direct openai\":()=>$('Close Batch Rest Direct openai'),\"Close Batch Rest Direct grok\":()=>$('Close Batch Rest Direct grok'),\"Close Batch Rest Direct gemini\":()=>$('Close Batch Rest Direct gemini'),\"Close Batch Rest Call openrouter\":()=>$('Close Batch Rest Call openrouter'),"
+    },
+    {
+      "id": "R29-SL-3870",
+      "workflow": "main",
+      "target": "lib",
+      "lib_index": 3870,
+      "find": ",()=>$('Enforcer Batch Primer'),()=>$('Enforcer Batch Rest Direct openai'),()=>$('Enforcer Batch Rest Direct grok'),()=>$('Enforcer Batch Rest Call openrouter'),()=>$('Close Batch Primer'),()=>$('Close Batch Rest Direct openai'),()=>$('Close Batch Rest Direct grok'),()=>$('Close Batch Rest Call openrouter'),",
+      "replace": ",()=>$('Enforcer Batch Primer'),()=>$('Enforcer Batch Rest Direct openai'),()=>$('Enforcer Batch Rest Direct grok'),()=>$('Enforcer Batch Rest Direct gemini'),()=>$('Enforcer Batch Rest Call openrouter'),()=>$('Close Batch Primer'),()=>$('Close Batch Rest Direct openai'),()=>$('Close Batch Rest Direct grok'),()=>$('Close Batch Rest Direct gemini'),()=>$('Close Batch Rest Call openrouter'),"
+    },
+    {
+      "id": "R29-PANEL-TOK-REF",
+      "workflow": "main",
+      "target": "node",
+      "node": "Panel Tokens",
+      "node_id": "e8d1e98d-0f5a-43e0-a125-37e36fad1729",
+      "target_text": ";$(\"Enforcer Batch Primer\");$(\"Enforcer Batch Rest Direct openai\");$(\"Enforcer Batch Rest Direct grok\");$(\"Enforcer Batch Rest Call openrouter\");$(\"Close Batch Primer\");$(\"Close Batch Rest Direct openai\");$(\"Close Batch Rest Direct grok\");$(\"Close Batch Rest Call openrouter\");",
+      "replacement": ";$(\"Enforcer Batch Primer\");$(\"Enforcer Batch Rest Direct openai\");$(\"Enforcer Batch Rest Direct grok\");$(\"Enforcer Batch Rest Direct gemini\");$(\"Enforcer Batch Rest Call openrouter\");$(\"Close Batch Primer\");$(\"Close Batch Rest Direct openai\");$(\"Close Batch Rest Direct grok\");$(\"Close Batch Rest Direct gemini\");$(\"Close Batch Rest Call openrouter\");"
+    },
+    {
+      "id": "R29-SALVAGE-TOK-REF",
+      "workflow": "main",
+      "target": "node",
+      "node": "Salvage Tokens",
+      "node_id": "9ee71bd5-5900-4598-a920-b8f2821f4b3f",
+      "target_text": ";$(\"Enforcer Batch Primer\");$(\"Enforcer Batch Rest Direct openai\");$(\"Enforcer Batch Rest Direct grok\");$(\"Enforcer Batch Rest Call openrouter\");$(\"Close Batch Primer\");$(\"Close Batch Rest Direct openai\");$(\"Close Batch Rest Direct grok\");$(\"Close Batch Rest Call openrouter\");",
+      "replacement": ";$(\"Enforcer Batch Primer\");$(\"Enforcer Batch Rest Direct openai\");$(\"Enforcer Batch Rest Direct grok\");$(\"Enforcer Batch Rest Direct gemini\");$(\"Enforcer Batch Rest Call openrouter\");$(\"Close Batch Primer\");$(\"Close Batch Rest Direct openai\");$(\"Close Batch Rest Direct grok\");$(\"Close Batch Rest Direct gemini\");$(\"Close Batch Rest Call openrouter\");"
+    },
+    {
+      "id": "R29-ENF-SPLIT",
+      "workflow": "main",
+      "target": "node",
+      "node": "Enforcer Batch Split",
+      "node_id": "3156ccee-eded-4ad0-b64b-09127cbbf594",
+      "target_text": "const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(body0&&body0.model||''))?'openrouter':(/^(?:x-ai\\/)?grok-/i.test(String(body0&&body0.model||''))?'grok':'openai'));",
+      "replacement": "const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(body0&&body0.model||''))?'openrouter':(/^(?:x-ai\\/)?grok-/i.test(String(body0&&body0.model||''))?'grok':(/^(?:google\\/|models\\/)?gemini-/i.test(String(body0&&body0.model||''))?'gemini':'openai')));"
+    },
+    {
+      "id": "R29-ENF-REST-PREP",
+      "workflow": "main",
+      "target": "node",
+      "node": "Enforcer Batch Rest Prep",
+      "node_id": "2fb9a0e0-fc9d-43e2-a830-e7f527ff0e51",
+      "target_text": "for(let i=0;i<allIn.length;i++){if(i===primerIdx)continue;const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':(/^(?:x-ai\\/)?grok-/i.test(String(b&&b.model||''))?'grok':'openai'));const md=String((b&&b.model)||'');\n const ck=RT+(it&&it.bt==='E'?':enf_e':':enforcer');\n let req=b;\n if(fam==='openai'){const dm=md.replace(/^openai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(ck).slice(0,64),prompt_cache_retention:'24h'};}\n else if(fam==='grok'){const dm=md.replace(/^x-ai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role==='model'?'assistant':m.role,content:typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(p=>typeof p==='string'?p:(p&&typeof p.text==='string'?p.text:'')).join('\\n'):(m.content==null?'':String(m.content)))})),max_tokens:b.max_tokens!=null?b.max_tokens:(b.max_completion_tokens!=null?b.max_completion_tokens:8192)};if(typeof b.temperature==='number')req.temperature=b.temperature;if(b.response_format)req.response_format=b.response_format;}\n out.push({json:{has_rest:true,idx:i,bt:it.bt,k:it.k,route_idx:fam==='openai'?0:(fam==='grok'?2:1),fam,cache_key:ck,req_body:req}});\n}",
+      "replacement": "for(let i=0;i<allIn.length;i++){if(i===primerIdx)continue;const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':(/^(?:x-ai\\/)?grok-/i.test(String(b&&b.model||''))?'grok':(/^(?:google\\/|models\\/)?gemini-/i.test(String(b&&b.model||''))?'gemini':'openai')));const md=String((b&&b.model)||'');const gmDm=fam==='gemini'?md.replace(/^google\\//i,'').replace(/^models\\//i,''):'';\n const ck=RT+(it&&it.bt==='E'?':enf_e':':enforcer');\n let req=b;\n if(fam==='openai'){const dm=md.replace(/^openai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(ck).slice(0,64),prompt_cache_retention:'24h'};}\n else if(fam==='grok'){const dm=md.replace(/^x-ai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role==='model'?'assistant':m.role,content:typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(p=>typeof p==='string'?p:(p&&typeof p.text==='string'?p.text:'')).join('\\n'):(m.content==null?'':String(m.content)))})),max_tokens:b.max_tokens!=null?b.max_tokens:(b.max_completion_tokens!=null?b.max_completion_tokens:8192)};if(typeof b.temperature==='number')req.temperature=b.temperature;if(b.response_format)req.response_format=b.response_format;}\n else if(fam==='gemini'){const dm=md.replace(/^google\\//i,'').replace(/^models\\//i,'');const _f04=new Set(['reason'+'ing','eff'+'ort','reason'+'ing_effort','think'+'ing','think'+'ingConfig','think'+'ingBudget','think'+'ing_budget','budg'+'et_tokens']);const _flt=c=>typeof c==='string'?c:(Array.isArray(c)?c.map(p=>typeof p==='string'?p:(p&&typeof p.text==='string'?p.text:'')).join('\\n'):(c==null?'':String(c)));if(Array.isArray(b.contents)){const gCfg=Object.assign({},b.generationConfig||{});for(const k of _f04)delete gCfg[k];req={};if(b.systemInstruction)req.systemInstruction=b.systemInstruction;req.contents=b.contents.map(c=>({role:c&&c.role==='assistant'?'model':(c&&c.role?c.role:'user'),parts:Array.isArray(c&&c.parts)?c.parts.map(p=>({text:String((p&&p.text)||'')})):[{text:_flt(c&&c.content)}]}));if(Object.keys(gCfg).length)req.generationConfig=gCfg;}else{const gm=Array.isArray(b.messages)?b.messages:[];const gSys=[],gC=[];for(const m of gm){if(!m)continue;const t=_flt(m.content);if(m.role==='system'){if(t)gSys.push(t);continue;}const gr=m.role==='assistant'||m.role==='model'?'model':'user';if(gC.length&&gC[gC.length-1].role===gr)gC[gC.length-1].parts.push({text:t});else gC.push({role:gr,parts:[{text:t}]});}if(!gC.length)gC.push({role:'user',parts:[{text:''}]});if(gC[0].role!=='user')gC.unshift({role:'user',parts:[{text:'(continue)'}]});const gCfg={};if(typeof b.temperature==='number')gCfg.temperature=b.temperature;const gMt=b.max_completion_tokens!=null?b.max_completion_tokens:b.max_tokens;if(gMt!=null)gCfg.maxOutputTokens=gMt;if(b.response_format&&b.response_format.type==='json_object')gCfg.responseMimeType='application/json';req={};if(gSys.length)req.systemInstruction={parts:[{text:gSys.join('\\n\\n')}]};req.contents=gC;if(Object.keys(gCfg).length)req.generationConfig=gCfg;}}\n out.push({json:{has_rest:true,idx:i,bt:it.bt,k:it.k,route_idx:fam==='openai'?0:(fam==='grok'?2:(fam==='gemini'?3:1)),fam,...(fam==='gemini'?{direct_model:gmDm}:{}),cache_key:ck,req_body:req}});\n}"
+    },
+    {
+      "id": "R29-ENF-ROUTE-N",
+      "workflow": "main",
+      "target": "switch_numberOutputs",
+      "node": "Enforcer Batch Rest Route",
+      "node_id": "bedc9feb-8204-4371-82e5-735720eb7f2d",
+      "before": 3,
+      "after": 4
+    },
+    {
+      "id": "R29-ENF-ADD-GEMINI",
+      "workflow": "main",
+      "target": "add_http_node_and_conn",
+      "node": "Enforcer Batch Rest Direct gemini",
+      "node_id": "c8e2a103-7f4d-4b8c-9e1a-29e001000003",
+      "node_def": {
+        "id": "c8e2a103-7f4d-4b8c-9e1a-29e001000003",
+        "name": "Enforcer Batch Rest Direct gemini",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          14488,
+          836
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + String($json.direct_model || '').replace(/^models\\//, '') + ':generateContent' }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          }
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "81PQ7Yd7S5c2ezLr",
+            "name": "Gemini API Key"
+          }
+        }
+      },
+      "route_node": "Enforcer Batch Rest Route",
+      "route_output_index": 3,
+      "merge_node": "Enforcer Group Batch Call openrouter"
+    },
+    {
+      "id": "R29-ENF-MERGE",
+      "workflow": "main",
+      "target": "node",
+      "node": "Enforcer Group Batch Call openrouter",
+      "node_id": "ab1e59aa-38db-4853-b2c5-553f98b39cba",
+      "target_text": "const p0 = $('Enforcer Batch Primer').all().map(x => ({ json: x.json }));\nlet rOa = [], rOr = [], rGk = [];\ntry { if ($('Enforcer Batch Rest Direct openai').isExecuted) rOa = $('Enforcer Batch Rest Direct openai').all().map(x => ({ json: x.json })); } catch (e) { rOa = []; }\ntry { if ($('Enforcer Batch Rest Call openrouter').isExecuted) rOr = $('Enforcer Batch Rest Call openrouter').all().map(x => ({ json: x.json })); } catch (e) { rOr = []; }\ntry { if ($('Enforcer Batch Rest Direct grok').isExecuted) rGk = $('Enforcer Batch Rest Direct grok').all().map(x => ({ json: x.json })); } catch (e) { rGk = []; }\nconst multiBranch = ((rOa.length ? 1 : 0) + (rOr.length ? 1 : 0) + (rGk.length ? 1 : 0)) > 1;\nconst rRest = rOa.length ? rOa : (rGk.length ? rGk : rOr);\nlet primerIdx = 0;\ntry { const sp = $('Enforcer Batch Split').first().json; if (sp && Number.isInteger(sp.idx) && sp.idx >= 0) primerIdx = sp.idx; } catch (e) { primerIdx = 0; }\nlet restPrep = [];\ntry { if ($('Enforcer Batch Rest Prep').isExecuted) restPrep = $('Enforcer Batch Rest Prep').all().map(x => x.json).filter(x => x && x.has_rest === true); } catch (e) { restPrep = []; }\nif (!restPrep.length) return p0.concat(rRest);\nconst maxIdx = Math.max(primerIdx, ...restPrep.map(x => (x && Number.isInteger(x.idx)) ? x.idx : 0));\nconst ordered = new Array(maxIdx + 1);\nif (p0.length) ordered[primerIdx] = p0[0];\nif (multiBranch) {\n  let oaI = 0, orI = 0, gkI = 0;\n  for (let ri = 0; ri < restPrep.length; ri++) {\n    const rp = restPrep[ri];\n    const ti = (rp && Number.isInteger(rp.idx)) ? rp.idx : (ri < primerIdx ? ri : ri + 1);\n    const item = rp && rp.route_idx === 0 ? rOa[oaI++] : (rp && rp.route_idx === 2 ? rGk[gkI++] : rOr[orI++]);\n    if (item !== undefined) ordered[ti] = item;\n  }\n} else {\n  for (let ri = 0; ri < rRest.length; ri++) {\n    const ti = (restPrep[ri] && Number.isInteger(restPrep[ri].idx)) ? restPrep[ri].idx : (ri < primerIdx ? ri : ri + 1);\n    ordered[ti] = rRest[ri];\n  }\n}",
+      "replacement": "const p0 = $('Enforcer Batch Primer').all().map(x => ({ json: x.json }));\nconst normGem = (j, fm) => {\n  if (!j || typeof j !== 'object') return { error: { message: 'empty response object' } };\n  if (j.error) return j;\n  const out = Object.assign({}, j);\n  if (!out.model) { if (out.modelVersion) out.model = out.modelVersion; else if (fm) out.model = fm; }\n  if ((!Array.isArray(out.choices) || !out.choices.length) && Array.isArray(out.candidates) && out.candidates.length) {\n    const c0 = out.candidates[0] || {};\n    const ps = (c0.content && Array.isArray(c0.content.parts)) ? c0.content.parts : [];\n    const text = ps.filter(p => p && !p.thought).map(p => String(p.text || '')).join('');\n    const frRaw = String(c0.finishReason || 'STOP').toUpperCase();\n    const fr = frRaw === 'STOP' ? 'stop' : ((frRaw === 'MAX_TOKENS' || frRaw === 'CONTINUATION') ? 'length' : frRaw.toLowerCase());\n    out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n  }\n  return out;\n};\nlet rOa = [], rOr = [], rGk = [], rGm = [];\ntry { if ($('Enforcer Batch Rest Direct openai').isExecuted) rOa = $('Enforcer Batch Rest Direct openai').all().map(x => ({ json: x.json })); } catch (e) { rOa = []; }\ntry { if ($('Enforcer Batch Rest Call openrouter').isExecuted) rOr = $('Enforcer Batch Rest Call openrouter').all().map(x => ({ json: x.json })); } catch (e) { rOr = []; }\ntry { if ($('Enforcer Batch Rest Direct grok').isExecuted) rGk = $('Enforcer Batch Rest Direct grok').all().map(x => ({ json: x.json })); } catch (e) { rGk = []; }\ntry { if ($('Enforcer Batch Rest Direct gemini').isExecuted) rGm = $('Enforcer Batch Rest Direct gemini').all().map(x => ({ json: x.json })); } catch (e) { rGm = []; }\nlet restPrep = [];\ntry { if ($('Enforcer Batch Rest Prep').isExecuted) restPrep = $('Enforcer Batch Rest Prep').all().map(x => x.json).filter(x => x && x.has_rest === true); } catch (e) { restPrep = []; }\nlet _gmSeq = 0;\nconst rGmNorm = rGm.map((x, idx) => {\n  let rp = null;\n  if (restPrep.some(p => p && p.route_idx === 3)) {\n    const gList = restPrep.filter(p => p && p.route_idx === 3);\n    rp = gList[_gmSeq++];\n  } else { rp = restPrep[idx]; }\n  return { json: normGem(x && x.json, rp && rp.direct_model) };\n});\nconst multiBranch = ((rOa.length ? 1 : 0) + (rOr.length ? 1 : 0) + (rGk.length ? 1 : 0) + (rGmNorm.length ? 1 : 0)) > 1;\nconst rRest = rOa.length ? rOa : (rGk.length ? rGk : (rGmNorm.length ? rGmNorm : rOr));\nlet primerIdx = 0;\ntry { const sp = $('Enforcer Batch Split').first().json; if (sp && Number.isInteger(sp.idx) && sp.idx >= 0) primerIdx = sp.idx; } catch (e) { primerIdx = 0; }\nif (!restPrep.length) return p0.concat(rRest);\nconst maxIdx = Math.max(primerIdx, ...restPrep.map(x => (x && Number.isInteger(x.idx)) ? x.idx : 0));\nconst ordered = new Array(maxIdx + 1);\nif (p0.length) ordered[primerIdx] = p0[0];\nif (multiBranch) {\n  let oaI = 0, orI = 0, gkI = 0, gmI = 0;\n  for (let ri = 0; ri < restPrep.length; ri++) {\n    const rp = restPrep[ri];\n    const ti = (rp && Number.isInteger(rp.idx)) ? rp.idx : (ri < primerIdx ? ri : ri + 1);\n    const item = rp && rp.route_idx === 0 ? rOa[oaI++] : (rp && rp.route_idx === 2 ? rGk[gkI++] : (rp && rp.route_idx === 3 ? rGmNorm[gmI++] : rOr[orI++]));\n    if (item !== undefined) ordered[ti] = item;\n  }\n} else {\n  for (let ri = 0; ri < rRest.length; ri++) {\n    const ti = (restPrep[ri] && Number.isInteger(restPrep[ri].idx)) ? restPrep[ri].idx : (ri < primerIdx ? ri : ri + 1);\n    ordered[ti] = rRest[ri];\n  }\n}"
+    },
+    {
+      "id": "R29-CLOSE-SPLIT",
+      "workflow": "main",
+      "target": "node",
+      "node": "Close Batch Split",
+      "node_id": "9dc83618-0f4d-46dc-b9a2-b714a963d821",
+      "target_text": "const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':(/^(?:x-ai\\/)?grok-/i.test(String(b&&b.model||''))?'grok':'openai'));",
+      "replacement": "const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':(/^(?:x-ai\\/)?grok-/i.test(String(b&&b.model||''))?'grok':(/^(?:google\\/|models\\/)?gemini-/i.test(String(b&&b.model||''))?'gemini':'openai')));"
+    },
+    {
+      "id": "R29-CLOSE-REST-PREP",
+      "workflow": "main",
+      "target": "node",
+      "node": "Close Batch Rest Prep",
+      "node_id": "2af059b5-f98d-4ef0-b517-cd5bea83e37b",
+      "target_text": "for(let i=0;i<allIn.length;i++){if(primerSet.has(i))continue;const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':(/^(?:x-ai\\/)?grok-/i.test(String(b&&b.model||''))?'grok':'openai'));const md=String((b&&b.model)||'');\n const ck=RT+closeSuffix(it);\n let req=b;\n if(fam==='openai'){const dm=md.replace(/^openai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(ck).slice(0,64),prompt_cache_retention:'24h'};}\n else if(fam==='grok'){const dm=md.replace(/^x-ai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role==='model'?'assistant':m.role,content:typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(p=>typeof p==='string'?p:(p&&typeof p.text==='string'?p.text:'')).join('\\n'):(m.content==null?'':String(m.content)))})),max_tokens:b.max_tokens!=null?b.max_tokens:(b.max_completion_tokens!=null?b.max_completion_tokens:8192)};if(typeof b.temperature==='number')req.temperature=b.temperature;if(b.response_format)req.response_format=b.response_format;}\n out.push({json:{has_rest:true,idx:i,bt:it.bt,k:it.k,route_idx:fam==='openai'?0:(fam==='grok'?2:1),fam,cache_key:ck,req_body:req}});\n}",
+      "replacement": "for(let i=0;i<allIn.length;i++){if(primerSet.has(i))continue;const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':(/^(?:x-ai\\/)?grok-/i.test(String(b&&b.model||''))?'grok':(/^(?:google\\/|models\\/)?gemini-/i.test(String(b&&b.model||''))?'gemini':'openai')));const md=String((b&&b.model)||'');const gmDm=fam==='gemini'?md.replace(/^google\\//i,'').replace(/^models\\//i,''):'';\n const ck=RT+closeSuffix(it);\n let req=b;\n if(fam==='openai'){const dm=md.replace(/^openai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(ck).slice(0,64),prompt_cache_retention:'24h'};}\n else if(fam==='grok'){const dm=md.replace(/^x-ai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role==='model'?'assistant':m.role,content:typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(p=>typeof p==='string'?p:(p&&typeof p.text==='string'?p.text:'')).join('\\n'):(m.content==null?'':String(m.content)))})),max_tokens:b.max_tokens!=null?b.max_tokens:(b.max_completion_tokens!=null?b.max_completion_tokens:8192)};if(typeof b.temperature==='number')req.temperature=b.temperature;if(b.response_format)req.response_format=b.response_format;}\n else if(fam==='gemini'){const dm=md.replace(/^google\\//i,'').replace(/^models\\//i,'');const _f04=new Set(['reason'+'ing','eff'+'ort','reason'+'ing_effort','think'+'ing','think'+'ingConfig','think'+'ingBudget','think'+'ing_budget','budg'+'et_tokens']);const _flt=c=>typeof c==='string'?c:(Array.isArray(c)?c.map(p=>typeof p==='string'?p:(p&&typeof p.text==='string'?p.text:'')).join('\\n'):(c==null?'':String(c)));if(Array.isArray(b.contents)){const gCfg=Object.assign({},b.generationConfig||{});for(const k of _f04)delete gCfg[k];req={};if(b.systemInstruction)req.systemInstruction=b.systemInstruction;req.contents=b.contents.map(c=>({role:c&&c.role==='assistant'?'model':(c&&c.role?c.role:'user'),parts:Array.isArray(c&&c.parts)?c.parts.map(p=>({text:String((p&&p.text)||'')})):[{text:_flt(c&&c.content)}]}));if(Object.keys(gCfg).length)req.generationConfig=gCfg;}else{const gm=Array.isArray(b.messages)?b.messages:[];const gSys=[],gC=[];for(const m of gm){if(!m)continue;const t=_flt(m.content);if(m.role==='system'){if(t)gSys.push(t);continue;}const gr=m.role==='assistant'||m.role==='model'?'model':'user';if(gC.length&&gC[gC.length-1].role===gr)gC[gC.length-1].parts.push({text:t});else gC.push({role:gr,parts:[{text:t}]});}if(!gC.length)gC.push({role:'user',parts:[{text:''}]});if(gC[0].role!=='user')gC.unshift({role:'user',parts:[{text:'(continue)'}]});const gCfg={};if(typeof b.temperature==='number')gCfg.temperature=b.temperature;const gMt=b.max_completion_tokens!=null?b.max_completion_tokens:b.max_tokens;if(gMt!=null)gCfg.maxOutputTokens=gMt;if(b.response_format&&b.response_format.type==='json_object')gCfg.responseMimeType='application/json';req={};if(gSys.length)req.systemInstruction={parts:[{text:gSys.join('\\n\\n')}]};req.contents=gC;if(Object.keys(gCfg).length)req.generationConfig=gCfg;}}\n out.push({json:{has_rest:true,idx:i,bt:it.bt,k:it.k,route_idx:fam==='openai'?0:(fam==='grok'?2:(fam==='gemini'?3:1)),fam,...(fam==='gemini'?{direct_model:gmDm}:{}),cache_key:ck,req_body:req}});\n}"
+    },
+    {
+      "id": "R29-CLOSE-ROUTE-N",
+      "workflow": "main",
+      "target": "switch_numberOutputs",
+      "node": "Close Batch Rest Route",
+      "node_id": "871676dc-3f82-4092-a4df-3eb65fe6fb3a",
+      "before": 3,
+      "after": 4
+    },
+    {
+      "id": "R29-CLOSE-ADD-GEMINI",
+      "workflow": "main",
+      "target": "add_http_node_and_conn",
+      "node": "Close Batch Rest Direct gemini",
+      "node_id": "c8e2a104-7f4d-4b8c-9e1a-29e001000004",
+      "node_def": {
+        "id": "c8e2a104-7f4d-4b8c-9e1a-29e001000004",
+        "name": "Close Batch Rest Direct gemini",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "onError": "continueRegularOutput",
+        "position": [
+          8776,
+          644
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + String($json.direct_model || '').replace(/^models\\//, '') + ':generateContent' }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ $json.req_body }}",
+          "options": {
+            "timeout": 900000
+          }
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "81PQ7Yd7S5c2ezLr",
+            "name": "Gemini API Key"
+          }
+        }
+      },
+      "route_node": "Close Batch Rest Route",
+      "route_output_index": 3,
+      "merge_node": "Close Group Batch Call openrouter"
+    },
+    {
+      "id": "R29-CLOSE-MERGE",
+      "workflow": "main",
+      "target": "node",
+      "node": "Close Group Batch Call openrouter",
+      "node_id": "8d7c69e3-9ee6-499a-b0ce-599644de6178",
+      "target_text": "const pList = $('Close Batch Primer').all().map(x => ({ json: x.json }));\nlet rOa = [], rOr = [], rGk = [];\ntry { if ($('Close Batch Rest Direct openai').isExecuted) rOa = $('Close Batch Rest Direct openai').all().map(x => ({ json: x.json })); } catch (e) { rOa = []; }\ntry { if ($('Close Batch Rest Call openrouter').isExecuted) rOr = $('Close Batch Rest Call openrouter').all().map(x => ({ json: x.json })); } catch (e) { rOr = []; }\ntry { if ($('Close Batch Rest Direct grok').isExecuted) rGk = $('Close Batch Rest Direct grok').all().map(x => ({ json: x.json })); } catch (e) { rGk = []; }\nconst multiBranch = ((rOa.length ? 1 : 0) + (rOr.length ? 1 : 0) + (rGk.length ? 1 : 0)) > 1;\nconst rRest = rOa.length ? rOa : (rGk.length ? rGk : rOr);\nlet splitItems = [];\ntry { if ($('Close Batch Split').isExecuted) splitItems = $('Close Batch Split').all().map(x => x.json); } catch (e) { splitItems = []; }\nlet restPrep = [];\ntry { if ($('Close Batch Rest Prep').isExecuted) restPrep = $('Close Batch Rest Prep').all().map(x => x.json).filter(x => x && x.has_rest === true); } catch (e) { restPrep = []; }\nlet totalBuild = 0;\ntry { if ($('Close Group Batch Build').isExecuted) totalBuild = $('Close Group Batch Build').all().map(x => x.json).filter(x => x && x.bt_skip !== true).length; } catch (e) { totalBuild = 0; }\nconst maxIdx = Math.max(\n  totalBuild - 1,\n  splitItems.reduce((m, x) => Math.max(m, (x && Number.isInteger(x.idx)) ? x.idx : -1), -1),\n  restPrep.reduce((m, x) => Math.max(m, (x && Number.isInteger(x.idx)) ? x.idx : -1), -1),\n  (pList.length + rOa.length + rOr.length + rGk.length) - 1\n);\nif (maxIdx < 0) return [];\nconst ordered = new Array(maxIdx + 1).fill(null);\nfor (let pi = 0; pi < pList.length; pi++) {\n  const ti = (splitItems[pi] && Number.isInteger(splitItems[pi].idx)) ? splitItems[pi].idx : pi;\n  if (ti >= 0 && ti < ordered.length && ordered[ti] === null) ordered[ti] = pList[pi];\n}\nif (multiBranch) {\n  let oaI = 0, orI = 0, gkI = 0;\n  for (let ri = 0; ri < restPrep.length; ri++) {\n    const rp = restPrep[ri];\n    const ti = (rp && Number.isInteger(rp.idx)) ? rp.idx : (splitItems.length + ri);\n    const item = rp && rp.route_idx === 0 ? rOa[oaI++] : (rp && rp.route_idx === 2 ? rGk[gkI++] : rOr[orI++]);\n    if (item !== undefined && ti >= 0 && ti < ordered.length && ordered[ti] === null) ordered[ti] = item;\n  }\n} else {\n  for (let ri = 0; ri < rRest.length; ri++) {\n    const ti = (restPrep[ri] && Number.isInteger(restPrep[ri].idx)) ? restPrep[ri].idx : (splitItems.length + ri);\n    if (ti >= 0 && ti < ordered.length && ordered[ti] === null) ordered[ti] = rRest[ri];\n  }\n}",
+      "replacement": "const pList = $('Close Batch Primer').all().map(x => ({ json: x.json }));\nconst normGem = (j, fm) => {\n  if (!j || typeof j !== 'object') return { error: { message: 'empty response object' } };\n  if (j.error) return j;\n  const out = Object.assign({}, j);\n  if (!out.model) { if (out.modelVersion) out.model = out.modelVersion; else if (fm) out.model = fm; }\n  if ((!Array.isArray(out.choices) || !out.choices.length) && Array.isArray(out.candidates) && out.candidates.length) {\n    const c0 = out.candidates[0] || {};\n    const ps = (c0.content && Array.isArray(c0.content.parts)) ? c0.content.parts : [];\n    const text = ps.filter(p => p && !p.thought).map(p => String(p.text || '')).join('');\n    const frRaw = String(c0.finishReason || 'STOP').toUpperCase();\n    const fr = frRaw === 'STOP' ? 'stop' : ((frRaw === 'MAX_TOKENS' || frRaw === 'CONTINUATION') ? 'length' : frRaw.toLowerCase());\n    out.choices = [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: fr }];\n  }\n  return out;\n};\nlet rOa = [], rOr = [], rGk = [], rGm = [];\ntry { if ($('Close Batch Rest Direct openai').isExecuted) rOa = $('Close Batch Rest Direct openai').all().map(x => ({ json: x.json })); } catch (e) { rOa = []; }\ntry { if ($('Close Batch Rest Call openrouter').isExecuted) rOr = $('Close Batch Rest Call openrouter').all().map(x => ({ json: x.json })); } catch (e) { rOr = []; }\ntry { if ($('Close Batch Rest Direct grok').isExecuted) rGk = $('Close Batch Rest Direct grok').all().map(x => ({ json: x.json })); } catch (e) { rGk = []; }\ntry { if ($('Close Batch Rest Direct gemini').isExecuted) rGm = $('Close Batch Rest Direct gemini').all().map(x => ({ json: x.json })); } catch (e) { rGm = []; }\nlet splitItems = [];\ntry { if ($('Close Batch Split').isExecuted) splitItems = $('Close Batch Split').all().map(x => x.json); } catch (e) { splitItems = []; }\nlet restPrep = [];\ntry { if ($('Close Batch Rest Prep').isExecuted) restPrep = $('Close Batch Rest Prep').all().map(x => x.json).filter(x => x && x.has_rest === true); } catch (e) { restPrep = []; }\nlet _gmSeq = 0;\nconst rGmNorm = rGm.map((x, idx) => {\n  let rp = null;\n  if (restPrep.some(p => p && p.route_idx === 3)) {\n    const gList = restPrep.filter(p => p && p.route_idx === 3);\n    rp = gList[_gmSeq++];\n  } else { rp = restPrep[idx]; }\n  return { json: normGem(x && x.json, rp && rp.direct_model) };\n});\nconst multiBranch = ((rOa.length ? 1 : 0) + (rOr.length ? 1 : 0) + (rGk.length ? 1 : 0) + (rGmNorm.length ? 1 : 0)) > 1;\nconst rRest = rOa.length ? rOa : (rGk.length ? rGk : (rGmNorm.length ? rGmNorm : rOr));\nlet totalBuild = 0;\ntry { if ($('Close Group Batch Build').isExecuted) totalBuild = $('Close Group Batch Build').all().map(x => x.json).filter(x => x && x.bt_skip !== true).length; } catch (e) { totalBuild = 0; }\nconst maxIdx = Math.max(\n  totalBuild - 1,\n  splitItems.reduce((m, x) => Math.max(m, (x && Number.isInteger(x.idx)) ? x.idx : -1), -1),\n  restPrep.reduce((m, x) => Math.max(m, (x && Number.isInteger(x.idx)) ? x.idx : -1), -1),\n  (pList.length + rOa.length + rOr.length + rGk.length + rGmNorm.length) - 1\n);\nif (maxIdx < 0) return [];\nconst ordered = new Array(maxIdx + 1).fill(null);\nfor (let pi = 0; pi < pList.length; pi++) {\n  const ti = (splitItems[pi] && Number.isInteger(splitItems[pi].idx)) ? splitItems[pi].idx : pi;\n  if (ti >= 0 && ti < ordered.length && ordered[ti] === null) ordered[ti] = pList[pi];\n}\nif (multiBranch) {\n  let oaI = 0, orI = 0, gkI = 0, gmI = 0;\n  for (let ri = 0; ri < restPrep.length; ri++) {\n    const rp = restPrep[ri];\n    const ti = (rp && Number.isInteger(rp.idx)) ? rp.idx : (splitItems.length + ri);\n    const item = rp && rp.route_idx === 0 ? rOa[oaI++] : (rp && rp.route_idx === 2 ? rGk[gkI++] : (rp && rp.route_idx === 3 ? rGmNorm[gmI++] : rOr[orI++]));\n    if (item !== undefined && ti >= 0 && ti < ordered.length && ordered[ti] === null) ordered[ti] = item;\n  }\n} else {\n  for (let ri = 0; ri < rRest.length; ri++) {\n    const ti = (restPrep[ri] && Number.isInteger(restPrep[ri].idx)) ? restPrep[ri].idx : (splitItems.length + ri);\n    if (ti >= 0 && ti < ordered.length && ordered[ti] === null) ordered[ti] = rRest[ri];\n  }\n}"
+    },
+    {
+      "id": "R29-QR-FINAL-RGR",
+      "workflow": "main",
+      "target": "node",
+      "node": "QR Final",
+      "node_id": "a30a7a44-66aa-4123-aff3-f2244748178d",
+      "target_text": "if(RGR){const m=side==='defender'?RGR.defender_model:RGR.challenger_model;r=!m?{route:'skip',why:'the saved row names no '+side+' model'}:/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^(?:qwen\\/)?qwen4-max$/i.test(m)?{route:'qwen',model:m}:/^(?:meta\\/)?muse-spark-/i.test(m)?{route:'meta',model:m}:{route:'openrouter',model:m};}",
+      "replacement": "if(RGR){const m=side==='defender'?RGR.defender_model:RGR.challenger_model;const ms=String(m||'').trim();r=!ms?{route:'skip',why:'the saved row names no '+side+' model'}:/^anthropic\\/|^claude-/i.test(ms)?{route:'anthropic',model:ms.replace(/^anthropic\\//i,'').replace(/(\\d)\\.(\\d)/g,'$1-$2')}:/^openai\\/|^gpt-/i.test(ms)?{route:'openai',model:ms}:/^(?:google\\/|models\\/)?gemini-/i.test(ms)?{route:'gemini',model:ms}:/^(?:x-ai\\/)?grok-/i.test(ms)?{route:'grok',model:ms}:/^(?:xiaomi\\/)?mimo-/i.test(ms)?{route:'mimo',model:ms}:/^(?:deepseek\\/)?deepseek-/i.test(ms)?{route:'deepseek',model:ms}:/^(?:qwen\\/)?qwen4-max$/i.test(ms)?{route:'qwen',model:ms}:/^(?:meta\\/)?muse-spark-/i.test(ms)?{route:'meta',model:ms}:{route:'openrouter',model:m};}"
+    },
+    {
+      "id": "R29-QR-MERGE-RGR",
+      "workflow": "main",
+      "target": "node",
+      "node": "QR Merge",
+      "node_id": "f7d1321d-5b89-4842-9527-8ed930418836",
+      "target_text": "if(RGR){const m=side==='defender'?RGR.defender_model:RGR.challenger_model;r=!m?{route:'skip',why:'the saved row names no '+side+' model'}:/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^(?:qwen\\/)?qwen4-max$/i.test(m)?{route:'qwen',model:m}:/^(?:meta\\/)?muse-spark-/i.test(m)?{route:'meta',model:m}:{route:'openrouter',model:m};}",
+      "replacement": "if(RGR){const m=side==='defender'?RGR.defender_model:RGR.challenger_model;const ms=String(m||'').trim();r=!ms?{route:'skip',why:'the saved row names no '+side+' model'}:/^anthropic\\/|^claude-/i.test(ms)?{route:'anthropic',model:ms.replace(/^anthropic\\//i,'').replace(/(\\d)\\.(\\d)/g,'$1-$2')}:/^openai\\/|^gpt-/i.test(ms)?{route:'openai',model:ms}:/^(?:google\\/|models\\/)?gemini-/i.test(ms)?{route:'gemini',model:ms}:/^(?:x-ai\\/)?grok-/i.test(ms)?{route:'grok',model:ms}:/^(?:xiaomi\\/)?mimo-/i.test(ms)?{route:'mimo',model:ms}:/^(?:deepseek\\/)?deepseek-/i.test(ms)?{route:'deepseek',model:ms}:/^(?:qwen\\/)?qwen4-max$/i.test(ms)?{route:'qwen',model:ms}:/^(?:meta\\/)?muse-spark-/i.test(ms)?{route:'meta',model:ms}:{route:'openrouter',model:m};}"
+    },
+    {
+      "id": "R29-QR-FBLD-RGR",
+      "workflow": "main",
+      "target": "node",
+      "node": "QR Follow Build",
+      "node_id": "900d2c74-d57b-45a0-bf63-0efb38ed0214",
+      "target_text": "if(RGR){const m=side==='defender'?RGR.defender_model:RGR.challenger_model;r=!m?{route:'skip',why:'the saved row names no '+side+' model'}:/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^(?:qwen\\/)?qwen4-max$/i.test(m)?{route:'qwen',model:m}:/^(?:meta\\/)?muse-spark-/i.test(m)?{route:'meta',model:m}:{route:'openrouter',model:m};}",
+      "replacement": "if(RGR){const m=side==='defender'?RGR.defender_model:RGR.challenger_model;const ms=String(m||'').trim();r=!ms?{route:'skip',why:'the saved row names no '+side+' model'}:/^anthropic\\/|^claude-/i.test(ms)?{route:'anthropic',model:ms.replace(/^anthropic\\//i,'').replace(/(\\d)\\.(\\d)/g,'$1-$2')}:/^openai\\/|^gpt-/i.test(ms)?{route:'openai',model:ms}:/^(?:google\\/|models\\/)?gemini-/i.test(ms)?{route:'gemini',model:ms}:/^(?:x-ai\\/)?grok-/i.test(ms)?{route:'grok',model:ms}:/^(?:xiaomi\\/)?mimo-/i.test(ms)?{route:'mimo',model:ms}:/^(?:deepseek\\/)?deepseek-/i.test(ms)?{route:'deepseek',model:ms}:/^(?:qwen\\/)?qwen4-max$/i.test(ms)?{route:'qwen',model:ms}:/^(?:meta\\/)?muse-spark-/i.test(ms)?{route:'meta',model:ms}:{route:'openrouter',model:m};}"
+    },
+    {
+      "id": "R29-QR-FFIN-RGR",
+      "workflow": "main",
+      "target": "node",
+      "node": "QR Follow Final",
+      "node_id": "7fa7a65c-d86f-4cf5-9468-bcaaaf7c7183",
+      "target_text": "if(RGR){const m=side==='defender'?RGR.defender_model:RGR.challenger_model;r=!m?{route:'skip',why:'the saved row names no '+side+' model'}:/^anthropic\\//.test(m)?{route:'anthropic',model:aid(m)}:/^(?:qwen\\/)?qwen4-max$/i.test(m)?{route:'qwen',model:m}:/^(?:meta\\/)?muse-spark-/i.test(m)?{route:'meta',model:m}:{route:'openrouter',model:m};}",
+      "replacement": "if(RGR){const m=side==='defender'?RGR.defender_model:RGR.challenger_model;const ms=String(m||'').trim();r=!ms?{route:'skip',why:'the saved row names no '+side+' model'}:/^anthropic\\/|^claude-/i.test(ms)?{route:'anthropic',model:ms.replace(/^anthropic\\//i,'').replace(/(\\d)\\.(\\d)/g,'$1-$2')}:/^openai\\/|^gpt-/i.test(ms)?{route:'openai',model:ms}:/^(?:google\\/|models\\/)?gemini-/i.test(ms)?{route:'gemini',model:ms}:/^(?:x-ai\\/)?grok-/i.test(ms)?{route:'grok',model:ms}:/^(?:xiaomi\\/)?mimo-/i.test(ms)?{route:'mimo',model:ms}:/^(?:deepseek\\/)?deepseek-/i.test(ms)?{route:'deepseek',model:ms}:/^(?:qwen\\/)?qwen4-max$/i.test(ms)?{route:'qwen',model:ms}:/^(?:meta\\/)?muse-spark-/i.test(ms)?{route:'meta',model:ms}:{route:'openrouter',model:m};}"
+    }
+  ]
+}
