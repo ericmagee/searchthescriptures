@@ -1,0 +1,28 @@
+{
+  "name": "REV34-V2-N4-ONLY",
+  "description": "Revision 34 v2 (N4 only, per WALL-13920/13921): Insert LIB[522, 525, 750, 752] (DRV_SRC, DRV_TL_STOP, LB_REF, LB_TL) at to_index 0 into Send Back Record, Alt Send Back Record, and R2 Alt Send Back Record MAP entries in Shared Library. Item 2 dropped per operator ruling (WALL-13921).",
+  "base_version_id": "00895e8e-1098-4fbd-b83b-2dc9509fc0ea",
+  "ops": [
+    {
+      "id": "rev34_n4_map_send_back_record",
+      "target": "map_insert",
+      "key": "Send Back Record",
+      "to_index": 0,
+      "entries": [522, 525, 750, 752]
+    },
+    {
+      "id": "rev34_n4_map_alt_send_back_record",
+      "target": "map_insert",
+      "key": "Alt Send Back Record",
+      "to_index": 0,
+      "entries": [522, 525, 750, 752]
+    },
+    {
+      "id": "rev34_n4_map_r2_alt_send_back_record",
+      "target": "map_insert",
+      "key": "R2 Alt Send Back Record",
+      "to_index": 0,
+      "entries": [522, 525, 750, 752]
+    }
+  ]
+}

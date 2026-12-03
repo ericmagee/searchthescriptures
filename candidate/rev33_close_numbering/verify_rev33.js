@@ -1,36 +1,26 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Independent Verification Harness for Revision 33 (REV33-CLOSE-ROUND-NUMBERING-AND-D4N3).
+ * Independent Verification Harness for Revision 33 v2 (REV33-CLOSE-ROUND-NUMBERING-AND-D4N3).
  *
  * Tests:
  *   T1: Baseline live 00895e8e reproduction on all 8 real stored runs (`scratch/rev33_numbering_corpus.json`)
  *       + CRLF bug reproduction on `inputs/run_44610/col_claude_r1.txt` (`dlinks` returned `[5]`).
- *   T2: Rev 33 dual-scheme verification across ALL 8 real stored runs across EVERY C4P node/stub
+ *   T2: Rev 33 v2 dual-scheme + `dr1Map` verification across ALL 8 real stored runs across EVERY C4P node/stub
  *       (`Build Synthesis`, `Build Independent Verdict`, `Panel Build`, `Build Save Body`, `Format Markdown`,
  *        `D4 Extract`, `C4 Extract`, `X2 C4B Extract`, `X2 C4G Extract`, `X2 D4B Extract`):
- *       - `44610`: `1 -> 0` (clears false mismatch while preserving CR4 & DR4 `hc <= 6`)
- *       - `43666`: `0 -> 0` (ZERO regression when DR4 keeps DR3 LINK 1..6 despite different DR1 DECLARED CHAIN!)
- *       - `43759`: `2 -> 2` (preserves genuine DR4 C1/C2 reordering catch when DR1 has no declared C chain!)
- *       - `44407`, `44365`, `44109`, `43866`, `43639`: `0 -> 0`
+ *       - `44610`: `renum` `[]` (`0` violations/re-calls), `dr1Map` `['C4 = [DR1] C4 = [DR3] LINK 3']`
+ *       - `43666`: `renum` `[]`, no `dr1Map` (`0`, silent/clean)
+ *       - `43759`: `2 -> 2` (preserves genuine `C1`/`C2` reordering catch)
+ *       - `44407`, `44365`, `44109`, `43866`, `43639`: `0 -> 0`, no `dr1Map`
  *       - Disk CRLF files `col_claude_r1.txt` & `col_engine_r1.txt`: extracts `[1..5]` cleanly.
- *   T3: Positive & negative controls on `renum(F, 'C')` and `renum(F, 'D')`:
- *       - T3a: Genuine renumbering in `DR4` when BOTH `DR1` & `DR3` exist (`mCB > 0 && mCL > 0`, swap C1<->C2) STILL fires!
- *       - T3b: Out-of-range `C7` above `max(DR3=6, DR1=5)` STILL fires `'C7 above the 6 LINK blocks of [DR3]'`!
- *       - T3c: Out-of-range `C7` when `DR1` has `6` links and `DR3` has `5` (`44109`) fires `'declared [DR1] C links'`, while `C6` does NOT!
- *       - T3d: `DR4` matches `[DR1] C1..C5` even when `DR3` has 0 LINK blocks.
- *       - T3e: `DR4` swaps `[DR3] LINK 6` into `C5` slot in a `44610`-like run -> caught (`mCB > 0 && mCL > 0`)!
- *       - T3f: Defender `CR4` swap (`D1<->D2`) & `D6 > 5` STILL fires on `sd === 'D'`.
- *       - T3g: Explicit self-renumbering statement (`RENUM` regex without negation) STILL fires!
- *   T4: Prompt & noteR alignment + Rulings 382/383 gating + `D4 Build` `N3` fix:
- *       - `D4 Build`: Oracle gets `(from rounds 1 to 3)` on both `[L1]` and `[L3]` inside `NO NEW VERSES IN CLOSE.`
- *         plus updated `G1CL` noting `[DR1]` count when present; plain seat receives NEITHER Oracle prompt (Rulings 382/383).
- *       - `C4 Build`: receives BOTH `YOUR C NUMBERS` (`[DR3]`) AND `YOUR ROUND 1 DECLARED CHAIN C NUMBERS` when `DR1` declared one;
- *         omits `[DR1]` block when `DR1` declared none (`44407`).
- *       - `Build Synthesis`, `Panel Build`, `Build Independent Verdict`, `Format Markdown`: `noteR` passes `gr1` and
- *         emits updated dual-scheme `CLOSE-ROUND NUMBERING CHECK` on `43759`, `[]` on `44610` and `43666`.
+ *   T3: Positive & negative unit controls (T3a..T3j) including `W4` side-specific `dlinks`/`clinks`,
+ *       multi-label `dr1Map`, and hybrid `[DR1]` + out-of-range `C7`.
+ *   T4: Prompt clarity (`N3` + dual-scheme prompts), Rulings 382/383 gating, `noteR` mapping output across all 4
+ *       sites (`Build Synthesis`, `Panel Build`, `Build Independent Verdict`, `Format Markdown`), and
+ *       `Build Save Body` `FF` informational mapping audit line (`0` `REVIEW THIS ROW.` on `44610`).
  *   T5: `Shared Library` unpack_lib (Main + Child `--lib`), MAP completeness (`X2 C4B/C4G/D4B Extract`), and full
- *       254-source AST scope audit (`0` out-of-scope, `0` TDZ, `0` parse errors).
+ *       234-source AST scope audit (`0` out-of-scope, `0` TDZ, `0` parse errors).
  *   T6: Exact 10-node diff, UTF-8 canonical `node_hashes`, `manifest.json` parity, `update_workflow_ops_rev33.json`
  *       exact equivalence, and `revert_rev33.json` byte-for-byte restoration (`--force-revert-fallback` too).
  *   T7: Guardrail hygiene (`0` U+2014 em dashes, `0` CR, `0` 04.0 reasoning keys, zero operator PII in added lines).
@@ -251,7 +241,7 @@ test('T1: Live 00895e8e reproduces 44610 false positive, CRLF truncation, and 43
 // =========================================================================
 // T2: Replay across all 8 stored runs across ALL 10 C4P sites
 // =========================================================================
-test('T2: Rev 33 dual-scheme passes all 8 stored runs across all C4P inline + MAP sites (44610 1->0, 43666 0->0, 43759 2->2)', () => {
+test('T2: Rev 33 v2 dual-scheme + dr1Map passes all 8 stored runs across all C4P inline + MAP sites', () => {
   const INLINE_C4P_NODES = ['Build Synthesis', 'Build Independent Verdict', 'Panel Build', 'Build Save Body', 'Format Markdown', 'D4 Extract', 'C4 Extract'];
   const MAP_C4P_KEYS = ['X2 C4B Extract', 'X2 C4G Extract', 'X2 D4B Extract'];
 
@@ -276,12 +266,22 @@ test('T2: Rev 33 dual-scheme passes all 8 stored runs across all C4P inline + MA
     for (const impl of impls) {
       const gotD = impl.api.renum(F, 'D');
       assert.strictEqual(gotD.length, 0, impl.name + ' unexpected D flag on ' + r.run_token + ': ' + JSON.stringify(gotD));
+      assert.strictEqual(gotD.dr1Map, undefined, impl.name + ' unexpected dr1Map on D for ' + r.run_token);
       const gotC = impl.api.renum(F, 'C');
       assert.strictEqual(
         gotC.length,
         EXPECTED_C[r.run_token],
         impl.name + ' unexpected C flag count on ' + r.run_token + ': ' + JSON.stringify(gotC)
       );
+      if (r.run_token === 'ODV1-44610-nokzfr5y') {
+        assert.deepStrictEqual(gotC, [], impl.name + ' expected empty enumerable array on 44610');
+        assert.strictEqual(JSON.stringify(gotC), '[]', impl.name + ' expected JSON [] on 44610');
+        assert.deepStrictEqual(gotC.dr1Map, ['C4 = [DR1] C4 = [DR3] LINK 3'], impl.name + ' missing dr1Map on 44610');
+        assert.deepStrictEqual(impl.api.dr1Map(F), ['C4 = [DR1] C4 = [DR3] LINK 3'], impl.name + ' dr1Map(F) mismatch on 44610');
+      } else {
+        assert.strictEqual(gotC.dr1Map, undefined, impl.name + ' unexpected dr1Map on ' + r.run_token);
+        assert.deepStrictEqual(impl.api.dr1Map(F), [], impl.name + ' expected empty dr1Map(F) on ' + r.run_token);
+      }
       if (r.run_token === 'ODV1-43759-219cat8k') {
         assert.ok(gotC.some(x => x.includes('C1')) && gotC.some(x => x.includes('C2')), impl.name + ' missing C1/C2 on 43759');
       }
@@ -294,6 +294,9 @@ test('T2: Rev 33 dual-scheme passes all 8 stored runs across all C4P inline + MA
         EXPECTED_C[r.run_token],
         extMode + ' runtime mismatch on ' + r.run_token + ': ' + JSON.stringify(outJson.renumbered)
       );
+      if (r.run_token === 'ODV1-44610-nokzfr5y') {
+        assert.strictEqual(JSON.stringify(outJson.renumbered), '[]', extMode + ' runtime JSON on 44610 must be []');
+      }
     }
   }
 
@@ -308,10 +311,12 @@ test('T2: Rev 33 dual-scheme passes all 8 stored runs across all C4P inline + MA
 });
 
 // =========================================================================
-// T3: Positive & negative unit controls (must STILL catch real violations)
+// T3: Positive & negative unit controls (must STILL catch real violations + W4 + dr1Map)
 // =========================================================================
-test('T3: Positive & negative unit controls for DR4 and CR4 renumbering/mismatch/range', () => {
+test('T3: Positive & negative unit controls for DR4, CR4, W4 side-specific dlinks, and dr1Map', () => {
   const bsCand = extractInlineC4P(candWf, 'Build Synthesis');
+  const d4bCand = extractInlineC4P(candWf, 'D4 Build');
+  const mapC4bCand = extractMapC4P(candWf, 'X2 C4B Extract');
   const r44610 = corpus.find(r => r.run_token === 'ODV1-44610-nokzfr5y');
   const r44109 = corpus.find(r => r.run_token === 'ODV1-44109-81fsx3wp');
   const F44610 = F_OF(r44610);
@@ -324,6 +329,7 @@ test('T3: Positive & negative unit controls for DR4 and CR4 renumbering/mismatch
     .replace('__SWAP_TMP__', 'C5 — [L1]');
   const hit3a = bsCand.renum({ ...F44610, dr4: swappedDR4 }, 'C');
   assert.strictEqual(hit3a.length, 2, 'Expected swapped C2<->C5 in 44610 to catch 2 items, got ' + JSON.stringify(hit3a));
+  assert.strictEqual(hit3a.dr1Map, undefined, 'Must not emit dr1Map when mCL > 0');
 
   // T3b: Swap C3 (Isa 7:14) and C6 (Numbers 1:2) in 44610 DR4 -> breaks BOTH DR1 and DR3 -> MUST catch!
   const swapped36 = F44610.dr4
@@ -364,16 +370,79 @@ test('T3: Positive & negative unit controls for DR4 and CR4 renumbering/mismatch
   // T3g: Explicit self-renumbering statement STILL caught!
   const hitRenum = bsCand.renum({ ...F44610, dr4: 'I now renumber C1-C6 to follow my own list.\n' + F44610.dr4 }, 'C');
   assert.ok(hitRenum.some(x => x.includes('states a numbering of its own')), 'Expected explicit renumbering statement catch');
+
+  // T3h: W4 side-specific declared/dlinks regex across inline, D4 Build, and MAP:X2 C4B Extract
+  const defCr1Cross = [
+    'DECLARED CHAIN',
+    'C1. Challenger quote referenced before D1',
+    'D1. First defender link on Genesis 2:7',
+    '  C2. Indented reference to opponent C2',
+    'D2. Second defender link on 2 Samuel 7:12',
+  ].join('\n');
+  const chalGr1Cross = [
+    'DECLARED CHAIN',
+    'D1. Defender claim quoted before C1',
+    'C1. First challenger link on Matthew 1:25',
+    '  D2. Indented reference to defender D2',
+    'C2. Second challenger link on Luke 1:34',
+  ].join('\n');
+  for (const api of [bsCand, d4bCand, mapC4bCand]) {
+    assert.deepStrictEqual(api.dlinks({ cr1: defCr1Cross }).map(x => x.n), [1, 2], 'W4 cr1 must ignore C<n>. lines');
+    assert.deepStrictEqual(api.clinks({ gr1: chalGr1Cross }).map(x => x.n), [1, 2], 'W4 gr1 must ignore D<n>. lines');
+  }
+
+  // T3i: Multi-label dr1Map when an inserted DR3 LINK 2 shifts DR1 C2..C5 to LINK 3..LINK 6 while DR4 follows DR1
+  const multiGr1 = [
+    'DECLARED CHAIN',
+    'C1. Genesis 1:1 beginning heavens earth created Almighty.',
+    'C2. Exodus 20:11 six days sabbath hallowed blessed.',
+    'C3. Isaiah 7:14 almah Immanuel sign house of David.',
+    'C4. Matthew 1:20 conceived Holy Ghost dream angel Joseph.',
+    'C5. Romans 1:3 seed of David according to flesh Paul.',
+  ].join('\n');
+  const multiDr3 = [
+    'LINK 1: SUPPORTED -- Genesis 1:1 beginning heavens earth created Almighty.',
+    'LINK 2: SUPPORTED -- Psalm 119:105 lamp feet light path.',
+    'LINK 3: SUPPORTED -- Exodus 20:11 six days sabbath hallowed blessed.',
+    'LINK 4: SUPPORTED -- Isaiah 7:14 almah Immanuel sign house of David.',
+    'LINK 5: SUPPORTED -- Matthew 1:20 conceived Holy Ghost dream angel Joseph.',
+    'LINK 6: SUPPORTED -- Romans 1:3 seed of David according to flesh Paul.',
+  ].join('\n\n');
+  const multiDr4 = [
+    'C1 -- Genesis 1:1 beginning heavens earth created Almighty.',
+    'C2 -- Exodus 20:11 six days sabbath hallowed blessed.',
+    'C3 -- Isaiah 7:14 almah Immanuel sign house of David.',
+    'C4 -- Matthew 1:20 conceived Holy Ghost dream angel Joseph.',
+    'C5 -- Romans 1:3 seed of David according to flesh Paul.',
+  ].join('\n\n');
+  const resMulti = bsCand.renum({ cr1: '', gr1: multiGr1, dr3: multiDr3, dr4: multiDr4 }, 'C');
+  assert.strictEqual(resMulti.length, 0, 'Expected 0 violations on multi-shift DR1 match, got ' + JSON.stringify(resMulti));
+  assert.deepStrictEqual(
+    resMulti.dr1Map,
+    [
+      'C2 = [DR1] C2 = [DR3] LINK 3',
+      'C3 = [DR1] C3 = [DR3] LINK 4',
+      'C4 = [DR1] C4 = [DR3] LINK 5',
+      'C5 = [DR1] C5 = [DR3] LINK 6',
+    ],
+    'Expected C2..C5 in multi-label dr1Map: ' + JSON.stringify(resMulti.dr1Map)
+  );
+
+  // T3j: Hybrid case -- 44610 + out-of-range C7 emits BOTH CLOSE-ROUND NUMBERING MAP AND CLOSE-ROUND NUMBERING CHECK
+  const hybridNote = bsCand.noteR({ ...F44610, dr4: F44610.dr4 + '\n\nC7 — Out of range.' }, 'C');
+  assert.ok(hybridNote.includes('[CLOSE-ROUND NUMBERING MAP --') && hybridNote.includes('C4 = [DR1] C4 = [DR3] LINK 3'), 'Missing map on hybrid');
+  assert.ok(hybridNote.includes('[CLOSE-ROUND NUMBERING CHECK --') && hybridNote.includes('C7 above the 6'), 'Missing check on hybrid');
 });
 
 // =========================================================================
-// T4: Prompt clarity (`N3` + dual-scheme prompts) & Rulings 382/383 + noteR
+// T4: Prompt clarity (`N3` + dual-scheme prompts) & Rulings 382/383 + noteR + Build Save Body
 // =========================================================================
-test('T4: D4 Build N3 clarity, Rulings 382/383 gating, C4 Build G1CL, and noteR alignment', () => {
+test('T4: D4 Build N3 clarity, Rulings 382/383 gating, C4 Build G1CL, noteR, and Build Save Body FF', () => {
   const byTok = Object.fromEntries(corpus.map(r => [r.run_token, r]));
   const F44610 = F_OF(byTok['ODV1-44610-nokzfr5y']);
   const F44407 = F_OF(byTok['ODV1-44407-hcahj4wp']);
   const F43759 = F_OF(byTok['ODV1-43759-219cat8k']);
+  const F43666 = F_OF(byTok['ODV1-43666-cfpmfh6q']);
 
   // D4 Build Oracle vs Plain (Rulings 382/383 + N3)
   const d4Oracle = runPromptNode(candWf, 'D4 Build', { ...F44610, defenderProfile: 'oracle' }).call.body.messages.filter(m => m.role === 'user').map(m => m.content).join('\n');
@@ -396,10 +465,35 @@ test('T4: D4 Build N3 clarity, Rulings 382/383 gating, C4 Build G1CL, and noteR 
   // noteR on all 4 noteR nodes + Build Synthesis prompt build check
   for (const nm of ['Build Synthesis', 'Panel Build', 'Build Independent Verdict', 'Format Markdown']) {
     const api = extractInlineC4P(candWf, nm);
-    assert.strictEqual(api.noteR(F44610, 'C'), '', nm + ' noteR should be empty on 44610');
+    const note44610C = api.noteR(F44610, 'C');
+    assert.ok(note44610C.includes('[CLOSE-ROUND NUMBERING MAP -- computed by the system, not by a model:'), nm + ' missing CLOSE-ROUND NUMBERING MAP on 44610: ' + note44610C);
+    assert.ok(note44610C.includes('C4 = [DR1] C4 = [DR3] LINK 3'), nm + ' missing C4 mapping on 44610: ' + note44610C);
+    assert.ok(note44610C.includes('not a numbering violation'), nm + ' missing non-violation note on 44610: ' + note44610C);
+    assert.ok(!note44610C.includes('CLOSE-ROUND NUMBERING CHECK') && !note44610C.includes('does not keep the declared numbering'), nm + ' false violation in noteR on 44610');
+    assert.strictEqual(api.noteR(F44610, 'D'), '', nm + ' D noteR should be empty on 44610');
+    assert.strictEqual(api.noteR(F43666, 'C'), '', nm + ' C noteR should be silent on 43666');
     const note43759 = api.noteR(F43759, 'C');
     assert.ok(note43759.includes('(with [DR1] DECLARED CHAIN also accepted for [DR4] when declared)'), nm + ' noteR missing updated text: ' + note43759);
+    assert.ok(!note43759.includes('CLOSE-ROUND NUMBERING MAP'), nm + ' unexpected map on 43759');
   }
+
+  // Build Save Body exact L255-256 audit execution in VM
+  const bsbCode = candWf.nodes.find(n => n.name === 'Build Save Body').parameters.jsCode;
+  const bsbLines = bsbCode.split('\n');
+  const start = bsbLines.findIndex(l => l.startsWith('const C4P='));
+  const end = bsbLines.findIndex((l, i) => i > start && /^\s*return \{refs,/.test(l));
+  const auditLine = bsbLines.find(l => l.includes('CLOSE-ROUND NUMBERING CHECK'));
+  assert.ok(auditLine && auditLine.includes('CLOSE-ROUND NUMBERING MAP'), 'Build Save Body missing CLOSE-ROUND NUMBERING MAP branch');
+  const REFP = loadREFP(candWf);
+  const runBsbAudit = (d) => new Function('REFP', 'd', bsbLines.slice(start, end + 1).join('\n') + '\nconst FF=[];\n' + auditLine + '\nreturn FF;')(REFP, d);
+
+  const ff44610 = runBsbAudit(F44610);
+  assert.strictEqual(ff44610.length, 1, 'Expected 1 informational FF line on 44610, got ' + JSON.stringify(ff44610));
+  assert.ok(ff44610[0].includes('CLOSE-ROUND NUMBERING MAP (C4) -- informational:') && ff44610[0].includes('C4 = DR1 C4 = DR3 LINK 3') && !ff44610[0].includes('REVIEW THIS ROW.'), 'Unexpected 44610 FF line: ' + ff44610[0]);
+  assert.deepStrictEqual(runBsbAudit(F43666), [], 'Expected 0 FF numbering lines on 43666');
+  const ff43759 = runBsbAudit(F43759);
+  assert.strictEqual(ff43759.length, 1);
+  assert.ok(ff43759[0].includes('CLOSE-ROUND NUMBERING CHECK (C4)') && ff43759[0].includes('REVIEW THIS ROW.'), 'Expected violation FF line on 43759');
 });
 
 // =========================================================================

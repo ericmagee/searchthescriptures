@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Deterministic offline builder for Revision 33 (REV33-CLOSE-ROUND-NUMBERING-AND-D4N3).
+ * Deterministic offline builder for Revision 33 v2 (REV33-CLOSE-ROUND-NUMBERING-AND-D4N3).
  *
  * Fixes:
  *   1. AAR Item 3 (Close-round numbering check, TRIAL) across ALL 10 C4P sites in Main 00895e8e:
@@ -10,27 +10,24 @@
  *      - 7 full inline nodes: `Build Synthesis`, `Build Independent Verdict`, `Panel Build`,
  *        `Build Save Body`, `Format Markdown`, `D4 Extract`, `C4 Extract`.
  *      - 2 prompt/subset nodes: `D4 Build`, `C4 Build`.
- *      Changes:
- *        - Normalize CRLF (`\r\n?` -> `\n`), match `[CD]?([0-9]+)`, and continue across `[L1]`..`[L4]` lines
- *          in `declared(F, fld='cr1')` and `dlinks(F, fld='cr1')`; expose `clinks(F) = dlinks(F, 'gr1')`.
- *        - Dual-scheme validation in `renum(F, 'C')`: accept `[DR4]` cleanly if its `C` blocks consistently
- *          match `[DR3]` `LINK` blocks (`mCB.length === 0`) OR consistently match `[DR1]` `DECLARED CHAIN`
- *          (+ any `[DR3]` `LINK` blocks numbered `> max(CL)`, e.g. `C6` in Run `44610`) (`mCL.length === 0`);
- *          only flag mismatch when NEITHER scheme holds (`mCB.length && mCL.length`), preserving Run `43759`
- *          and synthetic swaps while clearing Run `44610` (`1 -> 0`) and keeping Run `43666` (`0 -> 0`).
- *        - Upper bound `nc = Math.max(nLink(F), clMax)` so `[DR1]`-only or `[DR3]`-added numbers up to
- *          max declared/link count do not false-trigger `above`.
- *        - Pass `gr1` (`C1B Extract` / `r.engine_r1`) at all call sites (`Build Synthesis`, `Format Markdown`,
- *          `C4 Extract`, `Shared Library` `LIB[3820]`, `D4 Build`, `C4 Build`) and align `noteR` + close
- *          prompts (`D4 Build`, `C4 Build`) with dual-scheme acceptance while keeping judge grading on `[DR3]`.
- *   2. WALL-13891 / WALL-13904 `N3` minor wording clarity in `D4 Build` (Oracle-only `NO NEW VERSES IN CLOSE.`
- *      block, Rulings 382/383 compliant): clarify `(from rounds 1 to 3)` on both `[L1] another verse of its
- *      chapter` and `[L3] a verse of another passage`.
+ *      Changes (including WALL-13919/13920/13921 Rev 33 v2 findings F1 + W4):
+ *        - Side-specific `linkRe(fld, tail)` (`fld === 'gr1' ? 'C' : 'D'`), CRLF normalization
+ *          (`\r\n?` -> `\n`), and `[L1]`..`[L4]` continuation in `declared` and `dlinks` (`clinks(F) = dlinks(F, 'gr1')`).
+ *        - Dual-scheme validation + `dr1Map` in `renum(F, 'C')`:
+ *          - When `[DR4]` differs from `[DR3]` (`mCB.length > 0`) AND matches `[DR1] DECLARED CHAIN`
+ *            (`mCL.length === 0`, e.g. Run `44610`), `renum(F, 'C')` adds zero violation items (`renumbered = []`,
+ *            `0` re-call flags) and attaches non-enumerable `out.dr1Map` (`['C4 = [DR1] C4 = [DR3] LINK 3']`),
+ *            also exposed via `C4P.dr1Map(F)`.
+ *          - `noteR(F, 'C')` emits `[CLOSE-ROUND NUMBERING MAP ...]` to judges/synthesis/markdown
+ *            without marking a numbering violation; `Build Save Body` emits informational
+ *            `[AUDIT v25: CLOSE-ROUND NUMBERING MAP (C4) -- informational: ...]` with zero `REVIEW THIS ROW.`.
+ *          - Run `43666` (`mCB=0, mCL=5`) stays completely silent (`0`); Run `43759` keeps genuine catch (`2`).
+ *        - Upper bound `nc = Math.max(nLink(F), clMax)` and `gr1` passed at all call sites.
+ *   2. WALL-13891 / WALL-13904 `N3` wording clarity in `D4 Build` (Oracle-only `NO NEW VERSES IN CLOSE.` block,
+ *      Rulings 382/383 compliant): clarify `(from rounds 1 to 3)` on `[L1]` and `[L3]`.
  *
- * Disjointness (`ASK 445`):
- *   - `Panel Build`: edits ONLY `C4P` (`L150..L235`), leaving Ruling 372/411 prose (`L428+`) untouched for Rev 34.
- *   - `Build Independent Verdict`: edits ONLY `C4P` (`L151..L236`), leaving Ruling 372/411 prose (`L389+`) untouched for Rev 34.
- *   - `Shared Library`: edits ONLY `LIB[3763..3842]` (`C4P` / `X2*`), disjoint from Rev 34 (`LIB[452]`/`LIB[3460]` & `N4`).
+ * Disjointness (`ASK 445` vs `REV34-V2-N4-ONLY`):
+ *   - `Shared Library`: edits `LIB[3763..3842]`, rebuilding ONLY `X2 C4G/D4B/C4B Extract` (`0` overlap with N4 `Send Back Record` MAPs).
  *
  * Strictly offline: ZERO live n8n or Supabase writes.
  */
@@ -111,23 +108,29 @@ function checkAddedGuardrails(before, after, label) {
 // Exact verbatim C4P targets & replacements (matching 00895e8e byte-for-byte)
 // =========================================================================
 
-// Group A: declared + dlinks + nDecl (used in all 7 full nodes AND LIB[3763..3770])
+// Group A: linkRe + declared + dlinks + nDecl (used in all 7 full nodes, D4/C4 Build, AND LIB[3763..3770])
 const DECL_L0_OLD = " const declared=F=>{const t=String(F&&F.cr1||'');const i=t.search(/DECLARED CHAIN\\b/);if(i<0)return null;const a=t.lastIndexOf('\\n',i)+1;const L=t.slice(a).split('\\n');const out=[L[0]];let on=false,pre=0;";
-const DECL_L0_NEW = " const declared=(F,fld='cr1')=>{const t=String(F&&F[fld]||'').replace(/\\r\\n?/g,'\\n');const i=t.search(/DECLARED CHAIN\\b/);if(i<0)return null;const a=t.lastIndexOf('\\n',i)+1;const L=t.slice(a).split('\\n');const out=[L[0]];let on=false,pre=0;";
+const DECL_L0_NEW = " const linkRe=(fld,tail)=>new RegExp('^\\\\s*(?:#+\\\\s*)?[*_]*\\\\s*'+(fld==='gr1'?'C':'D')+'?([0-9]+)[*_]*(?:[.:)](?![0-9])|\\\\s+[-‐-―−]{1,3}(?:\\\\s|$))[*_]*\\\\s*'+tail,'i'); const declared=(F,fld='cr1')=>{const t=String(F&&F[fld]||'').replace(/\\r\\n?/g,'\\n');const i=t.search(/DECLARED CHAIN\\b/);if(i<0)return null;const a=t.lastIndexOf('\\n',i)+1;const L=t.slice(a).split('\\n');const out=[L[0]],re=linkRe(fld,'\\\\S');let on=false,pre=0;";
 
 const DECL_L1_OLD = "  for(const l of L.slice(1)){const num=/^\\s*(?:#+\\s*)?[*_]*\\s*D?([0-9]+)[*_]*(?:[.:)](?![0-9])|\\s+[-‐-―−]{1,3}(?:\\s|$))[*_]*\\s*\\S/i.test(l);  if(num){on=true;out.push(l);continue;}if(!on){if(l.trim()){if(/^\\s*#/.test(l)||++pre>3)break;}out.push(l);continue;}";
-const DECL_L1_NEW = "  for(const l of L.slice(1)){const num=/^\\s*(?:#+\\s*)?[*_]*\\s*[CD]?([0-9]+)[*_]*(?:[.:)](?![0-9])|\\s+[-‐-―−]{1,3}(?:\\s|$))[*_]*\\s*\\S/i.test(l);  if(num){on=true;out.push(l);continue;}if(!on){if(l.trim()){if(/^\\s*#/.test(l)||++pre>3)break;}out.push(l);continue;}";
+const DECL_L1_NEW = "  for(const l of L.slice(1)){const num=re.test(l);  if(num){on=true;out.push(l);continue;}if(!on){if(l.trim()){if(/^\\s*#/.test(l)||++pre>3)break;}out.push(l);continue;}";
 
 const DECL_L2_OLD = "   if(!l.trim()||/^\\s+\\S/.test(l)||/^\\s*[-*•]\\s/.test(l)){out.push(l);continue;}break;}";
 const DECL_L2_NEW = "   if(!l.trim()||/^\\s+\\S/.test(l)||/^\\s*[-*•]\\s/.test(l)||/^\\s*[*_]*\\[L[1-4]\\]/i.test(l)){out.push(l);continue;}break;}";
 
 const DLINKS_OLD = " const dlinks=F=>{const t=declared(F);if(!t)return [];const L=[];let cur=null;for(const l of t.split('\\n').slice(1)){const m=l.match(/^\\s*(?:#+\\s*)?[*_]*\\s*D?([0-9]+)[*_]*(?:[.:)](?![0-9])|\\s+[-‐-―−]{1,3}(?:\\s|$))[*_]*\\s*(.*)$/i);if(m){cur={n:+m[1],text:m[2]};L.push(cur);continue;}if(cur&&l.trim())cur.text+=' '+l.trim();}return L;};";
-const DLINKS_NEW = " const dlinks=(F,fld='cr1')=>{const t=declared(F,fld);if(!t)return [];const L=[];let cur=null;for(const l of t.split('\\n').slice(1)){const m=l.match(/^\\s*(?:#+\\s*)?[*_]*\\s*[CD]?([0-9]+)[*_]*(?:[.:)](?![0-9])|\\s+[-‐-―−]{1,3}(?:\\s|$))[*_]*\\s*(.*)$/i);if(m){cur={n:+m[1],text:m[2]};L.push(cur);continue;}if(cur&&l.trim())cur.text+=' '+l.trim();}return L;}; const clinks=F=>dlinks(F,'gr1');";
+const DLINKS_NEW = " const dlinks=(F,fld='cr1')=>{const t=declared(F,fld);if(!t)return [];const L=[],re=linkRe(fld,'(.*)$');let cur=null;for(const l of t.split('\\n').slice(1)){const m=l.match(re);if(m){cur={n:+m[1],text:m[2]};L.push(cur);continue;}if(cur&&l.trim())cur.text+=' '+l.trim();}return L;}; const clinks=F=>dlinks(F,'gr1');";
 
 const NDECL_OLD = " const nDecl=F=>{const L=dlinks(F);return L.length?Math.max(...L.map(x=>x.n)):0;};";
 const NDECL_NEW = " const nDecl=(F,fld='cr1')=>{const L=dlinks(F,fld);return L.length?Math.max(...L.map(x=>x.n)):0;};";
 
-// Group B: renum body lines (LIB[3791..3794] and 7 full inline nodes)
+// Group B: mismatch pairs + renum dual-scheme + dr1Map (LIB[3783,3788,3791..3794] and 7 full inline nodes)
+const MM_0_OLD = " const mismatch=(labels,targets,lab,tlab)=>{const out=[];const TG=targets.map(x=>({k:x.k,w:stems(x.text),v:vkeys(x.text)}));const df={};TG.forEach(x=>x.w.forEach(w=>{df[w]=(df[w]||0)+1;}));";
+const MM_0_NEW = " const mismatch=(labels,targets,lab,tlab)=>{const out=[],pairs=[];const TG=targets.map(x=>({k:x.k,w:stems(x.text),v:vkeys(x.text)}));const df={};TG.forEach(x=>x.w.forEach(w=>{df[w]=(df[w]||0)+1;}));";
+
+const MM_5_OLD = "   if(best&&best.s>=3)out.push(lab+c.n+' (\"'+String(c.text).replace(/\\s+/g,' ').replace(/[\\[\\]\"*_#]/g,'').trim().slice(0,70)+'\") shares no verse and no distinctive word with '+tlab+c.n+' and matches '+tlab+best.k+' (score '+best.s+')');}";
+const MM_5_NEW = "   if(best&&best.s>=3){pairs.push({from:c.n,to:best.k,score:best.s});out.push(lab+c.n+' (\"'+String(c.text).replace(/\\s+/g,' ').replace(/[\\[\\]\"*_#]/g,'').trim().slice(0,70)+'\") shares no verse and no distinctive word with '+tlab+c.n+' and matches '+tlab+best.k+' (score '+best.s+')');}}Object.defineProperty(out,'pairs',{value:pairs});";
+
 const RENUM_91_OLD = "  const nd=nDecl(F),nc=nLink(F);const hd=[...new Set([...t.matchAll(/\\bD(\\d+)\\b/g)].map(m=>+m[1]))].filter(x=>nd&&x>nd);const hc=[...new Set([...t.matchAll(/\\bC(\\d+)\\b/g)].map(m=>+m[1]))].filter(x=>nc&&x>nc);";
 const RENUM_91_NEW = "  const CL=clinks(F).map(x=>({k:x.n,text:x.text})),CB0=cblocks(F),CB=CB0.map(x=>({k:x.j,text:x.text}));const clMax=CL.length?Math.max(...CL.map(x=>x.k)):0;const Cref=CL.length?CL.concat(CB0.filter(x=>x.j>clMax).map(x=>({k:x.j,text:x.text}))):[];const nd=nDecl(F),nc=Math.max(nLink(F),clMax);const hd=[...new Set([...t.matchAll(/\\bD(\\d+)\\b/g)].map(m=>+m[1]))].filter(x=>nd&&x>nd);const hc=[...new Set([...t.matchAll(/\\bC(\\d+)\\b/g)].map(m=>+m[1]))].filter(x=>nc&&x>nc);";
 
@@ -135,11 +138,14 @@ const RENUM_92_OLD = "  if(hd.length)out.push('D'+hd.join(', D')+' above the '+n
 const RENUM_92_NEW = "  if(hd.length)out.push('D'+hd.join(', D')+' above the '+nd+' declared links');if(hc.length)out.push('C'+hc.join(', C')+' above the '+nc+(CL.length&&nLink(F)<clMax?' declared [DR1] C links':' LINK blocks of [DR3]'));";
 
 const RENUM_94_OLD = "   const CB=cblocks(F).map(x=>({k:x.j,text:x.text}));if(CB.length&&sd==='C')mismatch(closeLabels(t,'C'),CB,'C','[DR3] LINK block C').forEach(x=>out.push(x));}catch(e){}";
-const RENUM_94_NEW = "   if(sd==='C'){const cL=closeLabels(t,'C');const mCB=CB.length?mismatch(cL,CB,'C','[DR3] LINK block C'):[];const mCL=Cref.length?mismatch(cL,Cref,'C','declared [DR1] C'):[];if(CB.length&&Cref.length){if(mCB.length&&mCL.length)mCB.forEach(x=>out.push(x));}else if(CB.length){mCB.forEach(x=>out.push(x));}else if(Cref.length){mCL.forEach(x=>out.push(x));}}}catch(e){}";
+const RENUM_94_NEW = "   if(sd==='C'){const cL=closeLabels(t,'C');const mCB=CB.length?mismatch(cL,CB,'C','[DR3] LINK block C'):[];const mCL=Cref.length?mismatch(cL,Cref,'C','declared [DR1] C'):[];if(CB.length&&Cref.length){if(mCB.length&&mCL.length)mCB.forEach(x=>out.push(x));else if(mCB.length&&!mCL.length)Object.defineProperty(out,'dr1Map',{value:mCB.pairs.map(p=>'C'+p.from+' = '+(CL.some(x=>x.k===p.from)?'[DR1] C'+p.from+' = ':'')+'[DR3] LINK '+p.to)});}else if(CB.length){mCB.forEach(x=>out.push(x));}else if(Cref.length){mCL.forEach(x=>out.push(x));}}}catch(e){}";
 
-// Group C: noteR (Build Synthesis, Build Independent Verdict, Panel Build, Format Markdown)
+// Group C: noteR (Build Synthesis, Build Independent Verdict, Panel Build, Format Markdown) & Build Save Body audit
 const NOTER_OLD = " const noteR=(F,sd)=>{const r=renum(F,sd);return r.length?'\\n\\n[CLOSE-ROUND NUMBERING CHECK -- computed by the system, not by a model: ['+(sd==='D'?'CR4':'DR4')+'] does not keep the declared numbering (a TRIAL check): '+r.join('; ')+'. Grade by the D numbers of the DECLARED CHAIN in [CR1] and the C numbers of the [DR3] LINK blocks; the close round\\'s numbering does not govern.]':'';};";
-const NOTER_NEW = " const noteR=(F,sd)=>{const r=renum(F,sd);return r.length?'\\n\\n[CLOSE-ROUND NUMBERING CHECK -- computed by the system, not by a model: ['+(sd==='D'?'CR4':'DR4')+'] does not keep the declared numbering (a TRIAL check): '+r.join('; ')+'. Grade by the D numbers of the DECLARED CHAIN in [CR1] and the C numbers of the [DR3] LINK blocks (with [DR1] DECLARED CHAIN also accepted for [DR4] when declared); the close round\\'s numbering does not govern.]':'';};";
+const NOTER_NEW = " const noteR=(F,sd)=>{const r=renum(F,sd);const m=sd==='C'&&r&&r.dr1Map&&r.dr1Map.length?'[CLOSE-ROUND NUMBERING MAP -- computed by the system, not by a model: [DR4] numbers its C links by [DR1] DECLARED CHAIN rather than [DR3] LINK order ('+r.dr1Map.join('; ')+'). Grade C1..Cm by the [DR3] LINK blocks using this mapping; not a numbering violation.]':'';const v=r.length?'[CLOSE-ROUND NUMBERING CHECK -- computed by the system, not by a model: ['+(sd==='D'?'CR4':'DR4')+'] does not keep the declared numbering (a TRIAL check): '+r.join('; ')+'. Grade by the D numbers of the DECLARED CHAIN in [CR1] and the C numbers of the [DR3] LINK blocks (with [DR1] DECLARED CHAIN also accepted for [DR4] when declared); the close round\\'s numbering does not govern.]':'';return (m&&v)?'\\n\\n'+m+'\\n\\n'+v:(m||v)?'\\n\\n'+(m||v):'';};";
+
+const BSB_AUDIT_OLD = "for(const sd of ['D','C']){let rn=[];try{rn=C4P.renum(d,sd);}catch(e){rn=[];}if(rn.length)FF.push('[AUDIT v25: CLOSE-ROUND NUMBERING CHECK ('+sd+'4) -- a TRIAL check: the '+(sd==='D'?'defender':'challenger')+'\\'s close round does not keep the declared numbering: '+rn.join('; ').replace(/[\\[\\]]/g,'')+'; the judges grade by the declared numbers. REVIEW THIS ROW.]');}";
+const BSB_AUDIT_NEW = "for(const sd of ['D','C']){let rn=[];try{rn=C4P.renum(d,sd);}catch(e){rn=[];}if(sd==='C'&&rn&&rn.dr1Map&&rn.dr1Map.length)FF.push('[AUDIT v25: CLOSE-ROUND NUMBERING MAP (C4) -- informational: the challenger\\'s close round keeps DR1 DECLARED CHAIN numbers rather than DR3 LINK order ('+rn.dr1Map.join('; ').replace(/[\\[\\]]/g,'')+'); the judges grade by the DR3 LINK blocks using this mapping (not a violation).]');if(rn.length)FF.push('[AUDIT v25: CLOSE-ROUND NUMBERING CHECK ('+sd+'4) -- a TRIAL check: the '+(sd==='D'?'defender':'challenger')+'\\'s close round does not keep the declared numbering: '+rn.join('; ').replace(/[\\[\\]]/g,'')+'; the judges grade by the declared numbers. REVIEW THIS ROW.]');}";
 
 function applyC4PCoreInline(code, label, opts = {}) {
   let s = code;
@@ -148,6 +154,8 @@ function applyC4PCoreInline(code, label, opts = {}) {
   s = replaceExactOnce(s, DECL_L2_OLD, DECL_L2_NEW, label + ':declared_l2');
   s = replaceExactOnce(s, DLINKS_OLD, DLINKS_NEW, label + ':dlinks');
   s = replaceExactOnce(s, NDECL_OLD, NDECL_NEW, label + ':nDecl');
+  s = replaceExactOnce(s, MM_0_OLD, MM_0_NEW, label + ':mm_0');
+  s = replaceExactOnce(s, MM_5_OLD + "\n  return out;};", MM_5_NEW + "\n  return out;};", label + ':mm_5');
   s = replaceExactOnce(s, RENUM_91_OLD, RENUM_91_NEW, label + ':renum_91');
   s = replaceExactOnce(s, RENUM_92_OLD, RENUM_92_NEW, label + ':renum_92');
   s = replaceExactOnce(s, RENUM_94_OLD, RENUM_94_NEW, label + ':renum_94');
@@ -168,6 +176,8 @@ function buildSharedLibraryPatchJson(baseWf) {
       { id: 'rev33_lib_decl2', target: 'lib', lib_index: 3765, find: DECL_L2_OLD, replace: DECL_L2_NEW },
       { id: 'rev33_lib_dlinks', target: 'lib', lib_index: 3767, find: DLINKS_OLD, replace: DLINKS_NEW },
       { id: 'rev33_lib_nDecl', target: 'lib', lib_index: 3770, find: NDECL_OLD, replace: NDECL_NEW },
+      { id: 'rev33_lib_mm0', target: 'lib', lib_index: 3783, find: MM_0_OLD, replace: MM_0_NEW },
+      { id: 'rev33_lib_mm5', target: 'lib', lib_index: 3788, find: MM_5_OLD, replace: MM_5_NEW },
       { id: 'rev33_lib_ren91', target: 'lib', lib_index: 3791, find: RENUM_91_OLD, replace: RENUM_91_NEW },
       { id: 'rev33_lib_ren92', target: 'lib', lib_index: 3792, find: RENUM_92_OLD, replace: RENUM_92_NEW },
       { id: 'rev33_lib_ren94', target: 'lib', lib_index: 3794, find: RENUM_94_OLD, replace: RENUM_94_NEW },
@@ -176,7 +186,7 @@ function buildSharedLibraryPatchJson(baseWf) {
         target: 'lib',
         lib_index: 3809,
         find: ' return {refs,fresh,renum,declared,dlinks,cblocks,};})();',
-        replace: ' return {refs,fresh,renum,declared,dlinks,clinks,cblocks,};})();',
+        replace: ' return {refs,fresh,renum,dr1Map:F=>renum(F,\'C\').dr1Map||[],declared,dlinks,clinks,cblocks,};})();',
       },
       {
         id: 'rev33_lib_call_c4',
@@ -190,7 +200,7 @@ function buildSharedLibraryPatchJson(baseWf) {
         target: 'lib',
         lib_index: 3842,
         find: ' return {refs,fresh,ofD,renum,declared,dlinks,cblocks,};})();',
-        replace: ' return {refs,fresh,ofD,renum,declared,dlinks,clinks,cblocks,};})();',
+        replace: ' return {refs,fresh,ofD,renum,dr1Map:F=>renum(F,\'C\').dr1Map||[],declared,dlinks,clinks,cblocks,};})();',
       },
     ],
   };
@@ -200,7 +210,7 @@ function patchBuildSynthesis(code) {
   let s = applyC4PCoreInline(code, 'Build Synthesis', {
     hasNoteR: true,
     retOld: ' return {refs,fresh,of,note,ofD,noteD,renum,noteR,declared,dlinks,cblocks,press,noteL,all,};})();',
-    retNew: ' return {refs,fresh,of,note,ofD,noteD,renum,noteR,declared,dlinks,clinks,cblocks,press,noteL,all,};})();',
+    retNew: ' return {refs,fresh,of,note,ofD,noteD,renum,dr1Map:F=>renum(F,\'C\').dr1Map||[],noteR,declared,dlinks,clinks,cblocks,press,noteL,all,};})();',
   });
   s = replaceExactOnce(
     s,
@@ -221,7 +231,7 @@ function patchBuildIndependentVerdict(code) {
   return applyC4PCoreInline(code, 'Build Independent Verdict', {
     hasNoteR: true,
     retOld: ' return {refs,fresh,of,note,ofD,noteD,renum,noteR,declared,dlinks,cblocks,press,noteP,noteL,stored};})();',
-    retNew: ' return {refs,fresh,of,note,ofD,noteD,renum,noteR,declared,dlinks,clinks,cblocks,press,noteP,noteL,stored};})();',
+    retNew: ' return {refs,fresh,of,note,ofD,noteD,renum,dr1Map:F=>renum(F,\'C\').dr1Map||[],noteR,declared,dlinks,clinks,cblocks,press,noteP,noteL,stored};})();',
   });
 }
 
@@ -229,23 +239,25 @@ function patchPanelBuild(code) {
   return applyC4PCoreInline(code, 'Panel Build', {
     hasNoteR: true,
     retOld: ' return {refs,fresh,of,note,ofD,noteD,renum,noteR,declared,dlinks,cblocks,press,noteP,noteL,stored};})();',
-    retNew: ' return {refs,fresh,of,note,ofD,noteD,renum,noteR,declared,dlinks,clinks,cblocks,press,noteP,noteL,stored};})();',
+    retNew: ' return {refs,fresh,of,note,ofD,noteD,renum,dr1Map:F=>renum(F,\'C\').dr1Map||[],noteR,declared,dlinks,clinks,cblocks,press,noteP,noteL,stored};})();',
   });
 }
 
 function patchBuildSaveBody(code) {
-  return applyC4PCoreInline(code, 'Build Save Body', {
+  let s = applyC4PCoreInline(code, 'Build Save Body', {
     hasNoteR: false,
     retOld: ' return {refs,fresh,of,ofD,renum,declared,dlinks,cblocks,press,all,storeLine,stored};})();',
-    retNew: ' return {refs,fresh,of,ofD,renum,declared,dlinks,clinks,cblocks,press,all,storeLine,stored};})();',
+    retNew: ' return {refs,fresh,of,ofD,renum,dr1Map:F=>renum(F,\'C\').dr1Map||[],declared,dlinks,clinks,cblocks,press,all,storeLine,stored};})();',
   });
+  s = replaceExactOnce(s, BSB_AUDIT_OLD, BSB_AUDIT_NEW, 'Build Save Body:audit_map');
+  return s;
 }
 
 function patchFormatMarkdown(code) {
   let s = applyC4PCoreInline(code, 'Format Markdown', {
     hasNoteR: true,
     retOld: ' return {refs,fresh,of,note,ofD,noteD,renum,noteR,declared,dlinks,cblocks,press,noteP,noteL,stored};})();',
-    retNew: ' return {refs,fresh,of,note,ofD,noteD,renum,noteR,declared,dlinks,clinks,cblocks,press,noteP,noteL,stored};})();',
+    retNew: ' return {refs,fresh,of,note,ofD,noteD,renum,dr1Map:F=>renum(F,\'C\').dr1Map||[],noteR,declared,dlinks,clinks,cblocks,press,noteP,noteL,stored};})();',
   });
   s = replaceExactOnce(
     s,
@@ -266,7 +278,7 @@ function patchD4Extract(code) {
   return applyC4PCoreInline(code, 'D4 Extract', {
     hasNoteR: false,
     retOld: ' return {refs,fresh,ofD,renum,declared,dlinks,cblocks,};})();',
-    retNew: ' return {refs,fresh,ofD,renum,declared,dlinks,clinks,cblocks,};})();',
+    retNew: ' return {refs,fresh,ofD,renum,dr1Map:F=>renum(F,\'C\').dr1Map||[],declared,dlinks,clinks,cblocks,};})();',
   });
 }
 
@@ -274,7 +286,7 @@ function patchC4Extract(code) {
   let s = applyC4PCoreInline(code, 'C4 Extract', {
     hasNoteR: false,
     retOld: ' return {refs,fresh,renum,declared,dlinks,cblocks,};})();',
-    retNew: ' return {refs,fresh,renum,declared,dlinks,clinks,cblocks,};})();',
+    retNew: ' return {refs,fresh,renum,dr1Map:F=>renum(F,\'C\').dr1Map||[],declared,dlinks,clinks,cblocks,};})();',
   });
   s = replaceExactOnce(
     s,
@@ -589,8 +601,8 @@ function runFullAstScopeAudit(mainWf, childWf) {
       for (let idx = 0; idx < Math.max(bl.length, cl.length); idx++) {
         if (bl[idx] !== cl[idx]) {
           diffLines.push('- **L' + (idx + 1) + '**:');
-          diffLines.push('  - BEFORE: `' + String(bl[idx] || '').slice(0, 260) + (String(bl[idx] || '').length > 260 ? ' ...' : '') + '`');
-          diffLines.push('  - AFTER:  `' + String(cl[idx] || '').slice(0, 260) + (String(cl[idx] || '').length > 260 ? ' ...' : '') + '`');
+          diffLines.push('  - BEFORE: `' + String(bl[idx] || '') + '`');
+          diffLines.push('  - AFTER:  `' + String(cl[idx] || '') + '`');
         }
       }
       diffLines.push('');

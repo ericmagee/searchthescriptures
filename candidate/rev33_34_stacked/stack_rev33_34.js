@@ -1,6 +1,9 @@
 'use strict';
 /**
- * ASK 445 clean 2-package stack: Revision 33 + Revision 34 on base live 00895e8e.
+ * ASK 445 clean 2-package stack (v2):
+ *   Revision 33 v2 (REV33-CLOSE-ROUND-NUMBERING-AND-D4N3, F1 + W4 + N3)
+ *   + Revision 34 v2 (REV34-V2-N4-ONLY, N4 lbFoot constants only; Item 2 dropped per WALL-13921)
+ * on base live 00895e8e.
  * Strictly OFFLINE. Zero live n8n, Supabase, or git writes.
  */
 const fs = require('fs');
@@ -13,7 +16,7 @@ const C = require('../../tools/libcore.js');
 const ROOT = path.resolve(__dirname, '..', '..');
 const LIVE_BASE = path.join(ROOT, 'live_snapshots', 'wf_main_rev31_readback.json');
 const REV33_CAND = path.join(ROOT, 'candidate', 'rev33_close_numbering', 'wf_main_rev33_candidate.json');
-const BUILD_REV34 = path.join(ROOT, 'candidate', 'rev34_ruling411_and_n4', 'build_rev34.js');
+const BUILD_REV34_N4 = path.join(ROOT, 'candidate', 'rev34_n4_only', 'build_rev34_n4.js');
 const OUT_DIR = __dirname;
 
 const sha256 = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
@@ -21,28 +24,31 @@ const sha256 = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex'
 function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  // 1. Apply Rev 34 cleanly on top of Rev 33 via build_rev34.js
-  console.log('[stack] Applying Rev 34 onto Rev 33...');
+  // Clean any prior stacked artifacts in OUT_DIR (keep scripts)
+  for (const f of fs.readdirSync(OUT_DIR)) {
+    if (f.endsWith('.json')) fs.unlinkSync(path.join(OUT_DIR, f));
+  }
+
+  // 1. Apply Rev 34 v2 (N4 only) cleanly onto Rev 33 v2
+  console.log('[stack-v2] Applying Rev 34 v2 (N4 only) onto Rev 33 v2...');
   const out = execFileSync(process.execPath, [
-    BUILD_REV34,
+    BUILD_REV34_N4,
     '--base', REV33_CAND,
     '--out-dir', OUT_DIR,
   ], { cwd: ROOT, encoding: 'utf8' });
   process.stdout.write(out);
 
-  const tmpCand = path.join(OUT_DIR, 'wf_main_rev34_candidate.json');
+  const tmpCand = path.join(OUT_DIR, 'wf_main_rev34_n4_candidate.json');
   const stackedPath = path.join(OUT_DIR, 'wf_main_rev33_34_stacked.json');
   fs.renameSync(tmpCand, stackedPath);
   if (fs.existsSync(tmpCand + '.report.json')) {
     fs.renameSync(tmpCand + '.report.json', stackedPath + '.report.json');
   }
-  // Rename Rev34-on-Rev33 revert file so per-package revert stays explicit
   const rev34FromStackedPath = path.join(OUT_DIR, 'revert_rev34_from_stacked.json');
-  if (fs.existsSync(path.join(OUT_DIR, 'revert_rev34.json'))) {
-    fs.renameSync(path.join(OUT_DIR, 'revert_rev34.json'), rev34FromStackedPath);
+  if (fs.existsSync(path.join(OUT_DIR, 'revert_rev34_n4.json'))) {
+    fs.renameSync(path.join(OUT_DIR, 'revert_rev34_n4.json'), rev34FromStackedPath);
   }
-  // Remove intermediate single-step ops/manifest files to avoid confusion with stacked union files
-  for (const f of ['update_workflow_ops_rev34.json', 'manifest.json']) {
+  for (const f of ['update_workflow_ops_rev34_n4.json', 'manifest.json']) {
     const p = path.join(OUT_DIR, f);
     if (fs.existsSync(p)) fs.unlinkSync(p);
   }
@@ -91,7 +97,7 @@ function main() {
   assert.strictEqual(changedNames.length, 10, 'Expected exact 10-node union, got ' + changedNames.length);
   assert.strictEqual(JSON.stringify(liveWf.connections), JSON.stringify(stackedWf.connections), 'Connections changed');
 
-  // Compute all rebuilt MAP entries changed vs live 00895e8e
+  // Compute all rebuilt MAP entries changed vs live 00895e8e (3 Rev 33 v2 + 3 Rev 34 v2 N4 = 6)
   const liveLib = C.splitLib(liveWf.nodes.find(n => n.name === 'Shared Library').parameters.jsCode);
   const stackedLib = C.splitLib(stackedWf.nodes.find(n => n.name === 'Shared Library').parameters.jsCode);
   const mapChanged = [];
@@ -107,7 +113,7 @@ function main() {
       });
     }
   }
-  assert.strictEqual(mapChanged.length, 21, 'Expected 21 rebuilt MAP entries (3 Rev33 + 18 Rev34), got ' + mapChanged.length);
+  assert.strictEqual(mapChanged.length, 6, 'Expected 6 rebuilt MAP entries (3 Rev33 v2 + 3 Rev34 v2 N4), got ' + mapChanged.length);
 
   // Compute canon_md5 via verify_canon_md5.py
   const md5Out = execFileSync('python', [path.join(ROOT, 'tools', 'verify_canon_md5.py'), stackedPath], { cwd: ROOT, encoding: 'utf8' }).trim();
@@ -120,22 +126,22 @@ function main() {
 
   fs.writeFileSync(opsPath, JSON.stringify({
     workflowId: stackedWf.id,
-    package: 'REV33-34-STACKED',
-    packages_included: ['REV33-CLOSE-ROUND-NUMBERING-AND-D4N3', 'REV34-RULING411-AND-N4'],
+    package: 'REV33-V2-PLUS-REV34-V2-N4-STACKED',
+    packages_included: ['REV33-CLOSE-ROUND-NUMBERING-AND-D4N3 (v2)', 'REV34-V2-N4-ONLY'],
     base_version_id: liveWf.versionId || null,
     operations: updateOps,
   }, null, 2) + '\n', 'utf8');
 
   fs.writeFileSync(revertPath, JSON.stringify({
     workflowId: liveWf.id,
-    package: 'REV33-34-STACKED_REVERT',
+    package: 'REV33-V2-PLUS-REV34-V2-N4-STACKED_REVERT',
     target_version_id: liveWf.versionId || null,
     operations: revertOps,
   }, null, 2) + '\n', 'utf8');
 
   const manifest = {
-    package: 'REV33-34-STACKED',
-    packages_included: ['REV33-CLOSE-ROUND-NUMBERING-AND-D4N3', 'REV34-RULING411-AND-N4'],
+    package: 'REV33-V2-PLUS-REV34-V2-N4-STACKED',
+    packages_included: ['REV33-CLOSE-ROUND-NUMBERING-AND-D4N3 (v2)', 'REV34-V2-N4-ONLY'],
     workflow_id: stackedWf.id,
     base_file: 'live_snapshots/wf_main_rev31_readback.json',
     base_version_id: liveWf.versionId || null,
@@ -155,16 +161,16 @@ function main() {
     ops_file: 'candidate/rev33_34_stacked/update_workflow_ops_rev33_34.json',
     revert_file_full: 'candidate/rev33_34_stacked/revert_rev33_34.json',
     per_package_reverts_ask445: {
-      rev34_from_stacked_to_rev33: 'candidate/rev33_34_stacked/revert_rev34_from_stacked.json',
-      rev33_standalone: 'candidate/rev33_close_numbering/revert_rev33.json',
-      rev34_standalone: 'candidate/rev34_ruling411_and_n4/revert_rev34.json',
+      rev34_v2_from_stacked_to_rev33_v2: 'candidate/rev33_34_stacked/revert_rev34_from_stacked.json',
+      rev33_v2_standalone: 'candidate/rev33_close_numbering/revert_rev33.json',
+      rev34_v2_standalone: 'candidate/rev34_n4_only/revert_rev34_n4.json',
     },
   };
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
 
-  console.log('\n[stack] Stacked package built successfully:');
+  console.log('\n[stack-v2] Stacked package built successfully:');
   console.log('  nodes_changed (10):', changedNames.join(', '));
-  console.log('  map_sources_changed (21):', mapChanged.map(x => x.entry).join(', '));
+  console.log('  map_sources_changed (6):', mapChanged.map(x => x.entry).join(', '));
   console.log('  lib_sha16:', manifest.base_lib_sha16, '->', manifest.stacked_lib_sha16);
   console.log('  map_sha16_engine:', manifest.base_map_sha16_engine, '->', manifest.stacked_map_sha16_engine);
   console.log('  canon_md5:', manifest.canon_md5, 'canon_bytes:', manifest.canon_bytes);

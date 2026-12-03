@@ -1,0 +1,49 @@
+{
+  "package": "REV34-V2-N4-ONLY",
+  "workflow_id": "moMxiV4Irg1uRBZN",
+  "base_file": "live_snapshots/wf_main_rev31_readback.json",
+  "base_version_id": "00895e8e-1098-4fbd-b83b-2dc9509fc0ea",
+  "base_lib_sha16": "80fd95616e55b350",
+  "new_lib_sha16": "80fd95616e55b350",
+  "base_map_sha16_engine": "a2db1498459e485e",
+  "new_map_sha16_engine": "fbb2acd01229f0ff",
+  "candidate_file": "candidate/rev34_n4_only/wf_main_rev34_n4_candidate.json",
+  "candidate_sha256": "230e4b2d26a157aecf8250e619578acbf16659a8e032f4b456725499291d5605",
+  "nodes_changed_count": 1,
+  "nodes_changed": [
+    "Shared Library"
+  ],
+  "node_hashes": {
+    "Shared Library": {
+      "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+      "base_sha256": "3596f866c6ef6f3bf386f94059f9a3b13419d9b813ed894983fb0e5d61507a9b",
+      "cand_sha256": "ebc2a846087dab3235a2a17dcdf34d12e0229098814bf17febcd1cb04aa7c7d5",
+      "base_len": 1496575,
+      "cand_len": 1496623,
+      "delta_chars": 48
+    }
+  },
+  "map_sources_changed_count": 3,
+  "map_sources_changed": [
+    {
+      "entry": "Alt Send Back Record",
+      "old_n": 234474,
+      "new_n": 235291,
+      "sha256": "6a3f66b817cc728f51b651809c1b6022388784a14d0509c8b2ccae8334750aa7"
+    },
+    {
+      "entry": "R2 Alt Send Back Record",
+      "old_n": 234528,
+      "new_n": 235345,
+      "sha256": "f96d6a0c908ed9b4c863febf923f751a2b4ef2540f81636b1c45747160c3d183"
+    },
+    {
+      "entry": "Send Back Record",
+      "old_n": 234514,
+      "new_n": 235331,
+      "sha256": "fdcff8d7479d9b89157266e684cfe232c1ff1c382be4fa1affb3791178186616"
+    }
+  ],
+  "ops_file": "candidate/rev34_n4_only/update_workflow_ops_rev34_n4.json",
+  "revert_file": "candidate/rev34_n4_only/revert_rev34_n4.json"
+}
