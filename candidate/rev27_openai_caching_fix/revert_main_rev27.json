@@ -41,15 +41,22 @@
       "name": "Close Batch Split",
       "id": "9dc83618-0f4d-46dc-b9a2-b714a963d821",
       "before_sha256": "190c1c9c6ef484758149aa9194f9230e40b71ad6ed26c9185494f77cc460b7b8",
-      "after_sha256": "8fa5600c7f72764afa2922d22eaa7767ffbaff865fc9d4a1960534341ec3586d",
+      "after_sha256": "4f0a985036f2eb0b7d510c2dca2291e3a3fde6aaa960718df4942bfd6ab6124b",
       "jsCode": "function resolveBody(it){const n=it.bt==='C'?'Close Enforcer Build':'Assume Check Build';const s=it.bt==='C'?'cec_skip':'acx_skip';const a=$(n).all().map(x=>x.json).filter(j=>j&&j[s]!==true);const j=a[it.k];if(!j)return undefined;if(j.body)return j.body;if(j.copy===2&&a[it.k-1]&&a[it.k-1].side===j.side&&a[it.k-1].body)return Object.assign({},a[it.k-1].body);return undefined;}\nconst items=$input.all().map(x=>x.json);\nif(!items.length)return [];\nconst it0=items[0];const body0=resolveBody(it0);\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(body0&&body0.model||''))?'openrouter':'openai');\nreturn [{json:{idx:0,total:items.length,bt:it0.bt,k:it0.k,fam,model:(body0&&body0.model)||'',cache_key:RT+':enforcer',body:body0}}];"
     },
     {
       "name": "Close Batch Rest Prep",
       "id": "2af059b5-f98d-4ef0-b517-cd5bea83e37b",
       "before_sha256": "9f1b12b49b08d8cd96d0355a6fa20cac9cb1c4378dafbef2ce97d1cd679b9491",
-      "after_sha256": "39709e85eb6f9e4266ab10929c523d05ea3e65225c6455bfb5bfcc095055dc8e",
+      "after_sha256": "c7efac39cca785871c021f942ca91f256124d1cf70343f44ed56ba18753a08bc",
       "jsCode": "function resolveBody(it){const n=it.bt==='C'?'Close Enforcer Build':'Assume Check Build';const s=it.bt==='C'?'cec_skip':'acx_skip';const a=$(n).all().map(x=>x.json).filter(j=>j&&j[s]!==true);const j=a[it.k];if(!j)return undefined;if(j.body)return j.body;if(j.copy===2&&a[it.k-1]&&a[it.k-1].side===j.side&&a[it.k-1].body)return Object.assign({},a[it.k-1].body);return undefined;}\nconst allIn=$('Close Group Batch Build').all().map(x=>x.json).filter(x=>x&&x.bt_skip!==true);\nif(allIn.length<=1)return [{json:{has_rest:false}}];\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst out=[];\nfor(let i=1;i<allIn.length;i++){const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':'openai');const md=String((b&&b.model)||'');\n let req=b;\n if(fam==='openai'){const dm=md.replace(/^openai\\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(RT+':enforcer').slice(0,64),prompt_cache_retention:'24h'};}\n out.push({json:{has_rest:true,idx:i,route_idx:fam==='openai'?0:1,fam,req_body:req}});\n}\nreturn out;"
+    },
+    {
+      "name": "Close Group Batch Call openrouter",
+      "id": "8d7c69e3-9ee6-499a-b0ce-599644de6178",
+      "before_sha256": "0f0c6edba4d1e880d389b153b99ab7b8e9924835b89e0dc1464684bef5367691",
+      "after_sha256": "b4508878dbcc69bb2d713a5a66e38f425daf3183ed22e3476c9676d42b10d793",
+      "jsCode": "const p0 = $('Close Batch Primer').all().map(x => ({ json: x.json }));\nlet rOa = [], rOr = [];\ntry { if ($('Close Batch Rest Direct openai').isExecuted) rOa = $('Close Batch Rest Direct openai').all().map(x => ({ json: x.json })); } catch (e) { rOa = []; }\ntry { if ($('Close Batch Rest Call openrouter').isExecuted) rOr = $('Close Batch Rest Call openrouter').all().map(x => ({ json: x.json })); } catch (e) { rOr = []; }\nreturn p0.concat(rOa.length ? rOa : rOr);"
     },
     {
       "name": "Close Group Retry Build",
@@ -94,40 +101,6 @@
       "path": "workflowInputs.value.cache_key",
       "before": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enforcer' }}",
       "after": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + (($json.eak || !/RULE ONE VERSE/.test(String(($json.body && $json.body.messages && $json.body.messages[0] && $json.body.messages[0].content) || ''))) ? ':alt_eak' : ':enforcer') }}"
-    },
-    {
-      "name": "Close Batch Rest Direct openai",
-      "id": "8200ee17-5f12-4e11-813e-52bef34864b3",
-      "path": "options",
-      "before": {
-        "timeout": 900000
-      },
-      "after": {
-        "batching": {
-          "batch": {
-            "batchSize": 1,
-            "batchInterval": 0
-          }
-        },
-        "timeout": 900000
-      }
-    },
-    {
-      "name": "Close Batch Rest Call openrouter",
-      "id": "8dbf9130-fce1-42b7-bb3d-18b4251cf568",
-      "path": "options",
-      "before": {
-        "timeout": 900000
-      },
-      "after": {
-        "batching": {
-          "batch": {
-            "batchSize": 1,
-            "batchInterval": 0
-          }
-        },
-        "timeout": 900000
-      }
     },
     {
       "name": "Close Group Retry Call openrouter",

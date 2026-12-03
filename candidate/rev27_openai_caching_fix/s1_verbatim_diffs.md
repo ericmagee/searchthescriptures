@@ -2,7 +2,7 @@
 
 - Main Base (`live_snapshots/wf_main_rev25_readback.json`, `versionId=3956ec63-2e19-4932-af4f-3744339d122c`, `canon_md5=3e108535dc4da6a5d494696e7e59ec28`)
 - Child Base (`live_snapshots/wf_child_rev19_readback.json`, `versionId=d070fc9a-5fa1-428f-bfe3-259c2ec5beb7`, `canon_md5=717b8670b45d14556dbb024ede83a48f`)
-- Cure Base (`candidate/rev26_anthropic_cache_followups/wf_cure_rev26_candidate.json`, `versionId=8bcdc32b-553d-493f-b3b2-095ec7d77ecc`, `canon_md5=fab881e11848cc90fe6af2b5e9af1cfd`)
+- Cure Base (`live_snapshots/wf_cure_rev26_readback.json`, `versionId=ed7d151c-de96-433f-8a57-9305a6592eae`, `canon_md5=fab881e11848cc90fe6af2b5e9af1cfd`)
 - Sibling `ppj`, `direct`, `early_alt`: UNCHANGED (`ppj_changed=false`, `direct_changed=false`, `early_alt_changed=false`).
 
 ### `main` `Shared Library` (`LIB[3344]`: `Alternate Cure Build` & Child `R2 Alternate Cure Build`) -- `R27-SL-3344`
@@ -184,6 +184,7 @@ After:
 ### `main` `Close Batch Split` -- `R27-CLOSE-SPLIT`
 Before:
 ```js
+const it0=items[0];const body0=resolveBody(it0);
 const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';
 const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(body0&&body0.model||''))?'openrouter':'openai');
 return [{json:{idx:0,total:items.length,bt:it0.bt,k:it0.k,fam,model:(body0&&body0.model)||'',cache_key:RT+':enforcer',body:body0}}];
@@ -191,14 +192,15 @@ return [{json:{idx:0,total:items.length,bt:it0.bt,k:it0.k,fam,model:(body0&&body
 After:
 ```js
 function closeSuffix(it){if(!it||it.bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];return (j&&j.side==='CHALLENGER')?':close_c':':close_d';}
+function closePrimers(arr){const idxs=[];const seen=new Set();arr.forEach((it,i)=>{if(!it||it.bt!=='C')return;const s=closeSuffix(it);if(!seen.has(s)){seen.add(s);idxs.push(i);}});if(!idxs.length&&arr.length)idxs.push(0);return idxs;}
 const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';
-const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(body0&&body0.model||''))?'openrouter':'openai');
-return [{json:{idx:0,total:items.length,bt:it0.bt,k:it0.k,fam,model:(body0&&body0.model)||'',cache_key:RT+closeSuffix(it0),body:body0}}];
+return closePrimers(items).map(idx=>{const it=items[idx];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(b&&b.model||''))?'openrouter':'openai');return {json:{idx,total:items.length,bt:it.bt,k:it.k,fam,model:(b&&b.model)||'',cache_key:RT+closeSuffix(it),body:b}};});
 ```
 
 ### `main` `Close Batch Rest Prep` -- `R27-CLOSE-REST`
 Before:
 ```js
+if(allIn.length<=1)return [{json:{has_rest:false}}];
 const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';
 const out=[];
 for(let i=1;i<allIn.length;i++){const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(b&&b.model||''))?'openrouter':'openai');const md=String((b&&b.model)||'');
@@ -210,34 +212,60 @@ for(let i=1;i<allIn.length;i++){const it=allIn[i];const b=resolveBody(it);const 
 After:
 ```js
 function closeSuffix(it){if(!it||it.bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];return (j&&j.side==='CHALLENGER')?':close_c':':close_d';}
+function closePrimers(arr){const idxs=[];const seen=new Set();arr.forEach((it,i)=>{if(!it||it.bt!=='C')return;const s=closeSuffix(it);if(!seen.has(s)){seen.add(s);idxs.push(i);}});if(!idxs.length&&arr.length)idxs.push(0);return idxs;}
+const primerSet=new Set();try{if($('Close Batch Split').isExecuted){for(const x of $('Close Batch Split').all()){if(x&&x.json&&Number.isInteger(x.json.idx))primerSet.add(x.json.idx);}}}catch(e){}
+if(!primerSet.size){for(const idx of closePrimers(allIn))primerSet.add(idx);}
 const RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';
 const out=[];
-for(let i=1;i<allIn.length;i++){const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(b&&b.model||''))?'openrouter':'openai');const md=String((b&&b.model)||'');
+for(let i=0;i<allIn.length;i++){if(primerSet.has(i))continue;const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\//i.test(String(b&&b.model||''))?'openrouter':'openai');const md=String((b&&b.model)||'');
  const ck=RT+closeSuffix(it);
  let req=b;
  if(fam==='openai'){const dm=md.replace(/^openai\//i,'');req={model:dm,messages:(b.messages||[]).map(m=>({role:m.role,content:typeof m.content==='string'?m.content:String(m.content||'')})),max_completion_tokens:b.max_completion_tokens!=null?b.max_completion_tokens:(b.max_tokens||8192),prompt_cache_key:String(ck).slice(0,64),prompt_cache_retention:'24h'};}
  out.push({json:{has_rest:true,idx:i,bt:it.bt,k:it.k,route_idx:fam==='openai'?0:1,fam,cache_key:ck,req_body:req}});
 }
+if(!out.length)return [{json:{has_rest:false}}];
 ```
 
-### `main` `Close Batch Rest Direct openai` (`parameters.options`) -- `R27-CLOSE-REST-OA-OPT`
+### `main` `Close Group Batch Call openrouter` -- `R27-CLOSE-MERGE`
 Before:
-```json
-{"timeout":900000}
+```js
+const p0 = $('Close Batch Primer').all().map(x => ({ json: x.json }));
+let rOa = [], rOr = [];
+try { if ($('Close Batch Rest Direct openai').isExecuted) rOa = $('Close Batch Rest Direct openai').all().map(x => ({ json: x.json })); } catch (e) { rOa = []; }
+try { if ($('Close Batch Rest Call openrouter').isExecuted) rOr = $('Close Batch Rest Call openrouter').all().map(x => ({ json: x.json })); } catch (e) { rOr = []; }
+return p0.concat(rOa.length ? rOa : rOr);
 ```
 After:
-```json
-{"batching":{"batch":{"batchSize":1,"batchInterval":0}},"timeout":900000}
-```
-
-### `main` `Close Batch Rest Call openrouter` (`parameters.options`) -- `R27-CLOSE-REST-OR-OPT`
-Before:
-```json
-{"timeout":900000}
-```
-After:
-```json
-{"batching":{"batch":{"batchSize":1,"batchInterval":0}},"timeout":900000}
+```js
+const pList = $('Close Batch Primer').all().map(x => ({ json: x.json }));
+let rOa = [], rOr = [];
+try { if ($('Close Batch Rest Direct openai').isExecuted) rOa = $('Close Batch Rest Direct openai').all().map(x => ({ json: x.json })); } catch (e) { rOa = []; }
+try { if ($('Close Batch Rest Call openrouter').isExecuted) rOr = $('Close Batch Rest Call openrouter').all().map(x => ({ json: x.json })); } catch (e) { rOr = []; }
+const rRest = rOa.length ? rOa : rOr;
+let splitItems = [];
+try { if ($('Close Batch Split').isExecuted) splitItems = $('Close Batch Split').all().map(x => x.json); } catch (e) { splitItems = []; }
+let restPrep = [];
+try { if ($('Close Batch Rest Prep').isExecuted) restPrep = $('Close Batch Rest Prep').all().map(x => x.json).filter(x => x && x.has_rest === true); } catch (e) { restPrep = []; }
+let totalBuild = 0;
+try { if ($('Close Group Batch Build').isExecuted) totalBuild = $('Close Group Batch Build').all().map(x => x.json).filter(x => x && x.bt_skip !== true).length; } catch (e) { totalBuild = 0; }
+const maxIdx = Math.max(
+  totalBuild - 1,
+  splitItems.reduce((m, x) => Math.max(m, (x && Number.isInteger(x.idx)) ? x.idx : -1), -1),
+  restPrep.reduce((m, x) => Math.max(m, (x && Number.isInteger(x.idx)) ? x.idx : -1), -1),
+  (pList.length + rRest.length) - 1
+);
+if (maxIdx < 0) return [];
+const ordered = new Array(maxIdx + 1).fill(null);
+for (let pi = 0; pi < pList.length; pi++) {
+  const ti = (splitItems[pi] && Number.isInteger(splitItems[pi].idx)) ? splitItems[pi].idx : pi;
+  if (ti >= 0 && ti < ordered.length && ordered[ti] === null) ordered[ti] = pList[pi];
+}
+for (let ri = 0; ri < rRest.length; ri++) {
+  const ti = (restPrep[ri] && Number.isInteger(restPrep[ri].idx)) ? restPrep[ri].idx : (splitItems.length + ri);
+  if (ti >= 0 && ti < ordered.length && ordered[ti] === null) ordered[ti] = rRest[ri];
+}
+for (let i = 0; i < ordered.length; i++) { if (!ordered[i]) ordered[i] = { json: { error: 'pkgPDS: missing close batch response slot ' + i } }; }
+return ordered;
 ```
 
 ### `main` `Close Group Retry Build` -- `R27-CLOSE-RETRY-BLD`

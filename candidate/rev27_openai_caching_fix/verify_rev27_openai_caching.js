@@ -292,7 +292,7 @@ async function runTest(name, fn) {
 }
 
 (async () => {
-  await runTest('T1: Exact Canon Hashes, Scope Isolation, and Zero Collateral Edits Across Main, Child, and Cure', () => {
+  await runTest('T1: Exact Canon Hashes, Canonical Per-Node Parameter Hashes, Scope Isolation, and Zero Collateral Edits Across Main, Child, and Cure', () => {
     for (const [k, mw] of Object.entries(manifest.workflows)) {
       const bc = canonMd5(baseWfs[k]);
       const cc = canonMd5(candWfs[k]);
@@ -307,6 +307,17 @@ async function runTest(name, fn) {
         .map(n => n.name)
         .sort();
       assert.deepStrictEqual(changedNodes, mw.nodes_modified.slice().sort(), k + ' modified nodes mismatch');
+      for (const [nm, nh] of Object.entries(mw.node_hashes || {})) {
+        const bn = baseWfs[k].nodes.find(n => n.name === nm);
+        const cn = candWfs[k].nodes.find(n => n.name === nm);
+        assert(bn && cn, 'Missing node for hash verify: ' + nm);
+        assert.strictEqual(sha256hex(pyJsonDumps(bn.parameters)), nh.before_sha256, k + ':' + nm + ' before canon params sha256 mismatch');
+        assert.strictEqual(sha256hex(pyJsonDumps(cn.parameters)), nh.after_sha256, k + ':' + nm + ' after canon params sha256 mismatch');
+        if (nh.before_js_sha256) {
+          assert.strictEqual(sha256hex(bn.parameters.jsCode), nh.before_js_sha256, k + ':' + nm + ' before_js_sha256 mismatch');
+          assert.strictEqual(sha256hex(cn.parameters.jsCode), nh.after_js_sha256, k + ':' + nm + ' after_js_sha256 mismatch');
+        }
+      }
     }
     return { mainNodes: manifest.workflows.main.nodes_modified.length, childNodes: manifest.workflows.child.nodes_modified.length, cureNodes: manifest.workflows.cure.nodes_modified.length };
   });
@@ -517,46 +528,148 @@ async function runTest(name, fn) {
     const ruleLine = 'RULE ONE VERSE';
     assert(j1.includes(ruleLine) && j2.includes(ruleLine) && j3.includes(ruleLine), 'All 3 JE builders share RULE ONE VERSE');
 
-    // 5c. Close Group Batch isolation: DEFENDER (:close_d), CHALLENGER (:close_c), Assume Check (:acx) + v4.3 batching
-    const closeEnfItems = [
-      { json: { cec_skip: false, side: 'DEFENDER', copy: 1, model: 'openai/gpt-6-luna', body: { model: 'openai/gpt-6-luna', max_tokens: 16000, messages: [{ role: 'system', content: 'SYS_CLOSE' }, { role: 'user', content: 'CR1..CR4' }] } } },
-      { json: { cec_skip: false, side: 'DEFENDER', copy: 2, temperature: 0.6, body_from_copy: 1, model: 'openai/gpt-6-luna' } },
-      { json: { cec_skip: false, side: 'CHALLENGER', copy: 1, model: 'openai/gpt-6-luna', body: { model: 'openai/gpt-6-luna', max_tokens: 16000, messages: [{ role: 'system', content: 'SYS_CLOSE' }, { role: 'user', content: 'DR1..DR4' }] } } },
-      { json: { cec_skip: false, side: 'CHALLENGER', copy: 2, temperature: 0.6, body_from_copy: 1, model: 'openai/gpt-6-luna' } },
-    ];
-    const acxItems = [
-      { json: { acx_skip: false, model: 'openai/gpt-6-luna', body: { model: 'openai/gpt-6-luna', max_tokens: 8000, messages: [{ role: 'system', content: 'SYS_ACX' }, { role: 'user', content: 'ASSUMES...' }] } } },
-    ];
-    const closeBuild = runCodeNode(candWfs.main, 'Close Group Batch Build', [], {
-      'Close Enforcer Build': { isExecuted: true, all: () => closeEnfItems },
-      'Assume Check Build': { isExecuted: true, all: () => acxItems },
-    });
-    const closeDeps = {
-      'Resolve Seats': { isExecuted: true, first: () => ({ json: { run_token: RT, enforcer: { fam: 'openai' } } }) },
-      'Init Seats': { isExecuted: true, first: () => ({ json: { run_token: RT } }) },
-      'Close Enforcer Build': { isExecuted: true, all: () => closeEnfItems },
-      'Assume Check Build': { isExecuted: true, all: () => acxItems },
-      'Close Group Batch Build': { isExecuted: true, all: () => closeBuild },
-    };
-    const closeSplit = runCodeNode(candWfs.main, 'Close Batch Split', closeBuild, closeDeps);
-    assert.strictEqual(closeSplit[0].json.cache_key, RT + ':close_d', 'Close Primer (DEFENDER c1) must use :close_d');
-    const closeRest = runCodeNode(candWfs.main, 'Close Batch Rest Prep', closeSplit, closeDeps);
-    assert.deepStrictEqual(closeRest.map(x => [x.json.bt, x.json.k, x.json.req_body.prompt_cache_key]), [
-      ['C', 1, RT + ':close_d'],  // DEFENDER c2 hits Primer!
-      ['C', 2, RT + ':close_c'],  // CHALLENGER c1 warms :close_c
-      ['C', 3, RT + ':close_c'],  // CHALLENGER c2 hits c1 sequentially via batchSize=1!
-      ['S', 0, RT + ':acx'],      // Assume Check isolated on :acx!
-    ]);
-
-    // Verify Close Batch Rest HTTP nodes serialize via batchSize=1, batchInterval=0
+    // 5c. Close Batch Primer node verification (real sequential waiting executor) + ZERO dead httpRequest options.batching
+    const closePrimerNode = candWfs.main.nodes.find(n => n.name === 'Close Batch Primer');
+    assert.strictEqual(closePrimerNode.type, 'n8n-nodes-base.executeWorkflow');
+    assert.strictEqual(closePrimerNode.parameters.mode, 'each');
+    assert.strictEqual(closePrimerNode.parameters.options.waitForSubWorkflow, true);
+    assert.strictEqual(closePrimerNode.parameters.workflowInputs.value.stage, 'close_primer');
     for (const httpName of ['Close Batch Rest Direct openai', 'Close Batch Rest Call openrouter']) {
       const nd = candWfs.main.nodes.find(n => n.name === httpName);
-      assert.deepStrictEqual(nd.parameters.options.batching, { batch: { batchSize: 1, batchInterval: 0 } }, httpName + ' missing sequential batching');
+      assert.strictEqual(nd.parameters.options.batching, undefined, httpName + ' must NOT carry dead options.batching');
     }
 
-    // Verify Close Group Retry preserves :close_d / :close_c / :acx
-    const retryIn = closeBuild.map((b, i) => ({ json: i === 2 || i === 4 ? { error: { message: 'timeout' } } : { choices: [{ message: { content: 'ok' } }] } }));
-    const retryOut = runCodeNode(candWfs.main, 'Close Group Retry Build', retryIn, closeDeps);
+    // Helper to execute all Close Group Batch permutation scenarios end-to-end
+    const mkCItem = (side, copy) => (copy === 1
+      ? { json: { cec_skip: false, side, copy: 1, model: 'openai/gpt-6-luna', body: { model: 'openai/gpt-6-luna', max_tokens: 16000, messages: [{ role: 'system', content: 'SYS_CLOSE' }, { role: 'user', content: side + '_ROUNDS' }] } } }
+      : { json: { cec_skip: false, side, copy: 2, temperature: 0.6, body_from_copy: 1, model: 'openai/gpt-6-luna' } });
+    const mkSItem = () => ({ json: { acx_skip: false, model: 'openai/gpt-6-luna', body: { model: 'openai/gpt-6-luna', max_tokens: 8000, messages: [{ role: 'system', content: 'SYS_ACX' }, { role: 'user', content: 'ASSUMES...' }] } } });
+
+    const runClosePerm = (closeEnfItems, acxItems) => {
+      const cb = runCodeNode(candWfs.main, 'Close Group Batch Build', [], {
+        'Close Enforcer Build': { isExecuted: closeEnfItems.length > 0, all: () => closeEnfItems },
+        'Assume Check Build': { isExecuted: acxItems.length > 0, all: () => acxItems },
+      });
+      const deps = {
+        'Resolve Seats': { isExecuted: true, first: () => ({ json: { run_token: RT, enforcer: { fam: 'openai' } } }) },
+        'Init Seats': { isExecuted: true, first: () => ({ json: { run_token: RT } }) },
+        'Close Enforcer Build': { isExecuted: closeEnfItems.length > 0, all: () => closeEnfItems },
+        'Assume Check Build': { isExecuted: acxItems.length > 0, all: () => acxItems },
+        'Close Group Batch Build': { isExecuted: true, all: () => cb },
+      };
+      const sp = runCodeNode(candWfs.main, 'Close Batch Split', cb, deps);
+      const rp = runCodeNode(candWfs.main, 'Close Batch Rest Prep', sp, { ...deps, 'Close Batch Split': { isExecuted: true, all: () => sp, first: () => sp[0] } });
+      return { cb, deps, sp, rp };
+    };
+
+    // Perm 1: [D1, D2, C1, C2, S] -> sequential Primer [D1 (:close_d), C1 (:close_c)], Rest [D2 (:close_d), C2 (:close_c), S (:acx)]
+    const p1 = runClosePerm([mkCItem('DEFENDER', 1), mkCItem('DEFENDER', 2), mkCItem('CHALLENGER', 1), mkCItem('CHALLENGER', 2)], [mkSItem()]);
+    assert.deepStrictEqual(p1.sp.map(x => [x.json.idx, x.json.cache_key]), [[0, RT + ':close_d'], [2, RT + ':close_c']]);
+    assert.deepStrictEqual(p1.rp.map(x => [x.json.idx, x.json.bt, x.json.k, x.json.req_body.prompt_cache_key]), [
+      [1, 'C', 1, RT + ':close_d'],
+      [3, 'C', 3, RT + ':close_c'],
+      [4, 'S', 0, RT + ':acx'],
+    ]);
+    const tagResp = lbl => ({ json: { choices: [{ message: { content: lbl } }] } });
+    const p1Merge = runCodeNode(candWfs.main, 'Close Group Batch Call openrouter', [], {
+      ...p1.deps,
+      'Close Batch Split': { isExecuted: true, all: () => p1.sp },
+      'Close Batch Rest Prep': { isExecuted: true, all: () => p1.rp },
+      'Close Batch Primer': { isExecuted: true, all: () => [tagResp('D1'), tagResp('C1')] },
+      'Close Batch Rest Direct openai': { isExecuted: true, all: () => [tagResp('D2'), tagResp('C2'), tagResp('S0')] },
+    });
+    assert.deepStrictEqual(p1Merge.map(x => x.json.choices[0].message.content), ['D1', 'D2', 'C1', 'C2', 'S0']);
+    const p1CloseRecv = runCodeNode(candWfs.main, 'Close Enforcer Call openrouter', p1.deps['Close Enforcer Build'].all(), {
+      'Close Group Batch Build': { isExecuted: true, all: () => p1.cb },
+      'Close Group Batch Call openrouter': { isExecuted: true, all: () => p1Merge },
+    });
+    const p1AcxRecv = runCodeNode(candWfs.main, 'Assume Check Call openrouter', p1.deps['Assume Check Build'].all(), {
+      'Close Group Batch Build': { isExecuted: true, all: () => p1.cb },
+      'Close Group Batch Call openrouter': { isExecuted: true, all: () => p1Merge },
+    });
+    assert.deepStrictEqual(p1CloseRecv.map(x => x.json.choices[0].message.content), ['D1', 'D2', 'C1', 'C2']);
+    assert.deepStrictEqual(p1AcxRecv.map(x => x.json.choices[0].message.content), ['S0']);
+
+    // Perm 2: [D1, C1, S] -> sequential Primer [D1, C1], Rest [S]
+    const p2 = runClosePerm([mkCItem('DEFENDER', 1), mkCItem('CHALLENGER', 1)], [mkSItem()]);
+    assert.deepStrictEqual(p2.sp.map(x => [x.json.idx, x.json.cache_key]), [[0, RT + ':close_d'], [1, RT + ':close_c']]);
+    assert.deepStrictEqual(p2.rp.map(x => [x.json.idx, x.json.req_body.prompt_cache_key]), [[2, RT + ':acx']]);
+    const p2Merge = runCodeNode(candWfs.main, 'Close Group Batch Call openrouter', [], {
+      ...p2.deps,
+      'Close Batch Split': { isExecuted: true, all: () => p2.sp },
+      'Close Batch Rest Prep': { isExecuted: true, all: () => p2.rp },
+      'Close Batch Primer': { isExecuted: true, all: () => [tagResp('D1'), tagResp('C1')] },
+      'Close Batch Rest Direct openai': { isExecuted: true, all: () => [tagResp('S0')] },
+    });
+    assert.deepStrictEqual(p2Merge.map(x => x.json.choices[0].message.content), ['D1', 'C1', 'S0']);
+
+    // Perm 3: [C1, C2, S] (DEFENDER absent) -> single Primer [C1 (:close_c)], Rest [C2 (:close_c), S (:acx)]
+    const p3 = runClosePerm([mkCItem('CHALLENGER', 1), mkCItem('CHALLENGER', 2)], [mkSItem()]);
+    assert.deepStrictEqual(p3.sp.map(x => [x.json.idx, x.json.cache_key]), [[0, RT + ':close_c']]);
+    assert.deepStrictEqual(p3.rp.map(x => [x.json.idx, x.json.req_body.prompt_cache_key]), [[1, RT + ':close_c'], [2, RT + ':acx']]);
+    const p3Merge = runCodeNode(candWfs.main, 'Close Group Batch Call openrouter', [], {
+      ...p3.deps,
+      'Close Batch Split': { isExecuted: true, all: () => p3.sp },
+      'Close Batch Rest Prep': { isExecuted: true, all: () => p3.rp },
+      'Close Batch Primer': { isExecuted: true, all: () => [tagResp('C1')] },
+      'Close Batch Rest Direct openai': { isExecuted: true, all: () => [tagResp('C2'), tagResp('S0')] },
+    });
+    assert.deepStrictEqual(p3Merge.map(x => x.json.choices[0].message.content), ['C1', 'C2', 'S0']);
+
+    // Perm 4: [D1, D2] (DEFENDER-only) -> single Primer [D1 (:close_d)], Rest [D2 (:close_d)]
+    const p4 = runClosePerm([mkCItem('DEFENDER', 1), mkCItem('DEFENDER', 2)], []);
+    assert.deepStrictEqual(p4.sp.map(x => [x.json.idx, x.json.cache_key]), [[0, RT + ':close_d']]);
+    assert.deepStrictEqual(p4.rp.map(x => [x.json.idx, x.json.req_body.prompt_cache_key]), [[1, RT + ':close_d']]);
+    const p4Merge = runCodeNode(candWfs.main, 'Close Group Batch Call openrouter', [], {
+      ...p4.deps,
+      'Close Batch Split': { isExecuted: true, all: () => p4.sp },
+      'Close Batch Rest Prep': { isExecuted: true, all: () => p4.rp },
+      'Close Batch Primer': { isExecuted: true, all: () => [tagResp('D1')] },
+      'Close Batch Rest Direct openai': { isExecuted: true, all: () => [tagResp('D2')] },
+    });
+    assert.deepStrictEqual(p4Merge.map(x => x.json.choices[0].message.content), ['D1', 'D2']);
+
+    // Perm 5: [D1, C1] (0 Rest items) -> multi-Primer [D1, C1], Rest has_rest=false -> Merge [D1, C1]
+    const p5 = runClosePerm([mkCItem('DEFENDER', 1), mkCItem('CHALLENGER', 1)], []);
+    assert.deepStrictEqual(p5.sp.map(x => [x.json.idx, x.json.cache_key]), [[0, RT + ':close_d'], [1, RT + ':close_c']]);
+    assert.deepStrictEqual(p5.rp.map(x => x.json), [{ has_rest: false }]);
+    const p5Merge = runCodeNode(candWfs.main, 'Close Group Batch Call openrouter', [], {
+      ...p5.deps,
+      'Close Batch Split': { isExecuted: true, all: () => p5.sp },
+      'Close Batch Rest Prep': { isExecuted: true, all: () => p5.rp },
+      'Close Batch Primer': { isExecuted: true, all: () => [tagResp('D1'), tagResp('C1')] },
+    });
+    assert.deepStrictEqual(p5Merge.map(x => x.json.choices[0].message.content), ['D1', 'C1']);
+
+    // Perm 6: [S] (Assume Check only) -> single Primer [S (:acx)], Rest has_rest=false -> Merge [S]
+    const p6 = runClosePerm([], [mkSItem()]);
+    assert.deepStrictEqual(p6.sp.map(x => [x.json.idx, x.json.cache_key]), [[0, RT + ':acx']]);
+    assert.deepStrictEqual(p6.rp.map(x => x.json), [{ has_rest: false }]);
+    const p6Merge = runCodeNode(candWfs.main, 'Close Group Batch Call openrouter', [], {
+      ...p6.deps,
+      'Close Batch Split': { isExecuted: true, all: () => p6.sp },
+      'Close Batch Rest Prep': { isExecuted: true, all: () => p6.rp },
+      'Close Batch Primer': { isExecuted: true, all: () => [tagResp('S0')] },
+    });
+    assert.deepStrictEqual(p6Merge.map(x => x.json.choices[0].message.content), ['S0']);
+
+    // Perm 7: Missing / error slots in Primer + Rest preserve exact positions & retry suffixes
+    const errMerge = runCodeNode(candWfs.main, 'Close Group Batch Call openrouter', [], {
+      ...p1.deps,
+      'Close Batch Split': { isExecuted: true, all: () => p1.sp },
+      'Close Batch Rest Prep': { isExecuted: true, all: () => p1.rp },
+      'Close Batch Primer': { isExecuted: true, all: () => [tagResp('D1'), { json: { error: { message: 'primer c1 err' } } }] },
+      'Close Batch Rest Direct openai': { isExecuted: true, all: () => [tagResp('D2'), tagResp('C2')] }, // S0 missing/dropped
+    });
+    assert.strictEqual(errMerge.length, 5);
+    assert.strictEqual(errMerge[0].json.choices[0].message.content, 'D1');
+    assert.strictEqual(errMerge[1].json.choices[0].message.content, 'D2');
+    assert.strictEqual(errMerge[2].json.error.message, 'primer c1 err');
+    assert.strictEqual(errMerge[3].json.choices[0].message.content, 'C2');
+    assert(String(errMerge[4].json.error).includes('slot 4'));
+
+    // Verify Close Group Retry preserves :close_d / :close_c / :acx on exact failed indices (idx=2 C1 & idx=4 S0)
+    const retryOut = runCodeNode(candWfs.main, 'Close Group Retry Build', errMerge, p1.deps);
     assert.strictEqual(retryOut.length, 2);
     const ckExprRetry = candWfs.main.nodes.find(n => n.name === 'Close Group Retry Call openrouter').parameters.workflowInputs.value.cache_key;
     assert.strictEqual(evalN8nExpr(ckExprRetry, { $json: { ...retryOut[0].json, run_token: RT } }), RT + ':close_c');

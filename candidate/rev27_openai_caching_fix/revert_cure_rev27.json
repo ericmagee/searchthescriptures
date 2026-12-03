@@ -2,9 +2,9 @@
   "package": "REVISION 27 (REV27-OPENAI-CACHING-FIX)",
   "workflow": "cure",
   "reverts_to": {
-    "path": "candidate/rev26_anthropic_cache_followups/wf_cure_rev26_candidate.json",
+    "path": "live_snapshots/wf_cure_rev26_readback.json",
     "id": "c7366RPLb8vdMQg6",
-    "versionId": "8bcdc32b-553d-493f-b3b2-095ec7d77ecc",
+    "versionId": "ed7d151c-de96-433f-8a57-9305a6592eae",
     "canon_md5": "fab881e11848cc90fe6af2b5e9af1cfd",
     "canon_bytes": 41166
   },
