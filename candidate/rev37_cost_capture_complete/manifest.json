@@ -1,0 +1,141 @@
+{
+  "package": "REV37-COST-CAPTURE-COMPLETE",
+  "workflow_id": "moMxiV4Irg1uRBZN",
+  "base_file": "live_snapshots/wf_main_rev33_34_readback.json",
+  "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
+  "base_lib_sha16": "171e5ebb4ca4b86d",
+  "new_lib_sha16": "d8ac132bbde400dd",
+  "base_map_sha16_engine": "d71cdd65995d47c4",
+  "new_map_sha16_engine": "5ffa61cdb8641449",
+  "candidate_file": "candidate/rev37_cost_capture_complete/wf_main_rev37.json",
+  "candidate_sha256": "5138086001b1afd480bb2e2694e859209448b8ae51521668423aba550d81f781",
+  "base_nodes_count": 499,
+  "cand_nodes_count": 500,
+  "nodes_modified_count": 6,
+  "nodes_modified": [
+    "Alternate Merge",
+    "Panel Done",
+    "Panel Tokens",
+    "Pass Accumulate",
+    "Salvage Tokens",
+    "Shared Library"
+  ],
+  "nodes_added": [
+    "Get Early Alternate Save"
+  ],
+  "node_hashes": {
+    "Alternate Merge": {
+      "id": "82682dd6-bced-5e2a-a132-49ff124ae4c9",
+      "base_sha256": "cd5db085a5c8923d09ae19af6530a9e1231f1548b29da75502b247e5e44e608e",
+      "cand_sha256": "1114ef55f9a82676ae35f0f23e8db87b06e53d762121c7a3adb92d61f31d4d30",
+      "base_len": 14718,
+      "cand_len": 14788,
+      "delta_chars": 70
+    },
+    "Panel Done": {
+      "id": "6a1ce13d-c9eb-4dda-81c4-47a028229d18",
+      "base_sha256": "e8b3478b9a3ce645346b8b452ebb5e29b6a16089da1356566513ed1144430248",
+      "cand_sha256": "bdf1ca170746a32452088c70a84e9ef4615ec4b306e076f347180c2cdeb06a56",
+      "base_len": 2537,
+      "cand_len": 2909,
+      "delta_chars": 372
+    },
+    "Panel Tokens": {
+      "id": "e8d1e98d-0f5a-43e0-a125-37e36fad1729",
+      "base_sha256": "72bbefa39984e5a6e867cfd3c3f873101969ba9e8d887ef7c0c0443220f412a3",
+      "cand_sha256": "8356efa6d51863ebbd2eb09a90f9671873930b402196defb06b2b1931d1a4b5f",
+      "base_len": 5382,
+      "cand_len": 5471,
+      "delta_chars": 89
+    },
+    "Pass Accumulate": {
+      "id": "a379-acc",
+      "base_sha256": "087fcbbd05f4f32e4ac795b4c4b6ce7e02b3d4ac7ec7b288a4cbb76b5a051c33",
+      "cand_sha256": "68b0a1d2c76629acae4e59a8bcf4685eab31ce85ce06627280e89596c0f61d35",
+      "base_len": 4439,
+      "cand_len": 4477,
+      "delta_chars": 38
+    },
+    "Salvage Tokens": {
+      "id": "9ee71bd5-5900-4598-a920-b8f2821f4b3f",
+      "base_sha256": "72bbefa39984e5a6e867cfd3c3f873101969ba9e8d887ef7c0c0443220f412a3",
+      "cand_sha256": "8356efa6d51863ebbd2eb09a90f9671873930b402196defb06b2b1931d1a4b5f",
+      "base_len": 5382,
+      "cand_len": 5471,
+      "delta_chars": 89
+    },
+    "Shared Library": {
+      "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+      "base_sha256": "8004941741a59edb1f7947a8231de195c8287582e19856621b29025528da4fd9",
+      "cand_sha256": "12faf3a91008d1c4f69adf8b72710e6b0811f2569afa186d66492b9071417286",
+      "base_len": 1497711,
+      "cand_len": 1501343,
+      "delta_chars": 3632
+    }
+  },
+  "map_sources_changed_count": 10,
+  "map_sources_changed": [
+    {
+      "entry": "Alternate Cure Normalize",
+      "old_n": 271033,
+      "new_n": 271610,
+      "sha256": "3ee7f86656c2e015f035971321c6b2929ca90baccad19e739016e942288008b0"
+    },
+    {
+      "entry": "Alternate Merge Seat",
+      "old_n": 455848,
+      "new_n": 456000,
+      "sha256": "7868ecb0f7c6506f6e7d93262f996d2cc246c912446cdc4341e67857bfee2b63"
+    },
+    {
+      "entry": "Cure Normalize",
+      "old_n": 271026,
+      "new_n": 271816,
+      "sha256": "d71b1cd8f2e7142751cd1b6ace844174325590c817fb3e9daa385cd161d50041"
+    },
+    {
+      "entry": "Panel Cure Check",
+      "old_n": 325496,
+      "new_n": 325648,
+      "sha256": "635a4e434c548dc5dea70214c8b5d7721d4f3aa4777210c6325accde4ab28f05"
+    },
+    {
+      "entry": "Panel Cure Normalize 1",
+      "old_n": 271042,
+      "new_n": 271832,
+      "sha256": "c7cb7bdecb24bf037bf7ac8946bba89847fc0434aa8f5ed480f8a13c9bd4e32a"
+    },
+    {
+      "entry": "Panel Cure Normalize 2",
+      "old_n": 271042,
+      "new_n": 271832,
+      "sha256": "a0d687376bde9be7f5352b1968bc037d19caa2dcc26556238cdef64b272df5e7"
+    },
+    {
+      "entry": "Panel Cure Normalize 3",
+      "old_n": 271042,
+      "new_n": 271832,
+      "sha256": "24250b33324a14adf8d035b421ed7c2294a688fd2b91343d8336f9214fb87c5c"
+    },
+    {
+      "entry": "Panel Tokens",
+      "old_n": 15102,
+      "new_n": 17077,
+      "sha256": "2dad92c84a9ac5866c5b4006d470d83bfe96939b1f5372656d41b4a7da9ca8eb"
+    },
+    {
+      "entry": "R2 Alternate Cure Normalize",
+      "old_n": 271039,
+      "new_n": 271616,
+      "sha256": "e7f4cba2a3411ae6a745ba5ffbc7944491e797b443a48d29e7153aebe8cd6bc1"
+    },
+    {
+      "entry": "R2 Alternate Merge Seat",
+      "old_n": 455872,
+      "new_n": 456024,
+      "sha256": "4338d5dd14869a03537d70e89265d1cd08e657018ae586b6a08a3e979f4b1608"
+    }
+  ],
+  "ops_file": "candidate/rev37_cost_capture_complete/update_workflow_ops_rev37.json",
+  "revert_file": "candidate/rev37_cost_capture_complete/revert_rev37.json"
+}

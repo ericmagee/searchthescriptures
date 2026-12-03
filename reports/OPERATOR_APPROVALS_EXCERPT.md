@@ -227,3 +227,13 @@ Keep 372: counts UNEXHIBITED
 ```text
 start next live run
 ```
+
+## 2026-12-03 14:19 CST | Judging Panel Replacement of Gemini 3.8 Flash with MiniMax M4 (Antigravity Thread)
+```text
+replace gremini 3.8 flash with minimax/minimax-m4
+```
+
+## 2026-12-03 14:20 CST | Adding GLM 5.4 to Judging Panel (Antigravity Thread)
+```text
+also add to the panel z-ai/glm-5.4
+```

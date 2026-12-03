@@ -1,0 +1,125 @@
+{
+  "name": "REV37-COST-CAPTURE-COMPLETE",
+  "description": "Revision 37: (1) Forward-carry Cure + FUM usage metadata (__cc_carried) from Panel Cure Normalize 1..3 and Alternate Cure Normalize through Panel Cure Check -> Alternate Merge Seat -> Alternate Merge 1 -> Alternate Merge -> Panel Done -> Panel Tokens; (2) Preserve per-pass nodes inside Pass Accumulate passes[] and forward __a379_passes through Alternate Merge -> Panel Done -> Panel Tokens; (3) Add save-time Get Early Alternate Save HTTP Request node + dedupe by j.id || j.responseId || ('ea_row:' + x.json.id) in Panel Tokens.",
+  "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
+  "ops": [
+    {
+      "id": "rev37_part1_lib2000_panel_cure_cc",
+      "target": "lib",
+      "lib_index": 2000,
+      "find": " const __fd=!!(it.json&&it.json.fum_done);const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,trial_only_skip:__ts,why:it.json.cure.skip}:cureText(it.json);const __fum=__fd?null:fumAsk2024(src,reply,src&&src.jidx===5); /* pkgFUM */",
+      "replace": " const __fd=!!(it.json&&it.json.fum_done);const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const __cnN=(src&&src.who==='panel'&&typeof src.idx==='number')?('Panel Cure Call '+(src.idx+1)+' openrouter'):'Cure Call openrouter';const __cnF=(src&&src.who==='panel'&&typeof src.idx==='number')?('FUM Call Panel '+(src.idx+1)+' openrouter'):'FUM Call openrouter';const __ccE=(j,n)=>(j&&(j.usage||j.usageMetadata))?[{n,model:j.model||null,modelVersion:j.modelVersion||null,id:j.id||null,responseId:j.responseId||null,created:j.created||null,usage:j.usage||null,usageMetadata:j.usageMetadata||null}]:[];const __cc=__fd?((it.json.fum_first&&Array.isArray(it.json.fum_first.cc_calls)?it.json.fum_first.cc_calls:[]).concat(__ccE(it.json.fum_call,__cnF))):((it.json&&it.json.cure&&it.json.cure.skip)?[]:__ccE(it.json,__cnN));const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,trial_only_skip:__ts,why:it.json.cure.skip}:cureText(it.json);if(reply&&typeof reply==='object')reply.cc_calls=__cc;const __fum=__fd?null:fumAsk2024(src,reply,src&&src.jidx===5); /* pkgFUM */",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_lib2001_return_cc",
+      "target": "lib",
+      "lib_index": 2001,
+      "find": " return {json:{...(__fum?{fum:__fum}:{}),cure:(c=>{if(!c||!c.body)return c;const p=enfPrompt(c.body);return p==null?c:Object.assign({},c,{body:{messages:[{role:'user',content:p}]}});})(src||(it.json&&it.json.cure)||null),reply}};  });",
+      "replace": " return {json:{...(__fum?{fum:__fum}:{}),cure:(c=>{if(!c||!c.body)return c;const p=enfPrompt(c.body);return p==null?c:Object.assign({},c,{body:{messages:[{role:'user',content:p}]}});})(src||(it.json&&it.json.cure)||null),reply,cc_calls:__cc}};  });",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_lib2002_alt_cure_cc",
+      "target": "lib",
+      "lib_index": 2002,
+      "find": " const __fd=!!(it.json&&it.json.fum_done);const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,trial_only_skip:__ts,why:it.json.cure.skip}:cureText(it.json);const __fum=__fd?null:fumAsk2024(src,reply,true); /* pkgFUM */",
+      "replace": " const __fd=!!(it.json&&it.json.fum_done);const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const __ccE=(j,n)=>(j&&(j.usage||j.usageMetadata))?[{n,model:j.model||null,modelVersion:j.modelVersion||null,id:j.id||null,responseId:j.responseId||null,created:j.created||null,usage:j.usage||null,usageMetadata:j.usageMetadata||null}]:[];const __cc=__fd?((it.json.fum_first&&Array.isArray(it.json.fum_first.cc_calls)?it.json.fum_first.cc_calls:[]).concat(__ccE(it.json.fum_call,'FUM Call Alternate openrouter'))):((it.json&&it.json.cure&&it.json.cure.skip)?[]:__ccE(it.json,'Alternate Cure Call openrouter'));const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,trial_only_skip:__ts,why:it.json.cure.skip}:cureText(it.json);if(reply&&typeof reply==='object')reply.cc_calls=__cc;const __fum=__fd?null:fumAsk2024(src,reply,true); /* pkgFUM */",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_map_pcc_carry_cc",
+      "target": "map_edit",
+      "key": "Panel Cure Check",
+      "p_index": 200,
+      "find": "return [{json:{...PP,bodies,summary,alt_needed,enforcer_log}}];",
+      "replace": "const __cc_carried=(Array.isArray(PP.__cc_carried)?PP.__cc_carried:[]).concat(rs.flatMap(x=>(x&&Array.isArray(x.cc_calls))?x.cc_calls:[]));return [{json:{...PP,__cc_carried,bodies,summary,alt_needed,enforcer_log}}];",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_lib1642_ams_carry_cc",
+      "target": "lib",
+      "lib_index": 1642,
+      "find": "return [{json:{...PP,enforcer_log,sb_apply,bodies,summary,panel_effective,alternates_seated:S.qualify_alternate?[]:seated,drv_removed:S.qualify_alternate?[]:removed,alternates_tried:tried,qualify_alternate:S.qualify_alternate||null}}];",
+      "replace": "const __cc_carried=(Array.isArray(PP.__cc_carried)?PP.__cc_carried:[]).concat(CN.flatMap(x=>(x&&Array.isArray(x.cc_calls))?x.cc_calls:[]));return [{json:{...PP,__cc_carried,enforcer_log,sb_apply,bodies,summary,panel_effective,alternates_seated:S.qualify_alternate?[]:seated,drv_removed:S.qualify_alternate?[]:removed,alternates_tried:tried,qualify_alternate:S.qualify_alternate||null}}];",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part2_pass_accumulate_nodes_in_passes",
+      "target": "node",
+      "workflow": "main",
+      "node": "Pass Accumulate",
+      "find": "const __o=__AMOUT[0].json;const passes=(__ST.passes||[]).concat([{pass:__ST.pass||((__ST.passes||[]).length+2),a2r:__a2r,error:__err}]);\nreturn [{json:{...__o,__a379:{passes,nodes:__err?{}:(__in.__a379_nodes||{})}}}]; ",
+      "replace": "const __o=__AMOUT[0].json;const __pNodes=__err?{}:(__in.__a379_nodes||{});const passes=(__ST.passes||[]).concat([{pass:__ST.pass||((__ST.passes||[]).length+2),a2r:__a2r,error:__err,nodes:__pNodes}]);\nreturn [{json:{...__o,__a379:{passes,nodes:__pNodes}}}];",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part2_alternate_merge_forward_passes",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Alternate Merge",
+      "find": "if(!r)r=$('Alternate Merge 1').first().json;const {__a379,...x}=r;",
+      "replace": "if(!r)r=$('Alternate Merge 1').first().json;const {__a379,...x}=r;if(__a379&&Array.isArray(__a379.passes))x.__a379_passes=__a379.passes;",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part2_part3_panel_done_forward",
+      "target": "node",
+      "workflow": "main",
+      "node": "Panel Done",
+      "find": "const d=$input.first().json||{};\nif(d.written!==true)throw new Error('ORACLE_DEBATE_V1: derive_debate_outcome did not write: '+String(d.reason||JSON.stringify(d)).slice(0,300)+RT);\nconst jb=(d.judged_by||[]).slice().sort().join(',');const pe=P.panel_effective.slice().sort().join(',');\nif(jb!==pe)throw new Error('ORACLE_DEBATE_V1: judged_by ['+jb+'] differs from panel_expected ['+pe+'].'+RT);\n$execution.customData.set('outcome',String(d.outcome));\nreturn [{json:{run_token:TOK,debate_id:P.debate_id,judgments:out,outcome:d.outcome,panel_verdict:d.panel_verdict,panel_split:d.panel_split,judged_by:d.judged_by,panel_expected:P.panel_effective,substitution:P.substitution}}];",
+      "replace": "const __eaSave=$input.all().map(x=>x&&x.json).filter(x=>x&&typeof x==='object'&&x.reply&&typeof x.reply==='object');\nconst d=(()=>{try{if($('Derive Outcome').isExecuted)return $('Derive Outcome').first().json||{};}catch(e){}return $input.first().json||{};})();\nif(d.written!==true)throw new Error('ORACLE_DEBATE_V1: derive_debate_outcome did not write: '+String(d.reason||JSON.stringify(d)).slice(0,300)+RT);\nconst jb=(d.judged_by||[]).slice().sort().join(',');const pe=P.panel_effective.slice().sort().join(',');\nif(jb!==pe)throw new Error('ORACLE_DEBATE_V1: judged_by ['+jb+'] differs from panel_expected ['+pe+'].'+RT);\n$execution.customData.set('outcome',String(d.outcome));\nreturn [{json:{run_token:TOK,debate_id:P.debate_id,judgments:out,outcome:d.outcome,panel_verdict:d.panel_verdict,panel_split:d.panel_split,judged_by:d.judged_by,panel_expected:P.panel_effective,substitution:P.substitution,__cc_carried:Array.isArray(P.__cc_carried)?P.__cc_carried:[],__a379_passes:Array.isArray(P.__a379_passes)?P.__a379_passes:[],__ea_save:__eaSave}}];",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part2_lib3859_a379_carried",
+      "target": "lib",
+      "lib_index": 3859,
+      "find": "const __A379=(()=>{let k=0;try{if($('Pass Accumulate').isExecuted)k=(($('Pass Accumulate').first().json.__a379||{}).passes||[]).length;}catch(e){k=0;}const P=[];for(let r=0;r<k;r++){const it=$('Pass Accumulate').all(0,r);P.push(((it[0]||{}).json||{}).__a379||{});}return n=>{const it=[].concat(...P.map(p=>((p.nodes||{})[n]&&p.nodes[n].ran)?p.nodes[n].items:[])).map(json=>({json}));const ran=P.some(p=>(p.nodes||{})[n]&&p.nodes[n].ran);return {isExecuted:ran,all:()=>it,first:()=>it[0]};};})();  ",
+      "replace": "const __A379=(()=>{let P=[];try{const __in0=$input.first().json||{};if(Array.isArray(__in0.__a379_passes)&&__in0.__a379_passes.length)P=__in0.__a379_passes;}catch(e){}if(!P.length){try{if($('Panel Done').isExecuted){const __pd=$('Panel Done').first().json||{};if(Array.isArray(__pd.__a379_passes)&&__pd.__a379_passes.length)P=__pd.__a379_passes;}}catch(e){}}if(!P.length){try{if($('Alternate Merge').isExecuted){const __am=$('Alternate Merge').first().json||{};if(Array.isArray(__am.__a379_passes)&&__am.__a379_passes.length)P=__am.__a379_passes;}}catch(e){}}if(!P.length){let k=0;try{if($('Pass Accumulate').isExecuted)k=(($('Pass Accumulate').first().json.__a379||{}).passes||[]).length;}catch(e){k=0;}for(let r=0;r<k;r++){try{const it=$('Pass Accumulate').all(0,r);P.push(((it[0]||{}).json||{}).__a379||{});}catch(e){}}}return n=>{const it=[].concat(...P.map(p=>((p&&p.nodes||{})[n]&&p.nodes[n].ran)?p.nodes[n].items:[])).map(json=>({json}));const ran=P.some(p=>p&&p.nodes&&p.nodes[n]&&p.nodes[n].ran);return {isExecuted:ran,all:()=>it,first:()=>it[0]};};})();",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part3_lib3870_add_ea_save",
+      "target": "lib",
+      "lib_index": 3870,
+      "find": "()=>__A379('R2 Lazy Accept Alt Call')];",
+      "replace": "()=>__A379('R2 Lazy Accept Alt Call'),()=>$('Get Early Alternate Save')];",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_part3_lib3879_3880_dedupe_and_carry",
+      "target": "lib",
+      "lib_index": 3879,
+      "find": "try{for(const f of __CL){const n=(String(f).match(/(?:\\$|__A379)\\('(.+)'\\)/)||[])[1]||'?';  let a;try{if(!f().isExecuted)continue;a=f().all();}catch(x){continue;}",
+      "replace": "const __ccErr=[];try{for(const f of __CL){const n=(String(f).match(/(?:\\$|__A379)\\('(.+)'\\)/)||[])[1]||'?';  let a;try{if(!f().isExecuted)continue;a=f().all();}catch(x){__ccErr.push(n+': '+String(x&&x.message||x).slice(0,120));continue;}",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_part3_lib3880_dedupe_and_carry",
+      "target": "lib",
+      "lib_index": 3880,
+      "find": " a.forEach((x,k)=>{let j=(x&&x.json)||{};if(n==='Get Early Alternate'){j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage&&!j.usageMetadata)return;}  if(j.id){if(__SN.has(j.id))return;__SN.add(j.id);}__CC.push(__CU(n,k,j));});}}catch(x){}",
+      "replace": " a.forEach((x,k)=>{let j=(x&&x.json)||{};let __eaRowId=null;if(n==='Get Early Alternate'||n==='Get Early Alternate Save'){__eaRowId=x&&x.json&&x.json.id!=null?'ea_row:'+x.json.id:null;j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage&&!j.usageMetadata)return;}const __dk=j.id||j.responseId||__eaRowId;if(__dk){if(__SN.has(__dk))return;__SN.add(__dk);}__CC.push(__CU(n,k,j));});}}catch(x){__ccErr.push('loop: '+String(x&&x.message||x).slice(0,120));}try{let __cr=[];try{const __in0=$input.first().json||{};if(Array.isArray(__in0.__cc_carried))__cr=__in0.__cc_carried;}catch(e){}if(!__cr.length){for(const __fn of [()=>$('Panel Done'),()=>$('Alternate Merge'),()=>$('Panel Cure Check')]){try{if(__fn().isExecuted){const __v=__fn().first().json&&__fn().first().json.__cc_carried;if(Array.isArray(__v)&&__v.length){__cr=__v;break;}}}catch(e){}}}let __ck=0;for(const c of __cr){if(!c||(!c.usage&&!c.usageMetadata))continue;const __dk=c.id||c.responseId||null;if(__dk){if(__SN.has(__dk))continue;__SN.add(__dk);}else if(__CC.some(e=>e.n===c.n))continue;__CC.push(__CU(c.n||'Carried Cure Call',__ck++,c));}}catch(x){}try{const __in0=$input.first().json||{};const __eas=Array.isArray(__in0.__ea_save)?__in0.__ea_save:[];__eas.forEach((r,k)=>{if(!r||!r.reply||typeof r.reply!=='object')return;const j=r.reply;if(!j.usage&&!j.usageMetadata)return;const __eaRowId=r.id!=null?'ea_row:'+r.id:null;const __dk=j.id||j.responseId||__eaRowId;if(__dk){if(__SN.has(__dk))return;__SN.add(__dk);}__CC.push(__CU('Get Early Alternate Save',k,j));});}catch(x){}",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part3_panel_tokens_stub",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Panel Tokens",
+      "find": "$(\"Close Group Retry Call openrouter\");$(String());}",
+      "replace": "$(\"Close Group Retry Call openrouter\");$(\"Get Early Alternate Save\");$(\"Panel Done\");$(\"Alternate Merge\");$(\"Panel Cure Check\");$(String());}",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part3_salvage_tokens_stub",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Salvage Tokens",
+      "find": "$(\"Close Group Retry Call openrouter\");$(String());}",
+      "replace": "$(\"Close Group Retry Call openrouter\");$(\"Get Early Alternate Save\");$(\"Panel Done\");$(\"Alternate Merge\");$(\"Panel Cure Check\");$(String());}",
+      "expect": 1
+    }
+  ]
+}

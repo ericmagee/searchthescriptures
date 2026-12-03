@@ -1,0 +1,173 @@
+{
+  "name": "REV36-GATE-B7-CURE-FP-AND-PRESS",
+  "description": "Revision 36: (1) E-GATE B7 double-trap fix (B7.chkTo/gRefs clause disclaimer filter for opus 63509 & sonnet 63628 + B7.diff/E-ASSUME acx skip for qwen4max 63274/63277); (2) drvStripQ on DRV_WORDS/DRV_WORDS7/g4Unans2024 (neon 63282); (3) remove raw Cure Normalize ingestion from __ecfJ in 3 Judge Enforcer Build MAP inline segs + K-G7 cureForcedAdd2024 pair-dedupe parity (sonnet S4-S6/G5, opus S7/G1); (4) Assume Check Build L27 vp524Verses & L38-39 presses dash/L-tag support (Acts 2:29, 24->81 Defender / 12->34 Challenger).",
+  "expect_base_versionId": "03f82822-58c8-48ef-b844-00b8f8ba948a",
+  "ops": [
+    {
+      "id": "rev36_fix2_lib532_drvStripQ_helper",
+      "target": "lib",
+      "lib_index": 532,
+      "find": "const DRV_WORDS=/\\b(?:unanswered|not answered|unnamed|not named|none named|neither named|unaddressed)\\b/i;",
+      "replace": "const DRV_WORDS=/\\b(?:unanswered|not answered|unnamed|not named|none named|neither named|unaddressed)\\b/i;const drvStripQ=(()=>{const oq=String.fromCharCode(0x201c),cq=String.fromCharCode(0x201d),os=String.fromCharCode(0x2018),cs=String.fromCharCode(0x2019);const re=new RegExp('\"[^\"]*\"|'+oq+'[^'+cq+']*'+cq+'|(^|[\\\\s(\\\\[])[\\''+os+'](?:[^\\''+os+cs+']|[\\''+cs+'](?=[A-Za-z]))*?[\\''+cs+'](?=$|[\\\\s.,;:!?)\\\\]])','g');return s=>String(s||'').replace(/\\\\+\"/g,'\"').replace(re,'$1 ');})();",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib786_kg1_drvStripQ",
+      "target": "lib",
+      "lib_index": 786,
+      "find": "else if(conc===0&&DRV_WORDS.test(line))",
+      "replace": "else if(conc===0&&DRV_WORDS.test(drvStripQ(line)))",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib787_kg4_conceded_drvStripQ",
+      "target": "lib",
+      "lib_index": 787,
+      "find": "else if(!DRV_WORDS.test(line)&&kg4Conceded(line,side))",
+      "replace": "else if(!DRV_WORDS.test(drvStripQ(line))&&kg4Conceded(line,side))",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib850_g4Press_g4Unans_drvStripQ",
+      "target": "lib",
+      "lib_index": 850,
+      "find": "function g4Press2024(line){const o=String(line||'').replace(/\\\\+\"/g,'\"').replace(/\"[^\"]*\"|“[^”]*”|(^|[\\s(\\[])['‘](?:[^'‘’]|['’](?=[A-Za-z]))*?['’](?=$|[\\s.,;:!?)\\]])/g,'$1 ');",
+      "replace": "function g4Press2024(line){const o=drvStripQ(line);",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib850_g4Unans_drvStripQ",
+      "target": "lib",
+      "lib_index": 850,
+      "find": "function g4Unans2024(line){const s=String(line||'');if(DRV_WORDS.test(s)||g4Press2024(s))return true;",
+      "replace": "function g4Unans2024(line){const s=String(line||'');if(DRV_WORDS.test(drvStripQ(s))||g4Press2024(s))return true;",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib851_g4Unans_ground_drvStripQ",
+      "target": "lib",
+      "lib_index": 851,
+      "find": "const g=s.slice(i).replace(/\"[^\"]*\"|\\u201c[^\\u201d]*\\u201d|(^|[\\s(\\[])['\\u2018](?:[^'\\u2018\\u2019]|['\\u2019](?=[A-Za-z]))*?['\\u2019](?=$|[\\s.,;:!?)\\]])/g,'$1 ');",
+      "replace": "const g=drvStripQ(s.slice(i));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib2095_drvWords7_drvStripQ",
+      "target": "lib",
+      "lib_index": 2095,
+      "find": "if(!cZero||!DRV_WORDS7.test(line))continue;",
+      "replace": "if(!cZero||!DRV_WORDS7.test(drvStripQ(line)))continue;",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix3_lib1302_cureForcedAdd_kg7",
+      "target": "lib",
+      "lib_index": 1302,
+      "find": "if(!x||x.rule!=='K-G4'||x.status!=='CURED'||!/^forced link: a FORCED line\\b/.test(String(x.why||'')))continue;",
+      "replace": "if(!x||(x.rule!=='K-G4'&&x.rule!=='K-G7')||x.status!=='CURED'||!/^forced link: a FORCED line\\b/.test(String(x.why||'')))continue;",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix3_lib1303_cureForcedAdd_pair_dedupe",
+      "target": "lib",
+      "lib_index": 1303,
+      "find": "const T=cureJText(s,!!panel).split('\\n');if(T.some(l=>nl(l)===nl(fl)))continue;const tl=T.filter(l=>nl(l)===nl(col));if(tl.length!==1)continue;const t0=tl[0];",
+      "replace": "const fPair=l=>{const m=nl(l).match(/^\\s*(?:[-*]|\\d+[.)])?\\s*FORCED(?:\\s*\\([^)]*\\))?\\s*:\\s*(D\\d+\\s+vs\\.?\\s+C\\d+)\\b/i);return m?m[1].replace(/\\s+vs\\.?\\s+/i,' vs ').toUpperCase():null;};const fp=fPair(fl);const T=cureJText(s,!!panel).split('\\n');if(T.some(l=>nl(l)===nl(fl)||(fp&&fPair(l)===fp)))continue;const tl=T.filter(l=>nl(l)===nl(col));if(tl.length!==1)continue;const t0=tl[0];",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix3_map_je_no_raw_cure",
+      "target": "map_edit",
+      "key": "Judge Enforcer Build",
+      "p_index": 21,
+      "find": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));for(const __n of [\"Panel Cure Normalize 1\",\"Panel Cure Normalize 2\",\"Panel Cure Normalize 3\"]){try{if(!__L[__n]().isExecuted)continue;for(const __it of __L[__n]().all()){const __c=__it.json&&__it.json.cure,__r=__it.json&&__it.json.reply;if(!__c||!__r||!__r.text||!judges.some(j=>j.seat===__c.seat))continue;__ecfJ.push({seat:__c.seat,t:String(__r.text).replace(/\\\\n/g,'\\n').replace(/\\\\\"/g,'\"').split('\\n').map(x=>x.replace(/^\\s*\"(?:reasoning|reason)\"\\s*:\\s*\"/,'')).join('\\n')});}}catch(e){}}",
+      "replace": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix3_map_alt_je_no_raw_cure",
+      "target": "map_edit",
+      "key": "Alt Judge Enforcer Build",
+      "p_index": 19,
+      "find": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));for(const __n of [\"Alternate Cure Normalize\"]){try{if(!__L[__n]().isExecuted)continue;for(const __it of __L[__n]().all()){const __c=__it.json&&__it.json.cure,__r=__it.json&&__it.json.reply;if(!__c||!__r||!__r.text||!judges.some(j=>j.seat===__c.seat))continue;__ecfJ.push({seat:__c.seat,t:String(__r.text).replace(/\\\\n/g,'\\n').replace(/\\\\\"/g,'\"').split('\\n').map(x=>x.replace(/^\\s*\"(?:reasoning|reason)\"\\s*:\\s*\"/,'')).join('\\n')});}}catch(e){}}",
+      "replace": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix3_map_r2_alt_je_no_raw_cure",
+      "target": "map_edit",
+      "key": "R2 Alt Judge Enforcer Build",
+      "p_index": 19,
+      "find": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));for(const __n of [\"R2 Alternate Cure Normalize\"]){try{if(!__L[__n]().isExecuted)continue;for(const __it of __L[__n]().all()){const __c=__it.json&&__it.json.cure,__r=__it.json&&__it.json.reply;if(!__c||!__r||!__r.text||!judges.some(j=>j.seat===__c.seat))continue;__ecfJ.push({seat:__c.seat,t:String(__r.text).replace(/\\\\n/g,'\\n').replace(/\\\\\"/g,'\"').split('\\n').map(x=>x.replace(/^\\s*\"(?:reasoning|reason)\"\\s*:\\s*\"/,'')).join('\\n')});}}catch(e){}}",
+      "replace": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix1_lib1752_b7_acx_skip",
+      "target": "lib",
+      "lib_index": 1752,
+      "find": "for(const x of (typeof B7==='object'&&B7.diff?B7.diff(T0,T1,ctx&&ctx.R):[]))items.push(x);",
+      "replace": "{const __ap7=new Set(R1.applied||[]),__ax7=new Set((its||[]).filter(y=>y&&y.rule==='E-ASSUME'&&y.acx&&y.acx.side&&y.acx.n!=null&&__ap7.has(y.sid)).map(y=>String(y.acx.side).toUpperCase()+'|'+Number(y.acx.n)));for(const x of (typeof B7==='object'&&B7.diff?B7.diff(T0,T1,ctx&&ctx.R,{skip:(c,nr,p0)=>!p0&&__ax7.has(c.side+'|'+c.n)&&!/\\b(?:misses|fails|unanswered|not\\s+answered|no\\s+answer)\\b/i.test(c.seg)}):[]))items.push(x);}",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix1_lib2493_gRefs_helper",
+      "target": "lib",
+      "lib_index": 2493,
+      "find": "const refs=s=>{const o=new Set();for(const m of String(s||'').matchAll(/\\b((?:[1-3]\\s)?[A-Z][a-z]+)\\s+(\\d+):(\\d+)/g))o.add(m[1].toLowerCase()+' '+m[2]+':'+m[3]);return o;};",
+      "replace": "const refs=s=>{const o=new Set();for(const m of String(s||'').matchAll(/\\b((?:[1-3]\\s)?[A-Z][a-z]+)\\s+(\\d+):(\\d+)/g))o.add(m[1].toLowerCase()+' '+m[2]+':'+m[3]);return o;};const fmtR=r=>String(r||'').replace(/\\b[a-z]/g,c=>c.toUpperCase());const __b7D=String.fromCharCode(0x2014,0x2013);const segClean=s=>String(s||'').replace(/\\\\+\"/g,'\"').replace(/[*_`]+/g,'').replace(new RegExp(',?\\\\s*\\\\b(?:while|whereas|although|though)\\\\b(?![^.;\\\\n'+__b7D+']*\\\\b(?:not|never|no|misses|fails|unanswered)\\\\b)[^.;\\\\n'+__b7D+']*?\\\\b(?:meet|meets|answered|stands?)\\\\b[^.;\\\\n'+__b7D+']*','ig'),'').replace(/\\b(?:not(?:\\s+(?:on|from|because\\s+of|over))?|rather\\s+than(?:\\s+(?:on|from))?|instead\\s+of(?:\\s+(?:on|from))?|apart\\s+from)\\s+(?:(?:[1-3]\\s)?[A-Z][a-z]+\\s+\\d+:\\d+(?:\\s*(?:,|and|&)\\s*(?:[1-3]\\s)?[A-Z][a-z]+\\s+\\d+:\\d+)*)/g,'');const gRefs=s=>refs(segClean(s));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix1_lib2495_chkTo_cl_noncontradicting",
+      "target": "lib",
+      "lib_index": 2495,
+      "find": "const still=h[2].split(/(?=\\bpremises?\\s+\\d+)/i).some(s=>{const m=s.match(/^premises?\\s+(\\d+)/i);return m&&+m[1]===+p.n&&/\\bUNEXHIBITED\\b/i.test(s);});return {ok:!still,kind:'CL',why:still?'the CHANGE TO still counts premise '+p.n+' UNEXHIBITED':'the CHANGE TO no longer counts premise '+p.n+' UNEXHIBITED'};",
+      "replace": "const segs=h[2].split(/(?=\\bpremises?\\s+\\d+)/i).filter(s=>{const m=s.match(/^premises?\\s+(\\d+)/i);return m&&+m[1]===+p.n&&/\\bUNEXHIBITED\\b/i.test(s);});if(!segs.length)return {ok:true,kind:'CL',why:'the CHANGE TO no longer counts premise '+p.n+' UNEXHIBITED'};const bad=p.refs||[];const gr=new Set();for(const s of segs)for(const r of gRefs(s))gr.add(r);const kept=bad.filter(r=>gr.has(r));const oth=[...gr].filter(r=>!bad.includes(r));const ok=!kept.length&&oth.length>0;return {ok,kind:'CL',why:ok?'the CHANGE TO counts premise '+p.n+' UNEXHIBITED on '+oth.map(fmtR).join(', ')+' without '+(p.verses||'the contradicted verse'):(kept.length?'the CHANGE TO still counts premise '+p.n+' UNEXHIBITED on '+kept.map(fmtR).join(', '):'the CHANGE TO still counts premise '+p.n+' UNEXHIBITED with no other cited verse')};",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix1_lib2508_scan_gRefs_and_diff_skip",
+      "target": "lib",
+      "lib_index": 2508,
+      "find": "for(const r of refs(seg)){const o=acs.filter(x=>x.p.rl===rl&&refs(x.p.v).has(r));",
+      "replace": "for(const r of gRefs(seg)){const o=acs.filter(x=>x.p.rl===rl&&refs(x.p.v).has(r));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix1_lib2508_diff_opts",
+      "target": "lib",
+      "lib_index": 2508,
+      "find": "function diff(T0,T1,R){const s0=scan(T0,R),s1=scan(T1,R);const m0=new Map(s0.map(x=>[x.key,new Set(x.refs)]));const out=[];const cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+' [...]':s;};\n   for(const c of s1){const p0=m0.get(c.key);const nr=p0?c.refs.filter(r=>!p0.has(r)):c.refs;if(!nr.length)continue;",
+      "replace": "function diff(T0,T1,R,opts){const s0=scan(T0,R),s1=scan(T1,R);const m0=new Map(s0.map(x=>[x.key,new Set(x.refs)]));const sk=opts&&opts.skip;const out=[];const cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+' [...]':s;};\n   for(const c of s1){const p0=m0.get(c.key);const nr=p0?c.refs.filter(r=>!p0.has(r)):c.refs;if(!nr.length)continue;if(sk&&sk(c,nr,p0))continue;",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix4_acb_l27_vp524Verses_dashes",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Build",
+      "find": "const vp524Verses=ts=>{const by=new Map();const put=(r,w)=>{if(!by.has(r))by.set(r,[]);by.get(r).push(w);};for(const t0 of ts){const t=String(t0||'').replace(/[*_`]+/g,'');for(const m of t.matchAll(/((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d+:\\d+(?:[-\\u2013]\\d+)?)(?: margin)?:?[ \\t]*[\"\\u201c]([^\"\\u201d\\n]{2,})[\"\\u201d]/g))put(m[1],m[2]);for(const m of t.matchAll(/[\"\\u201c]([^\"\\u201d\\n]{2,})[\"\\u201d][ \\t]*(?:\\[L[1-4]\\][ \\t]*)?\\([ \\t]*((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d+:\\d+(?:[-\\u2013]\\d+)?)(?:[ \\t]*(?:[,;]|\\[L[1-4]\\])[^()\\n]*)?\\)/g))put(m[2],m[1]);}",
+      "replace": "const _d524=String.fromCharCode(0x2014,0x2013),_oq524=String.fromCharCode(0x201c),_cq524=String.fromCharCode(0x201d),_r1_524=new RegExp('((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\\\d+:\\\\d+(?:[-'+_d524[1]+']\\\\d+)?)(?: margin)?:?[ \\\\t]*(?:(?:['+_d524+']|--)[ \\\\t]*)?[\"'+_oq524+']([^\"'+_cq524+'\\\\n]{2,})[\"'+_cq524+']','g'),_r2_524=new RegExp('[\"'+_oq524+']([^\"'+_cq524+'\\\\n]{2,})[\"'+_cq524+'][ \\\\t]*(?:\\\\[L[1-4]\\\\][ \\\\t]*)?\\\\([ \\\\t]*((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\\\d+:\\\\d+(?:[-'+_d524[1]+']\\\\d+)?)(?:[ \\\\t]*(?:[,;]|\\\\[L[1-4]\\\\])[^()\\\\n]*)?\\\\)','g');const vp524Verses=ts=>{const by=new Map();const put=(r,w)=>{if(!by.has(r))by.set(r,[]);by.get(r).push(w);};for(const t0 of ts){const t=String(t0||'').replace(/[*_`]+/g,'');for(const m of t.matchAll(_r1_524))put(m[1],m[2]);for(const m of t.matchAll(_r2_524))put(m[2],m[1]);}",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix4_acb_l38_press_ltag",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Build",
+      "find": "const rm=l.match(/^(?:[-•]\\s*)?((?:[1-3]\\s)?[A-Za-z]",
+      "replace": "const rm=l.match(/^(?:[-•]\\s*)?(?:\\[L[1-4]\\]\\s*)?((?:[1-3]\\s)?[A-Za-z]",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix4_acb_l39_press_dash",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Build",
+      "find": "const q=l.slice(rm[0].length).match(/^\\s*(?:margin\\s*)?:?\\s*[\"\\u201c]([\\s\\S]*?)[\"\\u201d]/);",
+      "replace": "const q=l.slice(rm[0].length).match(new RegExp('^\\\\s*(?:margin\\\\s*)?:?\\\\s*(?:(?:['+String.fromCharCode(0x2014,0x2013)+']|--)\\\\s*)?[\"'+String.fromCharCode(0x201c)+']([\\\\s\\\\S]*?)[\"'+String.fromCharCode(0x201d)+']'));",
+      "count": 1
+    }
+  ]
+}

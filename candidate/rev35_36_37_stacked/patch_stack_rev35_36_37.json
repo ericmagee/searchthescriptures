@@ -1,0 +1,555 @@
+{
+  "name": "REV35-36-37-STACKED",
+  "description": "ASK 445 Combined 3-Package Stack: Rev 35 v2 (Gemini body.contents + stand() + S-E + DECLARED CHAIN/i) + Rev 36 (E-GATE B7 + drvStripQ + Cure/K-G7 + Assume Check Build) + Rev 37 (Cure/FUM __cc_carried + multi-pass R2 __a379_passes + Get Early Alternate Save).",
+  "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
+  "ops": [
+    {
+      "id": "rev35_fix1_lib1953_fumAsk_guard",
+      "target": "lib",
+      "lib_index": 1953,
+      "find": "function fumAsk2024(src,reply,or){try{if(!or||!src||!src.body||!Array.isArray(src.body.messages)||!reply||!reply.ok||!Array.isArray(src.items)||!src.items.length)return null;",
+      "replace": "function fumAsk2024(src,reply,or){try{if(!or||!src||!src.body||!(Array.isArray(src.body.messages)||Array.isArray(src.body.contents))||!reply||!reply.ok||!Array.isArray(src.items)||!src.items.length)return null;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib1965_fumAsk_body",
+      "target": "lib",
+      "lib_index": 1965,
+      "find": "body:Object.assign({},src.body,{messages:src.body.messages.concat([{role:'assistant',content:String(reply.text==null?'':reply.text)},{role:'user',content:P.join('\\n')+(String((src.body.messages.slice(-1)[0]||{}).content||'').endsWith(xkJsonNote())?xkJsonNote():'')}])})};",
+      "replace": "body:Array.isArray(src.body.contents)?Object.assign({},src.body,{contents:src.body.contents.concat([{role:'model',parts:[{text:String(reply.text==null?'':reply.text)}]},{role:'user',parts:[{text:P.join('\\n')+(String(((src.body.contents.slice(-1)[0]||{}).parts||[]).map(p=>p&&p.text||'').join('')).endsWith(xkJsonNote())?xkJsonNote():'')}]}])}):Object.assign({},src.body,{messages:src.body.messages.concat([{role:'assistant',content:String(reply.text==null?'':reply.text)},{role:'user',content:P.join('\\n')+(String((src.body.messages.slice(-1)[0]||{}).content||'').endsWith(xkJsonNote())?xkJsonNote():'')}])})};",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2393_gate_sbTxt",
+      "target": "lib",
+      "lib_index": 2393,
+      "find": "const sbTxt=rj&&rj.choices&&rj.choices[0]&&rj.choices[0].message&&typeof rj.choices[0].message.content==='string'?rj.choices[0].message.content:null;",
+      "replace": "const sbTxt=rj&&rj.choices&&rj.choices[0]&&rj.choices[0].message&&typeof rj.choices[0].message.content==='string'?rj.choices[0].message.content:(rj&&rj.candidates&&rj.candidates[0]&&rj.candidates[0].content&&Array.isArray(rj.candidates[0].content.parts)?rj.candidates[0].content.parts.map(x=>x&&!x.thought&&typeof x.text==='string'?x.text:'').join(''):(rj&&Array.isArray(rj.content)?rj.content.filter(x=>x&&x.type==='text'&&typeof x.text==='string').map(x=>x.text).join(''):null));",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2394_gate_guard",
+      "target": "lib",
+      "lib_index": 2394,
+      "find": "const __sbOk=!!(sb&&sb.body&&Array.isArray(sb.body.messages)&&sbTxt!=null);const __fbOk=!__sbOk&&(!its.length||G.items.every(x=>x.src==='E-SCK'||x.src==='E-GATE RUD'))&&!!(j&&j.body&&Array.isArray(j.body.messages));",
+      "replace": "const __sbOk=!!(sb&&sb.body&&(Array.isArray(sb.body.messages)||Array.isArray(sb.body.contents))&&sbTxt!=null);const __fbOk=!__sbOk&&(!its.length||G.items.every(x=>x.src==='E-SCK'||x.src==='E-GATE RUD'))&&!!(j&&j.body&&(Array.isArray(j.body.messages)||Array.isArray(j.body.contents)));",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2886_pt_guard",
+      "target": "lib",
+      "lib_index": 2886,
+      "find": "if(!__j||!__j.body||!Array.isArray(__j.body.messages))continue;",
+      "replace": "if(!__j||!__j.body||!(Array.isArray(__j.body.messages)||Array.isArray(__j.body.contents)))continue;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2887_pt_extract",
+      "target": "lib",
+      "lib_index": 2887,
+      "find": "const __pt=__j.body.messages.map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):'')).join('\\n');",
+      "replace": "const __pt=(__j.body.messages||__j.body.contents||[]).map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):(Array.isArray(m.parts)?m.parts.map(c=>c&&c.text||'').join('\\n'):''))).join('\\n');",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2890_abs_pt",
+      "target": "lib",
+      "lib_index": 2890,
+      "find": "const J=PB&&Array.isArray(PB.judges)?(PB.judges.find(q=>q&&q.seat===__x.seat)||PB.judges.find(q=>q&&q.body&&Array.isArray(q.body.messages))):null;const ms=J&&J.body&&Array.isArray(J.body.messages)?J.body.messages:[];return (C[__x.seat]=ms.map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):'')).join('\\n'));",
+      "replace": "const J=PB&&Array.isArray(PB.judges)?(PB.judges.find(q=>q&&q.seat===__x.seat)||PB.judges.find(q=>q&&q.body&&(Array.isArray(q.body.messages)||Array.isArray(q.body.contents)))):null;const ms=J&&J.body?(Array.isArray(J.body.messages)?J.body.messages:(Array.isArray(J.body.contents)?J.body.contents:[])):[];return (C[__x.seat]=ms.map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):(Array.isArray(m.parts)?m.parts.map(c=>c&&c.text||'').join('\\n'):''))).join('\\n'));",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2912_lay_pt",
+      "target": "lib",
+      "lib_index": 2912,
+      "find": "const __pt=__j&&__j.body&&Array.isArray(__j.body.messages)?__j.body.messages.map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):'')).join('\\n'):'';",
+      "replace": "const __pt=__j&&__j.body&&(Array.isArray(__j.body.messages)||Array.isArray(__j.body.contents))?(__j.body.messages||__j.body.contents).map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):(Array.isArray(m.parts)?m.parts.map(c=>c&&c.text||'').join('\\n'):''))).join('\\n'):'';",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2926_sendback_guard",
+      "target": "lib",
+      "lib_index": 2926,
+      "find": "if(!j||!j.body||!Array.isArray(j.body.messages)){list.forEach(x=>not_sent.push({seat,rule:x.rule,item:x.item,why:'no panel request for this seat'}));continue;}",
+      "replace": "if(!j||!j.body||!(Array.isArray(j.body.messages)||Array.isArray(j.body.contents))){list.forEach(x=>not_sent.push({seat,rule:x.rule,item:x.item,why:'no panel request for this seat'}));continue;}",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib3480_lategate_guard",
+      "target": "lib",
+      "lib_index": 3480,
+      "find": "if(!txt.trim()||!g.body||!Array.isArray(g.body.messages))return;",
+      "replace": "if(!txt.trim()||!g.body||!(Array.isArray(g.body.messages)||Array.isArray(g.body.contents)))return;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lazy_accept_reserve_parse",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Lazy Accept Reserve Parse",
+      "find": "const retBody=ret?{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}:null;",
+      "replace": "const retBody=ret?(Array.isArray(q.body.contents)?{...q.body,contents:q.body.contents.concat([{role:'model',parts:[{text:e.text||''}]},{role:'user',parts:[{text:POSTURE.RET(first.faults)}]}])}:{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}):null;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lazy_accept_early_alt_parse",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Lazy Accept Early Alt Parse",
+      "find": "const retBody=ret?{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}:null;",
+      "replace": "const retBody=ret?(Array.isArray(q.body.contents)?{...q.body,contents:q.body.contents.concat([{role:'model',parts:[{text:e.text||''}]},{role:'user',parts:[{text:POSTURE.RET(first.faults)}]}])}:{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}):null;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lazy_accept_sj_parse",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Lazy Accept SJ Parse",
+      "find": "const retBody=ret?{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}:null;",
+      "replace": "const retBody=ret?(Array.isArray(q.body.contents)?{...q.body,contents:q.body.contents.concat([{role:'model',parts:[{text:e.text||''}]},{role:'user',parts:[{text:POSTURE.RET(first.faults)}]}])}:{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}):null;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix2_lib1346_stand_brk",
+      "target": "lib",
+      "lib_index": 1346,
+      "find": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:'SELF-SUPPORTED';",
+      "replace": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:(brk[sd]>=1?'PROP-DEPENDENT':'SELF-SUPPORTED');",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix2_lib1488_stand_brk",
+      "target": "lib",
+      "lib_index": 1488,
+      "find": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:'SELF-SUPPORTED';};",
+      "replace": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:(brk[sd]>=1?'PROP-DEPENDENT':'SELF-SUPPORTED');};",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix3_bsb_se_split_and_neg",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Save Body",
+      "find": "  for(const s of SY.split(/\\n|(?<=[.!?])\\s+(?=[A-Z*_\"“])/)){const m=s.match(/(?<!\\b(?:against|to|for|of|from|with|by|on|over|at)\\s+(?:the\\s+)?)\\b(?:the\\s+)?(defender|challenger)\\b(?!['’]s)((?:(?!\\b(?:judge|seat|panel|synthesis|defender|challenger)\\b(?!['’]s))[^.;:]){0,60}?)\\b([Ww]ithdr(?:ew|awn)|[Cc]onced(?:ed|es)|[Rr]etract(?:ed|s)|[Dd]ropped)\\b|\\b([Ww]ithdrawn|[Cc]onceded|[Rr]etracted|[Dd]ropped)\\s+by\\s+(?:the\\s+)?(defender|challenger)\\b/);if(!m)continue;\n   if(/\\b(?:no|not|never|nothing|neither|nor|\\w+n['’]t)\\b/i.test((m[2]||'')+' '+s.slice(Math.max(0,m.index-40),m.index))||/^\\s+(?:no|not(?!\\s+only\\b)|none|nothing|neither|zero|0)\\b/i.test(s.slice(m.index+m[0].length,m.index+m[0].length+25)))continue;",
+      "replace": "  for(const s of SY.split(/\\n|(?<=[.!?][*_\"”’']*)\\s+(?=[A-Z*_\"“])/)){const m=s.match(/(?<!\\b(?:against|to|for|of|from|with|by|on|over|at)\\s+(?:the\\s+)?)\\b(?:the\\s+)?(defender|challenger)\\b(?!['’]s)((?:(?!\\b(?:judge|seat|panel|synthesis|defender|challenger)\\b(?!['’]s))[^.;:]){0,60}?)\\b([Ww]ithdr(?:ew|awn)|[Cc]onced(?:ed|es)|[Rr]etract(?:ed|s)|[Dd]ropped)\\b|\\b([Ww]ithdrawn|[Cc]onceded|[Rr]etracted|[Dd]ropped)\\s+by\\s+(?:the\\s+)?(defender|challenger)\\b/);if(!m)continue;\n   if(/\\b(?:no|not|never|nothing|neither|nor|\\w+n['’]t)\\b/i.test((m[2]||'')+' '+s.slice(0,m.index).split(/[.;:!?]/).pop())||/^\\s+(?:no|not(?!\\s+only\\b)|none|nothing|neither|zero|0)\\b/i.test(s.slice(m.index+m[0].length,m.index+m[0].length+25)))continue;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_lib1647_dc_ci",
+      "target": "lib",
+      "lib_index": 1647,
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_lib2199_dc_ci",
+      "target": "lib",
+      "lib_index": 2199,
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_lib3763_dc_ci",
+      "target": "lib",
+      "lib_index": 3763,
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_build_synthesis_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Synthesis",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_indep_verdict_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Independent Verdict",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_bsb_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Save Body",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_panel_build_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Panel Build",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_format_md_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Format Markdown",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_d4_build_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D4 Build",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_d4_extract_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D4 Extract",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_c4_build_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C4 Build",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_c4_extract_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C4 Extract",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_close_enforcer_build_dc_ci",
+      "target": "node",
+      "workflow": "main",
+      "node": "Close Enforcer Build",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_judge_contradiction_build_dc_ci",
+      "target": "node",
+      "workflow": "main",
+      "node": "Judge Contradiction Build",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_judge_contradiction_record_dc_ci",
+      "target": "node",
+      "workflow": "main",
+      "node": "Judge Contradiction Record",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev36_fix2_lib532_drvStripQ_helper",
+      "target": "lib",
+      "lib_index": 532,
+      "find": "const DRV_WORDS=/\\b(?:unanswered|not answered|unnamed|not named|none named|neither named|unaddressed)\\b/i;",
+      "replace": "const DRV_WORDS=/\\b(?:unanswered|not answered|unnamed|not named|none named|neither named|unaddressed)\\b/i;const drvStripQ=(()=>{const oq=String.fromCharCode(0x201c),cq=String.fromCharCode(0x201d),os=String.fromCharCode(0x2018),cs=String.fromCharCode(0x2019);const re=new RegExp('\"[^\"]*\"|'+oq+'[^'+cq+']*'+cq+'|(^|[\\\\s(\\\\[])[\\''+os+'](?:[^\\''+os+cs+']|[\\''+cs+'](?=[A-Za-z]))*?[\\''+cs+'](?=$|[\\\\s.,;:!?)\\\\]])','g');return s=>String(s||'').replace(/\\\\+\"/g,'\"').replace(re,'$1 ');})();",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib786_kg1_drvStripQ",
+      "target": "lib",
+      "lib_index": 786,
+      "find": "else if(conc===0&&DRV_WORDS.test(line))",
+      "replace": "else if(conc===0&&DRV_WORDS.test(drvStripQ(line)))",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib787_kg4_conceded_drvStripQ",
+      "target": "lib",
+      "lib_index": 787,
+      "find": "else if(!DRV_WORDS.test(line)&&kg4Conceded(line,side))",
+      "replace": "else if(!DRV_WORDS.test(drvStripQ(line))&&kg4Conceded(line,side))",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib850_g4Press_g4Unans_drvStripQ",
+      "target": "lib",
+      "lib_index": 850,
+      "find": "function g4Press2024(line){const o=String(line||'').replace(/\\\\+\"/g,'\"').replace(/\"[^\"]*\"|“[^”]*”|(^|[\\s(\\[])['‘](?:[^'‘’]|['’](?=[A-Za-z]))*?['’](?=$|[\\s.,;:!?)\\]])/g,'$1 ');",
+      "replace": "function g4Press2024(line){const o=drvStripQ(line);",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib850_g4Unans_drvStripQ",
+      "target": "lib",
+      "lib_index": 850,
+      "find": "function g4Unans2024(line){const s=String(line||'');if(DRV_WORDS.test(s)||g4Press2024(s))return true;",
+      "replace": "function g4Unans2024(line){const s=String(line||'');if(DRV_WORDS.test(drvStripQ(s))||g4Press2024(s))return true;",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib851_g4Unans_ground_drvStripQ",
+      "target": "lib",
+      "lib_index": 851,
+      "find": "const g=s.slice(i).replace(/\"[^\"]*\"|\\u201c[^\\u201d]*\\u201d|(^|[\\s(\\[])['\\u2018](?:[^'\\u2018\\u2019]|['\\u2019](?=[A-Za-z]))*?['\\u2019](?=$|[\\s.,;:!?)\\]])/g,'$1 ');",
+      "replace": "const g=drvStripQ(s.slice(i));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix2_lib2095_drvWords7_drvStripQ",
+      "target": "lib",
+      "lib_index": 2095,
+      "find": "if(!cZero||!DRV_WORDS7.test(line))continue;",
+      "replace": "if(!cZero||!DRV_WORDS7.test(drvStripQ(line)))continue;",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix3_lib1302_cureForcedAdd_kg7",
+      "target": "lib",
+      "lib_index": 1302,
+      "find": "if(!x||x.rule!=='K-G4'||x.status!=='CURED'||!/^forced link: a FORCED line\\b/.test(String(x.why||'')))continue;",
+      "replace": "if(!x||(x.rule!=='K-G4'&&x.rule!=='K-G7')||x.status!=='CURED'||!/^forced link: a FORCED line\\b/.test(String(x.why||'')))continue;",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix3_lib1303_cureForcedAdd_pair_dedupe",
+      "target": "lib",
+      "lib_index": 1303,
+      "find": "const T=cureJText(s,!!panel).split('\\n');if(T.some(l=>nl(l)===nl(fl)))continue;const tl=T.filter(l=>nl(l)===nl(col));if(tl.length!==1)continue;const t0=tl[0];",
+      "replace": "const fPair=l=>{const m=nl(l).match(/^\\s*(?:[-*]|\\d+[.)])?\\s*FORCED(?:\\s*\\([^)]*\\))?\\s*:\\s*(D\\d+\\s+vs\\.?\\s+C\\d+)\\b/i);return m?m[1].replace(/\\s+vs\\.?\\s+/i,' vs ').toUpperCase():null;};const fp=fPair(fl);const T=cureJText(s,!!panel).split('\\n');if(T.some(l=>nl(l)===nl(fl)||(fp&&fPair(l)===fp)))continue;const tl=T.filter(l=>nl(l)===nl(col));if(tl.length!==1)continue;const t0=tl[0];",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix3_map_je_no_raw_cure",
+      "target": "map_edit",
+      "key": "Judge Enforcer Build",
+      "p_index": 21,
+      "find": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));for(const __n of [\"Panel Cure Normalize 1\",\"Panel Cure Normalize 2\",\"Panel Cure Normalize 3\"]){try{if(!__L[__n]().isExecuted)continue;for(const __it of __L[__n]().all()){const __c=__it.json&&__it.json.cure,__r=__it.json&&__it.json.reply;if(!__c||!__r||!__r.text||!judges.some(j=>j.seat===__c.seat))continue;__ecfJ.push({seat:__c.seat,t:String(__r.text).replace(/\\\\n/g,'\\n').replace(/\\\\\"/g,'\"').split('\\n').map(x=>x.replace(/^\\s*\"(?:reasoning|reason)\"\\s*:\\s*\"/,'')).join('\\n')});}}catch(e){}}",
+      "replace": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix3_map_alt_je_no_raw_cure",
+      "target": "map_edit",
+      "key": "Alt Judge Enforcer Build",
+      "p_index": 19,
+      "find": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));for(const __n of [\"Alternate Cure Normalize\"]){try{if(!__L[__n]().isExecuted)continue;for(const __it of __L[__n]().all()){const __c=__it.json&&__it.json.cure,__r=__it.json&&__it.json.reply;if(!__c||!__r||!__r.text||!judges.some(j=>j.seat===__c.seat))continue;__ecfJ.push({seat:__c.seat,t:String(__r.text).replace(/\\\\n/g,'\\n').replace(/\\\\\"/g,'\"').split('\\n').map(x=>x.replace(/^\\s*\"(?:reasoning|reason)\"\\s*:\\s*\"/,'')).join('\\n')});}}catch(e){}}",
+      "replace": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix3_map_r2_alt_je_no_raw_cure",
+      "target": "map_edit",
+      "key": "R2 Alt Judge Enforcer Build",
+      "p_index": 19,
+      "find": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));for(const __n of [\"R2 Alternate Cure Normalize\"]){try{if(!__L[__n]().isExecuted)continue;for(const __it of __L[__n]().all()){const __c=__it.json&&__it.json.cure,__r=__it.json&&__it.json.reply;if(!__c||!__r||!__r.text||!judges.some(j=>j.seat===__c.seat))continue;__ecfJ.push({seat:__c.seat,t:String(__r.text).replace(/\\\\n/g,'\\n').replace(/\\\\\"/g,'\"').split('\\n').map(x=>x.replace(/^\\s*\"(?:reasoning|reason)\"\\s*:\\s*\"/,'')).join('\\n')});}}catch(e){}}",
+      "replace": "const __ecfJ=judges.map(j=>({seat:j.seat,t:j.t}));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix1_lib1752_b7_acx_skip",
+      "target": "lib",
+      "lib_index": 1752,
+      "find": "for(const x of (typeof B7==='object'&&B7.diff?B7.diff(T0,T1,ctx&&ctx.R):[]))items.push(x);",
+      "replace": "{const __ap7=new Set(R1.applied||[]),__ax7=new Set((its||[]).filter(y=>y&&y.rule==='E-ASSUME'&&y.acx&&y.acx.side&&y.acx.n!=null&&__ap7.has(y.sid)).map(y=>String(y.acx.side).toUpperCase()+'|'+Number(y.acx.n)));for(const x of (typeof B7==='object'&&B7.diff?B7.diff(T0,T1,ctx&&ctx.R,{skip:(c,nr,p0)=>!p0&&__ax7.has(c.side+'|'+c.n)&&!/\\b(?:misses|fails|unanswered|not\\s+answered|no\\s+answer)\\b/i.test(c.seg)}):[]))items.push(x);}",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix1_lib2493_gRefs_helper",
+      "target": "lib",
+      "lib_index": 2493,
+      "find": "const refs=s=>{const o=new Set();for(const m of String(s||'').matchAll(/\\b((?:[1-3]\\s)?[A-Z][a-z]+)\\s+(\\d+):(\\d+)/g))o.add(m[1].toLowerCase()+' '+m[2]+':'+m[3]);return o;};",
+      "replace": "const refs=s=>{const o=new Set();for(const m of String(s||'').matchAll(/\\b((?:[1-3]\\s)?[A-Z][a-z]+)\\s+(\\d+):(\\d+)/g))o.add(m[1].toLowerCase()+' '+m[2]+':'+m[3]);return o;};const fmtR=r=>String(r||'').replace(/\\b[a-z]/g,c=>c.toUpperCase());const __b7D=String.fromCharCode(0x2014,0x2013);const segClean=s=>String(s||'').replace(/\\\\+\"/g,'\"').replace(/[*_`]+/g,'').replace(new RegExp(',?\\\\s*\\\\b(?:while|whereas|although|though)\\\\b(?![^.;\\\\n'+__b7D+']*\\\\b(?:not|never|no|misses|fails|unanswered)\\\\b)[^.;\\\\n'+__b7D+']*?\\\\b(?:meet|meets|answered|stands?)\\\\b[^.;\\\\n'+__b7D+']*','ig'),'').replace(/\\b(?:not(?:\\s+(?:on|from|because\\s+of|over))?|rather\\s+than(?:\\s+(?:on|from))?|instead\\s+of(?:\\s+(?:on|from))?|apart\\s+from)\\s+(?:(?:[1-3]\\s)?[A-Z][a-z]+\\s+\\d+:\\d+(?:\\s*(?:,|and|&)\\s*(?:[1-3]\\s)?[A-Z][a-z]+\\s+\\d+:\\d+)*)/g,'');const gRefs=s=>refs(segClean(s));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix1_lib2495_chkTo_cl_noncontradicting",
+      "target": "lib",
+      "lib_index": 2495,
+      "find": "const still=h[2].split(/(?=\\bpremises?\\s+\\d+)/i).some(s=>{const m=s.match(/^premises?\\s+(\\d+)/i);return m&&+m[1]===+p.n&&/\\bUNEXHIBITED\\b/i.test(s);});return {ok:!still,kind:'CL',why:still?'the CHANGE TO still counts premise '+p.n+' UNEXHIBITED':'the CHANGE TO no longer counts premise '+p.n+' UNEXHIBITED'};",
+      "replace": "const segs=h[2].split(/(?=\\bpremises?\\s+\\d+)/i).filter(s=>{const m=s.match(/^premises?\\s+(\\d+)/i);return m&&+m[1]===+p.n&&/\\bUNEXHIBITED\\b/i.test(s);});if(!segs.length)return {ok:true,kind:'CL',why:'the CHANGE TO no longer counts premise '+p.n+' UNEXHIBITED'};const bad=p.refs||[];const gr=new Set();for(const s of segs)for(const r of gRefs(s))gr.add(r);const kept=bad.filter(r=>gr.has(r));const oth=[...gr].filter(r=>!bad.includes(r));const ok=!kept.length&&oth.length>0;return {ok,kind:'CL',why:ok?'the CHANGE TO counts premise '+p.n+' UNEXHIBITED on '+oth.map(fmtR).join(', ')+' without '+(p.verses||'the contradicted verse'):(kept.length?'the CHANGE TO still counts premise '+p.n+' UNEXHIBITED on '+kept.map(fmtR).join(', '):'the CHANGE TO still counts premise '+p.n+' UNEXHIBITED with no other cited verse')};",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix1_lib2508_scan_gRefs_and_diff_skip",
+      "target": "lib",
+      "lib_index": 2508,
+      "find": "for(const r of refs(seg)){const o=acs.filter(x=>x.p.rl===rl&&refs(x.p.v).has(r));",
+      "replace": "for(const r of gRefs(seg)){const o=acs.filter(x=>x.p.rl===rl&&refs(x.p.v).has(r));",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix1_lib2508_diff_opts",
+      "target": "lib",
+      "lib_index": 2508,
+      "find": "function diff(T0,T1,R){const s0=scan(T0,R),s1=scan(T1,R);const m0=new Map(s0.map(x=>[x.key,new Set(x.refs)]));const out=[];const cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+' [...]':s;};\n   for(const c of s1){const p0=m0.get(c.key);const nr=p0?c.refs.filter(r=>!p0.has(r)):c.refs;if(!nr.length)continue;",
+      "replace": "function diff(T0,T1,R,opts){const s0=scan(T0,R),s1=scan(T1,R);const m0=new Map(s0.map(x=>[x.key,new Set(x.refs)]));const sk=opts&&opts.skip;const out=[];const cut=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+' [...]':s;};\n   for(const c of s1){const p0=m0.get(c.key);const nr=p0?c.refs.filter(r=>!p0.has(r)):c.refs;if(!nr.length)continue;if(sk&&sk(c,nr,p0))continue;",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix4_acb_l27_vp524Verses_dashes",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Build",
+      "find": "const vp524Verses=ts=>{const by=new Map();const put=(r,w)=>{if(!by.has(r))by.set(r,[]);by.get(r).push(w);};for(const t0 of ts){const t=String(t0||'').replace(/[*_`]+/g,'');for(const m of t.matchAll(/((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d+:\\d+(?:[-\\u2013]\\d+)?)(?: margin)?:?[ \\t]*[\"\\u201c]([^\"\\u201d\\n]{2,})[\"\\u201d]/g))put(m[1],m[2]);for(const m of t.matchAll(/[\"\\u201c]([^\"\\u201d\\n]{2,})[\"\\u201d][ \\t]*(?:\\[L[1-4]\\][ \\t]*)?\\([ \\t]*((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d+:\\d+(?:[-\\u2013]\\d+)?)(?:[ \\t]*(?:[,;]|\\[L[1-4]\\])[^()\\n]*)?\\)/g))put(m[2],m[1]);}",
+      "replace": "const _d524=String.fromCharCode(0x2014,0x2013),_oq524=String.fromCharCode(0x201c),_cq524=String.fromCharCode(0x201d),_r1_524=new RegExp('((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\\\d+:\\\\d+(?:[-'+_d524[1]+']\\\\d+)?)(?: margin)?:?[ \\\\t]*(?:(?:['+_d524+']|--)[ \\\\t]*)?[\"'+_oq524+']([^\"'+_cq524+'\\\\n]{2,})[\"'+_cq524+']','g'),_r2_524=new RegExp('[\"'+_oq524+']([^\"'+_cq524+'\\\\n]{2,})[\"'+_cq524+'][ \\\\t]*(?:\\\\[L[1-4]\\\\][ \\\\t]*)?\\\\([ \\\\t]*((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\\\d+:\\\\d+(?:[-'+_d524[1]+']\\\\d+)?)(?:[ \\\\t]*(?:[,;]|\\\\[L[1-4]\\\\])[^()\\\\n]*)?\\\\)','g');const vp524Verses=ts=>{const by=new Map();const put=(r,w)=>{if(!by.has(r))by.set(r,[]);by.get(r).push(w);};for(const t0 of ts){const t=String(t0||'').replace(/[*_`]+/g,'');for(const m of t.matchAll(_r1_524))put(m[1],m[2]);for(const m of t.matchAll(_r2_524))put(m[2],m[1]);}",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix4_acb_l38_press_ltag",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Build",
+      "find": "const rm=l.match(/^(?:[-•]\\s*)?((?:[1-3]\\s)?[A-Za-z]",
+      "replace": "const rm=l.match(/^(?:[-•]\\s*)?(?:\\[L[1-4]\\]\\s*)?((?:[1-3]\\s)?[A-Za-z]",
+      "count": 1
+    },
+    {
+      "id": "rev36_fix4_acb_l39_press_dash",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Build",
+      "find": "const q=l.slice(rm[0].length).match(/^\\s*(?:margin\\s*)?:?\\s*[\"\\u201c]([\\s\\S]*?)[\"\\u201d]/);",
+      "replace": "const q=l.slice(rm[0].length).match(new RegExp('^\\\\s*(?:margin\\\\s*)?:?\\\\s*(?:(?:['+String.fromCharCode(0x2014,0x2013)+']|--)\\\\s*)?[\"'+String.fromCharCode(0x201c)+']([\\\\s\\\\S]*?)[\"'+String.fromCharCode(0x201d)+']'));",
+      "count": 1
+    },
+    {
+      "id": "rev37_part1_lib2000_panel_cure_cc",
+      "target": "lib",
+      "lib_index": 2000,
+      "find": " const __fd=!!(it.json&&it.json.fum_done);const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,trial_only_skip:__ts,why:it.json.cure.skip}:cureText(it.json);const __fum=__fd?null:fumAsk2024(src,reply,src&&src.jidx===5); /* pkgFUM */",
+      "replace": " const __fd=!!(it.json&&it.json.fum_done);const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const __cnN=(src&&src.who==='panel'&&typeof src.idx==='number')?('Panel Cure Call '+(src.idx+1)+' openrouter'):'Cure Call openrouter';const __cnF=(src&&src.who==='panel'&&typeof src.idx==='number')?('FUM Call Panel '+(src.idx+1)+' openrouter'):'FUM Call openrouter';const __ccE=(j,n)=>(j&&(j.usage||j.usageMetadata))?[{n,model:j.model||null,modelVersion:j.modelVersion||null,id:j.id||null,responseId:j.responseId||null,created:j.created||null,usage:j.usage||null,usageMetadata:j.usageMetadata||null}]:[];const __cc=__fd?((it.json.fum_first&&Array.isArray(it.json.fum_first.cc_calls)?it.json.fum_first.cc_calls:[]).concat(__ccE(it.json.fum_call,__cnF))):((it.json&&it.json.cure&&it.json.cure.skip)?[]:__ccE(it.json,__cnN));const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,trial_only_skip:__ts,why:it.json.cure.skip}:cureText(it.json);if(reply&&typeof reply==='object')reply.cc_calls=__cc;const __fum=__fd?null:fumAsk2024(src,reply,src&&src.jidx===5); /* pkgFUM */",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_lib2001_return_cc",
+      "target": "lib",
+      "lib_index": 2001,
+      "find": " return {json:{...(__fum?{fum:__fum}:{}),cure:(c=>{if(!c||!c.body)return c;const p=enfPrompt(c.body);return p==null?c:Object.assign({},c,{body:{messages:[{role:'user',content:p}]}});})(src||(it.json&&it.json.cure)||null),reply}};  });",
+      "replace": " return {json:{...(__fum?{fum:__fum}:{}),cure:(c=>{if(!c||!c.body)return c;const p=enfPrompt(c.body);return p==null?c:Object.assign({},c,{body:{messages:[{role:'user',content:p}]}});})(src||(it.json&&it.json.cure)||null),reply,cc_calls:__cc}};  });",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_lib2002_alt_cure_cc",
+      "target": "lib",
+      "lib_index": 2002,
+      "find": " const __fd=!!(it.json&&it.json.fum_done);const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,trial_only_skip:__ts,why:it.json.cure.skip}:cureText(it.json);const __fum=__fd?null:fumAsk2024(src,reply,true); /* pkgFUM */",
+      "replace": " const __fd=!!(it.json&&it.json.fum_done);const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const __ccE=(j,n)=>(j&&(j.usage||j.usageMetadata))?[{n,model:j.model||null,modelVersion:j.modelVersion||null,id:j.id||null,responseId:j.responseId||null,created:j.created||null,usage:j.usage||null,usageMetadata:j.usageMetadata||null}]:[];const __cc=__fd?((it.json.fum_first&&Array.isArray(it.json.fum_first.cc_calls)?it.json.fum_first.cc_calls:[]).concat(__ccE(it.json.fum_call,'FUM Call Alternate openrouter'))):((it.json&&it.json.cure&&it.json.cure.skip)?[]:__ccE(it.json,'Alternate Cure Call openrouter'));const reply=__fd?fumJoin2024(it.json.fum_first,cureText(it.json.fum_call||{}),it.json.fum_items,it.json.fum_others,src):(it.json&&it.json.cure&&it.json.cure.skip)?{ok:false,text:null,trial_only_skip:__ts,why:it.json.cure.skip}:cureText(it.json);if(reply&&typeof reply==='object')reply.cc_calls=__cc;const __fum=__fd?null:fumAsk2024(src,reply,true); /* pkgFUM */",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_map_pcc_carry_cc",
+      "target": "map_edit",
+      "key": "Panel Cure Check",
+      "p_index": 200,
+      "find": "return [{json:{...PP,bodies,summary,alt_needed,enforcer_log}}];",
+      "replace": "const __cc_carried=(Array.isArray(PP.__cc_carried)?PP.__cc_carried:[]).concat(rs.flatMap(x=>(x&&Array.isArray(x.cc_calls))?x.cc_calls:[]));return [{json:{...PP,__cc_carried,bodies,summary,alt_needed,enforcer_log}}];",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_lib1642_ams_carry_cc",
+      "target": "lib",
+      "lib_index": 1642,
+      "find": "return [{json:{...PP,enforcer_log,sb_apply,bodies,summary,panel_effective,alternates_seated:S.qualify_alternate?[]:seated,drv_removed:S.qualify_alternate?[]:removed,alternates_tried:tried,qualify_alternate:S.qualify_alternate||null}}];",
+      "replace": "const __cc_carried=(Array.isArray(PP.__cc_carried)?PP.__cc_carried:[]).concat(CN.flatMap(x=>(x&&Array.isArray(x.cc_calls))?x.cc_calls:[]));return [{json:{...PP,__cc_carried,enforcer_log,sb_apply,bodies,summary,panel_effective,alternates_seated:S.qualify_alternate?[]:seated,drv_removed:S.qualify_alternate?[]:removed,alternates_tried:tried,qualify_alternate:S.qualify_alternate||null}}];",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part2_pass_accumulate_nodes_in_passes",
+      "target": "node",
+      "workflow": "main",
+      "node": "Pass Accumulate",
+      "find": "const __o=__AMOUT[0].json;const passes=(__ST.passes||[]).concat([{pass:__ST.pass||((__ST.passes||[]).length+2),a2r:__a2r,error:__err}]);\nreturn [{json:{...__o,__a379:{passes,nodes:__err?{}:(__in.__a379_nodes||{})}}}]; ",
+      "replace": "const __o=__AMOUT[0].json;const __pNodes=__err?{}:(__in.__a379_nodes||{});const passes=(__ST.passes||[]).concat([{pass:__ST.pass||((__ST.passes||[]).length+2),a2r:__a2r,error:__err,nodes:__pNodes}]);\nreturn [{json:{...__o,__a379:{passes,nodes:__pNodes}}}];",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part2_alternate_merge_forward_passes",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Alternate Merge",
+      "find": "if(!r)r=$('Alternate Merge 1').first().json;const {__a379,...x}=r;",
+      "replace": "if(!r)r=$('Alternate Merge 1').first().json;const {__a379,...x}=r;if(__a379&&Array.isArray(__a379.passes))x.__a379_passes=__a379.passes;",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part2_part3_panel_done_forward",
+      "target": "node",
+      "workflow": "main",
+      "node": "Panel Done",
+      "find": "const d=$input.first().json||{};\nif(d.written!==true)throw new Error('ORACLE_DEBATE_V1: derive_debate_outcome did not write: '+String(d.reason||JSON.stringify(d)).slice(0,300)+RT);\nconst jb=(d.judged_by||[]).slice().sort().join(',');const pe=P.panel_effective.slice().sort().join(',');\nif(jb!==pe)throw new Error('ORACLE_DEBATE_V1: judged_by ['+jb+'] differs from panel_expected ['+pe+'].'+RT);\n$execution.customData.set('outcome',String(d.outcome));\nreturn [{json:{run_token:TOK,debate_id:P.debate_id,judgments:out,outcome:d.outcome,panel_verdict:d.panel_verdict,panel_split:d.panel_split,judged_by:d.judged_by,panel_expected:P.panel_effective,substitution:P.substitution}}];",
+      "replace": "const __eaSave=$input.all().map(x=>x&&x.json).filter(x=>x&&typeof x==='object'&&x.reply&&typeof x.reply==='object');\nconst d=(()=>{try{if($('Derive Outcome').isExecuted)return $('Derive Outcome').first().json||{};}catch(e){}return $input.first().json||{};})();\nif(d.written!==true)throw new Error('ORACLE_DEBATE_V1: derive_debate_outcome did not write: '+String(d.reason||JSON.stringify(d)).slice(0,300)+RT);\nconst jb=(d.judged_by||[]).slice().sort().join(',');const pe=P.panel_effective.slice().sort().join(',');\nif(jb!==pe)throw new Error('ORACLE_DEBATE_V1: judged_by ['+jb+'] differs from panel_expected ['+pe+'].'+RT);\n$execution.customData.set('outcome',String(d.outcome));\nreturn [{json:{run_token:TOK,debate_id:P.debate_id,judgments:out,outcome:d.outcome,panel_verdict:d.panel_verdict,panel_split:d.panel_split,judged_by:d.judged_by,panel_expected:P.panel_effective,substitution:P.substitution,__cc_carried:Array.isArray(P.__cc_carried)?P.__cc_carried:[],__a379_passes:Array.isArray(P.__a379_passes)?P.__a379_passes:[],__ea_save:__eaSave}}];",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part2_lib3859_a379_carried",
+      "target": "lib",
+      "lib_index": 3859,
+      "find": "const __A379=(()=>{let k=0;try{if($('Pass Accumulate').isExecuted)k=(($('Pass Accumulate').first().json.__a379||{}).passes||[]).length;}catch(e){k=0;}const P=[];for(let r=0;r<k;r++){const it=$('Pass Accumulate').all(0,r);P.push(((it[0]||{}).json||{}).__a379||{});}return n=>{const it=[].concat(...P.map(p=>((p.nodes||{})[n]&&p.nodes[n].ran)?p.nodes[n].items:[])).map(json=>({json}));const ran=P.some(p=>(p.nodes||{})[n]&&p.nodes[n].ran);return {isExecuted:ran,all:()=>it,first:()=>it[0]};};})();  ",
+      "replace": "const __A379=(()=>{let P=[];try{const __in0=$input.first().json||{};if(Array.isArray(__in0.__a379_passes)&&__in0.__a379_passes.length)P=__in0.__a379_passes;}catch(e){}if(!P.length){try{if($('Panel Done').isExecuted){const __pd=$('Panel Done').first().json||{};if(Array.isArray(__pd.__a379_passes)&&__pd.__a379_passes.length)P=__pd.__a379_passes;}}catch(e){}}if(!P.length){try{if($('Alternate Merge').isExecuted){const __am=$('Alternate Merge').first().json||{};if(Array.isArray(__am.__a379_passes)&&__am.__a379_passes.length)P=__am.__a379_passes;}}catch(e){}}if(!P.length){let k=0;try{if($('Pass Accumulate').isExecuted)k=(($('Pass Accumulate').first().json.__a379||{}).passes||[]).length;}catch(e){k=0;}for(let r=0;r<k;r++){try{const it=$('Pass Accumulate').all(0,r);P.push(((it[0]||{}).json||{}).__a379||{});}catch(e){}}}return n=>{const it=[].concat(...P.map(p=>((p&&p.nodes||{})[n]&&p.nodes[n].ran)?p.nodes[n].items:[])).map(json=>({json}));const ran=P.some(p=>p&&p.nodes&&p.nodes[n]&&p.nodes[n].ran);return {isExecuted:ran,all:()=>it,first:()=>it[0]};};})();",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part3_lib3870_add_ea_save",
+      "target": "lib",
+      "lib_index": 3870,
+      "find": "()=>__A379('R2 Lazy Accept Alt Call')];",
+      "replace": "()=>__A379('R2 Lazy Accept Alt Call'),()=>$('Get Early Alternate Save')];",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_part3_lib3879_3880_dedupe_and_carry",
+      "target": "lib",
+      "lib_index": 3879,
+      "find": "try{for(const f of __CL){const n=(String(f).match(/(?:\\$|__A379)\\('(.+)'\\)/)||[])[1]||'?';  let a;try{if(!f().isExecuted)continue;a=f().all();}catch(x){continue;}",
+      "replace": "const __ccErr=[];try{for(const f of __CL){const n=(String(f).match(/(?:\\$|__A379)\\('(.+)'\\)/)||[])[1]||'?';  let a;try{if(!f().isExecuted)continue;a=f().all();}catch(x){__ccErr.push(n+': '+String(x&&x.message||x).slice(0,120));continue;}",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part1_part3_lib3880_dedupe_and_carry",
+      "target": "lib",
+      "lib_index": 3880,
+      "find": " a.forEach((x,k)=>{let j=(x&&x.json)||{};if(n==='Get Early Alternate'){j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage&&!j.usageMetadata)return;}  if(j.id){if(__SN.has(j.id))return;__SN.add(j.id);}__CC.push(__CU(n,k,j));});}}catch(x){}",
+      "replace": " a.forEach((x,k)=>{let j=(x&&x.json)||{};let __eaRowId=null;if(n==='Get Early Alternate'||n==='Get Early Alternate Save'){__eaRowId=x&&x.json&&x.json.id!=null?'ea_row:'+x.json.id:null;j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage&&!j.usageMetadata)return;}const __dk=j.id||j.responseId||__eaRowId;if(__dk){if(__SN.has(__dk))return;__SN.add(__dk);}__CC.push(__CU(n,k,j));});}}catch(x){__ccErr.push('loop: '+String(x&&x.message||x).slice(0,120));}try{let __cr=[];try{const __in0=$input.first().json||{};if(Array.isArray(__in0.__cc_carried))__cr=__in0.__cc_carried;}catch(e){}if(!__cr.length){for(const __fn of [()=>$('Panel Done'),()=>$('Alternate Merge'),()=>$('Panel Cure Check')]){try{if(__fn().isExecuted){const __v=__fn().first().json&&__fn().first().json.__cc_carried;if(Array.isArray(__v)&&__v.length){__cr=__v;break;}}}catch(e){}}}let __ck=0;for(const c of __cr){if(!c||(!c.usage&&!c.usageMetadata))continue;const __dk=c.id||c.responseId||null;if(__dk){if(__SN.has(__dk))continue;__SN.add(__dk);}else if(__CC.some(e=>e.n===c.n))continue;__CC.push(__CU(c.n||'Carried Cure Call',__ck++,c));}}catch(x){}try{const __in0=$input.first().json||{};const __eas=Array.isArray(__in0.__ea_save)?__in0.__ea_save:[];__eas.forEach((r,k)=>{if(!r||!r.reply||typeof r.reply!=='object')return;const j=r.reply;if(!j.usage&&!j.usageMetadata)return;const __eaRowId=r.id!=null?'ea_row:'+r.id:null;const __dk=j.id||j.responseId||__eaRowId;if(__dk){if(__SN.has(__dk))return;__SN.add(__dk);}__CC.push(__CU('Get Early Alternate Save',k,j));});}catch(x){}",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part3_panel_tokens_stub",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Panel Tokens",
+      "find": "$(\"Close Group Retry Call openrouter\");$(String());}",
+      "replace": "$(\"Close Group Retry Call openrouter\");$(\"Get Early Alternate Save\");$(\"Panel Done\");$(\"Alternate Merge\");$(\"Panel Cure Check\");$(String());}",
+      "expect": 1
+    },
+    {
+      "id": "rev37_part3_salvage_tokens_stub",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Salvage Tokens",
+      "find": "$(\"Close Group Retry Call openrouter\");$(String());}",
+      "replace": "$(\"Close Group Retry Call openrouter\");$(\"Get Early Alternate Save\");$(\"Panel Done\");$(\"Alternate Merge\");$(\"Panel Cure Check\");$(String());}",
+      "expect": 1
+    }
+  ]
+}

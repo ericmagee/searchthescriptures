@@ -1,0 +1,274 @@
+{
+  "package": "REV36-GATE-B7-CURE-FP-AND-PRESS",
+  "workflow_id": "moMxiV4Irg1uRBZN",
+  "base_file": "live_snapshots/wf_main_rev33_34_readback.json",
+  "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
+  "base_lib_sha16": "171e5ebb4ca4b86d",
+  "new_lib_sha16": "a583d04dc7d24487",
+  "base_map_sha16_engine": "d71cdd65995d47c4",
+  "new_map_sha16_engine": "0b944b583c7cae7c",
+  "candidate_file": "candidate/rev36_gate_b7_and_cure_fp/wf_main_rev36.json",
+  "candidate_sha256": "15e6720532286662e6a3b9099dd86c2c9608f25815442dd483e700b33036c072",
+  "nodes_changed_count": 2,
+  "nodes_changed": [
+    "Assume Check Build",
+    "Shared Library"
+  ],
+  "node_hashes": {
+    "Assume Check Build": {
+      "id": "19338db8-d870-43f6-3097-6d8a88ce9371",
+      "base_sha256": "2f54ca198259d6c57b72abfbd31e8c605cba5810726fb7450569cee0742d54d8",
+      "cand_sha256": "de294261cc71abb5a33f5bef5621e96a49151ec3277984ebc3c118ce8b8b75f0",
+      "base_len": 20196,
+      "cand_len": 20602,
+      "delta_chars": 406
+    },
+    "Shared Library": {
+      "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+      "base_sha256": "8004941741a59edb1f7947a8231de195c8287582e19856621b29025528da4fd9",
+      "cand_sha256": "7a769de311b281a9c187b309be620724e47fe500958028d24863ae3730ce8c5f",
+      "base_len": 1497711,
+      "cand_len": 1498318,
+      "delta_chars": 607
+    }
+  },
+  "map_sources_changed_count": 39,
+  "map_sources_changed": [
+    {
+      "entry": "Alt Gate Build",
+      "old_n": 321416,
+      "new_n": 323146,
+      "sha256": "8671fcf8d94c68ae5d8ab0fe65bf6714e66687c61d04178c486a23c10d2a1e90"
+    },
+    {
+      "entry": "Alt Gate Record",
+      "old_n": 435289,
+      "new_n": 437019,
+      "sha256": "e01ab2af715d7107eace31ba3478ec06319d836afc6db060ce98cff3f376a286"
+    },
+    {
+      "entry": "Alt Judge Enforcer Build",
+      "old_n": 156363,
+      "new_n": 157161,
+      "sha256": "8f1bdd92931fab5abbbea6d94d08d793b476ca4d470b49dae746e2e545812eb0"
+    },
+    {
+      "entry": "Alt Late Gate Build",
+      "old_n": 411692,
+      "new_n": 413422,
+      "sha256": "ae3d93ad79feec6f427b6a2b2a9cbe9c3a502ed8f4202a773138bfc11994c305"
+    },
+    {
+      "entry": "Alt Send Back Record",
+      "old_n": 235291,
+      "new_n": 236532,
+      "sha256": "808988cd330c9648c3eb5c6f8993635c53996a0b58d4790215207a82002c95dc"
+    },
+    {
+      "entry": "Alternate Build",
+      "old_n": 104983,
+      "new_n": 105359,
+      "sha256": "5a0ca46e4845c9382281be06b3c1beed2126a9a1dcadfd245ed44cf558181e8d"
+    },
+    {
+      "entry": "Alternate Cure Build",
+      "old_n": 102550,
+      "new_n": 102682,
+      "sha256": "8dcdce93a68036495e461aa4ad0820eb23745c3975572d5ed09ff425317585c8"
+    },
+    {
+      "entry": "Alternate Cure Normalize",
+      "old_n": 271033,
+      "new_n": 271165,
+      "sha256": "45cdb257ab81c4e2e0b779fff9a5de8565f55138c64a7edf61de345de118ef61"
+    },
+    {
+      "entry": "Alternate Merge 1",
+      "old_n": 228208,
+      "new_n": 228584,
+      "sha256": "cdcc90048d894bd9558dc785ee2f6b83bd383cee480ac086b326f866337ae0c7"
+    },
+    {
+      "entry": "Alternate Merge Seat",
+      "old_n": 455848,
+      "new_n": 456245,
+      "sha256": "2eeb42309b29a6bba0a3cf70c61217ee6603dc0bf4a818612b2d5c641b929e33"
+    },
+    {
+      "entry": "Alternate Payloads",
+      "old_n": 265081,
+      "new_n": 265490,
+      "sha256": "accfefaceb72f7024ff3bddbd9e54f6b26b0e7e30c219dd2145d4946fa4cab3a"
+    },
+    {
+      "entry": "Cure Build",
+      "old_n": 82181,
+      "new_n": 82313,
+      "sha256": "38e5392f626da3650660e39b44762aa2718048d5705817579793d21a29533b9f"
+    },
+    {
+      "entry": "Cure Check",
+      "old_n": 326478,
+      "new_n": 326853,
+      "sha256": "b7a6a35274e3d2fce64d9ba5c96508fac80e60e24640b8d3530b3a8b65dc5695"
+    },
+    {
+      "entry": "Cure Normalize",
+      "old_n": 271026,
+      "new_n": 271158,
+      "sha256": "42f38e69e890c71ec3332f8654aac38565755359db975f2e72a0d17c14dcfd79"
+    },
+    {
+      "entry": "Extract Independent Verdict",
+      "old_n": 276128,
+      "new_n": 276537,
+      "sha256": "f9ae11171cc9dd6ccdf1785118f5261d76ec3ec2bc6a73bd8f81e52236c98b6b"
+    },
+    {
+      "entry": "Gate Build",
+      "old_n": 323249,
+      "new_n": 324979,
+      "sha256": "72a9c22bdc5c97af57d0e4c9fbbff6dd9e2355523baf63d6a81a59f8f748f73d"
+    },
+    {
+      "entry": "Gate Record",
+      "old_n": 437100,
+      "new_n": 438830,
+      "sha256": "97737f45133b6710273fcb48b1db41b7f892b46bfe9578be4c66efe650a4a8de"
+    },
+    {
+      "entry": "Judge Enforcer Build",
+      "old_n": 143278,
+      "new_n": 144028,
+      "sha256": "d002867a228de7cfae8a391ac8051e3c7eacae085a970c056ee85eb0f39874d5"
+    },
+    {
+      "entry": "Late Gate Build",
+      "old_n": 413533,
+      "new_n": 415263,
+      "sha256": "e02ec72c6186cbd1feb8e42fa7d7c55eb2bcb629b1c35477cdf63633873838ef"
+    },
+    {
+      "entry": "Panel Cure Build 1",
+      "old_n": 105405,
+      "new_n": 105537,
+      "sha256": "460c241b2eacbcc6d1a73aefe08dc363c228e98a6491da8243fea4363f6d9b0a"
+    },
+    {
+      "entry": "Panel Cure Build 2",
+      "old_n": 105405,
+      "new_n": 105537,
+      "sha256": "523fd4d76ff52455a662febd7aac19ffd9daa53f9cb994b23e66a8febc3798e0"
+    },
+    {
+      "entry": "Panel Cure Build 3",
+      "old_n": 105405,
+      "new_n": 105537,
+      "sha256": "809acbc848ec15f6ed91889a42ee8eecd6cf5e93c2ec83d3d16f56780ac63af0"
+    },
+    {
+      "entry": "Panel Cure Check",
+      "old_n": 325496,
+      "new_n": 325871,
+      "sha256": "77e7b5ddb1d9a0486a539f673e0c9d82a4ea6766c5d86a069e44f88f296bb900"
+    },
+    {
+      "entry": "Panel Cure Normalize 1",
+      "old_n": 271042,
+      "new_n": 271174,
+      "sha256": "a3af720897c0b696026c9c28f3947396574948fc29c3ae8c4665d5213bd21644"
+    },
+    {
+      "entry": "Panel Cure Normalize 2",
+      "old_n": 271042,
+      "new_n": 271174,
+      "sha256": "83d262735e6f24eadaa618f7982cc4b7583cc51b6a2f36a24238fa527146afa5"
+    },
+    {
+      "entry": "Panel Cure Normalize 3",
+      "old_n": 271042,
+      "new_n": 271174,
+      "sha256": "9ae11d7e347b8df087bf10f074483758fc56e279ea21763f2cbf1ba597b47ab8"
+    },
+    {
+      "entry": "Panel Payloads",
+      "old_n": 270842,
+      "new_n": 271251,
+      "sha256": "a4cd2a2d1fd39008993e9dee6aebe8057e167fed75cd3fe7fe2301eb49f97219"
+    },
+    {
+      "entry": "R2 Alt Gate Build",
+      "old_n": 321437,
+      "new_n": 323167,
+      "sha256": "f8aee00a6ed4f7f0b42abd1ca2ebb99e7ce9aae31e2f382189fe596692466ab1"
+    },
+    {
+      "entry": "R2 Alt Gate Record",
+      "old_n": 435325,
+      "new_n": 437055,
+      "sha256": "c50c7df456ab23a93eed7adc6d5f13e045ae5f5f39b87a3cd528e89c108a4481"
+    },
+    {
+      "entry": "R2 Alt Judge Enforcer Build",
+      "old_n": 156408,
+      "new_n": 157203,
+      "sha256": "aa301320aa8366b9910e5b4cf1060c43f37bf7030522cdcb361f4e5705a5f8f2"
+    },
+    {
+      "entry": "R2 Alt Late Gate Build",
+      "old_n": 411707,
+      "new_n": 413437,
+      "sha256": "90636dc224d9eb0f48d8c1221ce2538dc24c89a7e1fa3ba0990ffd63d66df285"
+    },
+    {
+      "entry": "R2 Alt Send Back Record",
+      "old_n": 235345,
+      "new_n": 236586,
+      "sha256": "6688c8b141314fea5964fe5aae8228e2c33160cd4a7303923dda6750b35349f2"
+    },
+    {
+      "entry": "R2 Alternate Build",
+      "old_n": 105360,
+      "new_n": 105736,
+      "sha256": "e2dd47f01154d1ad730215c7e3f4cd65e12fca1e857f4cc38f4ac39403695f69"
+    },
+    {
+      "entry": "R2 Alternate Cure Build",
+      "old_n": 102553,
+      "new_n": 102685,
+      "sha256": "f1b9fb32c00661ce1cb67bba6097fa8ad73a353b6a03dc7c4db909c0ecc763a6"
+    },
+    {
+      "entry": "R2 Alternate Cure Normalize",
+      "old_n": 271039,
+      "new_n": 271171,
+      "sha256": "b9078eac73329c11ede9947028dfc845d87c67d3fefd55093ebf0f28f239f87e"
+    },
+    {
+      "entry": "R2 Alternate Merge",
+      "old_n": 228268,
+      "new_n": 228644,
+      "sha256": "d981e4886cf2c936682f61095873dd8f0ee529034b05bc29a451df169974c755"
+    },
+    {
+      "entry": "R2 Alternate Merge Seat",
+      "old_n": 455872,
+      "new_n": 456269,
+      "sha256": "a8ef0f8f2e8431d38645e09c0a3aefde13ddb7389302406da75588ad55b13ed5"
+    },
+    {
+      "entry": "R2 Alternate Payloads",
+      "old_n": 264987,
+      "new_n": 265396,
+      "sha256": "3d53f71ac9175f9536bb66b9dceaecca0686778d62762c9ccc462bf9f5cff333"
+    },
+    {
+      "entry": "Send Back Record",
+      "old_n": 235331,
+      "new_n": 236572,
+      "sha256": "e6705d194f84390c53ae0713c7b578b6f73bbbfa41a7aa7a815452165f841146"
+    }
+  ],
+  "ops_file": "candidate/rev36_gate_b7_and_cure_fp/update_workflow_ops_rev36.json",
+  "revert_file": "candidate/rev36_gate_b7_and_cure_fp/revert_rev36.json"
+}

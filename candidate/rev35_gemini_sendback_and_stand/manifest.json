@@ -1,0 +1,352 @@
+{
+  "package": "REV35-V2-GEMINI-SENDBACK-STAND-SE-C4P",
+  "workflow_id": "moMxiV4Irg1uRBZN",
+  "base_file": "live_snapshots/wf_main_rev33_34_readback.json",
+  "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
+  "base_lib_sha16": "171e5ebb4ca4b86d",
+  "new_lib_sha16": "4de19dc56c343622",
+  "base_map_sha16_engine": "d71cdd65995d47c4",
+  "new_map_sha16_engine": "9a675efbfb7da5d2",
+  "candidate_file": "candidate/rev35_gemini_sendback_and_stand/wf_main_rev35.json",
+  "candidate_sha256": "b5ea651f61bc38448abe74f3d28ca76cd9ff81f29a4d0b3ae63f3d3e576cfac8",
+  "nodes_changed_count": 16,
+  "nodes_changed": [
+    "Build Independent Verdict",
+    "Build Save Body",
+    "Build Synthesis",
+    "C4 Build",
+    "C4 Extract",
+    "Close Enforcer Build",
+    "D4 Build",
+    "D4 Extract",
+    "Format Markdown",
+    "Judge Contradiction Build",
+    "Judge Contradiction Record",
+    "Lazy Accept Early Alt Parse",
+    "Lazy Accept Reserve Parse",
+    "Lazy Accept SJ Parse",
+    "Panel Build",
+    "Shared Library"
+  ],
+  "node_hashes": {
+    "Build Independent Verdict": {
+      "id": "e2c80149-750b-479d-960a-30eab74cc1ce",
+      "base_sha256": "41f06250aaa3c2c6ff9b2ab7534eed35998f06003aa0373267136be4176a72ae",
+      "cand_sha256": "7d516cf321c36f1aab9c2f8643b4f0b42b6bf073af2d7a78505848d52c68a26d",
+      "base_len": 132541,
+      "cand_len": 132542,
+      "delta_chars": 1
+    },
+    "Build Save Body": {
+      "id": "1a405a1c-1064-40e3-82a4-e2b65b556035",
+      "base_sha256": "7feb52b5abd555ef269b395ae5b5f3b8704c24b338b366c9178928f607d902bc",
+      "cand_sha256": "d2c757e5c99470f141195f70292fdc2b8b373f7803d527cad4f44133be24ea17",
+      "base_len": 79619,
+      "cand_len": 79631,
+      "delta_chars": 12
+    },
+    "Build Synthesis": {
+      "id": "f1e00b33-96c1-4a79-bb6d-5e5a8ecb641a",
+      "base_sha256": "838d25f3bb371e2bb5517fff5ca2704d3287cc65928fa6e0bd64da14dcf033fe",
+      "cand_sha256": "89857c6ad7c536e14880aca421523e61c286df44993cdcee75adf21d1e57ef36",
+      "base_len": 26124,
+      "cand_len": 26125,
+      "delta_chars": 1
+    },
+    "C4 Build": {
+      "id": "bf2b3eaa-2464-5c82-9e61-1532aee0d654",
+      "base_sha256": "a3716b14763e382289855db568fad935fb88682ae9e62f853874480780be786c",
+      "cand_sha256": "365cb2c5ceb8e0c9eb9e1738c3a6da3b4702b9061579e9af21359f091fd7f4e4",
+      "base_len": 40343,
+      "cand_len": 40344,
+      "delta_chars": 1
+    },
+    "C4 Extract": {
+      "id": "403fa31a-6291-5816-8914-0228f513408a",
+      "base_sha256": "1894219fb00128ac55de2c35f45360c53ec8f233e62b74da6d16e93893672f13",
+      "cand_sha256": "6a80688e591f04a5e35a87cfde65ece4912518eb3359d904179c1e84bace9763",
+      "base_len": 26746,
+      "cand_len": 26747,
+      "delta_chars": 1
+    },
+    "Close Enforcer Build": {
+      "id": "00f40611-59b2-f9a2-ca2c-53d66e3f30c4",
+      "base_sha256": "1c52ed316b3feadb81e8b48d64d3dd3edcc7c0286525f23d7ace05ae479d0767",
+      "cand_sha256": "7b83167f8690eb3df205775816bad63ddbe6e673664473e8e4180a9c89d4a9e5",
+      "base_len": 39141,
+      "cand_len": 39142,
+      "delta_chars": 1
+    },
+    "D4 Build": {
+      "id": "cf08b09f-5c23-5870-993a-7d9340db01ff",
+      "base_sha256": "851e32d12b469ab7043857838b02dfe92f39c06390a69da9d67b0d2f39d69c54",
+      "cand_sha256": "5124823df99c2b104240e25af822dbdff5fb50735f62e51b16287d765a0f9c12",
+      "base_len": 56004,
+      "cand_len": 56005,
+      "delta_chars": 1
+    },
+    "D4 Extract": {
+      "id": "cfc80d65-e67a-5b87-afd5-b8a3f1ca9f01",
+      "base_sha256": "45fbdfb57cd4421b793767ba176291d73b79a951c86b6a900aefe7f90f8d576d",
+      "cand_sha256": "e6d4d85ea6a24f7dc39cad43d76b65fdd89f42bb3fbbcb2868cbe2ea461df9b9",
+      "base_len": 25515,
+      "cand_len": 25516,
+      "delta_chars": 1
+    },
+    "Format Markdown": {
+      "id": "94e366b1-9190-4ccd-a71b-e422a6ad2bdb",
+      "base_sha256": "e8aca981cde79d367735244ef9baa53a562731db03c426f2699e5de46fb7a70e",
+      "cand_sha256": "e70860f575e96b911ec5abd03c289181282dcdf83ee65f75864ac0528901d89c",
+      "base_len": 98332,
+      "cand_len": 98333,
+      "delta_chars": 1
+    },
+    "Judge Contradiction Build": {
+      "id": "f6aae49f-3694-7473-ca08-3f811c4a9735",
+      "base_sha256": "6e3d0481e2d21a5f43b42c510604df9acd51f41d8fa252864da42df334104b76",
+      "cand_sha256": "28500f6c5adb04e4d9a8ecd1c5e67213ab6c56139a475c0f929c3be2d7d62bb3",
+      "base_len": 12594,
+      "cand_len": 12595,
+      "delta_chars": 1
+    },
+    "Judge Contradiction Record": {
+      "id": "e9e32aad-b1a3-9726-fadd-226d45d7b8c1",
+      "base_sha256": "d3fa7d7bfb48894354a645391ce680190f6218f9e2a69ecd4e8bc6dadc7527fe",
+      "cand_sha256": "9f1db917e7a253a5c2fae5b0b960c44ce1ca651f31f83a2c1ac76afd12c5980f",
+      "base_len": 11068,
+      "cand_len": 11069,
+      "delta_chars": 1
+    },
+    "Lazy Accept Early Alt Parse": {
+      "id": "b067b6dd-c99a-4f9f-bccc-301af6f48c04",
+      "base_sha256": "00e5433c185efe1f29c095a7b04355803b640f4140cdf68c7cfe443050a663f9",
+      "cand_sha256": "46d103e250bc5d178991ddd8db8f8072acfd8cba29dfa02879c35721b009e2f4",
+      "base_len": 1783,
+      "cand_len": 1959,
+      "delta_chars": 176
+    },
+    "Lazy Accept Reserve Parse": {
+      "id": "a7cc1e1b-65d3-4277-8b3f-79eb95ac6598",
+      "base_sha256": "854a802e38f47042d0850b76043cc41e52e209043149bbf2f0355e4e8dcb85ad",
+      "cand_sha256": "0c686d8fffcf776955466b55d5c9c9416294da59412052eee1bea112cf426833",
+      "base_len": 1781,
+      "cand_len": 1957,
+      "delta_chars": 176
+    },
+    "Lazy Accept SJ Parse": {
+      "id": "2f7838df-461b-44fb-905f-e6923f302c9a",
+      "base_sha256": "b0eb93e9d9acc82765dc6b561d29e0121f6f9e6e98e0371d6c77d21a0b0d864a",
+      "cand_sha256": "e69a26fa1dd3beb9c24adb16f0b68946538691668b53f4ba9a17c3e35dcdd7df",
+      "base_len": 1776,
+      "cand_len": 1952,
+      "delta_chars": 176
+    },
+    "Panel Build": {
+      "id": "15cbe1bd-3a00-4bed-800e-f7f5bd843020",
+      "base_sha256": "fd1d489d3e7ad76dade0ed6efad9e329b30c66e9c5e05b449d021ec3bcf336c1",
+      "cand_sha256": "c6856055c3a7fd08765735bb1cf7591c49cd5a290baa34b710929c408250210f",
+      "base_len": 166562,
+      "cand_len": 166563,
+      "delta_chars": 1
+    },
+    "Shared Library": {
+      "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+      "base_sha256": "8004941741a59edb1f7947a8231de195c8287582e19856621b29025528da4fd9",
+      "cand_sha256": "5812215acee1be7457025940bc40c9497898072709c2e92b5efd87c0ca7cdde6",
+      "base_len": 1497711,
+      "cand_len": 1499025,
+      "delta_chars": 1314
+    }
+  },
+  "map_sources_changed_count": 31,
+  "map_sources_changed": [
+    {
+      "entry": "Alt Gate Build",
+      "old_n": 321416,
+      "new_n": 321848,
+      "sha256": "26587c49e85e1f8231c747fafc30d635dcf6b6ee79656a9700d03a70386083e4"
+    },
+    {
+      "entry": "Alt Gate Record",
+      "old_n": 435289,
+      "new_n": 435320,
+      "sha256": "db250daf129f44c6cf34e5d90bb1d42630cb0ffb181ae7414ee7684abbc08126"
+    },
+    {
+      "entry": "Alt Late Gate Build",
+      "old_n": 411692,
+      "new_n": 411757,
+      "sha256": "f6d1edbb6a7cbaaa0a3606b590c2f348342c191d3a53001240654ba270ebef3d"
+    },
+    {
+      "entry": "Alt Send Back Build",
+      "old_n": 221482,
+      "new_n": 222300,
+      "sha256": "572d8cc3e4cdb76fc611125307c4df8dd41f536b54db5e9e0bf422726cae3aae"
+    },
+    {
+      "entry": "Alternate Cure Normalize",
+      "old_n": 271033,
+      "new_n": 271408,
+      "sha256": "c10a29388de72a31d713235ddca611aa108c2651e7c9d41eae7a3ff49130b522"
+    },
+    {
+      "entry": "Alternate Merge 1",
+      "old_n": 228208,
+      "new_n": 228238,
+      "sha256": "48ecd3c53586677fd80769ebf05e8751dd1ffbb46ae4c7131b0259e6515e3bb9"
+    },
+    {
+      "entry": "Alternate Merge Seat",
+      "old_n": 455848,
+      "new_n": 455908,
+      "sha256": "4009876c34801cdceb0f462b0435cc0056a240b435e1c7777396260f140d363a"
+    },
+    {
+      "entry": "Alternate Payloads",
+      "old_n": 265081,
+      "new_n": 265083,
+      "sha256": "412f5c9bedbe5b08e260b0735d96517d13041760a38ae36e8eaae2014910bf0d"
+    },
+    {
+      "entry": "Cure Check",
+      "old_n": 326478,
+      "new_n": 326508,
+      "sha256": "a8a3556c6cb22c8935d07b6608067b40cdafabefe265b3f1e13b9dfe863e7876"
+    },
+    {
+      "entry": "Cure Normalize",
+      "old_n": 271026,
+      "new_n": 271401,
+      "sha256": "981d3ccff4c42041e5be452c10fea7df5075a57364122a3d236a14ea9234dafa"
+    },
+    {
+      "entry": "Extract Independent Verdict",
+      "old_n": 276128,
+      "new_n": 276130,
+      "sha256": "e5abc2fb439692be0ff26142f3e299f67cc184a0b915472fb08f730764e6d916"
+    },
+    {
+      "entry": "Gate Build",
+      "old_n": 323249,
+      "new_n": 323681,
+      "sha256": "821f57ecf1cee299ab342823bed0a86f43a469658e1dc9569569a7c49e2c6ea4"
+    },
+    {
+      "entry": "Gate Record",
+      "old_n": 437100,
+      "new_n": 437131,
+      "sha256": "065903fb1622c2216282060711638bb109ca712b8dde62e9733ac0a7c4c2212a"
+    },
+    {
+      "entry": "Late Gate Build",
+      "old_n": 413533,
+      "new_n": 413598,
+      "sha256": "b090bbf22dac942d302ff36a98b005ceb111145984b5f261ff220aac84a6ec67"
+    },
+    {
+      "entry": "Panel Cure Check",
+      "old_n": 325496,
+      "new_n": 325526,
+      "sha256": "eaa4d03bfb8384cb9431f0562af5cc7c2e50fc85dfb6a1264bc3c5c8934f9880"
+    },
+    {
+      "entry": "Panel Cure Normalize 1",
+      "old_n": 271042,
+      "new_n": 271417,
+      "sha256": "bc87ec6f2c38af1f9961649bac6310cc721e3622e08e651d2adb7f485b9e236c"
+    },
+    {
+      "entry": "Panel Cure Normalize 2",
+      "old_n": 271042,
+      "new_n": 271417,
+      "sha256": "d2f6ec148673917308416f4cf921c7649715b237e7ab9003c6337d1d4893f6fd"
+    },
+    {
+      "entry": "Panel Cure Normalize 3",
+      "old_n": 271042,
+      "new_n": 271417,
+      "sha256": "20ab036ba12404f51cd54cac1a7b950095f0c6fbed8c84bf9ecfde2892eaba7e"
+    },
+    {
+      "entry": "Panel Payloads",
+      "old_n": 270842,
+      "new_n": 270844,
+      "sha256": "a051ee0e9b9986ecc56ca61a1a7fca442166542157384e760611e596d3030237"
+    },
+    {
+      "entry": "R2 Alt Gate Build",
+      "old_n": 321437,
+      "new_n": 321869,
+      "sha256": "8abcb373bc9e7d8dc462867c27e3eeb9144a1ffb41a9dcec13093dacb3cf233c"
+    },
+    {
+      "entry": "R2 Alt Gate Record",
+      "old_n": 435325,
+      "new_n": 435356,
+      "sha256": "89131ddf7ac0fc3bebe05c1faf9bd246d979b2c0511ebb5fbcbcf636af32b4d4"
+    },
+    {
+      "entry": "R2 Alt Late Gate Build",
+      "old_n": 411707,
+      "new_n": 411772,
+      "sha256": "1d2ca6f12f2e4f85152dc066447b4a7e72712547fcbfec2bdc25f3bb49855e5b"
+    },
+    {
+      "entry": "R2 Alt Send Back Build",
+      "old_n": 221454,
+      "new_n": 222272,
+      "sha256": "59e3068a81e786d23ae578d8cd9f27bc0485adccf9eea37d5f33fdb9424124c2"
+    },
+    {
+      "entry": "R2 Alternate Cure Normalize",
+      "old_n": 271039,
+      "new_n": 271414,
+      "sha256": "a9dc8fa95ae853b7d3a13f83361ed111ce76652d4f2b2c72b98a1f4d2e1908d9"
+    },
+    {
+      "entry": "R2 Alternate Merge",
+      "old_n": 228268,
+      "new_n": 228298,
+      "sha256": "90f0e0b5ef16739e773f93945a7821cd2d7fa0c8dcb9219aa1c5fbccd6eaa07b"
+    },
+    {
+      "entry": "R2 Alternate Merge Seat",
+      "old_n": 455872,
+      "new_n": 455932,
+      "sha256": "9bce5747e29e2a9a1458a1e2ca2b437dd0afc73de08b18e96e7e7cebb8b12155"
+    },
+    {
+      "entry": "R2 Alternate Payloads",
+      "old_n": 264987,
+      "new_n": 264989,
+      "sha256": "7d7bb54d2e4aa85ef4b99cf311963618b473f925d1590970b60b5186330cc3a4"
+    },
+    {
+      "entry": "Send Back Build",
+      "old_n": 223080,
+      "new_n": 223898,
+      "sha256": "5eb0335c2899f6d4a2e401b3e7b034a5b75284e1eb6150df37f52cff84913eaf"
+    },
+    {
+      "entry": "X2 C4B Extract",
+      "old_n": 25978,
+      "new_n": 25979,
+      "sha256": "cd9516807db0070971bdb349d905714ccee38c0b598d3dfb8e3f5d24c7c800e6"
+    },
+    {
+      "entry": "X2 C4G Extract",
+      "old_n": 25978,
+      "new_n": 25979,
+      "sha256": "7180283a300d870cc7b3132dd001b0899aaed607f6c6843af4a53819ca56dc6f"
+    },
+    {
+      "entry": "X2 D4B Extract",
+      "old_n": 23969,
+      "new_n": 23970,
+      "sha256": "2dbcf2891a51f1c46b351ca253d16aff657db757b9b2f079e18c288311b4c3a9"
+    }
+  ],
+  "ops_file": "candidate/rev35_gemini_sendback_and_stand/update_workflow_ops_rev35.json",
+  "revert_file": "candidate/rev35_gemini_sendback_and_stand/revert_rev35.json"
+}

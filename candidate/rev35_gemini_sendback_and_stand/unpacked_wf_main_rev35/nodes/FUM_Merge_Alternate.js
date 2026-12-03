@@ -1,0 +1,2 @@
+return $input.all().map((it,i)=>{let p=null;try{p=$('FUM Needed? Alternate').itemMatching(i).json;}catch(e){p=null;}if(!p){try{p=$('FUM Needed? Alternate').all()[i].json;}catch(e){p=null;}}
+ return {json:{fum_done:true,fum_asked:p&&p.fum?p.fum.asked:[],fum_items:p&&p.fum?p.fum.items:[],fum_others:p&&p.fum?(p.fum.others||[]):[],fum_first:p&&p.fum?p.fum.first:null,fum_call:it.json},pairedItem:{item:i}};});

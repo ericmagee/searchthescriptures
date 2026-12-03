@@ -1,0 +1,233 @@
+{
+  "package": "REV35-36-37-STACKED",
+  "packages_included": [
+    "REV35-V2-GEMINI-SENDBACK-STAND-SE-C4P",
+    "REV36-GATE-B7-CURE-FP-AND-PRESS",
+    "REV37-COST-CAPTURE-COMPLETE"
+  ],
+  "workflow_id": "moMxiV4Irg1uRBZN",
+  "base_file": "live_snapshots/wf_main_rev33_34_readback.json",
+  "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
+  "base_lib_sha16": "171e5ebb4ca4b86d",
+  "new_lib_sha16": "a5ceb38f6e03e1bf",
+  "base_map_sha16_engine": "d71cdd65995d47c4",
+  "new_map_sha16_engine": "f2d954a1dd06dd9b",
+  "candidate_file": "candidate/rev35_36_37_stacked/wf_main_rev35_36_37_stacked.json",
+  "candidate_sha256": "fb4e75615c74c25652fe95e826273ea5e12c959e81fb089bacec278434caebf7",
+  "base_nodes_count": 499,
+  "cand_nodes_count": 500,
+  "nodes_modified_count": 22,
+  "nodes_modified": [
+    "Alternate Merge",
+    "Assume Check Build",
+    "Build Independent Verdict",
+    "Build Save Body",
+    "Build Synthesis",
+    "C4 Build",
+    "C4 Extract",
+    "Close Enforcer Build",
+    "D4 Build",
+    "D4 Extract",
+    "Format Markdown",
+    "Judge Contradiction Build",
+    "Judge Contradiction Record",
+    "Lazy Accept Early Alt Parse",
+    "Lazy Accept Reserve Parse",
+    "Lazy Accept SJ Parse",
+    "Panel Build",
+    "Panel Done",
+    "Panel Tokens",
+    "Pass Accumulate",
+    "Salvage Tokens",
+    "Shared Library"
+  ],
+  "nodes_added": [
+    "Get Early Alternate Save"
+  ],
+  "map_sources_changed_count": 46,
+  "node_hashes": {
+    "Alternate Merge": {
+      "id": "82682dd6-bced-5e2a-a132-49ff124ae4c9",
+      "base_sha256": "cd5db085a5c8923d09ae19af6530a9e1231f1548b29da75502b247e5e44e608e",
+      "cand_sha256": "1114ef55f9a82676ae35f0f23e8db87b06e53d762121c7a3adb92d61f31d4d30",
+      "base_len": 14718,
+      "cand_len": 14788,
+      "delta_chars": 70
+    },
+    "Assume Check Build": {
+      "id": "19338db8-d870-43f6-3097-6d8a88ce9371",
+      "base_sha256": "2f54ca198259d6c57b72abfbd31e8c605cba5810726fb7450569cee0742d54d8",
+      "cand_sha256": "de294261cc71abb5a33f5bef5621e96a49151ec3277984ebc3c118ce8b8b75f0",
+      "base_len": 20196,
+      "cand_len": 20602,
+      "delta_chars": 406
+    },
+    "Build Independent Verdict": {
+      "id": "e2c80149-750b-479d-960a-30eab74cc1ce",
+      "base_sha256": "41f06250aaa3c2c6ff9b2ab7534eed35998f06003aa0373267136be4176a72ae",
+      "cand_sha256": "7d516cf321c36f1aab9c2f8643b4f0b42b6bf073af2d7a78505848d52c68a26d",
+      "base_len": 132541,
+      "cand_len": 132542,
+      "delta_chars": 1
+    },
+    "Build Save Body": {
+      "id": "1a405a1c-1064-40e3-82a4-e2b65b556035",
+      "base_sha256": "7feb52b5abd555ef269b395ae5b5f3b8704c24b338b366c9178928f607d902bc",
+      "cand_sha256": "d2c757e5c99470f141195f70292fdc2b8b373f7803d527cad4f44133be24ea17",
+      "base_len": 79619,
+      "cand_len": 79631,
+      "delta_chars": 12
+    },
+    "Build Synthesis": {
+      "id": "f1e00b33-96c1-4a79-bb6d-5e5a8ecb641a",
+      "base_sha256": "838d25f3bb371e2bb5517fff5ca2704d3287cc65928fa6e0bd64da14dcf033fe",
+      "cand_sha256": "89857c6ad7c536e14880aca421523e61c286df44993cdcee75adf21d1e57ef36",
+      "base_len": 26124,
+      "cand_len": 26125,
+      "delta_chars": 1
+    },
+    "C4 Build": {
+      "id": "bf2b3eaa-2464-5c82-9e61-1532aee0d654",
+      "base_sha256": "a3716b14763e382289855db568fad935fb88682ae9e62f853874480780be786c",
+      "cand_sha256": "365cb2c5ceb8e0c9eb9e1738c3a6da3b4702b9061579e9af21359f091fd7f4e4",
+      "base_len": 40343,
+      "cand_len": 40344,
+      "delta_chars": 1
+    },
+    "C4 Extract": {
+      "id": "403fa31a-6291-5816-8914-0228f513408a",
+      "base_sha256": "1894219fb00128ac55de2c35f45360c53ec8f233e62b74da6d16e93893672f13",
+      "cand_sha256": "6a80688e591f04a5e35a87cfde65ece4912518eb3359d904179c1e84bace9763",
+      "base_len": 26746,
+      "cand_len": 26747,
+      "delta_chars": 1
+    },
+    "Close Enforcer Build": {
+      "id": "00f40611-59b2-f9a2-ca2c-53d66e3f30c4",
+      "base_sha256": "1c52ed316b3feadb81e8b48d64d3dd3edcc7c0286525f23d7ace05ae479d0767",
+      "cand_sha256": "7b83167f8690eb3df205775816bad63ddbe6e673664473e8e4180a9c89d4a9e5",
+      "base_len": 39141,
+      "cand_len": 39142,
+      "delta_chars": 1
+    },
+    "D4 Build": {
+      "id": "cf08b09f-5c23-5870-993a-7d9340db01ff",
+      "base_sha256": "851e32d12b469ab7043857838b02dfe92f39c06390a69da9d67b0d2f39d69c54",
+      "cand_sha256": "5124823df99c2b104240e25af822dbdff5fb50735f62e51b16287d765a0f9c12",
+      "base_len": 56004,
+      "cand_len": 56005,
+      "delta_chars": 1
+    },
+    "D4 Extract": {
+      "id": "cfc80d65-e67a-5b87-afd5-b8a3f1ca9f01",
+      "base_sha256": "45fbdfb57cd4421b793767ba176291d73b79a951c86b6a900aefe7f90f8d576d",
+      "cand_sha256": "e6d4d85ea6a24f7dc39cad43d76b65fdd89f42bb3fbbcb2868cbe2ea461df9b9",
+      "base_len": 25515,
+      "cand_len": 25516,
+      "delta_chars": 1
+    },
+    "Format Markdown": {
+      "id": "94e366b1-9190-4ccd-a71b-e422a6ad2bdb",
+      "base_sha256": "e8aca981cde79d367735244ef9baa53a562731db03c426f2699e5de46fb7a70e",
+      "cand_sha256": "e70860f575e96b911ec5abd03c289181282dcdf83ee65f75864ac0528901d89c",
+      "base_len": 98332,
+      "cand_len": 98333,
+      "delta_chars": 1
+    },
+    "Judge Contradiction Build": {
+      "id": "f6aae49f-3694-7473-ca08-3f811c4a9735",
+      "base_sha256": "6e3d0481e2d21a5f43b42c510604df9acd51f41d8fa252864da42df334104b76",
+      "cand_sha256": "28500f6c5adb04e4d9a8ecd1c5e67213ab6c56139a475c0f929c3be2d7d62bb3",
+      "base_len": 12594,
+      "cand_len": 12595,
+      "delta_chars": 1
+    },
+    "Judge Contradiction Record": {
+      "id": "e9e32aad-b1a3-9726-fadd-226d45d7b8c1",
+      "base_sha256": "d3fa7d7bfb48894354a645391ce680190f6218f9e2a69ecd4e8bc6dadc7527fe",
+      "cand_sha256": "9f1db917e7a253a5c2fae5b0b960c44ce1ca651f31f83a2c1ac76afd12c5980f",
+      "base_len": 11068,
+      "cand_len": 11069,
+      "delta_chars": 1
+    },
+    "Lazy Accept Early Alt Parse": {
+      "id": "b067b6dd-c99a-4f9f-bccc-301af6f48c04",
+      "base_sha256": "00e5433c185efe1f29c095a7b04355803b640f4140cdf68c7cfe443050a663f9",
+      "cand_sha256": "46d103e250bc5d178991ddd8db8f8072acfd8cba29dfa02879c35721b009e2f4",
+      "base_len": 1783,
+      "cand_len": 1959,
+      "delta_chars": 176
+    },
+    "Lazy Accept Reserve Parse": {
+      "id": "a7cc1e1b-65d3-4277-8b3f-79eb95ac6598",
+      "base_sha256": "854a802e38f47042d0850b76043cc41e52e209043149bbf2f0355e4e8dcb85ad",
+      "cand_sha256": "0c686d8fffcf776955466b55d5c9c9416294da59412052eee1bea112cf426833",
+      "base_len": 1781,
+      "cand_len": 1957,
+      "delta_chars": 176
+    },
+    "Lazy Accept SJ Parse": {
+      "id": "2f7838df-461b-44fb-905f-e6923f302c9a",
+      "base_sha256": "b0eb93e9d9acc82765dc6b561d29e0121f6f9e6e98e0371d6c77d21a0b0d864a",
+      "cand_sha256": "e69a26fa1dd3beb9c24adb16f0b68946538691668b53f4ba9a17c3e35dcdd7df",
+      "base_len": 1776,
+      "cand_len": 1952,
+      "delta_chars": 176
+    },
+    "Panel Build": {
+      "id": "15cbe1bd-3a00-4bed-800e-f7f5bd843020",
+      "base_sha256": "fd1d489d3e7ad76dade0ed6efad9e329b30c66e9c5e05b449d021ec3bcf336c1",
+      "cand_sha256": "c6856055c3a7fd08765735bb1cf7591c49cd5a290baa34b710929c408250210f",
+      "base_len": 166562,
+      "cand_len": 166563,
+      "delta_chars": 1
+    },
+    "Panel Done": {
+      "id": "6a1ce13d-c9eb-4dda-81c4-47a028229d18",
+      "base_sha256": "e8b3478b9a3ce645346b8b452ebb5e29b6a16089da1356566513ed1144430248",
+      "cand_sha256": "bdf1ca170746a32452088c70a84e9ef4615ec4b306e076f347180c2cdeb06a56",
+      "base_len": 2537,
+      "cand_len": 2909,
+      "delta_chars": 372
+    },
+    "Panel Tokens": {
+      "id": "e8d1e98d-0f5a-43e0-a125-37e36fad1729",
+      "base_sha256": "72bbefa39984e5a6e867cfd3c3f873101969ba9e8d887ef7c0c0443220f412a3",
+      "cand_sha256": "8356efa6d51863ebbd2eb09a90f9671873930b402196defb06b2b1931d1a4b5f",
+      "base_len": 5382,
+      "cand_len": 5471,
+      "delta_chars": 89
+    },
+    "Pass Accumulate": {
+      "id": "a379-acc",
+      "base_sha256": "087fcbbd05f4f32e4ac795b4c4b6ce7e02b3d4ac7ec7b288a4cbb76b5a051c33",
+      "cand_sha256": "68b0a1d2c76629acae4e59a8bcf4685eab31ce85ce06627280e89596c0f61d35",
+      "base_len": 4439,
+      "cand_len": 4477,
+      "delta_chars": 38
+    },
+    "Salvage Tokens": {
+      "id": "9ee71bd5-5900-4598-a920-b8f2821f4b3f",
+      "base_sha256": "72bbefa39984e5a6e867cfd3c3f873101969ba9e8d887ef7c0c0443220f412a3",
+      "cand_sha256": "8356efa6d51863ebbd2eb09a90f9671873930b402196defb06b2b1931d1a4b5f",
+      "base_len": 5382,
+      "cand_len": 5471,
+      "delta_chars": 89
+    },
+    "Shared Library": {
+      "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+      "base_sha256": "8004941741a59edb1f7947a8231de195c8287582e19856621b29025528da4fd9",
+      "cand_sha256": "f4c0b717ea6a63a113a7a2568260fafd0358498377f7f544ddf4edeae2897844",
+      "base_len": 1497711,
+      "cand_len": 1503264,
+      "delta_chars": 5553
+    }
+  },
+  "ops_file": "candidate/rev35_36_37_stacked/update_workflow_ops_rev35_36_37.json",
+  "revert_file": "candidate/rev35_36_37_stacked/revert_rev35_36_37.json",
+  "per_package_reverts": [
+    "candidate/rev35_36_37_stacked/revert_pkg_rev35_from_stack.json",
+    "candidate/rev35_36_37_stacked/revert_pkg_rev36_from_stack.json",
+    "candidate/rev35_36_37_stacked/revert_pkg_rev37_from_stack.json"
+  ]
+}

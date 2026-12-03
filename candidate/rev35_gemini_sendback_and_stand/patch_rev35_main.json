@@ -1,0 +1,271 @@
+{
+  "name": "REV35-V2-GEMINI-SENDBACK-STAND-SE-C4P",
+  "description": "Revision 35 v2: (1) ASK 485 Gemini body.contents support across all 7 Shared Library sites (LIB[1953/1965] fumAsk2024, LIB[2393/2394] Gate Build, LIB[2886/2887/2890] ABS/__pt, LIB[2912] LAY.scan __pt, LIB[2926] Send Back Build, LIB[3480] Late Gate Build) + 3 Lazy Accept Parse nodes; (2) stand() respecting brk[sd] in LIB[1346] and LIB[1488] (simplified to PROP-DEPENDENT when c=0 & brk>=1); (3) S-E negation clause lookback + .** sentence boundary in Build Save Body L206-207; (4) case-insensitive /DECLARED CHAIN\\b/i across all 15 live sites (3 LIB + 9 C4P + 3 cecDeclared).",
+  "base_version_id": "03f82822-58c8-48ef-b844-00b8f8ba948a",
+  "ops": [
+    {
+      "id": "rev35_fix1_lib1953_fumAsk_guard",
+      "target": "lib",
+      "lib_index": 1953,
+      "find": "function fumAsk2024(src,reply,or){try{if(!or||!src||!src.body||!Array.isArray(src.body.messages)||!reply||!reply.ok||!Array.isArray(src.items)||!src.items.length)return null;",
+      "replace": "function fumAsk2024(src,reply,or){try{if(!or||!src||!src.body||!(Array.isArray(src.body.messages)||Array.isArray(src.body.contents))||!reply||!reply.ok||!Array.isArray(src.items)||!src.items.length)return null;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib1965_fumAsk_body",
+      "target": "lib",
+      "lib_index": 1965,
+      "find": "body:Object.assign({},src.body,{messages:src.body.messages.concat([{role:'assistant',content:String(reply.text==null?'':reply.text)},{role:'user',content:P.join('\\n')+(String((src.body.messages.slice(-1)[0]||{}).content||'').endsWith(xkJsonNote())?xkJsonNote():'')}])})};",
+      "replace": "body:Array.isArray(src.body.contents)?Object.assign({},src.body,{contents:src.body.contents.concat([{role:'model',parts:[{text:String(reply.text==null?'':reply.text)}]},{role:'user',parts:[{text:P.join('\\n')+(String(((src.body.contents.slice(-1)[0]||{}).parts||[]).map(p=>p&&p.text||'').join('')).endsWith(xkJsonNote())?xkJsonNote():'')}]}])}):Object.assign({},src.body,{messages:src.body.messages.concat([{role:'assistant',content:String(reply.text==null?'':reply.text)},{role:'user',content:P.join('\\n')+(String((src.body.messages.slice(-1)[0]||{}).content||'').endsWith(xkJsonNote())?xkJsonNote():'')}])})};",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2393_gate_sbTxt",
+      "target": "lib",
+      "lib_index": 2393,
+      "find": "const sbTxt=rj&&rj.choices&&rj.choices[0]&&rj.choices[0].message&&typeof rj.choices[0].message.content==='string'?rj.choices[0].message.content:null;",
+      "replace": "const sbTxt=rj&&rj.choices&&rj.choices[0]&&rj.choices[0].message&&typeof rj.choices[0].message.content==='string'?rj.choices[0].message.content:(rj&&rj.candidates&&rj.candidates[0]&&rj.candidates[0].content&&Array.isArray(rj.candidates[0].content.parts)?rj.candidates[0].content.parts.map(x=>x&&!x.thought&&typeof x.text==='string'?x.text:'').join(''):(rj&&Array.isArray(rj.content)?rj.content.filter(x=>x&&x.type==='text'&&typeof x.text==='string').map(x=>x.text).join(''):null));",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2394_gate_guard",
+      "target": "lib",
+      "lib_index": 2394,
+      "find": "const __sbOk=!!(sb&&sb.body&&Array.isArray(sb.body.messages)&&sbTxt!=null);const __fbOk=!__sbOk&&(!its.length||G.items.every(x=>x.src==='E-SCK'||x.src==='E-GATE RUD'))&&!!(j&&j.body&&Array.isArray(j.body.messages));",
+      "replace": "const __sbOk=!!(sb&&sb.body&&(Array.isArray(sb.body.messages)||Array.isArray(sb.body.contents))&&sbTxt!=null);const __fbOk=!__sbOk&&(!its.length||G.items.every(x=>x.src==='E-SCK'||x.src==='E-GATE RUD'))&&!!(j&&j.body&&(Array.isArray(j.body.messages)||Array.isArray(j.body.contents)));",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2886_pt_guard",
+      "target": "lib",
+      "lib_index": 2886,
+      "find": "if(!__j||!__j.body||!Array.isArray(__j.body.messages))continue;",
+      "replace": "if(!__j||!__j.body||!(Array.isArray(__j.body.messages)||Array.isArray(__j.body.contents)))continue;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2887_pt_extract",
+      "target": "lib",
+      "lib_index": 2887,
+      "find": "const __pt=__j.body.messages.map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):'')).join('\\n');",
+      "replace": "const __pt=(__j.body.messages||__j.body.contents||[]).map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):(Array.isArray(m.parts)?m.parts.map(c=>c&&c.text||'').join('\\n'):''))).join('\\n');",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2890_abs_pt",
+      "target": "lib",
+      "lib_index": 2890,
+      "find": "const J=PB&&Array.isArray(PB.judges)?(PB.judges.find(q=>q&&q.seat===__x.seat)||PB.judges.find(q=>q&&q.body&&Array.isArray(q.body.messages))):null;const ms=J&&J.body&&Array.isArray(J.body.messages)?J.body.messages:[];return (C[__x.seat]=ms.map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):'')).join('\\n'));",
+      "replace": "const J=PB&&Array.isArray(PB.judges)?(PB.judges.find(q=>q&&q.seat===__x.seat)||PB.judges.find(q=>q&&q.body&&(Array.isArray(q.body.messages)||Array.isArray(q.body.contents)))):null;const ms=J&&J.body?(Array.isArray(J.body.messages)?J.body.messages:(Array.isArray(J.body.contents)?J.body.contents:[])):[];return (C[__x.seat]=ms.map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):(Array.isArray(m.parts)?m.parts.map(c=>c&&c.text||'').join('\\n'):''))).join('\\n'));",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2912_lay_pt",
+      "target": "lib",
+      "lib_index": 2912,
+      "find": "const __pt=__j&&__j.body&&Array.isArray(__j.body.messages)?__j.body.messages.map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):'')).join('\\n'):'';",
+      "replace": "const __pt=__j&&__j.body&&(Array.isArray(__j.body.messages)||Array.isArray(__j.body.contents))?(__j.body.messages||__j.body.contents).map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):(Array.isArray(m.parts)?m.parts.map(c=>c&&c.text||'').join('\\n'):''))).join('\\n'):'';",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib2926_sendback_guard",
+      "target": "lib",
+      "lib_index": 2926,
+      "find": "if(!j||!j.body||!Array.isArray(j.body.messages)){list.forEach(x=>not_sent.push({seat,rule:x.rule,item:x.item,why:'no panel request for this seat'}));continue;}",
+      "replace": "if(!j||!j.body||!(Array.isArray(j.body.messages)||Array.isArray(j.body.contents))){list.forEach(x=>not_sent.push({seat,rule:x.rule,item:x.item,why:'no panel request for this seat'}));continue;}",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lib3480_lategate_guard",
+      "target": "lib",
+      "lib_index": 3480,
+      "find": "if(!txt.trim()||!g.body||!Array.isArray(g.body.messages))return;",
+      "replace": "if(!txt.trim()||!g.body||!(Array.isArray(g.body.messages)||Array.isArray(g.body.contents)))return;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lazy_accept_reserve_parse",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Lazy Accept Reserve Parse",
+      "find": "const retBody=ret?{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}:null;",
+      "replace": "const retBody=ret?(Array.isArray(q.body.contents)?{...q.body,contents:q.body.contents.concat([{role:'model',parts:[{text:e.text||''}]},{role:'user',parts:[{text:POSTURE.RET(first.faults)}]}])}:{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}):null;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lazy_accept_early_alt_parse",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Lazy Accept Early Alt Parse",
+      "find": "const retBody=ret?{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}:null;",
+      "replace": "const retBody=ret?(Array.isArray(q.body.contents)?{...q.body,contents:q.body.contents.concat([{role:'model',parts:[{text:e.text||''}]},{role:'user',parts:[{text:POSTURE.RET(first.faults)}]}])}:{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}):null;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix1_lazy_accept_sj_parse",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Lazy Accept SJ Parse",
+      "find": "const retBody=ret?{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}:null;",
+      "replace": "const retBody=ret?(Array.isArray(q.body.contents)?{...q.body,contents:q.body.contents.concat([{role:'model',parts:[{text:e.text||''}]},{role:'user',parts:[{text:POSTURE.RET(first.faults)}]}])}:{...q.body,messages:q.body.messages.concat([{role:'assistant',content:e.text||''},{role:'user',content:POSTURE.RET(first.faults)}])}):null;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix2_lib1346_stand_brk",
+      "target": "lib",
+      "lib_index": 1346,
+      "find": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:'SELF-SUPPORTED';",
+      "replace": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:(brk[sd]>=1?'PROP-DEPENDENT':'SELF-SUPPORTED');",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix2_lib1488_stand_brk",
+      "target": "lib",
+      "lib_index": 1488,
+      "find": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:'SELF-SUPPORTED';};",
+      "replace": "if(n>=1)return (typeof L==='number'&&L>0)?((2*n>L)?'COLLAPSED':'PROP-DEPENDENT'):((orig==='COLLAPSED'||orig==='PROP-DEPENDENT')?orig:'PROP-DEPENDENT');return unk.length?orig:(brk[sd]>=1?'PROP-DEPENDENT':'SELF-SUPPORTED');};",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix3_bsb_se_split_and_neg",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Save Body",
+      "find": "  for(const s of SY.split(/\\n|(?<=[.!?])\\s+(?=[A-Z*_\"“])/)){const m=s.match(/(?<!\\b(?:against|to|for|of|from|with|by|on|over|at)\\s+(?:the\\s+)?)\\b(?:the\\s+)?(defender|challenger)\\b(?!['’]s)((?:(?!\\b(?:judge|seat|panel|synthesis|defender|challenger)\\b(?!['’]s))[^.;:]){0,60}?)\\b([Ww]ithdr(?:ew|awn)|[Cc]onced(?:ed|es)|[Rr]etract(?:ed|s)|[Dd]ropped)\\b|\\b([Ww]ithdrawn|[Cc]onceded|[Rr]etracted|[Dd]ropped)\\s+by\\s+(?:the\\s+)?(defender|challenger)\\b/);if(!m)continue;\n   if(/\\b(?:no|not|never|nothing|neither|nor|\\w+n['’]t)\\b/i.test((m[2]||'')+' '+s.slice(Math.max(0,m.index-40),m.index))||/^\\s+(?:no|not(?!\\s+only\\b)|none|nothing|neither|zero|0)\\b/i.test(s.slice(m.index+m[0].length,m.index+m[0].length+25)))continue;",
+      "replace": "  for(const s of SY.split(/\\n|(?<=[.!?][*_\"”’']*)\\s+(?=[A-Z*_\"“])/)){const m=s.match(/(?<!\\b(?:against|to|for|of|from|with|by|on|over|at)\\s+(?:the\\s+)?)\\b(?:the\\s+)?(defender|challenger)\\b(?!['’]s)((?:(?!\\b(?:judge|seat|panel|synthesis|defender|challenger)\\b(?!['’]s))[^.;:]){0,60}?)\\b([Ww]ithdr(?:ew|awn)|[Cc]onced(?:ed|es)|[Rr]etract(?:ed|s)|[Dd]ropped)\\b|\\b([Ww]ithdrawn|[Cc]onceded|[Rr]etracted|[Dd]ropped)\\s+by\\s+(?:the\\s+)?(defender|challenger)\\b/);if(!m)continue;\n   if(/\\b(?:no|not|never|nothing|neither|nor|\\w+n['’]t)\\b/i.test((m[2]||'')+' '+s.slice(0,m.index).split(/[.;:!?]/).pop())||/^\\s+(?:no|not(?!\\s+only\\b)|none|nothing|neither|zero|0)\\b/i.test(s.slice(m.index+m[0].length,m.index+m[0].length+25)))continue;",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_lib1647_dc_ci",
+      "target": "lib",
+      "lib_index": 1647,
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_lib2199_dc_ci",
+      "target": "lib",
+      "lib_index": 2199,
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_lib3763_dc_ci",
+      "target": "lib",
+      "lib_index": 3763,
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_build_synthesis_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Synthesis",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_indep_verdict_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Independent Verdict",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_bsb_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Build Save Body",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_panel_build_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Panel Build",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_format_md_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Format Markdown",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_d4_build_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D4 Build",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_d4_extract_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "D4 Extract",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_c4_build_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C4 Build",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_c4_extract_dc_ci",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "C4 Extract",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_close_enforcer_build_dc_ci",
+      "target": "node",
+      "workflow": "main",
+      "node": "Close Enforcer Build",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_judge_contradiction_build_dc_ci",
+      "target": "node",
+      "workflow": "main",
+      "node": "Judge Contradiction Build",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    },
+    {
+      "id": "rev35_fix4_judge_contradiction_record_dc_ci",
+      "target": "node",
+      "workflow": "main",
+      "node": "Judge Contradiction Record",
+      "find": "t.search(/DECLARED CHAIN\\b/)",
+      "replace": "t.search(/DECLARED CHAIN\\b/i)",
+      "expect": 1
+    }
+  ]
+}
