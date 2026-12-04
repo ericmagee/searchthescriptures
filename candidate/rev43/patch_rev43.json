@@ -1,0 +1,224 @@
+{
+  "name": "REV43-OFFLINE-CANDIDATE",
+  "expect_base_versionId": "34a54d7c-7ee4-4f14-8190-7f5f21f824cc",
+  "notes": "Stacked Revision 43 offline candidate on live Rev 42 v3 Main (34a54d7c) + Child Rev 27 (5e17ecd9), combining 8 packages: REV43-BUG45137-3, BUG-45270-1..6, and WALL-14265 4a-4d.",
+  "packages": [
+    {
+      "id": "bug45137_3",
+      "label": "REV43-BUG45137-3 (Close Enforcer Record + Judge Contradiction Record Check A/B + pkgOSW & cands_only parity)"
+    },
+    {
+      "id": "bug45270_1",
+      "label": "BUG-45270-1 (Send Back Build 60-item cap priority sort: E-PREM/E-ASSUME/enforced rules before E-ANS/TRIAL/record-only)"
+    },
+    {
+      "id": "bug45270_2",
+      "label": "BUG-45270-2 (LIB[3260] + Build Synthesis/Ind/Diag/Early Alt OpenRouter meta/ cache_control alignment; Child Rev 27 verified synced via pass.lib)"
+    },
+    {
+      "id": "bug45270_3",
+      "label": "BUG-45270-3 / WALL-14265 5c (pkgRCD LIB[1477] 6.4e-1b + 6.4e-6 keystone link ID matching e.g. RULING -- D6 -- BROKEN)"
+    },
+    {
+      "id": "bug45270_4",
+      "label": "BUG-45270-4 (L2C LIB[3574] + LIB[126] ### ANSWER: block binding + Build Save Body L150 remove 12-item NOT COUNTED truncation)"
+    },
+    {
+      "id": "bug45270_5",
+      "label": "BUG-45270-5 (LIB[2788] pkgACX enforced log label + LIB[2946]/LIB[2508]/LIB[1831] E-GATE B7 multi-verse prompt & remaining-verse rejection)"
+    },
+    {
+      "id": "bug45270_6",
+      "label": "BUG-45270-6 / WALL-14265 2a,5b (Citation Scan [L2] header skip carried cleanly to contiguous bullet/indented lines)"
+    },
+    {
+      "id": "wall14265_4a_4d",
+      "label": "WALL-14265 4a-4d (Init with Guards __ORACLE_R41 source/connective/bar/guard rules, Oracle-only, Ruling 383 compliant)"
+    }
+  ],
+  "ops": [
+    {
+      "id": "bug45137_3_cer_cecblk",
+      "target": "node",
+      "node": "Close Enforcer Record",
+      "find": "const cecBlk=(sd,q,raw)=>{const L=String(raw||'').split(/\\r?\\n/);const x=cecN(String(q).split(/\\.\\.\\.|…/)[0]);if(x.split(' ').length<3)return null;const I=L.map((l,i)=>cecN(l).includes(x)?i:-1).filter(i=>i>=0);if(I.length!==1)return null;for(let j=I[0]-1;j>=0;j--){const h=L[j].match(/^\\s*(?:#{1,4}\\s*[*_]*|[*_]{2})(.*)$/);if(h&&/^\\s*[*_]{2}\\s*ANSWER\\b/i.test(L[j]))continue;if(!h){if(/^\\s*-{3,}\\s*$/.test(L[j]))return null;continue;}const R=sd==='DEFENDER'?/\\b(?:D|LINK\\s+)(\\d+)\\b/gi:/\\b(?:C|LINK\\s+)(\\d+)\\b/gi;const N=new Set([...h[1].matchAll(R)].map(m=>+m[1]));return N.size===1&&R.test(h[1].slice(0,12))?[...N][0]:null;}return null;};  ",
+      "replace": "const cecSrcLine=(q,raw)=>{const x=cecN(String(q||'').split(/\\.\\.\\.|…/)[0]);if(x.split(' ').length<3)return [];const L=String(raw||'').split(/\\r?\\n/);const o=[];for(let i=0;i<L.length;i++)if(cecN(L[i]).includes(x))o.push(i);return o;};\nconst cecHdr=(sd,l)=>{const s=String(l||'');if(/^\\s*(?:[\\[*_#>-]+\\s*)*(?:[CD]|LINK\\s+)\\d+\\s*(?:,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*|\\s*\\/\\s*|\\s+through\\s+|\\s+to\\s+|\\s*[-\\u2010-\\u2015]\\s*)\\s*[CD]?\\d+\\b/i.test(s))return null;const pre=sd==='DEFENDER'?'(?:D|LINK\\\\s+)':'(?:C|LINK\\\\s+)';const re=new RegExp('^\\\\s*(?:#{1,4}\\\\s*|[*_]+|[>*_-]+\\\\s*)*(?:[*_]+)?'+pre+'(\\\\d+)\\\\b(?:[*_]*\\\\s*(?:[:\\\\])\\\\u2014\\\\u2013=]|\\\\.(?!\\\\d)|--|\\\\(|\\\\[L[1-4]\\\\]|-\\\\s|$)|\\\\s+\\\\**(?:NARROWED(?:\\\\s+TO)?|SUPPORTED|STANDS|CONCEDED?|WITHDRAWN|DROPPED|KEPT|AS\\\\s+DECLARED)\\\\b)','i');const m=s.match(re);if(!m)return null;const allR=new RegExp('\\\\b'+pre+'(\\\\d+)\\\\b(?=\\\\s*(?:[:\\\\])\\\\u2014\\\\u2013=]|--|NARROWED(?:\\\\s+TO)?|SUPPORTED|STANDS|CONCEDED?|WITHDRAWN|DROPPED|KEPT|AS\\\\s+DECLARED))','gi');const N=new Set([...s.matchAll(allR)].map(x=>+x[1]));return N.size>1?null:+m[1];};\nconst cecStopR4=l=>/^\\s*-{3,}\\s*$/.test(l)||/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:ANSWER\\s*:|ANSWERS?\\s+TO\\b|GAPS\\s+LEFT\\s+OPEN\\b|GAPS\\b|UNSUPPORTED(?:[-\\s]*\\[?L4\\]?)?\\s+PREMISES\\b|CLOSING\\s+STATEMENT\\b)/i.test(l);\nconst cecIsOpp=(l,q)=>{const s=String(l||'');if(/^\\s*(?:[*_#>-]+\\s*)*(?:\\[\\s*(?:CR|DR)[1-4]\\s*\\]\\s*)?(?:MEANS\\s+\\[?(?:CR|DR)\\d|PRESSED\\s+WITH\\s*:)/i.test(s))return true;const m=s.match(/^\\s*(?:[*_#>-]+\\s*)*\\[L4\\]\\s*\\[\\s*(?:CR|DR)[1-3]\\s*\\]\\s*(?:[CD]\\d+(?:\\.\\d+)?:\\s*)?[\"\\u201C]([^\"\\u201D\\n]+)[\"\\u201D](.*)$/i);if(!m)return false;if(!String(m[2]||'').replace(/[*_\\s.;:,)\\]-]/g,'').length)return true;const x=cecN(String(q||'').split(/\\.\\.\\.|…/)[0]);return !!(x&&cecN(m[1]).includes(x));};\nconst cecR3Owner=(idx,L)=>{for(let j=idx;j>=0;j--){if(/^\\s*-{3,}\\s*$/.test(L[j]))return null;const m=L[j].match(/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:[*_]+)?LINK\\s+(\\d+)\\b/i);if(m)return +m[1];if(/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:UNSUPPORTED(?:[-\\s]*\\[?L4\\]?)?\\s+PREMISES\\b|GAPS\\s+LEFT\\s+OPEN\\b|ANSWERS?\\s+TO\\b|CLOSING\\s+STATEMENT\\b)/i.test(L[j]))return null;}return null;};\nconst cecR1Owner=(sd,idx,L)=>{let dc=-1;for(let i=0;i<=idx;i++)if(/DECLARED\\s+CHAIN\\b/i.test(L[i]))dc=i;if(dc<0||idx<=dc)return null;const pre=sd==='DEFENDER'?'D':'C';let hasPre=false;const pRe=new RegExp('^\\\\s*(?:#{1,4}\\\\s*[*_]*|[*_]{2}|[>*_-]+\\\\s*)?(?:[*_]+)?'+pre+'\\\\d+','i');for(let i=dc+1;i<=idx;i++)if(pRe.test(L[i])){hasPre=true;break;}const re=new RegExp('^\\\\s*(?:#{1,4}\\\\s*[*_]*|[*_]{2}|[>*_-]+\\\\s*)?(?:[*_]+)?'+(hasPre?pre+'(\\\\d+)':'(?:'+pre+'(\\\\d+)|(\\\\d+))')+'[*_]*(?:[.:)](?![0-9])|\\\\s*[-\\\\u2010-\\\\u2015\\\\u2212]{1,3}(?:\\\\s|$))','i');for(let j=idx;j>dc;j--){if(/^\\s*-{3,}\\s*$/.test(L[j])||/^\\s*#{1,6}\\s+(?!LINK\\b|[CD]?\\d+\\b)/i.test(L[j])||/^\\s*(?:[*_#>-]+\\s*)*(?:PRESSES?|ANSWERS?|GAPS|UNSUPPORTED(?:[-\\s]*\\[?L4\\]?)?\\s+PREMISES|CHALLENGE)\\b/i.test(L[j]))return null;const m=L[j].match(re);if(m)return +(m[1]||m[2]);}return null;};\nconst cecR4Owner=(sd,idx,L)=>{for(let j=idx;j>=0;j--){if(cecStopR4(L[j]))return null;const n=cecHdr(sd,L[j]);if(n!=null)return n;}return null;};\nconst cecBlk=(sd,q,raw)=>{const I=cecSrcLine(q,raw);if(I.length!==1)return null;return cecR4Owner(sd,I[0],String(raw||'').split(/\\r?\\n/));};"
+    },
+    {
+      "id": "bug45137_3_cer_cands",
+      "target": "node",
+      "node": "Close Enforcer Record",
+      "find": "  row.status=f.length?'NOT CONFIRMED (form)':'CONFIRMED';if(f.length)row.note=f.join('; ');\n  if(!f.length&&B.cands_only&&!(cands||[]).some(c=>c.id===row.id)){row.status='NOT A CANDIDATE';row.note='the post-panel call answers the judges\\' candidates only; a NEW line is recorded, not applied';}}",
+      "replace": "  row.status=f.length?'NOT CONFIRMED (form)':'CONFIRMED';if(f.length)row.note=f.join('; ');}"
+    },
+    {
+      "id": "bug45137_3_cer_clk",
+      "target": "node",
+      "node": "Close Enforcer Record",
+      "find": "rows.forEach(row=>{if(row.status!=='CONFIRMED')return;if((cands||[]).some(k=>k.id===row.id&&/^the code/.test(k.by||'')))return;",
+      "replace": "rows.forEach(row=>{if(row.status!=='CONFIRMED')return;if(B.cands_only&&!(cands||[]).some(k=>k.id===row.id))return;if((cands||[]).some(k=>k.id===row.id&&/^the code/.test(k.by||'')))return;"
+    },
+    {
+      "id": "bug45137_3_cer_ab",
+      "target": "node",
+      "node": "Close Enforcer Record",
+      "find": "if(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;if(rows.some(y=>y!==x&&y.copy!==x.copy&&y.status==='CONFIRMED'&&y.side===x.side&&y.link===x.link))return;",
+      "replace": "/* Check A (BUG-45137-3): reject CONFIRMED rows whose EARLIER quotation only hits opponent-quote/press lines */\nrows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const raw=F[CEC_RK[row.earlier_round]];if(typeof raw!=='string')return;const L=raw.split(/\\r?\\n/),I=cecSrcLine(row.earlier_q,raw);if(!I.length)return;if(I.every(i=>cecIsOpp(L[i],row.earlier_q))){row.status='NOT CONFIRMED (opponent quote)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation in '+row.earlier_round+' stands only inside an opponent-quote/press line (Check A)';}});\n/* Check B (BUG-45137-3): reject CONFIRMED rows whose EARLIER (R1/R3) or CLOSING (R4) quotation belongs strictly to a different link block than row.link */\nrows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const cRaw=F[CEC_RK[row.closing_round]],L_C=typeof cRaw==='string'?cRaw.split(/\\r?\\n/):null;\n const eRaw=F[CEC_RK[row.earlier_round]],L_E=typeof eRaw==='string'?eRaw.split(/\\r?\\n/):null;let eOwn=null;\n if(L_E&&/[13]$/.test(row.earlier_round)){const eHits=cecSrcLine(row.earlier_q,eRaw).filter(i=>!cecIsOpp(L_E[i],row.earlier_q));if(eHits.length){const o=/3$/.test(row.earlier_round)?eHits.map(i=>cecR3Owner(i,L_E)):eHits.map(i=>cecR1Owner(row.side,i,L_E));if(o.every(m=>m!=null&&m!==row.link))eOwn=[...new Set(o)];}}\n let cOwn=null;if(L_C&&/4$/.test(row.closing_round)){const cHits=cecSrcLine(row.closing_q,cRaw);if(cHits.length){const o=cHits.map(i=>cecR4Owner(row.side,i,L_C));if(o.every(m=>m!=null&&m!==row.link))cOwn=[...new Set(o)];}}\n if(eOwn||cOwn){const parts=[];if(eOwn)parts.push('EARLIER in '+row.earlier_round+' under LINK '+eOwn.join(', '));if(cOwn)parts.push('CLOSING in '+row.closing_round+' under LINK '+cOwn.join(', '));row.status='NOT CONFIRMED (cross-link mismatch)';row.note=(row.note?row.note+'; ':'')+parts.join(' and ')+' != named LINK '+row.link+' (Check B)';}});\nif(B.cands_only)rows.forEach(row=>{if(row.status==='CONFIRMED'&&!(cands||[]).some(c=>c.id===row.id)){row.status='NOT A CANDIDATE';row.note=(row.note?row.note+'; ':'')+'the post-panel call answers the judges\\' candidates only; a NEW line is recorded, not applied';}});\nif(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;if(rows.some(y=>y!==x&&y.copy!==x.copy&&y.status==='CONFIRMED'&&y.side===x.side&&y.link===x.link))return;"
+    },
+    {
+      "id": "bug45137_3_jcr_helpers",
+      "target": "node",
+      "node": "Judge Contradiction Record",
+      "find": "const cecLinks=F=>({DEFENDER:[...new Set(cecDlinks(F).map(x=>x.n))],CHALLENGER:[...new Set(cecCblocks(F).map(x=>x.n))]});\n",
+      "replace": "const cecLinks=F=>({DEFENDER:[...new Set(cecDlinks(F).map(x=>x.n))],CHALLENGER:[...new Set(cecCblocks(F).map(x=>x.n))]});\nconst cecSrcLine=(q,raw)=>{const x=cecN(String(q||'').split(/\\.\\.\\.|…/)[0]);if(x.split(' ').length<3)return [];const L=String(raw||'').split(/\\r?\\n/);const o=[];for(let i=0;i<L.length;i++)if(cecN(L[i]).includes(x))o.push(i);return o;};\nconst cecHdr=(sd,l)=>{const s=String(l||'');if(/^\\s*(?:[\\[*_#>-]+\\s*)*(?:[CD]|LINK\\s+)\\d+\\s*(?:,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*|\\s*\\/\\s*|\\s+through\\s+|\\s+to\\s+|\\s*[-\\u2010-\\u2015]\\s*)\\s*[CD]?\\d+\\b/i.test(s))return null;const pre=sd==='DEFENDER'?'(?:D|LINK\\\\s+)':'(?:C|LINK\\\\s+)';const re=new RegExp('^\\\\s*(?:#{1,4}\\\\s*|[*_]+|[>*_-]+\\\\s*)*(?:[*_]+)?'+pre+'(\\\\d+)\\\\b(?:[*_]*\\\\s*(?:[:\\\\])\\\\u2014\\\\u2013=]|\\\\.(?!\\\\d)|--|\\\\(|\\\\[L[1-4]\\\\]|-\\\\s|$)|\\\\s+\\\\**(?:NARROWED(?:\\\\s+TO)?|SUPPORTED|STANDS|CONCEDED?|WITHDRAWN|DROPPED|KEPT|AS\\\\s+DECLARED)\\\\b)','i');const m=s.match(re);if(!m)return null;const allR=new RegExp('\\\\b'+pre+'(\\\\d+)\\\\b(?=\\\\s*(?:[:\\\\])\\\\u2014\\\\u2013=]|--|NARROWED(?:\\\\s+TO)?|SUPPORTED|STANDS|CONCEDED?|WITHDRAWN|DROPPED|KEPT|AS\\\\s+DECLARED))','gi');const N=new Set([...s.matchAll(allR)].map(x=>+x[1]));return N.size>1?null:+m[1];};\nconst cecStopR4=l=>/^\\s*-{3,}\\s*$/.test(l)||/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:ANSWER\\s*:|ANSWERS?\\s+TO\\b|GAPS\\s+LEFT\\s+OPEN\\b|GAPS\\b|UNSUPPORTED(?:[-\\s]*\\[?L4\\]?)?\\s+PREMISES\\b|CLOSING\\s+STATEMENT\\b)/i.test(l);\nconst cecIsOpp=(l,q)=>{const s=String(l||'');if(/^\\s*(?:[*_#>-]+\\s*)*(?:\\[\\s*(?:CR|DR)[1-4]\\s*\\]\\s*)?(?:MEANS\\s+\\[?(?:CR|DR)\\d|PRESSED\\s+WITH\\s*:)/i.test(s))return true;const m=s.match(/^\\s*(?:[*_#>-]+\\s*)*\\[L4\\]\\s*\\[\\s*(?:CR|DR)[1-3]\\s*\\]\\s*(?:[CD]\\d+(?:\\.\\d+)?:\\s*)?[\"\\u201C]([^\"\\u201D\\n]+)[\"\\u201D](.*)$/i);if(!m)return false;if(!String(m[2]||'').replace(/[*_\\s.;:,)\\]-]/g,'').length)return true;const x=cecN(String(q||'').split(/\\.\\.\\.|…/)[0]);return !!(x&&cecN(m[1]).includes(x));};\nconst cecR3Owner=(idx,L)=>{for(let j=idx;j>=0;j--){if(/^\\s*-{3,}\\s*$/.test(L[j]))return null;const m=L[j].match(/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:[*_]+)?LINK\\s+(\\d+)\\b/i);if(m)return +m[1];if(/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:UNSUPPORTED(?:[-\\s]*\\[?L4\\]?)?\\s+PREMISES\\b|GAPS\\s+LEFT\\s+OPEN\\b|ANSWERS?\\s+TO\\b|CLOSING\\s+STATEMENT\\b)/i.test(L[j]))return null;}return null;};\nconst cecR1Owner=(sd,idx,L)=>{let dc=-1;for(let i=0;i<=idx;i++)if(/DECLARED\\s+CHAIN\\b/i.test(L[i]))dc=i;if(dc<0||idx<=dc)return null;const pre=sd==='DEFENDER'?'D':'C';let hasPre=false;const pRe=new RegExp('^\\\\s*(?:#{1,4}\\\\s*[*_]*|[*_]{2}|[>*_-]+\\\\s*)?(?:[*_]+)?'+pre+'\\\\d+','i');for(let i=dc+1;i<=idx;i++)if(pRe.test(L[i])){hasPre=true;break;}const re=new RegExp('^\\\\s*(?:#{1,4}\\\\s*[*_]*|[*_]{2}|[>*_-]+\\\\s*)?(?:[*_]+)?'+(hasPre?pre+'(\\\\d+)':'(?:'+pre+'(\\\\d+)|(\\\\d+))')+'[*_]*(?:[.:)](?![0-9])|\\\\s*[-\\\\u2010-\\\\u2015\\\\u2212]{1,3}(?:\\\\s|$))','i');for(let j=idx;j>dc;j--){if(/^\\s*-{3,}\\s*$/.test(L[j])||/^\\s*#{1,6}\\s+(?!LINK\\b|[CD]?\\d+\\b)/i.test(L[j])||/^\\s*(?:[*_#>-]+\\s*)*(?:PRESSES?|ANSWERS?|GAPS|UNSUPPORTED(?:[-\\s]*\\[?L4\\]?)?\\s+PREMISES|CHALLENGE)\\b/i.test(L[j]))return null;const m=L[j].match(re);if(m)return +(m[1]||m[2]);}return null;};\nconst cecR4Owner=(sd,idx,L)=>{for(let j=idx;j>=0;j--){if(cecStopR4(L[j]))return null;const n=cecHdr(sd,L[j]);if(n!=null)return n;}return null;};\nconst cecBlk=(sd,q,raw)=>{const I=cecSrcLine(q,raw);if(I.length!==1)return null;return cecR4Owner(sd,I[0],String(raw||'').split(/\\r?\\n/));};\n"
+    },
+    {
+      "id": "bug45137_3_jcr_cands",
+      "target": "node",
+      "node": "Judge Contradiction Record",
+      "find": "  row.status=f.length?'NOT CONFIRMED (form)':'CONFIRMED';if(f.length)row.note=f.join('; ');\n  if(!f.length&&B.cands_only&&!(cands||[]).some(c=>c.id===row.id)){row.status='NOT A CANDIDATE';row.note='the post-panel call answers the judges\\' candidates only; a NEW line is recorded, not applied';}}",
+      "replace": "  row.status=f.length?'NOT CONFIRMED (form)':'CONFIRMED';if(f.length)row.note=f.join('; ');}"
+    },
+    {
+      "id": "bug45137_3_jcr_osw_ab",
+      "target": "node",
+      "node": "Judge Contradiction Record",
+      "find": "if(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;if(rows.some(y=>y!==x&&y.copy!==x.copy&&y.status==='CONFIRMED'&&y.id===x.id&&y.side===x.side&&y.link===x.link))return;",
+      "replace": "{const __OSW_FLOOR=40;const __nm={DEFENDER:'defender',CHALLENGER:'challenger'};const __lab=p=>/\\bmeans\\s+(?:(?:cr|dr)\\d\\s+)?(?:(?:[a-z]\\d+|\\d+)(?:\\s\\d+)*\\s*)?(?:at\\s+[a-z]?\\d+(?:\\s\\d+)*\\s*)?:?\\s*$/.test(p);const __own=(p,who)=>new RegExp('\\\\b'+who+'s\\\\b').test(p);\n const __sp=(nl,ml,k)=>{const wi=(nl.slice(0,k).match(/ /g)||[]).length;const part=nl.slice(nl.lastIndexOf(' ',k-1)+1,k);let c=-1,st=0;const w=[];for(let i=0;i<ml.length;i++){if(ml[i]==='qqsbqq'){if(c+1<=wi){w.length=0;}continue;}c++;if(c>=wi)break;w.push(ml[i]);}return (w.length?w.join(' ')+' ':'')+part;};  \n const __occ=(pre,x)=>{const o=[];for(const r of [1,2,3,4]){const t=F[CEC_RK[pre+r]];if(typeof t!=='string')continue;for(const l of t.split(/\\r?\\n/)){const nl=cecN(l);if(nl.indexOf(x)<0)continue;const ml=cecN(l.replace(/([.!?;][\"”’')\\]]*)\\s+/g,'$1 qqsbqq ')).split(' ');let k=nl.indexOf(x);while(k>=0){o.push({r:pre+r,p:__sp(nl,ml,k)});k=nl.indexOf(x,k+1);}}}return o;};\n rows.forEach(row=>{if((row.status!=='CONFIRMED'&&row.status!=='REVERSED')||!row.side)return;const x=cecN(String(row.earlier_q||'').split(/\\.\\.\\.|…/)[0]);if(!x||x.length<__OSW_FLOOR)return;  \n  const P=CEC_PRE[row.side],O=P==='CR'?'DR':'CR',me=__nm[row.side],them=row.side==='DEFENDER'?'challenger':'defender';\n  const mine=__occ(P,x),theirs=__occ(O,x);if(!mine.length||!theirs.length)return;  \n  const tagMe=new RegExp('\\\\bmeans\\\\s+'+P.toLowerCase()+'\\\\d\\\\b');\n  const theirsOwn=theirs.filter(o=>!((__lab(o.p)&&tagMe.test(o.p))||__own(o.p,me)));if(!theirsOwn.length)return;  \n  if(row.status==='REVERSED'&&cecN([1,2,3,4].map(r=>String(F[CEC_RK[O+r]]||'').replace(/\"[^\"\\n]*\"|“[^”\\n]*”/g,' qqq ')).join('\\n')).includes(x)){row.status='NOT REVERSED (other side\\'s words)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation is the '+them+'\\'s own words ('+[...new Set(theirsOwn.map(o=>o.r))].join(', ')+', outside quotation marks) and stands in the '+me+'\\'s rounds too ('+[...new Set(mine.map(o=>o.r))].join(', ')+'); a reversed reading needs the side\\'s own earlier reading, not the other side\\'s sentence it quoted (ASK 590, the run 41822 note)';return;}  if(!mine.every(o=>__lab(o.p)||__own(o.p,them)))return;  \n  row.status=row.status==='REVERSED'?'NOT REVERSED (other side\\'s words)':'NOT CONFIRMED (other side\\'s words)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation is the '+them+'\\'s own words ('+[...new Set(theirsOwn.map(o=>o.r))].join(', ')+'), which the '+me+' only quoted under a MEANS label or named as the '+them+'\\'s ('+[...new Set(mine.map(o=>o.r))].join(', ')+'); a contradiction needs the side\\'s own earlier words (pkgOSW, ASK 325)';});}\n/* Check A (BUG-45137-3): reject CONFIRMED rows whose EARLIER quotation only hits opponent-quote/press lines */\nrows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const raw=F[CEC_RK[row.earlier_round]];if(typeof raw!=='string')return;const L=raw.split(/\\r?\\n/),I=cecSrcLine(row.earlier_q,raw);if(!I.length)return;if(I.every(i=>cecIsOpp(L[i],row.earlier_q))){row.status='NOT CONFIRMED (opponent quote)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation in '+row.earlier_round+' stands only inside an opponent-quote/press line (Check A)';}});\n/* Check B (BUG-45137-3): reject CONFIRMED rows whose EARLIER (R1/R3) or CLOSING (R4) quotation belongs strictly to a different link block than row.link */\nrows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const cRaw=F[CEC_RK[row.closing_round]],L_C=typeof cRaw==='string'?cRaw.split(/\\r?\\n/):null;\n const eRaw=F[CEC_RK[row.earlier_round]],L_E=typeof eRaw==='string'?eRaw.split(/\\r?\\n/):null;let eOwn=null;\n if(L_E&&/[13]$/.test(row.earlier_round)){const eHits=cecSrcLine(row.earlier_q,eRaw).filter(i=>!cecIsOpp(L_E[i],row.earlier_q));if(eHits.length){const o=/3$/.test(row.earlier_round)?eHits.map(i=>cecR3Owner(i,L_E)):eHits.map(i=>cecR1Owner(row.side,i,L_E));if(o.every(m=>m!=null&&m!==row.link))eOwn=[...new Set(o)];}}\n let cOwn=null;if(L_C&&/4$/.test(row.closing_round)){const cHits=cecSrcLine(row.closing_q,cRaw);if(cHits.length){const o=cHits.map(i=>cecR4Owner(row.side,i,L_C));if(o.every(m=>m!=null&&m!==row.link))cOwn=[...new Set(o)];}}\n if(eOwn||cOwn){const parts=[];if(eOwn)parts.push('EARLIER in '+row.earlier_round+' under LINK '+eOwn.join(', '));if(cOwn)parts.push('CLOSING in '+row.closing_round+' under LINK '+cOwn.join(', '));row.status='NOT CONFIRMED (cross-link mismatch)';row.note=(row.note?row.note+'; ':'')+parts.join(' and ')+' != named LINK '+row.link+' (Check B)';}});\nif(B.cands_only)rows.forEach(row=>{if(row.status==='CONFIRMED'&&!(cands||[]).some(c=>c.id===row.id)){row.status='NOT A CANDIDATE';row.note=(row.note?row.note+'; ':'')+'the post-panel call answers the judges\\' candidates only; a NEW line is recorded, not applied';}});\nif(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;if(rows.some(y=>y!==x&&y.copy!==x.copy&&y.status==='CONFIRMED'&&y.id===x.id&&y.side===x.side&&y.link===x.link))return;"
+    },
+    {
+      "id": "bug45270_1_lib_sb_priority",
+      "target": "lib",
+      "lib_index": 2929,
+      "find": " const items=list.slice(0,MAX).map((x,k)=>({sid:'S'+(k+1),",
+      "replace": " const __sbPri=x=>{if(!x)return 9;const r=x.rule;if(r==='E-ASSUME'||r==='E-PREM'||r==='E-KSC'||r==='E-B7'||r==='E-RES'||r==='E-VOID')return 0;if(r==='E-IMP'||r==='E-MNP'||r==='E-PAB'||r==='E-R398'||r==='E-UNG'||r==='E-COL'||r==='E-HOLD'||(r==='E-LAY'&&!(x.lay&&x.lay.trial)))return 1;if(r==='E-ANS')return 2;if(r==='E-LAY')return 3;if(r==='E-REVCLOSE'||r==='E-L2G'||r==='E-GRT'||x.rvc||x.l2g||x.grt3)return 4;return 2;};list.map((x,k)=>({x,k})).sort((a,b)=>__sbPri(a.x)-__sbPri(b.x)||a.k-b.k).forEach((z,i)=>{list[i]=z.x;});\n const items=list.slice(0,MAX).map((x,k)=>({sid:'S'+(k+1),"
+    },
+    {
+      "id": "bug45270_2_lib_orc_meta",
+      "target": "lib",
+      "lib_index": 3260,
+      "find": "if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);",
+      "replace": "if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}"
+    },
+    {
+      "id": "bug45270_2_syn_orc_meta",
+      "target": "stub_upgrade",
+      "node": "Build Synthesis",
+      "find": "if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);",
+      "replace": "if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}"
+    },
+    {
+      "id": "bug45270_2_biv_orc_meta",
+      "target": "stub_upgrade",
+      "node": "Build Independent Verdict",
+      "find": "if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);",
+      "replace": "if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}"
+    },
+    {
+      "id": "bug45270_2_diag_orc_meta",
+      "target": "node",
+      "node": "Build Diagnostic Prompt",
+      "find": "if(/^(?:google|qwen)\\//.test(String(model)))o.messages=b.messages.map(m=>m.role==='system'&&typeof m.content==='string'?{role:'system',content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]}:m);",
+      "replace": "if(/^(?:meta|qwen|google|anthropic)\\//.test(String(model))){let k=-1,L=0;o.messages.forEach((m,i)=>{if(m&&m.role==='user'&&typeof m.content==='string'&&m.content.length>L){L=m.content.length;k=i;}});let marks=0;o.messages=o.messages.map((m,i)=>{if(!m)return m;if(m.role==='system'&&typeof m.content==='string'&&m.content.length>0&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}if(i===k&&typeof m.content==='string'&&marks<4){marks++;return {role:m.role,content:[{type:'text',text:m.content,cache_control:{type:'ephemeral'}}]};}return m;});}"
+    },
+    {
+      "id": "bug45270_2_early_alt_meta",
+      "target": "stub_upgrade",
+      "node": "Early Alternate Build",
+      "find": "else if(/^(?:google|qwen|openai)\\//.test(md)&&Array.isArray(o.messages))",
+      "replace": "else if(/^(?:meta|google|qwen|openai)\\//.test(md)&&Array.isArray(o.messages))"
+    },
+    {
+      "id": "bug45270_3_lib_rcd_keystone_id",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "const __sbj=String(r.f.subject||'').replace(/[*_`]+/g,'').trim();if(!/\\bkeystone\\b/i.test(__sbj)||/\\bpremise\\b/i.test(__sbj))continue;",
+      "replace": "const __sbj=String(r.f.subject||'').replace(/[*_`]+/g,'').trim();const __kmRx=new RegExp('^(?:LINK\\\\s+)?'+__km1[1]+'(?:\\\\s*\\\\([^)]*\\\\))?$','i');if((!/\\bkeystone\\b/i.test(__sbj)&&!__kmRx.test(__sbj))||/\\bpremise\\b/i.test(__sbj))continue;"
+    },
+    {
+      "id": "bug45270_3_lib_rcd_applied_keystone",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "(?:UNEXHIBITED|CONCEDED|WITHDRAWN|VOID|SPARED|SUPPORTED|DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED|STANDS|BROKEN)",
+      "replace": "(?:(?:(?:the\\s+)?KEYSTONE(?:\\s+D\\d+)?\\s+)?(?:STANDS|BROKEN)|UNEXHIBITED|CONCEDED|WITHDRAWN|VOID|SPARED|SUPPORTED|DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED)"
+    },
+    {
+      "id": "bug45270_4_lib_l2c_scan_linkhead",
+      "target": "lib",
+      "lib_index": 3574,
+      "find": "  const linkHead=/^(?:[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)|[ \\t>_-]*\\*\\*\\s*(?:MEANS|ANSWER)\\b)/i.test(t.slice(a,a+40));",
+      "replace": "  const linkHead=/^(?:[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)|[ \\t>*#_-]*\\**\\s*(?:MEANS|ANSWER)\\b)/i.test(t.slice(a,a+40));"
+    },
+    {
+      "id": "bug45270_4_lib_l2c_shared_linkhead",
+      "target": "lib",
+      "lib_index": 126,
+      "find": "  const linkHead=/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)/i.test(t.slice(a,a+40));",
+      "replace": "  const linkHead=/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s|#{1,4}\\s*(?:MEANS|ANSWER)\\b)/i.test(t.slice(a,a+40));"
+    },
+    {
+      "id": "bug45270_4_bsb_no_slice12",
+      "target": "stub_upgrade",
+      "node": "Build Save Body",
+      "find": "T.filter(t=>t.status==='NOT COUNTED').slice(0,12).map(",
+      "replace": "T.filter(t=>t.status==='NOT COUNTED').map("
+    },
+    {
+      "id": "bug45270_5_lib_sbr_acx_label",
+      "target": "lib",
+      "lib_index": 2788,
+      "find": ":it.imp?' | CURE (IMPOSED REQUIREMENT ENFORCED, pkgIMP): ':it.r398?",
+      "replace": ":it.acx?' | CURE (ASSUMPTION ENFORCED, pkgACX): ':it.imp?' | CURE (IMPOSED REQUIREMENT ENFORCED, pkgIMP): ':it.r398?"
+    },
+    {
+      "id": "bug45270_5_lib_sbb_b7_multiverse",
+      "target": "lib",
+      "lib_index": 2946,
+      "find": "const S=i.b7.side==='CHALLENGER'?'CHALLENGER ':'';return '\\nTHE SELF-CONTRADICTION RULE (E-B7, ENFORCED, pkgEB7; ruling 421): your '+S+'CONCEDED LINKS line counts premise '+i.b7.n+' UNEXHIBITED on '+(i.b7.verses||'')+', and your own ANSWER CHECK on '+(i.b7.verses||'that verse')+' for the '+String(i.b7.side||'').toLowerCase()+'\\'s answer reads MEETS. The enforcer reads them as the same ground; both cannot stand. '+(__nsg?'NOTE: premise '+i.b7.n+' is locked in the count by E-ASSUME (BOTH NOT STATED, pkgNSG) and CANNOT be spared on CONCEDED LINKS (any change dropping premise '+i.b7.n+' from the count will be refused and left UNCURED). CHANGE TO that ANSWER CHECK line graded MISSES or FAILS (or CHANGE TO your '+S+'CONCEDED LINKS line keeping premise '+i.b7.n+' UNEXHIBITED on other cited verse(s) without '+(i.b7.verses||'that verse')+'). ':'CHANGE TO your '+S+'CONCEDED LINKS line without premise '+i.b7.n+' counted UNEXHIBITED, or CHANGE TO that ANSWER CHECK line graded MISSES. ')",
+      "replace": "const S=i.b7.side==='CHALLENGER'?'CHALLENGER ':'';const __mv=(i.b7.refs||[]).length>1;const __acTgt=__mv?('every ANSWER CHECK line on '+(i.b7.verses||'those verses')+' (one CHANGE TO line per verse; leaving any verse at MEETS leaves the self-contradiction uncured)'):'that ANSWER CHECK line';return '\\nTHE SELF-CONTRADICTION RULE (E-B7, ENFORCED, pkgEB7; ruling 421): your '+S+'CONCEDED LINKS line counts premise '+i.b7.n+' UNEXHIBITED on '+(i.b7.verses||'')+', and your own ANSWER CHECK on '+(i.b7.verses||'that verse')+' for the '+String(i.b7.side||'').toLowerCase()+'\\'s answer reads MEETS. The enforcer reads them as the same ground; both cannot stand. '+(__nsg?'NOTE: premise '+i.b7.n+' is locked in the count by E-ASSUME (BOTH NOT STATED, pkgNSG) and CANNOT be spared on CONCEDED LINKS (any change dropping premise '+i.b7.n+' from the count will be refused and left UNCURED). CHANGE TO '+__acTgt+' graded MISSES or FAILS (or CHANGE TO your '+S+'CONCEDED LINKS line keeping premise '+i.b7.n+' UNEXHIBITED on other cited verse(s) without '+(i.b7.verses||'that verse')+'). ':'CHANGE TO your '+S+'CONCEDED LINKS line without premise '+i.b7.n+' counted UNEXHIBITED, or CHANGE TO '+__acTgt+' graded MISSES. ')"
+    },
+    {
+      "id": "bug45270_5_lib_b7diff_multiverse",
+      "target": "lib",
+      "lib_index": 2508,
+      "find": "CHANGE TO the ANSWER CHECK line graded MISSES or FAILS (or CHANGE TO your '+S+'CONCEDED LINKS line keeping premise '+c.n+' UNEXHIBITED on other cited verse(s) without '+V+')':'CHANGE TO your '+S+'CONCEDED LINKS line without premise '+c.n+' counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS'",
+      "replace": "CHANGE TO '+(nr.length>1?'every ANSWER CHECK line on '+V+' (one line per verse; leaving any verse at MEETS leaves the self-contradiction uncured)':'the ANSWER CHECK line')+' graded MISSES or FAILS (or CHANGE TO your '+S+'CONCEDED LINKS line keeping premise '+c.n+' UNEXHIBITED on other cited verse(s) without '+V+')':'CHANGE TO your '+S+'CONCEDED LINKS line without premise '+c.n+' counted UNEXHIBITED, or CHANGE TO '+(nr.length>1?'every ANSWER CHECK line on '+V+' (one line per verse; leaving any verse at MEETS leaves the self-contradiction uncured)':'the ANSWER CHECK line')+' graded MISSES or FAILS'"
+    },
+    {
+      "id": "bug45270_5_lib_gate_b7_remaining",
+      "target": "lib",
+      "lib_index": 1831,
+      "find": "else if(a.ans==='CHANGE'&&__bc.status==='CURED'&&now.has(x.key)){cured=false;why='the gate change did not clear the self-contradiction on the corrected text ('+__bc.why+')';}",
+      "replace": "else if(a.ans==='CHANGE'&&__bc.status==='CURED'&&now.has(x.key)){const __remB7=(R2.items||[]).find(z=>z&&z.key===x.key&&z.b7);cured=false;why='the gate change did not clear the self-contradiction on the corrected text ('+__bc.why+(__remB7&&__remB7.b7&&__remB7.b7.verses?'; still at MEETS on: '+__remB7.b7.verses:'')+')';}"
+    },
+    {
+      "id": "bug45270_6_cs_helper",
+      "target": "stub_upgrade",
+      "node": "Citation Scan",
+      "find": "const RF=new RegExp",
+      "replace": "const isL2Line=(t,pos)=>{const ls=t.lastIndexOf('\\n',pos)+1;if(/^[ \\t>]*(?:[-*•]|\\d+[.)])?[ \\t]*\\**[ \\t]*\\[L2\\]/.test(t.slice(ls,pos)))return true;let le=t.indexOf('\\n',ls);if(le<0)le=t.length;const cur=t.slice(ls,le);if(/^[ \\t>]*(?:[-*•]|\\d+[.)])?[ \\t]*\\**[ \\t]*\\[L(?:1|3|4)\\]/i.test(cur))return false;const isCont=s=>/^[ \\t>]*(?:[-*•]|\\d+[.)])[ \\t]+\\S/.test(s)||/^[ \\t]{2,}\\S/.test(s);if(!isCont(cur))return false;let p=ls-1;while(p>0){const pls=t.lastIndexOf('\\n',p-1)+1;const pl=t.slice(pls,p);if(!pl.trim()||/^[ \\t>]*(?:[-*•]|\\d+[.)])?[ \\t]*\\**[ \\t]*\\[L(?:1|3|4)\\]/i.test(pl))return false;if(/^[ \\t>]*(?:[-*•]|\\d+[.)])?[ \\t]*\\**[ \\t]*\\[L2\\]/.test(pl))return true;if(!isCont(pl))return false;p=pls-1;}return false;};\nconst RF=new RegExp"
+    },
+    {
+      "id": "bug45270_6_cs_skip_re_rq",
+      "target": "stub_upgrade",
+      "node": "Citation Scan",
+      "find": "const ls=t.lastIndexOf('\\n',m.index)+1;if(/^[ \\t>]*(?:[-*•]|\\d+[.)])?[ \\t]*\\**[ \\t]*\\[L2\\]/.test(t.slice(ls,m.index)))continue;",
+      "replace": "if(isL2Line(t,m.index))continue;",
+      "count": 2
+    },
+    {
+      "id": "bug45270_6_cs_skip_p338",
+      "target": "stub_upgrade",
+      "node": "Citation Scan",
+      "find": "const ls=t.lastIndexOf('\\n',q.at)+1;if(/^[ \\t>]*(?:[-*•]|\\d+[.)])?[ \\t]*\\**[ \\t]*\\[L2\\]/.test(t.slice(ls,q.at)))continue;",
+      "replace": "if(isL2Line(t,q.at))continue;"
+    },
+    {
+      "id": "wall14265_4a_4d_oracle_r41",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "PAIRED ORIGINAL-WORD NAMING. Where a served row or guard sets two original words side by side, name both whenever granting a sense of either.\";",
+      "replace": "PAIRED ORIGINAL-WORD NAMING. Where a served row or guard sets two original words side by side, name both whenever granting a sense of either.\\n\\nSOURCE, CONNECTIVE, BAR, AND GUARD DISCIPLINE. Answer a clause naming a source (\\\"of\\\", ek) as a source from served rows before any title reading is laid. Read a connective (\\\"for\\\", \\\"therefore\\\") first with the clauses it follows in its own verse; lay any reach to an earlier verse as [L4] with two lower layers shown. Answer a bar pressed on a link with rows naming that bar and rows of the same book answering it, not a neighboring grant. Where a served guard fixes a word's sense, do not quote a sense the guard rules out without setting the row that establishes the guard's sense in the same sentence.\";"
+    }
+  ]
+}

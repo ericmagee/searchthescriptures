@@ -1,0 +1,184 @@
+{
+  "package": "REV43-OFFLINE-CANDIDATE",
+  "strictly_offline": true,
+  "child_workflow_checked": {
+    "base_path": "live_snapshots/wf_child_rev27_readback.json",
+    "candidate_path": "candidate/rev43/wf_child_rev43_candidate.json",
+    "workflow_id": "MqQHRl7mQQ0z8QdT",
+    "base_versionId": "5e17ecd9-bd4a-4c98-9ad0-dc33eeaac6b8",
+    "nodes_count": 162,
+    "edits_required": 0,
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "canon_bytes": 81895,
+    "candidate_bytes": 435688,
+    "candidate_sha256": "2f56e1c398ec29bbdb368157b33a9f3b744ab8c37db16025216799ad81e59009",
+    "unpack_against_cand_main": {
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "bug45270_2_note": "Live Child Rev 27 (5e17ecd9) already routes R2 Alternate, R2 Alt Send Back, R2 Alt Gate, R2 Alt Late Gate, R2 Alt Reread, R2 Alt JE, and R2 Lazy Accept through WF_DIRECT (4mskYC013vUJARaE), while R2 Alternate Cure & FUM invoke WF_CURE (c7366RPLb8vdMQg6) which uses identical direct URLs and sanitizeRequest() (meta/ already supported in WF_DIRECT/WF_CURE). #1257 had inspected stale pre-Rev-27 child_MqQHRl7mQQ0z8QdT.json (aad0ad9c). Run 45270 [57] hydrogen Cure cr=0 stemmed from the 8m59s wall-clock gap across 16 R2 Alt Judge Enforcer calls exceeding Gemini implicit TTL. Real OpenRouter meta/ omission in LIB[3260] (R2 Alternate Build + Alternate Build) and standalone Build Synthesis/Build Independent Verdict/Build Diagnostic Prompt/Early Alternate Build is fixed in Main, and Child inherits LIB[3260] dynamically via pass.lib with 0 wf_child node/hash disruption (3/3 node_hashes and canon_md5 717b8670b45d14556dbb024ede83a48f preserved)."
+  },
+  "main": {
+    "base_path": "live_snapshots/wf_main_rev42_readback.json",
+    "workflow_id": "moMxiV4Irg1uRBZN",
+    "workflow_name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
+    "base_versionId": "34a54d7c-7ee4-4f14-8190-7f5f21f824cc",
+    "base_nodes_count": 508,
+    "base_lib_lines": 3953,
+    "base_lib_sha16": "be8d0cd582e7d93c",
+    "base_map_sha16_engine": "dce1e26e66cb9690",
+    "base_canon_md5": "807d95fbf094a6fa3a61708c20a81f1a",
+    "base_canon_bytes": 3481627,
+    "base_full_params_canon_md5": "e8ccc9f196d4968b19d008ab9144e337",
+    "base_full_params_canon_bytes": 3747574,
+    "candidate_path": "candidate/rev43/wf_main_rev43_candidate.json",
+    "candidate_nodes_count": 508,
+    "candidate_lib_lines": 3953,
+    "candidate_lib_sha16": "f59a6a7a84f47d6b",
+    "candidate_map_sha16_engine": "3b72a8fe94c04008",
+    "candidate_canon_md5": "dc8cde9a86eae1bb81d00c3fcb024483",
+    "candidate_canon_bytes": 3498766,
+    "candidate_full_params_canon_md5": "e730c1427690875d9a671c7980da04b6",
+    "candidate_full_params_canon_bytes": 3764713,
+    "candidate_bytes": 8165697,
+    "candidate_sha256": "935c3788cccf55c2d213f8895410fc312066a59b8e0bd4fc9cf20e9dd83022f5",
+    "ops_bytes": 1947101,
+    "ops_sha256": "0ced26af5a619fe12edba14c7179fb6fbc61cb16023c50fb8bb47412a491709e",
+    "revert_all_bytes": 1931763,
+    "revert_all_sha256": "7f5716f80c8d155644f4803edeaa7d649a7a22862b68545d28111a5400a06916",
+    "nodes_changed": [
+      "Init with Guards",
+      "Build Synthesis",
+      "Build Independent Verdict",
+      "Build Diagnostic Prompt",
+      "Build Save Body",
+      "Citation Scan",
+      "Shared Library",
+      "Early Alternate Build",
+      "Close Enforcer Record",
+      "Judge Contradiction Record"
+    ],
+    "lib_lines_changed": [
+      126,
+      1477,
+      1831,
+      2508,
+      2788,
+      2929,
+      2946,
+      3260,
+      3574
+    ],
+    "unpack_checks": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "verify_rest_of_json_identical": true,
+    "verify_no_new_computed_dollar": true,
+    "ops_apply_roundtrip_exact": true,
+    "revert_all_roundtrip_exact": true,
+    "rev43_bug45137_3_exact_parity": true
+  },
+  "packages": {
+    "bug45137_3": {
+      "label": "REV43-BUG45137-3 (Close Enforcer Record + Judge Contradiction Record Check A/B + pkgOSW & cands_only parity)",
+      "file": "candidate/rev43/revert_pkg_bug45137_3.json",
+      "bytes": 33024,
+      "sha256": "b72156a69ebd8936d4f62ad564e01f8b8ddb6fa20916683a64f70efd94630f00",
+      "nodes_reverted": [
+        "Close Enforcer Record",
+        "Judge Contradiction Record"
+      ],
+      "revert_roundtrip_exact": true
+    },
+    "bug45270_1": {
+      "label": "BUG-45270-1 (Send Back Build 60-item cap priority sort: E-PREM/E-ASSUME/enforced rules before E-ANS/TRIAL/record-only)",
+      "file": "candidate/rev43/revert_pkg_bug45270_1.json",
+      "bytes": 1580202,
+      "sha256": "808ebcff8ac4ef38868be3c19de96448a4b86a8efb2a2522e3e9b77dc1bf17da",
+      "nodes_reverted": [
+        "Shared Library"
+      ],
+      "revert_roundtrip_exact": true
+    },
+    "bug45270_2": {
+      "label": "BUG-45270-2 (LIB[3260] + Build Synthesis/Ind/Diag/Early Alt OpenRouter meta/ cache_control alignment; Child Rev 27 verified synced via pass.lib)",
+      "file": "candidate/rev43/revert_pkg_bug45270_2.json",
+      "bytes": 1754195,
+      "sha256": "eae429b3d56bdd284429d7f1806c218e248c39e04130d72f74c37019e11b1567",
+      "nodes_reverted": [
+        "Build Synthesis",
+        "Build Independent Verdict",
+        "Build Diagnostic Prompt",
+        "Shared Library",
+        "Early Alternate Build"
+      ],
+      "revert_roundtrip_exact": true
+    },
+    "bug45270_3": {
+      "label": "BUG-45270-3 / WALL-14265 5c (pkgRCD LIB[1477] 6.4e-1b + 6.4e-6 keystone link ID matching e.g. RULING -- D6 -- BROKEN)",
+      "file": "candidate/rev43/revert_pkg_bug45270_3.json",
+      "bytes": 1580548,
+      "sha256": "07d189a1fa5e3343b5af231b411d44e85bd382e03814cadece757e05424f229a",
+      "nodes_reverted": [
+        "Shared Library"
+      ],
+      "revert_roundtrip_exact": true
+    },
+    "bug45270_4": {
+      "label": "BUG-45270-4 (L2C LIB[3574] + LIB[126] ### ANSWER: block binding + Build Save Body L150 remove 12-item NOT COUNTED truncation)",
+      "file": "candidate/rev43/revert_pkg_bug45270_4.json",
+      "bytes": 1663129,
+      "sha256": "caeedf59a627ede55fd5b970353822e687727a5db5b73e8d775d836aef373e98",
+      "nodes_reverted": [
+        "Build Save Body",
+        "Shared Library"
+      ],
+      "revert_roundtrip_exact": true
+    },
+    "bug45270_5": {
+      "label": "BUG-45270-5 (LIB[2788] pkgACX enforced log label + LIB[2946]/LIB[2508]/LIB[1831] E-GATE B7 multi-verse prompt & remaining-verse rejection)",
+      "file": "candidate/rev43/revert_pkg_bug45270_5.json",
+      "bytes": 1580029,
+      "sha256": "3e1395d8742a4e61606d9e243a6fa49e3b50d942060c9889d858b8ca183225d6",
+      "nodes_reverted": [
+        "Shared Library"
+      ],
+      "revert_roundtrip_exact": true
+    },
+    "bug45270_6": {
+      "label": "BUG-45270-6 / WALL-14265 2a,5b (Citation Scan [L2] header skip carried cleanly to contiguous bullet/indented lines)",
+      "file": "candidate/rev43/revert_pkg_bug45270_6.json",
+      "bytes": 23059,
+      "sha256": "44c4da27f4e0c89f54d84deb4a3313221a0595c8bcff31b6bc186b2c76475a09",
+      "nodes_reverted": [
+        "Citation Scan"
+      ],
+      "revert_roundtrip_exact": true
+    },
+    "wall14265_4a_4d": {
+      "label": "WALL-14265 4a-4d (Init with Guards __ORACLE_R41 source/connective/bar/guard rules, Oracle-only, Ruling 383 compliant)",
+      "file": "candidate/rev43/revert_pkg_wall14265_4a_4d.json",
+      "bytes": 43070,
+      "sha256": "ba58aa884650bc55f88142b3fcbde7ff26eabc32fc181c82ff750e4599036bd1",
+      "nodes_reverted": [
+        "Init with Guards"
+      ],
+      "revert_roundtrip_exact": true
+    }
+  },
+  "artifacts": {
+    "patch": "candidate/rev43/patch_rev43.json",
+    "candidate_main": "candidate/rev43/wf_main_rev43_candidate.json",
+    "candidate_child": "candidate/rev43/wf_child_rev43_candidate.json",
+    "ops_main": "candidate/rev43/ops_main_rev43.json",
+    "revert_main_all": "candidate/rev43/revert_main_rev43_all.json",
+    "report_main": "candidate/rev43/wf_main_rev43_candidate.report.json"
+  }
+}
