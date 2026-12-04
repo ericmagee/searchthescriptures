@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic builder & verifier for REV43-BUG45137-3 offline candidate.
 
-Builds from live_snapshots/wf_main_rev42_readback.json modifying ONLY:
+Builds from live_snapshots/wf_main_rev43_readback.json modifying ONLY:
   - Close Enforcer Record (fb6f0f72-3fda-d349-7473-c52c5f0ae667)
   - Judge Contradiction Record (e9e32aad-b1a3-9726-fadd-226d45d7b8c1)
 Zero Shared Library edits, zero Child workflow edits, zero node/connection changes.
@@ -16,7 +16,7 @@ import tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT_DIR = os.path.dirname(os.path.abspath(__file__))
-BASE_PATH = os.path.join(ROOT, "live_snapshots", "wf_main_rev42_readback.json")
+BASE_PATH = os.path.join(ROOT, "live_snapshots", "wf_main_rev43_readback.json")
 CHILD_PATH = os.path.join(ROOT, "live_snapshots", "wf_child_rev27_readback.json")
 
 CAND_PATH = os.path.join(OUT_DIR, "wf_main_rev43_bug45137_3_candidate.json")
@@ -32,23 +32,31 @@ SHARED_HELPERS = (
     "const cecSrcLine=(q,raw)=>{const x=cecN(String(q||'').split(/\\.\\.\\.|…/)[0]);if(x.split(' ').length<3)return [];const L=String(raw||'').split(/\\r?\\n/);const o=[];for(let i=0;i<L.length;i++)if(cecN(L[i]).includes(x))o.push(i);return o;};\n"
     "const cecHdr=(sd,l)=>{const s=String(l||'');if(/^\\s*(?:[\\[*_#>-]+\\s*)*(?:[CD]|LINK\\s+)\\d+\\s*(?:,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*|\\s*\\/\\s*|\\s+through\\s+|\\s+to\\s+|\\s*[-\\u2010-\\u2015]\\s*)\\s*[CD]?\\d+\\b/i.test(s))return null;const pre=sd==='DEFENDER'?'(?:D|LINK\\\\s+)':'(?:C|LINK\\\\s+)';const re=new RegExp('^\\\\s*(?:#{1,4}\\\\s*|[*_]+|[>*_-]+\\\\s*)*(?:[*_]+)?'+pre+'(\\\\d+)\\\\b(?:[*_]*\\\\s*(?:[:\\\\])\\\\u2014\\\\u2013=]|\\\\.(?!\\\\d)|--|\\\\(|\\\\[L[1-4]\\\\]|-\\\\s|$)|\\\\s+\\\\**(?:NARROWED(?:\\\\s+TO)?|SUPPORTED|STANDS|CONCEDED?|WITHDRAWN|DROPPED|KEPT|AS\\\\s+DECLARED)\\\\b)','i');const m=s.match(re);if(!m)return null;const allR=new RegExp('\\\\b'+pre+'(\\\\d+)\\\\b(?=\\\\s*(?:[:\\\\])\\\\u2014\\\\u2013=]|--|NARROWED(?:\\\\s+TO)?|SUPPORTED|STANDS|CONCEDED?|WITHDRAWN|DROPPED|KEPT|AS\\\\s+DECLARED))','gi');const N=new Set([...s.matchAll(allR)].map(x=>+x[1]));return N.size>1?null:+m[1];};\n"
     "const cecStopR4=l=>/^\\s*-{3,}\\s*$/.test(l)||/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:ANSWER\\s*:|ANSWERS?\\s+TO\\b|GAPS\\s+LEFT\\s+OPEN\\b|GAPS\\b|UNSUPPORTED(?:[-\\s]*\\[?L4\\]?)?\\s+PREMISES\\b|CLOSING\\s+STATEMENT\\b)/i.test(l);\n"
-    "const cecIsOpp=(l,q)=>{const s=String(l||'');if(/^\\s*(?:[*_#>-]+\\s*)*(?:\\[\\s*(?:CR|DR)[1-4]\\s*\\]\\s*)?(?:MEANS\\s+\\[?(?:CR|DR)\\d|PRESSED\\s+WITH\\s*:)/i.test(s))return true;const m=s.match(/^\\s*(?:[*_#>-]+\\s*)*\\[L4\\]\\s*\\[\\s*(?:CR|DR)[1-3]\\s*\\]\\s*(?:[CD]\\d+(?:\\.\\d+)?:\\s*)?[\"\\u201C]([^\"\\u201D\\n]+)[\"\\u201D](.*)$/i);if(!m)return false;if(!String(m[2]||'').replace(/[*_\\s.;:,)\\]-]/g,'').length)return true;const x=cecN(String(q||'').split(/\\.\\.\\.|…/)[0]);return !!(x&&cecN(m[1]).includes(x));};\n"
-    "const cecR3Owner=(idx,L)=>{for(let j=idx;j>=0;j--){if(/^\\s*-{3,}\\s*$/.test(L[j]))return null;const m=L[j].match(/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:[*_]+)?LINK\\s+(\\d+)\\b/i);if(m)return +m[1];if(/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:UNSUPPORTED(?:[-\\s]*\\[?L4\\]?)?\\s+PREMISES\\b|GAPS\\s+LEFT\\s+OPEN\\b|ANSWERS?\\s+TO\\b|CLOSING\\s+STATEMENT\\b)/i.test(L[j]))return null;}return null;};\n"
+    "const cecIsOpp=(l,q)=>{const s=String(l||'');if(/^\\s*(?:[*_#>-]+\\s*)*(?:\\[\\s*(?:CR|DR)[1-4]\\s*\\]\\s*)?(?:MEANS\\s+\\[?(?:CR|DR)\\d|PRESSED\\s+WITH\\s*:)/i.test(s))return true;const m=s.match(/^\\s*(?:[*_#>-]+\\s*)*\\[L4\\]\\s*(?:The\\s+(?:challenger|defender)\\s+presses\\s*:\\s*)?\\[\\s*(?:CR|DR)[1-3]\\s*\\]\\s*(?:[CD]\\d+(?:\\.\\d+)?:\\s*)?[\"\\u201C](.+)[\"\\u201D](.*)$/i);if(!m)return false;if(!String(m[2]||'').replace(/[*\"_\\s.;:,)\\]-]/g,'').length)return true;const x=cecN(String(q||'').split(/\\.\\.\\.|…/)[0]);return !!(x&&cecN(m[1]).includes(x));};\n"
+    "const cecR3Owner=(idx,L)=>{for(let j=idx;j>=0;j--){if(/^\\s*-{3,}\\s*$/.test(L[j]))return null;const m=L[j].match(/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:[*_]+)?LINK\\s+(\\d+)\\b/i);if(m)return +m[1];if(/^\\s*(?:#{1,6}\\s*|[*_]+|[>*_-]+\\s*)*(?:(?:CHALLENGER|DEFENDER)(?:['\\u2019]?S)?\\s+)?(?:UNSUPPORTED(?:[-\\s]*\\[?L4\\]?)?\\s+PREMISES\\b|GAPS\\s+LEFT\\s+OPEN\\b|ANSWERS?\\s+TO\\b|CLOSING\\s+STATEMENT\\b)/i.test(L[j]))return null;}return null;};\n"
     "const cecR1Owner=(sd,idx,L)=>{let dc=-1;for(let i=0;i<=idx;i++)if(/DECLARED\\s+CHAIN\\b/i.test(L[i]))dc=i;if(dc<0||idx<=dc)return null;const pre=sd==='DEFENDER'?'D':'C';let hasPre=false;const pRe=new RegExp('^\\\\s*(?:#{1,4}\\\\s*[*_]*|[*_]{2}|[>*_-]+\\\\s*)?(?:[*_]+)?'+pre+'\\\\d+','i');for(let i=dc+1;i<=idx;i++)if(pRe.test(L[i])){hasPre=true;break;}const re=new RegExp('^\\\\s*(?:#{1,4}\\\\s*[*_]*|[*_]{2}|[>*_-]+\\\\s*)?(?:[*_]+)?'+(hasPre?pre+'(\\\\d+)':'(?:'+pre+'(\\\\d+)|(\\\\d+))')+'[*_]*(?:[.:)](?![0-9])|\\\\s*[-\\\\u2010-\\\\u2015\\\\u2212]{1,3}(?:\\\\s|$))','i');for(let j=idx;j>dc;j--){if(/^\\s*-{3,}\\s*$/.test(L[j])||/^\\s*#{1,6}\\s+(?!LINK\\b|[CD]?\\d+\\b)/i.test(L[j])||/^\\s*(?:[*_#>-]+\\s*)*(?:PRESSES?|ANSWERS?|GAPS|UNSUPPORTED(?:[-\\s]*\\[?L4\\]?)?\\s+PREMISES|CHALLENGE)\\b/i.test(L[j]))return null;const m=L[j].match(re);if(m)return +(m[1]||m[2]);}return null;};\n"
     "const cecR4Owner=(sd,idx,L)=>{for(let j=idx;j>=0;j--){if(cecStopR4(L[j]))return null;const n=cecHdr(sd,L[j]);if(n!=null)return n;}return null;};\n"
-    "const cecBlk=(sd,q,raw)=>{const I=cecSrcLine(q,raw);if(I.length!==1)return null;return cecR4Owner(sd,I[0],String(raw||'').split(/\\r?\\n/));};"
+    "const cecBlk=(sd,q,raw)=>{const I=cecSrcLine(q,raw);if(I.length!==1)return null;return cecR4Owner(sd,I[0],String(raw||'').split(/\\r?\\n/));};\n"
+    "const CEC_STOP=new Set('a an the of to in on for by with from as at into unto upon out till until before after within beside over under and or but nor not no is are was were be been being that this these those he she it they them his her their him who whom whose which what when where how why if then so there here all one two three four five six same own still also only both more such than other say says said state states stated claim claims claimed affirm affirms affirmed mean means meaning stand stands stood row rows verse chapter text line link block chain'.split(' '));\n"
+    "const cecStem=w=>w.length>4&&w.endsWith('ies')?w.slice(0,-3)+'y':(w.length>3&&w.endsWith('s')&&!/(ss|us|is)$/.test(w)?w.slice(0,-1):w);\n"
+    "const cecStripRef=s=>String(s||'').replace(/\\[[^\\]]*\\]/g,' ').replace(/\\b(?:\\d+\\s+)?[a-z]+\\s+\\d+:\\d+(?:[-\\u2013,]\\d+)*/gi,' ').replace(/\\b[ghcd]\\d+\\b/gi,' ');\n"
+    "const cecToks=s=>cecStripRef(s).toLowerCase().replace(/[^a-z0-9\\s]/g,' ').split(/\\s+/).filter(w=>w.length>=3&&!CEC_STOP.has(w)).map(cecStem);\n"
+    "const cecConcl=q=>{let s=String(q||'').trim().replace(/^.*?LINK\\s+\\d+\\s*(?:\\[[^\\]]+\\]\\s*)?:\\s*(?:SUPPORTED|CONCEDED|NOT\\s+SUPPORTED|NARROWED(?:\\s+TO)?)\\s*(?:--|[\\u2013\\u2014])?\\s*/i,'').replace(/\\bTheir\\s+step\\b.*$/i,'').replace(/,?\\s*(?:which\\s+holds\\s+with\\s+the\\s+link|exhibit\\s+its\\s+layer\\s+footing).*$/i,'');const mc=s.match(/\\bthe\\s+chain\\s+is\\s+that\\s+(.+)$/i);if(mc)return mc[1];if(/^(?:\\[L4\\]\\s*)?(?:Because|From\\s+\\[L1\\]|Since)\\b/i.test(s)){const mt=[...s.matchAll(/,\\s*(?:therefore|so)\\s+/gi)];if(mt.length){const lst=mt[mt.length-1];return s.slice(lst.index+lst[0].length);}const noq=s.replace(/\"[^\"]*\"/g,'\"\"');const mls=[...noq.matchAll(/\\[L[123]\\]/g)];if(mls.length){const idx=mls[mls.length-1].index+mls[mls.length-1][0].length;const cm=noq.indexOf(',',idx);if(cm>=0&&noq.length-cm>20)return noq.slice(cm+1).trim();}}return s;};\n"
+    "const cecR1Chain=raw=>{const L=String(raw||'').split(/\\r?\\n/);let dc=L.findIndex(l=>/DECLARED\\s+(?:CHAIN|LINK)/i.test(l));if(dc<0)dc=L.findIndex(l=>/\\b(?:MY\\s+LINKS|CHALLENGER\\s+LINKS)\\b|^#+\\s*D\\.\\s*DECLARED/i.test(l));if(dc<0)dc=0;const blks=[];let cur=null,curN=0,mode=null;for(let i=dc+1;i<L.length;i++){const l=L[i].trim();if(!l)continue;if(/^(?:#{1,6}\\s*|[*_]+)?(?:PRESS(?:ES)?|UNSUPPORTED|CHALLENGE|GAPS|ROUND\\s+\\d|ANSWER\\s+TO\\s+DEFENDER|---)/i.test(l))break;const mCd=l.match(/^(?:#{1,6}\\s*|[*_]+)?(?:\\d+\\.\\s*)?(?:[*_]+)?(?:(?:LINK|PREMISE)\\s+)?([CD]\\d+)\\b(?:[*_]+)?(?=\\s*(?:[:.]|[\\u2013\\u2014-]|\\s))/i);const mNum=!mCd&&l.match(/^(?:[*_]+)?(\\d+)\\.(?:[*_]+)?\\s+(?!\\[R\\d\\])(.+)/);if(mCd){const n=+mCd[1].slice(1);if(mode==='CD'&&n<=curN&&blks.length>=2)break;mode='CD';if(cur)blks.push(cur);curN=n;cur=[l];}else if(mNum&&mode!=='CD'){const n=+mNum[1];if(mode==='NUM'&&n<=curN&&blks.length>=2)break;mode='NUM';if(cur)blks.push(cur);curN=n;cur=[l];}else if(cur){if(mode==='CD'&&/^\\d+\\.\\s+[A-Z]/.test(l))break;if(/^\\[L[123]\\]/i.test(l)||/^PRESSED\\s+WITH/i.test(l)||/^Supporting\\s+block\\b/i.test(l))continue;cur.push(l);}}if(cur)blks.push(cur);return blks.map(b=>{const rb=b.join(' '),m4=rb.match(/\\[L4\\]\\s*(.+)$/);const pre=rb.split(/\\s*(?:[\\u2013\\u2014]|--)?\\s*\\[L[123]\\]/)[0].replace(/^(?:#{1,6}\\s*|[*_]+)?(?:\\d+\\.\\s*)?(?:[*_]+)?(?:(?:LINK|PREMISE)\\s+)?(?:[CD]\\d+|\\d+)\\b(?:[*_]+)?\\s*(?:[:.\\u2013\\u2014-]+|\\s)\\s*/i,'').trim();const cl=cecToks(pre).length>=4?(pre+(m4?' '+m4[1]:'')):(m4?pre+' '+m4[1]:rb);return [cecToks(cl),cecToks(rb)];});};\n"
+    "const cecSimPair=(qt,lt)=>{if(!qt.length||!lt.length)return 0;const qs=new Set(qt),ls=new Set(lt);const qb=new Set(),lb=new Set();for(let i=0;i<qt.length-1;i++)qb.add(qt[i]+'|'+qt[i+1]);for(let i=0;i<lt.length-1;i++)lb.add(lt[i]+'|'+lt[i+1]);let ovU=0,ovB=0;for(const w of qs)if(ls.has(w))ovU++;for(const g of qb)if(lb.has(g))ovB++;return 0.45*(ovU/Math.sqrt(qs.size*ls.size))+0.15*(ovU/qs.size)+0.40*(qb.size?ovB/qb.size:0);};\n"
+    "const cecBestChain=(qt,ch)=>{let best=0;for(const [ct,rt] of ch){const s1=cecSimPair(qt,ct),s2=cecSimPair(qt,rt);if(s1>best)best=s1;if(s2>best)best=s2;}return best;};\n"
+    "const cecIsOppDecl=(sd,q,Le,eHits,F)=>{const oppRaw=F&&F[sd==='DEFENDER'?'gr1':'cr1'],ownRaw=F&&F[sd==='DEFENDER'?'cr1':'gr1'];if(typeof oppRaw!=='string'||typeof ownRaw!=='string')return false;const oppC=cecR1Chain(oppRaw),ownC=cecR1Chain(ownRaw);if(!oppC.length||!ownC.length)return false;let qt=cecToks(cecConcl(q));if((qt.length<4||/\\.\\.\\.|…/.test(q||''))&&eHits&&eHits.length&&Le){const qt2=cecToks(cecConcl(Le[eHits[0]]||''));if(qt2.length>=qt.length)qt=qt2;if(qt.length<4){for(let j=eHits[0]+1;j<Le.length&&j<=eHits[0]+20;j++){if(/^\\s*(?:#{1,6}\\s*)?(?:LINK\\s+\\d+|ANSWER:|MEANS\\b|-{3,})/i.test(Le[j]))break;if(/^\\s*\\[L4\\]/.test(Le[j])){qt=cecToks(cecConcl(Le[j]));break;}}}}if(qt.length<5)return false;const oppSc=cecBestChain(qt,oppC),ownSc=cecBestChain(qt,ownC);return oppSc>=0.415&&(oppSc-ownSc)>=0.25;};"
 )
 
-CHECK_AB_AND_CANDS = (
+CHECK_AB = (
     "/* Check A (BUG-45137-3): reject CONFIRMED rows whose EARLIER quotation only hits opponent-quote/press lines */\n"
     "rows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const raw=F[CEC_RK[row.earlier_round]];if(typeof raw!=='string')return;const L=raw.split(/\\r?\\n/),I=cecSrcLine(row.earlier_q,raw);if(!I.length)return;if(I.every(i=>cecIsOpp(L[i],row.earlier_q))){row.status='NOT CONFIRMED (opponent quote)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation in '+row.earlier_round+' stands only inside an opponent-quote/press line (Check A)';}});\n"
-    "/* Check B (BUG-45137-3): reject CONFIRMED rows whose EARLIER (R1/R3) or CLOSING (R4) quotation belongs strictly to a different link block than row.link */\n"
+    "/* Check B (BUG-45137-3 / WALL-14225): reject CONFIRMED rows on closing cross-link OR earlier cross-link that restates opponent's declared link */\n"
     "rows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const cRaw=F[CEC_RK[row.closing_round]],L_C=typeof cRaw==='string'?cRaw.split(/\\r?\\n/):null;\n"
     " const eRaw=F[CEC_RK[row.earlier_round]],L_E=typeof eRaw==='string'?eRaw.split(/\\r?\\n/):null;let eOwn=null;\n"
-    " if(L_E&&/[13]$/.test(row.earlier_round)){const eHits=cecSrcLine(row.earlier_q,eRaw).filter(i=>!cecIsOpp(L_E[i],row.earlier_q));if(eHits.length){const o=/3$/.test(row.earlier_round)?eHits.map(i=>cecR3Owner(i,L_E)):eHits.map(i=>cecR1Owner(row.side,i,L_E));if(o.every(m=>m!=null&&m!==row.link))eOwn=[...new Set(o)];}}\n"
+    " if(L_E&&/[13]$/.test(row.earlier_round)){const eHits=cecSrcLine(row.earlier_q,eRaw).filter(i=>!cecIsOpp(L_E[i],row.earlier_q));if(eHits.length){const o=/3$/.test(row.earlier_round)?eHits.map(i=>cecR3Owner(i,L_E)):eHits.map(i=>cecR1Owner(row.side,i,L_E));if(o.every(m=>m!=null&&m!==row.link)&&cecIsOppDecl(row.side,row.earlier_q,L_E,eHits,F))eOwn=[...new Set(o)];}}\n"
     " let cOwn=null;if(L_C&&/4$/.test(row.closing_round)){const cHits=cecSrcLine(row.closing_q,cRaw);if(cHits.length){const o=cHits.map(i=>cecR4Owner(row.side,i,L_C));if(o.every(m=>m!=null&&m!==row.link))cOwn=[...new Set(o)];}}\n"
-    " if(eOwn||cOwn){const parts=[];if(eOwn)parts.push('EARLIER in '+row.earlier_round+' under LINK '+eOwn.join(', '));if(cOwn)parts.push('CLOSING in '+row.closing_round+' under LINK '+cOwn.join(', '));row.status='NOT CONFIRMED (cross-link mismatch)';row.note=(row.note?row.note+'; ':'')+parts.join(' and ')+' != named LINK '+row.link+' (Check B)';}});\n"
-    "if(B.cands_only)rows.forEach(row=>{if(row.status==='CONFIRMED'&&!(cands||[]).some(c=>c.id===row.id)){row.status='NOT A CANDIDATE';row.note=(row.note?row.note+'; ':'')+'the post-panel call answers the judges\\' candidates only; a NEW line is recorded, not applied';}});"
+    " if(eOwn||cOwn){const parts=[];if(eOwn)parts.push('EARLIER in '+row.earlier_round+' under LINK '+eOwn.join(', '));if(cOwn)parts.push('CLOSING in '+row.closing_round+' under LINK '+cOwn.join(', '));row.status='NOT CONFIRMED (cross-link mismatch)';row.note=(row.note?row.note+'; ':'')+parts.join(' and ')+' != named LINK '+row.link+' (Check B)';}});"
 )
 
 
@@ -105,17 +113,6 @@ def patch_close_enforcer_record(js: str) -> tuple[str, str]:
     )
     js = replace_once(js, old_cecblk, SHARED_HELPERS, "CER:cecBlk")
 
-    old_cands_inline = (
-        "  row.status=f.length?'NOT CONFIRMED (form)':'CONFIRMED';if(f.length)row.note=f.join('; ');\n"
-        "  if(!f.length&&B.cands_only&&!(cands||[]).some(c=>c.id===row.id)){row.status='NOT A CANDIDATE';row.note='the post-panel call answers the judges\\' candidates only; a NEW line is recorded, not applied';}}"
-    )
-    new_cands_inline = "  row.status=f.length?'NOT CONFIRMED (form)':'CONFIRMED';if(f.length)row.note=f.join('; ');}"
-    js = replace_once(js, old_cands_inline, new_cands_inline, "CER:defer_cands_only")
-
-    old_pkgclk = "rows.forEach(row=>{if(row.status!=='CONFIRMED')return;if((cands||[]).some(k=>k.id===row.id&&/^the code/.test(k.by||'')))return;"
-    new_pkgclk = "rows.forEach(row=>{if(row.status!=='CONFIRMED')return;if(B.cands_only&&!(cands||[]).some(k=>k.id===row.id))return;if((cands||[]).some(k=>k.id===row.id&&/^the code/.test(k.by||'')))return;"
-    js = replace_once(js, old_pkgclk, new_pkgclk, "CER:pkgCLK_guard")
-
     # Capture pkgOSW exact block verbatim so we can also port it identically into Judge Contradiction Record.
     osw_start = "{const __OSW_FLOOR=40;"
     osw_end = ";});}  \nif(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;if(rows.some(y=>y!==x&&y.copy!==x.copy&&y.status==='CONFIRMED'&&y.side===x.side&&y.link===x.link))"
@@ -127,7 +124,7 @@ def patch_close_enforcer_record(js: str) -> tuple[str, str]:
     old_twc = (
         "if(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;if(rows.some(y=>y!==x&&y.copy!==x.copy&&y.status==='CONFIRMED'&&y.side===x.side&&y.link===x.link))return;"
     )
-    js = replace_once(js, old_twc, CHECK_AB_AND_CANDS + "\n" + old_twc, "CER:insert_checks")
+    js = replace_once(js, old_twc, CHECK_AB + "\n" + old_twc, "CER:insert_checks")
     return js, pkgosw_block
 
 
@@ -135,21 +132,14 @@ def patch_judge_contradiction_record(js: str, pkgosw_block: str) -> str:
     old_anchor = "const cecLinks=F=>({DEFENDER:[...new Set(cecDlinks(F).map(x=>x.n))],CHALLENGER:[...new Set(cecCblocks(F).map(x=>x.n))]});\n"
     js = replace_once(js, old_anchor, old_anchor + SHARED_HELPERS + "\n", "JCR:helpers")
 
-    old_cands_inline = (
-        "  row.status=f.length?'NOT CONFIRMED (form)':'CONFIRMED';if(f.length)row.note=f.join('; ');\n"
-        "  if(!f.length&&B.cands_only&&!(cands||[]).some(c=>c.id===row.id)){row.status='NOT A CANDIDATE';row.note='the post-panel call answers the judges\\' candidates only; a NEW line is recorded, not applied';}}"
-    )
-    new_cands_inline = "  row.status=f.length?'NOT CONFIRMED (form)':'CONFIRMED';if(f.length)row.note=f.join('; ');}"
-    js = replace_once(js, old_cands_inline, new_cands_inline, "JCR:defer_cands_only")
-
     old_jc2 = (
         "if(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;if(rows.some(y=>y!==x&&y.copy!==x.copy&&y.status==='CONFIRMED'&&y.id===x.id&&y.side===x.side&&y.link===x.link))return;"
     )
     js = replace_once(
         js,
         old_jc2,
-        pkgosw_block + "\n" + CHECK_AB_AND_CANDS + "\n" + old_jc2,
-        "JCR:pkgOSW_CheckAB_cands",
+        pkgosw_block + "\n" + CHECK_AB + "\n" + old_jc2,
+        "JCR:pkgOSW_CheckAB",
     )
     return js
 
@@ -296,7 +286,7 @@ def main():
     manifest = {
         "package": "REV43-BUG45137-3",
         "strictly_offline": True,
-        "scope_notes": "Check A + Check B + hardened cecHdr/cecBlk + pkgOSW & B.cands_only parity across Close Enforcer Record and Judge Contradiction Record ONLY. Zero Shared Library edits, zero Child edits, zero subworkflow edits, zero node/connection changes.",
+        "scope_notes": "WALL-14278/#1288 rework rebased onto Rev 43 v3 (live_snapshots/wf_main_rev43_readback.json, 884f3e42): live B.cands_only ordering restored BEFORE Checks A & B + WALL-14225 Check B opponent-declared-link criterion + Check A + hardened cecHdr/cecBlk + pkgOSW parity across Close Enforcer Record and Judge Contradiction Record ONLY. Zero Shared Library edits, zero Child edits, zero subworkflow edits, zero node/connection changes.",
         "child_workflow_checked": {
             "path": "live_snapshots/wf_child_rev27_readback.json",
             "workflow_id": "MqQHRl7mQQ0z8QdT",
@@ -305,7 +295,7 @@ def main():
             "unpack_against_cand_main_stdout": un_child.stdout.strip().splitlines(),
         },
         "main": {
-            "base_path": "live_snapshots/wf_main_rev42_readback.json",
+            "base_path": "live_snapshots/wf_main_rev43_readback.json",
             "workflow_id": base_wf["id"],
             "workflow_name": base_wf["name"],
             "base_versionId": base_wf["versionId"],

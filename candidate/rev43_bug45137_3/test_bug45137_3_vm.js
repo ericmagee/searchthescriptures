@@ -12,8 +12,9 @@ const vm = require('vm');
 const assert = require('assert');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+const FIXTURES_DIR = path.join(__dirname, 'fixtures');
 const CAND_PATH = path.join(__dirname, 'wf_main_rev43_bug45137_3_candidate.json');
-const BASE_PATH = path.join(ROOT, 'live_snapshots', 'wf_main_rev42_readback.json');
+const BASE_PATH = path.join(ROOT, 'live_snapshots', 'wf_main_rev43_readback.json');
 
 const candWf = JSON.parse(fs.readFileSync(CAND_PATH, 'utf8'));
 const baseWf = JSON.parse(fs.readFileSync(BASE_PATH, 'utf8'));
@@ -94,38 +95,51 @@ function check(name, cond, detail = '') {
 console.log('=== Suite 1: Stored Corpus Audit & Replay ===');
 
 function readText(relPath) {
-  return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+  const cleanRel = String(relPath).replace(/^inputs[\\/]/, '');
+  return fs.readFileSync(path.join(FIXTURES_DIR, cleanRel), 'utf8');
 }
 
 function loadRunF(dir) {
   if (dir === 'audit_43362' || dir === 'audit_43379' || dir === 'audit_43390') {
     return {
-      cr1: readText(`inputs/${dir}/round_01_defender_cr1.md`),
-      cr2: readText(`inputs/${dir}/round_02_defender_cr2.md`),
-      cr3: readText(`inputs/${dir}/round_03_defender_cr3.md`),
-      cr4: readText(`inputs/${dir}/round_04_defender_cr4.md`),
-      gr1: readText(`inputs/${dir}/round_01_challenger_dr1.md`),
-      gr2: readText(`inputs/${dir}/round_02_challenger_dr2.md`),
-      dr3: readText(`inputs/${dir}/round_03_challenger_dr3.md`),
-      dr4: readText(`inputs/${dir}/round_04_challenger_dr4.md`),
+      cr1: readText(`${dir}/round_01_defender_cr1.md`),
+      cr2: readText(`${dir}/round_02_defender_cr2.md`),
+      cr3: readText(`${dir}/round_03_defender_cr3.md`),
+      cr4: readText(`${dir}/round_04_defender_cr4.md`),
+      gr1: readText(`${dir}/round_01_challenger_dr1.md`),
+      gr2: readText(`${dir}/round_02_challenger_dr2.md`),
+      dr3: readText(`${dir}/round_03_challenger_dr3.md`),
+      dr4: readText(`${dir}/round_04_challenger_dr4.md`),
     };
   }
   if (dir === 'run_45137') {
     return {
-      cr1: readText('inputs/run_45137/C1_claude_r1.txt'),
-      cr2: readText('inputs/run_45137/C2_claude_r2.txt'),
-      cr3: readText('inputs/run_45137/D3_engine_r3.txt'),
-      cr4: readText('inputs/run_45137/D4_defender_r4.txt'),
-      gr1: readText('inputs/run_45137/D1_engine_r1.txt'),
-      gr2: readText('inputs/run_45137/D2_engine_r2.txt'),
-      dr3: readText('inputs/run_45137/C3_challenger_r3.txt'),
-      dr4: readText('inputs/run_45137/C4_challenger_r4.txt'),
+      cr1: readText('run_45137/C1_claude_r1.txt'),
+      cr2: readText('run_45137/C2_claude_r2.txt'),
+      cr3: readText('run_45137/D3_engine_r3.txt'),
+      cr4: readText('run_45137/D4_defender_r4.txt'),
+      gr1: readText('run_45137/D1_engine_r1.txt'),
+      gr2: readText('run_45137/D2_engine_r2.txt'),
+      dr3: readText('run_45137/C3_challenger_r3.txt'),
+      dr4: readText('run_45137/C4_challenger_r4.txt'),
+    };
+  }
+  if (dir === 'run_45081') {
+    return {
+      cr1: readText('run_45081/def_r1_grok.txt'),
+      cr2: readText('run_45081/def_r2_grok.txt'),
+      cr3: readText('run_45081/def_r3_grok.txt'),
+      cr4: readText('run_45081/def_r4_grok.txt'),
+      gr1: readText('run_45081/chal_r1_spark.txt'),
+      gr2: readText('run_45081/chal_r2_spark.txt'),
+      dr3: readText('run_45081/chal_r3_spark.txt'),
+      dr4: readText('run_45081/chal_r4_spark.txt'),
     };
   }
   throw new Error('Unknown run dir: ' + dir);
 }
 
-// Verify no other enforcer logs in inputs/ contain E-CLOSECON CONFIRMED rows
+// Verify self-contained fixtures enforcer logs contain all 24 E-CLOSECON CONFIRMED rows
 function findJsonLogs(rootDir) {
   const out = [];
   for (const ent of fs.readdirSync(rootDir, { withFileTypes: true })) {
@@ -136,7 +150,7 @@ function findJsonLogs(rootDir) {
   return out.sort();
 }
 
-const allEnforcerFiles = findJsonLogs(path.join(ROOT, 'inputs'));
+const allEnforcerFiles = findJsonLogs(FIXTURES_DIR);
 const confirmedByFile = new Map();
 let totalScannedEC = 0;
 let totalConfirmedFound = 0;
@@ -147,12 +161,12 @@ for (const fp of allEnforcerFiles) {
   totalScannedEC += ecRows.length;
   const conf = ecRows.filter(r => /^CLOSE-CONTRADICTION\s*:.*--\s*CONFIRMED\s*--/i.test(r.response_line || ''));
   if (conf.length) {
-    confirmedByFile.set(path.relative(ROOT, fp).replace(/\\/g, '/'), conf);
+    confirmedByFile.set(path.relative(FIXTURES_DIR, fp).replace(/\\/g, '/'), conf);
     totalConfirmedFound += conf.length;
   }
 }
 
-check('Corpus: scanned all enforcer log files', allEnforcerFiles.length === 15, `got ${allEnforcerFiles.length}`);
+check('Corpus: scanned all self-contained fixture enforcer log files', allEnforcerFiles.length === 5, `got ${allEnforcerFiles.length}`);
 check('Corpus: found all 24 stored CONFIRMED / NEW-CONFIRMED E-CLOSECON rows', totalConfirmedFound === 24, `got ${totalConfirmedFound} across ${totalScannedEC} E-CLOSECON rows`);
 
 const FP_IDS_45137 = new Set([64733, 64756, 64734, 64757, 64762, 64766]);
@@ -160,7 +174,7 @@ const runCache = {};
 const getF = (dir) => (runCache[dir] || (runCache[dir] = loadRunF(dir)));
 
 for (const [relFp, rows] of confirmedByFile.entries()) {
-  const dir = relFp.split('/')[1];
+  const dir = relFp.split('/')[0];
   const F = getF(dir);
   for (const rec of rows) {
     const line = rec.response_line;
@@ -178,11 +192,18 @@ for (const [relFp, rows] of confirmedByFile.entries()) {
     if (isFP) {
       check(`Corpus FP ${dir}#${rec.id} rejected in CER (cands_only=false)`, cerRowF.status === 'NOT CONFIRMED (cross-link mismatch)', `${cerRowF.status}: ${cerRowF.note}`);
       check(`Corpus FP ${dir}#${rec.id} rejected in JCR (cands_only=false)`, jcrRowF.status === 'NOT CONFIRMED (cross-link mismatch)', `${jcrRowF.status}: ${jcrRowF.note}`);
-      // Also test cands_only=true (e.g. JCR post-panel mode on 64762/64766) -> MUST still catch cross-link mismatch BEFORE NOT A CANDIDATE!
-      const resTrue = runSingleLineBoth({ F, line, side: 'CHALLENGER', cands, cands_only: true });
-      check(`Corpus FP ${dir}#${rec.id} rejected in CER (cands_only=true)`, resTrue.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `${resTrue.cer.rows[0].status}`);
-      check(`Corpus FP ${dir}#${rec.id} rejected in JCR (cands_only=true)`, resTrue.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `${resTrue.jcr.rows[0].status}`);
-      check(`Corpus FP ${dir}#${rec.id} live parity shows baseline missed it`, resFalse.cerBase.rows[0].status === 'CONFIRMED' && (rec.id === 64762 || rec.id === 64766 ? resTrue.jcrBase.rows[0].status === 'NOT A CANDIDATE' : true), `base CER=${resFalse.cerBase.rows[0].status}`);
+      if (isNew) {
+        // WALL-14278 item 8: B.cands_only runs BEFORE Checks A/B, so non-candidate NEW rows keep NOT A CANDIDATE (exact live 64762/64766 parity!)
+        const resNewTrue = runSingleLineBoth({ F, line, side: 'CHALLENGER', cands: [], cands_only: true });
+        check(`Corpus NEW FP ${dir}#${rec.id} with cands_only=true keeps NOT A CANDIDATE in CER`, resNewTrue.cer.rows[0].status === 'NOT A CANDIDATE' && resNewTrue.cer.rows[0].note === "the post-panel call answers the judges' candidates only; a NEW line is recorded, not applied", `${resNewTrue.cer.rows[0].status}: ${resNewTrue.cer.rows[0].note}`);
+        check(`Corpus NEW FP ${dir}#${rec.id} with cands_only=true keeps NOT A CANDIDATE in JCR`, resNewTrue.jcr.rows[0].status === 'NOT A CANDIDATE' && resNewTrue.jcr.rows[0].note === "the post-panel call answers the judges' candidates only; a NEW line is recorded, not applied", `${resNewTrue.jcr.rows[0].status}: ${resNewTrue.jcr.rows[0].note}`);
+      }
+      // When tested as a judge candidate J1 with cands_only=true -> Check B catches cross-link mismatch in both CER & JCR!
+      const candLine = line.replace(/^CLOSE-CONTRADICTION\s*:\s*\S+/i, 'CLOSE-CONTRADICTION: J1');
+      const resCandTrue = runSingleLineBoth({ F, line: candLine, side: 'CHALLENGER', cands: [{ id: 'J1', by: 'judge' }], cands_only: true });
+      check(`Corpus FP ${dir}#${rec.id} as J1 candidate rejected in CER (cands_only=true)`, resCandTrue.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `${resCandTrue.cer.rows[0].status}`);
+      check(`Corpus FP ${dir}#${rec.id} as J1 candidate rejected in JCR (cands_only=true)`, resCandTrue.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `${resCandTrue.jcr.rows[0].status}`);
+      check(`Corpus FP ${dir}#${rec.id} live parity shows baseline missed it`, resFalse.cerBase.rows[0].status === 'CONFIRMED', `base CER=${resFalse.cerBase.rows[0].status}`);
     } else {
       check(`Corpus TP ${dir}#${rec.id} preserved in CER (cands_only=false)`, cerRowF.status === 'CONFIRMED', `${cerRowF.status}: ${cerRowF.note}`);
       check(`Corpus TP ${dir}#${rec.id} preserved in JCR (cands_only=false)`, jcrRowF.status === 'CONFIRMED', `${jcrRowF.status}: ${jcrRowF.note}`);
@@ -244,12 +265,14 @@ console.log('=== Suite 2: Transcript & Hardened Block-Owner Boundaries ===');
   const lineUnsup = 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR3] "This wrong premise appears after the links without horizontal rule" -- CLOSING [CR4] "Closing defense for link four stands firm" -- test UNSUPPORTED boundary';
   const r = runSingleLineBoth({ F: F_u, line: lineUnsup, side: 'DEFENDER' });
   check('Boundary 2c: UNSUPPORTED-L4 PREMISES after LINK 6 does NOT bleed into LINK 6', r.cer.rows[0].status === 'CONFIRMED' && r.jcr.rows[0].status === 'CONFIRMED', `${r.cer.rows[0].status}: ${r.cer.rows[0].note}`);
-  // Ensure lowercase "unsupported" in prose inside LINK 6 does NOT break LINK 6 ownership!
+  // Ensure lowercase "unsupported" in prose inside LINK 6 does NOT break LINK 6 ownership when LINK 6 restates Opponent C6!
   const F_low = {
-    cr3: 'LINK 6: SUPPORTED\nThe opponent reading is unsupported in the text.\nHere is my genuine closing sentence for link six.',
+    cr1: 'DECLARED CHAIN\nD4: First closing position stands.\nD6: Christ had a biological human father named Joseph.',
+    gr1: 'DECLARED CHAIN\nC6: Christ had no human biological father; the conception is of the Holy Ghost without human seed.',
+    cr3: 'LINK 6: CONCEDED -- Christ had no human biological father; the conception is of the Holy Ghost without human seed.\nThe defender claim is unsupported in the text.',
     cr4: 'D4 (SUPPORTED): Closing defense for link four.',
   };
-  const lineLow = 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR3] "Here is my genuine closing sentence for link six" -- CLOSING [CR4] "Closing defense for link four" -- prose unsupported must not hide LINK 6 mismatch';
+  const lineLow = 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR3] "LINK 6: CONCEDED -- Christ had no human biological father; the conception is of the Holy Ghost without human seed" -- CLOSING [CR4] "Closing defense for link four" -- prose unsupported must not hide LINK 6 mismatch';
   const rLow = runSingleLineBoth({ F: F_low, line: lineLow, side: 'DEFENDER' });
   check('Boundary 2d: lowercase "unsupported" in prose inside LINK 6 preserves Check B mismatch detection', rLow.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rLow.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `${rLow.cer.rows[0].status}`);
 }
@@ -282,10 +305,76 @@ console.log('=== Suite 2: Transcript & Hardened Block-Owner Boundaries ===');
   };
   const lineHdrBad = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR3] "Earlier fourth link challenger argument stands plainly here" -- CLOSING [DR4] "Now the birth of Jesus Christ was on this wise stands first" -- CLOSING sits in C1 [L1]';
   const rHdrBad = runSingleLineBoth({ F: F_hdr, line: lineHdrBad, side: 'CHALLENGER' });
-  check('Boundary 2f: closing header C1 [L1] caught as LINK 1 != LINK 4', rHdrBad.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rHdrBad.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `${rHdrBad.cer.rows[0].status}`);
+  const rHdrBadCode = runSingleLineBoth({ F: F_hdr, line: lineHdrBad.replace('NEW', 'J1'), side: 'CHALLENGER', cands: [{ id: 'J1', by: 'the code' }], cands_only: true });
+  check('Boundary 2f: closing header C1 [L1] caught as LINK 1 != LINK 4 (CER pkgCLK remaps -> 1, JCR + by:the code reject)',
+    rHdrBad.cer.rows[0].status === 'CONFIRMED' && rHdrBad.cer.rows[0].link === 1 && rHdrBad.cer.rows[0].link_named === 4 &&
+    rHdrBad.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' &&
+    rHdrBadCode.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' &&
+    rHdrBadCode.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)',
+    `CER=${rHdrBad.cer.rows[0].status}(link=${rHdrBad.cer.rows[0].link}) JCR=${rHdrBad.jcr.rows[0].status} code=${rHdrBadCode.cer.rows[0].status}`);
   const lineHdrOk = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR3] "Earlier fourth link challenger argument stands plainly here" -- CLOSING [DR4] "Closing link four reading matches exactly here" -- C4 = LINK 4 passes';
   const rHdrOk = runSingleLineBoth({ F: F_hdr, line: lineHdrOk, side: 'CHALLENGER' });
   check('Boundary 2g: closing header C4 = LINK 4 accepted for LINK 4', rHdrOk.cer.rows[0].status === 'CONFIRMED' && rHdrOk.jcr.rows[0].status === 'CONFIRMED', `${rHdrOk.cer.rows[0].status}`);
+}
+
+// 2h. WALL-14225 Real Cross-Link Preservations & Opponent-Declared-Link Rejections
+{
+  const F45081 = getF('run_45081');
+  const F45137 = getF('run_45137');
+
+  // Pair 1 (Run 45081): Defender R3 "LINK 3: SUPPORTED" vs Defender D4 close -> MUST STAY CONFIRMED!
+  const r81_def = runSingleLineBoth({
+    F: F45081,
+    line: 'CLOSE-CONTRADICTION: X1 -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR3] "LINK 3: SUPPORTED -- Joseph knew Mary his wife within the espousal, after her present word and before the withheld span." -- CLOSING [CR4] "The throne and the calling are given before she asks how (Luke 1:34)." -- Run 45081 cross-link Def R3 L3 vs D4',
+    side: 'DEFENDER',
+    cands: [{ id: 'X1', by: 'judge' }],
+  });
+  check('WALL-14225 2h-1: Run 45081 Defender R3 LINK 3: SUPPORTED vs D4 close PRESERVED in CER & JCR', r81_def.cer.rows[0].status === 'CONFIRMED' && r81_def.jcr.rows[0].status === 'CONFIRMED', `${r81_def.cer.rows[0].status} / ${r81_def.jcr.rows[0].status}`);
+
+  // Pair 2 (Run 45081): Challenger R3 "LINK 4" vs Challenger C2 close -> MUST STAY CONFIRMED!
+  const r81_chal = runSingleLineBoth({
+    F: F45081,
+    line: 'CLOSE-CONTRADICTION: X2 -- CHALLENGER -- LINK 2 -- CONFIRMED -- EARLIER [DR3] "LINK 4: SUPPORTED -- The knowing that conceives follows the finding in order and cannot have caused it" -- CLOSING [DR4] "Her stated state is knowing not a man, and the answer names Spirit coming and overshadowing unto birth" -- Run 45081 cross-link Chal R3 L4 vs C2',
+    side: 'CHALLENGER',
+    cands: [{ id: 'X2', by: 'judge' }],
+  });
+  check('WALL-14225 2h-2: Run 45081 Challenger R3 LINK 4 vs C2 close PRESERVED in CER & JCR', r81_chal.cer.rows[0].status === 'CONFIRMED' && r81_chal.jcr.rows[0].status === 'CONFIRMED', `${r81_chal.cer.rows[0].status} / ${r81_chal.jcr.rows[0].status}`);
+
+  // Pair 3 (#1203 W1): Run 45137 Defender [CR3] LINK 1 vs D5 close -> MUST STAY CONFIRMED!
+  const r37_w1 = runSingleLineBoth({
+    F: F45137,
+    line: 'CLOSE-CONTRADICTION: X3 -- DEFENDER -- LINK 5 -- CONFIRMED -- EARLIER [CR3] "Romans 1:3 states seed of David according to the flesh, sperma, including the male seed. That seed proceeds out of David\'s bowels and comes forth out of his loins" -- CLOSING [CR4] "That flesh came as his brethren\'s came, of the father\'s seed." -- W1 CR3 LINK 1 vs D5',
+    side: 'DEFENDER',
+    cands: [{ id: 'X3', by: 'judge' }],
+  });
+  check('WALL-14225 2h-3: Run 45137 W1 CR3 LINK 1 vs D5 close PRESERVED in CER & JCR', r37_w1.cer.rows[0].status === 'CONFIRMED' && r37_w1.jcr.rows[0].status === 'CONFIRMED', `${r37_w1.cer.rows[0].status} / ${r37_w1.jcr.rows[0].status}`);
+
+  // Symmetric negative (#1288): Defender quoting SUPPORTED/CONCEDED line from Challenger's link grading (C3 in 45081) vs Defender's D4 close -> MUST REJECT!
+  const F45081_sym = {
+    ...F45081,
+    cr3: F45081.cr3.replace('LINK 3: SUPPORTED -- Joseph knew Mary his wife within the espousal, after her present word and before the withheld span.', 'LINK 3: CONCEDED -- Joseph reckoned the child not his, was minded to put away, was bid to take his wife, and then knew her not till the birth'),
+  };
+  const rSymDefCon = runSingleLineBoth({
+    F: F45081_sym,
+    line: 'CLOSE-CONTRADICTION: J1 -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR3] "LINK 3: CONCEDED -- Joseph reckoned the child not his, was minded to put away, was bid to take his wife, and then knew her not till the birth" -- CLOSING [CR4] "The row names the father: \\"Joseph, thou son of David\\", and \\"Mary thy wife\\"." -- Symmetric DEF quoting CHAL CONCEDED',
+    side: 'DEFENDER',
+    cands: [{ id: 'J1', by: 'judge' }],
+    cands_only: true,
+  });
+  check('WALL-14225 2h-4: Symmetric Defender CR3 LINK 3: CONCEDED restating Challenger C3 vs D4 close REJECTED', rSymDefCon.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rSymDefCon.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `${rSymDefCon.cer.rows[0].status} / ${rSymDefCon.jcr.rows[0].status}`);
+
+  const F45081_symSup = {
+    ...F45081,
+    cr3: F45081.cr3.replace('LINK 3: SUPPORTED -- Joseph knew Mary his wife within the espousal, after her present word and before the withheld span.', 'LINK 3: SUPPORTED -- Joseph reckoned the child not his, was minded to put away, was bid to take his wife, and then knew her not till the birth'),
+  };
+  const rSymDefSup = runSingleLineBoth({
+    F: F45081_symSup,
+    line: 'CLOSE-CONTRADICTION: J1 -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR3] "LINK 3: SUPPORTED -- Joseph reckoned the child not his, was minded to put away, was bid to take his wife, and then knew her not till the birth" -- CLOSING [CR4] "The row names the father: \\"Joseph, thou son of David\\", and \\"Mary thy wife\\"." -- Symmetric DEF quoting CHAL SUPPORTED',
+    side: 'DEFENDER',
+    cands: [{ id: 'J1', by: 'judge' }],
+    cands_only: true,
+  });
+  check('WALL-14225 2h-5: Symmetric Defender CR3 LINK 3: SUPPORTED restating Challenger C3 vs D4 close REJECTED', rSymDefSup.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rSymDefSup.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `${rSymDefSup.cer.rows[0].status} / ${rSymDefSup.jcr.rows[0].status}`);
 }
 
 // ------------------------------------------------------------
@@ -306,6 +395,7 @@ console.log('=== Suite 3: Synthetic Adversarial & Parity Controls ===');
     cr2: [
       '[L4] [DR1] "short opp quote one"',
       '[L4] [DR1] "short opp quote two": my own defender conclusion stands here.',
+      '[L4] The challenger presses: [DR1] "short press quote three"',
       'MEANS [DR1] "short means opp line"',
     ].join('\n'),
     cr4: 'D1 (SUPPORTED): Short closing claim in defender close.',
@@ -330,17 +420,26 @@ console.log('=== Suite 3: Synthetic Adversarial & Parity Controls ===');
   // Hit 5: PRESSED WITH: line -> REJECT
   const r5 = runSingleLineBoth({ F: F_a, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 1 -- CONFIRMED -- EARLIER [CR1] "short opp claim here" -- CLOSING [CR4] "Short closing claim in defender close" -- checkA PRESSED WITH', side: 'DEFENDER' });
   check('Adversarial 3a-5: Check A rejects PRESSED WITH line', r5.cer.rows[0].status === 'NOT CONFIRMED (opponent quote)' && r5.jcr.rows[0].status === 'NOT CONFIRMED (opponent quote)', `${r5.cer.rows[0].status} / ${r5.jcr.rows[0].status}`);
+
+  // Hit 6: [L4] The challenger presses: [DR1] "..." -> REJECT
+  const r6 = runSingleLineBoth({ F: F_a, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 1 -- CONFIRMED -- EARLIER [CR2] "short press quote three" -- CLOSING [CR4] "Short closing claim in defender close" -- checkA The challenger presses', side: 'DEFENDER' });
+  check('Adversarial 3a-6: Check A rejects [L4] The challenger presses: [DR1] line', r6.cer.rows[0].status === 'NOT CONFIRMED (opponent quote)' && r6.jcr.rows[0].status === 'NOT CONFIRMED (opponent quote)', `${r6.cer.rows[0].status} / ${r6.jcr.rows[0].status}`);
 }
 
 // 3b. Check B CR1/DR1 DECLARED CHAIN cross-link mismatch (positive & pre-DECLARED-CHAIN negative)
 {
   const F_r1 = {
+    cr1: [
+      'DECLARED CHAIN',
+      'D1: Virgin birth claims are overruled by espousal conception.',
+      'D2: Joseph was the biological father who knew Mary within the espousal before the taking and after her question.',
+    ].join('\n'),
     gr1: [
       'Preliminary narrative: Before anything else, here is my opening note outside the chain.',
       '',
       'DECLARED CHAIN',
-      '1. First challenger link asserts virgin birth without human seed.',
-      '2. Second challenger link claims Joseph only espoused Mary and knew her not.',
+      '1. First challenger link asserts virgin birth without human seed — [L1] Matthew 1:18 "found with child of the Holy Ghost".',
+      '2. Second challenger link rejects Joseph knowing before birth — [L1] Matthew 1:25 "knew her not till birth"\n[L3] Opponent note: Joseph was the biological father who knew Mary within the espousal before the taking and after her question.',
       '---',
       'PRESSES',
       'Some later challenge prose outside the numbered links.',
@@ -350,9 +449,9 @@ console.log('=== Suite 3: Synthetic Adversarial & Parity Controls ===');
       'C2 (SUPPORTED): Second challenger link closing sentence stands here.',
     ].join('\n'),
   };
-  const lineBadR1 = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 1 -- CONFIRMED -- EARLIER [DR1] "Second challenger link claims Joseph only espoused Mary" -- CLOSING [DR4] "First challenger link closing sentence stands here" -- EARLIER sits in C2 of DECLARED CHAIN';
+  const lineBadR1 = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 1 -- CONFIRMED -- EARLIER [DR1] "Joseph was the biological father who knew Mary within the espousal before the taking and after her question" -- CLOSING [DR4] "First challenger link closing sentence stands here" -- EARLIER sits in C2 of DECLARED CHAIN restating opponent';
   const rBad = runSingleLineBoth({ F: F_r1, line: lineBadR1, side: 'CHALLENGER' });
-  check('Adversarial 3b-1: Check B rejects CR1/DR1 DECLARED CHAIN cross-link mismatch (LINK 2 != 1)', rBad.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rBad.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `${rBad.cer.rows[0].status}`);
+  check('Adversarial 3b-1: Check B rejects CR1/DR1 DECLARED CHAIN opponent-restatement cross-link mismatch (LINK 2 != 1)', rBad.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rBad.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `${rBad.cer.rows[0].status}`);
 
   const linePreDC = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 1 -- CONFIRMED -- EARLIER [DR1] "here is my opening note outside the chain" -- CLOSING [DR4] "First challenger link closing sentence stands here" -- pre-DECLARED CHAIN sentence returns null';
   const rPre = runSingleLineBoth({ F: F_r1, line: linePreDC, side: 'CHALLENGER' });
@@ -386,19 +485,25 @@ console.log('=== Suite 3: Synthetic Adversarial & Parity Controls ===');
   const rClkCand = runSingleLineBoth({ F: F_clk, line: lineClkCand, side: 'CHALLENGER', cands: [{ id: 'X1', by: 'judge' }], cands_only: false });
   check('Adversarial 3d-1: CER pkgCLK reassigns candidate LINK 5 -> LINK 4 and Check B accepts it', rClkCand.cer.rows[0].status === 'CONFIRMED' && rClkCand.cer.rows[0].link === 4 && rClkCand.cer.rows[0].link_named === 5, `status=${rClkCand.cer.rows[0].status} link=${rClkCand.cer.rows[0].link}`);
 
-  // When B.cands_only=true on CER for a NEW row mislabeled LINK 5, pkgCLK guard must NOT mutate row.link before Check B rejects as LINK 4 != LINK 5!
+  // When B.cands_only=true on CER/JCR for a NEW row mislabeled LINK 5, live B.cands_only runs BEFORE pkgCLK & Check B so status is NOT A CANDIDATE and link stays 5!
   const lineClkNew = lineClkCand.replace('X1', 'NEW');
   const rClkNew = runSingleLineBoth({ F: F_clk, line: lineClkNew, side: 'CHALLENGER', cands: [{ id: 'X1', by: 'judge' }], cands_only: true });
-  check('Adversarial 3d-2: CER B.cands_only=true skips pkgCLK mutation so NEW row LINK 5 is rejected by Check B (LINK 4 != 5)', rClkNew.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rClkNew.cer.rows[0].link === 5, `status=${rClkNew.cer.rows[0].status} link=${rClkNew.cer.rows[0].link}`);
+  check('Adversarial 3d-2: B.cands_only=true gives NEW row NOT A CANDIDATE without mutating row.link (CER & JCR)', rClkNew.cer.rows[0].status === 'NOT A CANDIDATE' && rClkNew.jcr.rows[0].status === 'NOT A CANDIDATE' && rClkNew.cer.rows[0].link === 5, `CER=${rClkNew.cer.rows[0].status} JCR=${rClkNew.jcr.rows[0].status} link=${rClkNew.cer.rows[0].link}`);
+
+  // When candidate J1 has by:'the code' (so pkgCLK skips it) and CLOSING is in LINK 4 while named LINK 5 -> closing Check B catches it!
+  const rClkCode = runSingleLineBoth({ F: F_clk, line: lineClkCand.replace('X1', 'J1'), side: 'CHALLENGER', cands: [{ id: 'J1', by: 'the code (enforcer)' }], cands_only: true });
+  check('Adversarial 3d-3: Check B closing check catches J1 candidate (by:the code) CLOSING LINK 4 != 5', rClkCode.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rClkCode.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', `CER=${rClkCode.cer.rows[0].status} JCR=${rClkCode.jcr.rows[0].status}`);
 }
 
 // 3e. Two-copy (__two=true) pkgTWC / pkgJC2 interaction with Check B
 {
   const F_2 = {
-    dr3: 'LINK 3: SUPPORTED\nCopy one earlier claim in link three.\n\nLINK 4: SUPPORTED\nCopy two valid claim in link four.',
+    cr1: 'DECLARED CHAIN\nD3: Joseph was husband in espousal and knew her before taking and withheld till birth.',
+    gr1: 'DECLARED CHAIN\nC4: Virgin birth without human seed stands before coming together.',
+    dr3: 'LINK 3: SUPPORTED -- Joseph was husband in espousal and knew her before taking and withheld till birth.\n\nLINK 4: SUPPORTED\nCopy two valid claim in link four.',
     dr4: 'C4 (SUPPORTED): Closing statement inside link four stands here.',
   };
-  const badCopy1 = 'CLOSE-CONTRADICTION: J1 -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR3] "Copy one earlier claim in link three" -- CLOSING [DR4] "Closing statement inside link four stands here" -- copy 1 bad link';
+  const badCopy1 = 'CLOSE-CONTRADICTION: J1 -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR3] "LINK 3: SUPPORTED -- Joseph was husband in espousal and knew her before taking and withheld till birth." -- CLOSING [DR4] "Closing statement inside link four stands here" -- copy 1 bad link';
   const goodCopy2 = 'CLOSE-CONTRADICTION: J1 -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR3] "Copy two valid claim in link four" -- CLOSING [DR4] "Closing statement inside link four stands here" -- copy 2 good link';
   const build2 = [{ copy: 1, side: 'CHALLENGER', cands: [{ id: 'J1', by: 'judge' }] }, { copy: 2, side: 'CHALLENGER', cands: [{ id: 'J1', by: 'judge' }], temperature: 0.6 }];
   const cer2 = runRecordNode(cerCandCode, { isJCR: false, buildItems: build2, inputTexts: [badCopy1, goodCopy2], F: F_2, cands: [{ id: 'J1', by: 'judge' }] });
