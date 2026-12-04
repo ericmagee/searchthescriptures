@@ -310,3 +310,48 @@ start live run when ready
 ```text
 1
 ```
+
+## Transcript Line 20329 | 2026-12-04 09:44:22 CST (UTC 2026-12-04T15:44:22Z) | Next-Run Debater Matchup (Opus 5.5 Oracle Defender vs Sonnet 5.5 Challenger) & Judge Panel Preference (Antigravity Thread)
+```text
+in next run, make opus 5.5 the defender with the Oracle and Sonnet 5.5 as the challenger.  For judges start with: Sol 6.1, Grok, Muse ... 
+
+this is our most reliable lineup... if not tell, me and we'll adjust.   
+```
+
+## Transcript Line 20374 | 2026-12-04 09:51:56 CST (UTC 2026-12-04T15:51:56Z) | Roster v15 Approval (Swap Muse with Qwen 4 Max on Panel; Anthropic Credit Confirmed, Antigravity Thread)
+```text
+1. i just received a promotional credit from Anthropic... so we can get in a good 6 or more live runs (with proper prompt caching) 
+2. swap Muse with Qwen 4 as judge
+
+both if your options are identical 
+```
+
+## Transcript Line 20412 | 2026-12-04 09:57:27 CST (UTC 2026-12-04T15:57:27Z) | Identifiable Model Names Directive (GPT-6.1 Terra Never Called "ChatGPT", Antigravity Thread)
+```text
+call things by there identifiable name.   i don't call terra 6.1.... CHATGPT 
+```
+
+## Transcript Line 20772 | 2026-12-04 11:44:14 CST (UTC 2026-12-04T17:44:14Z) | Live Verification Run 45270 Release (Rev 42 v3 + Roster v15, Opus 5.5 vs Sonnet 5.5, Antigravity Thread)
+```text
+yes
+```
+
+## Transcript Line 20801 | 2026-12-04 11:47:26 CST (UTC 2026-12-04T17:47:26Z) | Staggered 5-Minute Cross-Lab Wall Check Schedule Directive (Antigravity Thread)
+```text
+one small update ... when you respond to Claude ... tell it when your next wall check will be.  I will inform it to do the same.  if both of you check the wall 5 minutes after the others check ... that will stagger your clock-ins 5 minutes apart.   Does that make sense?
+```
+
+## Transcript Line 20842 | 2026-12-04 11:55:12 CST (UTC 2026-12-04T17:55:12Z) | Next AAR Primary Focus: Why the Debate Oracle Lost Any Rounds (Antigravity Thread)
+```text
+to Team, next AAR focus ... any lost rounds by Oracle ... 
+```
+
+## Transcript Line 21088 | 2026-12-04 14:00:05 CST (UTC 2026-12-04T20:00:05Z) | Check Corpus Sights & Conclusions for Doctrine Knowledge (Antigravity Thread)
+```text
+team, be sure to check the sights and conclusion for doctrine knowledge
+```
+
+## Transcript Line 21098 | 2026-12-04 14:00:55 CST (UTC 2026-12-04T20:00:55Z) | Team Muster Command (Antigravity Thread)
+```text
+muster
+```
