@@ -248,3 +248,23 @@ GO
 - we need to make sure the prompt cache is 100% set correctly ... these new changes will cost a bit more
 - set the switch to sol 6.2 for the enforcer for next run.
 ```
+
+## 2026-12-03 18:05 CST | Team Muster Command (Antigravity Thread)
+```text
+to team muster
+```
+
+## 2026-12-03 18:11 CST | Switch Next-Run Debate Oracle Defender to Google 4 Neon (Antigravity Thread)
+```text
+for next run switch the defender from sol 6.2 to Google 4 NEON
+```
+
+## 2026-12-03 18:18 CST | Remove GLM 5.4 from Judging Panel (Antigravity Thread)
+```text
+remove GLM 5.4 from judging panel (it was an experiment ... it failed)
+```
+
+## 2026-12-03 18:24 CST | Approval of Run 44939 AAR Suggested Improvements (Revisions 38 and 39, Antigravity Thread)
+```text
+SUGGESTED IMPROVEMENTS. approved.
+```

@@ -1,0 +1,89 @@
+{
+  "name": "REV39-ENGINE-AND-ORACLE-PROMPT",
+  "expect_lib_sha16": "818dcd14a1fceecb",
+  "ops": [
+    {
+      "id": "rev39_op1_b7_bnslocked_helper",
+      "target": "lib",
+      "lib_index": 2494,
+      "find": "const R=(ok,w)=>({status:ok?'CURED':'UNCURED',why:w+' (pkgEB7'+(LIVE?'':'; TRIAL')+')'});",
+      "replace": "const bnsLocked=(sd,n)=>{try{const a=$('Assume Check Record');if(!a||!a.isExecuted)return false;return (((a.first().json||{}).acx||{}).facts||[]).some(f=>f&&f.both_not_stated&&String(f.side||'').toUpperCase()===String(sd||'').toUpperCase()&&+f.n===+n);}catch(e){return false;}};const R=(ok,w)=>({status:ok?'CURED':'UNCURED',why:w+' (pkgEB7'+(LIVE?'':'; TRIAL')+')'});"
+    },
+    {
+      "id": "rev39_op2_b7_chkto_nsg_lock",
+      "target": "lib",
+      "lib_index": 2495,
+      "find": "if(!segs.length)return {ok:true,kind:'CL',why:'the CHANGE TO no longer counts premise '+p.n+' UNEXHIBITED'};",
+      "replace": "if(!segs.length){if(bnsLocked(p.side,p.n))return {ok:false,kind:'CL',why:'premise '+p.n+' is locked in the count by E-ASSUME (BOTH NOT STATED, pkgNSG) and cannot be spared; grade ANSWER CHECK MISSES/FAILS or KEEP'};return {ok:true,kind:'CL',why:'the CHANGE TO no longer counts premise '+p.n+' UNEXHIBITED'};}"
+    },
+    {
+      "id": "rev39_op3_b7_diff_nsg_prompt",
+      "target": "lib",
+      "lib_index": 2508,
+      "find": "const S=c.side==='CHALLENGER'?'CHALLENGER ':'';\n    out.push({kind:'SELF-CONTRADICTION',src:'E-GATE B7',key:c.key,lines:[c.line].concat(own),live:LIVE,why:'THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your '+S+'CONCEDED LINKS line counts premise '+c.n+' UNEXHIBITED on '+V+', while every ANSWER CHECK line on '+V+' for the '+c.sideW+'\\'s answer now reads MEETS. The rule treats them as the same ground; both cannot stand. PREMISE '+c.n+': '+(c.entry?cut(c.entry,600):'(list entry not read)')+'. CHANGE TO your '+S+'CONCEDED LINKS line without premise '+c.n+' counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS ('+(means[0]?cut(means[0],220):'given above')+') and saying how the two grounds differ.',b7:{side:c.side,n:c.n,refs:nr,verses:V,round:c.round,entry:String(c.entry||'').slice(0,1500),seg:c.seg.slice(0,600),means:means.map(x=>x.slice(0,600)),ac:own.map(a=>a.slice(0,900))}});}return out;}",
+      "replace": "const S=c.side==='CHALLENGER'?'CHALLENGER ':'',__nsg=bnsLocked(c.side,c.n);\n    out.push({kind:'SELF-CONTRADICTION',src:'E-GATE B7',key:c.key,lines:[c.line].concat(own),live:LIVE,why:'THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your '+S+'CONCEDED LINKS line counts premise '+c.n+' UNEXHIBITED on '+V+', while every ANSWER CHECK line on '+V+' for the '+c.sideW+'\\'s answer now reads MEETS. The rule treats them as the same ground; both cannot stand. PREMISE '+c.n+': '+(c.entry?cut(c.entry,600):'(list entry not read)')+'. '+(__nsg?'NOTE: premise '+c.n+' is locked in the count by E-ASSUME (BOTH NOT STATED, pkgNSG) and CANNOT be spared on CONCEDED LINKS (any change dropping premise '+c.n+' from the count will be refused and left UNCURED). CHANGE TO the ANSWER CHECK line graded MISSES or FAILS (or CHANGE TO your '+S+'CONCEDED LINKS line keeping premise '+c.n+' UNEXHIBITED on other cited verse(s) without '+V+')':'CHANGE TO your '+S+'CONCEDED LINKS line without premise '+c.n+' counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS')+'; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS ('+(means[0]?cut(means[0],220):'given above')+') and saying how the two grounds differ.',b7:{side:c.side,n:c.n,refs:nr,verses:V,round:c.round,entry:String(c.entry||'').slice(0,1500),seg:c.seg.slice(0,600),means:means.map(x=>x.slice(0,600)),ac:own.map(a=>a.slice(0,900)),...(__nsg?{nsgLocked:true}:{})}});}return out;}"
+    },
+    {
+      "id": "rev39_op4_b7_sendback_nsg_prompt",
+      "target": "lib",
+      "lib_index": 2946,
+      "find": "const __b7R=i=>!i.b7?'':'\\nTHE SELF-CONTRADICTION RULE (E-B7, ENFORCED, pkgEB7; ruling 421): your '+(i.b7.side==='CHALLENGER'?'CHALLENGER ':'')+'CONCEDED LINKS line counts premise '+i.b7.n+' UNEXHIBITED on '+(i.b7.verses||'')+', and your own ANSWER CHECK on '+(i.b7.verses||'that verse')+' for the '+String(i.b7.side||'').toLowerCase()+'\\'s answer reads MEETS. The enforcer reads them as the same ground; both cannot stand. CHANGE TO your '+(i.b7.side==='CHALLENGER'?'CHALLENGER ':'')+'CONCEDED LINKS line without premise '+i.b7.n+' counted UNEXHIBITED, or CHANGE TO that ANSWER CHECK line graded MISSES. To keep both, KEEP with a sentence that quotes the premise (at least 6 words in a row of: \"'+String(i.b7.entry||'').slice(0,300)+'\") and the press (at least 6 words in a row of its MEANS, or all of it if shorter) and says how the two grounds differ.';",
+      "replace": "const __b7R=i=>{if(!i.b7)return '';const __nsg=!!(i.b7.nsgLocked||(()=>{try{const a=$('Assume Check Record');if(!a||!a.isExecuted)return false;return (((a.first().json||{}).acx||{}).facts||[]).some(f=>f&&f.both_not_stated&&String(f.side||'').toUpperCase()===String(i.b7.side||'').toUpperCase()&&+f.n===+i.b7.n);}catch(e){return false;}})());const S=i.b7.side==='CHALLENGER'?'CHALLENGER ':'';return '\\nTHE SELF-CONTRADICTION RULE (E-B7, ENFORCED, pkgEB7; ruling 421): your '+S+'CONCEDED LINKS line counts premise '+i.b7.n+' UNEXHIBITED on '+(i.b7.verses||'')+', and your own ANSWER CHECK on '+(i.b7.verses||'that verse')+' for the '+String(i.b7.side||'').toLowerCase()+'\\'s answer reads MEETS. The enforcer reads them as the same ground; both cannot stand. '+(__nsg?'NOTE: premise '+i.b7.n+' is locked in the count by E-ASSUME (BOTH NOT STATED, pkgNSG) and CANNOT be spared on CONCEDED LINKS (any change dropping premise '+i.b7.n+' from the count will be refused and left UNCURED). CHANGE TO that ANSWER CHECK line graded MISSES or FAILS (or CHANGE TO your '+S+'CONCEDED LINKS line keeping premise '+i.b7.n+' UNEXHIBITED on other cited verse(s) without '+(i.b7.verses||'that verse')+'). ':'CHANGE TO your '+S+'CONCEDED LINKS line without premise '+i.b7.n+' counted UNEXHIBITED, or CHANGE TO that ANSWER CHECK line graded MISSES. ')+'To keep both, KEEP with a sentence that quotes the premise (at least 6 words in a row of: \"'+String(i.b7.entry||'').slice(0,300)+'\") and the press (at least 6 words in a row of its MEANS, or all of it if shorter) and says how the two grounds differ.';};"
+    },
+    {
+      "id": "rev39_op5_acxr_keep_prompt",
+      "target": "lib",
+      "lib_index": 2947,
+      "find": "Either count it (CHANGE TO your '+S+'CONCEDED LINKS line, grading premise '+n+' UNEXHIBITED), or KEEP and quote the verse words, from the '+s+'\\'s own rounds, that state it.",
+      "replace": "Either count it (CHANGE TO your '+S+'CONCEDED LINKS line, grading premise '+n+' UNEXHIBITED), or KEEP only if a quoted verse (or clause) from the '+s+'\\'s own rounds literally states the fact with its named persons/terms (KEEP arguing the link is an inference or does not assume the fact is UNCURED)."
+    },
+    {
+      "id": "rev39_op6_acx531cure_keep_grounding",
+      "target": "lib",
+      "lib_index": 3563,
+      "find": " if(a.ans==='KEEP'){const ac=acx531Acx();const vq=ac&&ac.vq&&Array.isArray(ac.vq[x.side])?ac.vq[x.side]:[];const V=' '+vq.map(acx531Norm).join(' | ')+' ';\n  const qs=[...String(a.why||'').replace(/\\\\+\"/g,'\"').matchAll(/[\"\\u201c]([^\"\\u201d]{2,})[\"\\u201d]/g)].map(m=>m[1]);const hit=qs.find(q=>{const ws=acx531Norm(String(q).replace(/\\[L[1-4]\\]/gi,' ')).split(' ').filter(Boolean);for(let i=0;i<=ws.length-4;i++){if(V.includes(' '+ws.slice(i,i+4).join(' ')+' '))return true;}return false;});\n  return hit?R(true,'KEEP quotes verse words found in the '+sd+'\\'s quoted verses: \"'+hit.slice(0,120)+'\"'):R(false,'the KEEP quotes no verse words (4 or more in a row) found in the '+sd+'\\'s quoted verses');}",
+      "replace": " if(a.ans==='KEEP'){const ac=acx531Acx();const vq=ac&&ac.vq&&Array.isArray(ac.vq[x.side])?ac.vq[x.side]:[];const matchSegs=(T,sgs)=>{let p=0;for(const sg of sgs){const i=T.indexOf(' '+sg+' ',p);if(i<0)return false;p=i+sg.length+1;}return true;};\n  const qs=[...String(a.why||'').replace(/\\\\+\"/g,'\"').matchAll(/[\"\\u201c]([^\"\\u201d]{2,})[\"\\u201d]/g)].map(m=>m[1]);\n  const ellRe=new RegExp('\\\\s*(?:\\\\.{3,}|'+String.fromCharCode(0x2026)+')\\\\s*','g');\n  const vqm=[];for(const q of qs){const segs=String(q||'').replace(/\\[L[1-4]\\]/gi,' ').split(ellRe).map(acx531Norm).filter(Boolean);if(!segs.length||segs.reduce((c,s)=>c+s.split(' ').filter(Boolean).length,0)<4)continue;const hits=vq.filter(v=>matchSegs(' '+acx531Norm(v)+' ',segs));if(hits.length)vqm.push({q,hits});}\n  const vqs=vqm.map(m=>m.q);if(!vqs.length)return R(false,'the KEEP quotes no verbatim verse words (4 or more words, full quote, ellipsis allowed) from the '+sd+'\\'s quoted verses');\n  const nm=acx531Names(x.fact),cw=acx531Content(x.fact).filter(w=>!nm.includes(w));\n  const hasNm=(T,w)=>T.includes(' '+w+' ')||(w.endsWith('ic')&&w.length>=6&&T.includes(' '+w.slice(0,-2)+' '));\n  const VT=' '+vqs.map(acx531Norm).join(' | ')+' ';const miss=nm.filter(w=>!hasNm(VT,w));\n  if(miss.length)return R(false,'the KEEP quoted verse does not name '+miss.join(', ')+' from the assumed fact');\n  let clHit=vqs[0];\n  if(nm.length>=2){const mOk=vqm.find(m=>m.hits.some(vRaw=>String(vRaw||'').split(/[;.!?]+/).some(cl=>{const cn=' '+acx531Norm(cl)+' ';if(!nm.every(w=>hasNm(cn,w)))return false;return String(m.q||'').replace(/\\[L[1-4]\\]/gi,' ').replace(ellRe,' __ELL__ ').split(/[;.!?]+/).some(qc=>{const qs2=qc.split('__ELL__').map(acx531Norm).filter(Boolean);const qn=' '+qs2.join(' ')+' ';return qs2.length&&nm.every(w=>hasNm(qn,w))&&matchSegs(cn,qs2);});})));if(!mOk)return R(false,'the KEEP quoted verse names ('+nm.join(', ')+') are scattered across separate clauses');clHit=mOk.q;}\n  else{const VW=new Set(vqs.map(acx531Norm).join(' ').split(' ').filter(Boolean));const hits=cw.filter(w=>VW.has(w)).length,need=nm.length===1?1:2;if(hits<need)return R(false,'the KEEP quoted verse lacks required content terms of the assumed fact ('+hits+'/'+need+')');}\n  return R(true,'KEEP quotes verse words grounding the fact in the '+sd+'\\'s quoted verses: \"'+clHit.slice(0,120)+'\"');}"
+    },
+    {
+      "id": "rev39_op7_acr_keep_grounding",
+      "target": "node",
+      "workflow": "main",
+      "node": "Assume Check Record",
+      "find": " if(a.ans==='KEEP'){const ac=acx531Acx();const vq=ac&&ac.vq&&Array.isArray(ac.vq[x.side])?ac.vq[x.side]:[];const V=' '+vq.map(acx531Norm).join(' | ')+' ';\n  const qs=[...String(a.why||'').replace(/\\\\+\"/g,'\"').matchAll(/[\"\\u201c]([^\"\\u201d]{2,})[\"\\u201d]/g)].map(m=>m[1]);const hit=qs.find(q=>{const n=acx531Norm(q);return n.split(' ').length>=4&&V.includes(' '+n+' ');});\n  return hit?R(true,'KEEP quotes verse words found in the '+sd+'\\'s quoted verses: \"'+hit.slice(0,120)+'\"'):R(false,'the KEEP quotes no verse words (4 or more in a row) found in the '+sd+'\\'s quoted verses');}",
+      "replace": " if(a.ans==='KEEP'){const ac=acx531Acx();const vq=ac&&ac.vq&&Array.isArray(ac.vq[x.side])?ac.vq[x.side]:[];const matchSegs=(T,sgs)=>{let p=0;for(const sg of sgs){const i=T.indexOf(' '+sg+' ',p);if(i<0)return false;p=i+sg.length+1;}return true;};\n  const qs=[...String(a.why||'').replace(/\\\\+\"/g,'\"').matchAll(/[\"\\u201c]([^\"\\u201d]{2,})[\"\\u201d]/g)].map(m=>m[1]);\n  const ellRe=new RegExp('\\\\s*(?:\\\\.{3,}|'+String.fromCharCode(0x2026)+')\\\\s*','g');\n  const vqm=[];for(const q of qs){const segs=String(q||'').replace(/\\[L[1-4]\\]/gi,' ').split(ellRe).map(acx531Norm).filter(Boolean);if(!segs.length||segs.reduce((c,s)=>c+s.split(' ').filter(Boolean).length,0)<4)continue;const hits=vq.filter(v=>matchSegs(' '+acx531Norm(v)+' ',segs));if(hits.length)vqm.push({q,hits});}\n  const vqs=vqm.map(m=>m.q);if(!vqs.length)return R(false,'the KEEP quotes no verbatim verse words (4 or more words, full quote, ellipsis allowed) from the '+sd+'\\'s quoted verses');\n  const nm=acx531Names(x.fact),cw=acx531Content(x.fact).filter(w=>!nm.includes(w));\n  const hasNm=(T,w)=>T.includes(' '+w+' ')||(w.endsWith('ic')&&w.length>=6&&T.includes(' '+w.slice(0,-2)+' '));\n  const VT=' '+vqs.map(acx531Norm).join(' | ')+' ';const miss=nm.filter(w=>!hasNm(VT,w));\n  if(miss.length)return R(false,'the KEEP quoted verse does not name '+miss.join(', ')+' from the assumed fact');\n  let clHit=vqs[0];\n  if(nm.length>=2){const mOk=vqm.find(m=>m.hits.some(vRaw=>String(vRaw||'').split(/[;.!?]+/).some(cl=>{const cn=' '+acx531Norm(cl)+' ';if(!nm.every(w=>hasNm(cn,w)))return false;return String(m.q||'').replace(/\\[L[1-4]\\]/gi,' ').replace(ellRe,' __ELL__ ').split(/[;.!?]+/).some(qc=>{const qs2=qc.split('__ELL__').map(acx531Norm).filter(Boolean);const qn=' '+qs2.join(' ')+' ';return qs2.length&&nm.every(w=>hasNm(qn,w))&&matchSegs(cn,qs2);});})));if(!mOk)return R(false,'the KEEP quoted verse names ('+nm.join(', ')+') are scattered across separate clauses');clHit=mOk.q;}\n  else{const VW=new Set(vqs.map(acx531Norm).join(' ').split(' ').filter(Boolean));const hits=cw.filter(w=>VW.has(w)).length,need=nm.length===1?1:2;if(hits<need)return R(false,'the KEEP quoted verse lacks required content terms of the assumed fact ('+hits+'/'+need+')');}\n  return R(true,'KEEP quotes verse words grounding the fact in the '+sd+'\\'s quoted verses: \"'+clHit.slice(0,120)+'\"');}"
+    },
+    {
+      "id": "rev39_op8_fetch_guards_compaction_select",
+      "target": "node_param",
+      "workflow": "main",
+      "node": "Fetch Drift Guards",
+      "param_path": "url",
+      "find": "select=rule_num,subject,rule,anchor_verses,priority,always_inject&order=rule_num.asc",
+      "replace": "select=rule_num,subject,rule,anchor_verses,priority,always_inject,compaction_read&order=rule_num.asc"
+    },
+    {
+      "id": "rev39_op9_resolve_seats_compaction_filter",
+      "target": "node",
+      "workflow": "main",
+      "node": "Resolve Seats",
+      "find": "const guards=g.filter(x=>x.rule_num<=12||x.priority==='CRITICAL'||x.always_inject===true);",
+      "replace": "const guards=g.filter(x=>x.rule_num<=12||x.priority==='CRITICAL'||x.always_inject===true||x.compaction_read===true);"
+    },
+    {
+      "id": "rev39_op10_init_guards_served_sight_discipline",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Init with Guards",
+      "find": "and name a person as the verse names them (Isaiah 8:3 names \\\"the prophetess\\\").\\n\\n[L2] FIDELITY.",
+      "replace": "and name a person as the verse names them (Isaiah 8:3 names \\\"the prophetess\\\").\\n\\nSERVED SIGHT DEPLOYMENT (link round and close): whenever a served sight covers a verse pressed against you, lay every verse named in that served sight in your link round answer and retain those witnesses in your close (citing them by KJV book, chapter, and verse, never by sight number). On Isaiah 7:14 or Matthew 1:23, lay Sight 24's original-language distinction (Hebrew almah H5959 vs unused bethulah H1330) and the sign's own clock (Isaiah 7:16 and Isaiah 8:3-4, quoted whole); never write that \\\"virgin\\\" is kept at the conception. On Matthew 1:20 or Luke 1:35, lay the womb/conception witnesses first (Luke 1:15 and Sight 1825's Galatians 4:29) and retain Luke 1:15 in your close rather than leaning on Acts 10:38 alone. On Luke 1:34, lay Sight 1826's angel-announcement pattern (including Luke 1:36-37).\\n\\n[L2] FIDELITY."
+    },
+    {
+      "id": "rev39_op11_init_guards_close_retention",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Init with Guards",
+      "find": "without altering, dropping, or paraphrasing any word; a misquoted verse is not counted.\";",
+      "replace": "without altering, dropping, or paraphrasing any word; a misquoted verse is not counted.\\n\\nCLOSE WITNESS RETENTION. When defending against presses on Isaiah 7:14 / Matthew 1:23, Matthew 1:20 / Luke 1:35, or Luke 1:34, carry the full served-sight witness set from the link round into your close -- Isaiah 7:16 and Isaiah 8:3-4 with H5959 vs H1330, Luke 1:15 alongside Galatians 4:29 before Acts 10:38, and Luke 1:36-37 -- never dropping a foundational womb, clock, or announcement witness in the final round.\";"
+    }
+  ]
+}

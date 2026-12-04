@@ -1,0 +1,109 @@
+{
+  "package": "REVISION 39 (REV39-SIGHT24-SERVED-SET)",
+  "scope": "WALL-14059 D(1): Add Sight 24 between 23 and 25 in guard_served_sets(8); raise cap 18 -> 19",
+  "workflow_changed": false,
+  "sql_editor_ddl_split_provided": true,
+  "init_with_guards_cap_check": {
+    "guard_set_dg8": 19,
+    "held_conclusions": 1,
+    "linked_rows": 10,
+    "sight_link_cap": 6,
+    "total_max": 36,
+    "init_cap": 40,
+    "within_cap": true
+  },
+  "functions": {
+    "debate_arsenal_guarded": {
+      "prior_prosrc_md5": "991a5935291e0efa92a6c57a3b23eadb",
+      "prior_prosrc_len": 2134,
+      "new_prosrc_md5": "650884473122e7e785077491b5955e15",
+      "new_prosrc_len": 2134
+    },
+    "debate_sight_links": {
+      "prior_prosrc_md5": "aa007685c17e73aaab7589a076764560",
+      "prior_prosrc_len": 3180,
+      "new_prosrc_md5": "c6098c2b79abc1690e69f1bd46ecb711",
+      "new_prosrc_len": 3180
+    }
+  },
+  "guard_served_sets_dg8": {
+    "prior_count": 18,
+    "prior_sights": [
+      1578,
+      1822,
+      519,
+      10,
+      8,
+      9,
+      32,
+      23,
+      25,
+      50,
+      55,
+      266,
+      6,
+      1825,
+      1826,
+      1824,
+      1827,
+      1828
+    ],
+    "added_sight": 24,
+    "inserted_between": [
+      23,
+      25
+    ],
+    "new_count": 19,
+    "new_sights": [
+      1578,
+      1822,
+      519,
+      10,
+      8,
+      9,
+      32,
+      23,
+      24,
+      25,
+      50,
+      55,
+      266,
+      6,
+      1825,
+      1826,
+      1824,
+      1827,
+      1828
+    ]
+  },
+  "files": {
+    "sql_rev39_sight24_served_set.sql": {
+      "bytes": 14063,
+      "sha256": "e356fccc8dbaca22d2c4ffa2d6b586e3104933885fd1c5b1d632a6dadad21ec0"
+    },
+    "revert_sql_rev39_sight24_served_set.sql": {
+      "bytes": 11359,
+      "sha256": "3bc6912be56b5f06e15483e6dafd75e93fc9f1c41d8666e6a22c8a613b897a89"
+    },
+    "sql_editor_ddl_constraint_rev39.sql": {
+      "bytes": 1633,
+      "sha256": "f23bbe664db9260eaa781bcee86f3da668de1688fd57cf3cfbd590bbccc38b22"
+    },
+    "sql_rev39_sight24_dml_and_funcs_only.sql": {
+      "bytes": 13575,
+      "sha256": "e3d6982e9712c6e0c5bd891c57184dfd165c9497b66c5be22a0f5b09f68acb1d"
+    },
+    "revert_sql_rev39_sight24_dml_and_funcs_only.sql": {
+      "bytes": 10882,
+      "sha256": "c48c6965ca585cd12849ab23e0e59e0d3bb16d319b4b5f161f509c25732c2d7b"
+    },
+    "revert_sql_editor_ddl_constraint_rev39.sql": {
+      "bytes": 1371,
+      "sha256": "4a3d398bf1d095f61a96817ee710694c05114f3f66c8bcd50c685184fefe4c6c"
+    },
+    "s1_verbatim_diffs.md": {
+      "bytes": 2836,
+      "sha256": "9d2c408a7b857842ba0df8b52b8a5b56242dd03e28c1228fee42af0d86ecb197"
+    }
+  }
+}

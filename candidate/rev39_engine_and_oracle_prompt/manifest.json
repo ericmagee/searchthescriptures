@@ -1,0 +1,226 @@
+{
+  "package": "REV39-ENGINE-AND-ORACLE-PROMPT",
+  "workflow_id": "moMxiV4Irg1uRBZN",
+  "base_file": "candidate/rev38_sol62_enforcer_and_cache/wf_main_rev38.json",
+  "base_sha256": "eaae438e7b06721fde59083e51b1d3562aa2d66f956b5fa97b5f6ff79b492b12",
+  "base_version_id": "4dff7b03-941b-4148-9907-95521914f91e",
+  "base_lib_sha16": "818dcd14a1fceecb",
+  "new_lib_sha16": "cfd91fb68701f4da",
+  "base_map_sha16_engine": "e6f5fb982bc94a0d",
+  "new_map_sha16_engine": "e3f448069c97402f",
+  "candidate_file": "candidate/rev39_engine_and_oracle_prompt/wf_main_rev39.json",
+  "candidate_sha256": "096bbcb9b3997445f72a89a38002e46523fc8dd4663ce67e6243ec17d3d0081b",
+  "report_file": "candidate/rev39_engine_and_oracle_prompt/wf_main_rev39.json.report.json",
+  "nodes_total": 500,
+  "nodes_changed_count": 5,
+  "nodes_changed": [
+    "Assume Check Record",
+    "Fetch Drift Guards",
+    "Init with Guards",
+    "Resolve Seats",
+    "Shared Library"
+  ],
+  "node_hashes": {
+    "Assume Check Record": {
+      "id": "25ca3df4-92ed-2ec3-3fdc-5d32c3cf9539",
+      "node_type": "n8n-nodes-base.code",
+      "base_sha256": "ce7ae8edeb93d18121a43d1884e0565998076228839a2dae5fa719826a669841",
+      "cand_sha256": "cc21536f793398904a3faccef6057b4f322e9fbfad677f9a6cb92228220ba39b",
+      "base_len": 23386,
+      "cand_len": 25138,
+      "delta_chars": 1752
+    },
+    "Fetch Drift Guards": {
+      "id": "7da595d8-e288-4de5-9941-63971a9fd6f8",
+      "node_type": "n8n-nodes-base.httpRequest",
+      "base_sha256": "a12f0b6b4f5f8b986dfa53cf97c64433615d8c8a96900416e0f915516b9d7888",
+      "cand_sha256": "71b36d57b711c6b56f5014d2e14a751aaa18609f1492af3e6465588959967eae",
+      "base_len": 273,
+      "cand_len": 289,
+      "delta_chars": 16
+    },
+    "Init with Guards": {
+      "id": "cdc211ba-1d32-40ea-9eb5-fd81a157276c",
+      "node_type": "n8n-nodes-base.code",
+      "base_sha256": "ff5eec696c094c8794b048a600ea087e05199584b64c7aade87353a90636266e",
+      "cand_sha256": "c5bd831b1fc2f2d082f988ec4eed667ebeeab45e878980abfad4e09e57f85b33",
+      "base_len": 37448,
+      "cand_len": 38682,
+      "delta_chars": 1234
+    },
+    "Resolve Seats": {
+      "id": "822e07a0-b7f5-418f-bf4d-82985ecf316a",
+      "node_type": "n8n-nodes-base.code",
+      "base_sha256": "4a198357faa2bf85675a194d0b92c23d858c1e0163e5533745be699e82e491c5",
+      "cand_sha256": "88e37e3958d50e38139bf4d66800310660e32316c0a70d381a3b16e0d9288070",
+      "base_len": 6906,
+      "cand_len": 6932,
+      "delta_chars": 26
+    },
+    "Shared Library": {
+      "id": "5a1e0b11-b000-4c1b-9000-5a1eb1b1b000",
+      "node_type": "n8n-nodes-base.code",
+      "base_sha256": "07545cf4aaec6f9540d7938ed8fe4320db002d3b6354992a733a867eea072534",
+      "cand_sha256": "4e72308672e1c7d10aa6f4fb664cc7e5e50692c5ffa8a9f5b25251753e663d43",
+      "base_len": 1504007,
+      "cand_len": 1507451,
+      "delta_chars": 3444
+    }
+  },
+  "lib_lines_changed": [
+    {
+      "lib_index": 2494,
+      "users_count": 15,
+      "users": [
+        "Alt Gate Build",
+        "Alt Gate Record",
+        "Alt Judge Enforcer Build",
+        "Alt Send Back Record",
+        "Gate Build",
+        "Gate Record",
+        "Judge Enforcer Build",
+        "R2 Alt Gate Build",
+        "R2 Alt Gate Record",
+        "R2 Alt Judge Enforcer Build",
+        "R2 Alt Send Back Record",
+        "Send Back Record",
+        "Late Gate Build",
+        "Alt Late Gate Build",
+        "R2 Alt Late Gate Build"
+      ],
+      "old_len": 90,
+      "new_len": 368
+    },
+    {
+      "lib_index": 2495,
+      "users_count": 15,
+      "users": [
+        "Alt Gate Build",
+        "Alt Gate Record",
+        "Alt Judge Enforcer Build",
+        "Alt Send Back Record",
+        "Gate Build",
+        "Gate Record",
+        "Judge Enforcer Build",
+        "R2 Alt Gate Build",
+        "R2 Alt Gate Record",
+        "R2 Alt Judge Enforcer Build",
+        "R2 Alt Send Back Record",
+        "Send Back Record",
+        "Late Gate Build",
+        "Alt Late Gate Build",
+        "R2 Alt Late Gate Build"
+      ],
+      "old_len": 2520,
+      "new_len": 2720
+    },
+    {
+      "lib_index": 2508,
+      "users_count": 15,
+      "users": [
+        "Alt Gate Build",
+        "Alt Gate Record",
+        "Alt Judge Enforcer Build",
+        "Alt Send Back Record",
+        "Gate Build",
+        "Gate Record",
+        "Judge Enforcer Build",
+        "R2 Alt Gate Build",
+        "R2 Alt Gate Record",
+        "R2 Alt Judge Enforcer Build",
+        "R2 Alt Send Back Record",
+        "Send Back Record",
+        "Late Gate Build",
+        "Alt Late Gate Build",
+        "R2 Alt Late Gate Build"
+      ],
+      "old_len": 4913,
+      "new_len": 5371
+    },
+    {
+      "lib_index": 2946,
+      "users_count": 3,
+      "users": [
+        "Alt Send Back Build",
+        "R2 Alt Send Back Build",
+        "Send Back Build"
+      ],
+      "old_len": 856,
+      "new_len": 1585
+    },
+    {
+      "lib_index": 2947,
+      "users_count": 3,
+      "users": [
+        "Alt Send Back Build",
+        "R2 Alt Send Back Build",
+        "Send Back Build"
+      ],
+      "old_len": 2469,
+      "new_len": 2596
+    },
+    {
+      "lib_index": 3563,
+      "users_count": 23,
+      "users": [
+        "Alt Gate Build",
+        "Alt Gate Record",
+        "Alt Send Back Build",
+        "Alt Send Back Record",
+        "Alternate Merge 1",
+        "Alternate Merge Seat",
+        "Alternate Payloads",
+        "Extract Independent Verdict",
+        "Gate Build",
+        "Gate Record",
+        "Panel Payloads",
+        "R2 Alt Gate Build",
+        "R2 Alt Gate Record",
+        "R2 Alt Send Back Build",
+        "R2 Alt Send Back Record",
+        "R2 Alternate Merge",
+        "R2 Alternate Merge Seat",
+        "R2 Alternate Payloads",
+        "Send Back Build",
+        "Send Back Record",
+        "Late Gate Build",
+        "Alt Late Gate Build",
+        "R2 Alt Late Gate Build"
+      ],
+      "old_len": 9179,
+      "new_len": 10813
+    }
+  ],
+  "map_sources_changed_count": 26,
+  "map_sources_changed": [
+    "Alt Gate Build",
+    "Alt Gate Record",
+    "Alt Judge Enforcer Build",
+    "Alt Send Back Build",
+    "Alt Send Back Record",
+    "Alternate Merge 1",
+    "Alternate Merge Seat",
+    "Alternate Payloads",
+    "Extract Independent Verdict",
+    "Gate Build",
+    "Gate Record",
+    "Judge Enforcer Build",
+    "Panel Payloads",
+    "R2 Alt Gate Build",
+    "R2 Alt Gate Record",
+    "R2 Alt Judge Enforcer Build",
+    "R2 Alt Send Back Build",
+    "R2 Alt Send Back Record",
+    "R2 Alternate Merge",
+    "R2 Alternate Merge Seat",
+    "R2 Alternate Payloads",
+    "Send Back Build",
+    "Send Back Record",
+    "Late Gate Build",
+    "Alt Late Gate Build",
+    "R2 Alt Late Gate Build"
+  ],
+  "ops_file": "candidate/rev39_engine_and_oracle_prompt/update_workflow_ops_rev39_main.json",
+  "revert_file": "candidate/rev39_engine_and_oracle_prompt/revert_rev39_main.json",
+  "sql_files": []
+}
