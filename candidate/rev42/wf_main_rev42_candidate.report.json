@@ -2,7 +2,7 @@
  "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev41_readback.json",
  "base_versionId": "5fbd9004-e3fc-4c8c-8f8d-bf15148371b6",
  "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev42\\patch_rev42.json",
- "patch_sha256": "f9e573ffee63f70cd0dc49babf2411d2f823487c03816fbf62a380f3b4701222",
+ "patch_sha256": "f1b35585cdf5982b81e14daf7de09d9fa9a3056b4cb1e6bc1f99f58e0b73e1b9",
  "lib_lines_changed": [
   {
    "lib_index": 1496,
@@ -162,24 +162,6 @@
   },
   {
    "workflow": "moMxiV4Irg1uRBZN",
-   "node": "Close Enforcer Record",
-   "old_sha256": "cb956217fad05954d31dd27846b29159ad7174dc9aca61e5c7f82e01a7632db8",
-   "new_sha256": "245a92829e964e9c7118e07415fa38b3415f7a58bf52b633f3fc9ee01d36bebd",
-   "old_len": 19827,
-   "new_len": 20384,
-   "new_computed_dollar": 0
-  },
-  {
-   "workflow": "moMxiV4Irg1uRBZN",
-   "node": "Judge Contradiction Record",
-   "old_sha256": "9f1db917e7a253a5c2fae5b0b960c44ce1ca651f31f83a2c1ac76afd12c5980f",
-   "new_sha256": "81a9a5693640daa18c7ba15f9e37dd3f4d0fdfb676ce893c1a9e7c2c7159e29c",
-   "old_len": 11069,
-   "new_len": 11626,
-   "new_computed_dollar": 0
-  },
-  {
-   "workflow": "moMxiV4Irg1uRBZN",
    "node": "Panel Judge 1 openrouter",
    "old_sha256": "9eae3ea69951ed037a25191517e2162d5fa76903ea6db7f3fbe3121a6532dd13",
    "new_sha256": "e1d3d56318c473d21dcece94e03f1a6cf743a56d46d8219d7f663555ccbbe54c",
@@ -313,18 +295,6 @@
    "target": "Build Independent Verdict"
   },
   {
-   "id": "bug45137_3_cer_pkgckl",
-   "occurrences": 1,
-   "delta_chars": 557,
-   "target": "Close Enforcer Record"
-  },
-  {
-   "id": "bug45137_3_jcr_pkgckl",
-   "occurrences": 1,
-   "delta_chars": 557,
-   "target": "Judge Contradiction Record"
-  },
-  {
    "id": "wall14197_5a_pj1",
    "occurrences": 1,
    "delta_chars": 151,
@@ -427,7 +397,7 @@
  "base_map_sha16_engine": "f9e1a2fd4825b66d",
  "connections_changed": [],
  "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev42\\_tmp_repack_main.json",
- "out_sha256": "07a4f451b54aa85e80a3747b4fb1fc010257f8b1667960c0b91fbfeaf8bc2a83",
+ "out_sha256": "d353faa5048d0b473089e933a0a6db1d6e29d2f11c6ff43c735e801b3aac0076",
  "map_sources_changed": [
   {
    "entry": "Alt Gate Build",

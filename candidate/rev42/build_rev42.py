@@ -580,7 +580,7 @@ def main():
             "canon_md5": child_cmd5,
             "canon_bytes": child_cbytes,
             "unpack_against_cand_main": child_unpack_rep["checks"],
-            "note": "Child has no Shared Library node (reads pass.lib from Main) and no inline copies of LIB[1496]/LIB[3200]/LIB[3253]; Close Enforcer Record and Judge Contradiction Record in Child are pass.h replay shims.",
+            "note": "Child has no Shared Library node (reads pass.lib from Main) and no inline copies of LIB[1496]/LIB[3253]; Close Enforcer Record and Judge Contradiction Record in Child are pass.h replay shims.",
         },
         "main": {
             "base_path": os.path.relpath(BASE_MAIN, ROOT).replace("\\", "/"),

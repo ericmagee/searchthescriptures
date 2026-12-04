@@ -1,7 +1,7 @@
 {
   "name": "REV42-OFFLINE-CANDIDATE",
   "expect_base_versionId": "5fbd9004-e3fc-4c8c-8f8d-bf15148371b6",
-  "notes": "Offline Revision 42 v2 candidate combining stackable packages (ASK 445): BUG-45137-1 (Gemini parts merge), BUG-45137-2 (sbApply2024 RESULT sync; LINK-ROUND BINDING cut per WALL-14219), BUG-45137-3 (narrow 2d/2e Close/Judge Contradiction R3 LINK m: SUPPORTED rejection), WALL-14197 5a (single non-length empty-reply retry before reserve + Attempt 1 cost capture + 1h Anthropic TTL), WALL-14197 4/4b + #1189 (topic-neutral prompt fixes with live clauses preserved, forward quoted-above guard, Challenger C3 cpos/DECLARED CHAIN anchor).",
+  "notes": "Offline Revision 42 v3 candidate combining 4 two-team-aligned packages (WALL-14225 Path A; BUG-45137-3 cut for standalone follow-up): BUG-45137-1 (Gemini parts merge), BUG-45137-2 (sbApply2024 RESULT sync), WALL-14197 5a (single non-length empty-reply retry before reserve + Attempt 1 cost capture + 1h Anthropic TTL), WALL-14197 4/4b + #1189 (topic-neutral prompt fixes with live clauses preserved, forward quoted-above guard, Challenger C3 cpos/DECLARED CHAIN anchor).",
   "packages": [
     {
       "id": "bug45137_1",
@@ -10,10 +10,6 @@
     {
       "id": "bug45137_2",
       "label": "BUG-45137-2 (sbApply2024 RESULT/STANDING trailer sync)"
-    },
-    {
-      "id": "bug45137_3",
-      "label": "BUG-45137-3 (Close Enforcer + Judge Contradiction cross-link rejection)"
     },
     {
       "id": "wall14197_5a",
@@ -59,20 +55,6 @@
       "lib_index": 1496,
       "find": "if(P.result&&res&&__rsOK)rp.push([P.result.raw,resTo.to]);",
       "replace": "if(P.result&&res){if(__rsOK)rp.push([P.result.raw,resTo.to]);else if(!resTo&&!items.some(z=>z&&z.kind==='RESULT DIFFERS')&&!trig.includes('ENGINE RECORD: RESULT line could not be read')){const __rUpd=P.result.raw.replace(/(:\\s*)(?:BROKEN-\\d|PARTIAL-\\d|HELD-\\d|UNREAD)(,\\s*)(DEFENSE STANDING\\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED),\\s*)?CHALLENGE STANDING\\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)(\\.?)/i,(_,a,b,d,e)=>a+tag+b+(d?'DEFENSE STANDING '+dst+', ':'')+'CHALLENGE STANDING '+cst+(e||''));if(__rUpd!==P.result.raw)rp.push([P.result.raw,__rUpd]);}}"
-    },
-    {
-      "id": "bug45137_3_cer_pkgckl",
-      "target": "node",
-      "node": "Close Enforcer Record",
-      "find": "/* pkgCKL (ASK pending; plan Wall 10877, rev 1 10886)",
-      "replace": "rows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;if(row.earlier_round!==CEC_PRE[row.side]+'3')return;const mLg=String(row.earlier_q||'').match(/^\\s*(?:#{1,4}\\s*)?[*_]*\\s*LINK\\s+(\\d+)\\s*[*_]*\\s*:\\s*[*_]*\\s*SUPPORTED\\b/i);if(!mLg)return;const m=+mLg[1];if(m===row.link)return;row.status='NOT CONFIRMED (kept link)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation in '+row.earlier_round+' is an explicit LINK '+m+': SUPPORTED grade heading rather than LINK '+row.link+' (cross-link close contradiction rejected; WALL-14197 2d)';});\n/* pkgCKL (ASK pending; plan Wall 10877, rev 1 10886)"
-    },
-    {
-      "id": "bug45137_3_jcr_pkgckl",
-      "target": "node",
-      "node": "Judge Contradiction Record",
-      "find": "if(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;",
-      "replace": "rows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;if(row.earlier_round!==CEC_PRE[row.side]+'3')return;const mLg=String(row.earlier_q||'').match(/^\\s*(?:#{1,4}\\s*)?[*_]*\\s*LINK\\s+(\\d+)\\s*[*_]*\\s*:\\s*[*_]*\\s*SUPPORTED\\b/i);if(!mLg)return;const m=+mLg[1];if(m===row.link)return;row.status='NOT CONFIRMED (kept link)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation in '+row.earlier_round+' is an explicit LINK '+m+': SUPPORTED grade heading rather than LINK '+row.link+' (cross-link close contradiction rejected; WALL-14197 2d)';});\nif(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;"
     },
     {
       "id": "wall14197_5a_pj1",

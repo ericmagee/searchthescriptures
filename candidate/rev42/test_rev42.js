@@ -120,7 +120,6 @@ function buildSbEnv(parts) {
 }
 
 const r45137 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs', 'run_45137', 'debate_results.json'), 'utf8'));
-const dlog45137 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs', 'run_45137', 'debate_enforcer_log.json'), 'utf8'));
 const r45081 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs', 'run_45081', 'debate_results_row.json'), 'utf8'));
 
 const F45137 = {
@@ -165,9 +164,10 @@ const F45081 = {
     assert.strictEqual(manifest.child_workflow_checked.edits_required, 0);
     assert.strictEqual(manifest.child_workflow_checked.unpack_against_cand_main.V4b_all_code_nodes_compile, true);
     assert.strictEqual(manifest.child_workflow_checked.unpack_against_cand_main.V5_all_stubs_rebuild, true);
-    for (const pkg of ['bug45137_1', 'bug45137_2', 'bug45137_3', 'wall14197_5a', 'wall14197_4_4b_1189']) {
+    for (const pkg of ['bug45137_1', 'bug45137_2', 'wall14197_5a', 'wall14197_4_4b_1189']) {
       assert(fs.existsSync(path.join(OUT, `revert_pkg_${pkg}.json`)), `missing revert_pkg_${pkg}.json`);
     }
+    assert(!fs.existsSync(path.join(OUT, 'revert_pkg_bug45137_3.json')), 'revert_pkg_bug45137_3.json must be removed (WALL-14225 Path A)');
     assert(fs.existsSync(path.join(OUT, 'revert_main_rev42_all.json')));
     assert(fs.existsSync(path.join(OUT, 'ops_main_rev42.json')));
   });
@@ -418,192 +418,19 @@ const F45081 = {
   });
 
   // =========================================================================
-  // 4. BUG-45137-3: Cross-Link CLOSE-CONTRADICTION Rejection (Run 45137 & 45081)
+  // 4. BUG-45137-3: Cut per WALL-14225 Path A (CER & JCR match live Rev 41 byte-for-byte)
   // =========================================================================
-  check('4_bug45137_3_cross_link_rejection_on_run45137_and_45081', () => {
-    const cerBase = nodeByName(baseWf, 'Close Enforcer Record').parameters.jsCode;
-    const cerCand = nodeByName(candWf, 'Close Enforcer Record').parameters.jsCode;
-    const jcrBase = nodeByName(baseWf, 'Judge Contradiction Record').parameters.jsCode;
-    const jcrCand = nodeByName(candWf, 'Judge Contradiction Record').parameters.jsCode;
-
-    // Real Run 45137 lines:
-    //  X1 (#64601): legitimate DEFENDER LINK 3 contradiction (`CR1` D3 -> `CR4`)
-    //  NEW (#64733 / #64756): spurious CHALLENGER LINK 5 quoting `[DR3] "LINK 3: SUPPORTED..."`
-    const line64601 = dlog45137.find(x => x.id === 64601).response_line;
-    const line64733 = dlog45137.find(x => x.id === 64733).response_line;
-    const line64756 = dlog45137.find(x => x.id === 64756).response_line;
-    const line64762 = dlog45137.find(x => x.id === 64762).response_line;
-
-    const cerEnv = (lineDef, lineCh, copy2Ch) => ({
-      nodes: {
-        'Close Enforcer Build': [
-          { run_token: 'RT45137', side: 'DEFENDER', copy: 1, model: 'test', cands: [{ id: 'X1', by: 'the code' }], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-          { run_token: 'RT45137', side: 'CHALLENGER', copy: 1, model: 'test', cands: [], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-          { run_token: 'RT45137', side: 'DEFENDER', copy: 2, temperature: 0.6, cands: [{ id: 'X1', by: 'the code' }], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] } },
-          { run_token: 'RT45137', side: 'CHALLENGER', copy: 2, temperature: 0.6, cands: [], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] } },
-        ],
-        'Final Output': F45137,
-      },
-      inputAll: [
-        { choices: [{ message: { content: lineDef } }] },
-        { choices: [{ message: { content: lineCh } }] },
-        { choices: [{ message: { content: lineDef } }] },
-        { choices: [{ message: { content: copy2Ch } }] },
-      ],
-    });
-
-    const bCer = runSyncCode(cerBase, cerEnv(line64601, line64733, line64756))[0].json.cec;
-    const cCer = runSyncCode(cerCand, cerEnv(line64601, line64733, line64756))[0].json.cec;
-
-    // Live base reproduces bug: #64733 CONFIRMED on CHALLENGER LINK 5
-    assert(bCer.confirmed.some(x => x.side === 'CHALLENGER' && x.link === 5), 'base must reproduce #64733 false CONFIRMED on C5');
-    assert(bCer.confirmed.some(x => x.side === 'DEFENDER' && x.link === 3), 'base keeps X1 DEFENDER LINK 3');
-
-    // Candidate fixes #64733 & #64756 -> NOT CONFIRMED (kept link), while preserving legitimate X1 DEFENDER LINK 3!
-    assert(!cCer.confirmed.some(x => x.side === 'CHALLENGER' && x.link === 5), 'cand must reject #64733 cross-link C5');
-    assert(cCer.confirmed.some(x => x.side === 'DEFENDER' && x.link === 3), 'cand must preserve valid X1 DEFENDER LINK 3');
-    const c64733 = cCer.rows.find(r => r.side === 'CHALLENGER' && r.link === 5 && r.copy === 1);
-    assert.strictEqual(c64733.status, 'NOT CONFIRMED (kept link)', '#64733 must be marked NOT CONFIRMED (kept link)');
-
-    // Also test Judge Contradiction Record with BOTH J1 cross-link candidate & NEW #64762!
-    const lineJ1Cross = line64762.replace('CLOSE-CONTRADICTION: NEW --', 'CLOSE-CONTRADICTION: J1 --');
-    const jcrEnv = {
-      nodes: {
-        'Judge Contradiction Build': [
-          { run_token: 'RT45137', copy: 1, cands: [{ id: 'J1', side: 'CHALLENGER', link: '?' }], cands_only: true, links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-          { run_token: 'RT45137', copy: 2, cands: [{ id: 'J1', side: 'CHALLENGER', link: '?' }], cands_only: true, links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-        ],
-        'Panel Payloads': { bodies: [] },
-        'Final Output': F45137,
-      },
-      inputAll: [
-        { choices: [{ message: { content: lineJ1Cross } }] },
-        { choices: [{ message: { content: lineJ1Cross } }] },
-      ],
-    };
-    const bJcr = runSyncCode(jcrBase, jcrEnv)[0].json.jcc;
-    const cJcr = runSyncCode(jcrCand, jcrEnv)[0].json.jcc;
-    assert(bJcr.confirmed.some(x => x.id === 'J1'), 'base JCR reproduces gap: cross-link J1 confirms');
-    assert.strictEqual(cJcr.confirmed.length, 0, 'cand JCR rejects cross-link J1');
-    assert.strictEqual(cJcr.rows[0].status, 'NOT CONFIRMED (kept link)');
-
-    // Positive control: SAME-link Challenger contradiction (`EARLIER [DR3] "LINK 5: SUPPORTED..." -- LINK 5`) MUST STILL CONFIRM!
-    const sameLinkLine = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 5 -- CONFIRMED -- EARLIER [DR3] "LINK 5: SUPPORTED -- same flesh of men, like the brethren" -- CLOSING [DR4] "C5 NARROWED TO: same flesh of men taken, virgin with child by coming upon and overshadowing [L4]." -- Contradicts same link.';
-    const cSame = runSyncCode(cerCand, cerEnv('CLOSE-CONTRADICTION: NONE', sameLinkLine, sameLinkLine))[0].json.cec;
-    assert(cSame.confirmed.some(x => x.side === 'CHALLENGER' && x.link === 5), 'positive control: same-link LINK 5->LINK 5 must stay CONFIRMED');
-
-    // Negative / WRONG-IF control: Run 45081 stored replay (NONE + legitimate same-link) -> clean
-    const c45081 = runSyncCode(cerCand, {
-      nodes: {
-        'Close Enforcer Build': [
-          { run_token: 'RT45081', side: 'DEFENDER', copy: 1, model: 'test', cands: [], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-          { run_token: 'RT45081', side: 'CHALLENGER', copy: 1, model: 'test', cands: [], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-        ],
-        'Final Output': F45081,
-      },
-      inputAll: [
-        { choices: [{ message: { content: 'CLOSE-CONTRADICTION: NONE' } }] },
-        { choices: [{ message: { content: 'CLOSE-CONTRADICTION: NONE' } }] },
-      ],
-    })[0].json.cec;
-    assert.strictEqual(c45081.confirmed.length, 0, 'Run 45081 NONE replay produces 0 false positives');
-
-    // B2 regression check: when DR3 heads LINK 5 NARROWED (not SUPPORTED), explicit `LINK 3: SUPPORTED` charged against C5 MUST reject in both CER and JCR!
-    const fNarrowed = {
-      ...F45137,
-      dr3: [
-        'LINK 3: SUPPORTED -- Earlier third link claim about coming together in the household.',
-        'LINK 5: NARROWED TO: excluding prior narrower clause in the link round.',
-      ].join('\n'),
-    };
-    const crossNarrowedLine = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 5 -- CONFIRMED -- EARLIER [DR3] "LINK 3: SUPPORTED -- Earlier third link claim about coming together in the household." -- CLOSING [DR4] "C5 NARROWED TO: same flesh of men taken, virgin with child by coming upon and overshadowing [L4]." -- Contradicts link 5.';
-    const cerNarrow = runSyncCode(cerCand, {
-      nodes: {
-        'Close Enforcer Build': [
-          { run_token: 'RT_B2', side: 'DEFENDER', copy: 1, model: 'test', cands: [], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-          { run_token: 'RT_B2', side: 'CHALLENGER', copy: 1, model: 'test', cands: [], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-        ],
-        'Final Output': fNarrowed,
-      },
-      inputAll: [
-        { choices: [{ message: { content: 'CLOSE-CONTRADICTION: NONE' } }] },
-        { choices: [{ message: { content: crossNarrowedLine } }] },
-      ],
-    })[0].json.cec;
-    assert.strictEqual(cerNarrow.confirmed.length, 0, 'B2 CER: must reject explicit LINK 3: SUPPORTED even when LINK 5 header is NARROWED');
-    assert.strictEqual(cerNarrow.rows[0].status, 'NOT CONFIRMED (kept link)');
-
-    const jcrNarrow = runSyncCode(jcrCand, {
-      nodes: {
-        'Judge Contradiction Build': [
-          { run_token: 'RT_B2', copy: 1, cands: [{ id: 'J1', side: 'CHALLENGER', link: 5 }], cands_only: true, links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-        ],
-        'Panel Payloads': { bodies: [] },
-        'Final Output': fNarrowed,
-      },
-      inputAll: [{ choices: [{ message: { content: crossNarrowedLine.replace('NEW --', 'J1 --') } }] }],
-    })[0].json.jcc;
-    assert.strictEqual(jcrNarrow.confirmed.length, 0, 'B2 JCR: must reject explicit LINK 3: SUPPORTED even when LINK 5 header is NARROWED');
-    assert.strictEqual(jcrNarrow.rows[0].status, 'NOT CONFIRMED (kept link)');
-
-    // WALL-14219 Item 2 W1 exact known-bad test: substantive stored [CR3] sentence under LINK 1 vs D5 close MUST stay CONFIRMED in both CER & JCR!
-    const cr3SubstantiveLine = 'CLOSE-CONTRADICTION: J1 -- DEFENDER -- LINK 5 -- CONFIRMED -- EARLIER [CR3] "That seed proceeds out of David\'s bowels and comes forth out of his loins, the seat of vigor, and is the fruit of his loins according to the flesh." -- CLOSING [CR4] "The flesh is that seed, of the father the text names." -- Normal substantive round-3 cross-link self-contradiction.';
-    const cerSubst = runSyncCode(cerCand, {
-      nodes: {
-        'Close Enforcer Build': [
-          { run_token: 'RT_W1', side: 'DEFENDER', copy: 1, model: 'test', cands: [{ id: 'J1', by: 'test' }], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-          { run_token: 'RT_W1', side: 'CHALLENGER', copy: 1, model: 'test', cands: [], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-        ],
-        'Final Output': F45137,
-      },
-      inputAll: [
-        { choices: [{ message: { content: cr3SubstantiveLine.replace('J1 --', 'NEW --') } }] },
-        { choices: [{ message: { content: 'CLOSE-CONTRADICTION: NONE' } }] },
-      ],
-    })[0].json.cec;
-    assert(cerSubst.confirmed.some(x => x.side === 'DEFENDER' && x.link === 5), 'WALL-14219 CER: substantive [CR3] sentence under LINK 1 vs D5 close must stay CONFIRMED');
-
-    const jcrSubst = runSyncCode(jcrCand, {
-      nodes: {
-        'Judge Contradiction Build': [
-          { run_token: 'RT_W1', copy: 1, cands: [{ id: 'J1', side: 'DEFENDER', link: 5 }], cands_only: true, links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-        ],
-        'Panel Payloads': { bodies: [] },
-        'Final Output': F45137,
-      },
-      inputAll: [{ choices: [{ message: { content: cr3SubstantiveLine } }] }],
-    })[0].json.jcc;
-    assert(jcrSubst.confirmed.some(x => x.id === 'J1' && x.link === 5), 'WALL-14219 JCR: substantive [CR3] sentence under LINK 1 vs D5 close must stay CONFIRMED');
-
-    // WALL-14219 Item 2 JCR guard: NEVER touch or relabel NOT A CANDIDATE rows even if they match LINK m: SUPPORTED!
-    const jcrNotCand = runSyncCode(jcrCand, {
-      nodes: {
-        'Judge Contradiction Build': [
-          { run_token: 'RT_NC', copy: 1, cands: [{ id: 'J1', side: 'DEFENDER', link: 3 }], cands_only: true, links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-        ],
-        'Panel Payloads': { bodies: [] },
-        'Final Output': F45137,
-      },
-      inputAll: [{ choices: [{ message: { content: line64762 } }] }],
-    })[0].json.jcc;
-    assert.strictEqual(jcrNotCand.rows[0].status, 'NOT A CANDIDATE', 'WALL-14219 JCR: NOT A CANDIDATE row must remain NOT A CANDIDATE untouched');
-
-    // B2 positive control: same-link NARROWED contradiction (`LINK 5 -> LINK 5`) MUST stay CONFIRMED
-    const sameNarrowLine = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 5 -- CONFIRMED -- EARLIER [DR3] "excluding prior narrower clause in the link round" -- CLOSING [DR4] "C5 NARROWED TO: same flesh of men taken, virgin with child by coming upon and overshadowing [L4]." -- Same-link contradiction.';
-    const cerSameNarrow = runSyncCode(cerCand, {
-      nodes: {
-        'Close Enforcer Build': [
-          { run_token: 'RT_B2', side: 'DEFENDER', copy: 1, model: 'test', cands: [], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-          { run_token: 'RT_B2', side: 'CHALLENGER', copy: 1, model: 'test', cands: [], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
-        ],
-        'Final Output': fNarrowed,
-      },
-      inputAll: [
-        { choices: [{ message: { content: 'CLOSE-CONTRADICTION: NONE' } }] },
-        { choices: [{ message: { content: sameNarrowLine } }] },
-      ],
-    })[0].json.cec;
-    assert(cerSameNarrow.confirmed.some(x => x.side === 'CHALLENGER' && x.link === 5), 'B2 positive control: same-link NARROWED LINK 5 -> LINK 5 must stay CONFIRMED');
+  check('4_bug45137_3_cut_per_wall14225_path_a', () => {
+    assert.strictEqual(
+      nodeByName(candWf, 'Close Enforcer Record').parameters.jsCode,
+      nodeByName(baseWf, 'Close Enforcer Record').parameters.jsCode,
+      'Close Enforcer Record must match live Rev 41 byte-for-byte'
+    );
+    assert.strictEqual(
+      nodeByName(candWf, 'Judge Contradiction Record').parameters.jsCode,
+      nodeByName(baseWf, 'Judge Contradiction Record').parameters.jsCode,
+      'Judge Contradiction Record must match live Rev 41 byte-for-byte'
+    );
   });
 
   // =========================================================================

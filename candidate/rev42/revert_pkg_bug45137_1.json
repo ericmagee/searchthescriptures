@@ -5,10 +5,10 @@
   "workflow": "moMxiV4Irg1uRBZN",
   "name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
   "versionId": "5fbd9004-e3fc-4c8c-8f8d-bf15148371b6",
-  "base_file": "C:\\Users\\ericm\\AppData\\Local\\Temp\\rev42_pkg_0ccqvvbh\\wf_minus_bug45137_1.json",
-  "base_file_sha256": "0f8ff58505ac1551e6f824dfd6472fe54c5e5a3af29e5e02b85cc16fefe0f15f",
+  "base_file": "C:\\Users\\ericm\\AppData\\Local\\Temp\\rev42_pkg_125vsik_\\wf_minus_bug45137_1.json",
+  "base_file_sha256": "170f46cb66127d1faacba3d6831361833d546e7fbabac4400b8e6b18e78897ff",
   "cand_file": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev42\\wf_main_rev42_candidate.json",
-  "cand_file_sha256": "3fd6ea15d9a60ee0259cfbe0afc4d4cf110abd4deb570492efe428011c03191f",
+  "cand_file_sha256": "62008e52ec2ed8494e63a9f58c3724be73effa6fe3f4f03ccd1aa2cfb410ba73",
   "nodes": [
    {
     "node": "Build Independent Verdict",
