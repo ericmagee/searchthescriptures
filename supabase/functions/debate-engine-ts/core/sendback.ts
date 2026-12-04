@@ -28,12 +28,26 @@ export interface SbApplyIssue {
   lines: string[];
 }
 
+export interface ResultTrailerSyncSpec {
+  /** Derived tag, e.g. 'BROKEN-1', 'PARTIAL-1', 'HELD-2'. */
+  tag: string;
+  /** Derived DEFENSE STANDING word, e.g. 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED'. */
+  defense_standing: string;
+  /** Derived CHALLENGE STANDING word, e.g. 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED'. */
+  challenge_standing: string;
+  /** True when the send-back items list already includes a RESULT DIFFERS item (blocks auto-sync). */
+  has_result_differs_item?: boolean;
+  /** Optional trigger text; if it contains 'ENGINE RECORD: RESULT line could not be read', blocks auto-sync. */
+  trigger_text?: string;
+}
+
 export interface SbApplyResult {
   T0: string;
   T1: string;
   applied: string[];
   issues: SbApplyIssue[];
   result_line_changed: boolean;
+  result_trailer_synced?: boolean;
 }
 
 export const RULING_428_KEEP_WHY =
@@ -283,15 +297,38 @@ export function evaluateResultDiffersKeep(
   return { handled: false, cured: false, why: '' };
 }
 
+const RESULT_TRAILER_RE =
+  /(:\s*)(?:BROKEN-\d|PARTIAL-\d|HELD-\d|UNREAD)(,\s*)(DEFENSE STANDING\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED),\s*)?CHALLENGE STANDING\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)(\.?)/i;
+
+/**
+ * Pure TypeScript port of live Rev 42 `bug45137_2` (`LIB[1496]` `sbApply2024`):
+ * rewrites the RESULT line's tag and STANDING trailer(s) to match the derived verdict
+ * when no explicit RESULT CHANGE was applied, no RESULT DIFFERS item is active, and
+ * the trigger did not flag an unreadable RESULT line.
+ */
+export function syncResultTrailerLine(
+  resultRaw: string,
+  tag: string,
+  defenseStanding: string,
+  challengeStanding: string,
+): string {
+  return String(resultRaw == null ? '' : resultRaw).replace(
+    RESULT_TRAILER_RE,
+    (_, a: string, b: string, d: string | undefined, e: string | undefined) =>
+      `${a}${tag}${b}${d ? `DEFENSE STANDING ${defenseStanding}, ` : ''}CHALLENGE STANDING ${challengeStanding}${e || ''}`,
+  );
+}
+
 /**
  * Deterministic Send-Back applier (`sbApply`): unwraps raw judgment text, applies CHANGE
- * items cleanly with normalized line matching and chained rewrites, and reports NOT APPLIED
- * or RESULT DIFFERS items.
+ * items cleanly with normalized line matching and chained rewrites, optionally syncs the
+ * RESULT / STANDING trailer (Rev 42 `bug45137_2`), and reports NOT APPLIED or RESULT DIFFERS.
  */
 export function sbApply(
   rawJudgment: string,
   changes: SendBackItemSpec[],
   expectedResultWord?: string | null,
+  trailerSync?: ResultTrailerSyncSpec | null,
 ): SbApplyResult {
   const one = (s: unknown): string => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
   const nrm = (s: unknown): string => one(String(s == null ? '' : s).replace(/\\+/g, '').replace(/[*_`]+/g, ''));
@@ -372,13 +409,15 @@ export function sbApply(
     }
     map.set(orig, { sid: x.sid, to });
     applied.push(x.sid);
-    if (/^RESULT\s*:/i.test(to)) {
+    if (/^\s*RESULT\s*:/i.test(to.replace(/[*_`]+/g, '')) || /^\s*RESULT\s*:/i.test(orig.replace(/[*_`]+/g, ''))) {
       resultLineChanged = true;
     }
   }
 
-  const T1 = lines.map(l => (map.has(l) ? map.get(l)!.to : l)).join('\n');
+  let T1 = lines.map(l => (map.has(l) ? map.get(l)!.to : l)).join('\n');
+  let resultTrailerSynced = false;
 
+  // Check RESULT DIFFERS BEFORE Rev 42 bug45137_2 trailer auto-sync (matches live LIB[1493] -> LIB[1496] order, Ruling 428).
   if (expectedResultWord) {
     const resLine = T1.split('\n').find(l => /^\s*RESULT\s*:/i.test(l.replace(/[*_`]+/g, '')));
     const written = resLine?.match(/RESULT\s*:\s*(DEFENDER WINS|CHALLENGER WINS|HELD|BROKEN|TIE|UNDERDETERMINED)\b/i)?.[1]?.toUpperCase() || null;
@@ -392,11 +431,42 @@ export function sbApply(
     }
   }
 
+  // Rev 42 bug45137_2 (LIB[1496]): sync RESULT / DEFENSE STANDING / CHALLENGE STANDING trailer
+  // when no explicit RESULT CHANGE was applied, no RESULT DIFFERS item exists (in input or detected above),
+  // and RESULT was readable.
+  if (
+    trailerSync &&
+    !resultLineChanged &&
+    !trailerSync.has_result_differs_item &&
+    !issues.some(z => z.kind === 'RESULT DIFFERS') &&
+    !String(trailerSync.trigger_text || '').includes('ENGINE RECORD: RESULT line could not be read')
+  ) {
+    const t1Lines = T1.split('\n');
+    for (let idx = 0; idx < t1Lines.length; idx++) {
+      if (/^\s*RESULT\s*:/i.test(t1Lines[idx].replace(/[*_`]+/g, ''))) {
+        const updated = syncResultTrailerLine(
+          t1Lines[idx],
+          trailerSync.tag,
+          trailerSync.defense_standing,
+          trailerSync.challenge_standing,
+        );
+        if (updated !== t1Lines[idx]) {
+          t1Lines[idx] = updated;
+          T1 = t1Lines.join('\n');
+          resultLineChanged = true;
+          resultTrailerSynced = true;
+        }
+        break;
+      }
+    }
+  }
+
   return {
     T0,
     T1,
     applied,
     issues,
     result_line_changed: resultLineChanged,
+    ...(trailerSync ? { result_trailer_synced: resultTrailerSynced } : {}),
   };
 }

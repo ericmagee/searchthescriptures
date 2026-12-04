@@ -1,0 +1,139 @@
+/**
+ * Pure TypeScript port of live Rev 42 `wall14197_4_4b_1189` (`Init with Guards`, `D1 Build`,
+ * `C1 Build`, `C3 Build`).
+ *
+ * Rulings 382/383 strictly preserved:
+ * - `REV42_ORACLE_PROMPT_RULES` applies ONLY to the Debate Oracle (defender) side.
+ * - `REV42_CHALLENGER_PROMPT_RULES` and `buildChallengerR3RoleAnchor` carry ZERO corpus,
+ *   drift-guard, or Oracle-side instructions.
+ */
+
+export const REV42_ORACLE_PROMPT_RULES = {
+  /** Init with Guards: [L2] FIDELITY (removes conflicting opposing-gloss carve-out; preserves GUARDED LEXICON SELECTION). */
+  L2_FIDELITY:
+    '[L2] FIDELITY. An [L2] meaning is the lexicon gloss as served, in its own words, or a shortened run of them marked with "...". Add no word the gloss does not carry (rightly, truly, merely, only, really, or any judgment of your own). What a word "shows" in your case is [L4] and must be labeled [L4]. Keep GUARDED LEXICON SELECTION: quote the served sense that stands for that verse and do not volunteer a sense your guard forbids when unpressed; whenever your opponent presses another sense from that gloss against you, state that pressed sense and answer it in [L4] from your served rows rather than dropping it silently.',
+
+  /** Init with Guards: WIN_PANEL forward "quoted above" ban. */
+  WIN_PANEL_QUOTED_ABOVE:
+    'NEVER write "quoted above" (or "as quoted above") for any verse whose full KJV text has NOT ALREADY been quoted word for word BEFORE that line in the same round: a forward "quoted above" in a round opening or DECLARED CHAIN fails citation footing.',
+
+  /** Init with Guards: __ORACLE_R41 (preserves verbatim (a)/(b) clauses + adds 4a/4f discipline). */
+  ORACLE_R41:
+    '\n\nPRESSED-WORD ANSWER AND ROUND DISCIPLINE. When a verse is pressed against a link, answer in that round with the reading your served rows give for the pressed words themselves (such as a connective like \'for\' or \'therefore\', or a question in that verse), quoted from the row with its footing, before any parallel verse. Restate any round-1 reading with its reason in the round where the verse is pressed, in that round\'s own words; quote each distinct verse whole in the KJV at its first substantive use in that round and never write "quoted above" before its full text appears in that round; lay your full verse and [L2] evidence in round 3 so round 4 needs no new verses, and do not repeat round 3 sentences word for word in round 4. A word keeps one stated sense in every round, and round 1 states no reading against the served guard. Never postpone a pressed verse to a later round or leave a load-bearing link-round block with bare references or no [L4] chain. In the close, answer a failed sentence with rows already named, not with the same sentence.\n\nCOMPLETE SERVED FOOTING. When taking an [L4] step from a served row, carry every bound and footing the row states, not only a part of it.\n\nGUARDED LEXICON SELECTION. From a lexicon gloss, quote the sense your served rows hold for that verse and do not volunteer a sense your guard forbids for it. If your opponent presses another sense from that gloss, state the pressed sense and answer it in [L4] from your served rows.\n\nPAIRED ORIGINAL-WORD NAMING. Where a served row or guard sets two original words side by side, name both whenever granting a sense of either.',
+
+  /** Init with Guards: __DEF_R22 topic-neutral close witness retention (zero topic-specific verses). */
+  DEF_R22_CLOSE_WITNESS_RETENTION:
+    '\n\nCLOSE WITNESS RETENTION. For every verse pressed against your chain, retain in your close every foundational served-sight witness, original-word distinction, and contextual or chronological bound laid in your link round, never dropping a primary witness or narrowing back to a single secondary parallel.',
+} as const;
+
+export const REV42_CHALLENGER_PROMPT_RULES = {
+  /** Init with Guards (non-Oracle frame): forward "quoted above" guard. */
+  NON_ORACLE_QUOTED_ABOVE:
+    'Never write "quoted above" for a verse whose full KJV words have not already appeared quoted above that point in the same round.',
+
+  /** D1 Build: forward "quoted above" guard. */
+  D1_BUILD_QUOTED_ABOVE:
+    'Never write "quoted above" for a verse whose full KJV text has not already been quoted above that line in this reply; either quote its exact KJV words or name book, chapter, and verse without saying "quoted above".',
+
+  /** C1 Build: forward "quoted above" guard. */
+  C1_BUILD_QUOTED_ABOVE:
+    'Never write "quoted above" in your DECLARED CHAIN or anywhere else for a verse whose full KJV text has not already been quoted above that line in this reply.',
+} as const;
+
+const CHAIN_ITEM_RE = /^\s*(?:#+\s*)?[*_]*\s*[DC]?\d+[*_]*(?:\s*[:.)](?![0-9])|\s+-)\s*/i;
+
+/**
+ * Pure TypeScript port of live Rev 42 `C3 Build` `__cChain` extractor:
+ * extracts the full multi-block `DECLARED CHAIN` section from `C1B Extract` raw text,
+ * preserving indented continuations, bullet sub-lines, `[L1-4]` continuations, and blank
+ * lines separating numbered items, while terminating cleanly at trailing prose.
+ */
+export function extractDeclaredChainBlock(c1Raw: string): string {
+  const raw = String(c1Raw || '');
+  const i = raw.search(/DECLARED CHAIN\b/i);
+  if (i < 0) return '';
+  const a = raw.lastIndexOf('\n', i) + 1;
+  const lines = raw.slice(a).split(/\r?\n/);
+  const out: string[] = [lines[0]];
+  let started = false;
+  for (let idx = 1; idx < lines.length; idx++) {
+    const l = lines[idx];
+    if (CHAIN_ITEM_RE.test(l)) {
+      started = true;
+      out.push(l);
+      continue;
+    }
+    if (!started) {
+      if (!l.trim() || out.length < 3) {
+        out.push(l);
+        continue;
+      }
+      break;
+    }
+    if (!l.trim()) {
+      const nxt = lines.slice(idx + 1).find(x => x.trim()) || '';
+      if (!CHAIN_ITEM_RE.test(nxt)) break;
+      out.push(l);
+      continue;
+    }
+    if (/^\s+(?:\S)/.test(l) || /^\s*[-*\u2022]/.test(l) || /^\s*\[L[1-4]\]/i.test(l)) {
+      out.push(l);
+      continue;
+    }
+    break;
+  }
+  return out.join('\n').trim();
+}
+
+/**
+ * Pure TypeScript port of live Rev 42 `C3 Build` `__roleAnchor` builder:
+ * anchors the Challenger's Round 3 prompt to `cpos` vs `dpos` and its own Round 1
+ * `DECLARED CHAIN` so the Challenger never argues or defends its opponent's position.
+ */
+export function buildChallengerR3RoleAnchor(
+  cpos: string | null | undefined,
+  dpos: string | null | undefined,
+  c1Raw?: string | null,
+): string {
+  const cChain = extractDeclaredChainBlock(String(c1Raw || ''));
+  return (
+    'YOUR SIDE AND DECLARED POSITION: You are the CHALLENGER, holding ' +
+    String(cpos || 'the challenger position') +
+    ' AGAINST ' +
+    String(dpos || 'the defender position') +
+    ". Every premise listed against you in CHALLENGER'S UNSUPPORTED-L4 PREMISES challenges YOUR case and YOUR own links -- NEVER argue or defend your opponent's position." +
+    (cChain
+      ? '\n\nYOUR OWN ROUND 1 DECLARED CHAIN ([DR1] -- defend YOUR own thesis and footing for each listed premise):\n' +
+        cChain
+      : '')
+  );
+}
+
+export interface QuotedAboveAuditResult {
+  ok: boolean;
+  violations: Array<{ line_index: number; line: string }>;
+}
+
+/**
+ * Deterministic check for forward `"quoted above"` / `"as quoted above"` references
+ * appearing before any substantive quoted scripture text (5+ words inside quotes) in a round.
+ */
+export function auditForwardQuotedAbove(roundText: string): QuotedAboveAuditResult {
+  const lines = String(roundText || '').split(/\r?\n/);
+  const violations: Array<{ line_index: number; line: string }> = [];
+  let hasPriorQuote = false;
+  const quoteRe = /["\u201c]([^"\u201d]{20,})["\u201d]/;
+  const forwardRe = /\b(?:as\s+)?quoted\s+above\b/i;
+
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (forwardRe.test(l) && !hasPriorQuote) {
+      violations.push({ line_index: i, line: l.trim() });
+    }
+    const qm = l.match(quoteRe);
+    if (qm && qm[1].trim().split(/\s+/).length >= 5) {
+      hasPriorQuote = true;
+    }
+  }
+  return { ok: violations.length === 0, violations };
+}

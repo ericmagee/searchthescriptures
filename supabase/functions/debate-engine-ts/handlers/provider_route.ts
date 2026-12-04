@@ -1,5 +1,6 @@
 import { ContractError } from '../core/contracts.ts';
 import {
+  appendGeminiAgreementTail,
   reduceGeminiHops,
   sanitizeProviderRequest,
   type GeminiHopResponse,
@@ -7,7 +8,7 @@ import {
 } from '../schemas/provider_adapter.ts';
 
 export interface ProviderRouteHandlerInput {
-  operation?: 'sanitize' | 'gemini_hops';
+  operation?: 'sanitize' | 'gemini_hops' | 'gemini_agreement_tail';
   fam?: ProviderFamily;
   model?: string;
   stage?: string;
@@ -16,6 +17,7 @@ export interface ProviderRouteHandlerInput {
   body?: Record<string, unknown>;
   azure_ignore_models?: string[];
   hops?: GeminiHopResponse[];
+  agreement_tail?: string;
 }
 
 export function runProviderRoute(input: ProviderRouteHandlerInput): Record<string, unknown> {
@@ -44,6 +46,12 @@ export function runProviderRoute(input: ProviderRouteHandlerInput): Record<strin
       throw new ContractError(422, 'INVALID_INPUT', 'hops array is required for operation=gemini_hops');
     }
     return { ...reduceGeminiHops(input.hops, input.model) };
+  }
+  if (op === 'gemini_agreement_tail') {
+    if (!input.body || typeof input.body !== 'object') {
+      throw new ContractError(422, 'INVALID_INPUT', 'body object is required for operation=gemini_agreement_tail');
+    }
+    return { req_body: appendGeminiAgreementTail(input.body, String(input.agreement_tail || '')) };
   }
   throw new ContractError(422, 'INVALID_OPERATION', `unsupported provider-route operation: ${String(op)}`);
 }

@@ -42,6 +42,10 @@ export interface RawProviderCallEntry {
     thoughtsTokenCount?: number;
   } | null;
   reply?: RawProviderCallEntry | null;
+  /** Rev 42 WALL-14197 5a: Panel Empty Retry Collect Attempt 1 capture fields. */
+  retried?: boolean;
+  ppj_slot?: number | null;
+  attempt1_response?: RawProviderCallEntry | null;
 }
 
 export interface NormalizedCallCostEntry {
@@ -209,6 +213,14 @@ export function runCallCostsCollect(input: CallCostsCollectInput): CallCostsColl
     if (!raw || typeof raw !== 'object') return;
     const n = String(raw.node_name || 'Unknown Call');
     const k = raw.item_index != null ? Number(raw.item_index) : idx;
+    if (n === 'Panel Empty Retry Collect') {
+      if (!raw.retried || !raw.attempt1_response || typeof raw.attempt1_response !== 'object') return;
+      const inner = raw.attempt1_response;
+      if (!inner.usage && !inner.usageMetadata) return;
+      const eaId = `panel_attempt1:${String(raw.ppj_slot || k)}:${inner.id || inner.responseId || String(k)}`;
+      pushEntry(n, k, inner, eaId);
+      return;
+    }
     if (n === 'Get Early Alternate' || n === 'Get Early Alternate Save') {
       const eaId = earlyAltKey(raw);
       const inner = raw.reply && typeof raw.reply === 'object' ? raw.reply : null;

@@ -18,6 +18,7 @@ import {
   type ResendBuildInput,
 } from './enforcer_resend.ts';
 import { runPanelCheck, type PanelCheckInput } from './panel_check.ts';
+import { runPanelEmptyRetry, type PanelEmptyRetryHandlerInput } from './panel_empty_retry.ts';
 import { runParseJudgment, type ParseJudgmentInput } from './parse_judgment.ts';
 import { runPartialJudgmentsCollect, type PartialJudgmentsCollectInput } from './partial_judgments.ts';
 import {
@@ -28,6 +29,7 @@ import {
   type GateEvaluateHandlerInput,
   type SendBackApplyHandlerInput,
 } from './phase3_routes.ts';
+import { runPromptRules, type PromptRulesHandlerInput } from './prompt_rules.ts';
 import { runProviderRoute, type ProviderRouteHandlerInput } from './provider_route.ts';
 import { runRereadBuild, runRereadRecord, type RereadBuildInput, type RereadRecordInput } from './reread.ts';
 import { runValidateReviewDecision, type ValidateReviewDecisionInput } from './review_decision.ts';
@@ -56,6 +58,8 @@ export const HANDLERS: Record<HandlerName, HandlerFn> = {
   'round-audit': input => runRoundAudit(input as unknown as RoundAuditHandlerInput),
   'partial-judgments-collect': input => runPartialJudgmentsCollect(input as unknown as PartialJudgmentsCollectInput),
   'call-costs-collect': input => runCallCostsCollect(input as unknown as CallCostsCollectInput),
+  'panel-empty-retry': input => runPanelEmptyRetry(input as unknown as PanelEmptyRetryHandlerInput),
+  'prompt-rules': input => runPromptRules(input as unknown as PromptRulesHandlerInput),
 };
 
 export function isSupportedHandler(name: string): name is HandlerName {

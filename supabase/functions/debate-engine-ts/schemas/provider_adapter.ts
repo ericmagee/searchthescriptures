@@ -1,3 +1,5 @@
+import { PROVIDER_TIMEOUT_MS } from '../core/contracts.ts';
+
 export type ProviderFamily =
   | 'openai'
   | 'grok'
@@ -321,7 +323,75 @@ export interface SanitizeProviderRequestOutput {
   conv_id: string;
   is_one_shot: boolean;
   is_terminal_tail: boolean;
+  timeout_ms: number;
   req_body: Record<string, unknown>;
+}
+
+const FORBIDDEN_04_KEYS = new Set([
+  'reasoning',
+  'effort',
+  ['reasoning', 'effort'].join('_'),
+  'thinking',
+  'thinkingConfig',
+  'thinkingBudget',
+  ['thinking', 'budget'].join('_'),
+  'budget_tokens',
+]);
+
+function deepStripForbidden04Keys(val: unknown): unknown {
+  if (Array.isArray(val)) return val.map(deepStripForbidden04Keys);
+  if (val && typeof val === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (FORBIDDEN_04_KEYS.has(k)) continue;
+      out[k] = deepStripForbidden04Keys(v);
+    }
+    return out;
+  }
+  return val;
+}
+
+function flattenProviderContent(c: unknown): string {
+  if (typeof c === 'string') return c;
+  if (Array.isArray(c)) {
+    return c
+      .map(p => (typeof p === 'string' ? p : p && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : ''))
+      .join('\n');
+  }
+  return c == null ? '' : String(c);
+}
+
+/**
+ * Pure TypeScript port of live Rev 42 `bug45137_1` (`LIB[3253]` / `Panel Build` / `Reserve Build` /
+ * `Build Independent Verdict`): appends the agreement-tail text into the last user content's final
+ * `{ text }` part (single-part merge) rather than pushing a second part that trips Gemini multi-part
+ * rejection. Returns a cloned body without mutating the input.
+ */
+export function appendGeminiAgreementTail(
+  body: Record<string, unknown>,
+  tail: string,
+): Record<string, unknown> {
+  const o = JSON.parse(JSON.stringify(body || {})) as Record<string, unknown>;
+  if (!tail || !Array.isArray(o.contents) || !o.systemInstruction) return o;
+  const m = o.contents as Array<{ role?: string; parts?: Array<{ text?: unknown }> }>;
+  for (let i = m.length - 1; i >= 0; i--) {
+    const entry = m[i];
+    if (entry && entry.role === 'user' && Array.isArray(entry.parts)) {
+      const already = entry.parts.some(p =>
+        String((p && p.text) || '').includes('THE AGREEMENT YOU ACCEPTED, shown back'),
+      );
+      if (!already) {
+        const tp = entry.parts.length ? entry.parts[entry.parts.length - 1] : null;
+        if (tp && typeof tp.text === 'string') {
+          tp.text += tail;
+        } else {
+          entry.parts.push({ text: tail });
+        }
+      }
+      break;
+    }
+  }
+  return o;
 }
 
 export function stripDirectModelPrefix(fam: ProviderFamily, model: string): string {
@@ -350,7 +420,7 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
   const rawModel = String(input.model || input.body?.model || '');
   const cleanModel = stripDirectModelPrefix(fam, rawModel);
 
-  const o = JSON.parse(JSON.stringify(input.body || {})) as Record<string, unknown>;
+  const o = deepStripForbidden04Keys(JSON.parse(JSON.stringify(input.body || {}))) as Record<string, unknown>;
   const req: Record<string, unknown> = { ...o, model: cleanModel };
 
   // OpenAI direct (live Prepare Direct Request L197-199)
@@ -358,7 +428,7 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
     const rawCk = String(cacheKey || o.prompt_cache_key || convId || `odv1:${stage || 'call'}`);
     req.prompt_cache_key = rawCk.slice(0, 64);
     req.prompt_cache_retention = '24h';
-    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, req_body: req };
+    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: req };
   }
 
   // Meta direct (REV41-META-CACHE)
@@ -366,7 +436,7 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
     const rawCk = String(cacheKey || o.prompt_cache_key || convId || `odv1:${stage || 'call'}`);
     req.prompt_cache_key = rawCk.slice(0, 64);
     req.prompt_cache_retention = '24h';
-    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, req_body: req };
+    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: req };
   }
 
   // Grok / DeepSeek / MiMo / Qwen direct
@@ -374,7 +444,7 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
     delete req.prompt_cache_key;
     delete req.prompt_cache_retention;
     const outConvId = fam === 'grok' ? String(cacheKey || convId || '') : convId;
-    return { fam, model: cleanModel, conv_id: outConvId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, req_body: req };
+    return { fam, model: cleanModel, conv_id: outConvId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: req };
   }
 
   // Anthropic direct
@@ -459,7 +529,7 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
     if (topCc) req.cache_control = topCc;
     else delete req.cache_control;
 
-    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, req_body: req };
+    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: req };
   }
 
   // OpenRouter
@@ -577,13 +647,65 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
         }
       }
     }
-    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, req_body: req };
+    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: req };
   }
 
-  // Gemini direct (pass-through contents/systemInstruction/generationConfig cleanly)
-  delete req.prompt_cache_key;
-  delete req.prompt_cache_retention;
-  return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, req_body: req };
+  // Gemini direct (Rev 42 bug45137_1: canonicalize multi-part contents into single { text } part per turn)
+  if (Array.isArray(o.contents)) {
+    const genCfg: Record<string, unknown> = { ...((o.generationConfig as Record<string, unknown>) || {}) };
+    for (const k of FORBIDDEN_04_KEYS) delete genCfg[k];
+    const contents = (o.contents as Array<Record<string, unknown>>).map(c => {
+      const rawParts = Array.isArray(c && c.parts)
+        ? (c.parts as Array<Record<string, unknown>>).map(p => ({ text: String((p && p.text) || '') }))
+        : [{ text: flattenProviderContent(c && c.content) }];
+      const mergedParts =
+        rawParts.length > 1
+          ? [{ text: rawParts.map(p => p.text).join('') }]
+          : rawParts.length
+            ? rawParts
+            : [{ text: '' }];
+      return {
+        role: c && c.role === 'assistant' ? 'model' : c && c.role ? String(c.role) : 'user',
+        parts: mergedParts,
+      };
+    });
+    const gemReq: Record<string, unknown> = {};
+    if (o.systemInstruction) gemReq.systemInstruction = o.systemInstruction;
+    gemReq.contents = contents;
+    if (Object.keys(genCfg).length) gemReq.generationConfig = genCfg;
+    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: gemReq };
+  }
+
+  const msgs = Array.isArray(o.messages) ? (o.messages as Array<Record<string, unknown>>) : [];
+  const sysParts: string[] = [];
+  const contents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
+  for (const m of msgs) {
+    if (!m) continue;
+    const txt = flattenProviderContent(m.content);
+    if (m.role === 'system') {
+      if (txt) sysParts.push(txt);
+      continue;
+    }
+    const gRole = m.role === 'assistant' || m.role === 'model' ? 'model' : 'user';
+    if (contents.length && contents[contents.length - 1].role === gRole) {
+      contents[contents.length - 1].parts[0].text += txt;
+    } else {
+      contents.push({ role: gRole, parts: [{ text: txt }] });
+    }
+  }
+  if (!contents.length) contents.push({ role: 'user', parts: [{ text: '' }] });
+  if (contents[0].role !== 'user') contents.unshift({ role: 'user', parts: [{ text: '(continue)' }] });
+  const genCfg: Record<string, unknown> = {};
+  if (typeof o.temperature === 'number') genCfg.temperature = o.temperature;
+  const maxTok = o.max_completion_tokens != null ? o.max_completion_tokens : o.max_tokens;
+  if (maxTok != null) genCfg.maxOutputTokens = maxTok;
+  const respFmt = o.response_format as Record<string, unknown> | undefined;
+  if (respFmt && respFmt.type === 'json_object') genCfg.responseMimeType = 'application/json';
+  const gemReq: Record<string, unknown> = {};
+  if (sysParts.length) gemReq.systemInstruction = { parts: [{ text: sysParts.join('\n\n') }] };
+  gemReq.contents = contents;
+  if (Object.keys(genCfg).length) gemReq.generationConfig = genCfg;
+  return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: gemReq };
 }
 
 export interface GeminiHopResponse {

@@ -54,6 +54,8 @@ export interface PanelCheckInput {
    * or explicit run descriptor(s) matching SLOT_NODES[i].
    */
   slots: Array<unknown[] | SlotRunInfo | SlotRunInfo[]>;
+  /** Optional Rev 42 WALL-14197 5a Panel Empty Retry Collect items to populate `sub.retried`. */
+  panel_empty_retry_collect?: Array<{ ppj_slot?: number; retried?: boolean; [key: string]: unknown }> | null;
   fallback_on?: boolean;
   now_iso?: string;
 }
@@ -498,7 +500,11 @@ export function runPanelCheck(input: PanelCheckInput): PanelCheckOutputItem[] {
                     : 'unreadable',
         http_status: st,
         body_chars: t0 == null ? (empty ? 0 : null) : String(t0).length,
-        retried: false,
+        retried: Array.isArray(input.panel_empty_retry_collect)
+          ? input.panel_empty_retry_collect.some(
+              it => Boolean(it && Number(it.ppj_slot) === i + 1 && it.retried === true),
+            )
+          : false,
       };
     })();
 

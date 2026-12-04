@@ -27,6 +27,7 @@ import {
   evaluateResultDiffersKeep,
   parseSendBackReply,
   sbApply,
+  type ResultTrailerSyncSpec,
   type SendBackItemSpec,
 } from '../core/sendback.ts';
 
@@ -48,6 +49,7 @@ export interface SendBackApplyHandlerInput {
   raw_judgment?: string;
   items?: SendBackItemSpec[];
   expected_result_word?: string | null;
+  trailer_sync?: ResultTrailerSyncSpec | null;
   item_kind?: string;
   answer?: { ans?: string } | null;
 }
@@ -125,7 +127,7 @@ export function runSendBackApplyHandler(input: SendBackApplyHandlerInput): Recor
       throw new ContractError(422, 'MISSING_RAW_JUDGMENT', 'raw_judgment string is required for operation=apply');
     }
     const items = assertOptionalArray<SendBackItemSpec>(input.items, 'items');
-    return { ...sbApply(input.raw_judgment, items, input.expected_result_word) };
+    return { ...sbApply(input.raw_judgment, items, input.expected_result_word, input.trailer_sync) };
   }
   if (op === 'ruling_428') {
     return { ...evaluateResultDiffersKeep(String(input.item_kind || ''), input.answer) };
@@ -141,7 +143,7 @@ export function runSendBackApplyHandler(input: SendBackApplyHandlerInput): Recor
     });
     const applied =
       typeof input.raw_judgment === 'string'
-        ? sbApply(input.raw_judgment, merged, input.expected_result_word)
+        ? sbApply(input.raw_judgment, merged, input.expected_result_word, input.trailer_sync)
         : null;
     return { parsed, count: Object.keys(parsed).length, applied };
   }

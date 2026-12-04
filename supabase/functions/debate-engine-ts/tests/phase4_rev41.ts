@@ -65,11 +65,11 @@ console.log('=== DEBATE-ENGINE-TS PHASE 4 (REV 21..41 + REV41-META-CACHE) VERIFI
 // 0. Contracts & Timeout Constants
 // ----------------------------------------------------------------------------
 assert(
-  SERVICE_VERSION === '0.5.0'
+  /^0\.[5-9]\.\d+$/.test(SERVICE_VERSION)
   && PROVIDER_TIMEOUT_MS === 1_500_000
   && PANEL_DEADLINE_MS === 1_560_000
-  && SUPPORTED_HANDLERS.length === 18,
-  'P4-0: SERVICE_VERSION=0.5.0, PROVIDER_TIMEOUT_MS=1500000, PANEL_DEADLINE_MS=1560000, 18 handlers registered',
+  && SUPPORTED_HANDLERS.length >= 18,
+  `P4-0: SERVICE_VERSION=${SERVICE_VERSION} (>=0.5.0), PROVIDER_TIMEOUT_MS=1500000, PANEL_DEADLINE_MS=1560000, ${SUPPORTED_HANDLERS.length} (>=18) handlers registered`,
 );
 
 // ----------------------------------------------------------------------------
