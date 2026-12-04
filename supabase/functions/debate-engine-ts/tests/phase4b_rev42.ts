@@ -20,6 +20,7 @@ import { sbApply, syncResultTrailerLine } from '../core/sendback.ts';
 import { runCallCostsCollect } from '../handlers/call_costs.ts';
 import { runPanelCheck } from '../handlers/panel_check.ts';
 import { collectPanelEmptyRetries, planPanelEmptyRetries } from '../handlers/panel_empty_retry.ts';
+import { runScorePanel } from '../handlers/score_panel.ts';
 import { handleRequest } from '../index.ts';
 import { appendGeminiAgreementTail, sanitizeProviderRequest } from '../schemas/provider_adapter.ts';
 
@@ -539,6 +540,7 @@ async function run(): Promise<void> {
     'handlers/call_costs.ts',
     'handlers/provider_route.ts',
     'handlers/phase3_routes.ts',
+    'handlers/score_panel.ts',
     'handlers/index.ts',
     'schemas/provider_adapter.ts',
   ];
@@ -551,6 +553,175 @@ async function run(): Promise<void> {
     badFiles.length === 0,
     `P4b-5b: Zero model hardcoding (S3), zero node:* imports, zero CR, zero em dashes across all ${phase4bFiles.length} touched runtime files`,
     badFiles.join(', '),
+  );
+
+  // ---------------------------------------------------------------------------
+  // 6. Phase 4c: score_panel.ts BROKEN / UNDERDETERMINED parity (ASK 404 / Run 45270)
+  // ---------------------------------------------------------------------------
+  const run45270Score = runScorePanel({
+    run_token: 'ODV1-45270-nuu5vtv7',
+    judgments: [
+      {
+        seat: 'seat_1',
+        framework_verdict: 'BROKEN',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'PROP-DEPENDENT',
+        conceded_links: 0,
+        challenger_conceded_links: 1,
+        removed: false,
+      },
+      {
+        seat: 'seat_2',
+        framework_verdict: 'BROKEN',
+        defense_standing: 'PROP-DEPENDENT',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 1,
+        challenger_conceded_links: 0,
+        removed: true,
+      },
+      {
+        seat: 'seat_3',
+        framework_verdict: 'BROKEN',
+        defense_standing: 'PROP-DEPENDENT',
+        challenge_standing: 'PROP-DEPENDENT',
+        conceded_links: 1,
+        challenger_conceded_links: 1,
+        removed: false,
+      },
+    ],
+  });
+  assert(
+    run45270Score.panel_verdict === 'BROKEN' &&
+      run45270Score.outcome === 'UNDERDETERMINED' &&
+      run45270Score.seated_count === 2 &&
+      run45270Score.removed_count === 1,
+    'P4c-1 (Run 45270 parity): BROKEN 2-0 with PROP-DEPENDENT challenge_standing derives UNDERDETERMINED (matches live derive_debate_outcome)',
+  );
+
+  const chalPrevails = runScorePanel({
+    run_token: 'run-chal-wins',
+    judgments: [
+      {
+        seat: 'seat_1',
+        framework_verdict: 'BROKEN',
+        defense_standing: 'COLLAPSED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 2,
+        challenger_conceded_links: 0,
+      },
+      {
+        seat: 'seat_2',
+        framework_verdict: 'BROKEN',
+        defense_standing: 'PROP-DEPENDENT',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 1,
+        challenger_conceded_links: 0,
+      },
+      {
+        seat: 'seat_3',
+        framework_verdict: 'BROKEN',
+        defense_standing: 'PROP-DEPENDENT',
+        challenge_standing: 'PROP-DEPENDENT',
+        conceded_links: 1,
+        challenger_conceded_links: 1,
+      },
+    ],
+  });
+  assert(
+    chalPrevails.panel_verdict === 'BROKEN' && chalPrevails.outcome === 'CHALLENGER PREVAILS',
+    'P4c-2 (ASK 404): BROKEN with majority SELF-SUPPORTED challenge_standing derives CHALLENGER PREVAILS',
+  );
+
+  const engineWordOverride = runScorePanel({
+    run_token: 'run-kb0030-tie',
+    judgments: [
+      {
+        seat: 'seat_1',
+        framework_verdict: 'BROKEN',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+        engine_result_word: 'UNDERDETERMINED',
+      },
+      {
+        seat: 'seat_2',
+        framework_verdict: 'BROKEN',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+        engine_result_word: 'UNDERDETERMINED',
+      },
+    ],
+  });
+  assert(
+    engineWordOverride.panel_verdict === 'BROKEN' && engineWordOverride.outcome === 'UNDERDETERMINED',
+    'P4c-3 (engine_result_word override): explicit UNDERDETERMINED engine_result_word overrides SELF-SUPPORTED to UNDERDETERMINED',
+  );
+
+  // Grader B1 regression (Run 43866 shape): HELD majority with split engine_result_word (1 DEFENDER WINS + 1 UNDERDETERMINED) -> UNDERDETERMINED
+  const heldSplit3 = runScorePanel({
+    run_token: 'run-43866-shape',
+    judgments: [
+      {
+        seat: 'seat_1',
+        framework_verdict: 'HELD',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'PROP-DEPENDENT',
+        conceded_links: 0,
+        challenger_conceded_links: 1,
+        engine_result_word: 'DEFENDER WINS',
+      },
+      {
+        seat: 'seat_2',
+        framework_verdict: 'HELD',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+        engine_result_word: 'UNDERDETERMINED',
+      },
+      {
+        seat: 'seat_3',
+        framework_verdict: 'BROKEN',
+        defense_standing: 'PROP-DEPENDENT',
+        challenge_standing: 'PROP-DEPENDENT',
+        conceded_links: 1,
+        challenger_conceded_links: 1,
+        engine_result_word: 'UNDERDETERMINED',
+      },
+    ],
+  });
+  const heldSplit2 = runScorePanel({
+    run_token: 'run-held-2seat-split',
+    judgments: [
+      {
+        seat: 'seat_1',
+        framework_verdict: 'HELD',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'PROP-DEPENDENT',
+        conceded_links: 0,
+        challenger_conceded_links: 1,
+        engine_result_word: 'DEFENDER WINS',
+      },
+      {
+        seat: 'seat_2',
+        framework_verdict: 'HELD',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+        engine_result_word: 'UNDERDETERMINED',
+      },
+    ],
+  });
+  assert(
+    heldSplit3.panel_verdict === 'HELD' &&
+      heldSplit3.outcome === 'UNDERDETERMINED' &&
+      heldSplit2.panel_verdict === 'HELD' &&
+      heldSplit2.outcome === 'UNDERDETERMINED',
+    'P4c-4 (B1 regression, Run 43866 shape): HELD majority with 1 DEFENDER WINS + 1 UNDERDETERMINED derives UNDERDETERMINED (majority-win parity)',
   );
 
   console.log(`\nPhase 4b Rev 42 Suite Summary: ${passed} PASS, ${failed} FAIL`);

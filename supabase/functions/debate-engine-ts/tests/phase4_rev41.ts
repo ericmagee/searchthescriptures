@@ -599,8 +599,8 @@ assert(
   });
   const spd = sp.data as { panel_verdict: string; outcome: string; seated_count: number };
   assert(
-    all45137Ok && spd.panel_verdict === 'BROKEN' && spd.outcome === 'CHALLENGER PREVAILS' && spd.seated_count === 3,
-    'P4-6 (Run 45137 §27 Stored-Field & Rev 41 VM Parity): 3/3 seats (1329/1330/1331) 100% exact on stored fields, krulText, B7.scan, and BROKEN 3-0 score-panel',
+    all45137Ok && spd.panel_verdict === 'BROKEN' && spd.outcome === 'UNDERDETERMINED' && spd.seated_count === 3,
+    'P4-6 (Run 45137 §27 Stored-Field & Rev 41 VM Parity): 3/3 seats (1329/1330/1331) 100% exact on stored fields, krulText, B7.scan, and BROKEN 3-0 UNDERDETERMINED score-panel',
   );
 }
 

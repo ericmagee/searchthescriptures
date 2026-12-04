@@ -7,6 +7,12 @@ export interface PanelSeatScoreInput {
   challenge_standing: string;
   conceded_links: number;
   challenger_conceded_links: number;
+  /**
+   * Optional per-seat `[AUDIT v61] WORD` / `rd386` derived outcome word.
+   * Callers should supply `engine_result_word` from `parse_judgment` so `HELD` KB-0030
+   * ties (e.g. `0v0` `SELF-SUPPORTED` vs `SELF-SUPPORTED`) derive `UNDERDETERMINED` accurately.
+   */
+  engine_result_word?: string | null;
   removed?: boolean;
 }
 
@@ -26,7 +32,7 @@ export interface ScorePanelResult {
   removed_count: number;
   verdict_counts: Record<string, number>;
   panel_verdict: 'HELD' | 'BROKEN' | 'TIE' | 'SPLIT' | 'NO VERDICT';
-  outcome: 'DEFENDER PREVAILS' | 'CHALLENGER PREVAILS' | 'SPLIT' | 'NO VERDICT';
+  outcome: 'DEFENDER PREVAILS' | 'CHALLENGER PREVAILS' | 'UNDERDETERMINED' | 'SPLIT' | 'NO VERDICT';
   defender_conceded_total: number;
   challenger_conceded_total: number;
   consistency_flags: SeatConsistencyFlag[];
@@ -38,6 +44,38 @@ function normVerdict(raw: string): 'HELD' | 'BROKEN' | 'TIE' | 'OTHER' {
   if (v === 'BROKEN' || v === 'CHALLENGER WINS' || v === 'CHALLENGER PREVAILS') return 'BROKEN';
   if (v === 'TIE' || v === 'UNDERDETERMINED') return 'TIE';
   return 'OTHER';
+}
+
+function normEngineWord(raw: unknown): 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' | null {
+  const s = String(raw ?? '').trim().toUpperCase();
+  if (!s) return null;
+  if (s === 'DEFENDER WINS' || s === 'DEFENDER PREVAILS') return 'DEFENDER WINS';
+  if (s === 'CHALLENGER WINS' || s === 'CHALLENGER PREVAILS') return 'CHALLENGER WINS';
+  if (s === 'UNDERDETERMINED' || s === 'TIE') return 'UNDERDETERMINED';
+  return null;
+}
+
+/**
+ * Live `LIB[1286]` `rd386` / `ASK 404` (ruling 494) per-seat outcome word for BROKEN seats:
+ * `BROKEN` yields `CHALLENGER WINS` only when `challenge_standing === 'SELF-SUPPORTED'`
+ * (and not overridden to `UNDERDETERMINED` by `engine_result_word`); otherwise `UNDERDETERMINED`.
+ */
+function seatBrokenYieldsChallengerWin(j: PanelSeatScoreInput): boolean {
+  const ew = normEngineWord(j.engine_result_word);
+  if (ew !== null) return ew === 'CHALLENGER WINS';
+  const cs = String(j.challenge_standing || '').trim().toUpperCase();
+  return cs === 'SELF-SUPPORTED';
+}
+
+/**
+ * Live `LIB[1286]` `rd386` per-seat outcome word for HELD seats:
+ * when `engine_result_word` is supplied, requires `'DEFENDER WINS'`; when omitted,
+ * preserves the backward-compatible `true` fallback (see `PanelSeatScoreInput.engine_result_word`).
+ */
+function seatHeldYieldsDefenderWin(j: PanelSeatScoreInput): boolean {
+  const ew = normEngineWord(j.engine_result_word);
+  if (ew !== null) return ew === 'DEFENDER WINS';
+  return true;
 }
 
 export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
@@ -82,10 +120,16 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     const maj = Math.floor(seated.length / 2) + 1;
     if (counts.HELD >= maj) {
       panel_verdict = 'HELD';
-      outcome = 'DEFENDER PREVAILS';
+      const defWins = seated.filter(
+        j => normVerdict(j.framework_verdict) === 'HELD' && seatHeldYieldsDefenderWin(j),
+      ).length;
+      outcome = defWins >= maj ? 'DEFENDER PREVAILS' : 'UNDERDETERMINED';
     } else if (counts.BROKEN >= maj) {
       panel_verdict = 'BROKEN';
-      outcome = 'CHALLENGER PREVAILS';
+      const chalWins = seated.filter(
+        j => normVerdict(j.framework_verdict) === 'BROKEN' && seatBrokenYieldsChallengerWin(j),
+      ).length;
+      outcome = chalWins >= maj ? 'CHALLENGER PREVAILS' : 'UNDERDETERMINED';
     } else if (counts.TIE >= maj) {
       panel_verdict = 'TIE';
       outcome = 'SPLIT';
