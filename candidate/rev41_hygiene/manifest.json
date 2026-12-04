@@ -1,0 +1,124 @@
+{
+  "package": "REV41-HYGIENE",
+  "strictly_offline": true,
+  "base": {
+    "path": "live_snapshots/wf_main_rev40_readback.json",
+    "workflow_id": "moMxiV4Irg1uRBZN",
+    "versionId": "dfe1ab39-3c94-4f55-bbcd-07aa346be0f4",
+    "nodes_count": 504,
+    "lib_lines": 3953,
+    "lib_sha16": "cfd91fb68701f4da",
+    "map_sha16_engine": "e3f448069c97402f",
+    "canon_md5": "f49d2febd4639ed311eb9e65c8d79324",
+    "canon_bytes": 3456867,
+    "bytes": 7592407,
+    "sha256": "a57bc87b3706211f52ef5c831303c522a9bc2258338b1ae78e1975629fb535c3"
+  },
+  "candidate": {
+    "path": "candidate/rev41_hygiene/wf_main_rev41_candidate.json",
+    "nodes_count": 504,
+    "lib_lines": 3953,
+    "lib_sha16": "a358532c070f9686",
+    "map_sha16_engine": "f9e1a2fd4825b66d",
+    "canon_md5": "b83f58ca67a2daa37b85ea4da98fdd3a",
+    "canon_bytes": 3469992,
+    "bytes": 7530133,
+    "sha256": "47839fba31fee9f57f548f8daafbfc4c5221318e71a49bef36816bbb55d40488",
+    "nodes_changed": [
+      "Init with Guards",
+      "D3 Build",
+      "C3 Build",
+      "D4 Build",
+      "C4 Build",
+      "Shared Library",
+      "Assume Check Build"
+    ],
+    "lib_lines_changed": [
+      277,
+      1548,
+      1553,
+      1559,
+      1560,
+      1561,
+      2508,
+      2543,
+      2642,
+      2648,
+      2782,
+      2788,
+      2800,
+      2809,
+      2815,
+      2844,
+      2912,
+      2929,
+      2948,
+      2956,
+      2959,
+      2973,
+      2976
+    ],
+    "ops_count": 36,
+    "update_ops_count": 7,
+    "unpack_checks": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "verify_rest_of_json_identical": true,
+    "verify_no_new_computed_dollar": true
+  },
+  "packages": {
+    "bug45081_1": {
+      "label": "BUG-45081-1 (Grok D3/D4 KV monotonic append)",
+      "file": "candidate/rev41_hygiene/revert_pkg_bug45081_1.json",
+      "nodes_touched": [
+        "D3 Build",
+        "C3 Build",
+        "D4 Build",
+        "C4 Build"
+      ]
+    },
+    "bug45081_2": {
+      "label": "BUG-45081-2 (Assume Check CR2 91..96 filter)",
+      "file": "candidate/rev41_hygiene/revert_pkg_bug45081_2.json",
+      "nodes_touched": [
+        "Assume Check Build"
+      ]
+    },
+    "bug45081_3": {
+      "label": "BUG-45081-3 (cureRewrite stale BROKEN summary cleanup)",
+      "file": "candidate/rev41_hygiene/revert_pkg_bug45081_3.json",
+      "nodes_touched": [
+        "Shared Library"
+      ]
+    },
+    "bug45081_5": {
+      "label": "BUG-45081-5 (AC UNPROVEN prefix + E-R398 Ruling 398 guard)",
+      "file": "candidate/rev41_hygiene/revert_pkg_bug45081_5.json",
+      "nodes_touched": [
+        "Shared Library"
+      ]
+    },
+    "wall14161": {
+      "label": "WALL-14161 (Oracle-only 3a-3d + 4e prompt discipline)",
+      "file": "candidate/rev41_hygiene/revert_pkg_wall14161.json",
+      "nodes_touched": [
+        "Init with Guards",
+        "D3 Build",
+        "D4 Build"
+      ]
+    }
+  },
+  "artifacts": {
+    "patch": "candidate/rev41_hygiene/patch_rev41_hygiene.json",
+    "ops": "candidate/rev41_hygiene/ops_rev41.json",
+    "revert_all": "candidate/rev41_hygiene/revert_rev41_all.json",
+    "report": "candidate/rev41_hygiene/wf_main_rev41_candidate.report.json"
+  }
+}

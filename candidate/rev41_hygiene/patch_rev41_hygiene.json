@@ -1,0 +1,261 @@
+{
+  "name": "REV41-HYGIENE",
+  "expect_base_versionId": "dfe1ab39-3c94-4f55-bbcd-07aa346be0f4",
+  "expect_lib_sha16": "cfd91fb68701f4da",
+  "description": "Offline Revision 41 Hygiene Build: (1) BUG-45081-1 Option 1B Grok monotonic append in __ZH (D3/C3/D4/C4 Build); (2) BUG-45081-2 Assume Check Build L23 CR2 91..96 filter when CR3 exists; (3) BUG-45081-3 Shared Library cureRewrite non-destructive BROKEN->HELD verdict summary cleanup + AUDIT v27 preservation; (4) BUG-45081-5 Shared Library AC/__AC/__AC2/__RL UNPROVEN prefix parse + E-R398 Ruling 398 guard + E-ANS exclusion; (5) WALL-14161 3a-3d (+4e) Oracle-only prompt discipline in Init with Guards + D3 Build + D4 Build.",
+  "ops": [
+    {
+      "id": "bug45081_1_op1_d3_L",
+      "target": "stub_upgrade",
+      "node": "D3 Build",
+      "find": ",\"Init Seats\":()=>$('Init Seats')",
+      "replace": ",\"D2B Build\":()=>$('D2B Build'),\"Init Seats\":()=>$('Init Seats')"
+    },
+    {
+      "id": "bug45081_1_op2_d3_zh",
+      "target": "stub_upgrade",
+      "node": "D3 Build",
+      "find": "const __ZH=(side,prev,seat,ms)=>{try{const pb=__L[side+prev+' Build']().first().json.call.body;",
+      "replace": "const __ZH=(side,prev,seat,ms)=>{try{const __isGrok=Boolean(seat&&(seat.fam==='grok'||/^x-ai\\//i.test(String(seat.model||''))));const __bx=(()=>{if(!__isGrok)return null;try{const n=__L[side+prev+'B Build'];const x=n&&n();return (x&&x.isExecuted)?x.first().json:null;}catch(e){return null;}})();const pb=(__bx&&__bx.resend===true&&__bx.call&&__bx.call.body)?__bx.call.body:__L[side+prev+' Build']().first().json.call.body;"
+    },
+    {
+      "id": "bug45081_1_op3_c3_L",
+      "target": "stub_upgrade",
+      "node": "C3 Build",
+      "find": ",\"Init Seats\":()=>$('Init Seats')",
+      "replace": ",\"C2B Build\":()=>$('C2B Build'),\"Init Seats\":()=>$('Init Seats')"
+    },
+    {
+      "id": "bug45081_1_op4_c3_zh",
+      "target": "stub_upgrade",
+      "node": "C3 Build",
+      "find": "const __ZH=(side,prev,seat,ms)=>{try{const pb=__L[side+prev+' Build']().first().json.call.body;",
+      "replace": "const __ZH=(side,prev,seat,ms)=>{try{const __isGrok=Boolean(seat&&(seat.fam==='grok'||/^x-ai\\//i.test(String(seat.model||''))));const __bx=(()=>{if(!__isGrok)return null;try{const n=__L[side+prev+'B Build'];const x=n&&n();return (x&&x.isExecuted)?x.first().json:null;}catch(e){return null;}})();const pb=(__bx&&__bx.resend===true&&__bx.call&&__bx.call.body)?__bx.call.body:__L[side+prev+' Build']().first().json.call.body;"
+    },
+    {
+      "id": "bug45081_1_op5_d4_L",
+      "target": "stub_upgrade",
+      "node": "D4 Build",
+      "find": ",\"Init Seats\":()=>$('Init Seats')",
+      "replace": ",\"D3B Build\":()=>$('D3B Build'),\"Init Seats\":()=>$('Init Seats')"
+    },
+    {
+      "id": "bug45081_1_op6_d4_zh",
+      "target": "stub_upgrade",
+      "node": "D4 Build",
+      "find": "const __ZH=(side,prev,seat,ms)=>{try{const pb=__L[side+prev+' Build']().first().json.call.body;",
+      "replace": "const __ZH=(side,prev,seat,ms)=>{try{const __isGrok=Boolean(seat&&(seat.fam==='grok'||/^x-ai\\//i.test(String(seat.model||''))));const __bx=(()=>{if(!__isGrok)return null;try{const n=__L[side+prev+'B Build'];const x=n&&n();return (x&&x.isExecuted)?x.first().json:null;}catch(e){return null;}})();const pb=(__bx&&__bx.resend===true&&__bx.call&&__bx.call.body)?__bx.call.body:__L[side+prev+' Build']().first().json.call.body;"
+    },
+    {
+      "id": "bug45081_1_op7_c4_L",
+      "target": "stub_upgrade",
+      "node": "C4 Build",
+      "find": ",\"Init Seats\":()=>$('Init Seats')",
+      "replace": ",\"C3B Build\":()=>$('C3B Build'),\"Init Seats\":()=>$('Init Seats')"
+    },
+    {
+      "id": "bug45081_1_op8_c4_zh",
+      "target": "stub_upgrade",
+      "node": "C4 Build",
+      "find": "const __ZH=(side,prev,seat,ms)=>{try{const pb=__L[side+prev+' Build']().first().json.call.body;",
+      "replace": "const __ZH=(side,prev,seat,ms)=>{try{const __isGrok=Boolean(seat&&(seat.fam==='grok'||/^x-ai\\//i.test(String(seat.model||''))));const __bx=(()=>{if(!__isGrok)return null;try{const n=__L[side+prev+'B Build'];const x=n&&n();return (x&&x.isExecuted)?x.first().json:null;}catch(e){return null;}})();const pb=(__bx&&__bx.resend===true&&__bx.call&&__bx.call.body)?__bx.call.body:__L[side+prev+' Build']().first().json.call.body;"
+    },
+    {
+      "id": "bug45081_2_op1_assume_check_filter",
+      "target": "stub_upgrade",
+      "node": "Assume Check Build",
+      "find": "if(hit&&have.has(hit.n))continue;out.push({side:'CHALLENGER',",
+      "replace": "if(hit&&have.has(hit.n))continue;if(!hit&&have.size)continue;out.push({side:'CHALLENGER',"
+    },
+    {
+      "id": "bug45081_3_op1_curerw_head",
+      "target": "lib",
+      "lib_index": 1548,
+      "find": "function cureRewrite(raw,panel,R,seat,F0){let s=String(raw||'');const enc=x=>JSON.stringify(String(x)).slice(1,-1);",
+      "replace": "function cureRewrite(raw,panel,R,seat,F0){let s=String(raw||'');const enc=x=>JSON.stringify(String(x)).slice(1,-1);const __svRp=[];const __svF=(R&&R.fields)||null;const __fixSV=(txt)=>{if(!F0||!F0.verdict_tag||!__svF||!__svF.verdict_tag||F0.verdict_tag===__svF.verdict_tag)return txt;const rx=new RegExp('^[ \\t*_]*'+F0.verdict_tag+'\\\\b[*_]*(?=\\\\s*(?:--|[:.]|\\\\(|\\\\u2014|\\\\u2013|\\\\s+[A-Z\\\\[]))');let ch=false;const out=String(txt||'').split('\\n').map(l=>{if(rx.test(l)&&!/^\\s*VERDICT\\s+SUMMARY\\s*:/i.test(l)){const nw='VERDICT SUMMARY: '+__svF.verdict_tag+' (superseded original '+F0.verdict_tag.toLowerCase()+' summary after send-back; see RESULT and KEYSTONE)';__svRp.push([l,nw]);ch=true;return nw;}return l;}).join('\\n');return ch?out:txt;};"
+    },
+    {
+      "id": "bug45081_3_op2_curerw_panel",
+      "target": "lib",
+      "lib_index": 1553,
+      "find": ".replace(/(\"challenger_conceded_links\"\\s*:\\s*)\\d+/,'$1'+F.challenger_conceded_links);",
+      "replace": ".replace(/(\"challenger_conceded_links\"\\s*:\\s*)\\d+/,'$1'+F.challenger_conceded_links);try{const __ob=JSON.parse(j);if(__ob&&typeof __ob.reasoning==='string'){const __t2=__fixSV(__ob.reasoning);if(__t2!==__ob.reasoning){__ob.reasoning=__t2;j=JSON.stringify(__ob,null,2);}}}catch(e){}"
+    },
+    {
+      "id": "bug45081_3_op3_curerw_plain",
+      "target": "lib",
+      "lib_index": 1559,
+      "find": "for(const [o0,n0] of R.rp){const __r=crwRep(t,o0,n0,false);if(__r!=null)t=__r;}",
+      "replace": "for(const [o0,n0] of R.rp){const __r=crwRep(t,o0,n0,false);if(__r!=null)t=__r;}t=__fixSV(t);"
+    },
+    {
+      "id": "bug45081_3_op4_curerw_lab",
+      "target": "lib",
+      "lib_index": 1560,
+      "find": "RESULT|CLAUSE|KEYSTONE)\\b/",
+      "replace": "RESULT|CLAUSE|KEYSTONE|VERDICT SUMMARY)\\b/"
+    },
+    {
+      "id": "bug45081_3_op5_curerw_sup",
+      "target": "lib",
+      "lib_index": 1561,
+      "find": "const sup=(R.rp||[]).map(",
+      "replace": "const sup=(R.rp||[]).concat(__svRp).map("
+    },
+    {
+      "id": "bug45081_5_op1_rl_ac_unproven",
+      "target": "lib",
+      "lib_index": 277,
+      "find": "const mv=fld('MEANS');if(mv!==undefined)f.means=mv;const av=fld('ANSWER');if(av!==undefined)f.answer=av;",
+      "replace": "const __up=r.match(new RegExp('^UNPROVEN\\\\b[^\\\\n]*?\\\\s*'+SEP+'\\\\s*(?=MEANS\\\\b)','i'));if(__up){f.unprovenPrefix=true;r=r.slice(__up[0].length);}const mv=fld('MEANS');if(mv!==undefined)f.means=mv;const av=fld('ANSWER');if(av!==undefined)f.answer=av;"
+    },
+    {
+      "id": "bug45081_5_op2_eb7_ac",
+      "target": "lib",
+      "lib_index": 2508,
+      "find": "\\]\\s*--\\s*MEANS:",
+      "replace": "\\](?:\\s*--\\s*(?!MEANS\\s*:)(?:[^-\\n]|-(?!-))*)?\\s*--\\s*MEANS:"
+    },
+    {
+      "id": "bug45081_5_op3_sbr_ac",
+      "target": "lib",
+      "lib_index": 2648,
+      "find": "\\]\\s*--\\s*MEANS:",
+      "replace": "\\](?:\\s*--\\s*(?!MEANS\\s*:)(?:[^-\\n]|-(?!-))*)?\\s*--\\s*MEANS:"
+    },
+    {
+      "id": "bug45081_5_op4_jeb_ac_and_ac2",
+      "target": "lib",
+      "lib_index": 2973,
+      "count": 2,
+      "find": "\\]\\s*--\\s*MEANS:",
+      "replace": "\\](?:\\s*--\\s*(?!MEANS\\s*:)(?:[^-\\n]|-(?!-))*)?\\s*--\\s*MEANS:"
+    },
+    {
+      "id": "bug45081_5_op5_jeb_skip_unproven",
+      "target": "lib",
+      "lib_index": 2976,
+      "find": "if(/^NONE\\b/i.test(m[3].trim()))continue;",
+      "replace": "const __unpPre=/^ANSWER CHECK\\s*:\\s*(?:[^-\\n]|-(?!-))*?\\s*--\\s*\\[[^\\]\\n]*\\]\\s*--\\s*UNPROVEN\\b/i.test(l);if(/^NONE\\b/i.test(m[3].trim())||__unpPre)continue;"
+    },
+    {
+      "id": "bug45081_5_op6_r398_module",
+      "target": "lib",
+      "lib_index": 2543,
+      "find": "const MNP=(()=>{",
+      "replace": "const R398=(()=>{\n const PW_ROUND={DEFENDER:'DR2',CHALLENGER:'CR3'};const pwHead=side=>side==='CHALLENGER'?/CHALLENGER.{0,2}S\\s+UNSUPPORTED-?\\s*\\[?L4\\]?\\s*PREMISES/gi:/UNSUPPORTED-?\\s*\\[?L4\\]?\\s*PREMISES/gi;\n const unwrap=raw=>{let s=String(raw==null?'':raw);const a=s.indexOf('{');if(a>=0&&/\"reason(?:ing)?\"\\s*:/.test(s)){const b=s.lastIndexOf('}');if(b>a){try{const o=JSON.parse(s.slice(a,b+1));for(const k of ['reasoning','reason','answer'])if(o&&typeof o[k]==='string')return o[k];}catch(e){}}const m=s.match(/\"reason(?:ing)?\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"/);if(m)try{return JSON.parse('\"'+m[1]+'\"');}catch(e){}}return s.replace(/\\\\n/g,'\\n').replace(/\\\\+\"/g,'\"');};\n const N=s=>unwrap(s).replace(/\\*+/g,'').replace(/[`_]+/g,'');\n const keyOf=t=>{try{const k=REFP.keys(String(t||''),{scoped:true,cap:12});return k.length?k[0].key:null;}catch(e){return null;}};\n function ledger(R,side){const t=String((R&&R[PW_ROUND[side]])||'');let i=-1;for(const m of t.matchAll(pwHead(side)))i=m.index;if(i<0)return [];\n  const its=t.slice(i).split(/\\n(?=\\s*(?:#{1,6}\\s*)?\\**\\s*(?:\\d+[.)]\\**\\s|LINK\\s+(?:\\d+|none)\\s*:))/i).reduce((a,x,idx,A)=>{const H=y=>/^\\s*(?:#{1,6}\\s*)?\\**\\s*(?:\\d+[.)]\\**\\s|LINK\\s+(?:\\d+|none)\\s*:)/i.test(y)&&(a.f===null||a.f===/^\\s*#/.test(y));if(a.f===null&&H(x))a.f=/^\\s*#/.test(x);if(H(x))a.p.push(x);else if(a.p.length&&!(/^\\s*$/.test(x)&&idx+1<A.length&&H(A[idx+1])))a.p[a.p.length-1]+='\\n'+x;return a;},{p:[],f:null}).p;const out=[];\n  its.forEach((x,k)=>{const j=x.search(/PRESSED WITH\\s*:/i);if(j<0)return;let seg=x.slice(j);const b=seg.search(/\\n\\s*\\n/);if(b>=0)seg=seg.slice(0,b);if(/^PRESSED WITH\\s*:\\s*[\\s*_]*none\\b/i.test(seg))return;\n   let P=null;try{P=MNP.PRS.premise(seg,R,PW_ROUND[side],null);}catch(e){P=null;}if(!P)return;for(const v of P.verses)out.push({premise:k+1,key:v.key,cls:v.cls,why:v.why||''});});return out;}\n function check(raw,R){const out=[];const L={};const seen=new Set();const txt=N(raw).split('\\n').filter(l=>!/^\\s*\\[(?:AUDIT|EXTRACTOR)\\b/.test(l)).join('\\n');\n  for(const l0 of txt.split('\\n')){const l=l0.trim().replace(/^[\\s*\\-•>#]+/,'');if(!/^ANSWER CHECK\\s*:/i.test(l))continue;if(seen.has(l))continue;\n   let rl=null;try{rl=__RL.readLine(l);}catch(e){rl=null;}const A=rl&&rl.form==='ANSWER CHECK'&&rl.f?rl.f:null;\n   const mA=l.match(/^ANSWER CHECK\\s*:\\s*(.+?)\\s*--\\s*\\[((?:CR|DR)[1-4])[^\\]\\n]*\\](?:\\s*--\\s*(?!MEANS\\s*:)(?:[^-\\n]|-(?!-))*)?\\s*--\\s*MEANS:[\\s\\S]*?--\\s*ANSWER:[\\s\\S]*?--\\s*(MEETS|MISSES|FAILS|UNPROVEN)\\b/i);\n   const ref=A&&A.verse?A.verse:(mA?mA[1].trim():null);const rd=A&&Array.isArray(A.rounds)&&A.rounds.length===1?A.rounds[0]:(mA?mA[2].toUpperCase():null);\n   const gr=A&&A.grade?A.grade:(mA?mA[3].toUpperCase():null);if(!ref||!rd||!/^(MISSES|FAILS)$/.test(String(gr||'')))continue;\n   const unpPfx=!!(A&&A.unprovenPrefix)||/^ANSWER CHECK\\s*:\\s*[^\\n]+?--\\s*\\[[^\\]]+\\]\\s*--\\s*UNPROVEN\\b/i.test(l);\n   const k=keyOf(ref);const sd=rd[0]==='C'?'DEFENDER':'CHALLENGER';if(!k&&!unpPfx)continue;\n   L[sd]=L[sd]||ledger(R,sd);const hits=k?L[sd].filter(v=>v.key===k):[];const hasP=hits.some(v=>v.cls!=='UNPROVEN');const hasU=hits.some(v=>v.cls==='UNPROVEN');\n   if(!hasP&&(hasU||unpPfx)){seen.add(l);out.push({line:l,ref,key:k,round:rd,side:sd,grade:gr,premise:hits[0]?hits[0].premise:null,ledger_cls:'UNPROVEN',why:'the ANSWER CHECK on '+ref+' ['+rd+'] grades the answer '+gr+(unpPfx?' while marking the press UNPROVEN':'')+', but ruling 398 holds that an UNPROVEN press is not a witness and cannot be graded MISSES or FAILS (ledger: '+(hits.length?'UNPROVEN':'not proven')+')'});}\n  }return out;}\n function cure(it,a,ctx){const R=(c,w)=>({status:c?'CURED':'UNCURED',why:w});if(!a||a.ans!=='CHANGE')return R(false,(a&&a.ans==='KEEP'?'a KEEP does not cure grading an UNPROVEN press MISSES/FAILS':'no answer')+' (pkgR398, ruling 398)');const p=it.r398||{};\n  const to=String(a.to||'').replace(/\\\\+\"/g,'\"').replace(/[*_`]+/g,'').trim().replace(/^[\\s*\\-•>#]+/,'');\n  if(!/^ANSWER CHECK\\s*:/i.test(to))return R(false,'the CHANGE TO is not an ANSWER CHECK line (pkgR398)');\n  let rl=null;try{rl=__RL.readLine(to);}catch(e){rl=null;}const A=rl&&rl.form==='ANSWER CHECK'&&rl.f?rl.f:null;\n  const v2=A&&A.verse?A.verse:(to.replace(/^ANSWER CHECK\\s*:\\s*/i,'').split('--')[0]||'');if(p.key&&keyOf(v2)!==p.key)return R(false,'the CHANGE TO grades another verse (pkgR398)');\n  const g=A&&A.grade?A.grade:((to.match(/--\\s*(MEETS|MISSES|FAILS|UNPROVEN)\\b(?![\\s\\S]*--\\s*(?:MEETS|MISSES|FAILS|UNPROVEN)\\b)/i)||[])[1]||'').toUpperCase();if(!g)return R(false,'the CHANGE TO has no grade word (pkgR398)');\n  if(g==='UNPROVEN')return R(true,'regraded UNPROVEN per ruling 398 (pkgR398)');\n  if(/\\bPROVEN\\s+IN\\s*\\[?\\s*(?:CR|DR)[1-4]/i.test(String(a.why||'')+' '+to)&&ctx&&ctx.R&&p.key){const sd=String(p.round||'')[0]==='C'?'DEFENDER':'CHALLENGER';if(ledger(ctx.R,sd).some(v=>v.key===p.key&&v.cls!=='UNPROVEN'))return R(true,'ledger confirms PROVEN IN reference (pkgR398)');}\n  return R(false,'the CHANGE TO still grades '+g+' instead of UNPROVEN (ruling 398, pkgR398)');}\n return {ledger,check,cure};})();\nconst MNP=(()=>{"
+    },
+    {
+      "id": "bug45081_5_op7_sbb_r398_scan",
+      "target": "lib",
+      "lib_index": 2912,
+      "find": "dis.push({seat:__p.judge_seat,seat_role:(E428.find(q=>q&&q.seat===__p.judge_seat)||{}).seat_role||'panel',rule:'E-LAY',item:'LAYERS '+__y.kind+' '+__y.label,flagged_line:__y.line,response_line:__y.line,cure_reason:'ENFORCER DISAGREE: '+__why,lay:__lay});}}}catch(e){}",
+      "replace": "dis.push({seat:__p.judge_seat,seat_role:(E428.find(q=>q&&q.seat===__p.judge_seat)||{}).seat_role||'panel',rule:'E-LAY',item:'LAYERS '+__y.kind+' '+__y.label,flagged_line:__y.line,response_line:__y.line,cure_reason:'ENFORCER DISAGREE: '+__why,lay:__lay});}}}catch(e){}\ntry{for(const __b of ((PCC&&PCC.bodies)||[])){let __p;try{__p=(typeof __b==='string'?JSON.parse(__b):__b).payload||{};}catch(e){continue;}if(!__p.judge_seat)continue;\n  const __j=PB&&Array.isArray(PB.judges)?PB.judges.find(q=>q.seat===__p.judge_seat):null;if(!__j||!__j.body||!(Array.isArray(__j.body.messages)||Array.isArray(__j.body.contents)))continue;\n  const __pt=(__j.body.messages||__j.body.contents||[]).map(m=>typeof m.content==='string'?m.content:(Array.isArray(m.content)?m.content.map(c=>c&&c.text||'').join('\\n'):(Array.isArray(m.parts)?m.parts.map(c=>c&&c.text||'').join('\\n'):''))).join('\\n');\n  const __sr=(E428.find(q=>q&&q.seat===__p.judge_seat)||{}).seat_role||'panel';\n  for(const __c of R398.check(__p.verdict_raw,UND.rounds(__pt))){dis.push({seat:__p.judge_seat,seat_role:__sr,rule:'E-R398',item:'ANSWER CHECK '+__c.ref+' ['+__c.round+'] (UNPROVEN '+__c.grade+')',flagged_line:__c.line,response_line:__c.line,cure_reason:'ENFORCER DISAGREE: UNPROVEN PRESS (ruling 398, pkgR398): '+__c.why,r398:{key:__c.key,ref:__c.ref,round:__c.round,grade:__c.grade,premise:__c.premise,ledger_cls:__c.ledger_cls}});}}}catch(e){}"
+    },
+    {
+      "id": "bug45081_5_op8_sbb_items_map",
+      "target": "lib",
+      "lib_index": 2929,
+      "find": "mnp:x.mnp||null,imp:x.imp||null,",
+      "replace": "mnp:x.mnp||null,r398:x.r398||null,imp:x.imp||null,"
+    },
+    {
+      "id": "bug45081_5_op9_sbb_note_def",
+      "target": "lib",
+      "lib_index": 2948,
+      "find": "const __mnpR=i=>",
+      "replace": "const __r398R=i=>!i.r398?'':'\\nTHE PROVEN PRESS RULE (E-R398, ENFORCED, pkgR398; ruling 398): your ANSWER CHECK grades '+i.r398.ref+' ['+i.r398.round+'] '+i.r398.grade+', while the pressed-witness ledger marks this press UNPROVEN (not a witness). Per ruling 398, an UNPROVEN press is not a witness and cannot be graded MISSES or FAILS. CHANGE TO this ANSWER CHECK line with UNPROVEN as its final grade (or quote PROVEN IN [<round>] if the ledger marks it proven). A KEEP does not cure this item.';const __mnpR=i=>"
+    },
+    {
+      "id": "bug45081_5_op10_sbb_msg_join",
+      "target": "lib",
+      "lib_index": 2956,
+      "find": "+__mnpR(i)+",
+      "replace": "+__mnpR(i)+__r398R(i)+"
+    },
+    {
+      "id": "bug45081_5_op11_sbb_out_item",
+      "target": "lib",
+      "lib_index": 2959,
+      "find": "mnp:i.mnp||null,imp:i.imp||null,",
+      "replace": "mnp:i.mnp||null,r398:i.r398||null,imp:i.imp||null,"
+    },
+    {
+      "id": "bug45081_5_op12_sbr_map_init",
+      "target": "lib",
+      "lib_index": 2642,
+      "find": "const MNPM={};",
+      "replace": "const MNPM={};const R398M={};"
+    },
+    {
+      "id": "bug45081_5_op13_sbr_cure",
+      "target": "lib",
+      "lib_index": 2782,
+      "find": "if(it.mnp){try{__ec=MNP.cure(it,a||{ans:'NO ANSWER'});}catch(e){__ec={status:'UNREAD',why:'MEANS cure reading error: '+String(e&&e.message||e).slice(0,160)};}}",
+      "replace": "if(it.mnp){try{__ec=MNP.cure(it,a||{ans:'NO ANSWER'});}catch(e){__ec={status:'UNREAD',why:'MEANS cure reading error: '+String(e&&e.message||e).slice(0,160)};}}if(it.r398){try{__ec=R398.cure(it,a||{ans:'NO ANSWER'},{R:__RD});}catch(e){__ec={status:'UNREAD',why:'ruling 398 cure reading error: '+String(e&&e.message||e).slice(0,160)};}}"
+    },
+    {
+      "id": "bug45081_5_op14_sbr_label",
+      "target": "lib",
+      "lib_index": 2788,
+      "find": "it.mnp?' | CURE (MEANS AGAINST THE LEDGER ENFORCED, pkgMNP): ':",
+      "replace": "it.r398?' | CURE (UNPROVEN PRESS ENFORCED, pkgR398; ruling 398): ':it.mnp?' | CURE (MEANS AGAINST THE LEDGER ENFORCED, pkgMNP): ':"
+    },
+    {
+      "id": "bug45081_5_op15_sbr_track",
+      "target": "lib",
+      "lib_index": 2800,
+      "find": "if(it.mnp&&__ec&&__ec.status!=='CURED'&&!silent&&!err){if(rows[rows.length-1].cure_status!=='UNCURED'&&!__oaSkip(it,a,rows[rows.length-1],b.seat))(MNPM[b.seat]=MNPM[b.seat]||[]).push(it.sid+' (E-MNP '+String(it.item||'').slice(0,60)+': '+String(__ec.why).slice(0,160)+')');rows[rows.length-1].cure_status='UNCURED';}",
+      "replace": "if(it.mnp&&__ec&&__ec.status!=='CURED'&&!silent&&!err){if(rows[rows.length-1].cure_status!=='UNCURED'&&!__oaSkip(it,a,rows[rows.length-1],b.seat))(MNPM[b.seat]=MNPM[b.seat]||[]).push(it.sid+' (E-MNP '+String(it.item||'').slice(0,60)+': '+String(__ec.why).slice(0,160)+')');rows[rows.length-1].cure_status='UNCURED';}\nif(it.r398&&__ec&&__ec.status!=='CURED'&&!silent&&!err){if(rows[rows.length-1].cure_status!=='UNCURED'&&!__oaSkip(it,a,rows[rows.length-1],b.seat))(R398M[b.seat]=R398M[b.seat]||[]).push(it.sid+' (E-R398 '+String(it.item||'').slice(0,60)+': '+String(__ec.why).slice(0,160)+')');rows[rows.length-1].cure_status='UNCURED';}else if(it.r398&&__ec&&__ec.status==='CURED'&&rows[rows.length-1].cure_status!=='UNCURED')rows[rows.length-1].cure_status='CURED';"
+    },
+    {
+      "id": "bug45081_5_op16_sbr_dlu_skip",
+      "target": "lib",
+      "lib_index": 2809,
+      "find": "&&!it.mnp&&!it.pab&&__ec",
+      "replace": "&&!it.mnp&&!it.pab&&!it.r398&&__ec"
+    },
+    {
+      "id": "bug45081_5_op17_sbr_counted_init",
+      "target": "lib",
+      "lib_index": 2815,
+      "find": "const mnp_counted=[];",
+      "replace": "const mnp_counted=[];const r398_counted=[];"
+    },
+    {
+      "id": "bug45081_5_op18_sbr_return",
+      "target": "lib",
+      "lib_index": 2844,
+      "find": "return [{json:{...__trm(PASS),...(bodies?{bodies}:{}),alt_needed:!!PASS.alt_needed||anySil,sendback:{skipped:false,calls:B.length,not_sent:ns.length,tally,errors,silent_counted,ecol_counted,und_counted,abs_counted,lay_counted,pab_counted,mnp_counted,",
+      "replace": "if(Object.keys(R398M).length){bodies=(bodies||(Array.isArray(PASS.bodies)?PASS.bodies:(()=>{try{if($('R2 Alt Seated').isExecuted)return $('R2 Alt Seated').first().json.bodies;}catch(e){}try{if($('Alt Seated').isExecuted)return $('Alt Seated').first().json.bodies;}catch(e){}try{if($('Panel Cure Check').isExecuted)return $('Panel Cure Check').first().json.bodies;}catch(e){}return [];})())).slice();for(const [seat,its] of Object.entries(R398M)){const i=bodies.findIndex(x=>__seatOf(x)===seat);if(i<0)continue;const bb=JSON.parse(bodies[i]);const p=bb.payload;p.drv_uncured=(p.drv_uncured||0)+its.length;anySil=true;r398_counted.push({seat,items:its});p.verdict_raw=p.verdict_raw+'\\n[AUDIT v45: UNPROVEN PRESS UNCURED (pkgR398; ruling 398) -- SEAT: '+seat+'; ITEMS: '+its.join('; ')+'; counted in drv_uncured. REVIEW THIS ROW.]';bodies[i]=JSON.stringify(bb);}}\nreturn [{json:{...__trm(PASS),...(bodies?{bodies}:{}),alt_needed:!!PASS.alt_needed||anySil,sendback:{skipped:false,calls:B.length,not_sent:ns.length,tally,errors,silent_counted,ecol_counted,und_counted,abs_counted,lay_counted,pab_counted,mnp_counted,r398_counted,"
+    },
+    {
+      "id": "wall14161_op1_iwg_const",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "const __DEF_R22=",
+      "replace": "const __ORACLE_R41=\"\\n\\nPRESSED-WORD ANSWER AND ROUND DISCIPLINE. When a verse is pressed against a link, answer in that round with the reading your served rows give for the pressed words themselves (such as a connective like 'for' or 'therefore', or a question in that verse), quoted from the row with its footing, before any parallel verse. Restate any round-1 reading with its reason in the round where the verse is pressed, in that round's own words, citing each verse once in the round; lay your full verse and [L2] evidence in round 3 so round 4 needs no new verses, and do not repeat round 3 sentences word for word in round 4.\\n\\nCOMPLETE SERVED FOOTING. When taking an [L4] step from a served row, carry every bound and footing the row states, not only a part of it.\\n\\nGUARDED LEXICON SELECTION. From a lexicon gloss, quote the sense your served rows hold for that verse and do not volunteer a sense your guard forbids for it.\\n\\nPAIRED ORIGINAL-WORD NAMING. Where a served row or guard sets two original words side by side, name both whenever granting a sense of either.\";\nconst __DEF_R22="
+    },
+    {
+      "id": "wall14161_op2_iwg_wire",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "+__OCB1+(role==='DEFENDER'?__DEF_R22:'');",
+      "replace": "+__OCB1+__ORACLE_R41+(role==='DEFENDER'?__DEF_R22:'');"
+    },
+    {
+      "id": "wall14161_op3_d3_4e",
+      "target": "stub_upgrade",
+      "node": "D3 Build",
+      "find": "or state in one line that the served rows for that press are exhausted.'",
+      "replace": "or state in one line that the served rows for that press are exhausted. Lay your full verse and [L2] evidence here in the link round so the close round needs no new verses.'"
+    },
+    {
+      "id": "wall14161_op4_d4_4e",
+      "target": "stub_upgrade",
+      "node": "D4 Build",
+      "find": "Answer every press using verses already introduced in rounds 1 to 3.",
+      "replace": "Answer every press using verses already introduced in rounds 1 to 3. Do not repeat round 3 sentences word-for-word: synthesize the rows already named in rounds 1 to 3 directly against the challenger\\'s link-round reply."
+    }
+  ]
+}
