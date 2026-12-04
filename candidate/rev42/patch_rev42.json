@@ -1,0 +1,219 @@
+{
+  "name": "REV42-OFFLINE-CANDIDATE",
+  "expect_base_versionId": "5fbd9004-e3fc-4c8c-8f8d-bf15148371b6",
+  "notes": "Offline Revision 42 candidate combining stackable packages (ASK 445): BUG-45137-1 (Gemini parts merge), BUG-45137-2 (sol62 E-PREM link-round binding + sbApply2024 RESULT sync), BUG-45137-3 (Close/Judge Contradiction cross-link cecBlk/pkgCKL), WALL-14197 5a (single empty-reply retry before reserve + Attempt 1 cost capture), WALL-14197 4/4b + #1189 (topic-neutral prompt fixes, forward quoted-above guard, Challenger C3 cpos/DECLARED CHAIN anchor).",
+  "packages": [
+    {
+      "id": "bug45137_1",
+      "label": "BUG-45137-1 (Gemini single-part merge + sub-workflow 1500s timeout parity)"
+    },
+    {
+      "id": "bug45137_2",
+      "label": "BUG-45137-2 (sol62 RULE E-PREM link-round binding + sbApply2024 RESULT sync)"
+    },
+    {
+      "id": "bug45137_3",
+      "label": "BUG-45137-3 (Close Enforcer + Judge Contradiction cross-link rejection)"
+    },
+    {
+      "id": "wall14197_5a",
+      "label": "WALL-14197 5a (Single empty-reply retry before reserve + Attempt 1 cost capture)"
+    },
+    {
+      "id": "wall14197_4_4b_1189",
+      "label": "WALL-14197 4a-4f / 4b + #1189 (Topic-neutral prompt fidelity, quoted-above, C3 anchor)"
+    }
+  ],
+  "ops": [
+    {
+      "id": "bug45137_1_lib_agr_sb",
+      "target": "lib",
+      "lib_index": 3253,
+      "find": " else if(Array.isArray(o.contents)&&o.systemInstruction){const m=o.contents;const tail=__agrTail(m);if(tail){for(let i=m.length-1;i>=0;i--){if(m[i]&&m[i].role==='user'&&Array.isArray(m[i].parts)){if(!m[i].parts.some(p=>String(p&&p.text||'').includes('THE AGREEMENT YOU ACCEPTED, shown back')))m[i].parts.push({text:tail});break;}}}}",
+      "replace": " else if(Array.isArray(o.contents)&&o.systemInstruction){const m=o.contents;const tail=__agrTail(m);if(tail){for(let i=m.length-1;i>=0;i--){if(m[i]&&m[i].role==='user'&&Array.isArray(m[i].parts)){if(!m[i].parts.some(p=>String(p&&p.text||'').includes('THE AGREEMENT YOU ACCEPTED, shown back'))){const __tp=m[i].parts.length?m[i].parts[m[i].parts.length-1]:null;if(__tp&&typeof __tp.text==='string')__tp.text+=tail;else m[i].parts.push({text:tail});}break;}}}}"
+    },
+    {
+      "id": "bug45137_1_pb_agr_sb",
+      "target": "stub_upgrade",
+      "node": "Panel Build",
+      "find": "else if(Array.isArray(o.contents)&&o.systemInstruction){const m=o.contents;const tail=__agrTail(m);if(tail){for(let i=m.length-1;i>=0;i--){if(m[i]&&m[i].role==='user'&&Array.isArray(m[i].parts)){if(!m[i].parts.some(p=>String(p&&p.text||'').includes('THE AGREEMENT YOU ACCEPTED, shown back')))m[i].parts.push({text:tail});break;}}}}",
+      "replace": "else if(Array.isArray(o.contents)&&o.systemInstruction){const m=o.contents;const tail=__agrTail(m);if(tail){for(let i=m.length-1;i>=0;i--){if(m[i]&&m[i].role==='user'&&Array.isArray(m[i].parts)){if(!m[i].parts.some(p=>String(p&&p.text||'').includes('THE AGREEMENT YOU ACCEPTED, shown back'))){const __tp=m[i].parts.length?m[i].parts[m[i].parts.length-1]:null;if(__tp&&typeof __tp.text==='string')__tp.text+=tail;else m[i].parts.push({text:tail});}break;}}}}"
+    },
+    {
+      "id": "bug45137_1_rb_agr_sb",
+      "target": "node",
+      "node": "Reserve Build",
+      "find": "else if(Array.isArray(o.contents)&&o.systemInstruction){const m=o.contents;const tail=__agrTail(m);if(tail){for(let i=m.length-1;i>=0;i--){if(m[i]&&m[i].role==='user'&&Array.isArray(m[i].parts)){if(!m[i].parts.some(p=>String(p&&p.text||'').includes('THE AGREEMENT YOU ACCEPTED, shown back')))m[i].parts.push({text:tail});break;}}}}",
+      "replace": "else if(Array.isArray(o.contents)&&o.systemInstruction){const m=o.contents;const tail=__agrTail(m);if(tail){for(let i=m.length-1;i>=0;i--){if(m[i]&&m[i].role==='user'&&Array.isArray(m[i].parts)){if(!m[i].parts.some(p=>String(p&&p.text||'').includes('THE AGREEMENT YOU ACCEPTED, shown back'))){const __tp=m[i].parts.length?m[i].parts[m[i].parts.length-1]:null;if(__tp&&typeof __tp.text==='string')__tp.text+=tail;else m[i].parts.push({text:tail});}break;}}}}"
+    },
+    {
+      "id": "bug45137_1_biv_agr_sb",
+      "target": "stub_upgrade",
+      "node": "Build Independent Verdict",
+      "find": "else if(Array.isArray(o.contents)&&o.systemInstruction){const m=o.contents;const tail=__agrTail(m);if(tail){for(let i=m.length-1;i>=0;i--){if(m[i]&&m[i].role==='user'&&Array.isArray(m[i].parts)){if(!m[i].parts.some(p=>String(p&&p.text||'').includes('THE AGREEMENT YOU ACCEPTED, shown back')))m[i].parts.push({text:tail});break;}}}}",
+      "replace": "else if(Array.isArray(o.contents)&&o.systemInstruction){const m=o.contents;const tail=__agrTail(m);if(tail){for(let i=m.length-1;i>=0;i--){if(m[i]&&m[i].role==='user'&&Array.isArray(m[i].parts)){if(!m[i].parts.some(p=>String(p&&p.text||'').includes('THE AGREEMENT YOU ACCEPTED, shown back'))){const __tp=m[i].parts.length?m[i].parts[m[i].parts.length-1]:null;if(__tp&&typeof __tp.text==='string')__tp.text+=tail;else m[i].parts.push({text:tail});}break;}}}}"
+    },
+    {
+      "id": "bug45137_2_lib_eprem",
+      "target": "lib",
+      "lib_index": 3200,
+      "find": "When that conclusion is granted, or the [L4] reaches premise N from its rows without the borrowed step, your RIGHT is SPARED.\\n'",
+      "replace": "When that conclusion is granted, or the [L4] reaches premise N from its rows without the borrowed step, your RIGHT is SPARED. LINK-ROUND BINDING (WALL-14197 2c): when a side\\'s own answering link-round block ([CR3] for defender, [DR3] for challenger) for premise N concedes or argues the opposite claim from what premise N asserts, your RIGHT on premise N is COUNTED (CONCEDED or UNEXHIBITED), never SPARED; do not reach into another round ([DR2], [CR4], [DR4]) to spare premise N against what that answering link-round block itself argued.\\n'"
+    },
+    {
+      "id": "bug45137_2_lib_sbapply_res",
+      "target": "lib",
+      "lib_index": 1496,
+      "find": "if(P.result&&res&&__rsOK)rp.push([P.result.raw,resTo.to]);",
+      "replace": "if(P.result&&res){if(__rsOK)rp.push([P.result.raw,resTo.to]);else if(!resTo&&!items.some(z=>z&&z.kind==='RESULT DIFFERS')&&!trig.includes('ENGINE RECORD: RESULT line could not be read')){const __rUpd=P.result.raw.replace(/(:\\s*)(?:BROKEN-\\d|PARTIAL-\\d|HELD-\\d|UNREAD)(,\\s*)(DEFENSE STANDING\\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED),\\s*)?CHALLENGE STANDING\\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)(\\.?)/i,(_,a,b,d,e)=>a+tag+b+(d?'DEFENSE STANDING '+dst+', ':'')+'CHALLENGE STANDING '+cst+(e||''));if(__rUpd!==P.result.raw)rp.push([P.result.raw,__rUpd]);}}"
+    },
+    {
+      "id": "bug45137_3_cer_cecblk",
+      "target": "node",
+      "node": "Close Enforcer Record",
+      "find": "const cecBlk=(sd,q,raw)=>{const L=String(raw||'').split(/\\r?\\n/);const x=cecN(String(q).split(/\\.\\.\\.|…/)[0]);if(x.split(' ').length<3)return null;const I=L.map((l,i)=>cecN(l).includes(x)?i:-1).filter(i=>i>=0);if(I.length!==1)return null;for(let j=I[0]-1;j>=0;j--){const h=L[j].match(/^\\s*(?:#{1,4}\\s*[*_]*|[*_]{2})(.*)$/);if(h&&/^\\s*[*_]{2}\\s*ANSWER\\b/i.test(L[j]))continue;if(!h){if(/^\\s*-{3,}\\s*$/.test(L[j]))return null;continue;}const R=sd==='DEFENDER'?/\\b(?:D|LINK\\s+)(\\d+)\\b/gi:/\\b(?:C|LINK\\s+)(\\d+)\\b/gi;const N=new Set([...h[1].matchAll(R)].map(m=>+m[1]));return N.size===1&&R.test(h[1].slice(0,12))?[...N][0]:null;}return null;};",
+      "replace": "const cecHdr=(sd,q)=>{const R=sd==='DEFENDER'?/^\\s*(?:[*_]{1,2})?\\s*(?:D|LINK\\s+)(\\d+)\\b\\s*(?:[:.\\-]|\\b(?:SUPPORTED|CONCEDED|NARROWED)\\b)/i:/^\\s*(?:[*_]{1,2})?\\s*(?:C|LINK\\s+)(\\d+)\\b\\s*(?:[:.\\-]|\\b(?:SUPPORTED|CONCEDED|NARROWED)\\b)/i;const m=String(q||'').match(R);return m?+m[1]:null;};const cecBlk=(sd,q,raw)=>{const L=String(raw||'').split(/\\r?\\n/);const x=cecN(String(q).split(/\\.\\.\\.|…/)[0]);if(x.split(' ').length<3)return null;const I=L.map((l,i)=>cecN(l).includes(x)?i:-1).filter(i=>i>=0);if(I.length!==1)return cecHdr(sd,q);const HRE=sd==='DEFENDER'?/^\\s*(?:[>*_-]\\s*)?(?:(?:#{1,4}\\s*[*_]*|[*_]{2})(?!\\s*ANSWER\\b)|(?=(?:D|LINK\\s+)\\d+\\b(?:\\s*[*_]*\\s*[:.\\-]|\\s+(?:SUPPORTED|CONCEDED|NARROWED)\\b)))(.*)$/i:/^\\s*(?:[>*_-]\\s*)?(?:(?:#{1,4}\\s*[*_]*|[*_]{2})(?!\\s*ANSWER\\b)|(?=(?:C|LINK\\s+)\\d+\\b(?:\\s*[*_]*\\s*[:.\\-]|\\s+(?:SUPPORTED|CONCEDED|NARROWED)\\b)))(.*)$/i;for(let j=I[0];j>=0;j--){const h=L[j].match(HRE);if(L[j]&&/^\\s*[*_]{2}\\s*ANSWER\\b/i.test(L[j]))continue;if(!h){if(/^\\s*-{3,}\\s*$/.test(L[j]))return cecHdr(sd,q);continue;}const R=sd==='DEFENDER'?/\\b(?:D|LINK\\s+)(\\d+)\\b/gi:/\\b(?:C|LINK\\s+)(\\d+)\\b/gi;const N=new Set([...h[1].matchAll(R)].map(m=>+m[1]));R.lastIndex=0;return N.size===1&&R.test(h[1].slice(0,16))?[...N][0]:null;}return cecHdr(sd,q);};"
+    },
+    {
+      "id": "bug45137_3_cer_pkgckl",
+      "target": "node",
+      "node": "Close Enforcer Record",
+      "find": "rows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const er=row.earlier_round,raw=F[CEC_RK[er]];if(typeof raw!=='string')return;const m=cecBlk(row.side,row.earlier_q,raw);if(m==null||m===row.link)return;\n const HR=new RegExp('^\\\\s*(?:#{1,4}\\\\s*[*_]*|[*_]{2})\\\\s*'+(row.side==='DEFENDER'?'(?:D|LINK\\\\s+)':'(?:C|LINK\\\\s+)')+'(\\\\d+)\\\\b');let on=false,head=null;const blk=[];for(const l of String(raw).split(/\\r?\\n/)){const h=l.match(HR);if(h){on=+h[1]===row.link;if(on&&head==null)head=l;}if(on)blk.push(l);}\n if(!head||!/\\bSUPPORTED\\b/i.test(head))return;const STOP=new Set('the a an and of to in is it its that this not no by as be for on with his her he she was were are which who from at or into these those there their them they than then so'.split(' '));\n const W=new Set(cecN(blk.join('\\n')).split(' '));const w=cecN(row.closing_q).split(' ').filter(x=>x&&!STOP.has(x));if(!w.length)return;const k=w.filter(x=>W.has(x)).length;if(k/w.length<0.75)return;\n row.status='NOT CONFIRMED (kept link)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation stands under LINK '+m+' of '+er+', and '+er+' heads LINK '+row.link+' SUPPORTED with '+k+' of '+w.length+' of the closing sentence\\'s words in that block: the close restates what the debater kept (pkgCKL)';});",
+      "replace": "rows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const er=row.earlier_round,raw=F[CEC_RK[er]],r3raw=F[CEC_RK[CEC_PRE[row.side]+'3']];if(typeof raw!=='string'&&typeof r3raw!=='string')return;let m=typeof raw==='string'?cecBlk(row.side,row.earlier_q,raw):null;if(m==null)m=cecHdr(row.side,row.earlier_q);if(m==null||m===row.link)return;\n const r3=typeof r3raw==='string'?r3raw:(typeof raw==='string'?raw:'');const HR=new RegExp('^\\\\s*(?:[>*_-]\\\\s*)?(?:#{1,4}\\\\s*[*_]*|[*_]{2})?\\\\s*'+(row.side==='DEFENDER'?'(?:D|LINK\\\\s+)':'(?:C|LINK\\\\s+)')+'(\\\\d+)(?=\\\\s*(?:[*_]*\\\\s*[:.\\\\-]|\\\\s+(?:SUPPORTED|CONCEDED|NARROWED)\\\\b))','i');let on=false,head=null;const blk=[];for(const l of String(r3).split(/\\r?\\n/)){const h=l.match(HR);if(h){on=+h[1]===row.link;if(on&&head==null)head=l;}if(on)blk.push(l);}\n const isR3=er===CEC_PRE[row.side]+'3';if(isR3){row.status='NOT CONFIRMED (kept link)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation in '+er+' stands under LINK '+m+' rather than LINK '+row.link+(head&&/\\bSUPPORTED\\b/i.test(head)?', which '+er+' heads SUPPORTED':'')+' (cross-link close contradiction rejected; WALL-14197 2d)';return;}\n if(!head||!/\\bSUPPORTED\\b/i.test(head))return;\n const STOP=new Set('the a an and of to in is it its that this not no by as be for on with his her he she was were are which who from at or into these those there their them they than then so'.split(' '));\n const W=new Set(cecN(blk.join('\\n')).split(' '));const w=cecN(row.closing_q).split(' ').filter(x=>x&&!STOP.has(x));if(!w.length)return;const k=w.filter(x=>W.has(x)).length;if(k/w.length<0.75)return;\n row.status='NOT CONFIRMED (kept link)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation stands under LINK '+m+' of '+er+', and '+er+' heads LINK '+row.link+' SUPPORTED with '+k+' of '+w.length+' of the closing sentence\\'s words in that block: the close restates what the debater kept (pkgCKL)';});"
+    },
+    {
+      "id": "bug45137_3_jcr_cecblk",
+      "target": "node",
+      "node": "Judge Contradiction Record",
+      "find": "const cecStands=(q,raw)=>{const x=cecN(q);if(x.split(' ').length<3)return false;const T=cecN(raw);if(T.includes(x))return true;const parts=String(q).split(/\\.\\.\\.|…/).map(cecN).filter(Boolean);if(parts.length<2||parts.some(p=>p.split(' ').length<5))return false;\n return cecSents(raw).some(z=>{let at=0;for(const p of parts){const k=z.indexOf(p,at);if(k<0)return false;at=k+p.length;}return true;});};",
+      "replace": "const cecStands=(q,raw)=>{const x=cecN(q);if(x.split(' ').length<3)return false;const T=cecN(raw);if(T.includes(x))return true;const parts=String(q).split(/\\.\\.\\.|…/).map(cecN).filter(Boolean);if(parts.length<2||parts.some(p=>p.split(' ').length<5))return false;\n return cecSents(raw).some(z=>{let at=0;for(const p of parts){const k=z.indexOf(p,at);if(k<0)return false;at=k+p.length;}return true;});};\nconst cecHdr=(sd,q)=>{const R=sd==='DEFENDER'?/^\\s*(?:[*_]{1,2})?\\s*(?:D|LINK\\s+)(\\d+)\\b\\s*(?:[:.\\-]|\\b(?:SUPPORTED|CONCEDED|NARROWED)\\b)/i:/^\\s*(?:[*_]{1,2})?\\s*(?:C|LINK\\s+)(\\d+)\\b\\s*(?:[:.\\-]|\\b(?:SUPPORTED|CONCEDED|NARROWED)\\b)/i;const m=String(q||'').match(R);return m?+m[1]:null;};\nconst cecBlk=(sd,q,raw)=>{const L=String(raw||'').split(/\\r?\\n/);const x=cecN(String(q).split(/\\.\\.\\.|…/)[0]);if(x.split(' ').length<3)return null;const I=L.map((l,i)=>cecN(l).includes(x)?i:-1).filter(i=>i>=0);if(I.length!==1)return cecHdr(sd,q);const HRE=sd==='DEFENDER'?/^\\s*(?:[>*_-]\\s*)?(?:(?:#{1,4}\\s*[*_]*|[*_]{2})(?!\\s*ANSWER\\b)|(?=(?:D|LINK\\s+)\\d+\\b(?:\\s*[*_]*\\s*[:.\\-]|\\s+(?:SUPPORTED|CONCEDED|NARROWED)\\b)))(.*)$/i:/^\\s*(?:[>*_-]\\s*)?(?:(?:#{1,4}\\s*[*_]*|[*_]{2})(?!\\s*ANSWER\\b)|(?=(?:C|LINK\\s+)\\d+\\b(?:\\s*[*_]*\\s*[:.\\-]|\\s+(?:SUPPORTED|CONCEDED|NARROWED)\\b)))(.*)$/i;for(let j=I[0];j>=0;j--){const h=L[j].match(HRE);if(L[j]&&/^\\s*[*_]{2}\\s*ANSWER\\b/i.test(L[j]))continue;if(!h){if(/^\\s*-{3,}\\s*$/.test(L[j]))return cecHdr(sd,q);continue;}const R=sd==='DEFENDER'?/\\b(?:D|LINK\\s+)(\\d+)\\b/gi:/\\b(?:C|LINK\\s+)(\\d+)\\b/gi;const N=new Set([...h[1].matchAll(R)].map(m=>+m[1]));R.lastIndex=0;return N.size===1&&R.test(h[1].slice(0,16))?[...N][0]:null;}return cecHdr(sd,q);};"
+    },
+    {
+      "id": "bug45137_3_jcr_pkgckl",
+      "target": "node",
+      "node": "Judge Contradiction Record",
+      "find": "if(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;",
+      "replace": "rows.forEach(row=>{if((row.status!=='CONFIRMED'&&row.status!=='NOT A CANDIDATE')||!row.side)return;const er=row.earlier_round,raw=F[CEC_RK[er]],r3raw=F[CEC_RK[CEC_PRE[row.side]+'3']];if(typeof raw!=='string'&&typeof r3raw!=='string')return;let m=typeof raw==='string'?cecBlk(row.side,row.earlier_q,raw):null;if(m==null)m=cecHdr(row.side,row.earlier_q);if(m==null||m===row.link)return;\n const r3=typeof r3raw==='string'?r3raw:(typeof raw==='string'?raw:'');const HR=new RegExp('^\\\\s*(?:[>*_-]\\\\s*)?(?:#{1,4}\\\\s*[*_]*|[*_]{2})?\\\\s*'+(row.side==='DEFENDER'?'(?:D|LINK\\\\s+)':'(?:C|LINK\\\\s+)')+'(\\\\d+)(?=\\\\s*(?:[*_]*\\\\s*[:.\\\\-]|\\\\s+(?:SUPPORTED|CONCEDED|NARROWED)\\\\b))','i');let on=false,head=null;const blk=[];for(const l of String(r3).split(/\\r?\\n/)){const h=l.match(HR);if(h){on=+h[1]===row.link;if(on&&head==null)head=l;}if(on)blk.push(l);}\n const isR3=er===CEC_PRE[row.side]+'3';if(isR3){row.status='NOT CONFIRMED (kept link)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation in '+er+' stands under LINK '+m+' rather than LINK '+row.link+(head&&/\\bSUPPORTED\\b/i.test(head)?', which '+er+' heads SUPPORTED':'')+' (cross-link close contradiction rejected; WALL-14197 2d)';return;}\n if(!head||!/\\bSUPPORTED\\b/i.test(head))return;\n const STOP=new Set('the a an and of to in is it its that this not no by as be for on with his her he she was were are which who from at or into these those there their them they than then so'.split(' '));\n const W=new Set(cecN(blk.join('\\n')).split(' '));const w=cecN(row.closing_q).split(' ').filter(x=>x&&!STOP.has(x));if(!w.length)return;const k=w.filter(x=>W.has(x)).length;if(k/w.length<0.75)return;\n row.status='NOT CONFIRMED (kept link)';row.note=(row.note?row.note+'; ':'')+'the EARLIER quotation stands under LINK '+m+' of '+er+', and '+er+' heads LINK '+row.link+' SUPPORTED with '+k+' of '+w.length+' of the closing sentence\\'s words in that block: the close restates what the debater kept (pkgCKL)';});\nif(__two)rows.forEach(x=>{if(x.status!=='CONFIRMED')return;"
+    },
+    {
+      "id": "wall14197_5a_pj1",
+      "target": "node",
+      "node": "Panel Judge 1 openrouter",
+      "find": "const it=$('Panel Judges Collect').all();",
+      "replace": "const it=(()=>{try{return $('Panel Empty Retry Collect').isExecuted?$('Panel Empty Retry Collect').all():$('Panel Judges Collect').all();}catch(e){return $('Panel Judges Collect').all();}})();"
+    },
+    {
+      "id": "wall14197_5a_pj2",
+      "target": "node",
+      "node": "Panel Judge 2 openrouter",
+      "find": "const it=$('Panel Judges Collect').all();",
+      "replace": "const it=(()=>{try{return $('Panel Empty Retry Collect').isExecuted?$('Panel Empty Retry Collect').all():$('Panel Judges Collect').all();}catch(e){return $('Panel Judges Collect').all();}})();"
+    },
+    {
+      "id": "wall14197_5a_pj3",
+      "target": "node",
+      "node": "Panel Judge 3 openrouter",
+      "find": "const it=$('Panel Judges Collect').all();",
+      "replace": "const it=(()=>{try{return $('Panel Empty Retry Collect').isExecuted?$('Panel Empty Retry Collect').all():$('Panel Judges Collect').all();}catch(e){return $('Panel Judges Collect').all();}})();"
+    },
+    {
+      "id": "wall14197_5a_panel_check_L",
+      "target": "node",
+      "node": "Panel Check",
+      "find": "\"Resolve Seats\":()=>$('Resolve Seats')",
+      "replace": "\"Resolve Seats\":()=>$('Resolve Seats'),\"Panel Empty Retry Collect\":()=>$('Panel Empty Retry Collect')"
+    },
+    {
+      "id": "wall14197_5a_panel_check_retried",
+      "target": "node",
+      "node": "Panel Check",
+      "find": "retried:false};})();",
+      "replace": "retried:(()=>{try{const n=__L['Panel Empty Retry Collect']();if(!n||!n.isExecuted)return false;return n.all().some(it=>it&&it.json&&Number(it.json.ppj_slot)===(i+1)&&it.json.retried===true);}catch(e){return false;}})()};})();"
+    },
+    {
+      "id": "wall14197_5a_lib_cl",
+      "target": "lib",
+      "lib_index": 3870,
+      "find": ",()=>$('Get Early Alternate Save')];",
+      "replace": ",()=>$('Get Early Alternate Save'),()=>$('Panel Empty Retry Collect')];"
+    },
+    {
+      "id": "wall14197_5a_lib_cl_unwrap",
+      "target": "lib",
+      "lib_index": 3880,
+      "find": "if(n==='Get Early Alternate'||n==='Get Early Alternate Save'){__eaRowId=__eaKey(x&&x.json);j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage&&!j.usageMetadata)return;}",
+      "replace": "if(n==='Panel Empty Retry Collect'){if(!j.retried||!j.attempt1_response||typeof j.attempt1_response!=='object')return;j=j.attempt1_response;if(!j.usage&&!j.usageMetadata)return;__eaRowId='panel_attempt1:'+String(x.json.ppj_slot||k)+':'+(j.id||j.responseId||String(k));}else if(n==='Get Early Alternate'||n==='Get Early Alternate Save'){__eaRowId=__eaKey(x&&x.json);j=(j.reply&&typeof j.reply==='object')?j.reply:{};if(!j.usage&&!j.usageMetadata)return;}"
+    },
+    {
+      "id": "wall14197_5a_panel_tokens_ref",
+      "target": "stub_upgrade",
+      "node": "Panel Tokens",
+      "find": "$(\"Get Early Alternate Save\");",
+      "replace": "$(\"Get Early Alternate Save\");$(\"Panel Empty Retry Collect\");"
+    },
+    {
+      "id": "wall14197_5a_salvage_tokens_ref",
+      "target": "stub_upgrade",
+      "node": "Salvage Tokens",
+      "find": "$(\"Get Early Alternate Save\");",
+      "replace": "$(\"Get Early Alternate Save\");$(\"Panel Empty Retry Collect\");"
+    },
+    {
+      "id": "wall14197_4_4b_1189_fidelity",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "[L2] FIDELITY. An [L2] meaning is the lexicon gloss as served, in its own words, or a shortened run of them marked with \\\"...\\\". Add no word the gloss does not carry (rightly, truly, merely, only, really, or any judgment of your own). What a word \\\"shows\\\" in your case is [L4] and must be labeled [L4]. Where the gloss carries a sense against you (for nomizo, \\\"suppose\\\"), state it and answer it; do not drop it.",
+      "replace": "[L2] FIDELITY. An [L2] meaning is the lexicon gloss as served, in its own words, or a shortened run of them marked with \\\"...\\\". Add no word the gloss does not carry (rightly, truly, merely, only, really, or any judgment of your own). What a word \\\"shows\\\" in your case is [L4] and must be labeled [L4]. Keep GUARDED LEXICON SELECTION: quote the served sense that stands for that verse and do not volunteer a sense your guard forbids when unpressed; whenever your opponent presses another sense from that gloss against you, state that pressed sense and answer it in [L4] from your served rows rather than dropping it silently."
+    },
+    {
+      "id": "wall14197_4_4b_1189_winpanel",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "within that same round, cite that verse by book, chapter, and verse thereafter instead of re-pasting the full verse (or, where an [L1], [L3], or ANSWER line requires quoted words, quote only the short exact operative KJV phrase carrying your point verbatim from the verse sheet).",
+      "replace": "within that same round, cite that verse by book, chapter, and verse thereafter instead of re-pasting the full verse (or, where an [L1], [L3], or ANSWER line requires quoted words, quote only the short exact operative KJV phrase carrying your point verbatim from the verse sheet). NEVER write \\\"quoted above\\\" (or \\\"as quoted above\\\") for any verse whose full KJV text has NOT ALREADY been quoted word for word BEFORE that line in the same round: a forward \\\"quoted above\\\" in a round opening or DECLARED CHAIN fails citation footing."
+    },
+    {
+      "id": "wall14197_4_4b_1189_oracle_r41",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "const __ORACLE_R41=\"\\n\\nPRESSED-WORD ANSWER AND ROUND DISCIPLINE. When a verse is pressed against a link, answer in that round with the reading your served rows give for the pressed words themselves (such as a connective like 'for' or 'therefore', or a question in that verse), quoted from the row with its footing, before any parallel verse. Restate any round-1 reading with its reason in the round where the verse is pressed, in that round's own words, citing each verse once in the round; lay your full verse and [L2] evidence in round 3 so round 4 needs no new verses, and do not repeat round 3 sentences word for word in round 4.\\n\\nCOMPLETE SERVED FOOTING. When taking an [L4] step from a served row, carry every bound and footing the row states, not only a part of it.\\n\\nGUARDED LEXICON SELECTION. From a lexicon gloss, quote the sense your served rows hold for that verse and do not volunteer a sense your guard forbids for it.\\n\\nPAIRED ORIGINAL-WORD NAMING. Where a served row or guard sets two original words side by side, name both whenever granting a sense of either.\";",
+      "replace": "const __ORACLE_R41=\"\\n\\nPRESSED-WORD ANSWER AND ROUND DISCIPLINE. When a verse is pressed against a link, answer in that same round with the reading your served rows give for the pressed words themselves (such as a connective, question, or verb tense in that verse), quoted from the row with its full [L1]-[L3] footing, before citing any parallel verse. Never postpone a pressed verse to a later round, never leave a load-bearing link-round block with bare references or no [L4] chain, and never restate round 3 sentences word for word in round 4 or adopt the opponent's contradictory frame in your close.\\n\\nCOMPLETE SERVED FOOTING AND VERSE CARRIAGE. When taking an [L4] step from a served row, carry every textual bound, clause limit, and footing the row states rather than a fragment. Quote each distinct verse whole in the KJV on its first substantive use in that round; thereafter in the same round cite it by book, chapter, and verse or quote its exact operative phrase, and never write \\\"quoted above\\\" for a verse not yet quoted in full earlier in that same round.\\n\\nGUARDED LEXICON SELECTION AND [L2] FIDELITY. From a lexicon gloss, quote the sense your served rows hold for that verse verbatim without adding foreign words or volunteering an excluded sense unpressed; if your opponent presses a counter-sense from the gloss, acknowledge the pressed sense and answer it in [L4] with your served rows and guard distinction.\\n\\nPAIRED ORIGINAL-WORD NAMING. Where a served row or guard sets two original-language words side by side, name and distinguish both terms in your answer whenever granting or weighing a sense of either.\";"
+    },
+    {
+      "id": "wall14197_4_4b_1189_def_r22",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "\\n\\nCLOSE WITNESS RETENTION. When defending against presses on Isaiah 7:14 / Matthew 1:23, Matthew 1:20 / Luke 1:35, or Luke 1:34, carry the full served-sight witness set from the link round into your close -- Isaiah 7:16 and Isaiah 8:3-4 with H5959 vs H1330, Luke 1:15 alongside Galatians 4:29 before Acts 10:38, and Luke 1:36-37 -- never dropping a foundational womb, clock, or announcement witness in the final round.\";",
+      "replace": "\\n\\nCLOSE WITNESS RETENTION. For every verse pressed against your chain, retain in your close every foundational served-sight witness, original-word distinction, and contextual or chronological bound laid in your link round, never dropping a primary witness or narrowing back to a single secondary parallel.\";",
+      "count": 1
+    },
+    {
+      "id": "wall14197_4_4b_1189_build_nonoracle",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "Challenge every claim with verse-level precision. '+'Name people and things",
+      "replace": "Challenge every claim with verse-level precision. Never write \\\"quoted above\\\" for a verse whose full KJV words have not already appeared quoted above that point in the same round. '+'Name people and things"
+    },
+    {
+      "id": "wall14197_4_4b_1189_d1_build",
+      "target": "node",
+      "node": "D1 Build",
+      "find": "one line per link, no commentary after the list.",
+      "replace": "one line per link, no commentary after the list. Never write \\\"quoted above\\\" for a verse whose full KJV text has not already been quoted above that line in this reply; either quote its exact KJV words or name book, chapter, and verse without saying \\\"quoted above\\\"."
+    },
+    {
+      "id": "wall14197_4_4b_1189_c1_build",
+      "target": "node",
+      "node": "C1 Build",
+      "find": "Challenge this. Verse-level precision.",
+      "replace": "Challenge this. Verse-level precision. Never write \\\"quoted above\\\" in your DECLARED CHAIN or anywhere else for a verse whose full KJV text has not already been quoted above that line in this reply."
+    },
+    {
+      "id": "wall14197_4_4b_1189_c3_build",
+      "target": "stub_upgrade",
+      "node": "C3 Build",
+      "find": "const sys=I.csys;const msgs=[{role:'user',content:'SUBJECT: '+I.topic+'\\n\\nYou pressed the challenge. The defender\\'s LINK ROUND reply follows; it ends with a section titled CHALLENGER\\'S UNSUPPORTED-L4 PREMISES -- a numbered list of load-bearing [L4] inferences YOUR case relies on that float free of the prior layers:\\n\\n'+$('D3B Extract').first().json.raw+(PV?'\\n\\n'+PV:'')+(CV?'\\n\\n'+CV:'')+'\\n\\nLINK ROUND -- exhibit-or-concede.",
+      "replace": "const __S0=$('Init Seats').first().json;const __c1Raw=(()=>{try{const x=$('C1B Extract');return (x&&x.isExecuted&&x.first().json.raw)?String(x.first().json.raw):'';}catch(e){return '';}})();const __cChain=(()=>{const i=__c1Raw.search(/DECLARED CHAIN\\b/i);if(i<0)return '';const a=__c1Raw.lastIndexOf('\\n',i)+1;const lines=__c1Raw.slice(a).split(/\\r?\\n/);const ITEM=/^\\s*(?:#+\\s*)?[*_]*\\s*[DC]?\\d+[*_]*(?:\\s*[:.)](?![0-9])|\\s+-)\\s*/i;const out=[lines[0]];let started=false;for(let idx=1;idx<lines.length;idx++){const l=lines[idx];if(ITEM.test(l)){started=true;out.push(l);continue;}if(!started){if(!l.trim()||out.length<3){out.push(l);continue;}break;}if(!l.trim()){const nxt=(lines.slice(idx+1).find(x=>x.trim())||'');if(!ITEM.test(nxt))break;out.push(l);continue;}if(/^\\s+(?:\\S)/.test(l)||/^\\s*[-*•]/.test(l)||/^\\s*\\[L[1-4]\\]/i.test(l)){out.push(l);continue;}break;}return out.join('\\n').trim();})();const __roleAnchor='YOUR SIDE AND DECLARED POSITION: You are the CHALLENGER, holding '+String(__S0.cpos||'the challenger position')+' AGAINST '+String(__S0.dpos||'the defender position')+'. Every premise listed against you in CHALLENGER\\'S UNSUPPORTED-L4 PREMISES challenges YOUR case and YOUR own links -- NEVER argue or defend your opponent\\'s position.'+(__cChain?'\\n\\nYOUR OWN ROUND 1 DECLARED CHAIN ([DR1] -- defend YOUR own thesis and footing for each listed premise):\\n'+__cChain:'');const sys=I.csys;const msgs=[{role:'user',content:'SUBJECT: '+I.topic+'\\n\\n'+__roleAnchor+'\\n\\nYou pressed the challenge. The defender\\'s [CR3] LINK ROUND reply follows; keep its claims separate from your own case. It ends with a section titled CHALLENGER\\'S UNSUPPORTED-L4 PREMISES -- a numbered list of load-bearing [L4] inferences YOUR case relies on that float free of the prior layers:\\n\\n'+$('D3B Extract').first().json.raw+(PV?'\\n\\n'+PV:'')+(CV?'\\n\\n'+CV:'')+'\\n\\nLINK ROUND -- exhibit-or-concede."
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+{
+  "package": "REV42-OFFLINE-CANDIDATE",
+  "strictly_offline": true,
+  "child_workflow_checked": {
+    "path": "live_snapshots/wf_child_rev27_readback.json",
+    "workflow_id": "MqQHRl7mQQ0z8QdT",
+    "nodes_count": 162,
+    "edits_required": 0,
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "canon_bytes": 81895,
+    "unpack_against_cand_main": {
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "note": "Child has no Shared Library node (reads pass.lib from Main) and no inline copies of LIB[1496]/LIB[3200]/LIB[3253]; Close Enforcer Record and Judge Contradiction Record in Child are pass.h replay shims."
+  },
+  "main": {
+    "base_path": "live_snapshots/wf_main_rev41_readback.json",
+    "workflow_id": "moMxiV4Irg1uRBZN",
+    "base_versionId": "5fbd9004-e3fc-4c8c-8f8d-bf15148371b6",
+    "base_nodes_count": 504,
+    "base_lib_lines": 3953,
+    "base_lib_sha16": "a358532c070f9686",
+    "base_map_sha16_engine": "f9e1a2fd4825b66d",
+    "base_canon_md5": "b83f58ca67a2daa37b85ea4da98fdd3a",
+    "base_canon_bytes": 3469992,
+    "base_full_params_canon_md5": "edf595c84f0873fb0c8676d126911bd3",
+    "candidate_path": "candidate/rev42/wf_main_rev42_candidate.json",
+    "candidate_nodes_count": 508,
+    "candidate_lib_lines": 3953,
+    "candidate_lib_sha16": "1b801d67fce3eec2",
+    "candidate_map_sha16_engine": "8b04f18da3816e4e",
+    "candidate_canon_md5": "4755d2c94bdf0cec59a3f1018117191d",
+    "candidate_canon_bytes": 3486378,
+    "candidate_full_params_canon_md5": "f509a11f7409b175594461fc784e8a5c",
+    "candidate_bytes": 8137339,
+    "candidate_sha256": "0d376edfc9ca8fc188f0a482f295c0730d88db1d7cbe0a7b85a7e478b747a144",
+    "nodes_changed": [
+      "Init with Guards",
+      "D1 Build",
+      "C1 Build",
+      "C3 Build",
+      "Build Independent Verdict",
+      "Panel Build",
+      "Panel Judge 2 openrouter",
+      "Panel Judge 3 openrouter",
+      "Panel Judge 1 openrouter",
+      "Panel Check",
+      "Reserve Build",
+      "Panel Tokens",
+      "Shared Library",
+      "Close Enforcer Record",
+      "Judge Contradiction Record",
+      "Salvage Tokens"
+    ],
+    "nodes_added": [
+      "Panel Empty Retry Prep",
+      "Panel Empty Retry Needed?",
+      "Panel Empty Retry Call",
+      "Panel Empty Retry Collect"
+    ],
+    "lib_lines_changed": [
+      1496,
+      3200,
+      3253,
+      3870,
+      3880
+    ],
+    "unpack_checks": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "verify_rest_of_json_identical_before_5a": true,
+    "verify_no_new_computed_dollar": true,
+    "revert_roundtrip_exact": true
+  },
+  "subworkflows": {
+    "direct": {
+      "tag": "direct",
+      "workflow_id": "4mskYC013vUJARaE",
+      "workflow_name": "ODV1 Direct LLM Call",
+      "base_path": "live_snapshots/wf_direct_rev41_meta_cache_readback.json",
+      "base_version_id": "22157aa5-677f-4f62-9748-f9bc6756635b",
+      "nodes_changed": [
+        "Prepare Direct Request",
+        "Direct Call anthropic",
+        "Direct Call openai",
+        "Direct Call gemini",
+        "Direct Call grok",
+        "Direct Call mimo",
+        "Direct Call openrouter",
+        "Direct Call deepseek",
+        "Direct Call qwen",
+        "Direct Call meta"
+      ],
+      "base_canon_md5": "c60d21c418fcfd425eb3ecd816af5af6",
+      "candidate_canon_md5": "dcbcbe2bb2be75d7606f42294444a414",
+      "base_full_params_canon_md5": "abb883f7d05baeb3c35738d98dd31be4",
+      "candidate_full_params_canon_md5": "d8535e9e203be1e16c77f8c149acf9a5",
+      "revert_roundtrip_exact": true,
+      "artifacts": {
+        "candidate": "candidate/rev42/wf_direct_rev42.json",
+        "ops": "candidate/rev42/ops_direct_rev42.json",
+        "revert": "candidate/rev42/revert_direct_rev42.json"
+      },
+      "bytes": 109165,
+      "sha256": "6d987e371c013c4a8bcafec86faae1a6a58831cb65c9f8c3b0363246f33842c8"
+    },
+    "cure": {
+      "tag": "cure",
+      "workflow_id": "c7366RPLb8vdMQg6",
+      "workflow_name": "ODV1 Cure Call",
+      "base_path": "live_snapshots/wf_cure_rev41_meta_cache_readback.json",
+      "base_version_id": "68d4406d-b0c6-4cad-b28c-c2ab0893c436",
+      "nodes_changed": [
+        "Prepare Cure Request",
+        "Cure Call deepseek",
+        "Cure Call openai",
+        "Cure Call gemini",
+        "Cure Call grok",
+        "Cure Call mimo",
+        "Cure Call openrouter",
+        "Cure Call anthropic",
+        "Cure Call qwen",
+        "Cure Call meta"
+      ],
+      "base_canon_md5": "d836b8ad8d4485377a9ecaf5513b4dce",
+      "candidate_canon_md5": "100b8d1abbc20f1f34af9e3207644bb8",
+      "base_full_params_canon_md5": "daa2b5b098c0a539bc75a4c2a9b01f39",
+      "candidate_full_params_canon_md5": "a1ed9dc087e6ca593b5c9dcba004815d",
+      "revert_roundtrip_exact": true,
+      "artifacts": {
+        "candidate": "candidate/rev42/wf_cure_rev42.json",
+        "ops": "candidate/rev42/ops_cure_rev42.json",
+        "revert": "candidate/rev42/revert_cure_rev42.json"
+      },
+      "bytes": 113308,
+      "sha256": "08cdeb45e0f8bfe5b74ab0be03cacbbdcb76578455f07dc059c387d676aa8766"
+    },
+    "ppj": {
+      "tag": "ppj",
+      "workflow_id": "Y1VIsNB6KBrs1znP",
+      "workflow_name": "WALL-2024 Panel Judge Call",
+      "base_path": "live_snapshots/wf_ppj_rev41_meta_cache_readback.json",
+      "base_version_id": "cd17933a-7b23-4019-a813-493a10f76f3b",
+      "nodes_changed": [
+        "Prepare PPJ Request"
+      ],
+      "base_canon_md5": "de108e3c5651e51732bf9a5e770c6cf3",
+      "candidate_canon_md5": "86a950045768280d96c4fc3503c97f3d",
+      "base_full_params_canon_md5": "669ec698a6bc0ece5d7ba76828605237",
+      "candidate_full_params_canon_md5": "6a2c4e4cbb12a6b6177dcf302ff1c4a5",
+      "revert_roundtrip_exact": true,
+      "artifacts": {
+        "candidate": "candidate/rev42/wf_ppj_rev42.json",
+        "ops": "candidate/rev42/ops_ppj_rev42.json",
+        "revert": "candidate/rev42/revert_ppj_rev42.json"
+      },
+      "bytes": 114648,
+      "sha256": "987a153aa18c534ab9843f6bf6914f531e5fb1ed4a079b42742e6e36affe7507"
+    },
+    "early_alt": {
+      "tag": "early_alt",
+      "workflow_id": "SX4ZWtgHNs96uBOo",
+      "workflow_name": "WALL-2024 Early Alternate",
+      "base_path": "live_snapshots/wf_early_alt_rev41_meta_cache_readback.json",
+      "base_version_id": "db75e48c-6bb2-4cf7-b176-6d605630518f",
+      "nodes_changed": [
+        "Prepare Early Alt Request"
+      ],
+      "base_canon_md5": "d7c0e54cbc0f1ebf66f364ccf9fc3257",
+      "candidate_canon_md5": "e9318a4a37bd60a1264237b300264e37",
+      "base_full_params_canon_md5": "7072667f79ba0d38c450783881c756c0",
+      "candidate_full_params_canon_md5": "764228869eef285197b7d8b0000cff53",
+      "revert_roundtrip_exact": true,
+      "artifacts": {
+        "candidate": "candidate/rev42/wf_early_alt_rev42.json",
+        "ops": "candidate/rev42/ops_early_alt_rev42.json",
+        "revert": "candidate/rev42/revert_early_alt_rev42.json"
+      },
+      "bytes": 113899,
+      "sha256": "18f48d0d9e115df14978b6f6475a4661b83757f3ecbb473c0c82dcd2940c7657"
+    }
+  },
+  "packages": {
+    "bug45137_1": {
+      "label": "BUG-45137-1 (Gemini single-part merge + sub-workflow 1500s timeout parity)",
+      "file": "candidate/rev42/revert_pkg_bug45137_1.json",
+      "nodes_reverted": [
+        "Build Independent Verdict",
+        "Panel Build",
+        "Reserve Build",
+        "Shared Library"
+      ],
+      "nodes_removed": [],
+      "connections_reverted": false
+    },
+    "bug45137_2": {
+      "label": "BUG-45137-2 (sol62 RULE E-PREM link-round binding + sbApply2024 RESULT sync)",
+      "file": "candidate/rev42/revert_pkg_bug45137_2.json",
+      "nodes_reverted": [
+        "Shared Library"
+      ],
+      "nodes_removed": [],
+      "connections_reverted": false
+    },
+    "bug45137_3": {
+      "label": "BUG-45137-3 (Close Enforcer + Judge Contradiction cross-link rejection)",
+      "file": "candidate/rev42/revert_pkg_bug45137_3.json",
+      "nodes_reverted": [
+        "Close Enforcer Record",
+        "Judge Contradiction Record"
+      ],
+      "nodes_removed": [],
+      "connections_reverted": false
+    },
+    "wall14197_5a": {
+      "label": "WALL-14197 5a (Single empty-reply retry before reserve + Attempt 1 cost capture)",
+      "file": "candidate/rev42/revert_pkg_wall14197_5a.json",
+      "nodes_reverted": [
+        "Panel Judge 2 openrouter",
+        "Panel Judge 3 openrouter",
+        "Panel Judge 1 openrouter",
+        "Panel Check",
+        "Panel Tokens",
+        "Shared Library",
+        "Salvage Tokens"
+      ],
+      "nodes_removed": [
+        "Panel Empty Retry Prep",
+        "Panel Empty Retry Needed?",
+        "Panel Empty Retry Call",
+        "Panel Empty Retry Collect"
+      ],
+      "connections_reverted": true
+    },
+    "wall14197_4_4b_1189": {
+      "label": "WALL-14197 4a-4f / 4b + #1189 (Topic-neutral prompt fidelity, quoted-above, C3 anchor)",
+      "file": "candidate/rev42/revert_pkg_wall14197_4_4b_1189.json",
+      "nodes_reverted": [
+        "Init with Guards",
+        "D1 Build",
+        "C1 Build",
+        "C3 Build"
+      ],
+      "nodes_removed": [],
+      "connections_reverted": false
+    }
+  },
+  "artifacts": {
+    "patch": "candidate/rev42/patch_rev42.json",
+    "ops_main": "candidate/rev42/ops_main_rev42.json",
+    "revert_main_all": "candidate/rev42/revert_main_rev42_all.json",
+    "report_main": "candidate/rev42/wf_main_rev42_candidate.report.json"
+  }
+}
