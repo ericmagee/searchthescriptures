@@ -1,7 +1,7 @@
 {
   "name": "REV43-OFFLINE-CANDIDATE",
   "expect_base_versionId": "34a54d7c-7ee4-4f14-8190-7f5f21f824cc",
-  "notes": "Stacked Revision 43 v2 (Path A, 7 packages per WALL-14278) offline candidate on live Rev 42 v3 Main (34a54d7c) + Child Rev 27 (5e17ecd9): BUG-45270-1..6 and WALL-14265 4a-4d (bug45137_3 excluded).",
+  "notes": "Stacked Revision 43 v3 (Path A, 7 packages per WALL-14278 + WALL-14289 Option B) offline candidate on live Rev 42 v3 Main (34a54d7c) + Child Rev 27 (5e17ecd9): BUG-45270-1..6 and WALL-14265 4a-4d (bug45137_3 excluded).",
   "packages": [
     {
       "id": "bug45270_1",
@@ -17,7 +17,7 @@
     },
     {
       "id": "bug45270_4",
-      "label": "BUG-45270-4 (L2C LIB[3574] #{1,4}+** + LIB[126] #{1,4} ### ANSWER: block binding + Build Save Body L150 remove 12-item NOT COUNTED truncation)"
+      "label": "BUG-45270-4 (L2C LIB[3574] & LIB[126] unified case-sensitive (**|#{1,4}) (MEANS|ANSWER)(:|--) binding per WALL-14289 Option B + Build Save Body L150 remove 12-item NOT COUNTED truncation)"
     },
     {
       "id": "bug45270_5",
@@ -94,14 +94,14 @@
       "target": "lib",
       "lib_index": 3574,
       "find": "  const linkHead=/^(?:[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)|[ \\t>_-]*\\*\\*\\s*(?:MEANS|ANSWER)\\b)/i.test(t.slice(a,a+40));",
-      "replace": "  const linkHead=/^(?:[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)|[ \\t>_-]*(?:\\*\\*|#{1,4}\\s*)(?:MEANS|ANSWER)\\b)/i.test(t.slice(a,a+40));"
+      "replace": "  const linkHead=/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)/i.test(t.slice(a,a+40))||/^[ \\t>_-]*(?:\\*\\*\\s*|#{1,4}\\s*)(?:MEANS|ANSWER)\\s*(?::|--)/.test(t.slice(a,a+40));"
     },
     {
       "id": "bug45270_4_lib_l2c_shared_linkhead",
       "target": "lib",
       "lib_index": 126,
       "find": "  const linkHead=/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)/i.test(t.slice(a,a+40));",
-      "replace": "  const linkHead=/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s|#{1,4}\\s*(?:MEANS|ANSWER)\\b)/i.test(t.slice(a,a+40));"
+      "replace": "  const linkHead=/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)/i.test(t.slice(a,a+40))||/^[ \\t>_-]*(?:\\*\\*\\s*|#{1,4}\\s*)(?:MEANS|ANSWER)\\s*(?::|--)/.test(t.slice(a,a+40));"
     },
     {
       "id": "bug45270_4_bsb_no_slice12",

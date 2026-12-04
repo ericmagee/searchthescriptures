@@ -350,6 +350,40 @@ console.log('=== Package 5: BUG-45270-4 (L2C binding + Build Save Body) ===');
   check('P5 Negative control: non-ANSWER ### heading stays paragraph-split',
     negTags.length === 1 && !negTags[0].verses.includes('Matthew 1:18'), JSON.stringify(negTags));
 
+  // WALL-14289 Option B: case-sensitive ANSWER/MEANS + (:|--) rejects prose `## Answer to D2...` and gives 0 changed tags on Run 44708 & Run 45081
+  const proseAnsDoc = "## Answer to D2 question on Juda, fathers' houses, fleshly seed\n[L1] Luke 2:48 \"thy father and I\"\n\n[L1] Numbers 1:18 \"by their families\"\n\n[L2] pater (G3962) \"father\"";
+  const proseScan = l2ScanCand.tags([['CHALLENGER', 'CR3', proseAnsDoc]]);
+  const proseExt = l2ExtCand.tags([['CHALLENGER', 'CR3', proseAnsDoc]]);
+  check('P5 WALL-14289 Option B negative control: ## Answer to D2... prose heading stays split in BOTH LIB[3574] & LIB[126]',
+    proseScan.length === 1 && !proseScan[0].verses.includes('Luke 2:48') &&
+    proseExt.length === 1 && !proseExt[0].verses.includes('Luke 2:48'));
+
+  const r44708 = [
+    ['DEFENDER','CR1','01_claude_r1.md'],['CHALLENGER','DR1','02_engine_r1.md'],
+    ['DEFENDER','CR2','03_claude_r2.md'],['CHALLENGER','DR2','04_engine_r2.md'],
+    ['DEFENDER','CR3','05_engine_r3.md'],['CHALLENGER','DR3','06_challenger_r3.md'],
+    ['DEFENDER','CR4','07_defender_r4.md'],['CHALLENGER','DR4','08_challenger_r4.md'],
+  ].map(([s,r,f]) => [s, r, readText(`inputs/run_44708/${f}`)]);
+  const s44708B = l2ScanBase.tags(r44708), s44708C = l2ScanCand.tags(r44708), e44708C = l2ExtCand.tags(r44708);
+  const diff44708 = s44708B.filter((x, i) => JSON.stringify(x.verses) !== JSON.stringify(s44708C[i].verses)).length;
+  const split44708 = s44708C.filter((x, i) => JSON.stringify(x.verses) !== JSON.stringify(e44708C[i].verses)).length;
+  check('P5 WALL-14289 Run 44708: 0 changed tags vs Rev 42 and 0 LIB[126]/LIB[3574] split across all 236 tags',
+    s44708B.length === 236 && diff44708 === 0 && split44708 === 0,
+    `len=${s44708B.length} diff=${diff44708} split=${split44708}`);
+
+  const r45081 = [
+    ['DEFENDER','CR1','def_r1_grok.txt'],['CHALLENGER','DR1','chal_r1_spark.txt'],
+    ['DEFENDER','CR2','def_r2_grok.txt'],['CHALLENGER','DR2','chal_r2_spark.txt'],
+    ['DEFENDER','CR3','def_r3_grok.txt'],['CHALLENGER','DR3','chal_r3_spark.txt'],
+    ['DEFENDER','CR4','def_r4_grok.txt'],['CHALLENGER','DR4','chal_r4_spark.txt'],
+  ].map(([s,r,f]) => [s, r, readText(`inputs/run_45081/${f}`)]);
+  const s45081B = l2ScanBase.tags(r45081), s45081C = l2ScanCand.tags(r45081), e45081C = l2ExtCand.tags(r45081);
+  const diff45081 = s45081B.filter((x, i) => JSON.stringify(x.verses) !== JSON.stringify(s45081C[i].verses)).length;
+  const split45081 = s45081C.filter((x, i) => JSON.stringify(x.verses) !== JSON.stringify(e45081C[i].verses)).length;
+  check('P5 WALL-14289 Run 45081: 0 changed tags vs Rev 42 and 0 LIB[126]/LIB[3574] split across all 422 tags',
+    s45081B.length === 422 && diff45081 === 0 && split45081 === 0,
+    `len=${s45081B.length} diff=${diff45081} split=${split45081}`);
+
   // Build Save Body L150 truncation lifted (test full Build Save Body code L150 expression on 18 NOT COUNTED tags)
   const bsbBase = getNodeCode(baseWf, 'Build Save Body');
   const bsbCand = getNodeCode(candWf, 'Build Save Body');

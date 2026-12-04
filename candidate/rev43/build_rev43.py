@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Deterministic Offline Builder for Revision 43 v2 (Path A, 7 packages, candidate/rev43/).
+Deterministic Offline Builder for Revision 43 v3 (Path A, 7 packages, WALL-14289 Option B, candidate/rev43/).
 Strictly offline: ZERO live n8n edits, ZERO Supabase writes, ZERO git pushes,
 ZERO live debate runs (the_wall_manual v23 §7.1).
 
@@ -9,7 +9,7 @@ and verifies Child Rev 27 (MqQHRl7mQQ0z8QdT, 5e17ecd9) compatibility & sync:
   1. bug45270_1       - Send Back Build 60-item cap priority sort
   2. bug45270_2       - LIB[3260] + standalone meta/ only cache_control addition
   3. bug45270_3       - pkgRCD LIB[1477] 6.4e-1b + 6.4e-6 keystone link ID sync
-  4. bug45270_4       - L2C LIB[3574] #{1,4}+** + LIB[126] #{1,4} ### ANSWER: binding + Build Save Body L150
+  4. bug45270_4       - L2C LIB[3574] & LIB[126] unified case-sensitive (**|#{1,4}) (MEANS|ANSWER)(:|--) + Build Save Body L150
   5. bug45270_5       - LIB[2788] pkgACX label + LIB[2946]/LIB[2508]/LIB[1831] E-GATE B7 multi-verse
   6. bug45270_6       - Citation Scan [L2] header skip carryover
   7. wall14265_4a_4d  - Init with Guards __ORACLE_R41 source/connective/bar/guard rules
@@ -245,11 +245,36 @@ function evalDir(dir, withEng) {
   }), { raw_tags: 0, checked_tags: 0, bound_changed: 0, not_counted_before: 0, not_counted_after: 0 });
   return { per_round: per, total: tot };
 }
+function evalBoundOnly(rds) {
+  const sB = mk(bp.lines, 'L2C Citation Scan'), sC = mk(cp.lines, 'L2C Citation Scan');
+  const eB = mk(bp.lines, 'L2C Extract'), eC = mk(cp.lines, 'L2C Extract');
+  const sb = sB.tags(rds), sc = sC.tags(rds), eb = eB.tags(rds), ec = eC.tags(rds);
+  return {
+    total_tags: sb.length,
+    bound_changed_scan: sb.filter((x, i) => JSON.stringify(x.verses) !== JSON.stringify(sc[i].verses)).length,
+    bound_changed_extract: eb.filter((x, i) => JSON.stringify(x.verses) !== JSON.stringify(ec[i].verses)).length,
+    scan_vs_extract_split_after: sc.filter((x, i) => JSON.stringify(x.verses) !== JSON.stringify(ec[i].verses)).length,
+  };
+}
+const r44708 = [
+  ['DEFENDER','CR1','01_claude_r1.md'],['CHALLENGER','DR1','02_engine_r1.md'],
+  ['DEFENDER','CR2','03_claude_r2.md'],['CHALLENGER','DR2','04_engine_r2.md'],
+  ['DEFENDER','CR3','05_engine_r3.md'],['CHALLENGER','DR3','06_challenger_r3.md'],
+  ['DEFENDER','CR4','07_defender_r4.md'],['CHALLENGER','DR4','08_challenger_r4.md'],
+].map(([s,r,f]) => [s, r, fs.readFileSync('inputs/run_44708/' + f, 'utf8').replace(/\r\n/g, '\n')]);
+const r45081 = [
+  ['DEFENDER','CR1','def_r1_grok.txt'],['CHALLENGER','DR1','chal_r1_spark.txt'],
+  ['DEFENDER','CR2','def_r2_grok.txt'],['CHALLENGER','DR2','chal_r2_spark.txt'],
+  ['DEFENDER','CR3','def_r3_grok.txt'],['CHALLENGER','DR3','chal_r3_spark.txt'],
+  ['DEFENDER','CR4','def_r4_grok.txt'],['CHALLENGER','DR4','chal_r4_spark.txt'],
+].map(([s,r,f]) => [s, r, fs.readFileSync('inputs/run_45081/' + f, 'utf8').replace(/\r\n/g, '\n')]);
 console.log(JSON.stringify({
-  heading_mode: 'LIB[126] uses #{1,4} heading form; LIB[3574] adds #{1,4} heading form while preserving Rev 42 ** bold form (no bare plain-line matching; 0 diffs vs plain on 45270/45137; 0 regressions on 44708 where dropping ** regressed 12 tags)',
+  heading_mode: 'WALL-14289 Option B: BOTH LIB[3574] and LIB[126] use identical case-sensitive /^[ \\t>_-]*(?:\\*\\*\\s*|#{1,4}\\s*)(?:MEANS|ANSWER)\\s*(?::|--)/ alongside existing /i LINK/numbered-item branch (0 split across all 4 runs; 0 changed tags on 44708, 45081, 45137; 59 bound_changed and NOT COUNTED 18->14 on 45270)',
   run_45270_with_l2EnglishPass: evalDir('run_45270', true),
   run_45270_raw_l2c_check: evalDir('run_45270', false),
   run_45137: evalDir('run_45137', false),
+  run_44708: evalBoundOnly(r44708),
+  run_45081: evalBoundOnly(r45081),
 }));
 """
     l2_audit_res = json.loads(run(["node", "-"], stdin_text=l2_audit_js))

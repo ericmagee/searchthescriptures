@@ -5,10 +5,10 @@
   "workflow": "moMxiV4Irg1uRBZN",
   "name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
   "versionId": "34a54d7c-7ee4-4f14-8190-7f5f21f824cc",
-  "base_file": "C:\\Users\\ericm\\AppData\\Local\\Temp\\rev43_pkg_vuqgperv\\wf_minus_bug45270_6.json",
-  "base_file_sha256": "2f1e9cca7df7882434be5c86611195cd473e62b106b9391e00d6d6cb564fefcb",
+  "base_file": "C:\\Users\\ericm\\AppData\\Local\\Temp\\rev43_pkg_08son981\\wf_minus_bug45270_6.json",
+  "base_file_sha256": "44dbda79e80d79689b171b1e86a86789c864388ff67889c9fcdecade7b2146b1",
   "cand_file": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev43\\wf_main_rev43_candidate.json",
-  "cand_file_sha256": "621842e2e95ff8f7a3f22b1d57e82ec4e01cea58d1a245ef7fadeccf401fc8fc",
+  "cand_file_sha256": "f98bed00cf64fa34113ac45f95f2fef1879a4f2d6989afe7dab0e26f6a2b173a",
   "nodes": [
    {
     "node": "Citation Scan",
