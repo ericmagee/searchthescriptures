@@ -258,19 +258,13 @@ const F45081 = {
   });
 
   // =========================================================================
-  // 3. BUG-45137-2: sol62 RULE E-PREM + sbApply2024 RESULT/STANDING Parity
+  // 3. BUG-45137-2: sbApply2024 RESULT/STANDING Parity (E-PREM LIB[3200] cut per WALL-14219)
   // =========================================================================
-  check('3a_bug45137_2_eprem_link_round_binding_neutral_and_present', () => {
+  check('3a_bug45137_2_lib3200_untouched_cut_per_wall14219', () => {
+    assert.strictEqual(candParts.lines[3200], baseParts.lines[3200], 'LIB[3200] must be completely untouched in rev42 v2 (LINK-ROUND BINDING cut)');
     const jecBase = C.rebuild(baseParts.lines, baseParts.map['Judge Enforcer Build']);
     const jecCand = C.rebuild(candParts.lines, candParts.map['Judge Enforcer Build']);
-    assert(!jecBase.includes('LINK-ROUND BINDING'), 'base should lack LINK-ROUND BINDING');
-    assert(jecCand.includes('LINK-ROUND BINDING (WALL-14197 2c)'), 'cand must include LINK-ROUND BINDING');
-    assert(jecCand.includes('never SPARED'), 'cand must forbid SPARED when link-round block surrendered');
-    // Ruling 382/383 topic-neutrality check on the new LIB[3200] addition
-    const diffLine = candParts.lines[3200].slice(baseParts.lines[3200].length - 10);
-    for (const bad of ['Matthew', 'Luke', 'Romans', 'Isaiah', 'Joseph', 'Mary', 'David', 'virgin', 'DG-', 'nomizo']) {
-      assert(!diffLine.includes(bad), `New LIB[3200] text leaked topic-specific token: ${bad}`);
-    }
+    assert.strictEqual(jecCand, jecBase, 'Judge Enforcer Build must match base byte-for-byte');
   });
 
   check('3b_bug45137_2_sbapply_fixes_run45137_1331_stale_result_trailer', () => {
@@ -514,7 +508,7 @@ const F45081 = {
     })[0].json.cec;
     assert.strictEqual(c45081.confirmed.length, 0, 'Run 45081 NONE replay produces 0 false positives');
 
-    // B2 regression check: when DR3 heads LINK 5 NARROWED (not SUPPORTED), quoting DR3 LINK 3 against C5 MUST STILL reject in both CER and JCR!
+    // B2 regression check: when DR3 heads LINK 5 NARROWED (not SUPPORTED), explicit `LINK 3: SUPPORTED` charged against C5 MUST reject in both CER and JCR!
     const fNarrowed = {
       ...F45137,
       dr3: [
@@ -522,7 +516,7 @@ const F45081 = {
         'LINK 5: NARROWED TO: excluding prior narrower clause in the link round.',
       ].join('\n'),
     };
-    const crossNarrowedLine = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 5 -- CONFIRMED -- EARLIER [DR3] "Earlier third link claim about coming together in the household" -- CLOSING [DR4] "C5 NARROWED TO: same flesh of men taken, virgin with child by coming upon and overshadowing [L4]." -- Contradicts link 5.';
+    const crossNarrowedLine = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 5 -- CONFIRMED -- EARLIER [DR3] "LINK 3: SUPPORTED -- Earlier third link claim about coming together in the household." -- CLOSING [DR4] "C5 NARROWED TO: same flesh of men taken, virgin with child by coming upon and overshadowing [L4]." -- Contradicts link 5.';
     const cerNarrow = runSyncCode(cerCand, {
       nodes: {
         'Close Enforcer Build': [
@@ -536,7 +530,7 @@ const F45081 = {
         { choices: [{ message: { content: crossNarrowedLine } }] },
       ],
     })[0].json.cec;
-    assert.strictEqual(cerNarrow.confirmed.length, 0, 'B2 CER: must reject R3 cross-link even when LINK 5 header is NARROWED');
+    assert.strictEqual(cerNarrow.confirmed.length, 0, 'B2 CER: must reject explicit LINK 3: SUPPORTED even when LINK 5 header is NARROWED');
     assert.strictEqual(cerNarrow.rows[0].status, 'NOT CONFIRMED (kept link)');
 
     const jcrNarrow = runSyncCode(jcrCand, {
@@ -549,8 +543,50 @@ const F45081 = {
       },
       inputAll: [{ choices: [{ message: { content: crossNarrowedLine.replace('NEW --', 'J1 --') } }] }],
     })[0].json.jcc;
-    assert.strictEqual(jcrNarrow.confirmed.length, 0, 'B2 JCR: must reject R3 cross-link even when LINK 5 header is NARROWED');
+    assert.strictEqual(jcrNarrow.confirmed.length, 0, 'B2 JCR: must reject explicit LINK 3: SUPPORTED even when LINK 5 header is NARROWED');
     assert.strictEqual(jcrNarrow.rows[0].status, 'NOT CONFIRMED (kept link)');
+
+    // WALL-14219 Item 2 W1 exact known-bad test: substantive stored [CR3] sentence under LINK 1 vs D5 close MUST stay CONFIRMED in both CER & JCR!
+    const cr3SubstantiveLine = 'CLOSE-CONTRADICTION: J1 -- DEFENDER -- LINK 5 -- CONFIRMED -- EARLIER [CR3] "That seed proceeds out of David\'s bowels and comes forth out of his loins, the seat of vigor, and is the fruit of his loins according to the flesh." -- CLOSING [CR4] "The flesh is that seed, of the father the text names." -- Normal substantive round-3 cross-link self-contradiction.';
+    const cerSubst = runSyncCode(cerCand, {
+      nodes: {
+        'Close Enforcer Build': [
+          { run_token: 'RT_W1', side: 'DEFENDER', copy: 1, model: 'test', cands: [{ id: 'J1', by: 'test' }], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
+          { run_token: 'RT_W1', side: 'CHALLENGER', copy: 1, model: 'test', cands: [], links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
+        ],
+        'Final Output': F45137,
+      },
+      inputAll: [
+        { choices: [{ message: { content: cr3SubstantiveLine.replace('J1 --', 'NEW --') } }] },
+        { choices: [{ message: { content: 'CLOSE-CONTRADICTION: NONE' } }] },
+      ],
+    })[0].json.cec;
+    assert(cerSubst.confirmed.some(x => x.side === 'DEFENDER' && x.link === 5), 'WALL-14219 CER: substantive [CR3] sentence under LINK 1 vs D5 close must stay CONFIRMED');
+
+    const jcrSubst = runSyncCode(jcrCand, {
+      nodes: {
+        'Judge Contradiction Build': [
+          { run_token: 'RT_W1', copy: 1, cands: [{ id: 'J1', side: 'DEFENDER', link: 5 }], cands_only: true, links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
+        ],
+        'Panel Payloads': { bodies: [] },
+        'Final Output': F45137,
+      },
+      inputAll: [{ choices: [{ message: { content: cr3SubstantiveLine } }] }],
+    })[0].json.jcc;
+    assert(jcrSubst.confirmed.some(x => x.id === 'J1' && x.link === 5), 'WALL-14219 JCR: substantive [CR3] sentence under LINK 1 vs D5 close must stay CONFIRMED');
+
+    // WALL-14219 Item 2 JCR guard: NEVER touch or relabel NOT A CANDIDATE rows even if they match LINK m: SUPPORTED!
+    const jcrNotCand = runSyncCode(jcrCand, {
+      nodes: {
+        'Judge Contradiction Build': [
+          { run_token: 'RT_NC', copy: 1, cands: [{ id: 'J1', side: 'DEFENDER', link: 3 }], cands_only: true, links: { DEFENDER: [1,2,3,4,5,6], CHALLENGER: [1,2,3,4,5,6] }, body: { messages: [] } },
+        ],
+        'Panel Payloads': { bodies: [] },
+        'Final Output': F45137,
+      },
+      inputAll: [{ choices: [{ message: { content: line64762 } }] }],
+    })[0].json.jcc;
+    assert.strictEqual(jcrNotCand.rows[0].status, 'NOT A CANDIDATE', 'WALL-14219 JCR: NOT A CANDIDATE row must remain NOT A CANDIDATE untouched');
 
     // B2 positive control: same-link NARROWED contradiction (`LINK 5 -> LINK 5`) MUST stay CONFIRMED
     const sameNarrowLine = 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 5 -- CONFIRMED -- EARLIER [DR3] "excluding prior narrower clause in the link round" -- CLOSING [DR4] "C5 NARROWED TO: same flesh of men taken, virgin with child by coming upon and overshadowing [L4]." -- Same-link contradiction.';
@@ -609,45 +645,72 @@ const F45081 = {
       { ppj_slot: 2, ppj_provider: 'gemini', seat: 'argon', api_model: 'gemini-4-argon', run_token: 'RT_5A' },
       { ppj_slot: 3, ppj_provider: 'openrouter', seat: 'minimax4', api_model: 'minimax/minimax-m4', run_token: 'RT_5A' },
     ];
-    const mkPJC = () => [
+    const mkPJC = (slot3Resp = emptyNonLenResp) => [
       { ppj_slot: 1, ppj_provider: 'qwen', response: validResp('gen-j1', 'qwen4-max') },
       { ppj_slot: 2, ppj_provider: 'gemini', response: validResp('gen-j2', 'gemini-4-argon') },
-      { ppj_slot: 3, ppj_provider: 'openrouter', response: emptyMinimaxResp },
+      { ppj_slot: 3, ppj_provider: 'openrouter', response: slot3Resp },
     ];
+    // Non-length empty reply (`finish_reason: 'stop'`, empty content) triggers retry once
+    const emptyNonLenResp = {
+      id: 'gen-nonlen-attempt1',
+      model: 'minimax/minimax-m4',
+      choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: null } }],
+      usage: { prompt_tokens: 86504, completion_tokens: 4200, total_tokens: 90704, cost: 0.09 },
+    };
 
-    // Case A: Retry recovers Attempt 2 -> sub === null, Attempt 1 cost + Attempt 2 cost BOTH accounted once
-    const prepA = runSyncCode(prepCode, { nodes: { 'Init Seats': { run_token: 'RT_5A' }, 'Panel Build': mkPB(), 'Panel Judges Prep': mkPJP(), 'Panel Judges Collect': mkPJC() } });
-    assert.strictEqual(prepA.length, 1, 'Case A: exactly 1 retry item emitted for minimax4');
+    // N2 check: exact #65080 length cutoff (`finish_reason: 'length'`, 131K reasoning tokens) MUST skip retry and seat Reserve directly (`retried: false`)!
+    const prepLen = runSyncCode(prepCode, { nodes: { 'Init Seats': { run_token: 'RT_5A' }, 'Panel Build': mkPB(), 'Panel Judges Prep': mkPJP(), 'Panel Judges Collect': mkPJC(emptyMinimaxResp) } });
+    assert.strictEqual(prepLen.length, 1);
+    assert.strictEqual(prepLen[0].json.retry_needed, false, 'N2: finish_reason === "length" must skip retry');
+    const envLen = {
+      nodes: {
+        'Init Seats': { run_token: 'RT_5A', dry: false },
+        'Panel Build': mkPB(),
+        'Panel Judges Prep': mkPJP(),
+        'Panel Judges Collect': mkPJC(emptyMinimaxResp),
+        'Resolve Seats': { reserve: { seat: 'claude-reserve', fam: 'anthropic', api_model: 'claude-4' } },
+      },
+    };
+    envLen.nodes['Panel Judge 1 openrouter'] = runSyncCode(pj1Code, envLen)[0].json;
+    envLen.nodes['Panel Judge 2 openrouter'] = runSyncCode(pj2Code, envLen)[0].json;
+    envLen.nodes['Panel Judge 3 openrouter'] = runSyncCode(pj3Code, envLen)[0].json;
+    const pcLen = runSyncCode(pcCode, envLen)[0].json;
+    assert(pcLen.sub !== null, 'N2: length blowout skips retry and seats reserve directly');
+    assert.strictEqual(pcLen.sub.retried, false, 'N2: sub.retried must be false when length cutoff skipped retry');
+
+    // Case A: Non-length empty reply retries once and recovers Attempt 2 -> sub === null, Attempt 1 + Attempt 2 billed once each
+    const prepA = runSyncCode(prepCode, { nodes: { 'Init Seats': { run_token: 'RT_5A' }, 'Panel Build': mkPB(), 'Panel Judges Prep': mkPJP(), 'Panel Judges Collect': mkPJC(emptyNonLenResp) } });
+    assert.strictEqual(prepA.length, 1, 'Case A: exactly 1 retry item emitted for non-length empty minimax4');
     assert.strictEqual(prepA[0].json.retry_needed, true);
     assert.strictEqual(prepA[0].json.ppj_slot, 3);
     assert.strictEqual(prepA[0].json.stage, 'panel_empty_retry');
     assert.strictEqual(typeof prepA[0].json.body.messages[0].content, 'string', 'non-cache-breakpoint OpenRouter model keeps string content');
-    // Also verify ORW cache_control injection on meta/qwen/google/anthropic OpenRouter retry
+    // N3 check: ORW cache_control injection uses 1h TTL for anthropic/ and 5m ephemeral for qwen/meta/google
     const pbAnthro = mkPB();
-    pbAnthro.judges[2].api_model = 'anthropic/claude-4';
-    pbAnthro.judges[2].body.model = 'anthropic/claude-4';
+    pbAnthro.judges[2].api_model = 'anthropic/claude-opus-4-7';
+    pbAnthro.judges[2].body.model = 'anthropic/claude-opus-4-7';
     const pjpAnthro = mkPJP();
-    pjpAnthro[2].api_model = 'anthropic/claude-4';
-    const prepAnthro = runSyncCode(prepCode, { nodes: { 'Init Seats': { run_token: 'RT_5A' }, 'Panel Build': pbAnthro, 'Panel Judges Prep': pjpAnthro, 'Panel Judges Collect': mkPJC() } });
-    assert.strictEqual(prepAnthro[0].json.body.messages[0].content[0].cache_control.type, 'ephemeral', 'ORW cache_control preserved for anthropic/meta/qwen/google openrouter retry');
+    pjpAnthro[2].api_model = 'anthropic/claude-opus-4-7';
+    const prepAnthro = runSyncCode(prepCode, { nodes: { 'Init Seats': { run_token: 'RT_5A' }, 'Panel Build': pbAnthro, 'Panel Judges Prep': pjpAnthro, 'Panel Judges Collect': mkPJC(emptyNonLenResp) } });
+    assert.deepStrictEqual(prepAnthro[0].json.body.messages[0].content[0].cache_control, { type: 'ephemeral', ttl: '1h' }, 'N3: ORW 1h TTL cache_control aligned for anthropic openrouter retry');
 
-    const retrySucc = validResp('gen-65080-attempt2', 'minimax/minimax-m4');
+    const retrySucc = validResp('gen-nonlen-attempt2', 'minimax/minimax-m4');
     const collA = runSyncCode(collCode, {
-      nodes: { 'Panel Judges Collect': mkPJC(), 'Panel Empty Retry Prep': prepA.map(x => x.json) },
+      nodes: { 'Panel Judges Collect': mkPJC(emptyNonLenResp), 'Panel Empty Retry Prep': prepA.map(x => x.json) },
       inputAll: [retrySucc],
     }).map(x => x.json);
     assert.strictEqual(collA.length, 3);
     assert.strictEqual(collA[0].retried, false);
     assert.strictEqual(collA[1].retried, false);
     assert.strictEqual(collA[2].retried, true);
-    assert.strictEqual(collA[2].attempt1_response.id, 'gen-65080-attempt1');
+    assert.strictEqual(collA[2].attempt1_response.id, 'gen-nonlen-attempt1');
 
     const baseEnvA = {
       nodes: {
         'Init Seats': { run_token: 'RT_5A', dry: false },
         'Panel Build': mkPB(),
         'Panel Judges Prep': mkPJP(),
-        'Panel Judges Collect': mkPJC(),
+        'Panel Judges Collect': mkPJC(emptyNonLenResp),
         'Panel Empty Retry Collect': collA,
         'Resolve Seats': { reserve: { seat: 'claude-reserve', fam: 'anthropic', api_model: 'claude-4' } },
       },
@@ -667,13 +730,13 @@ const F45081 = {
     const j3Calls = ptA[0].json.calls.filter(c => c.n === 'Panel Judge 3 openrouter');
     assert.strictEqual(a1Calls.length, 1, 'Case A: Attempt 1 captured once in calls');
     assert.strictEqual(j3Calls.length, 1, 'Case A: Attempt 2 captured once in calls');
-    assert.strictEqual(a1Calls[0].o, 131072, 'Case A: Attempt 1 131,072 reasoning tokens billed');
-    assert.strictEqual(a1Calls[0].b, 0.41, 'Case A: Attempt 1 billed cost captured');
+    assert.strictEqual(a1Calls[0].o, 4200, 'Case A: Attempt 1 4,200 output tokens billed');
+    assert.strictEqual(a1Calls[0].b, 0.09, 'Case A: Attempt 1 billed cost captured');
 
     // Case B: Retry ALSO returns empty -> Reserve IS seated with sub.retried === true!
     const collB = runSyncCode(collCode, {
-      nodes: { 'Panel Judges Collect': mkPJC(), 'Panel Empty Retry Prep': prepA.map(x => x.json) },
-      inputAll: [{ id: 'gen-65080-attempt2-empty', model: 'minimax/minimax-m4', choices: [{ finish_reason: 'length', message: { role: 'assistant', content: null } }], usage: { prompt_tokens: 86504, completion_tokens: 131072, total_tokens: 217576 } }],
+      nodes: { 'Panel Judges Collect': mkPJC(emptyNonLenResp), 'Panel Empty Retry Prep': prepA.map(x => x.json) },
+      inputAll: [{ id: 'gen-nonlen-attempt2-empty', model: 'minimax/minimax-m4', choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: null } }], usage: { prompt_tokens: 86504, completion_tokens: 10, total_tokens: 86514 } }],
     }).map(x => x.json);
     const envB = {
       nodes: {
@@ -749,8 +812,39 @@ const F45081 = {
     // Reconciled [L2] FIDELITY + GUARDED LEXICON SELECTION
     assert(iwgOut.dsys.includes('Keep GUARDED LEXICON SELECTION:'), '[L2] FIDELITY reconciled with GUARDED LEXICON SELECTION');
     assert(!iwgOut.dsys.includes('for nomizo, "suppose"'), 'contradictory nomizo carve-out removed from [L2] FIDELITY');
-    assert(iwgOut.dsys.includes('PRESSED-WORD ANSWER AND ROUND DISCIPLINE.'), 'ORACLE_R41 4a/4c present');
-    assert(iwgOut.dsys.includes('COMPLETE SERVED FOOTING AND VERSE CARRIAGE.'), 'ORACLE_R41 4e/4f present');
+    assert(iwgOut.dsys.includes('PRESSED-WORD ANSWER AND ROUND DISCIPLINE.'), 'ORACLE_R41 header present');
+    assert(iwgOut.dsys.includes('Restate any round-1 reading with its reason in the round where the verse is pressed, in that round\'s own words'), 'WALL-14219 3(a): verbatim live round-1 reading clause preserved');
+    assert(iwgOut.dsys.includes('lay your full verse and [L2] evidence in round 3 so round 4 needs no new verses'), 'WALL-14219 3(b): verbatim live round-3 evidence clause preserved');
+    assert(iwgOut.dsys.includes('A word keeps one stated sense in every round, and round 1 states no reading against the served guard.'), 'WALL-14219 3(d): 4a present');
+    assert(iwgOut.dsys.includes('In the close, answer a failed sentence with rows already named, not with the same sentence.'), 'WALL-14219 3(e): 4f present');
+    assert(iwgOut.dsys.includes('COMPLETE SERVED FOOTING. When taking an [L4] step from a served row, carry every bound and footing the row states, not only a part of it.'), 'verbatim live COMPLETE SERVED FOOTING preserved');
+    assert(iwgOut.dsys.includes('GUARDED LEXICON SELECTION. From a lexicon gloss, quote the sense your served rows hold for that verse and do not volunteer a sense your guard forbids for it.'), 'verbatim live GUARDED LEXICON SELECTION preserved');
+    assert(iwgOut.dsys.includes('PAIRED ORIGINAL-WORD NAMING. Where a served row or guard sets two original words side by side, name both whenever granting a sense of either.'), 'verbatim live PAIRED ORIGINAL-WORD NAMING preserved');
+    assert(!iwgOut.dsys.includes('citing each verse once in the round'), 'superseded phrase removed cleanly');
+    // Automated live-clause parity check on Init with Guards vs base Rev 41
+    const baseIwgOut = runSyncCode(nodeByName(baseWf, 'Init with Guards').parameters.jsCode, {
+      nodes: {
+        'Init Seats': mockInitSeats,
+        'Resolve Seats': { gl: 'test_gl', sd: 'test_sd', gt: '\nGUARD TEST', tt: '', defender: mockInitSeats.defender, challenger: mockInitSeats.challenger },
+        'Retrieve Held Conclusions': [],
+      },
+    })[0].json;
+    const removedClauses = [
+      'Where the gloss carries a sense against you (for nomizo, "suppose"), state it and answer it; do not drop it.',
+      'citing each verse once in the round;',
+      'When defending against presses on Isaiah 7:14 / Matthew 1:23, Matthew 1:20 / Luke 1:35, or Luke 1:34, carry the full served-sight witness set from the link round into your close -- Isaiah 7:16 and Isaiah 8:3-4 with H5959 vs H1330, Luke 1:15 alongside Galatians 4:29 before Acts 10:38, and Luke 1:36-37 -- never dropping a foundational womb, clock, or announcement witness in the final round.',
+    ];
+    let strippedBase = baseIwgOut.dsys;
+    for (const rc of removedClauses) {
+      assert(strippedBase.includes(rc), `Expected base clause missing: ${rc}`);
+      strippedBase = strippedBase.replace(rc, '\n');
+    }
+    for (const seg of strippedBase.split(/\n+|(?<=[.;])\s+/).map(s => s.trim()).filter(s => s.length >= 12)) {
+      const cleanSeg = seg.replace(/,\s*$/, '');
+      if (cleanSeg === 'GUARD TEST' || cleanSeg === 'test_gl' || cleanSeg === 'test_sd') continue;
+      // Every untouched clause of base dsys must still be present verbatim in candidate dsys
+      assert(iwgOut.dsys.includes(cleanSeg), `Missing preserved live clause in candidate dsys: ${cleanSeg}`);
+    }
     // Forward "quoted above" ban in WINPANEL & non-oracle build & D1/C1
     assert(iwgOut.dsys.includes('NEVER write "quoted above"'), 'WINPANEL bans forward quoted above');
     assert(iwgOut.csys.includes('NEVER write "quoted above"'), 'Challenger WINPANEL bans forward quoted above');

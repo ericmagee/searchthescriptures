@@ -2,7 +2,7 @@
  "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev41_readback.json",
  "base_versionId": "5fbd9004-e3fc-4c8c-8f8d-bf15148371b6",
  "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev42\\patch_rev42.json",
- "patch_sha256": "8bc533f59d627859f6dc96aa2b8ee040cec76ddcca1c03f77c9da577f3893d57",
+ "patch_sha256": "f9e573ffee63f70cd0dc49babf2411d2f823487c03816fbf62a380f3b4701222",
  "lib_lines_changed": [
   {
    "lib_index": 1496,
@@ -25,18 +25,6 @@
    "new_sha256": "42af1c11350afe3ec65888ca087e789807f47ebea07e33e7c23f8b556911d72a",
    "old_len": 59,
    "new_len": 565
-  },
-  {
-   "lib_index": 3200,
-   "users": [
-    "Alt Judge Enforcer Build",
-    "Judge Enforcer Build",
-    "R2 Alt Judge Enforcer Build"
-   ],
-   "old_sha256": "ea8764579a21d4a02aeafe89f2cb07dc59966d13a32b9dc59941abd9eec97fd4",
-   "new_sha256": "729a62be8afc56825efe8109151f7854b0b9f2a706822545bc0be87683c330b6",
-   "old_len": 1714,
-   "new_len": 2129
   },
   {
    "lib_index": 3253,
@@ -79,10 +67,6 @@
    "old": 439778,
    "new": 440284
   },
-  "Alt Judge Enforcer Build": {
-   "old": 158487,
-   "new": 158902
-  },
   "Alternate Build": {
    "old": 105503,
    "new": 105629
@@ -103,10 +87,6 @@
    "old": 441589,
    "new": 442095
   },
-  "Judge Enforcer Build": {
-   "old": 145354,
-   "new": 145769
-  },
   "R2 Alt Gate Build": {
    "old": 326327,
    "new": 326833
@@ -114,10 +94,6 @@
   "R2 Alt Gate Record": {
    "old": 439814,
    "new": 440320
-  },
-  "R2 Alt Judge Enforcer Build": {
-   "old": 158529,
-   "new": 158944
   },
   "R2 Alternate Build": {
    "old": 105880,
@@ -153,9 +129,9 @@
    "workflow": "moMxiV4Irg1uRBZN",
    "node": "Shared Library",
    "old_sha256": "19e519902f5369474145e5390c805a46162315cde7102af84b9afa02d1ec44cf",
-   "new_sha256": "07b3547dd11faffe987f7369cc2bb591641b4c5ab19ebdb905c435e3ddfecf44",
+   "new_sha256": "63e8888d29ce733de08925ec42cb707bff2f339036edab8c4793ce0a77e6af8c",
    "old_len": 1517324,
-   "new_len": 1518690
+   "new_len": 1518274
   },
   {
    "workflow": "moMxiV4Irg1uRBZN",
@@ -188,18 +164,18 @@
    "workflow": "moMxiV4Irg1uRBZN",
    "node": "Close Enforcer Record",
    "old_sha256": "cb956217fad05954d31dd27846b29159ad7174dc9aca61e5c7f82e01a7632db8",
-   "new_sha256": "8fe5d056ad559477ba8ca5f2f23ddcb6975569dcd49c386570889247f8ccb012",
+   "new_sha256": "245a92829e964e9c7118e07415fa38b3415f7a58bf52b633f3fc9ee01d36bebd",
    "old_len": 19827,
-   "new_len": 21089,
+   "new_len": 20384,
    "new_computed_dollar": 0
   },
   {
    "workflow": "moMxiV4Irg1uRBZN",
    "node": "Judge Contradiction Record",
    "old_sha256": "9f1db917e7a253a5c2fae5b0b960c44ce1ca651f31f83a2c1ac76afd12c5980f",
-   "new_sha256": "ab6a4f5336f9ff83a6a6db6038d35dacd23ea232ca0b75054197bcc559648465",
+   "new_sha256": "81a9a5693640daa18c7ba15f9e37dd3f4d0fdfb676ce893c1a9e7c2c7159e29c",
    "old_len": 11069,
-   "new_len": 14288,
+   "new_len": 11626,
    "new_computed_dollar": 0
   },
   {
@@ -260,9 +236,9 @@
    "workflow": "moMxiV4Irg1uRBZN",
    "node": "Init with Guards",
    "old_sha256": "f0561acb63fe61d351ae7c7662a639f19902edd921c2cfca5700e46cbc65fa60",
-   "new_sha256": "5d939d5924fae173670e74407eb0302e0b8ab922255e44fb0891235d745e1c87",
+   "new_sha256": "a9c7e81a9196edae342e738762c10c155a3596e404554eef5b17ca53a9abf230",
    "old_len": 40354,
-   "new_len": 41393,
+   "new_len": 41411,
    "new_computed_dollar": 0
   },
   {
@@ -301,12 +277,6 @@
    "target": "LIB[1496]"
   },
   {
-   "id": "bug45137_2_lib_eprem",
-   "occurrences": 1,
-   "delta_chars": 415,
-   "target": "LIB[3200]"
-  },
-  {
    "id": "bug45137_1_lib_agr_sb",
    "occurrences": 1,
    "delta_chars": 126,
@@ -343,27 +313,15 @@
    "target": "Build Independent Verdict"
   },
   {
-   "id": "bug45137_3_cer_cecblk",
-   "occurrences": 1,
-   "delta_chars": 624,
-   "target": "Close Enforcer Record"
-  },
-  {
    "id": "bug45137_3_cer_pkgckl",
    "occurrences": 1,
-   "delta_chars": 638,
+   "delta_chars": 557,
    "target": "Close Enforcer Record"
-  },
-  {
-   "id": "bug45137_3_jcr_cecblk",
-   "occurrences": 1,
-   "delta_chars": 1265,
-   "target": "Judge Contradiction Record"
   },
   {
    "id": "bug45137_3_jcr_pkgckl",
    "occurrences": 1,
-   "delta_chars": 1954,
+   "delta_chars": 557,
    "target": "Judge Contradiction Record"
   },
   {
@@ -423,7 +381,7 @@
   {
    "id": "wall14197_4_4b_1189_oracle_r41",
    "occurrences": 1,
-   "delta_chars": 555,
+   "delta_chars": 573,
    "target": "Init with Guards"
   },
   {
@@ -463,13 +421,13 @@
  "map_edits": [],
  "map_moved": [],
  "idx_built": true,
- "new_lib_sha16": "1b801d67fce3eec2",
+ "new_lib_sha16": "be8d0cd582e7d93c",
  "base_lib_sha16": "a358532c070f9686",
- "new_map_sha16_engine": "8b04f18da3816e4e",
+ "new_map_sha16_engine": "dce1e26e66cb9690",
  "base_map_sha16_engine": "f9e1a2fd4825b66d",
  "connections_changed": [],
  "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev42\\_tmp_repack_main.json",
- "out_sha256": "8a6d69809c9523df2549909d270c718b4dc024c447d68c540e7780b70f92db17",
+ "out_sha256": "07a4f451b54aa85e80a3747b4fb1fc010257f8b1667960c0b91fbfeaf8bc2a83",
  "map_sources_changed": [
   {
    "entry": "Alt Gate Build",
@@ -483,13 +441,6 @@
    "added": false,
    "old_n": 439778,
    "new_n": 440284,
-   "new_computed_dollar": 0
-  },
-  {
-   "entry": "Alt Judge Enforcer Build",
-   "added": false,
-   "old_n": 158487,
-   "new_n": 158902,
    "new_computed_dollar": 0
   },
   {
@@ -528,13 +479,6 @@
    "new_computed_dollar": 0
   },
   {
-   "entry": "Judge Enforcer Build",
-   "added": false,
-   "old_n": 145354,
-   "new_n": 145769,
-   "new_computed_dollar": 0
-  },
-  {
    "entry": "R2 Alt Gate Build",
    "added": false,
    "old_n": 326327,
@@ -546,13 +490,6 @@
    "added": false,
    "old_n": 439814,
    "new_n": 440320,
-   "new_computed_dollar": 0
-  },
-  {
-   "entry": "R2 Alt Judge Enforcer Build",
-   "added": false,
-   "old_n": 158529,
-   "new_n": 158944,
    "new_computed_dollar": 0
   },
   {
@@ -617,9 +554,9 @@
    "V5_all_stubs_rebuild": true
   },
   "failures": [],
-  "lib_sha16": "1b801d67fce3eec2",
-  "header_sha": "1b801d67fce3eec2",
-  "map_sha16_engine": "8b04f18da3816e4e"
+  "lib_sha16": "be8d0cd582e7d93c",
+  "header_sha": "be8d0cd582e7d93c",
+  "map_sha16_engine": "dce1e26e66cb9690"
  },
  "verify_rest_of_json_identical": true,
  "verify_no_new_computed_dollar": true,

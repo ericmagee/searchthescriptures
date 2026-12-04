@@ -28,13 +28,13 @@
     "candidate_path": "candidate/rev42/wf_main_rev42_candidate.json",
     "candidate_nodes_count": 508,
     "candidate_lib_lines": 3953,
-    "candidate_lib_sha16": "1b801d67fce3eec2",
-    "candidate_map_sha16_engine": "8b04f18da3816e4e",
-    "candidate_canon_md5": "4755d2c94bdf0cec59a3f1018117191d",
-    "candidate_canon_bytes": 3486378,
-    "candidate_full_params_canon_md5": "f509a11f7409b175594461fc784e8a5c",
-    "candidate_bytes": 8137339,
-    "candidate_sha256": "0d376edfc9ca8fc188f0a482f295c0730d88db1d7cbe0a7b85a7e478b747a144",
+    "candidate_lib_sha16": "be8d0cd582e7d93c",
+    "candidate_map_sha16_engine": "dce1e26e66cb9690",
+    "candidate_canon_md5": "6cc1f74d63956fd417e19bc60d2719bb",
+    "candidate_canon_bytes": 3482763,
+    "candidate_full_params_canon_md5": "19cb487f1555dba135b60969ae8a3876",
+    "candidate_bytes": 8133724,
+    "candidate_sha256": "3fd6ea15d9a60ee0259cfbe0afc4d4cf110abd4deb570492efe428011c03191f",
     "nodes_changed": [
       "Init with Guards",
       "D1 Build",
@@ -61,7 +61,6 @@
     ],
     "lib_lines_changed": [
       1496,
-      3200,
       3253,
       3870,
       3880
@@ -202,7 +201,7 @@
       "connections_reverted": false
     },
     "bug45137_2": {
-      "label": "BUG-45137-2 (sol62 RULE E-PREM link-round binding + sbApply2024 RESULT sync)",
+      "label": "BUG-45137-2 (sbApply2024 RESULT/STANDING trailer sync)",
       "file": "candidate/rev42/revert_pkg_bug45137_2.json",
       "nodes_reverted": [
         "Shared Library"
