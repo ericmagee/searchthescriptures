@@ -273,3 +273,20 @@ SUGGESTED IMPROVEMENTS. approved.
 ```text
 GO
 ```
+
+## Transcript Line 18411 | 2026-12-03 21:49:18 CST (UTC 2026-12-04T03:49:18Z) | Switch Defender to Grok 4.7 & Request Claude Feedback on Suggested Improvements
+```text
+1.  odd question, but have we looked at Google's official documentation on prompt caching... each time we've pulled it for others it helped. 
+2. since Neon is writing to much, let's try Grok as defender using the Oracle 
+3. i would like to get Claude's feedback of AG's "SUGGESTED IMPROVEMENTS." 
+```
+
+## Transcript Line 18441 | 2026-12-03 21:55:36 CST (UTC 2026-12-04T03:55:36Z) | Do Not Use Google 4 Neon Again as Debater
+```text
+i have no idea what you explained about neon prompt caching... translation to me don't use  neon again for debating.. it's a problem.  
+```
+
+## Transcript Line 18445 | 2026-12-03 21:57:01 CST (UTC 2026-12-04T03:57:01Z) | Live Verification Run 45081 Release (Grok 4.7 Oracle vs Meta Muse Spark, Antigravity Thread)
+```text
+relaunch live run when ready
+```
