@@ -178,6 +178,11 @@ P['ANSWER CHECK'] = s => {
     r = r.replace(new RegExp('^\\s*' + SEP + '\\s*'), '');
     return v;
   };
+  const __up = r.match(new RegExp('^UNPROVEN\\b[^\\n]*?\\s*' + SEP + '\\s*(?=MEANS\\b)', 'i'));
+  if (__up) {
+    f.unprovenPrefix = true;
+    r = r.slice(__up[0].length);
+  }
   const mv = fld('MEANS'); if (mv !== undefined) f.means = mv;
   const av = fld('ANSWER'); if (av !== undefined) f.answer = av;
   const g = r.match(/^(MEETS|MISSES|FAILS|UNPROVEN)\b/);

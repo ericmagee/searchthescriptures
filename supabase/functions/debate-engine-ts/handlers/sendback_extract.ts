@@ -147,6 +147,90 @@ export function classifyEansDirection(grade: unknown, right: unknown): {
   return { grade_norm, right_norm, qualifies_1c };
 }
 
+const ACX531_STOP = new Set([
+  'the', 'and', 'for', 'that', 'with', 'from', 'this', 'have', 'was', 'were', 'are', 'not',
+  'but', 'his', 'her', 'him', 'she', 'they', 'them', 'their', 'unto', 'into', 'upon', 'shall',
+  'will', 'hath', 'which', 'what', 'when', 'where', 'also', 'only', 'than', 'then', 'there',
+]);
+
+/**
+ * Matches live Rev 41 `Assume Check Record` / `LIB[3563]` ellipsis + same-clause name/content
+ * verification (`BUG-44939-2` fix):
+ * - Splits KEEP quote on `...` / `\u2026` / `[...]`, retains EVERY non-empty segment,
+ *   requires TOTAL words across all segments >= 4, and verifies EVERY segment in order
+ *   on word boundaries against `sourceQuotes`.
+ * - For >= 2 names in `factText`, requires all names (with `-ic` stem match, e.g. `davidic` -> `david`)
+ *   to co-occur inside the SAME clause (`split(/[;.!?]+/)`) without cross-clause scattering.
+ */
+export function verifyAcxKeepQuote(quote: string, sourceQuotes: string[], factText: string): {
+  matched: boolean;
+  reason: string;
+} {
+  const norm = (s: string): string =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/['\u2019]s\b/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+
+  const segs = String(quote || '')
+    .split(/\s*(?:\[\s*\.\.\.\s*\]|\.\.\.|\u2026)\s*/)
+    .map(norm)
+    .filter(Boolean);
+
+  const totalWords = segs.reduce((acc, seg) => acc + seg.split(' ').filter(Boolean).length, 0);
+  if (!segs.length || totalWords < 4) {
+    return { matched: false, reason: `total quote words (${totalWords}) < 4` };
+  }
+
+  const normSources = (sourceQuotes || []).map(norm).filter(Boolean);
+  const segMatch = normSources.some(src => {
+    const padded = ` ${src} `;
+    let pos = 0;
+    for (const seg of segs) {
+      const needle = ` ${seg} `;
+      const idx = padded.indexOf(needle, pos);
+      if (idx < 0) return false;
+      pos = idx + needle.length - 1;
+    }
+    return true;
+  });
+  if (!segMatch) return { matched: false, reason: 'every quote segment must match in order on word boundaries' };
+
+  const names = [...new Set((String(factText || '').match(/\b[A-Z][a-z]{2,}\b/g) || []).map(x => x.toLowerCase()))]
+    .filter(w => !ACX531_STOP.has(w));
+  const stemMatch = (textNorm: string, name: string): boolean => {
+    const padded = ` ${textNorm} `;
+    if (padded.includes(` ${name} `)) return true;
+    if (name.endsWith('ic') && name.length >= 5) {
+      const root = name.slice(0, -2);
+      if (padded.includes(` ${root} `)) return true;
+    }
+    return false;
+  };
+
+  if (names.length >= 2) {
+    const clauses = String(quote || '')
+      .split(/[;.!?]+/)
+      .map(norm)
+      .filter(Boolean);
+    const sameClause = clauses.some(cl => names.every(n => stemMatch(cl, n)));
+    return sameClause
+      ? { matched: true, reason: `all ${names.length} names co-occur in the same clause` }
+      : { matched: false, reason: 'names scattered across clauses or missing (BUG-44939-2 guard)' };
+  }
+
+  const qNorm = norm(quote);
+  const content = norm(factText)
+    .split(' ')
+    .filter(w => w.length >= 4 && !ACX531_STOP.has(w));
+  const needed = names.length === 1 ? 1 : 2;
+  const hitCount = [...new Set(content)].filter(w => stemMatch(qNorm, w)).length;
+  return hitCount >= needed
+    ? { matched: true, reason: `content overlap ${hitCount} >= ${needed}` }
+    : { matched: false, reason: `content overlap ${hitCount} < ${needed}` };
+}
+
 export function runSendbackExtract(input: SendBackExtractInput): Record<string, unknown> {
   if (!input || typeof input !== 'object') {
     throw new ContractError(422, 'MISSING_INPUT', 'sendback-extract input must be an object');

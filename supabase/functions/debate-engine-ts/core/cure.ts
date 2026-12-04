@@ -20,6 +20,7 @@ export interface KrulTextResult {
 export interface CureEnvelopeInput {
   who: 'panel' | 'alternate' | 'single';
   seat: string;
+  pool_seat?: string | null;
   fam: string;
   jidx: number;
   model: string;
@@ -35,9 +36,11 @@ export interface CureEnvelopeInput {
 
 export interface CureEnvelopeOutput {
   run_token?: string;
+  pool_seat?: string;
   prompt_cache_key: string;
   cure: {
     run_token?: string;
+    pool_seat?: string;
     who: 'panel' | 'alternate' | 'single';
     idx?: number;
     k?: number;
@@ -204,21 +207,23 @@ export function krulText(text: unknown): KrulTextResult {
 }
 
 /**
- * Rev 18 OBJ-18C: deterministic Cure cache key builder (<run_token>:judge:<seat>).
+ * Rev 18 OBJ-18C + Rev 41 LIB[3344]: deterministic Cure cache key builder
+ * (<run_token>:<scope>:<pool_seat||seat>, scope = 'single' | 'judge').
  * Falls back to parent_exec only when run_token is absent.
  */
 export function buildCureCacheKey(
   runToken: string | null | undefined,
   seat: string,
   parentExec?: string | null,
+  scope: 'judge' | 'single' = 'judge',
 ): string {
   const tok = String(runToken || '').trim() || String(parentExec || '').trim() || 'no-run';
-  return `${tok}:judge:${String(seat || '').trim()}`;
+  return `${tok}:${scope}:${String(seat || '').trim()}`;
 }
 
 /**
- * Rev 18 OBJ-18C: builds a Cure request envelope carrying run_token at both top-level and cure
- * plus synchronized prompt_cache_key on the outgoing body.
+ * Rev 18 OBJ-18C + Rev 41 LIB[3344]: builds a Cure request envelope carrying run_token & pool_seat
+ * at both top-level and cure plus synchronized prompt_cache_key on the outgoing body.
  */
 export function buildCureEnvelope(input: CureEnvelopeInput): CureEnvelopeOutput {
   const existingBodyKey =
@@ -226,13 +231,17 @@ export function buildCureEnvelope(input: CureEnvelopeInput): CureEnvelopeOutput 
       ? input.body.prompt_cache_key.split(':')[0]
       : '';
   const rt = String(input.run_token || existingBodyKey || '').trim() || null;
-  const prompt_cache_key = buildCureCacheKey(rt, input.seat, input.parent_exec);
+  const poolSeat = String(input.pool_seat || '').trim() || null;
+  const keySeat = poolSeat || input.seat;
+  const scope: 'judge' | 'single' = input.who === 'single' ? 'single' : 'judge';
+  const prompt_cache_key = buildCureCacheKey(rt, keySeat, input.parent_exec, scope);
   const bodyClone: Record<string, unknown> = {
     ...input.body,
     prompt_cache_key,
   };
   const cure: CureEnvelopeOutput['cure'] = {
     ...(rt ? { run_token: rt } : {}),
+    ...(poolSeat ? { pool_seat: poolSeat } : {}),
     who: input.who,
     ...(input.idx !== undefined ? { idx: input.idx } : {}),
     ...(input.k !== undefined ? { k: input.k } : {}),
@@ -247,6 +256,7 @@ export function buildCureEnvelope(input: CureEnvelopeInput): CureEnvelopeOutput 
   };
   return {
     ...(rt ? { run_token: rt } : {}),
+    ...(poolSeat ? { pool_seat: poolSeat } : {}),
     prompt_cache_key,
     cure,
   };
@@ -258,7 +268,7 @@ export function buildCureEnvelope(input: CureEnvelopeInput): CureEnvelopeOutput 
 
 const B7_LIVE = true;
 const B7_AC_RE =
-  /^ANSWER CHECK:\s*(.+?)\s*--\s*\[((?:CR|DR)[1-4](?:\s*[;,]\s*(?:CR|DR)[1-4])*)(?:\s*[;,][^\]\n]*)?\]\s*--\s*MEANS:\s*["'\u201c\u2018]([\s\S]*?)["'\u201d\u2019]\s*--\s*ANSWER:\s*["'\u201c\u2018]([\s\S]*)["'\u201d\u2019]\s*--\s*(MEETS|MISSES|FAILS)\b/i;
+  /^ANSWER CHECK:\s*(.+?)\s*--\s*\[((?:CR|DR)[1-4](?:\s*[;,]\s*(?:CR|DR)[1-4])*)(?:\s*[;,][^\]\n]*)?\](?:\s*--\s*(?!MEANS\b)(?:[^-\n]|-(?!-))+)?\s*--\s*MEANS:\s*["'\u201c\u2018]([\s\S]*?)["'\u201d\u2019]\s*--\s*ANSWER:\s*["'\u201c\u2018]([\s\S]*)["'\u201d\u2019]\s*--\s*(MEETS|MISSES|FAILS)\b/i;
 
 function b7Norm(s: unknown): string {
   return String(s == null ? '' : wnOff390(s))
@@ -290,6 +300,30 @@ export function b7Refs(s: unknown): Set<string> {
     o.add(`${m[1].toLowerCase()} ${m[2]}:${m[3]}`);
   }
   return o;
+}
+
+/**
+ * Matches live Rev 41 `LIB[2493]` `segClean` / `gRefs`: strips concessive
+ * `while/whereas/although/though ... meets/answered/stands` clauses and
+ * negative reference qualifiers (`not/rather than/instead of/apart from <ref>`)
+ * before extracting verse refs from a CONCEDED LINKS segment.
+ */
+export function b7SegClean(s: unknown): string {
+  return String(s || '')
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '')
+    .replace(
+      /,?\s*\b(?:while|whereas|although|though)\b(?![^.;\n\u2014\u2013]*\b(?:not|never|no|misses|fails|unanswered)\b)[^.;\n\u2014\u2013]*?\b(?:meet|meets|answered|stands?)\b[^.;\n\u2014\u2013]*/gi,
+      '',
+    )
+    .replace(
+      /\b(?:not(?:\s+(?:on|from|because\s+of|over))?|rather\s+than(?:\s+(?:on|from))?|instead\s+of(?:\s+(?:on|from))?|apart\s+from)\s+(?:(?:[1-3]\s)?[A-Z][a-z]+\s+\d+:\d+(?:\s*(?:,|and|&)\s*(?:[1-3]\s)?[A-Z][a-z]+\s+\d+:\d+)*)/g,
+      '',
+    );
+}
+
+export function b7GRefs(s: unknown): Set<string> {
+  return b7Refs(b7SegClean(s));
 }
 
 function b7EntryFor(R: DebateRoundsMap | null | undefined, sd: 'D' | 'C', n: number): string | null {
@@ -334,6 +368,7 @@ function b7ParseAc(line: string): { v: string; rl: 'C' | 'D'; g: string | null; 
 function b7ChkTo(
   p: Partial<B7Metadata>,
   rawTo: unknown,
+  bnsLocked = false,
 ): { ok: boolean; kind: 'CL' | 'AC' | null; why: string } {
   const to = String(rawTo || '')
     .replace(/\\+"/g, '"')
@@ -351,6 +386,13 @@ function b7ChkTo(
       const m = seg.match(/^premises?\s+(\d+)/i);
       return Boolean(m && Number(m[1]) === Number(p.n) && /\bUNEXHIBITED\b/i.test(seg));
     });
+    if (!still && bnsLocked) {
+      return {
+        ok: false,
+        kind: 'CL',
+        why: `premise ${p.n} is locked UNEXHIBITED by ASSUME-CHECK (both_not_stated) and cannot be dropped via CONCEDED LINKS`,
+      };
+    }
     return {
       ok: !still,
       kind: 'CL',
@@ -443,7 +485,7 @@ export function b7Scan(T: string, R?: DebateRoundsMap | null): B7ScanHit[] {
       const own: string[] = [];
       const byRef: Record<string, Array<{ l: string; m: string }>> = {};
 
-      for (const r of b7Refs(seg)) {
+      for (const r of b7GRefs(seg)) {
         const o = acs.filter(x => x.p.rl === rl && b7Refs(x.p.v).has(r));
         if (o.length && o.every(x => x.p.g === 'MEETS')) {
           hit.push(r);
@@ -489,7 +531,12 @@ export function b7Scan(T: string, R?: DebateRoundsMap | null): B7ScanHit[] {
  * Rev 18 OBJ-18D (LIB[2508]): diff T0 -> T1 to raise ONLY newly introduced E-B7
  * self-contradictions for Gate / Late Gate routing.
  */
-export function b7Diff(T0: string, T1: string, R?: DebateRoundsMap | null): B7DiffItem[] {
+export function b7Diff(
+  T0: string,
+  T1: string,
+  R?: DebateRoundsMap | null,
+  skip?: (c: B7ScanHit) => boolean,
+): B7DiffItem[] {
   const s0 = b7Scan(T0, R);
   const s1 = b7Scan(T1, R);
   const m0 = new Map(s0.map(x => [x.key, new Set(x.refs)]));
@@ -500,6 +547,7 @@ export function b7Diff(T0: string, T1: string, R?: DebateRoundsMap | null): B7Di
   };
 
   for (const c of s1) {
+    if (typeof skip === 'function' && skip(c)) continue;
     const p0 = m0.get(c.key);
     const nr = p0 ? c.refs.filter(r => !p0.has(r)) : c.refs;
     if (!nr.length) continue;
@@ -543,11 +591,13 @@ export function b7Diff(T0: string, T1: string, R?: DebateRoundsMap | null): B7Di
  * numeric item order where last change wins per target key).
  */
 export function b7Cure(
-  it: { sid?: string; gid?: string; b7?: Partial<B7Metadata> },
+  it: { sid?: string; gid?: string; b7?: Partial<B7Metadata> & { nsgLocked?: boolean } },
   a: B7CureAnswer | null | undefined,
   others?: B7OtherChange[],
+  bnsLocked?: boolean,
 ): B7CureResult {
   const p = it.b7 || {};
+  const locked = Boolean(bnsLocked || p.nsgLocked);
   if (!a || a.ans === 'NO ANSWER') {
     return b7Result(false, 'no answer to the send-back');
   }
@@ -565,7 +615,7 @@ export function b7Cure(
   }
 
   if (a.ans === 'CHANGE') {
-    const c = b7ChkTo(p, a.to);
+    const c = b7ChkTo(p, a.to, locked);
     if (c.ok) return b7Result(true, c.why);
     failWhy = c.why;
   }
@@ -588,7 +638,7 @@ export function b7Cure(
     }
     for (const o of eff.values()) {
       if (o.sid === me) continue;
-      const c = b7ChkTo(p, o.to);
+      const c = b7ChkTo(p, o.to, locked);
       if (c.ok) {
         return b7Result(true, `cured by same-reply change ${o.sid}: ${c.why}`);
       }
@@ -599,4 +649,59 @@ export function b7Cure(
     false,
     failWhy || `the CHANGE TO is neither the CONCEDED LINKS line nor an ANSWER CHECK line on ${p.verses || 'the verse'}`,
   );
+}
+
+// ============================================================================
+// Phase 4 Module 3 (Rev 41 LIB[532] & LIB[1548]): drvStripQ & cureRewrite __fixSV
+// ============================================================================
+
+const DRV_STRIP_Q_RE =
+  /"[^"]*"|\u201c[^\u201d]*\u201d|(^|[\s(\[])['\u2018](?:[^'\u2018\u2019]|['\u2019](?=[A-Za-z]))*?['\u2019](?=$|[\s.,;:!?)\]])/g;
+
+/**
+ * Matches live Rev 41 `LIB[532]` `drvStripQ`: strips quoted strings (straight/curly double
+ * and apostrophe-safe single quotes) before testing DRV_WORDS / K-G1 / K-G4 / K-G7.
+ */
+export function drvStripQ(s: unknown): string {
+  return String(s || '').replace(/\\+"/g, '"').replace(DRV_STRIP_Q_RE, '$1 ');
+}
+
+export interface VerdictSummaryRewriteResult {
+  text: string;
+  changed: boolean;
+  replacements: Array<[string, string]>;
+}
+
+/**
+ * Matches live Rev 41 `LIB[1548]` `cureRewrite` `__fixSV` (`BUG-45081-3`):
+ * rewrites stale top-of-reasoning verdict summary lines (e.g. `HELD -- ...`) to
+ * `VERDICT SUMMARY: <newTag> (superseded original <oldTag> summary after send-back; see RESULT and KEYSTONE)`
+ * whenever `originalTag !== finalTag`.
+ */
+export function rewriteVerdictSummary(
+  text: string,
+  originalTag: string | null | undefined,
+  finalTag: string | null | undefined,
+): VerdictSummaryRewriteResult {
+  const f0 = String(originalTag || '').trim().toUpperCase();
+  const f1 = String(finalTag || '').trim().toUpperCase();
+  if (!f0 || !f1 || f0 === f1) {
+    return { text: String(text || ''), changed: false, replacements: [] };
+  }
+  const rx = new RegExp(`^[ \\t*_]*${f0}\\b[*_]*(?=\\s*(?:--|[:.]|\\(|\\u2014|\\u2013|\\s+[A-Z\\[]))`);
+  const replacements: Array<[string, string]> = [];
+  let changed = false;
+  const out = String(text || '')
+    .split('\n')
+    .map(l => {
+      if (rx.test(l) && !/^\s*VERDICT\s+SUMMARY\s*:/i.test(l)) {
+        const nw = `VERDICT SUMMARY: ${f1} (superseded original ${f0.toLowerCase()} summary after send-back; see RESULT and KEYSTONE)`;
+        replacements.push([l, nw]);
+        changed = true;
+        return nw;
+      }
+      return l;
+    })
+    .join('\n');
+  return { text: changed ? out : String(text || ''), changed, replacements };
 }

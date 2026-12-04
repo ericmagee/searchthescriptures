@@ -10,6 +10,7 @@ import {
   type HandlerName,
 } from '../core/contracts.ts';
 import { runAssumeCheckBuild, type AssumeCheckBuildInput } from './assume_check_build.ts';
+import { runCallCostsCollect, type CallCostsCollectInput } from './call_costs.ts';
 import {
   runEs2Adjudicate,
   runResendBuild,
@@ -18,6 +19,7 @@ import {
 } from './enforcer_resend.ts';
 import { runPanelCheck, type PanelCheckInput } from './panel_check.ts';
 import { runParseJudgment, type ParseJudgmentInput } from './parse_judgment.ts';
+import { runPartialJudgmentsCollect, type PartialJudgmentsCollectInput } from './partial_judgments.ts';
 import {
   runCureUnwrapHandler,
   runGateEvaluateHandler,
@@ -26,8 +28,10 @@ import {
   type GateEvaluateHandlerInput,
   type SendBackApplyHandlerInput,
 } from './phase3_routes.ts';
+import { runProviderRoute, type ProviderRouteHandlerInput } from './provider_route.ts';
 import { runRereadBuild, runRereadRecord, type RereadBuildInput, type RereadRecordInput } from './reread.ts';
 import { runValidateReviewDecision, type ValidateReviewDecisionInput } from './review_decision.ts';
+import { runRoundAudit, type RoundAuditHandlerInput } from './round_audit.ts';
 import { runScorePanel, type ScorePanelInput } from './score_panel.ts';
 import { runSendbackExtract, type SendBackExtractInput } from './sendback_extract.ts';
 
@@ -48,6 +52,10 @@ export const HANDLERS: Record<HandlerName, HandlerFn> = {
   'cure-unwrap': input => runCureUnwrapHandler(input as unknown as CureUnwrapHandlerInput),
   'sendback-apply': input => runSendBackApplyHandler(input as unknown as SendBackApplyHandlerInput),
   'gate-evaluate': input => runGateEvaluateHandler(input as unknown as GateEvaluateHandlerInput),
+  'provider-route': input => runProviderRoute(input as unknown as ProviderRouteHandlerInput),
+  'round-audit': input => runRoundAudit(input as unknown as RoundAuditHandlerInput),
+  'partial-judgments-collect': input => runPartialJudgmentsCollect(input as unknown as PartialJudgmentsCollectInput),
+  'call-costs-collect': input => runCallCostsCollect(input as unknown as CallCostsCollectInput),
 };
 
 export function isSupportedHandler(name: string): name is HandlerName {

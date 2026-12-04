@@ -217,6 +217,7 @@ function createVp4Parser() {
       const q = vp4Q1(ln);
       const hit = B3.find(x => vp4Same(x.q, q));
       if (hit && have.has(hit.n)) continue;
+      if (!hit && have.size) continue;
       out.push({
         side: 'CHALLENGER',
         n: hit ? hit.n : 90 + k,
@@ -250,7 +251,7 @@ export function vp524Verses(ts: unknown[]): VerseQuote[] {
   };
   for (const t of ts) {
     for (const m of String(t || '').matchAll(
-      /((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d+:\d+(?:[-\u2013]\d+)?)(?: margin)?:?[ \t]*["\u201c]([^"\u201d\n]{2,})["\u201d]/g,
+      /((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d+:\d+(?:[-\u2013]\d+)?)(?: margin)?:?[ \t]*(?:(?:[\u2014\u2013]|--)[ \t]*)?["\u201c]([^"\u201d\n]{2,})["\u201d]/g,
     )) {
       put(m[1], m[2]);
     }
@@ -408,9 +409,9 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
             for (const raw of body.split('\n')) {
               const l = raw.replace(/[*_\x60]+/g, '').trim();
               if (!l) continue;
-              const rm = l.match(/^(?:[-•]\s*)?((?:[1-3]\s)?[A-Za-z][A-Za-z ]*?\s\d+:\d+(?:\s*[-–,]\s*\d+)*)/);
+              const rm = l.match(/^(?:[-\u2022]\s*)?(?:\[L[1-4]\]\s*)?((?:[1-3]\s)?[A-Za-z][A-Za-z ]*?\s\d+:\d+(?:\s*[-\u2013,]\s*\d+)*)/);
               if (!rm) continue;
-              const q = l.slice(rm[0].length).match(/^\s*(?:margin\s*)?:?\s*["“]([\s\S]*?)["”]/);
+              const q = l.slice(rm[0].length).match(/^\s*(?:margin\s*)?:?\s*(?:(?:[\u2014\u2013]|--)\s*)?["\u201c]([\s\S]*?)["\u201d]/);
               const mm = l.match(/(?:--|—)\s*MEANS\s*:\s*(.*?)(?:\s+(?:--|—)\s+|\s*\|\s*PROVEN\b|$)/i);
               presses.push({
                 side,

@@ -1,6 +1,11 @@
 export const SERVICE_NAME = 'truth-debate-engine-ts';
-export const SERVICE_VERSION = '0.4.0';
+export const SERVICE_VERSION = '0.5.0';
 export const SCHEMA_VERSION = '2026-11-28.phase0.v1';
+
+/** Live Rev 40/41 provider HTTP request timeout (1500s). */
+export const PROVIDER_TIMEOUT_MS = 1_500_000;
+/** Live Rev 40/41 panel completion deadline (1560s). */
+export const PANEL_DEADLINE_MS = 1_560_000;
 
 export const SUPPORTED_HANDLERS = [
   'panel-check',
@@ -17,6 +22,10 @@ export const SUPPORTED_HANDLERS = [
   'cure-unwrap',
   'sendback-apply',
   'gate-evaluate',
+  'provider-route',
+  'round-audit',
+  'partial-judgments-collect',
+  'call-costs-collect',
 ] as const;
 
 export type HandlerName = (typeof SUPPORTED_HANDLERS)[number];
