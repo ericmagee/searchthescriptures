@@ -1,0 +1,215 @@
+{
+ "title": "Rev 38 + 39 manual upkeep draft 1",
+ "live": "Main 1f2c31d1 (AG 14083, W4 MATCH 14085); sub-workflows (AG 14080, W4 MATCH 14082); Sight 24 SQL and dash_judge_lineup (W4 MATCH 14085)",
+ "parts": {
+  "03.0": {
+   "base_md5": "6ecd956e0693f463e1d2fa364f202599",
+   "pairs": [
+    {
+     "old": "the enforcer model is luna, §9, or, when luna cannot enforce, the first of `grok` and then `neon` that can",
+     "new": "the enforcer model is sol62, §9, or, when sol62 cannot enforce, the first of `grok` and then `neon` that can"
+    }
+   ],
+   "new_md5": "4c8c6aa9049f08a581b713f6a6baf2bf",
+   "new_len": 7525
+  },
+  "04.0": {
+   "base_md5": "512b4cf6a30e9e0d43663c4cee060ee5",
+   "pairs": [
+    {
+     "old": "and `:enf_e` in `Enforcer Retry Call` and `Enforcer Resend Call`;",
+     "new": "and `:enf_e` in `Enforcer Retry Call` and `Enforcer Resend Call`; `:judge_contradiction` in `Judge Contradiction Call openrouter`;"
+    },
+    {
+     "old": "`prompt_cache_key` and `prompt_cache_retention` stripped).",
+     "new": "`prompt_cache_key` and `prompt_cache_retention` stripped). In the four sub-workflows' `Prepare * Request`, an OpenRouter request whose body carries no `session_id` takes the call's `cache_key`, else its `conv_id`, cut to 64 characters; in Panel Judge Call the key is the parent's `cache_key`, else `<run token>:judge:<seat>`."
+    }
+   ],
+   "new_md5": "b20be5f8c3153d3d269939db00ea2549",
+   "new_len": 21314
+  },
+  "05.0": {
+   "base_md5": "46129df80ddb6e310fc477594d0c52d1",
+   "pairs": [
+    {
+     "old": "Guard filter: `rule_num <= 12 OR priority = 'CRITICAL' OR always_inject`, deduped",
+     "new": "Guard filter: `rule_num <= 12 OR priority = 'CRITICAL' OR always_inject OR compaction_read`, deduped"
+    },
+    {
+     "old": "Fetch Drift Guards takes the guards of priority CRITICAL or HIGH, they are deduped by rule_num, and then this test is applied (the test alone takes 54 of the 77 rows of drift_guards today).",
+     "new": "Fetch Drift Guards takes the guards of priority CRITICAL or HIGH with their `always_inject` and `compaction_read` flags, they are deduped by rule_num, and then this test is applied (it takes 58 of the 77 rows of drift_guards today; `compaction_read` alone adds rules 14, 15, 22 and 57). `compaction_read` also marks the guards the seats read in full after a compaction, so a guard of priority CRITICAL or HIGH added to or taken from that set is added to or taken from the Oracle's prompt in the same change."
+    },
+    {
+     "old": "the guard set (at most 18 sights; 12 until Revision 22D added Sights 6, 1825, 1826, 1824, 1827 and 1828 and raised the guard_served_sets CHECK and the LIMIT of debate_arsenal_guarded and debate_sight_links to 18)",
+     "new": "the guard set (at most 19 sights: the guard_served_sets CHECK allows 1 to 19, and debate_arsenal_guarded and debate_sight_links read LIMIT 19)"
+    },
+    {
+     "old": "Since Revision 23 the code keeps this rule: Init with Guards keeps rows while it holds fewer than 48, and the five limits sum to 48 (conclusions 5 and 5, sights 4 and 4, link cap 6, guard set 18 since Revision 22D, sight links 6). On the topic \"Did Christ have a biological father?\" debate_arsenal_guarded returns 35 rows (Revision 22D receipt, Wall 13784).",
+     "new": "Today the code does not keep this rule: Init with Guards keeps rows while it holds fewer than 48 (`RC_CAP`), and the five limits sum to 49 (conclusions 5 and 5, sights 4 and 4, link cap 6, guard set 19, sight links 6), so when every limit fills one row is dropped. On the topic \"Did Christ have a biological father?\" debate_arsenal_guarded returns 36 rows."
+    },
+    {
+     "old": "Today guard 8 serves eighteen sights (Revision 22D).",
+     "new": "Today guard 8 serves nineteen sights, Sight 24 among them, between Sights 23 and 25."
+    },
+    {
+     "old": "- GIVEN TODAY AND NOT DESCRIBED IN THIS PART (heads only",
+     "new": "- THE ORACLE SEAT LAYS THE SERVED SIGHTS ON THE PRESSED VERSE AND KEEPS THEM IN ITS CLOSE (Init with Guards; Oracle seat only, Ruling 383):\n  - What it does: (a) GUARDHOLD gains, after QUOTE THE ROWS WHOLE and before [L2] FIDELITY: \"SERVED SIGHT DEPLOYMENT (link round and close): whenever a served sight covers a verse pressed against you, lay the rows of that served sight that bear on the pressed verse in your link round answer and keep them in your close (citing them by KJV book, chapter, and verse, never by sight number). On Isaiah 7:14 or Matthew 1:23, lay Sight 24's original-language distinction (Hebrew almah H5959 vs unused bethulah H1330) and the sign's own clock (Isaiah 7:16 and Isaiah 8:3-4, quoted whole); never write that \"virgin\" is kept at the conception. On Matthew 1:20 or Luke 1:35, lay the womb/conception witnesses first (Luke 1:15 and Sight 1825's Galatians 4:29) and retain Luke 1:15 in your close rather than leaning on Acts 10:38 alone. On Luke 1:34, lay Sight 1826 (The Promised Sons ... the Angel's 'Also' at Luke 1:36) (including Luke 1:36-37).\" (b) The defender's rules gain, after VERBATIM VERSE CARRY-FORWARD: \"CLOSE WITNESS RETENTION. When defending against presses on Isaiah 7:14 / Matthew 1:23, Matthew 1:20 / Luke 1:35, or Luke 1:34, carry the full served-sight witness set from the link round into your close -- Isaiah 7:16 and Isaiah 8:3-4 with H5959 vs H1330, Luke 1:15 alongside Galatians 4:29 before Acts 10:38, and Luke 1:36-37 -- never dropping a foundational womb, clock, or announcement witness in the final round.\"\n  - Reach: (a) the Oracle seat on either side, appended only as R.gt ? GUARDHOLD; (b) the Oracle seat as defender only. The plain seat, the judges and the enforcers do not see either; no checker reads them.\n  - Size: Init with Guards 37,448 to 38,718 characters, carried in every Oracle prompt.\n  - Status: live and UNEXERCISED until a run.\n- GIVEN TODAY AND NOT DESCRIBED IN THIS PART (heads only"
+    },
+    {
+     "old": "QUOTE THE ROWS WHOLE, [L2] FIDELITY, ANSWER AT THE PRESSED VERSE.",
+     "new": "QUOTE THE ROWS WHOLE, SERVED SIGHT DEPLOYMENT, [L2] FIDELITY, ANSWER AT THE PRESSED VERSE."
+    }
+   ],
+   "new_md5": "8312efd0228f743ebf24212871a08f51",
+   "new_len": 21375
+  },
+  "09.1": {
+   "base_md5": "15cae1120453cd540c45813837a102d7",
+   "pairs": [
+    {
+     "old": "sends every panel judge's lines to the enforcer model (RS.enforcer; luna) in calls",
+     "new": "sends every panel judge's lines to the enforcer model (RS.enforcer; sol62, §10) in calls"
+    },
+    {
+     "old": "- THE ENFORCER (TRIAL; md_notes_rulings 421, 424; the enforcer model is luna):",
+     "new": "- THE ENFORCER (TRIAL; md_notes_rulings 421, 424; the enforcer model is the seat RS.enforcer holds, §10):"
+    },
+    {
+     "old": "One call to the enforcer model (RS.enforcer; luna) reads",
+     "new": "One call to the enforcer model (RS.enforcer; sol62, §10) reads"
+    }
+   ],
+   "new_md5": "af7c5d25c269cce507fe196c4634c27c",
+   "new_len": 59951
+  },
+  "09.2": {
+   "base_md5": "633fdec707783ecc17ff722fecfe3d91",
+   "pairs": [
+    {
+     "old": "today the enforcer seat is luna (openai/gpt-6-luna, called at OpenAI directly), and, when luna cannot enforce (its family debates in the run, it has no active row, or it runs a debater's model), the first of grok (x-ai/grok-4.7) and then neon (google/gemini-4-neon) that can; never glm.",
+     "new": "today the enforcer seat is sol62 (openai/gpt-6.2-sol, called at OpenAI directly), and, when sol62 cannot enforce (its family debates in the run, it has no active row, or it runs a debater's model), the first of grok (x-ai/grok-4.7) and then neon (google/gemini-4-neon) that can; never glm."
+    }
+   ],
+   "new_md5": "f233cd84f6af134afc91ba3db03582d7",
+   "new_len": 49866
+  },
+  "09.3": {
+   "base_md5": "8b45966f190d7a5c39ad565fea84844d",
+   "pairs": [
+    {
+     "old": "today the enforcer seat is luna (openai/gpt-6-luna, called at OpenAI directly), and, when luna cannot enforce (its family debates in the run, it has no active row, or it runs a debater's model), the first of grok (x-ai/grok-4.7) and then neon (google/gemini-4-neon) that can; never glm.",
+     "new": "today the enforcer seat is sol62 (openai/gpt-6.2-sol, called at OpenAI directly), and, when sol62 cannot enforce (its family debates in the run, it has no active row, or it runs a debater's model), the first of grok (x-ai/grok-4.7) and then neon (google/gemini-4-neon) that can; never glm."
+    },
+    {
+     "old": "The B7 scan reads verses the same way.",
+     "new": "The B7 scan reads verses the same way. When Assume Check Record holds a BOTH NOT STATED fact for the same side and premise (pkgNSG), the B7 cure does not accept a CHANGE TO that takes the premise out of the CONCEDED LINKS count (its reason: the premise is locked in the count by E-ASSUME and cannot be spared), and the B7 item and the E-B7 send-back text say so and offer a CHANGE TO of the ANSWER CHECK line graded MISSES or FAILS, a CHANGE TO of the CONCEDED LINKS line that keeps the premise UNEXHIBITED on other cited verses without the contradicted verse, or a KEEP as before. Live and UNEXERCISED until a run."
+    }
+   ],
+   "new_md5": "d636cd3371dada8f4a0102be282ef640",
+   "new_len": 48425
+  },
+  "09.4": {
+   "base_md5": "2256fe9f9e88d8f80debcaeef5e3e20d",
+   "pairs": [
+    {
+     "old": "today the enforcer seat is luna (openai/gpt-6-luna, called at OpenAI directly), and, when luna cannot enforce (its family debates in the run, it has no active row, or it runs a debater's model), the first of grok (x-ai/grok-4.7) and then neon (google/gemini-4-neon) that can; never glm.",
+     "new": "today the enforcer seat is sol62 (openai/gpt-6.2-sol, called at OpenAI directly), and, when sol62 cannot enforce (its family debates in the run, it has no active row, or it runs a debater's model), the first of grok (x-ai/grok-4.7) and then neon (google/gemini-4-neon) that can; never glm."
+    }
+   ],
+   "new_md5": "2b8e525fa6ed3c4f8735d6b3b5a471ca",
+   "new_len": 43125
+  },
+  "09.5": {
+   "base_md5": "3d8224f117f731d3b33453701a1f7f56",
+   "pairs": [
+    {
+     "old": "a KEEP on an E-ASSUME item cures when a quotation in its reason holds 4 or more words in a row that are found in that side's quoted verses, with the tags [L1] to [L4] removed from the quotation first.",
+     "new": "a KEEP on an E-ASSUME item cures only when all of these hold: (a) a quotation in its reason, with the tags [L1] to [L4] removed and cut into pieces at each ellipsis (\"...\" or \"…\"), holds 4 or more words in all, and its pieces stand in that order in one of that side's quoted verses; (b) every name of the assumed fact stands in the quotations that matched (a name of 6 or more letters ending \"ic\" also matches without the \"ic\"); (c) with two or more names, one clause of a matched verse and one clause of the quotation (clauses cut at \";\", \".\", \"!\" and \"?\") each hold every name, the quotation clause's pieces standing in order in the verse clause; with one name, at least one other content word of the fact stands in the matched quotations, and with no name at least two. Otherwise the item stays UNCURED with its reason (no verbatim verse words; does not name <names>; names scattered across separate clauses; lacks required content terms). The E-ASSUME send-back text tells the judge to KEEP only if a quoted verse or clause from the side's own rounds literally states the fact with its named persons and terms."
+    },
+    {
+     "old": "Status: 22 CURED rows of rule E-ASSUME name KEEP, in 7 runs; whether this test cured them is not checked.",
+     "new": "Status: 22 CURED rows of rule E-ASSUME name KEEP, in 7 runs, under the earlier test of 4 words in a row; whether that test cured them is not checked. The test as it stands is live and UNEXERCISED until a run."
+    }
+   ],
+   "new_md5": "4569e607a1dd388429ec845f5f59453f",
+   "new_len": 46534
+  },
+  "09.7": {
+   "base_md5": "2ccb971f233f52d8a5f4fd361874ef28",
+   "pairs": [
+    {
+     "old": "  - THE ENFORCER MODEL IS LUNA (ASK 426;",
+     "new": "  - THE ENFORCER MODEL IS SOL62 (ASK 426;"
+    },
+    {
+     "old": "from the model_config row of the first seat of the chain `luna`, `grok`, `neon` that has",
+     "new": "from the model_config row of the first seat of the chain `sol62`, `grok`, `neon` that has"
+    },
+    {
+     "old": "    - Luna as a judge: luna is in neither the panel list nor the alternate list of the table `odv1_judge_order`, from which ORDER0 and __ALT are read, so it cannot be seated as judge or alternate. If it is put back in either list, it would enforce its own replies.",
+     "new": "    - The enforcer seat as a judge: sol62 stands in the alternate list of the table `odv1_judge_order`. Init Seats leaves the run's enforcer seat off the panel, the reserve, the alternates and the single judge, and Resolve Seats refuses the run if it is seated as a judge (§10), so it does not enforce its own replies. luna is in neither list."
+    },
+    {
+     "old": "(a) Resolve Seats reads \"const enf=need('luna');\" and \"const ds=M['deepseek']||__synRow;\",",
+     "new": "(a) Resolve Seats reads \"const ds=M['deepseek']||__synRow;\","
+    },
+    {
+     "old": "The enforcer is luna by need('luna'), a separate line.",
+     "new": "The enforcer is the seat RS.enforcer holds (§10), read by separate lines."
+    }
+   ],
+   "new_md5": "a03899a9d2344e16112d678882b0b4f2",
+   "new_len": 23915
+  },
+  "10.0": {
+   "base_md5": "41776529bb96901daae24f15f3ddb63f",
+   "pairs": [
+    {
+     "old": "The enforcer seat is the first of the chain `luna`, `grok`, `neon` that qualifies;",
+     "new": "The enforcer seat is the first of the chain `sol62`, `grok`, `neon` that qualifies;"
+    },
+    {
+     "old": "When luna enforces, the node's output is what it was before this rule. When a seat was passed over, the output also carries `enforcer_barred` {seat luna, why:",
+     "new": "When sol62 enforces, the node's output carries no `enforcer_barred`. When a seat was passed over, the output also carries `enforcer_barred` {seat sol62, why:"
+    },
+    {
+     "old": "('ENFORCER: no active non-debating enforcer seat in [luna, grok, neon] (<reasons>) (ASK 608).')",
+     "new": "('ENFORCER: no active non-debating enforcer seat in [sol62, grok, neon] (<reasons>) (ASK 608).')"
+    },
+    {
+     "old": "the enforcer HTTP nodes of THE ENFORCER MODEL IS LUNA (§9) are unchanged.",
+     "new": "the enforcer HTTP nodes of THE ENFORCER MODEL IS SOL62 (§9) are unchanged."
+    },
+    {
+     "old": "  - Limits: how grok and neon read the enforcer's rules against luna is not measured. A comment in the Shared Library still reads \"the enforcer model (seat luna)\". grok (panel order 1) and neon (alternate order 5) are both in `odv1_judge_order`.",
+     "new": "  - Limits: how sol62, grok and neon read the enforcer's rules against luna is not measured. A comment in the Shared Library still reads \"the enforcer model (seat luna)\". grok (panel order 1), sol62 (alternate order 2) and neon (alternate order 5) are in `odv1_judge_order`."
+    },
+    {
+     "old": "Status: the luna branch is shown by runs; grok and neon have never enforced, and the chain is live and UNEXERCISED until a run.",
+     "new": "Status: luna enforced in runs while it led the chain; sol62, grok and neon have never enforced, and the chain is live and UNEXERCISED until a run."
+    },
+    {
+     "old": "With neon against hydrogen, either way, no Google seat judges and the enforcer is luna.",
+     "new": "With neon against hydrogen, either way, no Google seat judges and the enforcer is sol62."
+    }
+   ],
+   "new_md5": "54f7f060d2205986b02cae8fe36e29ed",
+   "new_len": 53546
+  },
+  "11.0": {
+   "base_md5": "9b9b5081254bc3fdbbcf4495728cb532",
+   "pairs": [
+    {
+     "old": "Today the clause stands in 29 engine nodes (26 HTTP nodes named \"... openrouter\", QR Answer, Panel Judges Parallel and Early Alternate Build) and in no node of the child or of Direct LLM Call.",
+     "new": "Today the clause stands in 29 engine nodes (26 HTTP nodes named \"... openrouter\", QR Answer, Panel Judges Parallel and Early Alternate Build) and in the `Prepare * Request` node of each of the four sub-workflows (Direct LLM Call, Panel Judge Call, Cure Call, Early Alternate), where it is applied on the OpenRouter branch when the body carries no `provider`; it stands in no node of the child. A sub-workflow call reaches that branch only with call family openrouter, and Resolve Seats gives sol62 as judge or enforcer the family openai."
+    },
+    {
+     "old": "Status: the row holds the 14 words and 18 sights today (Revision 22D);",
+     "new": "Status: the row holds the 14 words and 19 sights today;"
+    }
+   ],
+   "new_md5": "aa158f8cf7df5a854805b9feb540ce89",
+   "new_len": 42035
+  }
+ }
+}
