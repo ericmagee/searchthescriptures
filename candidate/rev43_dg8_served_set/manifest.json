@@ -1,0 +1,114 @@
+{
+  "package": "rev43_dg8_served_set",
+  "option": "Option 1 (WALL-14251 & WALL-14265 item 5a, pending explicit operator ruling before any live execution)",
+  "status": "OFFLINE_STAGED_ONLY",
+  "guard_served_sets_dg8": {
+    "prior_cap": 19,
+    "new_cap": 25,
+    "ordering_note": "Preserves exact Rev 39 priority ordinality (positions 1..19) because debate_arsenal_guarded orders by unnest(...) WITH ORDINALITY; appends 31,38,560,561,830,831 at positions 20..25",
+    "prior_sights": [
+      1578,
+      1822,
+      519,
+      10,
+      8,
+      9,
+      32,
+      23,
+      24,
+      25,
+      50,
+      55,
+      266,
+      6,
+      1825,
+      1826,
+      1824,
+      1827,
+      1828
+    ],
+    "added_sights": [
+      31,
+      38,
+      560,
+      561,
+      830,
+      831
+    ],
+    "held_out_sights": [
+      7
+    ],
+    "new_sights_priority": [
+      1578,
+      1822,
+      519,
+      10,
+      8,
+      9,
+      32,
+      23,
+      24,
+      25,
+      50,
+      55,
+      266,
+      6,
+      1825,
+      1826,
+      1824,
+      1827,
+      1828,
+      31,
+      38,
+      560,
+      561,
+      830,
+      831
+    ],
+    "status_filter_check": "Verified: debate_arsenal_guarded, debate_sight_links, and Rev 42 Init with Guards (RC_CAP=49) filter only on coalesce(s.production_safe, true) with ZERO status filter; OPEN Sight 560 and SUBSTANTIALLY_SUPPORTED Sights 561,830,831 all pass through whole."
+  },
+  "functions": {
+    "debate_arsenal_guarded": {
+      "signature": "public.debate_arsenal_guarded(p_topic text)",
+      "prior_prosrc_md5": "650884473122e7e785077491b5955e15",
+      "prior_prosrc_len": 2134,
+      "new_prosrc_md5": "8e18b6e4f0e68e0e9ecbce4fe933588f",
+      "new_prosrc_len": 2134,
+      "grants": "REVOKE PUBLIC, authenticated; GRANT anon, service_role, lab_seat (ASK 494 A2)"
+    },
+    "debate_sight_links": {
+      "signature": "public.debate_sight_links(p_topic text, p_sight_cap integer, p_char_cap integer)",
+      "prior_prosrc_md5": "c6098c2b79abc1690e69f1bd46ecb711",
+      "prior_prosrc_len": 3180,
+      "new_prosrc_md5": "295fe6f7d07fb27853ae64fcf156f82b",
+      "new_prosrc_len": 3180,
+      "grants": "REVOKE PUBLIC, authenticated; GRANT anon, service_role, lab_seat (ASK 494 A2)"
+    }
+  },
+  "files": {
+    "sql_editor_ddl_constraint_rev43.sql": {
+      "bytes": 2001,
+      "sha256": "5126c90faf8758b2b78402fd7456d950bcb375dcb48f6592a2e09f92978b1e99"
+    },
+    "sql_rev43_dg8_dml_and_funcs.sql": {
+      "bytes": 14501,
+      "sha256": "9553b0c2ac07861792097e1d305868f87374889c73164dbeac7c63f722954f51"
+    },
+    "revert_rev43_dg8_served_set.sql": {
+      "bytes": 11799,
+      "sha256": "7fa4ddc1373337234019355ac559220f885d8526f5030d370f056543a23c72dd"
+    },
+    "revert_rev43_dg8_dml_and_funcs_only.sql": {
+      "bytes": 11344,
+      "sha256": "6a1057ebc2df791446126db0b5eb47d34164823291a65dbcb542875035b294cd"
+    },
+    "revert_sql_editor_ddl_constraint_rev43.sql": {
+      "bytes": 1920,
+      "sha256": "0f8daaaa0bcae695ce1aeca91ed3a4f840a40031f81cacec0ad1790816f21ba8"
+    },
+    "verify_rev43_dg8_served_set.js": {
+      "bytes": 10052,
+      "sha256": "fa08507129035b10de6a154f3b133f27608525734c3ada3ad5d90150a51ca7df"
+    }
+  }
+}
