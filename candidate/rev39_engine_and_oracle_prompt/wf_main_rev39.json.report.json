@@ -4,7 +4,7 @@
   "base_sha256": "eaae438e7b06721fde59083e51b1d3562aa2d66f956b5fa97b5f6ff79b492b12",
   "base_versionId": "4dff7b03-941b-4148-9907-95521914f91e",
   "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev39_engine_and_oracle_prompt\\patch_rev39_main.json",
-  "patch_sha256": "0bc6ec0ed75edac8aee6a72f27e5ab93dc2484e323a6ac3b55f04c7fe079b0c5",
+  "patch_sha256": "86223374ccdb8cdb3e483b9d939d22939698100561dac04c88b748a82d0fdd6f",
   "base_lib_sha16": "818dcd14a1fceecb",
   "new_lib_sha16": "cfd91fb68701f4da",
   "base_map_sha16_engine": "e6f5fb982bc94a0d",
@@ -453,9 +453,9 @@
       "node": "Init with Guards",
       "type": "n8n-nodes-base.code",
       "old_sha256": "ff5eec696c094c8794b048a600ea087e05199584b64c7aade87353a90636266e",
-      "new_sha256": "c5bd831b1fc2f2d082f988ec4eed667ebeeab45e878980abfad4e09e57f85b33",
+      "new_sha256": "8171dd3e7dc5875fb83ab9d22a678d4a374f10d527d0ed8a220d33b7659b81a5",
       "old_len": 37448,
-      "new_len": 38682
+      "new_len": 38718
     },
     {
       "workflow": "moMxiV4Irg1uRBZN",
@@ -528,7 +528,7 @@
     {
       "id": "rev39_op10_init_guards_served_sight_discipline",
       "occurrences": 1,
-      "delta_chars": 814,
+      "delta_chars": 850,
       "target": "Init with Guards"
     },
     {
@@ -572,5 +572,5 @@
   },
   "verify_no_new_computed_dollar": true,
   "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev39_engine_and_oracle_prompt\\wf_main_rev39.json",
-  "out_sha256": "096bbcb9b3997445f72a89a38002e46523fc8dd4663ce67e6243ec17d3d0081b"
+  "out_sha256": "41130c537babc7b84001152065cf472c17244c0c77335f39f00f3ff8ae51a18c"
 }

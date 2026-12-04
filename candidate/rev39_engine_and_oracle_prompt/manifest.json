@@ -9,7 +9,7 @@
   "base_map_sha16_engine": "e6f5fb982bc94a0d",
   "new_map_sha16_engine": "e3f448069c97402f",
   "candidate_file": "candidate/rev39_engine_and_oracle_prompt/wf_main_rev39.json",
-  "candidate_sha256": "096bbcb9b3997445f72a89a38002e46523fc8dd4663ce67e6243ec17d3d0081b",
+  "candidate_sha256": "41130c537babc7b84001152065cf472c17244c0c77335f39f00f3ff8ae51a18c",
   "report_file": "candidate/rev39_engine_and_oracle_prompt/wf_main_rev39.json.report.json",
   "nodes_total": 500,
   "nodes_changed_count": 5,
@@ -43,10 +43,10 @@
       "id": "cdc211ba-1d32-40ea-9eb5-fd81a157276c",
       "node_type": "n8n-nodes-base.code",
       "base_sha256": "ff5eec696c094c8794b048a600ea087e05199584b64c7aade87353a90636266e",
-      "cand_sha256": "c5bd831b1fc2f2d082f988ec4eed667ebeeab45e878980abfad4e09e57f85b33",
+      "cand_sha256": "8171dd3e7dc5875fb83ab9d22a678d4a374f10d527d0ed8a220d33b7659b81a5",
       "base_len": 37448,
-      "cand_len": 38682,
-      "delta_chars": 1234
+      "cand_len": 38718,
+      "delta_chars": 1270
     },
     "Resolve Seats": {
       "id": "822e07a0-b7f5-418f-bf4d-82985ecf316a",

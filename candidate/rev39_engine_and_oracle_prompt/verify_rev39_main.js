@@ -464,11 +464,13 @@ function main() {
 
     for (const op of [oracleDef, oracleChal]) {
       assert(op.includes('SERVED SIGHT DEPLOYMENT'));
+      assert(op.includes('whenever a served sight covers a verse pressed against you, lay the rows of that served sight that bear on the pressed verse in your link round answer and keep them in your close'));
+      assert(!op.includes('lay every verse named in that served sight'));
       assert(op.includes('Sight 24'));
       assert(op.includes('H5959') && op.includes('H1330'));
       assert(op.includes('Isaiah 7:16') && op.includes('Isaiah 8:3-4'));
       assert(op.includes('Luke 1:15') && op.includes('Sight 1825') && op.includes('Galatians 4:29') && op.includes('Acts 10:38'));
-      assert(op.includes('Sight 1826') && op.includes('Luke 1:36-37'));
+      assert(op.includes("Sight 1826 (The Promised Sons ... the Angel's 'Also' at Luke 1:36)") && op.includes('Luke 1:36-37'));
       assert(!/G4905|sunerchomai|cohabit/i.test(op), 'G4905 wording must be held per WALL-14059 D(2)');
     }
     assert(oracleDef.includes('CLOSE WITNESS RETENTION'));
