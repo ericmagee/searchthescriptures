@@ -1,0 +1,73 @@
+{
+  "name": "REV40-MAIN-PANEL-AND-ROUNDS",
+  "expect_base_versionId": "1f2c31d1-91a9-4316-b881-85de0d3f11d6",
+  "expect_lib_sha16": "cfd91fb68701f4da",
+  "description": "Revision 40 Package A (Main moMxiV4Irg1uRBZN): (1) Panel Judges Done? 980000->1560000 ms + Panel Reserve openrouter 900000->1500000 ms; (2) N2 persist valid partial panel judgments on panel failure path preserving NO VERDICT and fail-closed Raise If Incomplete; (3) RC_CAP 48->49; (4) BUG-45020-3 pkgPIN count in C2B Extract & Build Save Body AUDIT v47; (5) W4 once-in-full-per-round anti-bloat (PLY-safe) + generic symmetric [L2] whole-gloss discipline.",
+  "ops": [
+    {
+      "id": "rev40_op1_rc_cap_49",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "const RC_CAP=48;",
+      "replace": "const RC_CAP=49;"
+    },
+    {
+      "id": "rev40_op2_l2_symmetric_gloss_rule",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "A Hebrew or Greek word [L2] counts only as the word that stands behind a KJV verse the same block quotes, and it never replaces the KJV's English.",
+      "replace": "A Hebrew or Greek word [L2] counts only as the word that stands behind a KJV verse the same block quotes, and it never replaces the KJV's English. Every [L2] meaning you cite must quote the lexicon gloss whole in its own words as served on the [L2] SHEET; never shorten, abbreviate with \\\"...\\\", or drop senses from a served gloss."
+    },
+    {
+      "id": "rev40_op3_l2_remove_shortened_run",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "[L2] FIDELITY. An [L2] meaning is the lexicon gloss as served, in its own words, or a shortened run of them marked with \\\"...\\\".",
+      "replace": "[L2] FIDELITY. An [L2] meaning is the lexicon gloss as served, quoted whole in its own words without shortening or dropping senses with \\\"...\\\"."
+    },
+    {
+      "id": "rev40_op4_w4_antibloat_winpanel",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "quote each verse you rely on, whole, in the KJV, and say in one sentence what it states.",
+      "replace": "quote each distinct verse you rely on whole in the KJV ONCE per round (at its first substantive use) and say in one sentence what it states; within that same round, cite that verse by book, chapter, and verse thereafter instead of re-pasting the full verse (or, where an [L1], [L3], or ANSWER line requires quoted words, quote only the short exact operative KJV phrase carrying your point verbatim from the verse sheet)."
+    },
+    {
+      "id": "rev40_op5_w4_antibloat_carry_forward",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "VERBATIM VERSE CARRY-FORWARD. Whenever you carry forward or re-quote a verse cited in an earlier round, copy it from the verse sheet word for word without altering, dropping, or paraphrasing any word; a misquoted verse is not counted.",
+      "replace": "VERBATIM VERSE CARRY-FORWARD. Quote each distinct verse whole ONCE per round on its first substantive use in that round, copying it from the verse sheet word for word; later in that same round, do not re-paste the whole verse -- cite it by book, chapter, and verse, or quote only an exact, unedited operative KJV phrase word for word on [L1], [L3], or ANSWER lines without altering or paraphrasing any word (a misquoted word is not counted)."
+    },
+    {
+      "id": "rev40_op6_c2b_extract_pin_check",
+      "target": "stub_upgrade",
+      "node": "C2B Extract",
+      "find": "return __A423(__O423,{side:'D',stop:null});  ",
+      "replace": "return __A423(__O423,{side:'D',stop:null}).map((it,idx)=>idx===0&&it&&it.json&&it.json.bar&&!Array.isArray(it.json.bar.pin_check)?{...it,json:{...it.json,bar:{...it.json.bar,pin_check:(()=>{try{return $('C2B Build').isExecuted&&Array.isArray($('C2B Build').first().json.pin_check)?$('C2B Build').first().json.pin_check:[];}catch(e){return [];}})()}}}:it);"
+    },
+    {
+      "id": "rev40_op7_bsb_audit_v47_pin_count",
+      "target": "stub_upgrade",
+      "node": "Build Save Body",
+      "find": "for(const b of __BARB){try{if(!b||!b.applies||!b.resent)continue;const __pv633=b.round==='CR4'?(()=>{try{return $('D4B Build').isExecuted?($('D4B Build').first().json.press_open||[]).length:0;}catch(e){return 0;}})():null; /* ASK 633: D4B alone checks pressed verses (ASK 628); D4B Extract does not carry press_open */FF.push('[AUDIT v47: ROUND RE-CALL (pkgBAR, pkgLAYB) -- SEAT: '+b.seat+' ('+b.side+'); ROUND: ['+b.round+']; SENT BACK: '+((b.first&&b.first.hits)||[]).length+' barred sentence(s); '+((b.layers&&b.layers.first&&b.layers.first.items)||[]).length+' layer point(s)'+(__pv633===null?'':'; '+__pv633+' pressed verse(s) with no ANSWER line')+'; KEPT: '+b.kept+' round ('+b.why+'); VOID: '+(b.void||[]).length+'.]');",
+      "replace": "for(const b of __BARB){try{if(!b||!b.applies||!b.resent)continue;const __pv633=b.round==='CR4'?(()=>{try{return $('D4B Build').isExecuted?($('D4B Build').first().json.press_open||[]).length:0;}catch(e){return 0;}})():null; /* ASK 633: D4B alone checks pressed verses (ASK 628); D4B Extract does not carry press_open */const __pin45020=b.round==='DR2'?(()=>{if(Array.isArray(b.pin_check))return b.pin_check.length;try{return $('C2B Build').isExecuted?($('C2B Build').first().json.pin_check||[]).length:0;}catch(e){return 0;}})():0;FF.push('[AUDIT v47: ROUND RE-CALL (pkgBAR, pkgLAYB) -- SEAT: '+b.seat+' ('+b.side+'); ROUND: ['+b.round+']; SENT BACK: '+((b.first&&b.first.hits)||[]).length+' barred sentence(s); '+((b.layers&&b.layers.first&&b.layers.first.items)||[]).length+' layer point(s)'+(__pin45020>0?'; '+__pin45020+' PROVEN IN round(s) that do not name the verse (pkgPIN)':'')+(__pv633===null?'':'; '+__pv633+' pressed verse(s) with no ANSWER line')+'; KEPT: '+b.kept+' round ('+b.why+'); VOID: '+(b.void||[]).length+'.]');"
+    },
+    {
+      "id": "rev40_op8_panel_judges_done_1560000",
+      "target": "node_param",
+      "node": "Panel Judges Done?",
+      "param_path": "conditions.conditions.0.leftValue",
+      "find": "> 980000;",
+      "replace": "> 1560000;"
+    },
+    {
+      "id": "rev40_op9_panel_reserve_openrouter_1500000",
+      "target": "node_param_num",
+      "node": "Panel Reserve openrouter",
+      "param_path": "options.timeout",
+      "expect_old": 900000,
+      "replace": 1500000
+    }
+  ]
+}

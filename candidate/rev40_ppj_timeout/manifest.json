@@ -1,0 +1,47 @@
+{
+  "package": "REVISION 40 PACKAGE 1 (REV40-PPJ-TIMEOUT)",
+  "workflow_id": "Y1VIsNB6KBrs1znP",
+  "workflow_name": "WALL-2024 Panel Judge Call",
+  "base_snapshot": "live_snapshots/wf_ppj_rev38_readback.json",
+  "base_versionId": "05fdf08c-da89-4d89-bca0-efad22243102",
+  "base_canon_md5": "5f2f8a68b7a61178000f4358fa6020e9",
+  "base_canon_bytes": 41627,
+  "candidate_canon_md5": "5f2f8a68b7a61178000f4358fa6020e9",
+  "candidate_canon_bytes": 41627,
+  "base_full_params_canon_md5": "1691efe244b37eab6e78ae735b61e029",
+  "base_full_params_canon_bytes": 45588,
+  "candidate_full_params_canon_md5": "7ce759bf9b8d14f1117fc78bddc9f801",
+  "candidate_full_params_canon_bytes": 45597,
+  "timeout_change_ms": {
+    "from": 900000,
+    "to": 1500000
+  },
+  "nodes_modified_count": 9,
+  "nodes_total": 18,
+  "nodes_modified": [
+    "Call deepseek",
+    "Call openai",
+    "Call gemini",
+    "Call grok",
+    "Call mimo",
+    "Call openrouter",
+    "Call anthropic",
+    "Call qwen",
+    "Call meta"
+  ],
+  "store_reply_timeout_preserved_ms": 60000,
+  "files": {
+    "wf_ppj_rev40.json": {
+      "bytes": 56454,
+      "sha256": "e8c0bce339451552fbc5364c79e6430bd362f5565883668af37f8ae18c042744"
+    },
+    "ops_rev40_ppj.json": {
+      "bytes": 5206,
+      "sha256": "f6b656a61e6e5421dda98bfa60a05d288d035b0b2d980b250c264263e908f32e"
+    },
+    "revert_rev40_ppj.json": {
+      "bytes": 5197,
+      "sha256": "2d1621ae0bfd26fdd968bfbf634677dda88f6088447943b1c0b5e8fb8072b700"
+    }
+  }
+}

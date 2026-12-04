@@ -1,0 +1,47 @@
+{
+  "package": "REV40-MAIN-PANEL-AND-ROUNDS",
+  "strictly_offline": true,
+  "base": {
+    "path": "live_snapshots/wf_main_rev38_39_readback.json",
+    "workflow_id": "moMxiV4Irg1uRBZN",
+    "versionId": "1f2c31d1-91a9-4316-b881-85de0d3f11d6",
+    "nodes_count": 500,
+    "lib_sha16": "cfd91fb68701f4da",
+    "map_sha16_engine": "e3f448069c97402f",
+    "bytes": 7571187,
+    "sha256": "416ba9a5289177550ec196d3be883aa407b77a1fa384102fe1b7a4495764d21a",
+    "md5": "561f0bf8644d525f07d7fad94c76348f"
+  },
+  "candidate": {
+    "path": "candidate/rev40_main_panel_and_rounds/wf_main_rev40.json",
+    "nodes_count": 504,
+    "lib_sha16": "cfd91fb68701f4da",
+    "map_sha16_engine": "e3f448069c97402f",
+    "bytes": 7506750,
+    "sha256": "91c74221cbccdf3b11a76ef034eafaa475d343e73b502629235328f5660e0cd9",
+    "md5": "74cc0b3b577e9753f615033dade42dbf",
+    "operations_count": 16
+  },
+  "artifacts": {
+    "patch": {
+      "path": "candidate/rev40_main_panel_and_rounds/patch_rev40_main.json",
+      "sha256": "0d0afeadae89d7541b55441587e639d081a06e99b1f59d6e6bc406acb2e9c6d2"
+    },
+    "ops": {
+      "path": "candidate/rev40_main_panel_and_rounds/ops_rev40_main.json",
+      "bytes": 142278,
+      "sha256": "536ddef55b14ae5952ce6fd93a79a382e71278153fcadd5d1e423d978224feb8",
+      "md5": "c313718964bbcc94470d60adab8251b3"
+    },
+    "revert": {
+      "path": "candidate/rev40_main_panel_and_rounds/revert_rev40_main.json",
+      "bytes": 131469,
+      "sha256": "30be57d0adb3838f5822b2077664b9e9620baf317450386a416735170a78b203",
+      "md5": "9c3d3a141138020855919b790fe6913a"
+    },
+    "report": {
+      "path": "candidate/rev40_main_panel_and_rounds/wf_main_rev40.json.report.json",
+      "sha256": "1c9aea507a32e1adc51da221a63f5b71e34ef622a2380ff550cb5e822f8093d5"
+    }
+  }
+}

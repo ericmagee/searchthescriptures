@@ -1,0 +1,175 @@
+{
+  "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev38_39_readback.json",
+  "base_versionId": "1f2c31d1-91a9-4316-b881-85de0d3f11d6",
+  "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev40_main_panel_and_rounds\\_tmp_patch_rev40_code.json",
+  "patch_sha256": "87a1e13a56efdf4fddf9af15b62f89b0ea8f86e5cf4ad30485e71ed6a963baff",
+  "lib_lines_changed": [],
+  "map_n_changed": {},
+  "nodes_changed": [
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Init with Guards",
+      "old_sha256": "8171dd3e7dc5875fb83ab9d22a678d4a374f10d527d0ed8a220d33b7659b81a5",
+      "new_sha256": "0c7cb75d249349d9b776bfa27d800c9668175d8dda3b1e1af76094cb771c1180",
+      "old_len": 38718,
+      "new_len": 39458,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "C2B Extract",
+      "old_sha256": "68ee4ba896076b7ab3201cdd0d9717bde8c1c67895cd35649bc1a82ebed7378c",
+      "new_sha256": "f0de3749b56d62b086707d92a2ee90ae8521553e6c8b760632bd4b6811521493",
+      "old_len": 4518,
+      "new_len": 4828,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Build Save Body",
+      "old_sha256": "d2c757e5c99470f141195f70292fdc2b8b373f7803d527cad4f44133be24ea17",
+      "new_sha256": "b45ec2c8530f50dda55a2c57f44b60a77a6e1f155b0b496074cfc0f0fbad8b0d",
+      "old_len": 79631,
+      "new_len": 79935,
+      "new_computed_dollar": 0
+    }
+  ],
+  "ops": [
+    {
+      "id": "rev40_op1_rc_cap_49",
+      "occurrences": 1,
+      "delta_chars": 0,
+      "target": "Init with Guards"
+    },
+    {
+      "id": "rev40_op2_l2_symmetric_gloss_rule",
+      "occurrences": 1,
+      "delta_chars": 185,
+      "target": "Init with Guards"
+    },
+    {
+      "id": "rev40_op3_l2_remove_shortened_run",
+      "occurrences": 1,
+      "delta_chars": 16,
+      "target": "Init with Guards"
+    },
+    {
+      "id": "rev40_op4_w4_antibloat_winpanel",
+      "occurrences": 1,
+      "delta_chars": 332,
+      "target": "Init with Guards"
+    },
+    {
+      "id": "rev40_op5_w4_antibloat_carry_forward",
+      "occurrences": 1,
+      "delta_chars": 207,
+      "target": "Init with Guards"
+    },
+    {
+      "id": "rev40_op6_c2b_extract_pin_check",
+      "occurrences": 1,
+      "delta_chars": 310,
+      "target": "C2B Extract"
+    },
+    {
+      "id": "rev40_op7_bsb_audit_v47_pin_count",
+      "occurrences": 1,
+      "delta_chars": 304,
+      "target": "Build Save Body"
+    }
+  ],
+  "lib_lines_appended": [],
+  "map_added": [],
+  "map_inserted": [],
+  "map_edits": [],
+  "map_moved": [],
+  "idx_built": true,
+  "new_lib_sha16": "cfd91fb68701f4da",
+  "base_lib_sha16": "cfd91fb68701f4da",
+  "new_map_sha16_engine": "e3f448069c97402f",
+  "base_map_sha16_engine": "e3f448069c97402f",
+  "connections_changed": [],
+  "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev40_main_panel_and_rounds\\_tmp_repacked_rev40.json",
+  "out_sha256": "92e021d611e9e327cfac7a6e4ec610ccaae7a16e83df2a6dc4c95318007cd78e",
+  "map_sources_changed": [],
+  "verify_main": {
+    "checks": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "failures": [],
+    "lib_sha16": "cfd91fb68701f4da",
+    "header_sha": "cfd91fb68701f4da",
+    "map_sha16_engine": "e3f448069c97402f"
+  },
+  "verify_rest_of_json_identical": true,
+  "verify_no_new_computed_dollar": true,
+  "ok": true,
+  "package": "REV40-MAIN-PANEL-AND-ROUNDS",
+  "base_sha256": "416ba9a5289177550ec196d3be883aa407b77a1fa384102fe1b7a4495764d21a",
+  "param_ops": [
+    {
+      "id": "rev40_op8_panel_judges_done_1560000",
+      "occurrences": 1,
+      "delta_chars": 1,
+      "target": "Panel Judges Done?.conditions.conditions.0.leftValue",
+      "old_sha256": "79de7334142fcc709a330d1694b7dcfc263af11b1cab1fb38e92af87b5ae0d3c",
+      "new_sha256": "88044d012012c91cdadb3981f3e02675e0ec245f2712513fae98fa9528431434"
+    },
+    {
+      "id": "rev40_op9_panel_reserve_openrouter_1500000",
+      "old_val": 900000,
+      "new_val": 1500000,
+      "target": "Panel Reserve openrouter.options.timeout",
+      "old_sha256": "a0863cfc1e8f2b27c387e5842077171b12cecab8ecccf3c94a3bbd0eb0594e96",
+      "new_sha256": "bae505e35baef14df374d0a3fe540d9efbf46e3b33ae7603ec4643b1fa9fe6c5"
+    }
+  ],
+  "n2_nodes_added": [
+    "Partial Judgments Collect",
+    "Partial Judgments Any?",
+    "Split Partial Judgments",
+    "Write Partial Judgments"
+  ],
+  "n2_connections_added": [
+    "Dry Failed?[1] -> Partial Judgments Collect",
+    "Partial Judgments Collect[0] -> Partial Judgments Any?",
+    "Partial Judgments Any?[0] -> Split Partial Judgments",
+    "Partial Judgments Any?[1] -> Panel Tokens",
+    "Split Partial Judgments[0] -> Write Partial Judgments",
+    "Write Partial Judgments[0] -> Panel Tokens"
+  ],
+  "final_out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev40_main_panel_and_rounds\\wf_main_rev40.json",
+  "final_out_sha256": "91c74221cbccdf3b11a76ef034eafaa475d343e73b502629235328f5660e0cd9",
+  "final_out_md5": "74cc0b3b577e9753f615033dade42dbf",
+  "final_verify_main": {
+    "workflow": "moMxiV4Irg1uRBZN",
+    "versionId": "1f2c31d1-91a9-4316-b881-85de0d3f11d6",
+    "lib_lines": 3953,
+    "header_sha": "cfd91fb68701f4da",
+    "lib_sha16": "cfd91fb68701f4da",
+    "map_sha16_engine": "e3f448069c97402f",
+    "map_sha16_all": "e5028c0e029868d0",
+    "code_nodes": 216,
+    "stub_nodes": 109,
+    "map_entries": 82,
+    "checks": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "failures": [],
+    "ok": true
+  }
+}
