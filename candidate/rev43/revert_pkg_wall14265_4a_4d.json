@@ -5,10 +5,10 @@
   "workflow": "moMxiV4Irg1uRBZN",
   "name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
   "versionId": "34a54d7c-7ee4-4f14-8190-7f5f21f824cc",
-  "base_file": "C:\\Users\\ericm\\AppData\\Local\\Temp\\rev43_pkg_mwp6wcl1\\wf_minus_wall14265_4a_4d.json",
-  "base_file_sha256": "da28da138a8fe3b4bc5bf630d143545039b175ee7333f0082635960075ac5730",
+  "base_file": "C:\\Users\\ericm\\AppData\\Local\\Temp\\rev43_pkg_vuqgperv\\wf_minus_wall14265_4a_4d.json",
+  "base_file_sha256": "8aef459fe8b2b94bfef8b78a268444f9a268914386f4dfbd9860367ea854b919",
   "cand_file": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev43\\wf_main_rev43_candidate.json",
-  "cand_file_sha256": "935c3788cccf55c2d213f8895410fc312066a59b8e0bd4fc9cf20e9dd83022f5",
+  "cand_file_sha256": "621842e2e95ff8f7a3f22b1d57e82ec4e01cea58d1a245ef7fadeccf401fc8fc",
   "nodes": [
    {
     "node": "Init with Guards",

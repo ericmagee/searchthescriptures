@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * Comprehensive Offline VM Replay & Adversarial Verification Suite for Revision 43 (candidate/rev43/).
- * Covers all 8 stacked packages against real candidate code (Main + Child + Shared Library):
- *   1. bug45137_3 (all 122 Close Enforcer Record & Judge Contradiction Record assertions + live parity)
- *   2. bug45270_1 (Send Back Build 60-item priority ordering on Run 45270 qwen4max 91 items + edge cases)
- *   3. bug45270_2 (LIB[3260] + Build Syn/Ind/Diag/Early Alt meta/ cache_control + Child Rev 27 stub rebuild)
- *   4. bug45270_3 (pkgRCD LIB[1477] 6.4e-1b + 6.4e-6 keystone link ID sync on Run 45270 grok 1334 + controls)
- *   5. bug45270_4 (L2C LIB[3574] + LIB[126] ### ANSWER: binding + Build Save Body L150 truncation removal)
- *   6. bug45270_5 (LIB[2788] pkgACX label + LIB[2946]/LIB[2508]/LIB[1831] E-GATE B7 multi-verse prompt & rejection)
- *   7. bug45270_6 (Citation Scan [L2] header carryover across Runs 45270, 45137, 45081 + unit controls)
- *   8. wall14265_4a_4d (Init with Guards __ORACLE_R41 Oracle-only topic-neutral additions & +0 non-oracle diff)
+ * Comprehensive Offline VM Replay & Adversarial Verification Suite for Revision 43 v2 (Path A, 7 packages).
+ * Covers all 7 stacked packages against real candidate code (Main + Child + Shared Library) + CER/JCR untouched check:
+ *   0. bug45137_3 cut (Close Enforcer Record & Judge Contradiction Record remain byte-identical to Rev 42 34a54d7c)
+ *   1. bug45270_1 (Send Back Build 60-item priority ordering on Run 45270 qwen4max 91 items + edge cases)
+ *   2. bug45270_2 (LIB[3260] + Build Syn/Ind/Diag/Early Alt strict meta/ only cache_control + Child Rev 27 stub rebuild)
+ *   3. bug45270_3 (pkgRCD LIB[1477] 6.4e-1b + 6.4e-6 keystone link ID sync on Run 45270 grok 1334 + controls)
+ *   4. bug45270_4 (L2C LIB[3574] #{1,4}+** + LIB[126] #{1,4} ### ANSWER: binding + Build Save Body L150 + Condition 7a/7b)
+ *   5. bug45270_5 (LIB[2788] pkgACX label + LIB[2946]/LIB[2508]/LIB[1831] E-GATE B7 multi-verse prompt & rejection)
+ *   6. bug45270_6 (Citation Scan [L2] header carryover across Runs 45270, 45137, 45081 + unit controls)
+ *   7. wall14265_4a_4d (Init with Guards __ORACLE_R41 Oracle-only topic-neutral additions & +0 non-oracle diff)
  */
 'use strict';
 
@@ -58,224 +58,14 @@ function readText(relPath) {
 }
 
 // ============================================================================
-// PACKAGE 1: REV43-BUG45137-3 (122 assertions ported onto stacked Rev 43)
+// BASELINE PARITY: bug45137_3 excluded -> Close Enforcer Record & JCR untouched
 // ============================================================================
-console.log('=== Package 1: REV43-BUG45137-3 (CER + JCR) ===');
+console.log('=== Baseline Parity: bug45137_3 excluded (CER & JCR == Rev 42 34a54d7c) ===');
 {
-  const cerCandCode = getNodeCode(candWf, 'Close Enforcer Record');
-  const jcrCandCode = getNodeCode(candWf, 'Judge Contradiction Record');
-  const cerBaseCode = getNodeCode(baseWf, 'Close Enforcer Record');
-  const jcrBaseCode = getNodeCode(baseWf, 'Judge Contradiction Record');
-
-  new vm.Script(`(function(){\n${cerCandCode}\n})()`, { filename: 'Close Enforcer Record (rev43)' });
-  new vm.Script(`(function(){\n${jcrCandCode}\n})()`, { filename: 'Judge Contradiction Record (rev43)' });
-
-  function runRecordNode(jsCode, { isJCR, buildItems, inputTexts, F, cands = [], links, cands_only = false }) {
-    const defaultLinks = links || { DEFENDER: [1, 2, 3, 4, 5, 6, 7, 8], CHALLENGER: [1, 2, 3, 4, 5, 6, 7, 8] };
-    const ba = (buildItems || [{ copy: 1, model: 'test-model', run_token: 'RT-TEST', links: defaultLinks, cands, cands_only, body: { messages: [{}, { content: 'PROMPT' }] } }])
-      .map(b => ({ run_token: 'RT-TEST', model: 'test-model', links: defaultLinks, cands, cands_only, body: { messages: [{}, { content: 'PROMPT' }] }, ...b }));
-
-    const buildMock = { first: () => ({ json: ba[0] }), all: () => ba.map(json => ({ json })) };
-    const $ = (name) => {
-      if (name === (isJCR ? 'Judge Contradiction Build' : 'Close Enforcer Build')) return buildMock;
-      if (name === 'Regrade Load') return { isExecuted: false, first: () => ({ json: null }) };
-      if (name === 'Final Output') return { first: () => ({ json: F }) };
-      if (name === 'Panel Payloads') return { first: () => ({ json: { pp_ok: true } }) };
-      throw new Error('Unexpected node lookup: ' + name);
-    };
-    const $input = { all: () => (inputTexts || []).map(txt => ({ json: { choices: [{ message: { content: txt } }] } })) };
-    const out = vm.runInNewContext(`(function(){ ${jsCode} })()`, { $, $input, console }, { timeout: 5000 });
-    const j = out[0].json;
-    return isJCR ? j.jcc : j.cec;
-  }
-
-  function runSingleLineBoth({ F, line, side, cands = [], cands_only = false, twoCopy = false, links }) {
-    const buildItems = twoCopy
-      ? [{ copy: 1, side, cands, cands_only }, { copy: 2, side, cands, cands_only, temperature: 0.6 }]
-      : [{ copy: 1, side, cands, cands_only }];
-    const inputTexts = twoCopy ? [line, line] : [line];
-    return {
-      cer: runRecordNode(cerCandCode, { isJCR: false, buildItems, inputTexts, F, cands, links, cands_only }),
-      jcr: runRecordNode(jcrCandCode, { isJCR: true, buildItems, inputTexts, F, cands, links, cands_only }),
-      cerBase: runRecordNode(cerBaseCode, { isJCR: false, buildItems, inputTexts, F, cands, links, cands_only }),
-      jcrBase: runRecordNode(jcrBaseCode, { isJCR: true, buildItems, inputTexts, F, cands, links, cands_only }),
-    };
-  }
-
-  function loadRunF(dir) {
-    if (dir === 'audit_43362' || dir === 'audit_43379' || dir === 'audit_43390') {
-      return {
-        cr1: readText(`inputs/${dir}/round_01_defender_cr1.md`),
-        cr2: readText(`inputs/${dir}/round_02_defender_cr2.md`),
-        cr3: readText(`inputs/${dir}/round_03_defender_cr3.md`),
-        cr4: readText(`inputs/${dir}/round_04_defender_cr4.md`),
-        gr1: readText(`inputs/${dir}/round_01_challenger_dr1.md`),
-        gr2: readText(`inputs/${dir}/round_02_challenger_dr2.md`),
-        dr3: readText(`inputs/${dir}/round_03_challenger_dr3.md`),
-        dr4: readText(`inputs/${dir}/round_04_challenger_dr4.md`),
-      };
-    }
-    if (dir === 'run_45137') {
-      return {
-        cr1: readText('inputs/run_45137/C1_claude_r1.txt'),
-        cr2: readText('inputs/run_45137/C2_claude_r2.txt'),
-        cr3: readText('inputs/run_45137/D3_engine_r3.txt'),
-        cr4: readText('inputs/run_45137/D4_defender_r4.txt'),
-        gr1: readText('inputs/run_45137/D1_engine_r1.txt'),
-        gr2: readText('inputs/run_45137/D2_engine_r2.txt'),
-        dr3: readText('inputs/run_45137/C3_challenger_r3.txt'),
-        dr4: readText('inputs/run_45137/C4_challenger_r4.txt'),
-      };
-    }
-    throw new Error('Unknown run dir: ' + dir);
-  }
-
-  function findJsonLogs(rootDir) {
-    const out = [];
-    for (const ent of fs.readdirSync(rootDir, { withFileTypes: true })) {
-      const p = path.join(rootDir, ent.name);
-      if (ent.isDirectory()) out.push(...findJsonLogs(p));
-      else if (ent.isFile() && /enforcer.*\.json$/i.test(ent.name) && ent.name !== 'enforcer_disagrees_and_sendbacks.json') out.push(p);
-    }
-    return out.sort();
-  }
-
-  const allEnforcerFiles = findJsonLogs(path.join(ROOT, 'inputs'));
-  const confirmedByFile = new Map();
-  let totalScannedEC = 0;
-  let totalConfirmedFound = 0;
-  for (const fp of allEnforcerFiles) {
-    const data = JSON.parse(fs.readFileSync(fp, 'utf8'));
-    const rows = Array.isArray(data) ? data : (data.rows || []);
-    const ecRows = rows.filter(r => r && r.rule === 'E-CLOSECON');
-    totalScannedEC += ecRows.length;
-    const conf = ecRows.filter(r => /^CLOSE-CONTRADICTION\s*:.*--\s*CONFIRMED\s*--/i.test(r.response_line || ''));
-    if (conf.length) {
-      confirmedByFile.set(path.relative(ROOT, fp).replace(/\\/g, '/'), conf);
-      totalConfirmedFound += conf.length;
-    }
-  }
-
-  check('P1 Corpus: scanned all enforcer log files', allEnforcerFiles.length === 16, `got ${allEnforcerFiles.length}`);
-  check('P1 Corpus: found all 24 stored CONFIRMED E-CLOSECON rows', totalConfirmedFound === 24, `got ${totalConfirmedFound} across ${totalScannedEC}`);
-
-  const FP_IDS_45137 = new Set([64733, 64756, 64734, 64757, 64762, 64766]);
-  const runCache = {};
-  const getF = (dir) => (runCache[dir] || (runCache[dir] = loadRunF(dir)));
-
-  for (const [relFp, rows] of confirmedByFile.entries()) {
-    const dir = relFp.split('/')[1];
-    const F = getF(dir);
-    for (const rec of rows) {
-      const line = rec.response_line;
-      const isFP = dir === 'run_45137' && FP_IDS_45137.has(rec.id);
-      const idMatch = line.match(/^CLOSE-CONTRADICTION\s*:\s*\**\s*(X\d+|J\d+|NEW\s*\d*)/i);
-      const rowId = idMatch ? idMatch[1].replace(/\s+/g, '').toUpperCase() : 'X1';
-      const isNew = /^NEW/.test(rowId);
-      const cands = isNew ? [] : [{ id: rowId, by: 'judge' }];
-      const side = rec.item.includes('DEFENDER') ? 'DEFENDER' : 'CHALLENGER';
-      const resFalse = runSingleLineBoth({ F, line, side, cands, cands_only: false });
-      const cerRowF = resFalse.cer.rows[0];
-      const jcrRowF = resFalse.jcr.rows[0];
-
-      if (isFP) {
-        check(`P1 FP ${dir}#${rec.id} rejected in CER (cands_only=false)`, cerRowF.status === 'NOT CONFIRMED (cross-link mismatch)', cerRowF.status);
-        check(`P1 FP ${dir}#${rec.id} rejected in JCR (cands_only=false)`, jcrRowF.status === 'NOT CONFIRMED (cross-link mismatch)', jcrRowF.status);
-        const resTrue = runSingleLineBoth({ F, line, side: 'CHALLENGER', cands, cands_only: true });
-        check(`P1 FP ${dir}#${rec.id} rejected in CER (cands_only=true)`, resTrue.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', resTrue.cer.rows[0].status);
-        check(`P1 FP ${dir}#${rec.id} rejected in JCR (cands_only=true)`, resTrue.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)', resTrue.jcr.rows[0].status);
-        check(`P1 FP ${dir}#${rec.id} live baseline missed`, resFalse.cerBase.rows[0].status === 'CONFIRMED', resFalse.cerBase.rows[0].status);
-      } else {
-        check(`P1 TP ${dir}#${rec.id} preserved in CER (cands_only=false)`, cerRowF.status === 'CONFIRMED', cerRowF.status);
-        check(`P1 TP ${dir}#${rec.id} preserved in JCR (cands_only=false)`, jcrRowF.status === 'CONFIRMED', jcrRowF.status);
-        const resTrue = runSingleLineBoth({ F, line, side, cands, cands_only: true });
-        const expTrue = isNew ? 'NOT A CANDIDATE' : 'CONFIRMED';
-        check(`P1 TP ${dir}#${rec.id} in CER (cands_only=true) == ${expTrue}`, resTrue.cer.rows[0].status === expTrue, resTrue.cer.rows[0].status);
-        check(`P1 TP ${dir}#${rec.id} in JCR (cands_only=true) == ${expTrue}`, resTrue.jcr.rows[0].status === expTrue, resTrue.jcr.rows[0].status);
-      }
-    }
-  }
-
-  // Boundaries 2a..2g + Adversarial 3a..3e
-  {
-    const r45081Dr4 = readText('inputs/run_45081/def_r4_grok.txt');
-    const F_multi = { cr2: 'placeholder earlier sentence from the defender in round two.', cr4: r45081Dr4 };
-    const r1 = runSingleLineBoth({ F: F_multi, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 1 -- CONFIRMED -- EARLIER [CR2] "placeholder earlier sentence from the defender" -- CLOSING [CR4] "Joseph is the father the text names, of the house of David" -- multi', side: 'DEFENDER' });
-    const r2 = runSingleLineBoth({ F: F_multi, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 2 -- CONFIRMED -- EARLIER [CR2] "placeholder earlier sentence from the defender" -- CLOSING [CR4] "Joseph is the father the text names, of the house of David" -- multi2', side: 'DEFENDER' });
-    check('P1 Boundary 2a: multi-header D1 stands / D2 stands line is unowned', r1.cer.rows[0].status === 'CONFIRMED' && r2.cer.rows[0].status === 'CONFIRMED' && r2.jcr.rows[0].status === 'CONFIRMED');
-  }
-  {
-    const cr4_43390 = readText('inputs/audit_43390/round_04_defender_cr4.md');
-    const cr1_43390 = readText('inputs/audit_43390/round_01_defender_cr1.md');
-    const lineD5Ans = 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 5 -- CONFIRMED -- EARLIER [CR3] "Mary knew Joseph within the espousal" -- CLOSING [CR4] "names the woman\'s offspring standing alongside a human father\'s begetting" -- test';
-    const F_b = { cr1: cr1_43390, cr3: 'LINK 5: SUPPORTED\nMary knew Joseph within the espousal before bringing forth.', cr4: cr4_43390 };
-    const r = runSingleLineBoth({ F: F_b, line: lineD5Ans, side: 'DEFENDER' });
-    check('P1 Boundary 2b: ANSWER block below D6 does not bleed', r.cer.rows[0].status === 'CONFIRMED' && r.jcr.rows[0].status === 'CONFIRMED');
-  }
-  {
-    const F_u = { cr3: 'LINK 6: SUPPORTED\nFather Joseph.\n\nUNSUPPORTED-L4 PREMISES\n1. Opponent C1 claims X.\nThis wrong premise appears after the links without horizontal rule.', cr4: 'D4 (SUPPORTED): Closing defense for link four stands firm.' };
-    const r = runSingleLineBoth({ F: F_u, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR3] "This wrong premise appears after the links without horizontal rule" -- CLOSING [CR4] "Closing defense for link four stands firm" -- test', side: 'DEFENDER' });
-    check('P1 Boundary 2c: UNSUPPORTED-L4 PREMISES does not bleed into LINK 6', r.cer.rows[0].status === 'CONFIRMED' && r.jcr.rows[0].status === 'CONFIRMED');
-    const F_low = { cr3: 'LINK 6: SUPPORTED\nThe opponent reading is unsupported in the text.\nHere is my genuine closing sentence for link six.', cr4: 'D4 (SUPPORTED): Closing defense for link four.' };
-    const rLow = runSingleLineBoth({ F: F_low, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR3] "Here is my genuine closing sentence for link six" -- CLOSING [CR4] "Closing defense for link four" -- test', side: 'DEFENDER' });
-    check('P1 Boundary 2d: lowercase unsupported inside LINK 6 keeps Check B active', rLow.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rLow.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)');
-  }
-  {
-    const F_rng = { cr3: 'LINK 5: SUPPORTED\nFifth link claim stands directly here in link five.', cr4: 'D1-D6 stand together in unity.\nC1, C2 -- summary.' };
-    const rRng = runSingleLineBoth({ F: F_rng, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 5 -- CONFIRMED -- EARLIER [CR3] "Fifth link claim stands directly here in link five" -- CLOSING [CR4] "D1-D6 stand together in unity" -- range', side: 'DEFENDER' });
-    check('P1 Boundary 2e: range header D1-D6 returns null owner', rRng.cer.rows[0].status === 'CONFIRMED' && rRng.jcr.rows[0].status === 'CONFIRMED');
-    const F_hdr = { dr3: 'LINK 4: SUPPORTED\nEarlier fourth link challenger argument stands plainly here.', dr4: 'C1 [L1] Matthew 1:18 "Now the birth of Jesus Christ was on this wise" stands first.\nC4 = LINK 4: SUPPORTED -- Closing link four reading matches exactly here.' };
-    const rBad = runSingleLineBoth({ F: F_hdr, line: 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR3] "Earlier fourth link challenger argument stands plainly here" -- CLOSING [DR4] "Now the birth of Jesus Christ was on this wise stands first" -- bad', side: 'CHALLENGER' });
-    const rOk = runSingleLineBoth({ F: F_hdr, line: 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR3] "Earlier fourth link challenger argument stands plainly here" -- CLOSING [DR4] "Closing link four reading matches exactly here" -- ok', side: 'CHALLENGER' });
-    check('P1 Boundary 2f: C1 [L1] caught as LINK 1 != LINK 4', rBad.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rBad.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)');
-    check('P1 Boundary 2g: C4 = LINK 4 accepted', rOk.cer.rows[0].status === 'CONFIRMED' && rOk.jcr.rows[0].status === 'CONFIRMED');
-  }
-  {
-    const F_a = {
-      cr1: 'DECLARED CHAIN\nD1: The father of the child is Davidic seed.\n---\nPRESSES\nPRESSED WITH: Luke 1:34 -- MEANS DR1: short opp claim here.',
-      cr2: '[L4] [DR1] "short opp quote one"\n[L4] [DR1] "short opp quote two": my own defender conclusion stands here.\nMEANS [DR1] "short means opp line"',
-      cr4: 'D1 (SUPPORTED): Short closing claim in defender close.',
-    };
-    const r1 = runSingleLineBoth({ F: F_a, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 1 -- CONFIRMED -- EARLIER [CR2] "short opp quote one" -- CLOSING [CR4] "Short closing claim in defender close" -- a1', side: 'DEFENDER' });
-    const r2 = runSingleLineBoth({ F: F_a, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 1 -- CONFIRMED -- EARLIER [CR2] "short opp quote two" -- CLOSING [CR4] "Short closing claim in defender close" -- a2', side: 'DEFENDER' });
-    const r3 = runSingleLineBoth({ F: F_a, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 1 -- CONFIRMED -- EARLIER [CR2] "my own defender conclusion stands here" -- CLOSING [CR4] "Short closing claim in defender close" -- a3', side: 'DEFENDER' });
-    const r4 = runSingleLineBoth({ F: F_a, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 1 -- CONFIRMED -- EARLIER [CR2] "short means opp line" -- CLOSING [CR4] "Short closing claim in defender close" -- a4', side: 'DEFENDER' });
-    const r5 = runSingleLineBoth({ F: F_a, line: 'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 1 -- CONFIRMED -- EARLIER [CR1] "short opp claim here" -- CLOSING [CR4] "Short closing claim in defender close" -- a5', side: 'DEFENDER' });
-    check('P1 Adv 3a-1: Check A rejects pure [L4] opp quote', r1.cer.rows[0].status === 'NOT CONFIRMED (opponent quote)' && r1.jcr.rows[0].status === 'NOT CONFIRMED (opponent quote)');
-    check('P1 Adv 3a-2: Check A rejects opp quote portion on mixed line', r2.cer.rows[0].status === 'NOT CONFIRMED (opponent quote)' && r2.jcr.rows[0].status === 'NOT CONFIRMED (opponent quote)');
-    check('P1 Adv 3a-3: Check A preserves own answer on mixed line', r3.cer.rows[0].status === 'CONFIRMED' && r3.jcr.rows[0].status === 'CONFIRMED');
-    check('P1 Adv 3a-4: Check A rejects MEANS [DR1] line', r4.cer.rows[0].status === 'NOT CONFIRMED (opponent quote)' && r4.jcr.rows[0].status === 'NOT CONFIRMED (opponent quote)');
-    check('P1 Adv 3a-5: Check A rejects PRESSED WITH line', r5.cer.rows[0].status === 'NOT CONFIRMED (opponent quote)' && r5.jcr.rows[0].status === 'NOT CONFIRMED (opponent quote)');
-  }
-  {
-    const F_r1 = { gr1: 'Preliminary note outside chain.\n\nDECLARED CHAIN\n1. First link.\n2. Second challenger link claims Joseph only espoused Mary.', dr4: 'C1 (SUPPORTED): First challenger link closing sentence stands here.' };
-    const rBad = runSingleLineBoth({ F: F_r1, line: 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 1 -- CONFIRMED -- EARLIER [DR1] "Second challenger link claims Joseph only espoused Mary" -- CLOSING [DR4] "First challenger link closing sentence stands here" -- b1', side: 'CHALLENGER' });
-    const rPre = runSingleLineBoth({ F: F_r1, line: 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 1 -- CONFIRMED -- EARLIER [DR1] "Preliminary note outside chain" -- CLOSING [DR4] "First challenger link closing sentence stands here" -- b2', side: 'CHALLENGER' });
-    check('P1 Adv 3b-1: Check B rejects DR1 DECLARED CHAIN cross-link', rBad.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rBad.jcr.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)');
-    check('P1 Adv 3b-2: Check B preserves text before DECLARED CHAIN', rPre.cer.rows[0].status === 'CONFIRMED' && rPre.jcr.rows[0].status === 'CONFIRMED');
-  }
-  {
-    const oppSent = 'christ is strictly the physical seed of david through joseph by natural human generation';
-    const F_osw = { gr1: 'The defender\'s claim states: ' + oppSent + ' in every passage.', cr1: 'DECLARED CHAIN\nD1: ' + oppSent + '.', dr4: 'C1 (SUPPORTED): The challenger closes that Christ was conceived by the Holy Ghost without Joseph.' };
-    const rOsw = runSingleLineBoth({ F: F_osw, line: `CLOSE-CONTRADICTION: J1 -- CHALLENGER -- LINK 1 -- CONFIRMED -- EARLIER [DR1] "${oppSent}" -- CLOSING [DR4] "The challenger closes that Christ was conceived by the Holy Ghost" -- osw`, side: 'CHALLENGER', cands: [{ id: 'J1', by: 'judge' }], cands_only: true });
-    check('P1 Adv 3c: pkgOSW parity in JCR catches >=40 char opponent words', rOsw.cer.rows[0].status === "NOT CONFIRMED (other side's words)" && rOsw.jcr.rows[0].status === "NOT CONFIRMED (other side's words)" && rOsw.jcrBase.rows[0].status === 'CONFIRMED');
-  }
-  {
-    const F_clk = { dr3: 'LINK 4: SUPPORTED\nEarlier statement in challenger link four affirms X cleanly.', dr4: 'C4 NARROWED TO:\nClosing narrowed statement in link four actually reverses X.' };
-    const rC = runSingleLineBoth({ F: F_clk, line: 'CLOSE-CONTRADICTION: X1 -- CHALLENGER -- LINK 5 -- CONFIRMED -- EARLIER [DR3] "Earlier statement in challenger link four affirms X cleanly" -- CLOSING [DR4] "Closing narrowed statement in link four actually reverses X" -- clk', side: 'CHALLENGER', cands: [{ id: 'X1', by: 'judge' }], cands_only: false });
-    const rN = runSingleLineBoth({ F: F_clk, line: 'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 5 -- CONFIRMED -- EARLIER [DR3] "Earlier statement in challenger link four affirms X cleanly" -- CLOSING [DR4] "Closing narrowed statement in link four actually reverses X" -- clk2', side: 'CHALLENGER', cands: [{ id: 'X1', by: 'judge' }], cands_only: true });
-    check('P1 Adv 3d-1: CER pkgCLK reassigns candidate LINK 5 -> 4', rC.cer.rows[0].status === 'CONFIRMED' && rC.cer.rows[0].link === 4);
-    check('P1 Adv 3d-2: CER B.cands_only=true skips pkgCLK on NEW so Check B rejects LINK 5 != 4', rN.cer.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && rN.cer.rows[0].link === 5);
-  }
-  {
-    const F_2 = { dr3: 'LINK 3: SUPPORTED\nCopy one earlier claim in link three.\n\nLINK 4: SUPPORTED\nCopy two valid claim in link four.', dr4: 'C4 (SUPPORTED): Closing statement inside link four stands here.' };
-    const bad1 = 'CLOSE-CONTRADICTION: J1 -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR3] "Copy one earlier claim in link three" -- CLOSING [DR4] "Closing statement inside link four stands here" -- c1';
-    const good2 = 'CLOSE-CONTRADICTION: J1 -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR3] "Copy two valid claim in link four" -- CLOSING [DR4] "Closing statement inside link four stands here" -- c2';
-    const b2 = [{ copy: 1, side: 'CHALLENGER', cands: [{ id: 'J1', by: 'judge' }] }, { copy: 2, side: 'CHALLENGER', cands: [{ id: 'J1', by: 'judge' }], temperature: 0.6 }];
-    const cer2 = runRecordNode(cerCandCode, { isJCR: false, buildItems: b2, inputTexts: [bad1, good2], F: F_2, cands: [{ id: 'J1', by: 'judge' }] });
-    const jcr2 = runRecordNode(jcrCandCode, { isJCR: true, buildItems: b2, inputTexts: [bad1, good2], F: F_2, cands: [{ id: 'J1', by: 'judge' }] });
-    check('P1 Adv 3e: 2-copy Check B + pkgTWC/JC2 consensus rejection', cer2.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && cer2.rows[1].status === 'NOT CONFIRMED (one check of two)' && cer2.confirmed.length === 0 && jcr2.rows[0].status === 'NOT CONFIRMED (cross-link mismatch)' && jcr2.rows[1].status === 'NOT CONFIRMED (one check of two)' && jcr2.confirmed.length === 0);
-  }
+  check('P0 CER byte-identical to live Rev 42 34a54d7c',
+    getNodeCode(candWf, 'Close Enforcer Record') === getNodeCode(baseWf, 'Close Enforcer Record'));
+  check('P0 JCR byte-identical to live Rev 42 34a54d7c',
+    getNodeCode(candWf, 'Judge Contradiction Record') === getNodeCode(baseWf, 'Judge Contradiction Record'));
 }
 
 // ============================================================================
@@ -283,7 +73,7 @@ console.log('=== Package 1: REV43-BUG45137-3 (CER + JCR) ===');
 // ============================================================================
 console.log('=== Package 2: BUG-45270-1 (60-item Send-Back Priority) ===');
 {
-  const elog45270 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/run_45270/enforcer_log.json'), 'utf8'));
+  const elog45270 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/run_45270/enforcer_log.json'), 'utf8'));
   const sbQ = elog45270.filter(r => r.seat === 'qwen4max' && r.kind === 'send_back' && r.rule !== 'E-GATE' && r.rule !== 'E-APPLY');
   check('P2 Fixture: Run 45270 qwen4max has 91 send_back items before gate/apply', sbQ.length === 91, `got ${sbQ.length}`);
 
@@ -351,15 +141,16 @@ console.log('=== Package 3: BUG-45270-2 (OpenRouter meta/ cache_control & Child 
     const fn = extractOrcFn(src);
     const bodyIn = { model: 'meta/muse-spark-1.3', messages: [{ role: 'system', content: 'SYS' }, { role: 'user', content: 'short' }, { role: 'user', content: 'longest user prompt text' }] };
     const outMeta = fn(bodyIn, 'openrouter', 'meta/muse-spark-1.3', 'RT:seat');
+    const outAnthropic = fn(bodyIn, 'openrouter', 'anthropic/claude-opus-5.5', 'RT:seat');
     const outOpenAI = fn(bodyIn, 'openrouter', 'openai/gpt-6.1-sol', 'RT:seat');
     const outNonOR = fn(bodyIn, 'meta', 'muse-spark-1.3', 'RT:seat');
-    check(`P3 ${label}: adds cache_control on openrouter meta/* system & longest user`,
+    check(`P3 ${label}: adds strict meta/ system cache_control without marking user messages`,
       Array.isArray(outMeta.messages[0].content) && outMeta.messages[0].content[0].cache_control.type === 'ephemeral' &&
       outMeta.messages[1].content === 'short' &&
-      Array.isArray(outMeta.messages[2].content) && outMeta.messages[2].content[0].cache_control.type === 'ephemeral',
+      outMeta.messages[2].content === 'longest user prompt text',
       JSON.stringify(outMeta.messages));
-    check(`P3 Negative ${label}: leaves openrouter openai/* and direct fam untouched`,
-      typeof outOpenAI.messages[0].content === 'string' && typeof outNonOR.messages[0].content === 'string');
+    check(`P3 Negative ${label}: leaves openrouter anthropic/*, openai/*, and direct fam untouched (Condition 6)`,
+      typeof outAnthropic.messages[0].content === 'string' && typeof outOpenAI.messages[0].content === 'string' && typeof outNonOR.messages[0].content === 'string');
   }
 
   // Early Alternate Build __carry
@@ -376,7 +167,7 @@ console.log('=== Package 3: BUG-45270-2 (OpenRouter meta/ cache_control & Child 
   const childStubs = childWf.nodes.filter(n => n.parameters && typeof n.parameters.jsCode === 'string' && C.isStub(n.parameters.jsCode));
   check('P3 Child Rev 27: has 16 pass.lib stubs', childStubs.length === 16, `got ${childStubs.length}`);
   const r2ab = C.rebuild(candParts.lines, candParts.map['R2 Alternate Build']);
-  check('P3 Child Rev 27: R2 Alternate Build rebuilt from candidate LIB contains meta/ regex', r2ab.includes('meta|qwen|google|anthropic'));
+  check('P3 Child Rev 27: R2 Alternate Build rebuilt from candidate LIB contains strict meta|google|qwen regex', r2ab.includes('meta|google|qwen'));
 }
 
 // ============================================================================
@@ -384,21 +175,6 @@ console.log('=== Package 3: BUG-45270-2 (OpenRouter meta/ cache_control & Child 
 // ============================================================================
 console.log('=== Package 4: BUG-45270-3 (pkgRCD LIB[1477] keystone card sync) ===');
 {
-  const evalRCD = (libLines, mapObj) => {
-    // Extract Gate Record's rebuilt source up to the end of pkgRCD or extract standalone rcFix with mocks
-    const src = C.rebuild(libLines, mapObj['Gate Record']);
-    const cutStart = src.indexOf('const __RL=');
-    const cutRCD = src.indexOf('const rcFix=(');
-    const cutEnd = src.indexOf('return {rcLines', cutRCD); // find end of rcFix IIFE
-    // Find exact `})()` closing rcFix by counting lines around LIB[1477..1478]
-    const sStart = src.indexOf('const rcFix=(()=>{');
-    const sEnd = src.indexOf('})();', src.indexOf('// 6.4e-6:')) + 5;
-    const rlEnd = src.indexOf('const rcLines=') > 0 ? src.indexOf('const rcLines=') : src.indexOf('function rcLines');
-    // Actually Gate Record already defines __RL, psGrades, ri5Key2024, ri6Col2024 before rcFix! Let's find boundaries cleanly:
-    const helpersIdx = src.indexOf('const __RL=');
-    const rcdFull = src.slice(helpersIdx, sEnd);
-    return rcdFull;
-  };
   const grCand = C.rebuild(candParts.lines, candParts.map['Gate Record']);
   const grBase = C.rebuild(baseParts.lines, baseParts.map['Gate Record']);
   const buildRcFixHarness = (grSrc, libParts) => {
@@ -427,7 +203,7 @@ console.log('=== Package 4: BUG-45270-3 (pkgRCD LIB[1477] keystone card sync) ==
   const rcFixBase = buildRcFixHarness(grBase, baseParts);
 
   // Load Run 45270 grok 1334 from debate_judgments.json AND raw text
-  const jdg45270 = JSON.parse(fs.readFileSync(path.join(ROOT, 'inputs/run_45270/debate_judgments.json'), 'utf8'));
+  const jdg45270 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/run_45270/debate_judgments.json'), 'utf8'));
   const grokDb = jdg45270.find(x => /grok/i.test(x.judge_seat || ''));
   const grokRawStr = String(grokDb.verdict_raw);
   const grokJsonObj = JSON.parse(grokRawStr.slice(0, grokRawStr.indexOf('\n[AUDIT')));
@@ -481,8 +257,9 @@ console.log('=== Package 5: BUG-45270-4 (L2C binding + Build Save Body) ===');
   const l2ScanCand = mkL2C(candParts, 'L2C Citation Scan');
   const l2ExtCand = mkL2C(candParts, 'L2C Extract');
 
-  const d3 = readText('inputs/run_45270/D3_engine_r3.txt');
-  const c2 = readText('inputs/run_45270/C2_claude_r2.txt');
+  const d3 = readText('candidate/rev43/fixtures/run_45270/D3_engine_r3.txt');
+  const revNotes270 = readText('candidate/rev43/fixtures/run_45270/review_notes.txt');
+  check('P5 Run 45270 review_notes fixture confirms 18 live NOT COUNTED baseline', revNotes270.includes('18 NOT COUNTED'));
   const baseTagsD3 = l2ScanBase.tags([['DEFENDER', 'CR3', d3]]);
   const candTagsD3 = l2ScanCand.tags([['DEFENDER', 'CR3', d3]]);
   const baseG5547 = baseTagsD3.find(t => (t.words || []).some(w => w.w === 'G5547') && (t.verses || []).includes('Acts 10:37'));
@@ -499,11 +276,73 @@ console.log('=== Package 5: BUG-45270-4 (L2C binding + Build Save Body) ===');
   check('P5 L2C Extract (LIB[126]) parity: also binds Matthew 1:18 to CR3 G5547', extG5547 && extG5547.verses.includes('Matthew 1:18'));
 
   // Negative control: `### ANSWERS UNDER D4` heading must NOT merge adjacent distinct ANSWER blocks
-  const d4 = readText('inputs/run_45270/D4_defender_r4.txt');
+  const d4 = readText('candidate/rev43/fixtures/run_45270/D4_defender_r4.txt');
   const d4TagsBase = l2ScanBase.tags([['DEFENDER', 'CR4', d4]]);
   const d4TagsCand = l2ScanCand.tags([['DEFENDER', 'CR4', d4]]);
   check('P5 Negative control: ### ANSWERS UNDER D4 does NOT merge separate ANSWER blocks',
     JSON.stringify(d4TagsBase.map(t => t.verses)) === JSON.stringify(d4TagsCand.map(t => t.verses)));
+
+  // Condition 7a/7b: exact per-round L2C bound_changed + L2C.check NOT COUNTED before vs after on Run 45270 & Run 45137
+  const owLex = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/run_45270/ow_lex_live.json'), 'utf8'));
+  const kjvSet = { 'Luke 1:35': 'therefore', 'Matthew 1:16': 'begat' };
+  const applyKjvEng = t => (t.round === 'DR1' && t.status === 'NOT COUNTED' && t.words.length === 1 && !t.words[0].ok && t.verses.some(v => kjvSet[v] === String(t.words[0].w).toLowerCase())) ? { ...t, status: 'COUNTED' } : t;
+  const loadRounds = dir => [
+    ['DEFENDER','CR1','C1_claude_r1.txt'],['CHALLENGER','DR1','D1_engine_r1.txt'],
+    ['DEFENDER','CR2','C2_claude_r2.txt'],['CHALLENGER','DR2','D2_engine_r2.txt'],
+    ['DEFENDER','CR3','D3_engine_r3.txt'],['CHALLENGER','DR3','C3_challenger_r3.txt'],
+    ['DEFENDER','CR4','D4_defender_r4.txt'],['CHALLENGER','DR4','C4_challenger_r4.txt'],
+  ].map(([s,r,f]) => [s, r, readText(`candidate/rev43/fixtures/${dir}/${f}`)]);
+  const r270 = loadRounds('run_45270'), r137 = loadRounds('run_45137');
+  const b270Raw = l2ExtCand.check(l2ScanBase.tags(r270), owLex.original_words, owLex.lexicon_words, undefined, null);
+  const c270Raw = l2ExtCand.check(l2ScanCand.tags(r270), owLex.original_words, owLex.lexicon_words, undefined, null);
+  const b270Eng = b270Raw.map(applyKjvEng), c270Eng = c270Raw.map(applyKjvEng);
+  const byRound270 = {};
+  for (const [, rd] of r270) {
+    const br = b270Eng.filter(x => x.round === rd), cr = c270Eng.filter(x => x.round === rd);
+    byRound270[rd] = {
+      bc: br.filter((x, i) => JSON.stringify(x.verses) !== JSON.stringify(cr[i].verses)).length,
+      ncB: br.filter(x => x.status === 'NOT COUNTED').length,
+      ncC: cr.filter(x => x.status === 'NOT COUNTED').length,
+    };
+  }
+  check('P5 Run 45270 Condition 7b: bound_changed CR2:20, CR3:39, others 0; NOT COUNTED 18->14 (CR2: 4->1, CR3: 3->2)',
+    byRound270.CR1.ncB === 3 && byRound270.CR1.ncC === 3 && byRound270.CR1.bc === 0 &&
+    byRound270.DR1.ncB === 0 && byRound270.DR1.ncC === 0 && byRound270.DR1.bc === 0 &&
+    byRound270.CR2.ncB === 4 && byRound270.CR2.ncC === 1 && byRound270.CR2.bc === 20 &&
+    byRound270.DR2.ncB === 2 && byRound270.DR2.ncC === 2 && byRound270.DR2.bc === 0 &&
+    byRound270.CR3.ncB === 3 && byRound270.CR3.ncC === 2 && byRound270.CR3.bc === 39 &&
+    byRound270.DR3.ncB === 0 && byRound270.DR3.ncC === 0 && byRound270.DR3.bc === 0 &&
+    byRound270.CR4.ncB === 5 && byRound270.CR4.ncC === 5 && byRound270.CR4.bc === 0 &&
+    byRound270.DR4.ncB === 1 && byRound270.DR4.ncC === 1 && byRound270.DR4.bc === 0,
+    JSON.stringify(byRound270));
+  const nc270RawB = b270Raw.filter(x => x.status === 'NOT COUNTED').length;
+  const nc270RawC = c270Raw.filter(x => x.status === 'NOT COUNTED').length;
+  check('P5 Run 45270 raw L2C.check NOT COUNTED 20 -> 16 (-4 recovered)', nc270RawB === 20 && nc270RawC === 16, `${nc270RawB}->${nc270RawC}`);
+
+  const b137 = l2ExtCand.check(l2ScanBase.tags(r137), owLex.original_words, owLex.lexicon_words, undefined, null);
+  const c137 = l2ExtCand.check(l2ScanCand.tags(r137), owLex.original_words, owLex.lexicon_words, undefined, null);
+  const bc137 = b137.filter((x, i) => JSON.stringify(x.verses) !== JSON.stringify(c137[i].verses)).length;
+  const nc137B = b137.filter(x => x.status === 'NOT COUNTED').length;
+  const nc137C = c137.filter(x => x.status === 'NOT COUNTED').length;
+  check('P5 Run 45137 Condition 7b: bound_changed == 0 across all 8 rounds, NOT COUNTED 5 -> 5',
+    bc137 === 0 && nc137B === 5 && nc137C === 5, `bc=${bc137} nc=${nc137B}->${nc137C}`);
+
+  // Preserved bold **ANSWER: compatibility (prevents Run 44708 regression) + negative control on bare plain ANSWER:
+  const boldAnsDoc = '**ANSWER: Matthew 1:25 -- D3 --**\n[L1] Matthew 1:25 "And knew her not"\n\n[L2] ginosko (G1097) "to know"\n\n**ANSWER: Luke 1:34 -- D4 --**';
+  const boldTags = l2ScanCand.tags([['DEFENDER', 'CR3', boldAnsDoc]]);
+  check('P5 Preserved bold **ANSWER: compatibility in LIB[3574] (prevents Run 44708 regression)',
+    boldTags.length === 1 && boldTags[0].verses.includes('Matthew 1:25'), JSON.stringify(boldTags));
+  const hashMidDoc = '### ANSWER: Matthew 1:18 -- D1 --\n[L1] Matthew 1:18 "before they came together"\n\nNote on Luke 1:35\n\n[L2] synerchomai (G4905) "come together"';
+  const plainMidDoc = 'ANSWER: Matthew 1:18 -- D1 --\n[L1] Matthew 1:18 "before they came together"\n\nNote on Luke 1:35\n\n[L2] synerchomai (G4905) "come together"';
+  const hashMidScan = l2ScanCand.tags([['DEFENDER', 'CR3', hashMidDoc]]);
+  const hashMidExt = l2ExtCand.tags([['DEFENDER', 'CR3', hashMidDoc]]);
+  const plainScan = l2ScanCand.tags([['DEFENDER', 'CR3', plainMidDoc]]);
+  const plainExt = l2ExtCand.tags([['DEFENDER', 'CR3', plainMidDoc]]);
+  check('P5 Heading-prefix parity: ### ANSWER: binds across blank-line paragraphs under both LIB[3574] & LIB[126], while bare plain-line ANSWER: stays split',
+    hashMidScan.length === 1 && hashMidScan[0].verses.includes('Matthew 1:18') &&
+    hashMidExt.length === 1 && hashMidExt[0].verses.includes('Matthew 1:18') &&
+    plainScan.length === 1 && !plainScan[0].verses.includes('Matthew 1:18') &&
+    plainExt.length === 1 && !plainExt[0].verses.includes('Matthew 1:18'));
 
   // Negative control: unrelated `### SECTION ONE` paragraph break does NOT bind across blank lines
   const negDoc = '### SECTION ONE\n[L1] Matthew 1:18 "Jesus Christ"\n\nSome other point\n\n[L2] ginosko (G1097) "know"';
@@ -609,17 +448,17 @@ console.log('=== Package 7: BUG-45270-6 (Citation Scan [L2] header carryover) ==
   }
 
   const f45270 = {
-    cr1: readText('inputs/run_45270/D1_engine_r1.txt'), gr1: readText('inputs/run_45270/C1_claude_r1.txt'),
-    cr2: readText('inputs/run_45270/D2_engine_r2.txt'), gr2: readText('inputs/run_45270/C2_claude_r2.txt'),
-    cr3: readText('inputs/run_45270/D3_engine_r3.txt'), dr3: readText('inputs/run_45270/C3_challenger_r3.txt'),
-    cr4: readText('inputs/run_45270/D4_defender_r4.txt'), dr4: readText('inputs/run_45270/C4_challenger_r4.txt'),
+    cr1: readText('candidate/rev43/fixtures/run_45270/C1_claude_r1.txt'), gr1: readText('candidate/rev43/fixtures/run_45270/D1_engine_r1.txt'),
+    cr2: readText('candidate/rev43/fixtures/run_45270/C2_claude_r2.txt'), gr2: readText('candidate/rev43/fixtures/run_45270/D2_engine_r2.txt'),
+    cr3: readText('candidate/rev43/fixtures/run_45270/D3_engine_r3.txt'), dr3: readText('candidate/rev43/fixtures/run_45270/C3_challenger_r3.txt'),
+    cr4: readText('candidate/rev43/fixtures/run_45270/D4_defender_r4.txt'), dr4: readText('candidate/rev43/fixtures/run_45270/C4_challenger_r4.txt'),
     synthesis: '',
   };
   const f45137 = {
-    cr1: readText('inputs/run_45137/D1_engine_r1.txt'), gr1: readText('inputs/run_45137/C1_claude_r1.txt'),
-    cr2: readText('inputs/run_45137/D2_engine_r2.txt'), gr2: readText('inputs/run_45137/C2_claude_r2.txt'),
-    cr3: readText('inputs/run_45137/D3_engine_r3.txt'), dr3: readText('inputs/run_45137/C3_challenger_r3.txt'),
-    cr4: readText('inputs/run_45137/D4_defender_r4.txt'), dr4: readText('inputs/run_45137/C4_challenger_r4.txt'),
+    cr1: readText('candidate/rev43/fixtures/run_45137/C1_claude_r1.txt'), gr1: readText('candidate/rev43/fixtures/run_45137/D1_engine_r1.txt'),
+    cr2: readText('candidate/rev43/fixtures/run_45137/C2_claude_r2.txt'), gr2: readText('candidate/rev43/fixtures/run_45137/D2_engine_r2.txt'),
+    cr3: readText('candidate/rev43/fixtures/run_45137/D3_engine_r3.txt'), dr3: readText('candidate/rev43/fixtures/run_45137/C3_challenger_r3.txt'),
+    cr4: readText('candidate/rev43/fixtures/run_45137/D4_defender_r4.txt'), dr4: readText('candidate/rev43/fixtures/run_45137/C4_challenger_r4.txt'),
     synthesis: '',
   };
   const f45081 = {
@@ -632,10 +471,10 @@ console.log('=== Package 7: BUG-45270-6 (Citation Scan [L2] header carryover) ==
 
   const b45270 = runCS(csBaseCode, f45270);
   const c45270 = runCS(csCandCode, f45270);
-  const hasLassBase = b45270.some(x => x.round === 'R2' && x.side === 'CHALLENGER' && x.ref === 'Isaiah 7:14' && /a lass/i.test(x.quote));
-  const hasLassCand = c45270.some(x => x.round === 'R2' && x.side === 'CHALLENGER' && x.ref === 'Isaiah 7:14' && /a lass/i.test(x.quote));
-  const hasRealIsaCand = c45270.some(x => x.round === 'R2' && x.side === 'CHALLENGER' && x.ref === 'Isaiah 7:14' && /Therefore the Lord himself shall give you a sign/i.test(x.quote));
-  check('P7 Baseline repro (Run 45270): live hits false CHALLENGER R2 Isaiah 7:14 "a lass..."', hasLassBase);
+  const hasLassBase = b45270.some(x => x.round === 'R2' && x.side === 'DEFENDER' && x.ref === 'Isaiah 7:14' && /a lass/i.test(x.quote));
+  const hasLassCand = c45270.some(x => x.round === 'R2' && x.side === 'DEFENDER' && x.ref === 'Isaiah 7:14' && /a lass/i.test(x.quote));
+  const hasRealIsaCand = c45270.some(x => x.round === 'R2' && x.side === 'DEFENDER' && x.ref === 'Isaiah 7:14' && /Therefore the Lord himself shall give you a sign/i.test(x.quote));
+  check('P7 Baseline repro (Run 45270): live hits false DEFENDER R2 Isaiah 7:14 "a lass..." (matching review_notes)', hasLassBase);
   check('P7 Replay (Run 45270): rev43 eliminates all 9 [L2] bullet glosses including "a lass..." while preserving real Isaiah 7:14 KJV quotes',
     b45270.length === 1008 && c45270.length === 999 && !hasLassCand && hasRealIsaCand);
 

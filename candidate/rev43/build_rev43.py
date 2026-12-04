@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-Deterministic Offline Builder for Revision 43 (candidate/rev43/).
+Deterministic Offline Builder for Revision 43 v2 (Path A, 7 packages, candidate/rev43/).
 Strictly offline: ZERO live n8n edits, ZERO Supabase writes, ZERO git pushes,
 ZERO live debate runs (the_wall_manual v23 §7.1).
 
-Stacks 8 packages cleanly onto live Rev 42 v3 Main (moMxiV4Irg1uRBZN, 34a54d7c)
+Stacks 7 packages cleanly onto live Rev 42 v3 Main (moMxiV4Irg1uRBZN, 34a54d7c)
 and verifies Child Rev 27 (MqQHRl7mQQ0z8QdT, 5e17ecd9) compatibility & sync:
-  1. bug45137_3       - REV43-BUG45137-3 (#1237 PASS parity)
-  2. bug45270_1       - Send Back Build 60-item cap priority sort
-  3. bug45270_2       - LIB[3260] + standalone __orc/__carry meta/ cache_control alignment
-  4. bug45270_3       - pkgRCD LIB[1477] 6.4e-1b + 6.4e-6 keystone link ID sync
-  5. bug45270_4       - L2C LIB[3574] + LIB[126] ### ANSWER: binding + Build Save Body L150
-  6. bug45270_5       - LIB[2788] pkgACX label + LIB[2946]/LIB[2508]/LIB[1831] E-GATE B7 multi-verse
-  7. bug45270_6       - Citation Scan [L2] header skip carryover
-  8. wall14265_4a_4d  - Init with Guards __ORACLE_R41 source/connective/bar/guard rules
+  1. bug45270_1       - Send Back Build 60-item cap priority sort
+  2. bug45270_2       - LIB[3260] + standalone meta/ only cache_control addition
+  3. bug45270_3       - pkgRCD LIB[1477] 6.4e-1b + 6.4e-6 keystone link ID sync
+  4. bug45270_4       - L2C LIB[3574] #{1,4}+** + LIB[126] #{1,4} ### ANSWER: binding + Build Save Body L150
+  5. bug45270_5       - LIB[2788] pkgACX label + LIB[2946]/LIB[2508]/LIB[1831] E-GATE B7 multi-verse
+  6. bug45270_6       - Citation Scan [L2] header skip carryover
+  7. wall14265_4a_4d  - Init with Guards __ORACLE_R41 source/connective/bar/guard rules
+Excluded (Path A per WALL-14278): bug45137_3 (Close Enforcer Record & Judge Contradiction Record remain byte-identical to Rev 42 34a54d7c).
 """
 import copy
 import hashlib
@@ -30,7 +30,6 @@ OUT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 BASE_MAIN = os.path.join(ROOT, "live_snapshots", "wf_main_rev42_readback.json")
 BASE_CHILD = os.path.join(ROOT, "live_snapshots", "wf_child_rev27_readback.json")
-CAND_45137_3 = os.path.join(ROOT, "candidate", "rev43_bug45137_3", "wf_main_rev43_bug45137_3_candidate.json")
 
 PATCH_PATH = os.path.join(OUT_DIR, "patch_rev43.json")
 CAND_MAIN = os.path.join(OUT_DIR, "wf_main_rev43_candidate.json")
@@ -44,8 +43,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import verify_canon_md5 as vcm  # noqa: E402
 
 
-def run(cmd):
-    res = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+def run(cmd, stdin_text=None):
+    res = subprocess.run(cmd, cwd=ROOT, input=stdin_text, capture_output=True, text=True, encoding="utf-8")
     if res.returncode != 0:
         raise RuntimeError(
             f"Command failed ({res.returncode}): {' '.join(cmd)}\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
@@ -176,12 +175,11 @@ def main():
             if os.path.exists(f):
                 os.remove(f)
 
-    # Verify byte-for-byte parity with standalone REV43-BUG45137-3 on Close Enforcer Record + Judge Contradiction Record
-    c45137 = json.load(open(CAND_45137_3, encoding="utf-8"))
-    c45137_nodes = {n["name"]: n["parameters"]["jsCode"] for n in c45137["nodes"] if isinstance((n.get("parameters") or {}).get("jsCode"), str)}
+    # Verify Close Enforcer Record + Judge Contradiction Record remain byte-identical to Rev 42 34a54d7c (bug45137_3 excluded)
+    base_by_name = {n["name"]: n["parameters"]["jsCode"] for n in base_main_wf["nodes"] if isinstance((n.get("parameters") or {}).get("jsCode"), str)}
     cand_by_name = {n["name"]: n for n in cand_main_wf["nodes"]}
     for nm in ["Close Enforcer Record", "Judge Contradiction Record"]:
-        assert cand_by_name[nm]["parameters"]["jsCode"] == c45137_nodes[nm], f"{nm} diverged from REV43-BUG45137-3!"
+        assert cand_by_name[nm]["parameters"]["jsCode"] == base_by_name[nm], f"{nm} must equal Rev 42 base when bug45137_3 is cut!"
 
     cand_bytes_len, cand_sha256 = write_json_lf(CAND_MAIN, cand_main_wf, indent=2)
     cand_child_bytes_len, cand_child_sha256 = write_json_lf(CAND_CHILD, base_child_wf, indent=2)
@@ -201,6 +199,60 @@ def main():
     finally:
         shutil.rmtree(unpack_tmp, ignore_errors=True)
         shutil.rmtree(child_unpack_tmp, ignore_errors=True)
+
+    # 2b. Verify bug45270_4 Condition 7a & 7b empirically across Run 45270 and Run 45137
+    l2_audit_js = r"""
+const fs = require('fs');
+const C = require('./tools/libcore');
+const baseWf = JSON.parse(fs.readFileSync('live_snapshots/wf_main_rev42_readback.json', 'utf8'));
+const candWf = JSON.parse(fs.readFileSync('candidate/rev43/wf_main_rev43_candidate.json', 'utf8'));
+const bp = C.splitLib(baseWf.nodes.find(n => n.name === 'Shared Library').parameters.jsCode);
+const cp = C.splitLib(candWf.nodes.find(n => n.name === 'Shared Library').parameters.jsCode);
+const REFP = new Function(C.rebuild(cp.lines, cp.map['REFP']) + '\nreturn REFP;')();
+const mk = (lines, key) => new Function('$', '__RF', "const REFP=new Proxy({},{get:(o,k)=>{const r=__RF();const x=r[k];return typeof x==='function'?x.bind(r):x;}});\n" + C.rebuild(lines, cp.map[key]) + '\nreturn L2C;')(() => ({ all: () => [] }), () => REFP);
+const owLex = JSON.parse(fs.readFileSync('candidate/rev43/fixtures/run_45270/ow_lex_live.json', 'utf8'));
+const chk = mk(cp.lines, 'L2C Extract');
+const kjvSet = { 'Luke 1:35': 'therefore', 'Matthew 1:16': 'begat' };
+const applyKjvEng = t => (t.round === 'DR1' && t.status === 'NOT COUNTED' && t.words.length === 1 && !t.words[0].ok && t.verses.some(v => kjvSet[v] === String(t.words[0].w).toLowerCase())) ? { ...t, status: 'COUNTED' } : t;
+const runRounds = dir => [
+  ['DEFENDER','CR1','C1_claude_r1.txt'],['CHALLENGER','DR1','D1_engine_r1.txt'],
+  ['DEFENDER','CR2','C2_claude_r2.txt'],['CHALLENGER','DR2','D2_engine_r2.txt'],
+  ['DEFENDER','CR3','D3_engine_r3.txt'],['CHALLENGER','DR3','C3_challenger_r3.txt'],
+  ['DEFENDER','CR4','D4_defender_r4.txt'],['CHALLENGER','DR4','C4_challenger_r4.txt'],
+].map(([s,r,f]) => [s, r, fs.readFileSync('candidate/rev43/fixtures/' + dir + '/' + f, 'utf8').replace(/\r\n/g, '\n')]);
+function evalDir(dir, withEng) {
+  const rds = runRounds(dir);
+  const sB = mk(bp.lines, 'L2C Citation Scan'), sC = mk(cp.lines, 'L2C Citation Scan');
+  let tB = chk.check(sB.tags(rds), owLex.original_words, owLex.lexicon_words, undefined, null);
+  let tC = chk.check(sC.tags(rds), owLex.original_words, owLex.lexicon_words, undefined, null);
+  if (withEng) { tB = tB.map(applyKjvEng); tC = tC.map(applyKjvEng); }
+  const per = {};
+  for (const [, rd] of rds) {
+    const rb = tB.filter(x => x.round === rd), rc = tC.filter(x => x.round === rd);
+    const nb = rb.filter(x => x.status !== 'IGNORED'), nc = rc.filter(x => x.status !== 'IGNORED');
+    per[rd] = {
+      raw_tags: rb.length, checked_tags: nb.length,
+      bound_changed: rb.filter((x, i) => JSON.stringify(x.verses) !== JSON.stringify(rc[i].verses)).length,
+      not_counted_before: nb.filter(x => x.status === 'NOT COUNTED').length,
+      not_counted_after: nc.filter(x => x.status === 'NOT COUNTED').length,
+    };
+  }
+  const tot = Object.values(per).reduce((a, x) => ({
+    raw_tags: a.raw_tags + x.raw_tags, checked_tags: a.checked_tags + x.checked_tags,
+    bound_changed: a.bound_changed + x.bound_changed,
+    not_counted_before: a.not_counted_before + x.not_counted_before,
+    not_counted_after: a.not_counted_after + x.not_counted_after,
+  }), { raw_tags: 0, checked_tags: 0, bound_changed: 0, not_counted_before: 0, not_counted_after: 0 });
+  return { per_round: per, total: tot };
+}
+console.log(JSON.stringify({
+  heading_mode: 'LIB[126] uses #{1,4} heading form; LIB[3574] adds #{1,4} heading form while preserving Rev 42 ** bold form (no bare plain-line matching; 0 diffs vs plain on 45270/45137; 0 regressions on 44708 where dropping ** regressed 12 tags)',
+  run_45270_with_l2EnglishPass: evalDir('run_45270', true),
+  run_45270_raw_l2c_check: evalDir('run_45270', false),
+  run_45137: evalDir('run_45137', false),
+}));
+"""
+    l2_audit_res = json.loads(run(["node", "-"], stdin_text=l2_audit_js))
 
     # 3. Build Main forward ops + combined ASK 445 revert & verify exact roundtrip
     changed_nodes = [
@@ -236,7 +288,12 @@ def main():
     rev_all_obj = json.load(open(REV_MAIN_ALL, encoding="utf-8"))
     apply_revert_file_and_check_md5(cand_main_wf, rev_all_obj, base_main_wf, "REVERT-REV43-ALL")
 
-    # 4. Build and verify per-package ASK 445 revert files for all 8 packages
+    # Clean stale revert_pkg_bug45137_3.json if present from v1
+    stale_pkg1 = os.path.join(OUT_DIR, "revert_pkg_bug45137_3.json")
+    if os.path.exists(stale_pkg1):
+        os.remove(stale_pkg1)
+
+    # 4. Build and verify per-package ASK 445 revert files for all 7 packages
     pkg_reverts = {}
     tmp_dir = tempfile.mkdtemp(prefix="rev43_pkg_")
     try:
@@ -306,9 +363,10 @@ def main():
                 "and sanitizeRequest() (meta/ already supported in WF_DIRECT/WF_CURE). #1257 had inspected stale "
                 "pre-Rev-27 child_MqQHRl7mQQ0z8QdT.json (aad0ad9c). Run 45270 [57] hydrogen Cure cr=0 stemmed "
                 "from the 8m59s wall-clock gap across 16 R2 Alt Judge Enforcer calls exceeding Gemini implicit TTL. "
-                "Real OpenRouter meta/ omission in LIB[3260] (R2 Alternate Build + Alternate Build) and standalone "
-                "Build Synthesis/Build Independent Verdict/Build Diagnostic Prompt/Early Alternate Build is fixed in "
-                "Main, and Child inherits LIB[3260] dynamically via pass.lib with 0 wf_child node/hash disruption "
+                "Strict meta/-only cache_control regex addition in LIB[3260] (R2 Alternate Build + Alternate Build) "
+                "and standalone Build Synthesis/Build Independent Verdict/Build Diagnostic Prompt/Early Alternate Build "
+                "is fixed in Main (no anthropic/ or longest-user-message additions per WALL-14278 Condition 6), and "
+                "Child inherits LIB[3260] dynamically via pass.lib with 0 wf_child node/hash disruption "
                 "(3/3 node_hashes and canon_md5 717b8670b45d14556dbb024ede83a48f preserved)."
             ),
         },
@@ -347,8 +405,9 @@ def main():
             "verify_no_new_computed_dollar": rep_summary["verify_no_new_computed_dollar"],
             "ops_apply_roundtrip_exact": True,
             "revert_all_roundtrip_exact": True,
-            "rev43_bug45137_3_exact_parity": True,
+            "bug45137_3_excluded_cer_jcr_byte_identical_rev42": True,
         },
+        "bug45270_4_condition7_audit": l2_audit_res,
         "packages": pkg_reverts,
         "artifacts": {
             "patch": "candidate/rev43/patch_rev43.json",

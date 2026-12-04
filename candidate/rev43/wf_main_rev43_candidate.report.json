@@ -2,7 +2,7 @@
  "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev42_readback.json",
  "base_versionId": "34a54d7c-7ee4-4f14-8190-7f5f21f824cc",
  "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev43\\patch_rev43.json",
- "patch_sha256": "cc124cd8fc29bb9aef7242e7966ea9065e4c2bed4cf302efd92ad24005a12d87",
+ "patch_sha256": "75a4fee3359ee6cb451adc5bd86e54c101c327c8593ac1ca0e132e3d60505f51",
  "lib_lines_changed": [
   {
    "lib_index": 126,
@@ -149,9 +149,9 @@
     "R2 Alternate Build"
    ],
    "old_sha256": "d06354c17bc958e1c1fefceec4fc6172f62f05ffb3618c0f932af084c4266c28",
-   "new_sha256": "57f596bbea5f9fcfd9667fe7a6641742c459e1958d186dffa6278195025ccece",
+   "new_sha256": "3666c11f907ef4c728cdf97f3775408b101f5bb5c8365df2ae87cb646086f928",
    "old_len": 683,
-   "new_len": 1077
+   "new_len": 688
   },
   {
    "lib_index": 3574,
@@ -159,9 +159,9 @@
     "L2C Citation Scan"
    ],
    "old_sha256": "a4eea6a7e77ab4507289360d3ee0f6515dd1f90d23877ca6ad009dfe5736997f",
-   "new_sha256": "6bdeb53ff2eac40e6197c81c77a8482b958a8594e8c21c37544e05dfb242a99d",
+   "new_sha256": "67107eff2db01b3e5415ce9e09b99e90737c04996694550e6eb97ad5caccf81d",
    "old_len": 135,
-   "new_len": 136
+   "new_len": 146
   }
  ],
  "map_n_changed": {
@@ -187,7 +187,7 @@
   },
   "Alternate Build": {
    "old": 105629,
-   "new": 106023
+   "new": 105634
   },
   "Alternate Cure Normalize": {
    "old": 272261,
@@ -271,7 +271,7 @@
   },
   "R2 Alternate Build": {
    "old": 106006,
-   "new": 106400
+   "new": 106011
   },
   "R2 Alternate Cure Normalize": {
    "old": 272267,
@@ -319,7 +319,7 @@
   },
   "L2C Citation Scan": {
    "old": 14880,
-   "new": 14881
+   "new": 14891
   },
   "L2C Count Plan": {
    "old": 17460,
@@ -331,53 +331,35 @@
    "workflow": "moMxiV4Irg1uRBZN",
    "node": "Shared Library",
    "old_sha256": "63e8888d29ce733de08925ec42cb707bff2f339036edab8c4793ce0a77e6af8c",
-   "new_sha256": "5236bbb0b5cff46df2a686dea2194485428e1b11b21abcc01365dd3924d9ec44",
+   "new_sha256": "a02c9b1c1725b8b60bae4a7bc97832e062f6d84dfb82699011e51dbb454bafe8",
    "old_len": 1518274,
-   "new_len": 1520081
-  },
-  {
-   "workflow": "moMxiV4Irg1uRBZN",
-   "node": "Close Enforcer Record",
-   "old_sha256": "cb956217fad05954d31dd27846b29159ad7174dc9aca61e5c7f82e01a7632db8",
-   "new_sha256": "f30606f49955fc62383b6f58006917c9c6801655ad549ef7c9a83f101042d630",
-   "old_len": 19827,
-   "new_len": 24475,
-   "new_computed_dollar": 0
-  },
-  {
-   "workflow": "moMxiV4Irg1uRBZN",
-   "node": "Judge Contradiction Record",
-   "old_sha256": "9f1db917e7a253a5c2fae5b0b960c44ce1ca651f31f83a2c1ac76afd12c5980f",
-   "new_sha256": "9df49f9d9be89ac3710697a1ce7be61dc0fe2127352989992b8faee49f45fd85",
-   "old_len": 11069,
-   "new_len": 18925,
-   "new_computed_dollar": 0
+   "new_len": 1519703
   },
   {
    "workflow": "moMxiV4Irg1uRBZN",
    "node": "Build Synthesis",
    "old_sha256": "89857c6ad7c536e14880aca421523e61c286df44993cdcee75adf21d1e57ef36",
-   "new_sha256": "6e8adfc1281665ae4fa8c14528626caafcb4590a222562241016df95121805a2",
+   "new_sha256": "863716e79659f200bf9fd00b5ef8e21752b2873a570e337085800286b3d8f6f6",
    "old_len": 26125,
-   "new_len": 26519,
+   "new_len": 26130,
    "new_computed_dollar": 0
   },
   {
    "workflow": "moMxiV4Irg1uRBZN",
    "node": "Build Independent Verdict",
    "old_sha256": "861bd4e6aaaa5af0e74f567372f7f48fa461c2edb6f15d1529c128d491862d21",
-   "new_sha256": "9eba34d76305b70896b478602a44a0894a5e03dd3124f23711f7488a5106385d",
+   "new_sha256": "5a7a8c8ab67cf3273db0eebedb347be155dd8cc691f009b3667af2d3c95299bf",
    "old_len": 132668,
-   "new_len": 133062,
+   "new_len": 132673,
    "new_computed_dollar": 0
   },
   {
    "workflow": "moMxiV4Irg1uRBZN",
    "node": "Build Diagnostic Prompt",
    "old_sha256": "ca624b786bbb771806b39370b1b646bafdb913e1355b3a585d896d87c8a31392",
-   "new_sha256": "05905b6d64f6160536c7c138c0ebc37f59ed68d62505df3ec87023e0efd998a1",
+   "new_sha256": "15b3f317ec198ee58b1c2a63b1f25d29d76adf4cded820f030e5266ae7ba466f",
    "old_len": 4976,
-   "new_len": 5370,
+   "new_len": 4981,
    "new_computed_dollar": 0
   },
   {
@@ -469,73 +451,31 @@
   {
    "id": "bug45270_2_lib_orc_meta",
    "occurrences": 1,
-   "delta_chars": 394,
+   "delta_chars": 5,
    "target": "LIB[3260]"
   },
   {
    "id": "bug45270_4_lib_l2c_scan_linkhead",
    "occurrences": 1,
-   "delta_chars": 1,
+   "delta_chars": 11,
    "target": "LIB[3574]"
-  },
-  {
-   "id": "bug45137_3_cer_cecblk",
-   "occurrences": 1,
-   "delta_chars": 2649,
-   "target": "Close Enforcer Record"
-  },
-  {
-   "id": "bug45137_3_cer_cands",
-   "occurrences": 1,
-   "delta_chars": -203,
-   "target": "Close Enforcer Record"
-  },
-  {
-   "id": "bug45137_3_cer_clk",
-   "occurrences": 1,
-   "delta_chars": 60,
-   "target": "Close Enforcer Record"
-  },
-  {
-   "id": "bug45137_3_cer_ab",
-   "occurrences": 1,
-   "delta_chars": 2142,
-   "target": "Close Enforcer Record"
-  },
-  {
-   "id": "bug45137_3_jcr_helpers",
-   "occurrences": 1,
-   "delta_chars": 3291,
-   "target": "Judge Contradiction Record"
-  },
-  {
-   "id": "bug45137_3_jcr_cands",
-   "occurrences": 1,
-   "delta_chars": -203,
-   "target": "Judge Contradiction Record"
-  },
-  {
-   "id": "bug45137_3_jcr_osw_ab",
-   "occurrences": 1,
-   "delta_chars": 4768,
-   "target": "Judge Contradiction Record"
   },
   {
    "id": "bug45270_2_syn_orc_meta",
    "occurrences": 1,
-   "delta_chars": 394,
+   "delta_chars": 5,
    "target": "Build Synthesis"
   },
   {
    "id": "bug45270_2_biv_orc_meta",
    "occurrences": 1,
-   "delta_chars": 394,
+   "delta_chars": 5,
    "target": "Build Independent Verdict"
   },
   {
    "id": "bug45270_2_diag_orc_meta",
    "occurrences": 1,
-   "delta_chars": 394,
+   "delta_chars": 5,
    "target": "Build Diagnostic Prompt"
   },
   {
@@ -581,13 +521,13 @@
  "map_edits": [],
  "map_moved": [],
  "idx_built": true,
- "new_lib_sha16": "f59a6a7a84f47d6b",
+ "new_lib_sha16": "8d3e3125c05702e5",
  "base_lib_sha16": "be8d0cd582e7d93c",
- "new_map_sha16_engine": "3b72a8fe94c04008",
+ "new_map_sha16_engine": "bac40ca3a3f22007",
  "base_map_sha16_engine": "dce1e26e66cb9690",
  "connections_changed": [],
  "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev43\\_tmp_repack_main.json",
- "out_sha256": "f7120ff0ee6ed442b870d73e5d540a25a7b1d8bf7a5a9c52105db7c41d8e2afa",
+ "out_sha256": "b0b3a4dc0ce13dfb7b7c1fb0b9d90833b57bda5f7d279b96d56ad80aaf56e890",
  "map_sources_changed": [
   {
    "entry": "Alt Gate Build",
@@ -628,7 +568,7 @@
    "entry": "Alternate Build",
    "added": false,
    "old_n": 105629,
-   "new_n": 106023,
+   "new_n": 105634,
    "new_computed_dollar": 0
   },
   {
@@ -775,7 +715,7 @@
    "entry": "R2 Alternate Build",
    "added": false,
    "old_n": 106006,
-   "new_n": 106400,
+   "new_n": 106011,
    "new_computed_dollar": 0
   },
   {
@@ -859,7 +799,7 @@
    "entry": "L2C Citation Scan",
    "added": false,
    "old_n": 14880,
-   "new_n": 14881,
+   "new_n": 14891,
    "new_computed_dollar": 0
   },
   {
@@ -882,9 +822,9 @@
    "V5_all_stubs_rebuild": true
   },
   "failures": [],
-  "lib_sha16": "f59a6a7a84f47d6b",
-  "header_sha": "f59a6a7a84f47d6b",
-  "map_sha16_engine": "3b72a8fe94c04008"
+  "lib_sha16": "8d3e3125c05702e5",
+  "header_sha": "8d3e3125c05702e5",
+  "map_sha16_engine": "bac40ca3a3f22007"
  },
  "verify_rest_of_json_identical": true,
  "verify_no_new_computed_dollar": true,

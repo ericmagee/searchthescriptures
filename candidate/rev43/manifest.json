@@ -16,7 +16,7 @@
       "V4b_all_code_nodes_compile": true,
       "V5_all_stubs_rebuild": true
     },
-    "bug45270_2_note": "Live Child Rev 27 (5e17ecd9) already routes R2 Alternate, R2 Alt Send Back, R2 Alt Gate, R2 Alt Late Gate, R2 Alt Reread, R2 Alt JE, and R2 Lazy Accept through WF_DIRECT (4mskYC013vUJARaE), while R2 Alternate Cure & FUM invoke WF_CURE (c7366RPLb8vdMQg6) which uses identical direct URLs and sanitizeRequest() (meta/ already supported in WF_DIRECT/WF_CURE). #1257 had inspected stale pre-Rev-27 child_MqQHRl7mQQ0z8QdT.json (aad0ad9c). Run 45270 [57] hydrogen Cure cr=0 stemmed from the 8m59s wall-clock gap across 16 R2 Alt Judge Enforcer calls exceeding Gemini implicit TTL. Real OpenRouter meta/ omission in LIB[3260] (R2 Alternate Build + Alternate Build) and standalone Build Synthesis/Build Independent Verdict/Build Diagnostic Prompt/Early Alternate Build is fixed in Main, and Child inherits LIB[3260] dynamically via pass.lib with 0 wf_child node/hash disruption (3/3 node_hashes and canon_md5 717b8670b45d14556dbb024ede83a48f preserved)."
+    "bug45270_2_note": "Live Child Rev 27 (5e17ecd9) already routes R2 Alternate, R2 Alt Send Back, R2 Alt Gate, R2 Alt Late Gate, R2 Alt Reread, R2 Alt JE, and R2 Lazy Accept through WF_DIRECT (4mskYC013vUJARaE), while R2 Alternate Cure & FUM invoke WF_CURE (c7366RPLb8vdMQg6) which uses identical direct URLs and sanitizeRequest() (meta/ already supported in WF_DIRECT/WF_CURE). #1257 had inspected stale pre-Rev-27 child_MqQHRl7mQQ0z8QdT.json (aad0ad9c). Run 45270 [57] hydrogen Cure cr=0 stemmed from the 8m59s wall-clock gap across 16 R2 Alt Judge Enforcer calls exceeding Gemini implicit TTL. Strict meta/-only cache_control regex addition in LIB[3260] (R2 Alternate Build + Alternate Build) and standalone Build Synthesis/Build Independent Verdict/Build Diagnostic Prompt/Early Alternate Build is fixed in Main (no anthropic/ or longest-user-message additions per WALL-14278 Condition 6), and Child inherits LIB[3260] dynamically via pass.lib with 0 wf_child node/hash disruption (3/3 node_hashes and canon_md5 717b8670b45d14556dbb024ede83a48f preserved)."
   },
   "main": {
     "base_path": "live_snapshots/wf_main_rev42_readback.json",
@@ -34,18 +34,18 @@
     "candidate_path": "candidate/rev43/wf_main_rev43_candidate.json",
     "candidate_nodes_count": 508,
     "candidate_lib_lines": 3953,
-    "candidate_lib_sha16": "f59a6a7a84f47d6b",
-    "candidate_map_sha16_engine": "3b72a8fe94c04008",
-    "candidate_canon_md5": "dc8cde9a86eae1bb81d00c3fcb024483",
-    "candidate_canon_bytes": 3498766,
-    "candidate_full_params_canon_md5": "e730c1427690875d9a671c7980da04b6",
-    "candidate_full_params_canon_bytes": 3764713,
-    "candidate_bytes": 8165697,
-    "candidate_sha256": "935c3788cccf55c2d213f8895410fc312066a59b8e0bd4fc9cf20e9dd83022f5",
-    "ops_bytes": 1947101,
-    "ops_sha256": "0ced26af5a619fe12edba14c7179fb6fbc61cb16023c50fb8bb47412a491709e",
-    "revert_all_bytes": 1931763,
-    "revert_all_sha256": "7f5716f80c8d155644f4803edeaa7d649a7a22862b68545d28111a5400a06916",
+    "candidate_lib_sha16": "8d3e3125c05702e5",
+    "candidate_map_sha16_engine": "bac40ca3a3f22007",
+    "candidate_canon_md5": "c7170a3faa41b7373eb101fd09edcb1b",
+    "candidate_canon_bytes": 3484175,
+    "candidate_full_params_canon_md5": "7e16bd6a2b86c98ae373947e309396d3",
+    "candidate_full_params_canon_bytes": 3750122,
+    "candidate_bytes": 8151106,
+    "candidate_sha256": "621842e2e95ff8f7a3f22b1d57e82ec4e01cea58d1a245ef7fadeccf401fc8fc",
+    "ops_bytes": 1900574,
+    "ops_sha256": "5bbd8f305fdafd74b10db39625029086087aebe1a155c39fecd8a1a8b7d4c92c",
+    "revert_all_bytes": 1899595,
+    "revert_all_sha256": "3b5dd04418e99593a643e6a9f1608e78213461c3b32e5994ceb40a3efb58bbfe",
     "nodes_changed": [
       "Init with Guards",
       "Build Synthesis",
@@ -54,9 +54,7 @@
       "Build Save Body",
       "Citation Scan",
       "Shared Library",
-      "Early Alternate Build",
-      "Close Enforcer Record",
-      "Judge Contradiction Record"
+      "Early Alternate Build"
     ],
     "lib_lines_changed": [
       126,
@@ -83,35 +81,228 @@
     "verify_no_new_computed_dollar": true,
     "ops_apply_roundtrip_exact": true,
     "revert_all_roundtrip_exact": true,
-    "rev43_bug45137_3_exact_parity": true
+    "bug45137_3_excluded_cer_jcr_byte_identical_rev42": true
+  },
+  "bug45270_4_condition7_audit": {
+    "heading_mode": "LIB[126] uses #{1,4} heading form; LIB[3574] adds #{1,4} heading form while preserving Rev 42 ** bold form (no bare plain-line matching; 0 diffs vs plain on 45270/45137; 0 regressions on 44708 where dropping ** regressed 12 tags)",
+    "run_45270_with_l2EnglishPass": {
+      "per_round": {
+        "CR1": {
+          "raw_tags": 28,
+          "checked_tags": 20,
+          "bound_changed": 0,
+          "not_counted_before": 3,
+          "not_counted_after": 3
+        },
+        "DR1": {
+          "raw_tags": 28,
+          "checked_tags": 20,
+          "bound_changed": 0,
+          "not_counted_before": 0,
+          "not_counted_after": 0
+        },
+        "CR2": {
+          "raw_tags": 28,
+          "checked_tags": 26,
+          "bound_changed": 20,
+          "not_counted_before": 4,
+          "not_counted_after": 1
+        },
+        "DR2": {
+          "raw_tags": 55,
+          "checked_tags": 55,
+          "bound_changed": 0,
+          "not_counted_before": 2,
+          "not_counted_after": 2
+        },
+        "CR3": {
+          "raw_tags": 87,
+          "checked_tags": 87,
+          "bound_changed": 39,
+          "not_counted_before": 3,
+          "not_counted_after": 2
+        },
+        "DR3": {
+          "raw_tags": 41,
+          "checked_tags": 41,
+          "bound_changed": 0,
+          "not_counted_before": 0,
+          "not_counted_after": 0
+        },
+        "CR4": {
+          "raw_tags": 49,
+          "checked_tags": 49,
+          "bound_changed": 0,
+          "not_counted_before": 5,
+          "not_counted_after": 5
+        },
+        "DR4": {
+          "raw_tags": 7,
+          "checked_tags": 7,
+          "bound_changed": 0,
+          "not_counted_before": 1,
+          "not_counted_after": 1
+        }
+      },
+      "total": {
+        "raw_tags": 323,
+        "checked_tags": 305,
+        "bound_changed": 59,
+        "not_counted_before": 18,
+        "not_counted_after": 14
+      }
+    },
+    "run_45270_raw_l2c_check": {
+      "per_round": {
+        "CR1": {
+          "raw_tags": 28,
+          "checked_tags": 20,
+          "bound_changed": 0,
+          "not_counted_before": 3,
+          "not_counted_after": 3
+        },
+        "DR1": {
+          "raw_tags": 28,
+          "checked_tags": 20,
+          "bound_changed": 0,
+          "not_counted_before": 2,
+          "not_counted_after": 2
+        },
+        "CR2": {
+          "raw_tags": 28,
+          "checked_tags": 26,
+          "bound_changed": 20,
+          "not_counted_before": 4,
+          "not_counted_after": 1
+        },
+        "DR2": {
+          "raw_tags": 55,
+          "checked_tags": 55,
+          "bound_changed": 0,
+          "not_counted_before": 2,
+          "not_counted_after": 2
+        },
+        "CR3": {
+          "raw_tags": 87,
+          "checked_tags": 87,
+          "bound_changed": 39,
+          "not_counted_before": 3,
+          "not_counted_after": 2
+        },
+        "DR3": {
+          "raw_tags": 41,
+          "checked_tags": 41,
+          "bound_changed": 0,
+          "not_counted_before": 0,
+          "not_counted_after": 0
+        },
+        "CR4": {
+          "raw_tags": 49,
+          "checked_tags": 49,
+          "bound_changed": 0,
+          "not_counted_before": 5,
+          "not_counted_after": 5
+        },
+        "DR4": {
+          "raw_tags": 7,
+          "checked_tags": 7,
+          "bound_changed": 0,
+          "not_counted_before": 1,
+          "not_counted_after": 1
+        }
+      },
+      "total": {
+        "raw_tags": 323,
+        "checked_tags": 305,
+        "bound_changed": 59,
+        "not_counted_before": 20,
+        "not_counted_after": 16
+      }
+    },
+    "run_45137": {
+      "per_round": {
+        "CR1": {
+          "raw_tags": 35,
+          "checked_tags": 35,
+          "bound_changed": 0,
+          "not_counted_before": 3,
+          "not_counted_after": 3
+        },
+        "DR1": {
+          "raw_tags": 20,
+          "checked_tags": 12,
+          "bound_changed": 0,
+          "not_counted_before": 0,
+          "not_counted_after": 0
+        },
+        "CR2": {
+          "raw_tags": 65,
+          "checked_tags": 58,
+          "bound_changed": 0,
+          "not_counted_before": 1,
+          "not_counted_after": 1
+        },
+        "DR2": {
+          "raw_tags": 29,
+          "checked_tags": 22,
+          "bound_changed": 0,
+          "not_counted_before": 0,
+          "not_counted_after": 0
+        },
+        "CR3": {
+          "raw_tags": 79,
+          "checked_tags": 79,
+          "bound_changed": 0,
+          "not_counted_before": 1,
+          "not_counted_after": 1
+        },
+        "DR3": {
+          "raw_tags": 38,
+          "checked_tags": 23,
+          "bound_changed": 0,
+          "not_counted_before": 0,
+          "not_counted_after": 0
+        },
+        "CR4": {
+          "raw_tags": 13,
+          "checked_tags": 13,
+          "bound_changed": 0,
+          "not_counted_before": 0,
+          "not_counted_after": 0
+        },
+        "DR4": {
+          "raw_tags": 22,
+          "checked_tags": 12,
+          "bound_changed": 0,
+          "not_counted_before": 0,
+          "not_counted_after": 0
+        }
+      },
+      "total": {
+        "raw_tags": 301,
+        "checked_tags": 254,
+        "bound_changed": 0,
+        "not_counted_before": 5,
+        "not_counted_after": 5
+      }
+    }
   },
   "packages": {
-    "bug45137_3": {
-      "label": "REV43-BUG45137-3 (Close Enforcer Record + Judge Contradiction Record Check A/B + pkgOSW & cands_only parity)",
-      "file": "candidate/rev43/revert_pkg_bug45137_3.json",
-      "bytes": 33024,
-      "sha256": "b72156a69ebd8936d4f62ad564e01f8b8ddb6fa20916683a64f70efd94630f00",
-      "nodes_reverted": [
-        "Close Enforcer Record",
-        "Judge Contradiction Record"
-      ],
-      "revert_roundtrip_exact": true
-    },
     "bug45270_1": {
       "label": "BUG-45270-1 (Send Back Build 60-item cap priority sort: E-PREM/E-ASSUME/enforced rules before E-ANS/TRIAL/record-only)",
       "file": "candidate/rev43/revert_pkg_bug45270_1.json",
-      "bytes": 1580202,
-      "sha256": "808ebcff8ac4ef38868be3c19de96448a4b86a8efb2a2522e3e9b77dc1bf17da",
+      "bytes": 1579826,
+      "sha256": "b27fbedda5a99a0b01d1e9ebc6af8c1553fc833e2c2e9ee99bce9a1d9ac14d12",
       "nodes_reverted": [
         "Shared Library"
       ],
       "revert_roundtrip_exact": true
     },
     "bug45270_2": {
-      "label": "BUG-45270-2 (LIB[3260] + Build Synthesis/Ind/Diag/Early Alt OpenRouter meta/ cache_control alignment; Child Rev 27 verified synced via pass.lib)",
+      "label": "BUG-45270-2 (LIB[3260] + Build Synthesis/Ind/Diag/Early Alt OpenRouter meta/ only cache_control addition; Child Rev 27 verified synced via pass.lib)",
       "file": "candidate/rev43/revert_pkg_bug45270_2.json",
-      "bytes": 1754195,
-      "sha256": "eae429b3d56bdd284429d7f1806c218e248c39e04130d72f74c37019e11b1567",
+      "bytes": 1754208,
+      "sha256": "0e5cbbfe85f73d997d96a35281b09fbde5893d5a7ffaacd823616c3d204ac604",
       "nodes_reverted": [
         "Build Synthesis",
         "Build Independent Verdict",
@@ -124,18 +315,18 @@
     "bug45270_3": {
       "label": "BUG-45270-3 / WALL-14265 5c (pkgRCD LIB[1477] 6.4e-1b + 6.4e-6 keystone link ID matching e.g. RULING -- D6 -- BROKEN)",
       "file": "candidate/rev43/revert_pkg_bug45270_3.json",
-      "bytes": 1580548,
-      "sha256": "07d189a1fa5e3343b5af231b411d44e85bd382e03814cadece757e05424f229a",
+      "bytes": 1580172,
+      "sha256": "3e4b2c27c70d92d4f4ad6d78bc7550ad0ffc179493b77059c15392042997fa5e",
       "nodes_reverted": [
         "Shared Library"
       ],
       "revert_roundtrip_exact": true
     },
     "bug45270_4": {
-      "label": "BUG-45270-4 (L2C LIB[3574] + LIB[126] ### ANSWER: block binding + Build Save Body L150 remove 12-item NOT COUNTED truncation)",
+      "label": "BUG-45270-4 (L2C LIB[3574] #{1,4}+** + LIB[126] #{1,4} ### ANSWER: block binding + Build Save Body L150 remove 12-item NOT COUNTED truncation)",
       "file": "candidate/rev43/revert_pkg_bug45270_4.json",
-      "bytes": 1663129,
-      "sha256": "caeedf59a627ede55fd5b970353822e687727a5db5b73e8d775d836aef373e98",
+      "bytes": 1662740,
+      "sha256": "6818af27762ff8e2ab78722202e198539248d613a325a3e043e088eba8bdb983",
       "nodes_reverted": [
         "Build Save Body",
         "Shared Library"
@@ -145,8 +336,8 @@
     "bug45270_5": {
       "label": "BUG-45270-5 (LIB[2788] pkgACX enforced log label + LIB[2946]/LIB[2508]/LIB[1831] E-GATE B7 multi-verse prompt & remaining-verse rejection)",
       "file": "candidate/rev43/revert_pkg_bug45270_5.json",
-      "bytes": 1580029,
-      "sha256": "3e1395d8742a4e61606d9e243a6fa49e3b50d942060c9889d858b8ca183225d6",
+      "bytes": 1579653,
+      "sha256": "22302d4f16a037c12e306c5ef7eb6f2866398a6f98e5fa213ac4c2a9eeface36",
       "nodes_reverted": [
         "Shared Library"
       ],
@@ -156,7 +347,7 @@
       "label": "BUG-45270-6 / WALL-14265 2a,5b (Citation Scan [L2] header skip carried cleanly to contiguous bullet/indented lines)",
       "file": "candidate/rev43/revert_pkg_bug45270_6.json",
       "bytes": 23059,
-      "sha256": "44c4da27f4e0c89f54d84deb4a3313221a0595c8bcff31b6bc186b2c76475a09",
+      "sha256": "a560dd9383588f60c699aa1f3148eeae17d0291a22e4423ac7c6d17dda08519a",
       "nodes_reverted": [
         "Citation Scan"
       ],
@@ -166,7 +357,7 @@
       "label": "WALL-14265 4a-4d (Init with Guards __ORACLE_R41 source/connective/bar/guard rules, Oracle-only, Ruling 383 compliant)",
       "file": "candidate/rev43/revert_pkg_wall14265_4a_4d.json",
       "bytes": 43070,
-      "sha256": "ba58aa884650bc55f88142b3fcbde7ff26eabc32fc181c82ff750e4599036bd1",
+      "sha256": "6e2eb9b6ff0ec9b2d2f0405be9f6b3d325a4cb7fe969a5f302fb3d5d5c6b5ea0",
       "nodes_reverted": [
         "Init with Guards"
       ],
