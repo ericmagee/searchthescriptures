@@ -1,0 +1,58 @@
+CHALLENGER (standard reading) -- ROUND 2, CLOSING AND PREMISE LIST
+
+### DR2 presses on the reply
+
+**On Galatians 4:4**
+
+[L1] Galatians 4:4 — “But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,” [L1]
+[L2] G1096 (to cause to be, to become, come into being) stands in Galatians 4:4 in made [L2]; G1135 (woman, wife) stands in Galatians 4:4 in woman [L2]
+[L3] Luke 1:13 — “But the angel said unto him, Fear not, Zacharias: for thy prayer is heard; and thy wife Elisabeth shall bear thee a son, and thou shalt call his name John.” [L3]
+[L3] Romans 1:3 — “Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;” [L3]
+[L4] From [L1] Galatians 4:4 which states made of a woman with no man named, and from [L2] G1096 (to cause to be, to become) for made and G1135 (woman, wife) for woman, joined to [L3] Luke 1:13 which states thy wife Elisabeth shall bear thee a son where the man receiving the son is stated and Romans 1:3 which states made of the seed of David according to the flesh, the John birth states the father receiving while the Jesus birth states made of a woman and made of seed, and the reply passes over that difference in what is stated [L4]
+
+**On Luke 3:23**
+
+[L1] Luke 3:23 — “And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,” [L1]
+[L2] G3543 (to deem or regard, suppose) stands in Luke 3:23 in was supposed [L2]; G3962 (father) stands in Luke 2:48 in father [L2]
+[L3] Luke 2:48 — “And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.” [L3]
+[L3] 1 Chronicles 28:6 — “And he said unto me, Solomon thy son, he shall build my house and my courts: for I have chosen him [to be] my son, and I will be his father.” [L3]
+[L4] From [L1] Luke 3:23 which states being (as was supposed) the son of Joseph, and from [L2] G3543 (to deem or regard, suppose) for the reckoning and G3962 (father) for the saying in Luke 2:48, joined to [L3] Luke 2:48 which states thy father and 1 Chronicles 28:6 which states Solomon thy son beside I will be his father, the Solomon saying joins two stated fatherhoods while Luke states supposed reckoning for Joseph, and the reply treats regard as proof of begetting [L4]
+
+**On Matthew 1:25**
+
+[L1] Matthew 1:18 — “Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.” [L1]
+[L2] G4905 (to convene, associate with, cohabit) stands in Matthew 1:18 in came together [L2]; G1097 (to know) stands in Matthew 1:25 in knew [L2]; G2193 (till, until, of continuance) stands in Matthew 1:25 in till [L2]
+[L3] Matthew 1:25 — “And knew her not till she had brought forth her firstborn son: and he called his name JESUS.” [L3]
+[L3] Luke 1:34 — “Then said Mary unto the angel, How shall this be, seeing I know not a man?” [L3]
+[L4] From [L1] Matthew 1:18 which states before they came together she was found with child, and from [L2] G4905 (to convene, associate with, cohabit) for coming together and G1097 (to know) with G2193 (till, until) for the span, joined to [L3] Matthew 1:25 which states knew her not till she had brought forth and Luke 1:34 which states I know not a man, the stated finding precedes coming together and the stated not-knowing spans till the birth, leaving the inferred earlier knowing with no stated act [L4]
+
+**On Matthew 1:20**
+
+[L1] Matthew 1:20 — “But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.” [L1]
+[L2] G1080 (to procreate, of the father, by extension of the mother) stands in Matthew 1:20 in conceived [L2]; G1537 (denoting origin, from, out) stands in Matthew 1:20 in of [L2]
+[L3] Ruth 4:13 — “So Boaz took Ruth, and she was his wife: and when he went in unto her, the LORD gave her conception, and she bare a son.” [L3]
+[L3] John 3:6 — “That which is born of the flesh is flesh; and that which is born of the Spirit is spirit.” [L3]
+[L4] From [L1] Matthew 1:20 which states that which is conceived in her is of the Holy Ghost, and from [L2] G1080 (to procreate) for conceived as begetting and G1537 (denoting origin, from, out) for of as origin, joined to [L3] Ruth 4:13 which states when he went in unto her the LORD gave her conception where both act and agency are stated together and John 3:6 which states that which is born of the Spirit is spirit, Matthew states origin in the Holy Ghost with no husband act stated, and the reply separates origin from begetting of flesh against the stated verb [L4]
+
+**On Genesis 4:1**
+
+[L1] Genesis 4:1 — “And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.” [L1]
+[L2] H3045 (to know by seeing) stands in Genesis 4:1 in knew [L2]; H2029 (to be pregnant, conceive) stands in Genesis 4:1 in conceived [L2]
+[L3] Matthew 1:18 — “Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.” [L3]
+[L3] Matthew 1:25 — “And knew her not till she had brought forth her firstborn son: and he called his name JESUS.” [L3]
+[L4] From [L1] Genesis 4:1 which states knew his wife and she conceived in one sequence, and from [L2] H3045 (to know) for knew and H2029 (to be pregnant, conceive) for conceived, joined to [L3] Matthew 1:18 which states before they came together she was found with child and Matthew 1:25 which states knew her not till she had brought forth, the pattern invoked requires knowing joined to conceiving while Matthew states finding before coming together and not-knowing till after birth [L4]
+
+## UNSUPPORTED-L4 PREMISES
+1. LINK 1: “Galatians gives the mother and the condition under the law; Romans gives the ancestor, and Acts gives the bodily terms of the oath.”
+PRESSED WITH: Galatians 4:4 “But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,” -- MEANS: Galatians states made of a woman with no man named as begetter against dividing mother from ancestor -- [L2] G1096 (to cause to be, to become) | [L3] Romans 1:3 “Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;” | PROVEN IN [DR1]
+2. LINK 2: “And the words to David, “Solomon thy son” and “I have chosen him [to be] my son,” show precisely how the sonship announced by God can stand beside a man’s fatherhood.”
+PRESSED WITH: Luke 3:23 “And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,” -- MEANS: Luke states supposed sonship as regard not as begetting proved against using Solomon to prove Joseph begetting -- [L2] G3543 (to deem or regard, suppose) | [L3] Luke 2:48 “And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.” | PROVEN IN [DR1]
+3. LINK 3: “With Genesis joining knowing to conception and Romans giving David’s seed according to the flesh, my inference is that Joseph knew Mary his wife within the espousal, before the finding; the abstinence narrated after the taking runs to the birth.”
+STEP: espousal union placed before finding -- ASSUMES: intimate union during espousal -- ROWS GIVE: “When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost” (Matthew 1:18) and “Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh” (Romans 1:3)
+PRESSED WITH: Matthew 1:18 “Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.” -- MEANS: Matthew states finding before coming together against an earlier union before finding -- [L2] G4905 (to convene, associate with, cohabit) | [L3] Matthew 1:25 “And knew her not till she had brought forth her firstborn son: and he called his name JESUS.” | PROVEN IN [DR1]
+4. LINK 4: “So the angel’s reason for taking Mary concerns who the child is: Christ, the one God anointed.”
+PRESSED WITH: Matthew 1:20 “But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.” -- MEANS: Matthew states conceived origin in the Holy Ghost as reason for taking against reducing of to title apart from begetting -- [L2] G1080 (to procreate, of the father, by extension of the mother) | [L3] Luke 1:35 “And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.” | PROVEN IN [DR1]
+5. LINK 5: “Read together, H3045 and G1097 describe the knowing at issue: Joseph knew Mary his wife within the espousal, before the taking, and Jesus was of David’s seed through Joseph.”
+STEP: union during espousal linked to Davidic seed -- ASSUMES: intimate union during espousal -- ROWS GIVE: “And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ” (Matthew 1:16) and “Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh” (Romans 1:3)
+PRESSED WITH: Genesis 4:1 “And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.” -- MEANS: Genesis states knowing joined to conceiving against inferring knowing where Matthew states not-knowing till birth -- [L2] H3045 (to know by seeing) | [L3] Matthew 1:25 “And knew her not till she had brought forth her firstborn son: and he called his name JESUS.” | PROVEN IN [DR1]
+PREMISE COUNT: 5

@@ -1,0 +1,63 @@
+{
+  "name": "REV38-SOL62-ENFORCER-AND-CACHE",
+  "description": "Switch primary Enforcer seat chain ['luna','grok','neon'] -> ['sol62','grok','neon'] in Accept Build, Init Seats, Resolve Seats (plus Resolve Seats error/comment/enforcer_barred), and fix GAP-3 Judge Contradiction Call openrouter cache_key collision (:enforcer -> :judge_contradiction).",
+  "base_file": "live_snapshots/wf_main_rev35_36_37_readback.json",
+  "expect_base_versionId": "4dff7b03-941b-4148-9907-95521914f91e",
+  "ops": [
+    {
+      "id": "rev38_accept_build_enforcer_sol62",
+      "target": "stub_upgrade",
+      "workflow": "main",
+      "node": "Accept Build",
+      "count": 1,
+      "find": "const __ENF637=(['luna','grok','neon'].find(k=>{",
+      "replace": "const __ENF637=(['sol62','grok','neon'].find(k=>{"
+    },
+    {
+      "id": "rev38_init_seats_enforcer_sol62",
+      "target": "node",
+      "workflow": "main",
+      "node": "Init Seats",
+      "count": 1,
+      "find": "const __ENF=(['luna','grok','neon'].find(k=>{",
+      "replace": "const __ENF=(['sol62','grok','neon'].find(k=>{"
+    },
+    {
+      "id": "rev38_resolve_seats_ef608_sol62",
+      "target": "node",
+      "workflow": "main",
+      "node": "Resolve Seats",
+      "count": 1,
+      "find": "for(const k of ['luna','grok','neon']){",
+      "replace": "for(const k of ['sol62','grok','neon']){"
+    },
+    {
+      "id": "rev38_resolve_seats_err_and_comment_sol62",
+      "target": "node",
+      "workflow": "main",
+      "node": "Resolve Seats",
+      "count": 1,
+      "find": "fail('ENFORCER: no active non-debating enforcer seat in [luna, grok, neon] ('+__reasons.join('; ')+') (ASK 608).');})(); /* ASK 608: ruling 537, the enforcer chain is luna -> grok -> neon; never glm or a debater family/model or a seated judge */",
+      "replace": "fail('ENFORCER: no active non-debating enforcer seat in [sol62, grok, neon] ('+__reasons.join('; ')+') (ASK 608).');})(); /* ASK 608: ruling 537, the enforcer chain is sol62 -> grok -> neon; never glm or a debater family/model or a seated judge */"
+    },
+    {
+      "id": "rev38_resolve_seats_enforcer_barred_sol62",
+      "target": "node",
+      "workflow": "main",
+      "node": "Resolve Seats",
+      "count": 1,
+      "find": "...(__EF608.barred?{enforcer_barred:{seat:'luna',why:__EF608.barred}}:{})",
+      "replace": "...(__EF608.barred?{enforcer_barred:{seat:'sol62',why:__EF608.barred}}:{})"
+    },
+    {
+      "id": "rev38_gap3_judge_contradiction_cache_key",
+      "target": "node_param",
+      "workflow": "main",
+      "node": "Judge Contradiction Call openrouter",
+      "param_path": "workflowInputs.value.cache_key",
+      "count": 1,
+      "find": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':enforcer' }}",
+      "replace": "={{ ($json.run_token || $('Init Seats').first().json.run_token) + ':judge_contradiction' }}"
+    }
+  ]
+}

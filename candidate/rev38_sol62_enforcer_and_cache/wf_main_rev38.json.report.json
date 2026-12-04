@@ -1,0 +1,101 @@
+{
+  "ok": true,
+  "base_lib_sha16": "818dcd14a1fceecb",
+  "new_lib_sha16": "818dcd14a1fceecb",
+  "base_map_sha16_engine": "e6f5fb982bc94a0d",
+  "new_map_sha16_engine": "e6f5fb982bc94a0d",
+  "lib_lines_changed": [],
+  "map_n_changed": {},
+  "nodes_changed": [
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Accept Build",
+      "type": "n8n-nodes-base.code",
+      "old_sha256": "1f8eac9c97fd33a58a2c92a577ca1cb89562d6e0bb1ca7550722e976cdf58d69",
+      "new_sha256": "449c064a3bb5982930c992a9940baec8f05cd403a7f57f54189f84ad8134aa49",
+      "old_len": 6411,
+      "new_len": 6412
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Init Seats",
+      "type": "n8n-nodes-base.code",
+      "old_sha256": "83af0ebd338f10c4297ff09e1802b93aff09f53dc58330362dd08c0fdaf9fb6d",
+      "new_sha256": "9fc4df7b9c5d175af65a6785d4aa224a7e91ab62d3fa268d1ed4b25cf160a149",
+      "old_len": 13249,
+      "new_len": 13250
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Judge Contradiction Call openrouter",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "old_sha256": "9f638e67e24616557e4c6b17a57b7849df03cb7ce1f04864b90163549e63a752",
+      "new_sha256": "035a023856c847a83ac76f6bb534b4df851d05c3847d1fc9f0c36bbecb1821ec",
+      "old_len": 2124,
+      "new_len": 2135
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Resolve Seats",
+      "type": "n8n-nodes-base.code",
+      "old_sha256": "c3670cff8ea80543634f4e4eb2c6d95fe2f2c2d70709096b174ad56d86721a8b",
+      "new_sha256": "4a198357faa2bf85675a194d0b92c23d858c1e0163e5533745be699e82e491c5",
+      "old_len": 6902,
+      "new_len": 6906
+    }
+  ],
+  "ops": [
+    {
+      "id": "rev38_accept_build_enforcer_sol62",
+      "occurrences": 1,
+      "delta_chars": 1,
+      "target": "Accept Build"
+    },
+    {
+      "id": "rev38_init_seats_enforcer_sol62",
+      "occurrences": 1,
+      "delta_chars": 1,
+      "target": "Init Seats"
+    },
+    {
+      "id": "rev38_resolve_seats_ef608_sol62",
+      "occurrences": 1,
+      "delta_chars": 1,
+      "target": "Resolve Seats"
+    },
+    {
+      "id": "rev38_resolve_seats_err_and_comment_sol62",
+      "occurrences": 1,
+      "delta_chars": 2,
+      "target": "Resolve Seats"
+    },
+    {
+      "id": "rev38_resolve_seats_enforcer_barred_sol62",
+      "occurrences": 1,
+      "delta_chars": 1,
+      "target": "Resolve Seats"
+    },
+    {
+      "id": "rev38_gap3_judge_contradiction_cache_key",
+      "occurrences": 1,
+      "delta_chars": 11,
+      "target": "Judge Contradiction Call openrouter.workflowInputs.value.cache_key",
+      "old_sha256": "9f638e67e24616557e4c6b17a57b7849df03cb7ce1f04864b90163549e63a752",
+      "new_sha256": "035a023856c847a83ac76f6bb534b4df851d05c3847d1fc9f0c36bbecb1821ec"
+    }
+  ],
+  "verify_main": {
+    "V1_roundtrip_bytes_identical": true,
+    "V1b_idx_matches_exact_offsets": true,
+    "V2_header_sha_matches": true,
+    "V2b_header_linecount_matches": true,
+    "V3_all_map_entries_rebuild_to_n": true,
+    "V4a_all_map_sources_compile": true,
+    "V4b_all_code_nodes_compile": true,
+    "V5_all_stubs_rebuild": true
+  },
+  "verify_rest_of_json_identical": true,
+  "verify_no_new_computed_dollar": true,
+  "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev38_sol62_enforcer_and_cache\\wf_main_rev38.json",
+  "out_sha256": "eaae438e7b06721fde59083e51b1d3562aa2d66f956b5fa97b5f6ff79b492b12"
+}

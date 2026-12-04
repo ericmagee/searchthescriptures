@@ -1,0 +1,66 @@
+{
+  "package": "REV38-SUBWORKFLOWS-CACHE",
+  "description": "Revision 38 4-Sub-Workflow Cache Fix: GAP-1 (OpenRouter session_id prefers input.cache_key before convId for MiniMax M4 & GLM 5.4 multi-turn prefix continuity) + GAP-2 (OpenRouter openai/gpt-6.2-sol provider.ignore=[azure] parity).",
+  "workflows": {
+    "direct": {
+      "workflow_id": "4mskYC013vUJARaE",
+      "base_file": "live_snapshots/wf_direct_rev28_readback.json",
+      "base_version_id": "abfd2b46-36f7-4a69-870d-442d21d306e4",
+      "node_name": "Prepare Direct Request",
+      "node_id": "64c97c69-57d4-4a48-9cd1-11c3fbf6be6f",
+      "nodes_count": 16,
+      "base_node_sha256": "2f90a36fb958fa07d2b35ce052a74a6ad72e25d57590041bc4e7a3fa7b5252a3",
+      "cand_node_sha256": "f6cb93df87a8d9aae2bec7455ee08879d0b1e9167a00c42c4cd8a88124f935a2",
+      "delta_chars": 160,
+      "candidate_file": "candidate/rev38_subworkflows_cache/wf_direct_rev38.json",
+      "candidate_sha256": "31e606daf0de7978f4648bd46a1052036b7cf6cd3fd0e1efe2c5931641acfe26",
+      "ops_file": "candidate/rev38_subworkflows_cache/update_workflow_ops_direct_rev38.json",
+      "revert_file": "candidate/rev38_subworkflows_cache/revert_direct_rev38.json"
+    },
+    "ppj": {
+      "workflow_id": "Y1VIsNB6KBrs1znP",
+      "base_file": "live_snapshots/wf_ppj_rev28_readback.json",
+      "base_version_id": "9efbfdbb-ddd6-46ea-a41a-05a3a00edb38",
+      "node_name": "Prepare PPJ Request",
+      "node_id": "630e71f4-289f-45c0-83da-6371e3c6e428",
+      "nodes_count": 18,
+      "base_node_sha256": "209b1d31b930367ddae4765012152fb322707a7ce56fbbe422857f2b56cb2a45",
+      "cand_node_sha256": "8c619345c1e82f5b74b1dd4e077a9600075f61e83fd9a7313f993db85d924549",
+      "delta_chars": 160,
+      "candidate_file": "candidate/rev38_subworkflows_cache/wf_ppj_rev38.json",
+      "candidate_sha256": "3396531f31f6960f1a102d2c065297febbf6bb5163cab8e361786d680150f3ae",
+      "ops_file": "candidate/rev38_subworkflows_cache/update_workflow_ops_ppj_rev38.json",
+      "revert_file": "candidate/rev38_subworkflows_cache/revert_ppj_rev38.json"
+    },
+    "cure": {
+      "workflow_id": "c7366RPLb8vdMQg6",
+      "base_file": "live_snapshots/wf_cure_rev28_readback.json",
+      "base_version_id": "1bc0a3d8-a9d2-45f4-ac3a-e82c8b53bdcb",
+      "node_name": "Prepare Cure Request",
+      "node_id": "da555ab2-1ff2-44c7-8967-3de7c6c6f7d4",
+      "nodes_count": 18,
+      "base_node_sha256": "8decb5fdebcd8724c90f0fed6d30ca182e876e46a32db0498f86dcc5a6fa0a77",
+      "cand_node_sha256": "b8693f3f94b2798f2b212e5eb8e6bf2b57e65e4b947e1b90fa9162eb81290cb5",
+      "delta_chars": 160,
+      "candidate_file": "candidate/rev38_subworkflows_cache/wf_cure_rev38.json",
+      "candidate_sha256": "657984a9626d0d574df87f3892dcc04d3f9a0f151104bbdcf6c50b5a2c60d4c7",
+      "ops_file": "candidate/rev38_subworkflows_cache/update_workflow_ops_cure_rev38.json",
+      "revert_file": "candidate/rev38_subworkflows_cache/revert_cure_rev38.json"
+    },
+    "early_alt": {
+      "workflow_id": "SX4ZWtgHNs96uBOo",
+      "base_file": "live_snapshots/wf_early_alt_rev28_readback.json",
+      "base_version_id": "55f3548a-b01f-435b-972f-0a7da60d15c9",
+      "node_name": "Prepare Early Alt Request",
+      "node_id": "81a42f6b-2893-4699-87af-4906e4672715",
+      "nodes_count": 18,
+      "base_node_sha256": "f021794723150f10ebb0e998d226b35f455e97a79de5c1a0b4368f3ef0364230",
+      "cand_node_sha256": "6d6ac0e5ae831c911b44ab41acce4ed1ed9bb75bdafd17d0cd558c28d4be7b2d",
+      "delta_chars": 160,
+      "candidate_file": "candidate/rev38_subworkflows_cache/wf_early_alt_rev38.json",
+      "candidate_sha256": "9207edb9f9b7c802e3f774c4ecc01d0c4beaa35964d4debac27949f5bc6f8d0e",
+      "ops_file": "candidate/rev38_subworkflows_cache/update_workflow_ops_early_alt_rev38.json",
+      "revert_file": "candidate/rev38_subworkflows_cache/revert_early_alt_rev38.json"
+    }
+  }
+}
