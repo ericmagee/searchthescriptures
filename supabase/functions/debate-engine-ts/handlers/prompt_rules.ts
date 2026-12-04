@@ -4,7 +4,7 @@ import {
   buildChallengerR3RoleAnchor,
   extractDeclaredChainBlock,
   REV42_CHALLENGER_PROMPT_RULES,
-  REV42_ORACLE_PROMPT_RULES,
+  REV43_ORACLE_PROMPT_RULES,
 } from '../core/prompt_rules.ts';
 
 export interface PromptRulesHandlerInput {
@@ -21,7 +21,7 @@ export function runPromptRules(input: PromptRulesHandlerInput): Record<string, u
   }
   const op = input.operation || 'c3_anchor';
   if (op === 'oracle_rules') {
-    return { scope: 'oracle_only', rules: { ...REV42_ORACLE_PROMPT_RULES } };
+    return { scope: 'oracle_only', rules: { ...REV43_ORACLE_PROMPT_RULES } };
   }
   if (op === 'challenger_rules') {
     return { scope: 'non_oracle', rules: { ...REV42_CHALLENGER_PROMPT_RULES } };

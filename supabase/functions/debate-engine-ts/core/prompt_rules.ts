@@ -1,12 +1,15 @@
 /**
  * Pure TypeScript port of live Rev 42 `wall14197_4_4b_1189` (`Init with Guards`, `D1 Build`,
- * `C1 Build`, `C3 Build`).
+ * `C1 Build`, `C3 Build`) and live Rev 43 v3 `wall14265_4a_4d` (`Init with Guards` `__ORACLE_R41`).
  *
  * Rulings 382/383 strictly preserved:
- * - `REV42_ORACLE_PROMPT_RULES` applies ONLY to the Debate Oracle (defender) side.
+ * - `REV42_ORACLE_PROMPT_RULES` / `REV43_ORACLE_PROMPT_RULES` apply ONLY to the Debate Oracle (defender) side.
  * - `REV42_CHALLENGER_PROMPT_RULES` and `buildChallengerR3RoleAnchor` carry ZERO corpus,
  *   drift-guard, or Oracle-side instructions.
  */
+
+export const REV43_SOURCE_CONNECTIVE_BAR_GUARD =
+  'SOURCE, CONNECTIVE, BAR, AND GUARD DISCIPLINE. Answer a clause naming a source ("of", ek) as a source from served rows before any title reading is laid. Read a connective ("for", "therefore") first with the clauses it follows in its own verse; lay any reach to an earlier verse as [L4] with two lower layers shown. Answer a bar pressed on a link with rows naming that bar and rows of the same book answering it, not a neighboring grant. Where a served guard fixes a word\'s sense, do not quote a sense the guard rules out without setting the row that establishes the guard\'s sense in the same sentence.';
 
 export const REV42_ORACLE_PROMPT_RULES = {
   /** Init with Guards: [L2] FIDELITY (removes conflicting opposing-gloss carve-out; preserves GUARDED LEXICON SELECTION). */
@@ -17,13 +20,19 @@ export const REV42_ORACLE_PROMPT_RULES = {
   WIN_PANEL_QUOTED_ABOVE:
     'NEVER write "quoted above" (or "as quoted above") for any verse whose full KJV text has NOT ALREADY been quoted word for word BEFORE that line in the same round: a forward "quoted above" in a round opening or DECLARED CHAIN fails citation footing.',
 
-  /** Init with Guards: __ORACLE_R41 (preserves verbatim (a)/(b) clauses + adds 4a/4f discipline). */
+  /** Init with Guards: __ORACLE_R41 (preserves verbatim (a)/(b) clauses + Rev 42 4a/4f + Rev 43 WALL-14265 4a-4d discipline). */
   ORACLE_R41:
-    '\n\nPRESSED-WORD ANSWER AND ROUND DISCIPLINE. When a verse is pressed against a link, answer in that round with the reading your served rows give for the pressed words themselves (such as a connective like \'for\' or \'therefore\', or a question in that verse), quoted from the row with its footing, before any parallel verse. Restate any round-1 reading with its reason in the round where the verse is pressed, in that round\'s own words; quote each distinct verse whole in the KJV at its first substantive use in that round and never write "quoted above" before its full text appears in that round; lay your full verse and [L2] evidence in round 3 so round 4 needs no new verses, and do not repeat round 3 sentences word for word in round 4. A word keeps one stated sense in every round, and round 1 states no reading against the served guard. Never postpone a pressed verse to a later round or leave a load-bearing link-round block with bare references or no [L4] chain. In the close, answer a failed sentence with rows already named, not with the same sentence.\n\nCOMPLETE SERVED FOOTING. When taking an [L4] step from a served row, carry every bound and footing the row states, not only a part of it.\n\nGUARDED LEXICON SELECTION. From a lexicon gloss, quote the sense your served rows hold for that verse and do not volunteer a sense your guard forbids for it. If your opponent presses another sense from that gloss, state the pressed sense and answer it in [L4] from your served rows.\n\nPAIRED ORIGINAL-WORD NAMING. Where a served row or guard sets two original words side by side, name both whenever granting a sense of either.',
+    '\n\nPRESSED-WORD ANSWER AND ROUND DISCIPLINE. When a verse is pressed against a link, answer in that round with the reading your served rows give for the pressed words themselves (such as a connective like \'for\' or \'therefore\', or a question in that verse), quoted from the row with its footing, before any parallel verse. Restate any round-1 reading with its reason in the round where the verse is pressed, in that round\'s own words; quote each distinct verse whole in the KJV at its first substantive use in that round and never write "quoted above" before its full text appears in that round; lay your full verse and [L2] evidence in round 3 so round 4 needs no new verses, and do not repeat round 3 sentences word for word in round 4. A word keeps one stated sense in every round, and round 1 states no reading against the served guard. Never postpone a pressed verse to a later round or leave a load-bearing link-round block with bare references or no [L4] chain. In the close, answer a failed sentence with rows already named, not with the same sentence.\n\nCOMPLETE SERVED FOOTING. When taking an [L4] step from a served row, carry every bound and footing the row states, not only a part of it.\n\nGUARDED LEXICON SELECTION. From a lexicon gloss, quote the sense your served rows hold for that verse and do not volunteer a sense your guard forbids for it. If your opponent presses another sense from that gloss, state the pressed sense and answer it in [L4] from your served rows.\n\nPAIRED ORIGINAL-WORD NAMING. Where a served row or guard sets two original words side by side, name both whenever granting a sense of either.\n\n' +
+    REV43_SOURCE_CONNECTIVE_BAR_GUARD,
 
   /** Init with Guards: __DEF_R22 topic-neutral close witness retention (zero topic-specific verses). */
   DEF_R22_CLOSE_WITNESS_RETENTION:
     '\n\nCLOSE WITNESS RETENTION. For every verse pressed against your chain, retain in your close every foundational served-sight witness, original-word distinction, and contextual or chronological bound laid in your link round, never dropping a primary witness or narrowing back to a single secondary parallel.',
+} as const;
+
+export const REV43_ORACLE_PROMPT_RULES = {
+  ...REV42_ORACLE_PROMPT_RULES,
+  SOURCE_CONNECTIVE_BAR_GUARD: REV43_SOURCE_CONNECTIVE_BAR_GUARD,
 } as const;
 
 export const REV42_CHALLENGER_PROMPT_RULES = {

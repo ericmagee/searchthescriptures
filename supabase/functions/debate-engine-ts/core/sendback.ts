@@ -470,3 +470,171 @@ export function sbApply(
     ...(trailerSync ? { result_trailer_synced: resultTrailerSynced } : {}),
   };
 }
+
+// ============================================================================
+// Phase 4d (Live Rev 43 v3 Parity): BUG-45270-1, BUG-45270-3, BUG-45270-5
+// ============================================================================
+
+export interface SendBackPriorityItemLike {
+  rule?: string;
+  lay?: { trial?: boolean } | null;
+  rvc?: unknown;
+  l2g?: unknown;
+  grt3?: unknown;
+}
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-1` (`LIB[2929]` `__sbPri`):
+ * Tier 0 (critical verdict/contradiction rules) -> Tier 1 (enforced rules) ->
+ * Tier 2 (`E-ANS` & default) -> Tier 3 (`TRIAL E-LAY`) -> Tier 4 (record-only rules).
+ */
+export function sendBackRulePriority(x: SendBackPriorityItemLike | null | undefined): number {
+  if (!x) return 9;
+  const r = x.rule;
+  if (
+    r === 'E-ASSUME' ||
+    r === 'E-PREM' ||
+    r === 'E-KSC' ||
+    r === 'E-B7' ||
+    r === 'E-RES' ||
+    r === 'E-VOID'
+  ) {
+    return 0;
+  }
+  if (
+    r === 'E-IMP' ||
+    r === 'E-MNP' ||
+    r === 'E-PAB' ||
+    r === 'E-R398' ||
+    r === 'E-UNG' ||
+    r === 'E-COL' ||
+    r === 'E-HOLD' ||
+    (r === 'E-LAY' && !(x.lay && x.lay.trial))
+  ) {
+    return 1;
+  }
+  if (r === 'E-ANS') return 2;
+  if (r === 'E-LAY') return 3;
+  if (r === 'E-REVCLOSE' || r === 'E-L2G' || r === 'E-GRT' || x.rvc || x.l2g || x.grt3) {
+    return 4;
+  }
+  return 2;
+}
+
+/**
+ * Stable priority sort + cap (default 60) matching live Rev 43 v3 `LIB[2929]`.
+ */
+export function prioritizeSendBackItems<T extends SendBackPriorityItemLike>(
+  items: T[],
+  max = 60,
+): T[] {
+  return (items || [])
+    .map((x, k) => ({ x, k }))
+    .sort((a, b) => sendBackRulePriority(a.x) - sendBackRulePriority(b.x) || a.k - b.k)
+    .slice(0, max)
+    .map(z => z.x);
+}
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-3` / `WALL-14265 5c` (`LIB[1477]` `pkgRCD` `6.4e-1b` + `6.4e-6`):
+ * - Matches keystone ruling card subjects by `/\bkeystone\b/i` (excluding mismatching `keystone D<other>`)
+ *   OR the keystone link ID (`^(?:LINK\s+)?<D#>(?:\s*\([^)]*\))?$`), skipping `/\bpremise\b/i`.
+ * - Accepts bulleted/numbered headers, `--`/em/en-dash delimiters, and `DEFENDER LINK BROKEN` / `BROKEN` / `STANDS`.
+ * - Only syncs the first `APPLIED:` line within 8 lines of an ACTUALLY EDITED header (stopping on blank line,
+ *   next `RULING` header, or `[AUDIT`), using live `6.4e-6` EOL-anchored regex including subject+copula forms.
+ */
+export function syncKeystoneRulingCard(
+  text: string,
+  keystoneId: string,
+  newStatus: 'STANDS' | 'BROKEN',
+): string {
+  const kid = String(keystoneId || '').trim().toUpperCase();
+  if (!/^D\d+$/.test(kid)) return String(text || '');
+  const kmRx = new RegExp(`^(?:LINK\\s+)?${kid}(?:\\s*\\([^)]*\\))?$`, 'i');
+  const lines = String(text || '').split('\n');
+  const headerRe =
+    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013|:)\s*(.+?)\s*(?:--|\u2014|\u2013)\s*((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS)\b/i;
+  const appliedTailRe =
+    /;\s*so\s+(?:(?:(?:(?:Premise|Link)\s+\d+|[DC]\d+(?:['\u2019]s(?:\s+[^\s.,;]+){1,5})?|(?:the\s+)?keystone)(?:\s+(?:and|,)\s+(?:the\s+)?(?:keystone|(?:Premise|Link)\s+\d+|[DC]\d+(?:['\u2019]s(?:\s+[^\s.,;]+){1,5})?))*\s+(?:is|are|was|were|remains?|stands?)\s+))?(?:(?:(?:the\s+)?KEYSTONE(?:\s+D\d+)?\s+)?(?:STANDS|BROKEN)|UNEXHIBITED|CONCEDED|WITHDRAWN|VOID|SPARED|SUPPORTED|DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED)\b[^.,;]*([,;.].*)?$/i;
+
+  const editedHeaders: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    const hm = clean.match(headerRe);
+    if (!hm) continue;
+    const sbj = hm[1].replace(/[*_`]+/g, '').trim();
+    if ((!/\bkeystone\b/i.test(sbj) && !kmRx.test(sbj)) || /\bpremise\b/i.test(sbj)) continue;
+    const kdm = sbj.match(/\bkeystone\s+(D\d+)\b/i);
+    if (kdm && kdm[1].toUpperCase() !== kid) continue;
+    const curGrade = hm[2].toUpperCase();
+    const curIsBroken = curGrade === 'BROKEN' || curGrade === 'DEFENDER LINK BROKEN';
+    const wantBroken = newStatus === 'BROKEN';
+    if (curIsBroken === wantBroken) continue;
+    lines[i] = raw.replace(
+      /((?:--|\u2014|\u2013)\s*)((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS)\b/i,
+      `$1${newStatus} (derived by the engine from KEYSTONE)`,
+    );
+    editedHeaders.push(i);
+  }
+
+  // Live 6.4e-6: sync APPLIED: ...; so <OLD_GRADE>... directly under edited RULING headers
+  for (const ri of editedHeaders) {
+    for (let j = ri + 1; j < lines.length && j <= ri + 8; j++) {
+      const al = lines[j];
+      const alClean = al.replace(/[*_`]+/g, '').trim();
+      if (!al.trim() || /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(al)) {
+        break;
+      }
+      if (/^\s*APPLIED\s*:/i.test(alClean)) {
+        const nw = al.replace(appliedTailRe, (_, tl) => `; so ${newStatus}${tl || '.'}`);
+        if (nw !== al) lines[j] = nw;
+        break;
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
+export interface SendBackRecordLabelInput {
+  b7?: unknown;
+  b7Live?: boolean;
+  ksc?: unknown;
+  acx?: unknown;
+  imp?: unknown;
+  r398?: unknown;
+  mnp?: unknown;
+  pab?: unknown;
+  abs?: unknown;
+  rule?: string;
+}
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-5` (`LIB[2788]` `Send Back Record` label):
+ * exact 10-branch precedence matching live `LIB[2788]`.
+ */
+export function sendBackRecordLabel(it: SendBackRecordLabelInput): string {
+  if (it.b7) return ` | CURE (SELF-CONTRADICTION ${it.b7Live === false ? 'TRIAL' : 'ENFORCED'}, pkgEB7): `;
+  if (it.ksc) return ' | CURE (KEYSTONE CONSISTENCY ENFORCED, pkgKSC): ';
+  if (it.acx) return ' | CURE (ASSUMPTION ENFORCED, pkgACX): ';
+  if (it.imp) return ' | CURE (IMPOSED REQUIREMENT ENFORCED, pkgIMP): ';
+  if (it.r398) return ' | CURE (UNPROVEN PRESS ENFORCED, pkgR398; ruling 398): ';
+  if (it.mnp) return ' | CURE (MEANS AGAINST THE LEDGER ENFORCED, pkgMNP): ';
+  if (it.pab) return ' | CURE (PRESS ABSENCE ENFORCED, pkgPAB): ';
+  if (it.abs) return ' | CURE (ABSENCE CHECK ENFORCED, pkgABS): ';
+  if (it.rule === 'E-COL') return ' | CURE (E-COL ENFORCED, pkgECF): ';
+  return ' | CURE (record-only until promoted): ';
+}
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-5` (`LIB[2946]` & `LIB[2508]`):
+ * multi-verse `E-B7` prompt target instructing one `CHANGE TO` line per verse when `refs.length > 1`.
+ */
+export function formatB7MultiVerseTarget(refs: string[], verses?: string): string {
+  const arr = Array.isArray(refs) ? refs.filter(Boolean) : [];
+  if (arr.length > 1) {
+    const label = verses || arr.join(', ');
+    return `every ANSWER CHECK line on ${label} (one CHANGE TO line per verse; leaving any verse at MEETS leaves the self-contradiction uncured)`;
+  }
+  return 'that ANSWER CHECK line';
+}

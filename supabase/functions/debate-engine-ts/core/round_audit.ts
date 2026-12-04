@@ -225,3 +225,75 @@ export function parseDeclaredLinks(round1Text: string, side: 'D' | 'C' = 'D'): D
   }
   return out;
 }
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-4` (`WALL-14289` Option B, unified
+ * across BOTH `LIB[126]` and `LIB[3574]`):
+ * - Keeps `/i` for `LINK <n|none>` and numbered list items (`1.`).
+ * - Requires CASE-SENSITIVE uppercase `MEANS` or `ANSWER` prefixed by `**` or `#{1,4}`
+ *   and followed by `:` or `--`, rejecting prose headings like `## Answer to D2...`,
+ *   `### ANSWERS UNDER D4`, and bare plain `ANSWER:`.
+ */
+export function isL2LinkHead(slice: string): boolean {
+  const s = String(slice || '').slice(0, 40);
+  return (
+    /^[ \t>*#_-]*(?:LINK\s+(?:\d+|none)\b|\**\s*\d+[.)]\s)/i.test(s) ||
+    /^[ \t>_-]*(?:\*\*\s*|#{1,4}\s*)(?:MEANS|ANSWER)\s*(?::|--)/.test(s)
+  );
+}
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-6` / `WALL-14265 2a, 5b`
+ * (`Citation Scan` `isL2Line(t, pos)`): returns true when `pos` sits on an `[L2]` header line
+ * OR on a contiguous bullet/indented continuation line beneath an `[L2]` header (stopping at
+ * blank lines, `[L1]`/`[L3]`/`[L4]` lines, or non-indented prose).
+ */
+export function isL2CitationSkipLine(text: string, pos: number): boolean {
+  const t = String(text || '');
+  const idx = Math.max(0, Math.min(pos, t.length));
+  const ls = t.lastIndexOf('\n', idx) + 1;
+  if (/^[ \t>]*(?:[-*\u2022]|\d+[.)])?[ \t]*\**[ \t]*\[L2\]/.test(t.slice(ls, idx))) return true;
+  let le = t.indexOf('\n', ls);
+  if (le < 0) le = t.length;
+  const cur = t.slice(ls, le);
+  if (/^[ \t>]*(?:[-*\u2022]|\d+[.)])?[ \t]*\**[ \t]*\[L(?:1|3|4)\]/i.test(cur)) return false;
+  const isCont = (s: string): boolean =>
+    /^[ \t>]*(?:[-*\u2022]|\d+[.)])[ \t]+\S/.test(s) || /^[ \t]{2,}\S/.test(s);
+  if (!isCont(cur)) return false;
+  let p = ls - 1;
+  while (p > 0) {
+    const pls = t.lastIndexOf('\n', p - 1) + 1;
+    const pl = t.slice(pls, p);
+    if (!pl.trim() || /^[ \t>]*(?:[-*\u2022]|\d+[.)])?[ \t]*\**[ \t]*\[L(?:1|3|4)\]/i.test(pl)) {
+      return false;
+    }
+    if (/^[ \t>]*(?:[-*\u2022]|\d+[.)])?[ \t]*\**[ \t]*\[L2\]/.test(pl)) return true;
+    if (!isCont(pl)) return false;
+    p = pls - 1;
+  }
+  return false;
+}
+
+export interface L2TagAuditItem {
+  round?: string;
+  status?: string;
+  words?: Array<{ w?: string; ok?: boolean }>;
+  verses?: string[];
+  reason?: string;
+}
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-4` (`Build Save Body` L150):
+ * removes the `.slice(0, 12)` cap so ALL `NOT COUNTED` `[L2]` tags are emitted.
+ */
+export function formatNotCountedL2Tags(tags: L2TagAuditItem[]): string[] {
+  if (!Array.isArray(tags)) return [];
+  return tags
+    .filter(t => t && t.status === 'NOT COUNTED')
+    .map(t => {
+      const rd = String(t.round || '?');
+      const ws = Array.isArray(t.words) ? t.words.map(w => String(w?.w || '')).filter(Boolean).join(',') : '';
+      const vs = Array.isArray(t.verses) ? t.verses.join(', ') : '';
+      return `${rd}: ${ws}${vs ? ` (${vs})` : ''}${t.reason ? ` -- ${t.reason}` : ''}`;
+    });
+}

@@ -4,13 +4,25 @@ import {
   auditHeldRecordCap,
   checkRetrievalError,
   filterActiveGuards,
+  formatNotCountedL2Tags,
+  isL2CitationSkipLine,
+  isL2LinkHead,
   parseDeclaredLinks,
   RC_CAP,
   type GuardRowLike,
+  type L2TagAuditItem,
 } from '../core/round_audit.ts';
 
 export interface RoundAuditHandlerInput {
-  operation?: 'retrieval_check' | 'held_record_cap' | 'new_verses' | 'declared_links' | 'filter_guards';
+  operation?:
+    | 'retrieval_check'
+    | 'held_record_cap'
+    | 'new_verses'
+    | 'declared_links'
+    | 'filter_guards'
+    | 'l2_link_head'
+    | 'l2_citation_skip'
+    | 'not_counted_tags';
   run_token?: string | null;
   has_oracle_seat?: boolean;
   items?: Array<Record<string, unknown> | null | undefined>;
@@ -22,6 +34,9 @@ export interface RoundAuditHandlerInput {
   round1_text?: string;
   side?: 'D' | 'C';
   guards?: GuardRowLike[];
+  text?: string;
+  pos?: number;
+  tags?: L2TagAuditItem[];
 }
 
 export function runRoundAudit(input: RoundAuditHandlerInput): Record<string, unknown> {
@@ -65,6 +80,16 @@ export function runRoundAudit(input: RoundAuditHandlerInput): Record<string, unk
     }
     const kept = filterActiveGuards(input.guards);
     return { guards: kept, count: kept.length, rc_cap: RC_CAP };
+  }
+  if (op === 'l2_link_head') {
+    return { matched: isL2LinkHead(String(input.text || '')) };
+  }
+  if (op === 'l2_citation_skip') {
+    return { skip: isL2CitationSkipLine(String(input.text || ''), Number(input.pos || 0)) };
+  }
+  if (op === 'not_counted_tags') {
+    const lines = formatNotCountedL2Tags(Array.isArray(input.tags) ? input.tags : []);
+    return { count: lines.length, lines };
   }
   throw new ContractError(422, 'INVALID_OPERATION', `unsupported round-audit operation: ${String(op)}`);
 }

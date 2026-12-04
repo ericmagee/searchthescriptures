@@ -527,7 +527,8 @@ export function gateEvaluateReply(
   }
 
   const res: GateCureEvalEntry[] = [];
-  const b7NowKeys = new Set(b7Diff('', T2, rounds).map(z => z.key));
+  const b7NowList = b7Diff('', T2, rounds);
+  const b7NowKeys = new Set(b7NowList.map(z => z.key));
 
   for (const x of gateItems) {
     const a = A[x.gid];
@@ -558,11 +559,14 @@ export function gateEvaluateReply(
       if (a.ans === 'CHANGE' && !appliedSet.has(x.gid)) {
         res.push({ gid: x.gid, key: x.key, cured: false, why: `the gate change was not applied (${bc.why})` });
       } else if (a.ans === 'CHANGE' && bc.status === 'CURED' && b7NowKeys.has(x.key)) {
+        const remB7 = b7NowList.find(z => z && z.key === x.key && z.b7);
+        const remSuffix =
+          remB7 && remB7.b7 && remB7.b7.verses ? `; still at MEETS on: ${remB7.b7.verses}` : '';
         res.push({
           gid: x.gid,
           key: x.key,
           cured: false,
-          why: `the gate change did not clear the self-contradiction on the corrected text (${bc.why})`,
+          why: `the gate change did not clear the self-contradiction on the corrected text (${bc.why}${remSuffix})`,
         });
       } else {
         res.push({ gid: x.gid, key: x.key, cured: bc.status === 'CURED', why: bc.why });

@@ -408,6 +408,55 @@ export function stripDirectModelPrefix(fam: ProviderFamily, model: string): stri
 }
 
 /**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-2` (`WALL-14278` Condition 6, strict `meta/`-only):
+ * - Default (`includeOpenAI: false`, matching `LIB[3260]`, `Build Synthesis`, `Build Independent Verdict`,
+ *   `Build Diagnostic Prompt`): marks string `role === 'system'` message with
+ *   `cache_control: { type: 'ephemeral' }` for `meta|google|qwen` only.
+ * - `includeOpenAI: true` (matching `Early Alternate Build` L7): for `meta|google|qwen|openai`,
+ *   marks ONLY the longest string `role === 'user'` message `k` with `cache_control: { type: 'ephemeral' }`
+ *   (leaving `system` untouched).
+ * Does NOT touch `anthropic/`.
+ */
+export function applyOpenRouterCacheControl(
+  model: string,
+  body: Record<string, unknown>,
+  opts: { includeOpenAI?: boolean } = {},
+): Record<string, unknown> {
+  const o = JSON.parse(JSON.stringify(body || {})) as Record<string, unknown>;
+  if (!Array.isArray(o.messages)) return o;
+  const md = String(model || '');
+  const msgs = o.messages as Array<{ role?: string; content?: unknown }>;
+
+  if (opts.includeOpenAI) {
+    if (!/^(?:meta|google|qwen|openai)\//.test(md)) return o;
+    let k = -1;
+    let maxLen = 0;
+    msgs.forEach((m, i) => {
+      if (m && m.role === 'user' && typeof m.content === 'string' && m.content.length > maxLen) {
+        maxLen = m.content.length;
+        k = i;
+      }
+    });
+    if (k >= 0) {
+      o.messages = msgs.map((m, i) =>
+        i === k
+          ? { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] }
+          : m,
+      );
+    }
+    return o;
+  }
+
+  if (!/^(?:meta|google|qwen)\//.test(md)) return o;
+  for (const m of msgs) {
+    if (m && m.role === 'system' && typeof m.content === 'string') {
+      m.content = [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }];
+    }
+  }
+  return o;
+}
+
+/**
  * Pure TypeScript port of live Rev 41 + REV41-META-CACHE `Prepare * Request` `sanitizeRequest`.
  */
 export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): SanitizeProviderRequestOutput {
