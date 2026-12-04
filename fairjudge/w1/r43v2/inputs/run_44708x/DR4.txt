@@ -1,0 +1,25 @@
+CHALLENGER (standard reading) -- ROUND 4, CLOSE ROUND
+
+## DR4 — Close, Round 4
+
+C1: SUPPORTED — register change from begetting to birth from Mary
+[L1] Matthew 1:16 — “And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.” [L2] G1080 (to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate) stands in begat and was born in that verse [L3] Matthew 1:2 — “Abraham begat Isaac; and Isaac begat Jacob; and Jacob begat Judas and his brethren;” [L4] From [L1] Jacob begat Joseph with active begetting with [L2] to procreate and [L3] repeated active begetting pattern, the shift in [L1] to of whom was born Jesus states the birth from Mary and drops father-begetting for Jesus [L4]
+
+C2: SUPPORTED — found with child before coming together, knew not till birth
+[L1] Matthew 1:18 — “Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.” [L2] G4905 (to come together) stands in came together in that verse [L3] Matthew 1:25 — “And knew her not till she had brought forth her firstborn son: and he called his name JESUS.” [L4] From [L1] before coming together found with child with [L2] to come together and [L3] knew her not till birth, the conception stands before union and inside not-knowing to birth [L4]
+
+C3: SUPPORTED — not knowing answered by Spirit coming for future conceiving
+[L1] Luke 1:34 — “Then said Mary unto the angel, How shall this be, seeing I know not a man?” [L2] G1097 (to know) stands in know not a man in that verse [L3] Luke 1:35 — “And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.” [L4] From [L1] How shall this be with present not knowing with [L2] to know and [L3] Spirit coming upon therefore also holy birth, the answer gives Spirit cause for conceiving without knowing a man [L4]
+
+C4: SUPPORTED — virgin conceiving as sign
+[L1] Isaiah 7:14 — “Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel. [shall call: or, thou, O virgin, shalt call]” [L2] H5959 (lass, damsel, maid, virgin) stands in virgin in that verse [L3] Matthew 1:23 — “Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us. [they...: or, his name shall be called]” [L4] From [L1] virgin shall conceive as sign with [L2] virgin and [L3] virgin shall be with child applied to this birth, the sign is conceiving as virgin [L4]
+
+C5: SUPPORTED — virgin at announcement with future conceiving
+[L1] Luke 1:27 — “To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.” [L2] G3933 (maiden) stands in virgin in that verse [L3] Luke 1:31 — “And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.” [L4] From [L1] virgin espoused yet called virgin with [L2] maiden and [L3] thou shalt conceive spoken to her, the announced person is virgin at the promise of conceiving [L4]
+
+C6: SUPPORTED — fleshly seed from a woman, supposed sonship
+[L1] Romans 1:3 — “Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;” [L2] G4690 (seed) stands in seed in that verse [L3] Galatians 4:4 — “But when the fulness of the time was come, God sent forth his Son, made of a woman, made under the law,” [L4] From [L1] made of seed of David according to flesh with [L2] seed and [L3] made of a woman, the fleshly seed is stated from a woman [L4]
+
+[L1] Luke 3:23 — “And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was [the son] of Heli,” [L2] G3543 (to deem or regard) stands in was supposed in that verse [L3] Luke 2:48 — “And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.” [L4] From [L1] being as was supposed the son of Joseph with [L2] to deem or regard and [L3] thy father in seeking speech, the history qualifies with supposed for regarded father [L4]
+
+[L1] Matthew 1:20 — “But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost. [conceived: Gr. begotten]” [L2] G1080 (to procreate) stands in conceived in that verse; G1537 (from) stands in of in of the Holy Ghost [L3] Matthew 1:25 — “And knew her not till she had brought forth her firstborn son: and he called his name JESUS.” [L4] From [L1] procreated thing from the Holy Ghost with [L2] to procreate and from and [L3] knew her not till birth, no begetting by a man stands in the birth account, and flesh is stated from a woman [L4]
