@@ -1,0 +1,134 @@
+{
+  "package": "REV41-META-CACHE",
+  "scope": "fam === 'meta' prompt_cache_key (<=64 chars) + prompt_cache_retention ('24h') across all 4 sub-workflows; ZERO Main workflow touch",
+  "workflows": [
+    {
+      "tag": "direct",
+      "workflow_id": "4mskYC013vUJARaE",
+      "workflow_name": "WALL-2024 Direct LLM Caller",
+      "base_path": "live_snapshots/wf_direct_rev38_readback.json",
+      "base_version_id": "be243dae-256d-4b58-9f49-1e2ecd5f3b55",
+      "node_name": "Prepare Direct Request",
+      "node_count": 16,
+      "js_len_before": 25132,
+      "js_len_after": 25365,
+      "js_delta": 233,
+      "base_canon_md5": "00ecb0ce258cdb3b76398383b8ffc3e3",
+      "base_canon_bytes": 40086,
+      "candidate_canon_md5": "c60d21c418fcfd425eb3ecd816af5af6",
+      "candidate_canon_bytes": 40324,
+      "base_full_params_canon_md5": "aaf959254533aa4521f61dfaa3150942",
+      "candidate_full_params_canon_md5": "abb883f7d05baeb3c35738d98dd31be4",
+      "artifacts": {
+        "wf_direct_rev41_meta_cache.json": {
+          "bytes": 54022,
+          "sha256": "e225cc1553c6b3e313f69fbb29c2dae4e748e0ac8956cda23e5c21ba5dfa4b5b"
+        },
+        "ops_direct_rev41_meta_cache.json": {
+          "bytes": 26312,
+          "sha256": "7a1cb1f26a7faece7ebcae8785a4719c8f4db9542434b996db84437690cb58a9"
+        },
+        "revert_direct_rev41_meta_cache.json": {
+          "bytes": 26077,
+          "sha256": "d8f0a4be9a2d3c84b59f3964125e4a214e5483edddd8868d4f80b8513c135363"
+        }
+      }
+    },
+    {
+      "tag": "ppj",
+      "workflow_id": "Y1VIsNB6KBrs1znP",
+      "workflow_name": "WALL-2024 Parallel Panel Judge",
+      "base_path": "live_snapshots/wf_ppj_rev40_readback.json",
+      "base_version_id": "49a00274-f023-408f-8771-ce117ade2c52",
+      "node_name": "Prepare PPJ Request",
+      "node_count": 18,
+      "js_len_before": 25952,
+      "js_len_after": 26185,
+      "js_delta": 233,
+      "base_canon_md5": "5f2f8a68b7a61178000f4358fa6020e9",
+      "base_canon_bytes": 41627,
+      "candidate_canon_md5": "de108e3c5651e51732bf9a5e770c6cf3",
+      "candidate_canon_bytes": 41865,
+      "base_full_params_canon_md5": "eb34ca2164e7540cf66b1070c09ef4ee",
+      "candidate_full_params_canon_md5": "669ec698a6bc0ece5d7ba76828605237",
+      "artifacts": {
+        "wf_ppj_rev41_meta_cache.json": {
+          "bytes": 56692,
+          "sha256": "7e3b1ac111bd5c3f9299cf05e1cbfc0a9f30d01e29404b8a08c6c92927143d0a"
+        },
+        "ops_ppj_rev41_meta_cache.json": {
+          "bytes": 27151,
+          "sha256": "7990a74b29a1ee45641b6e5a7fc0747f0780581ddc30349695fc2dd3905a7f04"
+        },
+        "revert_ppj_rev41_meta_cache.json": {
+          "bytes": 26916,
+          "sha256": "f909bd3767adebe183046123638039b96964d8f7b4fafb269f28702ff51a97ed"
+        }
+      }
+    },
+    {
+      "tag": "early_alt",
+      "workflow_id": "SX4ZWtgHNs96uBOo",
+      "workflow_name": "WALL-2024 Early Alternate",
+      "base_path": "live_snapshots/wf_early_alt_rev40_readback.json",
+      "base_version_id": "e9d2de30-7c33-456b-9594-641ae1060359",
+      "node_name": "Prepare Early Alt Request",
+      "node_count": 18,
+      "js_len_before": 25522,
+      "js_len_after": 25755,
+      "js_delta": 233,
+      "base_canon_md5": "53f7443819b9ed4deffc756070a57306",
+      "base_canon_bytes": 41893,
+      "candidate_canon_md5": "d7c0e54cbc0f1ebf66f364ccf9fc3257",
+      "candidate_canon_bytes": 42131,
+      "base_full_params_canon_md5": "475725b65f0d11b6a608eadda1f01f25",
+      "candidate_full_params_canon_md5": "7072667f79ba0d38c450783881c756c0",
+      "artifacts": {
+        "wf_early_alt_rev41_meta_cache.json": {
+          "bytes": 56339,
+          "sha256": "def5c3c0b650ff137d49ee11f5b1f7cc0231ec09d533a7566bba9e14efe5128c"
+        },
+        "ops_early_alt_rev41_meta_cache.json": {
+          "bytes": 26712,
+          "sha256": "97f813d26c76a5ed88419e442a6cd83679f42c41254e4bb4868a2823f7b8a1b8"
+        },
+        "revert_early_alt_rev41_meta_cache.json": {
+          "bytes": 26477,
+          "sha256": "43d711ec57dac98f37bf82974ece370a53b2b7ff32908c1f3b138ee7eaef137e"
+        }
+      }
+    },
+    {
+      "tag": "cure",
+      "workflow_id": "c7366RPLb8vdMQg6",
+      "workflow_name": "WALL-2024 Cure Parallel Caller",
+      "base_path": "live_snapshots/wf_cure_rev38_readback.json",
+      "base_version_id": "715c148d-8092-4b37-8d1f-9776ecf95305",
+      "node_name": "Prepare Cure Request",
+      "node_count": 18,
+      "js_len_before": 26251,
+      "js_len_after": 26484,
+      "js_delta": 233,
+      "base_canon_md5": "84b380e3873f50bfed21894d6bfe7e39",
+      "base_canon_bytes": 41713,
+      "candidate_canon_md5": "d836b8ad8d4485377a9ecaf5513b4dce",
+      "candidate_canon_bytes": 41951,
+      "base_full_params_canon_md5": "9c8de74a857203fd8e82cbb82702a97a",
+      "candidate_full_params_canon_md5": "daa2b5b098c0a539bc75a4c2a9b01f39",
+      "artifacts": {
+        "wf_cure_rev41_meta_cache.json": {
+          "bytes": 56057,
+          "sha256": "16f64b7cc590deca5f47c7e52609fe420e9cd2b2e2f81eeba9cc0b7146a769fe"
+        },
+        "ops_cure_rev41_meta_cache.json": {
+          "bytes": 27447,
+          "sha256": "37172e1d307f3b43062fe029bec236331f1945959bc3336db8a5169cd4bc79df"
+        },
+        "revert_cure_rev41_meta_cache.json": {
+          "bytes": 27212,
+          "sha256": "a79b0bd2b719bc1c0468df9b1b59a7d0cf5fa88497f51fedbe46636c1e757e74"
+        }
+      }
+    }
+  ]
+}
