@@ -1,0 +1,23 @@
+REV43 VM SUMMARY: 59 PASSED, 0 FAILED (total assertions: 59)
+MAP entries 82 rebuild+compile ok 82 bad 0 []
+code nodes compile 217 bad 0 []
+L2C Citation Scan run_45270 tags base 323 cand 323 changed 59
+L2C Citation Scan run_45137 tags base 301 cand 301 changed 0
+L2C Citation Scan run_44708x tags base 236 cand 236 changed 0
+L2C Citation Scan run_45081 tags base 422 cand 422 changed 0
+L2C Extract run_45270 tags base 323 cand 323 changed 59
+L2C Extract run_45137 tags base 301 cand 301 changed 0
+L2C Extract run_44708x tags base 236 cand 236 changed 0
+L2C Extract run_45081 tags base 422 cand 422 changed 0
+L2C Citation Scan run_45270 tags base 323 cand 323 changed 59
+L2C Citation Scan run_45137 tags base 301 cand 301 changed 0
+L2C Citation Scan run_44365 tags base 288 cand 288 changed 0
+L2C Citation Scan run_45081 tags base 422 cand 422 changed 0
+L2C Extract run_45270 tags base 323 cand 323 changed 59
+L2C Extract run_45137 tags base 301 cand 301 changed 0
+L2C Extract run_44365 tags base 288 cand 288 changed 0
+L2C Extract run_45081 tags base 422 cand 422 changed 0
+run_45270 tags 323 rounds where Scan and Extract bind differently: 0
+run_45137 tags 301 rounds where Scan and Extract bind differently: 0
+run_45081 tags 422 rounds where Scan and Extract bind differently: 0
+base 1008 cand 999
