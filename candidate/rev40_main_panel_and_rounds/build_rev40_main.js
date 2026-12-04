@@ -181,7 +181,7 @@ function buildPartialJudgmentsCollectCode() {
     "    const cl=parsers.intOrFail(jd.seat,'conceded_links',v.conceded_links);",
     "    const ccl=parsers.intOrFail(jd.seat,'challenger_conceded_links',v.challenger_conceded_links);",
     "    const csp=parsers.__CSP?parsers.__CSP(env.text,cl,ccl):null;",
-    "    const p={debate_id,judge_seat:jd.seat,judge_api_model:jd.api_model||null,verdict_raw:env.text,verdict_tag:v.verdict_tag,defense_standing:v.defense_standing,challenge_standing:v.challenge_standing,conceded_links:cl,challenger_conceded_links:ccl,finish_reason:env.finish,drv_uncured:0,...(csp?{conceded_split:csp}:{})};",
+    "    const p={debate_id,judge_seat:jd.seat,judge_api_model:jd.api_model||null,verdict_raw:env.text,verdict_tag:v.verdict_tag,defense_standing:v.defense_standing,challenge_standing:v.challenge_standing,conceded_links:cl,challenger_conceded_links:ccl,finish_reason:env.finish,drv_uncured:null,...(csp?{conceded_split:csp}:{})};",
     "    seen.add(jd.seat);",
     "    bodies.push(JSON.stringify({payload:p}));",
     "    seats.push(jd.seat);",

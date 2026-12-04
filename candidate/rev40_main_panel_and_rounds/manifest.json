@@ -17,21 +17,21 @@
     "nodes_count": 504,
     "lib_sha16": "cfd91fb68701f4da",
     "map_sha16_engine": "e3f448069c97402f",
-    "bytes": 7506750,
-    "sha256": "91c74221cbccdf3b11a76ef034eafaa475d343e73b502629235328f5660e0cd9",
-    "md5": "74cc0b3b577e9753f615033dade42dbf",
+    "bytes": 7506548,
+    "sha256": "258ad1a7bdad19132916356064f885f0e11f8f202150b8a637c3e8dec1eed9dd",
+    "md5": "1d8e97482fe91287b4cdade10a72bbac",
     "operations_count": 16
   },
   "artifacts": {
     "patch": {
       "path": "candidate/rev40_main_panel_and_rounds/patch_rev40_main.json",
-      "sha256": "0d0afeadae89d7541b55441587e639d081a06e99b1f59d6e6bc406acb2e9c6d2"
+      "sha256": "181e549a7e37efbe676dfb03b65ddee055c6f7240e21cfb27e432ef5d70dabed"
     },
     "ops": {
       "path": "candidate/rev40_main_panel_and_rounds/ops_rev40_main.json",
-      "bytes": 142278,
-      "sha256": "536ddef55b14ae5952ce6fd93a79a382e71278153fcadd5d1e423d978224feb8",
-      "md5": "c313718964bbcc94470d60adab8251b3"
+      "bytes": 142076,
+      "sha256": "ffa4db011357391b260816840ddd5e77247eb40ee1b3fb7ff37766349ed91161",
+      "md5": "aaf20c0caa7bc52f616905f4ee85565b"
     },
     "revert": {
       "path": "candidate/rev40_main_panel_and_rounds/revert_rev40_main.json",
@@ -41,7 +41,7 @@
     },
     "report": {
       "path": "candidate/rev40_main_panel_and_rounds/wf_main_rev40.json.report.json",
-      "sha256": "1c9aea507a32e1adc51da221a63f5b71e34ef622a2380ff550cb5e822f8093d5"
+      "sha256": "7a494d587ca5819c6cd0020dc8eabeb186f893a14181d1863b14bccb5c519103"
     }
   }
 }

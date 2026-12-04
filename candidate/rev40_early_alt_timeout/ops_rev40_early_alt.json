@@ -1,0 +1,194 @@
+[
+  {
+    "type": "updateNode",
+    "nodeName": "Early Alt Call anthropic",
+    "updates": {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 1500000
+        },
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "type": "updateNode",
+    "nodeName": "Early Alt Call openai",
+    "updates": {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 1500000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      }
+    }
+  },
+  {
+    "type": "updateNode",
+    "nodeName": "Early Alt Call gemini",
+    "updates": {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://generativelanguage.googleapis.com/v1beta/models/' + String($json.model || '').replace(/^models\\//, '') + ':generateContent' }}",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 1500000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      }
+    }
+  },
+  {
+    "type": "updateNode",
+    "nodeName": "Early Alt Call grok",
+    "updates": {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.x.ai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 1500000
+        },
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-grok-conv-id",
+              "value": "={{ $json.conv_id || \"\" }}"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "type": "updateNode",
+    "nodeName": "Early Alt Call mimo",
+    "updates": {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.xiaomimimo.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 1500000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      }
+    }
+  },
+  {
+    "type": "updateNode",
+    "nodeName": "Early Alternate Call openrouter",
+    "updates": {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 1500000
+        },
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-grok-conv-id",
+              "value": "={{ $json.conv_id || \"\" }}"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "type": "updateNode",
+    "nodeName": "Early Alt Call deepseek",
+    "updates": {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.deepseek.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 1500000
+        },
+        "genericAuthType": "httpHeaderAuth"
+      }
+    }
+  },
+  {
+    "type": "updateNode",
+    "nodeName": "Early Alt Call qwen",
+    "updates": {
+      "parameters": {
+        "method": "POST",
+        "url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 1500000
+        }
+      }
+    }
+  },
+  {
+    "type": "updateNode",
+    "nodeName": "Early Alt Call meta",
+    "updates": {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.meta.ai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.req_body }}",
+        "options": {
+          "timeout": 1500000
+        }
+      }
+    }
+  }
+]

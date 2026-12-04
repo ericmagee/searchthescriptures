@@ -1,0 +1,47 @@
+{
+  "package": "REVISION 40 PACKAGE 3 (REV40-EARLY-ALT-TIMEOUT)",
+  "workflow_id": "SX4ZWtgHNs96uBOo",
+  "workflow_name": "WALL-2024 Early Alternate",
+  "base_snapshot": "live_snapshots/wf_early_alt_rev38_readback.json",
+  "base_versionId": "e73ddf07-a112-48c0-8c81-9fb716f5a2ca",
+  "base_canon_md5": "53f7443819b9ed4deffc756070a57306",
+  "base_canon_bytes": 41893,
+  "candidate_canon_md5": "53f7443819b9ed4deffc756070a57306",
+  "candidate_canon_bytes": 41893,
+  "base_full_params_canon_md5": "fa952f5eec7f814648756e91cc9c39b7",
+  "base_full_params_canon_bytes": 45654,
+  "candidate_full_params_canon_md5": "3105cf7788aa107b519d09b0b2edd587",
+  "candidate_full_params_canon_bytes": 45663,
+  "timeout_change_ms": {
+    "from": 900000,
+    "to": 1500000
+  },
+  "nodes_modified_count": 9,
+  "nodes_total": 18,
+  "nodes_modified": [
+    "Early Alt Call anthropic",
+    "Early Alt Call openai",
+    "Early Alt Call gemini",
+    "Early Alt Call grok",
+    "Early Alt Call mimo",
+    "Early Alternate Call openrouter",
+    "Early Alt Call deepseek",
+    "Early Alt Call qwen",
+    "Early Alt Call meta"
+  ],
+  "record_early_alternate_timeout_preserved_ms": 30000,
+  "files": {
+    "wf_early_alt_rev40.json": {
+      "bytes": 56101,
+      "sha256": "2aaef1b62fc1c6106888000ce29cf274a04a911da59c414ed7427eb1e38ab0f2"
+    },
+    "ops_rev40_early_alt.json": {
+      "bytes": 5204,
+      "sha256": "363bbf0d68e60a79f55e6d3d36a0f9d3643797bfc0bf270443f9aacde092cdfa"
+    },
+    "revert_rev40_early_alt.json": {
+      "bytes": 5195,
+      "sha256": "a38db080d8464d5c3c0adbb818e0925ea970ca3aefe474ab83c2e3b03d67f496"
+    }
+  }
+}

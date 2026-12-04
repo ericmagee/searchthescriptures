@@ -2,7 +2,7 @@
   "name": "REV40-MAIN-PANEL-AND-ROUNDS",
   "expect_base_versionId": "1f2c31d1-91a9-4316-b881-85de0d3f11d6",
   "expect_lib_sha16": "cfd91fb68701f4da",
-  "description": "Revision 40 Package A (Main moMxiV4Irg1uRBZN): (1) Panel Judges Done? 980000->1560000 ms + Panel Reserve openrouter 900000->1500000 ms; (2) N2 persist valid partial panel judgments on panel failure path preserving NO VERDICT and fail-closed Raise If Incomplete; (3) RC_CAP 48->49; (4) BUG-45020-3 pkgPIN count in C2B Extract & Build Save Body AUDIT v47; (5) W4 once-in-full-per-round anti-bloat (PLY-safe) + generic symmetric [L2] whole-gloss discipline.",
+  "description": "Revision 40 Package A (Main moMxiV4Irg1uRBZN): (1) Panel Judges Done? 980000->1560000 ms + Panel Reserve openrouter 900000->1500000 ms; (2) N2 persist valid partial panel judgments on panel failure path preserving NO VERDICT and fail-closed Raise If Incomplete; (3) RC_CAP 48->49; (4) BUG-45020-3 pkgPIN count in C2B Extract & Build Save Body AUDIT v47; (5) W4 once-in-full-per-round anti-bloat (PLY-safe).",
   "ops": [
     {
       "id": "rev40_op1_rc_cap_49",
@@ -10,20 +10,6 @@
       "node": "Init with Guards",
       "find": "const RC_CAP=48;",
       "replace": "const RC_CAP=49;"
-    },
-    {
-      "id": "rev40_op2_l2_symmetric_gloss_rule",
-      "target": "stub_upgrade",
-      "node": "Init with Guards",
-      "find": "A Hebrew or Greek word [L2] counts only as the word that stands behind a KJV verse the same block quotes, and it never replaces the KJV's English.",
-      "replace": "A Hebrew or Greek word [L2] counts only as the word that stands behind a KJV verse the same block quotes, and it never replaces the KJV's English. Every [L2] meaning you cite must quote the lexicon gloss whole in its own words as served on the [L2] SHEET; never shorten, abbreviate with \\\"...\\\", or drop senses from a served gloss."
-    },
-    {
-      "id": "rev40_op3_l2_remove_shortened_run",
-      "target": "stub_upgrade",
-      "node": "Init with Guards",
-      "find": "[L2] FIDELITY. An [L2] meaning is the lexicon gloss as served, in its own words, or a shortened run of them marked with \\\"...\\\".",
-      "replace": "[L2] FIDELITY. An [L2] meaning is the lexicon gloss as served, quoted whole in its own words without shortening or dropping senses with \\\"...\\\"."
     },
     {
       "id": "rev40_op4_w4_antibloat_winpanel",

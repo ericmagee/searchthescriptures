@@ -174,10 +174,14 @@ test('03 Hygiene & WALL-14104 4c compliance (zero added Em Dash, zero doctrinal 
   }
   const bIg = getNode(baseWf, 'Init with Guards').parameters.jsCode;
   const cIg = getNode(candWf, 'Init with Guards').parameters.jsCode;
+  const l2AuthLive = "A Hebrew or Greek word [L2] counts only as the word that stands behind a KJV verse the same block quotes, and it never replaces the KJV's English.";
+  const l2FidLive = '[L2] FIDELITY. An [L2] meaning is the lexicon gloss as served, in its own words, or a shortened run of them marked with "...".';
+  assert.strictEqual(occ(cIg, l2AuthLive), occ(bIg, l2AuthLive), 'TEXTAUTH [L2] line must match live byte-identically');
+  assert.strictEqual(occ(cIg, l2FidLive), occ(bIg, l2FidLive), '[L2] FIDELITY must match live byte-identically');
+  assert.strictEqual(occ(cIg, 'quote the lexicon gloss whole'), 0, 'Must not add whole-gloss rule to Init with Guards');
   assert.strictEqual(occ(cIg, 'G4905'), occ(bIg, 'G4905'), 'Must add 0 G4905 occurrences');
   assert.strictEqual(occ(cIg, 'Matthew 1:20'), occ(bIg, 'Matthew 1:20'), 'Must add 0 Matthew 1:20 occurrences');
-  assert.strictEqual(occ(cIg, 'shortened run'), 0, 'shortened run must be removed from Init with Guards');
-  return '0 added em-dash across all edited/added blocks, 0 new G4905/Matthew 1:20, shortened run=0';
+  return '0 added em-dash across all edited/added blocks, 0 new G4905/Matthew 1:20, [L2] unchanged vs live';
 });
 
 test('04 WIF-1 Panel Judges Done? 980000->1560000 & Panel Reserve openrouter 900000->1500000', () => {
@@ -260,10 +264,11 @@ test('05 WIF-2 N2 Partial Stored Panel Judgments (Run 45020 replay + all failure
   assert.strictEqual(pA.debate_id, pbMock.debate_id);
   assert.strictEqual(pA.judge_seat, 'qwen4max');
   assert.strictEqual(pA.verdict_tag, 'BROKEN');
-  assert.strictEqual(pA.drv_uncured, 0);
+  assert.strictEqual(pA.drv_uncured, null);
   assert(pA.conceded_split && pA.conceded_split.reader === 'pkgCLR', 'Must populate conceded_split via Shared Library CLR/__CSP');
   const splitA = runCodeNode(splitCode, {}, outA);
   assert.strictEqual(splitA.length, 1);
+  assert.strictEqual(JSON.parse(splitA[0].json.body).payload.drv_uncured, null);
   assert.strictEqual(evalN8nExpr(anyNode.parameters.conditions.conditions[0].leftValue, { $json: jA }), true);
 
   // Case B: Late failure at Reserve (2 seats valid: qwen4max + minimax4, Reserve fails)
@@ -281,6 +286,7 @@ test('05 WIF-2 N2 Partial Stored Panel Judgments (Run 45020 replay + all failure
   }, [{ json: { panel_failed: true } }]);
   assert.strictEqual(outB[0].json.count, 2);
   assert.deepStrictEqual(outB[0].json.seats, ['qwen4max', 'minimax4']);
+  for (const b of outB[0].json.bodies) assert.strictEqual(JSON.parse(b).payload.drv_uncured, null);
 
   // Case C: Dry run negative control (Dry Failed? routes true -> Dry Failure Stop, AND Partial Judgments Collect skips)
   assert.strictEqual(evalN8nExpr(dryNode.parameters.conditions.conditions[0].leftValue, { $: makeDollar({ 'Init Seats': { dry: true } }) }), true);
@@ -302,13 +308,13 @@ test('05 WIF-2 N2 Partial Stored Panel Judgments (Run 45020 replay + all failure
   assert.strictEqual(outD[0].json.count, 0);
   assert.strictEqual(evalN8nExpr(anyNode.parameters.conditions.conditions[0].leftValue, { $json: outD[0].json }), false);
 
-  // Case E: Late failure AFTER Write Judgment 1 already succeeded and Write Judgment 2 errored (#1090 safeguard 1)
-  const makeBody = (seat) => JSON.stringify({ payload: { debate_id: pbMock.debate_id, judge_seat: seat, verdict_tag: 'HELD' } });
+  // Case E: Late failure AFTER Write Judgment 1 already succeeded and Write Judgment 2 errored (#1090 safeguard 1) + numeric drv_uncured preserved on bodies path
+  const makeBody = (seat, du) => JSON.stringify({ payload: { debate_id: pbMock.debate_id, judge_seat: seat, verdict_tag: 'HELD', drv_uncured: du } });
   const outE = runCodeNode(collectCode, {
     'Init Seats': { run_token: 'WJ2FAIL', dry: false },
     'Check Save': { debate_id: pbMock.debate_id },
     'Panel Build': pbMock,
-    'Alternate Merge': { debate_id: pbMock.debate_id, bodies: [makeBody('qwen4max'), makeBody('minimax4'), makeBody('grok')] },
+    'Alternate Merge': { debate_id: pbMock.debate_id, bodies: [makeBody('qwen4max', 0), makeBody('minimax4', 0), makeBody('grok', 2)] },
     'Write Judgment 1': { recorded: true },
     'Write Judgment 2': { error: { status: 503, message: 'upstream error' } },
     'Shared Library': slParam,
@@ -316,6 +322,8 @@ test('05 WIF-2 N2 Partial Stored Panel Judgments (Run 45020 replay + all failure
   assert.strictEqual(outE[0].json.count, 2, 'Must skip slot 0 (already written by Write Judgment 1)');
   assert.deepStrictEqual(outE[0].json.seats, ['minimax4', 'grok']);
   assert.deepStrictEqual(outE[0].json.skipped_written, ['qwen4max']);
+  assert.strictEqual(JSON.parse(outE[0].json.bodies[0]).payload.drv_uncured, 0);
+  assert.strictEqual(JSON.parse(outE[0].json.bodies[1]).payload.drv_uncured, 2);
 
   // Case F: Raise If Incomplete still throws fail-closed even when partial judgments are saved
   const raiseCode = getNode(candWf, 'Raise If Incomplete').parameters.jsCode;
@@ -386,13 +394,13 @@ test('07 WIF-4 BUG-45020-3 C2B Extract + Build Save Body L267 pkgPIN telemetry',
   return 'C2B Extract & BSB L267 emit exact pkgPIN count on DR2 only; CR4 press_open untouched';
 });
 
-test('08 WIF-5 Symmetric [L2] whole-gloss discipline & W4 anti-bloat LAY/PLY validation on Run 45020', () => {
+test('08 W4 once-per-round anti-bloat rule & LAY/PLY validation on Run 45020 (live [L2] preserved)', () => {
   // Run Init with Guards with mock inputs for both Oracle and Standard, Defender and Challenger
   const igCode = getNode(candWf, 'Init with Guards').parameters.jsCode;
   const slParam = { params: { jsCode: getNode(candWf, 'Shared Library').parameters.jsCode } };
   const runPrompts = (defProf, chalProf) => runCodeNode(igCode, {
     'Init Seats': { run_token: 'T', topic: 'Test topic', dpos: 'YES', cpos: 'NO', defender: { profile: defProf }, challenger: { profile: chalProf } },
-    'Resolve Seats': { gt: '', tt: '', gl: '', dl: {} },
+    'Resolve Seats': { gt: 'DRIFT GUARD\n', tt: '', gl: '', dl: {} },
     'Retrieve Held Conclusions': [],
     'Shared Library': slParam,
   }, [{}])[0].json;
@@ -405,9 +413,10 @@ test('08 WIF-5 Symmetric [L2] whole-gloss discipline & W4 anti-bloat LAY/PLY val
     ['std_def', 'standard', pStdOra.dsys],
     ['oracle_chal', 'oracle', pStdOra.csys],
   ]) {
-    assert.strictEqual(sys.includes('quote the lexicon gloss whole in its own words as served on the [L2] SHEET; never shorten, abbreviate with "...", or drop senses from a served gloss.'), true, label + ' missing symmetric [L2] rule');
-    assert.strictEqual(sys.includes('or a shortened run of them marked with "..."'), false, label + ' still allows shortened run');
+    assert.strictEqual(sys.includes('quote the lexicon gloss whole'), false, label + ' must not contain reverted [L2] whole-gloss edit');
+    assert.strictEqual(sys.includes('A Hebrew or Greek word [L2] counts only as the word that stands behind a KJV verse the same block quotes, and it never replaces the KJV\'s English.'), true, label + ' missing live TEXTAUTH [L2] line');
     if (prof === 'oracle') {
+      assert.strictEqual(sys.includes('[L2] FIDELITY. An [L2] meaning is the lexicon gloss as served, in its own words, or a shortened run of them marked with "...".'), true, label + ' missing live [L2] FIDELITY text');
       assert.strictEqual(sys.includes('quote each distinct verse you rely on whole in the KJV ONCE per round'), true, label + ' missing Oracle W4 once-per-round rule');
     }
   }
@@ -456,7 +465,7 @@ test('08 WIF-5 Symmetric [L2] whole-gloss discipline & W4 anti-bloat LAY/PLY val
   const optCr4 = PLY.check(opp3, dedup(row.defender_r4, true), { DR1: row.engine_r1, DR2: row.engine_r2, DR3: row.challenger_r3 });
   for (const ch of ['V', 'S', 'X']) assert.strictEqual(countLack(optCr4, ch), countLack(origCr4, ch), 'CR4 PLY regression on ' + ch);
 
-  return `all 4 role/profile pairs symmetric [L2]+W4, Run 45020 saved=${savedChars} chars, 0 LAY/PLY regressions`;
+  return `Oracle W4 once-per-round active + [L2] unchanged vs live, Run 45020 saved=${savedChars} chars, 0 LAY/PLY regressions`;
 });
 
 test('09 Format Markdown PF+Partial Judgment rendering & Clean Isolated Rebuild parity', () => {
@@ -474,6 +483,7 @@ test('09 Format Markdown PF+Partial Judgment rendering & Clean Isolated Rebuild 
     'Shared Library': slParam,
   }, [{ json: { panel_failed: true } }]);
   const savedRow = JSON.parse(collectOut[0].json.bodies[0]).payload;
+  assert.strictEqual(savedRow.drv_uncured, null, 'Partial judgment row passed to Format Markdown must carry drv_uncured: null');
   const fmOut = runCodeNode(getNode(candWf, 'Format Markdown').parameters.jsCode, {
     'Get Row': { ...row, outcome: null, panel_verdict: null, framework_verdict: null },
     'Get Judgments': [savedRow],

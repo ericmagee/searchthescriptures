@@ -2,7 +2,7 @@
   "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev38_39_readback.json",
   "base_versionId": "1f2c31d1-91a9-4316-b881-85de0d3f11d6",
   "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev40_main_panel_and_rounds\\_tmp_patch_rev40_code.json",
-  "patch_sha256": "87a1e13a56efdf4fddf9af15b62f89b0ea8f86e5cf4ad30485e71ed6a963baff",
+  "patch_sha256": "9c79a145323679e083c029a20ca9836c06f8e859243839277624ee4c28055eaa",
   "lib_lines_changed": [],
   "map_n_changed": {},
   "nodes_changed": [
@@ -10,9 +10,9 @@
       "workflow": "moMxiV4Irg1uRBZN",
       "node": "Init with Guards",
       "old_sha256": "8171dd3e7dc5875fb83ab9d22a678d4a374f10d527d0ed8a220d33b7659b81a5",
-      "new_sha256": "0c7cb75d249349d9b776bfa27d800c9668175d8dda3b1e1af76094cb771c1180",
+      "new_sha256": "4fe5b40180b4a2c377b01689e11c849cc4c27528e20993f579cdf0fe8536b7a0",
       "old_len": 38718,
-      "new_len": 39458,
+      "new_len": 39257,
       "new_computed_dollar": 0
     },
     {
@@ -39,18 +39,6 @@
       "id": "rev40_op1_rc_cap_49",
       "occurrences": 1,
       "delta_chars": 0,
-      "target": "Init with Guards"
-    },
-    {
-      "id": "rev40_op2_l2_symmetric_gloss_rule",
-      "occurrences": 1,
-      "delta_chars": 185,
-      "target": "Init with Guards"
-    },
-    {
-      "id": "rev40_op3_l2_remove_shortened_run",
-      "occurrences": 1,
-      "delta_chars": 16,
       "target": "Init with Guards"
     },
     {
@@ -90,7 +78,7 @@
   "base_map_sha16_engine": "e3f448069c97402f",
   "connections_changed": [],
   "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev40_main_panel_and_rounds\\_tmp_repacked_rev40.json",
-  "out_sha256": "92e021d611e9e327cfac7a6e4ec610ccaae7a16e83df2a6dc4c95318007cd78e",
+  "out_sha256": "7f342c05e74ef1f3d61786e4f81e4a35638e051929bda2532c15bcc44b7a5255",
   "map_sources_changed": [],
   "verify_main": {
     "checks": {
@@ -146,8 +134,8 @@
     "Write Partial Judgments[0] -> Panel Tokens"
   ],
   "final_out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev40_main_panel_and_rounds\\wf_main_rev40.json",
-  "final_out_sha256": "91c74221cbccdf3b11a76ef034eafaa475d343e73b502629235328f5660e0cd9",
-  "final_out_md5": "74cc0b3b577e9753f615033dade42dbf",
+  "final_out_sha256": "258ad1a7bdad19132916356064f885f0e11f8f202150b8a637c3e8dec1eed9dd",
+  "final_out_md5": "1d8e97482fe91287b4cdade10a72bbac",
   "final_verify_main": {
     "workflow": "moMxiV4Irg1uRBZN",
     "versionId": "1f2c31d1-91a9-4316-b881-85de0d3f11d6",
