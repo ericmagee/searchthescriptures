@@ -124,10 +124,10 @@ GRANT EXECUTE ON FUNCTION public.debate_sight_links(text, integer, integer) TO a
 -- 3. Revert sight_numbers (25 -> 19)
 UPDATE public.guard_served_sets
    SET sight_numbers = ARRAY[1578,1822,519,10,8,9,32,23,24,25,50,55,266,6,1825,1826,1824,1827,1828],
-       ruled_ref = replace(replace(coalesce(ruled_ref, ''), '; Option 1 Coniah/signet Sights 31, 38, 560, 561, 830, 831 added (Sight 7 held out) and served-set cap raised 19 -> 25 per WALL-14251 & WALL-14265 item 5a', ''), 'Option 1 Coniah/signet Sights 31, 38, 560, 561, 830, 831 added (Sight 7 held out) and served-set cap raised 19 -> 25 per WALL-14251 & WALL-14265 item 5a', ''),
+       ruled_ref = replace(replace(coalesce(ruled_ref, ''), '; Option 1 approved 2026-12-04 15:36:09 CST ("1"): Sights 1829, 31, 38, 561, 830, 831 added (Sight 560 production_safe=false and Sight 7 held out) and served-set cap raised 19 -> 25 per WALL-14251 & WALL-14265 item 5a', ''), 'Option 1 approved 2026-12-04 15:36:09 CST ("1"): Sights 1829, 31, 38, 561, 830, 831 added (Sight 560 production_safe=false and Sight 7 held out) and served-set cap raised 19 -> 25 per WALL-14251 & WALL-14265 item 5a', ''),
        updated_at = now()
  WHERE guard_num = 8
-   AND sight_numbers = ARRAY[1578,1822,519,10,8,9,32,23,24,25,50,55,266,6,1825,1826,1824,1827,1828,31,38,560,561,830,831];
+   AND sight_numbers = ARRAY[1578,1822,519,10,8,9,32,23,24,25,50,55,266,6,1825,1826,1824,1827,1828,1829,31,38,561,830,831];
 
 -- 4. Post-revert assertions (CHECK remains <= 25 until revert_sql_editor_ddl_constraint_rev43.sql runs in SQL Editor)
 DO $$

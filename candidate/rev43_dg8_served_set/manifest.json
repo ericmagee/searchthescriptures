@@ -1,11 +1,12 @@
 {
   "package": "rev43_dg8_served_set",
-  "option": "Option 1 (WALL-14251 & WALL-14265 item 5a, pending explicit operator ruling before any live execution)",
+  "version": "v3",
+  "option": "Option 1 approved 2026-12-04 15:36:09 CST (\"1\"; WALL-14251 & WALL-14265 item 5a)",
   "status": "OFFLINE_STAGED_ONLY",
   "guard_served_sets_dg8": {
     "prior_cap": 19,
     "new_cap": 25,
-    "ordering_note": "Preserves exact Rev 39 priority ordinality (positions 1..19) because debate_arsenal_guarded orders by unnest(...) WITH ORDINALITY; appends 31,38,560,561,830,831 at positions 20..25",
+    "ordering_note": "Preserves exact Rev 39 priority ordinality (positions 1..19) because debate_arsenal_guarded orders by unnest(...) WITH ORDINALITY; appends 1829,31,38,561,830,831 at positions 20..25",
     "prior_sights": [
       1578,
       1822,
@@ -28,16 +29,18 @@
       1828
     ],
     "added_sights": [
+      1829,
       31,
       38,
-      560,
       561,
       830,
       831
     ],
-    "held_out_sights": [
+    "excluded_sights": [
+      560,
       7
     ],
+    "excluded_reason": "Sight 560 has production_safe=false live; Sight 7 held out per WALL-14265 item 5a",
     "new_sights_priority": [
       1578,
       1822,
@@ -58,14 +61,14 @@
       1824,
       1827,
       1828,
+      1829,
       31,
       38,
-      560,
       561,
       830,
       831
     ],
-    "status_filter_check": "Verified: debate_arsenal_guarded, debate_sight_links, and Rev 42 Init with Guards (RC_CAP=49) filter only on coalesce(s.production_safe, true) with ZERO status filter; OPEN Sight 560 and SUBSTANTIALLY_SUPPORTED Sights 561,830,831 all pass through whole."
+    "status_filter_check": "Verified: debate_arsenal_guarded, debate_sight_links, and Rev 42 Init with Guards (RC_CAP=49) filter only on coalesce(s.production_safe, true) with ZERO status filter; all 6 added production_safe sights (1829,31,38,561,830,831) pass through whole."
   },
   "functions": {
     "debate_arsenal_guarded": {
@@ -91,24 +94,24 @@
       "sha256": "5126c90faf8758b2b78402fd7456d950bcb375dcb48f6592a2e09f92978b1e99"
     },
     "sql_rev43_dg8_dml_and_funcs.sql": {
-      "bytes": 14501,
-      "sha256": "9553b0c2ac07861792097e1d305868f87374889c73164dbeac7c63f722954f51"
+      "bytes": 14734,
+      "sha256": "cac7b27c6efdde20f79961db3f7a1b83075192886c04cb372931b9898cbeedcc"
     },
     "revert_rev43_dg8_served_set.sql": {
-      "bytes": 11799,
-      "sha256": "7fa4ddc1373337234019355ac559220f885d8526f5030d370f056543a23c72dd"
+      "bytes": 11926,
+      "sha256": "c76fedba11b0e9ab0b94dbe0277c4c7004b7d195ca04ec9528d25ee31edf0802"
     },
     "revert_rev43_dg8_dml_and_funcs_only.sql": {
-      "bytes": 11344,
-      "sha256": "6a1057ebc2df791446126db0b5eb47d34164823291a65dbcb542875035b294cd"
+      "bytes": 11471,
+      "sha256": "dc90a80ddaf13d0c74f733cda5a850b5172ae13c551adf543e75907467fb6a8e"
     },
     "revert_sql_editor_ddl_constraint_rev43.sql": {
       "bytes": 1920,
       "sha256": "0f8daaaa0bcae695ce1aeca91ed3a4f840a40031f81cacec0ad1790816f21ba8"
     },
     "verify_rev43_dg8_served_set.js": {
-      "bytes": 10052,
-      "sha256": "fa08507129035b10de6a154f3b133f27608525734c3ada3ad5d90150a51ca7df"
+      "bytes": 10229,
+      "sha256": "3a0eab48a2bf5241de772a8e6131cbd46b0d55a8586b78ef41f1f99608ea2378"
     }
   }
 }

@@ -54,8 +54,8 @@ function test(name, fn) {
 }
 
 const PRIOR_19 = [1578,1822,519,10,8,9,32,23,24,25,50,55,266,6,1825,1826,1824,1827,1828];
-const ADDED_6  = [31,38,560,561,830,831];
-const PRIORITY_25 = [1578,1822,519,10,8,9,32,23,24,25,50,55,266,6,1825,1826,1824,1827,1828,31,38,560,561,830,831];
+const ADDED_6  = [1829,31,38,561,830,831];
+const PRIORITY_25 = [1578,1822,519,10,8,9,32,23,24,25,50,55,266,6,1825,1826,1824,1827,1828,1829,31,38,561,830,831];
 
 const PRIOR_ARSENAL_MD5 = '650884473122e7e785077491b5955e15';
 const NEW_ARSENAL_MD5   = '8e18b6e4f0e68e0e9ecbce4fe933588f';
@@ -133,12 +133,13 @@ test('T2: Byte-exact diff outside LIMIT 19->25, exact prosrc MD5s, and exact Rev
   assert.strictEqual(revLinks, rev39Fns[1], 'Rev 43 revert links diverges from Rev 39 template');
 });
 
-test('T3: Priority-ordered 25-sight unique array (Rev 39 prefix 1..19 preserved), Sight 7 held out, exact prior 19-sight assertion, grants, session_id, log_build', () => {
+test('T3: Priority-ordered 25-sight unique array (Rev 39 prefix 1..19 preserved), Sights 560 & 7 excluded, exact prior 19-sight assertion, grants, session_id, log_build', () => {
   const computed = [...PRIOR_19, ...ADDED_6];
   assert.deepStrictEqual(computed, PRIORITY_25);
   assert.strictEqual(PRIORITY_25.length, 25);
   assert.strictEqual(new Set(PRIORITY_25).size, 25, 'Duplicate sight number in PRIORITY_25');
   assert.deepStrictEqual(PRIORITY_25.slice(0, 19), PRIOR_19, 'Rev 39 priority ordinality (1..19) must not be disturbed');
+  assert.strictEqual(PRIORITY_25.includes(560), false, 'Sight 560 (production_safe=false) must be excluded');
   assert.strictEqual(PRIORITY_25.includes(7), false, 'Sight 7 must remain held out per WALL-14265 item 5a');
 
   const priorArrSql = 'ARRAY[' + PRIOR_19.join(',') + ']';
@@ -154,7 +155,8 @@ test('T3: Priority-ordered 25-sight unique array (Rev 39 prefix 1..19 preserved)
   assert(dmlFwdSql.includes('array_length(v_sights, 1) <> 25'));
   assert(dmlFwdSql.includes(priorArrSql));
   assert(dmlFwdSql.includes(newArrSql));
-  assert(dmlFwdSql.includes('WHERE sight_number IN (31, 38, 560, 561, 830, 831)'));
+  assert(dmlFwdSql.includes('WHERE sight_number IN (1829, 31, 38, 561, 830, 831)'));
+  assert(dmlFwdSql.includes('2026-12-04 15:36:09 CST'));
   assert(dmlFwdSql.includes('SELECT * FROM public.log_build('));
 
   assert(dmlFwdSql.includes('REVOKE ALL ON FUNCTION public.debate_arsenal_guarded(text) FROM PUBLIC, authenticated;'));

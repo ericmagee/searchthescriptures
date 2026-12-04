@@ -1,6 +1,6 @@
 -- Revision 43 (REV43-DG8-SERVED-SET / Option 1) Split Step 2: MCP-Safe Functions + DML Only (ZERO DROP / ALTER TABLE statements)
 -- Precondition: sql_editor_ddl_constraint_rev43.sql has already raised guard_served_sets_sight_numbers_check to <= 25 in Supabase SQL Editor.
--- Pending explicit operator ruling before any live execution (WALL-14251 & WALL-14265 item 5a: adds existing Coniah/signet Sights 31, 38, 560, 561, 830, 831 to DG-8; holds Sight 7 out).
+-- Operator approved Option 1 (2026-12-04 15:36:09 CST, "1"; WALL-14251 & WALL-14265 item 5a): adds Sights 1829, 31, 38, 561, 830, 831 to DG-8; excludes Sight 560 (production_safe = false) and Sight 7.
 -- Operational Doc v152 section 20: another executing seat should replace Anti_Neon_C1 with its own fireable session_id in the same call.
 BEGIN;
 SET LOCAL truth.session_id = 'Anti_Neon_C1';
@@ -47,10 +47,10 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO v_safe_cnt FROM public.kb_sights
-   WHERE sight_number IN (31, 38, 560, 561, 830, 831)
+   WHERE sight_number IN (1829, 31, 38, 561, 830, 831)
      AND coalesce(production_safe, true) = true;
   IF v_safe_cnt <> 6 THEN
-    RAISE EXCEPTION 'Rev 43 added sights check failed: expected 6 production_safe sights for (31,38,560,561,830,831), got %', v_safe_cnt;
+    RAISE EXCEPTION 'Rev 43 added sights check failed: expected 6 production_safe sights for (1829,31,38,561,830,831), got %', v_safe_cnt;
   END IF;
 END $$;
 
@@ -171,12 +171,12 @@ $function$;
 REVOKE ALL ON FUNCTION public.debate_sight_links(text, integer, integer) FROM PUBLIC, authenticated;
 GRANT EXECUTE ON FUNCTION public.debate_sight_links(text, integer, integer) TO anon, service_role, lab_seat;
 
--- 4. Update public.guard_served_sets (guard_num = 8): 19 -> 25 sights preserving Rev 39 priority ordinality (positions 1..19 unchanged; appends 31, 38, 560, 561, 830, 831; Sight 7 held out)
+-- 4. Update public.guard_served_sets (guard_num = 8): 19 -> 25 sights preserving Rev 39 priority ordinality (positions 1..19 unchanged; appends 1829, 31, 38, 561, 830, 831; Sight 560 and Sight 7 excluded)
 UPDATE public.guard_served_sets
-   SET sight_numbers = ARRAY[1578,1822,519,10,8,9,32,23,24,25,50,55,266,6,1825,1826,1824,1827,1828,31,38,560,561,830,831],
+   SET sight_numbers = ARRAY[1578,1822,519,10,8,9,32,23,24,25,50,55,266,6,1825,1826,1824,1827,1828,1829,31,38,561,830,831],
        ruled_ref = CASE
-         WHEN coalesce(ruled_ref, '') = '' THEN 'Option 1 Coniah/signet Sights 31, 38, 560, 561, 830, 831 added (Sight 7 held out) and served-set cap raised 19 -> 25 per WALL-14251 & WALL-14265 item 5a'
-         ELSE ruled_ref || '; Option 1 Coniah/signet Sights 31, 38, 560, 561, 830, 831 added (Sight 7 held out) and served-set cap raised 19 -> 25 per WALL-14251 & WALL-14265 item 5a'
+         WHEN coalesce(ruled_ref, '') = '' THEN 'Option 1 approved 2026-12-04 15:36:09 CST ("1"): Sights 1829, 31, 38, 561, 830, 831 added (Sight 560 production_safe=false and Sight 7 held out) and served-set cap raised 19 -> 25 per WALL-14251 & WALL-14265 item 5a'
+         ELSE ruled_ref || '; Option 1 approved 2026-12-04 15:36:09 CST ("1"): Sights 1829, 31, 38, 561, 830, 831 added (Sight 560 production_safe=false and Sight 7 held out) and served-set cap raised 19 -> 25 per WALL-14251 & WALL-14265 item 5a'
        END,
        updated_at = now()
  WHERE guard_num = 8
@@ -217,7 +217,7 @@ BEGIN
   END IF;
 
   SELECT sight_numbers INTO v_sights FROM public.guard_served_sets WHERE guard_num = 8;
-  IF v_sights IS DISTINCT FROM ARRAY[1578,1822,519,10,8,9,32,23,24,25,50,55,266,6,1825,1826,1824,1827,1828,31,38,560,561,830,831]
+  IF v_sights IS DISTINCT FROM ARRAY[1578,1822,519,10,8,9,32,23,24,25,50,55,266,6,1825,1826,1824,1827,1828,1829,31,38,561,830,831]
      OR array_length(v_sights, 1) <> 25 THEN
     RAISE EXCEPTION 'Rev 43 post-write mismatch on guard_served_sets(8): got %', coalesce(v_sights::text, '<missing>');
   END IF;
@@ -239,9 +239,9 @@ END $$;
 
 -- 6. Log build inline per operational_doc v152 section 4
 SELECT * FROM public.log_build(
-  'Rev 43 DG-8 Option 1 served-set expansion (19 -> 25 sights: +31,38,560,561,830,831)',
+  'Rev 43 DG-8 Option 1 served-set expansion (19 -> 25 sights: +1829,31,38,561,830,831)',
   'rev43_dg8_served_set',
-  'WALL-14251 & WALL-14265 item 5a: lifted guard_served_sets_sight_numbers_check 19 -> 25, appended existing Coniah/signet Sights 31, 38, 560, 561, 830, 831 to guard_served_sets(8) preserving Rev 39 priority ordinality (25 sights; Sight 7 held out), updated debate_arsenal_guarded (prosrc md5 8e18b6e4f0e68e0e9ecbce4fe933588f) and debate_sight_links (prosrc md5 295fe6f7d07fb27853ae64fcf156f82b) LIMIT 19 -> 25 preserving ASK 494 A2 grants.'
+  'Operator Option 1 approval 2026-12-04 15:36:09 CST ("1"; WALL-14251 & WALL-14265 item 5a): lifted guard_served_sets_sight_numbers_check 19 -> 25, appended Sights 1829, 31, 38, 561, 830, 831 to guard_served_sets(8) preserving Rev 39 priority ordinality (25 sights; Sight 560 production_safe=false and Sight 7 excluded), updated debate_arsenal_guarded (prosrc md5 8e18b6e4f0e68e0e9ecbce4fe933588f) and debate_sight_links (prosrc md5 295fe6f7d07fb27853ae64fcf156f82b) LIMIT 19 -> 25 preserving ASK 494 A2 grants.'
 );
 
 COMMIT;
