@@ -1,0 +1,43 @@
+{
+ "base_manual_version": 527,
+ "parts": {
+  "06.0": {
+   "base_version": 510,
+   "base_md5": "e4703767c14ab866015602d3f9664fc7",
+   "base_len": 26218,
+   "new_md5": "6ae43cb71c4320db8e421e17f75a76a2",
+   "new_len": 26660
+  },
+  "08.0": {
+   "base_version": 494,
+   "base_md5": "00e4dfc1590d8eab5529c8fe85ebe3dd",
+   "base_len": 50099,
+   "new_md5": "25dc268233ed46c2866d420924f95f59",
+   "new_len": 50614
+  },
+  "09.1": {
+   "base_version": 524,
+   "base_md5": "a4a46398ece785eaeb34fc3b17c97f96",
+   "base_len": 61751,
+   "new_md5": "e096cee0d806143866d4423f4db43236",
+   "new_len": 64687
+  }
+ },
+ "pairs": [
+  {
+   "part": "06.0",
+   "old": "  - Size: D4 Build 55,165 to 55,213 characters. Status: live and UNEXERCISED until a run.",
+   "new": "  - Size: D4 Build 55,165 to 55,213 characters. Status: live and UNEXERCISED until a run.\n  - FROM ROUNDS 1 TO 3 (Revision 33, N3): in the same Oracle-only text, the layer lines read \"[L1] another verse of its chapter (from rounds 1 to 3)\" and \"[L3] a verse of another passage (from rounds 1 to 3)\", so the layer form no longer asks for a verse that NO NEW VERSES IN CLOSE forbids. Size: D4 Build 55,213 to 56,004 with the Revision 33 numbering lines (§8, §9). Status: live; D4 Build has run in the six runs since (44708 to 45270)."
+  },
+  {
+   "part": "08.0",
+   "old": "Both closes keep the D numbers of the DECLARED CHAIN in [CR1] and the C numbers of the [DR3] LINK blocks; a numbering made in a close does not govern.",
+   "new": "Both closes keep the D numbers of the DECLARED CHAIN in [CR1] and the C numbers of the [DR3] LINK blocks; a numbering made in a close does not govern. From Revision 33 the challenger's close may instead keep the C numbers of its own [DR1] DECLARED CHAIN, where it declared one; the close prompts say so (C4 Build lists both sets, YOUR C NUMBERS and YOUR ROUND 1 DECLARED CHAIN C NUMBERS; D4 Build tells the defender that the challenger also declared C1 to Cn in [DR1]). The judges still grade C numbers by the [DR3] LINK blocks; where the close follows [DR1] numbers that differ from the [DR3] order, the system gives them the map (§9, CLOSE-ROUND NUMBERING CHECK)."
+  },
+  {
+   "part": "09.1",
+   "old": "  - CLOSE-ROUND NUMBERING CHECK: a close that states a numbering of its own, names a D or C number above the declared ones, or gives a D or C label to a block whose wording and verses match another declared link or [DR3] block better than its own.",
+   "new": "  - CLOSE-ROUND NUMBERING CHECK: a close that states a numbering of its own, names a D or C number above the declared ones, or gives a D or C label to a block whose wording and verses match another declared link or [DR3] block better than its own.\n    - TWO C SCHEMES (Revision 33; C4P declared, dlinks, clinks and renum in Build Synthesis, Build Independent Verdict, Build Save Body, Panel Build, Format Markdown, D4 Build, D4 Extract, C4 Build, C4 Extract and the Shared Library entries X2 C4B, C4G and D4B Extract): the challenger's [DR1] DECLARED CHAIN is read as C links (clinks, the [DR1] round read by dlinks); a [CR1] line is read only with a D or bare number, a [DR1] line only with a C or bare number; both normalize CRLF and carry a link on across its [L1] to [L4] lines. On the challenger's close, a C label counts as mislabeled only when it fits neither the [DR3] LINK blocks nor the [DR1] DECLARED CHAIN (with any [DR3] block above the highest [DR1] number). A C number counts as above the declared ones only above the larger of the two counts.\n    - THE MAP: when the challenger's close fits the [DR1] numbers and not the [DR3] order, the check lists no violation and the judges' prompts (Panel Build, Build Independent Verdict, Build Synthesis, Format Markdown) carry \"[CLOSE-ROUND NUMBERING MAP -- computed by the system, not by a model: [DR4] numbers its C links by [DR1] DECLARED CHAIN rather than [DR3] LINK order (<map>). Grade C1..Cm by the [DR3] LINK blocks using this mapping; not a numbering violation.]\"; Build Save Body writes it as an informational AUDIT v25 line, with no REVIEW THIS ROW. The map pairs come from the same word and verse score as the mislabel test.\n    - Why: in run 44610 the challenger's close numbered by its [DR1] chain; the live check called close C4 (Matthew 1:20) mislabeled, while [DR1] C4 is Matthew 1:20 and [DR3] LINK 3 carries it (AAR item 3; Walls 13919, 13923). Revision 33 v1 removed the note without a map (W1 F1, Wall 13919); v2 adds the map.\n    - Shown offline (W1 replay, Wall 13923, 45 stored runs, both sides): the D side is unchanged on all 45; on the C side two runs change, each from one mislabel line to a map: 44610 \"C4 = [DR1] C4 = [DR3] LINK 3\" (true by its verses) and 43362 \"C5 = [DR1] C5 = [DR3] LINK 2\" (by word score only; no [DR3] block cites Luke 3:23). Status: live and UNEXERCISED: the map is in the review notes of none of the six runs since (44708 to 45270).\n  - LIBRARY LINES FOR THE LAYER READER IN THE SEND-BACK RECORDS (Revision 34, N4; Shared Library MAP entries Send Back Record, Alt Send Back Record and R2 Alt Send Back Record): each entry now also carries library lines 522, 525, 750 and 752 (DRV_SRC, DRV_TL_STOP, LB_REF, LB_TL), which lbFoot reads. In those three nodes lbFoot is called only through foot(), which catches a throw and falls back to footLocal. Before Revision 34, lbFoot threw \"LB_REF is not defined\" there, so foot() gave footLocal's layer read every time and no node stopped; from Revision 34 the layer read comes from lbFoot(b,true), with footLocal only as the fallback. No other text changes. Status: live; whether a run since took the read from lbFoot is not checked."
+  }
+ ]
+}
