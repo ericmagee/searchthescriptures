@@ -30,3 +30,9 @@ What kept it from CHALLENGER WINS: the Close Enforcer confirmed a closing contra
 ## Correction (Wall 14414), after AG's report (Wall 14412)
 - "Every break lands on D6 or D5" holds for the final lines only. The judges' first readings also broke D2 vs C5 and D3 vs C5 (grok), and D3 vs C5 and D4 vs C2 (qwen4max). The send-back and the gates changed those lines (AUDIT v27 SUPERSEDED); qwen4max's two now read UNDERDETERMINED.
 - grok's first RESULT was CHALLENGER WINS (AUDIT v27, line 44). The send-back turned its verdict BROKEN to HELD, and the E-GATE G2 CONTRADICTION change was applied. Engine result: DEFENDER WINS (AUDIT v61). On first readings all three judges went against the Oracle on D6.
+
+## Correction 2 (Wall 14420): the C4 closing contradiction is a false positive
+- The closing sentence (DR4 G7 SUPPORTS: "... while the Holy Ghost comes upon Mary before the conceiving, Luke 1:15 with Luke 1:13") already stands as a DR2 MEANS line, word for word. It is not new in the close.
+- The DR1 sentence ("comes at the conception itself") is set against "after a conception through his father"; "at" and "before" both deny that the coming follows a conception by a father.
+- The challenger's LINK 4 (DR3: the state of Luke 1:34 and the order of the conception) is not moved by either sentence.
+- Effect: without the row, qwen4max returns to CHALLENGER WINS (AUDIT v25 ORIGINAL), and sol's own RESULT line says the C4 contradiction alone prevents CHALLENGER WINS. The stored UNDERDETERMINED rests on this false row. My earlier line "what kept it from CHALLENGER WINS" names a false confirmation, not a working check.
