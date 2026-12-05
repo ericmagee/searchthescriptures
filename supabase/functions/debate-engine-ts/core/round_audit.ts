@@ -870,15 +870,32 @@ export function checkPlyRequiredVerses(
 }
 
 /**
- * Oracle-only `D3B Build` (`3c`) and `D4B Build` (`2c` + `3c`) resend gate:
- * fires ONLY when `oracle === true` and ALWAYS active even when `ply_resend === false`.
+ * Oracle-only `D3B Build` (`3c`) and `D4B Build` (`2c` + `3c`) required-verse audit (`WALL-14444` `F1`):
+ * computes and records `req_list` / `req_list_count` (`2c`/`3c` findings) LIST-ONLY by default
+ * (`resend: false`, `list_only: true`), firing `resend: true` only if `enforceResend === true`
+ * is explicitly passed. Never runs on Challenger (`oracle !== true`).
  */
 export function evaluateOracleRequiredVerseResend(
   ownText: unknown,
-  opts: { round: 'D3' | 'D4'; oracle: boolean; ply_resend?: boolean },
-): { resend: boolean; findings: PlyRequiredVerseFinding[] } {
-  if (!opts.oracle) return { resend: false, findings: [] };
+  opts: { round: 'D3' | 'D4'; oracle: boolean; ply_resend?: boolean; enforceResend?: boolean },
+): {
+  resend: boolean;
+  list_only: boolean;
+  req_list: PlyRequiredVerseFinding[];
+  req_list_count: number;
+  findings: PlyRequiredVerseFinding[];
+} {
+  if (!opts.oracle) {
+    return { resend: false, list_only: true, req_list: [], req_list_count: 0, findings: [] };
+  }
   const rules = opts.round === 'D3' ? [WALL_14431_REQ_3C] : [WALL_14431_REQ_2C, WALL_14431_REQ_3C];
   const findings = checkPlyRequiredVerses(ownText, rules);
-  return { resend: findings.length > 0, findings };
+  const enforce = opts.enforceResend === true;
+  return {
+    resend: enforce && findings.length > 0,
+    list_only: !enforce,
+    req_list: findings,
+    req_list_count: findings.length,
+    findings,
+  };
 }

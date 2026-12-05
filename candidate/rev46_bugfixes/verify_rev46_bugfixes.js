@@ -615,12 +615,17 @@ console.log('=== Suite 5: WALL-14431-PROMPTS (Oracle Prompts & Gen 24 Verse Shee
       JSON.stringify(d3PlnC.call.body) === JSON.stringify(d3PlnB.call.body));
 
     const d4Orc = await execStubNode(candWf, 'D4 Build', 'oracle', 'plain');
+    const d4BaseOrc = await execStubNode(baseWf, 'D4 Build', 'oracle', 'plain');
     const d4PlnC = await execStubNode(candWf, 'D4 Build', 'plain', 'oracle');
     const d4PlnB = await execStubNode(baseWf, 'D4 Build', 'plain', 'oracle');
     const d4sys = JSON.stringify(d4Orc.call.body);
-    check('S5-3: D4 Build adds CLOSE COMPLETENESS (+624 prompt) with zero rubric tokens and Plain identical to baseline',
+    check('S5-3: D4 Build adds CLOSE COMPLETENESS items (1)-(2) with F2 item (3) removed, zero rubric tokens, and Plain identical to baseline',
       d4sys.includes('CLOSE COMPLETENESS AND DISCIPLINE') &&
-      d4sys.includes('(row datum only; the opposing inference is declined)') &&
+      d4sys.includes('(1) Answer every challenger Round 3 link rebuttal') &&
+      d4sys.includes('(2) Keep all linked sequence or context verses together') &&
+      !d4sys.includes('(3) Never open a closing answer') &&
+      !d4sys.includes('(row datum only; the opposing inference is declined)') &&
+      (d4sys.length - JSON.stringify(d4BaseOrc.call.body).length) > 400 &&
       !/\b(?:C4P\.GRADE|OGR\b)/i.test(d4sys) &&
       JSON.stringify(d4PlnC.call.body) === JSON.stringify(d4PlnB.call.body));
   });
@@ -669,25 +674,32 @@ console.log('=== Suite 6: WALL-14431-PRESS-LAYERS (PRESSL R3, PLY HEAD & checkRe
   const { PLY } = vm.runInNewContext(rebuild(candParts.lines, candParts.map['PRESS LAYERS']) + '\n({ REFP, PLY });', {});
   const blks = PLY.blocks(r4.cr4);
   const l134Blk = blks.find(b => b.ref === 'John 3:6');
+  const d3Spec = [{ rule: '3c', heads: ['Matthew 1:18', 'Matthew 1:20', 'John 3:6'], req: ['Romans 1:3'], label: '3c' }];
   const d4Spec = [{ rule: '2c', heads: ['Matthew 1:18', 'Matthew 1:25'], req: ['Matthew 1:18', 'Matthew 1:24', 'Matthew 1:25'], label: '2c' }, { rule: '3c', heads: ['Matthew 1:18', 'Matthew 1:20', 'John 3:6'], req: ['Romans 1:3'], label: '3c' }];
-  const reqRes = PLY.checkReq(r4.cr4, d4Spec);
-  check('S6-3: PLY.HEAD & PLY.blocks parse "In Matthew 1:18" and stop before closing GAPS / summary; PLY.checkReq catches 2c/3c on 45606 CR4 while passing L134 John 3:6',
+  const reqCr4 = PLY.checkReq(r4.cr4, d4Spec);
+  const reqCr3 = PLY.checkReq(r4.cr3, d3Spec);
+  check('S6-3: PLY.HEAD & PLY.blocks stop before closing GAPS; PLY.checkReq lists all 45606 2c/3c fires (CR4 Matt 1:18/1:25, CR3 John 3:6/Matt 1:20/Matt 1:18) while passing CR4 L134 John 3:6',
     blks.some(b => /ANSWER:\s*In Matthew 1:18/i.test(b.lines[0])) &&
     l134Blk && !l134Blk.lines.some(l => /CHALLENGER.?S UNSUPPORTED/i.test(l)) &&
-    reqRes.filter(x => x.rule === '2c').length === 4 &&
-    !reqRes.some(x => x.ref === 'John 3:6'),
-    JSON.stringify(reqRes.map(x => [x.rule, x.ref, x.head.slice(0, 35)])));
+    reqCr4.filter(x => x.rule === '2c' && x.ref === 'Matthew 1:18').length === 3 &&
+    reqCr4.filter(x => x.rule === '2c' && x.ref === 'Matthew 1:25').length === 1 &&
+    reqCr4.filter(x => x.rule === '3c').length === 4 &&
+    !reqCr4.some(x => x.ref === 'John 3:6') &&
+    ['John 3:6', 'Matthew 1:20', 'Matthew 1:18'].every(v => reqCr3.some(x => x.rule === '3c' && x.ref === v)) &&
+    reqCr3.length === 4,
+    JSON.stringify({ cr4: reqCr4.map(x => [x.rule, x.ref]), cr3: reqCr3.map(x => [x.rule, x.ref]) }));
 
   global.__rev46AsyncTests.push(async () => {
-    const runBuild = async (nm, rawRound, defProf, plyResend = false) => {
+    const runBuild = async (nm, rawRound, defProf, plyResend = false, roundOv = null) => {
       const js = getNodeCode(candWf, nm);
       const libCode = getNodeCode(candWf, 'Shared Library');
       const S = { run_token: 'ODV1-45606-gzgqo59w', defender: { profile: defProf, seat: 'claude' }, challenger: { profile: 'plain', seat: 'engine' }, ply_resend: plyResend, layb_resend: false };
       const ext = raw => ({ isExecuted: true, first: () => ({ json: { raw, body: { messages: [{ role: 'user', content: 'U' }] } } }) });
+      const R = Object.assign({ CR1: r4.cr1, DR1: r4.gr1, CR2: r4.cr2, DR2: r4.gr2, CR3: r4.cr3, DR3: r4.dr3 }, roundOv || {});
       const mp = {
         'Shared Library': { params: { jsCode: libCode } },
         'Init Seats': { first: () => ({ json: S }) },
-        'D1 Extract': ext(r4.cr1), 'C1B Extract': ext(r4.gr1), 'D2B Extract': ext(r4.cr2), 'C2B Extract': ext(r4.gr2), 'D3B Extract': ext(r4.cr3), 'C3B Extract': ext(r4.dr3),
+        'D1 Extract': ext(R.CR1), 'C1B Extract': ext(R.DR1), 'D2B Extract': ext(R.CR2), 'C2B Extract': ext(R.DR2), 'D3B Extract': ext(R.CR3), 'C3B Extract': ext(R.DR3),
         'D3 Extract': ext(rawRound), 'D4 Extract': ext(rawRound),
         'D3 Build': { first: () => ({ json: { run_token: S.run_token, call: { fam: 'openai', model: 'openai/gpt-5', body: { messages: [{ role: 'user', content: 'P' }] } } } }) },
         'D4 Build': { first: () => ({ json: { run_token: S.run_token, call: { fam: 'openai', model: 'openai/gpt-5', body: { messages: [{ role: 'user', content: 'P' }] } } } }) },
@@ -697,17 +709,41 @@ console.log('=== Suite 6: WALL-14431-PRESS-LAYERS (PRESSL R3, PLY HEAD & checkRe
     };
     const d4bOrc = await runBuild('D4B Build', r4.cr4, 'oracle', false);
     const d4bPln = await runBuild('D4B Build', r4.cr4, 'plain', false);
+    const d4bListOnly = await runBuild(
+      'D4B Build',
+      'ANSWER: Matthew 1:18\n[L1] Now the birth of Jesus Christ was on this wise.\n[L4] Claim missing 1:24, 1:25 and Romans 1:3.\nANSWER: Matthew 1:23\n[L1] Behold, a virgin shall be with child.\n[L4] Answered in full.',
+      'oracle',
+      false,
+      { DR1: '', DR2: 'PRESSED WITH: Matthew 1:23 "Behold, a virgin"', DR3: '', CR3: '' }
+    );
+    const d3bOrc45606 = await runBuild('D3B Build', r4.cr3, 'oracle', false);
     const d3bOrc = await runBuild('D3B Build', 'ANSWER: Matthew 1:20\n[L1] Matthew 1:20 text\n[L4] Claim without Romans.', 'oracle', false);
     const d3bPass = await runBuild('D3B Build', 'ANSWER: Matthew 1:20\n[L1] Matthew 1:20\n[L3] Romans 1:3 made of the seed of David\n[L4] Complete two-sided claim.', 'oracle', false);
-    check('S6-4: D4B Build (ply_resend=false) re-sends Oracle on 45606 CR4 (1b+2c+3c) while passing Plain defender',
-      d4bOrc.resend === true && d4bOrc.req_bundles.some(x => x.rule === '2c') &&
-      d4bOrc.req_bundles.some(x => x.rule === '3c') &&
+    const d3bPln = await runBuild('D3B Build', r4.cr3, 'plain', false);
+    check('S6-4: D4B Build (ply_resend=false) re-sends Oracle ONLY for Repair 1b (__un non-empty), omits noteReq, emits req_list (2c+3c), and passes Plain',
+      d4bOrc.resend === true &&
+      d4bOrc.note.includes('PRESSED VERSES WITH NO ANSWER LINE') &&
+      !d4bOrc.note.includes('ANSWER BLOCKS MISSING REQUIRED VERSES') &&
+      d4bOrc.req_list_count === d4bOrc.req_list.length &&
+      d4bOrc.req_list.some(x => x.rule === '2c') &&
+      d4bOrc.req_list.some(x => x.rule === '3c') &&
       ['Matthew 1:23', 'Isaiah 7:14', 'Genesis 24:16', 'Genesis 24:43'].every(v => d4bOrc.press_open.includes(v)) &&
-      d4bPln.resend === false,
-      JSON.stringify({ resend: d4bOrc.resend, plnResend: d4bPln.resend }));
-    check('S6-5: D3B Build (ply_resend=false) catches missing Romans 1:3 (3c) and passes when [L3] Romans 1:3 is present',
-      d3bOrc.resend === true && d3bOrc.req_bundles.some(x => x.rule === '3c' && x.ref === 'Matthew 1:20') &&
-      d3bPass.resend === false);
+      d4bPln.resend === false && d4bPln.req_list_count === 0,
+      JSON.stringify({ resend: d4bOrc.resend, req_list_count: d4bOrc.req_list_count, plnResend: d4bPln.resend }));
+    check('S6-5: D3B Build (ply_resend=false) emits 3c req_list on 45606 CR3 & synthetic Matt 1:20 with resend=false, and clears req_list when [L3] Romans 1:3 present or Plain',
+      d3bOrc45606.resend === false && d3bOrc45606.req_list_count === 4 &&
+      d3bOrc.resend === false && d3bOrc.req_list_count === 1 &&
+      d3bOrc.req_list.some(x => x.rule === '3c' && x.ref === 'Matthew 1:20') &&
+      d3bPass.resend === false && d3bPass.req_list_count === 0 &&
+      d3bPln.resend === false && d3bPln.req_list_count === 0,
+      JSON.stringify({ r45606_cnt: d3bOrc45606.req_list_count, orc_cnt: d3bOrc.req_list_count, pass_cnt: d3bPass.req_list_count }));
+    check('S6-6: D4B Build (ply_resend=false) emits 2c+3c req_list cleanly with resend=false when Repair 1b __un is empty',
+      d4bListOnly.resend === false &&
+      Array.isArray(d4bListOnly.press_open) && d4bListOnly.press_open.length === 0 &&
+      d4bListOnly.req_list_count === 2 &&
+      d4bListOnly.req_list.some(x => x.rule === '2c' && x.ref === 'Matthew 1:18') &&
+      d4bListOnly.req_list.some(x => x.rule === '3c' && x.ref === 'Matthew 1:18'),
+      JSON.stringify({ resend: d4bListOnly.resend, press_open: d4bListOnly.press_open, req_list_count: d4bListOnly.req_list_count, why: d4bListOnly.why }));
   });
 }
 

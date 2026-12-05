@@ -16,17 +16,17 @@
   },
   "candidate": {
     "path": "candidate/rev46_bugfixes/wf_main_rev46_bugfixes.json",
-    "sha256": "59b2c4df5d1249e0c3d076556a2bbd70a2fd2daecb673c62dea9045dec68d11e",
-    "bytes": 7662792,
+    "sha256": "5722c7500e2ffc9dd64c24ea49e2ac71fde944756fbc123e8ad37bd708758559",
+    "bytes": 7663162,
     "nodes_count": 508,
     "connections_untouched": true,
     "lib_lines": 3953,
     "lib_sha16": "c107b164cf2883bf",
     "map_sha16_engine": "d386bd78b815ad1a",
     "map_sha16_all": "c0903c9ae50f8286",
-    "canon_md5": "bc0d7d58c42fbc7b5d478b3f0399c5f8",
-    "canon_bytes": 3536051,
-    "full_params_canon_md5": "5b8523f743bde686061e0d1d41ad77fa",
+    "canon_md5": "d8d1b195c992ee61f562e04009829115",
+    "canon_bytes": 3536421,
+    "full_params_canon_md5": "1ad441cd7ac9e3c3f495ea814cdd1328",
     "lib_lines_changed": [
       514,
       517,
@@ -300,13 +300,13 @@
   "ops_and_reverts": {
     "ops_all": {
       "path": "candidate/rev46_bugfixes/ops_rev46_bugfixes.json",
-      "sha256": "51fa4e9de27bc878eecf0d7e91657528c8e9844745c0399e99044b8ddb92ac4d",
+      "sha256": "d4cfdc01ef6afc1bc6584935af19b91731b8b72efa90ebcdf74ec84295834054",
       "nodes_count": 9,
       "roundtrip_cand_canon_match": true
     },
     "revert_all": {
       "path": "candidate/rev46_bugfixes/revert_rev46_bugfixes.json",
-      "sha256": "09f39ec0dfc17585b852e64223aafbda0c84ea034f85b43b4edbcb4002e1daf2",
+      "sha256": "83b454a16da1edd6fa0929bd2278e8fcd37524d3527d3315a6f161038824a1ed",
       "nodes_count": 9,
       "roundtrip_base_canon_match": true
     },
@@ -315,16 +315,16 @@
         "reverted_bug": "WALL-14431-KSU-FCR3",
         "revert_file": "revert_wall_ksu_fcr3.json",
         "target_stage": 6,
-        "canon_md5": "5ca136faac047263e4c69acb9dfad1cb",
-        "full_params_canon_md5": "2f4b8e0ffe224feae826471a077e8e43",
+        "canon_md5": "e37a2e068841ac97f30154b2f45c03ac",
+        "full_params_canon_md5": "f19e4efb323f81bd90e380555cf4ce35",
         "matched_exact": true
       },
       {
         "reverted_bug": "WALL-14431-PRESS-LAYERS",
         "revert_file": "revert_wall_press_layers.json",
         "target_stage": 5,
-        "canon_md5": "dd60804eb10485e1cb11a65b933a7cb2",
-        "full_params_canon_md5": "62150a8fca46ed066e98e363291ab1e5",
+        "canon_md5": "7f80f09454b285bb339843f61ff88267",
+        "full_params_canon_md5": "d7d33143e62e2cec10f81a132bbcf1c4",
         "matched_exact": true
       },
       {

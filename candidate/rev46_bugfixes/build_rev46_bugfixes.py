@@ -2,15 +2,18 @@
 """
 Deterministic Offline Builder for REV46-BUGFIXES-OFFLINE-CANDIDATE.
 
-Applies 4 scoped bug-fix packages on top of live Main Rev 45 v2 (bd392e5a):
+Applies 7 cumulative packages (Run 45606 bug fixes 1..4 + WALL-14431 Rev 46 v2 repairs) on top of live Main Rev 45 v2 (bd392e5a):
   - BUG-45606-1: pkgECW AT ISSUE quote-source support (LIB[3496], LIB[3457])
   - BUG-45606-2: pkgRCD 6.4e-1b explicit (LINK k) mapping before Premise <p> (LIB[1477])
   - BUG-45606-3: Close Enforcer Record & Judge Contradiction Record Check C prior R2/R3 guard
   - BUG-45606-4: Build Save Body L192 __scAgr baseline agreement filter & LIB[2266] kkjvPairs cleanup
+  - WALL-14431-PROMPTS: Repair 1a/2a/3a + #1436 Oracle prompts (F2 item 3 cut) + Gen 24 Verse Sheet
+  - WALL-14431-PRESS-LAYERS: Repair 1b PRESSL R3 resend + Repair 2c/3c LIST-ONLY req_list/req_list_count + PLY HEAD
+  - WALL-14431-KSU-FCR3: K-SU deciding lines LIVE, K-SU-AC TRIAL, attribution hardening, K-FCR3 TRIAL
 
-Generates cumulative stages to emit atomic per-bug ASK 445 reverts (revert_bug_1..4.json),
+Generates cumulative stages to emit atomic per-package ASK 445 reverts (7->1),
 cumulative revert_rev46_bugfixes.json, forward ops_rev46_bugfixes.json, wf_main_rev46_bugfixes.json,
-wf_main_rev46_bugfixes.report.json, and manifest.json, and proves 4->3->2->1 stacked rollback
+wf_main_rev46_bugfixes.report.json, and manifest.json, and proves 7->1 stacked rollback
 as well as Main V1..V5 and Child V4b/V5 compatibility.
 
 Strictly offline: ZERO live n8n edits, ZERO Supabase writes, ZERO git ops.

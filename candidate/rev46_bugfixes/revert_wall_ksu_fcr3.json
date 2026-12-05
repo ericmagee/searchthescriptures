@@ -6,9 +6,9 @@
   "name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
   "versionId": "bd392e5a-020b-4783-9f6b-0ea3fc7a06d6",
   "base_file": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\9588eee5-f429-4b94-8f43-48e676f8b8e0\\scratch\\rev46_stage_tmp\\wf_stage_6.json",
-  "base_file_sha256": "e888474683584bbaebf5b965f090b15b66eab99f25f289471dad429de19bb476",
+  "base_file_sha256": "8755cb4d13f53f1fb090327e871a69deefb365ac46a0f76227cc46970ec50f10",
   "cand_file": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev46_bugfixes\\wf_main_rev46_bugfixes.json",
-  "cand_file_sha256": "59b2c4df5d1249e0c3d076556a2bbd70a2fd2daecb673c62dea9045dec68d11e",
+  "cand_file_sha256": "5722c7500e2ffc9dd64c24ea49e2ac71fde944756fbc123e8ad37bd708758559",
   "nodes": [
    {
     "node": "Shared Library",

@@ -2,7 +2,7 @@
   "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev45_readback.json",
   "base_versionId": "bd392e5a-020b-4783-9f6b-0ea3fc7a06d6",
   "patch": "C:\\Users\\ericm\\.gemini\\antigravity\\brain\\9588eee5-f429-4b94-8f43-48e676f8b8e0\\scratch\\rev46_stage_tmp\\patch_direct_all.json",
-  "patch_sha256": "4954b87425d8e8c6c12076bde3762cb4e354d043787ddf8ecff63d4328048f3f",
+  "patch_sha256": "a4497d7cf291659869d025dd116613b6c5e7fecafc24aa39c7b574419f3ef2a6",
   "lib_lines_changed": [
     {
       "lib_index": 514,
@@ -739,27 +739,27 @@
       "workflow": "moMxiV4Irg1uRBZN",
       "node": "D4 Build",
       "old_sha256": "deb7a035ea8287c779136de23ec6783e2ed92e86b18c7421a02c22f8bd89842c",
-      "new_sha256": "f6a51d3f76c89263fc3b1e33504ba58a195b79f4089c9b5fb1ce53c88b1889f8",
+      "new_sha256": "93f4be1cc918ca4561e1a09b20c2fa9da4058b1cbc2dd592dcac6ad21e49dd31",
       "old_len": 56514,
-      "new_len": 57163,
+      "new_len": 56962,
       "new_computed_dollar": 0
     },
     {
       "workflow": "moMxiV4Irg1uRBZN",
       "node": "D3B Build",
       "old_sha256": "202f6529dda5e978b6c4347735a433f6021a082a0012fbb3352b6cdccf5a3a97",
-      "new_sha256": "28c3efb5e32de72e1d5f3c4c0d37b989134d09851f40b9c87751c3db4f0d222c",
+      "new_sha256": "3381ba0cf4b0b60eeb8d2d5bda5e04df7138a0e38355b0e48738b92ff57f5e69",
       "old_len": 9842,
-      "new_len": 10169,
+      "new_len": 10429,
       "new_computed_dollar": 0
     },
     {
       "workflow": "moMxiV4Irg1uRBZN",
       "node": "D4B Build",
       "old_sha256": "64c6a7fa6e15769aca35bc322aa1e975d7736965093b70c53b07c4fd6b395376",
-      "new_sha256": "54b24bcf1e3aef95ce243a49b2c8d9694e4a1c70ba783318310ea69f53657472",
+      "new_sha256": "c197e31049e5cca38b08f9d799de778e45e9006b624b3a3b23a7fc555dcf6713",
       "old_len": 12323,
-      "new_len": 12870,
+      "new_len": 13185,
       "new_computed_dollar": 0
     }
   ],
@@ -1001,7 +1001,7 @@
     {
       "id": "wall_14431_d4_prompt_1436",
       "occurrences": 1,
-      "delta_chars": 624,
+      "delta_chars": 423,
       "target": "D4 Build"
     },
     {
@@ -1011,15 +1011,33 @@
       "target": "D4 Build"
     },
     {
+      "id": "wall_14431_d3b_build_pass",
+      "occurrences": 1,
+      "delta_chars": 96,
+      "target": "D3B Build"
+    },
+    {
       "id": "wall_14431_d3b_build_3c",
       "occurrences": 1,
-      "delta_chars": 327,
+      "delta_chars": 491,
       "target": "D3B Build"
+    },
+    {
+      "id": "wall_14431_d4b_build_pass",
+      "occurrences": 1,
+      "delta_chars": 120,
+      "target": "D4B Build"
+    },
+    {
+      "id": "wall_14431_d4b_build_un_decl",
+      "occurrences": 1,
+      "delta_chars": -4,
+      "target": "D4B Build"
     },
     {
       "id": "wall_14431_d4b_build_1b_2c_3c",
       "occurrences": 1,
-      "delta_chars": 547,
+      "delta_chars": 746,
       "target": "D4B Build"
     }
   ],
@@ -1035,7 +1053,7 @@
   "base_map_sha16_engine": "92fceab0264f7002",
   "connections_changed": [],
   "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev46_bugfixes\\wf_main_rev46_bugfixes.json",
-  "out_sha256": "59b2c4df5d1249e0c3d076556a2bbd70a2fd2daecb673c62dea9045dec68d11e",
+  "out_sha256": "5722c7500e2ffc9dd64c24ea49e2ac71fde944756fbc123e8ad37bd708758559",
   "map_sources_changed": [
     {
       "entry": "Alt Gate Build",

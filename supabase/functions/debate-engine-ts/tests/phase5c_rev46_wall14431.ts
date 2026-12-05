@@ -124,7 +124,18 @@ function main(): void {
     ].join('\n');
     const blocks = parsePlyAnswerBlocks(cr4Missing);
     const d4Res = evaluateOracleRequiredVerseResend(cr4Missing, { round: 'D4', oracle: true, ply_resend: false });
-    const chalRes = evaluateOracleRequiredVerseResend(cr4Missing, { round: 'D4', oracle: false, ply_resend: true });
+    const d4Enforced = evaluateOracleRequiredVerseResend(cr4Missing, {
+      round: 'D4',
+      oracle: true,
+      ply_resend: false,
+      enforceResend: true,
+    });
+    const chalRes = evaluateOracleRequiredVerseResend(cr4Missing, {
+      round: 'D4',
+      oracle: false,
+      ply_resend: true,
+      enforceResend: true,
+    });
 
     const cr3Missing3c = [
       '**ANSWER: John 3:6 -- D5 --**',
@@ -149,18 +160,24 @@ function main(): void {
     assert(
       blocks.length === 2 &&
         blocks[0].ref === 'Matthew 1:18' &&
-        d4Res.resend === true &&
-        d4Res.findings.some(f => f.rule === '2c' && f.missing.includes('Matthew 1:24') && f.missing.includes('Matthew 1:25')) &&
-        d4Res.findings.some(f => f.rule === '3c' && f.missing.includes('Romans 1:3')) &&
-        !d4Res.findings.some(f => f.ref === 'John 3:6') &&
+        d4Res.resend === false &&
+        d4Res.list_only === true &&
+        d4Res.req_list_count === 2 &&
+        d4Res.req_list.some(f => f.rule === '2c' && f.missing.includes('Matthew 1:24') && f.missing.includes('Matthew 1:25')) &&
+        d4Res.req_list.some(f => f.rule === '3c' && f.missing.includes('Romans 1:3')) &&
+        !d4Res.req_list.some(f => f.ref === 'John 3:6') &&
+        d4Enforced.resend === true &&
+        d4Enforced.list_only === false &&
         chalRes.resend === false &&
-        d3Res.resend === true &&
-        d3Res.findings.length === 1 &&
-        d3Res.findings[0].rule === '3c' &&
+        chalRes.req_list_count === 0 &&
+        d3Res.resend === false &&
+        d3Res.list_only === true &&
+        d3Res.req_list_count === 1 &&
+        d3Res.req_list[0].rule === '3c' &&
         d4Clean.length === 0 &&
         inPrefixedClean.length === 0,
-      'P5c-3 (Repair 2c/3c & V082-2): PLY.checkReq fires with ply_resend=false on Oracle only, handles "[L3] In Romans 1:3:", passes complete blocks',
-      JSON.stringify({ d4Findings: d4Res.findings, d3Findings: d3Res.findings, d4Clean, inPrefixedClean }),
+      'P5c-3 (Repair 2c/3c F1 list-only & V082-2): PLY.checkReq lists 2c/3c on Oracle with resend=false by default (opt-in enforceResend=true), handles "[L3] In Romans 1:3:", passes complete blocks',
+      JSON.stringify({ d4Res, d3Res, d4Clean, inPrefixedClean }),
     );
   }
 
