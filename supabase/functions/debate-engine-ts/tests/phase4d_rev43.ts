@@ -35,12 +35,12 @@ function assert(cond: boolean, label: string, detail?: string): void {
 }
 
 async function run(): Promise<void> {
-  console.log('=== TRUTH Debate Engine TS -- Phase 4d Rev 43 v3 Parity Suite (v0.7.0) ===');
+  console.log(`=== TRUTH Debate Engine TS -- Phase 4d Rev 43 v3 Parity Suite (v${SERVICE_VERSION}) ===`);
 
   // 0. Service version & contract sanity
   assert(
-    SERVICE_VERSION === '0.7.0' && SUPPORTED_HANDLERS.length === 20,
-    'P4d-0: SERVICE_VERSION is 0.7.0 with 20 supported handlers',
+    SERVICE_VERSION === '0.7.1' && SUPPORTED_HANDLERS.length === 20,
+    'P4d-0: SERVICE_VERSION is 0.7.1 with 20 supported handlers',
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
 
@@ -349,10 +349,10 @@ async function run(): Promise<void> {
     assert(
       rOracle.status === 200 &&
         dOracle.ok &&
-        dOracle.service_version === '0.7.0' &&
+        dOracle.service_version === SERVICE_VERSION &&
         dOracle.data.scope === 'oracle_only' &&
         Boolean(dOracle.data.rules.SOURCE_CONNECTIVE_BAR_GUARD),
-      'P4d-8a: HTTP /v1/execute/prompt-rules (oracle_rules) serves Rev 43 WALL-14265 4a-4d under v0.7.0',
+      `P4d-8a: HTTP /v1/execute/prompt-rules (oracle_rules) serves Rev 43 WALL-14265 4a-4d under v${SERVICE_VERSION}`,
     );
 
     const rAudit = await handleRequest(

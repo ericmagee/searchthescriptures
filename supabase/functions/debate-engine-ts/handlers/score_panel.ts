@@ -31,8 +31,15 @@ export interface ScorePanelResult {
   seated_count: number;
   removed_count: number;
   verdict_counts: Record<string, number>;
-  panel_verdict: 'HELD' | 'BROKEN' | 'TIE' | 'SPLIT' | 'NO VERDICT';
-  outcome: 'DEFENDER PREVAILS' | 'CHALLENGER PREVAILS' | 'UNDERDETERMINED' | 'SPLIT' | 'NO VERDICT';
+  panel_verdict: 'HELD' | 'BROKEN' | 'TIE' | 'CONTESTED' | 'SPLIT' | 'NO VERDICT';
+  outcome:
+    | 'DEFENDER PREVAILS'
+    | 'CHALLENGER PREVAILS'
+    | 'UNDERDETERMINED'
+    | 'UNGRADED \u2014 REVIEW'
+    | 'SPLIT'
+    | 'NO VERDICT';
+  panel_split: string | null;
   defender_conceded_total: number;
   challenger_conceded_total: number;
   consistency_flags: SeatConsistencyFlag[];
@@ -114,6 +121,8 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
 
   let panel_verdict: ScorePanelResult['panel_verdict'] = 'NO VERDICT';
   let outcome: ScorePanelResult['outcome'] = 'NO VERDICT';
+  let panel_split: string | null = null;
+  const removedSuffix = removedCount > 0 ? ` (${removedCount} not counted: debate rule)` : '';
 
   // Panel quorum requires at least 2 seated judges (matches live derive_debate_outcome quorum).
   if (seated.length >= 2) {
@@ -124,18 +133,28 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
         j => normVerdict(j.framework_verdict) === 'HELD' && seatHeldYieldsDefenderWin(j),
       ).length;
       outcome = defWins >= maj ? 'DEFENDER PREVAILS' : 'UNDERDETERMINED';
+      panel_split = `${counts.HELD}-${seated.length - counts.HELD}${removedSuffix}`;
     } else if (counts.BROKEN >= maj) {
       panel_verdict = 'BROKEN';
       const chalWins = seated.filter(
         j => normVerdict(j.framework_verdict) === 'BROKEN' && seatBrokenYieldsChallengerWin(j),
       ).length;
       outcome = chalWins >= maj ? 'CHALLENGER PREVAILS' : 'UNDERDETERMINED';
+      panel_split = `${counts.BROKEN}-${seated.length - counts.BROKEN}${removedSuffix}`;
     } else if (counts.TIE >= maj) {
       panel_verdict = 'TIE';
       outcome = 'SPLIT';
+      panel_split = `${counts.TIE}-${seated.length - counts.TIE}${removedSuffix}`;
+    } else if (seated.length === 2 && counts.HELD === 1 && counts.BROKEN === 1) {
+      // Live Postgres derive_debate_outcome (Run 45417): a 2-seat 1-1 split yields
+      // panel_verdict='CONTESTED', outcome='UNGRADED \u2014 REVIEW', panel_split='1-1 (...)'
+      panel_verdict = 'CONTESTED';
+      outcome = 'UNGRADED \u2014 REVIEW';
+      panel_split = `1-1${removedSuffix}`;
     } else {
       panel_verdict = 'SPLIT';
       outcome = 'SPLIT';
+      panel_split = `${counts.HELD}-${counts.BROKEN}-${counts.TIE}${removedSuffix}`;
     }
   }
 
@@ -146,6 +165,7 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
     verdict_counts: counts,
     panel_verdict,
     outcome,
+    panel_split,
     defender_conceded_total: defConceded,
     challenger_conceded_total: chalConceded,
     consistency_flags: flags,
