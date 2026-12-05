@@ -355,3 +355,45 @@ team, be sure to check the sights and conclusion for doctrine knowledge
 ```text
 muster
 ```
+
+## Transcript Line 21482 | 2026-12-04 15:34:35 CST (UTC 2026-12-04T21:34:35Z) | Directing Team to New Production-Safe Sight 1829 (Antigravity Thread)
+```text
+Sight 1829
+```
+
+## Transcript Line 21492 | 2026-12-04 15:36:09 CST (UTC 2026-12-04T21:36:09Z) | Approval of Option 1 DG-8 Served-Set Expansion (+1829, 31, 38, 561, 830, 831; CHECK <= 25, Antigravity Thread)
+```text
+1
+```
+
+## Transcript Line 21502 | 2026-12-04 15:37:14 CST (UTC 2026-12-04T21:37:14Z) | Authorizing Direct Live Execution of DG-8 Option 1 SQL (Antigravity Thread)
+```text
+you can do it?
+```
+
+## Transcript Line 22227 | 2026-12-04 22:06:09 CST (UTC 2026-12-05T04:06:09Z) | Roster v16 Approval: Remove Google 4 Hydrogen, Keep Google 4 Neon, Add Amazon Ergo 1.0 via OpenRouter (Antigravity Thread)
+```text
+let's remove hydrogen ..  that extremely too long ... we still have Google 4 neon correct ..
+
+replace with amazon/ergo-1.0 (openrouter)  ... it's new ... and is reported to be extremely fast.
+```
+
+## Transcript Line 22467 | 2026-12-04 22:58:43 CST (UTC 2026-12-05T04:58:43Z) | Post-Judgment Appeal / Rebuttal Held Until After TypeScript Implementation (Antigravity Thread)
+```text
+okay .. we hold until after the typescript implementation
+```
+
+## Transcript Line 22492 | 2026-12-04 23:10:02 CST (UTC 2026-12-05T05:10:02Z) | Keep Model-Family Separation As Is (Antigravity Thread)
+```text
+we'll live it as is.  FYI.  all models have the exact some training knowledge ... when it comes to the Bible ... some just defend it harder.
+```
+
+## Transcript Line 22496 | 2026-12-04 23:10:15 CST (UTC 2026-12-05T05:10:15Z) | Live Verification Run 45417 Release (Rev 43 v3 + DG-8 Option 1 + Roster v16, Antigravity Thread)
+```text
+we can kick off the live run now
+```
+
+## Transcript Line 22713 | 2026-12-05 01:46:25 CST (UTC 2026-12-05T07:46:25Z) | Runtime Improvement Direction: Evaluate Disabling Written Statements After Run 45417 (Antigravity Thread)
+```text
+to improve runtime, i think we need to start disabling some of the written statements.. if this run doesn't have large problems 
+```
