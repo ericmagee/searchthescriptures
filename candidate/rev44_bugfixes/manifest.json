@@ -1,0 +1,93 @@
+{
+  "package": "REV44-BUGFIXES-OFFLINE-CANDIDATE",
+  "strictly_offline": true,
+  "base": {
+    "path": "live_snapshots/wf_main_rev43_readback.json",
+    "workflow_id": "moMxiV4Irg1uRBZN",
+    "workflow_name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
+    "versionId": "884f3e42-d3ff-4b35-9a4b-70a0ba9fa001",
+    "nodes_count": 508,
+    "lib_lines": 3953,
+    "lib_sha16": "352802114373d50e",
+    "map_sha16_engine": "791dd9928264404e",
+    "canon_md5": "4db874b51e10de995841744fce1242b3",
+    "canon_bytes": 3484280,
+    "full_params_canon_md5": "addefa2d6d351d62baf6e0db51fadafd"
+  },
+  "candidate": {
+    "path": "candidate/rev44_bugfixes/wf_main_rev44_bugfixes.json",
+    "sha256": "5c2a22ad295ca8761f883332daf61c558953b6c502e8c5965fa5558ddc74d373",
+    "bytes": 8183646,
+    "nodes_count": 508,
+    "connections_untouched": true,
+    "lib_lines": 3953,
+    "lib_sha16": "f657b150d2f94214",
+    "map_sha16_engine": "a1eee967638773e4",
+    "map_sha16_all": "944d7fc7a8745154",
+    "canon_md5": "b732b3482b21bacd398d3421d3f0b9ea",
+    "canon_bytes": 3514062,
+    "full_params_canon_md5": "513a0dabbdf0192e350158e5b0937717",
+    "lib_lines_changed": [
+      1366,
+      1477,
+      1562
+    ],
+    "nodes_changed": [
+      "Init with Guards",
+      "D2 Build",
+      "D3 Build",
+      "Build Save Body",
+      "Shared Library",
+      "Close Enforcer Record",
+      "Judge Contradiction Record"
+    ],
+    "nodes_changed_count": 7,
+    "unpack_V1_V5": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    }
+  },
+  "child_workflow_checked": {
+    "path": "live_snapshots/wf_child_rev27_readback.json",
+    "workflow_id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "5e17ecd9-bd4a-4c98-9ad0-dc33eeaac6b8",
+    "edits_required": 0,
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "unpack_against_cand_main": {
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    }
+  },
+  "ops_and_reverts": {
+    "ops_all": {
+      "path": "candidate/rev44_bugfixes/ops_rev44_bugfixes.json",
+      "sha256": "6b2a1b6c5da2cdacb878f07a377ef1dacd05c86fb7cbb654a1091addd894bebf",
+      "nodes_count": 7,
+      "roundtrip_cand_canon_match": true
+    },
+    "revert_all": {
+      "path": "candidate/rev44_bugfixes/revert_rev44_bugfixes.json",
+      "sha256": "b98f83a0b27e3192f4fd036ac5fa219105fe22ebf6296657132fbbb5baae61e1",
+      "nodes_count": 7,
+      "roundtrip_base_canon_match": true
+    },
+    "revert_pkg_rev44_core": {
+      "path": "candidate/rev44_bugfixes/revert_pkg_rev44_core.json",
+      "sha256": "f1053152b217f258eb851617cf8119931caa2987586b4170b8f458453ac73f95",
+      "nodes_count": 5
+    },
+    "revert_pkg_rev43_bug45137_3": {
+      "path": "candidate/rev44_bugfixes/revert_pkg_rev43_bug45137_3.json",
+      "sha256": "05f36c22624688e959399b3af4325cd7f219e291143ea1fd0a3257c3cb003e05",
+      "nodes_count": 2
+    }
+  },
+  "runtime_trims_included": false,
+  "bug45417_5_panel_cure_wiring": "Not modified in this cut; 508-node canvas has zero Merge nodes and three sequential Panel Cure/FUM loops; constraints documented in README.md."
+}

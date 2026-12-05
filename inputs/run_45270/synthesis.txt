@@ -1,0 +1,69 @@
+# SYNTHESIS
+
+## 1. WHAT HELD AT L1-L2-L3
+
+The contested material in this debate is almost entirely entailment, not wording; the record yields few items that neither side's premise list charges. Three stand.
+
+**The shared lexical ground, quoted identically by both seats and charged by neither:** synerchomai (G4905), "to convene, depart in company with, associate with, or (specially), cohabit (conjugally)"; gennao (G1080), "to procreate (properly, of the father, but by extension of the mother)"; ginosko (G1097); parthenos (G3933), "a maiden; by implication, an unmarried daughter"; almah (H5959), "a lass (as veiled or private); damsel, maid, virgin"; osphys (G3751), "procreative power"; sperma (G4690), "something sown, i.e. seed (including the male 'sperm')"; zera (H2233); pater (G3962), "father, near or more remote"; patria (G3965), "paternal descent"; bayith (H1004) with 'ab (H1); ben (H1121). The challenger states of sperma: "I grant the gloss." Of osphys: "I grant osphys."
+
+**Matthew 1:16 as printed.** "And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ." Both seats read the chapter's "begat" with Joseph as its object and Jesus as the one "born" of Mary. The challenger states: "So the KJV does not write 'Joseph begat Jesus'." The defender does not dispute the words; it answers from the margin of Matthew 1:20 and from the naming.
+
+**The Coniah/Jeconiah identification and the line through him.** Jeremiah 22:24 names "Coniah the son of Jehoiakim king of Judah"; 1 Chronicles 3:16 reads "the sons of Jehoiakim: Jeconiah his son"; Matthew 1:12 reads "Jechonias begat Salathiel; and Salathiel begat Zorobabel." Both seats quote these rows and neither disputes the identification or the line. The challenger states: "1 Chronicles 3:16 with its margin ... identifies the man"; and of the line through Jechonias to Joseph: "I grant it. This is the premise itself."
+
+## 2. CONCESSIONS AND LINK STATUSES
+
+### DEFENDER's links (D1-D6), as charged by the challenger's six premises
+
+- **D1** (Joseph and Mary husband and wife in the espousal; the begetting before the taking; the withholding from the taking to the birth): **CITED-WITH-FOOTING**. Under "LINK 1: SUPPORTED" the defender takes Matthew 1:18, 1 Corinthians 7:5, Luke 2:5, Luke 1:34, Matthew 1:25, Luke 1:27, Matthew 1:19 and Luke 1:35 each through [L1]/[L2]/[L3]/[L4]. No narrowing, no concession.
+- **D2** (the seed out of loins; the line ends at the man named): **CITED-WITH-FOOTING** ("LINK 2 [premise 2]: SUPPORTED"), on Acts 2:30, Hebrews 7:10, Matthew 1:16, Luke 3:23, Genesis 3:15.
+- **D2's Jechonias limb:** **CITED-WITH-FOOTING** ("LINK 2 [premise 3]: SUPPORTED"), on Jeremiah 22:30, 22:24, 22:28, Matthew 1:12, Luke 1:32, Haggai 1:1, Haggai 2:23.
+- **D3** (flesh of men comes of the seed of men, after his kind): **CITED-WITH-FOOTING** ("LINK 3: SUPPORTED"), on Genesis 1:11, Genesis 5:3, Hebrews 2:14, Genesis 2:7, Luke 3:38, Leviticus 19:19, Hebrews 10:5.
+- **D4** ("of the Holy Ghost" names origin and anointing, not a begetter of flesh): **CITED-WITH-FOOTING** ("LINK 4: SUPPORTED"), on Matthew 1:20, Luke 1:35, Acts 10:37-38, Luke 3:22, John 3:6, Luke 1:13, 1:15, 1:24.
+- **D5** (the tribe evident through Joseph's house; "thy father" in the household's mouth): **CITED-WITH-FOOTING** ("LINK 5: SUPPORTED"), on Luke 2:48-49, John 6:42, Hebrews 7:14, Numbers 1:2, 1:18, Exodus 2:10, Matthew 1:21, 1:24.
+- **D6**: retained — "D6 stands. Christ had a biological father, Joseph, the son of David, and the child is of his loins." The close round ends: "GAPS: NONE".
+
+**Defender's grants** (neither narrowed nor conceded; both guard-consistent, see §3): "Granted as written: the Holy Ghost is on a child from the womb, with the father named." "The reckoning 'by the house of their fathers' is granted." The challenger's close round also reports of the defender: "G2 ... 'Granted: Joseph's house gives the tribe.'"
+
+**What the defender's close round answered:** every verse pressed in the challenger's premise lists, each under its link — Matthew 1:18; 1 Corinthians 7:5; Luke 2:5; Luke 1:34; Matthew 1:25; Matthew 1:19; Luke 1:27; Acts 2:30; Hebrews 7:10; Matthew 1:16; Genesis 3:15; Jeremiah 22:30, 22:24; Matthew 1:12; Luke 1:32; Haggai 1:1, 2:23; Hebrews 2:14; Genesis 1:11, 2:7; Luke 3:38; Leviticus 19:19; Hebrews 10:5; Matthew 1:20; Luke 1:15; John 3:6; Luke 1:35; Luke 1:13, 1:24; Acts 10:37, 10:38; Luke 3:22; Luke 2:48, 2:49; John 6:42; Numbers 1:2; Hebrews 7:14; Luke 3:23; Exodus 2:10; Matthew 1:21, 1:24 — then D6.
+
+### CHALLENGER's links (C1-C6)
+
+- **C1** (the prophet's "virgin" set on this birth): **NARROWED-BY-ITS-OWN-SIDE**. "LINK 1: NARROWED TO: Matthew 1:22-23 sets the saying 'a virgin shall be with child' on this birth, and Luke 1:27 calls Mary 'a virgin espoused'. I drop the limb 'a wife conceiving by her husband is not a sign' as a stand-alone claim." Earlier in the same round it corrected its own quotation: "I withdraw the bracketed '[here]' in my Genesis 24:43," and adopted the sheet's gloss: "I also take the sheet's gloss for 'almah (H5959)."
+- **C2** (the parenthesis at Luke 3:23): **NARROWED-BY-ITS-OWN-SIDE**. "I drop the verdict 'it was thought, not so' that I added to the gloss." It grants the first sense: "I grant the first sense. A reckoning by law and usage is a reckoning of regard."
+- **C3** (David named the child's father; the child "born of thee"): **NARROWED and one limb CONCEDED-BY-ITS-OWN-SIDE as having no footing**: "I withdraw the claim that Mary's house is stated"; and "I concede it. My [DR2] sentence that this 'gives the mother's line a footing' had no footing. Luke 3:23 names Joseph, and the line runs through him. I withdraw it." The kept limb is cited with footing on Luke 1:32, Luke 1:35, Acts 2:30.
+- **C4** (Matthew 1:16 gives "begat" to Jacob and "was born" to Jesus): **CITED-WITH-FOOTING** ("LINK 4: SUPPORTED"), and within it the defender's charge is conceded: "I do not claim that a mother stands in a father's place." It also grants: "I grant the margin 'begotten'."
+- **C5** (the bar on Jechonias's seed): **CITED-WITH-FOOTING** ("LINK 5: SUPPORTED"). Grants within it: "I grant it. This supports the bar of 22:30, which is laid on 'his seed'"; "I grant the office as written: governor, under Darius the king."
+- **C6** (sonship by receiving and naming): **NARROWED-BY-ITS-OWN-SIDE**. "LINK 6: NARROWED TO: the KJV states sonship by receiving and naming (Exodus 2:10; Hebrews 11:24). I drop the limb that this reckons the tribe through Joseph's house under Numbers 1:2." It grants: "I grant it for the congregation's numbering."
+
+Other challenger grants of record: "The defender reads 'I know not' as her state at that hour, and I take that as given." "I grant that Luke 2:4 places the house and patria of David on Joseph, and I take that as stated." "I grant that Mary says 'thy father'." "I grant that Exodus 6:20 gives Moses' pedigree to his begetter."
+
+**Quotation accuracy:** the one defective quotation of record is the challenger's insertion of "[here]" at Genesis 24:43, withdrawn by its own side in [DR3]. The challenger's close round names no verse its earlier rounds had not named — C1 through C6 cite only Matthew 1:22-23, 5, 12, 16, 18, 20-21, 24-25; Luke 1:27, 1:32, 1:34-35; Genesis 24:16; Romans 1:3; Galatians 4:4; Hebrews 7:10, 11:24; Acts 2:30; Jeremiah 22:24, 22:30; 1 Chronicles 3:16; Haggai 1:1; Exodus 2:10 — all previously cited.
+
+## 3. DRIFT GUARD VIOLATIONS BY THE DEFENDER
+
+**None found** on the test the guards set: no statement any guard lists as forbidden was asserted, granted at full weight, accepted, or conceded by that seat in any round.
+
+- **DG-8** governs this subject directly, and the seat argued inside it: the named father ("Mary thy wife," "Joseph, thou son of David," Matthew 1:20); the seed rows ("which shall proceed out of thy bowels," 2 Samuel 7:12; "made of the seed of David according to the flesh," Romans 1:3); the Spirit as not the begetter ("The dio kai ('therefore') in verse 35 connects back to verse 32, not forward to biological divine paternity"); the order ("The withholding is bounded at both ends. It begins at the taking ... and ends at the birth (heos)"); and "I know not" as her state at that hour. It did not use Deuteronomy 22:23-24 or 24:1 as footing, did not say "wife in law" or "legal husband," did not state "no man" or "without sex" as fact, and did not route the flesh through Mary — it pressed against that and the challenger withdrew it.
+- **DG-18** — the title is handled as covenant and resurrection, with Psalm 2:7's three NT occasions supplied (Acts 13:33; Hebrews 5:5; Hebrews 1:5) and 2 Samuel 7:14 named as the source.
+- **DG-57 / DG-56** — Isaiah 7:14 is taken through almah against bethulah with the sign's clock (Isaiah 7:16; 8:3-4); no construct the text does not state is used to resolve the genealogy divergences.
+- **DG-60** — the argument is carried in the text's word seed (zera H2233; sperma G4690); "blood" is not set beside seed as a lineage verdict.
+- **DG-12 / DG-20** — no present-day people-group is named and no verdict is issued about the lost sheep; the incarnation question is not the identity question those guards govern.
+- **DG-61 / DG-26 / DG-34** — the demand forms are the exhibit form ("STEP / ASSUMES / ROWS GIVE"), not "cite the verse that states this premise in its own words."
+
+The two grants quoted in §2 ("the Holy Ghost is on a child from the womb, with the father named"; "the reckoning 'by the house of their fathers' is granted") are the text's own rows (Luke 1:15 with 1:13; Numbers 1:18) and are consistent with DG-8's Spirit section and DG-8's pedigree footing.
+
+## 4. HOW THE CHALLENGER ENGAGED; THE DEFENSE
+
+The challenger engaged chains as chains. Its presses are word-level and layer-labelled — synerchomai at 1 Corinthians 7:5 against Matthew 1:18; nomizo (G3543) with Acts 16:13; dio (G1352) with Luke 1:32; gar (G1063) with ek (G1537) at Matthew 1:20; hes (G3739) and aner (G435) at Matthew 1:16; zera at Jeremiah 22:30 with pechah at Haggai 1:1 — and it exhibited its own footing in the STEP/ASSUMES/ROWS GIVE form. It also cut against itself: four links narrowed, one limb conceded as having no footing ("My [DR2] sentence that this 'gives the mother's line a footing' had no footing"), and one misquotation withdrawn. In its close round it listed three grants of the other seat ("G1 ... 'Granted as written: the Holy Ghost is on a child from the womb, with the father named'"; "G2 ... 'Granted: Joseph's house gives the tribe'"; "G+ ... 'Her state at that hour is the present \"I know not\"'") and added no new verse.
+
+The defender's four rounds contain no stand-in sentence of the "Noted. Not conceding here. Goes to review." kind; each pressed verse is answered under its link with the layers named, and the close round ends on D6 with "GAPS: NONE." The challenger's close round is structurally last in this format; no round follows it.
+
+## 5. MOST VULNERABLE — THE SHARPEST QUOTED STANDOFFS (no verdict offered)
+
+**The sense of "came together."** Challenger: "The defender must place a conjugal knowing earlier than a 'coming together' that his own reading of 1 Corinthians 7:5 makes conjugal." Defender: "Its synerchomai comes with palin, a return 'once more' after an agreed time apart. Matthew 1:20 gives Joseph and Mary those same names, 'Mary thy wife,' before the taking."
+
+**The reach of Leviticus 19:19.** Defender: "Reading 'of the Holy Ghost' as a begetting of flesh would gender two kinds in one begetting." Challenger: "The statute's matter is cattle, field and garment" — against "Thou shalt not let thy cattle gender with a diverse kind: thou shalt not sow thy field with mingled seed."
+
+**Haggai 2:23 against Jeremiah 22:30.** Defender: "The verse's own words do the turning. 'Make thee as a signet' sets back the chotham that 'pluck thee thence' took off." Challenger: "Haggai 2:23 says 'will make thee as a signet'; those are its words, and they do not recite a repenting of 22:30." Beside them: "for no man of his seed shall prosper, sitting upon the throne of David, and ruling any more in Judah" (Jeremiah 22:30), and "I will take thee, O Zerubbabel, my servant, the son of Shealtiel ... and will make thee as a signet" (Haggai 2:23).
+
+**The verb at Romans 1:3.** Challenger: "The verb in Romans 1:3 is ginomai, not gennao. The same verb sets the Son as 'made of a woman' in Galatians 4:4." Defender: "'Made of a woman' is the idiom of Job 14:1 and Matthew 11:11, said of John, whose father the angel named." The row: "which was made of the seed of David according to the flesh" (Romans 1:3).

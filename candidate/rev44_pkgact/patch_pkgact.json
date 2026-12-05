@@ -1,0 +1,34 @@
+{
+  "name": "REV44-PKGACT-STANDALONE-OPTIONAL",
+  "expect_base_versionId": "884f3e42-d3ff-4b35-9a4b-70a0ba9fa001",
+  "notes": "Standalone optional package for BUG-45417-2 (pkgACT 6.4e-4 in LIB[1477]) split from candidate/rev44_bugfixes/ per Claude team WALL-14339 (B2/C2, board #1355). Explicitly specifies that when ANSWER CHECK moves MISSES/FAILS -> MEETS cleanly on the sole witness-answer ground of a Commitment-5 premise whose RULING/CONCEDED LINKS line says UNEXHIBITED, the cured ANSWER CHECK MEETS governs.",
+  "packages": [
+    {
+      "id": "bug45417_2",
+      "label": "BUG-45417-2 (LIB[1477] pkgACT 6.4e-4 Commitment-5 witness-answer wording, (CR|DR) parens, and RULING subject parens match)"
+    }
+  ],
+  "ops": [
+    {
+      "id": "bug45417_2_lib_act_acp",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "const m=__u.match(/^ANSWER CHECK\\s*:\\s*(.+?)\\s+--\\s*\\[((?:CR|DR)[1-4][^\\]]*)\\][\\s\\S]*--\\s*(MEETS|MISSES|FAILS)\\b/);",
+      "replace": "const m=__u.match(/^ANSWER CHECK\\s*:\\s*(.+?)\\s+--\\s*[\\[(]\\s*((?:CR|DR)[1-4][^\\])\\]]*)\\s*[\\])][\\s\\S]*--\\s*(MEETS|MISSES|FAILS)\\b/);"
+    },
+    {
+      "id": "bug45417_2_lib_act_c5_wording",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "if(!/(?:Commitment\\s+5|left\\s+unanswered)/i.test(__bd))continue;",
+      "replace": "if(/(?:^|[\\s(;])(?:STEP|ASSUMES|ROWS GIVE)\\s*:|Commitment\\s+(?!5\\b)\\d+|\\blacks\\s+\\[L[1-4]\\]/i.test(__bd)||!/(?:Commitment\\s+5|left\\s+unanswered|\\bproven\\b[^.;)\\]]{0,60}\\bwitness\\b|\\bANSWER(?:\\s+CHECK)?\\b[^.;)\\]]{0,60}\\b(?:MISSES|FAILS|NOT\\s+COUNTED)\\b|\\bwitness(?:'s)?\\b[^.;)\\]]{0,60}\\b(?:MISSES|FAILS)\\b)/i.test(__bd))continue;"
+    },
+    {
+      "id": "bug45417_2_lib_act_rrx",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "const __rrx=new RegExp('^\\\\s*(?:[-\\\\u2022]|\\\\d+[.)])?\\\\s*[*_`]*RULING\\\\s*(?:--|\\\\u2014|\\\\u2013|:)\\\\s*(?:'+(__sd==='DEFENDER'?'Defender':'Challenger')+'\\\\s+premise\\\\s+'+__p+'\\\\b|Premise\\\\s+'+__p+'(?:\\\\s*\\\\((?:LINK\\\\s+'+__p+'\\\\s*(?:=|,)?\\\\s*)?'+__pfxS+__p+'\\\\b|\\\\s+against\\\\s+the\\\\s+'+__sd.toLowerCase()+'\\\\b))','i');",
+      "replace": "const __rrx=new RegExp('^\\\\s*(?:[-\\\\u2022]|\\\\d+[.)])?\\\\s*[*_`]*RULING\\\\s*(?:--|\\\\u2014|\\\\u2013|:)\\\\s*(?:'+(__sd==='DEFENDER'?'Defender':'Challenger')+'\\\\s+premise\\\\s+'+__p+'\\\\b|Premise\\\\s+'+__p+'(?:\\\\s*\\\\([^)]*\\\\b'+__pfxS+__p+'\\\\b'+(__sd==='DEFENDER'?'|\\\\s*\\\\((?=[^)]*\\\\bLINK\\\\b)(?![^)]*\\\\bC\\\\d+\\\\b)(?![^)]*\\\\bChallenger\\\\b)[^)]*\\\\)':'')+'|\\\\s+against\\\\s+the\\\\s+'+__sd.toLowerCase()+'\\\\b))','i');"
+    }
+  ]
+}

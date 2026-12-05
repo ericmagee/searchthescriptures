@@ -1,0 +1,35 @@
+{
+  "package": "REV44-PKGACT-STANDALONE-OPTIONAL",
+  "strictly_offline": true,
+  "split_reason": "Claude team WALL-14339 (B2/C2, #1355): design choice on whether cured ANSWER CHECK MEETS overrides UNEXHIBITED RULING card when ASK 274 K-RECHK would leave UNEXHIBITED in place.",
+  "stackable_cleanly_on_rev44_bugfixes": true,
+  "base_versionId": "884f3e42-d3ff-4b35-9a4b-70a0ba9fa001",
+  "candidate_sha256": "e3289e39487f1c29580efa474e4b4895567cbbfb89fb2f182405fda2041db409",
+  "candidate_bytes": 8154359,
+  "canon_md5": "d919219d832d8777def70960a8c72899",
+  "full_params_canon_md5": "89a797f940c33b660338fae7d15033ff",
+  "base_full_params_canon_md5": "addefa2d6d351d62baf6e0db51fadafd",
+  "lib_sha16": "c4312d0c89da478a",
+  "lib_lines_changed": [
+    1477
+  ],
+  "nodes_changed": [
+    "Shared Library"
+  ],
+  "main_V1_V5": {
+    "V1_roundtrip_bytes_identical": true,
+    "V1b_idx_matches_exact_offsets": true,
+    "V2_header_sha_matches": true,
+    "V2b_header_linecount_matches": true,
+    "V3_all_map_entries_rebuild_to_n": true,
+    "V4a_all_map_sources_compile": true,
+    "V4b_all_code_nodes_compile": true,
+    "V5_all_stubs_rebuild": true
+  },
+  "child_V1_V5": {
+    "V4b_all_code_nodes_compile": true,
+    "V5_all_stubs_rebuild": true
+  },
+  "ops_sha256": "c6e82473d843431b2daccfbde7ab7688c60447e5eded679232da83ec9afe82a9",
+  "revert_sha256": "74afa2c510a56526fb4b5f170885ce021e6fae121d7a3ba41375692df09feedf"
+}
