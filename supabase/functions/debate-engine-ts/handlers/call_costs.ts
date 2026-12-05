@@ -46,6 +46,19 @@ export interface RawProviderCallEntry {
   retried?: boolean;
   ppj_slot?: number | null;
   attempt1_response?: RawProviderCallEntry | null;
+  /** Post-save DB debate_results.call_costs compact fields (Run 45606 parity). */
+  n?: string;
+  k?: number;
+  m?: string | null;
+  f?: NormalizedCallCostEntry['f'];
+  i?: number;
+  o?: number;
+  cr?: number;
+  w1?: number;
+  w5?: number;
+  b?: number;
+  usd?: number;
+  src?: string;
 }
 
 export interface NormalizedCallCostEntry {
@@ -121,6 +134,28 @@ export function normalizeCallUsage(
     return e;
   }
   if (!u) {
+    // Post-save DB debate_results.call_costs compact row (carries usd / w1 / w5 / i / o / cr directly).
+    if (
+      j.f !== undefined ||
+      j.usd !== undefined ||
+      j.b !== undefined ||
+      j.i !== undefined ||
+      j.o !== undefined ||
+      j.cr !== undefined
+    ) {
+      e.n = j.n || nodeName;
+      e.k = j.k != null ? Number(j.k) : itemIdx;
+      e.m = j.m !== undefined ? j.m : model;
+      e.f = j.f || 'other';
+      e.i = num(j.i);
+      e.o = num(j.o);
+      e.cr = num(j.cr);
+      if (j.w1 !== undefined) e.w1 = num(j.w1);
+      if (j.w5 !== undefined) e.w5 = num(j.w5);
+      const billed = j.b != null ? num(j.b) : j.usd != null ? num(j.usd) : undefined;
+      if (billed !== undefined) e.b = billed;
+      return e;
+    }
     e.f = 'none';
     return e;
   }
@@ -211,8 +246,8 @@ export function runCallCostsCollect(input: CallCostsCollectInput): CallCostsColl
   // 1. Primary calls
   input.calls.forEach((raw, idx) => {
     if (!raw || typeof raw !== 'object') return;
-    const n = String(raw.node_name || 'Unknown Call');
-    const k = raw.item_index != null ? Number(raw.item_index) : idx;
+    const n = String(raw.node_name || raw.n || 'Unknown Call');
+    const k = raw.item_index != null ? Number(raw.item_index) : raw.k != null ? Number(raw.k) : idx;
     if (n === 'Panel Empty Retry Collect') {
       if (!raw.retried || !raw.attempt1_response || typeof raw.attempt1_response !== 'object') return;
       const inner = raw.attempt1_response;

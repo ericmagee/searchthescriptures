@@ -1,0 +1,37 @@
+{
+  "workflowId": "2nMpfmI6IBTGw8Sf",
+  "baseVersionId": "8fa8e82c-34fa-424b-b0cd-13c98f5adfc4",
+  "operations": [
+    {
+      "type": "updateNode",
+      "nodeName": "Sights Batch 50",
+      "nodeId": "a76ee6c0-22b3-45a4-95e0-50ecbf702896",
+      "updates": {
+        "parameters": {
+          "batchSize": 50,
+          "options": {}
+        }
+      }
+    },
+    {
+      "type": "updateNode",
+      "nodeName": "Collect Sight Batch",
+      "nodeId": "0f91fd83-bac9-48ea-8759-27b374f569d3",
+      "updates": {
+        "parameters": {
+          "jsCode": "const items = $input.all();\nconst ids = items.map(it => it.json.id);\nconst texts = items.map(it => it.json.text);\nreturn [{ json: { ids, texts } }];"
+        }
+      }
+    },
+    {
+      "type": "updateNode",
+      "nodeName": "Build Sight Updates",
+      "nodeId": "1cdb17f7-9d05-4012-b476-77d22906e20a",
+      "updates": {
+        "parameters": {
+          "jsCode": "const ids = $('Collect Sight Batch').item.json.ids;\nconst oaiJson = $input.first().json;\nif (!ids || !oaiJson.data) return [{ json: { updates: [], count: 0, skipped: true } }];\nconst updates = oaiJson.data.map((e, i) => ({\n  id: ids[e.index !== undefined ? e.index : i],\n  embedding: '[' + e.embedding.join(',') + ']'\n}));\nreturn [{ json: { updates, count: updates.length } }];"
+        }
+      }
+    }
+  ]
+}

@@ -72,13 +72,14 @@ function parseJudgeSeatResponse(
       drvItems = parsedJson.drv_items as CureRuleItemLike[];
     }
   } catch {
-    const parsed = runParseJudgment({ seat: seatCfg.seat, raw_text: rawText });
-    verdictTag = parsed.framework_verdict || 'HELD';
-    defStanding = parsed.defense_standing || 'SELF-SUPPORTED';
-    chalStanding = parsed.challenge_standing || 'PROP-DEPENDENT';
-    defConceded = parsed.conceded_links;
-    chalConceded = parsed.challenger_conceded_links;
-    engineWord = parsed.engine_result_word || null;
+    const parsed = runParseJudgment({ seat: seatCfg.seat, raw_payload: rawText });
+    const s = parsed.summary;
+    verdictTag = s.verdict_tag || 'HELD';
+    defStanding = s.defense_standing || 'SELF-SUPPORTED';
+    chalStanding = s.challenge_standing || 'PROP-DEPENDENT';
+    defConceded = Number(s.conceded_links ?? 0);
+    chalConceded = Number(s.challenger_conceded_links ?? 0);
+    engineWord = s.engine_result_word || null;
   }
 
   return {

@@ -955,3 +955,81 @@ export function buildCloseEnforcerSkippedRecord(
     ],
   };
 }
+
+// ============================================================================
+// Rev 46 Parity (BUG-45606-3): Close Enforcer Prior-Round (R2/R3) Guard
+// ============================================================================
+
+export interface PriorRoundCheckResult {
+  prior: boolean;
+  matched_gram: string | null;
+  verdict_note: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `BUG-45606-3` (`Close Enforcer Record` prior-round guard):
+ * checks whether the full normalized core closing claim (after stripping any `-- SUPPORTS:`
+ * prefix and optional trailing verse-reference tail such as `, Luke 1:15 with Luke 1:13`)
+ * ALREADY appeared verbatim in the SAME side's earlier `R2` or `R3` rounds, rejecting
+ * pre-existing R2/R3 statements as `NOT CONFIRMED (already stated in R2/R3, not a closing reversal)`
+ * while never suppressing genuine closing reversals that merely share a 6-word verse or subject prefix.
+ */
+export function checkCloseClaimInPriorRounds(
+  closingClaim: unknown,
+  priorRounds: Array<string | null | undefined>,
+): PriorRoundCheckResult {
+  const stripped = String(closingClaim || '')
+    .replace(/^[\s\S]*?--\s*SUPPORTS\s*:\s*/i, '')
+    .trim();
+  const fullNorm = b7Norm(stripped);
+  const fullWords = fullNorm.split(' ').filter(Boolean);
+  if (fullWords.length < 3) {
+    return { prior: false, matched_gram: null, verdict_note: 'claim too short for prior-round match' };
+  }
+
+  // Strip optional trailing verse-reference tails (e.g. ", Luke 1:15 with Luke 1:13." or "(Luke 1:15).")
+  // so a pre-existing R2/R3 claim that appends citations still matches its core clause.
+  const withoutTrailingRefs = stripped
+    .replace(/\s*\([^)]*\d+:\d+[^)]*\)\s*[.!?]*\s*$/g, '')
+    .replace(
+      /\s*[,;]\s*(?:(?:cf\.?|see|and|with)\s+)*(?:[1-3]\s+)?[A-Za-z]{2,15}\.?\s+\d+:\d+(?:-\d+)?(?:\s*(?:,|;|and|with|cf\.?)\s*(?:[1-3]\s+)?[A-Za-z]{2,15}\.?\s+\d+:\d+(?:-\d+)?)*\s*[.!?]*\s*$/i,
+      '',
+    )
+    .trim();
+  const coreNorm = b7Norm(withoutTrailingRefs);
+  const coreWords = coreNorm.split(' ').filter(Boolean);
+
+  const priorHay = ` ${b7Norm((priorRounds || []).filter(Boolean).join(' '))} `;
+  if (priorHay.includes(` ${fullNorm} `)) {
+    return {
+      prior: true,
+      matched_gram: fullNorm,
+      verdict_note: 'NOT CONFIRMED (already stated in R2/R3, not a closing reversal)',
+    };
+  }
+  if (coreWords.length >= 3 && coreNorm !== fullNorm && priorHay.includes(` ${coreNorm} `)) {
+    return {
+      prior: true,
+      matched_gram: coreNorm,
+      verdict_note: 'NOT CONFIRMED (already stated in R2/R3, not a closing reversal)',
+    };
+  }
+
+  // Ref-stripped full-claim pass: strips inline scripture citations (e.g. "in Luke 1:13")
+  // from both the core closing claim and prior rounds so an identical R2/R3 sentence whose
+  // inline citation moved to the end still matches whole-claim verbatim.
+  const INLINE_REF_RE = /(?:(?:in|at|from|of|per|see|cf\.?)\s+)?(?:[1-3]\s+)?[A-Za-z]{2,15}\.?\s+\d+:\d+(?:-\d+)?/gi;
+  const refStrippedClaim = b7Norm(withoutTrailingRefs.replace(INLINE_REF_RE, ' '));
+  const refStrippedWords = refStrippedClaim.split(' ').filter(Boolean);
+  if (refStrippedWords.length >= 4) {
+    const refStrippedPrior = ` ${b7Norm((priorRounds || []).filter(Boolean).join(' ').replace(INLINE_REF_RE, ' '))} `;
+    if (refStrippedPrior.includes(` ${refStrippedClaim} `)) {
+      return {
+        prior: true,
+        matched_gram: refStrippedClaim,
+        verdict_note: 'NOT CONFIRMED (already stated in R2/R3, not a closing reversal)',
+      };
+    }
+  }
+  return { prior: false, matched_gram: null, verdict_note: 'CONFIRMED (new in closing round)' };
+}

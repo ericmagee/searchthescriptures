@@ -683,3 +683,147 @@ export function formatB7MultiVerseTarget(refs: string[], verses?: string): strin
   }
   return 'that ANSWER CHECK line';
 }
+
+// ============================================================================
+// Rev 46 Parity (BUG-45606-1 pkgECW AT ISSUE & BUG-45606-2 pkgRCD LINK mapping)
+// ============================================================================
+
+function normEcwText(s: unknown): string {
+  return String(s == null ? '' : s)
+    .toLowerCase()
+    .replace(/\\+"/g, '"')
+    .replace(/[\u2018\u2019\u201c\u201d"'`*_]/g, '')
+    .replace(/[\u2014\u2013-]/g, ' ')
+    .replace(/[^a-z0-9 :]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractLeadingJsonObject(text: string): { parsed: Record<string, unknown>; rest: string } | null {
+  if (!text.startsWith('{')) return null;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (esc) {
+        esc = false;
+      } else if (ch === '\\') {
+        esc = true;
+      } else if (ch === '"') {
+        inStr = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inStr = true;
+    } else if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        try {
+          const parsed = JSON.parse(text.slice(0, i + 1)) as Record<string, unknown>;
+          if (parsed && typeof parsed === 'object') {
+            return { parsed, rest: text.slice(i + 1) };
+          }
+        } catch {
+          return null;
+        }
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function unwrapJudgeTextForAtIssue(judgeText: unknown): string {
+  const raw = String(judgeText == null ? '' : judgeText);
+  const trimmed = raw.trim();
+  const leading = extractLeadingJsonObject(trimmed);
+  if (leading) {
+    const chunks: string[] = [];
+    for (const val of Object.values(leading.parsed)) {
+      if (typeof val === 'string' && val.trim()) {
+        chunks.push(val);
+      }
+    }
+    if (leading.rest.trim()) {
+      chunks.push(leading.rest.trim());
+    }
+    if (chunks.length > 0) {
+      return chunks.join('\n');
+    }
+  }
+  if (/\\n/.test(raw)) {
+    return raw.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\"/g, '"');
+  }
+  return raw;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `BUG-45606-1` (`pkgECW` vs `pkgREC`):
+ * extracts ONLY `AT ISSUE:` clause text from a judge's `POINTS AT ISSUE` section
+ * (unwrapping JSON-encoded judgment envelopes when present) so valid `E-COL DISAGREE`
+ * replies quoting `AT ISSUE:` are not false-held while unrelated judgment prose stays excluded.
+ */
+export function extractAtIssueLines(judgeText: unknown): string[] {
+  const unwrapped = unwrapJudgeTextForAtIssue(judgeText);
+  const out: string[] = [];
+  for (const rawLine of unwrapped.split(/\r?\n/)) {
+    const clean = rawLine.replace(/[*_`]+/g, '').trim();
+    const match = clean.match(/\bAT\s+ISSUE\s*:\s*(.+)$/i);
+    if (!match) continue;
+    const clause = match[1]
+      .replace(/\s+\b(?:DEFENDER|CHALLENGER|RULING|VERDICT|KEYSTONE|ANSWER\s+CHECK)\s*:.*$/i, '')
+      .replace(/",\s*"[a-zA-Z0-9_-]+"\s*:.*$/, '')
+      .trim();
+    if (clause) {
+      out.push(`AT ISSUE: ${clause}`);
+    }
+  }
+  return out;
+}
+
+export interface EcwQuoteSources {
+  roundsText?: string;
+  judgeLine?: string;
+  versesText?: string;
+  atIssueLines?: string[];
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `BUG-45606-1`: verifies whether a quoted snippet
+ * in an enforcer reply is grounded in the rounds, flagged line, verses, OR `AT ISSUE:` lines.
+ */
+export function checkEcwQuoteGrounded(quote: unknown, sources: EcwQuoteSources): boolean {
+  const q = normEcwText(quote);
+  if (!q) return false;
+  const hayParts = [
+    sources.roundsText || '',
+    sources.judgeLine || '',
+    sources.versesText || '',
+    ...(Array.isArray(sources.atIssueLines) ? sources.atIssueLines : []),
+  ];
+  const hay = ` ${normEcwText(hayParts.join(' '))} `;
+  return hay.includes(` ${q} `);
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `BUG-45606-2` (`pkgRCD` `6.4e-1b` `LIB[1478]`):
+ * parses explicit `(LINK <k>)` from a Premise card header BEFORE falling back to
+ * `Premise <p>` so `Premise 3 (LINK 5)` resolves to `D5` and `Premise 6 (LINK 4)` to `D4`.
+ */
+export function resolvePremiseCardLinkId(
+  header: unknown,
+  side: 'DEFENDER' | 'CHALLENGER',
+): string | null {
+  const clean = String(header || '').replace(/[*_`]+/g, '').trim();
+  const prefix = side === 'DEFENDER' ? 'D' : 'C';
+  const explicitLink = clean.match(/\(\s*LINK\s+(\d+)\s*\)/i);
+  if (explicitLink) return `${prefix}${explicitLink[1]}`;
+  const premiseNum = clean.match(/\bPREMISE\s+(\d+)\b/i);
+  if (premiseNum) return `${prefix}${premiseNum[1]}`;
+  return null;
+}
