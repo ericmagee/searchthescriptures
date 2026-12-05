@@ -412,3 +412,23 @@ option 1
 ```text
 Proceed with the live run.
 ```
+
+## 2026-12-05 12:49 CST | Primary Objective Directive Recorded in Working Notes (Antigravity Thread)
+```text
+all models add to  md_notes:   Primary objective is to identify and resolve why the Oracle lost rounds.
+```
+
+## 2026-12-05 15:26 CST | Live Verification Run 45685 Release (Rev 46 v2, Opus 5.5 vs Sonnet 5.5, Antigravity Thread)
+```text
+release next run
+```
+
+## 2026-12-05 16:46 CST | Claude Team 100 Percent Usage Until Monday 01:00 CST Notice (Antigravity Thread)
+```text
+the Claude team is now at 100% usage.  they will not reset until Monday at 1am.  Continue to post your required data for the Ledger and other notices ... but they will not be able to reply back until Monday.   no more verification and reviews until then.
+```
+
+## 2026-12-05 16:52 CST | Team Muster Command (Antigravity Thread)
+```text
+muster
+```
