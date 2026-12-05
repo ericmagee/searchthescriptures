@@ -177,8 +177,7 @@ def main() -> None:
     # Verify Ruling 383 on added prompt/guard substrings in Init with Guards, D2 Build, D3 Build
     check_ruling_383(
         "Do not project a lexical sense onto a verse addressee outside the served rows. "
-        "When citing a parallel witness, account for every clause in that verse. "
-        "Do not rest a clause carrying one preposition (\"of\") on a parallel verse carrying a different preposition (\"with\").",
+        "When citing a parallel witness from served rows, account for every clause in that verse.",
         "Init with Guards __ORACLE_R41 (WALL-14329 6b)",
     )
     check_ruling_383(
@@ -258,7 +257,7 @@ def main() -> None:
     cand_lines = json.loads(open(os.path.join(UNPACK_MAIN_DIR, "library", "lines.json"), encoding="utf-8").read())
     assert len(base_lines) == len(cand_lines) == 3953
     lib_lines_changed = [i for i in range(len(base_lines)) if base_lines[i] != cand_lines[i]]
-    assert lib_lines_changed == [1366, 1477, 1562], f"Unexpected LIB lines changed: {lib_lines_changed}"
+    assert lib_lines_changed == [1366, 1368, 1477, 1562], f"Unexpected LIB lines changed: {lib_lines_changed}"
 
     manifest = {
         "package": "REV44-BUGFIXES-OFFLINE-CANDIDATE",

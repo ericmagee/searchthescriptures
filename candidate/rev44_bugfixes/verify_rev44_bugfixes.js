@@ -64,7 +64,7 @@ console.log('=== Suite 0: Structural Integrity, Compile & REV43-BUG45137-3 Bundl
   for (let i = 0; i < baseParts.lines.length; i++) {
     if (baseParts.lines[i] !== candParts.lines[i]) libDiffs.push(i);
   }
-  check('S0 Only LIB[1366, 1477, 1562] changed', JSON.stringify(libDiffs) === '[1366,1477,1562]', JSON.stringify(libDiffs));
+  check('S0 Only LIB[1366, 1368, 1477, 1562] changed', JSON.stringify(libDiffs) === '[1366,1368,1477,1562]', JSON.stringify(libDiffs));
 
   check('S0 Close Enforcer Record identical to graded REV43-BUG45137-3',
     getNodeCode(candWf, 'Close Enforcer Record') === getNodeCode(bug45137Wf, 'Close Enforcer Record'));
@@ -318,6 +318,32 @@ console.log('=== Suite 2: BUG-45417-3 (pkgRCD 6.4e-6 + cureRecompute LIB[1366]) 
   check('S2 Regression (45270 grok 1334): D6 -> STANDS and ; so STANDS. without ; so KEYSTONE BROKEN.',
     g70Cand.includes('RULING -- D6 -- STANDS') && g70Cand.includes('; so STANDS.') && !g70Cand.includes('; so KEYSTONE BROKEN.'));
 
+  // WALL-14350 R1 Unchanged-grade trailing preservation test on 6.4e-6
+  {
+    const rawTrailingSame = [
+      'RULING -- D3 -- STANDS',
+      'CLAIM: timing claim',
+      'NAMED BY: "Matthew 1:25"',
+      'RULE: Commitment 3',
+      'APPLIED: the rows meet the press; so STANDS, while C2 still remains contested.',
+      '',
+      'RULING -- D4 -- STANDS',
+      'CLAIM: origin claim',
+      'NAMED BY: "Matthew 1:20"',
+      'RULE: Commitment 3',
+      'APPLIED: the rows meet the press; so BROKEN, while D2 remains open.',
+    ].join('\n');
+    const trMap = new Map([
+      ['RULING -- D3 -- STANDS', { sid: 'S9', to: 'RULING -- D3 -- STANDS (clarified in send-back)', over: [] }],
+      ['RULING -- D4 -- STANDS', { sid: 'S10', to: 'RULING -- D4 -- STANDS (reaffirmed)', over: [] }],
+    ]);
+    const trOut = rcFixCand(rawTrailingSame, trMap);
+    check('S2 WALL-14350 R1 Unchanged-grade preserves trailing clause (", while C2 still remains contested.")',
+      trOut.includes('APPLIED: the rows meet the press; so STANDS, while C2 still remains contested.') &&
+      trOut.includes('APPLIED: the rows meet the press; so STANDS, while D2 remains open.'),
+      trOut);
+  }
+
   // BUG-45417-3c: cureRecompute dropped-premise RULING & APPLIED sync (LIB[1366])
   // Extract real Cure Check compiled helper code up to the node's main execution body (all LIB functions included cleanly)
   const buildMinimalCureVM = (libParts) => {
@@ -462,6 +488,39 @@ console.log('=== Suite 2: BUG-45417-3 (pkgRCD 6.4e-6 + cureRecompute LIB[1366]) 
   check('S2c Bare Premise 3 with NAMED BY ([DR3]): untouched by DEFENDER drop, flipped by CHALLENGER drop',
     bareDef.includes('RULING -- Premise 3 -- UNEXHIBITED') &&
     bareCh.includes('RULING -- Premise 3 -- SPARED (derived by the engine from CORRECTED COUNT after cure; pkgRCD)'));
+
+  // WALL-14350 R2 catch(e) audit emission VM test: force a throw inside LIB[1366] try block via 2nd psGrades call
+  {
+    const pAll = candParts.map['Cure Check'].p;
+    const firstStr = pAll.findIndex(e => Array.isArray(e) && typeof e[0] === 'string');
+    const realLibSrc = pAll.slice(0, firstStr).map(e => typeof e === 'number'
+      ? candParts.lines[e]
+      : candParts.lines.slice(e[0], e[1] + 1).join('\n')
+    ).join('\n').replace('function psGrades(', 'function __origPsGrades(');
+    const mockRe = { all: () => [], first: () => ({ json: {} }), isExecuted: false };
+    const throwRunner = vm.runInNewContext(
+      `(function(){
+        const $=nm=>nm==='Shared Library'?{params:{jsCode:${JSON.stringify(candLibRaw)}}}:mockRe;
+        const $input={all:()=>[],first:()=>({json:{}})};
+        function psGrades(){ if (arguments[1] === true) throw new Error('synthetic-psGrades-failure'); return __origPsGrades.apply(this, arguments); }
+        ${realLibSrc}
+        return function(raw, F, v, reply){
+          return cureRecompute('grok', cureJText(raw, true), F, [], v, reply);
+        };
+      })()`,
+      { console, mockRe }
+    );
+    const throwRes = throwRunner(
+      gkPreCureJson, gkF0,
+      [{ status: 'CURED', side: 'DEFENDER', rule: 'K-G3', why: 'standing reduced' }],
+      { ok: true, text: 'CORRECTED COUNT: DEFENDER 2\nCORRECTED STANDING: DEFENDER PROP-DEPENDENT' }
+    );
+    check('S2c WALL-14350 R2 catch(e) emits [AUDIT v27: pkgRCD cureRecompute sync error -- ...] with ASCII --',
+      Boolean(throwRes) &&
+      throwRes.audit.includes('[AUDIT v27: pkgRCD cureRecompute sync error -- synthetic-psGrades-failure]') &&
+      !throwRes.audit.includes('\u2014'),
+      throwRes && throwRes.audit);
+  }
 }
 
 // ============================================================================
@@ -498,9 +557,12 @@ console.log('=== Suite 3: BUG-45417-4 (D2 Build & D3 Build ROUND LABELS) ===');
   check('S3 D2 Build contains ROUND LABELS legend for Defender',
     d2User.includes('ROUND LABELS: [CR1], [CR2], [CR3] and [CR4] are the defender\'s rounds 1 to 4; [DR1], [DR2], [DR3] and [DR4] are the challenger\'s rounds 1 to 4.') &&
     d2User.includes('You are the defender: your own round 1 is [CR1], and this round is [CR2].'));
-  check('S3 D3 Build contains ROUND LABELS legend for Defender',
+  check('S3 D3 Build contains ROUND LABELS legend BEFORE LINK ROUND & premise-list rules and keeps end crisp',
     d3User.includes('ROUND LABELS: [CR1], [CR2], [CR3] and [CR4] are the defender\'s rounds 1 to 4; [DR1], [DR2], [DR3] and [DR4] are the challenger\'s rounds 1 to 4.') &&
-    d3User.includes('You are the defender: your own rounds 1 and 2 are [CR1] and [CR2], this round is [CR3], and the challenger\'s rounds 1 and 2 are [DR1] and [DR2].'));
+    d3User.includes('You are the defender: your own rounds 1 and 2 are [CR1] and [CR2], this round is [CR3], and the challenger\'s rounds 1 and 2 are [DR1] and [DR2].') &&
+    d3User.indexOf('ROUND LABELS:') < d3User.indexOf('LINK ROUND -- exhibit-or-concede.') &&
+    d3User.indexOf('ROUND LABELS:') < d3User.indexOf("CHALLENGER'S UNSUPPORTED-L4 PREMISES") &&
+    d3User.includes("must not be listed. No commentary after the list."));
 }
 
 // ============================================================================
@@ -662,11 +724,11 @@ console.log('=== Suite 5: WALL-14329 6b (Init with Guards __ORACLE_R41 Oracle-On
 
   check('S5 Non-Oracle dsys & csys 0-byte diff vs live Rev 43',
     cPlain.dsys === bPlain.dsys && cPlain.csys === bPlain.csys);
-  check('S5 Oracle dsys contains all 3 WALL-14329 6b rules',
+  check('S5 Oracle dsys contains ONLY the 2 agreed WALL-14329 6b rules (3rd preposition sentence dropped per WALL-14350)',
     cOrac.dsys.length > bOrac.dsys.length &&
     cOrac.dsys.includes('Do not project a lexical sense onto a verse addressee outside the served rows.') &&
     cOrac.dsys.includes('When citing a parallel witness from served rows, account for every clause in that verse.') &&
-    cOrac.dsys.includes('cite the wording difference rather than resting the first preposition on the parallel.'));
+    !cOrac.dsys.includes('different preposition'));
   check('S5 Oracle challenger stays plain csys unchanged', cOrac.csys === bOrac.csys);
 
   const delta = cOrac.dsys.slice(bOrac.dsys.length);

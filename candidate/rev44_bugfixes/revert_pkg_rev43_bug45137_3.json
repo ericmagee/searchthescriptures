@@ -6,9 +6,9 @@
   "name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
   "versionId": "884f3e42-d3ff-4b35-9a4b-70a0ba9fa001",
   "base_file": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev44_bugfixes\\_tmp_wf_main_rev44_core.json",
-  "base_file_sha256": "65cf1500ee48b14aae37ab69d45030c12e46f8bcd1c6a193199e570d9d6369b7",
+  "base_file_sha256": "d058bc9aa211e2a0ede979170859fe1b6975432a20d53e56ad77a8c360f56226",
   "cand_file": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev44_bugfixes\\wf_main_rev44_bugfixes.json",
-  "cand_file_sha256": "5c2a22ad295ca8761f883332daf61c558953b6c502e8c5965fa5558ddc74d373",
+  "cand_file_sha256": "beae569198c64aae413c9f208f7c65559e0ec93df43dd10b8a38b4f726caf653",
   "nodes": [
    {
     "node": "Close Enforcer Record",

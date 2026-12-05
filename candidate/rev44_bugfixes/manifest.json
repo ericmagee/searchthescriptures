@@ -16,19 +16,20 @@
   },
   "candidate": {
     "path": "candidate/rev44_bugfixes/wf_main_rev44_bugfixes.json",
-    "sha256": "5c2a22ad295ca8761f883332daf61c558953b6c502e8c5965fa5558ddc74d373",
-    "bytes": 8183646,
+    "sha256": "beae569198c64aae413c9f208f7c65559e0ec93df43dd10b8a38b4f726caf653",
+    "bytes": 8184395,
     "nodes_count": 508,
     "connections_untouched": true,
     "lib_lines": 3953,
-    "lib_sha16": "f657b150d2f94214",
-    "map_sha16_engine": "a1eee967638773e4",
-    "map_sha16_all": "944d7fc7a8745154",
-    "canon_md5": "b732b3482b21bacd398d3421d3f0b9ea",
-    "canon_bytes": 3514062,
-    "full_params_canon_md5": "513a0dabbdf0192e350158e5b0937717",
+    "lib_sha16": "afbd768212d22e40",
+    "map_sha16_engine": "6070e5c7ff644ea1",
+    "map_sha16_all": "48e14ae97934297c",
+    "canon_md5": "408d695a83c8916019676400126987ae",
+    "canon_bytes": 3514811,
+    "full_params_canon_md5": "fe7d63aa5983cde2b627b97d22828616",
     "lib_lines_changed": [
       1366,
+      1368,
       1477,
       1562
     ],
@@ -67,24 +68,24 @@
   "ops_and_reverts": {
     "ops_all": {
       "path": "candidate/rev44_bugfixes/ops_rev44_bugfixes.json",
-      "sha256": "6b2a1b6c5da2cdacb878f07a377ef1dacd05c86fb7cbb654a1091addd894bebf",
+      "sha256": "c15c1f5bcdeee26053ae628fdbc4d95e6b1901616d67a864171cb1e9f9ae2ee7",
       "nodes_count": 7,
       "roundtrip_cand_canon_match": true
     },
     "revert_all": {
       "path": "candidate/rev44_bugfixes/revert_rev44_bugfixes.json",
-      "sha256": "b98f83a0b27e3192f4fd036ac5fa219105fe22ebf6296657132fbbb5baae61e1",
+      "sha256": "2d941fad3172bb28aa9cc92f564d6bd83383c091a87615ed6a6f3cd8eaee7bc9",
       "nodes_count": 7,
       "roundtrip_base_canon_match": true
     },
     "revert_pkg_rev44_core": {
       "path": "candidate/rev44_bugfixes/revert_pkg_rev44_core.json",
-      "sha256": "f1053152b217f258eb851617cf8119931caa2987586b4170b8f458453ac73f95",
+      "sha256": "a9930853d3f0fb1bca4d1bb3ed8e03b89b262b375395a5b9289c61d9735fb91a",
       "nodes_count": 5
     },
     "revert_pkg_rev43_bug45137_3": {
       "path": "candidate/rev44_bugfixes/revert_pkg_rev43_bug45137_3.json",
-      "sha256": "05f36c22624688e959399b3af4325cd7f219e291143ea1fd0a3257c3cb003e05",
+      "sha256": "fe1b868aa12e0f20d65f4d6a202a01fff5d6b16279c77f18a832bce85625b294",
       "nodes_count": 2
     }
   },
