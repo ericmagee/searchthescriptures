@@ -432,3 +432,13 @@ the Claude team is now at 100% usage.  they will not reset until Monday at 1am. 
 ```text
 muster
 ```
+
+## 2026-12-05 17:45 CST | Approval of Two-Run Close-Out Effectiveness Check (Yes / In Part / No) & Linked Snapshot Follow-Up Loop (Antigravity Thread)
+```text
+Approved .. continue
+```
+
+## 2026-12-05 17:51 CST | Mandatory Placement of Passed & Failed Prior-AAR Objectives Under WHAT WENT RIGHT and WHAT WENT WRONG (Antigravity Thread)
+```text
+also, on the "What went right" list ... this is a huge problem ...  if that objective from the last AAR should be listed here ... and "what went wrong " list, every failed objective needs to be here  (this should be documented so that it's not skipped again).
+```

@@ -326,7 +326,7 @@ export function b7GRefs(s: unknown): Set<string> {
   return b7Refs(b7SegClean(s));
 }
 
-function b7EntryFor(R: DebateRoundsMap | null | undefined, sd: 'D' | 'C', n: number): string | null {
+export function b7EntryFor(R: DebateRoundsMap | null | undefined, sd: 'D' | 'C', n: number): string | null {
   const lastAfter = (t: string | undefined, re: RegExp): string => {
     const str = String(t || '');
     let idx = -1;
@@ -340,9 +340,24 @@ function b7EntryFor(R: DebateRoundsMap | null | undefined, sd: 'D' | 'C', n: num
       ? lastAfter(R?.DR2, /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi)
       : lastAfter(R?.CR3, /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi);
   if (!txt) return null;
-  const parts = txt.split(/\n(?=\s*(?:\*\*)?\s*\d{1,2}[.)]\s)/);
+  const parts = txt.split(/\n(?=\s*(?:\*\*)?\s*\d{1,2}[.)]\s*(?:\*\*)?\s)/);
   for (const p of parts) {
-    const m = p.match(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s/);
+    const m = p.match(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s*(?:\*\*)?\s/);
+    if (m && Number(m[1]) === n) return p.trim();
+  }
+  return null;
+}
+
+/**
+ * Pure TypeScript port of Rev 47 `4a` twin fix (`LIB[2981]` `VG` VOID premise `entry(sd, n)`):
+ * parses bold markdown premise headers like `**5.** The challenger wrote...` cleanly.
+ */
+export function parseVoidPremiseEntry(premiseSectionText: unknown, n: number): string | null {
+  const txt = String(premiseSectionText || '');
+  if (!txt.trim()) return null;
+  const parts = txt.split(/\n(?=\s*(?:\*\*)?\s*\d{1,2}[.)]\s*(?:\*\*)?\s)/);
+  for (const p of parts) {
+    const m = p.match(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s*(?:\*\*)?\s/);
     if (m && Number(m[1]) === n) return p.trim();
   }
   return null;
@@ -561,14 +576,16 @@ export function b7Diff(
     }
     const V = nr.map(r => r.replace(/\b[a-z]/g, x => x.toUpperCase())).join(', ');
     const S = c.side === 'CHALLENGER' ? 'CHALLENGER ' : '';
+    const hasEntry = Boolean(c.entry && c.entry.trim());
+    const itemLive = B7_LIVE && hasEntry;
+    const baseWhy = `THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your ${S}CONCEDED LINKS line counts premise ${c.n} UNEXHIBITED on ${V}, while every ANSWER CHECK line on ${V} for the ${c.sideW}'s answer now reads MEETS. The rule treats them as the same ground; both cannot stand. PREMISE ${c.n}: ${hasEntry ? cut(c.entry, 600) : '(list entry not read)'}. CHANGE TO your ${S}CONCEDED LINKS line without premise ${c.n} counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS (${means[0] ? cut(means[0], 220) : 'given above'}) and saying how the two grounds differ.`;
     out.push({
       kind: 'SELF-CONTRADICTION',
       src: 'E-GATE B7',
       key: c.key,
       lines: [c.line].concat(own),
-      live: B7_LIVE,
-      why:
-        `THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your ${S}CONCEDED LINKS line counts premise ${c.n} UNEXHIBITED on ${V}, while every ANSWER CHECK line on ${V} for the ${c.sideW}'s answer now reads MEETS. The rule treats them as the same ground; both cannot stand. PREMISE ${c.n}: ${c.entry ? cut(c.entry, 600) : '(list entry not read)'}. CHANGE TO your ${S}CONCEDED LINKS line without premise ${c.n} counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS (${means[0] ? cut(means[0], 220) : 'given above'}) and saying how the two grounds differ.`,
+      live: itemLive,
+      why: hasEntry ? baseWhy : `RECORD-ONLY (premise entry not read; pkgEB7): ${baseWhy}`,
       b7: {
         side: c.side,
         n: c.n,
@@ -1160,7 +1177,7 @@ export function scanForcedR3WhenR4Answers(
 ): KsuFcr3Finding[] {
   const out: KsuFcr3Finding[] = [];
   const forcedRe =
-    /^\s*(?:[-*\u2022]|\d+[.)])?\s*FORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b[\s\S]*?ANSWER\s*\[\s*(CR3|DR3)\s*\][\s\S]*?GROUND\s*:\s*(?:\[L1\]\s*)?((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)/i;
+    /^\s*(?:[-*\u2022]|\d+[.)])?\s*FORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b[\s\S]*?ANSWER\s*[\[(]\s*(CR3|DR3)\s*[\])][\s\S]*?GROUND\s*:\s*(?:\[L1\]\s*)?((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)/i;
   const ansRe =
     /^[\s>*_#-]*ANSWER\s*:\s*(?:In\s+)?((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)([^\n]*)/i;
   const parseRefSpan = (r: string): { b: string; c: number; v1: number; v2: number; norm: string } | null => {

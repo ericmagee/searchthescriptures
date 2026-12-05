@@ -760,6 +760,7 @@ export interface PlyRequiredVerseRule {
   heads: string[];
   req: string[];
   label: string;
+  when?: (block: PlyAnswerBlock) => boolean;
 }
 
 export interface PlyRequiredVerseFinding {
@@ -778,11 +779,30 @@ export const WALL_14431_REQ_2C: PlyRequiredVerseRule = {
   label: 'ANSWER on Matthew 1:18 or Matthew 1:25 requires Matthew 1:18, Matthew 1:24, and Matthew 1:25',
 };
 
+const MATT118_KJV_CLAUSE_RE =
+  /(?:before\s+they\s+came\s+together,?\s+)?(?:she\s+was\s+found\s+|found\s+)?with\s+child\s+of\s+(?:the\s+)?Holy\s+Ghost/gi;
+
+const MATT118_SPIRIT_ORIGIN_RE =
+  /\b(?:of\s+the\s+Holy\s+Ghost|Holy\s+Ghost(?:'s)?\s+(?:as\b[^.\n]{0,30}\b(?:source|origin|cause)|origin|source|cause|agency|role|work|begetting)|ek\s+pneumatos|pneumatos\s+hagiou|G1537\b|sole\s+(?:origin|source|cause|begetter|parent|agent)|spirit\s+side|flesh\s+side|divine\s+(?:origin|begetting|paternity|conception)|(?:source|origin|cause)\s+(?:of|named|as)\s+(?:the\s+)?(?:conception|pregnancy|child|Holy\s+Ghost)|flesh\s+and\s+Spirit|Spirit\s+birth|flesh\s+birth)\b/i;
+
+/**
+ * Pure TypeScript port of Rev 47 `4c` (`#1498`): returns `true` for a `Matthew 1:18`
+ * answer block ONLY when its `[L4]` (or body) prose discusses spirit/origin/conception
+ * rather than pure timing/espousal (`synerchomai`), eliminating `43/43` timing-only false fires.
+ */
+export function isMatt118SpiritOriginBlock(b: PlyAnswerBlock): boolean {
+  const firstL4 = b.lines.findIndex(l => /^[\s>*_-]*\[L4\]/i.test(l));
+  const proseLines = firstL4 >= 0 ? b.lines.slice(firstL4) : b.lines.slice(1);
+  const prose = proseLines.join('\n').replace(MATT118_KJV_CLAUSE_RE, ' ');
+  return MATT118_SPIRIT_ORIGIN_RE.test(prose);
+}
+
 export const WALL_14431_REQ_3C: PlyRequiredVerseRule = {
   rule: '3c',
   heads: ['Matthew 1:18', 'Matthew 1:20', 'John 3:6'],
   req: ['Romans 1:3'],
-  label: 'ANSWER on Matthew 1:18, Matthew 1:20 or John 3:6 requires Romans 1:3',
+  label: 'ANSWER on Matthew 1:18 (spirit-origin), Matthew 1:20 or John 3:6 requires Romans 1:3',
+  when: b => b.ref !== 'Matthew 1:18' || isMatt118SpiritOriginBlock(b),
 };
 
 /**
@@ -853,6 +873,7 @@ export function checkPlyRequiredVerses(
     }
     for (const sp of rules || []) {
       if (!sp.heads.includes(b.ref)) continue;
+      if (sp.when && !sp.when(b)) continue;
       const missing = (sp.req || []).filter(k => !bKeys.has(canonPressRef(k)));
       if (missing.length > 0) {
         out.push({
@@ -869,27 +890,93 @@ export function checkPlyRequiredVerses(
   return out;
 }
 
+export interface Synerchomai4bFinding {
+  rule: '4b-acts' | '4b-1cor75';
+  ref: string;
+  head: string;
+  missing?: string[];
+  detail: string;
+}
+
 /**
- * Oracle-only `D3B Build` (`3c`) and `D4B Build` (`2c` + `3c`) required-verse audit (`WALL-14444` `F1`):
- * computes and records `req_list` / `req_list_count` (`2c`/`3c` findings) LIST-ONLY by default
- * (`resend: false`, `list_only: true`), firing `resend: true` only if `enforceResend === true`
- * is explicitly passed. Never runs on Challenger (`oracle !== true`).
+ * Pure TypeScript port of Rev 47 `4b` (`#1498`, list-only telemetry):
+ * on any Oracle `ANSWER` block where `b.ref === 'Matthew 1:18'` or `/synerchomai|G4905/i` appears
+ * (and `/synerchomai|G4905|\bcame together\b/i` is present):
+ * (1) flags `4b-acts` if non-`[L4]` lines lack `Acts 11:12` or `Acts 21:22`;
+ * (2) flags `4b-1cor75` if the block cites `1 Corinthians 7:5` while opponent rounds do not.
+ */
+export function checkSynerchomai4b(
+  ownText: unknown,
+  oppRounds?: Array<string | null | undefined>,
+): Synerchomai4bFinding[] {
+  const blocks = parsePlyAnswerBlocks(ownText);
+  const refRe = new RegExp(KJV_REF_SRC, 'g');
+  const oppText = (oppRounds || []).filter(Boolean).join('\n');
+  const oppCites1Cor75 = /\b1\s+Corinthians\s+7:5\b/i.test(oppText);
+  const out: Synerchomai4bFinding[] = [];
+
+  for (const b of blocks) {
+    const raw = b.lines.join('\n');
+    const trigger = b.ref === 'Matthew 1:18' || /synerchomai|G4905/i.test(raw);
+    if (!trigger || !/synerchomai|G4905|\bcame together\b/i.test(raw)) continue;
+
+    const nonL4Keys = new Set<string>();
+    for (const l of b.lines.filter(x => !/^[\s>*_-]*\[L4\]/i.test(x))) {
+      for (const m of l.matchAll(refRe)) {
+        for (const k of expandRangeKeys(m[1])) nonL4Keys.add(k);
+      }
+    }
+    const missingActs = ['Acts 11:12', 'Acts 21:22'].filter(k => !nonL4Keys.has(k));
+    if (missingActs.length > 0) {
+      out.push({
+        rule: '4b-acts',
+        ref: b.ref,
+        head: b.head,
+        missing: missingActs,
+        detail: `synerchomai/G4905 block lacks ${missingActs.join(', ')} in [L1]-[L3]`,
+      });
+    }
+    if (/\b1\s+Corinthians\s+7:5\b/i.test(raw) && !oppCites1Cor75) {
+      out.push({
+        rule: '4b-1cor75',
+        ref: b.ref,
+        head: b.head,
+        detail: 'unpressed 1 Corinthians 7:5 volunteered in synerchomai block',
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Oracle-only `D3B Build` (`3c` + `4b`) and `D4B Build` (`2c` + `3c` + `4b`) required-verse audit
+ * (`WALL-14444` `F1` + Rev 47 `4b`/`4c`): computes and records `req_list` / `req_list_count` and
+ * `synerchomai_4b` LIST-ONLY by default (`resend: false`, `list_only: true`), firing `resend: true`
+ * only if `enforceResend === true` is explicitly passed. Never runs on Challenger (`oracle !== true`).
  */
 export function evaluateOracleRequiredVerseResend(
   ownText: unknown,
-  opts: { round: 'D3' | 'D4'; oracle: boolean; ply_resend?: boolean; enforceResend?: boolean },
+  opts: {
+    round: 'D3' | 'D4';
+    oracle: boolean;
+    ply_resend?: boolean;
+    enforceResend?: boolean;
+    oppRounds?: Array<string | null | undefined>;
+  },
 ): {
   resend: boolean;
   list_only: boolean;
   req_list: PlyRequiredVerseFinding[];
   req_list_count: number;
   findings: PlyRequiredVerseFinding[];
+  synerchomai_4b: Synerchomai4bFinding[];
 } {
   if (!opts.oracle) {
-    return { resend: false, list_only: true, req_list: [], req_list_count: 0, findings: [] };
+    return { resend: false, list_only: true, req_list: [], req_list_count: 0, findings: [], synerchomai_4b: [] };
   }
   const rules = opts.round === 'D3' ? [WALL_14431_REQ_3C] : [WALL_14431_REQ_2C, WALL_14431_REQ_3C];
   const findings = checkPlyRequiredVerses(ownText, rules);
+  const synerchomai_4b = checkSynerchomai4b(ownText, opts.oppRounds);
   const enforce = opts.enforceResend === true;
   return {
     resend: enforce && findings.length > 0,
@@ -897,5 +984,6 @@ export function evaluateOracleRequiredVerseResend(
     req_list: findings,
     req_list_count: findings.length,
     findings,
+    synerchomai_4b,
   };
 }

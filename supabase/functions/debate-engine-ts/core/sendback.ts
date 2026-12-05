@@ -518,7 +518,19 @@ export function sendBackRulePriority(
   ) {
     return 1;
   }
-  if (r === 'E-ANS') return 2;
+  if (r === 'E-ANS') {
+    const rec = x as Record<string, unknown>;
+    const cr = String(rec.cure_reason || '');
+    const noSpecial = !rec.abs && !rec.pab && !rec.mnp && !rec.r398 && !rec.imp && !x.rvc && !x.l2g && !x.grt3;
+    if (noSpecial && !/^ENFORCER NO ANSWER/i.test(cr)) {
+      const lm = String(rec.flagged_line || '').match(/--\s*(MEETS|MISSES|FAILS)\s*(?:--|$)/i);
+      const rm = cr.match(/\(\s*right\s*:\s*(MEETS|MISSES|FAILS)\s*\)/i);
+      if (lm && rm && lm[1].toUpperCase() === rm[1].toUpperCase()) {
+        return 5;
+      }
+    }
+    return 2;
+  }
   if (r === 'E-LAY') return 3;
   if (r === 'E-REVCLOSE' || r === 'E-L2G' || r === 'E-GRT' || x.rvc || x.l2g || x.grt3) {
     return 4;
@@ -826,4 +838,70 @@ export function resolvePremiseCardLinkId(
   const premiseNum = clean.match(/\bPREMISE\s+(\d+)\b/i);
   if (premiseNum) return `${prefix}${premiseNum[1]}`;
   return null;
+}
+
+// ============================================================================
+// Rev 47 Parity (BUG-45685-3): Pre-Slice Companion Pairing (`LIB[2929]`)
+// ============================================================================
+
+export interface SendBackQueueItemLike extends SendBackPriorityItemLike {
+  flagged_line?: string;
+  cure_reason?: string;
+  abs?: boolean;
+  pab?: boolean;
+  mnp?: boolean;
+  r398?: boolean;
+  imp?: boolean;
+  forced_pair?: string;
+  companion_for?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Pure TypeScript port of Rev 47 `BUG-45685-3` (`LIB[2929]` `Send Back Build` `MAX=60` cap):
+ * sorts items by `sendBackRulePriority` (which demotes same-verdict `E-ANS` to priority `5`)
+ * AND pairs `pkgGRT2` `E-COL FORCED` companions BEFORE slicing to `max`, ensuring `E-COL`
+ * companions (`69229`) and `E-L2G` items (`69259..69264`) are never dropped by same-verdict `E-ANS`.
+ */
+export function prioritizeSendBackWithCompanions<T extends SendBackQueueItemLike>(
+  items: T[],
+  companions: T[] = [],
+  max = 60,
+  assumeEnforce = false,
+): { selected: T[]; overflow: T[] } {
+  const sorted = (items || [])
+    .map((item, idx) => ({ item, idx, pri: sendBackRulePriority(item, assumeEnforce) }))
+    .sort((a, b) => (a.pri !== b.pri ? a.pri - b.pri : a.idx - b.idx))
+    .map(x => x.item);
+
+  const compByPair = new Map<string, T[]>();
+  for (const c of companions || []) {
+    const key = String(c.companion_for || c.forced_pair || '').trim().toUpperCase();
+    if (!key) continue;
+    if (!compByPair.has(key)) compByPair.set(key, []);
+    compByPair.get(key)!.push(c);
+  }
+
+  const ordered: T[] = [];
+  const usedComp = new Set<T>();
+  for (const it of sorted) {
+    ordered.push(it);
+    if (it.rule === 'E-COL' && it.forced_pair) {
+      const key = String(it.forced_pair).trim().toUpperCase();
+      for (const c of compByPair.get(key) || []) {
+        if (!usedComp.has(c)) {
+          usedComp.add(c);
+          ordered.push(c);
+        }
+      }
+    }
+  }
+  for (const c of companions || []) {
+    if (!usedComp.has(c)) ordered.push(c);
+  }
+
+  return {
+    selected: ordered.slice(0, max),
+    overflow: ordered.slice(max),
+  };
 }

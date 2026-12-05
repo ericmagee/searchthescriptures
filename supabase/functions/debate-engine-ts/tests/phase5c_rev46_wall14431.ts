@@ -39,10 +39,10 @@ function assert(cond: boolean, label: string, detail = ''): void {
 function main(): void {
   console.log(`=== TRUTH Debate Engine TS -- Phase 5c Rev 46 WALL-14431 Parity (v${SERVICE_VERSION}) ===`);
 
-  // P5c-0: SERVICE_VERSION bumped to 0.8.2
+  // P5c-0: SERVICE_VERSION >= 0.8.2
   assert(
-    SERVICE_VERSION === '0.8.2' && SUPPORTED_HANDLERS.length === 20,
-    'P5c-0: SERVICE_VERSION bumped to 0.8.2 with 20 supported handlers',
+    /^0\.[8-9]\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
+    'P5c-0: SERVICE_VERSION >= 0.8.2 with 20 supported handlers',
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
 
@@ -116,7 +116,7 @@ function main(): void {
     const cr4Missing = [
       '**ANSWER: In Matthew 1:18 -- D6 --**',
       '[L1] Matthew 1:18 "before they came together, she was found with child"',
-      '[L4] Therefore Romans 1:3 and Matthew 1:24 and Matthew 1:25 agree without quoting them.',
+      '[L4] Therefore the flesh side stands at Romans 1:3 and Matthew 1:24 and Matthew 1:25 agree without quoting them.',
       '---',
       'Summary section mentioning Matthew 1:24, Matthew 1:25, and Romans 1:3 outside the block.',
       '**ANSWER: John 3:6 -- D5 --**',
@@ -252,17 +252,23 @@ function main(): void {
       'FORCED: D5 vs C2 -- MEANS [DR2]: "born of the flesh" -- ANSWER [CR3]: "In John 3:6..." -- FAILS: "incomplete" -- GROUND: [L1] John 3:6';
     const judgeRange =
       'FORCED: D2 vs C1 -- MEANS [DR2]: "conceived" -- ANSWER [CR3]: "In Matt 1:18..." -- FAILS: "incomplete" -- GROUND: [L1] Matthew 1:18-20';
+    const judgeParen =
+      'FORCED: D2 vs C4 -- MEANS (DR2): "Jechonias seed barred" -- ANSWER (CR3): "signet set again" -- FAILS: "incomplete" -- GROUND: [L1] Jeremiah 22:30';
     const roundsHit = {
       CR4: '**ANSWER: John 3:6 -- D5 --**\n[L1] John 3:6 with Romans 1:3.',
     };
     const roundsRangeHit = {
       CR4: '**ANSWER: Matthew 1:20 -- LINK 2 --**\n[L1] Matthew 1:20 with Romans 1:3.',
     };
+    const roundsParenHit = {
+      CR4: 'ANSWER: Jeremiah 22:30 -- D2 --\n[L1] Jeremiah 22:30 with Haggai 2:23.',
+    };
     const roundsMiss = {
       CR4: '**ANSWER: Matthew 1:20 -- D5 --**\nNo John 3:6 answer here.',
     };
     const hits = scanForcedR3WhenR4Answers(judgeText, roundsHit);
     const rangeHits = scanForcedR3WhenR4Answers(judgeRange, roundsRangeHit);
+    const parenHits = scanForcedR3WhenR4Answers(judgeParen, roundsParenHit);
     const misses = scanForcedR3WhenR4Answers(judgeText, roundsMiss);
     assert(
       hits.length === 1 &&
@@ -273,9 +279,12 @@ function main(): void {
         rangeHits.length === 1 &&
         rangeHits[0].pair === 'D2 vs C1' &&
         rangeHits[0].ref === 'Matthew 1:18-20' &&
+        parenHits.length === 1 &&
+        parenHits[0].pair === 'D2 vs C4' &&
+        parenHits[0].ref === 'Jeremiah 22:30' &&
         misses.length === 0,
-      'P5c-6 (Item 3b & V082-4): K-FCR3 (TRIAL) fires on exact & overlapping GROUND ranges and accepts LINK <n> tails',
-      JSON.stringify({ hits, rangeHits, misses }),
+      'P5c-6 (Item 3b & V082-4): K-FCR3 (TRIAL) fires on exact, overlapping GROUND ranges, parenthesized (CR3), and LINK <n> tails',
+      JSON.stringify({ hits, rangeHits, parenHits, misses }),
     );
   }
 
