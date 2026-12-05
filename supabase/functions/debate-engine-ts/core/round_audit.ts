@@ -545,3 +545,340 @@ export function evaluateDebaterResendGate(input: DebaterResendGateInput): Debate
     piggyback_lay_note: input.lay_flagged === true && resend,
   };
 }
+
+// ============================================================================
+// Rev 46 WALL-14431 Parity: SHEET {oracle}, PRESSL.openWithR3, PLY.checkReq
+// ============================================================================
+
+const PRESSL_RF_SRC = '((?:[1-3] )?[A-Z][a-z]+(?: (?:of )?[A-Z][a-z]+)* \\d+:\\d+)';
+
+const WALL_REF_SRC =
+  '((?:[1-3]\\s+)?[A-Z][a-z]+(?:\\s+(?:of\\s+)?[A-Z][a-z]+)*\\.?\\s+\\d{1,3}:\\d{1,3}(?:\\s*[-\\u2013]\\s*\\d{1,3})?)';
+
+const KJV_BOOKS = [
+  'Song of Solomon', 'Song of Songs', 'Prayer of Manasses', 'Prayer of Manasseh',
+  'Letter of Jeremiah', 'Rest of Esther', 'Bel and the Dragon', 'Wisdom of Solomon',
+  '1 Chronicles', '2 Chronicles', '1 Corinthians', '2 Corinthians',
+  '1 Thessalonians', '2 Thessalonians', '1 Maccabees', '2 Maccabees',
+  '1 Samuel', '2 Samuel', '1 Kings', '2 Kings', '1 Timothy', '2 Timothy',
+  '1 Peter', '2 Peter', '1 John', '2 John', '3 John', '1 Esdras', '2 Esdras',
+  'Deuteronomy', 'Ecclesiastes', 'Ecclesiasticus', 'Lamentations', 'Philippians',
+  'Colossians', 'Revelation', 'Leviticus', 'Nehemiah', 'Proverbs', 'Jeremiah',
+  'Galatians', 'Ephesians', 'Philemon', 'Genesis', 'Numbers', 'Ezekiel',
+  'Habakkuk', 'Zephaniah', 'Zechariah', 'Malachi', 'Matthew', 'Hebrews',
+  'Exodus', 'Joshua', 'Judges', 'Esther', 'Psalms', 'Psalm', 'Isaiah',
+  'Daniel', 'Obadiah', 'Haggai', 'Romans', 'Sirach', 'Baruch', 'Judith',
+  'Susanna', 'Hosea', 'Amos', 'Jonah', 'Micah', 'Nahum', 'Titus', 'James',
+  'Tobit', 'Wisdom', 'Ruth', 'Ezra', 'Joel', 'Mark', 'Luke', 'John', 'Acts',
+  'Jude', 'Job',
+];
+
+const KJV_BOOK_PAT = KJV_BOOKS.map(b => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')).join('|');
+const KJV_REF_SRC = `\\b((?:${KJV_BOOK_PAT})\\.?\\s+\\d{1,3}:\\d{1,3}(?:\\s*[-\\u2013]\\s*\\d{1,3})?)`;
+
+function canonPressRef(r: unknown): string {
+  return String(r == null ? '' : r)
+    .replace(/^Psalm\s+(?=\d)/i, 'Psalms ')
+    .replace(/\.\s+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function expandRangeKeys(ref: string): string[] {
+  const c = canonPressRef(ref);
+  const m = c.match(/^((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*)\s+(\d+):(\d+)(?:\s*[-\u2013]\s*(\d+))?$/);
+  if (!m) return c ? [c] : [];
+  const book = m[1];
+  const ch = Number(m[2]);
+  const v1 = Number(m[3]);
+  const v2 = m[4] ? Number(m[4]) : v1;
+  const out: string[] = [];
+  const hi = v2 >= v1 && v2 - v1 <= 25 ? v2 : v1;
+  for (let v = v1; v <= hi; v++) out.push(`${book} ${ch}:${v}`);
+  return out;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `WALL-14431` `Repair 1a` (`SHEET.plan` `LIB[3623..3630]`):
+ * expands `Psalms 2:7` / `Acts 13:33` -> `Acts 13:33, Hebrews 1:5, Hebrews 5:5`, and ONLY when
+ * `opt.oracle === true` (never on Challenger) expands `Genesis 24:16` / `Genesis 24:43` with
+ * `Genesis 24:15`, `Genesis 24:45`, `Genesis 24:67`.
+ */
+export function expandOracleVerseSheet(
+  refs: Array<string | null | undefined>,
+  opt?: { oracle?: boolean } | null,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const add = (k: string) => {
+    const c = canonPressRef(k);
+    if (!c || seen.has(c)) return;
+    seen.add(c);
+    out.push(c);
+  };
+  for (const r of refs || []) {
+    if (!r) continue;
+    for (const k of expandRangeKeys(String(r))) add(k);
+  }
+  if (seen.has('Psalms 2:7') || seen.has('Acts 13:33')) {
+    for (const k of ['Acts 13:33', 'Hebrews 1:5', 'Hebrews 5:5']) add(k);
+  }
+  if (opt && opt.oracle === true && (seen.has('Genesis 24:16') || seen.has('Genesis 24:43'))) {
+    for (const k of ['Genesis 24:15', 'Genesis 24:45', 'Genesis 24:67']) add(k);
+  }
+  return out;
+}
+
+/**
+ * Extracts `PRESSED WITH:` verse refs from an array of round texts (`LIB[3854]` `PRESSL.pressed`),
+ * porting the exact multi-line state machine (header line up to first quote `["\u201c]`, followed
+ * by continuation lines matching `/^[\s>*_#-]*(?:\[L[1-4]\][\s*:]*)?/` + ref while `on=true`).
+ */
+export function extractPressedVerses(rounds: Array<string | null | undefined>): string[] {
+  const out: string[] = [];
+  const refRe = new RegExp(PRESSL_RF_SRC, 'g');
+  const contRe = new RegExp('^[\\s>*_#-]*(?:\\[L[1-4]\\][\\s*:]*)?' + PRESSL_RF_SRC);
+  let on = false;
+  for (const l of (rounds || []).map(x => String(x || '')).join('\n').split(/\r?\n/)) {
+    const h = l.search(/PRESSED WITH\s*:/i);
+    if (h >= 0) {
+      on = true;
+      const r = l.slice(h).replace(/^PRESSED WITH\s*:/i, '');
+      const q = r.search(/["\u201c]/);
+      for (const m of (q >= 0 ? r.slice(0, q) : r).matchAll(refRe)) {
+        if (out.indexOf(m[1]) < 0) out.push(m[1]);
+      }
+      continue;
+    }
+    const m = on ? l.match(contRe) : null;
+    if (m) {
+      if (out.indexOf(m[1]) < 0) out.push(m[1]);
+    } else {
+      on = false;
+    }
+  }
+  return out;
+}
+
+/** Extracts `ANSWER:` header refs (`LIB[3855]` `ANSWER:\s*(?:In\s+)?<ref>`). */
+export function extractAnsweredVerses(closeText: unknown): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const ansRe = new RegExp('^[\\s>*_#-]*ANSWER\\s*:\\s*(?:In\\s+)?' + WALL_REF_SRC, 'i');
+  for (const raw of String(closeText || '').split(/\r?\n/)) {
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    const m = clean.match(ansRe);
+    if (!m) continue;
+    const c = canonPressRef(m[1]);
+    if (c && !seen.has(c)) {
+      seen.add(c);
+      out.push(c);
+    }
+  }
+  return out;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `WALL-14431` `Repair 1b` (`PRESSL.r3Replies` `LIB[3856]`):
+ * extracts `[L1]`/`[L3]` verse refs from Challenger Round 3 `Footing` / `The footing` blocks
+ * and `MEANS [CR3]` blocks (excluding Defender's own `CR3` pressed verses from `MEANS [CR3]`).
+ */
+export function extractPresslR3Replies(dr3: unknown, cr3?: unknown): string[] {
+  const defP = new Set(cr3 ? extractPressedVerses([String(cr3)]).map(canonPressRef) : []);
+  const foot: string[] = [];
+  const mems: string[] = [];
+  const refRe = new RegExp(PRESSL_RF_SRC, 'g');
+  let mode: 'FOOT' | 'MEANS' | null = null;
+
+  for (const ln of String(dr3 || '').split(/\r?\n/)) {
+    if (/^\s*#*\s*LINK\s+\d+/i.test(ln)) {
+      mode = null;
+      continue;
+    }
+    if (/^\s*(?:#{1,6}\s*)?(?:\*\*|__)?(?:The\s+)?Footing(?:\*\*|__)?\b/i.test(ln)) {
+      mode = 'FOOT';
+    } else if (/^\s*(?:#{1,6}\s*)?(?:\*\*|__)?Answers?\s+to\s+(?:the\s+)?presses(?:\*\*|__)?\b/i.test(ln)) {
+      mode = null;
+      continue;
+    } else if (/^\s*(?:[-*\u2022>]\s*|\d+[.)]\s*)?MEANS\s+\[CR3\]/i.test(ln)) {
+      mode = 'MEANS';
+    } else if (
+      !ln.trim() ||
+      /^\s*(?:---|#{1,6}\s)/.test(ln) ||
+      /^\s*(?:[-*\u2022>]\s*|\d+[.)]\s*)?MEANS\s+\[(?!CR3\b)/i.test(ln)
+    ) {
+      mode = null;
+      continue;
+    }
+    if (!mode) continue;
+    for (const seg of ln.split(/(?=\[L[1-4]\])/i)) {
+      const st = seg.trim();
+      if (!/^\[L[13]\]/i.test(st)) continue;
+      for (const m of st.matchAll(refRe)) {
+        const r = canonPressRef(m[1]);
+        if (!r) continue;
+        if (mode === 'FOOT') {
+          if (!foot.includes(r)) foot.push(r);
+        } else if (!defP.has(r) && !mems.includes(r)) {
+          mems.push(r);
+        }
+      }
+    }
+  }
+  return foot.concat(mems.filter(x => !foot.includes(x)));
+}
+
+/** Matches `PRESSL.pressedWithR3` (`LIB[3856]`): pressed verses + Challenger R3 replies. */
+export function computePressedWithR3(rounds: Array<string | null | undefined>, cr3?: unknown): string[] {
+  const pr = extractPressedVerses(rounds).map(canonPressRef);
+  for (const r of extractPresslR3Replies(rounds && rounds[2], cr3)) {
+    if (!pr.includes(r)) pr.push(r);
+  }
+  return pr;
+}
+
+/** Matches `PRESSL.openWithR3` (`LIB[3856]`): unaddressed verses in close (Oracle-only `Repair 1b`). */
+export function computeOpenPressesWithR3(
+  rounds: Array<string | null | undefined>,
+  closeText: unknown,
+  cr3?: unknown,
+): string[] {
+  const ans = extractAnsweredVerses(closeText).map(canonPressRef);
+  return computePressedWithR3(rounds, cr3)
+    .filter(r => !ans.includes(canonPressRef(r)))
+    .sort();
+}
+
+export interface PlyAnswerBlock {
+  ref: string;
+  head: string;
+  lines: string[];
+}
+
+export interface PlyRequiredVerseRule {
+  rule: string;
+  heads: string[];
+  req: string[];
+  label: string;
+}
+
+export interface PlyRequiredVerseFinding {
+  rule: string;
+  ref: string;
+  head: string;
+  missing: string[];
+  required: string[];
+  label: string;
+}
+
+export const WALL_14431_REQ_2C: PlyRequiredVerseRule = {
+  rule: '2c',
+  heads: ['Matthew 1:18', 'Matthew 1:25'],
+  req: ['Matthew 1:18', 'Matthew 1:24', 'Matthew 1:25'],
+  label: 'ANSWER on Matthew 1:18 or Matthew 1:25 requires Matthew 1:18, Matthew 1:24, and Matthew 1:25',
+};
+
+export const WALL_14431_REQ_3C: PlyRequiredVerseRule = {
+  rule: '3c',
+  heads: ['Matthew 1:18', 'Matthew 1:20', 'John 3:6'],
+  req: ['Romans 1:3'],
+  label: 'ANSWER on Matthew 1:18, Matthew 1:20 or John 3:6 requires Romans 1:3',
+};
+
+/**
+ * Pure TypeScript port of Rev 46 `PLY.blocks` (`LIB[3888, 3897]`):
+ * parses `ANSWER: [In] <ref>` / `Answer to <ref>` blocks and stops before summary headings.
+ */
+export function parsePlyAnswerBlocks(ownText: unknown): PlyAnswerBlock[] {
+  const headRe = new RegExp('^[\\s>*_#-]*(?:ANSWER\\s*:\\s*(?:In\\s+)?|Answer\\s+to\\s+)' + WALL_REF_SRC, 'i');
+  const stopRe = /^\s*(?:#{1,6}\s|-{3,}\s*$|GAPS\s*:|(?:CHALLENGER.{0,2}S\s+)?UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES|-\s+\*\*D\d+\.)/i;
+  const blocks: PlyAnswerBlock[] = [];
+  let cur: PlyAnswerBlock | null = null;
+
+  for (const raw of String(ownText || '').split(/\r?\n/)) {
+    const cleanHead = raw.replace(/[*_`]+/g, '');
+    const m = cleanHead.match(headRe);
+    if (m) {
+      if (cur) blocks.push(cur);
+      cur = {
+        ref: canonPressRef(m[1]),
+        head: cleanHead.trim().slice(0, 120),
+        lines: [raw],
+      };
+      continue;
+    }
+    if (stopRe.test(raw)) {
+      if (cur) {
+        blocks.push(cur);
+        cur = null;
+      }
+      continue;
+    }
+    if (cur) cur.lines.push(raw);
+  }
+  if (cur) blocks.push(cur);
+  return blocks;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `PLY.checkReq` (`LIB[3909]`):
+ * checks that required companion verses appear in non-`[L4]` lines or explicitly quoted
+ * ref+quote pairs inside the matching `ANSWER:` block (unquoted `[L4]`-only mentions do NOT satisfy).
+ */
+export function checkPlyRequiredVerses(
+  ownText: unknown,
+  rules: PlyRequiredVerseRule[],
+): PlyRequiredVerseFinding[] {
+  const blocks = parsePlyAnswerBlocks(ownText);
+  const refRe = new RegExp(KJV_REF_SRC, 'g');
+  const rqRe = new RegExp(KJV_REF_SRC + '[^"\\u201c\\n]{0,40}["\\u201c][^"\\u201d\\n]{4,}["\\u201d]', 'g');
+  const qrRe = new RegExp('["\\u201c][^"\\u201d\\n]{4,}["\\u201d][^\\n]{0,20}' + KJV_REF_SRC, 'g');
+  const out: PlyRequiredVerseFinding[] = [];
+
+  for (const b of blocks) {
+    const bKeys = new Set<string>();
+    const nonL4 = b.lines.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
+    for (const l of nonL4) {
+      for (const m of l.matchAll(refRe)) {
+        for (const k of expandRangeKeys(m[1])) bKeys.add(k);
+      }
+    }
+    for (const l of b.lines) {
+      for (const m of l.matchAll(rqRe)) {
+        for (const k of expandRangeKeys(m[1])) bKeys.add(k);
+      }
+      for (const m of l.matchAll(qrRe)) {
+        for (const k of expandRangeKeys(m[1])) bKeys.add(k);
+      }
+    }
+    for (const sp of rules || []) {
+      if (!sp.heads.includes(b.ref)) continue;
+      const missing = (sp.req || []).filter(k => !bKeys.has(canonPressRef(k)));
+      if (missing.length > 0) {
+        out.push({
+          rule: sp.rule,
+          ref: b.ref,
+          head: b.head,
+          missing,
+          required: sp.req,
+          label: sp.label,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Oracle-only `D3B Build` (`3c`) and `D4B Build` (`2c` + `3c`) resend gate:
+ * fires ONLY when `oracle === true` and ALWAYS active even when `ply_resend === false`.
+ */
+export function evaluateOracleRequiredVerseResend(
+  ownText: unknown,
+  opts: { round: 'D3' | 'D4'; oracle: boolean; ply_resend?: boolean },
+): { resend: boolean; findings: PlyRequiredVerseFinding[] } {
+  if (!opts.oracle) return { resend: false, findings: [] };
+  const rules = opts.round === 'D3' ? [WALL_14431_REQ_3C] : [WALL_14431_REQ_2C, WALL_14431_REQ_3C];
+  const findings = checkPlyRequiredVerses(ownText, rules);
+  return { resend: findings.length > 0, findings };
+}

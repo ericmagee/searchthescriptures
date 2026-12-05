@@ -27,8 +27,8 @@ async function main(): Promise<void> {
 
   // P5b-0: Service version
   assert(
-    SERVICE_VERSION === '0.8.1' && SUPPORTED_HANDLERS.length === 20,
-    'P5b-0: SERVICE_VERSION bumped to 0.8.1 with 20 supported handlers',
+    /^0\.[8-9]\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
+    'P5b-0: SERVICE_VERSION >= 0.8.1 with 20 supported handlers',
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
 

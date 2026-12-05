@@ -741,7 +741,9 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-KJV': 'TRIAL',
   'K-AG': 'TRIAL',
   'K-ML': 'TRIAL',
-  'K-SU': 'TRIAL',
+  'K-SU': 'LIVE',
+  'K-SU-AC': 'TRIAL',
+  'K-FCR3': 'TRIAL',
   'K-RUD': 'TRIAL',
   'K-GLS': 'TRIAL',
 };
@@ -772,6 +774,8 @@ export function enfSilent(item: CureRuleItemLike | null | undefined): boolean {
       item.trial_skipped !== true &&
       item.rule !== 'K-ML' &&
       item.rule !== 'K-SU' &&
+      item.rule !== 'K-SU-AC' &&
+      item.rule !== 'K-FCR3' &&
       item.rule !== 'K-RUD' &&
       item.rule !== 'K-GLS',
   );
@@ -1032,4 +1036,242 @@ export function checkCloseClaimInPriorRounds(
     }
   }
   return { prior: false, matched_gram: null, verdict_note: 'CONFIRMED (new in closing round)' };
+}
+
+// ============================================================================
+// Rev 46 WALL-14431 Parity: K-SU Split, mlsHasComp, Item 3b K-FCR3, R46-1/R46-2
+// ============================================================================
+
+/**
+ * Pure TypeScript port of Rev 46 `WALL-14431` `Repair 2b` (`LIB[2277]`):
+ * promotes `K-SU` to `LIVE` on deciding lines (`WHICH HOLDS` and `D<i> vs C<j>`
+ * collision/FORCED/LINK BROKEN lines) while routing `ANSWER CHECK`, `RESULT`, and `KEYSTONE`
+ * to `K-SU-AC` (`TRIAL`, never sent to cure under Trim A).
+ */
+export function classifyKsuRule(label: unknown): 'K-SU' | 'K-SU-AC' {
+  const norm = String(label || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  if (norm === 'WHICH HOLDS' || /^D\d+\s+VS\s+C\d+$/i.test(norm)) {
+    return 'K-SU';
+  }
+  return 'K-SU-AC';
+}
+
+export interface KsuSentenceUnit {
+  b: string;
+  c: number;
+  v1: number;
+  v2: number;
+  a: number;
+  z: number;
+}
+
+function mlsFoldText(s: unknown): string {
+  return (
+    ' ' +
+    String(s == null ? '' : s)
+      .toLowerCase()
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/[^a-z0-9 ]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() +
+    ' '
+  );
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `mlsHasComp` (`LIB[2277]`, `id=54899` attribution hardening):
+ * verifies whether `roundText` actually cites or quotes (>= 6 consecutive words) a companion
+ * verse of sentence unit `unit` (`[a..z]` outside `[v1..v2]`).
+ */
+export function hasKsuCompanionInRound(
+  roundText: unknown,
+  unit: KsuSentenceUnit,
+  verseMap?: Record<string, string> | null,
+): boolean {
+  const text = String(roundText || '');
+  const companions: number[] = [];
+  for (let v = unit.a; v <= unit.z; v++) {
+    if (v < unit.v1 || v > unit.v2) companions.push(v);
+  }
+  if (companions.length === 0) return false;
+
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const bookPat = /^Psalms?$/i.test(unit.b) ? 'Psalms?' : esc(unit.b);
+  const refRe = new RegExp(`\\b${bookPat}\\.?\\s+${unit.c}:(\\d+)(?:\\s*[-\\u2013]\\s*(\\d+))?`, 'g');
+  for (const m of text.matchAll(refRe)) {
+    const a = Number(m[1]);
+    const z = m[2] ? Number(m[2]) : a;
+    if (a === z && companions.includes(a)) return true;
+    if (a === unit.a && z === unit.z) return true;
+  }
+
+  if (verseMap) {
+    const folded = mlsFoldText(text);
+    for (const v of companions) {
+      const vt = verseMap[`${unit.b}|${unit.c}|${v}`];
+      if (!vt) continue;
+      const words = mlsFoldText(vt).trim().split(' ').filter(Boolean);
+      for (let i = 0; i + 6 <= words.length; i++) {
+        if (folded.includes(` ${words.slice(i, i + 6).join(' ')} `)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Formats the hardened `K-SU` attribution sentence (`LIB[2277]`, `id=54899`). */
+export function buildKsuAttributionSentence(
+  preferredRound: string | null | undefined,
+  rounds: Record<string, string | undefined>,
+  unit: KsuSentenceUnit,
+  verseMap?: Record<string, string> | null,
+): { round: string | null; sentence: string } {
+  const pref = preferredRound ? preferredRound.toUpperCase() : '';
+  if (pref && typeof rounds[pref] === 'string' && hasKsuCompanionInRound(rounds[pref], unit, verseMap)) {
+    return { round: pref, sentence: `The answer [${pref}] reads them together.` };
+  }
+  const found = Object.keys(rounds).find(
+    k => typeof rounds[k] === 'string' && hasKsuCompanionInRound(rounds[k], unit, verseMap),
+  );
+  if (found) {
+    return { round: found, sentence: `The answer [${found}] reads them together.` };
+  }
+  return { round: null, sentence: 'Read with its full sentence in the KJV.' };
+}
+
+export interface KsuFcr3Finding {
+  rule: 'K-FCR3';
+  status_class: 'TRIAL';
+  pair: string;
+  round3: 'CR3' | 'DR3';
+  round4: 'CR4' | 'DR4';
+  ref: string;
+  r4_head: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `WALL-14431` `Item 3b` (`K-FCR3`, `TRIAL`, `LIB[2277]`):
+ * flags any `FORCED` line quoting only a Round 3 `ANSWER [CR3]`/`[DR3]` when the same side's
+ * Round 4 (`CR4`/`DR4`) holds an `ANSWER:` block for the same verse and link.
+ */
+export function scanForcedR3WhenR4Answers(
+  judgeText: unknown,
+  rounds: DebateRoundsMap,
+): KsuFcr3Finding[] {
+  const out: KsuFcr3Finding[] = [];
+  const forcedRe =
+    /^\s*(?:[-*\u2022]|\d+[.)])?\s*FORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b[\s\S]*?ANSWER\s*\[\s*(CR3|DR3)\s*\][\s\S]*?GROUND\s*:\s*(?:\[L1\]\s*)?((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)/i;
+  const ansRe =
+    /^[\s>*_#-]*ANSWER\s*:\s*(?:In\s+)?((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)([^\n]*)/i;
+  const parseRefSpan = (r: string): { b: string; c: number; v1: number; v2: number; norm: string } | null => {
+    const norm = r.replace(/^Psalm\s+(?=\d)/i, 'Psalms ').replace(/\.\s+/g, ' ').replace(/\s+/g, ' ').trim();
+    const pm = norm.match(/^((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*)\s+(\d+):(\d+)(?:\s*[-\u2013]\s*(\d+))?$/);
+    if (!pm) return null;
+    const v1 = Number(pm[3]);
+    const v2 = pm[4] ? Number(pm[4]) : v1;
+    return { b: pm[1], c: Number(pm[2]), v1, v2: v2 >= v1 ? v2 : v1, norm };
+  };
+
+  for (const raw of String(judgeText || '').replace(/\\n/g, '\n').split(/\r?\n/)) {
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    const m = clean.match(forcedRe);
+    if (!m) continue;
+    const pair = m[1].replace(/\s+vs\.?\s+/i, ' vs ').replace(/^d/i, 'D').replace(/c(\d+)$/i, 'C$1');
+    const round3 = m[2].toUpperCase() as 'CR3' | 'DR3';
+    const round4: 'CR4' | 'DR4' = round3 === 'CR3' ? 'CR4' : 'DR4';
+    const gSpan = parseRefSpan(m[3]);
+    if (!gSpan) continue;
+    const r4Text = rounds[round4];
+    if (typeof r4Text !== 'string' || !r4Text.trim()) continue;
+
+    const sideLink = round3 === 'CR3' ? pair.split(' vs ')[0] : pair.split(' vs ')[1];
+    const sideNum = sideLink.replace(/^[DC]/i, '');
+    const linkRx = new RegExp(`(?:\\b${sideLink}\\b|\\bLINK\\s+${sideNum}\\b)`, 'i');
+
+    for (const r4Line of r4Text.split(/\r?\n/)) {
+      const c4 = r4Line.replace(/[*_`]+/g, '').trim();
+      const am = c4.match(ansRe);
+      if (!am) continue;
+      const aSpan = parseRefSpan(am[1]);
+      if (!aSpan) continue;
+      if (aSpan.b !== gSpan.b || aSpan.c !== gSpan.c || aSpan.v2 < gSpan.v1 || aSpan.v1 > gSpan.v2) continue;
+      const tail = am[2] || '';
+      if (/(?:\b[DC]\d+\b|\bLINK\s+\d+\b)/i.test(tail) && !linkRx.test(tail)) continue;
+      out.push({
+        rule: 'K-FCR3',
+        status_class: 'TRIAL',
+        pair,
+        round3,
+        round4,
+        ref: gSpan.norm,
+        r4_head: c4.slice(0, 120),
+      });
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `DEFECT-R46-2` (`LIB[1044, 1046]` `xkCnt` / `respOf` `ruleOk`):
+ * uppercases both inputs and matches hyphenated rule names (`K-SU-AC`, `K-FCR3`, `K-SU`)
+ * without truncating `K-SU-AC` to `K-SU`.
+ */
+export function matchCureResponseRule(responseLine: unknown, ruleKey: string): boolean {
+  const rk = String(ruleKey || '').toUpperCase();
+  const rs = String(responseLine || '').toUpperCase().match(/\bK-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/g) || [];
+  return rs.length === 0 || rs.includes(rk);
+}
+
+const TRIAL_COLLISION_RULES = new Set(['K-ML', 'K-SU-AC', 'K-FCR3', 'K-RUD']);
+
+function upperTrim(s: unknown): string {
+  return String(s == null ? '' : s).trim().toUpperCase();
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `DEFECT-R46-1` (`LIB[1311]` `__mlsT`):
+ * returns `true` ONLY when a collision pair is hit by a TRIAL-only rule (`K-ML`, `K-SU-AC`,
+ * `K-FCR3`, `K-RUD`, `K-GLS`) AND has NO co-occurring LIVE rule (including LIVE `K-SU`,
+ * whose `link` is `'SENTENCE D<i> vs C<j>'` and whose `pair` is `'D<i> vs C<j>'`).
+ */
+export function isTrialOnlyCollisionRetraction(
+  linkPair: string,
+  items: Array<CureRuleItemLike | null | undefined>,
+): boolean {
+  const target = upperTrim(linkPair);
+  const list = items || [];
+  const hasTrial = list.some(
+    y =>
+      Boolean(y) &&
+      ((TRIAL_COLLISION_RULES.has(String(y?.rule || '')) && upperTrim(y?.pair) === target) ||
+        (y?.rule === 'K-GLS' && upperTrim(y?.link) === target)),
+  );
+  if (!hasTrial) return false;
+  const hasLive = list.some(
+    y =>
+      Boolean(y) &&
+      !TRIAL_COLLISION_RULES.has(String(y?.rule || '')) &&
+      y?.rule !== 'K-GLS' &&
+      (upperTrim(y?.link) === target || (y?.rule === 'K-SU' && upperTrim(y?.pair) === target)),
+  );
+  return !hasLive;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `DEFECT-R46-1` (`LIB[1212]` `K-GLS __ap`):
+ * checks whether a LIVE rule (including LIVE `K-SU` matched via `y.pair`) co-occurs on `linkPair`.
+ */
+export function hasLiveRuleOnPair(
+  linkPair: string,
+  items: Array<CureRuleItemLike | null | undefined>,
+): boolean {
+  const target = upperTrim(linkPair);
+  return (items || []).some(
+    y =>
+      Boolean(y) &&
+      !TRIAL_COLLISION_RULES.has(String(y?.rule || '')) &&
+      y?.rule !== 'K-GLS' &&
+      (upperTrim(y?.link) === target || (y?.rule === 'K-SU' && upperTrim(y?.pair) === target)),
+  );
 }
