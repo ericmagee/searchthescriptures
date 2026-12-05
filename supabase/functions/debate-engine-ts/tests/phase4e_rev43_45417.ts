@@ -19,7 +19,7 @@ function assert(cond: unknown, label: string): void {
 
 async function main(): Promise<void> {
   // 1. Service version bump check
-  assert(SERVICE_VERSION === '0.7.1', `P4e-0: SERVICE_VERSION bumped to 0.7.1 (got ${SERVICE_VERSION})`);
+  assert(/^0\.[7-9]\.\d+$/.test(SERVICE_VERSION), `P4e-0: SERVICE_VERSION >= 0.7.1 (got ${SERVICE_VERSION})`);
 
   // 2. score-panel 2-seat 1-1 CONTESTED / UNGRADED -- REVIEW parity (Run 45417 shape + synthetic edge cases)
   const sp2Removed = runScorePanel({

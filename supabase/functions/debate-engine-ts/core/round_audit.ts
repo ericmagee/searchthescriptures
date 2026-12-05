@@ -487,3 +487,61 @@ export function formatNotCountedL2Tags(tags: L2TagAuditItem[]): string[] {
       return `${rd}: ${ws}${vs ? ` (${vs})` : ''}${t.reason ? ` -- ${t.reason}` : ''}`;
     });
 }
+
+// ============================================================================
+// Rev 45 Trim C: Disable pkgLAYB-only Debater Round Re-calls (7 *B Build nodes)
+// ============================================================================
+
+export interface DebaterResendGateInput {
+  /** Whether the barred/forbidden check passed (`c.pass`). */
+  bar_pass: boolean;
+  /** Whether `LAY.check(...)` flagged a layer-hint note (`Boolean(__ln)`). */
+  lay_flagged: boolean;
+  /** Raw `LAY.check(...)` audit payload (always preserved in output). */
+  lay_check?: unknown;
+  /** Opt-in flag from `Init Seats` (`layb_resend === true`); defaults to `false` in Rev 45. */
+  layb_resend?: boolean;
+  /** Count of `pkgPIN` violations (`C2B Build` `__pin.length`). */
+  pin_count?: number;
+  /** Count of unaddressed `PRESS LIST` items (`D4B Build` `__un.length`). */
+  unaddressed_count?: number;
+  /** Whether `pkgPLY` flagged a press-layer issue (`D3B`/`D4B` `Boolean(__pn)`). */
+  ply_flagged?: boolean;
+  /** Opt-in flag from `Init Seats` (`ply_resend === true`); defaults to `false`. */
+  ply_resend?: boolean;
+}
+
+export interface DebaterResendGateResult {
+  resend: boolean;
+  reasons: string[];
+  lay_check: unknown;
+  lay_only_suppressed: boolean;
+  piggyback_lay_note: boolean;
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim C across all 7 `*B Build` nodes
+ * (`C1B`, `D2B`, `C2B`, `D3B`, `C3B`, `D4B`, `C4B`, symmetric Defender & Challenger):
+ * disables `pkgLAYB`-only debater LLM re-calls unless `layb_resend === true`, while
+ * preserving `lay_check` audit logging and all `BAR` / `PIN` / `UN` / `PLY` triggers.
+ */
+export function evaluateDebaterResendGate(input: DebaterResendGateInput): DebaterResendGateResult {
+  const layResend = input.layb_resend === true;
+  const plyResend = input.ply_resend === true;
+  const reasons: string[] = [];
+
+  if (input.bar_pass === false) reasons.push('BAR');
+  if (Number(input.pin_count || 0) > 0) reasons.push('PIN');
+  if (Number(input.unaddressed_count || 0) > 0) reasons.push('PRESS_LIST');
+  if (input.ply_flagged === true && plyResend) reasons.push('PLY');
+  if (input.lay_flagged === true && layResend) reasons.push('LAYB');
+
+  const resend = reasons.length > 0;
+  return {
+    resend,
+    reasons,
+    lay_check: input.lay_check ?? null,
+    lay_only_suppressed: input.lay_flagged === true && !resend,
+    piggyback_lay_note: input.lay_flagged === true && resend,
+  };
+}

@@ -3,13 +3,19 @@ import {
   b7Cure,
   b7Diff,
   b7Scan,
+  buildCloseEnforcerSkippedRecord,
   buildCureEnvelope,
   cureUnwrap,
+  enfLive,
+  enfStatus,
+  evaluateCloseEnforcerGate,
+  filterCurePromptItems,
   krulText,
   type B7CureAnswer,
   type B7Metadata,
   type B7OtherChange,
   type CureEnvelopeInput,
+  type CureRuleItemLike,
   type DebateRoundsMap,
 } from '../core/cure.ts';
 import {
@@ -32,7 +38,16 @@ import {
 } from '../core/sendback.ts';
 
 export interface CureUnwrapHandlerInput {
-  operation?: 'unwrap' | 'krul' | 'envelope' | 'b7_scan' | 'b7_diff' | 'b7_cure';
+  operation?:
+    | 'unwrap'
+    | 'krul'
+    | 'envelope'
+    | 'b7_scan'
+    | 'b7_diff'
+    | 'b7_cure'
+    | 'filter_cure_items'
+    | 'enf_status'
+    | 'close_enforcer_gate';
   raw_text?: unknown;
   t0?: string;
   t1?: string;
@@ -41,6 +56,10 @@ export interface CureUnwrapHandlerInput {
   b7_item?: { sid?: string; gid?: string; b7?: Partial<B7Metadata> };
   b7_answer?: B7CureAnswer | null;
   b7_others?: B7OtherChange[];
+  items?: CureRuleItemLike[];
+  cure_trial_resend?: boolean;
+  rule?: string;
+  init_seats?: { close_enforcer_llm?: boolean; run_token?: unknown } | null;
 }
 
 export interface SendBackApplyHandlerInput {
@@ -108,6 +127,19 @@ export function runCureUnwrapHandler(input: CureUnwrapHandlerInput): Record<stri
     }
     const others = assertOptionalArray<B7OtherChange>(input.b7_others, 'b7_others');
     return { ...b7Cure(input.b7_item, input.b7_answer, others) };
+  }
+  if (op === 'filter_cure_items') {
+    const items = assertOptionalArray<CureRuleItemLike>(input.items, 'items');
+    return { ...filterCurePromptItems(items, input.cure_trial_resend === true) };
+  }
+  if (op === 'enf_status') {
+    return { rule: String(input.rule || ''), status: enfStatus(input.rule), live: enfLive({ rule: input.rule }) };
+  }
+  if (op === 'close_enforcer_gate') {
+    const gate = evaluateCloseEnforcerGate(input.init_seats || null);
+    return gate.cec_skip
+      ? { ...gate, skipped_record: buildCloseEnforcerSkippedRecord(gate.run_token, gate.why) }
+      : { ...gate, skipped_record: null };
   }
   throw new ContractError(422, 'INVALID_OPERATION', `unsupported cure-unwrap operation: ${String(op)}`);
 }

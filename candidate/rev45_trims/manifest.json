@@ -1,0 +1,127 @@
+{
+  "package": "REV45-TRIMS-OFFLINE-CANDIDATE",
+  "strictly_offline": true,
+  "base": {
+    "path": "live_snapshots/wf_main_rev44_readback.json",
+    "workflow_id": "moMxiV4Irg1uRBZN",
+    "workflow_name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
+    "versionId": "4b6f15e3-eed7-4ec5-a697-61373667453a",
+    "nodes_count": 508,
+    "lib_lines": 3953,
+    "lib_sha16": "afbd768212d22e40",
+    "canon_md5": "408d695a83c8916019676400126987ae",
+    "canon_bytes": 3514811,
+    "full_params_canon_md5": "fe7d63aa5983cde2b627b97d22828616"
+  },
+  "candidate": {
+    "path": "candidate/rev45_trims/wf_main_rev45_trims.json",
+    "sha256": "58a8e01a5f697f1b596a023353b064a5b57c6950682243fc759794d02667f278",
+    "bytes": 7970247,
+    "nodes_count": 508,
+    "connections_untouched": true,
+    "lib_lines": 3953,
+    "lib_sha16": "bf39932f99f46a2c",
+    "map_sha16_engine": "92fceab0264f7002",
+    "map_sha16_all": "e1924c806f745a1f",
+    "canon_md5": "f8f4febadd0f645c91f522ccdf0a2405",
+    "canon_bytes": 3519487,
+    "full_params_canon_md5": "fbb591775d224138a521ba62d70635ab",
+    "lib_lines_changed": [
+      514,
+      1036,
+      1056,
+      1956,
+      1957,
+      2000,
+      2002,
+      2215,
+      2237,
+      2244,
+      2784,
+      2788,
+      2803,
+      2929,
+      2947,
+      3208,
+      3249,
+      3333,
+      3339,
+      3340,
+      3344,
+      3564,
+      3565
+    ],
+    "nodes_changed": [
+      "Init Seats",
+      "Panel Cure Needed?",
+      "Enforcer Build",
+      "C1B Build",
+      "D2B Build",
+      "C2B Build",
+      "D3B Build",
+      "C3B Build",
+      "D4B Build",
+      "C4B Build",
+      "Shared Library",
+      "Close Enforcer Build",
+      "Assume Check Record"
+    ],
+    "nodes_changed_count": 13,
+    "unpack_V1_V5": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    }
+  },
+  "child_workflow_checked": {
+    "path": "live_snapshots/wf_child_rev27_readback.json",
+    "workflow_id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "5e17ecd9-bd4a-4c98-9ad0-dc33eeaac6b8",
+    "edits_required": 0,
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "unpack_against_cand_main": {
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    }
+  },
+  "ops_and_reverts": {
+    "ops_all": {
+      "path": "candidate/rev45_trims/ops_rev45_trims.json",
+      "sha256": "5f51e519e1c8c4dccbfdfc7e756c6b1d82e0a0da002fc8e25019b789a1e36fb9",
+      "nodes_count": 13,
+      "roundtrip_cand_canon_match": true
+    },
+    "revert_all": {
+      "path": "candidate/rev45_trims/revert_rev45_trims.json",
+      "sha256": "96dc085b88d72f32b4a7e4906cd4c8474b1ab699ed6c9e6b8e5b2a4557925886",
+      "nodes_count": 13,
+      "roundtrip_base_canon_match": true
+    },
+    "revert_trim_a": {
+      "path": "candidate/rev45_trims/revert_trim_a.json",
+      "sha256": "840ac3b96d1605397d0b9da7a01da207453c7bba3a090e79a8fd3795a9cf7c24",
+      "nodes_count": 1
+    },
+    "revert_trim_b": {
+      "path": "candidate/rev45_trims/revert_trim_b.json",
+      "sha256": "89258df7c3e4b49f9b6214c0bf30795f4de9d8e89b4673ecde6e1f3e550d5255",
+      "nodes_count": 2
+    },
+    "revert_trim_c": {
+      "path": "candidate/rev45_trims/revert_trim_c.json",
+      "sha256": "4ffd3538306f6e4948df06ef3a3227d17c88745b27419d77b355e2d63828108c",
+      "nodes_count": 8
+    },
+    "revert_trim_d": {
+      "path": "candidate/rev45_trims/revert_trim_d.json",
+      "sha256": "867a8830ab21a07346ce641f5e3a6ba4bb5b422b27beca73737f185e98ca3f78",
+      "nodes_count": 5
+    },
+    "stacked_d_c_b_a_roundtrip_base_match": true
+  }
+}

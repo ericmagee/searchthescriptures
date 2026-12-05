@@ -39,24 +39,24 @@ async function run(): Promise<void> {
 
   // 0. Service version & contract sanity
   assert(
-    SERVICE_VERSION === '0.7.1' && SUPPORTED_HANDLERS.length === 20,
-    'P4d-0: SERVICE_VERSION is 0.7.1 with 20 supported handlers',
+    /^0\.[7-9]\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
+    'P4d-0: SERVICE_VERSION is >=0.7.0 with 20 supported handlers',
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
 
-  // 1. BUG-45270-1: Send Back Build 60-item cap priority sort (LIB[2929])
+  // 1. BUG-45270-1: Send Back Build 60-item cap priority sort (LIB[2929], Rev 43 enforced mode)
   {
     assert(
-      sendBackRulePriority({ rule: 'E-ASSUME' }) === 0 &&
-        sendBackRulePriority({ rule: 'E-PREM' }) === 0 &&
-        sendBackRulePriority({ rule: 'E-B7' }) === 0 &&
-        sendBackRulePriority({ rule: 'E-IMP' }) === 1 &&
-        sendBackRulePriority({ rule: 'E-LAY', lay: { trial: false } }) === 1 &&
-        sendBackRulePriority({ rule: 'E-ANS' }) === 2 &&
-        sendBackRulePriority({ rule: 'E-LAY', lay: { trial: true } }) === 3 &&
-        sendBackRulePriority({ rule: 'E-REVCLOSE' }) === 4 &&
-        sendBackRulePriority({ rule: 'E-GRT' }) === 4,
-      'P4d-1a: sendBackRulePriority matches exact LIB[2929] Tier 0..4 ranking',
+      sendBackRulePriority({ rule: 'E-ASSUME' }, true) === 0 &&
+        sendBackRulePriority({ rule: 'E-PREM' }, true) === 0 &&
+        sendBackRulePriority({ rule: 'E-B7' }, true) === 0 &&
+        sendBackRulePriority({ rule: 'E-IMP' }, true) === 1 &&
+        sendBackRulePriority({ rule: 'E-LAY', lay: { trial: false } }, true) === 1 &&
+        sendBackRulePriority({ rule: 'E-ANS' }, true) === 2 &&
+        sendBackRulePriority({ rule: 'E-LAY', lay: { trial: true } }, true) === 3 &&
+        sendBackRulePriority({ rule: 'E-REVCLOSE' }, true) === 4 &&
+        sendBackRulePriority({ rule: 'E-GRT' }, true) === 4,
+      'P4d-1a: sendBackRulePriority matches exact LIB[2929] Tier 0..4 ranking (Rev 43 enforced mode)',
     );
 
     const flood = [
@@ -68,7 +68,7 @@ async function run(): Promise<void> {
       { id: 'prem_1', rule: 'E-PREM' },
       { id: 'b7_1', rule: 'E-B7' },
     ];
-    const capped = prioritizeSendBackItems(flood, 60);
+    const capped = prioritizeSendBackItems(flood, 60, true);
     assert(
       capped.length === 60 &&
         capped[0].id === 'assume_1' &&
@@ -246,7 +246,7 @@ async function run(): Promise<void> {
       sendBackRecordLabel({ b7: true, acx: true }) === ' | CURE (SELF-CONTRADICTION ENFORCED, pkgEB7): ' &&
         sendBackRecordLabel({ b7: true, b7Live: false }) === ' | CURE (SELF-CONTRADICTION TRIAL, pkgEB7): ' &&
         sendBackRecordLabel({ ksc: true, acx: true }) === ' | CURE (KEYSTONE CONSISTENCY ENFORCED, pkgKSC): ' &&
-        sendBackRecordLabel({ acx: true }) === ' | CURE (ASSUMPTION ENFORCED, pkgACX): ' &&
+        sendBackRecordLabel({ acx: true, acxLive: true }) === ' | CURE (ASSUMPTION ENFORCED, pkgACX): ' &&
         sendBackRecordLabel({ imp: true }) === ' | CURE (IMPOSED REQUIREMENT ENFORCED, pkgIMP): ' &&
         sendBackRecordLabel({ r398: true }) === ' | CURE (UNPROVEN PRESS ENFORCED, pkgR398; ruling 398): ' &&
         sendBackRecordLabel({ mnp: true }) === ' | CURE (MEANS AGAINST THE LEDGER ENFORCED, pkgMNP): ' &&

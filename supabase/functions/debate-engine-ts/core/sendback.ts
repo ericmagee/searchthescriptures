@@ -484,15 +484,20 @@ export interface SendBackPriorityItemLike {
 }
 
 /**
- * Pure TypeScript port of live Rev 43 v3 `BUG-45270-1` (`LIB[2929]` `__sbPri`):
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-1` + Rev 45 Trim D-d2 (`LIB[2929]` `__sbPri`):
  * Tier 0 (critical verdict/contradiction rules) -> Tier 1 (enforced rules) ->
  * Tier 2 (`E-ANS` & default) -> Tier 3 (`TRIAL E-LAY`) -> Tier 4 (record-only rules).
+ * Under Rev 45 Trim D-d2 (`assumeEnforce = false` default), `E-ASSUME` is demoted to Tier 4
+ * (advisory/record-only); pass `assumeEnforce = true` for legacy Tier 0 priority.
  */
-export function sendBackRulePriority(x: SendBackPriorityItemLike | null | undefined): number {
+export function sendBackRulePriority(
+  x: SendBackPriorityItemLike | null | undefined,
+  assumeEnforce = false,
+): number {
   if (!x) return 9;
   const r = x.rule;
+  if (r === 'E-ASSUME') return assumeEnforce ? 0 : 4;
   if (
-    r === 'E-ASSUME' ||
     r === 'E-PREM' ||
     r === 'E-KSC' ||
     r === 'E-B7' ||
@@ -522,17 +527,55 @@ export function sendBackRulePriority(x: SendBackPriorityItemLike | null | undefi
 }
 
 /**
- * Stable priority sort + cap (default 60) matching live Rev 43 v3 `LIB[2929]`.
+ * Stable priority sort + cap (default 60) matching live Rev 43 v3 / Rev 45 `LIB[2929]`.
  */
 export function prioritizeSendBackItems<T extends SendBackPriorityItemLike>(
   items: T[],
   max = 60,
+  assumeEnforce = false,
 ): T[] {
   return (items || [])
     .map((x, k) => ({ x, k }))
-    .sort((a, b) => sendBackRulePriority(a.x) - sendBackRulePriority(b.x) || a.k - b.k)
+    .sort((a, b) => sendBackRulePriority(a.x, assumeEnforce) - sendBackRulePriority(b.x, assumeEnforce) || a.k - b.k)
     .slice(0, max)
     .map(z => z.x);
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim D-d2 `LIB[3564]`:
+ * skips injecting `E-ASSUME` into Send-Back unless `assumeEnforce === true` (default `false`).
+ */
+export function shouldInjectAssumeSendBack(assumeEnforce = false): boolean {
+  return assumeEnforce === true;
+}
+
+export interface SendBackSilenceCheckItem {
+  rule?: string;
+  grt2?: unknown;
+  rvc?: unknown;
+  grt3?: unknown;
+  l2g?: unknown;
+  lay?: { trial?: boolean } | null;
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim D-d2 `LIB[2784]` (`SIL` silence exemption):
+ * returns `true` when an unanswered Send-Back item MUST NOT be marked `silent` or
+ * counted in `drv_uncured` (always exempts `E-ASSUME` when `assumeEnforce !== true`).
+ */
+export function isSendBackSilenceExempt(
+  item: SendBackSilenceCheckItem | null | undefined,
+  assumeEnforce = false,
+): boolean {
+  if (!item) return true;
+  return Boolean(
+    item.grt2 ||
+      item.rvc ||
+      item.grt3 ||
+      item.l2g ||
+      (item.rule === 'E-LAY' && item.lay && item.lay.trial) ||
+      (item.rule === 'E-ASSUME' && !assumeEnforce),
+  );
 }
 
 /**
@@ -601,6 +644,7 @@ export interface SendBackRecordLabelInput {
   b7Live?: boolean;
   ksc?: unknown;
   acx?: unknown;
+  acxLive?: boolean;
   imp?: unknown;
   r398?: unknown;
   mnp?: unknown;
@@ -610,13 +654,14 @@ export interface SendBackRecordLabelInput {
 }
 
 /**
- * Pure TypeScript port of live Rev 43 v3 `BUG-45270-5` (`LIB[2788]` `Send Back Record` label):
- * exact 10-branch precedence matching live `LIB[2788]`.
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-5` + Rev 45 Trim D-d2 (`LIB[2788]` `Send Back Record` label):
+ * exact 10-branch precedence matching live `LIB[2788]`; under Rev 45 Trim D-d2, `pkgACX` defaults to
+ * `ASSUMPTION TRIAL` (advisory) unless `acxLive === true`.
  */
 export function sendBackRecordLabel(it: SendBackRecordLabelInput): string {
   if (it.b7) return ` | CURE (SELF-CONTRADICTION ${it.b7Live === false ? 'TRIAL' : 'ENFORCED'}, pkgEB7): `;
   if (it.ksc) return ' | CURE (KEYSTONE CONSISTENCY ENFORCED, pkgKSC): ';
-  if (it.acx) return ' | CURE (ASSUMPTION ENFORCED, pkgACX): ';
+  if (it.acx) return ` | CURE (ASSUMPTION ${it.acxLive === true ? 'ENFORCED' : 'TRIAL'}, pkgACX): `;
   if (it.imp) return ' | CURE (IMPOSED REQUIREMENT ENFORCED, pkgIMP): ';
   if (it.r398) return ' | CURE (UNPROVEN PRESS ENFORCED, pkgR398; ruling 398): ';
   if (it.mnp) return ' | CURE (MEANS AGAINST THE LEDGER ENFORCED, pkgMNP): ';

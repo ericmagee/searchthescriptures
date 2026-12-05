@@ -3,12 +3,14 @@ import {
   auditDefenderNewVerses,
   auditHeldRecordCap,
   checkRetrievalError,
+  evaluateDebaterResendGate,
   filterActiveGuards,
   formatNotCountedL2Tags,
   isL2CitationSkipLine,
   isL2LinkHead,
   parseDeclaredLinks,
   RC_CAP,
+  type DebaterResendGateInput,
   type GuardRowLike,
   type L2TagAuditItem,
 } from '../core/round_audit.ts';
@@ -22,7 +24,8 @@ export interface RoundAuditHandlerInput {
     | 'filter_guards'
     | 'l2_link_head'
     | 'l2_citation_skip'
-    | 'not_counted_tags';
+    | 'not_counted_tags'
+    | 'debater_resend_gate';
   run_token?: string | null;
   has_oracle_seat?: boolean;
   items?: Array<Record<string, unknown> | null | undefined>;
@@ -37,6 +40,7 @@ export interface RoundAuditHandlerInput {
   text?: string;
   pos?: number;
   tags?: L2TagAuditItem[];
+  resend_gate?: DebaterResendGateInput;
 }
 
 export function runRoundAudit(input: RoundAuditHandlerInput): Record<string, unknown> {
@@ -90,6 +94,12 @@ export function runRoundAudit(input: RoundAuditHandlerInput): Record<string, unk
   if (op === 'not_counted_tags') {
     const lines = formatNotCountedL2Tags(Array.isArray(input.tags) ? input.tags : []);
     return { count: lines.length, lines };
+  }
+  if (op === 'debater_resend_gate') {
+    if (!input.resend_gate || typeof input.resend_gate !== 'object') {
+      throw new ContractError(422, 'INVALID_INPUT', 'resend_gate object is required for operation=debater_resend_gate');
+    }
+    return { ...evaluateDebaterResendGate(input.resend_gate) };
   }
   throw new ContractError(422, 'INVALID_OPERATION', `unsupported round-audit operation: ${String(op)}`);
 }

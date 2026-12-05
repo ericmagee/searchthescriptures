@@ -705,3 +705,252 @@ export function rewriteVerdictSummary(
     .join('\n');
   return { text: changed ? out : String(text || ''), changed, replacements };
 }
+
+// ============================================================================
+// Rev 45 Trims A, B, and D-d1 (LIB[514..519], LIB[1055..1056], Close Enforcer)
+// ============================================================================
+
+/**
+ * Pure TypeScript mirror of live Rev 45 `LIB[514]` `ENF_STATUS` (Trim D-d1):
+ * `K-W` and `K-CMT` demoted from `LIVE` to `TRIAL` so rigid formatting lines
+ * never trigger paid Cure/Enforcer LLM calls or unseat judges.
+ */
+export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
+  'K-LB': 'TRIAL',
+  'K-G9': 'TRIAL',
+  'K-G10': 'TRIAL',
+  'K-G11': 'TRIAL',
+  'K-V': 'LIVE',
+  'K-S2': 'TRIAL',
+  'K-LXX': 'TRIAL',
+  'K-P': 'TRIAL',
+  'K-F': 'LIVE',
+  'K-FC': 'TRIAL',
+  'K-FF': 'TRIAL',
+  'K-UNX': 'TRIAL',
+  'K-R': 'TRIAL',
+  'K-L2': 'TRIAL',
+  'K-W': 'TRIAL',
+  'K-S3': 'LIVE',
+  'C4-RENUM': 'TRIAL',
+  'C4-PRESS': 'TRIAL',
+  'K-CON': 'LIVE',
+  'K-CMT': 'TRIAL',
+  'K-CMTL': 'TRIAL',
+  'K-RUL': 'TRIAL',
+  'K-KJV': 'TRIAL',
+  'K-AG': 'TRIAL',
+  'K-ML': 'TRIAL',
+  'K-SU': 'TRIAL',
+  'K-RUD': 'TRIAL',
+  'K-GLS': 'TRIAL',
+};
+
+export interface CureRuleItemLike {
+  rule?: string;
+  status?: string;
+  silent?: boolean;
+  trial_skipped?: boolean;
+  [key: string]: unknown;
+}
+
+/** Matches live `LIB[515]` `enfStatus`. */
+export function enfStatus(rule: unknown): 'TRIAL' | 'LIVE' {
+  return ENF_STATUS[String(rule || '')] === 'TRIAL' ? 'TRIAL' : 'LIVE';
+}
+
+/** Matches live `LIB[516]` `enfLive`. */
+export function enfLive(item: CureRuleItemLike | null | undefined): boolean {
+  return enfStatus(item && item.rule) === 'LIVE';
+}
+
+/** Matches live `LIB[517]` `enfSilent` (`trial_skipped` items are never counted silent). */
+export function enfSilent(item: CureRuleItemLike | null | undefined): boolean {
+  return Boolean(
+    item &&
+      item.silent === true &&
+      item.trial_skipped !== true &&
+      item.rule !== 'K-ML' &&
+      item.rule !== 'K-SU' &&
+      item.rule !== 'K-RUD' &&
+      item.rule !== 'K-GLS',
+  );
+}
+
+/** Matches live `LIB[518]` `enfUncured`. */
+export function enfUncured(items: Array<CureRuleItemLike | null | undefined> | null | undefined): number {
+  return (items || []).filter(x => x && x.status !== 'CURED' && (enfLive(x) || enfSilent(x))).length;
+}
+
+/** Matches live `LIB[519]` `enfTrialWhy`. */
+export function enfTrialWhy(item: CureRuleItemLike | null | undefined, why?: string): string {
+  const base = enfLive(item)
+    ? String(why || '')
+    : item && item.trial_skipped
+      ? 'TRIAL rule (skipped LLM cure under cure_trial_resend=false; it removes no seat)'
+      : enfSilent(item)
+        ? 'TRIAL rule, NO WRITTEN RESPONSE: counts in drv_uncured like a LIVE item (silence count)'
+        : 'TRIAL rule (recorded and answered; it removes no seat)';
+  if (enfLive(item)) return base;
+  return base + (why ? ': ' + why : '');
+}
+
+export interface FilterCureItemsResult<T extends CureRuleItemLike> {
+  liveItems: T[];
+  allItems: T[];
+  skipLlm: boolean;
+  trialOnlySkip: boolean;
+  strippedCount: number;
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim A (`LIB[3333..3346]` + `Cure Build`):
+ * when `cureTrialResend` is false (default), strips `!enfLive(x)` TRIAL items from
+ * the LLM Cure prompt and tags them `trial_skipped: true` on `allItems` for audit
+ * logging, setting `skipLlm: true` + `trialOnlySkip: true` when zero LIVE items remain.
+ */
+export function filterCurePromptItems<T extends CureRuleItemLike>(
+  items: T[] | null | undefined,
+  cureTrialResend = false,
+): FilterCureItemsResult<T> {
+  const list = Array.isArray(items) ? items : [];
+  if (cureTrialResend) {
+    const cloned = list.map(x => ({ ...x }));
+    return {
+      liveItems: cloned,
+      allItems: cloned,
+      skipLlm: cloned.length === 0,
+      trialOnlySkip: false,
+      strippedCount: 0,
+    };
+  }
+  const allItems: T[] = [];
+  const liveItems: T[] = [];
+  let strippedCount = 0;
+  for (const x of list) {
+    if (enfLive(x)) {
+      const copy = { ...x };
+      allItems.push(copy);
+      liveItems.push(copy);
+    } else {
+      const copy = { ...x, trial_skipped: true };
+      allItems.push(copy);
+      strippedCount++;
+    }
+  }
+  return {
+    liveItems,
+    allItems,
+    skipLlm: liveItems.length === 0,
+    trialOnlySkip: list.length > 0 && liveItems.length === 0,
+    strippedCount,
+  };
+}
+
+export interface TrialSkippedCureVerdict {
+  handled: boolean;
+  status?: 'UNCURED';
+  why?: string;
+  response_line?: null;
+  trial_skipped?: true;
+  silent?: false;
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim A `LIB[1056]` short-circuit:
+ * prevents mixed LIVE+TRIAL cure replies from marking stripped TRIAL items `silent: true`
+ * (which would trigger `enfSilent`, `drv_uncured++`, and FUM re-calls).
+ */
+export function evaluateTrialSkippedCureItem(
+  item: CureRuleItemLike | null | undefined,
+  cureTrialResend = false,
+): TrialSkippedCureVerdict {
+  if (!cureTrialResend && item && item.trial_skipped === true) {
+    return {
+      handled: true,
+      status: 'UNCURED',
+      why: 'skipped LLM cure under cure_trial_resend=false (0 enforced K- defects)',
+      response_line: null,
+      trial_skipped: true,
+      silent: false,
+    };
+  }
+  return { handled: false };
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim D-d1 `Enforcer Build` / `Alt Judge Enforcer Build` /
+ * `R2 Alt Judge Enforcer Build`: keeps only `K-S3` (and `enfLive`) rows so demoted `K-W` /
+ * `K-CMT` rows never trigger paid Judge Enforcer LLM calls.
+ */
+export function filterEnforcerFollowupRows<T extends CureRuleItemLike>(rows: T[] | null | undefined): T[] {
+  return (rows || []).filter(r => Boolean(r && r.rule === 'K-S3' && enfLive(r)));
+}
+
+export interface CloseEnforcerGateResult {
+  cec_skip: boolean;
+  why: string;
+  run_token: unknown;
+}
+
+export interface CloseEnforcerSkippedRecord {
+  cec: {
+    skipped: true;
+    why: string;
+    confirmed: unknown[];
+    rows: unknown[];
+    no_answer: unknown[];
+    errors: unknown[];
+  };
+  cec_log: Array<{
+    run_token: unknown;
+    item: 'SKIPPED';
+    rule: 'E-CLOSECON';
+    cure_status: 'NOT CHECKED';
+    cure_reason: string;
+  }>;
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim B (`Close Enforcer Build` + `Close Enforcer Record` L44):
+ * disables the paid LLM `E-CLOSECON` call unless `initSeats.close_enforcer_llm === true`,
+ * returning a non-null `skipped: true` record compatible with all downstream consumers.
+ */
+export function evaluateCloseEnforcerGate(
+  initSeats?: { close_enforcer_llm?: boolean; run_token?: unknown } | null,
+): CloseEnforcerGateResult {
+  const rt = initSeats ? (initSeats.run_token ?? null) : null;
+  if (initSeats && initSeats.close_enforcer_llm === true) {
+    return { cec_skip: false, why: '', run_token: rt };
+  }
+  return {
+    cec_skip: true,
+    why: 'disabled by Rev 45 Trim B (deterministic Close Enforcer active)',
+    run_token: rt,
+  };
+}
+
+export function buildCloseEnforcerSkippedRecord(
+  runToken: unknown,
+  why = 'disabled by Rev 45 Trim B (deterministic Close Enforcer active)',
+): CloseEnforcerSkippedRecord {
+  return {
+    cec: {
+      skipped: true,
+      why,
+      confirmed: [],
+      rows: [],
+      no_answer: [],
+      errors: [],
+    },
+    cec_log: [
+      {
+        run_token: runToken ?? null,
+        item: 'SKIPPED',
+        rule: 'E-CLOSECON',
+        cure_status: 'NOT CHECKED',
+        cure_reason: why,
+      },
+    ],
+  };
+}

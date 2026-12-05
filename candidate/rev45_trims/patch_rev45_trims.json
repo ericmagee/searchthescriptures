@@ -1,0 +1,430 @@
+{
+  "name": "REV45-TRIMS-OFFLINE-CANDIDATE",
+  "expect_base_versionId": "4b6f15e3-eed7-4ec5-a697-61373667453a",
+  "expect_lib_sha16": "afbd768212d22e40",
+  "notes": "Offline Rev 45 Trims A-D stacked on live Main Rev 44 (4b6f15e3, canon_md5 408d695a83c8916019676400126987ae). Zero connection changes, zero Child workflow edits (BUG-45417-5 parallel Panel Cure remains separate as Rev 46). Strictly offline.",
+  "packages": [
+    {
+      "id": "A",
+      "label": "REV45-TRIM-A (Strip TRIAL !enfLive items from Cure prompts across Panel 1/2/3, Alternate, R2 Alternate, Single Judge + LIB[1056] mixed-batch silence/FUM guard + LIB[2000/2002] trial_stripped propagation)"
+    },
+    {
+      "id": "B",
+      "label": "REV45-TRIM-B (Gate Close Enforcer Build LLM call behind Init Seats close_enforcer_llm===true, default false, preserving run_token so Close Enforcer Record L44 skips cleanly with zero downstream nulls; Judge Contradiction Build/Record untouched)"
+    },
+    {
+      "id": "C",
+      "label": "REV45-TRIM-C (Disable pkgLAYB-only re-calls across all 7 *B Build nodes via Init Seats layb_resend===true, default false, symmetric Defender/Challenger, keeping LAY.check/lay_check telemetry plus BAR/PIN/UN/PLY untouched)"
+    },
+    {
+      "id": "D",
+      "label": "REV45-TRIM-D (d1: K-W and K-CMT -> TRIAL in LIB[514], LIB[2215/2237/2244], Panel Cure Needed?, Enforcer Build, Alt/R2 Alt Judge Enforcer Build, LIB[3208/3249]; d2: E-ASSUME advisory-only via Assume Check Record L98-99, LIB[3564/2929/2947/2784/2788/2803/3565], Init Seats assume_enforce===true default false)"
+    }
+  ],
+  "ops": [
+    {
+      "trim": "A",
+      "id": "a_lib_cureverdicts_ct_flag",
+      "target": "lib",
+      "lib_index": 1036,
+      "find": "function cureVerdicts(items,reply,broken,rounds){const U=s=>String(s).toUpperCase();",
+      "replace": "function cureVerdicts(items,reply,broken,rounds){const __ctTrial=(()=>{try{return typeof $==='function'&&(($('Init Seats').first().json||{}).cure_trial_resend===true);}catch(e){return false;}})();const U=s=>String(s).toUpperCase();"
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_cureverdicts_trial_skipped_guard",
+      "target": "lib",
+      "lib_index": 1056,
+      "find": "  if(!respOf(x)&&!(x.rule==='K-B'&&(wd.has(U(x.link))||cureRest(o,x).length))&&!(x.rule==='K-RUL'&&krulCure(x,reply.text,R,'').st==='CURED')){ /* pkgKRC */const z=res('UNCURED','no written response',null);z.silent=!o.malformed.find(l=>cureOwn(l,x));return z;}",
+      "replace": "  if(!__ctTrial&&x&&!enfLive(x)&&(x.trial_skipped||(reply&&reply.trial_stripped))){const z=res('UNCURED','skipped LLM cure under cure_trial_resend=false (0 enforced K- defects)',null);z.trial_skipped=true;return z;}\n  if(!respOf(x)&&!(x.rule==='K-B'&&(wd.has(U(x.link))||cureRest(o,x).length))&&!(x.rule==='K-RUL'&&krulCure(x,reply.text,R,'').st==='CURED')){ /* pkgKRC */const z=res('UNCURED','no written response',null);z.silent=!o.malformed.find(l=>cureOwn(l,x));return z;}"
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_fum_noq_skip_trial_stripped",
+      "target": "lib",
+      "lib_index": 1956,
+      "find": " const noq=v.filter(x=>x.status!=='CURED'&&/^(?:K-W|K-CON|K-S3)$/.test(x.rule)&&x.response&&/^\\s*NOT\\s+HELD\\b/i.test(String(x.response)));",
+      "replace": " const noq=v.filter(x=>!x.trial_skipped&&x.status!=='CURED'&&/^(?:K-W|K-CON|K-S3)$/.test(x.rule)&&x.response&&/^\\s*NOT\\s+HELD\\b/i.test(String(x.response)));"
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_fum_ks3_skip_trial_stripped",
+      "target": "lib",
+      "lib_index": 1957,
+      "find": " const ks3=v.filter(x=>x.status!=='CURED'&&x.rule==='K-S3'&&x.response&&!/^\\s*NOT\\s+HELD\\b/i.test(String(x.response))&&!miss.includes(x)&&!noq.includes(x));",
+      "replace": " const ks3=v.filter(x=>!x.trial_skipped&&x.status!=='CURED'&&x.rule==='K-S3'&&x.response&&!/^\\s*NOT\\s+HELD\\b/i.test(String(x.response))&&!miss.includes(x)&&!noq.includes(x));"
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_norm_panel_single_trial_stripped_flag",
+      "target": "lib",
+      "lib_index": 2000,
+      "find": "const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);",
+      "replace": "const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const __tst=!!((src&&src.trial_stripped)||(it.json&&it.json.cure&&it.json.cure.trial_stripped)||__ts);"
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_norm_panel_single_trial_stripped_reply",
+      "target": "lib",
+      "lib_index": 2000,
+      "find": "if(reply&&typeof reply==='object')reply.cc_calls=__cc;",
+      "replace": "if(reply&&typeof reply==='object'){reply.cc_calls=__cc;if(__tst)reply.trial_stripped=true;}"
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_norm_alt_trial_stripped_flag",
+      "target": "lib",
+      "lib_index": 2002,
+      "find": "const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);",
+      "replace": "const __ts=!!(it.json&&it.json.cure&&it.json.cure.trial_only_skip);const __tst=!!((src&&src.trial_stripped)||(it.json&&it.json.cure&&it.json.cure.trial_stripped)||__ts);"
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_norm_alt_trial_stripped_reply",
+      "target": "lib",
+      "lib_index": 2002,
+      "find": "if(reply&&typeof reply==='object')reply.cc_calls=__cc;",
+      "replace": "if(reply&&typeof reply==='object'){reply.cc_calls=__cc;if(__tst)reply.trial_stripped=true;}"
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_panel_cure_build_mark_trial_skipped",
+      "target": "lib",
+      "lib_index": 3333,
+      "find": "const __ctTrial=(($('Init Seats').first().json||{}).cure_trial_resend===true);const __hasEnf=items.some(x=>enfLive(x)||enfSilent(x));if(!s||!items.length)return [{json:{cure:{who:'panel',idx:i,seat:s?s.seat:null,skip:'no violation in this seat',items:[]}}}];if(!__ctTrial&&!__hasEnf){items.forEach(x=>{if(x&&typeof x==='object')x.trial_skipped=true;});return [{json:{cure:{who:'panel',idx:i,seat:s.seat,skip:'trial-only items (0 enforced K- defects; cure_trial_resend=false)',trial_only_skip:true,items}}}];}",
+      "replace": "const __ctTrial=(($('Init Seats').first().json||{}).cure_trial_resend===true);const __hasEnf=items.some(x=>enfLive(x)||enfSilent(x));if(!s||!items.length)return [{json:{cure:{who:'panel',idx:i,seat:s?s.seat:null,skip:'no violation in this seat',items:[]}}}];if(!__ctTrial)items.forEach(x=>{if(x&&typeof x==='object'&&!(enfLive(x)||enfSilent(x)))x.trial_skipped=true;});if(!__ctTrial&&!__hasEnf)return [{json:{cure:{who:'panel',idx:i,seat:s.seat,skip:'trial-only items (0 enforced K- defects; cure_trial_resend=false)',trial_only_skip:true,trial_stripped:true,items}}}];"
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_panel_cure_build_filter_prompt",
+      "target": "lib",
+      "lib_index": 3339,
+      "find": "const __rt0=__rt||(P&&P.run_token)||null;return [{json:{...(__rt0?{run_token:__rt0}:{}),cure:{...(__rt0?{run_token:__rt0}:{}),who:'panel',idx:i,seat:s.seat,fam:jd.fam,jidx,model:jd.api_model,items,broken:cureBroken(wt),rounds:cureRounds(jd.body),body:cureBody(jd.fam,jd.body,answer,cureAsk(items,cureBroken(wt))+POSTURE.quote(items,jd.posture))}}}];",
+      "replace": "const __askItems=__ctTrial?items:items.filter(x=>enfLive(x)||enfSilent(x));const __rt0=__rt||(P&&P.run_token)||null;return [{json:{...(__rt0?{run_token:__rt0}:{}),cure:{...(__rt0?{run_token:__rt0}:{}),who:'panel',idx:i,seat:s.seat,fam:jd.fam,jidx,model:jd.api_model,trial_stripped:!__ctTrial&&__askItems.length<items.length,items,broken:cureBroken(wt),rounds:cureRounds(jd.body),body:cureBody(jd.fam,jd.body,answer,cureAsk(__askItems,cureBroken(wt))+POSTURE.quote(__askItems,jd.posture))}}}];"
+    },
+    {
+      "trim": "A",
+      "id": "a_map_insert_single_cure_build_enf_helpers",
+      "target": "map_insert",
+      "key": "Cure Build",
+      "after_entry": [
+        512,
+        514
+      ],
+      "entries": [
+        [
+          515,
+          519
+        ]
+      ]
+    },
+    {
+      "trim": "A",
+      "id": "a_map_insert_alt_cure_build_enf_helpers",
+      "target": "map_insert",
+      "key": "Alternate Cure Build",
+      "after_entry": [
+        512,
+        514
+      ],
+      "entries": [
+        [
+          515,
+          519
+        ]
+      ]
+    },
+    {
+      "trim": "A",
+      "id": "a_map_insert_r2_alt_cure_build_enf_helpers",
+      "target": "map_insert",
+      "key": "R2 Alternate Cure Build",
+      "after_entry": [
+        512,
+        514
+      ],
+      "entries": [
+        [
+          515,
+          519
+        ]
+      ]
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_alt_cure_build_flag",
+      "target": "lib",
+      "lib_index": 3340,
+      "find": "const out=[];",
+      "replace": "const __ctTrial=(()=>{try{return ($('Init Seats').first().json||{}).cure_trial_resend===true;}catch(e){return false;}})();const out=[];"
+    },
+    {
+      "trim": "A",
+      "id": "a_lib_alt_cure_build_filter_prompt",
+      "target": "lib",
+      "lib_index": 3344,
+      "find": " const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;const __art=r.run_token||a.run_token||(String((a&&a.body&&a.body.prompt_cache_key)||'').split(':')[0]||null);const __aps=a.pool_seat||a.seat;out.push({json:{...(__art?{run_token:__art}:{}),pool_seat:__aps,cure:{...(__art?{run_token:__art}:{}),who:'alternate',k,idx:a.idx,seat:a.seat,pool_seat:__aps,fam:__afam,jidx:__ajidx,model:a.api_model,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(r.drv,cureBroken(wt))+POSTURE.quote(r.drv,a.posture))}}});});",
+      "replace": " const __afam=a.fam||'openrouter';const __ajidx=CURE_FAMS.indexOf(__afam)>=0?CURE_FAMS.indexOf(__afam):5;const __art=r.run_token||a.run_token||(String((a&&a.body&&a.body.prompt_cache_key)||'').split(':')[0]||null);const __aps=a.pool_seat||a.seat;const __hasEnf=r.drv.some(x=>enfLive(x)||enfSilent(x));if(!__ctTrial)r.drv.forEach(x=>{if(x&&typeof x==='object'&&!(enfLive(x)||enfSilent(x)))x.trial_skipped=true;});if(!__ctTrial&&!__hasEnf){out.push({json:{...(__art?{run_token:__art}:{}),pool_seat:__aps,cure:{...(__art?{run_token:__art}:{}),who:'alternate',k,idx:a.idx,seat:a.seat,pool_seat:__aps,fam:__afam,jidx:__ajidx,model:a.api_model,skip:'trial-only items (0 enforced K- defects; cure_trial_resend=false)',trial_only_skip:true,trial_stripped:true,items:r.drv}}});return;}const __askDrv=__ctTrial?r.drv:r.drv.filter(x=>enfLive(x)||enfSilent(x));out.push({json:{...(__art?{run_token:__art}:{}),pool_seat:__aps,cure:{...(__art?{run_token:__art}:{}),who:'alternate',k,idx:a.idx,seat:a.seat,pool_seat:__aps,fam:__afam,jidx:__ajidx,model:a.api_model,trial_stripped:!__ctTrial&&__askDrv.length<r.drv.length,items:r.drv,broken:cureBroken(wt),rounds:cureRounds(a.body),body:cureBody(__afam,a.body,answer,cureAsk(__askDrv,cureBroken(wt))+POSTURE.quote(__askDrv,a.posture))}}});});"
+    },
+    {
+      "trim": "A",
+      "id": "a_map_single_cure_build_prep",
+      "target": "map_edit",
+      "key": "Cure Build",
+      "p_index": 333,
+      "find": "if(!fam||typeof answer!=='string'||!items.length)return [{json:{cure:{who:'single',skip:'no request could be built (family '+B.jidx+')',items}}}];",
+      "replace": "const __sc=(()=>{try{return $('Init Seats').first().json||{};}catch(e){return {};}})();const __srt=__sc.run_token||B.run_token||null;const __sseat=__sc.single_judge||B.judge_model;const __ctTrial=__sc.cure_trial_resend===true;if(!__ctTrial)items.forEach(x=>{if(x&&typeof x==='object'&&!(enfLive(x)||enfSilent(x)))x.trial_skipped=true;});const __askItems=__ctTrial?items:items.filter(x=>enfLive(x)||enfSilent(x));if(!fam||typeof answer!=='string'||!items.length)return [{json:{...(__srt?{run_token:__srt}:{}),cure:{...(__srt?{run_token:__srt}:{}),who:'single',seat:__sseat,skip:'no request could be built (family '+B.jidx+')',items}}}];"
+    },
+    {
+      "trim": "A",
+      "id": "a_map_single_cure_build_filter_prompt",
+      "target": "map_edit",
+      "key": "Cure Build",
+      "p_index": 334,
+      "find": "const __sc=(()=>{try{return $('Init Seats').first().json||{};}catch(e){return {};}})();const __srt=__sc.run_token||B.run_token||null;const __sseat=__sc.single_judge||B.judge_model;return [{json:{...(__srt?{run_token:__srt}:{}),cure:{...(__srt?{run_token:__srt}:{}),who:'single',seat:__sseat,fam,jidx:__cjidx,model:B.judge_model,items,broken:cureBroken(answer),rounds:cureRounds(B.verdictBody),body:cureBody(fam,B.verdictBody,answer,cureAsk(items,cureBroken(answer))+__sjQuote(items))}}}];",
+      "replace": "if(!__ctTrial&&!__askItems.length)return [{json:{...(__srt?{run_token:__srt}:{}),cure:{...(__srt?{run_token:__srt}:{}),who:'single',seat:__sseat,skip:'trial-only items (0 enforced K- defects; cure_trial_resend=false)',trial_only_skip:true,trial_stripped:true,items}}}];return [{json:{...(__srt?{run_token:__srt}:{}),cure:{...(__srt?{run_token:__srt}:{}),who:'single',seat:__sseat,fam,jidx:__cjidx,model:B.judge_model,trial_stripped:!__ctTrial&&__askItems.length<items.length,items,broken:cureBroken(answer),rounds:cureRounds(B.verdictBody),body:cureBody(fam,B.verdictBody,answer,cureAsk(__askItems,cureBroken(answer))+__sjQuote(__askItems))}}}];"
+    },
+    {
+      "trim": "B",
+      "id": "b_init_seats_close_enforcer_llm_flag",
+      "target": "node",
+      "node": "Init Seats",
+      "find": "e_one_enabled:(b.e_one_enabled===true)",
+      "replace": "e_one_enabled:(b.e_one_enabled===true),close_enforcer_llm:(b.close_enforcer_llm===true)"
+    },
+    {
+      "trim": "B",
+      "id": "b_close_enforcer_build_gate",
+      "target": "node",
+      "node": "Close Enforcer Build",
+      "find": "const miss=F?['cr1','cr2','cr3','cr4','gr1','gr2','dr3','dr4'].filter(k=>!String(F[k]||'').trim()):['all rounds'];\nif(!F||!ds||F&&(!String(F.cr4||'').trim()&&!String(F.dr4||'').trim()))return [{json:{cec_skip:true,why:!F?'no rounds found':!ds?'no ENFORCER model_config row':'no closing round',run_token:S.run_token}}];",
+      "replace": "const miss=F?['cr1','cr2','cr3','cr4','gr1','gr2','dr3','dr4'].filter(k=>!String(F[k]||'').trim()):['all rounds'];\nif(S.close_enforcer_llm!==true)return [{json:{cec_skip:true,why:'disabled by Rev 45 Trim B (deterministic Close Enforcer active)',run_token:S.run_token}}];\nif(!F||!ds||F&&(!String(F.cr4||'').trim()&&!String(F.dr4||'').trim()))return [{json:{cec_skip:true,why:!F?'no rounds found':!ds?'no ENFORCER model_config row':'no closing round',run_token:S.run_token}}];"
+    },
+    {
+      "trim": "C",
+      "id": "c_init_seats_layb_resend_flag",
+      "target": "node",
+      "node": "Init Seats",
+      "find": "close_enforcer_llm:(b.close_enforcer_llm===true)",
+      "replace": "close_enforcer_llm:(b.close_enforcer_llm===true),layb_resend:(b.layb_resend===true)"
+    },
+    {
+      "trim": "C",
+      "id": "c_c1b_build_layb_gate",
+      "target": "stub_upgrade",
+      "node": "C1B Build",
+      "find": "if(!c.applies)return pass('no round text',c);if(c.pass&&!__ln)return pass(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested',c);",
+      "replace": "if(!c.applies)return pass('no round text',c);const __layResend=(($('Init Seats').first().json||{}).layb_resend===true);if(c.pass&&(!__ln||!__layResend))return pass((__ln?'pkgLAYB telemetry only (layb_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested')),c);"
+    },
+    {
+      "trim": "C",
+      "id": "c_d2b_build_layb_gate",
+      "target": "stub_upgrade",
+      "node": "D2B Build",
+      "find": "if(!c.applies)return pass('no round text',c);if(c.pass&&!__ln)return pass(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested',c);",
+      "replace": "if(!c.applies)return pass('no round text',c);const __layResend=(($('Init Seats').first().json||{}).layb_resend===true);if(c.pass&&(!__ln||!__layResend))return pass((__ln?'pkgLAYB telemetry only (layb_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested')),c);"
+    },
+    {
+      "trim": "C",
+      "id": "c_c2b_build_layb_gate",
+      "target": "stub_upgrade",
+      "node": "C2B Build",
+      "find": "if(!c.applies)return pass('no round text',c);if(c.pass&&!__pin.length&&!__ln)return pass(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested',c);",
+      "replace": "if(!c.applies)return pass('no round text',c);const __layResend=(($('Init Seats').first().json||{}).layb_resend===true);if(c.pass&&!__pin.length&&(!__ln||!__layResend))return pass((__ln?'pkgLAYB telemetry only (layb_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested')),c);"
+    },
+    {
+      "trim": "C",
+      "id": "c_d3b_build_layb_gate",
+      "target": "stub_upgrade",
+      "node": "D3B Build",
+      "find": "if(!c.applies)return pass('no round text',c);const __plyResend=(($('Init Seats').first().json||{}).ply_resend===true);\nif(c.pass&&!__ln&&(!__pn||!__plyResend))return pass((__pn?'ASK 654 PLY telemetry only (ply_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested')),c);",
+      "replace": "if(!c.applies)return pass('no round text',c);const __plyResend=(($('Init Seats').first().json||{}).ply_resend===true);const __layResend=(($('Init Seats').first().json||{}).layb_resend===true);\nif(c.pass&&(!__ln||!__layResend)&&(!__pn||!__plyResend))return pass(((__ln&&!__layResend)?'pkgLAYB telemetry only (layb_resend=false)':(__pn?'ASK 654 PLY telemetry only (ply_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested'))),c);"
+    },
+    {
+      "trim": "C",
+      "id": "c_c3b_build_layb_gate",
+      "target": "stub_upgrade",
+      "node": "C3B Build",
+      "find": "if(!c.applies)return pass('no round text',c);if(c.pass&&!__ln)return pass(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested',c);",
+      "replace": "if(!c.applies)return pass('no round text',c);const __layResend=(($('Init Seats').first().json||{}).layb_resend===true);if(c.pass&&(!__ln||!__layResend))return pass((__ln?'pkgLAYB telemetry only (layb_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested')),c);"
+    },
+    {
+      "trim": "C",
+      "id": "c_d4b_build_layb_gate",
+      "target": "stub_upgrade",
+      "node": "D4B Build",
+      "find": "if(!c.applies)return pass('no round text',c);const __plyResend=(($('Init Seats').first().json||{}).ply_resend===true);\nif(c.pass&&!__ln&&!__un.length&&(!__pn||!__plyResend))return pass((__pn?'ASK 654 PLY telemetry only (ply_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested')),c);",
+      "replace": "if(!c.applies)return pass('no round text',c);const __plyResend=(($('Init Seats').first().json||{}).ply_resend===true);const __layResend=(($('Init Seats').first().json||{}).layb_resend===true);\nif(c.pass&&(!__ln||!__layResend)&&!__un.length&&(!__pn||!__plyResend))return pass(((__ln&&!__layResend)?'pkgLAYB telemetry only (layb_resend=false)':(__pn?'ASK 654 PLY telemetry only (ply_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested'))),c);"
+    },
+    {
+      "trim": "C",
+      "id": "c_c4b_build_layb_gate",
+      "target": "stub_upgrade",
+      "node": "C4B Build",
+      "find": "if(!c.applies)return pass('no round text',c);if(c.pass&&!__ln)return pass(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested',c);",
+      "replace": "if(!c.applies)return pass('no round text',c);const __layResend=(($('Init Seats').first().json||{}).layb_resend===true);if(c.pass&&(!__ln||!__layResend))return pass((__ln?'pkgLAYB telemetry only (layb_resend=false)':(c.rebutted.length?'every harvested sentence rebuts the other side (NOT A REQUIREMENT verified)':'no barred move harvested')),c);"
+    },
+    {
+      "trim": "D",
+      "id": "d1_lib_enf_status_kw_trial",
+      "target": "lib",
+      "lib_index": 514,
+      "find": "'K-W':'LIVE','K-S3':'LIVE','C4-RENUM':'TRIAL','C4-PRESS':'TRIAL','K-CON':'LIVE','K-CMT':'LIVE'",
+      "replace": "'K-W':'TRIAL','K-S3':'LIVE','C4-RENUM':'TRIAL','C4-PRESS':'TRIAL','K-CON':'LIVE','K-CMT':'TRIAL'"
+    },
+    {
+      "trim": "D",
+      "id": "d1_lib_kw_audit_v30_trial_text",
+      "target": "lib",
+      "lib_index": 2215,
+      "find": "LIVE rule: left uncured after the cure, it removes the seat.",
+      "replace": "TRIAL rule: recorded only; left uncured after the cure, it removes no seat."
+    },
+    {
+      "trim": "D",
+      "id": "d1_lib_kw_audit_v31_trial_text",
+      "target": "lib",
+      "lib_index": 2237,
+      "find": "LIVE rule: left uncured after the cure, it removes the seat.",
+      "replace": "TRIAL rule: recorded only; left uncured after the cure, it removes no seat."
+    },
+    {
+      "trim": "D",
+      "id": "d1_lib_kcmt_audit_v33_trial_text",
+      "target": "lib",
+      "lib_index": 2244,
+      "find": "LIVE rule: left unanswered after the cure, it removes the seat;",
+      "replace": "TRIAL rule: recorded only; left unanswered after the cure, it removes no seat;"
+    },
+    {
+      "trim": "D",
+      "id": "d1_lib_alt_enforcer_items_ks3_only",
+      "target": "lib",
+      "lib_index": 3208,
+      "find": "(r.rule==='K-W'||r.rule==='K-S3')",
+      "replace": "r.rule==='K-S3'"
+    },
+    {
+      "trim": "D",
+      "id": "d1_lib_alt_enforcer_skip_note_ks3",
+      "target": "lib",
+      "lib_index": 3249,
+      "find": "(the alternate K-W check built no call)",
+      "replace": "(the alternate K-S3 check built no call)"
+    },
+    {
+      "trim": "D",
+      "id": "d1_map_alt_judge_enforcer_eak_has_ks3_only",
+      "target": "map_edit",
+      "key": "Alt Judge Enforcer Build",
+      "p_index": 27,
+      "find": "(r.rule==='K-W'||r.rule==='K-S3')",
+      "replace": "r.rule==='K-S3'"
+    },
+    {
+      "trim": "D",
+      "id": "d1_map_r2_alt_judge_enforcer_eak_has_ks3_only",
+      "target": "map_edit",
+      "key": "R2 Alt Judge Enforcer Build",
+      "p_index": 27,
+      "find": "(r.rule==='K-W'||r.rule==='K-S3')",
+      "replace": "r.rule==='K-S3'"
+    },
+    {
+      "trim": "D",
+      "id": "d1_node_enforcer_build_ks3_only",
+      "target": "stub_upgrade",
+      "node": "Enforcer Build",
+      "find": "const rows=(PCC.enforcer_log||[]).filter(r=>r&&(r.rule==='K-W'||r.rule==='K-S3'));",
+      "replace": "const rows=(PCC.enforcer_log||[]).filter(r=>r&&r.rule==='K-S3');"
+    },
+    {
+      "trim": "D",
+      "id": "d1_node_enforcer_build_skip_why_ks3",
+      "target": "stub_upgrade",
+      "node": "Enforcer Build",
+      "find": "'no K-W or K-S3 item was asked'",
+      "replace": "'no K-S3 item was asked (K-W is TRIAL)'"
+    },
+    {
+      "trim": "D",
+      "id": "d2_init_seats_assume_enforce_flag",
+      "target": "node",
+      "node": "Init Seats",
+      "find": "layb_resend:(b.layb_resend===true)",
+      "replace": "layb_resend:(b.layb_resend===true),assume_enforce:(b.assume_enforce===true)"
+    },
+    {
+      "trim": "D",
+      "id": "d2_node_assume_check_record_flag",
+      "target": "node",
+      "node": "Assume Check Record",
+      "find": "const M524=/EVERY VERSE THE/.test(String(((((B.body||{}).messages||[])[1])||{}).content||'')); /* ASK 531 (pkgACX): the 524 scope marker */",
+      "replace": "const M524=/EVERY VERSE THE/.test(String(((((B.body||{}).messages||[])[1])||{}).content||'')); /* ASK 531 (pkgACX): the 524 scope marker */const __assEnf=(()=>{try{return ($('Init Seats').first().json||{}).assume_enforce===true;}catch(e){return false;}})();"
+    },
+    {
+      "trim": "D",
+      "id": "d2_node_assume_check_record_trial_log",
+      "target": "node",
+      "node": "Assume Check Record",
+      "find": " .concat(items.map(it=>log({seat:it.seat,item:'premise listed against the '+it.side.toLowerCase()+' '+it.n+' FACT '+(it.k||'?'),flagged_line:'ASSUMES: '+it.fact,cure_status:M524?'ITEM (ENFORCED)':'ITEM (TRIAL)',\n  cure_reason:'E-ASSUME: the judge SPARED premise '+it.n+'; both readers find no verse quoted in the answering block that states \"'+it.fact+'\", and the ruling names none. '+(M524?'ENFORCED (pkgACX, ASK 531): sent back to the seat.':'RECORD-ONLY TRIAL (VP4): nothing is sent back and no seat is removed.')})));",
+      "replace": " .concat(items.map(it=>log({seat:it.seat,item:'premise listed against the '+it.side.toLowerCase()+' '+it.n+' FACT '+(it.k||'?'),flagged_line:'ASSUMES: '+it.fact,cure_status:(M524&&__assEnf)?'ITEM (ENFORCED)':'ITEM (TRIAL)',\n  cure_reason:'E-ASSUME: the judge SPARED premise '+it.n+'; both readers find no verse quoted in the answering block that states \"'+it.fact+'\", and the ruling names none. '+((M524&&__assEnf)?'ENFORCED (pkgACX, ASK 531): sent back to the seat.':'RECORD-ONLY TRIAL (pkgACX, Rev 45 Trim D2): nothing is sent back and no seat is removed.')})));"
+    },
+    {
+      "trim": "D",
+      "id": "d2_lib_sendback_build_gate_acx_push",
+      "target": "lib",
+      "lib_index": 3564,
+      "find": "try{const __acx=acx531Acx();if(__acx&&__acx.m524){",
+      "replace": "try{const __acx=acx531Acx();const __assEnf=(()=>{try{return typeof $==='function'&&(($('Init Seats').first().json||{}).assume_enforce===true);}catch(e){return false;}})();if(__assEnf&&__acx&&__acx.m524){"
+    },
+    {
+      "trim": "D",
+      "id": "d2_lib_sendback_build_sbpri_demote_assume",
+      "target": "lib",
+      "lib_index": 2929,
+      "find": "const __sbPri=x=>{if(!x)return 9;const r=x.rule;if(r==='E-ASSUME'||r==='E-PREM'||r==='E-KSC'||r==='E-B7'||r==='E-RES'||r==='E-VOID')return 0;if(r==='E-IMP'||r==='E-MNP'||r==='E-PAB'||r==='E-R398'||r==='E-UNG'||r==='E-COL'||r==='E-HOLD'||(r==='E-LAY'&&!(x.lay&&x.lay.trial)))return 1;if(r==='E-ANS')return 2;if(r==='E-LAY')return 3;if(r==='E-REVCLOSE'||r==='E-L2G'||r==='E-GRT'||x.rvc||x.l2g||x.grt3)return 4;return 2;};",
+      "replace": "const __assEnf=(()=>{try{return typeof $==='function'&&(($('Init Seats').first().json||{}).assume_enforce===true);}catch(e){return false;}})();const __sbPri=x=>{if(!x)return 9;const r=x.rule;if((r==='E-ASSUME'&&__assEnf)||r==='E-PREM'||r==='E-KSC'||r==='E-B7'||r==='E-RES'||r==='E-VOID')return 0;if(r==='E-IMP'||r==='E-MNP'||r==='E-PAB'||r==='E-R398'||r==='E-UNG'||r==='E-COL'||r==='E-HOLD'||(r==='E-LAY'&&!(x.lay&&x.lay.trial)))return 1;if(r==='E-ANS')return 2;if(r==='E-LAY')return 3;if(r==='E-ASSUME'||r==='E-REVCLOSE'||r==='E-L2G'||r==='E-GRT'||x.rvc||x.l2g||x.grt3)return 4;return 2;};"
+    },
+    {
+      "trim": "D",
+      "id": "d2_lib_sendback_build_acxR_trial_text",
+      "target": "lib",
+      "lib_index": 2947,
+      "find": "const __acxR=i=>{if(!i.acx)return '';const s=String(i.acx.side||'').toLowerCase(),S=i.acx.side==='CHALLENGER'?'CHALLENGER ':'',n=i.acx.n;return '\\nTHE ASSUMPTION RULE (E-ASSUME, ENFORCED, pkgACX):",
+      "replace": "const __acxR=i=>{if(!i.acx)return '';const s=String(i.acx.side||'').toLowerCase(),S=i.acx.side==='CHALLENGER'?'CHALLENGER ':'',n=i.acx.n;return '\\nTHE ASSUMPTION RULE (E-ASSUME, '+(__assEnf?'ENFORCED':'TRIAL: record-only; removes no seat')+', pkgACX):"
+    },
+    {
+      "trim": "D",
+      "id": "d2_lib_sendback_record_silence_guard",
+      "target": "lib",
+      "lib_index": 2784,
+      "find": "const silent=!a&&!err&&!named&&!it.grt2&&!it.rvc&&!it.grt3&&!it.l2g&&!(it.rule==='E-LAY'&&it.lay&&it.lay.trial);",
+      "replace": "const __assEnfSB=(()=>{try{return typeof $==='function'&&(($('Init Seats').first().json||{}).assume_enforce===true);}catch(e){return false;}})();const silent=!a&&!err&&!named&&!it.grt2&&!it.rvc&&!it.grt3&&!it.l2g&&!(it.rule==='E-LAY'&&it.lay&&it.lay.trial)&&!(it.rule==='E-ASSUME'&&!__assEnfSB);"
+    },
+    {
+      "trim": "D",
+      "id": "d2_lib_sendback_record_cure_reason_label",
+      "target": "lib",
+      "lib_index": 2788,
+      "find": "it.acx?' | CURE (ASSUMPTION ENFORCED, pkgACX): ':",
+      "replace": "it.acx?' | CURE (ASSUMPTION '+(__assEnfSB?'ENFORCED':'TRIAL: it removes no seat')+', pkgACX): ':"
+    },
+    {
+      "trim": "D",
+      "id": "d2_lib_sendback_record_acxm_guard",
+      "target": "lib",
+      "lib_index": 2803,
+      "find": "  if(it.acx&&__ec&&__ec.status!=='CURED'&&!silent&&!err){if(rows[rows.length-1].cure_status!=='UNCURED'&&!__oaSkip(it,a,rows[rows.length-1],b.seat))(ACXM[b.seat]=ACXM[b.seat]||[]).push(it.sid+' (E-ASSUME '+String(it.item||'').slice(0,60)+': '+String(__ec.why).slice(0,160)+')');rows[rows.length-1].cure_status='UNCURED';}\n  else if(it.acx&&__ec&&__ec.status==='CURED'&&rows[rows.length-1].cure_status!=='UNCURED')rows[rows.length-1].cure_status='CURED';",
+      "replace": "  if(it.acx&&__ec){if(__assEnfSB){if(__ec.status!=='CURED'&&!silent&&!err){if(rows[rows.length-1].cure_status!=='UNCURED'&&!__oaSkip(it,a,rows[rows.length-1],b.seat))(ACXM[b.seat]=ACXM[b.seat]||[]).push(it.sid+' (E-ASSUME '+String(it.item||'').slice(0,60)+': '+String(__ec.why).slice(0,160)+')');rows[rows.length-1].cure_status='UNCURED';}else if(__ec.status==='CURED'&&rows[rows.length-1].cure_status!=='UNCURED')rows[rows.length-1].cure_status='CURED';}else if(rows[rows.length-1].cure_status!=='UNCURED'){rows[rows.length-1].cure_status=__ec.status==='CURED'?'CURED':'UNCURED';}}"
+    },
+    {
+      "trim": "D",
+      "id": "d2_lib_sendback_record_drv_uncured_guard",
+      "target": "lib",
+      "lib_index": 3565,
+      "find": " for(const [seat,its] of Object.entries(ACXM)){const i=bodies.findIndex(x=>__seatOf(x)===seat);if(i<0)continue;const bb=JSON.parse(bodies[i]);const p=bb.payload;\n  p.drv_uncured=(p.drv_uncured||0)+its.length;anySil=true;acx_counted.push({seat,items:its});\n  p.verdict_raw=p.verdict_raw+'\\n[AUDIT v65: ASSUMPTION UNCURED (pkgACX, ASK 531) -- SEAT: '+seat+'; ITEMS: '+its.join('; ')+'; counted in drv_uncured. REVIEW THIS ROW.]';bodies[i]=JSON.stringify(bb);}}",
+      "replace": " if((()=>{try{return typeof $==='function'&&(($('Init Seats').first().json||{}).assume_enforce===true);}catch(e){return false;}})())for(const [seat,its] of Object.entries(ACXM)){const i=bodies.findIndex(x=>__seatOf(x)===seat);if(i<0)continue;const bb=JSON.parse(bodies[i]);const p=bb.payload;\n  p.drv_uncured=(p.drv_uncured||0)+its.length;anySil=true;acx_counted.push({seat,items:its});\n  p.verdict_raw=p.verdict_raw+'\\n[AUDIT v65: ASSUMPTION UNCURED (pkgACX, ASK 531) -- SEAT: '+seat+'; ITEMS: '+its.join('; ')+'; counted in drv_uncured. REVIEW THIS ROW.]';bodies[i]=JSON.stringify(bb);}}"
+    }
+  ]
+}
