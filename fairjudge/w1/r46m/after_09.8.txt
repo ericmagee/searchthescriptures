@@ -102,7 +102,7 @@
     - Scope: 12 engine nodes, 23 library lines, and the MAP entries of Cure Build, Alternate Cure Build and R2 Alternate Cure Build now load LIB 515 to 519; no connection change; the child unchanged. Library sha bf39932f99f46a2c.
     - Why: cost. Trim B (no LLM call at the Close Enforcer) was not made, because the closing-contradiction breaks it would have stopped counting are found only by that call.
     - Status: live and UNEXERCISED until a run.
-  - REVISION 46, THE FOUR ORACLE LOSS REPAIRS OF RUN 45606 AND BUGS 45606-1 TO 4 (Revision 46 v2, Wall 14447, graded Wall 14448, live Wall 14451; Init with Guards, D3 Build, D4 Build, D3B Build, D4B Build, Build Save Body, Close Enforcer Record, Judge Contradiction Record and the Shared Library):
+  - REVISION 46, THE FOUR ORACLE LOSS REPAIRS OF RUN 45606 AND BUGS 45606-1 TO 4 (Revision 46; Init with Guards, D3 Build, D4 Build, D3B Build, D4B Build, Build Save Body, Close Enforcer Record, Judge Contradiction Record and the Shared Library):
     - Cause 1 (Repairs 1a and 1b): the Oracle's text on the Genesis 24 rows and the COMPLETE CONTRASTS and CLOSE COMPLETENESS texts (§5, THE ORACLE SEAT LAYS THE SERVED SIGHTS; §6, REPEATED-PRESS FRESHNESS and NO NEW VERSES IN CLOSE); the Genesis 24 verse sheet rows (§6, VERSE SHEET); the challenger's round 3 replies in the close press list (§11, ASK 628).
     - Cause 2 (Repairs 2a, 2b and 2c): the order-of-events text (§5); K-SU LIVE on WHICH HOLDS and collision lines, K-SU-AC TRIAL (§9, LIVE AND TRIAL; §11, ASK 534 rev 2); rule 2c, list only (§6, REQUIRED VERSES IN AN ANSWER BLOCK).
     - Cause 3 (Repairs 3a and 3c, item 3b): the both-sides text on "of the Holy Ghost" (§5); rule 3c, list only (§6); K-FCR3, TRIAL (§9).
@@ -110,5 +110,5 @@
     - Bugs: BUG-45606-1 (§9, the CARRIED BY gate), BUG-45606-2 (§9, pkgRCD), BUG-45606-4 (§9, S-C and K-KJV).
     - Scope: 9 engine nodes, 28 library lines, no connection change, the child unchanged. Library sha c107b164cf2883bf, 3,953 lines.
     - Why: run 45606 (Wall 14431).
-    - Limits: rules 2c and 3c re-call no round; in the replay of the 125 stored Oracle rounds 3 and 4, 34 of 72 rule 3c items on Matthew 1:18 stood on answers with no Spirit argument (Wall 14447, not re-run by the team; Wall 14448 N1).
+    - Limits: rules 2c and 3c re-call no round; in the replay of the 125 stored Oracle rounds 3 and 4, 34 of 72 rule 3c items on Matthew 1:18 stood on answers with no Spirit argument (Wall 14447).
     - Status: live and UNEXERCISED until a run.
