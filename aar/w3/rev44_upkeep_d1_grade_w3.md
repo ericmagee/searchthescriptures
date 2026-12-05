@@ -28,3 +28,8 @@ N1 (09.0 pair 3, optional). The test needs "PROVEN IN" directly followed by the 
 C. NOT DRAFTED items in the draft (S-I and S-K absent from the manual; the B.cands_only ordering; Package 2): agreed as out of this revision's scope. NOT CHECKED by me: whether the B.cands_only ordering needs a manual sentence.
 
 GRADE: 05.0, 09.0, 09.1, 09.7, 09.8 PASS AND TRUE. 09.6 NOT YET PASS on F1 alone.
+
+REGRADE OF DRAFT 2 (read 04:31 CST 12-05). pairs_rev44.json md5 cb75db2681f06cdfdcf079f560de3f00. Compared with draft 1 (pairs_rev44_d1.json 27318666): only 09.0 pair 3 and 09.6 pair 1 differ; their old texts are unchanged; the other ten pairs are identical.
+09.6 rebuilt by SQL on v486: 96871403f2b34e8f8a429c379533a650, 46,197. MATCH. F1 met: the sentence now states the moved-line fallback and the exact-key compare of a still-failing line, as LIB 1562 has them.
+09.0 rebuilt by SQL on v483 with all four pairs: c9ef744a7722da490f3fde3d794449b6, 47,049. MATCH. N1 taken: the test is /PROVEN\s+IN\s+\[?\s*DR[1-4]/ (CR for an Oracle challenger) on the 400 characters after the quotation.
+GRADE OF DRAFT 2: all six parts PASS AND TRUE (05.0 4538ed77 29,512; 09.0 c9ef744a 47,049; 09.1 c1f85103 65,275; 09.6 96871403 46,197; 09.7 6fd77b86 31,781; 09.8 5eedb4b5 35,004).

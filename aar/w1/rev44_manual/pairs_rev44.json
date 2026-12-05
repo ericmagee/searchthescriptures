@@ -1,0 +1,62 @@
+{
+ "05.0": [
+  {
+   "old": "Revision 43 added the fifth paragraph, Wall 14265 items 4a to 4d, live Wall 14295):",
+   "new": "Revision 43 added the fifth paragraph, Wall 14265 items 4a to 4d, live Wall 14295; Revision 44 added its last two sentences, Wall 14329 item 6b, live Wall 14361):"
+  },
+  {
+   "old": "in the same sentence.\" Revision 42 took out",
+   "new": "in the same sentence. Do not project a lexical sense onto a verse addressee outside the served rows. When citing a parallel witness from served rows, account for every clause in that verse.\" Revision 42 took out"
+  },
+  {
+   "old": "`__ORACLE_R41` is 1,624 characters since Revision 42.",
+   "new": "`__ORACLE_R41` is 2,395 characters, and Init with Guards 42,190, since Revision 44."
+  }
+ ],
+ "09.0": [
+  {
+   "old": "The K-G8 check runs before the cure, on the array the judge wrote, and is unchanged. Status: live and UNEXERCISED until a run.",
+   "new": "The K-G8 check runs before the cure, on the array the judge wrote, and is unchanged. Status: live and UNEXERCISED until a run.\n- THE RULING CARD OF A PREMISE THE CURE TOOK OUT OF THE COUNT READS SPARED (Revision 44, BUG-45417-3; Shared Library cureRecompute, LIB 1366 and 1368): for each side, the premises are those in cpDrop; when cpDrop holds none for that side and the cure lowered that side's count, they are the premises that the cure's rewrite of the side's CONCEDED LINKS line moved from COUNTED to not counted, except a premise that line or the side's STANDING line rules VOID. For each such premise the recompute finds the RULING card \"Premise <n>\" of that side (\"Defender\" or \"Challenger\" may stand before it, and a parenthesis or \"against the defender\" or \"against the challenger\" after it; a keystone card and a restated card are left alone) whose grade is UNEXHIBITED, and rewrites the grade to \"SPARED (derived by the engine from CORRECTED COUNT after cure; pkgRCD)\", keeping \"(Commitment 5)\" after SPARED where the card had it. A card is the challenger's when its subject names the challenger or a (Cn), or, naming neither the defender, LINK nor a (Dn), its NAMED BY line holds a DR round; any other card is the defender's. The first APPLIED: line within the eight lines under the card, before a blank line, another RULING card or an [AUDIT line, is replaced whole: \"APPLIED: derived by the engine after the ruling for <subject> updated to SPARED (CORRECTED COUNT after cure); the earlier pre-change reasoning is superseded; so SPARED.\" The count, counted_premises and every cure outcome are unchanged. If the sync throws, the cards it already rewrote stand and the cure audit ends with \"[AUDIT v27: pkgRCD cureRecompute sync error -- <message, at most 200 characters>]\". Why: in run 45417 grok's judgment 1337 kept the RULING card of defender premise 3 UNEXHIBITED after its cure took premise 3 out of the count (enforcer row 67004). Status: live and UNEXERCISED until a run."
+  },
+  {
+   "old": "S-C an item listed as charged by neither side that stands in a closing list;",
+   "new": "S-C an item listed as charged by neither side that stands in a closing list (a verse named in a closing list is not raised on a synthesis line that states the wording is agreed: \"neither side disputes\" or \"contests\", \"neither list denies\" or \"presses\", \"no list denies\" or \"presses\", \"both sides read\", \"quote\", \"cite\", \"affirm\", \"agree\", \"place\" or \"hold\", \"both agree\", \"disputed by neither\", \"charged by nobody\", \"the wording is uncontested\" and like forms; the charge-words test still reads that line; Revision 44, BUG-45417-6);"
+  },
+  {
+   "old": "A quotation whose every part between ellipses is Matthew 1:20's own words (the verse with its note \"conceived: Gr. begotten\") is always counted.",
+   "new": "The other side's round or name is also read in the 400 characters after the quotation. A quotation whose every part between ellipses is Matthew 1:20's own words (the verse with its note \"conceived: Gr. begotten\") is counted, except when \"PROVEN IN\" directly followed by the other side's round tag (DR1 to DR4 for an Oracle defender, CR1 to CR4 for an Oracle challenger; an opening bracket may stand between) stands in those 400 characters; it is then not counted when no own-round name stands before it and it stands in the other side's rounds (Revision 44, BUG-45417-6)."
+  },
+  {
+   "old": "(Revision 31 added the word ending in n't and every form after the verb).",
+   "new": "(Revision 31 added the word ending in n't and every form after the verb). S-J (the synthesis gives a side words that stand in no round of either side) is not raised when the last 80 characters before the quotation (back to the previous quotation on the line) or the 140 after it say the words are absent: \"does not appear\", \"is not found\", \"never appears\", \"never wrote\", \"nowhere in\", \"absent from\", \"absence of\", \"no such placeholder\" and like forms (Revision 44, BUG-45417-6)."
+  }
+ ],
+ "09.1": [
+  {
+   "old": "(Revision 43, bug45270_3, LIB 1477);",
+   "new": "(Revision 43, bug45270_3, LIB 1477); when the card's grade changes from one grade word to another, the APPLIED: line under it is replaced whole by \"APPLIED: derived by the engine after the ruling for <subject> updated to <GRADE> (<change id>); the earlier pre-change reasoning is superseded; so <GRADE>.\", and when the grade is the same only the grade after \"; so\" is rewritten and the clauses after it are kept; MEETS, MISSES and FAILS are read there as grades, and a \"(Commitment 5 ...)\" after the grade is not part of it (Revision 44, BUG-45417-3, LIB 1477; why: run 45417, minimax4 judgment 1336 and grok judgment 1337);"
+  }
+ ],
+ "09.6": [
+  {
+   "old": "counted_premises, conceded_links, the RESULT line and the ruling cards do not change.",
+   "new": "counted_premises, conceded_links, the RESULT line and the ruling cards do not change. A move and a still-failing line count for one side: an ANSWER CHECK takes the side of its round tag ([CR1] to [CR4] the defender, [DR1] to [DR4] the challenger) and a collision line the side its grade names (DEFENDER or CHALLENGER LINK BROKEN); a moved line with no side serves a card of either side when that side has no move of its own on the verse; a still-failing line stops the K-CNT line only when it carries the same side as that move, or no side where the move has none. The card is the challenger's when its subject names the challenger or a (Cn), or, naming neither the defender, LINK nor a (Dn), its NAMED BY line holds a DR round; any other card is the defender's. So a defender's verse moved to MEETS no longer raises the line on a challenger premise card that names the same verse (Revision 44, BUG-45417-1; why: run 45417, minimax4 judgment 1336, enforcer row 67897)."
+  }
+ ],
+ "09.7": [
+  {
+   "old": "    - Limits: the defender's D3 and D4 Build press forms have the same wording without a legend;",
+   "new": "    - Limits: the defender's D4 Build press form has the same wording without a legend (D2 and D3 Build carry one, next entry);"
+  },
+  {
+   "old": "\n  - A NEGATED VOID IS NOT A VOID RULING (pkgKVN",
+   "new": "\n  - THE DEFENDER'S ROUND 2 AND ROUND 3 PROMPTS CARRY THE ROUND LABEL LEGEND (Revision 44, BUG-45417-4; D2 Build, D3 Build; prompt only):\n    - What it does: D2 Build adds, directly before \"Round 2. Tag every layer.\": \"ROUND LABELS: [CR1], [CR2], [CR3] and [CR4] are the defender's rounds 1 to 4; [DR1], [DR2], [DR3] and [DR4] are the challenger's rounds 1 to 4. You are the defender: your own round 1 is [CR1], and this round is [CR2].\" D3 Build adds, directly before \"LINK ROUND -- exhibit-or-concede.\": \"ROUND LABELS: [CR1], [CR2], [CR3] and [CR4] are the defender's rounds 1 to 4; [DR1], [DR2], [DR3] and [DR4] are the challenger's rounds 1 to 4. You are the defender: your own rounds 1 and 2 are [CR1] and [CR2], this round is [CR3], and the challenger's rounds 1 and 2 are [DR1] and [DR2].\" The defender gets it whether or not it is the Oracle seat; the text names no topic.\n    - Limits: text only; no check reads it. Status: live and UNEXERCISED until a run.\n  - A NEGATED VOID IS NOT A VOID RULING (pkgKVN"
+  }
+ ],
+ "09.8": [
+  {
+   "old": "\n  - AN ANTI-CHEAT REVERSAL WHOSE QUOTE STANDS UNDER ANOTHER VERSE",
+   "new": "\n  - TWO MORE DEMOTIONS OF A CONFIRMED CLOSING CONTRADICTION, AND THE OTHER-SIDE'S-WORDS TEST IN THE JUDGE-SIDE CHECKER (Revision 44, REV43-BUG45137-3; Close Enforcer Record and Judge Contradiction Record, the same helper code in each; no library change):\n    - Check A: a CONFIRMED row becomes \"NOT CONFIRMED (opponent quote)\" when every line of its EARLIER round that holds the EARLIER quotation (its part before the first ellipsis, three words or more) is an opponent-quote or press line: a line that opens with MEANS and a round tag, or with PRESSED WITH:, or an [L4] line that quotes under a round tag ([CR1] to [CR3] or [DR1] to [DR3]) and has only punctuation after its quotation or holds the EARLIER quotation inside the quoted words.\n    - Check B: a CONFIRMED row becomes \"NOT CONFIRMED (cross-link mismatch)\", with the note \"EARLIER in <round> under LINK <m> ... != named LINK <n> (Check B)\" or its CLOSING form, when (a) the EARLIER quotation, in round 1 or round 3 and outside opponent-quote lines, stands only under links other than the named link n, and its words read as a restatement of the other side's round 1 declared chain (similarity 0.415 or more, and 0.25 or more above the side's own chain, on five content words or more); or (b) the CLOSING quotation, in round 4, stands only under link headers other than n. A header that names more than one link (\"D2 and D3\", \"C1, C2\", \"LINK 2 to 4\") names none.\n    - Judge Contradiction Record now holds the other-side's-words test of the entry above (ASK 325 and ASK 590) as Close Enforcer Record holds it, so a judge-side CONFIRMED or REVERSED row is demoted on the same grounds.\n    - Each check only demotes a CONFIRMED row; a miss or an unreadable case keeps it CONFIRMED, and a demoted row breaks no link. Why: run 45137 (BUG-45137-3). Status: live and UNEXERCISED until a run.\n  - AN ANTI-CHEAT REVERSAL WHOSE QUOTE STANDS UNDER ANOTHER VERSE"
+  }
+ ]
+}
