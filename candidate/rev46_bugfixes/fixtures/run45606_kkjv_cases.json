@@ -1,0 +1,23 @@
+{
+  "run_token": "ODV1-45606-gzgqo59w",
+  "enforcer_rows": [
+    {
+      "id": 68602,
+      "seat": "sol",
+      "rule": "K-KJV",
+      "item": "NOT CHECKED 0",
+      "flagged_line": "NOT A VERSE QUOTE (fewer than half its words are in Matthew 1:20): \" -- WORD: ek (of or out of) -- ANSWER: \"\nNOT A VERSE QUOTE (fewer than half its words are in Hebrews 7:14): \"plain before all men,\"\nOTHER VERSION NAMED (listed only): CITATION CHECK: The computed CR2 Hebrews 7:14 quotation \"plain before all men\" is NOT COUNTED as KJV footing; the separately quoted source-language gloss and correctly quoted verse are distinguished f",
+      "cure_reason": "TRIAL rule (listed only; Commitment 12): judge quotes of verses this run did not read, quotes that are not verse quotes, and other versions named"
+    },
+    {
+      "id": 68603,
+      "seat": "grok",
+      "rule": "K-KJV",
+      "item": "NOT CHECKED 0",
+      "flagged_line": "NOT A VERSE QUOTE (fewer than half its words are in Luke 1:31): \" fits [L1] Luke 1:31 \"\nNOT A VERSE QUOTE (fewer than half its words are in Hebrews 7:14): \"plain before all men\"\nOTHER VERSION NAMED (listed only): CITATION CHECK: no Septuagint reading. No unserved conclusion or sight label on either side. DEFENDER [CR2] Hebrews 7:14 \"plain before all men\" is WORDING NOT FOUND and NOT COUNTED; it is not footing,",
+      "cure_reason": "TRIAL rule (listed only; Commitment 12): judge quotes of verses this run did not read, quotes that are not verse quotes, and other versions named"
+    }
+  ],
+  "sol_raw_snippet": "reason for the taking\\\" -- ANSWER: \\\"The origin 'of God' (ek) stands with 'the man also by the woman' in one verse\\\" -- WORD: ek (of or out of) -- MEETS -- \\\"that which is conceived in her is of the Holy Ghost\\\" is accepted as origin and reason; 1 Corinthians 11:",
+  "grok_raw_luke_snippet": "\\\"the conception is stated as still to come when the angel speaks to Mary\\\" -- ANSWER: \\\"I agree that the conception is future at Luke 1:31. Mary arose in those days, and Elisabeth names the fruit of thy womb.\\\" -- MEETS -- \\\"[L1] Luke 1:31 'thou shalt concei"
+}

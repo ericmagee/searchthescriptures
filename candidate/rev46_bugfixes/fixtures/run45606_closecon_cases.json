@@ -1,0 +1,35 @@
+{
+  "run_token": "ODV1-45606-gzgqo59w",
+  "rows": [
+    {
+      "id": 68021,
+      "seat": "close enforcer",
+      "rule": "E-CLOSECON",
+      "item": "NEW CHALLENGER LINK 4",
+      "flagged_line": "CHALLENGER DR4: \"John's filling comes after the bearing promised to his father, while the Holy Ghost comes upon Mary before the conceiving, Luke 1:15 with Luke 1:13.\"",
+      "response_line": "CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR1] \"The Holy Ghost's coming upon Mary comes at the conception itself.\" -- CLOSING [DR4] \"John's filling comes after the bearing promised to his father, while the Holy Ghost comes upon Mary before the conceiving, Luke 1:15 with Luke 1:13.\" -- The earlier sentence puts the Holy Ghost's coming at the conception itself, while the challenger's closing gloss on G7 puts it before the conception.",
+      "cure_status": null,
+      "cure_reason": "CONFIRMED -- The earlier sentence puts the Holy Ghost's coming at the conception itself, while the challenger's closing gloss on G7 puts it before the conception."
+    },
+    {
+      "id": 68045,
+      "seat": "close enforcer",
+      "rule": "E-CLOSECON",
+      "item": "NEW CHALLENGER LINK 4",
+      "flagged_line": "CHALLENGER DR4: \"John's filling comes after the bearing promised to his father, while the Holy Ghost comes upon Mary before the conceiving, Luke 1:15 with Luke 1:13.\"",
+      "response_line": "CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 4 -- CONFIRMED -- EARLIER [DR1] \"The Holy Ghost's coming upon Mary comes at the conception itself.\" -- CLOSING [DR4] \"John's filling comes after the bearing promised to his father, while the Holy Ghost comes upon Mary before the conceiving, Luke 1:15 with Luke 1:13.\" -- The challenger's gloss on G7 places the Holy Ghost's coming before the conception, whereas the earlier sentence places it at the conception itself.",
+      "cure_status": null,
+      "cure_reason": "CONFIRMED (second check) -- The challenger's gloss on G7 places the Holy Ghost's coming before the conception, whereas the earlier sentence places it at the conception itself."
+    },
+    {
+      "id": 67901,
+      "seat": "close enforcer",
+      "rule": "E-CLOSECON",
+      "item": "X6 DEFENDER LINK 6",
+      "flagged_line": "DEFENDER CR4: \"In the law's own word the betrothed woman is ishshah, a wife, and her husband is the rea the stranger wronged.\"",
+      "response_line": "CLOSE-CONTRADICTION: X6 -- DEFENDER -- LINK 6 -- CONFIRMED -- EARLIER [CR3] \"The verse's own subject is a second man, a \"neighbour\" (rea), with his sentence at the gate.\" -- CLOSING [CR4] \"In the law's own word the betrothed woman is ishshah, a wife, and her husband is the rea the stranger wronged.\" -- The earlier sentence identifies the verse's rea as the second man sentenced at the gate, while the closing sentence identifies that same rea as the husband the second man wronged.",
+      "cure_status": null,
+      "cure_reason": "NOT CONFIRMED (conflicting answers) -- the same candidate X6 is also answered NOT A CONTRADICTION -- The earlier sentence identifies the verse's rea as the second man sentenced at the gate, while the closing sentence identifies that same rea as the husband the second man wronged."
+    }
+  ]
+}
