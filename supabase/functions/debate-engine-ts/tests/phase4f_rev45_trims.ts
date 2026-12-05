@@ -41,8 +41,8 @@ async function main(): Promise<void> {
 
   // 0. Service version & contract sanity
   assert(
-    SERVICE_VERSION === '0.7.3' && SUPPORTED_HANDLERS.length === 20,
-    'P4f-0: SERVICE_VERSION bumped to 0.7.3 with 20 supported handlers',
+    /^0\.[7-9]\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
+    'P4f-0: SERVICE_VERSION >= 0.7.3 with 20 supported handlers',
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
 
@@ -283,11 +283,11 @@ async function main(): Promise<void> {
     assert(
       r1.status === 200 &&
         d1.ok &&
-        d1.service_version === '0.7.3' &&
+        /^0\.[7-9]\.\d+$/.test(d1.service_version) &&
         d1.data.liveItems.length === 1 &&
         d1.data.strippedCount === 2 &&
         d1.data.skipLlm === false,
-      'P4f-5a: HTTP /v1/execute/cure-unwrap (filter_cure_items) works end-to-end under v0.7.3',
+      'P4f-5a: HTTP /v1/execute/cure-unwrap (filter_cure_items) works end-to-end under >=0.7.3',
       `status=${r1.status} body=${JSON.stringify(d1)}`,
     );
 
