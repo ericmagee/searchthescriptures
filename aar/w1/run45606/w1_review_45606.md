@@ -26,3 +26,7 @@ What kept it from CHALLENGER WINS: the Close Enforcer confirmed a closing contra
 ## Other items (secondary)
 - grok 1340: AUDIT v37 RESULT DIFFERS (judge wrote UNDERDETERMINED; derived DEFENDER WINS) went to the E-GATE; stored verdict HELD. Not checked further.
 - sol 1339: K-G4 and K-G7 on D6 vs C1 raised, then CURED as a forced link (ruling 411/421). Works as written.
+
+## Correction (Wall 14414), after AG's report (Wall 14412)
+- "Every break lands on D6 or D5" holds for the final lines only. The judges' first readings also broke D2 vs C5 and D3 vs C5 (grok), and D3 vs C5 and D4 vs C2 (qwen4max). The send-back and the gates changed those lines (AUDIT v27 SUPERSEDED); qwen4max's two now read UNDERDETERMINED.
+- grok's first RESULT was CHALLENGER WINS (AUDIT v27, line 44). The send-back turned its verdict BROKEN to HELD, and the E-GATE G2 CONTRADICTION change was applied. Engine result: DEFENDER WINS (AUDIT v61). On first readings all three judges went against the Oracle on D6.
