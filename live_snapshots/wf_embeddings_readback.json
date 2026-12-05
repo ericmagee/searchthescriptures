@@ -1,0 +1,567 @@
+{
+  "workflow": {
+    "id": "2nMpfmI6IBTGw8Sf",
+    "name": "Conclusion Embeddings Generator",
+    "active": true,
+    "isArchived": false,
+    "versionId": "50f1ef3a-39e8-46d7-a2b7-fe58f5904f7c",
+    "activeVersionId": "50f1ef3a-39e8-46d7-a2b7-fe58f5904f7c",
+    "triggerCount": 2,
+    "nodeCount": 16,
+    "createdAt": "2026-06-13T04:05:02.875Z",
+    "updatedAt": "2026-12-05T19:15:15.847Z",
+    "settings": {
+      "executionOrder": "v1",
+      "availableInMCP": true,
+      "binaryMode": "separate"
+    },
+    "tags": [],
+    "parentFolderId": null,
+    "description": "Fills kb_conclusions.embedding (3072, text-embedding-3-large) where embedding IS NULL and status<>SUPERSEDED. Schedule 5min + webhook. Corrected 2026-06-24: node uses 3-large since Eric's swap; old text wrongly said 1536/3-small.",
+    "scopes": [
+      "execution:delete",
+      "execution:list",
+      "execution:read",
+      "execution:reveal",
+      "workflow:create",
+      "workflow:delete",
+      "workflow:disableRedaction",
+      "workflow:enableRedaction",
+      "workflow:execute",
+      "workflow:execute-chat",
+      "workflow:export",
+      "workflow:import",
+      "workflow:list",
+      "workflow:move",
+      "workflow:publish",
+      "workflow:read",
+      "workflow:share",
+      "workflow:unpublish",
+      "workflow:unshare",
+      "workflow:update"
+    ],
+    "canExecute": true,
+    "connections": {
+      "Every 5 Min": {
+        "main": [
+          [
+            {
+              "node": "Fetch Unembedded Conclusions",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Fetch Unembedded Sights",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch Unembedded Conclusions": {
+        "main": [
+          [
+            {
+              "node": "Batch 50",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Collect Batch": {
+        "main": [
+          [
+            {
+              "node": "OpenAI Embed",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI Embed": {
+        "main": [
+          [
+            {
+              "node": "Build Updates",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Updates": {
+        "main": [
+          [
+            {
+              "node": "Update Conclusion Embeddings RPC",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Update Conclusion Embeddings RPC": {
+        "main": [
+          [
+            {
+              "node": "Batch 50",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Batch 50": {
+        "main": [
+          [
+            {
+              "node": "Done",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Collect Batch",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Embed Conclusions Trigger": {
+        "main": [
+          [
+            {
+              "node": "Fetch Unembedded Conclusions",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch Unembedded Sights": {
+        "main": [
+          [
+            {
+              "node": "Sights Batch 50",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Sights Batch 50": {
+        "main": [
+          [
+            {
+              "node": "Sights Done",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Collect Sight Batch",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Collect Sight Batch": {
+        "main": [
+          [
+            {
+              "node": "OpenAI Embed Sights",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI Embed Sights": {
+        "main": [
+          [
+            {
+              "node": "Build Sight Updates",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Sight Updates": {
+        "main": [
+          [
+            {
+              "node": "Update Sight Embeddings RPC",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Update Sight Embeddings RPC": {
+        "main": [
+          [
+            {
+              "node": "Sights Batch 50",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodes": [
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "hours",
+                "hoursInterval": 1
+              }
+            ]
+          }
+        },
+        "id": "98e8196c-3c7e-4e8a-ac0e-7ff9e434b82a",
+        "name": "Every 5 Min",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.3,
+        "position": [
+          0,
+          80
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://bhffmkginddovmdcpnty.supabase.co/rest/v1/rpc/get_unembedded_conclusions",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "apikey",
+                "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoZmZta2dpbmRkb3ZtZGNwbnR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODUxNjQsImV4cCI6MjA5NTQ2MTE2NH0.cdNxsU48LeMM8RBnmplA1TbRJo12OpJKNwCgYRJvwxA"
+              },
+              {
+                "name": "Authorization",
+                "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoZmZta2dpbmRkb3ZtZGNwbnR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODUxNjQsImV4cCI6MjA5NTQ2MTE2NH0.cdNxsU48LeMM8RBnmplA1TbRJo12OpJKNwCgYRJvwxA"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={ \"p_limit\": 40000, \"p_offset\": 0 }",
+          "options": {}
+        },
+        "id": "5315d37f-c9dd-4337-9372-c34237a5bd61",
+        "name": "Fetch Unembedded Conclusions",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "position": [
+          224,
+          192
+        ],
+        "executeOnce": true
+      },
+      {
+        "parameters": {
+          "jsCode": "return [{ json: { status: 'complete' } }];"
+        },
+        "id": "a24346c3-baec-4b02-a660-f0f1d70dc473",
+        "name": "Done",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          672,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const items = $input.all();\nconst ids = items.map(it => it.json.id);\nconst texts = items.map(it => it.json.text);\nreturn [{ json: { ids, texts } }];"
+        },
+        "id": "81539ed6-7017-4989-a038-f1f86a369b53",
+        "name": "Collect Batch",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          672,
+          192
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.openai.com/v1/embeddings",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { model: \"text-embedding-3-large\", input: $json.texts } }}",
+          "options": {}
+        },
+        "id": "6e2c033c-1f26-48b8-995e-3eabae637626",
+        "name": "OpenAI Embed",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "position": [
+          896,
+          192
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "dA6k9ZaS4cl8JimR",
+            "name": "OpenAI Key"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const ids = $('Collect Batch').item.json.ids;\nconst oaiJson = $input.first().json;\nif (!ids || !oaiJson.data) return [{ json: { updates: [], count: 0, skipped: true } }];\nconst updates = oaiJson.data.map((e, i) => ({\n  id: ids[e.index !== undefined ? e.index : i],\n  embedding: '[' + e.embedding.join(',') + ']'\n}));\nreturn [{ json: { updates, count: updates.length } }];"
+        },
+        "id": "1a1dac22-787c-4d7e-a435-8e535671c7c8",
+        "name": "Build Updates",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1120,
+          192
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://bhffmkginddovmdcpnty.supabase.co/rest/v1/rpc/update_conclusion_embeddings",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ { p_updates: $json.updates } }}",
+          "options": {},
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "supabaseApi"
+        },
+        "id": "a3b39a40-5412-483b-b434-981e1b83f633",
+        "name": "Update Conclusion Embeddings RPC",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "position": [
+          1344,
+          272
+        ],
+        "credentials": {
+          "supabaseApi": {
+            "id": "0Ap4HeISSH05ZS9s",
+            "name": "Supabase account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "batchSize": 50,
+          "options": {}
+        },
+        "id": "f2ea584c-d8fe-4202-a702-b66e4514d1be",
+        "name": "Batch 50",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          448,
+          192
+        ]
+      },
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "embed-conclusions",
+          "options": {}
+        },
+        "id": "750838c7-cf00-43ec-a575-16a50c8021c6",
+        "name": "Embed Conclusions Trigger",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.1,
+        "position": [
+          0,
+          272
+        ],
+        "webhookId": "d538e374-2ed9-4737-bb3f-227c73986e87"
+      },
+      {
+        "id": "a2bb5905-bb04-4db0-8630-b11528714003",
+        "name": "Fetch Unembedded Sights",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "position": [
+          224,
+          560
+        ],
+        "parameters": {
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "apikey",
+                "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoZmZta2dpbmRkb3ZtZGNwbnR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODUxNjQsImV4cCI6MjA5NTQ2MTE2NH0.cdNxsU48LeMM8RBnmplA1TbRJo12OpJKNwCgYRJvwxA"
+              },
+              {
+                "name": "Authorization",
+                "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoZmZta2dpbmRkb3ZtZGNwbnR5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODUxNjQsImV4cCI6MjA5NTQ2MTE2NH0.cdNxsU48LeMM8RBnmplA1TbRJo12OpJKNwCgYRJvwxA"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "jsonBody": "={ \"p_limit\": 40000, \"p_offset\": 0 }",
+          "method": "POST",
+          "options": {},
+          "sendBody": true,
+          "sendHeaders": true,
+          "specifyBody": "json",
+          "url": "https://bhffmkginddovmdcpnty.supabase.co/rest/v1/rpc/get_unembedded_sights"
+        },
+        "executeOnce": true
+      },
+      {
+        "id": "a76ee6c0-22b3-45a4-95e0-50ecbf702896",
+        "name": "Sights Batch 50",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          448,
+          560
+        ],
+        "parameters": {
+          "batchSize": 1,
+          "options": {}
+        }
+      },
+      {
+        "id": "43b566ca-48d8-4971-920e-ede4d6c2e4ef",
+        "name": "Sights Done",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          672,
+          400
+        ],
+        "parameters": {
+          "jsCode": "return [{ json: { status: 'complete', target: 'sights' } }];"
+        }
+      },
+      {
+        "id": "0f91fd83-bac9-48ea-8759-27b374f569d3",
+        "name": "Collect Sight Batch",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          672,
+          560
+        ],
+        "parameters": {
+          "jsCode": "const items = $input.all();\nif (!items.length) return [];\n\nconst SAFE_SINGLE_TOK = 7600;\nconst CHUNK_MAX_TOK = 6000;\n\nfunction estTokens(str) {\n  const s = String(str || '');\n  if (!s.length) return 0;\n  let tok = 0;\n  let i = 0;\n  const n = s.length;\n  while (i < n) {\n    const c = s.charCodeAt(i);\n    if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) {\n      let j = i + 1;\n      while (j < n) {\n        const d = s.charCodeAt(j);\n        if ((d >= 65 && d <= 90) || (d >= 97 && d <= 122)) j++;\n        else break;\n      }\n      tok += Math.max(1, Math.ceil((j - i) / 4.6));\n      i = j;\n    } else if (c >= 48 && c <= 57) {\n      let j = i + 1;\n      while (j < n && j - i < 3) {\n        const d = s.charCodeAt(j);\n        if (d >= 48 && d <= 57) j++;\n        else break;\n      }\n      tok += 1.05;\n      i = j;\n    } else if (c === 32 || c === 9 || c === 10 || c === 13) {\n      let j = i + 1;\n      while (j < n) {\n        const d = s.charCodeAt(j);\n        if (d === 32 || d === 9 || d === 10 || d === 13) j++;\n        else break;\n      }\n      const runLen = j - i;\n      if (runLen > 1) tok += (runLen - 1) * 0.55;\n      else if (c === 10 || c === 13) tok += 0.55;\n      i = j;\n    } else if (c > 127) {\n      tok += 1.65;\n      i += 1;\n    } else {\n      tok += 1.05;\n      i += 1;\n    }\n  }\n  return Math.ceil(tok);\n}\n\nfunction splitBySepKeep(text, sep) {\n  const raw = text.split(sep);\n  if (raw.length <= 1) return [text];\n  const parts = [];\n  for (let i = 0; i < raw.length; i++) {\n    const piece = i < raw.length - 1 ? raw[i] + sep : raw[i];\n    if (piece.length > 0) parts.push(piece);\n  }\n  return parts;\n}\n\nfunction hardSliceSurrogateSafe(text, maxTok) {\n  const out = [];\n  let start = 0;\n  const n = text.length;\n  while (start < n) {\n    let lo = start + 1;\n    let hi = n;\n    let best = start + 1;\n    while (lo <= hi) {\n      const mid = (lo + hi) >> 1;\n      const cand = text.slice(start, mid);\n      if (estTokens(cand) <= maxTok) {\n        best = mid;\n        lo = mid + 1;\n      } else {\n        hi = mid - 1;\n      }\n    }\n    if (best < n) {\n      const prevCode = text.charCodeAt(best - 1);\n      if (prevCode >= 0xD800 && prevCode <= 0xDBFF) {\n        if (best - 1 > start) best -= 1;\n        else if (best + 1 <= n) best += 1;\n      }\n    }\n    out.push(text.slice(start, best));\n    start = best;\n  }\n  return out;\n}\n\nfunction splitToChunks(text, maxTok, seps) {\n  if (estTokens(text) <= maxTok) return [text];\n  if (!seps.length) return hardSliceSurrogateSafe(text, maxTok);\n  const sep = seps[0];\n  const restSeps = seps.slice(1);\n  const parts = splitBySepKeep(text, sep);\n  if (parts.length <= 1) {\n    return splitToChunks(text, maxTok, restSeps);\n  }\n  const chunks = [];\n  let cur = '';\n  for (const part of parts) {\n    if (estTokens(part) > maxTok) {\n      if (cur.length > 0) {\n        chunks.push(cur);\n        cur = '';\n      }\n      const sub = splitToChunks(part, maxTok, restSeps);\n      for (const s of sub) chunks.push(s);\n      continue;\n    }\n    const combined = cur + part;\n    if (cur.length > 0 && estTokens(combined) > maxTok) {\n      chunks.push(cur);\n      cur = part;\n    } else {\n      cur = combined;\n    }\n  }\n  if (cur.length > 0) chunks.push(cur);\n  return chunks;\n}\n\nconst SEPS = ['\\n\\n', '\\n', '. ', ' '];\n\nreturn items.map((it, idx) => {\n  const id = it.json.id;\n  const text = String(it.json.text == null ? '' : it.json.text);\n  const totalEst = estTokens(text);\n  if (totalEst <= SAFE_SINGLE_TOK) {\n    return {\n      json: {\n        id,\n        ids: [id],\n        texts: [text],\n        weights: [1],\n        split: false\n      },\n      pairedItem: { item: idx }\n    };\n  }\n  const chunks = splitToChunks(text, CHUNK_MAX_TOK, SEPS);\n  const weights = chunks.map(c => Math.max(1, estTokens(c)));\n  return {\n    json: {\n      id,\n      ids: [id],\n      texts: chunks,\n      weights,\n      split: true\n    },\n    pairedItem: { item: idx }\n  };\n});"
+        }
+      },
+      {
+        "id": "795eb8fc-66ff-4987-9904-e17675522c33",
+        "name": "OpenAI Embed Sights",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "position": [
+          896,
+          560
+        ],
+        "parameters": {
+          "authentication": "predefinedCredentialType",
+          "jsonBody": "={{ { model: \"text-embedding-3-large\", input: $json.texts } }}",
+          "method": "POST",
+          "nodeCredentialType": "httpHeaderAuth",
+          "options": {},
+          "sendBody": true,
+          "specifyBody": "json",
+          "url": "https://api.openai.com/v1/embeddings"
+        },
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "dA6k9ZaS4cl8JimR",
+            "name": "OpenAI Key"
+          }
+        }
+      },
+      {
+        "id": "1cdb17f7-9d05-4012-b476-77d22906e20a",
+        "name": "Build Sight Updates",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1120,
+          560
+        ],
+        "parameters": {
+          "jsCode": "const meta = $('Collect Sight Batch').item.json;\nconst oaiJson = $input.first().json;\nif (!meta || !Array.isArray(meta.ids) || !meta.ids.length || !oaiJson || !Array.isArray(oaiJson.data)) {\n  return [{ json: { updates: [], count: 0, skipped: true } }];\n}\n\nif (!meta.split) {\n  if (meta.ids.length === 1 && oaiJson.data.length === 1) {\n    const rawEmb = oaiJson.data[0].embedding;\n    return [{\n      json: {\n        updates: [{ id: meta.ids[0], embedding: '[' + rawEmb.join(',') + ']' }],\n        count: 1\n      }\n    }];\n  }\n  if (meta.ids.length === oaiJson.data.length) {\n    const updates = oaiJson.data.map((e, i) => ({\n      id: meta.ids[e.index !== undefined ? e.index : i],\n      embedding: '[' + e.embedding.join(',') + ']'\n    }));\n    return [{ json: { updates, count: updates.length } }];\n  }\n  throw new Error(\n    'Build Sight Updates: unsplit id/embedding count mismatch (' +\n    meta.ids.length + ' vs ' + oaiJson.data.length + ')'\n  );\n}\n\nconst sorted = [...oaiJson.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));\nconst weights = Array.isArray(meta.weights) ? meta.weights : [];\nif (sorted.length === 0 || sorted.length !== weights.length) {\n  throw new Error(\n    'Build Sight Updates: split chunk/embedding count mismatch (' +\n    sorted.length + ' vs ' + weights.length + ') for sight id ' + meta.ids[0]\n  );\n}\n\nconst dim = Array.isArray(sorted[0].embedding) ? sorted[0].embedding.length : 0;\nif (dim === 0) {\n  throw new Error('Build Sight Updates: empty embedding vector for sight id ' + meta.ids[0]);\n}\n\nlet totalWeight = 0;\nfor (let k = 0; k < weights.length; k++) {\n  const w = Number(weights[k]);\n  if (!(w > 0) || !Number.isFinite(w)) {\n    throw new Error('Build Sight Updates: invalid chunk weight at index ' + k + ' for sight id ' + meta.ids[0]);\n  }\n  totalWeight += w;\n}\n\nconst avg = new Array(dim).fill(0);\nfor (let k = 0; k < sorted.length; k++) {\n  const vec = sorted[k].embedding;\n  if (!Array.isArray(vec) || vec.length !== dim) {\n    throw new Error('Build Sight Updates: embedding dimension mismatch at chunk ' + k + ' for sight id ' + meta.ids[0]);\n  }\n  const w = Number(weights[k]);\n  for (let d = 0; d < dim; d++) {\n    avg[d] += w * vec[d];\n  }\n}\n\nlet sumSq = 0;\nfor (let d = 0; d < dim; d++) {\n  avg[d] /= totalWeight;\n  sumSq += avg[d] * avg[d];\n}\n\nconst norm = Math.sqrt(sumSq);\nif (!(norm > 0) || !Number.isFinite(norm)) {\n  throw new Error('Build Sight Updates: invalid L2 norm (' + norm + ') for sight id ' + meta.ids[0]);\n}\n\nconst finalVec = new Array(dim);\nfor (let d = 0; d < dim; d++) {\n  finalVec[d] = avg[d] / norm;\n}\n\nreturn [{\n  json: {\n    updates: [{ id: meta.ids[0], embedding: '[' + finalVec.join(',') + ']' }],\n    count: 1\n  }\n}];"
+        }
+      },
+      {
+        "id": "1a7704b1-1348-40fa-bf98-20249f84cc77",
+        "name": "Update Sight Embeddings RPC",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.3,
+        "position": [
+          1344,
+          640
+        ],
+        "parameters": {
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "jsonBody": "={{ { p_updates: $json.updates } }}",
+          "method": "POST",
+          "options": {},
+          "sendBody": true,
+          "sendHeaders": true,
+          "specifyBody": "json",
+          "url": "https://bhffmkginddovmdcpnty.supabase.co/rest/v1/rpc/update_sight_embeddings",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "supabaseApi"
+        },
+        "credentials": {
+          "supabaseApi": {
+            "id": "0Ap4HeISSH05ZS9s",
+            "name": "Supabase account"
+          }
+        }
+      }
+    ],
+    "nodeGroups": [],
+    "activeVersion": {
+      "sameAsDraft": true
+    },
+    "meta": {
+      "aiBuilderAssisted": true,
+      "builderVariant": "mcp"
+    }
+  },
+  "triggerInfo": "This workflow has the following trigger(s):\n\n\nWebhook trigger(s):\n\n\n\t\t\t\t<trigger 1>\n\t\t\t\t\t - Node name: Embed Conclusions Trigger\n\t\t\t\t\t - Production URL: https://truthapp.app.n8n.cloud/webhook/embed-conclusions\n\t\t\t\t\t - Test URL: https://truthapp.app.n8n.cloud/webhook-test/embed-conclusions\n\t\t\t\t\t - HTTP Method: POST\n\t\t\t\t\t - Response Mode: Webhook is configured to respond immediately with the message \"Workflow got started.\"\n\t\t\t\t\t - No credentials required for this webhook.\n\t\t\t\t</trigger 1>\n\nTo execute a webhook trigger, pass triggerNodeName and inputs: { triggerNodeName: \"<node name>\", inputs: { webhookData: { headers?, query?, body? } } }.\n\nSchedule trigger(s):\n\n\n\t\t\t\t<trigger 1>\n\t\t\t\t\t - Node name: Every 5 Min\n\t\t\t\t</trigger 1>\n\nScheduled workflows do not take inputs. To execute a specific schedule trigger, pass triggerNodeName only: { triggerNodeName: \"<node name>\" }."
+}
