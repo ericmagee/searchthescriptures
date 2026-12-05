@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Comprehensive Offline VM Replay, Stored-Run & Adversarial Verification Suite
- * for REV45-TRIMS-OFFLINE-CANDIDATE (Trims A, B, C, D).
+ * for REV45-TRIMS-OFFLINE-CANDIDATE v2 (Trims A, C, D only -- Trim B excluded).
  *
  * Tests real compiled node jsCode, rebuilt Shared Library stubs, Child stubs
  * rebuilt against Candidate Main Shared Library, IF node conditions, and stored
@@ -192,8 +192,8 @@ console.log('=== Suite 0: Structural Integrity, Compile & Init Seats Flags ===')
     ],
   };
   const initDef = runNodeCode(candWf, 'Init Seats', { input: [{ src: { body: mkInitBody() }, acc: mkAcc() }], nodes: initNodes })[0].json;
-  check('S0 Init Seats defaults all 3 trim flags to false',
-    initDef.close_enforcer_llm === false &&
+  check('S0 Init Seats defaults all 3 v2 trim flags to false and omits close_enforcer_llm',
+    !Object.prototype.hasOwnProperty.call(initDef, 'close_enforcer_llm') &&
     initDef.layb_resend === false &&
     initDef.assume_enforce === false &&
     initDef.cure_trial_resend === false &&
@@ -203,11 +203,20 @@ console.log('=== Suite 0: Structural Integrity, Compile & Init Seats Flags ===')
     input: [{ src: { body: mkInitBody({ close_enforcer_llm: true, layb_resend: true, assume_enforce: true, cure_trial_resend: true }) }, acc: mkAcc() }],
     nodes: initNodes,
   })[0].json;
-  check('S0 Init Seats honors explicit true opt-in overrides',
-    initOpt.close_enforcer_llm === true &&
+  check('S0 Init Seats honors explicit true opt-in overrides for v2 flags (no close_enforcer_llm)',
+    !Object.prototype.hasOwnProperty.call(initOpt, 'close_enforcer_llm') &&
     initOpt.layb_resend === true &&
     initOpt.assume_enforce === true &&
     initOpt.cure_trial_resend === true);
+
+  const allChangedMain = candWf.nodes
+    .filter(cn => JSON.stringify(cn) !== JSON.stringify(getNode(baseWf, cn.name)))
+    .map(n => n.name);
+  check('S0 Exact 12 Main nodes modified (Close Enforcer Build untouched vs Rev 44)',
+    allChangedMain.length === 12 &&
+    !allChangedMain.includes('Close Enforcer Build') &&
+    getNodeCode(candWf, 'Close Enforcer Build') === getNodeCode(baseWf, 'Close Enforcer Build'),
+    JSON.stringify(allChangedMain));
 }
 
 // ============================================================================
@@ -484,7 +493,7 @@ console.log('=== Suite 1: Trim A (All 4 Cure Paths, Mixed LIVE+TRIAL, FUM, Clone
 
   // 1g. Real stored run replay (45417, 45270, 45137) for Cure + Panel Cure Needed?
   const log45417 = JSON.parse(readText('inputs/run_45417_enforcer_log.json'));
-  const log45270 = JSON.parse(readText('inputs/run_45270/enforcer_log.json'));
+  const log45270 = JSON.parse(readText('candidate/rev43/fixtures/run_45270/enforcer_log.json'));
   const log45137 = JSON.parse(readText('inputs/run_45137/debate_enforcer_log.json'));
 
   const toDrv = (logArr) => {
@@ -539,9 +548,9 @@ console.log('=== Suite 1: Trim A (All 4 Cure Paths, Mixed LIVE+TRIAL, FUM, Clone
 }
 
 // ============================================================================
-// SUITE 2: REV45-TRIM-B (Gate Close Enforcer LLM + Zero Downstream Nulls)
+// SUITE 2: Close Enforcer Build Preserved vs Live Rev 44 (Trim B Excluded in v2)
 // ============================================================================
-console.log('=== Suite 2: Trim B (Close Enforcer LLM Gate, CER L44, Pass Accumulate, BSB) ===');
+console.log('=== Suite 2: Close Enforcer Build Parity (Trim B Excluded) & Downstream Checks ===');
 {
   const f45417 = JSON.parse(readText('inputs/run_45417_result.json'));
   const r45417 = Array.isArray(f45417) ? f45417[0] : f45417;
@@ -551,31 +560,34 @@ console.log('=== Suite 2: Trim B (Close Enforcer LLM Gate, CER L44, Pass Accumul
     synthesis: r45417.synthesis,
   };
 
-  // 2a. Default OFF -> cec_skip: true with run_token preserved
-  const mkCebNodes = (closeEnfLlm = false) => ({
-    'Init Seats': { run_token: 'RT-TRIMB', close_enforcer_llm: closeEnfLlm },
+  // 2a. Positive assertion: Close Enforcer Build is byte-identical to live Rev 44 (4b6f15e3) and active by default
+  check('S2 Close Enforcer Build byte-identical to live Rev 44 (4b6f15e3, Trim B excluded)',
+    getNodeCode(candWf, 'Close Enforcer Build') === getNodeCode(baseWf, 'Close Enforcer Build'));
+
+  const mkCebNodes = (emptyRounds = false) => ({
+    'Init Seats': { run_token: 'RT-V2' },
     'Resolve Seats': { enforcer: { api_model: 'deepseek/deepseek-reasoner', max_tokens: 16000 } },
     'Regrade Load': { __missing: true },
-    'Final Output': clone(rounds45417),
+    'Final Output': emptyRounds ? { cr1: '', cr2: '', cr3: '', cr4: '', gr1: '', gr2: '', dr3: '', dr4: '' } : clone(rounds45417),
   });
-  const cebSkip = runNodeCode(candWf, 'Close Enforcer Build', { nodes: mkCebNodes(false) })[0].json;
-  check('S2 Close Enforcer Build default skips cleanly preserving run_token',
-    cebSkip.cec_skip === true &&
-    cebSkip.why === 'disabled by Rev 45 Trim B (deterministic Close Enforcer active)' &&
-    cebSkip.run_token === 'RT-TRIMB',
-    JSON.stringify(cebSkip));
+  const cebActive = runNodeCode(candWf, 'Close Enforcer Build', { nodes: mkCebNodes(false) });
+  check('S2 Close Enforcer Build does NOT force cec_skip=true and builds LLM calls on stored Run 45417',
+    Array.isArray(cebActive) && cebActive.length >= 1 &&
+    cebActive[0].json.cec_skip === false && Boolean(cebActive[0].json.body),
+    JSON.stringify((cebActive[0] || {}).json || {}));
 
-  // 2b. Legacy opt-in close_enforcer_llm: true builds LLM call on stored 45417 rounds
-  const cebOn = runNodeCode(candWf, 'Close Enforcer Build', { nodes: mkCebNodes(true) });
-  check('S2 close_enforcer_llm=true opt-in still builds Close Enforcer LLM items on Run 45417',
-    Array.isArray(cebOn) && cebOn.length >= 1 && cebOn[0].json.cec_skip === false && Boolean(cebOn[0].json.body));
+  const cebNoRounds = runNodeCode(candWf, 'Close Enforcer Build', { nodes: mkCebNodes(true) })[0].json;
+  check('S2 Close Enforcer Build native missing-rounds guard still skips cleanly',
+    cebNoRounds.cec_skip === true && String(cebNoRounds.why || '') === 'no closing round' &&
+    cebNoRounds.run_token === 'RT-V2',
+    JSON.stringify(cebNoRounds));
 
-  // 2c. Close Enforcer Record L44 skips cleanly -> non-null cec + cec_log
+  // 2b. Verify Close Enforcer Record + Judge Contradiction Build/Record remain untouched & downstream nodes run without nulls
   const cerOut = runNodeCode(candWf, 'Close Enforcer Record', {
-    nodes: { 'Close Enforcer Build': [clone(cebSkip)] },
-    input: [clone(cebSkip)],
+    nodes: { 'Close Enforcer Build': [clone(cebNoRounds)] },
+    input: [clone(cebNoRounds)],
   })[0].json;
-  check('S2 Close Enforcer Record L44 returns non-null cec & SKIPPED cec_log',
+  check('S2 Close Enforcer Record L44 returns non-null cec & SKIPPED cec_log on missing rounds',
     cerOut.cec && cerOut.cec.skipped === true &&
     Array.isArray(cerOut.cec.confirmed) && cerOut.cec.confirmed.length === 0 &&
     Array.isArray(cerOut.cec_log) && cerOut.cec_log.length === 1 && cerOut.cec_log[0].item === 'SKIPPED',
@@ -664,7 +676,7 @@ console.log('=== Suite 2: Trim B (Close Enforcer LLM Gate, CER L44, Pass Accumul
 
   const jcbOut = runNodeCode(candWf, 'Judge Contradiction Build', {
     nodes: {
-      'Init Seats': { run_token: 'RT-TRIMB', close_enforcer_llm: false, regrade: true },
+      'Init Seats': { run_token: 'RT-V2', regrade: true },
       'Resolve Seats': { enforcer: { api_model: 'deepseek/deepseek-reasoner', max_tokens: 16000 } },
       'Regrade Load': { __missing: true },
       'Final Output': clone(rounds45417),
@@ -681,7 +693,7 @@ console.log('=== Suite 2: Trim B (Close Enforcer LLM Gate, CER L44, Pass Accumul
       'R2 Alt Seated': { __missing: true },
     },
   })[0].json;
-  check('S2 Judge Contradiction Build executes cleanly after Trim B Close Enforcer skip',
+  check('S2 Judge Contradiction Build executes cleanly alongside active Close Enforcer',
     jcbOut && (jcbOut.cec_skip === true || jcbOut.cec_skip === false));
 
   // 2d. Verify Judge Contradiction Build & Record untouched
@@ -818,7 +830,7 @@ console.log('=== Suite 4: Trim D (d1 K-W/K-CMT, d2 E-ASSUME, pkgNSG, §27 Save C
 
   // 4c. Enforcer Build, Alt Judge Enforcer Build, R2 Alt Judge Enforcer Build on stored 45417 & 45270 logs
   const log45417 = JSON.parse(readText('inputs/run_45417_enforcer_log.json'));
-  const log45270 = JSON.parse(readText('inputs/run_45270/enforcer_log.json'));
+  const log45270 = JSON.parse(readText('candidate/rev43/fixtures/run_45270/enforcer_log.json'));
   const kwOnly45417 = log45417.filter(r => r.kind === 'cure' && r.rule === 'K-W').map(r => ({ ...r, seat_role: 'panel' }));
   const kwAlt45417 = kwOnly45417.map(r => ({ ...r, seat_role: 'alternate' }));
   const kwPlusKs3_45270 = log45270.filter(r => r.kind === 'cure' && (r.rule === 'K-W' || r.rule === 'K-S3')).map(r => ({ ...r, seat_role: 'panel' }));
@@ -1155,7 +1167,7 @@ console.log('=== Suite 4: Trim D (d1 K-W/K-CMT, d2 E-ASSUME, pkgNSG, §27 Save C
       },
       'Resolve Seats': { defender: { model: 'claude' }, challenger: { model: 'claude' } },
       'Init with Guards': { d_served: [], c_served: [], rc_count: 1, rc_raw_count: 1, rc_dropped_labels: [] },
-      'Close Enforcer Record': { cec: { skipped: true, why: 'disabled by Rev 45 Trim B (deterministic Close Enforcer active)', confirmed: [], rows: [], no_answer: [], errors: [] } },
+      'Close Enforcer Record': { cec: { skipped: false, confirmed: [], reversed: [], rows: [], no_answer: [], errors: [] } },
       'Quote Report': { checked: 10, matches: 10, not_checked: 0, mismatches: 0, items: [] },
       'L2 Count Plan': { __missing: true },
       'Build Synthesis': { __missing: true },
@@ -1177,7 +1189,7 @@ console.log('=== Suite 4: Trim D (d1 K-W/K-CMT, d2 E-ASSUME, pkgNSG, §27 Save C
       'QR Merge': { __missing: true },
     },
   })[0].json;
-  check('S4 §27 Run 45417 Build Save Body ...prev spread & non-null saveBody under Trim B skipped Close Enforcer',
+  check('S4 §27 Run 45417 Build Save Body ...prev spread & non-null saveBody with Close Enforcer active',
     bsbOut.custom_keep_prev === 'KEEP_ME_SPREAD' &&
     bsbOut.saveBody && bsbOut.saveBody.topic === r45417.topic &&
     typeof bsbOut.saveBody.synthesis === 'string' && bsbOut.saveBody.synthesis.length > 0 &&
@@ -1232,7 +1244,7 @@ console.log('=== Suite 4: Trim D (d1 K-W/K-CMT, d2 E-ASSUME, pkgNSG, §27 Save C
         },
         'Resolve Seats': { defender: { model: 'claude' }, challenger: { model: 'claude' } },
         'Init with Guards': { d_served: [], c_served: [], rc_count: 1, rc_raw_count: 1, rc_dropped_labels: [] },
-        'Close Enforcer Record': { cec: { skipped: true, why: 'disabled by Rev 45 Trim B (deterministic Close Enforcer active)', confirmed: [], rows: [], no_answer: [], errors: [] } },
+        'Close Enforcer Record': { cec: { skipped: false, confirmed: [], reversed: [], rows: [], no_answer: [], errors: [] } },
         'Quote Report': { checked: 10, matches: 10, not_checked: 0, mismatches: 0, items: [] },
         'L2 Count Plan': { __missing: true },
         'Build Synthesis': { __missing: true },
@@ -1254,7 +1266,7 @@ console.log('=== Suite 4: Trim D (d1 K-W/K-CMT, d2 E-ASSUME, pkgNSG, §27 Save C
         'QR Merge': { __missing: true },
       },
     })[0].json;
-    check('S4 §27 Run ' + fx.tag + ' Build Save Body ...prev spread & non-null saveBody under Trim B skipped Close Enforcer',
+    check('S4 §27 Run ' + fx.tag + ' Build Save Body ...prev spread & non-null saveBody with Close Enforcer active',
       out.custom_keep_prev === 'KEEP_ME_SPREAD' &&
       out.saveBody && out.saveBody.topic === fx.inp.topic &&
       typeof out.saveBody.synthesis === 'string' && out.saveBody.synthesis.length > 0 &&

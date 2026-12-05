@@ -2,15 +2,11 @@
   "name": "REV45-TRIMS-OFFLINE-CANDIDATE",
   "expect_base_versionId": "4b6f15e3-eed7-4ec5-a697-61373667453a",
   "expect_lib_sha16": "afbd768212d22e40",
-  "notes": "Offline Rev 45 Trims A-D stacked on live Main Rev 44 (4b6f15e3, canon_md5 408d695a83c8916019676400126987ae). Zero connection changes, zero Child workflow edits (BUG-45417-5 parallel Panel Cure remains separate as Rev 46). Strictly offline.",
+  "notes": "Offline Rev 45 v2 (Trims A, C, D only -- Trim B excluded) stacked on live Main Rev 44 (4b6f15e3, canon_md5 408d695a83c8916019676400126987ae). Zero connection changes, zero Child workflow edits (BUG-45417-5 parallel Panel Cure remains separate as Rev 46). Strictly offline.",
   "packages": [
     {
       "id": "A",
       "label": "REV45-TRIM-A (Strip TRIAL !enfLive items from Cure prompts across Panel 1/2/3, Alternate, R2 Alternate, Single Judge + LIB[1056] mixed-batch silence/FUM guard + LIB[2000/2002] trial_stripped propagation)"
-    },
-    {
-      "id": "B",
-      "label": "REV45-TRIM-B (Gate Close Enforcer Build LLM call behind Init Seats close_enforcer_llm===true, default false, preserving run_token so Close Enforcer Record L44 skips cleanly with zero downstream nulls; Judge Contradiction Build/Record untouched)"
     },
     {
       "id": "C",
@@ -185,28 +181,12 @@
       "replace": "if(!__ctTrial&&!__askItems.length)return [{json:{...(__srt?{run_token:__srt}:{}),cure:{...(__srt?{run_token:__srt}:{}),who:'single',seat:__sseat,skip:'trial-only items (0 enforced K- defects; cure_trial_resend=false)',trial_only_skip:true,trial_stripped:true,items}}}];return [{json:{...(__srt?{run_token:__srt}:{}),cure:{...(__srt?{run_token:__srt}:{}),who:'single',seat:__sseat,fam,jidx:__cjidx,model:B.judge_model,trial_stripped:!__ctTrial&&__askItems.length<items.length,items,broken:cureBroken(answer),rounds:cureRounds(B.verdictBody),body:cureBody(fam,B.verdictBody,answer,cureAsk(__askItems,cureBroken(answer))+__sjQuote(__askItems))}}}];"
     },
     {
-      "trim": "B",
-      "id": "b_init_seats_close_enforcer_llm_flag",
-      "target": "node",
-      "node": "Init Seats",
-      "find": "e_one_enabled:(b.e_one_enabled===true)",
-      "replace": "e_one_enabled:(b.e_one_enabled===true),close_enforcer_llm:(b.close_enforcer_llm===true)"
-    },
-    {
-      "trim": "B",
-      "id": "b_close_enforcer_build_gate",
-      "target": "node",
-      "node": "Close Enforcer Build",
-      "find": "const miss=F?['cr1','cr2','cr3','cr4','gr1','gr2','dr3','dr4'].filter(k=>!String(F[k]||'').trim()):['all rounds'];\nif(!F||!ds||F&&(!String(F.cr4||'').trim()&&!String(F.dr4||'').trim()))return [{json:{cec_skip:true,why:!F?'no rounds found':!ds?'no ENFORCER model_config row':'no closing round',run_token:S.run_token}}];",
-      "replace": "const miss=F?['cr1','cr2','cr3','cr4','gr1','gr2','dr3','dr4'].filter(k=>!String(F[k]||'').trim()):['all rounds'];\nif(S.close_enforcer_llm!==true)return [{json:{cec_skip:true,why:'disabled by Rev 45 Trim B (deterministic Close Enforcer active)',run_token:S.run_token}}];\nif(!F||!ds||F&&(!String(F.cr4||'').trim()&&!String(F.dr4||'').trim()))return [{json:{cec_skip:true,why:!F?'no rounds found':!ds?'no ENFORCER model_config row':'no closing round',run_token:S.run_token}}];"
-    },
-    {
       "trim": "C",
       "id": "c_init_seats_layb_resend_flag",
       "target": "node",
       "node": "Init Seats",
-      "find": "close_enforcer_llm:(b.close_enforcer_llm===true)",
-      "replace": "close_enforcer_llm:(b.close_enforcer_llm===true),layb_resend:(b.layb_resend===true)"
+      "find": "e_one_enabled:(b.e_one_enabled===true)",
+      "replace": "e_one_enabled:(b.e_one_enabled===true),layb_resend:(b.layb_resend===true)"
     },
     {
       "trim": "C",

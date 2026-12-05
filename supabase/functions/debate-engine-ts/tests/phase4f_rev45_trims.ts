@@ -37,12 +37,12 @@ function assert(cond: boolean, label: string, detail = ''): void {
 }
 
 async function main(): Promise<void> {
-  console.log(`=== TRUTH Debate Engine TS -- Phase 4f Rev 45 Trims A-D Parity Suite (v${SERVICE_VERSION}) ===`);
+  console.log(`=== TRUTH Debate Engine TS -- Phase 4f Rev 45 v2 Trims A/C/D Parity Suite (v${SERVICE_VERSION}) ===`);
 
   // 0. Service version & contract sanity
   assert(
-    SERVICE_VERSION === '0.7.2' && SUPPORTED_HANDLERS.length === 20,
-    'P4f-0: SERVICE_VERSION bumped to 0.7.2 with 20 supported handlers',
+    SERVICE_VERSION === '0.7.3' && SUPPORTED_HANDLERS.length === 20,
+    'P4f-0: SERVICE_VERSION bumped to 0.7.3 with 20 supported handlers',
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
 
@@ -106,14 +106,23 @@ async function main(): Promise<void> {
     );
   }
 
-  // 2. Trim B (REV45-TRIM-B): Disable paid LLM E-CLOSECON call cleanly with zero downstream nulls
+  // 2. Rev 45 v2 (Trim B dropped per WALL-14391): Close Enforcer LLM stays enabled by default
   {
     const gDefault = evaluateCloseEnforcerGate({ run_token: 'ODV1-45417-test' });
-    const rec = buildCloseEnforcerSkippedRecord(gDefault.run_token, gDefault.why);
+    const gNull = evaluateCloseEnforcerGate(null);
     assert(
-      gDefault.cec_skip === true &&
+      gDefault.cec_skip === false &&
         gDefault.run_token === 'ODV1-45417-test' &&
-        /Rev 45 Trim B/.test(gDefault.why) &&
+        gNull.cec_skip === false &&
+        gNull.run_token === null,
+      'P4f-2a (Rev 45 v2 Trim B dropped): Close Enforcer stays enabled by default (cec_skip=false)',
+    );
+
+    const gOptOut = evaluateCloseEnforcerGate({ close_enforcer_llm: false, run_token: 'ODV1-45417-test' });
+    const rec = buildCloseEnforcerSkippedRecord(gOptOut.run_token, gOptOut.why);
+    assert(
+      gOptOut.cec_skip === true &&
+        gOptOut.run_token === 'ODV1-45417-test' &&
         rec.cec.skipped === true &&
         Array.isArray(rec.cec.confirmed) &&
         rec.cec.confirmed.length === 0 &&
@@ -125,13 +134,7 @@ async function main(): Promise<void> {
         rec.cec_log[0].item === 'SKIPPED' &&
         rec.cec_log[0].rule === 'E-CLOSECON' &&
         rec.cec_log[0].cure_status === 'NOT CHECKED',
-      'P4f-2a (Trim B): Close Enforcer defaults to cec_skip=true with non-null skipped record for downstream consumers',
-    );
-
-    const gOptIn = evaluateCloseEnforcerGate({ close_enforcer_llm: true, run_token: 'ODV1-45417-test' });
-    assert(
-      gOptIn.cec_skip === false && gOptIn.run_token === 'ODV1-45417-test',
-      'P4f-2b (Trim B): opt-in close_enforcer_llm=true re-enables Close Enforcer LLM call',
+      'P4f-2b (Rev 45 v2): explicit close_enforcer_llm=false returns cec_skip=true with non-null skipped record',
     );
   }
 
@@ -280,11 +283,11 @@ async function main(): Promise<void> {
     assert(
       r1.status === 200 &&
         d1.ok &&
-        d1.service_version === '0.7.2' &&
+        d1.service_version === '0.7.3' &&
         d1.data.liveItems.length === 1 &&
         d1.data.strippedCount === 2 &&
         d1.data.skipLlm === false,
-      'P4f-5a: HTTP /v1/execute/cure-unwrap (filter_cure_items) works end-to-end under v0.7.2',
+      'P4f-5a: HTTP /v1/execute/cure-unwrap (filter_cure_items) works end-to-end under v0.7.3',
       `status=${r1.status} body=${JSON.stringify(d1)}`,
     );
 
@@ -306,10 +309,35 @@ async function main(): Promise<void> {
       ok: boolean;
       data: { cec_skip: boolean; skipped_record: { cec: { skipped: boolean } } | null };
     };
+    const r2Off = await handleRequest(
+      new Request('http://localhost/debate-engine-ts/v1/execute/cure-unwrap', {
+        method: 'POST',
+        headers: hdrs,
+        body: JSON.stringify({
+          schema_version: SCHEMA_VERSION,
+          input: {
+            operation: 'close_enforcer_gate',
+            init_seats: { run_token: 'ODV1-REV45-HTTP', close_enforcer_llm: false },
+          },
+        }),
+      }),
+      { authToken: tok },
+    );
+    const d2Off = (await r2Off.json()) as {
+      ok: boolean;
+      data: { cec_skip: boolean; skipped_record: { cec: { skipped: boolean } } | null };
+    };
     assert(
-      r2.status === 200 && d2.ok && d2.data.cec_skip === true && d2.data.skipped_record?.cec.skipped === true,
-      'P4f-5b: HTTP /v1/execute/cure-unwrap (close_enforcer_gate) returns cec_skip=true + non-null skipped_record',
-      `status=${r2.status} body=${JSON.stringify(d2)}`,
+      r2.status === 200 &&
+        d2.ok &&
+        d2.data.cec_skip === false &&
+        d2.data.skipped_record === null &&
+        r2Off.status === 200 &&
+        d2Off.ok &&
+        d2Off.data.cec_skip === true &&
+        d2Off.data.skipped_record?.cec.skipped === true,
+      'P4f-5b: HTTP /v1/execute/cure-unwrap (close_enforcer_gate) defaults to cec_skip=false and honors explicit close_enforcer_llm=false',
+      `default=${JSON.stringify(d2)} off=${JSON.stringify(d2Off)}`,
     );
 
     const r3 = await handleRequest(
@@ -337,7 +365,7 @@ async function main(): Promise<void> {
     );
   }
 
-  console.log(`\nPhase 4f (Rev 45 Trims A-D Parity v0.7.2) Summary: ${passed} passed, ${failed} failed`);
+  console.log(`\nPhase 4f (Rev 45 v2 Trims A/C/D Parity v0.7.3) Summary: ${passed} passed, ${failed} failed`);
   if (failed > 0) throw new Error(`Phase 4f suite failed with ${failed} failure(s)`);
 }
 

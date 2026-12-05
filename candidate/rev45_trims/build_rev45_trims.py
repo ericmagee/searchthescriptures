@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Deterministic Offline Builder for REV45-TRIMS-OFFLINE-CANDIDATE (Trims A, B, C, D).
+Deterministic Offline Builder for REV45-TRIMS-OFFLINE-CANDIDATE v2 (Trims A, C, D).
 
 Builds cleanly onto live Main Rev 44 (live_snapshots/wf_main_rev44_readback.json,
 versionId=4b6f15e3-eed7-4ec5-a697-61373667453a):
   - Trim A: Strip TRIAL (!enfLive) from Cure prompts across Panel 1/2/3, Alternate,
     R2 Alternate, and Single Judge + LIB[1056] mixed-batch silence/FUM guard.
-  - Trim B: Gate Close Enforcer Build LLM call (default OFF, close_enforcer_llm:false).
+  - Trim B EXCLUDED in v2: Close Enforcer Build left 100% untouched vs Rev 44.
   - Trim C: Gate pkgLAYB-only re-calls across all 7 *B Build nodes (default OFF, layb_resend:false).
   - Trim D: d1 (K-W, K-CMT -> TRIAL in LIB[514], LIB[2215/2237/2244], Panel Cure Needed?,
     Enforcer Build, Alt/R2 Alt Judge Enforcer Build, LIB[3208/3249]); d2 (E-ASSUME advisory-only
@@ -15,7 +15,7 @@ versionId=4b6f15e3-eed7-4ec5-a697-61373667453a):
 Outputs in candidate/rev45_trims/:
   - wf_main_rev45_trims.json, wf_main_rev45_trims.report.json
   - ops_rev45_trims.json, revert_rev45_trims.json
-  - revert_trim_a.json, revert_trim_b.json, revert_trim_c.json, revert_trim_d.json
+  - revert_trim_a.json, revert_trim_c.json, revert_trim_d.json
   - manifest.json
 
 Strictly offline: ZERO live n8n updates, ZERO Supabase writes, ZERO Child edits,
@@ -256,20 +256,19 @@ def main() -> None:
     ]
     write_json_pretty_lf(CAND_REPORT, rep_direct)
 
-    # 2. Stacked build A -> AB -> ABC -> ABCD to emit ASK 445 per-trim reverts cleanly
+    # 2. Stacked build A -> AC -> ACD to emit ASK 445 per-trim reverts cleanly (Trim B excluded in v2)
     ops = patch_spec["ops"]
+    assert not any(o.get("trim") == "B" for o in ops), "Trim B ops must not exist in Rev 45 v2!"
     stage_a = os.path.join(OUT_DIR, "_tmp_stage_a.json")
-    stage_ab = os.path.join(OUT_DIR, "_tmp_stage_ab.json")
-    stage_abc = os.path.join(OUT_DIR, "_tmp_stage_abc.json")
-    stage_abcd_core = os.path.join(OUT_DIR, "_tmp_stage_abcd_core.json")
-    stage_abcd = os.path.join(OUT_DIR, "_tmp_stage_abcd.json")
+    stage_ac = os.path.join(OUT_DIR, "_tmp_stage_ac.json")
+    stage_acd_core = os.path.join(OUT_DIR, "_tmp_stage_acd_core.json")
+    stage_acd = os.path.join(OUT_DIR, "_tmp_stage_acd.json")
 
     tmp_patches = []
     for label, in_wf, out_wf, trim_key in [
         ("A", BASE_MAIN, stage_a, "A"),
-        ("B", stage_a, stage_ab, "B"),
-        ("C", stage_ab, stage_abc, "C"),
-        ("D", stage_abc, stage_abcd_core, "D"),
+        ("C", stage_a, stage_ac, "C"),
+        ("D", stage_ac, stage_acd_core, "D"),
     ]:
         p_path = os.path.join(OUT_DIR, f"_tmp_patch_{label.lower()}.json")
         tmp_patches.extend([p_path, out_wf, out_wf.replace(".json", ".report.json"),
@@ -281,33 +280,34 @@ def main() -> None:
         }
         run_repack(in_wf, sub_patch, p_path, out_wf)
 
-    write_json_lf(stage_abcd, patch_panel_cure_needed_if(load_json(stage_abcd_core)))
-    tmp_patches.extend([stage_abcd, tmp_direct, tmp_direct_rep, os.path.join(OUT_DIR, "_tmp_patch_direct.json"),
+    write_json_lf(stage_acd, patch_panel_cure_needed_if(load_json(stage_acd_core)))
+    tmp_patches.extend([stage_acd, tmp_direct, tmp_direct_rep, os.path.join(OUT_DIR, "_tmp_patch_direct.json"),
                         os.path.join(OUT_DIR, "unpacked_" + os.path.basename(tmp_direct).replace(".json", ""))])
 
     mod45137 = load_bug45137_module()
     cand_canon, _ = mod45137.full_params_canon_md5(CAND_FINAL)
-    stacked_canon, _ = mod45137.full_params_canon_md5(stage_abcd)
-    assert cand_canon == stacked_canon, "Stacked A->AB->ABC->ABCD build diverges from direct build!"
+    stacked_canon, _ = mod45137.full_params_canon_md5(stage_acd)
+    assert cand_canon == stacked_canon, "Stacked A->AC->ACD build diverges from direct build!"
 
-    # 3. Emit combined ops/revert + 4 per-trim ASK 445 revert files
+    # 3. Emit combined ops/revert + 3 per-trim ASK 445 revert files (remove stale revert_trim_b.json if any)
     rev_a_path = os.path.join(OUT_DIR, "revert_trim_a.json")
-    rev_b_path = os.path.join(OUT_DIR, "revert_trim_b.json")
+    rev_b_stale = os.path.join(OUT_DIR, "revert_trim_b.json")
+    if os.path.exists(rev_b_stale):
+        os.remove(rev_b_stale)
     rev_c_path = os.path.join(OUT_DIR, "revert_trim_c.json")
     rev_d_path = os.path.join(OUT_DIR, "revert_trim_d.json")
     rev_all_path = os.path.join(OUT_DIR, "revert_rev45_trims.json")
     ops_all_path = os.path.join(OUT_DIR, "ops_rev45_trims.json")
 
-    # Stages A, B, C have zero non-Code diffs -> verify make_revert.js compatibility natively too!
+    # Stages A and C have zero non-Code diffs -> verify make_revert.js compatibility natively too!
     run_cmd(["node", os.path.join("tools", "make_revert.js"), "--package", "REV45-TRIM-A-REVERT", "--base", BASE_MAIN, "--cand", stage_a, "--out", rev_a_path])
-    run_cmd(["node", os.path.join("tools", "make_revert.js"), "--package", "REV45-TRIM-B-REVERT", "--base", stage_a, "--cand", stage_ab, "--out", rev_b_path])
-    run_cmd(["node", os.path.join("tools", "make_revert.js"), "--package", "REV45-TRIM-C-REVERT", "--base", stage_ab, "--cand", stage_abc, "--out", rev_c_path])
+    run_cmd(["node", os.path.join("tools", "make_revert.js"), "--package", "REV45-TRIM-C-REVERT", "--base", stage_a, "--cand", stage_ac, "--out", rev_c_path])
     # Trim D and combined include Panel Cure Needed? (IF node parameters) cleanly alongside jsCode nodes
-    rev_d_doc = make_revert_with_params("REV45-TRIM-D-REVERT", stage_abc, CAND_FINAL, rev_d_path)
+    rev_d_doc = make_revert_with_params("REV45-TRIM-D-REVERT", stage_ac, CAND_FINAL, rev_d_path)
     rev_all_doc = make_revert_with_params("REV45-TRIMS-REVERT-ALL", BASE_MAIN, CAND_FINAL, rev_all_path)
     ops_all_doc = make_revert_with_params("REV45-TRIMS-FORWARD-OPS", CAND_FINAL, BASE_MAIN, ops_all_path)
 
-    # 4. Verify BOTH single-step AND 4-step stacked rollback round-trip MD5 identity + forward ops
+    # 4. Verify BOTH single-step AND 3-step stacked rollback round-trip MD5 identity + forward ops
     base_canon, _ = mod45137.full_params_canon_md5(BASE_MAIN)
     tmp_rt = os.path.join(OUT_DIR, "_tmp_rt.json")
     tmp_patches.append(tmp_rt)
@@ -320,12 +320,12 @@ def main() -> None:
     write_json_lf(tmp_rt, apply_revert_doc(base, ops_all_doc))
     assert mod45137.full_params_canon_md5(tmp_rt)[0] == cand_canon, "Forward ops failed to produce Candidate MD5!"
 
-    # 4-step sequential stack rollback D -> C -> B -> A
+    # 3-step sequential stack rollback D -> C -> A
     cur = cand_direct
-    for rp in [rev_d_path, rev_c_path, rev_b_path, rev_a_path]:
+    for rp in [rev_d_path, rev_c_path, rev_a_path]:
         cur = apply_revert_doc(cur, load_json(rp))
     write_json_lf(tmp_rt, cur)
-    assert mod45137.full_params_canon_md5(tmp_rt)[0] == base_canon, "Stacked D->C->B->A revert failed Base MD5!"
+    assert mod45137.full_params_canon_md5(tmp_rt)[0] == base_canon, "Stacked D->C->A revert failed Base MD5!"
 
     cleanup_temp(tmp_patches)
 
@@ -376,8 +376,14 @@ def main() -> None:
     assert len(base_lines) == len(cand_lines) == 3953
     lib_lines_changed = [i for i in range(len(base_lines)) if base_lines[i] != cand_lines[i]]
 
+    assert len(changed_nodes) == 12, f"Expected 12 changed nodes in v2, got {len(changed_nodes)}: {changed_nodes}"
+    assert "Close Enforcer Build" not in changed_nodes, "Close Enforcer Build must be untouched in v2!"
+
     manifest = {
         "package": "REV45-TRIMS-OFFLINE-CANDIDATE",
+        "version": "v2",
+        "trims_included": ["A", "C", "D"],
+        "trims_excluded": ["B"],
         "strictly_offline": True,
         "base": {
             "path": "live_snapshots/wf_main_rev44_readback.json",
@@ -435,11 +441,6 @@ def main() -> None:
                 "sha256": sha256_file(rev_a_path),
                 "nodes_count": len(load_json(rev_a_path)["main"]["nodes"]),
             },
-            "revert_trim_b": {
-                "path": "candidate/rev45_trims/revert_trim_b.json",
-                "sha256": sha256_file(rev_b_path),
-                "nodes_count": len(load_json(rev_b_path)["main"]["nodes"]),
-            },
             "revert_trim_c": {
                 "path": "candidate/rev45_trims/revert_trim_c.json",
                 "sha256": sha256_file(rev_c_path),
@@ -450,7 +451,7 @@ def main() -> None:
                 "sha256": sha256_file(rev_d_path),
                 "nodes_count": len(rev_d_doc["main"]["nodes"]),
             },
-            "stacked_d_c_b_a_roundtrip_base_match": True,
+            "stacked_d_c_a_roundtrip_base_match": True,
         },
     }
     write_json_pretty_lf(os.path.join(OUT_DIR, "manifest.json"), manifest)

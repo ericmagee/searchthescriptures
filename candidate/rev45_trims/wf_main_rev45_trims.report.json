@@ -2,7 +2,7 @@
   "base": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\live_snapshots\\wf_main_rev44_readback.json",
   "base_versionId": "4b6f15e3-eed7-4ec5-a697-61373667453a",
   "patch": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev45_trims\\_tmp_patch_direct.json",
-  "patch_sha256": "43c930705b8d6d44138a3bebfb39679c37d32cafcf7e2a249407e485750ded69",
+  "patch_sha256": "3659e73263433262018a8abb04fd74051416dd57a0f4b4c64999342dac74aa86",
   "lib_lines_changed": [
     {
       "lib_index": 514,
@@ -509,18 +509,9 @@
       "workflow": "moMxiV4Irg1uRBZN",
       "node": "Init Seats",
       "old_sha256": "9fc4df7b9c5d175af65a6785d4aa224a7e91ab62d3fa268d1ed4b25cf160a149",
-      "new_sha256": "0d150f068318accd7ad7869198e6cf5e8bfb4b59d23db33775cb2117bea1034b",
+      "new_sha256": "78bc853cb4ee61e84885681b40c720fa91ac4f608e45c93d7cbbf62f6aadc0c9",
       "old_len": 13250,
-      "new_len": 13375,
-      "new_computed_dollar": 0
-    },
-    {
-      "workflow": "moMxiV4Irg1uRBZN",
-      "node": "Close Enforcer Build",
-      "old_sha256": "7b83167f8690eb3df205775816bad63ddbe6e673664473e8e4180a9c89d4a9e5",
-      "new_sha256": "51f89d5bd1fb9cc8f1e82c07553ef530645e03c712abeaa5f4ab9a722e8a471b",
-      "old_len": 39142,
-      "new_len": 39298,
+      "new_len": 13326,
       "new_computed_dollar": 0
     },
     {
@@ -799,12 +790,6 @@
       "delta_chars": 734
     },
     {
-      "id": "b_init_seats_close_enforcer_llm_flag",
-      "occurrences": 1,
-      "delta_chars": 49,
-      "target": "Init Seats"
-    },
-    {
       "id": "c_init_seats_layb_resend_flag",
       "occurrences": 1,
       "delta_chars": 35,
@@ -815,12 +800,6 @@
       "occurrences": 1,
       "delta_chars": 41,
       "target": "Init Seats"
-    },
-    {
-      "id": "b_close_enforcer_build_gate",
-      "occurrences": 1,
-      "delta_chars": 156,
-      "target": "Close Enforcer Build"
     },
     {
       "id": "c_c1b_build_layb_gate",
@@ -956,7 +935,7 @@
   "base_map_sha16_engine": "6070e5c7ff644ea1",
   "connections_changed": [],
   "out": "C:\\Users\\ericm\\My Drive\\Claude.ai\\Debate_Engine\\candidate\\rev45_trims\\_tmp_wf_main_rev45_direct_core.json",
-  "out_sha256": "0a5229a57b23d4b9218b4ba89e5316d88b7481dcf4750869856e1a150935710d",
+  "out_sha256": "45dc75dd52d468b4b28ca87c9cec11729db41cd8bb9823d344f1fa933e8e09ee",
   "map_sources_changed": [
     {
       "entry": "Alt Gate Build",

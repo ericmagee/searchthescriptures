@@ -1,5 +1,14 @@
 {
   "package": "REV45-TRIMS-OFFLINE-CANDIDATE",
+  "version": "v2",
+  "trims_included": [
+    "A",
+    "C",
+    "D"
+  ],
+  "trims_excluded": [
+    "B"
+  ],
   "strictly_offline": true,
   "base": {
     "path": "live_snapshots/wf_main_rev44_readback.json",
@@ -15,17 +24,17 @@
   },
   "candidate": {
     "path": "candidate/rev45_trims/wf_main_rev45_trims.json",
-    "sha256": "58a8e01a5f697f1b596a023353b064a5b57c6950682243fc759794d02667f278",
-    "bytes": 7970247,
+    "sha256": "d3a1186536ee6c3f5d05e6a6ce75f5df528e3623643f34b4fd24fc70cc10c080",
+    "bytes": 7970041,
     "nodes_count": 508,
     "connections_untouched": true,
     "lib_lines": 3953,
     "lib_sha16": "bf39932f99f46a2c",
     "map_sha16_engine": "92fceab0264f7002",
     "map_sha16_all": "e1924c806f745a1f",
-    "canon_md5": "f8f4febadd0f645c91f522ccdf0a2405",
-    "canon_bytes": 3519487,
-    "full_params_canon_md5": "fbb591775d224138a521ba62d70635ab",
+    "canon_md5": "7c8dd6d27307a298a4f066c5956e268a",
+    "canon_bytes": 3519281,
+    "full_params_canon_md5": "89f322e42399ad99a536ed3306a0faa6",
     "lib_lines_changed": [
       514,
       1036,
@@ -63,10 +72,9 @@
       "D4B Build",
       "C4B Build",
       "Shared Library",
-      "Close Enforcer Build",
       "Assume Check Record"
     ],
-    "nodes_changed_count": 13,
+    "nodes_changed_count": 12,
     "unpack_V1_V5": {
       "V1_roundtrip_bytes_identical": true,
       "V1b_idx_matches_exact_offsets": true,
@@ -92,14 +100,14 @@
   "ops_and_reverts": {
     "ops_all": {
       "path": "candidate/rev45_trims/ops_rev45_trims.json",
-      "sha256": "5f51e519e1c8c4dccbfdfc7e756c6b1d82e0a0da002fc8e25019b789a1e36fb9",
-      "nodes_count": 13,
+      "sha256": "d846efd198ed5ebf73f834154e652d0b13c5363cbdf681181298dc250db21980",
+      "nodes_count": 12,
       "roundtrip_cand_canon_match": true
     },
     "revert_all": {
       "path": "candidate/rev45_trims/revert_rev45_trims.json",
-      "sha256": "96dc085b88d72f32b4a7e4906cd4c8474b1ab699ed6c9e6b8e5b2a4557925886",
-      "nodes_count": 13,
+      "sha256": "94f5997b1ed3d9c0f350b18fab22a4531efd0d30807fb017e7b910153d076a20",
+      "nodes_count": 12,
       "roundtrip_base_canon_match": true
     },
     "revert_trim_a": {
@@ -107,21 +115,16 @@
       "sha256": "840ac3b96d1605397d0b9da7a01da207453c7bba3a090e79a8fd3795a9cf7c24",
       "nodes_count": 1
     },
-    "revert_trim_b": {
-      "path": "candidate/rev45_trims/revert_trim_b.json",
-      "sha256": "89258df7c3e4b49f9b6214c0bf30795f4de9d8e89b4673ecde6e1f3e550d5255",
-      "nodes_count": 2
-    },
     "revert_trim_c": {
       "path": "candidate/rev45_trims/revert_trim_c.json",
-      "sha256": "4ffd3538306f6e4948df06ef3a3227d17c88745b27419d77b355e2d63828108c",
+      "sha256": "1f2caaf099b853dc632884a060e9658e3716d857f5237e6b875067cc1a74e8d0",
       "nodes_count": 8
     },
     "revert_trim_d": {
       "path": "candidate/rev45_trims/revert_trim_d.json",
-      "sha256": "867a8830ab21a07346ce641f5e3a6ba4bb5b422b27beca73737f185e98ca3f78",
+      "sha256": "44af2d1ed25e29c21f3f3fd07bd28b40f93a93ed7c6e3e2dc63ca7fb82a8f517",
       "nodes_count": 5
     },
-    "stacked_d_c_b_a_roundtrip_base_match": true
+    "stacked_d_c_a_roundtrip_base_match": true
   }
 }

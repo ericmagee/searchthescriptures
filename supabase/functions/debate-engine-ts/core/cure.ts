@@ -912,27 +912,28 @@ export interface CloseEnforcerSkippedRecord {
 }
 
 /**
- * Pure TypeScript port of Rev 45 Trim B (`Close Enforcer Build` + `Close Enforcer Record` L44):
- * disables the paid LLM `E-CLOSECON` call unless `initSeats.close_enforcer_llm === true`,
- * returning a non-null `skipped: true` record compatible with all downstream consumers.
+ * Pure TypeScript port of Rev 45 v2 (`Close Enforcer Build` + `Close Enforcer Record` L44):
+ * Trim B was dropped in Rev 45 v2 (`WALL-14391`), so `E-CLOSECON` stays enabled by default
+ * (`close_enforcer_llm !== false`). When explicitly disabled (`close_enforcer_llm === false`),
+ * returns `cec_skip: true` with a non-null `skipped: true` record compatible with all downstream consumers.
  */
 export function evaluateCloseEnforcerGate(
   initSeats?: { close_enforcer_llm?: boolean; run_token?: unknown } | null,
 ): CloseEnforcerGateResult {
   const rt = initSeats ? (initSeats.run_token ?? null) : null;
-  if (initSeats && initSeats.close_enforcer_llm === true) {
-    return { cec_skip: false, why: '', run_token: rt };
+  if (initSeats && initSeats.close_enforcer_llm === false) {
+    return {
+      cec_skip: true,
+      why: 'disabled by explicit close_enforcer_llm=false flag',
+      run_token: rt,
+    };
   }
-  return {
-    cec_skip: true,
-    why: 'disabled by Rev 45 Trim B (deterministic Close Enforcer active)',
-    run_token: rt,
-  };
+  return { cec_skip: false, why: '', run_token: rt };
 }
 
 export function buildCloseEnforcerSkippedRecord(
   runToken: unknown,
-  why = 'disabled by Rev 45 Trim B (deterministic Close Enforcer active)',
+  why = 'disabled by explicit close_enforcer_llm=false flag',
 ): CloseEnforcerSkippedRecord {
   return {
     cec: {
