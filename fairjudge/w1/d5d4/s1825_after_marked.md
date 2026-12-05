@@ -1,9 +1,9 @@
-# Sight 1825 summary as it would read after the change (W1 draft 1)
+# Sight 1825 summary as it would read after the change (W1 draft 2)
 
-Added text is marked `>>> ADDED >>>` ... `<<< END ADDED <<<`. No existing text is changed or removed. Title, notes and every other field are unchanged.
+Added text is marked `>>> ADDED >>>` ... `<<< END ADDED <<<`. Changed sentences are marked `[[CHANGED: was "..."]] >>> new <<<`; nothing else is changed or removed. Title, notes and every other field are unchanged.
 
 - current summary: 7,071 characters, md5 f4bd6406566de262b7c1ee1248d3fd80
-- after: 9,263 characters, md5 af51f77965262f5703d25a76774f1ee2 (plain text in s1825_after.txt)
+- after: 9,243 characters, md5 7be002b3936d1bb17ee4f350a02cce33 (plain text in s1825_after.txt)
 
 ---
 
@@ -36,7 +36,7 @@ A2. EVERY ROW WHERE ek GOVERNS pneuma [L2, Greek] (original_words: G1537 with G4
 - 1 John 4:13 "ek tou pneumatos autou dedoken hemin": "Hereby know we that we dwell in him, and he in us, because he hath given us of his Spirit."
 [L3] What is "of the Spirit" in the six rows outside Matthew: a birth said of a man already born of a mother (John 3:5, 3:6, 3:8, answering John 3:4); a harvest of life everlasting (Galatians 6:8); the Spirit given, and the knowing by it (1 John 3:24, 4:13). In none of the six is the Spirit the begetter of flesh; John 3:6 sets the two apart in one verse: "That which is born of the flesh is flesh".
 [L3] Stated plainly for the challenger: Matthew 1:18 and 1:20 are the only rows of the eight where ek with the Spirit stands at a womb; the other six are not womb rows (Sight 1822, SUPPORT ONLY). They show what the words say elsewhere; they do not show the words at a womb.
-[L4], footed on John 3:6 ([L1]), the eight rows ([L2]) and R2 below ([L3]): in every row where it can be read apart from Matthew, "of the Spirit" names a spiritual origin or gift, said of persons already living; that is the sense R3 below gives Matthew 1:20.
+[L4], footed on John 3:6 ([L1]), the eight rows ([L2]) and R2 below ([L3]): in every row where it can be read apart from Matthew, "of the Spirit" names a spiritual origin or gift, said of persons already living; this agrees with R3 below.
 <<< END ADDED <<<
 
 B. ISAAC IS "BORN AFTER THE SPIRIT", AND ISAAC HAS A NAMED FATHER [L1, L3].

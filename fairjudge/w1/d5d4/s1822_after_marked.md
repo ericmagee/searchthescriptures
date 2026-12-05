@@ -1,9 +1,9 @@
-# Sight 1822 summary as it would read after the change (W1 draft 1)
+# Sight 1822 summary as it would read after the change (W1 draft 2)
 
-Added text is marked `>>> ADDED >>>` ... `<<< END ADDED <<<`. No existing text is changed or removed. Title, notes and every other field are unchanged.
+Added text is marked `>>> ADDED >>>` ... `<<< END ADDED <<<`. Changed sentences are marked `[[CHANGED: was "..."]] >>> new <<<`; nothing else is changed or removed. Title, notes and every other field are unchanged.
 
 - current summary: 36,206 characters, md5 7445279b2c260e01dfba31614445b19b
-- after: 46,870 characters, md5 ca1832457bf1dc5f22b7005cb98600bf (plain text in s1822_after.txt)
+- after: 47,127 characters, md5 fc3efa08866a99708cfe163766d6b134 (plain text in s1822_after.txt)
 
 ---
 
@@ -124,7 +124,7 @@ The account installs Joseph in the house as husband, and as the one who names th
 (1) PRECEPT UPON PRECEPT: HOW A WOMAN CONCEIVES, AND THE HUSBAND IN THE EVENT. Scripture tells one way, in every row that tells it (the whole count below):
 - 60 canon rows;
 - 33 that narrate a conception;
-- every one of them naming the man in the row or its chain.
+[[CHANGED: was "- every one of them naming the man in the row or its chain."]] >>> - in every one of them the man stands in the row or its chain. <<<
 The event itself names the husband: "Joseph her husband" (1:19), "Mary thy wife" (1:20). "Before they came together" is synerchomai (G4905). The KJV renders it "accompany, assemble (with), come (together), come (company, go) with, resort"; its sense at Matthew 1:18 is set by the narrative (Matthew 1:20, 1:24) and by rulings 359 and 500. Matthew 1:24 shows that coming together: "Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:". The two were husband and wife from the espousal (Sight 32).
 
 (2) WHAT "OF THE HOLY GHOST" SAYS: THE CHILD IS THE ANOINTED.
@@ -177,8 +177,8 @@ THE VERB AT 1:20, MET IN PLACE. "Conceived [Gr. begotten]" is gennao (G1080): "t
 - Matthew 1:18 "en gastri echousa ek pneumatos hagiou": en gastri (G1064, "the stomach; by analogy, the matrix ... + with child, womb"), echo (G2192), ek (G1537), pneuma (G4151), hagios (G40).
 [L3] WHAT THE SIX ROWS GIVE, STATED BOTH WAYS.
 - For the challenger: outside Matthew, four rows put a person after "by": "their father", "him", "the man", "one ... our father Isaac". In all four that person is the man who begat, and the act is told in the row or its chain (Genesis 19:33, 19:35; 38:18; Romans 9:10's koite). Romans 9:10 and Matthew 1:18 share the Greek shape echousa with ek.
-- What the same rows also hold: Genesis 38:24 puts a thing, not a person, after "by" ("by whoredom"), and the man is named in the next verse ("By the man, whose these [are]", 38:25). At Romans 9:10 what Rebecca had "of one" is koite; at Matthew 1:18 what Mary had is "in the womb" (en gastri), and "of the Holy Ghost" follows. Matthew 1:18 to 1:25 tells no act with the Holy Ghost; the one knowing the account names is Joseph's, bounded "knew her not till she had brought forth her firstborn son" (1:25), and the man it names is "Joseph her husband" (1:19).
-[L4], footed on [L1] Genesis 38:24-25 and Matthew 1:16, 1:19, 1:20, and on [L2] koite and en gastri: the word after "with child by / of" does not by itself name the begetter; at 38:24 it holds a thing while the begetter is named apart. At Matthew 1:18 it holds "the Holy Ghost", and the man the account names as husband in the same chain is Joseph. This is a reading; the four person-rows above are the challenger's strongest ground and stand as written (DG-59).
+- What the same rows also hold: Genesis 38:24 puts a thing, not a person, after "by" ("by whoredom"), and the man is named in the next verse ("By the man, whose these [are, am] I with child", 38:25). At Romans 9:10 echousa has an object, koite, "of one"; at Matthew 1:18 echousa stands with en gastri ("with child") and has no object noun, and "of the Holy Ghost" follows. Matthew 1:18 to 1:25 tells no act with the Holy Ghost; the one knowing the account speaks of is Joseph's, bounded "knew her not till she had brought forth her firstborn son" (1:25), and the man it names is "Joseph her husband" (1:19).
+[L4], footed on [L1] Genesis 38:24-25 and Matthew 1:16, 1:19, 1:20, and on [L2] echousa with koite at Romans 9:10 and with en gastri alone at Matthew 1:18: the word after "with child by / of" does not by itself name the begetter; at 38:24 it holds a thing while the begetter is named apart. At Matthew 1:18 it holds "the Holy Ghost", and the man the account names as husband in the same chain is Joseph. This is a reading; the four person-rows above are the challenger's strongest ground and stand as written (DG-59).
 <<< END ADDED <<<
 
 SUPPORT ONLY: John 3:5, 3:6, 3:8 and John 1:13 give gennao + ek with the Spirit, or with God, for the new birth. They are not womb rows. Item (4) of the IN DEBATE head reads them beside Matthew 1:18 and 1:20, as support for reading those rows together. John 3:6: "That which is born of the flesh is flesh; and that which is born of the Spirit is spirit."
@@ -188,7 +188,7 @@ THE WHOLE COUNT. The canon (66 books) has 60 rows with "conceive", "conceived" o
    - Genesis 4:1, 4:17, 16:4, 16:5, 21:2, 25:21, 29:32-35, 30:5, 30:7, 30:17, 30:19, 30:23, 38:3-5, 38:18;
    - Exodus 2:2; 1 Samuel 1:20, 2:21; 2 Samuel 11:5; 2 Kings 4:17; 1 Chronicles 7:23; Isaiah 8:3; Hosea 1:3, 1:6, 1:8;
    - Luke 1:24, 1:36; Romans 9:10; Hebrews 11:11.
-   In every one, the man is named in the row or its chain. The act itself ("knew", "went in unto", "came in unto", "lay with") is stated in 21 of them. In two of them the woman was not his wife:
+   [[CHANGED: was "In every one, the man is named in the row or its chain."]] >>> In every one, the man stands in the row or its chain; at 2 Kings 4:14 he is "her husband", not named; at Exodus 2:1 he is "a man of the house of Levi", named at 6:20. <<< The act itself ("knew", "went in unto", "came in unto", "lay with") is stated in 21 of them. In two of them the woman was not his wife:
    - Genesis 38:18, Judah and Tamar: "came in unto her, and she conceived by him";
    - 2 Samuel 11:5, David and Bathsheba ("he lay with her", 11:4).
    At Isaiah 8:3 the text says "I went unto the prophetess [went: Heb. approached]".
@@ -234,13 +234,15 @@ L1-L2-L3. WHAT THE CHRIST IS "OF" (ek, G1537), ROW BY ROW (kjv_verses and origin
 - [L1] Matthew 1:16: "Mary, of whom was born Jesus" (ex hes egennethe).
 - [L1] Luke 1:35: "that holy thing which shall be born of thee" (to gennomenon ek sou).
 - [L1] Matthew 1:18: "with child of the Holy Ghost"; Matthew 1:20: "is of the Holy Ghost" (ek pneumatos hagiou).
-[L2] "According to the flesh" and "as concerning the flesh" are kata sarka (G2596, G4561). They stand in three of these rows, and in all three what follows ek is the fathers' line: the seed of David (Romans 1:3), the fruit of David's loins (Acts 2:30), the people whose are the fathers (Romans 9:5). The same ek with sperma and with osphus is said of others who descend from a father: "I also am an Israelite, of the seed of Abraham" (Romans 11:1, ek spermatos Abraam); the sons of Levi "come out of the loins of Abraham" (Hebrews 7:5, ek tes osphuos Abraam).
+[L2] "According to the flesh" and "as concerning the flesh" are kata sarka (G2596, G4561).
+[L3] kata sarka stands in three of these rows, and in all three what follows ek is the line of David or Israel: the seed of David (Romans 1:3), the fruit of David's loins (Acts 2:30), the Israelites, "Whose [are] the fathers" (Romans 9:5, with 9:4). The same ek with sperma and with osphus is said of others who descend from a father: "I also am an Israelite, of the seed of Abraham" (Romans 11:1, ek spermatos Abraam); the sons of Levi "come out of the loins of Abraham" (Hebrews 7:5, ek tes osphuos Abraam).
 [L1-L2] Romans 1:3-4 is one sentence with two sides: "made of the seed of David according to the flesh" (kata sarka), and "declared [to be] the Son of God with power, according to the spirit of holiness, by the resurrection from the dead" (kata pneuma hagiosunes, ex anastaseos nekron).
-[L3] Of the rows that say what the Christ is "of", those that name the flesh carry kata sarka and name David's seed, David's loins or the fathers. The two rows "of the Holy Ghost" carry no kata sarka (Sight 10).
+[L3] Of the rows that say what the Christ is "of", those that name the flesh carry kata sarka and name David's seed, David's loins or the Israelites. The two rows "of the Holy Ghost" carry no kata sarka.
 [L4], footed on Romans 1:3-4 ([L1]), kata sarka ([L2]) and the rows above ([L3]): Scripture gives the Christ's flesh to David's seed out of his loins; no row sets "of the Holy Ghost" on the flesh side.
 
 L1-L2. 1 CORINTHIANS 11:8 AND 11:12: "ALL THINGS OF GOD" OVER THE GENERATION BY MAN AND WOMAN (kjv_verses and original_words, pulled 2026-12-05).
-- [L1] 1 Corinthians 11:8: "For the man is not of the woman; but the woman of the man." (ek gunaikos; ex andros). Its "of the man" is the woman "taken out of Man" (Genesis 2:23, above).
+- [L1] 1 Corinthians 11:8: "For the man is not of the woman; but the woman of the man." (ek gunaikos; ex andros).
+- [L3] Its "of the man" is the woman "taken out of Man" (Genesis 2:23, above).
 - [L1] 1 Corinthians 11:12: "For as the woman [is] of the man, even so [is] the man also by the woman; but all things of God."
 - [L2] 11:12 uses three prepositions: the woman ek tou andros ("of the man"); the man dia tes gunaikos ("by the woman"; dia, G1223, "the channel of an act; through"); all things ek tou theou ("of God").
 - [L3] Beside Matthew 1:20: the ek that says "all things of God" stands over every man who comes "by the woman". One verse says a man comes by the woman and that all things are of God.
@@ -248,7 +250,7 @@ L1-L2. 1 CORINTHIANS 11:8 AND 11:12: "ALL THINGS OF GOD" OVER THE GENERATION BY 
 <<< END ADDED <<<
 
 [L4], footed on the rows above. (1) The Creator's order gives each seed its own body after his kind, and one kind of flesh of men; even the woman's flesh "was taken out of Man." (2) In answer to the claim that "that which is conceived in her is of the Holy Ghost" means the Holy Ghost impregnated a married woman: that claim joins Spirit and flesh in one begetting. The text keeps these as two kinds: "That which is born of the flesh is flesh; and that which is born of the Spirit is spirit" (John 3:6). God's own statute forbids gendering two kinds: "Thou shalt not let thy cattle gender with a diverse kind: thou shalt not sow thy field with mingled seed" (Leviticus 19:19). The Hebrew is kil'ayim, "two heterogeneities," and raba, "let gender." So the claim has God doing what his own law forbids. The claim fails, and the verse stays whole: "of the Holy Ghost" is the covenant origin, not paternity (DG-18). (3) Christ took part of flesh and blood "likewise" (Hebrews 2:14) and was made "in all things ... like unto [his] brethren" (Hebrews 2:17). (4) The pedigree is declared by the house of the fathers, and the seed is in the father's loins. So a begetting of the flesh by the Holy Ghost, with the flesh routed through the woman alone, has no row in the Creator's order. The flesh came as his brethren's came, of the seed of David according to the flesh.
-(5) In the 21 rows where scripture states how a woman conceived, a man knew her, went in unto her, came in unto her, or lay with her. In all 33 rows that narrate a conception, the man is named in the row or its chain. Where it says the LORD gave the conception, the husband stands in the same row or its chain:
+(5) In the 21 rows where scripture states how a woman conceived, a man knew her, went in unto her, came in unto her, or lay with her. [[CHANGED: was "In all 33 rows that narrate a conception, the man is named in the row or its chain."]] >>> In all 33 rows that narrate a conception, the man stands in the row or its chain. <<< Where it says the LORD gave the conception, the husband stands in the same row or its chain:
 - "when he went in unto her, the LORD gave her conception" (Ruth 4:13);
 - "Elkanah knew Hannah his wife; and the LORD remembered her" (1 Samuel 1:19).
 
