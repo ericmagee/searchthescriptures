@@ -1,5 +1,5 @@
 /**
- * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.7).
+ * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.8).
  *
  * Verifies:
  * - V-1: `vercel-dashboard/package.json`, `vercel.json`, `tsconfig.json`, and all 8 static `public/*` files
@@ -24,18 +24,26 @@
  * - V-10: (#1727/#1728/#1731 v0.9.7) Checkpointed `PANEL_RESERVE_SUB` & `REREAD_AND_GATE` splits + per-call `timeout_ms`
  *         override in `postWithRetry` + per-slot timing logs + `buildRecordDebateRowBody` `engine` & `guards_loaded` int4 +
  *         `stagePersistAndDrive` null-`debate_id` fallback + PostgREST error body propagation (`V-10e`)
+ * - V-11: (#1734 v0.9.8) `createNodeLongTimeoutFetch()` end-to-end against local `node:http` server (POST JSON + headers +
+ *         `AbortSignal` socket teardown), `postWithRetry` no-retry on `UND_ERR_HEADERS_TIMEOUT` & elapsed cap, retry logging,
+ *         and `buildVercelRouterOptions()` -> `createLiveTransportsFromEnv` `fetchImpl` wiring
  */
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
 import { PANEL_CALL_TIMEOUT_MS } from '../orchestrator/stages_panel.ts';
 import { buildRecordDebateRowBody, stageEarlySave, stagePersistAndDrive } from '../orchestrator/stages_persist.ts';
 import { stageRoundsD1C4 } from '../orchestrator/stages_rounds.ts';
-import { createLiveDbTransport, createLiveLlmTransport, createMockTransports } from '../orchestrator/transports.ts';
-import { dispatchVercelDebateRequest } from '../../../../vercel-dashboard/lib/vercel_adapter.ts';
+import { createLiveDbTransport, createLiveLlmTransport, createLiveTransportsFromEnv, createMockTransports } from '../orchestrator/transports.ts';
+import {
+  buildVercelRouterOptions,
+  createNodeLongTimeoutFetch,
+  dispatchVercelDebateRequest,
+} from '../../../../vercel-dashboard/lib/vercel_adapter.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -57,7 +65,7 @@ function check(name: string, cond: boolean, detail = ''): void {
 }
 
 async function main(): Promise<void> {
-  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.7) ===');
+  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.8) ===');
 
   // V-1: Config files + all 8 untouched static dashboard files
   const pkg = JSON.parse(fs.readFileSync(path.join(VERCEL_DIR, 'package.json'), 'utf8')) as Record<string, unknown>;
@@ -184,7 +192,7 @@ async function main(): Promise<void> {
   check(
     'V-3 vercel_adapter.ts + synced vercel-dashboard/engine/index.ts emit debate.stage.completed & debate.stage.duration_ms metrics, enqueue waitUntil chain, and honor expected_stage skip',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.9.7' &&
+      healthJson.service_version === '0.9.8' &&
       startResp.status === 202 &&
       chainedUrl === 'https://truth-app-dashboard.vercel.app/api/debate/step' &&
       chainedBody.expected_stage === 'PRE_CHECKS' &&
@@ -946,6 +954,214 @@ async function main(): Promise<void> {
       );
     } finally {
       console.log = origLog;
+    }
+  }
+
+  // V-11: (#1734 v0.9.8) createNodeLongTimeoutFetch() + postWithRetry UND_ERR_HEADERS_TIMEOUT/elapsed no-retry + retry warn + router fetchImpl wiring
+  {
+    let serverSocketClosedOnAbort = false;
+    const server = http.createServer((req, res) => {
+      if (req.url === '/echo' && req.method === 'POST') {
+        const chunks: Buffer[] = [];
+        req.on('data', (c: Buffer) => chunks.push(c));
+        req.on('end', () => {
+          const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>;
+          res.writeHead(200, {
+            'content-type': 'application/json',
+            'x-custom-echo': String(req.headers['x-test-hdr'] || ''),
+          });
+          res.end(JSON.stringify({ ok: true, got: parsed, auth: req.headers.authorization || '' }));
+        });
+        return;
+      }
+      if (req.url === '/hang') {
+        req.on('close', () => {
+          serverSocketClosedOnAbort = true;
+        });
+        // Intentionally hold headers open until client aborts
+        return;
+      }
+      res.writeHead(404);
+      res.end('not found');
+    });
+
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
+    const addr = server.address() as { port: number };
+    const baseUrl = `http://127.0.0.1:${addr.port}`;
+    const nodeFetch = createNodeLongTimeoutFetch();
+
+    try {
+      // (a1) Real HTTP POST with custom headers + JSON response
+      const echoResp = await nodeFetch(`${baseUrl}/echo`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: 'Bearer test-node-fetch',
+          'x-test-hdr': 'long-timeout-ok',
+        },
+        body: JSON.stringify({ model: 'qwen4max', prompt: 'hello' }),
+      });
+      const echoJson = (await echoResp.json()) as Record<string, unknown>;
+
+      // (a2) Real HTTP hang aborted cleanly via AbortController
+      const ac = new AbortController();
+      const abortTimer = setTimeout(() => ac.abort(), 50);
+      let abortCaught = false;
+      try {
+        await nodeFetch(`${baseUrl}/hang`, { method: 'POST', body: '{}', signal: ac.signal });
+      } catch (err) {
+        abortCaught = err instanceof Error && (/abort/i.test(err.name) || /abort/i.test(err.message));
+      } finally {
+        clearTimeout(abortTimer);
+      }
+      await new Promise(r => setTimeout(r, 40));
+
+      // (b1) postWithRetry: UND_ERR_HEADERS_TIMEOUT throws immediately on attempt 1 (NO retry)
+      let undiciAttempts = 0;
+      let undiciErr = '';
+      const undiciLlm = createLiveLlmTransport({
+        endpoints: { qwen: { url: 'https://mock.qwen/v1/chat/completions', apiKey: 'k' } },
+        maxTries: 3,
+        waitBetweenTriesMs: 5,
+        fetchImpl: (async () => {
+          undiciAttempts++;
+          const cause = Object.assign(new Error('Headers Timeout Error'), { code: 'UND_ERR_HEADERS_TIMEOUT' });
+          throw new TypeError('fetch failed', { cause });
+        }) as unknown as typeof fetch,
+      });
+      try {
+        await undiciLlm.call({
+          stage: 'PANEL_JUDGING',
+          seat: 'qwen4max',
+          fam: 'qwen',
+          model: 'qwen3.5-max',
+          messages: [{ role: 'user', content: 'judge' }],
+        });
+      } catch (err) {
+        undiciErr = err instanceof Error ? err.message : String(err);
+      }
+
+      // (b2) postWithRetry: attempt elapsed >= noRetryAbortThresholdMs does NOT retry
+      let elapsedAttempts = 0;
+      let elapsedErr = '';
+      const elapsedLlm = createLiveLlmTransport({
+        endpoints: { qwen: { url: 'https://mock.qwen/v1/chat/completions', apiKey: 'k' } },
+        timeoutMs: 5000,
+        noRetryAbortThresholdMs: 25,
+        maxTries: 3,
+        waitBetweenTriesMs: 5,
+        fetchImpl: (async () => {
+          elapsedAttempts++;
+          await new Promise(r => setTimeout(r, 45));
+          throw new TypeError('fetch failed');
+        }) as unknown as typeof fetch,
+      });
+      try {
+        await elapsedLlm.call({
+          stage: 'PANEL_JUDGING',
+          seat: 'qwen4max',
+          fam: 'qwen',
+          model: 'qwen3.5-max',
+          messages: [{ role: 'user', content: 'judge' }],
+        });
+      } catch (err) {
+        elapsedErr = err instanceof Error ? err.message : String(err);
+      }
+
+      // (b3) postWithRetry: fast transient error logs provider_retry warning and succeeds on retry
+      const retryWarns: string[] = [];
+      const origWarn = console.warn;
+      console.warn = (...args: unknown[]) => retryWarns.push(args.map(a => String(a)).join(' '));
+      let fastAttempts = 0;
+      let fastOk = false;
+      try {
+        const fastLlm = createLiveLlmTransport({
+          endpoints: { openai: { url: 'https://mock.openai/v1/chat/completions', apiKey: 'k' } },
+          timeoutMs: 5000,
+          noRetryAbortThresholdMs: 2000,
+          maxTries: 3,
+          waitBetweenTriesMs: 5,
+          fetchImpl: (async () => {
+            fastAttempts++;
+            if (fastAttempts === 1) {
+              const cause = Object.assign(new Error('socket reset'), { code: 'ECONNRESET' });
+              throw new TypeError('fetch failed', { cause });
+            }
+            return new Response(
+              JSON.stringify({
+                choices: [{ message: { content: 'retry succeeded' }, finish_reason: 'stop' }],
+                usage: { prompt_tokens: 10, completion_tokens: 5 },
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            );
+          }) as unknown as typeof fetch,
+        });
+        const fastRes = await fastLlm.call({
+          stage: 'PANEL_JUDGING',
+          seat: 'sol',
+          fam: 'openai',
+          model: 'gpt-6.1-sol',
+          messages: [{ role: 'user', content: 'hi' }],
+        });
+        fastOk = fastRes.text === 'retry succeeded';
+      } finally {
+        console.warn = origWarn;
+      }
+
+      // (c) buildVercelRouterOptions wires createNodeLongTimeoutFetch by default, and createLiveTransportsFromEnv forwards llmFetchImpl
+      const defaultOpts = buildVercelRouterOptions();
+      let wiredFetchHit = false;
+      const customFetch = (async () => {
+        wiredFetchHit = true;
+        return new Response(
+          JSON.stringify({
+            choices: [{ message: { content: 'wired' }, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 5, completion_tokens: 2 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }) as unknown as typeof fetch;
+      const wiredOpts = buildVercelRouterOptions({}, { fetchImpl: customFetch });
+      const liveEnvTransports = createLiveTransportsFromEnv({
+        env: {
+          SUPABASE_URL: 'https://mock.supabase.co',
+          SUPABASE_SERVICE_ROLE_KEY: 'srk',
+          OPENAI_API_KEY: 'sk-test',
+        },
+        llmFetchImpl: wiredOpts.fetchImpl,
+      });
+      const wiredRes = await liveEnvTransports.llm.call({
+        stage: 'ROUND_D1',
+        seat: 'sol',
+        fam: 'openai',
+        model: 'gpt-6.1-sol',
+        messages: [{ role: 'user', content: 'ping' }],
+      });
+
+      check(
+        'V-11 (#1734 v0.9.8) createNodeLongTimeoutFetch() local HTTP POST + AbortSignal teardown, postWithRetry UND_ERR_HEADERS_TIMEOUT/elapsed no-retry + retry warn, and router fetchImpl wiring verified',
+        echoResp.status === 200 &&
+          echoResp.headers.get('x-custom-echo') === 'long-timeout-ok' &&
+          echoJson.ok === true &&
+          echoJson.auth === 'Bearer test-node-fetch' &&
+          (echoJson.got as Record<string, unknown>)?.model === 'qwen4max' &&
+          abortCaught === true &&
+          serverSocketClosedOnAbort === true &&
+          undiciAttempts === 1 &&
+          undiciErr.includes('[UND_ERR_HEADERS_TIMEOUT]') &&
+          elapsedAttempts === 1 &&
+          elapsedErr.includes('no-retry cap') &&
+          fastAttempts === 2 &&
+          fastOk === true &&
+          retryWarns.some(w => w.includes('[debate-engine-ts] provider_retry') && w.includes('[ECONNRESET]')) &&
+          typeof defaultOpts.fetchImpl === 'function' &&
+          defaultOpts.fetchImpl !== globalThis.fetch &&
+          wiredFetchHit === true &&
+          wiredRes.text === 'wired',
+        `echo=${echoResp.status} abort=${abortCaught}/${serverSocketClosedOnAbort} undici=${undiciAttempts} elapsed=${elapsedAttempts} fast=${fastAttempts}/${fastOk} warns=${retryWarns.length} wired=${wiredFetchHit}`,
+      );
+    } finally {
+      await new Promise<void>(resolve => server.close(() => resolve()));
     }
   }
 

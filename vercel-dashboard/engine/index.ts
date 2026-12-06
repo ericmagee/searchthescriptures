@@ -408,7 +408,10 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
   const pathname = normalizePath(parsedUrl.pathname);
 
   const getTransports = (): OrchestratorTransports =>
-    options.transports || createLiveTransportsFromEnv();
+    options.transports ||
+    createLiveTransportsFromEnv(
+      options.fetchImpl ? { fetchImpl: options.fetchImpl, llmFetchImpl: options.fetchImpl } : undefined,
+    );
 
   try {
     if (method === 'GET' && pathname === '/health') {

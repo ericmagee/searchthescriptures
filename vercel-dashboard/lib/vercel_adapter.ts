@@ -1,4 +1,221 @@
+import http from 'node:http';
+import https from 'node:https';
+import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
 import { handleRequest, type EdgeRouterOptions } from '../engine/index.ts';
+
+function normalizeRequestHeaders(
+  inputHeaders?: HeadersInit | null,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!inputHeaders) return out;
+  if (inputHeaders instanceof Headers) {
+    inputHeaders.forEach((v, k) => {
+      out[k.toLowerCase()] = v;
+    });
+    return out;
+  }
+  if (Array.isArray(inputHeaders)) {
+    for (const [k, v] of inputHeaders) {
+      out[String(k).toLowerCase()] = String(v);
+    }
+    return out;
+  }
+  for (const [k, v] of Object.entries(inputHeaders)) {
+    if (v !== undefined) out[k.toLowerCase()] = String(v);
+  }
+  return out;
+}
+
+function toBodyBuffer(body: BodyInit | null | undefined): Buffer | null {
+  if (body == null) return null;
+  if (typeof body === 'string') return Buffer.from(body, 'utf8');
+  if (body instanceof Uint8Array) {
+    return Buffer.from(body.buffer, body.byteOffset, body.byteLength);
+  }
+  if (body instanceof ArrayBuffer) return Buffer.from(body);
+  if (ArrayBuffer.isView(body)) {
+    return Buffer.from(body.buffer, body.byteOffset, body.byteLength);
+  }
+  return Buffer.from(String(body), 'utf8');
+}
+
+function decompressIfNeeded(buf: Buffer, encoding: string): Buffer {
+  const enc = encoding.trim().toLowerCase();
+  if (!enc || enc === 'identity' || buf.length === 0) return buf;
+  if (enc === 'gzip' || enc === 'x-gzip') return gunzipSync(buf);
+  if (enc === 'deflate') return inflateSync(buf);
+  if (enc === 'br') return brotliDecompressSync(buf);
+  return buf;
+}
+
+/**
+ * Node.js 24 `http`/`https` fetch replacement with ZERO hidden 300-second `undici` `headersTimeout`.
+ * Disables Node socket/request idle timeouts (`req.setTimeout(0)` and `sock.setTimeout(0)`) so
+ * request deadlines are governed strictly by `init.signal` (`AbortController` in `postWithRetry`).
+ */
+export function createNodeLongTimeoutFetch(): typeof fetch {
+  const execute = (
+    rawUrl: string,
+    method: string,
+    headers: Record<string, string>,
+    bodyBuf: Buffer | null,
+    signal: AbortSignal | null | undefined,
+    redirectsLeft: number,
+  ): Promise<Response> =>
+    new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        const abortErr = new Error('The operation was aborted');
+        abortErr.name = 'AbortError';
+        reject(abortErr);
+        return;
+      }
+
+      const urlObj = new URL(rawUrl);
+      const mod = urlObj.protocol === 'http:' ? http : https;
+      const reqHeaders: Record<string, string> = { ...headers };
+      if (bodyBuf && !('content-length' in reqHeaders)) {
+        reqHeaders['content-length'] = String(bodyBuf.byteLength);
+      }
+
+      let settled = false;
+      const finishResolve = (resp: Response) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(resp);
+      };
+      const finishReject = (err: Error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      };
+
+      const req = mod.request(
+        urlObj,
+        {
+          method,
+          headers: reqHeaders,
+          timeout: 0,
+        },
+        res => {
+          const status = res.statusCode ?? 500;
+          const loc = res.headers.location;
+          if (
+            loc &&
+            redirectsLeft > 0 &&
+            (status === 301 || status === 302 || status === 303 || status === 307 || status === 308)
+          ) {
+            res.resume();
+            const nextUrl = new URL(loc, urlObj).toString();
+            const nextMethod = status === 303 ? 'GET' : method;
+            const nextBody = status === 303 ? null : bodyBuf;
+            cleanup();
+            execute(nextUrl, nextMethod, reqHeaders, nextBody, signal, redirectsLeft - 1).then(
+              r => {
+                if (!settled) {
+                  settled = true;
+                  resolve(r);
+                }
+              },
+              e => {
+                if (!settled) {
+                  settled = true;
+                  reject(e);
+                }
+              },
+            );
+            return;
+          }
+
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer | string) => {
+            chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+          });
+          res.on('error', err => finishReject(err));
+          res.on('end', () => {
+            try {
+              const rawBuf = Buffer.concat(chunks);
+              const encHeader = Array.isArray(res.headers['content-encoding'])
+                ? res.headers['content-encoding'][0] || ''
+                : String(res.headers['content-encoding'] || '');
+              const decoded = decompressIfNeeded(rawBuf, encHeader);
+              const decompressed = decoded !== rawBuf;
+              const webHeaders = new Headers();
+              for (const [k, v] of Object.entries(res.headers)) {
+                if (v === undefined) continue;
+                if (decompressed && (k === 'content-encoding' || k === 'content-length')) continue;
+                if (Array.isArray(v)) {
+                  for (const item of v) webHeaders.append(k, item);
+                } else {
+                  webHeaders.append(k, v);
+                }
+              }
+              const isNullBody = status === 204 || status === 205 || status === 304;
+              const bodyInit = isNullBody
+                ? null
+                : new Uint8Array(decoded.buffer, decoded.byteOffset, decoded.byteLength);
+              finishResolve(
+                new Response(bodyInit, {
+                  status,
+                  statusText: res.statusMessage || '',
+                  headers: webHeaders,
+                }),
+              );
+            } catch (err) {
+              finishReject(err instanceof Error ? err : new Error(String(err)));
+            }
+          });
+        },
+      );
+
+      req.setTimeout(0);
+      req.on('socket', sock => {
+        sock.setTimeout(0);
+      });
+
+      const onAbort = () => {
+        const abortErr = new Error('The operation was aborted');
+        abortErr.name = 'AbortError';
+        req.destroy(abortErr);
+        finishReject(abortErr);
+      };
+
+      const cleanup = () => {
+        if (signal) signal.removeEventListener('abort', onAbort);
+      };
+
+      if (signal) {
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
+
+      req.on('error', err => finishReject(err));
+      if (bodyBuf && bodyBuf.byteLength > 0) {
+        req.write(bodyBuf);
+      }
+      req.end();
+    });
+
+  return (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const isReq = typeof Request !== 'undefined' && input instanceof Request;
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    const method = (init?.method || (isReq ? input.method : 'GET')).toUpperCase();
+    const baseHeaders = isReq ? normalizeRequestHeaders(input.headers) : {};
+    const initHeaders = normalizeRequestHeaders(init?.headers);
+    const mergedHeaders = { ...baseHeaders, ...initHeaders };
+    let bodyBuf: Buffer | null = null;
+    if (init?.body !== undefined) {
+      bodyBuf = toBodyBuffer(init.body);
+    } else if (isReq && method !== 'GET' && method !== 'HEAD') {
+      const ab = await input.arrayBuffer();
+      if (ab.byteLength > 0) bodyBuf = Buffer.from(ab);
+    }
+    const signal = init?.signal ?? (isReq ? input.signal : undefined);
+    return await execute(rawUrl, method, mergedHeaders, bodyBuf, signal, 5);
+  }) as typeof fetch;
+}
+
+const DEFAULT_NODE_LONG_TIMEOUT_FETCH = createNodeLongTimeoutFetch();
 
 export interface VercelPlatformHooks {
   waitUntil?: (p: Promise<unknown>) => void;
@@ -81,16 +298,18 @@ export function buildVercelRouterOptions(
   const recordMetric = hooks.metric;
   const supabaseUrl = (readNodeEnv('SUPABASE_URL', hooks.env) || '').trim();
   const serviceKey = (readNodeEnv('SUPABASE_SERVICE_ROLE_KEY', hooks.env) || '').trim();
-  const fetchFn = overrides.fetchImpl || hooks.fetchImpl || globalThis.fetch;
+  const chainFetchFn = overrides.fetchImpl || hooks.fetchImpl || globalThis.fetch;
+  const runtimeFetchFn = overrides.fetchImpl || hooks.fetchImpl || DEFAULT_NODE_LONG_TIMEOUT_FETCH;
   const retryDelays = overrides.chainRetryDelaysMs ?? hooks.chainRetryDelaysMs ?? [2000, 5000];
 
   const defaultOnAutoChain =
     !overrides.onAutoChain && supabaseUrl && serviceKey
-      ? createPgNetChainHook(supabaseUrl, serviceKey, fetchFn, retryDelays)
+      ? createPgNetChainHook(supabaseUrl, serviceKey, chainFetchFn, retryDelays)
       : undefined;
 
   return {
     waitUntil: hooks.waitUntil,
+    fetchImpl: runtimeFetchFn,
     onAutoChain: defaultOnAutoChain,
     onStageMetric(stage, outcome, durationMs) {
       if (!recordMetric) return;

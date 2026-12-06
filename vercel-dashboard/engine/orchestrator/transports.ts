@@ -506,6 +506,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         : defaultTimeoutMs;
     let lastErr: Error | null = null;
     for (let attempt = 1; attempt <= maxTries; attempt++) {
+      const attemptStart = Date.now();
       const controller = new AbortController();
       let timedOut = false;
       const timer = setTimeout(() => {
@@ -520,9 +521,17 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           signal: controller.signal,
         });
         if (!res.ok) {
+          const attemptElapsed = Date.now() - attemptStart;
           const err = new Error(`Provider ${label} HTTP ${res.status}`);
-          if (TRANSIENT_HTTP_STATUSES.has(res.status) && attempt < maxTries) {
+          if (
+            TRANSIENT_HTTP_STATUSES.has(res.status) &&
+            attempt < maxTries &&
+            attemptElapsed < noRetryAbortThresholdMs
+          ) {
             lastErr = err;
+            console.warn(
+              `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${maxTries} elapsed_ms=${attemptElapsed} err=${err.message}`,
+            );
             if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
             continue;
           }
@@ -530,16 +539,35 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         }
         return (await res.json()) as Record<string, unknown>;
       } catch (err) {
-        lastErr = err instanceof Error ? err : new Error(String(err));
+        const attemptElapsed = Date.now() - attemptStart;
+        const baseErr = err instanceof Error ? err : new Error(String(err));
+        const causeObj = (err as { cause?: { code?: string; message?: string } })?.cause;
+        const causeCode = typeof causeObj?.code === 'string' ? causeObj.code : '';
+        const causeMsg = typeof causeObj?.message === 'string' ? causeObj.message : '';
+        const errDetail = `${baseErr.message}${causeCode ? ` [${causeCode}]` : ''}${causeMsg && !baseErr.message.includes(causeMsg) ? ` (${causeMsg})` : ''}`;
+        lastErr = new Error(errDetail);
         if (timedOut && effectiveTimeoutMs >= noRetryAbortThresholdMs) {
-          throw new Error(`Provider ${label} timed out after ${effectiveTimeoutMs}ms (${lastErr.message})`);
+          throw new Error(`Provider ${label} timed out after ${effectiveTimeoutMs}ms (${errDetail})`);
+        }
+        if (causeCode === 'UND_ERR_HEADERS_TIMEOUT' || causeCode === 'UND_ERR_BODY_TIMEOUT') {
+          throw new Error(
+            `Provider ${label} failed after ${attemptElapsed}ms without retry: ${errDetail}`,
+          );
+        }
+        if (attemptElapsed >= noRetryAbortThresholdMs) {
+          throw new Error(
+            `Provider ${label} failed after ${attemptElapsed}ms (>= ${noRetryAbortThresholdMs}ms no-retry cap): ${errDetail}`,
+          );
         }
         const isTransient =
-          /HTTP (429|502|503|504)\b/.test(lastErr.message) ||
-          /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(lastErr.message) ||
-          (!timedOut && /aborted/i.test(lastErr.message)) ||
+          /HTTP (429|502|503|504)\b/.test(errDetail) ||
+          /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(errDetail) ||
+          (!timedOut && /aborted/i.test(errDetail)) ||
           (timedOut && effectiveTimeoutMs < noRetryAbortThresholdMs);
         if (attempt >= maxTries || !isTransient) throw lastErr;
+        console.warn(
+          `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${maxTries} elapsed_ms=${attemptElapsed} err=${errDetail}`,
+        );
         if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
       } finally {
         clearTimeout(timer);
@@ -1394,6 +1422,8 @@ function readEnvVar(key: string, envOverride?: Record<string, string | undefined
 export interface LiveTransportsFromEnvOptions {
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
+  /** Optional long-timeout fetch implementation for LLM calls (falls back to `fetchImpl`). */
+  llmFetchImpl?: typeof fetch;
 }
 
 /**
@@ -1442,7 +1472,7 @@ export function createLiveTransportsFromEnv(
   const llm = createLiveLlmTransport({
     endpoints,
     timeoutMs: resolveDefaultProviderTimeoutMs(options.env),
-    fetchImpl: options.fetchImpl,
+    fetchImpl: options.llmFetchImpl || options.fetchImpl,
   });
   const drive = createLiveDriveTransport({
     clientId: e('GOOGLE_DRIVE_CLIENT_ID'),
