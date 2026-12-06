@@ -1,0 +1,12 @@
+{
+  "name": "truth-app-dashboard",
+  "private": true,
+  "version": "0.9.2",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "@vercel/functions": "^3.9.0"
+  }
+}

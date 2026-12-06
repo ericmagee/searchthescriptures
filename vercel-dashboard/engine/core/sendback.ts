@@ -1,0 +1,1280 @@
+import { cureUnwrap } from './cure.ts';
+import { __RL } from './rl.ts';
+
+export interface ParsedReplyEntry {
+  ans: 'KEEP' | 'CHANGE';
+  to: string;
+  why: string;
+  line: string;
+  fz?: string;
+  form?: 'PIPE' | 'DASH' | 'RESPONSE' | 'COLON';
+}
+
+export interface SendBackItemSpec {
+  sid: string;
+  line?: string;
+  rule?: string;
+  ans?: 'KEEP' | 'CHANGE';
+  to?: string;
+  why?: string;
+  forced_add?: boolean;
+}
+
+export interface SbApplyIssue {
+  sid: string;
+  kind: 'NOT APPLIED' | 'RESULT DIFFERS';
+  why: string;
+  to?: string;
+  lines: string[];
+}
+
+export interface ResultTrailerSyncSpec {
+  /** Derived tag, e.g. 'BROKEN-1', 'PARTIAL-1', 'HELD-2'. */
+  tag: string;
+  /** Derived DEFENSE STANDING word, e.g. 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED'. */
+  defense_standing: string;
+  /** Derived CHALLENGE STANDING word, e.g. 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED'. */
+  challenge_standing: string;
+  /** True when the send-back items list already includes a RESULT DIFFERS item (blocks auto-sync). */
+  has_result_differs_item?: boolean;
+  /** Optional trigger text; if it contains 'ENGINE RECORD: RESULT line could not be read', blocks auto-sync. */
+  trigger_text?: string;
+}
+
+export interface SbApplyResult {
+  T0: string;
+  T1: string;
+  applied: string[];
+  issues: SbApplyIssue[];
+  result_line_changed: boolean;
+  result_trailer_synced?: boolean;
+}
+
+export const RULING_428_KEEP_WHY =
+  "KEEP: the judge's written RESULT stays in its text and this item is cured; the panel counts the result derived from the corrected lines (ruling 428, WALL-13194)";
+
+const PIPE_SB_RE =
+  /^(?:[-\u2022>]\s+)?(?:(?:SEND-?BACK)\s*:?\s*)?(?:ITEM\s*)?#?\s*(S\s*\d+)\s*:?\s*\|\|\s*(KEEP\b|CHANGE\s+TO\s*:\s*([\s\S]*?))\s*(?:\|\|\s*([\s\S]*))?$/i;
+
+const COLON_SBC_RE =
+  /^SEND-?BACK\s*:?\s*(?:ITEM\s*)?#?\s*S\s*(\d+)\s*:\s*(KEEP|KEPT|CHANGED|CHANGE(?!\s+TO\b))\b(?:\s+AS\s+TO\s+THE\s+COUNT\b)?\s*(?:--|\u2014|\u2013|:)?\s*(.*)$/i;
+
+const STRUCTURAL_FIELD_RE =
+  /\s(?:--|\u2014|\u2013)\s*(?=GROUND\s*:|MEANS\s*(?:\[[^\]\n]*\])?\s*:|ANSWER\s*(?:\[[^\]\n]*\])?\s*:|FAILS\s*:|\[L[1-4]\]|\[\s*(?:CR|DR)[1-4]|(?:MEETS|MISSES|FAILS|BROKEN|STANDS|UNDERDETERMINED|WITHDRAWN|FORCED|SPARED|VOID|COUNTED|UNEXHIBITED|CONCEDED|NOT HELD|DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN)\b)/g;
+
+/**
+ * Port of live gdsDash2024 (pkgGDC, LIB[1754..1756]): converts a dash-delimited
+ * SENDBACK/GATE reply line into canonical `||` form without splitting inside the
+ * corrected line's structural `--` fields (round tags, MEANS, ANSWER, GROUND, FAILS,
+ * layers, or grade words).
+ */
+export function normalizeDashReplyLine(line: unknown): string | null {
+  const s = String(line == null ? '' : line);
+  if (/\|\|/.test(s)) return null;
+  const m = s.match(
+    /^(\s*(?:[-\u2022>]\s+)?(?:(?:SEND-?BACK|GATE)\s*:?\s*)?(?:ITEM\s*)?#?\s*[SG]\s*\d+\s*:?)\s*(?:--|\u2014|\u2013|-(?=\s))\s*(KEEP\s*:?|CHANGE(?:\s+TO)?\s*:?)([\s\S]*)$/i,
+  );
+  if (!m) return null;
+  const hd = m[1].replace(/\s+$/, '');
+  if (/^KEEP/i.test(m[2])) {
+    const w = m[3].replace(/^\s*(?::|--|\u2014|\u2013)\s*/, '').trim();
+    return `${hd} || KEEP${w ? ` || ${w}` : ''}`;
+  }
+  const rtM = m[3].match(
+    /^\s*(RETRACTED\s*:[^|\n]*?\bD\d+\s+vs\.?\s+C\d+(?:\s+(?:replacement\s+)?forced(?:\s+line)?)?\.?)\s*(?:--|\u2014|\u2013)\s+([\s\S]+)$/i,
+  );
+  if (rtM) {
+    return `${hd} || CHANGE TO: ${rtM[1].trim()} || ${rtM[2].trim()}`;
+  }
+  const rest = m[3];
+  const fields = [...rest.matchAll(STRUCTURAL_FIELD_RE)];
+  const lastField = fields.length ? fields[fields.length - 1] : null;
+  const lf = lastField && lastField.index !== undefined ? lastField.index : -1;
+
+  // Prefer a dash after the last structural field that introduces a reason clause.
+  let at = -1;
+  let len = 0;
+  for (const x of rest.matchAll(/\s+(?:--|\u2014|\u2013)\s+/g)) {
+    if (x.index === undefined || x.index <= lf) continue;
+    at = x.index;
+    len = x[0].length;
+    break;
+  }
+  return `${hd} || CHANGE TO:${at >= 0 ? `${rest.slice(0, at)} || ${rest.slice(at + len)}` : rest}`;
+}
+
+function unwrapReplyText(raw: unknown): { text: string; jsonLoose: boolean } {
+  const s = String(raw == null ? '' : raw);
+  const isJsonLike = /^\s*(?:```(?:json)?\s*)?[{\[]/.test(s);
+  if (!isJsonLike) {
+    return {
+      text: s.replace(/\\n/g, '\n').replace(/\\"/g, '"'),
+      jsonLoose: false,
+    };
+  }
+  const z = s.trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  try {
+    const j = JSON.parse(z);
+    if (j && typeof j === 'object' && !Array.isArray(j)) {
+      const rec = j as Record<string, unknown>;
+      for (const k of ['reasoning', 'reason', 'answer']) {
+        if (typeof rec[k] === 'string') {
+          return {
+            text: (rec[k] as string).replace(/\\n/g, '\n').replace(/\\"/g, '"'),
+            jsonLoose: false,
+          };
+        }
+      }
+    }
+  } catch {
+    // Fall through to loose unwrap.
+  }
+  const unwrapped = cureUnwrap(s);
+  return {
+    text: unwrapped.replace(/\\n/g, '\n').replace(/\\"/g, '"'),
+    jsonLoose: true,
+  };
+}
+
+function lineHeadKey(s: unknown): { k: string; f: boolean } | null {
+  const u = String(s == null ? '' : s)
+    .replace(/\\+/g, '')
+    .replace(/[*_`]+/g, '')
+    .trim()
+    .replace(/^(?:[-\u2022]|\d+[.)])?\s*/, '');
+  const m = u.match(/^(?:RESTATED\s*:\s*)?(FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:\s*)?(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+  if (m) return { k: `PAIR ${m[2].toUpperCase()} VS ${m[3].toUpperCase()}`, f: Boolean(m[1]) };
+  const c = u.match(/^ANSWER CHECK\s*:\s*(.*?)\s+--\s+(\[[^\]]*\])/i);
+  if (c) return { k: `ANSWER CHECK ${c[1].replace(/\s+/g, ' ').toUpperCase()} ${c[2].replace(/\s+/g, '').toUpperCase()}`, f: false };
+  const k = u.match(/^(RESULT|KEYSTONE|CHALLENGER CONCEDED LINKS|CONCEDED LINKS|DEFENSE STANDING|CHALLENGE STANDING|CLAUSE)\s*:/i);
+  return k ? { k: k[1].toUpperCase(), f: false } : null;
+}
+
+function meansWords(s: unknown): Set<string> {
+  const m = String(s == null ? '' : s).match(/MEANS\s*(?:\[[^\]]*\])?\s*:\s*["\u201c]([^"\u201d]*)/i);
+  return new Set(
+    (m ? m[1] : '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .split(' ')
+      .filter(w => w.length > 2),
+  );
+}
+
+/**
+ * Generic Send-Back reply parser covering JSON-wrapped (fenced/valid/loose) and plain-text
+ * replies across pipe (`||`), dash (`--`), `Sn RESPONSE:`, and `SENDBACK Sn:` formats.
+ * Strictly zero model hardcoding (S3).
+ */
+export function parseSendBackReply(
+  rawText: unknown,
+  items: SendBackItemSpec[] = [],
+): Record<string, ParsedReplyEntry> {
+  const A: Record<string, ParsedReplyEntry> = {};
+  const { text, jsonLoose } = unwrapReplyText(rawText);
+  const trimJsonTail = (v: string): string => (jsonLoose ? v.replace(/"\s*,?\s*[}\]]*\s*$/, '') : v).trim();
+  const lines = text.split('\n').map(l => l.replace(/[*_`]+/g, '').trim());
+
+  // Pass 1: standard pipe (`||`) and pkgGDC-normalized dash (`--`) lines
+  for (const l0 of lines) {
+    if (!l0) continue;
+    const dashNorm = normalizeDashReplyLine(l0);
+    const l = dashNorm || l0;
+    const pm = l.match(PIPE_SB_RE);
+    if (pm) {
+      const id = pm[1].replace(/\s+/g, '').toUpperCase();
+      if (A[id]) continue;
+      const isKeep = /^KEEP\b/i.test(pm[2].trim());
+      A[id] = {
+        ans: isKeep ? 'KEEP' : 'CHANGE',
+        to: isKeep ? '' : trimJsonTail(pm[3] || ''),
+        why: trimJsonTail(pm[4] || ''),
+        line: l0,
+        form: dashNorm ? 'DASH' : 'PIPE',
+      };
+    }
+  }
+
+  // Pass 2: `S1 RESPONSE: KEEP|CHANGE` and `SENDBACK S1: KEEP|KEPT|CHANGE|CHANGED` fallbacks
+  lines.forEach((l, i) => {
+    const rm = l.match(/^S\s*(\d+)(?:\s*(?:-|\u2013|\u2014|to)\s*S?\s*(\d+))?\s+RESPONSE\s*:\s*(KEEP|CHANGE)\b\s*(.*)$/i);
+    if (rm) {
+      const a0 = Number(rm[1]);
+      const a1 = rm[2] != null ? Number(rm[2]) : a0;
+      if (a1 >= a0 && a1 - a0 <= 50) {
+        for (let n = a0; n <= a1; n++) {
+          const id = `S${n}`;
+          if (A[id]) continue;
+          const it = items.find(y => String(y.sid).toUpperCase() === id);
+          const ans = rm[3].toUpperCase() as 'KEEP' | 'CHANGE';
+          const why = trimJsonTail(rm[4] || '');
+          if (ans === 'KEEP') {
+            A[id] = { ans: 'KEEP', to: '', why, line: l, form: 'RESPONSE' };
+            continue;
+          }
+          const h = it ? lineHeadKey(it.line) : null;
+          if (!h) continue;
+          const hit = lines.slice(i + 1).find(x => {
+            const g = lineHeadKey(x);
+            return Boolean(g && g.k === h.k && g.f === h.f);
+          });
+          if (hit) A[id] = { ans: 'CHANGE', to: trimJsonTail(hit), why, line: l, form: 'RESPONSE' };
+        }
+      }
+      return;
+    }
+
+    if (/\|\|/.test(l)) return;
+    const cm = l.match(COLON_SBC_RE);
+    if (!cm) return;
+    const id = `S${Number(cm[1])}`;
+    if (A[id]) return;
+    const it = items.find(y => String(y.sid).toUpperCase() === id);
+    const ans: 'KEEP' | 'CHANGE' = /^(?:KEEP|KEPT)$/i.test(cm[2]) ? 'KEEP' : 'CHANGE';
+    const why = trimJsonTail(cm[3] || '');
+    if (ans === 'KEEP') {
+      A[id] = { ans: 'KEEP', to: '', why, line: l, form: 'COLON' };
+      return;
+    }
+    const h = it ? lineHeadKey(it.line) : null;
+    const pool = lines.slice(i + 1).concat(lines.slice(0, i).reverse()).filter(x => !COLON_SBC_RE.test(x));
+    let cands = h
+      ? pool.filter(x => {
+          const g = lineHeadKey(x);
+          return Boolean(g && g.k === h.k && g.f === h.f);
+        })
+      : [];
+    if (!cands.length && h && /^ANSWER CHECK /.test(h.k)) {
+      const k0 = h.k.replace(/\s*\[[^\]]*\]$/, '');
+      cands = pool.filter(x => {
+        const g = lineHeadKey(x);
+        return Boolean(g && /^ANSWER CHECK /.test(g.k) && g.k.replace(/\s*\[[^\]]*\]$/, '') === k0);
+      });
+    }
+    let hit: string | null = cands.length ? cands[0] : null;
+    if (cands.length > 1 && it?.line) {
+      const w0 = meansWords(it.line);
+      let best = -1;
+      for (const x of cands) {
+        let score = 0;
+        for (const w of meansWords(x)) if (w0.has(w)) score++;
+        if (score > best) {
+          best = score;
+          hit = x;
+        }
+      }
+    }
+    if (!hit && /^(?:RETRACTED|WITHDRAWN)\b/i.test(why)) hit = why;
+    if (hit) A[id] = { ans: 'CHANGE', to: trimJsonTail(hit), why, line: l, form: 'COLON' };
+  });
+
+  // Pass 3: split inline FORCED: suffix attached to a collision line CHANGE TO
+  for (const k of Object.keys(A)) {
+    const entry = A[k];
+    if (entry.ans !== 'CHANGE') continue;
+    const fm = entry.to.match(/^(D\d+\s+vs\.?\s+C\d+)\b([\s\S]*?)[\s;\/|-]*(FORCED[^:]{0,20}:\s*\1\b[\s\S]*)$/i);
+    if (fm) {
+      entry.to = `${fm[1]}${fm[2]}`.trim();
+      entry.fz = fm[3].trim();
+    }
+  }
+
+  return A;
+}
+
+/**
+ * Ruling 428 (WALL-13194): evaluates a KEEP response to a RESULT DIFFERS item.
+ * The judge's written RESULT stays in its text and the item is cured; the panel counts
+ * the result derived from the corrected lines.
+ */
+export function evaluateResultDiffersKeep(
+  itemKind: string,
+  answer: { ans?: string } | null | undefined,
+): { handled: boolean; cured: boolean; why: string } {
+  if (itemKind === 'RESULT DIFFERS' && answer?.ans === 'KEEP') {
+    return { handled: true, cured: true, why: RULING_428_KEEP_WHY };
+  }
+  return { handled: false, cured: false, why: '' };
+}
+
+const RESULT_TRAILER_RE =
+  /(:\s*)(?:BROKEN-\d|PARTIAL-\d|HELD-\d|UNREAD)(,\s*)(DEFENSE STANDING\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED),\s*)?CHALLENGE STANDING\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)(\.?)/i;
+
+/**
+ * Pure TypeScript port of live Rev 42 `bug45137_2` (`LIB[1496]` `sbApply2024`):
+ * rewrites the RESULT line's tag and STANDING trailer(s) to match the derived verdict
+ * when no explicit RESULT CHANGE was applied, no RESULT DIFFERS item is active, and
+ * the trigger did not flag an unreadable RESULT line.
+ */
+export function syncResultTrailerLine(
+  resultRaw: string,
+  tag: string,
+  defenseStanding: string,
+  challengeStanding: string,
+): string {
+  return String(resultRaw == null ? '' : resultRaw).replace(
+    RESULT_TRAILER_RE,
+    (_, a: string, b: string, d: string | undefined, e: string | undefined) =>
+      `${a}${tag}${b}${d ? `DEFENSE STANDING ${defenseStanding}, ` : ''}CHALLENGE STANDING ${challengeStanding}${e || ''}`,
+  );
+}
+
+/**
+ * Deterministic Send-Back applier (`sbApply`): unwraps raw judgment text, applies CHANGE
+ * items cleanly with normalized line matching and chained rewrites, optionally syncs the
+ * RESULT / STANDING trailer (Rev 42 `bug45137_2`), and reports NOT APPLIED or RESULT DIFFERS.
+ */
+export function sbApply(
+  rawJudgment: string,
+  changes: SendBackItemSpec[],
+  expectedResultWord?: string | null,
+  trailerSync?: ResultTrailerSyncSpec | null,
+): SbApplyResult {
+  const one = (s: unknown): string => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const nrm = (s: unknown): string => one(String(s == null ? '' : s).replace(/\\+/g, '').replace(/[*_`]+/g, ''));
+
+  const T0 = __RL.judgeText(cureUnwrap(rawJudgment)).text;
+  const lines = T0.split('\n');
+  const map = new Map<string, { sid: string; to: string }>();
+  const prevTo = new Map<string, string>();
+  const applied: string[] = [];
+  const issues: SbApplyIssue[] = [];
+  let resultLineChanged = false;
+
+  const findLine = (target: string | undefined): string | null => {
+    const n = nrm(target);
+    if (!n) return null;
+    const direct = lines.find(x => nrm(x) === n);
+    if (direct !== undefined) return direct;
+    for (const [orig, cur] of map.entries()) {
+      if (nrm(cur.to) === n) return orig;
+    }
+    const prior = prevTo.get(n);
+    if (prior && map.has(prior) && nrm(map.get(prior)!.to) !== '') return prior;
+    return null;
+  };
+
+  const ch0 = (changes || []).filter(x => x && x.ans === 'CHANGE');
+  const ordered = ch0.filter(x => !x.forced_add).concat(ch0.filter(x => x.forced_add));
+
+  for (const x of ordered) {
+    const to = one(String(x.to ?? '').replace(/\\+"/g, '"'))
+      .replace(/^["\u201c]+([\s\S]*?)["\u201d]+$/, '$1')
+      .trim();
+    if (!to) {
+      issues.push({
+        sid: x.sid,
+        kind: 'NOT APPLIED',
+        why: 'empty CHANGE TO line',
+        to,
+        lines: x.line ? [x.line] : [],
+      });
+      continue;
+    }
+
+    const orig = findLine(x.line);
+    if (x.forced_add) {
+      if (!orig) {
+        issues.push({
+          sid: x.sid,
+          kind: 'NOT APPLIED',
+          why: 'the collision line for the FORCED line is not in the judge text',
+          to,
+          lines: [],
+        });
+        continue;
+      }
+      const curVal = map.has(orig) ? map.get(orig)!.to : orig;
+      const already = curVal.split('\n').some(l => nrm(l) === nrm(to));
+      if (!already) {
+        map.set(orig, { sid: x.sid, to: `${curVal}\n${to}` });
+      }
+      applied.push(x.sid);
+      continue;
+    }
+
+    if (!orig) {
+      issues.push({
+        sid: x.sid,
+        kind: 'NOT APPLIED',
+        why: 'flagged line not found in judge text',
+        to,
+        lines: x.line ? [x.line] : [],
+      });
+      continue;
+    }
+
+    if (map.has(orig)) {
+      prevTo.set(nrm(map.get(orig)!.to), orig);
+    }
+    map.set(orig, { sid: x.sid, to });
+    applied.push(x.sid);
+    if (/^\s*RESULT\s*:/i.test(to.replace(/[*_`]+/g, '')) || /^\s*RESULT\s*:/i.test(orig.replace(/[*_`]+/g, ''))) {
+      resultLineChanged = true;
+    }
+  }
+
+  let T1 = lines.map(l => (map.has(l) ? map.get(l)!.to : l)).join('\n');
+  let resultTrailerSynced = false;
+
+  // Check RESULT DIFFERS BEFORE Rev 42 bug45137_2 trailer auto-sync (matches live LIB[1493] -> LIB[1496] order, Ruling 428).
+  if (expectedResultWord) {
+    const resLine = T1.split('\n').find(l => /^\s*RESULT\s*:/i.test(l.replace(/[*_`]+/g, '')));
+    const written = resLine?.match(/RESULT\s*:\s*(DEFENDER WINS|CHALLENGER WINS|HELD|BROKEN|TIE|UNDERDETERMINED)\b/i)?.[1]?.toUpperCase() || null;
+    if (written && written !== expectedResultWord.toUpperCase()) {
+      issues.push({
+        sid: 'RESULT',
+        kind: 'RESULT DIFFERS',
+        why: `written RESULT (${written}) differs from derived result (${expectedResultWord.toUpperCase()})`,
+        lines: resLine ? [resLine] : [],
+      });
+    }
+  }
+
+  // Rev 42 bug45137_2 (LIB[1496]): sync RESULT / DEFENSE STANDING / CHALLENGE STANDING trailer
+  // when no explicit RESULT CHANGE was applied, no RESULT DIFFERS item exists (in input or detected above),
+  // and RESULT was readable.
+  if (
+    trailerSync &&
+    !resultLineChanged &&
+    !trailerSync.has_result_differs_item &&
+    !issues.some(z => z.kind === 'RESULT DIFFERS') &&
+    !String(trailerSync.trigger_text || '').includes('ENGINE RECORD: RESULT line could not be read')
+  ) {
+    const t1Lines = T1.split('\n');
+    for (let idx = 0; idx < t1Lines.length; idx++) {
+      if (/^\s*RESULT\s*:/i.test(t1Lines[idx].replace(/[*_`]+/g, ''))) {
+        const updated = syncResultTrailerLine(
+          t1Lines[idx],
+          trailerSync.tag,
+          trailerSync.defense_standing,
+          trailerSync.challenge_standing,
+        );
+        if (updated !== t1Lines[idx]) {
+          t1Lines[idx] = updated;
+          T1 = t1Lines.join('\n');
+          resultLineChanged = true;
+          resultTrailerSynced = true;
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    T0,
+    T1,
+    applied,
+    issues,
+    result_line_changed: resultLineChanged,
+    ...(trailerSync ? { result_trailer_synced: resultTrailerSynced } : {}),
+  };
+}
+
+// ============================================================================
+// Phase 4d (Live Rev 43 v3 Parity): BUG-45270-1, BUG-45270-3, BUG-45270-5
+// ============================================================================
+
+export interface SendBackPriorityItemLike {
+  rule?: string;
+  lay?: { trial?: boolean } | null;
+  rvc?: unknown;
+  l2g?: unknown;
+  grt3?: unknown;
+}
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-1` + Rev 45 Trim D-d2 (`LIB[2929]` `__sbPri`):
+ * Tier 0 (critical verdict/contradiction rules) -> Tier 1 (enforced rules) ->
+ * Tier 2 (`E-ANS` & default) -> Tier 3 (`TRIAL E-LAY`) -> Tier 4 (record-only rules).
+ * Under Rev 45 Trim D-d2 (`assumeEnforce = false` default), `E-ASSUME` is demoted to Tier 4
+ * (advisory/record-only); pass `assumeEnforce = true` for legacy Tier 0 priority.
+ */
+export function sendBackRulePriority(
+  x: SendBackPriorityItemLike | null | undefined,
+  assumeEnforce = false,
+): number {
+  if (!x) return 9;
+  const r = x.rule;
+  if (r === 'E-ASSUME') return assumeEnforce ? 0 : 4;
+  if (
+    r === 'E-PREM' ||
+    r === 'E-KSC' ||
+    r === 'E-B7' ||
+    r === 'E-RES' ||
+    r === 'E-VOID'
+  ) {
+    return 0;
+  }
+  if (
+    r === 'E-IMP' ||
+    r === 'E-MNP' ||
+    r === 'E-PAB' ||
+    r === 'E-R398' ||
+    r === 'E-UNG' ||
+    r === 'E-COL' ||
+    r === 'E-HOLD' ||
+    (r === 'E-LAY' && !(x.lay && x.lay.trial))
+  ) {
+    return 1;
+  }
+  if (r === 'E-ANS') {
+    const rec = x as Record<string, unknown>;
+    const cr = String(rec.cure_reason || '');
+    const noSpecial = !rec.abs && !rec.pab && !rec.mnp && !rec.r398 && !rec.imp && !x.rvc && !x.l2g && !x.grt3;
+    if (noSpecial && !/^ENFORCER NO ANSWER/i.test(cr)) {
+      const lm = String(rec.flagged_line || '').match(/--\s*(MEETS|MISSES|FAILS)\s*(?:--|$)/i);
+      const rm = cr.match(/\(\s*right\s*:\s*(MEETS|MISSES|FAILS)\s*\)/i);
+      if (lm && rm && lm[1].toUpperCase() === rm[1].toUpperCase()) {
+        return 5;
+      }
+    }
+    return 2;
+  }
+  if (r === 'E-LAY') return 3;
+  if (r === 'E-REVCLOSE' || r === 'E-L2G' || r === 'E-GRT' || x.rvc || x.l2g || x.grt3) {
+    return 4;
+  }
+  return 2;
+}
+
+/**
+ * Stable priority sort + cap (default 60) matching live Rev 43 v3 / Rev 45 `LIB[2929]`.
+ */
+export function prioritizeSendBackItems<T extends SendBackPriorityItemLike>(
+  items: T[],
+  max = 60,
+  assumeEnforce = false,
+): T[] {
+  return (items || [])
+    .map((x, k) => ({ x, k }))
+    .sort((a, b) => sendBackRulePriority(a.x, assumeEnforce) - sendBackRulePriority(b.x, assumeEnforce) || a.k - b.k)
+    .slice(0, max)
+    .map(z => z.x);
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim D-d2 `LIB[3564]`:
+ * skips injecting `E-ASSUME` into Send-Back unless `assumeEnforce === true` (default `false`).
+ */
+export function shouldInjectAssumeSendBack(assumeEnforce = false): boolean {
+  return assumeEnforce === true;
+}
+
+export interface SendBackSilenceCheckItem {
+  rule?: string;
+  grt2?: unknown;
+  rvc?: unknown;
+  grt3?: unknown;
+  l2g?: unknown;
+  lay?: { trial?: boolean } | null;
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim D-d2 `LIB[2784]` (`SIL` silence exemption):
+ * returns `true` when an unanswered Send-Back item MUST NOT be marked `silent` or
+ * counted in `drv_uncured` (always exempts `E-ASSUME` when `assumeEnforce !== true`).
+ */
+export function isSendBackSilenceExempt(
+  item: SendBackSilenceCheckItem | null | undefined,
+  assumeEnforce = false,
+): boolean {
+  if (!item) return true;
+  return Boolean(
+    item.grt2 ||
+      item.rvc ||
+      item.grt3 ||
+      item.l2g ||
+      (item.rule === 'E-LAY' && item.lay && item.lay.trial) ||
+      (item.rule === 'E-ASSUME' && !assumeEnforce),
+  );
+}
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-3` / `WALL-14265 5c` (`LIB[1477]` `pkgRCD` `6.4e-1b` + `6.4e-6`):
+ * - Matches keystone ruling card subjects by `/\bkeystone\b/i` (excluding mismatching `keystone D<other>`)
+ *   OR the keystone link ID (`^(?:LINK\s+)?<D#>(?:\s*\([^)]*\))?$`), skipping `/\bpremise\b/i`.
+ * - Accepts bulleted/numbered headers, `--`/em/en-dash delimiters, and `DEFENDER LINK BROKEN` / `BROKEN` / `STANDS`.
+ * - Only syncs the first `APPLIED:` line within 8 lines of an ACTUALLY EDITED header (stopping on blank line,
+ *   next `RULING` header, or `[AUDIT`), using live `6.4e-6` EOL-anchored regex including subject+copula forms.
+ */
+export function syncKeystoneRulingCard(
+  text: string,
+  keystoneId: string,
+  newStatus: 'STANDS' | 'BROKEN',
+): string {
+  const kid = String(keystoneId || '').trim().toUpperCase();
+  if (!/^D\d+$/.test(kid)) return String(text || '');
+  const kmRx = new RegExp(`^(?:LINK\\s+)?${kid}(?:\\s*\\([^)]*\\))?$`, 'i');
+  const lines = String(text || '').split('\n');
+  const headerRe =
+    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013|:)\s*(.+?)\s*(?:--|\u2014|\u2013)\s*((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS)\b/i;
+  const appliedTailRe =
+    /;\s*so\s+(?:(?:(?:(?:Premise|Link)\s+\d+|[DC]\d+(?:['\u2019]s(?:\s+[^\s.,;]+){1,5})?|(?:the\s+)?keystone)(?:\s+(?:and|,)\s+(?:the\s+)?(?:keystone|(?:Premise|Link)\s+\d+|[DC]\d+(?:['\u2019]s(?:\s+[^\s.,;]+){1,5})?))*\s+(?:is|are|was|were|remains?|stands?)\s+))?(?:(?:(?:the\s+)?KEYSTONE(?:\s+D\d+)?\s+)?(?:STANDS|BROKEN)|UNEXHIBITED|CONCEDED|WITHDRAWN|VOID|SPARED|SUPPORTED|DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED)\b[^.,;]*([,;.].*)?$/i;
+
+  const editedHeaders: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    const hm = clean.match(headerRe);
+    if (!hm) continue;
+    const sbj = hm[1].replace(/[*_`]+/g, '').trim();
+    if ((!/\bkeystone\b/i.test(sbj) && !kmRx.test(sbj)) || /\bpremise\b/i.test(sbj)) continue;
+    const kdm = sbj.match(/\bkeystone\s+(D\d+)\b/i);
+    if (kdm && kdm[1].toUpperCase() !== kid) continue;
+    const curGrade = hm[2].toUpperCase();
+    const curIsBroken = curGrade === 'BROKEN' || curGrade === 'DEFENDER LINK BROKEN';
+    const wantBroken = newStatus === 'BROKEN';
+    if (curIsBroken === wantBroken) continue;
+    lines[i] = raw.replace(
+      /((?:--|\u2014|\u2013)\s*)((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS)\b/i,
+      `$1${newStatus} (derived by the engine from KEYSTONE)`,
+    );
+    editedHeaders.push(i);
+  }
+
+  // Live 6.4e-6: sync APPLIED: ...; so <OLD_GRADE>... directly under edited RULING headers
+  for (const ri of editedHeaders) {
+    for (let j = ri + 1; j < lines.length && j <= ri + 8; j++) {
+      const al = lines[j];
+      const alClean = al.replace(/[*_`]+/g, '').trim();
+      if (!al.trim() || /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(al)) {
+        break;
+      }
+      if (/^\s*APPLIED\s*:/i.test(alClean)) {
+        const nw = al.replace(appliedTailRe, (_, tl) => `; so ${newStatus}${tl || '.'}`);
+        if (nw !== al) lines[j] = nw;
+        break;
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
+export interface SendBackRecordLabelInput {
+  b7?: unknown;
+  b7Live?: boolean;
+  ksc?: unknown;
+  acx?: unknown;
+  acxLive?: boolean;
+  imp?: unknown;
+  r398?: unknown;
+  mnp?: unknown;
+  pab?: unknown;
+  abs?: unknown;
+  rule?: string;
+}
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-5` + Rev 45 Trim D-d2 (`LIB[2788]` `Send Back Record` label):
+ * exact 10-branch precedence matching live `LIB[2788]`; under Rev 45 Trim D-d2, `pkgACX` defaults to
+ * `ASSUMPTION TRIAL` (advisory) unless `acxLive === true`.
+ */
+export function sendBackRecordLabel(it: SendBackRecordLabelInput): string {
+  if (it.b7) return ` | CURE (SELF-CONTRADICTION ${it.b7Live === false ? 'TRIAL' : 'ENFORCED'}, pkgEB7): `;
+  if (it.ksc) return ' | CURE (KEYSTONE CONSISTENCY ENFORCED, pkgKSC): ';
+  if (it.acx) return ` | CURE (ASSUMPTION ${it.acxLive === true ? 'ENFORCED' : 'TRIAL'}, pkgACX): `;
+  if (it.imp) return ' | CURE (IMPOSED REQUIREMENT ENFORCED, pkgIMP): ';
+  if (it.r398) return ' | CURE (UNPROVEN PRESS ENFORCED, pkgR398; ruling 398): ';
+  if (it.mnp) return ' | CURE (MEANS AGAINST THE LEDGER ENFORCED, pkgMNP): ';
+  if (it.pab) return ' | CURE (PRESS ABSENCE ENFORCED, pkgPAB): ';
+  if (it.abs) return ' | CURE (ABSENCE CHECK ENFORCED, pkgABS): ';
+  if (it.rule === 'E-COL') return ' | CURE (E-COL ENFORCED, pkgECF): ';
+  return ' | CURE (record-only until promoted): ';
+}
+
+/**
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-5` (`LIB[2946]` & `LIB[2508]`):
+ * multi-verse `E-B7` prompt target instructing one `CHANGE TO` line per verse when `refs.length > 1`.
+ */
+export function formatB7MultiVerseTarget(refs: string[], verses?: string): string {
+  const arr = Array.isArray(refs) ? refs.filter(Boolean) : [];
+  if (arr.length > 1) {
+    const label = verses || arr.join(', ');
+    return `every ANSWER CHECK line on ${label} (one CHANGE TO line per verse; leaving any verse at MEETS leaves the self-contradiction uncured)`;
+  }
+  return 'that ANSWER CHECK line';
+}
+
+// ============================================================================
+// Rev 46 Parity (BUG-45606-1 pkgECW AT ISSUE & BUG-45606-2 pkgRCD LINK mapping)
+// ============================================================================
+
+function normEcwText(s: unknown): string {
+  return String(s == null ? '' : s)
+    .toLowerCase()
+    .replace(/\\+"/g, '"')
+    .replace(/[\u2018\u2019\u201c\u201d"'`*_]/g, '')
+    .replace(/[\u2014\u2013-]/g, ' ')
+    .replace(/[^a-z0-9 :]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractLeadingJsonObject(text: string): { parsed: Record<string, unknown>; rest: string } | null {
+  if (!text.startsWith('{')) return null;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (esc) {
+        esc = false;
+      } else if (ch === '\\') {
+        esc = true;
+      } else if (ch === '"') {
+        inStr = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inStr = true;
+    } else if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        try {
+          const parsed = JSON.parse(text.slice(0, i + 1)) as Record<string, unknown>;
+          if (parsed && typeof parsed === 'object') {
+            return { parsed, rest: text.slice(i + 1) };
+          }
+        } catch {
+          return null;
+        }
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+function unwrapJudgeTextForAtIssue(judgeText: unknown): string {
+  const raw = String(judgeText == null ? '' : judgeText);
+  const trimmed = raw.trim();
+  const leading = extractLeadingJsonObject(trimmed);
+  if (leading) {
+    const chunks: string[] = [];
+    for (const val of Object.values(leading.parsed)) {
+      if (typeof val === 'string' && val.trim()) {
+        chunks.push(val);
+      }
+    }
+    if (leading.rest.trim()) {
+      chunks.push(leading.rest.trim());
+    }
+    if (chunks.length > 0) {
+      return chunks.join('\n');
+    }
+  }
+  if (/\\n/.test(raw)) {
+    return raw.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n').replace(/\\"/g, '"');
+  }
+  return raw;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `BUG-45606-1` (`pkgECW` vs `pkgREC`):
+ * extracts ONLY `AT ISSUE:` clause text from a judge's `POINTS AT ISSUE` section
+ * (unwrapping JSON-encoded judgment envelopes when present) so valid `E-COL DISAGREE`
+ * replies quoting `AT ISSUE:` are not false-held while unrelated judgment prose stays excluded.
+ */
+export function extractAtIssueLines(judgeText: unknown): string[] {
+  const unwrapped = unwrapJudgeTextForAtIssue(judgeText);
+  const out: string[] = [];
+  for (const rawLine of unwrapped.split(/\r?\n/)) {
+    const clean = rawLine.replace(/[*_`]+/g, '').trim();
+    const match = clean.match(/\bAT\s+ISSUE\s*:\s*(.+)$/i);
+    if (!match) continue;
+    const clause = match[1]
+      .replace(/\s+\b(?:DEFENDER|CHALLENGER|RULING|VERDICT|KEYSTONE|ANSWER\s+CHECK)\s*:.*$/i, '')
+      .replace(/",\s*"[a-zA-Z0-9_-]+"\s*:.*$/, '')
+      .trim();
+    if (clause) {
+      out.push(`AT ISSUE: ${clause}`);
+    }
+  }
+  return out;
+}
+
+export interface EcwQuoteSources {
+  roundsText?: string;
+  judgeLine?: string;
+  versesText?: string;
+  atIssueLines?: string[];
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `BUG-45606-1`: verifies whether a quoted snippet
+ * in an enforcer reply is grounded in the rounds, flagged line, verses, OR `AT ISSUE:` lines.
+ */
+export function checkEcwQuoteGrounded(quote: unknown, sources: EcwQuoteSources): boolean {
+  const q = normEcwText(quote);
+  if (!q) return false;
+  const hayParts = [
+    sources.roundsText || '',
+    sources.judgeLine || '',
+    sources.versesText || '',
+    ...(Array.isArray(sources.atIssueLines) ? sources.atIssueLines : []),
+  ];
+  const hay = ` ${normEcwText(hayParts.join(' '))} `;
+  return hay.includes(` ${q} `);
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `BUG-45606-2` (`pkgRCD` `6.4e-1b` `LIB[1478]`):
+ * parses explicit `(LINK <k>)` from a Premise card header BEFORE falling back to
+ * `Premise <p>` so `Premise 3 (LINK 5)` resolves to `D5` and `Premise 6 (LINK 4)` to `D4`.
+ */
+export function resolvePremiseCardLinkId(
+  header: unknown,
+  side: 'DEFENDER' | 'CHALLENGER',
+): string | null {
+  const clean = String(header || '').replace(/[*_`]+/g, '').trim();
+  const prefix = side === 'DEFENDER' ? 'D' : 'C';
+  const explicitLink = clean.match(/\(\s*LINK\s+(\d+)\s*\)/i);
+  if (explicitLink) return `${prefix}${explicitLink[1]}`;
+  const premiseNum = clean.match(/\bPREMISE\s+(\d+)\b/i);
+  if (premiseNum) return `${prefix}${premiseNum[1]}`;
+  return null;
+}
+
+// ============================================================================
+// Rev 47 Parity (BUG-45685-3): Pre-Slice Companion Pairing (`LIB[2929]`)
+// ============================================================================
+
+export interface SendBackQueueItemLike extends SendBackPriorityItemLike {
+  flagged_line?: string;
+  cure_reason?: string;
+  abs?: boolean;
+  pab?: boolean;
+  mnp?: boolean;
+  r398?: boolean;
+  imp?: boolean;
+  forced_pair?: string;
+  companion_for?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Pure TypeScript port of Rev 47 `BUG-45685-3` (`LIB[2929]` `Send Back Build` `MAX=60` cap):
+ * sorts items by `sendBackRulePriority` (which demotes same-verdict `E-ANS` to priority `5`)
+ * AND pairs `pkgGRT2` `E-COL FORCED` companions BEFORE slicing to `max`, ensuring `E-COL`
+ * companions (`69229`) and `E-L2G` items (`69259..69264`) are never dropped by same-verdict `E-ANS`.
+ */
+export function prioritizeSendBackWithCompanions<T extends SendBackQueueItemLike>(
+  items: T[],
+  companions: T[] = [],
+  max = 60,
+  assumeEnforce = false,
+): { selected: T[]; overflow: T[] } {
+  const sorted = (items || [])
+    .map((item, idx) => ({ item, idx, pri: sendBackRulePriority(item, assumeEnforce) }))
+    .sort((a, b) => (a.pri !== b.pri ? a.pri - b.pri : a.idx - b.idx))
+    .map(x => x.item);
+
+  const compByPair = new Map<string, T[]>();
+  for (const c of companions || []) {
+    const key = String(c.companion_for || c.forced_pair || '').trim().toUpperCase();
+    if (!key) continue;
+    if (!compByPair.has(key)) compByPair.set(key, []);
+    compByPair.get(key)!.push(c);
+  }
+
+  const ordered: T[] = [];
+  const usedComp = new Set<T>();
+  for (const it of sorted) {
+    ordered.push(it);
+    if (it.rule === 'E-COL' && it.forced_pair) {
+      const key = String(it.forced_pair).trim().toUpperCase();
+      for (const c of compByPair.get(key) || []) {
+        if (!usedComp.has(c)) {
+          usedComp.add(c);
+          ordered.push(c);
+        }
+      }
+    }
+  }
+  for (const c of companions || []) {
+    if (!usedComp.has(c)) ordered.push(c);
+  }
+
+  return {
+    selected: ordered.slice(0, max),
+    overflow: ordered.slice(max),
+  };
+}
+
+export const CLOSECON_STAMP_RE =
+  /\[AUDIT:\s*LINK\s+\d+\s+BROKEN\s+BY\s+A\s+CONFIRMED\s+CLOSING\s+CONTRADICTION\b/i;
+
+/**
+ * Pure TypeScript port of Rev 48 `NEW-45733-2` (`pkgECB`/`pkgECS` scope fix):
+ * returns `true` ONLY when a collision/break line actually carries the engine's
+ * closing-contradiction `[AUDIT: LINK n BROKEN BY A CONFIRMED CLOSING CONTRADICTION` stamp.
+ * Independent judge-written `DEFENDER LINK BROKEN` lines (such as Run 45733 `grok 1346`
+ * `D3 vs C4` row `70089`) return `false` and are NEVER suppressed by `pkgECB`/`pkgECS`.
+ */
+export function isCloseConStampedBreakLine(line: unknown): boolean {
+  return CLOSECON_STAMP_RE.test(String(line ?? ''));
+}
+
+/**
+ * Pure TypeScript port of Rev 48 `NEW-45733-2` `pkgECS`/`pkgECB` skip decision:
+ * suppresses `E-COL` / send-back ONLY for lines actually carrying the closing-contradiction
+ * `[AUDIT]` stamp (never by bare link-number fallback across un-stamped judge breaks).
+ */
+export function shouldSkipCollisionForCloseCon(collisionLine: unknown): boolean {
+  return isCloseConStampedBreakLine(collisionLine);
+}
+
+export interface ParsedRetractedForcedLine {
+  retracted: true;
+  pair: string;
+  canonical: string;
+  reason: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 48 `NEW-45733-3` (`E-APPLY` / `pkgECF` retraction parser):
+ * cleanly parses `"RETRACTED: FORCED <Dn> vs <Cm>."` (with optional `FORCED`, optional
+ * trailing period `.`, and optional `-- reason` tail), eliminating false `E-APPLY NOT APPLIED`
+ * failures like Run 45733 `sol 1345` `S3`/`S5` rows `70239`/`70241`/`70274`/`70275`.
+ */
+export function parseRetractedForcedLine(line: unknown): ParsedRetractedForcedLine | null {
+  const s = String(line ?? '').replace(/[*_`]+/g, '').trim();
+  const m = s.match(
+    /^RETRACTED\s*:\s*(?:(?:REPLACEMENT\s+)?FORCED(?:\s+LINE)?\s*:?\s*)?(D\d+\s+vs\.?\s+C\d+)(?:\s+(?:REPLACEMENT\s+)?FORCED(?:\s+LINE)?)?\.?(?:\s*(?:--|\u2014|\u2013|\|\|)\s*([\s\S]*))?$/i,
+  );
+  if (!m) return null;
+  const pair = m[1]
+    .replace(/\s+vs\.?\s+/i, ' vs ')
+    .replace(/^d/i, 'D')
+    .replace(/c(\d+)$/i, 'C$1');
+  const reason = String(m[2] || '').trim();
+  return {
+    retracted: true,
+    pair,
+    canonical: `RETRACTED: FORCED ${pair}`,
+    reason,
+  };
+}
+
+// ============================================================================
+// Rev 49 Parity (REV49-2, REV49-4, REV49-6)
+// ============================================================================
+
+export const ENFORCED_SENDBACK_RULES = new Set<string>([
+  'E-COL',
+  'E-PREM',
+  'E-LAY',
+  'E-B7',
+  'E-RES',
+  'E-VOID',
+  'E-KSC',
+  'E-IMP',
+  'E-MNP',
+  'E-PAB',
+  'E-R398',
+  'E-ABS',
+  'E-UNG',
+]);
+
+export interface SendBackTransportFailureResult {
+  fail_closed: boolean;
+  enforced_count: number;
+  drv_uncured_delta: number;
+  audit_stamp: string | null;
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-2` (`0-based LIB[2784..2815]` fail-closed send-back guard):
+ * when a send-back / alt-send-back HTTP call fails with `err` after retries on a seat carrying
+ * `>= 1` non-trial enforced send-back item, increments `drv_uncured` by `1` and stamps
+ * `[AUDIT v41: SEND-BACK TRANSPORT FAILURE ...]` so an uncured raw draft is NEVER seated.
+ */
+export function evaluateSendBackTransportFailure(
+  err: unknown,
+  items: Array<{ rule?: string; trial?: boolean } | null | undefined>,
+): SendBackTransportFailureResult {
+  const errStr = err == null ? '' : String(err).replace(/[\[\]\r\n]+/g, ' ').trim();
+  const enforced = (items || []).filter(
+    it => Boolean(it && it.trial !== true && ENFORCED_SENDBACK_RULES.has(String(it.rule || '').toUpperCase())),
+  );
+  if (!errStr || enforced.length === 0) {
+    return {
+      fail_closed: false,
+      enforced_count: enforced.length,
+      drv_uncured_delta: 0,
+      audit_stamp: null,
+    };
+  }
+  const cleanErr = errStr.replace(/;/g, ',').slice(0, 160);
+  return {
+    fail_closed: true,
+    enforced_count: enforced.length,
+    drv_uncured_delta: 1,
+    audit_stamp: `[AUDIT v41: SEND-BACK TRANSPORT FAILURE -- ERR: ${cleanErr}; ITEMS: ${enforced.length} enforced items unanswered; counted in drv_uncured]`,
+  };
+}
+
+export interface ParsedSendBackTransportFailureStamp {
+  matched: boolean;
+  err: string | null;
+  items_count: number;
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-2` `rmrOf` parser for `[AUDIT v41: SEND-BACK TRANSPORT FAILURE ...]`.
+ */
+export function parseSendBackTransportFailureStamp(text: unknown): ParsedSendBackTransportFailureStamp {
+  const m = String(text || '').match(
+    /\[AUDIT\s+v41:\s*SEND-BACK\s+TRANSPORT\s+FAILURE\s*--\s*ERR:\s*([\s\S]+?);\s*ITEMS:\s*(\d+)\s+enforced\s+items\s+unanswered;\s*counted\s+in\s+drv_uncured\]/i,
+  );
+  if (!m) return { matched: false, err: null, items_count: 0 };
+  return {
+    matched: true,
+    err: m[1].trim(),
+    items_count: Number(m[2]),
+  };
+}
+
+export interface SameVerdictEAnsResult {
+  suppress: boolean;
+  norm_judge: string | null;
+  norm_right: string | null;
+  status: 'ENFORCER HELD' | 'ENFORCER DISAGREE';
+  reason: string | null;
+}
+
+function normalizeEAnsVerdict(v: unknown): 'MEETS' | 'MISSES' | null {
+  const u = String(v || '').trim().toUpperCase();
+  if (u === 'MEETS') return 'MEETS';
+  if (u === 'MISSES' || u === 'FAILS') return 'MISSES';
+  return null;
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-4` (`BUG-45685-2`, `Judge Enforcer Record` / `pkgEAW`):
+ * suppresses same-verdict `E-ANS` rows (`grade === right`, normalizing `FAILS -> MISSES`) from
+ * `ENFORCER DISAGREE` to `ENFORCER HELD` so noise never saturates the 60-item send-back cap.
+ */
+export function filterSameVerdictEAns(
+  judgeGrade: unknown,
+  enforcerRight: unknown,
+): SameVerdictEAnsResult {
+  const nj = normalizeEAnsVerdict(judgeGrade);
+  const nr = normalizeEAnsVerdict(enforcerRight);
+  if (nj && nr && nj === nr) {
+    return {
+      suppress: true,
+      norm_judge: nj,
+      norm_right: nr,
+      status: 'ENFORCER HELD',
+      reason: `ENFORCER HELD (same-verdict E-ANS: judge already graded ${nj}, not sent back)`,
+    };
+  }
+  return {
+    suppress: false,
+    norm_judge: nj,
+    norm_right: nr,
+    status: 'ENFORCER DISAGREE',
+    reason: null,
+  };
+}
+
+export interface DefenderKeystoneSyncResult {
+  stale_defender_break: boolean;
+  updated_line: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-6` (`0-based LIB[1477]` `pkgRCD` compound heading guard):
+ * guards Defender keystone card sync strictly on `linkGrade === 'DEFENDER LINK BROKEN'` (never
+ * `/LINK BROKEN$/`), so compound `"RULING -- D6 vs C6 and KEYSTONE D6 -- DEFENDER LINK BROKEN"`
+ * updates cleanly when `D6 vs C6` flips to `CHALLENGER LINK BROKEN` (Run 45763 `G2`).
+ */
+export function syncDefenderKeystoneCard(
+  cardLine: unknown,
+  linkGrade: unknown,
+): DefenderKeystoneSyncResult {
+  const line = String(cardLine || '');
+  const grade = String(linkGrade || '').trim().toUpperCase();
+  const isDefCard = /RULING\s*--[^\n]*\bKEYSTONE\s+D\d+\b[^\n]*--\s*DEFENDER\s+LINK\s+BROKEN\b/i.test(line);
+  if (isDefCard && grade && grade !== 'DEFENDER LINK BROKEN') {
+    return {
+      stale_defender_break: true,
+      updated_line: line.replace(/DEFENDER\s+LINK\s+BROKEN\b/i, grade),
+    };
+  }
+  return {
+    stale_defender_break: false,
+    updated_line: line,
+  };
+}
+
+// ============================================================================
+// Rev 50 Parity (REV50-3a/3b, REV50-5c/5d): Dual-Side pkgRCD & Housekeeping
+// ============================================================================
+
+function normRcdLine(s: unknown): string {
+  return String(s == null ? '' : s)
+    .replace(/[*_`]+/g, '')
+    .trim();
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-3a` (`0-based LIB[1477]` `pkgRCD` sub-block `6.4e-1b`):
+ * resolves the owner side of a bare `RULING -- Premise <p>` card when one or both sides moved
+ * Premise `<p>` out of `COUNTED`.
+ * - If `cands.length === 1` and `!explicitSide && cands[0] === 'CHALLENGER'` while a sibling
+ *   `RULING -- Challenger Premise <p>` card exists in `lines`, returns `null` (so Challenger-only
+ *   spares never falsely spare Defender's bare `Premise <p>` card).
+ * - If `cands.length > 1` (both sides moved Premise `<p>` out of `COUNTED`), inspects `NAMED BY:` /
+ *   `CLAIM:` within the next 8 lines plus sibling `Challenger Premise <p>` presence to disambiguate.
+ */
+export function disambiguateBarePremiseCardSide(
+  lines: string[],
+  cardIndex: number,
+  premiseNum: number,
+  cands: Array<'DEFENDER' | 'CHALLENGER'>,
+  explicitSide: 'DEFENDER' | 'CHALLENGER' | null = null,
+): 'DEFENDER' | 'CHALLENGER' | null {
+  if (!Array.isArray(cands) || cands.length === 0) return null;
+  const cardLine = lines[cardIndex] || '';
+  const chSiblingRe = new RegExp(
+    `^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*Challenger\\s+Premise\\s+${premiseNum}\\b`,
+    'i',
+  );
+  const hasChSibling = lines.some((q, idx) => idx !== cardIndex && chSiblingRe.test(normRcdLine(q)));
+
+  let nb = '';
+  let cl = '';
+  for (let k = cardIndex + 1; cardIndex >= 0 && k < lines.length && k <= cardIndex + 8; k++) {
+    const nl = normRcdLine(lines[k]);
+    if (/^\s*(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(nl)) break;
+    const nm = nl.match(/^\s*(?:[-\u2022*]|\d+[.)])?\s*NAMED\s+BY\s*:\s*(.*)$/i);
+    if (nm) nb = nm[1];
+    const cm = nl.match(/^\s*(?:[-\u2022*]|\d+[.)])?\s*CLAIM\s*:\s*(.*)$/i);
+    if (cm) cl = cm[1];
+  }
+  const combined = `${nb} ${cl}`;
+  const isCh = /\bDR[1-4]\b/i.test(combined) && !/\bCR[1-4]\b/i.test(combined);
+  const isDef = /\bCR[1-4]\b/i.test(combined) && !/\bDR[1-4]\b/i.test(combined);
+
+  if (cands.length === 1) {
+    if (!explicitSide && cands[0] === 'CHALLENGER' && (hasChSibling || isDef)) return null;
+    if (!explicitSide && cands[0] === 'DEFENDER' && isCh) return null;
+    return cands[0];
+  }
+
+  return isCh && !hasChSibling ? 'CHALLENGER' : 'DEFENDER';
+}
+
+export interface OpeningVerdictProseSyncResult {
+  changed: boolean;
+  text: string;
+  replacements: Array<[string, string]>;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-5c` (`0-based LIB[1548]` `__fixSV`):
+ * replaces stale opening verdict summary prose (`HELD`/`BROKEN`/`PARTIAL`) even when
+ * `origVerdict === newVerdict` (e.g. already recomputed in cure) if line 1 (ignoring
+ * `SUPERSEDED BY`) contradicts `newVerdict`.
+ */
+export function syncOpeningVerdictProse(
+  text: unknown,
+  origVerdict: string | null | undefined,
+  newVerdict: string | null | undefined,
+): OpeningVerdictProseSyncResult {
+  const raw = String(text || '');
+  const nv = String(newVerdict || '').trim().toUpperCase();
+  if (!nv) return { changed: false, text: raw, replacements: [] };
+  const ovRaw = String(origVerdict || '').trim().toUpperCase();
+  const ov = ovRaw && ovRaw !== nv ? ovRaw : null;
+  const others = ['HELD', 'BROKEN', 'PARTIAL'].filter(v => v !== nv);
+  const rx = new RegExp(
+    `^[ \\t*_]*(${ov ? ov : others.join('|')})\\b[*_]*(?=\\s*(?:--|[:.]|\\(|\\u2014|\\u2013|\\s+[A-Z\\[]))`,
+  );
+
+  let changed = false;
+  let seen = 0;
+  const replacements: Array<[string, string]> = [];
+  const out = raw
+    .split('\n')
+    .map(l => {
+      const tr = l.trim();
+      if (/^(?:POINTS\s+AT\s+ISSUE|WHOLE\s+POSITIONS|COLLISION\s+POINTS)\b/i.test(tr.replace(/[*_#`]+/g, ''))) {
+        seen = 99;
+      } else if (tr && !/^(?:SUPERSEDED BY |CONTRADICTIONS\s*:)/i.test(tr.replace(/[*_`]+/g, ''))) {
+        seen++;
+      }
+      const m = rx.exec(l);
+      if (m && !/^\s*VERDICT\s+SUMMARY\s*:/i.test(l) && (ov || seen === 1)) {
+        const nw = `VERDICT SUMMARY: ${nv} (superseded original ${m[1].toLowerCase()} summary after recompute; see RESULT and KEYSTONE)`;
+        replacements.push([l, nw]);
+        changed = true;
+        return nw;
+      }
+      return l;
+    })
+    .join('\n');
+
+  return { changed, text: changed ? out : raw, replacements };
+}
+
+export interface MovedPairGradeSpec {
+  pair: string;
+  old_grade: string;
+  new_grade: string;
+  sid: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-5d` (`0-based LIB[1477]` `pkgRCD` sub-block `6.4e-7`):
+ * updates stale `<pair> is <oldGrade>` mentions inside untouched `RULING` cards' `APPLIED:`
+ * lines when that collision pair changed grade during send-backs or Gate.
+ */
+export function syncAppliedPairMentions(
+  lines: string[],
+  movedPairs: MovedPairGradeSpec[],
+  touchedLineIndices: Set<number> = new Set(),
+): { lines: string[]; updated_count: number } {
+  const out = (lines || []).slice();
+  if (!movedPairs || movedPairs.length === 0) return { lines: out, updated_count: 0 };
+
+  let updated = 0;
+  for (let ri = 0; ri < out.length; ri++) {
+    if (!/^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013|:)/i.test(normRcdLine(out[ri]))) {
+      continue;
+    }
+    for (let j = ri + 1; j < out.length && j <= ri + 8; j++) {
+      const al = out[j];
+      if (
+        !al.trim() ||
+        /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\b/i.test(normRcdLine(al)) ||
+        /^\[AUDIT\b/.test(al)
+      ) {
+        break;
+      }
+      if (!touchedLineIndices.has(j) && /^\s*APPLIED\s*:/i.test(normRcdLine(al))) {
+        let nw = al;
+        for (const mp of movedPairs) {
+          const pRe = new RegExp(
+            `\\b(${mp.pair.replace(/\s+VS\s+/i, '\\s+vs\\.?\\s+')})\\s+is\\s+${mp.old_grade.replace(/\s+/g, '\\s+')}\\b`,
+            'ig',
+          );
+          nw = nw.replace(pRe, `$1 is ${mp.new_grade} (updated after ${mp.sid || 'send-back'}; pkgRCD)`);
+        }
+        if (nw !== al) {
+          out[j] = nw;
+          updated++;
+        }
+        break;
+      }
+    }
+  }
+  return { lines: out, updated_count: updated };
+}

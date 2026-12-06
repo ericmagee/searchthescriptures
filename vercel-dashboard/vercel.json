@@ -1,0 +1,27 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "fluid": true,
+  "ignoreCommand": "exit 0",
+  "functions": {
+    "api/debate/*.ts": {
+      "maxDuration": 800
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/debate/status/:run_token",
+      "destination": "/api/debate/status?run_token=:run_token"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/debate/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ]
+}

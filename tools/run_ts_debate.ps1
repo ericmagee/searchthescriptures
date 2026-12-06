@@ -22,9 +22,14 @@ if (-not $token) {
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
   }
 }
+if ($token) {
+  $token = $token.Trim().Trim('"').Trim("'")
+  $token = ($token -replace '^(?i)Bearer\s+', '').Trim()
+}
 if (-not $token) {
   throw 'ENGINE_AUTH_TOKEN is required.'
 }
+Write-Host ("[{0}] Auth token loaded ({1} chars)." -f (Get-Date -Format 'HH:mm:ss'), $token.Length) -ForegroundColor DarkGray
 
 $httpClient = New-Object System.Net.Http.HttpClient
 $httpClient.Timeout = [TimeSpan]::FromSeconds(420)

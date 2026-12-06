@@ -19,8 +19,21 @@ export interface EdgeRouterOptions {
   engineSha?: string;
   /** Optional injected transports for offline testing or custom hosting; defaults to `createLiveTransportsFromEnv()`. */
   transports?: OrchestratorTransports;
-  /** Optional explicit self-chain hook (overrides `EdgeRuntime.waitUntil` + `fetch` self-call in tests). */
-  onAutoChain?: (runToken: string, selfUrl: string, authHeader: string | null) => Promise<void> | void;
+  /** Optional explicit self-chain hook (overrides `waitUntil` + `fetch` self-call in tests). */
+  onAutoChain?: (
+    runToken: string,
+    selfUrl: string,
+    authHeader: string | null,
+    expectedStage?: string,
+  ) => Promise<void> | void;
+  /** Optional platform `waitUntil` hook (e.g. `@vercel/functions` `waitUntil` or `EdgeRuntime.waitUntil`). */
+  waitUntil?: (p: Promise<unknown>) => void;
+  /** Optional stage metric hook (e.g. Vercel custom metrics). */
+  onStageMetric?: (stage: string, outcome: 'ok' | 'error' | 'skipped', durationMs: number) => void;
+  /** Optional custom fetch implementation for autonomous self-chaining (defaults to `globalThis.fetch`). */
+  fetchImpl?: typeof fetch;
+  /** Optional retry backoff delays in ms for self-chain POSTs (default `[2000, 5000]`). */
+  chainRetryDelaysMs?: number[];
   /** Optional NDJSON heartbeat interval in milliseconds for streaming `/v1/debate/start` and `/step` (default `15000`). */
   heartbeatIntervalMs?: number;
 }
@@ -29,24 +42,48 @@ function getEnv(key: string): string | undefined {
   const g = globalThis as Record<string, unknown>;
   const deno = g.Deno as { env?: { get?: (k: string) => string | undefined } } | undefined;
   if (deno && deno.env && typeof deno.env.get === 'function') {
-    return deno.env.get(key);
+    const v = deno.env.get(key);
+    if (v !== undefined) return v;
+  }
+  const proc = g.process as { env?: Record<string, string | undefined> } | undefined;
+  if (proc && proc.env) {
+    return proc.env[key];
   }
   return undefined;
 }
 
-function constantTimeTokenMatch(headerValue: string | null, expectedToken: string): boolean {
-  if (!headerValue || !headerValue.startsWith('Bearer ')) return false;
-  const presented = new TextEncoder().encode(headerValue.slice('Bearer '.length));
-  const expected = new TextEncoder().encode(expectedToken);
+function constantTimeEqual(presentedRaw: string, expectedRaw: string): boolean {
+  const presented = new TextEncoder().encode(presentedRaw);
+  const expected = new TextEncoder().encode(expectedRaw);
   if (presented.length !== expected.length) return false;
   let diff = 0;
   for (let i = 0; i < presented.length; i++) diff |= presented[i] ^ expected[i];
   return diff === 0;
 }
 
+function extractPresentedToken(req: Request): string | null {
+  const auth = req.headers.get('authorization');
+  if (auth && /^Bearer\s+/i.test(auth)) {
+    const tok = auth.replace(/^Bearer\s+/i, '').trim();
+    if (tok) return tok;
+  }
+  const odv1Key = req.headers.get('x-odv1-key');
+  if (odv1Key && odv1Key.trim()) {
+    return odv1Key.trim();
+  }
+  return null;
+}
+
 function normalizePath(rawPath: string): string {
-  // Support both direct (/health, /v1/execute/:h, /v1/debate/*) and Supabase Edge Function prefix (/debate-engine-ts/...)
+  // Support direct (/health, /v1/execute/:h, /v1/debate/*), Supabase (/functions/v1/debate-engine-ts/...),
+  // and Vercel Fluid Compute (/api/debate/health|start|step|status[/:run_token]).
   const stripped = rawPath.replace(/^\/functions\/v1/, '').replace(/^\/debate-engine-ts(?=\/|$)/, '');
+  if (stripped === '/api/debate/health') return '/health';
+  if (stripped === '/api/debate/start') return '/v1/debate/start';
+  if (stripped === '/api/debate/step') return '/v1/debate/step';
+  if (stripped === '/api/debate/status' || stripped.startsWith('/api/debate/status/')) {
+    return '/v1/debate' + stripped.slice('/api/debate'.length);
+  }
   return stripped || '/';
 }
 
@@ -155,11 +192,15 @@ function ndjsonStageResponse(
 }
 
 function requireAuth(req: Request, authToken: string | null, allowUnauthenticated?: boolean): void {
-  if (!authToken && allowUnauthenticated !== true) {
+  const expected = authToken ? authToken.trim() : '';
+  if (!expected && allowUnauthenticated !== true) {
     throw new ContractError(503, 'AUTH_NOT_CONFIGURED', 'ENGINE_AUTH_TOKEN is not configured (fail-closed)');
   }
-  if (authToken && !constantTimeTokenMatch(req.headers.get('authorization'), authToken)) {
-    throw new ContractError(401, 'UNAUTHORIZED', 'missing or invalid Bearer token');
+  if (expected) {
+    const presented = extractPresentedToken(req);
+    if (!presented || !constantTimeEqual(presented, expected)) {
+      throw new ContractError(401, 'UNAUTHORIZED', 'missing or invalid Bearer token or x-odv1-key');
+    }
   }
 }
 
@@ -185,38 +226,125 @@ async function readJsonBody(req: Request, maxBodyBytes: number): Promise<Record<
   return parsed as Record<string, unknown>;
 }
 
-function scheduleAutoChain(
-  req: Request,
-  runToken: string,
-  options: EdgeRouterOptions,
-): boolean {
-  const u = new URL(req.url);
-  const basePrefix = u.pathname.replace(/\/v1\/debate\/(?:start|step)$/, '');
-  const stepUrl = `${u.origin}${basePrefix}/v1/debate/step`;
-  const authHeader = req.headers.get('authorization');
-
-  const trigger = async () => {
-    if (options.onAutoChain) {
-      await options.onAutoChain(runToken, stepUrl, authHeader);
-      return;
-    }
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (authHeader) headers.authorization = authHeader;
-    await globalThis.fetch(stepUrl, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ run_token: runToken, auto_chain: true }),
-    });
-  };
-
+function resolveWaitUntil(options: EdgeRouterOptions): ((p: Promise<unknown>) => void) | null {
+  if (typeof options.waitUntil === 'function') return options.waitUntil;
   const g = globalThis as Record<string, unknown>;
   const edgeRuntime = g.EdgeRuntime as { waitUntil?: (p: Promise<unknown>) => void } | undefined;
   if (edgeRuntime && typeof edgeRuntime.waitUntil === 'function') {
-    edgeRuntime.waitUntil(trigger().catch(() => undefined));
+    return p => edgeRuntime.waitUntil!(p);
+  }
+  return null;
+}
+
+function emitStageMetric(
+  options: EdgeRouterOptions,
+  stage: string,
+  outcome: 'ok' | 'error' | 'skipped',
+  durationMs: number,
+): void {
+  if (!options.onStageMetric) return;
+  try {
+    options.onStageMetric(stage, outcome, durationMs);
+  } catch {
+    // never let metric callback abort execution
+  }
+}
+
+function resolveStepUrl(req: Request): string {
+  const u = new URL(req.url);
+  const fwdHost = (req.headers.get('x-forwarded-host') || '').split(',')[0].trim();
+  const fwdProto = (req.headers.get('x-forwarded-proto') || 'https').split(',')[0].trim() || 'https';
+  const origin = fwdHost ? `${fwdProto}://${fwdHost}` : u.origin;
+  if (/\/(?:start|step)$/.test(u.pathname)) {
+    return `${origin}${u.pathname.replace(/\/(?:start|step)$/, '/step')}`;
+  }
+  return `${origin}/v1/debate/step`;
+}
+
+async function triggerAutoChainPost(
+  req: Request,
+  runToken: string,
+  expectedStage: string,
+  options: EdgeRouterOptions,
+): Promise<void> {
+  const stepUrl = resolveStepUrl(req);
+  const authHeader = req.headers.get('authorization');
+  const odv1KeyHeader = req.headers.get('x-odv1-key');
+  const fallbackToken = (options.authToken ?? getEnv('ENGINE_AUTH_TOKEN') ?? '').trim();
+
+  if (options.onAutoChain) {
+    await options.onAutoChain(
+      runToken,
+      stepUrl,
+      authHeader || odv1KeyHeader || (fallbackToken ? `Bearer ${fallbackToken}` : null),
+      expectedStage,
+    );
+    return;
+  }
+
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (authHeader) headers.authorization = authHeader;
+  else if (odv1KeyHeader) headers['x-odv1-key'] = odv1KeyHeader;
+  else if (fallbackToken) headers.authorization = `Bearer ${fallbackToken}`;
+
+  const fetchFn = options.fetchImpl || globalThis.fetch;
+  const delays = options.chainRetryDelaysMs ?? [2000, 5000];
+  const maxAttempts = delays.length + 1;
+  const payload = JSON.stringify({
+    run_token: runToken,
+    expected_stage: expectedStage,
+    auto_chain: true,
+    async: true,
+  });
+
+  let lastErr: Error | null = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetchFn(stepUrl, {
+        method: 'POST',
+        headers,
+        body: payload,
+      });
+      if (res.ok) return;
+      const err = new Error(`Auto-chain POST ${stepUrl} returned HTTP ${res.status}`);
+      if ((res.status >= 500 || res.status === 429) && attempt < maxAttempts) {
+        lastErr = err;
+        const waitMs = delays[attempt - 1] ?? 2000;
+        if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
+        continue;
+      }
+      throw err;
+    } catch (err) {
+      lastErr = err instanceof Error ? err : new Error(String(err));
+      if (attempt < maxAttempts) {
+        const waitMs = delays[attempt - 1] ?? 2000;
+        if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
+        continue;
+      }
+      throw lastErr;
+    }
+  }
+}
+
+function scheduleAutoChain(
+  req: Request,
+  runToken: string,
+  expectedStage: string,
+  options: EdgeRouterOptions,
+): boolean {
+  const waitUntilFn = resolveWaitUntil(options);
+  if (waitUntilFn) {
+    waitUntilFn(
+      triggerAutoChainPost(req, runToken, expectedStage, options).catch(err => {
+        console.error('[debate-engine-ts] auto-chain failed:', err);
+      }),
+    );
     return true;
   }
   if (options.onAutoChain) {
-    void trigger();
+    void triggerAutoChainPost(req, runToken, expectedStage, options).catch(err => {
+      console.error('[debate-engine-ts] auto-chain hook failed:', err);
+    });
     return true;
   }
   return false;
@@ -231,6 +359,7 @@ function summarizeCheckpoint(cp: DebateCheckpoint) {
     completed_stages: cp.completed_stages,
     done: cp.done,
     debate_id: cp.debate_id,
+    panel_expected: cp.seats?.panel_expected || cp.panel_meta?.panel_expected || [],
     score_result: cp.score_result,
     drive_file_id: cp.drive_file_id,
     drive_file_name: cp.drive_file_name,
@@ -245,7 +374,8 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
   const authToken = options.authToken !== undefined ? options.authToken : (getEnv('ENGINE_AUTH_TOKEN') || null);
   const engineSha = options.engineSha ?? (getEnv('ENGINE_GIT_SHA') || 'offline-dev');
   const method = req.method.toUpperCase();
-  const pathname = normalizePath(new URL(req.url).pathname);
+  const parsedUrl = new URL(req.url);
+  const pathname = normalizePath(parsedUrl.pathname);
 
   const getTransports = (): OrchestratorTransports =>
     options.transports || createLiveTransportsFromEnv();
@@ -253,7 +383,12 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
   try {
     if (method === 'GET' && pathname === '/health') {
       const g = globalThis as Record<string, unknown>;
-      const runtime = typeof g.Deno === 'object' ? 'deno-edge' : 'web-standard';
+      const runtime =
+        typeof g.Deno === 'object' && g.Deno !== null
+          ? 'deno-edge'
+          : getEnv('VERCEL') === '1'
+            ? 'vercel-fluid-node'
+            : 'web-standard';
       const health: HealthResponse = {
         ok: true,
         service: SERVICE_NAME,
@@ -299,15 +434,25 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       const initial = createInitialCheckpoint(input);
       const autoChain = body.auto_chain !== false;
       const executeStart = async (): Promise<Record<string, unknown>> => {
-        if (transports.checkpoints) {
-          await transports.checkpoints.save(initial.run_token, initial);
+        const t0 = Date.now();
+        try {
+          if (transports.checkpoints) {
+            await transports.checkpoints.save(initial.run_token, initial);
+          }
+          const stepped = await stepDebate(initial, transports);
+          emitStageMetric(options, initial.stage_cursor, stepped.error ? 'error' : 'ok', Date.now() - t0);
+          const chained =
+            !stepped.done && autoChain
+              ? scheduleAutoChain(req, stepped.run_token, stepped.stage_cursor, options)
+              : false;
+          return {
+            ...summarizeCheckpoint(stepped),
+            auto_chained: chained,
+          };
+        } catch (err) {
+          emitStageMetric(options, initial.stage_cursor, 'error', Date.now() - t0);
+          throw err;
         }
-        const stepped = await stepDebate(initial, transports);
-        const chained = !stepped.done && autoChain ? scheduleAutoChain(req, stepped.run_token, options) : false;
-        return {
-          ...summarizeCheckpoint(stepped),
-          auto_chained: chained,
-        };
       };
       if (wantsNdjsonStream(req, body)) {
         return ndjsonStageResponse(
@@ -322,7 +467,7 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       return jsonResponse(data.done ? 200 : 202, data, engineSha);
     }
 
-    // POST /v1/debate/step -- advance an existing debate checkpoint by exactly ONE granular stage
+    // POST /v1/debate/step (or /api/debate/step) -- advance an existing debate checkpoint by exactly ONE granular stage
     if (pathname === '/v1/debate/step') {
       if (method !== 'POST') {
         throw new ContractError(405, 'METHOD_NOT_ALLOWED', 'only POST is allowed on /v1/debate/step');
@@ -341,14 +486,67 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       if (!existing) {
         throw new ContractError(404, 'NOT_FOUND', `no checkpoint found for run_token "${runToken}"`);
       }
+      const expectedStage = typeof body.expected_stage === 'string' ? body.expected_stage.trim() : '';
+      if (expectedStage && (existing.done || existing.stage_cursor !== expectedStage)) {
+        emitStageMetric(options, existing.stage_cursor, 'skipped', 0);
+        return jsonResponse(
+          200,
+          {
+            ...summarizeCheckpoint(existing),
+            skipped: true,
+            reason: 'stage_already_advanced',
+          },
+          engineSha,
+        );
+      }
+
       const autoChain = body.auto_chain !== false;
-      const executeStep = async (): Promise<Record<string, unknown>> => {
-        const stepped = await stepDebate(existing, transports);
-        const chained = !stepped.done && autoChain ? scheduleAutoChain(req, stepped.run_token, options) : false;
-        return {
-          ...summarizeCheckpoint(stepped),
-          auto_chained: chained,
+      const waitUntilFn = resolveWaitUntil(options);
+      if (body.async === true && waitUntilFn) {
+        const runAsyncStep = async (): Promise<void> => {
+          const t0 = Date.now();
+          try {
+            const stepped = await stepDebate(existing, transports);
+            emitStageMetric(options, existing.stage_cursor, stepped.error ? 'error' : 'ok', Date.now() - t0);
+            if (!stepped.done && autoChain) {
+              await triggerAutoChainPost(req, stepped.run_token, stepped.stage_cursor, options);
+            }
+          } catch (err) {
+            emitStageMetric(options, existing.stage_cursor, 'error', Date.now() - t0);
+            console.error(`[debate-engine-ts] async stage ${existing.stage_cursor} failed:`, err);
+          }
         };
+        waitUntilFn(runAsyncStep());
+        return jsonResponse(
+          202,
+          {
+            ok: true,
+            accepted: true,
+            run_token: existing.run_token,
+            stage_cursor: existing.stage_cursor,
+            async: true,
+          },
+          engineSha,
+        );
+      }
+
+      const executeStep = async (): Promise<Record<string, unknown>> => {
+        const t0 = Date.now();
+        try {
+          const stepped = await stepDebate(existing, transports);
+          emitStageMetric(options, existing.stage_cursor, stepped.error ? 'error' : 'ok', Date.now() - t0);
+          const chained =
+            !stepped.done && autoChain
+              ? scheduleAutoChain(req, stepped.run_token, stepped.stage_cursor, options)
+              : false;
+          return {
+            ...summarizeCheckpoint(stepped),
+            auto_chained: chained,
+          };
+        } catch (err) {
+          emitStageMetric(options, existing.stage_cursor, 'error', Date.now() - t0);
+          throw err;
+        }
       };
       if (wantsNdjsonStream(req, body)) {
         return ndjsonStageResponse(
@@ -363,13 +561,16 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       return jsonResponse(200, data, engineSha);
     }
 
-    // GET /v1/debate/status/:run_token -- read live resumable debate checkpoint state
-    if (pathname.startsWith('/v1/debate/status/')) {
+    // GET /v1/debate/status/:run_token (or /api/debate/status?run_token=...) -- read live resumable debate checkpoint state
+    if (pathname === '/v1/debate/status' || pathname.startsWith('/v1/debate/status/')) {
       if (method !== 'GET') {
         throw new ContractError(405, 'METHOD_NOT_ALLOWED', 'only GET is allowed on /v1/debate/status/:run_token');
       }
       requireAuth(req, authToken, options.allowUnauthenticated);
-      const runToken = decodeURIComponent(pathname.slice('/v1/debate/status/'.length)).trim();
+      const runToken =
+        pathname === '/v1/debate/status'
+          ? (parsedUrl.searchParams.get('run_token') || '').trim()
+          : decodeURIComponent(pathname.slice('/v1/debate/status/'.length)).trim();
       if (!runToken || runToken.includes('/')) {
         throw new ContractError(404, 'NOT_FOUND', `invalid status route: ${pathname}`);
       }

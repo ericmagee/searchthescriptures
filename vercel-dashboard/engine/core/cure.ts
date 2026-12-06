@@ -1,0 +1,1714 @@
+import { wnOff390 } from './text_utils.ts';
+
+export interface DebateRoundsMap {
+  CR1?: string;
+  CR2?: string;
+  CR3?: string;
+  CR4?: string;
+  DR1?: string;
+  DR2?: string;
+  DR3?: string;
+  DR4?: string;
+  [key: string]: string | undefined;
+}
+
+export interface KrulTextResult {
+  T: string;
+  J: Record<string, unknown> | null;
+}
+
+export interface CureEnvelopeInput {
+  who: 'panel' | 'alternate' | 'single';
+  seat: string;
+  pool_seat?: string | null;
+  fam: string;
+  jidx: number;
+  model: string;
+  run_token?: string | null;
+  parent_exec?: string | null;
+  items: unknown[];
+  broken?: unknown[];
+  rounds?: string;
+  body: Record<string, unknown>;
+  idx?: number;
+  k?: number;
+}
+
+export interface CureEnvelopeOutput {
+  run_token?: string;
+  pool_seat?: string;
+  prompt_cache_key: string;
+  cure: {
+    run_token?: string;
+    pool_seat?: string;
+    who: 'panel' | 'alternate' | 'single';
+    idx?: number;
+    k?: number;
+    seat: string;
+    fam: string;
+    jidx: number;
+    model: string;
+    items: unknown[];
+    broken?: unknown[];
+    rounds?: string;
+    body: Record<string, unknown>;
+  };
+}
+
+export interface B7Metadata {
+  side: 'DEFENDER' | 'CHALLENGER';
+  n: number;
+  refs: string[];
+  verses: string;
+  round: 'CR' | 'DR';
+  entry: string;
+  seg: string;
+  means: string[];
+  ac: string[];
+}
+
+export interface B7ScanHit {
+  sd: 'D' | 'C';
+  n: number;
+  key: string;
+  refs: string[];
+  byRef: Record<string, Array<{ l: string; m: string }>>;
+  verses: string;
+  side: 'DEFENDER' | 'CHALLENGER';
+  sideW: 'defender' | 'challenger';
+  round: 'CR' | 'DR';
+  line: string;
+  seg: string;
+  entry: string;
+  means: string[];
+  ac: string[];
+}
+
+export interface B7DiffItem {
+  kind: 'SELF-CONTRADICTION';
+  src: 'E-GATE B7';
+  key: string;
+  lines: string[];
+  live: boolean;
+  why: string;
+  b7: B7Metadata;
+}
+
+export interface B7CureAnswer {
+  ans: string;
+  to?: string;
+  why?: string;
+}
+
+export interface B7OtherChange {
+  sid?: string;
+  gid?: string;
+  rule?: string;
+  to?: string;
+  why?: string;
+}
+
+export interface B7CureResult {
+  status: 'CURED' | 'UNCURED';
+  why: string;
+}
+
+/**
+ * Rev 18 G2 (LIB[2967]): deterministic JSON + loose/truncated JSON unwrapper for
+ * judge reasoning / reason / answer payloads.
+ */
+export function cureUnwrap(t: unknown): string {
+  const raw = t == null ? '' : String(t);
+  const z = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  try {
+    const j = JSON.parse(z);
+    if (j && typeof j === 'object' && !Array.isArray(j)) {
+      const rec = j as Record<string, unknown>;
+      for (const k of ['reasoning', 'reason', 'answer']) {
+        if (typeof rec[k] === 'string') return rec[k] as string;
+      }
+    }
+  } catch {
+    // Fall through to loose extraction.
+  }
+  if (z[0] === '{' && /\\n/.test(z)) {
+    const m = z.match(/"(?:reasoning|reason|answer)"\s*:\s*"/);
+    if (m && m.index !== undefined) {
+      return z
+        .slice(m.index + m[0].length)
+        .replace(/"\s*,?\s*"(?:verdict_tag|defense_standing|challenge_standing|conceded_links|challenger_conceded_links|counted_premises_[a-z]+)"[\s\S]*$/, '')
+        .replace(/"\s*\}\s*$/, '')
+        .replace(/\\n/g, '\n')
+        .replace(/\\"/g, '"');
+    }
+  }
+  return raw;
+}
+
+/**
+ * Rev 18 G2 (LIB[624]): balanced-brace JSON scanner + cureUnwrap + trailing [AUDIT v...] strip.
+ * Handles fenced JSON, "reason"/"answer" keys, loose truncated JSON, and trailing audit tags
+ * containing curly braces.
+ */
+export function krulText(text: unknown): KrulTextResult {
+  const raw = String(text ?? '');
+  const s = raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
+  let J: Record<string, unknown> | null = null;
+  let jEnd = -1;
+
+  if (s[0] === '{') {
+    let d = 0;
+    let q = false;
+    let e = false;
+    for (let k = 0; k < s.length; k++) {
+      const c = s[k];
+      if (e) {
+        e = false;
+        continue;
+      }
+      if (c === '\\' && q) {
+        e = true;
+        continue;
+      }
+      if (c === '"') {
+        q = !q;
+        continue;
+      }
+      if (!q) {
+        if (c === '{') d++;
+        else if (c === '}' && --d === 0) {
+          jEnd = k;
+          break;
+        }
+      }
+    }
+    const slice = jEnd > 0 ? s.slice(0, jEnd + 1) : s.lastIndexOf('}') > 0 ? s.slice(0, s.lastIndexOf('}') + 1) : '';
+    if (slice) {
+      try {
+        const parsed = JSON.parse(slice);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          J = parsed as Record<string, unknown>;
+        }
+      } catch {
+        J = null;
+      }
+    }
+  }
+
+  const src = J ? s.slice(0, jEnd > 0 ? jEnd + 1 : s.lastIndexOf('}') + 1) : raw;
+  let T = String(cureUnwrap(src) || '');
+  if (J && T === src && typeof J.reasoning === 'string') {
+    T = J.reasoning;
+  }
+  return {
+    T: T.replace(/\n\n\[AUDIT v[\s\S]*$/, ''),
+    J,
+  };
+}
+
+/**
+ * Rev 18 OBJ-18C + Rev 41 LIB[3344]: deterministic Cure cache key builder
+ * (<run_token>:<scope>:<pool_seat||seat>, scope = 'single' | 'judge').
+ * Falls back to parent_exec only when run_token is absent.
+ */
+export function buildCureCacheKey(
+  runToken: string | null | undefined,
+  seat: string,
+  parentExec?: string | null,
+  scope: 'judge' | 'single' = 'judge',
+): string {
+  const tok = String(runToken || '').trim() || String(parentExec || '').trim() || 'no-run';
+  return `${tok}:${scope}:${String(seat || '').trim()}`;
+}
+
+/**
+ * Rev 18 OBJ-18C + Rev 41 LIB[3344]: builds a Cure request envelope carrying run_token & pool_seat
+ * at both top-level and cure plus synchronized prompt_cache_key on the outgoing body.
+ */
+export function buildCureEnvelope(input: CureEnvelopeInput): CureEnvelopeOutput {
+  const existingBodyKey =
+    input.body && typeof input.body.prompt_cache_key === 'string'
+      ? input.body.prompt_cache_key.split(':')[0]
+      : '';
+  const rt = String(input.run_token || existingBodyKey || '').trim() || null;
+  const poolSeat = String(input.pool_seat || '').trim() || null;
+  const keySeat = poolSeat || input.seat;
+  const scope: 'judge' | 'single' = input.who === 'single' ? 'single' : 'judge';
+  const prompt_cache_key = buildCureCacheKey(rt, keySeat, input.parent_exec, scope);
+  const bodyClone: Record<string, unknown> = {
+    ...input.body,
+    prompt_cache_key,
+  };
+  const cure: CureEnvelopeOutput['cure'] = {
+    ...(rt ? { run_token: rt } : {}),
+    ...(poolSeat ? { pool_seat: poolSeat } : {}),
+    who: input.who,
+    ...(input.idx !== undefined ? { idx: input.idx } : {}),
+    ...(input.k !== undefined ? { k: input.k } : {}),
+    seat: input.seat,
+    fam: input.fam,
+    jidx: input.jidx,
+    model: input.model,
+    items: input.items,
+    ...(input.broken !== undefined ? { broken: input.broken } : {}),
+    ...(input.rounds !== undefined ? { rounds: input.rounds } : {}),
+    body: bodyClone,
+  };
+  return {
+    ...(rt ? { run_token: rt } : {}),
+    ...(poolSeat ? { pool_seat: poolSeat } : {}),
+    prompt_cache_key,
+    cure,
+  };
+}
+
+// ============================================================================
+// Rev 18 OBJ-18D + G1: E-B7 Self-Contradiction Detector (scan / diff / cure)
+// ============================================================================
+
+const B7_LIVE = true;
+const B7_AC_RE =
+  /^ANSWER CHECK:\s*(.+?)\s*--\s*\[((?:CR|DR)[1-4](?:\s*[;,]\s*(?:CR|DR)[1-4])*)(?:\s*[;,][^\]\n]*)?\](?:\s*--\s*(?!MEANS\b)(?:[^-\n]|-(?!-))+)?\s*--\s*MEANS:\s*["'\u201c\u2018]([\s\S]*?)["'\u201d\u2019]\s*--\s*ANSWER:\s*["'\u201c\u2018]([\s\S]*)["'\u201d\u2019]\s*--\s*(MEETS|MISSES|FAILS)\b(?!\s*:)/i;
+
+function b7Norm(s: unknown): string {
+  return String(s == null ? '' : wnOff390(s))
+    .toLowerCase()
+    .replace(/\\+"/g, '"')
+    .replace(/[\u2018\u2019\u201c\u201d"'`*_]/g, '')
+    .replace(/[\u2014\u2013-]/g, ' ')
+    .replace(/[^a-z0-9 :]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function b7Six(t: unknown, src: unknown): string | null {
+  const normSrc = b7Norm(src);
+  const n = Math.min(6, normSrc.split(' ').filter(Boolean).length);
+  if (n < 3) return null;
+  const w = b7Norm(t).split(' ').filter(Boolean);
+  const s = ` ${normSrc} `;
+  for (let i = 0; i + n <= w.length; i++) {
+    const gram = w.slice(i, i + n).join(' ');
+    if (s.includes(` ${gram} `)) return gram;
+  }
+  return null;
+}
+
+export function b7Refs(s: unknown): Set<string> {
+  const o = new Set<string>();
+  for (const m of String(s || '').matchAll(/\b((?:[1-3]\s)?[A-Z][a-z]+)\s+(\d+):(\d+)/g)) {
+    o.add(`${m[1].toLowerCase()} ${m[2]}:${m[3]}`);
+  }
+  return o;
+}
+
+/**
+ * Matches live Rev 41 `LIB[2493]` `segClean` / `gRefs`: strips concessive
+ * `while/whereas/although/though ... meets/answered/stands` clauses and
+ * negative reference qualifiers (`not/rather than/instead of/apart from <ref>`)
+ * before extracting verse refs from a CONCEDED LINKS segment.
+ */
+export function b7SegClean(s: unknown): string {
+  return String(s || '')
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '')
+    .replace(
+      /,?\s*\b(?:while|whereas|although|though)\b(?![^.;\n\u2014\u2013]*\b(?:not|never|no|misses|fails|unanswered)\b)[^.;\n\u2014\u2013]*?\b(?:meet|meets|answered|stands?)\b[^.;\n\u2014\u2013]*/gi,
+      '',
+    )
+    .replace(
+      /\b(?:not(?:\s+(?:on|from|because\s+of|over))?|rather\s+than(?:\s+(?:on|from))?|instead\s+of(?:\s+(?:on|from))?|apart\s+from)\s+(?:(?:[1-3]\s)?[A-Z][a-z]+\s+\d+:\d+(?:\s*(?:,|and|&)\s*(?:[1-3]\s)?[A-Z][a-z]+\s+\d+:\d+)*)/g,
+      '',
+    );
+}
+
+export function b7GRefs(s: unknown): Set<string> {
+  return b7Refs(b7SegClean(s));
+}
+
+export function b7EntryFor(R: DebateRoundsMap | null | undefined, sd: 'D' | 'C', n: number): string | null {
+  const lastAfter = (t: string | undefined, re: RegExp): string => {
+    const str = String(t || '');
+    let idx = -1;
+    for (const m of str.matchAll(re)) {
+      if (m.index !== undefined) idx = m.index;
+    }
+    return idx < 0 ? '' : str.slice(idx);
+  };
+  const txt =
+    sd === 'D'
+      ? lastAfter(R?.DR2, /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi)
+      : lastAfter(R?.CR3, /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi);
+  if (!txt) return null;
+  const parts = txt.split(/\n(?=\s*(?:\*\*)?\s*\d{1,2}[.)]\s*(?:\*\*)?\s)/);
+  for (const p of parts) {
+    const m = p.match(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s*(?:\*\*)?\s/);
+    if (m && Number(m[1]) === n) return p.trim();
+  }
+  return null;
+}
+
+/**
+ * Pure TypeScript port of Rev 47 `4a` twin fix (`LIB[2981]` `VG` VOID premise `entry(sd, n)`):
+ * parses bold markdown premise headers like `**5.** The challenger wrote...` cleanly.
+ */
+export function parseVoidPremiseEntry(premiseSectionText: unknown, n: number): string | null {
+  const txt = String(premiseSectionText || '');
+  if (!txt.trim()) return null;
+  const parts = txt.split(/\n(?=\s*(?:\*\*)?\s*\d{1,2}[.)]\s*(?:\*\*)?\s)/);
+  for (const p of parts) {
+    const m = p.match(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s*(?:\*\*)?\s/);
+    if (m && Number(m[1]) === n) return p.trim();
+  }
+  return null;
+}
+
+function b7ParseAc(line: string): { v: string; rl: 'C' | 'D'; g: string | null; m: string } | null {
+  const m = String(line).match(/^ANSWER CHECK:\s*(.+?)\s*--\s*\[\s*([CD])R/);
+  if (!m) return null;
+  const am = String(line).match(B7_AC_RE);
+  const gg = [...String(line).matchAll(/--\s*(MEETS|MISSES|FAILS)\b(?!\s*:)/g)];
+  const grade = am ? am[5].toUpperCase() : gg.length ? gg[gg.length - 1][1].toUpperCase() : null;
+  const means = am
+    ? am[3]
+    : (String(line).match(/MEANS\s*:\s*["'\u201c\u2018]([^"'\u201d\u2019]*)/i) || [])[1] || '';
+  return {
+    v: m[1],
+    rl: m[2].toUpperCase() as 'C' | 'D',
+    g: grade,
+    m: means,
+  };
+}
+
+function b7ChkTo(
+  p: Partial<B7Metadata>,
+  rawTo: unknown,
+  bnsLocked = false,
+): { ok: boolean; kind: 'CL' | 'AC' | null; why: string } {
+  const to = String(rawTo || '')
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '')
+    .trim()
+    .replace(/^(?:[-\u2022>]\s*|\d+[.)]\s+)/, '');
+
+  const h = to.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+  if (h) {
+    const sd = /^CHALLENGER/i.test(h[1]) ? 'CHALLENGER' : 'DEFENDER';
+    if (sd !== p.side) {
+      return { ok: false, kind: 'CL', why: "the CHANGE TO is the other side's CONCEDED LINKS line" };
+    }
+    const still = h[2].split(/(?=\bpremises?\s+\d+)/i).some(seg => {
+      const m = seg.match(/^premises?\s+(\d+)/i);
+      return Boolean(m && Number(m[1]) === Number(p.n) && /\bUNEXHIBITED\b/i.test(seg));
+    });
+    if (!still && bnsLocked) {
+      return {
+        ok: false,
+        kind: 'CL',
+        why: `premise ${p.n} is locked UNEXHIBITED by ASSUME-CHECK (both_not_stated) and cannot be dropped via CONCEDED LINKS`,
+      };
+    }
+    return {
+      ok: !still,
+      kind: 'CL',
+      why: still
+        ? `the CHANGE TO still counts premise ${p.n} UNEXHIBITED`
+        : `the CHANGE TO no longer counts premise ${p.n} UNEXHIBITED`,
+    };
+  }
+
+  const m = to.match(/^ANSWER CHECK:\s*(.+?)\s*--\s*\[\s*([CD])R(?:\d(?:\s*[;,]\s*(?:CR|DR)\d)*)?/);
+  if (m) {
+    const on = [...b7Refs(m[1])].some(r => (p.refs || []).includes(r));
+    const g = [...to.matchAll(/--\s*(MEETS|MISSES|FAILS)\b(?!\s*:)/g)].map(x => x[1].toUpperCase()).pop();
+    if (!on) {
+      return {
+        ok: false,
+        kind: 'AC',
+        why: `the CHANGE TO is an ANSWER CHECK on another verse than ${p.verses || 'the one sent'}`,
+      };
+    }
+    if (String(p.round || '')[0] !== m[2].toUpperCase()) {
+      return { ok: false, kind: 'AC', why: "the CHANGE TO grades the other side's answer" };
+    }
+    return {
+      ok: g === 'MISSES' || g === 'FAILS',
+      kind: 'AC',
+      why: `the CHANGE TO grades the answer ${g || 'with no grade'}`,
+    };
+  }
+
+  return {
+    ok: false,
+    kind: null,
+    why: `the CHANGE TO is neither the CONCEDED LINKS line nor an ANSWER CHECK line on ${p.verses || 'the verse'}`,
+  };
+}
+
+function b7ChKey(rawTo: unknown): string | null {
+  const to = String(rawTo || '')
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '')
+    .trim()
+    .replace(/^(?:[-\u2022>]\s*|\d+[.)]\s+)/, '');
+  const h = to.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+  if (h) return `CL|${/^CHALLENGER/i.test(h[1]) ? 'C' : 'D'}`;
+  const m = to.match(/^ANSWER CHECK:\s*(.+?)\s*--\s*\[\s*((?:CR|DR)[1-4])/i);
+  if (m) {
+    const rs = [...b7Refs(m[1])].sort().join(',');
+    return rs ? `AC|${rs}|${m[2].toUpperCase()}` : null;
+  }
+  return null;
+}
+
+function b7Result(ok: boolean, w: string): B7CureResult {
+  return {
+    status: ok ? 'CURED' : 'UNCURED',
+    why: `${w} (pkgEB7${B7_LIVE ? '' : '; TRIAL'})`,
+  };
+}
+
+/**
+ * Rev 18 OBJ-18D (LIB[2508]): scan a judgment text for E-B7 self-contradictions where a
+ * CONCEDED LINKS line counts Premise N UNEXHIBITED on verse V while every ANSWER CHECK line
+ * on V for that side's answer reads MEETS.
+ */
+export function b7Scan(T: string, R?: DebateRoundsMap | null): B7ScanHit[] {
+  const ls = String(T || '')
+    .split('\n')
+    .map(l0 => l0.replace(/^[\s*\u2022\-]+/, '').replace(/[*_`]+/g, ''))
+    .filter(l => l && !/^\[(?:AUDIT|EXTRACTOR)\b/.test(l));
+  const acs = ls
+    .filter(l => /^ANSWER CHECK:/.test(l))
+    .map(a => ({ a, p: b7ParseAc(a) }))
+    .filter((x): x is { a: string; p: NonNullable<ReturnType<typeof b7ParseAc>> } => x.p !== null);
+
+  const out: B7ScanHit[] = [];
+  const seen = new Set<string>();
+
+  for (const l of ls) {
+    const h = l.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+    if (!h) continue;
+    const sd: 'C' | 'D' = /^CHALLENGER/i.test(h[1]) ? 'C' : 'D';
+    const rl: 'C' | 'D' = sd === 'D' ? 'C' : 'D';
+
+    for (const seg of h[2].split(/(?=\bpremises?\s+\d+)/i)) {
+      const pm = seg.match(/^premises?\s+(\d+)/i);
+      if (!pm || !/\bUNEXHIBITED\b/i.test(seg)) continue;
+      const n = Number(pm[1]);
+      const hit: string[] = [];
+      const own: string[] = [];
+      const byRef: Record<string, Array<{ l: string; m: string }>> = {};
+
+      for (const r of b7GRefs(seg)) {
+        const o = acs.filter(x => x.p.rl === rl && b7Refs(x.p.v).has(r));
+        if (o.length && o.every(x => x.p.g === 'MEETS')) {
+          hit.push(r);
+          byRef[r] = o.map(x => ({ l: x.a, m: x.p.m }));
+          for (const x of o) {
+            if (!own.includes(x.a)) own.push(x.a);
+          }
+        }
+      }
+      if (!hit.length) continue;
+      const key = `${sd}|${n}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const V = hit.map(r => r.replace(/\b[a-z]/g, c => c.toUpperCase())).join(', ');
+      const e = b7EntryFor(R, sd, n) || '';
+      const means = own
+        .map(a => acs.find(x => x.a === a)?.p.m || '')
+        .filter(Boolean);
+
+      out.push({
+        sd,
+        n,
+        key: `E-B7|${sd}|${n}`,
+        refs: hit,
+        byRef,
+        verses: V,
+        side: sd === 'D' ? 'DEFENDER' : 'CHALLENGER',
+        sideW: sd === 'D' ? 'defender' : 'challenger',
+        round: `${rl}R` as 'CR' | 'DR',
+        line: l,
+        seg: seg.trim(),
+        entry: e,
+        means,
+        ac: own,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Rev 18 OBJ-18D (LIB[2508]): diff T0 -> T1 to raise ONLY newly introduced E-B7
+ * self-contradictions for Gate / Late Gate routing.
+ */
+export function b7Diff(
+  T0: string,
+  T1: string,
+  R?: DebateRoundsMap | null,
+  skip?: (c: B7ScanHit) => boolean,
+): B7DiffItem[] {
+  const s0 = b7Scan(T0, R);
+  const s1 = b7Scan(T1, R);
+  const m0 = new Map(s0.map(x => [x.key, new Set(x.refs)]));
+  const out: B7DiffItem[] = [];
+  const cut = (s: string, n: number): string => {
+    const str = String(s || '');
+    return str.length > n ? `${str.slice(0, n)} [...]` : str;
+  };
+
+  for (const c of s1) {
+    if (typeof skip === 'function' && skip(c)) continue;
+    const p0 = m0.get(c.key);
+    const nr = p0 ? c.refs.filter(r => !p0.has(r)) : c.refs;
+    if (!nr.length) continue;
+    const own: string[] = [];
+    const means: string[] = [];
+    for (const r of nr) {
+      for (const z of c.byRef[r] || []) {
+        if (!own.includes(z.l)) own.push(z.l);
+        if (z.m && !means.includes(z.m)) means.push(z.m);
+      }
+    }
+    const V = nr.map(r => r.replace(/\b[a-z]/g, x => x.toUpperCase())).join(', ');
+    const S = c.side === 'CHALLENGER' ? 'CHALLENGER ' : '';
+    const hasEntry = Boolean(c.entry && c.entry.trim());
+    const itemLive = B7_LIVE && hasEntry;
+    const baseWhy = `THE SELF-CONTRADICTION RULE (E-B7, pkgEB7; ruling 421): your ${S}CONCEDED LINKS line counts premise ${c.n} UNEXHIBITED on ${V}, while every ANSWER CHECK line on ${V} for the ${c.sideW}'s answer now reads MEETS. The rule treats them as the same ground; both cannot stand. PREMISE ${c.n}: ${hasEntry ? cut(c.entry, 600) : '(list entry not read)'}. CHANGE TO your ${S}CONCEDED LINKS line without premise ${c.n} counted UNEXHIBITED, or CHANGE TO the ANSWER CHECK line graded MISSES or FAILS; or KEEP quoting >=6 words of the premise entry and >=6 words of the MEANS (${means[0] ? cut(means[0], 220) : 'given above'}) and saying how the two grounds differ.`;
+    out.push({
+      kind: 'SELF-CONTRADICTION',
+      src: 'E-GATE B7',
+      key: c.key,
+      lines: [c.line].concat(own),
+      live: itemLive,
+      why: hasEntry ? baseWhy : `RECORD-ONLY (premise entry not read; pkgEB7): ${baseWhy}`,
+      b7: {
+        side: c.side,
+        n: c.n,
+        refs: nr,
+        verses: V,
+        round: c.round,
+        entry: String(c.entry || '').slice(0, 1500),
+        seg: c.seg.slice(0, 600),
+        means: means.map(x => x.slice(0, 600)),
+        ac: own.map(a => a.slice(0, 900)),
+      },
+    });
+  }
+  return out;
+}
+
+/**
+ * Rev 18 G1 (LIB[2495..2507]): evaluate an E-B7 cure answer (KEEP with 6+6 quotes,
+ * CHANGE TO CONCEDED LINKS / ANSWER CHECK, or cured by same-reply change in ascending
+ * numeric item order where last change wins per target key).
+ */
+export function b7Cure(
+  it: { sid?: string; gid?: string; b7?: Partial<B7Metadata> & { nsgLocked?: boolean } },
+  a: B7CureAnswer | null | undefined,
+  others?: B7OtherChange[],
+  bnsLocked?: boolean,
+): B7CureResult {
+  const p = it.b7 || {};
+  const locked = Boolean(bnsLocked || p.nsgLocked);
+  if (!a || a.ans === 'NO ANSWER') {
+    return b7Result(false, 'no answer to the send-back');
+  }
+
+  let failWhy: string | null = null;
+  if (a.ans === 'KEEP') {
+    const q1 = b7Six(a.why, p.entry || '');
+    const q2 = (p.means || []).map(m => b7Six(a.why, m)).find(Boolean) || null;
+    if (q1 && q2) {
+      return b7Result(true, `KEEP quoting the premise ("${q1}") and the press MEANS ("${q2}")`);
+    }
+    failWhy =
+      'KEEP whose sentence does not quote both 6 words in a row of the premise entry and 6 words in a row of a MEANS' +
+      (q1 ? ' (premise quoted, no MEANS)' : q2 ? ' (MEANS quoted, no premise)' : '');
+  }
+
+  if (a.ans === 'CHANGE') {
+    const c = b7ChkTo(p, a.to, locked);
+    if (c.ok) return b7Result(true, c.why);
+    failWhy = c.why;
+  }
+
+  if (Array.isArray(others) && others.length) {
+    const me = it.sid || it.gid || 'self';
+    const ord = (x: { sid?: string; gid?: string }): number => {
+      const m = String(x.sid || x.gid || '').match(/(\d+)/);
+      return m ? Number(m[1]) : 1e9;
+    };
+    const eff = new Map<string, { sid: string; to: string }>();
+    const selfArr = a.ans === 'CHANGE' && a.to ? [{ sid: me, to: a.to }] : [];
+    const otherArr = others
+      .filter((o): o is B7OtherChange & { to: string } => Boolean(o && o.to))
+      .map(o => ({ sid: o.sid || o.gid || '', to: o.to }));
+    const seq = selfArr.concat(otherArr).sort((x, y) => ord(x) - ord(y));
+    for (const o of seq) {
+      const k = b7ChKey(o.to);
+      if (k) eff.set(k, o);
+    }
+    for (const o of eff.values()) {
+      if (o.sid === me) continue;
+      const c = b7ChkTo(p, o.to, locked);
+      if (c.ok) {
+        return b7Result(true, `cured by same-reply change ${o.sid}: ${c.why}`);
+      }
+    }
+  }
+
+  return b7Result(
+    false,
+    failWhy || `the CHANGE TO is neither the CONCEDED LINKS line nor an ANSWER CHECK line on ${p.verses || 'the verse'}`,
+  );
+}
+
+// ============================================================================
+// Phase 4 Module 3 (Rev 41 LIB[532] & LIB[1548]): drvStripQ & cureRewrite __fixSV
+// ============================================================================
+
+const DRV_STRIP_Q_RE =
+  /"[^"]*"|\u201c[^\u201d]*\u201d|(^|[\s(\[])['\u2018](?:[^'\u2018\u2019]|['\u2019](?=[A-Za-z]))*?['\u2019](?=$|[\s.,;:!?)\]])/g;
+
+/**
+ * Matches live Rev 41 `LIB[532]` `drvStripQ`: strips quoted strings (straight/curly double
+ * and apostrophe-safe single quotes) before testing DRV_WORDS / K-G1 / K-G4 / K-G7.
+ */
+export function drvStripQ(s: unknown): string {
+  return String(s || '').replace(/\\+"/g, '"').replace(DRV_STRIP_Q_RE, '$1 ');
+}
+
+export interface VerdictSummaryRewriteResult {
+  text: string;
+  changed: boolean;
+  replacements: Array<[string, string]>;
+}
+
+/**
+ * Matches live Rev 41 `LIB[1548]` `cureRewrite` `__fixSV` (`BUG-45081-3`):
+ * rewrites stale top-of-reasoning verdict summary lines (e.g. `HELD -- ...`) to
+ * `VERDICT SUMMARY: <newTag> (superseded original <oldTag> summary after send-back; see RESULT and KEYSTONE)`
+ * whenever `originalTag !== finalTag`.
+ */
+export function rewriteVerdictSummary(
+  text: string,
+  originalTag: string | null | undefined,
+  finalTag: string | null | undefined,
+): VerdictSummaryRewriteResult {
+  const f0 = String(originalTag || '').trim().toUpperCase();
+  const f1 = String(finalTag || '').trim().toUpperCase();
+  if (!f0 || !f1 || f0 === f1) {
+    return { text: String(text || ''), changed: false, replacements: [] };
+  }
+  const rx = new RegExp(`^[ \\t*_]*${f0}\\b[*_]*(?=\\s*(?:--|[:.]|\\(|\\u2014|\\u2013|\\s+[A-Z\\[]))`);
+  const replacements: Array<[string, string]> = [];
+  let changed = false;
+  const out = String(text || '')
+    .split('\n')
+    .map(l => {
+      if (rx.test(l) && !/^\s*VERDICT\s+SUMMARY\s*:/i.test(l)) {
+        const nw = `VERDICT SUMMARY: ${f1} (superseded original ${f0.toLowerCase()} summary after send-back; see RESULT and KEYSTONE)`;
+        replacements.push([l, nw]);
+        changed = true;
+        return nw;
+      }
+      return l;
+    })
+    .join('\n');
+  return { text: changed ? out : String(text || ''), changed, replacements };
+}
+
+// ============================================================================
+// Rev 45 Trims A, B, and D-d1 (LIB[514..519], LIB[1055..1056], Close Enforcer)
+// ============================================================================
+
+/**
+ * Pure TypeScript mirror of live Rev 45 `LIB[514]` `ENF_STATUS` (Trim D-d1):
+ * `K-W` and `K-CMT` demoted from `LIVE` to `TRIAL` so rigid formatting lines
+ * never trigger paid Cure/Enforcer LLM calls or unseat judges.
+ */
+export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
+  'K-LB': 'TRIAL',
+  'K-G9': 'TRIAL',
+  'K-G10': 'TRIAL',
+  'K-G11': 'TRIAL',
+  'K-V': 'LIVE',
+  'K-S2': 'TRIAL',
+  'K-LXX': 'TRIAL',
+  'K-P': 'TRIAL',
+  'K-F': 'LIVE',
+  'K-FC': 'TRIAL',
+  'K-FF': 'TRIAL',
+  'K-UNX': 'TRIAL',
+  'K-R': 'TRIAL',
+  'K-L2': 'TRIAL',
+  'K-W': 'TRIAL',
+  'K-S3': 'LIVE',
+  'C4-RENUM': 'TRIAL',
+  'C4-PRESS': 'TRIAL',
+  'K-CON': 'LIVE',
+  'K-CMT': 'TRIAL',
+  'K-CMTL': 'TRIAL',
+  'K-RUL': 'TRIAL',
+  'K-KJV': 'TRIAL',
+  'K-AG': 'TRIAL',
+  'K-ML': 'TRIAL',
+  'K-SU': 'LIVE',
+  'K-SU-AC': 'TRIAL',
+  'K-FCR3': 'LIVE',
+  'K-RUD': 'TRIAL',
+  'K-GLS': 'TRIAL',
+};
+
+export interface CureRuleItemLike {
+  rule?: string;
+  status?: string;
+  silent?: boolean;
+  trial_skipped?: boolean;
+  [key: string]: unknown;
+}
+
+/** Matches live `LIB[515]` `enfStatus`. */
+export function enfStatus(rule: unknown): 'TRIAL' | 'LIVE' {
+  return ENF_STATUS[String(rule || '')] === 'TRIAL' ? 'TRIAL' : 'LIVE';
+}
+
+/** Matches live `LIB[516]` `enfLive`. */
+export function enfLive(item: CureRuleItemLike | null | undefined): boolean {
+  return enfStatus(item && item.rule) === 'LIVE';
+}
+
+/** Matches live `LIB[517]` `enfSilent` (`trial_skipped` items are never counted silent). */
+export function enfSilent(item: CureRuleItemLike | null | undefined): boolean {
+  return Boolean(
+    item &&
+      item.silent === true &&
+      item.trial_skipped !== true &&
+      item.rule !== 'K-ML' &&
+      item.rule !== 'K-SU' &&
+      item.rule !== 'K-SU-AC' &&
+      item.rule !== 'K-RUD' &&
+      item.rule !== 'K-GLS',
+  );
+}
+
+/** Matches live `LIB[518]` `enfUncured`. */
+export function enfUncured(items: Array<CureRuleItemLike | null | undefined> | null | undefined): number {
+  return (items || []).filter(x => x && x.status !== 'CURED' && (enfLive(x) || enfSilent(x))).length;
+}
+
+/** Matches live `LIB[519]` `enfTrialWhy`. */
+export function enfTrialWhy(item: CureRuleItemLike | null | undefined, why?: string): string {
+  const base = enfLive(item)
+    ? String(why || '')
+    : item && item.trial_skipped
+      ? 'TRIAL rule (skipped LLM cure under cure_trial_resend=false; it removes no seat)'
+      : enfSilent(item)
+        ? 'TRIAL rule, NO WRITTEN RESPONSE: counts in drv_uncured like a LIVE item (silence count)'
+        : 'TRIAL rule (recorded and answered; it removes no seat)';
+  if (enfLive(item)) return base;
+  return base + (why ? ': ' + why : '');
+}
+
+export interface FilterCureItemsResult<T extends CureRuleItemLike> {
+  liveItems: T[];
+  allItems: T[];
+  skipLlm: boolean;
+  trialOnlySkip: boolean;
+  strippedCount: number;
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim A (`LIB[3333..3346]` + `Cure Build`):
+ * when `cureTrialResend` is false (default), strips `!enfLive(x)` TRIAL items from
+ * the LLM Cure prompt and tags them `trial_skipped: true` on `allItems` for audit
+ * logging, setting `skipLlm: true` + `trialOnlySkip: true` when zero LIVE items remain.
+ */
+export function filterCurePromptItems<T extends CureRuleItemLike>(
+  items: T[] | null | undefined,
+  cureTrialResend = false,
+): FilterCureItemsResult<T> {
+  const list = Array.isArray(items) ? items : [];
+  if (cureTrialResend) {
+    const cloned = list.map(x => ({ ...x }));
+    return {
+      liveItems: cloned,
+      allItems: cloned,
+      skipLlm: cloned.length === 0,
+      trialOnlySkip: false,
+      strippedCount: 0,
+    };
+  }
+  const allItems: T[] = [];
+  const liveItems: T[] = [];
+  let strippedCount = 0;
+  for (const x of list) {
+    if (enfLive(x)) {
+      const copy = { ...x };
+      allItems.push(copy);
+      liveItems.push(copy);
+    } else {
+      const copy = { ...x, trial_skipped: true };
+      allItems.push(copy);
+      strippedCount++;
+    }
+  }
+  return {
+    liveItems,
+    allItems,
+    skipLlm: liveItems.length === 0,
+    trialOnlySkip: list.length > 0 && liveItems.length === 0,
+    strippedCount,
+  };
+}
+
+export interface TrialSkippedCureVerdict {
+  handled: boolean;
+  status?: 'UNCURED';
+  why?: string;
+  response_line?: null;
+  trial_skipped?: true;
+  silent?: false;
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim A `LIB[1056]` short-circuit:
+ * prevents mixed LIVE+TRIAL cure replies from marking stripped TRIAL items `silent: true`
+ * (which would trigger `enfSilent`, `drv_uncured++`, and FUM re-calls).
+ */
+export function evaluateTrialSkippedCureItem(
+  item: CureRuleItemLike | null | undefined,
+  cureTrialResend = false,
+): TrialSkippedCureVerdict {
+  if (!cureTrialResend && item && item.trial_skipped === true) {
+    return {
+      handled: true,
+      status: 'UNCURED',
+      why: 'skipped LLM cure under cure_trial_resend=false (0 enforced K- defects)',
+      response_line: null,
+      trial_skipped: true,
+      silent: false,
+    };
+  }
+  return { handled: false };
+}
+
+/**
+ * Pure TypeScript port of Rev 45 Trim D-d1 `Enforcer Build` / `Alt Judge Enforcer Build` /
+ * `R2 Alt Judge Enforcer Build`: keeps only `K-S3` (and `enfLive`) rows so demoted `K-W` /
+ * `K-CMT` rows never trigger paid Judge Enforcer LLM calls.
+ */
+export function filterEnforcerFollowupRows<T extends CureRuleItemLike>(rows: T[] | null | undefined): T[] {
+  return (rows || []).filter(r => Boolean(r && r.rule === 'K-S3' && enfLive(r)));
+}
+
+export interface CloseEnforcerGateResult {
+  cec_skip: boolean;
+  why: string;
+  run_token: unknown;
+}
+
+export interface CloseEnforcerSkippedRecord {
+  cec: {
+    skipped: true;
+    why: string;
+    confirmed: unknown[];
+    rows: unknown[];
+    no_answer: unknown[];
+    errors: unknown[];
+  };
+  cec_log: Array<{
+    run_token: unknown;
+    item: 'SKIPPED';
+    rule: 'E-CLOSECON';
+    cure_status: 'NOT CHECKED';
+    cure_reason: string;
+  }>;
+}
+
+/**
+ * Pure TypeScript port of Rev 45 v2 (`Close Enforcer Build` + `Close Enforcer Record` L44):
+ * Trim B was dropped in Rev 45 v2 (`WALL-14391`), so `E-CLOSECON` stays enabled by default
+ * (`close_enforcer_llm !== false`). When explicitly disabled (`close_enforcer_llm === false`),
+ * returns `cec_skip: true` with a non-null `skipped: true` record compatible with all downstream consumers.
+ */
+export function evaluateCloseEnforcerGate(
+  initSeats?: { close_enforcer_llm?: boolean; run_token?: unknown } | null,
+): CloseEnforcerGateResult {
+  const rt = initSeats ? (initSeats.run_token ?? null) : null;
+  if (initSeats && initSeats.close_enforcer_llm === false) {
+    return {
+      cec_skip: true,
+      why: 'disabled by explicit close_enforcer_llm=false flag',
+      run_token: rt,
+    };
+  }
+  return { cec_skip: false, why: '', run_token: rt };
+}
+
+export function buildCloseEnforcerSkippedRecord(
+  runToken: unknown,
+  why = 'disabled by explicit close_enforcer_llm=false flag',
+): CloseEnforcerSkippedRecord {
+  return {
+    cec: {
+      skipped: true,
+      why,
+      confirmed: [],
+      rows: [],
+      no_answer: [],
+      errors: [],
+    },
+    cec_log: [
+      {
+        run_token: runToken ?? null,
+        item: 'SKIPPED',
+        rule: 'E-CLOSECON',
+        cure_status: 'NOT CHECKED',
+        cure_reason: why,
+      },
+    ],
+  };
+}
+
+// ============================================================================
+// Rev 46 Parity (BUG-45606-3): Close Enforcer Prior-Round (R2/R3) Guard
+// ============================================================================
+
+export interface PriorRoundCheckResult {
+  prior: boolean;
+  matched_gram: string | null;
+  verdict_note: string;
+}
+
+export interface PriorRoundCheckOptions {
+  earlierRound?: string | null;
+  earlierQuote?: string | null;
+  kjvRounds?: Array<string | null | undefined>;
+}
+
+const P8_WITHDRAW_OR_NEG_RE =
+  /\b(?:withdraw|withdrew|withdrawn|drop|dropped|narrow|narrowed|concede|conceded|give\s+up|gave\s+up|retract|retracted|no\s+longer|not|never|nor|neither|cannot|without|none|nothing|denies|denied|deny)\b/i;
+
+const P8_NEG_POLARITY_RE =
+  /\b(?:not|never|nor|neither|no\s+longer|cannot|can't|won't|didn't|doesn't|isn't|aren't|wasn't|weren't|without|none|nothing|denies|denied|deny|forbids|forbid|excludes|exclude|false|cannot\s+be)\b/i;
+
+const P8_STOPWORDS = new Set([
+  'that', 'this', 'with', 'from', 'into', 'onto', 'upon', 'within', 'without',
+  'according', 'about', 'after', 'before', 'between', 'through', 'under', 'over',
+  'have', 'been', 'being', 'will', 'shall', 'would', 'should', 'could', 'their',
+  'there', 'these', 'those', 'which', 'where', 'when', 'what', 'while', 'whose',
+  'whom', 'also', 'only', 'even', 'more', 'most', 'such', 'than', 'then', 'them',
+  'they', 'your', 'ours', 'were',
+]);
+
+const INLINE_REF_RE =
+  /(?:(?:in|at|from|of|per|see|cf\.?)\s+)?(?:[1-3]\s+)?[A-Za-z]{2,15}\.?\s+\d+:\d+(?:-\d+)?/gi;
+
+function p8StripPreamble(raw: string): string {
+  let s = String(raw || '').trim();
+  const chainIdx = s.search(/\bthe\s+chain\s+is\s+that\b/i);
+  if (chainIdx >= 0) {
+    s = s.slice(chainIdx + 'the chain is that'.length).trim();
+  }
+  s = s
+    .replace(/^\s*\[L[1-4]\]\s*/i, '')
+    .replace(/^\s*[DC]\d+\s+NARROWED\s+TO\s*:\s*/i, '')
+    .trim();
+  return s;
+}
+
+function p8StripLongQuotes(s: string): string {
+  return String(s || '').replace(/["\u201c]([^"\u201d]+)["\u201d]/g, (full, inner) => {
+    const wc = b7Norm(inner).split(' ').filter(Boolean).length;
+    return wc >= 6 ? ' ' : full;
+  });
+}
+
+function p8ExtractLongQuotes(rounds: Array<string | null | undefined>): string[] {
+  const quotes: string[] = [];
+  for (const r of rounds || []) {
+    if (!r) continue;
+    for (const m of String(r).matchAll(/["\u201c]([^"\u201d]+)["\u201d]/g)) {
+      const n = b7Norm(m[1]);
+      if (n.split(' ').filter(Boolean).length >= 6) quotes.push(` ${n} `);
+    }
+  }
+  return quotes;
+}
+
+function p8HasNeg(s: string): boolean {
+  return P8_NEG_POLARITY_RE.test(String(s || ''));
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `BUG-45606-3` + Rev 48 `REV48-NEW45733-1` Part 2 (P8 guarded 8-word-run):
+ * 1. Runs all 3 Rev 46 whole-claim checks (`fullNorm`, `coreNorm`, `refStrippedClaim`).
+ * 2. Runs the P8 guarded 8+ consecutive normalized-word run scan against own-prose non-`[L1]`/`[L3]`
+ *    sentences in `R2`/`R3`, guarded by:
+ *    - R2-withdrawal skip when `earlierRound` is R3 and `earlierQuote` contains a withdrawal/negation;
+ *    - stripping >=6-word KJV quotes and excluding any 8-word run inside speaker's `R1..R3` KJV quotes;
+ *    - matching negation polarity (`hasNeg(sent) === hasNeg(cqWork)`);
+ *    - `>= 30%` run coverage (`best / runWs.length >= 0.30`) and `>= 50%` token containment in the same prior sentence.
+ */
+export function checkCloseClaimInPriorRounds(
+  closingClaim: unknown,
+  priorRounds: Array<string | null | undefined>,
+  opts?: PriorRoundCheckOptions,
+): PriorRoundCheckResult {
+  const stripped = String(closingClaim || '')
+    .replace(/^[\s\S]*?--\s*SUPPORTS\s*:\s*/i, '')
+    .trim();
+  const fullNorm = b7Norm(stripped);
+  const fullWords = fullNorm.split(' ').filter(Boolean);
+  if (fullWords.length < 3) {
+    return { prior: false, matched_gram: null, verdict_note: 'claim too short for prior-round match' };
+  }
+
+  // Strip optional trailing verse-reference tails (e.g. ", Luke 1:15 with Luke 1:13." or "(Luke 1:15).")
+  const withoutTrailingRefs = stripped
+    .replace(/\s*\([^)]*\d+:\d+[^)]*\)\s*[.!?]*\s*$/g, '')
+    .replace(
+      /\s*[,;]\s*(?:(?:cf\.?|see|and|with)\s+)*(?:[1-3]\s+)?[A-Za-z]{2,15}\.?\s+\d+:\d+(?:-\d+)?(?:\s*(?:,|;|and|with|cf\.?)\s*(?:[1-3]\s+)?[A-Za-z]{2,15}\.?\s+\d+:\d+(?:-\d+)?)*\s*[.!?]*\s*$/i,
+      '',
+    )
+    .trim();
+  const coreNorm = b7Norm(withoutTrailingRefs);
+  const coreWords = coreNorm.split(' ').filter(Boolean);
+
+  // R2-withdrawal guard: when earlierRound is R3 and earlierQuote contains explicit withdrawal/negation,
+  // exclude R2 (priorRounds[0] when >= 2 rounds are passed) from R2-reclaim suppression.
+  const er = String(opts?.earlierRound || '').trim().toUpperCase();
+  const eq = String(opts?.earlierQuote || '');
+  const skipR2 =
+    /[3]$/.test(er) &&
+    P8_WITHDRAW_OR_NEG_RE.test(eq) &&
+    Array.isArray(priorRounds) &&
+    priorRounds.length >= 2;
+  const activePriorRounds = skipR2 ? priorRounds.slice(1) : (priorRounds || []);
+
+  const priorHay = ` ${b7Norm(activePriorRounds.filter(Boolean).join(' '))} `;
+  if (priorHay.includes(` ${fullNorm} `)) {
+    return {
+      prior: true,
+      matched_gram: fullNorm,
+      verdict_note: 'NOT CONFIRMED (already stated in R2/R3, not a closing reversal)',
+    };
+  }
+  if (coreWords.length >= 3 && coreNorm !== fullNorm && priorHay.includes(` ${coreNorm} `)) {
+    return {
+      prior: true,
+      matched_gram: coreNorm,
+      verdict_note: 'NOT CONFIRMED (already stated in R2/R3, not a closing reversal)',
+    };
+  }
+
+  const refStrippedClaim = b7Norm(withoutTrailingRefs.replace(INLINE_REF_RE, ' '));
+  const refStrippedWords = refStrippedClaim.split(' ').filter(Boolean);
+  if (refStrippedWords.length >= 4) {
+    const refStrippedPrior = ` ${b7Norm(activePriorRounds.filter(Boolean).join(' ').replace(INLINE_REF_RE, ' '))} `;
+    if (refStrippedPrior.includes(` ${refStrippedClaim} `)) {
+      return {
+        prior: true,
+        matched_gram: refStrippedClaim,
+        verdict_note: 'NOT CONFIRMED (already stated in R2/R3, not a closing reversal)',
+      };
+    }
+  }
+
+  // P8 guarded 8+ word-run restatement detection (REV48-NEW45733-1 Part 2)
+  const cqWork = p8StripPreamble(stripped);
+  const cqClean = p8StripLongQuotes(cqWork)
+    .replace(/\s*\([^)]*\d+:\d+[^)]*\)/g, ' ')
+    .replace(INLINE_REF_RE, ' ');
+  const runWs = b7Norm(cqClean).split(' ').filter(Boolean);
+  if (runWs.length >= 8) {
+    const cqPol = p8HasNeg(cqWork);
+    const kjvQ = p8ExtractLongQuotes(opts?.kjvRounds || priorRounds || []);
+    const runWordSet = new Set(runWs);
+
+    for (const rText of activePriorRounds) {
+      if (!rText) continue;
+      for (const rawLine of String(rText).split(/\r?\n/)) {
+        const lineTrim = rawLine.trim();
+        if (!lineTrim || /^[\s>*_-]*\[L[13]\]/i.test(lineTrim)) continue;
+        // Split own-prose line into sentence-like segments
+        const sents = lineTrim.split(/(?<=[.!?])\s+|\n+/);
+        for (const sent of sents) {
+          if (!sent || sent.length < 25) continue;
+          if (p8HasNeg(sent) !== cqPol) continue;
+          const sentNorm = ` ${b7Norm(p8StripLongQuotes(sent).replace(INLINE_REF_RE, ' '))} `;
+          const sentTokens = new Set(sentNorm.trim().split(' ').filter(Boolean));
+          if (sentTokens.size < 8) continue;
+
+          // Find longest consecutive run of `runWs` words in `sentNorm` that is NOT inside `kjvQ`
+          let bestLen = 0;
+          let bestSub = '';
+          for (let i = 0; i + 8 <= runWs.length; i++) {
+            const sub8 = runWs.slice(i, i + 8).join(' ');
+            if (sub8.length < 25) continue;
+            if (!sentNorm.includes(` ${sub8} `)) continue;
+            if (kjvQ.some(q => q.includes(` ${sub8} `))) continue;
+            let k = 8;
+            let sub = sub8;
+            while (i + k < runWs.length) {
+              const cand = runWs.slice(i, i + k + 1).join(' ');
+              if (!sentNorm.includes(` ${cand} `)) break;
+              if (kjvQ.some(q => q.includes(` ${cand} `))) break;
+              sub = cand;
+              k++;
+            }
+            if (k > bestLen) {
+              bestLen = k;
+              bestSub = sub;
+            }
+          }
+          if (bestLen >= 8 && bestLen / runWs.length >= 0.3) {
+            let hitTok = 0;
+            let contentTotal = 0;
+            let contentHit = 0;
+            for (const w of runWordSet) {
+              const inSent = sentTokens.has(w);
+              if (inSent) hitTok++;
+              if (w.length >= 4 && !P8_STOPWORDS.has(w)) {
+                contentTotal++;
+                if (inSent) contentHit++;
+              }
+            }
+            if (
+              hitTok / runWordSet.size >= 0.5 &&
+              (contentTotal === 0 || contentHit / contentTotal >= 0.6)
+            ) {
+              return {
+                prior: true,
+                matched_gram: bestSub,
+                verdict_note: 'NOT CONFIRMED (already stated in R2/R3, not a closing reversal)',
+              };
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return { prior: false, matched_gram: null, verdict_note: 'CONFIRMED (new in closing round)' };
+}
+
+export interface CloseEnforcerCandidateLike {
+  id: string;
+  kind: string;
+  side: 'DEFENDER' | 'CHALLENGER' | string;
+  n?: string;
+  vkey?: string;
+}
+
+export interface CloseEnforcerRowLike {
+  id: string;
+  side?: 'DEFENDER' | 'CHALLENGER' | string;
+  status: string;
+  earlier_round?: string;
+  earlier_q?: string;
+  closing_q?: string;
+  verse?: string;
+  note?: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 48 `REV48-NEW45733-1` Part 1 (`Close Enforcer Record` after L108):
+ * routes any surviving `CONFIRMED` finding on a `VERSE`-kind candidate to the `REVERSED`
+ * disregard path (never auto-breaking a link via `pkgCEC`), applying the `earlier_round` 1..3
+ * and optional `pkgOVS` (`revOther`) guards. Non-`VERSE` candidates stay untouched.
+ */
+export function routeVerseConfirmedToReversed<T extends CloseEnforcerRowLike>(
+  rows: T[],
+  cands: CloseEnforcerCandidateLike[],
+  opts?: {
+    revOther?: (vkey: string | undefined, quote: string | undefined, roundTexts: string[]) => boolean;
+    rounds?: DebateRoundsMap;
+  },
+): T[] {
+  const sidePrefix: Record<string, 'CR' | 'DR'> = { DEFENDER: 'CR', CHALLENGER: 'DR' };
+  const rounds = opts?.rounds || {};
+  return (rows || []).map(orig => {
+    const row = { ...orig };
+    if (row.status !== 'CONFIRMED' || !row.side) return row;
+    const cd = (cands || []).find(
+      c => c.id === row.id && c.kind === 'VERSE' && c.side === row.side,
+    );
+    if (!cd) return row;
+    const P = sidePrefix[String(row.side).toUpperCase()];
+    if (!P) return row;
+    const er = String(row.earlier_round || '').toUpperCase();
+    const failures: string[] = [];
+    if (!(er.startsWith(P) && /[123]$/.test(er))) {
+      failures.push(
+        `the earlier round ${row.earlier_round || ''} is not one of the ${String(row.side).toLowerCase()}'s rounds 1 to 3`,
+      );
+    }
+    if (!failures.length && opts?.revOther) {
+      const r4 = String(rounds[`${P}4` as keyof DebateRoundsMap] || '');
+      const r123 = [1, 2, 3].map(n => String(rounds[`${P}${n}` as keyof DebateRoundsMap] || ''));
+      if (
+        opts.revOther(cd.vkey, row.closing_q, [r4]) ||
+        opts.revOther(cd.vkey, row.earlier_q, r123)
+      ) {
+        failures.push(`a quotation stands under another verse than ${cd.n || ''} (pkgOVS)`);
+      }
+    }
+    row.verse = cd.n;
+    if (failures.length) {
+      row.status = 'NOT REVERSED (form)';
+      row.note = (row.note ? `${row.note}; ` : '') + failures.join('; ');
+    } else {
+      row.status = 'REVERSED';
+      row.note =
+        (row.note ? `${row.note}; ` : '') +
+        'VERSE candidate CONFIRMED routed to REVERSED disregard path (REV48-NEW45733-1 Part 1)';
+    }
+    return row;
+  });
+}
+
+// ============================================================================
+// Rev 46 WALL-14431 Parity: K-SU Split, mlsHasComp, Item 3b K-FCR3, R46-1/R46-2
+// ============================================================================
+
+/**
+ * Pure TypeScript port of Rev 46 `WALL-14431` `Repair 2b` (`LIB[2277]`):
+ * promotes `K-SU` to `LIVE` on deciding lines (`WHICH HOLDS` and `D<i> vs C<j>`
+ * collision/FORCED/LINK BROKEN lines) while routing `ANSWER CHECK`, `RESULT`, and `KEYSTONE`
+ * to `K-SU-AC` (`TRIAL`, never sent to cure under Trim A).
+ */
+export function classifyKsuRule(label: unknown): 'K-SU' | 'K-SU-AC' {
+  const norm = String(label || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  if (norm === 'WHICH HOLDS' || /^D\d+\s+VS\s+C\d+$/i.test(norm)) {
+    return 'K-SU';
+  }
+  return 'K-SU-AC';
+}
+
+export interface KsuSentenceUnit {
+  b: string;
+  c: number;
+  v1: number;
+  v2: number;
+  a: number;
+  z: number;
+}
+
+function mlsFoldText(s: unknown): string {
+  return (
+    ' ' +
+    String(s == null ? '' : s)
+      .toLowerCase()
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/[^a-z0-9 ]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() +
+    ' '
+  );
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `mlsHasComp` (`LIB[2277]`, `id=54899` attribution hardening):
+ * verifies whether `roundText` actually cites or quotes (>= 6 consecutive words) a companion
+ * verse of sentence unit `unit` (`[a..z]` outside `[v1..v2]`).
+ */
+export function hasKsuCompanionInRound(
+  roundText: unknown,
+  unit: KsuSentenceUnit,
+  verseMap?: Record<string, string> | null,
+): boolean {
+  const text = String(roundText || '');
+  const companions: number[] = [];
+  for (let v = unit.a; v <= unit.z; v++) {
+    if (v < unit.v1 || v > unit.v2) companions.push(v);
+  }
+  if (companions.length === 0) return false;
+
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const bookPat = /^Psalms?$/i.test(unit.b) ? 'Psalms?' : esc(unit.b);
+  const refRe = new RegExp(`\\b${bookPat}\\.?\\s+${unit.c}:(\\d+)(?:\\s*[-\\u2013]\\s*(\\d+))?`, 'g');
+  for (const m of text.matchAll(refRe)) {
+    const a = Number(m[1]);
+    const z = m[2] ? Number(m[2]) : a;
+    if (a === z && companions.includes(a)) return true;
+    if (a === unit.a && z === unit.z) return true;
+  }
+
+  if (verseMap) {
+    const folded = mlsFoldText(text);
+    for (const v of companions) {
+      const vt = verseMap[`${unit.b}|${unit.c}|${v}`];
+      if (!vt) continue;
+      const words = mlsFoldText(vt).trim().split(' ').filter(Boolean);
+      for (let i = 0; i + 6 <= words.length; i++) {
+        if (folded.includes(` ${words.slice(i, i + 6).join(' ')} `)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Formats the hardened `K-SU` attribution sentence (`LIB[2277]`, `id=54899`). */
+export function buildKsuAttributionSentence(
+  preferredRound: string | null | undefined,
+  rounds: Record<string, string | undefined>,
+  unit: KsuSentenceUnit,
+  verseMap?: Record<string, string> | null,
+): { round: string | null; sentence: string } {
+  const pref = preferredRound ? preferredRound.toUpperCase() : '';
+  if (pref && typeof rounds[pref] === 'string' && hasKsuCompanionInRound(rounds[pref], unit, verseMap)) {
+    return { round: pref, sentence: `The answer [${pref}] reads them together.` };
+  }
+  const found = Object.keys(rounds).find(
+    k => typeof rounds[k] === 'string' && hasKsuCompanionInRound(rounds[k], unit, verseMap),
+  );
+  if (found) {
+    return { round: found, sentence: `The answer [${found}] reads them together.` };
+  }
+  return { round: null, sentence: 'Read with its full sentence in the KJV.' };
+}
+
+export interface KsuFcr3Finding {
+  rule: 'K-FCR3';
+  status_class: 'LIVE';
+  pair: string;
+  round3: 'CR3' | 'DR3';
+  round4: 'CR4' | 'DR4';
+  ref: string;
+  r4_head: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `WALL-14431` `Item 3b` promoted to `LIVE` in Rev 48 (`K-FCR3`):
+ * flags any `FORCED` line quoting only a Round 3 `ANSWER [CR3]`/`[DR3]` when the same side's
+ * Round 4 (`CR4`/`DR4`) holds an `ANSWER:` block for the same verse and link.
+ */
+export function scanForcedR3WhenR4Answers(
+  judgeText: unknown,
+  rounds: DebateRoundsMap,
+): KsuFcr3Finding[] {
+  const out: KsuFcr3Finding[] = [];
+  const forcedRe =
+    /^\s*(?:[-*\u2022]|\d+[.)])?\s*FORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b[\s\S]*?ANSWER\s*[\[(]\s*(CR3|DR3)\s*[\])][\s\S]*?GROUND\s*:\s*(?:[\[(]\s*L1\s*[\])]\s*)?((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)/i;
+  const ansRe =
+    /^[\s>*_#-]*ANSWER\s*:\s*(?:In\s+)?((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)([^\n]*)/i;
+  const parseRefSpan = (r: string): { b: string; c: number; v1: number; v2: number; norm: string } | null => {
+    const norm = r.replace(/^Psalm\s+(?=\d)/i, 'Psalms ').replace(/\.\s+/g, ' ').replace(/\s+/g, ' ').trim();
+    const pm = norm.match(/^((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*)\s+(\d+):(\d+)(?:\s*[-\u2013]\s*(\d+))?$/);
+    if (!pm) return null;
+    const v1 = Number(pm[3]);
+    const v2 = pm[4] ? Number(pm[4]) : v1;
+    return { b: pm[1], c: Number(pm[2]), v1, v2: v2 >= v1 ? v2 : v1, norm };
+  };
+
+  for (const raw of String(judgeText || '').replace(/\\n/g, '\n').split(/\r?\n/)) {
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    const m = clean.match(forcedRe);
+    if (!m) continue;
+    const pair = m[1].replace(/\s+vs\.?\s+/i, ' vs ').replace(/^d/i, 'D').replace(/c(\d+)$/i, 'C$1');
+    const round3 = m[2].toUpperCase() as 'CR3' | 'DR3';
+    const round4: 'CR4' | 'DR4' = round3 === 'CR3' ? 'CR4' : 'DR4';
+    const gSpan = parseRefSpan(m[3]);
+    if (!gSpan) continue;
+    const r4Text = rounds[round4];
+    if (typeof r4Text !== 'string' || !r4Text.trim()) continue;
+
+    const sideLink = round3 === 'CR3' ? pair.split(' vs ')[0] : pair.split(' vs ')[1];
+    const sideNum = sideLink.replace(/^[DC]/i, '');
+    const linkRx = new RegExp(`(?:\\b${sideLink}\\b|\\bLINK\\s+${sideNum}\\b)`, 'i');
+
+    for (const r4Line of r4Text.split(/\r?\n/)) {
+      const c4 = r4Line.replace(/[*_`]+/g, '').trim();
+      const am = c4.match(ansRe);
+      if (!am) continue;
+      const aSpan = parseRefSpan(am[1]);
+      if (!aSpan) continue;
+      if (aSpan.b !== gSpan.b || aSpan.c !== gSpan.c || aSpan.v2 < gSpan.v1 || aSpan.v1 > gSpan.v2) continue;
+      const tail = am[2] || '';
+      if (/(?:\b[DC]\d+\b|\bLINK\s+\d+\b)/i.test(tail) && !linkRx.test(tail)) continue;
+      out.push({
+        rule: 'K-FCR3',
+        status_class: 'LIVE',
+        pair,
+        round3,
+        round4,
+        ref: gSpan.norm,
+        r4_head: c4.slice(0, 120),
+      });
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `DEFECT-R46-2` (`LIB[1044, 1046]` `xkCnt` / `respOf` `ruleOk`):
+ * uppercases both inputs and matches hyphenated rule names (`K-SU-AC`, `K-FCR3`, `K-SU`)
+ * without truncating `K-SU-AC` to `K-SU`.
+ */
+export function matchCureResponseRule(responseLine: unknown, ruleKey: string): boolean {
+  const rk = String(ruleKey || '').toUpperCase();
+  const rs = String(responseLine || '').toUpperCase().match(/\bK-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/g) || [];
+  return rs.length === 0 || rs.includes(rk);
+}
+
+const TRIAL_COLLISION_RULES = new Set(['K-ML', 'K-SU-AC', 'K-RUD']);
+
+function upperTrim(s: unknown): string {
+  return String(s == null ? '' : s).trim().toUpperCase();
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `DEFECT-R46-1` (`LIB[1311]` `__mlsT`):
+ * returns `true` ONLY when a collision pair is hit by a TRIAL-only rule (`K-ML`, `K-SU-AC`,
+ * `K-FCR3`, `K-RUD`, `K-GLS`) AND has NO co-occurring LIVE rule (including LIVE `K-SU`,
+ * whose `link` is `'SENTENCE D<i> vs C<j>'` and whose `pair` is `'D<i> vs C<j>'`).
+ */
+export function isTrialOnlyCollisionRetraction(
+  linkPair: string,
+  items: Array<CureRuleItemLike | null | undefined>,
+): boolean {
+  const target = upperTrim(linkPair);
+  const list = items || [];
+  const hasTrial = list.some(
+    y =>
+      Boolean(y) &&
+      ((TRIAL_COLLISION_RULES.has(String(y?.rule || '')) && upperTrim(y?.pair) === target) ||
+        (y?.rule === 'K-GLS' && upperTrim(y?.link) === target)),
+  );
+  if (!hasTrial) return false;
+  const hasLive = list.some(
+    y =>
+      Boolean(y) &&
+      !TRIAL_COLLISION_RULES.has(String(y?.rule || '')) &&
+      y?.rule !== 'K-GLS' &&
+      (upperTrim(y?.link) === target || (y?.rule === 'K-SU' && upperTrim(y?.pair) === target)),
+  );
+  return !hasLive;
+}
+
+/**
+ * Pure TypeScript port of Rev 46 `DEFECT-R46-1` (`LIB[1212]` `K-GLS __ap`):
+ * checks whether a LIVE rule (including LIVE `K-SU` matched via `y.pair`) co-occurs on `linkPair`.
+ */
+export function hasLiveRuleOnPair(
+  linkPair: string,
+  items: Array<CureRuleItemLike | null | undefined>,
+): boolean {
+  const target = upperTrim(linkPair);
+  return (items || []).some(
+    y =>
+      Boolean(y) &&
+      !TRIAL_COLLISION_RULES.has(String(y?.rule || '')) &&
+      y?.rule !== 'K-GLS' &&
+      (upperTrim(y?.link) === target || (y?.rule === 'K-SU' && upperTrim(y?.pair) === target)),
+  );
+}
+
+// ============================================================================
+// Rev 49 Parity (REV49-1 / NEW-45763-1): K-C Already-Broken Guard & Reconciliation
+// ============================================================================
+
+export interface KcRestatedResultCheck {
+  cured: boolean;
+  needs_corrected_result: boolean;
+  orig_broken_side: 'DEFENDER' | 'CHALLENGER' | null;
+  restated_broken_side: 'DEFENDER' | 'CHALLENGER' | null;
+  reason: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-1` (`0-based LIB[1251]` / 1-based `LIB[1252]`):
+ * demands a `CORRECTED RESULT:` line (`resultCount === 1`) on `K-C` ONLY when the restated
+ * grade newly introduces `LINK BROKEN` (or flips the broken side), never when `origLine` was
+ * already `DEFENDER|CHALLENGER LINK BROKEN` on the same side (fixes Run 45763 row `70474`).
+ */
+export function checkKcRestatedResultRequirement(
+  origLine: unknown,
+  restatedGrade: unknown,
+  resultCount: number,
+): KcRestatedResultCheck {
+  const origM = String(origLine || '').match(/(?::|--|\u2014|\u2013)\s*(DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b/i);
+  const rsM = String(restatedGrade || '').trim().match(/(DEFENDER|CHALLENGER)\s+LINK\s+BROKEN$/i);
+  const origSide = origM ? (origM[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER') : null;
+  const rsSide = rsM ? (rsM[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER') : null;
+  const needsCorrected = Boolean(rsSide && (!origSide || origSide !== rsSide));
+  if (needsCorrected && resultCount !== 1) {
+    return {
+      cured: false,
+      needs_corrected_result: true,
+      orig_broken_side: origSide,
+      restated_broken_side: rsSide,
+      reason: 'regraded LINK BROKEN without exactly one CORRECTED RESULT line',
+    };
+  }
+  return {
+    cured: true,
+    needs_corrected_result: needsCorrected,
+    orig_broken_side: origSide,
+    restated_broken_side: rsSide,
+    reason: needsCorrected
+      ? 'CURED (new LINK BROKEN accompanied by exactly one CORRECTED RESULT line)'
+      : 'CURED (pair was already LINK BROKEN on same side or not regraded LINK BROKEN)',
+  };
+}
+
+export interface StaleKcUncuredItem {
+  rule: string;
+  pair: string;
+}
+
+export interface StaleKcReconcileResult {
+  remaining: StaleKcUncuredItem[];
+  cleared: StaleKcUncuredItem[];
+  drv_uncured_delta: number;
+}
+
+const STALE_KC_RULES = new Set(['K-C', 'K-S', 'K-S2']);
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-1` post-send-back reconciliation:
+ * clears any stale pre-send-back `K-C`/`K-S`/`K-S2` `drv_uncured` mark on pair `D<i> vs C<j>`
+ * once `E-APPLY` flips that pair out of `LINK BROKEN` or `E-GATE` cures `RESULT`.
+ */
+export function reconcileStaleKcUncured(
+  uncuredItems: StaleKcUncuredItem[],
+  finalPairGrades: Record<string, string | undefined>,
+  resultCuredByGate = false,
+): StaleKcReconcileResult {
+  const normGrades = new Map<string, string>();
+  for (const [k, v] of Object.entries(finalPairGrades || {})) {
+    normGrades.set(upperTrim(k), upperTrim(v));
+  }
+  const remaining: StaleKcUncuredItem[] = [];
+  const cleared: StaleKcUncuredItem[] = [];
+  for (const item of uncuredItems || []) {
+    const rule = upperTrim(item.rule);
+    const pair = upperTrim(item.pair);
+    if (STALE_KC_RULES.has(rule)) {
+      const finalGrade = normGrades.get(pair) || '';
+      const flippedOutOfBroken = Boolean(finalGrade && !/LINK\s+BROKEN$/i.test(finalGrade));
+      if (flippedOutOfBroken || resultCuredByGate) {
+        cleared.push(item);
+        continue;
+      }
+    }
+    remaining.push(item);
+  }
+  return {
+    remaining,
+    cleared,
+    drv_uncured_delta: -cleared.length,
+  };
+}
+
+// ============================================================================
+// Rev 50 Parity (REV50-4c/4d, REV50-5a/5b): BB-7417 K-LB Live Gate & Cure Sync
+// ============================================================================
+
+const BB7417_COUNT_BLOCKING_RULES = new Set([
+  'K-G1',
+  'K-G3',
+  'K-G6',
+  'K-G7',
+  'K-G8',
+  'K-G9',
+  'K-G10',
+]);
+
+export interface CureBlockItemLike {
+  rule?: string | null;
+  live?: boolean | null;
+  status?: string | null;
+  premise?: number | null;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-4c/4d` (`0-based LIB[1270, 1282]` `cureSet`/`cureCountHeld`):
+ * determines whether an uncured cure item blocks `BB-7417` `CORRECTED COUNT`.
+ * Matches live `Shared Library` exactly:
+ * - `K-G1`, `K-G3`, `K-G6`, `K-G7`, `K-G8`, `K-G9`, `K-G10` block when `live !== false`;
+ * - `K-P` blocks when `premise != null` and `live !== false`;
+ * - `K-LB` blocks ONLY when `live === true` (exempting `TRIAL` `K-LB` items).
+ */
+export function isCureItemBlockingCorrectedCount(item: CureBlockItemLike | null | undefined): boolean {
+  if (!item) return false;
+  const status = upperTrim(item.status);
+  if (status === 'CURED' || status === 'RETRACTED') return false;
+  const rule = upperTrim(item.rule);
+  if (rule === 'K-LB') return item.live === true;
+  if (rule === 'K-P') return item.premise != null && item.live !== false;
+  if (BB7417_COUNT_BLOCKING_RULES.has(rule)) return item.live !== false;
+  return false;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-5a` (`0-based LIB[1315]`):
+ * builds or enriches a synthetic retraction line so any `-- POINT: P<n>` token from the
+ * original collision line is preserved (preventing `E-PTS` `PTS506` faults after retraction).
+ */
+export function buildSyntheticRetractionLine(
+  origLine: unknown,
+  linkPair: string,
+  newGrade: string,
+  opts?: { restatedText?: string | null; reason?: string | null },
+): string {
+  const orig = String(origLine || '');
+  const ptMatch = orig.match(/\s*--\s*POINT\s*:\s*P\d+\b/i);
+  const pt = ptMatch ? ptMatch[0] : '';
+  const refMatch = orig.match(/\([^)]*\d+:\d+[^)]*\)/);
+  const refPart = refMatch ? ` ${refMatch[0]}` : '';
+  const base = opts?.restatedText
+    ? String(opts.restatedText)
+    : `${linkPair}${refPart}: ${newGrade} -- retracted in the cure${opts?.reason ? ` -- ${opts.reason}` : ''}`;
+  if (pt && !/--\s*POINT\s*:\s*P\d+\b/i.test(base)) {
+    return `${base}${pt}`;
+  }
+  return base;
+}
+
+export interface WhichHoldsSyncResult {
+  changed: boolean;
+  old_line: string | null;
+  new_line: string | null;
+  want_side: 'DEFENDER' | 'CHALLENGER' | null;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-5b` (`0-based LIB[1359]`):
+ * after a cure recompute changes the verdict word (`HELD`/`BROKEN`), syncs any stale
+ * `WHICH HOLDS:` line that disagrees with the recomputed verdict (`BROKEN -> CHALLENGER`,
+ * `HELD -> DEFENDER`).
+ */
+export function syncWhichHoldsAfterCure(
+  judgmentText: unknown,
+  verdictWord: string | null | undefined,
+  resultLine: string | null | undefined,
+  held = false,
+): WhichHoldsSyncResult {
+  const word = upperTrim(verdictWord);
+  if (held || !word) return { changed: false, old_line: null, new_line: null, want_side: null };
+  const wl = String(judgmentText || '')
+    .split('\n')
+    .find(l => /^\s*(?:[-\u2022>]|#+)?\s*[*_`]*WHICH HOLDS\s*:/i.test(l));
+  if (!wl) return { changed: false, old_line: null, new_line: null, want_side: null };
+  const wm = wl.replace(/[*_`]+/g, '').match(/WHICH HOLDS\s*:\s*["\u201c]?\s*(DEFENDER|CHALLENGER)\b/i);
+  const ws = wm ? wm[1].toUpperCase() : null;
+  const want: 'DEFENDER' | 'CHALLENGER' = word === 'BROKEN' ? 'CHALLENGER' : 'DEFENDER';
+  if (ws && ws !== want) {
+    return {
+      changed: true,
+      old_line: wl,
+      new_line: `WHICH HOLDS: ${want} -- DECIDES [L4]: "Recomputed after the cure from the cured lines (verdict ${word}, RESULT ${resultLine || 'none'}; superseded original ${ws} line)." -- FROM: see RESULT and KEYSTONE -- MEETS: [CURED] "see cured collision lines" -- WHY IT FAILS: superseded after cure recompute.`,
+      want_side: want,
+    };
+  }
+  return { changed: false, old_line: wl, new_line: null, want_side: want };
+}

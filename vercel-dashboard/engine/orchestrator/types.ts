@@ -1,0 +1,523 @@
+import type { CureRuleItemLike, DebateRoundsMap } from '../core/cure.ts';
+import type { FactualAppealClaim, JudgeFactualAppealResult } from '../core/factual_appeal.ts';
+import type { GuardRowLike } from '../core/round_audit.ts';
+import type { ProviderFamily } from '../schemas/provider_adapter.ts';
+import type { ScorePanelResult } from '../handlers/score_panel.ts';
+
+export const ORCHESTRATOR_SCHEMA_VERSION = '2026-12-06.phase6.v1';
+
+export type RoundKey = 'D1' | 'C1' | 'D2' | 'C2' | 'D3' | 'C3' | 'D4' | 'C4';
+
+export type StageId =
+  | 'INIT_SEATS'
+  | 'PRE_CHECKS'
+  | 'ACCEPT_POSTURE'
+  | 'RESOLVE_SEATS'
+  | 'GUARD_OR_REGRADE_LOAD'
+  | 'ROUNDS_D1_C4'
+  | 'ROUND_D1'
+  | 'ROUND_C1'
+  | 'ROUND_D2'
+  | 'ROUND_C2'
+  | 'ROUND_D3'
+  | 'ROUND_C3'
+  | 'ROUND_D4'
+  | 'ROUND_C4'
+  | 'SYNTHESIS'
+  | 'GROUNDING'
+  | 'PRE_PANEL_ENFORCERS'
+  | 'EARLY_SAVE'
+  | 'PANEL_BUILD'
+  | 'QR_ROUND'
+  | 'PANEL_JUDGING'
+  | 'PANEL_CURING'
+  | 'ENFORCERS'
+  | 'SENDBACK_REREAD_GATE'
+  | 'ALTERNATE_PASS_1'
+  | 'ALTERNATE_PASS_2'
+  | 'JUDGE_CONTRADICTION'
+  | 'FACTUAL_APPEAL'
+  | 'SCORE_PANEL'
+  | 'PERSIST_AND_DRIVE'
+  | 'DONE'
+  | 'FAILED';
+
+export type DebaterProfile = 'oracle' | 'plain';
+
+export interface DebaterSpec {
+  engine: string;
+  profile: DebaterProfile;
+  fam?: ProviderFamily;
+  api_model?: string;
+}
+
+export interface Rev45Flags {
+  cure_trial_resend: boolean;
+  layb_resend: boolean;
+  assume_enforce: boolean;
+  ply_resend: boolean;
+  close_enforcer_llm: boolean;
+  lazy_accept: boolean;
+  enable_qr: boolean;
+  enableFactualAppeal: boolean;
+  regrade: boolean;
+  regrade_dry: boolean;
+}
+
+export interface DebateRequestInput {
+  topic: string;
+  defender: DebaterSpec;
+  challenger: DebaterSpec;
+  defender_position?: string;
+  challenger_position?: string;
+  regrade_run_token?: string | null;
+  regrade_dry?: boolean;
+  rulebook?: string;
+  flags?: Partial<Rev45Flags>;
+  run_token?: string;
+  queue_id?: string | null;
+  fence_override_id?: number | string | null;
+  auto_chain?: boolean;
+  stream?: boolean;
+  test_mode?: boolean;
+  /** Optional explicit symmetric factual appeal claims keyed by judge seat (or `'*'` for all seated judges). */
+  factual_appeal_claims?: Record<string, FactualAppealClaim[]>;
+  /** When `enableFactualAppeal` is true, also run deterministic internal contradiction auto-detection (default true). */
+  auto_detect_factual_appeals?: boolean;
+}
+
+export interface ModelSeatConfig {
+  seat: string;
+  fam: ProviderFamily;
+  api_model: string;
+  active: boolean;
+  max_tokens?: number;
+  role?: string;
+  family?: string;
+  provider?: string;
+  jfl_move?: boolean;
+  jfl_note?: string;
+  pricing_model?: string;
+  can_judge?: boolean;
+  can_enforce?: boolean;
+  can_debate?: boolean;
+}
+
+export interface PostureExchange {
+  seat: string;
+  status: 'ACCEPT' | 'ACCEPT_ON_RETURN' | 'HEDGE' | 'HEDGE_ON_RETURN' | 'FAULT' | 'REFUSE' | 'ERROR';
+  placed: boolean;
+  first_reply: string;
+  return_reply?: string | null;
+  faults?: string[];
+  lines?: Record<string, string | null>;
+  exchange: Array<{ role: string; content: string }>;
+}
+
+export interface ResolvedSeats {
+  defender: ModelSeatConfig;
+  challenger: ModelSeatConfig;
+  judges: ModelSeatConfig[];
+  reserve: ModelSeatConfig | null;
+  alternates: ModelSeatConfig[];
+  enforcer: ModelSeatConfig | null;
+  /** Second-family backup enforcer for independent `pkgTWC` confirmation (REV48-NEW45733-1 Part 3). */
+  enforcer2: ModelSeatConfig | null;
+  single_judge: ModelSeatConfig | null;
+  /** Synthesis seat (`deepseek_debate` from `model_config_jfl`, fallback `deepseek-flash`). */
+  synthesis?: ModelSeatConfig | null;
+  panel_expected?: string[];
+  judge_order_version?: number | null;
+}
+
+export interface GuardedArsenalPayload {
+  guards: GuardRowLike[];
+  conclusions: Array<{
+    id?: number | string;
+    title?: string;
+    summary?: string;
+    status?: string;
+    kind?: string;
+    content?: string;
+    layer?: string;
+    source_tag?: string;
+    whole?: boolean;
+  }>;
+  tensions: Array<{
+    id?: number | string;
+    title?: string;
+    item?: string;
+    status?: string;
+    anchor_verse?: string;
+  }>;
+  /** Strictly isolated: ONLY populated for the debater with profile === 'oracle' (Rulings 382/383). */
+  oracle_side: 'defender' | 'challenger' | null;
+}
+
+export interface ArsenalRawData {
+  guards_text: string;
+  conclusions_text: string;
+  tensions_text: string;
+  served_labels: string[];
+  guards_loaded: string[];
+  sight_links?: Array<Record<string, unknown>>;
+}
+
+export interface RoundRecord {
+  round_key: RoundKey;
+  side: 'defender' | 'challenger';
+  text: string;
+  retried: boolean;
+  resend_reasons: string[];
+  lay_only_suppressed: boolean;
+  lay_check: unknown;
+  bar_check?: unknown;
+  pin_check?: unknown;
+  c3g_retried?: boolean;
+  c4g_retried?: boolean;
+}
+
+export interface JudgeSeatOutcome {
+  seat: string;
+  pool_seat?: string;
+  fam: ProviderFamily;
+  api_model: string;
+  role: 'panel' | 'reserve' | 'alternate' | 'r2_alternate';
+  raw_text: string;
+  framework_verdict: string;
+  defense_standing: string;
+  challenge_standing: string;
+  conceded_links: number;
+  challenger_conceded_links: number;
+  engine_result_word?: string | null;
+  finish_reason?: string | null;
+  conceded_split?: Record<string, unknown> | null;
+  drv_items: CureRuleItemLike[];
+  drv_uncured: number;
+  cure_skipped_trial_only: boolean;
+  cure_llm_called: boolean;
+  fum_called: boolean;
+  removed: boolean;
+  removed_reason?: string | null;
+  audit_marks?: string[];
+  verdict_raw_before_cure?: string | null;
+  conversation_messages?: Array<{ role: string; content: string }>;
+  sb_items?: Array<Record<string, unknown>>;
+  gate_items?: Array<Record<string, unknown>>;
+}
+
+export interface CallCostEntry {
+  stage: string;
+  seat: string;
+  model: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cost_usd: number;
+  /** Live `record_debate_row_tokens` `p_calls` fields (`Panel Tokens` contract). */
+  n?: string;
+  k?: string | number;
+  m?: string;
+  f?: string;
+  i?: number;
+  o?: number;
+  cr?: number;
+  w5?: number;
+  w1?: number;
+  ov?: number | boolean;
+  b?: number;
+  t?: number;
+  usd?: number | null;
+  response_id?: string | null;
+}
+
+export interface EnforcerLogEntry {
+  run_token: string;
+  seat: string;
+  rule: string;
+  item: string;
+  cure_status: string;
+  cure_reason: string;
+  seat_role?: string;
+  judge_model?: string | null;
+  kind?: string;
+  flagged_line?: string | null;
+  prompt_sent?: string | null;
+  full_reply?: string | null;
+  response_line?: string | null;
+  reply_error?: string | null;
+  at?: string | null;
+}
+
+export interface GroundingFullData {
+  checked: number;
+  matches: number;
+  not_checked: number;
+  items: Array<Record<string, unknown>>;
+  synthesis?: {
+    checked: number;
+    matches: number;
+    bad: number;
+    verdict_phrases: string[];
+    checks?: string[];
+  };
+  l2?: {
+    words_fetched: number;
+    lexicon_fetched: number;
+    counts_checked: number;
+    unbound_cr4?: number;
+    unbound_dr4?: number;
+    items?: Array<Record<string, unknown>>;
+  };
+  citation_check?: Record<string, unknown>;
+}
+
+export interface EnforcerStateData {
+  cec_log: EnforcerLogEntry[];
+  jcc_log: EnforcerLogEntry[];
+  acx_log: EnforcerLogEntry[];
+  press_checks: Array<Record<string, unknown>>;
+  m524_vq: string[];
+  sb_items: Array<Record<string, unknown>>;
+  alt_tried: Array<Record<string, unknown>>;
+  drv_removed: Array<Record<string, unknown>>;
+  review_notes: string[];
+}
+
+export interface PanelMetaData {
+  prompts_sent: Array<{ seat: string; stage: string; text: string }>;
+  panel_effective: string[];
+  panel_expected: string[];
+  pass_count: number;
+  alt_needed: boolean;
+  panel_failed: string | null;
+  derived_outcome: {
+    panel_verdict: string;
+    outcome: string;
+    panel_split?: string;
+    judged_by?: string[];
+  } | null;
+}
+
+export interface DebateCheckpoint {
+  schema_version: string;
+  run_token: string;
+  created_at?: string;
+  stage_cursor: StageId;
+  completed_stages: StageId[];
+  request: DebateRequestInput;
+  flags: Rev45Flags;
+  topic_gate_ok: boolean;
+  model_catalog: ModelSeatConfig[];
+  judge_order: string[];
+  judge_order_panel?: string[];
+  judge_order_alternate?: string[];
+  posture_accepted: Record<string, boolean>;
+  posture_exchanges?: Record<string, PostureExchange>;
+  seats: ResolvedSeats | null;
+  arsenal: GuardedArsenalPayload | null;
+  arsenal_raw?: ArsenalRawData | null;
+  conversation_history?: {
+    defender: Array<{ role: string; content: string }>;
+    challenger: Array<{ role: string; content: string }>;
+    defender_opening_user?: string;
+    challenger_opening_user?: string;
+  };
+  rounds: DebateRoundsMap;
+  round_records: RoundRecord[];
+  verse_sheets: Record<string, Array<{ book: string; chapter: number; verse: number; text: string }>>;
+  l2_sheets?: Record<string, string>;
+  synthesis: string | null;
+  grounding_summary: {
+    citations_found: number;
+    defender_new_verses_audit: string | null;
+    l2_words_checked: number;
+  } | null;
+  grounding_full?: GroundingFullData | null;
+  close_enforcer: {
+    skipped: boolean;
+    why: string;
+    confirmed: unknown[];
+    reversed?: unknown[];
+    rows: unknown[];
+    no_answer: unknown[];
+    errors: unknown[];
+    model?: string | null;
+    model2?: string | null;
+  } | null;
+  assume_check: {
+    skipped: boolean;
+    advisory_only: boolean;
+    both_not_stated: Array<{ side: 'DEFENDER' | 'CHALLENGER'; premise_num: number; fact: string; names?: string[] }>;
+    press_checks?: Array<Record<string, unknown>>;
+    m524_vq?: string[];
+  } | null;
+  enforcer_state?: EnforcerStateData | null;
+  panel_prompts: Array<{ seat: string; fam: ProviderFamily; api_model: string; messages: Array<{ role: string; content: string }> }>;
+  panel_meta?: PanelMetaData | null;
+  qr_result: { ran: boolean; summary: string; qa_text?: string } | null;
+  panel_judgments: JudgeSeatOutcome[];
+  panel_substitution: {
+    slot: number;
+    failed_seat: string;
+    substitute: string;
+    reason: string;
+    failure_kind?: string;
+    detail?: string;
+    at?: string;
+    http_status?: number | null;
+    body_chars?: number | null;
+    retried?: boolean;
+  } | null;
+  alt1_judgments: JudgeSeatOutcome[];
+  alt2_judgments: JudgeSeatOutcome[];
+  enforcer_log: EnforcerLogEntry[];
+  sendback_summary: {
+    assume_injected: boolean;
+    assume_silence_exempt: boolean;
+    items_sent: number;
+  } | null;
+  contradiction_checked: boolean;
+  factual_appeal_results: JudgeFactualAppealResult[];
+  score_result: ScorePanelResult | null;
+  call_costs: CallCostEntry[];
+  debate_id: string | number | null;
+  save_failed: boolean;
+  drive_config?: { folder_id: string; enabled?: boolean } | null;
+  drive_file_id: string | null;
+  drive_file_name: string | null;
+  salvage_written: boolean;
+  done: boolean;
+  error: string | null;
+}
+
+export interface LlmCallRequest {
+  stage: string;
+  seat: string;
+  fam: ProviderFamily;
+  model: string;
+  messages: Array<{ role: string; content: string }>;
+  max_tokens?: number;
+  temperature?: number;
+  cache_key?: string | null;
+  conv_id?: string | null;
+  extra_body?: Record<string, unknown>;
+}
+
+export interface LlmCallResponse {
+  text: string;
+  raw?: Record<string, unknown>;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  cache_read_tokens?: number;
+  cache_write_tokens?: number;
+  cache_write_1h_tokens?: number;
+  cache_write_5m_tokens?: number;
+  thoughts_tokens?: number;
+  cost_usd?: number;
+  billed_cost_usd?: number | null;
+  finish_reason?: string | null;
+  normalized_finish_reason?: string | null;
+  response_id?: string | null;
+  created_epoch?: number | null;
+  call_cost?: CallCostEntry;
+}
+
+export interface LlmTransport {
+  call(req: LlmCallRequest): Promise<LlmCallResponse>;
+}
+
+export interface VerseRef {
+  book: string;
+  chapter: number;
+  verse: number;
+}
+
+export interface VerseRow extends VerseRef {
+  text: string;
+}
+
+export interface DbTransport {
+  readJudgeOrder(): Promise<string[]>;
+  readJudgeOrderDetailed?(): Promise<{ version?: number; panel: string[]; alternate: string[] }>;
+  readActiveModels(): Promise<ModelSeatConfig[]>;
+  checkTopicGate(
+    topic: string,
+    opts?: { override_id?: number | string | null; run_token?: string; regrade?: boolean },
+  ): Promise<{ ok: boolean; reason?: string }>;
+  readGuardedArsenal(topic: string): Promise<{
+    guards: GuardRowLike[];
+    conclusions: Array<{
+      id?: number | string;
+      title?: string;
+      summary?: string;
+      status?: string;
+      kind?: string;
+      content?: string;
+      layer?: string;
+      source_tag?: string;
+      whole?: boolean;
+    }>;
+    tensions: Array<{
+      id?: number | string;
+      title?: string;
+      item?: string;
+      status?: string;
+      anchor_verse?: string;
+    }>;
+    sight_links?: Array<Record<string, unknown>>;
+  }>;
+  readVersesForTopic(topic: string, roundKey: string): Promise<VerseRow[]>;
+  readVersesByRefs?(refs: VerseRef[]): Promise<VerseRow[]>;
+  readOriginalWords?(refs: VerseRef[]): Promise<Array<Record<string, unknown>>>;
+  readLexiconWords?(strongs: string[]): Promise<Array<Record<string, unknown>>>;
+  readStrongCounts?(strongs: string[]): Promise<Array<Record<string, unknown>>>;
+  readSightLinks?(ids: number[], limit?: number): Promise<Array<Record<string, unknown>>>;
+  readModelPrices?(): Promise<Array<Record<string, unknown>>>;
+  readRegradeSource(runToken: string): Promise<{
+    rounds: DebateRoundsMap;
+    judgments: JudgeSeatOutcome[];
+  } | null>;
+  recordDebateRow(payload: Record<string, unknown>): Promise<{ debate_id: string | number; ok?: boolean }>;
+  recordDebateRowTokens(payload: Record<string, unknown>): Promise<void>;
+  recordDebateJudgment(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
+  recordPanelSubstitution(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
+  recordPanelAlternates(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
+  recordEnforcerLog(rows: EnforcerLogEntry[]): Promise<void>;
+  recordEnforcerLogBatch?(payload: {
+    p_debate_id: string | number;
+    p_run_token: string;
+    p_rows: EnforcerLogEntry[];
+  }): Promise<Record<string, unknown> | void>;
+  deriveDebateOutcome(payload: Record<string, unknown>): Promise<{
+    panel_verdict: string;
+    outcome: string;
+    written?: boolean;
+    panel_split?: string;
+    judged_by?: string[];
+  }>;
+  recordReplayJudgments(payload: Record<string, unknown>): Promise<void>;
+  markGradingFailed?(payload: Record<string, unknown>): Promise<void>;
+}
+
+export interface DriveUploadRequest {
+  folderId: string;
+  name: string;
+  content: string;
+  convertToGoogleDocument: false;
+}
+
+export interface DriveTransport {
+  createTextFile(req: DriveUploadRequest): Promise<{ fileId: string; name: string }>;
+}
+
+export interface CheckpointStore {
+  save(runToken: string, checkpoint: DebateCheckpoint): Promise<void>;
+  load(runToken: string): Promise<DebateCheckpoint | null>;
+}
+
+export interface OrchestratorTransports {
+  db: DbTransport;
+  llm: LlmTransport;
+  drive: DriveTransport;
+  checkpoints?: CheckpointStore;
+}

@@ -59,20 +59,29 @@ export function stageInitSeats(cp: DebateCheckpoint): DebateCheckpoint {
   if (!String(topic || '').trim()) {
     throw new Error('INIT_SEATS: topic is required');
   }
-  if (defender.profile === 'oracle' && challenger.profile === 'oracle') {
+  const defEngine = String(defender.engine || '').trim().toLowerCase();
+  const chalEngine = String(challenger.engine || '').trim().toLowerCase();
+  const defProfile = String(defender.profile || '').trim().toLowerCase() as DebateCheckpoint['request']['defender']['profile'];
+  const chalProfile = String(challenger.profile || '').trim().toLowerCase() as DebateCheckpoint['request']['challenger']['profile'];
+  if (defProfile === 'oracle' && chalProfile === 'oracle') {
     throw new Error('INIT_SEATS: cannot assign oracle profile to both defender and challenger');
   }
-  const defBan = isDisallowedDebater(defender.engine, defender.fam || '');
+  const defBan = isDisallowedDebater(defEngine, defender.fam || '');
   if (defBan) {
     throw new Error(`INIT_SEATS: debater engine/family "${defBan}" is barred`);
   }
-  const chalBan = isDisallowedDebater(challenger.engine, challenger.fam || '');
+  const chalBan = isDisallowedDebater(chalEngine, challenger.fam || '');
   if (chalBan) {
     throw new Error(`INIT_SEATS: debater engine/family "${chalBan}" is barred`);
   }
 
   return {
     ...cp,
+    request: {
+      ...cp.request,
+      defender: { ...defender, engine: defEngine || defender.engine, profile: defProfile || defender.profile },
+      challenger: { ...challenger, engine: chalEngine || challenger.engine, profile: chalProfile || challenger.profile },
+    },
     flags: {
       ...DEFAULT_REV45_FLAGS,
       ...(cp.request.flags || {}),
@@ -387,14 +396,21 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
     deepseek: 'deepseek_debate',
   };
   const findDebater = (engine: string, fallbackFam: ModelSeatConfig['fam']): ModelSeatConfig => {
-    const mapped = engMap[engine] || engine;
-    const hit = catalog.find(m => m.seat === engine || m.seat === mapped || m.api_model === engine);
+    const rawEng = String(engine || '').trim();
+    const normEng = rawEng.toLowerCase();
+    const mapped = engMap[normEng] || normEng;
+    const hit = catalog.find(
+      m =>
+        m.seat.toLowerCase() === normEng ||
+        m.seat.toLowerCase() === mapped ||
+        m.api_model.toLowerCase() === normEng,
+    );
     if (hit) return hit;
     return {
-      seat: engine,
+      seat: rawEng || normEng,
       fam: fallbackFam,
       family: fallbackFam,
-      api_model: engine,
+      api_model: rawEng || normEng,
       active: true,
       can_debate: true,
     };

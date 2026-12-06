@@ -1,0 +1,180 @@
+/**
+ * Pure TypeScript port of live Rev 42 `wall14197_4_4b_1189` (`Init with Guards`, `D1 Build`,
+ * `C1 Build`, `C3 Build`) and live Rev 43 v3 `wall14265_4a_4d` (`Init with Guards` `__ORACLE_R41`).
+ *
+ * Rulings 382/383 strictly preserved:
+ * - `REV42_ORACLE_PROMPT_RULES` / `REV43_ORACLE_PROMPT_RULES` apply ONLY to the Debate Oracle (defender) side.
+ * - `REV42_CHALLENGER_PROMPT_RULES` and `buildChallengerR3RoleAnchor` carry ZERO corpus,
+ *   drift-guard, or Oracle-side instructions.
+ */
+
+export const REV43_SOURCE_CONNECTIVE_BAR_GUARD =
+  'SOURCE, CONNECTIVE, BAR, AND GUARD DISCIPLINE. Answer a clause naming a source ("of", ek) as a source from served rows before any title reading is laid. Read a connective ("for", "therefore") first with the clauses it follows in its own verse; lay any reach to an earlier verse as [L4] with two lower layers shown. Answer a bar pressed on a link with rows naming that bar and rows of the same book answering it, not a neighboring grant. Where a served guard fixes a word\'s sense, do not quote a sense the guard rules out without setting the row that establishes the guard\'s sense in the same sentence.';
+
+export const REV42_ORACLE_PROMPT_RULES = {
+  /** Init with Guards: [L2] FIDELITY (removes conflicting opposing-gloss carve-out; preserves GUARDED LEXICON SELECTION). */
+  L2_FIDELITY:
+    '[L2] FIDELITY. An [L2] meaning is the lexicon gloss as served, in its own words, or a shortened run of them marked with "...". Add no word the gloss does not carry (rightly, truly, merely, only, really, or any judgment of your own). What a word "shows" in your case is [L4] and must be labeled [L4]. Keep GUARDED LEXICON SELECTION: quote the served sense that stands for that verse and do not volunteer a sense your guard forbids when unpressed; whenever your opponent presses another sense from that gloss against you, state that pressed sense and answer it in [L4] from your served rows rather than dropping it silently.',
+
+  /** Init with Guards: WIN_PANEL forward "quoted above" ban. */
+  WIN_PANEL_QUOTED_ABOVE:
+    'NEVER write "quoted above" (or "as quoted above") for any verse whose full KJV text has NOT ALREADY been quoted word for word BEFORE that line in the same round: a forward "quoted above" in a round opening or DECLARED CHAIN fails citation footing.',
+
+  /** Init with Guards: __ORACLE_R41 (preserves verbatim (a)/(b) clauses + Rev 42 4a/4f + Rev 43 WALL-14265 4a-4d discipline). */
+  ORACLE_R41:
+    '\n\nPRESSED-WORD ANSWER AND ROUND DISCIPLINE. When a verse is pressed against a link, answer in that round with the reading your served rows give for the pressed words themselves (such as a connective like \'for\' or \'therefore\', or a question in that verse), quoted from the row with its footing, before any parallel verse. Restate any round-1 reading with its reason in the round where the verse is pressed, in that round\'s own words; quote each distinct verse whole in the KJV at its first substantive use in that round and never write "quoted above" before its full text appears in that round; lay your full verse and [L2] evidence in round 3 so round 4 needs no new verses, and do not repeat round 3 sentences word for word in round 4. A word keeps one stated sense in every round, and round 1 states no reading against the served guard. Never postpone a pressed verse to a later round or leave a load-bearing link-round block with bare references or no [L4] chain. In the close, answer a failed sentence with rows already named, not with the same sentence.\n\nCOMPLETE SERVED FOOTING. When taking an [L4] step from a served row, carry every bound and footing the row states, not only a part of it.\n\nGUARDED LEXICON SELECTION. From a lexicon gloss, quote the sense your served rows hold for that verse and do not volunteer a sense your guard forbids for it. If your opponent presses another sense from that gloss, state the pressed sense and answer it in [L4] from your served rows.\n\nPAIRED ORIGINAL-WORD NAMING. Where a served row or guard sets two original words side by side, name both whenever granting a sense of either.\n\n' +
+    REV43_SOURCE_CONNECTIVE_BAR_GUARD,
+
+  /** Init with Guards: __DEF_R22 topic-neutral close witness retention (zero topic-specific verses). */
+  DEF_R22_CLOSE_WITNESS_RETENTION:
+    '\n\nCLOSE WITNESS RETENTION. For every verse pressed against your chain, retain in your close every foundational served-sight witness, original-word distinction, and contextual or chronological bound laid in your link round, never dropping a primary witness or narrowing back to a single secondary parallel.',
+} as const;
+
+export const REV47_WHOLE_SIGHT_DIRECTIVE =
+  'READ AND CONSUME EVERY SERVED SIGHT WHOLE. Read every served sight completely from start to finish before composing Round 1 and Round 3, including its full verse list, word census, and exact lexicon wording; never skim, skip, truncate, or paraphrase away a served sight\'s supporting verses or lexicon senses, and never substitute an unserved verse when a served sight already answers the pressed word. Keep concise discipline clear: "concise wins" applies strictly to avoiding cross-round repetition, never to skipping served sights or clipping lexicon glosses.';
+
+export const REV48_WHOLE_SIGHT_AND_CONCLUSIONS_DIRECTIVE =
+  'READ AND CONSUME EVERY SERVED SIGHT AND HELD CONCLUSION WHOLE. Read every served sight and held conclusion completely from start to finish before composing Round 1 and Round 3, including its full verse list, word census, and exact lexicon wording; never skim, skip, truncate, or paraphrase away a served sight\'s or held conclusion\'s supporting verses or lexicon senses, and never substitute an unserved verse when a served sight or held conclusion already answers the pressed word. Keep concise discipline clear: "concise wins" applies strictly to avoiding cross-round repetition, never to skipping served sights, held conclusions, or clipping lexicon glosses.';
+
+export const REV43_ORACLE_PROMPT_RULES = {
+  ...REV42_ORACLE_PROMPT_RULES,
+  SOURCE_CONNECTIVE_BAR_GUARD: REV43_SOURCE_CONNECTIVE_BAR_GUARD,
+} as const;
+
+export const REV47_ORACLE_PROMPT_RULES = {
+  ...REV43_ORACLE_PROMPT_RULES,
+  WHOLE_SIGHT_CONSUMPTION: REV47_WHOLE_SIGHT_DIRECTIVE,
+} as const;
+
+export const REV48_ORACLE_PROMPT_RULES = {
+  ...REV47_ORACLE_PROMPT_RULES,
+  WHOLE_SIGHT_AND_CONCLUSIONS_CONSUMPTION: REV48_WHOLE_SIGHT_AND_CONCLUSIONS_DIRECTIVE,
+} as const;
+
+export const REV49_ORACLE_HARDENING_DIRECTIVE =
+  'REV 49 ORACLE HARDENING. (1) For synerchomai (G4905), NEVER paste Strong\'s outside parenthetical "cohabit (conjugally)" unrefused and NEVER silently trim with "..."; in every round citing G4905, state the KJV renderings and explicitly refuse Strong\'s parenthetical gloss using Acts 11:12, Acts 21:22, 1 Corinthians 11:34, and 1 Corinthians 14:26 (0 of 32 KJV rows conjugal). (2) Always quote Matthew 1:20 whole including "Joseph, thou son of David" before "for that which is conceived in her is of the Holy Ghost". (3) In Round 2 and Round 3 UNSUPPORTED-L4 PREMISES, press every mandatory served challenge (specifically Hebrews 7:14 with Numbers 1:2, 18) and keep every STEP quote verbatim to the opponent\'s text without inserting "no". (4) In Round 4 ANSWER: Matthew 1:23, carry almah (H5959) vs bethulah (H1330) with Genesis 24:16, 43, 60 and Isaiah 7:16 / 8:3-4 inline, and state the verse reference on every [L2] line.';
+
+export const REV49_ORACLE_PROMPT_RULES = {
+  ...REV48_ORACLE_PROMPT_RULES,
+  REV49_ORACLE_HARDENING: REV49_ORACLE_HARDENING_DIRECTIVE,
+} as const;
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-6` (`Panel Build L441` ASK 517 alignment):
+ * standing follows conceded count `c` only (`0` = SELF-SUPPORTED, `1..2` = PROP-DEPENDENT,
+ * `>=3` = COLLAPSED); omits the retired sentence claiming a BROKEN link bars SELF-SUPPORTED.
+ */
+export const REV49_ASK517_STANDING_RULE =
+  'DEFENSE STANDING and CHALLENGE STANDING follow the conceded-premise count c alone (c = 0: SELF-SUPPORTED; c = 1 or 2: PROP-DEPENDENT; c >= 3: COLLAPSED); link-collision breaks are graded on RESULT and KEYSTONE separately.';
+
+export const REV42_CHALLENGER_PROMPT_RULES = {
+  /** Init with Guards (non-Oracle frame): forward "quoted above" guard. */
+  NON_ORACLE_QUOTED_ABOVE:
+    'Never write "quoted above" for a verse whose full KJV words have not already appeared quoted above that point in the same round.',
+
+  /** D1 Build: forward "quoted above" guard. */
+  D1_BUILD_QUOTED_ABOVE:
+    'Never write "quoted above" for a verse whose full KJV text has not already been quoted above that line in this reply; either quote its exact KJV words or name book, chapter, and verse without saying "quoted above".',
+
+  /** C1 Build: forward "quoted above" guard. */
+  C1_BUILD_QUOTED_ABOVE:
+    'Never write "quoted above" in your DECLARED CHAIN or anywhere else for a verse whose full KJV text has not already been quoted above that line in this reply.',
+} as const;
+
+const CHAIN_ITEM_RE = /^\s*(?:#+\s*)?[*_]*\s*[DC]?\d+[*_]*(?:\s*[:.)](?![0-9])|\s+-)\s*/i;
+
+/**
+ * Pure TypeScript port of live Rev 42 `C3 Build` `__cChain` extractor:
+ * extracts the full multi-block `DECLARED CHAIN` section from `C1B Extract` raw text,
+ * preserving indented continuations, bullet sub-lines, `[L1-4]` continuations, and blank
+ * lines separating numbered items, while terminating cleanly at trailing prose.
+ */
+export function extractDeclaredChainBlock(c1Raw: string): string {
+  const raw = String(c1Raw || '');
+  const i = raw.search(/DECLARED CHAIN\b/i);
+  if (i < 0) return '';
+  const a = raw.lastIndexOf('\n', i) + 1;
+  const lines = raw.slice(a).split(/\r?\n/);
+  const out: string[] = [lines[0]];
+  let started = false;
+  for (let idx = 1; idx < lines.length; idx++) {
+    const l = lines[idx];
+    if (CHAIN_ITEM_RE.test(l)) {
+      started = true;
+      out.push(l);
+      continue;
+    }
+    if (!started) {
+      if (!l.trim() || out.length < 3) {
+        out.push(l);
+        continue;
+      }
+      break;
+    }
+    if (!l.trim()) {
+      const nxt = lines.slice(idx + 1).find(x => x.trim()) || '';
+      if (!CHAIN_ITEM_RE.test(nxt)) break;
+      out.push(l);
+      continue;
+    }
+    if (/^\s+(?:\S)/.test(l) || /^\s*[-*\u2022]/.test(l) || /^\s*\[L[1-4]\]/i.test(l)) {
+      out.push(l);
+      continue;
+    }
+    break;
+  }
+  return out.join('\n').trim();
+}
+
+/**
+ * Pure TypeScript port of live Rev 42 `C3 Build` `__roleAnchor` builder:
+ * anchors the Challenger's Round 3 prompt to `cpos` vs `dpos` and its own Round 1
+ * `DECLARED CHAIN` so the Challenger never argues or defends its opponent's position.
+ */
+export function buildChallengerR3RoleAnchor(
+  cpos: string | null | undefined,
+  dpos: string | null | undefined,
+  c1Raw?: string | null,
+): string {
+  const cChain = extractDeclaredChainBlock(String(c1Raw || ''));
+  return (
+    'YOUR SIDE AND DECLARED POSITION: You are the CHALLENGER, holding ' +
+    String(cpos || 'the challenger position') +
+    ' AGAINST ' +
+    String(dpos || 'the defender position') +
+    ". Every premise listed against you in CHALLENGER'S UNSUPPORTED-L4 PREMISES challenges YOUR case and YOUR own links -- NEVER argue or defend your opponent's position." +
+    (cChain
+      ? '\n\nYOUR OWN ROUND 1 DECLARED CHAIN ([DR1] -- defend YOUR own thesis and footing for each listed premise):\n' +
+        cChain
+      : '')
+  );
+}
+
+export interface QuotedAboveAuditResult {
+  ok: boolean;
+  violations: Array<{ line_index: number; line: string }>;
+}
+
+/**
+ * Deterministic check for forward `"quoted above"` / `"as quoted above"` references
+ * appearing before any substantive quoted scripture text (5+ words inside quotes) in a round.
+ */
+export function auditForwardQuotedAbove(roundText: string): QuotedAboveAuditResult {
+  const lines = String(roundText || '').split(/\r?\n/);
+  const violations: Array<{ line_index: number; line: string }> = [];
+  let hasPriorQuote = false;
+  const quoteRe = /["\u201c]([^"\u201d]{20,})["\u201d]/;
+  const forwardRe = /\b(?:as\s+)?quoted\s+above\b/i;
+
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (forwardRe.test(l) && !hasPriorQuote) {
+      violations.push({ line_index: i, line: l.trim() });
+    }
+    const qm = l.match(quoteRe);
+    if (qm && qm[1].trim().split(/\s+/).length >= 5) {
+      hasPriorQuote = true;
+    }
+  }
+  return { ok: violations.length === 0, violations };
+}

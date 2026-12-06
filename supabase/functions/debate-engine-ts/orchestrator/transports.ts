@@ -27,7 +27,9 @@ export const SHEET_URL_MAX = 7000;
 export const RC_CAP = 49;
 /** Bounded single-call HTTP timeout inside Deno Edge Functions (gracefully under Supabase 400s wall-clock). */
 export const EDGE_DEFAULT_PROVIDER_TIMEOUT_MS = 330_000;
-/** Timeout threshold (ms) above which a local AbortController timeout must NOT retry 3x (prevents 3*330s > 400s). */
+/** Bounded single-call HTTP timeout inside Vercel Pro Fluid Compute (12m inside 800s maxDuration). */
+export const VERCEL_DEFAULT_PROVIDER_TIMEOUT_MS = 720_000;
+/** Timeout threshold (ms) above which a local AbortController timeout must NOT retry 3x (prevents burning worker wall-clock). */
 export const NO_RETRY_ABORT_THRESHOLD_MS = 120_000;
 
 export function isDenoRuntime(): boolean {
@@ -37,7 +39,8 @@ export function isDenoRuntime(): boolean {
 
 /**
  * Resolves the default single-call HTTP timeout for live provider transports:
- * - Positive finite `EDGE_PROVIDER_TIMEOUT_MS` env var always wins.
+ * - Positive finite `VERCEL_PROVIDER_TIMEOUT_MS` or `EDGE_PROVIDER_TIMEOUT_MS` env var always wins.
+ * - Vercel Fluid Compute (`VERCEL=1`) defaults to `720_000` ms (12m inside 800s maxDuration).
  * - Deno Edge Functions default to `330_000` ms (inside Supabase 400s worker limit).
  * - Node / offline harnesses default to `PROVIDER_TIMEOUT_MS` (`1_500_000` ms).
  */
@@ -45,12 +48,17 @@ export function resolveDefaultProviderTimeoutMs(
   envOverride?: Record<string, string | undefined>,
   isDenoOverride?: boolean,
 ): number {
-  const raw = readEnvVar('EDGE_PROVIDER_TIMEOUT_MS', envOverride);
-  if (raw !== undefined && raw.trim() !== '') {
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed) && parsed > 0) return Math.floor(parsed);
+  for (const key of ['VERCEL_PROVIDER_TIMEOUT_MS', 'EDGE_PROVIDER_TIMEOUT_MS']) {
+    const raw = readEnvVar(key, envOverride);
+    if (raw !== undefined && raw.trim() !== '') {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed > 0) return Math.floor(parsed);
+    }
   }
   const runningInDeno = isDenoOverride !== undefined ? isDenoOverride : isDenoRuntime();
+  if (!runningInDeno && readEnvVar('VERCEL', envOverride) === '1') {
+    return VERCEL_DEFAULT_PROVIDER_TIMEOUT_MS;
+  }
   return runningInDeno ? EDGE_DEFAULT_PROVIDER_TIMEOUT_MS : PROVIDER_TIMEOUT_MS;
 }
 

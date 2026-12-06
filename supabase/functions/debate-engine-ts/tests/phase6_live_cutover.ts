@@ -1,8 +1,8 @@
 /**
- * Phase 6 -- Standalone Live TypeScript Cutover (v0.9.1) E2E Verification Suite.
+ * Phase 6 -- Standalone Live TypeScript Cutover (v0.9.2) E2E Verification Suite.
  *
  * Covers:
- * - P6-0: SERVICE_VERSION === '0.9.1' & SUPPORTED_HANDLERS === 20
+ * - P6-0: SERVICE_VERSION === '0.9.2' & SUPPORTED_HANDLERS === 20
  * - P6-1: Verbatim Rev 50 Neutral Panel Prompts (17 Commitments, __agrTail, Rulings 382/383 0-DG isolation)
  * - P6-2: OBJ-11 + pkgREC 4-Message Judge Enforcer & Reread prefix-cache byte-identity
  * - P6-3: runPanelPayloadsForSeat deterministic B7 (REV50-2) + unquoted footing (REV50-4)
@@ -24,6 +24,10 @@
  * - P6-19: #1689/#1690 BUG 1B DEFAULT_REV45_FLAGS.lazy_accept=true Roster v18 E2E + lazy refusal Reserve & Alternate fallback
  * - P6-20: #1689/#1690 BUG 1B Deno Edge bounded timeoutMs=330000 + EDGE_PROVIDER_TIMEOUT_MS + no-retry on long-timeout abort
  * - P6-21: #1689/#1690 BUG 1A NDJSON streaming keepalive on /v1/debate/start & /step (started, heartbeat, result, error)
+ * - P6-22: #1696 Vercel /api/debate/* routes, x-odv1-key dual auth, trimmed token, process.env fallback, status ?run_token=
+ * - P6-23: #1696/#1698 Autonomous async:true waitUntil self-chaining E2E, x-odv1-key forwarding, 503 retry, expected_stage idempotency
+ * - P6-24: #1696/#1697 Omitted defender.fam/challenger.fam + mixed-case engine/profile resolution from model_catalog
+ * - P6-25: #1696 Vercel VERCEL_DEFAULT_PROVIDER_TIMEOUT_MS=720000 + VERCEL_PROVIDER_TIMEOUT_MS override
  */
 
 import crypto from 'node:crypto';
@@ -50,6 +54,7 @@ import {
   EDGE_DEFAULT_PROVIDER_TIMEOUT_MS,
   extractCallCostEntry,
   resolveDefaultProviderTimeoutMs,
+  VERCEL_DEFAULT_PROVIDER_TIMEOUT_MS,
 } from '../orchestrator/transports.ts';
 import type { CheckpointStore, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, ModelSeatConfig } from '../orchestrator/types.ts';
 import {
@@ -89,7 +94,7 @@ async function main(): Promise<void> {
   console.log(`=== Phase 6: Standalone Live TS Cutover (v${SERVICE_VERSION}) ===`);
 
   // P6-0: Version & handler count
-  check('P6-0a SERVICE_VERSION is 0.9.1', SERVICE_VERSION === '0.9.1', SERVICE_VERSION);
+  check('P6-0a SERVICE_VERSION is 0.9.2', SERVICE_VERSION === '0.9.2', SERVICE_VERSION);
   check('P6-0b SUPPORTED_HANDLERS count stays 20', SUPPORTED_HANDLERS.length === 20, `${SUPPORTED_HANDLERS.length}`);
 
   // P6-1: Verbatim Rev 50 Neutral Panel Prompts & Rulings 382/383 isolation
@@ -558,7 +563,7 @@ async function main(): Promise<void> {
   check(
     'P6-11 Authenticated HTTP Router /health, /v1/debate/start, /v1/debate/step, /v1/debate/status/:run_token + fail-closed 401 verified',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.9.1' &&
+      healthJson.service_version === '0.9.2' &&
       unauthResp.status === 401 &&
       (startResp.status === 200 || startResp.status === 202) &&
       tok.length > 0 &&
@@ -1307,6 +1312,290 @@ async function main(): Promise<void> {
       String(p21ErrEvt?.error || '').includes('Simulated checkpoint write error'),
     `startEvts=${p21StartEvents.map(e => e.type).join(',')} stepEvts=${p21StepEvents.map(e => e.type).join(',')} errEvts=${p21ErrEvents.map(e => e.type).join(',')}`,
   );
+
+  // P6-22: #1696 Vercel /api/debate/* routes, x-odv1-key dual auth, trimmed token, process.env fallback, status ?run_token=
+  {
+    const { transports: p22Transports } = createMockTransports();
+    const prevEnvTok = process.env.ENGINE_AUTH_TOKEN;
+    const prevVercelEnv = process.env.VERCEL;
+    try {
+      process.env.ENGINE_AUTH_TOKEN = '  vercel-env-tok-092  ';
+      process.env.VERCEL = '1';
+      const vHealthResp = await handleRequest(
+        new Request('https://truth-app-dashboard.vercel.app/api/debate/health', { method: 'GET' }),
+        { transports: p22Transports },
+      );
+      const vHealthJson = (await vHealthResp.json()) as Record<string, unknown>;
+
+      const vBadKeyResp = await handleRequest(
+        new Request('https://truth-app-dashboard.vercel.app/api/debate/start', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-odv1-key': 'wrong-key' },
+          body: JSON.stringify({
+            topic: 'Test',
+            defender: { engine: 'minimax4', profile: 'oracle' },
+            challenger: { engine: 'spark', profile: 'plain' },
+          }),
+        }),
+        { transports: p22Transports },
+      );
+
+      const vFailClosedResp = await handleRequest(
+        new Request('https://truth-app-dashboard.vercel.app/api/debate/start', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-odv1-key': 'vercel-env-tok-092' },
+          body: JSON.stringify({
+            topic: 'Test',
+            defender: { engine: 'minimax4', profile: 'oracle' },
+            challenger: { engine: 'spark', profile: 'plain' },
+          }),
+        }),
+        { authToken: '', transports: p22Transports },
+      );
+
+      const vStartResp = await handleRequest(
+        new Request('https://truth-app-dashboard.vercel.app/api/debate/start', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-odv1-key': 'vercel-env-tok-092' },
+          body: JSON.stringify({
+            topic: 'Did Christ have a biological father?',
+            defender: { engine: 'minimax4', profile: 'oracle' },
+            challenger: { engine: 'spark', profile: 'plain' },
+            auto_chain: false,
+          }),
+        }),
+        { transports: p22Transports },
+      );
+      const vStartJson = (await vStartResp.json()) as Record<string, unknown>;
+      const vTok = String(vStartJson.run_token || '');
+
+      const vStatusQueryResp = await handleRequest(
+        new Request(`https://truth-app-dashboard.vercel.app/api/debate/status?run_token=${encodeURIComponent(vTok)}`, {
+          method: 'GET',
+          headers: { 'x-odv1-key': 'vercel-env-tok-092' },
+        }),
+        { transports: p22Transports },
+      );
+      const vStatusQueryJson = (await vStatusQueryResp.json()) as Record<string, unknown>;
+
+      const vStatusPathResp = await handleRequest(
+        new Request(`https://truth-app-dashboard.vercel.app/api/debate/status/${encodeURIComponent(vTok)}`, {
+          method: 'GET',
+          headers: { authorization: 'Bearer vercel-env-tok-092' },
+        }),
+        { transports: p22Transports },
+      );
+      const vStatusPathJson = (await vStatusPathResp.json()) as Record<string, unknown>;
+
+      check(
+        'P6-22 (#1696 Vercel routes & dual auth) /api/debate/health|start|status(?run_token & /:run_token), x-odv1-key + Bearer, trimmed process.env, fail-closed 503',
+        vHealthResp.status === 200 &&
+          vHealthJson.service_version === '0.9.2' &&
+          vHealthJson.runtime === 'vercel-fluid-node' &&
+          vBadKeyResp.status === 401 &&
+          vFailClosedResp.status === 503 &&
+          vStartResp.status === 202 &&
+          vTok.length > 0 &&
+          Array.isArray(vStartJson.panel_expected) &&
+          vStatusQueryResp.status === 200 &&
+          vStatusQueryJson.run_token === vTok &&
+          vStatusPathResp.status === 200 &&
+          vStatusPathJson.run_token === vTok,
+        `rt=${vHealthJson.runtime} bad=${vBadKeyResp.status} fc=${vFailClosedResp.status} start=${vStartResp.status} sq=${vStatusQueryResp.status} sp=${vStatusPathResp.status}`,
+      );
+    } finally {
+      if (prevEnvTok === undefined) delete process.env.ENGINE_AUTH_TOKEN;
+      else process.env.ENGINE_AUTH_TOKEN = prevEnvTok;
+      if (prevVercelEnv === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercelEnv;
+    }
+  }
+
+  // P6-23: #1696/#1698 Autonomous async:true waitUntil self-chaining E2E + x-odv1-key forwarding + 503 retry + expected_stage idempotency + metrics
+  {
+    const p23Mock = makeV18MockDb();
+    const p23OrigLlm = p23Mock.transports.llm;
+    p23Mock.transports.llm = {
+      async call(req) {
+        if (req.stage === 'ACCEPT_POSTURE') return { text: p19FullReply };
+        if (req.stage === 'PANEL_JUDGING') {
+          return {
+            text: JSON.stringify({
+              verdict_tag: 'HELD',
+              defense_standing: 'SELF-SUPPORTED',
+              challenge_standing: 'PROP-DEPENDENT',
+              conceded_links: 0,
+              challenger_conceded_links: 1,
+              drv_items: [],
+            }),
+          };
+        }
+        return p23OrigLlm.call(req);
+      },
+    };
+    const pendingTasks: Promise<unknown>[] = [];
+    const chainCalls: Array<{ url: string; odv1Key: string | null; body: Record<string, unknown>; status: number }> = [];
+    const metricLog: Array<{ stage: string; outcome: string; durationMs: number }> = [];
+    let failFirstChainOnce = true;
+
+    const p23RouterOpts: Parameters<typeof handleRequest>[1] = {
+      authToken: 'chain-secret-092',
+      transports: p23Mock.transports,
+      chainRetryDelaysMs: [5, 5],
+      waitUntil(p) {
+        pendingTasks.push(p);
+      },
+      onStageMetric(stage, outcome, durationMs) {
+        metricLog.push({ stage, outcome, durationMs });
+      },
+      fetchImpl: (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        const hdrs = new Headers(init?.headers);
+        const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+        if (failFirstChainOnce) {
+          failFirstChainOnce = false;
+          chainCalls.push({ url, odv1Key: hdrs.get('x-odv1-key'), body, status: 503 });
+          return new Response(JSON.stringify({ ok: false, error: 'transient 503' }), { status: 503 });
+        }
+        const resp = await handleRequest(
+          new Request(url, { method: init?.method || 'POST', headers: hdrs, body: init?.body }),
+          p23RouterOpts,
+        );
+        chainCalls.push({ url, odv1Key: hdrs.get('x-odv1-key'), body, status: resp.status });
+        return resp;
+      }) as typeof fetch,
+    };
+
+    const startResp23 = await handleRequest(
+      new Request('http://127.0.0.1:3000/api/debate/start', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-odv1-key': 'chain-secret-092',
+          'x-forwarded-host': 'truth-app-dashboard.vercel.app',
+          'x-forwarded-proto': 'https',
+        },
+        body: JSON.stringify({
+          topic: 'Did Christ have a biological father?',
+          defender: { engine: 'minimax4', profile: 'oracle' },
+          challenger: { engine: 'spark', profile: 'plain' },
+          auto_chain: true,
+        }),
+      }),
+      p23RouterOpts,
+    );
+    const startJson23 = (await startResp23.json()) as Record<string, unknown>;
+    const tok23 = String(startJson23.run_token || '');
+
+    // Drain every recursively enqueued waitUntil task until the entire debate reaches DONE
+    let drained = 0;
+    while (drained < pendingTasks.length) {
+      await pendingTasks[drained++];
+    }
+
+    const finalCp23 = await p23Mock.transports.checkpoints!.load(tok23);
+    // Stale expected_stage idempotency check
+    const staleResp23 = await handleRequest(
+      new Request('https://truth-app-dashboard.vercel.app/api/debate/step', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-odv1-key': 'chain-secret-092' },
+        body: JSON.stringify({ run_token: tok23, expected_stage: 'PRE_CHECKS', auto_chain: true, async: true }),
+      }),
+      p23RouterOpts,
+    );
+    const staleJson23 = (await staleResp23.json()) as Record<string, unknown>;
+
+    check(
+      'P6-23 (#1696/#1698 autonomous async self-chain) /api/debate/start chains via x-forwarded-host + x-odv1-key, survives transient 503 retry, completes to DONE, enforces expected_stage idempotency, emits metrics',
+      startResp23.status === 202 &&
+        startJson23.auto_chained === true &&
+        finalCp23?.done === true &&
+        finalCp23?.stage_cursor === 'DONE' &&
+        chainCalls.length >= 15 &&
+        chainCalls[0].status === 503 &&
+        chainCalls[1].status === 202 &&
+        chainCalls.every(
+          c =>
+            c.url === 'https://truth-app-dashboard.vercel.app/api/debate/step' &&
+            c.odv1Key === 'chain-secret-092' &&
+            c.body.async === true &&
+            typeof c.body.expected_stage === 'string',
+        ) &&
+        staleResp23.status === 200 &&
+        staleJson23.skipped === true &&
+        staleJson23.reason === 'stage_already_advanced' &&
+        metricLog.some(m => m.stage === 'INIT_SEATS' && m.outcome === 'ok') &&
+        metricLog.some(m => m.stage === 'DONE' && m.outcome === 'skipped'),
+      `chains=${chainCalls.length} done=${finalCp23?.done} stage=${finalCp23?.stage_cursor} staleSkip=${staleJson23.skipped} metrics=${metricLog.length}`,
+    );
+  }
+
+  // P6-24: #1696/#1697 Omitted defender.fam/challenger.fam + mixed-case engine/profile resolves cleanly from model_catalog
+  {
+    const p24ObservedFams: Record<string, string> = {};
+    const p24Mock = makeV18MockDb();
+    const p24OrigLlm = p24Mock.transports.llm;
+    p24Mock.transports.llm = {
+      async call(req) {
+        if (req.stage === 'ROUND_D1' || req.stage === 'ROUND_C1') {
+          p24ObservedFams[req.stage] = `${req.seat}:${req.fam}:${req.model}`;
+        }
+        if (req.stage === 'ACCEPT_POSTURE') return { text: p19FullReply };
+        if (req.stage === 'PANEL_JUDGING') {
+          return {
+            text: JSON.stringify({
+              verdict_tag: 'HELD',
+              defense_standing: 'SELF-SUPPORTED',
+              challenge_standing: 'PROP-DEPENDENT',
+              conceded_links: 0,
+              challenger_conceded_links: 1,
+              drv_items: [],
+            }),
+          };
+        }
+        return p24OrigLlm.call(req);
+      },
+    };
+    const p24Fin = await runDebateToCompletion(
+      createInitialCheckpoint({
+        topic: 'Did Christ have a biological father?',
+        defender: { engine: ' MiniMax4 ', profile: 'ORACLE' as 'oracle' },
+        challenger: { engine: 'SPARK', profile: 'Plain' as 'plain' },
+      }),
+      p24Mock.transports,
+    );
+    check(
+      'P6-24 (#1696/#1697 omitted fam + mixed-case normalization) resolves minimax4->openrouter & spark->meta from model_catalog and seats Roster v18 panel',
+      p24Fin.done === true &&
+        p24Fin.seats?.defender.seat === 'minimax4' &&
+        p24Fin.seats?.defender.fam === 'openrouter' &&
+        p24Fin.seats?.challenger.seat === 'spark' &&
+        p24Fin.seats?.challenger.fam === 'meta' &&
+        p24Fin.seats?.judges.map(j => j.seat).join(',') === 'qwen4max,sol,chatgpt' &&
+        p24ObservedFams.ROUND_D1 === 'minimax4:openrouter:minimax/minimax-m4' &&
+        p24ObservedFams.ROUND_C1 === 'spark:meta:meta-muse-spark',
+      `D1=${p24ObservedFams.ROUND_D1} C1=${p24ObservedFams.ROUND_C1}`,
+    );
+  }
+
+  // P6-25: #1696 Vercel VERCEL_DEFAULT_PROVIDER_TIMEOUT_MS = 720_000 + env override precedence
+  {
+    const tVercelDef = resolveDefaultProviderTimeoutMs({ VERCEL: '1' }, false);
+    const tVercelEnv = resolveDefaultProviderTimeoutMs({ VERCEL: '1', VERCEL_PROVIDER_TIMEOUT_MS: '600000' }, false);
+    const tEdgeEnv = resolveDefaultProviderTimeoutMs({ VERCEL: '1', EDGE_PROVIDER_TIMEOUT_MS: '450000' }, false);
+    const tDeno = resolveDefaultProviderTimeoutMs({ VERCEL: undefined }, true);
+    const tNode = resolveDefaultProviderTimeoutMs({ VERCEL: undefined }, false);
+    check(
+      'P6-25 (#1696 Vercel timeout) resolves 720000ms on VERCEL=1, respects VERCEL_PROVIDER_TIMEOUT_MS/EDGE_PROVIDER_TIMEOUT_MS overrides, preserves Deno 330000 & Node 1500000',
+      VERCEL_DEFAULT_PROVIDER_TIMEOUT_MS === 720_000 &&
+        tVercelDef === 720_000 &&
+        tVercelEnv === 600_000 &&
+        tEdgeEnv === 450_000 &&
+        tDeno === 330_000 &&
+        tNode === PROVIDER_TIMEOUT_MS,
+      `vercel=${tVercelDef} vEnv=${tVercelEnv} eEnv=${tEdgeEnv} deno=${tDeno} node=${tNode}`,
+    );
+  }
 
   console.log(`\nPhase 6 Cutover Summary: ${passed} PASS, ${failed} FAIL`);
   if (failed > 0) process.exit(1);
