@@ -1,5 +1,5 @@
 /**
- * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.6).
+ * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.7).
  *
  * Verifies:
  * - V-1: `vercel-dashboard/package.json`, `vercel.json`, `tsconfig.json`, and all 8 static `public/*` files
@@ -21,9 +21,9 @@
  * - V-9: (#1722 v0.9.5) Checkpointed `*B` retry stage split (`ROUND_D1B..ROUND_C4B`): 1 LLM call per `stepDebate`,
  *        JSON checkpoint round-trip of `pending_round_retry`, `BAR.strike` after retry, missing-pending salvage,
  *        and legacy `stageRoundsD1C4` sequential compatibility
- * - V-10: (#1727/#1728 v0.9.6) Checkpointed `PANEL_RESERVE_SUB` & `REREAD_AND_GATE` splits + per-call `timeout_ms`
- *         override in `postWithRetry` + per-slot timing logs + `buildRecordDebateRowBody` `engine` field &
- *         `stagePersistAndDrive` null-`debate_id` fallback creation (`V-10d`)
+ * - V-10: (#1727/#1728/#1731 v0.9.7) Checkpointed `PANEL_RESERVE_SUB` & `REREAD_AND_GATE` splits + per-call `timeout_ms`
+ *         override in `postWithRetry` + per-slot timing logs + `buildRecordDebateRowBody` `engine` & `guards_loaded` int4 +
+ *         `stagePersistAndDrive` null-`debate_id` fallback + PostgREST error body propagation (`V-10e`)
  */
 
 import crypto from 'node:crypto';
@@ -34,7 +34,7 @@ import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
 import { PANEL_CALL_TIMEOUT_MS } from '../orchestrator/stages_panel.ts';
 import { buildRecordDebateRowBody, stageEarlySave, stagePersistAndDrive } from '../orchestrator/stages_persist.ts';
 import { stageRoundsD1C4 } from '../orchestrator/stages_rounds.ts';
-import { createLiveLlmTransport, createMockTransports } from '../orchestrator/transports.ts';
+import { createLiveDbTransport, createLiveLlmTransport, createMockTransports } from '../orchestrator/transports.ts';
 import { dispatchVercelDebateRequest } from '../../../../vercel-dashboard/lib/vercel_adapter.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -57,7 +57,7 @@ function check(name: string, cond: boolean, detail = ''): void {
 }
 
 async function main(): Promise<void> {
-  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.6) ===');
+  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.7) ===');
 
   // V-1: Config files + all 8 untouched static dashboard files
   const pkg = JSON.parse(fs.readFileSync(path.join(VERCEL_DIR, 'package.json'), 'utf8')) as Record<string, unknown>;
@@ -184,7 +184,7 @@ async function main(): Promise<void> {
   check(
     'V-3 vercel_adapter.ts + synced vercel-dashboard/engine/index.ts emit debate.stage.completed & debate.stage.duration_ms metrics, enqueue waitUntil chain, and honor expected_stage skip',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.9.6' &&
+      healthJson.service_version === '0.9.7' &&
       startResp.status === 202 &&
       chainedUrl === 'https://truth-app-dashboard.vercel.app/api/debate/step' &&
       chainedBody.expected_stage === 'PRE_CHECKS' &&
@@ -822,6 +822,79 @@ async function main(): Promise<void> {
         ((jdgRpc?.payload as { payload?: Record<string, unknown> } | undefined)?.payload?.debate_id) === fallbackId &&
         (drvRpc?.payload as Record<string, unknown> | undefined)?.p_debate_id === fallbackId;
 
+      // (e) (#1731 v0.9.7) buildRecordDebateRowBody.guards_loaded is always an integer (int4) +
+      //     PostgREST rpcPost & restGet surface server HTTP error body text
+      const rowWithArr = buildRecordDebateRowBody(
+        {
+          ...cpAfterRG,
+          arsenal_raw: {
+            guards_text: '',
+            conclusions_text: '',
+            tensions_text: '',
+            served_labels: [],
+            guards_loaded: ['DG-1', 'DG-5', 'DG-8'],
+          },
+        },
+        false,
+      );
+      const rowNoRaw = buildRecordDebateRowBody({ ...cpAfterRG, arsenal_raw: null }, false);
+      const rowWithNum = buildRecordDebateRowBody(
+        {
+          ...cpAfterRG,
+          arsenal_raw: {
+            guards_text: '',
+            conclusions_text: '',
+            tensions_text: '',
+            served_labels: [],
+            guards_loaded: 30,
+          },
+        },
+        false,
+      );
+      const errDb = createLiveDbTransport({
+        supabaseUrl: 'https://mock.supabase.co',
+        anonKey: 'anon-k',
+        serviceRoleKey: 'srk-k',
+        maxWriteTries: 1,
+        writeRetryDelayMs: 0,
+        fetchImpl: (async (url: unknown) => {
+          const u = String(url);
+          if (u.includes('/rpc/')) {
+            return new Response(
+              JSON.stringify({ code: '22P02', message: 'invalid input syntax for type integer: "DG-1"' }),
+              { status: 400 },
+            );
+          }
+          return new Response(
+            JSON.stringify({ code: '42703', message: 'column lexicon_words.bad_col does not exist' }),
+            { status: 400 },
+          );
+        }) as unknown as typeof fetch,
+      });
+      let rpcErrMsg = '';
+      try {
+        await errDb.recordDebateRow({ payload: { topic: 'x' } });
+      } catch (e) {
+        rpcErrMsg = e instanceof Error ? e.message : String(e);
+      }
+      let getErrMsg = '';
+      try {
+        await errDb.readActiveModels();
+      } catch (e) {
+        getErrMsg = e instanceof Error ? e.message : String(e);
+      }
+      const v10eOk =
+        typeof rowWithArr.guards_loaded === 'number' &&
+        rowWithArr.guards_loaded === 3 &&
+        typeof rowNoRaw.guards_loaded === 'number' &&
+        rowNoRaw.guards_loaded === (cpAfterRG.arsenal?.guards || []).length &&
+        typeof rowWithNum.guards_loaded === 'number' &&
+        rowWithNum.guards_loaded === 30 &&
+        rpcErrMsg.includes('HTTP 400:') &&
+        rpcErrMsg.includes('invalid input syntax for type integer') &&
+        getErrMsg.includes('HTTP 400:') &&
+        getErrMsg.includes('does not exist');
+
       const slotSeatsAfterSub = cpAfterSub.panel_judgments.map(j => j.seat);
       const pjJudgeCalls = pjCalls.filter(c => c.stage === 'PANEL_JUDGING');
       const hasTimingLogs =
@@ -831,7 +904,7 @@ async function main(): Promise<void> {
         v10Logs.some(l => l.includes('stage=PANEL_REREAD') && l.includes('phase=reread'));
 
       check(
-        'V-10 (#1727/#1728 v0.9.6) PANEL_RESERVE_SUB & REREAD_AND_GATE splits, per-call timeout_ms override, per-slot timing logs, and record_debate_row engine + null debate_id fallback verified',
+        'V-10 (#1727/#1728/#1731 v0.9.7) PANEL_RESERVE_SUB & REREAD_AND_GATE splits, timeout_ms, timing logs, record_debate_row engine + guards_loaded int4 + null debate_id fallback, and PostgREST error body verified',
         cp.stage_cursor === 'PANEL_JUDGING' &&
           cpAfterPJ.stage_cursor === 'PANEL_RESERVE_SUB' &&
           cpAfterPJ.pending_panel_sub?.failed_slot_idx === 1 &&
@@ -867,8 +940,9 @@ async function main(): Promise<void> {
           timeoutErrMsg.includes('timed out after 40ms') &&
           tOutElapsed < 2000 &&
           hasTimingLogs &&
-          v10dOk,
-        `pjNext=${cpAfterPJ.stage_cursor} subSlots=[${slotSeatsAfterSub.join(',')}] sbNext=${cpAfterSB.stage_cursor} rgNext=${cpAfterRG.stage_cursor} tOut=${tOutElapsed}ms(tries=${timeoutAttempts}) logs=${v10Logs.length} v10d=${v10dOk}`,
+          v10dOk &&
+          v10eOk,
+        `pjNext=${cpAfterPJ.stage_cursor} subSlots=[${slotSeatsAfterSub.join(',')}] sbNext=${cpAfterSB.stage_cursor} rgNext=${cpAfterRG.stage_cursor} tOut=${tOutElapsed}ms(tries=${timeoutAttempts}) logs=${v10Logs.length} v10d=${v10dOk} v10e=${v10eOk}`,
       );
     } finally {
       console.log = origLog;

@@ -346,7 +346,12 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     run_token: cp.run_token,
     debate_date: date,
     data_class: salvage ? 'contested' : 'study',
-    guards_loaded: cp.arsenal_raw?.guards_loaded || (cp.arsenal?.guards || []).map(g => `DG-${g.rule_num ?? '?'}`),
+    guards_loaded:
+      typeof cp.arsenal_raw?.guards_loaded === 'number'
+        ? cp.arsenal_raw.guards_loaded
+        : Array.isArray(cp.arsenal_raw?.guards_loaded)
+          ? cp.arsenal_raw.guards_loaded.length
+          : (cp.arsenal?.guards || []).length,
     panel_expected: cp.seats?.panel_expected || cp.seats?.judges.map(j => j.seat) || [],
     // Crossed round columns: claude_r1/claude_r2/engine_r3/defender_r4 = Defender; engine_r1/engine_r2/challenger_r3/challenger_r4 = Challenger
     claude_r1: cp.rounds.CR1 || '',

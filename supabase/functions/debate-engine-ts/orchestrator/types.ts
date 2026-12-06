@@ -171,7 +171,7 @@ export interface ArsenalRawData {
   conclusions_text: string;
   tensions_text: string;
   served_labels: string[];
-  guards_loaded: string[];
+  guards_loaded: string[] | number;
   sight_links?: Array<Record<string, unknown>>;
 }
 

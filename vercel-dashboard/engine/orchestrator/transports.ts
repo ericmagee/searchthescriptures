@@ -842,7 +842,10 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
     const res = await fetchFn(`${base}/rest/v1/${path}`, {
       headers: { apikey: key, authorization: `Bearer ${key}` },
     });
-    if (!res.ok) throw new Error(`Supabase GET ${path} failed: HTTP ${res.status}`);
+    if (!res.ok) {
+      const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+      throw new Error(`Supabase GET ${path} failed: HTTP ${res.status}${errText ? ': ' + errText.slice(0, 300) : ''}`);
+    }
     return (await res.json()) as T;
   }
 
@@ -867,7 +870,10 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
           body: JSON.stringify(body),
         });
         if (!res.ok) {
-          const err = new Error(`Supabase RPC ${fnName} failed: HTTP ${res.status}`);
+          const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+          const err = new Error(
+            `Supabase RPC ${fnName} failed: HTTP ${res.status}${errText ? ': ' + errText.slice(0, 300) : ''}`,
+          );
           if (TRANSIENT_HTTP_STATUSES.has(res.status) && attempt < tries) {
             lastErr = err;
             if (writeDelayMs > 0) await new Promise(r => setTimeout(r, writeDelayMs));
