@@ -1,0 +1,1149 @@
+{
+  "base": "live_snapshots/wf_main_rev47_v2_readback.json",
+  "base_versionId": "8b538e4f-fe6e-4bfc-898a-c6c591979bd9",
+  "patch": "candidate/rev48_bugfixes/patch_rev48_bugfixes.json",
+  "patch_sha256": "250676c27bb089bea127c82f444aa79b86665b6612b0bd1198be9f6c53a1c351",
+  "lib_lines_changed": [
+    {
+      "lib_index": 286,
+      "users": [
+        "Alt Gate Build",
+        "Alt Gate Record",
+        "Alt Judge Enforcer Build",
+        "Alt Judge Enforcer Record",
+        "Alt Send Back Build",
+        "Alt Send Back Record",
+        "Alternate Build",
+        "Alternate Cure Build",
+        "Alternate Cure Normalize",
+        "Alternate Merge 1",
+        "Alternate Merge Seat",
+        "Alternate Payloads",
+        "Cure Build",
+        "Cure Check",
+        "Cure Normalize",
+        "Extract Independent Verdict",
+        "Gate Build",
+        "Gate Record",
+        "Judge Enforcer Build",
+        "Judge Enforcer Record",
+        "Panel Cure Build 1",
+        "Panel Cure Build 2",
+        "Panel Cure Build 3",
+        "Panel Cure Check",
+        "Panel Cure Normalize 1",
+        "Panel Cure Normalize 2",
+        "Panel Cure Normalize 3",
+        "Panel Payloads",
+        "R2 Alt Gate Build",
+        "R2 Alt Gate Record",
+        "R2 Alt Judge Enforcer Build",
+        "R2 Alt Judge Enforcer Record",
+        "R2 Alt Send Back Build",
+        "R2 Alt Send Back Record",
+        "R2 Alternate Build",
+        "R2 Alternate Cure Build",
+        "R2 Alternate Cure Normalize",
+        "R2 Alternate Merge",
+        "R2 Alternate Merge Seat",
+        "R2 Alternate Payloads",
+        "Send Back Build",
+        "Send Back Record",
+        "Late Gate Build",
+        "Alt Late Gate Build",
+        "R2 Alt Late Gate Build",
+        "Alternate Merge ERT",
+        "Alternate Merge CPD",
+        "__RL"
+      ],
+      "old_sha256": "4d20935714d53b0550cd0c6cf4ba8c2ad68309004b21a503dc96306498aaa6c8",
+      "new_sha256": "864ff9a69d9acd381cc9c9fc8919b9d3b70e23d6b177bb7ab4cfefaa21d1147c",
+      "old_len": 303,
+      "new_len": 449
+    },
+    {
+      "lib_index": 514,
+      "users": [
+        "Alt Gate Build",
+        "Alt Gate Record",
+        "Alternate Build",
+        "Alternate Cure Build",
+        "Alternate Cure Normalize",
+        "Alternate Merge 1",
+        "Alternate Merge Seat",
+        "Alternate Payloads",
+        "Cure Build",
+        "Cure Check",
+        "Cure Normalize",
+        "Extract Independent Verdict",
+        "Gate Build",
+        "Gate Record",
+        "Panel Cure Build 1",
+        "Panel Cure Build 2",
+        "Panel Cure Build 3",
+        "Panel Cure Check",
+        "Panel Cure Normalize 1",
+        "Panel Cure Normalize 2",
+        "Panel Cure Normalize 3",
+        "Panel Payloads",
+        "R2 Alt Gate Build",
+        "R2 Alt Gate Record",
+        "R2 Alternate Build",
+        "R2 Alternate Cure Build",
+        "R2 Alternate Cure Normalize",
+        "R2 Alternate Merge",
+        "R2 Alternate Merge Seat",
+        "R2 Alternate Payloads",
+        "Late Gate Build",
+        "Alt Late Gate Build",
+        "R2 Alt Late Gate Build"
+      ],
+      "old_sha256": "d99706b4554e832e1e6ab41e9bddd3b710d81cc343d262b8445491ae4c3aee95",
+      "new_sha256": "7c0459f87fafc46ac0ae162e28e0e20b26afd4c3138a335b95f68de1505c75b7",
+      "old_len": 467,
+      "new_len": 466
+    },
+    {
+      "lib_index": 701,
+      "users": [
+        "Alternate Cure Normalize",
+        "Alternate Merge Seat",
+        "Cure Check",
+        "Cure Normalize",
+        "Panel Cure Check",
+        "Panel Cure Normalize 1",
+        "Panel Cure Normalize 2",
+        "Panel Cure Normalize 3",
+        "R2 Alternate Cure Normalize",
+        "R2 Alternate Merge Seat"
+      ],
+      "old_sha256": "254942809f6559235affb8a0c58eb21fc7cd5e61ff559129abfc2dc5884dbc7c",
+      "new_sha256": "5b7cba6ca9de16c7225f170f9b29745dd37c4503afa65b18cf0b4613b5f187b7",
+      "old_len": 4746,
+      "new_len": 4802
+    },
+    {
+      "lib_index": 1212,
+      "users": [
+        "Alternate Cure Normalize",
+        "Alternate Merge Seat",
+        "Cure Check",
+        "Cure Normalize",
+        "Panel Cure Check",
+        "Panel Cure Normalize 1",
+        "Panel Cure Normalize 2",
+        "Panel Cure Normalize 3",
+        "R2 Alternate Cure Normalize",
+        "R2 Alternate Merge Seat"
+      ],
+      "old_sha256": "054c61bb5d6819798720782e5efa8047c55ea7d46ebe0239813c50cd812854e3",
+      "new_sha256": "86d799566efac9e7b020b266aceda3ed3e07097ea884f5670492c790c82f8557",
+      "old_len": 1087,
+      "new_len": 1089
+    },
+    {
+      "lib_index": 1311,
+      "users": [
+        "Alternate Merge Seat",
+        "Cure Check",
+        "Panel Cure Check",
+        "R2 Alternate Merge Seat"
+      ],
+      "old_sha256": "e5f3c4525fb5c69ec19f849faa2f3ca07fa6385dee16f8d0c479b24703c8d8b2",
+      "new_sha256": "435164bd05de3f7763171bb13582c421d2b2805196a94b2b6a9ebc7d35a60dd9",
+      "old_len": 792,
+      "new_len": 775
+    },
+    {
+      "lib_index": 1424,
+      "users": [
+        "Alt Gate Build",
+        "Alt Gate Record",
+        "Alternate Merge 1",
+        "Alternate Merge Seat",
+        "Gate Build",
+        "Gate Record",
+        "R2 Alt Gate Build",
+        "R2 Alt Gate Record",
+        "R2 Alternate Merge",
+        "R2 Alternate Merge Seat",
+        "Late Gate Build",
+        "Alt Late Gate Build",
+        "R2 Alt Late Gate Build"
+      ],
+      "old_sha256": "f688dafdb1907082d928b853764f111338238c5bf01aa79bac37fa491f5ae5bf",
+      "new_sha256": "3c4ad3a272bdc4e7685e698d88c0488e34255bb3dc803d6019c316c29a2ed170",
+      "old_len": 641,
+      "new_len": 820
+    },
+    {
+      "lib_index": 1426,
+      "users": [
+        "Alt Gate Build",
+        "Alt Gate Record",
+        "Alternate Merge 1",
+        "Alternate Merge Seat",
+        "Gate Build",
+        "Gate Record",
+        "R2 Alt Gate Build",
+        "R2 Alt Gate Record",
+        "R2 Alternate Merge",
+        "R2 Alternate Merge Seat",
+        "Late Gate Build",
+        "Alt Late Gate Build",
+        "R2 Alt Late Gate Build"
+      ],
+      "old_sha256": "76427252541d7e63a208f19a765178dbf23224cb1017556fb66ada76e9fc5463",
+      "new_sha256": "ac2cc3b24a13289e53759b6f2ba18770ecc942d30b79070189278a77f38a6db8",
+      "old_len": 1963,
+      "new_len": 2052
+    },
+    {
+      "lib_index": 1477,
+      "users": [
+        "Alt Gate Build",
+        "Alt Gate Record",
+        "Alternate Merge 1",
+        "Alternate Merge Seat",
+        "Gate Build",
+        "Gate Record",
+        "R2 Alt Gate Build",
+        "R2 Alt Gate Record",
+        "R2 Alternate Merge",
+        "R2 Alternate Merge Seat",
+        "Late Gate Build",
+        "Alt Late Gate Build",
+        "R2 Alt Late Gate Build"
+      ],
+      "old_sha256": "5c6a00e03770c4948278af4a42c6cd9a6e17548789a446c439abacd8d134fd11",
+      "new_sha256": "f9748d95b7e1dc7b8282e13ba435755cc533797da4dcf5fc9b340a269462e145",
+      "old_len": 17700,
+      "new_len": 17721
+    },
+    {
+      "lib_index": 2277,
+      "users": [
+        "Alternate Payloads",
+        "Extract Independent Verdict",
+        "Panel Payloads",
+        "R2 Alternate Payloads"
+      ],
+      "old_sha256": "e0f8978d649996b2fa4f47cf23579da27dfaa638a75b2203dd1fbc03b8e596c0",
+      "new_sha256": "3f9e79b4f1b02c8cd2c54db77524f56c0d1413713c455a084116d87f53d1fffa",
+      "old_len": 16385,
+      "new_len": 16442
+    },
+    {
+      "lib_index": 2674,
+      "users": [
+        "Alt Send Back Record",
+        "R2 Alt Send Back Record",
+        "Send Back Record"
+      ],
+      "old_sha256": "07fc6d830b04bc31d30cf40f932415534dc16d586f46711923390413ae1b6d40",
+      "new_sha256": "636b40dde9a2093f501b3b0d28a6dc9a4d00f761134aa33c7ca5af24b76acb16",
+      "old_len": 291,
+      "new_len": 326
+    },
+    {
+      "lib_index": 2918,
+      "users": [
+        "Alt Judge Enforcer Build",
+        "Alt Send Back Build",
+        "Judge Enforcer Build",
+        "R2 Alt Judge Enforcer Build",
+        "R2 Alt Send Back Build",
+        "Send Back Build"
+      ],
+      "old_sha256": "3389e121250f38625c49c276fb4c73f1b18c6979e7d4ab8905fe2754a3a17ed9",
+      "new_sha256": "2dc0e8aa5ddc7fe40102f32bdfed02e625f0c72759478905cfe46aa23a12b29f",
+      "old_len": 474,
+      "new_len": 347
+    },
+    {
+      "lib_index": 3897,
+      "users": [
+        "PRESS LAYERS"
+      ],
+      "old_sha256": "d728a0b4b9785faf178a0f33e7d10d7c1d8105ec95fa2e42530d0d4d5575e7db",
+      "new_sha256": "d201a21ed758a79395e47f509036ebcea09d4b6747fa7f52a55fd2c415ede032",
+      "old_len": 365,
+      "new_len": 504
+    }
+  ],
+  "map_n_changed": {
+    "Alt Gate Build": {
+      "old": 329152,
+      "new": 329586
+    },
+    "Alt Gate Record": {
+      "old": 442681,
+      "new": 443115
+    },
+    "Alt Judge Enforcer Build": {
+      "old": 158857,
+      "new": 158876
+    },
+    "Alt Judge Enforcer Record": {
+      "old": 76423,
+      "new": 76569
+    },
+    "Alt Send Back Build": {
+      "old": 235430,
+      "new": 235449
+    },
+    "Alt Send Back Record": {
+      "old": 248471,
+      "new": 248652
+    },
+    "Alternate Build": {
+      "old": 105709,
+      "new": 105854
+    },
+    "Alternate Cure Build": {
+      "old": 104501,
+      "new": 104646
+    },
+    "Alternate Cure Normalize": {
+      "old": 273682,
+      "new": 273885
+    },
+    "Alternate Merge 1": {
+      "old": 233976,
+      "new": 234410
+    },
+    "Alternate Merge Seat": {
+      "old": 466140,
+      "new": 466615
+    },
+    "Alternate Payloads": {
+      "old": 270619,
+      "new": 270821
+    },
+    "Cure Build": {
+      "old": 83991,
+      "new": 84136
+    },
+    "Cure Check": {
+      "old": 332855,
+      "new": 333041
+    },
+    "Cure Normalize": {
+      "old": 273888,
+      "new": 274091
+    },
+    "Extract Independent Verdict": {
+      "old": 281666,
+      "new": 281868
+    },
+    "Gate Build": {
+      "old": 330985,
+      "new": 331419
+    },
+    "Gate Record": {
+      "old": 444492,
+      "new": 444926
+    },
+    "Judge Enforcer Build": {
+      "old": 145759,
+      "new": 145778
+    },
+    "Judge Enforcer Record": {
+      "old": 76205,
+      "new": 76351
+    },
+    "Panel Cure Build 1": {
+      "old": 106038,
+      "new": 106183
+    },
+    "Panel Cure Build 2": {
+      "old": 106038,
+      "new": 106183
+    },
+    "Panel Cure Build 3": {
+      "old": 106038,
+      "new": 106183
+    },
+    "Panel Cure Check": {
+      "old": 332025,
+      "new": 332211
+    },
+    "Panel Cure Normalize 1": {
+      "old": 273904,
+      "new": 274107
+    },
+    "Panel Cure Normalize 2": {
+      "old": 273904,
+      "new": 274107
+    },
+    "Panel Cure Normalize 3": {
+      "old": 273904,
+      "new": 274107
+    },
+    "Panel Payloads": {
+      "old": 276380,
+      "new": 276582
+    },
+    "R2 Alt Gate Build": {
+      "old": 329173,
+      "new": 329607
+    },
+    "R2 Alt Gate Record": {
+      "old": 442717,
+      "new": 443151
+    },
+    "R2 Alt Judge Enforcer Build": {
+      "old": 158899,
+      "new": 158918
+    },
+    "R2 Alt Judge Enforcer Record": {
+      "old": 76462,
+      "new": 76608
+    },
+    "R2 Alt Send Back Build": {
+      "old": 235402,
+      "new": 235421
+    },
+    "R2 Alt Send Back Record": {
+      "old": 248525,
+      "new": 248706
+    },
+    "R2 Alternate Build": {
+      "old": 106086,
+      "new": 106231
+    },
+    "R2 Alternate Cure Build": {
+      "old": 104504,
+      "new": 104649
+    },
+    "R2 Alternate Cure Normalize": {
+      "old": 273688,
+      "new": 273891
+    },
+    "R2 Alternate Merge": {
+      "old": 234036,
+      "new": 234470
+    },
+    "R2 Alternate Merge Seat": {
+      "old": 466164,
+      "new": 466639
+    },
+    "R2 Alternate Payloads": {
+      "old": 270525,
+      "new": 270727
+    },
+    "Send Back Build": {
+      "old": 237028,
+      "new": 237047
+    },
+    "Send Back Record": {
+      "old": 248511,
+      "new": 248692
+    },
+    "Late Gate Build": {
+      "old": 420959,
+      "new": 421393
+    },
+    "Alt Late Gate Build": {
+      "old": 419118,
+      "new": 419552
+    },
+    "R2 Alt Late Gate Build": {
+      "old": 419133,
+      "new": 419567
+    },
+    "Alternate Merge ERT": {
+      "old": 34411,
+      "new": 34557
+    },
+    "Alternate Merge CPD": {
+      "old": 40100,
+      "new": 40246
+    },
+    "__RL": {
+      "old": 17083,
+      "new": 17229
+    },
+    "PRESS LAYERS": {
+      "old": 17814,
+      "new": 17953
+    }
+  },
+  "nodes_changed": [
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Shared Library",
+      "old_sha256": "922a0b753b08fd676442378258224d790ca8e2413a4b1c1907669a3996fb4dd1",
+      "new_sha256": "4b355edb78fa29e0ed5308ae14fdeef9a37203643a1808466ffd195ba804b963",
+      "old_len": 1539607,
+      "new_len": 1540250
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Build Save Body",
+      "old_sha256": "0075d29704a6626ed95c2cacc6c4be2f9d9cefd2b90d0c2d8b6b0afe876ad052",
+      "new_sha256": "6577ef88685b8d07f3855f42185623fd994450f3c315781e682500b3c120fd02",
+      "old_len": 81590,
+      "new_len": 81838,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Init with Guards",
+      "old_sha256": "315f9024a58d4746a3720220475277ed91918f0b7b1c9e34feb6688d2370fccb",
+      "new_sha256": "a1c5999dd08f47dfd3b7121d0220be70e092e8943d3bd4faa379c0628067459c",
+      "old_len": 44263,
+      "new_len": 44362,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Resolve Seats",
+      "old_sha256": "88e37e3958d50e38139bf4d66800310660e32316c0a70d381a3b16e0d9288070",
+      "new_sha256": "be50f3ca4c512771a96b0236dd8d09871ef113ca785e9aafc65c47346e520dd0",
+      "old_len": 6932,
+      "new_len": 7550,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Close Enforcer Build",
+      "old_sha256": "7b83167f8690eb3df205775816bad63ddbe6e673664473e8e4180a9c89d4a9e5",
+      "new_sha256": "7ff57c5af93da21433762ff6e2f61f9cea66841bc75054c09c9fd524417a9663",
+      "old_len": 39142,
+      "new_len": 39401,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Close Batch Split",
+      "old_sha256": "63129ec5c622c91eab454a27749f0d4e0a3e7388be894a94ed441712e9f7a9ca",
+      "new_sha256": "56e3bf7a6a7d1f2bb1b30e748b4ecc0dd02f5eddc48466410a39c2a98ed7db62",
+      "old_len": 1468,
+      "new_len": 2093,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Close Batch Rest Prep",
+      "old_sha256": "7e88eb41f1af780ffae3b9f089d3ea597755f8c416d9f3c1a8486810528041df",
+      "new_sha256": "b6903c7e2fc97857570e74d755ca84b2a0dc0973348f0e5e4b0e7cb9be9558a9",
+      "old_len": 4851,
+      "new_len": 5476,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Close Group Retry Build",
+      "old_sha256": "7e243c54682ac45a04a029dcf438c2b7729df9ea9a27cb5013ef5c6abca2fbf5",
+      "new_sha256": "53976cd3dd17305b90fc3af57d798e6fd814b315b563295c475b439094a7ad3e",
+      "old_len": 971,
+      "new_len": 1813,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Close Enforcer Record",
+      "old_sha256": "2cb768f95fddb2a46c14b600ef64bb937e2be1ed789352440301d2d202f49778",
+      "new_sha256": "0871ec997e3cc558c6fa1f9d0c191ff68bb551ed436a1ffb032a55ccb584e2d9",
+      "old_len": 31423,
+      "new_len": 35271,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Judge Contradiction Build",
+      "old_sha256": "28500f6c5adb04e4d9a8ecd1c5e67213ab6c56139a475c0f929c3be2d7d62bb3",
+      "new_sha256": "1abee0b6d3046df11d413b057e7d54b1102b99263e568b4b6bf98e7cfb54e8ed",
+      "old_len": 12595,
+      "new_len": 12794,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Judge Contradiction Record",
+      "old_sha256": "5dfcf158d725a266649572c819ddf1f5e2f22a722ccb1d1851e504af15215711",
+      "new_sha256": "1de5f474365e7a54d9beb6bac5b11cbd503426c17b8e76d16dfad9f8312f9bfd",
+      "old_len": 25933,
+      "new_len": 28649,
+      "new_computed_dollar": 0
+    }
+  ],
+  "ops": [
+    {
+      "id": "rev48_new45733_3_rl_retracted_forced",
+      "occurrences": 1,
+      "delta_chars": 146,
+      "target": "LIB[286]"
+    },
+    {
+      "id": "rev48_kfcr3_live_status",
+      "occurrences": 1,
+      "delta_chars": -1,
+      "target": "LIB[514]"
+    },
+    {
+      "id": "rev48_kfcr3_live_mlscure_no_link",
+      "occurrences": 1,
+      "delta_chars": 6,
+      "target": "LIB[701]"
+    },
+    {
+      "id": "rev48_kfcr3_live_mlscure_branch",
+      "occurrences": 1,
+      "delta_chars": 50,
+      "target": "LIB[701]"
+    },
+    {
+      "id": "rev48_kfcr3_live_kgls_retract",
+      "occurrences": 1,
+      "delta_chars": 2,
+      "target": "LIB[1212]"
+    },
+    {
+      "id": "rev48_kfcr3_live_curerecompute_apply_retract",
+      "occurrences": 1,
+      "delta_chars": -17,
+      "target": "LIB[1311]"
+    },
+    {
+      "id": "rev48_new45733_3_eapply_rth_and_rt_missing_o",
+      "occurrences": 1,
+      "delta_chars": 179,
+      "target": "LIB[1424]"
+    },
+    {
+      "id": "rev48_new45733_3_eapply_rt_found_o",
+      "occurrences": 1,
+      "delta_chars": 89,
+      "target": "LIB[1426]"
+    },
+    {
+      "id": "rev48_bug45606_2b_pkgrcd_c0_untagged",
+      "occurrences": 1,
+      "delta_chars": 21,
+      "target": "LIB[1477]"
+    },
+    {
+      "id": "rev48_kfcr3_live_emit_line_and_audit",
+      "occurrences": 1,
+      "delta_chars": 57,
+      "target": "LIB[2277]"
+    },
+    {
+      "id": "rev48_new45733_3_pkgecf_retracted_guard",
+      "occurrences": 1,
+      "delta_chars": 35,
+      "target": "LIB[2674]"
+    },
+    {
+      "id": "rev48_new45733_2_ecc_audit_only",
+      "occurrences": 1,
+      "delta_chars": -127,
+      "target": "LIB[2918]"
+    },
+    {
+      "id": "rev48_new45733_4_ply_stacked_blocks",
+      "occurrences": 1,
+      "delta_chars": 139,
+      "target": "LIB[3897]"
+    },
+    {
+      "id": "rev48_new45733_4_build_save_body_oracle_layers",
+      "occurrences": 1,
+      "delta_chars": 248,
+      "target": "Build Save Body"
+    },
+    {
+      "id": "rev48_whole_sight_and_held_conclusions_init_prompt",
+      "occurrences": 1,
+      "delta_chars": 99,
+      "target": "Init with Guards"
+    },
+    {
+      "id": "rev48_new45733_1_resolve_seats_enforcer2_pick",
+      "occurrences": 1,
+      "delta_chars": 499,
+      "target": "Resolve Seats"
+    },
+    {
+      "id": "rev48_new45733_1_resolve_seats_enforcer2_out",
+      "occurrences": 1,
+      "delta_chars": 119,
+      "target": "Resolve Seats"
+    },
+    {
+      "id": "rev48_new45733_1_ceb_ds2",
+      "occurrences": 1,
+      "delta_chars": 67,
+      "target": "Close Enforcer Build"
+    },
+    {
+      "id": "rev48_new45733_1_ceb_copy2_family",
+      "occurrences": 1,
+      "delta_chars": 192,
+      "target": "Close Enforcer Build"
+    },
+    {
+      "id": "rev48_new45733_1_close_batch_split",
+      "occurrences": 1,
+      "delta_chars": 625,
+      "target": "Close Batch Split"
+    },
+    {
+      "id": "rev48_new45733_1_close_batch_rest_prep",
+      "occurrences": 1,
+      "delta_chars": 625,
+      "target": "Close Batch Rest Prep"
+    },
+    {
+      "id": "rev48_new45733_1_close_group_retry_build",
+      "occurrences": 1,
+      "delta_chars": 842,
+      "target": "Close Group Retry Build"
+    },
+    {
+      "id": "rev48_new45733_1_cer_ba_model",
+      "occurrences": 1,
+      "delta_chars": 137,
+      "target": "Close Enforcer Record"
+    },
+    {
+      "id": "rev48_new45733_1_cer_rp_row_model",
+      "occurrences": 1,
+      "delta_chars": 29,
+      "target": "Close Enforcer Record"
+    },
+    {
+      "id": "rev48_new45733_1_cer_row_carry_model",
+      "occurrences": 1,
+      "delta_chars": 15,
+      "target": "Close Enforcer Record"
+    },
+    {
+      "id": "rev48_new45733_1_cer_checkc_p8_and_part1_verse_reversed",
+      "occurrences": 1,
+      "delta_chars": 3545,
+      "target": "Close Enforcer Record"
+    },
+    {
+      "id": "rev48_new45733_1_cer_log_and_model2",
+      "occurrences": 1,
+      "delta_chars": 122,
+      "target": "Close Enforcer Record"
+    },
+    {
+      "id": "rev48_new45733_1_jcb_ds2",
+      "occurrences": 1,
+      "delta_chars": 69,
+      "target": "Judge Contradiction Build"
+    },
+    {
+      "id": "rev48_new45733_1_jcb_copy2_family",
+      "occurrences": 1,
+      "delta_chars": 130,
+      "target": "Judge Contradiction Build"
+    },
+    {
+      "id": "rev48_new45733_1_jcr_rp_row_model",
+      "occurrences": 1,
+      "delta_chars": 29,
+      "target": "Judge Contradiction Record"
+    },
+    {
+      "id": "rev48_new45733_1_jcr_row_carry_model",
+      "occurrences": 1,
+      "delta_chars": 15,
+      "target": "Judge Contradiction Record"
+    },
+    {
+      "id": "rev48_new45733_1_jcr_checkc_p8",
+      "occurrences": 1,
+      "delta_chars": 2552,
+      "target": "Judge Contradiction Record"
+    },
+    {
+      "id": "rev48_new45733_1_jcr_log_and_model2",
+      "occurrences": 1,
+      "delta_chars": 120,
+      "target": "Judge Contradiction Record"
+    }
+  ],
+  "lib_lines_appended": [],
+  "map_added": [],
+  "map_inserted": [],
+  "map_edits": [],
+  "map_moved": [],
+  "idx_built": true,
+  "new_lib_sha16": "742433acd88451fc",
+  "base_lib_sha16": "105aa7d26f8159f1",
+  "new_map_sha16_engine": "3a6149fc33a65270",
+  "base_map_sha16_engine": "38ed629707b3205a",
+  "connections_changed": [],
+  "out": "candidate/rev48_bugfixes/wf_main_rev48_bugfixes.json",
+  "out_sha256": "03f6bab89e5ce442a39d7c2ed5ae48745a5ee635a86542d86811df3efa848e54",
+  "map_sources_changed": [
+    {
+      "entry": "Alt Gate Build",
+      "added": false,
+      "old_n": 329152,
+      "new_n": 329586,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alt Gate Record",
+      "added": false,
+      "old_n": 442681,
+      "new_n": 443115,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alt Judge Enforcer Build",
+      "added": false,
+      "old_n": 158857,
+      "new_n": 158876,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alt Judge Enforcer Record",
+      "added": false,
+      "old_n": 76423,
+      "new_n": 76569,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alt Send Back Build",
+      "added": false,
+      "old_n": 235430,
+      "new_n": 235449,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alt Send Back Record",
+      "added": false,
+      "old_n": 248471,
+      "new_n": 248652,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alternate Build",
+      "added": false,
+      "old_n": 105709,
+      "new_n": 105854,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alternate Cure Build",
+      "added": false,
+      "old_n": 104501,
+      "new_n": 104646,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alternate Cure Normalize",
+      "added": false,
+      "old_n": 273682,
+      "new_n": 273885,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alternate Merge 1",
+      "added": false,
+      "old_n": 233976,
+      "new_n": 234410,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alternate Merge Seat",
+      "added": false,
+      "old_n": 466140,
+      "new_n": 466615,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alternate Payloads",
+      "added": false,
+      "old_n": 270619,
+      "new_n": 270821,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Cure Build",
+      "added": false,
+      "old_n": 83991,
+      "new_n": 84136,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Cure Check",
+      "added": false,
+      "old_n": 332855,
+      "new_n": 333041,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Cure Normalize",
+      "added": false,
+      "old_n": 273888,
+      "new_n": 274091,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Extract Independent Verdict",
+      "added": false,
+      "old_n": 281666,
+      "new_n": 281868,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Gate Build",
+      "added": false,
+      "old_n": 330985,
+      "new_n": 331419,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Gate Record",
+      "added": false,
+      "old_n": 444492,
+      "new_n": 444926,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Judge Enforcer Build",
+      "added": false,
+      "old_n": 145759,
+      "new_n": 145778,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Judge Enforcer Record",
+      "added": false,
+      "old_n": 76205,
+      "new_n": 76351,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Build 1",
+      "added": false,
+      "old_n": 106038,
+      "new_n": 106183,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Build 2",
+      "added": false,
+      "old_n": 106038,
+      "new_n": 106183,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Build 3",
+      "added": false,
+      "old_n": 106038,
+      "new_n": 106183,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Check",
+      "added": false,
+      "old_n": 332025,
+      "new_n": 332211,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Normalize 1",
+      "added": false,
+      "old_n": 273904,
+      "new_n": 274107,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Normalize 2",
+      "added": false,
+      "old_n": 273904,
+      "new_n": 274107,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Cure Normalize 3",
+      "added": false,
+      "old_n": 273904,
+      "new_n": 274107,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Panel Payloads",
+      "added": false,
+      "old_n": 276380,
+      "new_n": 276582,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alt Gate Build",
+      "added": false,
+      "old_n": 329173,
+      "new_n": 329607,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alt Gate Record",
+      "added": false,
+      "old_n": 442717,
+      "new_n": 443151,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alt Judge Enforcer Build",
+      "added": false,
+      "old_n": 158899,
+      "new_n": 158918,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alt Judge Enforcer Record",
+      "added": false,
+      "old_n": 76462,
+      "new_n": 76608,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alt Send Back Build",
+      "added": false,
+      "old_n": 235402,
+      "new_n": 235421,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alt Send Back Record",
+      "added": false,
+      "old_n": 248525,
+      "new_n": 248706,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alternate Build",
+      "added": false,
+      "old_n": 106086,
+      "new_n": 106231,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alternate Cure Build",
+      "added": false,
+      "old_n": 104504,
+      "new_n": 104649,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alternate Cure Normalize",
+      "added": false,
+      "old_n": 273688,
+      "new_n": 273891,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alternate Merge",
+      "added": false,
+      "old_n": 234036,
+      "new_n": 234470,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alternate Merge Seat",
+      "added": false,
+      "old_n": 466164,
+      "new_n": 466639,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alternate Payloads",
+      "added": false,
+      "old_n": 270525,
+      "new_n": 270727,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Send Back Build",
+      "added": false,
+      "old_n": 237028,
+      "new_n": 237047,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Send Back Record",
+      "added": false,
+      "old_n": 248511,
+      "new_n": 248692,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Late Gate Build",
+      "added": false,
+      "old_n": 420959,
+      "new_n": 421393,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alt Late Gate Build",
+      "added": false,
+      "old_n": 419118,
+      "new_n": 419552,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "R2 Alt Late Gate Build",
+      "added": false,
+      "old_n": 419133,
+      "new_n": 419567,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alternate Merge ERT",
+      "added": false,
+      "old_n": 34411,
+      "new_n": 34557,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "Alternate Merge CPD",
+      "added": false,
+      "old_n": 40100,
+      "new_n": 40246,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "__RL",
+      "added": false,
+      "old_n": 17083,
+      "new_n": 17229,
+      "new_computed_dollar": 0
+    },
+    {
+      "entry": "PRESS LAYERS",
+      "added": false,
+      "old_n": 17814,
+      "new_n": 17953,
+      "new_computed_dollar": 0
+    }
+  ],
+  "verify_main": {
+    "checks": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "failures": [],
+    "lib_sha16": "742433acd88451fc",
+    "header_sha": "742433acd88451fc",
+    "map_sha16_engine": "3a6149fc33a65270"
+  },
+  "verify_rest_of_json_identical": true,
+  "verify_no_new_computed_dollar": true,
+  "ok": true
+}

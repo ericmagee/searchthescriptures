@@ -1,0 +1,298 @@
+{
+  "name": "REV48-BUGFIXES-OFFLINE-CANDIDATE",
+  "expect_base_versionId": "8b538e4f-fe6e-4bfc-898a-c6c591979bd9",
+  "expect_base_lib_sha16": "105aa7d26f8159f1",
+  "notes": "Unified Offline Revision 48 Full Staging Package (6 cleanly stacked, independently reversible packages 6->5->4->3->2->1->0) on live Main Rev 47 v2 (8b538e4f-fe6e-4bfc-898a-c6c591979bd9, 508 nodes, 3,953 LIB lines, 82 MAP entries): (1) REV48-NEW45733-2 scopes LIB[2918] __ecC strictly to [AUDIT: LINK n BROKEN BY A CONFIRMED CLOSING CONTRADICTION -- SIDE stamped lines; (2) REV48-NEW45733-3 parses RETRACTED: FORCED <Dn> vs <Cm>. in RL (LIB[286] P.RETRACTED), E-APPLY (LIB[1424], LIB[1426]), and pkgECF (LIB[2674]); (3) REV48-BUG45606-2B fixes LIB[1477] pkgRCD untagged Premise p fallback at c=0 ((__lm||g1.pg.n!==0)) while preserving explicit-tag and c>0 protection; (4) REV48-KFCR3-LIVE promotes K-FCR3 from TRIAL to LIVE across LIB[514], LIB[701], LIB[1212], LIB[1311], LIB[2277]; (5) REV48-NEW45733-4-AND-WHOLE fixes stacked ### ANSWER: headers in LIB[3897] PRESS LAYERS and Build Save Body L286 ORACLE LAYERS, and expands Init with Guards L33 TEXTPROOF Oracle-only directive to EVERY SERVED SIGHT AND HELD CONCLUSION WHOLE (Plain/Challenger byte-identical per Rulings 382/383); (6) REV48-NEW45733-1 implements the complete 3-part closing-contradiction fix across 8 Main Code nodes (Part 1: VERSE-kind CONFIRMED routed to REVERSED disregard path; Part 2: Check C P8 guarded 8+ word-run restatement detection in Close Enforcer Record & Judge Contradiction Record; Part 3: second-family pkgTWC backup enforcer enforcer2 routed via Close Batch Primer so Switch v3.2 activates at most 1 branch). Zero connection changes, zero Child/sub-workflow edits, zero live edits.",
+  "packages": [
+    {
+      "id": "REV48-NEW45733-2",
+      "label": "NEW-45733-2: Scope LIB[2918] __ecC (pkgECS LIB[3056] / pkgECB LIB[2919]/LIB[2923]) strictly to [AUDIT: LINK n BROKEN BY A CONFIRMED CLOSING CONTRADICTION stamped lines"
+    },
+    {
+      "id": "REV48-NEW45733-3",
+      "label": "NEW-45733-3: Parse RETRACTED: FORCED <Dn> vs <Cm>. in LIB[286] P.RETRACTED, LIB[1424]/LIB[1426] E-APPLY, and LIB[2674] pkgECF"
+    },
+    {
+      "id": "REV48-BUG45606-2B",
+      "label": "BUG-45606-2B: Fix LIB[1477] pkgRCD untagged Premise p fallback at c=0 ((__lm||g1.pg.n!==0)) while preserving explicit-tag and c>0 protection"
+    },
+    {
+      "id": "REV48-KFCR3-LIVE",
+      "label": "K-FCR3 LIVE: Promote K-FCR3 from TRIAL to LIVE in LIB[514], LIB[701], LIB[1212], LIB[1311], LIB[2277]"
+    },
+    {
+      "id": "REV48-NEW45733-4-AND-WHOLE",
+      "label": "NEW-45733-4 + Whole-Sight-and-Held-Conclusion: Stacked ### ANSWER: headers in LIB[3897] PRESS LAYERS + Build Save Body L286 ORACLE LAYERS, plus Init with Guards L33 Oracle-only TEXTPROOF expansion"
+    },
+    {
+      "id": "REV48-NEW45733-1",
+      "label": "NEW-45733-1 (Complete 3-Part Closing-Contradiction Fix): (1) VERSE-kind CONFIRMED -> REVERSED disregard path; (2) Check C P8 guarded 8+ word-run restatement detection (CER + JCR); (3) second-family pkgTWC backup enforcer (Resolve Seats, Close Enforcer Build/Record, Close Batch Split/Rest Prep, Close Group Retry Build, Judge Contradiction Build/Record)"
+    }
+  ],
+  "ops": [
+    {
+      "id": "rev48_new45733_2_ecc_audit_only",
+      "bug": "REV48-NEW45733-2",
+      "target": "lib",
+      "lib_index": 2918,
+      "find": "const __ecC=l=>{const t=String(l||'').replace(/[*_`]+/g,'').trim();const m=t.match(/^D(\\d+)\\s+vs\\.?\\s+C(\\d+)\\b/i),a=t.match(/\\[AUDIT: LINK (\\d+) BROKEN BY A CONFIRMED CLOSING CONTRADICTION -- (DEFENDER|CHALLENGER)\\b/),g=a?a[2]:((c=>c?String(c[3]).split(' ')[0]:undefined)(ri6Col2024(t,/(?!)/,['DEFENDER LINK BROKEN','CHALLENGER LINK BROKEN']))) /* ASK 394 site 3 */,n=m&&g&&(g==='DEFENDER'?m[1]:m[2]);return n&&(!a||a[1]===n)&&__cc.has(g+' '+n)?'D'+m[1]+' VS C'+m[2]:null;};",
+      "replace": "const __ecC=l=>{const t=String(l||'').replace(/[*_`]+/g,'').trim();const m=t.match(/^D(\\d+)\\s+vs\\.?\\s+C(\\d+)\\b/i),a=t.match(/[\\[(]AUDIT: LINK (\\d+) BROKEN BY A CONFIRMED CLOSING CONTRADICTION -- (DEFENDER|CHALLENGER)\\b/);if(!m||!a)return null;const g=a[2],n=g==='DEFENDER'?m[1]:m[2];return a[1]===n&&__cc.has(g+' '+n)?'D'+m[1]+' VS C'+m[2]:null;};"
+    },
+    {
+      "id": "rev48_new45733_3_rl_retracted_forced",
+      "bug": "REV48-NEW45733-3",
+      "target": "lib",
+      "lib_index": 286,
+      "find": "P.RETRACTED=s=>{const m=s.match(new RegExp('^RETRACTED\\\\s*:\\\\s*(?:K-[A-Z]+\\\\d*\\\\s+)?'+PAIR,'i'));  return m?{pair:m[1]+' vs '+m[2],reason:s.slice(m[0].length).replace(new RegExp('^\\\\s*(?:'+SEP+'|:)\\\\s*'),'').trim()}:(/^RETRACTED\\s*:/i.test(s)?{why:'RETRACTED: no pair',code:'RETRACTED_NO_PAIR'}:null);};",
+      "replace": "P.RETRACTED=s=>{const m=s.match(new RegExp('^RETRACTED\\\\s*:\\\\s*(?:K-[A-Z0-9-]+\\\\s+|(?:REPLACEMENT\\\\s+)?FORCED(?:\\\\s+LINE)?(?:\\\\s*\\\\(\\\\s*Commitment\\\\s+\\\\d+\\\\s*\\\\))?\\\\s*:?\\\\s*)?'+PAIR+'(?:\\\\s+(?:REPLACEMENT\\\\s+)?FORCED(?:\\\\s+LINE)?)?\\\\.?','i'));  return m?{pair:m[1]+' vs '+m[2],reason:s.slice(m[0].length).replace(new RegExp('^\\\\s*(?:'+SEP+'|:)\\\\s*'),'').trim()}:(/^RETRACTED\\s*:/i.test(s)?{why:'RETRACTED: no pair',code:'RETRACTED_NO_PAIR'}:null);};"
+    },
+    {
+      "id": "rev48_new45733_3_eapply_rth_and_rt_missing_o",
+      "bug": "REV48-NEW45733-3",
+      "target": "lib",
+      "lib_index": 1424,
+      "find": "const __rtH=/^RETRACTED\\s*:\\s*D\\d+\\s+VS\\.?\\s+C\\d+(?!\\s*(?:(?:replacement\\s+)?forced\\s+line)\\.?$)\\s*\\S/i.test(nrm(to||''))?'; a retraction is written \"RETRACTED: <pair>\" with nothing after the pair':'';if(!o){const __rt=ri5Rt2024(nrm(to),/^RETRACTED\\s*:\\s*(D\\d+)\\s+VS\\.?\\s+(C\\d+)(?:\\s+(?:replacement\\s+)?forced\\s+line)?\\s*\\.?$/i);",
+      "replace": "const __rtH=/^RETRACTED\\s*:\\s*(?:(?:REPLACEMENT\\s+)?FORCED(?:\\s+LINE)?(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:?\\s*)?D\\d+\\s+VS\\.?\\s+C\\d+(?!\\s*(?:(?:replacement\\s+)?forced(?:\\s+line)?)?\\.?$)\\s*\\S/i.test(nrm(to||''))?'; a retraction is written \"RETRACTED: <pair>\" with nothing after the pair':'';if(!o){const __rt=ri5Rt2024(nrm(to),/^RETRACTED\\s*:\\s*(?:(?:REPLACEMENT\\s+)?FORCED(?:\\s+LINE)?(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:?\\s*)?(D\\d+)\\s+VS\\.?\\s+(C\\d+)(?:\\s+(?:replacement\\s+)?forced(?:\\s+line)?)?\\s*\\.?$/i);"
+    },
+    {
+      "id": "rev48_new45733_3_eapply_rt_found_o",
+      "bug": "REV48-NEW45733-3",
+      "target": "lib",
+      "lib_index": 1426,
+      "find": "{const __rt=ri5Rt2024(nrm(to),/^RETRACTED\\s*:\\s*(D\\d+)\\s+VS\\.?\\s+(C\\d+)(?:\\s+(?:replacement\\s+)?forced\\s+line)?\\s*\\.?$/i);",
+      "replace": "{const __rt=ri5Rt2024(nrm(to),/^RETRACTED\\s*:\\s*(?:(?:REPLACEMENT\\s+)?FORCED(?:\\s+LINE)?(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:?\\s*)?(D\\d+)\\s+VS\\.?\\s+(C\\d+)(?:\\s+(?:replacement\\s+)?forced(?:\\s+line)?)?\\s*\\.?$/i);"
+    },
+    {
+      "id": "rev48_new45733_3_pkgecf_retracted_guard",
+      "bug": "REV48-NEW45733-3",
+      "target": "lib",
+      "lib_index": 2674,
+      "find": "const __548to=a&&a.ans==='CHANGE'?String(a.to||''):'';const L=(__548to&&/\\b(?:BROKEN|FORCED)\\b/.test(__548to.replace(/\\\\+\"/g,'\"'))?__548to:String(it.line||'')).replace(/\\\\+\"/g,'\"');",
+      "replace": "const __548to=a&&a.ans==='CHANGE'?String(a.to||''):'';const L=(__548to&&!/^\\s*RETRACTED\\b/i.test(__548to)&&/\\b(?:BROKEN|FORCED)\\b/.test(__548to.replace(/\\\\+\"/g,'\"'))?__548to:String(it.line||'')).replace(/\\\\+\"/g,'\"');"
+    },
+    {
+      "id": "rev48_bug45606_2b_pkgrcd_c0_untagged",
+      "bug": "REV48-BUG45606-2B",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "const __lm=__sbj.match(/\\bLINK\\s+(\\d+)\\b/i)||__sbj.match(/\\(\\s*[DC](\\d+)\\s*\\)/i);const __lkNum=__lm?+(__lm[1]):p;const lp=(S==='DEFENDER'?'D':'C')+__lkNum;const __lkMatch=s=>S==='DEFENDER'?s.startsWith(lp+' VS'):(s.endsWith(' VS '+lp)||s.startsWith(lp+' VS'));if(__pCols1.some(z=>__lkMatch(U(z.link))&&z.grade===S+' LINK BROKEN'))continue;",
+      "replace": "const __lm=__sbj.match(/\\bLINK\\s+(\\d+)\\b/i)||__sbj.match(/\\(\\s*[DC](\\d+)\\s*\\)/i);const __lkNum=__lm?+(__lm[1]):p;const lp=(S==='DEFENDER'?'D':'C')+__lkNum;const __lkMatch=s=>S==='DEFENDER'?s.startsWith(lp+' VS'):(s.endsWith(' VS '+lp)||s.startsWith(lp+' VS'));if((__lm||g1.pg.n!==0)&&__pCols1.some(z=>__lkMatch(U(z.link))&&z.grade===S+' LINK BROKEN'))continue;"
+    },
+    {
+      "id": "rev48_kfcr3_live_status",
+      "bug": "REV48-KFCR3-LIVE",
+      "target": "lib",
+      "lib_index": 514,
+      "find": "'K-FCR3':'TRIAL'",
+      "replace": "'K-FCR3':'LIVE'"
+    },
+    {
+      "id": "rev48_kfcr3_live_mlscure_no_link",
+      "bug": "REV48-KFCR3-LIVE",
+      "target": "lib",
+      "lib_index": 701,
+      "find": "if(!id)return {st:'UNCURED',why:(__isLive?'LIVE rule (K-SU)':'TRIAL rule (recorded and answered; it removes no seat; list only)')+': no link named',line:null};",
+      "replace": "if(!id)return {st:'UNCURED',why:(__isLive?'LIVE rule ('+x.rule+')':'TRIAL rule (recorded and answered; it removes no seat; list only)')+': no link named',line:null};"
+    },
+    {
+      "id": "rev48_kfcr3_live_mlscure_branch",
+      "bug": "REV48-KFCR3-LIVE",
+      "target": "lib",
+      "lib_index": 701,
+      "find": "if(x.rule==='K-FCR3'){const rs=mine.find(l=>/^RESTATED\\s*:/i.test(l)||/\\bNOT HELD\\b/i.test(l));if(rs)return {st:'CURED',why:__pfx+': answered for '+id+'; recorded only',line:rs.slice(0,1500)};return {st:'UNCURED',why:'TRIAL rule (recorded and answered; it removes no seat; list only): no RESTATED, RETRACTED or NOT HELD response for '+id,line:null};}",
+      "replace": "if(x.rule==='K-FCR3'){const rs=mine.find(l=>/\\bRESTATED\\s*:/i.test(l)||/\\bNOT HELD\\b/i.test(l));if(rs)return {st:'CURED',why:__pfx+': answered for '+id+(__isLive?'':'; recorded only'),line:rs.slice(0,1500)};return {st:'UNCURED',why:(__isLive?'LIVE rule (K-FCR3)':'TRIAL rule (recorded and answered; it removes no seat; list only)')+': no RESTATED, RETRACTED or NOT HELD response for '+id,line:null};}"
+    },
+    {
+      "id": "rev48_kfcr3_live_kgls_retract",
+      "bug": "REV48-KFCR3-LIVE",
+      "target": "lib",
+      "lib_index": 1212,
+      "find": "const __ap=(items||[]).some(y=>y&&y.rule!=='K-GLS'&&y.rule!=='K-ML'&&y.rule!=='K-SU-AC'&&y.rule!=='K-FCR3'&&y.rule!=='K-RUD'&&(U(y.link)===U(x.link)||(y.rule==='K-SU'&&U(y.pair)===U(x.link))));",
+      "replace": "const __ap=(items||[]).some(y=>y&&y.rule!=='K-GLS'&&y.rule!=='K-ML'&&y.rule!=='K-SU-AC'&&y.rule!=='K-RUD'&&(U(y.link)===U(x.link)||((y.rule==='K-SU'||y.rule==='K-FCR3')&&U(y.pair)===U(x.link))));"
+    },
+    {
+      "id": "rev48_kfcr3_live_curerecompute_apply_retract",
+      "bug": "REV48-KFCR3-LIVE",
+      "target": "lib",
+      "lib_index": 1311,
+      "find": "const __mlsT=l=>(items||[]).some(y=>y&&(((y.rule==='K-ML'||y.rule==='K-SU-AC'||y.rule==='K-FCR3'||y.rule==='K-RUD')&&U(y.pair)===U(l))||(y.rule==='K-GLS'&&U(y.link)===U(l))))&&!(items||[]).some(y=>y&&y.rule!=='K-ML'&&y.rule!=='K-SU-AC'&&y.rule!=='K-FCR3'&&y.rule!=='K-RUD'&&y.rule!=='K-GLS'&&(U(y.link)===U(l)||(y.rule==='K-SU'&&U(y.pair)===U(l))));",
+      "replace": "const __mlsT=l=>(items||[]).some(y=>y&&(((y.rule==='K-ML'||y.rule==='K-SU-AC'||y.rule==='K-RUD')&&U(y.pair)===U(l))||(y.rule==='K-GLS'&&U(y.link)===U(l))))&&!(items||[]).some(y=>y&&y.rule!=='K-ML'&&y.rule!=='K-SU-AC'&&y.rule!=='K-RUD'&&y.rule!=='K-GLS'&&(U(y.link)===U(l)||((y.rule==='K-SU'||y.rule==='K-FCR3')&&U(y.pair)===U(l))));"
+    },
+    {
+      "id": "rev48_kfcr3_live_emit_line_and_audit",
+      "bug": "REV48-KFCR3-LIVE",
+      "target": "lib",
+      "lib_index": 2277,
+      "find": "line:'Your FORCED line '+id+' quotes ['+ak3+'] while ['+r4k+'] holds an ANSWER block for '+mat.ref+' ('+sL+lkN+'). Grade from ['+r4k+'] or note why ['+ak3+'] stands. TRIAL rule (list only).'});marks.push('[AUDIT v49: FORCED QUOTES '+ak3+' WHILE '+r4k+' ANSWERS (K-FCR3; TRIAL, list only) -- '+id+' -- '+mat.ref+']');",
+      "replace": "line:'Your FORCED line '+id+' quotes ['+ak3+'] while ['+r4k+'] holds an ANSWER block for '+mat.ref+' ('+sL+lkN+'). Grade from ['+r4k+'] (RESTATED:), withdraw the FORCED line (RETRACTED: '+id+'), or explain why ['+ak3+'] stands (NOT HELD). LIVE rule (K-FCR3).'});marks.push('[AUDIT v49: FORCED QUOTES '+ak3+' WHILE '+r4k+' ANSWERS (K-FCR3; LIVE) -- '+id+' -- '+mat.ref+']');"
+    },
+    {
+      "id": "rev48_new45733_4_ply_stacked_blocks",
+      "bug": "REV48-NEW45733-4-AND-WHOLE",
+      "target": "lib",
+      "lib_index": 3897,
+      "find": "function blocks(t){const out=[];let cur=null;for(const l of String(t||'').split('\\n')){const m=l.match(HEAD);if(m||/^\\s*(?:#{1,6}\\s|-{3,}\\s*$|GAPS\\s*:|(?:CHALLENGER.{0,2}S\\s+)?UNSUPPORTED-?\\s*\\[?L4\\]?\\s*PREMISES|-\\s+\\*\\*D\\d+\\.)/.test(l)){if(cur)out.push(cur);cur=m?{ref:NR(m[1]),lines:[l]}:null;continue;}if(cur)cur.lines.push(l);}if(cur)out.push(cur);return out;}",
+      "replace": "function blocks(t){const out=[];let grp=[],hasBody=false;const flush=()=>{for(const b of grp)out.push(b);grp=[];hasBody=false;};for(const l of String(t||'').split('\\n')){const m=l.match(HEAD);if(m){if(hasBody)flush();grp.push({ref:NR(m[1]),lines:[l]});continue;}if(/^\\s*(?:#{1,6}\\s|-{3,}\\s*$|GAPS\\s*:|(?:CHALLENGER.{0,2}S\\s+)?UNSUPPORTED-?\\s*\\[?L4\\]?\\s*PREMISES|-\\s+\\*\\*D\\d+\\.)/.test(l)){flush();continue;}if(grp.length){for(const b of grp)b.lines.push(l);if(l.trim())hasBody=true;}}flush();return out;}"
+    },
+    {
+      "id": "rev48_new45733_4_build_save_body_oracle_layers",
+      "bug": "REV48-NEW45733-4-AND-WHOLE",
+      "target": "stub_upgrade",
+      "node": "Build Save Body",
+      "find": "try{if(S.defender&&S.defender.profile==='oracle'&&d.cr4){const __OLA=String(d.cr4).split(/^(?=[\\s>*_#-]*ANSWER\\s*:)/im).filter(x=>/^[\\s>*_#-]*ANSWER\\s*:/i.test(x));FF.push('[AUDIT: ORACLE LAYERS (record-only) -- CLOSE ANSWERS: '+__OLA.length+'; WITH [L2]: '+__OLA.filter(x=>x.indexOf('[L2]')>=0).length+'; WITH [L4]: '+__OLA.filter(x=>x.indexOf('[L4]')>=0).length+']');}}catch(e){}",
+      "replace": "try{if(S.defender&&S.defender.profile==='oracle'&&d.cr4){const __rawA=String(d.cr4).split(/^(?=[\\s>*_#-]*ANSWER\\s*:)/im).filter(x=>/^[\\s>*_#-]*ANSWER\\s*:/i.test(x));const __OLA=[];let __pnd=[];for(const __x of __rawA){const __bd=__x.replace(/^[^\\n]*\\n?/,'').trim();if(!__bd){__pnd.push(__x);}else{for(const __h of __pnd)__OLA.push(__h+'\\n'+__bd);__pnd=[];__OLA.push(__x);}}for(const __h of __pnd)__OLA.push(__h);FF.push('[AUDIT: ORACLE LAYERS (record-only) -- CLOSE ANSWERS: '+__OLA.length+'; WITH [L2]: '+__OLA.filter(x=>x.indexOf('[L2]')>=0).length+'; WITH [L4]: '+__OLA.filter(x=>x.indexOf('[L4]')>=0).length+']');}}catch(e){}"
+    },
+    {
+      "id": "rev48_whole_sight_and_held_conclusions_init_prompt",
+      "bug": "REV48-NEW45733-4-AND-WHOLE",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "READ AND CONSUME EVERY SERVED SIGHT WHOLE. Read every served sight completely from start to finish before composing Round 1 and Round 3, including its full verse list, word census, and exact lexicon wording; never skim, skip, truncate, or paraphrase away a served sight's supporting verses or lexicon senses, and never substitute an unserved verse when a served sight already answers the pressed word. Keep concise discipline clear: \\\"concise wins\\\" applies strictly to avoiding cross-round repetition, never to skipping served sights or clipping lexicon glosses.",
+      "replace": "READ AND CONSUME EVERY SERVED SIGHT AND HELD CONCLUSION WHOLE. Read every served sight and held conclusion completely from start to finish before composing Round 1 and Round 3, including its full verse list, word census, and exact lexicon wording; never skim, skip, truncate, or paraphrase away a served sight's or held conclusion's supporting verses or lexicon senses, and never substitute an unserved verse when a served sight or held conclusion already answers the pressed word. Keep concise discipline clear: \\\"concise wins\\\" applies strictly to avoiding cross-round repetition, never to skipping served sights, held conclusions, or clipping lexicon glosses."
+    },
+    {
+      "id": "rev48_new45733_1_resolve_seats_enforcer2_pick",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Resolve Seats",
+      "find": "/* ASK 608: ruling 537, the enforcer chain is sol62 -> grok -> neon; never glm or a debater family/model or a seated judge */",
+      "replace": "/* ASK 608: ruling 537, the enforcer chain is sol62 -> grok -> neon; never glm or a debater family/model or a seated judge */\nconst __EF2=(()=>{const fo=k=>{const x=M[k];return x&&x.family?String(x.family).trim().toLowerCase():'';};const pf=fo(__EF608.seat);for(const k of ['sol62','grok','neon']){if(k===__EF608.seat)continue;const x=M[k];if(!x||!x.api_model||!(Number(x.max_tokens)>0))continue;const fk=fo(k);if(!fk||fk===pf||debFam.indexOf(fk)>=0)continue;if(__SM601(x.api_model))continue;return {seat:k,fam:__dbFam(x.provider),x};}return null;})(); /* REV48-NEW45733-1 Part 3: second-family backup enforcer for pkgTWC */"
+    },
+    {
+      "id": "rev48_new45733_1_resolve_seats_enforcer2_out",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Resolve Seats",
+      "find": "enforcer:{seat:__EF608.seat,fam:__EF608.fam,api_model:__EF608.x.api_model,max_tokens:Number(__EF608.x.max_tokens)},",
+      "replace": "enforcer:{seat:__EF608.seat,fam:__EF608.fam,api_model:__EF608.x.api_model,max_tokens:Number(__EF608.x.max_tokens)},enforcer2:__EF2?{seat:__EF2.seat,fam:__EF2.fam,api_model:__EF2.x.api_model,max_tokens:Number(__EF2.x.max_tokens)}:null,"
+    },
+    {
+      "id": "rev48_new45733_1_ceb_ds2",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Close Enforcer Build",
+      "find": "const ds=RS&&RS.enforcer&&RS.enforcer.api_model?RS.enforcer:null;  ",
+      "replace": "const ds=RS&&RS.enforcer&&RS.enforcer.api_model?RS.enforcer:null;const ds2=RS&&RS.enforcer2&&RS.enforcer2.api_model?RS.enforcer2:null;"
+    },
+    {
+      "id": "rev48_new45733_1_ceb_copy2_family",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Close Enforcer Build",
+      "find": "out.push({json:{cec_skip:false,side:sd,body,links,cands:cs,missing_rounds:miss,model:ds.api_model,run_token:S.run_token,copy:1,rev_not_checked:cecRev.nc||[]}});out.push({json:{cec_skip:false,side:sd,temperature:0.6,body_from_copy:1,links,cands:cs,missing_rounds:miss,model:ds.api_model,run_token:S.run_token,copy:2,rev_not_checked:cecRev.nc||[]}});}  ",
+      "replace": "const m2=ds2?ds2.api_model:ds.api_model,f2=ds2?ds2.fam:ds.fam,s2=ds2?ds2.seat:ds.seat,mt2=Math.max(Number((ds2||ds).max_tokens)||0,16000),t2=ds2?0:0.6;out.push({json:{cec_skip:false,side:sd,body,links,cands:cs,missing_rounds:miss,model:ds.api_model,fam:ds.fam,seat:ds.seat,run_token:S.run_token,copy:1,rev_not_checked:cecRev.nc||[]}});out.push({json:{cec_skip:false,side:sd,temperature:t2,max_tokens:mt2,body_from_copy:1,links,cands:cs,missing_rounds:miss,model:m2,fam:f2,seat:s2,run_token:S.run_token,copy:2,rev_not_checked:cecRev.nc||[]}});}"
+    },
+    {
+      "id": "rev48_new45733_1_close_batch_split",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Close Batch Split",
+      "find": "function resolveBody(it){const n=it.bt==='C'?'Close Enforcer Build':'Assume Check Build';const s=it.bt==='C'?'cec_skip':'acx_skip';const a=$(n).all().map(x=>x.json).filter(j=>j&&j[s]!==true);const j=a[it.k];if(!j)return undefined;if(j.body)return j.body;if(j.copy===2&&a[it.k-1]&&a[it.k-1].side===j.side&&a[it.k-1].body)return Object.assign({},a[it.k-1].body);return undefined;}\nconst items=$input.all().map(x=>x.json);\nif(!items.length)return [];\nfunction closeSuffix(it){if(!it||it.bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];return (j&&j.side==='CHALLENGER')?':close_c':':close_d';}\nfunction closePrimers(arr){const idxs=[];const seen=new Set();arr.forEach((it,i)=>{if(!it||it.bt!=='C')return;const s=closeSuffix(it);if(!seen.has(s)){seen.add(s);idxs.push(i);}});if(!idxs.length&&arr.length)idxs.push(0);return idxs;}\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nreturn closePrimers(items).map(idx=>{const it=items[idx];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':(/^(?:x-ai\\/)?grok-/i.test(String(b&&b.model||''))?'grok':(/^(?:google\\/|models\\/)?gemini-/i.test(String(b&&b.model||''))?'gemini':'openai')));return {json:{idx,total:items.length,bt:it.bt,k:it.k,fam,model:(b&&b.model)||'',cache_key:RT+closeSuffix(it),body:b}};});",
+      "replace": "function resolveBody(it){const n=it.bt==='C'?'Close Enforcer Build':'Assume Check Build';const s=it.bt==='C'?'cec_skip':'acx_skip';const a=$(n).all().map(x=>x.json).filter(j=>j&&j[s]!==true);const j=a[it.k];if(!j)return undefined;if(j.body)return j.body;if(j.copy===2&&a[it.k-1]&&a[it.k-1].side===j.side&&a[it.k-1].body)return Object.assign({},a[it.k-1].body,{model:j.model||a[it.k-1].body.model,max_tokens:j.max_tokens||a[it.k-1].body.max_tokens,temperature:typeof j.temperature==='number'?j.temperature:a[it.k-1].body.temperature});return undefined;}\nconst items=$input.all().map(x=>x.json);\nif(!items.length)return [];\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nfunction itemFam(it,b){if(it&&it.bt==='C'){const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];if(j&&j.fam)return j.fam;}const md=String(b&&b.model||'');if(/^z-ai\\//i.test(md))return 'openrouter';if(/^(?:x-ai\\/)?grok-/i.test(md))return 'grok';if(/^(?:google\\/|models\\/)?gemini-/i.test(md))return 'gemini';if(/^(?:openai\\/)?gpt-/i.test(md))return 'openai';return (RS.enforcer&&RS.enforcer.fam)||'openai';}\nfunction closeSuffix(it){if(!it||it.bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];const base=(j&&j.side==='CHALLENGER')?':close_c':':close_d';return base+(j&&j.copy===2&&j.fam&&RS.enforcer&&j.fam!==RS.enforcer.fam?'2':'');}\nfunction closePrimers(arr){const idxs=[];const seen=new Set();const pf=(RS.enforcer&&RS.enforcer.fam)||'';arr.forEach((it,i)=>{if(!it||it.bt!=='C')return;const b=resolveBody(it);const f=itemFam(it,b);if(pf&&f!==pf){idxs.push(i);return;}const s=closeSuffix(it);if(!seen.has(s)){seen.add(s);idxs.push(i);}});if(!idxs.length&&arr.length)idxs.push(0);return idxs;}\nreturn closePrimers(items).map(idx=>{const it=items[idx];const b=resolveBody(it);const fam=itemFam(it,b);return {json:{idx,total:items.length,bt:it.bt,k:it.k,fam,model:(b&&b.model)||'',cache_key:RT+closeSuffix(it),body:b}};});"
+    },
+    {
+      "id": "rev48_new45733_1_close_batch_rest_prep",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Close Batch Rest Prep",
+      "find": "function resolveBody(it){const n=it.bt==='C'?'Close Enforcer Build':'Assume Check Build';const s=it.bt==='C'?'cec_skip':'acx_skip';const a=$(n).all().map(x=>x.json).filter(j=>j&&j[s]!==true);const j=a[it.k];if(!j)return undefined;if(j.body)return j.body;if(j.copy===2&&a[it.k-1]&&a[it.k-1].side===j.side&&a[it.k-1].body)return Object.assign({},a[it.k-1].body);return undefined;}\nconst allIn=$('Close Group Batch Build').all().map(x=>x.json).filter(x=>x&&x.bt_skip!==true);\nfunction closeSuffix(it){if(!it||it.bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];return (j&&j.side==='CHALLENGER')?':close_c':':close_d';}\nfunction closePrimers(arr){const idxs=[];const seen=new Set();arr.forEach((it,i)=>{if(!it||it.bt!=='C')return;const s=closeSuffix(it);if(!seen.has(s)){seen.add(s);idxs.push(i);}});if(!idxs.length&&arr.length)idxs.push(0);return idxs;}\nconst primerSet=new Set();try{if($('Close Batch Split').isExecuted){for(const x of $('Close Batch Split').all()){if(x&&x.json&&Number.isInteger(x.json.idx))primerSet.add(x.json.idx);}}}catch(e){}\nif(!primerSet.size){for(const idx of closePrimers(allIn))primerSet.add(idx);}\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nconst out=[];\nfor(let i=0;i<allIn.length;i++){if(primerSet.has(i))continue;const it=allIn[i];const b=resolveBody(it);const fam=(RS.enforcer&&RS.enforcer.fam)||(/^z-ai\\//i.test(String(b&&b.model||''))?'openrouter':(/^(?:x-ai\\/)?grok-/i.test(String(b&&b.model||''))?'grok':(/^(?:google\\/|models\\/)?gemini-/i.test(String(b&&b.model||''))?'gemini':'openai')));const md=String((b&&b.model)||'');const gmDm=fam==='gemini'?md.replace(/^google\\//i,'').replace(/^models\\//i,''):'';",
+      "replace": "function resolveBody(it){const n=it.bt==='C'?'Close Enforcer Build':'Assume Check Build';const s=it.bt==='C'?'cec_skip':'acx_skip';const a=$(n).all().map(x=>x.json).filter(j=>j&&j[s]!==true);const j=a[it.k];if(!j)return undefined;if(j.body)return j.body;if(j.copy===2&&a[it.k-1]&&a[it.k-1].side===j.side&&a[it.k-1].body)return Object.assign({},a[it.k-1].body,{model:j.model||a[it.k-1].body.model,max_tokens:j.max_tokens||a[it.k-1].body.max_tokens,temperature:typeof j.temperature==='number'?j.temperature:a[it.k-1].body.temperature});return undefined;}\nconst allIn=$('Close Group Batch Build').all().map(x=>x.json).filter(x=>x&&x.bt_skip!==true);\nconst RS=($('Resolve Seats').first().json)||{};const RT=RS.run_token||($('Init Seats').first().json||{}).run_token||'odv1';\nfunction itemFam(it,b){if(it&&it.bt==='C'){const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];if(j&&j.fam)return j.fam;}const md=String(b&&b.model||'');if(/^z-ai\\//i.test(md))return 'openrouter';if(/^(?:x-ai\\/)?grok-/i.test(md))return 'grok';if(/^(?:google\\/|models\\/)?gemini-/i.test(md))return 'gemini';if(/^(?:openai\\/)?gpt-/i.test(md))return 'openai';return (RS.enforcer&&RS.enforcer.fam)||'openai';}\nfunction closeSuffix(it){if(!it||it.bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[it.k];const base=(j&&j.side==='CHALLENGER')?':close_c':':close_d';return base+(j&&j.copy===2&&j.fam&&RS.enforcer&&j.fam!==RS.enforcer.fam?'2':'');}\nfunction closePrimers(arr){const idxs=[];const seen=new Set();const pf=(RS.enforcer&&RS.enforcer.fam)||'';arr.forEach((it,i)=>{if(!it||it.bt!=='C')return;const b=resolveBody(it);const f=itemFam(it,b);if(pf&&f!==pf){idxs.push(i);return;}const s=closeSuffix(it);if(!seen.has(s)){seen.add(s);idxs.push(i);}});if(!idxs.length&&arr.length)idxs.push(0);return idxs;}\nconst primerSet=new Set();try{if($('Close Batch Split').isExecuted){for(const x of $('Close Batch Split').all()){if(x&&x.json&&Number.isInteger(x.json.idx))primerSet.add(x.json.idx);}}}catch(e){}\nif(!primerSet.size){for(const idx of closePrimers(allIn))primerSet.add(idx);}\nconst out=[];\nfor(let i=0;i<allIn.length;i++){if(primerSet.has(i))continue;const it=allIn[i];const b=resolveBody(it);const fam=itemFam(it,b);const md=String((b&&b.model)||'');const gmDm=fam==='gemini'?md.replace(/^google\\//i,'').replace(/^models\\//i,''):'';"
+    },
+    {
+      "id": "rev48_new45733_1_close_group_retry_build",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Close Group Retry Build",
+      "find": "const __RB=((bt,k)=>{const n=bt==='C'?'Close Enforcer Build':'Assume Check Build';const s=bt==='C'?'cec_skip':'acx_skip';const a=$(n).all().map(x=>x.json).filter(j=>j&&j[s]!==true);const j=a[k];if(!j)return undefined;if(j.body)return j.body;if(j.copy===2&&a[k-1]&&a[k-1].side===j.side&&a[k-1].body)return Object.assign({},a[k-1].body,{temperature:j.temperature});return undefined;});const __CS=(bt,k)=>{if(bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[k];return (j&&j.side==='CHALLENGER')?':close_c':':close_d';};R.forEach((r,i)=>{const __b=P[i]?(P[i].body||__RB(P[i].bt,P[i].k)):undefined;if(r&&r.error&&P[i]&&__b)out.push({json:{rt:i,cache_suffix:__CS(P[i].bt,P[i].k),body:__b}});}); /* ASK 611 */",
+      "replace": "const __RS=(()=>{try{return $('Resolve Seats').first().json||{};}catch(e){return {};}})();const __RB=((bt,k)=>{const n=bt==='C'?'Close Enforcer Build':'Assume Check Build';const s=bt==='C'?'cec_skip':'acx_skip';const a=$(n).all().map(x=>x.json).filter(j=>j&&j[s]!==true);const j=a[k];if(!j)return undefined;if(j.body)return j.body;if(j.copy===2&&a[k-1]&&a[k-1].side===j.side&&a[k-1].body)return Object.assign({},a[k-1].body,{model:j.model||a[k-1].body.model,max_tokens:j.max_tokens||a[k-1].body.max_tokens,temperature:typeof j.temperature==='number'?j.temperature:a[k-1].body.temperature});return undefined;});const __CS=(bt,k)=>{if(bt==='S')return ':acx';const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[k];const base=(j&&j.side==='CHALLENGER')?':close_c':':close_d';return base+(j&&j.copy===2&&j.fam&&__RS.enforcer&&j.fam!==__RS.enforcer.fam?'2':'');};const __FAM=(bt,k,b)=>{if(bt==='C'){const a=$('Close Enforcer Build').all().map(x=>x.json).filter(j=>j&&j.cec_skip!==true);const j=a[k];if(j&&j.fam)return j.fam;}const md=String(b&&b.model||'');if(/^z-ai\\//i.test(md))return 'openrouter';if(/^(?:x-ai\\/)?grok-/i.test(md))return 'grok';if(/^(?:google\\/|models\\/)?gemini-/i.test(md))return 'gemini';if(/^(?:openai\\/)?gpt-/i.test(md))return 'openai';return (__RS.enforcer&&__RS.enforcer.fam)||'';};R.forEach((r,i)=>{const __b=P[i]?(P[i].body||__RB(P[i].bt,P[i].k)):undefined;if(r&&r.error&&P[i]&&__b)out.push({json:{rt:i,fam:__FAM(P[i].bt,P[i].k,__b),model:(__b&&__b.model)||'',cache_suffix:__CS(P[i].bt,P[i].k),body:__b}});}); /* ASK 611 + REV48-NEW45733-1 Part 3 */"
+    },
+    {
+      "id": "rev48_new45733_1_cer_ba_model",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Close Enforcer Record",
+      "find": "const BA=(A=>A.map((b,i)=>(b&&b.copy===2&&!b.body&&A[i-1]&&A[i-1].side===b.side&&A[i-1].body)?Object.assign({},b,{body:Object.assign({},A[i-1].body,{temperature:b.temperature})}):b))($('Close Enforcer Build').all().map(x=>x.json));",
+      "replace": "const BA=(A=>A.map((b,i)=>(b&&b.copy===2&&!b.body&&A[i-1]&&A[i-1].side===b.side&&A[i-1].body)?Object.assign({},b,{body:Object.assign({},A[i-1].body,{model:b.model||A[i-1].body.model,max_tokens:b.max_tokens||A[i-1].body.max_tokens,temperature:typeof b.temperature==='number'?b.temperature:A[i-1].body.temperature})}):b))($('Close Enforcer Build').all().map(x=>x.json));"
+    },
+    {
+      "id": "rev48_new45733_1_cer_rp_row_model",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Close Enforcer Record",
+      "find": "const RP=$input.all().map((it,k)=>{const r=it.json||{},b=BA[k]||{};const o={copy:b.copy||1,side:(b.side||('call '+(k+1)))+(b.copy===2?' (second check)':''),prompt:(((b.body||{}).messages||[])[1]||{}).content||null,txt:null,err:null,n:0,none:false};try{o.txt=String(r.choices[0].message.content||'');}catch(e){o.err=o.side+': no reply ('+String((r.error&&(r.error.message||r.error))||r.message||'unknown').slice(0,200)+')';}return o;});",
+      "replace": "const RP=$input.all().map((it,k)=>{const r=it.json||{},b=BA[k]||{};const o={copy:b.copy||1,model:b.model||B.model||null,side:(b.side||('call '+(k+1)))+(b.copy===2?' (second check)':''),prompt:(((b.body||{}).messages||[])[1]||{}).content||null,txt:null,err:null,n:0,none:false};try{o.txt=String(r.choices[0].message.content||'');}catch(e){o.err=o.side+': no reply ('+String((r.error&&(r.error.message||r.error))||r.message||'unknown').slice(0,200)+')';}return o;});"
+    },
+    {
+      "id": "rev48_new45733_1_cer_row_carry_model",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Close Enforcer Record",
+      "find": "const row={copy:rp.copy,id:m[1].replace(/\\s+/g,'').toUpperCase(),",
+      "replace": "const row={copy:rp.copy,model:rp.model,id:m[1].replace(/\\s+/g,'').toUpperCase(),"
+    },
+    {
+      "id": "rev48_new45733_1_cer_checkc_p8_and_part1_verse_reversed",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Close Enforcer Record",
+      "find": "rows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const __cqRaw=cecStripSup(row.closing_q);const fullNorm=cecN(__cqRaw);const fw=fullNorm.split(' ').filter(Boolean);if(fw.length<3)return;const noTrail=cecCoreTrail(__cqRaw);const coreNorm=cecN(noTrail);const cw=coreNorm.split(' ').filter(Boolean);const refStr=cecN(noTrail.replace(CEC_INL_RE,' '));const rw=refStr.split(' ').filter(Boolean);const P=CEC_PRE[row.side];const oppAttr=/^\\s*(?:[*_#>-]+\\s*)*(?:\\[L[1-4]\\]\\s*)?The\\s+(?:challenger|defender)\\s+(?:writes?|wrote|says?|said|claims?|claimed|argues?|argued|presses?)\\s*:\\s*\\[(?:CR|DR)[1-3]\\]/i;const hits=[];for(const rn of [P+'2',P+'3']){const raw=F[CEC_RK[rn]];if(typeof raw!=='string')continue;const ownLns=raw.split(/\\r?\\n/).filter(ln=>!cecIsOpp(ln,__cqRaw)&&!oppAttr.test(ln));const priorFull=' '+cecN(ownLns.join(' '))+' ';const priorRef=' '+cecN(ownLns.join(' ').replace(CEC_INL_RE,' '))+' ';const hit=(fw.length>=6&&fullNorm.length>=20&&priorFull.includes(' '+fullNorm+' '))||(cw.length>=6&&coreNorm.length>=20&&coreNorm!==fullNorm&&priorFull.includes(' '+coreNorm+' '))||(rw.length>=6&&refStr.length>=20&&priorRef.includes(' '+refStr+' '));if(hit)hits.push(rn);}if(hits.length){row.status='NOT CONFIRMED (already stated in R2/R3, not a closing reversal)';row.note=(row.note?row.note+'; ':'')+'the CLOSING claim already stood in '+hits.join(' and ')+' (Check C)';}});",
+      "replace": "rows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const __cqRaw=cecStripSup(row.closing_q);const fullNorm=cecN(__cqRaw);const fw=fullNorm.split(' ').filter(Boolean);if(fw.length<3)return;const noTrail=cecCoreTrail(__cqRaw);const coreNorm=cecN(noTrail);const cw=coreNorm.split(' ').filter(Boolean);const refStr=cecN(noTrail.replace(CEC_INL_RE,' '));const rw=refStr.split(' ').filter(Boolean);const P=CEC_PRE[row.side];const oppAttr=/^\\s*(?:[*_#>-]+\\s*)*(?:\\[L[1-4]\\]\\s*)?The\\s+(?:challenger|defender)\\s+(?:writes?|wrote|says?|said|claims?|claimed|argues?|argued|presses?)\\s*:\\s*\\[(?:CR|DR)[1-3]\\]/i;const __wRe=/\\b(?:withdraw|withdrew|withdrawn|drop|dropped|narrow|narrowed|concede|conceded|give\\s+up|gave\\s+up|retract|retracted|no\\s+longer|not|never|nor|neither|cannot|without|none|nothing|denies|denied|deny)\\b/i;const __skipR2=row.earlier_round===P+'3'&&__wRe.test(String(row.earlier_q||''));const __hasNeg=s=>/\\b(?:not|never|nor|neither|cannot|can't|won't|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|without|none|nothing|denies|denied|deny|no|withdraw|withdrew|withdrawn|retract|retracted|drop|dropped|give\\s+up|gave\\s+up)\\b/i.test(String(s||''));const __stripLongQ=s=>String(s||'').replace(/[\"\\u201c]([^\"\\u201d\\n]+)[\"\\u201d]/g,(m,q)=>cecN(q).split(' ').filter(Boolean).length>=6?' ':m);let __cqWork=String(__cqRaw||'');const __chM=__cqWork.match(/\\bthe\\s+chain\\s+is\\s+that\\s+([\\s\\S]+)$/i);if(__chM)__cqWork=__chM[1];__cqWork=__cqWork.replace(/^\\s*(?:\\[L[1-4]\\]\\s*)*(?:(?:[CD]\\d+|LINK\\s+\\d+)\\s*(?:\\([^)]*\\)\\s*)?(?:NARROWED\\s+TO\\s*)?:\\s*)?/i,'');const __cqPol=__hasNeg(__cqWork);const __runWs=cecN(cecCoreTrail(__stripLongQ(__cqWork)).replace(CEC_INL_RE,' ')).split(' ').filter(Boolean);const __kjvQ=[];if(__runWs.length>=8){for(const r13 of [P+'1',P+'2',P+'3']){const t13=F[CEC_RK[r13]];if(typeof t13!=='string')continue;for(const qm of t13.matchAll(/[\"\\u201c]([^\"\\u201d\\n]{20,})[\"\\u201d]/g)){const nq=cecN(qm[1]);if(nq.split(' ').filter(Boolean).length>=6)__kjvQ.push(' '+nq+' ');}}}const __inKjv=sub=>__kjvQ.some(q=>q.includes(' '+sub+' '));const hits=[];for(const rn of [P+'2',P+'3']){if(rn===P+'2'&&__skipR2)continue;const raw=F[CEC_RK[rn]];if(typeof raw!=='string')continue;const ownLns=raw.split(/\\r?\\n/).filter(ln=>!cecIsOpp(ln,__cqRaw)&&!oppAttr.test(ln));const priorFull=' '+cecN(ownLns.join(' '))+' ';const priorRef=' '+cecN(ownLns.join(' ').replace(CEC_INL_RE,' '))+' ';let hit=(fw.length>=6&&fullNorm.length>=20&&priorFull.includes(' '+fullNorm+' '))||(cw.length>=6&&coreNorm.length>=20&&coreNorm!==fullNorm&&priorFull.includes(' '+coreNorm+' '))||(rw.length>=6&&refStr.length>=20&&priorRef.includes(' '+refStr+' '));if(!hit&&__runWs.length>=8){const proseLns=ownLns.filter(ln=>!/^\\s*(?:[*_#>-]+\\s*)*\\[L[13]\\]/i.test(ln));const sents=proseLns.flatMap(ln=>ln.split(/(?<=[.!?][\"\\u201d'\\u2019)\\]]*)\\s+/));for(const sent of sents){const sClean=__stripLongQ(sent);if(__hasNeg(sClean)!==__cqPol)continue;const sNorm=cecN(sClean.replace(CEC_INL_RE,' '));const sWs=sNorm.split(' ').filter(Boolean);if(sWs.length<8)continue;const sPad=' '+sNorm+' ';let best=0;for(let i=0;i+8<=__runWs.length;i++){let j=i+8;const sub8=__runWs.slice(i,j).join(' ');if(sub8.length<25||!sPad.includes(' '+sub8+' ')||__inKjv(sub8))continue;while(j<__runWs.length){const nxt=__runWs.slice(i,j+1).join(' ');if(sPad.includes(' '+nxt+' ')&&!__inKjv(nxt))j++;else break;}if(j-i>best)best=j-i;}if(best>=8&&best/__runWs.length>=0.30){const sSet=new Set(sWs);const uRun=[...new Set(__runWs)];const cov=uRun.filter(w=>sSet.has(w)).length/uRun.length;const cRun=uRun.filter(w=>w.length>=4&&!CEC_STOP.has(w));const cCov=!cRun.length||cRun.filter(w=>sSet.has(w)).length/cRun.length>=0.60;if(cov>=0.50&&cCov){hit=true;break;}}}}if(hit)hits.push(rn);}if(hits.length){row.status='NOT CONFIRMED (already stated in R2/R3, not a closing reversal)';row.note=(row.note?row.note+'; ':'')+'the CLOSING claim already stood in '+hits.join(' and ')+' (Check C)';}});\n/* REV48-NEW45733-1 Part 1: route VERSE-kind CONFIRMED rows to REVERSED disregard path (never auto-break a link) */\nrows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const cd=(cands||[]).find(c=>c.id===row.id&&c.kind==='VERSE'&&c.side===row.side);if(!cd)return;const P=CEC_PRE[row.side];const f=[];if(!(row.earlier_round.startsWith(P)&&/[123]$/.test(row.earlier_round)))f.push('the earlier round '+row.earlier_round+' is not one of the '+row.side.toLowerCase()+'\\'s rounds 1 to 3');if(!f.length&&(revOther(cd.vkey,row.closing_q,[String(F[CEC_RK[P+'4']]||'')])||revOther(cd.vkey,row.earlier_q,[1,2,3].map(r=>String(F[CEC_RK[P+r]]||'')))))f.push('a quotation stands under another verse than '+cd.n+' (pkgOVS)');row.verse=cd.n;if(f.length){row.status='NOT REVERSED (form)';row.note=(row.note?row.note+'; ':'')+f.join('; ');}else{row.status='REVERSED';row.note=(row.note?row.note+'; ':'')+'VERSE candidate CONFIRMED routed to REVERSED disregard path (REV48-NEW45733-1 Part 1)';}});"
+    },
+    {
+      "id": "rev48_new45733_1_cer_log_and_model2",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Close Enforcer Record",
+      "find": "const cec_log=rows.map((x,i)=>log({item:x.id+(x.side?' '+x.side+' LINK '+x.link:''),flagged_line:x.closing_q!=null?x.side+' '+x.closing_round+': \"'+x.closing_q+'\"':null,prompt_sent:i===0?prompt:'[SAME prompt_sent AS the first E-CLOSECON row]',full_reply:i===0?txt:'[SAME full_reply AS the first E-CLOSECON row]',response_line:x.line,cure_status:x.status,cure_reason:(x.note?x.note+' -- ':'')+(x.why||'')}))\n .concat(no_answer.map(id=>log({item:id,flagged_line:null,prompt_sent:null,full_reply:null,response_line:null,cure_status:'NO ANSWER',cure_reason:'the enforcer did not answer this candidate'})))\n .concat(RP.filter(rp=>!rp.n).map(rp=>log({item:(rp.none?'NONE':rp.txt==null?'NOT CHECKED':'NO LINE')+' '+rp.side,flagged_line:null,prompt_sent:rows.length?'[SAME prompt_sent AS the first E-CLOSECON row]':rp.prompt,full_reply:rp.txt,response_line:rp.none?'CLOSE-CONTRADICTION: NONE':null,cure_status:rp.none?'NONE FOUND':'NOT CHECKED',cure_reason:rp.none?null:(rp.err||rp.side+': the reply holds no CLOSE-CONTRADICTION line'),reply_error:rp.err})));\nreturn [{json:{cec:{skipped:false,model:B.model||'',confirmed,reversed,rev_not_checked:B.rev_not_checked||[],rows,no_answer,none,errors,links},cec_log}}];",
+      "replace": "const cec_log=rows.map((x,i)=>log({judge_model:x.model||B.model||null,item:x.id+(x.side?' '+x.side+' LINK '+x.link:''),flagged_line:x.closing_q!=null?x.side+' '+x.closing_round+': \"'+x.closing_q+'\"':null,prompt_sent:i===0?prompt:'[SAME prompt_sent AS the first E-CLOSECON row]',full_reply:i===0?txt:'[SAME full_reply AS the first E-CLOSECON row]',response_line:x.line,cure_status:x.status,cure_reason:(x.note?x.note+' -- ':'')+(x.why||'')}))\n .concat(no_answer.map(id=>log({item:id,flagged_line:null,prompt_sent:null,full_reply:null,response_line:null,cure_status:'NO ANSWER',cure_reason:'the enforcer did not answer this candidate'})))\n .concat(RP.filter(rp=>!rp.n).map(rp=>log({judge_model:rp.model||B.model||null,item:(rp.none?'NONE':rp.txt==null?'NOT CHECKED':'NO LINE')+' '+rp.side,flagged_line:null,prompt_sent:rows.length?'[SAME prompt_sent AS the first E-CLOSECON row]':rp.prompt,full_reply:rp.txt,response_line:rp.none?'CLOSE-CONTRADICTION: NONE':null,cure_status:rp.none?'NONE FOUND':'NOT CHECKED',cure_reason:rp.none?null:(rp.err||rp.side+': the reply holds no CLOSE-CONTRADICTION line'),reply_error:rp.err})));\nreturn [{json:{cec:{skipped:false,model:B.model||'',model2:(BA.find(b=>b&&b.copy===2)||{}).model||null,confirmed,reversed,rev_not_checked:B.rev_not_checked||[],rows,no_answer,none,errors,links},cec_log}}];"
+    },
+    {
+      "id": "rev48_new45733_1_jcb_ds2",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Judge Contradiction Build",
+      "find": "const ds=RS&&RS.enforcer&&RS.enforcer.api_model?RS.enforcer:null;",
+      "replace": "const ds=RS&&RS.enforcer&&RS.enforcer.api_model?RS.enforcer:null;const ds2=RS&&RS.enforcer2&&RS.enforcer2.api_model?RS.enforcer2:null;"
+    },
+    {
+      "id": "rev48_new45733_1_jcb_copy2_family",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Judge Contradiction Build",
+      "find": "return [{json:{cec_skip:false,cands_only:true,answered_before,body,links,cands,missing_rounds:miss,model:ds.api_model,run_token:S.run_token,copy:1}},{json:{cec_skip:false,cands_only:true,answered_before,body:{...body,temperature:0.6},links,cands,missing_rounds:miss,model:ds.api_model,run_token:S.run_token,copy:2}}];  ",
+      "replace": "const m2=ds2?ds2.api_model:ds.api_model,mt2=ds2?Math.max(Number(ds2.max_tokens)||0,16000):body.max_tokens,t2=ds2?0:0.6;return [{json:{cec_skip:false,cands_only:true,answered_before,body,links,cands,missing_rounds:miss,model:ds.api_model,run_token:S.run_token,copy:1}},{json:{cec_skip:false,cands_only:true,answered_before,body:{...body,model:m2,max_tokens:mt2,temperature:t2},links,cands,missing_rounds:miss,model:m2,run_token:S.run_token,copy:2}}];"
+    },
+    {
+      "id": "rev48_new45733_1_jcr_rp_row_model",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Judge Contradiction Record",
+      "find": "const RP=$input.all().map((it,k)=>{const r=it.json||{},b=BA[k]||{};const o={copy:b.copy||1,lab:b.copy===2?'second check':'first check',txt:null,err:null,n:0,none:false};try{o.txt=String(r.choices[0].message.content||'');}catch(e){o.err=(__two?o.lab+': ':'')+'no reply ('+String((r.error&&(r.error.message||r.error))||r.message||'unknown').slice(0,200)+')';}return o;});",
+      "replace": "const RP=$input.all().map((it,k)=>{const r=it.json||{},b=BA[k]||{};const o={copy:b.copy||1,model:b.model||B.model||null,lab:b.copy===2?'second check':'first check',txt:null,err:null,n:0,none:false};try{o.txt=String(r.choices[0].message.content||'');}catch(e){o.err=(__two?o.lab+': ':'')+'no reply ('+String((r.error&&(r.error.message||r.error))||r.message||'unknown').slice(0,200)+')';}return o;});"
+    },
+    {
+      "id": "rev48_new45733_1_jcr_row_carry_model",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Judge Contradiction Record",
+      "find": "const row={copy:rp.copy,id:m[1].replace(/\\s+/g,'').toUpperCase(),",
+      "replace": "const row={copy:rp.copy,model:rp.model,id:m[1].replace(/\\s+/g,'').toUpperCase(),"
+    },
+    {
+      "id": "rev48_new45733_1_jcr_checkc_p8",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Judge Contradiction Record",
+      "find": "rows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const __cqRaw=cecStripSup(row.closing_q);const fullNorm=cecN(__cqRaw);const fw=fullNorm.split(' ').filter(Boolean);if(fw.length<3)return;const noTrail=cecCoreTrail(__cqRaw);const coreNorm=cecN(noTrail);const cw=coreNorm.split(' ').filter(Boolean);const refStr=cecN(noTrail.replace(CEC_INL_RE,' '));const rw=refStr.split(' ').filter(Boolean);const P=CEC_PRE[row.side];const oppAttr=/^\\s*(?:[*_#>-]+\\s*)*(?:\\[L[1-4]\\]\\s*)?The\\s+(?:challenger|defender)\\s+(?:writes?|wrote|says?|said|claims?|claimed|argues?|argued|presses?)\\s*:\\s*\\[(?:CR|DR)[1-3]\\]/i;const hits=[];for(const rn of [P+'2',P+'3']){const raw=F[CEC_RK[rn]];if(typeof raw!=='string')continue;const ownLns=raw.split(/\\r?\\n/).filter(ln=>!cecIsOpp(ln,__cqRaw)&&!oppAttr.test(ln));const priorFull=' '+cecN(ownLns.join(' '))+' ';const priorRef=' '+cecN(ownLns.join(' ').replace(CEC_INL_RE,' '))+' ';const hit=(fw.length>=6&&fullNorm.length>=20&&priorFull.includes(' '+fullNorm+' '))||(cw.length>=6&&coreNorm.length>=20&&coreNorm!==fullNorm&&priorFull.includes(' '+coreNorm+' '))||(rw.length>=6&&refStr.length>=20&&priorRef.includes(' '+refStr+' '));if(hit)hits.push(rn);}if(hits.length){row.status='NOT CONFIRMED (already stated in R2/R3, not a closing reversal)';row.note=(row.note?row.note+'; ':'')+'the CLOSING claim already stood in '+hits.join(' and ')+' (Check C)';}});",
+      "replace": "rows.forEach(row=>{if(row.status!=='CONFIRMED'||!row.side)return;const __cqRaw=cecStripSup(row.closing_q);const fullNorm=cecN(__cqRaw);const fw=fullNorm.split(' ').filter(Boolean);if(fw.length<3)return;const noTrail=cecCoreTrail(__cqRaw);const coreNorm=cecN(noTrail);const cw=coreNorm.split(' ').filter(Boolean);const refStr=cecN(noTrail.replace(CEC_INL_RE,' '));const rw=refStr.split(' ').filter(Boolean);const P=CEC_PRE[row.side];const oppAttr=/^\\s*(?:[*_#>-]+\\s*)*(?:\\[L[1-4]\\]\\s*)?The\\s+(?:challenger|defender)\\s+(?:writes?|wrote|says?|said|claims?|claimed|argues?|argued|presses?)\\s*:\\s*\\[(?:CR|DR)[1-3]\\]/i;const __wRe=/\\b(?:withdraw|withdrew|withdrawn|drop|dropped|narrow|narrowed|concede|conceded|give\\s+up|gave\\s+up|retract|retracted|no\\s+longer|not|never|nor|neither|cannot|without|none|nothing|denies|denied|deny)\\b/i;const __skipR2=row.earlier_round===P+'3'&&__wRe.test(String(row.earlier_q||''));const __hasNeg=s=>/\\b(?:not|never|nor|neither|cannot|can't|won't|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|without|none|nothing|denies|denied|deny|no|withdraw|withdrew|withdrawn|retract|retracted|drop|dropped|give\\s+up|gave\\s+up)\\b/i.test(String(s||''));const __stripLongQ=s=>String(s||'').replace(/[\"\\u201c]([^\"\\u201d\\n]+)[\"\\u201d]/g,(m,q)=>cecN(q).split(' ').filter(Boolean).length>=6?' ':m);let __cqWork=String(__cqRaw||'');const __chM=__cqWork.match(/\\bthe\\s+chain\\s+is\\s+that\\s+([\\s\\S]+)$/i);if(__chM)__cqWork=__chM[1];__cqWork=__cqWork.replace(/^\\s*(?:\\[L[1-4]\\]\\s*)*(?:(?:[CD]\\d+|LINK\\s+\\d+)\\s*(?:\\([^)]*\\)\\s*)?(?:NARROWED\\s+TO\\s*)?:\\s*)?/i,'');const __cqPol=__hasNeg(__cqWork);const __runWs=cecN(cecCoreTrail(__stripLongQ(__cqWork)).replace(CEC_INL_RE,' ')).split(' ').filter(Boolean);const __kjvQ=[];if(__runWs.length>=8){for(const r13 of [P+'1',P+'2',P+'3']){const t13=F[CEC_RK[r13]];if(typeof t13!=='string')continue;for(const qm of t13.matchAll(/[\"\\u201c]([^\"\\u201d\\n]{20,})[\"\\u201d]/g)){const nq=cecN(qm[1]);if(nq.split(' ').filter(Boolean).length>=6)__kjvQ.push(' '+nq+' ');}}}const __inKjv=sub=>__kjvQ.some(q=>q.includes(' '+sub+' '));const hits=[];for(const rn of [P+'2',P+'3']){if(rn===P+'2'&&__skipR2)continue;const raw=F[CEC_RK[rn]];if(typeof raw!=='string')continue;const ownLns=raw.split(/\\r?\\n/).filter(ln=>!cecIsOpp(ln,__cqRaw)&&!oppAttr.test(ln));const priorFull=' '+cecN(ownLns.join(' '))+' ';const priorRef=' '+cecN(ownLns.join(' ').replace(CEC_INL_RE,' '))+' ';let hit=(fw.length>=6&&fullNorm.length>=20&&priorFull.includes(' '+fullNorm+' '))||(cw.length>=6&&coreNorm.length>=20&&coreNorm!==fullNorm&&priorFull.includes(' '+coreNorm+' '))||(rw.length>=6&&refStr.length>=20&&priorRef.includes(' '+refStr+' '));if(!hit&&__runWs.length>=8){const proseLns=ownLns.filter(ln=>!/^\\s*(?:[*_#>-]+\\s*)*\\[L[13]\\]/i.test(ln));const sents=proseLns.flatMap(ln=>ln.split(/(?<=[.!?][\"\\u201d'\\u2019)\\]]*)\\s+/));for(const sent of sents){const sClean=__stripLongQ(sent);if(__hasNeg(sClean)!==__cqPol)continue;const sNorm=cecN(sClean.replace(CEC_INL_RE,' '));const sWs=sNorm.split(' ').filter(Boolean);if(sWs.length<8)continue;const sPad=' '+sNorm+' ';let best=0;for(let i=0;i+8<=__runWs.length;i++){let j=i+8;const sub8=__runWs.slice(i,j).join(' ');if(sub8.length<25||!sPad.includes(' '+sub8+' ')||__inKjv(sub8))continue;while(j<__runWs.length){const nxt=__runWs.slice(i,j+1).join(' ');if(sPad.includes(' '+nxt+' ')&&!__inKjv(nxt))j++;else break;}if(j-i>best)best=j-i;}if(best>=8&&best/__runWs.length>=0.30){const sSet=new Set(sWs);const uRun=[...new Set(__runWs)];const cov=uRun.filter(w=>sSet.has(w)).length/uRun.length;const cRun=uRun.filter(w=>w.length>=4&&!CEC_STOP.has(w));const cCov=!cRun.length||cRun.filter(w=>sSet.has(w)).length/cRun.length>=0.60;if(cov>=0.50&&cCov){hit=true;break;}}}}if(hit)hits.push(rn);}if(hits.length){row.status='NOT CONFIRMED (already stated in R2/R3, not a closing reversal)';row.note=(row.note?row.note+'; ':'')+'the CLOSING claim already stood in '+hits.join(' and ')+' (Check C)';}});"
+    },
+    {
+      "id": "rev48_new45733_1_jcr_log_and_model2",
+      "bug": "REV48-NEW45733-1",
+      "target": "stub_upgrade",
+      "node": "Judge Contradiction Record",
+      "find": "const cec_log=rows.map((x,i)=>log({item:x.id+(x.side?' '+x.side+' LINK '+x.link:''),flagged_line:x.closing_q!=null?x.side+' '+x.closing_round+': \"'+x.closing_q+'\"':null,prompt_sent:i===0?prompt:'[SAME prompt_sent AS the first E-CLOSECON row]',full_reply:i===0?txt:'[SAME full_reply AS the first E-CLOSECON row]',response_line:x.line,cure_status:x.status,cure_reason:(x.note?x.note+' -- ':'')+(x.why||'')}))\n .concat(no_answer.map(id=>log({item:id,flagged_line:null,prompt_sent:null,full_reply:null,response_line:null,cure_status:'NO ANSWER',cure_reason:'the enforcer did not answer this candidate'})))\n .concat(!__two?(!rows.length?[log({item:none?'NONE':'NO LINE',flagged_line:null,prompt_sent:prompt,full_reply:txt,response_line:none?'CLOSE-CONTRADICTION: NONE':null,cure_status:none?'NONE FOUND':'NOT CHECKED',cure_reason:errors.join('; ')||null,reply_error:err})]:[]):RP.filter(rp=>!rp.n).map(rp=>log({item:(rp.none?'NONE':rp.txt==null?'NOT CHECKED':'NO LINE')+' ('+rp.lab+')',flagged_line:null,prompt_sent:rows.length?'[SAME prompt_sent AS the first E-CLOSECON row]':prompt,full_reply:rp.txt,response_line:rp.none?'CLOSE-CONTRADICTION: NONE':null,cure_status:rp.none?'NONE FOUND':'NOT CHECKED',cure_reason:rp.none?null:(rp.err||rp.lab+': the reply holds no CLOSE-CONTRADICTION line'),reply_error:rp.err})));  \nreturn OUT({cec:{skipped:false,model:B.model||'',confirmed,rows,no_answer,none,errors,links},cec_log});",
+      "replace": "const cec_log=rows.map((x,i)=>log({judge_model:x.model||B.model||null,item:x.id+(x.side?' '+x.side+' LINK '+x.link:''),flagged_line:x.closing_q!=null?x.side+' '+x.closing_round+': \"'+x.closing_q+'\"':null,prompt_sent:i===0?prompt:'[SAME prompt_sent AS the first E-CLOSECON row]',full_reply:i===0?txt:'[SAME full_reply AS the first E-CLOSECON row]',response_line:x.line,cure_status:x.status,cure_reason:(x.note?x.note+' -- ':'')+(x.why||'')}))\n .concat(no_answer.map(id=>log({item:id,flagged_line:null,prompt_sent:null,full_reply:null,response_line:null,cure_status:'NO ANSWER',cure_reason:'the enforcer did not answer this candidate'})))\n .concat(!__two?(!rows.length?[log({item:none?'NONE':'NO LINE',flagged_line:null,prompt_sent:prompt,full_reply:txt,response_line:none?'CLOSE-CONTRADICTION: NONE':null,cure_status:none?'NONE FOUND':'NOT CHECKED',cure_reason:errors.join('; ')||null,reply_error:err})]:[]):RP.filter(rp=>!rp.n).map(rp=>log({judge_model:rp.model||B.model||null,item:(rp.none?'NONE':rp.txt==null?'NOT CHECKED':'NO LINE')+' ('+rp.lab+')',flagged_line:null,prompt_sent:rows.length?'[SAME prompt_sent AS the first E-CLOSECON row]':prompt,full_reply:rp.txt,response_line:rp.none?'CLOSE-CONTRADICTION: NONE':null,cure_status:rp.none?'NONE FOUND':'NOT CHECKED',cure_reason:rp.none?null:(rp.err||rp.lab+': the reply holds no CLOSE-CONTRADICTION line'),reply_error:rp.err})));\nreturn OUT({cec:{skipped:false,model:B.model||'',model2:(BA.find(b=>b&&b.copy===2)||{}).model||null,confirmed,rows,no_answer,none,errors,links},cec_log});"
+    }
+  ]
+}
