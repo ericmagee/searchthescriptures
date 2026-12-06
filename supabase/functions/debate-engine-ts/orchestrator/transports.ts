@@ -1056,7 +1056,7 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
       for (let i = 0; i < uniq.length; i += 80) {
         const batch = uniq.slice(i, i + 80);
         const rows = await restGet<Array<Record<string, unknown>>>(
-          `lexicon_words?select=strongs_number,original_script,transliteration,anchor_gloss,definition,kjv_def&limit=1000&strongs_number=in.(${encodeURIComponent(batch.join(','))})`,
+          `lexicon_words?select=strongs_number,language,original_script,transliteration,anchor_gloss&limit=1000&strongs_number=in.(${encodeURIComponent(batch.join(','))})`,
           false,
         );
         out.push(...rows);

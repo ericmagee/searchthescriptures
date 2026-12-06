@@ -1,8 +1,8 @@
 /**
- * Phase 6 -- Standalone Live TypeScript Cutover (v0.9.3) E2E Verification Suite.
+ * Phase 6 -- Standalone Live TypeScript Cutover (v0.9.4) E2E Verification Suite.
  *
  * Covers:
- * - P6-0: SERVICE_VERSION === '0.9.3' & SUPPORTED_HANDLERS === 20
+ * - P6-0: SERVICE_VERSION === '0.9.4' & SUPPORTED_HANDLERS === 20
  * - P6-1: Verbatim Rev 50 Neutral Panel Prompts (17 Commitments, __agrTail, Rulings 382/383 0-DG isolation)
  * - P6-2: OBJ-11 + pkgREC 4-Message Judge Enforcer & Reread prefix-cache byte-identity
  * - P6-3: runPanelPayloadsForSeat deterministic B7 (REV50-2) + unquoted footing (REV50-4)
@@ -94,7 +94,7 @@ async function main(): Promise<void> {
   console.log(`=== Phase 6: Standalone Live TS Cutover (v${SERVICE_VERSION}) ===`);
 
   // P6-0: Version & handler count
-  check('P6-0a SERVICE_VERSION is 0.9.3', SERVICE_VERSION === '0.9.3', SERVICE_VERSION);
+  check('P6-0a SERVICE_VERSION is 0.9.4', SERVICE_VERSION === '0.9.4', SERVICE_VERSION);
   check('P6-0b SUPPORTED_HANDLERS count stays 20', SUPPORTED_HANDLERS.length === 20, `${SUPPORTED_HANDLERS.length}`);
 
   // P6-1: Verbatim Rev 50 Neutral Panel Prompts & Rulings 382/383 isolation
@@ -563,7 +563,7 @@ async function main(): Promise<void> {
   check(
     'P6-11 Authenticated HTTP Router /health, /v1/debate/start, /v1/debate/step, /v1/debate/status/:run_token + fail-closed 401 verified',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.9.3' &&
+      healthJson.service_version === '0.9.4' &&
       unauthResp.status === 401 &&
       (startResp.status === 200 || startResp.status === 202) &&
       tok.length > 0 &&
@@ -1390,7 +1390,7 @@ async function main(): Promise<void> {
       check(
         'P6-22 (#1696 Vercel routes & dual auth) /api/debate/health|start|status(?run_token & /:run_token), x-odv1-key + Bearer, trimmed process.env, fail-closed 503',
         vHealthResp.status === 200 &&
-          vHealthJson.service_version === '0.9.3' &&
+          vHealthJson.service_version === '0.9.4' &&
           vHealthJson.runtime === 'vercel-fluid-node' &&
           vBadKeyResp.status === 401 &&
           vFailClosedResp.status === 503 &&

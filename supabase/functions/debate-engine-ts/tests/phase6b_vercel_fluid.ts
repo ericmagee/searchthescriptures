@@ -1,5 +1,5 @@
 /**
- * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.3).
+ * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.4).
  *
  * Verifies:
  * - V-1: `vercel-dashboard/package.json`, `vercel.json`, `tsconfig.json`, and all 8 static `public/*` files
@@ -16,6 +16,8 @@
  *        to checkpoint store when `onAutoChain` throws, preserving advanced `stage_cursor`
  * - V-7: (#1716 v0.9.3) `candidate/vercel_ts_chain_fix/odv1_chain_ts_step.sql` & `revert_odv1_chain_ts_step.sql`
  *        static audit (session_id, idempotent checkpoint guard, Vault secret, pg_net URL, exact grants, balanced parens)
+ * - V-8: (#1719 v0.9.4) Every PostgREST `select=...` column list in `transports.ts` (`kjv_verses`, `original_words`,
+ *        `lexicon_words`, `drift_guards`, `tensions_wall`) matches live Supabase schema (zero `definition`/`kjv_def`)
  */
 
 import crypto from 'node:crypto';
@@ -45,7 +47,7 @@ function check(name: string, cond: boolean, detail = ''): void {
 }
 
 async function main(): Promise<void> {
-  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.3) ===');
+  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.4) ===');
 
   // V-1: Config files + all 8 untouched static dashboard files
   const pkg = JSON.parse(fs.readFileSync(path.join(VERCEL_DIR, 'package.json'), 'utf8')) as Record<string, unknown>;
@@ -172,7 +174,7 @@ async function main(): Promise<void> {
   check(
     'V-3 vercel_adapter.ts + synced vercel-dashboard/engine/index.ts emit debate.stage.completed & debate.stage.duration_ms metrics, enqueue waitUntil chain, and honor expected_stage skip',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.9.3' &&
+      healthJson.service_version === '0.9.4' &&
       startResp.status === 202 &&
       chainedUrl === 'https://truth-app-dashboard.vercel.app/api/debate/step' &&
       chainedBody.expected_stage === 'PRE_CHECKS' &&
@@ -413,6 +415,81 @@ async function main(): Promise<void> {
         p1.ok &&
         p2.ok,
       `chainParens=${p1.open}/${p1.close} revertParens=${p2.open}/${p2.close}`,
+    );
+  }
+
+  // V-8: (#1719 v0.9.4) PostgREST select=... live schema column audit across transports.ts
+  {
+    const transportsSrc = fs.readFileSync(
+      path.join(ROOT, 'supabase', 'functions', 'debate-engine-ts', 'orchestrator', 'transports.ts'),
+      'utf8',
+    );
+    const liveSchemaCols: Record<string, Set<string>> = {
+      kjv_verses: new Set(['id', 'book', 'chapter', 'verse', 'text', 'testament']),
+      original_words: new Set([
+        'id',
+        'language',
+        'book',
+        'chapter',
+        'verse',
+        'word_position',
+        'original_script',
+        'transliteration',
+        'strongs_number',
+        'morph',
+        'text_base',
+        'variant_alt',
+        'authority_status',
+        'source',
+      ]),
+      lexicon_words: new Set([
+        'id',
+        'strongs_number',
+        'language',
+        'original_script',
+        'transliteration',
+        'anchor_gloss',
+        'created_at',
+        'updated_at',
+      ]),
+      drift_guards: new Set([
+        'id',
+        'rule_num',
+        'subject',
+        'rule',
+        'anchor_verses',
+        'priority',
+        'always_inject',
+        'compaction_read',
+      ]),
+      tensions_wall: new Set(['id', 'item', 'anchor_verse', 'status', 'notes']),
+    };
+
+    const queryRe = /\b(kjv_verses|original_words|lexicon_words|drift_guards|tensions_wall)\?[^`'"]*?select=([a-z0-9_,*]+)/g;
+    const foundTables = new Set<string>();
+    const badCols: string[] = [];
+    let m: RegExpExecArray | null;
+    while ((m = queryRe.exec(transportsSrc)) !== null) {
+      const tbl = m[1];
+      const cols = m[2].split(',').map(c => c.trim()).filter(Boolean);
+      foundTables.add(tbl);
+      const allowed = liveSchemaCols[tbl];
+      for (const c of cols) {
+        if (c === '*') continue;
+        if (!allowed.has(c)) badCols.push(`${tbl}.${c}`);
+      }
+    }
+    const all5Found = ['kjv_verses', 'original_words', 'lexicon_words', 'drift_guards', 'tensions_wall'].every(t =>
+      foundTables.has(t),
+    );
+    const lexNoBad =
+      !/lexicon_words\?[^`'"]*(?:definition|kjv_def)/.test(transportsSrc) &&
+      transportsSrc.includes('lexicon_words?select=strongs_number,language,original_script,transliteration,anchor_gloss&limit=1000');
+
+    check(
+      'V-8 (#1719 v0.9.4) All PostgREST select=... queries in transports.ts match live Supabase schema (lexicon_words drops nonexistent definition/kjv_def)',
+      all5Found && badCols.length === 0 && lexNoBad,
+      `tables=[${[...foundTables].sort().join(',')}] badCols=[${badCols.join(',')}]`,
     );
   }
 
