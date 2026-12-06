@@ -2,7 +2,7 @@ import { buildCloseEnforcerSkippedRecord, evaluateCloseEnforcerGate } from '../c
 import {
   buildChallengerR3RoleAnchor,
   REV42_CHALLENGER_PROMPT_RULES,
-  REV47_ORACLE_PROMPT_RULES,
+  REV48_ORACLE_PROMPT_RULES,
 } from '../core/prompt_rules.ts';
 import { auditDefenderNewVerses, evaluateDebaterResendGate } from '../core/round_audit.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
@@ -40,9 +40,9 @@ function buildDebaterSystemPrompt(
       .join('\n');
     return [
       `You are the Debate Oracle (${side.toUpperCase()}) in round ${roundKey}.`,
-      REV47_ORACLE_PROMPT_RULES.L2_FIDELITY,
-      REV47_ORACLE_PROMPT_RULES.WIN_PANEL_QUOTED_ABOVE,
-      REV47_ORACLE_PROMPT_RULES.WHOLE_SIGHT_CONSUMPTION,
+      REV48_ORACLE_PROMPT_RULES.L2_FIDELITY,
+      REV48_ORACLE_PROMPT_RULES.WIN_PANEL_QUOTED_ABOVE,
+      REV48_ORACLE_PROMPT_RULES.WHOLE_SIGHT_AND_CONCLUSIONS_CONSUMPTION,
       guardList ? `ACTIVE GUARDS:\n${guardList}` : '',
       concList ? `HELD CONCLUSIONS:\n${concList}` : '',
     ]

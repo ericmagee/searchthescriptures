@@ -33,6 +33,9 @@ export const REV42_ORACLE_PROMPT_RULES = {
 export const REV47_WHOLE_SIGHT_DIRECTIVE =
   'READ AND CONSUME EVERY SERVED SIGHT WHOLE. Read every served sight completely from start to finish before composing Round 1 and Round 3, including its full verse list, word census, and exact lexicon wording; never skim, skip, truncate, or paraphrase away a served sight\'s supporting verses or lexicon senses, and never substitute an unserved verse when a served sight already answers the pressed word. Keep concise discipline clear: "concise wins" applies strictly to avoiding cross-round repetition, never to skipping served sights or clipping lexicon glosses.';
 
+export const REV48_WHOLE_SIGHT_AND_CONCLUSIONS_DIRECTIVE =
+  'READ AND CONSUME EVERY SERVED SIGHT AND HELD CONCLUSION WHOLE. Read every served sight and held conclusion completely from start to finish before composing Round 1 and Round 3, including its full verse list, word census, and exact lexicon wording; never skim, skip, truncate, or paraphrase away a served sight\'s or held conclusion\'s supporting verses or lexicon senses, and never substitute an unserved verse when a served sight or held conclusion already answers the pressed word. Keep concise discipline clear: "concise wins" applies strictly to avoiding cross-round repetition, never to skipping served sights, held conclusions, or clipping lexicon glosses.';
+
 export const REV43_ORACLE_PROMPT_RULES = {
   ...REV42_ORACLE_PROMPT_RULES,
   SOURCE_CONNECTIVE_BAR_GUARD: REV43_SOURCE_CONNECTIVE_BAR_GUARD,
@@ -41,6 +44,11 @@ export const REV43_ORACLE_PROMPT_RULES = {
 export const REV47_ORACLE_PROMPT_RULES = {
   ...REV43_ORACLE_PROMPT_RULES,
   WHOLE_SIGHT_CONSUMPTION: REV47_WHOLE_SIGHT_DIRECTIVE,
+} as const;
+
+export const REV48_ORACLE_PROMPT_RULES = {
+  ...REV47_ORACLE_PROMPT_RULES,
+  WHOLE_SIGHT_AND_CONCLUSIONS_CONSUMPTION: REV48_WHOLE_SIGHT_AND_CONCLUSIONS_DIRECTIVE,
 } as const;
 
 export const REV42_CHALLENGER_PROMPT_RULES = {

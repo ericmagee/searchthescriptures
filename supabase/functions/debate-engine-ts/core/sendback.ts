@@ -81,7 +81,7 @@ export function normalizeDashReplyLine(line: unknown): string | null {
     return `${hd} || KEEP${w ? ` || ${w}` : ''}`;
   }
   const rtM = m[3].match(
-    /^\s*(RETRACTED\s*:[^|\n]*?\bD\d+\s+vs\.?\s+C\d+(?:\s+(?:replacement\s+)?forced(?:\s+line)?)?)\s*(?:--|\u2014|\u2013)\s+([\s\S]+)$/i,
+    /^\s*(RETRACTED\s*:[^|\n]*?\bD\d+\s+vs\.?\s+C\d+(?:\s+(?:replacement\s+)?forced(?:\s+line)?)?\.?)\s*(?:--|\u2014|\u2013)\s+([\s\S]+)$/i,
   );
   if (rtM) {
     return `${hd} || CHANGE TO: ${rtM[1].trim()} || ${rtM[2].trim()}`;
@@ -903,5 +903,60 @@ export function prioritizeSendBackWithCompanions<T extends SendBackQueueItemLike
   return {
     selected: ordered.slice(0, max),
     overflow: ordered.slice(max),
+  };
+}
+
+export const CLOSECON_STAMP_RE =
+  /\[AUDIT:\s*LINK\s+\d+\s+BROKEN\s+BY\s+A\s+CONFIRMED\s+CLOSING\s+CONTRADICTION\b/i;
+
+/**
+ * Pure TypeScript port of Rev 48 `NEW-45733-2` (`pkgECB`/`pkgECS` scope fix):
+ * returns `true` ONLY when a collision/break line actually carries the engine's
+ * closing-contradiction `[AUDIT: LINK n BROKEN BY A CONFIRMED CLOSING CONTRADICTION` stamp.
+ * Independent judge-written `DEFENDER LINK BROKEN` lines (such as Run 45733 `grok 1346`
+ * `D3 vs C4` row `70089`) return `false` and are NEVER suppressed by `pkgECB`/`pkgECS`.
+ */
+export function isCloseConStampedBreakLine(line: unknown): boolean {
+  return CLOSECON_STAMP_RE.test(String(line ?? ''));
+}
+
+/**
+ * Pure TypeScript port of Rev 48 `NEW-45733-2` `pkgECS`/`pkgECB` skip decision:
+ * suppresses `E-COL` / send-back ONLY for lines actually carrying the closing-contradiction
+ * `[AUDIT]` stamp (never by bare link-number fallback across un-stamped judge breaks).
+ */
+export function shouldSkipCollisionForCloseCon(collisionLine: unknown): boolean {
+  return isCloseConStampedBreakLine(collisionLine);
+}
+
+export interface ParsedRetractedForcedLine {
+  retracted: true;
+  pair: string;
+  canonical: string;
+  reason: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 48 `NEW-45733-3` (`E-APPLY` / `pkgECF` retraction parser):
+ * cleanly parses `"RETRACTED: FORCED <Dn> vs <Cm>."` (with optional `FORCED`, optional
+ * trailing period `.`, and optional `-- reason` tail), eliminating false `E-APPLY NOT APPLIED`
+ * failures like Run 45733 `sol 1345` `S3`/`S5` rows `70239`/`70241`/`70274`/`70275`.
+ */
+export function parseRetractedForcedLine(line: unknown): ParsedRetractedForcedLine | null {
+  const s = String(line ?? '').replace(/[*_`]+/g, '').trim();
+  const m = s.match(
+    /^RETRACTED\s*:\s*(?:(?:REPLACEMENT\s+)?FORCED(?:\s+LINE)?\s*:?\s*)?(D\d+\s+vs\.?\s+C\d+)(?:\s+(?:REPLACEMENT\s+)?FORCED(?:\s+LINE)?)?\.?(?:\s*(?:--|\u2014|\u2013|\|\|)\s*([\s\S]*))?$/i,
+  );
+  if (!m) return null;
+  const pair = m[1]
+    .replace(/\s+vs\.?\s+/i, ' vs ')
+    .replace(/^d/i, 'D')
+    .replace(/c(\d+)$/i, 'C$1');
+  const reason = String(m[2] || '').trim();
+  return {
+    retracted: true,
+    pair,
+    canonical: `RETRACTED: FORCED ${pair}`,
+    reason,
   };
 }

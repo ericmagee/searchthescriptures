@@ -199,7 +199,7 @@ function main(): void {
     assert(
       ENF_STATUS['K-SU'] === 'LIVE' &&
         ENF_STATUS['K-SU-AC'] === 'TRIAL' &&
-        ENF_STATUS['K-FCR3'] === 'TRIAL' &&
+        ENF_STATUS['K-FCR3'] === 'LIVE' &&
         deciding1 === 'K-SU' &&
         deciding2 === 'K-SU' &&
         nonDec1 === 'K-SU-AC' &&
@@ -207,14 +207,14 @@ function main(): void {
         nonDec3 === 'K-SU-AC' &&
         enfLive({ rule: 'K-SU' }) === true &&
         enfLive({ rule: 'K-SU-AC' }) === false &&
-        enfLive({ rule: 'K-FCR3' }) === false &&
+        enfLive({ rule: 'K-FCR3' }) === true &&
         enfSilent({ rule: 'K-SU-AC', silent: true }) === false &&
-        enfSilent({ rule: 'K-FCR3', silent: true }) === false &&
-        mixed.liveItems.length === 1 &&
+        mixed.liveItems.length === 2 &&
         mixed.liveItems[0].rule === 'K-SU' &&
-        mixed.strippedCount === 2 &&
+        mixed.liveItems[1].rule === 'K-FCR3' &&
+        mixed.strippedCount === 1 &&
         mixed.skipLlm === false,
-      'P5c-4 (Repair 2b): K-SU promoted LIVE on deciding lines; K-SU-AC & K-FCR3 stay TRIAL & stripped under Trim A',
+      'P5c-4 (Repair 2b + Rev 48 K-FCR3 LIVE): K-SU & K-FCR3 are LIVE; K-SU-AC stays TRIAL & stripped under Trim A',
       JSON.stringify({ deciding1, nonDec1, liveCount: mixed.liveItems.length, stripped: mixed.strippedCount }),
     );
   }
@@ -273,7 +273,7 @@ function main(): void {
     assert(
       hits.length === 1 &&
         hits[0].rule === 'K-FCR3' &&
-        hits[0].status_class === 'TRIAL' &&
+        hits[0].status_class === 'LIVE' &&
         hits[0].pair === 'D5 vs C2' &&
         hits[0].ref === 'John 3:6' &&
         rangeHits.length === 1 &&
@@ -283,7 +283,7 @@ function main(): void {
         parenHits[0].pair === 'D2 vs C4' &&
         parenHits[0].ref === 'Jeremiah 22:30' &&
         misses.length === 0,
-      'P5c-6 (Item 3b & V082-4): K-FCR3 (TRIAL) fires on exact, overlapping GROUND ranges, parenthesized (CR3), and LINK <n> tails',
+      'P5c-6 (Item 3b & V082-4 + Rev 48 LIVE): K-FCR3 (LIVE) fires on exact, overlapping GROUND ranges, parenthesized (CR3), and LINK <n> tails',
       JSON.stringify({ hits, rangeHits, parenHits, misses }),
     );
   }
@@ -296,7 +296,7 @@ function main(): void {
       { rule: 'K-GLS', link: 'D5 vs C2', pair: 'D5 vs C2' },
     ];
     const trialOnly = [
-      { rule: 'K-FCR3', link: 'FORCED R3 D5 vs C2', pair: 'D5 vs C2' },
+      { rule: 'K-SU-AC', link: 'SENTENCE D5 vs C2', pair: 'D5 vs C2' },
       { rule: 'K-ML', link: 'MEANS LAYER D5 vs C2', pair: 'D5 vs C2' },
     ];
     assert(

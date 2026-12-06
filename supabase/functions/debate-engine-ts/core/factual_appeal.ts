@@ -291,12 +291,10 @@ export function inspectJudgeInternalConsistency(
   if (challengeStanding === 'SELF-SUPPORTED' && chalConcededLinks !== null && chalConcededLinks > 0) {
     contradictions.push(`CHALLENGE STANDING is SELF-SUPPORTED while CHALLENGER CONCEDED LINKS is ${chalConcededLinks}`);
   }
-  if (defenseStanding === 'SELF-SUPPORTED' && defenderBrokenLines > 0) {
-    contradictions.push(`DEFENSE STANDING is SELF-SUPPORTED while ${defenderBrokenLines} DEFENDER LINK BROKEN line(s) stand`);
-  }
-  if (challengeStanding === 'SELF-SUPPORTED' && challengerBrokenLines > 0) {
-    contradictions.push(`CHALLENGE STANDING is SELF-SUPPORTED while ${challengerBrokenLines} CHALLENGER LINK BROKEN line(s) stand`);
-  }
+  // Note (v0.8.5 calibration from Run 45733 1344/1345/1346): live `pkgRCD` derives
+  // `DEFENSE STANDING: SELF-SUPPORTED` whenever `c=0` unexhibited premises even when a
+  // collision link is marked `DEFENDER LINK BROKEN` (and symmetrically for Challenger).
+  // Therefore `SELF-SUPPORTED` alongside `LINK BROKEN` at `c=0` is NOT a contradiction.
 
   return {
     result_word: resultWord,

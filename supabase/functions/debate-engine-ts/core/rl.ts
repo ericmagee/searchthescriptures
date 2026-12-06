@@ -229,8 +229,25 @@ P['CORRECTED STANDING'] = s => {
 };
 
 P.RETRACTED = s => {
-  const m = s.match(new RegExp('^RETRACTED\\s*:\\s*(?:K-[A-Z]+\\d*\\s+)?' + PAIR, 'i'));
-  return m ? { pair: m[1] + ' vs ' + m[2], reason: s.slice(m[0].length).replace(new RegExp('^\\s*(?:' + SEP + '|:)\\s*'), '').trim() } : (/^RETRACTED\s*:/i.test(s) ? { why: 'RETRACTED: no pair', code: 'RETRACTED_NO_PAIR' } : null);
+  const m = s.match(
+    new RegExp(
+      '^RETRACTED\\s*:\\s*(?:K-[A-Z0-9-]+\\s+)?(?:(?:REPLACEMENT\\s+)?FORCED(?:\\s+LINE)?\\s*:?\\s*)?' +
+        PAIR +
+        '(?:\\s+(?:REPLACEMENT\\s+)?FORCED(?:\\s+LINE)?)?\\.?',
+      'i',
+    ),
+  );
+  return m
+    ? {
+        pair: m[1].toUpperCase() + ' vs ' + m[2].toUpperCase(),
+        reason: s
+          .slice(m[0].length)
+          .replace(new RegExp('^\\s*(?:' + SEP + '|:)\\s*'), '')
+          .trim(),
+      }
+    : /^RETRACTED\s*:/i.test(s)
+      ? { why: 'RETRACTED: no pair', code: 'RETRACTED_NO_PAIR' }
+      : null;
 };
 
 P['NOT PRESSED'] = s => {

@@ -813,30 +813,39 @@ export function parsePlyAnswerBlocks(ownText: unknown): PlyAnswerBlock[] {
   const headRe = new RegExp('^[\\s>*_#-]*(?:ANSWER\\s*:\\s*(?:In\\s+)?|Answer\\s+to\\s+)' + WALL_REF_SRC, 'i');
   const stopRe = /^\s*(?:#{1,6}\s|-{3,}\s*$|GAPS\s*:|(?:CHALLENGER.{0,2}S\s+)?UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES|-\s+\*\*D\d+\.)/i;
   const blocks: PlyAnswerBlock[] = [];
-  let cur: PlyAnswerBlock | null = null;
+  let pendingStack: PlyAnswerBlock[] = [];
+  let hasBodyInStack = false;
+
+  const flushStack = (): void => {
+    for (const b of pendingStack) blocks.push(b);
+    pendingStack = [];
+    hasBodyInStack = false;
+  };
 
   for (const raw of String(ownText || '').split(/\r?\n/)) {
     const cleanHead = raw.replace(/[*_`]+/g, '');
     const m = cleanHead.match(headRe);
     if (m) {
-      if (cur) blocks.push(cur);
-      cur = {
+      if (hasBodyInStack) {
+        flushStack();
+      }
+      pendingStack.push({
         ref: canonPressRef(m[1]),
         head: cleanHead.trim().slice(0, 120),
         lines: [raw],
-      };
+      });
       continue;
     }
     if (stopRe.test(raw)) {
-      if (cur) {
-        blocks.push(cur);
-        cur = null;
-      }
+      flushStack();
       continue;
     }
-    if (cur) cur.lines.push(raw);
+    if (pendingStack.length > 0) {
+      if (raw.trim().length > 0) hasBodyInStack = true;
+      for (const b of pendingStack) b.lines.push(raw);
+    }
   }
-  if (cur) blocks.push(cur);
+  flushStack();
   return blocks;
 }
 

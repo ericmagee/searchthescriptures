@@ -760,7 +760,7 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-ML': 'TRIAL',
   'K-SU': 'LIVE',
   'K-SU-AC': 'TRIAL',
-  'K-FCR3': 'TRIAL',
+  'K-FCR3': 'LIVE',
   'K-RUD': 'TRIAL',
   'K-GLS': 'TRIAL',
 };
@@ -792,7 +792,6 @@ export function enfSilent(item: CureRuleItemLike | null | undefined): boolean {
       item.rule !== 'K-ML' &&
       item.rule !== 'K-SU' &&
       item.rule !== 'K-SU-AC' &&
-      item.rule !== 'K-FCR3' &&
       item.rule !== 'K-RUD' &&
       item.rule !== 'K-GLS',
   );
@@ -1158,7 +1157,7 @@ export function buildKsuAttributionSentence(
 
 export interface KsuFcr3Finding {
   rule: 'K-FCR3';
-  status_class: 'TRIAL';
+  status_class: 'LIVE';
   pair: string;
   round3: 'CR3' | 'DR3';
   round4: 'CR4' | 'DR4';
@@ -1167,7 +1166,7 @@ export interface KsuFcr3Finding {
 }
 
 /**
- * Pure TypeScript port of Rev 46 `WALL-14431` `Item 3b` (`K-FCR3`, `TRIAL`, `LIB[2277]`):
+ * Pure TypeScript port of Rev 46 `WALL-14431` `Item 3b` promoted to `LIVE` in Rev 48 (`K-FCR3`):
  * flags any `FORCED` line quoting only a Round 3 `ANSWER [CR3]`/`[DR3]` when the same side's
  * Round 4 (`CR4`/`DR4`) holds an `ANSWER:` block for the same verse and link.
  */
@@ -1177,7 +1176,7 @@ export function scanForcedR3WhenR4Answers(
 ): KsuFcr3Finding[] {
   const out: KsuFcr3Finding[] = [];
   const forcedRe =
-    /^\s*(?:[-*\u2022]|\d+[.)])?\s*FORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b[\s\S]*?ANSWER\s*[\[(]\s*(CR3|DR3)\s*[\])][\s\S]*?GROUND\s*:\s*(?:\[L1\]\s*)?((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)/i;
+    /^\s*(?:[-*\u2022]|\d+[.)])?\s*FORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b[\s\S]*?ANSWER\s*[\[(]\s*(CR3|DR3)\s*[\])][\s\S]*?GROUND\s*:\s*(?:[\[(]\s*L1\s*[\])]\s*)?((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)/i;
   const ansRe =
     /^[\s>*_#-]*ANSWER\s*:\s*(?:In\s+)?((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)([^\n]*)/i;
   const parseRefSpan = (r: string): { b: string; c: number; v1: number; v2: number; norm: string } | null => {
@@ -1216,7 +1215,7 @@ export function scanForcedR3WhenR4Answers(
       if (/(?:\b[DC]\d+\b|\bLINK\s+\d+\b)/i.test(tail) && !linkRx.test(tail)) continue;
       out.push({
         rule: 'K-FCR3',
-        status_class: 'TRIAL',
+        status_class: 'LIVE',
         pair,
         round3,
         round4,
@@ -1240,7 +1239,7 @@ export function matchCureResponseRule(responseLine: unknown, ruleKey: string): b
   return rs.length === 0 || rs.includes(rk);
 }
 
-const TRIAL_COLLISION_RULES = new Set(['K-ML', 'K-SU-AC', 'K-FCR3', 'K-RUD']);
+const TRIAL_COLLISION_RULES = new Set(['K-ML', 'K-SU-AC', 'K-RUD']);
 
 function upperTrim(s: unknown): string {
   return String(s == null ? '' : s).trim().toUpperCase();
