@@ -44,7 +44,7 @@ async function run(): Promise<void> {
   // 0. Service version & handler registration
   // ---------------------------------------------------------------------------
   assert(
-    /^0\.[6-9]\.\d+$/.test(SERVICE_VERSION) &&
+    /^0\.(?:[6-9]|[1-9]\d+)\.\d+$/.test(SERVICE_VERSION) &&
       SUPPORTED_HANDLERS.length === 20 &&
       SUPPORTED_HANDLERS.includes('panel-empty-retry') &&
       SUPPORTED_HANDLERS.includes('prompt-rules') &&
@@ -521,7 +521,7 @@ async function run(): Promise<void> {
   assert(
     rPrompt.status === 200 &&
       dPrompt.ok === true &&
-      /^0\.[6-9]\.\d+$/.test(dPrompt.service_version) &&
+      /^0\.(?:[6-9]|[1-9]\d+)\.\d+$/.test(dPrompt.service_version) &&
       dPrompt.data.role_anchor.includes('Challenger thesis') &&
       rRetry.status === 200 &&
       dRetry.ok === true &&

@@ -52,7 +52,7 @@ console.log(`=== TRUTH Debate Engine TS -- Phase 5g Rev 49 & Run 45763 Parity (v
 
 // P5g-0: SERVICE_VERSION >= 0.8.7 with 20 supported handlers
 assert(
-  /^0\.(8\.[789]|9\.\d+)$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
+  /^0\.(?:8\.[789]|9\.\d+|[1-9]\d+\.\d+)$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
   'P5g-0: SERVICE_VERSION is >= 0.8.7 with 20 supported handlers',
   `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
 );

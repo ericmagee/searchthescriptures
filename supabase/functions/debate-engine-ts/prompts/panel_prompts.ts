@@ -83,6 +83,11 @@ export interface PanelPromptBuildInput {
     | null;
   jflBlock?: string | null;
   citationCheckBlock?: string | null;
+  servedLabelsHeader?: string | null;
+  synthesisText?: string | null;
+  pressedWitnessLedger?: string | null;
+  grantsListsBlock?: string | null;
+  preCheckBlock?: string | null;
   qrQaText?: string | null;
   postureActive?: boolean;
 }
@@ -153,10 +158,17 @@ export function buildAgreementReminderTail(
  *
  * Rulings 382/383: ZERO corpus sights, conclusions, tensions, or drift guards ever enter.
  */
+const DEFAULT_SERVED_LABELS_PREFIX =
+  'CITATION CHECK, PER SEAT: held-record labels served to the DEFENDER this run: (none). Served to the CHALLENGER this run: (none). Named inside the text served to the DEFENDER (a served conclusion, guard or tension names them; their own text was not served): (none). Named inside the text served to the CHALLENGER: (none).';
+
 export function buildNeutralPanelJudgeMessages(
   input: PanelPromptBuildInput,
 ): Array<{ role: string; content: string }> {
-  const sysParts = [PANEL_METHOD_TOP, PANEL_JUDGE_SYS_BASE];
+  const sysBase =
+    input.servedLabelsHeader && input.servedLabelsHeader.trim()
+      ? PANEL_JUDGE_SYS_BASE.replace(DEFAULT_SERVED_LABELS_PREFIX, input.servedLabelsHeader.trim())
+      : PANEL_JUDGE_SYS_BASE;
+  const sysParts = [PANEL_METHOD_TOP, sysBase];
   if (input.citationCheckBlock && input.citationCheckBlock.trim()) {
     sysParts.push(input.citationCheckBlock.trim());
   }
@@ -172,7 +184,23 @@ export function buildNeutralPanelJudgeMessages(
   const transcript = buildDebateTranscriptText(input.rounds, input.qrQaText);
   const baseMsgs = [{ role: 'system', content: sys }, ...prior];
   const tail = buildAgreementReminderTail(baseMsgs);
-  const userContent = `${jfl}TOPIC: ${input.topic}\n\nDEBATE TRANSCRIPT\n\n${transcript}${tail}`;
+  const artifactBlocks: string[] = [];
+  if (input.synthesisText && input.synthesisText.trim()) {
+    artifactBlocks.push(
+      `POST-DEBATE ANALYSIS (CONTEXT ONLY -- NOT EVIDENCE OF CONCESSION)\n\n${input.synthesisText.trim()}`,
+    );
+  }
+  if (input.pressedWitnessLedger && input.pressedWitnessLedger.trim()) {
+    artifactBlocks.push(input.pressedWitnessLedger.trim());
+  }
+  if (input.grantsListsBlock && input.grantsListsBlock.trim()) {
+    artifactBlocks.push(input.grantsListsBlock.trim());
+  }
+  if (input.preCheckBlock && input.preCheckBlock.trim()) {
+    artifactBlocks.push(input.preCheckBlock.trim());
+  }
+  const extraBlock = artifactBlocks.length ? `\n\n${artifactBlocks.join('\n\n')}` : '';
+  const userContent = `${jfl}TOPIC: ${input.topic}\n\nDEBATE TRANSCRIPT\n\n${transcript}${extraBlock}${tail}`;
   return [...baseMsgs, { role: 'user', content: userContent }];
 }
 

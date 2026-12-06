@@ -1,5 +1,67 @@
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
-import type { DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, OrchestratorTransports } from './types.ts';
+import type { CallCostEntry, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, OrchestratorTransports } from './types.ts';
+
+export interface FormatDebateMarkdownOptions {
+  modelPrices?: Array<Record<string, unknown>> | null;
+  runCostUsd?: number | null;
+}
+
+function readNumField(rec: Record<string, unknown>, keys: readonly string[]): number | null {
+  for (const k of keys) {
+    const v = rec[k];
+    if (v != null && v !== '' && Number.isFinite(Number(v))) return Number(v);
+  }
+  return null;
+}
+
+/**
+ * Estimates per-call USD for Drive Section 14 (`NEW-TS1-7`):
+ * 1. Measured OpenRouter `c.b` -> `'billed'`
+ * 2. Already-priced `c.usd` or `c.cost_usd > 0` -> `'price list'` (or `c.src`)
+ * 3. Token pricing from `public.model_prices` rows (`i` uncached + `cr` cache read + `w5`/`w1` cache write + `o` output) -> `'price list'`
+ */
+export function resolveCallCostUsd(
+  c: CallCostEntry,
+  priceRows?: Array<Record<string, unknown>> | null,
+): { usd: number | null; src: 'billed' | 'price list' | 'unpriced' } {
+  if (c.b != null && Number.isFinite(Number(c.b))) {
+    return { usd: Number(c.b), src: 'billed' };
+  }
+  const rawRec = c as unknown as Record<string, unknown>;
+  if (c.usd != null && Number.isFinite(Number(c.usd)) && Number(c.usd) > 0) {
+    const s = rawRec.src === 'billed' ? 'billed' : 'price list';
+    return { usd: Number(c.usd), src: s };
+  }
+  if (c.cost_usd != null && Number.isFinite(Number(c.cost_usd)) && Number(c.cost_usd) > 0) {
+    return { usd: Number(c.cost_usd), src: 'price list' };
+  }
+  if (Array.isArray(priceRows) && priceRows.length) {
+    const rawModel = String(c.m || c.model || '').trim().toLowerCase();
+    const slug = rawModel.replace(/^[^/]+\//, '');
+    const hit = priceRows.find(r => {
+      const m = String(r.model ?? r.api_model ?? r.model_id ?? r.name ?? '').trim().toLowerCase();
+      if (!m) return false;
+      return m === rawModel || m === slug || m.replace(/^[^/]+\//, '') === slug;
+    });
+    if (hit) {
+      const inRate = readNumField(hit, ['input_per_m', 'in_per_m', 'input_per_mtok', 'input_price', 'in_usd_per_m']) ?? 0;
+      const outRate = readNumField(hit, ['output_per_m', 'out_per_m', 'output_per_mtok', 'output_price', 'out_usd_per_m']) ?? 0;
+      const crRate = readNumField(hit, ['cache_read_per_m', 'cr_per_m', 'cache_read_per_mtok', 'cache_read_price', 'cache_read_usd_per_m']) ?? inRate;
+      const w5Rate = readNumField(hit, ['cache_write_5m_per_m', 'cache_write_per_m', 'w5_per_m', 'cache_write_per_mtok', 'cache_write_usd_per_m']) ?? inRate;
+      const w1Rate = readNumField(hit, ['cache_write_1h_per_m', 'w1_per_m']) ?? w5Rate;
+      const iTok = Number(c.i ?? c.prompt_tokens ?? 0);
+      const crTok = Number(c.cr ?? 0);
+      const w5Tok = Number(c.w5 ?? 0);
+      const w1Tok = Number(c.w1 ?? 0);
+      const oTok = Number(c.o ?? c.completion_tokens ?? 0);
+      const usd = (iTok * inRate + crTok * crRate + w5Tok * w5Rate + w1Tok * w1Rate + oTok * outRate) / 1_000_000;
+      if (Number.isFinite(usd)) {
+        return { usd, src: 'price list' };
+      }
+    }
+  }
+  return { usd: null, src: 'unpriced' };
+}
 
 const DISPLAY_ACRONYMS: Record<string, string> = {
   glm: 'GLM',
@@ -92,7 +154,11 @@ function expandPlainRuleLines(md: string): string {
 /**
  * Exact 14-section live `Format Markdown` + `Plain Rule Lines` transcript generator.
  */
-export function formatDebateMarkdown(cp: DebateCheckpoint, incomplete = false): string {
+export function formatDebateMarkdown(
+  cp: DebateCheckpoint,
+  incomplete = false,
+  opts?: FormatDebateMarkdownOptions,
+): string {
   const defEng = cp.seats?.defender?.seat || cp.request?.defender?.engine || 'unknown';
   const chalEng = cp.seats?.challenger?.seat || cp.request?.challenger?.engine || 'unknown';
   const D = formatModelDisplayName(defEng, cp.seats?.defender?.api_model);
@@ -284,28 +350,61 @@ export function formatDebateMarkdown(cp: DebateCheckpoint, incomplete = false): 
   const sentSec =
     '## What the judges were sent\n\n' + (promptBlocks.length ? promptBlocks.join('\n\n') : 'No panel prompts recorded.');
 
-  // 14. Cost of this run
-  const byModel = new Map<string, { calls: number; i: number; cr: number; w: number; o: number; usd: number }>();
+  // 14. Cost of this run (`NEW-TS1-7`: sum true billed + price-list USD across all calls, not just `c.b`)
+  const byModel = new Map<
+    string,
+    { calls: number; i: number; cr: number; w: number; o: number; usd: number; unpriced: number; sources: Set<string> }
+  >();
+  let billedTotal = 0;
+  let priceListTotal = 0;
+  let unpricedCalls = 0;
   for (const c of cp.call_costs || []) {
     const key = c.m || c.model || 'unknown';
-    const g = byModel.get(key) || { calls: 0, i: 0, cr: 0, w: 0, o: 0, usd: 0 };
+    const g = byModel.get(key) || {
+      calls: 0,
+      i: 0,
+      cr: 0,
+      w: 0,
+      o: 0,
+      usd: 0,
+      unpriced: 0,
+      sources: new Set<string>(),
+    };
     g.calls++;
     g.i += Number(c.i ?? c.prompt_tokens ?? 0);
     g.cr += Number(c.cr ?? 0);
     g.w += Number(c.w5 ?? 0) + Number(c.w1 ?? 0);
     g.o += Number(c.o ?? c.completion_tokens ?? 0);
-    g.usd += Number(c.b ?? c.usd ?? c.cost_usd ?? 0);
+    const est = resolveCallCostUsd(c, opts?.modelPrices);
+    if (est.usd != null) {
+      g.usd += est.usd;
+      g.sources.add(est.src);
+      if (est.src === 'billed') billedTotal += est.usd;
+      else priceListTotal += est.usd;
+    } else {
+      g.unpriced++;
+      unpricedCalls++;
+    }
     byModel.set(key, g);
   }
-  const totalUsd = [...byModel.values()].reduce((acc, g) => acc + g.usd, 0);
+  const summedUsd = [...byModel.values()].reduce((acc, g) => acc + g.usd, 0);
+  const totalUsd =
+    opts?.runCostUsd != null && Number.isFinite(Number(opts.runCostUsd)) && Number(opts.runCostUsd) > 0
+      ? Number(opts.runCostUsd)
+      : summedUsd;
+  const breakdownParts: string[] = [];
+  if (billedTotal > 0) breakdownParts.push(`billed $${billedTotal.toFixed(6)}`);
+  if (priceListTotal > 0) breakdownParts.push(`price list $${priceListTotal.toFixed(6)}`);
+  if (unpricedCalls > 0) breakdownParts.push(`${unpricedCalls} unpriced`);
+  const breakdownStr = breakdownParts.length ? ` (${breakdownParts.join('; ')})` : '';
   const costSec =
     '## Cost of this run\n\n' +
-    `Total recorded USD: $${totalUsd.toFixed(6)} across ${(cp.call_costs || []).length} call(s).\n\n` +
-    '| Model | Calls | Input | Cache Read | Cache Write | Output | USD |\n|---|---|---|---|---|---|---|\n' +
+    `Total recorded USD: $${totalUsd.toFixed(6)} across ${(cp.call_costs || []).length} call(s)${breakdownStr}.\n\n` +
+    '| Model | Calls | Input | Cache Read | Cache Write | Output | USD | Source |\n|---|---|---|---|---|---|---|---|\n' +
     [...byModel.entries()]
       .map(
         ([m, g]) =>
-          `| ${m} | ${g.calls} | ${g.i} | ${g.cr} | ${g.w} | ${g.o} | $${g.usd.toFixed(6)} |`,
+          `| ${m} | ${g.calls} | ${g.i} | ${g.cr} | ${g.w} | ${g.o} | ${g.unpriced === g.calls ? 'no price' : '$' + g.usd.toFixed(6) + (g.unpriced ? ` (${g.unpriced} unpriced)` : '')} | ${[...g.sources].join(', ') || 'unpriced'} |`,
       )
       .join('\n');
 
@@ -425,6 +524,18 @@ function prefixEnforcerReason(tagVal: string, reason: unknown): string {
 export function dedupeEnforcerLogRows(rows: EnforcerLogEntry[]): EnforcerLogEntry[] {
   const seenPrompt = new Map<string, string>();
   const seenReply = new Map<string, string>();
+  // NEW-TS1-6: identify seats whose intermediate `E-APPLY NOT APPLIED` was subsequently cured by `E-GATE`.
+  const gateCuredSeats = new Set<string>();
+  const gateUncuredSeats = new Set<string>();
+  for (const r of rows) {
+    if (String(r.rule || '').trim() === 'E-GATE') {
+      const st = String(r.cure_status || '').trim().toUpperCase();
+      if (st === 'CURED') gateCuredSeats.add(r.seat);
+      else if (st === 'UNCURED') gateUncuredSeats.add(r.seat);
+    }
+  }
+  for (const s of gateUncuredSeats) gateCuredSeats.delete(s);
+
   return rows.map((r, idx) => {
     const out: EnforcerLogEntry = { ...r };
 
@@ -456,10 +567,25 @@ export function dedupeEnforcerLogRows(rows: EnforcerLogEntry[]): EnforcerLogEntr
     } else if (!rawStatus) {
       out.cure_status = null;
     } else if (ALLOWED_ENFORCER_CURE_STATUS.has(rawStatus)) {
-      out.cure_status = rawStatus;
+      // NEW-TS1-6 / Blocking #4: when `E-GATE` cured the seat, intermediate `E-REREAD` `pkgDLU`
+      // rows routed to Gate are downgraded from `UNCURED` to `RECORD-ONLY` (preserving `UNCURED` when Gate fails).
+      if (
+        rawStatus === 'UNCURED' &&
+        String(out.rule || '').trim() === 'E-REREAD' &&
+        gateCuredSeats.has(out.seat)
+      ) {
+        out.cure_reason = prefixEnforcerReason('ROUTED TO GATE (CURED)', out.cure_reason);
+        out.cure_status = 'RECORD-ONLY';
+      } else {
+        out.cure_status = rawStatus;
+      }
     } else if (rawStatus === 'NOT APPLIED') {
       out.cure_reason = prefixEnforcerReason('NOT APPLIED', out.cure_reason);
-      out.cure_status = 'UNCURED';
+      // NEW-TS1-6: when `E-GATE` cured the seat, intermediate `E-APPLY NOT APPLIED` is RECORD-ONLY, not UNCURED.
+      out.cure_status =
+        String(out.rule || '').trim() === 'E-APPLY' && gateCuredSeats.has(out.seat)
+          ? 'RECORD-ONLY'
+          : 'UNCURED';
     } else {
       out.cure_reason = prefixEnforcerReason(rawStatus, out.cure_reason);
       out.cure_status = null;
@@ -666,7 +792,21 @@ export async function stagePersistAndDrive(
 
   // 6. record_debate_row_tokens (exact live p_input..p_calls deduped payload)
   const tokensPayload = buildDebateRowTokensPayload(cp.run_token, cp.call_costs, { salvage: false });
-  await transports.db.recordDebateRowTokens(tokensPayload);
+  const tokenRes = (await transports.db.recordDebateRowTokens(tokensPayload)) as
+    | { run_cost_usd?: number | null }
+    | void;
+  let modelPrices: Array<Record<string, unknown>> | null = null;
+  if (transports.db.readModelPrices) {
+    try {
+      modelPrices = await transports.db.readModelPrices();
+    } catch {
+      modelPrices = null;
+    }
+  }
+  const runCostUsd =
+    tokenRes && typeof tokenRes === 'object' && tokenRes.run_cost_usd != null
+      ? Number(tokenRes.run_cost_usd)
+      : null;
 
   // 7. Save to Drive (14-section Markdown + exact live filename)
   const updatedCp: DebateCheckpoint = {
@@ -683,7 +823,7 @@ export async function stagePersistAndDrive(
       derived_outcome: derived,
     },
   };
-  const md = formatDebateMarkdown(updatedCp, false);
+  const md = formatDebateMarkdown(updatedCp, false, { modelPrices, runCostUsd });
   const fileName = buildDriveFileName(updatedCp, false);
   const folderId = cp.drive_config?.folder_id || DRIVE_STUDY_FOLDER_ID;
   const uploaded = await transports.drive.createTextFile({

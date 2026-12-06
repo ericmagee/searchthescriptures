@@ -57,7 +57,7 @@ function check(name: string, cond: boolean, detail = ''): void {
 console.log('=== Phase 5h: Offline TS v0.8.8 Revision 50 Parity & Run 45808 Regression ===');
 
 // P5h-0: Version & handler count
-check('P5h-0a SERVICE_VERSION is >= 0.8.8', /^0\.(8\.[89]|9\.\d+)$/.test(SERVICE_VERSION), SERVICE_VERSION);
+check('P5h-0a SERVICE_VERSION is >= 0.8.8', /^0\.(?:8\.[89]|9\.\d+|[1-9]\d+\.\d+)$/.test(SERVICE_VERSION), SERVICE_VERSION);
 check('P5h-0b SUPPORTED_HANDLERS count stays 20', SUPPORTED_HANDLERS.length === 20, `${SUPPORTED_HANDLERS.length}`);
 
 // Load Run 45808 fixtures

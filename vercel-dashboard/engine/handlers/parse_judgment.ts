@@ -87,27 +87,57 @@ function extractAuditV61Word(raw: string): string | null {
   return lastWord;
 }
 
+function lineFields(
+  line: Record<string, unknown> | ParsedLine | undefined,
+): Record<string, unknown> | undefined {
+  if (!line || typeof line !== 'object') return undefined;
+  const rec = line as unknown as { fields?: Record<string, unknown>; f?: Record<string, unknown> };
+  return rec.fields ?? rec.f;
+}
+
 function extractLegacySummary(
   text: string,
   J: Record<string, unknown> | null,
-  lines: ParsedLine[],
+  lines: Array<Record<string, unknown> | ParsedLine>,
   rawBeforeStrip?: string,
 ): ParsedJudgmentSummary {
-  const stored = __RL.readStored(text);
   const auditV61Word = extractAuditV61Word(rawBeforeStrip || '');
+  const resultFields = lineFields(lines.find(l => l.form === 'RESULT'));
   const verdictFromLine =
-    lines.find(l => l.form === 'RESULT')?.f?.result ||
+    (typeof resultFields?.result === 'string' && resultFields.result.toUpperCase()) ||
     text.match(/^\s*RESULT\s*:\s*(DEFENDER WINS|CHALLENGER WINS|HELD|BROKEN|TIE|UNDERDETERMINED)\b/im)?.[1]?.toUpperCase() ||
     null;
 
-  const defStandingLine = lines.find(l => l.form === 'STANDING' && l.f?.side === 'DEFENSE')?.f?.standing || null;
-  const chalStandingLine = lines.find(l => l.form === 'STANDING' && l.f?.side === 'CHALLENGE')?.f?.standing || null;
+  // Standalone framework verdict word (Line 1 / `BROKEN.` / `BROKEN --`) or CLAUSE prefix (`BROKEN-1` -> `BROKEN`)
+  const clauseFields = lineFields(lines.find(l => l.form === 'CLAUSE'));
+  const clauseTag = typeof clauseFields?.tag === 'string' ? clauseFields.tag.toUpperCase() : '';
+  const clauseVerdict = clauseTag.match(/^(BROKEN|PARTIAL|HELD)-\d+$/)?.[1] || null;
+  const standaloneVerdict =
+    text
+      .replace(/[*_`]+/g, '')
+      .match(/^\s*(BROKEN|PARTIAL|HELD)\b(?=\s*(?:--|\u2014|\u2013|[.:(\[]))/im)?.[1]
+      ?.toUpperCase() || null;
 
-  const defConcLine = lines.find(l => l.form === 'CONCEDED' && l.f?.side === 'DEFENDER')?.f?.count ?? null;
-  const chalConcLine = lines.find(l => l.form === 'CONCEDED' && l.f?.side === 'CHALLENGER')?.f?.count ?? null;
+  const defStandingFields = lineFields(
+    lines.find(l => l.form === 'STANDING' && lineFields(l)?.side === 'DEFENSE'),
+  );
+  const chalStandingFields = lineFields(
+    lines.find(l => l.form === 'STANDING' && lineFields(l)?.side === 'CHALLENGE'),
+  );
+  const defStandingLine = typeof defStandingFields?.standing === 'string' ? defStandingFields.standing : null;
+  const chalStandingLine = typeof chalStandingFields?.standing === 'string' ? chalStandingFields.standing : null;
 
-  const keystoneLine = lines.find(l => l.form === 'KEYSTONE');
-  const keystoneStatus = keystoneLine?.f?.grade ? String(keystoneLine.f.grade) : null;
+  const defConcFields = lineFields(
+    lines.find(l => l.form === 'CONCEDED' && lineFields(l)?.side === 'DEFENDER'),
+  );
+  const chalConcFields = lineFields(
+    lines.find(l => l.form === 'CONCEDED' && lineFields(l)?.side === 'CHALLENGER'),
+  );
+  const defConcLine = defConcFields?.n ?? defConcFields?.count ?? null;
+  const chalConcLine = chalConcFields?.n ?? chalConcFields?.count ?? null;
+
+  const keystoneFields = lineFields(lines.find(l => l.form === 'KEYSTONE'));
+  const keystoneStatus = keystoneFields?.grade ? String(keystoneFields.grade) : null;
 
   // Match live Postgres judgment_result_word(): trailing [AUDIT v61: ... WORD: <word>] takes precedence over raw RESULT: line.
   // When a JSON envelope carries verdict_tag (e.g. HELD/BROKEN), preserve it in verdict_tag while exposing engine_result_word separately.
@@ -116,16 +146,17 @@ function extractLegacySummary(
   const verdict_tag =
     jsonVerdictTag ||
     auditV61Word ||
-    (typeof stored.verdict === 'string' && stored.verdict.trim()) ||
+    standaloneVerdict ||
+    clauseVerdict ||
     verdictFromLine;
 
   const defense_standing =
     (typeof J?.defense_standing === 'string' && J.defense_standing.trim()) ||
-    (defStandingLine ? String(defStandingLine) : null);
+    defStandingLine;
 
   const challenge_standing =
     (typeof J?.challenge_standing === 'string' && J.challenge_standing.trim()) ||
-    (chalStandingLine ? String(chalStandingLine) : null);
+    chalStandingLine;
 
   const conceded_links =
     toNullableInt(J?.conceded_links) ?? toNullableInt(defConcLine);

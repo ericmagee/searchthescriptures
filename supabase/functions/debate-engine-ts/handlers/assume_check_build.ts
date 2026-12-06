@@ -1,4 +1,5 @@
 import { ContractError } from '../core/contracts.ts';
+import { splitPressedWithBody } from '../core/panel_artifacts.ts';
 
 const VP4_STOP = new Set([
   'The', 'A', 'An', 'And', 'But', 'Or', 'Of', 'In', 'On', 'To', 'For', 'By', 'At', 'As', 'With', 'From',
@@ -440,10 +441,9 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
             if (/^[\s*_]*none\b/i.test(body)) return;
             const h = String(x).match(/^\s*\**\s*(?:\d+[.)]\s*)?\**\s*LINK\s+(\d+)\s*:/i);
             const link = h ? +h[1] : side === 'CHALLENGER' ? k + 1 : null;
-            for (const raw of body.split('\n')) {
-              const l = raw.replace(/[*_\x60]+/g, '').trim();
+            for (const l of splitPressedWithBody(body)) {
               if (!l) continue;
-              const rm = l.match(/^(?:[-\u2022]\s*)?(?:\[L[1-4]\]\s*)?((?:[1-3]\s)?[A-Za-z][A-Za-z ]*?\s\d+:\d+(?:\s*[-\u2013,]\s*\d+)*)/);
+              const rm = l.match(/^(?:[-\u2022]\s*)?(?:\[L[1-4]\]\s*)?((?:[1-3]\s)?(?:Song of Solomon|[A-Za-z][A-Za-z ]*?)\s\d+:\d+(?:\s*[-\u2013,]\s*\d+)*)/);
               if (!rm) continue;
               const q = l.slice(rm[0].length).match(/^\s*(?:margin\s*)?:?\s*(?:(?:[\u2014\u2013]|--)\s*)?["\u201c]([\s\S]*?)["\u201d]/);
               const mm = l.match(/(?:--|\u2014)\s*MEANS\s*:\s*(.*?)(?:\s+(?:--|\u2014)\s+|\s*\|\s*PROVEN\b|$)/i);

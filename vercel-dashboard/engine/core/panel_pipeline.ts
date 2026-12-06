@@ -13,6 +13,7 @@
  */
 
 import {
+  b7Diff,
   b7Scan,
   buildSyntheticRetractionLine,
   enfUncured,
@@ -20,6 +21,7 @@ import {
   filterCurePromptItems,
   filterEnforcerFollowupRows,
   isCureItemBlockingCorrectedCount,
+  krulText,
   reconcileStaleKcUncured,
   syncWhichHoldsAfterCure,
   type CureRuleItemLike,
@@ -34,7 +36,13 @@ import {
   type GateItemSpec,
   type NotAppliedCandidate,
 } from './gate.ts';
-import { auditL2VerseBinding, extractUnquotedLayerFooting } from './round_audit.ts';
+import {
+  applyCureReplyEdits,
+  checkStandingCountSync,
+  runDeterministicCureAudit,
+  type DeterministicCureAuditOptions,
+} from './panel_cure_audit.ts';
+import { __RL } from './rl.ts';
 import {
   disambiguateBarePremiseCardSide,
   filterSameVerdictEAns,
@@ -50,75 +58,194 @@ import {
 import { runParseJudgment } from '../handlers/parse_judgment.ts';
 import type { EnforcerLogEntry, JudgeSeatOutcome, Rev45Flags } from '../orchestrator/types.ts';
 
+const VALID_FRAMEWORK_VERDICTS = new Set(['HELD', 'PARTIAL', 'BROKEN']);
+
+function extractFrameworkVerdictFromText(
+  text: string,
+  parsedTag: string | null | undefined,
+  fallback: string,
+): string {
+  const clean = String(text || '').replace(/[*_`]+/g, '');
+  const clauseM = clean.match(/^\s*CLAUSE\s*:\s*(BROKEN|PARTIAL|HELD)-\d+\b/im);
+  if (clauseM) return clauseM[1].toUpperCase();
+  const upperTag = String(parsedTag || '').trim().toUpperCase();
+  if (VALID_FRAMEWORK_VERDICTS.has(upperTag)) return upperTag;
+  const line1 = clean.split('\n').map(l => l.trim()).find(Boolean) || '';
+  const leadM = line1.match(/^(BROKEN|PARTIAL|HELD)\b/);
+  if (leadM) return leadM[1].toUpperCase();
+  return fallback || 'HELD';
+}
+
+function extractPairGradesFromText(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const rx =
+    /^(?:[-\u2022]|\d+[.)])?\s*(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i;
+  for (const raw of String(text || '').split('\n')) {
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    const m = clean.match(rx);
+    if (!m) continue;
+    const pair = m[1].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase();
+    out[pair] = m[2].replace(/\s+/g, ' ').toUpperCase();
+  }
+  return out;
+}
+
+function syncOutcomeScalarsFromText(
+  outcome: JudgeSeatOutcome,
+  text: string,
+  rounds?: DebateRoundsMap | null,
+): JudgeSeatOutcome {
+  const reparsed = runParseJudgment({
+    seat: outcome.seat,
+    raw_payload: text,
+    rounds: rounds || null,
+  });
+  const s = reparsed.summary;
+  const unwrapped = reparsed.unwrapped_text || krulText(text).T;
+
+  // Parse STANDING / CONCEDED / RESULT directly via __RL.readLine on unwrapped text so
+  // plain-text post-cure and post-send-back judgments never lose updated scalars.
+  let lineDefStanding: string | null = null;
+  let lineChalStanding: string | null = null;
+  let lineDefConceded: number | null = null;
+  let lineChalConceded: number | null = null;
+  let lineResultWord: string | null = null;
+
+  for (const rawLine of String(unwrapped || '').split('\n')) {
+    const parsed = __RL.readLine(rawLine);
+    if (!parsed.form || !parsed.f) continue;
+    if (parsed.form === 'STANDING') {
+      const side = String(parsed.f.side || '').toUpperCase();
+      const stand = String(parsed.f.standing || '').toUpperCase();
+      if (side === 'DEFENSE' && stand) lineDefStanding = stand;
+      if (side === 'CHALLENGE' && stand) lineChalStanding = stand;
+    } else if (parsed.form === 'CONCEDED') {
+      const side = String(parsed.f.side || '').toUpperCase();
+      const nVal = Number(parsed.f.n);
+      if (Number.isInteger(nVal) && nVal >= 0) {
+        if (side === 'DEFENDER') lineDefConceded = nVal;
+        if (side === 'CHALLENGER') lineChalConceded = nVal;
+      }
+    } else if (parsed.form === 'RESULT') {
+      const rw = String(parsed.f.result || '').toUpperCase();
+      if (rw) lineResultWord = rw;
+    }
+  }
+
+  const frameworkVerdict = extractFrameworkVerdictFromText(
+    unwrapped,
+    s.verdict_tag,
+    outcome.framework_verdict,
+  );
+  const defStanding = lineDefStanding || s.defense_standing || outcome.defense_standing || 'SELF-SUPPORTED';
+  const chalStanding = lineChalStanding || s.challenge_standing || outcome.challenge_standing || 'PROP-DEPENDENT';
+  const defConceded =
+    lineDefConceded !== null
+      ? lineDefConceded
+      : typeof s.conceded_links === 'number' && Number.isInteger(s.conceded_links)
+        ? s.conceded_links
+        : outcome.conceded_links;
+  const chalConceded =
+    lineChalConceded !== null
+      ? lineChalConceded
+      : typeof s.challenger_conceded_links === 'number' && Number.isInteger(s.challenger_conceded_links)
+        ? s.challenger_conceded_links
+        : outcome.challenger_conceded_links;
+  const engineWord = lineResultWord || s.engine_result_word || outcome.engine_result_word || null;
+  return {
+    ...outcome,
+    raw_text: text,
+    framework_verdict: frameworkVerdict,
+    defense_standing: defStanding,
+    challenge_standing: chalStanding,
+    conceded_links: defConceded,
+    challenger_conceded_links: chalConceded,
+    engine_result_word: engineWord,
+    conceded_split: {
+      defender_conceded: defConceded,
+      challenger_conceded: chalConceded,
+    },
+  };
+}
+
 export interface PanelPayloadAuditResult {
   outcome: JudgeSeatOutcome;
   audit_marks: string[];
   b7_hits: number;
   l2_unbound: number;
   initial_uncured: number;
+  live_count?: number;
+  trial_count?: number;
 }
 
 /**
- * Runs deterministic Panel Payloads checks on a single judge outcome:
- * parses legacy/structured fields, runs B7 self-contradiction scan (REV50-2),
- * checks L2 verse binding, preserves any existing drv_items, and computes initial drv_uncured.
+ * Runs deterministic Panel Payloads checks on a single judge outcome (`NEW-TS1-1`):
+ * parses legacy/structured fields, runs the full LIVE + TRIAL `K-*` cure audit chain
+ * (`K-B`, `K-C`, `K-SC`, `K-SU`, `K-FCR3`, `K-G1/4/6/7/8`, `K-F`, `K-V`, `K-CON`, `K-S3`,
+ * `K-U`, `E-B7`, plus TRIAL `K-LB`, `K-L2`, `K-RUL`, `K-KJV`, `K-CMT`, `K-P`, `K-R`),
+ * preserves any pre-existing drv_items, and computes initial drv_uncured via `enfUncured`.
  */
 export function runPanelPayloadsForSeat(
   outcome: JudgeSeatOutcome,
   rounds: DebateRoundsMap,
+  auditOpts?: Omit<DeterministicCureAuditOptions, 'rounds'>,
 ): PanelPayloadAuditResult {
   const parsed = runParseJudgment({
     seat: outcome.seat,
     raw_payload: outcome.raw_text,
     rounds,
   });
-  const b7Hits = b7Scan(outcome.raw_text);
-  const l2Audit = auditL2VerseBinding(outcome.raw_text);
+  const audit = runDeterministicCureAudit(outcome.raw_text, {
+    rounds,
+    ...(auditOpts || {}),
+  });
   const existingItems: CureRuleItemLike[] = Array.isArray(outcome.drv_items)
     ? outcome.drv_items.map(x => ({ ...x }))
     : [];
 
-  for (const hit of b7Hits) {
+  for (const item of audit.items) {
     const dup = existingItems.some(
-      x => x.rule === 'E-B7' && String(x.link || '') === `${hit.side}:${hit.n}`,
+      x =>
+        String(x.rule || '') === String(item.rule || '') &&
+        String(x.link || '') === String(item.link || '') &&
+        String(x.line || '').slice(0, 80) === String(item.line || '').slice(0, 80),
     );
     if (!dup) {
-      existingItems.push({
-        rule: 'E-B7',
-        live: true,
-        status: 'UNCURED',
-        link: `${hit.side}:${hit.n}`,
-        line: hit.acLine,
-        why: `Self-contradiction on ${hit.side} Premise ${hit.n} (${hit.verses}): ANSWER CHECK grades MEETS while premise is UNEXHIBITED`,
-      });
+      existingItems.push({ ...item });
     }
   }
 
-  // Verify unquoted [L1]/[L3] footing on CR3/DR3 blocks (REV50-4a/4b)
-  const cr3Foot = rounds.CR3 ? extractUnquotedLayerFooting(rounds.CR3) : [];
-  const dr3Foot = rounds.DR3 ? extractUnquotedLayerFooting(rounds.DR3) : [];
-
   const auditMarks: string[] = [...(outcome.audit_marks || [])];
-  if (b7Hits.length > 0) {
-    auditMarks.push(`[AUDIT v50: E-B7 hits=${b7Hits.length}]`);
+  for (const mk of audit.marks) {
+    if (!auditMarks.includes(mk)) auditMarks.push(mk);
   }
-  if (cr3Foot.length >= 2 || dr3Foot.length >= 2) {
-    auditMarks.push(`[AUDIT v50: FOOTING CR3=${cr3Foot.join('+') || 'none'} DR3=${dr3Foot.join('+') || 'none'}]`);
+  if (audit.b7_hits > 0 && !auditMarks.some(m => m.includes('E-B7 hits='))) {
+    auditMarks.push(`[AUDIT v50: E-B7 hits=${audit.b7_hits}]`);
   }
 
   const initialUncured = enfUncured(existingItems);
   const s = parsed.summary;
+  const frameworkVerdict =
+    outcome.framework_verdict ||
+    extractFrameworkVerdictFromText(parsed.unwrapped_text || outcome.raw_text, s.verdict_tag, 'HELD');
+  const defConceded = Number.isInteger(outcome.conceded_links)
+    ? outcome.conceded_links
+    : Number(s.conceded_links ?? 0);
+  const chalConceded = Number.isInteger(outcome.challenger_conceded_links)
+    ? outcome.challenger_conceded_links
+    : Number(s.challenger_conceded_links ?? 0);
+
   const updated: JudgeSeatOutcome = {
     ...outcome,
-    framework_verdict: outcome.framework_verdict || s.verdict_tag || 'HELD',
+    framework_verdict: frameworkVerdict,
     defense_standing: outcome.defense_standing || s.defense_standing || 'SELF-SUPPORTED',
     challenge_standing: outcome.challenge_standing || s.challenge_standing || 'PROP-DEPENDENT',
-    conceded_links: Number.isInteger(outcome.conceded_links)
-      ? outcome.conceded_links
-      : Number(s.conceded_links ?? 0),
-    challenger_conceded_links: Number.isInteger(outcome.challenger_conceded_links)
-      ? outcome.challenger_conceded_links
-      : Number(s.challenger_conceded_links ?? 0),
+    conceded_links: defConceded,
+    challenger_conceded_links: chalConceded,
+    conceded_split: outcome.conceded_split ?? {
+      defender_conceded: defConceded,
+      challenger_conceded: chalConceded,
+    },
     engine_result_word: outcome.engine_result_word ?? s.engine_result_word ?? null,
     drv_items: existingItems,
     drv_uncured: initialUncured,
@@ -129,9 +256,11 @@ export function runPanelPayloadsForSeat(
   return {
     outcome: updated,
     audit_marks: auditMarks,
-    b7_hits: b7Hits.length,
-    l2_unbound: l2Audit.unbound_count,
+    b7_hits: audit.b7_hits,
+    l2_unbound: audit.l2_unbound,
     initial_uncured: initialUncured,
+    live_count: audit.live_count,
+    trial_count: audit.trial_count,
   };
 }
 
@@ -153,6 +282,7 @@ export function runCureEvaluate(
   outcome: JudgeSeatOutcome,
   cureReplyText: string | null,
   flags: Pick<Rev45Flags, 'cure_trial_resend'>,
+  rounds?: DebateRoundsMap | null,
 ): CureEvaluateResult {
   const filtered = filterCurePromptItems(outcome.drv_items, flags.cure_trial_resend);
   const syncNotes: string[] = [];
@@ -184,7 +314,11 @@ export function runCureEvaluate(
   const reply = String(cureReplyText || '');
   const replyLines = reply.split('\n').map(l => l.trim()).filter(Boolean);
   const fallbackCured =
-    (/\bCURED\b/i.test(reply) || /\bRETRACT/i.test(reply) || /\bCHANGE\s+TO\s*:/i.test(reply)) &&
+    (/\bCURED\b/i.test(reply) ||
+      /\bRETRACT/i.test(reply) ||
+      /\bCHANGE\s+TO\s*:/i.test(reply) ||
+      /\bRESTATED\s*:/i.test(reply) ||
+      /\bCORRECTED\s+(?:RESULT|COUNT|STANDING)\s*:/i.test(reply)) &&
     !/\bUNCURED\b/i.test(reply);
   const graded = filtered.allItems.map((it, idx) => {
     const short = evaluateTrialSkippedCureItem(it, flags.cure_trial_resend);
@@ -203,17 +337,24 @@ export function runCureEvaluate(
     let itemCured = fallbackCured;
     if (matchedLine) {
       if (/\bUNCURED\b/i.test(matchedLine)) itemCured = false;
-      else if (/\bCURED\b|\bRETRACT|\bCHANGE\s+TO\s*:/i.test(matchedLine)) itemCured = true;
+      else if (/\bCURED\b|\bRETRACT|\bCHANGE\s+TO\s*:|\bRESTATED\s*:|\bCORRECTED\s+(?:RESULT|COUNT|STANDING)\s*:/i.test(matchedLine)) {
+        itemCured = true;
+      }
     }
     return {
       ...it,
       status: itemCured ? 'CURED' : 'UNCURED',
+      response_line: matchedLine || it.response_line || null,
       silent: !reply.trim(),
     };
   });
 
+  // Apply structured CHANGE TO / RESTATED / CORRECTED rewrites from cure reply (`NEW-TS1-1`)
+  const editRes = applyCureReplyEdits(outcome.raw_text, reply, filtered.liveItems);
+  let updatedRaw = editRes.text;
+  for (const n of editRes.notes) syncNotes.push(n);
+
   // Apply REV50-5b WHICH HOLDS sync + REV50-5c opening verdict prose sync on updated raw_text
-  let updatedRaw = outcome.raw_text;
   const whMatch = updatedRaw.match(/^WHICH HOLDS:[^\n]*$/m);
   if (whMatch) {
     const wh = syncWhichHoldsAfterCure(
@@ -252,14 +393,19 @@ export function runCureEvaluate(
     }
   }
 
+  // Re-parse scalars when cure modified judgment text
+  const syncedOutcome =
+    updatedRaw !== outcome.raw_text
+      ? syncOutcomeScalarsFromText(outcome, updatedRaw, rounds || null)
+      : { ...outcome, raw_text: updatedRaw };
+
   const uncured = enfUncured(graded);
   const blocking = graded.some(it => isCureItemBlockingCorrectedCount(it));
   const fumNeeded = graded.some(it => !it.trial_skipped && enfUncured([it]) > 0 && !it.silent);
 
   return {
     outcome: {
-      ...outcome,
-      raw_text: updatedRaw,
+      ...syncedOutcome,
       drv_items: graded,
       drv_uncured: uncured,
       cure_skipped_trial_only: false,
@@ -283,8 +429,9 @@ export interface JudgeEnforcerExtractedItem {
 }
 
 /**
- * Extracts checkable Judge Enforcer items (E-ANS, E-COL, E-PREM, E-RES, E-HOLD) from seated
- * judgments so stageEnforcers can run the real 4-message cached Judge Enforcer check.
+ * Extracts checkable Judge Enforcer items (`E-ANS`, `E-COL`, `E-PREM`, `E-HOLD`, `E-KEY`, `E-RES`)
+ * from seated judgments so stageEnforcers can run the real 4-message cached Judge Enforcer check
+ * (`NEW-TS1-8`).
  */
 export function extractJudgeEnforcerItems(
   outcomes: JudgeSeatOutcome[],
@@ -293,13 +440,7 @@ export function extractJudgeEnforcerItems(
   let seq = 0;
   for (const j of outcomes) {
     if (j.removed) continue;
-    let raw = String(j.raw_text || '');
-    try {
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      if (typeof parsed.reasoning === 'string') raw = parsed.reasoning;
-    } catch {
-      // plain text judgment
-    }
+    const raw = krulText(j.raw_text || '').T;
     for (const rawLine of raw.split('\n')) {
       const ln = rawLine.trim();
       if (!ln) continue;
@@ -311,6 +452,8 @@ export function extractJudgeEnforcerItems(
         out.push({ id: `P${++seq}.1`, seat: j.seat, rule: 'E-PREM', line: ln });
       } else if (/^WHICH\s+HOLDS\s*:/i.test(ln)) {
         out.push({ id: `H${++seq}.1`, seat: j.seat, rule: 'E-HOLD', line: ln });
+      } else if (/^KEYSTONE\s*:/i.test(ln)) {
+        out.push({ id: `Z${++seq}.1`, seat: j.seat, rule: 'E-KEY', line: ln });
       } else if (/^RESULT\s*:/i.test(ln)) {
         out.push({ id: `R${++seq}.1`, seat: j.seat, rule: 'E-RES', line: ln });
       }
@@ -466,10 +609,20 @@ export interface SendBackApplyAndGateResult {
   logs: EnforcerLogEntry[];
 }
 
+export interface RereadAndGateOptions {
+  rounds?: DebateRoundsMap | null;
+  extraGateItems?: Array<Omit<GateItemSpec, 'gid'>>;
+}
+
 /**
- * Applies a judge's Send-Back reply, deduplicates NOT APPLIED Gate items (REV50-1d),
- * evaluates Gate reply with hardened REV50-1c bnsRefuse + REV50-1e GATE KEEP pkgBNS closure,
- * reconciles stale K-C uncured (REV49-1), and computes final drv_uncured & alt_needed.
+ * Applies a judge's Send-Back reply, runs post-send-back `b7Diff(T0, T1, rounds)` and
+ * `E-SCK` standing-vs-count reconciliation (`NEW-TS1-4`), merges any `E-REREAD` `DISAGREE`/
+ * `pkgDLU` Gate items (`NEW-TS1-5`), deduplicates `NOT APPLIED` Gate items (`REV50-1d`),
+ * evaluates Gate reply with hardened `REV50-1c bnsRefuse` + `REV50-1e GATE KEEP pkgBNS` closure,
+ * reconciles stale `K-C` uncured (`REV49-1`), and ALWAYS re-parses final `raw_text` via
+ * `runParseJudgment()` so scalar `framework_verdict`, `defense_standing`, `challenge_standing`,
+ * `conceded_links`, `challenger_conceded_links`, `engine_result_word`, and `conceded_split`
+ * never stay stale.
  */
 export function runRereadAndGate(
   outcome: JudgeSeatOutcome,
@@ -479,14 +632,18 @@ export function runRereadAndGate(
   bnsFacts: BnsFactSpec[],
   runToken: string,
   seatRole: 'panel' | 'alternate' = 'panel',
+  opts?: RereadAndGateOptions,
 ): SendBackApplyAndGateResult {
   const logs: EnforcerLogEntry[] = [];
   const nowIso = new Date().toISOString();
+  const rounds = opts?.rounds || {};
+  const T0 = krulText(outcome.raw_text).T;
   let text = outcome.raw_text;
   const notAppliedCandidates: NotAppliedCandidate[] = [];
+  let appliedAnySb = false;
 
   if (sbItems.length > 0 && sbReplyText) {
-    const parsedSb = parseSendBackReply(sbReplyText);
+    const parsedSb = parseSendBackReply(sbReplyText, sbItems);
     const changes: SendBackItemSpec[] = [];
     for (const it of sbItems) {
       const ans = parsedSb[it.sid];
@@ -521,6 +678,7 @@ export function runRereadAndGate(
     }
     const applied = sbApply(text, changes);
     text = applied.T1;
+    appliedAnySb = applied.applied.length > 0;
     for (const iss of applied.issues) {
       if (iss.kind === 'NOT APPLIED') {
         const bnsReason = iss.to ? bnsRefuse(iss.to, bnsFacts) : null;
@@ -612,14 +770,70 @@ export function runRereadAndGate(
     why: d.why,
   }));
 
+  // NEW-TS1-4a: post-send-back E-B7 self-contradiction diff (`b7Diff(T0, text, rounds)`)
+  if (appliedAnySb) {
+    const postB7 = b7Diff(T0, text, rounds);
+    for (const b7Item of postB7) {
+      if (!gateItems.some(g => g.key === b7Item.key)) {
+        gateItems.push({
+          gid: `G${gateItems.length + 1}`,
+          kind: b7Item.kind,
+          src: b7Item.src,
+          key: b7Item.key,
+          lines: b7Item.lines,
+          live: b7Item.live,
+          b7: b7Item.b7,
+          why: b7Item.why,
+        });
+      }
+    }
+  }
+
+  // NEW-TS1-4b: post-send-back E-SCK standing-vs-count mismatch check (ASK 517)
+  if (appliedAnySb || (sbItems.length > 0 && sbReplyText)) {
+    const sckMismatches = checkStandingCountSync(text);
+    for (const mm of sckMismatches) {
+      const sckKey = `E-SCK|${mm.side}`;
+      if (!gateItems.some(g => g.key === sckKey)) {
+        gateItems.push({
+          gid: `G${gateItems.length + 1}`,
+          kind: 'STANDING VS COUNT',
+          src: 'E-SCK',
+          key: sckKey,
+          lines: [mm.standing_line, mm.conceded_line],
+          live: true,
+          why: `${mm.why}. CHANGE TO your ${mm.side === 'DEFENDER' ? 'DEFENSE' : 'CHALLENGE'} STANDING line so standing (${mm.expected_standing}) and c=${mm.conceded_count} agree with ${mm.side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS'}: ${mm.conceded_count}.`,
+        });
+      }
+    }
+  }
+
+  // NEW-TS1-5: merge actionable E-REREAD DISAGREE / pkgDLU items into Gate
+  for (const extra of opts?.extraGateItems || []) {
+    if (!gateItems.some(g => g.key === extra.key)) {
+      gateItems.push({
+        ...extra,
+        gid: `G${gateItems.length + 1}`,
+      });
+    }
+  }
+
   let gateCured = 0;
   let gateUncured = 0;
+  let resultCuredByGate = false;
   if (gateItems.length > 0 && gateReplyText) {
-    const evalRes = gateEvaluateReply(text, gateItems, gateReplyText, {}, bnsFacts);
+    const evalRes = gateEvaluateReply(text, gateItems, gateReplyText, rounds, bnsFacts);
     text = evalRes.T1;
     for (const r of evalRes.res) {
-      if (r.cured) gateCured++;
-      else gateUncured++;
+      const srcItem = gateItems.find(g => g.gid === r.gid);
+      if (r.cured) {
+        gateCured++;
+        if (srcItem && (srcItem.kind === 'RESULT DIFFERS' || /E-RES|RESULT/i.test(srcItem.key))) {
+          resultCuredByGate = true;
+        }
+      } else if (srcItem?.live !== false) {
+        gateUncured++;
+      }
       logs.push({
         run_token: runToken,
         seat: outcome.seat,
@@ -628,6 +842,7 @@ export function runRereadAndGate(
         kind: 'send_back',
         rule: 'E-GATE',
         item: r.gid,
+        flagged_line: srcItem?.lines?.[0] || null,
         cure_status: r.cured ? 'CURED' : 'UNCURED',
         cure_reason: r.why,
         at: nowIso,
@@ -638,23 +853,23 @@ export function runRereadAndGate(
   }
 
   // REV49-1: reconcile stale K-C uncured if send-back/gate resolved the broken link
-  const kcRec = reconcileStaleKcUncured(
-    outcome.drv_items.map(it => ({
+  const finalPairGrades = extractPairGradesFromText(text);
+  const uncuredKcList = (outcome.drv_items || [])
+    .filter(it => it && it.status !== 'CURED')
+    .map(it => ({
       rule: String(it.rule || ''),
-      status: String(it.status || 'UNCURED'),
-      link: it.link ? String(it.link) : undefined,
-      live: it.live,
-    })),
-    text,
-  );
+      pair: String(it.pair || it.link || ''),
+    }));
+  const kcRec = reconcileStaleKcUncured(uncuredKcList, finalPairGrades, resultCuredByGate);
 
+  // NEW-TS1-4c: ALWAYS re-parse final judgment text into structured scalars & conceded_split
+  const reparsedOutcome = syncOutcomeScalarsFromText(outcome, text, rounds);
   const finalUncured = Math.max(0, outcome.drv_uncured + kcRec.drv_uncured_delta + gateUncured);
   const removed = finalUncured > 0;
 
   return {
     outcome: {
-      ...outcome,
-      raw_text: text,
+      ...reparsedOutcome,
       drv_uncured: finalUncured,
       removed,
       removed_reason: removed

@@ -4,6 +4,12 @@ import {
   type CureRuleItemLike,
 } from '../core/cure.ts';
 import {
+  parseEs2Replies,
+  parseRereadReplyMap,
+  type EnforcerItemMeta,
+  type RereadParsedVerdict,
+} from '../core/enforcer_parse.ts';
+import {
   applyFactualAppealResponse,
   buildFactualAppealPrompt,
   detectDeterministicContradictionClaims,
@@ -11,7 +17,14 @@ import {
   type FactualAppealClaim,
   type JudgeFactualAppealResult,
 } from '../core/factual_appeal.ts';
-import type { BnsFactSpec } from '../core/gate.ts';
+import type { BnsFactSpec, GateItemSpec } from '../core/gate.ts';
+import {
+  buildGrantsLists,
+  buildPanelPreCheckBlock,
+  buildPressedWitnessLedger,
+  buildServedLabelsCitationHeader,
+} from '../core/panel_artifacts.ts';
+import type { CloseConConfirmedMeta, DeterministicCureAuditOptions, PressedWitnessMeta } from '../core/panel_cure_audit.ts';
 import {
   extractJudgeEnforcerItems,
   runAlternateMerge,
@@ -23,6 +36,7 @@ import {
 } from '../core/panel_pipeline.ts';
 import { parseSendBackReply, type SendBackItemSpec } from '../core/sendback.ts';
 import { runParseJudgment } from '../handlers/parse_judgment.ts';
+import { checkRereadValidity, isFirstReadingRestated } from '../handlers/reread.ts';
 import { runScorePanel } from '../handlers/score_panel.ts';
 import {
   buildAgreementReminderTail,
@@ -98,20 +112,93 @@ function unwrapPostureExchange(
   return [];
 }
 
+function buildAuditOptsForCheckpoint(cp: DebateCheckpoint): Omit<DeterministicCureAuditOptions, 'rounds'> {
+  const kjvMap = new Map<string, string>();
+  for (const rows of Object.values(cp.verse_sheets || {})) {
+    for (const r of rows || []) {
+      if (r && r.book && r.text) {
+        const b = String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
+        kjvMap.set(`${b} ${r.chapter}:${r.verse}`.toLowerCase(), String(r.text));
+      }
+    }
+  }
+  const ledger = buildPressedWitnessLedger(cp.rounds, {
+    pressChecks: cp.assume_check?.press_checks || cp.enforcer_state?.press_checks || [],
+  });
+  const pressedWitnesses: PressedWitnessMeta[] = ledger.entries
+    .filter(e => e.status !== 'OVER CAP')
+    .map(e => ({
+      side: e.side,
+      premise: e.premise,
+      ref: e.ref,
+      status: e.status as 'PROVEN' | 'PROVEN BY REFERENCE' | 'UNPROVEN',
+      refRound: e.proven_in || undefined,
+      means: e.means || undefined,
+    }));
+  const closeConfirmed = Array.isArray(cp.close_enforcer?.confirmed)
+    ? (cp.close_enforcer!.confirmed as CloseConConfirmedMeta[])
+    : [];
+  return {
+    kjvMap: kjvMap.size > 0 ? kjvMap : null,
+    closeEnforcerConfirmed: closeConfirmed,
+    pressedWitnesses: pressedWitnesses.length > 0 ? pressedWitnesses : null,
+    askedCitationCheck: true,
+  };
+}
+
 function buildSeatJudgeMessages(
   cp: DebateCheckpoint,
   seat: string,
   overrideExchange?: PostureExchange | Array<{ role: string; content: string }> | null,
 ): Array<{ role: string; content: string }> {
-  // Rulings 382/383: Judges receive ONLY the neutral Rev 50 rulebook and the transcript.
-  // ZERO guards, ZERO conclusions, ZERO tensions, ZERO Oracle prompt rules.
+  // Rulings 382/383: Judges receive ONLY the neutral Rev 50 rulebook, transcript, and
+  // neutral computed artifacts (served label IDs only -- ZERO sight/conclusion/DG body text).
   const pe = overrideExchange !== undefined ? overrideExchange : cp.posture_exchanges?.[seat];
   const postureExchange = unwrapPostureExchange(pe);
   const qrQaText = cp.qr_result?.ran ? cp.qr_result.summary : null;
+
+  const defServed =
+    cp.request?.defender?.profile === 'oracle' ? cp.arsenal_raw?.served_labels || [] : [];
+  const chalServed =
+    cp.request?.challenger?.profile === 'oracle' ? cp.arsenal_raw?.served_labels || [] : [];
+  const servedLabelsHeader =
+    defServed.length > 0 || chalServed.length > 0
+      ? buildServedLabelsCitationHeader(defServed, chalServed)
+      : null;
+
+  const hasRounds = Boolean(
+    cp.rounds.CR1 || cp.rounds.DR1 || cp.rounds.DR2 || cp.rounds.CR3,
+  );
+  const pressedWitnessLedger = hasRounds
+    ? buildPressedWitnessLedger(cp.rounds, {
+        pressChecks: cp.assume_check?.press_checks || cp.enforcer_state?.press_checks || [],
+      }).text
+    : null;
+  const grantsListsBlock = hasRounds ? buildGrantsLists(cp.rounds).text : null;
+  const preCheckBlock = hasRounds
+    ? buildPanelPreCheckBlock({
+        closeEnforcer: cp.close_enforcer,
+        assumeCheck: cp.assume_check,
+        defenderNewVersesAudit: cp.grounding_summary?.defender_new_verses_audit || null,
+        rounds: cp.rounds,
+      })
+    : null;
+  const citeObj = cp.grounding_full?.citation_check as { citation_block?: string } | undefined;
+  const citationCheckBlock =
+    citeObj && typeof citeObj.citation_block === 'string' && citeObj.citation_block.trim()
+      ? citeObj.citation_block
+      : null;
+
   return buildNeutralPanelJudgeMessages({
     topic: cp.request.topic,
     rounds: cp.rounds,
     postureExchange,
+    servedLabelsHeader,
+    citationCheckBlock,
+    synthesisText: cp.synthesis || null,
+    pressedWitnessLedger,
+    grantsListsBlock,
+    preCheckBlock,
     qrQaText,
   });
 }
@@ -255,19 +342,59 @@ async function callJudgeWithEmptyRetry(
   return { res, retried, elapsedMs: Date.now() - t0 };
 }
 
+function buildCureLogRows(
+  runToken: string,
+  outcome: JudgeSeatOutcome,
+  seatRole: 'panel' | 'alternate',
+  curePromptSent: string | null,
+  cureReplyText: string | null,
+): EnforcerLogEntry[] {
+  const nowIso = new Date().toISOString();
+  return (outcome.drv_items || []).map((it, idx) => {
+    const isTrialSkipped = Boolean(it.trial_skipped) || it.live === false;
+    const status = isTrialSkipped
+      ? 'RECORD-ONLY'
+      : it.status === 'CURED'
+        ? 'CURED'
+        : 'UNCURED';
+    return {
+      run_token: runToken,
+      seat: outcome.seat,
+      seat_role: seatRole,
+      judge_model: outcome.api_model,
+      kind: 'cure',
+      rule: String(it.rule || 'K-B'),
+      item: String(it.link || it.pair || (it.premise != null ? `Premise ${it.premise}` : `ITEM_${idx + 1}`)),
+      flagged_line: it.line ? String(it.line) : null,
+      prompt_sent: idx === 0 ? curePromptSent : null,
+      full_reply: idx === 0 ? cureReplyText : null,
+      response_line: it.response_line ? String(it.response_line) : null,
+      cure_status: status,
+      cure_reason: String(it.why || (status === 'CURED' ? 'CURED' : status === 'RECORD-ONLY' ? 'TRIAL rule (skipped under Trim A)' : 'UNCURED')),
+      at: nowIso,
+    };
+  });
+}
+
 async function cureSingleSeat(
   cp: DebateCheckpoint,
   outcome: JudgeSeatOutcome,
   transports: OrchestratorTransports,
   stageLabel: string,
+  seatRole: 'panel' | 'alternate' = 'panel',
 ): Promise<{
   outcome: JudgeSeatOutcome;
   costs: CallCostEntry[];
+  logs: EnforcerLogEntry[];
 }> {
   const filtered = filterCurePromptItems(outcome.drv_items, cp.flags.cure_trial_resend);
   if (filtered.skipLlm) {
-    const evaluated = runCureEvaluate(outcome, null, cp.flags);
-    return { outcome: evaluated.outcome, costs: [] };
+    const evaluated = runCureEvaluate(outcome, null, cp.flags, cp.rounds);
+    return {
+      outcome: evaluated.outcome,
+      costs: [],
+      logs: buildCureLogRows(cp.run_token, evaluated.outcome, seatRole, null, null),
+    };
   }
 
   const postureLines = cp.posture_exchanges?.[outcome.seat]?.lines || null;
@@ -309,8 +436,9 @@ async function cureSingleSeat(
     toCallCostEntry(stageLabel, outcome.seat, outcome.api_model, res),
   ];
 
-  let evaluated = runCureEvaluate(outcome, res.text, cp.flags);
+  let evaluated = runCureEvaluate(outcome, res.text, cp.flags, cp.rounds);
   let thread = [...cureMessages, { role: 'assistant', content: res.text }];
+  let lastReply = res.text;
 
   // Focused FUM follow-up if live items remain uncured after Cure 1
   if (evaluated.fum_needed) {
@@ -345,8 +473,9 @@ async function cureSingleSeat(
     });
     logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
     costs.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
-    const fumEval = runCureEvaluate(evaluated.outcome, fumRes.text, cp.flags);
+    const fumEval = runCureEvaluate(evaluated.outcome, fumRes.text, cp.flags, cp.rounds);
     thread = [...fumMessages, { role: 'assistant', content: fumRes.text }];
+    lastReply = fumRes.text;
     evaluated = {
       ...fumEval,
       outcome: {
@@ -362,6 +491,7 @@ async function cureSingleSeat(
       conversation_messages: thread,
     },
     costs,
+    logs: buildCureLogRows(cp.run_token, evaluated.outcome, seatRole, cureUserPrompt, lastReply),
   };
 }
 
@@ -469,7 +599,7 @@ export async function stagePanelJudging(
           msgs,
           res.finish_reason,
         );
-        const audited = runPanelPayloadsForSeat(parsed, cp.rounds);
+        const audited = runPanelPayloadsForSeat(parsed, cp.rounds, buildAuditOptsForCheckpoint(cp));
         return { ok: true as const, idx, outcome: audited.outcome };
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
@@ -654,7 +784,7 @@ export async function stagePanelReserveSub(
     reserveMsgs,
     res.finish_reason,
   );
-  const audited = runPanelPayloadsForSeat(parsed, cp.rounds);
+  const audited = runPanelPayloadsForSeat(parsed, cp.rounds, buildAuditOptsForCheckpoint(cp));
 
   const outcomes = [...pending.succeeded_outcomes];
   outcomes.splice(pending.failed_slot_idx, 0, audited.outcome);
@@ -684,20 +814,23 @@ export async function stagePanelCuring(
   const stageT0 = Date.now();
   logSlotProgress('PANEL_CURING', 'all', 'start', 0, true, `judges=${cp.panel_judgments.length}`);
   const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
   const curedResults = await Promise.all(
-    cp.panel_judgments.map(j => cureSingleSeat(cp, j, transports, 'PANEL_CURING')),
+    cp.panel_judgments.map(j => cureSingleSeat(cp, j, transports, 'PANEL_CURING', 'panel')),
   );
 
   const updated: JudgeSeatOutcome[] = [];
   for (const r of curedResults) {
     updated.push(r.outcome);
     for (const c of r.costs) newCosts.push(c);
+    for (const l of r.logs) newLogs.push(l);
   }
   logSlotProgress('PANEL_CURING', 'all', 'done', Date.now() - stageT0, true);
 
   return {
     ...cp,
     panel_judgments: updated,
+    enforcer_log: newLogs,
     call_costs: newCosts,
     stage_cursor: 'ENFORCERS',
   };
@@ -752,9 +885,15 @@ export async function stageEnforcers(
   const seatSbMap = new Map<string, Array<Record<string, unknown>>>();
   if (jeItems.length > 0 && transports && enf) {
     const cacheKey = `${cp.run_token}:judge_enforcer:${enf.seat}`;
-    const itemsText = jeItems
-      .map(it => `ITEM ${it.id} (${it.rule}; seat ${it.seat}):\n${it.line}`)
-      .join('\n\n');
+    const hasEKey = jeItems.some(it => it.rule === 'E-KEY');
+    const eKeyNote = hasEKey
+      ? 'RULE E-KEY (a KEYSTONE line): verify that the keystone grade (STANDS, BROKEN, or WITHDRAWN) agrees with this judge\'s own collision lines on the last declared link D<n> and with Commitments 1, 8, 13, and 15; AGREE when it follows, DISAGREE with RIGHT: STANDS | BROKEN | DOES NOT FOLLOW when it does not.\n\n'
+      : '';
+    const itemsText =
+      eKeyNote +
+      jeItems
+        .map(it => `ITEM ${it.id} (${it.rule}; seat ${it.seat}):\n${it.line}`)
+        .join('\n\n');
     const msgs = buildJudgeEnforcerMessages(cp.rounds, itemsText);
     const res = await transports.llm.call({
       stage: 'JUDGE_ENFORCER',
@@ -898,18 +1037,29 @@ async function runSeatRereadAndGateFromPending(
   const cacheKey = buildCureCacheKey(cp.run_token, outcome.pool_seat || outcome.seat, null, 'judge');
   const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
 
-  // Optional Second-Reading (Reread) Enforcer call on replaced CHANGE TO lines
-  const parsedSb = parseSendBackReply(pending.sb_reply);
+  // Second-Reading (Reread) Enforcer call on replaced CHANGE TO lines (`NEW-TS1-5`)
+  const parsedSb = parseSendBackReply(pending.sb_reply, pending.sb_items);
   const changedItems = pending.sb_items.filter(
     it => parsedSb[it.sid]?.ans === 'CHANGE' && parsedSb[it.sid]?.to,
   );
+  const extraGateItems: Array<Omit<GateItemSpec, 'gid'>> = [];
   const enf = cp.seats?.enforcer || null;
   if (changedItems.length > 0 && enf && transports) {
     const rrCacheKey = `${cp.run_token}:judge_enforcer:${enf.seat}`;
-    const rrBlock = changedItems
+    const stagedRr = changedItems.map(it => {
+      const rec = it as unknown as { enforcer_id?: string };
+      const rawEnfId = String(rec.enforcer_id || '').trim().toUpperCase();
+      const rrId = /^[A-Z]+\d+\.\d+$/.test(rawEnfId) ? rawEnfId : `${it.sid.toUpperCase()}.1`;
+      return {
+        it,
+        rrId,
+        to: String(parsedSb[it.sid]?.to || ''),
+      };
+    });
+    const rrBlock = stagedRr
       .map(
-        it =>
-          `ITEM ${it.sid} (${it.rule}):\nREPLY LINE DUE: ${it.sid}\nTHE FIRST READING: ${String(it.why || '')}\nTHE REPLACED LINE: ${String(parsedSb[it.sid]?.to || '')}`,
+        x =>
+          `ITEM ${x.rrId.split('.')[0]} (${x.it.rule}):\nREPLY LINE DUE: ${x.rrId}\nTHE FIRST READING: ${String(x.it.why || '')}\nTHE REPLACED LINE: ${x.to}`,
       )
       .join('\n\n');
     const rrMsgs = buildRereadMessages(cp.rounds, rrBlock);
@@ -927,22 +1077,103 @@ async function runSeatRereadAndGateFromPending(
     });
     logSlotProgress(`${stagePrefix}_REREAD`, enf.seat, 'reread', Date.now() - rrT0, true, `for=${outcome.seat}`);
     costs.push(toCallCostEntry(`${stagePrefix}_REREAD`, enf.seat, enf.api_model, rrRes));
-    extraLogs.push({
-      run_token: cp.run_token,
-      seat: outcome.seat,
-      seat_role: seatRole,
-      judge_model: outcome.api_model,
-      kind: 'enforcer_check',
-      rule: 'E-REREAD',
-      item: changedItems.map(x => x.sid).join(','),
-      full_reply: rrRes.text,
-      cure_status: /\bDISAGREE\b/i.test(rrRes.text) ? 'DISAGREE' : 'AGREE',
-      cure_reason: 'Second reading completed',
-      at: new Date().toISOString(),
+
+    // Parse per-item E-REREAD replies via parseRereadReplyMap + fallback parseEs2Replies
+    const rrMap = parseRereadReplyMap(rrRes.text);
+    const es2Fallback = parseEs2Replies(
+      [
+        {
+          ids: stagedRr.map(
+            x =>
+              ({
+                id: x.rrId,
+                seat: outcome.seat,
+                rule: x.it.rule,
+              }) as EnforcerItemMeta,
+          ),
+        },
+      ],
+      [{ choices: [{ message: { content: rrRes.text } }] }],
+    );
+    const nowIso = new Date().toISOString();
+
+    stagedRr.forEach((x, idx) => {
+      const fromRr: RereadParsedVerdict | null = rrMap[x.rrId] || null;
+      const fromEs2 = es2Fallback.v2[x.rrId] || null;
+      const v: RereadParsedVerdict | null =
+        fromRr ||
+        (fromEs2
+          ? {
+              v: fromEs2.v,
+              right: fromEs2.right,
+              why: fromEs2.why,
+              line: `ENFORCER: ${x.rrId} -- ${fromEs2.v}${fromEs2.right ? ` -- RIGHT: ${fromEs2.right}` : ''} -- ${fromEs2.why}`,
+            }
+          : null);
+      const st = v ? v.v : 'NO VERDICT';
+      const validity = checkRereadValidity(
+        {
+          reason: x.it.why,
+          rule: x.it.rule,
+          to: x.to,
+          from: x.it.line,
+          item: x.it.sid,
+        },
+        v,
+        st,
+      );
+      const isDecidingRule = x.it.rule === 'E-RES' || x.it.rule === 'E-KEY';
+      const isRestated = isFirstReadingRestated({
+        reason: x.it.why,
+        to: x.to,
+        rule: x.it.rule,
+      });
+      const isDluActionable = st === 'DISAGREE' && isDecidingRule && !isRestated && !validity;
+
+      extraLogs.push({
+        run_token: cp.run_token,
+        seat: outcome.seat,
+        seat_role: seatRole,
+        judge_model: outcome.api_model,
+        kind: 'send_back',
+        rule: 'E-REREAD',
+        item: `${x.it.sid} ${String(x.it.rule || 'E-ANS')}`,
+        flagged_line: x.to,
+        response_line: v ? v.line.slice(0, 1500) : null,
+        full_reply: idx === 0 ? rrRes.text : null,
+        cure_status: st === 'AGREE' ? 'CURED' : isDluActionable ? 'UNCURED' : 'RECORD-ONLY',
+        cure_reason:
+          `SECOND READING (${x.rrId}; ` +
+          (isDluActionable
+            ? 'DECIDING LINE pkgDLU routed to Gate'
+            : validity
+              ? `RECORD-ONLY NOT COUNTED (${validity})`
+              : isDecidingRule && isRestated
+                ? 'RECORD-ONLY NOT COUNTED (C2: first reading restated)'
+                : 'RECORD-ONLY') +
+          `): ENFORCER ${st}` +
+          (v?.right ? ` (RIGHT: ${v.right})` : '') +
+          (v?.why ? ` -- ${v.why.slice(0, 500)}` : ''),
+        at: nowIso,
+      });
+
+      if (isDluActionable) {
+        extraGateItems.push({
+          kind: 'REREAD DISAGREE',
+          src: 'E-REREAD',
+          key: `E-REREAD|${x.it.sid}|${String(x.it.rule || '')}`,
+          lines: [x.to],
+          live: true,
+          why:
+            `Second reading (E-REREAD ${x.rrId}, pkgDLU) disagreed with your replaced deciding line` +
+            (v?.right ? ` (RIGHT: ${v.right})` : '') +
+            (v?.why ? `: ${v.why.slice(0, 500)}` : '. Revise the deciding line to match your graded collisions.'),
+        });
+      }
     });
   }
 
-  // First pass: apply Send-Back and discover any live Gate items
+  // First pass: apply Send-Back and discover any live Gate items (b7Diff + E-SCK + E-REREAD pkgDLU)
   const preGate = runRereadAndGate(
     outcome,
     pending.sb_items,
@@ -951,6 +1182,7 @@ async function runSeatRereadAndGateFromPending(
     bnsFacts,
     cp.run_token,
     seatRole,
+    { rounds: cp.rounds, extraGateItems },
   );
   let thread = [...pending.sb_messages, { role: 'assistant', content: pending.sb_reply }];
 
@@ -991,10 +1223,26 @@ async function runSeatRereadAndGateFromPending(
       bnsFacts,
       cp.run_token,
       seatRole,
+      { rounds: cp.rounds, extraGateItems },
     );
+    // Blocking #4 (NEW-TS1-5 / NEW-TS1-6): downgrade intermediate E-REREAD pkgDLU rows routed to Gate
+    // to 'RECORD-ONLY' once E-GATE cures that seat, keeping 'UNCURED' if Gate fails to cure.
+    const seatCuredAtGate =
+      postGate.gate_cured_count > 0 && postGate.gate_uncured_count === 0;
+    const finalizedExtraLogs = seatCuredAtGate
+      ? extraLogs.map(row =>
+          row.rule === 'E-REREAD' && row.cure_status === 'UNCURED'
+            ? {
+                ...row,
+                cure_status: 'RECORD-ONLY',
+                cure_reason: `${row.cure_reason} (superseded: cured at E-GATE)`,
+              }
+            : row,
+        )
+      : extraLogs;
     return {
       outcome: { ...postGate.outcome, conversation_messages: thread },
-      logs: [...extraLogs, ...postGate.logs],
+      logs: [...finalizedExtraLogs, ...postGate.logs],
       costs,
     };
   }
@@ -1135,16 +1383,43 @@ export async function stageRereadAndGate(
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
 
-  const updatedPanel = await Promise.all(
-    cp.panel_judgments.map(async j => {
-      const pending = pendingBySeat.get(j.seat);
-      if (!pending) return j;
-      const r = await runSeatRereadAndGateFromPending(cp, j, pending, transports, 'panel', 'PANEL');
-      for (const l of r.logs) newLogs.push(l);
-      for (const c of r.costs) newCosts.push(c);
-      return r.outcome;
-    }),
-  );
+  // NEW-TS1-3: stagger seat #1 first to warm the shared 86k rounds prefix cache on gpt-6.2-sol,
+  // then run remaining pending seats concurrently while preserving original panel order.
+  const resultsBySeat = new Map<string, JudgeSeatOutcome>();
+  const activeSeats = cp.panel_judgments.filter(j => pendingBySeat.has(j.seat));
+  if (activeSeats.length > 0) {
+    const first = activeSeats[0];
+    const r0 = await runSeatRereadAndGateFromPending(
+      cp,
+      first,
+      pendingBySeat.get(first.seat)!,
+      transports,
+      'panel',
+      'PANEL',
+    );
+    for (const l of r0.logs) newLogs.push(l);
+    for (const c of r0.costs) newCosts.push(c);
+    resultsBySeat.set(first.seat, r0.outcome);
+
+    if (activeSeats.length > 1) {
+      await Promise.all(
+        activeSeats.slice(1).map(async j => {
+          const r = await runSeatRereadAndGateFromPending(
+            cp,
+            j,
+            pendingBySeat.get(j.seat)!,
+            transports,
+            'panel',
+            'PANEL',
+          );
+          for (const l of r.logs) newLogs.push(l);
+          for (const c of r.costs) newCosts.push(c);
+          resultsBySeat.set(j.seat, r.outcome);
+        }),
+      );
+    }
+  }
+  const updatedPanel = cp.panel_judgments.map(j => resultsBySeat.get(j.seat) || j);
 
   const removedCount = updatedPanel.filter(j => j.removed).length;
   const nextStage = removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp);
@@ -1273,9 +1548,10 @@ async function runAlternatePass(
       logSlotProgress(stageName, seatCfg.seat, 'judge', Date.now() - jT0, true, retried ? 'retried=true' : undefined);
       newCosts.push(toCallCostEntry(stageName, seatCfg.seat, seatCfg.api_model, res));
       const parsed = parseJudgeSeatResponse(seatCfg, role, res.text, msgs, res.finish_reason);
-      const audited = runPanelPayloadsForSeat(parsed, cp.rounds);
-      const cured = await cureSingleSeat(cp, audited.outcome, transports, `${stageName}_CURE`);
+      const audited = runPanelPayloadsForSeat(parsed, cp.rounds, buildAuditOptsForCheckpoint(cp));
+      const cured = await cureSingleSeat(cp, audited.outcome, transports, `${stageName}_CURE`, 'alternate');
       for (const c of cured.costs) newCosts.push(c);
+      for (const l of cured.logs) newLogs.push(l);
       const gated = await runSeatSendBackAndGate(
         cp,
         cured.outcome,

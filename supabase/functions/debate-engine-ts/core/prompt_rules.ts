@@ -52,7 +52,17 @@ export const REV48_ORACLE_PROMPT_RULES = {
 } as const;
 
 export const REV49_ORACLE_HARDENING_DIRECTIVE =
-  'REV 49 ORACLE HARDENING. (1) For synerchomai (G4905), NEVER paste Strong\'s outside parenthetical "cohabit (conjugally)" unrefused and NEVER silently trim with "..."; in every round citing G4905, state the KJV renderings and explicitly refuse Strong\'s parenthetical gloss using Acts 11:12, Acts 21:22, 1 Corinthians 11:34, and 1 Corinthians 14:26 (0 of 32 KJV rows conjugal). (2) Always quote Matthew 1:20 whole including "Joseph, thou son of David" before "for that which is conceived in her is of the Holy Ghost". (3) In Round 2 and Round 3 UNSUPPORTED-L4 PREMISES, press every mandatory served challenge (specifically Hebrews 7:14 with Numbers 1:2, 18) and keep every STEP quote verbatim to the opponent\'s text without inserting "no". (4) In Round 4 ANSWER: Matthew 1:23, carry almah (H5959) vs bethulah (H1330) with Genesis 24:16, 43, 60 and Isaiah 7:16 / 8:3-4 inline, and state the verse reference on every [L2] line.';
+  'REV 49 ORACLE HARDENING. (1) For synerchomai (G4905), NEVER paste Strong\'s outside parenthetical "cohabit (conjugally)" unrefused and NEVER silently trim with "..."; in every round citing G4905, state the KJV renderings and explicitly refuse Strong\'s parenthetical gloss using Acts 11:12, Acts 21:22, 1 Corinthians 11:34, and 1 Corinthians 14:26 (0 of 32 KJV rows conjugal). (2) Always quote Matthew 1:20 whole including "Joseph, thou son of David" before "for that which is conceived in her is of the Holy Ghost" (including in CR2 opponent-rebuttal answers). (3) In Round 2 and Round 3 UNSUPPORTED-L4 PREMISES, press every mandatory served challenge (specifically Hebrews 7:14 with Numbers 1:2, 18) and keep every STEP quote verbatim to the opponent\'s text without inserting "no". (4) In Round 4 ANSWER: Matthew 1:23, carry almah (H5959) vs bethulah (H1330) with Genesis 24:16, 43, 60 and Isaiah 7:16 / 8:3-4 inline, and state the verse reference on every [L2] line.';
+
+export const REV50_ORACLE_HARDENING_DIRECTIVE =
+  REV49_ORACLE_HARDENING_DIRECTIVE +
+  ' REV 50-6 ADDITIONS: (5) OT verses carry Hebrew H-numbers only (H3045 yada on Genesis 4:1, 25; never Greek G1097 on OT verses) and NT verses carry Greek G-numbers only. (6) Verify occurrence counts and shared-word claims per exact verse (John 1:13 has ek G1537 4x and gennao G1080 1x; pneuma G4151 is absent from John 1:13 and 1 John 5:1). (7) Zero new verses in CR4 (check every reference against CR1..CR3, including adjacent verses such as Acts 10:37); foot CR3 LINK 6 on its own inline [L1]/[L2]/[L3] rows without borrowing contested D1 knowing or "as quoted"/"as glossed" shortcuts. (8) Pair every NOT A REQUIREMENT line with inline rebuts [<round>] "<6+ opponent words>" and positive row footing.';
+
+export const REV50_ORACLE_PROMPT_RULES = {
+  ...REV48_ORACLE_PROMPT_RULES,
+  REV49_ORACLE_HARDENING: REV49_ORACLE_HARDENING_DIRECTIVE,
+  REV50_ORACLE_HARDENING: REV50_ORACLE_HARDENING_DIRECTIVE,
+} as const;
 
 export const REV49_ORACLE_PROMPT_RULES = {
   ...REV48_ORACLE_PROMPT_RULES,

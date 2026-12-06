@@ -41,7 +41,7 @@ function main(): void {
 
   // P5c-0: SERVICE_VERSION >= 0.8.2
   assert(
-    /^0\.[8-9]\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
+    /^0\.(?:[8-9]|[1-9]\d+)\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
     'P5c-0: SERVICE_VERSION >= 0.8.2 with 20 supported handlers',
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );

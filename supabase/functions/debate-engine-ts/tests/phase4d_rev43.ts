@@ -39,7 +39,7 @@ async function run(): Promise<void> {
 
   // 0. Service version & contract sanity
   assert(
-    /^0\.[7-9]\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
+    /^0\.(?:[7-9]|[1-9]\d+)\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
     'P4d-0: SERVICE_VERSION is >=0.7.0 with 20 supported handlers',
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );

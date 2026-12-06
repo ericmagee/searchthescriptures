@@ -41,7 +41,7 @@ async function main(): Promise<void> {
 
   // 0. Service version & contract sanity
   assert(
-    /^0\.[7-9]\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
+    /^0\.(?:[7-9]|[1-9]\d+)\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
     'P4f-0: SERVICE_VERSION >= 0.7.3 with 20 supported handlers',
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
@@ -283,7 +283,7 @@ async function main(): Promise<void> {
     assert(
       r1.status === 200 &&
         d1.ok &&
-        /^0\.[7-9]\.\d+$/.test(d1.service_version) &&
+        /^0\.(?:[7-9]|[1-9]\d+)\.\d+$/.test(d1.service_version) &&
         d1.data.liveItems.length === 1 &&
         d1.data.strippedCount === 2 &&
         d1.data.skipLlm === false,
