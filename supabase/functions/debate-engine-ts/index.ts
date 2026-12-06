@@ -8,12 +8,19 @@ import {
   type ServiceErrorBody,
 } from './core/contracts.ts';
 import { executeHandler } from './handlers/index.ts';
+import { createInitialCheckpoint, stepDebate } from './orchestrator/runner.ts';
+import { createLiveTransportsFromEnv } from './orchestrator/transports.ts';
+import type { DebateCheckpoint, DebateRequestInput, OrchestratorTransports } from './orchestrator/types.ts';
 
 export interface EdgeRouterOptions {
   maxBodyBytes?: number;
   authToken?: string | null;
   allowUnauthenticated?: boolean;
   engineSha?: string;
+  /** Optional injected transports for offline testing or custom hosting; defaults to `createLiveTransportsFromEnv()`. */
+  transports?: OrchestratorTransports;
+  /** Optional explicit self-chain hook (overrides `EdgeRuntime.waitUntil` + `fetch` self-call in tests). */
+  onAutoChain?: (runToken: string, selfUrl: string, authHeader: string | null) => Promise<void> | void;
 }
 
 function getEnv(key: string): string | undefined {
@@ -36,7 +43,7 @@ function constantTimeTokenMatch(headerValue: string | null, expectedToken: strin
 }
 
 function normalizePath(rawPath: string): string {
-  // Support both direct (/health, /v1/execute/:h) and Supabase Edge Function prefix (/debate-engine-ts/...)
+  // Support both direct (/health, /v1/execute/:h, /v1/debate/*) and Supabase Edge Function prefix (/debate-engine-ts/...)
   const stripped = rawPath.replace(/^\/functions\/v1/, '').replace(/^\/debate-engine-ts(?=\/|$)/, '');
   return stripped || '/';
 }
@@ -57,12 +64,101 @@ function jsonResponse(
   return new Response(JSON.stringify(body), { status, headers });
 }
 
+function requireAuth(req: Request, authToken: string | null, allowUnauthenticated?: boolean): void {
+  if (!authToken && allowUnauthenticated !== true) {
+    throw new ContractError(503, 'AUTH_NOT_CONFIGURED', 'ENGINE_AUTH_TOKEN is not configured (fail-closed)');
+  }
+  if (authToken && !constantTimeTokenMatch(req.headers.get('authorization'), authToken)) {
+    throw new ContractError(401, 'UNAUTHORIZED', 'missing or invalid Bearer token');
+  }
+}
+
+async function readJsonBody(req: Request, maxBodyBytes: number): Promise<Record<string, unknown>> {
+  const rawText = await req.text();
+  const byteLen = new TextEncoder().encode(rawText).length;
+  if (byteLen > maxBodyBytes) {
+    throw new ContractError(413, 'PAYLOAD_TOO_LARGE', `request body exceeds ${maxBodyBytes} bytes`);
+  }
+  if (!rawText.trim()) {
+    throw new ContractError(400, 'EMPTY_BODY', 'request body must contain JSON');
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    throw new ContractError(400, 'INVALID_JSON', `malformed JSON body: ${msg}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new ContractError(400, 'INVALID_BODY', 'request body must be a JSON object');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function scheduleAutoChain(
+  req: Request,
+  runToken: string,
+  options: EdgeRouterOptions,
+): boolean {
+  const u = new URL(req.url);
+  const basePrefix = u.pathname.replace(/\/v1\/debate\/(?:start|step)$/, '');
+  const stepUrl = `${u.origin}${basePrefix}/v1/debate/step`;
+  const authHeader = req.headers.get('authorization');
+
+  const trigger = async () => {
+    if (options.onAutoChain) {
+      await options.onAutoChain(runToken, stepUrl, authHeader);
+      return;
+    }
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (authHeader) headers.authorization = authHeader;
+    await globalThis.fetch(stepUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ run_token: runToken, auto_chain: true }),
+    });
+  };
+
+  const g = globalThis as Record<string, unknown>;
+  const edgeRuntime = g.EdgeRuntime as { waitUntil?: (p: Promise<unknown>) => void } | undefined;
+  if (edgeRuntime && typeof edgeRuntime.waitUntil === 'function') {
+    edgeRuntime.waitUntil(trigger().catch(() => undefined));
+    return true;
+  }
+  if (options.onAutoChain) {
+    void trigger();
+    return true;
+  }
+  return false;
+}
+
+function summarizeCheckpoint(cp: DebateCheckpoint) {
+  return {
+    ok: true,
+    run_token: cp.run_token,
+    status: cp.done ? (cp.error ? 'failed' : 'done') : 'running',
+    stage_cursor: cp.stage_cursor,
+    completed_stages: cp.completed_stages,
+    done: cp.done,
+    debate_id: cp.debate_id,
+    score_result: cp.score_result,
+    drive_file_id: cp.drive_file_id,
+    drive_file_name: cp.drive_file_name,
+    salvage_written: cp.salvage_written,
+    call_costs_count: cp.call_costs.length,
+    error: cp.error,
+  };
+}
+
 export async function handleRequest(req: Request, options: EdgeRouterOptions = {}): Promise<Response> {
   const maxBodyBytes = options.maxBodyBytes ?? Number(getEnv('ENGINE_MAX_BODY_BYTES') || 4 * 1024 * 1024);
   const authToken = options.authToken !== undefined ? options.authToken : (getEnv('ENGINE_AUTH_TOKEN') || null);
   const engineSha = options.engineSha ?? (getEnv('ENGINE_GIT_SHA') || 'offline-dev');
   const method = req.method.toUpperCase();
   const pathname = normalizePath(new URL(req.url).pathname);
+
+  const getTransports = (): OrchestratorTransports =>
+    options.transports || createLiveTransportsFromEnv();
 
   try {
     if (method === 'GET' && pathname === '/health') {
@@ -85,33 +181,99 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       if (method !== 'POST') {
         throw new ContractError(405, 'METHOD_NOT_ALLOWED', 'only POST is allowed on /v1/execute/:handler');
       }
-      if (!authToken && options.allowUnauthenticated !== true) {
-        throw new ContractError(503, 'AUTH_NOT_CONFIGURED', 'ENGINE_AUTH_TOKEN is not configured (fail-closed)');
-      }
-      if (authToken && !constantTimeTokenMatch(req.headers.get('authorization'), authToken)) {
-        throw new ContractError(401, 'UNAUTHORIZED', 'missing or invalid Bearer token');
-      }
+      requireAuth(req, authToken, options.allowUnauthenticated);
       const handlerName = decodeURIComponent(pathname.slice('/v1/execute/'.length));
       if (!handlerName || handlerName.includes('/')) {
         throw new ContractError(404, 'NOT_FOUND', `invalid execute route: ${pathname}`);
       }
-      const rawText = await req.text();
-      const byteLen = new TextEncoder().encode(rawText).length;
-      if (byteLen > maxBodyBytes) {
-        throw new ContractError(413, 'PAYLOAD_TOO_LARGE', `request body exceeds ${maxBodyBytes} bytes`);
-      }
-      if (!rawText.trim()) {
-        throw new ContractError(400, 'EMPTY_BODY', 'request body must contain JSON');
-      }
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(rawText);
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        throw new ContractError(400, 'INVALID_JSON', `malformed JSON body: ${msg}`);
-      }
+      const parsed = await readJsonBody(req, maxBodyBytes);
       const result = await executeHandler(handlerName, parsed);
       return jsonResponse(200, result, engineSha, result.output_sha256);
+    }
+
+    // POST /v1/debate/start -- initialize resumable debate checkpoint, advance first step, optionally self-chain
+    if (pathname === '/v1/debate/start') {
+      if (method !== 'POST') {
+        throw new ContractError(405, 'METHOD_NOT_ALLOWED', 'only POST is allowed on /v1/debate/start');
+      }
+      requireAuth(req, authToken, options.allowUnauthenticated);
+      const body = await readJsonBody(req, maxBodyBytes);
+      if (typeof body.topic !== 'string' || !body.topic.trim()) {
+        throw new ContractError(422, 'MISSING_TOPIC', 'topic is required');
+      }
+      if (!body.defender || typeof body.defender !== 'object' || !body.challenger || typeof body.challenger !== 'object') {
+        throw new ContractError(422, 'MISSING_DEBATERS', 'defender and challenger objects are required');
+      }
+      const transports = getTransports();
+      const input = body as unknown as DebateRequestInput;
+      const initial = createInitialCheckpoint(input);
+      if (transports.checkpoints) {
+        await transports.checkpoints.save(initial.run_token, initial);
+      }
+      const stepped = await stepDebate(initial, transports);
+      const autoChain = body.auto_chain !== false;
+      const chained = !stepped.done && autoChain ? scheduleAutoChain(req, stepped.run_token, options) : false;
+      return jsonResponse(
+        stepped.done ? 200 : 202,
+        {
+          ...summarizeCheckpoint(stepped),
+          auto_chained: chained,
+        },
+        engineSha,
+      );
+    }
+
+    // POST /v1/debate/step -- advance an existing debate checkpoint by exactly ONE granular stage
+    if (pathname === '/v1/debate/step') {
+      if (method !== 'POST') {
+        throw new ContractError(405, 'METHOD_NOT_ALLOWED', 'only POST is allowed on /v1/debate/step');
+      }
+      requireAuth(req, authToken, options.allowUnauthenticated);
+      const body = await readJsonBody(req, maxBodyBytes);
+      const runToken = typeof body.run_token === 'string' ? body.run_token.trim() : '';
+      if (!runToken) {
+        throw new ContractError(422, 'MISSING_RUN_TOKEN', 'run_token is required');
+      }
+      const transports = getTransports();
+      if (!transports.checkpoints) {
+        throw new ContractError(503, 'CHECKPOINT_STORE_UNAVAILABLE', 'checkpoint store is not configured');
+      }
+      const existing = await transports.checkpoints.load(runToken);
+      if (!existing) {
+        throw new ContractError(404, 'NOT_FOUND', `no checkpoint found for run_token "${runToken}"`);
+      }
+      const stepped = await stepDebate(existing, transports);
+      const autoChain = body.auto_chain !== false;
+      const chained = !stepped.done && autoChain ? scheduleAutoChain(req, stepped.run_token, options) : false;
+      return jsonResponse(
+        200,
+        {
+          ...summarizeCheckpoint(stepped),
+          auto_chained: chained,
+        },
+        engineSha,
+      );
+    }
+
+    // GET /v1/debate/status/:run_token -- read live resumable debate checkpoint state
+    if (pathname.startsWith('/v1/debate/status/')) {
+      if (method !== 'GET') {
+        throw new ContractError(405, 'METHOD_NOT_ALLOWED', 'only GET is allowed on /v1/debate/status/:run_token');
+      }
+      requireAuth(req, authToken, options.allowUnauthenticated);
+      const runToken = decodeURIComponent(pathname.slice('/v1/debate/status/'.length)).trim();
+      if (!runToken || runToken.includes('/')) {
+        throw new ContractError(404, 'NOT_FOUND', `invalid status route: ${pathname}`);
+      }
+      const transports = getTransports();
+      if (!transports.checkpoints) {
+        throw new ContractError(503, 'CHECKPOINT_STORE_UNAVAILABLE', 'checkpoint store is not configured');
+      }
+      const existing = await transports.checkpoints.load(runToken);
+      if (!existing) {
+        throw new ContractError(404, 'NOT_FOUND', `no checkpoint found for run_token "${runToken}"`);
+      }
+      return jsonResponse(200, summarizeCheckpoint(existing), engineSha);
     }
 
     throw new ContractError(404, 'NOT_FOUND', `no route for ${method} ${pathname}`);

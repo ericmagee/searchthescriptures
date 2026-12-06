@@ -30,6 +30,7 @@ import {
 import { md5Hex } from '../core/text_utils.ts';
 import { executeHandler as executeEdge } from '../handlers/index.ts';
 import { handleRequest } from '../index.ts';
+import { buildInitSystemPrompts, EXPECTED_PLAIN_CSYS_LENGTH } from '../prompts/intake_prompts.ts';
 import {
   CURE_OUTPUT_SCHEMA,
   JUDGMENT_OUTPUT_SCHEMA,
@@ -481,22 +482,44 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
   const neutralityHits: string[] = [];
   const newModuleDgHits: string[] = [];
   const reasoningHits: string[] = [];
-  // Procedural DG-61 (neutral chain-is-proof method citation in ported assume_check_build.ts) is excluded from doctrinal arming check;
-  // all doctrinal DGs and corpus tables are strictly forbidden across all runtime files.
+  // Rulings 382/383:
+  // - Oracle-only prompt constants live exclusively in `prompts/intake_prompts.ts` (`dsys` only; NEVER `csys`).
+  // - Oracle-only guarded arsenal SQL loader (`readGuardedArsenal`) queries `drift_guards` in `orchestrator/transports.ts`.
+  // - ALL judge, panel (`prompts/panel_prompts.ts`), Challenger (`csys`), core, schema, and handler modules MUST have ZERO doctrinal DG/corpus exposure.
   const DOCTRINAL_NEUT_RX = /\b(?:DG-(?!61\b)\d+|drift_guards|kb_sights|kb_conclusions|Lo-ammi|Hellenistai|Biological Father)\b/i;
   const REASON_RX = /\b(?:reasoning_effort|thinking_budget|"reasoning"\s*:|reasoning\s*:\s*\{)/i;
+  const ORACLE_ONLY_FILES = new Set(['prompts/intake_prompts.ts', 'orchestrator/transports.ts']);
 
   for (const f of runtimeFiles) {
     const src = fs.readFileSync(f, 'utf8');
     const rel = path.relative(EDGE_DIR, f).replace(/\\/g, '/');
     if (/from\s+['"]node:/.test(src) || /require\s*\(\s*['"]node:/.test(src)) nodeImports.push(rel);
-    if (DOCTRINAL_NEUT_RX.test(src)) neutralityHits.push(rel);
-    if (rel !== 'handlers/assume_check_build.ts' && /\bDG-\d+\b/i.test(src)) newModuleDgHits.push(rel);
+    if (!ORACLE_ONLY_FILES.has(rel) && DOCTRINAL_NEUT_RX.test(src)) neutralityHits.push(rel);
+    if (rel !== 'handlers/assume_check_build.ts' && rel !== 'prompts/intake_prompts.ts' && /\bDG-\d+\b/i.test(src)) {
+      newModuleDgHits.push(rel);
+    }
     if (REASON_RX.test(src)) reasoningHits.push(rel);
   }
+  const plainPrompts = buildInitSystemPrompts({
+    topic: 'neutrality-check',
+    defenderProfile: 'oracle',
+    challengerProfile: 'plain',
+  });
+  const csysClean =
+    plainPrompts.csys.length === EXPECTED_PLAIN_CSYS_LENGTH && !DOCTRINAL_NEUT_RX.test(plainPrompts.csys);
+  const panelPromptsPath = path.join(EDGE_DIR, 'prompts/panel_prompts.ts');
+  const panelPromptsClean =
+    !fs.existsSync(panelPromptsPath) || !/\bDG-\d+\b/i.test(fs.readFileSync(panelPromptsPath, 'utf8'));
+
   assert(nodeImports.length === 0, `T7a: Zero node:* imports across all ${runtimeFiles.length} runtime TS files`);
-  assert(neutralityHits.length === 0, `T7b1: Rulings 382/383 zero doctrinal DG/corpus exposure across all ${runtimeFiles.length} runtime TS files`);
-  assert(newModuleDgHits.length === 0, `T7b2: Zero DG-* citations of any kind in all new Phase 1/2 modules (${runtimeFiles.length - 1} files)`);
+  assert(
+    neutralityHits.length === 0 && csysClean && panelPromptsClean,
+    `T7b1: Rulings 382/383 zero doctrinal DG/corpus exposure across all judge/panel/shared modules & plain Challenger csys (${EXPECTED_PLAIN_CSYS_LENGTH}c)`,
+  );
+  assert(
+    newModuleDgHits.length === 0 && panelPromptsClean,
+    `T7b2: Zero DG-* citations of any kind in prompts/panel_prompts.ts and all non-Oracle runtime modules (${runtimeFiles.length - 2} files)`,
+  );
   assert(reasoningHits.length === 0, `T7c: 04.0 NO REASONING FIELD clean across all ${runtimeFiles.length} runtime TS files`);
 
   // S3 zero model hardcoding check across new Phase 2/3 modules

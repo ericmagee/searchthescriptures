@@ -23,7 +23,7 @@ import { runFailureSalvage, stageEarlySave, stagePersistAndDrive } from './stage
 import {
   stageGrounding,
   stagePrePanelEnforcers,
-  stageRoundsD1C4,
+  stageSingleRound,
   stageSynthesis,
 } from './stages_rounds.ts';
 import {
@@ -31,11 +31,20 @@ import {
   type DebateCheckpoint,
   type DebateRequestInput,
   type OrchestratorTransports,
+  type RoundKey,
   type StageId,
 } from './types.ts';
 
 const POST_ROUND_STAGES = new Set<StageId>([
   'ROUNDS_D1_C4',
+  'ROUND_D1',
+  'ROUND_C1',
+  'ROUND_D2',
+  'ROUND_C2',
+  'ROUND_D3',
+  'ROUND_C3',
+  'ROUND_D4',
+  'ROUND_C4',
   'SYNTHESIS',
   'GROUNDING',
   'PRE_PANEL_ENFORCERS',
@@ -54,16 +63,43 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'PERSIST_AND_DRIVE',
 ]);
 
+const GRANULAR_ROUND_MAP: Partial<Record<StageId, RoundKey>> = {
+  ROUNDS_D1_C4: 'D1',
+  ROUND_D1: 'D1',
+  ROUND_C1: 'C1',
+  ROUND_D2: 'D2',
+  ROUND_C2: 'C2',
+  ROUND_D3: 'D3',
+  ROUND_C3: 'C3',
+  ROUND_D4: 'D4',
+  ROUND_C4: 'C4',
+};
+
+type FlexibleStageFn = (
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+) => DebateCheckpoint | Promise<DebateCheckpoint>;
+
+async function runStageCompat(
+  fn: unknown,
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  return await (fn as FlexibleStageFn)(cp, transports);
+}
+
 /**
  * Creates a fresh JSON-serializable `DebateCheckpoint` at `INIT_SEATS`.
  */
 export function createInitialCheckpoint(request: DebateRequestInput): DebateCheckpoint {
+  const nowIso = new Date().toISOString();
   const tok =
     request.run_token ||
     `ODV1-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   return {
     schema_version: ORCHESTRATOR_SCHEMA_VERSION,
     run_token: tok,
+    created_at: nowIso,
     stage_cursor: 'INIT_SEATS',
     completed_stages: [],
     request,
@@ -76,17 +112,44 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
     topic_gate_ok: false,
     model_catalog: [],
     judge_order: [],
+    judge_order_panel: [],
+    judge_order_alternate: [],
     posture_accepted: {},
+    posture_exchanges: {},
     seats: null,
     arsenal: null,
+    arsenal_raw: null,
+    conversation_history: { defender: [], challenger: [] },
     rounds: {},
     round_records: [],
     verse_sheets: {},
+    l2_sheets: {},
     synthesis: null,
     grounding_summary: null,
+    grounding_full: null,
     close_enforcer: null,
     assume_check: null,
+    enforcer_state: {
+      cec_log: [],
+      jcc_log: [],
+      acx_log: [],
+      press_checks: [],
+      m524_vq: [],
+      sb_items: [],
+      alt_tried: [],
+      drv_removed: [],
+      review_notes: [],
+    },
     panel_prompts: [],
+    panel_meta: {
+      prompts_sent: [],
+      panel_effective: [],
+      panel_expected: [],
+      pass_count: 0,
+      alt_needed: false,
+      panel_failed: null,
+      derived_outcome: null,
+    },
     qr_result: null,
     panel_judgments: [],
     panel_substitution: null,
@@ -100,6 +163,7 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
     call_costs: [],
     debate_id: null,
     save_failed: false,
+    drive_config: { folder_id: '1r2expT2tdtkutuc0hmCdqrA8r2g3n-AO', enabled: true },
     drive_file_id: null,
     drive_file_name: null,
     salvage_written: false,
@@ -111,7 +175,8 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
 /**
  * Advances the debate state machine by exactly ONE stage and optionally persists
  * the updated `DebateCheckpoint` via `transports.checkpoints`.
- * Works identically in long-lived worker loops and resumable Edge Function invocations.
+ * Granular `ROUND_D1..ROUND_C4` stages ensure every Edge Function step executes cleanly
+ * within Supabase wall-clock limits while keeping legacy `ROUNDS_D1_C4` accepted as alias to `ROUND_D1`.
  */
 export async function stepDebate(
   cp: DebateCheckpoint,
@@ -124,75 +189,77 @@ export async function stepDebate(
   let next: DebateCheckpoint;
 
   try {
-    switch (current) {
-      case 'INIT_SEATS':
-        next = stageInitSeats(cp);
-        break;
-      case 'PRE_CHECKS':
-        next = await stagePreChecks(cp, transports);
-        break;
-      case 'ACCEPT_POSTURE':
-        next = await stageAcceptPosture(cp, transports);
-        break;
-      case 'RESOLVE_SEATS':
-        next = stageResolveSeats(cp);
-        break;
-      case 'GUARD_OR_REGRADE_LOAD':
-        next = await stageGuardOrRegradeLoad(cp, transports);
-        break;
-      case 'ROUNDS_D1_C4':
-        next = await stageRoundsD1C4(cp, transports);
-        break;
-      case 'SYNTHESIS':
-        next = await stageSynthesis(cp, transports);
-        break;
-      case 'GROUNDING':
-        next = stageGrounding(cp);
-        break;
-      case 'PRE_PANEL_ENFORCERS':
-        next = await stagePrePanelEnforcers(cp, transports);
-        break;
-      case 'EARLY_SAVE':
-        next = await stageEarlySave(cp, transports);
-        break;
-      case 'PANEL_BUILD':
-        next = stagePanelBuild(cp);
-        break;
-      case 'QR_ROUND':
-        next = stageQrRound(cp);
-        break;
-      case 'PANEL_JUDGING':
-        next = await stagePanelJudging(cp, transports);
-        break;
-      case 'PANEL_CURING':
-        next = await stagePanelCuring(cp, transports);
-        break;
-      case 'ENFORCERS':
-        next = stageEnforcers(cp);
-        break;
-      case 'SENDBACK_REREAD_GATE':
-        next = stageSendbackRereadGate(cp);
-        break;
-      case 'ALTERNATE_PASS_1':
-        next = await stageAlternatePass1(cp, transports);
-        break;
-      case 'ALTERNATE_PASS_2':
-        next = await stageAlternatePass2(cp, transports);
-        break;
-      case 'JUDGE_CONTRADICTION':
-        next = stageJudgeContradiction(cp);
-        break;
-      case 'FACTUAL_APPEAL':
-        next = await stageFactualAppeal(cp, transports);
-        break;
-      case 'SCORE_PANEL':
-        next = stageScorePanel(cp);
-        break;
-      case 'PERSIST_AND_DRIVE':
-        next = await stagePersistAndDrive(cp, transports);
-        break;
-      default:
-        throw new Error(`Unsupported stage_cursor: ${String(current)}`);
+    const roundKey = GRANULAR_ROUND_MAP[current];
+    if (roundKey) {
+      next = await stageSingleRound(cp, transports, roundKey);
+    } else {
+      switch (current) {
+        case 'INIT_SEATS':
+          next = stageInitSeats(cp);
+          break;
+        case 'PRE_CHECKS':
+          next = await stagePreChecks(cp, transports);
+          break;
+        case 'ACCEPT_POSTURE':
+          next = await stageAcceptPosture(cp, transports);
+          break;
+        case 'RESOLVE_SEATS':
+          next = stageResolveSeats(cp);
+          break;
+        case 'GUARD_OR_REGRADE_LOAD':
+          next = await stageGuardOrRegradeLoad(cp, transports);
+          break;
+        case 'SYNTHESIS':
+          next = await stageSynthesis(cp, transports);
+          break;
+        case 'GROUNDING':
+          next = await runStageCompat(stageGrounding, cp, transports);
+          break;
+        case 'PRE_PANEL_ENFORCERS':
+          next = await stagePrePanelEnforcers(cp, transports);
+          break;
+        case 'EARLY_SAVE':
+          next = await stageEarlySave(cp, transports);
+          break;
+        case 'PANEL_BUILD':
+          next = await runStageCompat(stagePanelBuild, cp, transports);
+          break;
+        case 'QR_ROUND':
+          next = await runStageCompat(stageQrRound, cp, transports);
+          break;
+        case 'PANEL_JUDGING':
+          next = await stagePanelJudging(cp, transports);
+          break;
+        case 'PANEL_CURING':
+          next = await stagePanelCuring(cp, transports);
+          break;
+        case 'ENFORCERS':
+          next = await runStageCompat(stageEnforcers, cp, transports);
+          break;
+        case 'SENDBACK_REREAD_GATE':
+          next = await runStageCompat(stageSendbackRereadGate, cp, transports);
+          break;
+        case 'ALTERNATE_PASS_1':
+          next = await stageAlternatePass1(cp, transports);
+          break;
+        case 'ALTERNATE_PASS_2':
+          next = await stageAlternatePass2(cp, transports);
+          break;
+        case 'JUDGE_CONTRADICTION':
+          next = await runStageCompat(stageJudgeContradiction, cp, transports);
+          break;
+        case 'FACTUAL_APPEAL':
+          next = await stageFactualAppeal(cp, transports);
+          break;
+        case 'SCORE_PANEL':
+          next = await runStageCompat(stageScorePanel, cp, transports);
+          break;
+        case 'PERSIST_AND_DRIVE':
+          next = await stagePersistAndDrive(cp, transports);
+          break;
+        default:
+          throw new Error(`Unsupported stage_cursor: ${String(current)}`);
+      }
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -227,12 +294,13 @@ export async function stepDebate(
 
 /**
  * Runs a debate checkpoint to completion (`DONE` or `FAILED`), bounded by `maxSteps`
- * to prevent infinite loops.
+ * to prevent infinite loops. Default `maxSteps = 50` covers granular `ROUND_D1..ROUND_C4`
+ * plus full panel, curing, enforcers, send-back, alternates, appeal, and persistence.
  */
 export async function runDebateToCompletion(
   initial: DebateCheckpoint,
   transports: OrchestratorTransports,
-  maxSteps = 40,
+  maxSteps = 50,
 ): Promise<DebateCheckpoint> {
   let cp = initial;
   for (let i = 0; i < maxSteps && !cp.done; i++) {
