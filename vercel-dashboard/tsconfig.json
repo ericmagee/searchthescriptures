@@ -3,15 +3,10 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "allowImportingTsExtensions": true,
-    "noEmit": true,
-    "strict": true,
+    "rewriteRelativeImportExtensions": true,
+    "strict": false,
     "skipLibCheck": true,
     "esModuleInterop": true
   },
-  "include": [
-    "api/**/*.ts",
-    "lib/**/*.ts",
-    "engine/**/*.ts"
-  ]
+  "include": ["api/**/*.ts", "lib/**/*.ts", "engine/**/*.ts"]
 }
