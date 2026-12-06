@@ -1,0 +1,96 @@
+{
+  "base": "live_snapshots/wf_main_rev48_readback.json",
+  "base_versionId": "ee769935-71dc-4e63-92ba-65008be9bf88",
+  "patch": "candidate/rev48_minimax4/patch_rev48_minimax4.json",
+  "patch_sha256": "0c8face3d4e3c329029569282c972bdfbd60322eb310c6b209c3e5cbee6c3591",
+  "lib_lines_changed": [],
+  "map_n_changed": {},
+  "nodes_changed": [
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Init Seats",
+      "old_sha256": "78bc853cb4ee61e84885681b40c720fa91ac4f608e45c93d7cbbf62f6aadc0c9",
+      "new_sha256": "051e4e1b765a93e72f3437c128258f2306c540b7a12114bc7ad17905f45dd04d",
+      "old_len": 13326,
+      "new_len": 13424,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Resolve Seats",
+      "old_sha256": "be50f3ca4c512771a96b0236dd8d09871ef113ca785e9aafc65c47346e520dd0",
+      "new_sha256": "4cc6c332fd70cb372c2e79adab2204e321f5b74b450d80f56e7557edb7ed960c",
+      "old_len": 7550,
+      "new_len": 7586,
+      "new_computed_dollar": 0
+    },
+    {
+      "workflow": "moMxiV4Irg1uRBZN",
+      "node": "Accept Build",
+      "old_sha256": "449c064a3bb5982930c992a9940baec8f05cd403a7f57f54189f84ad8134aa49",
+      "new_sha256": "ddc2f5c79dc60639f5b2a8c14acc26df3c828f0e6fd49fc9381c3c89448277ad",
+      "old_len": 6412,
+      "new_len": 6432,
+      "new_computed_dollar": 0
+    }
+  ],
+  "ops": [
+    {
+      "id": "MINIMAX4-INIT-ENG",
+      "occurrences": 1,
+      "delta_chars": 42,
+      "target": "Init Seats"
+    },
+    {
+      "id": "MINIMAX4-INIT-EXEMPT",
+      "occurrences": 1,
+      "delta_chars": 56,
+      "target": "Init Seats"
+    },
+    {
+      "id": "MINIMAX4-RESOLVE-EXEMPT",
+      "occurrences": 1,
+      "delta_chars": 36,
+      "target": "Resolve Seats"
+    },
+    {
+      "id": "MINIMAX4-ACCEPT-ENG-SEAT",
+      "occurrences": 1,
+      "delta_chars": 20,
+      "target": "Accept Build"
+    }
+  ],
+  "lib_lines_appended": [],
+  "map_added": [],
+  "map_inserted": [],
+  "map_edits": [],
+  "map_moved": [],
+  "idx_built": true,
+  "new_lib_sha16": "742433acd88451fc",
+  "base_lib_sha16": "742433acd88451fc",
+  "new_map_sha16_engine": "3a6149fc33a65270",
+  "base_map_sha16_engine": "3a6149fc33a65270",
+  "connections_changed": [],
+  "out": "candidate/rev48_minimax4/wf_main_rev48_minimax4.json",
+  "out_sha256": "4d8dd9aaa1bbc17806e074c5b84df0bb465e92180189c1b0972ea7eddd2fcc1c",
+  "map_sources_changed": [],
+  "verify_main": {
+    "checks": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    },
+    "failures": [],
+    "lib_sha16": "742433acd88451fc",
+    "header_sha": "742433acd88451fc",
+    "map_sha16_engine": "3a6149fc33a65270"
+  },
+  "verify_rest_of_json_identical": true,
+  "verify_no_new_computed_dollar": true,
+  "ok": true
+}

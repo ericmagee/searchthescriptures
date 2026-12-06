@@ -1,0 +1,112 @@
+{
+  "package": "REV48-MINIMAX4-DEBATER-CANDIDATE",
+  "revision": "v1",
+  "strictly_offline": true,
+  "base": {
+    "path": "live_snapshots/wf_main_rev48_readback.json",
+    "workflow_id": "moMxiV4Irg1uRBZN",
+    "workflow_name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
+    "versionId": "ee769935-71dc-4e63-92ba-65008be9bf88",
+    "nodes_count": 508,
+    "lib_lines": 3953,
+    "lib_sha16": "742433acd88451fc",
+    "map_sha16_engine": "3a6149fc33a65270",
+    "canon_md5": "2f925f1b05fef7d5e31550dd5aa90aaa",
+    "canon_bytes": 3553767,
+    "full_params_canon_md5": "3d9120bd781a8000166b5a3b2847883f"
+  },
+  "candidate": {
+    "path": "candidate/rev48_minimax4/wf_main_rev48_minimax4.json",
+    "sha256": "4d8dd9aaa1bbc17806e074c5b84df0bb465e92180189c1b0972ea7eddd2fcc1c",
+    "bytes": 7715148,
+    "nodes_count": 508,
+    "connections_untouched": true,
+    "shared_library_untouched": true,
+    "lib_lines": 3953,
+    "lib_sha16": "742433acd88451fc",
+    "map_sha16_engine": "3a6149fc33a65270",
+    "map_sha16_all": "c5bbc6d2b9825a86",
+    "canon_md5": "6f190edd71927ae5bc15959cc053f921",
+    "canon_bytes": 3553921,
+    "full_params_canon_md5": "fd743cc46804870dc511fb5e6a74bdeb",
+    "lib_lines_changed": [],
+    "nodes_changed": [
+      "Accept Build",
+      "Init Seats",
+      "Resolve Seats"
+    ],
+    "nodes_changed_count": 3,
+    "unpack_V1_V5": {
+      "V1_roundtrip_bytes_identical": true,
+      "V1b_idx_matches_exact_offsets": true,
+      "V2_header_sha_matches": true,
+      "V2b_header_linecount_matches": true,
+      "V3_all_map_entries_rebuild_to_n": true,
+      "V4a_all_map_sources_compile": true,
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    }
+  },
+  "child_workflow_checked": {
+    "path": "live_snapshots/wf_child_rev27_readback.json",
+    "workflow_id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "5e17ecd9-bd4a-4c98-9ad0-dc33eeaac6b8",
+    "edits_required": 0,
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "unpack_against_cand_main": {
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    }
+  },
+  "ops_and_reverts": {
+    "ops": {
+      "path": "candidate/rev48_minimax4/ops_rev48_minimax4.json",
+      "sha256": "b599dc71f3fdeb76c452e2df5264aa4ba1241bf36e9b85be1d375372f9133cb7",
+      "nodes_count": 3,
+      "roundtrip_cand_canon_match": true
+    },
+    "revert": {
+      "path": "candidate/rev48_minimax4/revert_rev48_minimax4.json",
+      "sha256": "0bfc3374bf597687c27f403303e4f1cd8bf762ae3db2083b37de233edaa24619",
+      "nodes_count": 3,
+      "roundtrip_base_canon_match": true
+    }
+  },
+  "hygiene": {
+    "README.md": {
+      "bytes": 2550,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "97933b5a20473523"
+    },
+    "build_rev48_minimax4.py": {
+      "bytes": 13957,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "de199846c9f41f7c"
+    },
+    "patch_rev48_minimax4.json": {
+      "bytes": 2770,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "0c8face3d4e3c329"
+    },
+    "verify_rev48_minimax4.js": {
+      "bytes": 21762,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "9d61d69e4646f505"
+    },
+    "wf_main_rev48_minimax4.report.json": {
+      "bytes": 3005,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "d4333387e84a3ea8"
+    }
+  }
+}

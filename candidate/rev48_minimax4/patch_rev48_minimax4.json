@@ -1,0 +1,44 @@
+{
+  "name": "REV48-MINIMAX4-DEBATER-CANDIDATE",
+  "description": "Enable minimax4 as a valid debater seat cleanly on top of live Main Revision 48 (ee769935-71dc-4e63-92ba-65008be9bf88), keeping deepseek and legacy alt_minimax3/alt_minimax31 blocked with zero changes to Shared Library, connections, Child, sub-workflows, or OpenRouter cache_control.",
+  "expect_base_versionId": "ee769935-71dc-4e63-92ba-65008be9bf88",
+  "expect_base_lib_sha16": "742433acd88451fc",
+  "ops": [
+    {
+      "id": "MINIMAX4-INIT-ENG",
+      "bug": "REV48-MINIMAX4",
+      "desc": "Init Seats L13: add minimax4:{fam:'openrouter',mc:'minimax4'} to ENG allow-list",
+      "target": "node",
+      "node": "Init Seats",
+      "find": "hydrogen:{fam:'openrouter',mc:'hydrogen'},neon:{fam:'openrouter',mc:'neon'}};",
+      "replace": "hydrogen:{fam:'openrouter',mc:'hydrogen'},neon:{fam:'openrouter',mc:'neon'},minimax4:{fam:'openrouter',mc:'minimax4'}};"
+    },
+    {
+      "id": "MINIMAX4-INIT-EXEMPT",
+      "bug": "REV48-MINIMAX4",
+      "desc": "Init Seats L19: exempt minimax4 from BB-6997 MiniMax debater block while keeping legacy alt_minimax3/alt_minimax31 and generic minimax blocked",
+      "target": "node",
+      "node": "Init Seats",
+      "find": "if([b.defender,b.challenger].some(x=>x&&typeof x==='object'&&/minimax/i.test(String(x.engine||''))))fail('MiniMax never debates (BB-6997): its models are the permanent alternates.');",
+      "replace": "if([b.defender,b.challenger].some(x=>x&&typeof x==='object'&&String(x.engine||'').trim().toLowerCase()!=='minimax4'&&/minimax/i.test(String(x.engine||''))))fail('MiniMax never debates (BB-6997): its models are the permanent alternates.');"
+    },
+    {
+      "id": "MINIMAX4-RESOLVE-EXEMPT",
+      "bug": "REV48-MINIMAX4",
+      "desc": "Resolve Seats L16: exempt mc_seat==='minimax4' from BB-6997 debFam minimax block while still blocking any non-minimax4 seat of family minimax",
+      "target": "node",
+      "node": "Resolve Seats",
+      "find": "if(debFam.indexOf('minimax')>=0)fail('MiniMax never debates (BB-6997): a debater seat is of family minimax in model_config.');",
+      "replace": "if([D,C].some((s,i)=>debFam[i]==='minimax'&&s.mc_seat!=='minimax4'))fail('MiniMax never debates (BB-6997): a debater seat is of family minimax in model_config.');"
+    },
+    {
+      "id": "MINIMAX4-ACCEPT-ENG-SEAT",
+      "bug": "REV48-MINIMAX4",
+      "desc": "Accept Build L6: add minimax4:'minimax4' to ENG_SEAT (hybrid node: L2 loads POSTURE from Shared Library, L3-L32 inline)",
+      "target": "stub_upgrade",
+      "node": "Accept Build",
+      "find": "ernie:'ernie',ember:'ember',sonnet:'sonnet',opus:'opus'};",
+      "replace": "ernie:'ernie',ember:'ember',sonnet:'sonnet',opus:'opus',minimax4:'minimax4'};"
+    }
+  ]
+}
