@@ -457,3 +457,16 @@ i simply said Claude will not return until monday .. not that work will stop ...
 ```text
 move forward ... 
 ```
+
+## 2026-12-05 19:45 CST | Direct Instruction to Update Shared Wall Manual (v24) Across All Teams (Antigravity Thread)
+```text
+update it now ... this isn't unique for this Team ... every team needs to follow this protocol.
+```
+
+## 2026-12-05 20:11 CST | Mandatory Antigravity Worker Working-Note Rule: Reference Sights & Conclusions Before Diving Into KJV Text (Antigravity Thread)
+```text
+have the models to add to their md_notes:  when review transcripts always reference sights and conclusion before driving into the text (Bible)
+```
+```text
+i wasn't talking about the debaters ... I'm talking about the AG workers using the sights and conclusions 
+```
