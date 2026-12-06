@@ -357,6 +357,7 @@ export interface MockTransportTelemetry {
   driveUploads: DriveUploadRequest[];
   maxConcurrentPanelJudging: number;
   maxConcurrentPanelCuring: number;
+  maxConcurrentFactualAppeal: number;
 }
 
 export interface MockTransportOptions {
@@ -386,10 +387,12 @@ export function createMockTransports(
     driveUploads: [],
     maxConcurrentPanelJudging: 0,
     maxConcurrentPanelCuring: 0,
+    maxConcurrentFactualAppeal: 0,
   };
 
   let inFlightJudging = 0;
   let inFlightCuring = 0;
+  let inFlightAppeal = 0;
 
   const defaultModels: ModelSeatConfig[] = options.models || [
     { seat: 'oracle_def', fam: 'anthropic', api_model: 'model-def-a', active: true, can_debate: true },
@@ -437,6 +440,7 @@ export function createMockTransports(
       const started = Date.now();
       const isPanelJudge = req.stage === 'PANEL_JUDGING';
       const isPanelCure = req.stage === 'PANEL_CURING';
+      const isFactualAppeal = req.stage === 'FACTUAL_APPEAL';
       if (isPanelJudge) {
         inFlightJudging++;
         if (inFlightJudging > telemetry.maxConcurrentPanelJudging) {
@@ -449,9 +453,15 @@ export function createMockTransports(
           telemetry.maxConcurrentPanelCuring = inFlightCuring;
         }
       }
+      if (isFactualAppeal) {
+        inFlightAppeal++;
+        if (inFlightAppeal > telemetry.maxConcurrentFactualAppeal) {
+          telemetry.maxConcurrentFactualAppeal = inFlightAppeal;
+        }
+      }
 
       try {
-        if ((isPanelJudge || isPanelCure) && (options.panelDelayMs ?? 0) > 0) {
+        if ((isPanelJudge || isPanelCure || isFactualAppeal) && (options.panelDelayMs ?? 0) > 0) {
           await new Promise(resolve => setTimeout(resolve, options.panelDelayMs));
         }
         const res = options.onLlmCall
@@ -488,6 +498,7 @@ export function createMockTransports(
       } finally {
         if (isPanelJudge) inFlightJudging--;
         if (isPanelCure) inFlightCuring--;
+        if (isFactualAppeal) inFlightAppeal--;
       }
     },
   };

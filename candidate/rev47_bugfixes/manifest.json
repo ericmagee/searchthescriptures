@@ -1,5 +1,13 @@
 {
   "package": "REV47-BUGFIXES-OFFLINE-CANDIDATE",
+  "revision": "v2",
+  "packages_order": [
+    "REV47-4A",
+    "REV47-BUG45685-3",
+    "REV47-4B",
+    "REV47-4C",
+    "REV47-WHOLE-SIGHT"
+  ],
   "strictly_offline": true,
   "base": {
     "path": "live_snapshots/wf_main_rev46_readback.json",
@@ -16,17 +24,17 @@
   },
   "candidate": {
     "path": "candidate/rev47_bugfixes/wf_main_rev47_bugfixes.json",
-    "sha256": "de9c86390e31f32e6ee09b1e52644b9b45b7a4d7658d7f88b472c94423db21d9",
-    "bytes": 7686103,
+    "sha256": "024a524297e230621c12b1dce4e9e17e898eb160b3126c160e73ef4c4a32545f",
+    "bytes": 7686676,
     "nodes_count": 508,
     "connections_untouched": true,
     "lib_lines": 3953,
     "lib_sha16": "105aa7d26f8159f1",
     "map_sha16_engine": "38ed629707b3205a",
     "map_sha16_all": "68ecbbc31c96d754",
-    "canon_md5": "fbe533d9093b9edfbba49f2802a4450c",
-    "canon_bytes": 3542222,
-    "full_params_canon_md5": "48f3c50c074f8a22135f2f46ae3578b2",
+    "canon_md5": "5f6fc380443fe26e7c72380f859f7015",
+    "canon_bytes": 3542795,
+    "full_params_canon_md5": "756102c750f8d36b798fe0dc1e2d59e8",
     "lib_lines_changed": [
       1753,
       2391,
@@ -146,17 +154,25 @@
   "ops_and_reverts": {
     "ops_all": {
       "path": "candidate/rev47_bugfixes/ops_rev47_bugfixes.json",
-      "sha256": "ab6cdb7e48b025a2945b76084448f7a946ecee1264c673eea87c5cd46f0161f6",
+      "sha256": "e7c1368852a48a409913ae7521471385460042176586fb8e98d6200211b6bdb0",
       "nodes_count": 4,
       "roundtrip_cand_canon_match": true
     },
     "revert_all": {
       "path": "candidate/rev47_bugfixes/revert_rev47_bugfixes.json",
-      "sha256": "1d97a19cdf4160868456f4685c71172d8d1f42457b4de9204fd8f60040f4f8b8",
+      "sha256": "6725b95cd659e740b3c23458b837a87fd9e35c251f2d1a6c4fcd574e6d0c3125",
       "nodes_count": 4,
       "roundtrip_base_canon_match": true
     },
     "stacked_per_bug_reverts": [
+      {
+        "reverted_bug": "REV47-WHOLE-SIGHT",
+        "revert_file": "revert_whole_sight.json",
+        "target_stage": 4,
+        "canon_md5": "fbe533d9093b9edfbba49f2802a4450c",
+        "full_params_canon_md5": "48f3c50c074f8a22135f2f46ae3578b2",
+        "matched_exact": true
+      },
       {
         "reverted_bug": "REV47-4C",
         "revert_file": "revert_4c.json",
@@ -193,46 +209,46 @@
   },
   "hygiene": {
     "README.md": {
-      "bytes": 4419,
+      "bytes": 5351,
       "crlf": 0,
       "em": 0,
       "en": 0,
-      "sha256_16": "8dddb1a24a23d8d9"
+      "sha256_16": "60860416269bf361"
     },
     "build_rev47_bugfixes.py": {
-      "bytes": 16720,
+      "bytes": 17079,
       "crlf": 0,
       "em": 0,
       "en": 0,
-      "sha256_16": "ef42dcbe54cf551b"
+      "sha256_16": "49cb1987de70dc7f"
     },
     "manifest.json": {
-      "bytes": 6324,
+      "bytes": 6762,
       "crlf": 0,
       "em": 0,
       "en": 0,
-      "sha256_16": "fc8b191a5adf0a4d"
+      "sha256_16": "7481cda9f17b3ef8"
     },
     "patch_rev47_bugfixes.json": {
-      "bytes": 32472,
+      "bytes": 33849,
       "crlf": 0,
       "em": 0,
       "en": 0,
-      "sha256_16": "46344d27f9807151"
+      "sha256_16": "78d707f6a79b399e"
     },
     "verify_rev47_bugfixes.js": {
-      "bytes": 35444,
+      "bytes": 39239,
       "crlf": 0,
       "em": 0,
       "en": 0,
-      "sha256_16": "f3ab79a494301b36"
+      "sha256_16": "357f56e43df4f3e6"
     },
     "wf_main_rev47_bugfixes.report.json": {
-      "bytes": 11969,
+      "bytes": 12112,
       "crlf": 0,
       "em": 0,
       "en": 0,
-      "sha256_16": "d824d15913906026"
+      "sha256_16": "888d8cc0505266ed"
     }
   }
 }

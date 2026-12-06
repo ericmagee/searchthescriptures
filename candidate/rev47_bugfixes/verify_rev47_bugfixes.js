@@ -84,7 +84,7 @@ const candParts = splitLib(getNodeCode(candWf, 'Shared Library'));
 // ============================================================================
 // SUITE 0: Structural Integrity, Stacked ASK 445 Reversibility & Hygiene
 // ============================================================================
-console.log('=== Suite 0: Structural Integrity, Stacked ASK 445 Reversibility (4->0) & Hygiene ===');
+console.log('=== Suite 0: Structural Integrity, Stacked ASK 445 Reversibility (5->0) & Hygiene ===');
 {
   const bw = baseWf.workflow || baseWf;
   const cw = candWf.workflow || candWf;
@@ -164,7 +164,7 @@ console.log('=== Suite 0: Structural Integrity, Stacked ASK 445 Reversibility (4
     pyCanonMd5(applyRevertDoc(baseWf, opsAll), false) === candMd5);
 
   let cur = JSON.parse(JSON.stringify(candWf));
-  let stackOk = manifest.ops_and_reverts.stacked_per_bug_reverts.length === 4;
+  let stackOk = manifest.ops_and_reverts.stacked_per_bug_reverts.length === 5;
   for (const step of manifest.ops_and_reverts.stacked_per_bug_reverts) {
     const doc = JSON.parse(fs.readFileSync(path.join(__dirname, step.revert_file), 'utf8'));
     cur = applyRevertDoc(cur, doc);
@@ -173,7 +173,7 @@ console.log('=== Suite 0: Structural Integrity, Stacked ASK 445 Reversibility (4
       console.error('Stacked mismatch at', step.revert_file);
     }
   }
-  check('S0-10: Stacked ASK 445 reverts 4->3->2->1->0 exact canon & full_params MD5s',
+  check('S0-10: Stacked ASK 445 reverts 5->4->3->2->1->0 exact canon & full_params MD5s',
     stackOk && pyCanonMd5(cur, false) === baseMd5);
 
   // Hygiene & zero untracked inputs/ or scratch/ refs
@@ -449,7 +449,7 @@ console.log('=== Suites 3 & 4: REV47-4B & REV47-4C (Init with Guards, PLY.check4
   const rp127 = readFixJson('replay_oracle_cr3_cr4_127.json');
   const fix4a = readFixJson('run45685_b7_4a.json');
 
-  const execStub = async (wf, nodeName, defProf, chProf, Rmap) => {
+  const execStub = async (wf, nodeName, defProf, chProf, Rmap, customRc = []) => {
     const js = getNodeCode(wf, nodeName);
     const lib = getNodeCode(wf, 'Shared Library');
     const S = {
@@ -465,7 +465,7 @@ console.log('=== Suites 3 & 4: REV47-4B & REV47-4C (Init with Guards, PLY.check4
       'Shared Library': { params: { jsCode: lib } },
       'Init Seats': { isExecuted: true, first: () => ({ json: S }) },
       'Resolve Seats': { isExecuted: true, first: () => ({ json: R }) },
-      'Retrieve Held Conclusions': { all: () => [] },
+      'Retrieve Held Conclusions': { all: () => customRc.map(r => ({ json: r })) },
       'D1 Extract': ext(Rmap.CR1), 'C1B Extract': ext(Rmap.DR1),
       'D2B Extract': ext(Rmap.CR2), 'C2B Extract': ext(Rmap.DR2),
       'D3B Extract': ext(Rmap.CR3), 'C3B Extract': ext(Rmap.DR3),
@@ -570,6 +570,48 @@ console.log('=== Suites 3 & 4: REV47-4B & REV47-4C (Init with Guards, PLY.check4
     check('S4-4: Plain seat D3B Build & D4B Build produce 0 req_list and 0 synerchomai_4b items',
       d3Pln.req_list_count === 0 && d3Pln.synerchomai_4b_count === 0 &&
       d4Pln.req_list_count === 0 && d4Pln.synerchomai_4b_count === 0);
+
+    // ============================================================================
+    // SUITE 5: REV47-WHOLE-SIGHT (Oracle-Only Whole-Sight Prompt & Revert)
+    // ============================================================================
+    console.log('=== Suite 5: REV47-WHOLE-SIGHT (Oracle-Only Whole-Sight Prompt & 5->4 Revert) ===');
+    const wsHead = 'READ AND CONSUME EVERY SERVED SIGHT WHOLE.';
+    check('S5-1: Oracle Init with Guards includes full Whole-Sight clauses & zero internal Sight NNN added labels',
+      iwgOrcC.dsys.includes(wsHead) &&
+      iwgOrcC.dsys.includes('Read every served sight completely from start to finish before composing Round 1 and Round 3, including its full verse list, word census, and exact lexicon wording') &&
+      iwgOrcC.dsys.includes('never skim, skip, truncate, or paraphrase away a served sight\'s supporting verses or lexicon senses, and never substitute an unserved verse when a served sight already answers the pressed word') &&
+      iwgOrcC.dsys.includes('"concise wins" applies strictly to avoiding cross-round repetition, never to skipping served sights or clipping lexicon glosses') &&
+      !/\bSight\s+\d+\b|\bS-\d+\b/i.test(iwgOrcC.dsys.slice(iwgOrcC.dsys.indexOf(wsHead), iwgOrcC.dsys.indexOf(wsHead) + 600)) &&
+      !iwgOrcC.csys.includes(wsHead));
+
+    check('S5-2: Plain Defender & Plain Challenger remain 100% byte-identical and contain zero Whole-Sight prompt',
+      iwgPlnC.dsys === iwgPlnB.dsys && iwgPlnC.csys === iwgPlnB.csys &&
+      !iwgPlnC.dsys.includes(wsHead) && !iwgPlnC.csys.includes(wsHead));
+
+    const mkTail = 'TAIL_MARKER_600_CHARS';
+    const pad580 = 'A'.repeat(580) + ' ' + mkTail;
+    const rcFix = [
+      { id: 9901, kind: 'SIGHT', status: 'SIGHT/SERVED', layer: 'L1', passage_anchor: 'Matthew 1:18', link_note: 'SIGHT LINK: test', conclusion_text: pad580 },
+      { id: 9902, kind: 'SIGHT', status: 'SIGHT/SERVED', layer: 'L1', passage_anchor: 'John 3:6', link_note: '', conclusion_text: pad580 },
+    ];
+    const rcOrc = await execStub(candWf, 'Init with Guards', 'oracle', 'plain', fix4a.rounds, rcFix);
+    const rcPln = await execStub(candWf, 'Init with Guards', 'plain', 'plain', fix4a.rounds, rcFix);
+    const iwgCode = getNodeCode(candWf, 'Init with Guards');
+    check('S5-3: L22 slice(0,300) preserves SIGHT LINK whole & bounds unlinked S- at 300; Plain sees zero served rows or Whole-Sight text',
+      iwgCode.includes("rcLab(x).indexOf('S-')===0&&!isW(x)?String(x.conclusion_text||'').slice(0,300):String(x.conclusion_text||'')") &&
+      rcOrc.dsys.includes('S-9901 SIGHT LINK: test') && rcOrc.dsys.slice(rcOrc.dsys.indexOf('S-9901')).slice(0, 800).includes(mkTail) &&
+      !rcOrc.dsys.slice(rcOrc.dsys.indexOf('S-9902')).slice(0, 400).includes(mkTail) &&
+      !rcPln.dsys.includes('S-9901') && !rcPln.csys.includes('S-9901') && !rcPln.dsys.includes(wsHead));
+
+    const revWsDoc = JSON.parse(fs.readFileSync(path.join(__dirname, 'revert_whole_sight.json'), 'utf8'));
+    const wfAfterRevWs = applyRevertDoc(candWf, revWsDoc);
+    const iwgStage4 = await execStub(wfAfterRevWs, 'Init with Guards', 'oracle', 'plain', fix4a.rounds);
+    const d3Stage4 = await execStub(wfAfterRevWs, 'D3B Build', 'oracle', 'plain', fix4a.rounds);
+    const s4Step = manifest.ops_and_reverts.stacked_per_bug_reverts.find(s => s.revert_file === 'revert_whole_sight.json');
+    check('S5-4: revert_whole_sight.json reverts ONLY REV47-WHOLE-SIGHT (5->4), keeping 4a/BUG-45685-3/4b/4c intact at Stage 4 canon_md5',
+      !!s4Step && pyCanonMd5(wfAfterRevWs, false) === s4Step.canon_md5 &&
+      !iwgStage4.dsys.includes(wsHead) && iwgStage4.dsys.includes('Acts 11:12') &&
+      d3Stage4.synerchomai_4b_count === 2 && d3Stage4.req_list_count === 1);
   });
 }
 

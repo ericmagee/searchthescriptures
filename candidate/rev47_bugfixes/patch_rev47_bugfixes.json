@@ -2,7 +2,7 @@
   "name": "REV47-BUGFIXES-OFFLINE-CANDIDATE",
   "expect_base_versionId": "6fa9b349-1a95-491e-9435-860e0fa0b09b",
   "expect_base_lib_sha16": "c107b164cf2883bf",
-  "notes": "Unified Offline Revision 47 Package on live Main Rev 46 v2 (6fa9b349-1a95-491e-9435-860e0fa0b09b): 4a (BUG-45685-1 bold premise headers + unread E-GATE B7 guard + Gate Build !x.live skip), BUG-45685-3 (Send Back Build MAX=60 same-verdict E-ANS priority-5 demotion + pre-slice pkgGRT2 companion reservation), 4b (D5 synerchomai Oracle-only prompt rule without Sight 1829 label + list-only 4b-acts/4b-1cor75 telemetry in D3B/D4B Build), and 4c (PRESS LAYERS PLY.checkReq optional sp.when(b) + narrowed Matt 1:18 3c trigger). Zero connection changes, zero Child workflow edits, zero live edits.",
+  "notes": "Unified Offline Revision 47 v2 Package on live Main Rev 46 v2 (6fa9b349-1a95-491e-9435-860e0fa0b09b): 4a (BUG-45685-1 bold premise headers + unread E-GATE B7 guard + Gate Build !x.live skip), BUG-45685-3 (Send Back Build MAX=60 same-verdict E-ANS priority-5 demotion + pre-slice pkgGRT2 companion reservation), 4b (D5 synerchomai Oracle-only prompt rule without Sight 1829 label + list-only 4b-acts/4b-1cor75 telemetry in D3B/D4B Build), 4c (PRESS LAYERS PLY.checkReq optional sp.when(b) + narrowed Matt 1:18 3c trigger), and REV47-WHOLE-SIGHT (Oracle-only READ AND CONSUME EVERY SERVED SIGHT WHOLE directive in Init with Guards TEXTPROOF; Plain seats untouched, L22 slice(0,300) preserved). Zero connection changes, zero Child workflow edits, zero live edits.",
   "packages": [
     {
       "id": "REV47-4A",
@@ -19,6 +19,10 @@
     {
       "id": "REV47-4C",
       "label": "4c: LIB[3909] PLY.checkReq optional sp.when(b) + narrowed Matthew 1:18 3c spirit-origin predicate in D3B Build & D4B Build (list-only, resend:false)"
+    },
+    {
+      "id": "REV47-WHOLE-SIGHT",
+      "label": "Whole-Sight Prompt Rule: Init with Guards L33 TEXTPROOF Oracle-only READ AND CONSUME EVERY SERVED SIGHT WHOLE directive (Plain/Challenger byte-identical per Rulings 382/383, L22 slice(0,300) preserved)"
     }
   ],
   "ops": [
@@ -133,6 +137,14 @@
       "node": "D4B Build",
       "find": "{rule:'3c',heads:['Matthew 1:18','Matthew 1:20','John 3:6'],req:['Romans 1:3'],label:'ANSWER on Matthew 1:18, Matthew 1:20 or John 3:6 requires Romans 1:3'}",
       "replace": "{rule:'3c',heads:['Matthew 1:18','Matthew 1:20','John 3:6'],req:['Romans 1:3'],label:'ANSWER on Matthew 1:18 (spirit-origin), Matthew 1:20 or John 3:6 requires Romans 1:3',when:b=>b.ref!=='Matthew 1:18'||(i=>(/\\b(?:of\\s+the\\s+Holy\\s+Ghost|Holy\\s+Ghost(?:'s)?\\s+(?:as\\b[^.\\n]{0,30}\\b(?:source|origin|cause)|origin|source|cause|agency|role|work|begetting)|ek\\s+pneumatos|pneumatos\\s+hagiou|G1537\\b|sole\\s+(?:origin|source|cause|begetter|parent|agent)|spirit\\s+side|flesh\\s+side|divine\\s+(?:origin|begetting|paternity|conception)|(?:source|origin|cause)\\s+(?:of|named|as)\\s+(?:the\\s+)?(?:conception|pregnancy|child|Holy\\s+Ghost)|flesh\\s+and\\s+Spirit|Spirit\\s+birth|flesh\\s+birth)\\b/i.test((i>=0?b.lines.slice(i):b.lines.slice(1)).join('\\n').replace(/(?:before\\s+they\\s+came\\s+together,?\\s+)?(?:she\\s+was\\s+found\\s+|found\\s+)?with\\s+child\\s+of\\s+(?:the\\s+)?Holy\\s+Ghost/gi,' '))))(b.lines.findIndex(l=>/^[\\s>*_-]*\\[L4\\]/i.test(l)))}"
+    },
+    {
+      "id": "rev47_whole_sight_init_prompt",
+      "bug": "REV47-WHOLE-SIGHT",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "A restriction named and not answered through the layers leaves the press unanswered.\";",
+      "replace": "A restriction named and not answered through the layers leaves the press unanswered.\\n\\nREAD AND CONSUME EVERY SERVED SIGHT WHOLE. Read every served sight completely from start to finish before composing Round 1 and Round 3, including its full verse list, word census, and exact lexicon wording; never skim, skip, truncate, or paraphrase away a served sight's supporting verses or lexicon senses, and never substitute an unserved verse when a served sight already answers the pressed word. Keep concise discipline clear: \\\"concise wins\\\" applies strictly to avoiding cross-round repetition, never to skipping served sights or clipping lexicon glosses.\";"
     }
   ]
 }

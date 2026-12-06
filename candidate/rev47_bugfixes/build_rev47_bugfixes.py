@@ -2,7 +2,7 @@
 """
 Deterministic Offline Builder for REV47-BUGFIXES-OFFLINE-CANDIDATE.
 
-Applies 4 cumulative packages on top of live Main Rev 46 v2 (6fa9b349-1a95-491e-9435-860e0fa0b09b):
+Applies 5 cumulative packages on top of live Main Rev 46 v2 (6fa9b349-1a95-491e-9435-860e0fa0b09b):
   1. REV47-4A: Bold premise headers in LIB[2508] pkgEB7 entryFor + LIB[2981] VG entry,
      unread-entry E-GATE B7 guard (live:false + RECORD-ONLY prefix),
      Gate Build !G.items.some(x=>x.live) skip (LIB[2391]), LIB[1753] rudRows2024 label.
@@ -12,10 +12,12 @@ Applies 4 cumulative packages on top of live Main Rev 46 v2 (6fa9b349-1a95-491e-
      LIB[3909] PLY.check4b + D3B/D4B Build list-only 4b-acts/4b-1cor75 telemetry (resend:false).
   4. REV47-4C: LIB[3909] PLY.checkReq optional sp.when(b) + narrowed Matt 1:18 3c spirit-origin
      predicate in D3B Build & D4B Build (list-only, resend:false).
+  5. REV47-WHOLE-SIGHT: Init with Guards L33 TEXTPROOF Oracle-only READ AND CONSUME EVERY SERVED
+     SIGHT WHOLE directive (Plain seats byte-identical per Rulings 382/383, L22 slice(0,300) kept).
 
-Generates stacked per-package ASK 445 reverts (revert_4c -> revert_4b -> revert_bug45685_3 -> revert_4a),
+Generates stacked per-package ASK 445 reverts (revert_whole_sight -> revert_4c -> revert_4b -> revert_bug45685_3 -> revert_4a),
 cumulative revert_rev47_bugfixes.json, forward ops_rev47_bugfixes.json, wf_main_rev47_bugfixes.json,
-wf_main_rev47_bugfixes.report.json, and manifest.json, and verifies 4->0 rollback + Main V1..V5 + Child V4b/V5.
+wf_main_rev47_bugfixes.report.json, and manifest.json, and verifies 5->0 rollback + Main V1..V5 + Child V4b/V5.
 
 Strictly offline: ZERO live n8n edits, ZERO Supabase writes, ZERO git ops.
 """
@@ -57,12 +59,14 @@ BUG_ORDER = [
     "REV47-BUG45685-3",
     "REV47-4B",
     "REV47-4C",
+    "REV47-WHOLE-SIGHT",
 ]
 REVERT_NAMES = {
     "REV47-4A": "revert_4a.json",
     "REV47-BUG45685-3": "revert_bug45685_3.json",
     "REV47-4B": "revert_4b.json",
     "REV47-4C": "revert_4c.json",
+    "REV47-WHOLE-SIGHT": "revert_whole_sight.json",
 }
 
 
@@ -302,6 +306,8 @@ def main() -> None:
 
     manifest = {
         "package": "REV47-BUGFIXES-OFFLINE-CANDIDATE",
+        "revision": "v2",
+        "packages_order": BUG_ORDER,
         "strictly_offline": True,
         "base": {
             "path": "live_snapshots/wf_main_rev46_readback.json",
@@ -373,7 +379,7 @@ def main() -> None:
         "cand_map_sha16_engine": unpack_main["map_sha16_engine"],
         "main_V1_V5": unpack_main["checks"],
         "child_V4b_V5": unpack_child["checks"],
-        "stacked_4_to_1_ok": all(x["matched_exact"] for x in stacked_checks),
+        "stacked_5_to_1_ok": all(x["matched_exact"] for x in stacked_checks),
     }, indent=2))
 
 

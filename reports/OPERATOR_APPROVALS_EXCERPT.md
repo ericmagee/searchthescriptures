@@ -442,3 +442,8 @@ Approved .. continue
 ```text
 also, on the "What went right" list ... this is a huge problem ...  if that objective from the last AAR should be listed here ... and "what went wrong " list, every failed objective needs to be here  (this should be documented so that it's not skipped again).
 ```
+
+## 2026-12-05 18:02 CST | Approval of Offline Oracle Whole-Sight Prompt Instruction (Monday Review) & Bounded Symmetric Factual Appeal in Offline TypeScript Build (Antigravity Thread)
+```text
+Add the "Read and Consume Every Served Sight Whole" instruction to the Oracle prompt offline right now (for Monday cross-lab review), and design the bounded symmetric Factual Appeal directly inside our offline TypeScript build (honoring your earlier hold on adding appeal latency to the current workflow, while making sure it is ready the day TypeScript goes live).
+```

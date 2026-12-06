@@ -7,6 +7,14 @@ import {
   type CureRuleItemLike,
 } from '../core/cure.ts';
 import {
+  applyFactualAppealResponse,
+  buildFactualAppealPrompt,
+  detectDeterministicContradictionClaims,
+  verifyFactualAppealClaims,
+  type FactualAppealClaim,
+  type JudgeFactualAppealResult,
+} from '../core/factual_appeal.ts';
+import {
   isSendBackSilenceExempt,
   prioritizeSendBackItems,
   shouldInjectAssumeSendBack,
@@ -366,6 +374,11 @@ export function stageEnforcers(cp: DebateCheckpoint): DebateCheckpoint {
  * from Send-Back unless `assume_enforce === true`, and defensively silence-exempt via
  * `isSendBackSilenceExempt`).
  */
+function postAlternatesNextStage(cp: DebateCheckpoint): 'JUDGE_CONTRADICTION' | 'FACTUAL_APPEAL' | 'SCORE_PANEL' {
+  if (cp.flags.regrade) return 'JUDGE_CONTRADICTION';
+  return cp.flags.enableFactualAppeal ? 'FACTUAL_APPEAL' : 'SCORE_PANEL';
+}
+
 export function stageSendbackRereadGate(cp: DebateCheckpoint): DebateCheckpoint {
   const assumeInjected = shouldInjectAssumeSendBack(cp.flags.assume_enforce);
   const assumeSilenceExempt = isSendBackSilenceExempt({ rule: 'E-ASSUME' }, cp.flags.assume_enforce);
@@ -375,7 +388,7 @@ export function stageSendbackRereadGate(cp: DebateCheckpoint): DebateCheckpoint 
   const prioritized = prioritizeSendBackItems(candidateItems, 60, cp.flags.assume_enforce);
 
   const removedCount = cp.panel_judgments.filter(j => j.removed).length;
-  const nextStage = removedCount > 0 ? 'ALTERNATE_PASS_1' : cp.flags.regrade ? 'JUDGE_CONTRADICTION' : 'SCORE_PANEL';
+  const nextStage = removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp);
 
   return {
     ...cp,
@@ -403,7 +416,7 @@ async function runAlternatePass(
   if (needed === 0) {
     return {
       ...cp,
-      stage_cursor: passNum === 1 ? 'ALTERNATE_PASS_2' : cp.flags.regrade ? 'JUDGE_CONTRADICTION' : 'SCORE_PANEL',
+      stage_cursor: passNum === 1 ? 'ALTERNATE_PASS_2' : postAlternatesNextStage(cp),
     };
   }
 
@@ -416,7 +429,7 @@ async function runAlternatePass(
   if (pool.length === 0) {
     return {
       ...cp,
-      stage_cursor: cp.flags.regrade ? 'JUDGE_CONTRADICTION' : 'SCORE_PANEL',
+      stage_cursor: postAlternatesNextStage(cp),
     };
   }
 
@@ -469,9 +482,7 @@ async function runAlternatePass(
     stage_cursor:
       passNum === 1 && totalSeatedAfter < 3
         ? 'ALTERNATE_PASS_2'
-        : cp.flags.regrade
-          ? 'JUDGE_CONTRADICTION'
-          : 'SCORE_PANEL',
+        : postAlternatesNextStage(cp),
   };
 }
 
@@ -503,6 +514,111 @@ export function stageJudgeContradiction(cp: DebateCheckpoint): DebateCheckpoint 
   return {
     ...cp,
     contradiction_checked: cp.flags.regrade,
+    stage_cursor: cp.flags.enableFactualAppeal ? 'FACTUAL_APPEAL' : 'SCORE_PANEL',
+  };
+}
+
+/**
+ * Stage 19b (`FACTUAL_APPEAL`): Bounded Symmetric Factual Appeal (`v0.8.4`).
+ * Runs concurrently via `Promise.all` across all seated (non-removed) panel/alternate judges
+ * between Panel Cure/Alternates and Final Outcome Lock (`SCORE_PANEL`).
+ * Deterministic code pre-filter (`verifyFactualAppealClaims`) verifies every claim BEFORE
+ * spending any LLM call; invalid/hallucinated/re-argument claims cost zero LLM calls.
+ */
+export async function stageFactualAppeal(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  if (!cp.flags.enableFactualAppeal) {
+    return {
+      ...cp,
+      stage_cursor: 'SCORE_PANEL',
+    };
+  }
+
+  const explicitMap = cp.request.factual_appeal_claims || {};
+  const autoDetect = cp.request.auto_detect_factual_appeals !== false;
+  const newCosts = [...cp.call_costs];
+  const appealResults: JudgeFactualAppealResult[] = [];
+
+  async function processList(list: JudgeSeatOutcome[]): Promise<JudgeSeatOutcome[]> {
+    return await Promise.all(
+      list.map(async outcome => {
+        if (outcome.removed) return outcome;
+
+        const seatClaims: FactualAppealClaim[] = [
+          ...(explicitMap['*'] || []),
+          ...(explicitMap[outcome.seat] || []),
+        ];
+        if (autoDetect) {
+          const autoClaims = detectDeterministicContradictionClaims(outcome);
+          for (const ac of autoClaims) {
+            const dup = seatClaims.some(
+              c => c.error_class === ac.error_class && c.judge_excerpt === ac.judge_excerpt,
+            );
+            if (!dup) seatClaims.push(ac);
+          }
+        }
+
+        const preFilter = verifyFactualAppealClaims(outcome, cp.rounds, seatClaims);
+        if (!preFilter.should_call_judge) {
+          const snap = {
+            framework_verdict: outcome.framework_verdict,
+            defense_standing: outcome.defense_standing,
+            challenge_standing: outcome.challenge_standing,
+            conceded_links: outcome.conceded_links,
+            challenger_conceded_links: outcome.challenger_conceded_links,
+          };
+          appealResults.push({
+            seat: outcome.seat,
+            pre_filter: preFilter,
+            llm_called: false,
+            rulings: [],
+            upheld_count: 0,
+            changed_verdict: false,
+            before: snap,
+            after: snap,
+          });
+          return outcome;
+        }
+
+        const promptMessages = buildFactualAppealPrompt(cp.request.topic, preFilter);
+        const res = await transports.llm.call({
+          stage: 'FACTUAL_APPEAL',
+          seat: outcome.seat,
+          fam: outcome.fam,
+          model: outcome.api_model,
+          cache_key: `${cp.run_token}:appeal:${outcome.seat}`,
+          messages: promptMessages,
+        });
+        newCosts.push({
+          stage: 'FACTUAL_APPEAL',
+          seat: outcome.seat,
+          model: outcome.api_model,
+          prompt_tokens: res.prompt_tokens || 0,
+          completion_tokens: res.completion_tokens || 0,
+          cost_usd: res.cost_usd || 0,
+        });
+        const applied = applyFactualAppealResponse(outcome, preFilter, res.text);
+        appealResults.push(applied.result);
+        return applied.updated;
+      }),
+    );
+  }
+
+  const [panelUpdated, alt1Updated, alt2Updated] = await Promise.all([
+    processList(cp.panel_judgments),
+    processList(cp.alt1_judgments),
+    processList(cp.alt2_judgments),
+  ]);
+
+  return {
+    ...cp,
+    panel_judgments: panelUpdated,
+    alt1_judgments: alt1Updated,
+    alt2_judgments: alt2Updated,
+    factual_appeal_results: appealResults,
+    call_costs: newCosts,
     stage_cursor: 'SCORE_PANEL',
   };
 }

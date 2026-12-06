@@ -1,4 +1,5 @@
 import type { CureRuleItemLike, DebateRoundsMap } from '../core/cure.ts';
+import type { FactualAppealClaim, JudgeFactualAppealResult } from '../core/factual_appeal.ts';
 import type { GuardRowLike } from '../core/round_audit.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import type { ScorePanelResult } from '../handlers/score_panel.ts';
@@ -25,6 +26,7 @@ export type StageId =
   | 'ALTERNATE_PASS_1'
   | 'ALTERNATE_PASS_2'
   | 'JUDGE_CONTRADICTION'
+  | 'FACTUAL_APPEAL'
   | 'SCORE_PANEL'
   | 'PERSIST_AND_DRIVE'
   | 'DONE'
@@ -47,6 +49,7 @@ export interface Rev45Flags {
   close_enforcer_llm: boolean;
   lazy_accept: boolean;
   enable_qr: boolean;
+  enableFactualAppeal: boolean;
   regrade: boolean;
   regrade_dry: boolean;
 }
@@ -62,6 +65,10 @@ export interface DebateRequestInput {
   rulebook?: string;
   flags?: Partial<Rev45Flags>;
   run_token?: string;
+  /** Optional explicit symmetric factual appeal claims keyed by judge seat (or `'*'` for all seated judges). */
+  factual_appeal_claims?: Record<string, FactualAppealClaim[]>;
+  /** When `enableFactualAppeal` is true, also run deterministic internal contradiction auto-detection (default true). */
+  auto_detect_factual_appeals?: boolean;
 }
 
 export interface ModelSeatConfig {
@@ -192,6 +199,7 @@ export interface DebateCheckpoint {
     items_sent: number;
   } | null;
   contradiction_checked: boolean;
+  factual_appeal_results: JudgeFactualAppealResult[];
   score_result: ScorePanelResult | null;
   call_costs: CallCostEntry[];
   debate_id: string | number | null;

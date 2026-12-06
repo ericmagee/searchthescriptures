@@ -16,6 +16,7 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
   close_enforcer_llm: true, // Rev 45 v2 (WALL-14391): Trim B dropped, Close Enforcer active by default
   lazy_accept: false,
   enable_qr: false,
+  enableFactualAppeal: false,
   regrade: false,
   regrade_dry: false,
 };

@@ -2,7 +2,7 @@
   "base": "live_snapshots/wf_main_rev46_readback.json",
   "base_versionId": "6fa9b349-1a95-491e-9435-860e0fa0b09b",
   "patch": "candidate/rev47_bugfixes/patch_rev47_bugfixes.json",
-  "patch_sha256": "46344d27f9807151600dd7b2e8209320dd5d80268b6c02166645592c5a6e3151",
+  "patch_sha256": "78d707f6a79b399e0d3a567ec5dc3136226218db93e80a4ef3c6b0739ad57aa4",
   "lib_lines_changed": [
     {
       "lib_index": 1753,
@@ -196,9 +196,9 @@
       "workflow": "moMxiV4Irg1uRBZN",
       "node": "Init with Guards",
       "old_sha256": "fd816a1c1b1bb1993db0676f5c4e7bbe3523ea7207c041b509324ddf70cde923",
-      "new_sha256": "5f8613c369a834bcc472880c97b0e404695699ea81d5a5634044846d6a3ec92a",
+      "new_sha256": "315f9024a58d4746a3720220475277ed91918f0b7b1c9e34feb6688d2370fccb",
       "old_len": 43217,
-      "new_len": 43696,
+      "new_len": 44263,
       "new_computed_dollar": 0
     },
     {
@@ -282,6 +282,12 @@
       "target": "Init with Guards"
     },
     {
+      "id": "rev47_whole_sight_init_prompt",
+      "occurrences": 1,
+      "delta_chars": 567,
+      "target": "Init with Guards"
+    },
+    {
       "id": "rev47_4b_d3b_telemetry",
       "occurrences": 1,
       "delta_chars": 421,
@@ -318,7 +324,7 @@
   "base_map_sha16_engine": "d386bd78b815ad1a",
   "connections_changed": [],
   "out": "candidate/rev47_bugfixes/wf_main_rev47_bugfixes.json",
-  "out_sha256": "de9c86390e31f32e6ee09b1e52644b9b45b7a4d7658d7f88b472c94423db21d9",
+  "out_sha256": "024a524297e230621c12b1dce4e9e17e898eb160b3126c160e73ef4c4a32545f",
   "map_sources_changed": [
     {
       "entry": "Alt Gate Build",

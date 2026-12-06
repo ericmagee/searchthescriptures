@@ -30,9 +30,17 @@ export const REV42_ORACLE_PROMPT_RULES = {
     '\n\nCLOSE WITNESS RETENTION. For every verse pressed against your chain, retain in your close every foundational served-sight witness, original-word distinction, and contextual or chronological bound laid in your link round, never dropping a primary witness or narrowing back to a single secondary parallel.',
 } as const;
 
+export const REV47_WHOLE_SIGHT_DIRECTIVE =
+  'READ AND CONSUME EVERY SERVED SIGHT WHOLE. Read every served sight completely from start to finish before composing Round 1 and Round 3, including its full verse list, word census, and exact lexicon wording; never skim, skip, truncate, or paraphrase away a served sight\'s supporting verses or lexicon senses, and never substitute an unserved verse when a served sight already answers the pressed word. Keep concise discipline clear: "concise wins" applies strictly to avoiding cross-round repetition, never to skipping served sights or clipping lexicon glosses.';
+
 export const REV43_ORACLE_PROMPT_RULES = {
   ...REV42_ORACLE_PROMPT_RULES,
   SOURCE_CONNECTIVE_BAR_GUARD: REV43_SOURCE_CONNECTIVE_BAR_GUARD,
+} as const;
+
+export const REV47_ORACLE_PROMPT_RULES = {
+  ...REV43_ORACLE_PROMPT_RULES,
+  WHOLE_SIGHT_CONSUMPTION: REV47_WHOLE_SIGHT_DIRECTIVE,
 } as const;
 
 export const REV42_CHALLENGER_PROMPT_RULES = {

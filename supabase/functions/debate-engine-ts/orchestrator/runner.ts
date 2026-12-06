@@ -10,6 +10,7 @@ import {
   stageAlternatePass1,
   stageAlternatePass2,
   stageEnforcers,
+  stageFactualAppeal,
   stageJudgeContradiction,
   stagePanelBuild,
   stagePanelCuring,
@@ -48,6 +49,7 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'ALTERNATE_PASS_1',
   'ALTERNATE_PASS_2',
   'JUDGE_CONTRADICTION',
+  'FACTUAL_APPEAL',
   'SCORE_PANEL',
   'PERSIST_AND_DRIVE',
 ]);
@@ -93,6 +95,7 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
     enforcer_log: [],
     sendback_summary: null,
     contradiction_checked: false,
+    factual_appeal_results: [],
     score_result: null,
     call_costs: [],
     debate_id: null,
@@ -178,6 +181,9 @@ export async function stepDebate(
         break;
       case 'JUDGE_CONTRADICTION':
         next = stageJudgeContradiction(cp);
+        break;
+      case 'FACTUAL_APPEAL':
+        next = await stageFactualAppeal(cp, transports);
         break;
       case 'SCORE_PANEL':
         next = stageScorePanel(cp);

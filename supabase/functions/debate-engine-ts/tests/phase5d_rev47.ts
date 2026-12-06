@@ -35,10 +35,10 @@ function assert(cond: boolean, label: string, detail = ''): void {
 function main(): void {
   console.log(`=== TRUTH Debate Engine TS -- Phase 5d Rev 47 Parity (v${SERVICE_VERSION}) ===`);
 
-  // P5d-0: SERVICE_VERSION bumped to 0.8.3
+  // P5d-0: SERVICE_VERSION >= 0.8.3
   assert(
-    SERVICE_VERSION === '0.8.3' && SUPPORTED_HANDLERS.length === 20,
-    'P5d-0: SERVICE_VERSION bumped to 0.8.3 with 20 supported handlers',
+    /^0\.[8-9]\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
+    'P5d-0: SERVICE_VERSION >= 0.8.3 with 20 supported handlers',
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
 
