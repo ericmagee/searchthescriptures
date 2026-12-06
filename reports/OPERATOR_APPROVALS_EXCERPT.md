@@ -470,3 +470,18 @@ have the models to add to their md_notes:  when review transcripts always refere
 ```text
 i wasn't talking about the debaters ... I'm talking about the AG workers using the sights and conclusions 
 ```
+
+## 2026-12-05 20:27 CST | Mandatory Antigravity Worker Working-Note Rule: Pull Sights & Conclusions Directly From Live Supabase SQL Only (Antigravity Thread)
+```text
+have all AG models add to their md_notes to only pull sights and conclusions directly from supabase SQL... anything other source is stale. 
+```
+
+## 2026-12-05 20:35 CST | Fix All Problems Directly Without Pushing Engineering Option Menus (Antigravity Thread)
+```text
+I'm confused again.  Why do you keep offering me suggestions to pick between problems? It's your task to fix everything, so why do you keep over and over and over keep asking me to choose between what to fix? I'm telling you to fix the problem. What don't you understand? Why do you continue to make this difficult? 
+```
+
+## 2026-12-05 21:19 CST | Direct Approval to Publish Revision 48 Live & Launch Live Verification Run (MiniMax M4 Oracle Defender vs Meta Muse Spark Challenger, Antigravity Thread)
+```text
+this time make the defender minimax m4 with the Oracle and muse spark as the challenger.  then submit 
+```
