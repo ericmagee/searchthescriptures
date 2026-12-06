@@ -1,14 +1,28 @@
 /* ==== Any vs Any tab: the ORACLE_DEBATE_V1 flow (any engine in either seat, one seat may be The Oracle) ==== */
 /* ASK 482: display names, for new and old records alike (old debates may name qwen or deepseek; judges sit on the panel). */
-var ODV1_ENG=[['claude','Claude'],['chatgpt','OpenAI'],['gemini','Gemini'],['grok','Grok'],['mimo','MiMo'],['haiku','Haiku'],['opus','Opus'],['glm','GLM'],['qwen4max','Qwen 4 Max'],['spark','Spark'],['qwen','Qwen'],['deepseek','DeepSeek'],['sol','Sol'],['sol62','Sol 6.2'],['hydrogen','Hydrogen'],['argon','Argon'],['sonnet','Sonnet'],['luna','Luna']];
+var ODV1_ENG=[['minimax4','MiniMax M4'],['spark','Meta Muse Spark'],['opus','Opus 5.5'],['claude','Sonnet 5.5'],['sol','GPT-6.1 Sol'],['chatgpt','GPT-6.1 Terra'],['sol62','GPT-6.2 Sol'],['qwen4max','Qwen 4 Max'],['grok','Grok 4.7'],['argon','Google 4 Argon'],['ergo','Amazon Ergo 1.0'],['neon','Google 4 Neon'],['gemini','Gemini'],['mimo','MiMo'],['haiku','Haiku'],['glm','GLM'],['qwen','Qwen'],['deepseek','DeepSeek'],['hydrogen','Google 4 Hydrogen'],['sonnet','Sonnet 5.5'],['luna','Luna']];
 /* ASK 482: the engines a debate may seat. Filled from the database (dash_api odv1_engines = dash_debaters(), the mirror of the engine's Init Seats list less refused engines), each with its model_config version. This static list is only the fallback when that read fails. */
-var ODV1_PICK=[['claude','Claude'],['chatgpt','OpenAI'],['gemini','Gemini'],['grok','Grok'],['mimo','MiMo'],['opus','Opus'],['glm','GLM'],['qwen4max','Qwen 4 Max'],['spark','Spark']];var ODV1_VER={};
-function odLoadEng(){return rpc('odv1_engines').then(function(r){if(!Array.isArray(r)||!r.length)return;ODV1_PICK=r.map(function(x){ODV1_VER[x.key]=x.api_model||'';return [x.key,odMName(x.api_model)||x.name||odEng(x.key)];});[['oddeng','Defender: ','chatgpt'],['odceng','Challenger: ','claude']].forEach(function(a){var el=document.getElementById(a[0]);if(!el)return;var v=el.value;el.innerHTML=odOpts(a[1],ODV1_PICK.some(function(x){return x[0]===v;})?v:a[2]);});}).catch(function(){});}
+var ODV1_PICK=[['minimax4','MiniMax M4'],['spark','Meta Muse Spark'],['opus','Opus 5.5'],['claude','Sonnet 5.5'],['sol','GPT-6.1 Sol'],['chatgpt','GPT-6.1 Terra'],['sol62','GPT-6.2 Sol'],['qwen4max','Qwen 4 Max'],['grok','Grok 4.7'],['argon','Google 4 Argon'],['ergo','Amazon Ergo 1.0']];var ODV1_VER={};
+function odPickDef(pref,fallbackIdx){if(ODV1_PICK.some(function(x){return x[0]===pref;}))return pref;return (ODV1_PICK[fallbackIdx]&&ODV1_PICK[fallbackIdx][0])||(ODV1_PICK[0]&&ODV1_PICK[0][0])||pref;}
+function odLoadEng(){return rpc('odv1_engines').then(function(r){if(!Array.isArray(r)||!r.length)return;ODV1_PICK=r.map(function(x){ODV1_VER[x.key]=x.api_model||'';return [x.key,odMName(x.api_model)||x.name||odEng(x.key)];});var defD=odPickDef('minimax4',0),chD=odPickDef('spark',1);[['oddeng','Defender: ',defD],['odceng','Challenger: ',chD]].forEach(function(a){var el=document.getElementById(a[0]);if(!el)return;var v=el.value;el.innerHTML=odOpts(a[1],ODV1_PICK.some(function(x){return x[0]===v;})?v:a[2]);});}).catch(function(){});}
 /* Engines whose keys do not work yet: shown, not selectable. The database refuses them too (dash_launch_odv1). */
 var ODV1_NOKEY={};
 function odEng(e){for(var i=0;i<ODV1_ENG.length;i++){if(ODV1_ENG[i][0]===e)return ODV1_ENG[i][1];}return e||'?';}
-/* ASK 482 rev 3 (operator 17:00Z: the model, not "chat gpt"): a name built from the model id itself, the same rule as dash_debaters(). openai/gpt-6.1-terra reads Terra 6.1; google/gemini-4-hydrogen reads Gemini 4 Hydrogen. With no model recorded, the engine name. */
-function odMName(m){var s=String(m||'').replace(/^.*\//,'');if(!s)return '';var g=s.match(/^gpt-([0-9.]+)-([a-z]+)$/);if(g)return g[2].charAt(0).toUpperCase()+g[2].slice(1)+' '+g[1];var A={glm:'GLM',mimo:'MiMo',gpt:'GPT',deepseek:'DeepSeek',minimax:'MiniMax'};return s.split('-').map(function(t){return A[t]||(/^[a-z]/.test(t)&&!/^v[0-9]/.test(t)?t.charAt(0).toUpperCase()+t.slice(1):t);}).join(' ');}
+/* ASK 482 rev 3: clean identifiable model display names built from api_model id. */
+function odMName(m){
+ var raw=String(m||'').trim();if(!raw)return '';
+ var s=raw.replace(/^.*\//,'');var low=s.toLowerCase();
+ var g=low.match(/^gpt-([0-9.]+)-([a-z0-9]+)$/);if(g)return 'GPT-'+g[1]+' '+g[2].charAt(0).toUpperCase()+g[2].slice(1);
+ var mm=low.match(/^minimax-m([0-9.]+)$/);if(mm)return 'MiniMax M'+mm[1];
+ var erg=low.match(/^ergo-([0-9.]+)$/);if(erg)return 'Amazon Ergo '+erg[1];
+ var gem=low.match(/^gemini-([0-9.]+)-(argon|neon|hydrogen)$/);if(gem)return 'Google '+gem[1]+' '+gem[2].charAt(0).toUpperCase()+gem[2].slice(1);
+ if(/^(?:meta-)?muse-spark$/.test(low))return 'Meta Muse Spark';
+ var qw=low.match(/^qwen-?([0-9.]+)-?max$/);if(qw)return 'Qwen '+qw[1]+' Max';
+ var gr=low.match(/^grok-([0-9]+)[-.]([0-9]+)$/);if(gr)return 'Grok '+gr[1]+'.'+gr[2];
+ var cl=low.match(/^claude-(opus|sonnet|haiku)-([0-9]+)[-.]([0-9]+)(?:-.*)?$/);if(cl)return cl[1].charAt(0).toUpperCase()+cl[1].slice(1)+' '+cl[2]+'.'+cl[3];
+ var A={glm:'GLM',mimo:'MiMo',gpt:'GPT',deepseek:'DeepSeek',minimax:'MiniMax',qwen:'Qwen',grok:'Grok',ergo:'Ergo'};
+ return s.split('-').map(function(t){var tl=t.toLowerCase();return A[tl]||(/^[a-z]/.test(t)&&!/^v[0-9]/.test(t)?t.charAt(0).toUpperCase()+t.slice(1):t);}).join(' ');
+}
 function odRName(e,m){return odMName(m)||odEng(e);}
 function odSide(e,p,m){return odRName(e,m)+(String(p||'')==='oracle'?' as The Oracle':'');}
 function odOpts(pre,sel){return ODV1_PICK.map(function(x){var off=!!ODV1_NOKEY[x[0]];var ver=ODV1_VER[x[0]];return '<option value="'+x[0]+'"'+(off?' disabled':'')+(x[0]===sel&&!off?' selected':'')+'>'+pre+esc(x[1])+(ver?' ('+esc(ver)+')':'')+(off?' (key needed)':'')+'</option>';}).join('');}
@@ -31,24 +45,25 @@ setupCtl=function(){if(cur==='odv1')return;return __odPrevSetupCtl.apply(this,ar
 var __odPrevLoadTab=loadTab;
 loadTab=function(){if(cur==='odv1'){clrErr();return renderOdv1();}return __odPrevLoadTab.apply(this,arguments);};
 function renderOdv1(){
+ var defD=odPickDef('minimax4',0),chD=odPickDef('spark',1);
  document.getElementById('ctl').innerHTML='<input id="odtopic" placeholder="Debate topic" autocomplete="off">'
-  +'<div class="row2"><select id="oddeng">'+odOpts('Defender: ','chatgpt')+'</select><select id="oddprof" onchange="odOracle(\'oddprof\',\'odcprof\')"><option value="plain">Defender plain</option><option value="oracle">Defender as The Oracle</option></select></div>'
-  +'<div class="row2"><select id="odceng">'+odOpts('Challenger: ','claude')+'</select><select id="odcprof" onchange="odOracle(\'odcprof\',\'oddprof\')"><option value="plain">Challenger plain</option><option value="oracle">Challenger as The Oracle</option></select></div>'
+  +'<div class="row2"><select id="oddeng">'+odOpts('Defender: ',defD)+'</select><select id="oddprof" onchange="odOracle(\'oddprof\',\'odcprof\')"><option value="oracle" selected>Defender as The Oracle</option><option value="plain">Defender plain</option></select></div>'
+  +'<div class="row2"><select id="odceng">'+odOpts('Challenger: ',chD)+'</select><select id="odcprof" onchange="odOracle(\'odcprof\',\'oddprof\')"><option value="plain" selected>Challenger plain</option><option value="oracle">Challenger as The Oracle</option></select></div>'
   +'<button class="btn" id="odbtn" onclick="launchOdv1()">Launch debate</button>';
  odLoadEng();
- return loadOdv1List('<p class="stamp">Any engine in either seat. One seat may argue as The Oracle (with the record); the other is plain. The engine seats a panel of three judges, none of them a debater or of a debater&#39;s family; Claude never judges. A run takes about 20 to 45 minutes. Saved to debate_results.</p>');
+ return loadOdv1List('<p class="stamp">Any engine in either seat. One seat may argue as The Oracle (with the record); the other is plain. The engine seats a panel of three judges, none of them a debater or of a debater&#39;s family; Claude never judges. Live progress is tracked in Queue. Saved to debate_results.</p>');
 }
 function loadOdv1List(prefix){return rpc('odv1_debates').then(function(rows){var h=(prefix||'');if(rows&&rows.length){h+='<div class="h2">Recent Any vs Any debates</div><div class="card">'+rows.map(function(r){var d=odCT(r.created_at);return '<div class="item" onclick="odOpen(\''+r.id+'\')"><div class="g"><span class="ttl">'+esc(r.topic||'')+'</span><span class="sub">'+esc(odSide(r.defender_engine,r.defender_profile,r.defender_model))+' defends &middot; '+esc(odSide(r.challenger_engine,r.challenger_profile,r.challenger_model))+' challenges &middot; '+esc(d)+(r.note?' &middot; '+esc(r.note):'')+'</span>'+((r.judges&&r.judges.length)?'<span class="sub">Judges: '+odJLine(r.judges)+'</span>':'')+'<span class="sub" style="white-space:normal">Panel and judges: '+esc(odVSideT(r))+'</span></div><span class="tag '+odTagCls(r.panel_verdict)+'">Panel: '+esc(r.panel_verdict||'?')+'</span><span class="chev">&rsaquo;</span></div>';}).join('')+'</div>';}else{h+=empty();}listHTML(h);return rows;}).catch(fail);}
 function launchOdv1(){
  var topic=odVal('odtopic').trim();if(topic.length<6){showErr('Give a fuller topic.');return;}clrErr();
  var a={p_topic:topic,p_def_engine:odVal('oddeng'),p_def_profile:odVal('oddprof'),p_ch_engine:odVal('odceng'),p_ch_profile:odVal('odcprof')};
  if(a.p_def_profile==='oracle'&&a.p_ch_profile==='oracle'){showErr('Only one side can be The Oracle.');return;}
- if(ODV1_NOKEY[a.p_def_engine]||ODV1_NOKEY[a.p_ch_engine]){showErr('MiMo, GLM and Qwen need working keys first.');return;}
+ if(ODV1_NOKEY[a.p_def_engine]||ODV1_NOKEY[a.p_ch_engine]){showErr('This engine needs a working key first.');return;}
  var b=document.getElementById('odbtn');b.disabled=true;b.textContent='Launching...';
  rpc('launch_odv1',a).then(function(res){
   if(!res||res.status!=='fired'){showErr('Launch: '+((res&&(res.message||res.error||res.status))||'no answer'));odBtn();return;}
   window.__odreq=res.request_id;window.__odtok=null;window.__odn=0;
-  listHTML('<div class="loading">Sent: '+esc(res.defender)+' defends, '+esc(res.challenger)+' challenges. Waiting for the flow to accept...</div>');
+  listHTML('<div class="loading">Sent: '+esc(res.defender)+' defends, '+esc(res.challenger)+' challenges. Waiting for the engine to accept...</div>');
   odStop();window.__odpoll=setInterval(odPoll,15000);setTimeout(odPoll,4000);
  }).catch(function(e){showErr('Launch failed: '+e.message);odBtn();});
 }
@@ -56,15 +71,15 @@ function odPoll(){
  if(cur!=='odv1'){odStop();return;}
  window.__odn=(window.__odn||0)+1;
  if(!window.__odtok){return rpc('odv1_status',{p_req:window.__odreq}).then(function(s){
-  if(!s||s.status==='pending'){if(window.__odn>8){odStop();odBtn();showErr('The flow did not answer the launch. Check n8n executions.');}else{listHTML('<div class="loading">Waiting for the flow to accept... ('+window.__odn+')</div>');}return;}
-  if(s.status==='accepted'&&s.body&&s.body.run_token){window.__odtok=s.body.run_token;window.__odn=0;listHTML('<div class="loading">Accepted &middot; run '+esc(s.body.run_token)+'<br>Panel: '+esc((s.body.panel_expected||[]).join(', '))+'<br><span class="stamp">A run takes about 20 to 45 minutes; checking every 15 s.</span></div>');return;}
+  if(!s||s.status==='pending'){if(window.__odn>8){odStop();odBtn();showErr('The engine did not answer the launch. Check Queue and logs.');}else{listHTML('<div class="loading">Waiting for the engine to accept... ('+window.__odn+')</div>');}return;}
+  if(s.status==='accepted'&&s.body&&s.body.run_token){window.__odtok=s.body.run_token;window.__odn=0;listHTML('<div class="loading">Accepted &middot; run '+esc(s.body.run_token)+(s.body.panel_expected&&s.body.panel_expected.length?'<br>Panel: '+esc(s.body.panel_expected.join(', ')):'')+'<br><span class="stamp">Live stage progress is in the Queue tab; checking every 15 s.</span></div>');return;}
   odStop();odBtn();var m=(typeof s.body==='string')?s.body:((s.body&&(s.body.message||s.body.error))||s.error||('HTTP '+s.http));
-  showErr('The flow refused the launch: '+String(m).slice(0,300));loadOdv1List('');
+  showErr('The engine refused the launch: '+String(m).slice(0,300));loadOdv1List('');
  }).catch(function(e){});}
  return rpc('odv1_debates').then(function(rows){
   var hit=(rows||[]).find(function(r){return r.run_token===window.__odtok;});
   if(hit){odStop();odBtn();odOpen(hit.id);loadOdv1List('');}
-  else if(window.__odn>240){odStop();odBtn();showErr('No result after 60 minutes. Check n8n executions and debate_errors.');loadOdv1List('');}
+  else if(window.__odn>240){odStop();odBtn();showErr('No result after 60 minutes. Check Queue and debate_checkpoints.');loadOdv1List('');}
   else{listHTML('<div class="loading">Running &middot; '+esc(window.__odtok)+' &middot; check '+window.__odn+'<br><span class="stamp">checking every 15 s</span></div>');}
  }).catch(function(e){});
 }
@@ -91,13 +106,13 @@ function odOpen(id){
    +row('Date',esc(ctm(d.created_at))+(d.run_token?' &middot; run '+esc(d.run_token):''))
    +'</div>';
   h+='<div class="h2">Judges</div><div class="card"><div class="item"><div class="g"><span class="sub" style="white-space:normal">Every grade on this card is '+esc(odVSideT(d))+'.</span></div></div>'+J.map(function(j,i){return '<div class="item"><div class="g"><span class="ttl">Panel judge '+(i+1)+' &middot; '+esc(odJName(j.seat,j.model))+'</span><span class="sub">'+esc(j.model||'')+(j.defense_standing?' &middot; defense '+esc(j.defense_standing):'')+(j.challenge_standing?' &middot; challenge '+esc(j.challenge_standing):'')+'</span></div><span class="tag '+odTagCls(j.verdict)+'">'+esc(j.verdict||'?')+'</span></div>';}).join('')+(J.length?'':'<div class="item"><div class="g"><span class="ttl">No panel judgments recorded</span></div></div>')+'<div class="item"><div class="g"><span class="ttl">Panel result</span><span class="sub">'+esc(d.panel_split||'')+'</span></div><span class="tag '+odTagCls(d.panel_verdict)+'">'+esc(d.panel_verdict||'?')+'</span></div></div>';
-  h+=turn('Defender — '+esc(D)+' · R1','who-def',odSAN(d.def_r1));
-  h+=turn('Challenger — '+esc(C)+' · R1','who-cha',odSAN(d.cha_r1));
-  h+=turn('Defender — '+esc(D)+' · R2','who-def',odSAN(d.def_r2));
-  h+=turn('Challenger — '+esc(C)+' · R2','who-cha',odSAN(d.cha_r2));
-  h+=turn('Defender — '+esc(D)+' · R3 link round','who-def',odSAN(d.def_r3));
-  h+=turn('Challenger — '+esc(C)+' · R3 link round','who-cha',odSAN(d.cha_r3));
-  J.forEach(function(j,i){h+=turn('Panel judge '+(i+1)+' — '+esc(odJName(j.seat,j.model))+' · '+esc(j.verdict||'?'),'who-syn',odSAN(j.verdict_raw));});
+  h+=turn('Defender &mdash; '+esc(D)+' &middot; R1','who-def',odSAN(d.def_r1));
+  h+=turn('Challenger &mdash; '+esc(C)+' &middot; R1','who-cha',odSAN(d.cha_r1));
+  h+=turn('Defender &mdash; '+esc(D)+' &middot; R2','who-def',odSAN(d.def_r2));
+  h+=turn('Challenger &mdash; '+esc(C)+' &middot; R2','who-cha',odSAN(d.cha_r2));
+  h+=turn('Defender &mdash; '+esc(D)+' &middot; R3 link round','who-def',odSAN(d.def_r3));
+  h+=turn('Challenger &mdash; '+esc(C)+' &middot; R3 link round','who-cha',odSAN(d.cha_r3));
+  J.forEach(function(j,i){h+=turn('Panel judge '+(i+1)+' &mdash; '+esc(odJName(j.seat,j.model))+' &middot; '+esc(j.verdict||'?'),'who-syn',odSAN(j.verdict_raw));});
   sh.innerHTML=h;
  }).catch(sheetFail);
 }

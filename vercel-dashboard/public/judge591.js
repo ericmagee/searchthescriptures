@@ -14,7 +14,8 @@ function joLedger(s){var c=s&&s.jfl_counts;if(!c||typeof c!=='object')return {st
  Object.keys(c).forEach(function(k){var r=JO_RANK[(c[k]&&c[k].state)||'']||0;if(r>top){top=r;codes=[k];}else if(r===top&&r>0)codes.push(k);});
  var st='';Object.keys(JO_RANK).forEach(function(k){if(JO_RANK[k]===top)st=k;});return {state:st,codes:codes};}
 function joTag(st){return st==='ALTERNATE'?'t-red':(st==='EXAMPLES'?'t-gold':(st==='COUNTING'?'t-blue':'t-mut'));}
-function joName(seat){var s=JO.seats[seat];return odMName(s&&s.api_model)||odEng(seat);}
+function joName(seat){if(!seat)return 'none';var s=JO.seats[seat];var ver=(typeof ODV1_VER==='object'&&ODV1_VER&&ODV1_VER[seat])||'';return odMName((s&&s.api_model)||ver)||odEng(seat);}
+function joPickDef(pref,fallbackIdx){if(ODV1_PICK.some(function(x){return x[0]===pref;}))return pref;return (ODV1_PICK[fallbackIdx]&&ODV1_PICK[fallbackIdx][0])||(ODV1_PICK[0]&&ODV1_PICK[0][0])||pref;}
 
 function joRow(list,i){var seat=JO[list][i];var s=JO.seats[seat]||{};var L=joLedger(s);var n=JO[list].length;
  var other=list==='panel'?'alternates':'panel';
@@ -29,7 +30,7 @@ function joRow(list,i){var seat=JO[list][i];var s=JO.seats[seat]||{};var L=joLed
 function joDraw(){var el=document.getElementById('jolists');if(!el)return;
  var h='<div class="h2">Panel judges ('+JO.panel.length+')</div><div class="card">'+(JO.panel.length?JO.panel.map(function(x,i){return joRow('panel',i);}).join(''):empty())+'</div>'
   +'<div class="h2">Alternates ('+JO.alternate.length+')</div><div class="card">'+(JO.alternate.length?JO.alternate.map(function(x,i){return joRow('alternate',i);}).join(''):empty())+'</div>'
-  +'<p class="stamp">A seat of the alternates list sits on the panel only when fewer than three panel seats are free. The engine&#39;s rules still decide who sits: a seat put first is still left out when its family debates, when the time rule removes it, or when the fault ledger moves it to the end. The line-up below shows that before a run. The panel list needs at least three seats; no seat is added or dropped here.</p>'
+  +'<p class="stamp">A seat of the alternates list sits on the panel only when fewer than three panel seats are free. Saved panel seats are honored first unless their family debates or they are selected as enforcer; the line-up below shows the exact live seating before a run. The panel list needs at least three seats; no seat is added or dropped here.</p>'
   +'<div class="row2"><button class="btn" id="josave" '+(JO.dirty?'':'disabled')+' onclick="joSave()">Save order</button><button class="btn" '+(JO.dirty?'':'disabled')+' onclick="loadTab()">Undo changes</button></div>'
   +'<p class="stamp" id="jomsg">'+(JO.dirty?'<b>Not saved.</b> The next run uses the saved order until you save.':'Saved order, version '+esc(JO.version)+(JO.saved_at?', '+esc(odCT(JO.saved_at)):'')+'. The next run reads it at its start; a run already going keeps the order it read.')+'</p>';
  el.innerHTML=h;}
@@ -57,6 +58,8 @@ function joLineup(){var out=document.getElementById('jolineup');if(!out)return;v
   if(r.error){h+='<div class="item" style="cursor:default"><div class="g"><span class="ttl">'+esc(r.error)+'</span></div><span class="tag t-red">No panel</span></div>';}
   else{(r.panel||[]).forEach(function(s,i){h+='<div class="item" style="cursor:default"><span class="tag t-teal">Panel '+(i+1)+'</span><div class="g"><span class="ttl">'+esc(joName(s))+'</span><span class="sub">'+esc(s)+'</span></div></div>';});
    h+='<div class="item" style="cursor:default"><span class="tag t-gold">Reserve</span><div class="g"><span class="ttl">'+(r.reserve?esc(joName(r.reserve)):'none')+'</span>'+(r.reserve?'<span class="sub">'+esc(r.reserve)+'</span>':'')+'</div></div>';
+   h+='<div class="item" style="cursor:default"><span class="tag t-blue">Primary Enforcer</span><div class="g"><span class="ttl">'+(r.enforcer?esc(joName(r.enforcer)):'none')+'</span>'+(r.enforcer?'<span class="sub">'+esc(r.enforcer)+'</span>':'')+'</div></div>';
+   h+='<div class="item" style="cursor:default"><span class="tag t-mut">Backup Enforcer</span><div class="g"><span class="ttl">'+(r.enforcer2?esc(joName(r.enforcer2)):'none')+'</span>'+(r.enforcer2?'<span class="sub">'+esc(r.enforcer2)+'</span>':'')+'</div></div>';
    h+='<div class="item" style="cursor:default"><span class="tag t-violet">Alternates</span><div class="g"><span class="ttl" style="white-space:normal">'+((r.alternates&&r.alternates.length)?r.alternates.map(function(s,i){return (i+1)+'. '+esc(joName(s));}).join(' &middot; '):'none')+'</span></div></div>';}
   h+='</div>';
   if(left.length)h+='<div class="h2">Left out, and why</div><div class="card">'+left.map(function(k){return '<div class="item" style="cursor:default"><div class="g"><span class="ttl">'+esc(joName(k))+'</span><span class="sub" style="white-space:normal">'+esc(dr[k])+'</span></div></div>';}).join('')+'</div>';
@@ -67,12 +70,24 @@ function joLineup(){var out=document.getElementById('jolineup');if(!out)return;v
 function renderJudges(){
  document.getElementById('ctl').innerHTML='';
  return rpc('judge_order').then(function(d){joLoad(d);
+  var defDefault=joPickDef('minimax4',0);
+  var chDefault=joPickDef('spark',1);
   listHTML('<p class="stamp">The order the engine seats judges in. Reorder within a list with the arrows, or move a seat to the other list; then save. Every run reads the saved order at its start and records the order it used in its review notes.</p>'
    +'<div id="jolists"></div>'
    +'<div class="h2">The line-up for a debate (preview only; nothing here is saved)</div>'
-   +'<div class="row2"><select id="jodef" onchange="joLineup()">'+odOpts('Defender: ','chatgpt')+'</select><select id="joch" onchange="joLineup()">'+odOpts('Challenger: ','claude')+'</select></div>'
+   +'<div class="row2"><select id="jodef" onchange="joLineup()">'+odOpts('Defender: ',defDefault)+'</select><select id="joch" onchange="joLineup()">'+odOpts('Challenger: ',chDefault)+'</select></div>'
    +'<div id="jolineup"></div>');
   joDraw();
-  odLoadEng().then(function(){[['jodef','Defender: ','chatgpt'],['joch','Challenger: ','claude']].forEach(function(a){var el=document.getElementById(a[0]);if(!el)return;var v=el.value;el.innerHTML=odOpts(a[1],v||a[2]);});joLineup();});
+  odLoadEng().then(function(){
+   var d0=joPickDef('minimax4',0);
+   var c0=joPickDef('spark',1);
+   [['jodef','Defender: ',d0],['joch','Challenger: ',c0]].forEach(function(a){
+    var el=document.getElementById(a[0]);if(!el)return;
+    var v=el.value;
+    var sel=ODV1_PICK.some(function(x){return x[0]===v;})?v:a[2];
+    el.innerHTML=odOpts(a[1],sel);
+   });
+   joLineup();
+  });
  }).catch(fail);}
 /* ==== end Judge order tab ==== */
