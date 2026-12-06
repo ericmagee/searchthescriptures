@@ -24,6 +24,7 @@ import {
   stageGrounding,
   stagePrePanelEnforcers,
   stageSingleRound,
+  stageSingleRoundRetry,
   stageSynthesis,
 } from './stages_rounds.ts';
 import {
@@ -38,13 +39,21 @@ import {
 const POST_ROUND_STAGES = new Set<StageId>([
   'ROUNDS_D1_C4',
   'ROUND_D1',
+  'ROUND_D1B',
   'ROUND_C1',
+  'ROUND_C1B',
   'ROUND_D2',
+  'ROUND_D2B',
   'ROUND_C2',
+  'ROUND_C2B',
   'ROUND_D3',
+  'ROUND_D3B',
   'ROUND_C3',
+  'ROUND_C3B',
   'ROUND_D4',
+  'ROUND_D4B',
   'ROUND_C4',
+  'ROUND_C4B',
   'SYNTHESIS',
   'GROUNDING',
   'PRE_PANEL_ENFORCERS',
@@ -73,6 +82,17 @@ const GRANULAR_ROUND_MAP: Partial<Record<StageId, RoundKey>> = {
   ROUND_C3: 'C3',
   ROUND_D4: 'D4',
   ROUND_C4: 'C4',
+};
+
+const GRANULAR_ROUND_RETRY_MAP: Partial<Record<StageId, RoundKey>> = {
+  ROUND_D1B: 'D1',
+  ROUND_C1B: 'C1',
+  ROUND_D2B: 'D2',
+  ROUND_C2B: 'C2',
+  ROUND_D3B: 'D3',
+  ROUND_C3B: 'C3',
+  ROUND_D4B: 'D4',
+  ROUND_C4B: 'C4',
 };
 
 type FlexibleStageFn = (
@@ -122,6 +142,7 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
     conversation_history: { defender: [], challenger: [] },
     rounds: {},
     round_records: [],
+    pending_round_retry: null,
     verse_sheets: {},
     l2_sheets: {},
     synthesis: null,
@@ -190,8 +211,11 @@ export async function stepDebate(
 
   try {
     const roundKey = GRANULAR_ROUND_MAP[current];
+    const retryKey = GRANULAR_ROUND_RETRY_MAP[current];
     if (roundKey) {
       next = await stageSingleRound(cp, transports, roundKey);
+    } else if (retryKey) {
+      next = await stageSingleRoundRetry(cp, transports, retryKey);
     } else {
       switch (current) {
         case 'INIT_SEATS':

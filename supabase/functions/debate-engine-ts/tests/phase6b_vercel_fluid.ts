@@ -1,5 +1,5 @@
 /**
- * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.4).
+ * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.5).
  *
  * Verifies:
  * - V-1: `vercel-dashboard/package.json`, `vercel.json`, `tsconfig.json`, and all 8 static `public/*` files
@@ -18,12 +18,17 @@
  *        static audit (session_id, idempotent checkpoint guard, Vault secret, pg_net URL, exact grants, balanced parens)
  * - V-8: (#1719 v0.9.4) Every PostgREST `select=...` column list in `transports.ts` (`kjv_verses`, `original_words`,
  *        `lexicon_words`, `drift_guards`, `tensions_wall`) matches live Supabase schema (zero `definition`/`kjv_def`)
+ * - V-9: (#1722 v0.9.5) Checkpointed `*B` retry stage split (`ROUND_D1B..ROUND_C4B`): 1 LLM call per `stepDebate`,
+ *        JSON checkpoint round-trip of `pending_round_retry`, `BAR.strike` after retry, missing-pending salvage,
+ *        and legacy `stageRoundsD1C4` sequential compatibility
  */
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
+import { stageRoundsD1C4 } from '../orchestrator/stages_rounds.ts';
 import { createMockTransports } from '../orchestrator/transports.ts';
 import { dispatchVercelDebateRequest } from '../../../../vercel-dashboard/lib/vercel_adapter.ts';
 
@@ -47,7 +52,7 @@ function check(name: string, cond: boolean, detail = ''): void {
 }
 
 async function main(): Promise<void> {
-  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.4) ===');
+  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.5) ===');
 
   // V-1: Config files + all 8 untouched static dashboard files
   const pkg = JSON.parse(fs.readFileSync(path.join(VERCEL_DIR, 'package.json'), 'utf8')) as Record<string, unknown>;
@@ -174,7 +179,7 @@ async function main(): Promise<void> {
   check(
     'V-3 vercel_adapter.ts + synced vercel-dashboard/engine/index.ts emit debate.stage.completed & debate.stage.duration_ms metrics, enqueue waitUntil chain, and honor expected_stage skip',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.9.4' &&
+      healthJson.service_version === '0.9.5' &&
       startResp.status === 202 &&
       chainedUrl === 'https://truth-app-dashboard.vercel.app/api/debate/step' &&
       chainedBody.expected_stage === 'PRE_CHECKS' &&
@@ -490,6 +495,144 @@ async function main(): Promise<void> {
       'V-8 (#1719 v0.9.4) All PostgREST select=... queries in transports.ts match live Supabase schema (lexicon_words drops nonexistent definition/kjv_def)',
       all5Found && badCols.length === 0 && lexNoBad,
       `tables=[${[...foundTables].sort().join(',')}] badCols=[${badCols.join(',')}]`,
+    );
+  }
+
+  // V-9: (#1722 v0.9.5) Checkpointed *B retry stage split (ROUND_D1B..ROUND_C4B)
+  {
+    const v9Calls: Array<{ stage: string; msgCount: number }> = [];
+    const { transports: v9Transports } = createMockTransports({
+      onLlmCall(req) {
+        v9Calls.push({ stage: req.stage, msgCount: req.messages.length });
+        if (req.stage === 'ACCEPT_POSTURE') {
+          return { text: 'I ACCEPT THIS POSTURE.', prompt_tokens: 15, completion_tokens: 5, cost_usd: 0.001, finish_reason: 'stop' };
+        }
+        if (req.stage === 'ROUND_C2') {
+          return { text: '[L1] Challenger R2 [BAR_VIOLATION] first draft.', prompt_tokens: 120, completion_tokens: 45, cost_usd: 0.002, finish_reason: 'stop' };
+        }
+        if (req.stage === 'ROUND_C2B') {
+          return { text: '[L1] Challenger R2 clean revised answer from Luke 1:34.', prompt_tokens: 150, completion_tokens: 50, cost_usd: 0.003, finish_reason: 'stop' };
+        }
+        if (req.stage === 'ROUND_D3') {
+          return { text: '[L1] Defender R3 [BAR_VIOLATION] barred first draft.', prompt_tokens: 130, completion_tokens: 48, cost_usd: 0.002, finish_reason: 'stop' };
+        }
+        if (req.stage === 'ROUND_D3B') {
+          return { text: '[L1] Defender R3 still has [BAR_VIOLATION] in retry.', prompt_tokens: 160, completion_tokens: 52, cost_usd: 0.003, finish_reason: 'stop' };
+        }
+        return { text: `[L1] ${req.stage} clean argument citing Romans 1:3.`, prompt_tokens: 100, completion_tokens: 40, cost_usd: 0.001, finish_reason: 'stop' };
+      },
+    });
+
+    let cp = createInitialCheckpoint({
+      topic: 'Did Christ have a biological father?',
+      defender: { engine: 'oracle_def', profile: 'oracle' },
+      challenger: { engine: 'plain_chal', profile: 'plain' },
+    });
+
+    // Step up to ROUND_C2
+    while (cp.stage_cursor !== 'ROUND_C2' && !cp.done) {
+      cp = await stepDebate(cp, v9Transports);
+    }
+
+    // Step 1: ROUND_C2 makes EXACTLY 1 LLM call and checkpoints ROUND_C2B
+    const beforeC2 = v9Calls.length;
+    const cpAfterC2 = await stepDebate(cp, v9Transports);
+    const c2StepCalls = v9Calls.slice(beforeC2);
+    // Simulate Supabase jsonb persistence round-trip before ROUND_C2B
+    const cpC2Reloaded = JSON.parse(JSON.stringify(cpAfterC2));
+
+    // Step 2: ROUND_C2B makes EXACTLY 1 LLM call, clears pending_round_retry, and advances to ROUND_D3
+    const beforeC2B = v9Calls.length;
+    const cpAfterC2B = await stepDebate(cpC2Reloaded, v9Transports);
+    const c2bStepCalls = v9Calls.slice(beforeC2B);
+
+    // Step 3: ROUND_D3 makes EXACTLY 1 LLM call and checkpoints ROUND_D3B
+    const beforeD3 = v9Calls.length;
+    const cpAfterD3 = await stepDebate(cpAfterC2B, v9Transports);
+    const d3StepCalls = v9Calls.slice(beforeD3);
+    const cpD3Reloaded = JSON.parse(JSON.stringify(cpAfterD3));
+
+    // Step 4: ROUND_D3B makes EXACTLY 1 LLM call, strikes remaining [BAR_VIOLATION], clears pending, advances to ROUND_C3
+    const beforeD3B = v9Calls.length;
+    const cpAfterD3B = await stepDebate(cpD3Reloaded, v9Transports);
+    const d3bStepCalls = v9Calls.slice(beforeD3B);
+
+    // Negative control: stepping ROUND_D3B with null pending_round_retry fails and runs POST_ROUND_STAGES salvage
+    const brokenD3B = { ...cpD3Reloaded, pending_round_retry: null };
+    const salvagedD3B = await stepDebate(brokenD3B, v9Transports);
+
+    // Legacy compatibility: stageRoundsD1C4 executes all 8 rounds including *B retries sequentially to SYNTHESIS
+    const legacyCalls: string[] = [];
+    const { transports: legacyTransports } = createMockTransports({
+      onLlmCall(req) {
+        legacyCalls.push(req.stage);
+        if (req.stage === 'ACCEPT_POSTURE') {
+          return { text: 'I ACCEPT THIS POSTURE.', prompt_tokens: 15, completion_tokens: 5, cost_usd: 0.001, finish_reason: 'stop' };
+        }
+        if (req.stage === 'ROUND_D3') {
+          return { text: '[L1] Legacy D3 [BAR_VIOLATION].', prompt_tokens: 100, completion_tokens: 30, cost_usd: 0.002, finish_reason: 'stop' };
+        }
+        if (req.stage === 'ROUND_D3B') {
+          return { text: '[L1] Legacy D3B clean fix.', prompt_tokens: 120, completion_tokens: 35, cost_usd: 0.002, finish_reason: 'stop' };
+        }
+        return { text: `[L1] ${req.stage} clean legacy round from Romans 1:3.`, prompt_tokens: 100, completion_tokens: 30, cost_usd: 0.001, finish_reason: 'stop' };
+      },
+    });
+    let legacyCp = createInitialCheckpoint({
+      topic: 'Did Christ have a biological father?',
+      defender: { engine: 'oracle_def', profile: 'oracle' },
+      challenger: { engine: 'plain_chal', profile: 'plain' },
+    });
+    while (legacyCp.stage_cursor !== 'ROUND_D1' && !legacyCp.done) {
+      legacyCp = await stepDebate(legacyCp, legacyTransports);
+    }
+    const legacyDone = await stageRoundsD1C4(legacyCp, legacyTransports);
+
+    const c2Rec = cpAfterC2B.round_records.find(r => r.round_key === 'C2');
+    const d3Rec = cpAfterD3B.round_records.find(r => r.round_key === 'D3');
+    const d3Costs = cpAfterD3B.call_costs.filter(c => c.stage === 'ROUND_D3' || c.stage === 'ROUND_D3B');
+
+    check(
+      'V-9 (#1722 v0.9.5) Checkpointed *B retry stages execute 1 LLM call per stepDebate, round-trip pending_round_retry JSON, apply BAR.strike, salvage missing pending, and keep stageRoundsD1C4 backward-compatible',
+      cp.stage_cursor === 'ROUND_C2' &&
+        c2StepCalls.length === 1 &&
+        c2StepCalls[0].stage === 'ROUND_C2' &&
+        cpAfterC2.stage_cursor === 'ROUND_C2B' &&
+        cpAfterC2.pending_round_retry?.round_key === 'C2' &&
+        !cpAfterC2.rounds.DR2 &&
+        cpAfterC2.call_costs.some(c => c.stage === 'ROUND_C2') &&
+        c2bStepCalls.length === 1 &&
+        c2bStepCalls[0].stage === 'ROUND_C2B' &&
+        c2bStepCalls[0].msgCount === c2StepCalls[0].msgCount + 2 &&
+        cpAfterC2B.stage_cursor === 'ROUND_D3' &&
+        cpAfterC2B.pending_round_retry === null &&
+        cpAfterC2B.rounds.DR2 === '[L1] Challenger R2 clean revised answer from Luke 1:34.' &&
+        c2Rec?.retried === true &&
+        d3StepCalls.length === 1 &&
+        d3StepCalls[0].stage === 'ROUND_D3' &&
+        cpAfterD3.stage_cursor === 'ROUND_D3B' &&
+        cpAfterD3.pending_round_retry?.round_key === 'D3' &&
+        d3bStepCalls.length === 1 &&
+        d3bStepCalls[0].stage === 'ROUND_D3B' &&
+        cpAfterD3B.stage_cursor === 'ROUND_C3' &&
+        cpAfterD3B.pending_round_retry === null &&
+        Boolean(cpAfterD3B.rounds.CR3?.includes('[VOID (pkgBAR):')) &&
+        !cpAfterD3B.rounds.CR3?.includes('[BAR_VIOLATION]') &&
+        d3Rec?.retried === true &&
+        d3Costs.length === 2 &&
+        cpAfterD3B.completed_stages.includes('ROUND_D3') &&
+        cpAfterD3B.completed_stages.includes('ROUND_D3B') &&
+        salvagedD3B.done === true &&
+        salvagedD3B.stage_cursor === 'FAILED' &&
+        salvagedD3B.salvage_written === true &&
+        Boolean(salvagedD3B.error?.includes('missing or mismatched pending_round_retry')) &&
+        legacyCp.stage_cursor === 'ROUND_D1' &&
+        legacyDone.stage_cursor === 'SYNTHESIS' &&
+        legacyDone.pending_round_retry === null &&
+        legacyCalls.includes('ROUND_D3') &&
+        legacyCalls.includes('ROUND_D3B') &&
+        legacyDone.rounds.CR3 === '[L1] Legacy D3B clean fix.',
+      `c2Start=${cp.stage_cursor} c2Calls=${c2StepCalls.length}/${c2bStepCalls.length} d3Calls=${d3StepCalls.length}/${d3bStepCalls.length} d3Costs=${d3Costs.length} salvage=${salvagedD3B.salvage_written} legacy=${legacyDone.stage_cursor}`,
     );
   }
 

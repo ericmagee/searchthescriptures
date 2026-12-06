@@ -25,6 +25,7 @@ import type {
   DebateCheckpoint,
   EnforcerLogEntry,
   OrchestratorTransports,
+  PendingRoundRetry,
   RoundKey,
   RoundRecord,
   StageId,
@@ -293,11 +294,10 @@ export async function stageSingleRound(
     toCallCostEntry(`ROUND_${roundKey}`, seatCfg.seat, seatCfg.api_model, res),
   ];
 
-  let finalText = res.text;
-  let retried = false;
+  const finalText = res.text;
   let resendReasons: string[] = [];
   let laySuppressed = false;
-  let nextSideHist = [...sideHist, { role: 'user', content: userPrompt }, { role: 'assistant', content: finalText }];
+  const nextSideHist = [...sideHist, { role: 'user', content: userPrompt }, { role: 'assistant', content: finalText }];
 
   const layCheck = runLayCheck(roundKey, finalText);
   const barCheck = runBarCheck(finalText, cp.rounds);
@@ -316,7 +316,6 @@ export async function stageSingleRound(
     laySuppressed = gate.lay_only_suppressed;
 
     if (gate.resend || pinMisses.length > 0) {
-      retried = true;
       const retryNoteParts: string[] = [];
       if (!barCheck.pass) {
         retryNoteParts.push(
@@ -335,30 +334,31 @@ export async function stageSingleRound(
         role: 'user',
         content: retryNoteParts.join('\n\n') || `Correct violations (${resendReasons.join(', ')}) in round ${roundKey} and reissue cleanly.`,
       };
-      const retryMsgs = [...callMessages, { role: 'assistant', content: finalText }, retryUserMsg];
-      const retryRes = await transports.llm.call({
-        stage: `ROUND_${roundKey}B`,
-        seat: seatCfg.seat,
-        fam: seatCfg.fam,
-        model: seatCfg.api_model,
-        max_tokens: maxTok,
-        cache_key: `${cp.run_token}:${spec.side}:${seatCfg.seat}`,
-        conv_id: `${cp.run_token}:${spec.side}:${seatCfg.seat}`,
-        messages: retryMsgs,
-      });
-      finalText = retryRes.text;
-      callCosts.push(toCallCostEntry(`ROUND_${roundKey}B`, seatCfg.seat, seatCfg.api_model, retryRes));
-
-      // Strike any remaining unfixed barred moves after *B retry (`BAR.strike`)
-      const postBar = runBarCheck(finalText, cp.rounds);
-      if (!postBar.pass) {
-        for (const h of postBar.hits) {
-          if (h.sentence && finalText.includes(h.sentence)) {
-            finalText = finalText.replace(h.sentence, BAR_MARK);
-          }
-        }
-      }
-      nextSideHist = [...sideHist, { role: 'user', content: userPrompt }, { role: 'assistant', content: finalText }];
+      const pendingRetry: PendingRoundRetry = {
+        round_key: roundKey,
+        side: spec.side,
+        map_key: spec.mapKey,
+        next_stage: spec.nextStage,
+        first_text: finalText,
+        retry_user_msg: retryUserMsg,
+        call_messages: callMessages,
+        side_hist: sideHist,
+        user_prompt: userPrompt,
+        resend_reasons: resendReasons,
+        lay_suppressed: laySuppressed,
+        lay_check: layCheck,
+        bar_check: barCheck,
+        pin_misses: pinMisses,
+        sheet_rows: sheetRows,
+        l2_sheet_text: l2SheetText,
+      };
+      // Checkpoint and yield to dedicated ROUND_<key>B stage so no single invocation runs two LLM calls.
+      return {
+        ...cp,
+        call_costs: callCosts,
+        pending_round_retry: pendingRetry,
+        stage_cursor: `ROUND_${roundKey}B` as StageId,
+      };
     }
   }
 
@@ -371,7 +371,7 @@ export async function stageSingleRound(
       round_key: roundKey,
       side: spec.side,
       text: finalText,
-      retried,
+      retried: false,
       resend_reasons: resendReasons,
       lay_only_suppressed: laySuppressed,
       lay_check: layCheck,
@@ -395,12 +395,114 @@ export async function stageSingleRound(
     round_records: roundRecords,
     conversation_history: updatedHist,
     call_costs: callCosts,
+    pending_round_retry: null,
     stage_cursor: spec.nextStage,
   };
 }
 
 /**
- * Legacy helper executing all 8 rounds sequentially via `stageSingleRound`.
+ * Dedicated checkpointed `*B` retry stage (`ROUND_D1B..ROUND_C4B`).
+ * Executes ONLY the single retry LLM call and post-retry `BAR.strike` so no
+ * serverless invocation ever stacks two long-running LLM calls in one wall-clock budget.
+ */
+export async function stageSingleRoundRetry(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  roundKey: RoundKey,
+): Promise<DebateCheckpoint> {
+  if (!cp.seats) throw new Error(`ROUND_${roundKey}B: seats not resolved`);
+  const pending = cp.pending_round_retry;
+  if (!pending || pending.round_key !== roundKey) {
+    throw new Error(
+      `ROUND_${roundKey}B: missing or mismatched pending_round_retry (got ${pending ? pending.round_key : 'null'})`,
+    );
+  }
+
+  const seatCfg = pending.side === 'defender' ? cp.seats.defender : cp.seats.challenger;
+  const maxTok = Math.max(Number(seatCfg.max_tokens || 0), 8192);
+  const retryMsgs = [
+    ...pending.call_messages,
+    { role: 'assistant', content: pending.first_text },
+    pending.retry_user_msg,
+  ];
+
+  const retryRes = await transports.llm.call({
+    stage: `ROUND_${roundKey}B`,
+    seat: seatCfg.seat,
+    fam: seatCfg.fam,
+    model: seatCfg.api_model,
+    max_tokens: maxTok,
+    cache_key: `${cp.run_token}:${pending.side}:${seatCfg.seat}`,
+    conv_id: `${cp.run_token}:${pending.side}:${seatCfg.seat}`,
+    messages: retryMsgs,
+  });
+
+  let finalText = retryRes.text;
+  const callCosts = [
+    ...cp.call_costs,
+    toCallCostEntry(`ROUND_${roundKey}B`, seatCfg.seat, seatCfg.api_model, retryRes),
+  ];
+
+  // Strike any remaining unfixed barred moves after *B retry (`BAR.strike`)
+  const postBar = runBarCheck(finalText, cp.rounds);
+  if (!postBar.pass) {
+    for (const h of postBar.hits) {
+      if (h.sentence && finalText.includes(h.sentence)) {
+        finalText = finalText.replace(h.sentence, BAR_MARK);
+      }
+    }
+  }
+
+  const hist = cp.conversation_history || { defender: [], challenger: [] };
+  const nextSideHist = [
+    ...pending.side_hist,
+    { role: 'user', content: pending.user_prompt },
+    { role: 'assistant', content: finalText },
+  ];
+  const updatedHist = {
+    defender: pending.side === 'defender' ? nextSideHist : hist.defender,
+    challenger: pending.side === 'challenger' ? nextSideHist : hist.challenger,
+    defender_opening_user: roundKey === 'D1' ? pending.user_prompt : hist.defender_opening_user,
+    challenger_opening_user: roundKey === 'C1' ? pending.user_prompt : hist.challenger_opening_user,
+  };
+
+  const rounds = { ...cp.rounds, [pending.map_key]: finalText };
+  const verseSheets = { ...cp.verse_sheets, [roundKey]: pending.sheet_rows };
+  const l2Sheets = {
+    ...(cp.l2_sheets || {}),
+    ...(pending.l2_sheet_text ? { [roundKey]: pending.l2_sheet_text } : {}),
+  };
+  const roundRecords: RoundRecord[] = [
+    ...cp.round_records,
+    {
+      round_key: roundKey,
+      side: pending.side,
+      text: finalText,
+      retried: true,
+      resend_reasons: pending.resend_reasons,
+      lay_only_suppressed: pending.lay_suppressed,
+      lay_check: pending.lay_check,
+      bar_check: pending.bar_check,
+      pin_check: pending.pin_misses,
+    },
+  ];
+
+  return {
+    ...cp,
+    rounds,
+    verse_sheets: verseSheets,
+    l2_sheets: l2Sheets,
+    round_records: roundRecords,
+    conversation_history: updatedHist,
+    call_costs: callCosts,
+    pending_round_retry: null,
+    stage_cursor: pending.next_stage,
+  };
+}
+
+/**
+ * Legacy helper executing all 8 rounds sequentially via `stageSingleRound`
+ * (and `stageSingleRoundRetry` whenever a `*B` retry stage is queued).
  */
 export async function stageRoundsD1C4(
   cp: DebateCheckpoint,
@@ -409,6 +511,9 @@ export async function stageRoundsD1C4(
   let cur = cp;
   for (const spec of ROUND_SPECS) {
     cur = await stageSingleRound(cur, transports, spec.key);
+    if (cur.stage_cursor === (`ROUND_${spec.key}B` as StageId)) {
+      cur = await stageSingleRoundRetry(cur, transports, spec.key);
+    }
   }
   return cur;
 }

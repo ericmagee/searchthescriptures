@@ -16,13 +16,21 @@ export type StageId =
   | 'GUARD_OR_REGRADE_LOAD'
   | 'ROUNDS_D1_C4'
   | 'ROUND_D1'
+  | 'ROUND_D1B'
   | 'ROUND_C1'
+  | 'ROUND_C1B'
   | 'ROUND_D2'
+  | 'ROUND_D2B'
   | 'ROUND_C2'
+  | 'ROUND_C2B'
   | 'ROUND_D3'
+  | 'ROUND_D3B'
   | 'ROUND_C3'
+  | 'ROUND_C3B'
   | 'ROUND_D4'
+  | 'ROUND_D4B'
   | 'ROUND_C4'
+  | 'ROUND_C4B'
   | 'SYNTHESIS'
   | 'GROUNDING'
   | 'PRE_PANEL_ENFORCERS'
@@ -177,6 +185,25 @@ export interface RoundRecord {
   c4g_retried?: boolean;
 }
 
+export interface PendingRoundRetry {
+  round_key: RoundKey;
+  side: 'defender' | 'challenger';
+  map_key: 'CR1' | 'DR1' | 'CR2' | 'DR2' | 'CR3' | 'DR3' | 'CR4' | 'DR4';
+  next_stage: StageId;
+  first_text: string;
+  retry_user_msg: { role: string; content: string };
+  call_messages: Array<{ role: string; content: string }>;
+  side_hist: Array<{ role: string; content: string }>;
+  user_prompt: string;
+  resend_reasons: string[];
+  lay_suppressed: boolean;
+  lay_check: unknown;
+  bar_check: unknown;
+  pin_misses: string[];
+  sheet_rows: VerseRow[];
+  l2_sheet_text: string;
+}
+
 export interface JudgeSeatOutcome {
   seat: string;
   pool_seat?: string;
@@ -324,6 +351,7 @@ export interface DebateCheckpoint {
   };
   rounds: DebateRoundsMap;
   round_records: RoundRecord[];
+  pending_round_retry?: PendingRoundRetry | null;
   verse_sheets: Record<string, Array<{ book: string; chapter: number; verse: number; text: string }>>;
   l2_sheets?: Record<string, string>;
   synthesis: string | null;
