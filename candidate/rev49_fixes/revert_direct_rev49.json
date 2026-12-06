@@ -1,0 +1,157 @@
+{
+  "package": "REV49-DIRECT-LLM-REVERT",
+  "note": "Removes retryOnFail, maxTries, waitBetweenTries from all 9 Direct Call * HTTP Request nodes of 4mskYC013vUJARaE, restoring exact base Revision 42 JSON.",
+  "direct": {
+    "workflow": "4mskYC013vUJARaE",
+    "name": "ODV1 Direct LLM Call",
+    "versionId": "cd797882-68ff-4e76-8a56-c6e300bb6724",
+    "base_file": "live_snapshots/wf_direct_rev42_readback.json",
+    "cand_file": "candidate/rev49_fixes/wf_direct_rev49_fixes.json",
+    "nodes": [
+      {
+        "node": "Direct Call anthropic",
+        "id": "a7806b91-676e-47b3-8a76-c87e8ddb8b80",
+        "type": "n8n-nodes-base.httpRequest",
+        "onError": "continueRegularOutput",
+        "base_props": {
+          "retryOnFail": null,
+          "maxTries": null,
+          "waitBetweenTries": null
+        },
+        "cand_props": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        }
+      },
+      {
+        "node": "Direct Call openai",
+        "id": "fc39a033-d9e5-4d10-9af7-2e77a1a880fb",
+        "type": "n8n-nodes-base.httpRequest",
+        "onError": "continueRegularOutput",
+        "base_props": {
+          "retryOnFail": null,
+          "maxTries": null,
+          "waitBetweenTries": null
+        },
+        "cand_props": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        }
+      },
+      {
+        "node": "Direct Call gemini",
+        "id": "35abcc3f-a26c-4b01-af50-8753c5e72887",
+        "type": "n8n-nodes-base.httpRequest",
+        "onError": "continueRegularOutput",
+        "base_props": {
+          "retryOnFail": null,
+          "maxTries": null,
+          "waitBetweenTries": null
+        },
+        "cand_props": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        }
+      },
+      {
+        "node": "Direct Call grok",
+        "id": "1cdbe1d8-943f-42bd-84d6-6a912082c4c2",
+        "type": "n8n-nodes-base.httpRequest",
+        "onError": "continueRegularOutput",
+        "base_props": {
+          "retryOnFail": null,
+          "maxTries": null,
+          "waitBetweenTries": null
+        },
+        "cand_props": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        }
+      },
+      {
+        "node": "Direct Call mimo",
+        "id": "52794d5e-508b-42c9-b381-9f5491b26e32",
+        "type": "n8n-nodes-base.httpRequest",
+        "onError": "continueRegularOutput",
+        "base_props": {
+          "retryOnFail": null,
+          "maxTries": null,
+          "waitBetweenTries": null
+        },
+        "cand_props": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        }
+      },
+      {
+        "node": "Direct Call openrouter",
+        "id": "e888ba0f-d727-4a65-bce0-a30179df5bef",
+        "type": "n8n-nodes-base.httpRequest",
+        "onError": "continueRegularOutput",
+        "base_props": {
+          "retryOnFail": null,
+          "maxTries": null,
+          "waitBetweenTries": null
+        },
+        "cand_props": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        }
+      },
+      {
+        "node": "Direct Call deepseek",
+        "id": "59e7c3ca-1279-4252-a6f3-5af23f0ff2ab",
+        "type": "n8n-nodes-base.httpRequest",
+        "onError": "continueRegularOutput",
+        "base_props": {
+          "retryOnFail": null,
+          "maxTries": null,
+          "waitBetweenTries": null
+        },
+        "cand_props": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        }
+      },
+      {
+        "node": "Direct Call qwen",
+        "id": "eb814bb2-3a97-d452-378d-608f23ca4781",
+        "type": "n8n-nodes-base.httpRequest",
+        "onError": "continueRegularOutput",
+        "base_props": {
+          "retryOnFail": null,
+          "maxTries": null,
+          "waitBetweenTries": null
+        },
+        "cand_props": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        }
+      },
+      {
+        "node": "Direct Call meta",
+        "id": "0ac21c32-ca96-7b83-a632-576353036270",
+        "type": "n8n-nodes-base.httpRequest",
+        "onError": "continueRegularOutput",
+        "base_props": {
+          "retryOnFail": null,
+          "maxTries": null,
+          "waitBetweenTries": null
+        },
+        "cand_props": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        }
+      }
+    ]
+  }
+}

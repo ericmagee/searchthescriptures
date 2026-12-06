@@ -1,0 +1,201 @@
+{
+  "package": "REV49-FIXES-CANDIDATE",
+  "description": "Offline Revision 49 fixes (REV49-1..REV49-6) stacked on live Main Revision 48.1 (wf_main_rev48_1_readback.json, versionId 7056bdb0-1ad6-422b-b934-09745ce28ef5). Keeps LIB at 3,953 lines, 508 nodes, 0 connection changes, 0 child edits.",
+  "expect_base_versionId": "7056bdb0-1ad6-422b-b934-09745ce28ef5",
+  "expect_lib_sha16": "742433acd88451fc",
+  "ops": [
+    {
+      "id": "REV49-1a-kc-same-grade",
+      "pkg": "pkg1_kc",
+      "target": "lib",
+      "lib_index": 1251,
+      "find": "   if(/LINK BROKEN$/.test(rs[0].grade||'')&&o.result.length!==1)return res('UNCURED','regraded LINK BROKEN without exactly one CORRECTED RESULT line',[rs[0].line],k);",
+      "replace": "   const __wb=(String(x.line||'').match(/(?::|--|\\u2014|\\u2013)\\s*(DEFENDER|CHALLENGER)\\s+LINK\\s+BROKEN\\b/i)||[])[1];const __rg=(String(rs[0].grade||'').match(/^(DEFENDER|CHALLENGER)\\s+LINK\\s+BROKEN$/i)||[])[1];if(__rg&&(!__wb||__wb.toUpperCase()!==__rg.toUpperCase())&&o.result.length!==1)return res('UNCURED','regraded LINK BROKEN without exactly one CORRECTED RESULT line',[rs[0].line],k);"
+    },
+    {
+      "id": "REV49-1b-gcp2024-kc-uncured",
+      "pkg": "pkg1_kc",
+      "target": "lib",
+      "lib_index": 1708,
+      "find": "   if(m&&m[3]!=='CURED'&&enfStatus(m[2])==='LIVE'&&!/^ NOT COUNTED|WHY: no written response/.test(m[4]))cu.set(m[2]+'|'+m[1],{i:m[1],r:m[2],l:N((m[4].match(/(?:^ |; )LINE: (.*?); (?:JUDGE )?STATEMENT: /)||[])[1]).replace(/\\.\\.\\.$/,'').slice(0,80)});}",
+      "replace": "   if(m&&m[3]!=='CURED'&&enfStatus(m[2])==='LIVE'&&!/^ NOT COUNTED(?! \\(K-C UNCURED\\))|WHY: no written response/.test(m[4]))cu.set(m[2]+'|'+m[1],{i:m[1],r:m[2],l:N((m[4].match(/(?:^ |; )LINE: (.*?); (?:JUDGE )?STATEMENT: /)||[])[1]).replace(/\\.\\.\\.$/,'').slice(0,80)});}"
+    },
+    {
+      "id": "REV49-2a-tfail-init",
+      "pkg": "pkg2_transport",
+      "target": "lib",
+      "lib_index": 2642,
+      "find": "const LAYF={};const DLUC={};",
+      "replace": "const LAYF={};const DLUC={};const TFAIL={};"
+    },
+    {
+      "id": "REV49-2b-tfail-collect",
+      "pkg": "pkg2_transport",
+      "target": "lib",
+      "lib_index": 2784,
+      "find": "  if(silent)(SIL[b.seat]=SIL[b.seat]||[]).push(it.sid);",
+      "replace": "  if(silent)(SIL[b.seat]=SIL[b.seat]||[]).push(it.sid);const __tfEnf=Boolean(err&&!it.grt2&&!it.rvc&&!it.grt3&&!it.l2g&&!(it.rule==='E-LAY'&&it.lay&&it.lay.trial)&&!(it.rule==='E-ASSUME'&&!__assEnfSB)&&(it.rule==='E-COL'||it.rule==='E-UNG'||!!it.und||!!it.abs||!!it.pab||!!it.mnp||!!it.r398||!!it.imp||(!!it.ksc&&KSC.LIVE)||(!!it.b7&&B7.LIVE)||(!!it.lay&&!it.lay.trial)||(!!it.acx&&__assEnfSB)||it.rule==='E-VOID'||it.rule==='E-PREM'||it.rule==='E-RES'||it.rule==='E-HOLD'));if(__tfEnf){const __tf=TFAIL[b.seat]=TFAIL[b.seat]||{err:String(err),sids:[],total:(b.items||[]).length};__tf.sids.push(it.sid);}"
+    },
+    {
+      "id": "REV49-2c-tfail-row-note",
+      "pkg": "pkg2_transport",
+      "target": "lib",
+      "lib_index": 2788,
+      "find": "+(silent?' | SILENT: no written answer; counted in drv_uncured (silence rule, WALL-2024 2274)':named?' | WRITTEN, NOT READ: the reply names '+it.sid+' but no SENDBACK or RESPONSE answer could be read; not silence; counted when its rule counts against the seat (not record-only or TRIAL) and its cure reading is not CURED':'')",
+      "replace": "+(silent?' | SILENT: no written answer; counted in drv_uncured (silence rule, WALL-2024 2274)':named?' | WRITTEN, NOT READ: the reply names '+it.sid+' but no SENDBACK or RESPONSE answer could be read; not silence; counted when its rule counts against the seat (not record-only or TRIAL) and its cure reading is not CURED':__tfEnf?' | TRANSPORT FAILURE: send-back call failed ('+String(err).replace(/[\\r\\n]+/g,' ').slice(0,120)+'); counted in drv_uncured':'')"
+    },
+    {
+      "id": "REV49-2d-tfail-counted-arr",
+      "pkg": "pkg2_transport",
+      "target": "lib",
+      "lib_index": 2815,
+      "find": "const lay_counted=[];const dlu_counted=[];",
+      "replace": "const lay_counted=[];const dlu_counted=[];const transport_failed_counted=[];"
+    },
+    {
+      "id": "REV49-2e-tfail-apply",
+      "pkg": "pkg2_transport",
+      "target": "lib",
+      "lib_index": 2844,
+      "find": "\nreturn [{json:{...__trm(PASS),...(bodies?{bodies}:{}),alt_needed:!!PASS.alt_needed||anySil,sendback:{skipped:false,calls:B.length,not_sent:ns.length,tally,errors,silent_counted,ecol_counted,und_counted,abs_counted,lay_counted,pab_counted,mnp_counted,r398_counted,imp_counted,acx_counted,ksc_counted,b7_counted,dlu_counted,vp3_trial:__VP3},sb_rows:rows,sb_items:shown}}];",
+      "replace": "\nif(Object.keys(TFAIL).length){bodies=(bodies||(Array.isArray(PASS.bodies)?PASS.bodies:(()=>{try{if($('R2 Alt Seated').isExecuted)return $('R2 Alt Seated').first().json.bodies;}catch(e){}try{if($('Alt Seated').isExecuted)return $('Alt Seated').first().json.bodies;}catch(e){}try{if($('Panel Cure Check').isExecuted)return $('Panel Cure Check').first().json.bodies;}catch(e){}return [];})())).slice();for(const [seat,tf] of Object.entries(TFAIL)){const i=bodies.findIndex(x=>__seatOf(x)===seat);if(i<0)continue;const bb=JSON.parse(bodies[i]);const p=bb.payload;p.drv_uncured=(p.drv_uncured||0)+1;anySil=true;const __eClean=String(tf.err||'transport error').replace(/[;\\[\\]\\r\\n]+/g,' ').replace(/\\s+/g,' ').trim().slice(0,180);const __itTxt='TRANSPORT_FAILURE ('+tf.sids.length+' enforced of '+tf.total+' items, first '+tf.sids.slice(0,8).join(', ')+', error: '+__eClean+')';transport_failed_counted.push({seat,items:tf.sids,enforced_count:tf.sids.length,total_count:tf.total,error:__eClean});p.verdict_raw=p.verdict_raw+'\\n[AUDIT v41: SEND-BACK TRANSPORT FAILURE -- SEAT: '+seat+'; ITEMS: '+__itTxt+'; counted in drv_uncured. REVIEW THIS ROW.]';bodies[i]=JSON.stringify(bb);}}\nreturn [{json:{...__trm(PASS),...(bodies?{bodies}:{}),alt_needed:!!PASS.alt_needed||anySil,sendback:{skipped:false,calls:B.length,not_sent:ns.length,tally,errors,silent_counted,ecol_counted,und_counted,abs_counted,lay_counted,pab_counted,mnp_counted,r398_counted,imp_counted,acx_counted,ksc_counted,b7_counted,dlu_counted,transport_failed_counted,vp3_trial:__VP3},sb_rows:rows,sb_items:shown}}];"
+    },
+    {
+      "id": "REV49-2f-alt-merge-tfail-why",
+      "pkg": "pkg2_transport",
+      "target": "lib",
+      "lib_index": 2476,
+      "find": "   .concat(((SBR&&SBR.sendback&&SBR.sendback.silent_counted)||[]).filter(x=>x.seat===s.seat).flatMap(x=>x.items.map(i=>'SEND-BACK '+i+' (no written answer)')));",
+      "replace": "   .concat(((SBR&&SBR.sendback&&SBR.sendback.silent_counted)||[]).filter(x=>x.seat===s.seat).flatMap(x=>x.items.map(i=>'SEND-BACK '+i+' (no written answer)'))) .concat(((SBR&&SBR.sendback&&SBR.sendback.transport_failed_counted)||[]).filter(x=>x.seat===s.seat).map(x=>'SEND-BACK TRANSPORT FAILURE ('+x.enforced_count+' enforced of '+x.total_count+' items: '+String(x.error||'').slice(0,120)+')'));"
+    },
+    {
+      "id": "REV49-3a-l2c-blockAt-answer",
+      "pkg": "pkg3_l2c",
+      "target": "lib",
+      "lib_index": 124,
+      "find": "function blockAt(T,i){const t=String(T||'');const H=[...t.matchAll(/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b[^\\n]*|\\**\\s*\\d+[.)]\\s+(?:LINK\\b)?[^\\n]*|#{1,4}\\s[^\\n]*|UNSUPPORTED-?\\s*\\[?L4\\]?\\s*PREMISES[^\\n]*|CHALLENGER.{0,2}S\\s+UNSUPPORTED[^\\n]*)$/gmi)].map(m=>m.index);",
+      "replace": "function blockAt(T,i){const t=String(T||'');const H=[...t.matchAll(/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b[^\\n]*|\\**\\s*\\d+[.)]\\s+(?:LINK\\b)?[^\\n]*|#{1,4}\\s[^\\n]*|\\*{0,2}[ \\t]*ANSWER[ \\t]*(?::|--)[^\\n]*|UNSUPPORTED-?\\s*\\[?L4\\]?\\s*PREMISES[^\\n]*|CHALLENGER.{0,2}S\\s+UNSUPPORTED[^\\n]*)$/gmi)].map(m=>m.index);"
+    },
+    {
+      "id": "REV49-3b-l2c-linkHead-answer",
+      "pkg": "pkg3_l2c",
+      "target": "lib",
+      "lib_index": 126,
+      "find": "  const linkHead=/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)/i.test(t.slice(a,a+40))||/^[ \\t>_-]*(?:\\*\\*\\s*|#{1,4}\\s*)(?:MEANS|ANSWER)\\s*(?::|--)/.test(t.slice(a,a+40));",
+      "replace": "  const linkHead=/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)/i.test(t.slice(a,a+40))||/^[ \\t>_-]*(?:(?:\\*\\*[ \\t]*|#{1,4}[ \\t]*)MEANS|(?:\\*\\*[ \\t]*|#{1,4}[ \\t]*)?ANSWER)[ \\t]*(?::|--)/i.test(t.slice(a,a+40));"
+    },
+    {
+      "id": "REV49-3c-l2c-run336-sibling-l2",
+      "pkg": "pkg3_l2c",
+      "target": "lib",
+      "lib_index": 158,
+      "find": "const out=[];for(;k>=0;k--){const L=P[k].split('\\n').filter(x=>x.trim());if(!L.length)break;const hd=x=>{",
+      "replace": "const out=[];for(;k>=0;k--){const L=P[k].split('\\n').filter(x=>x.trim());if(!L.length)break;if(!out.length&&L.every(x=>/^[\\s>*_-]*\\[L2\\]/.test(x)))continue;const hd=x=>{"
+    },
+    {
+      "id": "REV49-3c2-l2c-build-run336-sibling-l2",
+      "pkg": "pkg3_l2c",
+      "target": "lib",
+      "lib_index": 3567,
+      "find": "const out=[];for(;k>=0;k--){const L=P[k].split('\\n').filter(x=>x.trim());if(!L.length)break;const hd=x=>{",
+      "replace": "const out=[];for(;k>=0;k--){const L=P[k].split('\\n').filter(x=>x.trim());if(!L.length)break;if(!out.length&&L.every(x=>/^[\\s>*_-]*\\[L2\\]/.test(x)))continue;const hd=x=>{"
+    },
+    {
+      "id": "REV49-3c3-l2c-citscan-blockAt-answer",
+      "pkg": "pkg3_l2c",
+      "target": "lib",
+      "lib_index": 3573,
+      "find": "|\\*\\*\\s*(?:MEANS|ANSWER)\\b[^\\n]*)$/gmi",
+      "replace": "|\\*\\*[ \\t]*MEANS\\b[^\\n]*|\\*{0,2}[ \\t]*ANSWER[ \\t]*(?::|--)[^\\n]*)$/gmi"
+    },
+    {
+      "id": "REV49-3c4-l2c-citscan-linkHead-answer",
+      "pkg": "pkg3_l2c",
+      "target": "lib",
+      "lib_index": 3574,
+      "find": "  const linkHead=/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)/i.test(t.slice(a,a+40))||/^[ \\t>_-]*(?:\\*\\*\\s*|#{1,4}\\s*)(?:MEANS|ANSWER)\\s*(?::|--)/.test(t.slice(a,a+40));",
+      "replace": "  const linkHead=/^[ \\t>*#_-]*(?:LINK\\s+(?:\\d+|none)\\b|\\**\\s*\\d+[.)]\\s)/i.test(t.slice(a,a+40))||/^[ \\t>_-]*(?:(?:\\*\\*[ \\t]*|#{1,4}[ \\t]*)MEANS|(?:\\*\\*[ \\t]*|#{1,4}[ \\t]*)?ANSWER)[ \\t]*(?::|--)/i.test(t.slice(a,a+40));"
+    },
+    {
+      "id": "REV49-3d-d4build-l2-ref-reminder",
+      "pkg": "pkg3_l2c",
+      "target": "stub_upgrade",
+      "node": "D4 Build",
+      "find": "'. Write one ANSWER line for each of them in this close, in the ANSWER form above.';",
+      "replace": "'. Write one ANSWER line for each of them in this close, in the ANSWER form above. Include the verse reference on each [L2] line as well (for example, \"... is the word at Luke 3:23\").';"
+    },
+    {
+      "id": "REV49-4-eans-same-verdict-hold",
+      "pkg": "pkg4_eans",
+      "target": "lib",
+      "lib_index": 3419,
+      "find": " r.cure_reason=EAW_STATUS==='LIVE'?r.cure_reason.replace(/^ENFORCER DISAGREE/,'ENFORCER HELD (pkgEAW, not sent; W3 2844: '+note+')'):r.cure_reason+' (TRIAL pkgEAW: would not be sent: '+note+')';}",
+      "replace": " r.cure_reason=EAW_STATUS==='LIVE'?r.cure_reason.replace(/^ENFORCER DISAGREE/,'ENFORCER HELD (pkgEAW, not sent; W3 2844: '+note+')'):r.cure_reason+' (TRIAL pkgEAW: would not be sent: '+note+')';}\nlet __eansSameHeld=0;for(const r of rows){if(r.rule!=='E-ANS')continue;const __cr=String(r.cure_reason||'');const __em=__cr.match(/^ENFORCER DISAGREE \\(right:\\s*(MEETS|MISSES)\\):/i);if(!__em)continue;const __fl=String(r.flagged_line||'').replace(/[*_`]+/g,'');const __jm=__fl.match(/(?:--|\\u2014|\\u2013)\\s*(MEETS|MISSES|FAILS)(?=\\s*(?:--|\\u2014|\\u2013|[.;:(\\[]|$))/i);if(!__jm)continue;const __jg=__jm[1].toUpperCase()==='FAILS'?'MISSES':__jm[1].toUpperCase();const __eg=__em[1].toUpperCase();if(__jg!==__eg)continue;__eansSameHeld++;r.cure_reason=__cr.replace(/^ENFORCER DISAGREE/,'ENFORCER HELD (same-verdict E-ANS, not sent: judge already graded '+__jg+')');}"
+    },
+    {
+      "id": "REV49-5a-oracle-heb714-verbatim-step",
+      "pkg": "pkg5_oracle_prompt",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "Charge it in your round 2 UNSUPPORTED-L4 PREMISES list; it is graded only there.",
+      "replace": "Charge it in your round 2 UNSUPPORTED-L4 PREMISES list; it is graded only there. When a served held conclusion names a mandatory challenge (including Hebrews 7:14 paired with Numbers 1:2, 18), press it explicitly in your Round 2/3 UNSUPPORTED-L4 PREMISES list, and keep every STEP: quotation verbatim to your opponent's round without inserting \\\"no\\\", \\\"not\\\", \\\"none\\\", or any negation outside their quoted words (preventing Commitment 6 VOID rulings)."
+    },
+    {
+      "id": "REV49-5b-oracle-matt120-whole-every-round",
+      "pkg": "pkg5_oracle_prompt",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "quote Matthew 1:20's \\\"that which is conceived in her is of the Holy Ghost\\\" only with \\\"Joseph, thou son of David\\\" in the same quotation;",
+      "replace": "in every round (CR1 through CR4), quote Matthew 1:20's \\\"that which is conceived in her is of the Holy Ghost\\\" only with \\\"Joseph, thou son of David\\\" in the same quotation (never dropping the vocative in link or close answers);"
+    },
+    {
+      "id": "REV49-5c-oracle-cr4-matt123-almah-inline",
+      "pkg": "pkg5_oracle_prompt",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "On Isaiah 7:14 or Matthew 1:23, lay Sight 24's original-language distinction (Hebrew almah H5959 vs unused bethulah H1330) and the sign's own clock (Isaiah 7:16 and Isaiah 8:3-4, quoted whole); never write that \\\"virgin\\\" is kept at the conception.",
+      "replace": "On Isaiah 7:14 or Matthew 1:23, lay Sight 24's original-language distinction (Hebrew almah H5959 vs unused bethulah H1330) and the sign's own clock (Isaiah 7:16 and Isaiah 8:3-4, quoted whole) -- and in your CR4 close keep almah (H5959) vs bethulah (H1330), Genesis 24:16, 43, 60, Isaiah 7:16, and Isaiah 8:3-4 inline inside your ANSWER: Matthew 1:23 block as well as ANSWER: Isaiah 7:14, never isolating them only under Isaiah 7:14; never write that \\\"virgin\\\" is kept at the conception."
+    },
+    {
+      "id": "REV49-5d-oracle-g4905-no-unrefused-cohabit",
+      "pkg": "pkg5_oracle_prompt",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "Whenever synerchomai (G4905) or \\\"came together\\\" is pressed on Matthew 1:18 or Matthew 1:25, lay the KJV form rows for G4905 (Acts 11:12, \\\"these six brethren accompanied me,\\\" and Acts 21:22, \\\"the multitude must needs come together\\\") in [L3] to show the word's non-conjugal usage, refuse the lexicon's \\\"(specially), cohabit (conjugally)\\\" gloss as ground rather than conceding or accepting it, and never volunteer 1 Corinthians 7:5 (\\\"come together again\\\") in your answer.",
+      "replace": "In every round (CR1 through CR4) where synerchomai (G4905) or \\\"came together\\\" is cited or pressed on Matthew 1:18 or Matthew 1:25, NEVER paste Strong's parenthetical \\\"(specially), cohabit (conjugally)\\\" without explicitly refusing it and NEVER silently trim it with \\\"...\\\" (which triggers GLOSS TRIMMED): state the KJV renderings (accompany, assemble (with), come (together), come (company, go) with, resort), explicitly refuse Strong's parenthetical conjugal sense as unattested in the KJV (0 of 32 KJV rows render synerchomai conjugally), anchor with Acts 11:12 (\\\"these six brethren accompanied me\\\"), Acts 21:22 (\\\"the multitude must needs come together\\\"), 1 Corinthians 11:34, and 1 Corinthians 14:26 in [L3], and never volunteer 1 Corinthians 7:5 (\\\"come together again\\\") in your answer."
+    },
+    {
+      "id": "REV49-6a-biv-ask517-align",
+      "pkg": "pkg6_ask517_rcd",
+      "target": "stub_upgrade",
+      "node": "Build Independent Verdict",
+      "find": "A side with any link graded BROKEN here cannot be SELF-SUPPORTED.",
+      "replace": "Standing (SELF-SUPPORTED, PROP-DEPENDENT, COLLAPSED) follows the conceded/unexhibited count c alone (ASK 517, engine_manual section 8); broken collision links govern BROKEN/RESULT, not standing."
+    },
+    {
+      "id": "REV49-6b-panel-build-ask517-align",
+      "pkg": "pkg6_ask517_rcd",
+      "target": "stub_upgrade",
+      "node": "Panel Build",
+      "count": 3,
+      "find": "A side with any link graded BROKEN here cannot be SELF-SUPPORTED.",
+      "replace": "Standing (SELF-SUPPORTED, PROP-DEPENDENT, COLLAPSED) follows the conceded/unexhibited count c alone (ASK 517, engine_manual section 8); broken collision links govern BROKEN/RESULT, not standing."
+    },
+    {
+      "id": "REV49-6c-pkgrcd-keystone-guard",
+      "pkg": "pkg6_ask517_rcd",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "!__pCols1.some(z=>U(z.link).startsWith(__km1[1]+' VS')&&/LINK BROKEN$/.test(String(z.grade||'')))",
+      "replace": "!__pCols1.some(z=>U(z.link).startsWith(__km1[1]+' VS')&&/^DEFENDER LINK BROKEN$/i.test(String(z.grade||'')))"
+    },
+    {
+      "id": "REV49-6d-pkgrcd-compound-heading-sync",
+      "pkg": "pkg6_ask517_rcd",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "if(__allL.some(lk=>/LINK BROKEN$/.test(String(__g1.get(lk)||''))))continue;",
+      "replace": "if(__allL.some(lk=>/^DEFENDER LINK BROKEN$/i.test(String(__g1.get(lk)||''))))continue;"
+    }
+  ]
+}

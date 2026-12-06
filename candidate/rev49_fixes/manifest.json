@@ -1,0 +1,327 @@
+{
+  "package": "REV49-FIXES-CANDIDATE",
+  "revision": "v1",
+  "strictly_offline": true,
+  "main": {
+    "base": {
+      "path": "live_snapshots/wf_main_rev48_1_readback.json",
+      "workflow_id": "moMxiV4Irg1uRBZN",
+      "workflow_name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
+      "versionId": "7056bdb0-1ad6-422b-b934-09745ce28ef5",
+      "nodes_count": 508,
+      "lib_lines": 3953,
+      "lib_sha16": "742433acd88451fc",
+      "map_sha16_engine": "3a6149fc33a65270",
+      "canon_md5": "6f190edd71927ae5bc15959cc053f921",
+      "canon_bytes": 3553921,
+      "full_params_canon_md5": "a9312218c5c0e1297f79a96e2c185758"
+    },
+    "candidate": {
+      "path": "candidate/rev49_fixes/wf_main_rev49_fixes.json",
+      "sha256": "466781a70f13db3618b5354010a28b951b8f4998b46fb25d6fcb98310914956e",
+      "bytes": 7720488,
+      "nodes_count": 508,
+      "connections_untouched": true,
+      "lib_lines": 3953,
+      "lib_sha16": "f5556aace46fd60f",
+      "map_sha16_engine": "160feca4da4de011",
+      "map_sha16_all": "2b843f3a81feb5e1",
+      "canon_md5": "d8330f4bb6291d8945e005a61a3d377c",
+      "canon_bytes": 3559107,
+      "full_params_canon_md5": "e7545dd5507cb4df5de56b24723e57db",
+      "lib_lines_changed": [
+        124,
+        126,
+        158,
+        1251,
+        1477,
+        1708,
+        2476,
+        2642,
+        2784,
+        2788,
+        2815,
+        2844,
+        3419,
+        3567,
+        3573,
+        3574
+      ],
+      "map_sources_changed_count": 38,
+      "nodes_changed": [
+        "Build Independent Verdict",
+        "D4 Build",
+        "Init with Guards",
+        "Panel Build",
+        "Shared Library"
+      ],
+      "nodes_changed_count": 5,
+      "unpack_V1_V5": {
+        "V1_roundtrip_bytes_identical": true,
+        "V1b_idx_matches_exact_offsets": true,
+        "V2_header_sha_matches": true,
+        "V2b_header_linecount_matches": true,
+        "V3_all_map_entries_rebuild_to_n": true,
+        "V4a_all_map_sources_compile": true,
+        "V4b_all_code_nodes_compile": true,
+        "V5_all_stubs_rebuild": true
+      },
+      "no_new_computed_dollar": true,
+      "rest_of_json_identical": true
+    },
+    "ops": {
+      "path": "candidate/rev49_fixes/ops_rev49_fixes.json",
+      "sha256": "8e6b658decd232df1887c1ea1d8d855bbbac8f5e5391e7126b9b744cd320d439",
+      "nodes_count": 5,
+      "roundtrip_cand_canon_match": true
+    },
+    "revert": {
+      "path": "candidate/rev49_fixes/revert_rev49_fixes.json",
+      "sha256": "02b176e660115614212ae013b49e207885620cf93ecdee08f27313e39400ba14",
+      "nodes_count": 5,
+      "roundtrip_base_canon_match": true
+    },
+    "atomic_package_reverts": {
+      "pkg1_kc": {
+        "path": "candidate/rev49_fixes/revert_pkg1_kc.json",
+        "sha256": "ebe45ce167f27a69a4b0ce6ae1afe805e9c350daa491e35ee1052914113a8ab1",
+        "ops": [
+          "REV49-1a-kc-same-grade",
+          "REV49-1b-gcp2024-kc-uncured"
+        ],
+        "nodes": [
+          "Shared Library"
+        ],
+        "lib_lines_changed": [
+          "1251 (10 users)",
+          "1708 (6 users)"
+        ],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      },
+      "pkg2_transport": {
+        "path": "candidate/rev49_fixes/revert_pkg2_transport.json",
+        "sha256": "163a842d665e5bdd098df6c1560ea84668d3aa381f2bbe63423b6373d44febfc",
+        "ops": [
+          "REV49-2a-tfail-init",
+          "REV49-2b-tfail-collect",
+          "REV49-2c-tfail-row-note",
+          "REV49-2d-tfail-counted-arr",
+          "REV49-2e-tfail-apply",
+          "REV49-2f-alt-merge-tfail-why"
+        ],
+        "nodes": [
+          "Shared Library"
+        ],
+        "lib_lines_changed": [
+          "2476 (2 users)",
+          "2642 (3 users)",
+          "2784 (3 users)",
+          "2788 (3 users)",
+          "2815 (3 users)",
+          "2844 (3 users)"
+        ],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      },
+      "pkg3_l2c": {
+        "path": "candidate/rev49_fixes/revert_pkg3_l2c.json",
+        "sha256": "c4adf7b19468a27a08bb7f4939ffede684e03eba00870cc50d62c9f992908f76",
+        "ops": [
+          "REV49-3a-l2c-blockAt-answer",
+          "REV49-3b-l2c-linkHead-answer",
+          "REV49-3c-l2c-run336-sibling-l2",
+          "REV49-3c2-l2c-build-run336-sibling-l2",
+          "REV49-3c3-l2c-citscan-blockAt-answer",
+          "REV49-3c4-l2c-citscan-linkHead-answer",
+          "REV49-3d-d4build-l2-ref-reminder"
+        ],
+        "nodes": [
+          "D4 Build",
+          "Shared Library"
+        ],
+        "lib_lines_changed": [
+          "124 (32 users)",
+          "126 (32 users)",
+          "158 (26 users)",
+          "3567 (4 users)",
+          "3573 (1 users)",
+          "3574 (1 users)"
+        ],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      },
+      "pkg4_eans": {
+        "path": "candidate/rev49_fixes/revert_pkg4_eans.json",
+        "sha256": "baf6c2e468b5f3d8266abfa6aa6cdf4dfe5f7613464b3f1c73e2bff7f85b56e3",
+        "ops": [
+          "REV49-4-eans-same-verdict-hold"
+        ],
+        "nodes": [
+          "Shared Library"
+        ],
+        "lib_lines_changed": [
+          "3419 (3 users)"
+        ],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      },
+      "pkg5_oracle_prompt": {
+        "path": "candidate/rev49_fixes/revert_pkg5_oracle_prompt.json",
+        "sha256": "1fa8def1652e3b1547a59aec9838ff2670dce75bcc108fea79cec2b250c15627",
+        "ops": [
+          "REV49-5a-oracle-heb714-verbatim-step",
+          "REV49-5b-oracle-matt120-whole-every-round",
+          "REV49-5c-oracle-cr4-matt123-almah-inline",
+          "REV49-5d-oracle-g4905-no-unrefused-cohabit"
+        ],
+        "nodes": [
+          "Init with Guards"
+        ],
+        "lib_lines_changed": [],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      },
+      "pkg6_ask517_rcd": {
+        "path": "candidate/rev49_fixes/revert_pkg6_ask517_rcd.json",
+        "sha256": "b91019ed759638402737f54cb0cb2fbad9f8094d5deedef8c0f78e92789c0a6a",
+        "ops": [
+          "REV49-6a-biv-ask517-align",
+          "REV49-6b-panel-build-ask517-align",
+          "REV49-6c-pkgrcd-keystone-guard",
+          "REV49-6d-pkgrcd-compound-heading-sync"
+        ],
+        "nodes": [
+          "Build Independent Verdict",
+          "Panel Build",
+          "Shared Library"
+        ],
+        "lib_lines_changed": [
+          "1477 (13 users)"
+        ],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      }
+    }
+  },
+  "direct_llm_call": {
+    "base": {
+      "path": "live_snapshots/wf_direct_rev42_readback.json",
+      "workflow_id": "4mskYC013vUJARaE",
+      "workflow_name": "ODV1 Direct LLM Call",
+      "versionId": "cd797882-68ff-4e76-8a56-c6e300bb6724",
+      "nodes_count": 16,
+      "canon_md5": "dcbcbe2bb2be75d7606f42294444a414",
+      "full_params_canon_md5": "dc5727982de160617c8cd6e1745e708c"
+    },
+    "candidate": {
+      "path": "candidate/rev49_fixes/wf_direct_rev49_fixes.json",
+      "sha256": "68a243c3a0a22afd0a833aaa9a074e11cbcc52b04f89548d378d117a2ddb51d3",
+      "bytes": 110113,
+      "nodes_count": 16,
+      "connections_untouched": true,
+      "parameters_and_credentials_untouched": true,
+      "retry_nodes_updated": [
+        "Direct Call anthropic",
+        "Direct Call openai",
+        "Direct Call gemini",
+        "Direct Call grok",
+        "Direct Call mimo",
+        "Direct Call openrouter",
+        "Direct Call deepseek",
+        "Direct Call qwen",
+        "Direct Call meta"
+      ],
+      "retry_settings": {
+        "retryOnFail": true,
+        "maxTries": 3,
+        "waitBetweenTries": 5000
+      },
+      "canon_md5": "dcbcbe2bb2be75d7606f42294444a414",
+      "full_params_canon_md5": "cdc7cf930a0220d4740bbcb014a4dd26"
+    },
+    "ops": {
+      "path": "candidate/rev49_fixes/ops_direct_rev49.json",
+      "sha256": "adb5de6e0314f44aa5aaa39db6cef8077a3e28e1f73c22bb1d2cdf2d604767b0",
+      "roundtrip_cand_exact_match": true
+    },
+    "revert": {
+      "path": "candidate/rev49_fixes/revert_direct_rev49.json",
+      "sha256": "bbf792b73d3ba3e9437a7053b4571ace16390d5f46fd3640d13e7b5d4cbb2867",
+      "roundtrip_base_exact_match": true
+    }
+  },
+  "child_workflow_checked": {
+    "path": "live_snapshots/wf_child_rev27_readback.json",
+    "workflow_id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "5e17ecd9-bd4a-4c98-9ad0-dc33eeaac6b8",
+    "edits_required": 0,
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "unpack_against_cand_main": {
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    }
+  },
+  "rev49_7_gemini_cache_audit": {
+    "status": "AUDITED_AND_DEFERRED_PER_CONTINGENCY",
+    "finding": "Prepare Direct Request (L204-221) and Alternate Build / Alternate Cure Build / Alt Send Back Build / Alt Gate Build already send byte-identical systemInstruction and contents prefixes across all multi-turn gemini-4-argon calls, yet Run 45685 (118k->152k->163k tokens) and Run 45763 (113k->138k tokens) both recorded cachedContentTokenCount=0. Enabling explicit Gemini /v1beta/cachedContents caching requires adding 3-4 new nodes (HTTP Request bound to httpHeaderAuth Gemini API Key 81PQ7Yd7S5c2ezLr, cross-execution cache store across stateless Direct LLM Call sub-workflow invocations, systemInstruction/prefix slicing on cache hit, and fail-open fallback on 4xx/5xx/TTL expiry). Per #1605 contingency guidance, Direct LLM Call stays strictly at 16 nodes with zero topology/connection changes in Rev 49."
+  },
+  "hygiene": {
+    "README.md": {
+      "bytes": 8685,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "423e1b69c9cc4fbb"
+    },
+    "build_rev49_fixes.py": {
+      "bytes": 27273,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "25cab7b7fa8310ba"
+    },
+    "direct_patch_rev49.json": {
+      "bytes": 1201,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "59dc0ac9e411bac2"
+    },
+    "ops_direct_rev49.json": {
+      "bytes": 4650,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "adb5de6e0314f44a"
+    },
+    "patch_rev49_fixes.json": {
+      "bytes": 17346,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "eed4a81771adc6ad"
+    },
+    "revert_direct_rev49.json": {
+      "bytes": 4588,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "bbf792b73d3ba3e9"
+    },
+    "verify_rev49_fixes.js": {
+      "bytes": 42496,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "4aef26a8c3029405"
+    },
+    "wf_main_rev49_fixes.report.json": {
+      "bytes": 23928,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "648159586eaa6005"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "package": "REV49-DIRECT-LLM-RETRY",
+  "description": "REV49-2 Direct LLM Call transient HTTP 503/5xx retry hardening (retryOnFail=true, maxTries=3, waitBetweenTries=5000) across all 9 Direct Call * HTTP Request nodes while keeping onError=continueRegularOutput, credentials, URLs, timeouts, Code nodes, and connections 100% untouched. REV49-7 (Google 4 Argon explicit cachedContents) audited and intentionally deferred: Prepare Direct Request already preserves byte-identical systemInstruction+contents prefixes across multi-turn calls, so explicit /v1beta/cachedContents would require new HTTP Request + cross-execution cache-store nodes beyond Direct LLM Call's 16-node stateless topology.",
+  "expect_workflow_id": "4mskYC013vUJARaE",
+  "expect_base_versionId": "cd797882-68ff-4e76-8a56-c6e300bb6724",
+  "expect_node_count": 16,
+  "http_retry_nodes": [
+    "Direct Call anthropic",
+    "Direct Call openai",
+    "Direct Call gemini",
+    "Direct Call grok",
+    "Direct Call mimo",
+    "Direct Call openrouter",
+    "Direct Call deepseek",
+    "Direct Call qwen",
+    "Direct Call meta"
+  ],
+  "retry_settings": {
+    "retryOnFail": true,
+    "maxTries": 3,
+    "waitBetweenTries": 5000
+  }
+}
