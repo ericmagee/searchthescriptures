@@ -1,0 +1,257 @@
+{
+  "package": "REV50-FIXES-CANDIDATE",
+  "revision": "v2",
+  "strictly_offline": true,
+  "main": {
+    "base": {
+      "path": "live_snapshots/wf_main_rev49_readback.json",
+      "workflow_id": "moMxiV4Irg1uRBZN",
+      "workflow_name": "TRUTH - ORACLE_DEBATE_V1 (BB-4607)",
+      "versionId": "3bfffdc6-51dd-4210-9edd-479f6fd8b918",
+      "nodes_count": 508,
+      "lib_lines": 3953,
+      "lib_sha16": "f5556aace46fd60f",
+      "map_sha16_engine": "160feca4da4de011",
+      "canon_md5": "d8330f4bb6291d8945e005a61a3d377c",
+      "canon_bytes": 3559107,
+      "full_params_canon_md5": "e7545dd5507cb4df5de56b24723e57db"
+    },
+    "candidate": {
+      "path": "candidate/rev50_fixes/wf_main_rev50_fixes.json",
+      "sha256": "f04a56e832cf4cb8cce486ed1e18b3310a85a2fa16dc446087ca93f4521d6864",
+      "bytes": 7736462,
+      "nodes_count": 508,
+      "connections_untouched": true,
+      "lib_lines": 3953,
+      "lib_sha16": "288d1e26b88d58f6",
+      "map_sha16_engine": "23fcd0f351659b76",
+      "map_sha16_all": "db284f2107de6a87",
+      "canon_md5": "c775fcf1dd2dfe57e91c11b67b873b9b",
+      "canon_bytes": 3569895,
+      "full_params_canon_md5": "1ab9c28e0991940194094ef5e0c736f7",
+      "lib_lines_changed": [
+        30,
+        145,
+        631,
+        766,
+        1270,
+        1282,
+        1315,
+        1359,
+        1477,
+        1530,
+        1548,
+        1677,
+        1748,
+        1830,
+        1921,
+        2495,
+        2508
+      ],
+      "map_sources_changed_count": 49,
+      "nodes_changed": [
+        "Assume Check Build",
+        "Init with Guards",
+        "Shared Library"
+      ],
+      "nodes_changed_count": 3,
+      "unpack_V1_V5": {
+        "V1_roundtrip_bytes_identical": true,
+        "V1b_idx_matches_exact_offsets": true,
+        "V2_header_sha_matches": true,
+        "V2b_header_linecount_matches": true,
+        "V3_all_map_entries_rebuild_to_n": true,
+        "V4a_all_map_sources_compile": true,
+        "V4b_all_code_nodes_compile": true,
+        "V5_all_stubs_rebuild": true
+      },
+      "no_new_computed_dollar": true,
+      "rest_of_json_identical": true
+    },
+    "ops": {
+      "path": "candidate/rev50_fixes/ops_rev50_fixes.json",
+      "sha256": "265f10003bb577c8135b206ae392d2f1d56f74d1179eab9a5eb631301f93414e",
+      "nodes_count": 3,
+      "roundtrip_cand_canon_match": true
+    },
+    "revert": {
+      "path": "candidate/rev50_fixes/revert_rev50_fixes.json",
+      "sha256": "f46495eed06c0899dfb502af7da61af3ccc8094c2f872b6207334f536563cc6e",
+      "nodes_count": 3,
+      "roundtrip_base_canon_match": true
+    },
+    "atomic_package_reverts": {
+      "pkg1_bns_unquoted": {
+        "path": "candidate/rev50_fixes/revert_pkg1_bns_unquoted.json",
+        "sha256": "6664e6c79d54e3dbab79db697c82a58d9e0fa11cfe0012afaf93bfc129484616",
+        "ops": [
+          "REV50-1a-acb-vp4Quotes",
+          "REV50-1b-acb-vp524Verses",
+          "REV50-1c-bns-fact-check",
+          "REV50-1d-gate-dedup-bns-flag",
+          "REV50-1e-gate-keep-bns-close"
+        ],
+        "nodes": [
+          "Shared Library",
+          "Assume Check Build"
+        ],
+        "lib_lines_changed": [
+          "1530 (13 users)",
+          "1748 (9 users)",
+          "1830 (6 users)"
+        ],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      },
+      "pkg2_b7_parseac": {
+        "path": "candidate/rev50_fixes/revert_pkg2_b7_parseac.json",
+        "sha256": "65a87f1db614e3c54977c22a07e573c4cd51abafb6e171beb87a90ff114ce990",
+        "ops": [
+          "REV50-2a-b7-chkTo",
+          "REV50-2b-b7-parseAc",
+          "REV50-2c-pkgrcd-acp",
+          "REV50-2d-ac-gs-1677",
+          "REV50-2e-ac-gs-1921"
+        ],
+        "nodes": [
+          "Shared Library"
+        ],
+        "lib_lines_changed": [
+          "1477 (13 users)",
+          "1677 (9 users)",
+          "1921 (3 users)",
+          "2495 (15 users)",
+          "2508 (15 users)"
+        ],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      },
+      "pkg3_pkgrcd_dual_side": {
+        "path": "candidate/rev50_fixes/revert_pkg3_pkgrcd_dual_side.json",
+        "sha256": "b9faea900b647d5f7ec2f3cd1b9826be0d9a084f9fad024f9b78c4deed9630dc",
+        "ops": [
+          "REV50-3a-pkgrcd-dual-side",
+          "REV50-3b-krul-dual-side"
+        ],
+        "nodes": [
+          "Shared Library"
+        ],
+        "lib_lines_changed": [
+          "631 (33 users)",
+          "1477 (13 users)"
+        ],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      },
+      "pkg4_klb_unquoted": {
+        "path": "candidate/rev50_fixes/revert_pkg4_klb_unquoted.json",
+        "sha256": "2390c1e3c57acdb626f0bb81cfc78179f25b958ff60a36be48dc7c082e8b65db",
+        "ops": [
+          "REV50-4a-lbFoot-unquoted",
+          "REV50-4b-footLocal-unquoted",
+          "REV50-4c-cureSet-klb-live",
+          "REV50-4d-cureCountHeld-klb-live"
+        ],
+        "nodes": [
+          "Shared Library"
+        ],
+        "lib_lines_changed": [
+          "30 (29 users)",
+          "766 (34 users)",
+          "1270 (4 users)",
+          "1282 (4 users)"
+        ],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      },
+      "pkg5_chatgpt_housekeeping": {
+        "path": "candidate/rev50_fixes/revert_pkg5_chatgpt_housekeeping.json",
+        "sha256": "4f0fff17cdb0ae337f11f876c4639e23855c73060494160d2bb78c8a43b7119b",
+        "ops": [
+          "REV50-5a-retract-point-preserve",
+          "REV50-5b-cure-which-holds-sync",
+          "REV50-5c-opening-prose-sync",
+          "REV50-5d-pkgrcd-applied-pair-sync",
+          "REV50-5e-l2c-ascii-translit"
+        ],
+        "nodes": [
+          "Shared Library"
+        ],
+        "lib_lines_changed": [
+          "145 (30 users)",
+          "1315 (4 users)",
+          "1359 (15 users)",
+          "1477 (13 users)",
+          "1548 (6 users)"
+        ],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      },
+      "pkg6_oracle_residuals": {
+        "path": "candidate/rev50_fixes/revert_pkg6_oracle_residuals.json",
+        "sha256": "2436bf75d0d077bfeab98596b35eaded32c30c10c029cec8f4d3b9dd88653d43",
+        "ops": [
+          "REV50-6a-oracle-matt120-luke141-cr4"
+        ],
+        "nodes": [
+          "Init with Guards"
+        ],
+        "lib_lines_changed": [],
+        "isolated_repack_ok": true,
+        "roundtrip_base_canon_match": true
+      }
+    }
+  },
+  "child_workflow_checked": {
+    "path": "live_snapshots/wf_child_rev27_readback.json",
+    "workflow_id": "MqQHRl7mQQ0z8QdT",
+    "versionId": "5e17ecd9-bd4a-4c98-9ad0-dc33eeaac6b8",
+    "edits_required": 0,
+    "canon_md5": "717b8670b45d14556dbb024ede83a48f",
+    "unpack_against_cand_main": {
+      "V4b_all_code_nodes_compile": true,
+      "V5_all_stubs_rebuild": true
+    }
+  },
+  "rev50_7_grok_cache_audit": {
+    "status": "AUDITED_NO_CODE_DEFECT_PER_1632",
+    "finding": "forensics-code (#1632) verified all 4 judge stages already propagate the exact same x-grok-conv-id (<run_token>:judge:grok) and identical prefix across Main, PPJ, Cure, and Direct LLM Call; Run 45808 18.37% cache drop reflects upstream xAI short volatile KV cache TTL across the 10m41s cure->send-back gap plus structurally distinct Defender/Challenger Close Enforcer payloads. Rev 50 ships REV50-1..6 on Main only."
+  },
+  "hygiene": {
+    "README.md": {
+      "bytes": 6897,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "09cd5c32a3134e14"
+    },
+    "build_rev50_fixes.py": {
+      "bytes": 19493,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "9170c6895f6764c2"
+    },
+    "patch_rev50_fixes.json": {
+      "bytes": 26053,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "19162ecd27b96181"
+    },
+    "verify_rev50_fixes.js": {
+      "bytes": 45015,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "bf3eecd9d3770f31"
+    },
+    "wf_main_rev50_fixes.report.json": {
+      "bytes": 28426,
+      "crlf": 0,
+      "em": 0,
+      "en": 0,
+      "sha256_16": "a10dfb7e381717d9"
+    }
+  }
+}

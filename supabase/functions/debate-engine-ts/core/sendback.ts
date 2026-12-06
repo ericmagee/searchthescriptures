@@ -1113,3 +1113,168 @@ export function syncDefenderKeystoneCard(
     updated_line: line,
   };
 }
+
+// ============================================================================
+// Rev 50 Parity (REV50-3a/3b, REV50-5c/5d): Dual-Side pkgRCD & Housekeeping
+// ============================================================================
+
+function normRcdLine(s: unknown): string {
+  return String(s == null ? '' : s)
+    .replace(/[*_`]+/g, '')
+    .trim();
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-3a` (`0-based LIB[1477]` `pkgRCD` sub-block `6.4e-1b`):
+ * resolves the owner side of a bare `RULING -- Premise <p>` card when one or both sides moved
+ * Premise `<p>` out of `COUNTED`.
+ * - If `cands.length === 1` and `!explicitSide && cands[0] === 'CHALLENGER'` while a sibling
+ *   `RULING -- Challenger Premise <p>` card exists in `lines`, returns `null` (so Challenger-only
+ *   spares never falsely spare Defender's bare `Premise <p>` card).
+ * - If `cands.length > 1` (both sides moved Premise `<p>` out of `COUNTED`), inspects `NAMED BY:` /
+ *   `CLAIM:` within the next 8 lines plus sibling `Challenger Premise <p>` presence to disambiguate.
+ */
+export function disambiguateBarePremiseCardSide(
+  lines: string[],
+  cardIndex: number,
+  premiseNum: number,
+  cands: Array<'DEFENDER' | 'CHALLENGER'>,
+  explicitSide: 'DEFENDER' | 'CHALLENGER' | null = null,
+): 'DEFENDER' | 'CHALLENGER' | null {
+  if (!Array.isArray(cands) || cands.length === 0) return null;
+  const cardLine = lines[cardIndex] || '';
+  const chSiblingRe = new RegExp(
+    `^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*Challenger\\s+Premise\\s+${premiseNum}\\b`,
+    'i',
+  );
+  const hasChSibling = lines.some((q, idx) => idx !== cardIndex && chSiblingRe.test(normRcdLine(q)));
+
+  let nb = '';
+  let cl = '';
+  for (let k = cardIndex + 1; cardIndex >= 0 && k < lines.length && k <= cardIndex + 8; k++) {
+    const nl = normRcdLine(lines[k]);
+    if (/^\s*(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(nl)) break;
+    const nm = nl.match(/^\s*(?:[-\u2022*]|\d+[.)])?\s*NAMED\s+BY\s*:\s*(.*)$/i);
+    if (nm) nb = nm[1];
+    const cm = nl.match(/^\s*(?:[-\u2022*]|\d+[.)])?\s*CLAIM\s*:\s*(.*)$/i);
+    if (cm) cl = cm[1];
+  }
+  const combined = `${nb} ${cl}`;
+  const isCh = /\bDR[1-4]\b/i.test(combined) && !/\bCR[1-4]\b/i.test(combined);
+  const isDef = /\bCR[1-4]\b/i.test(combined) && !/\bDR[1-4]\b/i.test(combined);
+
+  if (cands.length === 1) {
+    if (!explicitSide && cands[0] === 'CHALLENGER' && (hasChSibling || isDef)) return null;
+    if (!explicitSide && cands[0] === 'DEFENDER' && isCh) return null;
+    return cands[0];
+  }
+
+  return isCh && !hasChSibling ? 'CHALLENGER' : 'DEFENDER';
+}
+
+export interface OpeningVerdictProseSyncResult {
+  changed: boolean;
+  text: string;
+  replacements: Array<[string, string]>;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-5c` (`0-based LIB[1548]` `__fixSV`):
+ * replaces stale opening verdict summary prose (`HELD`/`BROKEN`/`PARTIAL`) even when
+ * `origVerdict === newVerdict` (e.g. already recomputed in cure) if line 1 (ignoring
+ * `SUPERSEDED BY`) contradicts `newVerdict`.
+ */
+export function syncOpeningVerdictProse(
+  text: unknown,
+  origVerdict: string | null | undefined,
+  newVerdict: string | null | undefined,
+): OpeningVerdictProseSyncResult {
+  const raw = String(text || '');
+  const nv = String(newVerdict || '').trim().toUpperCase();
+  if (!nv) return { changed: false, text: raw, replacements: [] };
+  const ovRaw = String(origVerdict || '').trim().toUpperCase();
+  const ov = ovRaw && ovRaw !== nv ? ovRaw : null;
+  const others = ['HELD', 'BROKEN', 'PARTIAL'].filter(v => v !== nv);
+  const rx = new RegExp(
+    `^[ \\t*_]*(${ov ? ov : others.join('|')})\\b[*_]*(?=\\s*(?:--|[:.]|\\(|\\u2014|\\u2013|\\s+[A-Z\\[]))`,
+  );
+
+  let changed = false;
+  let seen = 0;
+  const replacements: Array<[string, string]> = [];
+  const out = raw
+    .split('\n')
+    .map(l => {
+      const tr = l.trim();
+      if (/^(?:POINTS\s+AT\s+ISSUE|WHOLE\s+POSITIONS|COLLISION\s+POINTS)\b/i.test(tr.replace(/[*_#`]+/g, ''))) {
+        seen = 99;
+      } else if (tr && !/^(?:SUPERSEDED BY |CONTRADICTIONS\s*:)/i.test(tr.replace(/[*_`]+/g, ''))) {
+        seen++;
+      }
+      const m = rx.exec(l);
+      if (m && !/^\s*VERDICT\s+SUMMARY\s*:/i.test(l) && (ov || seen === 1)) {
+        const nw = `VERDICT SUMMARY: ${nv} (superseded original ${m[1].toLowerCase()} summary after recompute; see RESULT and KEYSTONE)`;
+        replacements.push([l, nw]);
+        changed = true;
+        return nw;
+      }
+      return l;
+    })
+    .join('\n');
+
+  return { changed, text: changed ? out : raw, replacements };
+}
+
+export interface MovedPairGradeSpec {
+  pair: string;
+  old_grade: string;
+  new_grade: string;
+  sid: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-5d` (`0-based LIB[1477]` `pkgRCD` sub-block `6.4e-7`):
+ * updates stale `<pair> is <oldGrade>` mentions inside untouched `RULING` cards' `APPLIED:`
+ * lines when that collision pair changed grade during send-backs or Gate.
+ */
+export function syncAppliedPairMentions(
+  lines: string[],
+  movedPairs: MovedPairGradeSpec[],
+  touchedLineIndices: Set<number> = new Set(),
+): { lines: string[]; updated_count: number } {
+  const out = (lines || []).slice();
+  if (!movedPairs || movedPairs.length === 0) return { lines: out, updated_count: 0 };
+
+  let updated = 0;
+  for (let ri = 0; ri < out.length; ri++) {
+    if (!/^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013|:)/i.test(normRcdLine(out[ri]))) {
+      continue;
+    }
+    for (let j = ri + 1; j < out.length && j <= ri + 8; j++) {
+      const al = out[j];
+      if (
+        !al.trim() ||
+        /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\b/i.test(normRcdLine(al)) ||
+        /^\[AUDIT\b/.test(al)
+      ) {
+        break;
+      }
+      if (!touchedLineIndices.has(j) && /^\s*APPLIED\s*:/i.test(normRcdLine(al))) {
+        let nw = al;
+        for (const mp of movedPairs) {
+          const pRe = new RegExp(
+            `\\b(${mp.pair.replace(/\s+VS\s+/i, '\\s+vs\\.?\\s+')})\\s+is\\s+${mp.old_grade.replace(/\s+/g, '\\s+')}\\b`,
+            'ig',
+          );
+          nw = nw.replace(pRe, `$1 is ${mp.new_grade} (updated after ${mp.sid || 'send-back'}; pkgRCD)`);
+        }
+        if (nw !== al) {
+          out[j] = nw;
+          updated++;
+        }
+        break;
+      }
+    }
+  }
+  return { lines: out, updated_count: updated };
+}

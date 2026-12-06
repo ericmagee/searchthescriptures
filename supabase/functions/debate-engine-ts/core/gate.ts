@@ -41,6 +41,16 @@ export interface GateItemSpec {
   lines: string[];
   live: boolean;
   b7?: Partial<B7Metadata>;
+  bns?: boolean;
+  why?: string;
+}
+
+export interface BnsFactSpec {
+  side: 'DEFENDER' | 'CHALLENGER';
+  n: number;
+  link?: number | null;
+  fact: string;
+  names?: string[];
 }
 
 export interface GateCureEvalEntry {
@@ -466,6 +476,7 @@ export function gateEvaluateReply(
   gateItems: GateItemSpec[],
   replyText: string,
   rounds: DebateRoundsMap,
+  bnsFacts: BnsFactSpec[] = [],
 ): GateCureResult {
   const A = gateRead(replyText);
   const gateChanges: SendBackItemSpec[] = [];
@@ -585,6 +596,18 @@ export function gateEvaluateReply(
     }
 
     if (x.kind === 'NOT APPLIED' && a.ans === 'KEEP') {
+      const isBnsKeep =
+        (Boolean(x.bns) || /\(pkgBNS\b/.test(String(x.why || ''))) &&
+        Boolean(x.lines && x.lines[0] && bnsFacts.length > 0 && bnsRefuse(x.lines[0], bnsFacts));
+      if (isBnsKeep) {
+        res.push({
+          gid: x.gid,
+          key: x.key,
+          cured: false,
+          why: 'KEEP does not cure a pkgBNS item when the retained original line still rests on the BOTH NOT STATED fact: CHANGE TO the line graded without that fact (pkgBNS)',
+        });
+        continue;
+      }
       res.push({ gid: x.gid, key: x.key, cured: true, why: 'KEEP: the change stays unapplied' });
       continue;
     }
@@ -614,4 +637,155 @@ export function gateEvaluateReply(
     res,
     late: [...lateMap.entries()].map(([g, items]) => ({ g, items })),
   };
+}
+
+// ============================================================================
+// Rev 50 Parity (REV50-1c/1d/1e / NEW-45808-A): pkgBNS Fact-Check & Gate Dedup
+// ============================================================================
+
+const BNS_STOP = new Set([
+  'the', 'a', 'an', 'and', 'but', 'or', 'of', 'in', 'on', 'to', 'for', 'by', 'at', 'as', 'with',
+  'from', 'that', 'this', 'these', 'those', 'he', 'his', 'him', 'she', 'her', 'it', 'its', 'they',
+  'their', 'then', 'so', 'no', 'not', 'is', 'was', 'be', 'are', 'were', 'when', 'where', 'which',
+  'who', 'whom', 'have', 'has', 'had', 'does', 'did', 'will', 'would', 'could', 'should', 'may',
+  'might', 'can', 'also', 'only', 'own', 'same', 'both', 'each', 'all', 'any', 'some', 'more',
+  'most', 'such', 'into', 'over', 'under', 'through', 'before', 'after', 'between', 'against',
+  'about', 'above', 'below', 'matthew', 'mark', 'luke', 'john', 'acts', 'romans', 'genesis',
+  'exodus', 'isaiah', 'numbers', 'ruth', 'samuel', 'kings', 'chronicles', 'ezra', 'corinthians',
+  'galatians', 'hebrews', 'psalms', 'psalm', 'deuteronomy', 'leviticus', 'jeremiah', 'premise',
+  'link', 'verse', 'verses', 'words', 'stated', 'fact', 'cover', 'covers',
+]);
+
+function bnsNorm(x: unknown): string {
+  return String(x == null ? '' : x)
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/'s\b/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function bnsFactHit(txt: string, fc: BnsFactSpec): boolean {
+  const ft = String(fc?.fact || '');
+  if (!ft) return true;
+  const cln = String(txt || '')
+    .replace(
+      /--\s*MEETS\s*:[\s\S]*?(?=--\s*(?:WHY\s+IT\s+FAILS|GROUND|POINT|FAILS|RULE|APPLIED|FROM|DECIDES)\b|$)/gi,
+      ' ',
+    )
+    .replace(
+      /\b(?:without|rather\s+than|not)\s+(?:assuming|relying\s+on|taking|using|resting\s+on|invoking|appealing\s+to)\b[^.;|\n]{0,160}/gi,
+      ' ',
+    );
+  const wordSet = new Set(bnsNorm(cln).split(' ').filter(Boolean));
+  const cw = [...new Set(bnsNorm(ft).split(' ').filter(w => w.length > 3 && !BNS_STOP.has(w)))];
+  const nm = (
+    Array.isArray(fc.names) && fc.names.length > 0
+      ? fc.names
+      : [...ft.replace(/["\u201c\u201d]/g, ' ').matchAll(/\b([A-Z][a-z]+)(?:['\u2019]s)?\b/g)].map(
+          m => m[1],
+        )
+  )
+    .map(w => w.toLowerCase())
+    .filter(w => !BNS_STOP.has(w));
+  const sh = cw.filter(w => wordSet.has(w));
+  if (nm.length > 0) return sh.length >= 2 && sh.some(w => nm.includes(w));
+  return cw.length > 0 ? sh.length >= Math.min(2, cw.length) : true;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-1c` (`0-based LIB[1530]` `bnsRefuse2024`):
+ * checks whether a collision `CHANGE TO` line still cites the `BOTH NOT STATED` fact before
+ * refusing it, allowing a judge that genuinely stripped the unstated fact to grade cleanly.
+ */
+export function bnsRefuse(to: unknown, bnsFacts: BnsFactSpec[]): string | null {
+  const s = String(to == null ? '' : to)
+    .replace(/\\+/g, '')
+    .replace(/[*_`]+/g, '')
+    .trim();
+  if (!s || !Array.isArray(bnsFacts) || bnsFacts.length === 0) return null;
+
+  const stripped = s.replace(/^\s*(?:[-\u2022]\s*|\d+[.)]\s*)?(?:FORCED(?:\s*\([^)]*\))?\s*:\s*)?/i, '');
+  const pairMatch = stripped.match(/^(D(\d+)\s+vs\.?\s+C(\d+))\b(?:\s*\([^)]*\))?\s*(?::|--|\u2014|\u2013)\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|STANDS|UNDERDETERMINED)\b/i);
+  if (!pairMatch) return null;
+
+  const dNum = Number(pairMatch[2]);
+  const cNum = Number(pairMatch[3]);
+  const grade = pairMatch[4].replace(/\s+/g, ' ').toUpperCase();
+
+  if (grade === 'DEFENDER LINK BROKEN') {
+    const fc = bnsFacts.find(z => z.side === 'CHALLENGER' && Number(z.n) === cNum && bnsFactHit(s, z));
+    if (fc) {
+      return `the change sets D${dNum} vs C${cNum} to DEFENDER LINK BROKEN, but E-ASSUME found the fact challenger premise ${cNum} ASSUMES, "${String(fc.fact).slice(0, 160)}", BOTH NOT STATED: no quoted verse states it (pkgBNS, ASK 374). CHANGE TO the line graded without that fact, or KEEP only if the retained original line does not rest on that fact.`;
+    }
+    return null;
+  }
+
+  if (grade === 'STANDS') {
+    const f = bnsFacts.find(z => z.side === 'DEFENDER' && Number(z.link ?? z.n) === dNum && bnsFactHit(s, z));
+    if (f) {
+      return `the change sets D${dNum} to STANDS, but E-ASSUME found the fact its premise ${f.n} ASSUMES, "${String(f.fact).slice(0, 160)}", BOTH NOT STATED: no quoted verse states it (pkgBNS, ASK 295). CHANGE TO the line graded without that fact, or KEEP only if the retained original line does not rest on that fact.`;
+    }
+  }
+  return null;
+}
+
+export interface NotAppliedCandidate {
+  kind: string;
+  sid: string;
+  why: string;
+  lines?: string[];
+  to?: string;
+  bns?: boolean;
+}
+
+export interface DedupedGateCandidate {
+  kind: string;
+  src: string;
+  sid: string;
+  key: string;
+  why: string;
+  lines: string[];
+  to?: string;
+  bns?: boolean;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-1d` (`0-based LIB[1748]`):
+ * deduplicates same-line `NOT APPLIED` gate items (merging `src` and preserving `bns: true`)
+ * so duplicate send-backs on the same collision line do not produce duplicate `G1`/`G2` cascades.
+ */
+export function dedupNotAppliedGateItems(items: NotAppliedCandidate[]): DedupedGateCandidate[] {
+  const seen = new Map<string, DedupedGateCandidate>();
+  const out: DedupedGateCandidate[] = [];
+  const norm = (s: unknown) =>
+    String(s == null ? '' : s)
+      .replace(/\\+/g, '')
+      .replace(/[*_`]+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  for (const x of items || []) {
+    const kind = x.kind;
+    const ln0 = x.lines && x.lines.length > 0 ? norm(x.lines[0]) : '';
+    if (kind === 'NOT APPLIED' && ln0 && seen.has(ln0)) {
+      const prev = seen.get(ln0)!;
+      if (!prev.src.includes(x.sid)) prev.src += `, ${x.sid}`;
+      if (x.bns) prev.bns = true;
+      continue;
+    }
+    const entry: DedupedGateCandidate = {
+      kind,
+      src: `E-APPLY ${x.sid}`,
+      sid: x.sid,
+      key: kind === 'RESULT DIFFERS' ? kind : `${kind}|${x.sid}`,
+      why: x.why,
+      lines: x.lines && x.lines.length > 0 ? x.lines : [],
+      ...(x.to !== undefined ? { to: x.to } : {}),
+      ...(x.bns ? { bns: true } : {}),
+    };
+    if (kind === 'NOT APPLIED' && ln0) seen.set(ln0, entry);
+    out.push(entry);
+  }
+  return out;
 }

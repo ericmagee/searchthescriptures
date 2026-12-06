@@ -109,7 +109,27 @@ export function vp4Block(t: unknown, k: number, n?: number | null): string {
 }
 
 export function vp4Quotes(b: unknown): string[] {
-  return [...String(b || '').matchAll(/"([^"\n]{2,})"|“([^”\n]{2,})”/g)].map(m => m[1] || m[2]);
+  const out = [...String(b || '').matchAll(/"([^"\n]{2,})"|\u201c([^\u201d\n]{2,})\u201d/g)].map(
+    m => m[1] || m[2],
+  );
+  for (const raw of String(b || '').split('\n')) {
+    const ln = raw.replace(/[*_`]+/g, '').trim();
+    const m = ln.match(
+      /^(?:[-\u2022>]\s*)?\[L[13]\]\s*(?:(?:[123]\s+)?(?:Song of Solomon|[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?)\s*(?:margin\s*)?(?:[:\-\u2013\u2014]|--)?\s*(.+)$/i,
+    );
+    if (!m) continue;
+    const w = m[1].replace(/\s*\[L[1-4]\]\s*$/i, '').trim();
+    if (w.length < 18 || (w.match(/\b[A-Za-z]{2,}\b/g) || []).length < 4) continue;
+    if (
+      /^["\u201c]|^(?:gives|says|states|reads|writes|shows|proves|establishes|demonstrates|argues|claims|means|confirms|supports)\b/i.test(
+        w,
+      )
+    ) {
+      continue;
+    }
+    if (!out.includes(w)) out.push(w);
+  }
+  return out;
 }
 
 function createVp4Parser() {
@@ -249,18 +269,32 @@ export function vp524Verses(ts: unknown[]): VerseQuote[] {
     }
     arr.push(w);
   };
-  for (const t of ts) {
-    for (const m of String(t || '').matchAll(
+  const r3Unquoted =
+    /^[ \t]*(?:[-\u2022>]\s*)?\[L[13]\][ \t]*((?:[123] )?(?:Song of Solomon|[A-Z][a-z]+(?: of [A-Z][a-z]+)?) \d+:\d+(?:[-\u2013]\d+)?)(?: margin)?:?[ \t]*(?:(?:[\u2014\u2013]|--)[ \t]*)?([^\n]+)$/gm;
+  for (const t0 of ts) {
+    const t = String(t0 || '').replace(/[*_`]+/g, '');
+    for (const m of t.matchAll(
       /((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d+:\d+(?:[-\u2013]\d+)?)(?: margin)?:?[ \t]*(?:(?:[\u2014\u2013]|--)[ \t]*)?["\u201c]([^"\u201d\n]{2,})["\u201d]/g,
     )) {
       put(m[1], m[2]);
     }
-  }
-  for (const t of ts) {
-    for (const m of String(t || '').matchAll(
+    for (const m of t.matchAll(
       /["\u201c]([^"\u201d\n]{2,})["\u201d][ \t]*(?:\[L[1-4]\][ \t]*)?\([ \t]*((?:[123] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d+:\d+(?:[-\u2013]\d+)?)(?:[ \t]*(?:[,;]|\[L[1-4]\])[^()\n]*)?\)/g,
     )) {
       put(m[2], m[1]);
+    }
+    for (const m of t.matchAll(r3Unquoted)) {
+      const w = m[2].replace(/\s*\[L[1-4]\]\s*$/i, '').trim();
+      if (
+        w.length >= 18 &&
+        (w.match(/\b[A-Za-z]{2,}\b/g) || []).length >= 4 &&
+        !/^["\u201c]|^(?:gives|says|states|reads|writes|shows|proves|establishes|demonstrates|argues|claims|means|confirms|supports)\b/i.test(
+          w,
+        ) &&
+        !/^[^"\u201c]{0,40}["\u201c][^"\u201d]{4,}["\u201d]/.test(w)
+      ) {
+        put(m[1], w);
+      }
     }
   }
   const out: VerseQuote[] = [];
@@ -412,7 +446,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
               const rm = l.match(/^(?:[-\u2022]\s*)?(?:\[L[1-4]\]\s*)?((?:[1-3]\s)?[A-Za-z][A-Za-z ]*?\s\d+:\d+(?:\s*[-\u2013,]\s*\d+)*)/);
               if (!rm) continue;
               const q = l.slice(rm[0].length).match(/^\s*(?:margin\s*)?:?\s*(?:(?:[\u2014\u2013]|--)\s*)?["\u201c]([\s\S]*?)["\u201d]/);
-              const mm = l.match(/(?:--|—)\s*MEANS\s*:\s*(.*?)(?:\s+(?:--|—)\s+|\s*\|\s*PROVEN\b|$)/i);
+              const mm = l.match(/(?:--|\u2014)\s*MEANS\s*:\s*(.*?)(?:\s+(?:--|\u2014)\s+|\s*\|\s*PROVEN\b|$)/i);
               presses.push({
                 side,
                 n: k + 1,

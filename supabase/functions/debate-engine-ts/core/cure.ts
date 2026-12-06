@@ -268,7 +268,7 @@ export function buildCureEnvelope(input: CureEnvelopeInput): CureEnvelopeOutput 
 
 const B7_LIVE = true;
 const B7_AC_RE =
-  /^ANSWER CHECK:\s*(.+?)\s*--\s*\[((?:CR|DR)[1-4](?:\s*[;,]\s*(?:CR|DR)[1-4])*)(?:\s*[;,][^\]\n]*)?\](?:\s*--\s*(?!MEANS\b)(?:[^-\n]|-(?!-))+)?\s*--\s*MEANS:\s*["'\u201c\u2018]([\s\S]*?)["'\u201d\u2019]\s*--\s*ANSWER:\s*["'\u201c\u2018]([\s\S]*)["'\u201d\u2019]\s*--\s*(MEETS|MISSES|FAILS)\b/i;
+  /^ANSWER CHECK:\s*(.+?)\s*--\s*\[((?:CR|DR)[1-4](?:\s*[;,]\s*(?:CR|DR)[1-4])*)(?:\s*[;,][^\]\n]*)?\](?:\s*--\s*(?!MEANS\b)(?:[^-\n]|-(?!-))+)?\s*--\s*MEANS:\s*["'\u201c\u2018]([\s\S]*?)["'\u201d\u2019]\s*--\s*ANSWER:\s*["'\u201c\u2018]([\s\S]*)["'\u201d\u2019]\s*--\s*(MEETS|MISSES|FAILS)\b(?!\s*:)/i;
 
 function b7Norm(s: unknown): string {
   return String(s == null ? '' : wnOff390(s))
@@ -367,7 +367,7 @@ function b7ParseAc(line: string): { v: string; rl: 'C' | 'D'; g: string | null; 
   const m = String(line).match(/^ANSWER CHECK:\s*(.+?)\s*--\s*\[\s*([CD])R/);
   if (!m) return null;
   const am = String(line).match(B7_AC_RE);
-  const gg = [...String(line).matchAll(/--\s*(MEETS|MISSES|FAILS)\b/g)];
+  const gg = [...String(line).matchAll(/--\s*(MEETS|MISSES|FAILS)\b(?!\s*:)/g)];
   const grade = am ? am[5].toUpperCase() : gg.length ? gg[gg.length - 1][1].toUpperCase() : null;
   const means = am
     ? am[3]
@@ -420,7 +420,7 @@ function b7ChkTo(
   const m = to.match(/^ANSWER CHECK:\s*(.+?)\s*--\s*\[\s*([CD])R(?:\d(?:\s*[;,]\s*(?:CR|DR)\d)*)?/);
   if (m) {
     const on = [...b7Refs(m[1])].some(r => (p.refs || []).includes(r));
-    const g = [...to.matchAll(/--\s*(MEETS|MISSES|FAILS)\b/g)].map(x => x[1].toUpperCase()).pop();
+    const g = [...to.matchAll(/--\s*(MEETS|MISSES|FAILS)\b(?!\s*:)/g)].map(x => x[1].toUpperCase()).pop();
     if (!on) {
       return {
         ok: false,
@@ -1607,4 +1607,108 @@ export function reconcileStaleKcUncured(
     cleared,
     drv_uncured_delta: -cleared.length,
   };
+}
+
+// ============================================================================
+// Rev 50 Parity (REV50-4c/4d, REV50-5a/5b): BB-7417 K-LB Live Gate & Cure Sync
+// ============================================================================
+
+const BB7417_COUNT_BLOCKING_RULES = new Set([
+  'K-G1',
+  'K-G3',
+  'K-G6',
+  'K-G7',
+  'K-G8',
+  'K-G9',
+  'K-G10',
+]);
+
+export interface CureBlockItemLike {
+  rule?: string | null;
+  live?: boolean | null;
+  status?: string | null;
+  premise?: number | null;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-4c/4d` (`0-based LIB[1270, 1282]` `cureSet`/`cureCountHeld`):
+ * determines whether an uncured cure item blocks `BB-7417` `CORRECTED COUNT`.
+ * Matches live `Shared Library` exactly:
+ * - `K-G1`, `K-G3`, `K-G6`, `K-G7`, `K-G8`, `K-G9`, `K-G10` block when `live !== false`;
+ * - `K-P` blocks when `premise != null` and `live !== false`;
+ * - `K-LB` blocks ONLY when `live === true` (exempting `TRIAL` `K-LB` items).
+ */
+export function isCureItemBlockingCorrectedCount(item: CureBlockItemLike | null | undefined): boolean {
+  if (!item) return false;
+  const status = upperTrim(item.status);
+  if (status === 'CURED' || status === 'RETRACTED') return false;
+  const rule = upperTrim(item.rule);
+  if (rule === 'K-LB') return item.live === true;
+  if (rule === 'K-P') return item.premise != null && item.live !== false;
+  if (BB7417_COUNT_BLOCKING_RULES.has(rule)) return item.live !== false;
+  return false;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-5a` (`0-based LIB[1315]`):
+ * builds or enriches a synthetic retraction line so any `-- POINT: P<n>` token from the
+ * original collision line is preserved (preventing `E-PTS` `PTS506` faults after retraction).
+ */
+export function buildSyntheticRetractionLine(
+  origLine: unknown,
+  linkPair: string,
+  newGrade: string,
+  opts?: { restatedText?: string | null; reason?: string | null },
+): string {
+  const orig = String(origLine || '');
+  const ptMatch = orig.match(/\s*--\s*POINT\s*:\s*P\d+\b/i);
+  const pt = ptMatch ? ptMatch[0] : '';
+  const refMatch = orig.match(/\([^)]*\d+:\d+[^)]*\)/);
+  const refPart = refMatch ? ` ${refMatch[0]}` : '';
+  const base = opts?.restatedText
+    ? String(opts.restatedText)
+    : `${linkPair}${refPart}: ${newGrade} -- retracted in the cure${opts?.reason ? ` -- ${opts.reason}` : ''}`;
+  if (pt && !/--\s*POINT\s*:\s*P\d+\b/i.test(base)) {
+    return `${base}${pt}`;
+  }
+  return base;
+}
+
+export interface WhichHoldsSyncResult {
+  changed: boolean;
+  old_line: string | null;
+  new_line: string | null;
+  want_side: 'DEFENDER' | 'CHALLENGER' | null;
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-5b` (`0-based LIB[1359]`):
+ * after a cure recompute changes the verdict word (`HELD`/`BROKEN`), syncs any stale
+ * `WHICH HOLDS:` line that disagrees with the recomputed verdict (`BROKEN -> CHALLENGER`,
+ * `HELD -> DEFENDER`).
+ */
+export function syncWhichHoldsAfterCure(
+  judgmentText: unknown,
+  verdictWord: string | null | undefined,
+  resultLine: string | null | undefined,
+  held = false,
+): WhichHoldsSyncResult {
+  const word = upperTrim(verdictWord);
+  if (held || !word) return { changed: false, old_line: null, new_line: null, want_side: null };
+  const wl = String(judgmentText || '')
+    .split('\n')
+    .find(l => /^\s*(?:[-\u2022>]|#+)?\s*[*_`]*WHICH HOLDS\s*:/i.test(l));
+  if (!wl) return { changed: false, old_line: null, new_line: null, want_side: null };
+  const wm = wl.replace(/[*_`]+/g, '').match(/WHICH HOLDS\s*:\s*["\u201c]?\s*(DEFENDER|CHALLENGER)\b/i);
+  const ws = wm ? wm[1].toUpperCase() : null;
+  const want: 'DEFENDER' | 'CHALLENGER' = word === 'BROKEN' ? 'CHALLENGER' : 'DEFENDER';
+  if (ws && ws !== want) {
+    return {
+      changed: true,
+      old_line: wl,
+      new_line: `WHICH HOLDS: ${want} -- DECIDES [L4]: "Recomputed after the cure from the cured lines (verdict ${word}, RESULT ${resultLine || 'none'}; superseded original ${ws} line)." -- FROM: see RESULT and KEYSTONE -- MEETS: [CURED] "see cured collision lines" -- WHY IT FAILS: superseded after cure recompute.`,
+      want_side: want,
+    };
+  }
+  return { changed: false, old_line: wl, new_line: null, want_side: want };
 }

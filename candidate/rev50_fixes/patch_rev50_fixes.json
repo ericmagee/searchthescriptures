@@ -1,0 +1,185 @@
+{
+  "package": "REV50-FIXES-CANDIDATE",
+  "description": "Offline Revision 50 fixes (REV50-1..REV50-6) stacked on live Main Revision 49 (wf_main_rev49_readback.json, versionId 3bfffdc6-51dd-4210-9edd-479f6fd8b918, lib_sha16 f5556aace46fd60f). Keeps LIB at 3,953 lines, 508 nodes, 0 connection changes, 0 Direct/Child/PPJ/Cure edits, Challenger csys 100% byte-identical. REV50-7 (Grok cache) audited by forensics-code (#1632): no conv_id bug, upstream xAI TTL/structural.",
+  "expect_base_versionId": "3bfffdc6-51dd-4210-9edd-479f6fd8b918",
+  "expect_lib_sha16": "f5556aace46fd60f",
+  "ops": [
+    {
+      "id": "REV50-1a-acb-vp4Quotes",
+      "pkg": "pkg1_bns_unquoted",
+      "target": "node",
+      "node": "Assume Check Build",
+      "find": "const vp4Quotes=b=>[...String(b||'').matchAll(/\"([^\"\\n]{2,})\"|\u201c([^\u201d\\n]{2,})\u201d/g)].map(m=>m[1]||m[2]);",
+      "replace": "const vp4Quotes=b=>{const out=[...String(b||'').matchAll(/\"([^\"\\n]{2,})\"|\\u201c([^\\u201d\\n]{2,})\\u201d/g)].map(m=>m[1]||m[2]);for(const raw of String(b||'').split('\\n')){const ln=raw.replace(/[*_`]+/g,'').trim();const m=ln.match(/^(?:[-\\u2022>]\\s*)?\\[L[13]\\]\\s*(?:(?:[123]\\s+)?(?:Song of Solomon|[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?)\\s+\\d+:\\d+(?:\\s*[-\\u2013]\\s*\\d+)?)\\s*(?:margin\\s*)?(?:[:\\-\\u2013\\u2014]|--)?\\s*(.+)$/i);if(!m)continue;const w=m[1].replace(/\\s*\\[L[1-4]\\]\\s*$/i,'').trim();if(w.length<18||(w.match(/\\b[A-Za-z]{2,}\\b/g)||[]).length<4)continue;if(/^[\"\\u201c]|^(?:gives|says|states|reads|writes|shows|proves|establishes|demonstrates|argues|claims|means|confirms|supports)\\b/i.test(w))continue;if(!out.includes(w))out.push(w);}return out;};"
+    },
+    {
+      "id": "REV50-1b-acb-vp524Verses",
+      "pkg": "pkg1_bns_unquoted",
+      "target": "node",
+      "node": "Assume Check Build",
+      "find": "const vp524Verses=ts=>{const by=new Map();const put=(r,w)=>{if(!by.has(r))by.set(r,[]);by.get(r).push(w);};for(const t0 of ts){const t=String(t0||'').replace(/[*_`]+/g,'');for(const m of t.matchAll(_r1_524))put(m[1],m[2]);for(const m of t.matchAll(_r2_524))put(m[2],m[1]);}",
+      "replace": "const _r3_524=new RegExp('^[ \\\\t]*(?:[-\\\\u2022>]\\\\s*)?\\\\[L[13]\\\\][ \\\\t]*((?:[123] )?(?:Song of Solomon|[A-Z][a-z]+(?: of [A-Z][a-z]+)?) \\\\d+:\\\\d+(?:[-'+_d524[1]+']\\\\d+)?)(?: margin)?:?[ \\\\t]*(?:(?:['+_d524+']|--)[ \\\\t]*)?([^\\\\n]+)$','gm');const vp524Verses=ts=>{const by=new Map();const put=(r,w)=>{if(!by.has(r))by.set(r,[]);by.get(r).push(w);};for(const t0 of ts){const t=String(t0||'').replace(/[*_`]+/g,'');for(const m of t.matchAll(_r1_524))put(m[1],m[2]);for(const m of t.matchAll(_r2_524))put(m[2],m[1]);for(const m of t.matchAll(_r3_524)){const __w=m[2].replace(/\\s*\\[L[1-4]\\]\\s*$/i,'').trim();if(__w.length>=18&&(__w.match(/\\b[A-Za-z]{2,}\\b/g)||[]).length>=4&&!/^[\"\\u201c]|^(?:gives|says|states|reads|writes|shows|proves|establishes|demonstrates|argues|claims|means|confirms|supports)\\b/i.test(__w)&&!/^[^\"\\u201c]{0,40}[\"\\u201c][^\"\\u201d]{4,}[\"\\u201d]/.test(__w))put(m[1],__w);}}"
+    },
+    {
+      "id": "REV50-1c-bns-fact-check",
+      "pkg": "pkg1_bns_unquoted",
+      "target": "lib",
+      "lib_index": 1530,
+      "find": "function bnsRefuse2024(to){try{const s=String(to==null?'':to).replace(/\\\\+/g,'').replace(/[*_`]+/g,'');const __r11=__RL.readLine(s.replace(/^\\s*(?:[-\u2022]\\s*|\\d+[.)]\\s*)?(?:FORCED(?:\\s*\\([^)]*\\))?\\s*:\\s*)?/i,'').toUpperCase());{const __g4=(__r11&&__r11.form==='COLLISION')?String(__r11.f.grade||'').toUpperCase():'';const __p4=__g4==='DEFENDER LINK BROKEN'?String(__r11.f.pair||'').match(/^D(\\d+)\\s+VS\\s+C(\\d+)$/i):null;if(__p4){const fc=bnsFacts2024().find(z=>z.side==='CHALLENGER'&&+z.n===+__p4[2]);return fc?'the change sets D'+__p4[1]+' vs C'+__p4[2]+' to DEFENDER LINK BROKEN, but E-ASSUME found the fact challenger premise '+__p4[2]+' ASSUMES, \"'+String(fc.fact).slice(0,160)+'\", BOTH NOT STATED: no quoted verse states it (pkgBNS, ASK 374). CHANGE TO the line graded without that fact, or KEEP, and the change stays unapplied.':null;}} /* ASK 374: the mirror of the defender case, matched on the challenger premise number */ const m=(__r11&&__r11.form==='COLLISION'&&String(__r11.f.grade||'').toUpperCase()==='STANDS')?String(__r11.f.pair||'').match(/^D(\\d+)\\s+VS\\s+C\\d+$/i):null;if(!m)return null; /* ASK 394 site 11 (Wall 8583): the reader reads the line; an optional FORCED prefix is kept; LINK STATE is not read here */const f=bnsFacts2024().find(z=>z.side==='DEFENDER'&&+z.link===+m[1]);if(!f)return null;return 'the change sets D'+m[1]+' to STANDS, but E-ASSUME found the fact its premise '+f.n+' ASSUMES, \"'+String(f.fact).slice(0,160)+'\", BOTH NOT STATED: no quoted verse states it (pkgBNS, ASK 295). CHANGE TO the line graded without that fact, or KEEP, and the change stays unapplied.';}catch(e){return null;}}",
+      "replace": "function bnsRefuse2024(to){try{const s=String(to==null?'':to).replace(/\\\\+/g,'').replace(/[*_`]+/g,'');const __bnsStop=new Set(['the','a','an','and','but','or','of','in','on','to','for','by','at','as','with','from','that','this','these','those','he','his','him','she','her','it','its','they','their','then','so','no','not','is','was','be','are','were','when','where','which','who','whom','have','has','had','does','did','will','would','could','should','may','might','can','also','only','own','same','both','each','all','any','some','more','most','such','into','over','under','through','before','after','between','against','about','above','below','matthew','mark','luke','john','acts','romans','genesis','exodus','isaiah','numbers','ruth','samuel','kings','chronicles','ezra','corinthians','galatians','hebrews','psalms','psalm','deuteronomy','leviticus','jeremiah','premise','link','verse','verses','words','stated','fact','cover','covers']);const __bnsN=x=>String(x==null?'':x).toLowerCase().replace(/[\\u2018\\u2019]/g,\"'\").replace(/'s\\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();const __bnsHit=(txt,fc)=>{const ft=String(fc&&fc.fact||'');if(!ft)return true;const cln=String(txt||'').replace(/--\\s*MEETS\\s*:[\\s\\S]*?(?=--\\s*(?:WHY\\s+IT\\s+FAILS|GROUND|POINT|FAILS|RULE|APPLIED|FROM|DECIDES)\\b|$)/gi,' ').replace(/\\b(?:without|rather\\s+than|not)\\s+(?:assuming|relying\\s+on|taking|using|resting\\s+on|invoking|appealing\\s+to)\\b[^.;|\\n]{0,160}/gi,' ');const W=new Set(__bnsN(cln).split(' ').filter(Boolean));const cw=[...new Set(__bnsN(ft).split(' ').filter(w=>w.length>3&&!__bnsStop.has(w)))];const nm=(Array.isArray(fc.names)&&fc.names.length?fc.names:[...ft.replace(/[\"\\u201c\\u201d]/g,' ').matchAll(/\\b([A-Z][a-z]+)(?:['\\u2019]s)?\\b/g)].map(m=>m[1])).map(w=>w.toLowerCase()).filter(w=>!__bnsStop.has(w));const sh=cw.filter(w=>W.has(w));if(nm.length)return sh.length>=2&&sh.some(w=>nm.includes(w));return cw.length?sh.length>=Math.min(2,cw.length):true;};const __r11=__RL.readLine(s.replace(/^\\s*(?:[-\\u2022]\\s*|\\d+[.)]\\s*)?(?:FORCED(?:\\s*\\([^)]*\\))?\\s*:\\s*)?/i,'').toUpperCase());{const __g4=(__r11&&__r11.form==='COLLISION')?String(__r11.f.grade||'').toUpperCase():'';const __p4=__g4==='DEFENDER LINK BROKEN'?String(__r11.f.pair||'').match(/^D(\\d+)\\s+VS\\s+C(\\d+)$/i):null;if(__p4){const fc=bnsFacts2024().find(z=>z.side==='CHALLENGER'&&+z.n===+__p4[2]&&__bnsHit(s,z));return fc?'the change sets D'+__p4[1]+' vs C'+__p4[2]+' to DEFENDER LINK BROKEN, but E-ASSUME found the fact challenger premise '+__p4[2]+' ASSUMES, \"'+String(fc.fact).slice(0,160)+'\", BOTH NOT STATED: no quoted verse states it (pkgBNS, ASK 374). CHANGE TO the line graded without that fact, or KEEP only if the retained original line does not rest on that fact.':null;}} /* ASK 374: the mirror of the defender case, matched on the challenger premise number and verified against the change text */ const m=(__r11&&__r11.form==='COLLISION'&&String(__r11.f.grade||'').toUpperCase()==='STANDS')?String(__r11.f.pair||'').match(/^D(\\d+)\\s+VS\\s+C\\d+$/i):null;if(!m)return null; /* ASK 394 site 11 (Wall 8583): the reader reads the line; an optional FORCED prefix is kept; LINK STATE is not read here */const f=bnsFacts2024().find(z=>z.side==='DEFENDER'&&+z.link===+m[1]&&__bnsHit(s,z));if(!f)return null;return 'the change sets D'+m[1]+' to STANDS, but E-ASSUME found the fact its premise '+f.n+' ASSUMES, \"'+String(f.fact).slice(0,160)+'\", BOTH NOT STATED: no quoted verse states it (pkgBNS, ASK 295). CHANGE TO the line graded without that fact, or KEEP only if the retained original line does not rest on that fact.';}catch(e){return null;}}"
+    },
+    {
+      "id": "REV50-1d-gate-dedup-bns-flag",
+      "pkg": "pkg1_bns_unquoted",
+      "target": "lib",
+      "lib_index": 1748,
+      "find": " for(const x of R1.items){const kind=x.kind;items.push({kind,src:'E-APPLY '+x.sid,sid:x.sid,key:kind==='RESULT DIFFERS'?kind:(kind+'|'+x.sid),why:x.why,lines:(x.lines&&x.lines.length?x.lines:[]),to:x.to,live:GATE_STATUS[kind]==='LIVE'});}",
+      "replace": " const __naSeen=new Map();const __naNorm=s=>String(s==null?'':s).replace(/\\\\+/g,'').replace(/[*_`]+/g,'').replace(/\\s+/g,' ').trim();for(const x of R1.items){const kind=x.kind;const __ln0=x.lines&&x.lines.length?__naNorm(x.lines[0]):'';if(kind==='NOT APPLIED'&&__ln0&&__naSeen.has(__ln0)){const __pr=__naSeen.get(__ln0);if(!__pr.src.includes(x.sid))__pr.src+=', '+x.sid;if(x.bns)__pr.bns=true;continue;}const __it={kind,src:'E-APPLY '+x.sid,sid:x.sid,key:kind==='RESULT DIFFERS'?kind:(kind+'|'+x.sid),why:x.why,lines:(x.lines&&x.lines.length?x.lines:[]),to:x.to,live:GATE_STATUS[kind]==='LIVE',...(x.bns?{bns:true}:{})};if(kind==='NOT APPLIED'&&__ln0)__naSeen.set(__ln0,__it);items.push(__it);}"
+    },
+    {
+      "id": "REV50-1e-gate-keep-bns-close",
+      "pkg": "pkg1_bns_unquoted",
+      "target": "lib",
+      "lib_index": 1830,
+      "find": "  const __gda=!(a.ans==='KEEP'||applied.has(x.gid)||dup||sup)?gdaDup2024(x,a,its,applied):null;cured=a.ans==='KEEP'||applied.has(x.gid)||dup||sup||!!__gda;const __rct=!cured&&a.ans==='CHANGE'&&((R2.R1&&R2.R1.items)||[]).find(z=>z&&z.sid===x.gid&&z.rct);  if(__rct){cured=true;}if(!cured&&a.ans==='CHANGE')__rfs549=((R2.R1&&R2.R1.items)||[]).find(z=>z&&z.sid===x.gid&&z.rfs)||null; /* ASK 549 */why=__rct?(__rct.gkv?'pkgGKV':'pkgRCT')+' refused the gate change and the count stays at your cure value (recorded, no seat removed; W3 2819): '+String(__rct.why).slice(0,300):a.ans==='KEEP'?'KEEP: the change stays unapplied':(applied.has(x.gid)?'the gate change was applied':dup?'the gate change is already in the corrected text (another change wrote the same line; W3 2319)':sup?'the later gate change '+supBy.get(x.gid)+' of this judge rewrote the same line (the last change wins) and was applied'+(__gsuRep?' (apply record; pkgGSU)':''):(__gda||'the gate change was not applied'));}",
+      "replace": "  const __bnsKeep=a.ans==='KEEP'&&(x.bns||/\\(pkgBNS\\b/.test(String(x.why||'')))&&!!(x.lines&&x.lines[0]&&typeof bnsRefuse2024==='function'&&bnsRefuse2024(x.lines[0]));const __gda=!((a.ans==='KEEP'&&!__bnsKeep)||applied.has(x.gid)||dup||sup)?gdaDup2024(x,a,its,applied):null;cured=(a.ans==='KEEP'&&!__bnsKeep)||applied.has(x.gid)||dup||sup||!!__gda;const __rct=!cured&&a.ans==='CHANGE'&&((R2.R1&&R2.R1.items)||[]).find(z=>z&&z.sid===x.gid&&z.rct);  if(__rct){cured=true;}if(!cured&&a.ans==='CHANGE')__rfs549=((R2.R1&&R2.R1.items)||[]).find(z=>z&&z.sid===x.gid&&z.rfs)||null; /* ASK 549 */why=__rct?(__rct.gkv?'pkgGKV':'pkgRCT')+' refused the gate change and the count stays at your cure value (recorded, no seat removed; W3 2819): '+String(__rct.why).slice(0,300):__bnsKeep?'KEEP does not cure a pkgBNS item when the retained original line still rests on the BOTH NOT STATED fact: CHANGE TO the line graded without that fact (pkgBNS)':a.ans==='KEEP'?'KEEP: the change stays unapplied':(applied.has(x.gid)?'the gate change was applied':dup?'the gate change is already in the corrected text (another change wrote the same line; W3 2319)':sup?'the later gate change '+supBy.get(x.gid)+' of this judge rewrote the same line (the last change wins) and was applied'+(__gsuRep?' (apply record; pkgGSU)':''):(__gda||'the gate change was not applied'));}"
+    },
+    {
+      "id": "REV50-2a-b7-chkTo",
+      "pkg": "pkg2_b7_parseac",
+      "target": "lib",
+      "lib_index": 2495,
+      "find": "const g=[...to.matchAll(/--\\s*(MEETS|MISSES|FAILS)\\b/g)].map(x=>x[1].toUpperCase()).pop();",
+      "replace": "const g=[...to.matchAll(/--\\s*(MEETS|MISSES|FAILS)\\b(?!\\s*:)/g)].map(x=>x[1].toUpperCase()).pop();"
+    },
+    {
+      "id": "REV50-2b-b7-parseAc",
+      "pkg": "pkg2_b7_parseac",
+      "target": "lib",
+      "lib_index": 2508,
+      "count": 3,
+      "find": "--\\s*(MEETS|MISSES|FAILS)\\b",
+      "replace": "--\\s*(MEETS|MISSES|FAILS)\\b(?!\\s*:)"
+    },
+    {
+      "id": "REV50-2c-pkgrcd-acp",
+      "pkg": "pkg2_b7_parseac",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "^ANSWER CHECK\\s*:\\s*(.+?)\\s+--\\s*\\[((?:CR|DR)[1-4][^\\]]*)\\][\\s\\S]*--\\s*(MEETS|MISSES|FAILS)\\b",
+      "replace": "^ANSWER CHECK\\s*:\\s*(.+?)\\s+--\\s*\\[((?:CR|DR)[1-4][^\\]]*)\\][\\s\\S]*--\\s*(MEETS|MISSES|FAILS)\\b(?!\\s*:)"
+    },
+    {
+      "id": "REV50-2d-ac-gs-1677",
+      "pkg": "pkg2_b7_parseac",
+      "target": "lib",
+      "lib_index": 1677,
+      "find": "const gs=[...l.matchAll(/(?:--|\\u2014)\\s*(MEETS|MISSES|FAILS)\\b/gi)];",
+      "replace": "const gs=[...l.matchAll(/(?:--|\\u2014)\\s*(MEETS|MISSES|FAILS)\\b(?!\\s*:)/gi)];"
+    },
+    {
+      "id": "REV50-2e-ac-gs-1921",
+      "pkg": "pkg2_b7_parseac",
+      "target": "lib",
+      "lib_index": 1921,
+      "find": "const gs=[...l.matchAll(/(?:--|\u2014)\\s*(MEETS|MISSES|FAILS)\\b/g)];",
+      "replace": "const gs=[...l.matchAll(/(?:--|\\u2014)\\s*(MEETS|MISSES|FAILS)\\b(?!\\s*:)/g)];"
+    },
+    {
+      "id": "REV50-3a-pkgrcd-dual-side",
+      "pkg": "pkg3_pkgrcd_dual_side",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "     if(cands.length!==1)continue;const S=cands[0];if(!__hdMoved[S])continue;",
+      "replace": "     let S=null;const __li=lines.indexOf(l);let __nb='',__cl='';if(!sd&&cands.length>=1){for(let __k=__li+1;__li>=0&&__k<lines.length&&__k<=__li+8;__k++){const __nl=nrm(lines[__k]);if(/^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*RULING\\b/i.test(__nl))break;const __nm=__nl.match(/^\\s*(?:[-\\u2022*]|\\d+[.)])?\\s*NAMED\\s+BY\\s*:\\s*(.*)$/i);if(__nm)__nb=__nm[1];const __cm=__nl.match(/^\\s*(?:[-\\u2022*]|\\d+[.)])?\\s*CLAIM\\s*:\\s*(.*)$/i);if(__cm)__cl=__cm[1];}}const __hasC=!sd&&lines.some(q=>q!==l&&new RegExp('^\\\\s*(?:[-\\\\u2022]|\\\\d+[.)])?\\\\s*RULING\\\\s*(?:--|\\\\u2014|\\\\u2013|:)\\\\s*Challenger\\\\s+Premise\\\\s+'+p+'\\\\b','i').test(nrm(q)));const __nbC=/\\bDR[1-4]\\b/i.test(__nb+' '+__cl)&&!/\\bCR[1-4]\\b/i.test(__nb+' '+__cl);const __nbD=/\\bCR[1-4]\\b/i.test(__nb+' '+__cl)&&!/\\bDR[1-4]\\b/i.test(__nb+' '+__cl);if(cands.length===1){if(sd)S=cands[0];else if(cands[0]==='CHALLENGER'){if(!__hasC&&!__nbD)S='CHALLENGER';}else{if(!__nbC)S='DEFENDER';}}else if(cands.length>1){S=(__nbC&&!__hasC)?'CHALLENGER':'DEFENDER';}if(!S||!__hdMoved[S])continue;"
+    },
+    {
+      "id": "REV50-3b-krul-dual-side",
+      "pkg": "pkg3_pkgrcd_dual_side",
+      "target": "lib",
+      "lib_index": 631,
+      "find": " {const pm=id.match(/^(DEFENDER|CHALLENGER) premise (\\d+)$/);if(pm&&!/\\b(DEFENDER|CHALLENGER)\\b/i.test(t)&&new RegExp('\\\\bpremise\\\\s*'+pm[2]+'\\\\b','i').test(t)&&X.ps&&Array.isArray(X.ps[pm[2]])&&X.ps[pm[2]].length===1&&X.ps[pm[2]][0]===pm[1])return true;}",
+      "replace": " {const pm=id.match(/^(DEFENDER|CHALLENGER) premise (\\d+)$/);if(pm&&!/\\b(DEFENDER|CHALLENGER)\\b/i.test(t)&&new RegExp('\\\\bpremise\\\\s*'+pm[2]+'\\\\b','i').test(t)&&X.ps&&Array.isArray(X.ps[pm[2]])&&X.ps[pm[2]].includes(pm[1])){if(X.ps[pm[2]].length===1)return true;const __nb=String((c.f&&(c.f['NAMED BY']||''))+' '+(c.f&&(c.f.CLAIM||'')));const __isC=/\\(\\s*C\\d+\\s*\\)/i.test(t)||(!/\\bLINK\\b|\\(\\s*D\\d+\\s*\\)/i.test(t)&&/\\bDR[1-4]\\b/i.test(__nb)&&!/\\bCR[1-4]\\b/i.test(__nb));if((__isC?'CHALLENGER':'DEFENDER')===pm[1])return true;}}"
+    },
+    {
+      "id": "REV50-4a-lbFoot-unquoted",
+      "pkg": "pkg4_klb_unquoted",
+      "target": "lib",
+      "lib_index": 766,
+      "find": " return [...met].sort();}",
+      "replace": " for(const __ln of t.split('\\n')){const __lm=__ln.match(/^\\s*(?:[-*\\u2022>]\\s*)?\\[L([13])\\]\\s*(.*)$/i);if(!__lm)continue;const __rm=__lm[2].match(/^(?:(?:[1-3]\\s)?(?:Song of Solomon|[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?)\\.?\\s+\\d{1,3}:\\d{1,3})/i);if(!__rm)continue;const __rk=__rm[0].replace(/\\.\\s/,' ');const __rs=__lm[2].slice(__rm[0].length).replace(/\\[L[1-4]\\]/gi,' ').replace(/^\\s*(?:margin\\s*)?(?:[:\\-\\u2013\\u2014]|--)?\\s*/,'').trim();if(__rs.length<18||(__rs.match(/\\b[A-Za-z]{2,}\\b/g)||[]).length<4||/^(?:gives|says|states|reads|writes|proves|shows|means|argues|claims|establishes|demonstrates|confirms|supports)\\b/i.test(__rs))continue;if(first===null){first=__rk;met.add('L1');}else if(__rk.toLowerCase()!==String(first).toLowerCase())met.add('L3');}\n return [...met].sort();}"
+    },
+    {
+      "id": "REV50-4b-footLocal-unquoted",
+      "pkg": "pkg4_klb_unquoted",
+      "target": "lib",
+      "lib_index": 30,
+      "find": "  return [...met].sort();};",
+      "replace": "  for(const __ln of t.split('\\n')){const __lm=__ln.match(/^\\s*(?:[-*\\u2022>]\\s*)?\\[L([13])\\]\\s*(.*)$/i);if(!__lm)continue;const __rm=__lm[2].match(/^(?:(?:[1-3]\\s)?(?:Song of Solomon|[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?)\\.?\\s+\\d{1,3}:\\d{1,3})/i);if(!__rm)continue;const __rk=__rm[0].replace(/\\.\\s/,' ');const __rs=__lm[2].slice(__rm[0].length).replace(/\\[L[1-4]\\]/gi,' ').replace(/^\\s*(?:margin\\s*)?(?:[:\\-\\u2013\\u2014]|--)?\\s*/,'').trim();if(__rs.length<18||(__rs.match(/\\b[A-Za-z]{2,}\\b/g)||[]).length<4||/^(?:gives|says|states|reads|writes|proves|shows|means|argues|claims|establishes|demonstrates|confirms|supports)\\b/i.test(__rs))continue;if(first===null){first=__rk;met.add('L1');}else if(__rk.toLowerCase()!==String(first).toLowerCase())met.add('L3');}\n  return [...met].sort();};"
+    },
+    {
+      "id": "REV50-4c-cureSet-klb-live",
+      "pkg": "pkg4_klb_unquoted",
+      "target": "lib",
+      "lib_index": 1270,
+      "find": "||x.rule==='K-LB'||",
+      "replace": "||(x.rule==='K-LB'&&enfLive(x))||"
+    },
+    {
+      "id": "REV50-4d-cureCountHeld-klb-live",
+      "pkg": "pkg4_klb_unquoted",
+      "target": "lib",
+      "lib_index": 1282,
+      "find": "||x.rule==='K-LB')",
+      "replace": "||(x.rule==='K-LB'&&enfLive(x)))"
+    },
+    {
+      "id": "REV50-5a-retract-point-preserve",
+      "pkg": "pkg5_chatgpt_housekeeping",
+      "target": "lib",
+      "lib_index": 1315,
+      "find": "  const nl=rs?rs.text:(w.link+((c.raw.match(/\\([^)]*\\d+:\\d+[^)]*\\)/)||[''])[0]?' '+(c.raw.match(/\\([^)]*\\d+:\\d+[^)]*\\)/)||[''])[0]:'')+': '+g+' -- retracted in the cure'+(w.reason?' -- '+w.reason:''));",
+      "replace": "  const __pt50=(String(c.raw||'').match(/\\s*--\\s*POINT\\s*:\\s*P\\d+\\b/i)||[''])[0];const __nl0=rs?rs.text:(w.link+((c.raw.match(/\\([^)]*\\d+:\\d+[^)]*\\)/)||[''])[0]?' '+(c.raw.match(/\\([^)]*\\d+:\\d+[^)]*\\)/)||[''])[0]:'')+': '+g+' -- retracted in the cure'+(w.reason?' -- '+w.reason:''));const nl=(__pt50&&!/--\\s*POINT\\s*:\\s*P\\d+\\b/i.test(__nl0))?(__nl0+__pt50):__nl0;"
+    },
+    {
+      "id": "REV50-5b-cure-which-holds-sync",
+      "pkg": "pkg5_chatgpt_housekeeping",
+      "target": "lib",
+      "lib_index": 1359,
+      "find": " if(!held&&P.clause){const __ck=(P.clause.u.match(/\\bk\\s*=\\s*(\\d+)/i)||[])[1];if(!new RegExp('^CLAUSE\\\\s*:\\\\s*'+tag+'\\\\b').test(P.clause.u)||(__ck!=null&&+__ck!==k))rp.push([P.clause.raw,P.clause.raw.replace(/^(\\s*[*_]*CLAUSE[*_]*\\s*:\\s*[*_]*)(?:[A-Z]+-\\d)?/i,'$1'+tag+' ').replace(/\\bk\\s*=\\s*\\d+/i,'k='+k)]);}",
+      "replace": " if(!held&&P.clause){const __ck=(P.clause.u.match(/\\bk\\s*=\\s*(\\d+)/i)||[])[1];if(!new RegExp('^CLAUSE\\\\s*:\\\\s*'+tag+'\\\\b').test(P.clause.u)||(__ck!=null&&+__ck!==k))rp.push([P.clause.raw,P.clause.raw.replace(/^(\\s*[*_]*CLAUSE[*_]*\\s*:\\s*[*_]*)(?:[A-Z]+-\\d)?/i,'$1'+tag+' ').replace(/\\bk\\s*=\\s*\\d+/i,'k='+k)]);}\n if(!held&&word){const __wl=String(text||'').split('\\n').find(l=>/^\\s*(?:[-\\u2022>]|#+)?\\s*[*_`]*WHICH HOLDS\\s*:/i.test(l));if(__wl){const __wm=__wl.replace(/[*_`]+/g,'').match(/WHICH HOLDS\\s*:\\s*[\"\\u201c]?\\s*(DEFENDER|CHALLENGER)\\b/i);const __ws=__wm?__wm[1].toUpperCase():null;const __want=word==='BROKEN'?'CHALLENGER':'DEFENDER';if(__ws&&__ws!==__want)rp.push([__wl,'WHICH HOLDS: '+__want+' -- DECIDES [L4]: \"Recomputed after the cure from the cured lines (verdict '+word+', RESULT '+(res||'none')+'; superseded original '+__ws+' line).\" -- FROM: see RESULT and KEYSTONE -- MEETS: [CURED] \"see cured collision lines\" -- WHY IT FAILS: superseded after cure recompute.']);}}"
+    },
+    {
+      "id": "REV50-5c-opening-prose-sync",
+      "pkg": "pkg5_chatgpt_housekeeping",
+      "target": "lib",
+      "lib_index": 1548,
+      "find": "const __fixSV=(txt)=>{if(!F0||!F0.verdict_tag||!__svF||!__svF.verdict_tag||F0.verdict_tag===__svF.verdict_tag)return txt;const rx=new RegExp('^[ \\t*_]*'+F0.verdict_tag+'\\\\b[*_]*(?=\\\\s*(?:--|[:.]|\\\\(|\\\\u2014|\\\\u2013|\\\\s+[A-Z\\\\[]))');let ch=false;const out=String(txt||'').split('\\n').map(l=>{if(rx.test(l)&&!/^\\s*VERDICT\\s+SUMMARY\\s*:/i.test(l)){const nw='VERDICT SUMMARY: '+__svF.verdict_tag+' (superseded original '+F0.verdict_tag.toLowerCase()+' summary after send-back; see RESULT and KEYSTONE)';__svRp.push([l,nw]);ch=true;return nw;}return l;}).join('\\n');return ch?out:txt;};",
+      "replace": "const __fixSV=(txt)=>{if(!__svF||!__svF.verdict_tag)return txt;const __nv=__svF.verdict_tag;const __ov=F0&&F0.verdict_tag&&F0.verdict_tag!==__nv?F0.verdict_tag:null;const __oth=['HELD','BROKEN','PARTIAL'].filter(v=>v!==__nv);const rx=new RegExp('^[ \\t*_]*('+(__ov?__ov:__oth.join('|'))+')\\\\b[*_]*(?=\\\\s*(?:--|[:.]|\\\\(|\\\\u2014|\\\\u2013|\\\\s+[A-Z\\\\[]))');let ch=false,seen=0;const out=String(txt||'').split('\\n').map(l=>{const __tr=l.trim();if(__tr&&!/^(?:SUPERSEDED BY |CONTRADICTIONS\\s*:)/i.test(__tr))seen++;const __m=rx.exec(l);if(__m&&!/^\\s*VERDICT\\s+SUMMARY\\s*:/i.test(l)&&(__ov||seen===1)){const nw='VERDICT SUMMARY: '+__nv+' (superseded original '+__m[1].toLowerCase()+' summary after recompute; see RESULT and KEYSTONE)';__svRp.push([l,nw]);ch=true;return nw;}return l;}).join('\\n');return ch?out:txt;};"
+    },
+    {
+      "id": "REV50-5d-pkgrcd-applied-pair-sync",
+      "pkg": "pkg5_chatgpt_housekeeping",
+      "target": "lib",
+      "lib_index": 1477,
+      "find": "if(__nw!==__al)map.set(__al,{sid:__rz.sid,to:__nw,over:[],derived:true});break;}}}}",
+      "replace": "if(__nw!==__al)map.set(__al,{sid:__rz.sid,to:__nw,over:[],derived:true});break;}}}\n   // 6.4e-7: sync stale '<pair> is <oldGrade>' mentions inside untouched RULING APPLIED: lines when that collision pair changed grade\n   const __mvP=[];for(const [__pk,__ng] of __g1){const __og=__g0.get(__pk);if(__og&&__ng&&__og!==__ng){const __ms=[...map.values()].filter(c=>!c.derived&&__rk(sbLabel(c.to)||'')===__pk).map(c=>c.sid).filter(Boolean);__mvP.push({pk:__pk,og:__og,ng:__ng,sid:[...new Set(__ms)].join(', ')||'send-back'});}}\n   if(__mvP.length)for(let __ri=0;__ri<lines.length;__ri++){const __rl=lines[__ri];if(!/^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*[*_`]*RULING\\s*(?:--|\\u2014|\\u2013|:)/i.test(nrm(__rl)))continue;for(let __j=__ri+1;__j<lines.length&&__j<=__ri+8;__j++){const __al=lines[__j];if(!__al.trim()||/^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*[*_`]*RULING\\b/i.test(nrm(__al))||/^\\[AUDIT\\b/.test(__al))break;if(!map.has(__al)&&/^\\s*APPLIED\\s*:/i.test(nrm(__al))){let __nw=__al,__sids=[];for(const __mp of __mvP){const __pRe=new RegExp('\\\\b('+__mp.pk.replace(/\\s+VS\\s+/i,'\\\\s+vs\\\\.?\\\\s+')+')\\\\s+is\\\\s+'+__mp.og.replace(/\\s+/g,'\\\\s+')+'\\\\b','ig');const __nx=__nw.replace(__pRe,'$1 is '+__mp.ng+' (updated after '+__mp.sid+'; pkgRCD)');if(__nx!==__nw){__nw=__nx;__sids.push(__mp.sid);}}if(__nw!==__al)map.set(__al,{sid:[...new Set(__sids)].join(', ')||'RULING (derived)',to:__nw,over:[],derived:true});break;}}}}"
+    },
+    {
+      "id": "REV50-5e-l2c-ascii-translit",
+      "pkg": "pkg5_chatgpt_housekeeping",
+      "target": "lib",
+      "lib_index": 145,
+      "find": "  if(!out.length)for(const m of s.matchAll(/[\"\u201c]([a-z\u00e0-\u024f\u1e00-\u1eff\u02bc\u02bb'-]{3,24})[\"\u201d]/g))latin(m[1]);",
+      "replace": "  if(!out.length)for(const m of s.matchAll(/[\"\\u201c]([a-z\\u00e0-\\u024f\\u1e00-\\u1eff\\u02bc\\u02bb'-]{3,24})[\"\\u201d]/g))latin(m[1]);\n  if(!out.length)for(const m of s.matchAll(/\\b(?:Greek|Hebrew|Aramaic)\\s+(?:word|verb|noun|term|root|lemma|adjective|preposition|conjunction|participle|pronoun)\\s+[\"\\u201c'\\u2018]?([a-z\\u00e0-\\u024f\\u1e00-\\u1eff][a-z\\u00e0-\\u024f\\u1e00-\\u1eff\\u02bc\\u02bb'-]{2,24})[\"\\u201d'\\u2019]?/gi))latin(m[1]);"
+    },
+    {
+      "id": "REV50-6a-oracle-matt120-luke141-cr4",
+      "pkg": "pkg6_oracle_residuals",
+      "target": "stub_upgrade",
+      "node": "Init with Guards",
+      "find": "in every round (CR1 through CR4), quote Matthew 1:20's \\\"that which is conceived in her is of the Holy Ghost\\\" only with \\\"Joseph, thou son of David\\\" in the same quotation (never dropping the vocative in link or close answers);",
+      "replace": "in every round (CR1 through CR4), quote Matthew 1:20's \\\"that which is conceived in her is of the Holy Ghost\\\" only with \\\"Joseph, thou son of David\\\" in the same quotation (never dropping the vocative in link, close, or CR2 opponent-rebuttal answers -- even when echoing the opponent's Matthew 1:20 snippet); verify every verse number matches its exact KJV wording (e.g., Luke 1:41 is \\\"the babe leaped in her womb\\\", whereas Luke 1:42 is Elisabeth's blessing); and introduce zero new verse references in CR4 that were not already quoted in CR1 through CR3 (including genealogy verses such as Luke 3:27);"
+    }
+  ]
+}

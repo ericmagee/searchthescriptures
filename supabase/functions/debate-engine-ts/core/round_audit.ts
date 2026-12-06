@@ -1084,3 +1084,82 @@ export function auditL2VerseBinding(roundText: unknown): L2VerseBindingAuditResu
     unbound_samples: unboundSamples,
   };
 }
+
+// ============================================================================
+// Rev 50 Parity (REV50-4a/4b & REV50-5e): Unquoted [L1]/[L3] Footing & ASCII L2
+// ============================================================================
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-4a/4b` (`0-based LIB[30, 766]` `lbFoot`/`footLocal`):
+ * recognizes unquoted `[L1]`/`[L3]` verse lines carrying a book `Ch:V` reference plus at least
+ * 18 chars and 4 alpha words (excluding commentary-verb openings), crediting `L1` on the first
+ * distinct verse and `L3` on any second distinct verse.
+ */
+export function extractUnquotedLayerFooting(
+  blockText: unknown,
+  existingLayers: string[] = [],
+  existingFirstRef: string | null = null,
+): string[] {
+  const met = new Set<string>(existingLayers || []);
+  let first = existingFirstRef;
+  const raw = String(blockText || '').replace(/\r\n/g, '\n');
+
+  for (const ln of raw.split('\n')) {
+    const lm = ln.match(/^\s*(?:[-*\u2022>]\s*)?\[L([13])\]\s*(.*)$/i);
+    if (!lm) continue;
+    const rm = lm[2].match(
+      /^(?:(?:[1-3]\s)?(?:Song of Solomon|[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\.?\s+\d{1,3}:\d{1,3})/i,
+    );
+    if (!rm) continue;
+    const rk = rm[0].replace(/\.\s/, ' ');
+    const rs = lm[2]
+      .slice(rm[0].length)
+      .replace(/\[L[1-4]\]/gi, ' ')
+      .replace(/^\s*(?:margin\s*)?(?:[:\-\u2013\u2014]|--)?\s*/, '')
+      .trim();
+    if (
+      rs.length < 18 ||
+      (rs.match(/\b[A-Za-z]{2,}\b/g) || []).length < 4 ||
+      /^(?:proves|shows|means|argues|claims|establishes|demonstrates|confirms|supports|gives|says|states|reads|writes)\b/i.test(rs)
+    ) {
+      continue;
+    }
+    if (first === null) {
+      first = rk;
+      met.add('L1');
+    } else if (rk.toLowerCase() !== String(first).toLowerCase()) {
+      met.add('L3');
+    }
+  }
+  return [...met].sort();
+}
+
+/**
+ * Pure TypeScript port of Rev 50 `REV50-5e` (`0-based LIB[145]` `L2C`):
+ * extracts quoted Greek/Hebrew/Aramaic terms first, and falls back to plain-ASCII
+ * transliterations only when preceded by an explicit lexical noun (`Greek word synerchomai`,
+ * `Hebrew verb almah`) so English prose (`Hebrew wording`, `Greek house`, `Greek text`)
+ * never produces false positives.
+ */
+export function extractL2AsciiTransliterations(text: unknown): string[] {
+  const s = String(text || '');
+  const out: string[] = [];
+  const quotedRe =
+    /\b(?:Greek|Hebrew|Aramaic)\b[^.\n]{0,40}?["\u201c](?:[a-z\u00e0-\u024f\u1e00-\u1eff][a-z\u00e0-\u024f\u1e00-\u1eff\u02bc\u02bb'-]{2,24})["\u201d]/gi;
+  for (const m of s.matchAll(quotedRe)) {
+    const qm = m[0].match(/["\u201c]([a-z\u00e0-\u024f\u1e00-\u1eff][a-z\u00e0-\u024f\u1e00-\u1eff\u02bc\u02bb'-]{2,24})["\u201d]/i);
+    if (qm) {
+      const w = qm[1].trim();
+      if (w && !out.includes(w)) out.push(w);
+    }
+  }
+  if (out.length === 0) {
+    const re =
+      /\b(?:Greek|Hebrew|Aramaic)\s+(?:word|verb|noun|term|root|lemma|adjective|preposition|conjunction|participle|pronoun)\s+["\u201c'\u2018]?([a-z\u00e0-\u024f\u1e00-\u1eff][a-z\u00e0-\u024f\u1e00-\u1eff\u02bc\u02bb'-]{2,24})["\u201d'\u2019]?/gi;
+    for (const m of s.matchAll(re)) {
+      const w = m[1].trim();
+      if (w && !out.includes(w)) out.push(w);
+    }
+  }
+  return out;
+}
