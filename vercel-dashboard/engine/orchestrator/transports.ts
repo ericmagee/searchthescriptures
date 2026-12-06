@@ -488,7 +488,7 @@ function normalizeFinishReason(fam: ProviderFamily, rawFinish: string | null): s
  */
 export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTransport {
   const fetchFn = config.fetchImpl || globalThis.fetch;
-  const timeoutMs = config.timeoutMs ?? resolveDefaultProviderTimeoutMs();
+  const defaultTimeoutMs = config.timeoutMs ?? resolveDefaultProviderTimeoutMs();
   const maxTries = Math.max(1, config.maxTries ?? 3);
   const waitMs = Math.max(0, config.waitBetweenTriesMs ?? 5000);
   const noRetryAbortThresholdMs = config.noRetryAbortThresholdMs ?? NO_RETRY_ABORT_THRESHOLD_MS;
@@ -498,7 +498,12 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     headers: Record<string, string>,
     bodyObj: Record<string, unknown>,
     label: string,
+    callTimeoutMs?: number,
   ): Promise<Record<string, unknown>> {
+    const effectiveTimeoutMs =
+      callTimeoutMs !== undefined && Number.isFinite(callTimeoutMs) && callTimeoutMs > 0
+        ? Math.floor(callTimeoutMs)
+        : defaultTimeoutMs;
     let lastErr: Error | null = null;
     for (let attempt = 1; attempt <= maxTries; attempt++) {
       const controller = new AbortController();
@@ -506,7 +511,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       const timer = setTimeout(() => {
         timedOut = true;
         controller.abort();
-      }, timeoutMs);
+      }, effectiveTimeoutMs);
       try {
         const res = await fetchFn(url, {
           method: 'POST',
@@ -526,14 +531,14 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         return (await res.json()) as Record<string, unknown>;
       } catch (err) {
         lastErr = err instanceof Error ? err : new Error(String(err));
-        if (timedOut && timeoutMs >= noRetryAbortThresholdMs) {
-          throw new Error(`Provider ${label} timed out after ${timeoutMs}ms (${lastErr.message})`);
+        if (timedOut && effectiveTimeoutMs >= noRetryAbortThresholdMs) {
+          throw new Error(`Provider ${label} timed out after ${effectiveTimeoutMs}ms (${lastErr.message})`);
         }
         const isTransient =
           /HTTP (429|502|503|504)\b/.test(lastErr.message) ||
           /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(lastErr.message) ||
           (!timedOut && /aborted/i.test(lastErr.message)) ||
-          (timedOut && timeoutMs < noRetryAbortThresholdMs);
+          (timedOut && effectiveTimeoutMs < noRetryAbortThresholdMs);
         if (attempt >= maxTries || !isTransient) throw lastErr;
         if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
       } finally {
@@ -601,7 +606,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         while (hop < GEMINI_MAX_HOPS) {
           hop++;
           const hopBody = contTok ? { ...cleanBody, continuationToken: contTok } : cleanBody;
-          const json = await postWithRetry(url, headers, hopBody, `${req.fam}/${req.model}`);
+          const json = await postWithRetry(url, headers, hopBody, `${req.fam}/${req.model}`, req.timeout_ms);
           lastJson = json;
           const cands = Array.isArray(json.candidates) ? (json.candidates as Array<Record<string, unknown>>) : [];
           const c0 = cands[0] || {};
@@ -656,7 +661,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         };
       }
 
-      const json = await postWithRetry(url, headers, cleanBody, `${req.fam}/${req.model}`);
+      const json = await postWithRetry(url, headers, cleanBody, `${req.fam}/${req.model}`, req.timeout_ms);
       return parseLiveProviderResponse(req.fam, req, json);
     },
   };

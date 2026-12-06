@@ -44,10 +44,30 @@ import type {
   LlmCallResponse,
   ModelSeatConfig,
   OrchestratorTransports,
+  PendingPanelSub,
+  PendingSendbackSeatResult,
   PostureExchange,
 } from './types.ts';
 
 const DEFAULT_PANEL_MAX_TOKENS = 16000;
+/** Bounded per-judge HTTP timeout (9 min) leaving 260s headroom before Vercel 800s Fluid Compute SIGKILL. */
+export const PANEL_CALL_TIMEOUT_MS = 540_000;
+/** Bounded lazy-posture HTTP timeout (3 min) so posture + judge <= 720s < 800s. */
+export const LAZY_POSTURE_TIMEOUT_MS = 180_000;
+/** Suppress empty-reply second LLM call when Call #1 already consumed >= 5 min (prevents stacking inside 800s). */
+export const EMPTY_RETRY_ELAPSED_CAP_MS = 300_000;
+
+function logSlotProgress(
+  stage: string,
+  seat: string,
+  phase: string,
+  ms: number,
+  ok: boolean,
+  detail?: string,
+): void {
+  const extra = detail ? ` detail=${detail}` : '';
+  console.log(`[debate-engine-ts] stage=${stage} seat=${seat} phase=${phase} ms=${ms} ok=${ok}${extra}`);
+}
 
 function seatMaxTokens(seatCfg?: Pick<ModelSeatConfig, 'max_tokens'> | null): number {
   const n = Number(seatCfg?.max_tokens || 0);
@@ -100,6 +120,7 @@ async function ensureLazyPostureAccepted(
   cp: DebateCheckpoint,
   seatCfg: ModelSeatConfig,
   transports: OrchestratorTransports,
+  timeoutMs = LAZY_POSTURE_TIMEOUT_MS,
 ): Promise<{
   exchange: PostureExchange | null;
   costs: CallCostEntry[];
@@ -116,7 +137,7 @@ async function ensureLazyPostureAccepted(
     return { exchange: null, costs: [] };
   }
   try {
-    const res = await acceptPostureForSeat(cp, seatCfg, transports);
+    const res = await acceptPostureForSeat(cp, seatCfg, transports, timeoutMs);
     return { exchange: res.exchange, costs: res.costs };
   } catch {
     return { exchange: null, costs: [] };
@@ -194,23 +215,30 @@ async function callJudgeWithEmptyRetry(
   seatCfg: ModelSeatConfig,
   cacheKey: string,
   messages: Array<{ role: string; content: string }>,
+  opts: { timeoutMs?: number; emptyRetryElapsedCapMs?: number } = {},
 ): Promise<{
   res: LlmCallResponse;
   retried: boolean;
+  elapsedMs: number;
 }> {
   const maxTok = seatMaxTokens(seatCfg);
+  const timeoutMs = opts.timeoutMs ?? PANEL_CALL_TIMEOUT_MS;
+  const elapsedCapMs = opts.emptyRetryElapsedCapMs ?? EMPTY_RETRY_ELAPSED_CAP_MS;
+  const t0 = Date.now();
   let res = await transports.llm.call({
     stage,
     seat: seatCfg.seat,
     fam: seatCfg.fam,
     model: seatCfg.api_model,
     max_tokens: maxTok,
+    timeout_ms: timeoutMs,
     cache_key: cacheKey,
     conv_id: cacheKey,
     messages,
   });
   let retried = false;
-  if (!String(res.text || '').trim()) {
+  const firstElapsed = Date.now() - t0;
+  if (!String(res.text || '').trim() && firstElapsed < elapsedCapMs) {
     retried = true;
     res = await transports.llm.call({
       stage: `${stage}_EMPTY_RETRY`,
@@ -218,12 +246,13 @@ async function callJudgeWithEmptyRetry(
       fam: seatCfg.fam,
       model: seatCfg.api_model,
       max_tokens: maxTok,
+      timeout_ms: timeoutMs,
       cache_key: cacheKey,
       conv_id: cacheKey,
       messages,
     });
   }
-  return { res, retried };
+  return { res, retried, elapsedMs: Date.now() - t0 };
 }
 
 async function cureSingleSeat(
@@ -263,16 +292,19 @@ async function cureSingleSeat(
   const cacheKey = buildCureCacheKey(cp.run_token, outcome.pool_seat || outcome.seat, null, 'judge');
   const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
 
+  const cureT0 = Date.now();
   const res = await transports.llm.call({
     stage: stageLabel,
     seat: outcome.seat,
     fam: outcome.fam,
     model: outcome.api_model,
     max_tokens: maxTok,
+    timeout_ms: PANEL_CALL_TIMEOUT_MS,
     cache_key: cacheKey,
     conv_id: cacheKey,
     messages: cureMessages,
   });
+  logSlotProgress(stageLabel, outcome.seat, 'cure', Date.now() - cureT0, true);
   const costs: CallCostEntry[] = [
     toCallCostEntry(stageLabel, outcome.seat, outcome.api_model, res),
   ];
@@ -299,16 +331,19 @@ async function cureSingleSeat(
         postureLines,
       );
     const fumMessages = [...thread, { role: 'user', content: fumPrompt }];
+    const fumT0 = Date.now();
     const fumRes = await transports.llm.call({
       stage: `${stageLabel}_FUM`,
       seat: outcome.seat,
       fam: outcome.fam,
       model: outcome.api_model,
       max_tokens: maxTok,
+      timeout_ms: PANEL_CALL_TIMEOUT_MS,
       cache_key: cacheKey,
       conv_id: cacheKey,
       messages: fumMessages,
     });
+    logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
     costs.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
     const fumEval = runCureEvaluate(evaluated.outcome, fumRes.text, cp.flags);
     thread = [...fumMessages, { role: 'assistant', content: fumRes.text }];
@@ -365,24 +400,28 @@ export function stageQrRound(cp: DebateCheckpoint): DebateCheckpoint {
 }
 
 /**
- * Stage 13 (`PANEL_JUDGING`): dispatches all 3 panel judge calls CONCURRENTLY via `Promise.all`,
- * with on-demand lazy posture acceptance (when lazy_accept=true), 1 empty-reply retry,
- * single-slot Reserve substitution, full call_cost preservation, max_tokens + conv_id,
- * and deterministic `runPanelPayloadsForSeat` audit.
+ * Stage 13 (`PANEL_JUDGING`): dispatches ONLY the 3 panel judge calls CONCURRENTLY via `Promise.all`,
+ * with bounded `PANEL_CALL_TIMEOUT_MS` (540s), on-demand lazy posture acceptance (180s),
+ * elapsed-bounded empty-reply retry (<300s), and per-slot timing logs.
+ * If exactly 1 slot fails, persists the 2 succeeded judges immediately and yields `PANEL_RESERVE_SUB`
+ * so Reserve/Alternate substitution never stacks sequentially inside the same 800s invocation.
  */
 export async function stagePanelJudging(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
   if (!cp.seats) throw new Error('PANEL_JUDGING: seats not resolved');
+  const stageT0 = Date.now();
+  logSlotProgress('PANEL_JUDGING', 'all', 'start', 0, true, `slots=${cp.panel_prompts.length}`);
   const newCosts = [...cp.call_costs];
   const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
   const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
-  let subRecord = cp.panel_substitution;
 
   const slotResults = await Promise.all(
     cp.panel_prompts.map(async (p, idx) => {
       const seatCfg = cp.seats!.judges[idx];
+      const slotT0 = Date.now();
+      logSlotProgress('PANEL_JUDGING', p.seat, 'start', 0, true);
       try {
         let msgs = p.messages;
         if (cp.flags.lazy_accept) {
@@ -393,6 +432,7 @@ export async function stagePanelJudging(
             }
             msgs = buildSeatJudgeMessages(cp, seatCfg.seat, existingPe);
           } else if (updatedPostureAccepted[seatCfg.seat] !== true) {
+            const pT0 = Date.now();
             const lazy = await ensureLazyPostureAccepted(cp, seatCfg, transports);
             for (const c of lazy.costs) newCosts.push(c);
             if (lazy.exchange) {
@@ -401,7 +441,9 @@ export async function stagePanelJudging(
             } else {
               updatedPostureAccepted[seatCfg.seat] = false;
             }
-            if (!lazy.exchange || !lazy.exchange.placed) {
+            const placed = Boolean(lazy.exchange && lazy.exchange.placed);
+            logSlotProgress('PANEL_JUDGING', p.seat, 'posture', Date.now() - pT0, placed, lazy.exchange?.status || 'ERROR');
+            if (!placed) {
               throw new Error(
                 `Lazy posture rejected for ${seatCfg.seat} (${lazy.exchange?.status || 'ERROR'})`,
               );
@@ -409,13 +451,16 @@ export async function stagePanelJudging(
             msgs = buildSeatJudgeMessages(cp, seatCfg.seat, lazy.exchange);
           }
         }
-        const { res } = await callJudgeWithEmptyRetry(
+        const jT0 = Date.now();
+        const { res, retried } = await callJudgeWithEmptyRetry(
           transports,
           'PANEL_JUDGING',
           seatCfg,
           `${cp.run_token}:judge:${p.seat}`,
           msgs,
+          { timeoutMs: PANEL_CALL_TIMEOUT_MS },
         );
+        logSlotProgress('PANEL_JUDGING', p.seat, 'judge', Date.now() - jT0, true, retried ? 'retried=true' : undefined);
         newCosts.push(toCallCostEntry('PANEL_JUDGING', p.seat, p.api_model, res));
         const parsed = parseJudgeSeatResponse(
           seatCfg,
@@ -427,11 +472,13 @@ export async function stagePanelJudging(
         const audited = runPanelPayloadsForSeat(parsed, cp.rounds);
         return { ok: true as const, idx, outcome: audited.outcome };
       } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        logSlotProgress('PANEL_JUDGING', p.seat, 'fail', Date.now() - slotT0, false, reason.slice(0, 120));
         return {
           ok: false as const,
           idx,
           seat: p.seat,
-          reason: err instanceof Error ? err.message : String(err),
+          reason,
         };
       }
     }),
@@ -439,87 +486,179 @@ export async function stagePanelJudging(
 
   const failedSlots = slotResults.filter(r => !r.ok);
   if (failedSlots.length > 1) {
+    logSlotProgress('PANEL_JUDGING', 'all', 'fail', Date.now() - stageT0, false, `failed=${failedSlots.length}`);
     throw new Error(`PANEL_JUDGING: ${failedSlots.length} panel slots failed (max 1 reserve substitution)`);
   }
 
-  const outcomes: JudgeSeatOutcome[] = [];
-  for (const r of slotResults) {
-    if (r.ok) {
-      outcomes.push(r.outcome);
+  const succeededOutcomes = slotResults.filter(r => r.ok).map(r => r.outcome);
+  if (failedSlots.length === 1) {
+    const failed = failedSlots[0];
+    const pendingSub: PendingPanelSub = {
+      failed_slot_idx: failed.idx,
+      failed_seat: failed.seat,
+      failed_reason: failed.reason,
+      succeeded_outcomes: succeededOutcomes,
+    };
+    logSlotProgress(
+      'PANEL_JUDGING',
+      failed.seat,
+      'yield_reserve',
+      Date.now() - stageT0,
+      true,
+      `slot=${failed.idx} saved=${succeededOutcomes.length}`,
+    );
+    return {
+      ...cp,
+      posture_exchanges: updatedPostureExchanges,
+      posture_accepted: updatedPostureAccepted,
+      panel_judgments: succeededOutcomes,
+      pending_panel_sub: pendingSub,
+      call_costs: newCosts,
+      stage_cursor: 'PANEL_RESERVE_SUB',
+    };
+  }
+
+  logSlotProgress('PANEL_JUDGING', 'all', 'done', Date.now() - stageT0, true, `seated=${succeededOutcomes.length}`);
+  return {
+    ...cp,
+    posture_exchanges: updatedPostureExchanges,
+    posture_accepted: updatedPostureAccepted,
+    panel_judgments: succeededOutcomes,
+    pending_panel_sub: null,
+    call_costs: newCosts,
+    stage_cursor: 'PANEL_CURING',
+  };
+}
+
+/**
+ * Stage 13b (`PANEL_RESERVE_SUB`): dedicated checkpointed Reserve/Alternate substitution stage.
+ * Runs ONLY when exactly 1 panel slot failed in `PANEL_JUDGING`, merging the substitute in exact
+ * slot order with the 2 saved panel outcomes before advancing to `PANEL_CURING`.
+ */
+export async function stagePanelReserveSub(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  if (!cp.seats) throw new Error('PANEL_RESERVE_SUB: seats not resolved');
+  const pending = cp.pending_panel_sub;
+  if (!pending) {
+    throw new Error('PANEL_RESERVE_SUB: missing pending_panel_sub');
+  }
+
+  const stageT0 = Date.now();
+  logSlotProgress(
+    'PANEL_RESERVE_SUB',
+    pending.failed_seat,
+    'start',
+    0,
+    true,
+    `slot=${pending.failed_slot_idx}`,
+  );
+  const newCosts = [...cp.call_costs];
+  const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
+  const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
+
+  const alreadyInPanel = new Set(cp.seats.judges.map(j => j.seat));
+  const subCandidates: ModelSeatConfig[] = [
+    ...(cp.seats.reserve ? [cp.seats.reserve] : []),
+    ...cp.seats.alternates.filter(
+      a => !alreadyInPanel.has(a.seat) && a.seat !== cp.seats!.reserve?.seat,
+    ),
+  ];
+  if (subCandidates.length === 0) {
+    logSlotProgress('PANEL_RESERVE_SUB', pending.failed_seat, 'fail', Date.now() - stageT0, false, 'no_reserve');
+    throw new Error(
+      `PANEL_RESERVE_SUB: slot ${pending.failed_slot_idx} (${pending.failed_seat}) failed and no reserve seat is available`,
+    );
+  }
+
+  let chosenSub: ModelSeatConfig | null = null;
+  let chosenPe: PostureExchange | null = null;
+  const rejectedSubs: string[] = [];
+  for (const cand of subCandidates) {
+    if (updatedPostureAccepted[cand.seat] === false) {
+      rejectedSubs.push(`${cand.seat}:REFUSED_PREV`);
       continue;
     }
-    const alreadyInPanel = new Set(cp.seats.judges.map(j => j.seat));
-    const subCandidates: ModelSeatConfig[] = [
-      ...(cp.seats.reserve ? [cp.seats.reserve] : []),
-      ...cp.seats.alternates.filter(
-        a => !alreadyInPanel.has(a.seat) && a.seat !== cp.seats!.reserve?.seat,
-      ),
-    ];
-    if (subCandidates.length === 0) {
-      throw new Error(`PANEL_JUDGING: slot ${r.idx} (${r.seat}) failed and no reserve seat is available`);
-    }
-    let chosenSub: ModelSeatConfig | null = null;
-    let chosenPe: PostureExchange | null = null;
-    const rejectedSubs: string[] = [];
-    for (const cand of subCandidates) {
-      if (updatedPostureAccepted[cand.seat] === false) {
-        rejectedSubs.push(`${cand.seat}:REFUSED_PREV`);
+    let candPe: PostureExchange | null = updatedPostureExchanges[cand.seat] || null;
+    if (cp.flags.lazy_accept) {
+      if (!candPe && updatedPostureAccepted[cand.seat] !== true) {
+        const pT0 = Date.now();
+        const lazy = await ensureLazyPostureAccepted(cp, cand, transports);
+        for (const c of lazy.costs) newCosts.push(c);
+        if (lazy.exchange) {
+          candPe = lazy.exchange;
+          updatedPostureExchanges[cand.seat] = lazy.exchange;
+          updatedPostureAccepted[cand.seat] = lazy.exchange.placed;
+        } else {
+          updatedPostureAccepted[cand.seat] = false;
+        }
+        logSlotProgress(
+          'PANEL_RESERVE_SUB',
+          cand.seat,
+          'posture',
+          Date.now() - pT0,
+          Boolean(lazy.exchange?.placed),
+          lazy.exchange?.status || 'ERROR',
+        );
+      }
+      if (updatedPostureAccepted[cand.seat] !== true && (!candPe || !candPe.placed)) {
+        rejectedSubs.push(`${cand.seat}:${candPe?.status || 'ERROR'}`);
         continue;
       }
-      let candPe: PostureExchange | null = updatedPostureExchanges[cand.seat] || null;
-      if (cp.flags.lazy_accept) {
-        if (!candPe && updatedPostureAccepted[cand.seat] !== true) {
-          const lazy = await ensureLazyPostureAccepted(cp, cand, transports);
-          for (const c of lazy.costs) newCosts.push(c);
-          if (lazy.exchange) {
-            candPe = lazy.exchange;
-            updatedPostureExchanges[cand.seat] = lazy.exchange;
-            updatedPostureAccepted[cand.seat] = lazy.exchange.placed;
-          } else {
-            updatedPostureAccepted[cand.seat] = false;
-          }
-        }
-        if (updatedPostureAccepted[cand.seat] !== true && (!candPe || !candPe.placed)) {
-          rejectedSubs.push(`${cand.seat}:${candPe?.status || 'ERROR'}`);
-          continue;
-        }
-      }
-      chosenSub = cand;
-      chosenPe = candPe;
-      break;
     }
-    if (!chosenSub) {
-      throw new Error(
-        `PANEL_JUDGING: slot ${r.idx} (${r.seat}) failed and no substitute accepted posture (${rejectedSubs.join(', ')})`,
-      );
-    }
-    const reserveMsgs = buildSeatJudgeMessages(cp, chosenSub.seat, chosenPe);
-    const { res, retried } = await callJudgeWithEmptyRetry(
-      transports,
-      'RESERVE_JUDGING',
-      chosenSub,
-      `${cp.run_token}:judge:${chosenSub.seat}`,
-      reserveMsgs,
-    );
-    newCosts.push(toCallCostEntry('RESERVE_JUDGING', chosenSub.seat, chosenSub.api_model, res));
-    subRecord = {
-      slot: r.idx,
-      failed_seat: r.seat,
-      substitute: chosenSub.seat,
-      reason: r.reason,
-      at: new Date().toISOString(),
-      retried,
-    };
-    const parsed = parseJudgeSeatResponse(
-      chosenSub,
-      'reserve',
-      res.text,
-      reserveMsgs,
-      res.finish_reason,
-    );
-    const audited = runPanelPayloadsForSeat(parsed, cp.rounds);
-    outcomes.push(audited.outcome);
+    chosenSub = cand;
+    chosenPe = candPe;
+    break;
   }
+
+  if (!chosenSub) {
+    logSlotProgress('PANEL_RESERVE_SUB', pending.failed_seat, 'fail', Date.now() - stageT0, false, 'no_accepted_sub');
+    throw new Error(
+      `PANEL_RESERVE_SUB: slot ${pending.failed_slot_idx} (${pending.failed_seat}) failed and no substitute accepted posture (${rejectedSubs.join(', ')})`,
+    );
+  }
+
+  const reserveMsgs = buildSeatJudgeMessages(cp, chosenSub.seat, chosenPe);
+  const jT0 = Date.now();
+  const { res, retried } = await callJudgeWithEmptyRetry(
+    transports,
+    'RESERVE_JUDGING',
+    chosenSub,
+    `${cp.run_token}:judge:${chosenSub.seat}`,
+    reserveMsgs,
+    { timeoutMs: PANEL_CALL_TIMEOUT_MS },
+  );
+  logSlotProgress(
+    'PANEL_RESERVE_SUB',
+    chosenSub.seat,
+    'judge',
+    Date.now() - jT0,
+    true,
+    retried ? 'retried=true' : undefined,
+  );
+  newCosts.push(toCallCostEntry('RESERVE_JUDGING', chosenSub.seat, chosenSub.api_model, res));
+
+  const subRecord = {
+    slot: pending.failed_slot_idx,
+    failed_seat: pending.failed_seat,
+    substitute: chosenSub.seat,
+    reason: pending.failed_reason,
+    at: new Date().toISOString(),
+    retried,
+  };
+  const parsed = parseJudgeSeatResponse(
+    chosenSub,
+    'reserve',
+    res.text,
+    reserveMsgs,
+    res.finish_reason,
+  );
+  const audited = runPanelPayloadsForSeat(parsed, cp.rounds);
+
+  const outcomes = [...pending.succeeded_outcomes];
+  outcomes.splice(pending.failed_slot_idx, 0, audited.outcome);
+  logSlotProgress('PANEL_RESERVE_SUB', chosenSub.seat, 'done', Date.now() - stageT0, true, `seated=${outcomes.length}`);
 
   return {
     ...cp,
@@ -527,6 +666,7 @@ export async function stagePanelJudging(
     posture_accepted: updatedPostureAccepted,
     panel_judgments: outcomes,
     panel_substitution: subRecord,
+    pending_panel_sub: null,
     call_costs: newCosts,
     stage_cursor: 'PANEL_CURING',
   };
@@ -541,6 +681,8 @@ export async function stagePanelCuring(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
+  const stageT0 = Date.now();
+  logSlotProgress('PANEL_CURING', 'all', 'start', 0, true, `judges=${cp.panel_judgments.length}`);
   const newCosts = [...cp.call_costs];
   const curedResults = await Promise.all(
     cp.panel_judgments.map(j => cureSingleSeat(cp, j, transports, 'PANEL_CURING')),
@@ -551,6 +693,7 @@ export async function stagePanelCuring(
     updated.push(r.outcome);
     for (const c of r.costs) newCosts.push(c);
   }
+  logSlotProgress('PANEL_CURING', 'all', 'done', Date.now() - stageT0, true);
 
   return {
     ...cp,
@@ -674,28 +817,24 @@ function toBnsFacts(cp: DebateCheckpoint): BnsFactSpec[] {
   }));
 }
 
-async function runSeatSendBackAndGate(
+async function runSeatSendBackOnly(
   cp: DebateCheckpoint,
   outcome: JudgeSeatOutcome,
   transports: OrchestratorTransports | undefined,
-  seatRole: 'panel' | 'alternate',
   stagePrefix: string,
 ): Promise<{
-  outcome: JudgeSeatOutcome;
-  logs: EnforcerLogEntry[];
+  pending: PendingSendbackSeatResult | null;
   costs: CallCostEntry[];
   itemsSent: number;
 }> {
-  const bnsFacts = toBnsFacts(cp);
   const seatRawSb: SendBackItemSpec[] = Array.isArray(outcome.sb_items)
     ? (outcome.sb_items as unknown as SendBackItemSpec[])
     : [];
   const sbBuilt = runSendBackBuild(seatRawSb, cp.flags);
   const costs: CallCostEntry[] = [];
-  const extraLogs: EnforcerLogEntry[] = [];
 
   if (sbBuilt.items.length === 0 || !transports) {
-    return { outcome, logs: [], costs, itemsSent: sbBuilt.items.length };
+    return { pending: null, costs, itemsSent: sbBuilt.items.length };
   }
 
   const baseThread = outcome.conversation_messages || [];
@@ -703,9 +842,9 @@ async function runSeatSendBackAndGate(
   const sbPrompt = buildSendBackUserPrompt(
     sbBuilt.items.map(it => ({
       sid: it.sid,
-      rule: it.rule,
+      rule: String(it.rule || 'E-ANS'),
       flagged_line: it.line || null,
-      reason: String(it.why || it.rule),
+      reason: String(it.why || it.rule || 'E-ANS'),
     })),
     tail,
   );
@@ -713,25 +852,59 @@ async function runSeatSendBackAndGate(
   const cacheKey = buildCureCacheKey(cp.run_token, outcome.pool_seat || outcome.seat, null, 'judge');
   const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
 
+  const sbT0 = Date.now();
   const sbRes = await transports.llm.call({
     stage: `${stagePrefix}_SENDBACK`,
     seat: outcome.seat,
     fam: outcome.fam,
     model: outcome.api_model,
     max_tokens: maxTok,
+    timeout_ms: PANEL_CALL_TIMEOUT_MS,
     cache_key: cacheKey,
     conv_id: cacheKey,
     messages: sbMessages,
   });
+  logSlotProgress(`${stagePrefix}_SENDBACK`, outcome.seat, 'sendback', Date.now() - sbT0, true, `items=${sbBuilt.items.length}`);
   costs.push(toCallCostEntry(`${stagePrefix}_SENDBACK`, outcome.seat, outcome.api_model, sbRes));
 
+  return {
+    pending: {
+      seat: outcome.seat,
+      sb_items: sbBuilt.items,
+      sb_reply: sbRes.text,
+      sb_messages: sbMessages,
+      tail,
+    },
+    costs,
+    itemsSent: sbBuilt.items.length,
+  };
+}
+
+async function runSeatRereadAndGateFromPending(
+  cp: DebateCheckpoint,
+  outcome: JudgeSeatOutcome,
+  pending: PendingSendbackSeatResult,
+  transports: OrchestratorTransports | undefined,
+  seatRole: 'panel' | 'alternate',
+  stagePrefix: string,
+): Promise<{
+  outcome: JudgeSeatOutcome;
+  logs: EnforcerLogEntry[];
+  costs: CallCostEntry[];
+}> {
+  const bnsFacts = toBnsFacts(cp);
+  const costs: CallCostEntry[] = [];
+  const extraLogs: EnforcerLogEntry[] = [];
+  const cacheKey = buildCureCacheKey(cp.run_token, outcome.pool_seat || outcome.seat, null, 'judge');
+  const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
+
   // Optional Second-Reading (Reread) Enforcer call on replaced CHANGE TO lines
-  const parsedSb = parseSendBackReply(sbRes.text);
-  const changedItems = sbBuilt.items.filter(
+  const parsedSb = parseSendBackReply(pending.sb_reply);
+  const changedItems = pending.sb_items.filter(
     it => parsedSb[it.sid]?.ans === 'CHANGE' && parsedSb[it.sid]?.to,
   );
   const enf = cp.seats?.enforcer || null;
-  if (changedItems.length > 0 && enf) {
+  if (changedItems.length > 0 && enf && transports) {
     const rrCacheKey = `${cp.run_token}:judge_enforcer:${enf.seat}`;
     const rrBlock = changedItems
       .map(
@@ -740,16 +913,19 @@ async function runSeatSendBackAndGate(
       )
       .join('\n\n');
     const rrMsgs = buildRereadMessages(cp.rounds, rrBlock);
+    const rrT0 = Date.now();
     const rrRes = await transports.llm.call({
       stage: `${stagePrefix}_REREAD`,
       seat: enf.seat,
       fam: enf.fam,
       model: enf.api_model,
       max_tokens: seatMaxTokens(enf),
+      timeout_ms: PANEL_CALL_TIMEOUT_MS,
       cache_key: rrCacheKey,
       conv_id: rrCacheKey,
       messages: rrMsgs,
     });
+    logSlotProgress(`${stagePrefix}_REREAD`, enf.seat, 'reread', Date.now() - rrT0, true, `for=${outcome.seat}`);
     costs.push(toCallCostEntry(`${stagePrefix}_REREAD`, enf.seat, enf.api_model, rrRes));
     extraLogs.push({
       run_token: cp.run_token,
@@ -769,16 +945,16 @@ async function runSeatSendBackAndGate(
   // First pass: apply Send-Back and discover any live Gate items
   const preGate = runRereadAndGate(
     outcome,
-    sbBuilt.items,
-    sbRes.text,
+    pending.sb_items,
+    pending.sb_reply,
     null,
     bnsFacts,
     cp.run_token,
     seatRole,
   );
-  let thread = [...sbMessages, { role: 'assistant', content: sbRes.text }];
+  let thread = [...pending.sb_messages, { role: 'assistant', content: pending.sb_reply }];
 
-  if (preGate.gate_items.length > 0) {
+  if (preGate.gate_items.length > 0 && transports) {
     const gatePrompt = buildGateUserPrompt(
       preGate.gate_items.map(g => ({
         gid: g.gid,
@@ -789,25 +965,28 @@ async function runSeatSendBackAndGate(
       })),
       true,
       false,
-      tail,
+      pending.tail,
     );
     const gateMessages = [...thread, { role: 'user', content: gatePrompt }];
+    const gT0 = Date.now();
     const gateRes = await transports.llm.call({
       stage: `${stagePrefix}_GATE`,
       seat: outcome.seat,
       fam: outcome.fam,
       model: outcome.api_model,
       max_tokens: maxTok,
+      timeout_ms: PANEL_CALL_TIMEOUT_MS,
       cache_key: cacheKey,
       conv_id: cacheKey,
       messages: gateMessages,
     });
+    logSlotProgress(`${stagePrefix}_GATE`, outcome.seat, 'gate', Date.now() - gT0, true, `items=${preGate.gate_items.length}`);
     costs.push(toCallCostEntry(`${stagePrefix}_GATE`, outcome.seat, outcome.api_model, gateRes));
     thread = [...gateMessages, { role: 'assistant', content: gateRes.text }];
     const postGate = runRereadAndGate(
       outcome,
-      sbBuilt.items,
-      sbRes.text,
+      pending.sb_items,
+      pending.sb_reply,
       gateRes.text,
       bnsFacts,
       cp.run_token,
@@ -817,7 +996,6 @@ async function runSeatSendBackAndGate(
       outcome: { ...postGate.outcome, conversation_messages: thread },
       logs: [...extraLogs, ...postGate.logs],
       costs,
-      itemsSent: sbBuilt.items.length,
     };
   }
 
@@ -825,50 +1003,166 @@ async function runSeatSendBackAndGate(
     outcome: { ...preGate.outcome, conversation_messages: thread },
     logs: [...extraLogs, ...preGate.logs],
     costs,
-    itemsSent: sbBuilt.items.length,
+  };
+}
+
+async function runSeatSendBackAndGate(
+  cp: DebateCheckpoint,
+  outcome: JudgeSeatOutcome,
+  transports: OrchestratorTransports | undefined,
+  seatRole: 'panel' | 'alternate',
+  stagePrefix: string,
+): Promise<{
+  outcome: JudgeSeatOutcome;
+  logs: EnforcerLogEntry[];
+  costs: CallCostEntry[];
+  itemsSent: number;
+}> {
+  const sb = await runSeatSendBackOnly(cp, outcome, transports, stagePrefix);
+  if (!sb.pending) {
+    return { outcome, logs: [], costs: sb.costs, itemsSent: sb.itemsSent };
+  }
+  const rg = await runSeatRereadAndGateFromPending(
+    cp,
+    outcome,
+    sb.pending,
+    transports,
+    seatRole,
+    stagePrefix,
+  );
+  return {
+    outcome: rg.outcome,
+    logs: rg.logs,
+    costs: [...sb.costs, ...rg.costs],
+    itemsSent: sb.itemsSent,
   };
 }
 
 /**
- * Stage 16 (`SENDBACK_REREAD_GATE`): enforces Rev 45 v2 Trim D-d2 (`E-ASSUME` toggle),
- * runs per-seat Send-Back -> Reread -> Gate concurrently when send-back items exist, and
- * routes to `ALTERNATE_PASS_1` if any panel seat ends removed (`drv_uncured > 0`).
+ * Stage 16a (`SENDBACK_REREAD_GATE` / `SENDBACK_ONLY`): enforces Rev 45 v2 Trim D-d2 (`E-ASSUME` toggle),
+ * runs ONLY the per-seat Send-Back LLM calls concurrently via `Promise.all`.
+ * When any judge received a send-back, persists `pending_sendback_results` and yields `REREAD_AND_GATE`
+ * so a slow judge never stacks Send-Back + Reread + Gate sequentially inside one 800s invocation.
+ * When no judge received a send-back, advances straight to `ALTERNATE_PASS_1` (if any removed) or post-alternates.
  */
 export async function stageSendbackRereadGate(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
+  const stageT0 = Date.now();
+  logSlotProgress('SENDBACK_REREAD_GATE', 'all', 'start', 0, true, `judges=${cp.panel_judgments.length}`);
   const globalBuilt = runSendBackBuild(
     cp.flags.assume_enforce ? [{ sid: 'S1', rule: 'E-ASSUME', why: 'assume_enforce active' }] : [],
     cp.flags,
   );
   const newCosts = [...cp.call_costs];
-  const newLogs = [...cp.enforcer_log];
   let totalItemsSent = globalBuilt.items.length;
+
+  const sbResults = await Promise.all(
+    cp.panel_judgments.map(async j => {
+      const r = await runSeatSendBackOnly(cp, j, transports, 'PANEL');
+      for (const c of r.costs) newCosts.push(c);
+      totalItemsSent += r.itemsSent;
+      return r.pending;
+    }),
+  );
+
+  const pendingEntries = sbResults.filter((x): x is PendingSendbackSeatResult => x !== null);
+  const sendbackSummary = {
+    assume_injected: globalBuilt.assume_injected,
+    assume_silence_exempt: globalBuilt.assume_silence_exempt,
+    items_sent: totalItemsSent,
+  };
+
+  if (pendingEntries.length > 0) {
+    logSlotProgress(
+      'SENDBACK_REREAD_GATE',
+      'all',
+      'yield_reread',
+      Date.now() - stageT0,
+      true,
+      `pending=${pendingEntries.length}`,
+    );
+    return {
+      ...cp,
+      call_costs: newCosts,
+      sendback_summary: sendbackSummary,
+      pending_sendback_results: pendingEntries,
+      stage_cursor: 'REREAD_AND_GATE',
+    };
+  }
+
+  const removedCount = cp.panel_judgments.filter(j => j.removed).length;
+  const nextStage = removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp);
+  logSlotProgress('SENDBACK_REREAD_GATE', 'all', 'done', Date.now() - stageT0, true, `next=${nextStage}`);
+
+  return {
+    ...cp,
+    call_costs: newCosts,
+    sendback_summary: sendbackSummary,
+    pending_sendback_results: null,
+    panel_meta: {
+      ...(cp.panel_meta || {}),
+      alt_needed: removedCount > 0,
+    },
+    stage_cursor: nextStage,
+  };
+}
+
+/**
+ * Stage 16b (`REREAD_AND_GATE`): dedicated checkpointed second half of Send-Back -> Reread -> Gate.
+ * Consumes `cp.pending_sendback_results`, runs Enforcer Reread + Judge Gate concurrently across
+ * affected panel seats, clears `pending_sendback_results: null`, and advances to `ALTERNATE_PASS_1`
+ * (when any panel seat ended removed) or post-alternates.
+ */
+export async function stageRereadAndGate(
+  cp: DebateCheckpoint,
+  transports?: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  if (!Array.isArray(cp.pending_sendback_results)) {
+    throw new Error('REREAD_AND_GATE: missing pending_sendback_results');
+  }
+  const stageT0 = Date.now();
+  logSlotProgress(
+    'REREAD_AND_GATE',
+    'all',
+    'start',
+    0,
+    true,
+    `pending=${cp.pending_sendback_results.length}`,
+  );
+  const pendingBySeat = new Map(cp.pending_sendback_results.map(p => [p.seat, p]));
+  const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
 
   const updatedPanel = await Promise.all(
     cp.panel_judgments.map(async j => {
-      const r = await runSeatSendBackAndGate(cp, j, transports, 'panel', 'PANEL');
+      const pending = pendingBySeat.get(j.seat);
+      if (!pending) return j;
+      const r = await runSeatRereadAndGateFromPending(cp, j, pending, transports, 'panel', 'PANEL');
       for (const l of r.logs) newLogs.push(l);
       for (const c of r.costs) newCosts.push(c);
-      totalItemsSent += r.itemsSent;
       return r.outcome;
     }),
   );
 
   const removedCount = updatedPanel.filter(j => j.removed).length;
   const nextStage = removedCount > 0 ? 'ALTERNATE_PASS_1' : postAlternatesNextStage(cp);
+  logSlotProgress(
+    'REREAD_AND_GATE',
+    'all',
+    'done',
+    Date.now() - stageT0,
+    true,
+    `removed=${removedCount} next=${nextStage}`,
+  );
 
   return {
     ...cp,
     panel_judgments: updatedPanel,
     enforcer_log: newLogs,
     call_costs: newCosts,
-    sendback_summary: {
-      assume_injected: globalBuilt.assume_injected,
-      assume_silence_exempt: globalBuilt.assume_silence_exempt,
-      items_sent: totalItemsSent,
-    },
+    pending_sendback_results: null,
     panel_meta: {
       ...(cp.panel_meta || {}),
       alt_needed: removedCount > 0,
@@ -961,17 +1255,22 @@ async function runAlternatePass(
 
   const role: JudgeSeatOutcome['role'] = passNum === 1 ? 'alternate' : 'r2_alternate';
   const stageName = passNum === 1 ? 'ALTERNATE_PASS_1' : 'ALTERNATE_PASS_2';
+  const stageT0 = Date.now();
+  logSlotProgress(stageName, 'all', 'start', 0, true, `seats=${acceptedPool.length}`);
 
   const altOutcomes = await Promise.all(
     acceptedPool.map(async ({ seatCfg, pe: altPe }) => {
       const msgs = buildSeatJudgeMessages(cp, seatCfg.seat, altPe);
-      const { res } = await callJudgeWithEmptyRetry(
+      const jT0 = Date.now();
+      const { res, retried } = await callJudgeWithEmptyRetry(
         transports,
         stageName,
         seatCfg,
         `${cp.run_token}:judge:${seatCfg.seat}`,
         msgs,
+        { timeoutMs: PANEL_CALL_TIMEOUT_MS },
       );
+      logSlotProgress(stageName, seatCfg.seat, 'judge', Date.now() - jT0, true, retried ? 'retried=true' : undefined);
       newCosts.push(toCallCostEntry(stageName, seatCfg.seat, seatCfg.api_model, res));
       const parsed = parseJudgeSeatResponse(seatCfg, role, res.text, msgs, res.finish_reason);
       const audited = runPanelPayloadsForSeat(parsed, cp.rounds);
@@ -989,6 +1288,7 @@ async function runAlternatePass(
       return gated.outcome;
     }),
   );
+  logSlotProgress(stageName, 'all', 'done', Date.now() - stageT0, true, `completed=${altOutcomes.length}`);
 
   const nextAlt1 = passNum === 1 ? [...cp.alt1_judgments, ...altOutcomes] : cp.alt1_judgments;
   const nextAlt2 = passNum === 2 ? [...cp.alt2_judgments, ...altOutcomes] : cp.alt2_judgments;

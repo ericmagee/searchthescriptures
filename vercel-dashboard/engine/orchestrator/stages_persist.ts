@@ -330,7 +330,7 @@ export function formatDebateMarkdown(cp: DebateCheckpoint, incomplete = false): 
     .join('\n\n');
 }
 
-function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean, errMsg?: string): Record<string, unknown> {
+export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean, errMsg?: string): Record<string, unknown> {
   const tokens = buildDebateRowTokensPayload(cp.run_token, cp.call_costs);
   const date = String(cp.created_at || new Date().toISOString()).slice(0, 10);
   const reviewNotes = [
@@ -341,6 +341,7 @@ function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean, errMsg
 
   const body: Record<string, unknown> = {
     variant: 'ORACLE_DEBATE_V1',
+    engine: cp.request?.challenger?.engine || cp.request?.defender?.engine || 'unknown',
     topic: cp.request.topic,
     run_token: cp.run_token,
     debate_date: date,
@@ -431,7 +432,8 @@ export async function stageEarlySave(
       save_failed: false,
       stage_cursor: 'PANEL_BUILD',
     };
-  } catch {
+  } catch (err) {
+    console.error('[debate-engine-ts] EARLY_SAVE record_debate_row failed:', err);
     return {
       ...cp,
       save_failed: true,
@@ -485,10 +487,18 @@ export async function stagePersistAndDrive(
     };
   }
 
+  let debateId = cp.debate_id;
+  if (debateId == null) {
+    const savedRow = await transports.db.recordDebateRow({
+      payload: buildRecordDebateRowBody(cp, false),
+    });
+    debateId = savedRow.debate_id;
+  }
+
   // 1. odv1_record_panel_substitution
   if (cp.panel_substitution) {
     const subRes = await transports.db.recordPanelSubstitution({
-      p_debate_id: cp.debate_id,
+      p_debate_id: debateId,
       p_substitution: {
         slot: cp.panel_substitution.slot,
         failed_seat: cp.panel_substitution.failed_seat,
@@ -521,7 +531,7 @@ export async function stagePersistAndDrive(
       verdict_raw: r.raw_text,
     }));
     const altRes = await transports.db.recordPanelAlternates({
-      p_debate_id: cp.debate_id,
+      p_debate_id: debateId,
       p_alternates: pAlternates,
       p_drv_removed: pDrvRemoved,
     });
@@ -535,7 +545,7 @@ export async function stagePersistAndDrive(
   for (const j of judgmentsToWrite) {
     const jRes = await transports.db.recordDebateJudgment({
       payload: {
-        debate_id: cp.debate_id,
+        debate_id: debateId,
         judge_seat: j.seat,
         judge_api_model: j.api_model,
         verdict_raw: j.raw_text,
@@ -560,9 +570,9 @@ export async function stagePersistAndDrive(
   // 4. record_enforcer_log (deduped >= 2000c prompt_sent/full_reply)
   if (cp.enforcer_log.length) {
     const dedupedRows = dedupeEnforcerLogRows(cp.enforcer_log);
-    if (transports.db.recordEnforcerLogBatch && cp.debate_id != null) {
+    if (transports.db.recordEnforcerLogBatch && debateId != null) {
       await transports.db.recordEnforcerLogBatch({
-        p_debate_id: cp.debate_id,
+        p_debate_id: debateId,
         p_run_token: cp.run_token,
         p_rows: dedupedRows,
       });
@@ -573,7 +583,7 @@ export async function stagePersistAndDrive(
 
   // 5. derive_debate_outcome (exact live 1-parameter contract { p_debate_id } ONLY -- A-1; assert written !== false and judged_by parity)
   const derived = await transports.db.deriveDebateOutcome({
-    p_debate_id: cp.debate_id,
+    p_debate_id: debateId,
   });
   if (derived.written === false) {
     throw new Error('FAIL-CLOSED: derive_debate_outcome returned written=false');
@@ -594,6 +604,8 @@ export async function stagePersistAndDrive(
   // 7. Save to Drive (14-section Markdown + exact live filename)
   const updatedCp: DebateCheckpoint = {
     ...cp,
+    debate_id: debateId,
+    save_failed: false,
     panel_meta: {
       prompts_sent: cp.panel_meta?.prompts_sent || [],
       panel_effective: panelEffective,

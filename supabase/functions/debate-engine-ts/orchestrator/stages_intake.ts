@@ -150,6 +150,7 @@ export async function acceptPostureForSeat(
   cp: DebateCheckpoint,
   m: ModelSeatConfig,
   transports: OrchestratorTransports,
+  timeoutMs?: number,
 ): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
   const costs: CallCostEntry[] = [];
   const temp = postureTemperature(m);
@@ -164,6 +165,7 @@ export async function acceptPostureForSeat(
       model: m.api_model,
       max_tokens: maxTok,
       temperature: temp,
+      ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
       messages: [firstUserMsg],
     });
     costs.push(
@@ -208,6 +210,7 @@ export async function acceptPostureForSeat(
       model: m.api_model,
       max_tokens: maxTok,
       temperature: temp,
+      ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
       messages: [...msgs, retUserMsg],
     });
     costs.push(

@@ -465,12 +465,19 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       const autoChain = body.auto_chain !== false;
       const executeStart = async (): Promise<Record<string, unknown>> => {
         const t0 = Date.now();
+        console.log(
+          `[debate-engine-ts] stage=${initial.stage_cursor} seat=router phase=start ms=0 ok=true run_token=${initial.run_token}`,
+        );
         try {
           if (transports.checkpoints) {
             await transports.checkpoints.save(initial.run_token, initial);
           }
           const stepped = await stepDebate(initial, transports);
-          emitStageMetric(options, initial.stage_cursor, stepped.error ? 'error' : 'ok', Date.now() - t0);
+          const elapsed = Date.now() - t0;
+          console.log(
+            `[debate-engine-ts] stage=${initial.stage_cursor} seat=router phase=done ms=${elapsed} ok=${!stepped.error} next=${stepped.stage_cursor} run_token=${stepped.run_token}`,
+          );
+          emitStageMetric(options, initial.stage_cursor, stepped.error ? 'error' : 'ok', elapsed);
           const chained =
             !stepped.done && autoChain
               ? scheduleAutoChain(req, stepped.run_token, stepped.stage_cursor, options, {
@@ -483,7 +490,11 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
             auto_chained: chained,
           };
         } catch (err) {
-          emitStageMetric(options, initial.stage_cursor, 'error', Date.now() - t0);
+          const elapsed = Date.now() - t0;
+          console.log(
+            `[debate-engine-ts] stage=${initial.stage_cursor} seat=router phase=error ms=${elapsed} ok=false run_token=${initial.run_token}`,
+          );
+          emitStageMetric(options, initial.stage_cursor, 'error', elapsed);
           throw err;
         }
       };
@@ -539,15 +550,26 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
         const runAsyncStep = async (): Promise<void> => {
           const t0 = Date.now();
           let latestCp: DebateCheckpoint = existing;
+          console.log(
+            `[debate-engine-ts] stage=${existing.stage_cursor} seat=router phase=start ms=0 ok=true run_token=${existing.run_token}`,
+          );
           try {
             const stepped = await stepDebate(existing, transports);
             latestCp = stepped;
-            emitStageMetric(options, existing.stage_cursor, stepped.error ? 'error' : 'ok', Date.now() - t0);
+            const elapsed = Date.now() - t0;
+            console.log(
+              `[debate-engine-ts] stage=${existing.stage_cursor} seat=router phase=done ms=${elapsed} ok=${!stepped.error} next=${stepped.stage_cursor} run_token=${stepped.run_token}`,
+            );
+            emitStageMetric(options, existing.stage_cursor, stepped.error ? 'error' : 'ok', elapsed);
             if (!stepped.done && autoChain) {
               await triggerAutoChainPost(req, stepped.run_token, stepped.stage_cursor, options);
             }
           } catch (err) {
-            emitStageMetric(options, existing.stage_cursor, 'error', Date.now() - t0);
+            const elapsed = Date.now() - t0;
+            console.log(
+              `[debate-engine-ts] stage=${existing.stage_cursor} seat=router phase=error ms=${elapsed} ok=false run_token=${existing.run_token}`,
+            );
+            emitStageMetric(options, existing.stage_cursor, 'error', elapsed);
             console.error(`[debate-engine-ts] async stage ${existing.stage_cursor} failed:`, err);
             await persistAsyncFailure(transports, latestCp, `ASYNC_STEP(${latestCp.stage_cursor})`, err);
           }
@@ -568,9 +590,16 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
 
       const executeStep = async (): Promise<Record<string, unknown>> => {
         const t0 = Date.now();
+        console.log(
+          `[debate-engine-ts] stage=${existing.stage_cursor} seat=router phase=start ms=0 ok=true run_token=${existing.run_token}`,
+        );
         try {
           const stepped = await stepDebate(existing, transports);
-          emitStageMetric(options, existing.stage_cursor, stepped.error ? 'error' : 'ok', Date.now() - t0);
+          const elapsed = Date.now() - t0;
+          console.log(
+            `[debate-engine-ts] stage=${existing.stage_cursor} seat=router phase=done ms=${elapsed} ok=${!stepped.error} next=${stepped.stage_cursor} run_token=${stepped.run_token}`,
+          );
+          emitStageMetric(options, existing.stage_cursor, stepped.error ? 'error' : 'ok', elapsed);
           const chained =
             !stepped.done && autoChain
               ? scheduleAutoChain(req, stepped.run_token, stepped.stage_cursor, options, {
@@ -583,7 +612,11 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
             auto_chained: chained,
           };
         } catch (err) {
-          emitStageMetric(options, existing.stage_cursor, 'error', Date.now() - t0);
+          const elapsed = Date.now() - t0;
+          console.log(
+            `[debate-engine-ts] stage=${existing.stage_cursor} seat=router phase=error ms=${elapsed} ok=false run_token=${existing.run_token}`,
+          );
+          emitStageMetric(options, existing.stage_cursor, 'error', elapsed);
           throw err;
         }
       };

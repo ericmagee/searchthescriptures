@@ -15,7 +15,9 @@ import {
   stagePanelBuild,
   stagePanelCuring,
   stagePanelJudging,
+  stagePanelReserveSub,
   stageQrRound,
+  stageRereadAndGate,
   stageScorePanel,
   stageSendbackRereadGate,
 } from './stages_panel.ts';
@@ -61,9 +63,12 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'PANEL_BUILD',
   'QR_ROUND',
   'PANEL_JUDGING',
+  'PANEL_RESERVE_SUB',
   'PANEL_CURING',
   'ENFORCERS',
   'SENDBACK_REREAD_GATE',
+  'SENDBACK_ONLY',
+  'REREAD_AND_GATE',
   'ALTERNATE_PASS_1',
   'ALTERNATE_PASS_2',
   'JUDGE_CONTRADICTION',
@@ -173,6 +178,8 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
     },
     qr_result: null,
     panel_judgments: [],
+    pending_panel_sub: null,
+    pending_sendback_results: null,
     panel_substitution: null,
     alt1_judgments: [],
     alt2_judgments: [],
@@ -254,6 +261,9 @@ export async function stepDebate(
         case 'PANEL_JUDGING':
           next = await stagePanelJudging(cp, transports);
           break;
+        case 'PANEL_RESERVE_SUB':
+          next = await stagePanelReserveSub(cp, transports);
+          break;
         case 'PANEL_CURING':
           next = await stagePanelCuring(cp, transports);
           break;
@@ -261,7 +271,11 @@ export async function stepDebate(
           next = await runStageCompat(stageEnforcers, cp, transports);
           break;
         case 'SENDBACK_REREAD_GATE':
+        case 'SENDBACK_ONLY':
           next = await runStageCompat(stageSendbackRereadGate, cp, transports);
+          break;
+        case 'REREAD_AND_GATE':
+          next = await runStageCompat(stageRereadAndGate, cp, transports);
           break;
         case 'ALTERNATE_PASS_1':
           next = await stageAlternatePass1(cp, transports);

@@ -1,6 +1,7 @@
 import type { CureRuleItemLike, DebateRoundsMap } from '../core/cure.ts';
 import type { FactualAppealClaim, JudgeFactualAppealResult } from '../core/factual_appeal.ts';
 import type { GuardRowLike } from '../core/round_audit.ts';
+import type { SendBackItemSpec } from '../core/sendback.ts';
 import type { ProviderFamily } from '../schemas/provider_adapter.ts';
 import type { ScorePanelResult } from '../handlers/score_panel.ts';
 
@@ -38,9 +39,12 @@ export type StageId =
   | 'PANEL_BUILD'
   | 'QR_ROUND'
   | 'PANEL_JUDGING'
+  | 'PANEL_RESERVE_SUB'
   | 'PANEL_CURING'
   | 'ENFORCERS'
   | 'SENDBACK_REREAD_GATE'
+  | 'SENDBACK_ONLY'
+  | 'REREAD_AND_GATE'
   | 'ALTERNATE_PASS_1'
   | 'ALTERNATE_PASS_2'
   | 'JUDGE_CONTRADICTION'
@@ -202,6 +206,21 @@ export interface PendingRoundRetry {
   pin_misses: string[];
   sheet_rows: VerseRow[];
   l2_sheet_text: string;
+}
+
+export interface PendingPanelSub {
+  failed_slot_idx: number;
+  failed_seat: string;
+  failed_reason: string;
+  succeeded_outcomes: JudgeSeatOutcome[];
+}
+
+export interface PendingSendbackSeatResult {
+  seat: string;
+  sb_items: SendBackItemSpec[];
+  sb_reply: string;
+  sb_messages: Array<{ role: string; content: string }>;
+  tail: string;
 }
 
 export interface JudgeSeatOutcome {
@@ -384,6 +403,8 @@ export interface DebateCheckpoint {
   panel_meta?: PanelMetaData | null;
   qr_result: { ran: boolean; summary: string; qa_text?: string } | null;
   panel_judgments: JudgeSeatOutcome[];
+  pending_panel_sub?: PendingPanelSub | null;
+  pending_sendback_results?: PendingSendbackSeatResult[] | null;
   panel_substitution: {
     slot: number;
     failed_seat: string;
@@ -426,6 +447,7 @@ export interface LlmCallRequest {
   messages: Array<{ role: string; content: string }>;
   max_tokens?: number;
   temperature?: number;
+  timeout_ms?: number;
   cache_key?: string | null;
   conv_id?: string | null;
   extra_body?: Record<string, unknown>;

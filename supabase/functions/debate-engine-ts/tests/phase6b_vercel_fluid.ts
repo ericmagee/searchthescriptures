@@ -1,5 +1,5 @@
 /**
- * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.5).
+ * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.6).
  *
  * Verifies:
  * - V-1: `vercel-dashboard/package.json`, `vercel.json`, `tsconfig.json`, and all 8 static `public/*` files
@@ -21,6 +21,9 @@
  * - V-9: (#1722 v0.9.5) Checkpointed `*B` retry stage split (`ROUND_D1B..ROUND_C4B`): 1 LLM call per `stepDebate`,
  *        JSON checkpoint round-trip of `pending_round_retry`, `BAR.strike` after retry, missing-pending salvage,
  *        and legacy `stageRoundsD1C4` sequential compatibility
+ * - V-10: (#1727/#1728 v0.9.6) Checkpointed `PANEL_RESERVE_SUB` & `REREAD_AND_GATE` splits + per-call `timeout_ms`
+ *         override in `postWithRetry` + per-slot timing logs + `buildRecordDebateRowBody` `engine` field &
+ *         `stagePersistAndDrive` null-`debate_id` fallback creation (`V-10d`)
  */
 
 import crypto from 'node:crypto';
@@ -28,8 +31,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
+import { PANEL_CALL_TIMEOUT_MS } from '../orchestrator/stages_panel.ts';
+import { buildRecordDebateRowBody, stageEarlySave, stagePersistAndDrive } from '../orchestrator/stages_persist.ts';
 import { stageRoundsD1C4 } from '../orchestrator/stages_rounds.ts';
-import { createMockTransports } from '../orchestrator/transports.ts';
+import { createLiveLlmTransport, createMockTransports } from '../orchestrator/transports.ts';
 import { dispatchVercelDebateRequest } from '../../../../vercel-dashboard/lib/vercel_adapter.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -52,7 +57,7 @@ function check(name: string, cond: boolean, detail = ''): void {
 }
 
 async function main(): Promise<void> {
-  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.5) ===');
+  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.6) ===');
 
   // V-1: Config files + all 8 untouched static dashboard files
   const pkg = JSON.parse(fs.readFileSync(path.join(VERCEL_DIR, 'package.json'), 'utf8')) as Record<string, unknown>;
@@ -179,7 +184,7 @@ async function main(): Promise<void> {
   check(
     'V-3 vercel_adapter.ts + synced vercel-dashboard/engine/index.ts emit debate.stage.completed & debate.stage.duration_ms metrics, enqueue waitUntil chain, and honor expected_stage skip',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.9.5' &&
+      healthJson.service_version === '0.9.6' &&
       startResp.status === 202 &&
       chainedUrl === 'https://truth-app-dashboard.vercel.app/api/debate/step' &&
       chainedBody.expected_stage === 'PRE_CHECKS' &&
@@ -634,6 +639,240 @@ async function main(): Promise<void> {
         legacyDone.rounds.CR3 === '[L1] Legacy D3B clean fix.',
       `c2Start=${cp.stage_cursor} c2Calls=${c2StepCalls.length}/${c2bStepCalls.length} d3Calls=${d3StepCalls.length}/${d3bStepCalls.length} d3Costs=${d3Costs.length} salvage=${salvagedD3B.salvage_written} legacy=${legacyDone.stage_cursor}`,
     );
+  }
+
+  // V-10: (#1727 v0.9.6) Checkpointed PANEL_RESERVE_SUB & REREAD_AND_GATE splits + per-call timeout_ms + timing logs
+  {
+    const v10Calls: Array<{ stage: string; seat: string; timeout_ms?: number }> = [];
+    const v10Logs: string[] = [];
+    const origLog = console.log;
+    console.log = (...args: unknown[]) => {
+      const line = args.map(a => String(a)).join(' ');
+      if (line.includes('[debate-engine-ts]')) v10Logs.push(line);
+      else origLog(...args);
+    };
+
+    try {
+      const { transports: v10Transports } = createMockTransports({
+        onLlmCall(req) {
+          v10Calls.push({ stage: req.stage, seat: req.seat, timeout_ms: req.timeout_ms });
+          if (req.stage === 'ACCEPT_POSTURE') {
+            return { text: 'I ACCEPT THIS POSTURE AND WILL BE HELD TO IT.', prompt_tokens: 15, completion_tokens: 10, cost_usd: 0.001, finish_reason: 'stop' };
+          }
+          if (req.stage === 'PANEL_JUDGING' && req.seat === 'judge_2') {
+            throw new Error('Simulated slow judge_2 timeout at 540000ms');
+          }
+          if (req.stage === 'PANEL_JUDGING' || req.stage === 'RESERVE_JUDGING') {
+            return {
+              text: JSON.stringify({
+                verdict_tag: 'HELD',
+                defense_standing: 'SELF-SUPPORTED',
+                challenge_standing: 'PROP-DEPENDENT',
+                conceded_links: 0,
+                challenger_conceded_links: 1,
+              }),
+              prompt_tokens: 200,
+              completion_tokens: 80,
+              cost_usd: 0.004,
+              finish_reason: 'stop',
+            };
+          }
+          if (req.stage === 'PANEL_SENDBACK') {
+            return {
+              text: 'S1 || CHANGE TO: Answer directly cites Romans 1:3 seed line || Fixed line on send-back.',
+              prompt_tokens: 120,
+              completion_tokens: 40,
+              cost_usd: 0.002,
+              finish_reason: 'stop',
+            };
+          }
+          if (req.stage === 'PANEL_REREAD') {
+            return {
+              text: 'S1 || AGREE || Replaced line matches transcript.',
+              prompt_tokens: 90,
+              completion_tokens: 20,
+              cost_usd: 0.001,
+              finish_reason: 'stop',
+            };
+          }
+          if (req.stage === 'PANEL_GATE') {
+            return {
+              text: 'G1 || KEEP || Standing stands.',
+              prompt_tokens: 90,
+              completion_tokens: 20,
+              cost_usd: 0.001,
+              finish_reason: 'stop',
+            };
+          }
+          return { text: `[L1] ${req.stage} clean argument citing Romans 1:3.`, prompt_tokens: 100, completion_tokens: 40, cost_usd: 0.001, finish_reason: 'stop' };
+        },
+      });
+
+      let cp = createInitialCheckpoint({
+        topic: 'Did Christ have a biological father?',
+        defender: { engine: 'oracle_def', profile: 'oracle' },
+        challenger: { engine: 'plain_chal', profile: 'plain' },
+        flags: { lazy_accept: true },
+      });
+      while (cp.stage_cursor !== 'PANEL_JUDGING' && !cp.done) {
+        cp = await stepDebate(cp, v10Transports);
+      }
+
+      // (a) PANEL_JUDGING: judge_2 fails -> saves 2 succeeded judges + pending_panel_sub, yields PANEL_RESERVE_SUB (0 RESERVE_JUDGING calls)
+      const beforePJ = v10Calls.length;
+      const cpAfterPJ = await stepDebate(cp, v10Transports);
+      const pjCalls = v10Calls.slice(beforePJ);
+      const cpPJReloaded = JSON.parse(JSON.stringify(cpAfterPJ));
+
+      // Negative control: PANEL_RESERVE_SUB without pending_panel_sub salvages cleanly
+      const salvagedMissingSub = await stepDebate({ ...cpPJReloaded, pending_panel_sub: null }, v10Transports);
+
+      // Step 2: PANEL_RESERVE_SUB calls ONLY reserve, splices into slot 1, clears pending_panel_sub, advances to PANEL_CURING
+      const beforeSub = v10Calls.length;
+      const cpAfterSub = await stepDebate(cpPJReloaded, v10Transports);
+      const subCalls = v10Calls.slice(beforeSub);
+
+      // (b) SENDBACK_REREAD_GATE -> REREAD_AND_GATE split: inject sb_items onto seat 0 at SENDBACK_REREAD_GATE
+      let cpSb = { ...cpAfterSub, stage_cursor: 'SENDBACK_REREAD_GATE' as const };
+      // First check negative control: zero sb_items skips REREAD_AND_GATE directly
+      const cpNoSb = await stepDebate(cpSb, v10Transports);
+
+      // Now inject a live send-back item onto panel_judgments[0]
+      cpSb = {
+        ...cpAfterSub,
+        stage_cursor: 'SENDBACK_REREAD_GATE',
+        panel_judgments: cpAfterSub.panel_judgments.map((j, i) =>
+          i === 0 ? { ...j, sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'old line', why: 'missing Romans 1:3' }] } : j,
+        ),
+      };
+      const beforeSB = v10Calls.length;
+      const cpAfterSB = await stepDebate(cpSb, v10Transports);
+      const sbCalls = v10Calls.slice(beforeSB);
+      const cpSBReloaded = JSON.parse(JSON.stringify(cpAfterSB));
+
+      const beforeRG = v10Calls.length;
+      const cpAfterRG = await stepDebate(cpSBReloaded, v10Transports);
+      const rgCalls = v10Calls.slice(beforeRG);
+
+      // (c) Per-call timeout_ms override honored in createLiveLlmTransport postWithRetry
+      let timeoutAttempts = 0;
+      let timeoutErrMsg = '';
+      const liveLlm = createLiveLlmTransport({
+        endpoints: { openai: { url: 'https://mock.local/v1/chat/completions', apiKey: 'test-key' } },
+        timeoutMs: 10_000,
+        noRetryAbortThresholdMs: 25,
+        maxTries: 3,
+        waitBetweenTriesMs: 5,
+        fetchImpl: ((_url: unknown, init?: { signal?: AbortSignal }) => {
+          timeoutAttempts++;
+          return new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new Error('AbortError: signal aborted')));
+          });
+        }) as unknown as typeof fetch,
+      });
+      const tOut0 = Date.now();
+      try {
+        await liveLlm.call({
+          stage: 'PANEL_JUDGING',
+          seat: 'judge_1',
+          fam: 'openai',
+          model: 'gpt-test',
+          timeout_ms: 40,
+          messages: [{ role: 'user', content: 'hi' }],
+        });
+      } catch (err) {
+        timeoutErrMsg = err instanceof Error ? err.message : String(err);
+      }
+      const tOutElapsed = Date.now() - tOut0;
+
+      // (d) (#1728) buildRecordDebateRowBody includes non-empty `engine`, stageEarlySave logs failure,
+      //     and stagePersistAndDrive creates the debate_results row first when cp.debate_id is null
+      const rowBody = buildRecordDebateRowBody(cpAfterRG, false);
+      const { transports: dTransports, telemetry: dTelemetry } = createMockTransports();
+      const origErr = console.error;
+      const errLogs: string[] = [];
+      console.error = (...args: unknown[]) => errLogs.push(args.map(a => String(a)).join(' '));
+      let earlySaveFailedCp = cpAfterRG;
+      try {
+        const { transports: failEarlyTransports } = createMockTransports({ failEarlySave: true });
+        earlySaveFailedCp = await stageEarlySave(cpAfterRG, failEarlyTransports);
+      } finally {
+        console.error = origErr;
+      }
+      const persistedFallback = await stagePersistAndDrive(
+        { ...cpAfterRG, debate_id: null, save_failed: true },
+        dTransports,
+      );
+      const rowRpc = dTelemetry.dbWrites.find(c => c.rpc === 'record_debate_row');
+      const rowRpcPayload = (rowRpc?.payload as { payload?: Record<string, unknown> } | undefined)?.payload;
+      const subRpc = dTelemetry.dbWrites.find(c => c.rpc === 'odv1_record_panel_substitution');
+      const jdgRpc = dTelemetry.dbWrites.find(c => c.rpc === 'record_debate_judgment');
+      const drvRpc = dTelemetry.dbWrites.find(c => c.rpc === 'derive_debate_outcome');
+      const firstRpcIsRow = dTelemetry.dbWrites[0]?.rpc === 'record_debate_row';
+      const fallbackId = persistedFallback.debate_id;
+      const v10dOk =
+        rowBody.engine === 'plain_chal' &&
+        earlySaveFailedCp.save_failed === true &&
+        errLogs.some(l => l.includes('EARLY_SAVE record_debate_row failed:')) &&
+        firstRpcIsRow &&
+        rowRpcPayload?.engine === 'plain_chal' &&
+        fallbackId != null &&
+        persistedFallback.save_failed === false &&
+        (subRpc?.payload as Record<string, unknown> | undefined)?.p_debate_id === fallbackId &&
+        ((jdgRpc?.payload as { payload?: Record<string, unknown> } | undefined)?.payload?.debate_id) === fallbackId &&
+        (drvRpc?.payload as Record<string, unknown> | undefined)?.p_debate_id === fallbackId;
+
+      const slotSeatsAfterSub = cpAfterSub.panel_judgments.map(j => j.seat);
+      const pjJudgeCalls = pjCalls.filter(c => c.stage === 'PANEL_JUDGING');
+      const hasTimingLogs =
+        v10Logs.some(l => l.includes('stage=PANEL_JUDGING') && l.includes('phase=yield_reserve')) &&
+        v10Logs.some(l => l.includes('stage=PANEL_RESERVE_SUB') && l.includes('phase=judge')) &&
+        v10Logs.some(l => l.includes('stage=PANEL_SENDBACK') && l.includes('phase=sendback')) &&
+        v10Logs.some(l => l.includes('stage=PANEL_REREAD') && l.includes('phase=reread'));
+
+      check(
+        'V-10 (#1727/#1728 v0.9.6) PANEL_RESERVE_SUB & REREAD_AND_GATE splits, per-call timeout_ms override, per-slot timing logs, and record_debate_row engine + null debate_id fallback verified',
+        cp.stage_cursor === 'PANEL_JUDGING' &&
+          cpAfterPJ.stage_cursor === 'PANEL_RESERVE_SUB' &&
+          cpAfterPJ.pending_panel_sub?.failed_slot_idx === 1 &&
+          cpAfterPJ.pending_panel_sub?.failed_seat === 'judge_2' &&
+          cpAfterPJ.pending_panel_sub?.succeeded_outcomes.length === 2 &&
+          cpAfterPJ.panel_judgments.length === 2 &&
+          !pjCalls.some(c => c.stage === 'RESERVE_JUDGING') &&
+          pjJudgeCalls.every(c => c.timeout_ms === PANEL_CALL_TIMEOUT_MS) &&
+          salvagedMissingSub.done === true &&
+          salvagedMissingSub.salvage_written === true &&
+          subCalls.filter(c => c.stage === 'RESERVE_JUDGING').length === 1 &&
+          subCalls.find(c => c.stage === 'RESERVE_JUDGING')?.timeout_ms === PANEL_CALL_TIMEOUT_MS &&
+          cpAfterSub.stage_cursor === 'PANEL_CURING' &&
+          cpAfterSub.pending_panel_sub === null &&
+          cpAfterSub.panel_substitution?.slot === 1 &&
+          cpAfterSub.panel_substitution?.failed_seat === 'judge_2' &&
+          slotSeatsAfterSub.length === 3 &&
+          slotSeatsAfterSub[0] === 'judge_1' &&
+          slotSeatsAfterSub[1] === cpAfterSub.panel_substitution?.substitute &&
+          slotSeatsAfterSub[2] === 'judge_3' &&
+          cpNoSb.stage_cursor === 'SCORE_PANEL' &&
+          cpNoSb.pending_sendback_results === null &&
+          cpAfterSB.stage_cursor === 'REREAD_AND_GATE' &&
+          Array.isArray(cpAfterSB.pending_sendback_results) &&
+          cpAfterSB.pending_sendback_results.length === 1 &&
+          sbCalls.every(c => c.stage === 'PANEL_SENDBACK') &&
+          !sbCalls.some(c => c.stage === 'PANEL_REREAD' || c.stage === 'PANEL_GATE') &&
+          cpAfterRG.pending_sendback_results === null &&
+          (cpAfterRG.stage_cursor === 'ALTERNATE_PASS_1' || cpAfterRG.stage_cursor === 'SCORE_PANEL') &&
+          rgCalls.some(c => c.stage === 'PANEL_REREAD') &&
+          !rgCalls.some(c => c.stage === 'PANEL_SENDBACK') &&
+          timeoutAttempts === 1 &&
+          timeoutErrMsg.includes('timed out after 40ms') &&
+          tOutElapsed < 2000 &&
+          hasTimingLogs &&
+          v10dOk,
+        `pjNext=${cpAfterPJ.stage_cursor} subSlots=[${slotSeatsAfterSub.join(',')}] sbNext=${cpAfterSB.stage_cursor} rgNext=${cpAfterRG.stage_cursor} tOut=${tOutElapsed}ms(tries=${timeoutAttempts}) logs=${v10Logs.length} v10d=${v10dOk}`,
+      );
+    } finally {
+      console.log = origLog;
+    }
   }
 
   console.log(`\nPhase 6b Vercel Fluid Summary: ${passed} PASS, ${failed} FAIL`);
