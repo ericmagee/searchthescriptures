@@ -996,3 +996,91 @@ export function evaluateOracleRequiredVerseResend(
     synerchomai_4b,
   };
 }
+
+// ============================================================================
+// Rev 49 Parity (REV49-3 / NEW-45763-3): L2C Bare ANSWER:/MEANS: & Sibling [L2] Binding
+// ============================================================================
+
+export interface L2VerseBindingAuditResult {
+  total_l2_tags: number;
+  bound_count: number;
+  unbound_count: number;
+  unbound_samples: string[];
+}
+
+const L2C_HEAD_RE =
+  /^[ \t>*#_-]*(?:(?:\*\*\s*|#{1,4}\s*)?(?:MEANS|ANSWER)\s*(?::|--)|#{1,4}\s+\S|\*\*\s*(?:LINK|PREMISE|ANSWER|MEANS)\b|LINK\s+\d+\s*:)/i;
+const L2C_VERSE_REF_RE = new RegExp(
+  `\\b(?:${[...REFP_BOOKS, 'Psalm'].join('|')})\\s+\\d+:\\d+(?:\\s*[-\\u2013]\\s*\\d+)?`,
+  'gi',
+);
+
+function extractVerseRefsInText(s: string): string[] {
+  return [...String(s || '').matchAll(L2C_VERSE_REF_RE)].map(m => m[0].trim());
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-3` (`L2C.blockAt` `0-based LIB[124, 126]` + `L2C.__run336`
+ * `0-based LIB[158]`): binds `[L2]` tags inside bare `ANSWER:`/`MEANS:` blocks (without requiring
+ * `###` or `**`) and walks back across sibling `[L2]`-only paragraphs separated by blank lines
+ * to locate the block's `[L1]` or header verse reference (reduces Run 45763 `CR4` unbound `[L2]`
+ * tags from `84` to `0`).
+ */
+export function auditL2VerseBinding(roundText: unknown): L2VerseBindingAuditResult {
+  const raw = String(roundText || '').replace(/\r\n/g, '\n');
+  const paras = raw.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+
+  let total = 0;
+  let bound = 0;
+  let unbound = 0;
+  const unboundSamples: string[] = [];
+
+  for (let i = 0; i < paras.length; i++) {
+    const p = paras[i];
+    const l2Matches = [...p.matchAll(/\[L2\]/gi)];
+    if (l2Matches.length === 0) continue;
+
+    // 1. Direct verse ref in same paragraph
+    let refs = extractVerseRefsInText(p);
+
+    // 2. Walk back across sibling [L2]-only paragraphs and preceding [L1] / ANSWER: / MEANS: header
+    // Check block-header / [L4] boundary FIRST so scan NEVER bleeds across into a prior block.
+    if (refs.length === 0 && !L2C_HEAD_RE.test(p)) {
+      for (let k = i - 1; k >= 0; k--) {
+        const prev = paras[k];
+        if (L2C_HEAD_RE.test(prev)) {
+          refs = extractVerseRefsInText(prev);
+          break;
+        }
+        if (/^[\s>*_-]*\[L4\]/i.test(prev) && !/\[L1\]/i.test(prev)) {
+          break;
+        }
+        const prevRefs = extractVerseRefsInText(prev);
+        if (prevRefs.length > 0) {
+          refs = prevRefs;
+          break;
+        }
+        const isL2Only = /^[\s>*_-]*\[L2\]/i.test(prev) && !/\[L[134]\]/i.test(prev);
+        if (isL2Only) continue;
+        if (i - k >= 4) break;
+      }
+    }
+
+    total += l2Matches.length;
+    if (refs.length > 0) {
+      bound += l2Matches.length;
+    } else {
+      unbound += l2Matches.length;
+      if (unboundSamples.length < 10) {
+        unboundSamples.push(p.slice(0, 120));
+      }
+    }
+  }
+
+  return {
+    total_l2_tags: total,
+    bound_count: bound,
+    unbound_count: unbound,
+    unbound_samples: unboundSamples,
+  };
+}

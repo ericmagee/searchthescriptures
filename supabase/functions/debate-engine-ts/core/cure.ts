@@ -1511,3 +1511,100 @@ export function hasLiveRuleOnPair(
       (upperTrim(y?.link) === target || (y?.rule === 'K-SU' && upperTrim(y?.pair) === target)),
   );
 }
+
+// ============================================================================
+// Rev 49 Parity (REV49-1 / NEW-45763-1): K-C Already-Broken Guard & Reconciliation
+// ============================================================================
+
+export interface KcRestatedResultCheck {
+  cured: boolean;
+  needs_corrected_result: boolean;
+  orig_broken_side: 'DEFENDER' | 'CHALLENGER' | null;
+  restated_broken_side: 'DEFENDER' | 'CHALLENGER' | null;
+  reason: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-1` (`0-based LIB[1251]` / 1-based `LIB[1252]`):
+ * demands a `CORRECTED RESULT:` line (`resultCount === 1`) on `K-C` ONLY when the restated
+ * grade newly introduces `LINK BROKEN` (or flips the broken side), never when `origLine` was
+ * already `DEFENDER|CHALLENGER LINK BROKEN` on the same side (fixes Run 45763 row `70474`).
+ */
+export function checkKcRestatedResultRequirement(
+  origLine: unknown,
+  restatedGrade: unknown,
+  resultCount: number,
+): KcRestatedResultCheck {
+  const origM = String(origLine || '').match(/(?::|--|\u2014|\u2013)\s*(DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b/i);
+  const rsM = String(restatedGrade || '').trim().match(/(DEFENDER|CHALLENGER)\s+LINK\s+BROKEN$/i);
+  const origSide = origM ? (origM[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER') : null;
+  const rsSide = rsM ? (rsM[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER') : null;
+  const needsCorrected = Boolean(rsSide && (!origSide || origSide !== rsSide));
+  if (needsCorrected && resultCount !== 1) {
+    return {
+      cured: false,
+      needs_corrected_result: true,
+      orig_broken_side: origSide,
+      restated_broken_side: rsSide,
+      reason: 'regraded LINK BROKEN without exactly one CORRECTED RESULT line',
+    };
+  }
+  return {
+    cured: true,
+    needs_corrected_result: needsCorrected,
+    orig_broken_side: origSide,
+    restated_broken_side: rsSide,
+    reason: needsCorrected
+      ? 'CURED (new LINK BROKEN accompanied by exactly one CORRECTED RESULT line)'
+      : 'CURED (pair was already LINK BROKEN on same side or not regraded LINK BROKEN)',
+  };
+}
+
+export interface StaleKcUncuredItem {
+  rule: string;
+  pair: string;
+}
+
+export interface StaleKcReconcileResult {
+  remaining: StaleKcUncuredItem[];
+  cleared: StaleKcUncuredItem[];
+  drv_uncured_delta: number;
+}
+
+const STALE_KC_RULES = new Set(['K-C', 'K-S', 'K-S2']);
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-1` post-send-back reconciliation:
+ * clears any stale pre-send-back `K-C`/`K-S`/`K-S2` `drv_uncured` mark on pair `D<i> vs C<j>`
+ * once `E-APPLY` flips that pair out of `LINK BROKEN` or `E-GATE` cures `RESULT`.
+ */
+export function reconcileStaleKcUncured(
+  uncuredItems: StaleKcUncuredItem[],
+  finalPairGrades: Record<string, string | undefined>,
+  resultCuredByGate = false,
+): StaleKcReconcileResult {
+  const normGrades = new Map<string, string>();
+  for (const [k, v] of Object.entries(finalPairGrades || {})) {
+    normGrades.set(upperTrim(k), upperTrim(v));
+  }
+  const remaining: StaleKcUncuredItem[] = [];
+  const cleared: StaleKcUncuredItem[] = [];
+  for (const item of uncuredItems || []) {
+    const rule = upperTrim(item.rule);
+    const pair = upperTrim(item.pair);
+    if (STALE_KC_RULES.has(rule)) {
+      const finalGrade = normGrades.get(pair) || '';
+      const flippedOutOfBroken = Boolean(finalGrade && !/LINK\s+BROKEN$/i.test(finalGrade));
+      if (flippedOutOfBroken || resultCuredByGate) {
+        cleared.push(item);
+        continue;
+      }
+    }
+    remaining.push(item);
+  }
+  return {
+    remaining,
+    cleared,
+    drv_uncured_delta: -cleared.length,
+  };
+}

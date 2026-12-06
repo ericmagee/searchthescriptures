@@ -960,3 +960,156 @@ export function parseRetractedForcedLine(line: unknown): ParsedRetractedForcedLi
     reason,
   };
 }
+
+// ============================================================================
+// Rev 49 Parity (REV49-2, REV49-4, REV49-6)
+// ============================================================================
+
+export const ENFORCED_SENDBACK_RULES = new Set<string>([
+  'E-COL',
+  'E-PREM',
+  'E-LAY',
+  'E-B7',
+  'E-RES',
+  'E-VOID',
+  'E-KSC',
+  'E-IMP',
+  'E-MNP',
+  'E-PAB',
+  'E-R398',
+  'E-ABS',
+  'E-UNG',
+]);
+
+export interface SendBackTransportFailureResult {
+  fail_closed: boolean;
+  enforced_count: number;
+  drv_uncured_delta: number;
+  audit_stamp: string | null;
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-2` (`0-based LIB[2784..2815]` fail-closed send-back guard):
+ * when a send-back / alt-send-back HTTP call fails with `err` after retries on a seat carrying
+ * `>= 1` non-trial enforced send-back item, increments `drv_uncured` by `1` and stamps
+ * `[AUDIT v41: SEND-BACK TRANSPORT FAILURE ...]` so an uncured raw draft is NEVER seated.
+ */
+export function evaluateSendBackTransportFailure(
+  err: unknown,
+  items: Array<{ rule?: string; trial?: boolean } | null | undefined>,
+): SendBackTransportFailureResult {
+  const errStr = err == null ? '' : String(err).replace(/[\[\]\r\n]+/g, ' ').trim();
+  const enforced = (items || []).filter(
+    it => Boolean(it && it.trial !== true && ENFORCED_SENDBACK_RULES.has(String(it.rule || '').toUpperCase())),
+  );
+  if (!errStr || enforced.length === 0) {
+    return {
+      fail_closed: false,
+      enforced_count: enforced.length,
+      drv_uncured_delta: 0,
+      audit_stamp: null,
+    };
+  }
+  const cleanErr = errStr.replace(/;/g, ',').slice(0, 160);
+  return {
+    fail_closed: true,
+    enforced_count: enforced.length,
+    drv_uncured_delta: 1,
+    audit_stamp: `[AUDIT v41: SEND-BACK TRANSPORT FAILURE -- ERR: ${cleanErr}; ITEMS: ${enforced.length} enforced items unanswered; counted in drv_uncured]`,
+  };
+}
+
+export interface ParsedSendBackTransportFailureStamp {
+  matched: boolean;
+  err: string | null;
+  items_count: number;
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-2` `rmrOf` parser for `[AUDIT v41: SEND-BACK TRANSPORT FAILURE ...]`.
+ */
+export function parseSendBackTransportFailureStamp(text: unknown): ParsedSendBackTransportFailureStamp {
+  const m = String(text || '').match(
+    /\[AUDIT\s+v41:\s*SEND-BACK\s+TRANSPORT\s+FAILURE\s*--\s*ERR:\s*([\s\S]+?);\s*ITEMS:\s*(\d+)\s+enforced\s+items\s+unanswered;\s*counted\s+in\s+drv_uncured\]/i,
+  );
+  if (!m) return { matched: false, err: null, items_count: 0 };
+  return {
+    matched: true,
+    err: m[1].trim(),
+    items_count: Number(m[2]),
+  };
+}
+
+export interface SameVerdictEAnsResult {
+  suppress: boolean;
+  norm_judge: string | null;
+  norm_right: string | null;
+  status: 'ENFORCER HELD' | 'ENFORCER DISAGREE';
+  reason: string | null;
+}
+
+function normalizeEAnsVerdict(v: unknown): 'MEETS' | 'MISSES' | null {
+  const u = String(v || '').trim().toUpperCase();
+  if (u === 'MEETS') return 'MEETS';
+  if (u === 'MISSES' || u === 'FAILS') return 'MISSES';
+  return null;
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-4` (`BUG-45685-2`, `Judge Enforcer Record` / `pkgEAW`):
+ * suppresses same-verdict `E-ANS` rows (`grade === right`, normalizing `FAILS -> MISSES`) from
+ * `ENFORCER DISAGREE` to `ENFORCER HELD` so noise never saturates the 60-item send-back cap.
+ */
+export function filterSameVerdictEAns(
+  judgeGrade: unknown,
+  enforcerRight: unknown,
+): SameVerdictEAnsResult {
+  const nj = normalizeEAnsVerdict(judgeGrade);
+  const nr = normalizeEAnsVerdict(enforcerRight);
+  if (nj && nr && nj === nr) {
+    return {
+      suppress: true,
+      norm_judge: nj,
+      norm_right: nr,
+      status: 'ENFORCER HELD',
+      reason: `ENFORCER HELD (same-verdict E-ANS: judge already graded ${nj}, not sent back)`,
+    };
+  }
+  return {
+    suppress: false,
+    norm_judge: nj,
+    norm_right: nr,
+    status: 'ENFORCER DISAGREE',
+    reason: null,
+  };
+}
+
+export interface DefenderKeystoneSyncResult {
+  stale_defender_break: boolean;
+  updated_line: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-6` (`0-based LIB[1477]` `pkgRCD` compound heading guard):
+ * guards Defender keystone card sync strictly on `linkGrade === 'DEFENDER LINK BROKEN'` (never
+ * `/LINK BROKEN$/`), so compound `"RULING -- D6 vs C6 and KEYSTONE D6 -- DEFENDER LINK BROKEN"`
+ * updates cleanly when `D6 vs C6` flips to `CHALLENGER LINK BROKEN` (Run 45763 `G2`).
+ */
+export function syncDefenderKeystoneCard(
+  cardLine: unknown,
+  linkGrade: unknown,
+): DefenderKeystoneSyncResult {
+  const line = String(cardLine || '');
+  const grade = String(linkGrade || '').trim().toUpperCase();
+  const isDefCard = /RULING\s*--[^\n]*\bKEYSTONE\s+D\d+\b[^\n]*--\s*DEFENDER\s+LINK\s+BROKEN\b/i.test(line);
+  if (isDefCard && grade && grade !== 'DEFENDER LINK BROKEN') {
+    return {
+      stale_defender_break: true,
+      updated_line: line.replace(/DEFENDER\s+LINK\s+BROKEN\b/i, grade),
+    };
+  }
+  return {
+    stale_defender_break: false,
+    updated_line: line,
+  };
+}

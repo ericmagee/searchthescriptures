@@ -51,6 +51,22 @@ export const REV48_ORACLE_PROMPT_RULES = {
   WHOLE_SIGHT_AND_CONCLUSIONS_CONSUMPTION: REV48_WHOLE_SIGHT_AND_CONCLUSIONS_DIRECTIVE,
 } as const;
 
+export const REV49_ORACLE_HARDENING_DIRECTIVE =
+  'REV 49 ORACLE HARDENING. (1) For synerchomai (G4905), NEVER paste Strong\'s outside parenthetical "cohabit (conjugally)" unrefused and NEVER silently trim with "..."; in every round citing G4905, state the KJV renderings and explicitly refuse Strong\'s parenthetical gloss using Acts 11:12, Acts 21:22, 1 Corinthians 11:34, and 1 Corinthians 14:26 (0 of 32 KJV rows conjugal). (2) Always quote Matthew 1:20 whole including "Joseph, thou son of David" before "for that which is conceived in her is of the Holy Ghost". (3) In Round 2 and Round 3 UNSUPPORTED-L4 PREMISES, press every mandatory served challenge (specifically Hebrews 7:14 with Numbers 1:2, 18) and keep every STEP quote verbatim to the opponent\'s text without inserting "no". (4) In Round 4 ANSWER: Matthew 1:23, carry almah (H5959) vs bethulah (H1330) with Genesis 24:16, 43, 60 and Isaiah 7:16 / 8:3-4 inline, and state the verse reference on every [L2] line.';
+
+export const REV49_ORACLE_PROMPT_RULES = {
+  ...REV48_ORACLE_PROMPT_RULES,
+  REV49_ORACLE_HARDENING: REV49_ORACLE_HARDENING_DIRECTIVE,
+} as const;
+
+/**
+ * Pure TypeScript port of Rev 49 `REV49-6` (`Panel Build L441` ASK 517 alignment):
+ * standing follows conceded count `c` only (`0` = SELF-SUPPORTED, `1..2` = PROP-DEPENDENT,
+ * `>=3` = COLLAPSED); omits the retired sentence claiming a BROKEN link bars SELF-SUPPORTED.
+ */
+export const REV49_ASK517_STANDING_RULE =
+  'DEFENSE STANDING and CHALLENGE STANDING follow the conceded-premise count c alone (c = 0: SELF-SUPPORTED; c = 1 or 2: PROP-DEPENDENT; c >= 3: COLLAPSED); link-collision breaks are graded on RESULT and KEYSTONE separately.';
+
 export const REV42_CHALLENGER_PROMPT_RULES = {
   /** Init with Guards (non-Oracle frame): forward "quoted above" guard. */
   NON_ORACLE_QUOTED_ABOVE:

@@ -58,16 +58,25 @@ export interface LiveLlmTransportConfig {
   endpoints: Partial<Record<ProviderFamily, LiveProviderEndpoint>>;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
+  /** Rev 49 (`REV49-2`): bounded transient retry attempts on HTTP 429/502/503/504 (default 3). */
+  maxTries?: number;
+  /** Rev 49 (`REV49-2`): delay in ms between transient retries (default 5000). */
+  waitBetweenTriesMs?: number;
 }
+
+const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
 
 /**
  * Builds a live fetch-backed LlmTransport that applies `sanitizeProviderRequest`
- * from `schemas/provider_adapter.ts`, recursively strips all `04.0` keys, and enforces
- * `PROVIDER_TIMEOUT_MS` (1,500,000 ms).
+ * from `schemas/provider_adapter.ts`, recursively strips all `04.0` keys, enforces
+ * `PROVIDER_TIMEOUT_MS` (1,500,000 ms), and retries transient HTTP 429/502/503/504
+ * errors up to `maxTries` (Rev 49 `REV49-2`).
  */
 export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTransport {
   const fetchFn = config.fetchImpl || globalThis.fetch;
   const timeoutMs = config.timeoutMs ?? PROVIDER_TIMEOUT_MS;
+  const maxTries = Math.max(1, config.maxTries ?? 3);
+  const waitMs = Math.max(0, config.waitBetweenTriesMs ?? 5000);
 
   return {
     async call(req: LlmCallRequest): Promise<LlmCallResponse> {
@@ -108,23 +117,37 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         headers['x-grok-conv-id'] = sanitized.conv_id;
       }
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const res = await fetchFn(ep.url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(cleanBody),
-          signal: controller.signal,
-        });
-        if (!res.ok) {
-          throw new Error(`Provider ${req.fam}/${req.model} HTTP ${res.status}`);
+      let lastErr: Error | null = null;
+      for (let attempt = 1; attempt <= maxTries; attempt++) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetchFn(ep.url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(cleanBody),
+            signal: controller.signal,
+          });
+          if (!res.ok) {
+            const err = new Error(`Provider ${req.fam}/${req.model} HTTP ${res.status}`);
+            if (TRANSIENT_HTTP_STATUSES.has(res.status) && attempt < maxTries) {
+              lastErr = err;
+              if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
+              continue;
+            }
+            throw err;
+          }
+          const json = (await res.json()) as Record<string, unknown>;
+          return parseLiveProviderResponse(req.fam, json);
+        } catch (err) {
+          lastErr = err instanceof Error ? err : new Error(String(err));
+          if (attempt >= maxTries) throw lastErr;
+          if (!/HTTP (429|502|503|504)\b/.test(lastErr.message)) throw lastErr;
+        } finally {
+          clearTimeout(timer);
         }
-        const json = (await res.json()) as Record<string, unknown>;
-        return parseLiveProviderResponse(req.fam, json);
-      } finally {
-        clearTimeout(timer);
       }
+      throw lastErr || new Error(`Provider ${req.fam}/${req.model} failed after ${maxTries} attempts`);
     },
   };
 }

@@ -70,10 +70,10 @@ const rounds45733 = {
 
 console.log(`=== TRUTH Debate Engine TS -- Phase 5f Rev 48 & Run 45733 Parity (v${SERVICE_VERSION}) ===`);
 
-// P5f-0: SERVICE_VERSION bumped to 0.8.6 with 20 supported handlers
+// P5f-0: SERVICE_VERSION >= 0.8.6 with 20 supported handlers
 assert(
-  SERVICE_VERSION === '0.8.6' && SUPPORTED_HANDLERS.length === 20,
-  'P5f-0: SERVICE_VERSION is 0.8.6 with 20 supported handlers',
+  SERVICE_VERSION >= '0.8.6' && SUPPORTED_HANDLERS.length === 20,
+  'P5f-0: SERVICE_VERSION is >= 0.8.6 with 20 supported handlers',
   `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
 );
 
