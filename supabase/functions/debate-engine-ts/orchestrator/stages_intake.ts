@@ -320,24 +320,31 @@ export function selectBackupEnforcer(
   debaterModels: Set<string>,
 ): ModelSeatConfig | null {
   if (!primaryEnforcer) return null;
+  const primaryFam = String(primaryEnforcer.family || primaryEnforcer.fam || '').toLowerCase();
   const bySeat = new Map(catalog.map(m => [m.seat, m]));
   for (const seatName of BACKUP_ENFORCER_ROSTER) {
     const m = bySeat.get(seatName);
     if (!m || m.active === false || !m.api_model) continue;
     if (m.max_tokens !== undefined && Number(m.max_tokens) <= 0) continue;
     if (m.seat === primaryEnforcer.seat) continue;
-    if (m.fam === primaryEnforcer.fam) continue;
-    if (debaterFams.has(m.fam)) continue;
+    const mFam = String(m.family || m.fam || '').toLowerCase();
+    if (mFam === primaryFam) continue;
+    if (debaterFams.has(mFam)) continue;
     if (debaterModels.has(m.api_model)) continue;
     return m;
   }
   return null;
 }
 
-function pickPanelWithFamilyDiversity(ordered: ModelSeatConfig[], count: number): ModelSeatConfig[] {
+function pickPanelWithFamilyDiversity(
+  ordered: ModelSeatConfig[],
+  count: number,
+  initialFams?: Iterable<string>,
+  initialSeats?: Iterable<string>,
+): ModelSeatConfig[] {
   const picked: ModelSeatConfig[] = [];
-  const usedSeats = new Set<string>();
-  const usedFams = new Set<string>();
+  const usedSeats = new Set<string>(initialSeats || []);
+  const usedFams = new Set<string>(initialFams || []);
   const famOf = (m: ModelSeatConfig) => String(m.family || m.fam || '').toLowerCase();
 
   // Pass 1: distinct non-Anthropic families first (matching live Init Seats / dash_judge_lineup)
@@ -372,7 +379,9 @@ function pickPanelWithFamilyDiversity(ordered: ModelSeatConfig[], count: number)
  * Stage 4 (`RESOLVE_SEATS`): enforces `BB-6993` (no judge shares a debater family unless
  * both debaters are `anthropic`), `ASK 601` (no judge shares a debater model), `ASK 608`
  * (enforcer roster `['sol62','grok','neon']` + `enforcer2`), live `jfl_move` ordering,
- * one-per-family panel selection, and `deepseek_debate` synthesis resolution.
+ * explicit configured `panelSet` priority (honoring same-family explicit panel seats such
+ * as Roster v18 `[sol, qwen4max, chatgpt]`), one-per-family diversity when filling remaining
+ * slots from alternates, and `deepseek_debate` synthesis resolution.
  */
 export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
   const catalog = cp.model_catalog;
@@ -399,7 +408,7 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
   const defFam = String(defender.family || defender.fam).toLowerCase();
   const chalFam = String(challenger.family || challenger.fam).toLowerCase();
   const bothAnthropic = defFam === 'anthropic' && chalFam === 'anthropic';
-  const debaterFams = new Set([defFam, chalFam, defender.fam, challenger.fam]);
+  const debaterFams = new Set([defFam, chalFam].filter(Boolean));
   const debaterModels = new Set([defender.api_model, challenger.api_model]);
   const debaterNormModels = new Set([
     normalizeApiModelId(defender.api_model),
@@ -434,7 +443,7 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
   const rawOrdered = [...panelList, ...altList]
     .map(s => bySeat.get(s))
     .filter((m): m is ModelSeatConfig => {
-      if (!m || m.can_judge === false) return false;
+      if (!m || m.active === false || m.can_judge === false) return false;
       if (JUDGE_EXCLUDED_SEATS.has(m.seat)) return false;
       if (m.seat === defender.seat || m.seat === challenger.seat) return false;
       if (debaterModels.has(m.api_model) || debaterNormModels.has(normalizeApiModelId(m.api_model))) return false;
@@ -468,10 +477,29 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
     throw new Error(`RESOLVE_SEATS: need at least 3 eligible panel judges, found ${judgePool.length}`);
   }
 
-  const judges = pickPanelWithFamilyDiversity(judgePool, 3);
+  // Honor explicitly configured panelSet seats that passed all hard eligibility filters FIRST,
+  // even when two explicit panel seats share a model family (e.g. Roster v18 sol + chatgpt).
+  // Only fill remaining slots (< 3) from alternates using family diversity & non-Anthropic preference.
+  const famOf = (m: ModelSeatConfig) => String(m.family || m.fam || '').toLowerCase();
+  const explicitPanelEligible = judgePool.filter(m => panelSet.has(m.seat));
+  const altEligible = judgePool.filter(m => !panelSet.has(m.seat));
+  const judges: ModelSeatConfig[] = explicitPanelEligible.slice(0, 3);
+  if (judges.length < 3) {
+    const seededFams = new Set(judges.map(famOf).filter(Boolean));
+    const seededSeats = new Set(judges.map(j => j.seat));
+    const altFill = pickPanelWithFamilyDiversity(altEligible, 3 - judges.length, seededFams, seededSeats);
+    judges.push(...altFill);
+  }
+
   const judgeSeats = new Set(judges.map(j => j.seat));
+  const panelFams = new Set(judges.map(famOf).filter(Boolean));
   const remaining = judgePool.filter(m => !judgeSeats.has(m.seat));
-  const reserve = remaining.find(m => !m.jfl_move) || remaining[0] || null;
+  const reserve =
+    remaining.find(m => !m.jfl_move && famOf(m) !== 'anthropic' && !panelFams.has(famOf(m))) ||
+    remaining.find(m => !m.jfl_move && famOf(m) !== 'anthropic') ||
+    remaining.find(m => !m.jfl_move) ||
+    remaining[0] ||
+    null;
   const alternates = remaining.filter(m => !reserve || m.seat !== reserve.seat);
 
   // Synthesis seat (`deepseek_debate` from live model_config_jfl; null if absent in minimal mocks)

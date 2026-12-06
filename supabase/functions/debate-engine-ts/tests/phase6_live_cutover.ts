@@ -17,6 +17,9 @@
  * - P6-12: #1656 B-1 PostureExchange unwrap (lazy_accept=false 4-msg __agrTail + lazy_accept=true on-demand accept)
  * - P6-13: #1656 B-2 & B-3 PANEL_JUDGING full res.call_cost retention (cr/w5/f/b/response_id) + max_tokens + conv_id
  * - P6-14: #1656 B-4 JUDGE_ENFORCER -> SENDBACK -> REREAD -> pkgRCD APPLIED sync + per-item cure & retraction patching
+ * - P6-15: #1656 A-1..A-5 Live HTTP RPC URLs/bodies + Failure Salvage undefined-engine guard
+ * - P6-16: #1659 B-5 Enforcer / Follow-up / Reread prompt reply-format spec + K1.1 RX_ENF parsing
+ * - P6-17: #1680 Roster v18 explicit panelSet priority (sol + chatgpt seated together) + alternate family-diversity backfill
  */
 
 import crypto from 'node:crypto';
@@ -32,6 +35,7 @@ import {
 } from '../core/panel_pipeline.ts';
 import { handleRequest } from '../index.ts';
 import { createInitialCheckpoint, runDebateToCompletion, stepDebate } from '../orchestrator/runner.ts';
+import { stageResolveSeats } from '../orchestrator/stages_intake.ts';
 import { buildDriveFileName, formatDebateMarkdown, runFailureSalvage } from '../orchestrator/stages_persist.ts';
 import {
   buildDebateRowTokensPayload,
@@ -41,7 +45,7 @@ import {
   DEFAULT_PROVIDER_URLS,
   extractCallCostEntry,
 } from '../orchestrator/transports.ts';
-import type { CheckpointStore, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome } from '../orchestrator/types.ts';
+import type { CheckpointStore, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, ModelSeatConfig } from '../orchestrator/types.ts';
 import {
   buildInitSystemPrompts,
   EXPECTED_PLAIN_CSYS_LENGTH,
@@ -789,6 +793,90 @@ async function main(): Promise<void> {
       rrPromptFull.includes('REPLY LINE DUE: S1') &&
       ks3Parsed.v2['K1.1']?.v === 'DISAGREE',
     `ks3=${ks3Parsed.v2['K1.1']?.v || 'MISS'}`,
+  );
+
+  // P6-17: #1680 Roster v18 explicit panelSet priority (sol + chatgpt sit together without family bump)
+  // + alternate backfill preserves one-per-family diversity and non-Anthropic preference
+  const rosterV18Catalog: ModelSeatConfig[] = [
+    { seat: 'sol', fam: 'openai', family: 'openai', api_model: 'gpt-6.1-sol', active: true, can_judge: true, jfl_move: true, max_tokens: 32000 },
+    { seat: 'qwen4max', fam: 'qwen', family: 'qwen', api_model: 'qwen-4-max', active: true, can_judge: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'chatgpt', fam: 'openai', family: 'openai', api_model: 'gpt-6.1-terra', active: true, can_judge: true, jfl_move: true, max_tokens: 32000 },
+    { seat: 'sol62', fam: 'openrouter', family: 'openai', api_model: 'openai/gpt-6.2-sol', active: true, can_judge: true, can_enforce: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'ergo', fam: 'openrouter', family: 'amazon', api_model: 'amazon/ergo-1.0', active: true, can_judge: true, jfl_move: false, max_tokens: 131072 },
+    { seat: 'spark', fam: 'meta', family: 'meta', api_model: 'meta-muse-spark', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'neon', fam: 'openrouter', family: 'gemini', api_model: 'google/gemini-4-neon', active: true, can_judge: true, can_enforce: true, jfl_move: false, max_tokens: 131072 },
+    { seat: 'minimax4', fam: 'openrouter', family: 'minimax', api_model: 'minimax/minimax-m4', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 131072 },
+    { seat: 'opus', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-opus-5.5', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'sonnet', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-sonnet-5.5', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'argon', fam: 'gemini', family: 'gemini', api_model: 'gemini-4-argon', active: true, can_judge: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'grok', fam: 'grok', family: 'grok', api_model: 'grok-4.7', active: true, can_judge: true, can_enforce: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'openai_alt', fam: 'openai', family: 'openai', api_model: 'gpt-6.1-mini', active: true, can_judge: true, jfl_move: false, max_tokens: 32000 },
+  ];
+  const v18Panel = ['sol', 'qwen4max', 'chatgpt'];
+  const v18Alt = ['sol62', 'ergo', 'spark', 'neon', 'minimax4', 'opus', 'sonnet', 'argon', 'grok'];
+
+  const makeV18Cp = (
+    defenderEngine: string,
+    challengerEngine: string,
+    altOrder: string[] = v18Alt,
+    postureAccepted: Record<string, boolean> = {},
+  ): DebateCheckpoint => {
+    const base = createInitialCheckpoint({
+      topic: 'Did Jesus have a biological human father?',
+      defender: { engine: defenderEngine, profile: 'oracle' },
+      challenger: { engine: challengerEngine, profile: 'plain' },
+    });
+    return {
+      ...base,
+      judge_order: [...v18Panel, ...altOrder],
+      judge_order_panel: [...v18Panel],
+      judge_order_alternate: [...altOrder],
+      model_catalog: rosterV18Catalog.map(m => ({ ...m })),
+      posture_accepted: postureAccepted,
+    };
+  };
+
+  // P6-17a: Roster v18 minimax4 vs spark seats [qwen4max, sol, chatgpt], reserve=ergo, enforcer=sol62
+  const v18Resolved = stageResolveSeats(makeV18Cp('minimax4', 'spark'));
+  const v18Judges = (v18Resolved.seats?.judges || []).map(j => j.seat);
+  const v18Alts = (v18Resolved.seats?.alternates || []).map(a => a.seat);
+  check(
+    'P6-17a (#1680 Roster v18) minimax4 vs spark seats explicit panel [qwen4max,sol,chatgpt] together with reserve=ergo and enforcer=sol62',
+    v18Judges.join(',') === 'qwen4max,sol,chatgpt' &&
+      v18Resolved.seats?.reserve?.seat === 'ergo' &&
+      v18Resolved.seats?.enforcer?.seat === 'sol62' &&
+      v18Resolved.seats?.enforcer2?.seat === 'grok' &&
+      v18Alts.join(',') === 'neon,opus,sonnet,argon,grok',
+    `judges=[${v18Judges.join(',')}] reserve=${v18Resolved.seats?.reserve?.seat} enf=${v18Resolved.seats?.enforcer?.seat} enf2=${v18Resolved.seats?.enforcer2?.seat}`,
+  );
+
+  // P6-17b: When an explicit panel seat fails posture, remaining slot backfills from alternates with family diversity & non-Anthropic preference
+  const altWithDupAndAnthropic = ['sol62', 'opus', 'openai_alt', 'ergo', 'spark', 'neon', 'minimax4', 'sonnet', 'argon', 'grok'];
+  const v18PostureDrop = stageResolveSeats(
+    makeV18Cp('minimax4', 'spark', altWithDupAndAnthropic, { chatgpt: false }),
+  );
+  const v18PostureJudges = (v18PostureDrop.seats?.judges || []).map(j => j.seat);
+  check(
+    'P6-17b (#1680 backfill on posture refusal) skips anthropic (opus) and duplicate family (openai_alt) to backfill with ergo + reserve=neon',
+    v18PostureJudges.join(',') === 'qwen4max,sol,ergo' &&
+      v18PostureDrop.seats?.reserve?.seat === 'neon' &&
+      v18PostureDrop.seats?.enforcer?.seat === 'sol62',
+    `judges=[${v18PostureJudges.join(',')}] reserve=${v18PostureDrop.seats?.reserve?.seat}`,
+  );
+
+  // P6-17c: When an explicit panel seat is debating, BB-6993 applies and alternates backfill with family diversity
+  const v18QwenDebating = stageResolveSeats(makeV18Cp('qwen4max', 'spark', altWithDupAndAnthropic));
+  const v18QwenJudges = (v18QwenDebating.seats?.judges || []).map(j => j.seat);
+  const v18SolDebating = stageResolveSeats(makeV18Cp('sol', 'spark'));
+  const v18SolJudges = (v18SolDebating.seats?.judges || []).map(j => j.seat);
+  check(
+    'P6-17c (#1680 backfill on debater disqualification) qwen4max debating keeps [sol,chatgpt]+ergo; sol debating drops openai (BB-6993) and seats [qwen4max,ergo,neon] with enforcer=grok',
+    v18QwenJudges.join(',') === 'sol,chatgpt,ergo' &&
+      v18QwenDebating.seats?.reserve?.seat === 'neon' &&
+      v18SolJudges.join(',') === 'qwen4max,ergo,neon' &&
+      v18SolDebating.seats?.enforcer?.seat === 'grok' &&
+      v18SolDebating.seats?.enforcer2?.seat === 'neon',
+    `qwenDeb=[${v18QwenJudges.join(',')}] solDeb=[${v18SolJudges.join(',')}] solEnf=${v18SolDebating.seats?.enforcer?.seat}`,
   );
 
   console.log(`\nPhase 6 Cutover Summary: ${passed} PASS, ${failed} FAIL`);
