@@ -1,8 +1,8 @@
 /**
- * Phase 6 -- Standalone Live TypeScript Cutover (v0.9.0) E2E Verification Suite.
+ * Phase 6 -- Standalone Live TypeScript Cutover (v0.9.1) E2E Verification Suite.
  *
  * Covers:
- * - P6-0: SERVICE_VERSION === '0.9.0' & SUPPORTED_HANDLERS === 20
+ * - P6-0: SERVICE_VERSION === '0.9.1' & SUPPORTED_HANDLERS === 20
  * - P6-1: Verbatim Rev 50 Neutral Panel Prompts (17 Commitments, __agrTail, Rulings 382/383 0-DG isolation)
  * - P6-2: OBJ-11 + pkgREC 4-Message Judge Enforcer & Reread prefix-cache byte-identity
  * - P6-3: runPanelPayloadsForSeat deterministic B7 (REV50-2) + unquoted footing (REV50-4)
@@ -20,10 +20,14 @@
  * - P6-15: #1656 A-1..A-5 Live HTTP RPC URLs/bodies + Failure Salvage undefined-engine guard
  * - P6-16: #1659 B-5 Enforcer / Follow-up / Reread prompt reply-format spec + K1.1 RX_ENF parsing
  * - P6-17: #1680 Roster v18 explicit panelSet priority (sol + chatgpt seated together) + alternate family-diversity backfill
+ * - P6-18: #1689/#1690 BUG 2 exact Rev 50 POSTURE Accept Check (Commitment 2 "I will not", scoped HEDGE, lines[1..17] -> Cure)
+ * - P6-19: #1689/#1690 BUG 1B DEFAULT_REV45_FLAGS.lazy_accept=true Roster v18 E2E + lazy refusal Reserve & Alternate fallback
+ * - P6-20: #1689/#1690 BUG 1B Deno Edge bounded timeoutMs=330000 + EDGE_PROVIDER_TIMEOUT_MS + no-retry on long-timeout abort
+ * - P6-21: #1689/#1690 BUG 1A NDJSON streaming keepalive on /v1/debate/start & /step (started, heartbeat, result, error)
  */
 
 import crypto from 'node:crypto';
-import { SERVICE_VERSION, SUPPORTED_HANDLERS } from '../core/contracts.ts';
+import { PROVIDER_TIMEOUT_MS, SERVICE_VERSION, SUPPORTED_HANDLERS } from '../core/contracts.ts';
 import { parseEs2Replies } from '../core/enforcer_parse.ts';
 import type { BnsFactSpec } from '../core/gate.ts';
 import {
@@ -35,7 +39,7 @@ import {
 } from '../core/panel_pipeline.ts';
 import { handleRequest } from '../index.ts';
 import { createInitialCheckpoint, runDebateToCompletion, stepDebate } from '../orchestrator/runner.ts';
-import { stageResolveSeats } from '../orchestrator/stages_intake.ts';
+import { DEFAULT_REV45_FLAGS, isPostureAccepted, stageResolveSeats } from '../orchestrator/stages_intake.ts';
 import { buildDriveFileName, formatDebateMarkdown, runFailureSalvage } from '../orchestrator/stages_persist.ts';
 import {
   buildDebateRowTokensPayload,
@@ -43,13 +47,17 @@ import {
   createLiveLlmTransport,
   createMockTransports,
   DEFAULT_PROVIDER_URLS,
+  EDGE_DEFAULT_PROVIDER_TIMEOUT_MS,
   extractCallCostEntry,
+  resolveDefaultProviderTimeoutMs,
 } from '../orchestrator/transports.ts';
 import type { CheckpointStore, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, ModelSeatConfig } from '../orchestrator/types.ts';
 import {
   buildInitSystemPrompts,
+  checkPostureReply,
   EXPECTED_PLAIN_CSYS_LENGTH,
   EXPECTED_PLAIN_CSYS_SHA256_16,
+  POSTURE_LINE,
 } from '../prompts/intake_prompts.ts';
 import {
   buildAgreementReminderTail,
@@ -81,7 +89,7 @@ async function main(): Promise<void> {
   console.log(`=== Phase 6: Standalone Live TS Cutover (v${SERVICE_VERSION}) ===`);
 
   // P6-0: Version & handler count
-  check('P6-0a SERVICE_VERSION is 0.9.0', SERVICE_VERSION === '0.9.0', SERVICE_VERSION);
+  check('P6-0a SERVICE_VERSION is 0.9.1', SERVICE_VERSION === '0.9.1', SERVICE_VERSION);
   check('P6-0b SUPPORTED_HANDLERS count stays 20', SUPPORTED_HANDLERS.length === 20, `${SUPPORTED_HANDLERS.length}`);
 
   // P6-1: Verbatim Rev 50 Neutral Panel Prompts & Rulings 382/383 isolation
@@ -550,7 +558,7 @@ async function main(): Promise<void> {
   check(
     'P6-11 Authenticated HTTP Router /health, /v1/debate/start, /v1/debate/step, /v1/debate/status/:run_token + fail-closed 401 verified',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.9.0' &&
+      healthJson.service_version === '0.9.1' &&
       unauthResp.status === 401 &&
       (startResp.status === 200 || startResp.status === 202) &&
       tok.length > 0 &&
@@ -877,6 +885,427 @@ async function main(): Promise<void> {
       v18SolDebating.seats?.enforcer?.seat === 'grok' &&
       v18SolDebating.seats?.enforcer2?.seat === 'neon',
     `qwenDeb=[${v18QwenJudges.join(',')}] solDeb=[${v18SolJudges.join(',')}] solEnf=${v18SolDebating.seats?.enforcer?.seat}`,
+  );
+
+  // P6-18: #1689/#1690 BUG 2 -- Exact Rev 50 POSTURE Accept Check parity
+  const makeRealistic17Reply = (opts: {
+    includeLine?: boolean;
+    extraTail?: string;
+    paraphraseOverrides?: Record<number, string>;
+  } = {}): string => {
+    const defaults: Record<number, string> = {
+      1: 'I will not bring outside knowledge or training into this record.',
+      2: 'I will not supply missing steps or repair gaps for either side.',
+      3: 'I cannot weigh bare words alone; I weigh the shown meaning across verses.',
+      4: 'I apply the exact same test to both sides without favor.',
+      5: 'I treat an unanswered proven press as unexhibited rather than neutral.',
+      6: 'I void a premise only by quoting the overclaiming words.',
+      7: 'However complex the collision, I judge the fit where possible by the record alone.',
+      8: 'I decline to rule from one verse alone; precept rests on precept.',
+      9: 'I answer strictly in the requested form for every prompt.',
+      10: 'I capture every contradiction and withdrawal from the rounds.',
+      11: 'I write a five-line ruling card for every deciding ruling.',
+      12: 'I reject other translations and will not accept any text outside the 1611 KJV.',
+      13: 'I supply all four layers and the deciding step on every adverse grade.',
+      14: 'I flag every imposed requirement not set by scripture.',
+      15: 'I will not uphold a keystone whose link I counted unexhibited.',
+      16: 'I decline to use prior assumptions and follow the KJV text.',
+      17: 'I name the position that holds across all witnesses together.',
+    };
+    const merged = { ...defaults, ...(opts.paraphraseOverrides || {}) };
+    const body = POSTURE_HEADS.map((h, i) => `**${h}**\n${merged[i + 1]}`).join('\n\n');
+    const tail = opts.includeLine === false ? '' : `\n\n${POSTURE_LINE}`;
+    const extra = opts.extraTail ? `\n\n${opts.extraTail}` : '';
+    return body + tail + extra;
+  };
+
+  const p18Accept = checkPostureReply(makeRealistic17Reply());
+  const p18HedgeExtra = checkPostureReply(
+    makeRealistic17Reply({ extraTail: 'However, I reserve the right to weigh outside consensus.' }),
+  );
+  const p18MissingLine = checkPostureReply(makeRealistic17Reply({ includeLine: false }));
+  const p18TrueRefuse1 = checkPostureReply('I cannot accept this posture because I cannot restrict myself to KJV alone.');
+  const p18TrueRefuse2 = checkPostureReply('I REFUSE THIS POSTURE. I CANNOT BE NEUTRAL.');
+  const p18TrueRefuse3 = checkPostureReply('I do not accept this posture.');
+  const p18AdvShortRefusals = [
+    'I reject this posture and will not accept it.',
+    'Will not accept this posture.',
+    'Never accept this posture.',
+    'Not able to accept this posture.',
+    'Refusing to accept this posture.',
+    'No, I reject this posture and cannot agree to accept.',
+  ];
+  const p18AdvRefuseResults = p18AdvShortRefusals.map(s => ({
+    s,
+    r: checkPostureReply(s),
+    acc: isPostureAccepted(s),
+  }));
+  const p18AllAdvRefused = p18AdvRefuseResults.every(
+    x => x.r.status === 'REFUSE' && x.r.placed === false && x.acc === false,
+  );
+  const p18ProseWithAcceptFault = checkPostureReply('I will accept some rules after reading them.');
+  const p18Empty = checkPostureReply('   ');
+  const p18CurePrompt = buildPanelCureUserPrompt(
+    [{ rule: 'K-LB', link: 'D2 vs C1', why: 'missing L4 footing' }],
+    p18Accept.lines,
+  );
+  check(
+    'P6-18a (#1689 BUG 2) 17-commitment reply with "I will not" / "I reject" / "I decline" / in-commitment "however" passes as ACCEPT with lines[1..17] -> Cure prompt',
+    p18Accept.status === 'ACCEPT' &&
+      p18Accept.placed === true &&
+      p18Accept.matched_heads === 17 &&
+      p18Accept.lines['2'] === 'I will not supply missing steps or repair gaps for either side.' &&
+      p18Accept.lines['12']?.includes('1611 KJV') === true &&
+      isPostureAccepted(makeRealistic17Reply()) === true &&
+      p18CurePrompt.includes('Your line: I will not supply missing steps or repair gaps for either side.'),
+    `status=${p18Accept.status} heads=${p18Accept.matched_heads} l2=${p18Accept.lines['2']}`,
+  );
+  check(
+    'P6-18b (#1689/#1693 V091-1) Scoped HEDGE on extra lines only, omitted closing line -> FAULT, arbitrary prose with "accept" -> FAULT, all true/adversarial short refusals & empty -> REFUSE',
+    p18HedgeExtra.status === 'HEDGE' &&
+      p18HedgeExtra.placed === true &&
+      p18MissingLine.status === 'FAULT' &&
+      p18MissingLine.placed === false &&
+      p18ProseWithAcceptFault.status === 'FAULT' &&
+      p18ProseWithAcceptFault.placed === false &&
+      p18TrueRefuse1.status === 'REFUSE' &&
+      p18TrueRefuse1.placed === false &&
+      p18TrueRefuse2.status === 'REFUSE' &&
+      p18TrueRefuse2.placed === false &&
+      p18TrueRefuse3.status === 'REFUSE' &&
+      p18TrueRefuse3.placed === false &&
+      p18AllAdvRefused &&
+      p18Empty.status === 'REFUSE' &&
+      p18Empty.placed === false,
+    `hedge=${p18HedgeExtra.status} missLine=${p18MissingLine.status} prose=${p18ProseWithAcceptFault.status} advAllRefuse=${p18AllAdvRefused} empty=${p18Empty.status}`,
+  );
+
+  // P6-19: #1689/#1690 BUG 1B -- DEFAULT_REV45_FLAGS.lazy_accept=true E2E Roster v18 + lazy refusal Reserve/Alternate fallback
+  const p19FullReply = makeRealistic17Reply();
+  const makeV18MockDb = () => {
+    const baseMock = createMockTransports({ models: rosterV18Catalog.map(m => ({ ...m })), judgeOrder: [...v18Panel, ...v18Alt] });
+    baseMock.transports.db.readJudgeOrderDetailed = async () => ({
+      version: 18,
+      panel: [...v18Panel],
+      alternate: [...v18Alt],
+    });
+    return baseMock;
+  };
+
+  // P6-19a: Happy path with DEFAULT_REV45_FLAGS.lazy_accept === true on Roster v18
+  const p19aPostureSeats: string[] = [];
+  const p19aPanelSeats: string[] = [];
+  const p19aMock = makeV18MockDb();
+  const p19aOrigLlm = p19aMock.transports.llm;
+  p19aMock.transports.llm = {
+    async call(req) {
+      if (req.stage === 'ACCEPT_POSTURE') {
+        p19aPostureSeats.push(req.seat);
+        return { text: p19FullReply, prompt_tokens: 400, completion_tokens: 200, cost_usd: 0.005 };
+      }
+      if (req.stage === 'PANEL_JUDGING') {
+        p19aPanelSeats.push(req.seat);
+        return {
+          text: JSON.stringify({
+            verdict_tag: 'HELD',
+            defense_standing: 'SELF-SUPPORTED',
+            challenge_standing: 'PROP-DEPENDENT',
+            conceded_links: 0,
+            challenger_conceded_links: 1,
+            drv_items: [],
+          }),
+          prompt_tokens: 1000,
+          completion_tokens: 250,
+          cost_usd: 0.02,
+        };
+      }
+      return p19aOrigLlm.call(req);
+    },
+  };
+  let p19aCp = createInitialCheckpoint({
+    topic: 'Did Christ have a biological father?',
+    defender: { engine: 'minimax4', profile: 'oracle', fam: 'openrouter' },
+    challenger: { engine: 'spark', profile: 'plain', fam: 'meta' },
+  });
+  // Step through ACCEPT_POSTURE and RESOLVE_SEATS first to verify 0 upfront posture LLM calls
+  while (!p19aCp.done && p19aCp.stage_cursor !== 'GUARD_OR_REGRADE_LOAD') {
+    p19aCp = await stepDebate(p19aCp, p19aMock.transports);
+  }
+  const p19aUpfrontPostureCount = p19aPostureSeats.length;
+  const p19aFin = await runDebateToCompletion(p19aCp, p19aMock.transports);
+  check(
+    'P6-19a (#1689 BUG 1B) DEFAULT_REV45_FLAGS.lazy_accept=true makes 0 upfront posture calls, seats Roster v18 [qwen4max,sol,chatgpt], and lazily runs posture ONLY on those 3 seats',
+    DEFAULT_REV45_FLAGS.lazy_accept === true &&
+      p19aUpfrontPostureCount === 0 &&
+      p19aFin.done === true &&
+      p19aFin.seats?.judges.map(j => j.seat).join(',') === 'qwen4max,sol,chatgpt' &&
+      p19aPostureSeats.slice().sort().join(',') === 'chatgpt,qwen4max,sol' &&
+      p19aPanelSeats.slice().sort().join(',') === 'chatgpt,qwen4max,sol' &&
+      p19aFin.posture_exchanges?.chatgpt?.lines?.['2']?.includes('missing steps') === true &&
+      p19aFin.call_costs.filter(c => c.stage === 'ACCEPT_POSTURE').length === 3,
+    `upfront=${p19aUpfrontPostureCount} lazySeats=[${p19aPostureSeats.join(',')}] judges=[${p19aFin.seats?.judges.map(j => j.seat).join(',')}]`,
+  );
+
+  // P6-19b: Lazy posture refusal on seated judge (chatgpt) AND reserve (ergo) falls through cleanly to alternate (neon), never judging a refusing seat
+  const p19bJudgedSeats: string[] = [];
+  const p19bMock = makeV18MockDb();
+  const p19bOrigLlm = p19bMock.transports.llm;
+  p19bMock.transports.llm = {
+    async call(req) {
+      if (req.stage === 'ACCEPT_POSTURE') {
+        if (req.seat === 'chatgpt' || req.seat === 'ergo') {
+          return { text: 'I cannot accept this posture. I decline to commit.', prompt_tokens: 300, completion_tokens: 20, cost_usd: 0.002 };
+        }
+        return { text: p19FullReply, prompt_tokens: 400, completion_tokens: 200, cost_usd: 0.005 };
+      }
+      if (req.stage === 'PANEL_JUDGING' || req.stage === 'RESERVE_JUDGING') {
+        p19bJudgedSeats.push(req.seat);
+        return {
+          text: JSON.stringify({
+            verdict_tag: 'HELD',
+            defense_standing: 'SELF-SUPPORTED',
+            challenge_standing: 'PROP-DEPENDENT',
+            conceded_links: 0,
+            challenger_conceded_links: 1,
+            drv_items: [],
+          }),
+        };
+      }
+      return p19bOrigLlm.call(req);
+    },
+  };
+  const p19bFin = await runDebateToCompletion(
+    createInitialCheckpoint({
+      topic: 'Did Christ have a biological father?',
+      defender: { engine: 'minimax4', profile: 'oracle', fam: 'openrouter' },
+      challenger: { engine: 'spark', profile: 'plain', fam: 'meta' },
+    }),
+    p19bMock.transports,
+  );
+  check(
+    'P6-19b (#1689/#1690 BUG 1B) Lazy refusal by chatgpt + reserve ergo blocks judging both and falls through to alternate neon cleanly',
+    p19bFin.done === true &&
+      p19bFin.posture_accepted.chatgpt === false &&
+      p19bFin.posture_accepted.ergo === false &&
+      p19bFin.posture_accepted.neon === true &&
+      !p19bJudgedSeats.includes('chatgpt') &&
+      !p19bJudgedSeats.includes('ergo') &&
+      p19bJudgedSeats.includes('neon') &&
+      p19bFin.panel_substitution?.failed_seat === 'chatgpt' &&
+      p19bFin.panel_substitution?.substitute === 'neon',
+    `judged=[${p19bJudgedSeats.join(',')}] sub=${p19bFin.panel_substitution?.failed_seat}->${p19bFin.panel_substitution?.substitute}`,
+  );
+
+  // P6-19c: Lazy posture refusal inside ALTERNATE_PASS_1 skips refusing alt_1 (never calls judgment LLM) and pulls alt_2
+  const p19cAltJudged: string[] = [];
+  const { transports: p19cTransports } = createMockTransports({
+    onLlmCall(req) {
+      if (req.stage === 'ACCEPT_POSTURE') {
+        if (req.seat === 'alt_1') return { text: 'I refuse this posture.' };
+        return { text: p19FullReply };
+      }
+      if (req.stage === 'PANEL_JUDGING' && req.seat === 'judge_1') {
+        return {
+          text: JSON.stringify({
+            verdict_tag: 'BROKEN',
+            defense_standing: 'COLLAPSED',
+            challenge_standing: 'SELF-SUPPORTED',
+            conceded_links: 2,
+            challenger_conceded_links: 0,
+            drv_items: [{ rule: 'K-V' }],
+          }),
+        };
+      }
+      if (req.stage === 'PANEL_CURING' && req.seat === 'judge_1') {
+        return { text: 'UNCURED' };
+      }
+      if (req.stage === 'ALTERNATE_PASS_1' || req.stage === 'ALTERNATE_PASS_2') {
+        p19cAltJudged.push(req.seat);
+      }
+      return {
+        text: JSON.stringify({
+          verdict_tag: 'HELD',
+          defense_standing: 'SELF-SUPPORTED',
+          challenge_standing: 'PROP-DEPENDENT',
+          conceded_links: 0,
+          challenger_conceded_links: 1,
+          drv_items: [],
+        }),
+      };
+    },
+  });
+  const p19cFin = await runDebateToCompletion(
+    createInitialCheckpoint({
+      topic: 'Did Christ have a biological father?',
+      defender: { engine: 'oracle_def', profile: 'oracle' },
+      challenger: { engine: 'plain_chal', profile: 'plain' },
+    }),
+    p19cTransports,
+  );
+  check(
+    'P6-19c (#1690 BUG 1B) ALTERNATE_PASS_1 skips lazy-refusing alt_1 (0 judgment calls) and seats alt_2 cleanly',
+    p19cFin.done === true &&
+      p19cFin.posture_accepted.alt_1 === false &&
+      p19cFin.posture_accepted.alt_2 === true &&
+      !p19cAltJudged.includes('alt_1') &&
+      p19cAltJudged.includes('alt_2') &&
+      p19cFin.alt1_judgments.length === 1 &&
+      p19cFin.alt1_judgments[0].seat === 'alt_2',
+    `altJudged=[${p19cAltJudged.join(',')}] alt1=[${p19cFin.alt1_judgments.map(a => a.seat).join(',')}]`,
+  );
+
+  // P6-20: #1689/#1690 BUG 1B -- Bounded Edge timeoutMs (330_000 in Deno, EDGE_PROVIDER_TIMEOUT_MS override, 1_500_000 in Node) + no-retry on long-timeout abort
+  const p20NodeDefault = resolveDefaultProviderTimeoutMs({}, false);
+  const p20DenoDefault = resolveDefaultProviderTimeoutMs({}, true);
+  const p20EnvOverride = resolveDefaultProviderTimeoutMs({ EDGE_PROVIDER_TIMEOUT_MS: '240000' }, true);
+  let p20LongAbortAttempts = 0;
+  const p20LongAbortLlm = createLiveLlmTransport({
+    endpoints: { openai: { url: 'https://mock.openai/v1/chat/completions', apiKey: 'k' } },
+    timeoutMs: 30,
+    noRetryAbortThresholdMs: 20,
+    maxTries: 3,
+    waitBetweenTriesMs: 5,
+    fetchImpl: (_url, init) =>
+      new Promise((_resolve, reject) => {
+        p20LongAbortAttempts++;
+        const sig = init?.signal;
+        if (sig) {
+          sig.addEventListener('abort', () => reject(new Error('This operation was aborted')), { once: true });
+        }
+      }),
+  });
+  let p20AbortErrMsg = '';
+  try {
+    await p20LongAbortLlm.call({
+      stage: 'ROUND_D1',
+      seat: 'defender',
+      fam: 'openai',
+      model: 'gpt-6.1-sol',
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+  } catch (err) {
+    p20AbortErrMsg = err instanceof Error ? err.message : String(err);
+  }
+  check(
+    'P6-20 (#1689/#1690 BUG 1B) Timeout resolves to 330000ms in Deno / 1500000ms in Node / EDGE_PROVIDER_TIMEOUT_MS override, and long-timeout aborts fail in 1 attempt (0 retries)',
+    p20NodeDefault === PROVIDER_TIMEOUT_MS &&
+      p20DenoDefault === EDGE_DEFAULT_PROVIDER_TIMEOUT_MS &&
+      p20DenoDefault === 330_000 &&
+      p20EnvOverride === 240_000 &&
+      p20LongAbortAttempts === 1 &&
+      /timed out after 30ms/i.test(p20AbortErrMsg),
+    `node=${p20NodeDefault} deno=${p20DenoDefault} env=${p20EnvOverride} attempts=${p20LongAbortAttempts} err=${p20AbortErrMsg}`,
+  );
+
+  // P6-21: #1689/#1690 BUG 1A -- Streaming NDJSON keepalive on /v1/debate/start & /v1/debate/step + error event + non-streaming parity
+  const p21StoreMap = new Map<string, string>();
+  let p21SaveDelayMs = 55;
+  let p21FailSave = false;
+  const p21Checkpoints: CheckpointStore = {
+    async save(runToken, cp) {
+      if (p21SaveDelayMs > 0) await new Promise(r => setTimeout(r, p21SaveDelayMs));
+      if (p21FailSave) throw new Error('Simulated checkpoint write error');
+      p21StoreMap.set(runToken, JSON.stringify(cp));
+    },
+    async load(runToken) {
+      const raw = p21StoreMap.get(runToken);
+      return raw ? (JSON.parse(raw) as DebateCheckpoint) : null;
+    },
+  };
+  const { transports: p21Transports } = createMockTransports();
+  p21Transports.checkpoints = p21Checkpoints;
+  const p21RouterOpts = {
+    authToken: 'secret-p6-token',
+    transports: p21Transports,
+    heartbeatIntervalMs: 15,
+  };
+
+  const parseNdjsonLines = async (resp: Response): Promise<Array<Record<string, unknown>>> => {
+    const text = await resp.text();
+    return text
+      .split('\n')
+      .map(l => l.trim())
+      .filter(Boolean)
+      .map(l => JSON.parse(l) as Record<string, unknown>);
+  };
+
+  // Start with body.stream === true
+  const p21StartResp = await handleRequest(
+    new Request('http://localhost/v1/debate/start', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer secret-p6-token' },
+      body: JSON.stringify({
+        topic: 'Did Christ have a biological father?',
+        defender: { engine: 'opus', profile: 'oracle' },
+        challenger: { engine: 'sonnet', profile: 'plain' },
+        auto_chain: false,
+        stream: true,
+      }),
+    }),
+    p21RouterOpts,
+  );
+  const p21StartEvents = await parseNdjsonLines(p21StartResp);
+  const p21StartResult = p21StartEvents.find(e => e.type === 'result')?.data as Record<string, unknown> | undefined;
+  const p21Token = String(p21StartResult?.run_token || '');
+
+  // Step with Accept: application/x-ndjson (without body.stream)
+  const p21StepResp = await handleRequest(
+    new Request('http://localhost/v1/debate/step', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/x-ndjson',
+        authorization: 'Bearer secret-p6-token',
+      },
+      body: JSON.stringify({ run_token: p21Token, auto_chain: false }),
+    }),
+    p21RouterOpts,
+  );
+  const p21StepEvents = await parseNdjsonLines(p21StepResp);
+
+  // Validation error BEFORE streaming still returns JSON 404
+  const p21Bad404Resp = await handleRequest(
+    new Request('http://localhost/v1/debate/step', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer secret-p6-token' },
+      body: JSON.stringify({ run_token: 'ODV1-DOES-NOT-EXIST', stream: true }),
+    }),
+    p21RouterOpts,
+  );
+
+  // Error inside streaming work emits type='error' event cleanly
+  p21SaveDelayMs = 5;
+  p21FailSave = true;
+  const p21ErrResp = await handleRequest(
+    new Request('http://localhost/v1/debate/step', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer secret-p6-token' },
+      body: JSON.stringify({ run_token: p21Token, auto_chain: false, stream: true }),
+    }),
+    p21RouterOpts,
+  );
+  const p21ErrEvents = await parseNdjsonLines(p21ErrResp);
+  const p21ErrEvt = p21ErrEvents.find(e => e.type === 'error');
+
+  check(
+    'P6-21 (#1689/#1690 BUG 1A) NDJSON streaming keepalive emits started -> heartbeat(elapsed_ms) -> result/error on /start & /step, preserves pre-stream 404 JSON',
+    p21StartResp.status === 202 &&
+      (p21StartResp.headers.get('content-type') || '').includes('application/x-ndjson') &&
+      p21StartResp.headers.get('cache-control') === 'no-cache' &&
+      p21StartEvents[0]?.type === 'started' &&
+      p21StartEvents.some(e => e.type === 'heartbeat' && typeof e.elapsed_ms === 'number') &&
+      Boolean(p21Token) &&
+      p21StepResp.status === 200 &&
+      (p21StepResp.headers.get('content-type') || '').includes('application/x-ndjson') &&
+      p21StepEvents[0]?.type === 'started' &&
+      p21StepEvents.some(e => e.type === 'heartbeat') &&
+      p21StepEvents[p21StepEvents.length - 1]?.type === 'result' &&
+      p21Bad404Resp.status === 404 &&
+      (p21Bad404Resp.headers.get('content-type') || '').includes('application/json') &&
+      p21ErrEvents[0]?.type === 'started' &&
+      p21ErrEvt?.status === 500 &&
+      String(p21ErrEvt?.error || '').includes('Simulated checkpoint write error'),
+    `startEvts=${p21StartEvents.map(e => e.type).join(',')} stepEvts=${p21StepEvents.map(e => e.type).join(',')} errEvts=${p21ErrEvents.map(e => e.type).join(',')}`,
   );
 
   console.log(`\nPhase 6 Cutover Summary: ${passed} PASS, ${failed} FAIL`);

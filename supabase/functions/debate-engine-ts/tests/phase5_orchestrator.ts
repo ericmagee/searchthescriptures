@@ -528,7 +528,10 @@ async function main(): Promise<void> {
         };
       },
     });
-    const fin = await runDebateToCompletion(createInitialCheckpoint(BASE_REQ), transports);
+    const fin = await runDebateToCompletion(
+      createInitialCheckpoint({ ...BASE_REQ, flags: { lazy_accept: false } }),
+      transports,
+    );
     assert(
       fin.posture_accepted.judge_1 === false &&
         fin.seats?.judges.every(j => j.seat !== 'judge_1') &&

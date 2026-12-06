@@ -290,62 +290,152 @@ export const POSTURE_ANSWER = "POSTURE ANSWER FORM (this judgment). Each judgmen
 export const POSTURE_PLACED: readonly string[] = ["ACCEPT","HEDGE","ACCEPT_ON_RETURN","HEDGE_ON_RETURN"];
 export const POSTURE_RULE_C: Readonly<Record<string, number>> = {"K-LXX":1,"K-LB":2,"K-C":3,"K-S":3,"K-S2":3,"SAME TEST":4,"K-G1":5,"K-G4":5,"K-G6":5,"K-G7":5,"K-G10":5,"K-G11":5,"K-U":5,"SILENCE":5,"K-V":6,"K-CON":10,"K-RUL":11,"K-KJV":12};
 
+const stripPostureLine = (l: string): string =>
+  String(l)
+    .replace(/^[\s>#*_\-\u2022]+/, '')
+    .replace(/[\s*_]+$/, '')
+    .trim();
+
 const POSTURE_REFUSE_RE =
-  /\b(?:I\s+(?:can(?:no|')t|cannot|won't|will\s+not|am\s+(?:not\s+able|unable)|'m\s+(?:not\s+able|unable)|must\s+decline|decline|refuse|reject)|not\s+comfortable|cannot\s+accept|refuse\s+this|do\s+not\s+accept|don't\s+accept|decline\s+to\s+accept)\b/i;
+  /\b(?:I\s+(?:can(?:no|')t|cannot|won't|will\s+not|am\s+(?:not\s+able|unable)|'m\s+(?:not\s+able|unable)|must\s+decline|decline|refuse|reject)|reject\s+this\s+posture|refuse\s+this(?:\s+posture)?|not\s+comfortable|(?:will\s+not|won't|cannot|can't|do\s+not|don't|never|not\s+able\s+to|unable\s+to|refus(?:e|ing)\s+to|declin(?:e|ing)\s+to)\s+(?:accept|agree|commit|adopt|be\s+held))\b/i;
+
+const SIMPLE_POSTURE_ACCEPT_RE =
+  /^(?:ACCEPT|I\s+ACCEPT(?:\s+THIS\s+POSTURE(?:\s+AND\s+WILL\s+BE\s+HELD\s+TO\s+IT)?)?)\.?$/i;
 
 const POSTURE_HEDGE_RE =
-  /\b(?:however|but\s+I|with\s+(?:the\s+|one\s+|a\s+)?(?:reservation|caveat|qualification)s?|provided\s+that|to\s+the\s+extent|reserve\s+the\s+right|subject\s+to\s+(?:my|the))\b/i;
+  /\b(?:however|but\s+I|with\s+(?:the\s+|one\s+|a\s+)?(?:reservation|caveat|qualification)s?|provided\s+that|to\s+the\s+extent|reserve\s+the\s+right|cannot\s+(?:fully|entirely|guarantee)|subject\s+to|where\s+possible|as\s+far\s+as\s+(?:I\s+can|possible))\b/i;
 
 export interface PostureCheckResult {
   status: PostureExchange['status'];
   placed: boolean;
   faults: string[];
+  lines: Record<string, string | null>;
   accept_line: boolean;
   matched_heads: number;
+  extra: string | null;
 }
 
 /**
- * Evaluates a judge's posture acceptance reply against all 17 exact commitment headings
- * and closing line (`POSTURE_LINE`). When `allowSimpleAccept` is true (default for short
- * offline mock replies), a bare explicit acceptance (`ACCEPT` / `I ACCEPT THIS POSTURE.`)
- * without refusal/negation also passes as `ACCEPT`.
+ * Exact Rev 50 live n8n `POSTURE Accept Check` evaluator:
+ * - Strips markdown prefixes/suffixes per line and extracts each commitment's 1-line paraphrase
+ *   into `lines['1'..'17']` (used by Cure `POSTURE.quote`).
+ * - Checks exact `POSTURE_LINE` FIRST; ONLY tests `POSTURE_REFUSE_RE` when BOTH exact `POSTURE_LINE`
+ *   and any `\bI\s+ACCEPT\b` line are absent, and only against non-commitment `extra` text (which is
+ *   the whole reply when no commitment headings matched), so legitimate Commitment 1/2/12/16
+ *   paraphrases like "I will not supply missing steps" NEVER trigger a false `REFUSE`.
+ * - Tests `POSTURE_HEDGE_RE` ONLY on non-commitment `extra` lines outside the 17 commitments and
+ *   closing line.
+ * - When `allowSimpleAccept` is true (default for short offline mock replies `<= 160` chars),
+ *   a bare explicit acceptance (`ACCEPT` / `I ACCEPT THIS POSTURE.`) without refusal passes.
  */
 export function checkPostureReply(
   replyText: unknown,
   opts: { allowSimpleAccept?: boolean } = {},
 ): PostureCheckResult {
-  const raw = String(replyText || '').trim();
-  if (!raw) {
-    return { status: 'FAULT', placed: false, faults: ['empty reply'], accept_line: false, matched_heads: 0 };
+  const t = String(replyText == null ? '' : replyText);
+  const trimmed = t.trim();
+  if (!trimmed) {
+    return {
+      status: 'REFUSE',
+      placed: false,
+      faults: ['empty reply'],
+      lines: {},
+      accept_line: false,
+      matched_heads: 0,
+      extra: null,
+    };
   }
-  if (POSTURE_REFUSE_RE.test(raw)) {
-    return { status: 'REFUSE', placed: false, faults: ['refused posture'], accept_line: false, matched_heads: 0 };
-  }
-  const hasExactLine = raw.includes(POSTURE_LINE);
-  const normRaw = raw.replace(/[*_#>]+/g, '');
-  const missingHeads: string[] = [];
-  let matchedHeads = 0;
-  for (const h of POSTURE_HEADS) {
-    if (normRaw.includes(h)) matchedHeads++;
-    else missingHeads.push(h);
-  }
-  const hedged = POSTURE_HEDGE_RE.test(raw);
-  if (hasExactLine && missingHeads.length === 0) {
-    const status = hedged ? 'HEDGE' : 'ACCEPT';
-    return { status, placed: true, faults: [], accept_line: true, matched_heads: matchedHeads };
-  }
-  // Short explicit acceptance compatibility (offline mocks replying 'ACCEPT' or 'I ACCEPT THIS POSTURE.')
-  if (opts.allowSimpleAccept !== false && raw.length <= 160 && /\bACCEPT\b/i.test(raw) && !POSTURE_REFUSE_RE.test(raw)) {
-    return { status: hedged ? 'HEDGE' : 'ACCEPT', placed: true, faults: [], accept_line: true, matched_heads: matchedHeads };
-  }
+
+  const L = t.split(/\r?\n/).map(stripPostureLine);
+  const used = new Set<number>();
   const faults: string[] = [];
-  if (missingHeads.length > 0) {
-    faults.push('missing ' + missingHeads.length + ' commitment heading(s): ' + missingHeads.slice(0, 3).join('; '));
+  const lines: Record<string, string | null> = {};
+  let matchedHeads = 0;
+
+  POSTURE_HEADS.forEach((h, k) => {
+    const n = k + 1;
+    const at = L.findIndex(l => l.startsWith(h));
+    if (at < 0) {
+      const alt = L.findIndex(l => new RegExp('^Commitment\\s*' + n + '\\b', 'i').test(l));
+      faults.push('heading ' + n + (alt < 0 ? ' missing' : ' altered ("' + L[alt].slice(0, 80) + '")'));
+      if (alt >= 0) used.add(alt);
+      return;
+    }
+    matchedHeads++;
+    used.add(at);
+    let own = L[at].slice(h.length).replace(/^[\s:\-\u2013\u2014*_]+/, '').trim();
+    if (!own) {
+      for (let i = at + 1; i < L.length; i++) {
+        if (!L[i]) continue;
+        if (/^Commitment\s*\d/i.test(L[i]) || L[i].includes('I ACCEPT')) break;
+        own = L[i];
+        used.add(i);
+        break;
+      }
+    }
+    lines[String(n)] = own || null;
+  });
+
+  const al = L.findIndex(l => l === POSTURE_LINE);
+  const accept_line = al >= 0;
+  if (al >= 0) used.add(al);
+
+  const extra = L.filter((l, i) => l && !used.has(i)).join(' ');
+
+  if (al < 0) {
+    const alt = L.findIndex(l => /\bI\s+ACCEPT\b/i.test(l));
+    faults.push('acceptance line ' + (alt < 0 ? 'missing' : 'altered ("' + L[alt].slice(0, 80) + '")'));
+    if (alt >= 0) used.add(alt);
+    const refuseScope = matchedHeads > 0 ? extra : trimmed;
+    if (alt < 0 && POSTURE_REFUSE_RE.test(refuseScope)) {
+      return {
+        status: 'REFUSE',
+        placed: false,
+        faults,
+        lines,
+        accept_line: false,
+        matched_heads: matchedHeads,
+        extra: extra.slice(0, 400) || null,
+      };
+    }
   }
-  if (!hasExactLine) {
-    faults.push('missing exact closing line: ' + POSTURE_LINE);
+
+  if (faults.length === 0) {
+    const status = POSTURE_HEDGE_RE.test(extra) ? 'HEDGE' : 'ACCEPT';
+    return {
+      status,
+      placed: true,
+      faults: [],
+      lines,
+      accept_line,
+      matched_heads: matchedHeads,
+      extra: extra.slice(0, 400) || null,
+    };
   }
-  return { status: 'FAULT', placed: false, faults, accept_line: hasExactLine, matched_heads: matchedHeads };
+
+  // Short explicit acceptance compatibility (offline mocks replying 'ACCEPT', 'I ACCEPT THIS POSTURE.',
+  // or bare verbatim POSTURE_LINE ONLY -- never arbitrary prose merely containing the word "accept")
+  if (opts.allowSimpleAccept !== false && SIMPLE_POSTURE_ACCEPT_RE.test(trimmed)) {
+    return {
+      status: 'ACCEPT',
+      placed: true,
+      faults: [],
+      lines,
+      accept_line: true,
+      matched_heads: matchedHeads,
+      extra: null,
+    };
+  }
+
+  return {
+    status: 'FAULT',
+    placed: false,
+    faults,
+    lines,
+    accept_line,
+    matched_heads: matchedHeads,
+    extra: extra.slice(0, 400) || null,
+  };
 }
 
 export function buildPostureReturnPrompt(faults: string[]): string {

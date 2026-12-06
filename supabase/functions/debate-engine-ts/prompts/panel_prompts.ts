@@ -190,7 +190,7 @@ export interface CurePromptItemSpec {
  */
 export function buildPostureQuoteSuffix(
   items: CurePromptItemSpec[],
-  postureLines?: Record<string, string> | null,
+  postureLines?: Record<string, string | null> | null,
 ): string {
   if (!items.length) return '';
   const nums = [
@@ -203,7 +203,8 @@ export function buildPostureQuoteSuffix(
   if (!nums.length) return '';
   const lines = nums.map(n => {
     const head = POSTURE_HEADS[n - 1] || `Commitment ${n}.`;
-    const own = postureLines && postureLines[head] ? ` -- Your line: ${postureLines[head]}` : '';
+    const ownRaw = postureLines ? (postureLines[String(n)] ?? postureLines[head] ?? null) : null;
+    const own = ownRaw ? ` -- Your line: ${ownRaw}` : '';
     return `- ${head}${own}`;
   });
   return '\n\nCOMMITMENTS IMPLICATED BY THE ITEMS ABOVE:\n' + lines.join('\n');
@@ -214,7 +215,7 @@ export function buildPostureQuoteSuffix(
  */
 export function buildPanelCureUserPrompt(
   items: CurePromptItemSpec[],
-  postureLines?: Record<string, string> | null,
+  postureLines?: Record<string, string | null> | null,
 ): string {
   const kb = items.filter(x => x.rule === 'K-B');
   const kg = items.filter(x => x.rule !== 'K-B');

@@ -78,6 +78,7 @@ export interface DebateRequestInput {
   queue_id?: string | null;
   fence_override_id?: number | string | null;
   auto_chain?: boolean;
+  stream?: boolean;
   test_mode?: boolean;
   /** Optional explicit symmetric factual appeal claims keyed by judge seat (or `'*'` for all seated judges). */
   factual_appeal_claims?: Record<string, FactualAppealClaim[]>;
@@ -109,6 +110,7 @@ export interface PostureExchange {
   first_reply: string;
   return_reply?: string | null;
   faults?: string[];
+  lines?: Record<string, string | null>;
   exchange: Array<{ role: string; content: string }>;
 }
 

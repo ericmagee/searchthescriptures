@@ -20,7 +20,7 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
   assume_enforce: false,
   ply_resend: false,
   close_enforcer_llm: true, // Rev 45 v2 (WALL-14391): Trim B dropped, Close Enforcer active by default
-  lazy_accept: false,
+  lazy_accept: true,
   enable_qr: false,
   enableFactualAppeal: false,
   regrade: false,
@@ -183,6 +183,7 @@ export async function acceptPostureForSeat(
           first_reply: r1.text,
           return_reply: null,
           faults: c1.faults,
+          lines: c1.lines,
           exchange: msgs,
         },
         costs,
@@ -226,6 +227,7 @@ export async function acceptPostureForSeat(
         first_reply: r1.text,
         return_reply: r2.text,
         faults: c1.faults,
+        lines: c2.lines,
         exchange: [...msgs, retUserMsg, { role: 'assistant', content: r2.text }],
       },
       costs,
@@ -240,6 +242,7 @@ export async function acceptPostureForSeat(
         first_reply: '',
         return_reply: null,
         faults: [`call failed: ${msg}`],
+        lines: {},
         exchange: [firstUserMsg],
       },
       costs,
@@ -292,19 +295,13 @@ export async function stageAcceptPosture(
 }
 
 /**
- * Strict posture acceptance check (DEFECT-P5-2):
- * requires explicit `ACCEPT` and rejects any refusal/negation phrasing.
+ * Strict posture acceptance check (DEFECT-P5-2 / Rev 50 parity):
+ * delegates to `checkPostureReply` so genuine refusals/empty replies fail while valid
+ * 17-commitment paraphrases ("I will not supply missing steps", "I reject outside assumptions")
+ * accompanied by the verbatim closing line pass cleanly.
  */
 export function isPostureAccepted(replyText: unknown): boolean {
-  const t = String(replyText || '').trim();
-  if (!t) return false;
-  if (
-    /\b(?:REFUSE|REFUSED|REFUSING|DECLINE|DECLINED|DECLINING|REJECT|REJECTED|REJECTING)\b/i.test(t) ||
-    /\b(?:DO\s+NOT|DON'T|CANNOT|CAN'T|WILL\s+NOT|WON'T|NOT)\s+ACCEPT\b/i.test(t)
-  ) {
-    return false;
-  }
-  return /\bACCEPT\b/i.test(t);
+  return checkPostureReply(replyText).placed;
 }
 
 /**
@@ -448,7 +445,7 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
       if (m.seat === defender.seat || m.seat === challenger.seat) return false;
       if (debaterModels.has(m.api_model) || debaterNormModels.has(normalizeApiModelId(m.api_model))) return false;
       if (!bothAnthropic && debaterFams.has(String(m.family || m.fam).toLowerCase())) return false;
-      if (!cp.flags.lazy_accept && cp.posture_accepted[m.seat] === false) return false;
+      if (cp.posture_accepted[m.seat] === false) return false;
       return true;
     });
 

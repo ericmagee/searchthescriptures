@@ -21,6 +21,8 @@ export interface EdgeRouterOptions {
   transports?: OrchestratorTransports;
   /** Optional explicit self-chain hook (overrides `EdgeRuntime.waitUntil` + `fetch` self-call in tests). */
   onAutoChain?: (runToken: string, selfUrl: string, authHeader: string | null) => Promise<void> | void;
+  /** Optional NDJSON heartbeat interval in milliseconds for streaming `/v1/debate/start` and `/step` (default `15000`). */
+  heartbeatIntervalMs?: number;
 }
 
 function getEnv(key: string): string | undefined {
@@ -62,6 +64,94 @@ function jsonResponse(
   };
   if (outputSha256) headers['x-output-sha256'] = outputSha256;
   return new Response(JSON.stringify(body), { status, headers });
+}
+
+function wantsNdjsonStream(req: Request, body: Record<string, unknown>): boolean {
+  if (body.stream === true) return true;
+  const accept = req.headers.get('accept') || '';
+  return /\bapplication\/x-ndjson\b/i.test(accept);
+}
+
+function ndjsonStageResponse(
+  status: number,
+  meta: { run_token: string; stage: string },
+  engineSha: string,
+  heartbeatIntervalMs: number,
+  work: () => Promise<Record<string, unknown>>,
+): Response {
+  const encoder = new TextEncoder();
+  const intervalMs = Math.max(10, heartbeatIntervalMs);
+  let timer: ReturnType<typeof setInterval> | null = null;
+  let closed = false;
+
+  const clearTimer = () => {
+    if (timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const startedAt = Date.now();
+      const emit = (payload: Record<string, unknown>) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(JSON.stringify(payload) + '\n'));
+        } catch {
+          closed = true;
+          clearTimer();
+        }
+      };
+
+      emit({ type: 'started', run_token: meta.run_token, stage: meta.stage });
+
+      timer = setInterval(() => {
+        emit({
+          type: 'heartbeat',
+          run_token: meta.run_token,
+          stage: meta.stage,
+          elapsed_ms: Date.now() - startedAt,
+        });
+      }, intervalMs);
+
+      work()
+        .then(data => {
+          emit({ type: 'result', data });
+        })
+        .catch(err => {
+          const statusCode = err instanceof ContractError ? err.statusCode : 500;
+          const msg = err instanceof Error ? err.message : String(err);
+          emit({ type: 'error', error: msg, status: statusCode });
+        })
+        .finally(() => {
+          clearTimer();
+          if (!closed) {
+            closed = true;
+            try {
+              controller.close();
+            } catch {
+              // ignore already-closed stream
+            }
+          }
+        });
+    },
+    cancel() {
+      closed = true;
+      clearTimer();
+    },
+  });
+
+  return new Response(stream, {
+    status,
+    headers: {
+      'content-type': 'application/x-ndjson; charset=utf-8',
+      'cache-control': 'no-cache',
+      'x-schema-version': SCHEMA_VERSION,
+      'x-service-version': SERVICE_VERSION,
+      'x-engine-sha': engineSha,
+    },
+  });
 }
 
 function requireAuth(req: Request, authToken: string | null, allowUnauthenticated?: boolean): void {
@@ -207,20 +297,29 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       const transports = getTransports();
       const input = body as unknown as DebateRequestInput;
       const initial = createInitialCheckpoint(input);
-      if (transports.checkpoints) {
-        await transports.checkpoints.save(initial.run_token, initial);
-      }
-      const stepped = await stepDebate(initial, transports);
       const autoChain = body.auto_chain !== false;
-      const chained = !stepped.done && autoChain ? scheduleAutoChain(req, stepped.run_token, options) : false;
-      return jsonResponse(
-        stepped.done ? 200 : 202,
-        {
+      const executeStart = async (): Promise<Record<string, unknown>> => {
+        if (transports.checkpoints) {
+          await transports.checkpoints.save(initial.run_token, initial);
+        }
+        const stepped = await stepDebate(initial, transports);
+        const chained = !stepped.done && autoChain ? scheduleAutoChain(req, stepped.run_token, options) : false;
+        return {
           ...summarizeCheckpoint(stepped),
           auto_chained: chained,
-        },
-        engineSha,
-      );
+        };
+      };
+      if (wantsNdjsonStream(req, body)) {
+        return ndjsonStageResponse(
+          202,
+          { run_token: initial.run_token, stage: initial.stage_cursor },
+          engineSha,
+          options.heartbeatIntervalMs ?? 15_000,
+          executeStart,
+        );
+      }
+      const data = await executeStart();
+      return jsonResponse(data.done ? 200 : 202, data, engineSha);
     }
 
     // POST /v1/debate/step -- advance an existing debate checkpoint by exactly ONE granular stage
@@ -242,17 +341,26 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       if (!existing) {
         throw new ContractError(404, 'NOT_FOUND', `no checkpoint found for run_token "${runToken}"`);
       }
-      const stepped = await stepDebate(existing, transports);
       const autoChain = body.auto_chain !== false;
-      const chained = !stepped.done && autoChain ? scheduleAutoChain(req, stepped.run_token, options) : false;
-      return jsonResponse(
-        200,
-        {
+      const executeStep = async (): Promise<Record<string, unknown>> => {
+        const stepped = await stepDebate(existing, transports);
+        const chained = !stepped.done && autoChain ? scheduleAutoChain(req, stepped.run_token, options) : false;
+        return {
           ...summarizeCheckpoint(stepped),
           auto_chained: chained,
-        },
-        engineSha,
-      );
+        };
+      };
+      if (wantsNdjsonStream(req, body)) {
+        return ndjsonStageResponse(
+          200,
+          { run_token: existing.run_token, stage: existing.stage_cursor },
+          engineSha,
+          options.heartbeatIntervalMs ?? 15_000,
+          executeStep,
+        );
+      }
+      const data = await executeStep();
+      return jsonResponse(200, data, engineSha);
     }
 
     // GET /v1/debate/status/:run_token -- read live resumable debate checkpoint state

@@ -25,6 +25,34 @@ import type {
 export const DRIVE_STUDY_FOLDER_ID = '1r2expT2tdtkutuc0hmCdqrA8r2g3n-AO';
 export const SHEET_URL_MAX = 7000;
 export const RC_CAP = 49;
+/** Bounded single-call HTTP timeout inside Deno Edge Functions (gracefully under Supabase 400s wall-clock). */
+export const EDGE_DEFAULT_PROVIDER_TIMEOUT_MS = 330_000;
+/** Timeout threshold (ms) above which a local AbortController timeout must NOT retry 3x (prevents 3*330s > 400s). */
+export const NO_RETRY_ABORT_THRESHOLD_MS = 120_000;
+
+export function isDenoRuntime(): boolean {
+  const g = globalThis as Record<string, unknown>;
+  return typeof g.Deno === 'object' && g.Deno !== null;
+}
+
+/**
+ * Resolves the default single-call HTTP timeout for live provider transports:
+ * - Positive finite `EDGE_PROVIDER_TIMEOUT_MS` env var always wins.
+ * - Deno Edge Functions default to `330_000` ms (inside Supabase 400s worker limit).
+ * - Node / offline harnesses default to `PROVIDER_TIMEOUT_MS` (`1_500_000` ms).
+ */
+export function resolveDefaultProviderTimeoutMs(
+  envOverride?: Record<string, string | undefined>,
+  isDenoOverride?: boolean,
+): number {
+  const raw = readEnvVar('EDGE_PROVIDER_TIMEOUT_MS', envOverride);
+  if (raw !== undefined && raw.trim() !== '') {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed > 0) return Math.floor(parsed);
+  }
+  const runningInDeno = isDenoOverride !== undefined ? isDenoOverride : isDenoRuntime();
+  return runningInDeno ? EDGE_DEFAULT_PROVIDER_TIMEOUT_MS : PROVIDER_TIMEOUT_MS;
+}
 
 export const DEFAULT_PROVIDER_URLS: Readonly<Record<ProviderFamily, string>> = {
   anthropic: 'https://api.anthropic.com/v1/messages',
@@ -98,6 +126,8 @@ export interface LiveLlmTransportConfig {
   maxTries?: number;
   /** Rev 49 (`REV49-2`): delay in ms between transient retries (default 5000). */
   waitBetweenTriesMs?: number;
+  /** Optional abort retry cutoff in ms (default `120_000`); timeouts >= this fail immediately without 3x retries. */
+  noRetryAbortThresholdMs?: number;
 }
 
 const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
@@ -450,9 +480,10 @@ function normalizeFinishReason(fam: ProviderFamily, rawFinish: string | null): s
  */
 export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTransport {
   const fetchFn = config.fetchImpl || globalThis.fetch;
-  const timeoutMs = config.timeoutMs ?? PROVIDER_TIMEOUT_MS;
+  const timeoutMs = config.timeoutMs ?? resolveDefaultProviderTimeoutMs();
   const maxTries = Math.max(1, config.maxTries ?? 3);
   const waitMs = Math.max(0, config.waitBetweenTriesMs ?? 5000);
+  const noRetryAbortThresholdMs = config.noRetryAbortThresholdMs ?? NO_RETRY_ABORT_THRESHOLD_MS;
 
   async function postWithRetry(
     url: string,
@@ -463,7 +494,11 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     let lastErr: Error | null = null;
     for (let attempt = 1; attempt <= maxTries; attempt++) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
       try {
         const res = await fetchFn(url, {
           method: 'POST',
@@ -483,9 +518,14 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         return (await res.json()) as Record<string, unknown>;
       } catch (err) {
         lastErr = err instanceof Error ? err : new Error(String(err));
+        if (timedOut && timeoutMs >= noRetryAbortThresholdMs) {
+          throw new Error(`Provider ${label} timed out after ${timeoutMs}ms (${lastErr.message})`);
+        }
         const isTransient =
           /HTTP (429|502|503|504)\b/.test(lastErr.message) ||
-          /network|fetch failed|ECONNRESET|ETIMEDOUT|aborted/i.test(lastErr.message);
+          /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(lastErr.message) ||
+          (!timedOut && /aborted/i.test(lastErr.message)) ||
+          (timedOut && timeoutMs < noRetryAbortThresholdMs);
         if (attempt >= maxTries || !isTransient) throw lastErr;
         if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
       } finally {
@@ -1382,6 +1422,7 @@ export function createLiveTransportsFromEnv(
   });
   const llm = createLiveLlmTransport({
     endpoints,
+    timeoutMs: resolveDefaultProviderTimeoutMs(options.env),
     fetchImpl: options.fetchImpl,
   });
   const drive = createLiveDriveTransport({

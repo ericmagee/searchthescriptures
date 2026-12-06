@@ -385,12 +385,27 @@ export async function stagePanelJudging(
       const seatCfg = cp.seats!.judges[idx];
       try {
         let msgs = p.messages;
-        if (cp.flags.lazy_accept && !updatedPostureExchanges[seatCfg.seat]) {
-          const lazy = await ensureLazyPostureAccepted(cp, seatCfg, transports);
-          for (const c of lazy.costs) newCosts.push(c);
-          if (lazy.exchange) {
-            updatedPostureExchanges[seatCfg.seat] = lazy.exchange;
-            updatedPostureAccepted[seatCfg.seat] = lazy.exchange.placed;
+        if (cp.flags.lazy_accept) {
+          const existingPe = updatedPostureExchanges[seatCfg.seat];
+          if (existingPe) {
+            if (!existingPe.placed) {
+              throw new Error(`Lazy posture rejected for ${seatCfg.seat} (${existingPe.status})`);
+            }
+            msgs = buildSeatJudgeMessages(cp, seatCfg.seat, existingPe);
+          } else if (updatedPostureAccepted[seatCfg.seat] !== true) {
+            const lazy = await ensureLazyPostureAccepted(cp, seatCfg, transports);
+            for (const c of lazy.costs) newCosts.push(c);
+            if (lazy.exchange) {
+              updatedPostureExchanges[seatCfg.seat] = lazy.exchange;
+              updatedPostureAccepted[seatCfg.seat] = lazy.exchange.placed;
+            } else {
+              updatedPostureAccepted[seatCfg.seat] = false;
+            }
+            if (!lazy.exchange || !lazy.exchange.placed) {
+              throw new Error(
+                `Lazy posture rejected for ${seatCfg.seat} (${lazy.exchange?.status || 'ERROR'})`,
+              );
+            }
             msgs = buildSeatJudgeMessages(cp, seatCfg.seat, lazy.exchange);
           }
         }
@@ -433,39 +448,70 @@ export async function stagePanelJudging(
       outcomes.push(r.outcome);
       continue;
     }
-    const reserve = cp.seats.reserve;
-    if (!reserve) {
+    const alreadyInPanel = new Set(cp.seats.judges.map(j => j.seat));
+    const subCandidates: ModelSeatConfig[] = [
+      ...(cp.seats.reserve ? [cp.seats.reserve] : []),
+      ...cp.seats.alternates.filter(
+        a => !alreadyInPanel.has(a.seat) && a.seat !== cp.seats!.reserve?.seat,
+      ),
+    ];
+    if (subCandidates.length === 0) {
       throw new Error(`PANEL_JUDGING: slot ${r.idx} (${r.seat}) failed and no reserve seat is available`);
     }
-    let reservePe: PostureExchange | null = updatedPostureExchanges[reserve.seat] || null;
-    if (cp.flags.lazy_accept && !reservePe) {
-      const lazy = await ensureLazyPostureAccepted(cp, reserve, transports);
-      for (const c of lazy.costs) newCosts.push(c);
-      if (lazy.exchange) {
-        reservePe = lazy.exchange;
-        updatedPostureExchanges[reserve.seat] = lazy.exchange;
-        updatedPostureAccepted[reserve.seat] = lazy.exchange.placed;
+    let chosenSub: ModelSeatConfig | null = null;
+    let chosenPe: PostureExchange | null = null;
+    const rejectedSubs: string[] = [];
+    for (const cand of subCandidates) {
+      if (updatedPostureAccepted[cand.seat] === false) {
+        rejectedSubs.push(`${cand.seat}:REFUSED_PREV`);
+        continue;
       }
+      let candPe: PostureExchange | null = updatedPostureExchanges[cand.seat] || null;
+      if (cp.flags.lazy_accept) {
+        if (!candPe && updatedPostureAccepted[cand.seat] !== true) {
+          const lazy = await ensureLazyPostureAccepted(cp, cand, transports);
+          for (const c of lazy.costs) newCosts.push(c);
+          if (lazy.exchange) {
+            candPe = lazy.exchange;
+            updatedPostureExchanges[cand.seat] = lazy.exchange;
+            updatedPostureAccepted[cand.seat] = lazy.exchange.placed;
+          } else {
+            updatedPostureAccepted[cand.seat] = false;
+          }
+        }
+        if (updatedPostureAccepted[cand.seat] !== true && (!candPe || !candPe.placed)) {
+          rejectedSubs.push(`${cand.seat}:${candPe?.status || 'ERROR'}`);
+          continue;
+        }
+      }
+      chosenSub = cand;
+      chosenPe = candPe;
+      break;
     }
-    const reserveMsgs = buildSeatJudgeMessages(cp, reserve.seat, reservePe);
+    if (!chosenSub) {
+      throw new Error(
+        `PANEL_JUDGING: slot ${r.idx} (${r.seat}) failed and no substitute accepted posture (${rejectedSubs.join(', ')})`,
+      );
+    }
+    const reserveMsgs = buildSeatJudgeMessages(cp, chosenSub.seat, chosenPe);
     const { res, retried } = await callJudgeWithEmptyRetry(
       transports,
       'RESERVE_JUDGING',
-      reserve,
-      `${cp.run_token}:judge:${reserve.seat}`,
+      chosenSub,
+      `${cp.run_token}:judge:${chosenSub.seat}`,
       reserveMsgs,
     );
-    newCosts.push(toCallCostEntry('RESERVE_JUDGING', reserve.seat, reserve.api_model, res));
+    newCosts.push(toCallCostEntry('RESERVE_JUDGING', chosenSub.seat, chosenSub.api_model, res));
     subRecord = {
       slot: r.idx,
       failed_seat: r.seat,
-      substitute: reserve.seat,
+      substitute: chosenSub.seat,
       reason: r.reason,
       at: new Date().toISOString(),
       retried,
     };
     const parsed = parseJudgeSeatResponse(
-      reserve,
+      chosenSub,
       'reserve',
       res.text,
       reserveMsgs,
@@ -861,33 +907,63 @@ async function runAlternatePass(
     cp.seats.defender.seat,
     cp.seats.challenger.seat,
   ]);
-  const pool = cp.seats.alternates.filter(a => !usedSeats.has(a.seat)).slice(0, needed);
-  if (pool.length === 0) {
+  const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
+  const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
+  const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
+
+  const availableAlts = cp.seats.alternates.filter(
+    a => !usedSeats.has(a.seat) && updatedPostureAccepted[a.seat] !== false,
+  );
+  if (availableAlts.length === 0) {
     return {
       ...cp,
       stage_cursor: postAlternatesNextStage(cp),
     };
   }
 
-  const newCosts = [...cp.call_costs];
-  const newLogs = [...cp.enforcer_log];
-  const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
-  const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
+  const acceptedPool: Array<{ seatCfg: ModelSeatConfig; pe: PostureExchange | null }> = [];
+  if (cp.flags.lazy_accept) {
+    for (const cand of availableAlts) {
+      if (acceptedPool.length >= needed) break;
+      let altPe: PostureExchange | null = updatedPostureExchanges[cand.seat] || null;
+      if (!altPe && updatedPostureAccepted[cand.seat] !== true) {
+        const lazy = await ensureLazyPostureAccepted(cp, cand, transports);
+        for (const c of lazy.costs) newCosts.push(c);
+        if (lazy.exchange) {
+          altPe = lazy.exchange;
+          updatedPostureExchanges[cand.seat] = lazy.exchange;
+          updatedPostureAccepted[cand.seat] = lazy.exchange.placed;
+        } else {
+          updatedPostureAccepted[cand.seat] = false;
+        }
+      }
+      if (updatedPostureAccepted[cand.seat] !== true && (!altPe || !altPe.placed)) {
+        continue;
+      }
+      acceptedPool.push({ seatCfg: cand, pe: altPe });
+    }
+  } else {
+    for (const cand of availableAlts.slice(0, needed)) {
+      acceptedPool.push({ seatCfg: cand, pe: updatedPostureExchanges[cand.seat] || null });
+    }
+  }
+
+  if (acceptedPool.length === 0) {
+    return {
+      ...cp,
+      posture_exchanges: updatedPostureExchanges,
+      posture_accepted: updatedPostureAccepted,
+      call_costs: newCosts,
+      stage_cursor: postAlternatesNextStage(cp),
+    };
+  }
+
   const role: JudgeSeatOutcome['role'] = passNum === 1 ? 'alternate' : 'r2_alternate';
   const stageName = passNum === 1 ? 'ALTERNATE_PASS_1' : 'ALTERNATE_PASS_2';
 
   const altOutcomes = await Promise.all(
-    pool.map(async seatCfg => {
-      let altPe: PostureExchange | null = updatedPostureExchanges[seatCfg.seat] || null;
-      if (cp.flags.lazy_accept && !altPe) {
-        const lazy = await ensureLazyPostureAccepted(cp, seatCfg, transports);
-        for (const c of lazy.costs) newCosts.push(c);
-        if (lazy.exchange) {
-          altPe = lazy.exchange;
-          updatedPostureExchanges[seatCfg.seat] = lazy.exchange;
-          updatedPostureAccepted[seatCfg.seat] = lazy.exchange.placed;
-        }
-      }
+    acceptedPool.map(async ({ seatCfg, pe: altPe }) => {
       const msgs = buildSeatJudgeMessages(cp, seatCfg.seat, altPe);
       const { res } = await callJudgeWithEmptyRetry(
         transports,
