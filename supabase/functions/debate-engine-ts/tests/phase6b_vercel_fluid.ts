@@ -66,7 +66,7 @@ async function main(): Promise<void> {
       (pkg.engines as Record<string, string>)?.node === '24.x' &&
       String((pkg.dependencies as Record<string, string>)?.['@vercel/functions'] || '').includes('3.9') &&
       vcfg.fluid === true &&
-      vcfg.ignoreCommand === 'exit 0' &&
+      vcfg.ignoreCommand === '[ "$VERCEL_ENV" = "production" ] && exit 1 || exit 0' &&
       funcs['api/debate/*.ts']?.maxDuration === 800 &&
       rewrites.some(r => r.source === '/api/debate/status/:run_token' && r.destination === '/api/debate/status?run_token=:run_token') &&
       headers.some(h => h.source === '/api/debate/(.*)' && h.headers.some(x => x.key === 'Cache-Control' && x.value === 'no-store')) &&
