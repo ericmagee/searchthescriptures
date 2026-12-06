@@ -1,5 +1,5 @@
 /**
- * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover SQL Verification Suite (v0.9.2).
+ * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.3).
  *
  * Verifies:
  * - V-1: `vercel-dashboard/package.json`, `vercel.json`, `tsconfig.json`, and all 8 static `public/*` files
@@ -10,6 +10,12 @@
  * - V-4: `candidate/vercel_cutover/dash_launch_odv1_vercel.sql` and `revert_dash_launch_odv1_n8n.sql`
  *        preserve exact live `prosrc_md5 = '6078032fa5a42d4eac82317b26d0b689'`, `truth.session_id = 'Anti_Neon_C1'`,
  *        and exact `REVOKE/GRANT` (`postgres, service_role, lab_seat` only)
+ * - V-5: (#1716 v0.9.3) `vercel_adapter.ts` routes auto-chain via `${SUPABASE_URL}/rest/v1/rpc/odv1_chain_ts_step`
+ *        (never calling `vercel.app/api/debate/step` directly) with 5xx retry backoff
+ * - V-6: (#1716 v0.9.3) `runAsyncStep` AND `scheduleAutoChain` persist `status='failed'` (`done=true`, `error=...`)
+ *        to checkpoint store when `onAutoChain` throws, preserving advanced `stage_cursor`
+ * - V-7: (#1716 v0.9.3) `candidate/vercel_ts_chain_fix/odv1_chain_ts_step.sql` & `revert_odv1_chain_ts_step.sql`
+ *        static audit (session_id, idempotent checkpoint guard, Vault secret, pg_net URL, exact grants, balanced parens)
  */
 
 import crypto from 'node:crypto';
@@ -39,7 +45,7 @@ function check(name: string, cond: boolean, detail = ''): void {
 }
 
 async function main(): Promise<void> {
-  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.2) ===');
+  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.3) ===');
 
   // V-1: Config files + all 8 untouched static dashboard files
   const pkg = JSON.parse(fs.readFileSync(path.join(VERCEL_DIR, 'package.json'), 'utf8')) as Record<string, unknown>;
@@ -166,7 +172,7 @@ async function main(): Promise<void> {
   check(
     'V-3 vercel_adapter.ts + synced vercel-dashboard/engine/index.ts emit debate.stage.completed & debate.stage.duration_ms metrics, enqueue waitUntil chain, and honor expected_stage skip',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.9.2' &&
+      healthJson.service_version === '0.9.3' &&
       startResp.status === 202 &&
       chainedUrl === 'https://truth-app-dashboard.vercel.app/api/debate/step' &&
       chainedBody.expected_stage === 'PRE_CHECKS' &&
@@ -210,6 +216,205 @@ async function main(): Promise<void> {
       revertProsrcCrlfMd5 === '6078032fa5a42d4eac82317b26d0b689',
     `lfMd5=${revertProsrcLfMd5} crlfMd5=${revertProsrcCrlfMd5}`,
   );
+
+  // V-5: (#1716 v0.9.3) vercel_adapter.ts routes auto-chain EXCLUSIVELY through Supabase pg_net RPC odv1_chain_ts_step + 5xx retry
+  {
+    const { transports: v5Transports } = createMockTransports();
+    const v5Wait: Promise<unknown>[] = [];
+    const v5Calls: Array<{ url: string; apikey: string | null; auth: string | null; body: Record<string, unknown>; status: number }> = [];
+    let v5Attempt = 0;
+
+    const v5Hooks = {
+      waitUntil(p: Promise<unknown>) {
+        v5Wait.push(p);
+      },
+      env: {
+        SUPABASE_URL: 'https://bhffmkginddovmdcpnty.supabase.co/',
+        SUPABASE_SERVICE_ROLE_KEY: 'srk-test-chain-key',
+      },
+      chainRetryDelaysMs: [5, 5],
+      fetchImpl: (async (input: string | URL | Request, init?: RequestInit) => {
+        v5Attempt++;
+        const url = String(input);
+        const hdrs = new Headers(init?.headers);
+        const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+        if (v5Attempt === 1) {
+          v5Calls.push({ url, apikey: hdrs.get('apikey'), auth: hdrs.get('authorization'), body, status: 503 });
+          return new Response('temporary 503', { status: 503 });
+        }
+        v5Calls.push({ url, apikey: hdrs.get('apikey'), auth: hdrs.get('authorization'), body, status: 200 });
+        return new Response('12345', { status: 200 });
+      }) as typeof fetch,
+    };
+
+    const v5Resp = await dispatchVercelDebateRequest(
+      new Request('https://truth-app-dashboard.vercel.app/api/debate/start', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-odv1-key': 'v5-secret' },
+        body: JSON.stringify({
+          topic: 'Did Christ have a biological father?',
+          defender: { engine: 'oracle_def', profile: 'oracle' },
+          challenger: { engine: 'plain_chal', profile: 'plain' },
+          auto_chain: true,
+        }),
+      }),
+      v5Hooks,
+      { authToken: 'v5-secret', transports: v5Transports },
+    );
+    const v5Json = (await v5Resp.json()) as Record<string, unknown>;
+    while (v5Wait.length > 0) await v5Wait.shift();
+
+    check(
+      'V-5 (#1716 v0.9.3) vercel_adapter auto-chains via Supabase /rest/v1/rpc/odv1_chain_ts_step (never vercel.app/api/debate/step) with 5xx retry',
+      v5Resp.status === 202 &&
+        v5Json.auto_chained === true &&
+        v5Calls.length === 2 &&
+        v5Calls[0].status === 503 &&
+        v5Calls[1].status === 200 &&
+        v5Calls.every(
+          c =>
+            c.url === 'https://bhffmkginddovmdcpnty.supabase.co/rest/v1/rpc/odv1_chain_ts_step' &&
+            !c.url.includes('vercel.app') &&
+            c.apikey === 'srk-test-chain-key' &&
+            c.auth === 'Bearer srk-test-chain-key' &&
+            c.body.p_run_token === v5Json.run_token &&
+            c.body.p_expected_stage === 'PRE_CHECKS',
+        ),
+      `calls=${v5Calls.length} url=${v5Calls[0]?.url} statuses=${v5Calls.map(c => c.status).join(',')}`,
+    );
+  }
+
+  // V-6: (#1716 v0.9.3) runAsyncStep & scheduleAutoChain persist status='failed' (done=true, error=...) to checkpoint when onAutoChain throws
+  {
+    const { transports: v6Transports } = createMockTransports();
+    const v6Wait: Promise<unknown>[] = [];
+    const v6Metrics: Array<{ name: string; value: number; attrs?: Record<string, string> }> = [];
+    const v6Hooks = {
+      waitUntil(p: Promise<unknown>) {
+        v6Wait.push(p);
+      },
+      metric(name: string, value: number, attrs?: Record<string, string>) {
+        v6Metrics.push({ name, value, attrs });
+      },
+    };
+
+    // 6a: Start without auto-chain to get checkpoint at PRE_CHECKS, then run async /step whose onAutoChain throws
+    const s6Resp = await dispatchVercelDebateRequest(
+      new Request('https://truth-app-dashboard.vercel.app/api/debate/start', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-odv1-key': 'v6-secret' },
+        body: JSON.stringify({
+          topic: 'Did Christ have a biological father?',
+          defender: { engine: 'oracle_def', profile: 'oracle' },
+          challenger: { engine: 'plain_chal', profile: 'plain' },
+          auto_chain: false,
+        }),
+      }),
+      v6Hooks,
+      { authToken: 'v6-secret', transports: v6Transports },
+    );
+    const s6Json = (await s6Resp.json()) as Record<string, unknown>;
+    const tok6 = String(s6Json.run_token || '');
+
+    const step6Resp = await dispatchVercelDebateRequest(
+      new Request('https://truth-app-dashboard.vercel.app/api/debate/step', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-odv1-key': 'v6-secret' },
+        body: JSON.stringify({
+          run_token: tok6,
+          expected_stage: 'PRE_CHECKS',
+          auto_chain: true,
+          async: true,
+        }),
+      }),
+      v6Hooks,
+      {
+        authToken: 'v6-secret',
+        transports: v6Transports,
+        onAutoChain: async () => {
+          throw new Error('Simulated HTTP 508 chain relay failure');
+        },
+      },
+    );
+    while (v6Wait.length > 0) await v6Wait.shift();
+    const failedCp6 = await v6Transports.checkpoints!.load(tok6);
+
+    // 6b: Also verify scheduleAutoChain failure on /start persists failed checkpoint
+    const s6bResp = await dispatchVercelDebateRequest(
+      new Request('https://truth-app-dashboard.vercel.app/api/debate/start', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-odv1-key': 'v6-secret' },
+        body: JSON.stringify({
+          topic: 'Did Christ have a biological father?',
+          defender: { engine: 'oracle_def', profile: 'oracle' },
+          challenger: { engine: 'plain_chal', profile: 'plain' },
+          auto_chain: true,
+        }),
+      }),
+      v6Hooks,
+      {
+        authToken: 'v6-secret',
+        transports: v6Transports,
+        onAutoChain: async () => {
+          throw new Error('Simulated start auto-chain outage');
+        },
+      },
+    );
+    const s6bJson = (await s6bResp.json()) as Record<string, unknown>;
+    while (v6Wait.length > 0) await v6Wait.shift();
+    const failedCp6b = await v6Transports.checkpoints!.load(String(s6bJson.run_token || ''));
+
+    check(
+      'V-6 (#1716 v0.9.3) runAsyncStep & scheduleAutoChain persist done=true + error (status=failed) to checkpoint store when onAutoChain throws without clobbering stage_cursor',
+      step6Resp.status === 202 &&
+        failedCp6?.done === true &&
+        failedCp6?.stage_cursor === 'ACCEPT_POSTURE' &&
+        Boolean(failedCp6?.error?.includes('Simulated HTTP 508 chain relay failure')) &&
+        v6Metrics.some(m => m.name === 'debate.stage.completed' && m.attrs?.outcome === 'error') &&
+        failedCp6b?.done === true &&
+        failedCp6b?.stage_cursor === 'PRE_CHECKS' &&
+        Boolean(failedCp6b?.error?.includes('Simulated start auto-chain outage')),
+      `cp6Stage=${failedCp6?.stage_cursor} cp6Err=${failedCp6?.error} cp6bStage=${failedCp6b?.stage_cursor}`,
+    );
+  }
+
+  // V-7: (#1716 v0.9.3) Static audit of candidate/vercel_ts_chain_fix/odv1_chain_ts_step.sql + revert_odv1_chain_ts_step.sql
+  {
+    const chainSqlDir = path.join(ROOT, 'candidate', 'vercel_ts_chain_fix');
+    const chainSql = fs.readFileSync(path.join(chainSqlDir, 'odv1_chain_ts_step.sql'), 'utf8');
+    const revertChainSql = fs.readFileSync(path.join(chainSqlDir, 'revert_odv1_chain_ts_step.sql'), 'utf8');
+    const countParens = (sql: string) => {
+      const s = sql.replace(/--[^\n]*/g, '').replace(/'(?:''|[^'])*'/g, "''");
+      const open = (s.match(/\(/g) || []).length;
+      const close = (s.match(/\)/g) || []).length;
+      return { ok: open === close && open > 0, open, close };
+    };
+    const p1 = countParens(chainSql);
+    const p2 = countParens(revertChainSql);
+    check(
+      'V-7 (#1716 v0.9.3) odv1_chain_ts_step.sql & revert_odv1_chain_ts_step.sql carry session_id, idempotent checkpoint guard, Vault secret, pg_net URL, exact grants, balanced parens',
+      chainSql.includes("SET LOCAL truth.session_id = 'Anti_Neon_C1';") &&
+        chainSql.includes('CREATE OR REPLACE FUNCTION public.odv1_chain_ts_step(p_run_token text, p_expected_stage text)') &&
+        chainSql.includes('RETURNS bigint') &&
+        chainSql.includes('SECURITY DEFINER') &&
+        chainSql.includes("c.status = 'running'") &&
+        chainSql.includes('c.stage_cursor = v_stage') &&
+        chainSql.includes('RETURN 0;') &&
+        chainSql.includes("WHERE name = 'ts_engine_auth_token'") &&
+        chainSql.includes("url := 'https://truth-app-dashboard.vercel.app/api/debate/step'") &&
+        chainSql.includes("'x-odv1-key'") &&
+        chainSql.includes("'auto_chain', true") &&
+        chainSql.includes("'async', true") &&
+        chainSql.includes('timeout_milliseconds := 15000') &&
+        chainSql.includes('REVOKE ALL ON FUNCTION public.odv1_chain_ts_step(text, text) FROM PUBLIC, anon, authenticated;') &&
+        chainSql.includes('GRANT EXECUTE ON FUNCTION public.odv1_chain_ts_step(text, text) TO postgres, service_role, lab_seat;') &&
+        revertChainSql.includes("SET LOCAL truth.session_id = 'Anti_Neon_C1';") &&
+        revertChainSql.includes('DROP FUNCTION IF EXISTS public.odv1_chain_ts_step(text, text);') &&
+        p1.ok &&
+        p2.ok,
+      `chainParens=${p1.open}/${p1.close} revertParens=${p2.open}/${p2.close}`,
+    );
+  }
 
   console.log(`\nPhase 6b Vercel Fluid Summary: ${passed} PASS, ${failed} FAIL`);
   if (failed > 0) process.exit(1);

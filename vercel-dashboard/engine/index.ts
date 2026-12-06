@@ -299,6 +299,7 @@ async function triggerAutoChainPost(
 
   let lastErr: Error | null = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let nonRetryable = false;
     try {
       const res = await fetchFn(stepUrl, {
         method: 'POST',
@@ -313,10 +314,11 @@ async function triggerAutoChainPost(
         if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
         continue;
       }
+      nonRetryable = res.status >= 400 && res.status < 500 && res.status !== 429;
       throw err;
     } catch (err) {
       lastErr = err instanceof Error ? err : new Error(String(err));
-      if (attempt < maxAttempts) {
+      if (!nonRetryable && attempt < maxAttempts) {
         const waitMs = delays[attempt - 1] ?? 2000;
         if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
         continue;
@@ -326,25 +328,53 @@ async function triggerAutoChainPost(
   }
 }
 
+async function persistAsyncFailure(
+  transports: OrchestratorTransports,
+  fallbackCp: DebateCheckpoint,
+  stageLabel: string,
+  err: unknown,
+): Promise<void> {
+  if (!transports.checkpoints) return;
+  const msg = err instanceof Error ? err.message : String(err);
+  try {
+    const latest = (await transports.checkpoints.load(fallbackCp.run_token)) || fallbackCp;
+    if (latest.done && latest.error) return;
+    await transports.checkpoints.save(latest.run_token, {
+      ...latest,
+      done: true,
+      error: `${stageLabel}: ${msg}`,
+    });
+  } catch (saveErr) {
+    console.error('[debate-engine-ts] failed to persist async failure checkpoint:', saveErr);
+  }
+}
+
 function scheduleAutoChain(
   req: Request,
   runToken: string,
   expectedStage: string,
   options: EdgeRouterOptions,
+  failureContext?: { transports: OrchestratorTransports; cp: DebateCheckpoint },
 ): boolean {
   const waitUntilFn = resolveWaitUntil(options);
+  const runChain = () =>
+    triggerAutoChainPost(req, runToken, expectedStage, options).catch(async err => {
+      console.error('[debate-engine-ts] auto-chain failed:', err);
+      if (failureContext) {
+        await persistAsyncFailure(
+          failureContext.transports,
+          failureContext.cp,
+          `AUTO_CHAIN(${expectedStage})`,
+          err,
+        );
+      }
+    });
   if (waitUntilFn) {
-    waitUntilFn(
-      triggerAutoChainPost(req, runToken, expectedStage, options).catch(err => {
-        console.error('[debate-engine-ts] auto-chain failed:', err);
-      }),
-    );
+    waitUntilFn(runChain());
     return true;
   }
   if (options.onAutoChain) {
-    void triggerAutoChainPost(req, runToken, expectedStage, options).catch(err => {
-      console.error('[debate-engine-ts] auto-chain hook failed:', err);
-    });
+    void runChain();
     return true;
   }
   return false;
@@ -443,7 +473,10 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
           emitStageMetric(options, initial.stage_cursor, stepped.error ? 'error' : 'ok', Date.now() - t0);
           const chained =
             !stepped.done && autoChain
-              ? scheduleAutoChain(req, stepped.run_token, stepped.stage_cursor, options)
+              ? scheduleAutoChain(req, stepped.run_token, stepped.stage_cursor, options, {
+                  transports,
+                  cp: stepped,
+                })
               : false;
           return {
             ...summarizeCheckpoint(stepped),
@@ -505,8 +538,10 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       if (body.async === true && waitUntilFn) {
         const runAsyncStep = async (): Promise<void> => {
           const t0 = Date.now();
+          let latestCp: DebateCheckpoint = existing;
           try {
             const stepped = await stepDebate(existing, transports);
+            latestCp = stepped;
             emitStageMetric(options, existing.stage_cursor, stepped.error ? 'error' : 'ok', Date.now() - t0);
             if (!stepped.done && autoChain) {
               await triggerAutoChainPost(req, stepped.run_token, stepped.stage_cursor, options);
@@ -514,6 +549,7 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
           } catch (err) {
             emitStageMetric(options, existing.stage_cursor, 'error', Date.now() - t0);
             console.error(`[debate-engine-ts] async stage ${existing.stage_cursor} failed:`, err);
+            await persistAsyncFailure(transports, latestCp, `ASYNC_STEP(${latestCp.stage_cursor})`, err);
           }
         };
         waitUntilFn(runAsyncStep());
@@ -537,7 +573,10 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
           emitStageMetric(options, existing.stage_cursor, stepped.error ? 'error' : 'ok', Date.now() - t0);
           const chained =
             !stepped.done && autoChain
-              ? scheduleAutoChain(req, stepped.run_token, stepped.stage_cursor, options)
+              ? scheduleAutoChain(req, stepped.run_token, stepped.stage_cursor, options, {
+                  transports,
+                  cp: stepped,
+                })
               : false;
           return {
             ...summarizeCheckpoint(stepped),
