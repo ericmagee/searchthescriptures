@@ -394,16 +394,78 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
   return body;
 }
 
+const ALLOWED_ENFORCER_KINDS = new Set([
+  'cure',
+  'alternate_reply',
+  'failed_reply',
+  'enforcer_check',
+  'send_back',
+]);
+const ALLOWED_ENFORCER_CURE_STATUS = new Set(['CURED', 'UNCURED', 'RECORD-ONLY']);
+const ALLOWED_ENFORCER_SEAT_ROLES = new Set([
+  'panel',
+  'reserve',
+  'alternate',
+  'single',
+  'synthesis',
+]);
+
+function prefixEnforcerReason(tagVal: string, reason: unknown): string {
+  const r = typeof reason === 'string' ? reason.trim() : '';
+  if (!r) return tagVal;
+  if (r.startsWith(tagVal)) return r;
+  return `${tagVal} -- ${r}`;
+}
+
 /**
- * Deduplicates large (>= 2000 char) `prompt_sent` and `full_reply` strings across `record_enforcer_log` rows
- * matching live `Alternate Merge` / `Write Enforcer Log` spec (`scratch/ts_phase6_panel_spec.md` §3.5).
+ * Normalizes every `debate_enforcer_log` row against live Postgres CHECK constraints
+ * (`kind`, `cure_status`, `seat_role`) AND deduplicates large (>= 2000 char) `prompt_sent`
+ * and `full_reply` strings matching live `Alternate Merge` / `Write Enforcer Log` spec.
  */
 export function dedupeEnforcerLogRows(rows: EnforcerLogEntry[]): EnforcerLogEntry[] {
   const seenPrompt = new Map<string, string>();
   const seenReply = new Map<string, string>();
   return rows.map((r, idx) => {
     const out: EnforcerLogEntry = { ...r };
-    const tag = `row ${idx + 1} of the run log: seat ${r.seat}, kind ${r.kind || 'enforcer_check'}, rule ${r.rule}, item ${r.item}`;
+
+    // 1. Normalize `kind` to live `debate_enforcer_log_kind_check`
+    const rawKind = typeof out.kind === 'string' ? out.kind.trim() : '';
+    const mappedKind = rawKind === 'gate_check' ? 'send_back' : rawKind;
+    out.kind = ALLOWED_ENFORCER_KINDS.has(mappedKind) ? mappedKind : 'enforcer_check';
+
+    // 2. Normalize `seat_role` to live `debate_enforcer_log_seat_role_check`
+    const rawRole = typeof out.seat_role === 'string' ? out.seat_role.trim() : '';
+    if (!rawRole) {
+      if (out.rule === 'E-SYN') out.seat_role = 'synthesis';
+      else if (out.rule === 'E-ASSUME' || out.rule === 'E-PRESS' || out.rule === 'E-CLOSECON') {
+        out.seat_role = 'panel';
+      } else {
+        out.seat_role = null;
+      }
+    } else {
+      out.seat_role = ALLOWED_ENFORCER_SEAT_ROLES.has(rawRole) ? rawRole : null;
+    }
+
+    // 3. Normalize `cure_status` to live `debate_enforcer_log_cure_status_check`
+    const rawStatus = typeof out.cure_status === 'string' ? out.cure_status.trim() : '';
+    if (out.kind === 'enforcer_check') {
+      if (rawStatus) {
+        out.cure_reason = prefixEnforcerReason(rawStatus, out.cure_reason);
+      }
+      out.cure_status = null;
+    } else if (!rawStatus) {
+      out.cure_status = null;
+    } else if (ALLOWED_ENFORCER_CURE_STATUS.has(rawStatus)) {
+      out.cure_status = rawStatus;
+    } else if (rawStatus === 'NOT APPLIED') {
+      out.cure_reason = prefixEnforcerReason('NOT APPLIED', out.cure_reason);
+      out.cure_status = 'UNCURED';
+    } else {
+      out.cure_reason = prefixEnforcerReason(rawStatus, out.cure_reason);
+      out.cure_status = null;
+    }
+
+    const tag = `row ${idx + 1} of the run log: seat ${out.seat}, kind ${out.kind}, rule ${out.rule}, item ${out.item}`;
     if (typeof out.prompt_sent === 'string' && out.prompt_sent.length >= 2000) {
       const prev = seenPrompt.get(out.prompt_sent);
       if (prev) out.prompt_sent = `[SAME prompt_sent AS ${prev}]`;

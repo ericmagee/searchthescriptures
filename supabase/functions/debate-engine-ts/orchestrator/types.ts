@@ -281,9 +281,9 @@ export interface EnforcerLogEntry {
   seat: string;
   rule: string;
   item: string;
-  cure_status: string;
+  cure_status: string | null;
   cure_reason: string;
-  seat_role?: string;
+  seat_role?: string | null;
   judge_model?: string | null;
   kind?: string;
   flagged_line?: string | null;

@@ -1,5 +1,5 @@
 /**
- * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.8).
+ * Phase 6b -- Vercel Fluid Compute (`vercel-dashboard/`) + Cutover & pg_net Chain Relay SQL Suite (v0.9.9).
  *
  * Verifies:
  * - V-1: `vercel-dashboard/package.json`, `vercel.json`, `tsconfig.json`, and all 8 static `public/*` files
@@ -27,6 +27,8 @@
  * - V-11: (#1734 v0.9.8) `createNodeLongTimeoutFetch()` end-to-end against local `node:http` server (POST JSON + headers +
  *         `AbortSignal` socket teardown), `postWithRetry` no-retry on `UND_ERR_HEADERS_TIMEOUT` & elapsed cap, retry logging,
  *         and `buildVercelRouterOptions()` -> `createLiveTransportsFromEnv` `fetchImpl` wiring
+ * - V-12: (#1743 v0.9.9) `dedupeEnforcerLogRows` + `panel_pipeline.ts` live `debate_enforcer_log` CHECK-constraint parity
+ *         (`kind`, `cure_status`, `seat_role`) across every Run 1 emitted status/role/kind
  */
 
 import crypto from 'node:crypto';
@@ -34,11 +36,18 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runRereadAndGate } from '../core/panel_pipeline.ts';
 import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
 import { PANEL_CALL_TIMEOUT_MS } from '../orchestrator/stages_panel.ts';
-import { buildRecordDebateRowBody, stageEarlySave, stagePersistAndDrive } from '../orchestrator/stages_persist.ts';
+import {
+  buildRecordDebateRowBody,
+  dedupeEnforcerLogRows,
+  stageEarlySave,
+  stagePersistAndDrive,
+} from '../orchestrator/stages_persist.ts';
 import { stageRoundsD1C4 } from '../orchestrator/stages_rounds.ts';
 import { createLiveDbTransport, createLiveLlmTransport, createLiveTransportsFromEnv, createMockTransports } from '../orchestrator/transports.ts';
+import type { EnforcerLogEntry, JudgeSeatOutcome } from '../orchestrator/types.ts';
 import {
   buildVercelRouterOptions,
   createNodeLongTimeoutFetch,
@@ -65,7 +74,7 @@ function check(name: string, cond: boolean, detail = ''): void {
 }
 
 async function main(): Promise<void> {
-  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.8) ===');
+  console.log('=== Phase 6b: Vercel Fluid Compute & Cutover SQL Suite (v0.9.9) ===');
 
   // V-1: Config files + all 8 untouched static dashboard files
   const pkg = JSON.parse(fs.readFileSync(path.join(VERCEL_DIR, 'package.json'), 'utf8')) as Record<string, unknown>;
@@ -192,7 +201,7 @@ async function main(): Promise<void> {
   check(
     'V-3 vercel_adapter.ts + synced vercel-dashboard/engine/index.ts emit debate.stage.completed & debate.stage.duration_ms metrics, enqueue waitUntil chain, and honor expected_stage skip',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.9.8' &&
+      healthJson.service_version === '0.9.9' &&
       startResp.status === 202 &&
       chainedUrl === 'https://truth-app-dashboard.vercel.app/api/debate/step' &&
       chainedBody.expected_stage === 'PRE_CHECKS' &&
@@ -1163,6 +1172,106 @@ async function main(): Promise<void> {
     } finally {
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
+  }
+
+  // V-12: (#1743 v0.9.9) dedupeEnforcerLogRows + panel_pipeline.ts live debate_enforcer_log CHECK-constraint parity
+  {
+    const allowedKinds = new Set(['cure', 'alternate_reply', 'failed_reply', 'enforcer_check', 'send_back']);
+    const allowedStatus = new Set(['CURED', 'UNCURED', 'RECORD-ONLY']);
+    const allowedRoles = new Set(['panel', 'reserve', 'alternate', 'single', 'synthesis']);
+    const bigPrompt = 'P'.repeat(2100);
+    const bigReply = 'R'.repeat(2100);
+
+    const sampleRows: EnforcerLogEntry[] = [
+      { run_token: 'ODV1-v12', seat: 'sol', rule: 'E-ANS', item: 'I1', kind: 'enforcer_check', seat_role: 'panel', cure_status: 'AGREE', cure_reason: 'Matches transcript', prompt_sent: bigPrompt, full_reply: bigReply },
+      { run_token: 'ODV1-v12', seat: 'sol', rule: 'E-COL', item: 'I2', kind: 'enforcer_check', seat_role: 'panel', cure_status: 'DISAGREE', cure_reason: 'DISAGREE already prefixed', prompt_sent: bigPrompt, full_reply: bigReply },
+      { run_token: 'ODV1-v12', seat: 'sol', rule: 'E-ASSUME', item: 'P1', kind: 'enforcer_check', seat_role: null, cure_status: 'FOOTED', cure_reason: 'Explicit in CR1' },
+      { run_token: 'ODV1-v12', seat: 'qwen4max', rule: 'E-PRESS', item: 'P2', kind: 'enforcer_check', seat_role: undefined, cure_status: 'NOT FOOTED', cure_reason: 'Not stated' },
+      { run_token: 'ODV1-v12', seat: 'chatgpt', rule: 'E-CLOSECON', item: 'C1', kind: 'enforcer_check', cure_status: 'CONFIRMED', cure_reason: 'Contradiction confirmed' },
+      { run_token: 'ODV1-v12', seat: 'synthesis', rule: 'E-SYN', item: 'S-A', kind: 'enforcer_check', cure_status: 'RECORDED', cure_reason: 'Recorded check' },
+      { run_token: 'ODV1-v12', seat: 'sol', rule: 'E-GATE', item: 'G1', kind: 'gate_check', seat_role: 'panel', cure_status: 'CURED', cure_reason: 'Gate cured' },
+      { run_token: 'ODV1-v12', seat: 'sol', rule: 'E-GATE', item: 'G2', kind: 'send_back', seat_role: 'panel', cure_status: 'NOT APPLIED', cure_reason: 'Line not found in verdict' },
+      { run_token: 'ODV1-v12', seat: 'sol', rule: 'K-B', item: 'K1', kind: 'cure', seat_role: 'reserve', cure_status: 'RECORD-ONLY', cure_reason: 'Trial item' },
+      { run_token: 'ODV1-v12', seat: 'sol', rule: 'K-C', item: 'K2', kind: 'send_back', seat_role: 'bad_role', cure_status: 'CHECKED', cure_reason: 'Checked note' },
+      { run_token: 'ODV1-v12', seat: 'sol', rule: 'E-RES', item: 'I9', kind: 'unknown_kind', cure_status: 'NOT CHECKED', cure_reason: 'Skipped' },
+    ];
+
+    const norm = dedupeEnforcerLogRows(sampleRows);
+    const allChecksPass = norm.every(
+      r =>
+        typeof r.kind === 'string' &&
+        allowedKinds.has(r.kind) &&
+        (r.cure_status === null || allowedStatus.has(r.cure_status)) &&
+        (r.seat_role === null || (typeof r.seat_role === 'string' && allowedRoles.has(r.seat_role))),
+    );
+
+    // Also verify runRereadAndGate emits kind='send_back' (zero 'gate_check') on E-GATE rows
+    const mockOutcome: JudgeSeatOutcome = {
+      seat: 'sol',
+      fam: 'openai',
+      api_model: 'gpt-6.1-sol',
+      role: 'panel',
+      raw_text: 'VERDICT SUMMARY: HELD\nDEFENSE STANDING: SELF-SUPPORTED\nCHALLENGE STANDING: PROP-DEPENDENT',
+      framework_verdict: 'HELD',
+      defense_standing: 'SELF-SUPPORTED',
+      challenge_standing: 'PROP-DEPENDENT',
+      conceded_links: 0,
+      challenger_conceded_links: 1,
+      drv_items: [],
+      drv_uncured: 0,
+      cure_skipped_trial_only: false,
+      cure_llm_called: false,
+      fum_called: false,
+      removed: false,
+    };
+    const gateRes = runRereadAndGate(
+      mockOutcome,
+      [{ sid: 'S1', rule: 'E-ANS', line: 'nonexistent old line', why: 'fix' }],
+      'S1 || CHANGE TO: Replacement line || Fixed',
+      'G1 || KEEP || Keeping line as written',
+      [],
+      'ODV1-v12',
+      'panel',
+    );
+    const eGateLogs = gateRes.logs.filter(l => l.rule === 'E-GATE');
+
+    check(
+      'V-12 (#1743 v0.9.9) dedupeEnforcerLogRows + panel_pipeline E-GATE enforce all 3 live debate_enforcer_log CHECK constraints (kind, cure_status, seat_role) while preserving reason text and >=2000c dedup',
+      allChecksPass &&
+        norm[0].kind === 'enforcer_check' &&
+        norm[0].cure_status === null &&
+        norm[0].cure_reason === 'AGREE -- Matches transcript' &&
+        norm[1].cure_status === null &&
+        norm[1].cure_reason === 'DISAGREE already prefixed' &&
+        Boolean(norm[1].prompt_sent?.startsWith('[SAME prompt_sent AS row 1')) &&
+        Boolean(norm[1].full_reply?.startsWith('[SAME full_reply AS row 1')) &&
+        norm[2].seat_role === 'panel' &&
+        norm[2].cure_status === null &&
+        norm[2].cure_reason === 'FOOTED -- Explicit in CR1' &&
+        norm[3].seat_role === 'panel' &&
+        norm[3].cure_status === null &&
+        norm[4].seat_role === 'panel' &&
+        norm[4].cure_status === null &&
+        norm[5].seat_role === 'synthesis' &&
+        norm[5].cure_status === null &&
+        norm[6].kind === 'send_back' &&
+        norm[6].cure_status === 'CURED' &&
+        norm[7].kind === 'send_back' &&
+        norm[7].cure_status === 'UNCURED' &&
+        norm[7].cure_reason === 'NOT APPLIED -- Line not found in verdict' &&
+        norm[8].kind === 'cure' &&
+        norm[8].cure_status === 'RECORD-ONLY' &&
+        norm[8].seat_role === 'reserve' &&
+        norm[9].seat_role === null &&
+        norm[9].cure_status === null &&
+        norm[9].cure_reason === 'CHECKED -- Checked note' &&
+        norm[10].kind === 'enforcer_check' &&
+        norm[10].seat_role === null &&
+        norm[10].cure_status === null &&
+        eGateLogs.length > 0 &&
+        eGateLogs.every(l => l.kind === 'send_back'),
+      `rows=${norm.length} allCheck=${allChecksPass} eGateLogs=${eGateLogs.length}(${eGateLogs.map(l => l.kind).join(',')})`,
+    );
   }
 
   console.log(`\nPhase 6b Vercel Fluid Summary: ${passed} PASS, ${failed} FAIL`);

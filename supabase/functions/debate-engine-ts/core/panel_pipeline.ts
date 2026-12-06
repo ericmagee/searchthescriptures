@@ -625,7 +625,7 @@ export function runRereadAndGate(
         seat: outcome.seat,
         seat_role: seatRole,
         judge_model: outcome.api_model,
-        kind: 'gate_check',
+        kind: 'send_back',
         rule: 'E-GATE',
         item: r.gid,
         cure_status: r.cured ? 'CURED' : 'UNCURED',
