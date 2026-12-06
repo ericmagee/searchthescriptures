@@ -90,6 +90,8 @@ export interface ResolvedSeats {
   reserve: ModelSeatConfig | null;
   alternates: ModelSeatConfig[];
   enforcer: ModelSeatConfig | null;
+  /** Second-family backup enforcer for independent `pkgTWC` confirmation (REV48-NEW45733-1 Part 3). */
+  enforcer2: ModelSeatConfig | null;
   single_judge: ModelSeatConfig | null;
 }
 
@@ -180,6 +182,8 @@ export interface DebateCheckpoint {
     rows: unknown[];
     no_answer: unknown[];
     errors: unknown[];
+    model?: string | null;
+    model2?: string | null;
   } | null;
   assume_check: {
     skipped: boolean;

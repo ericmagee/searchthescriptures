@@ -986,17 +986,80 @@ export interface PriorRoundCheckResult {
   verdict_note: string;
 }
 
+export interface PriorRoundCheckOptions {
+  earlierRound?: string | null;
+  earlierQuote?: string | null;
+  kjvRounds?: Array<string | null | undefined>;
+}
+
+const P8_WITHDRAW_OR_NEG_RE =
+  /\b(?:withdraw|withdrew|withdrawn|drop|dropped|narrow|narrowed|concede|conceded|give\s+up|gave\s+up|retract|retracted|no\s+longer|not|never|nor|neither|cannot|without|none|nothing|denies|denied|deny)\b/i;
+
+const P8_NEG_POLARITY_RE =
+  /\b(?:not|never|nor|neither|no\s+longer|cannot|can't|won't|didn't|doesn't|isn't|aren't|wasn't|weren't|without|none|nothing|denies|denied|deny|forbids|forbid|excludes|exclude|false|cannot\s+be)\b/i;
+
+const P8_STOPWORDS = new Set([
+  'that', 'this', 'with', 'from', 'into', 'onto', 'upon', 'within', 'without',
+  'according', 'about', 'after', 'before', 'between', 'through', 'under', 'over',
+  'have', 'been', 'being', 'will', 'shall', 'would', 'should', 'could', 'their',
+  'there', 'these', 'those', 'which', 'where', 'when', 'what', 'while', 'whose',
+  'whom', 'also', 'only', 'even', 'more', 'most', 'such', 'than', 'then', 'them',
+  'they', 'your', 'ours', 'were',
+]);
+
+const INLINE_REF_RE =
+  /(?:(?:in|at|from|of|per|see|cf\.?)\s+)?(?:[1-3]\s+)?[A-Za-z]{2,15}\.?\s+\d+:\d+(?:-\d+)?/gi;
+
+function p8StripPreamble(raw: string): string {
+  let s = String(raw || '').trim();
+  const chainIdx = s.search(/\bthe\s+chain\s+is\s+that\b/i);
+  if (chainIdx >= 0) {
+    s = s.slice(chainIdx + 'the chain is that'.length).trim();
+  }
+  s = s
+    .replace(/^\s*\[L[1-4]\]\s*/i, '')
+    .replace(/^\s*[DC]\d+\s+NARROWED\s+TO\s*:\s*/i, '')
+    .trim();
+  return s;
+}
+
+function p8StripLongQuotes(s: string): string {
+  return String(s || '').replace(/["\u201c]([^"\u201d]+)["\u201d]/g, (full, inner) => {
+    const wc = b7Norm(inner).split(' ').filter(Boolean).length;
+    return wc >= 6 ? ' ' : full;
+  });
+}
+
+function p8ExtractLongQuotes(rounds: Array<string | null | undefined>): string[] {
+  const quotes: string[] = [];
+  for (const r of rounds || []) {
+    if (!r) continue;
+    for (const m of String(r).matchAll(/["\u201c]([^"\u201d]+)["\u201d]/g)) {
+      const n = b7Norm(m[1]);
+      if (n.split(' ').filter(Boolean).length >= 6) quotes.push(` ${n} `);
+    }
+  }
+  return quotes;
+}
+
+function p8HasNeg(s: string): boolean {
+  return P8_NEG_POLARITY_RE.test(String(s || ''));
+}
+
 /**
- * Pure TypeScript port of Rev 46 `BUG-45606-3` (`Close Enforcer Record` prior-round guard):
- * checks whether the full normalized core closing claim (after stripping any `-- SUPPORTS:`
- * prefix and optional trailing verse-reference tail such as `, Luke 1:15 with Luke 1:13`)
- * ALREADY appeared verbatim in the SAME side's earlier `R2` or `R3` rounds, rejecting
- * pre-existing R2/R3 statements as `NOT CONFIRMED (already stated in R2/R3, not a closing reversal)`
- * while never suppressing genuine closing reversals that merely share a 6-word verse or subject prefix.
+ * Pure TypeScript port of Rev 46 `BUG-45606-3` + Rev 48 `REV48-NEW45733-1` Part 2 (P8 guarded 8-word-run):
+ * 1. Runs all 3 Rev 46 whole-claim checks (`fullNorm`, `coreNorm`, `refStrippedClaim`).
+ * 2. Runs the P8 guarded 8+ consecutive normalized-word run scan against own-prose non-`[L1]`/`[L3]`
+ *    sentences in `R2`/`R3`, guarded by:
+ *    - R2-withdrawal skip when `earlierRound` is R3 and `earlierQuote` contains a withdrawal/negation;
+ *    - stripping >=6-word KJV quotes and excluding any 8-word run inside speaker's `R1..R3` KJV quotes;
+ *    - matching negation polarity (`hasNeg(sent) === hasNeg(cqWork)`);
+ *    - `>= 30%` run coverage (`best / runWs.length >= 0.30`) and `>= 50%` token containment in the same prior sentence.
  */
 export function checkCloseClaimInPriorRounds(
   closingClaim: unknown,
   priorRounds: Array<string | null | undefined>,
+  opts?: PriorRoundCheckOptions,
 ): PriorRoundCheckResult {
   const stripped = String(closingClaim || '')
     .replace(/^[\s\S]*?--\s*SUPPORTS\s*:\s*/i, '')
@@ -1008,7 +1071,6 @@ export function checkCloseClaimInPriorRounds(
   }
 
   // Strip optional trailing verse-reference tails (e.g. ", Luke 1:15 with Luke 1:13." or "(Luke 1:15).")
-  // so a pre-existing R2/R3 claim that appends citations still matches its core clause.
   const withoutTrailingRefs = stripped
     .replace(/\s*\([^)]*\d+:\d+[^)]*\)\s*[.!?]*\s*$/g, '')
     .replace(
@@ -1019,7 +1081,18 @@ export function checkCloseClaimInPriorRounds(
   const coreNorm = b7Norm(withoutTrailingRefs);
   const coreWords = coreNorm.split(' ').filter(Boolean);
 
-  const priorHay = ` ${b7Norm((priorRounds || []).filter(Boolean).join(' '))} `;
+  // R2-withdrawal guard: when earlierRound is R3 and earlierQuote contains explicit withdrawal/negation,
+  // exclude R2 (priorRounds[0] when >= 2 rounds are passed) from R2-reclaim suppression.
+  const er = String(opts?.earlierRound || '').trim().toUpperCase();
+  const eq = String(opts?.earlierQuote || '');
+  const skipR2 =
+    /[3]$/.test(er) &&
+    P8_WITHDRAW_OR_NEG_RE.test(eq) &&
+    Array.isArray(priorRounds) &&
+    priorRounds.length >= 2;
+  const activePriorRounds = skipR2 ? priorRounds.slice(1) : (priorRounds || []);
+
+  const priorHay = ` ${b7Norm(activePriorRounds.filter(Boolean).join(' '))} `;
   if (priorHay.includes(` ${fullNorm} `)) {
     return {
       prior: true,
@@ -1035,14 +1108,10 @@ export function checkCloseClaimInPriorRounds(
     };
   }
 
-  // Ref-stripped full-claim pass: strips inline scripture citations (e.g. "in Luke 1:13")
-  // from both the core closing claim and prior rounds so an identical R2/R3 sentence whose
-  // inline citation moved to the end still matches whole-claim verbatim.
-  const INLINE_REF_RE = /(?:(?:in|at|from|of|per|see|cf\.?)\s+)?(?:[1-3]\s+)?[A-Za-z]{2,15}\.?\s+\d+:\d+(?:-\d+)?/gi;
   const refStrippedClaim = b7Norm(withoutTrailingRefs.replace(INLINE_REF_RE, ' '));
   const refStrippedWords = refStrippedClaim.split(' ').filter(Boolean);
   if (refStrippedWords.length >= 4) {
-    const refStrippedPrior = ` ${b7Norm((priorRounds || []).filter(Boolean).join(' ').replace(INLINE_REF_RE, ' '))} `;
+    const refStrippedPrior = ` ${b7Norm(activePriorRounds.filter(Boolean).join(' ').replace(INLINE_REF_RE, ' '))} `;
     if (refStrippedPrior.includes(` ${refStrippedClaim} `)) {
       return {
         prior: true,
@@ -1051,7 +1120,158 @@ export function checkCloseClaimInPriorRounds(
       };
     }
   }
+
+  // P8 guarded 8+ word-run restatement detection (REV48-NEW45733-1 Part 2)
+  const cqWork = p8StripPreamble(stripped);
+  const cqClean = p8StripLongQuotes(cqWork)
+    .replace(/\s*\([^)]*\d+:\d+[^)]*\)/g, ' ')
+    .replace(INLINE_REF_RE, ' ');
+  const runWs = b7Norm(cqClean).split(' ').filter(Boolean);
+  if (runWs.length >= 8) {
+    const cqPol = p8HasNeg(cqWork);
+    const kjvQ = p8ExtractLongQuotes(opts?.kjvRounds || priorRounds || []);
+    const runWordSet = new Set(runWs);
+
+    for (const rText of activePriorRounds) {
+      if (!rText) continue;
+      for (const rawLine of String(rText).split(/\r?\n/)) {
+        const lineTrim = rawLine.trim();
+        if (!lineTrim || /^[\s>*_-]*\[L[13]\]/i.test(lineTrim)) continue;
+        // Split own-prose line into sentence-like segments
+        const sents = lineTrim.split(/(?<=[.!?])\s+|\n+/);
+        for (const sent of sents) {
+          if (!sent || sent.length < 25) continue;
+          if (p8HasNeg(sent) !== cqPol) continue;
+          const sentNorm = ` ${b7Norm(p8StripLongQuotes(sent).replace(INLINE_REF_RE, ' '))} `;
+          const sentTokens = new Set(sentNorm.trim().split(' ').filter(Boolean));
+          if (sentTokens.size < 8) continue;
+
+          // Find longest consecutive run of `runWs` words in `sentNorm` that is NOT inside `kjvQ`
+          let bestLen = 0;
+          let bestSub = '';
+          for (let i = 0; i + 8 <= runWs.length; i++) {
+            const sub8 = runWs.slice(i, i + 8).join(' ');
+            if (sub8.length < 25) continue;
+            if (!sentNorm.includes(` ${sub8} `)) continue;
+            if (kjvQ.some(q => q.includes(` ${sub8} `))) continue;
+            let k = 8;
+            let sub = sub8;
+            while (i + k < runWs.length) {
+              const cand = runWs.slice(i, i + k + 1).join(' ');
+              if (!sentNorm.includes(` ${cand} `)) break;
+              if (kjvQ.some(q => q.includes(` ${cand} `))) break;
+              sub = cand;
+              k++;
+            }
+            if (k > bestLen) {
+              bestLen = k;
+              bestSub = sub;
+            }
+          }
+          if (bestLen >= 8 && bestLen / runWs.length >= 0.3) {
+            let hitTok = 0;
+            let contentTotal = 0;
+            let contentHit = 0;
+            for (const w of runWordSet) {
+              const inSent = sentTokens.has(w);
+              if (inSent) hitTok++;
+              if (w.length >= 4 && !P8_STOPWORDS.has(w)) {
+                contentTotal++;
+                if (inSent) contentHit++;
+              }
+            }
+            if (
+              hitTok / runWordSet.size >= 0.5 &&
+              (contentTotal === 0 || contentHit / contentTotal >= 0.6)
+            ) {
+              return {
+                prior: true,
+                matched_gram: bestSub,
+                verdict_note: 'NOT CONFIRMED (already stated in R2/R3, not a closing reversal)',
+              };
+            }
+          }
+        }
+      }
+    }
+  }
+
   return { prior: false, matched_gram: null, verdict_note: 'CONFIRMED (new in closing round)' };
+}
+
+export interface CloseEnforcerCandidateLike {
+  id: string;
+  kind: string;
+  side: 'DEFENDER' | 'CHALLENGER' | string;
+  n?: string;
+  vkey?: string;
+}
+
+export interface CloseEnforcerRowLike {
+  id: string;
+  side?: 'DEFENDER' | 'CHALLENGER' | string;
+  status: string;
+  earlier_round?: string;
+  earlier_q?: string;
+  closing_q?: string;
+  verse?: string;
+  note?: string;
+}
+
+/**
+ * Pure TypeScript port of Rev 48 `REV48-NEW45733-1` Part 1 (`Close Enforcer Record` after L108):
+ * routes any surviving `CONFIRMED` finding on a `VERSE`-kind candidate to the `REVERSED`
+ * disregard path (never auto-breaking a link via `pkgCEC`), applying the `earlier_round` 1..3
+ * and optional `pkgOVS` (`revOther`) guards. Non-`VERSE` candidates stay untouched.
+ */
+export function routeVerseConfirmedToReversed<T extends CloseEnforcerRowLike>(
+  rows: T[],
+  cands: CloseEnforcerCandidateLike[],
+  opts?: {
+    revOther?: (vkey: string | undefined, quote: string | undefined, roundTexts: string[]) => boolean;
+    rounds?: DebateRoundsMap;
+  },
+): T[] {
+  const sidePrefix: Record<string, 'CR' | 'DR'> = { DEFENDER: 'CR', CHALLENGER: 'DR' };
+  const rounds = opts?.rounds || {};
+  return (rows || []).map(orig => {
+    const row = { ...orig };
+    if (row.status !== 'CONFIRMED' || !row.side) return row;
+    const cd = (cands || []).find(
+      c => c.id === row.id && c.kind === 'VERSE' && c.side === row.side,
+    );
+    if (!cd) return row;
+    const P = sidePrefix[String(row.side).toUpperCase()];
+    if (!P) return row;
+    const er = String(row.earlier_round || '').toUpperCase();
+    const failures: string[] = [];
+    if (!(er.startsWith(P) && /[123]$/.test(er))) {
+      failures.push(
+        `the earlier round ${row.earlier_round || ''} is not one of the ${String(row.side).toLowerCase()}'s rounds 1 to 3`,
+      );
+    }
+    if (!failures.length && opts?.revOther) {
+      const r4 = String(rounds[`${P}4` as keyof DebateRoundsMap] || '');
+      const r123 = [1, 2, 3].map(n => String(rounds[`${P}${n}` as keyof DebateRoundsMap] || ''));
+      if (
+        opts.revOther(cd.vkey, row.closing_q, [r4]) ||
+        opts.revOther(cd.vkey, row.earlier_q, r123)
+      ) {
+        failures.push(`a quotation stands under another verse than ${cd.n || ''} (pkgOVS)`);
+      }
+    }
+    row.verse = cd.n;
+    if (failures.length) {
+      row.status = 'NOT REVERSED (form)';
+      row.note = (row.note ? `${row.note}; ` : '') + failures.join('; ');
+    } else {
+      row.status = 'REVERSED';
+      row.note =
+        (row.note ? `${row.note}; ` : '') +
+        'VERSE candidate CONFIRMED routed to REVERSED disregard path (REV48-NEW45733-1 Part 1)';
+    }
+    return row;
+  });
 }
 
 // ============================================================================

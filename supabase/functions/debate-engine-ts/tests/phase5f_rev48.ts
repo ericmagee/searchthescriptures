@@ -2,9 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SERVICE_VERSION, SUPPORTED_HANDLERS } from '../core/contracts.ts';
 import {
+  checkCloseClaimInPriorRounds,
   ENF_STATUS,
   enfLive,
   filterCurePromptItems,
+  routeVerseConfirmedToReversed,
   scanForcedR3WhenR4Answers,
 } from '../core/cure.ts';
 import {
@@ -29,7 +31,9 @@ import {
 } from '../core/sendback.ts';
 import { runPromptRules } from '../handlers/prompt_rules.ts';
 import { createInitialCheckpoint, runDebateToCompletion } from '../orchestrator/runner.ts';
+import { selectBackupEnforcer } from '../orchestrator/stages_intake.ts';
 import { createMockTransports } from '../orchestrator/transports.ts';
+import type { ModelSeatConfig } from '../orchestrator/types.ts';
 
 let passed = 0;
 let failed = 0;
@@ -66,10 +70,10 @@ const rounds45733 = {
 
 console.log(`=== TRUTH Debate Engine TS -- Phase 5f Rev 48 & Run 45733 Parity (v${SERVICE_VERSION}) ===`);
 
-// P5f-0: SERVICE_VERSION bumped to 0.8.5 with 20 supported handlers
+// P5f-0: SERVICE_VERSION bumped to 0.8.6 with 20 supported handlers
 assert(
-  SERVICE_VERSION === '0.8.5' && SUPPORTED_HANDLERS.length === 20,
-  'P5f-0: SERVICE_VERSION is 0.8.5 with 20 supported handlers',
+  SERVICE_VERSION === '0.8.6' && SUPPORTED_HANDLERS.length === 20,
+  'P5f-0: SERVICE_VERSION is 0.8.6 with 20 supported handlers',
   `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
 );
 
@@ -262,6 +266,272 @@ assert(
       rlMalformed.code === 'MALFORMED_RETRACTED',
     'P5f-6 (NEW-45733-3 & V085-1 RETRACTED: FORCED): parses Run 45733 sol 1345 S3/S5 trailing-period retractions cleanly in parseRetractedForcedLine, normalizeDashReplyLine, and __RL.readLine',
     JSON.stringify({ solS3, solS5, rlBare, rlWithReason, rlMalformed }),
+  );
+}
+
+// P5f-7: REV48-NEW45733-1 Part 1 (routeVerseConfirmedToReversed)
+{
+  const cands = [
+    { id: 'V1', kind: 'VERSE', side: 'DEFENDER', n: 'Luke 2:48-51', vkey: 'luke 2:48' },
+    { id: 'L3', kind: 'LINK', side: 'DEFENDER', n: 'LINK 3' },
+  ];
+  const validRows = routeVerseConfirmedToReversed(
+    [
+      {
+        id: 'V1',
+        side: 'DEFENDER',
+        status: 'CONFIRMED',
+        earlier_round: 'CR2',
+        earlier_q: 'Mary says thy father.',
+        closing_q: 'Mary says thy father in Luke 2:48.',
+        note: 'orig note',
+      },
+      {
+        id: 'L3',
+        side: 'DEFENDER',
+        status: 'CONFIRMED',
+        earlier_round: 'CR2',
+        earlier_q: 'Earlier link claim.',
+        closing_q: 'Closing link reversal.',
+        note: 'link note',
+      },
+    ],
+    cands,
+    { rounds: rounds45733, revOther: () => false },
+  );
+  const badRoundRows = routeVerseConfirmedToReversed(
+    [
+      {
+        id: 'V1',
+        side: 'DEFENDER',
+        status: 'CONFIRMED',
+        earlier_round: 'CR4',
+        earlier_q: 'Not from R1..R3.',
+        closing_q: 'Closing claim.',
+      },
+    ],
+    cands,
+  );
+  const revOtherRows = routeVerseConfirmedToReversed(
+    [
+      {
+        id: 'V1',
+        side: 'DEFENDER',
+        status: 'CONFIRMED',
+        earlier_round: 'CR2',
+        earlier_q: 'Earlier quote.',
+        closing_q: 'Closing quote.',
+      },
+    ],
+    cands,
+    { rounds: rounds45733, revOther: () => true },
+  );
+
+  assert(
+    validRows[0].status === 'REVERSED' &&
+      validRows[0].verse === 'Luke 2:48-51' &&
+      String(validRows[0].note || '').includes('REV48-NEW45733-1 Part 1') &&
+      validRows[1].status === 'CONFIRMED' &&
+      badRoundRows[0].status === 'NOT REVERSED (form)' &&
+      revOtherRows[0].status === 'NOT REVERSED (form)',
+    'P5f-7 (REV48-NEW45733-1 Part 1 routeVerseConfirmedToReversed): VERSE CONFIRMED routes to REVERSED (never auto-breaking a link); invalid earlier_round / revOther fail to NOT REVERSED (form); LINK stays CONFIRMED',
+    JSON.stringify({ valid: validRows[0], link: validRows[1], badRound: badRoundRows[0], revOther: revOtherRows[0] }),
+  );
+}
+
+// P5f-8: REV48-NEW45733-1 Part 2 (P8 guarded 8-word-run checkCloseClaimInPriorRounds)
+// Full 135-row historical replay + Run 45733 (69578/69610) + adversarial controls
+{
+  const replayPath = path.join(ROOT, 'candidate/rev46_bugfixes/fixtures/replay_closecon_135.json');
+  const replayData = JSON.parse(fs.readFileSync(replayPath, 'utf8')) as {
+    runs: Record<string, Record<string, string>>;
+    rows: Array<{ id: number; run_token: string; cure_reason: string; response_line: string }>;
+  };
+
+  const droppedIds: number[] = [];
+  const droppedRuns = new Set<string>();
+  let checkedConfirmed = 0;
+  for (const row of replayData.rows) {
+    const rl = String(row.response_line || '');
+    const m = rl.match(
+      /CLOSE-CONTRADICTION:\s*\S+\s*--\s*(DEFENDER|CHALLENGER)\s*--[\s\S]*?--\s*CONFIRMED\s*--\s*EARLIER\s*\[([^\]]+)\]\s*"([\s\S]*?)"\s*--\s*CLOSING\s*\[([^\]]+)\]\s*"([\s\S]*?)"/i,
+    );
+    if (!m) continue;
+    checkedConfirmed++;
+    const side = m[1].toUpperCase();
+    const earlierRound = m[2].toUpperCase();
+    const earlierQuote = m[3];
+    const closingQuote = m[5];
+    const runObj = replayData.runs[row.run_token] || {};
+    const priorRounds =
+      side === 'DEFENDER'
+        ? [runObj.claude_r2 || '', runObj.engine_r3 || '']
+        : [runObj.engine_r2 || '', runObj.challenger_r3 || ''];
+    const kjvRounds =
+      side === 'DEFENDER'
+        ? [runObj.claude_r1 || '', runObj.claude_r2 || '', runObj.engine_r3 || '']
+        : [runObj.engine_r1 || '', runObj.engine_r2 || '', runObj.challenger_r3 || ''];
+    const res = checkCloseClaimInPriorRounds(closingQuote, priorRounds, {
+      earlierRound,
+      earlierQuote,
+      kjvRounds,
+    });
+    if (res.prior) {
+      droppedIds.push(row.id);
+      droppedRuns.add(row.run_token);
+    }
+  }
+  droppedIds.sort((a, b) => a - b);
+
+  // Run 45733 (69578/69610): CR4 restates CR2's exact "those two" sentence -> MUST reject (prior === true)
+  const r45733Claim =
+    'Luke 2:48-51 keeps both: Mary\'s "thy father," pater in its literal sense; the child\'s "my Father\'s"; and his hypotasso to those two.';
+  // Normalize diacritics just like live CR4 ("patēr" / "hypotassō")
+  const r45733Live =
+    'Luke 2:48-51 keeps both: Mary\'s "thy father," pat\u0113r in its literal sense; the child\'s "my Father\'s"; and his hypotass\u014d to those two.';
+  const res45733 = checkCloseClaimInPriorRounds(
+    r45733Live,
+    [rounds45733.CR2, rounds45733.CR3],
+    {
+      earlierRound: 'CR1',
+      earlierQuote: 'Joseph was only supposed father.',
+      kjvRounds: [rounds45733.CR1, rounds45733.CR2, rounds45733.CR3],
+    },
+  );
+  // Adversarial 1: 8+ word KJV quote inside quotes MUST NOT suppress
+  const kjvOnlyRes = checkCloseClaimInPriorRounds(
+    'Now the reading reverses because "before they came together she was found with child of the Holy Ghost" now governs the taking.',
+    [
+      'In R2 I wrote "before they came together she was found with child of the Holy Ghost" and argued the opposite.',
+      '',
+    ],
+  );
+  // Adversarial 2: Flipped negation polarity MUST NOT suppress
+  const flippedPolRes = checkCloseClaimInPriorRounds(
+    'Joseph did not know Mary within the espousal period before the taking into the house.',
+    ['Joseph did know Mary within the espousal period before the taking into the house.', ''],
+  );
+  // Adversarial 3: R2 -> R3 withdrawal -> R4 reclaim MUST NOT suppress (skipR2 active)
+  const r2WithdrawRes = checkCloseClaimInPriorRounds(
+    'Joseph knew Mary his wife within the espousal period before the taking into the house.',
+    [
+      'Joseph knew Mary his wife within the espousal period before the taking into the house.',
+      'I withdraw the espousal knowing claim in Round 3.',
+    ],
+    {
+      earlierRound: 'DR3',
+      earlierQuote: 'I withdraw the espousal knowing claim in Round 3.',
+    },
+  );
+  // Adversarial 4: Genuine non-KJV prose restatement (same polarity, >=8-word run) MUST suppress
+  const genuineRestateRes = checkCloseClaimInPriorRounds(
+    'The register of Numbers declares pedigrees by the father house and seed line across all tribes.',
+    [
+      'In Round 2 we showed the register of Numbers declares pedigrees by the father house and seed line across all tribes.',
+      '',
+    ],
+  );
+
+  assert(
+    replayData.rows.length === 135 &&
+      checkedConfirmed === 120 &&
+      JSON.stringify(droppedIds) === JSON.stringify([40640, 41510, 68021, 68045]) &&
+      !droppedRuns.has('ODV1-45137-u7aepg9c') &&
+      !droppedRuns.has('ODV1-43362-2k8v6c9m') &&
+      !droppedRuns.has('ODV1-42071-1m8v5q2r') &&
+      res45733.prior === true &&
+      Boolean(r45733Claim) &&
+      kjvOnlyRes.prior === false &&
+      flippedPolRes.prior === false &&
+      r2WithdrawRes.prior === false &&
+      genuineRestateRes.prior === true,
+    'P5f-8 (REV48-NEW45733-1 Part 2 P8 guarded 8-word-run): 135-row replay (120 CONFIRMED) preserves 100% of 45137/43362/42071/41736, drops only verbatim R2/R3 restatements [40640,41510,68021,68045], rejects Run 45733 69578/69610, and passes all 4 adversarial controls',
+    JSON.stringify({
+      checkedConfirmed,
+      droppedIds,
+      res45733,
+      kjvOnly: kjvOnlyRes.prior,
+      flippedPol: flippedPolRes.prior,
+      r2Withdraw: r2WithdrawRes.prior,
+      genuineRestate: genuineRestateRes.prior,
+    }),
+  );
+}
+
+// P5f-9: REV48-NEW45733-1 Part 3 (selectBackupEnforcer + 2-copy Close Enforcer orchestrator)
+{
+  const catalogFull: ModelSeatConfig[] = [
+    { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', active: true, can_enforce: true, can_judge: true, max_tokens: 16000 },
+    { seat: 'grok', fam: 'grok', api_model: 'grok-4.20', active: true, can_judge: true, max_tokens: 16000 },
+    { seat: 'neon', fam: 'gemini', api_model: 'gemini-3.1-pro', active: true, can_judge: true, max_tokens: 16000 },
+    { seat: 'qwen4max', fam: 'qwen', api_model: 'qwen-4-max', active: true, can_judge: true, max_tokens: 16000 },
+  ];
+  const primarySol = catalogFull[0];
+  const pick1 = selectBackupEnforcer(catalogFull, primarySol, new Set(['anthropic', 'mimo']), new Set(['claude-opus', 'mimo-v2']));
+  const pick2 = selectBackupEnforcer(catalogFull, primarySol, new Set(['anthropic', 'grok']), new Set(['claude-opus', 'grok-4.20']));
+  const pick3 = selectBackupEnforcer(catalogFull, catalogFull[1], new Set(['openai', 'anthropic']), new Set(['gpt-6.2-sol', 'claude-opus']));
+  const pickNone = selectBackupEnforcer(catalogFull, primarySol, new Set(['grok', 'gemini']), new Set(['grok-4.20', 'gemini-3.1-pro']));
+
+  // Full orchestrator run with primary=sol62 + backup=grok -> 2 Close Enforcer calls on distinct families both temp=0
+  const { transports: t1, telemetry: tel1 } = createMockTransports({
+    models: catalogFull,
+    judgeOrder: ['sol62', 'grok', 'neon', 'qwen4max'],
+  });
+  const cp1 = createInitialCheckpoint({
+    topic: 'Rev 48 Part 3 two-family Close Enforcer',
+    defender: { engine: 'oracle_def', profile: 'oracle', fam: 'anthropic' },
+    challenger: { engine: 'plain_chal', profile: 'plain', fam: 'mimo' },
+    run_token: 'ODV1-P5F-TWC-1',
+  });
+  const done1 = await runDebateToCompletion(cp1, t1);
+  const ce1Copy1 = tel1.llmCalls.find(c => c.req.stage === 'CLOSE_ENFORCER');
+  const ce1Copy2 = tel1.llmCalls.find(c => c.req.stage === 'CLOSE_ENFORCER_COPY2');
+
+  // Fallback run when enforcer2 === null (grok & gemini excluded) -> copy 2 falls back to primary at temp=0.6
+  const catalogSingleEnf: ModelSeatConfig[] = [
+    { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', active: true, can_enforce: true, can_judge: true, max_tokens: 16000 },
+    { seat: 'qwen4max', fam: 'qwen', api_model: 'qwen-4-max', active: true, can_judge: true, max_tokens: 16000 },
+    { seat: 'llama4', fam: 'meta', api_model: 'llama-4', active: true, can_judge: true, max_tokens: 16000 },
+  ];
+  const { transports: t2, telemetry: tel2 } = createMockTransports({
+    models: catalogSingleEnf,
+    judgeOrder: ['sol62', 'qwen4max', 'llama4'],
+  });
+  const cp2 = createInitialCheckpoint({
+    topic: 'Rev 48 Part 3 single-family fallback Close Enforcer',
+    defender: { engine: 'oracle_def', profile: 'oracle', fam: 'anthropic' },
+    challenger: { engine: 'plain_chal', profile: 'plain', fam: 'mimo' },
+    run_token: 'ODV1-P5F-TWC-2',
+  });
+  const done2 = await runDebateToCompletion(cp2, t2);
+  const ce2Copy1 = tel2.llmCalls.find(c => c.req.stage === 'CLOSE_ENFORCER');
+  const ce2Copy2 = tel2.llmCalls.find(c => c.req.stage === 'CLOSE_ENFORCER_COPY2');
+
+  assert(
+    pick1?.seat === 'grok' &&
+      pick2?.seat === 'neon' &&
+      pick3?.seat === 'neon' &&
+      pickNone === null &&
+      done1.seats?.enforcer?.seat === 'sol62' &&
+      done1.seats?.enforcer2?.seat === 'grok' &&
+      done1.close_enforcer?.model === 'gpt-6.2-sol' &&
+      done1.close_enforcer?.model2 === 'grok-4.20' &&
+      ce1Copy1?.req.model === 'gpt-6.2-sol' &&
+      ce1Copy1?.req.temperature === 0 &&
+      ce1Copy2?.req.model === 'grok-4.20' &&
+      ce1Copy2?.req.temperature === 0 &&
+      done2.seats?.enforcer2 === null &&
+      done2.close_enforcer?.model2 === 'gpt-6.2-sol' &&
+      ce2Copy1?.req.model === 'gpt-6.2-sol' &&
+      ce2Copy1?.req.temperature === 0 &&
+      ce2Copy2?.req.model === 'gpt-6.2-sol' &&
+      ce2Copy2?.req.temperature === 0.6,
+    'P5f-9 (REV48-NEW45733-1 Part 3 pkgTWC): selectBackupEnforcer picks cross-family backup (sol62->grok->neon); orchestrator runs 2 independent Close Enforcer reads (temp=0 cross-family, temp=0.6 fallback)',
+    JSON.stringify({
+      picks: [pick1?.seat, pick2?.seat, pick3?.seat, pickNone],
+      run1: { enf2: done1.seats?.enforcer2?.seat, ce: done1.close_enforcer, c1: ce1Copy1?.req.temperature, c2: ce1Copy2?.req.temperature },
+      run2: { enf2: done2.seats?.enforcer2, ce: done2.close_enforcer, c1: ce2Copy1?.req.temperature, c2: ce2Copy2?.req.temperature },
+    }),
   );
 }
 

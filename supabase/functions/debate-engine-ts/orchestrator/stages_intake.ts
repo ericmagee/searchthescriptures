@@ -149,6 +149,35 @@ export function isPostureAccepted(replyText: unknown): boolean {
   return /\bACCEPT\b/i.test(t);
 }
 
+export const BACKUP_ENFORCER_ROSTER = ['sol62', 'grok', 'neon'] as const;
+
+/**
+ * Pure TypeScript port of Rev 48 `REV48-NEW45733-1` Part 3 (`Resolve Seats` `__EF2`):
+ * picks the first active seat in `['sol62', 'grok', 'neon']` whose seat and provider family
+ * differ from the primary `enforcer`, whose family and model do not collide with either debater,
+ * and whose `max_tokens` (when present) is `> 0`. Returns `null` when no backup is eligible.
+ */
+export function selectBackupEnforcer(
+  catalog: ModelSeatConfig[],
+  primaryEnforcer: ModelSeatConfig | null,
+  debaterFams: Set<string>,
+  debaterModels: Set<string>,
+): ModelSeatConfig | null {
+  if (!primaryEnforcer) return null;
+  const bySeat = new Map(catalog.map(m => [m.seat, m]));
+  for (const seatName of BACKUP_ENFORCER_ROSTER) {
+    const m = bySeat.get(seatName);
+    if (!m || m.active === false || !m.api_model) continue;
+    if (m.max_tokens !== undefined && Number(m.max_tokens) <= 0) continue;
+    if (m.seat === primaryEnforcer.seat) continue;
+    if (m.fam === primaryEnforcer.fam) continue;
+    if (debaterFams.has(m.fam)) continue;
+    if (debaterModels.has(m.api_model)) continue;
+    return m;
+  }
+  return null;
+}
+
 /**
  * Stage 4 (`RESOLVE_SEATS`): enforces `BB-6993` (no judge shares a debater family unless
  * both debaters are `anthropic`), `ASK 601` (no judge shares a debater model), and
@@ -199,6 +228,7 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
     catalog.find(m => m.can_enforce === true && !debaterModels.has(m.api_model)) ||
     catalog.find(m => m.can_enforce === true) ||
     null;
+  const enforcer2 = selectBackupEnforcer(catalog, enforcer, debaterFams, debaterModels);
 
   return {
     ...cp,
@@ -209,6 +239,7 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
       reserve,
       alternates,
       enforcer,
+      enforcer2,
       single_judge: judges[0] || null,
     },
     stage_cursor: 'GUARD_OR_REGRADE_LOAD',

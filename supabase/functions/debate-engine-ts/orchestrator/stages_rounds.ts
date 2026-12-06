@@ -296,31 +296,59 @@ export async function stagePrePanelEnforcers(
         }
         return rec.cec;
       }
-      const r = await transports.llm.call({
-        stage: 'CLOSE_ENFORCER',
-        seat: enfSeat.seat,
-        fam: enfSeat.fam,
-        model: enfSeat.api_model,
-        messages: [
-          { role: 'system', content: 'Check close rounds for unsupported concessions or contradictions.' },
-          { role: 'user', content: `CR4:\n${cp.rounds.CR4 || ''}\n\nDR4:\n${cp.rounds.DR4 || ''}` },
-        ],
-      });
-      newCosts.push({
-        stage: 'CLOSE_ENFORCER',
-        seat: enfSeat.seat,
-        model: enfSeat.api_model,
-        prompt_tokens: r.prompt_tokens || 0,
-        completion_tokens: r.completion_tokens || 0,
-        cost_usd: r.cost_usd || 0,
-      });
+      const enfSeat2 = cp.seats?.enforcer2 || null;
+      const copy2Seat = enfSeat2 || enfSeat;
+      const cecMessages = [
+        { role: 'system', content: 'Check close rounds for unsupported concessions or contradictions.' },
+        { role: 'user', content: `CR4:\n${cp.rounds.CR4 || ''}\n\nDR4:\n${cp.rounds.DR4 || ''}` },
+      ];
+      // REV48-NEW45733-1 Part 3: 2 independent Close Enforcer reads (copy 1 on primary at temp 0,
+      // copy 2 on second-family enforcer2 at temp 0, falling back to primary at temp 0.6 if null).
+      const [r1, r2] = await Promise.all([
+        transports.llm.call({
+          stage: 'CLOSE_ENFORCER',
+          seat: enfSeat.seat,
+          fam: enfSeat.fam,
+          model: enfSeat.api_model,
+          temperature: 0,
+          messages: cecMessages,
+        }),
+        transports.llm.call({
+          stage: 'CLOSE_ENFORCER_COPY2',
+          seat: copy2Seat.seat,
+          fam: copy2Seat.fam,
+          model: copy2Seat.api_model,
+          temperature: enfSeat2 ? 0 : 0.6,
+          messages: cecMessages,
+        }),
+      ]);
+      newCosts.push(
+        {
+          stage: 'CLOSE_ENFORCER',
+          seat: enfSeat.seat,
+          model: enfSeat.api_model,
+          prompt_tokens: r1.prompt_tokens || 0,
+          completion_tokens: r1.completion_tokens || 0,
+          cost_usd: r1.cost_usd || 0,
+        },
+        {
+          stage: 'CLOSE_ENFORCER_COPY2',
+          seat: copy2Seat.seat,
+          model: copy2Seat.api_model,
+          prompt_tokens: r2.prompt_tokens || 0,
+          completion_tokens: r2.completion_tokens || 0,
+          cost_usd: r2.cost_usd || 0,
+        },
+      );
       return {
         skipped: false,
         why: '',
         confirmed: [],
-        rows: [r.text],
+        rows: [r1.text, r2.text],
         no_answer: [],
         errors: [],
+        model: enfSeat.api_model,
+        model2: copy2Seat.api_model,
       };
     })(),
     (async () => {
