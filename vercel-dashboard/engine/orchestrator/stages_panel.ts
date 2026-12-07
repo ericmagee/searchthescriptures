@@ -74,6 +74,7 @@ import {
 import { acceptPostureForSeat, BACKUP_ENFORCER_ROSTER } from './stages_intake.ts';
 import { toCallCostEntry } from './transports.ts';
 import type {
+  ActiveAlternatePassState,
   CallCostEntry,
   DebateCheckpoint,
   EnforcerLogEntry,
@@ -722,12 +723,90 @@ export function applyErt386AndCpdSync(
   };
 }
 
+const ENFORCER_COST_STAGE_RE =
+  /(?:ENFORCER|REREAD|CLOSE_ENFORCER|JUDGE_CONTRADICTION|ASSUME_CHECK|KS3_ENFORCER)/i;
+
+/**
+ * ASK 608: collects the primary Enforcer plus ANY seat that dynamically executed as a
+ * backup/failover Enforcer during this run (`enforcer_seats_used` + enforcer-stage `call_costs`),
+ * so no enforcer seat can ever be seated as a panel/alternate judge in the same run.
+ */
+function collectEnforcerSeatsUsed(cp: DebateCheckpoint): Set<string> {
+  const used = new Set<string>();
+  if (cp.seats?.enforcer?.seat) used.add(cp.seats.enforcer.seat);
+  for (const s of cp.enforcer_seats_used || []) {
+    if (s) used.add(s);
+  }
+  for (const c of cp.call_costs || []) {
+    if (c && c.seat && ENFORCER_COST_STAGE_RE.test(String(c.stage || ''))) {
+      used.add(String(c.seat));
+    }
+  }
+  return used;
+}
+
+/**
+ * Wave A (`#2003` item 2): builds the ordered list of available alternate judge candidates.
+ * Prepends unused `cp.seats.reserve` (e.g., `ergo`) BEFORE `cp.seats.alternates` whenever
+ * `PANEL_RESERVE_SUB` did not consume it, while strictly enforcing:
+ * - Already-used seats (`panel_judgments`, `alt1..3_judgments`, `defender`, `challenger`) excluded;
+ * - `ASK 608` exclusions: primary Enforcer + any dynamically promoted backup Enforcer excluded;
+ * - Debater models and families excluded (matching `stages_intake.ts` rules);
+ * - Posture-refused seats (`postureAccepted[seat] === false`) excluded.
+ */
+function buildAvailableAlternateCandidates(
+  cp: DebateCheckpoint,
+  postureAccepted: Record<string, boolean>,
+): ModelSeatConfig[] {
+  if (!cp.seats) return [];
+  const alt3List = cp.alt3_judgments || [];
+  const usedSeats = new Set<string>([
+    ...cp.panel_judgments.map(j => j.seat),
+    ...cp.alt1_judgments.map(j => j.seat),
+    ...cp.alt2_judgments.map(j => j.seat),
+    ...alt3List.map(j => j.seat),
+    cp.seats.defender.seat,
+    cp.seats.challenger.seat,
+    ...collectEnforcerSeatsUsed(cp),
+  ]);
+  const debaterModels = new Set<string>(
+    [cp.seats.defender.api_model, cp.seats.challenger.api_model].filter(Boolean),
+  );
+  const modelFamOf = (m: ModelSeatConfig) => {
+    const f = String(m.family || m.fam || '').toLowerCase();
+    return f === 'openrouter' ? '' : f;
+  };
+  const defFam = modelFamOf(cp.seats.defender);
+  const chalFam = modelFamOf(cp.seats.challenger);
+  const bothAnthropic = defFam === 'anthropic' && chalFam === 'anthropic';
+  const debaterFams = new Set<string>([defFam, chalFam].filter(Boolean));
+
+  const raw: ModelSeatConfig[] = [
+    ...(cp.seats.reserve ? [cp.seats.reserve] : []),
+    ...cp.seats.alternates,
+  ];
+  const seen = new Set<string>();
+  const out: ModelSeatConfig[] = [];
+  for (const m of raw) {
+    if (!m || !m.seat || seen.has(m.seat)) continue;
+    seen.add(m.seat);
+    if (usedSeats.has(m.seat)) continue;
+    if (postureAccepted[m.seat] === false) continue;
+    if (m.active === false || m.can_judge === false) continue;
+    if (m.api_model && debaterModels.has(m.api_model)) continue;
+    const mFam = modelFamOf(m);
+    if (!bothAnthropic && mFam && debaterFams.has(mFam)) continue;
+    out.push(m);
+  }
+  return out;
+}
+
 function canStartEarlyAlternate(cp: DebateCheckpoint): boolean {
   const flags = cp.flags as unknown as Record<string, unknown>;
   const enabled = flags.early_alternate === true || flags.enable_early_alternate === true;
   return (
     enabled &&
-    Boolean(cp.seats && Array.isArray(cp.seats.alternates) && cp.seats.alternates.length > 0) &&
+    Boolean(cp.seats && (cp.seats.reserve || (Array.isArray(cp.seats.alternates) && cp.seats.alternates.length > 0))) &&
     !cp.early_alternate &&
     !cp.flags.regrade_dry
   );
@@ -1383,7 +1462,7 @@ export async function stageEarlyAlternate(
   const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
   const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
   try {
-    const cand = cp.seats.alternates[0] || cp.seats.reserve || null;
+    const cand = buildAvailableAlternateCandidates(cp, updatedPostureAccepted)[0] || null;
     const removedSeat = cp.panel_judgments.find(j => j.removed)?.seat || cp.seats.judges[0]?.seat || 'panel';
     const hasExplicitRemoval = cp.panel_judgments.some(j => j.removed);
     let pe: PostureExchange | null = cand ? updatedPostureExchanges[cand.seat] || null : null;
@@ -3045,12 +3124,47 @@ export async function stageLateGate(
   };
 }
 
-async function runAlternatePass(
+function resolveAltPassNum(cp: DebateCheckpoint, explicitPassNum?: 1 | 2 | 3): 1 | 2 | 3 {
+  if (explicitPassNum) return explicitPassNum;
+  if (cp.active_alt_pass?.pass_num) return cp.active_alt_pass.pass_num;
+  if (cp.alt1_judgments.length === 0) return 1;
+  if (cp.alt2_judgments.length === 0) return 2;
+  return 3;
+}
+
+function altStageNameForPass(passNum: 1 | 2 | 3): 'ALTERNATE_PASS_1' | 'ALTERNATE_PASS_2' | 'ALTERNATE_PASS_3' {
+  return passNum === 1 ? 'ALTERNATE_PASS_1' : passNum === 2 ? 'ALTERNATE_PASS_2' : 'ALTERNATE_PASS_3';
+}
+
+function markAltSubStage(active: ActiveAlternatePassState, sub: string): string[] {
+  const prev = active.completed_sub_stages || [];
+  return prev.includes(sub) ? prev : [...prev, sub];
+}
+
+/**
+ * Wave A (`v0.13.0`) Granular Stage 17a (`ALT_ACCEPT`):
+ * Computes remaining alternate slots needed, folds unused `cp.seats.reserve` (`ergo`) back to
+ * the head of `availableAlts` (with strict `ASK 608` enforcer + debater exclusions), runs lazy
+ * posture acceptance ONLY for the selected candidates, and persists `cp.active_alt_pass`.
+ * Idempotent on W4 resume: if `ALT_ACCEPT` already completed for this pass, advances without re-calling LLM.
+ */
+export async function stageAltAccept(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
-  passNum: 1 | 2 | 3,
+  explicitPassNum?: 1 | 2 | 3,
 ): Promise<DebateCheckpoint> {
-  if (!cp.seats) throw new Error(`ALTERNATE_PASS_${passNum}: seats not resolved`);
+  if (!cp.seats) throw new Error('ALT_ACCEPT: seats not resolved');
+  const passNum = resolveAltPassNum(cp, explicitPassNum);
+  const stageName = altStageNameForPass(passNum);
+
+  if (
+    cp.active_alt_pass &&
+    cp.active_alt_pass.pass_num === passNum &&
+    cp.active_alt_pass.completed_sub_stages?.includes('ALT_ACCEPT')
+  ) {
+    return { ...cp, stage_cursor: 'ALT_JUDGE' };
+  }
+
   const alt3List = cp.alt3_judgments || [];
   const seatedNow = [
     ...cp.panel_judgments,
@@ -3061,43 +3175,29 @@ async function runAlternatePass(
   const altsSeatedAlready = [...cp.alt1_judgments, ...cp.alt2_judgments, ...alt3List].filter(
     j => !j.removed,
   ).length;
-  // Cap: at most 2 alternates seated total and at most 3 seated judges overall (Main Rev 49 __CAP = 3 passes)
   const needed = Math.min(Math.max(0, 3 - seatedNow), Math.max(0, 2 - altsSeatedAlready));
-  const nextPassCursor =
-    passNum === 1 ? 'ALTERNATE_PASS_2' : passNum === 2 ? 'ALTERNATE_PASS_3' : postAlternatesNextStage(cp);
   if (needed === 0) {
     return {
       ...cp,
+      active_alt_pass: null,
       stage_cursor: postAlternatesNextStage(cp),
     };
   }
 
-  const usedSeats = new Set([
-    ...cp.panel_judgments.map(j => j.seat),
-    ...cp.alt1_judgments.map(j => j.seat),
-    ...cp.alt2_judgments.map(j => j.seat),
-    ...alt3List.map(j => j.seat),
-    cp.seats.defender.seat,
-    cp.seats.challenger.seat,
-  ]);
   const newCosts = [...cp.call_costs];
-  const newLogs = [...cp.enforcer_log];
   const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
   const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
-  const updatedAltRetryUsed = { ...(cp.alt_retry_used || {}) };
-  let updatedEarlyAlt = cp.early_alternate || null;
 
-  const availableAlts = cp.seats.alternates.filter(
-    a => !usedSeats.has(a.seat) && updatedPostureAccepted[a.seat] !== false,
-  );
+  const availableAlts = buildAvailableAlternateCandidates(cp, updatedPostureAccepted);
   if (availableAlts.length === 0) {
     return {
       ...cp,
+      active_alt_pass: null,
       stage_cursor: postAlternatesNextStage(cp),
     };
   }
 
-  const acceptedPool: Array<{ seatCfg: ModelSeatConfig; pe: PostureExchange | null }> = [];
+  const acceptedPool: Array<{ seat: string; pe: PostureExchange | null }> = [];
   if (cp.flags.lazy_accept) {
     for (const cand of availableAlts) {
       if (acceptedPool.length >= needed) break;
@@ -3116,11 +3216,11 @@ async function runAlternatePass(
       if (updatedPostureAccepted[cand.seat] !== true && (!altPe || !altPe.placed)) {
         continue;
       }
-      acceptedPool.push({ seatCfg: cand, pe: altPe });
+      acceptedPool.push({ seat: cand.seat, pe: altPe });
     }
   } else {
     for (const cand of availableAlts.slice(0, needed)) {
-      acceptedPool.push({ seatCfg: cand, pe: updatedPostureExchanges[cand.seat] || null });
+      acceptedPool.push({ seat: cand.seat, pe: updatedPostureExchanges[cand.seat] || null });
     }
   }
 
@@ -3130,25 +3230,73 @@ async function runAlternatePass(
       posture_exchanges: updatedPostureExchanges,
       posture_accepted: updatedPostureAccepted,
       call_costs: newCosts,
+      active_alt_pass: null,
       stage_cursor: postAlternatesNextStage(cp),
     };
   }
 
-  const role: JudgeSeatOutcome['role'] = passNum === 1 ? 'alternate' : 'r2_alternate';
-  const stageName =
-    passNum === 1 ? 'ALTERNATE_PASS_1' : passNum === 2 ? 'ALTERNATE_PASS_2' : 'ALTERNATE_PASS_3';
-  const stageT0 = Date.now();
+  const role: 'alternate' | 'r2_alternate' = passNum === 1 ? 'alternate' : 'r2_alternate';
   logSlotProgress(stageName, 'all', 'start', 0, true, `seats=${acceptedPool.length}`);
 
-  const curedAlts = await Promise.all(
-    acceptedPool.map(async ({ seatCfg, pe: altPe }) => {
+  return {
+    ...cp,
+    posture_exchanges: updatedPostureExchanges,
+    posture_accepted: updatedPostureAccepted,
+    call_costs: newCosts,
+    active_alt_pass: {
+      pass_num: passNum,
+      role,
+      stage_name: stageName,
+      pool: acceptedPool,
+      outcomes: [],
+      cure_prompts: {},
+      fum_seats: [],
+      pending_sb: [],
+      pending_late: [],
+      completed_sub_stages: ['ALT_ACCEPT'],
+    },
+    stage_cursor: 'ALT_JUDGE',
+  };
+}
+
+/**
+ * Wave A (`v0.13.0`) Granular Stage 17b (`ALT_JUDGE`):
+ * Runs Early-Alt reuse check OR single judge LLM call (<= 540s) + parse + deterministic payload audit.
+ * Idempotent on W4 resume: skips any seat already stored in `active_alt_pass.outcomes`.
+ */
+export async function stageAltJudge(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const active = cp.active_alt_pass;
+  if (!active || !cp.seats) {
+    return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
+  }
+  if (active.completed_sub_stages?.includes('ALT_JUDGE')) {
+    const anyRunnable = active.outcomes.some(o => !o.parse_failed && !o.removed);
+    return { ...cp, stage_cursor: anyRunnable ? 'ALT_JUDGE_CONTRADICTION' : 'ALT_FINALIZE' };
+  }
+
+  const newCosts = [...cp.call_costs];
+  const updatedAltRetryUsed = { ...(cp.alt_retry_used || {}) };
+  let updatedEarlyAlt = cp.early_alternate || null;
+  const existingBySeat = new Map(active.outcomes.map(o => [o.seat, o]));
+
+  const judgedOutcomes = await Promise.all(
+    active.pool.map(async ({ seat, pe: altPe }) => {
+      const already = existingBySeat.get(seat);
+      if (already) return already;
+      const seatCfg = findSeatConfig(cp, seat);
+      if (!seatCfg) {
+        throw new Error(`ALT_JUDGE: seat config not found for ${seat}`);
+      }
       const msgs = buildSeatJudgeMessages(cp, seatCfg.seat, altPe);
       let rawText = '';
       let finishReason: string | null = null;
       let usedMsgs = msgs;
 
-      // P1-S3-5: Reuse speculative Early Alternate ONLY when seat, non-truncation, `seat_for === removed_seat`,
-      // and `payload_sha === md5Hex(JSON.stringify(msgs))` all match live Main Rev 49 `Alternate Build`!
+      // P1-S3-5: Reuse speculative Early Alternate ONLY when seat, non-truncation, `seat_for`,
+      // and `payload_sha === md5Hex(JSON.stringify(msgs))` all match live Main Rev 49 `Alternate Build`.
       const eaMeta = updatedEarlyAlt as (typeof updatedEarlyAlt & { seat_for?: string; payload_sha?: string }) | null;
       const removedPanelSeats = new Set(cp.panel_judgments.filter(j => j.removed).map(j => j.seat));
       const expectedPayloadSha = md5Hex(JSON.stringify(msgs));
@@ -3157,7 +3305,7 @@ async function runAlternatePass(
       const shaMatches = !eaMeta?.payload_sha || eaMeta.payload_sha === expectedPayloadSha;
 
       if (
-        passNum === 1 &&
+        active.pass_num === 1 &&
         updatedEarlyAlt &&
         !updatedEarlyAlt.used &&
         updatedEarlyAlt.seat === seatCfg.seat &&
@@ -3172,30 +3320,34 @@ async function runAlternatePass(
           usedMsgs = updatedEarlyAlt.conversation_messages.slice(0, -1);
         }
         updatedEarlyAlt = { ...updatedEarlyAlt, used: true };
-        logSlotProgress(stageName, seatCfg.seat, 'early_alt_reuse', 0, true);
+        logSlotProgress(active.stage_name, seatCfg.seat, 'early_alt_reuse', 0, true);
       } else {
         const jT0 = Date.now();
         try {
           const { res, retried, costs: altCosts } = await callJudgeWithEmptyRetry(
             transports,
-            stageName,
+            active.stage_name,
             seatCfg,
             `${cp.run_token}:judge:${seatCfg.seat}`,
             msgs,
             { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token },
           );
-          logSlotProgress(stageName, seatCfg.seat, 'judge', Date.now() - jT0, true, retried ? 'retried=true' : undefined);
+          logSlotProgress(active.stage_name, seatCfg.seat, 'judge', Date.now() - jT0, true, retried ? 'retried=true' : undefined);
           for (const c of altCosts) newCosts.push(c);
           rawText = res.text;
           finishReason = res.finish_reason ?? null;
         } catch (err) {
-          // 1x non-length transport retry matching Main Rev 49 `Second Alternate?`
+          const elapsedMs = Date.now() - jT0;
           const errStr = err instanceof Error ? err.message : String(err);
-          if (!updatedAltRetryUsed[seatCfg.seat] && !/\blength\b|\bmax_tokens\b/i.test(errStr)) {
+          if (
+            !updatedAltRetryUsed[seatCfg.seat] &&
+            elapsedMs < EMPTY_RETRY_ELAPSED_CAP_MS &&
+            !/\blength\b|\bmax_tokens\b/i.test(errStr)
+          ) {
             updatedAltRetryUsed[seatCfg.seat] = true;
             const retryCall = await callJudgeWithEmptyRetry(
               transports,
-              `${stageName}_RETRY`,
+              `${active.stage_name}_RETRY`,
               seatCfg,
               `${cp.run_token}:judge:${seatCfg.seat}`,
               msgs,
@@ -3210,11 +3362,10 @@ async function runAlternatePass(
         }
       }
 
-      const parsed = parseJudgeSeatResponse(seatCfg, role, rawText, usedMsgs, finishReason);
-      // P1-S3-6: fail-closed short-circuit on unparseable/empty alternate reply (skip payload audit & cure LLM call!)
+      const parsed = parseJudgeSeatResponse(seatCfg, active.role, rawText, usedMsgs, finishReason);
       if (parsed.parse_failed) {
         logSlotProgress(
-          stageName,
+          active.stage_name,
           seatCfg.seat,
           'parse_failed',
           0,
@@ -3223,59 +3374,618 @@ async function runAlternatePass(
         );
         return parsed;
       }
-      const audited = runPanelPayloadsForSeat(parsed, cp.rounds, buildAuditOptsForCheckpoint(cp));
-      const cured = await cureSingleSeat(cp, audited.outcome, transports, `${stageName}_CURE`, 'alternate');
-      for (const c of cured.costs) newCosts.push(c);
-      for (const l of cured.logs) newLogs.push(l);
-      return cured.outcome;
+      return runPanelPayloadsForSeat(parsed, cp.rounds, buildAuditOptsForCheckpoint(cp)).outcome;
     }),
   );
 
-  // NEW-TS2-3 (`operational_doc §27` parity): run full Stage 15 Judge Enforcer (`seat_role='alternate'`)
-  // on cured alternate seats BEFORE Send-Back, Reread, Gate, and Late Gate, reusing warmed judge_enforcer cache.
-  const enfAlt = await runJudgeEnforcerForSeats(cp, curedAlts, transports, 'alternate', stageName);
-  for (const c of enfAlt.costs) newCosts.push(c);
-  for (const l of enfAlt.logs) newLogs.push(l);
+  const anyRunnable = judgedOutcomes.some(o => !o.parse_failed);
+  return {
+    ...cp,
+    early_alternate: updatedEarlyAlt,
+    alt_retry_used: updatedAltRetryUsed,
+    call_costs: newCosts,
+    active_alt_pass: {
+      ...active,
+      outcomes: judgedOutcomes,
+      completed_sub_stages: markAltSubStage(active, 'ALT_JUDGE'),
+    },
+    stage_cursor: anyRunnable ? 'ALT_JUDGE_CONTRADICTION' : 'ALT_FINALIZE',
+  };
+}
 
-  const altOutcomes = await Promise.all(
-    enfAlt.outcomes.map(async altOutcome => {
-      if (altOutcome.removed) return altOutcome;
-      const gated = await runSeatSendBackAndGate(
-        cp,
-        altOutcome,
-        transports,
-        'alternate',
-        stageName,
+/**
+ * Wave A (`v0.13.0`) Granular Stage 17c (`ALT_JUDGE_CONTRADICTION`):
+ * Parity with primary panel `JUDGE_CONTRADICTION` (0 LLM calls / <5ms when no new contradictions).
+ */
+export async function stageAltJudgeContradiction(
+  cp: DebateCheckpoint,
+  transports?: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const active = cp.active_alt_pass;
+  if (!active) {
+    return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
+  }
+  if (active.completed_sub_stages?.includes('ALT_JUDGE_CONTRADICTION')) {
+    return { ...cp, stage_cursor: 'ALT_CURE' };
+  }
+
+  const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
+  const enfChain = resolveEnforcerFailoverChain(cp);
+  const primaryEnf = enfChain[0] || cp.seats?.enforcer || null;
+  const secondEnf = enfChain[1] || cp.seats?.enforcer2 || null;
+
+  const build = buildJudgeContradictionRequests({
+    run_token: cp.run_token,
+    rounds: cp.rounds,
+    enforcer: primaryEnf ? { api_model: primaryEnf.api_model, max_tokens: seatMaxTokens(primaryEnf) } : null,
+    enforcer2: secondEnf ? { api_model: secondEnf.api_model, max_tokens: seatMaxTokens(secondEnf) } : null,
+    panelJudgments: active.outcomes.filter(j => !j.parse_failed).map(j => ({ seat: j.seat, verdict_raw: j.raw_text })),
+    qrQa: (cp.qr_result?.agree_pairs as unknown as Parameters<typeof buildJudgeContradictionRequests>[0]['qrQa']) || undefined,
+    preCloseEnforcerRows: (cp.close_enforcer?.rows as unknown as Parameters<typeof buildJudgeContradictionRequests>[0]['preCloseEnforcerRows']) || undefined,
+  });
+
+  if (build.cec_skip || !transports || build.copies.length === 0) {
+    return {
+      ...cp,
+      active_alt_pass: {
+        ...active,
+        completed_sub_stages: markAltSubStage(active, 'ALT_JUDGE_CONTRADICTION'),
+      },
+      stage_cursor: 'ALT_CURE',
+    };
+  }
+
+  const replies: JudgeContradictionReplyInput[] = await Promise.all(
+    build.copies.map(async copySpec => {
+      const targetSeat = copySpec.copy === 2 && secondEnf ? secondEnf : primaryEnf!;
+      try {
+        const res = await transports.llm.call({
+          stage: `${active.stage_name}_JUDGE_CONTRADICTION_COPY_${copySpec.copy}`,
+          seat: targetSeat.seat,
+          fam: targetSeat.fam,
+          model: targetSeat.api_model,
+          max_tokens: copySpec.max_tokens,
+          temperature: copySpec.temperature,
+          timeout_ms: PANEL_CALL_TIMEOUT_MS,
+          cache_key: `${cp.run_token}:judge_contradiction:${targetSeat.seat}`,
+          conv_id: `${cp.run_token}:judge_contradiction:${targetSeat.seat}`,
+          messages: copySpec.messages,
+        });
+        newCosts.push(toCallCostEntry(`${active.stage_name}_JUDGE_CONTRADICTION_COPY_${copySpec.copy}`, targetSeat.seat, targetSeat.api_model, res));
+        return { copy: copySpec.copy, model: targetSeat.api_model, text: res.text, error: null };
+      } catch (err) {
+        return {
+          copy: copySpec.copy,
+          model: targetSeat.api_model,
+          text: null,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }),
+  );
+
+  const rec = recordJudgeContradictionResults(build, cp.rounds, replies);
+  for (const row of rec.cec_log) {
+    newLogs.push({
+      run_token: cp.run_token,
+      seat: String(row.seat || 'alternate'),
+      seat_role: 'alternate',
+      judge_model: row.judge_model || null,
+      kind: 'enforcer_check',
+      rule: String(row.rule || 'E-CLOSECON'),
+      item: String(row.item || 'JCC'),
+      flagged_line: row.flagged_line || null,
+      prompt_sent: row.prompt_sent || null,
+      full_reply: row.full_reply || null,
+      response_line: row.response_line || null,
+      reply_error: row.reply_error || null,
+      cure_status: row.cure_status || null,
+      cure_reason: String(row.cure_reason || ''),
+      at: row.at || new Date().toISOString(),
+    });
+  }
+
+  const confirmedList = [
+    ...(cp.judge_contradiction_confirmed || []),
+    ...(rec.cec.confirmed as unknown as Array<Record<string, unknown>>),
+  ];
+  const nextCpBase: DebateCheckpoint = {
+    ...cp,
+    judge_contradiction_confirmed: confirmedList,
+    enforcer_log: newLogs,
+    call_costs: newCosts,
+    active_alt_pass: {
+      ...active,
+      completed_sub_stages: markAltSubStage(active, 'ALT_JUDGE_CONTRADICTION'),
+    },
+    stage_cursor: 'ALT_CURE',
+  };
+  if (rec.cec.confirmed.length > 0 && nextCpBase.active_alt_pass) {
+    const auditOpts = buildAuditOptsForCheckpoint(nextCpBase);
+    nextCpBase.active_alt_pass = {
+      ...nextCpBase.active_alt_pass,
+      outcomes: nextCpBase.active_alt_pass.outcomes.map(j =>
+        j.parse_failed ? j : runPanelPayloadsForSeat(j, nextCpBase.rounds, auditOpts).outcome,
+      ),
+    };
+  }
+  return nextCpBase;
+}
+
+/**
+ * Wave A (`v0.13.0`) Granular Stage 17d (`ALT_CURE`):
+ * Runs Cure 1 ONLY (<= 1 judge LLM call per 800s HTTP step). If `fum_needed`, checkpoints
+ * and transitions to `ALT_FUM` so FUM runs in its own fresh 800s window instead of stacking!
+ */
+export async function stageAltCure(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const active = cp.active_alt_pass;
+  if (!active) {
+    return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
+  }
+  if (active.completed_sub_stages?.includes('ALT_CURE')) {
+    return { ...cp, stage_cursor: active.fum_seats?.length ? 'ALT_FUM' : 'ALT_ENFORCE' };
+  }
+
+  const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.verse_sheets);
+  const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
+  const curePrompts: Record<string, string> = { ...(active.cure_prompts || {}) };
+  const fumSeats: string[] = [];
+  const stageLabel = `${active.stage_name}_CURE`;
+
+  const updatedOutcomes = await Promise.all(
+    active.outcomes.map(async outcome => {
+      if (outcome.parse_failed) return outcome;
+      const filtered = filterCurePromptItems(outcome.drv_items, cp.flags.cure_trial_resend);
+      if (filtered.skipLlm) {
+        const evaluated = runCureEvaluate(outcome, null, cp.flags, cp.rounds, { sentenceUnits });
+        for (const l of buildCureLogRows(cp.run_token, evaluated.outcome, 'alternate', null, null)) {
+          newLogs.push(l);
+        }
+        return evaluated.outcome;
+      }
+
+      const postureLines = cp.posture_exchanges?.[outcome.seat]?.lines || null;
+      const cureUserPrompt = buildPanelCureUserPrompt(
+        filtered.liveItems.map(it => ({
+          rule: String(it.rule || 'K-B'),
+          link: it.link ? String(it.link) : null,
+          line: it.line ? String(it.line) : null,
+          why: it.why ? String(it.why) : null,
+          premise: typeof it.premise === 'number' ? it.premise : null,
+        })),
+        postureLines,
       );
-      for (const l of gated.logs) newLogs.push(l);
-      for (const c of gated.costs) newCosts.push(c);
-      return applyErt386AndCpdSync(gated.outcome, {
+      const baseThread =
+        outcome.conversation_messages && outcome.conversation_messages.length > 0
+          ? outcome.conversation_messages
+          : [
+              { role: 'system', content: 'Address each flagged live debate-rule defect below.' },
+              { role: 'assistant', content: outcome.raw_text },
+            ];
+      const cureMessages = [...baseThread, { role: 'user', content: cureUserPrompt }];
+      const cacheKey = buildCureCacheKey(cp.run_token, outcome.pool_seat || outcome.seat, null, 'judge');
+      const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
+
+      const cureT0 = Date.now();
+      const res = await transports.llm.call({
+        stage: stageLabel,
+        seat: outcome.seat,
+        fam: outcome.fam,
+        model: outcome.api_model,
+        max_tokens: maxTok,
+        timeout_ms: PANEL_CURE_TIMEOUT_MS,
+        cache_key: cacheKey,
+        conv_id: cacheKey,
+        messages: cureMessages,
+      });
+      logSlotProgress(stageLabel, outcome.seat, 'cure', Date.now() - cureT0, true);
+      newCosts.push(toCallCostEntry(stageLabel, outcome.seat, outcome.api_model, res));
+
+      const evaluated = runCureEvaluate(outcome, res.text, cp.flags, cp.rounds, { sentenceUnits });
+      const thread = [...cureMessages, { role: 'assistant', content: res.text }];
+      if (evaluated.fum_needed) {
+        curePrompts[outcome.seat] = cureUserPrompt;
+        fumSeats.push(outcome.seat);
+      } else {
+        for (const l of buildCureLogRows(cp.run_token, evaluated.outcome, 'alternate', cureUserPrompt, res.text)) {
+          newLogs.push(l);
+        }
+      }
+      return {
+        ...evaluated.outcome,
+        conversation_messages: thread,
+      };
+    }),
+  );
+
+  const nextCursor: DebateCheckpoint['stage_cursor'] =
+    fumSeats.length > 0
+      ? 'ALT_FUM'
+      : updatedOutcomes.some(o => !o.removed)
+        ? 'ALT_ENFORCE'
+        : 'ALT_FINALIZE';
+
+  return {
+    ...cp,
+    call_costs: newCosts,
+    enforcer_log: newLogs,
+    active_alt_pass: {
+      ...active,
+      outcomes: updatedOutcomes,
+      cure_prompts: curePrompts,
+      fum_seats: fumSeats,
+      completed_sub_stages: markAltSubStage(active, 'ALT_CURE'),
+    },
+    stage_cursor: nextCursor,
+  };
+}
+
+/**
+ * Wave A (`v0.13.0`) Granular Stage 17e (`ALT_FUM`):
+ * Runs the focused FUM follow-up LLM call in its own checkpointed 800s step.
+ */
+export async function stageAltFum(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const active = cp.active_alt_pass;
+  if (!active) {
+    return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
+  }
+  const fumSet = new Set(active.fum_seats || []);
+  if (active.completed_sub_stages?.includes('ALT_FUM') || fumSet.size === 0) {
+    const anyLive = active.outcomes.some(o => !o.removed);
+    return { ...cp, stage_cursor: anyLive ? 'ALT_ENFORCE' : 'ALT_FINALIZE' };
+  }
+
+  const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.verse_sheets);
+  const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
+  const stageLabel = `${active.stage_name}_CURE`;
+
+  const updatedOutcomes = await Promise.all(
+    active.outcomes.map(async outcome => {
+      if (!fumSet.has(outcome.seat)) return outcome;
+      const postureLines = cp.posture_exchanges?.[outcome.seat]?.lines || null;
+      const uncuredLive = outcome.drv_items.filter(it => it.live !== false && it.status === 'UNCURED');
+      const fumPrompt =
+        'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
+        'Provide a direct CURED answer or retract the flagged line.\n\n' +
+        buildPanelCureUserPrompt(
+          uncuredLive.map(it => ({
+            rule: String(it.rule || 'K-B'),
+            link: it.link ? String(it.link) : null,
+            line: it.line ? String(it.line) : null,
+            why: it.why ? String(it.why) : null,
+            premise: typeof it.premise === 'number' ? it.premise : null,
+          })),
+          postureLines,
+        );
+      const thread = outcome.conversation_messages || [];
+      const fumMessages = [...thread, { role: 'user', content: fumPrompt }];
+      const cacheKey = buildCureCacheKey(cp.run_token, outcome.pool_seat || outcome.seat, null, 'judge');
+      const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
+
+      const fumT0 = Date.now();
+      const fumRes = await transports.llm.call({
+        stage: `${stageLabel}_FUM`,
+        seat: outcome.seat,
+        fam: outcome.fam,
+        model: outcome.api_model,
+        max_tokens: maxTok,
+        timeout_ms: PANEL_CURE_TIMEOUT_MS,
+        cache_key: cacheKey,
+        conv_id: cacheKey,
+        messages: fumMessages,
+      });
+      logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
+      newCosts.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
+
+      const fumEval = runCureEvaluate(outcome, fumRes.text, cp.flags, cp.rounds, { sentenceUnits });
+      const finalOutcome: JudgeSeatOutcome = {
+        ...fumEval.outcome,
+        fum_called: true,
+        conversation_messages: [...fumMessages, { role: 'assistant', content: fumRes.text }],
+      };
+      const origCurePrompt = active.cure_prompts?.[outcome.seat] || fumPrompt;
+      for (const l of buildCureLogRows(cp.run_token, finalOutcome, 'alternate', origCurePrompt, fumRes.text)) {
+        newLogs.push(l);
+      }
+      return finalOutcome;
+    }),
+  );
+
+  const anyLive = updatedOutcomes.some(o => !o.removed);
+  return {
+    ...cp,
+    call_costs: newCosts,
+    enforcer_log: newLogs,
+    active_alt_pass: {
+      ...active,
+      outcomes: updatedOutcomes,
+      fum_seats: [],
+      completed_sub_stages: markAltSubStage(active, 'ALT_FUM'),
+    },
+    stage_cursor: anyLive ? 'ALT_ENFORCE' : 'ALT_FINALIZE',
+  };
+}
+
+/**
+ * Wave A (`v0.13.0`) Granular Stage 17f (`ALT_ENFORCE`):
+ * Runs full Stage 15 Judge Enforcer (`seat_role='alternate'`) on cured alternate seats
+ * (full `operational_doc §27` / `ASK 485` parity), reusing warmed `judge_enforcer` cache.
+ */
+export async function stageAltEnforce(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const active = cp.active_alt_pass;
+  if (!active) {
+    return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
+  }
+  if (active.completed_sub_stages?.includes('ALT_ENFORCE')) {
+    const anyLive = active.outcomes.some(o => !o.removed);
+    return { ...cp, stage_cursor: anyLive ? 'ALT_SENDBACK' : 'ALT_FINALIZE' };
+  }
+  if (!active.outcomes.some(o => !o.removed)) {
+    return {
+      ...cp,
+      active_alt_pass: {
+        ...active,
+        completed_sub_stages: markAltSubStage(active, 'ALT_ENFORCE'),
+      },
+      stage_cursor: 'ALT_FINALIZE',
+    };
+  }
+
+  const enfAlt = await runJudgeEnforcerForSeats(cp, active.outcomes, transports, 'alternate', active.stage_name);
+  const newCosts = [...cp.call_costs, ...enfAlt.costs];
+  const newLogs = [...cp.enforcer_log, ...enfAlt.logs];
+  const anyLive = enfAlt.outcomes.some(o => !o.removed);
+
+  return {
+    ...cp,
+    call_costs: newCosts,
+    enforcer_log: newLogs,
+    active_alt_pass: {
+      ...active,
+      outcomes: enfAlt.outcomes,
+      completed_sub_stages: markAltSubStage(active, 'ALT_ENFORCE'),
+    },
+    stage_cursor: anyLive ? 'ALT_SENDBACK' : 'ALT_FINALIZE',
+  };
+}
+
+/**
+ * Wave A (`v0.13.0`) Granular Stage 17g (`ALT_SENDBACK`):
+ * Runs Send-Back LLM call(s) ONLY for non-removed alternate seats with DISAGREEs.
+ */
+export async function stageAltSendback(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const active = cp.active_alt_pass;
+  if (!active) {
+    return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
+  }
+  if (active.completed_sub_stages?.includes('ALT_SENDBACK')) {
+    return { ...cp, stage_cursor: active.pending_sb.length > 0 ? 'ALT_REREAD_GATE' : 'ALT_FINALIZE' };
+  }
+
+  const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
+  const pendingSb: PendingSendbackSeatResult[] = [];
+
+  const updatedOutcomes = await Promise.all(
+    active.outcomes.map(async altOutcome => {
+      if (altOutcome.removed) return altOutcome;
+      const sb = await runSeatSendBackOnly(cp, altOutcome, transports, active.stage_name);
+      for (const c of sb.costs) newCosts.push(c);
+      if (sb.pending) {
+        pendingSb.push(sb.pending);
+        return altOutcome;
+      }
+      return applyErt386AndCpdSync(altOutcome, {
         conceded_links: altOutcome.conceded_links,
         challenger_conceded_links: altOutcome.challenger_conceded_links,
       });
     }),
   );
-  logSlotProgress(stageName, 'all', 'done', Date.now() - stageT0, true, `completed=${altOutcomes.length}`);
 
-  const nextAlt1 = passNum === 1 ? [...cp.alt1_judgments, ...altOutcomes] : cp.alt1_judgments;
-  const nextAlt2 = passNum === 2 ? [...cp.alt2_judgments, ...altOutcomes] : cp.alt2_judgments;
-  const nextAlt3 = passNum === 3 ? [...alt3List, ...altOutcomes] : alt3List;
+  return {
+    ...cp,
+    call_costs: newCosts,
+    enforcer_log: newLogs,
+    active_alt_pass: {
+      ...active,
+      outcomes: updatedOutcomes,
+      pending_sb: pendingSb,
+      completed_sub_stages: markAltSubStage(active, 'ALT_SENDBACK'),
+    },
+    stage_cursor: pendingSb.length > 0 ? 'ALT_REREAD_GATE' : 'ALT_FINALIZE',
+  };
+}
+
+/**
+ * Wave A (`v0.13.0`) Granular Stage 17h (`ALT_REREAD_GATE`):
+ * Runs Enforcer Reread + Primary Gate on pending alternate Send-Back replies,
+ * routing any post-Gate `B7` items to `ALT_LATE_GATE`.
+ */
+export async function stageAltRereadGate(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const active = cp.active_alt_pass;
+  if (!active) {
+    return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
+  }
+  if (active.completed_sub_stages?.includes('ALT_REREAD_GATE')) {
+    return { ...cp, stage_cursor: active.pending_late.length > 0 ? 'ALT_LATE_GATE' : 'ALT_FINALIZE' };
+  }
+  if (!active.pending_sb.length) {
+    return {
+      ...cp,
+      active_alt_pass: {
+        ...active,
+        completed_sub_stages: markAltSubStage(active, 'ALT_REREAD_GATE'),
+      },
+      stage_cursor: 'ALT_FINALIZE',
+    };
+  }
+
+  const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
+  const pendingBySeat = new Map(active.pending_sb.map(p => [p.seat, p]));
+  const pendingLate: PendingLateGateSeat[] = [];
+
+  const updatedOutcomes = await Promise.all(
+    active.outcomes.map(async altOutcome => {
+      const pending = pendingBySeat.get(altOutcome.seat);
+      if (!pending || altOutcome.removed) return altOutcome;
+      const rg = await runSeatRereadAndGateFromPending(
+        cp,
+        altOutcome,
+        pending,
+        transports,
+        'alternate',
+        active.stage_name,
+      );
+      for (const c of rg.costs) newCosts.push(c);
+      for (const l of rg.logs) newLogs.push(l);
+      if (rg.lateGateItems.length > 0) {
+        pendingLate.push({
+          seat: altOutcome.seat,
+          role: 'alternate',
+          stage_prefix: active.stage_name,
+          tail: pending.tail,
+          late_items: rg.lateGateItems as unknown as Array<Record<string, unknown>>,
+        });
+      }
+      return applyErt386AndCpdSync(rg.outcome, {
+        conceded_links: altOutcome.conceded_links,
+        challenger_conceded_links: altOutcome.challenger_conceded_links,
+      });
+    }),
+  );
+
+  return {
+    ...cp,
+    call_costs: newCosts,
+    enforcer_log: newLogs,
+    active_alt_pass: {
+      ...active,
+      outcomes: updatedOutcomes,
+      pending_sb: [],
+      pending_late: pendingLate,
+      completed_sub_stages: markAltSubStage(active, 'ALT_REREAD_GATE'),
+    },
+    stage_cursor: pendingLate.length > 0 ? 'ALT_LATE_GATE' : 'ALT_FINALIZE',
+  };
+}
+
+/**
+ * Wave A (`v0.13.0`) Granular Stage 17i (`ALT_LATE_GATE`):
+ * Runs conditional Late Gate for alternate seats with post-Gate `B7` items.
+ */
+export async function stageAltLateGate(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const active = cp.active_alt_pass;
+  if (!active) {
+    return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
+  }
+  if (active.completed_sub_stages?.includes('ALT_LATE_GATE') || !active.pending_late.length) {
+    return {
+      ...cp,
+      active_alt_pass: {
+        ...active,
+        pending_late: [],
+        completed_sub_stages: markAltSubStage(active, 'ALT_LATE_GATE'),
+      },
+      stage_cursor: 'ALT_FINALIZE',
+    };
+  }
+
+  const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
+  const lateBySeat = new Map(active.pending_late.map(p => [p.seat, p]));
+
+  const updatedOutcomes = await Promise.all(
+    active.outcomes.map(async altOutcome => {
+      const pending = lateBySeat.get(altOutcome.seat);
+      if (!pending) return altOutcome;
+      const lg = await runSeatLateGate(
+        cp,
+        altOutcome,
+        pending.late_items as unknown as GateItemSpec[],
+        pending.tail,
+        transports,
+        'alternate',
+        active.stage_name,
+      );
+      for (const c of lg.costs) newCosts.push(c);
+      for (const l of lg.logs) newLogs.push(l);
+      return applyErt386AndCpdSync(lg.outcome, {
+        conceded_links: altOutcome.conceded_links,
+        challenger_conceded_links: altOutcome.challenger_conceded_links,
+      });
+    }),
+  );
+
+  return {
+    ...cp,
+    call_costs: newCosts,
+    enforcer_log: newLogs,
+    active_alt_pass: {
+      ...active,
+      outcomes: updatedOutcomes,
+      pending_late: [],
+      completed_sub_stages: markAltSubStage(active, 'ALT_LATE_GATE'),
+    },
+    stage_cursor: 'ALT_FINALIZE',
+  };
+}
+
+/**
+ * Wave A (`v0.13.0`) Granular Stage 17j (`ALT_FINALIZE`, deterministic, 0 LLM calls):
+ * Commits `active_alt_pass.outcomes` into `alt1/2/3_judgments` (idempotent by seat),
+ * clears `active_alt_pass`, increments `pass_count`, and advances to next pass or post-alternates.
+ */
+export function stageAltFinalize(cp: DebateCheckpoint): DebateCheckpoint {
+  const active = cp.active_alt_pass;
+  if (!active) {
+    return { ...cp, stage_cursor: postAlternatesNextStage(cp) };
+  }
+  const passNum = active.pass_num;
+  const alt3List = cp.alt3_judgments || [];
+  const mergeUnique = (prev: JudgeSeatOutcome[], add: JudgeSeatOutcome[]) => {
+    const seen = new Set(prev.map(x => x.seat));
+    return [...prev, ...add.filter(x => !seen.has(x.seat))];
+  };
+  const nextAlt1 = passNum === 1 ? mergeUnique(cp.alt1_judgments, active.outcomes) : cp.alt1_judgments;
+  const nextAlt2 = passNum === 2 ? mergeUnique(cp.alt2_judgments, active.outcomes) : cp.alt2_judgments;
+  const nextAlt3 = passNum === 3 ? mergeUnique(alt3List, active.outcomes) : alt3List;
   const totalSeatedAfter = [...cp.panel_judgments, ...nextAlt1, ...nextAlt2, ...nextAlt3].filter(
     j => !j.removed,
   ).length;
   const altsSeatedAfter = [...nextAlt1, ...nextAlt2, ...nextAlt3].filter(j => !j.removed).length;
+  const nextPassCursor =
+    passNum === 1 ? 'ALTERNATE_PASS_2' : passNum === 2 ? 'ALTERNATE_PASS_3' : postAlternatesNextStage(cp);
+
+  logSlotProgress(active.stage_name, 'all', 'done', 0, true, `completed=${active.outcomes.length}`);
 
   return {
     ...cp,
-    posture_exchanges: updatedPostureExchanges,
-    posture_accepted: updatedPostureAccepted,
-    early_alternate: updatedEarlyAlt,
-    alt_retry_used: updatedAltRetryUsed,
     alt1_judgments: nextAlt1,
     alt2_judgments: nextAlt2,
     alt3_judgments: nextAlt3,
-    enforcer_log: newLogs,
-    call_costs: newCosts,
+    active_alt_pass: null,
     panel_meta: {
       ...(cp.panel_meta || {
         prompts_sent: [],
@@ -3293,6 +4003,53 @@ async function runAlternatePass(
         ? nextPassCursor
         : postAlternatesNextStage(cp),
   };
+}
+
+/**
+ * Compatibility helper for direct unit-test callers of `stageAlternatePass1/2/3`:
+ * runs the exact same granular `ALT_ACCEPT -> ... -> ALT_FINALIZE` pipeline to pass completion.
+ * Note: `runner.ts` (`stepDebate()`) invokes each `ALT_*` sub-stage as its own checkpointed HTTP step.
+ */
+async function runAlternatePass(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  passNum: 1 | 2 | 3,
+): Promise<DebateCheckpoint> {
+  let cur = await stageAltAccept(cp, transports, passNum);
+  for (let guard = 0; guard < 12 && cur.active_alt_pass != null; guard++) {
+    switch (cur.stage_cursor) {
+      case 'ALT_JUDGE':
+        cur = await stageAltJudge(cur, transports);
+        break;
+      case 'ALT_JUDGE_CONTRADICTION':
+        cur = await stageAltJudgeContradiction(cur, transports);
+        break;
+      case 'ALT_CURE':
+        cur = await stageAltCure(cur, transports);
+        break;
+      case 'ALT_FUM':
+        cur = await stageAltFum(cur, transports);
+        break;
+      case 'ALT_ENFORCE':
+        cur = await stageAltEnforce(cur, transports);
+        break;
+      case 'ALT_SENDBACK':
+        cur = await stageAltSendback(cur, transports);
+        break;
+      case 'ALT_REREAD_GATE':
+        cur = await stageAltRereadGate(cur, transports);
+        break;
+      case 'ALT_LATE_GATE':
+        cur = await stageAltLateGate(cur, transports);
+        break;
+      case 'ALT_FINALIZE':
+        cur = stageAltFinalize(cur);
+        break;
+      default:
+        return cur;
+    }
+  }
+  return cur;
 }
 
 /**

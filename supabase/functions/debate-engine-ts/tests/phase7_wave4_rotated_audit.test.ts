@@ -419,10 +419,12 @@ async function runSection1Checks(): Promise<void> {
     cpBadAccept.judge_order_panel = ['sol', 'qwen4max'];
     const { transports } = createMockTransports({ onLlmCall: () => ({ text: 'I ACCEPT' }) });
     let acceptThrew = false;
+    let acceptErrMsg = '';
     try {
       await stageAcceptPosture(cpBadAccept, transports);
-    } catch {
-      acceptThrew = true;
+    } catch (err: any) {
+      acceptErrMsg = String(err?.message || err);
+      acceptThrew = /FAIL-CLOSED:\s*Accept Build/i.test(acceptErrMsg);
     }
 
     check(
@@ -430,7 +432,7 @@ async function runSection1Checks(): Promise<void> {
       'W4-S1-P1-3b',
       'stageResolveSeats sorts panel_expected, enforces 4000/6000 max_tokens floors, keeps Roster v18 panelSet, and Accept Build fails closed',
       expectedSorted && panelFloorsOk && reserveFloorOk && anthFloorOk && panelPreservedRosterV18 && acceptThrew,
-      `sorted=${JSON.stringify(resolved.seats?.panel_expected)}, panelFloors=${panelFloorsOk}, reserveFloor=${reserveFloorOk}, anthFloor=${anthFloorOk} (${anthAlt?.max_tokens}), v18=${panelPreservedRosterV18}, acceptThrew=${acceptThrew}`,
+      `sorted=${JSON.stringify(resolved.seats?.panel_expected)}, panelFloors=${panelFloorsOk}, reserveFloor=${reserveFloorOk}, anthFloor=${anthFloorOk} (${anthAlt?.max_tokens}), v18=${panelPreservedRosterV18}, acceptThrew=${acceptThrew} (${acceptErrMsg.slice(0, 60)})`,
     );
   });
 
@@ -734,16 +736,17 @@ async function runSection2Checks(): Promise<void> {
 
   await runCase('S2', 'W4-S2-P1-2/P2-2', 'Assume Check press_vq & 2-copy consensus', async () => {
     const cp = makeBaseCheckpoint('ODV1-99011-sec2assm');
-    const RUN_TS2_DIR = path.resolve(ENGINE_ROOT, '../../../inputs/run_ts2');
+    const RUN_TS2_FIXTURE = path.join(THIS_DIR, 'fixtures/wall14520_4runs/run_ts2_rounds.json');
+    const ts2Rounds = JSON.parse(fs.readFileSync(RUN_TS2_FIXTURE, 'utf8')) as Record<string, string>;
     cp.rounds = {
-      CR1: fs.readFileSync(path.join(RUN_TS2_DIR, 'cr1_defender.txt'), 'utf8'),
-      DR1: fs.readFileSync(path.join(RUN_TS2_DIR, 'dr1_challenger.txt'), 'utf8'),
-      CR2: fs.readFileSync(path.join(RUN_TS2_DIR, 'cr2_defender.txt'), 'utf8'),
-      DR2: fs.readFileSync(path.join(RUN_TS2_DIR, 'dr2_challenger.txt'), 'utf8'),
-      CR3: fs.readFileSync(path.join(RUN_TS2_DIR, 'cr3_defender.txt'), 'utf8'),
-      DR3: fs.readFileSync(path.join(RUN_TS2_DIR, 'dr3_challenger.txt'), 'utf8'),
-      CR4: fs.readFileSync(path.join(RUN_TS2_DIR, 'cr4_defender.txt'), 'utf8'),
-      DR4: fs.readFileSync(path.join(RUN_TS2_DIR, 'dr4_challenger.txt'), 'utf8'),
+      CR1: ts2Rounds.defender_r1,
+      DR1: ts2Rounds.challenger_r1,
+      CR2: ts2Rounds.defender_r2,
+      DR2: ts2Rounds.challenger_r2,
+      CR3: ts2Rounds.defender_r3,
+      DR3: ts2Rounds.challenger_r3,
+      CR4: ts2Rounds.defender_r4,
+      DR4: ts2Rounds.challenger_r4,
     };
     let assumeCalls = 0;
     const { transports } = createMockTransports({
@@ -1849,9 +1852,13 @@ async function runSection5Checks(): Promise<void> {
       });
       let debaterFailedClosed = false;
       try {
-        await stageResolveSeats(cpDebKimi, transports);
+        cpDebKimi.model_catalog = activeModels;
+        cpDebKimi.judge_order = ['qwen4max', 'sol', 'chatgpt', 'ergo', 'grok'];
+        cpDebKimi.judge_order_panel = ['qwen4max', 'sol', 'chatgpt'];
+        stageResolveSeats(cpDebKimi);
       } catch (e: any) {
-        debaterFailedClosed = /kimi|not active|unknown|seat/i.test(String(e?.message || e));
+        const msg = String(e?.message || e);
+        debaterFailedClosed = /kimi/i.test(msg) && /moonshot/i.test(msg) && /unsupported/i.test(msg);
       }
 
       const cpJudgeKimi = createInitialCheckpoint({
@@ -1859,21 +1866,30 @@ async function runSection5Checks(): Promise<void> {
         topic: 'Test topic',
         defender: { engine: 'minimax4', profile: 'oracle' },
         challenger: { engine: 'spark', profile: 'plain' },
-        judges_override: ['kimi', 'sol', 'chatgpt'],
+        flags: { lazy_accept: false },
       });
+      cpJudgeKimi.model_catalog = activeModels;
+      cpJudgeKimi.judge_order = ['kimi', 'sol', 'chatgpt'];
+      cpJudgeKimi.judge_order_panel = ['kimi', 'sol', 'chatgpt'];
       let judgeFailedClosed = false;
+      let judgeErrMsg = '';
       try {
-        await stageResolveSeats(cpJudgeKimi, transports);
+        await stageAcceptPosture(cpJudgeKimi, transports);
       } catch (e: any) {
-        judgeFailedClosed = /kimi|not active|unknown|seat|panel/i.test(String(e?.message || e));
+        judgeErrMsg = String(e?.message || e);
+        judgeFailedClosed =
+          /FAIL-CLOSED:\s*Accept Build/i.test(judgeErrMsg) &&
+          /kimi/i.test(judgeErrMsg) &&
+          /moonshot/i.test(judgeErrMsg) &&
+          /unsupported/i.test(judgeErrMsg);
       }
 
       check(
         'S5',
         'W4-S5-V0122-MOONSHOT',
-        'v0.12.2: mapProviderToFamily throws REV13 on moonshot; readActiveModels skips kimi with warning; RESOLVE_SEATS fails closed if kimi selected as debater or judge',
+        'v0.12.2 + WALL-14621 N2: mapProviderToFamily throws REV13 on moonshot; readActiveModels skips kimi with warning; RESOLVE_SEATS & ACCEPT_POSTURE fail closed surfacing moonshot unsupported reason',
         mapThrew && skippedKimi && warnedKimi && debaterFailedClosed && judgeFailedClosed,
-        `mapThrew=${mapThrew}, skippedKimi=${skippedKimi} (len=${seatsReturned.length}), warnedKimi=${warnedKimi}, debaterFail=${debaterFailedClosed}, judgeFail=${judgeFailedClosed}`,
+        `mapThrew=${mapThrew}, skippedKimi=${skippedKimi} (len=${seatsReturned.length}), warnedKimi=${warnedKimi}, debaterFail=${debaterFailedClosed}, judgeFail=${judgeFailedClosed} (${judgeErrMsg.slice(0, 70)})`,
       );
     },
   );

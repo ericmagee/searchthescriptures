@@ -305,18 +305,20 @@ export function b7Refs(s: unknown): Set<string> {
 const B7_REF_LIST_PAT =
   '(?:[1-3]\\s)?[A-Z][a-z]+\\s+\\d+:\\d+(?:\\s*(?:,|and|&)\\s*(?:[1-3]\\s)?[A-Z][a-z]+\\s+\\d+:\\d+)*';
 
+const B7_SCOPE_NOUN_PAT = '(?:this|the)\\s+(?:count|ground|basis|premise|ruling|charge)';
+
 const B7_POST_EXCLUDE_A_RE = new RegExp(
-  `(?:^|[;,.(]\\s*)\\b${B7_REF_LIST_PAT}\\s+(?:(?:is|are|was|were)\\s+)?(?:answered|met|meets|satisfied|spared|excluded)\\b[^.;)\\n]*?\\b(?:not\\s+counted|no\\s+part\\s+of\\s+this\\s+count|excluded|spared|not\\s+relied\\s+on|dropped\\s+from\\s+(?:this|the)\\s+count)\\b`,
+  `(?:^|[;,.(]\\s*)\\b${B7_REF_LIST_PAT}\\s+(?:(?:is|are|was|were)\\s+)?(?:answered|met|meets|satisfied|spared|excluded|dropped|omitted|removed|struck)\\b(?:(?!\\d+:\\d+)[^.;)\\n])*?\\b(?:not\\s+counted|(?:no|not(?:\\s+a)?)\\s+part\\s+of\\s+${B7_SCOPE_NOUN_PAT}|excluded|spared|not\\s+relied\\s+(?:on|upon)|(?:dropped|removed|omitted|struck)\\s+from\\s+${B7_SCOPE_NOUN_PAT})\\b`,
   'gi',
 );
 
 const B7_POST_EXCLUDE_B_RE = new RegExp(
-  `(?:^|[;,.(]\\s*)\\b${B7_REF_LIST_PAT}\\s*(?:[,:-]\\s*|(?:is|are|was|were)\\s+)?(?:not\\s+counted|excluded\\s+from\\s+(?:this|the)\\s+count|no\\s+part\\s+of\\s+this\\s+count|answered\\s*,?\\s*not\\s+counted)\\b`,
+  `(?:^|[;,.(]\\s*)\\b${B7_REF_LIST_PAT}\\s*(?:[,:-]\\s*|(?:is|are|was|were)\\s+)?(?:not\\s+counted|not\\s+relied\\s+(?:on|upon)|(?:excluded|dropped|removed|omitted|struck)\\s+from\\s+${B7_SCOPE_NOUN_PAT}|(?:no|not(?:\\s+a)?)\\s+part\\s+of\\s+${B7_SCOPE_NOUN_PAT}|answered\\s*,?\\s*not\\s+counted)\\b`,
   'gi',
 );
 
 const B7_PRE_EXCLUDE_RE = new RegExp(
-  `\\b(?:not(?:\\s+(?:on|from|because\\s+of|over|counting|counted\\s+on))?|rather\\s+than(?:\\s+(?:on|from))?|instead\\s+of(?:\\s+(?:on|from))?|apart\\s+from|excluding|spared\\s+on)\\s+${B7_REF_LIST_PAT}`,
+  `\\b(?:not(?:\\s+(?:on|from|because\\s+of|over|counting|counted\\s+on|relying\\s+on))?|rather\\s+than(?:\\s+(?:on|from))?|instead\\s+of(?:\\s+(?:on|from))?|apart\\s+from|excluding|striking|omitting|dropping|removing|without\\s+(?:counting|relying\\s+on)|spared\\s+on)\\s+${B7_REF_LIST_PAT}`,
   'gi',
 );
 
@@ -343,6 +345,43 @@ export function b7SegClean(s: unknown): string {
 
 export function b7GRefs(s: unknown): Set<string> {
   return b7Refs(b7SegClean(s));
+}
+
+/**
+ * Wave A (`pkgEB7` multi-press guard): checks whether `T` carries at least one `MISSES` or `FAILS`
+ * `ANSWER CHECK` line on the premise's answering side (`CR` for `DEFENDER`, `DR` for `CHALLENGER`)
+ * matching any ref in `remainingRefs`. When `T` has no `ANSWER CHECK` lines for that side at all,
+ * returns `hasSideAcs: false` so minimal synthetic unit tests without `ANSWER CHECK` blocks stay unaffected.
+ */
+export function b7HasRemainingMissesPress(
+  T: string,
+  side: 'DEFENDER' | 'CHALLENGER',
+  remainingRefs: string[],
+): { hasSideAcs: boolean; hasMisses: boolean; missesRefs: string[] } {
+  const rl: 'C' | 'D' = side === 'DEFENDER' ? 'C' : 'D';
+  const ls = String(T || '')
+    .split('\n')
+    .map(l0 => l0.replace(/^[\s*\u2022\-]+/, '').replace(/[*_`]+/g, ''))
+    .filter(l => l && /^ANSWER CHECK:/.test(l));
+  const sideAcs = ls
+    .map(a => b7ParseAc(a))
+    .filter((p): p is NonNullable<ReturnType<typeof b7ParseAc>> => p !== null && p.rl === rl);
+  if (sideAcs.length === 0) {
+    return { hasSideAcs: false, hasMisses: true, missesRefs: [] };
+  }
+  const normRefs = [...new Set((remainingRefs || []).map(r => String(r || '').toLowerCase()).filter(Boolean))];
+  const missesRefs: string[] = [];
+  for (const r of normRefs) {
+    const matched = sideAcs.filter(p => b7Refs(p.v).has(r));
+    if (matched.some(p => p.g === 'MISSES' || p.g === 'FAILS')) {
+      missesRefs.push(r);
+    }
+  }
+  return {
+    hasSideAcs: true,
+    hasMisses: missesRefs.length > 0,
+    missesRefs,
+  };
 }
 
 export function b7EntryFor(R: DebateRoundsMap | null | undefined, sd: 'D' | 'C', n: number): string | null {
@@ -828,6 +867,7 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-SU': 'LIVE',
   'K-SU-AC': 'TRIAL',
   'K-FCR3': 'LIVE',
+  'K-K': 'TRIAL',
   'K-RUD': 'TRIAL',
   'K-GLS': 'TRIAL',
 };
@@ -1860,6 +1900,55 @@ export function cureReasoned(replyText: unknown, flaggedLines: Array<unknown> = 
   return [...out];
 }
 
+const CURE_EMPTY_HEADER_RE =
+  /^(?:[-\u2022>]\s*|\d+[.)]\s*)?(?:CURED\s+|ITEM\s+\d+\s*(?:--|:|\|\|)\s*)?(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--)\s*$/i;
+
+const CURE_BLOCK_BOUNDARY_RE =
+  /^(?:[-\u2022>]\s*|\d+[.)]\s*)?(?:CURED\s+(?:K-|E-|[A-Z])|ITEM\s+\d+\s*(?:--|:|\|\|)|(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--))/i;
+
+const CURE_INLINE_WRAPPER_RE =
+  /^(?:[-\u2022>]\s*|\d+[.)]\s*)?CURED\s+(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*:\s*(\S[\s\S]*)$/i;
+
+export interface MultilineCureBlock {
+  header: string;
+  body: string;
+  body_lines: string[];
+}
+
+/**
+ * Wave A (`FUM` multi-line block capture): when a `CURED <RULE> (<LINK>):` header has an empty
+ * tail before `\n`, captures contiguous non-empty body lines immediately below until the next
+ * blank line or next `CURED `/rule header boundary. Empty bodies stay empty (fail-closed).
+ */
+export function extractMultilineCureBlocks(replyText: unknown): MultilineCureBlock[] {
+  const rawLines = cureUnwrap(replyText)
+    .replace(/\\n/g, '\n')
+    .split(/\r?\n/)
+    .map(l => l.replace(/[*_`]+/g, '').trim());
+  const blocks: MultilineCureBlock[] = [];
+  for (let i = 0; i < rawLines.length; i++) {
+    const hdr = rawLines[i];
+    if (!hdr || !CURE_EMPTY_HEADER_RE.test(hdr)) continue;
+    const bodyLines: string[] = [];
+    for (let j = i + 1; j < rawLines.length; j++) {
+      const next = rawLines[j];
+      if (!next) break;
+      if (CURE_BLOCK_BOUNDARY_RE.test(next)) break;
+      bodyLines.push(next);
+    }
+    blocks.push({
+      header: hdr,
+      body: bodyLines.join(' ').trim(),
+      body_lines: bodyLines,
+    });
+  }
+  return blocks;
+}
+
+function normCurePairCompare(s: string): string {
+  return s.toUpperCase().replace(/\bVS\.\s*/g, 'VS ').replace(/\s+/g, ' ');
+}
+
 /**
  * Pure TypeScript port of `LIB[701]` `mlsCure`:
  * evaluates cure replies for `K-SU`, `K-SU-AC`, `K-ML`, `K-RUD`, and `K-GLS` items,
@@ -1875,10 +1964,18 @@ export function mlsCure(
   if (!['K-SU', 'K-SU-AC', 'K-ML', 'K-RUD', 'K-GLS'].includes(rule)) return null;
   const txt = cureUnwrap(replyText).replace(/\\n/g, '\n');
   const pair = String(item?.pair || item?.link || '').replace(/^SENTENCE\s+/i, '').trim();
+  const normPair = normCurePairCompare(pair);
+  const blocks = extractMultilineCureBlocks(txt);
+  const matchedBlock =
+    blocks.find(
+      b => matchCureResponseRule(b.header, rule) && (normPair ? normCurePairCompare(b.header).includes(normPair) : true),
+    ) || null;
   const lines = txt.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
-  const matching = lines.find(
-    l => matchCureResponseRule(l, rule) && (pair ? l.toUpperCase().includes(pair.toUpperCase()) : true),
-  );
+  const matching =
+    (matchedBlock ? matchedBlock.body || matchedBlock.header : null) ||
+    lines.find(
+      l => matchCureResponseRule(l, rule) && (normPair ? normCurePairCompare(l).includes(normPair) : true),
+    );
   if (!matching) {
     return {
       st: 'UNCURED',
@@ -1944,6 +2041,7 @@ export function evaluateCureReplySubstance(
   opts: CureSubstanceEvalOptions = {},
 ): CureSubstanceEvalResult {
   const txt = cureUnwrap(cureReplyText).replace(/\\n/g, '\n');
+  const multilineBlocks = extractMultilineCureBlocks(txt);
   const lines = txt.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
   const cureTrialResend = opts.cureTrialResend === true;
   const rounds = opts.rounds || {};
@@ -2218,22 +2316,35 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    const respLine =
-      lines.find(l => matchCureResponseRule(l, rule) && pairKey && l.toUpperCase().includes(pairKey)) ||
-      lines.find(
-        l =>
-          matchCureResponseRule(l, rule) &&
-          /^(?:RESTATED|RETRACTED|CHANGE\s+TO|FORCED|CORRECTED|STATEMENT|RESPONSE|RULING|CONTRADICTION|NOT\s+HELD|PRESSED|COUNTED|TOUCHES\s+NO\s+LINK|STANDS\s+WITHOUT\s+IT|CONCEDED|REASSERTED|REFERENCE)/i.test(
-            l,
-          ),
+    const normPairKey = normCurePairCompare(pairKey);
+    const matchedBlock =
+      multilineBlocks.find(
+        b => matchCureResponseRule(b.header, rule) && normPairKey && normCurePairCompare(b.header).includes(normPairKey),
       ) ||
+      (!normPairKey ? multilineBlocks.find(b => matchCureResponseRule(b.header, rule)) : null) ||
       null;
 
+    const rawRespLine = matchedBlock
+      ? matchedBlock.body || matchedBlock.header
+      : lines.find(l => matchCureResponseRule(l, rule) && normPairKey && normCurePairCompare(l).includes(normPairKey)) ||
+        lines.find(
+          l =>
+            matchCureResponseRule(l, rule) &&
+            /^(?:RESTATED|RETRACTED|CHANGE\s+TO|FORCED|CORRECTED|STATEMENT|RESPONSE|RULING|CONTRADICTION|NOT\s+HELD|PRESSED|COUNTED|TOUCHES\s+NO\s+LINK|STANDS\s+WITHOUT\s+IT|CONCEDED|REASSERTED|REFERENCE)/i.test(
+              l,
+            ),
+        ) ||
+        null;
+
+    const inlineUnwrap = rawRespLine ? rawRespLine.match(CURE_INLINE_WRAPPER_RE) : null;
+    const respLine = inlineUnwrap ? inlineUnwrap[1].trim() : rawRespLine;
+
     const stmtLine =
+      (matchedBlock ? matchedBlock.body_lines.find(l => /^STATEMENT\s*:/i.test(l)) || null : null) ||
       lines.find(
         l =>
           /^STATEMENT\s*:/i.test(l) &&
-          (matchCureResponseRule(l, rule) || (pairKey && l.toUpperCase().includes(pairKey))),
+          (matchCureResponseRule(l, rule) || (normPairKey && normCurePairCompare(l).includes(normPairKey))),
       ) ||
       lines.find(l => /^STATEMENT\s*:/i.test(l) && matchCureResponseRule(l, rule)) ||
       null;

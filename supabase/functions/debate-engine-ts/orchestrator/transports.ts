@@ -952,6 +952,39 @@ export function buildChunkedVerseOrQueries(
   return { queries, offUrl };
 }
 
+export interface SkippedUnsupportedSeatInfo {
+  seat: string;
+  provider: string;
+  api_model: string;
+  reason: string;
+}
+
+const SKIPPED_UNSUPPORTED_BY_CATALOG = new WeakMap<ModelSeatConfig[], Map<string, SkippedUnsupportedSeatInfo>>();
+const LAST_SKIPPED_UNSUPPORTED = new Map<string, SkippedUnsupportedSeatInfo>();
+
+/**
+ * Wave A (`WALL-14621 N2`): returns a clear unsupported-provider reason when `seatOrModel` was
+ * skipped during `readActiveModels()` due to an unsupported provider (e.g. `moonshot`), so
+ * fail-closed `ACCEPT_POSTURE` / `RESOLVE_SEATS` errors report the exact provider skip cause.
+ */
+export function formatUnsupportedSeatReason(
+  seatOrModel: string,
+  catalog?: ModelSeatConfig[] | null,
+): string | null {
+  const key = String(seatOrModel || '').trim().toLowerCase();
+  if (!key) return null;
+  if (Array.isArray(catalog)) {
+    const inCatalog = catalog.some(
+      m => m.active !== false && (m.seat.toLowerCase() === key || m.api_model.toLowerCase() === key),
+    );
+    if (inCatalog) return null;
+  }
+  const catMap = Array.isArray(catalog) ? SKIPPED_UNSUPPORTED_BY_CATALOG.get(catalog) : undefined;
+  const hit = catMap?.get(key) || LAST_SKIPPED_UNSUPPORTED.get(key);
+  if (!hit) return null;
+  return `seat "${hit.seat}" was skipped because provider "${hit.provider}" is unsupported (${hit.reason})`;
+}
+
 /**
  * Live Supabase REST/RPC adapter honoring ASK 466 / ASK 494 A2:
  * read queries use `anonKey`; all engine write RPCs use `serviceRoleKey`.
@@ -1064,15 +1097,30 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
     async readActiveModels() {
       const rows = await restGet<Array<Record<string, unknown>>>('model_config_jfl?select=*&active=eq.true', false);
       const activeModels: ModelSeatConfig[] = [];
+      const skippedMap = new Map<string, SkippedUnsupportedSeatInfo>();
       for (const r of rows) {
         const apiModel = r.api_model || r.model;
         let fam: ProviderFamily;
         try {
           fam = r.fam ? mapProviderToFamily(r.fam, apiModel) : mapProviderToFamily(r.provider, apiModel);
         } catch (err) {
+          const seatName = String(r.seat || '').trim();
+          const rawProv = String(r.fam || r.provider || '').trim();
+          const rawModel = String(apiModel || '').trim();
+          const errMsg = err instanceof Error ? err.message : String(err);
           console.warn(
-            `[debate-engine-ts] skipping model_config_jfl seat=${String(r.seat || '')} unsupported provider=${String(r.fam || r.provider || '')}: ${err instanceof Error ? err.message : String(err)}`,
+            `[debate-engine-ts] skipping model_config_jfl seat=${seatName} unsupported provider=${rawProv}: ${errMsg}`,
           );
+          if (seatName) {
+            const info: SkippedUnsupportedSeatInfo = {
+              seat: seatName,
+              provider: rawProv || 'unknown',
+              api_model: rawModel,
+              reason: errMsg,
+            };
+            skippedMap.set(seatName.toLowerCase(), info);
+            if (rawModel) skippedMap.set(rawModel.toLowerCase(), info);
+          }
           continue;
         }
         activeModels.push({
@@ -1091,6 +1139,11 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
           can_enforce: r.can_enforce === true || ['sol62', 'grok', 'neon'].includes(String(r.seat || '')),
           can_debate: r.can_debate !== false,
         });
+      }
+      SKIPPED_UNSUPPORTED_BY_CATALOG.set(activeModels, skippedMap);
+      LAST_SKIPPED_UNSUPPORTED.clear();
+      for (const [k, v] of skippedMap.entries()) {
+        LAST_SKIPPED_UNSUPPORTED.set(k, v);
       }
       return activeModels;
     },

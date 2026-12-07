@@ -94,7 +94,7 @@ async function main(): Promise<void> {
   console.log(`=== Phase 6: Standalone Live TS Cutover (v${SERVICE_VERSION}) ===`);
 
   // P6-0: Version & handler count
-  check('P6-0a SERVICE_VERSION is >= 0.12.2', SERVICE_VERSION === '0.12.2', SERVICE_VERSION);
+  check('P6-0a SERVICE_VERSION is >= 0.13.0', SERVICE_VERSION === '0.13.0', SERVICE_VERSION);
   check('P6-0b SUPPORTED_HANDLERS count stays 20', SUPPORTED_HANDLERS.length === 20, `${SUPPORTED_HANDLERS.length}`);
 
   // P6-1: Verbatim Rev 50 Neutral Panel Prompts & Rulings 382/383 isolation
@@ -1117,7 +1117,7 @@ async function main(): Promise<void> {
   const { transports: p19cTransports } = createMockTransports({
     onLlmCall(req) {
       if (req.stage === 'ACCEPT_POSTURE') {
-        if (req.seat === 'alt_1') return { text: 'I refuse this posture.' };
+        if (req.seat === 'reserve_1' || req.seat === 'alt_1') return { text: 'I refuse this posture.' };
         return { text: p19FullReply };
       }
       if (req.stage === 'PANEL_JUDGING' && req.seat === 'judge_1') {

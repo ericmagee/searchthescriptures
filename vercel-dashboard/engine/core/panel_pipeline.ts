@@ -15,9 +15,11 @@
 import {
   b7Diff,
   buildSyntheticRetractionLine,
+  enfLive,
   enfUncured,
   evaluateCureReplySubstance,
   evaluateTrialSkippedCureItem,
+  extractMultilineCureBlocks,
   filterCurePromptItems,
   filterEnforcerFollowupRows,
   isCureItemBlockingCorrectedCount,
@@ -517,6 +519,14 @@ export function runCureEvaluate(
     );
     if (posRet) {
       retractedPairs.add(`${posRet[1].toUpperCase()} vs ${posRet[2].toUpperCase()}`);
+    }
+  }
+  for (const blk of extractMultilineCureBlocks(reply)) {
+    if (!blk.body || NEG_RETRACT_RE.test(blk.body)) continue;
+    if (!/\bRETRACT(?:ED)?\b/i.test(blk.body)) continue;
+    const hdrPair = blk.header.match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    if (hdrPair) {
+      retractedPairs.add(`${hdrPair[1].toUpperCase()} vs ${hdrPair[2].toUpperCase()}`);
     }
   }
   for (const targetPair of retractedPairs) {
@@ -1839,13 +1849,16 @@ export function runRereadAndGate(
       }
     }
 
-    // Real K-RECHK enforcement on newly introduced Send-Back violations (routed to Gate + enforcer_log)
+    // Real K-RECHK enforcement on newly introduced Send-Back violations (routed to Gate + enforcer_log).
+    // Wave A (`BUG-B`): filter through `enfLive({ rule: rh.rule })` so TRIAL rules log RECORD-ONLY
+    // and never promote to removing LIVE Gate items.
     const sbRechkHits = runRechk2024(T0, text, { rounds });
     const sbRechkPairs = rechk2024Pairs([[T0, text, 'SENDBACK']], rounds);
     const rechkTag = formatRechkAuditTag(outcome.seat, sbRechkPairs);
     if (rechkTag) rechkAuditMarks.push(rechkTag);
     for (const rh of sbRechkHits) {
       if (rh.status !== 'NEW') continue;
+      const isLiveRechk = enfLive({ rule: rh.rule });
       const rKey = `E-RECHK|${rh.rule}|${rh.id}`;
       logs.push({
         run_token: runToken,
@@ -1856,10 +1869,13 @@ export function runRereadAndGate(
         rule: 'K-RECHK',
         item: rh.id,
         flagged_line: rh.line,
-        cure_status: 'UNCURED',
-        cure_reason: `K-RECHK (${rh.rule}) newly introduced on send-back rewrite: ${rh.why}`,
+        cure_status: isLiveRechk ? 'UNCURED' : 'RECORD-ONLY',
+        cure_reason: isLiveRechk
+          ? `K-RECHK (${rh.rule}) newly introduced on send-back rewrite: ${rh.why}`
+          : `K-RECHK (${rh.rule}, TRIAL) newly introduced on send-back rewrite (record-only, not routed to Gate): ${rh.why}`,
         at: nowIso,
       });
+      if (!isLiveRechk) continue;
       if (!gateItems.some(g => g.key === rKey)) {
         if (rh.rule === 'K-LYR') {
           const layGate = gbEmit2024([{ sid: rh.id, key: rKey, line: rh.line, why: `E-LAY (${rh.rule}): ${rh.why}` }], gateItems.length + 1);
@@ -1940,6 +1956,9 @@ export function runRereadAndGate(
 
   let gateCured = 0;
   let gateUncured = 0;
+  let silentCuredInGate = 0;
+  let silentUncuredInGate = 0;
+  const deferredLateGateGids = new Set<string>();
   let resultCuredByGate = false;
   const lateGateItems: GateItemSpec[] = [];
 
@@ -2007,11 +2026,20 @@ export function runRereadAndGate(
       const whyStr = sckOverride ? sckOverride.why : r.why;
       if (isCured) {
         gateCured++;
+        if (srcItem && silentGateKeys.has(srcItem.key)) {
+          silentCuredInGate++;
+        }
         if (srcItem && (srcItem.kind === 'RESULT DIFFERS' || /E-RES|RESULT/i.test(srcItem.key))) {
           resultCuredByGate = true;
         }
       } else if (srcItem?.live !== false) {
         gateUncured++;
+        if (srcItem && silentGateKeys.has(srcItem.key)) {
+          silentUncuredInGate++;
+        }
+        if (!opts?.isLateGate && r.deferred_to_late_gate === true) {
+          deferredLateGateGids.add(r.gid);
+        }
       }
       const targetLine = srcItem ? gateLineFor(srcItem, srcItem.lines?.[0] || '') || srcItem.lines?.[0] || null : null;
       logs.push({
@@ -2044,18 +2072,70 @@ export function runRereadAndGate(
 
   // NEW-TS1-4c: ALWAYS re-parse final judgment text into structured scalars & conceded_split
   const reparsedOutcome = syncOutcomeScalarsFromText(outcome, text, rounds);
-  // Avoid double-counting the same silent item in both sbSilentUncured and gateUncured when gateReplyText is null,
-  // while ALWAYS preserving sbSilentUncured (LIB[2784] Send-Back silence is counted in drv_uncured).
+  // Wave A (`BUG-C-SILENT`): clear cured SILENT send-back items from `finalUncured` when Gate explicitly
+  // cures them, while ALWAYS evicting if the item remains uncured or silent at Gate (LIB[2784]) and
+  // never double-counting the same silent item in both sbSilentUncured and gateUncured.
+  const effectiveSbSilentUncured = Math.max(0, sbSilentUncured - silentCuredInGate);
   const silentOverlapInGate =
     !gateReplyText
       ? gateItems.filter(g => g.live && silentGateKeys.has(g.key)).length
-      : 0;
+      : silentUncuredInGate;
   const effectiveGateUncured = Math.max(0, gateUncured - silentOverlapInGate);
+
+  // Wave A (`BUG-E`): when Late Gate cures ALL triggered post-Gate B7 items (`gateUncured === 0`),
+  // decrement the parent primary-Gate B7 failure count cleanly so a 100%-cured Late Gate seats
+  // (`removed = false`), while still evicting on ANY uncured Late Gate item or unrelated uncured failure.
+  const lateAllCured = Boolean(opts?.isLateGate && gateItems.length > 0 && gateReplyText && gateUncured === 0);
+  const priorGateItems = Array.isArray(outcome.gate_items) ? outcome.gate_items : [];
+  const priorDeferredParents = opts?.isLateGate
+    ? priorGateItems.filter(
+        g =>
+          Boolean(g) &&
+          (g.deferred_to_late_gate === true || /introduced new post-gate E-GATE B7/i.test(String(g.why || ''))),
+      ).length
+    : 0;
+  const syntheticLateCredit =
+    lateAllCured &&
+    priorDeferredParents === 0 &&
+    priorGateItems.length === 0 &&
+    enfUncured(outcome.drv_items || []) === 0 &&
+    (!outcome.removed_reason || /gate|b7/i.test(String(outcome.removed_reason)))
+      ? Math.min(
+          outcome.drv_uncured,
+          gateItems.filter(g => g.live && (Boolean(g.b7) || /B7/i.test(String(g.src || g.key || '')))).length,
+        )
+      : 0;
+  const lateGateParentCredit = lateAllCured
+    ? priorDeferredParents > 0
+      ? Math.min(outcome.drv_uncured, priorDeferredParents)
+      : syntheticLateCredit
+    : 0;
+
   const finalUncured = Math.max(
     0,
-    outcome.drv_uncured + sbTransportFailDelta + sbSilentUncured + kcRec.drv_uncured_delta + effectiveGateUncured,
+    outcome.drv_uncured -
+      lateGateParentCredit +
+      sbTransportFailDelta +
+      effectiveSbSilentUncured +
+      kcRec.drv_uncured_delta +
+      effectiveGateUncured,
   );
   const removed = finalUncured > 0;
+
+  const nextGateItems: Array<Record<string, unknown>> = opts?.isLateGate
+    ? [
+        ...priorGateItems.map(g => ({
+          ...g,
+          ...(lateAllCured && g && g.deferred_to_late_gate === true
+            ? { deferred_to_late_gate: false, late_gate_cured: true }
+            : {}),
+        })),
+        ...gateItems.map(g => ({ ...g, late_gate: true })),
+      ]
+    : gateItems.map(g => ({
+        ...g,
+        ...(deferredLateGateGids.has(g.gid) ? { deferred_to_late_gate: true } : {}),
+      }));
 
   return {
     outcome: {
@@ -2066,14 +2146,14 @@ export function runRereadAndGate(
         ? outcome.removed_reason ||
           (sbTransportFailDelta > 0
             ? 'send-back transport failure'
-            : sbSilentUncured > 0
+            : effectiveSbSilentUncured > 0
               ? 'send-back silent'
               : gateUncured > 0
                 ? 'gate uncured'
                 : 'drv_uncured > 0')
         : null,
       audit_marks: [...(reparsedOutcome.audit_marks || []), ...rechkAuditMarks],
-      gate_items: gateItems.map(g => ({ ...g })),
+      gate_items: nextGateItems,
     },
     not_applied_count: notAppliedCandidates.length,
     gate_items: gateItems,

@@ -7,9 +7,16 @@ import {
   stageResolveSeats,
 } from './stages_intake.ts';
 import {
-  stageAlternatePass1,
-  stageAlternatePass2,
-  stageAlternatePass3,
+  stageAltAccept,
+  stageAltCure,
+  stageAltEnforce,
+  stageAltFinalize,
+  stageAltFum,
+  stageAltJudge,
+  stageAltJudgeContradiction,
+  stageAltLateGate,
+  stageAltRereadGate,
+  stageAltSendback,
   stageEarlyAlternate,
   stageEnforcers,
   stageFactualAppeal,
@@ -78,6 +85,16 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'ALTERNATE_PASS_1',
   'ALTERNATE_PASS_2',
   'ALTERNATE_PASS_3',
+  'ALT_ACCEPT',
+  'ALT_JUDGE',
+  'ALT_JUDGE_CONTRADICTION',
+  'ALT_CURE',
+  'ALT_FUM',
+  'ALT_ENFORCE',
+  'ALT_SENDBACK',
+  'ALT_REREAD_GATE',
+  'ALT_LATE_GATE',
+  'ALT_FINALIZE',
   'FACTUAL_APPEAL',
   'SCORE_PANEL',
   'PERSIST_AND_DRIVE',
@@ -194,7 +211,9 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
     alt1_judgments: [],
     alt2_judgments: [],
     alt3_judgments: [],
+    active_alt_pass: null,
     alt_retry_used: {},
+    enforcer_seats_used: [],
     enforcer_log: [],
     sendback_summary: null,
     contradiction_checked: false,
@@ -299,13 +318,43 @@ export async function stepDebate(
           next = await runStageCompat(stageLateGate, cp, transports);
           break;
         case 'ALTERNATE_PASS_1':
-          next = await stageAlternatePass1(cp, transports);
+          next = await stageAltAccept(cp, transports, 1);
           break;
         case 'ALTERNATE_PASS_2':
-          next = await stageAlternatePass2(cp, transports);
+          next = await stageAltAccept(cp, transports, 2);
           break;
         case 'ALTERNATE_PASS_3':
-          next = await stageAlternatePass3(cp, transports);
+          next = await stageAltAccept(cp, transports, 3);
+          break;
+        case 'ALT_ACCEPT':
+          next = await stageAltAccept(cp, transports);
+          break;
+        case 'ALT_JUDGE':
+          next = await stageAltJudge(cp, transports);
+          break;
+        case 'ALT_JUDGE_CONTRADICTION':
+          next = await stageAltJudgeContradiction(cp, transports);
+          break;
+        case 'ALT_CURE':
+          next = await stageAltCure(cp, transports);
+          break;
+        case 'ALT_FUM':
+          next = await stageAltFum(cp, transports);
+          break;
+        case 'ALT_ENFORCE':
+          next = await stageAltEnforce(cp, transports);
+          break;
+        case 'ALT_SENDBACK':
+          next = await stageAltSendback(cp, transports);
+          break;
+        case 'ALT_REREAD_GATE':
+          next = await stageAltRereadGate(cp, transports);
+          break;
+        case 'ALT_LATE_GATE':
+          next = await stageAltLateGate(cp, transports);
+          break;
+        case 'ALT_FINALIZE':
+          next = stageAltFinalize(cp);
           break;
         case 'FACTUAL_APPEAL':
           next = await stageFactualAppeal(cp, transports);
@@ -373,7 +422,7 @@ export async function stepDebate(
 export async function runDebateToCompletion(
   initial: DebateCheckpoint,
   transports: OrchestratorTransports,
-  maxSteps = 60,
+  maxSteps = 90,
 ): Promise<DebateCheckpoint> {
   let cp = initial;
   for (let i = 0; i < maxSteps && !cp.done; i++) {

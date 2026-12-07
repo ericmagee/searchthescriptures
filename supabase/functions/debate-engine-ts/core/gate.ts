@@ -1,4 +1,13 @@
-import { b7Cure, b7Diff, cureUnwrap, type B7DiffItem, type B7Metadata, type DebateRoundsMap } from './cure.ts';
+import {
+  b7Cure,
+  b7Diff,
+  b7GRefs,
+  b7HasRemainingMissesPress,
+  cureUnwrap,
+  type B7DiffItem,
+  type B7Metadata,
+  type DebateRoundsMap,
+} from './cure.ts';
 import {
   evaluateResultDiffersKeep,
   normalizeDashReplyLine,
@@ -60,6 +69,8 @@ export interface GateCureEvalEntry {
   key: string;
   cured: boolean;
   why: string;
+  /** Wave A (`BUG-E`): true when primary-Gate failure was ONLY caused by deferred post-Gate B7 sent to Late Gate. */
+  deferred_to_late_gate?: boolean;
 }
 
 export interface GateCureResult {
@@ -589,7 +600,39 @@ export function gateEvaluateReply(
           why: `the gate change did not clear the self-contradiction on the corrected text (${bc.why}${remSuffix})`,
         });
       } else {
-        res.push({ gid: x.gid, key: x.key, cured: bc.status === 'CURED', why: bc.why });
+        // Wave A (`pkgEB7` multi-press guard): if a CONCEDED LINKS CHANGE TO still counts premise N
+        // UNEXHIBITED after disclaiming the met verse(s), require at least one remaining cited verse
+        // to hold a MISSES/FAILS ANSWER CHECK on T2 (when ANSWER CHECK lines exist for that side).
+        let noRemainingMissesWhy: string | null = null;
+        if (a.ans === 'CHANGE' && bc.status === 'CURED' && a.to) {
+          const cleanTo = String(a.to)
+            .replace(/\\+"/g, '"')
+            .replace(/[*_`]+/g, '')
+            .trim()
+            .replace(/^(?:[-\u2022>]\s*|\d+[.)]\s+)/, '');
+          const clMatch = cleanTo.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:(.*)$/i);
+          if (clMatch) {
+            const stillSeg =
+              clMatch[2].split(/(?=\bpremises?\s+\d+)/i).find(seg => {
+                const pm = seg.match(/^premises?\s+(\d+)/i);
+                return Boolean(pm && Number(pm[1]) === Number(x.b7!.n) && /\bUNEXHIBITED\b/i.test(seg));
+              }) || null;
+            if (stillSeg) {
+              const keptRefs = [...b7GRefs(stillSeg)];
+              const side: 'DEFENDER' | 'CHALLENGER' =
+                x.b7.side === 'CHALLENGER' || /^CHALLENGER/i.test(clMatch[1]) ? 'CHALLENGER' : 'DEFENDER';
+              const missesChk = b7HasRemainingMissesPress(T2, side, keptRefs);
+              if (missesChk.hasSideAcs && !missesChk.hasMisses) {
+                noRemainingMissesWhy = `the gate change disclaims ${x.b7.verses || 'the met witness(es)'} but premise ${x.b7.n} has no remaining MISSES/FAILS-graded pressed witness on the corrected text (pkgEB7)`;
+              }
+            }
+          }
+        }
+        if (noRemainingMissesWhy) {
+          res.push({ gid: x.gid, key: x.key, cured: false, why: noRemainingMissesWhy });
+        } else {
+          res.push({ gid: x.gid, key: x.key, cured: bc.status === 'CURED', why: bc.why });
+        }
       }
       continue;
     }
@@ -599,6 +642,7 @@ export function gateEvaluateReply(
         gid: x.gid,
         key: x.key,
         cured: false,
+        deferred_to_late_gate: true,
         why: `gate change introduced new post-gate E-GATE B7 item(s): ${lateMap.get(x.gid)!.map(z => z.key).join(', ')}`,
       });
       continue;

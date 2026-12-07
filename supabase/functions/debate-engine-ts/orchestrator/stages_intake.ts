@@ -5,7 +5,7 @@ import {
   formatArsenalBlocks,
   POSTURE_PROMPT,
 } from '../prompts/intake_prompts.ts';
-import { toCallCostEntry } from './transports.ts';
+import { formatUnsupportedSeatReason, toCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
   DebateCheckpoint,
@@ -408,7 +408,10 @@ export async function stageAcceptPosture(
     }
     // Live Accept Build L13: fail closed if any non-barred ordered seat has no ACTIVE model_config row with api_model.
     if (!m || m.active === false || !m.api_model) {
-      throw new Error(`FAIL-CLOSED: Accept Build: seat "${s}" has no ACTIVE model_config row. run_token=${cp.run_token}`);
+      const unsup = formatUnsupportedSeatReason(s, cp.model_catalog);
+      throw new Error(
+        `FAIL-CLOSED: Accept Build: seat "${s}" has no ACTIVE model_config row${unsup ? ` (${unsup})` : ''}. run_token=${cp.run_token}`,
+      );
     }
     eligible.push(m);
   }
@@ -565,7 +568,10 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
           m.api_model.toLowerCase() === normEng),
     );
     if (!hit) {
-      failResolve(`seat "${rawEng || normEng}" has no ACTIVE model_config row.`);
+      const unsup = formatUnsupportedSeatReason(rawEng || normEng, catalog);
+      failResolve(
+        `seat "${rawEng || normEng}" has no ACTIVE model_config row${unsup ? ` (${unsup})` : ''}.`,
+      );
     }
     if (!hit.api_model || !String(hit.api_model).trim()) {
       failResolve(`seat "${hit.seat}" has no api_model.`);
@@ -669,7 +675,12 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
   const judgePool = withoutEnf;
 
   if (judgePool.length < 3) {
-    throw new Error(`RESOLVE_SEATS: need at least 3 eligible panel judges, found ${judgePool.length}`);
+    const unsupDetails = [...panelList, ...altList]
+      .map(s => formatUnsupportedSeatReason(s, catalog))
+      .filter((x): x is string => Boolean(x));
+    throw new Error(
+      `RESOLVE_SEATS: need at least 3 eligible panel judges, found ${judgePool.length}${unsupDetails.length ? ` (${unsupDetails.join('; ')})` : ''}`,
+    );
   }
 
   // Honor explicitly configured panelSet seats that passed all hard eligibility filters FIRST,

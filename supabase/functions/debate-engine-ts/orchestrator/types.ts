@@ -51,6 +51,16 @@ export type StageId =
   | 'ALTERNATE_PASS_1'
   | 'ALTERNATE_PASS_2'
   | 'ALTERNATE_PASS_3'
+  | 'ALT_ACCEPT'
+  | 'ALT_JUDGE'
+  | 'ALT_JUDGE_CONTRADICTION'
+  | 'ALT_CURE'
+  | 'ALT_FUM'
+  | 'ALT_ENFORCE'
+  | 'ALT_SENDBACK'
+  | 'ALT_REREAD_GATE'
+  | 'ALT_LATE_GATE'
+  | 'ALT_FINALIZE'
   | 'FACTUAL_APPEAL'
   | 'SCORE_PANEL'
   | 'PERSIST_AND_DRIVE'
@@ -369,6 +379,19 @@ export interface PanelMetaData {
   } | null;
 }
 
+export interface ActiveAlternatePassState {
+  pass_num: 1 | 2 | 3;
+  role: 'alternate' | 'r2_alternate';
+  stage_name: 'ALTERNATE_PASS_1' | 'ALTERNATE_PASS_2' | 'ALTERNATE_PASS_3';
+  pool: Array<{ seat: string; pe: PostureExchange | null }>;
+  outcomes: JudgeSeatOutcome[];
+  cure_prompts?: Record<string, string>;
+  fum_seats?: string[];
+  pending_sb: PendingSendbackSeatResult[];
+  pending_late: PendingLateGateSeat[];
+  completed_sub_stages?: string[];
+}
+
 export interface DebateCheckpoint {
   schema_version: string;
   run_token: string;
@@ -456,7 +479,9 @@ export interface DebateCheckpoint {
   alt1_judgments: JudgeSeatOutcome[];
   alt2_judgments: JudgeSeatOutcome[];
   alt3_judgments?: JudgeSeatOutcome[];
+  active_alt_pass?: ActiveAlternatePassState | null;
   alt_retry_used?: Record<string, boolean>;
+  enforcer_seats_used?: string[];
   enforcer_log: EnforcerLogEntry[];
   sendback_summary: {
     assume_injected: boolean;
