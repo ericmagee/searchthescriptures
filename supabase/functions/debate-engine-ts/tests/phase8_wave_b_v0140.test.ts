@@ -1147,6 +1147,7 @@ async function main(): Promise<void> {
   {
     const seenUrls: string[] = [];
     const seenHeaders: Array<Record<string, string>> = [];
+    let strongRpcMode: 'live' | '404' = 'live';
     const origFetch = globalThis.fetch;
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -1160,6 +1161,22 @@ async function main(): Promise<void> {
       seenHeaders.push(hdrs);
       const offMatch = url.match(/offset=(\d+)/);
       const offset = offMatch ? Number(offMatch[1]) : 0;
+      if (url.includes('/rpc/odv1_strong_counts')) {
+        if (strongRpcMode === '404') {
+          return new Response(JSON.stringify({ code: 'PGRST202', message: 'Could not find function odv1_strong_counts' }), {
+            status: 404,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(
+          JSON.stringify([
+            { strongs_number: 'G1080', tokens: 96, verses: 64 },
+            { strongs_number: 'G3588', tokens: 20417, verses: 7052 },
+            { strongs_number: 'H853', tokens: 10936, verses: 6752 },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
       if (url.includes('strongs_number=eq.')) {
         if (url.includes('G3588')) {
           return new Response(JSON.stringify([{ strongs_number: 'G3588' }]), {
@@ -1202,11 +1219,13 @@ async function main(): Promise<void> {
       return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }) as typeof fetch;
 
+    const origWarn18 = console.warn;
+    console.warn = () => {};
     try {
       const liveDb = createLiveDbTransport({
         supabaseUrl: 'https://mock.supabase.co',
-        supabaseAnonKey: 'anon-key',
-        supabaseServiceKey: 'service-key',
+        anonKey: 'anon-key',
+        serviceRoleKey: 'service-key',
       });
       // Pass 25 verses so batching splits into 20 + 5 (<=20 per batch) AND batch 1 paginates 2,350 rows
       const twentyFiveVerses = Array.from({ length: 25 }, (_, i) => ({
@@ -1214,11 +1233,21 @@ async function main(): Promise<void> {
         chapter: i < 20 ? 1 : 2,
         verse: i + 1,
       }));
-      const owRows = await liveDb.readOriginalWords(twentyFiveVerses);
-      const scRows = await liveDb.readStrongCounts(['G3588', 'H853', 'G99999']);
+      const owRows = await liveDb.readOriginalWords!(twentyFiveVerses);
+      // Primary path: odv1_strong_counts RPC returns BOTH exact tokens & distinct verses
+      strongRpcMode = 'live';
+      const rpcRows = await liveDb.readStrongCounts!(['G1080', 'G3588', 'H853', 'G99999']);
+      const rG1080 = rpcRows.find(r => r.strongs_number === 'G1080');
+      const rG3588 = rpcRows.find(r => r.strongs_number === 'G3588');
+      const rH853 = rpcRows.find(r => r.strongs_number === 'H853');
+      const rZero = rpcRows.find(r => r.strongs_number === 'G99999');
+
+      // Fallback path: HTTP 404 on odv1_strong_counts falls back to Prefer:count=exact (tokens only, verses=null)
+      strongRpcMode = '404';
+      const scRows = await liveDb.readStrongCounts!(['G3588', 'H853', 'G99999']);
       let failClosedThrew = false;
       try {
-        await liveDb.readStrongCounts(['G77777']);
+        await liveDb.readStrongCounts!(['G77777']);
       } catch (err) {
         if (/FAIL-CLOSED readStrongCounts/.test(String(err))) failClosedThrew = true;
       }
@@ -1229,20 +1258,32 @@ async function main(): Promise<void> {
       const g99999 = scRows.find(r => r.strongs_number === 'G99999');
       check(
         'WB-18',
-        'WALL-14689 (b) readOriginalWords batches <=20 verses & paginates 2,350 rows; readStrongCounts uses exact Prefer:count=exact Range:0-0 (G3588=20417, H853=10936, 416->0) & fails closed on missing total',
+        'WALL-14695 (b) readStrongCounts calls odv1_strong_counts first (exact tokens+verses: G1080 96/64, G3588 20417/7052, H853 10936/6752, G99999 0/0), falls back on 404 to Prefer:count=exact (verses=null) & fails closed on missing total',
         owRows.length === 2470 &&
           owUrls.some(u => u.includes('offset=1000')) &&
           owUrls.some(u => u.includes('offset=2000')) &&
           owUrls.every(u => u.includes('order=book.asc,chapter.asc,verse.asc,word_position.asc')) &&
-          g3588?.token_count === 20417 &&
-          h853?.token_count === 10936 &&
-          g99999?.token_count === 0 &&
+          rG1080?.tokens === 96 &&
+          rG1080?.verses === 64 &&
+          rG3588?.tokens === 20417 &&
+          rG3588?.verses === 7052 &&
+          rH853?.tokens === 10936 &&
+          rH853?.verses === 6752 &&
+          rZero?.tokens === 0 &&
+          rZero?.verses === 0 &&
+          g3588?.tokens === 20417 &&
+          g3588?.verses === null &&
+          h853?.tokens === 10936 &&
+          h853?.verses === null &&
+          g99999?.tokens === 0 &&
+          g99999?.verses === null &&
           scHdrs.length >= 4 &&
           failClosedThrew === true,
-        `ow=${owRows.length} G3588=${g3588?.token_count} H853=${h853?.token_count} zero=${g99999?.token_count} failClosed=${failClosedThrew}`,
+        `ow=${owRows.length} rpcG1080=${rG1080?.tokens}/${rG1080?.verses} fbG3588=${g3588?.tokens}/${String(g3588?.verses)} failClosed=${failClosedThrew}`,
       );
     } finally {
       globalThis.fetch = origFetch;
+      console.warn = origWarn18;
     }
 
     // WB-19: extractVersesForStrongTag binds each [L2] Strong's tag to its OWN local verse + per-tag local verse testing (wrong-verse H3045 on Matt 1:25 -> NOT COUNTED even though H3045 is in Gen 4:1!)
@@ -1556,7 +1597,7 @@ async function main(): Promise<void> {
     }
     check(
       'WB-23',
-      'Offline SQL candidate/wave_b_v0140/enforcer_log_idempotent.sql is LF-only, balanced, live record_enforcer_log parity, 6 post-panel cols (NO p_citation_block) & ASK 494 A2 grants',
+      'Offline SQL candidate/wave_b_v0140/enforcer_log_idempotent.sql is LF-only, balanced, live record_enforcer_log parity, 6 post-panel cols, odv1_strong_counts(text[]) & ASK 494 A2 grants',
       sqlExists &&
         !sqlCr &&
         !sqlEmEn &&
@@ -1577,6 +1618,11 @@ async function main(): Promise<void> {
         !sqlText.includes('p_citation_block') &&
         sqlText.includes('REVOKE ALL ON FUNCTION public.odv1_update_debate_row_post_panel(uuid, text, text, jsonb, text, text, text) FROM PUBLIC, anon, authenticated') &&
         sqlText.includes('GRANT EXECUTE ON FUNCTION public.odv1_update_debate_row_post_panel(uuid, text, text, jsonb, text, text, text) TO service_role, lab_seat') &&
+        sqlText.includes('CREATE OR REPLACE FUNCTION public.odv1_strong_counts(') &&
+        sqlText.includes('count(DISTINCT (ow.book, ow.chapter, ow.verse))::int AS verses') &&
+        sqlText.includes('REVOKE ALL ON FUNCTION public.odv1_strong_counts(text[]) FROM PUBLIC, anon, authenticated') &&
+        sqlText.includes('GRANT EXECUTE ON FUNCTION public.odv1_strong_counts(text[]) TO service_role, lab_seat') &&
+        sqlText.includes('v_sc_ok') &&
         sqlText.includes('TO service_role, lab_seat'),
       `bytes=${sqlText.length} doBlocks=${doBlocks} parensBalanced=${parenBal === 0 && parenMin === 0}`,
     );
@@ -1627,11 +1673,16 @@ async function main(): Promise<void> {
       `syncedChal=${out1354Synced.challenge_standing} syncedWord=${out1354Synced.engine_result_word} directWord=${direct1354.word}`,
     );
 
-    // WB-26: WALL-14689 (c) citation_check.items persisted with exact derive_debate_outcome schema & top-level citation_block === null
+    // WB-26: WALL-14689 (c) + WALL-14695 (c) + WALL-14696: exact live n8n citation statuses
+    // (`MATCHES`, `WORDING NOT FOUND IN <book>`, `WORDS ARE AT <ref>`, `WORDING DIFFERS FROM <ref>`, `CITED VERSE DOES NOT EXIST`)
+    // persisted in `citation_check.items` with live `derive_debate_outcome` schema & top-level `citation_block === null`
     const citeKjv = [
       { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh,' },
       { book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.' },
       { book: 'Luke', chapter: 2, verse: 48, text: 'And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.' },
+    ];
+    const citeBookSearchRows = [
+      { book: 'Matthew', chapter: 1, verse: 18, text: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.' },
     ];
     const citeRounds = {
       CR1: '[L1] Romans 1:3 "made of the seed of David according to the flesh"',
@@ -1639,48 +1690,246 @@ async function main(): Promise<void> {
         'LINK 2: SUPPORTED',
         '[L1] Romans 1:3 "made of the seed of David according to the flesh"',
         '[L1] Matthew 1:25 "fabricated non-KJV wording never in verse"',
+        '[L1] Matthew 1:25 "before they came together, she was found with child of the Holy Ghost"',
+        '[L1] Matthew 1:25 "And knew her not until she brought forth her firstborn son"',
+        '[L1] Genesis 99:99 "In the beginning God created the heaven and the earth"',
         'LINK 3: CONCEDED',
         '[L1] Luke 2:48 "thy father and I have sought thee sorrowing"',
         "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
         '1. LINK 1: [L1] Luke 2:48 "thy father and I have sought thee sorrowing"',
       ].join('\n'),
     };
-    const scanItemsRes = scanAndVerifyCitations(citeRounds, citeKjv, [
-      { book: 'Romans', chapter: 1, verse: 3 },
-      { book: 'Matthew', chapter: 1, verse: 25 },
-      { book: 'Luke', chapter: 2, verse: 48 },
-    ]);
-    const lbMatch = scanItemsRes.items.find(it => it.round === 'R3' && it.ref === 'Romans 1:3');
-    const lbMismatch = scanItemsRes.items.find(it => it.round === 'R3' && it.ref === 'Matthew 1:25');
-    const concededItem = scanItemsRes.items.find(it => it.round === 'R3' && it.ref === 'Luke 2:48' && it.link === 3);
+    let bookSearchCalled = false;
     const cpCiteGround = makeBaseCheckpoint({
       stage_cursor: 'GROUNDING',
       rounds: citeRounds,
     });
     const afterCiteGround = await stageGrounding(
       cpCiteGround,
-      makeMockTransports({ db: { async readVersesByRefs() { return citeKjv; } } }),
+      makeMockTransports({
+        db: {
+          async readVersesByRefs() {
+            return citeKjv;
+          },
+          async searchKjvVersesByBookPatterns(queries) {
+            bookSearchCalled = queries.length > 0;
+            return citeBookSearchRows;
+          },
+        },
+      }),
     );
     const ccObj = afterCiteGround.grounding_full?.citation_check as Record<string, unknown>;
+    const stageItems = (Array.isArray(ccObj?.items) ? ccObj.items : []) as Array<Record<string, unknown>>;
+    const lbMatch = stageItems.find(it => it.round === 'R3' && it.ref === 'Romans 1:3');
+    const lbNotFound = stageItems.find(
+      it => it.round === 'R3' && it.ref === 'Matthew 1:25' && String(it.quote || '').includes('fabricated'),
+    );
+    const lbMoved = stageItems.find(
+      it => it.round === 'R3' && it.ref === 'Matthew 1:25' && String(it.quote || '').includes('before they came together'),
+    );
+    const lbDiffers = stageItems.find(
+      it => it.round === 'R3' && it.ref === 'Matthew 1:25' && String(it.quote || '').includes('until she brought forth'),
+    );
+    const lbMissing = stageItems.find(it => it.round === 'R3' && it.ref === 'Genesis 99:99');
+    const concededItem = stageItems.find(it => it.round === 'R3' && it.ref === 'Luke 2:48' && it.link === 3);
     const bodyCite = buildRecordDebateRowBody(afterCiteGround, false);
     check(
       'WB-26',
-      'WALL-14689 (c) citation_check.items persisted with live derive_debate_outcome schema (ref/side/round/link/load_bearing/status) & top-level citation_block === null',
-      lbMatch?.side === 'DEFENDER' &&
+      'WALL-14695 (c) + WALL-14696: exact live n8n citation statuses (MATCHES, WORDING NOT FOUND IN Matthew, WORDS ARE AT Matthew 1:18, WORDING DIFFERS FROM Matthew 1:25, CITED VERSE DOES NOT EXIST) with load_bearing & top-level citation_block === null',
+      bookSearchCalled === true &&
+        lbMatch?.side === 'DEFENDER' &&
         lbMatch?.round === 'R3' &&
         lbMatch?.link === 2 &&
         lbMatch?.load_bearing === true &&
         lbMatch?.status === 'MATCHES' &&
-        lbMismatch?.link === 2 &&
-        lbMismatch?.load_bearing === true &&
-        lbMismatch?.status === 'WORDING DIFFERS FROM Matthew 1:25' &&
-        typeof lbMismatch?.quote === 'string' &&
+        lbNotFound?.link === 2 &&
+        lbNotFound?.load_bearing === true &&
+        lbNotFound?.status === 'WORDING NOT FOUND IN Matthew' &&
+        lbMoved?.link === 2 &&
+        lbMoved?.load_bearing === true &&
+        lbMoved?.status === 'WORDS ARE AT Matthew 1:18' &&
+        lbDiffers?.link === 2 &&
+        lbDiffers?.load_bearing === true &&
+        lbDiffers?.status === 'WORDING DIFFERS FROM Matthew 1:25' &&
+        lbMissing?.link === 2 &&
+        lbMissing?.load_bearing === true &&
+        lbMissing?.status === 'CITED VERSE DOES NOT EXIST' &&
         concededItem?.load_bearing === false &&
-        Array.isArray(ccObj?.items) &&
-        (ccObj.items as unknown[]).length >= 3 &&
         bodyCite.citation_block === null &&
         Array.isArray((bodyCite.citation_check as Record<string, unknown>)?.items),
-      `items=${scanItemsRes.items.length} stageItems=${Array.isArray(ccObj?.items) ? (ccObj.items as unknown[]).length : -1} lbMatch=${lbMatch?.link}/${lbMatch?.load_bearing} concededLB=${String(concededItem?.load_bearing)} lbMismatch=${lbMismatch?.status} topBlock=${String(bodyCite.citation_block)}`,
+      `items=${stageItems.length} notFound=${String(lbNotFound?.status)} moved=${String(lbMoved?.status)} differs=${String(lbDiffers?.status)} missing=${String(lbMissing?.status)} topBlock=${String(bodyCite.citation_block)}`,
+    );
+
+    // WB-28: WALL-14695 (b) exact Strong's verses vs tokens (G1080: 96 tokens / 64 verses) & skip verses claim when verses===null
+    const g1080Round =
+      '[L2] Matthew 1:16 Greek gennao (G1080) occurs 64 verses and G1080 appears 96 occurrences across the NT; bogus claim G1080 70 verses.';
+    const cpG1080 = makeBaseCheckpoint({ stage_cursor: 'GROUNDING', rounds: { CR1: g1080Round } });
+    const afterG1080Exact = await stageGrounding(
+      cpG1080,
+      makeMockTransports({
+        db: {
+          async readVersesByRefs() {
+            return [{ book: 'Matthew', chapter: 1, verse: 16, text: 'And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ.' }];
+          },
+          async readOriginalWords() {
+            return [{ book: 'Matthew', chapter: 1, verse: 16, word_position: 3, strongs_number: 'G1080', transliteration: 'gennao' }];
+          },
+          async readStrongCounts() {
+            return [{ strongs_number: 'G1080', tokens: 96, verses: 64 }];
+          },
+        },
+      }),
+    );
+    const l2Exact = String((afterG1080Exact.grounding_full?.citation_check as Record<string, unknown>)?.l2chk_block || '');
+    const cpG1080NullV = makeBaseCheckpoint({
+      stage_cursor: 'GROUNDING',
+      rounds: { CR1: '[L2] Matthew 1:16 G1080 occurs 64 verses and G1080 appears 99 tokens.' },
+    });
+    const afterG1080NullV = await stageGrounding(
+      cpG1080NullV,
+      makeMockTransports({
+        db: {
+          async readVersesByRefs() {
+            return [{ book: 'Matthew', chapter: 1, verse: 16, text: 'And Jacob begat Joseph the husband of Mary.' }];
+          },
+          async readOriginalWords() {
+            return [{ book: 'Matthew', chapter: 1, verse: 16, word_position: 3, strongs_number: 'G1080', transliteration: 'gennao' }];
+          },
+          async readStrongCounts() {
+            // 404 fallback returns exact tokens only, verses: null
+            return [{ strongs_number: 'G1080', tokens: 96, verses: null }];
+          },
+        },
+      }),
+    );
+    const l2NullV = String((afterG1080NullV.grounding_full?.citation_check as Record<string, unknown>)?.l2chk_block || '');
+    check(
+      'WB-28',
+      'WALL-14695 (b): G1080 64 verses matches verses=64 (never compared to tokens=96), 70 verses -> DIFFERS record has 64, and verses=null skips verses claims cleanly while still checking tokens',
+      !l2Exact.includes('claimed 64 verses') &&
+        !l2Exact.includes('claimed 96 tokens') &&
+        l2Exact.includes('G1080: claimed 70 verses, record has 64 (DIFFERS)') &&
+        !l2NullV.includes('claimed 64 verses') &&
+        l2NullV.includes('G1080: claimed 99 tokens, record has 96 (DIFFERS)'),
+      `exactHas64Diff=${l2Exact.includes('claimed 64 verses')} exactHas70Diff=${l2Exact.includes('record has 64')} nullVSkips64=${!l2NullV.includes('claimed 64 verses')} nullVChecks99Tok=${l2NullV.includes('record has 96')}`,
+    );
+
+    // WB-29: WALL-14696 N5 (owFetchError / scFetchError / kjvFetchError -> NOT CHECKED, never NOT COUNTED / DIFFERS / DOES NOT EXIST)
+    //        & N6 (local verse outside 200-verse fetched set -> NOT CHECKED, never NOT COUNTED)
+    const cpN5 = makeBaseCheckpoint({
+      stage_cursor: 'GROUNDING',
+      rounds: {
+        CR3: [
+          'LINK 1: SUPPORTED',
+          '[L1] Genesis 1:1 "In the beginning God created the heaven and the earth."',
+          '[L2] Genesis 1:1 Hebrew bara (H1254) occurs 99 verses.',
+        ].join('\n'),
+      },
+    });
+    const afterN5 = await stageGrounding(
+      cpN5,
+      makeMockTransports({
+        db: {
+          async readVersesByRefs() {
+            throw new Error('kjv_verses 503 timeout');
+          },
+          async readOriginalWords() {
+            throw new Error('original_words 503 timeout');
+          },
+          async readStrongCounts() {
+            throw new Error('odv1_strong_counts 500 error');
+          },
+        },
+      }),
+    );
+    const n5L2Items = (afterN5.grounding_full?.l2?.items || []) as Array<Record<string, unknown>>;
+    const n5Cc = afterN5.grounding_full?.citation_check as Record<string, unknown>;
+    const n5L2Block = String(n5Cc?.l2chk_block || '');
+    const n5CiteBlock = String(n5Cc?.citation_block || '');
+    const n5NotCounted = (n5Cc?.not_counted_l2 || []) as string[];
+
+    // N6: 202 distinct verses where verse #202 (Malachi 4:6) carries [L2] H7725 (outside 200-verse cap)
+    //     while verse #1 (Genesis 1:1) carries bogus [L2] H99999 (inside fetched set -> NOT COUNTED)
+    const manyVersesLines: string[] = ['[L2] Genesis 1:1 bogus (H99999) inside fetched set.'];
+    let vCount = 1;
+    for (let ch = 1; ch <= 8 && vCount < 201; ch++) {
+      for (let v = 1; v <= 30 && vCount < 201; v++) {
+        if (ch === 1 && v === 1) continue;
+        manyVersesLines.push(`See Psalms ${ch}:${v}.`);
+        vCount++;
+      }
+    }
+    manyVersesLines.push('[L2] Malachi 4:6 Hebrew shuv (H7725) past the 200-verse cap.');
+    const cpN6 = makeBaseCheckpoint({
+      stage_cursor: 'GROUNDING',
+      rounds: { CR1: manyVersesLines.join('\n') },
+    });
+    const afterN6 = await stageGrounding(
+      cpN6,
+      makeMockTransports({
+        db: {
+          async readVersesByRefs() {
+            return [{ book: 'Genesis', chapter: 1, verse: 1, text: 'In the beginning God created the heaven and the earth.' }];
+          },
+          async readOriginalWords() {
+            return [{ book: 'Genesis', chapter: 1, verse: 1, word_position: 2, strongs_number: 'H1254', transliteration: 'bara' }];
+          },
+        },
+      }),
+    );
+    const n6Items = (afterN6.grounding_full?.l2?.items || []) as Array<Record<string, unknown>>;
+    const n6FetchedMiss = n6Items.find(it => (it.words as Array<{ w?: string }>)?.some(w => w.w === 'H99999'));
+    const n6Unfetched = n6Items.find(it => (it.words as Array<{ w?: string }>)?.some(w => w.w === 'H7725'));
+
+    // WB3-1: searchKjvVersesByBookPatterns failure MUST NOT emit false `WORDING NOT FOUND IN <book>`;
+    // falls back to `WORDING DIFFERS FROM <ref>`, appends BOOK SEARCH failure notice, and records `book_search_error`.
+    const origWarnN5 = console.warn;
+    console.warn = () => {};
+    let afterBookFail: DebateCheckpoint;
+    try {
+      afterBookFail = await stageGrounding(
+        makeBaseCheckpoint({
+          stage_cursor: 'GROUNDING',
+          rounds: {
+            CR3: 'LINK 1: SUPPORTED\n[L1] Matthew 1:25 "before they came together, she was found with child of the Holy Ghost"',
+          },
+        }),
+        makeMockTransports({
+          db: {
+            async readVersesByRefs() {
+              return [{ book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.' }];
+            },
+            async searchKjvVersesByBookPatterns() {
+              throw new Error('book search 503 timeout');
+            },
+          },
+        }),
+      );
+    } finally {
+      console.warn = origWarnN5;
+    }
+    const bfCc = afterBookFail.grounding_full?.citation_check as Record<string, unknown>;
+    const bfItem = ((bfCc?.items || []) as Array<Record<string, unknown>>)[0];
+    const bfBlock = String(bfCc?.citation_block || '');
+
+    check(
+      'WB-29',
+      'WALL-14696 N5+N6 + WB3-1: fetch errors mark tags/counts/citations NOT CHECKED, bookSearchError yields WORDING DIFFERS FROM <ref> (never WORDING NOT FOUND IN <book>) + records book_search_error, and unfetched verse past 200-cap marks tag NOT CHECKED',
+      n5L2Items.length === 1 &&
+        n5L2Items[0].status === 'NOT CHECKED' &&
+        n5NotCounted.length === 0 &&
+        n5L2Block.includes('L2 WORD CHECK: NOT CHECKED (readOriginalWords fetch failed:') &&
+        n5L2Block.includes('L2 COUNT CLAIMS: NOT CHECKED (readStrongCounts fetch failed:') &&
+        !n5L2Block.includes('DIFFERS') &&
+        n5CiteBlock.includes('NOT CHECKED (readVersesByRefs fetch failed:') &&
+        (n5Cc?.items as unknown[]).length === 0 &&
+        n6FetchedMiss?.status === 'NOT COUNTED' &&
+        n6Unfetched?.status === 'NOT CHECKED' &&
+        String(n6Unfetched?.reason || '').includes('Malachi 4:6') &&
+        bfItem?.status === 'WORDING DIFFERS FROM Matthew 1:25' &&
+        bfBlock.includes('BOOK SEARCH: NOT CHECKED (searchKjvVersesByBookPatterns fetch failed:') &&
+        String(bfCc?.book_search_error || '').includes('book search 503 timeout'),
+      `n5Tag=${String(n5L2Items[0]?.status)} n6Unfetched=${String(n6Unfetched?.status)} bfStatus=${String(bfItem?.status)} bfErr=${String(bfCc?.book_search_error || 'none')}`,
     );
 
     // WB-27: W4 N3 (quote-stripped K-V side detection) & W4 N4 (computeEffectivePremiseDenominator double-subtraction clamp)

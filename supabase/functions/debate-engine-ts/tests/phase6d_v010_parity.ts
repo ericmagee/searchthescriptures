@@ -886,7 +886,9 @@ async function runTests(): Promise<void> {
 
     // Real Run 1 rounds replay with 4 key KJV rows: verifies massive drop in false non-matches (0 false [L2]/[L4] hits!)
     const run1Refs = extractVerseRefsFromTexts(Object.values(run1Rounds), 200);
-    const run1Cite = scanAndVerifyCitations(run1Rounds, sampleKjv, run1Refs);
+    const run1Cite = scanAndVerifyCitations(run1Rounds, sampleKjv, run1Refs, null, {
+      fetchedRefKeys: new Set(sampleKjv.map(v => `${v.book} ${v.chapter}:${v.verse}`.toLowerCase())),
+    });
     check(
       'P6d-6b (NEW-TS1-10 Run 1 replay): clean match rate on Run 1 quotes for Gen 4:1, Matt 1:18, Matt 1:23, Luke 1:34 with unique not_checked > 0',
       run1Cite.checked > 0 &&

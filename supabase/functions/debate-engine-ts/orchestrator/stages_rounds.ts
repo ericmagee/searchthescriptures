@@ -1903,26 +1903,65 @@ export interface CitationScanAndVerifyResult {
   unique_refs_checked: number;
   items: Array<Record<string, unknown>>;
   citation_block: string;
+  /** Wave B v3 (`WALL-14695 (c)`): `(book, text.ilike.pattern)` queries for non-matching citations so `stageGrounding` can run live n8n `Find Words` book search. */
+  pending_book_queries?: Array<{ book: string; pattern: string }>;
+}
+
+export interface CitationScanOptions {
+  /** Normalized lowercase verse keys (`"book ch:v"`, `Psalm` -> `Psalms`) actually queried from `kjv_verses`. Verses outside this set are skipped/not checked instead of emitting `CITED VERSE DOES NOT EXIST`. */
+  fetchedRefKeys?: Set<string>;
+  /** Additional `kjv_verses` rows returned by book-wide `Find Words` search (`searchKjvVersesByBookPatterns`). */
+  bookSearchRows?: VerseRow[];
+  /** True when `readVersesByRefs` failed (`WALL-14696 N5`) or DB transport was absent: prevents false `CITED VERSE DOES NOT EXIST`. */
+  kjvFetchFailed?: boolean;
+  /** Optional error detail printed into `citation_block` when `kjvFetchFailed` is true. */
+  kjvFetchError?: string | null;
+  /** True when `searchKjvVersesByBookPatterns` threw (`WB3-1` / `WALL-14696 N5`): prevents false book-wide `WORDING NOT FOUND IN <book>` by falling back to `WORDING DIFFERS FROM <ref>`. */
+  bookSearchFailed?: boolean;
+  /** Optional error detail printed into `citation_block` when `bookSearchFailed` is true. */
+  bookSearchError?: string | null;
 }
 
 /**
- * Pure deterministic KJV citation scanner & 1611 verifier (`NEW-TS1-10`):
+ * Pure deterministic KJV citation scanner & 1611 verifier (`NEW-TS1-10`, Wave B v3 `WALL-14695 (c)`):
  * - Restricts quote scanning to `[L1]`/`[L3]` / `ROWS GIVE:` / `PRESSED WITH:` verse quotes,
  *   skipping `[L2]` lexicon glosses, `[L4]` inferences, and `STEP:`/`ASSUMES:`/`MEANS:` prose.
  * - Handles 1611 margin annotations (`[Heb. ...]`), italic brackets, and ellipsis-split fragments.
+ * - Emits exact live n8n `Quote Report` statuses: `MATCHES`, `MATCHES (MARGIN)`,
+ *   `CITED VERSE DOES NOT EXIST`, `WORDS ARE AT <ref>`, `WORDING DIFFERS FROM <ref>`, and
+ *   `WORDING NOT FOUND IN <book>` (matching Postgres `derive_debate_outcome`).
  * - Computes `not_checked` over unique cited refs (never `citedRefs.length - totalQuoteInstances`).
- * - Formats a clean `citation_block` for both neutral judge prompts and `debate_results`.
+ * - Formats a clean `citation_block` for neutral judge prompts (stored inside `citation_check`).
  */
 export function scanAndVerifyCitations(
   rounds: DebateCheckpoint['rounds'],
   kjvRows: VerseRow[],
   citedRefs: VerseRef[],
   defenderNewVersesAudit?: string | null,
+  opts?: CitationScanOptions,
 ): CitationScanAndVerifyResult {
+  const normBookName = (b: unknown): string => String(b || '').trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ');
   const kjvMap = new Map<string, string>();
+  const bookRowsMap = new Map<string, VerseRow[]>();
+  const seenBookRow = new Set<string>();
+  const addBookRow = (r: VerseRow) => {
+    const book = normBookName(r.book);
+    if (!book || !Number.isFinite(Number(r.chapter)) || !Number.isFinite(Number(r.verse))) return;
+    const key = `${book} ${Number(r.chapter)}:${Number(r.verse)}`.toLowerCase();
+    if (seenBookRow.has(key)) return;
+    seenBookRow.add(key);
+    const bk = book.toLowerCase();
+    const list = bookRowsMap.get(bk) || [];
+    list.push({ book, chapter: Number(r.chapter), verse: Number(r.verse), text: String(r.text || '') });
+    bookRowsMap.set(bk, list);
+  };
   for (const r of kjvRows || []) {
-    const book = String(r.book || '').trim().replace(/^Psalm\b/i, 'Psalms');
+    const book = normBookName(r.book);
     kjvMap.set(`${book} ${r.chapter}:${r.verse}`.toLowerCase(), String(r.text || ''));
+    addBookRow(r);
+  }
+  for (const r of opts?.bookSearchRows || []) {
+    addBookRow(r);
   }
 
   const getKjvRange = (book: string, ch: number, v1: number, v2: number): string => {
@@ -1933,6 +1972,92 @@ export function scanAndVerifyCitations(
       if (t) parts.push(t);
     }
     return parts.join(' ');
+  };
+
+  const isRangeInFetchedSet = (book: string, ch: number, v1: number, v2: number): boolean => {
+    if (!opts?.fetchedRefKeys) return true;
+    const end = v2 >= v1 ? Math.min(v1 + 11, v2) : v1;
+    for (let v = v1; v <= end; v++) {
+      if (opts.fetchedRefKeys.has(`${book} ${ch}:${v}`.toLowerCase())) return true;
+    }
+    return false;
+  };
+
+  // Exact port of live n8n `Quote Compare` / `Quote Report` word-overlap and book-pattern helpers
+  const words3 = (s: unknown): string[] => [
+    ...new Set(
+      String(s == null ? '' : s)
+        .toLowerCase()
+        .replace(/[^a-z ]/g, ' ')
+        .split(/\s+/)
+        .filter(w => w.length > 2),
+    ),
+  ];
+  const buildBookPattern = (qw: string[]): string | null => {
+    const ord = qw.filter(w => w.length > 3);
+    const top = [...ord].sort((a, b) => b.length - a.length).slice(0, 2);
+    const two = ord.filter(w => top.includes(w)).slice(0, 2);
+    const chosen = two.length ? two : qw.slice(0, 2);
+    return chosen.length ? `*${chosen.join('*')}*` : null;
+  };
+  const pendingBookQueries: Array<{ book: string; pattern: string }> = [];
+  const seenBookQuery = new Set<string>();
+
+  const classifyQuote = (
+    book: string,
+    ch: number,
+    v1: number,
+    v2: number,
+    ref: string,
+    quote: string,
+    kjv: string,
+  ): string => {
+    if (!kjv) return 'CITED VERSE DOES NOT EXIST';
+    const rawStatus = matchesKjvContiguousOrMargin(quote, kjv);
+    if (rawStatus.startsWith('MATCHES')) return rawStatus;
+    const q = words3(unGlossQuoteAgainstKjv(quote, kjv));
+    if (q.length > 0) {
+      const pattern = buildBookPattern(q);
+      if (pattern) {
+        const qk = `${book.toLowerCase()}|${pattern}`;
+        if (!seenBookQuery.has(qk)) {
+          seenBookQuery.add(qk);
+          pendingBookQueries.push({ book, pattern });
+        }
+      }
+    }
+    const citedWords = new Set(words3(kjv));
+    const citedScore = q.length > 0 ? q.filter(w => citedWords.has(w)).length / q.length : 0;
+    let best: { book: string; chapter: number; verse: number } | null = null;
+    let bs = 0;
+    if (q.length > 0) {
+      for (const r of bookRowsMap.get(book.toLowerCase()) || []) {
+        const tw = new Set(words3(r.text));
+        const s = q.filter(w => tw.has(w)).length / q.length;
+        if (s > bs) {
+          bs = s;
+          best = { book: r.book, chapter: r.chapter, verse: r.verse };
+        }
+      }
+    }
+    if (citedScore >= 0.75 && citedScore >= bs) {
+      bs = citedScore;
+      best = { book, chapter: ch, verse: v1 };
+    }
+    const endV = v2 >= v1 ? Math.min(v1 + 11, v2) : v1;
+    const inRange =
+      best != null &&
+      normBookName(best.book).toLowerCase() === book.toLowerCase() &&
+      best.chapter === ch &&
+      best.verse >= v1 &&
+      best.verse <= endV;
+    if (best && bs >= 0.75) {
+      return inRange ? `WORDING DIFFERS FROM ${ref}` : `WORDS ARE AT ${best.book} ${best.chapter}:${best.verse}`;
+    }
+    if (opts?.bookSearchFailed) {
+      return `WORDING DIFFERS FROM ${ref}`;
+    }
+    return `WORDING NOT FOUND IN ${book}`;
   };
 
   const roundEntries: Array<{ side: 'DEFENDER' | 'CHALLENGER'; round: string; roundLabel: string; text: string }> = [
@@ -2076,9 +2201,10 @@ export function scanAndVerifyCitations(
         const quote = m[6].trim();
         lastCitedRef = { book, ch, v1, v2 };
         if (isOpponentQuote(ri, quote)) continue;
+        if (opts?.kjvFetchFailed) continue;
         const ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
         const kjv = getKjvRange(book, ch, v1, v2);
-        if (!kjv) continue;
+        if (!kjv && !isRangeInFetchedSet(book, ch, v1, v2)) continue;
 
         const dedup = `${re.round}|${ref.toLowerCase()}|${foldKjvCitation(quote).slice(0, 60)}`;
         if (seenPairs.has(dedup)) continue;
@@ -2089,8 +2215,7 @@ export function scanAndVerifyCitations(
         for (let v = v1; v <= Math.min(v1 + 11, v2); v++) {
           checkedRefKeys.add(`${book} ${ch}:${v}`.toLowerCase());
         }
-        const rawStatus = matchesKjvContiguousOrMargin(quote, kjv);
-        const status = rawStatus === 'WORDING DIFFERS' ? `WORDING DIFFERS FROM ${ref}` : rawStatus;
+        const status = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
         if (status.startsWith('MATCHES')) matches++;
         const quotePos = lineBasePos + m.index + m[0].length - m[6].length - 1;
         const lbInfo = computeLoadBearing(re.text, re.roundLabel, quotePos);
@@ -2119,9 +2244,10 @@ export function scanAndVerifyCitations(
           const v2 = m[5] ? Number(m[5]) : v1;
           lastCitedRef = { book, ch, v1, v2 };
           if (isOpponentQuote(ri, quote)) continue;
+          if (opts?.kjvFetchFailed) continue;
           const ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
           const kjv = getKjvRange(book, ch, v1, v2);
-          if (!kjv) continue;
+          if (!kjv && !isRangeInFetchedSet(book, ch, v1, v2)) continue;
 
           const dedup = `${re.round}|${ref.toLowerCase()}|${foldKjvCitation(quote).slice(0, 60)}`;
           if (seenPairs.has(dedup)) continue;
@@ -2132,8 +2258,7 @@ export function scanAndVerifyCitations(
           for (let v = v1; v <= Math.min(v1 + 11, v2); v++) {
             checkedRefKeys.add(`${book} ${ch}:${v}`.toLowerCase());
           }
-          const rawStatus = matchesKjvContiguousOrMargin(quote, kjv);
-          const status = rawStatus === 'WORDING DIFFERS' ? `WORDING DIFFERS FROM ${ref}` : rawStatus;
+          const status = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
           if (status.startsWith('MATCHES')) matches++;
           const lbInfo = computeLoadBearing(re.text, re.roundLabel, lineBasePos + m.index + 1);
           items.push({
@@ -2193,18 +2318,29 @@ export function scanAndVerifyCitations(
   }
   const mismatches = checked - matches;
   const mismatchItems = items.filter(it => !String(it.status || '').startsWith('MATCHES'));
-  const blockLines: string[] = [
-    `KJV CITATION CHECK (1611 KJV): ${checked} verse quote(s) checked (${matches} match(es), ${mismatches} wording difference(s), ${notChecked} of ${uniqueCitedKeys.size} cited verse(s) cited by reference only without quote-check).`,
-  ];
-  if (mismatchItems.length > 0) {
-    blockLines.push('WORDING DIFFERENCES:');
-    for (const mi of mismatchItems.slice(0, 25)) {
+  const blockLines: string[] = opts?.kjvFetchFailed
+    ? [
+        `KJV CITATION CHECK (1611 KJV): NOT CHECKED (${opts.kjvFetchError ? `readVersesByRefs fetch failed: ${opts.kjvFetchError}` : 'kjv_verses unavailable'}).`,
+      ]
+    : [
+        `KJV CITATION CHECK (1611 KJV): ${checked} verse quote(s) checked (${matches} match(es), ${mismatches} wording difference(s), ${notChecked} of ${uniqueCitedKeys.size} cited verse(s) cited by reference only without quote-check).`,
+      ];
+  if (!opts?.kjvFetchFailed) {
+    if (mismatchItems.length > 0) {
+      blockLines.push('WORDING DIFFERENCES:');
+      for (const mi of mismatchItems.slice(0, 25)) {
+        blockLines.push(
+          `- [${String(mi.side)} ${String(mi.round)}] ${String(mi.ref)}: ${String(mi.status)} -- "${String(mi.quote)}"`,
+        );
+      }
+    } else {
+      blockLines.push('WORDING DIFFERENCES: (none)');
+    }
+    if (opts?.bookSearchFailed) {
       blockLines.push(
-        `- [${String(mi.side)} ${String(mi.round)}] ${String(mi.ref)}: ${String(mi.status)} -- "${String(mi.quote)}"`,
+        `BOOK SEARCH: NOT CHECKED (${opts.bookSearchError ? `searchKjvVersesByBookPatterns fetch failed: ${opts.bookSearchError}` : 'book search unavailable'}).`,
       );
     }
-  } else {
-    blockLines.push('WORDING DIFFERENCES: (none)');
   }
   if (defenderNewVersesAudit && defenderNewVersesAudit.trim()) {
     blockLines.push(defenderNewVersesAudit.trim());
@@ -2219,6 +2355,7 @@ export function scanAndVerifyCitations(
     unique_refs_checked: checkedRefKeys.size,
     items,
     citation_block: blockLines.join('\n'),
+    pending_book_queries: pendingBookQueries,
     ...({ over_cap: overCap, item_cap: ITEM_CAP } as Record<string, unknown>),
   };
 }
@@ -2271,15 +2408,30 @@ export async function stageGrounding(
   let owRows: Array<Record<string, unknown>> = [];
   let lxRows: Array<Record<string, unknown>> = [];
   let strongCountsRows: Array<Record<string, unknown>> = [];
+  // Wave B v3 (`WALL-14696 N5`): capture fetch failures explicitly instead of silently swallowing
+  // into `[]` so failed reads NEVER produce false `NOT COUNTED` tags, false `DIFFERS` claims,
+  // or false `CITED VERSE DOES NOT EXIST` statuses.
+  let kjvFetchError: string | null = null;
+  let owFetchError: string | null = null;
+  let lxFetchError: string | null = null;
+  let scFetchError: string | null = null;
+  const kjvQueried = Boolean(transports?.db?.readVersesByRefs && citedRefs.length > 0);
+  const owQueried = Boolean(transports?.db?.readOriginalWords && citedRefs.length > 0);
 
   if (transports?.db) {
     const [kjv, ow] = await Promise.all([
       citedRefs.length && transports.db.readVersesByRefs
-        ? transports.db.readVersesByRefs(citedRefs).catch(() => [])
-        : Promise.resolve([]),
+        ? transports.db.readVersesByRefs(citedRefs).catch(err => {
+            kjvFetchError = String(err instanceof Error ? err.message : err).slice(0, 240);
+            return [] as VerseRow[];
+          })
+        : Promise.resolve([] as VerseRow[]),
       citedRefs.length && transports.db.readOriginalWords
-        ? transports.db.readOriginalWords(citedRefs).catch(() => [])
-        : Promise.resolve([]),
+        ? transports.db.readOriginalWords(citedRefs).catch(err => {
+            owFetchError = String(err instanceof Error ? err.message : err).slice(0, 240);
+            return [] as Array<Record<string, unknown>>;
+          })
+        : Promise.resolve([] as Array<Record<string, unknown>>),
     ]);
     kjvRows = kjv;
     owRows = ow;
@@ -2293,11 +2445,17 @@ export async function stageGrounding(
     ];
     const [lx, sc] = await Promise.all([
       allL2Strongs.length && transports.db.readLexiconWords
-        ? transports.db.readLexiconWords(allL2Strongs).catch(() => [])
-        : Promise.resolve([]),
+        ? transports.db.readLexiconWords(allL2Strongs).catch(err => {
+            lxFetchError = String(err instanceof Error ? err.message : err).slice(0, 240);
+            return [] as Array<Record<string, unknown>>;
+          })
+        : Promise.resolve([] as Array<Record<string, unknown>>),
       allL2Strongs.length && transports.db.readStrongCounts
-        ? transports.db.readStrongCounts(allL2Strongs).catch(() => [])
-        : Promise.resolve([]),
+        ? transports.db.readStrongCounts(allL2Strongs).catch(err => {
+            scFetchError = String(err instanceof Error ? err.message : err).slice(0, 240);
+            return [] as Array<Record<string, unknown>>;
+          })
+        : Promise.resolve([] as Array<Record<string, unknown>>),
     ]);
     lxRows = lx;
     strongCountsRows = sc;
@@ -2381,8 +2539,10 @@ export async function stageGrounding(
   for (const sc of strongCountsRows) {
     const sn = String(sc?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
     if (!sn) continue;
-    const vc = sc?.verse_count != null ? Number(sc.verse_count) : null;
-    const tc = sc?.token_count != null ? Number(sc.token_count) : null;
+    const rawV = sc?.verses ?? sc?.verse_count;
+    const rawT = sc?.tokens ?? sc?.token_count;
+    const vc = rawV != null ? Number(rawV) : null;
+    const tc = rawT != null ? Number(rawT) : null;
     if ((vc != null && Number.isFinite(vc)) || (tc != null && Number.isFinite(tc))) {
       countByStrong.set(sn, {
         verses: vc != null && Number.isFinite(vc) ? vc : null,
@@ -2400,6 +2560,13 @@ export async function stageGrounding(
       countByStrong.set(sn, { verses: agg.verseSet.size, tokens: agg.tokens });
     }
   }
+
+  // Wave B v3 (`WALL-14696 N6`): exact set of normalized verses actually queried in `citedRefs`
+  // so tags pointing at verses outside the fetched cap (e.g. >200 verses) emit `NOT CHECKED`,
+  // never false `NOT COUNTED`.
+  const fetchedVerseKeys = new Set<string>(
+    citedRefs.map(r => normVerseKey(`${String(r.book)} ${String(r.chapter)}:${String(r.verse)}`)),
+  );
 
   const l2TagItems: L2TagAuditItem[] = [];
   const pkgSpcFindings: string[] = [];
@@ -2422,9 +2589,26 @@ export async function stageGrounding(
       const displayVerses = localVerses.length ? localVerses : extractVersesForStrongTag(txt, sn, roundVerses);
       const lx = lxByStrong.get(sn);
       const lxTerm = lx ? normLemma(String(lx.transliteration || lx.lemma || '')) : '';
+
+      // `N5`: if `readOriginalWords` failed, never misclassify tags as `NOT COUNTED`
+      if (owFetchError != null) {
+        l2TagItems.push({
+          round: rk,
+          status: 'NOT CHECKED',
+          words: [{ w: sn, ok: false }],
+          verses: displayVerses,
+          reason: `original_words fetch failed: ${owFetchError}`,
+        });
+        continue;
+      }
+
       let inOw = false;
       let skelMatch = false;
-      if (localVerses.length > 0 && owByVerse.size > 0) {
+      let status: 'COUNTED' | 'NOT COUNTED' | 'NOT CHECKED';
+      let reason = '';
+
+      if (localVerses.length > 0) {
+        const unfetchedLocal = localVerses.filter(v => !fetchedVerseKeys.has(normVerseKey(v)));
         const localBuckets = localVerses
           .map(v => owByVerse.get(normVerseKey(v)))
           .filter((b): b is { strongs: Set<string>; lemmas: Set<string> } => Boolean(b));
@@ -2435,36 +2619,58 @@ export async function stageGrounding(
             ol => editDistLe1(ol, lxTerm) || (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)),
           );
         }
+        if (inOw || skelMatch) {
+          status = 'COUNTED';
+        } else if (unfetchedLocal.length > 0) {
+          // `N6`: at least one cited local verse fell outside `citedRefs` fetched set
+          status = 'NOT CHECKED';
+          reason = `cited verse(s) outside fetched verse set: ${unfetchedLocal.join(', ')}`;
+        } else if (!owQueried) {
+          status = 'NOT CHECKED';
+          reason = 'original_words read not available';
+        } else {
+          status = 'NOT COUNTED';
+          reason = `Strong number not found in original_words at cited verse(s): ${localVerses.join(', ')}`;
+        }
       } else {
         inOw = owByStrong.has(sn);
         skelMatch =
           lxTerm.length >= 3 &&
           [...owLemmas].some(ol => editDistLe1(ol, lxTerm) || (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)));
+        if (inOw || skelMatch) {
+          status = 'COUNTED';
+        } else if (!owQueried) {
+          status = 'NOT CHECKED';
+          reason = 'original_words read not available';
+        } else {
+          status = 'NOT COUNTED';
+          reason = 'Strong number not found in original_words of cited verses';
+        }
       }
-      const status = inOw || skelMatch ? 'COUNTED' : 'NOT COUNTED';
+
       l2TagItems.push({
         round: rk,
         status,
         words: [{ w: sn, ok: status === 'COUNTED' }],
         verses: displayVerses,
-        reason:
-          status === 'COUNTED'
-            ? ''
-            : localVerses.length > 0
-              ? `Strong number not found in original_words at cited verse(s): ${localVerses.join(', ')}`
-              : 'Strong number not found in original_words of cited verses',
+        reason,
       });
     }
     // L2C.claims DIFFERS check (e.g., "H5959: 7 verses" / "G4905: 32 occurrences")
-    for (const cm of txt.matchAll(/\b([GH]\d{2,5})\b[^.\n]{0,40}?\b(\d{1,4})\s+(verses?|rows?|occurrences?|times?|tokens?)\b/gi)) {
-      const sn = cm[1].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
-      const claimed = Number(cm[2]);
-      const unit = /token|time|occurrence/i.test(cm[3]) ? 'tokens' : 'verses';
-      const rec = countByStrong.get(sn);
-      if (!rec) continue;
-      const actual = unit === 'tokens' ? (rec.tokens ?? rec.verses) : (rec.verses ?? rec.tokens);
-      if (actual != null && actual !== claimed) {
-        l2CountClaims.push({ round: rk, strong: sn, claimed, actual, unit, status: 'DIFFERS' });
+    // Wave B v3 (`WALL-14695 (b)` + `WALL-14696 N5`): skip if `readStrongCounts` failed, and
+    // NEVER cross-substitute `tokens` when `verses` is null (or vice versa).
+    if (scFetchError == null) {
+      for (const cm of txt.matchAll(/\b([GH]\d{2,5})\b[^.\n]{0,40}?\b(\d{1,4})\s+(verses?|rows?|occurrences?|times?|tokens?)\b/gi)) {
+        const sn = cm[1].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+        const claimed = Number(cm[2]);
+        const unit = /token|time|occurrence/i.test(cm[3]) ? 'tokens' : 'verses';
+        const rec = countByStrong.get(sn);
+        if (!rec) continue;
+        const actual = unit === 'tokens' ? rec.tokens : rec.verses;
+        if (actual == null) continue;
+        if (actual !== claimed) {
+          l2CountClaims.push({ round: rk, strong: sn, claimed, actual, unit, status: 'DIFFERS' });
+        }
       }
     }
     if (binding.unbound_count > 0 && l2TagItems.length < L2_ITEM_CAP) {
@@ -2489,13 +2695,22 @@ export async function stageGrounding(
   }
   const notCountedL2 = formatNotCountedL2Tags(l2TagItems);
   const countedL2 = l2TagItems.filter(t => t.status === 'COUNTED').length;
+  const notCheckedL2 = l2TagItems.filter(t => t.status === 'NOT CHECKED').length;
   const l2chkLines: string[] = [
-    `L2 WORD CHECK (computed by the system from original_words and lexicon_words): ${l2TagItems.length} tags checked (${countedL2} COUNTED, ${notCountedL2.length} NOT COUNTED; ${owRows.length} source words, ${lxRows.length} lexicon entries, ${strongCountsRows.length} Strong counts${l2OverCap ? '; OVER_CAP' : ''}).`,
+    `L2 WORD CHECK (computed by the system from original_words and lexicon_words): ${l2TagItems.length} tags checked (${countedL2} COUNTED, ${notCountedL2.length} NOT COUNTED${notCheckedL2 > 0 ? `, ${notCheckedL2} NOT CHECKED` : ''}; ${owRows.length} source words, ${lxRows.length} lexicon entries, ${strongCountsRows.length} Strong counts${l2OverCap ? '; OVER_CAP' : ''}).`,
   ];
+  if (owFetchError != null) {
+    l2chkLines.push(`L2 WORD CHECK: NOT CHECKED (readOriginalWords fetch failed: ${owFetchError})`);
+  }
+  if (lxFetchError != null) {
+    l2chkLines.push(`L2 LEXICON: NOT CHECKED (readLexiconWords fetch failed: ${lxFetchError})`);
+  }
   if (notCountedL2.length) {
     l2chkLines.push('NOT COUNTED [L2] TAGS:\n' + notCountedL2.map(s => '- ' + s).join('\n'));
   }
-  if (l2CountClaims.length) {
+  if (scFetchError != null) {
+    l2chkLines.push(`L2 COUNT CLAIMS: NOT CHECKED (readStrongCounts fetch failed: ${scFetchError})`);
+  } else if (l2CountClaims.length) {
     l2chkLines.push(
       'L2 COUNT CLAIMS (DIFFERS):\n' +
         l2CountClaims.slice(0, 12).map(c => `- [${c.round}] ${c.strong}: claimed ${c.claimed} ${c.unit}, record has ${c.actual} (DIFFERS)`).join('\n'),
@@ -2508,10 +2723,44 @@ export async function stageGrounding(
   }
   const l2chkBlock = l2chkLines.join('\n');
 
-  const cite = scanAndVerifyCitations(cp.rounds, kjvRows, citedRefs, p6b.audit_line);
+  const citeOpts: CitationScanOptions = {
+    fetchedRefKeys: fetchedVerseKeys,
+    kjvFetchFailed: kjvFetchError != null || (!kjvQueried && citedRefs.length > 0),
+    kjvFetchError,
+  };
+  let cite = scanAndVerifyCitations(cp.rounds, kjvRows, citedRefs, p6b.audit_line, citeOpts);
+  // Wave B v3 (`WALL-14695 (c)`): live n8n `Find Words` second-pass book search for non-matching quotes
+  // so moved quotes resolve to `WORDS ARE AT <book> <ch>:<v>` vs `WORDING NOT FOUND IN <book>`.
+  let bookSearchError: string | null = null;
+  if (
+    !citeOpts.kjvFetchFailed &&
+    cite.pending_book_queries &&
+    cite.pending_book_queries.length > 0 &&
+    transports?.db?.searchKjvVersesByBookPatterns
+  ) {
+    const foundBookRows = await transports.db
+      .searchKjvVersesByBookPatterns(cite.pending_book_queries)
+      .catch(err => {
+        bookSearchError = String(err instanceof Error ? err.message : err).slice(0, 240);
+        console.warn(`[debate-engine-ts] searchKjvVersesByBookPatterns failed: ${bookSearchError}`);
+        return [] as VerseRow[];
+      });
+    if (bookSearchError != null) {
+      cite = scanAndVerifyCitations(cp.rounds, kjvRows, citedRefs, p6b.audit_line, {
+        ...citeOpts,
+        bookSearchFailed: true,
+        bookSearchError,
+      });
+    } else if (foundBookRows.length > 0) {
+      cite = scanAndVerifyCitations(cp.rounds, kjvRows, citedRefs, p6b.audit_line, {
+        ...citeOpts,
+        bookSearchRows: foundBookRows,
+      });
+    }
+  }
   // Synthesis citation check (matching live Quote Report `q.synthesis`)
   const synthCite = cp.synthesis
-    ? scanAndVerifyCitations({ CR1: cp.synthesis }, kjvRows, citedRefs, null)
+    ? scanAndVerifyCitations({ CR1: cp.synthesis }, kjvRows, citedRefs, null, citeOpts)
     : null;
   const synthVerdictPhrases = cp.synthesis
     ? auditSynthesisChecksSK(
@@ -2552,7 +2801,14 @@ export async function stageGrounding(
         unbound_dr4: l2Dr4.unbound_count,
         items: l2TagItems as unknown as Array<Record<string, unknown>>,
         // Stored for Wave 2 Panel Build injection
-        ...({ l2chk_block: l2chkBlock, not_counted: notCountedL2, pkg_spc: pkgSpcFindings } as Record<string, unknown>),
+        ...({
+          l2chk_block: l2chkBlock,
+          not_counted: notCountedL2,
+          not_checked: notCheckedL2,
+          pkg_spc: pkgSpcFindings,
+          ...(owFetchError ? { ow_fetch_error: owFetchError } : {}),
+          ...(scFetchError ? { sc_fetch_error: scFetchError } : {}),
+        } as Record<string, unknown>),
       },
       citation_check: {
         checked: cite.checked,
@@ -2569,6 +2825,8 @@ export async function stageGrounding(
         citation_block: cite.citation_block,
         l2chk_block: l2chkBlock,
         not_counted_l2: notCountedL2,
+        ...(kjvFetchError ? { kjv_fetch_error: kjvFetchError } : {}),
+        ...(bookSearchError ? { book_search_error: bookSearchError } : {}),
       },
     },
     stage_cursor: 'PRE_PANEL_ENFORCERS',

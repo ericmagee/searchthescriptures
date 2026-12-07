@@ -1272,6 +1272,52 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
       };
     },
     readVersesByRefs,
+    async searchKjvVersesByBookPatterns(queries: Array<{ book: string; pattern: string }>): Promise<VerseRow[]> {
+      if (!Array.isArray(queries) || !queries.length) return [];
+      // Exact port of live n8n `Quote Compare` / `Find Words`: search `kjv_verses` by
+      // `(book, text.ilike.*word1*word2*)`, deduped and capped at 60 conditions under SHEET_URL_MAX.
+      const basePath = 'kjv_verses?select=book,chapter,verse,text';
+      const uniqConds: string[] = [];
+      const seenCond = new Set<string>();
+      for (const q of queries) {
+        const book = String(q?.book || '').trim().replace(/^Psalm\b/i, 'Psalms');
+        const pat = String(q?.pattern || '').trim().replace(/[^a-z0-9*]/gi, '');
+        if (!book || !pat || pat === '*' || pat === '**') continue;
+        const cnd = `and(book.eq."${book}",text.ilike.${pat})`;
+        if (seenCond.has(cnd)) continue;
+        seenCond.add(cnd);
+        uniqConds.push(cnd);
+        if (uniqConds.length >= 60) break;
+      }
+      if (!uniqConds.length) return [];
+      const chunks: string[] = [];
+      let cur: string[] = [];
+      let curLen = basePath.length + '&limit=500&or='.length + 6;
+      for (const cnd of uniqConds) {
+        const addLen = encodeURIComponent(cnd + ',').length;
+        if (cur.length > 0 && curLen + addLen > SHEET_URL_MAX) {
+          chunks.push(`${basePath}&limit=500&or=${encodeURIComponent('(' + cur.join(',') + ')')}`);
+          cur = [];
+          curLen = basePath.length + '&limit=500&or='.length + 6;
+        }
+        cur.push(cnd);
+        curLen += addLen;
+      }
+      if (cur.length > 0) {
+        chunks.push(`${basePath}&limit=500&or=${encodeURIComponent('(' + cur.join(',') + ')')}`);
+      }
+      const resChunks = await Promise.all(chunks.map(u => restGet<VerseRow[]>(u, false)));
+      const seenRow = new Set<string>();
+      const out: VerseRow[] = [];
+      for (const r of resChunks.flat()) {
+        if (!r || !r.book) continue;
+        const rk = `${String(r.book).trim()}|${Number(r.chapter)}|${Number(r.verse)}`;
+        if (seenRow.has(rk)) continue;
+        seenRow.add(rk);
+        out.push({ book: String(r.book), chapter: Number(r.chapter), verse: Number(r.verse), text: String(r.text || '') });
+      }
+      return out;
+    },
     async readVersesForTopic(_topic: string, _roundKey: string) {
       return [];
     },
@@ -1314,10 +1360,50 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
         ),
       ];
       if (!uniq.length) return [];
-      // Wave B v2 (`WALL-14689` `(b)`): exact per-Strong's-number PostgREST count via
-      // `Prefer: count=exact` + `Range: 0-0`, parsing `Content-Range: 0-0/<total>` / `*/<total>`
-      // (fail closed if numeric Content-Range total is missing; zero row downloads and zero
-      // 10-page cap even for frequent words like G3588=20,417 or H853=10,936).
+      // Wave B v3 (`WALL-14695` `(b)`): call read-only `odv1_strong_counts(p_strongs text[])` first
+      // so BOTH exact `tokens` and exact distinct `verses` are returned with zero pagination cap.
+      // If the RPC is not yet deployed (HTTP 404 PGRST202), fall back to per-Strong's-number
+      // PostgREST `Prefer: count=exact` + `Range: 0-0` (`tokens` exact, `verses: null`).
+      try {
+        const rpcRows = await rpcPost<Array<Record<string, unknown>>>(
+          'odv1_strong_counts',
+          { p_strongs: uniq },
+          true,
+          false,
+        );
+        if (!Array.isArray(rpcRows)) {
+          throw new Error('FAIL-CLOSED readStrongCounts: odv1_strong_counts returned non-array');
+        }
+        const bySn = new Map<string, { tokens: number; verses: number }>();
+        for (const r of rpcRows) {
+          const sn = String(r?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+          if (!sn) continue;
+          const tk = Number(r?.tokens ?? r?.token_count);
+          const vs = Number(r?.verses ?? r?.verse_count);
+          if (!Number.isFinite(tk) || !Number.isFinite(vs)) {
+            throw new Error(`FAIL-CLOSED readStrongCounts(${sn}): non-numeric tokens/verses from odv1_strong_counts`);
+          }
+          bySn.set(sn, { tokens: tk, verses: vs });
+        }
+        return uniq.map(sn => {
+          const hit = bySn.get(sn) || { tokens: 0, verses: 0 };
+          return {
+            strongs_number: sn,
+            tokens: hit.tokens,
+            verses: hit.verses,
+            token_count: hit.tokens,
+            verse_count: hit.verses,
+          };
+        });
+      } catch (err) {
+        if (!(err instanceof NonRetryableRpcError && err.status === 404)) {
+          throw err;
+        }
+        console.warn(
+          '[debate-engine-ts] odv1_strong_counts not yet deployed (404); falling back to Prefer: count=exact (tokens only, verses=null)',
+        );
+      }
+
       const out: Array<Record<string, unknown>> = [];
       const batchSize = 12;
       for (let i = 0; i < uniq.length; i += batchSize) {
@@ -1347,9 +1433,13 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
                 `FAIL-CLOSED readStrongCounts(${sn}): missing numeric Content-Range total (got "${contentRange}")`,
               );
             }
+            const tk = Number(m[1]);
             return {
               strongs_number: sn,
-              token_count: Number(m[1]),
+              tokens: tk,
+              verses: null,
+              token_count: tk,
+              verse_count: null,
             };
           }),
         );

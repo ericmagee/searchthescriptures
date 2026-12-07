@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Section 27 Stored-Fixture Replay for Offline Wave B v2 (debate-engine-ts v0.14.0)
+ * Section 27 Stored-Fixture Replay for Offline Wave B v3 (debate-engine-ts v0.14.0)
  *
  * Self-contained Git-tracked fixtures ONLY (tests/fixtures/wave_b_v0140/ -- ZERO inputs/ paths,
  * runnable from any clean Git clone with 0 ENOENT errors; zero network/DB writes):
@@ -46,6 +46,7 @@ import {
   extractVersesForStrongTag,
   harvestPressesWithMeans,
   scanAndVerifyCitations,
+  stageGrounding,
 } from '../supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -69,7 +70,7 @@ function readUtf8(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
 }
 
-console.log(`=== Wave B v2 (v${SERVICE_VERSION}) Section 27 Stored-Fixture Replay ===\n`);
+console.log(`=== Wave B v3 (v${SERVICE_VERSION}) Section 27 Stored-Fixture Replay ===\n`);
 
 assertTrue('Version pin SERVICE_VERSION === 0.14.0', SERVICE_VERSION === '0.14.0', SERVICE_VERSION);
 
@@ -333,7 +334,8 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (tests/fixtures/wave
     `decl6=${/declared_links=6\b/.test(notes)} ans21=${/answers=21\b/.test(notes)}`,
   );
 
-  // WALL-14689 (c): stored Run 4 citation_check lacked items; Wave B v2 scanAndVerifyCitations emits derive_debate_outcome items & buildRecordDebateRowBody keeps citation_block=null
+  // WALL-14689 (c) + WALL-14695 (c): stored Run 4 citation_check lacked items; Wave B v3 emits exact live n8n
+  // statuses (MATCHES, WORDING NOT FOUND IN <book>, WORDS ARE AT <ref>, CITED VERSE DOES NOT EXIST) & keeps citation_block=null
   const r4CiteScan = scanAndVerifyCitations(
     { CR3: cr3, DR3: dr3 },
     [
@@ -344,6 +346,8 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (tests/fixtures/wave
       { book: 'Matthew', chapter: 1, verse: 25 },
       { book: 'Romans', chapter: 1, verse: 3 },
     ],
+    null,
+    { fetchedRefKeys: new Set(['matthew 1:25', 'romans 1:3']) },
   );
   const hasLbR3 = r4CiteScan.items.some(
     it =>
@@ -361,6 +365,90 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (tests/fixtures/wave
       body.citation_block === null &&
       Array.isArray(body.citation_check?.items),
     `r4Items=${r4CiteScan.items.length} hasLbR3=${hasLbR3} topCitationBlock=${String(body.citation_block)}`,
+  );
+
+  // WALL-14695 (c) + WALL-14696: exact live n8n citation statuses for load-bearing misquote, moved quote, and nonexistent verse
+  const v3CiteProbe = scanAndVerifyCitations(
+    {
+      CR3: [
+        'LINK 1: SUPPORTED',
+        '[L1] Matthew 1:25 "totally fabricated non-scriptural wording absent from Matthew"',
+        '[L1] Matthew 1:25 "before they came together, she was found with child of the Holy Ghost"',
+        '[L1] Genesis 99:99 "In the beginning God created the heaven and the earth"',
+      ].join('\n'),
+    },
+    [
+      { book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.' },
+    ],
+    [
+      { book: 'Matthew', chapter: 1, verse: 25 },
+      { book: 'Genesis', chapter: 99, verse: 99 },
+    ],
+    null,
+    {
+      bookSearchRows: [
+        { book: 'Matthew', chapter: 1, verse: 18, text: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.' },
+      ],
+    },
+  );
+  const stNotFound = v3CiteProbe.items.find(it => String(it.quote || '').includes('totally fabricated'));
+  const stMoved = v3CiteProbe.items.find(it => String(it.quote || '').includes('before they came together'));
+  const stMissing = v3CiteProbe.items.find(it => it.ref === 'Genesis 99:99');
+  assertTrue(
+    'WALL-14695 (c) exact live n8n statuses: WORDING NOT FOUND IN Matthew, WORDS ARE AT Matthew 1:18, CITED VERSE DOES NOT EXIST (all load_bearing=true)',
+    stNotFound?.status === 'WORDING NOT FOUND IN Matthew' &&
+      stNotFound?.load_bearing === true &&
+      stMoved?.status === 'WORDS ARE AT Matthew 1:18' &&
+      stMoved?.load_bearing === true &&
+      stMissing?.status === 'CITED VERSE DOES NOT EXIST' &&
+      stMissing?.load_bearing === true,
+    `notFound=${String(stNotFound?.status)} moved=${String(stMoved?.status)} missing=${String(stMissing?.status)}`,
+  );
+
+  // WALL-14695 (b): exact Strong's G1080 64 verses matches verses=64 (never compared to tokens=96), and skips cleanly when verses===null
+  const g1080CpBase = {
+    ...fakeCp,
+    stage_cursor: 'GROUNDING',
+    rounds: { CR1: '[L2] Matthew 1:16 G1080 occurs 64 verses and G1080 appears 96 occurrences.' },
+  };
+  const g1080ExactRes = await stageGrounding(g1080CpBase, {
+    db: {
+      async readVersesByRefs() {
+        return [{ book: 'Matthew', chapter: 1, verse: 16, text: 'And Jacob begat Joseph the husband of Mary.' }];
+      },
+      async readOriginalWords() {
+        return [{ book: 'Matthew', chapter: 1, verse: 16, word_position: 3, strongs_number: 'G1080', transliteration: 'gennao' }];
+      },
+      async readLexiconWords() {
+        return [];
+      },
+      async readStrongCounts() {
+        return [{ strongs_number: 'G1080', tokens: 96, verses: 64 }];
+      },
+    },
+  });
+  const g1080NullRes = await stageGrounding(g1080CpBase, {
+    db: {
+      async readVersesByRefs() {
+        return [{ book: 'Matthew', chapter: 1, verse: 16, text: 'And Jacob begat Joseph the husband of Mary.' }];
+      },
+      async readOriginalWords() {
+        return [{ book: 'Matthew', chapter: 1, verse: 16, word_position: 3, strongs_number: 'G1080', transliteration: 'gennao' }];
+      },
+      async readLexiconWords() {
+        return [];
+      },
+      async readStrongCounts() {
+        return [{ strongs_number: 'G1080', tokens: 96, verses: null }];
+      },
+    },
+  });
+  const g1080ExactBlk = String(g1080ExactRes.grounding_full?.citation_check?.l2chk_block || '');
+  const g1080NullBlk = String(g1080NullRes.grounding_full?.citation_check?.l2chk_block || '');
+  assertTrue(
+    'WALL-14695 (b) G1080: 64 verses matches verses=64 (0 false DIFFERS vs tokens=96) and skips cleanly when verses=null',
+    !g1080ExactBlk.includes('DIFFERS') && !g1080NullBlk.includes('DIFFERS'),
+    `exactDiff=${g1080ExactBlk.includes('DIFFERS')} nullDiff=${g1080NullBlk.includes('DIFFERS')}`,
   );
 
   // WALL-14679 (B) C3G checkC3Presses on Run 4 CR3 (48 presses) + DR3
@@ -406,7 +494,7 @@ console.log('\n## 3. Offline SQL Migration Integrity (candidate/wave_b_v0140/enf
     }
   }
   assertTrue(
-    'SQL migration LF-only, 0 em/en, balanced parens, live record_enforcer_log parity, 6 post-panel cols (no p_citation_block) & ASK 494 A2 grants',
+    'SQL migration LF-only, 0 em/en, balanced parens, live record_enforcer_log parity, 6 post-panel cols, odv1_strong_counts(text[]) & ASK 494 A2 grants',
     !cr &&
       !emEn &&
       bal === 0 &&
@@ -423,6 +511,11 @@ console.log('\n## 3. Offline SQL Migration Integrity (candidate/wave_b_v0140/enf
       sql.includes('odv1_update_debate_row_post_panel') &&
       !sql.includes('p_citation_block') &&
       sql.includes('REVOKE ALL ON FUNCTION public.odv1_update_debate_row_post_panel(uuid, text, text, jsonb, text, text, text) FROM PUBLIC, anon, authenticated') &&
+      sql.includes('CREATE OR REPLACE FUNCTION public.odv1_strong_counts(') &&
+      sql.includes('count(DISTINCT (ow.book, ow.chapter, ow.verse))::int AS verses') &&
+      sql.includes('REVOKE ALL ON FUNCTION public.odv1_strong_counts(text[]) FROM PUBLIC, anon, authenticated') &&
+      sql.includes('GRANT EXECUTE ON FUNCTION public.odv1_strong_counts(text[]) TO service_role, lab_seat') &&
+      sql.includes('v_sc_ok') &&
       sql.includes('TO service_role, lab_seat'),
     `bytes=${sql.length} bal=${bal}`,
   );
