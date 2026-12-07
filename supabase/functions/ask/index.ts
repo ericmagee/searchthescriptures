@@ -870,17 +870,31 @@ async function verifyDashboardPass(supabaseAdmin: any, pass: string): Promise<bo
       .from("dashboard_secrets")
       .select("key, value")
       .in("key", ["dashboard_pass_salt", "dashboard_pass_sha"]);
-    if (error || !Array.isArray(data)) return false;
-    const salt = data.find((r: any) => r.key === "dashboard_pass_salt")?.value ?? "";
-    const expectedHash = data.find((r: any) => r.key === "dashboard_pass_sha")?.value ?? "";
-    if (!expectedHash) return false;
-    const bytes = new TextEncoder().encode(pass + salt);
-    const digest = await crypto.subtle.digest("SHA-256", bytes);
-    const hex = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
-    if (hex.length !== expectedHash.length) return false;
-    let diff = 0;
-    for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ expectedHash.charCodeAt(i);
-    return diff === 0;
+    if (!error && Array.isArray(data)) {
+      const salt = data.find((r: any) => r.key === "dashboard_pass_salt")?.value ?? "";
+      const expectedHash = data.find((r: any) => r.key === "dashboard_pass_sha")?.value ?? "";
+      if (expectedHash) {
+        const bytes = new TextEncoder().encode(pass + salt);
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        const hex = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+        if (hex.length === expectedHash.length) {
+          let diff = 0;
+          for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ expectedHash.charCodeAt(i);
+          if (diff === 0) return true;
+        }
+      }
+    }
+    const rawDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pass));
+    const tokenHex = Array.from(new Uint8Array(rawDigest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { data: tokRow } = await supabaseAdmin
+      .from("ask_oracle_tester_tokens")
+      .select("id")
+      .eq("token_sha256", tokenHex)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .limit(1)
+      .maybeSingle();
+    return Boolean(tokRow && tokRow.id);
   } catch (e) {
     console.error("verifyDashboardPass exception:", (e as Error).message);
     return false;
