@@ -1063,10 +1063,19 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
     },
     async readActiveModels() {
       const rows = await restGet<Array<Record<string, unknown>>>('model_config_jfl?select=*&active=eq.true', false);
-      return rows.map(r => {
+      const activeModels: ModelSeatConfig[] = [];
+      for (const r of rows) {
         const apiModel = r.api_model || r.model;
-        const fam = r.fam ? mapProviderToFamily(r.fam, apiModel) : mapProviderToFamily(r.provider, apiModel);
-        return {
+        let fam: ProviderFamily;
+        try {
+          fam = r.fam ? mapProviderToFamily(r.fam, apiModel) : mapProviderToFamily(r.provider, apiModel);
+        } catch (err) {
+          console.warn(
+            `[debate-engine-ts] skipping model_config_jfl seat=${String(r.seat || '')} unsupported provider=${String(r.fam || r.provider || '')}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+          continue;
+        }
+        activeModels.push({
           seat: String(r.seat || ''),
           fam,
           api_model: String(r.api_model || r.model || ''),
@@ -1081,8 +1090,9 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
           can_judge: r.can_judge !== false,
           can_enforce: r.can_enforce === true || ['sol62', 'grok', 'neon'].includes(String(r.seat || '')),
           can_debate: r.can_debate !== false,
-        };
-      });
+        });
+      }
+      return activeModels;
     },
     async checkTopicGate(
       topic: string,

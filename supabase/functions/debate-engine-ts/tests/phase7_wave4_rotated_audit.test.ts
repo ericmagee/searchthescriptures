@@ -76,6 +76,7 @@ import {
   createLiveDbTransport,
   createLiveLlmTransport,
   createMockTransports,
+  mapProviderToFamily,
 } from '../orchestrator/transports.ts';
 import type {
   DebateCheckpoint,
@@ -1783,6 +1784,99 @@ async function runSection5Checks(): Promise<void> {
       `removedNote=${hasRemovedSeatNote}, lrfNote=${hasLrfNote}, sylOk=${sylOk}, salvagePriced=${salvagePriced}`,
     );
   });
+
+  await runCase(
+    'S5',
+    'W4-S5-V0122-MOONSHOT',
+    'v0.12.2: readActiveModels skips unsupported provider rows (kimi/moonshot) while RESOLVE_SEATS & mapProviderToFamily stay fail-closed',
+    async () => {
+      // 1) mapProviderToFamily('moonshot') MUST still throw FAIL-CLOSED (REV13)
+      let mapThrew = false;
+      try {
+        mapProviderToFamily('moonshot', 'kimi-k3');
+      } catch (e: any) {
+        mapThrew = /FAIL-CLOSED \(REV13\)/i.test(String(e?.message || e));
+      }
+
+      // 2) createLiveDbTransport().readActiveModels() skips unsupported moonshot row & returns supported seats
+      const liveRows = [
+        { seat: 'kimi', provider: 'moonshot', api_model: 'kimi-k3', active: true, role: 'engine', family: 'moonshot' },
+        { seat: 'minimax4', provider: 'openrouter', api_model: 'minimax/minimax-m4', active: true, role: 'both', family: 'minimax' },
+        { seat: 'spark', provider: 'openrouter', api_model: 'meta/muse-spark', active: true, role: 'both', family: 'meta' },
+        { seat: 'sol', provider: 'openai', api_model: 'gpt-6.1-sol', active: true, role: 'judge', family: 'openai' },
+        { seat: 'qwen4max', provider: 'openrouter', api_model: 'qwen/qwen-4-max', active: true, role: 'judge', family: 'qwen' },
+        { seat: 'chatgpt', provider: 'openai', api_model: 'gpt-6.1-terra', active: true, role: 'judge', family: 'openai' },
+        { seat: 'ergo', provider: 'openrouter', api_model: 'amazon/ergo-1.0', active: true, role: 'judge', family: 'amazon' },
+        { seat: 'sol62', provider: 'openrouter', api_model: 'openai/gpt-6.2-sol', active: true, role: 'enforcer', family: 'openai', can_enforce: true },
+        { seat: 'grok', provider: 'grok', api_model: 'grok-4.7', active: true, role: 'both', family: 'xai', can_enforce: true },
+      ];
+      const warnings: string[] = [];
+      const origWarn = console.warn;
+      console.warn = (...args: unknown[]) => warnings.push(args.map(String).join(' '));
+      let activeModels: ModelSeatConfig[] = [];
+      try {
+        const db = createLiveDbTransport({
+          supabaseUrl: 'http://127.0.0.1:59999',
+          serviceRoleKey: 'test-key',
+          fetchImpl: (async () =>
+            new Response(JSON.stringify(liveRows), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            })) as typeof fetch,
+        });
+        activeModels = await db.readActiveModels();
+      } finally {
+        console.warn = origWarn;
+      }
+      const seatsReturned = activeModels.map(m => m.seat);
+      const skippedKimi = !seatsReturned.includes('kimi') && seatsReturned.length === liveRows.length - 1;
+      const warnedKimi = warnings.some(w => /kimi/i.test(w) && /moonshot/i.test(w));
+
+      // 3) Explicitly selecting kimi as debater or judge STILL fails closed at RESOLVE_SEATS
+      const { transports } = createMockTransports();
+      transports.db.readActiveModels = async () => activeModels;
+      transports.db.readJudgeOrderDetailed = async () => ({
+        panel: ['qwen4max', 'sol', 'chatgpt'],
+        alternate: ['ergo', 'grok'],
+      });
+      transports.db.readJudgeOrder = async () => ['qwen4max', 'sol', 'chatgpt', 'ergo', 'grok'];
+
+      const cpDebKimi = createInitialCheckpoint({
+        run_token: 'ODV1-99122-debkimi',
+        topic: 'Test topic',
+        defender: { engine: 'kimi', profile: 'oracle' },
+        challenger: { engine: 'spark', profile: 'plain' },
+      });
+      let debaterFailedClosed = false;
+      try {
+        await stageResolveSeats(cpDebKimi, transports);
+      } catch (e: any) {
+        debaterFailedClosed = /kimi|not active|unknown|seat/i.test(String(e?.message || e));
+      }
+
+      const cpJudgeKimi = createInitialCheckpoint({
+        run_token: 'ODV1-99122-jdgkimi',
+        topic: 'Test topic',
+        defender: { engine: 'minimax4', profile: 'oracle' },
+        challenger: { engine: 'spark', profile: 'plain' },
+        judges_override: ['kimi', 'sol', 'chatgpt'],
+      });
+      let judgeFailedClosed = false;
+      try {
+        await stageResolveSeats(cpJudgeKimi, transports);
+      } catch (e: any) {
+        judgeFailedClosed = /kimi|not active|unknown|seat|panel/i.test(String(e?.message || e));
+      }
+
+      check(
+        'S5',
+        'W4-S5-V0122-MOONSHOT',
+        'v0.12.2: mapProviderToFamily throws REV13 on moonshot; readActiveModels skips kimi with warning; RESOLVE_SEATS fails closed if kimi selected as debater or judge',
+        mapThrew && skippedKimi && warnedKimi && debaterFailedClosed && judgeFailedClosed,
+        `mapThrew=${mapThrew}, skippedKimi=${skippedKimi} (len=${seatsReturned.length}), warnedKimi=${warnedKimi}, debaterFail=${debaterFailedClosed}, judgeFail=${judgeFailedClosed}`,
+      );
+    },
+  );
 }
 
 async function main(): Promise<void> {
