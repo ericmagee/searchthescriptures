@@ -278,6 +278,7 @@ export interface JudgeSeatOutcome {
   cure_llm_called: boolean;
   fum_called: boolean;
   removed: boolean;
+  parse_failed?: boolean;
   removed_reason?: string | null;
   audit_marks?: string[];
   verdict_raw_before_cure?: string | null;

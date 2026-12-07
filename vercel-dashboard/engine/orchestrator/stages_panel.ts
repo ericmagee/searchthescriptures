@@ -113,6 +113,83 @@ function logSlotProgress(
   console.log(`[debate-engine-ts] stage=${stage} seat=${seat} phase=${phase} ms=${ms} ok=${ok}${extra}`);
 }
 
+type ErrorWithPartialCosts = Error & { partial_costs?: CallCostEntry[] };
+
+function attachPartialCosts(err: unknown, costs: CallCostEntry[]): Error {
+  const base = err instanceof Error ? err : new Error(String(err));
+  if (!costs.length) return base;
+  const existing = Array.isArray((base as ErrorWithPartialCosts).partial_costs)
+    ? (base as ErrorWithPartialCosts).partial_costs!
+    : [];
+  const merged = existing.length ? [...existing, ...costs.filter(c => !existing.includes(c))] : [...costs];
+  try {
+    (base as ErrorWithPartialCosts).partial_costs = merged;
+    return base;
+  } catch {
+    const wrapped = new Error(base.message) as ErrorWithPartialCosts;
+    wrapped.partial_costs = merged;
+    return wrapped;
+  }
+}
+
+function collectPartialCosts(err: unknown, target: CallCostEntry[]): void {
+  if (!err || typeof err !== 'object') return;
+  const list = (err as { partial_costs?: unknown }).partial_costs;
+  if (!Array.isArray(list)) return;
+  for (const c of list) {
+    if (c && typeof c === 'object') target.push(c as CallCostEntry);
+  }
+}
+
+function buildAltProviderErrorOutcome(
+  seatCfg: Pick<ModelSeatConfig, 'seat' | 'fam' | 'api_model'>,
+  role: JudgeSeatOutcome['role'],
+  code: string,
+  errMessage: string,
+  conversationMessages: Array<{ role: string; content: string }>,
+  existingOutcome?: JudgeSeatOutcome | null,
+): JudgeSeatOutcome {
+  const detail = String(errMessage || 'provider/transport error').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const reason = `${code}: ${detail}`;
+  const auditMark = `[AUDIT v61: ${code} -- SEAT: ${seatCfg.seat}; REASON: ${detail} ; END]`;
+  if (existingOutcome) {
+    return {
+      ...existingOutcome,
+      drv_uncured: Math.max(1, Number(existingOutcome.drv_uncured || 0)),
+      removed: true,
+      parse_failed: true,
+      removed_reason: reason,
+      audit_marks: [...(existingOutcome.audit_marks || []), auditMark],
+    };
+  }
+  return {
+    seat: seatCfg.seat,
+    pool_seat: seatCfg.seat,
+    fam: seatCfg.fam,
+    api_model: seatCfg.api_model,
+    role,
+    raw_text: '',
+    framework_verdict: 'UNPARSEABLE',
+    defense_standing: 'UNKNOWN',
+    challenge_standing: 'UNKNOWN',
+    conceded_links: 0,
+    challenger_conceded_links: 0,
+    engine_result_word: null,
+    finish_reason: 'error',
+    drv_items: [],
+    drv_uncured: 1,
+    cure_skipped_trial_only: false,
+    cure_llm_called: false,
+    fum_called: false,
+    removed: true,
+    parse_failed: true,
+    removed_reason: reason,
+    audit_marks: [auditMark],
+    verdict_raw_before_cure: '',
+    conversation_messages: conversationMessages,
+  };
+}
+
 function seatMaxTokens(seatCfg?: Pick<ModelSeatConfig, 'max_tokens'> | null): number {
   const n = Number(seatCfg?.max_tokens || 0);
   return n > 0 ? n : DEFAULT_PANEL_MAX_TOKENS;
@@ -376,7 +453,8 @@ async function callEnforcerWithFailover(
       );
     }
   }
-  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr || `${stage}: all enforcers failed`));
+  const finalErr = lastErr instanceof Error ? lastErr : new Error(String(lastErr || `${stage}: all enforcers failed`));
+  throw attachPartialCosts(finalErr, costs);
 }
 
 function buildAuditOptsForCheckpoint(cp: DebateCheckpoint): Omit<DeterministicCureAuditOptions, 'rounds'> {
@@ -837,7 +915,7 @@ async function callJudgeWithEmptyRetry(
   seatCfg: ModelSeatConfig,
   cacheKey: string,
   messages: Array<{ role: string; content: string }>,
-  opts: { timeoutMs?: number; emptyRetryElapsedCapMs?: number; runToken?: string } = {},
+  opts: { timeoutMs?: number; emptyRetryElapsedCapMs?: number; runToken?: string; stepStartMs?: number } = {},
 ): Promise<{
   res: LlmCallResponse;
   retried: boolean;
@@ -848,6 +926,7 @@ async function callJudgeWithEmptyRetry(
   const timeoutMs = opts.timeoutMs ?? PANEL_CALL_TIMEOUT_MS;
   const elapsedCapMs = opts.emptyRetryElapsedCapMs ?? EMPTY_RETRY_ELAPSED_CAP_MS;
   const t0 = Date.now();
+  const budgetStartMs = opts.stepStartMs ?? t0;
   const attempt1 = await transports.llm.call({
     stage,
     seat: seatCfg.seat,
@@ -864,7 +943,7 @@ async function callJudgeWithEmptyRetry(
 
   let res = attempt1;
   let retried = false;
-  const firstElapsed = Date.now() - t0;
+  const stepElapsed = Math.max(0, Date.now() - budgetStartMs);
 
   // Wire handlers/panel_empty_retry.ts (`planPanelEmptyRetries` + `collectPanelEmptyRetries`)
   const synthEnvelope: Record<string, unknown> =
@@ -885,20 +964,25 @@ async function callJudgeWithEmptyRetry(
     panel_judges_collect: [{ ppj_slot: 1, ppj_provider: seatCfg.fam, response: synthEnvelope }],
   });
 
-  if (retryPlan.retry_needed && !String(attempt1.text || '').trim() && firstElapsed < elapsedCapMs) {
+  if (retryPlan.retry_needed && !String(attempt1.text || '').trim() && stepElapsed < elapsedCapMs) {
     retried = true;
-    const emptyRetryTimeoutMs = Math.min(timeoutMs, Math.max(60_000, 740_000 - firstElapsed));
-    const attempt2 = await transports.llm.call({
-      stage: `${stage}_EMPTY_RETRY`,
-      seat: seatCfg.seat,
-      fam: seatCfg.fam,
-      model: seatCfg.api_model,
-      max_tokens: maxTok,
-      timeout_ms: emptyRetryTimeoutMs,
-      cache_key: cacheKey,
-      conv_id: cacheKey,
-      messages,
-    });
+    const emptyRetryTimeoutMs = Math.min(timeoutMs, Math.max(60_000, 740_000 - stepElapsed));
+    let attempt2: LlmCallResponse;
+    try {
+      attempt2 = await transports.llm.call({
+        stage: `${stage}_EMPTY_RETRY`,
+        seat: seatCfg.seat,
+        fam: seatCfg.fam,
+        model: seatCfg.api_model,
+        max_tokens: maxTok,
+        timeout_ms: emptyRetryTimeoutMs,
+        cache_key: cacheKey,
+        conv_id: cacheKey,
+        messages,
+      });
+    } catch (retryErr) {
+      throw attachPartialCosts(retryErr, costs);
+    }
     costs.push(toCallCostEntry(`${stage}_EMPTY_RETRY`, seatCfg.seat, seatCfg.api_model, attempt2));
     const retryEnvelope: Record<string, unknown> =
       attempt2.raw && typeof attempt2.raw === 'object'
@@ -1462,6 +1546,7 @@ export async function stageEarlyAlternate(
   const newCosts = [...cp.call_costs];
   const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
   const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
+  const eaStepStartMs = Date.now();
   try {
     // W1 N3: EARLY_ALTERNATE runs before PANEL_RESERVE_SUB, so never pull cp.seats.reserve here;
     // unused reserve fold-back runs strictly post-panel inside buildAvailableAlternateCandidates.
@@ -1553,7 +1638,7 @@ export async function stageEarlyAlternate(
       cand,
       `${cp.run_token}:judge:${cand.seat}`,
       msgs,
-      { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token },
+      { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token, stepStartMs: eaStepStartMs },
     );
     const eaMs = Math.max(1, Date.now() - eaT0);
     for (const c of costs) newCosts.push(c);
@@ -1609,6 +1694,7 @@ export async function stageEarlyAlternate(
       };
     }
   } catch (err) {
+    collectPartialCosts(err, newCosts);
     logSlotProgress('EARLY_ALTERNATE', 'all', 'fail_open', 0, false, String(err instanceof Error ? err.message : err).slice(0, 120));
   }
   return {
@@ -1680,7 +1766,7 @@ export async function stagePanelJudging(
           seatCfg,
           `${cp.run_token}:judge:${p.seat}`,
           msgs,
-          { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token },
+          { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token, stepStartMs: slotT0 },
         );
         logSlotProgress('PANEL_JUDGING', p.seat, 'judge', Date.now() - jT0, true, retried ? 'retried=true' : undefined);
         for (const c of callCosts) newCosts.push(c);
@@ -1704,6 +1790,7 @@ export async function stagePanelJudging(
         const audited = runPanelPayloadsForSeat(parsed, cp.rounds, buildAuditOptsForCheckpoint(cp));
         return { ok: true as const, idx, outcome: audited.outcome };
       } catch (err) {
+        collectPartialCosts(err, newCosts);
         const reason = err instanceof Error ? err.message : String(err);
         logSlotProgress('PANEL_JUDGING', p.seat, 'fail', Date.now() - slotT0, false, reason.slice(0, 120));
         return {
@@ -1885,7 +1972,7 @@ export async function stagePanelReserveSub(
         cand,
         `${cp.run_token}:judge:${cand.seat}`,
         reserveMsgs,
-        { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token },
+        { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token, stepStartMs: stageT0 },
       );
       res = called.res;
       retried = called.retried;
@@ -1899,6 +1986,7 @@ export async function stagePanelReserveSub(
         retried ? 'retried=true' : undefined,
       );
     } catch (callErr) {
+      collectPartialCosts(callErr, newCosts);
       const errMsg = callErr instanceof Error ? callErr.message : String(callErr);
       logSlotProgress('PANEL_RESERVE_SUB', cand.seat, 'judge_fail', Date.now() - jT0, false, errMsg.slice(0, 120));
       rejectedSubs.push(`${cand.seat}:CALL_ERR(${errMsg.slice(0, 60)})`);
@@ -2047,7 +2135,13 @@ async function runJudgeEnforcerForSeats(
       .join('\n\n');
     const msgs = buildEnforcerFollowupMessages(itemsText);
     const ks3Stage = stagePrefix === 'PANEL' ? 'ENFORCERS' : `${stagePrefix}_KS3_ENFORCER`;
-    const called = await callEnforcerWithFailover(cp, transports, ks3Stage, 'enforcer', msgs);
+    let called: Awaited<ReturnType<typeof callEnforcerWithFailover>>;
+    try {
+      called = await callEnforcerWithFailover(cp, transports, ks3Stage, 'enforcer', msgs);
+    } catch (err) {
+      collectPartialCosts(err, newCosts);
+      throw attachPartialCosts(err, newCosts);
+    }
     ks3Reply = called.res.text;
     for (const c of called.costs) newCosts.push(c);
   }
@@ -2139,13 +2233,19 @@ async function runJudgeEnforcerForSeats(
     const callBatch = async (b: EnforcerBuildBatch, batchIdx: number) => {
       const msgs = b.body?.messages || [];
       const bT0 = Date.now();
-      const called = await callEnforcerWithFailover(
-        cp,
-        transports,
-        batchIdx === 0 ? enfStage : `${enfStage}_BATCH_${batchIdx + 1}`,
-        'judge_enforcer',
-        msgs,
-      );
+      let called: Awaited<ReturnType<typeof callEnforcerWithFailover>>;
+      try {
+        called = await callEnforcerWithFailover(
+          cp,
+          transports,
+          batchIdx === 0 ? enfStage : `${enfStage}_BATCH_${batchIdx + 1}`,
+          'judge_enforcer',
+          msgs,
+        );
+      } catch (err) {
+        collectPartialCosts(err, newCosts);
+        throw attachPartialCosts(err, newCosts);
+      }
       logSlotProgress(enfStage, called.seat.seat, batchIdx === 0 ? 'enforcer_primer' : 'enforcer_rest', Date.now() - bT0, true, `items=${b.ids?.length || 0}`);
       for (const c of called.costs) newCosts.push(c);
       return called.res;
@@ -2556,13 +2656,19 @@ async function runSeatRereadAndGateFromPending(
         .join('\n\n');
     const rrMsgs = buildRereadMessages(cp.rounds, rrBlock);
     const rrT0 = Date.now();
-    const rrCalled = await callEnforcerWithFailover(
-      cp,
-      transports,
-      `${stagePrefix}_REREAD`,
-      'judge_enforcer',
-      rrMsgs,
-    );
+    let rrCalled: Awaited<ReturnType<typeof callEnforcerWithFailover>>;
+    try {
+      rrCalled = await callEnforcerWithFailover(
+        cp,
+        transports,
+        `${stagePrefix}_REREAD`,
+        'judge_enforcer',
+        rrMsgs,
+      );
+    } catch (err) {
+      collectPartialCosts(err, costs);
+      throw attachPartialCosts(err, costs);
+    }
     const rrRes = rrCalled.res;
     logSlotProgress(`${stagePrefix}_REREAD`, rrCalled.seat.seat, 'reread', Date.now() - rrT0, true, `for=${outcome.seat}`);
     for (const c of rrCalled.costs) costs.push(c);
@@ -2691,17 +2797,22 @@ async function runSeatRereadAndGateFromPending(
     );
     const gateMessages = [...thread, { role: 'user', content: gatePrompt }];
     const gT0 = Date.now();
-    const gateRes = await transports.llm.call({
-      stage: `${stagePrefix}_GATE`,
-      seat: outcome.seat,
-      fam: outcome.fam,
-      model: outcome.api_model,
-      max_tokens: maxTok,
-      timeout_ms: PANEL_CALL_TIMEOUT_MS,
-      cache_key: cacheKey,
-      conv_id: cacheKey,
-      messages: gateMessages,
-    });
+    let gateRes: LlmCallResponse;
+    try {
+      gateRes = await transports.llm.call({
+        stage: `${stagePrefix}_GATE`,
+        seat: outcome.seat,
+        fam: outcome.fam,
+        model: outcome.api_model,
+        max_tokens: maxTok,
+        timeout_ms: PANEL_CALL_TIMEOUT_MS,
+        cache_key: cacheKey,
+        conv_id: cacheKey,
+        messages: gateMessages,
+      });
+    } catch (err) {
+      throw attachPartialCosts(err, costs);
+    }
     logSlotProgress(`${stagePrefix}_GATE`, outcome.seat, 'gate', Date.now() - gT0, true, `items=${preGate.gate_items.length}`);
     costs.push(toCallCostEntry(`${stagePrefix}_GATE`, outcome.seat, outcome.api_model, gateRes));
     thread = [...gateMessages, { role: 'assistant', content: gateRes.text }];
@@ -3206,6 +3317,7 @@ export async function stageAltAccept(
       if (acceptedPool.length >= needed) break;
       let altPe: PostureExchange | null = updatedPostureExchanges[cand.seat] || null;
       if (!altPe && updatedPostureAccepted[cand.seat] !== true) {
+        const pT0 = Date.now();
         const lazy = await ensureLazyPostureAccepted(cp, cand, transports);
         for (const c of lazy.costs) newCosts.push(c);
         if (lazy.exchange) {
@@ -3215,6 +3327,14 @@ export async function stageAltAccept(
         } else {
           updatedPostureAccepted[cand.seat] = false;
         }
+        logSlotProgress(
+          stageName,
+          cand.seat,
+          'posture',
+          Date.now() - pT0,
+          Boolean(lazy.exchange?.placed),
+          lazy.exchange?.status || 'ERROR',
+        );
       }
       if (updatedPostureAccepted[cand.seat] !== true && (!altPe || !altPe.placed)) {
         continue;
@@ -3280,6 +3400,7 @@ export async function stageAltJudge(
     return { ...cp, stage_cursor: anyRunnable ? 'ALT_CURE' : 'ALT_FINALIZE' };
   }
 
+  const stepStartMs = Date.now();
   const newCosts = [...cp.call_costs];
   const updatedAltRetryUsed = { ...(cp.alt_retry_used || {}) };
   let updatedEarlyAlt = cp.early_alternate || null;
@@ -3326,6 +3447,7 @@ export async function stageAltJudge(
         logSlotProgress(active.stage_name, seatCfg.seat, 'early_alt_reuse', 0, true);
       } else {
         const jT0 = Date.now();
+        let providerErrorMsg: string | null = null;
         try {
           const { res, retried, costs: altCosts } = await callJudgeWithEmptyRetry(
             transports,
@@ -3333,14 +3455,15 @@ export async function stageAltJudge(
             seatCfg,
             `${cp.run_token}:judge:${seatCfg.seat}`,
             msgs,
-            { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token },
+            { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token, stepStartMs },
           );
           logSlotProgress(active.stage_name, seatCfg.seat, 'judge', Date.now() - jT0, true, retried ? 'retried=true' : undefined);
           for (const c of altCosts) newCosts.push(c);
           rawText = res.text;
           finishReason = res.finish_reason ?? null;
         } catch (err) {
-          const elapsedMs = Date.now() - jT0;
+          collectPartialCosts(err, newCosts);
+          const elapsedMs = Math.max(0, Date.now() - stepStartMs);
           const errStr = err instanceof Error ? err.message : String(err);
           if (
             !updatedAltRetryUsed[seatCfg.seat] &&
@@ -3349,20 +3472,51 @@ export async function stageAltJudge(
           ) {
             updatedAltRetryUsed[seatCfg.seat] = true;
             const catchRetryTimeoutMs = Math.min(PANEL_CALL_TIMEOUT_MS, Math.max(60_000, 740_000 - elapsedMs));
-            const retryCall = await callJudgeWithEmptyRetry(
-              transports,
-              `${active.stage_name}_RETRY`,
-              seatCfg,
-              `${cp.run_token}:judge:${seatCfg.seat}`,
-              msgs,
-              { timeoutMs: catchRetryTimeoutMs, runToken: cp.run_token },
-            );
-            for (const c of retryCall.costs) newCosts.push(c);
-            rawText = retryCall.res.text;
-            finishReason = retryCall.res.finish_reason ?? null;
+            try {
+              const retryCall = await callJudgeWithEmptyRetry(
+                transports,
+                `${active.stage_name}_RETRY`,
+                seatCfg,
+                `${cp.run_token}:judge:${seatCfg.seat}`,
+                msgs,
+                { timeoutMs: catchRetryTimeoutMs, runToken: cp.run_token, stepStartMs },
+              );
+              logSlotProgress(
+                `${active.stage_name}_RETRY`,
+                seatCfg.seat,
+                'judge_retry',
+                Date.now() - jT0,
+                true,
+                retryCall.retried ? 'retried=true' : undefined,
+              );
+              for (const c of retryCall.costs) newCosts.push(c);
+              rawText = retryCall.res.text;
+              finishReason = retryCall.res.finish_reason ?? null;
+            } catch (retryErr) {
+              collectPartialCosts(retryErr, newCosts);
+              const retryErrStr = retryErr instanceof Error ? retryErr.message : String(retryErr);
+              providerErrorMsg = `retry failed: ${retryErrStr}`;
+            }
           } else {
-            throw err;
+            providerErrorMsg = errStr;
           }
+        }
+        if (providerErrorMsg) {
+          logSlotProgress(
+            active.stage_name,
+            seatCfg.seat,
+            'provider_error',
+            Date.now() - jT0,
+            false,
+            providerErrorMsg.slice(0, 180),
+          );
+          return buildAltProviderErrorOutcome(
+            seatCfg,
+            active.role,
+            'ALT_JUDGE_PROVIDER_ERROR',
+            providerErrorMsg,
+            usedMsgs,
+          );
         }
       }
 
@@ -3382,7 +3536,7 @@ export async function stageAltJudge(
     }),
   );
 
-  const anyRunnable = judgedOutcomes.some(o => !o.parse_failed);
+  const anyRunnable = judgedOutcomes.some(o => !o.parse_failed && !o.removed);
   return {
     ...cp,
     early_alternate: updatedEarlyAlt,
@@ -3411,7 +3565,14 @@ export async function stageAltCure(
     return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
   }
   if (active.completed_sub_stages?.includes('ALT_CURE')) {
-    return { ...cp, stage_cursor: active.fum_seats?.length ? 'ALT_FUM' : 'ALT_ENFORCE' };
+    return {
+      ...cp,
+      stage_cursor: active.fum_seats?.length
+        ? 'ALT_FUM'
+        : active.outcomes.some(o => !o.removed)
+          ? 'ALT_ENFORCE'
+          : 'ALT_FINALIZE',
+    };
   }
 
   const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.verse_sheets);
@@ -3423,7 +3584,7 @@ export async function stageAltCure(
 
   const updatedOutcomes = await Promise.all(
     active.outcomes.map(async outcome => {
-      if (outcome.parse_failed) return outcome;
+      if (outcome.parse_failed || outcome.removed) return outcome;
       const filtered = filterCurePromptItems(outcome.drv_items, cp.flags.cure_trial_resend);
       if (filtered.skipLlm) {
         const evaluated = runCureEvaluate(outcome, null, cp.flags, cp.rounds, { sentenceUnits });
@@ -3456,17 +3617,32 @@ export async function stageAltCure(
       const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
 
       const cureT0 = Date.now();
-      const res = await transports.llm.call({
-        stage: stageLabel,
-        seat: outcome.seat,
-        fam: outcome.fam,
-        model: outcome.api_model,
-        max_tokens: maxTok,
-        timeout_ms: PANEL_CURE_TIMEOUT_MS,
-        cache_key: cacheKey,
-        conv_id: cacheKey,
-        messages: cureMessages,
-      });
+      let res: LlmCallResponse;
+      try {
+        res = await transports.llm.call({
+          stage: stageLabel,
+          seat: outcome.seat,
+          fam: outcome.fam,
+          model: outcome.api_model,
+          max_tokens: maxTok,
+          timeout_ms: PANEL_CURE_TIMEOUT_MS,
+          cache_key: cacheKey,
+          conv_id: cacheKey,
+          messages: cureMessages,
+        });
+      } catch (err) {
+        collectPartialCosts(err, newCosts);
+        const errStr = err instanceof Error ? err.message : String(err);
+        logSlotProgress(stageLabel, outcome.seat, 'provider_error', Date.now() - cureT0, false, errStr.slice(0, 180));
+        return buildAltProviderErrorOutcome(
+          { seat: outcome.seat, fam: outcome.fam, api_model: outcome.api_model },
+          outcome.role,
+          'ALT_CURE_PROVIDER_ERROR',
+          errStr,
+          outcome.conversation_messages || [],
+          outcome,
+        );
+      }
       logSlotProgress(stageLabel, outcome.seat, 'cure', Date.now() - cureT0, true);
       newCosts.push(toCallCostEntry(stageLabel, outcome.seat, outcome.api_model, res));
 
@@ -3556,17 +3732,37 @@ export async function stageAltFum(
       const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
 
       const fumT0 = Date.now();
-      const fumRes = await transports.llm.call({
-        stage: `${stageLabel}_FUM`,
-        seat: outcome.seat,
-        fam: outcome.fam,
-        model: outcome.api_model,
-        max_tokens: maxTok,
-        timeout_ms: PANEL_CURE_TIMEOUT_MS,
-        cache_key: cacheKey,
-        conv_id: cacheKey,
-        messages: fumMessages,
-      });
+      let fumRes: LlmCallResponse;
+      try {
+        fumRes = await transports.llm.call({
+          stage: `${stageLabel}_FUM`,
+          seat: outcome.seat,
+          fam: outcome.fam,
+          model: outcome.api_model,
+          max_tokens: maxTok,
+          timeout_ms: PANEL_CURE_TIMEOUT_MS,
+          cache_key: cacheKey,
+          conv_id: cacheKey,
+          messages: fumMessages,
+        });
+      } catch (err) {
+        collectPartialCosts(err, newCosts);
+        const errStr = err instanceof Error ? err.message : String(err);
+        logSlotProgress(`${stageLabel}_FUM`, outcome.seat, 'provider_error', Date.now() - fumT0, false, errStr.slice(0, 180));
+        const failedOutcome = buildAltProviderErrorOutcome(
+          { seat: outcome.seat, fam: outcome.fam, api_model: outcome.api_model },
+          outcome.role,
+          'ALT_FUM_PROVIDER_ERROR',
+          errStr,
+          outcome.conversation_messages || [],
+          outcome,
+        );
+        const origCurePrompt = active.cure_prompts?.[outcome.seat] || fumPrompt;
+        for (const l of buildCureLogRows(cp.run_token, failedOutcome, 'alternate', origCurePrompt, null)) {
+          newLogs.push(l);
+        }
+        return failedOutcome;
+      }
       logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
       newCosts.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
 
@@ -3627,22 +3823,52 @@ export async function stageAltEnforce(
     };
   }
 
-  const enfAlt = await runJudgeEnforcerForSeats(cp, active.outcomes, transports, 'alternate', active.stage_name);
-  const newCosts = [...cp.call_costs, ...enfAlt.costs];
-  const newLogs = [...cp.enforcer_log, ...enfAlt.logs];
-  const anyLive = enfAlt.outcomes.some(o => !o.removed);
+  const enfT0 = Date.now();
+  try {
+    const enfAlt = await runJudgeEnforcerForSeats(cp, active.outcomes, transports, 'alternate', active.stage_name);
+    const newCosts = [...cp.call_costs, ...enfAlt.costs];
+    const newLogs = [...cp.enforcer_log, ...enfAlt.logs];
+    const anyLive = enfAlt.outcomes.some(o => !o.removed);
 
-  return {
-    ...cp,
-    call_costs: newCosts,
-    enforcer_log: newLogs,
-    active_alt_pass: {
-      ...active,
-      outcomes: enfAlt.outcomes,
-      completed_sub_stages: markAltSubStage(active, 'ALT_ENFORCE'),
-    },
-    stage_cursor: anyLive ? 'ALT_SENDBACK' : 'ALT_FINALIZE',
-  };
+    return {
+      ...cp,
+      call_costs: newCosts,
+      enforcer_log: newLogs,
+      active_alt_pass: {
+        ...active,
+        outcomes: enfAlt.outcomes,
+        completed_sub_stages: markAltSubStage(active, 'ALT_ENFORCE'),
+      },
+      stage_cursor: anyLive ? 'ALT_SENDBACK' : 'ALT_FINALIZE',
+    };
+  } catch (err) {
+    const newCosts = [...cp.call_costs];
+    collectPartialCosts(err, newCosts);
+    const errStr = err instanceof Error ? err.message : String(err);
+    logSlotProgress(`${active.stage_name}_ENFORCER`, 'all', 'provider_error', Date.now() - enfT0, false, errStr.slice(0, 180));
+    const failedOutcomes = active.outcomes.map(o =>
+      o.removed
+        ? o
+        : buildAltProviderErrorOutcome(
+            { seat: o.seat, fam: o.fam, api_model: o.api_model },
+            o.role,
+            'ALT_ENFORCE_PROVIDER_ERROR',
+            errStr,
+            o.conversation_messages || [],
+            o,
+          ),
+    );
+    return {
+      ...cp,
+      call_costs: newCosts,
+      active_alt_pass: {
+        ...active,
+        outcomes: failedOutcomes,
+        completed_sub_stages: markAltSubStage(active, 'ALT_ENFORCE'),
+      },
+      stage_cursor: 'ALT_FINALIZE',
+    };
+  }
 }
 
 /**
@@ -3668,16 +3894,31 @@ export async function stageAltSendback(
   const updatedOutcomes = await Promise.all(
     active.outcomes.map(async altOutcome => {
       if (altOutcome.removed) return altOutcome;
-      const sb = await runSeatSendBackOnly(cp, altOutcome, transports, active.stage_name);
-      for (const c of sb.costs) newCosts.push(c);
-      if (sb.pending) {
-        pendingSb.push(sb.pending);
-        return altOutcome;
+      const sbT0 = Date.now();
+      try {
+        const sb = await runSeatSendBackOnly(cp, altOutcome, transports, active.stage_name);
+        for (const c of sb.costs) newCosts.push(c);
+        if (sb.pending) {
+          pendingSb.push(sb.pending);
+          return altOutcome;
+        }
+        return applyErt386AndCpdSync(altOutcome, {
+          conceded_links: altOutcome.conceded_links,
+          challenger_conceded_links: altOutcome.challenger_conceded_links,
+        });
+      } catch (err) {
+        collectPartialCosts(err, newCosts);
+        const errStr = err instanceof Error ? err.message : String(err);
+        logSlotProgress(`${active.stage_name}_SENDBACK`, altOutcome.seat, 'provider_error', Date.now() - sbT0, false, errStr.slice(0, 180));
+        return buildAltProviderErrorOutcome(
+          { seat: altOutcome.seat, fam: altOutcome.fam, api_model: altOutcome.api_model },
+          altOutcome.role,
+          'ALT_SENDBACK_PROVIDER_ERROR',
+          errStr,
+          altOutcome.conversation_messages || [],
+          altOutcome,
+        );
       }
-      return applyErt386AndCpdSync(altOutcome, {
-        conceded_links: altOutcome.conceded_links,
-        challenger_conceded_links: altOutcome.challenger_conceded_links,
-      });
     }),
   );
 
@@ -3731,29 +3972,44 @@ export async function stageAltRereadGate(
     active.outcomes.map(async altOutcome => {
       const pending = pendingBySeat.get(altOutcome.seat);
       if (!pending || altOutcome.removed) return altOutcome;
-      const rg = await runSeatRereadAndGateFromPending(
-        cp,
-        altOutcome,
-        pending,
-        transports,
-        'alternate',
-        active.stage_name,
-      );
-      for (const c of rg.costs) newCosts.push(c);
-      for (const l of rg.logs) newLogs.push(l);
-      if (rg.lateGateItems.length > 0) {
-        pendingLate.push({
-          seat: altOutcome.seat,
-          role: 'alternate',
-          stage_prefix: active.stage_name,
-          tail: pending.tail,
-          late_items: rg.lateGateItems as unknown as Array<Record<string, unknown>>,
+      const rgT0 = Date.now();
+      try {
+        const rg = await runSeatRereadAndGateFromPending(
+          cp,
+          altOutcome,
+          pending,
+          transports,
+          'alternate',
+          active.stage_name,
+        );
+        for (const c of rg.costs) newCosts.push(c);
+        for (const l of rg.logs) newLogs.push(l);
+        if (rg.lateGateItems.length > 0) {
+          pendingLate.push({
+            seat: altOutcome.seat,
+            role: 'alternate',
+            stage_prefix: active.stage_name,
+            tail: pending.tail,
+            late_items: rg.lateGateItems as unknown as Array<Record<string, unknown>>,
+          });
+        }
+        return applyErt386AndCpdSync(rg.outcome, {
+          conceded_links: altOutcome.conceded_links,
+          challenger_conceded_links: altOutcome.challenger_conceded_links,
         });
+      } catch (err) {
+        collectPartialCosts(err, newCosts);
+        const errStr = err instanceof Error ? err.message : String(err);
+        logSlotProgress(`${active.stage_name}_GATE`, altOutcome.seat, 'provider_error', Date.now() - rgT0, false, errStr.slice(0, 180));
+        return buildAltProviderErrorOutcome(
+          { seat: altOutcome.seat, fam: altOutcome.fam, api_model: altOutcome.api_model },
+          altOutcome.role,
+          'ALT_REREAD_GATE_PROVIDER_ERROR',
+          errStr,
+          altOutcome.conversation_messages || [],
+          altOutcome,
+        );
       }
-      return applyErt386AndCpdSync(rg.outcome, {
-        conceded_links: altOutcome.conceded_links,
-        challenger_conceded_links: altOutcome.challenger_conceded_links,
-      });
     }),
   );
 
@@ -3803,22 +4059,37 @@ export async function stageAltLateGate(
   const updatedOutcomes = await Promise.all(
     active.outcomes.map(async altOutcome => {
       const pending = lateBySeat.get(altOutcome.seat);
-      if (!pending) return altOutcome;
-      const lg = await runSeatLateGate(
-        cp,
-        altOutcome,
-        pending.late_items as unknown as GateItemSpec[],
-        pending.tail,
-        transports,
-        'alternate',
-        active.stage_name,
-      );
-      for (const c of lg.costs) newCosts.push(c);
-      for (const l of lg.logs) newLogs.push(l);
-      return applyErt386AndCpdSync(lg.outcome, {
-        conceded_links: altOutcome.conceded_links,
-        challenger_conceded_links: altOutcome.challenger_conceded_links,
-      });
+      if (!pending || altOutcome.parse_failed) return altOutcome;
+      const lgT0 = Date.now();
+      try {
+        const lg = await runSeatLateGate(
+          cp,
+          altOutcome,
+          pending.late_items as unknown as GateItemSpec[],
+          pending.tail,
+          transports,
+          'alternate',
+          active.stage_name,
+        );
+        for (const c of lg.costs) newCosts.push(c);
+        for (const l of lg.logs) newLogs.push(l);
+        return applyErt386AndCpdSync(lg.outcome, {
+          conceded_links: altOutcome.conceded_links,
+          challenger_conceded_links: altOutcome.challenger_conceded_links,
+        });
+      } catch (err) {
+        collectPartialCosts(err, newCosts);
+        const errStr = err instanceof Error ? err.message : String(err);
+        logSlotProgress(`${active.stage_name}_LATE_GATE`, altOutcome.seat, 'provider_error', Date.now() - lgT0, false, errStr.slice(0, 180));
+        return buildAltProviderErrorOutcome(
+          { seat: altOutcome.seat, fam: altOutcome.fam, api_model: altOutcome.api_model },
+          altOutcome.role,
+          'ALT_LATE_GATE_PROVIDER_ERROR',
+          errStr,
+          altOutcome.conversation_messages || [],
+          altOutcome,
+        );
+      }
     }),
   );
 

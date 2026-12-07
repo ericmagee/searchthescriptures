@@ -9,7 +9,8 @@ export type ProviderFamily =
   | 'anthropic'
   | 'meta'
   | 'deepseek'
-  | 'mimo';
+  | 'mimo'
+  | 'zai';
 
 export interface StructuredSchemaSpec {
   name: string;
@@ -438,6 +439,7 @@ export function stripDirectModelPrefix(fam: ProviderFamily, model: string): stri
   if (fam === 'mimo') return m.replace(/^xiaomi\//i, '');
   if (fam === 'qwen') return m.replace(/^qwen\//i, '');
   if (fam === 'meta') return m.replace(/^meta\//i, '');
+  if (fam === 'zai') return m.replace(/^(?:z-ai|zai|zhipu)\//i, '');
   return m;
 }
 
@@ -594,8 +596,8 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
     };
   }
 
-  // Grok / DeepSeek / MiMo / Qwen / Meta direct (live Prepare Direct Request L386-401: allow-listed keys + flatten)
-  if (fam === 'grok' || fam === 'deepseek' || fam === 'mimo' || fam === 'qwen' || fam === 'meta') {
+  // Grok / DeepSeek / MiMo / Qwen / Meta / Z.AI direct (live Prepare Direct Request L386-401: allow-listed keys + flatten)
+  if (fam === 'grok' || fam === 'deepseek' || fam === 'mimo' || fam === 'qwen' || fam === 'meta' || fam === 'zai') {
     const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);
     const req: Record<string, unknown> = {
       model: cleanModel,

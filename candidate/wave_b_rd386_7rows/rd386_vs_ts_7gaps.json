@@ -1,0 +1,751 @@
+{
+  "artifact": "Wave B Pre-Build Comparison: Live n8n Rev 49 rd386 vs TS v0.13.0 applyErt386AndCpdSync (7 Gap Rows + W1 VOID & LIB[513-514] Audits)",
+  "generated_from": {
+    "stored_judgments": "inputs/wave_b_8runs/judgments_8runs.json",
+    "live_n8n_snapshot": "live_snapshots/wf_main_rev49_readback.json",
+    "ts_runtime_source": "supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts (applyErt386AndCpdSync, L762-802)"
+  },
+  "summary": {
+    "total_rows_audited": 24,
+    "n8n_rows_audited": 18,
+    "ts_rows_audited": 6,
+    "live_n8n_rd386_vs_stored_v61_exact_match": "18/18",
+    "ts_v013_vs_live_rd386_n8n_match": "11/18",
+    "ts_v013_vs_live_rd386_all24_match": "17/24",
+    "gap_count": 7,
+    "gap_row_ids": [
+      1336,
+      1338,
+      1339,
+      1343,
+      1345,
+      1346,
+      1352
+    ],
+    "delta_classes": {
+      "HELD_DEFENSE_STANDING_CONDITION_INVERTED": [
+        1336
+      ],
+      "BROKEN_ASK517_S5_UNMAPPED_CEC_CHALLENGER_BREAK": [
+        1338
+      ],
+      "BROKEN_ASK517_S5_COLLISION_CHALLENGER_BREAK": [
+        1339
+      ],
+      "BROKEN_ASK586_J1_KEYSTONE_STANDS": [
+        1343,
+        1345,
+        1346
+      ],
+      "HELD_SELF_SUPPORTED_0V0_NO_CHALLENGER_BREAK": [
+        1352
+      ]
+    }
+  },
+  "gap_rows": [
+    {
+      "id": 1336,
+      "run_token": "ODV1-45417-k2lrw0mk",
+      "debate_id": "036ed552-61ac-4dcb-8a51-0a7aea951fc4",
+      "judge_seat": "minimax4",
+      "judge_api_model": "minimax/minimax-m4",
+      "stored_db_fields": {
+        "verdict_tag": "HELD",
+        "defense_standing": "PROP-DEPENDENT",
+        "challenge_standing": "COLLAPSED",
+        "conceded_links": 1,
+        "challenger_conceded_links": 4,
+        "drv_uncured": 0,
+        "truncated": false
+      },
+      "extracted_judgment_inputs": {
+        "judge_prose_result_word": "UNDERDETERMINED",
+        "judge_result_line": "RESULT: UNDERDETERMINED -- The text supports the challenger's reading, but both sides left most of the premises listed against them unexhibited, so the broken defense does not produce a self-supported challenger win.",
+        "judge_keystone_line": "KEYSTONE: D5 -- STANDS -- D5 vs C2, D5 vs C3, D5 vs C4, D5 vs C5 and D5 vs C6 are UNDERDETERMINED, and Premise 1 is spared -- [L1] Matthew 1:18 “before they came together, she was found with child of the Holy Ghost” | [L2] ginosko (G1097): “to ‘know’” [CR3] | [L3] Matthew 1:24 “took unto him his wife” | [L3] Matthew 1:25 “And knew her not till she had brought forth her firstborn son” | [L3] Mark 3:20 “And the multitude cometh together again” | [L3] Luke 1:35 “The Holy Ghost shall come upon thee” | [L4] “The record leaves open whether the Holy Ghost alone begot the child or whether Joseph's prior knowing is also required.”",
+        "keystone_grade_ks586": "STANDS",
+        "effective_broken_lines": [],
+        "cec_unmapped_challenger_breaks": [],
+        "retracted_links": []
+      },
+      "stored_audit_v61": {
+        "word": "DEFENDER WINS",
+        "tag": "[AUDIT v61: ENGINE RESULT -- SEAT: minimax4; WORD: DEFENDER WINS; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT HELD, DEFENSE STANDING PROP-DEPENDENT, CHALLENGE STANDING COLLAPSED, CONCEDED 1 and 4, BROKEN LINES none; END]"
+      },
+      "live_n8n_rev49_rd386": {
+        "word": "DEFENDER WINS",
+        "tie": false,
+        "why": null,
+        "reconstructed_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: minimax4; WORD: DEFENDER WINS; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT HELD, DEFENSE STANDING PROP-DEPENDENT, CHALLENGE STANDING COLLAPSED, CONCEDED 1 and 4, BROKEN LINES none; END]",
+        "matches_stored_v61": true
+      },
+      "ts_v013_applyErt386AndCpdSync": {
+        "word": "UNDERDETERMINED",
+        "audit_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: minimax4; VERDICT: HELD; RESULT: UNDERDETERMINED; DEFENSE: PROP-DEPENDENT; CHALLENGE: COLLAPSED ; END]",
+        "matches_live_rd386": false
+      },
+      "delta_classification": {
+        "class_id": "HELD_DEFENSE_STANDING_CONDITION_INVERTED",
+        "rule_ref": "engine_manual 08.0 + LIB[1286] rd386 (ASK 386)",
+        "exact_reason": "For verdict HELD, live n8n rd386 checks challenge_standing !== SELF-SUPPORTED (or any unretracted CHALLENGER LINK BROKEN): here CHALLENGE STANDING is COLLAPSED (c=4), so rd386 returns DEFENDER WINS even though DEFENSE STANDING is PROP-DEPENDENT (c=1). Current TS applyErt386AndCpdSync instead checks verdict === HELD && defense_standing === SELF-SUPPORTED, ignoring challenge_standing and returning UNDERDETERMINED.",
+        "wave_b_fix_clause": "For HELD, check (cst !== 'SELF-SUPPORTED' || effectiveCol.some(z => z.grade === 'CHALLENGER LINK BROKEN')) -> 'DEFENDER WINS' else 'UNDERDETERMINED', followed by KB-0030 tie check."
+      }
+    },
+    {
+      "id": 1338,
+      "run_token": "ODV1-45606-gzgqo59w",
+      "debate_id": "2d86155a-81e3-4ec1-819e-c4eae07f2c5f",
+      "judge_seat": "qwen4max",
+      "judge_api_model": "qwen/qwen4-max",
+      "stored_db_fields": {
+        "verdict_tag": "BROKEN",
+        "defense_standing": "PROP-DEPENDENT",
+        "challenge_standing": "SELF-SUPPORTED",
+        "conceded_links": 1,
+        "challenger_conceded_links": 0,
+        "drv_uncured": 0,
+        "truncated": false
+      },
+      "extracted_judgment_inputs": {
+        "judge_prose_result_word": "UNDERDETERMINED",
+        "judge_result_line": "RESULT: UNDERDETERMINED -- recomputed after the cure from the cured lines (CLOSE-CONTRADICTION C4 (no collision line names it; counted as one CHALLENGER LINK BROKEN)): BROKEN-1, CHALLENGE STANDING SELF-SUPPORTED.",
+        "judge_keystone_line": "KEYSTONE: D6 -- BROKEN -- the last declared link, \"Yes, Christ had a biological father, Joseph, who knew Mary his wife within the espousal; the child is of his loins\", is graded DEFENDER LINK BROKEN at D6 vs C6 on [L1] Matthew 1:18 \"before they came together, she was found with child of the Holy Ghost\" | [L2] ginosko (G1097): \"to 'know' (absolutely) in a great variety of applications and with many implications.\" [CR3] | [L3] Matthew 1:25 \"And knew her not till she had brought forth her firstborn son\" | [L3] Luke 2:5 \"To be taxed with Mary his espoused wife, being great with child.\" -- DECIDES [L4]: the one knowing word is stated with \"not\" through the pregnancy and the source at the finding is named, so the knowing this link sets before the finding is not the text's (Commitment 8).",
+        "keystone_grade_ks586": "BROKEN",
+        "effective_broken_lines": [
+          "D5 vs C2 DEFENDER LINK BROKEN",
+          "D6 vs C6 DEFENDER LINK BROKEN",
+          "C4 (CLOSE-CONTRADICTION, no collision line names it) CHALLENGER LINK BROKEN"
+        ],
+        "cec_unmapped_challenger_breaks": [
+          {
+            "link": "C4 (CLOSE-CONTRADICTION, no collision line names it)",
+            "grade": "CHALLENGER LINK BROKEN"
+          }
+        ],
+        "retracted_links": []
+      },
+      "stored_audit_v61": {
+        "word": "UNDERDETERMINED",
+        "tag": "[AUDIT v61: ENGINE RESULT -- SEAT: qwen4max; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT BROKEN, DEFENSE STANDING PROP-DEPENDENT, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 1 and 0, BROKEN LINES D5 vs C2 DEFENDER LINK BROKEN, D6 vs C6 DEFENDER LINK BROKEN, C4 (CLOSE-CONTRADICTION, no collision line names it) CHALLENGER LINK BROKEN; END]"
+      },
+      "live_n8n_rev49_rd386": {
+        "word": "UNDERDETERMINED",
+        "tie": false,
+        "why": null,
+        "reconstructed_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: qwen4max; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT BROKEN, DEFENSE STANDING PROP-DEPENDENT, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 1 and 0, BROKEN LINES D5 vs C2 DEFENDER LINK BROKEN, D6 vs C6 DEFENDER LINK BROKEN, C4 (CLOSE-CONTRADICTION, no collision line names it) CHALLENGER LINK BROKEN; END]",
+        "matches_stored_v61": true
+      },
+      "ts_v013_applyErt386AndCpdSync": {
+        "word": "CHALLENGER WINS",
+        "audit_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: qwen4max; VERDICT: BROKEN; RESULT: CHALLENGER WINS; DEFENSE: PROP-DEPENDENT; CHALLENGE: SELF-SUPPORTED ; END]",
+        "matches_live_rd386": false
+      },
+      "delta_classification": {
+        "class_id": "BROKEN_ASK517_S5_UNMAPPED_CEC_CHALLENGER_BREAK",
+        "rule_ref": "ASK 517 S5 (operator 22:26 CST 11-19) + ASK 586 D (__cecU586) + LIB[1286] rd386",
+        "exact_reason": "Verdict is BROKEN with CHALLENGE STANDING = SELF-SUPPORTED (cc=0), BUT Close Enforcer confirmed a closing contradiction on Challenger C4 (\"C4 (CLOSE-CONTRADICTION, no collision line names it) CHALLENGER LINK BROKEN\") surfaced by __cecU586(). Under ASK 517 S5 + ASK 586 D, BROKEN gives CHALLENGER WINS only with ZERO CHALLENGER LINK BROKEN lines (including unmapped confirmed challenger close contradictions), so live rd386 returns UNDERDETERMINED. Current TS applyErt386AndCpdSync checks only cStand === SELF-SUPPORTED and erroneously returns CHALLENGER WINS.",
+        "wave_b_fix_clause": "Port __cecU586() and check !effectiveCol.some(z => z.grade === 'CHALLENGER LINK BROKEN') inside BROKEN branch."
+      }
+    },
+    {
+      "id": 1339,
+      "run_token": "ODV1-45606-gzgqo59w",
+      "debate_id": "2d86155a-81e3-4ec1-819e-c4eae07f2c5f",
+      "judge_seat": "sol",
+      "judge_api_model": "openai/gpt-6.1-sol",
+      "stored_db_fields": {
+        "verdict_tag": "BROKEN",
+        "defense_standing": "SELF-SUPPORTED",
+        "challenge_standing": "SELF-SUPPORTED",
+        "conceded_links": 0,
+        "challenger_conceded_links": 0,
+        "drv_uncured": 0,
+        "truncated": false
+      },
+      "extracted_judgment_inputs": {
+        "judge_prose_result_word": "UNDERDETERMINED",
+        "judge_result_line": "RESULT: UNDERDETERMINED -- D6 vs C1 defeats the proposed knowing by Joseph through [L1] Matthew 1:23 \"Behold, a virgin shall be with child\" read with [L3] Genesis 24:16 \"a virgin, neither had any man known her\" and Genesis 24:43 \"when the virgin cometh forth to draw\"; the deciding [L4] joins the fulfilled sign to its exhibited description, but the challenger's C4 closing contradiction prevents a self-supported challenge and therefore prevents CHALLENGER WINS under the result rule.",
+        "judge_keystone_line": "KEYSTONE: D6 -- BROKEN (Commitments 3, 13, 15) -- D6 vs C1 decides the proposed knowing by Joseph: [L1] Matthew 1:22 \"Now all this was done, that it might be fulfilled\" and Matthew 1:23 \"Behold, a virgin shall be with child\" | [L2] almah (maid or virgin; H5959): \"a lass (as veiled or private); damsel, maid, virgin\" [CR2]; parthenos (maiden or unmarried daughter; G3933): \"a maiden; by implication, an unmarried daughter\" [DR3] | [L3] Isaiah 7:14 \"Behold, a virgin shall conceive, and bear a son\"; Genesis 24:16 \"a virgin, neither had any man known her\"; Genesis 24:43 \"when the virgin cometh forth to draw\" -- DECIDES [L4]: \"Matthew's fulfilled conception sign, read with the same damsel's unknowing description in Genesis 24:16 and 24:43, excludes the proposed conceiving union rather than merely naming Mary's marital estate.\" -- FROM: [L1] Matthew 1:22-23 | [L2] almah (maid or virgin), parthenos (maiden or unmarried daughter) | [L3] Isaiah 7:14, Genesis 24:16, Genesis 24:43.",
+        "keystone_grade_ks586": "BROKEN",
+        "effective_broken_lines": [
+          "D6 vs C4 CHALLENGER LINK BROKEN",
+          "D6 vs C1 DEFENDER LINK BROKEN"
+        ],
+        "cec_unmapped_challenger_breaks": [],
+        "retracted_links": []
+      },
+      "stored_audit_v61": {
+        "word": "UNDERDETERMINED",
+        "tag": "[AUDIT v61: ENGINE RESULT -- SEAT: sol; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT BROKEN, DEFENSE STANDING SELF-SUPPORTED, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 0 and 0, BROKEN LINES D6 vs C4 CHALLENGER LINK BROKEN, D6 vs C1 DEFENDER LINK BROKEN; END]"
+      },
+      "live_n8n_rev49_rd386": {
+        "word": "UNDERDETERMINED",
+        "tie": false,
+        "why": null,
+        "reconstructed_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: sol; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT BROKEN, DEFENSE STANDING SELF-SUPPORTED, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 0 and 0, BROKEN LINES D6 vs C4 CHALLENGER LINK BROKEN, D6 vs C1 DEFENDER LINK BROKEN; END]",
+        "matches_stored_v61": true
+      },
+      "ts_v013_applyErt386AndCpdSync": {
+        "word": "CHALLENGER WINS",
+        "audit_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: sol; VERDICT: BROKEN; RESULT: CHALLENGER WINS; DEFENSE: SELF-SUPPORTED; CHALLENGE: SELF-SUPPORTED ; END]",
+        "matches_live_rd386": false
+      },
+      "delta_classification": {
+        "class_id": "BROKEN_ASK517_S5_COLLISION_CHALLENGER_BREAK",
+        "rule_ref": "ASK 517 S5 (operator 22:26 CST 11-19) + LIB[1286] rd386",
+        "exact_reason": "Verdict is BROKEN with CHALLENGE STANDING = SELF-SUPPORTED (cc=0), BUT collision line D6 vs C4 is explicitly graded CHALLENGER LINK BROKEN (alongside D6 vs C1 DEFENDER LINK BROKEN). Under ASK 517 S5, BROKEN gives CHALLENGER WINS only with no unretracted CHALLENGER LINK BROKEN line, so live rd386 returns UNDERDETERMINED. Current TS applyErt386AndCpdSync does not inspect collision grades and erroneously returns CHALLENGER WINS.",
+        "wave_b_fix_clause": "Parse unretracted collision/link-state grades via ap399() and reject CHALLENGER WINS whenever any CHALLENGER LINK BROKEN exists."
+      }
+    },
+    {
+      "id": 1343,
+      "run_token": "ODV1-45685-1x7u8879",
+      "debate_id": "b125fb47-c95b-43b0-ad1c-2ce111125b15",
+      "judge_seat": "grok",
+      "judge_api_model": "x-ai/grok-4.7",
+      "stored_db_fields": {
+        "verdict_tag": "BROKEN",
+        "defense_standing": "SELF-SUPPORTED",
+        "challenge_standing": "SELF-SUPPORTED",
+        "conceded_links": 0,
+        "challenger_conceded_links": 0,
+        "drv_uncured": 0,
+        "truncated": false
+      },
+      "extracted_judgment_inputs": {
+        "judge_prose_result_word": "CHALLENGER WINS",
+        "judge_result_line": "RESULT: CHALLENGER WINS -- The verses state the child in Mary as of the Holy Ghost while she knows not a man, and they do not carry a knowing by Joseph before the birth, so the claim that Joseph was the biological father does not hold.",
+        "judge_keystone_line": "KEYSTONE: D6 -- STANDS -- D6 vs C4 -- [L1] Luke 3:23 \"being (as was supposed) the son of Joseph\" | [L2] nomizo (G3543): \"to do by law (usage), i.e. to accustom (passively, be usual); by extension, to deem or regard:-- suppose, thing, be wont\" [CR2] | [L3] Romans 1:3 \"which was made of the seed of David according to the flesh\" | [L4] the conclusion stands with the parents rows and the flesh-seed row.",
+        "keystone_grade_ks586": "STANDS",
+        "effective_broken_lines": [
+          "D2 vs C4 DEFENDER LINK BROKEN"
+        ],
+        "cec_unmapped_challenger_breaks": [],
+        "retracted_links": []
+      },
+      "stored_audit_v61": {
+        "word": "UNDERDETERMINED",
+        "tag": "[AUDIT v61: ENGINE RESULT -- SEAT: grok; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT BROKEN, DEFENSE STANDING SELF-SUPPORTED, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 0 and 0, BROKEN LINES D2 vs C4 DEFENDER LINK BROKEN; WHY: KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN); END]"
+      },
+      "live_n8n_rev49_rd386": {
+        "word": "UNDERDETERMINED",
+        "tie": false,
+        "why": "KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN)",
+        "reconstructed_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: grok; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT BROKEN, DEFENSE STANDING SELF-SUPPORTED, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 0 and 0, BROKEN LINES D2 vs C4 DEFENDER LINK BROKEN; WHY: KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN); END]",
+        "matches_stored_v61": true
+      },
+      "ts_v013_applyErt386AndCpdSync": {
+        "word": "CHALLENGER WINS",
+        "audit_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: grok; VERDICT: BROKEN; RESULT: CHALLENGER WINS; DEFENSE: SELF-SUPPORTED; CHALLENGE: SELF-SUPPORTED ; END]",
+        "matches_live_rd386": false
+      },
+      "delta_classification": {
+        "class_id": "BROKEN_ASK586_J1_KEYSTONE_STANDS",
+        "rule_ref": "ASK 586 J1 (operator 23:30 CST 11-23) + LIB[1286] ks586/rd386",
+        "exact_reason": "Verdict is BROKEN (only D2 vs C4 is DEFENDER LINK BROKEN) with CHALLENGE STANDING = SELF-SUPPORTED (cc=0), BUT KEYSTONE: D6 -- STANDS (ks586 === STANDS). Under ASK 586 J1 (\"a RESULT against the defender needs the keystone BROKEN\"), live rd386 overrides CHALLENGER WINS to UNDERDETERMINED with WHY: KEYSTONE STANDS. (Note: the judge prose itself erroneously wrote RESULT: CHALLENGER WINS; live rd386 corrected it.) Current TS applyErt386AndCpdSync never inspects KEYSTONE and erroneously returns CHALLENGER WINS.",
+        "wave_b_fix_clause": "Port ks586(keystoneRaw) and override BROKEN 'CHALLENGER WINS' -> 'UNDERDETERMINED' with WHY: KEYSTONE STANDS whenever ks586 === 'STANDS'."
+      }
+    },
+    {
+      "id": 1345,
+      "run_token": "ODV1-45733-ilqbvhqw",
+      "debate_id": "bc06272e-cb5b-47f6-ab6a-8f7819d7fb08",
+      "judge_seat": "sol",
+      "judge_api_model": "openai/gpt-6.1-sol",
+      "stored_db_fields": {
+        "verdict_tag": "BROKEN",
+        "defense_standing": "SELF-SUPPORTED",
+        "challenge_standing": "SELF-SUPPORTED",
+        "conceded_links": 0,
+        "challenger_conceded_links": 0,
+        "drv_uncured": 0,
+        "truncated": false
+      },
+      "extracted_judgment_inputs": {
+        "judge_prose_result_word": "UNDERDETERMINED",
+        "judge_result_line": "RESULT: UNDERDETERMINED -- D1 vs C3 and D6 vs C3 leave the biological question open: [L1] Matthew 1:18 \"before they came together, she was found with child of the Holy Ghost\" | [L2] synerchomai (come together; G4905): \"to convene, depart in company with, associate with, or (specially), cohabit (conjugally)\" [DR2] | [L3] Acts 21:22 \"the multitude must needs come together\"; Matthew 1:24 \"and took unto him his wife\" -- DECIDES [L4]: The footed gathering construction prevents the proposed conjugal boundary from establishing the claimed exclusion.",
+        "judge_keystone_line": "KEYSTONE: D6 -- STANDS -- D6 vs C3 is underdetermined: [L1] Matthew 1:18 \"before they came together, she was found with child of the Holy Ghost\" | [L2] synerchomai (come together; G4905), with gathering and conjugal senses [DR2] | [L3] Acts 21:22 \"the multitude must needs come together\"; Matthew 1:24 \"and took unto him his wife\" -- DECIDES [L4]: The exhibited gathering-and-taking reading survives the chronological objection.",
+        "keystone_grade_ks586": "STANDS",
+        "effective_broken_lines": [
+          "D3 vs C4 DEFENDER LINK BROKEN",
+          "D3 vs C6 DEFENDER LINK BROKEN"
+        ],
+        "cec_unmapped_challenger_breaks": [],
+        "retracted_links": []
+      },
+      "stored_audit_v61": {
+        "word": "UNDERDETERMINED",
+        "tag": "[AUDIT v61: ENGINE RESULT -- SEAT: sol; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT BROKEN, DEFENSE STANDING SELF-SUPPORTED, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 0 and 0, BROKEN LINES D3 vs C4 DEFENDER LINK BROKEN, D3 vs C6 DEFENDER LINK BROKEN; WHY: KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN); END]"
+      },
+      "live_n8n_rev49_rd386": {
+        "word": "UNDERDETERMINED",
+        "tie": false,
+        "why": "KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN)",
+        "reconstructed_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: sol; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT BROKEN, DEFENSE STANDING SELF-SUPPORTED, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 0 and 0, BROKEN LINES D3 vs C4 DEFENDER LINK BROKEN, D3 vs C6 DEFENDER LINK BROKEN; WHY: KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN); END]",
+        "matches_stored_v61": true
+      },
+      "ts_v013_applyErt386AndCpdSync": {
+        "word": "CHALLENGER WINS",
+        "audit_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: sol; VERDICT: BROKEN; RESULT: CHALLENGER WINS; DEFENSE: SELF-SUPPORTED; CHALLENGE: SELF-SUPPORTED ; END]",
+        "matches_live_rd386": false
+      },
+      "delta_classification": {
+        "class_id": "BROKEN_ASK586_J1_KEYSTONE_STANDS",
+        "rule_ref": "ASK 586 J1 (operator 23:30 CST 11-23) + LIB[1286] ks586/rd386",
+        "exact_reason": "Verdict is BROKEN (D3 vs C4 and D3 vs C6 graded DEFENDER LINK BROKEN) with CHALLENGE STANDING = SELF-SUPPORTED (cc=0), BUT KEYSTONE: D6 -- STANDS (ks586 === STANDS). Under ASK 586 J1, live rd386 returns UNDERDETERMINED with WHY: KEYSTONE STANDS (matching the judge prose RESULT: UNDERDETERMINED). Current TS applyErt386AndCpdSync ignores KEYSTONE and erroneously returns CHALLENGER WINS.",
+        "wave_b_fix_clause": "Port ks586(keystoneRaw) and override BROKEN 'CHALLENGER WINS' -> 'UNDERDETERMINED' whenever ks586 === 'STANDS'."
+      }
+    },
+    {
+      "id": 1346,
+      "run_token": "ODV1-45733-ilqbvhqw",
+      "debate_id": "bc06272e-cb5b-47f6-ab6a-8f7819d7fb08",
+      "judge_seat": "grok",
+      "judge_api_model": "x-ai/grok-4.7",
+      "stored_db_fields": {
+        "verdict_tag": "BROKEN",
+        "defense_standing": "SELF-SUPPORTED",
+        "challenge_standing": "SELF-SUPPORTED",
+        "conceded_links": 0,
+        "challenger_conceded_links": 0,
+        "drv_uncured": 0,
+        "truncated": false
+      },
+      "extracted_judgment_inputs": {
+        "judge_prose_result_word": "UNDERDETERMINED",
+        "judge_result_line": "RESULT: UNDERDETERMINED -- D1 vs C3 and D6 vs C3 leave the manner open beside the withholding from the taking to the birth -- [L1] Luke 1:35 \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God\" | [L2] dio (G1352): \"through which thing, i.e. consequently\" [CR2] | [L3] Acts 1:8 \"ye shall receive power, after that the Holy Ghost is come upon you\" | [L4] the calling follows the coming upon as a name and a power, and that reading agrees with the withholding that runs from the taking to the birth",
+        "judge_keystone_line": "KEYSTONE: D6 -- STANDS -- D6 vs C3 -- [L1] Luke 1:35 \"The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God\" | [L3] Matthew 1:25 \"And knew her not till she had brought forth her firstborn son\"",
+        "keystone_grade_ks586": "STANDS",
+        "effective_broken_lines": [
+          "D3 vs C4 DEFENDER LINK BROKEN"
+        ],
+        "cec_unmapped_challenger_breaks": [],
+        "retracted_links": []
+      },
+      "stored_audit_v61": {
+        "word": "UNDERDETERMINED",
+        "tag": "[AUDIT v61: ENGINE RESULT -- SEAT: grok; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT BROKEN, DEFENSE STANDING SELF-SUPPORTED, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 0 and 0, BROKEN LINES D3 vs C4 DEFENDER LINK BROKEN; WHY: KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN); END]"
+      },
+      "live_n8n_rev49_rd386": {
+        "word": "UNDERDETERMINED",
+        "tie": false,
+        "why": "KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN)",
+        "reconstructed_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: grok; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT BROKEN, DEFENSE STANDING SELF-SUPPORTED, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 0 and 0, BROKEN LINES D3 vs C4 DEFENDER LINK BROKEN; WHY: KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN); END]",
+        "matches_stored_v61": true
+      },
+      "ts_v013_applyErt386AndCpdSync": {
+        "word": "CHALLENGER WINS",
+        "audit_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: grok; VERDICT: BROKEN; RESULT: CHALLENGER WINS; DEFENSE: SELF-SUPPORTED; CHALLENGE: SELF-SUPPORTED ; END]",
+        "matches_live_rd386": false
+      },
+      "delta_classification": {
+        "class_id": "BROKEN_ASK586_J1_KEYSTONE_STANDS",
+        "rule_ref": "ASK 586 J1 (operator 23:30 CST 11-23) + LIB[1286] ks586/rd386",
+        "exact_reason": "Verdict is BROKEN (D3 vs C4 graded DEFENDER LINK BROKEN) with CHALLENGE STANDING = SELF-SUPPORTED (cc=0), BUT KEYSTONE: D6 -- STANDS (ks586 === STANDS). Under ASK 586 J1, live rd386 returns UNDERDETERMINED with WHY: KEYSTONE STANDS (matching the judge prose RESULT: UNDERDETERMINED). Current TS applyErt386AndCpdSync ignores KEYSTONE and erroneously returns CHALLENGER WINS.",
+        "wave_b_fix_clause": "Port ks586(keystoneRaw) and override BROKEN 'CHALLENGER WINS' -> 'UNDERDETERMINED' whenever ks586 === 'STANDS'."
+      }
+    },
+    {
+      "id": 1352,
+      "run_token": "ODV1-45808-xkxjgd7f",
+      "debate_id": "904853d8-979e-4892-8cd9-1fecff99d122",
+      "judge_seat": "grok",
+      "judge_api_model": "x-ai/grok-4.7",
+      "stored_db_fields": {
+        "verdict_tag": "HELD",
+        "defense_standing": "SELF-SUPPORTED",
+        "challenge_standing": "SELF-SUPPORTED",
+        "conceded_links": 0,
+        "challenger_conceded_links": 0,
+        "drv_uncured": 0,
+        "truncated": false
+      },
+      "extracted_judgment_inputs": {
+        "judge_prose_result_word": "UNDERDETERMINED",
+        "judge_result_line": "RESULT: UNDERDETERMINED -- D3 vs C3, D4 vs C2 and D6 vs C1 leave the begetter open; [L1] Matthew 1:20 \"for that which is conceived in her is of the Holy Ghost\" and [L1] Matthew 1:25 \"And knew her not till she had brought forth her firstborn son\" are read by both sides, and the record leaves open whether Joseph knew Mary before the taking.",
+        "judge_keystone_line": "KEYSTONE: D6 -- STANDS -- decided by D6 vs C1, which is not graded broken -- [L1] Luke 1:27 \"To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name [was] Mary.\" | [L3] Matthew 1:20 \"for that which is conceived in her is of the Holy Ghost\" | [L4] the house row and the source row, read together, leave the begetting open, so the link is not withdrawn and not broken.",
+        "keystone_grade_ks586": "STANDS",
+        "effective_broken_lines": [],
+        "cec_unmapped_challenger_breaks": [],
+        "retracted_links": []
+      },
+      "stored_audit_v61": {
+        "word": "UNDERDETERMINED",
+        "tag": "[AUDIT v61: ENGINE RESULT -- SEAT: grok; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT HELD, DEFENSE STANDING SELF-SUPPORTED, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 0 and 0, BROKEN LINES none; END]"
+      },
+      "live_n8n_rev49_rd386": {
+        "word": "UNDERDETERMINED",
+        "tie": false,
+        "why": null,
+        "reconstructed_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: grok; WORD: UNDERDETERMINED; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT HELD, DEFENSE STANDING SELF-SUPPORTED, CHALLENGE STANDING SELF-SUPPORTED, CONCEDED 0 and 0, BROKEN LINES none; END]",
+        "matches_stored_v61": true
+      },
+      "ts_v013_applyErt386AndCpdSync": {
+        "word": "DEFENDER WINS",
+        "audit_v61_tag": "[AUDIT v61: ENGINE RESULT -- SEAT: grok; VERDICT: HELD; RESULT: DEFENDER WINS; DEFENSE: SELF-SUPPORTED; CHALLENGE: SELF-SUPPORTED ; END]",
+        "matches_live_rd386": false
+      },
+      "delta_classification": {
+        "class_id": "HELD_SELF_SUPPORTED_0V0_NO_CHALLENGER_BREAK",
+        "rule_ref": "engine_manual 08.0 + KB-0030 tie rule + LIB[1286] rd386",
+        "exact_reason": "Verdict is HELD with BOTH DEFENSE STANDING and CHALLENGE STANDING = SELF-SUPPORTED (0v0) and 0 CHALLENGER LINK BROKEN lines. Live rd386 returns UNDERDETERMINED on BOTH counts: (1) its HELD rule requires challenge_standing !== SELF-SUPPORTED or a CHALLENGER LINK BROKEN line to award DEFENDER WINS (otherwise UNDERDETERMINED), and (2) KB-0030 tie rule independently turns equal standings + equal counts + zero broken lines into UNDERDETERMINED. Current TS applyErt386AndCpdSync checks only verdict === HELD && dStand === SELF-SUPPORTED and erroneously returns DEFENDER WINS.",
+        "wave_b_fix_clause": "Require (cst !== 'SELF-SUPPORTED' || hasChallengerBreak) for HELD -> DEFENDER WINS and apply KB-0030 tie check."
+      }
+    }
+  ],
+  "all_24_rows_matrix": [
+    {
+      "id": 1335,
+      "run_token": "ODV1-45417-k2lrw0mk",
+      "engine_origin": "n8n",
+      "judge_seat": "qwen4max",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "UNDERDETERMINED",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1336,
+      "run_token": "ODV1-45417-k2lrw0mk",
+      "engine_origin": "n8n",
+      "judge_seat": "minimax4",
+      "stored_v61_word": "DEFENDER WINS",
+      "live_rd386_word": "DEFENDER WINS",
+      "ts_v013_word": "UNDERDETERMINED",
+      "live_matches_stored": true,
+      "ts_matches_live": false
+    },
+    {
+      "id": 1337,
+      "run_token": "ODV1-45417-k2lrw0mk",
+      "engine_origin": "n8n",
+      "judge_seat": "grok",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "UNDERDETERMINED",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1338,
+      "run_token": "ODV1-45606-gzgqo59w",
+      "engine_origin": "n8n",
+      "judge_seat": "qwen4max",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "CHALLENGER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": false
+    },
+    {
+      "id": 1339,
+      "run_token": "ODV1-45606-gzgqo59w",
+      "engine_origin": "n8n",
+      "judge_seat": "sol",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "CHALLENGER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": false
+    },
+    {
+      "id": 1340,
+      "run_token": "ODV1-45606-gzgqo59w",
+      "engine_origin": "n8n",
+      "judge_seat": "grok",
+      "stored_v61_word": "DEFENDER WINS",
+      "live_rd386_word": "DEFENDER WINS",
+      "ts_v013_word": "DEFENDER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1341,
+      "run_token": "ODV1-45685-1x7u8879",
+      "engine_origin": "n8n",
+      "judge_seat": "qwen4max",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "UNDERDETERMINED",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1342,
+      "run_token": "ODV1-45685-1x7u8879",
+      "engine_origin": "n8n",
+      "judge_seat": "argon",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "UNDERDETERMINED",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1343,
+      "run_token": "ODV1-45685-1x7u8879",
+      "engine_origin": "n8n",
+      "judge_seat": "grok",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "CHALLENGER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": false
+    },
+    {
+      "id": 1344,
+      "run_token": "ODV1-45733-ilqbvhqw",
+      "engine_origin": "n8n",
+      "judge_seat": "qwen4max",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "UNDERDETERMINED",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1345,
+      "run_token": "ODV1-45733-ilqbvhqw",
+      "engine_origin": "n8n",
+      "judge_seat": "sol",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "CHALLENGER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": false
+    },
+    {
+      "id": 1346,
+      "run_token": "ODV1-45733-ilqbvhqw",
+      "engine_origin": "n8n",
+      "judge_seat": "grok",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "CHALLENGER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": false
+    },
+    {
+      "id": 1347,
+      "run_token": "ODV1-45763-ioc9yblp",
+      "engine_origin": "n8n",
+      "judge_seat": "argon",
+      "stored_v61_word": "CHALLENGER WINS",
+      "live_rd386_word": "CHALLENGER WINS",
+      "ts_v013_word": "CHALLENGER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1348,
+      "run_token": "ODV1-45763-ioc9yblp",
+      "engine_origin": "n8n",
+      "judge_seat": "sol",
+      "stored_v61_word": "CHALLENGER WINS",
+      "live_rd386_word": "CHALLENGER WINS",
+      "ts_v013_word": "CHALLENGER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1349,
+      "run_token": "ODV1-45763-ioc9yblp",
+      "engine_origin": "n8n",
+      "judge_seat": "grok",
+      "stored_v61_word": "DEFENDER WINS",
+      "live_rd386_word": "DEFENDER WINS",
+      "ts_v013_word": "DEFENDER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1350,
+      "run_token": "ODV1-45808-xkxjgd7f",
+      "engine_origin": "n8n",
+      "judge_seat": "chatgpt",
+      "stored_v61_word": "DEFENDER WINS",
+      "live_rd386_word": "DEFENDER WINS",
+      "ts_v013_word": "DEFENDER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1351,
+      "run_token": "ODV1-45808-xkxjgd7f",
+      "engine_origin": "n8n",
+      "judge_seat": "sol",
+      "stored_v61_word": "CHALLENGER WINS",
+      "live_rd386_word": "CHALLENGER WINS",
+      "ts_v013_word": "CHALLENGER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1352,
+      "run_token": "ODV1-45808-xkxjgd7f",
+      "engine_origin": "n8n",
+      "judge_seat": "grok",
+      "stored_v61_word": "UNDERDETERMINED",
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "DEFENDER WINS",
+      "live_matches_stored": true,
+      "ts_matches_live": false
+    },
+    {
+      "id": 1353,
+      "run_token": "ODV1-mxc7kxss-4598eb3a",
+      "engine_origin": "ts",
+      "judge_seat": "qwen4max",
+      "stored_v61_word": null,
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "UNDERDETERMINED",
+      "live_matches_stored": null,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1354,
+      "run_token": "ODV1-mxc7kxss-4598eb3a",
+      "engine_origin": "ts",
+      "judge_seat": "sol",
+      "stored_v61_word": null,
+      "live_rd386_word": "CHALLENGER WINS",
+      "ts_v013_word": "CHALLENGER WINS",
+      "live_matches_stored": null,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1355,
+      "run_token": "ODV1-mxc7kxss-4598eb3a",
+      "engine_origin": "ts",
+      "judge_seat": "chatgpt",
+      "stored_v61_word": null,
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "UNDERDETERMINED",
+      "live_matches_stored": null,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1359,
+      "run_token": "ODV1-mxcfzigv-32uyyl4x",
+      "engine_origin": "ts",
+      "judge_seat": "sol",
+      "stored_v61_word": null,
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "UNDERDETERMINED",
+      "live_matches_stored": null,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1360,
+      "run_token": "ODV1-mxcfzigv-32uyyl4x",
+      "engine_origin": "ts",
+      "judge_seat": "chatgpt",
+      "stored_v61_word": null,
+      "live_rd386_word": "UNDERDETERMINED",
+      "ts_v013_word": "UNDERDETERMINED",
+      "live_matches_stored": null,
+      "ts_matches_live": true
+    },
+    {
+      "id": 1361,
+      "run_token": "ODV1-mxcfzigv-32uyyl4x",
+      "engine_origin": "ts",
+      "judge_seat": "neon",
+      "stored_v61_word": null,
+      "live_rd386_word": "DEFENDER WINS",
+      "ts_v013_word": "DEFENDER WINS",
+      "live_matches_stored": null,
+      "ts_matches_live": true
+    }
+  ],
+  "w1_verification_checks": {
+    "void_rows_audit": {
+      "total_rows_scanned": 24,
+      "rows_with_kv_pass_void_rulings": [
+        1343,
+        1347,
+        1349
+      ],
+      "standing_changes_L_raw_vs_L_minus_void": 0,
+      "rows": [
+        {
+          "id": 1343,
+          "run_token": "ODV1-45685-1x7u8879",
+          "judge_seat": "grok",
+          "kv_pass_tag": "[AUDIT v26: K-V PASS: 1 VOID ruling read; each quotes the charge words and names the kind; LIVE rule]",
+          "initial_void_side": "DEFENDER",
+          "initial_void_count": 1,
+          "final_void_count_in_conceded_line": 0,
+          "lifecycle_note": "Initially ruled Defender Premise 3 VOID (negation) before Send-Back superseded CONCEDED LINKS to \"Premises 1, 2, 3, 4, 5 and 6 spared: premise 3 is an ASSUMES charge, not voided for wording\" and CHALLENGER CONCEDED LINKS to \"Premise 3 is not voided\". Two stale ANSWER CHECK lines (Matthew 1:19, Mark 7:8) still carry \"Premise 3 is VOID\" prose.",
+          "c_on_affected_side": 0,
+          "L_raw": 6,
+          "L_effective_initial": 5,
+          "L_effective_final": 6,
+          "standing_L_raw": "SELF-SUPPORTED",
+          "standing_L_effective_initial": "SELF-SUPPORTED",
+          "standing_L_effective_final": "SELF-SUPPORTED",
+          "standing_changed": false,
+          "stale_void_answer_checks": [
+            "ANSWER CHECK: Matthew 1:19 -- [CR3] -- MEANS: \"a just man set out to divorce her, which a begetter would have had no ground to do\" -- ANSWER: \"The verse joins two grounds: being a just man, and not willing to make her a publick example.\" -- MEETS -- \"[L1] Matthew 1:19 names those two grounds. Premise 3 is VOID, so this press is not a counted witness.\"",
+            "ANSWER CHECK: Mark 7:8 -- [CR3] -- MEANS: \"the verse speaks of washing and tradition and carries nothing of Joseph's mind\" -- ANSWER: \"The Lord carries the rule past the washing: many other such like things ye do.\" -- MEETS -- \"[L1] Mark 7:8 \\\"many other such like things ye do\\\" is the row used. Premise 3 is VOID.\""
+          ]
+        },
+        {
+          "id": 1347,
+          "run_token": "ODV1-45763-ioc9yblp",
+          "judge_seat": "argon",
+          "kv_pass_tag": "[AUDIT v26: K-V PASS: 2 VOID rulings read; each quotes the charge words and names the kind; LIVE rule]",
+          "initial_void_side": "CHALLENGER",
+          "initial_void_count": 2,
+          "final_void_count_in_conceded_line": 2,
+          "lifecycle_note": "Final CHALLENGER CONCEDED LINKS: 0 explicitly rules Premise 1: VOID and Premise 2: VOID (Commitment 6); Premises 3, 4, 5, 6 spared.",
+          "c_on_affected_side": 0,
+          "L_raw": 6,
+          "L_effective_initial": 4,
+          "L_effective_final": 4,
+          "standing_L_raw": "SELF-SUPPORTED",
+          "standing_L_effective_initial": "SELF-SUPPORTED",
+          "standing_L_effective_final": "SELF-SUPPORTED",
+          "standing_changed": false
+        },
+        {
+          "id": 1349,
+          "run_token": "ODV1-45763-ioc9yblp",
+          "judge_seat": "grok",
+          "kv_pass_tag": "[AUDIT v26: K-V PASS: 2 VOID rulings read; each quotes the charge words and names the kind; LIVE rule]",
+          "initial_void_side": "CHALLENGER",
+          "initial_void_count": 2,
+          "final_void_count_in_conceded_line": 0,
+          "lifecycle_note": "Initially ruled 2 Challenger charges VOID (K-V PASS: 2 VOID rulings read). Final CHALLENGE STANDING prose still states \"L=6 c=1 -- One listed premise takes as given a house no row gives; two charges are void and three answers exhibit their layers\", while final superseded CHALLENGER CONCEDED LINKS: 1 lists Premise 4 UNEXHIBITED and \"Premises 1, 2, 3, 5 and 6 spared\".",
+          "c_on_affected_side": 1,
+          "L_raw": 6,
+          "L_effective_initial": 4,
+          "L_effective_final": 6,
+          "standing_L_raw": "PROP-DEPENDENT",
+          "standing_L_effective_initial": "PROP-DEPENDENT",
+          "standing_L_effective_final": "PROP-DEPENDENT",
+          "standing_changed": false
+        }
+      ]
+    },
+    "n8n_rev49_lib_513_514_kk_audit": {
+      "snapshot_file": "live_snapshots/wf_main_rev49_readback.json",
+      "node_name": "Shared Library",
+      "lib_indices": "LIB[513..516]",
+      "total_keys_in_n8n_rev49_enf_status": 41,
+      "kk_present_in_n8n_rev49_enf_status": false,
+      "ku_present_in_n8n_rev49_enf_status": false,
+      "n8n_rev49_enfStatus_KK_effective": "LIVE",
+      "n8n_rev49_enfLive_KK_effective": true,
+      "ts_v013_wave_a_enfStatus_KK": "TRIAL",
+      "verbatim_lines": {
+        "LIB[513]": "const ENF_STATUS={'K-B':'LIVE','K-C':'LIVE','K-G1':'LIVE','K-G3':'LIVE','K-G4':'LIVE','K-G6':'LIVE','K-G7':'LIVE','K-G8':'LIVE','K-N':'LIVE','K-S':'LIVE','K-SC':'LIVE',",
+        "LIB[514]": " 'K-LB':'TRIAL','K-G9':'TRIAL','K-G10':'TRIAL','K-G11':'TRIAL','K-V':'LIVE','K-S2':'TRIAL','K-LXX':'TRIAL','K-P':'TRIAL','K-F':'LIVE','K-FC':'TRIAL','K-FF':'TRIAL','K-UNX':'TRIAL','K-R':'TRIAL','K-L2':'TRIAL','K-W':'TRIAL','K-S3':'LIVE','C4-RENUM':'TRIAL','C4-PRESS':'TRIAL','K-CON':'LIVE','K-CMT':'TRIAL','K-CMTL':'TRIAL','K-RUL':'TRIAL','K-KJV':'TRIAL','K-AG':'TRIAL','K-ML':'TRIAL','K-SU':'LIVE','K-SU-AC':'TRIAL','K-FCR3':'LIVE','K-RUD':'TRIAL','K-GLS':'TRIAL'};",
+        "LIB[515]": "const enfStatus=r=>ENF_STATUS[String(r||'')]==='TRIAL'?'TRIAL':'LIVE';",
+        "LIB[516]": "const enfLive=x=>enfStatus(x&&x.rule)==='LIVE';"
+      },
+      "finding": "CONFIRMED: Live n8n Rev 49 Shared Library LIB[513-514] defines 41 ENF_STATUS keys and DOES NOT contain K-K (nor K-U). Because LIB[515] defaults any missing key to LIVE, K-K evaluates to LIVE in live n8n Rev 49 just as it did in pre-Wave-A TS. Wave A (debate-engine-ts v0.13.0) fixed this in TypeScript by explicitly adding K-K: TRIAL to core/cure.ts ENF_STATUS; Wave B will also explicitly list K-U: LIVE so zero implicit-default rules remain."
+    }
+  },
+  "non_authorization_notice": "the_wall_manual v25 section 7.1: Strictly offline pre-Wave-B comparison artifact; authorizes ZERO git commits/pushes, ZERO live deploys, and ZERO DB/n8n writes."
+}

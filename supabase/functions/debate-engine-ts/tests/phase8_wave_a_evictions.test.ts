@@ -48,19 +48,36 @@ import {
   runRereadAndGate,
 } from '../core/panel_pipeline.ts';
 import type { SendBackItemSpec } from '../core/sendback.ts';
+import { POSTURE_HEADS, POSTURE_LINE } from '../prompts/intake_prompts.ts';
 import { stageResolveSeats } from '../orchestrator/stages_intake.ts';
 import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
 import {
   stageAltAccept,
   stageAltCure,
+  stageAltEnforce,
+  stageAltFinalize,
+  stageAltFum,
   stageAltJudge,
+  stageAltLateGate,
+  stageAltRereadGate,
+  stageAltSendback,
   stageEarlyAlternate,
+  stagePanelJudging,
 } from '../orchestrator/stages_panel.ts';
 import {
+  DEFAULT_PROVIDER_URLS,
   createLiveDbTransport,
+  createLiveTransportsFromEnv,
   createMockTransports,
+  extractCallCostEntry,
   formatUnsupportedSeatReason,
+  mapProviderToFamily,
 } from '../orchestrator/transports.ts';
+import { resolveCallCostUsd } from '../orchestrator/stages_persist.ts';
+import {
+  sanitizeProviderRequest,
+  stripDirectModelPrefix,
+} from '../schemas/provider_adapter.ts';
 import type {
   DebateCheckpoint,
   JudgeSeatOutcome,
@@ -373,7 +390,7 @@ async function main(): Promise<void> {
   // 1. SERVICE_VERSION & BUG-A (`ENF_STATUS['K-K'] === 'TRIAL'`)
   // ---------------------------------------------------------------------------
   console.log('1. SERVICE_VERSION & BUG-A (K-K -> TRIAL)');
-  check('WA-01', 'SERVICE_VERSION bumped to 0.13.0', SERVICE_VERSION === '0.13.0', `got=${SERVICE_VERSION}`);
+  check('WA-01', 'SERVICE_VERSION bumped to 0.13.2', SERVICE_VERSION === '0.13.2', `got=${SERVICE_VERSION}`);
   check('WA-02', 'BUG-A: ENF_STATUS["K-K"] === "TRIAL"', ENF_STATUS['K-K'] === 'TRIAL', `got=${ENF_STATUS['K-K']}`);
   check(
     'WA-03',
@@ -1419,7 +1436,7 @@ async function main(): Promise<void> {
       const cpCapA = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
       await stageAltJudge(cpCapA, trCapA);
 
-      // Case B: elapsed 310_000ms (>= 300s) -> catch-retry SKIPPED (throws after 1 call)
+      // Case B: elapsed 310_000ms (>= 300s) -> catch-retry SKIPPED and fail-soft seat removal to ALT_FINALIZE (v0.13.1)
       let callsB = 0;
       let threwB = false;
       const trCapB: OrchestratorTransports = {
@@ -1433,19 +1450,25 @@ async function main(): Promise<void> {
         },
       };
       const cpCapB = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
+      let outCapB: DebateCheckpoint | null = null;
       try {
-        await stageAltJudge(cpCapB, trCapB);
+        outCapB = await stageAltJudge(cpCapB, trCapB);
       } catch {
         threwB = true;
       }
+      const capBOutcome = outCapB?.active_alt_pass?.outcomes?.[0];
       check(
         'WA-41',
-        'W4 N1: stageAltJudge caps catch-retry timeout (490000ms at 250s elapsed) and skips retry when elapsed >= 300s',
+        'W4 N1 + v0.13.1: stageAltJudge caps catch-retry timeout (490000ms at 250s) and skips retry + fail-soft removes at >= 300s',
         retryTimeouts.length === 2 &&
           retryTimeouts[1] === 490_000 &&
           callsB === 1 &&
-          threwB === true,
-        `retryTimeouts=${JSON.stringify(retryTimeouts)} callsB=${callsB} threwB=${threwB}`,
+          threwB === false &&
+          outCapB?.stage_cursor === 'ALT_FINALIZE' &&
+          capBOutcome?.removed === true &&
+          capBOutcome?.parse_failed === true &&
+          /^ALT_JUDGE_PROVIDER_ERROR:/.test(String(capBOutcome?.removed_reason || '')),
+        `retryTimeouts=${JSON.stringify(retryTimeouts)} callsB=${callsB} threwB=${threwB} cursor=${outCapB?.stage_cursor} reason=${capBOutcome?.removed_reason}`,
       );
     } finally {
       Date.now = origDateNow;
@@ -1460,6 +1483,944 @@ async function main(): Promise<void> {
       'Blocking F1 static check: zero ALT_JUDGE_CONTRADICTION / stageAltJudgeContradiction symbols remain in runtime',
       f1LeakFiles.length === 0,
       f1LeakFiles.length ? `found=${f1LeakFiles.join(',')}` : '0 remaining symbols',
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 9b. v0.13.1 Fail-Soft Alternate Provider Timeout / Transport Error Recovery
+  // ---------------------------------------------------------------------------
+  console.log('\n9b. v0.13.1 Fail-Soft ALT_* Provider Timeout / Transport Error Recovery & W4 N1/N7');
+  {
+    const baseMock = createMockTransports();
+    const origDateNow = Date.now;
+    const origLog = console.log;
+
+    // WA-43: Exact Run 4 Scenario -- Pass 2 glm54 540s timeout -> fail-soft removal -> ALT_FINALIZE -> ALTERNATE_PASS_3 -> seats neon
+    {
+      let fakeNow = 1_710_000_000_000;
+      const capturedLogs: string[] = [];
+      let glm54Calls = 0;
+      let neonCalls = 0;
+      Date.now = () => fakeNow;
+      console.log = (...args: unknown[]) => {
+        capturedLogs.push(args.map(String).join(' '));
+      };
+      try {
+        const cpPass2 = buildAltCheckpoint({
+          stage_cursor: 'ALTERNATE_PASS_2',
+          seats: {
+            ...buildAltCheckpoint().seats!,
+            reserve: null,
+            alternates: [
+              makeSeat('ergo', 'openrouter', 'amazon/ergo-1.0', 'amazon'),
+              makeSeat('glm54', 'openrouter', 'z-ai/glm-5.4', 'z-ai'),
+              makeSeat('neon', 'gemini', 'gemini-4-neon', 'gemini'),
+            ],
+          },
+          posture_accepted: { ergo: true, glm54: true, neon: true },
+          alt1_judgments: [
+            makeOutcome({
+              seat: 'ergo',
+              fam: 'openrouter',
+              api_model: 'amazon/ergo-1.0',
+              role: 'alternate',
+              removed: true,
+              drv_uncured: 1,
+              removed_reason: 'gate uncured',
+            }),
+          ],
+        });
+        const trRun4: OrchestratorTransports = {
+          ...baseMock,
+          llm: {
+            async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+              if (req.seat === 'glm54') {
+                glm54Calls++;
+                fakeNow += 540_000;
+                throw new Error('Provider openrouter/z-ai/glm-5.4 timed out after 540000ms (This operation was aborted)');
+              }
+              if (req.seat === 'neon') {
+                neonCalls++;
+                return {
+                  text: makeCleanAlternateVerdict(),
+                  raw: {},
+                  prompt_tokens: 120,
+                  completion_tokens: 80,
+                  cost_usd: 0.002,
+                  finish_reason: 'stop',
+                  model: req.model,
+                };
+              }
+              return {
+                text: 'ENFORCER: P1.1 -- AGREE -- clean',
+                raw: {},
+                prompt_tokens: 40,
+                completion_tokens: 10,
+                cost_usd: 0.0005,
+                finish_reason: 'stop',
+                model: req.model,
+              };
+            },
+          },
+        };
+        let cur = cpPass2;
+        const trace: StageId[] = [];
+        for (let i = 0; i < 20; i++) {
+          if (cur.stage_cursor === 'SCORE_PANEL' || cur.stage_cursor === 'DONE' || cur.stage_cursor === 'FAILED') {
+            break;
+          }
+          trace.push(cur.stage_cursor);
+          cur = await stepDebate(cur, trRun4);
+        }
+        const glmOut = cur.alt2_judgments.find(j => j.seat === 'glm54');
+        const neonOut = (cur.alt3_judgments || []).find(j => j.seat === 'neon');
+        const loggedErr = capturedLogs.some(
+          l => l.includes('stage=ALTERNATE_PASS_2') && l.includes('seat=glm54') && l.includes('ok=false'),
+        );
+        console.log = origLog;
+        check(
+          'WA-43',
+          'v0.13.1 Run 4 scenario: Pass 2 glm54 540s timeout -> fail-soft removed -> ALT_FINALIZE -> ALTERNATE_PASS_3 seats neon',
+          cur.stage_cursor === 'SCORE_PANEL' &&
+            cur.error === null &&
+            glm54Calls === 1 &&
+            neonCalls >= 1 &&
+            glmOut?.removed === true &&
+            glmOut?.parse_failed === true &&
+            /^ALT_JUDGE_PROVIDER_ERROR:/.test(String(glmOut?.removed_reason || '')) &&
+            loggedErr &&
+            neonOut?.removed === false &&
+            trace.includes('ALT_FINALIZE') &&
+            trace.includes('ALTERNATE_PASS_3'),
+          `cursor=${cur.stage_cursor} glmCalls=${glm54Calls} neonCalls=${neonCalls} trace=${trace.join('->')} glmReason=${glmOut?.removed_reason}`,
+        );
+      } finally {
+        Date.now = origDateNow;
+        console.log = origLog;
+      }
+    }
+
+    // WA-44: ALT_JUDGE catch-retry failure + Attempt 1 empty-retry partial call_cost preservation
+    {
+      let fakeNow = 1_710_100_000_000;
+      let calls = 0;
+      const timeoutsSeen: Array<number | undefined> = [];
+      Date.now = () => fakeNow;
+      try {
+        const trRetryFail: OrchestratorTransports = {
+          ...baseMock,
+          llm: {
+            async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+              calls++;
+              timeoutsSeen.push(req.timeout_ms);
+              if (calls === 1) {
+                fakeNow += 50_000;
+                return {
+                  text: '',
+                  raw: { choices: [{ message: { content: '' }, finish_reason: 'stop' }] },
+                  prompt_tokens: 999,
+                  completion_tokens: 0,
+                  cost_usd: 0.0123,
+                  finish_reason: 'stop',
+                  model: req.model,
+                };
+              }
+              if (calls === 2) {
+                fakeNow += 70_000;
+                throw new Error('HTTP 503 empty retry failed');
+              }
+              fakeNow += 80_000;
+              throw new Error('HTTP 502 catch retry failed');
+            },
+          },
+        };
+        const cpAcc = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
+        const afterJ = await stageAltJudge(cpAcc, trRetryFail);
+        const out0 = afterJ.active_alt_pass?.outcomes?.[0];
+        const preservedCost = afterJ.call_costs.some(c => c.seat === 'ergo' && c.prompt_tokens === 999);
+        check(
+          'WA-44',
+          'v0.13.1 ALT_JUDGE retry failure -> fail-soft seat removal to ALT_FINALIZE with Attempt 1 call_cost preserved',
+          calls === 3 &&
+            afterJ.stage_cursor === 'ALT_FINALIZE' &&
+            out0?.removed === true &&
+            out0?.parse_failed === true &&
+            /^ALT_JUDGE_PROVIDER_ERROR: retry failed:/.test(String(out0?.removed_reason || '')) &&
+            preservedCost &&
+            timeoutsSeen[2] === 540_000,
+          `calls=${calls} cursor=${afterJ.stage_cursor} costPreserved=${preservedCost} reason=${out0?.removed_reason} timeouts=${JSON.stringify(timeoutsSeen)}`,
+        );
+      } finally {
+        Date.now = origDateNow;
+      }
+    }
+
+    // WA-45: W4 N1 stepStartMs suppresses stacked empty retry after slow catch-retry AND after slow lazy posture in PANEL_JUDGING
+    {
+      let fakeNow = 1_710_200_000_000;
+      Date.now = () => fakeNow;
+      try {
+        // Part A: ALT_JUDGE Attempt 1 throws at 250s -> catch-retry returns empty after 60s (total 310s >= 300s) -> NO 3rd empty retry!
+        let altCalls = 0;
+        const trStepA: OrchestratorTransports = {
+          ...baseMock,
+          llm: {
+            async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+              altCalls++;
+              if (altCalls === 1) {
+                fakeNow += 250_000;
+                throw new Error('HTTP 502 upstream');
+              }
+              fakeNow += 60_000;
+              return {
+                text: '',
+                raw: { choices: [{ message: { content: '' }, finish_reason: 'stop' }] },
+                prompt_tokens: 100,
+                completion_tokens: 0,
+                cost_usd: 0.001,
+                finish_reason: 'stop',
+                model: req.model,
+              };
+            },
+          },
+        };
+        const cpStepA = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
+        const resStepA = await stageAltJudge(cpStepA, trStepA);
+
+        // Part B: PANEL_JUDGING lazy posture takes 220s (accepted!) + judge Attempt 1 returns empty after 90s (total 310s >= 300s) -> NO empty retry!
+        let pjJudgeCalls = 0;
+        let pjEmptyRetryCalled = false;
+        const validPostureReply =
+          POSTURE_HEADS.map((h, i) => `**${h}**\nI commit to rule ${i + 1} strictly on the record.`).join('\n\n') +
+          `\n\n${POSTURE_LINE}`;
+        const cpPanelBase = buildAltCheckpoint({
+          flags: { ...buildAltCheckpoint().flags, lazy_accept: true },
+          posture_accepted: { sol: true, chatgpt: true },
+          posture_exchanges: {
+            sol: { seat: 'sol', status: 'ACCEPT', placed: true, first_reply: 'I ACCEPT', exchange: [] },
+            chatgpt: { seat: 'chatgpt', status: 'ACCEPT', placed: true, first_reply: 'I ACCEPT', exchange: [] },
+          },
+          panel_prompts: [
+            { seat: 'qwen4max', fam: 'qwen', api_model: 'qwen4-max', messages: [{ role: 'user', content: 'judge' }] },
+            { seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', messages: [{ role: 'user', content: 'judge' }] },
+            { seat: 'chatgpt', fam: 'openai', api_model: 'gpt-6.1-terra', messages: [{ role: 'user', content: 'judge' }] },
+          ],
+        });
+        const trStepB: OrchestratorTransports = {
+          ...baseMock,
+          llm: {
+            async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+              if (req.stage === 'ACCEPT_POSTURE') {
+                fakeNow += 220_000;
+                return {
+                  text: validPostureReply,
+                  raw: {},
+                  prompt_tokens: 50,
+                  completion_tokens: 50,
+                  cost_usd: 0.001,
+                  finish_reason: 'stop',
+                  model: req.model,
+                };
+              }
+              if (req.seat === 'qwen4max' && req.stage === 'PANEL_JUDGING_EMPTY_RETRY') {
+                pjEmptyRetryCalled = true;
+                pjJudgeCalls++;
+              } else if (req.seat === 'qwen4max' && req.stage === 'PANEL_JUDGING') {
+                pjJudgeCalls++;
+                fakeNow += 90_000;
+                return {
+                  text: '',
+                  raw: { choices: [{ message: { content: '' }, finish_reason: 'stop' }] },
+                  prompt_tokens: 100,
+                  completion_tokens: 0,
+                  cost_usd: 0.001,
+                  finish_reason: 'stop',
+                  model: req.model,
+                };
+              }
+              return {
+                text: makeCleanAlternateVerdict(),
+                raw: {},
+                prompt_tokens: 100,
+                completion_tokens: 50,
+                cost_usd: 0.001,
+                finish_reason: 'stop',
+                model: req.model,
+              };
+            },
+          },
+        };
+        const resStepB = await stagePanelJudging(cpPanelBase, trStepB);
+        check(
+          'WA-45',
+          'W4 N1 stepStartMs suppresses stacked empty retry in ALT_JUDGE catch-retry AND post-lazy-posture PANEL_JUDGING',
+          altCalls === 2 &&
+            resStepA.stage_cursor === 'ALT_FINALIZE' &&
+            resStepB.posture_accepted.qwen4max === true &&
+            pjJudgeCalls === 1 &&
+            pjEmptyRetryCalled === false &&
+            resStepB.stage_cursor === 'PANEL_RESERVE_SUB',
+          `altCalls=${altCalls} altCursor=${resStepA.stage_cursor} postureOk=${resStepB.posture_accepted.qwen4max} pjJudgeCalls=${pjJudgeCalls} emptyRetry=${pjEmptyRetryCalled} pjCursor=${resStepB.stage_cursor}`,
+        );
+      } finally {
+        Date.now = origDateNow;
+      }
+    }
+
+    // WA-46: W4 N7 + 2-seat alternate pass partial failure (ergo succeeds, glm54 times out -> ergo cures & seats, glm54 skipped & removed, advances to ALTERNATE_PASS_2)
+    {
+      let fakeNow = 1_710_300_000_000;
+      const cureSeatsCalled: string[] = [];
+      Date.now = () => fakeNow;
+      try {
+        const cpTwoRemoved = buildAltCheckpoint({
+          panel_judgments: [
+            makeOutcome({ seat: 'qwen4max', fam: 'qwen', api_model: 'qwen4-max', removed: true, drv_uncured: 1 }),
+            makeOutcome({ seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', removed: true, drv_uncured: 1 }),
+            makeOutcome({ seat: 'chatgpt', fam: 'openai', api_model: 'gpt-6.1-terra', removed: false, drv_uncured: 0 }),
+          ],
+          seats: {
+            ...buildAltCheckpoint().seats!,
+            reserve: makeSeat('ergo', 'openrouter', 'amazon/ergo-1.0', 'amazon'),
+            alternates: [
+              makeSeat('glm54', 'openrouter', 'z-ai/glm-5.4', 'z-ai'),
+              makeSeat('neon', 'gemini', 'gemini-4-neon', 'gemini'),
+            ],
+          },
+          posture_accepted: { ergo: true, glm54: true, neon: true },
+        });
+        const trTwo: OrchestratorTransports = {
+          ...baseMock,
+          llm: {
+            async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+              if (req.stage.includes('_CURE')) cureSeatsCalled.push(req.seat);
+              if (req.seat === 'glm54') {
+                fakeNow += 540_000;
+                throw new Error('Provider openrouter/z-ai/glm-5.4 timed out after 540000ms');
+              }
+              if (req.seat === 'ergo' || req.seat === 'neon') {
+                return {
+                  text: makeCleanAlternateVerdict(),
+                  raw: {},
+                  prompt_tokens: 100,
+                  completion_tokens: 50,
+                  cost_usd: 0.001,
+                  finish_reason: 'stop',
+                  model: req.model,
+                };
+              }
+              return {
+                text: 'ENFORCER: P1.1 -- AGREE -- clean',
+                raw: {},
+                prompt_tokens: 40,
+                completion_tokens: 10,
+                cost_usd: 0.0005,
+                finish_reason: 'stop',
+                model: req.model,
+              };
+            },
+          },
+        };
+        const afterAcc = await stageAltAccept(cpTwoRemoved, trTwo, 1);
+        const afterJ = await stageAltJudge(afterAcc, trTwo);
+        let cur = afterJ;
+        for (let i = 0; i < 10 && cur.active_alt_pass != null; i++) {
+          cur = await stepDebate(cur, trTwo);
+        }
+        const ergoRes = cur.alt1_judgments.find(j => j.seat === 'ergo');
+        const glmRes = cur.alt1_judgments.find(j => j.seat === 'glm54');
+        check(
+          'WA-46',
+          'W4 N7 + 2-seat ALT_JUDGE partial timeout: ergo proceeds to ALT_CURE & seats, glm54 removed with 0 Cure calls, advances to ALTERNATE_PASS_2',
+          afterJ.stage_cursor === 'ALT_CURE' &&
+            ergoRes?.removed === false &&
+            glmRes?.removed === true &&
+            glmRes?.parse_failed === true &&
+            !cureSeatsCalled.includes('glm54') &&
+            cur.stage_cursor === 'ALTERNATE_PASS_2',
+          `afterJ=${afterJ.stage_cursor} ergoRemoved=${ergoRes?.removed} glmRemoved=${glmRes?.removed} nextCursor=${cur.stage_cursor}`,
+        );
+      } finally {
+        Date.now = origDateNow;
+      }
+    }
+
+    // WA-47: ALT_CURE and ALT_FUM provider timeouts fail soft per seat -> ALT_FINALIZE (preserving Cure 1 logs)
+    {
+      const trThrow: OrchestratorTransports = {
+        ...baseMock,
+        llm: {
+          async call(): Promise<LlmCallResponse> {
+            throw new Error('Provider cure/fum timed out after 540000ms');
+          },
+        },
+      };
+      const baseAlt = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
+      const outcomeWithLiveDrv = makeOutcome({
+        seat: 'ergo',
+        fam: 'openrouter',
+        api_model: 'amazon/ergo-1.0',
+        role: 'alternate',
+        removed: false,
+        drv_items: [{ rule: 'K-F', link: 'D4 vs C4', line: 'D4 vs C4: DEFENDER LINK BROKEN', why: 'missing witness', status: 'UNCURED', live: true }],
+        drv_uncured: 1,
+      });
+      const cpCureIn: DebateCheckpoint = {
+        ...baseAlt,
+        stage_cursor: 'ALT_CURE',
+        active_alt_pass: {
+          ...baseAlt.active_alt_pass!,
+          outcomes: [outcomeWithLiveDrv],
+          completed_sub_stages: ['ALT_ACCEPT', 'ALT_JUDGE'],
+        },
+      };
+      const afterCureErr = await stageAltCure(cpCureIn, trThrow);
+      const cureOut = afterCureErr.active_alt_pass?.outcomes?.[0];
+
+      const cpFumIn: DebateCheckpoint = {
+        ...baseAlt,
+        stage_cursor: 'ALT_FUM',
+        active_alt_pass: {
+          ...baseAlt.active_alt_pass!,
+          outcomes: [outcomeWithLiveDrv],
+          cure_prompts: { ergo: 'CURE PROMPT' },
+          fum_seats: ['ergo'],
+          completed_sub_stages: ['ALT_ACCEPT', 'ALT_JUDGE', 'ALT_CURE'],
+        },
+      };
+      const afterFumErr = await stageAltFum(cpFumIn, trThrow);
+      const fumOut = afterFumErr.active_alt_pass?.outcomes?.[0];
+      check(
+        'WA-47',
+        'v0.13.1 ALT_CURE & ALT_FUM provider timeouts fail soft to ALT_FINALIZE with removed_reason & Cure logs preserved',
+        afterCureErr.stage_cursor === 'ALT_FINALIZE' &&
+          cureOut?.removed === true &&
+          /^ALT_CURE_PROVIDER_ERROR:/.test(String(cureOut?.removed_reason || '')) &&
+          afterFumErr.stage_cursor === 'ALT_FINALIZE' &&
+          fumOut?.removed === true &&
+          /^ALT_FUM_PROVIDER_ERROR:/.test(String(fumOut?.removed_reason || '')) &&
+          afterFumErr.enforcer_log.some(l => l.seat === 'ergo' && l.kind === 'cure'),
+        `cureCursor=${afterCureErr.stage_cursor} cureReason=${cureOut?.removed_reason} fumCursor=${afterFumErr.stage_cursor} fumReason=${fumOut?.removed_reason}`,
+      );
+    }
+
+    // WA-48: ALT_ENFORCE all-enforcers-down fails closed (removed=true, NEVER seats raw alternate, advances to ALT_FINALIZE)
+    {
+      const trEnfDown: OrchestratorTransports = {
+        ...baseMock,
+        llm: {
+          async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+            if (req.seat === 'sol62') {
+              return {
+                text: '',
+                raw: {},
+                prompt_tokens: 555,
+                completion_tokens: 0,
+                cost_usd: 0.005,
+                finish_reason: 'stop',
+                model: req.model,
+              };
+            }
+            throw new Error('all backup enforcers timed out');
+          },
+        },
+      };
+      const baseAlt = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
+      const cleanOutcome = makeOutcome({
+        seat: 'ergo',
+        fam: 'openrouter',
+        api_model: 'amazon/ergo-1.0',
+        role: 'alternate',
+        raw_text: makeCleanAlternateVerdict(),
+        removed: false,
+        drv_uncured: 0,
+      });
+      const cpEnfIn: DebateCheckpoint = {
+        ...baseAlt,
+        stage_cursor: 'ALT_ENFORCE',
+        active_alt_pass: {
+          ...baseAlt.active_alt_pass!,
+          outcomes: [cleanOutcome],
+          completed_sub_stages: ['ALT_ACCEPT', 'ALT_JUDGE', 'ALT_CURE'],
+        },
+      };
+      const afterEnfErr = await stageAltEnforce(cpEnfIn, trEnfDown);
+      const enfOut = afterEnfErr.active_alt_pass?.outcomes?.[0];
+      const preservedSol62Cost = afterEnfErr.call_costs.some(c => c.seat === 'sol62' && c.prompt_tokens === 555);
+      check(
+        'WA-48',
+        'v0.13.1 ALT_ENFORCE all-enforcers-down fails closed (removed=true, never seats raw alt) and preserves partial enforcer cost',
+        afterEnfErr.stage_cursor === 'ALT_FINALIZE' &&
+          enfOut?.removed === true &&
+          enfOut?.parse_failed === true &&
+          /^ALT_ENFORCE_PROVIDER_ERROR:/.test(String(enfOut?.removed_reason || '')) &&
+          preservedSol62Cost,
+        `cursor=${afterEnfErr.stage_cursor} removed=${enfOut?.removed} costPreserved=${preservedSol62Cost} reason=${enfOut?.removed_reason}`,
+      );
+    }
+
+    // WA-49: ALT_SENDBACK, ALT_REREAD_GATE, and ALT_LATE_GATE provider timeouts fail soft -> ALT_FINALIZE
+    {
+      const trThrow: OrchestratorTransports = {
+        ...baseMock,
+        llm: {
+          async call(): Promise<LlmCallResponse> {
+            throw new Error('Provider sendback/gate timed out after 540000ms');
+          },
+        },
+      };
+      const baseAlt = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
+      const outcomeWithSb = makeOutcome({
+        seat: 'ergo',
+        fam: 'openrouter',
+        api_model: 'amazon/ergo-1.0',
+        role: 'alternate',
+        raw_text: makeCleanAlternateVerdict(),
+        removed: false,
+        sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'D1 vs C1: STANDS', why: 'recheck' }],
+      });
+      const cpSbIn: DebateCheckpoint = {
+        ...baseAlt,
+        stage_cursor: 'ALT_SENDBACK',
+        active_alt_pass: {
+          ...baseAlt.active_alt_pass!,
+          outcomes: [outcomeWithSb],
+          completed_sub_stages: ['ALT_ACCEPT', 'ALT_JUDGE', 'ALT_CURE', 'ALT_ENFORCE'],
+        },
+      };
+      const afterSbErr = await stageAltSendback(cpSbIn, trThrow);
+      const sbOut = afterSbErr.active_alt_pass?.outcomes?.[0];
+
+      const cpRgIn: DebateCheckpoint = {
+        ...baseAlt,
+        stage_cursor: 'ALT_REREAD_GATE',
+        active_alt_pass: {
+          ...baseAlt.active_alt_pass!,
+          outcomes: [outcomeWithSb],
+          pending_sb: [
+            {
+              seat: 'ergo',
+              sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'NON_EXISTENT_LINE_FOR_GATE', why: 'forces gate' }],
+              sb_reply: 'SENDBACK: S1 || CHANGE TO: D1 vs C1: DEFENDER LINK BROKEN || updated',
+              sb_messages: [],
+              tail: '',
+            },
+          ],
+          completed_sub_stages: ['ALT_ACCEPT', 'ALT_JUDGE', 'ALT_CURE', 'ALT_ENFORCE', 'ALT_SENDBACK'],
+        },
+      };
+      const afterRgErr = await stageAltRereadGate(cpRgIn, trThrow);
+      const rgOut = afterRgErr.active_alt_pass?.outcomes?.[0];
+
+      // Realistic BUG-E deferred alternate outcome entering ALT_LATE_GATE with removed: true, parse_failed: false
+      const bugERounds = {
+        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"',
+      };
+      const bugEBaseText = [
+        'CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered).',
+        'ANSWER CHECK: Luke 1:27 -- [CR4] -- MEANS: "Mary is virgin espoused" -- ANSWER: "Joseph of David" -- MEETS -- affirmed.',
+        'ANSWER CHECK: Matthew 1:25 -- [CR4] -- MEANS: "knew her not till" -- ANSWER: "bounded" -- MISSES -- unanswered.',
+        'DEFENSE STANDING: PROP-DEPENDENT',
+        'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+        'VERDICT: HELD',
+      ].join('\n');
+      const bugEPrim = runRereadAndGate(
+        makeOutcome({
+          seat: 'ergo',
+          fam: 'openrouter',
+          api_model: 'amazon/ergo-1.0',
+          role: 'alternate',
+          raw_text: bugEBaseText,
+        }),
+        [],
+        null,
+        'GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Luke 1:27 pressed and unanswered). || changed to Luke 1:27',
+        [],
+        'ODV1-alt-bug-e',
+        'alternate',
+        {
+          extraGateItems: [
+            {
+              gid: 'G1',
+              key: 'NOT APPLIED|S1',
+              src: 'E-APPLY S1',
+              kind: 'NOT APPLIED',
+              live: true,
+              why: 'Apply S1 revision to CONCEDED LINKS.',
+              lines: ['CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered).'],
+            },
+          ],
+          rounds: bugERounds,
+        },
+      );
+      let lgTimeoutCalls = 0;
+      const trLgThrow: OrchestratorTransports = {
+        ...baseMock,
+        llm: {
+          async call(): Promise<LlmCallResponse> {
+            lgTimeoutCalls++;
+            throw new Error('Provider sendback/gate timed out after 540000ms');
+          },
+        },
+      };
+      const cpLgIn: DebateCheckpoint = {
+        ...baseAlt,
+        rounds: { ...baseAlt.rounds, ...bugERounds },
+        stage_cursor: 'ALT_LATE_GATE',
+        active_alt_pass: {
+          ...baseAlt.active_alt_pass!,
+          outcomes: [bugEPrim.outcome],
+          pending_late: [
+            {
+              seat: 'ergo',
+              role: 'alternate',
+              stage_prefix: 'ALTERNATE_PASS_1',
+              tail: '',
+              late_items: bugEPrim.late_gate_items as unknown as Array<Record<string, unknown>>,
+            },
+          ],
+          completed_sub_stages: ['ALT_ACCEPT', 'ALT_JUDGE', 'ALT_CURE', 'ALT_ENFORCE', 'ALT_SENDBACK', 'ALT_REREAD_GATE'],
+        },
+      };
+      const afterLgErr = await stageAltLateGate(cpLgIn, trLgThrow);
+      const lgOut = afterLgErr.active_alt_pass?.outcomes?.[0];
+      check(
+        'WA-49',
+        'v0.13.1 ALT_SENDBACK, ALT_REREAD_GATE, and ALT_LATE_GATE (on deferred removed=true alt) provider timeouts all fail soft to ALT_FINALIZE',
+        afterSbErr.stage_cursor === 'ALT_FINALIZE' &&
+          sbOut?.removed === true &&
+          /^ALT_SENDBACK_PROVIDER_ERROR:/.test(String(sbOut?.removed_reason || '')) &&
+          afterRgErr.stage_cursor === 'ALT_FINALIZE' &&
+          rgOut?.removed === true &&
+          /^ALT_REREAD_GATE_PROVIDER_ERROR:/.test(String(rgOut?.removed_reason || '')) &&
+          bugEPrim.outcome.removed === true &&
+          lgTimeoutCalls === 1 &&
+          afterLgErr.stage_cursor === 'ALT_FINALIZE' &&
+          lgOut?.removed === true &&
+          lgOut?.parse_failed === true &&
+          /^ALT_LATE_GATE_PROVIDER_ERROR:/.test(String(lgOut?.removed_reason || '')),
+        `sb=${afterSbErr.stage_cursor}/${sbOut?.removed_reason?.slice(0, 30)} rg=${afterRgErr.stage_cursor}/${rgOut?.removed_reason?.slice(0, 30)} lgCalls=${lgTimeoutCalls} lg=${afterLgErr.stage_cursor}/${lgOut?.removed_reason?.slice(0, 30)}`,
+      );
+
+      // WA-49b: BUG-E Late Gate recovery for realistic deferred removed=true alternate outcome (LLM runs and cures to removed=false)
+      let lgCureCalls = 0;
+      const trLgCure: OrchestratorTransports = {
+        ...baseMock,
+        llm: {
+          async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+            lgCureCalls++;
+            return {
+              text: 'GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered; Luke 1:27 is answered and is no part of this count). || removed met Luke 1:27',
+              raw: {},
+              prompt_tokens: 100,
+              completion_tokens: 40,
+              cost_usd: 0.001,
+              finish_reason: 'stop',
+              model: req.model,
+            };
+          },
+        },
+      };
+      const afterLgCured = await stageAltLateGate(cpLgIn, trLgCure);
+      const lgCuredOut = afterLgCured.active_alt_pass?.outcomes?.[0];
+      check(
+        'WA-49b',
+        'v0.13.1 BUG-E alternate Late Gate recovery: deferred removed=true alt runs Late Gate LLM and cures cleanly to removed=false, drv_uncured=0',
+        bugEPrim.outcome.removed === true &&
+          lgCureCalls === 1 &&
+          afterLgCured.stage_cursor === 'ALT_FINALIZE' &&
+          lgCuredOut?.removed === false &&
+          lgCuredOut?.drv_uncured === 0 &&
+          lgCuredOut?.removed_reason === null,
+        `calls=${lgCureCalls} cursor=${afterLgCured.stage_cursor} removed=${lgCuredOut?.removed} uncured=${lgCuredOut?.drv_uncured}`,
+      );
+    }
+
+    // WA-50: Pass 3 final alternate timeout preserves 2 cleanly seated panel judges (sol & chatgpt) through SCORE_PANEL
+    {
+      let fakeNow = 1_710_400_000_000;
+      Date.now = () => fakeNow;
+      try {
+        const cpPass3 = buildAltCheckpoint({
+          stage_cursor: 'ALTERNATE_PASS_3',
+          seats: {
+            ...buildAltCheckpoint().seats!,
+            reserve: null,
+            alternates: [makeSeat('neon', 'gemini', 'gemini-4-neon', 'gemini')],
+          },
+          posture_accepted: { neon: true },
+          alt1_judgments: [makeOutcome({ seat: 'ergo', fam: 'openrouter', api_model: 'amazon/ergo-1.0', role: 'alternate', removed: true, drv_uncured: 1 })],
+          alt2_judgments: [makeOutcome({ seat: 'glm54', fam: 'openrouter', api_model: 'z-ai/glm-5.4', role: 'r2_alternate', removed: true, drv_uncured: 1 })],
+        });
+        const trPass3Timeout: OrchestratorTransports = {
+          ...baseMock,
+          llm: {
+            async call(): Promise<LlmCallResponse> {
+              fakeNow += 540_000;
+              throw new Error('Provider gemini/gemini-4-neon timed out after 540000ms');
+            },
+          },
+        };
+        const p3Acc = await stageAltAccept(cpPass3, trPass3Timeout, 3);
+        const p3J = await stageAltJudge(p3Acc, trPass3Timeout);
+        const p3Fin = stageAltFinalize(p3J);
+        const seatedAfter = [...p3Fin.panel_judgments, ...p3Fin.alt1_judgments, ...p3Fin.alt2_judgments, ...(p3Fin.alt3_judgments || [])].filter(
+          j => !j.removed,
+        );
+        check(
+          'WA-50',
+          'v0.13.1 Pass 3 timeout still advances cleanly to SCORE_PANEL preserving 2 seated panel judges (sol, chatgpt)',
+          p3J.stage_cursor === 'ALT_FINALIZE' &&
+            p3Fin.stage_cursor === 'SCORE_PANEL' &&
+            p3Fin.error === null &&
+            seatedAfter.map(j => j.seat).join(',') === 'sol,chatgpt' &&
+            p3Fin.alt3_judgments?.[0]?.removed === true,
+          `p3J=${p3J.stage_cursor} p3Fin=${p3Fin.stage_cursor} seated=${seatedAfter.map(j => j.seat).join(',')}`,
+        );
+      } finally {
+        Date.now = origDateNow;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 9c. v0.13.2 Direct Z.AI Provider Support & Context Caching (glm54 + glm)
+  // ---------------------------------------------------------------------------
+  console.log('\n9c. v0.13.2 Direct Z.AI Provider Routing, Z_ai_API_KEY Env, Caching & Offline SQL');
+  {
+    // WA-51: mapProviderToFamily maps zai / z-ai / z.ai / zhipu and rawModel glm-5.4 / glm-5.3 -> 'zai' (moonshot still fails closed)
+    let moonshotThrew = false;
+    try {
+      mapProviderToFamily('moonshot', 'kimi-k3');
+    } catch {
+      moonshotThrew = true;
+    }
+    check(
+      'WA-51',
+      'v0.13.2 mapProviderToFamily maps zai/z-ai/z.ai/zhipu and glm-5.4/glm-5.3 raw models to zai (moonshot still fails closed)',
+      mapProviderToFamily('zai') === 'zai' &&
+        mapProviderToFamily('z-ai') === 'zai' &&
+        mapProviderToFamily('z.ai') === 'zai' &&
+        mapProviderToFamily('zhipu') === 'zai' &&
+        mapProviderToFamily('', 'z-ai/glm-5.4') === 'zai' &&
+        mapProviderToFamily('', 'z-ai/glm-5.3') === 'zai' &&
+        mapProviderToFamily('', 'glm-5.4') === 'zai' &&
+        mapProviderToFamily('', 'glm-5.3') === 'zai' &&
+        DEFAULT_PROVIDER_URLS.zai === 'https://api.z.ai/api/paas/v4/chat/completions' &&
+        moonshotThrew === true,
+      `url=${DEFAULT_PROVIDER_URLS.zai} moonshotFailClosed=${moonshotThrew}`,
+    );
+
+    // WA-52: stripDirectModelPrefix strips z-ai/ zai/ zhipu/ cleanly for glm-5.4 & glm-5.3
+    check(
+      'WA-52',
+      'v0.13.2 stripDirectModelPrefix strips z-ai/zai/zhipu prefix for glm-5.4 and glm-5.3',
+      stripDirectModelPrefix('zai', 'z-ai/glm-5.4') === 'glm-5.4' &&
+        stripDirectModelPrefix('zai', 'z-ai/glm-5.3') === 'glm-5.3' &&
+        stripDirectModelPrefix('zai', 'zai/glm-5.4') === 'glm-5.4' &&
+        stripDirectModelPrefix('zai', 'zhipu/glm-5.3') === 'glm-5.3' &&
+        stripDirectModelPrefix('zai', 'glm-5.4') === 'glm-5.4',
+    );
+
+    // WA-53: sanitizeProviderRequest for zai emits clean direct OpenAI-compatible payload for implicit Context Caching
+    const zaiSanitized = sanitizeProviderRequest({
+      fam: 'zai',
+      model: 'z-ai/glm-5.4',
+      stage: 'ALTERNATE_PASS_2',
+      cache_key: 'ODV1-test:judge:glm54',
+      conv_id: 'odv1-test',
+      body: {
+        model: 'z-ai/glm-5.4',
+        max_tokens: 943718,
+        session_id: 'should-be-stripped',
+        provider: { order: ['z-ai'], allow_fallbacks: false },
+        reasoning: { effort: 'high' },
+        thinking: { type: 'enabled' },
+        messages: [
+          { role: 'system', content: [{ type: 'text', text: 'STABLE SYSTEM RULES', cache_control: { type: 'ephemeral' } }] },
+          { role: 'user', content: 'TURN 1 PROMPT' },
+          { role: 'assistant', content: 'TURN 1 REPLY' },
+          { role: 'user', content: 'TURN 2 FOLLOWUP' },
+        ],
+      },
+    });
+    const zaiBody = zaiSanitized.req_body;
+    const zaiMsgs = zaiBody.messages as Array<{ role: string; content: unknown }>;
+    check(
+      'WA-53',
+      'v0.13.2 sanitizeProviderRequest(zai) emits model=glm-5.4, max_tokens=943718, stable string messages, 0 provider/cache_control/04.0 keys',
+      zaiSanitized.model === 'glm-5.4' &&
+        zaiBody.model === 'glm-5.4' &&
+        zaiBody.max_tokens === 943718 &&
+        !('provider' in zaiBody) &&
+        !('session_id' in zaiBody) &&
+        !('prompt_cache_key' in zaiBody) &&
+        !('cache_control' in zaiBody) &&
+        !hasForbiddenReasoningKey(zaiBody) &&
+        !zaiSanitized.headers?.['x-grok-conv-id'] &&
+        Array.isArray(zaiMsgs) &&
+        zaiMsgs.length === 4 &&
+        zaiMsgs[0].role === 'system' &&
+        zaiMsgs[0].content === 'STABLE SYSTEM RULES' &&
+        zaiMsgs.every(m => typeof m.content === 'string'),
+      `keys=${Object.keys(zaiBody).join(',')} model=${zaiBody.model} max_tokens=${zaiBody.max_tokens}`,
+    );
+
+    // WA-54: createLiveTransportsFromEnv resolves Z_ai_API_KEY FIRST (exact Vercel mixed casing), sends Bearer auth & clean payload
+    const capturedFetches: Array<{ url: string; headers: Record<string, string>; body: Record<string, unknown> }> = [];
+    const fakeZaiFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const headers = (init?.headers || {}) as Record<string, string>;
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      capturedFetches.push({ url, headers, body });
+      return new Response(
+        JSON.stringify({
+          id: 'zai-resp-1',
+          model: 'glm-5.4',
+          choices: [{ index: 0, message: { role: 'assistant', content: 'VERDICT: HELD' }, finish_reason: 'stop' }],
+          usage: {
+            prompt_tokens: 2000,
+            completion_tokens: 500,
+            total_tokens: 2500,
+            prompt_tokens_details: { cached_tokens: 1200 },
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    const liveMixed = createLiveTransportsFromEnv({
+      env: {
+        SUPABASE_URL: 'https://example.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+        Z_ai_API_KEY: 'zai-mixed-primary',
+        Z_AI_API_KEY: 'zai-upper-fallback',
+        ZAI_API_KEY: 'zai-compact-fallback',
+      },
+      fetchImpl: fakeZaiFetch,
+    });
+    const zaiLiveRes = await liveMixed.llm.call({
+      stage: 'ALTERNATE_PASS_2',
+      seat: 'glm54',
+      fam: 'zai',
+      model: 'z-ai/glm-5.4',
+      max_tokens: 943718,
+      conv_id: 'odv1-run4',
+      extra_body: { session_id: 'strip-me' },
+      messages: [
+        { role: 'system', content: 'NEUTRAL RULES' },
+        { role: 'user', content: 'DEBATE TRANSCRIPT' },
+      ],
+    });
+    const liveFallback = createLiveTransportsFromEnv({
+      env: {
+        SUPABASE_URL: 'https://example.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'srv-key',
+        Z_ai_API_KEY: '',
+        Z_AI_API_KEY: 'zai-upper-fallback',
+        ZAI_API_URL: 'https://custom.z.ai/v4/chat/completions',
+      },
+      fetchImpl: fakeZaiFetch,
+    });
+    await liveFallback.llm.call({
+      stage: 'ALTERNATE_PASS_3',
+      seat: 'glm',
+      fam: 'zai',
+      model: 'z-ai/glm-5.3',
+      max_tokens: 131072,
+      messages: [{ role: 'user', content: 'TEST' }],
+    });
+    const f0 = capturedFetches[0];
+    const f1 = capturedFetches[1];
+    check(
+      'WA-54',
+      'v0.13.2 Z_ai_API_KEY resolves first (with Z_AI_API_KEY/ZAI_API_URL fallback), calls Z.AI direct with Bearer auth & clean glm-5.4/glm-5.3 wire body',
+      f0?.url === 'https://api.z.ai/api/paas/v4/chat/completions' &&
+        f0?.headers?.authorization === 'Bearer zai-mixed-primary' &&
+        !f0?.headers?.['x-grok-conv-id'] &&
+        !f0?.headers?.['x-api-key'] &&
+        f0?.body?.model === 'glm-5.4' &&
+        f0?.body?.max_tokens === 943718 &&
+        !('provider' in (f0?.body || {})) &&
+        !('session_id' in (f0?.body || {})) &&
+        zaiLiveRes.text === 'VERDICT: HELD' &&
+        zaiLiveRes.cache_read_tokens === 1200 &&
+        f1?.url === 'https://custom.z.ai/v4/chat/completions' &&
+        f1?.headers?.authorization === 'Bearer zai-upper-fallback' &&
+        f1?.body?.model === 'glm-5.3',
+      `url0=${f0?.url} auth0=${f0?.headers?.authorization} model0=${f0?.body?.model} url1=${f1?.url} model1=${f1?.body?.model}`,
+    );
+
+    // WA-55: extractCallCostEntry('zai') parses Z.AI cache.md billing example -> i=800, cr=1200, o=500, w5=0 & prices cleanly
+    const zaiCost = extractCallCostEntry(
+      'zai',
+      { stage: 'ALTERNATE_PASS_2', seat: 'glm54', model: 'z-ai/glm-5.4' },
+      {
+        id: 'zai-bill-1',
+        model: 'glm-5.4',
+        usage: {
+          prompt_tokens: 2000,
+          completion_tokens: 500,
+          total_tokens: 2500,
+          prompt_tokens_details: { cached_tokens: 1200 },
+        },
+      },
+    );
+    const priced = resolveCallCostUsd(zaiCost, [
+      { model: 'glm-5.4', input_per_m: 1.4, cache_read_per_m: 0.26, output_per_m: 4.4 },
+    ]);
+    const expectedUsd = (800 * 1.4 + 1200 * 0.26 + 500 * 4.4) / 1_000_000;
+    check(
+      'WA-55',
+      'v0.13.2 extractCallCostEntry(zai) maps {prompt:2000, completion:500, cached:1200} -> i=800, cr=1200, o=500, w5=0 and prices cleanly',
+      zaiCost.i === 800 &&
+        zaiCost.cr === 1200 &&
+        zaiCost.o === 500 &&
+        zaiCost.w5 === 0 &&
+        zaiCost.prompt_tokens === 2000 &&
+        zaiCost.completion_tokens === 500 &&
+        zaiCost.m === 'glm-5.4' &&
+        priced.src === 'price list' &&
+        priced.usd != null &&
+        Math.abs(priced.usd - expectedUsd) < 1e-9,
+      `i=${zaiCost.i} cr=${zaiCost.cr} o=${zaiCost.o} w5=${zaiCost.w5} m=${zaiCost.m} usd=${priced.usd}`,
+    );
+
+    // WA-56: Offline SQL script candidate/zai_direct/update_glm54_zai.sql syntax/hygiene/transaction contract check
+    const zaiSqlPath = path.resolve(ENGINE_ROOT, '../../../candidate/zai_direct/update_glm54_zai.sql');
+    const zaiSql = fs.readFileSync(zaiSqlPath, 'utf8');
+    const doBlocks = [...zaiSql.matchAll(/DO\s+\$\$([\s\S]*?)\$\$;/g)];
+    const parensBalanced =
+      doBlocks.length >= 2 &&
+      doBlocks.every(m => {
+        const body = m[1];
+        const opens = (body.match(/\(/g) || []).length;
+        const closes = (body.match(/\)/g) || []).length;
+        return opens === closes;
+      });
+    const trimmedSql = zaiSql.trim();
+    check(
+      'WA-56',
+      'v0.13.2 candidate/zai_direct/update_glm54_zai.sql covers glm54+glm, model_prices glm-5.4+glm-5.3, balanced DO $$ parens, no trailing SELECT, LF-only',
+      !zaiSql.includes('\r') &&
+        !/[\u2013\u2014]/.test(zaiSql) &&
+        /\bBEGIN;/.test(zaiSql) &&
+        /SET\s+LOCAL\s+truth\.session_id\s*=\s*'Anti_Neon_C1';/.test(zaiSql) &&
+        /COMMIT;\s*$/.test(trimmedSql) &&
+        zaiSql.includes("seat = 'glm54'") &&
+        zaiSql.includes("seat = 'glm'") &&
+        zaiSql.includes("'z-ai/glm-5.4'") &&
+        zaiSql.includes("'z-ai/glm-5.3'") &&
+        zaiSql.includes('943718') &&
+        zaiSql.includes('131072') &&
+        zaiSql.includes("'https://api.z.ai/api/paas/v4/chat/completions'") &&
+        zaiSql.includes("'glm-5.4'") &&
+        zaiSql.includes("'glm-5.3'") &&
+        zaiSql.includes('1.4') &&
+        zaiSql.includes('0.26') &&
+        zaiSql.includes('4.4') &&
+        parensBalanced,
+      `bytes=${Buffer.byteLength(zaiSql, 'utf8')} doBlocks=${doBlocks.length} parensBalanced=${parensBalanced}`,
     );
   }
 

@@ -1,6 +1,7 @@
 /* ==== Queue tab: live Any vs Any (ORACLE_DEBATE_V1) checkpoint progress & recent completed debates. ==== */
+var __qWin=(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:{}));
 function clearQueuePoll(){
- if(window.__qpoll){clearInterval(window.__qpoll);window.__qpoll=null;}
+ if(__qWin.__qpoll){if(typeof clearInterval==='function')clearInterval(__qWin.__qpoll);__qWin.__qpoll=null;}
 }
 function queueStampNow(){
  try{
@@ -9,8 +10,8 @@ function queueStampNow(){
   return new Date().toISOString().slice(11,19)+' UTC';
  }
 }
-if(!window.__qWrapped){
- window.__qWrapped=true;
+if(!__qWin.__qWrapped){
+ __qWin.__qWrapped=true;
  if(typeof go==='function'){
   var __origGoQ=go;
   go=function(t){
@@ -27,26 +28,27 @@ if(!window.__qWrapped){
  }
 }
 renderQueue=function(isAuto){
- if(window.__qbusy)return Promise.resolve();
+ if(__qWin.__qbusy)return Promise.resolve();
  var ctl=document.getElementById('ctl');
  var btn=document.getElementById('qbtn');
  if(ctl&&!btn){
   ctl.innerHTML='<button class="btn" id="qbtn" onclick="renderQueue(false)">Refresh queue</button>';
   btn=document.getElementById('qbtn');
  }
- window.__qbusy=true;
+ __qWin.__qbusy=true;
  if(btn){btn.disabled=true;btn.textContent='Refreshing...';}
  return rpc('queue').then(function(d){
-  window.__qbusy=false;
+  __qWin.__qbusy=false;
   var b=document.getElementById('qbtn');
   if(b){b.disabled=false;b.textContent='Refresh queue';}
   if(typeof cur!=='undefined'&&cur!=='queue'){clearQueuePoll();return;}
+  if(typeof clrErr==='function')clrErr();
   var rows=(d&&d.rows)||[];
   var running=Number((d&&d.running)||0);
   var finished=Number((d&&d.finished_24h)||0);
   if(running>0){
-   if(!window.__qpoll){
-    window.__qpoll=setInterval(function(){
+   if(!__qWin.__qpoll&&typeof setInterval==='function'){
+    __qWin.__qpoll=setInterval(function(){
      if(typeof cur!=='undefined'&&cur!=='queue'){clearQueuePoll();return;}
      renderQueue(true);
     },15000);
@@ -87,7 +89,7 @@ renderQueue=function(isAuto){
   }).join('')+'</div>';
   listHTML(h);
  }).catch(function(e){
-  window.__qbusy=false;
+  __qWin.__qbusy=false;
   var b=document.getElementById('qbtn');
   if(b){b.disabled=false;b.textContent='Refresh queue';}
   if(isAuto){showErr('Auto-refresh failed: '+(e&&e.message?e.message:String(e)));return;}

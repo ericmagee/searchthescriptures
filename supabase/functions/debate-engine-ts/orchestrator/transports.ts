@@ -81,6 +81,7 @@ export const DEFAULT_PROVIDER_URLS: Readonly<Record<ProviderFamily, string>> = {
   deepseek: 'https://api.deepseek.com/v1/chat/completions',
   qwen: 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions',
   meta: 'https://api.meta.ai/v1/chat/completions',
+  zai: 'https://api.z.ai/api/paas/v4/chat/completions',
 };
 
 const DIRECT_FAM_SET = new Set<ProviderFamily>([
@@ -93,6 +94,7 @@ const DIRECT_FAM_SET = new Set<ProviderFamily>([
   'deepseek',
   'qwen',
   'meta',
+  'zai',
 ]);
 
 /**
@@ -104,6 +106,7 @@ export function mapProviderToFamily(provider: unknown, rawModel?: unknown): Prov
   if (p === 'google' || p === 'gemini') return 'gemini';
   if (p === 'xai' || p === 'x-ai' || p === 'grok') return 'grok';
   if (p === 'xiaomi' || p === 'mimo') return 'mimo';
+  if (p === 'zai' || p === 'z-ai' || p === 'z.ai' || p === 'zhipu') return 'zai';
   if (DIRECT_FAM_SET.has(p as ProviderFamily)) {
     return p as ProviderFamily;
   }
@@ -120,6 +123,7 @@ export function mapProviderToFamily(provider: unknown, rawModel?: unknown): Prov
     if (/^(?:xiaomi\/)?mimo-/.test(m)) return 'mimo';
     if (/^(?:qwen\/)?qwen4-max$/i.test(m)) return 'qwen';
     if (/^(?:meta\/)?muse-spark-/i.test(m)) return 'meta';
+    if (/^(?:z-ai\/|zai\/|zhipu\/)?glm-/i.test(m)) return 'zai';
     return 'openrouter';
   }
   throw new Error('FAIL-CLOSED (REV13): missing provider fam');
@@ -508,8 +512,8 @@ function normalizeFinishReason(fam: ProviderFamily, rawFinish: string | null): s
 }
 
 /**
- * Builds a live fetch-backed LlmTransport supporting all 9 live providers (`openai`, `anthropic`,
- * `gemini`, `grok`, `qwen`, `meta`, `deepseek`, `mimo`, `openrouter`), dynamic Gemini URLs +
+ * Builds a live fetch-backed LlmTransport supporting all 10 live providers (`openai`, `anthropic`,
+ * `gemini`, `grok`, `qwen`, `meta`, `deepseek`, `mimo`, `zai`, `openrouter`), dynamic Gemini URLs +
  * 4-hop `CONTINUATION` loop (`MAX_HOPS=4`, `MAX_OUT_TOKENS=262144`), exact `call_costs` extraction,
  * recursive `04.0` stripping, `PROVIDER_TIMEOUT_MS` (1,500,000 ms), and bounded `3x / 5s` retries
  * on transient HTTP 429/502/503/504 errors (Rev 49 `REV49-2`).
@@ -1802,7 +1806,7 @@ export interface LiveTransportsFromEnvOptions {
 }
 
 /**
- * Wires live Supabase DB, CheckpointStore, 9-provider LLM transport, and Google Drive transport
+ * Wires live Supabase DB, CheckpointStore, 10-provider LLM transport, and Google Drive transport
  * purely from `Deno.env.get(...)` (or optional injected `env` map for testing).
  */
 export function createLiveTransportsFromEnv(
@@ -1817,7 +1821,7 @@ export function createLiveTransportsFromEnv(
   }
 
   const endpoints: Partial<Record<ProviderFamily, LiveProviderEndpoint>> = {};
-  const keyMap: Array<[ProviderFamily, string, string]> = [
+  const keyMap: Array<[ProviderFamily, string | readonly string[], string | readonly string[]]> = [
     ['openai', 'OPENAI_API_KEY', 'OPENAI_API_URL'],
     ['anthropic', 'ANTHROPIC_API_KEY', 'ANTHROPIC_API_URL'],
     ['gemini', 'GEMINI_API_KEY', 'GEMINI_API_URL'],
@@ -1826,13 +1830,22 @@ export function createLiveTransportsFromEnv(
     ['meta', 'META_API_KEY', 'META_API_URL'],
     ['deepseek', 'DEEPSEEK_API_KEY', 'DEEPSEEK_API_URL'],
     ['mimo', 'MIMO_API_KEY', 'MIMO_API_URL'],
+    ['zai', ['Z_ai_API_KEY', 'Z_AI_API_KEY', 'ZAI_API_KEY'], ['ZAI_API_URL', 'Z_AI_API_URL']],
     ['openrouter', 'OPENROUTER_API_KEY', 'OPENROUTER_API_URL'],
   ];
-  for (const [fam, keyName, urlName] of keyMap) {
-    const apiKey = e(keyName);
+  const firstEnv = (names: string | readonly string[]): string | undefined => {
+    const list = typeof names === 'string' ? [names] : names;
+    for (const name of list) {
+      const val = e(name);
+      if (val && val.trim()) return val.trim();
+    }
+    return undefined;
+  };
+  for (const [fam, keyNames, urlNames] of keyMap) {
+    const apiKey = firstEnv(keyNames);
     if (apiKey) {
       endpoints[fam] = {
-        url: e(urlName) || DEFAULT_PROVIDER_URLS[fam],
+        url: firstEnv(urlNames) || DEFAULT_PROVIDER_URLS[fam],
         apiKey,
       };
     }
