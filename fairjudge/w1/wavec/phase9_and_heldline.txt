@@ -1,0 +1,10 @@
+ok 1 - Wave C Fix B1: sanitizeGrokConvId strips colons, collapses separators, and caps at 64 chars
+ok 2 - Wave C Fix B1: sanitizeProviderRequest sets hyphenated x-grok-conv-id and preserves 04.0 no-reasoning
+ok 3 - Wave C Fix B2: buildJudgeContradictionRequests matches Close Enforcer 2msg (OpenAI) & 4msg (Grok) prefixes byte-for-byte
+ok 4 - Wave C Fix B2: stageJudgeContradiction reuses close_enforcer / close_enforcer_c2 cache keys
+ok 5 - Wave C Fix C: stepDebate runs PRE_PANEL_ASSUME_AND_SYN -> PRE_PANEL_CLOSE_DEF -> PRE_PANEL_CLOSE_CHAL -> EARLY_SAVE
+ok 6 - Wave C Fix C: legacy PRE_PANEL_ENFORCERS cursor aliases cleanly to PRE_PANEL_ASSUME_AND_SYN
+ok 7 - Wave C Fix C: PRE_PANEL_CLOSE_DEF skips cleanly when no closing rounds exist
+ok 8 - Wave C Fix C: !hasChalClose (CR4 present, DR4 empty) finishes after PRE_PANEL_CLOSE_DEF without calling CHAL
+ok 9 - Wave C SQL: update_dash_queue_wave_c.sql passes §21 parens, prior-state MD5, SECURITY DEFINER, and hygiene checks
+HELD gives DEFENDER WINS when DEFENSE STANDING is SELF-SUPPORTED and either CHALLENGE STANDING is PROP-DEPENDENT or COLLAPSED, or at least one challenger link is BROKEN; HELD gives UNDERDETERMINED only when both chains stand SELF-SUPPORTED with zero broken links on either side (or when the verses of the record, read together line upon line, leave both chains equally open with no broken challenger link and no unexhibited challenger premise).
