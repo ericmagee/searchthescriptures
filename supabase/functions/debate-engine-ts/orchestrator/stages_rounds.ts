@@ -868,7 +868,9 @@ export async function stageSingleRound(
   let d4UnaddressedCount = 0;
   if ((roundKey === 'D3' || roundKey === 'D4') && isOracle) {
     const oppRounds = [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3];
-    // WALL-14602 Point B(ii): extract active served guard rule_nums and strictly filtered sight IDs
+    // WALL-14602 Point B(ii) / WALL-14611 F1: extract topic-matched served sight IDs
+    // (guard rule_num 8 is loaded in cp.arsenal.guards on every Oracle run via rule_num <= 12 /
+    // compaction_read, so 4a/4c gate strictly on Guard 8's topic-matched served sights [32, 1822, 266, 519]).
     const servedGuardNums = (cp.arsenal?.guards || [])
       .map(g => Number(g.rule_num))
       .filter(Number.isFinite);

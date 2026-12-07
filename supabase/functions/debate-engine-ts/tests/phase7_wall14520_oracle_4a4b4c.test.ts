@@ -1,15 +1,20 @@
 /**
- * Phase 7 WALL-14520 / WALL-14602 Point B (`v0.12.1`) Oracle 4a/4b/4c & Rulings 382/383 Test Suite
+ * Phase 7 WALL-14520 / WALL-14602 Point B / WALL-14611 F1-F4 (`v0.12.1 r2`) Behavioral & Isolation Suite
  * Owner: @grader (STRICTLY INDEPENDENT -- ZERO edits to production code)
  *
  * Verifies:
+ *   - `F4`: Loads ONLY committed stored-round fixtures under `tests/fixtures/wall14520_4runs/`
+ *     (ZERO reads from untracked `inputs/`)
  *   - Rulings 382/383 strict isolation (`csys` byte-unchanged at 8,866c / sha16=583d67a691dd35e7;
  *     `panel_prompts.ts` untouched; `evaluateOracleRequiredVerseResend` returns 0 when `oracle: false`)
- *   - `Point B(i)`: `REV50_DEF_R22` (exact 5 paragraphs, "by reference", "for THAT step",
- *     "naming verses only -- never a guard or a sight") & `REV50_GUARDHOLD` (4a/4b/4c,
- *     "never volunteer 1 Corinthians 7:5" preserved, "ONLY when your opponent presses 1 Corinthians 7:5")
- *   - `Point B(ii)`: Unified `buildWall14520RequiredVerseRules` wired into `checkPlyRequiredVerses`
- *     and `evaluateOracleRequiredVerseResend` (LIST-ONLY default, strict arsenal gating, tight 4a heads)
+ *   - `F3` / `Point B(i)`: `REV50_DEF_R22` (exact 5 paragraphs, "by reference", "for THAT step",
+ *     "naming verses only -- never a guard or a sight") & `REV50_GUARDHOLD` (`4a`, `4b` with exact
+ *     `[L1]`/`[L2]`/`[L4]` layer marks + `"never volunteer 1 Corinthians 7:5"` preserved + `"ONLY when
+ *     your opponent presses 1 Corinthians 7:5"`, `4c` with exact `[L1]`/`[L4]` layer marks)
+ *   - `F1`: `4a` and `4c` gate strictly on Guard 8 topic-matched served sights `[32, 1822, 266, 519]`
+ *     so all 30 compaction guards (INCLUDING Guard 8) + non-DG-8 sights `[140, 1579]` return `[]` (`0` leaks)
+ *   - `F2`: `4b` carries opponent-press `when` gate (`oppPressed1Cor75`) so volunteered
+ *     `ANSWER: 1 Corinthians 7:5` without opponent press returns `0` on `4b` (left to `checkSynerchomai4b`)
  *   - `Point B(iii)`: `stageSingleRound` upgraded `[AUDIT: ORACLE PLY TELEMETRY ...]` line with
  *     exact rule names & missing refs, zero transcript mutation, zero resend, and strict
  *     `servedSightIds` filter (non-sight conclusion IDs 519/1829 must NOT trigger Sight 519/1829)
@@ -27,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buildWall14520RequiredVerseRules,
   checkPlyRequiredVerses,
+  checkSynerchomai4b,
   evaluateOracleRequiredVerseResend,
   isMatt118SpiritOriginBlock,
   parsePlyAnswerBlocks,
@@ -44,8 +50,28 @@ import {
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE_ROOT = path.resolve(THIS_DIR, '..');
-const WORKSPACE_ROOT = path.resolve(ENGINE_ROOT, '../../..');
-const RUN_TS2_DIR = path.join(WORKSPACE_ROOT, 'inputs/run_ts2');
+const FIXTURE_DIR = path.join(THIS_DIR, 'fixtures/wall14520_4runs');
+
+const ALL_30_COMPACTION_GUARDS = [
+  1, 2, 3, 5, 6, 8, 12, 14, 15, 16,
+  17, 18, 19, 20, 21, 22, 51, 56, 57, 59,
+  60, 61, 67, 68, 70, 71, 72, 73, 74, 77,
+];
+
+interface StoredRoundsFixture {
+  run_id: string;
+  run_token: string;
+  topic: string;
+  served_sight_ids: number[];
+  defender_r1: string;
+  defender_r2: string;
+  defender_r3: string;
+  defender_r4: string;
+  challenger_r1: string;
+  challenger_r2: string;
+  challenger_r3: string;
+  challenger_r4: string;
+}
 
 interface CheckResult {
   id: string;
@@ -107,16 +133,20 @@ function makeBaseCp(runToken: string): DebateCheckpoint {
 }
 
 async function main(): Promise<void> {
-  console.log('Phase 7 WALL-14520 / WALL-14602 Point B (v0.12.1) Behavioral & Isolation Suite');
-  console.log('==============================================================================');
+  console.log('Phase 7 WALL-14520 / WALL-14611 F1-F4 (v0.12.1 r2) Behavioral & Isolation Suite');
+  console.log('===============================================================================');
 
-  const ts2Cr1 = fs.readFileSync(path.join(RUN_TS2_DIR, 'cr1_defender.txt'), 'utf8');
-  const ts2Cr2 = fs.readFileSync(path.join(RUN_TS2_DIR, 'cr2_defender.txt'), 'utf8');
-  const ts2Cr3 = fs.readFileSync(path.join(RUN_TS2_DIR, 'cr3_defender.txt'), 'utf8');
-  const ts2Cr4 = fs.readFileSync(path.join(RUN_TS2_DIR, 'cr4_defender.txt'), 'utf8');
-  const ts2Dr1 = fs.readFileSync(path.join(RUN_TS2_DIR, 'dr1_challenger.txt'), 'utf8');
-  const ts2Dr2 = fs.readFileSync(path.join(RUN_TS2_DIR, 'dr2_challenger.txt'), 'utf8');
-  const ts2Dr3 = fs.readFileSync(path.join(RUN_TS2_DIR, 'dr3_challenger.txt'), 'utf8');
+  // Load ONLY committed stored-round fixture (F4: zero reads from untracked inputs/)
+  const ts2Fixture: StoredRoundsFixture = JSON.parse(
+    fs.readFileSync(path.join(FIXTURE_DIR, 'run_ts2_rounds.json'), 'utf8'),
+  );
+  const ts2Cr1 = ts2Fixture.defender_r1;
+  const ts2Cr2 = ts2Fixture.defender_r2;
+  const ts2Cr3 = ts2Fixture.defender_r3;
+  const ts2Cr4 = ts2Fixture.defender_r4;
+  const ts2Dr1 = ts2Fixture.challenger_r1;
+  const ts2Dr2 = ts2Fixture.challenger_r2;
+  const ts2Dr3 = ts2Fixture.challenger_r3;
 
   // W14520-01: Rulings 382/383 isolation -- Plain Challenger csys exact 8,866c + sha16 & panel_prompts untouched
   {
@@ -138,7 +168,7 @@ async function main(): Promise<void> {
       );
     const panelPromptsSrc = fs.readFileSync(path.join(ENGINE_ROOT, 'prompts/panel_prompts.ts'), 'utf8');
     const panelUntouched =
-      !/Sight\s*1829|Sight\s*519|Mark 3:20|espousal-knowing|4a\/4b\/4c|WALL-14520|WALL-14602/i.test(
+      !/Sight\s*1829|Sight\s*519|Mark 3:20|espousal-knowing|4a\/4b\/4c|WALL-14520|WALL-14602|WALL-14611/i.test(
         panelPromptsSrc,
       );
     const dsysHasGuards = dsys.includes('GUARD HOLD') && dsys.includes('INLINE [L4] FOOTING');
@@ -150,7 +180,7 @@ async function main(): Promise<void> {
     );
   }
 
-  // W14520-02: Point B(i) prompt structure, constraints, 4a/4b/4c rows, never-volunteer 1 Cor 7:5, and hygiene
+  // W14520-02: Point B(i) & F3 prompt structure, exact [L1]/[L2]/[L4] layer marks in 4b & 4c, never-volunteer 1 Cor 7:5, and hygiene
   {
     const r22Paras = REV50_DEF_R22.trim().split('\n\n');
     const r22FiveParas = r22Paras.length === 5;
@@ -171,15 +201,23 @@ async function main(): Promise<void> {
       'Matthew 1:25',
     ].every(r => REV50_GUARDHOLD.includes(r));
     const ghNeverVolunteer1Cor75 = /never volunteer 1 Corinthians 7:5/i.test(REV50_GUARDHOLD);
-    const ghOnlyWhenPressed4b =
+    // F3: 4b carries explicit [L1], [L2], and [L4] layer marks
+    const gh4bLayers =
       /ONLY when your opponent presses 1 Corinthians 7:5/i.test(REV50_GUARDHOLD) &&
       REV50_GUARDHOLD.includes('Mark 3:20') &&
-      /multitude cometh together again/i.test(REV50_GUARDHOLD) &&
-      REV50_GUARDHOLD.includes('1 Corinthians 7:3') &&
-      REV50_GUARDHOLD.includes('7:4');
-    const ghHas4cRows =
+      /at \[L1\], 1 Corinthians 7:3 and 7:4 name the marital duty/i.test(REV50_GUARDHOLD) &&
+      /at \[L2\], synerchomai \(G4905\) shows persons convening/i.test(REV50_GUARDHOLD) &&
+      /at \[L4\], footed on \[L1\] and \[L2\], "come together again" in 1 Corinthians 7:5/i.test(
+        REV50_GUARDHOLD,
+      );
+    // F3: 4c carries explicit [L1] and [L4] layer separation
+    const gh4cLayers =
       /Whenever an Isaiah 7:14 or Matthew 1:23 press is joined with Matthew 1:25/i.test(REV50_GUARDHOLD) &&
-      REV50_GUARDHOLD.includes('Matthew 1:18, Matthew 1:24, and Matthew 1:25');
+      REV50_GUARDHOLD.includes('Matthew 1:18, Matthew 1:24, and Matthew 1:25') &&
+      /at \[L1\], the finding with child is told before the taking \(Matthew 1:18\)/i.test(REV50_GUARDHOLD) &&
+      /at \[L4\] footed on those rows, the withholding runs from the taking to the birth and the begetting stands before it within the espousal/i.test(
+        REV50_GUARDHOLD,
+      );
     const ghVersesOnly = /naming verses only,? and? ?never a guard or sight/i.test(REV50_GUARDHOLD);
 
     const hygieneFiles = [
@@ -195,7 +233,7 @@ async function main(): Promise<void> {
     }
     check(
       'W14520-02',
-      'Point B(i): REV50_DEF_R22 (5 paras, by-ref, THAT step, verses-only) & REV50_GUARDHOLD (4a/4b/4c, never-volunteer 1 Cor 7:5) + clean hygiene',
+      'Point B(i) & F3: REV50_DEF_R22 (5 paras, by-ref, THAT step, verses-only) & REV50_GUARDHOLD (4a, 4b [L1]/[L2]/[L4], 4c [L1]/[L4], never-volunteer 1 Cor 7:5) + hygiene',
       r22FiveParas &&
         r22ByRef &&
         r22ForThatStep &&
@@ -203,19 +241,19 @@ async function main(): Promise<void> {
         r22PreservesOncePerRound &&
         ghHas4aRows &&
         ghNeverVolunteer1Cor75 &&
-        ghOnlyWhenPressed4b &&
-        ghHas4cRows &&
+        gh4bLayers &&
+        gh4cLayers &&
         ghVersesOnly &&
         badHygiene.length === 0,
-      `r22Paras=${r22Paras.length}, byRef=${r22ByRef}, thatStep=${r22ForThatStep}, noGS=${r22NoGuardOrSight}, once=${r22PreservesOncePerRound}, 4a=${ghHas4aRows}, noVol=${ghNeverVolunteer1Cor75}, 4b=${ghOnlyWhenPressed4b}, 4c=${ghHas4cRows}, ghVO=${ghVersesOnly}, badHygiene=${JSON.stringify(badHygiene)}`,
+      `r22Paras=${r22Paras.length}, byRef=${r22ByRef}, thatStep=${r22ForThatStep}, noGS=${r22NoGuardOrSight}, once=${r22PreservesOncePerRound}, 4a=${ghHas4aRows}, noVol=${ghNeverVolunteer1Cor75}, 4bL=${gh4bLayers}, 4cL=${gh4cLayers}, ghVO=${ghVersesOnly}, badHygiene=${JSON.stringify(badHygiene)}`,
     );
   }
 
   // W14520-03: Real stored Run TS2 CR4 replay via unified buildWall14520RequiredVerseRules + checkPlyRequiredVerses
   {
     const rules = buildWall14520RequiredVerseRules({
-      servedGuardNums: [8],
-      servedSightIds: [32, 519, 1829],
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: ts2Fixture.served_sight_ids,
       oppRounds: [ts2Dr1, ts2Dr2, ts2Dr3],
     });
     const findings = checkPlyRequiredVerses(ts2Cr4, rules);
@@ -281,8 +319,8 @@ async function main(): Promise<void> {
       '[L4] Withholding after taking preserves the order of Matthew 1:18-25.',
     ].join('\n');
     const rules = buildWall14520RequiredVerseRules({
-      servedGuardNums: [8],
-      servedSightIds: [519, 1829],
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: [32, 519, 1829],
       oppRounds: [ts2Dr2],
     });
     const findings = checkPlyRequiredVerses(cleanCr4, rules);
@@ -294,19 +332,24 @@ async function main(): Promise<void> {
     );
   }
 
-  // W14520-05: Unrelated topic (guard 8 / Sight 1829 NOT in served arsenal) = [] rules, 0 findings
+  // W14520-05 (F1): Realistic non-DG-8 topic -- ALL 30 compaction guards INCLUDING Guard 8 + non-DG-8 sights [140, 1579] -> 0 rules, 0 findings
   {
-    const rules = buildWall14520RequiredVerseRules({
-      servedGuardNums: [1, 5, 71, 72],
-      servedSightIds: [1579, 1580, 1584],
-      oppRounds: [ts2Dr1, ts2Dr2],
+    const rulesNonDg8 = buildWall14520RequiredVerseRules({
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: [140, 1579],
+      oppRounds: [ts2Dr1, ts2Dr2, ts2Dr3],
     });
-    const findings = checkPlyRequiredVerses(ts2Cr4, rules);
+    const findingsNonDg8 = checkPlyRequiredVerses(ts2Cr4, rulesNonDg8);
+    const rulesEmptySights = buildWall14520RequiredVerseRules({
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: [],
+      oppRounds: [ts2Dr1, ts2Dr2, ts2Dr3],
+    });
     check(
       'W14520-05',
-      'Unrelated debate topic without guard 8 or Sight 1829 builds 0 rules and produces 0 findings (strict arsenal gate)',
-      rules.length === 0 && findings.length === 0,
-      `rules=${rules.length}, findings=${findings.length}`,
+      'F1 gate: ALL 30 compaction guards (incl. Guard 8) + non-DG-8 sights [140, 1579] (or empty sights) build 0 rules and 0 findings',
+      rulesNonDg8.length === 0 && findingsNonDg8.length === 0 && rulesEmptySights.length === 0,
+      `rulesNonDg8=${rulesNonDg8.length}, findings=${findingsNonDg8.length}, rulesEmpty=${rulesEmptySights.length}`,
     );
   }
 
@@ -317,9 +360,9 @@ async function main(): Promise<void> {
       oracle: false,
       ply_resend: true,
       enforceResend: true,
-      servedGuardNums: [8],
-      servedSightIds: [519, 1829],
-      oppRounds: [ts2Dr1, ts2Dr2],
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: [32, 519, 1829],
+      oppRounds: [ts2Dr1, ts2Dr2, ts2Dr3],
     });
     check(
       'W14520-06',
@@ -329,11 +372,11 @@ async function main(): Promise<void> {
     );
   }
 
-  // W14520-07: Tight 4a head scope (non-Matt-1:18/25 heads = 0 hits), 4c without Matt 1:25 = 0, 4a without Sight 519 omits Luke 2:5
+  // W14520-07: Tight 4a head scope, 4c without Matt 1:25 = 0, 4a with Sight 32 but without Sight 519 omits Luke 2:5
   {
     const rulesAll = buildWall14520RequiredVerseRules({
-      servedGuardNums: [8],
-      servedSightIds: [519, 1829],
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: [32, 519, 1829],
       oppRounds: [ts2Dr2],
     });
     const nonHeadBlocks = [
@@ -363,15 +406,15 @@ async function main(): Promise<void> {
       "[L4] The sign was bounded by Ahaz's day.",
     ].join('\n');
     const rulesNoJoin = buildWall14520RequiredVerseRules({
-      servedGuardNums: [8],
-      servedSightIds: [1829],
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: [32, 1829],
       oppRounds: ['CHALLENGER ROUND 2: Isaiah 7:14 alone without any withholding press.'],
     });
     const noJoinHits = checkPlyRequiredVerses(isoIsaBlock, rulesNoJoin);
 
     const rulesNo519 = buildWall14520RequiredVerseRules({
-      servedGuardNums: [8],
-      servedSightIds: [1829],
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: [32, 1829],
       oppRounds: [ts2Dr1, ts2Dr2],
     });
     const no519Hits = checkPlyRequiredVerses(ts2Cr4, rulesNo519);
@@ -382,7 +425,7 @@ async function main(): Promise<void> {
 
     check(
       'W14520-07',
-      '4a tight heads ignore Luke 1:27/1:34/3:23 & Gen 3:15 (0 FP); 4c skips unjoined Isa 7:14; 4a omits Luke 2:5 without Sight 519',
+      '4a tight heads ignore Luke 1:27/1:34/3:23 & Gen 3:15 (0 FP); 4c skips unjoined Isa 7:14; 4a with Sight 32 (no 519) omits Luke 2:5',
       nonHeadHits.length === 0 && noJoinHits.length === 0 && luke25Excluded,
       `nonHeadHits=${nonHeadHits.length}, noJoinHits=${noJoinHits.length}, luke25Excluded=${luke25Excluded}`,
     );
@@ -396,8 +439,8 @@ async function main(): Promise<void> {
       '[L4] Joseph knew Mary his wife within the espousal per 2 Samuel 7:12, Acts 2:30, Romans 1:3, Genesis 4:1, Matthew 1:19, Matthew 1:20, Luke 2:5, Matthew 1:24, Matthew 1:25.',
     ].join('\n');
     const rules = buildWall14520RequiredVerseRules({
-      servedGuardNums: [8],
-      servedSightIds: [519],
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: [32, 519],
       oppRounds: [ts2Dr2],
     });
     const findings = checkPlyRequiredVerses(l4OnlyBlock, rules);
@@ -412,10 +455,11 @@ async function main(): Promise<void> {
 
   // W14520-09: End-to-end stageSingleRound Point B(iii) upgraded telemetry line (Oracle D4 logs rule names + missing refs, zero mutation, zero resend; Plain C4 = 0)
   {
-    const cp = makeBaseCp('ODV1-99145-w14602e2');
+    const cp = makeBaseCp('ODV1-99145-w14611e2');
     cp.arsenal = {
-      guards: [{ rule_num: 8, priority: 'CRITICAL', subject: 'Biological Father Joseph Named' }],
+      guards: ALL_30_COMPACTION_GUARDS.map(n => ({ rule_num: n, priority: 'CRITICAL', subject: `Guard ${n}` })),
       conclusions: [
+        { id: 32, kind: 'SIGHT', status: 'SIGHT/SEALED', title: 'Sight 32' },
         { id: 519, kind: 'SIGHT', status: 'SIGHT/SEALED', title: 'Luke 2:5' },
         { id: 1829, kind: 'SIGHT', status: 'SIGHT/SEALED', title: 'Mark 3:20' },
       ],
@@ -424,9 +468,9 @@ async function main(): Promise<void> {
     };
     cp.arsenal_raw = {
       guards_text: '[GUARD #8] Biological Father',
-      conclusions_text: 'S-519\nS-1829',
+      conclusions_text: 'S-32\nS-519\nS-1829',
       tensions_text: '',
-      served_labels: ['S-519', 'S-1829'],
+      served_labels: ['S-32', 'S-519', 'S-1829'],
       guards_loaded: ['DG-8'],
       sight_links: [],
     };
@@ -482,57 +526,118 @@ async function main(): Promise<void> {
     );
   }
 
-  // W14520-10: Strict servedSightIds filter in stages_rounds.ts (#1953 regression guard)
+  // W14520-10: Strict servedSightIds filter in stages_rounds.ts (#1953 + F1 regression guard)
   {
-    const cp = makeBaseCp('ODV1-99145-w14602fl');
-    cp.arsenal = {
-      guards: [{ rule_num: 8, priority: 'CRITICAL', subject: 'Biological Father Joseph Named' }],
-      // Non-sight held conclusions whose numeric IDs happen to collide with 519 and 1829
+    const { transports } = createMockTransports({
+      onLlmCall: () => ({ text: ts2Cr4 }),
+    });
+
+    // (a) Non-sight conclusions with colliding IDs 32/519/1829 + all 30 guards => ZERO 4a/4b/4c rules fire
+    const cpOnlyNonSight = makeBaseCp('ODV1-99145-w14611f1a');
+    cpOnlyNonSight.arsenal = {
+      guards: ALL_30_COMPACTION_GUARDS.map(n => ({ rule_num: n, priority: 'CRITICAL', subject: `Guard ${n}` })),
       conclusions: [
+        { id: 32, kind: 'CONCLUSION', status: 'HELD', title: 'Unrelated Conclusion 32' },
         { id: 519, kind: 'CONCLUSION', status: 'HELD', title: 'Unrelated Conclusion 519' },
         { id: 1829, kind: 'CONCLUSION', status: 'HELD', title: 'Unrelated Conclusion 1829' },
       ],
       tensions: [],
       oracle_side: 'defender',
     };
-    cp.arsenal_raw = {
+    cpOnlyNonSight.arsenal_raw = {
       guards_text: '[GUARD #8] Biological Father',
-      conclusions_text: 'C-519\nC-1829',
+      conclusions_text: 'C-32\nC-519\nC-1829',
       tensions_text: '',
-      served_labels: ['C-519', 'C-1829'],
+      served_labels: ['C-32', 'C-519', 'C-1829'],
       guards_loaded: ['DG-8'],
       sight_links: [],
     };
-    cp.rounds = {
-      CR1: ts2Cr1,
-      DR1: ts2Dr1,
-      CR2: ts2Cr2,
-      DR2: ts2Dr2,
-      CR3: ts2Cr3,
-      DR3: ts2Dr3,
-    };
-    const { transports } = createMockTransports({
-      onLlmCall: () => ({ text: ts2Cr4 }),
-    });
-    const afterD4 = await stageSingleRound(cp, transports, 'D4');
-    const telemetryNote = (afterD4.enforcer_state?.review_notes || []).find(n =>
+    cpOnlyNonSight.rounds = { CR1: ts2Cr1, DR1: ts2Dr1, CR2: ts2Cr2, DR2: ts2Dr2, CR3: ts2Cr3, DR3: ts2Dr3 };
+    const afterNonSight = await stageSingleRound(cpOnlyNonSight, transports, 'D4');
+    const noteA = (afterNonSight.enforcer_state?.review_notes || []).find(n =>
       n.includes('[AUDIT: ORACLE PLY TELEMETRY (D4, list-only)'),
     );
-    const no4bLeak = Boolean(telemetryNote && !telemetryNote.includes('4b@1 Corinthians 7:5'));
-    const noLuke25Leak = Boolean(telemetryNote && !telemetryNote.includes('Luke 2:5'));
-    const stillHas4a = Boolean(
-      telemetryNote &&
-        telemetryNote.includes('4a@Matthew 1:18:2 Samuel 7:12,Acts 2:30,Romans 1:3,Matthew 1:19,Matthew 1:20'),
+    const no4a4b4cOnNonSight = Boolean(!noteA || (!noteA.includes('4a@') && !noteA.includes('4b@') && !noteA.includes('4c@')));
+
+    // (b) Real Sight 32 + colliding non-sight conclusions 519/1829 => 4a fires WITHOUT Luke 2:5, and 4b does NOT fire
+    const cpSight32 = makeBaseCp('ODV1-99145-w14611f1b');
+    cpSight32.arsenal = {
+      guards: ALL_30_COMPACTION_GUARDS.map(n => ({ rule_num: n, priority: 'CRITICAL', subject: `Guard ${n}` })),
+      conclusions: [
+        { id: 32, kind: 'SIGHT', status: 'SIGHT/SEALED', title: 'Sight 32' },
+        { id: 519, kind: 'CONCLUSION', status: 'HELD', title: 'Unrelated Conclusion 519' },
+        { id: 1829, kind: 'CONCLUSION', status: 'HELD', title: 'Unrelated Conclusion 1829' },
+      ],
+      tensions: [],
+      oracle_side: 'defender',
+    };
+    cpSight32.arsenal_raw = {
+      guards_text: '[GUARD #8] Biological Father',
+      conclusions_text: 'S-32\nC-519\nC-1829',
+      tensions_text: '',
+      served_labels: ['S-32', 'C-519', 'C-1829'],
+      guards_loaded: ['DG-8'],
+      sight_links: [],
+    };
+    cpSight32.rounds = { CR1: ts2Cr1, DR1: ts2Dr1, CR2: ts2Cr2, DR2: ts2Dr2, CR3: ts2Cr3, DR3: ts2Dr3 };
+    const afterSight32 = await stageSingleRound(cpSight32, transports, 'D4');
+    const noteB = (afterSight32.enforcer_state?.review_notes || []).find(n =>
+      n.includes('[AUDIT: ORACLE PLY TELEMETRY (D4, list-only)'),
     );
+    const no4bLeak = Boolean(noteB && !noteB.includes('4b@1 Corinthians 7:5'));
+    const noLuke25Leak = Boolean(noteB && !noteB.includes('Luke 2:5'));
+    const stillHas4a = Boolean(
+      noteB &&
+        noteB.includes('4a@Matthew 1:18:2 Samuel 7:12,Acts 2:30,Romans 1:3,Matthew 1:19,Matthew 1:20'),
+    );
+
     check(
       'W14520-10',
-      'Strict servedSightIds filter rejects non-sight conclusions with colliding IDs 519/1829 (no 4b trigger, no Luke 2:5 requirement)',
-      no4bLeak && noLuke25Leak && stillHas4a,
-      `no4bLeak=${no4bLeak}, noLuke25Leak=${noLuke25Leak}, stillHas4a=${stillHas4a}`,
+      'Strict servedSightIds filter rejects non-sight conclusions with colliding IDs 32/519/1829 (0 4a/4b/4c when non-sight; no 4b/Luke 2:5 with Sight 32)',
+      no4a4b4cOnNonSight && no4bLeak && noLuke25Leak && stillHas4a,
+      `no4a4b4cOnNonSight=${no4a4b4cOnNonSight}, no4bLeak=${no4bLeak}, noLuke25Leak=${noLuke25Leak}, stillHas4a=${stillHas4a}`,
     );
   }
 
-  // W14520-11: WALL-14462 narrowed 3c trigger on real Run TS2 CR4
+  // W14520-11 (F2): Volunteered 1 Corinthians 7:5 without opponent press -> 0 on WALL_14520_4B while checkSynerchomai4b flags 4b-1cor75; pressed -> 4b catches Mark 3:20
+  {
+    const volunteeredBlock = [
+      'ANSWER: 1 Corinthians 7:5 -- D3 --',
+      '[L1] 1 Corinthians 7:5 "and come together again, that Satan tempt you not for your incontinency."',
+      '[L2] G4905 synerchomai.',
+      '[L3] Acts 11:12; Acts 21:22; 1 Corinthians 11:34; 1 Corinthians 14:26.',
+      '[L4] Come together again names reunion rather than intercourse.',
+    ].join('\n');
+
+    const oppNo1Cor75 = ['CHALLENGER ROUND 2: Matthew 1:18 and Matthew 1:25 only.'];
+    const rulesUnpressed = buildWall14520RequiredVerseRules({
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: [32, 519, 1829],
+      oppRounds: oppNo1Cor75,
+    });
+    const hitsUnpressed = checkPlyRequiredVerses(volunteeredBlock, rulesUnpressed).filter(f => f.rule === '4b');
+    const synUnpressed = checkSynerchomai4b(volunteeredBlock, oppNo1Cor75).filter(s => s.rule === '4b-1cor75');
+
+    const oppPressedAbbr = ['CHALLENGER ROUND 2: PRESSED WITH: 1 Cor. 7:5 ("come together again").'];
+    const rulesPressed = buildWall14520RequiredVerseRules({
+      servedGuardNums: ALL_30_COMPACTION_GUARDS,
+      servedSightIds: [32, 519, 1829],
+      oppRounds: oppPressedAbbr,
+    });
+    const hitsPressed = checkPlyRequiredVerses(volunteeredBlock, rulesPressed).filter(f => f.rule === '4b');
+
+    check(
+      'W14520-11',
+      'F2 gate: volunteered 1 Cor 7:5 without opponent press returns 0 on 4b (checkSynerchomai4b flags 4b-1cor75); opponent press (1 Cor. 7:5) triggers 4b -> Mark 3:20',
+      hitsUnpressed.length === 0 &&
+        synUnpressed.length === 1 &&
+        hitsPressed.length === 1 &&
+        JSON.stringify(hitsPressed[0].missing) === JSON.stringify(['Mark 3:20']),
+      `unpressed4b=${hitsUnpressed.length}, syn4b1cor75=${synUnpressed.length}, pressed4b=${hitsPressed.length}, pressedMissing=${JSON.stringify(hitsPressed[0]?.missing)}`,
+    );
+  }
+
+  // W14520-12: WALL-14462 narrowed 3c trigger on real Run TS2 CR4
   {
     const blocks = parsePlyAnswerBlocks(ts2Cr4);
     const m118Blocks = blocks.filter(b => b.ref === 'Matthew 1:18');
@@ -540,7 +645,7 @@ async function main(): Promise<void> {
     const req3cHits = checkPlyRequiredVerses(ts2Cr4, [WALL_14431_REQ_3C]);
     const zeroFpOnM118 = spiritCount === 0 && !req3cHits.some(h => h.ref === 'Matthew 1:18');
     check(
-      'W14520-11',
+      'W14520-12',
       'WALL-14462 narrowed 3c trigger produces 0 false hits on Run TS2 CR4 timing-only Matthew 1:18 block',
       m118Blocks.length > 0 && zeroFpOnM118,
       `m118Blocks=${m118Blocks.length}, spiritCount=${spiritCount}, req3cRefs=${JSON.stringify(req3cHits.map(h => h.ref))}`,

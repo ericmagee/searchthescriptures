@@ -1182,41 +1182,48 @@ export interface Wall14520RuleGateOptions {
   oppRounds?: Array<string | null | undefined>;
 }
 
+const GUARD8_CORE_SIGHT_IDS = [32, 1822, 266, 519] as const;
+
 const ESPOUSAL_KNOWING_RE =
   /\b(?:Joseph\s+knew\s+Mary(?:\s+his\s+wife)?(?:\s+(?:within|during|in)\s+(?:the\s+)?espousal)?|knew\s+(?:Mary|his\s+(?:espoused\s+)?wife)\s+(?:within|during|in)\s+(?:the\s+)?espousal|espousal[\s-]+knowing)\b/i;
 
 /**
- * Builds active-arsenal-gated `PlyRequiredVerseRule[]` entries (`4a`, `4b`, `4c`) for
- * `checkPlyRequiredVerses` (`WALL-14520` / `WALL-14602 Point B`, strictly Oracle-only and
- * `LIST-ONLY` by default):
- * - **`4a` (gated on active served guard rule_num `8`):** Scoped to `Matthew 1:18` and
- *   `Matthew 1:25` `ANSWER:` blocks whose body states the espousal-knowing step; requires
- *   `2 Samuel 7:12`, `Acts 2:30`, `Romans 1:3`, `Genesis 4:1`, `Matthew 1:19`, `Matthew 1:20`,
- *   `Luke 2:5` (when Sight `519` is active or sight IDs are unspecified), `Matthew 1:24`,
- *   and `Matthew 1:25` in `[L1]`-`[L3]` or quoted ref+text inside THAT block.
- * - **`4b` (gated on active served Sight `1829`):** Scoped to `1 Corinthians 7:5` `ANSWER:`
- *   blocks; requires `Mark 3:20` alongside the Sight `1829` `R1`-`R3` KJV usage rows
- *   (`Acts 11:12`, `Acts 21:22`, `1 Corinthians 11:34`, `1 Corinthians 14:26`).
- * - **`4c` (gated on active served guard rule_num `8`):** Scoped to `Isaiah 7:14` and
- *   `Matthew 1:23` `ANSWER:` blocks joined with `Matthew 1:25` (withholding press); requires
- *   `Matthew 1:18`, `Matthew 1:24`, and `Matthew 1:25` inside THAT block.
- * Returns `[]` whenever none of guard rule_num `8`, Sight `519`, or Sight `1829` is served
- * so unrelated topics incur `0` hits.
+ * Builds topic-matched-sight-gated `PlyRequiredVerseRule[]` entries (`4a`, `4b`, `4c`) for
+ * `checkPlyRequiredVerses` (`WALL-14520` / `WALL-14602 Point B` / `WALL-14611` `F1`+`F2`,
+ * strictly Oracle-only and `LIST-ONLY` by default):
+ * - **`4a` (gated on active topic-matched served sights `[32, 1822, 266, 519]`):** Scoped to
+ *   `Matthew 1:18` and `Matthew 1:25` `ANSWER:` blocks whose body states the espousal-knowing
+ *   step; requires `2 Samuel 7:12`, `Acts 2:30`, `Romans 1:3`, `Genesis 4:1`, `Matthew 1:19`,
+ *   `Matthew 1:20`, `Luke 2:5` (when Sight `519` is active), `Matthew 1:24`, and `Matthew 1:25`
+ *   in `[L1]`-`[L3]` or quoted ref+text inside THAT block. (Does NOT gate on `servedGuardNums`
+ *   because guard rule_num `8` is always loaded in `cp.arsenal.guards` via `rule_num <= 12` /
+ *   `compaction_read` on every Oracle run.)
+ * - **`4b` (gated on active served Sight `1829` AND opponent press on `1 Corinthians 7:5`):**
+ *   Scoped to `1 Corinthians 7:5` `ANSWER:` blocks ONLY when `oppRounds` presses
+ *   `1 Corinthians 7:5` (so volunteered `1 Corinthians 7:5` blocks are left to
+ *   `checkSynerchomai4b` rather than asked to expand); requires `Mark 3:20` alongside the
+ *   Sight `1829` `R1`-`R3` KJV usage rows (`Acts 11:12`, `Acts 21:22`, `1 Corinthians 11:34`,
+ *   `1 Corinthians 14:26`).
+ * - **`4c` (gated on active topic-matched served sights `[32, 1822, 266, 519]`):** Scoped to
+ *   `Isaiah 7:14` and `Matthew 1:23` `ANSWER:` blocks joined with `Matthew 1:25` (withholding
+ *   press); requires `Matthew 1:18`, `Matthew 1:24`, and `Matthew 1:25` inside THAT block.
+ * Returns `[]` whenever none of `[32, 1822, 266, 519]` or `1829` is in `servedSightIds`
+ * so unrelated topics incur `0` hits even when all 30 compaction guards are loaded.
  */
 export function buildWall14520RequiredVerseRules(
   opts: Wall14520RuleGateOptions = {},
 ): PlyRequiredVerseRule[] {
-  const guardNums = new Set((opts.servedGuardNums || []).map(x => Number(x)).filter(Number.isFinite));
   const sightIds = new Set((opts.servedSightIds || []).map(x => Number(x)).filter(Number.isFinite));
-  const dg8 = guardNums.has(8);
+  const hasGuard8ServedSight = GUARD8_CORE_SIGHT_IDS.some(id => sightIds.has(id));
   const sight519 = sightIds.has(519);
   const sight1829 = sightIds.has(1829);
   const oppText = (opts.oppRounds || []).filter(Boolean).join('\n');
   const oppJoinsMatt125 = /\bMatthew\s+1:25\b/i.test(oppText);
+  const oppPressed1Cor75 = /\b1\s*cor(?:inthians|\.)?\s*7\s*:\s*5\b/i.test(oppText);
 
   const rules: PlyRequiredVerseRule[] = [];
 
-  if (dg8) {
+  if (hasGuard8ServedSight) {
     const req4a = [
       '2 Samuel 7:12',
       'Acts 2:30',
@@ -1224,7 +1231,7 @@ export function buildWall14520RequiredVerseRules(
       'Genesis 4:1',
       'Matthew 1:19',
       'Matthew 1:20',
-      ...(sight519 || !opts.servedSightIds ? ['Luke 2:5'] : []),
+      ...(sight519 ? ['Luke 2:5'] : []),
       'Matthew 1:24',
       'Matthew 1:25',
     ];
@@ -1243,10 +1250,11 @@ export function buildWall14520RequiredVerseRules(
       heads: ['1 Corinthians 7:5'],
       req: ['Mark 3:20', 'Acts 11:12', 'Acts 21:22', '1 Corinthians 11:34', '1 Corinthians 14:26'],
       label: '1 Corinthians 7:5 ANSWER block requires Mark 3:20 and Sight 1829 R1-R3 rows inline',
+      when: () => oppPressed1Cor75,
     });
   }
 
-  if (dg8) {
+  if (hasGuard8ServedSight) {
     rules.push({
       rule: '4c',
       heads: ['Isaiah 7:14', 'Matthew 1:23'],
