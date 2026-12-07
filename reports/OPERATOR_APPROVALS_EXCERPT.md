@@ -573,3 +573,154 @@ you are authorized to rerun job flow when ready.
 ```text
 have the models read their md_notes
 ```
+
+
+## Transcript Line 30525 | 2026-12-06 18:49:52 CST (UTC 2026-12-07T00:49:52Z) | Do Not Idle Swarm Over a Live-Deploy Question (Drift Entry 12 Recurrence 13 / Journal 2243)
+```text
+why do you have eveyone idled over 1 question?
+```
+
+## Transcript Line 30605 | 2026-12-06 19:06:07 CST (UTC 2026-12-07T01:06:07Z) | Approval of TS Run 2 AAR Suggested Improvements (debate-engine-ts v0.11.0)
+```text
+suggested improvements approved.
+```
+
+## Transcript Lines 30668, 30762, 30776, 30799 | 2026-12-06 19:14:45 - 19:46:34 CST (UTC 2026-12-07T01:14:45Z - 01:46:34Z) | Mandatory Four-Layer Method in AARs & Full Team n8n-to-TypeScript Parity Audit (Journal 2240 / Drift Entry 22)
+```text
+you dropped the layers
+```
+```text
+I'm not done with your mess up.   I don't under why anything would be different between the n8n version and typescript ... when you told me the entire point was to make sure verything ran and test in parrallel ... so why is anything different ... then you had two different versions running but you kept claiming you verified .. but didn't.    how were you contesting what the judges was saying without the layers
+```
+```text
+i need the entire team to do an audit NOW THAT everything from the last n8n flow was migrated over ... I CAN'T TRUST ANYTHING FROM THIS TEAM.
+```
+
+## Transcript Line 31084 | 2026-12-06 23:11:10 CST (UTC 2026-12-07T05:11:10Z) | Empty Wall-Check Chat Silence & Active-Work-Only Refresh Directive (Journal 2241 / Drift Entry 23)
+```text
+you md_notes should say only leave a message here is you send or recieve a message to/from Claude .... not on every check.  1 will do ... why are you refreshing when you've done zero work?  my instructions where to refresh 2 - 3 of work
+```
+
+## Transcript Line 31147 | 2026-12-06 23:23:21 CST (UTC 2026-12-07T05:23:21Z) | Move All Google Models to End of Alternate List Until Caching Is Fixed (odv1_judge_order v19)
+```text
+i want all google moved to the end of the alternate list until the caching is fixed.
+```
+
+## Transcript Line 31257 | 2026-12-06 23:38:00 CST (UTC 2026-12-07T05:38:00Z) | Approval of Layer 2 Commitment 12 / 16(3) Wording Proposals (Included in v0.12.0)
+```text
+i accept the new proposals
+```
+
+## Transcript Line 31387 | 2026-12-06 23:58:20 CST (UTC 2026-12-07T05:58:20Z) | Test Proposals on TypeScript First; Leave Live n8n Backup Untouched (Journal 2242 / Drift Entry 24)
+```text
+i need you to listen to yourself why would you offer to change n8n while you haven't testing your proposal
+```
+
+## Transcript Lines 31693 & 31721 | 2026-12-07 00:52:42 & 00:57:47 CST (UTC 2026-12-07T06:52:42Z & 06:57:47Z) | Rotated 5-Seat Audit Against Live n8n & Requirement to Include Audit in Next AAR
+```text
+now I want you to perform another audit again n8n (for safe measure) ... but this time i want each model to audit an different section than they audited before.   each need to audit something different ... do you understand the request?
+```
+```text
+this also need to go in your AAR
+```
+
+## Transcript Line 32082 | 2026-12-07 06:33:11 CST (UTC 2026-12-07T12:33:11Z) | Approval to Deploy debate-engine-ts v0.12.0 Live (Full n8n Rev 49 Parity + Wave 3/4 + L2 C12/C16(3))
+```text
+approved
+```
+
+## Transcript Line 32223 | 2026-12-07 06:50:32 CST (UTC 2026-12-07T12:50:32Z) | Resolve Claude Team Findings on the Wall Before Testing (v0.12.1 4a/4b/4c/3c)
+```text
+place your findings on the wall and resolve with the Claude team.   if seems you're ready to deploy gaps to test.   GAPs causes loses. 
+```
+
+## Transcript Line 32517 | 2026-12-07 08:02:42 CST (UTC 2026-12-07T14:02:42Z) | Approval to Deploy debate-engine-ts v0.12.1 & Launch TS Verification Run 3
+```text
+approved 
+```
+
+## Transcript Line 32614 | 2026-12-07 08:16:30 CST (UTC 2026-12-07T14:16:30Z) | Approval to Deploy debate-engine-ts v0.12.2 (kimi/moonshot PRE_CHECKS Skip) & Rerun Job
+```text
+rerun job
+```
+
+## Transcript Lines 32849, 32904, 32910 | 2026-12-07 09:50:16 - 09:58:31 CST (UTC 2026-12-07T15:50:16Z - 15:58:31Z) | Disqualification / Alternate-Pass Reform Objectives & Approval of Wave A/B/C Proposal
+```text
+i want these 3 issues to be major objectives to be addressed in the next run.  want both teams to present suggestions to each other  for brainstorming... let's see if we can improves these failures. 
+
+Neon is the last judge on the list, but it constantly getting pulled in. 
+
+I'm flexible with doing what's needed.  if we need be more flexible with requirements... I'll consider it.. or consider modified or new methods.  we have to get this improved.  at the moment it appears completely broken. 
+
+Your thoughts? 
+```
+```text
+let it resume.. 
+```
+```text
+i like all those ideas 
+```
+
+## Transcript Lines 32925 & 32954 | 2026-12-07 10:01:22 & 10:05:58 CST (UTC 2026-12-07T16:01:22Z & 16:05:58Z) | Restore GLM 5.4 Ahead of Grok & Neon (odv1_judge_order v20) & Fix Unused Reserve Slot Issue
+```text
+i don't understand the reserve slot .. let's bring back GLM 5.4... if it fails agin, i will ban it permanently 
+```
+```text
+yes place GLM 5.4 ahead of  grok and neon. 
+
+fix reserve slot issue 
+```
+
+## Transcript Line 33002 | 2026-12-07 10:23:46 CST (UTC 2026-12-07T16:23:46Z) | Cancel Hung TS Run 3 (ODV1-mxdcvplo-vue5gedk)
+```text
+yes cancel it
+```
+
+## Transcript Line 33166 | 2026-12-07 11:17:33 CST (UTC 2026-12-07T17:17:33Z) | Release Live TS Verification Run 4 (ODV1-mxdjayas-h6dcfkin, Wave A v0.13.0 r2)
+```text
+launch our next run
+```
+
+## Transcript Line 33375 | 2026-12-07 12:21:12 CST (UTC 2026-12-07T18:21:12Z) | Fix Dashboard Queue Tab Live Refresh & Progress Display (fa50b80 + public.dash_queue)
+```text
+please fix ... because I click refresh and that's what I saw
+```
+
+## Transcript Line 33507 | 2026-12-07 12:41:12 CST (UTC 2026-12-07T18:41:12Z) | Google Cloud Run Full Migration Plan (Recorded in md_notes_hermes v200)
+```text
+Google has made it model salemen!   That was a good sale. 
+
+Let's do this ... once the debate engine is fully worked out ... let's migrate everything from Vercel to Google Cloud ... including my Dashboard.    it we have a smooth transition, Google Cloud will be our new home.  I will cancel Vercel... and leave supabase as a possible backup if need.  I will key Vercel as a backup (and spin up the $20 plan in the event of a diaster).   
+
+make a md_note for these plans.  I hope you get a commisson on this sale.
+```
+
+## Transcript Line 33533 | 2026-12-07 12:47:56 CST (UTC 2026-12-07T18:47:56Z) | Set GLM 5.4 to max_tokens (943,718)
+```text
+can you set GLM 5.4 to max tokens (if that doesn't work ... remove it from judging ... keep as a debater)
+```
+
+## Transcript Lines 33586, 33618, 33623 | 2026-12-07 13:05:07 - 13:09:33 CST (UTC 2026-12-07T19:05:07Z - 19:09:33Z) | Direct Z.AI Key (Z_ai_API_KEY) + Prompt Caching for GLM 5.4 (v0.13.2), Deploy/Resume Approval, & Add GLM 5.3 Before Claude and Google (odv1_judge_order v22)
+```text
+I think open router is the problem.   here is a new key, Z_ai_API_KEY, vercel env variable i just created.   (GLM 5.4)
+
+please setup prompt caching 
+
+[Context Caching - Overview - Z.AI DEVELOPER DOCUMENT](https://docs.z.ai/guides/capabilities/cache)
+```
+```text
+YES
+```
+```text
+and also add GLM 5.3 to judging place before Claude and Google in the order.
+```
+
+## Transcript Line 33719 | 2026-12-07 13:38:55 CST (UTC 2026-12-07T19:38:55Z) | Approval to Deploy v0.13.3 & Resume Run 4 PERSIST_AND_DRIVE
+```text
+if that's what you recommend.
+```
+
+## Transcript Line 33764 | 2026-12-07 13:59:08 CST (UTC 2026-12-07T19:59:08Z) | Confirmation of Run 4 Resume / v0.13.4 Completion
+```text
+done
+```
