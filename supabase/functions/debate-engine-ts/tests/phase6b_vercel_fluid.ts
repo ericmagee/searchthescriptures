@@ -201,7 +201,7 @@ async function main(): Promise<void> {
   check(
     'V-3 vercel_adapter.ts + synced vercel-dashboard/engine/index.ts emit debate.stage.completed & debate.stage.duration_ms metrics, enqueue waitUntil chain, and honor expected_stage skip',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.11.0' &&
+      healthJson.service_version === '0.12.0' &&
       startResp.status === 202 &&
       chainedUrl === 'https://truth-app-dashboard.vercel.app/api/debate/step' &&
       chainedBody.expected_stage === 'PRE_CHECKS' &&
@@ -754,12 +754,13 @@ async function main(): Promise<void> {
       // First check negative control: zero sb_items skips REREAD_AND_GATE directly
       const cpNoSb = await stepDebate(cpSb, v10Transports);
 
-      // Now inject a live send-back item onto panel_judgments[0]
+      // Now inject a live LLM-enforcer send-back item onto panel_judgments[0] with reread_enabled=true (P1-S3-2)
       cpSb = {
         ...cpAfterSub,
+        flags: { ...cpAfterSub.flags, reread_enabled: true },
         stage_cursor: 'SENDBACK_REREAD_GATE',
         panel_judgments: cpAfterSub.panel_judgments.map((j, i) =>
-          i === 0 ? { ...j, sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'old line', why: 'missing Romans 1:3' }] } : j,
+          i === 0 ? { ...j, sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'old line', why: '(right: MEETS) missing Romans 1:3' }] } : j,
         ),
       };
       const beforeSB = v10Calls.length;
@@ -934,7 +935,7 @@ async function main(): Promise<void> {
           salvagedMissingSub.salvage_written === true &&
           subCalls.filter(c => c.stage === 'RESERVE_JUDGING').length === 1 &&
           subCalls.find(c => c.stage === 'RESERVE_JUDGING')?.timeout_ms === PANEL_CALL_TIMEOUT_MS &&
-          cpAfterSub.stage_cursor === 'PANEL_CURING' &&
+          cpAfterSub.stage_cursor === 'JUDGE_CONTRADICTION' &&
           cpAfterSub.pending_panel_sub === null &&
           cpAfterSub.panel_substitution?.slot === 1 &&
           cpAfterSub.panel_substitution?.failed_seat === 'judge_2' &&

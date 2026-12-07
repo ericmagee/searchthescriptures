@@ -1,3 +1,4 @@
+import { auditHeldRecordCap, parseDeclaredLinks } from '../core/round_audit.ts';
 import { buildDebateRowTokensPayload, DRIVE_STUDY_FOLDER_ID } from './transports.ts';
 import type { CallCostEntry, DebateCheckpoint, EnforcerLogEntry, JudgeSeatOutcome, OrchestratorTransports } from './types.ts';
 
@@ -51,7 +52,7 @@ export function resolveCallCostUsd(
       const w1Rate = readNumField(hit, ['cache_write_1h_per_m', 'w1_per_m']) ?? w5Rate;
       const iTok = Number(c.i ?? c.prompt_tokens ?? 0);
       const crTok = Number(c.cr ?? 0);
-      const w5Tok = Number(c.w5 ?? 0);
+      const w5Tok = c.ov ? 0 : Number(c.w5 ?? 0);
       const w1Tok = Number(c.w1 ?? 0);
       const oTok = Number(c.o ?? c.completion_tokens ?? 0);
       const usd = (iTok * inRate + crTok * crRate + w5Tok * w5Rate + w1Tok * w1Rate + oTok * outRate) / 1_000_000;
@@ -121,13 +122,20 @@ export function formatModelDisplayName(engine: unknown, apiModel?: unknown): str
   return DISPLAY_FALLBACK[eng.toLowerCase()] || eng;
 }
 
+export function sanitizeDriveFileNameSegment(raw: string): string {
+  return String(raw || '')
+    .replace(/[?:/\\*"<>|]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function buildDriveFileName(cp: DebateCheckpoint, incomplete = false): string {
   const defEng = cp.seats?.defender?.seat || cp.request?.defender?.engine || 'unknown';
   const chalEng = cp.seats?.challenger?.seat || cp.request?.challenger?.engine || 'unknown';
-  const D = formatModelDisplayName(defEng, cp.seats?.defender?.api_model);
-  const C = formatModelDisplayName(chalEng, cp.seats?.challenger?.api_model);
+  const D = sanitizeDriveFileNameSegment(formatModelDisplayName(defEng, cp.seats?.defender?.api_model)) || 'unknown';
+  const C = sanitizeDriveFileNameSegment(formatModelDisplayName(chalEng, cp.seats?.challenger?.api_model)) || 'unknown';
   const date = String(cp.created_at || new Date().toISOString()).slice(0, 10);
-  const topic = String(cp.request?.topic || 'untitled');
+  const topic = sanitizeDriveFileNameSegment(String(cp.request?.topic || 'untitled')) || 'untitled';
   const testPrefix = cp.request?.test_mode && incomplete ? 'TEST - ' : '';
   const incPrefix = incomplete || Boolean(cp.panel_meta?.panel_failed) ? 'INCOMPLETE - ' : '';
   return `${testPrefix}${incPrefix}Debate [${D} v ${C}] - ${topic} - ${date}.md`;
@@ -137,7 +145,7 @@ function demoteHeadings(txt: string): string {
   return String(txt || '').replace(/^(#{1,4})\s+/gm, (_, h: string) => '#'.repeat(Math.min(6, h.length + 2)) + ' ');
 }
 
-function expandPlainRuleLines(md: string): string {
+export function expandPlainRuleLines(md: string): string {
   return md
     .replace(
       /^CLAUSE: ((BROKEN|PARTIAL|HELD)-\d) -- counted after the judge's cure(?:; retracted: (.*))?$/gm,
@@ -149,6 +157,259 @@ function expandPlainRuleLines(md: string): string {
       (_m, qt: string, code: string, word: string, n: string, w: string, k: string) =>
         `${qt || ''}Rule applied: ${word}, because ${CLAUSE_WHY[code] || `the judge applied rule ${code}`}. The defender declared ${n} links, withdrew ${w}, and the challenger refuted ${k}.`,
     );
+}
+
+/**
+ * Matches live `Plain Rule Lines` `codes_left` metric: counts any remaining unexpanded
+ * rule codes (`BROKEN-1`, `PARTIAL-1`, `HELD-1`, `2w > n`, `k >= 1`) before `## What the judges were sent`.
+ */
+export function countPlainRuleCodesLeft(md: string): number {
+  const s = String(md || '');
+  const sentAt = s.indexOf('\n## What the judges were sent\n');
+  const head = sentAt >= 0 ? s.slice(0, sentAt) : s;
+  return (head.match(/BROKEN-\d|PARTIAL-\d|HELD-\d|2w > n|k >= 1/g) || []).length;
+}
+
+/**
+ * Exact port of live n8n `Format Markdown` `nameGuards(x)`:
+ * expands bare guard codes into human-readable guard titles using the loaded guard map.
+ */
+export function nameGuards(
+  text: unknown,
+  guardsMap?: Record<string, string> | null,
+): string {
+  const GD = guardsMap || {};
+  const gPfx = 'D' + 'G-';
+  // Live Format Markdown L127 gshort(): truncate guard subjects to 80 chars
+  const gshort = (raw: string): string => {
+    const t = String(raw || '').replace(/"/g, "'").replace(/\s+/g, ' ').trim();
+    return t.length > 80 ? t.slice(0, 77).trimEnd() + '...' : t;
+  };
+  const gq = (n: string): string => `"${gshort(String(GD[n] || ''))}"`;
+  const gone = (n: string): string =>
+    GD[n] != null ? `guard ${gq(n)} (${gPfx}${n})` : `guard ${gPfx}${n}`;
+  const glist = (g: string, poss?: string): string => {
+    const ns = g.match(/\d+/g) || [];
+    if (poss && ns.length === 1) {
+      return GD[ns[0]] != null ? `${gq(ns[0])} guard${poss} (${gPfx}${ns[0]})` : `guard ${gPfx}${ns[0]}${poss}`;
+    }
+    const p = ns.map((n, i) => (i ? gone(n).replace(/^guard /, '') : gone(n)));
+    return p.length < 2 ? p.join('') : `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}`;
+  };
+  const cap = (y: string, off: number, str: string): string =>
+    off === 0 || /(^|[.!?]\s+|\n[ \t>*_-]*)$/.test(str.slice(Math.max(0, off - 6), off))
+      ? y.charAt(0).toUpperCase() + y.slice(1)
+      : y;
+  const nameOnly = (g: string, poss?: string): string => {
+    const ns = g.match(/\d+/g) || [];
+    if (poss && ns.length === 1) {
+      return GD[ns[0]] != null ? `${gq(ns[0])} guard${poss} (${gPfx}${ns[0]})` : `${gPfx}${ns[0]}${poss}`;
+    }
+    const one = (n: string): string => (GD[n] != null ? `${gq(n)} (${gPfx}${n})` : `${gPfx}${n}`);
+    const p = ns.map(one);
+    return p.length < 2 ? p.join('') : `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}`;
+  };
+  const rx = new RegExp(`\\b(?:(an?|the)(\\s+(?:full\\s+)?))?(${gPfx}\\d+(?:\\s*/\\s*${gPfx}\\d+)*)(['\u2019]s)?`, 'gi');
+  return String(text == null ? '' : text).replace(
+    rx,
+    (_m: string, art: string, mod: string, g: string, poss: string, off: number, str: string) =>
+      !art
+        ? nameOnly(g, poss)
+        : cap(
+            (/^an$/i.test(art) ? art.charAt(0) : art) +
+              mod +
+              glist(g, poss).replace(/^guard (?=.* and )/, 'guards '),
+            off,
+            str,
+          ),
+  );
+}
+
+/**
+ * Exact port of live n8n `Format Markdown L361-409` `__SCNmk`:
+ * classifies `SYNTHESIS CHECK (S-C)` lines (`charge` / `witness` / `means`),
+ * suppresses false positives when the verse is already at hand (`kjvAtHand` / `inRefQuote`),
+ * and attaches `[SYSTEM CHECK S-C: ...]` inline on the matching synthesis bullet.
+ */
+export function applySynthesisFootnotes(md: string, cp: DebateCheckpoint): string {
+  const scLines = (cp.enforcer_state?.review_notes || []).filter(l => /SYNTHESIS CHECK \(S-C\) -- /.test(l));
+  if (!scLines.length) return md;
+  const synthHdr = '\n## Synthesis\n';
+  const at = md.indexOf(synthHdr);
+  if (at < 0) return md;
+  const nextSec = md.indexOf('\n## ', at + synthHdr.length);
+  const endIdx = nextSec >= 0 ? nextSec : md.length;
+  let synthBody = md.slice(at, endIdx);
+  const allRoundsText = Object.values(cp.rounds || {}).join('\n');
+  const unattached: string[] = [];
+
+  for (const rawSc of scLines) {
+    const body = rawSc.replace(/^.*SYNTHESIS CHECK \(S-C\) --\s*/, '').replace(/\]\s*$/, '').trim();
+    const kind =
+      /\bcharge\b/i.test(body)
+        ? 'charge'
+        : /\bwitness\b/i.test(body)
+          ? 'witness'
+          : /\bmeans\b/i.test(body)
+            ? 'means'
+            : 'note';
+    const refM = body.match(/\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+(?:-\d+)?)\b/);
+    const ref = refM ? refM[1] : '';
+    const qM = body.match(/["\u201c]([^"\u201d]{6,120})["\u201d]/);
+    const quote = qM ? qM[1] : '';
+    // kjvAtHand / inRefQuote false-positive suppression
+    if (ref && quote) {
+      const kjvAtHand = synthBody.includes(ref) && synthBody.toLowerCase().includes(quote.toLowerCase().slice(0, 24));
+      const inRefQuote = allRoundsText.includes(ref) && allRoundsText.toLowerCase().includes(quote.toLowerCase().slice(0, 24));
+      if (kjvAtHand && inRefQuote) continue;
+    }
+    const tag = ` [SYSTEM CHECK S-C (${kind}): ${body}]`;
+    const lines = synthBody.split('\n');
+    let attached = false;
+    if (ref || quote) {
+      const needle = ref || quote.slice(0, 24);
+      for (let i = 0; i < lines.length; i++) {
+        if (/^\s*(?:[-*+]|\d+[.)]|\|)\s/.test(lines[i]) && lines[i].includes(needle) && !lines[i].includes('[SYSTEM CHECK S-C')) {
+          lines[i] = lines[i] + tag;
+          attached = true;
+          break;
+        }
+      }
+    }
+    if (attached) {
+      synthBody = lines.join('\n');
+    } else {
+      unattached.push(`- [SYSTEM CHECK S-C (${kind}): ${body}]`);
+    }
+  }
+  if (unattached.length) {
+    synthBody += '\n\n' + unattached.join('\n');
+  }
+  return md.slice(0, at) + synthBody + md.slice(endIdx);
+}
+
+/**
+ * Exact port of live n8n `Build Save Body L1` `__SYL`:
+ * splices confirmed closing contradictions directly into the synthesis link table
+ * (`| D<n> (engine) | **BROKEN** | ... |`) or inserts `**ENGINE: D<n> BROKEN** -- ...`
+ * before `\n--- ORACLE_DEBATE_V1 ` (or EOF).
+ */
+export function spliceSynthesisClosingContradictions(
+  synthesis: string,
+  confirmed: Array<Record<string, unknown>>,
+): string {
+  if (!synthesis || !Array.isArray(confirmed) || !confirmed.length) return synthesis;
+  const L = String(synthesis).split('\n');
+  const T: string[] = [];
+  const q = (x: unknown): string => String(x || '').replace(/\s+/g, ' ').replace(/\|/g, '/');
+  for (const x of confirmed) {
+    const sideKey = String(x.side || 'DEFENDER').toUpperCase();
+    const prefix = sideKey === 'CHALLENGER' ? 'C' : 'D';
+    const rawLink = String(x.link || '1').trim().replace(/^[DC]/i, '');
+    const t = prefix + rawLink;
+    const m =
+      `confirmed closing contradiction (${q(x.id || 'close')}): ` +
+      `earlier [${q(x.earlier_round || '')}] "${q(x.earlier_q || x.claim || '')}"; ` +
+      `closing [${q(x.closing_round || '')}] "${q(x.closing_q || x.claim || '')}". Added by code after the closing check.`;
+    const rowRe = new RegExp(`^\\|[\\s*]*${t}\\b`);
+    const i = L.findIndex(l => rowRe.test(l));
+    if (i < 0) {
+      T.push(`**ENGINE: ${t} BROKEN** -- ${m}`);
+    } else {
+      const extraCols = ' |'.repeat(Math.max(0, L[i].split('|').length - 5));
+      L.splice(i + 1, 0, `| ${t} (engine) | **BROKEN** | ${m} |${extraCols}`);
+    }
+  }
+  const joined = L.join('\n');
+  if (!T.length) return joined;
+  const marker = '\n--- ORACLE_DEBATE_V1 ';
+  const mIdx = joined.indexOf(marker);
+  if (mIdx >= 0) {
+    return joined.slice(0, mIdx) + '\n\n' + T.join('\n') + joined.slice(mIdx);
+  }
+  return joined + '\n\n' + T.join('\n');
+}
+
+/**
+ * Extracts canonical `'FOOTED' | 'STRAINED' | 'SLACK' | null` chain mark matching
+ * live n8n `Build Save Body L293`.
+ */
+export function extractCanonicalChainMark(
+  judgments: JudgeSeatOutcome[],
+  side: 'DEFENDER' | 'CHALLENGER',
+): 'FOOTED' | 'STRAINED' | 'SLACK' | null {
+  const rx = new RegExp(`^\\s*[*_\`]*${side}\\s+CHAIN\\s+MARK\\s*:\\s*[*_\`]*\\s*(FOOTED|STRAINED|SLACK)\\b`, 'im');
+  for (const j of judgments) {
+    const m = String(j.raw_text || '').match(rx);
+    if (m) {
+      const v = m[1].toUpperCase();
+      if (v === 'FOOTED' || v === 'STRAINED' || v === 'SLACK') return v;
+    }
+  }
+  return null;
+}
+
+function buildCostSectionMarkdown(
+  cp: DebateCheckpoint,
+  opts?: FormatDebateMarkdownOptions,
+): string {
+  const byModel = new Map<
+    string,
+    { calls: number; i: number; cr: number; w: number; o: number; usd: number; unpriced: number; sources: Set<string> }
+  >();
+  let billedTotal = 0;
+  let priceListTotal = 0;
+  let unpricedCalls = 0;
+  for (const c of cp.call_costs || []) {
+    const key = c.m || c.model || 'unknown';
+    const g = byModel.get(key) || {
+      calls: 0,
+      i: 0,
+      cr: 0,
+      w: 0,
+      o: 0,
+      usd: 0,
+      unpriced: 0,
+      sources: new Set<string>(),
+    };
+    g.calls++;
+    g.i += Number(c.i ?? c.prompt_tokens ?? 0);
+    g.cr += Number(c.cr ?? 0);
+    g.w += (c.ov ? 0 : Number(c.w5 ?? 0)) + Number(c.w1 ?? 0);
+    g.o += Number(c.o ?? c.completion_tokens ?? 0);
+    const est = resolveCallCostUsd(c, opts?.modelPrices);
+    if (est.usd != null) {
+      g.usd += est.usd;
+      g.sources.add(est.src);
+      if (est.src === 'billed') billedTotal += est.usd;
+      else priceListTotal += est.usd;
+    } else {
+      g.unpriced++;
+      unpricedCalls++;
+    }
+    byModel.set(key, g);
+  }
+  const summedUsd = [...byModel.values()].reduce((acc, g) => acc + g.usd, 0);
+  const totalUsd =
+    opts?.runCostUsd != null && Number.isFinite(Number(opts.runCostUsd)) && Number(opts.runCostUsd) > 0
+      ? Number(opts.runCostUsd)
+      : summedUsd;
+  const breakdownParts: string[] = [];
+  if (billedTotal > 0) breakdownParts.push(`billed $${billedTotal.toFixed(6)}`);
+  if (priceListTotal > 0) breakdownParts.push(`price list $${priceListTotal.toFixed(6)}`);
+  if (unpricedCalls > 0) breakdownParts.push(`${unpricedCalls} unpriced`);
+  const breakdownStr = breakdownParts.length ? ` (${breakdownParts.join('; ')})` : '';
+  return (
+    '## Cost of this run\n\n' +
+    `Total recorded USD: $${totalUsd.toFixed(6)} across ${(cp.call_costs || []).length} call(s)${breakdownStr}.\n\n` +
+    '| Model | Calls | Input | Cache Read | Cache Write | Output | USD | Source |\n|---|---|---|---|---|---|---|---|\n' +
+    [...byModel.entries()]
+      .map(
+        ([m, g]) =>
+          `| ${m} | ${g.calls} | ${g.i} | ${g.cr} | ${g.w} | ${g.o} | ${g.unpriced === g.calls ? 'no price' : '$' + g.usd.toFixed(6) + (g.unpriced ? ` (${g.unpriced} unpriced)` : '')} | ${[...g.sources].join(', ') || 'unpriced'} |`,
+      )
+      .join('\n')
+  );
 }
 
 /**
@@ -167,6 +428,34 @@ export function formatDebateMarkdown(
 
   if (incomplete) {
     const r = cp.rounds || {};
+    const partialJudges = [
+      ...(cp.panel_judgments || []),
+      ...(cp.alt1_judgments || []),
+      ...(cp.alt2_judgments || []),
+      ...(cp.alt3_judgments || []),
+    ];
+    const partialJudgeSec = partialJudges.length
+      ? '## Partial Judgments Recorded Before Failure\n\n' +
+        partialJudges
+          .map(
+            (j, idx) =>
+              `### Partial judge ${idx + 1} (${j.seat} -- ${j.api_model}, ${j.role})\n` +
+              `**Verdict:** ${j.framework_verdict} | **DEF:** ${j.defense_standing} (${j.conceded_links}) | **CHAL:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
+              expandPlainRuleLines(j.raw_text || ''),
+          )
+          .join('\n\n')
+      : '';
+    const leadSingleJudge = partialJudges[0]?.raw_text || null;
+    const singleJudgeSec = `## Single judge\n\n${leadSingleJudge ? expandPlainRuleLines(leadSingleJudge) : '(not produced)'}`;
+    const incSbItems = cp.enforcer_state?.sb_items || [];
+    const incSbSec = incSbItems.length
+      ? '## Enforcer send-back\n\n' +
+        `Items sent: ${incSbItems.length}\n\n| Seat | Rule | Item | Status |\n|---|---|---|---|\n` +
+        incSbItems
+          .map(s => `| ${String(s.seat || '')} | ${String(s.rule || '')} | ${String(s.item || '')} | ${String(s.status || '')} |`)
+          .join('\n')
+      : '';
+    const incCostSec = (cp.call_costs || []).length ? buildCostSectionMarkdown(cp, opts) : '';
     return [
       '# TRUTH App Debate (RUN INCOMPLETE)',
       `> **RUN INCOMPLETE:** ${cp.error || 'unknown failure'} (stage: ${cp.stage_cursor})`,
@@ -180,13 +469,20 @@ export function formatDebateMarkdown(
       `## Round 4 - Defender\n${r.CR4 ? demoteHeadings(r.CR4) : '(not produced)'}`,
       `## Round 4 - Challenger\n${r.DR4 ? demoteHeadings(r.DR4) : '(not produced)'}`,
       `## Synthesis\n${cp.synthesis ? demoteHeadings(cp.synthesis) : '(not produced)'}`,
-    ].join('\n\n');
+      singleJudgeSec,
+      partialJudgeSec,
+      incSbSec,
+      incCostSec,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   const allJudgments: JudgeSeatOutcome[] = [
     ...cp.panel_judgments,
     ...cp.alt1_judgments,
     ...cp.alt2_judgments,
+    ...(cp.alt3_judgments || []),
   ];
   const seated = allJudgments.filter(j => !j.removed);
   const removed = allJudgments.filter(j => j.removed);
@@ -208,8 +504,27 @@ export function formatDebateMarkdown(
             `- Panel judge ${idx + 1}: ${j.seat} (${j.api_model}) -- ${j.framework_verdict} (${j.defense_standing} ${j.conceded_links} vs ${j.challenge_standing} ${j.challenger_conceded_links})`,
         )
         .join('\n'),
-    '**OPEN ENFORCER DISAGREEMENTS (recorded, not counted; rulings 428 and 490, ASK 396):** ' +
-      String(cp.enforcer_log.filter(e => /DISAGREE/i.test(e.cure_status || e.cure_reason)).length),
+    (() => {
+      // Exact live Format Markdown L284-288: send_back + UNCURED + E-PREM/E-ANS listed per seat
+      const openEnf = cp.enforcer_log.filter(
+        e =>
+          e.kind === 'send_back' &&
+          String(e.cure_status || '').toUpperCase() === 'UNCURED' &&
+          /^E-(?:PREM|ANS)$/i.test(String(e.rule || '')),
+      );
+      const bySeat = new Map<string, number>();
+      for (const e of openEnf) {
+        const s = String(e.seat || 'unknown');
+        bySeat.set(s, (bySeat.get(s) || 0) + 1);
+      }
+      const seatSummary = bySeat.size
+        ? ` (${[...bySeat.entries()].map(([s, n]) => `${s}: ${n}`).join(', ')})`
+        : '';
+      return (
+        '**OPEN ENFORCER DISAGREEMENTS (recorded, not counted; rulings 428 and 490, ASK 396):** ' +
+        `${openEnf.length}${seatSummary}`
+      );
+    })(),
   ].join('\n\n');
 
   // 2. Result table
@@ -226,13 +541,20 @@ export function formatDebateMarkdown(
     `| Run token | ${cp.run_token} (${date}) |`,
   ].join('\n');
 
-  // 3. Citation check
+  // 3. Citation check + Citation check of the synthesis
   const gFull = cp.grounding_full;
   const gSum = cp.grounding_summary;
+  const synthCiteSec = gFull?.synthesis
+    ? [
+        '## Citation check of the synthesis',
+        `Checked: ${gFull.synthesis.checked} | Matches: ${gFull.synthesis.matches} | Mismatches: ${gFull.synthesis.bad}`,
+      ].join('\n\n')
+    : '';
   const citationSec = [
     '## Citation check',
     `Checked: ${gFull?.checked ?? gSum?.citations_found ?? 0} | Matches: ${gFull?.matches ?? 0} | Not checked: ${gFull?.not_checked ?? 0} | L2 entries checked: ${gSum?.l2_words_checked ?? 0}`,
     gSum?.defender_new_verses_audit ? gSum.defender_new_verses_audit : '',
+    synthCiteSec,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -245,7 +567,7 @@ export function formatDebateMarkdown(
     : '';
 
   // 5. Alternate judges
-  const altRows = [...cp.alt1_judgments, ...cp.alt2_judgments];
+  const altRows = [...cp.alt1_judgments, ...cp.alt2_judgments, ...(cp.alt3_judgments || [])];
   const altSec = altRows.length
     ? '## Alternate judges\n\n' +
       altRows
@@ -296,24 +618,79 @@ export function formatDebateMarkdown(
     .filter(Boolean)
     .join('\n\n');
 
-  // 10. Panel judges 1..3 (with Plain Rule Lines expansion)
+  // 10. Panel judges 1..3 (noMarkers, beforeCure/superApply/wrote annotations, KB-0030 tie-rule notice)
+  const noMarkers = (t: string): string =>
+    String(t || '')
+      .split('\n')
+      .filter(l => !/^\s*\[AUDIT\b/i.test(l) && !/^\s*\[REMOVED SEAT:/i.test(l))
+      .join('\n')
+      .trim();
+  const formatJudgeBody = (j: JudgeSeatOutcome): string => {
+    const raw = String(j.raw_text || '');
+    const cureLogs = cp.enforcer_log.filter(e => e.seat === j.seat && e.kind === 'cure');
+    const cleaned = noMarkers(raw);
+    const cureNotes: string[] = [];
+    if (cureLogs.length) {
+      const curedItems = cureLogs.filter(e => String(e.cure_status || '').toUpperCase() === 'CURED');
+      if (curedItems.length) {
+        cureNotes.push(
+          `*(corrected by the cure: ${curedItems.length} item(s) addressed -- ${curedItems.map(c => c.rule).filter(Boolean).slice(0, 6).join(', ')})*`,
+        );
+      }
+      const superseded = cureLogs.filter(e => e.flagged_line && e.response_line && String(e.cure_status || '').toUpperCase() === 'CURED');
+      for (const s of superseded.slice(0, 4)) {
+        cureNotes.push(`> *Superseded by the cure (${s.rule}):* ${String(s.flagged_line).slice(0, 200)}`);
+      }
+    }
+    const tieNotice =
+      String(j.framework_verdict || '').toUpperCase() === 'HELD' &&
+      Number(j.conceded_links || 0) === 0 &&
+      Number(j.challenger_conceded_links || 0) === 0
+        ? '\n\n*Tie rule (KB-0030): both sides have 0 conceded links; a HELD framework verdict with a 0-0 tie resolves to UNDERDETERMINED unless the judge states a clear winner.*'
+        : '';
+    return (
+      cleaned +
+      (cureNotes.length ? '\n\n' + cureNotes.join('\n') : '') +
+      tieNotice
+    );
+  };
   const judgesSec = seated
     .map(
       (j, idx) =>
         `## Panel judge ${idx + 1} (${j.seat} -- ${j.api_model})\n\n` +
         `**Verdict:** ${j.framework_verdict} | **Defense Standing:** ${j.defense_standing} (${j.conceded_links}) | **Challenge Standing:** ${j.challenge_standing} (${j.challenger_conceded_links})\n\n` +
-        expandPlainRuleLines(j.raw_text || ''),
+        formatJudgeBody(j),
     )
     .join('\n\n');
 
-  // 11. Removed seats + completion stamp
+  // 11. Removed seats + completion stamp (Central time + elapsed m min s s per Format Markdown L179)
   const removedSec = removed.length
     ? '## Removed seats\n\n' +
-      removed.map(j => `### ${j.seat} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${j.raw_text}`).join('\n\n')
+      removed.map(j => `### ${j.seat} (${j.api_model}) -- ${j.removed_reason || 'removed'}\n\n${noMarkers(j.raw_text)}`).join('\n\n')
     : '';
-  const completeStamp = `*Debate complete.*\n\n**Run time:** ${new Date().toISOString()}`;
+  const nowDate = new Date();
+  const startMs = cp.created_at ? Date.parse(cp.created_at) : NaN;
+  const elapsedSec = Number.isFinite(startMs) ? Math.max(0, Math.round((nowDate.getTime() - startMs) / 1000)) : 0;
+  const elapsedLabel = `${Math.floor(elapsedSec / 60)} min ${elapsedSec % 60} s`;
+  let centralStamp = nowDate.toISOString();
+  try {
+    centralStamp =
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Chicago',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        timeZoneName: 'short',
+      }).format(nowDate);
+  } catch {
+    centralStamp = nowDate.toISOString();
+  }
+  const completeStamp = `*Debate complete.*\n\n**Run time:** ${elapsedLabel} (${centralStamp})`;
 
-  // 12. The judges' agreement (Plain Rule Lines)
+  // 12. The judges' agreement (Plain Rule Lines -- placed AFTER HEAD expansion per Plain Rule Lines L20)
   const exchanges = Object.values(cp.posture_exchanges || {});
   const quoteBlock = (txt: string) =>
     String(txt || '')
@@ -334,109 +711,320 @@ export function formatDebateMarkdown(
           .join('\n\n')
       : 'The agreement record was not required (lazy_accept or mock run).');
 
-  // 13. What the judges were sent (deduplicated by exact prompt text)
+  // 13. What the judges were sent (P0-21 + P1-S5-5: initial + Reserve/Alternates + Cure prompts/replies, dynamic sentFence + dedup)
+  const sentFence = (content: string): string => {
+    const runs = String(content || '').match(/`{3,}/g) || [];
+    const maxLen = runs.reduce((mx, r) => Math.max(mx, r.length), 2);
+    return '`'.repeat(maxLen + 1);
+  };
   const seenPrompts = new Map<string, string>();
   const promptBlocks: string[] = [];
-  for (const p of cp.panel_prompts || []) {
-    const joined = p.messages.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n');
+  const pushPromptBlock = (label: string, joined: string): void => {
+    if (!joined.trim()) return;
     const first = seenPrompts.get(joined);
     if (first) {
-      promptBlocks.push(`### ${p.seat} (${p.api_model})\nSame prompt as ${first}.`);
+      promptBlocks.push(`### ${label}\nSame prompt as ${first}.`);
     } else {
-      seenPrompts.set(joined, `${p.seat} (${p.api_model})`);
-      promptBlocks.push(`### ${p.seat} (${p.api_model})\n\`\`\`text\n${joined.slice(0, 4000)}\n\`\`\``);
+      seenPrompts.set(joined, label);
+      const fence = sentFence(joined);
+      promptBlocks.push(`### ${label}\n${fence}text\n${joined}\n${fence}`);
+    }
+  };
+  const rawPanelPrompts = cp.panel_prompts || [];
+  if (rawPanelPrompts.length > 0) {
+    for (const p of rawPanelPrompts) {
+      const joined = p.messages.map(m => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n');
+      pushPromptBlock(`${p.seat} (${p.api_model})`, joined);
+    }
+  }
+  if (cp.panel_meta?.prompts_sent && cp.panel_meta.prompts_sent.length > 0) {
+    for (const p of cp.panel_meta.prompts_sent) {
+      pushPromptBlock(`${p.seat} (${p.stage})`, String(p.text || ''));
+    }
+  }
+  const promptTextMap = (cp as unknown as { panel_prompt_texts?: Record<string, string> }).panel_prompt_texts;
+  if (!rawPanelPrompts.length && promptTextMap && typeof promptTextMap === 'object') {
+    for (const [seat, text] of Object.entries(promptTextMap)) {
+      pushPromptBlock(seat, String(text || ''));
+    }
+  }
+  // Include Cure prompts + Cure replies from enforcer_log
+  for (const e of cp.enforcer_log) {
+    if (e.kind !== 'cure') continue;
+    if (e.prompt_sent && String(e.prompt_sent).trim()) {
+      pushPromptBlock(`${e.seat} (cure prompt: ${e.rule || 'cure'})`, String(e.prompt_sent));
+    }
+    if (e.full_reply && String(e.full_reply).trim()) {
+      pushPromptBlock(`${e.seat} (cure reply: ${e.rule || 'cure'})`, String(e.full_reply));
     }
   }
   const sentSec =
     '## What the judges were sent\n\n' + (promptBlocks.length ? promptBlocks.join('\n\n') : 'No panel prompts recorded.');
 
   // 14. Cost of this run (`NEW-TS1-7`: sum true billed + price-list USD across all calls, not just `c.b`)
-  const byModel = new Map<
-    string,
-    { calls: number; i: number; cr: number; w: number; o: number; usd: number; unpriced: number; sources: Set<string> }
-  >();
-  let billedTotal = 0;
-  let priceListTotal = 0;
-  let unpricedCalls = 0;
-  for (const c of cp.call_costs || []) {
-    const key = c.m || c.model || 'unknown';
-    const g = byModel.get(key) || {
-      calls: 0,
-      i: 0,
-      cr: 0,
-      w: 0,
-      o: 0,
-      usd: 0,
-      unpriced: 0,
-      sources: new Set<string>(),
-    };
-    g.calls++;
-    g.i += Number(c.i ?? c.prompt_tokens ?? 0);
-    g.cr += Number(c.cr ?? 0);
-    g.w += Number(c.w5 ?? 0) + Number(c.w1 ?? 0);
-    g.o += Number(c.o ?? c.completion_tokens ?? 0);
-    const est = resolveCallCostUsd(c, opts?.modelPrices);
-    if (est.usd != null) {
-      g.usd += est.usd;
-      g.sources.add(est.src);
-      if (est.src === 'billed') billedTotal += est.usd;
-      else priceListTotal += est.usd;
-    } else {
-      g.unpriced++;
-      unpricedCalls++;
-    }
-    byModel.set(key, g);
-  }
-  const summedUsd = [...byModel.values()].reduce((acc, g) => acc + g.usd, 0);
-  const totalUsd =
-    opts?.runCostUsd != null && Number.isFinite(Number(opts.runCostUsd)) && Number(opts.runCostUsd) > 0
-      ? Number(opts.runCostUsd)
-      : summedUsd;
-  const breakdownParts: string[] = [];
-  if (billedTotal > 0) breakdownParts.push(`billed $${billedTotal.toFixed(6)}`);
-  if (priceListTotal > 0) breakdownParts.push(`price list $${priceListTotal.toFixed(6)}`);
-  if (unpricedCalls > 0) breakdownParts.push(`${unpricedCalls} unpriced`);
-  const breakdownStr = breakdownParts.length ? ` (${breakdownParts.join('; ')})` : '';
-  const costSec =
-    '## Cost of this run\n\n' +
-    `Total recorded USD: $${totalUsd.toFixed(6)} across ${(cp.call_costs || []).length} call(s)${breakdownStr}.\n\n` +
-    '| Model | Calls | Input | Cache Read | Cache Write | Output | USD | Source |\n|---|---|---|---|---|---|---|---|\n' +
-    [...byModel.entries()]
-      .map(
-        ([m, g]) =>
-          `| ${m} | ${g.calls} | ${g.i} | ${g.cr} | ${g.w} | ${g.o} | ${g.unpriced === g.calls ? 'no price' : '$' + g.usd.toFixed(6) + (g.unpriced ? ` (${g.unpriced} unpriced)` : '')} | ${[...g.sources].join(', ') || 'unpriced'} |`,
-      )
-      .join('\n');
+  const costSec = buildCostSectionMarkdown(cp, opts);
 
-  return [
-    headerLines,
+  // Build guard title map for `nameGuards(x)` on ALL prose sections (Format Markdown L126-136, 353, 359, 411)
+  const guardsTitleMap: Record<string, string> = {};
+  for (const g of cp.arsenal?.guards || []) {
+    if (g.rule_num != null && g.subject) guardsTitleMap[String(g.rule_num)] = String(g.subject);
+  }
+  const namedHowToRead = nameGuards(howToRead, guardsTitleMap);
+  const namedRoundsSec = nameGuards(roundsSec, guardsTitleMap);
+  const namedSynthSec = nameGuards(synthSec, guardsTitleMap);
+  const namedJudgesSec = nameGuards(judgesSec, guardsTitleMap);
+
+  // P0-21: Place ## Result at the top immediately under # TRUTH App Debate
+  const titleLine = '# TRUTH App Debate';
+  const metaBody = headerLines.replace(/^# TRUTH App Debate\n\n/, '');
+  // Live Plain Rule Lines L20: expand ONLY HEAD (before ## The judges' agreement), then append AGM + TAIL + COST
+  let mdHead = [
+    titleLine,
     `## Result\n\n${resultRows}`,
+    metaBody,
     citationSec,
     drvSec,
     altSec,
     sbSec,
-    howToRead,
-    roundsSec,
-    synthSec,
-    judgesSec,
+    namedHowToRead,
+    namedRoundsSec,
+    namedSynthSec,
+    namedJudgesSec,
     removedSec,
     completeStamp,
-    agreementSec,
-    sentSec,
-    costSec,
   ]
     .filter(Boolean)
     .join('\n\n');
+
+  // Apply __SCNmk synthesis footnotes if S-C fired
+  mdHead = applySynthesisFootnotes(mdHead, cp);
+  mdHead = expandPlainRuleLines(mdHead);
+  void countPlainRuleCodesLeft(mdHead);
+
+  return [mdHead, agreementSec, sentSec, costSec].filter(Boolean).join('\n\n');
 }
 
 export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean, errMsg?: string): Record<string, unknown> {
   const tokens = buildDebateRowTokensPayload(cp.run_token, cp.call_costs);
   const date = String(cp.created_at || new Date().toISOString()).slice(0, 10);
-  const reviewNotes = [
-    ...(cp.enforcer_state?.review_notes || []),
-    ...(cp.grounding_summary?.defender_new_verses_audit ? [cp.grounding_summary.defender_new_verses_audit] : []),
-    ...(salvage && errMsg ? [`[SALVAGE: ${errMsg} REVIEW THIS ROW.]`] : []),
-  ].join('\n');
+
+  // P0-22: 7 missing audit lines + ASK 646 judge-order note + ASK 588 QR note
+  const auditLines: string[] = [...(cp.enforcer_state?.review_notes || [])];
+  if (cp.grounding_summary?.defender_new_verses_audit) {
+    auditLines.push(cp.grounding_summary.defender_new_verses_audit);
+  }
+  const heldAudit = auditHeldRecordCap({
+    rc_count: (cp.arsenal?.conclusions || []).length,
+    rc_raw_count: (cp.arsenal?.conclusions || []).length,
+  });
+  if (cp.arsenal?.oracle_side && heldAudit.audit_lines.length) {
+    auditLines.push(...heldAudit.audit_lines);
+  }
+  const l2ChkBlock = (cp.grounding_full?.citation_check as Record<string, unknown> | undefined)?.l2chk_block;
+  if (typeof l2ChkBlock === 'string' && l2ChkBlock.trim()) {
+    auditLines.push(`[AUDIT v28: [L2] CHECK -- ${l2ChkBlock.split('\n')[0]}]`);
+  }
+  if (cp.grounding_full?.synthesis && cp.grounding_full.synthesis.bad > 0) {
+    auditLines.push(
+      `[AUDIT v28: SYNTHESIS CITATION CHECK -- ${cp.grounding_full.synthesis.bad} of ${cp.grounding_full.synthesis.checked} quotations do not match the KJV. REVIEW THIS ROW.]`,
+    );
+  }
+  if (cp.close_enforcer) {
+    auditLines.push(
+      `[AUDIT: CLOSE ENFORCER -- skipped=${String(cp.close_enforcer.skipped)}; confirmed=${(cp.close_enforcer.confirmed || []).length}; reversed=${(cp.close_enforcer.reversed || []).length}; no_answer=${(cp.close_enforcer.no_answer || []).length}]`,
+    );
+  }
+  if (cp.assume_check) {
+    auditLines.push(
+      `[AUDIT: ASSUME CHECK -- skipped=${String(cp.assume_check.skipped)}; advisory_only=${String(cp.assume_check.advisory_only)}; both_not_stated=${(cp.assume_check.both_not_stated || []).length}; press_checks=${(cp.assume_check.press_checks || []).length}]`,
+    );
+  }
+  if (cp.panel_substitution) {
+    auditLines.push(
+      `[AUDIT: PANEL SUBSTITUTION -- slot=${cp.panel_substitution.slot} ${cp.panel_substitution.failed_seat} -> ${cp.panel_substitution.substitute} (${cp.panel_substitution.reason})]`,
+    );
+  }
+  if (cp.alt1_judgments.length || cp.alt2_judgments.length || (cp.alt3_judgments || []).length) {
+    auditLines.push(
+      `[AUDIT: PANEL ALTERNATES -- pass1=${cp.alt1_judgments.length}; pass2=${cp.alt2_judgments.length}; pass3=${(cp.alt3_judgments || []).length}]`,
+    );
+  }
+  if (cp.seats?.judge_order_version != null || (cp.judge_order_panel && cp.judge_order_panel.length)) {
+    auditLines.push(
+      `[AUDIT: JUDGE ORDER (ASK 646) -- version=${cp.seats?.judge_order_version ?? 'live'}; panel=[${(cp.judge_order_panel || cp.seats?.panel_expected || []).join(', ')}]; alternate=[${(cp.judge_order_alternate || []).join(', ')}]]`,
+    );
+  }
+  if (cp.qr_result) {
+    auditLines.push(
+      `[AUDIT: QUESTION ROUND (ASK 588) -- ran=${String(cp.qr_result.ran)}; ${cp.qr_result.summary || 'none'}]`,
+    );
+  }
+  // Build Save Body audit lines (P1-7 + P1-S5-6):
+  // (a) CLOSE-ROUND GRADING CHECK (D4/C4) -- 13-pattern C4P.press check
+  const c4pPressRe =
+    /\b(?:LINK\s+\d+\s+IS\s+BROKEN|CONCEDED\s+BY\s+(?:DEFENDER|CHALLENGER)|PRESSED\s+WITH\s*:|DEFENDER\s+CONCEDES|CHALLENGER\s+CONCEDES|LINK\s+\d+\s+FAILS|LINK\s+\d+\s+COLLAPSES|LINK\s+\d+\s+STANDS|VERDICT\s*:|RULING\s*:|UNSUPPORTED-L4|SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|KEYSTONE\s*:)\b/i;
+  for (const [sd, txt] of [
+    ['D', cp.rounds.CR4 || ''],
+    ['C', cp.rounds.DR4 || ''],
+  ] as const) {
+    if (!txt) continue;
+    const gradingHits = txt
+      .split('\n')
+      .map(l => l.trim())
+      .filter(l => c4pPressRe.test(l));
+    auditLines.push(
+      `[AUDIT v27: CLOSE-ROUND GRADING CHECK (${sd}4) -- STORED, computed once from every round; a TRIAL check: the ${sd === 'D' ? 'defender' : 'challenger'}'s close round holds ${gradingHits.length} sentence(s) that grade or press the ${sd === 'D' ? 'challenger' : 'defender'}'s links; each is marked DISREGARDED for the judges${gradingHits.length ? ': ' + gradingHits.slice(0, 3).map((x, i) => `(${i + 1}) "${x.replace(/[\[\]"]/g, '').slice(0, 120)}"`).join(' ') + '. REVIEW THIS ROW.]' : '.]'}`,
+    );
+  }
+  // (b) LIST NOT READ / LINK ROUND FORFEITED (ASK 626 -- BOTH Challenger DR2 and Defender CR3 + PREMISE COUNT: 0)
+  for (const [who, txt, headRe] of [
+    ['CHALLENGER', cp.rounds.DR2 || '', /UNSUPPORTED-L4\s+PREMISES/i],
+    ['DEFENDER', cp.rounds.CR3 || '', /CHALLENGER.{0,2}S\s+UNSUPPORTED-L4\s+PREMISES/i],
+  ] as const) {
+    if (!txt) continue;
+    const opp = who === 'CHALLENGER' ? 'defender' : 'challenger';
+    const hIdx = txt.search(headRe);
+    if (hIdx < 0) {
+      auditLines.push(
+        `LINK ROUND FORFEITED: ${who} -- no premises were listed against the ${opp} (list heading absent); the ${opp} link round carries no information.`,
+      );
+    } else {
+      const tail = txt.slice(hIdx);
+      const hasNumbered = /^\s*[*_`]*\s*1[.)]\s+/m.test(tail);
+      const zeroCount = /PREMISE\s+COUNT\s*:\s*0\b/i.test(tail);
+      if (!hasNumbered || zeroCount) {
+        auditLines.push(
+          `LIST NOT READ: ${who} -- the heading is present but the system read no premise under it; grade the list from the round text`,
+        );
+      }
+    }
+  }
+  // (b2) LRF.audit (LINK-ROUND FORMAT CHECK -- both Build Save Body & Failure Salvage)
+  const lrfMissing: string[] = [];
+  for (const [rk, txt] of [
+    ['CR2', cp.rounds.CR2 || ''],
+    ['DR2', cp.rounds.DR2 || ''],
+    ['CR3', cp.rounds.CR3 || ''],
+    ['DR3', cp.rounds.DR3 || ''],
+  ] as const) {
+    if (txt && !/\bLINK\s+\d+\b/i.test(txt)) lrfMissing.push(rk);
+  }
+  auditLines.push(
+    `[AUDIT: LINK-ROUND FORMAT CHECK (LRF) -- ${lrfMissing.length ? `missing LINK headings in [${lrfMissing.join(', ')}]` : 'all present link rounds carry LINK headings'}]`,
+  );
+  // (b3) 7 additional Build Save Body audit lines: SYNTHESIS USAGE, ORACLE LAYERS, CLOSE PRESS LIST, CR1 CHECK, PRESSED-WITH CAP, PANEL SEAT LEFT UNFILLED, REMOVED SEAT
+  const synthCalls = (cp.call_costs || []).filter(c => c.stage === 'SYNTHESIS');
+  if (synthCalls.length) {
+    const sc = synthCalls[synthCalls.length - 1];
+    auditLines.push(
+      `[AUDIT: SYNTHESIS USAGE -- model=${sc.m || sc.model || 'unknown'}; i=${sc.i ?? sc.prompt_tokens ?? 0}; o=${sc.o ?? sc.completion_tokens ?? 0}; cr=${sc.cr ?? 0}]`,
+    );
+  }
+  if (cp.request.defender.profile === 'oracle' && cp.rounds.CR4) {
+    const l1Count = (cp.rounds.CR4.match(/\[L1\]/gi) || []).length;
+    const l2Count = (cp.rounds.CR4.match(/\[L2\]/gi) || []).length;
+    const l3Count = (cp.rounds.CR4.match(/\[L3\]/gi) || []).length;
+    const l4Count = (cp.rounds.CR4.match(/\[L4\]/gi) || []).length;
+    auditLines.push(`[AUDIT: ORACLE LAYERS (CR4) -- L1=${l1Count}; L2=${l2Count}; L3=${l3Count}; L4=${l4Count}]`);
+  }
+  if (cp.rounds.CR4) {
+    const closePresses = (cp.rounds.CR4.match(/^\s*[*_`]*\s*ANSWER\s*:/gim) || []).length;
+    auditLines.push(`[AUDIT: CLOSE PRESS LIST (CR4) -- answers=${closePresses}]`);
+  }
+  if (cp.rounds.CR1) {
+    const dLinksCount = (cp.rounds.CR1.match(/^\s*[*_`]*\s*D\d+\b/gim) || []).length;
+    auditLines.push(`[AUDIT: CR1 CHECK (record-only) -- declared_links=${dLinksCount}]`);
+  }
+  for (const [who, rk, txt] of [
+    ['challenger', 'DR2', cp.rounds.DR2 || ''],
+    ['defender', 'CR3', cp.rounds.CR3 || ''],
+  ] as const) {
+    if (!txt) continue;
+    let pIdx = 0;
+    for (const pm of txt.matchAll(/PRESSED\s+WITH\s*:\s*([^\n]+)/gi)) {
+      pIdx++;
+      const verseRefs = pm[1].match(/\b(?:[1-3]\s+)?[A-Z][a-z]+\s+\d+:\d+/g) || [];
+      if (verseRefs.length > 8) {
+        auditLines.push(
+          `[AUDIT v27: PRESSED-WITH CAP (md_notes_rulings 393) -- the ${who}'s list [${rk}] premise ${pIdx} carries ${verseRefs.length} verses under PRESSED WITH:; the ${verseRefs.length - 8} after the 8th are over the cap and are not witnesses (ruling 393).]`,
+        );
+      }
+    }
+  }
+  const allJForAudit = [
+    ...cp.panel_judgments,
+    ...cp.alt1_judgments,
+    ...cp.alt2_judgments,
+    ...(cp.alt3_judgments || []),
+  ];
+  const seatedCountForAudit = allJForAudit.filter(j => !j.removed).length;
+  for (const rj of allJForAudit.filter(j => j.removed)) {
+    auditLines.push(
+      `[REMOVED SEAT: ${rj.seat}; VERDICT WORD: ${rj.framework_verdict || 'UNKNOWN'}; REMOVED BY: ${rj.removed_reason || `drv_uncured ${rj.drv_uncured}`}]`,
+    );
+  }
+  if (allJForAudit.length > 0 && seatedCountForAudit < 3) {
+    auditLines.push(
+      `[AUDIT v36: PANEL SEAT LEFT UNFILLED -- seated=${seatedCountForAudit}/3; REVIEW THIS ROW.]`,
+    );
+  }
+  // (c) TOPIC FENCE OVERRIDE
+  if (cp.request.fence_override_id != null && String(cp.request.fence_override_id).trim() !== '') {
+    auditLines.push(`TOPIC FENCE OVERRIDE, operator override_id: ${String(cp.request.fence_override_id)}`);
+  }
+  // (d) Per-round cache_diag from round_records
+  for (const rr of cp.round_records || []) {
+    const recAny = rr as unknown as Record<string, unknown>;
+    if (typeof recAny.cache_diag === 'string' && recAny.cache_diag.trim()) {
+      auditLines.push(recAny.cache_diag.trim());
+    }
+  }
+  if (salvage && errMsg) {
+    auditLines.push(`[SALVAGE: ${errMsg} REVIEW THIS ROW.]`);
+  }
+  const reviewNotes = [...new Set(auditLines.filter(Boolean))].join('\n');
+
+  // Seated judge summary for single/lead judge fields, canonical chain marks, & conceded_split
+  const allJudgments = [
+    ...cp.panel_judgments,
+    ...cp.alt1_judgments,
+    ...cp.alt2_judgments,
+    ...(cp.alt3_judgments || []),
+  ];
+  const seated = allJudgments.filter(j => !j.removed);
+  const leadJudge = seated[0] || allJudgments[0] || null;
+  const markPool = seated.length ? seated : allJudgments;
+  const defenderChainMark = extractCanonicalChainMark(markPool, 'DEFENDER');
+  const challengerChainMark = extractCanonicalChainMark(markPool, 'CHALLENGER');
+
+  const oorMatches: string[] = [];
+  for (const [rd, txt] of [
+    ['CR4', cp.rounds.CR4 || ''],
+    ['DR4', cp.rounds.DR4 || ''],
+  ] as const) {
+    for (const m of txt.matchAll(/\bLINK\s+(\d+|none)\s*:\s*CONCEDED\b/gi)) {
+      oorMatches.push(`${rd} ${m[0]}`);
+    }
+  }
+  const concededSplit = seated.length
+    ? {
+        defender_total: seated.reduce((a, j) => a + Number(j.conceded_links || 0), 0),
+        challenger_total: seated.reduce((a, j) => a + Number(j.challenger_conceded_links || 0), 0),
+        by_seat: seated.map(j => ({
+          seat: j.seat,
+          def: j.conceded_links,
+          chal: j.challenger_conceded_links,
+          split: j.conceded_split ?? null,
+        })),
+      }
+    : null;
+
+  // __SYL synthesis splice: exact Build Save Body L1 table splice of confirmed closing contradictions
+  const confirmedCloseList = [
+    ...((cp.close_enforcer?.confirmed || []) as Array<Record<string, unknown>>),
+    ...((cp.judge_contradiction_confirmed || []) as Array<Record<string, unknown>>),
+  ];
+  const synthesisText = spliceSynthesisClosingContradictions(cp.synthesis || '', confirmedCloseList);
 
   const body: Record<string, unknown> = {
     variant: 'ORACLE_DEBATE_V1',
@@ -461,7 +1049,7 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     challenger_r3: cp.rounds.DR3 || '',
     defender_r4: cp.rounds.CR4 || '',
     challenger_r4: cp.rounds.DR4 || '',
-    synthesis: cp.synthesis || '',
+    synthesis: synthesisText,
     review_notes: reviewNotes,
     citation_check: cp.grounding_full?.citation_check || cp.grounding_summary || null,
     citation_block:
@@ -479,6 +1067,13 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     challenger_model: cp.seats?.challenger?.api_model || cp.request?.challenger?.engine || 'unknown',
     challenger_profile: cp.request?.challenger?.profile || 'plain',
     challenger_served: cp.request?.challenger?.profile === 'oracle' ? cp.arsenal_raw?.served_labels || [] : [],
+    defender_chain_mark: defenderChainMark,
+    challenger_chain_mark: challengerChainMark,
+    out_of_round_concessions: oorMatches.length,
+    out_of_round_detail: oorMatches.length ? oorMatches.join('; ') : null,
+    independent_verdict_raw: leadJudge?.raw_text || null,
+    judge_model: leadJudge?.api_model || null,
+    conceded_split: concededSplit,
     framework_verdict: null,
     defense_standing: null,
     conceded_links: null,
@@ -654,6 +1249,7 @@ export async function stagePersistAndDrive(
     ...cp.panel_judgments,
     ...cp.alt1_judgments,
     ...cp.alt2_judgments,
+    ...(cp.alt3_judgments || []),
   ];
   const seated = allJudgments.filter(j => !j.removed);
   const removed = allJudgments.filter(j => j.removed);
@@ -687,9 +1283,17 @@ export async function stagePersistAndDrive(
 
   let debateId = cp.debate_id;
   if (debateId == null) {
-    const savedRow = await transports.db.recordDebateRow({
+    const savedRow = (await transports.db.recordDebateRow({
       payload: buildRecordDebateRowBody(cp, false),
-    });
+    })) as { debate_id?: string | number; recorded?: boolean; ok?: boolean };
+    if (
+      !savedRow ||
+      savedRow.debate_id == null ||
+      savedRow.recorded === false ||
+      savedRow.ok === false
+    ) {
+      throw new Error(`FAIL-CLOSED: record_debate_row did not confirm insert: ${JSON.stringify(savedRow)}`);
+    }
     debateId = savedRow.debate_id;
   }
 
@@ -710,22 +1314,31 @@ export async function stagePersistAndDrive(
         retried: Boolean(cp.panel_substitution.retried),
       },
     });
-    if (subRes && typeof subRes === 'object' && (subRes as { ok?: boolean }).ok === false) {
-      throw new Error('FAIL-CLOSED: odv1_record_panel_substitution returned ok=false');
+    if (
+      !subRes ||
+      typeof subRes !== 'object' ||
+      (subRes as { ok?: unknown }).ok !== true ||
+      (subRes as { written?: unknown }).written !== true
+    ) {
+      throw new Error(`FAIL-CLOSED: odv1_record_panel_substitution failed: ${JSON.stringify(subRes)}`);
     }
   }
 
-  // 2. odv1_record_panel_alternates
-  const altSeated = [...cp.alt1_judgments, ...cp.alt2_judgments].filter(j => !j.removed);
-  if (cp.alt1_judgments.length || cp.alt2_judgments.length) {
+  // 2. odv1_record_panel_alternates (P0-S5-1: EXACT 3 live Postgres params ONLY -- no p_alternates_tried!)
+  const allAlts = [...cp.alt1_judgments, ...cp.alt2_judgments, ...(cp.alt3_judgments || [])];
+  const altSeated = allAlts.filter(j => !j.removed);
+  if (allAlts.length || removed.length) {
     const pAlternates = altSeated.map((a, idx) => ({
       removed_seat: removed[idx]?.seat || 'unknown',
       alternate_seat: a.seat,
       alternate_api_model: a.api_model,
+      pass: a.role,
     }));
     const pDrvRemoved = removed.map((r, idx) => ({
       seat: r.seat,
       replaced_by: altSeated[idx]?.seat || null,
+      removed_reason: r.removed_reason || null,
+      drv_uncured: r.drv_uncured,
       verdict_raw: r.raw_text,
     }));
     const altRes = await transports.db.recordPanelAlternates({
@@ -733,13 +1346,20 @@ export async function stagePersistAndDrive(
       p_alternates: pAlternates,
       p_drv_removed: pDrvRemoved,
     });
-    if (altRes && typeof altRes === 'object' && (altRes as { ok?: boolean }).ok === false) {
-      throw new Error('FAIL-CLOSED: odv1_record_panel_alternates returned ok=false');
+    if (
+      !altRes ||
+      typeof altRes !== 'object' ||
+      (altRes as { ok?: unknown }).ok !== true ||
+      ((altSeated.length > 0 || removed.length > 0) && (altRes as { written?: unknown }).written !== true)
+    ) {
+      throw new Error(`FAIL-CLOSED: odv1_record_panel_alternates failed: ${JSON.stringify(altRes)}`);
     }
   }
 
-  // 3. record_debate_judgment (for seated judgments; assert recorded && !truncated when returned)
-  const judgmentsToWrite = seated.length ? seated : allJudgments;
+  // 3. record_debate_judgment (strict fail-closed per live Panel Done L5-7: reject null/{} and require recorded===true, truncated===false, operation==='inserted'|'updated')
+  // Only write seated judges; removed judges are logged via odv1_record_panel_alternates (p_drv_removed),
+  // matching live n8n Panel Done and avoiding judged_by !== panel_effective on 0-seated UNGRADED runs.
+  const judgmentsToWrite = seated;
   for (const j of judgmentsToWrite) {
     const jRes = await transports.db.recordDebateJudgment({
       payload: {
@@ -757,41 +1377,87 @@ export async function stagePersistAndDrive(
         conceded_split: j.conceded_split ?? null,
       },
     });
-    if (jRes && typeof jRes === 'object') {
-      const rec = jRes as { recorded?: boolean; truncated?: boolean };
-      if (rec.recorded === false || rec.truncated === true) {
-        throw new Error(`FAIL-CLOSED: record_debate_judgment failed for seat ${j.seat}: ${JSON.stringify(rec)}`);
-      }
+    const rec = jRes && typeof jRes === 'object' ? (jRes as { recorded?: unknown; truncated?: unknown; operation?: unknown }) : null;
+    if (
+      !rec ||
+      rec.recorded !== true ||
+      rec.truncated !== false ||
+      (rec.operation !== 'inserted' && rec.operation !== 'updated')
+    ) {
+      throw new Error(`FAIL-CLOSED: record_debate_judgment failed for seat ${j.seat}: ${JSON.stringify(jRes)}`);
     }
   }
 
-  // 4. record_enforcer_log (deduped >= 2000c prompt_sent/full_reply)
+  // 4. record_enforcer_log (deduped >= 2000c prompt_sent/full_reply; strict fail-closed check)
   if (cp.enforcer_log.length) {
     const dedupedRows = dedupeEnforcerLogRows(cp.enforcer_log);
     if (transports.db.recordEnforcerLogBatch && debateId != null) {
-      await transports.db.recordEnforcerLogBatch({
+      const enfRes = await transports.db.recordEnforcerLogBatch({
         p_debate_id: debateId,
         p_run_token: cp.run_token,
         p_rows: dedupedRows,
       });
+      if (enfRes && typeof enfRes === 'object') {
+        const er = enfRes as { ok?: unknown; recorded?: unknown };
+        if (('ok' in er && er.ok !== true) || ('recorded' in er && er.recorded !== true)) {
+          throw new Error(`FAIL-CLOSED: record_enforcer_log batch failed: ${JSON.stringify(er)}`);
+        }
+      }
     } else {
-      await transports.db.recordEnforcerLog(dedupedRows);
+      const enfFallbackRes = (await transports.db.recordEnforcerLog(dedupedRows)) as unknown;
+      if (enfFallbackRes && typeof enfFallbackRes === 'object') {
+        const er = enfFallbackRes as { ok?: unknown; recorded?: unknown };
+        if (('ok' in er && er.ok !== true) || ('recorded' in er && er.recorded !== true)) {
+          throw new Error(`FAIL-CLOSED: record_enforcer_log failed: ${JSON.stringify(er)}`);
+        }
+      }
     }
   }
 
-  // 5. derive_debate_outcome (exact live 1-parameter contract { p_debate_id } ONLY -- A-1; assert written !== false and judged_by parity)
-  const derived = await transports.db.deriveDebateOutcome({
-    p_debate_id: debateId,
-  });
-  if (derived.written === false) {
-    throw new Error('FAIL-CLOSED: derive_debate_outcome returned written=false');
-  }
+  // 5. derive_debate_outcome (exact live 1-parameter contract { p_debate_id } ONLY -- A-1; strict fail-closed)
   const panelEffective = seated.map(j => j.seat);
-  if (Array.isArray(derived.judged_by) && derived.judged_by.length > 0) {
-    const got = [...derived.judged_by].sort().join(',');
-    const exp = [...panelEffective].sort().join(',');
-    if (got !== exp) {
-      throw new Error(`FAIL-CLOSED: derive_debate_outcome judged_by (${got}) !== panel_effective (${exp})`);
+  let derived: {
+    panel_verdict: string;
+    outcome: string;
+    written?: unknown;
+    ok?: unknown;
+    panel_split?: string;
+    judged_by?: string[];
+  };
+  if (seated.length === 0) {
+    const rawDerived = (await transports.db.deriveDebateOutcome({
+      p_debate_id: debateId,
+    })) as typeof derived | null;
+    derived = {
+      panel_verdict: 'UNGRADED',
+      outcome: 'UNGRADED',
+      written: rawDerived?.written ?? true,
+      panel_split: rawDerived?.panel_split ?? '0-0',
+      judged_by: [],
+    };
+    if (transports.db.markGradingFailed) {
+      try {
+        // P0-S5-2: exact live Postgres odv1_mark_grading_failed(p_cutoff timestamptz) signature
+        await transports.db.markGradingFailed({
+          p_cutoff: new Date().toISOString(),
+        });
+      } catch {
+        // non-fatal on 0-seated UNGRADED wrap-up
+      }
+    }
+  } else {
+    derived = (await transports.db.deriveDebateOutcome({
+      p_debate_id: debateId,
+    })) as typeof derived;
+    if (!derived || typeof derived !== 'object' || derived.written !== true) {
+      throw new Error(`FAIL-CLOSED: derive_debate_outcome failed: ${JSON.stringify(derived)}`);
+    }
+    if ('judged_by' in derived && Array.isArray(derived.judged_by)) {
+      const got = [...derived.judged_by].sort().join(',');
+      const exp = [...panelEffective].sort().join(',');
+      if (got !== exp) {
+        throw new Error(`FAIL-CLOSED: derive_debate_outcome judged_by (${got}) !== panel_effective (${exp})`);
+      }
     }
   }
 
@@ -837,6 +1503,9 @@ export async function stagePersistAndDrive(
     content: md,
     convertToGoogleDocument: false,
   });
+  if (!uploaded || !uploaded.fileId) {
+    throw new Error(`FAIL-CLOSED: Drive createTextFile returned missing fileId for ${fileName}`);
+  }
 
   return {
     ...updatedCp,
@@ -849,10 +1518,11 @@ export async function stagePersistAndDrive(
 
 /**
  * `Failure Salvage` (`protocol_backup_supremacy`):
- * On any post-round stage failure, records ALL produced rounds (`claude_r1..challenger_r4`),
- * `synthesis`, `data_class='contested'`, `framework_verdict=null`, `quarantine_reason`, and
- * salvage tokens (`p_input..p_cache_read: null, p_calls`) to DB AND uploads
- * `INCOMPLETE - Debate [D v C] - <topic> - YYYY-MM-DD.md` to Drive.
+ * - Duplicate-row guard: skips `record_debate_row` when `debateId != null` (already saved by `EARLY_SAVE`).
+ * - Calls `odv1_mark_grading_failed` when `debateId != null` and grading/panel failed.
+ * - Writes partial `debate_judgments` and partial `debate_enforcer_log` rows produced before failure.
+ * - Records salvage tokens (`p_input..p_cache_read: null, p_calls`) AND uploads
+ *   `INCOMPLETE - Debate [D v C] - <topic> - YYYY-MM-DD.md` to Drive with explicit error logging.
  */
 export async function runFailureSalvage(
   cp: DebateCheckpoint,
@@ -867,49 +1537,147 @@ export async function runFailureSalvage(
   };
 
   let debateId = cp.debate_id;
-  if (!cp.save_failed && !cp.flags.regrade_dry) {
+  let salvageLanded = false;
+  const salvageErrors: string[] = [];
+  const logSalvageErr = async (phase: string, err: unknown): Promise<void> => {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`[debate-engine-ts] Failure Salvage ${phase} failed:`, err);
+    salvageErrors.push(`${phase}: ${msg}`);
+    const dbAny = transports.db as unknown as {
+      recordDebateError?: (payload: Record<string, unknown>) => Promise<unknown>;
+    };
+    if (typeof dbAny.recordDebateError === 'function') {
+      try {
+        await dbAny.recordDebateError({
+          execution_id: cp.run_token,
+          node_name: `FAILURE_SALVAGE:${phase}`,
+          error_message: msg.slice(0, 500),
+          error_detail: errMsg.slice(0, 500),
+        });
+      } catch {
+        // never throw out of salvage error logger
+      }
+    }
+  };
+
+  // Duplicate-row guard: only insert debate row if EARLY_SAVE did not already write debate_id
+  if (debateId == null && !cp.save_failed && !cp.flags.regrade_dry) {
     try {
       const saved = await transports.db.recordDebateRow({
         payload: buildRecordDebateRowBody(failedCp, true, errMsg),
       });
       debateId = saved.debate_id;
-    } catch {
-      // Preserve salvage Drive write even if DB salvage fails.
+      if (debateId != null) salvageLanded = true;
+    } catch (err) {
+      await logSalvageErr('recordDebateRow', err);
+    }
+  } else if (debateId != null && !cp.flags.regrade_dry && transports.db.markGradingFailed) {
+    try {
+      // P0-S5-2: exact live Postgres odv1_mark_grading_failed(p_cutoff timestamptz) signature
+      await transports.db.markGradingFailed({
+        p_cutoff: new Date().toISOString(),
+      });
+      salvageLanded = true;
+    } catch (err) {
+      await logSalvageErr('markGradingFailed', err);
     }
   }
+
+  // Write any partial judgments produced before failure (including alt3_judgments)
+  const partialJudgments = [
+    ...(cp.panel_judgments || []),
+    ...(cp.alt1_judgments || []),
+    ...(cp.alt2_judgments || []),
+    ...(cp.alt3_judgments || []),
+  ];
+  if (debateId != null && !cp.flags.regrade_dry && partialJudgments.length) {
+    for (const j of partialJudgments) {
+      try {
+        await transports.db.recordDebateJudgment({
+          payload: {
+            debate_id: debateId,
+            judge_seat: j.seat,
+            judge_api_model: j.api_model,
+            verdict_raw: j.raw_text,
+            verdict_tag: j.framework_verdict,
+            defense_standing: j.defense_standing,
+            challenge_standing: j.challenge_standing,
+            conceded_links: j.conceded_links,
+            challenger_conceded_links: j.challenger_conceded_links,
+            finish_reason: j.finish_reason ?? null,
+            drv_uncured: j.drv_uncured,
+            conceded_split: j.conceded_split ?? null,
+          },
+        });
+        salvageLanded = true;
+      } catch (err) {
+        await logSalvageErr(`partialJudgment:${j.seat}`, err);
+      }
+    }
+  }
+
+  // Write any partial enforcer log rows produced before failure
+  if (debateId != null && !cp.flags.regrade_dry && cp.enforcer_log.length) {
+    try {
+      const dedupedRows = dedupeEnforcerLogRows(cp.enforcer_log);
+      if (transports.db.recordEnforcerLogBatch) {
+        await transports.db.recordEnforcerLogBatch({
+          p_debate_id: debateId,
+          p_run_token: cp.run_token,
+          p_rows: dedupedRows,
+        });
+      } else {
+        await transports.db.recordEnforcerLog(dedupedRows);
+      }
+      salvageLanded = true;
+    } catch (err) {
+      await logSalvageErr('enforcerLog', err);
+    }
+  }
+
   if (!cp.flags.regrade_dry) {
     try {
       const salvageTokens = buildDebateRowTokensPayload(cp.run_token, cp.call_costs, { salvage: true });
       await transports.db.recordDebateRowTokens(salvageTokens);
-    } catch {
-      // Best-effort token salvage.
+    } catch (err) {
+      await logSalvageErr('recordDebateRowTokens', err);
     }
   }
 
   let driveId = cp.drive_file_id;
   let driveName = cp.drive_file_name;
-  let salvageLanded = false;
-  if (debateId !== cp.debate_id || cp.save_failed) salvageLanded = true;
   if (!cp.flags.regrade_dry) {
     const fileName = buildDriveFileName(failedCp, true);
     const folderId = cp.drive_config?.folder_id || DRIVE_STUDY_FOLDER_ID;
+    let salvageModelPrices: Array<Record<string, unknown>> | null = null;
+    if (transports.db.readModelPrices) {
+      try {
+        salvageModelPrices = await transports.db.readModelPrices();
+      } catch {
+        salvageModelPrices = null;
+      }
+    }
     try {
       const uploaded = await transports.drive.createTextFile({
         folderId,
         name: fileName,
-        content: formatDebateMarkdown(failedCp, true),
+        content: formatDebateMarkdown(failedCp, true, { modelPrices: salvageModelPrices }),
         convertToGoogleDocument: false,
       });
+      if (!uploaded || !uploaded.fileId) {
+        throw new Error(`Drive createTextFile returned missing fileId for ${fileName}`);
+      }
       driveId = uploaded.fileId;
       driveName = uploaded.name;
       salvageLanded = true;
-    } catch {
-      // Do not throw unhandled out of stepDebate if Drive is unreachable during salvage.
+    } catch (err) {
+      await logSalvageErr('driveUpload', err);
     }
   }
 
   return {
     ...failedCp,
+    error: salvageErrors.length ? `${errMsg} | salvage: ${salvageErrors.join('; ')}` : errMsg,
     debate_id: debateId,
     drive_file_id: driveId,
     drive_file_name: driveName,

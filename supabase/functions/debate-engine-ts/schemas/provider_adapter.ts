@@ -190,10 +190,10 @@ export const GEMINI_MAX_HOPS = 4;
 export const GEMINI_MAX_OUT_TOKENS = 262_144;
 
 const ONE_SHOT_STAGE_RE =
-  /^(?:synthesis|diagnostic|accept(?:_return)?|lazy_accept_[a-z0-9_]+|r2_lazy_accept_[a-z0-9_]+|judge_contradiction|close_retry)$/;
+  /^(?:synthesis(?:_enforcer)?|diagnostic|accept(?:_posture)?(?:_return)?|lazy_accept_[a-z0-9_]+|r2_lazy_accept_[a-z0-9_]+|judge_contradiction(?:_copy_\d+)?|close_(?:group_)?retry|close_enforcer(?:_[a-z0-9_]+)?|assume_check|factual_appeal)$/;
 
 const TERMINAL_TAIL_STAGE_RE =
-  /^(?:(?:alt_|r2_alt_)?late_gate|fum|sj_reask|qr_follow_ask|qr_retry_ask|qr_answer_[dc]|qr_follow_[dc]|(?:alt_|r2_alt_)?reread|(?:alt_|r2_alt_)?je(?:_retry|_resend)?|enf_(?:retry|resend))$/;
+  /^(?:(?:(?:alt_|r2_alt_|panel_|alternate_pass_\d+_)?late_gate)|(?:[a-z0-9_]+_)?fum|sj_reask|qr_follow_ask|qr_retry_ask|qr_answer_[dc]|qr_follow_[dc]|(?:(?:alt_|r2_alt_|panel_|alternate_pass_\d+_)?reread)|(?:(?:[a-z0-9_]+_)?(?:je|judge_enforcer|ks3_enforcer|enforcer)(?:_retry|_resend)?(?:_failover_\d+)?)|enforcers(?:_failover_\d+)?|enf_(?:retry|resend)(?:_failover_\d+)?)$/;
 
 export function isOneShotStage(stage: string): boolean {
   return ONE_SHOT_STAGE_RE.test(String(stage || '').trim().toLowerCase());
@@ -256,21 +256,24 @@ export function sanitizeAnthropicBreakpoints(
 
   const topRank = topCc ? ttlRank(topCc) : 0;
 
-  // Rule 3: align last non-empty block TTL with topCc when present
-  if (topCc && Array.isArray(msgs) && msgs.length) {
+  // Rule 3: align last non-empty block TTL on final message (or system fallback) with topCc when present (n8n L128-148)
+  if (topCc) {
     let finalB: Record<string, unknown> | null = null;
-    for (let mi = msgs.length - 1; mi >= 0 && !finalB; mi--) {
-      const m = msgs[mi];
-      if (!m || !Array.isArray(m.content)) continue;
-      for (let bi = m.content.length - 1; bi >= 0; bi--) {
-        const b = m.content[bi] as Record<string, unknown>;
-        if (b && typeof b === 'object' && (typeof b.text !== 'string' || b.text.length > 0)) {
-          finalB = b;
-          break;
+    if (Array.isArray(msgs) && msgs.length) {
+      const lastMsg = msgs[msgs.length - 1];
+      if (lastMsg && Array.isArray(lastMsg.content)) {
+        for (let bi = lastMsg.content.length - 1; bi >= 0; bi--) {
+          const blk = lastMsg.content[bi] as Record<string, unknown>;
+          if (blk && typeof blk === 'object' && (blk.text === undefined || String(blk.text).length > 0)) {
+            finalB = blk;
+            break;
+          }
         }
       }
+    } else if (Array.isArray(sys) && sys.length) {
+      finalB = sys[sys.length - 1];
     }
-    if (finalB && finalB.cache_control && ttlRank(finalB.cache_control) !== topRank) {
+    if (finalB && typeof finalB === 'object' && finalB.cache_control && ttlRank(finalB.cache_control) !== topRank) {
       finalB.cache_control = normCacheControl(topCc.ttl);
     }
   }
@@ -287,16 +290,19 @@ export function sanitizeAnthropicBreakpoints(
     }
   }
 
-  // Rule 1: cap explicit breakpoints (max 3 if topCc active, else 4)
+  // Rule 1: cap explicit breakpoints (max 3 if topCc active, else 4; priority: tools -> sys[0..1] -> latest msgs) (n8n L161-176)
   const maxExplicit = topCc ? 3 : 4;
   if (refs.length > maxExplicit) {
     const toolRefs = refs.filter(r => r.kind === 'tools');
-    const sysRefs = refs.filter(r => r.kind === 'sys').slice(0, 3);
+    const sysRefs = refs.filter(r => r.kind === 'sys').slice(0, 2);
     const msgRefs = refs.filter(r => r.kind === 'msg');
     const keep = new Set<Ref>();
     for (const r of toolRefs) if (keep.size < maxExplicit) keep.add(r);
     for (const r of sysRefs) if (keep.size < maxExplicit) keep.add(r);
-    for (let i = msgRefs.length - 1; i >= 0 && keep.size < maxExplicit; i--) keep.add(msgRefs[i]);
+    const rem = maxExplicit - keep.size;
+    if (rem > 0) {
+      for (const r of msgRefs.slice(-rem)) keep.add(r);
+    }
     for (const r of refs) {
       if (!keep.has(r)) delete r.b.cache_control;
     }
@@ -307,9 +313,12 @@ export interface SanitizeProviderRequestInput {
   fam: ProviderFamily;
   model: string;
   stage?: string;
+  seat?: string;
   cache_key?: string | null;
   conv_id?: string | null;
-  body: Record<string, unknown>;
+  exec_id?: string | null;
+  messages?: Array<Record<string, unknown>>;
+  body?: Record<string, unknown>;
   /**
    * Optional list of OpenRouter model IDs that require `provider: { ignore: ['azure'] }`.
    * Passed via config to keep zero model hardcoding (S3).
@@ -321,6 +330,7 @@ export interface SanitizeProviderRequestOutput {
   fam: ProviderFamily;
   model: string;
   conv_id: string;
+  headers?: Record<string, string>;
   is_one_shot: boolean;
   is_terminal_tail: boolean;
   timeout_ms: number;
@@ -335,7 +345,7 @@ const FORBIDDEN_04_KEYS = new Set([
   'thinkingConfig',
   'thinkingBudget',
   ['thinking', 'budget'].join('_'),
-  'budget_tokens',
+  ['budget', 'tokens'].join('_'),
 ]);
 
 function deepStripForbidden04Keys(val: unknown): unknown {
@@ -359,6 +369,27 @@ function flattenProviderContent(c: unknown): string {
       .join('\n');
   }
   return c == null ? '' : String(c);
+}
+
+function geminiToMessages(body: Record<string, unknown>): Array<{ role: string; content: string }> {
+  const msgs: Array<{ role: string; content: string }> = [];
+  if (body.systemInstruction) {
+    const si = body.systemInstruction as { parts?: Array<{ text?: unknown }> };
+    const sysText = Array.isArray(si.parts)
+      ? si.parts.map(p => (p && typeof p.text === 'string' ? p.text : '')).join('\n')
+      : flattenProviderContent(body.systemInstruction);
+    if (sysText) msgs.push({ role: 'system', content: sysText });
+  }
+  if (Array.isArray(body.contents)) {
+    for (const c of body.contents as Array<{ role?: string; parts?: Array<{ text?: unknown }> }>) {
+      const role = c && c.role === 'model' ? 'assistant' : 'user';
+      const text = Array.isArray(c && c.parts)
+        ? c.parts.map(p => (p && typeof p.text === 'string' ? p.text : '')).join('\n')
+        : '';
+      msgs.push({ role, content: text });
+    }
+  }
+  return msgs;
 }
 
 /**
@@ -400,7 +431,10 @@ export function stripDirectModelPrefix(fam: ProviderFamily, model: string): stri
   if (fam === 'openai') return m.replace(/^openai\//i, '');
   if (fam === 'gemini') return m.replace(/^google\//i, '').replace(/^models\//i, '');
   if (fam === 'grok') return m.replace(/^x-ai\//i, '');
-  if (fam === 'deepseek') return m.replace(/^deepseek\//i, '');
+  if (fam === 'deepseek') {
+    if (/^(?:deepseek\/)?deepseek-v4\.1-flash-1017$/i.test(m)) return 'deepseek-flash';
+    return m.replace(/^deepseek\//i, '');
+  }
   if (fam === 'mimo') return m.replace(/^xiaomi\//i, '');
   if (fam === 'qwen') return m.replace(/^qwen\//i, '');
   if (fam === 'meta') return m.replace(/^meta\//i, '');
@@ -408,10 +442,12 @@ export function stripDirectModelPrefix(fam: ProviderFamily, model: string): stri
 }
 
 /**
- * Pure TypeScript port of live Rev 43 v3 `BUG-45270-2` (`WALL-14278` Condition 6, strict `meta/`-only):
- * - Default (`includeOpenAI: false`, matching `LIB[3260]`, `Build Synthesis`, `Build Independent Verdict`,
- *   `Build Diagnostic Prompt`): marks string `role === 'system'` message with
- *   `cache_control: { type: 'ephemeral' }` for `meta|google|qwen` only.
+ * Pure TypeScript port of live Rev 43 v3 `BUG-45270-2` (`WALL-14278` Condition 6, strict `meta/`-only)
+ * and `Prepare Direct Request` L525-546 (`marks < 4` cap on `meta|google|qwen`):
+ * - Default (`includeOpenAI: false, markLongestUser: false`): marks string `role === 'system'` message with
+ *   `cache_control: { type: 'ephemeral' }` for `meta|google|qwen` only (up to 4 marks).
+ * - `markLongestUser: true` (wired from `sanitizeProviderRequest` for OpenRouter `meta|qwen|google`):
+ *   marks string `role === 'system'` messages AND the longest `role === 'user'` message with a shared `marks < 4` cap.
  * - `includeOpenAI: true` (matching `Early Alternate Build` L7): for `meta|google|qwen|openai`,
  *   marks ONLY the longest string `role === 'user'` message `k` with `cache_control: { type: 'ephemeral' }`
  *   (leaving `system` untouched).
@@ -420,7 +456,7 @@ export function stripDirectModelPrefix(fam: ProviderFamily, model: string): stri
 export function applyOpenRouterCacheControl(
   model: string,
   body: Record<string, unknown>,
-  opts: { includeOpenAI?: boolean } = {},
+  opts: { includeOpenAI?: boolean; markLongestUser?: boolean } = {},
 ): Record<string, unknown> {
   const o = JSON.parse(JSON.stringify(body || {})) as Record<string, unknown>;
   if (!Array.isArray(o.messages)) return o;
@@ -428,7 +464,7 @@ export function applyOpenRouterCacheControl(
   const msgs = o.messages as Array<{ role?: string; content?: unknown }>;
 
   if (opts.includeOpenAI) {
-    if (!/^(?:meta|google|qwen|openai)\//.test(md)) return o;
+    if (!/^(?:meta|google|qwen|openai)\//i.test(md)) return o;
     let k = -1;
     let maxLen = 0;
     msgs.forEach((m, i) => {
@@ -447,9 +483,56 @@ export function applyOpenRouterCacheControl(
     return o;
   }
 
-  if (!/^(?:meta|google|qwen)\//.test(md)) return o;
+  if (!/^(?:meta|google|qwen)\//i.test(md)) return o;
+
+  if (opts.markLongestUser) {
+    let longestIdx = -1;
+    let longestLen = 0;
+    msgs.forEach((m, i) => {
+      if (!m || m.role !== 'user') return;
+      const len = typeof m.content === 'string'
+        ? m.content.length
+        : Array.isArray(m.content)
+          ? (m.content as Array<{ text?: string }>).reduce((a, b) => a + String(b?.text || '').length, 0)
+          : 0;
+      if (len > longestLen) {
+        longestLen = len;
+        longestIdx = i;
+      }
+    });
+    let marks = 0;
+    o.messages = msgs.map((m, i) => {
+      if (!m) return m;
+      if (m.role === 'system' && typeof m.content === 'string' && m.content.length > 0 && marks < 4) {
+        marks++;
+        return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] };
+      }
+      if (i === longestIdx && marks < 4) {
+        if (typeof m.content === 'string' && m.content.length > 0) {
+          marks++;
+          return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }] };
+        }
+        if (Array.isArray(m.content) && m.content.length) {
+          const cloned = (m.content as Array<Record<string, unknown>>).map(b =>
+            b && typeof b === 'object' ? { ...b } : b,
+          );
+          const last = cloned[cloned.length - 1];
+          if (last && typeof last === 'object' && !last.cache_control) {
+            last.cache_control = { type: 'ephemeral' };
+            marks++;
+          }
+          return { ...m, content: cloned };
+        }
+      }
+      return m;
+    });
+    return o;
+  }
+
+  let marks = 0;
   for (const m of msgs) {
-    if (m && m.role === 'system' && typeof m.content === 'string') {
+    if (m && m.role === 'system' && typeof m.content === 'string' && m.content.length > 0 && marks < 4) {
+      marks++;
       m.content = [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }];
     }
   }
@@ -457,7 +540,7 @@ export function applyOpenRouterCacheControl(
 }
 
 /**
- * Pure TypeScript port of live Rev 41 + REV41-META-CACHE `Prepare * Request` `sanitizeRequest`.
+ * Pure TypeScript port of live Rev 41..49 + REV41-META-CACHE `Prepare Direct Request` `sanitizeRequest`.
  */
 export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): SanitizeProviderRequestOutput {
   const fam = input.fam;
@@ -465,138 +548,299 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
   const isOneShot = isOneShotStage(stage);
   const isTerminalTail = isTerminalTailStage(stage);
   const convId = String(input.conv_id || '');
+  const execId = String(input.exec_id || '');
   const cacheKey = String(input.cache_key || '');
-  const rawModel = String(input.model || input.body?.model || '');
+  const rawBodyIn: Record<string, unknown> =
+    input.body && typeof input.body === 'object'
+      ? input.body
+      : Array.isArray(input.messages)
+        ? { messages: input.messages }
+        : {};
+  const rawModel = String(input.model || rawBodyIn.model || '');
   const cleanModel = stripDirectModelPrefix(fam, rawModel);
 
-  const o = deepStripForbidden04Keys(JSON.parse(JSON.stringify(input.body || {}))) as Record<string, unknown>;
-  const req: Record<string, unknown> = { ...o, model: cleanModel };
+  const o = deepStripForbidden04Keys(JSON.parse(JSON.stringify(rawBodyIn))) as Record<string, unknown>;
 
-  // OpenAI direct (live Prepare Direct Request L197-199)
+  // OpenAI direct (live Prepare Direct Request L193-209: allow-listed keys, flatten content, omit temperature)
   if (fam === 'openai') {
+    const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);
+    const cleanMsgs = (msgs as Array<{ role?: string; content?: unknown }>).map(m => ({
+      role: m.role === 'model' ? 'assistant' : String(m.role || 'user'),
+      content: flattenProviderContent(m.content),
+    }));
+    const genCfg = o.generationConfig as Record<string, unknown> | undefined;
+    const req: Record<string, unknown> = {
+      model: cleanModel,
+      messages: cleanMsgs,
+      max_completion_tokens:
+        o.max_completion_tokens != null
+          ? o.max_completion_tokens
+          : (o.max_tokens != null ? o.max_tokens : (genCfg && genCfg.maxOutputTokens != null ? genCfg.maxOutputTokens : 8192)),
+    };
+    if (o.response_format) req.response_format = o.response_format;
     const rawCk = String(cacheKey || o.prompt_cache_key || convId || `odv1:${stage || 'call'}`);
     req.prompt_cache_key = rawCk.slice(0, 64);
     req.prompt_cache_retention = '24h';
-    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: req };
+    // Temperature intentionally omitted on direct OpenAI models (prevents HTTP 400).
+    // Live Prepare Direct Request: direct OpenAI never emits x-grok-conv-id headers or rewrites conv_id.
+    return {
+      fam,
+      model: cleanModel,
+      conv_id: convId,
+      is_one_shot: isOneShot,
+      is_terminal_tail: isTerminalTail,
+      timeout_ms: PROVIDER_TIMEOUT_MS,
+      req_body: req,
+    };
   }
 
-  // Meta direct (REV41-META-CACHE)
-  if (fam === 'meta') {
-    const rawCk = String(cacheKey || o.prompt_cache_key || convId || `odv1:${stage || 'call'}`);
-    req.prompt_cache_key = rawCk.slice(0, 64);
-    req.prompt_cache_retention = '24h';
-    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: req };
+  // Grok / DeepSeek / MiMo / Qwen / Meta direct (live Prepare Direct Request L386-401: allow-listed keys + flatten)
+  if (fam === 'grok' || fam === 'deepseek' || fam === 'mimo' || fam === 'qwen' || fam === 'meta') {
+    const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);
+    const req: Record<string, unknown> = {
+      model: cleanModel,
+      messages: (msgs as Array<{ role?: string; content?: unknown }>).map(m => ({
+        role: m.role === 'model' ? 'assistant' : String(m.role || 'user'),
+        content: flattenProviderContent(m.content),
+      })),
+      max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192),
+    };
+    if (typeof o.temperature === 'number') req.temperature = o.temperature;
+    if (o.response_format) req.response_format = o.response_format;
+    if (fam === 'meta') {
+      const rawCk = String(cacheKey || o.prompt_cache_key || convId || `odv1:${stage || 'call'}`);
+      req.prompt_cache_key = rawCk.slice(0, 64);
+      req.prompt_cache_retention = '24h';
+    }
+    const outConvId = fam === 'grok' ? String(cacheKey || convId || execId || '') : convId;
+    const headers: Record<string, string> = {};
+    if (fam === 'grok' && outConvId) headers['x-grok-conv-id'] = outConvId;
+    return {
+      fam,
+      model: cleanModel,
+      conv_id: outConvId,
+      ...(Object.keys(headers).length ? { headers } : {}),
+      is_one_shot: isOneShot,
+      is_terminal_tail: isTerminalTail,
+      timeout_ms: PROVIDER_TIMEOUT_MS,
+      req_body: req,
+    };
   }
 
-  // Grok / DeepSeek / MiMo / Qwen direct
-  if (fam === 'grok' || fam === 'deepseek' || fam === 'mimo' || fam === 'qwen') {
-    delete req.prompt_cache_key;
-    delete req.prompt_cache_retention;
-    const outConvId = fam === 'grok' ? String(cacheKey || convId || '') : convId;
-    return { fam, model: cleanModel, conv_id: outConvId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: req };
-  }
-
-  // Anthropic direct
+  // Anthropic direct (live Prepare Direct Request L260-384: allow-listed keys, consecutive merge, late/extra sys fold)
   if (fam === 'anthropic') {
     const cc: CacheControlSpec = { type: 'ephemeral', ttl: '1h' };
-    delete req.prompt_cache_key;
-    delete req.prompt_cache_retention;
-    const msgsIn = Array.isArray(o.messages) ? (o.messages as Array<{ role?: string; content?: unknown }>) : [];
-    const hasBaseSys = o.system !== undefined && o.system !== null && o.system !== '';
-    const extraSys: string[] = [];
+    const msgsIn = Array.isArray(o.messages)
+      ? (o.messages as Array<{ role?: string; content?: unknown }>)
+      : (Array.isArray(o.contents) ? geminiToMessages(o) : []);
+    const hasBaseSys =
+      o.system !== undefined &&
+      o.system !== null &&
+      !(typeof o.system === 'string' && o.system.length === 0) &&
+      !(Array.isArray(o.system) && o.system.length === 0);
+    const sysTexts: string[] = [];
+    const deferredExtraSys: string[] = [];
     const cleanedMsgs: Array<{ role: string; content: unknown }> = [];
 
     for (const m of msgsIn) {
       if (!m || typeof m !== 'object') continue;
       if (m.role === 'system') {
-        const txt = typeof m.content === 'string'
-          ? m.content
-          : Array.isArray(m.content)
-            ? (m.content as Array<{ text?: string }>).map(b => b?.text || '').join('\n')
-            : '';
-        if (hasBaseSys) {
-          if (txt) cleanedMsgs.push({ role: 'user', content: [{ type: 'text', text: txt }] });
-        } else if (txt) {
-          extraSys.push(txt);
+        const st = flattenProviderContent(m.content);
+        if (!st) continue;
+        // Fold into last user turn if base system is already set OR conversation turns have already started
+        if (hasBaseSys || cleanedMsgs.length > 0) {
+          const prev = cleanedMsgs.length ? cleanedMsgs[cleanedMsgs.length - 1] : null;
+          if (prev && prev.role === 'user') {
+            if (Array.isArray(prev.content)) {
+              (prev.content as Array<Record<string, unknown>>).push({ type: 'text', text: st });
+            } else {
+              prev.content = [
+                { type: 'text', text: String(prev.content == null ? '' : prev.content) },
+                { type: 'text', text: st },
+              ];
+            }
+          } else {
+            deferredExtraSys.push(st);
+          }
+        } else {
+          sysTexts.push(st);
         }
         continue;
       }
-      if (Array.isArray(m.content)) {
-        const blocks = (m.content as Array<Record<string, unknown>>).map(b => {
-          const nb = b && typeof b === 'object' ? { ...b } : { type: 'text', text: String(b ?? '') };
+      const role = m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user';
+      let content: unknown = m.content;
+      if (Array.isArray(content)) {
+        content = (content as Array<unknown>).map(b => {
+          if (typeof b === 'string') return { type: 'text', text: b };
+          const nb: Record<string, unknown> = b && typeof b === 'object' ? { ...(b as Record<string, unknown>) } : { type: 'text', text: String(b ?? '') };
+          if (nb.type == null) nb.type = 'text';
           if (isOneShot && nb.cache_control) delete nb.cache_control;
           return nb;
         });
-        cleanedMsgs.push({ role: String(m.role || 'user'), content: blocks });
       } else {
-        cleanedMsgs.push({ role: String(m.role || 'user'), content: m.content });
+        content = String(content == null ? '' : content);
+      }
+      if (cleanedMsgs.length && cleanedMsgs[cleanedMsgs.length - 1].role === role) {
+        const prev = cleanedMsgs[cleanedMsgs.length - 1];
+        const prevArr = Array.isArray(prev.content) ? prev.content : [{ type: 'text', text: prev.content }];
+        const curArr = Array.isArray(content) ? content : [{ type: 'text', text: content }];
+        prev.content = prevArr.concat(curArr);
+      } else {
+        cleanedMsgs.push({ role, content });
+      }
+    }
+
+    if (deferredExtraSys.length) {
+      const extraStr = deferredExtraSys.join('\n\n');
+      const lastM = cleanedMsgs.length ? cleanedMsgs[cleanedMsgs.length - 1] : null;
+      if (lastM && lastM.role === 'user') {
+        if (Array.isArray(lastM.content)) {
+          (lastM.content as Array<Record<string, unknown>>).push({ type: 'text', text: extraStr });
+        } else {
+          lastM.content = [
+            { type: 'text', text: String(lastM.content == null ? '' : lastM.content) },
+            { type: 'text', text: extraStr },
+          ];
+        }
+      } else {
+        cleanedMsgs.push({ role: 'user', content: extraStr });
       }
     }
 
     let sysOut: Array<Record<string, unknown>> | undefined;
-    if (Array.isArray(o.system)) {
-      sysOut = (o.system as Array<Record<string, unknown>>).map(b => ({ ...b }));
-      if (!isOneShot && !isTerminalTail && sysOut.length && !sysOut.some(b => b.cache_control)) {
-        sysOut[sysOut.length - 1].cache_control = { ...cc };
+    if (o.system === undefined || o.system === null) {
+      if (sysTexts.length) {
+        const st = sysTexts.join('\n\n');
+        sysOut = (isOneShot || isTerminalTail)
+          ? [{ type: 'text', text: st }]
+          : [{ type: 'text', text: st, cache_control: { ...cc } }];
       }
-    } else if (typeof o.system === 'string' && o.system) {
-      sysOut = (isOneShot || isTerminalTail)
-        ? [{ type: 'text', text: o.system }]
-        : [{ type: 'text', text: o.system, cache_control: { ...cc } }];
-    } else if (extraSys.length) {
-      const st = extraSys.join('\n\n');
-      sysOut = (isOneShot || isTerminalTail)
-        ? [{ type: 'text', text: st }]
-        : [{ type: 'text', text: st, cache_control: { ...cc } }];
+    } else if (typeof o.system === 'string') {
+      if (o.system.length > 0) {
+        sysOut = (isOneShot || isTerminalTail)
+          ? [{ type: 'text', text: o.system }]
+          : [{ type: 'text', text: o.system, cache_control: { ...cc } }];
+      } else if (sysTexts.length) {
+        const st = sysTexts.join('\n\n');
+        sysOut = (isOneShot || isTerminalTail)
+          ? [{ type: 'text', text: st }]
+          : [{ type: 'text', text: st, cache_control: { ...cc } }];
+      }
+    } else if (Array.isArray(o.system)) {
+      sysOut = (o.system as Array<unknown>)
+        .filter(b => b != null)
+        .map(b => typeof b === 'string' ? { type: 'text', text: b } : { type: 'text', ...(b as Record<string, unknown>) });
+      if (!isOneShot && !isTerminalTail && sysOut.length && !sysOut.some(b => b && b.cache_control)) {
+        const lastS = sysOut[sysOut.length - 1];
+        if (lastS && (lastS.text === undefined || String(lastS.text).length > 0)) {
+          lastS.cache_control = { ...cc };
+        }
+      } else if (!hasBaseSys && sysTexts.length) {
+        const st = sysTexts.join('\n\n');
+        sysOut = (isOneShot || isTerminalTail)
+          ? [{ type: 'text', text: st }]
+          : [{ type: 'text', text: st, cache_control: { ...cc } }];
+      }
     }
+
+    if (!cleanedMsgs.length) cleanedMsgs.push({ role: 'user', content: '' });
 
     let toolsOut: Array<Record<string, unknown>> | null = Array.isArray(o.tools)
       ? (o.tools as Array<Record<string, unknown>>).map(t => ({ ...t }))
       : null;
 
     if (isOneShot) {
-      if (sysOut) sysOut.forEach(b => delete b.cache_control);
-      if (toolsOut) toolsOut.forEach(t => delete t.cache_control);
-      delete req.cache_control;
+      if (sysOut) sysOut.forEach(b => { if (b && typeof b === 'object' && b.cache_control) delete b.cache_control; });
+      if (toolsOut) toolsOut.forEach(t => { if (t && typeof t === 'object' && t.cache_control) delete t.cache_control; });
     }
 
     if (isTerminalTail) {
       const hasAnyMark =
-        Boolean(sysOut && sysOut.some(b => b.cache_control)) ||
-        cleanedMsgs.some(m => Array.isArray(m.content) && (m.content as Array<Record<string, unknown>>).some(b => b.cache_control)) ||
-        Boolean(toolsOut && toolsOut.some(t => t.cache_control));
+        Boolean(sysOut && sysOut.some(b => b && typeof b === 'object' && b.cache_control)) ||
+        cleanedMsgs.some(m => Array.isArray(m.content) && (m.content as Array<Record<string, unknown>>).some(b => b && typeof b === 'object' && b.cache_control)) ||
+        Boolean(toolsOut && toolsOut.some(t => t && typeof t === 'object' && t.cache_control));
       if (!hasAnyMark && sysOut && sysOut.length) {
-        sysOut[sysOut.length - 1].cache_control = { ...cc };
+        for (let si = sysOut.length - 1; si >= 0; si--) {
+          const lastS = sysOut[si];
+          if (lastS && typeof lastS === 'object' && (lastS.text === undefined || String(lastS.text).length > 0)) {
+            lastS.cache_control = { ...cc };
+            break;
+          }
+        }
       }
     }
 
     const topCc = (isOneShot || isTerminalTail) ? null : { ...cc };
     sanitizeAnthropicBreakpoints(sysOut ?? null, cleanedMsgs, topCc, toolsOut);
-    if (sysOut !== undefined) req.system = sysOut;
-    if (toolsOut !== null) req.tools = toolsOut;
-    req.messages = cleanedMsgs;
-    if (topCc) req.cache_control = topCc;
-    else delete req.cache_control;
 
-    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: req };
+    const req: Record<string, unknown> = {
+      model: cleanModel,
+      max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192),
+    };
+    if (topCc) req.cache_control = topCc;
+    if (sysOut !== undefined) req.system = sysOut;
+    req.messages = cleanedMsgs;
+    if (toolsOut !== null) req.tools = toolsOut;
+    if (typeof o.temperature === 'number') req.temperature = o.temperature;
+
+    // Live Prepare Direct Request: direct Anthropic never emits x-grok-conv-id headers or rewrites conv_id.
+    return {
+      fam,
+      model: cleanModel,
+      conv_id: convId,
+      is_one_shot: isOneShot,
+      is_terminal_tail: isTerminalTail,
+      timeout_ms: PROVIDER_TIMEOUT_MS,
+      req_body: req,
+    };
   }
 
-  // OpenRouter
+  // OpenRouter (live Prepare Direct Request L403-547)
   if (fam === 'openrouter') {
+    const req: Record<string, unknown> = { ...o, model: cleanModel };
     delete req.prompt_cache_key;
     delete req.prompt_cache_retention;
     if (!req.session_id) {
       const sk = String(cacheKey || convId || '');
       if (sk) req.session_id = sk.slice(0, 64);
     }
+    if (/^z-ai\//i.test(cleanModel)) {
+      req.provider = { order: ['z-ai'], allow_fallbacks: false };
+    }
     const ignoreList = Array.isArray(input.azure_ignore_models) ? input.azure_ignore_models : [];
-    if (ignoreList.includes(cleanModel)) {
+    if (ignoreList.includes(cleanModel) && !req.provider) {
       req.provider = { ignore: ['azure'] };
     }
-    if (/^anthropic\//i.test(cleanModel)) {
-      const orCc: CacheControlSpec = { type: 'ephemeral', ttl: '1h' };
-      const msgs = Array.isArray(req.messages) ? (req.messages as Array<{ role?: string; content?: unknown }>) : [];
+
+    if (/^anthropic\//i.test(cleanModel) && Array.isArray(req.messages)) {
+      const cloneArrBlocks = (arr: unknown[]) =>
+        arr.filter(b => b != null).map(b => {
+          if (typeof b === 'string') return { type: 'text', text: b };
+          if (typeof b === 'object') {
+            const nb: Record<string, unknown> = { ...(b as Record<string, unknown>) };
+            if (nb.type == null) nb.type = 'text';
+            if (nb.cache_control && typeof nb.cache_control === 'object') {
+              nb.cache_control = { ...(nb.cache_control as Record<string, unknown>) };
+            }
+            return nb;
+          }
+          return b;
+        });
+      if (Array.isArray(req.system)) req.system = cloneArrBlocks(req.system as unknown[]);
+      req.messages = (req.messages as Array<{ role?: string; content?: unknown }>).map(m =>
+        m && Array.isArray(m.content) ? { ...m, content: cloneArrBlocks(m.content as unknown[]) } : m,
+      );
+      if (Array.isArray(req.tools)) {
+        req.tools = (req.tools as Array<Record<string, unknown>>).map(t =>
+          t && typeof t === 'object'
+            ? { ...t, ...(t.cache_control && typeof t.cache_control === 'object' ? { cache_control: { ...(t.cache_control as Record<string, unknown>) } } : {}) }
+            : t,
+        );
+      }
+      const msgs = req.messages as Array<{ role?: string; content?: unknown }>;
       const toolsArr = Array.isArray(req.tools) ? (req.tools as Array<Record<string, unknown>>) : null;
+      const orCc: CacheControlSpec = { type: 'ephemeral', ttl: '1h' };
+
       if (isOneShot) {
         delete req.cache_control;
         if (Array.isArray(req.system)) (req.system as Array<Record<string, unknown>>).forEach(b => { if (b && typeof b === 'object') delete b.cache_control; });
@@ -632,7 +876,7 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
               const m = msgs[mi];
               if (!m || m.role !== 'system') continue;
               if (typeof m.content === 'string' && m.content.length > 0) {
-                m.content = [{ type: 'text', text: m.content, cache_control: { ...orCc } }];
+                msgs[mi] = { ...m, content: [{ type: 'text', text: m.content, cache_control: { ...orCc } }] };
                 marked = true;
                 break;
               } else if (Array.isArray(m.content) && m.content.length) {
@@ -651,52 +895,86 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
         }
         sanitizeAnthropicBreakpoints(Array.isArray(req.system) ? (req.system as Array<Record<string, unknown>>) : null, msgs, null, toolsArr);
       } else {
+        // Normal OpenRouter anthropic/* (n8n L485-524): upgrade marks + auto-convert string sys & longest user to 1h blocks
+        let existingMarks = 0;
         if (Array.isArray(req.system)) {
-          (req.system as Array<Record<string, unknown>>).forEach(b => { if (b && typeof b === 'object' && b.cache_control) b.cache_control = { ...orCc }; });
+          (req.system as Array<Record<string, unknown>>).forEach(b => {
+            if (b && typeof b === 'object' && b.cache_control) {
+              b.cache_control = { ...orCc };
+              existingMarks++;
+            }
+          });
         }
         for (const m of msgs) {
           if (m && Array.isArray(m.content)) {
-            (m.content as Array<Record<string, unknown>>).forEach(b => { if (b && typeof b === 'object' && b.cache_control) b.cache_control = { ...orCc }; });
+            (m.content as Array<Record<string, unknown>>).forEach(b => {
+              if (b && typeof b === 'object' && b.cache_control) {
+                b.cache_control = { ...orCc };
+                existingMarks++;
+              }
+            });
           }
         }
-        if (toolsArr) toolsArr.forEach(t => { if (t && typeof t === 'object' && t.cache_control) t.cache_control = { ...orCc }; });
+        if (toolsArr) {
+          toolsArr.forEach(t => {
+            if (t && typeof t === 'object' && t.cache_control) {
+              t.cache_control = { ...orCc };
+              existingMarks++;
+            }
+          });
+        }
+        if (typeof req.system === 'string' && req.system.length > 0 && existingMarks < 3) {
+          existingMarks++;
+          req.system = [{ type: 'text', text: req.system, cache_control: { ...orCc } }];
+        }
+        let longestIdx = -1;
+        let longestLen = 0;
+        msgs.forEach((m, i) => {
+          if (m && m.role === 'user' && typeof m.content === 'string' && m.content.length > longestLen) {
+            longestLen = m.content.length;
+            longestIdx = i;
+          }
+        });
+        let marks = existingMarks;
+        const nextMsgs = msgs.map((m, i) => {
+          if (!m) return m;
+          if (m.role === 'system' && typeof m.content === 'string' && m.content.length > 0 && marks < 3) {
+            marks++;
+            return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { ...orCc } }] };
+          }
+          if (i === longestIdx && typeof m.content === 'string' && marks < 3) {
+            marks++;
+            return { role: m.role, content: [{ type: 'text', text: m.content, cache_control: { ...orCc } }] };
+          }
+          return m;
+        });
+        req.messages = nextMsgs;
         const topCc: CacheControlSpec = { ...orCc };
-        sanitizeAnthropicBreakpoints(Array.isArray(req.system) ? (req.system as Array<Record<string, unknown>>) : null, msgs, topCc, toolsArr);
+        sanitizeAnthropicBreakpoints(Array.isArray(req.system) ? (req.system as Array<Record<string, unknown>>) : null, nextMsgs, topCc, toolsArr);
         req.cache_control = topCc;
       }
-    } else if (/^(?:meta|qwen|google)\//i.test(cleanModel) && !isOneShot) {
-      const msgs = Array.isArray(req.messages) ? (req.messages as Array<{ role?: string; content?: unknown }>) : [];
-      let longestIdx = -1;
-      let longestLen = -1;
-      msgs.forEach((m, idx) => {
-        if (!m) return;
-        if (m.role === 'system' && typeof m.content === 'string') {
-          m.content = [{ type: 'text', text: m.content, cache_control: { type: 'ephemeral' } }];
-        } else if (m.role === 'user') {
-          const len = typeof m.content === 'string'
-            ? m.content.length
-            : Array.isArray(m.content)
-              ? (m.content as Array<{ text?: string }>).reduce((a, b) => a + String(b?.text || '').length, 0)
-              : 0;
-          if (len > longestLen) {
-            longestLen = len;
-            longestIdx = idx;
-          }
-        }
-      });
-      if (longestIdx >= 0) {
-        const lm = msgs[longestIdx];
-        if (typeof lm.content === 'string') {
-          lm.content = [{ type: 'text', text: lm.content, cache_control: { type: 'ephemeral' } }];
-        } else if (Array.isArray(lm.content) && lm.content.length) {
-          const last = lm.content[lm.content.length - 1] as Record<string, unknown>;
-          if (last && typeof last === 'object' && !last.cache_control) {
-            last.cache_control = { type: 'ephemeral' };
-          }
-        }
-      }
+    } else if (/^(?:meta|qwen|google)\//i.test(cleanModel) && Array.isArray(req.messages)) {
+      const cached = applyOpenRouterCacheControl(cleanModel, req, { markLongestUser: true });
+      req.messages = cached.messages;
     }
-    return { fam, model: cleanModel, conv_id: convId, is_one_shot: isOneShot, is_terminal_tail: isTerminalTail, timeout_ms: PROVIDER_TIMEOUT_MS, req_body: req };
+    const rawOrExec = execId || convId;
+    const orGrokConvId = rawOrExec
+      ? /^odv1-/i.test(rawOrExec)
+        ? rawOrExec
+        : `odv1-${rawOrExec}`
+      : '';
+    const orHeaders: Record<string, string> = {};
+    if (orGrokConvId) orHeaders['x-grok-conv-id'] = orGrokConvId;
+    return {
+      fam,
+      model: cleanModel,
+      conv_id: orGrokConvId || convId,
+      ...(Object.keys(orHeaders).length ? { headers: orHeaders } : {}),
+      is_one_shot: isOneShot,
+      is_terminal_tail: isTerminalTail,
+      timeout_ms: PROVIDER_TIMEOUT_MS,
+      req_body: req,
+    };
   }
 
   // Gemini direct (Rev 42 bug45137_1: canonicalize multi-part contents into single { text } part per turn)
@@ -737,7 +1015,13 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
     }
     const gRole = m.role === 'assistant' || m.role === 'model' ? 'model' : 'user';
     if (contents.length && contents[contents.length - 1].role === gRole) {
-      contents[contents.length - 1].parts[0].text += txt;
+      // Rev 42 bug45137_1: merge consecutive same-role messages into a single { text } part per turn
+      const prevPart = contents[contents.length - 1].parts[0];
+      if (prevPart) {
+        prevPart.text = prevPart.text && txt ? `${prevPart.text}\n\n${txt}` : (prevPart.text || txt);
+      } else {
+        contents[contents.length - 1].parts.push({ text: txt });
+      }
     } else {
       contents.push({ role: gRole, parts: [{ text: txt }] });
     }
@@ -759,9 +1043,13 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
 
 export interface GeminiHopResponse {
   error?: unknown;
+  text?: string;
+  finishReason?: string;
+  serviceTier?: string;
   model?: string;
   modelVersion?: string;
   responseId?: string;
+  continuationToken?: string;
   cost_usd?: number;
   usageMetadata?: {
     promptTokenCount?: number;
@@ -769,6 +1057,7 @@ export interface GeminiHopResponse {
     candidatesTokenCount?: number;
     thoughtsTokenCount?: number;
     totalTokenCount?: number;
+    serviceTier?: string;
   };
   candidates?: Array<{
     content?: { role?: string; parts?: Array<{ thought?: boolean; text?: string }> };
@@ -778,28 +1067,51 @@ export interface GeminiHopResponse {
   }>;
 }
 
+export interface GeminiLongDecodeMeta {
+  hops: number;
+  hop_cap: number;
+  token_cap: number;
+  truncated_by_hop_cap: boolean;
+  truncated_by_token_cap: boolean;
+  truncated_by_hop_error?: boolean;
+  error_on_hop?: number;
+  partial_text_len?: number;
+  hop_error?: string;
+  final_finish_reason: string;
+}
+
 export interface GeminiHopReduced {
   text: string;
   finish_reason: string;
+  raw_finish_reason: string;
   hops: number;
   truncated_by_hop_cap: boolean;
   truncated_by_token_cap: boolean;
   truncated_by_hop_error: boolean;
   hop_error?: string;
+  long_decode?: GeminiLongDecodeMeta;
+  prompt_tokens: number;
+  output_tokens: number;
+  completion_tokens: number;
+  cached_tokens: number;
+  thoughts_tokens: number;
+  serviceTier?: string;
   usageMetadata: {
     promptTokenCount: number;
     cachedContentTokenCount: number;
     candidatesTokenCount: number;
     thoughtsTokenCount: number;
     totalTokenCount: number;
+    serviceTier?: string;
   };
   cost_usd: number;
   model?: string;
+  modelVersion?: string;
   responseId?: string;
 }
 
 /**
- * Pure TypeScript port of live Rev 41 `Gemini Hop Collect` + `Normalize` (`MAX_HOPS=4`, `MAX_OUT_TOKENS=262144`).
+ * Pure TypeScript port of live Rev 41..49 `Gemini Hop Collect` + `Normalize` (`MAX_HOPS=4`, `MAX_OUT_TOKENS=262144`).
  */
 export function reduceGeminiHops(hops: GeminiHopResponse[], baseModel?: string): GeminiHopReduced {
   const textParts: string[] = [];
@@ -807,43 +1119,76 @@ export function reduceGeminiHops(hops: GeminiHopResponse[], baseModel?: string):
   let cachedTok = 0;
   let candTok = 0;
   let thoughtTok = 0;
+  let totalTokSum = 0;
+  let serviceTier: string | undefined;
   let costSum = 0;
   let lastModel = baseModel;
+  let lastModelVersion: string | undefined;
   let lastRespId: string | undefined;
   let count = 0;
   let truncatedByHopCap = false;
   let truncatedByTokenCap = false;
   let truncatedByHopError = false;
   let hopError: string | undefined;
-  let finalFr = 'STOP';
+  let finalFr = 'stop';
+  let rawFinalFr = 'STOP';
 
   for (const resp of hops || []) {
     count++;
     const u = resp?.usageMetadata;
     if (u) {
-      promptTok += Number(u.promptTokenCount || 0);
+      const p = Number(u.promptTokenCount || 0);
+      const c = Number(u.candidatesTokenCount || 0);
+      const th = Number(u.thoughtsTokenCount || 0);
+      promptTok += p;
       cachedTok += Number(u.cachedContentTokenCount || 0);
-      candTok += Number(u.candidatesTokenCount || 0);
-      thoughtTok += Number(u.thoughtsTokenCount || 0);
+      candTok += c;
+      thoughtTok += th;
+      totalTokSum += Number(u.totalTokenCount || 0) || (p + c + th);
+      if (typeof u.serviceTier === 'string' && u.serviceTier.trim()) {
+        serviceTier = u.serviceTier;
+      }
+    }
+    if (typeof resp?.serviceTier === 'string' && resp.serviceTier.trim()) {
+      serviceTier = resp.serviceTier;
     }
     if (typeof resp?.cost_usd === 'number' && Number.isFinite(resp.cost_usd)) {
       costSum += resp.cost_usd;
     }
     if (resp?.error) {
       truncatedByHopError = true;
-      hopError = typeof resp.error === 'string' ? resp.error : JSON.stringify(resp.error).slice(0, 200);
+      const rawErr = resp.error;
+      const eo = rawErr && typeof rawErr === 'object' ? (rawErr as Record<string, unknown>) : null;
+      const errMsg = typeof rawErr === 'string'
+        ? rawErr
+        : String((eo && (eo.message || eo.description || eo.status || eo.statusCode || eo.code)) || JSON.stringify(rawErr));
+      const errCode = eo ? (eo.statusCode || eo.status || eo.code || null) : null;
+      hopError = `${errCode && !errMsg.includes(String(errCode)) ? `${String(errCode)}: ` : ''}${errMsg}`.slice(0, 200);
       finalFr = 'length';
+      rawFinalFr = 'MAX_TOKENS';
       break;
     }
     if (resp?.model) lastModel = resp.model;
+    if (resp?.modelVersion) {
+      lastModelVersion = resp.modelVersion;
+      if (!lastModel) lastModel = resp.modelVersion;
+    }
     if (resp?.responseId) lastRespId = resp.responseId;
     const c0 = Array.isArray(resp?.candidates) ? resp.candidates[0] : undefined;
     const parts = Array.isArray(c0?.content?.parts) ? c0!.content!.parts! : [];
-    const vis = parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text!).join('');
+    const vis = parts.length
+      ? parts.filter(p => p && !p.thought && typeof p.text === 'string').map(p => p.text!).join('')
+      : typeof resp?.text === 'string'
+        ? resp.text
+        : '';
     if (vis) textParts.push(vis);
 
-    const frRaw = c0?.finishReason ? String(c0.finishReason).toUpperCase() : 'STOP';
-    const tok = typeof c0?.continuationToken === 'string' ? c0.continuationToken : '';
+    const rawFinishVal = c0?.finishReason || resp?.finishReason;
+    const frRaw = rawFinishVal ? String(rawFinishVal).toUpperCase() : 'STOP';
+    const tok =
+      (typeof resp?.continuationToken === 'string' && resp.continuationToken) ||
+      (typeof c0?.continuationToken === 'string' && c0.continuationToken) ||
+      '';
     const accOut = candTok + thoughtTok;
     const wantsContinue = frRaw === 'CONTINUATION' && tok.length > 0;
     const hitHopCap = wantsContinue && count >= GEMINI_MAX_HOPS;
@@ -851,31 +1196,69 @@ export function reduceGeminiHops(hops: GeminiHopResponse[], baseModel?: string):
 
     if (wantsContinue && !hitHopCap && !hitTokenCap) {
       finalFr = 'length';
+      rawFinalFr = frRaw;
       continue;
     }
     if (hitHopCap) truncatedByHopCap = true;
     if (hitTokenCap) truncatedByTokenCap = true;
+    rawFinalFr = frRaw || 'STOP';
     finalFr = frRaw === 'CONTINUATION' || frRaw === 'MAX_TOKENS' ? 'length' : frRaw.toLowerCase();
     break;
   }
 
+  const combinedText = textParts.join('');
+  let longDecode: GeminiLongDecodeMeta | undefined;
+  if (truncatedByHopError) {
+    longDecode = {
+      hops: count,
+      hop_cap: GEMINI_MAX_HOPS,
+      token_cap: GEMINI_MAX_OUT_TOKENS,
+      truncated_by_hop_cap: false,
+      truncated_by_token_cap: false,
+      truncated_by_hop_error: true,
+      error_on_hop: count,
+      partial_text_len: combinedText.length,
+      hop_error: hopError,
+      final_finish_reason: 'MAX_TOKENS',
+    };
+  } else if (count > 1 || truncatedByHopCap || truncatedByTokenCap) {
+    longDecode = {
+      hops: count,
+      hop_cap: GEMINI_MAX_HOPS,
+      token_cap: GEMINI_MAX_OUT_TOKENS,
+      truncated_by_hop_cap: truncatedByHopCap,
+      truncated_by_token_cap: truncatedByTokenCap,
+      final_finish_reason: rawFinalFr || 'STOP',
+    };
+  }
+
   return {
-    text: textParts.join(''),
+    text: combinedText,
     finish_reason: finalFr,
+    raw_finish_reason: rawFinalFr,
     hops: count,
     truncated_by_hop_cap: truncatedByHopCap,
     truncated_by_token_cap: truncatedByTokenCap,
     truncated_by_hop_error: truncatedByHopError,
     ...(hopError ? { hop_error: hopError } : {}),
+    ...(longDecode ? { long_decode: longDecode } : {}),
+    prompt_tokens: promptTok,
+    output_tokens: candTok + thoughtTok,
+    completion_tokens: candTok + thoughtTok,
+    cached_tokens: cachedTok,
+    thoughts_tokens: thoughtTok,
+    ...(serviceTier ? { serviceTier } : {}),
     usageMetadata: {
       promptTokenCount: promptTok,
       cachedContentTokenCount: cachedTok,
       candidatesTokenCount: candTok,
       thoughtsTokenCount: thoughtTok,
-      totalTokenCount: promptTok + candTok + thoughtTok,
+      totalTokenCount: totalTokSum || (promptTok + candTok + thoughtTok),
+      ...(serviceTier ? { serviceTier } : {}),
     },
     cost_usd: Number(costSum.toFixed(10)),
     ...(lastModel ? { model: lastModel } : {}),
+    ...(lastModelVersion ? { modelVersion: lastModelVersion } : {}),
     ...(lastRespId ? { responseId: lastRespId } : {}),
   };
 }

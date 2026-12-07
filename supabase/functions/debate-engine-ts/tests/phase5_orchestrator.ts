@@ -72,7 +72,12 @@ async function main(): Promise<void> {
           };
         }
         if (req.stage === 'PANEL_CURING') {
-          return { text: 'CURED', prompt_tokens: 40, completion_tokens: 10, cost_usd: 0.004 };
+          return {
+            text: 'RESTATED (K-V): Premise 1 VOID -- "beyond quote" makes a stronger claim not in the quote.\nRESTATED (K-S3): DEFENDER | [CR4] | I withdraw link 1. COUNTED',
+            prompt_tokens: 40,
+            completion_tokens: 10,
+            cost_usd: 0.004,
+          };
         }
         return { text: 'Isaiah 28:10 KJV response.', prompt_tokens: 40, completion_tokens: 20, cost_usd: 0.003 };
       },
@@ -186,7 +191,9 @@ async function main(): Promise<void> {
           };
         }
         if (req.stage === 'PANEL_CURING') {
-          return { text: 'CURED' };
+          return {
+            text: 'RESTATED (K-S3): DEFENDER | [CR4] | I withdraw link 1. COUNTED',
+          };
         }
         if (req.stage === 'ACCEPT_POSTURE') {
           return { text: 'I ACCEPT THIS POSTURE.' };

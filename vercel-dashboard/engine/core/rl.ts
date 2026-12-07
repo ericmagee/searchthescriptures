@@ -231,7 +231,7 @@ P['CORRECTED STANDING'] = s => {
 P.RETRACTED = s => {
   const m = s.match(
     new RegExp(
-      '^RETRACTED\\s*:\\s*(?:K-[A-Z0-9-]+\\s+)?(?:(?:REPLACEMENT\\s+)?FORCED(?:\\s+LINE)?\\s*:?\\s*)?' +
+      '^RETRACTED\\s*:\\s*(?:K-[A-Z0-9-]+\\s+)?(?:(?:REPLACEMENT\\s+)?FORCED(?:\\s+LINE)?(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:?\\s*)?' +
         PAIR +
         '(?:\\s+(?:REPLACEMENT\\s+)?FORCED(?:\\s+LINE)?)?\\.?',
       'i',

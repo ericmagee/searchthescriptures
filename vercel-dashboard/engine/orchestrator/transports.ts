@@ -1,9 +1,17 @@
 import { PROVIDER_TIMEOUT_MS } from '../core/contracts.ts';
 import {
+  normalizeCallUsage,
+  runCallCostsCollect,
+  type RawProviderCallEntry,
+} from '../handlers/call_costs.ts';
+import { runProviderRoute } from '../handlers/provider_route.ts';
+import {
   GEMINI_MAX_HOPS,
   GEMINI_MAX_OUT_TOKENS,
-  sanitizeProviderRequest,
+  type GeminiHopReduced,
+  type GeminiHopResponse,
   type ProviderFamily,
+  type SanitizeProviderRequestOutput,
 } from '../schemas/provider_adapter.ts';
 import type {
   CallCostEntry,
@@ -13,6 +21,7 @@ import type {
   DriveTransport,
   DriveUploadRequest,
   EnforcerLogEntry,
+  JudgeSeatOutcome,
   LlmCallRequest,
   LlmCallResponse,
   LlmTransport,
@@ -74,18 +83,46 @@ export const DEFAULT_PROVIDER_URLS: Readonly<Record<ProviderFamily, string>> = {
   meta: 'https://api.meta.ai/v1/chat/completions',
 };
 
+const DIRECT_FAM_SET = new Set<ProviderFamily>([
+  'anthropic',
+  'openai',
+  'gemini',
+  'grok',
+  'mimo',
+  'openrouter',
+  'deepseek',
+  'qwen',
+  'meta',
+]);
+
 /**
- * Live `model_config_jfl.provider` -> `ProviderFamily` mapping (`__dbFam`).
+ * Live `model_config_jfl.provider` -> `ProviderFamily` mapping (`__dbFam` / n8n `normalizeFam`).
+ * Fails closed (`FAIL-CLOSED (REV13)`) on unknown provider family strings instead of silently routing to openrouter.
  */
-export function mapProviderToFamily(provider: unknown): ProviderFamily {
+export function mapProviderToFamily(provider: unknown, rawModel?: unknown): ProviderFamily {
   const p = String(provider || '').trim().toLowerCase();
   if (p === 'google' || p === 'gemini') return 'gemini';
   if (p === 'xai' || p === 'x-ai' || p === 'grok') return 'grok';
   if (p === 'xiaomi' || p === 'mimo') return 'mimo';
-  if (p === 'openai' || p === 'anthropic' || p === 'deepseek' || p === 'qwen' || p === 'meta') {
-    return p;
+  if (DIRECT_FAM_SET.has(p as ProviderFamily)) {
+    return p as ProviderFamily;
   }
-  return 'openrouter';
+  if (p) {
+    throw new Error(`FAIL-CLOSED (REV13): unsupported provider fam "${p}"`);
+  }
+  const m = String(rawModel || '').trim().toLowerCase();
+  if (m) {
+    if (/^anthropic\/|^claude-/.test(m)) return 'anthropic';
+    if (/^openai\/|^gpt-/.test(m)) return 'openai';
+    if (/^(?:google\/|models\/)?gemini-/.test(m)) return 'gemini';
+    if (/^(?:x-ai\/)?grok-/.test(m)) return 'grok';
+    if (/^(?:deepseek\/)?deepseek-/.test(m)) return 'deepseek';
+    if (/^(?:xiaomi\/)?mimo-/.test(m)) return 'mimo';
+    if (/^(?:qwen\/)?qwen4-max$/i.test(m)) return 'qwen';
+    if (/^(?:meta\/)?muse-spark-/i.test(m)) return 'meta';
+    return 'openrouter';
+  }
+  throw new Error('FAIL-CLOSED (REV13): missing provider fam');
 }
 
 /**
@@ -138,8 +175,72 @@ export interface LiveLlmTransportConfig {
   noRetryAbortThresholdMs?: number;
 }
 
-const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504, 520, 522, 524]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+class ProviderResponseError extends Error {
+  readonly rawJson?: Record<string, unknown>;
+  constructor(message: string, rawJson?: Record<string, unknown>) {
+    super(message);
+    this.name = 'ProviderResponseError';
+    this.rawJson = rawJson;
+  }
+}
+
+function resolveOpenRouterConvId(convId?: string | null, cacheKey?: string | null): string {
+  const raw = String(convId || cacheKey || '').trim();
+  if (!raw) return '';
+  const base = raw.split(':')[0].trim();
+  if (!base) return '';
+  return /^odv1-/i.test(base) ? `odv1-${base.slice(5)}` : `odv1-${base}`;
+}
+
+/**
+ * Inspects provider JSON payloads for HTTP 200 OK wrapped errors (`json.error` or `choices[0].error`)
+ * matching live n8n `Normalize*` and `Panel Check` (`pickErr`). Never allows silent empty replies.
+ */
+function extractWrappedProviderError(json: Record<string, unknown>): {
+  raw: unknown;
+  code: number | string | null;
+  message: string;
+  transient: boolean;
+} | null {
+  if (!json || typeof json !== 'object') {
+    return { raw: json, code: null, message: 'empty response object', transient: true };
+  }
+  const c0 = Array.isArray(json.choices) ? (json.choices[0] as Record<string, unknown> | undefined) : undefined;
+  const errObj = json.error ?? c0?.error ?? null;
+  if (!errObj) return null;
+  const eo = typeof errObj === 'object' ? (errObj as Record<string, unknown>) : null;
+  const rawCode = eo
+    ? [eo.httpCode, eo.status, eo.statusCode, eo.code].find(x => x != null && x !== '')
+    : null;
+  const numCode = rawCode == null ? NaN : Number(rawCode);
+  const code: number | string | null =
+    Number.isInteger(numCode) && (numCode === 0 || (numCode >= 100 && numCode < 600))
+      ? numCode
+      : rawCode != null && rawCode !== ''
+        ? String(rawCode)
+        : null;
+  const meta =
+    eo && typeof eo.metadata === 'object' && eo.metadata !== null
+      ? (eo.metadata as Record<string, unknown>)
+      : null;
+  const providerName = meta && typeof meta.provider_name === 'string' ? ` [${meta.provider_name}]` : '';
+  const errType = eo && typeof eo.error_type === 'string' ? `${eo.error_type}: ` : '';
+  const msgRaw =
+    typeof errObj === 'string'
+      ? errObj
+      : String((eo && (eo.message || eo.description || eo.status)) || JSON.stringify(errObj));
+  const message = `${errType}${msgRaw}${providerName}`.slice(0, 300);
+  const transient =
+    (typeof code === 'number' && TRANSIENT_HTTP_STATUSES.has(code)) ||
+    /\b(429|500|502|503|504|520|522|524)\b/.test(message) ||
+    /overloaded|rate.?limit|temporarily|timeout|timed out|bad gateway|service unavailable|internal server error|upstream/i.test(
+      message,
+    );
+  return { raw: errObj, code, message, transient };
+}
 
 function resolveEndpointUrl(fam: ProviderFamily, epUrl: string, cleanModel: string): string {
   if (fam !== 'gemini') return epUrl;
@@ -183,173 +284,80 @@ function applyProviderWireRules(
     const md = String(out.model || rawModel || '');
     if (/^z-ai\//i.test(md) && !out.provider) {
       out.provider = { order: ['z-ai'], allow_fallbacks: false };
-    } else if (md === 'openai/gpt-6.2-sol' && !out.provider) {
-      out.provider = { ignore: ['azure'] };
     }
   }
   return stripForbidden04Keys(out);
 }
 
-function classifyCallCategory(stage: string): string {
-  const s = String(stage || '').toLowerCase();
-  if (s.includes('accept')) return 'accept';
-  if (s.includes('synthesis')) return 'synthesis';
-  if (s.includes('qr')) return 'qr';
-  if (s.includes('alt')) return 'alt';
-  if (s.includes('cure') || s.includes('fum')) return 'cure';
-  if (s.includes('enforc') || s.includes('assume') || s.includes('reread') || s.includes('close')) return 'enforcer';
-  if (s.includes('panel') || s.includes('judge') || s.includes('reserve') || s.includes('sendback') || s.includes('gate') || s.includes('appeal')) return 'panel';
-  return 'debate';
-}
-
 /**
- * Exact `Panel Tokens` call_costs extraction across all 4 live branches
- * (Gemini `usageMetadata`, Anthropic `input_tokens`, DeepSeek `prompt_cache_hit_tokens`,
- * OpenAI/OpenRouter/Grok/MiMo/Qwen/Meta with BYOK `upstream_inference_cost`, `ASK 632` `ov=1`,
- * and direct hidden reasoning tokens `total_tokens - prompt - completion`).
+ * Exact `Panel Tokens` call_costs extraction across all 4 live branches, delegated directly
+ * to `handlers/call_costs.ts` (`normalizeCallUsage`) so empty `{}` error JSON maps to `f: 'none'`
+ * and numeric `k` index parity holds identically with n8n `Panel Tokens`.
  */
 export function extractCallCostEntry(
   fam: ProviderFamily,
   req: { stage: string; seat: string; model: string },
   json: Record<string, unknown>,
+  itemIdx = 0,
 ): CallCostEntry {
   const servedModel = String(json.model || json.modelVersion || req.model || '');
-  const responseId = (typeof json.id === 'string' && json.id) || (typeof json.responseId === 'string' && json.responseId) || null;
-  const k = classifyCallCategory(req.stage);
+  const responseId =
+    (typeof json.id === 'string' && json.id) ||
+    (typeof json.responseId === 'string' && json.responseId) ||
+    null;
+  const hasUsage = Boolean(json.usage && typeof json.usage === 'object' && Object.keys(json.usage as object).length > 0);
+  const hasUm = Boolean(json.usageMetadata && typeof json.usageMetadata === 'object' && Object.keys(json.usageMetadata as object).length > 0);
+  const rawEntry: RawProviderCallEntry = {
+    node_name: req.stage,
+    item_index: itemIdx,
+    id: responseId,
+    model: typeof json.model === 'string' ? json.model : null,
+    modelVersion: typeof json.modelVersion === 'string' ? json.modelVersion : null,
+    api_model: req.model || null,
+    created: typeof json.created === 'number' ? json.created : null,
+    provider_family: fam,
+    ...(hasUsage ? { usage: json.usage as RawProviderCallEntry['usage'] } : {}),
+    ...(hasUm ? { usageMetadata: json.usageMetadata as RawProviderCallEntry['usageMetadata'] } : {}),
+  };
 
-  // Branch 1: Gemini (`usageMetadata`)
-  if (json.usageMetadata && typeof json.usageMetadata === 'object') {
-    const um = json.usageMetadata as Record<string, unknown>;
-    const cr = Number(um.cachedContentTokenCount || 0);
-    const promptTotal = Number(um.promptTokenCount || 0);
-    const i = Math.max(0, promptTotal - cr);
-    const cands = Number(um.candidatesTokenCount || 0);
-    const thoughts = Number(um.thoughtsTokenCount || 0);
-    const o = cands + thoughts;
-    return {
-      stage: req.stage,
-      seat: req.seat,
-      model: servedModel,
-      prompt_tokens: promptTotal,
-      completion_tokens: o,
-      cost_usd: 0,
-      n: req.stage,
-      k,
-      m: servedModel,
-      f: 'gemini',
-      i,
-      o,
-      cr,
-      w5: 0,
-      response_id: responseId,
-    };
-  }
+  const norm = normalizeCallUsage(req.stage, itemIdx, rawEntry);
+  const um = (hasUm ? json.usageMetadata : null) as Record<string, unknown> | null;
+  const u = (hasUsage ? json.usage : null) as Record<string, unknown> | null;
 
-  const u = (json.usage || {}) as Record<string, unknown>;
+  const promptTokens =
+    norm.f === 'gemini'
+      ? Number(um?.promptTokenCount || 0)
+      : norm.f === 'anthropic'
+        ? Number(norm.i || 0)
+        : norm.f === 'deepseek'
+          ? Number(u?.prompt_tokens || 0) || (Number(norm.i || 0) + Number(norm.cr || 0))
+          : norm.f === 'none'
+            ? 0
+            : Number(u?.prompt_tokens || 0);
 
-  // Branch 2: Anthropic (`u.input_tokens !== undefined` or `fam === 'anthropic'`)
-  if (u.input_tokens !== undefined || fam === 'anthropic') {
-    const i = Number(u.input_tokens || 0);
-    const cr = Number(u.cache_read_input_tokens || 0);
-    const cc = (u.cache_creation || {}) as Record<string, unknown>;
-    const w1 = Number(cc.ephemeral_1h_input_tokens || 0);
-    const wTotal = Number(u.cache_creation_input_tokens || 0);
-    const w5 = Math.max(0, wTotal - w1);
-    const o = Number(u.output_tokens || 0);
-    const entry: CallCostEntry = {
-      stage: req.stage,
-      seat: req.seat,
-      model: servedModel,
-      prompt_tokens: i,
-      completion_tokens: o,
-      cost_usd: Number(u.cost || 0),
-      n: req.stage,
-      k,
-      m: servedModel,
-      f: 'anthropic',
-      i,
-      o,
-      cr,
-      w5,
-      response_id: responseId,
-    };
-    if (w1 > 0) entry.w1 = w1;
-    return entry;
-  }
-
-  // Branch 3: DeepSeek (`u.prompt_cache_hit_tokens !== undefined`)
-  if (u.prompt_cache_hit_tokens !== undefined || fam === 'deepseek') {
-    const t = Number(json.created || Math.floor(Date.now() / 1000));
-    const cr = Number(u.prompt_cache_hit_tokens ?? ((u.prompt_tokens_details as Record<string, unknown> | undefined)?.cached_tokens) ?? 0);
-    const pt = Number(u.prompt_tokens || 0);
-    const i = u.prompt_cache_miss_tokens !== undefined ? Number(u.prompt_cache_miss_tokens || 0) : Math.max(0, pt - cr);
-    const o = Number(u.completion_tokens || 0);
-    return {
-      stage: req.stage,
-      seat: req.seat,
-      model: servedModel,
-      prompt_tokens: pt || i + cr,
-      completion_tokens: o,
-      cost_usd: Number(u.cost || 0),
-      n: req.stage,
-      k,
-      m: servedModel,
-      f: 'deepseek',
-      i,
-      o,
-      cr,
-      w5: 0,
-      t,
-      response_id: responseId,
-    };
-  }
-
-  // Branch 4: OpenAI / OpenRouter / Grok / MiMo / Qwen / Meta
-  const costDetails = (u.cost_details || {}) as Record<string, unknown>;
-  const bc = Number(u.cost || 0) + (u.is_byok && u.cost_details ? Number(costDetails.upstream_inference_cost || 0) : 0);
-  const pt = Number(u.prompt_tokens || 0);
-  const ct = Number(u.completion_tokens || 0);
-  const tt = Number(u.total_tokens || 0);
-  const hasB = u.cost != null && (bc > 0 || (pt === 0 && ct === 0));
-  const f = hasB ? 'openrouter' : fam === 'openai' ? 'openai' : 'other';
-  const d = (u.prompt_tokens_details || {}) as Record<string, unknown>;
-  const cr = Number(d.cached_tokens ?? u.cached_tokens ?? 0);
-  let w5 = 0;
-  let ov: number | undefined;
-  let i = 0;
-  if (f === 'openai') {
-    w5 = 0;
-    i = Math.max(0, pt - cr);
-  } else {
-    w5 = Number(d.cache_write_tokens || 0);
-    if ((w5 > 0 && w5 === cr) || pt - cr - w5 < 0) {
-      ov = 1;
-      i = Math.max(0, pt - cr);
-    } else {
-      i = pt - cr - w5;
-    }
-  }
-  const hiddenReasoning = !hasB ? Math.max(0, tt - pt - ct) : 0;
-  const o = ct + hiddenReasoning;
+  const completionTokens = Number(norm.o || 0);
+  const costUsd = norm.b != null ? norm.b : Number(u?.cost || 0);
   const entry: CallCostEntry = {
     stage: req.stage,
     seat: req.seat,
-    model: servedModel,
-    prompt_tokens: pt,
-    completion_tokens: o,
-    cost_usd: hasB ? bc : Number(u.cost || 0),
-    n: req.stage,
-    k,
-    m: servedModel,
-    f,
-    i,
-    o,
-    cr,
-    w5,
+    model: norm.m || servedModel,
+    prompt_tokens: promptTokens,
+    completion_tokens: completionTokens,
+    cost_usd: costUsd,
+    n: norm.n,
+    k: norm.k,
+    m: norm.m || servedModel,
+    f: norm.f,
+    i: Number(norm.i || 0),
+    o: completionTokens,
+    cr: Number(norm.cr || 0),
+    w5: Number(norm.w5 || 0),
     response_id: responseId,
   };
-  if (ov !== undefined) entry.ov = ov;
-  if (hasB) entry.b = bc;
+  if (norm.w1 && norm.w1 > 0) entry.w1 = norm.w1;
+  if (norm.ov) entry.ov = norm.ov;
+  if (norm.b != null) entry.b = norm.b;
+  if (norm.t != null) entry.t = norm.t;
   return entry;
 }
 
@@ -372,7 +380,8 @@ export function toCallCostEntry(
   },
 ): CallCostEntry {
   if (res.call_cost) {
-    return { ...res.call_cost, stage, seat, n: res.call_cost.n || stage };
+    const numK = typeof res.call_cost.k === 'number' && Number.isFinite(res.call_cost.k) ? res.call_cost.k : 0;
+    return { ...res.call_cost, stage, seat, n: res.call_cost.n || stage, k: numK };
   }
   return {
     stage,
@@ -382,7 +391,7 @@ export function toCallCostEntry(
     completion_tokens: res.completion_tokens || 0,
     cost_usd: res.cost_usd || 0,
     n: stage,
-    k: classifyCallCategory(stage),
+    k: 0,
     m: model,
     i: res.prompt_tokens || 0,
     o: res.completion_tokens || 0,
@@ -394,7 +403,8 @@ export function toCallCostEntry(
 
 /**
  * Deduplicates `call_costs` by provider response ID (`id`/`responseId`) and builds
- * the exact `record_debate_row_tokens` RPC payload (`p_input`, `p_output`, `p_cache_write`, `p_cache_read`, `p_calls`).
+ * the exact `record_debate_row_tokens` RPC payload via `handlers/call_costs.ts` (`runCallCostsCollect`),
+ * enforcing `ASK 632` `ov=1` exclusion (`w1 + (ov ? 0 : w5)`) and numeric `k` index parity.
  */
 export function buildDebateRowTokensPayload(
   runToken: string,
@@ -408,43 +418,61 @@ export function buildDebateRowTokensPayload(
   p_cache_read: number | null;
   p_calls: Array<Record<string, unknown>> | null;
 } {
-  const seenIds = new Set<string>();
-  const pCalls: Array<Record<string, unknown>> = [];
-  let pInput = 0;
-  let pOutput = 0;
-  let pCacheWrite = 0;
-  let pCacheRead = 0;
+  const stageIdxMap = new Map<string, number>();
+  const rawCalls: RawProviderCallEntry[] = [];
 
   for (const e of entries || []) {
-    if (e.response_id) {
-      if (seenIds.has(e.response_id)) continue;
-      seenIds.add(e.response_id);
-    }
-    const i = Number(e.i ?? e.prompt_tokens ?? 0);
-    const o = Number(e.o ?? e.completion_tokens ?? 0);
-    const cr = Number(e.cr ?? 0);
-    const w5 = Number(e.w5 ?? 0);
-    const w1 = Number(e.w1 ?? 0);
-    pInput += i;
-    pOutput += o;
-    pCacheWrite += w5 + w1;
-    pCacheRead += cr;
-    const item: Record<string, unknown> = {
-      n: e.n || e.stage || 'call',
-      k: e.k ?? classifyCallCategory(e.stage || ''),
+    const n = e.n || e.stage || 'call';
+    const nextIdx = stageIdxMap.get(n) ?? 0;
+    stageIdxMap.set(n, nextIdx + 1);
+    const numK = typeof e.k === 'number' && Number.isFinite(e.k) ? e.k : nextIdx;
+    const validF =
+      e.f === 'gemini' ||
+      e.f === 'anthropic' ||
+      e.f === 'deepseek' ||
+      e.f === 'openrouter' ||
+      e.f === 'openai' ||
+      e.f === 'other' ||
+      e.f === 'none'
+        ? e.f
+        : 'other';
+    rawCalls.push({
+      node_name: n,
+      item_index: numK,
+      id: e.response_id || null,
+      n,
+      k: numK,
       m: e.m || e.model || 'unknown',
-      f: e.f || 'other',
-      i,
-      o,
-      cr,
-      w5,
-    };
-    if (w1 > 0) item.w1 = w1;
-    if (e.ov) item.ov = e.ov === true ? 1 : e.ov;
-    if (e.b != null) item.b = e.b;
-    if (e.t != null) item.t = e.t;
-    pCalls.push(item);
+      f: validF,
+      i: Number(e.i ?? e.prompt_tokens ?? 0),
+      o: Number(e.o ?? e.completion_tokens ?? 0),
+      cr: Number(e.cr ?? 0),
+      w5: Number(e.w5 ?? 0),
+      ...(e.w1 != null && Number(e.w1) > 0 ? { w1: Number(e.w1) } : {}),
+      ...(e.ov ? { ov: 1 as const } : {}),
+      ...(e.b != null ? { b: Number(e.b) } : {}),
+      ...(e.t != null ? { t: Number(e.t) } : {}),
+    });
   }
+
+  const collected = runCallCostsCollect({ calls: rawCalls });
+  const pCalls: Array<Record<string, unknown>> = collected.calls.map((c, idx) => {
+    const item: Record<string, unknown> = {
+      n: c.n,
+      k: typeof c.k === 'number' && Number.isFinite(c.k) ? c.k : idx,
+      m: c.m || 'unknown',
+      f: c.f || 'other',
+      i: Number(c.i ?? 0),
+      o: Number(c.o ?? 0),
+      cr: Number(c.cr ?? 0),
+      w5: Number(c.w5 ?? 0),
+    };
+    if (c.w1 && c.w1 > 0) item.w1 = c.w1;
+    if (c.ov) item.ov = 1;
+    if (c.b != null) item.b = c.b;
+    if (c.t != null) item.t = c.t;
+    return item;
+  });
 
   if (opts.salvage) {
     return {
@@ -458,10 +486,10 @@ export function buildDebateRowTokensPayload(
   }
   return {
     p_run_token: runToken,
-    p_input: pInput,
-    p_output: pOutput,
-    p_cache_write: pCacheWrite,
-    p_cache_read: pCacheRead,
+    p_input: collected.totals.input_tokens,
+    p_output: collected.totals.output_tokens,
+    p_cache_write: collected.totals.cache_write_tokens,
+    p_cache_read: collected.totals.cache_read_tokens,
     p_calls: pCalls,
   };
 }
@@ -522,7 +550,20 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         });
         if (!res.ok) {
           const attemptElapsed = Date.now() - attemptStart;
-          const err = new Error(`Provider ${label} HTTP ${res.status}`);
+          const errBody = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+          let parsedErrJson: Record<string, unknown> | undefined;
+          if (errBody && errBody.trim().startsWith('{')) {
+            try {
+              const p = JSON.parse(errBody);
+              if (p && typeof p === 'object' && !Array.isArray(p)) parsedErrJson = p as Record<string, unknown>;
+            } catch {
+              parsedErrJson = undefined;
+            }
+          }
+          const err = new ProviderResponseError(
+            `Provider ${label} HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 300)}` : ''}`,
+            parsedErrJson,
+          );
           if (
             TRANSIENT_HTTP_STATUSES.has(res.status) &&
             attempt < maxTries &&
@@ -537,15 +578,35 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           }
           throw err;
         }
-        return (await res.json()) as Record<string, unknown>;
+        const json = (await res.json()) as Record<string, unknown>;
+        const wrappedErr = extractWrappedProviderError(json);
+        if (wrappedErr) {
+          const attemptElapsed = Date.now() - attemptStart;
+          const statusTag = wrappedErr.code != null ? `HTTP ${wrappedErr.code}` : 'provider error';
+          const err = new ProviderResponseError(
+            `Provider ${label} ${statusTag} (wrapped in HTTP ${res.status}): ${wrappedErr.message}`,
+            json,
+          );
+          if (wrappedErr.transient && attempt < maxTries && attemptElapsed < noRetryAbortThresholdMs) {
+            lastErr = err;
+            console.warn(
+              `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${maxTries} elapsed_ms=${attemptElapsed} err=${err.message}`,
+            );
+            if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
+            continue;
+          }
+          throw err;
+        }
+        return json;
       } catch (err) {
         const attemptElapsed = Date.now() - attemptStart;
         const baseErr = err instanceof Error ? err : new Error(String(err));
+        const rawErrJson = err instanceof ProviderResponseError ? err.rawJson : undefined;
         const causeObj = (err as { cause?: { code?: string; message?: string } })?.cause;
         const causeCode = typeof causeObj?.code === 'string' ? causeObj.code : '';
         const causeMsg = typeof causeObj?.message === 'string' ? causeObj.message : '';
         const errDetail = `${baseErr.message}${causeCode ? ` [${causeCode}]` : ''}${causeMsg && !baseErr.message.includes(causeMsg) ? ` (${causeMsg})` : ''}`;
-        lastErr = new Error(errDetail);
+        lastErr = rawErrJson ? new ProviderResponseError(errDetail, rawErrJson) : new Error(errDetail);
         if (timedOut && effectiveTimeoutMs >= noRetryAbortThresholdMs) {
           throw new Error(`Provider ${label} timed out after ${effectiveTimeoutMs}ms (${errDetail})`);
         }
@@ -555,12 +616,17 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           );
         }
         if (attemptElapsed >= noRetryAbortThresholdMs) {
-          throw new Error(
-            `Provider ${label} failed after ${attemptElapsed}ms (>= ${noRetryAbortThresholdMs}ms no-retry cap): ${errDetail}`,
-          );
+          throw rawErrJson
+            ? new ProviderResponseError(
+                `Provider ${label} failed after ${attemptElapsed}ms (>= ${noRetryAbortThresholdMs}ms no-retry cap): ${errDetail}`,
+                rawErrJson,
+              )
+            : new Error(
+                `Provider ${label} failed after ${attemptElapsed}ms (>= ${noRetryAbortThresholdMs}ms no-retry cap): ${errDetail}`,
+              );
         }
         const isTransient =
-          /HTTP (429|502|503|504)\b/.test(errDetail) ||
+          /HTTP (429|500|502|503|504|520|522|524)\b/.test(errDetail) ||
           /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(errDetail) ||
           (!timedOut && /aborted/i.test(errDetail)) ||
           (timedOut && effectiveTimeoutMs < noRetryAbortThresholdMs);
@@ -589,14 +655,17 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
         ...(req.extra_body || {}),
       };
-      const sanitized = sanitizeProviderRequest({
+      const effectiveConvId =
+        req.fam === 'openrouter' ? resolveOpenRouterConvId(req.conv_id, req.cache_key) : req.conv_id;
+      const sanitized = runProviderRoute({
+        operation: 'sanitize',
         fam: req.fam,
         model: req.model,
         stage: req.stage,
         cache_key: req.cache_key,
-        conv_id: req.conv_id,
+        conv_id: effectiveConvId,
         body: stripForbidden04Keys(rawBody),
-      });
+      }) as unknown as SanitizeProviderRequestOutput;
       const cleanBody = applyProviderWireRules(req.fam, req.model, sanitized.req_body);
       const url = resolveEndpointUrl(req.fam, ep.url, sanitized.model);
       const headers: Record<string, string> = {
@@ -616,74 +685,97 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         headers['x-grok-conv-id'] = sanitized.conv_id;
       }
 
-      // Gemini 4-hop CONTINUATION loop (MAX_HOPS=4, MAX_OUT_TOKENS=262144)
+      // Gemini 4-hop CONTINUATION loop (MAX_HOPS=4, MAX_OUT_TOKENS=262144) wired via provider_route/reduceGeminiHops
       if (req.fam === 'gemini') {
-        let accText = '';
+        const hopResponses: GeminiHopResponse[] = [];
         let hop = 0;
         let contTok: string | null = null;
-        let lastFinish: string | null = null;
+        let accOut = 0;
         let lastJson: Record<string, unknown> = {};
-        const usageSum = {
-          promptTokenCount: 0,
-          cachedContentTokenCount: 0,
-          candidatesTokenCount: 0,
-          thoughtsTokenCount: 0,
-          totalTokenCount: 0,
-        };
 
         while (hop < GEMINI_MAX_HOPS) {
           hop++;
           const hopBody = contTok ? { ...cleanBody, continuationToken: contTok } : cleanBody;
-          const json = await postWithRetry(url, headers, hopBody, `${req.fam}/${req.model}`, req.timeout_ms);
+          let json: Record<string, unknown>;
+          try {
+            json = await postWithRetry(url, headers, hopBody, `${req.fam}/${req.model}`, req.timeout_ms);
+          } catch (err) {
+            if (hop === 1) throw err;
+            const errMsg = err instanceof Error ? err.message : String(err);
+            const rawErrJson = err instanceof ProviderResponseError ? err.rawJson : undefined;
+            const errUm =
+              rawErrJson && rawErrJson.usageMetadata && typeof rawErrJson.usageMetadata === 'object'
+                ? (rawErrJson.usageMetadata as GeminiHopResponse['usageMetadata'])
+                : undefined;
+            const errCost =
+              rawErrJson && typeof rawErrJson.cost_usd === 'number' && Number.isFinite(rawErrJson.cost_usd)
+                ? rawErrJson.cost_usd
+                : undefined;
+            const errTier =
+              rawErrJson && typeof rawErrJson.serviceTier === 'string' && rawErrJson.serviceTier.trim()
+                ? rawErrJson.serviceTier
+                : errUm && typeof errUm.serviceTier === 'string' && errUm.serviceTier.trim()
+                  ? errUm.serviceTier
+                  : undefined;
+            hopResponses.push({
+              error: { message: errMsg },
+              ...(errUm ? { usageMetadata: errUm } : {}),
+              ...(errCost !== undefined ? { cost_usd: errCost } : {}),
+              ...(errTier ? { serviceTier: errTier } : {}),
+            });
+            break;
+          }
           lastJson = json;
+          hopResponses.push(json as GeminiHopResponse);
           const cands = Array.isArray(json.candidates) ? (json.candidates as Array<Record<string, unknown>>) : [];
           const c0 = cands[0] || {};
-          const content = (c0.content || {}) as { parts?: Array<{ thought?: boolean; text?: unknown }> };
-          const parts = Array.isArray(content.parts) ? content.parts : [];
-          accText += parts
-            .filter(p => p && !p.thought && typeof p.text === 'string')
-            .map(p => p.text as string)
-            .join('');
-
           const u = (json.usageMetadata || {}) as Record<string, unknown>;
-          if (hop === 1) {
-            usageSum.promptTokenCount = Number(u.promptTokenCount || 0);
-            usageSum.cachedContentTokenCount = Number(u.cachedContentTokenCount || 0);
-          }
-          usageSum.candidatesTokenCount += Number(u.candidatesTokenCount || 0);
-          usageSum.thoughtsTokenCount += Number(u.thoughtsTokenCount || 0);
-          usageSum.totalTokenCount += Number(u.totalTokenCount || 0);
-
-          lastFinish = (c0.finishReason as string | null) ?? null;
+          accOut += Number(u.candidatesTokenCount || 0) + Number(u.thoughtsTokenCount || 0);
+          const frRaw = c0.finishReason != null ? String(c0.finishReason).toUpperCase() : '';
           contTok =
             (typeof json.continuationToken === 'string' && json.continuationToken) ||
             (typeof c0.continuationToken === 'string' && c0.continuationToken) ||
             null;
-          if (
-            lastFinish !== 'CONTINUATION' ||
-            !contTok ||
-            usageSum.candidatesTokenCount + usageSum.thoughtsTokenCount >= GEMINI_MAX_OUT_TOKENS
-          ) {
+          if (frRaw !== 'CONTINUATION' || !contTok || accOut >= GEMINI_MAX_OUT_TOKENS) {
             break;
           }
         }
 
+        const reduced = runProviderRoute({
+          operation: 'gemini_hops',
+          hops: hopResponses,
+          model: req.model,
+        }) as unknown as GeminiHopReduced;
+
         const mergedJson: Record<string, unknown> = {
           ...lastJson,
-          usageMetadata: usageSum,
+          candidates: [
+            {
+              content: { role: 'model', parts: [{ text: reduced.text }] },
+              finishReason: reduced.raw_finish_reason,
+              index: 0,
+            },
+          ],
+          usageMetadata: reduced.usageMetadata,
+          ...(reduced.serviceTier ? { serviceTier: reduced.serviceTier } : {}),
+          ...(reduced.model ? { model: reduced.model } : {}),
+          ...(reduced.modelVersion ? { modelVersion: reduced.modelVersion } : {}),
+          ...(reduced.responseId ? { responseId: reduced.responseId } : {}),
+          ...(reduced.long_decode ? { long_decode: reduced.long_decode } : {}),
         };
+        delete mergedJson.continuationToken;
         const callCost = extractCallCostEntry('gemini', req, mergedJson);
         return {
-          text: accText,
+          text: reduced.text,
           raw: mergedJson,
-          prompt_tokens: usageSum.promptTokenCount,
-          completion_tokens: usageSum.candidatesTokenCount + usageSum.thoughtsTokenCount,
-          cache_read_tokens: usageSum.cachedContentTokenCount,
+          prompt_tokens: reduced.usageMetadata.promptTokenCount,
+          completion_tokens: reduced.usageMetadata.candidatesTokenCount + reduced.usageMetadata.thoughtsTokenCount,
+          cache_read_tokens: reduced.usageMetadata.cachedContentTokenCount,
           cache_write_tokens: 0,
-          thoughts_tokens: usageSum.thoughtsTokenCount,
-          cost_usd: 0,
-          finish_reason: lastFinish,
-          normalized_finish_reason: normalizeFinishReason('gemini', lastFinish),
+          thoughts_tokens: reduced.usageMetadata.thoughtsTokenCount,
+          cost_usd: reduced.cost_usd,
+          finish_reason: reduced.raw_finish_reason,
+          normalized_finish_reason: normalizeFinishReason('gemini', reduced.raw_finish_reason),
           response_id: callCost.response_id ?? null,
           call_cost: callCost,
         };
@@ -700,6 +792,11 @@ function parseLiveProviderResponse(
   req: { stage: string; seat: string; model: string },
   json: Record<string, unknown>,
 ): LlmCallResponse {
+  const wrappedErr = extractWrappedProviderError(json);
+  if (wrappedErr) {
+    const statusTag = wrappedErr.code != null ? ` (status ${wrappedErr.code})` : '';
+    throw new Error(`FAIL-CLOSED: provider ${fam}/${req.model} error${statusTag}: ${wrappedErr.message}`);
+  }
   const callCost = extractCallCostEntry(fam, req, json);
 
   if (fam === 'anthropic' || Array.isArray(json.content)) {
@@ -877,6 +974,15 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
     return (await res.json()) as T;
   }
 
+  class NonRetryableRpcError extends Error {
+    readonly status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.name = 'NonRetryableRpcError';
+      this.status = status;
+    }
+  }
+
   async function rpcPost<T>(
     fnName: string,
     body: Record<string, unknown>,
@@ -899,19 +1005,23 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
         });
         if (!res.ok) {
           const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
-          const err = new Error(
-            `Supabase RPC ${fnName} failed: HTTP ${res.status}${errText ? ': ' + errText.slice(0, 300) : ''}`,
-          );
-          if (TRANSIENT_HTTP_STATUSES.has(res.status) && attempt < tries) {
-            lastErr = err;
-            if (writeDelayMs > 0) await new Promise(r => setTimeout(r, writeDelayMs));
-            continue;
+          const msg = `Supabase RPC ${fnName} failed: HTTP ${res.status}${errText ? ': ' + errText.slice(0, 300) : ''}`;
+          if (TRANSIENT_HTTP_STATUSES.has(res.status)) {
+            const err = new Error(msg);
+            if (attempt < tries) {
+              lastErr = err;
+              if (writeDelayMs > 0) await new Promise(r => setTimeout(r, writeDelayMs));
+              continue;
+            }
+            throw err;
           }
-          throw err;
+          // Skip retries on deterministic non-transient 4xx (400/401/403/404 PGRST202)
+          throw new NonRetryableRpcError(msg, res.status);
         }
         const txt = await res.text();
         return (txt ? JSON.parse(txt) : null) as T;
       } catch (err) {
+        if (err instanceof NonRetryableRpcError) throw err;
         lastErr = err instanceof Error ? err : new Error(String(err));
         if (attempt >= tries) throw lastErr;
         if (writeDelayMs > 0) await new Promise(r => setTimeout(r, writeDelayMs));
@@ -954,7 +1064,8 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
     async readActiveModels() {
       const rows = await restGet<Array<Record<string, unknown>>>('model_config_jfl?select=*&active=eq.true', false);
       return rows.map(r => {
-        const fam = r.fam ? mapProviderToFamily(r.fam) : mapProviderToFamily(r.provider);
+        const apiModel = r.api_model || r.model;
+        const fam = r.fam ? mapProviderToFamily(r.fam, apiModel) : mapProviderToFamily(r.provider, apiModel);
         return {
           seat: String(r.seat || ''),
           fam,
@@ -1135,6 +1246,48 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
       );
       if (!rows.length) return null;
       const d = rows[0];
+      let judgments: JudgeSeatOutcome[] = [];
+      if (d.id != null && String(d.id).trim() !== '') {
+        const jRows = await restGet<Array<Record<string, unknown>>>(
+          `debate_judgments?debate_id=eq.${encodeURIComponent(String(d.id))}&order=id.asc`,
+          false,
+        ).catch(() => []);
+        judgments = (Array.isArray(jRows) ? jRows : []).map(j => {
+          let fam: ProviderFamily = 'openrouter';
+          try {
+            fam = mapProviderToFamily(j.provider || j.fam || '', j.judge_api_model || '');
+          } catch {
+            fam = 'openrouter';
+          }
+          const roleRaw = String(j.seat_role || 'panel');
+          const role: JudgeSeatOutcome['role'] =
+            roleRaw === 'reserve' || roleRaw === 'alternate' || roleRaw === 'r2_alternate' ? roleRaw : 'panel';
+          return {
+            seat: String(j.judge_seat || ''),
+            fam,
+            api_model: String(j.judge_api_model || ''),
+            role,
+            raw_text: String(j.verdict_raw || ''),
+            framework_verdict: String(j.verdict_tag || ''),
+            defense_standing: String(j.defense_standing || ''),
+            challenge_standing: String(j.challenge_standing || ''),
+            conceded_links: Number(j.conceded_links || 0),
+            challenger_conceded_links: Number(j.challenger_conceded_links || 0),
+            finish_reason: j.finish_reason != null ? String(j.finish_reason) : null,
+            conceded_split:
+              j.conceded_split && typeof j.conceded_split === 'object'
+                ? (j.conceded_split as Record<string, unknown>)
+                : null,
+            drv_items: [],
+            drv_uncured: Number(j.drv_uncured || 0),
+            cure_skipped_trial_only: false,
+            cure_llm_called: false,
+            fum_called: false,
+            removed: j.removed === true,
+            removed_reason: j.removed_reason != null ? String(j.removed_reason) : null,
+          };
+        });
+      }
       return {
         rounds: {
           CR1: String(d.claude_r1 || ''),
@@ -1146,21 +1299,32 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
           DR3: String(d.challenger_r3 || ''),
           DR4: String(d.challenger_r4 || ''),
         },
-        judgments: [],
+        judgments,
       };
     },
     async recordDebateRow(payload) {
       const body = 'payload' in payload && typeof payload.payload === 'object' ? payload : { payload };
-      const res = await rpcPost<{ id?: string | number; debate_id?: string | number }>(
+      const res = await rpcPost<{ recorded?: boolean; id?: string | number | null; debate_id?: string | number | null }>(
         'record_debate_row',
         body,
         true,
         true,
       );
-      return { debate_id: res?.debate_id ?? res?.id ?? 'unknown', ok: true };
+      const id = res?.id ?? res?.debate_id ?? null;
+      if (res?.recorded !== true || id == null || String(id).trim() === '') {
+        throw new Error(
+          `FAIL-CLOSED: record_debate_row did not return recorded=true with a valid id: ${JSON.stringify(res).slice(0, 300)}`,
+        );
+      }
+      return { debate_id: id, ok: true };
     },
     async recordDebateRowTokens(payload) {
-      await rpcPost('record_debate_row_tokens', payload, true, true);
+      return await rpcPost<Record<string, unknown>>(
+        'record_debate_row_tokens',
+        payload,
+        true,
+        true,
+      );
     },
     async recordDebateJudgment(payload) {
       const body = 'payload' in payload && typeof payload.payload === 'object' ? payload : { payload };
@@ -1172,8 +1336,104 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
     async recordPanelAlternates(payload) {
       return await rpcPost<Record<string, unknown>>('odv1_record_panel_alternates', payload, true, true);
     },
+    async recordQuestionRound(payload) {
+      const body = {
+        p_run_token: payload.p_run_token ?? payload.run_token ?? null,
+        p_regrade: Boolean(payload.p_regrade ?? payload.regrade),
+        p_dry: Boolean(payload.p_dry ?? payload.dry),
+        p_status: String(payload.p_status ?? payload.status ?? 'SKIPPED'),
+        p_record: payload.p_record ?? payload.record ?? null,
+      };
+      return await rpcPost<Record<string, unknown>>('odv1_record_question_round', body, true, true);
+    },
+    async getEarlyAlternate(runToken: string) {
+      const raw = await rpcPost<Record<string, unknown> | Array<Record<string, unknown>> | null>(
+        'get_early_alternate',
+        { p_run_token: runToken },
+        true,
+        false,
+      );
+      const row = Array.isArray(raw) ? (raw[0] ?? null) : (raw && typeof raw === 'object' ? raw : null);
+      if (!row) return null;
+      const replyObj = row.reply && typeof row.reply === 'object' ? (row.reply as Record<string, unknown>) : null;
+      let extractedText = typeof row.raw_text === 'string' ? row.raw_text : '';
+      let extractedFinish: string | null = typeof row.finish_reason === 'string' ? row.finish_reason : null;
+      if (!extractedText) {
+        if (typeof row.reply === 'string') {
+          extractedText = row.reply;
+        } else if (replyObj) {
+          const c0 = Array.isArray(replyObj.choices) ? (replyObj.choices[0] as Record<string, unknown> | undefined) : undefined;
+          const msg = c0?.message as Record<string, unknown> | undefined;
+          if (typeof msg?.content === 'string') {
+            extractedText = msg.content;
+            if (!extractedFinish && typeof c0?.finish_reason === 'string') extractedFinish = c0.finish_reason;
+          } else if (Array.isArray(replyObj.content)) {
+            extractedText = (replyObj.content as Array<Record<string, unknown>>)
+              .filter(b => b && b.type === 'text' && typeof b.text === 'string')
+              .map(b => b.text as string)
+              .join('');
+            if (!extractedFinish && typeof replyObj.stop_reason === 'string') extractedFinish = replyObj.stop_reason;
+          } else if (Array.isArray(replyObj.candidates)) {
+            const gc0 = replyObj.candidates[0] as Record<string, unknown> | undefined;
+            const gparts = (gc0?.content as { parts?: Array<{ thought?: boolean; text?: unknown }> } | undefined)?.parts || [];
+            extractedText = gparts
+              .filter(p => p && !p.thought && typeof p.text === 'string')
+              .map(p => p.text as string)
+              .join('');
+            if (!extractedFinish && typeof gc0?.finishReason === 'string') extractedFinish = gc0.finishReason;
+          } else if (typeof replyObj.text === 'string') {
+            extractedText = replyObj.text;
+          }
+        }
+      }
+      const seat =
+        typeof row.seat === 'string' && row.seat
+          ? row.seat
+          : typeof row.alt_seat === 'string' && row.alt_seat
+            ? row.alt_seat
+            : undefined;
+      return {
+        ...row,
+        ...(seat ? { seat } : {}),
+        ...(extractedText ? { raw_text: extractedText } : {}),
+        ...(extractedFinish !== null ? { finish_reason: extractedFinish } : {}),
+      };
+    },
+    async recordEarlyAlternate(payload) {
+      const normalizedReply =
+        typeof payload.p_reply === 'string'
+          ? {
+              choices: [
+                {
+                  index: 0,
+                  message: { role: 'assistant', content: payload.p_reply },
+                  finish_reason: 'stop',
+                },
+              ],
+            }
+          : (payload.p_reply ?? null);
+      const body = {
+        p_run_token: payload.p_run_token ?? null,
+        p_seat_for: payload.p_seat_for ?? null,
+        p_alt_seat: payload.p_alt_seat ?? null,
+        p_api_model: payload.p_api_model ?? null,
+        p_payload_sha: payload.p_payload_sha ?? null,
+        p_reply: normalizedReply,
+        p_error: payload.p_error ?? null,
+        p_ms: payload.p_ms ?? null,
+      };
+      return await rpcPost<Record<string, unknown>>('record_early_alternate', body, true, true);
+    },
     async recordEnforcerLog(rows) {
-      await rpcPost('record_enforcer_log', { p_rows: rows }, true, true);
+      const first = (Array.isArray(rows) && rows[0] ? rows[0] : null) as Record<string, unknown> | null;
+      const pDebateId = first && first.debate_id != null ? first.debate_id : null;
+      const pRunToken = first && typeof first.run_token === 'string' ? first.run_token : null;
+      await rpcPost(
+        'record_enforcer_log',
+        { p_debate_id: pDebateId, p_run_token: pRunToken, p_rows: rows },
+        true,
+        true,
+      );
     },
     async recordEnforcerLogBatch(payload) {
       return await rpcPost<Record<string, unknown>>('record_enforcer_log', payload, true, true);
@@ -1200,7 +1460,55 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
       await rpcPost('record_replay_judgments', payload, true, true);
     },
     async markGradingFailed(payload) {
-      await rpcPost('odv1_mark_grading_failed', payload, true, true);
+      // Exact live Postgres signature: odv1_mark_grading_failed(p_cutoff timestamptz DEFAULT (now() - interval '2 hours'))
+      // NEVER forward nonexistent p_debate_id/p_reason/p_run_token keys (prevents PostgREST PGRST202 404).
+      const pCutoff =
+        payload && typeof payload === 'object' && typeof payload.p_cutoff === 'string' && payload.p_cutoff.trim()
+          ? payload.p_cutoff.trim()
+          : new Date().toISOString();
+      await rpcPost('odv1_mark_grading_failed', { p_cutoff: pCutoff }, true, true);
+    },
+    async recordDebateError(payload: Record<string, unknown>) {
+      // Exact live public.debate_errors schema: (workflow_id, execution_id, engine, node_name, error_message, error_detail)
+      const rawDetail =
+        payload.error_detail !== undefined
+          ? payload.error_detail
+          : payload.details !== undefined
+            ? payload.details
+            : payload.error_stack !== undefined
+              ? payload.error_stack
+              : null;
+      const row = {
+        workflow_id: String(payload.workflow_id ?? 'debate-engine-ts'),
+        execution_id: String(payload.execution_id ?? payload.run_token ?? ''),
+        engine: String(payload.engine ?? 'debate-engine-ts'),
+        node_name: String(payload.node_name ?? payload.stage ?? 'unknown'),
+        error_message: String(payload.error_message ?? payload.error ?? 'unknown error').slice(0, 4000),
+        error_detail:
+          rawDetail == null
+            ? null
+            : typeof rawDetail === 'string'
+              ? rawDetail.slice(0, 8000)
+              : JSON.stringify(rawDetail).slice(0, 8000),
+      };
+      const res = await fetchFn(`${base}/rest/v1/debate_errors`, {
+        method: 'POST',
+        headers: {
+          apikey: config.serviceRoleKey,
+          authorization: `Bearer ${config.serviceRoleKey}`,
+          'content-type': 'application/json',
+          prefer: 'return=representation',
+        },
+        body: JSON.stringify(row),
+      });
+      if (!res.ok) {
+        const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+        throw new Error(
+          `Supabase INSERT debate_errors failed: HTTP ${res.status}${errText ? ': ' + errText.slice(0, 300) : ''}`,
+        );
+      }
+      const txt = typeof res.text === 'function' ? await res.text() : '';
+      return txt ? (JSON.parse(txt) as Record<string, unknown>) : { ok: true };
     },
   };
 }
@@ -1369,7 +1677,11 @@ export function createLiveDriveTransport(config: LiveDriveTransportConfig): Driv
               throw new Error(`Google Drive upload failed: HTTP ${res.status}`);
             }
             const json = (await res.json()) as { id?: string; name?: string };
-            return { fileId: String(json.id || 'unknown'), name: String(json.name || req.name) };
+            const fileId = typeof json?.id === 'string' && json.id.trim() ? json.id.trim() : '';
+            if (!fileId) {
+              throw new Error(`FAIL-CLOSED: Google Drive upload response missing id: ${JSON.stringify(json).slice(0, 200)}`);
+            }
+            return { fileId, name: String(json.name || req.name) };
           }
 
           // Fallback webhook transport
@@ -1389,8 +1701,15 @@ export function createLiveDriveTransport(config: LiveDriveTransportConfig): Driv
             throw new Error(`Drive webhook upload failed: HTTP ${res.status}`);
           }
           const json = (await res.json()) as { fileId?: string; id?: string; name?: string };
+          const fileId =
+            (typeof json?.fileId === 'string' && json.fileId.trim()) ||
+            (typeof json?.id === 'string' && json.id.trim()) ||
+            '';
+          if (!fileId) {
+            throw new Error(`FAIL-CLOSED: Drive webhook upload response missing fileId/id: ${JSON.stringify(json).slice(0, 200)}`);
+          }
           return {
-            fileId: String(json.fileId || json.id || 'unknown'),
+            fileId,
             name: String(json.name || req.name),
           };
         } catch (err) {
@@ -1566,15 +1885,19 @@ export function createMockTransports(
   let inFlightAppeal = 0;
 
   const defaultModels: ModelSeatConfig[] = options.models || [
-    { seat: 'oracle_def', fam: 'anthropic', api_model: 'model-def-a', active: true, can_debate: true },
-    { seat: 'plain_chal', fam: 'openai', api_model: 'model-chal-b', active: true, can_debate: true },
-    { seat: 'judge_1', fam: 'gemini', api_model: 'model-judge-1', active: true, can_judge: true },
-    { seat: 'judge_2', fam: 'grok', api_model: 'model-judge-2', active: true, can_judge: true },
-    { seat: 'judge_3', fam: 'qwen', api_model: 'model-judge-3', active: true, can_judge: true },
-    { seat: 'reserve_1', fam: 'meta', api_model: 'model-res-1', active: true, can_judge: true },
-    { seat: 'alt_1', fam: 'mimo', api_model: 'model-alt-1', active: true, can_judge: true },
-    { seat: 'alt_2', fam: 'openrouter', api_model: 'model-alt-2', active: true, can_judge: true },
-    { seat: 'enf_1', fam: 'openrouter', api_model: 'model-enf-1', active: true, can_enforce: true },
+    { seat: 'oracle_def', fam: 'anthropic', family: 'anthropic', api_model: 'model-def-a', active: true, can_debate: true, max_tokens: 32000 },
+    { seat: 'plain_chal', fam: 'openai', family: 'openai', api_model: 'model-chal-b', active: true, can_debate: true, max_tokens: 32000 },
+    { seat: 'opus', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-opus-5.5', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
+    { seat: 'sonnet', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-sonnet-5.5', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
+    { seat: 'minimax4', fam: 'openrouter', family: 'minimax', api_model: 'minimax/minimax-m4', active: true, can_debate: true, can_judge: false, max_tokens: 131072 },
+    { seat: 'spark', fam: 'meta', family: 'meta', api_model: 'meta-muse-spark', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
+    { seat: 'judge_1', fam: 'gemini', family: 'gemini', api_model: 'model-judge-1', active: true, can_judge: true, max_tokens: 32000 },
+    { seat: 'judge_2', fam: 'grok', family: 'grok', api_model: 'model-judge-2', active: true, can_judge: true, max_tokens: 32000 },
+    { seat: 'judge_3', fam: 'qwen', family: 'qwen', api_model: 'model-judge-3', active: true, can_judge: true, max_tokens: 32000 },
+    { seat: 'reserve_1', fam: 'meta', family: 'meta', api_model: 'model-res-1', active: true, can_judge: true, max_tokens: 32000 },
+    { seat: 'alt_1', fam: 'mimo', family: 'mimo', api_model: 'model-alt-1', active: true, can_judge: true, max_tokens: 32000 },
+    { seat: 'alt_2', fam: 'openrouter', family: 'openrouter', api_model: 'model-alt-2', active: true, can_judge: true, max_tokens: 32000 },
+    { seat: 'sol62', fam: 'openrouter', family: 'openrouter', api_model: 'model-enf-1', active: true, can_enforce: true, max_tokens: 32000 },
   ];
 
   const defaultJudgeOrder = options.judgeOrder || [
@@ -1598,14 +1921,17 @@ export function createMockTransports(
         ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
         ...(req.extra_body || {}),
       };
-      const sanitized = sanitizeProviderRequest({
+      const effectiveConvId =
+        req.fam === 'openrouter' ? resolveOpenRouterConvId(req.conv_id, req.cache_key) : req.conv_id;
+      const sanitized = runProviderRoute({
+        operation: 'sanitize',
         fam: req.fam,
         model: req.model,
         stage: req.stage,
         cache_key: req.cache_key,
-        conv_id: req.conv_id,
+        conv_id: effectiveConvId,
         body: stripForbidden04Keys(rawBody),
-      });
+      }) as unknown as SanitizeProviderRequestOutput;
       const cleanBody = applyProviderWireRules(req.fam, req.model, sanitized.req_body);
 
       const started = Date.now();
@@ -1766,7 +2092,7 @@ export function createMockTransports(
       }
       earlySaveSeen = true;
       telemetry.dbWrites.push({ rpc: 'record_debate_row', payload });
-      return { debate_id: 90001, ok: true };
+      return { debate_id: 90001, ok: true, recorded: true };
     },
     async recordDebateRowTokens(payload) {
       telemetry.dbWrites.push({ rpc: 'record_debate_row_tokens', payload });
@@ -1782,7 +2108,20 @@ export function createMockTransports(
     async recordPanelAlternates(payload) {
       telemetry.dbWrites.push({ rpc: 'odv1_record_panel_alternates', payload });
       const alts = Array.isArray(payload.p_alternates) ? payload.p_alternates : [];
-      return { ok: true, written: alts.length > 0 };
+      const drvRem = Array.isArray(payload.p_drv_removed) ? payload.p_drv_removed : [];
+      const tried = Array.isArray(payload.p_alternates_tried) ? payload.p_alternates_tried : [];
+      return { ok: true, written: alts.length > 0 || drvRem.length > 0 || tried.length > 0 };
+    },
+    async recordQuestionRound(payload) {
+      telemetry.dbWrites.push({ rpc: 'odv1_record_question_round', payload });
+      return { ok: true, recorded: true };
+    },
+    async getEarlyAlternate(_runToken: string) {
+      return null;
+    },
+    async recordEarlyAlternate(payload) {
+      telemetry.dbWrites.push({ rpc: 'record_early_alternate', payload });
+      return { ok: true, recorded: true };
     },
     async recordEnforcerLog(rows: EnforcerLogEntry[]) {
       telemetry.dbWrites.push({ rpc: 'record_enforcer_log', payload: rows });
@@ -1804,6 +2143,10 @@ export function createMockTransports(
     },
     async markGradingFailed(payload) {
       telemetry.dbWrites.push({ rpc: 'odv1_mark_grading_failed', payload });
+    },
+    async recordDebateError(payload) {
+      telemetry.dbWrites.push({ rpc: 'debate_errors', payload });
+      return { ok: true };
     },
   };
 

@@ -461,15 +461,18 @@ assert(
 // P5f-9: REV48-NEW45733-1 Part 3 (selectBackupEnforcer + 2-copy Close Enforcer orchestrator)
 {
   const catalogFull: ModelSeatConfig[] = [
+    { seat: 'oracle_def', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-opus-5.5', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
+    { seat: 'plain_chal', fam: 'mimo', family: 'mimo', api_model: 'xiaomi/mimo-v2', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
     { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', active: true, can_enforce: true, can_judge: true, max_tokens: 16000 },
     { seat: 'grok', fam: 'grok', api_model: 'grok-4.20', active: true, can_judge: true, max_tokens: 16000 },
     { seat: 'neon', fam: 'gemini', api_model: 'gemini-3.1-pro', active: true, can_judge: true, max_tokens: 16000 },
     { seat: 'qwen4max', fam: 'qwen', api_model: 'qwen-4-max', active: true, can_judge: true, max_tokens: 16000 },
   ];
-  const primarySol = catalogFull[0];
+  const primarySol = catalogFull.find(m => m.seat === 'sol62')!;
+  const primaryGrok = catalogFull.find(m => m.seat === 'grok')!;
   const pick1 = selectBackupEnforcer(catalogFull, primarySol, new Set(['anthropic', 'mimo']), new Set(['claude-opus', 'mimo-v2']));
   const pick2 = selectBackupEnforcer(catalogFull, primarySol, new Set(['anthropic', 'grok']), new Set(['claude-opus', 'grok-4.20']));
-  const pick3 = selectBackupEnforcer(catalogFull, catalogFull[1], new Set(['openai', 'anthropic']), new Set(['gpt-6.2-sol', 'claude-opus']));
+  const pick3 = selectBackupEnforcer(catalogFull, primaryGrok, new Set(['openai', 'anthropic']), new Set(['gpt-6.2-sol', 'claude-opus']));
   const pickNone = selectBackupEnforcer(catalogFull, primarySol, new Set(['grok', 'gemini']), new Set(['grok-4.20', 'gemini-3.1-pro']));
 
   // Full orchestrator run with primary=sol62 + backup=grok -> 2 Close Enforcer calls on distinct families both temp=0
@@ -489,13 +492,16 @@ assert(
 
   // Fallback run when enforcer2 === null (grok & gemini excluded) -> copy 2 falls back to primary at temp=0.6
   const catalogSingleEnf: ModelSeatConfig[] = [
+    { seat: 'oracle_def', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-opus-5.5', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
+    { seat: 'plain_chal', fam: 'mimo', family: 'mimo', api_model: 'xiaomi/mimo-v2', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
     { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', active: true, can_enforce: true, can_judge: true, max_tokens: 16000 },
     { seat: 'qwen4max', fam: 'qwen', api_model: 'qwen-4-max', active: true, can_judge: true, max_tokens: 16000 },
     { seat: 'llama4', fam: 'meta', api_model: 'llama-4', active: true, can_judge: true, max_tokens: 16000 },
+    { seat: 'ergo', fam: 'openrouter', family: 'amazon', api_model: 'amazon/ergo-1.0', active: true, can_judge: true, max_tokens: 16000 },
   ];
   const { transports: t2, telemetry: tel2 } = createMockTransports({
     models: catalogSingleEnf,
-    judgeOrder: ['sol62', 'qwen4max', 'llama4'],
+    judgeOrder: ['sol62', 'qwen4max', 'llama4', 'ergo'],
   });
   const cp2 = createInitialCheckpoint({
     topic: 'Rev 48 Part 3 single-family fallback Close Enforcer',

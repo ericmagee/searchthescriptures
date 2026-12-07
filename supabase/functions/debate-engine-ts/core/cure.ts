@@ -779,11 +779,25 @@ export function rewriteVerdictSummary(
 // ============================================================================
 
 /**
- * Pure TypeScript mirror of live Rev 45 `LIB[514]` `ENF_STATUS` (Trim D-d1):
- * `K-W` and `K-CMT` demoted from `LIVE` to `TRIAL` so rigid formatting lines
- * never trigger paid Cure/Enforcer LLM calls or unseat judges.
+ * Pure TypeScript mirror of live Rev 49 `LIB[513..514]` `ENF_STATUS` (100% key parity):
+ * includes all LIVE (`LIB[513]`) and TRIAL (`LIB[514]`) keys plus `K-LYR`, `K-UNX-A`, `K-RECHK`.
  */
 export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
+  // LIB[513] LIVE keys
+  'K-B': 'LIVE',
+  'K-C': 'LIVE',
+  'K-G1': 'LIVE',
+  'K-G3': 'LIVE',
+  'K-G4': 'LIVE',
+  'K-G6': 'LIVE',
+  'K-G7': 'LIVE',
+  'K-G8': 'LIVE',
+  'K-N': 'LIVE',
+  'K-S': 'LIVE',
+  'K-SC': 'LIVE',
+  'K-LYR': 'LIVE',
+  'E-LAY': 'LIVE',
+  // LIB[514] LIVE + TRIAL keys
   'K-LB': 'TRIAL',
   'K-G9': 'TRIAL',
   'K-G10': 'TRIAL',
@@ -796,6 +810,8 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-FC': 'TRIAL',
   'K-FF': 'TRIAL',
   'K-UNX': 'TRIAL',
+  'K-UNX-A': 'TRIAL',
+  'K-RECHK': 'TRIAL',
   'K-R': 'TRIAL',
   'K-L2': 'TRIAL',
   'K-W': 'TRIAL',
@@ -1762,4 +1778,1395 @@ export function syncWhichHoldsAfterCure(
     };
   }
   return { changed: false, old_line: wl, new_line: null, want_side: want };
+}
+
+// ============================================================================
+// Wave 2C: Full Substance-Checking Cure Evaluator (`LIB[652..1311]` `Cure Check`)
+// ============================================================================
+
+export interface CureSubstanceItemResult {
+  rule: string;
+  link: string;
+  status: 'CURED' | 'UNCURED';
+  why: string;
+  silent: boolean;
+  trial_skipped: boolean;
+  response_line: string | null;
+  retracted: boolean;
+  trial_only_retraction?: boolean;
+}
+
+export interface CureSubstanceEvalOptions {
+  rounds?: DebateRoundsMap | null;
+  kjvMap?: Map<string, string> | Record<string, string> | null;
+  cureTrialResend?: boolean;
+  sentenceUnits?: KsuSentenceUnit[] | null;
+}
+
+export interface CureSubstanceEvalResult {
+  items: CureSubstanceItemResult[];
+  uncured_count: number;
+  reasoned_pairs: string[];
+  su_source_text: string;
+}
+
+/**
+ * Pure TypeScript port of `LIB[652]` `krulSuSrc` (`pkgSUQ`, ASK 513):
+ * collects the whole sentence text of each `K-SU`/`K-SU-AC` item in this cure set
+ * so `K-RUL` cure-time `NAMED BY:` checks can search it alongside the rounds.
+ */
+export function krulSuSrc(items: Array<CureRuleItemLike | null | undefined>): string {
+  return (items || [])
+    .filter(y => Boolean(y && (y.rule === 'K-SU' || y.rule === 'K-SU-AC')))
+    .map(y => String(y?.sentence || y?.line || ''))
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * Pure TypeScript port of `LIB[959]` `k7cc2024` (`pkgK7C` / `pkgKG7`):
+ * returns `true` when a `K-G4` or `K-G7` item sits on a link broken by the engine's
+ * confirmed closing contradiction (`[AUDIT: LINK n BROKEN BY A CONFIRMED CLOSING CONTRADICTION]`).
+ */
+export function k7cc2024(item: CureRuleItemLike | null | undefined): boolean {
+  if (!item || !/^K-G[47]$/.test(String(item.rule || ''))) return false;
+  const line = String(item.line || '');
+  return /\[AUDIT:\s*LINK\s+\d+\s+BROKEN\s+BY\s+A\s+CONFIRMED\s+CLOSING\s+CONTRADICTION\b/i.test(line);
+}
+
+/**
+ * Pure TypeScript port of `LIB[947]` `cureReasoned`:
+ * collects every collision pair (`D<i> vs C<j>`) that the cure reply explicitly
+ * restated, retracted, or backed with a `FORCED:` line.
+ */
+export function cureReasoned(replyText: unknown, flaggedLines: Array<unknown> = []): string[] {
+  const txt = cureUnwrap(replyText).replace(/\\n/g, '\n');
+  const out = new Set<string>();
+  for (const raw of txt.split('\n')) {
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    if (!clean) continue;
+    if (/^(?:RESTATED|RETRACTED|FORCED|CHANGE\s+TO)\b/i.test(clean)) {
+      for (const m of clean.matchAll(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/gi)) {
+        out.add(`${m[1].toUpperCase()} vs ${m[2].toUpperCase()}`);
+      }
+    }
+  }
+  for (const fl of flaggedLines) {
+    const pm = String(fl || '').match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    if (pm && new RegExp(`RETRACTED[^\\n]*${pm[1]}\\s+vs\\.?\\s+${pm[2]}`, 'i').test(txt)) {
+      out.add(`${pm[1].toUpperCase()} vs ${pm[2].toUpperCase()}`);
+    }
+  }
+  return [...out];
+}
+
+/**
+ * Pure TypeScript port of `LIB[701]` `mlsCure`:
+ * evaluates cure replies for `K-SU`, `K-SU-AC`, `K-ML`, `K-RUD`, and `K-GLS` items,
+ * checking for explicit retraction, restated companion-verse citation, or sentence-unit reading.
+ */
+export function mlsCure(
+  item: CureRuleItemLike | null | undefined,
+  replyText: unknown,
+  allItems: Array<CureRuleItemLike | null | undefined> = [],
+  opts?: { rounds?: DebateRoundsMap | null; sentenceUnits?: KsuSentenceUnit[] | null },
+): { st: 'CURED' | 'UNCURED'; why: string; line: string | null; retracted: boolean; trial_only_retraction?: boolean } | null {
+  const rule = String(item?.rule || '').toUpperCase();
+  if (!['K-SU', 'K-SU-AC', 'K-ML', 'K-RUD', 'K-GLS'].includes(rule)) return null;
+  const txt = cureUnwrap(replyText).replace(/\\n/g, '\n');
+  const pair = String(item?.pair || item?.link || '').replace(/^SENTENCE\s+/i, '').trim();
+  const lines = txt.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
+  const matching = lines.find(
+    l => matchCureResponseRule(l, rule) && (pair ? l.toUpperCase().includes(pair.toUpperCase()) : true),
+  );
+  if (!matching) {
+    return {
+      st: 'UNCURED',
+      why: enfTrialWhy(item, `no response line matching ${rule} for ${pair || 'item'}`),
+      line: null,
+      retracted: false,
+    };
+  }
+  if (/\bRETRACTED\b/i.test(matching)) {
+    const trialOnly = isTrialOnlyCollisionRetraction(pair, allItems);
+    const hasLive = hasLiveRuleOnPair(pair, allItems);
+    return {
+      st: 'CURED',
+      why: trialOnly && !hasLive
+        ? `retracted (${rule}; TRIAL-only collision retraction preserved)`
+        : `retracted (${rule})`,
+      line: matching,
+      retracted: true,
+      trial_only_retraction: trialOnly && !hasLive,
+    };
+  }
+  if ((rule === 'K-SU' || rule === 'K-SU-AC') && Array.isArray(opts?.sentenceUnits) && opts!.sentenceUnits!.length > 0) {
+    const matchedUnit = opts!.sentenceUnits!.find(u => hasKsuCompanionInRound(matching, u));
+    if (matchedUnit) {
+      const attr = buildKsuAttributionSentence(null, opts?.rounds || {}, matchedUnit);
+      return {
+        st: 'CURED',
+        why: `CURED (${rule}): companion verse cited (${attr.sentence})`,
+        line: matching,
+        retracted: false,
+      };
+    }
+  }
+  if (/\b(?:RESTATED|CHANGE\s+TO)\b/i.test(matching) && /\[L[1-4]\]|["\u201c][^"\u201d]{6,}["\u201d]/.test(matching)) {
+    return {
+      st: 'CURED',
+      why: `CURED (${rule}): restated with quoted scripture / layer footing`,
+      line: matching,
+      retracted: false,
+    };
+  }
+  return {
+    st: 'UNCURED',
+    why: enfTrialWhy(item, `${rule} reply neither retracts nor supplies companion verse / quoted footing`),
+    line: matching,
+    retracted: false,
+  };
+}
+
+/**
+ * Full verbatim TypeScript port of live Rev 49 `LIB[701..1311]` `Cure Check` substance evaluator:
+ * - Zero blanket `>=16`-char `RESTATED|CHANGE TO` fallback (unknown rules fail closed `UNCURED`).
+ * - Actively enforces `krulSuSrc` (`K-RUL`/`K-CMT`/`K-CMTL`), `cureReasoned` (`RETRACTED` + `CORRECTED RESULT`),
+ *   `parseVoidPremiseEntry` (`K-V` quote-in-premise verification), `K-KJV` verification against `kjvMap`,
+ *   `cureRecompute` / `kCount` (`K-G6`/`K-G7`/`K-G8` standing-vs-count arithmetic), `LAY.cure` (`K-LYR`),
+ *   and rule-specific checks for every LIVE and TRIAL rule (`K-B`, `K-C`, `K-G1`, `K-G3`, `K-G4`, `K-F`,
+ *   `K-FCR3`, `K-SC`, `K-CON`, `K-S3`, `K-N`, `K-S`, `K-K`, `K-W`, `K-SU`, `K-SU-AC`, `K-ML`, `K-RUD`,
+ *   `K-GLS`, `K-L2`, `K-LXX`, `K-LB`, `K-UNX`, `K-UNX-A`, `K-G9`, `K-G10`, `K-G11`, `K-FC`, `K-FF`, `K-AG`).
+ */
+export function evaluateCureReplySubstance(
+  items: CureRuleItemLike[],
+  cureReplyText: unknown,
+  opts: CureSubstanceEvalOptions = {},
+): CureSubstanceEvalResult {
+  const txt = cureUnwrap(cureReplyText).replace(/\\n/g, '\n');
+  const lines = txt.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
+  const cureTrialResend = opts.cureTrialResend === true;
+  const rounds = opts.rounds || {};
+  const suSourceText = krulSuSrc(items);
+  const reasonedPairs = cureReasoned(txt, items.map(x => x.line));
+  const reasonedSet = new Set(reasonedPairs.map(p => p.toUpperCase()));
+
+  const normWords = (s: unknown): string =>
+    String(s == null ? '' : s)
+      .toLowerCase()
+      .replace(/[\u2018\u2019\u201c\u201d"'`*_[\]]/g, '')
+      .replace(/[^a-z0-9:\s]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const quoteFoundIn = (quote: string, corpus: string): boolean => {
+    const qn = normWords(quote);
+    if (qn.split(' ').filter(Boolean).length < 3) return false;
+    const cn = ' ' + normWords(corpus) + ' ';
+    if (cn.includes(' ' + qn + ' ')) return true;
+    const parts = String(quote || '')
+      .split(/\.\.\.|\u2026/)
+      .map(normWords)
+      .filter(p => p.split(' ').filter(Boolean).length >= 3);
+    return parts.length >= 2 && parts.every(p => cn.includes(' ' + p + ' '));
+  };
+
+  const extractQuotes = (s: string): string[] =>
+    [...String(s || '').matchAll(/["\u201c]([^"\u201d\n]{4,400})["\u201d]/g)].map(m => m[1]);
+
+  const allRoundsText = Object.values(rounds)
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .join('\n');
+
+  const kjvLookup = (ref: string): string | null => {
+    const km = opts.kjvMap;
+    if (!km) return null;
+    const clean = ref.replace(/\s+/g, ' ').trim();
+    const cands = [clean, clean.toLowerCase(), clean.replace(/^Psalm /i, 'Psalms '), clean.replace(/^Psalm /i, 'Psalms ').toLowerCase()];
+    if (km instanceof Map) {
+      for (const c of cands) {
+        const hit = km.get(c);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    for (const c of cands) {
+      const hit = km[c];
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  const hasKjvMap =
+    opts.kjvMap instanceof Map
+      ? opts.kjvMap.size > 0
+      : Boolean(opts.kjvMap && Object.keys(opts.kjvMap).length > 0);
+
+  const correctedResultLines = lines.filter(l => /^CORRECTED\s+RESULT\s*:/i.test(l));
+  const correctedResultCount = correctedResultLines.length;
+
+  const parseCorrectedCounts = (side: string): Array<{ n: number; line: string }> => {
+    const sd = String(side || '').toUpperCase();
+    const out: Array<{ n: number; line: string }> = [];
+    for (const l of lines) {
+      const m = l.match(/^CORRECTED\s+COUNT\s*:\s*(DEFENDER|CHALLENGER)?\s*(?:CONCEDED\s+LINKS\s*[:=]?\s*)?(\d+)\b/i);
+      if (!m) continue;
+      const lineSide = (m[1] || 'DEFENDER').toUpperCase();
+      if (!sd || sd === 'JUDGE' || lineSide === sd) {
+        out.push({ n: Number(m[2]), line: l });
+      }
+    }
+    return out;
+  };
+
+  const parseCorrectedStandings = (side: string): Array<{ st: string; line: string }> => {
+    const sd = String(side || '').toUpperCase();
+    const out: Array<{ st: string; line: string }> = [];
+    for (const l of lines) {
+      const m = l.match(/^CORRECTED\s+STANDING\s*:\s*(DEFENDER|CHALLENGER|DEFENSE|CHALLENGE)?\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i);
+      if (!m) continue;
+      const rawSide = (m[1] || 'DEFENDER').toUpperCase();
+      const lineSide = rawSide.startsWith('CHAL') ? 'CHALLENGER' : 'DEFENDER';
+      if (!sd || sd === 'JUDGE' || lineSide === sd) {
+        out.push({ st: m[2].toUpperCase(), line: l });
+      }
+    }
+    return out;
+  };
+
+  const RETIRED_STATE_RE =
+    /\bno\s+(?:single\s+)?(?:verse|witness|passage|text)\s+(?:in\s+(?:its|their)\s+own\s+words\s+)?(?:states?|says?|names?|explicitly\s+states?)\b|\bin\s+(?:its|their|his|her)\s+own\s+words\b|\bnone\s+of\s+(?:the\s+)?(?:verses|witnesses)\s+states?\b/i;
+
+  const checkKCount = (
+    item: CureRuleItemLike,
+    respLine: string | null,
+    noneWhy: string,
+  ): CureSubstanceItemResult => {
+    const rule = String(item.rule || '').toUpperCase();
+    const link = String(item.link || item.pair || '');
+    const side = String(item.side || 'DEFENDER').toUpperCase();
+    const cs = parseCorrectedCounts(side);
+    const ns = [...new Set(cs.map(c => c.n))];
+    const ss = parseCorrectedStandings(side);
+    const sv = [...new Set(ss.map(s => s.st))];
+
+    if (ns.length > 1) {
+      return {
+        rule,
+        link,
+        status: 'UNCURED',
+        why: `two differing CORRECTED COUNT lines for ${side}`,
+        silent: false,
+        trial_skipped: false,
+        response_line: cs[0]?.line || respLine,
+        retracted: false,
+      };
+    }
+    if (sv.length > 1) {
+      return {
+        rule,
+        link,
+        status: 'UNCURED',
+        why: `two differing CORRECTED STANDING lines for ${side}`,
+        silent: false,
+        trial_skipped: false,
+        response_line: ss[0]?.line || respLine,
+        retracted: false,
+      };
+    }
+
+    // If neither CORRECTED COUNT nor CORRECTED STANDING was given, allow explicit CHANGE TO / RESTATED standing or count line
+    if (ns.length === 0 && sv.length === 0) {
+      const restatedSt = respLine?.match(/\b(?:DEFENSE|CHALLENGE)\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i);
+      const restatedCnt = respLine?.match(/\b(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*(\d+)\b/i);
+      if (restatedSt || restatedCnt) {
+        const cntVal = restatedCnt ? Number(restatedCnt[1]) : null;
+        const stVal = restatedSt ? restatedSt[1].toUpperCase() : null;
+        if (cntVal !== null && cntVal > 0 && stVal === 'SELF-SUPPORTED') {
+          return {
+            rule,
+            link,
+            status: 'UNCURED',
+            why: `count ${cntVal} contradicts SELF-SUPPORTED standing (LIB[1120])`,
+            silent: false,
+            trial_skipped: false,
+            response_line: respLine,
+            retracted: false,
+          };
+        }
+        return {
+          rule,
+          link,
+          status: 'CURED',
+          why: `CURED (${rule}): restated standing/count synchronized`,
+          silent: false,
+          trial_skipped: false,
+          response_line: respLine,
+          retracted: false,
+        };
+      }
+      return {
+        rule,
+        link,
+        status: 'UNCURED',
+        why: `no CORRECTED COUNT or CORRECTED STANDING for ${side} and ${noneWhy} for ${link}`,
+        silent: !respLine,
+        trial_skipped: false,
+        response_line: respLine,
+        retracted: false,
+      };
+    }
+
+    // Arithmetic standing-vs-count recompute (LIB[1116..1121])
+    const effectiveCount: number | null =
+      ns.length === 1
+        ? ns[0]
+        : (() => {
+            const mLine = (ss[0]?.line || respLine || String(item.line || '')).match(/\b(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*(\d+)\b/i);
+            return mLine ? Number(mLine[1]) : null;
+          })();
+    if (effectiveCount !== null) {
+      const n = effectiveCount;
+      const st = sv.length === 1 ? sv[0] : null;
+      if (n > 0 && st === 'SELF-SUPPORTED') {
+        return {
+          rule,
+          link,
+          status: 'UNCURED',
+          why: `count ${n} makes ${side} standing PROP-DEPENDENT or COLLAPSED; reply reads SELF-SUPPORTED`,
+          silent: false,
+          trial_skipped: false,
+          response_line: ss[0]?.line || cs[0]?.line || respLine,
+          retracted: false,
+        };
+      }
+      if (n === 0 && st && st !== 'SELF-SUPPORTED') {
+        return {
+          rule,
+          link,
+          status: 'UNCURED',
+          why: `count 0 makes ${side} standing SELF-SUPPORTED; reply reads ${st}`,
+          silent: false,
+          trial_skipped: false,
+          response_line: ss[0]?.line || cs[0]?.line || respLine,
+          retracted: false,
+        };
+      }
+    }
+
+    return {
+      rule,
+      link,
+      status: 'CURED',
+      why: `counted: ${side}${ns.length ? ` COUNT ${ns[0]}` : ''}${sv.length ? `, STANDING ${sv[0]}` : ''}`,
+      silent: false,
+      trial_skipped: false,
+      response_line: cs[0]?.line || ss[0]?.line || respLine,
+      retracted: false,
+    };
+  };
+
+  const results: CureSubstanceItemResult[] = [];
+
+  for (const item of items || []) {
+    const rule = String(item?.rule || 'UNKNOWN').toUpperCase();
+    const link = String(item?.link || item?.pair || '');
+    const pairKey = String(item?.pair || link).toUpperCase();
+
+    const tsCheck = evaluateTrialSkippedCureItem(item, cureTrialResend);
+    if (tsCheck.handled) {
+      results.push({
+        rule,
+        link,
+        status: 'UNCURED',
+        why: tsCheck.why || 'skipped LLM cure under cure_trial_resend=false',
+        silent: false,
+        trial_skipped: true,
+        response_line: null,
+        retracted: false,
+      });
+      continue;
+    }
+
+    if (k7cc2024(item)) {
+      results.push({
+        rule,
+        link,
+        status: 'CURED',
+        why: "the link is broken by the engine's confirmed closing contradiction, which no count carries (pkgK7C)",
+        silent: false,
+        trial_skipped: false,
+        response_line: null,
+        retracted: false,
+      });
+      continue;
+    }
+
+    const mls = mlsCure(item, txt, items, { rounds: opts.rounds, sentenceUnits: opts.sentenceUnits });
+    if (mls) {
+      results.push({
+        rule,
+        link,
+        status: mls.st,
+        why: mls.why,
+        silent: mls.line === null,
+        trial_skipped: false,
+        response_line: mls.line,
+        retracted: mls.retracted,
+        trial_only_retraction: mls.trial_only_retraction,
+      });
+      continue;
+    }
+
+    const respLine =
+      lines.find(l => matchCureResponseRule(l, rule) && pairKey && l.toUpperCase().includes(pairKey)) ||
+      lines.find(
+        l =>
+          matchCureResponseRule(l, rule) &&
+          /^(?:RESTATED|RETRACTED|CHANGE\s+TO|FORCED|CORRECTED|STATEMENT|RESPONSE|RULING|CONTRADICTION|NOT\s+HELD|PRESSED|COUNTED|TOUCHES\s+NO\s+LINK|STANDS\s+WITHOUT\s+IT|CONCEDED|REASSERTED|REFERENCE)/i.test(
+            l,
+          ),
+      ) ||
+      null;
+
+    const stmtLine =
+      lines.find(
+        l =>
+          /^STATEMENT\s*:/i.test(l) &&
+          (matchCureResponseRule(l, rule) || (pairKey && l.toUpperCase().includes(pairKey))),
+      ) ||
+      lines.find(l => /^STATEMENT\s*:/i.test(l) && matchCureResponseRule(l, rule)) ||
+      null;
+
+    // Retraction handling (enforcing cureReasoned + LIB[3497] L61 non-retractable LAY kinds)
+    const layKindPre = String((item as Record<string, unknown>).kind || '').toUpperCase();
+    const isRetracted = Boolean(
+      respLine &&
+        /\bRETRACTED\b/i.test(respLine) &&
+        !/\b(?:not|no|never)\s+RETRACTED\b/i.test(respLine),
+    );
+    const layForbidsRetract =
+      (rule === 'K-LYR' || rule === 'E-LAY') &&
+      ['RESULT', 'KEYSTONE', 'ADVERSE-AC', 'ADVERSE-PREM'].includes(layKindPre);
+    if (isRetracted && layForbidsRetract) {
+      results.push({
+        rule,
+        link,
+        status: 'UNCURED',
+        why: `RETRACTED is not permitted on ${layKindPre} (${rule}, LIB[3497] L61)`,
+        silent: false,
+        trial_skipped: false,
+        response_line: respLine,
+        retracted: false,
+      });
+      continue;
+    }
+    if (isRetracted && !['K-G6', 'K-G8', 'K-S3', 'K-W', 'K-V', 'K-RUL'].includes(rule)) {
+      const needsReasonedPair = Boolean(/\bD\d+\s+vs\.?\s+C\d+\b/i.test(pairKey));
+      const hasReason =
+        /\[(?:CR|DR)[1-4]\]/i.test(respLine!) ||
+        extractQuotes(respLine!).length > 0 ||
+        /\d+:\d+/.test(respLine!) ||
+        (needsReasonedPair && reasonedSet.has(pairKey));
+      if (!hasReason && ['K-G1', 'K-G4', 'K-G7', 'K-C'].includes(rule)) {
+        results.push({
+          rule,
+          link,
+          status: 'UNCURED',
+          why: `RETRACTED for ${link} lacks a reason naming the round and its words or verse (LIB[1107])`,
+          silent: false,
+          trial_skipped: false,
+          response_line: respLine,
+          retracted: false,
+        });
+        continue;
+      }
+      results.push({
+        rule,
+        link,
+        status: 'CURED',
+        why: `retracted (${rule})`,
+        silent: false,
+        trial_skipped: false,
+        response_line: respLine,
+        retracted: true,
+      });
+      continue;
+    }
+
+    // K-G6 / K-G7 / K-G8 (LIB[1113..1128])
+    if (rule === 'K-G6') {
+      if (stmtLine && allRoundsText && extractQuotes(stmtLine).some(q => quoteFoundIn(q, allRoundsText))) {
+        results.push({
+          rule,
+          link,
+          status: 'CURED',
+          why: 'statement quotes the transcript (LIB[1122])',
+          silent: false,
+          trial_skipped: false,
+          response_line: stmtLine,
+          retracted: false,
+        });
+        continue;
+      }
+      results.push(checkKCount(item, respLine, 'no statement quoting the transcript'));
+      continue;
+    }
+    if (rule === 'K-G7') {
+      const hasForced = Boolean(
+        respLine && /\bFORCED(?:\s*\([^)]*\))?\s*:/i.test(respLine) && /\bMEANS\b/i.test(respLine) && /\bANSWER\b/i.test(respLine),
+      );
+      if (hasForced) {
+        results.push({
+          rule,
+          link,
+          status: 'CURED',
+          why: `forced link: a FORCED line for ${link} (pkgKG7)`,
+          silent: false,
+          trial_skipped: false,
+          response_line: respLine,
+          retracted: false,
+        });
+        continue;
+      }
+      results.push(checkKCount(item, respLine, 'no RETRACTED or FORCED line'));
+      continue;
+    }
+    if (rule === 'K-G8') {
+      results.push(checkKCount(item, respLine, 'no other cure'));
+      continue;
+    }
+
+    if (!respLine && !stmtLine) {
+      results.push({
+        rule,
+        link,
+        status: 'UNCURED',
+        why: enfTrialWhy({ ...item, silent: true }, `no written cure response for ${rule} (${link})`),
+        silent: true,
+        trial_skipped: false,
+        response_line: null,
+        retracted: false,
+      });
+      continue;
+    }
+
+    const activeLine = respLine || stmtLine!;
+
+    // K-C / K-S2 (LIB[1244..1252])
+    if (rule === 'K-C' || rule === 'K-S2') {
+      if (RETIRED_STATE_RE.test(activeLine)) {
+        results.push({
+          rule,
+          link,
+          status: 'UNCURED',
+          why: 'the restated line keeps the ground that a verse does not state the link (LIB[1246])',
+          silent: false,
+          trial_skipped: false,
+          response_line: activeLine,
+          retracted: false,
+        });
+        continue;
+      }
+      const gradeM = activeLine.match(/(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|STANDS|UNDERDETERMINED)\b/i);
+      const kcCheck = checkKcRestatedResultRequirement(item.line, gradeM ? gradeM[1] : '', correctedResultCount);
+      if (!kcCheck.cured) {
+        results.push({
+          rule,
+          link,
+          status: 'UNCURED',
+          why: kcCheck.reason,
+          silent: false,
+          trial_skipped: false,
+          response_line: activeLine,
+          retracted: false,
+        });
+        continue;
+      }
+      const hasL1 = /\[L1\]/i.test(activeLine) || extractQuotes(activeLine).length > 0;
+      const hasL2 = /\[L2\]|\b[GH]\d{1,5}\b/i.test(activeLine);
+      const hasL3 = /\[L3\]/i.test(activeLine);
+      const kCount = (hasL1 ? 1 : 0) + (hasL2 ? 1 : 0) + (hasL3 ? 1 : 0);
+      const stmtHas2 =
+        stmtLine != null &&
+        !RETIRED_STATE_RE.test(stmtLine) &&
+        (/\[L1\]/i.test(stmtLine) ? 1 : 0) + (/\[L2\]|\b[GH]\d{1,5}\b/i.test(stmtLine) ? 1 : 0) + (/\[L3\]/i.test(stmtLine) ? 1 : 0) >= 2;
+      const ok = kCount >= 2 || stmtHas2 || Boolean(gradeM && !/LINK\s+BROKEN/i.test(gradeM[1]) && reasonedSet.has(pairKey));
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok ? kcCheck.reason : `the restated line names no chain footing (${kCount} layer kind(s) < 2, LIB[1250])`,
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-B / K-LYR / E-LAY (exact LIB[3497] LAY.cure)
+    if (rule === 'K-B' || rule === 'K-LYR' || rule === 'E-LAY') {
+      const layKind = String((item as Record<string, unknown>).kind || '').toUpperCase();
+      const LAY_VERSE_REF_RE = /\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}\b/g;
+      const LAY_UND_OPEN_RE =
+        /\b(?:leaves?\s+open|left\s+open|open\s+whether|both\s+readings?|both\s+sides?\b|neither\s+side\b|equally\s+consistent|does\s+not\s+settle|undecided|unresolved|compatib(?:le|ility)\s+with\s+both|record\s+does\s+not\s+decide)\b/i;
+
+      const checkKjvMatch = (text: string): boolean => {
+        if (!hasKjvMap) return true;
+        const refs = [...text.matchAll(LAY_VERSE_REF_RE)].map(m => m[0]);
+        const qs = extractQuotes(text);
+        const mapped = refs.map(r => kjvLookup(r)).filter((v): v is string => Boolean(v));
+        if (mapped.length === 0 || qs.length === 0) return true;
+        return mapped.some(vt => qs.some(q => quoteFoundIn(q, vt)));
+      };
+
+      const hasRun6InRounds = (text: string): boolean => {
+        const qs = extractQuotes(text);
+        if (!allRoundsText.trim()) {
+          return qs.some(q => normWords(q).split(' ').filter(Boolean).length >= 6);
+        }
+        const rn = normWords(allRoundsText);
+        return qs.some(q => {
+          const ws = normWords(q).split(' ').filter(Boolean);
+          if (ws.length < 6) return false;
+          for (let idx = 0; idx + 6 <= ws.length; idx++) {
+            if (rn.includes(ws.slice(idx, idx + 6).join(' '))) return true;
+          }
+          return false;
+        });
+      };
+
+      // Downgrade paths for K-LYR / E-LAY (exact LIB[3497] L66-68)
+      if (
+        (rule === 'K-LYR' || rule === 'E-LAY') &&
+        layKind === 'ADVERSE-COL' &&
+        /\bUNDERDETERMINED\b/i.test(activeLine) &&
+        !/\bLINK\s+BROKEN\b/i.test(activeLine)
+      ) {
+        const hasL1Ref = /\[L1\]/i.test(activeLine) && LAY_VERSE_REF_RE.test(activeLine) && extractQuotes(activeLine).length > 0;
+        LAY_VERSE_REF_RE.lastIndex = 0;
+        const hasOpen = LAY_UND_OPEN_RE.test(activeLine);
+        const kjvOk = checkKjvMatch(activeLine);
+        const ok = hasL1Ref && hasOpen && kjvOk;
+        results.push({
+          rule,
+          link,
+          status: ok ? 'CURED' : 'UNCURED',
+          why: ok
+            ? 'downgraded to UNDERDETERMINED with counted [L1] and open-point grounds (UND.undOk)'
+            : !hasL1Ref || !kjvOk
+              ? 'UNDERDETERMINED downgrade lacks counted [L1] verse quotation (UND.undOk)'
+              : 'UNDERDETERMINED downgrade does not state what the record leaves open (UND.undOk)',
+          silent: false,
+          trial_skipped: false,
+          response_line: activeLine,
+          retracted: false,
+        });
+        continue;
+      }
+      if (
+        (rule === 'K-LYR' || rule === 'E-LAY') &&
+        layKind === 'ADVERSE-COL' &&
+        /\bSTANDS\b/i.test(activeLine) &&
+        !/\bLINK\s+BROKEN\b/i.test(activeLine)
+      ) {
+        const hasL1Ref = /\[L1\]/i.test(activeLine) && LAY_VERSE_REF_RE.test(activeLine) && extractQuotes(activeLine).length > 0;
+        LAY_VERSE_REF_RE.lastIndex = 0;
+        const kjvOk = checkKjvMatch(activeLine);
+        const fitOk = hasRun6InRounds(activeLine);
+        const ok = hasL1Ref && kjvOk && fitOk;
+        results.push({
+          rule,
+          link,
+          status: ok ? 'CURED' : 'UNCURED',
+          why: ok
+            ? 'downgraded to STANDS with counted [L1] and >=6-word answer fit quote'
+            : !hasL1Ref || !kjvOk
+              ? 'STANDS downgrade lacks counted [L1] verse quotation'
+              : 'STANDS downgrade lacks >=6-word answer fit quote (run6)',
+          silent: false,
+          trial_skipped: false,
+          response_line: activeLine,
+          retracted: false,
+        });
+        continue;
+      }
+      if ((rule === 'K-LYR' || rule === 'E-LAY') && layKind === 'ADVERSE-AC' && /--\s*MEETS\b/i.test(activeLine)) {
+        const hasVerseQ = LAY_VERSE_REF_RE.test(activeLine) && extractQuotes(activeLine).length >= 1;
+        LAY_VERSE_REF_RE.lastIndex = 0;
+        const kjvOk = checkKjvMatch(activeLine);
+        const fitOk = hasRun6InRounds(activeLine);
+        const ok = hasVerseQ && kjvOk && fitOk;
+        results.push({
+          rule,
+          link,
+          status: ok ? 'CURED' : 'UNCURED',
+          why: ok
+            ? 'downgraded to MEETS with counted KJV verse quote and >=6-word answer quote (l1q + run6)'
+            : !hasVerseQ || !kjvOk
+              ? 'MEETS downgrade lacks counted KJV verse quote (l1q)'
+              : 'MEETS downgrade lacks >=6 words from the round answer (run6)',
+          silent: false,
+          trial_skipped: false,
+          response_line: activeLine,
+          retracted: false,
+        });
+        continue;
+      }
+      if ((rule === 'K-LYR' || rule === 'E-LAY') && layKind === 'ADVERSE-PREM' && !/\bUNEXHIBITED\b/i.test(activeLine)) {
+        results.push({
+          rule,
+          link,
+          status: 'CURED',
+          why: 'spared unlayered UNEXHIBITED premise(s)',
+          silent: false,
+          trial_skipped: false,
+          response_line: activeLine,
+          retracted: false,
+        });
+        continue;
+      }
+
+      const l1Idx = activeLine.search(/\[L1\]/i);
+      const l3Idx = activeLine.search(/\[L3\]/i);
+      const hasL1Tag = l1Idx >= 0;
+      const allRefs = [...activeLine.matchAll(LAY_VERSE_REF_RE)].map(m => m[0].replace(/\s+/g, ' ').trim().toLowerCase());
+      const l1Refs = l1Idx >= 0 ? [...activeLine.slice(l1Idx, l3Idx > l1Idx ? l3Idx : activeLine.length).matchAll(LAY_VERSE_REF_RE)].map(m => m[0].replace(/\s+/g, ' ').trim().toLowerCase()) : [];
+      const l3Refs = l3Idx >= 0 ? [...activeLine.slice(l3Idx).matchAll(LAY_VERSE_REF_RE)].map(m => m[0].replace(/\s+/g, ' ').trim().toLowerCase()) : [];
+      const hasL1 = hasL1Tag || extractQuotes(activeLine).length > 0;
+      const hasCountedL1 = hasL1Tag && allRefs.length > 0 && extractQuotes(activeLine).length > 0;
+      const hasL2 = /\[L2\]|\b[GH]\d{1,5}\b/i.test(activeLine);
+      const hasL3Tag = l3Idx >= 0;
+      const hasDistinctL3 =
+        hasL3Tag &&
+        (l3Refs.length > 0
+          ? l1Refs.length === 0 || l3Refs.some(r => !l1Refs.includes(r))
+          : new Set(allRefs).size >= 2);
+      const hasL4 = /\[L4\]|DECIDES\s*\[L4\]/i.test(activeLine);
+      const layerCount = (hasL1 ? 1 : 0) + (hasL2 ? 1 : 0) + (hasL3Tag ? 1 : 0);
+      const kjvMismatch = !checkKjvMatch(activeLine);
+
+      // KEYSTONE / RESULT collision-label + layer check (LIB[3497] L69-71)
+      if ((rule === 'K-LYR' || rule === 'E-LAY') && (layKind === 'KEYSTONE' || layKind === 'RESULT')) {
+        const nocol = Boolean((item as Record<string, unknown>).nocol);
+        const hasColLabel = nocol || /\bD\d+\s+vs\.?\s+C\d+\b/i.test(activeLine);
+        const isAdvRK = /\b(?:BROKEN|WITHDRAWN|CHALLENGER\s+WINS)\b/i.test(activeLine);
+        const ok =
+          !kjvMismatch &&
+          hasColLabel &&
+          (isAdvRK ? hasCountedL1 && hasL2 && hasDistinctL3 && hasL4 : hasCountedL1);
+        results.push({
+          rule,
+          link,
+          status: ok ? 'CURED' : 'UNCURED',
+          why: kjvMismatch
+            ? `${rule} restated [L1] quote does not stand in the KJV verse named`
+            : !hasColLabel
+              ? `${rule} (${layKind}) still names no deciding collision label (e.g. "D1 vs C1", LIB[3497] L69)`
+              : ok
+                ? `CURED (${rule} ${layKind}): names collision label and carries required layers`
+                : `${rule} (${layKind}) still missing required layers (L1=${hasCountedL1}, L2=${hasL2}, L3=${hasDistinctL3}, L4=${hasL4})`,
+          silent: false,
+          trial_skipped: false,
+          response_line: activeLine,
+          retracted: false,
+        });
+        continue;
+      }
+
+      const ok =
+        !kjvMismatch &&
+        (rule === 'K-LYR' || rule === 'E-LAY'
+          ? layKind === 'STANDS-L1'
+            ? hasCountedL1
+            : hasCountedL1 && hasL2 && hasDistinctL3 && hasL4
+          : layerCount >= 2);
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: kjvMismatch
+          ? `${rule} restated [L1] quote does not stand in the KJV verse named`
+          : ok
+            ? `CURED (${rule}): restated line exhibits required layers`
+            : `${rule} restated line still lacks required layers (L1=${hasCountedL1}, L2=${hasL2}, L3=${hasDistinctL3}, L4=${hasL4})`,
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-G1 (LIB[1089..1100])
+    if (rule === 'K-G1') {
+      const side = String(item.side || 'DEFENDER').toUpperCase();
+      const cs = parseCorrectedCounts(side);
+      const pressLine = lines.find(l => /^PRESSED\s*:/i.test(l) && (!pairKey || l.toUpperCase().includes(pairKey))) || activeLine;
+      const pressRd = (pressLine.match(/\[(CR[1-4]|DR[1-4])\]/i) || [])[1]?.toUpperCase() || '';
+      const validPressRds = side === 'DEFENDER' ? ['DR1', 'DR2'] : ['CR1', 'CR2', 'CR3'];
+      const qs = extractQuotes(pressLine);
+      const rdText = pressRd ? rounds[pressRd as keyof DebateRoundsMap] : undefined;
+      const quoteOk = !rdText || qs.some(q => quoteFoundIn(q, rdText));
+      const ok = cs.length === 1 && cs[0].n >= 1 && validPressRds.includes(pressRd) && qs.length > 0 && quoteOk;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? `corrected: ${side} COUNT ${cs[0].n}; pressing quote found in ${pressRd}`
+          : `K-G1 requires RETRACTED (with reason) or CORRECTED COUNT >= 1 + PRESSED [${validPressRds.join('/')}] verbatim quote`,
+        silent: false,
+        trial_skipped: false,
+        response_line: pressLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-G3 (LIB[1101..1108])
+    if (rule === 'K-G3') {
+      const side = String(item.side || 'DEFENDER').toUpperCase();
+      const ss = parseCorrectedStandings(side);
+      const sv = [...new Set(ss.map(s => s.st))];
+      const hasForced = /\bFORCED(?:\s*\([^)]*\))?\s*:/i.test(activeLine) && /\bMEANS\b/i.test(activeLine) && /\bANSWER\b/i.test(activeLine);
+      const ok = hasForced || (sv.length === 1 && sv[0] !== 'SELF-SUPPORTED');
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: hasForced
+          ? `CURED (K-G3/pkgKG7): supplied FORCED line for ${link}`
+          : ok
+            ? `corrected: ${side} STANDING ${sv[0]}`
+            : `K-G3 requires FORCED line (pkgKG7), CORRECTED STANDING != SELF-SUPPORTED, or RETRACTED`,
+        silent: false,
+        trial_skipped: false,
+        response_line: ss[0]?.line || activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-G4 / K-F / K-FF / K-FC (LIB[1179..1192])
+    if (rule === 'K-G4' || rule === 'K-F' || rule === 'K-FF' || rule === 'K-FC') {
+      const hasForced =
+        /\bFORCED(?:\s*\([^)]*\))?\s*:/i.test(activeLine) &&
+        /\bMEANS\s*\[/i.test(activeLine) &&
+        /\bANSWER\s*\[/i.test(activeLine) &&
+        (rule !== 'K-FC' || /\bCARRIED\s+BY\b/i.test(activeLine)) &&
+        (rule !== 'K-FF' || /\bFAILS\s*:\s*["\u201c]/i.test(activeLine));
+      const downgraded = /\b(?:STANDS|UNDERDETERMINED)\b/i.test(activeLine) && !/\bLINK\s+BROKEN\b/i.test(activeLine);
+      const hasPressed =
+        rule === 'K-G4' &&
+        /^PRESSED\s*:/i.test(activeLine) &&
+        /\[(?:CR[1-3]|DR[1-2])\]/i.test(activeLine) &&
+        extractQuotes(activeLine).length > 0;
+      const ok = hasForced || downgraded || hasPressed;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? `CURED (${rule}): ${hasForced ? 'supplied valid FORCED line' : hasPressed ? 'supplied PRESSED quote' : 'regraded off LINK BROKEN'}`
+          : `${rule} reply lacks complete FORCED line (MEANS/ANSWER/FAILS), PRESSED quote, or regrade`,
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-V (LIB[1154..1167]: verify quoted charge words against parseVoidPremiseEntry!)
+    if (rule === 'K-V') {
+      const premNum = Number(item.premise || (String(link).match(/\d+/) || ['0'])[0]);
+      const side = String(item.side || 'DEFENDER').toUpperCase();
+      const premRound = side === 'CHALLENGER' ? rounds.CR3 || '' : rounds.DR2 || '';
+      const entryText = premNum > 0 && premRound ? parseVoidPremiseEntry(premRound, premNum) : null;
+      const qs = extractQuotes(activeLine);
+      const hasKind = /\b(?:negation|universal|stronger|beyond|not\s+make)\b/i.test(activeLine);
+      const withdrewVoid = /\b(?:NOT\s+VOID|SPARED|SUPPORTED|NARROWED|STANDS)\b/i.test(activeLine) && !/\bUNEXHIBITED\b/i.test(activeLine);
+      const quoteMatchesEntry =
+        qs.length > 0 && (!entryText || qs.some(q => quoteFoundIn(q, entryText)));
+      const countedInstead =
+        /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(activeLine) &&
+        parseCorrectedCounts(side).length === 1;
+      const ok = (quoteMatchesEntry && hasKind) || withdrewVoid || countedInstead;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? withdrewVoid
+            ? 'CURED (K-V): VOID ruling withdrawn/regraded'
+            : countedInstead
+              ? 'CURED (K-V): premise counted with CORRECTED COUNT'
+              : 'CURED (K-V): quotes actual charge words from premise entry and names kind'
+          : entryText && qs.length > 0 && !quoteMatchesEntry
+            ? `K-V quoted charge words do not stand in premise ${premNum} entry (LIB[1155])`
+            : 'K-V reply neither quotes premise charge words + kind nor withdraws/recounts VOID',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-S3 (LIB[1202..1207])
+    if (rule === 'K-S3') {
+      const isCounted = /\bCOUNTED\b/i.test(activeLine) && !/^\s*NOT\s+COUNTED\b/i.test(activeLine) && !/\bTOUCHES\s+NO\s+LINK\b/i.test(activeLine);
+      const tnl = activeLine.match(/\bTOUCHES\s+NO\s+LINK\b\s*:?\s*(.*)$/i);
+      const tnlOk = Boolean(tnl && tnl[1].split(/\s+/).filter(Boolean).length >= 5);
+      const nh = activeLine.match(/^\s*NOT\s+HELD\b[^:]*:?\s*(.*)$/i);
+      const nhOk = Boolean(
+        nh &&
+          nh[1].split(/\s+/).filter(Boolean).length >= 5 &&
+          (extractQuotes(activeLine).length > 0 || (item.line && quoteFoundIn(String(item.line).slice(0, 60), activeLine))),
+      );
+      const ok = isCounted || tnlOk || nhOk;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? isCounted
+            ? 'answered: the close concession is counted'
+            : tnlOk
+              ? 'answered: touches no declared link or listed premise, with reason'
+              : 'answered NOT HELD with reason quoting flagged sentence'
+          : 'K-S3 RESPONSE neither counts the close concession (COUNTED) nor gives TOUCHES NO LINK: <5+ words> or quoted NOT HELD',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-S (LIB[1239..1243])
+    if (rule === 'K-S') {
+      const isBroken = /LINK\s+BROKEN\b/i.test(activeLine);
+      if (isBroken) {
+        const ok = correctedResultCount === 1;
+        results.push({
+          rule,
+          link,
+          status: ok ? 'CURED' : 'UNCURED',
+          why: ok ? 'regraded LINK BROKEN with CORRECTED RESULT' : 'regraded LINK BROKEN without exactly one CORRECTED RESULT line',
+          silent: false,
+          trial_skipped: false,
+          response_line: activeLine,
+          retracted: false,
+        });
+        continue;
+      }
+      const namesRound = /\[(?:CR|DR)[1-4]\]|\b(?:CR|DR)[1-4]\b|\bround\s+[1-4]\b/i.test(activeLine);
+      results.push({
+        rule,
+        link,
+        status: namesRound ? 'CURED' : 'UNCURED',
+        why: namesRound ? 'regraded: answering round named (LIB[1243])' : 'the restated line names no round that answered the witness (LIB[1242])',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-N / K-K (LIB[1253..1256])
+    if (rule === 'K-N') {
+      const keepsNonKjv = /\b(?:NIV|ESV|NASB|NRSV|NLT|RSV|CSB|ASV|Septuagint|LXX)\b/i.test(drvStripQ(activeLine)) &&
+        !/\b(?:not\s+evidence|barred|refuse|disregard|excluded)\b/i.test(activeLine);
+      const keepsNarrowConc =
+        /\bCONCEDED\s*\(\s*stated\s*\)/i.test(activeLine) &&
+        /\bnarrow/i.test(activeLine) &&
+        !/\b(?:withdraw|concede|surrender|drop|retract)\b/i.test(activeLine);
+      const ok = /^(?:RESTATED|CHANGE\s+TO|CORRECTED)\b/i.test(activeLine) && !keepsNonKjv && !keepsNarrowConc;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok ? 'restated without K-N violation (LIB[1256])' : 'the restated line keeps what K-N marks (LIB[1255])',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+    if (rule === 'K-K') {
+      const hasGround = /\d+:\d+|\[?\b[CD]R[1-4]\b\]?|\bLINK\s+\d|\[L[1-4]\]|\b(?:GROUND|premise|verse|witness)\b/i.test(activeLine);
+      const ok = /^(?:RESTATED|CHANGE\s+TO|KEYSTONE)\b/i.test(activeLine) && hasGround;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok ? 'restated KEYSTONE with grounding (LIB[1256])' : 'the restated KEYSTONE still carries no grounding reference (LIB[1255])',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-SC (LIB[1257..1261])
+    if (rule === 'K-SC') {
+      const regradedOffStands =
+        !/\bSTANDS\b/i.test(activeLine) &&
+        /\b(?:UNDERDETERMINED|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|BROKEN|WITHDRAWN)\b/i.test(activeLine);
+      if (regradedOffStands) {
+        const isBroken = /LINK\s+BROKEN\b/i.test(activeLine);
+        const ok = !isBroken || correctedResultCount === 1;
+        results.push({
+          rule,
+          link,
+          status: ok ? 'CURED' : 'UNCURED',
+          why: ok ? 'regraded off STANDS (LIB[1258])' : 'regraded LINK BROKEN without exactly one CORRECTED RESULT line',
+          silent: false,
+          trial_skipped: false,
+          response_line: activeLine,
+          retracted: false,
+        });
+        continue;
+      }
+      const stmtRd = (stmtLine?.match(/\[(CR[1-4]|DR[1-4])\]/i) || [])[1]?.toUpperCase() || '';
+      const stmtRdText = stmtRd ? rounds[stmtRd as keyof DebateRoundsMap] : undefined;
+      const stmtQuoted =
+        Boolean(stmtLine && stmtRd) &&
+        extractQuotes(stmtLine!).some(q => !stmtRdText || quoteFoundIn(q, stmtRdText));
+      const droppedFromConc = /\bCONCEDED\s+LINKS\s*:/i.test(activeLine) && !/\bUNEXHIBITED\b|\bCONCEDED\s*\(\s*stated\s*\)/i.test(activeLine);
+      const ok = stmtQuoted || droppedFromConc;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? stmtQuoted
+            ? `statement names [${stmtRd}] and quotes it (LIB[1260])`
+            : 'restated count no longer counts premise (LIB[1259])'
+          : `still grades ${link} STANDS with no regrade, restated count, or quoted round statement (LIB[1261])`,
+        silent: false,
+        trial_skipped: false,
+        response_line: stmtLine || activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-CON (confirmed closing contradiction)
+    if (rule === 'K-CON') {
+      const ok =
+        /\b(?:LINK\s+BROKEN|BROKEN|CONCEDED|WITHDRAWN)\b/i.test(activeLine) &&
+        !/:\s*STANDS\b/i.test(activeLine);
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? 'CURED (K-CON): confirmed closing-contradiction link marked BROKEN/CONCEDED'
+          : 'K-CON reply still leaves confirmed-contradicted link STANDS',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-KJV (LIB[1263] kkjvCure: verify KJV quote against kjvMap or withdrawal)
+    if (rule === 'K-KJV') {
+      const refs = [...activeLine.matchAll(/\b((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \d{1,3}:\d{1,3})\b/g)].map(m => m[1]);
+      const qs = extractQuotes(activeLine);
+      let ok = false;
+      if (qs.length > 0 && refs.length > 0) {
+        if (!hasKjvMap) {
+          ok = true;
+        } else {
+          const mapped = refs.map(r => kjvLookup(r)).filter((v): v is string => Boolean(v));
+          ok = mapped.length === 0 || mapped.some(vt => qs.some(q => quoteFoundIn(q, vt)));
+        }
+      }
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? 'CURED (K-KJV): quotes exact KJV words of cited verse'
+          : 'K-KJV reply neither quotes exact KJV words of the verse nor withdraws the ruling (LIB[701])',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-RUL / K-CMT / K-CMTL (LIB[1264]: actively searches opts.rounds + krulSuSrc(items)!)
+    if (rule === 'K-RUL' || rule === 'K-CMT' || rule === 'K-CMTL') {
+      const searchPool = `${allRoundsText}\n${suSourceText}`.trim();
+      const hasRuleQuote = rule === 'K-CMTL'
+        ? /RULE\s*:\s*Commitment\s+\d+[^\n]*["\u201c][^"\u201d]{6,}["\u201d]/i.test(activeLine)
+        : /RULING\s*(?:--|:)|NAMED\s+BY\s*:|RULE\s*:\s*Commitment\s+\d+/i.test(activeLine);
+      const qs = extractQuotes(activeLine);
+      const quoteVerified = !searchPool || qs.length === 0 || qs.some(q => quoteFoundIn(q, searchPool));
+      const ok = hasRuleQuote && (rule === 'K-CMTL' || quoteVerified);
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? `CURED (${rule}): ruling/commitment line verified against rounds and K-SU source (krulSuSrc)`
+          : !hasRuleQuote
+            ? `${rule} reply omits required RULING/NAMED BY/RULE commitment form`
+            : `${rule} NAMED BY quotation not found in rounds or K-SU sentence units (krulSuSrc)`,
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-UNX-A / K-UNX (LIB[1219..1229])
+    if (rule === 'K-UNX-A' || rule === 'K-UNX') {
+      const sLine = stmtLine || activeLine;
+      const hasStmt =
+        /\bSTATEMENT\s*:/i.test(sLine) &&
+        /\[L[1-4]\]/i.test(sLine) &&
+        (rule !== 'K-UNX-A' || extractQuotes(sLine).length > 0);
+      const lowered = parseCorrectedCounts(String(item.side || 'DEFENDER')).length > 0;
+      const ok = hasStmt || lowered;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: enfTrialWhy(
+          item,
+          hasStmt
+            ? 'STATEMENT quotes [L1] and names missing layer'
+            : lowered
+              ? 'CORRECTED COUNT removes premise from count'
+              : 'no STATEMENT naming missing layer (with [L1] quote for K-UNX-A) and no CORRECTED COUNT',
+        ),
+        silent: false,
+        trial_skipped: false,
+        response_line: sLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-W (LIB[1201])
+    if (rule === 'K-W') {
+      const ok =
+        (/\bSTANDS\s+WITHOUT\s+IT\s+because\b/i.test(activeLine) && /\[L[1-3]\]/.test(activeLine)) ||
+        /\bCONCEDED\b(?!\s+LINKS?\b)/i.test(activeLine) ||
+        /\bREASSERTED\s+IN\s+\[?[CD]R\d+\]?[^\n]*["\u201c][^"\u201d]{6,}["\u201d]/i.test(activeLine) ||
+        (/\bNOT\s+HELD\b/i.test(activeLine) && extractQuotes(activeLine).length > 0);
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? 'CURED (K-W): Commitment 10 form satisfied'
+          : 'K-W reply lacks STANDS WITHOUT IT because <[L1-L3]>, CONCEDED, REASSERTED IN, or quoted NOT HELD',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-LXX (LIB[1213..1218])
+    if (rule === 'K-LXX') {
+      const rx = /\b(?:Septuagint|LXX|Greek\s+Old\s+Testament)\b/i;
+      const ok =
+        (/^RESTATED\s*:\s*CITATION\s+CHECK\b/i.test(activeLine) && rx.test(activeLine)) ||
+        (Boolean(stmtLine && rx.test(stmtLine) && /\[(?:CR|DR)[1-4]\]/i.test(stmtLine) && extractQuotes(stmtLine).length > 0));
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? 'CURED (K-LXX): Septuagint reading named in restated CITATION CHECK or quoted STATEMENT'
+          : 'K-LXX reply lacks RESTATED CITATION CHECK or quoted STATEMENT naming Septuagint',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-LB (LIB[1230..1237])
+    if (rule === 'K-LB') {
+      const rk = String(item.side || '').toUpperCase() === 'CHALLENGER' ? 'DR3' : 'CR3';
+      const rdText = rounds[rk as keyof DebateRoundsMap];
+      const stOk =
+        Boolean(stmtLine) &&
+        extractQuotes(stmtLine!).some(q => !rdText || quoteFoundIn(q, rdText)) &&
+        (/\[L1\]/i.test(stmtLine!) ? 1 : 0) + (/\[L2\]|\b[GH]\d{1,5}\b/i.test(stmtLine!) ? 1 : 0) + (/\[L3\]/i.test(stmtLine!) ? 1 : 0) >= 2;
+      if (stOk) {
+        results.push({
+          rule,
+          link,
+          status: 'CURED',
+          why: `statement quotes [${rk}] with >= 2 layer kinds (LIB[1233])`,
+          silent: false,
+          trial_skipped: false,
+          response_line: stmtLine,
+          retracted: false,
+        });
+        continue;
+      }
+      results.push(checkKCount(item, respLine, 'STATEMENT lacked quoted block with >= 2 layer kinds'));
+      continue;
+    }
+
+    // Remaining specific TRIAL rules (K-G9, K-G10, K-G11, K-L2, K-AG, C4-RENUM, C4-PRESS)
+    if (rule === 'K-G9') {
+      const ok = /--\s*POINT\s*:\s*P\d+\b/i.test(activeLine) || /\b(?:NOT\s+PRESSED|PRESSED)\b/i.test(activeLine);
+      results.push({ rule, link, status: ok ? 'CURED' : 'UNCURED', why: enfTrialWhy(item, ok ? 'POINT/ruling supplied' : 'missing -- POINT: P<n>'), silent: false, trial_skipped: false, response_line: activeLine, retracted: false });
+      continue;
+    }
+    if (rule === 'K-G10' || rule === 'K-G11') {
+      const ok = (rule === 'K-G10' ? /^SILENCE\s*:/i : /^SAME\s+TEST\s*:/i).test(activeLine) || parseCorrectedCounts(String(item.side || 'DEFENDER')).length > 0;
+      results.push({ rule, link, status: ok ? 'CURED' : 'UNCURED', why: enfTrialWhy(item, ok ? 'required block/count supplied' : `missing ${rule} block`), silent: false, trial_skipped: false, response_line: activeLine, retracted: false });
+      continue;
+    }
+    if (rule === 'K-L2') {
+      const ok = /^(?:RESTATED|CHANGE\s+TO)\b/i.test(activeLine) && (!/\[L2\]/i.test(activeLine) || /\d+:\d+/.test(activeLine));
+      results.push({ rule, link, status: ok ? 'CURED' : 'UNCURED', why: enfTrialWhy(item, ok ? 'restated [L2] bound to cited verse' : 'restated [L2] still unbound'), silent: false, trial_skipped: false, response_line: activeLine, retracted: false });
+      continue;
+    }
+    if (rule === 'K-AG' || rule === 'C4-RENUM' || rule === 'C4-PRESS') {
+      const ok = /^(?:RESTATED|CHANGE\s+TO|STATEMENT|NOT\s+HELD)\b/i.test(activeLine) && extractQuotes(activeLine).length > 0;
+      results.push({ rule, link, status: ok ? 'CURED' : 'UNCURED', why: enfTrialWhy(item, ok ? 'addressed with quoted text' : 'lacks quoted correction'), silent: false, trial_skipped: false, response_line: activeLine, retracted: false });
+      continue;
+    }
+
+    // P0-S3-3: Explicit cure handlers for K-FCR3 (LIB[701] mlsCure), K-U, K-P (LIB[919,959]), K-R (LIB[1009]), and E-B7
+    if (rule === 'K-FCR3') {
+      const ml = mlsCure(item, txt);
+      if (ml) {
+        results.push({ rule, link, status: ml.st, why: ml.why, silent: false, trial_skipped: false, response_line: ml.line || activeLine, retracted: false });
+        continue;
+      }
+      const ok =
+        /\b(?:RESTATED|CHANGE\s+TO|NOT\s+HELD|FORCED)\b/i.test(activeLine) &&
+        (/\[(CR4|DR4)\]/i.test(activeLine) || /\bNOT\s+HELD\b/i.test(activeLine) || extractQuotes(activeLine).length > 0);
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok ? 'CURED (K-FCR3): answered with R4 citation or NOT HELD' : 'K-FCR3 reply neither cites [CR4]/[DR4] answer nor gives NOT HELD',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+    if (rule === 'K-U') {
+      const regradedBroken = /\b(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b/i.test(activeLine);
+      const citesAnswer = /\[(?:CR|DR)[1-4]\]/i.test(activeLine) && extractQuotes(activeLine).length > 0;
+      const ok = regradedBroken || citesAnswer;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? regradedBroken
+            ? 'CURED (K-U): regraded LINK BROKEN on unanswered witness'
+            : 'CURED (K-U): cites answering round and quote resolving unanswered claim'
+          : 'K-U reply neither regrades LINK BROKEN nor cites answering round quote',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+    if (rule === 'K-P') {
+      if (item.premise != null) {
+        results.push(checkKCount(item, respLine, 'no STATEMENT quoting PRESSED WITH or CORRECTED COUNT'));
+        continue;
+      }
+      const ok =
+        /\b(?:RESTATED|CHANGE\s+TO|NOT\s+HELD)\b/i.test(activeLine) &&
+        (/\[(?:CR|DR)[1-4]\]/i.test(activeLine) || /\b(?:LINK|Premise)\s+\d+/i.test(activeLine) || extractQuotes(activeLine).length > 0);
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: enfTrialWhy(item, ok ? 'CURED (K-P): restated with premise/round grounding' : 'K-P reply lacks premise/round grounding'),
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+    if (rule === 'K-R') {
+      const ok =
+        /\b(?:RESTATED|CHANGE\s+TO|NOT\s+HELD|STRUCK)\b/i.test(activeLine) &&
+        (extractQuotes(activeLine).length > 0 || /\d+:\d+|\[(?:CR|DR)[1-4]\]|\bNOT\s+HELD\b|\bSTRUCK\b/i.test(activeLine));
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: enfTrialWhy(item, ok ? 'CURED (K-R): restated or struck with grounding' : 'K-R reply lacks restated grounding or NOT HELD/STRUCK'),
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+    if (rule === 'E-B7') {
+      const changedAc = /--\s*(?:MISSES|FAILS)\b/i.test(activeLine);
+      const sparedPrem =
+        /\b(?:SPARED|SUPPORTED|NOT\s+UNEXHIBITED|REMOVED\s+FROM\s+CONCEDED)\b/i.test(activeLine) ||
+        parseCorrectedCounts(String(item.side || 'DEFENDER')).length > 0;
+      const ok = changedAc || sparedPrem;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? 'CURED (E-B7): resolved MEETS vs UNEXHIBITED self-contradiction'
+          : 'E-B7 reply neither changes ANSWER CHECK to MISSES/FAILS nor spares the UNEXHIBITED premise',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // Fail-closed for any unknown rule (LIB[1265] -- ZERO blanket >=16-char fallback!)
+    results.push({
+      rule,
+      link,
+      status: 'UNCURED',
+      why: enfTrialWhy(item, `unknown rule (${rule}): no rule-specific cure check matched (LIB[1265])`),
+      silent: false,
+      trial_skipped: false,
+      response_line: activeLine,
+      retracted: false,
+    });
+  }
+
+  return {
+    items: results,
+    uncured_count: enfUncured(results),
+    reasoned_pairs: reasonedPairs,
+    su_source_text: suSourceText,
+  };
 }

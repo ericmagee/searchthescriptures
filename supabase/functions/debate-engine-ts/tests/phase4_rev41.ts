@@ -135,9 +135,15 @@ assert(
   const explicitCount =
     sysBlocks.filter(b => 'cache_control' in b).length +
     msgBlocks[0].content.filter(b => 'cache_control' in b).length;
+  const anthNormalMsgs = anthNormal.req_body.messages as Array<{ role: string; content: Array<{ text?: string }> }>;
   assert(
     (anthNormal.req_body.cache_control as { ttl?: string })?.ttl === '1h'
-    && Array.isArray(anthNormal.req_body.messages) && (anthNormal.req_body.messages as unknown[]).length === 2
+    && Array.isArray(anthNormalMsgs)
+    && anthNormalMsgs.length === 1
+    && anthNormalMsgs[0].role === 'user'
+    && Array.isArray(anthNormalMsgs[0].content)
+    && anthNormalMsgs[0].content.some(b => b.text === 'u1')
+    && anthNormalMsgs[0].content.some(b => b.text === 'Extra sys folded to user')
     && anthOneShot.is_one_shot
     && !('cache_control' in anthOneShot.req_body)
     && !(anthOneShot.req_body.system as Array<Record<string, unknown>>)[0].cache_control
@@ -145,7 +151,7 @@ assert(
     && !('cache_control' in anthTail.req_body)
     && Boolean((anthTail.req_body.system as Array<Record<string, unknown>>)[0].cache_control)
     && explicitCount === 3,
-    'P4-M1b: Anthropic 1h TTL, extra-sys folding, OneShot strip, TerminalTail explicit sys mark, and 3-explicit breakpoint cap',
+    'P4-M1b: Anthropic 1h TTL, extra-sys folded into merged user turn, OneShot strip, TerminalTail explicit sys mark, and 3-explicit breakpoint cap',
   );
 
   // B2(a): all 8 direct vendor prefix strips + Anthropic dot-to-dash version normalization

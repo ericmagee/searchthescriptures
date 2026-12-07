@@ -18,6 +18,7 @@ import {
   enfLive,
   enfStatus,
   hasKsuCompanionInRound,
+  k7cc2024,
   krulText,
   scanForcedR3WhenR4Answers,
   type CureRuleItemLike,
@@ -826,21 +827,12 @@ export function runDeterministicCureAudit(
   }
 
   // ---------------------------------------------------------------------------
-  // 8. E-B7 (LIVE): Self-contradiction scan with rounds
+  // 8. E-B7 self-contradiction telemetry (live n8n runs E-B7 ONLY in Send-Back/Gate,
+  //    NOT Panel Cure; compute b7_hits and audit marks without pushing into drv_items)
   // ---------------------------------------------------------------------------
   const b7Hits = b7Scan(judgeText, rounds);
   for (const hit of b7Hits) {
-    pushItem(
-      'E-B7',
-      {
-        side: hit.side,
-        link: `${hit.side}:${hit.n}`,
-        premise: hit.n,
-        line: hit.ac[0] || hit.line,
-        why: `Self-contradiction on ${hit.side} Premise ${hit.n} (${hit.verses}): ANSWER CHECK grades MEETS while premise is UNEXHIBITED (ruling 421)`,
-      },
-      `[AUDIT v50: E-B7 self-contradiction on ${hit.side} Premise ${hit.n} (${hit.verses})]`,
-    );
+    marks.push(`[AUDIT v50: E-B7 self-contradiction on ${hit.side} Premise ${hit.n} (${hit.verses})]`);
   }
 
   // ---------------------------------------------------------------------------
@@ -877,7 +869,131 @@ export function runDeterministicCureAudit(
   }
 
   // ---------------------------------------------------------------------------
-  // 10. TRIAL RULES (recorded cleanly, stripped from LLM cure when cure_trial_resend=false)
+  // 10. K-N (LIB[711] knLines + non-KJV), K-S (LIB[773]), K-G3/pkgKG7, K-K (LIB[720])
+  //     (Note: pkgLAY / scanPkgLayFourLayerProof runs in Send Back Build as E-LAY per
+  //     exact Rev 49 LIB[2912] placement, AFTER PANEL_CURING & ENFORCERS -- never here.)
+  // ---------------------------------------------------------------------------
+
+  // K-N (LIVE, LIB[711] knLines + Commitment 12 non-KJV/LXX footing):
+  // (a) Premise counted CONCEDED (stated) on words that only narrow a limb without surrendering it
+  const KN_NARROW_RE = /\b(?:narrow(?:s|ed|ing)?|qualif(?:y|ies|ied)|limit(?:s|ed|ing)?|clarif(?:y|ies|ied)|refin(?:e|es|ed)|bound(?:s|ed)?\s+(?:the|its|my)|in\s+part\s+only|only\s+as\s+to)\b/i;
+  const KN_SURR_RE = /\b(?:withdraw(?:s|n|ing)?|withdrew|conced(?:e|es|ed|ing)|surrender(?:s|ed)?|abandon(?:s|ed)?|drop(?:s|ped)?|retract(?:s|ed)?|give[sn]?\s+up|gave\s+up|cannot\s+sustain|no\s+longer\s+claim)\b/i;
+  for (const [sd, cLine] of [
+    ['DEFENDER', dConcLine],
+    ['CHALLENGER', cConcLine],
+  ] as const) {
+    if (!cLine) continue;
+    const label = sd === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS';
+    for (const seg of cLine.split(/;|\.(?=\s|$)/)) {
+      if (!/\bCONCEDED\s*\(\s*stated\s*\)/i.test(seg)) continue;
+      const qs = [...seg.matchAll(/["\u201c]([^"\u201d\n]{4,300})["\u201d]/g)].map(m => m[1]);
+      if (qs.length > 0 && qs.every(q => KN_NARROW_RE.test(q) && !KN_SURR_RE.test(q))) {
+        const pm = seg.match(/\bpremise\s+(\d+)\b/i);
+        pushItem(
+          'K-N',
+          {
+            side: sd,
+            link: label,
+            premise: pm ? Number(pm[1]) : undefined,
+            line: cLine,
+            why: `${label} counts premise ${pm ? pm[1] : '?'} CONCEDED (stated) on words that narrow a limb; a narrowing is not a concession (LIB[711])`,
+          },
+          `[AUDIT v23: DEBATE RULE VIOLATION (K-N) -- ${label} counts narrowing as CONCEDED (stated)]`,
+        );
+      }
+    }
+  }
+  // (b) Non-1611-KJV translation / Septuagint cited as scripture footing on a deciding line
+  const NON_KJV_FOOTING_RE = /\b(?:NIV|ESV|NASB|NRSV|NLT|RSV|CSB|ASV|Septuagint|LXX)\b/i;
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    if (/^(?:D\d+\s+vs\.?\s+C\d+|FORCED|RESULT|KEYSTONE|RULING|ANSWER\s+CHECK)\b/i.test(clean)) {
+      if (NON_KJV_FOOTING_RE.test(drvStripQ(clean)) && !/\b(?:not\s+evidence|not\s+footing|barred|refuse|disregard|inadmissible|excluded)\b/i.test(clean)) {
+        pushItem(
+          'K-N',
+          {
+            side: 'JUDGE',
+            link: 'NON-KJV FOOTING',
+            line,
+            why: 'Deciding line cites a non-1611-KJV translation or Septuagint (LXX) as footing (Commitment 12)',
+          },
+          '[AUDIT v50: DEBATE RULE VIOLATION (K-N) -- non-KJV / LXX cited as footing]',
+        );
+        break;
+      }
+    }
+  }
+
+  // K-S (LIVE, LIB[773]):
+  // (a) STANDS / UNDERDETERMINED resting on single-verse stating-demand (DRV_STATE) without naming an answering round
+  const DRV_ANS_RE = /\[(?:CR|DR)[1-4]\]|\b(?:CR|DR)[1-4]\b|\bround\s+[1-4]\b/i;
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    const sm = clean.match(/^(?:D\d+\s+vs\.?\s+C\d+|D\d+)\b(?:\([^)\n]*\)|[^:\n])*:\s*(UNDERDETERMINED|STANDS)\b/i);
+    if (sm) {
+      const gIdx = clean.search(/\bGROUND\s*:/i);
+      const gPart = gIdx >= 0 ? clean.slice(gIdx) : clean;
+      if (RETIRED_STATING_VERSE_RE.test(drvStripQ(gPart)) && !DRV_ANS_RE.test(clean)) {
+        const sid = (clean.match(/^(D\d+\s+vs\.?\s+C\d+|D\d+)\b/i) || ['', 'D?'])[1].replace(/\s+vs\.?\s+/i, ' vs ');
+        pushItem(
+          'K-S',
+          {
+            side: 'JUDGE',
+            link: sid,
+            pair: /vs/i.test(sid) ? sid : undefined,
+            line,
+            why: `${sid} ${sm[1].toUpperCase()} rests on a single verse not stating a link or its contrary and names no round that answered the witness (LIB[773])`,
+          },
+          `[AUDIT v22: DEBATE RULE VIOLATION (K-S) -- ${sid} ${sm[1].toUpperCase()} single-verse ground without answering round]`,
+        );
+      }
+      continue;
+    }
+    // (b) LINK BROKEN deciding on a single isolated verse alone
+    const pm = clean.match(/^(D\d+\s+vs\.?\s+C\d+)\b(?:\([^)\n]*\)|[^:\n])*:\s*(DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b/i);
+    if (!pm) continue;
+    const gPart = clean.slice(Math.max(0, clean.search(/\bGROUND\s*:/i)));
+    if (/\b(?:standing\s+alone|by\s+itself\s+alone|single\s+verse\s+alone|isolated\s+verse)\b/i.test(drvStripQ(gPart))) {
+      pushItem(
+        'K-S',
+        {
+          side: pm[2].toUpperCase(),
+          link: pm[1],
+          pair: pm[1],
+          line,
+          why: `${pm[1]} LINK BROKEN decides on a single isolated verse alone (Commitment 3/8, Isaiah 28:10)`,
+        },
+        `[AUDIT v50: DEBATE RULE VIOLATION (K-S) -- ${pm[1]} single-verse break]`,
+      );
+    }
+  }
+
+  // K-G3 on answered-witness collisions omitted (live Panel Payloads handles answered-witness
+  // breaks via K-G4 only; avoids duplicate K-G3 + K-G4 on the same collision line -- P2-S3-2).
+
+  // K-K (TRIAL, LIB[720] kkLines): KEYSTONE line with >=3-word reason carrying no grounding reference
+  const KK_GROUND_RE = /\d+:\d+|\[?\b[CD]R[1-4]\b\]?|\bround\b|\bLINK\s+\d|\[L[1-4]\]|\b(?:answered|unanswered|refuted|refutes|withdrawn|withdrew|withdraws|conceded|concedes|pressed|witness\w*|GROUND|because|since|exhibit\w*|footing|premise|chain|verse|row)\b/i;
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    const km = clean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b\s*(?:--|\u2014|-|:)?\s*(.*)$/i);
+    if (!km) continue;
+    const rs = km[3].replace(/^[\s.\-\u2013\u2014:]+/, '').trim();
+    if (rs.split(/\s+/).filter(Boolean).length >= 3 && !KK_GROUND_RE.test(rs)) {
+      pushItem(
+        'K-K',
+        {
+          side: 'DEFENDER',
+          link: 'KEYSTONE',
+          line,
+          why: 'TRIAL K-K (LIB[720]): KEYSTONE reason carries no verse, round, link, layer, or grounding reference',
+        },
+        '[AUDIT v23: TRIAL K-K -- KEYSTONE line carries ungrounded reason]',
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 11. TRIAL RULES (all LIB[514] TRIAL rules recorded cleanly, stripped from LLM cure when cure_trial_resend=false)
   // ---------------------------------------------------------------------------
 
   // K-LB (TRIAL): unquoted [L1]/[L3] footing check on CR3/DR3 (REV50-4a/4b)
@@ -903,6 +1019,235 @@ export function runDeterministicCureAudit(
       line: `[DR3] exhibits ${dr3Foot.join('+') || 'no'} layer kind(s) (< 2)`,
       why: 'TRIAL K-LB: DR3 exhibits fewer than two prior layer kinds',
     });
+  }
+
+  // K-G9 (TRIAL): collision line missing -- POINT: P<n> when POINTS AT ISSUE exists (ASK 506)
+  const hasPointsAtIssue = lines.some(l => /^POINTS\s+AT\s+ISSUE\b/i.test(l.replace(/[*_#`]+/g, '')));
+  if (hasPointsAtIssue) {
+    for (const line of lines) {
+      const clean = line.replace(/[*_`]+/g, '').trim();
+      const pm = clean.match(/^(D\d+\s+vs\.?\s+C\d+)\b(?:\([^)\n]*\)|[^:\n])*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|STANDS|UNDERDETERMINED)\b/i);
+      if (pm && !/--\s*POINT\s*:\s*P\d+\b/i.test(clean)) {
+        pushItem('K-G9', {
+          side: 'JUDGE',
+          link: pm[1],
+          pair: pm[1],
+          line,
+          why: `TRIAL K-G9: collision line ${pm[1]} omits -- POINT: P<n> (ASK 506)`,
+        });
+      }
+    }
+  }
+
+  // K-G10 (TRIAL): SILENCE: block missing when unanswered presses are counted
+  const hasSilenceBlock = lines.some(l => /^SILENCE\s*:/i.test(l.replace(/[*_`]+/g, '')));
+  if (!hasSilenceBlock && (dConc > 0 || cConc > 0)) {
+    pushItem('K-G10', {
+      side: 'JUDGE',
+      link: 'SILENCE',
+      line: 'SILENCE: block omitted despite counted premises',
+      why: 'TRIAL K-G10: SILENCE: block missing from judgment',
+    });
+  }
+
+  // K-G11 (TRIAL): SAME TEST: block missing when collision points exist
+  const hasSameTestBlock = lines.some(l => /^SAME\s+TEST\s*:/i.test(l.replace(/[*_`]+/g, '')));
+  if (!hasSameTestBlock && collisionGradeByPair.size > 0) {
+    pushItem('K-G11', {
+      side: 'JUDGE',
+      link: 'SAME TEST',
+      line: 'SAME TEST: block omitted despite graded collision points',
+      why: 'TRIAL K-G11: SAME TEST: block missing from judgment',
+    });
+  }
+
+  // K-S2 (TRIAL): secondary silence/absence phrasing outside GROUND:
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    if (/^(?:RESULT|KEYSTONE|WHICH\s+HOLDS)\s*:/i.test(clean) && RETIRED_STATING_VERSE_RE.test(drvStripQ(clean))) {
+      pushItem('K-S2', {
+        side: 'JUDGE',
+        link: clean.split(':')[0].toUpperCase(),
+        line,
+        why: 'TRIAL K-S2: summary line uses retired stating-verse / silence phrasing',
+      });
+    }
+  }
+
+  // K-LXX (TRIAL): Septuagint / LXX referenced anywhere in judgment reasoning
+  if (/\b(?:Septuagint|LXX)\b/i.test(judgeText) && !/\b(?:not\s+evidence|not\s+footing|barred|refuse|disregard)\b/i.test(judgeText)) {
+    pushItem('K-LXX', {
+      side: 'JUDGE',
+      link: 'LXX',
+      line: 'Judgment references Septuagint/LXX without refusing it',
+      why: 'TRIAL K-LXX: Septuagint/LXX is inadmissible under Commitment 12',
+    });
+  }
+
+  // K-FC & K-FF (TRIAL): FORCED line missing FAILS: quote or GROUND: layers
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    if (!/^FORCED(?:\s*\([^)]*\))?\s*:/i.test(clean)) continue;
+    if (!/\bFAILS\s*:\s*["\u201c]/i.test(clean)) {
+      pushItem('K-FC', {
+        side: 'JUDGE',
+        link: 'FORCED FAILS',
+        line,
+        why: 'TRIAL K-FC: FORCED line omits quoted FAILS: segment',
+      });
+    }
+    if (!/\bGROUND\s*:/i.test(clean) || countFootingLayerKinds(clean).length < 1) {
+      pushItem('K-FF', {
+        side: 'JUDGE',
+        link: 'FORCED GROUND',
+        line,
+        why: 'TRIAL K-FF: FORCED line omits GROUND: layer footing',
+      });
+    }
+  }
+
+  // K-UNX & K-UNX-A (TRIAL, LIB[452, 3460] unxAcFail): UNEXHIBITED premise without naming missing layer
+  const unxAcFail = (tx: string, ref: string, rk: string): boolean => {
+    if (!tx || !ref || !rk) return false;
+    const rf = ref.replace(/\s+/g, '\\s+').replace(/\./g, '\\.');
+    const re = new RegExp(
+      `^[\\s>*_-]*ANSWER\\s+CHECK\\s*:?[\\s*_]*${rf}(?!\\s*[-\\u2013]?\\d)(?![0-9])[\\s*_]*--\\s*\\[?\\s*${rk}\\s*\\]?(?![A-Za-z0-9])`,
+      'i',
+    );
+    let f = 0;
+    let m = 0;
+    for (const l of tx.split('\n')) {
+      if (!re.test(l)) continue;
+      const i = l.search(/--\s*ANSWER\s*:/i);
+      if (i < 0) continue;
+      const g = l.slice(i + 2).match(/--\s*\**\s*([A-Z]{3,})\b/);
+      if (!g) continue;
+      if (g[1] === 'MEETS') m++;
+      else if (g[1] === 'MISSES' || g[1] === 'FAILS') f++;
+    }
+    return f > 0 && m === 0;
+  };
+  if (dConcLine && /\bUNEXHIBITED\b/i.test(dConcLine) && !/\[L[1-4]\]|\b(?:layer|footing|unanswered|both\s+not\s+stated)\b/i.test(dConcLine)) {
+    const dRefs = [...dConcLine.matchAll(/\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+)\b/g)].map(m => m[1]);
+    const acFailedAll = dRefs.length > 0 && dRefs.every(rf => ['CR2', 'CR3', 'CR4'].some(rk => unxAcFail(judgeText, rf, rk)));
+    pushItem('K-UNX', {
+      side: 'DEFENDER',
+      link: 'CONCEDED LINKS',
+      line: dConcLine,
+      why: 'TRIAL K-UNX: UNEXHIBITED premise counted without naming missing layer or unanswered press',
+    });
+    if (cr3Foot.length >= 2 && !acFailedAll) {
+      pushItem('K-UNX-A', {
+        side: 'DEFENDER',
+        link: 'CONCEDED LINKS',
+        line: dConcLine,
+        why: 'TRIAL K-UNX-A: premise counted UNEXHIBITED while CR3 exhibits >= 2 layers without STATEMENT naming missing layer (pkgU72)',
+      });
+    }
+  }
+
+  // K-W (TRIAL): withdrawal/concession mention without Commitment 10 form
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    if (/\b(?:withdrew|withdrawn|conceded\s+earlier)\b/i.test(clean) && !/\b(?:STANDS\s+WITHOUT\s+IT|CONCEDED|REASSERTED\s+IN|NOT\s+HELD|CONTRADICTION\s*--)\b/i.test(clean)) {
+      pushItem('K-W', {
+        side: 'JUDGE',
+        link: 'WITHDRAWAL',
+        line,
+        why: 'TRIAL K-W: withdrawal noted without Commitment 10 form (STANDS WITHOUT IT / CONCEDED / REASSERTED IN / NOT HELD)',
+      });
+      break;
+    }
+  }
+
+  // C4-RENUM & C4-PRESS (TRIAL): close-round renumbering or crediting DR4 new press
+  if (rounds.DR4 && /\[DR4\]/i.test(judgeText)) {
+    if (/\brenumber(?:ed|ing)\b/i.test(judgeText)) {
+      pushItem('C4-RENUM', {
+        side: 'CHALLENGER',
+        link: 'DR4',
+        line: 'Judgment references renumbered close-round links',
+        why: 'TRIAL C4-RENUM: close-round renumbering flagged',
+      });
+    }
+    if (/PRESSED\s+WITH[^.\n]*\[DR4\]|\[DR4\][^.\n]*new\s+press/i.test(judgeText)) {
+      pushItem('C4-PRESS', {
+        side: 'CHALLENGER',
+        link: 'DR4',
+        line: 'Judgment credits a new press from challenger close [DR4]',
+        why: 'TRIAL C4-PRESS: challenger close [DR4] may not press new witnesses (ruling 377)',
+      });
+    }
+  }
+
+  // K-CMTL (TRIAL): RULING card RULE: line missing quoted commitment text
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    if (/^RULE\s*:\s*Commitment\s+\d+/i.test(clean) && !/["\u201c][^"\u201d]{6,}["\u201d]/.test(clean)) {
+      pushItem('K-CMTL', {
+        side: 'JUDGE',
+        link: 'RULING RULE',
+        line,
+        why: 'TRIAL K-CMTL: RULING card RULE: line omits quoted accepted commitment line',
+      });
+    }
+  }
+
+  // K-AG (TRIAL): agreement/posture reference fault
+  if (/\b(?:posture\s+not\s+accepted|refuse\s+commitment)\b/i.test(judgeText)) {
+    pushItem('K-AG', {
+      side: 'JUDGE',
+      link: 'AGREEMENT',
+      line: 'Posture agreement fault detected in judgment',
+      why: 'TRIAL K-AG: posture commitment agreement fault',
+    });
+  }
+
+  // K-ML (TRIAL): multi-link collision line combining >1 defender link on one line
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    const mlM = clean.match(/^(D\d+)\s*(?:,|and|&|\/)\s*(D\d+)\s+vs\.?\s+(C\d+)/i);
+    if (mlM) {
+      pushItem('K-ML', {
+        side: 'JUDGE',
+        link: `${mlM[1]} vs ${mlM[3]}`,
+        pair: `${mlM[1].toUpperCase()} vs ${mlM[3].toUpperCase()}`,
+        line,
+        why: 'TRIAL K-ML: multi-link collision line combines multiple defender links on one line',
+      });
+    }
+  }
+
+  // K-RUD (TRIAL): UNDERDETERMINED collision line without quotes from both sides
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    const um = clean.match(/^(D\d+\s+vs\.?\s+C\d+)\b[^:\n]*:\s*UNDERDETERMINED\b/i);
+    if (um) {
+      const qs = [...clean.matchAll(/["\u201c][^"\u201d]{12,}["\u201d]/g)];
+      if (qs.length < 2) {
+        pushItem('K-RUD', {
+          side: 'JUDGE',
+          link: um[1],
+          pair: um[1],
+          line,
+          why: `TRIAL K-RUD: ${um[1]} UNDERDETERMINED carries fewer than 2 quoted passages from the two sides`,
+        });
+      }
+    }
+  }
+
+  // K-GLS (TRIAL): truncated lexicon gloss (`...` inside [L2] gloss quote)
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    if (/\[L2\]/i.test(clean) && /["\u201c][^"\u201d]*(?:\.\.\.|\u2026)[^"\u201d]*["\u201d]/.test(clean)) {
+      pushItem('K-GLS', {
+        side: 'JUDGE',
+        link: 'GLOSS',
+        line,
+        why: 'TRIAL K-GLS: [L2] lexicon gloss trimmed with ellipsis (Commitment 7)',
+      });
+      break;
+    }
   }
 
   // K-L2 (TRIAL): unbound [L2] Strong's/lexicon tags in judgment
@@ -1211,4 +1556,658 @@ export function applyCureReplyEdits(
   }
 
   return { text, applied_count: appliedCount, notes };
+}
+
+// ============================================================================
+// Wave 3: Full Verbatim K-LYR / pkgLAY (LIB[3497]) & rechk2024 / K-CNT (LIB[613, 1562])
+// ============================================================================
+
+export interface PkgLayFinding {
+  kind:
+    | 'STANDS-L1'
+    | 'STANDS-FIT'
+    | 'UND-SIDES'
+    | 'ADVERSE-COL'
+    | 'ADVERSE-AC'
+    | 'ADVERSE-PREM'
+    | 'KEYSTONE'
+    | 'RESULT';
+  trial: boolean;
+  adv?: boolean;
+  forced?: boolean;
+  nocol?: boolean;
+  side: string;
+  link: string;
+  pair?: string;
+  line: string;
+  why: string;
+}
+
+const LAY_REF_SRC = '((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d{1,3}:\\d{1,3})';
+const LAY_QR_RE = /"[^"\n]{8,}?"|\u201c[^\u201d\n]{8,}?\u201d/g;
+const LAY_LBL_RE = /\bD\d+\s+vs\.?\s+C\d+\b/i;
+const LAY_ADV_RK_RE = /\b(?:DEFENDER\s+WINS|CHALLENGER\s+WINS|BROKEN|PARTIAL)\b/i;
+const LAY_DERIVED_RE = /derived by the engine|derived after the send-back|\brecomputed\b|recomputed after the cure|BROKEN BY A CONFIRMED CLOSING CONTRADICTION/i;
+const LAY_UNANS_RE = /\b(?:unanswered|not answered|no answer|never answered|not named)\b|\(\s*Commitment\s+5\s*\)/i;
+const LAY_ECBF_RE = /\bno\s+footing\b|\bfails?\s+(?:the\s+)?footing\b|\bfooting\s+(?:is\s+)?(?:missing|borrowed|unexhibited|absent)\b|\(pkgECB\)/i;
+
+function layNorm(s: unknown): string {
+  return String(s == null ? '' : s)
+    .toLowerCase()
+    .replace(/\\+"/g, '"')
+    .replace(/[\u2018\u2019\u02bc`]/g, "'")
+    .replace(/\[(?:l[1-4]|[cd]r[1-4])\]/g, ' ')
+    .replace(/[\[\]]/g, '')
+    .replace(/'/g, '')
+    .replace(/[^a-z0-9\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function layOwn(t: unknown): string {
+  return layNorm(String(t || '').replace(/[*_`]+/g, '').replace(LAY_QR_RE, ' | '));
+}
+
+function layLookupKjv(
+  kjvMap: Map<string, string> | Record<string, string> | null | undefined,
+  ref: string,
+): string | null {
+  if (!kjvMap) return null;
+  const norm = ref.replace(/\s+/g, ' ').trim();
+  const candidates = [norm, norm.toLowerCase(), norm.replace(/^Psalm /i, 'Psalms '), norm.replace(/^Psalm /i, 'Psalms ').toLowerCase()];
+  if (kjvMap instanceof Map) {
+    for (const c of candidates) {
+      const hit = kjvMap.get(c);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  for (const c of candidates) {
+    const hit = kjvMap[c];
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function layQuoteMatchesKjv(quote: string, verseText: string): boolean {
+  const vn = ' ' + layNorm(verseText) + ' ';
+  const parts = String(quote || '')
+    .split(/\.\.\.|\u2026/)
+    .map(p => layNorm(p))
+    .filter(p => p.split(' ').filter(Boolean).length >= 2);
+  if (!parts.length) return false;
+  return parts.every(p => vn.includes(' ' + p + ' '));
+}
+
+function layTags(l: string, n: 1 | 2 | 3): string[] {
+  const o: string[] = [];
+  const re = new RegExp('[\\[(]L' + n + '[\\])]\\s*' + LAY_REF_SRC, 'g');
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(l))) o.push(m[1].replace(/\s+/g, ' '));
+  const seg = String(l || '')
+    .split(new RegExp('[\\[(]L' + n + '[\\])]', 'i'))
+    .slice(1);
+  for (const s of seg) {
+    const h = s.split(
+      /\[(?:L[1-4])\]|\(\s*L[1-4]\s*\)|--\s*(?:DECIDES|FROM|MEETS|ANSWER|FAILS|WHY IT FAILS|POINT|CARRIED BY|(?:DEFENDER|CHALLENGER)\s+WORDS)\b|\n/i,
+    )[0];
+    const rr = new RegExp(LAY_REF_SRC, 'g');
+    let r: RegExpExecArray | null;
+    while ((r = rr.exec(h))) o.push(r[1].replace(/\s+/g, ' '));
+  }
+  if (n === 1) {
+    const b = new RegExp(
+      LAY_REF_SRC + '(?:\\s*[,:;)]?\\s*(?:"[^"\\n]{4,500}"|\u201c[^\u201d\\n]{4,500}\u201d))?\\s*[\\[(]L1[\\])]',
+      'g',
+    );
+    let mb: RegExpExecArray | null;
+    while ((mb = b.exec(l))) {
+      const pre = l.slice(Math.max(0, mb.index - 8), mb.index);
+      if (!/[\[(]L[2-4][\])]\s*$/i.test(pre)) o.push(mb[1].replace(/\s+/g, ' '));
+    }
+  }
+  return [...new Set(o)];
+}
+
+function layCheckL1(
+  line: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+): { ok: boolean; s: 'COUNTED' | 'UNVERIFIABLE' | 'NOT COUNTED' | 'MISSING' } {
+  const l1Refs = layTags(line, 1);
+  const allRefs = [...new Set([...String(line || '').matchAll(new RegExp(LAY_REF_SRC, 'g'))].map(m => m[1].replace(/\s+/g, ' ')))];
+  const refs = l1Refs.length ? l1Refs : /[\[(]L1[\])]/i.test(line) ? allRefs : [];
+  const qs = [...String(line || '').replace(/\\+"/g, '"').matchAll(/"([^"\n]{4,400})"|\u201c([^\u201d\n]{4,400})\u201d/g)].map(
+    m => m[1] || m[2] || '',
+  );
+  if (!refs.length || !qs.length) {
+    const hasL1ViaFooting = countFootingLayerKinds(line).includes('[L1]') && qs.length > 0;
+    if (!hasL1ViaFooting) return { ok: false, s: 'MISSING' };
+  }
+  const hasMap =
+    kjvMap instanceof Map ? kjvMap.size > 0 : Boolean(kjvMap && Object.keys(kjvMap).length > 0);
+  if (!hasMap) return { ok: true, s: 'UNVERIFIABLE' };
+
+  const checkRefs = refs.length ? refs : allRefs;
+  let checkedAny = false;
+  for (const rf of checkRefs) {
+    const vt = layLookupKjv(kjvMap, rf);
+    if (!vt) continue;
+    checkedAny = true;
+    if (qs.some(q => layQuoteMatchesKjv(q, vt))) return { ok: true, s: 'COUNTED' };
+  }
+  if (!checkedAny) return { ok: true, s: 'UNVERIFIABLE' };
+  return { ok: false, s: 'NOT COUNTED' };
+}
+
+function layCheckL2(line: string): { ok: boolean; why?: string } {
+  if (!/[\[(]L2[\])]/i.test(line)) return { ok: false, why: 'no [L2]' };
+  const segs = String(line || '')
+    .split(/(?=[\[(]L2[\])])/i)
+    .slice(1);
+  const hasWord = segs.some(seg => {
+    const head = seg.split(/[\[(]L[134][\])]|--\s*(?:DECIDES|POINT)\b|\n/i)[0];
+    return (
+      /\b[GH]\d{1,5}\b/i.test(head) ||
+      /\b(?:Hebrew|Greek|Aramaic)\b/i.test(head) ||
+      /[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]/.test(head) ||
+      /[a-z]{3,24}\s*\([^)\n]{2,80}\)/i.test(head)
+    );
+  });
+  return hasWord ? { ok: true } : { ok: false, why: 'its [L2] names no Hebrew or Greek word' };
+}
+
+function layL3HasQuote(line: string): boolean {
+  const segs = String(line || '')
+    .split(/(?=[\[(]L3[\])])/i)
+    .slice(1);
+  return segs.some(s => {
+    const h = s.split(/\[L[124]\]|\(\s*L[124]\s*\)|--\s*DECIDES/i)[0];
+    return /["\u201c][^"\u201d\n]{4,}["\u201d]/.test(h);
+  });
+}
+
+function layL4Ok(line: string): boolean {
+  return /--\s*DECIDES\s*\[L4\]\s*:|[\[(]L4[\])]\s*[^\[\n]{8,}/i.test(String(line || ''));
+}
+
+function layIsAdvRK(s: string): boolean {
+  const h = String(s || '').replace(/[*_`]+/g, '').trim();
+  if (/^[\s>*_-]*RESULT\s*:/i.test(h)) {
+    const rm = h.match(
+      /^[\s>*_-]*RESULT\s*:\s*(?:\([^)]*\)\s*)?(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)\b/i,
+    );
+    return rm ? LAY_ADV_RK_RE.test(rm[1]) : LAY_ADV_RK_RE.test(h.split(/\s+(?:--|\u2014|\u2013)\s+/)[0]);
+  }
+  if (/^[\s>*_-]*KEYSTONE\s*:\s*D\d+\b/i.test(h)) {
+    const km = h.match(
+      /^[\s>*_-]*KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i,
+    );
+    return km ? LAY_ADV_RK_RE.test(km[1]) : LAY_ADV_RK_RE.test(h.split(/\s+(?:--|\u2014|\u2013)\s+/)[0]);
+  }
+  return LAY_ADV_RK_RE.test(h.split(/\s+(?:--|\u2014|\u2013)\s+/)[0]);
+}
+
+function layGMap(text: string): Record<string, string> {
+  const G: Record<string, string> = {};
+  for (const raw of String(text || '').split('\n')) {
+    const l = raw.replace(/[*_`]+/g, '').trim();
+    if (!l || /^\[(?:AUDIT|EXTRACTOR)\b/.test(l)) continue;
+    const m = l.match(
+      /^[\s>-]*(?:\d+[.)]\s*)?(?:FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:\s*)?(D\d+)\s+vs\.?\s+(C\d+)\b/i,
+    );
+    const gi = l.search(/GROUND\s*:/i);
+    if (!m || gi < 0) continue;
+    const k = `${m[1]} VS ${m[2]}`.toUpperCase();
+    G[k] = (G[k] || '') + ' ' + l.slice(gi).replace(/\s+/g, ' ');
+  }
+  return G;
+}
+
+function layRulCards(text: string, side: string): string[] {
+  const L = String(text || '').replace(/\\n/g, '\n').replace(/\\"/g, '"').split('\n');
+  const out: string[] = [];
+  let cur: string | null = null;
+  for (const r of L) {
+    const t = r.replace(/[*_`]+/g, '').trim();
+    if (/^RULING\s*(?:--|:)/i.test(t)) {
+      if (cur) out.push(cur);
+      cur = t;
+    } else if (cur) {
+      if (!t || /^\[?(?:COLLISION|KEYSTONE|RESULT|CHALLENGER|DEFENDER)\b/i.test(t)) {
+        out.push(cur);
+        cur = null;
+      } else {
+        cur += ' ' + t;
+      }
+    }
+  }
+  if (cur) out.push(cur);
+  return out.filter(
+    c => /\bUNEXHIBITED\b/i.test(c) && (side === 'CHALLENGER' ? /CHALLENGER/i.test(c) : !/CHALLENGER/i.test(c)),
+  );
+}
+
+function layRun6(line: string, txt: string): string | null {
+  if (!txt) return null;
+  const T = ' ' + txt + ' ';
+  const qs: string[] = [];
+  String(line || '')
+    .replace(/\\+"/g, '"')
+    .replace(LAY_QR_RE, m => {
+      qs.push(m.slice(1, -1));
+      return m;
+    });
+  for (const q of qs) {
+    const w = layNorm(q).split(' ').filter(Boolean);
+    for (let i = 0; i + 6 <= w.length; i++) {
+      const r = w.slice(i, i + 6).join(' ');
+      if (T.includes(' ' + r + ' ')) return r;
+    }
+  }
+  return null;
+}
+
+function layLyr4(
+  l: string,
+  kjvMap: Map<string, string> | Record<string, string> | null | undefined,
+  isRK: boolean,
+  G: Record<string, string> | null,
+): { ok: boolean; why: string } {
+  const f: string[] = [];
+  const a1 = layCheckL1(l, kjvMap);
+  if (!a1.ok) {
+    f.push(a1.s === 'NOT COUNTED' ? 'no counted [L1] (words do not stand in KJV verse)' : 'no [L1] with verse quotation');
+  }
+  const c2 = layCheckL2(l);
+  if (!c2.ok && c2.why) f.push(c2.why);
+  const a = layTags(l, 1);
+  const c3 = layTags(l, 3).filter(r => !a.includes(r));
+  if (!c3.length) f.push('no [L3] cross-reference distinct from [L1]');
+  else if (!layL3HasQuote(l)) f.push('its [L3] carries no KJV quotation');
+  if (isRK && G) {
+    const labs = [
+      ...new Set(
+        [...String(l || '').matchAll(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/gi)].map(m =>
+          `${m[1]} VS ${m[2]}`.toUpperCase(),
+        ),
+      ),
+    ];
+    const gr = labs.map(x => G[x] || '').join(' ');
+    if (labs.length && gr.trim() && c3.length) {
+      const hasRef = (g: string, r: string) =>
+        new RegExp(
+          '(?:^|[^A-Za-z0-9])' +
+            r.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&').replace(/ /g, '\\s+') +
+            '(?![0-9]|:\\d)',
+        ).test(g);
+      const ms = c3.filter(r => !hasRef(gr, r));
+      if (ms.length) f.push(`[L3] ${ms.join(', ')} stands in no GROUND of ${labs.join(', ')}`);
+    }
+  }
+  if (!layL4Ok(l)) f.push('no [L4] step');
+  return { ok: !f.length, why: f.join('; ') };
+}
+
+/**
+ * Full verbatim TypeScript port of live Rev 49 `LIB[3497]` `LAY` (`pkgLAY` / Phase 3 `K-LYR` Promotion):
+ * enforces all 6 LIVE kinds (`STANDS-L1`, `ADVERSE-COL`, `ADVERSE-AC`, `ADVERSE-PREM`, `KEYSTONE`, `RESULT`)
+ * with real `kjvMap` verification and full `[L1]+[L2]+[L3]+[L4]` checking, plus TRIAL kinds (`STANDS-FIT`, `UND-SIDES`).
+ */
+export function scanPkgLayFourLayerProof(
+  judgeText: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+  rounds?: DebateRoundsMap | null,
+): PkgLayFinding[] {
+  const out: PkgLayFinding[] = [];
+  const G = layGMap(judgeText);
+  const sC = rounds
+    ? (['CR1', 'CR2', 'CR3', 'CR4'] as const)
+        .map(k => layOwn(rounds[k] || ''))
+        .filter(Boolean)
+        .join(' | ')
+    : '';
+  const sD = rounds
+    ? (['DR1', 'DR2', 'DR3', 'DR4'] as const)
+        .map(k => layOwn(rounds[k] || ''))
+        .filter(Boolean)
+        .join(' | ')
+    : '';
+  const hasRounds = Boolean(sC || sD);
+  const allLines = String(judgeText || '').split('\n');
+
+  for (const raw of allLines) {
+    const l = raw.trim();
+    if (!l || /^\s*\[(?:AUDIT|EXTRACTOR)\b/.test(l)) continue;
+    const lc = l.replace(/[*_`]+/g, '').replace(/^(?:[-\u2022]|\d+[.)])\s*/, '').trim();
+
+    // 1. STANDS / UNDERDETERMINED collision lines (`STANDS-L1` LIVE + `STANDS-FIT` / `UND-SIDES` TRIAL)
+    const stM = lc.match(/^(D\d+)\s+vs\.?\s+(C\d+)\b(?:\([^)\n]*\)|[^:\n])*:\s*(STANDS|UNDERDETERMINED)\b/i);
+    if (stM) {
+      const lab = `${stM[1].toUpperCase()} vs ${stM[2].toUpperCase()}`;
+      const g = stM[3].toUpperCase();
+      if (g === 'STANDS') {
+        const a = layCheckL1(lc, kjvMap);
+        if (!a.ok) {
+          out.push({
+            kind: 'STANDS-L1',
+            trial: false,
+            side: 'JUDGE',
+            link: lab,
+            pair: lab,
+            line: l,
+            why:
+              'a STANDS line with no counted [L1] (Commitment 13: every grade carries [L1], the verse words quoted as the record holds them)' +
+              (a.s === 'NOT COUNTED' ? '; its [L1] words do not stand in the verse named' : ''),
+          });
+          continue;
+        }
+        if (hasRounds && !layRun6(l, `${sC} | ${sD}`)) {
+          out.push({
+            kind: 'STANDS-FIT',
+            trial: true,
+            side: 'JUDGE',
+            link: lab,
+            pair: lab,
+            line: l,
+            why: 'a STANDS line that quotes no 6 words in a row of the answer that fit (Commitment 13)',
+          });
+        }
+        continue;
+      }
+      if (hasRounds) {
+        const c = layRun6(l, sC);
+        const d = layRun6(l, sD);
+        if (!c || !d) {
+          out.push({
+            kind: 'UND-SIDES',
+            trial: true,
+            side: 'JUDGE',
+            link: lab,
+            pair: lab,
+            line: l,
+            why: `an UNDERDETERMINED line that does not quote 6 words in a row from each side (${!c && !d ? 'neither side' : !c ? 'not the defender' : 'not the challenger'}) (Commitment 13)`,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (LAY_DERIVED_RE.test(lc)) continue;
+
+    // 2. ADVERSE-COL (DEFENDER/CHALLENGER LINK BROKEN or FORCED)
+    const advM = lc.match(
+      /^(D\d+)\s+vs\.?\s+(C\d+)\b(?:\([^)\n]*\)|[^:\n])*:\s*(DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b/i,
+    );
+    const fM = lc.match(/^FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:\s*(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    if (advM || fM) {
+      if (LAY_UNANS_RE.test(lc) || LAY_ECBF_RE.test(lc) || k7cc2024({ rule: 'K-G4', line: l })) continue;
+      const lab = advM
+        ? `${advM[1].toUpperCase()} vs ${advM[2].toUpperCase()}`
+        : `${fM![1].toUpperCase()} vs ${fM![2].toUpperCase()}`;
+      const r4 = layLyr4(lc, kjvMap, false, G);
+      if (!r4.ok) {
+        out.push({
+          kind: 'ADVERSE-COL',
+          trial: false,
+          forced: Boolean(fM),
+          side: advM ? advM[3].toUpperCase() : 'JUDGE',
+          link: fM ? `FORCED ${lab}` : lab,
+          pair: lab,
+          line: l,
+          why: `an adverse collision grade missing required layer(s): ${r4.why} (Commitment 13, K-LYR)`,
+        });
+      }
+      continue;
+    }
+
+    // 3. ADVERSE-AC (ANSWER CHECK ... MISSES|FAILS)
+    const acM = lc.match(
+      /^ANSWER\s+CHECK\s*:\s*(.+?)\s*(?:--|\u2014)\s*\[((?:CR|DR)[1-4][^\]]*)\][\s\S]*?(?:--|\u2014)\s*(MISSES|FAILS)\b/i,
+    );
+    if (acM) {
+      if (/(?:--|\u2014)\s*ANSWER\s*:\s*NONE\b/i.test(lc) || /\bUNPROVEN\b/i.test(lc)) continue;
+      const r4 = layLyr4(lc, kjvMap, false, G);
+      if (!r4.ok) {
+        out.push({
+          kind: 'ADVERSE-AC',
+          trial: false,
+          side: /^CR/i.test(acM[2]) ? 'DEFENDER' : 'CHALLENGER',
+          link: `${acM[1].replace(/\s+/g, ' ').trim()} [${acM[2].toUpperCase()}]`,
+          line: l,
+          why: `an adverse ANSWER CHECK (${acM[3].toUpperCase()}) missing required layer(s): ${r4.why} (Commitment 13, K-LYR)`,
+        });
+      }
+      continue;
+    }
+
+    // 4. ADVERSE-PREM (CONCEDED LINKS / CHALLENGER CONCEDED LINKS with UNEXHIBITED)
+    const cm = lc.match(/^(?:(DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:(.*)$/i);
+    if (cm && /\bUNEXHIBITED\b/i.test(cm[2])) {
+      const sd = cm[1] ? cm[1].toUpperCase() : 'DEFENDER';
+      const cards = layRulCards(judgeText, sd);
+      const r4 = layLyr4(lc + (cards.length ? ' | ' + cards.join(' | ') : ''), kjvMap, false, G);
+      if (!r4.ok) {
+        out.push({
+          kind: 'ADVERSE-PREM',
+          trial: false,
+          side: sd,
+          link: `${sd} CONCEDED LINKS`,
+          line: l,
+          why: `an UNEXHIBITED count missing required layer(s): ${r4.why} (Commitment 13, K-LYR)`,
+        });
+      }
+      continue;
+    }
+
+    // 5. KEYSTONE & RESULT (adverse -> full 4-layer + collision label; non-adverse -> counted [L1] + collision label)
+    const kM = lc.match(/^KEYSTONE\s*:\s*(D\d+)\b/i);
+    const isR = /^RESULT\s*:/i.test(lc);
+    if (!kM && !isR) continue;
+    if (kM && /^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|-|:)?\s*WITHDRAWN\b/i.test(lc)) continue;
+    const hasNoColForK =
+      Boolean(kM) &&
+      !allLines.some(x =>
+        new RegExp(
+          `^\\s*(?:FORCED(?:\\s*\\(\\s*Commitment\\s+\\d+\\s*\\))?\\s*:\\s*)?${kM![1]}\\s+vs\\.?\\s+C\\d+\\b`,
+          'i',
+        ).test(x.replace(/[*_`]+/g, '')),
+      );
+    const lb =
+      kM && hasNoColForK
+        ? /(?:)/
+        : kM
+          ? new RegExp(`\\b${kM[1]}\\s+vs\\.?\\s+C\\d+\\b`, 'i')
+          : LAY_LBL_RE;
+    const isAdv = layIsAdvRK(lc);
+    if (isAdv) {
+      const r4 = layLyr4(lc, kjvMap, true, G);
+      const f: string[] = [];
+      if (!lb.test(l)) {
+        f.push(
+          kM
+            ? `names no collision line of ${kM[1].toUpperCase()} by its label (for example "${kM[1].toUpperCase()} vs C<m>")`
+            : 'names no deciding collision line by its label (for example "D6 vs C6")',
+        );
+      }
+      if (!r4.ok) f.push(`is missing required layer(s): ${r4.why}`);
+      if (f.length) {
+        out.push({
+          kind: kM ? 'KEYSTONE' : 'RESULT',
+          trial: false,
+          adv: true,
+          nocol: hasNoColForK,
+          side: 'JUDGE',
+          link: kM ? kM[1].toUpperCase() : 'RESULT',
+          line: l,
+          why: `an adverse ${kM ? 'KEYSTONE' : 'RESULT'} line that ${f.join(' and ')} (Commitment 13, K-LYR)`,
+        });
+      }
+    } else {
+      const f: string[] = [];
+      if (!lb.test(l)) {
+        f.push(
+          kM
+            ? `names no collision line of ${kM[1].toUpperCase()} by its label (for example "${kM[1].toUpperCase()} vs C<m>")`
+            : 'names no deciding collision line by its label (for example "D6 vs C6")',
+        );
+      }
+      const a = layCheckL1(lc, kjvMap);
+      if (!a.ok) f.push(a.s === 'NOT COUNTED' ? 'carries no counted [L1] (words do not stand in KJV verse)' : 'carries no counted [L1]');
+      if (f.length) {
+        out.push({
+          kind: kM ? 'KEYSTONE' : 'RESULT',
+          trial: false,
+          adv: false,
+          nocol: hasNoColForK,
+          side: 'JUDGE',
+          link: kM ? kM[1].toUpperCase() : 'RESULT',
+          line: l,
+          why: `a ${kM ? 'KEYSTONE' : 'RESULT'} line that ${f.join(' and ')} (Commitment 13)`,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+export interface RechkHit {
+  id: string;
+  rule: string;
+  status: 'NEW' | 'ALREADY IN THE ORIGINAL';
+  why: string;
+  line: string;
+  original: string;
+  audit_tag?: string;
+}
+
+/**
+ * Pure TypeScript port of live Rev 49 `LIB[613]` `rechk2024` + `LIB[1562]` `__kcnt` (`K-RECHK` + `K-CNT`):
+ * diffs changed lines between `origText` and `newText`, flags newly introduced `K-*` rule violations
+ * with exact `original` line provenance + `[AUDIT v39: K-RECHK ...]` tags, and runs `__kcnt` (`K-CNT`,
+ * pkgACT ASK 274) to catch `RULING -- premise N -- UNEXHIBITED` cards whose sole `NAMED BY:` verse
+ * moved from adverse (`MISSES`/`FAILS`/`BROKEN`) to non-adverse.
+ */
+export function runRechk2024(
+  origText: string,
+  newText: string,
+  opts: DeterministicCureAuditOptions = {},
+): RechkHit[] {
+  const before = runDeterministicCureAudit(origText, opts);
+  const after = runDeterministicCureAudit(newText, opts);
+  const beforeKeys = new Set(before.items.map(i => `${String(i.rule)}|${String(i.link || '')}`));
+  const origLines = String(origText || '').split('\n').map(l => l.trim()).filter(Boolean);
+  const newLines = String(newText || '').split('\n').map(l => l.trim()).filter(Boolean);
+  const out: RechkHit[] = [];
+  let seq = 0;
+
+  for (const it of after.items) {
+    const key = `${String(it.rule)}|${String(it.link || '')}`;
+    if (beforeKeys.has(key)) continue;
+    seq++;
+    const linkTok = String(it.link || '').toUpperCase();
+    const matchedOrig =
+      (linkTok && origLines.find(l => l.toUpperCase().includes(linkTok))) || '';
+    const id = `R${seq}`;
+    const lineStr = String(it.line || '');
+    const whyStr = String(it.why || '');
+    out.push({
+      id,
+      rule: String(it.rule || 'K-B'),
+      status: 'NEW',
+      why: whyStr,
+      line: lineStr,
+      original: matchedOrig,
+      audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: ${String(it.rule || 'K-B')}; NEW: ${whyStr}; LINE: ${lineStr.slice(0, 300)}; ORIGINAL: ${matchedOrig.slice(0, 300)}; TRIAL rule, record-only ; END]`,
+    });
+  }
+
+  // LIB[1562] __kcnt (K-CNT, pkgACT ASK 274): moved adverse ANSWER CHECK / collision grade vs RULING UNEXHIBITED
+  const VR = /\b((?:[1-3] )?(?:Song of Solomon|[A-Z][a-z]+)) (\d+):(\d+)\b/g;
+  const firstV = (x: string) => {
+    const m = x.match(VR);
+    return m ? m[0] : null;
+  };
+  const allVs = (x: string) => [...new Set([...x.matchAll(VR)].map(m => m[0]))];
+  const classifyLine = (raw: string) => {
+    const l = raw.replace(/[*_`]+/g, '').replace(/^(?:[-\u2022]\s*)?/, '').trim();
+    const ac = l.match(/^ANSWER CHECK\s*:\s*(.+?)\s+(?:--|\u2014|\u2013)\s/i);
+    if (ac) {
+      const g = (l.match(/(?:--|\u2014|\u2013)\s*(MEETS|MISSES|FAILS)\b/) || [])[1] || '';
+      const sm = l.match(/[\[(]\s*(CR|DR)[1-4]\b[^\])]*[\])]/i);
+      const sd = sm ? (/CR/i.test(sm[1]) ? 'DEFENDER' : 'CHALLENGER') : '';
+      return { k: 'AC' as const, v: firstV(ac[1]), sd, pair: '', bad: /^(?:MISSES|FAILS)$/.test(g), g };
+    }
+    const cl = l.match(/^(D\d+)\s+vs\.?\s+(C\d+)\s*\(([^)]*)\)\s*:\s*([A-Z][A-Z -]*[A-Z])/i);
+    if (cl) {
+      const gr = cl[4].trim();
+      const sd = /^CHALLENGER\b/i.test(gr) ? 'CHALLENGER' : /^DEFENDER\b/i.test(gr) ? 'DEFENDER' : '';
+      return { k: 'CL' as const, v: firstV(cl[3]), sd, pair: `${cl[1]} vs ${cl[2]}`.toUpperCase(), bad: /BROKEN/i.test(gr), g: gr };
+    }
+    return null;
+  };
+  const skey = (z: { sd: string; v: string | null }) => (z.sd ? `${z.sd}|${z.v}` : `|${z.v}`);
+  const origClassified = origLines.map(l => ({ raw: l, c: classifyLine(l) })).filter(x => x.c && x.c.bad && x.c.v);
+  const newClassified = newLines.map(l => ({ raw: l, c: classifyLine(l) })).filter(x => x.c && x.c.v);
+  const moved = new Map<string, { orig: string; now: string }>();
+  for (const o of origClassified) {
+    const oc = o.c!;
+    const hit = newClassified.find(
+      n =>
+        n.c!.k === oc.k &&
+        n.c!.v === oc.v &&
+        (!oc.sd || !n.c!.sd || n.c!.sd === oc.sd) &&
+        (oc.k !== 'CL' || n.c!.pair === oc.pair),
+    );
+    if (hit && !hit.c!.bad) {
+      const k = skey(oc);
+      if (!moved.has(k)) {
+        moved.set(k, {
+          orig: o.raw,
+          now: oc.k === 'AC' ? `ANSWER CHECK ${oc.v} now ${hit.c!.g}` : `${oc.pair} (${oc.v}) now ${hit.c!.g}`,
+        });
+      }
+    }
+  }
+  if (moved.size > 0) {
+    const stillBad = new Set(newClassified.filter(n => n.c!.bad).map(n => skey(n.c!)));
+    for (let i = 0; i < newLines.length; i++) {
+      const m = newLines[i].replace(/[*_`]+/g, '').replace(/^(?:[-\u2022]\s*)?/, '').match(/^RULING\s*(?:--|\u2014|\u2013|:)\s*(.*)$/i);
+      if (!m) continue;
+      const sg = m[1].split(/\s+(?:--|\u2014|\u2013)\s+/);
+      const tg = (sg[0] || '').trim();
+      const gr = (sg.length > 1 ? sg[sg.length - 1] : '').trim();
+      if (!/^(?:(?:DEFENDER|CHALLENGER)\s+)?premise\s+\d+\b/i.test(tg) || !/^UNEXHIBITED\b/i.test(gr)) continue;
+      let nb = '';
+      for (let k = i + 1; k < newLines.length && k <= i + 8; k++) {
+        if (/^(?:[-\u2022]\s*)?RULING\s*(?:--|\u2014|\u2013|:)/i.test(newLines[k].replace(/[*_`]+/g, ''))) break;
+        const f = newLines[k].replace(/[*_`]+/g, '').match(/^NAMED BY\s*:\s*(.*)$/i);
+        if (f) {
+          nb = f[1];
+          break;
+        }
+      }
+      const vs = allVs(nb);
+      const isC =
+        /\bchallenger\b|\(\s*C\d+\s*\)/i.test(tg) ||
+        (!/\bdefender\b|\bLINK\b|\(\s*D\d+\s*\)/i.test(tg) && /\bDR[1-4]\b/i.test(nb));
+      const rsd = isC ? 'CHALLENGER' : 'DEFENDER';
+      const keyOf = (v: string) => (moved.has(`${rsd}|${v}`) ? `${rsd}|${v}` : moved.has(`|${v}`) ? `|${v}` : null);
+      if (!vs.length || !vs.every(v => { const k = keyOf(v); return Boolean(k && !stillBad.has(k)); })) continue;
+      const mv = moved.get(keyOf(vs[0])!)!;
+      seq++;
+      const id = `R${seq}`;
+      const whyStr = `${tg} is still counted UNEXHIBITED, but its NAMED BY line names only ${vs.join(', ')}, and this change moved that grade (${mv.now}); the count is not re-derived (pkgACT, ASK 274)`;
+      const lineStr = `RULING -- ${tg} -- ${gr} | NAMED BY: ${nb}`;
+      out.push({
+        id,
+        rule: 'K-CNT',
+        status: 'NEW',
+        why: whyStr,
+        line: lineStr,
+        original: mv.orig,
+        audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: K-CNT; NEW: ${whyStr}; LINE: ${lineStr.slice(0, 300)}; ORIGINAL: ${mv.orig.slice(0, 300)}; TRIAL rule, record-only ; END]`,
+      });
+    }
+  }
+  return out;
 }

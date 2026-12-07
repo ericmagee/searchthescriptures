@@ -38,16 +38,19 @@ export type StageId =
   | 'EARLY_SAVE'
   | 'PANEL_BUILD'
   | 'QR_ROUND'
+  | 'EARLY_ALTERNATE'
   | 'PANEL_JUDGING'
   | 'PANEL_RESERVE_SUB'
+  | 'JUDGE_CONTRADICTION'
   | 'PANEL_CURING'
   | 'ENFORCERS'
   | 'SENDBACK_REREAD_GATE'
   | 'SENDBACK_ONLY'
   | 'REREAD_AND_GATE'
+  | 'LATE_GATE'
   | 'ALTERNATE_PASS_1'
   | 'ALTERNATE_PASS_2'
-  | 'JUDGE_CONTRADICTION'
+  | 'ALTERNATE_PASS_3'
   | 'FACTUAL_APPEAL'
   | 'SCORE_PANEL'
   | 'PERSIST_AND_DRIVE'
@@ -109,6 +112,7 @@ export interface ModelSeatConfig {
   provider?: string;
   jfl_move?: boolean;
   jfl_note?: string;
+  jfl_block?: string | null;
   pricing_model?: string;
   can_judge?: boolean;
   can_enforce?: boolean;
@@ -140,6 +144,8 @@ export interface ResolvedSeats {
   synthesis?: ModelSeatConfig | null;
   panel_expected?: string[];
   judge_order_version?: number | null;
+  /** Live `Init Seats L129` `ALT_MODELS` fallback metadata table. */
+  alt_models?: Record<string, { api_model: string; family: string; max_tokens: number }>;
 }
 
 export interface GuardedArsenalPayload {
@@ -213,6 +219,25 @@ export interface PendingPanelSub {
   failed_seat: string;
   failed_reason: string;
   succeeded_outcomes: JudgeSeatOutcome[];
+}
+
+export interface PendingLateGateSeat {
+  seat: string;
+  role: 'panel' | 'alternate';
+  late_items: Array<Record<string, unknown>>;
+  tail: string;
+  stage_prefix?: string;
+}
+
+export interface EarlyAlternateRecord {
+  seat: string;
+  fam: ProviderFamily;
+  api_model: string;
+  raw_text: string;
+  finish_reason?: string | null;
+  conversation_messages?: Array<{ role: string; content: string }>;
+  recorded_at?: string;
+  used?: boolean;
 }
 
 export interface PendingSendbackSeatResult {
@@ -355,6 +380,7 @@ export interface DebateCheckpoint {
   topic_gate_ok: boolean;
   model_catalog: ModelSeatConfig[];
   judge_order: string[];
+  judge_order_version?: number | null;
   judge_order_panel?: string[];
   judge_order_alternate?: string[];
   posture_accepted: Record<string, boolean>;
@@ -401,10 +427,20 @@ export interface DebateCheckpoint {
   enforcer_state?: EnforcerStateData | null;
   panel_prompts: Array<{ seat: string; fam: ProviderFamily; api_model: string; messages: Array<{ role: string; content: string }> }>;
   panel_meta?: PanelMetaData | null;
-  qr_result: { ran: boolean; summary: string; qa_text?: string } | null;
+  l2chk_block?: string | null;
+  qr_result: {
+    ran: boolean;
+    summary: string;
+    qa_text?: string;
+    agree_pairs?: Array<Record<string, unknown>>;
+    record_payload?: Record<string, unknown>;
+  } | null;
+  early_alternate?: EarlyAlternateRecord | null;
+  judge_contradiction_confirmed?: Array<Record<string, unknown>>;
   panel_judgments: JudgeSeatOutcome[];
   pending_panel_sub?: PendingPanelSub | null;
   pending_sendback_results?: PendingSendbackSeatResult[] | null;
+  pending_late_gate?: PendingLateGateSeat[] | null;
   panel_substitution: {
     slot: number;
     failed_seat: string;
@@ -419,6 +455,8 @@ export interface DebateCheckpoint {
   } | null;
   alt1_judgments: JudgeSeatOutcome[];
   alt2_judgments: JudgeSeatOutcome[];
+  alt3_judgments?: JudgeSeatOutcome[];
+  alt_retry_used?: Record<string, boolean>;
   enforcer_log: EnforcerLogEntry[];
   sendback_summary: {
     assume_injected: boolean;
@@ -528,10 +566,13 @@ export interface DbTransport {
     judgments: JudgeSeatOutcome[];
   } | null>;
   recordDebateRow(payload: Record<string, unknown>): Promise<{ debate_id: string | number; ok?: boolean }>;
-  recordDebateRowTokens(payload: Record<string, unknown>): Promise<void>;
+  recordDebateRowTokens(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
   recordDebateJudgment(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
   recordPanelSubstitution(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
   recordPanelAlternates(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
+  recordEarlyAlternate?(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
+  getEarlyAlternate?(runToken: string): Promise<Record<string, unknown> | null>;
+  recordQuestionRound?(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
   recordEnforcerLog(rows: EnforcerLogEntry[]): Promise<void>;
   recordEnforcerLogBatch?(payload: {
     p_debate_id: string | number;
@@ -547,6 +588,7 @@ export interface DbTransport {
   }>;
   recordReplayJudgments(payload: Record<string, unknown>): Promise<void>;
   markGradingFailed?(payload: Record<string, unknown>): Promise<void>;
+  recordDebateError?(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
 }
 
 export interface DriveUploadRequest {

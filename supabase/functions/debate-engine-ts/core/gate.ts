@@ -3,6 +3,7 @@ import {
   evaluateResultDiffersKeep,
   normalizeDashReplyLine,
   sbApply,
+  undOk,
   type ParsedReplyEntry,
   type SendBackItemSpec,
 } from './sendback.ts';
@@ -42,6 +43,7 @@ export interface GateItemSpec {
   live: boolean;
   b7?: Partial<B7Metadata>;
   bns?: boolean;
+  lay?: { kind?: string; trial?: boolean; link?: string; nocol?: boolean };
   why?: string;
 }
 
@@ -67,7 +69,7 @@ export interface GateCureResult {
 }
 
 const GATE_PIPE_RE =
-  /^(?:[-\u2022>]\s+)?(?:GATE\s*:?\s*)?(?:ITEM\s*)?#?\s*(G\s*\d+)\s*:?\s*\|\|\s*(KEEP\b|CHANGE\s+TO\s*:\s*([\s\S]*?))\s*(?:\|\|\s*([\s\S]*))?$/i;
+  /^(?:[-\u2022>]\s+)?(?:GATE\s*:?\s*)?(?:ITEM\s*)?#?\s*(G\s*\d+)\s*:?\s*\|{1,2}\s*(KEEP\b|CHANGE\s+TO\s*(?::|\|{1,2})\s*([\s\S]*?))\s*(?:\|{1,2}\s*([\s\S]*))?$/i;
 
 const FORCED_HEAD_RE = /^FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:/i;
 
@@ -477,6 +479,7 @@ export function gateEvaluateReply(
   replyText: string,
   rounds: DebateRoundsMap,
   bnsFacts: BnsFactSpec[] = [],
+  kjvMap: Map<string, string> | Record<string, string> | null = null,
 ): GateCureResult {
   const A = gateRead(replyText);
   const gateChanges: SendBackItemSpec[] = [];
@@ -560,6 +563,12 @@ export function gateEvaluateReply(
         res.push({ gid: x.gid, key: x.key, cured: fc.cured, why: fc.why });
         continue;
       }
+    }
+
+    if (x.kind === 'LAYERS' || x.src === 'E-LAY') {
+      const lc = eLayGateCure2024(x, a, { rounds, kjvMap });
+      res.push({ gid: x.gid, key: x.key, cured: lc.cured && (a.ans !== 'CHANGE' || appliedSet.has(x.gid) || /^RETRACTED\b/i.test(String(a.to || '').trim())), why: lc.why });
+      continue;
     }
 
     if (x.b7) {
@@ -788,4 +797,880 @@ export function dedupNotAppliedGateItems(items: NotAppliedCandidate[]): DedupedG
     out.push(entry);
   }
   return out;
+}
+
+// ============================================================================
+// Wave 3 Exact Rev 49 Ports: WHL507, SCK624 (`LIB[3858, 3946-3949]`), & Gate E-LAY (`LIB[3950-3952]`)
+// ============================================================================
+
+export interface Sck624Item {
+  sid: string;
+  gid?: string;
+  rule: 'E-GCA' | 'E-RTL' | 'E-WHL' | 'E-KSC';
+  key?: string;
+  side?: 'DEFENDER' | 'CHALLENGER';
+  lines: string[];
+  why: string;
+}
+
+export interface Sck624EvalEntry {
+  sid: string;
+  rule: 'E-GCA' | 'E-RTL' | 'E-WHL' | 'E-KSC';
+  cured: boolean;
+  why: string;
+}
+
+function sckNorm(s: unknown): string {
+  return String(s == null ? '' : s)
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Exact Rev 49 `WHL507` (`Shared Library` `ASK 507`):
+ * reads `DEFENDER'S POSITION`, `CHALLENGER'S POSITION`, `WHICH HOLDS`, and verdict word.
+ */
+export function whl507Read(text: unknown): {
+  d: string | null;
+  c: string | null;
+  w: string | null;
+  side: 'DEFENDER' | 'CHALLENGER' | null;
+  wtext: string;
+} {
+  const s = String(text || '').replace(/\\+"/g, '"').replace(/[*_`]+/g, '');
+  const PRE = '^[ \\t]*(?:[-\u2022>]|#+)?[ \\t]*';
+  const DP = new RegExp(`${PRE}DEFENDER(?:'|\u2019)?S POSITION\\s*:(.*)$`, 'im');
+  const CP = new RegExp(`${PRE}CHALLENGER(?:'|\u2019)?S POSITION\\s*:(.*)$`, 'im');
+  const WH = new RegExp(`${PRE}WHICH HOLDS\\s*:\\s*(.*)$`, 'im');
+  const d = s.match(DP);
+  const c = s.match(CP);
+  const w = s.match(WH);
+  const sm = w ? w[1].match(/^["\u201c]?\s*(DEFENDER|CHALLENGER)\b/i) : null;
+  return {
+    d: d ? d[0].trim() : null,
+    c: c ? c[0].trim() : null,
+    w: w ? w[0].trim() : null,
+    side: sm ? (sm[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER') : null,
+    wtext: w ? w[1] : '',
+  };
+}
+
+export function whl507Verdict(text: unknown, tag?: string | null): 'HELD' | 'PARTIAL' | 'BROKEN' | null {
+  const g = String(tag || '').toUpperCase().match(/^(HELD|PARTIAL|BROKEN)/);
+  if (g) return g[1] as 'HELD' | 'PARTIAL' | 'BROKEN';
+  const s = String(text || '').replace(/\\+"/g, '"').replace(/[*_`]+/g, '');
+  const m = s.match(/^[ \t>#-]*(HELD|PARTIAL|BROKEN)\b/m);
+  if (m) return m[1].toUpperCase() as 'HELD' | 'PARTIAL' | 'BROKEN';
+  const rm = s.match(/^[ \t>#-]*RESULT\s*:\s*(HELD|PARTIAL|BROKEN|DEFENDER\s+WINS|CHALLENGER\s+WINS)\b/im);
+  if (rm) {
+    const rw = rm[1].toUpperCase();
+    if (rw === 'DEFENDER WINS') return 'HELD';
+    if (rw === 'CHALLENGER WINS') return 'BROKEN';
+    return rw as 'HELD' | 'PARTIAL' | 'BROKEN';
+  }
+  return null;
+}
+
+/**
+ * Exact Rev 49 `LIB[3858]` `SCK624` (ASK 624.5):
+ * inspects a judgment for internal self-contradictions across:
+ * - `E-GCA`: (a) two conflicting grades on one `D<i> vs C<j>` pair, AND (b) standing vs conceded
+ *   count disagreement for BOTH `DEFENSE STANDING` (`CONCEDED LINKS`) and `CHALLENGE STANDING`
+ *   (`CHALLENGER CONCEDED LINKS`), including `SELF-SUPPORTED` vs `c >= 1`, `c === 0` vs non-`SELF-SUPPORTED`,
+ *   and `COLLAPSED` on a tie or `c <= L/2`
+ * - `E-RTL`: `RESULT:` vs `DEFENDER LINK BROKEN` / `KEYSTONE` / `RETRACTION LEFT STANDING`
+ * - `E-WHL`: `WHICH HOLDS:` vs verdict word / `RESULT:` (`WHL507`)
+ * - `E-KSC`: `KEYSTONE: D<n>` state vs `D<n>` collision / withdrawal lines
+ */
+export function scanSck624SelfCheck(
+  judgeText: unknown,
+  opts?: { verdictWord?: string | null },
+): Sck624Item[] {
+  const txt = cureUnwrap(judgeText).replace(/\\n/g, '\n');
+  const lines = txt
+    .split('\n')
+    .map(l => sckNorm(l))
+    .filter(l => Boolean(l) && !/^\[AUDIT\b/i.test(l));
+  const out: Sck624Item[] = [];
+  let seq = 0;
+
+  const dStand = lines.find(l => /^DEFENSE\s+STANDING\s*:/i.test(l)) || '';
+  const dConc = lines.find(l => /^CONCEDED\s+LINKS\s*:/i.test(l)) || '';
+  const cStand = lines.find(l => /^CHALLENGE\s+STANDING\s*:/i.test(l)) || '';
+  const cConc = lines.find(l => /^CHALLENGER\s+CONCEDED\s+LINKS\s*:/i.test(l)) || '';
+  const resLine = lines.find(l => /^RESULT\s*:/i.test(l)) || '';
+  const keyLine = lines.find(l => /^KEYSTONE\s*:/i.test(l)) || '';
+  const clauseLine = lines.find(l => /^CLAUSE\s*:/i.test(l)) || '';
+
+  // 1. E-GCA (a): two conflicting grades on the same D<i> vs C<j> pair
+  const pairGrades = new Map<string, { grade: string; line: string }[]>();
+  const colRe = /^(?:[-\u2022]\s*)?(D\d+)\s+vs\.?\s+(C\d+)\b(?:\([^)\n]*\)|[^:\n])*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS(?:\s*--\s*(?:DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS))?)\b/i;
+  let defBrokenCount = 0;
+  const brokenDefLinks = new Set<string>();
+  const withdrawnDefLinks = new Set<string>();
+  const retractedLines: string[] = [];
+
+  for (const l of lines) {
+    if (/^RETRACTED\b/i.test(l)) {
+      retractedLines.push(l);
+      continue;
+    }
+    const wm = l.match(/^(?:[-\u2022]\s*)?(D\d+)\s*:\s*WITHDRAWN\b/i);
+    if (wm) {
+      withdrawnDefLinks.add(wm[1].toUpperCase());
+      continue;
+    }
+    const cm = l.match(colRe);
+    if (!cm) continue;
+    const dId = cm[1].toUpperCase();
+    const pair = `${dId} vs ${cm[2].toUpperCase()}`;
+    const rawG = cm[3].replace(/\s+/g, ' ').toUpperCase();
+    const grade = rawG.includes('DEFENDER LINK BROKEN')
+      ? 'DEFENDER LINK BROKEN'
+      : rawG.includes('CHALLENGER LINK BROKEN')
+        ? 'CHALLENGER LINK BROKEN'
+        : rawG.includes('UNDERDETERMINED')
+          ? 'UNDERDETERMINED'
+          : rawG.includes('STANDS')
+            ? 'STANDS'
+            : rawG;
+    if (grade === 'DEFENDER LINK BROKEN') {
+      defBrokenCount++;
+      brokenDefLinks.add(dId);
+    }
+    const arr = pairGrades.get(pair) || [];
+    arr.push({ grade, line: l });
+    pairGrades.set(pair, arr);
+  }
+
+  for (const [pair, entries] of pairGrades.entries()) {
+    const uniq = [...new Set(entries.map(e => e.grade))];
+    if (uniq.length > 1) {
+      seq++;
+      out.push({
+        sid: `SCK${seq}`,
+        rule: 'E-GCA',
+        key: `GCA_PAIR|${pair}`,
+        lines: entries.map(e => e.line),
+        why: `SCK624 (E-GCA): TWO GRADES on ${pair} (${uniq.join(' vs ')})`,
+      });
+    }
+  }
+
+  // 2. E-GCA (b): standing vs conceded count for BOTH DEFENSE STANDING and CHALLENGE STANDING
+  const checkSideStanding = (
+    side: 'DEFENDER' | 'CHALLENGER',
+    standLine: string,
+    concLine: string,
+  ): void => {
+    if (!standLine || !concLine) return;
+    const standRe =
+      side === 'DEFENDER'
+        ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i
+        : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i;
+    const concRe =
+      side === 'DEFENDER'
+        ? /^CONCEDED\s+LINKS\s*:\s*(\d+|NONE)\b/i
+        : /^CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*(\d+|NONE)\b/i;
+    const sm = standLine.match(standRe);
+    const cm = concLine.match(concRe);
+    if (!sm || !cm) return;
+    const st = sm[1].toUpperCase();
+    const c = /^NONE$/i.test(cm[1]) ? 0 : Number(cm[1]);
+    const lcM = standLine.match(/\bL\s*=\s*(\d+)\s+c\s*=\s*(\d+)\b/i);
+    const lVal = lcM ? Number(lcM[1]) : null;
+    const standC = lcM ? Number(lcM[2]) : null;
+    const label = side === 'DEFENDER' ? 'DEFENSE STANDING' : 'CHALLENGE STANDING';
+    const concLabel = side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS';
+
+    const faults: string[] = [];
+    if (c === 0 && st !== 'SELF-SUPPORTED') {
+      faults.push(`${label} (${st}) disagrees with ${concLabel} (0)`);
+    } else if (c > 0 && st === 'SELF-SUPPORTED') {
+      faults.push(`${label} (SELF-SUPPORTED) disagrees with ${concLabel} (${c})`);
+    } else if (st === 'COLLAPSED' && lVal !== null && lVal > 0 && 2 * c <= lVal) {
+      faults.push(`${label} (COLLAPSED) disagrees with L=${lVal} c=${c} (tie or minority is not COLLAPSED)`);
+    } else if (standC !== null && standC !== c) {
+      faults.push(`${label} c=${standC} disagrees with ${concLabel} (${c})`);
+    }
+
+    if (faults.length > 0) {
+      seq++;
+      out.push({
+        sid: `SCK${seq}`,
+        rule: 'E-GCA',
+        key: `GCA_STAND|${side}`,
+        side,
+        lines: [standLine, concLine],
+        why: `SCK624 (E-GCA): ${faults.join('; ')}`,
+      });
+    }
+  };
+  checkSideStanding('DEFENDER', dStand, dConc);
+  checkSideStanding('CHALLENGER', cStand, cConc);
+
+  // 3. E-RTL: RESULT disagrees with DEFENDER LINK BROKEN / KEYSTONE, OR RETRACTION LEFT STANDING
+  if (resLine) {
+    const rm = resLine.match(/^RESULT\s*:\s*(HELD|BROKEN|PARTIAL|DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
+    const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
+    const keyState = km ? km[2].toUpperCase() : null;
+    if (rm) {
+      const rWord = rm[1].toUpperCase();
+      const saysHeld = rWord === 'HELD' || rWord === 'DEFENDER WINS';
+      const saysBroken = rWord === 'BROKEN' || rWord === 'CHALLENGER WINS';
+      if (saysHeld && (defBrokenCount >= 1 || keyState === 'BROKEN' || keyState === 'WITHDRAWN')) {
+        seq++;
+        out.push({
+          sid: `SCK${seq}`,
+          rule: 'E-RTL',
+          key: 'RTL_RESULT_HELD',
+          lines: [resLine],
+          why: `SCK624 (E-RTL): RESULT (${rWord}) disagrees with ${defBrokenCount} DEFENDER LINK BROKEN line(s)${keyState && keyState !== 'STANDS' ? ` and KEYSTONE ${keyState}` : ''}`,
+        });
+      } else if (
+        saysBroken &&
+        defBrokenCount === 0 &&
+        keyState !== 'BROKEN' &&
+        keyState !== 'WITHDRAWN' &&
+        !/BROKEN-2/i.test(resLine) &&
+        !/BROKEN-2/i.test(clauseLine)
+      ) {
+        seq++;
+        out.push({
+          sid: `SCK${seq}`,
+          rule: 'E-RTL',
+          key: 'RTL_RESULT_BROKEN',
+          lines: [resLine],
+          why: `SCK624 (E-RTL): RESULT (${rWord}) disagrees with 0 DEFENDER LINK BROKEN lines`,
+        });
+      } else if (rWord === 'CHALLENGER WINS' && keyState === 'STANDS') {
+        seq++;
+        out.push({
+          sid: `SCK${seq}`,
+          rule: 'E-RTL',
+          key: 'RTL_CHAL_KEYSTONE',
+          lines: [resLine, keyLine],
+          why: `SCK624 (E-RTL): RESULT (CHALLENGER WINS) contradicts KEYSTONE STANDS`,
+        });
+      }
+    }
+  }
+
+  // Retraction left standing (`SCK624.rtl` LIB[3858]): a RETRACTED pair still has an active BROKEN line
+  for (const rl of retractedLines) {
+    const pm = rl.match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    if (!pm) continue;
+    const pair = `${pm[1].toUpperCase()} vs ${pm[2].toUpperCase()}`;
+    const active = (pairGrades.get(pair) || []).filter(e => e.grade.includes('BROKEN'));
+    if (active.length > 0) {
+      seq++;
+      out.push({
+        sid: `SCK${seq}`,
+        rule: 'E-RTL',
+        key: `RTL_RETRACT|${pair}`,
+        lines: [active[0].line, rl],
+        why: `SCK624 (E-RTL): RETRACTION LEFT STANDING -- ${pair} was retracted but still carries ${active[0].grade}`,
+      });
+    }
+  }
+
+  // 4. E-WHL: WHICH HOLDS agrees with verdict word / RESULT (`WHL507`)
+  const wh = whl507Read(txt);
+  const vWord = whl507Verdict(txt, opts?.verdictWord || null);
+  if (wh.w && wh.side && vWord) {
+    const badChallenger = wh.side === 'CHALLENGER' && vWord !== 'BROKEN';
+    const badDefender = wh.side === 'DEFENDER' && vWord === 'BROKEN';
+    if (badChallenger || badDefender) {
+      seq++;
+      out.push({
+        sid: `SCK${seq}`,
+        rule: 'E-WHL',
+        key: 'WHL_AGREEMENT',
+        lines: resLine ? [wh.w, resLine] : [wh.w],
+        why: `SCK624 (E-WHL): WHICH HOLDS (${wh.side}) disagrees with verdict/RESULT (${vWord})`,
+      });
+    }
+  }
+
+  // 5. E-KSC: KEYSTONE consistency (`SCK624.ksc`)
+  if (keyLine) {
+    const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
+    if (km) {
+      const kId = km[1].toUpperCase();
+      const kState = km[2].toUpperCase();
+      if (kState === 'STANDS' && brokenDefLinks.has(kId)) {
+        seq++;
+        out.push({
+          sid: `SCK${seq}`,
+          rule: 'E-KSC',
+          key: `KSC|${kId}`,
+          lines: [keyLine],
+          why: `SCK624 (E-KSC): KEYSTONE ${kId} says STANDS, but ${kId} is graded DEFENDER LINK BROKEN`,
+        });
+      } else if (kState === 'STANDS' && withdrawnDefLinks.has(kId)) {
+        seq++;
+        out.push({
+          sid: `SCK${seq}`,
+          rule: 'E-KSC',
+          key: `KSC|${kId}`,
+          lines: [keyLine],
+          why: `SCK624 (E-KSC): KEYSTONE ${kId} says STANDS, but ${kId} is WITHDRAWN`,
+        });
+      } else if (kState === 'BROKEN' && !brokenDefLinks.has(kId) && defBrokenCount === 0) {
+        seq++;
+        out.push({
+          sid: `SCK${seq}`,
+          rule: 'E-KSC',
+          key: `KSC|${kId}`,
+          lines: [keyLine],
+          why: `SCK624 (E-KSC): KEYSTONE ${kId} says BROKEN, but no DEFENDER LINK BROKEN line exists`,
+        });
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Exact Rev 49 `LIB[3946]` `sckAddRead2024`:
+ * parses BOTH `GATE: G<n> || ...` / `G<n>: ...` AND `SCK<n>: CHANGE TO: ...` / `SCK<n> || ...` lines.
+ */
+function parseSckReplyMap(replyText: unknown): Record<string, GateParsedReply> {
+  const A: Record<string, GateParsedReply> = { ...gateRead(replyText) };
+  const txt = cureUnwrap(replyText).replace(/\\n/g, '\n');
+  for (const raw of txt.split('\n')) {
+    const l = sckNorm(raw);
+    if (!l) continue;
+    const m = l.match(/^(?:GATE\s*:\s*)?(SCK\d+|G\d+)\s*(?:\|{1,2}|:|\u2014|\u2013|--)\s*(KEEP|CHANGE\s+TO\s*(?::|\|{1,2})?)\s*([\s\S]*)$/i);
+    if (!m) continue;
+    const id = m[1].toUpperCase();
+    if (A[id]) continue;
+    const isKeep = /^KEEP$/i.test(m[2].trim());
+    const rest = m[3].trim();
+    const parts = rest.split(/\s*\|{1,2}\s*/);
+    A[id] = {
+      ans: isKeep ? 'KEEP' : 'CHANGE',
+      to: isKeep ? '' : (parts[0] || '').trim(),
+      why: isKeep ? rest : (parts.slice(1).join(' || ') || '').trim(),
+      line: raw,
+    };
+  }
+  return A;
+}
+
+/**
+ * Applies a single SCK624 `CHANGE TO` line onto `origText` so `sckEval2024` can re-run
+ * `scanSck624SelfCheck(updatedText)` and verify the disagreement is genuinely resolved.
+ */
+function applySckReplacement(origText: string, it: Sck624Item, to: string): string {
+  const res = sbApply(origText, [
+    {
+      sid: it.sid,
+      rule: it.rule,
+      line: it.lines[0] || '',
+      ans: 'CHANGE',
+      to,
+    },
+  ]);
+  if (res.applied.length > 0 && res.T1 !== origText) return res.T1;
+  // Direct header replacement fallback when target line matches standing/result/which-holds/keystone
+  const headerRe = /^(DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CONCEDED\s+LINKS|CHALLENGER\s+CONCEDED\s+LINKS|RESULT|WHICH\s+HOLDS|KEYSTONE)\s*:/i;
+  const hm = sckNorm(to).match(headerRe);
+  if (hm) {
+    const hdr = hm[1].replace(/\s+/g, '\\s+');
+    const lineRe = new RegExp(`^[ \\t*_]*${hdr}\\s*:[^\\n]*$`, 'im');
+    if (lineRe.test(origText)) {
+      return origText.replace(lineRe, to.trim());
+    }
+  }
+  return origText;
+}
+
+/**
+ * Exact Rev 49 `LIB[3946-3947]` `sckEval2024` (ASK 624.5: "a KEEP is uncured"):
+ * evaluates a judge's reply to `SCK624` items.
+ * - `KEEP` is ALWAYS `UNCURED` (ASK 624.5).
+ * - `CHANGE TO` is applied onto `origText` (when supplied) and RE-SCANNED via `scanSck624SelfCheck`:
+ *   if the same disagreement still stands after applying `CHANGE TO`, it is marked `UNCURED`!
+ * - Even without `origText`, rejects any `CHANGE TO` that merely restates the original conflicting line.
+ */
+export function evaluateSck624Reply(
+  sckItems: Sck624Item[],
+  replyText: unknown,
+  origText?: string | null,
+): { results: Sck624EvalEntry[]; uncured: number; updatedText?: string } {
+  const A = parseSckReplyMap(replyText);
+  const results: Sck624EvalEntry[] = [];
+  let workingText = typeof origText === 'string' && origText.trim() ? origText : null;
+
+  // First pass: apply all non-empty CHANGE TO replies onto workingText so multi-line SCK fixes compose cleanly
+  // P0-S3-1: ALWAYS resolve each SCK624 item by its actual assigned Gate ID (`it.gid`, e.g. G2/G3)
+  // before `it.sid`; only fall back to `G${i + 1}` when `it.gid` was not assigned (standalone test calls).
+  const lookupSckAns = (it: Sck624Item, idx: number): GateParsedReply | undefined =>
+    (it.gid ? A[it.gid] : undefined) || A[it.sid] || (!it.gid ? A[`G${idx + 1}`] : undefined);
+
+  if (workingText) {
+    for (let i = 0; i < (sckItems || []).length; i++) {
+      const it = sckItems[i];
+      const ans = lookupSckAns(it, i);
+      if (ans && ans.ans === 'CHANGE' && ans.to && ans.to.trim()) {
+        workingText = applySckReplacement(workingText, it, ans.to.trim());
+      }
+    }
+  }
+
+  const remainingAfter = workingText ? scanSck624SelfCheck(workingText) : [];
+
+  for (let i = 0; i < (sckItems || []).length; i++) {
+    const it = sckItems[i];
+    const ans = lookupSckAns(it, i);
+    if (!ans) {
+      results.push({ sid: it.sid, rule: it.rule, cured: false, why: 'no answer to SCK624 self-check item' });
+      continue;
+    }
+    if (ans.ans === 'KEEP') {
+      results.push({
+        sid: it.sid,
+        rule: it.rule,
+        cured: false,
+        why: `KEEP is uncured on SCK624 ${it.rule} (ASK 624.5): a disagreeing line must CHANGE`,
+      });
+      continue;
+    }
+    const to = String(ans.to || '').trim();
+    if (!to) {
+      results.push({ sid: it.sid, rule: it.rule, cured: false, why: `empty CHANGE TO on SCK624 ${it.rule}` });
+      continue;
+    }
+
+    // Reject hollow restatement of the exact conflicting line (unless no origText was passed
+    // and a sibling CHANGE TO in the same reply modified the paired conflicting line)
+    const origNorm0 = it.lines[0] ? sckNorm(it.lines[0]).toLowerCase() : '';
+    const toNorm = sckNorm(to).toLowerCase();
+    const selfGid = it.gid || `G${i + 1}`;
+    const siblingChangedPaired =
+      !workingText &&
+      it.lines.length > 1 &&
+      Object.entries(A).some(([k, v]) => {
+        if (k === it.sid || k === selfGid || !v || v.ans !== 'CHANGE' || !v.to) return false;
+        const pairedHdr = sckNorm(it.lines[1]).match(/^([A-Z ]+?)\s*:/i)?.[1]?.toUpperCase();
+        return Boolean(pairedHdr && sckNorm(v.to).toUpperCase().startsWith(`${pairedHdr}:`));
+      });
+    if (origNorm0 && toNorm === origNorm0 && !siblingChangedPaired) {
+      results.push({
+        sid: it.sid,
+        rule: it.rule,
+        cured: false,
+        why: `SCK624 ${it.rule} CHANGE TO restated the exact conflicting line without resolving the disagreement`,
+      });
+      continue;
+    }
+
+    if (workingText) {
+      const stillOpen = remainingAfter.find(
+        rem =>
+          (it.key && rem.key && rem.key === it.key) ||
+          (rem.rule === it.rule && (!it.side || rem.side === it.side)),
+      );
+      if (stillOpen) {
+        results.push({
+          sid: it.sid,
+          rule: it.rule,
+          cured: false,
+          why: `SCK624 ${it.rule} disagreement still stands after CHANGE TO: ${stillOpen.why}`,
+        });
+        continue;
+      }
+    }
+
+    results.push({
+      sid: it.sid,
+      rule: it.rule,
+      cured: true,
+      why: `SCK624 ${it.rule} cured and re-verified via CHANGE TO`,
+    });
+  }
+
+  return {
+    results,
+    uncured: results.filter(r => !r.cured).length,
+    ...(workingText ? { updatedText: workingText } : {}),
+  };
+}
+
+// ============================================================================
+// Exact Rev 49 Gate E-LAY (`LIB[3950-3952]` `gbEmit2024` & `eLayGateCure2024`)
+// ============================================================================
+
+export interface ELaySourceItem {
+  sid?: string;
+  key?: string;
+  line: string;
+  why?: string;
+  missing_layers?: string[];
+  lay?: { kind?: string; trial?: boolean; link?: string; nocol?: boolean };
+}
+
+/**
+ * Exact Rev 49 `LIB[3950]` `gbEmit2024`:
+ * emits Gate `kind: 'LAYERS'`, `src: 'E-LAY'` items requiring all 4 layers (`[L1]+[L2]+[L3]+[L4]`).
+ */
+export function gbEmit2024(items: ELaySourceItem[], startGid = 1): GateItemSpec[] {
+  const out: GateItemSpec[] = [];
+  let seq = startGid - 1;
+  for (const it of items || []) {
+    if (!it || !it.line) continue;
+    seq++;
+    const miss = it.missing_layers && it.missing_layers.length ? ` (missing ${it.missing_layers.join(', ')})` : '';
+    out.push({
+      gid: `G${seq}`,
+      kind: 'LAYERS',
+      src: 'E-LAY',
+      key: it.key || `E-LAY|${it.sid || seq}`,
+      lines: [it.line],
+      live: true,
+      ...(it.lay ? { lay: it.lay } : {}),
+      why:
+        it.why ||
+        `Four-layer proof incomplete${miss}: CHANGE TO the line carrying all four layers ([L1] KJV quote, [L2] Hebrew/Greek word + meaning, [L3] supporting scripture, and [L4] footed inference) or RETRACTED (where permitted). A KEEP does not cure E-LAY.`,
+    });
+  }
+  return out;
+}
+
+const GATE_LAY_REF_SRC = '((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d{1,3}:\\d{1,3})';
+const GATE_LAY_ADV_RK_RE = /\b(?:DEFENDER\s+WINS|CHALLENGER\s+WINS|BROKEN|PARTIAL)\b/i;
+const GATE_LAY_FORBIDDEN_RETRACT = new Set(['RESULT', 'KEYSTONE', 'ADVERSE-AC', 'ADVERSE-PREM']);
+
+function gateLayNorm(s: unknown): string {
+  return String(s == null ? '' : s)
+    .toLowerCase()
+    .replace(/\\+"/g, '"')
+    .replace(/[\u2018\u2019\u02bc`]/g, "'")
+    .replace(/\[(?:l[1-4]|[cd]r[1-4])\]/g, ' ')
+    .replace(/[\[\]]/g, '')
+    .replace(/'/g, '')
+    .replace(/[^a-z0-9\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function gateLayTags(line: string, n: 1 | 2 | 3): string[] {
+  const o: string[] = [];
+  const directRe = new RegExp(`[\\[(]L${n}[\\])]\\s*${GATE_LAY_REF_SRC}`, 'g');
+  let m: RegExpExecArray | null;
+  while ((m = directRe.exec(line))) o.push(m[1].replace(/\s+/g, ' '));
+  const segs = String(line || '')
+    .split(new RegExp(`[\\[(]L${n}[\\])]`, 'i'))
+    .slice(1);
+  for (const s of segs) {
+    const h = s.split(
+      /\[(?:L[1-4])\]|\(\s*L[1-4]\s*\)|--\s*(?:DECIDES|FROM|MEETS|ANSWER|FAILS|WHY IT FAILS|POINT|CARRIED BY|(?:DEFENDER|CHALLENGER)\s+WORDS)\b|\n/i,
+    )[0];
+    const rr = new RegExp(GATE_LAY_REF_SRC, 'g');
+    let r: RegExpExecArray | null;
+    while ((r = rr.exec(h))) o.push(r[1].replace(/\s+/g, ' '));
+  }
+  if (n === 1) {
+    const beforeRe = new RegExp(
+      `${GATE_LAY_REF_SRC}(?:\\s*[,:;)]?\\s*(?:"[^"\\n]{4,500}"|\\u201c[^\\u201d\\n]{4,500}\\u201d))?\\s*[\\[(]L1[\\])]`,
+      'g',
+    );
+    let mb: RegExpExecArray | null;
+    while ((mb = beforeRe.exec(line))) {
+      const pre = line.slice(Math.max(0, mb.index - 8), mb.index);
+      if (!/[\[(]L[2-4][\])]\s*$/i.test(pre)) o.push(mb[1].replace(/\s+/g, ' '));
+    }
+  }
+  return [...new Set(o)];
+}
+
+function gateLayLookupKjv(
+  kjvMap: Map<string, string> | Record<string, string> | null | undefined,
+  ref: string,
+): string | null {
+  if (!kjvMap) return null;
+  const norm = ref.replace(/\s+/g, ' ').trim();
+  const cands = [norm, norm.toLowerCase(), norm.replace(/^Psalm /i, 'Psalms '), norm.replace(/^Psalm /i, 'Psalms ').toLowerCase()];
+  if (kjvMap instanceof Map) {
+    for (const c of cands) {
+      const hit = kjvMap.get(c);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  for (const c of cands) {
+    const hit = kjvMap[c];
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function gateLayQuoteMatchesKjv(quote: string, verseText: string): boolean {
+  const vn = ` ${gateLayNorm(verseText)} `;
+  const parts = String(quote || '')
+    .split(/\.\.\.|\u2026/)
+    .map(p => gateLayNorm(p))
+    .filter(p => p.split(' ').filter(Boolean).length >= 2);
+  if (!parts.length) return false;
+  return parts.every(p => vn.includes(` ${p} `));
+}
+
+function gateLayCheckL1(
+  line: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+  requireL1Tag = true,
+): { ok: boolean; why: string } {
+  const l1Refs = gateLayTags(line, 1);
+  const allRefs = [...new Set([...String(line || '').matchAll(new RegExp(GATE_LAY_REF_SRC, 'g'))].map(m => m[1].replace(/\s+/g, ' ')))];
+  const hasTag = /[\[(]L1[\])]/i.test(line);
+  const refs = l1Refs.length ? l1Refs : !requireL1Tag || hasTag ? allRefs : [];
+  const qs = [...String(line || '').replace(/\\+"/g, '"').matchAll(/"([^"\n]{4,400})"|\u201c([^\u201d\n]{4,400})\u201d/g)].map(
+    m => m[1] || m[2] || '',
+  );
+  if ((requireL1Tag && !hasTag) || !refs.length || !qs.length) {
+    return { ok: false, why: 'no counted [L1] with verse reference and KJV quotation' };
+  }
+  const hasMap =
+    kjvMap instanceof Map ? kjvMap.size > 0 : Boolean(kjvMap && Object.keys(kjvMap).length > 0);
+  if (!hasMap) return { ok: true, why: 'COUNTED' };
+  let checkedAny = false;
+  for (const rf of refs) {
+    const vt = gateLayLookupKjv(kjvMap, rf);
+    if (!vt) continue;
+    checkedAny = true;
+    if (qs.some(q => gateLayQuoteMatchesKjv(q, vt))) return { ok: true, why: 'COUNTED' };
+  }
+  if (!checkedAny) return { ok: true, why: 'UNVERIFIABLE' };
+  return { ok: false, why: 'no counted [L1] (words do not stand in KJV verse)' };
+}
+
+function gateLayCheckL2(line: string): { ok: boolean; why?: string } {
+  if (!/[\[(]L2[\])]/i.test(line)) return { ok: false, why: 'no [L2]' };
+  const segs = String(line || '')
+    .split(/(?=[\[(]L2[\])])/i)
+    .slice(1);
+  const hasWord = segs.some(seg => {
+    const head = seg.split(/[\[(]L[134][\])]|--\s*(?:DECIDES|POINT)\b|\n/i)[0];
+    return (
+      /\b[GH]\d{1,5}\b/i.test(head) ||
+      /\b(?:Hebrew|Greek|Aramaic)\b/i.test(head) ||
+      /[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]/.test(head) ||
+      /[a-z]{3,24}\s*\([^)\n]{2,80}\)/i.test(head)
+    );
+  });
+  return hasWord ? { ok: true } : { ok: false, why: 'its [L2] names no Hebrew or Greek word' };
+}
+
+function gateLayCheckL3(line: string): { ok: boolean; why?: string } {
+  const l1Refs = gateLayTags(line, 1).map(r => r.toLowerCase());
+  const l3Refs = gateLayTags(line, 3).filter(r => !l1Refs.includes(r.toLowerCase()));
+  if (!l3Refs.length) return { ok: false, why: 'no [L3] cross-reference distinct from [L1]' };
+  const segs = String(line || '')
+    .split(/(?=[\[(]L3[\])])/i)
+    .slice(1);
+  const hasQ = segs.some(s => {
+    const h = s.split(/\[L[124]\]|\(\s*L[124]\s*\)|--\s*DECIDES/i)[0];
+    return /["\u201c][^"\u201d\n]{4,}["\u201d]/.test(h);
+  });
+  if (!hasQ) return { ok: false, why: 'its [L3] carries no KJV quotation' };
+  return { ok: true };
+}
+
+function gateLayCheckL4(line: string): boolean {
+  return /--\s*DECIDES\s*\[L4\]\s*:|[\[(]L4[\])]\s*[^\[\n]{8,}/i.test(String(line || ''));
+}
+
+function gateLayRun6(line: string, rounds?: DebateRoundsMap | null): boolean {
+  if (!rounds) return true;
+  const rText = Object.values(rounds)
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .map(v => gateLayNorm(v.replace(/[*_`]+/g, '').replace(/"[^"\n]{8,}?"|\u201c[^\u201d\n]{8,}?\u201d/g, ' | ')))
+    .join(' | ');
+  if (!rText.trim()) return true;
+  const hay = ` ${rText} `;
+  const qs = [...String(line || '').replace(/\\+"/g, '"').matchAll(/"([^"\n]{8,}?)"|\u201c([^\u201d\n]{8,}?)\u201d/g)].map(
+    m => m[1] || m[2] || '',
+  );
+  for (const q of qs) {
+    const w = gateLayNorm(q).split(' ').filter(Boolean);
+    for (let i = 0; i + 6 <= w.length; i++) {
+      if (hay.includes(` ${w.slice(i, i + 6).join(' ')} `)) return true;
+    }
+  }
+  return false;
+}
+
+function gateLayLyr4(
+  line: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+): { ok: boolean; why: string } {
+  const faults: string[] = [];
+  const c1 = gateLayCheckL1(line, kjvMap, true);
+  if (!c1.ok) faults.push(c1.why);
+  const c2 = gateLayCheckL2(line);
+  if (!c2.ok && c2.why) faults.push(c2.why);
+  const c3 = gateLayCheckL3(line);
+  if (!c3.ok && c3.why) faults.push(c3.why);
+  if (!gateLayCheckL4(line)) faults.push('no [L4] step');
+  return { ok: faults.length === 0, why: faults.join('; ') };
+}
+
+function inferELayKind(item: { key?: string; lines?: string[]; lay?: { kind?: string } }): string {
+  const explicit = String(item?.lay?.kind || '').trim().toUpperCase();
+  if (explicit) return explicit;
+  const line0 = sckNorm(item?.lines?.[0] || '');
+  if (/^RESULT\s*:/i.test(line0)) return 'RESULT';
+  if (/^KEYSTONE\s*:/i.test(line0)) return 'KEYSTONE';
+  if (/^ANSWER\s+CHECK\s*:/i.test(line0)) return 'ADVERSE-AC';
+  if (/^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:/i.test(line0)) return 'ADVERSE-PREM';
+  if (/^D\d+\s+vs\.?\s+C\d+[^:\n]*:\s*STANDS\b/i.test(line0)) return 'STANDS-L1';
+  return 'ADVERSE-COL';
+}
+
+/**
+ * Exact Rev 49 `LIB[3952]` `eLayGateCure2024` delegating to full `LIB[3497]` `LAY.cure` rules:
+ * - Rejects `KEEP` and empty `CHANGE TO`.
+ * - Forbids `RETRACTED` on `RESULT`, `KEYSTONE`, `ADVERSE-AC`, and `ADVERSE-PREM`.
+ * - Verifies actual `[L1]` verse ref + KJV quote (`kjvMap`), `[L2]` Hebrew/Greek word,
+ *   `[L3]` distinct cross-reference + KJV quote, and `[L4]` substantive step (rejecting hollow tags).
+ * - Enforces downgrade paths (`ADVERSE-COL -> UNDERDETERMINED/STANDS`, `ADVERSE-AC -> MEETS`,
+ *   `ADVERSE-PREM` spared, `KEYSTONE`/`RESULT` collision label + adverse vs non-adverse checks).
+ */
+export function eLayGateCure2024(
+  item: { gid?: string; key?: string; lines?: string[]; lay?: { kind?: string; trial?: boolean; link?: string; nocol?: boolean } },
+  ans: GateParsedReply | null | undefined,
+  opts?: { rounds?: DebateRoundsMap | null; kjvMap?: Map<string, string> | Record<string, string> | null },
+): { cured: boolean; why: string } {
+  if (!ans) return { cured: false, why: 'no answer to E-LAY gate item' };
+  if (ans.ans === 'KEEP') {
+    return { cured: false, why: 'KEEP does not cure an E-LAY (LAYERS) gate item: CHANGE TO with [L1], [L2], [L3], and [L4]' };
+  }
+  const to = sckNorm(ans.to || '');
+  if (!to) return { cured: false, why: 'empty CHANGE TO on E-LAY gate item' };
+  const whyPart = sckNorm(ans.why || '');
+  const combined = whyPart ? `${to} ${whyPart}` : to;
+  const kind = inferELayKind(item);
+
+  if (/^RETRACTED\b/i.test(to)) {
+    if (GATE_LAY_FORBIDDEN_RETRACT.has(kind)) {
+      return {
+        cured: false,
+        why: `RETRACTED does not cure an E-LAY gate item on ${kind} (LIB[3497]): write CHANGE TO the full corrected line with required layers`,
+      };
+    }
+    return { cured: true, why: 'E-LAY cured via RETRACTED' };
+  }
+
+  if (kind === 'STANDS-L1') {
+    const c1 = gateLayCheckL1(combined, opts?.kjvMap, true);
+    return {
+      cured: c1.ok,
+      why: c1.ok ? 'E-LAY STANDS-L1 cured with counted [L1]' : `E-LAY STANDS-L1 still uncured: ${c1.why}`,
+    };
+  }
+
+  if (kind === 'ADVERSE-COL') {
+    if (/\bUNDERDETERMINED\b/i.test(to) && !/\bLINK\s+BROKEN\b/i.test(to)) {
+      const u = undOk(to, whyPart);
+      const l1Check = gateLayCheckL1(combined, opts?.kjvMap, true);
+      const ok = u.ok && l1Check.ok;
+      return {
+        cured: ok,
+        why: ok
+          ? `E-LAY ADVERSE-COL downgraded to UNDERDETERMINED; ${u.why}`
+          : `E-LAY ADVERSE-COL UNDERDETERMINED downgrade uncured: ${!u.ok ? u.why : l1Check.why}`,
+      };
+    }
+    if (/\bSTANDS\b/i.test(to) && !/\bLINK\s+BROKEN\b/i.test(to)) {
+      const c1 = gateLayCheckL1(to, opts?.kjvMap, true);
+      const fit = gateLayRun6(combined, opts?.rounds);
+      const ok = c1.ok && fit;
+      return {
+        cured: ok,
+        why: ok
+          ? 'E-LAY ADVERSE-COL downgraded to STANDS with counted [L1] and answer quote'
+          : `E-LAY ADVERSE-COL STANDS downgrade lacks ${c1.ok ? '>=6-word answer fit quote' : c1.why}`,
+      };
+    }
+    const r4 = gateLayLyr4(combined, opts?.kjvMap);
+    return {
+      cured: r4.ok,
+      why: r4.ok ? 'E-LAY cured with all four layers ([L1]+[L2]+[L3]+[L4])' : `E-LAY still missing: ${r4.why}`,
+    };
+  }
+
+  if (kind === 'ADVERSE-AC') {
+    if (/--\s*MEETS\b/i.test(to)) {
+      const c1 = gateLayCheckL1(combined, opts?.kjvMap, false);
+      const fit = gateLayRun6(combined, opts?.rounds);
+      const ok = c1.ok && fit;
+      return {
+        cured: ok,
+        why: ok
+          ? 'E-LAY ADVERSE-AC downgraded to MEETS with counted KJV quote and answer quote'
+          : `E-LAY ADVERSE-AC MEETS downgrade lacks ${c1.ok ? '>=6-word answer quote' : c1.why}`,
+      };
+    }
+    if (!/--\s*(?:MISSES|FAILS)\b/i.test(to)) {
+      return { cured: false, why: 'E-LAY ADVERSE-AC CHANGE TO is not graded MISSES, FAILS, or MEETS' };
+    }
+    const r4 = gateLayLyr4(combined, opts?.kjvMap);
+    return {
+      cured: r4.ok,
+      why: r4.ok ? 'E-LAY ADVERSE-AC cured with all four layers ([L1]+[L2]+[L3]+[L4])' : `E-LAY ADVERSE-AC still missing: ${r4.why}`,
+    };
+  }
+
+  if (kind === 'ADVERSE-PREM') {
+    if (!/\bUNEXHIBITED\b/i.test(to)) {
+      return { cured: true, why: 'E-LAY ADVERSE-PREM cured: spared unlayered UNEXHIBITED premise(s)' };
+    }
+    const r4 = gateLayLyr4(combined, opts?.kjvMap);
+    return {
+      cured: r4.ok,
+      why: r4.ok ? 'E-LAY ADVERSE-PREM cured with all four layers ([L1]+[L2]+[L3]+[L4])' : `E-LAY ADVERSE-PREM still missing: ${r4.why}`,
+    };
+  }
+
+  // KEYSTONE or RESULT
+  const keyLink = String(item?.lay?.link || (to.match(/^KEYSTONE\s*:\s*(D\d+)\b/i) || [])[1] || '').toUpperCase();
+  const labelRe =
+    kind === 'KEYSTONE' && item?.lay?.nocol
+      ? /(?:)/
+      : kind === 'KEYSTONE' && /^D\d+$/.test(keyLink)
+        ? new RegExp(`\\b${keyLink}\\s+vs\\.?\\s+C\\d+\\b`, 'i')
+        : /\bD\d+\s+vs\.?\s+C\d+\b/i;
+  const hasLabel = labelRe.test(combined);
+  const headLead = to.split(/\s+(?:--|\u2014|\u2013)\s+/)[0];
+  const isAdv =
+    kind === 'RESULT'
+      ? GATE_LAY_ADV_RK_RE.test((to.match(/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED|HELD|BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead)
+      : GATE_LAY_ADV_RK_RE.test((to.match(/^KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead);
+
+  if (isAdv) {
+    const r4 = gateLayLyr4(combined, opts?.kjvMap);
+    const ok = hasLabel && r4.ok;
+    return {
+      cured: ok,
+      why: ok
+        ? `E-LAY ${kind} cured with collision label and [L1]+[L2]+[L3]+[L4]`
+        : !hasLabel
+          ? `E-LAY ${kind} still names no collision label (D<n> vs C<m>)`
+          : `E-LAY ${kind} still missing: ${r4.why}`,
+    };
+  }
+  const c1 = gateLayCheckL1(combined, opts?.kjvMap, true);
+  const ok = hasLabel && c1.ok;
+  return {
+    cured: ok,
+    why: ok
+      ? `E-LAY ${kind} cured with collision label and counted [L1]`
+      : !hasLabel
+        ? `E-LAY ${kind} still names no collision label (D<n> vs C<m>)`
+        : `E-LAY ${kind} still carries no counted [L1]: ${c1.why}`,
+  };
 }

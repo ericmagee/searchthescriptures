@@ -54,10 +54,10 @@ export const RULING_428_KEEP_WHY =
   "KEEP: the judge's written RESULT stays in its text and this item is cured; the panel counts the result derived from the corrected lines (ruling 428, WALL-13194)";
 
 const PIPE_SB_RE =
-  /^(?:[-\u2022>]\s+)?(?:(?:SEND-?BACK)\s*:?\s*)?(?:ITEM\s*)?#?\s*(S\s*\d+)\s*:?\s*\|\|\s*(KEEP\b|CHANGE\s+TO\s*:\s*([\s\S]*?))\s*(?:\|\|\s*([\s\S]*))?$/i;
+  /^(?:[-\u2022>]\s+)?(?:(?:SEND-?BACK)\s*:?\s*)?(?:ITEM\s*)?#?\s*(S(?:\s*\d+|_[A-Z0-9_]+))\s*:?\s*\|\|\s*(KEEP\b|CHANGE\s+TO\s*:\s*([\s\S]*?))\s*(?:\|\|\s*([\s\S]*))?$/i;
 
 const COLON_SBC_RE =
-  /^SEND-?BACK\s*:?\s*(?:ITEM\s*)?#?\s*S\s*(\d+)\s*:\s*(KEEP|KEPT|CHANGED|CHANGE(?!\s+TO\b))\b(?:\s+AS\s+TO\s+THE\s+COUNT\b)?\s*(?:--|\u2014|\u2013|:)?\s*(.*)$/i;
+  /^SEND-?BACK\s*:?\s*(?:ITEM\s*)?#?\s*(S(?:\s*\d+|_[A-Z0-9_]+))\s*:\s*(KEEP|KEPT|CHANGED|CHANGE(?!\s+TO\b))\b(?:\s+AS\s+TO\s+THE\s+COUNT\b)?\s*(?:--|\u2014|\u2013|:)?\s*(.*)$/i;
 
 const STRUCTURAL_FIELD_RE =
   /\s(?:--|\u2014|\u2013)\s*(?=GROUND\s*:|MEANS\s*(?:\[[^\]\n]*\])?\s*:|ANSWER\s*(?:\[[^\]\n]*\])?\s*:|FAILS\s*:|\[L[1-4]\]|\[\s*(?:CR|DR)[1-4]|(?:MEETS|MISSES|FAILS|BROKEN|STANDS|UNDERDETERMINED|WITHDRAWN|FORCED|SPARED|VOID|COUNTED|UNEXHIBITED|CONCEDED|NOT HELD|DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN)\b)/g;
@@ -72,7 +72,7 @@ export function normalizeDashReplyLine(line: unknown): string | null {
   const s = String(line == null ? '' : line);
   if (/\|\|/.test(s)) return null;
   const m = s.match(
-    /^(\s*(?:[-\u2022>]\s+)?(?:(?:SEND-?BACK|GATE)\s*:?\s*)?(?:ITEM\s*)?#?\s*[SG]\s*\d+\s*:?)\s*(?:--|\u2014|\u2013|-(?=\s))\s*(KEEP\s*:?|CHANGE(?:\s+TO)?\s*:?)([\s\S]*)$/i,
+    /^(\s*(?:[-\u2022>]\s+)?(?:(?:SEND-?BACK|GATE)\s*:?\s*)?(?:ITEM\s*)?#?\s*(?:[SG]\s*\d+|S_[A-Z0-9_]+)\s*:?)\s*(?:--|\u2014|\u2013|-(?=\s))\s*(KEEP\s*:?|CHANGE(?:\s+TO)?\s*:?)([\s\S]*)$/i,
   );
   if (!m) return null;
   const hd = m[1].replace(/\s+$/, '');
@@ -227,7 +227,7 @@ export function parseSendBackReply(
     if (/\|\|/.test(l)) return;
     const cm = l.match(COLON_SBC_RE);
     if (!cm) return;
-    const id = `S${Number(cm[1])}`;
+    const id = cm[1].replace(/\s+/g, '').toUpperCase();
     if (A[id]) return;
     const it = items.find(y => String(y.sid).toUpperCase() === id);
     const ans: 'KEEP' | 'CHANGE' = /^(?:KEEP|KEPT)$/i.test(cm[2]) ? 'KEEP' : 'CHANGE';
@@ -404,6 +404,31 @@ export function sbApply(
       continue;
     }
 
+    // Exact Rev 49 LIB[1431-1433]: E-OOR STRUCK/NONE strike & non-close COUNTED refusal
+    if (x.rule === 'E-OOR') {
+      const cleanTo = to.replace(/[*_`]+/g, '').trim();
+      const nonCloseCounted =
+        /\bCOUNTED\.?\s*$/i.test(cleanTo) &&
+        /\[?((?:CR|DR)[1-3])\]?/i.test(cleanTo) &&
+        !/\[?(?:CR4|DR4)\]?/i.test(cleanTo);
+      if (nonCloseCounted) {
+        issues.push({
+          sid: x.sid,
+          kind: 'NOT APPLIED',
+          why: 'E-OOR refusal (LIB[1432]): COUNTED cannot end a non-close round line (only CR4/DR4 close concessions enter counts)',
+          to,
+          lines: [orig],
+        });
+        continue;
+      }
+      if (/^(?:STRUCK|NONE)\b/i.test(cleanTo)) {
+        if (map.has(orig)) prevTo.set(nrm(map.get(orig)!.to), orig);
+        map.set(orig, { sid: x.sid, to: '__OOR_STRUCK__' });
+        applied.push(x.sid);
+        continue;
+      }
+    }
+
     if (map.has(orig)) {
       prevTo.set(nrm(map.get(orig)!.to), orig);
     }
@@ -414,7 +439,21 @@ export function sbApply(
     }
   }
 
-  let T1 = lines.map(l => (map.has(l) ? map.get(l)!.to : l)).join('\n');
+  let T1 = lines
+    .map(l => {
+      if (!map.has(l)) return l;
+      const v = map.get(l)!.to;
+      return v === '__OOR_STRUCK__' ? null : v;
+    })
+    .filter((l): l is string => l !== null)
+    .join('\n');
+  // If all OUT-OF-ROUND CONCESSIONS entries were struck, normalize bare header to NONE (LIB[1431])
+  if ([...map.values()].some(v => v.to === '__OOR_STRUCK__')) {
+    T1 = T1.replace(
+      /(^[ \t*_]*OUT-OF-ROUND\s+CONCESSIONS\s*:?[ \t]*$)(?=\n(?:\s*$|[ \t*_]*(?:DEFENDER|CHALLENGER)\s+CHAIN\s+MARK|\[AUDIT|$))/im,
+      'OUT-OF-ROUND CONCESSIONS: NONE',
+    );
+  }
   let resultTrailerSynced = false;
 
   // Check RESULT DIFFERS BEFORE Rev 42 bug45137_2 trailer auto-sync (matches live LIB[1493] -> LIB[1496] order, Ruling 428).
@@ -1277,4 +1316,785 @@ export function syncAppliedPairMentions(
     }
   }
   return { lines: out, updated_count: updated };
+}
+
+// ============================================================================
+// Wave 3 Exact Rev 49 Ports: UND/pkgUNA (`LIB[1888..1918, 2875..2899]`),
+// pkgOOR / vp1Oor2024 (`LIB[2688, 3165..3169]`), E-CHAIN (`LIB[3170..3174]`),
+// ECW (`LIB[3496]`), pkgACX (`LIB[3563..3565]`), & rechk2024 (`LIB[613, 1562, 2451]`)
+// ============================================================================
+
+export const UND_OPEN_RE =
+  /\b(?:leaves?\s+(?:(?!--)[^\s.;:,!?()\u2014\u2013]+\s+){0,8}(?:open|disputed|undecided|unsettled|unresolved|contested|in\s+dispute)|leaves?\s+(?:\w+\s+){1,4}to\s+(?:the\s+)?other|disputed?|disputes|disputing|differ(?:s|ed|ing)?\s+(?:on|over|about|as\s+to)|in\s+dispute|unsettled|unresolved|contested|left\s+open|open\s+(?:question|point|whether)|(?:does|do|did)\s+not\s+(?:decide|settle|determine|say|state|show|fix)|neither\s+(?:reading|side|one)|both\s+readings|either\s+reading|consistent\s+with\s+both|agrees?\s+with\s+both|fits?\s+both|undecided|silent\s+(?:on|about|as\s+to)|not\s+stated)\b/i;
+
+const UND_L1_VERSE_QUOTE_RE =
+  /\[L1\][^\n"“]{0,80}(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}[^\n"“]{0,40}["\u201c][^"\u201d]{4,}["\u201d]/;
+
+const UND_FIT_RE =
+  /\[(?:CR|DR)[1-4]\][^"\u201c\n]{0,240}["\u201c][^"\u201d]{6,}["\u201d]|["\u201c][^"\u201d]{6,}["\u201d][^"\u201c\n]{0,60}\[(?:CR|DR)[1-4]\]|\bANSWER\b[^"\u201c\n]{0,160}["\u201c][^"\u201d]{6,}["\u201d]/;
+
+export interface UndOkResult {
+  ok: boolean;
+  has_l1: boolean;
+  has_open: boolean;
+  faults: string[];
+  why: string;
+}
+
+/**
+ * Exact Rev 49 `UND.undOk` (`LIB[1899-1902]` + `pkgUOR`):
+ * verifies an `UNDERDETERMINED` line carries a counted `[L1]` verse quote AND states what
+ * the record leaves open (either in the line itself or in the reason after `||`).
+ */
+export function undOk(line: unknown, why?: unknown): UndOkResult {
+  const L = String(line || '').replace(/\\+"/g, '"');
+  const W = String(why || '').replace(/\\+"/g, '"');
+  const combined = W ? `${L} ${W}` : L;
+  const faults: string[] = [];
+  const hasL1InLine = UND_L1_VERSE_QUOTE_RE.test(L);
+  const hasL1 = hasL1InLine || UND_L1_VERSE_QUOTE_RE.test(combined);
+  if (!hasL1) {
+    faults.push('no [L1]: no verse is quoted with its reference under an [L1] tag');
+  }
+  const hasOpenInLine = UND_OPEN_RE.test(L);
+  const hasOpen = hasOpenInLine || UND_OPEN_RE.test(W);
+  if (!hasOpen) {
+    faults.push(
+      'the line does not state what the record leaves open (for example: "the record leaves open whether ...", "both readings agree with ...")',
+    );
+  }
+  const uorL1 = !hasL1InLine && hasL1;
+  const uorOpen = !hasOpenInLine && hasOpen;
+  return {
+    ok: faults.length === 0,
+    has_l1: hasL1,
+    has_open: hasOpen,
+    faults,
+    why: faults.length
+      ? faults.join(' | ')
+      : `[L1] COUNTED; states what the record leaves open${uorL1 || uorOpen ? ' (pkgUOR)' : ''}`,
+  };
+}
+
+/**
+ * Exact Rev 49 `UND.isUndBroken` (`LIB[2875..2895]`):
+ * detects an `E-HOLD` (or `E-COL`) disagreement where the judge wrote `UNDERDETERMINED`
+ * and the enforcer's `RIGHT` grade is `BROKEN` (`E-HOLD-UND`, `ASK 515`).
+ */
+export function isUndBroken(judgeLine: unknown, enforcerRight?: unknown, enforcerWhy?: unknown): boolean {
+  const jl = String(judgeLine || '');
+  if (!/\bUNDERDETERMINED\b/i.test(jl)) return false;
+  const right = String(enforcerRight || '');
+  const why = String(enforcerWhy || '');
+  return /\bBROKEN\b/i.test(right) || /\bRIGHT\s*:\s*[^\n]*\bBROKEN\b/i.test(why);
+}
+
+export interface PkgUnaFinding {
+  rule: 'E-HOLD';
+  item: string;
+  pair: string;
+  flagged_line: string;
+  why: string;
+  und: { kind: 'E-HOLD-UNA' };
+}
+
+/**
+ * Exact Rev 49 `pkgUNA` (`LIB[2896-2899]`):
+ * scans a judgment's `D<i> vs C<j> ...: UNDERDETERMINED` collision lines and returns
+ * `E-HOLD-UNA` items for any `UNDERDETERMINED` line lacking `[L1]` verse footing or open-point grounds.
+ */
+export function scanPkgUnaLines(judgeText: unknown): PkgUnaFinding[] {
+  const out: PkgUnaFinding[] = [];
+  const raw = __RL.judgeText(cureUnwrap(judgeText)).text;
+  const re =
+    /^[\s>*_-]*(D\d+)\s+vs\.?\s+(C\d+)\b[^\n]{0,200}?:\s*\**\s*UNDERDETERMINED\b/i;
+  for (const ln of raw.split('\n')) {
+    const clean = ln.replace(/[*_`]+/g, '').trim();
+    if (!clean || /^\[AUDIT\b/i.test(clean)) continue;
+    const m = clean.match(re);
+    if (!m) continue;
+    const u = undOk(clean);
+    if (u.ok) continue;
+    const pair = `${m[1].toUpperCase()} vs ${m[2].toUpperCase()}`;
+    out.push({
+      rule: 'E-HOLD',
+      item: `COLLISION ${pair} (UNDERDETERMINED; pkgUNA)`,
+      pair,
+      flagged_line: ln.trim(),
+      why: `UNDERDETERMINED WITHOUT ITS GROUNDS (E-HOLD on UNDERDETERMINED, ENFORCED, pkgUNA): ${u.why}`,
+      und: { kind: 'E-HOLD-UNA' },
+    });
+  }
+  return out;
+}
+
+export interface HoldUnaUndEvalResult {
+  cured: boolean;
+  kind: 'E-HOLD-UND' | 'E-HOLD-UNA' | 'E-UNG' | 'NONE';
+  why: string;
+}
+
+/**
+ * Exact Rev 49 `UND.cure` (`LIB[1906..1918]`, `ASK 515` `pkgRWK` & `pkgUNA`):
+ * evaluates a judge's Send-Back answer for `E-HOLD-UND`, `E-HOLD-UNA`, or `E-UNG`:
+ * - `E-HOLD-UND`: rejects any `CHANGE TO` that keeps `UNDERDETERMINED` (without `LINK BROKEN`/`FORCED:`)
+ * - `E-HOLD-UNA`: rejects `UNDERDETERMINED` unless `undOk(to, why)` passes with `[L1]` quote + open point;
+ *   accepts `LINK BROKEN` / `FORCED:` / `RETRACTED` / `STANDS`/`MEETS` (with positive fit when full check requested)
+ * - `E-UNG`: rejects `RETRACTED`, requires a graded `D<n> vs C<j>` line
+ */
+export function evaluateHoldUnaUnd(
+  item: { rule?: string; item?: string; und?: { kind?: string } | null } | null | undefined,
+  changeTo: unknown,
+  opts?: { ans?: 'KEEP' | 'CHANGE' | 'NO ANSWER'; why?: string },
+): HoldUnaUndEvalResult {
+  const ruleUp = String(item?.rule || '').toUpperCase();
+  const kindRaw = String(item?.und?.kind || (ruleUp === 'E-HOLD-UND' || ruleUp === 'E-HOLD-UNA' || ruleUp === 'E-UNG' ? ruleUp : '')).toUpperCase();
+  if (!kindRaw) return { cured: true, kind: 'NONE', why: '' };
+
+  if (opts?.ans && opts.ans !== 'CHANGE') {
+    return {
+      cured: false,
+      kind: kindRaw as HoldUnaUndEvalResult['kind'],
+      why: `${opts.ans === 'KEEP' ? 'a KEEP does not cure this item' : 'no answer'} (pkgUND)`,
+    };
+  }
+
+  const to = String(changeTo || '').replace(/\\+"/g, '"').replace(/[*_`]+/g, '').trim();
+  if (!to) {
+    return { cured: false, kind: kindRaw as HoldUnaUndEvalResult['kind'], why: 'empty CHANGE TO (pkgUND)' };
+  }
+
+  if (/^RETRACTED\b/i.test(to)) {
+    const ok = kindRaw !== 'E-UNG';
+    return {
+      cured: ok,
+      kind: kindRaw as HoldUnaUndEvalResult['kind'],
+      why: ok ? 'CHANGE TO RETRACTED' : 'CHANGE TO RETRACTED does not grade a pressed link',
+    };
+  }
+
+  if (kindRaw === 'E-UNG') {
+    const nM = String(item?.item || '').match(/\bD(\d+)\b/i);
+    const dNum = nM ? nM[1] : '\\d+';
+    const grRe = new RegExp(`\\bD${dNum}\\s+vs\\.?\\s+C\\d+\\b[^\\n]*?:\\s*(DEFENDER\\s+LINK\\s+BROKEN|CHALLENGER\\s+LINK\\s+BROKEN|UNDERDETERMINED|STANDS)\\b`, 'i');
+    const gm = to.match(grRe);
+    if (!gm) {
+      return { cured: false, kind: 'E-UNG', why: `the CHANGE TO has no graded D${nM ? nM[1] : '<n>'} vs C<j> line` };
+    }
+    const gr = gm[1].replace(/\s+/g, ' ').toUpperCase();
+    if (gr === 'UNDERDETERMINED') {
+      const u = undOk(to, opts?.why);
+      return { cured: u.ok, kind: 'E-UNG', why: `graded UNDERDETERMINED; ${u.why}` };
+    }
+    return { cured: true, kind: 'E-UNG', why: `graded ${gr}` };
+  }
+
+  if (kindRaw === 'E-HOLD-UND') {
+    if (/\bUNDERDETERMINED\b/i.test(to) && !/\bLINK\s+BROKEN\b/i.test(to) && !/^\s*FORCED\b/i.test(to)) {
+      return {
+        cured: false,
+        kind: 'E-HOLD-UND',
+        why: "a CHANGE TO that keeps UNDERDETERMINED after the enforcer's right grade BROKEN is read as a KEEP (ASK 515); a KEEP does not cure this item (pkgUND)",
+      };
+    }
+    if (/\bLINK\s+BROKEN\b/i.test(to) || /^\s*FORCED\b/i.test(to)) {
+      return { cured: true, kind: 'E-HOLD-UND', why: 'regraded BROKEN / FORCED (pkgUND)' };
+    }
+    if (/\b(?:STANDS|MEETS)\b/i.test(to)) {
+      const hasFit = UND_FIT_RE.test(to) || /\[L1\]/i.test(to);
+      return {
+        cured: hasFit,
+        kind: 'E-HOLD-UND',
+        why: hasFit ? 'regraded STANDS/MEETS with positive fit' : 'STANDS/MEETS regrade lacks [L1] quote or positive fit quote',
+      };
+    }
+    return { cured: false, kind: 'E-HOLD-UND', why: 'CHANGE TO does not supply a valid grade (pkgUND)' };
+  }
+
+  if (kindRaw === 'E-HOLD-UNA') {
+    if (/\bUNDERDETERMINED\b/i.test(to) && !/\bLINK\s+BROKEN\b/i.test(to) && !/^\s*FORCED\b/i.test(to)) {
+      const u = undOk(to, opts?.why);
+      if (!u.ok) {
+        return {
+          cured: false,
+          kind: 'E-HOLD-UNA',
+          why: `kept UNDERDETERMINED without grounds (pkgUNA): ${u.why}`,
+        };
+      }
+      return { cured: true, kind: 'E-HOLD-UNA', why: `kept UNDERDETERMINED with grounds; ${u.why}` };
+    }
+    if (/\bLINK\s+BROKEN\b/i.test(to) || /^\s*FORCED\b/i.test(to)) {
+      return { cured: true, kind: 'E-HOLD-UNA', why: 'regraded BROKEN / FORCED (pkgUNA)' };
+    }
+    if (/\b(?:STANDS|MEETS)\b/i.test(to)) {
+      const hasFit = UND_FIT_RE.test(to) || /\[L1\]/i.test(to);
+      return {
+        cured: hasFit,
+        kind: 'E-HOLD-UNA',
+        why: hasFit ? 'regraded STANDS/MEETS with positive fit' : 'STANDS/MEETS regrade lacks [L1] quote or positive fit quote',
+      };
+    }
+    return { cured: false, kind: 'E-HOLD-UNA', why: 'CHANGE TO does not supply a valid grade (pkgUNA)' };
+  }
+
+  return { cured: true, kind: 'NONE', why: '' };
+}
+
+export interface OorCloseConcessionItem {
+  rule: 'E-OOR';
+  side: 'DEFENDER' | 'CHALLENGER';
+  round: string;
+  snippet: string;
+  flagged_line?: string;
+  why: string;
+}
+
+function oorNormQ(s: unknown): string {
+  return String(s == null ? '' : s)
+    .toLowerCase()
+    .replace(/[\u201c\u201d"\u2019\u2018'*_`[\]]/g, '')
+    .replace(/[^a-z0-9:\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractOorSectionLines(judgeText: unknown): string[] {
+  const raw = __RL.judgeText(cureUnwrap(judgeText)).text;
+  const lines = raw.split('\n');
+  const out: string[] = [];
+  let inOor = false;
+  for (const l of lines) {
+    const clean = l.replace(/[*_`]+/g, '').trim();
+    if (/^(?:#{1,6}\s*)?OUT-OF-ROUND\s+CONCESSIONS\b/i.test(clean)) {
+      inOor = true;
+      const tail = clean.replace(/^(?:#{1,6}\s*)?OUT-OF-ROUND\s+CONCESSIONS\s*:?\s*/i, '').trim();
+      if (tail && !/^none\b/i.test(tail)) out.push(tail);
+      continue;
+    }
+    if (!inOor) continue;
+    if (
+      !clean ||
+      /^(?:#{1,6}\s*)?(?:DEFENDER\s+CHAIN\s+MARK|CHALLENGER\s+CHAIN\s+MARK|CITATION\s+CHECK|COLLISION\s+POINTS|ANSWER\s+CHECK|RULING\b|\[AUDIT\b)/i.test(
+        clean,
+      )
+    ) {
+      if (clean) inOor = false;
+      continue;
+    }
+    if (/^(?:[-\u2022]\s*)?none\b/i.test(clean)) continue;
+    out.push(l.trim());
+  }
+  return out;
+}
+
+function parseOorEntryLine(
+  rawLine: string,
+): { side: 'DEFENDER' | 'CHALLENGER'; round: string; sent: string; counted: boolean } | null {
+  const clean = rawLine
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '')
+    .replace(/^\s*(?:[-\u2022]|\d+[.)])\s*/, '')
+    .trim();
+  // Exact n8n pipe form (`DEFENDER | [CR4] | "..."`) AND colon/space form (`DEFENDER [CR4]: "..."`)
+  const m =
+    clean.match(/^(DEFENDER|CHALLENGER)\s*\|\s*\[?((?:CR|DR)[1-4])\]?\s*\|\s*([\s\S]+)$/i) ||
+    clean.match(/^(DEFENDER|CHALLENGER)\s+\[?((?:CR|DR)[1-4])\]?\s*:\s*([\s\S]+)$/i);
+  if (!m) return null;
+  const side = m[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
+  const round = m[2].toUpperCase();
+  let sent = m[3].trim();
+  const counted = /(?:^|\s|\||--|\u2014|\u2013)COUNTED\.?\s*$/i.test(sent);
+  sent = sent.replace(/\s*(?:\||--|\u2014|\u2013)?\s*COUNTED\.?\s*$/i, '').trim();
+  const q = sent.match(/^["\u201c]([\s\S]*?)["\u201d](?:\s*(?:--|\u2014|\u2013)\s[\s\S]*|\s+[A-Z(\[][\s\S]*)?$/);
+  sent = q ? q[1].trim() : sent.split(/\s(?:--|\u2014|\u2013)\s/)[0].trim();
+  return { side, round, sent, counted };
+}
+
+/**
+ * Exact Rev 49 `LIB[2688]` `vp1Oor2024`:
+ * validates a judge's Send-Back `CHANGE TO` replacement for an `E-OOR` item.
+ */
+export function vp1Oor2024(
+  to: unknown,
+  rounds: Record<string, string | null | undefined> | null | undefined,
+): { status: 'CURED' | 'UNCURED'; why: string } | null {
+  const t = String(to == null ? '' : to)
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '')
+    .replace(/^\s*(?:[-\u2022]\s*)?/, '')
+    .trim();
+  if (/^(?:STRUCK|NONE)\b/i.test(t)) {
+    return { status: 'CURED', why: 'the row is struck' };
+  }
+  if (!rounds || typeof rounds !== 'object') return null;
+  const parsed = parseOorEntryLine(t);
+  if (!parsed) {
+    return {
+      status: 'UNCURED',
+      why: 'the replaced line is not in the form <SIDE> | [<round>] | "<sentence>"',
+    };
+  }
+  if (/^(CR3|DR3)$/.test(parsed.round)) {
+    return {
+      status: 'UNCURED',
+      why: `the replaced line names [${parsed.round}], a link round; the section lists ground granted outside the two link rounds`,
+    };
+  }
+  const wantPrefix = parsed.side === 'DEFENDER' ? 'CR' : 'DR';
+  if (parsed.round.slice(0, 2) !== wantPrefix) {
+    return {
+      status: 'UNCURED',
+      why: `the replaced line names ${parsed.side} but the round [${parsed.round}] is the other side's`,
+    };
+  }
+  const rdText = rounds[parsed.round];
+  if (typeof rdText !== 'string') return null;
+  const q = oorNormQ(parsed.sent);
+  if (q.split(' ').length >= 4 && !oorNormQ(rdText).includes(q.slice(0, 240))) {
+    return {
+      status: 'UNCURED',
+      why: `the replaced sentence is not found verbatim in [${parsed.round}]`,
+    };
+  }
+  if (parsed.counted && !/^(CR4|DR4)$/.test(parsed.round)) {
+    return {
+      status: 'UNCURED',
+      why: `COUNTED ends a line from [${parsed.round}]; only a close-round concession enters the counts`,
+    };
+  }
+  return {
+    status: 'CURED',
+    why: `the replaced line passes the code checks: its round is [${parsed.round}], its side's own and not a link round, and its sentence is found verbatim there`,
+  };
+}
+
+/**
+ * Exact Rev 49 `pkgOOR` / `E-OOR` (`LIB[3165-3169]`):
+ * 1. Validates EVERY line in the judge's `OUT-OF-ROUND CONCESSIONS` section against `rounds`
+ *    (zero early `break;`): rejects link rounds (`CR3`/`DR3`), wrong-side rounds, non-verbatim quotes
+ *    (`>= 4` normalized words not found in `[rd]`), and `COUNTED` on non-close rounds (`CR1`/`CR2`/`DR1`/`DR2`).
+ * 2. Also checks for explicit `CR4`/`DR4` close-round `LINK <n>: CONCEDED` statements omitted from
+ *    the judge's `OUT-OF-ROUND CONCESSIONS` section.
+ */
+export function scanPkgOorCloseConcessions(
+  judgeText: unknown,
+  rounds: Record<string, string | null | undefined> | null | undefined,
+): OorCloseConcessionItem[] {
+  const out: OorCloseConcessionItem[] = [];
+  if (!rounds) return out;
+
+  // Part 1: Exact LIB[3165-3169] validation of judge's OUT-OF-ROUND CONCESSIONS lines (no early break)
+  const oorLines = extractOorSectionLines(judgeText);
+  for (const rawLine of oorLines) {
+    const parsed = parseOorEntryLine(rawLine);
+    if (!parsed) continue;
+    const faults: string[] = [];
+    if (/^(CR3|DR3)$/.test(parsed.round)) {
+      faults.push(`names [${parsed.round}], a link round`);
+    }
+    const wantPrefix = parsed.side === 'DEFENDER' ? 'CR' : 'DR';
+    if (parsed.round.slice(0, 2) !== wantPrefix) {
+      faults.push(`names ${parsed.side} but [${parsed.round}] is the other side's round`);
+    }
+    const rdText = rounds[parsed.round];
+    if (typeof rdText === 'string') {
+      const q = oorNormQ(parsed.sent);
+      if (q.split(' ').length >= 4 && !oorNormQ(rdText).includes(q.slice(0, 240))) {
+        faults.push(`quoted sentence not found verbatim in [${parsed.round}]`);
+      }
+    }
+    if (parsed.counted && !/^(CR4|DR4)$/.test(parsed.round)) {
+      faults.push(`COUNTED ends a non-close round [${parsed.round}] line (only CR4/DR4 close concessions enter counts)`);
+    }
+    if (faults.length > 0) {
+      out.push({
+        rule: 'E-OOR',
+        side: parsed.side,
+        round: parsed.round,
+        snippet: parsed.sent.slice(0, 220),
+        flagged_line: rawLine,
+        why: `pkgOOR (E-OOR): ${parsed.side} [${parsed.round}] OUT-OF-ROUND CONCESSIONS line failed code checks: ${faults.join('; ')}`,
+      });
+    }
+  }
+
+  // Part 2: Check for explicit CR4/DR4 close-round concessions omitted from OUT-OF-ROUND CONCESSIONS
+  const jt = String(judgeText || '').toLowerCase();
+  const hasOor = /out-of-round\s+concessions/i.test(jt);
+  const concRe =
+    /\b(?:LINK\s+\d+\s*:\s*CONCEDED|(?:I|we)\s+(?:hereby\s+|explicitly\s+)?(?:concede|withdraw)\s+(?:link|d\d+|c\d+|this\s+link))\b/i;
+
+  for (const [side, rd, txt] of [
+    ['DEFENDER', 'CR4', rounds.CR4 || ''],
+    ['CHALLENGER', 'DR4', rounds.DR4 || ''],
+  ] as const) {
+    for (const ln of String(txt).split(/\r?\n/)) {
+      const clean = ln.replace(/[*_`]+/g, '').trim();
+      if (!concRe.test(clean)) continue;
+      const probe = clean.toLowerCase().slice(0, 32);
+      if (!hasOor || !jt.includes(probe)) {
+        out.push({
+          rule: 'E-OOR',
+          side,
+          round: rd,
+          snippet: clean.slice(0, 220),
+          why: `pkgOOR (E-OOR): ${side} [${rd}] close-round concession omitted from OUT-OF-ROUND CONCESSIONS`,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+export interface EChainFinding {
+  rule: 'E-CHAIN';
+  side: 'DEFENDER' | 'CHALLENGER';
+  link_num: number;
+  layers_found: number;
+  line: string;
+  why: string;
+}
+
+function eChainBlocksOf(r3Text: string): Map<number, string> {
+  const blocks = new Map<number, string>();
+  const s = String(r3Text || '');
+  const re = /(?:^|\n)[ \t#*_-]*(?:\d+[.)]\s*)?[*_`]*LINK\s+(\d+)\b/gi;
+  const starts: Array<{ n: number; idx: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s)) !== null) {
+    starts.push({ n: Number(m[1]), idx: m.index });
+  }
+  for (let i = 0; i < starts.length; i++) {
+    const end = i + 1 < starts.length ? starts[i + 1].idx : s.length;
+    const prev = blocks.get(starts[i].n) || '';
+    blocks.set(starts[i].n, prev ? `${prev}\n${s.slice(starts[i].idx, end)}` : s.slice(starts[i].idx, end));
+  }
+  return blocks;
+}
+
+function eChainLayersOf(block: string): number {
+  const b = String(block || '');
+  const hasL1Tag = /\[L1\]/i.test(b);
+  const verseRefs = b.match(/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}\b/g) || [];
+  const hasQuote = /["\u201c][^"\u201d]{6,}["\u201d]/.test(b);
+  const l1 = hasL1Tag || (verseRefs.length >= 1 && hasQuote);
+  const l2 = /\[L2\]/i.test(b) || /\b[GH]\d{2,5}\b/.test(b);
+  const l3 = /\[L3\]/i.test(b) || (verseRefs.length >= 2 && hasQuote);
+  return (l1 ? 1 : 0) + (l2 ? 1 : 0) + (l3 ? 1 : 0);
+}
+
+/**
+ * Exact Rev 49 `LIB[3170..3174]` `E-CHAIN`:
+ * flags a `DEFENDER CHAIN MARK: FOOTED` / `CHALLENGER CHAIN MARK: FOOTED` line ONLY when:
+ * 1) the side's link round (`CR3`/`DR3`) has parsed `LINK <n>` blocks (`LIB[3172]`: `if(!bl.length)continue`),
+ * 2) the clause names a specific link (`D<n>`/`C<n>`/`LINK <n>`) OR explicitly names `keystone`
+ *    (`LIB[3173]`: `if(ln===null)continue`), and
+ * 3) that link block exists in `bl` (`LIB[3174]`: `if(!named.length)continue`) and exhibits `< 2` prior layers.
+ */
+export function scanEChainFootedMark(
+  judgeText: unknown,
+  rounds: { CR3?: string; DR3?: string } | null | undefined,
+): EChainFinding[] {
+  const out: EChainFinding[] = [];
+  if (!rounds) return out;
+  const rawText = __RL.judgeText(cureUnwrap(judgeText)).text;
+
+  for (const raw of rawText.split('\n')) {
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    const hm = clean.match(/^(DEFENDER|CHALLENGER)\s+CHAIN\s+MARK\s*:\s*FOOTED\b(.*)$/i);
+    if (!hm) continue;
+    const side = hm[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
+    const tail = hm[2] || '';
+    const r3 = String(side === 'DEFENDER' ? rounds.CR3 || '' : rounds.DR3 || '');
+    const blocks = eChainBlocksOf(r3);
+    // LIB[3172]: if(!bl.length)continue;
+    if (blocks.size === 0) continue;
+
+    // LIB[3173]: only named link (D<n>/C<n>/LINK <n>) or explicit "keystone" keyword in clause
+    const nm = tail.match(/\b(?:[DC]|LINK\s*)(\d+)\b/i);
+    const ln = nm
+      ? Number(nm[1])
+      : /\bkeystone\b/i.test(tail)
+        ? Math.max(...blocks.keys())
+        : null;
+    if (ln === null) continue;
+
+    // LIB[3174]: if(!named.length)continue;
+    const blk = blocks.get(ln);
+    if (!blk) continue;
+
+    const layersFound = eChainLayersOf(blk);
+    if (layersFound < 2) {
+      out.push({
+        rule: 'E-CHAIN',
+        side,
+        link_num: ln,
+        layers_found: layersFound,
+        line: raw,
+        why: `${side} CHAIN MARK is FOOTED, but LINK ${ln} exhibits ${layersFound} prior layer(s) in its link round (< 2)`,
+      });
+    }
+  }
+  return out;
+}
+
+// ============================================================================
+// Exact Rev 49 `ECW` (`LIB[3496]`): E-COL STANDS / E-HOLD UNDERDETERMINED Gate + keep3
+// ============================================================================
+
+export function ecwField(text: unknown, label: string): string {
+  const s = String(text || '');
+  const re = new RegExp(
+    `(?:^|\\s|--|\\u2014|\\u2013|\\|)\\s*${label.replace(/\s+/g, '\\s+')}\\s*:\\s*([\\s\\S]*?)(?=\\s*(?:--|\\u2014|\\u2013|\\|)\\s*[A-Z][A-Z0-9 _\\[\\]]{1,24}\\s*:|$)`,
+    'i',
+  );
+  const m = s.match(re);
+  return m ? m[1].trim() : '';
+}
+
+export interface EcwGateCheckResult {
+  hold: boolean;
+  reason: string;
+  quoted?: string;
+}
+
+/**
+ * Exact Rev 49 `ECW.gateJ6` (`LIB[3496]`):
+ * checks an Enforcer `DISAGREE` push on `E-COL` (`RIGHT: STANDS`) or `E-HOLD` (`RIGHT: UNDERDETERMINED`)
+ * to verify its `CARRIED BY:` / `GROUND:` quote is actually grounded in the debate rounds, judge line,
+ * or `AT ISSUE:` lines (`BUG-45606-1`); holds ungrounded pushes as `ENFORCER HELD (pkgECW)`.
+ */
+export function ecwGateCheck(opts: {
+  rule: string;
+  enforcerRight?: string | null;
+  enforcerWhy: string;
+  judgeLine: string;
+  roundsText?: string;
+  atIssueLines?: string[];
+}): EcwGateCheckResult {
+  const right = String(opts.enforcerRight || '').trim().toUpperCase();
+  const isStandsPush = opts.rule === 'E-COL' && right === 'STANDS';
+  const isHoldUndPush = opts.rule === 'E-HOLD' && right === 'UNDERDETERMINED';
+  if (!isStandsPush && !isHoldUndPush) {
+    return { hold: false, reason: '' };
+  }
+  const carried = ecwField(opts.enforcerWhy, 'CARRIED BY') || ecwField(opts.enforcerWhy, 'GROUND') || opts.enforcerWhy;
+  const quotes = [...carried.matchAll(/["\u201c]([^"\u201d]{6,})["\u201d]/g)].map(m => m[1]);
+  if (quotes.length === 0) {
+    return { hold: false, reason: '' };
+  }
+  for (const q of quotes) {
+    const ok = checkEcwQuoteGrounded(q, {
+      roundsText: opts.roundsText || '',
+      judgeLine: opts.judgeLine,
+      atIssueLines: opts.atIssueLines || [],
+    });
+    if (!ok) {
+      return {
+        hold: true,
+        quoted: q,
+        reason: `ENFORCER HELD (pkgECW: ${isStandsPush ? 'CARRIED BY' : 'GROUND'} quote "${q.slice(0, 100)}" not grounded in rounds or AT ISSUE)`,
+      };
+    }
+  }
+  return { hold: false, reason: '' };
+}
+
+/**
+ * Exact Rev 49 `ECW.keep3` (`LIB[3496]`):
+ * allows a judge's Send-Back `KEEP` on an `E-COL`/`E-HOLD` item when the judge cites a real verse
+ * reference + grounded quote from the rounds supporting the kept grade.
+ */
+export function ecwKeep3(
+  judgeKeepWhy: unknown,
+  roundsText: string,
+  atIssueLines: string[] = [],
+): string | null {
+  const why = String(judgeKeepWhy || '');
+  const refM = why.match(/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}\b/);
+  const qM = why.match(/["\u201c]([^"\u201d]{6,})["\u201d]/);
+  if (!refM || !qM) return null;
+  if (checkEcwQuoteGrounded(qM[1], { roundsText, atIssueLines })) {
+    return `cites ${refM[0]} with grounded words "${qM[1].slice(0, 80)}" (pkgECW keep3)`;
+  }
+  return null;
+}
+
+// ============================================================================
+// Exact Rev 49 `pkgACX` (`LIB[3563-3565]`) & `E-REVCLOSE`/`E-GRT`/`E-L2G`
+// ============================================================================
+
+function acx531Norm(s: unknown): string {
+  return String(s == null ? '' : s)
+    .toLowerCase()
+    .replace(/[\u201c\u201d"\u2019\u2018'*_`[\]]/g, '')
+    .replace(/[^a-z0-9:\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export interface Rev590Hit {
+  rule: 'E-REVCLOSE';
+  side: 'DEFENDER' | 'CHALLENGER';
+  link: number;
+  line: string;
+  why: string;
+}
+
+/**
+ * Exact Rev 49 `rev590Hits` (`LIB[3565]` `E-REVCLOSE`):
+ * detects when a judge graded a link `STANDS` even though Close Enforcer confirmed a closing reversal on that link.
+ */
+export function rev590Hits(
+  judgeText: unknown,
+  closeConfirmed: Array<{ side?: string; link?: number | string; why?: string }> | null | undefined,
+): Rev590Hit[] {
+  const out: Rev590Hit[] = [];
+  if (!Array.isArray(closeConfirmed) || closeConfirmed.length === 0) return out;
+  const raw = __RL.judgeText(cureUnwrap(judgeText)).text;
+  const lines = raw.split('\n');
+  for (const c of closeConfirmed) {
+    const side = String(c.side || '').toUpperCase() as 'DEFENDER' | 'CHALLENGER';
+    const linkNum = Number(String(c.link ?? '').replace(/[^0-9]/g, ''));
+    if (!Number.isInteger(linkNum) || linkNum <= 0) continue;
+    const prefix = side === 'CHALLENGER' ? `C${linkNum}` : `D${linkNum}`;
+    const lineRe =
+      side === 'CHALLENGER'
+        ? new RegExp(`^\\s*[*_\`]*D\\d+\\s+vs\\.?\\s+${prefix}\\b[^\\n]*:\\s*(?:STANDS|DEFENDER\\s+LINK\\s+BROKEN)\\b`, 'i')
+        : new RegExp(`^\\s*[*_\`]*${prefix}\\s+vs\\.?\\s+C\\d+\\b[^\\n]*:\\s*STANDS\\b`, 'i');
+    const hit = lines.find(l => lineRe.test(l));
+    if (hit) {
+      out.push({
+        rule: 'E-REVCLOSE',
+        side: side === 'CHALLENGER' ? 'CHALLENGER' : 'DEFENDER',
+        link: linkNum,
+        line: hit.trim(),
+        why: `E-REVCLOSE (pkgACX): ${prefix} was confirmed reversed in close round (${String(c.why || 'closing reversal').slice(0, 140)})`,
+      });
+    }
+  }
+  return out;
+}
+
+// ============================================================================
+// Exact Rev 49 `rechk2024` (`LIB[613, 1562, 2451..2454]`): Pair-Scoped K-RECHK
+// ============================================================================
+
+export interface RechkPairFinding {
+  id: string | null;
+  rule: 'K-CMT' | 'K-F';
+  line: string;
+  orig: string;
+  old: boolean | null;
+  why: string;
+}
+
+function rechkOne(s: unknown): string {
+  return String(s == null ? '' : s)
+    .replace(/[*_`]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isContestedGradeWithoutCommitment(line: string): boolean {
+  const m = line.match(
+    /^(?:[-\u2022]\s*)?D\d+\s+vs\.?\s+C\d+\b(?:\([^)\n]*\)|[^:\n])*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN)\b/i,
+  );
+  if (!m) return false;
+  return !/\bCommitment\s+\d+\b/i.test(line);
+}
+
+function forcedLineFault(line: string, rounds: Record<string, string | null | undefined>): string | null {
+  if (!/^(?:[-\u2022]\s*)?FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:/i.test(line)) return null;
+  if (!/\bMEANS\b/i.test(line)) return 'FORCED line lacks MEANS';
+  if (!/\bANSWER\b/i.test(line)) return 'FORCED line lacks ANSWER';
+  if (!/\bFAILS\b/i.test(line)) return 'FORCED line lacks FAILS';
+  const rdM = line.match(/\bANSWER\s*\[((?:CR|DR)[1-4])\]\s*:\s*["\u201c]([^"\u201d]{6,})["\u201d]/i);
+  if (rdM) {
+    const rdTxt = rounds[rdM[1].toUpperCase()];
+    if (typeof rdTxt === 'string') {
+      const q = oorNormQ(rdM[2]);
+      if (q.split(' ').length >= 4 && !oorNormQ(rdTxt).includes(q.slice(0, 180))) {
+        return `FORCED ANSWER quote not found verbatim in [${rdM[1].toUpperCase()}]`;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Exact Rev 49 `LIB[613]` `rechk2024(rp, RD)`:
+ * inspects `[orig, next, id]` replaced line pairs and flags newly introduced `K-CMT`
+ * (contested BROKEN grade naming no `Commitment N`) or `K-F` (`FORCED:` form/quote fault).
+ */
+export function rechk2024Pairs(
+  pairs: Array<[string, string, string?]>,
+  rounds: Record<string, string | null | undefined> | null | undefined,
+): RechkPairFinding[] {
+  const out: RechkPairFinding[] = [];
+  const RD = rounds || {};
+  const hasRounds = ['CR1', 'CR2', 'CR3', 'CR4', 'DR1', 'DR2', 'DR3', 'DR4'].some(
+    k => typeof RD[k] === 'string' && String(RD[k]).trim().length > 0,
+  );
+  const pairOf = (l: string): string | null => {
+    const m = rechkOne(l).match(
+      /^(?:[-\u2022]\s*)?FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:\s*(D\d+)\s+vs\.?\s+(C\d+)/i,
+    );
+    return m ? `${m[1]} vs ${m[2]}`.toUpperCase() : null;
+  };
+
+  for (const [o0, n0, id0] of pairs || []) {
+    const O = String(o0 == null ? '' : o0).split('\n').map(rechkOne).filter(Boolean);
+    const N = String(n0 == null ? '' : n0).split('\n').map(rechkOne).filter(Boolean);
+    const OS = new Set(O);
+    for (const l of N) {
+      if (OS.has(l) || /^\[AUDIT\b/.test(l)) continue;
+      if (isContestedGradeWithoutCommitment(l)) {
+        out.push({
+          id: id0 || null,
+          rule: 'K-CMT',
+          line: l,
+          orig: O.join(' / '),
+          old: O.some(x => isContestedGradeWithoutCommitment(x)),
+          why: 'a contested grade line that names no Commitment N',
+        });
+      }
+      const pk = pairOf(l);
+      if (pk) {
+        if (!hasRounds) {
+          out.push({
+            id: id0 || null,
+            rule: 'K-F',
+            line: l,
+            orig: O.join(' / '),
+            old: null,
+            why: 'not re-checked: no rounds',
+          });
+          continue;
+        }
+        const fault = forcedLineFault(l, RD);
+        if (fault) {
+          const oi = O.filter(x => pairOf(x) === pk);
+          out.push({
+            id: id0 || null,
+            rule: 'K-F',
+            line: l,
+            orig: O.join(' / '),
+            old: oi.some(x => forcedLineFault(x, RD) !== null),
+            why: fault,
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+export function formatRechkAuditTag(seat: string, findings: RechkPairFinding[]): string {
+  const fresh = findings.filter(f => f.old === false);
+  if (fresh.length === 0) return '';
+  return `[AUDIT v39: K-RECHK -- SEAT: ${seat}; NEW: ${fresh.length}; ${fresh
+    .slice(0, 6)
+    .map(f => `${f.id || 'LINE'} ${f.rule}: ${f.why}`)
+    .join(' | ')} ; END]`;
 }

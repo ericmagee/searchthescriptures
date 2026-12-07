@@ -460,7 +460,12 @@ export function buildPanelPreCheckBlock(input: PanelPreCheckInput): string {
     sections.push('ASSUME-CHECK (E-ASSUME): (none)');
   }
 
-  // 4. PRE-CHECK (UNIVERSAL TEST)
+  // 4. SEPTUAGINT / NON-KJV SCAN (lxxLine, n8n Panel Build preCheckBlock)
+  if (input.rounds) {
+    sections.push(buildLxxScanLine(input.rounds));
+  }
+
+  // 5. PRE-CHECK (UNIVERSAL TEST)
   const univ =
     input.universalChecks && input.universalChecks.length
       ? input.universalChecks
@@ -500,4 +505,416 @@ export function buildServedLabelsCitationHeader(
     `Named inside the text served to the DEFENDER (a served conclusion, guard or tension names them; their own text was not served): ${sanitizeLabels(defenderNamed)}. ` +
     `Named inside the text served to the CHALLENGER: ${sanitizeLabels(challengerNamed)}.`
   );
+}
+
+// ============================================================================
+// Wave 2A n8n Rev 49 Panel Build Parity Helpers (__CLN, LRF, LXX, __REV, C4P/C4X, L2CHK)
+// ============================================================================
+
+/**
+ * Exact n8n Panel Build `__CLN(r1, r2)` port (pkgCLN, ASK 269):
+ * Appends a count-list disambiguation note to `[DR1]` whenever `[DR1]` contains an
+ * `UNSUPPORTED-L4 PREMISES` list so judges count ONLY the list closing `[DR2]`.
+ */
+export function buildCountListNote(
+  dr1: string | null | undefined,
+  dr2: string | null | undefined,
+): string {
+  const H = /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi;
+  const mx = (t: string | null | undefined): number => {
+    const s = String(t || '');
+    let i = -1;
+    for (const m of s.matchAll(H)) {
+      if (m.index != null) i = m.index;
+    }
+    if (i < 0) return 0;
+    let x = 0;
+    for (const m of s.slice(i).matchAll(/^[ \t>#*_-]*(\d{1,2})[.)]\s/gm)) {
+      x = Math.max(x, +m[1]);
+    }
+    return x;
+  };
+  const a = mx(dr1);
+  const b = mx(dr2);
+  if (!a) return '';
+  return (
+    '\n\n[COUNT LIST NOTE -- computed by the system, not by a model (pkgCLN, ASK 269): ' +
+    `the UNSUPPORTED-L4 PREMISES list in [DR1] (numbered 1 to ${a}) is not the count list. ` +
+    'L, c, every count of CONCEDED or UNEXHIBITED premises and every "Premise <p>" read only the list that closes [DR2]' +
+    (b ? ` (numbered 1 to ${b})` : '') +
+    '.]'
+  );
+}
+
+/**
+ * Exact n8n Panel Build `LRF.check(t)` and `LRF.note(t, sd)` port:
+ * Detects link-round format faults (missing `LINK n:` block or wrong-round heading) on `[CR3]`/`[DR3]`.
+ */
+export function checkLinkRoundFormat(
+  roundText: string | null | undefined,
+): { fault: boolean; why: string[]; head: string } | null {
+  const T = String(roundText || '');
+  if (!T.trim()) return null;
+  const LINK = /^[ \t>*#_-]*LINK\s+(?:\d+|none)\b[^\n:]{0,80}:/mi;
+  const OTHER =
+    /\b(?:CLOS(?:E|ING)\s+(?:ROUND|STATEMENT|WORDS)|OPENING|FINAL\s+(?:ROUND|WORDS|DEFEN[CS]E)|ROUND\s*(?:1|2|4|ONE|TWO|FOUR)\b)/i;
+  let head = '';
+  for (const l of T.split('\n')) {
+    const s = l.replace(/[*_#>`]+/g, '').trim();
+    if (!s || /^(?:DEFENDER|CHALLENGER)\b[^\n]*--\s*ROUND\s*\d+,/i.test(s)) continue;
+    head = s.slice(0, 120);
+    break;
+  }
+  const why: string[] = [];
+  if (!LINK.test(T)) why.push('it holds no "LINK n:" block');
+  if (OTHER.test(head) && !/\bLINK\s+ROUND\b|\bROUND\s*(?:3|THREE)\b/i.test(head)) {
+    why.push(`it is headed "${head.replace(/["[\]]/g, '')}", as another round`);
+  }
+  return why.length ? { fault: true, why, head } : null;
+}
+
+export function buildLinkRoundFormNote(
+  roundText: string | null | undefined,
+  side: 'D' | 'C',
+): string {
+  const c = checkLinkRoundFormat(roundText);
+  if (!c) return '';
+  const tag = side === 'D' ? 'CR3' : 'DR3';
+  return (
+    `\n\n[LINK-ROUND FORMAT CHECK -- computed by the system, not by a model: [${tag}] does not keep the link-round form: ` +
+    `${c.why.join('; ')}. A format fault only: it grades nothing; grade the round on its text.]`
+  );
+}
+
+/**
+ * Exact n8n Panel Build `LXX_RX`, `LXX_REFUSE`, `LXX_DENY`, `lxxScan`, and `lxxLine` port.
+ */
+export const LXX_RX =
+  /\bSeptuagint\b|\bLXX\b|\bGreek\s+Old\s+Testament\b|\bGreek\s+(?:translation|version)\s+of\s+the\s+(?:Old\s+Testament|Hebrew)\b/i;
+
+export const LXX_REFUSE =
+  /\bnot\s+(?:the\s+Hebrew|footing|a\s+KJV)|\bis\s+not\b|\brefus|\bno\s+weight\b|\bstrik|\bwithdr[ae]w|\bnot\s+(?:rest|stand)|\bcannot\b|\bnever\b/i;
+
+export const LXX_DENY =
+  /\bno\b[^.\n]{0,60}\b(?:Septuagint|LXX)\b[^.\n]{0,60}\b(?:occurred|occur|found|appear(?:ed|s)?|made|cited|used|references?|readings?)\b|\b(?:Septuagint|LXX)\b[^.\n]{0,40}\b(?:none|not\s+(?:cited|used|found|occur))\b|\bno\s+(?:Septuagint|LXX)\b/i;
+
+export interface LxxScanHit {
+  round: string;
+  ref: string;
+  s: string;
+}
+
+export function scanLxxNonKjv(
+  rounds: Record<string, string | null | undefined> | null | undefined,
+): LxxScanHit[] {
+  const out: LxxScanHit[] = [];
+  if (!rounds) return out;
+  const order = ['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'] as const;
+  for (const rk of order) {
+    const t = String(
+      rounds[rk] ||
+        rounds[rk.toLowerCase()] ||
+        (rk === 'DR1' ? rounds.gr1 : rk === 'DR2' ? rounds.gr2 : '') ||
+        '',
+    );
+    if (!t) continue;
+    for (const s0 of t.replace(/[*_]+/g, '').split(/\n+|(?<=[.!?]["\u201d\u2019']?)\s+(?=[A-Z[(])/)) {
+      const s = s0.trim();
+      if (!LXX_RX.test(s) || LXX_REFUSE.test(s) || LXX_DENY.test(s)) continue;
+      const ref = (s.match(/(?:[1-3]\s)?[A-Z][a-z]+\.?\s\d{1,3}:\d{1,3}/) || [])[0];
+      if (!ref) continue;
+      out.push({ round: rk, ref, s: s.replace(/\s+/g, ' ').slice(0, 200) });
+    }
+  }
+  return out;
+}
+
+export function buildLxxScanLine(
+  rounds: Record<string, string | null | undefined> | null | undefined,
+): string {
+  const hits = scanLxxNonKjv(rounds);
+  return (
+    'SEPTUAGINT SCAN (computed by the system, not by a model): ' +
+    (hits.length
+      ? hits
+          .map(x => `[${x.round}] rests a reading on the Greek Old Testament at ${x.ref}: "${x.s.replace(/"/g, "'")}"`)
+          .join('; ') +
+        '. A Septuagint reading is a citation error for either side: name it at the citation check.'
+      : 'no round rests a reading on the Septuagint.')
+  );
+}
+
+/**
+ * Exact n8n Panel Build `__REV(sd)` port (ruling 427):
+ * Formats confirmed reversed close sentences from `closeEnforcer.reversed`.
+ */
+export function buildReversedCloseSentencesNote(
+  closeEnforcer: PanelPreCheckInput['closeEnforcer'],
+  side: 'D' | 'C',
+): string {
+  const SD = side === 'D' ? 'DEFENDER' : 'CHALLENGER';
+  const rawList = Array.isArray(closeEnforcer?.reversed) ? closeEnforcer!.reversed : [];
+  const list = rawList.filter(
+    (x): x is Record<string, unknown> =>
+      Boolean(x) && typeof x === 'object' && String((x as Record<string, unknown>).side || '').toUpperCase() === SD,
+  );
+  if (!list.length) return '';
+  return (
+    "\n\n[REVERSED CLOSE SENTENCES -- found by the system's closing enforcer in two independent reads and checked by code, not by a judge (ruling 427: a close round that reverses the same side's own earlier reading of a verse)." +
+    list
+      .map(
+        x =>
+          `\n- ${SD} on ${String(x.verse || '')}: the closing round [${String(x.closing_round || '')}] says: "${String(x.closing_q || '')}". ` +
+          `The same side said in [${String(x.earlier_round || '')}]: "${String(x.earlier_q || '')}". ` +
+          'The close sentence is disregarded (this by itself breaks no link; only a pair listed under CONFIRMED CLOSING CONTRADICTIONS is confirmed); ' +
+          `grade this side's earlier answer on ${String(x.verse || '')} on its own words, against the verse.`,
+      )
+      .join('') +
+    '\nA judge that holds a listed sentence is not reversed says so with its reason; the judge keeps the decision (ruling 428).]'
+  );
+}
+
+function extractNormalizedVerseRefs(text: string): Array<{ label: string; keys: string[] }> {
+  const re = new RegExp(`\\b(${BOOK_REF_SRC})`, 'g');
+  const out: Array<{ label: string; keys: string[] }> = [];
+  for (const m of String(text || '').matchAll(re)) {
+    const label = m[1].replace(/\s+/g, ' ').trim();
+    const base = label.replace(/[-\u2013,].*$/, '').trim().toLowerCase();
+    out.push({ label, keys: [label.toLowerCase(), base] });
+  }
+  return out;
+}
+
+/**
+ * Exact n8n Panel Build `C4P.noteD` / `C4P.note` + `C4X.note` + `C4P.noteP` + `__REV` inline close notes.
+ */
+export function buildCloseRoundInlineNotes(
+  rounds: Record<string, string | null | undefined>,
+  side: 'D' | 'C',
+  opts?: {
+    closeEnforcer?: PanelPreCheckInput['closeEnforcer'];
+    closeGraded?: string[] | null;
+  },
+): string {
+  const closeKey = side === 'D' ? 'CR4' : 'DR4';
+  const closeText = String(rounds[closeKey] || rounds[closeKey.toLowerCase()] || '');
+  if (!closeText.trim()) return '';
+
+  const cr1 = String(rounds.CR1 || rounds.cr1 || '');
+  const cr2 = String(rounds.CR2 || rounds.cr2 || '');
+  const cr3 = String(rounds.CR3 || rounds.cr3 || '');
+  const dr1 = String(rounds.DR1 || rounds.gr1 || '');
+  const dr2 = String(rounds.DR2 || rounds.gr2 || '');
+  const dr3 = String(rounds.DR3 || rounds.dr3 || '');
+
+  const collectKeys = (texts: string[]): Set<string> => {
+    const s = new Set<string>();
+    for (const t of texts) {
+      for (const r of extractNormalizedVerseRefs(t)) {
+        for (const k of r.keys) s.add(k);
+      }
+    }
+    return s;
+  };
+
+  let out = '';
+
+  // 1. C4P.noteD (Defender: new verse vs ALL prior rounds) / C4P.note (Challenger: new press vs prior challenger rounds)
+  const priorSet =
+    side === 'D'
+      ? collectKeys([cr1, dr1, cr2, dr2, cr3, dr3])
+      : collectKeys([dr1, dr2, dr3]);
+  const fresh: string[] = [];
+  const seenFresh = new Set<string>();
+  for (const r of extractNormalizedVerseRefs(closeText)) {
+    if (r.keys.some(k => priorSet.has(k))) continue;
+    if (seenFresh.has(r.label)) continue;
+    seenFresh.add(r.label);
+    fresh.push(r.label);
+  }
+  if (fresh.length) {
+    if (side === 'D') {
+      out +=
+        `\n\n[CLOSE-ROUND NEW-VERSE CHECK -- computed by the system, not by a model: [CR4] names ${fresh.length} verse reference(s) that no earlier round of either side names: ${fresh.join(', ')}. ` +
+        'Each is NEW IN CLOSE, NOT COUNTED: not evidence, footing, witness or answer. Material in [CR4] counts only as an answer to a witness already pressed against the defender; a sentence in [CR4] that grades or presses against a challenger link is disregarded.]';
+    } else {
+      out +=
+        `\n\n[CLOSE-ROUND PRESS CHECK -- computed by the system, not by a model: [DR4] names ${fresh.length} verse reference(s) that no earlier challenger round names: ${fresh.join(', ')}. ` +
+        'The close round may not press: each is a NEW PRESS and is NOT COUNTED as evidence, as a witness or as an answer.]';
+    }
+  }
+
+  // 2. C4P.noteP (close-round grading check when stored sentences supplied)
+  if (Array.isArray(opts?.closeGraded) && opts!.closeGraded.length > 0) {
+    const list = opts!.closeGraded;
+    out +=
+      `\n\n[CLOSE-ROUND GRADING CHECK -- computed by the system, not by a model: [${closeKey}] holds ${list.length} sentence(s) that grade or press against the opponent: ` +
+      list.map((s, i) => `(${i + 1}) "${String(s).replace(/["[\]]/g, '').slice(0, 240)}"`).join(' ') +
+      '. Disregarded as grading or new press.]';
+  }
+
+  // 3. C4X.note (new-to-side opponent verses + grant-reversal TRIAL check)
+  const ownKeys = collectKeys(side === 'D' ? [cr1, cr2, cr3] : [dr1, dr2, dr3]);
+  const othKeys = collectKeys(side === 'D' ? [dr1, dr2, dr3] : [cr1, cr2, cr3]);
+  const nonAnswerBody = closeText
+    .split('\n')
+    .filter(l => !/^\s*[-*\u2022>]*\s*\**\s*ANSWER\s*:/i.test(l))
+    .join('\n');
+  const newToSide: string[] = [];
+  const seenNts = new Set<string>();
+  for (const r of extractNormalizedVerseRefs(nonAnswerBody)) {
+    if (r.keys.some(k => ownKeys.has(k))) continue;
+    if (!r.keys.some(k => othKeys.has(k))) continue;
+    if (seenNts.has(r.label)) continue;
+    seenNts.add(r.label);
+    newToSide.push(r.label);
+  }
+  if (newToSide.length) {
+    out +=
+      `\n\n[CLOSE-ROUND NEW-TO-SIDE CHECK -- computed by the system, not by a model; a TRIAL check: [${closeKey}] cites ${newToSide.length} opponent verse(s) not cited in this side's own earlier rounds outside ANSWER lines: ${newToSide.join(', ')}.]`;
+  }
+
+  const GR =
+    /\b(?:I\s+(?:concede|grant|drop)|[Gg]ranted\b|not\s+decisive\s+alone|alone\s+(?:would\s+not|does\s+not|is\s+not|proves\s+no)|(?:do|does)\s+not\s+rest\s+on\s+it\s+alone|not\s+(?:its|the)\s+sole\s+support|does\s+not\s+by\s+(?:itself|themselves)|do\s+not\s+by\s+themselves)/i;
+  const STRONG =
+    /\b(?:leaves?\s+no\s+gap|no\s+gap|excludes?|denies|deny|proves?|cannot|can\s+not|there\s+is\s+no|no\s+room|closes?\s+(?:the|this)\s+gap)\b/i;
+  const splitSents = (t: string): string[] =>
+    String(t || '')
+      .replace(/[*_`]+/g, '')
+      .split(/\n+|(?<=[.!?]["\u201d\u2019']?)\s+(?=[A-Z[("\u201c])/)
+      .map(x => x.trim())
+      .filter(Boolean);
+  const earlierGrants: Array<{ s: string; k: Set<string> }> = [];
+  for (const t of side === 'D' ? [cr2, cr3] : [dr2, dr3]) {
+    for (const s of splitSents(t)) {
+      if (GR.test(s)) {
+        const k = collectKeys([s]);
+        if (k.size) earlierGrants.push({ s, k });
+      }
+    }
+  }
+  const reversals: Array<{ close: string; grant: string }> = [];
+  for (const s of splitSents(closeText)) {
+    if (GR.test(s) || !STRONG.test(s)) continue;
+    const k = collectKeys([s]);
+    if (!k.size) continue;
+    const g = earlierGrants.find(x => [...k].some(y => x.k.has(y)));
+    if (g && reversals.length < 6) {
+      reversals.push({ close: s.slice(0, 300), grant: g.s.slice(0, 300) });
+    }
+  }
+  if (reversals.length) {
+    out +=
+      `\n\n[CLOSE-ROUND GRANT-REVERSAL CHECK -- computed by the system, not by a model; a TRIAL check (ruling 412): ${reversals.length} sentence(s) in [${closeKey}] name a verse this side granted or narrowed earlier, and assert more than the grant left: ` +
+      reversals
+        .map(
+          (x, i) =>
+            `(${i + 1}) [${closeKey}] "${x.close.replace(/["[\]]/g, '')}" -- earlier: "${x.grant.replace(/["[\]]/g, '')}"`,
+        )
+        .join(' ') +
+      '. Where the close takes the grant back, the earlier grant stands and the close sentence is DISREGARDED as footing.]';
+  }
+
+  // 4. __REV (ruling 427 confirmed reversed close sentences)
+  out += buildReversedCloseSentencesNote(opts?.closeEnforcer, side);
+
+  return out;
+}
+
+export interface L2CheckReportInput {
+  tags?: Array<{
+    side?: string;
+    round?: string;
+    status?: string;
+    why?: string;
+    words?: Array<{ w?: string }>;
+  }> | null;
+  counts?: Array<{
+    side?: string;
+    round?: string;
+    said?: string;
+    num?: string | number | null;
+    status?: string;
+  }> | null;
+  gloss?: Array<{
+    side?: string;
+    round?: string;
+    num?: string;
+    word?: string;
+    status?: string;
+    quote?: string;
+    missing?: string;
+    added?: string;
+    entry?: string;
+  }> | null;
+}
+
+const RL2_HEADER =
+  "[L2] CHECK (computed by the system against the record's original-words table and its lexicon; md_notes_rulings 382, 383: no lexicon gloss is given to you). Every [L2] tag of the rounds is listed below as COUNTED (its word stands in a verse its block cites), NOT COUNTED (not in the cited verse, or no Hebrew or Greek word named) or UNVERIFIABLE (an Apocrypha verse, or a verse whose words were not read). An [L2] that is NOT COUNTED or UNVERIFIABLE is no layer: it gives no footing, proves no press and counts toward no [L4]. A count of occurrences marked DIFFERS FROM THE RECORD is no ground (the record counts in verses and in tokens, one text base per Testament; the difference is recorded, not called wrong). An [L2] of your own in a COLLISION POINTS line is held to the same check: its word must stand in a verse that line cites, or it voids that ground (K-L2, a TRIAL check).";
+
+/**
+ * Exact n8n Panel Build `L2CHK` (`PB[82930..85876]`) port:
+ * Formats the `[L2] CHECK` and `GLOSS CHECK` (`GLOSS TRIMMED` / `GLOSS ADDED`) block for `SYS`.
+ */
+export function buildL2WordCheckBlock(l2?: L2CheckReportInput | null): string {
+  if (!l2 || !Array.isArray(l2.tags)) {
+    return '[L2] CHECK: not available this run; an [L2] counts only when its word stands in a verse its block cites.';
+  }
+  const T = l2.tags.filter(t => t && t.status !== 'IGNORED');
+  const countBy = (st: string): number => T.filter(t => t.status === st).length;
+  const L: string[] = [
+    RL2_HEADER,
+    `[L2] CHECK -- computed by the system, not by a model: ${T.length} [L2] tags; ${countBy('COUNTED')} COUNTED; ${countBy('NOT COUNTED')} NOT COUNTED; ${countBy('UNVERIFIABLE')} UNVERIFIABLE.`,
+  ];
+  for (const t of T) {
+    const wordsStr =
+      t.words && t.words.length
+        ? t.words
+            .map(w => String(w.w || ''))
+            .join(', ')
+            .slice(0, 120)
+        : '(no word named)';
+    const whyStr =
+      t.status === 'COUNTED'
+        ? ''
+        : ` (${String(t.why || '').replace(/\s*\(cited:[^)]*\)/, '').slice(0, 160)})`;
+    L.push(`${String(t.side || '')} [${String(t.round || '')}] [L2] ${wordsStr}: ${String(t.status || '')}${whyStr}`);
+  }
+  for (const c of l2.counts || []) {
+    L.push(
+      `${String(c.side || '')} [${String(c.round || '')}] count "${String(c.said || '')}" (${c.num ?? 'no number'}): ${String(c.status || '')}`,
+    );
+  }
+  const GL = Array.isArray(l2.gloss) ? l2.gloss : [];
+  if (GL.length) {
+    const RK: Record<string, number> = { '3': 0, '4': 1, '2': 2, '1': 3 };
+    const tr = GL.filter(g => g.status === 'GLOSS TRIMMED').sort(
+      (a, b) => (RK[String(a.round || '').slice(-1)] ?? 4) - (RK[String(b.round || '').slice(-1)] ?? 4),
+    );
+    const ad = GL.filter(g => g.status === 'GLOSS ADDED');
+    const pt = GL.filter(g => g.status === 'PART').length;
+    L.push(
+      "GLOSS CHECK -- computed by the system, not by a model, against the record's lexicon, the entries both debaters were served on their [L2] sheet (no gloss is given to you; md_notes_rulings 382, 383): " +
+        `${GL.length} lexicon meanings quoted; ${GL.length - tr.length - pt - ad.length} WHOLE; ${ad.length} GLOSS ADDED; ${pt} one sense or one rendering quoted alone (not listed); ${tr.length} GLOSS TRIMMED, a quotation that gives the entry as a list and leaves out senses of it. ` +
+        'Trimmed lines are listed link rounds first, then closes, then rounds 2 and 1; each prints only the senses the quotation left out. A meaning shown by cutting a lexicon line fails (Commitment 7): weigh what was left out against the meaning the side drew from its quotation.',
+    );
+    for (const g of tr.slice(0, 60)) {
+      L.push(
+        `${String(g.side || '')} [${String(g.round || '')}] ${String(g.num || '')}${g.word ? ` (${g.word})` : ''}: GLOSS TRIMMED -- quoted "${String(g.quote || '')}" -- left out: "${String(g.missing || '')}"`,
+      );
+    }
+    if (tr.length > 60) L.push(`${tr.length - 60} more trimmed quotations are not listed.`);
+    if (ad.length) {
+      L.push(
+        `GLOSS ADDED (ruling 421, both sides alike) -- ${ad.length} gloss(es) a side gave beside a Strong's number carry words the record's entry for that number does not hold. Weigh only the meaning the entry and the verses give; the added words are the side's own reading, not the lexicon's.`,
+      );
+      for (const g of ad.slice(0, 40)) {
+        L.push(
+          `${String(g.side || '')} [${String(g.round || '')}] ${String(g.num || '')}${g.word ? ` (${g.word})` : ''}: GLOSS ADDED -- given "${String(g.quote || '')}" -- not in the entry: ${String(g.added || '')} -- the entry: "${String(g.entry || '')}"`,
+        );
+      }
+      if (ad.length > 40) L.push(`${ad.length - 40} more are not listed.`);
+    }
+  }
+  return L.join('\n');
 }

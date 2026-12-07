@@ -10,7 +10,7 @@
  * - P6-5: runRereadAndGate REV50-1c/1d/1e dedup + pkgBNS + GATE KEEP closure + alt_needed
  * - P6-6: runAlternateMerge conceded_split + >=2000-char enforcer_log dedup + alternates/drv_removed
  * - P6-7: Full E2E Orchestrator run (empty-reply retry, live cure + FUM, send-back + gate, Alt1->Alt2, checkpoint resume)
- * - P6-8: Rev 48.1 minimax4 vs spark + Verbatim Challenger csys (8,725c, Rulings 382/383 0-DG) + granular ROUND_D1..C4
+ * - P6-8: Rev 48.1 minimax4 vs spark + Verbatim Challenger csys (8,866c, Rulings 382/383 0-DG) + granular ROUND_D1..C4
  * - P6-9: All 9 Live Providers + Gemini dynamic URL + 4-hop CONTINUATION + call_costs extraction/dedup + 04.0 strip
  * - P6-10: Exact 14-section Markdown + Drive filename + 8 live Postgres RPC payloads + full 8-round Failure Salvage
  * - P6-11: Authenticated HTTP Router /v1/debate/start, /v1/debate/step, /v1/debate/status/:run_token + fail-closed 401
@@ -94,7 +94,7 @@ async function main(): Promise<void> {
   console.log(`=== Phase 6: Standalone Live TS Cutover (v${SERVICE_VERSION}) ===`);
 
   // P6-0: Version & handler count
-  check('P6-0a SERVICE_VERSION is >= 0.11.0', SERVICE_VERSION === '0.11.0', SERVICE_VERSION);
+  check('P6-0a SERVICE_VERSION is >= 0.12.0', SERVICE_VERSION === '0.12.0', SERVICE_VERSION);
   check('P6-0b SUPPORTED_HANDLERS count stays 20', SUPPORTED_HANDLERS.length === 20, `${SUPPORTED_HANDLERS.length}`);
 
   // P6-1: Verbatim Rev 50 Neutral Panel Prompts & Rulings 382/383 isolation
@@ -120,10 +120,10 @@ async function main(): Promise<void> {
   const judgeAllText = judgeMsgs.map(m => m.content).join('\n');
   const dgLeak = judgeAllText.match(/\bDG-\d+\b|kb_sights|kb_conclusions|open_tensions|guard_served_sets/gi) || [];
   check(
-    'P6-1a Verbatim Rev 50 PANEL_METHOD_TOP, PANEL_JUDGE_SYS_BASE, POSTURE_PART2, and 17 Commitments loaded',
-    PANEL_METHOD_TOP.length === 1751 &&
+    'P6-1a Verbatim Rev 50 + Layer 2 Approved PANEL_METHOD_TOP, PANEL_JUDGE_SYS_BASE, POSTURE_PART2, and 17 Commitments loaded',
+    PANEL_METHOD_TOP.length === 2049 &&
       PANEL_JUDGE_SYS_BASE.length > 45000 &&
-      POSTURE_PART2.length === 17968 &&
+      POSTURE_PART2.length === 18407 &&
       POSTURE_HEADS.length === 17,
     `MTOP=${PANEL_METHOD_TOP.length} SYS=${PANEL_JUDGE_SYS_BASE.length} PART2=${POSTURE_PART2.length} HEADS=${POSTURE_HEADS.length}`,
   );
@@ -186,12 +186,14 @@ async function main(): Promise<void> {
     sampleRounds,
   );
   check(
-    'P6-3 runPanelPayloadsForSeat detects genuine B7 self-contradiction and ignores -- MEETS: label (REV50-2) + credits CR3/DR3 unquoted footing (REV50-4)',
+    'P6-3 runPanelPayloadsForSeat detects genuine B7 self-contradiction (audit_marks only, P0-S3-3 not pushed to Cure drv_items) and ignores -- MEETS: label (REV50-2) + credits CR3/DR3 unquoted footing (REV50-4)',
     auditedBad.b7_hits === 1 &&
-      auditedBad.initial_uncured === 1 &&
+      auditedBad.initial_uncured === 0 &&
+      auditedBad.outcome.drv_items.every(it => it.rule !== 'E-B7') &&
+      auditedBad.audit_marks.some(m => /E-B7/.test(m)) &&
       auditedClean.b7_hits === 0 &&
       auditedClean.audit_marks.some(m => /FOOTING CR3=L1\+L3 DR3=L1\+L3/.test(m)),
-    `badB7=${auditedBad.b7_hits} cleanB7=${auditedClean.b7_hits}`,
+    `badB7=${auditedBad.b7_hits} initUncured=${auditedBad.initial_uncured} cleanB7=${auditedClean.b7_hits}`,
   );
 
   // P6-4: runCureEvaluate Trim A, FUM trigger, BB-7417, and REV50-5a/5b/5c sync
@@ -373,7 +375,7 @@ async function main(): Promise<void> {
     `stage=${fin.stage_cursor} j2Calls=${j2Calls} j1CureCalls=${j1CureCalls} seated=${fin.score_result?.seated_count} verdict=${fin.score_result?.panel_verdict}`,
   );
 
-  // P6-8: Rev 48.1 minimax4 vs spark + Verbatim Challenger csys (8,725c) + granular ROUND_D1..C4 stages
+  // P6-8: Rev 48.1 minimax4 vs spark + Verbatim Challenger csys (8,866c) + granular ROUND_D1..C4 stages
   const initPrompts = buildInitSystemPrompts({
     topic: 'Did Jesus have a biological human father?',
     defenderProfile: 'oracle',
@@ -668,8 +670,10 @@ async function main(): Promise<void> {
 
   // P6-14: #1656 B-4 JUDGE_ENFORCER -> SENDBACK -> REREAD -> pkgRCD APPLIED sync + per-item cure & retraction patching
   const b4StagesCalled: string[] = [];
-  const b4PairOrig = 'D6 vs C1 (Romans 1:3): UNDERDETERMINED -- original -- POINT: P6';
-  const b4PairNew = 'D6 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN -- corrected -- POINT: P6';
+  const b4PairOrig =
+    'D6 vs C1 (Romans 1:3): UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "seed after thee" -- POINT: P6';
+  const b4PairNew =
+    'D6 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "seed after thee" -- POINT: P6';
   const { transports: b4Transports } = createMockTransports({
     onLlmCall(req) {
       b4StagesCalled.push(req.stage);
@@ -693,6 +697,11 @@ async function main(): Promise<void> {
           }),
         };
       }
+      if (req.stage === 'PANEL_CURING' || req.stage === 'PANEL_CURING_FUM') {
+        return {
+          text: 'K-LYR (D6 vs C1): CURED -- Footed on [L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "which shall proceed out of thy bowels" so D6 vs C1 carries two lower layers.',
+        };
+      }
       if (req.stage === 'JUDGE_ENFORCER') {
         return {
           text: 'ENFORCER: B1 -- DISAGREE -- RIGHT: BROKEN -- D6 vs C1 should be CHALLENGER LINK BROKEN',
@@ -714,6 +723,7 @@ async function main(): Promise<void> {
       topic: 'Did Jesus have a biological human father?',
       defender: { engine: 'opus', profile: 'oracle' },
       challenger: { engine: 'sonnet', profile: 'plain' },
+      flags: { reread_enabled: true },
     }),
     b4Transports,
   );
@@ -1032,23 +1042,24 @@ async function main(): Promise<void> {
     defender: { engine: 'minimax4', profile: 'oracle', fam: 'openrouter' },
     challenger: { engine: 'spark', profile: 'plain', fam: 'meta' },
   });
-  // Step through ACCEPT_POSTURE and RESOLVE_SEATS first to verify 0 upfront posture LLM calls
+  // Step through ACCEPT_POSTURE and RESOLVE_SEATS first to verify exact n8n Accept Build L63-70:
+  // lazy_accept=true asks ONLY the top 3 eligible primary panel seats upfront (deferring reserve/alts)
   while (!p19aCp.done && p19aCp.stage_cursor !== 'GUARD_OR_REGRADE_LOAD') {
     p19aCp = await stepDebate(p19aCp, p19aMock.transports);
   }
   const p19aUpfrontPostureCount = p19aPostureSeats.length;
   const p19aFin = await runDebateToCompletion(p19aCp, p19aMock.transports);
   check(
-    'P6-19a (#1689 BUG 1B) DEFAULT_REV45_FLAGS.lazy_accept=true makes 0 upfront posture calls, seats Roster v18 [qwen4max,sol,chatgpt], and lazily runs posture ONLY on those 3 seats',
+    'P6-19a (Accept Build L63-70) DEFAULT_REV45_FLAGS.lazy_accept=true asks top 3 primary panel seats [qwen4max,sol,chatgpt] upfront and defers reserve/alternates',
     DEFAULT_REV45_FLAGS.lazy_accept === true &&
-      p19aUpfrontPostureCount === 0 &&
+      p19aUpfrontPostureCount === 3 &&
       p19aFin.done === true &&
       p19aFin.seats?.judges.map(j => j.seat).join(',') === 'qwen4max,sol,chatgpt' &&
       p19aPostureSeats.slice().sort().join(',') === 'chatgpt,qwen4max,sol' &&
       p19aPanelSeats.slice().sort().join(',') === 'chatgpt,qwen4max,sol' &&
       p19aFin.posture_exchanges?.chatgpt?.lines?.['2']?.includes('missing steps') === true &&
       p19aFin.call_costs.filter(c => c.stage === 'ACCEPT_POSTURE').length === 3,
-    `upfront=${p19aUpfrontPostureCount} lazySeats=[${p19aPostureSeats.join(',')}] judges=[${p19aFin.seats?.judges.map(j => j.seat).join(',')}]`,
+    `upfront=${p19aUpfrontPostureCount} askedSeats=[${p19aPostureSeats.join(',')}] judges=[${p19aFin.seats?.judges.map(j => j.seat).join(',')}]`,
   );
 
   // P6-19b: Lazy posture refusal on seated judge (chatgpt) AND reserve (ergo) falls through cleanly to alternate (neon), never judging a refusing seat
@@ -1088,7 +1099,7 @@ async function main(): Promise<void> {
     p19bMock.transports,
   );
   check(
-    'P6-19b (#1689/#1690 BUG 1B) Lazy refusal by chatgpt + reserve ergo blocks judging both and falls through to alternate neon cleanly',
+    'P6-19b (Accept Build L63-70) Upfront refusal by chatgpt promotes deferred ergo, whose lazy refusal blocks judging both and substitutes alternate neon cleanly',
     p19bFin.done === true &&
       p19bFin.posture_accepted.chatgpt === false &&
       p19bFin.posture_accepted.ergo === false &&
@@ -1096,7 +1107,7 @@ async function main(): Promise<void> {
       !p19bJudgedSeats.includes('chatgpt') &&
       !p19bJudgedSeats.includes('ergo') &&
       p19bJudgedSeats.includes('neon') &&
-      p19bFin.panel_substitution?.failed_seat === 'chatgpt' &&
+      p19bFin.panel_substitution?.failed_seat === 'ergo' &&
       p19bFin.panel_substitution?.substitute === 'neon',
     `judged=[${p19bJudgedSeats.join(',')}] sub=${p19bFin.panel_substitution?.failed_seat}->${p19bFin.panel_substitution?.substitute}`,
   );

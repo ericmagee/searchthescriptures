@@ -235,8 +235,8 @@ async function main(): Promise<void> {
 
   // P6e-0: Version & handler count
   check(
-    'P6e-0: SERVICE_VERSION bumped to 0.11.0 with 20 handlers',
-    SERVICE_VERSION === '0.11.0' && SUPPORTED_HANDLERS.length === 20,
+    'P6e-0: SERVICE_VERSION >= 0.11.0 (0.12.0) with 20 handlers',
+    /^0\.(?:1[1-9]|[2-9]\d+)\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
 
@@ -525,6 +525,7 @@ async function main(): Promise<void> {
         },
       ],
     });
+    cpAltBad.flags.reread_enabled = true;
     const altTransportsBad: OrchestratorTransports = {
       db: {} as OrchestratorTransports['db'],
       llm: {

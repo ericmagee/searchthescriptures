@@ -9,9 +9,12 @@ import {
 import {
   stageAlternatePass1,
   stageAlternatePass2,
+  stageAlternatePass3,
+  stageEarlyAlternate,
   stageEnforcers,
   stageFactualAppeal,
   stageJudgeContradiction,
+  stageLateGate,
   stagePanelBuild,
   stagePanelCuring,
   stagePanelJudging,
@@ -62,16 +65,19 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'EARLY_SAVE',
   'PANEL_BUILD',
   'QR_ROUND',
+  'EARLY_ALTERNATE',
   'PANEL_JUDGING',
   'PANEL_RESERVE_SUB',
+  'JUDGE_CONTRADICTION',
   'PANEL_CURING',
   'ENFORCERS',
   'SENDBACK_REREAD_GATE',
   'SENDBACK_ONLY',
   'REREAD_AND_GATE',
+  'LATE_GATE',
   'ALTERNATE_PASS_1',
   'ALTERNATE_PASS_2',
-  'JUDGE_CONTRADICTION',
+  'ALTERNATE_PASS_3',
   'FACTUAL_APPEAL',
   'SCORE_PANEL',
   'PERSIST_AND_DRIVE',
@@ -176,13 +182,19 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
       panel_failed: null,
       derived_outcome: null,
     },
+    l2chk_block: null,
     qr_result: null,
+    early_alternate: null,
+    judge_contradiction_confirmed: [],
     panel_judgments: [],
     pending_panel_sub: null,
     pending_sendback_results: null,
+    pending_late_gate: null,
     panel_substitution: null,
     alt1_judgments: [],
     alt2_judgments: [],
+    alt3_judgments: [],
+    alt_retry_used: {},
     enforcer_log: [],
     sendback_summary: null,
     contradiction_checked: false,
@@ -258,11 +270,17 @@ export async function stepDebate(
         case 'QR_ROUND':
           next = await runStageCompat(stageQrRound, cp, transports);
           break;
+        case 'EARLY_ALTERNATE':
+          next = await runStageCompat(stageEarlyAlternate, cp, transports);
+          break;
         case 'PANEL_JUDGING':
           next = await stagePanelJudging(cp, transports);
           break;
         case 'PANEL_RESERVE_SUB':
           next = await stagePanelReserveSub(cp, transports);
+          break;
+        case 'JUDGE_CONTRADICTION':
+          next = await runStageCompat(stageJudgeContradiction, cp, transports);
           break;
         case 'PANEL_CURING':
           next = await stagePanelCuring(cp, transports);
@@ -277,14 +295,17 @@ export async function stepDebate(
         case 'REREAD_AND_GATE':
           next = await runStageCompat(stageRereadAndGate, cp, transports);
           break;
+        case 'LATE_GATE':
+          next = await runStageCompat(stageLateGate, cp, transports);
+          break;
         case 'ALTERNATE_PASS_1':
           next = await stageAlternatePass1(cp, transports);
           break;
         case 'ALTERNATE_PASS_2':
           next = await stageAlternatePass2(cp, transports);
           break;
-        case 'JUDGE_CONTRADICTION':
-          next = await runStageCompat(stageJudgeContradiction, cp, transports);
+        case 'ALTERNATE_PASS_3':
+          next = await stageAlternatePass3(cp, transports);
           break;
         case 'FACTUAL_APPEAL':
           next = await stageFactualAppeal(cp, transports);
@@ -301,6 +322,20 @@ export async function stepDebate(
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    if (transports.db.recordDebateError && !cp.flags.regrade_dry) {
+      try {
+        await transports.db.recordDebateError({
+          workflow_id: 'debate-engine-ts',
+          execution_id: cp.run_token,
+          engine: cp.request?.challenger?.engine || cp.request?.defender?.engine || 'debate-engine-ts',
+          node_name: String(current),
+          error_message: msg,
+          error_detail: err instanceof Error && err.stack ? err.stack.slice(0, 4000) : null,
+        });
+      } catch (logErr) {
+        console.error('[debate-engine-ts] recordDebateError failed:', logErr);
+      }
+    }
     if (POST_ROUND_STAGES.has(current)) {
       const salvaged = await runFailureSalvage(cp, msg, transports);
       if (transports.checkpoints) {
@@ -338,7 +373,7 @@ export async function stepDebate(
 export async function runDebateToCompletion(
   initial: DebateCheckpoint,
   transports: OrchestratorTransports,
-  maxSteps = 50,
+  maxSteps = 60,
 ): Promise<DebateCheckpoint> {
   let cp = initial;
   for (let i = 0; i < maxSteps && !cp.done; i++) {

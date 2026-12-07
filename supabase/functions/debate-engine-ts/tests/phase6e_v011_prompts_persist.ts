@@ -22,8 +22,13 @@ import {
   buildRoundUserPrompt,
   EXPECTED_PLAIN_CSYS_LENGTH,
   EXPECTED_PLAIN_CSYS_SHA256_16,
+  formatArsenalBlocks,
 } from '../prompts/intake_prompts.ts';
-import { buildRecordDebateRowBody } from '../orchestrator/stages_persist.ts';
+import {
+  buildDriveFileName,
+  buildRecordDebateRowBody,
+  sanitizeDriveFileNameSegment,
+} from '../orchestrator/stages_persist.ts';
 import type { DebateCheckpoint } from '../orchestrator/types.ts';
 
 let passed = 0;
@@ -306,6 +311,54 @@ assert(
     !doctrinalDgLeakRx.test(initPrompts.csys),
   `V11-4c: Plain Challenger csys remains 100% byte-identical (len=${initPrompts.csys.length}, sha16=${csysHash}; Rulings 382/383 intact)`,
   `len=${initPrompts.csys.length}, sha16=${csysHash}`,
+);
+
+// ---------------------------------------------------------------------------
+// 5. Micro-patch: Windows-safe Drive filename sanitization & Oracle corpus-label legend
+// ---------------------------------------------------------------------------
+const driveFn = buildDriveFileName(
+  {
+    ...baseCp,
+    request: {
+      ...baseCp.request,
+      topic: 'Did Christ have a biological father?',
+    },
+  } as DebateCheckpoint,
+  false,
+);
+const illegalCharsRx = /[?:/\\*"<>|]/;
+assert(
+  !illegalCharsRx.test(driveFn) &&
+    driveFn.includes('Did Christ have a biological father - 2026-12-06.md') &&
+    sanitizeDriveFileNameSegment('A?B:C/D\\E*F"G<H>I|J  K') === 'A B C D E F G H I J K',
+  `V11-5a: buildDriveFileName sanitizes all Windows-illegal filename chars cleanly (${driveFn})`,
+  `got=${driveFn}`,
+);
+
+const oracleArsenal = formatArsenalBlocks({
+  oracle_side: 'defender',
+  guards: [],
+  tensions: [],
+  conclusions: [
+    { id: 10, kind: 'CONCLUSION', status: 'HELD', layer: 'L1-L4', link_note: 'LINKED from #2', conclusion_text: 'Linked row' },
+    { id: 32, kind: 'SIGHT', status: 'SIGHT/CONFIRMED', layer: 'L1-L4', link_note: 'SIGHT LINK (DG-8)', conclusion_text: 'Sight link row' },
+    { id: 266, kind: 'SIGHT', status: 'SIGHT/CONFIRMED', layer: 'L1-L4', link_note: 'GUARD SET (DG-8)', conclusion_text: 'Guard set row' },
+  ] as unknown as NonNullable<DebateCheckpoint['arsenal']>['conclusions'],
+});
+const plainArsenal = formatArsenalBlocks({
+  oracle_side: null,
+  guards: [],
+  tensions: [],
+  conclusions: [
+    { id: 10, kind: 'CONCLUSION', status: 'HELD', layer: 'L1-L4', link_note: 'LINKED from #2', conclusion_text: 'Linked row' },
+  ] as unknown as NonNullable<DebateCheckpoint['arsenal']>['conclusions'],
+});
+assert(
+  oracleArsenal.conclusionsText.includes('A row marked LINKED was not found by the topic search;') &&
+    oracleArsenal.conclusionsText.includes('A row marked SIGHT LINK is served whole because an approved sight link group') &&
+    oracleArsenal.conclusionsText.includes('A row marked GUARD SET is served whole because the record ties it to the named drift guard') &&
+    plainArsenal.conclusionsText === '',
+  'V11-5b: Oracle Defender conclusionsText restores all 3 verbatim n8n corpus-label legend sentences (LINKED, SIGHT LINK, GUARD SET); plain side receives empty string',
 );
 
 console.log(`\n=== SUMMARY: ${passed}/${passed + failed} PASSED (${failed} FAILED) ===`);

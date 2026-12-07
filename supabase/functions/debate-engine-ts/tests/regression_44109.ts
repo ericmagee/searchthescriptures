@@ -243,7 +243,7 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
   const flags = (badRes.data as { consistency_flags: unknown[] }).consistency_flags;
   assert(flags.length === 3, `T3b (B1): score-panel catches KB-0030 HELD-on-COLLAPSED, >=2 conceded_links, and BROKEN-on-SELF-SUPPORTED`);
 
-  // B6: quorum < 2 seated must return NO VERDICT
+  // B6 / P2-S1-3: quorum < 2 seated (1 seated judge) returns UNGRADED / UNGRADED -- REVIEW matching live derive_debate_outcome
   const quorumRes = await executeEdge('score-panel', {
     schema_version: SCHEMA_VERSION,
     input: {
@@ -257,8 +257,8 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
   });
   const qd = quorumRes.data as Record<string, unknown>;
   assert(
-    qd.seated_count === 1 && qd.removed_count === 2 && qd.panel_verdict === 'NO VERDICT' && qd.outcome === 'NO VERDICT',
-    'T3c (B6): score-panel returns NO VERDICT when seated_count < 2 (quorum enforced)',
+    qd.seated_count === 1 && qd.removed_count === 2 && qd.panel_verdict === 'UNGRADED' && qd.outcome === 'UNGRADED \u2014 REVIEW',
+    'T3c (B6 / P2-S1-3): score-panel returns UNGRADED / UNGRADED -- REVIEW when seated_count === 1 (quorum enforced)',
   );
 }
 

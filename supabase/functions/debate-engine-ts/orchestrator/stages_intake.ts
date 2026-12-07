@@ -5,6 +5,7 @@ import {
   formatArsenalBlocks,
   POSTURE_PROMPT,
 } from '../prompts/intake_prompts.ts';
+import { toCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
   DebateCheckpoint,
@@ -30,13 +31,31 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
 const JUDGE_EXCLUDED_SEATS = new Set(['qwen', 'deepseek', 'mimo']);
 const SYNTHESIS_SEAT_NAME = 'deepseek_debate';
 export const BACKUP_ENFORCER_ROSTER = ['sol62', 'grok', 'neon'] as const;
+const DEBATER_SEAT_ALIAS: Readonly<Record<string, string>> = {
+  claude: 'claude_synthesis',
+  deepseek: 'deepseek_debate',
+};
+/** Live `Init Seats L129` `ALT_MODELS` fallback metadata table. */
+export const ALT_MODELS: Readonly<Record<string, { api_model: string; family: string; max_tokens: number }>> = {
+  alt_minimax31: { api_model: 'minimax/minimax-m3.1-flash', family: 'minimax', max_tokens: 64000 },
+  alt_minimax3: { api_model: 'minimax/minimax-m3', family: 'minimax', max_tokens: 64000 },
+};
 
 function normalizeApiModelId(model: string): string {
   return String(model || '')
     .trim()
     .toLowerCase()
-    .replace(/^anthropic\//, '')
+    .replace(/^[a-z0-9._-]+\//, '')
     .replace(/\./g, '-');
+}
+
+function toDirectAnthropicId(model: string): string {
+  const x = String(model || '').trim();
+  return /^anthropic\//i.test(x) ? x.slice(10).replace(/\./g, '-') : x;
+}
+
+function isValidDirectAnthropicId(id: string): boolean {
+  return /^claude-(?:opus|sonnet|fable|mythos)-\d+(?:-\d+)?$/i.test(String(id || ''));
 }
 
 function isDisallowedDebater(engine: string, fam: string): string | null {
@@ -49,13 +68,72 @@ function isDisallowedDebater(engine: string, fam: string): string | null {
   return null;
 }
 
+const REGRADE_RUN_TOKEN_RE = /^ODV1-[a-z0-9]+-[a-z0-9]{8}$/i;
+const FENCE_OVERRIDE_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function applyDebaterMaxTokensFloor(m: ModelSeatConfig): ModelSeatConfig {
+  const base = Number(m.max_tokens || 0);
+  if (m.fam === 'anthropic') return { ...m, max_tokens: Math.max(base, 6000) };
+  return m;
+}
+
+function applyJudgeMaxTokensFloor(m: ModelSeatConfig): ModelSeatConfig {
+  const base = Number(m.max_tokens || 0);
+  const floor = m.fam === 'anthropic' ? 6000 : 4000;
+  return { ...m, max_tokens: Math.max(base, floor) };
+}
+
 /**
- * Stage 1 (`INIT_SEATS`): validates debater profiles and families, allows `minimax4`
- * (Rev 48.1) while refusing other `minimax*`/`deepseek*` or dual `oracle` profiles,
- * and locks Rev 45 v2 / Rev 50 flags.
+ * Stage 1 (`INIT_SEATS`): validates debater profiles and families, live `Init Seats` input guards
+ * (`regrade_run_token`, `regrade_dry`, `rulebook`, `fence_override_id`, `qualify_alternate`,
+ * `accept_probe`), allows `minimax4` (Rev 48.1) while refusing other `minimax*`/`deepseek*` or
+ * dual `oracle` profiles, and locks Rev 45 v2 / Rev 50 flags.
  */
 export function stageInitSeats(cp: DebateCheckpoint): DebateCheckpoint {
+  const req = cp.request as DebateCheckpoint['request'] & Record<string, unknown>;
   const { topic, defender, challenger } = cp.request;
+  const rt = ` run_token=${cp.run_token}`;
+  const failInit = (msg: string): never => {
+    throw new Error(`ORACLE_DEBATE_V1 Init refused: ${msg}${rt}`);
+  };
+
+  // Live Init Seats L2-11, L56-63 input validation guards
+  const rawRg = req.regrade_run_token;
+  const rgToken = rawRg === undefined || rawRg === null || rawRg === '' ? null : String(rawRg).trim();
+  if (rgToken !== null && !REGRADE_RUN_TOKEN_RE.test(rgToken)) {
+    failInit(`regrade_run_token "${rgToken}" is not an ODV1 run token.`);
+  }
+  if (req.regrade_dry !== undefined && req.regrade_dry !== null && typeof req.regrade_dry !== 'boolean') {
+    failInit('regrade_dry must be true or false.');
+  }
+  const regradeDry = req.regrade_dry === true || cp.request.flags?.regrade_dry === true;
+  if (regradeDry && !rgToken) {
+    failInit('regrade_dry needs regrade_run_token.');
+  }
+  const rawRb = req.rulebook;
+  const rulebook = rawRb === undefined || rawRb === null || rawRb === '' ? 'current' : String(rawRb).trim().toLowerCase();
+  if (rulebook !== 'current' && rulebook !== 'draft' && rulebook !== 'chain') {
+    failInit(`rulebook "${rulebook}" is not current, draft or chain.`);
+  }
+  if (rulebook !== 'current' && !regradeDry) {
+    failInit(`the ${rulebook} rulebook runs only in a dry regrade.`);
+  }
+  const rawFo = req.fence_override_id;
+  const fenceOverride = rawFo === undefined || rawFo === null || rawFo === '' ? null : String(rawFo).trim();
+  if (fenceOverride !== null && !FENCE_OVERRIDE_UUID_RE.test(fenceOverride)) {
+    failInit(`fence_override_id "${fenceOverride.slice(0, 60)}" is not an override id.`);
+  }
+  const rawQa = req.qualify_alternate;
+  if (rawQa !== undefined && rawQa !== null && String(rawQa).trim() !== '') {
+    failInit('qualify_alternate is refused: MiniMax is out of debating, judging and the panel (operator 21:24 CST 11-18).');
+  }
+  if (req.accept_probe !== undefined && req.accept_probe !== null && typeof req.accept_probe !== 'boolean') {
+    failInit('accept_probe must be true or false.');
+  }
+  if (req.accept_probe === true) {
+    failInit('accept_probe is retired: the agreement runs on every debate (posture v5).');
+  }
+
   if (!String(topic || '').trim()) {
     throw new Error('INIT_SEATS: topic is required');
   }
@@ -63,6 +141,12 @@ export function stageInitSeats(cp: DebateCheckpoint): DebateCheckpoint {
   const chalEngine = String(challenger.engine || '').trim().toLowerCase();
   const defProfile = String(defender.profile || '').trim().toLowerCase() as DebateCheckpoint['request']['defender']['profile'];
   const chalProfile = String(challenger.profile || '').trim().toLowerCase() as DebateCheckpoint['request']['challenger']['profile'];
+  if (defProfile !== 'oracle' && defProfile !== 'plain') {
+    failInit(`defender profile "${defProfile}" is neither oracle nor plain.`);
+  }
+  if (chalProfile !== 'oracle' && chalProfile !== 'plain') {
+    failInit(`challenger profile "${chalProfile}" is neither oracle nor plain.`);
+  }
   if (defProfile === 'oracle' && chalProfile === 'oracle') {
     throw new Error('INIT_SEATS: cannot assign oracle profile to both defender and challenger');
   }
@@ -85,8 +169,8 @@ export function stageInitSeats(cp: DebateCheckpoint): DebateCheckpoint {
     flags: {
       ...DEFAULT_REV45_FLAGS,
       ...(cp.request.flags || {}),
-      regrade: Boolean(cp.request.regrade_run_token || cp.request.flags?.regrade),
-      regrade_dry: Boolean(cp.request.regrade_dry || cp.request.flags?.regrade_dry),
+      regrade: Boolean(rgToken || cp.request.flags?.regrade),
+      regrade_dry: regradeDry,
     },
     stage_cursor: 'PRE_CHECKS',
   };
@@ -123,6 +207,7 @@ export async function stagePreChecks(
     ...cp,
     topic_gate_ok: true,
     judge_order: combinedOrder,
+    judge_order_version: orderDetailed.version ?? null,
     judge_order_panel: orderDetailed.panel,
     judge_order_alternate: orderDetailed.alternate,
     model_catalog: models.filter(m => m.active !== false),
@@ -156,6 +241,8 @@ export async function acceptPostureForSeat(
   const temp = postureTemperature(m);
   const maxTok = postureMaxTokens(m);
   const firstUserMsg = { role: 'user', content: POSTURE_PROMPT };
+  const acceptSessionId = `${cp.run_token}:accept:${m.seat}`.slice(0, 128);
+  const acceptConvId = `odv1-${cp.run_token}`;
 
   try {
     const r1 = await transports.llm.call({
@@ -165,18 +252,14 @@ export async function acceptPostureForSeat(
       model: m.api_model,
       max_tokens: maxTok,
       temperature: temp,
+      cache_key: acceptSessionId,
+      conv_id: acceptConvId,
+      extra_body: { session_id: acceptSessionId },
       ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
       messages: [firstUserMsg],
     });
     costs.push(
-      r1.call_cost || {
-        stage: 'ACCEPT_POSTURE',
-        seat: m.seat,
-        model: m.api_model,
-        prompt_tokens: r1.prompt_tokens || 0,
-        completion_tokens: r1.completion_tokens || 0,
-        cost_usd: r1.cost_usd || 0,
-      },
+      r1.call_cost || toCallCostEntry('ACCEPT_POSTURE', m.seat, m.api_model, r1),
     );
 
     const c1 = checkPostureReply(r1.text);
@@ -210,18 +293,14 @@ export async function acceptPostureForSeat(
       model: m.api_model,
       max_tokens: maxTok,
       temperature: temp,
+      cache_key: acceptSessionId,
+      conv_id: acceptConvId,
+      extra_body: { session_id: acceptSessionId },
       ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
       messages: [...msgs, retUserMsg],
     });
     costs.push(
-      r2.call_cost || {
-        stage: 'ACCEPT_POSTURE_RETURN',
-        seat: m.seat,
-        model: m.api_model,
-        prompt_tokens: r2.prompt_tokens || 0,
-        completion_tokens: r2.completion_tokens || 0,
-        cost_usd: r2.cost_usd || 0,
-      },
+      r2.call_cost || toCallCostEntry('ACCEPT_POSTURE_RETURN', m.seat, m.api_model, r2),
     );
 
     const c2 = checkPostureReply(r2.text);
@@ -263,33 +342,108 @@ export async function acceptPostureForSeat(
 }
 
 /**
- * Stage 3 (`ACCEPT_POSTURE`):
- * - When `lazy_accept === true`: selects only the top 3 eligible panel seats upfront (or defers if none
- *   resolved yet), avoiding wasteful posture calls on unused alternates (`Accept Build` `lazy_accept`).
- * - When `lazy_accept === false`: runs concurrent `Promise.all` posture acceptance across all ordered
- *   judge candidates using verbatim Rev 50 17-commitment `POSTURE_PROMPT` + 1-return `FAULT` loop.
+ * Stage 3 (`ACCEPT_POSTURE` -- exact n8n `Accept Build` `ASK 637` + `lazy_accept` parity):
+ * - Applies `__BAR637` filter (excludes debaters, debater families unless both Anthropic,
+ *   debater models via `ASK 601`, and the primary `ASK 608` enforcer seat).
+ * - When `lazy_accept === true`: runs posture acceptance UPFRONT on ONLY the top 3 eligible
+ *   primary panel seats (honoring explicit configured `panelSet` seats first per Roster v18/v19,
+ *   then family diversity from alternates), deferring Reserve, Alternates, Early Alt, and Single
+ *   Judge to on-demand `Lazy Accept`.
+ * - When `lazy_accept === false`: runs concurrent `Promise.all` posture acceptance across all
+ *   `__BAR637`-eligible ordered judge seats.
  */
 export async function stageAcceptPosture(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  if (cp.flags.lazy_accept) {
-    return {
-      ...cp,
-      posture_accepted: {},
-      posture_exchanges: {},
-      stage_cursor: 'RESOLVE_SEATS',
-    };
-  }
   const bySeat = new Map(cp.model_catalog.map(m => [m.seat, m]));
-  const orderedSeats = cp.judge_order
-    .map(s => bySeat.get(s))
-    .filter((m): m is ModelSeatConfig => Boolean(m && m.can_judge !== false && !JUDGE_EXCLUDED_SEATS.has(m.seat)));
+  const famOf = (m: ModelSeatConfig | undefined) =>
+    m ? String(m.family || m.fam || '').trim().toLowerCase() : '';
 
-  const results = await Promise.all(orderedSeats.map(m => acceptPostureForSeat(cp, m, transports)));
+  // ASK 637 (__BAR637): match live Accept Build debater family/model & enforcer exclusions
+  const debEngines = [
+    String(cp.request?.defender?.engine || '').trim().toLowerCase(),
+    String(cp.request?.challenger?.engine || '').trim().toLowerCase(),
+  ].filter(Boolean);
+  const debSeatSet = new Set(debEngines);
+  const debRows = debEngines
+    .map(e => bySeat.get(DEBATER_SEAT_ALIAS[e] || e) || bySeat.get(e))
+    .filter((m): m is ModelSeatConfig => Boolean(m));
+  for (const r of debRows) debSeatSet.add(r.seat.toLowerCase());
+  const debFamsArr = debRows.map(famOf).filter(Boolean);
+  const debFamSet = new Set(debFamsArr);
+  const bothAnthropic = debFamsArr.length === 2 && debFamsArr.every(f => f === 'anthropic');
+  const debNormModels = new Set(debRows.map(r => normalizeApiModelId(r.api_model)).filter(Boolean));
+  const sameModelAsDebater = (m: ModelSeatConfig): boolean =>
+    Boolean(m.api_model && debNormModels.has(normalizeApiModelId(m.api_model)));
 
-  const accepted: Record<string, boolean> = {};
-  const exchanges: Record<string, PostureExchange> = {};
+  const enf637 =
+    BACKUP_ENFORCER_ROSTER.find(k => {
+      const x = bySeat.get(k);
+      if (!x || x.active === false || !x.api_model) return false;
+      if (x.max_tokens !== undefined && !(Number(x.max_tokens) > 0)) return false;
+      const f = famOf(x);
+      return Boolean(f && !debFamSet.has(f) && !sameModelAsDebater(x));
+    }) || null;
+
+  const panelList = cp.judge_order_panel?.length ? cp.judge_order_panel : cp.judge_order.slice(0, 3);
+  const altList = cp.judge_order_alternate?.length ? cp.judge_order_alternate : cp.judge_order.slice(3);
+  const panelSet = new Set(panelList);
+
+  const seenSeat = new Set<string>();
+  const eligible: ModelSeatConfig[] = [];
+  for (const s of [...panelList, ...altList]) {
+    if (seenSeat.has(s)) continue;
+    seenSeat.add(s);
+    if (JUDGE_EXCLUDED_SEATS.has(s)) continue;
+    if (debSeatSet.has(s.toLowerCase())) continue;
+    if (enf637 && s === enf637) continue;
+    const m = bySeat.get(s);
+    // Live Accept Build L11: bar check runs on existing model_config row first (debater family/model).
+    if (m) {
+      if (m.can_judge === false) continue;
+      const f = famOf(m);
+      if (f && debFamSet.has(f) && !(f === 'anthropic' && bothAnthropic)) continue;
+      if (sameModelAsDebater(m)) continue;
+    }
+    // Live Accept Build L13: fail closed if any non-barred ordered seat has no ACTIVE model_config row with api_model.
+    if (!m || m.active === false || !m.api_model) {
+      throw new Error(`FAIL-CLOSED: Accept Build: seat "${s}" has no ACTIVE model_config row. run_token=${cp.run_token}`);
+    }
+    eligible.push(m);
+  }
+
+  const ordered = [
+    ...eligible.filter(m => panelSet.has(m.seat) && !m.jfl_move),
+    ...eligible.filter(m => panelSet.has(m.seat) && m.jfl_move),
+    ...eligible.filter(m => !panelSet.has(m.seat)),
+  ];
+
+  // Live Accept Build L20: fail closed if no eligible judge seat remains to ask.
+  if (!ordered.length) {
+    throw new Error(`FAIL-CLOSED: Accept Build: no judge seat to ask. run_token=${cp.run_token}`);
+  }
+
+  let seatsToAsk = ordered;
+  if (cp.flags.lazy_accept) {
+    const explicitPanelEligible = ordered.filter(m => panelSet.has(m.seat));
+    const altEligible = ordered.filter(m => !panelSet.has(m.seat));
+    const top3: ModelSeatConfig[] = explicitPanelEligible.slice(0, 3);
+    if (top3.length < 3) {
+      const seededFams = new Set(top3.map(famOf).filter(Boolean));
+      const seededSeats = new Set(top3.map(j => j.seat));
+      top3.push(...pickPanelWithFamilyDiversity(altEligible, 3 - top3.length, seededFams, seededSeats));
+    }
+    seatsToAsk = top3;
+  }
+  if (!seatsToAsk.length) {
+    throw new Error(`FAIL-CLOSED: Accept Build: no judge seat to ask. run_token=${cp.run_token}`);
+  }
+
+  const results = await Promise.all(seatsToAsk.map(m => acceptPostureForSeat(cp, m, transports)));
+
+  const accepted: Record<string, boolean> = { ...(cp.posture_accepted || {}) };
+  const exchanges: Record<string, PostureExchange> = { ...(cp.posture_exchanges || {}) };
   const newCosts = [...cp.call_costs];
   for (const r of results) {
     accepted[r.exchange.seat] = r.exchange.placed;
@@ -330,6 +484,7 @@ export function selectBackupEnforcer(
 ): ModelSeatConfig | null {
   if (!primaryEnforcer) return null;
   const primaryFam = String(primaryEnforcer.family || primaryEnforcer.fam || '').toLowerCase();
+  const debaterNormModels = new Set([...debaterModels].map(normalizeApiModelId).filter(Boolean));
   const bySeat = new Map(catalog.map(m => [m.seat, m]));
   for (const seatName of BACKUP_ENFORCER_ROSTER) {
     const m = bySeat.get(seatName);
@@ -339,7 +494,7 @@ export function selectBackupEnforcer(
     const mFam = String(m.family || m.fam || '').toLowerCase();
     if (mFam === primaryFam) continue;
     if (debaterFams.has(mFam)) continue;
-    if (debaterModels.has(m.api_model)) continue;
+    if (debaterModels.has(m.api_model) || debaterNormModels.has(normalizeApiModelId(m.api_model))) continue;
     return m;
   }
   return null;
@@ -394,33 +549,43 @@ function pickPanelWithFamilyDiversity(
  */
 export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
   const catalog = cp.model_catalog;
-  const engMap: Record<string, string> = {
-    claude: 'claude_synthesis',
-    deepseek: 'deepseek_debate',
+  const rt = ` run_token=${cp.run_token}`;
+  const failResolve = (msg: string): never => {
+    throw new Error(`ORACLE_DEBATE_V1 Resolve refused: ${msg}${rt}`);
   };
-  const findDebater = (engine: string, fallbackFam: ModelSeatConfig['fam']): ModelSeatConfig => {
+  const findDebater = (engine: string): ModelSeatConfig => {
     const rawEng = String(engine || '').trim();
     const normEng = rawEng.toLowerCase();
-    const mapped = engMap[normEng] || normEng;
+    const mapped = DEBATER_SEAT_ALIAS[normEng] || normEng;
     const hit = catalog.find(
       m =>
-        m.seat.toLowerCase() === normEng ||
-        m.seat.toLowerCase() === mapped ||
-        m.api_model.toLowerCase() === normEng,
+        m.active !== false &&
+        (m.seat.toLowerCase() === normEng ||
+          m.seat.toLowerCase() === mapped ||
+          m.api_model.toLowerCase() === normEng),
     );
-    if (hit) return hit;
-    return {
-      seat: rawEng || normEng,
-      fam: fallbackFam,
-      family: fallbackFam,
-      api_model: rawEng || normEng,
-      active: true,
-      can_debate: true,
-    };
+    if (!hit) {
+      failResolve(`seat "${rawEng || normEng}" has no ACTIVE model_config row.`);
+    }
+    if (!hit.api_model || !String(hit.api_model).trim()) {
+      failResolve(`seat "${hit.seat}" has no api_model.`);
+    }
+    if (hit.max_tokens !== undefined && !(Number(hit.max_tokens) > 0)) {
+      failResolve(`seat "${hit.seat}" has no max_tokens.`);
+    }
+    if (hit.fam === 'anthropic' && /^anthropic\//i.test(String(hit.api_model))) {
+      const aid = toDirectAnthropicId(hit.api_model);
+      if (!isValidDirectAnthropicId(aid)) {
+        failResolve(
+          `VALIDATION: seat "${hit.seat}" api_model "${hit.api_model}" maps to the direct Anthropic id "${aid}", which is not a known form (claude-<opus|sonnet|fable|mythos>-<n>[-<n>]); no call made.`,
+        );
+      }
+    }
+    return hit;
   };
 
-  const defender = findDebater(cp.request.defender.engine, cp.request.defender.fam || 'anthropic');
-  const challenger = findDebater(cp.request.challenger.engine, cp.request.challenger.fam || 'openai');
+  const defender = applyDebaterMaxTokensFloor(findDebater(cp.request.defender.engine));
+  const challenger = applyDebaterMaxTokensFloor(findDebater(cp.request.challenger.engine));
   const defFam = String(defender.family || defender.fam).toLowerCase();
   const chalFam = String(challenger.family || challenger.fam).toLowerCase();
   const bothAnthropic = defFam === 'anthropic' && chalFam === 'anthropic';
@@ -433,21 +598,31 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
 
   const bySeat = new Map(catalog.map(m => [m.seat, m]));
 
-  // Live ASK 608 enforcer selection: prefer ['sol62','grok','neon'] non-debating, then explicit can_enforce
+  // Live ASK 608 enforcer selection (Resolve Seats L24): strictly ['sol62','grok','neon'] non-debating; fail closed!
   let enforcer: ModelSeatConfig | null = null;
+  const enfReasons: string[] = [];
   for (const seatName of BACKUP_ENFORCER_ROSTER) {
     const m = bySeat.get(seatName);
-    if (!m || m.active === false || !m.api_model) continue;
-    if (debaterModels.has(m.api_model) || debaterNormModels.has(normalizeApiModelId(m.api_model))) continue;
-    if (!bothAnthropic && debaterFams.has(String(m.family || m.fam).toLowerCase())) continue;
+    if (!m || m.active === false || !m.api_model || (m.max_tokens !== undefined && !(Number(m.max_tokens) > 0))) {
+      enfReasons.push(`${seatName}: no active model_config row with api_model and max_tokens`);
+      continue;
+    }
+    const fk = String(m.family || m.fam || '').trim().toLowerCase();
+    if (!fk || debaterFams.has(fk)) {
+      enfReasons.push(`${seatName}: is of family ${fk || '(none)'}, which debates in this debate`);
+      continue;
+    }
+    if (debaterModels.has(m.api_model) || debaterNormModels.has(normalizeApiModelId(m.api_model))) {
+      enfReasons.push(`${seatName}: runs ${m.api_model}, the same model as a debater (ASK 601)`);
+      continue;
+    }
     enforcer = m;
     break;
   }
   if (!enforcer) {
-    enforcer =
-      catalog.find(m => m.can_enforce === true && !debaterModels.has(m.api_model)) ||
-      catalog.find(m => m.can_enforce === true) ||
-      null;
+    failResolve(
+      `ENFORCER: no active non-debating enforcer seat in [${BACKUP_ENFORCER_ROSTER.join(', ')}] (${enfReasons.join('; ')}) (ASK 608).`,
+    );
   }
   const enforcer2 = selectBackupEnforcer(catalog, enforcer, debaterFams, debaterModels);
 
@@ -485,9 +660,13 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
     ...deduped.filter(m => !panelSet.has(m.seat)),
   ];
 
-  // Prefer excluding the primary enforcer from judging when >= 3 other judges are available
+  // Live ASK 608 (`Resolve Seats L26, L29`): the primary enforcer is NEVER seated as a panel judge,
+  // reserve, single judge, or alternate. Fail closed if excluding the enforcer leaves < 3 judges.
   const withoutEnf = enforcer ? orderedWithJfl.filter(m => m.seat !== enforcer!.seat) : orderedWithJfl;
-  const judgePool = withoutEnf.length >= 3 ? withoutEnf : orderedWithJfl;
+  if (enforcer && withoutEnf.length < 3 && orderedWithJfl.length >= 3) {
+    failResolve(`ENFORCER: candidate enforcer seat "${enforcer.seat}" is seated as a judge in this run (ASK 608).`);
+  }
+  const judgePool = withoutEnf;
 
   if (judgePool.length < 3) {
     throw new Error(`RESOLVE_SEATS: need at least 3 eligible panel judges, found ${judgePool.length}`);
@@ -518,30 +697,51 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
     null;
   const alternates = remaining.filter(m => !reserve || m.seat !== reserve.seat);
 
+  // Live `Init Seats L147`: single_judge excludes 'sonnet' and the primary enforcer seat.
+  const singleJudge =
+    judges.find(j => j.seat !== 'sonnet' && (!enforcer || j.seat !== enforcer.seat)) ||
+    judgePool.find(j => j.seat !== 'sonnet' && (!enforcer || j.seat !== enforcer.seat)) ||
+    null;
+
+  // Final ASK 608 guard (`Resolve Seats L26`): fail closed if enforcer somehow collided with any judge role.
+  if (enforcer && [...judges.map(j => j.seat), reserve?.seat, singleJudge?.seat].includes(enforcer.seat)) {
+    failResolve(`ENFORCER: candidate enforcer seat "${enforcer.seat}" is seated as a judge in this run (ASK 608).`);
+  }
+
   // Synthesis seat (`deepseek_debate` from live model_config_jfl; null if absent in minimal mocks)
   const synthRow = bySeat.get(SYNTHESIS_SEAT_NAME) || null;
   const synthesis: ModelSeatConfig | null = synthRow
     ? { ...synthRow, max_tokens: Math.max(Number(synthRow.max_tokens || 0), 20000) }
     : null;
 
+  // Apply live Resolve Seats L5/L12/L13/L27 max_tokens floors (>= 4000 judges/reserve/alternates, >= 6000 Anthropic)
+  const flooredJudges = judges.map(applyJudgeMaxTokensFloor);
+  const flooredReserve = reserve ? applyJudgeMaxTokensFloor(reserve) : null;
+  const flooredAlternates = alternates.map(applyJudgeMaxTokensFloor);
+  const flooredSingleJudge = singleJudge ? applyJudgeMaxTokensFloor(singleJudge) : null;
+  // Live Init Seats L40: panel_expected is alphabetically sorted
+  const panelExpected = flooredJudges.map(j => j.seat).slice().sort();
+
   return {
     ...cp,
     seats: {
       defender,
       challenger,
-      judges,
-      reserve,
-      alternates,
+      judges: flooredJudges,
+      reserve: flooredReserve,
+      alternates: flooredAlternates,
       enforcer,
       enforcer2,
-      single_judge: judges[0] || null,
+      single_judge: flooredSingleJudge,
       synthesis,
-      panel_expected: judges.map(j => j.seat),
+      panel_expected: panelExpected,
+      judge_order_version: cp.judge_order_version ?? null,
+      alt_models: { ...ALT_MODELS },
     },
     panel_meta: {
       prompts_sent: cp.panel_meta?.prompts_sent || [],
-      panel_effective: judges.map(j => j.seat),
-      panel_expected: judges.map(j => j.seat),
+      panel_effective: flooredJudges.map(j => j.seat),
+      panel_expected: panelExpected,
       pass_count: cp.panel_meta?.pass_count || 0,
       alt_needed: false,
       panel_failed: null,

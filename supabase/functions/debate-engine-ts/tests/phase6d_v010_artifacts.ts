@@ -178,10 +178,15 @@ check('A-4: buildGrantsLists, buildPanelPreCheckBlock, buildServedLabelsCitation
   const usr = msgs[msgs.length - 1].content;
   assert(sys.includes('S-1578') && sys.includes('CITATION CHECK REPORT: 100/100'), 'sys missing served labels / citation report');
   assert(!sys.includes('held-record labels served to the DEFENDER this run: (none)'), 'hardcoded (none) not replaced');
-  assert(usr.includes('POST-DEBATE ANALYSIS (CONTEXT ONLY -- NOT EVIDENCE OF CONCESSION)'), 'user missing synthesis header');
-  assert(usr.includes('PRESSED-WITNESS LEDGER'), 'user missing ledger');
-  assert(usr.includes('THE GRANTS LISTS'), 'user missing grants');
-  assert(usr.includes('PRE-CHECKS (AIDS ONLY'), 'user missing pre-checks');
+  assert(
+    !usr.includes('POST-DEBATE ANALYSIS (CONTEXT ONLY') &&
+      !sys.includes('POST-DEBATE ANALYSIS (CONTEXT ONLY') &&
+      !usr.includes('DeepSeek neutral synthesis summary.'),
+    'n8n Rev 49 parity: post-debate synthesis must be excluded from judge prompts',
+  );
+  assert(sys.includes('PRESSED-WITNESS LEDGER'), 'sys missing ledger');
+  assert(sys.includes('THE GRANTS LISTS'), 'sys missing grants');
+  assert(sys.includes('PRE-CHECKS (AIDS ONLY'), 'sys missing pre-checks');
   assert(!sys.includes('DG-8') && !usr.includes('DG-8'), 'Rulings 382/383 violation: DG-8 leaked into judge prompt');
 });
 

@@ -117,7 +117,7 @@ async function run(): Promise<void> {
     'P4b-1c (bug45137_1): sanitizeProviderRequest merges Gemini multi-part turns into 1 part, strips 04.0 keys, sets 1500s timeout',
   );
 
-  // OpenAI-messages -> Gemini contents conversion merges consecutive same-role messages into single part
+  // OpenAI-messages -> Gemini contents conversion merges consecutive same-role messages into a single { text } part (Rev 42 bug45137_1 / P1-S1-5)
   const sanGemMsgs = sanitizeProviderRequest({
     fam: 'gemini',
     model: 'models/gemini-test',
@@ -137,10 +137,10 @@ async function run(): Promise<void> {
     sanGemMsgs.model === 'gemini-test' &&
       gemMsgContents.length === 2 &&
       gemMsgContents[0].parts.length === 1 &&
-      gemMsgContents[0].parts[0].text === 'U1 U2' &&
+      gemMsgContents[0].parts[0].text === 'U1 \n\nU2' &&
       gemMsgContents[1].role === 'model' &&
       (sanGemMsgs.req_body.generationConfig as Record<string, unknown>).maxOutputTokens === 2048,
-    'P4b-1d (bug45137_1): messages->Gemini conversion merges consecutive user turns into single part',
+    'P4b-1d (Rev 42 bug45137_1 / P1-S1-5): messages->Gemini conversion merges consecutive user turns into a single { text } part',
   );
 
   // ---------------------------------------------------------------------------

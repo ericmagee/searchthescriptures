@@ -8,7 +8,28 @@ import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.t
 import {
   auditDefenderNewVerses,
   auditL2VerseBinding,
+  checkPlyRequiredVerses,
+  checkSynerchomai4b,
+  computeOpenPressesWithR3,
+  computePressedWithR3,
   evaluateDebaterResendGate,
+  evaluateOracleRequiredVerseResend,
+  expandOracleVerseSheet,
+  extractAnsweredVerses,
+  extractL2AsciiTransliterations,
+  extractPressedVerses,
+  extractPresslR3Replies,
+  extractScopedVerseKeys,
+  extractUnquotedLayerFooting,
+  formatNotCountedL2Tags,
+  isL2CitationSkipLine,
+  isL2LinkHead,
+  isMatt118SpiritOriginBlock,
+  parseDeclaredLinks,
+  parsePlyAnswerBlocks,
+  WALL_14431_REQ_2C,
+  WALL_14431_REQ_3C,
+  type L2TagAuditItem,
 } from '../core/round_audit.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
 import {
@@ -98,15 +119,45 @@ export function extractStrongsFromTexts(texts: string[]): string[] {
   return [...seen];
 }
 
-// Deterministic pkgBAR check (answers from silence / unstated requirements without verified NOT A REQUIREMENT rebut)
+// Exact port of live n8n `IMP` / `BAR` (barred move (a) silence + barred move (b) unstated requirement,
+// 6-word `IMP.rebutOk` verification, `loc`, and `move` classification)
 const BAR_SILENCE_RE =
-  /\b(?:the\s+text|the\s+verse|scripture|this\s+verse)\s+(?:does\s+not|never|nowhere)\s+(?:name|state|say|specify|narrate)\b|\b(?:it|they)\s+do(?:es)?\s+not\s+(?:name|state|say)\s+(?:the\s+parent|through\s+whom|a\s+man|a\s+father)\b/i;
+  /\b(?:the\s+text|the\s+verse|scripture|this\s+verse)\s+(?:does\s+not|never|nowhere)\s+(?:name|state|say|specify|narrate)\b|\b(?:it|they)\s+do(?:es)?\s+not\s+(?:name|state|say)\s+(?:the\s+parent|through\s+whom|a\s+man|a\s+father)\b|\b(?:needs?|requires?|must|would\s+have\s+to|has\s+to)\s+(?:say|state|explicitly|name|specify|use\s+the\s+word)\b/i;
 const BAR_NAR_RE = /NOT A REQUIREMENT\s*--\s*rebuts\s*\[\s*((?:CR|DR)[1-4])\s*\]\s*["\u201c]([\s\S]+?)["\u201d]/i;
 
 interface BarHit {
   id: string;
   sentence: string;
   reason: string;
+  move_code: 'a' | 'b';
+  move_name: string;
+  loc: { i: number; len: number } | null;
+}
+
+function barNormWords(s: string): string {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[^a-z0-9' ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function barClassifyMove(s: string): { code: 'a' | 'b'; name: string } {
+  if (/\b(?:needs?|requires?|must|would\s+have\s+to|has\s+to)\b/i.test(s)) {
+    return { code: 'b', name: 'BARRED MOVE (b), a requirement the verse never sets' };
+  }
+  return { code: 'a', name: 'BARRED MOVE (a), an answer from silence' };
+}
+
+function barLocate(raw: string, s: string): { i: number; len: number } | null {
+  const t = String(raw || '');
+  const w = String(s || '').trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return null;
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(w.map(esc).join('[\\s*_]+'));
+  const m = t.match(re);
+  return m && m.index != null ? { i: m.index, len: m[0].length } : null;
 }
 
 function runBarCheck(
@@ -115,52 +166,519 @@ function runBarCheck(
 ): { pass: boolean; hits: BarHit[] } {
   const hits: BarHit[] = [];
   if (/\[BAR_VIOLATION\]/i.test(raw)) {
-    hits.push({ id: 'B1', sentence: '[BAR_VIOLATION]', reason: 'explicit barred move marker' });
+    hits.push({
+      id: 'B1',
+      sentence: '[BAR_VIOLATION]',
+      reason: 'explicit barred move marker',
+      move_code: 'a',
+      move_name: 'BARRED MOVE (a), an answer from silence',
+      loc: barLocate(raw, '[BAR_VIOLATION]'),
+    });
     return { pass: false, hits };
   }
   const lines = String(raw || '').split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const ln = lines[i];
     if (!BAR_SILENCE_RE.test(ln)) continue;
-    // Check if rebutted by NOT A REQUIREMENT -- rebuts [round] "quote" within next 2 lines
+    // IMP.rebutOk: require >= 6 words verbatim in cited prior round
     const windowTxt = lines.slice(i, i + 3).join('\n');
     const nar = windowTxt.match(BAR_NAR_RE);
     if (nar) {
       const rKey = nar[1].toUpperCase();
       const quote = nar[2].trim();
-      const targetText = String(priorRounds[rKey] || '');
-      if (quote.split(/\s+/).length >= 4 && targetText.toLowerCase().includes(quote.toLowerCase().slice(0, 32))) {
+      const qWords = barNormWords(quote).split(' ').filter(Boolean);
+      const targetNorm = barNormWords(String(priorRounds[rKey] || ''));
+      if (qWords.length >= 6 && targetNorm.includes(qWords.join(' '))) {
         continue;
       }
     }
-    // Only count inside ANSWER / LINK blocks (matching live IMP.harvest scope)
+    // Scope to ANSWER / LINK / numbered premise blocks (matching live IMP.harvest)
     const contextAbove = lines.slice(Math.max(0, i - 12), i + 1).join('\n');
-    if (/(?:^|\n)\s*(?:#+\s*)?(?:\*\*)?(?:ANSWER:|LINK\s+\d+)/i.test(contextAbove)) {
-      hits.push({ id: 'B' + (hits.length + 1), sentence: ln.trim(), reason: 'BARRED MOVE (a/b): answer from silence' });
+    if (/(?:^|\n)\s*(?:#+\s*)?(?:\*\*)?(?:ANSWER:|LINK\s+\d+|\d+[.)]\s+)/i.test(contextAbove)) {
+      const mv = barClassifyMove(ln);
+      hits.push({
+        id: 'B' + (hits.length + 1),
+        sentence: ln.trim(),
+        reason: mv.name,
+        move_code: mv.code,
+        move_name: mv.name,
+        loc: barLocate(raw, ln.trim()),
+      });
     }
   }
   return { pass: hits.length === 0, hits };
 }
 
-function runLayCheck(roundKey: RoundKey, raw: string): { round: RoundKey; flagged: boolean; missing_layers: boolean } {
+function runLayCheck(
+  roundKey: RoundKey,
+  raw: string,
+): { round: RoundKey; flagged: boolean; missing_layers: boolean; missing_blocks: string[]; note: string } {
   const explicitHint = /\[LAYB_HINT\]/i.test(raw);
-  const hasLayers = /\[L[1-4]\]/i.test(raw);
-  const missingLayers = raw.length > 400 && !hasLayers;
-  return { round: roundKey, flagged: explicitHint || missingLayers, missing_layers: missingLayers };
+  const text = String(raw || '');
+  const missingBlocks: string[] = [];
+  // Per-block layer verification (matching live Shared Library `LAY` per-block discipline)
+  const blockRe = /(?:^|\n)(?=\s*(?:#+\s*)?(?:\*\*)?(?:ANSWER\s*:|LINK\s+(?:\d+|none)\s*:))/gi;
+  const blocks = text.split(blockRe).filter(b => /^\s*(?:#+\s*)?(?:\*\*)?(?:ANSWER\s*:|LINK\s+(?:\d+|none)\s*:)/i.test(b));
+  for (const blk of blocks) {
+    const head = (blk.split(/\r?\n/)[0] || '').replace(/[*_#`]+/g, '').trim().slice(0, 80);
+    if (/LINK\s+(?:\d+|none)\s*:\s*CONCEDED\b/i.test(head)) continue;
+    const hasL1 = /\[L1\]/i.test(blk);
+    const hasAnyLayer = /\[L[1-4]\]/i.test(blk);
+    if (!hasAnyLayer || (blk.length > 180 && !hasL1)) {
+      missingBlocks.push(head);
+    }
+  }
+  const globalMissing = text.length > 400 && !/\[L[1-4]\]/i.test(text);
+  const missingLayers = globalMissing || missingBlocks.length > 0;
+  const note = missingBlocks.length
+    ? `LAYER FORM CHECK (${roundKey}): ${missingBlocks.length} block(s) missing required [L1]-[L4] layer tags: ${missingBlocks.slice(0, 6).join('; ')}`
+    : globalMissing
+      ? `LAYER FORM CHECK (${roundKey}): round lacks [L1]-[L4] layer tags`
+      : '';
+  return {
+    round: roundKey,
+    flagged: explicitHint || missingLayers,
+    missing_layers: missingLayers,
+    missing_blocks: missingBlocks,
+    note,
+  };
+}
+
+const PIN_ROUND_ORDER = ['CR1', 'DR1', 'CR2', 'DR2', 'CR3', 'DR3', 'CR4', 'DR4'] as const;
+const PIN_REF_RE = /((?:[1-3]\s)?[A-Z][a-z]+(?:\s(?:of\s)?[A-Z][a-z]+)?)\s(\d{1,3}):(\d{1,3})/g;
+
+function pinRoundHasVerse(text: string, book: string, ch: string, v: string): boolean {
+  const esc = book.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+  return new RegExp(`(?:^|[^A-Za-z])${esc}\\s+${ch}:${v}(?![0-9])`).test(String(text || ''));
 }
 
 function runPinCheck(roundKey: RoundKey, raw: string, priorRounds: Record<string, string | undefined>): string[] {
   if (!['C2', 'D3', 'C3'].includes(roundKey)) return [];
+  const currentMapKey = ROUND_SPECS.find(s => s.key === roundKey)?.mapKey || 'DR2';
+  const curIdx = PIN_ROUND_ORDER.indexOf(currentMapKey as (typeof PIN_ROUND_ORDER)[number]);
   const misses: string[] = [];
-  const re = /PROVEN\s+IN\s*\[?\s*((?:CR|DR)[1-4])\s*\]?/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(raw)) !== null) {
-    const rk = m[1].toUpperCase();
-    if (!String(priorRounds[rk] || '').trim()) {
-      misses.push(`PROVEN IN [${rk}] points to empty/unwritten round`);
+  const seen = new Set<string>();
+  for (const l0 of String(raw || '').split(/\r?\n/)) {
+    const l = l0.replace(/[*_`]+/g, '');
+    const pm = l.match(/PROVEN\s+IN\s*\[\s*([CD]R[1-4])\s*\]/i);
+    if (!pm) continue;
+    const rk = pm[1].toUpperCase();
+    const rkIdx = PIN_ROUND_ORDER.indexOf(rk as (typeof PIN_ROUND_ORDER)[number]);
+    const rm = [...l.matchAll(PIN_REF_RE)][0];
+    if (!rm) {
+      if (!String(priorRounds[rk] || '').trim()) {
+        misses.push(`PROVEN IN [${rk}] points to empty/unwritten round`);
+      }
+      continue;
     }
+    const ref = `${rm[1]} ${rm[2]}:${rm[3]}`;
+    const dedup = `${ref}|${rk}`;
+    if (seen.has(dedup)) continue;
+    seen.add(dedup);
+    const later = curIdx >= 0 && rkIdx > curIdx;
+    const t = priorRounds[rk];
+    if (!later && typeof t === 'string' && pinRoundHasVerse(t, rm[1], rm[2], rm[3])) {
+      continue;
+    }
+    const alt = PIN_ROUND_ORDER.filter(
+      (k, idx) =>
+        (curIdx < 0 || idx <= curIdx) &&
+        k !== currentMapKey &&
+        typeof priorRounds[k] === 'string' &&
+        pinRoundHasVerse(String(priorRounds[k]), rm[1], rm[2], rm[3]),
+    );
+    const why = later
+      ? 'a round after this one'
+      : typeof t !== 'string' || !t.trim()
+        ? 'no such round'
+        : `that round does not name ${ref}`;
+    misses.push(`PROVEN IN [${rk}] (${ref}): ${why}${alt.length ? ` (found in: ${alt.join(', ')})` : ''}`);
   }
   return misses;
+}
+
+// ============================================================================
+// P0-1, P0-3, P0-4, P0-5: Round 3 & Round 4 System-Computed Extras, LRF, C3G, C4G
+// ============================================================================
+
+export interface HarvestedPressItem {
+  id: string;
+  n: string;
+  ref: string;
+  means: string;
+}
+
+export interface HarvestedGrantItem {
+  g: number;
+  round: string;
+  text: string;
+}
+
+const GRANT_SENTENCE_RE =
+  /\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b|\bLINK\s+\d+\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
+
+function parsePremiseVerseListBlock(pressingText: string, headingRe: RegExp): string {
+  const txt = String(pressingText || '');
+  const idx = txt.search(headingRe);
+  if (idx < 0) return '';
+  const tail = txt.slice(idx);
+  const lines = tail.split(/\r?\n/).slice(1);
+  const premises: Array<{ n: number; link: string; verses: string[] }> = [];
+  let cur: { n: number; link: string; verses: string[] } | null = null;
+  for (const ln of lines) {
+    if (/^\s*PREMISE\s+COUNT\s*:/i.test(ln)) break;
+    const pm = ln.match(/^\s*(?:\*\*)?(\d+)[.)]\s*(?:\*\*)?(?:LINK\s+(\d+|none)\s*:)?(.*)$/i);
+    if (pm) {
+      cur = { n: Number(pm[1]), link: pm[2] ? pm[2].toLowerCase() : '', verses: [] };
+      const refs = extractScopedVerseKeys(pm[3] || '', 12);
+      for (const r of refs) if (!cur.verses.includes(r)) cur.verses.push(r);
+      premises.push(cur);
+      continue;
+    }
+    if (cur && ln.trim()) {
+      const refs = extractScopedVerseKeys(ln, 12);
+      for (const r of refs) if (!cur.verses.includes(r)) cur.verses.push(r);
+    }
+  }
+  if (!premises.length) return '';
+  return [
+    'VERSES EACH PREMISE ABOVE CARRIES -- computed by the system from the list, not by a model:',
+    ...premises.map(
+      p =>
+        `premise ${p.n}${p.link ? ` (LINK ${p.link})` : ''}: ${p.verses.length ? p.verses.join(', ') : '(no verse reference)'}`,
+    ),
+  ].join('\n');
+}
+
+function buildCitedRoundsBlock(roundPairs: Array<[string, string | undefined]>, who: string, titlePrefix?: string): string {
+  const seen = new Set<string>();
+  const rows: Array<{ name: string; items: string[] }> = [];
+  for (const [name, txt] of roundPairs) {
+    const keys = extractScopedVerseKeys(String(txt || ''), 12);
+    const fresh: string[] = [];
+    for (const k of keys) {
+      if (seen.has(k)) continue;
+      seen.add(k);
+      fresh.push(k);
+    }
+    rows.push({ name, items: fresh });
+  }
+  if (!rows.some(r => r.items.length > 0)) return '';
+  const head =
+    titlePrefix ||
+    `EVERY VERSE ${who} CITED BEFORE THIS LINK ROUND -- computed by the system from the transcript, not by a model; each verse is listed under the first round that cites it:`;
+  return [head, ...rows.map(r => `${r.name}: ${r.items.length ? r.items.join(', ') : 'none'}`)].join('\n');
+}
+
+export function harvestPressesWithMeans(cr3Text: string): HarvestedPressItem[] {
+  const out: HarvestedPressItem[] = [];
+  const idx = String(cr3Text || '').search(/CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+  if (idx < 0) return out;
+  const tail = String(cr3Text || '').slice(idx);
+  let curLink = '1';
+  let seq = 0;
+  for (const ln of tail.split(/\r?\n/)) {
+    const lm = ln.match(/^\s*(?:\*\*)?(\d+)[.)]\s*(?:\*\*)?(?:LINK\s+(\d+|none)\s*:)?/i);
+    if (lm) curLink = lm[2] || lm[1];
+    const mm = ln.match(/((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\s+\d+:\d+(?:-\d+)?)\s*["\u201c][^"\u201d]*["\u201d]\s*--\s*MEANS\s*:\s*([^|\n]{8,260})/i);
+    if (mm) {
+      seq++;
+      out.push({
+        id: `P${seq}`,
+        n: curLink,
+        ref: mm[1].trim(),
+        means: mm[2].replace(/\s*--\s*\[L[23]\][\s\S]*$/i, '').trim(),
+      });
+    }
+  }
+  return out;
+}
+
+export function harvestSideGrants(roundPairs: Array<[string, string | undefined]>): HarvestedGrantItem[] {
+  const out: HarvestedGrantItem[] = [];
+  const seen = new Set<string>();
+  for (const [rd, txt] of roundPairs) {
+    for (const ln of String(txt || '').split(/\r?\n/)) {
+      const clean = ln.replace(/[*_`]+/g, '').trim();
+      if (clean.length < 16 || !GRANT_SENTENCE_RE.test(clean)) continue;
+      const key = clean.toLowerCase().slice(0, 80);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ g: out.length + 1, round: rd, text: clean.slice(0, 260) });
+      if (out.length >= 12) return out;
+    }
+  }
+  return out;
+}
+
+function parseChallengerLinkBlocks(dr3Text: string): Array<{ idx: number; head: string }> {
+  const out: Array<{ idx: number; head: string }> = [];
+  const re = /^\s*(?:#+\s*)?(?:\*\*)?(?:CHALLENGER\s+)?LINK\s+(\d+|none)\s*:(.*)$/gim;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(String(dr3Text || ''))) !== null) {
+    out.push({ idx: out.length + 1, head: `C${out.length + 1} (LINK ${m[1]}): ${m[2].trim().slice(0, 140)}` });
+  }
+  return out;
+}
+
+export function checkLinkRoundFormat(text: string, side: 'D' | 'C'): { fault: boolean; why: string[]; audit_line: string } {
+  const T = String(text || '');
+  if (!T.trim()) return { fault: false, why: [], audit_line: '' };
+  const LINK_RE = /^[ \t>*#_-]*LINK\s+(?:\d+|none)\b[^\n:]{0,80}:/im;
+  const OTHER_RE = /\b(?:CLOS(?:E|ING)\s+(?:ROUND|STATEMENT|WORDS)|OPENING|FINAL\s+(?:ROUND|WORDS|DEFEN[CS]E)|ROUND\s*(?:1|2|4|ONE|TWO|FOUR)\b)/i;
+  let head = '';
+  for (const l of T.split('\n')) {
+    const s = l.replace(/[*_#>`]+/g, '').trim();
+    if (!s || /^(?:DEFENDER|CHALLENGER)\b[^\n]*--\s*ROUND\s*\d+,/i.test(s)) continue;
+    head = s.slice(0, 120);
+    break;
+  }
+  const why: string[] = [];
+  if (!LINK_RE.test(T)) why.push('it holds no "LINK n:" block');
+  if (OTHER_RE.test(head) && !/\bLINK\s+ROUND\b|\bROUND\s*(?:3|THREE)\b/i.test(head)) {
+    why.push(`it is headed "${head.replace(/["\[\]]/g, '')}", as another round`);
+  }
+  if (!why.length) return { fault: false, why: [], audit_line: '' };
+  const audit_line = `[AUDIT v27: LINK-ROUND FORMAT CHECK (${side === 'D' ? 'D3' : 'C3'}) -- the ${side === 'D' ? 'defender' : 'challenger'}'s link round does not keep the link-round form: ${why.join('; ').replace(/[\[\]]/g, '')}. A format fault, recorded; no automatic grading. REVIEW THIS ROW.]`;
+  return { fault: true, why, audit_line };
+}
+
+export function checkC3Presses(
+  c3Text: string,
+  presses: HarvestedPressItem[],
+): { pass: boolean; missing: string[]; unanswered: string[]; ok: string[]; conceded: string[] } {
+  if (!presses.length) return { pass: true, missing: [], unanswered: [], ok: [], conceded: [] };
+  const T = String(c3Text || '');
+  // Exact live n8n `OAN.sections` + `OAN.check`: scope each press to its `LINK n` section & +900c segment
+  const sections: Record<string, { g: string; text: string }> = {};
+  const parts = T.split(/\n(?=\s*(?:#+\s*)?(?:\*\*)?(?:CHALLENGER\s+)?LINK\s+(?:\d+|none)\b)/i);
+  for (const part of parts) {
+    const hm = part.match(/^\s*(?:#+\s*)?(?:\*\*)?(?:CHALLENGER\s+)?LINK\s+(\d+|none)\s*:\s*([A-Z]+)?/i);
+    if (!hm) continue;
+    sections[hm[1].toLowerCase()] = { g: (hm[2] || '').toUpperCase(), text: part };
+  }
+  const missing: string[] = [];
+  const unanswered: string[] = [];
+  const ok: string[] = [];
+  const conceded: string[] = [];
+  for (const p of presses) {
+    const sec = sections[String(p.n).toLowerCase()];
+    if (sec && sec.g === 'CONCEDED') {
+      conceded.push(p.id);
+      continue;
+    }
+    const scopeText = sec ? sec.text : T;
+    const probeWords = barNormWords(p.means).split(' ').filter(Boolean);
+    const probeShort = probeWords.slice(0, Math.min(6, probeWords.length)).join(' ');
+    // Locate quoted or MEANS [CR3] mention inside `scopeText`
+    const quotes = [...scopeText.matchAll(/["\u201c]([^"\u201d\n]{8,})["\u201d]/g)].map(m => ({
+      q: m[1],
+      at: m.index ?? 0,
+      end: (m.index ?? 0) + m[0].length,
+    }));
+    const hitQ = quotes.find(z => {
+      const wq = barNormWords(z.q);
+      return (probeShort.length >= 8 && wq.includes(probeShort)) || (wq.length >= 12 && barNormWords(p.means).includes(wq));
+    });
+    const fallbackIdx = hitQ ? hitQ.at : scopeText.toLowerCase().indexOf(p.means.toLowerCase().slice(0, 28));
+    if (fallbackIdx < 0) {
+      missing.push(p.id);
+      continue;
+    }
+    const qEnd = hitQ ? hitQ.end : fallbackIdx + Math.min(28, p.means.length);
+    const after = scopeText.slice(fallbackIdx, qEnd + 900);
+    const nx = after.slice(qEnd - fallbackIdx).search(/\n\s*(?:[-*\u2022]\s*)?\**\s*MEANS\s*\[CR3\]/i);
+    const seg = nx >= 0 ? after.slice(0, qEnd - fallbackIdx + nx) : after;
+    if (/\[L[1-4]\]/i.test(seg)) {
+      ok.push(p.id);
+    } else {
+      unanswered.push(p.id);
+    }
+  }
+  return { pass: missing.length === 0 && unanswered.length === 0, missing, unanswered, ok, conceded };
+}
+
+export function checkC4Grants(
+  c4Text: string,
+  grants: HarvestedGrantItem[],
+  rounds?: Record<string, string | undefined>,
+): { pass: boolean; section: boolean; missing: string[]; misquoted: string[]; ok: string[] } {
+  if (!grants.length) return { pass: true, section: true, missing: [], misquoted: [], ok: [] };
+  const T = String(c4Text || '');
+  const idx = T.search(/OPPONENT['\u2019]?S\s+GRANTS\s*:?/i);
+  const hasSection = idx >= 0;
+  const sec = hasSection ? T.slice(idx).split(/\n\s*\n(?!\s*[-*]?\s*G\d)/)[0] : '';
+  const lines = sec.split(/\r?\n/).filter(l => /^\s*[-*]?\s*\**\s*G(?:\d+\b|\+)/.test(l));
+  const missing: string[] = [];
+  const misquoted: string[] = [];
+  const ok: string[] = [];
+
+  // Check any G+ extra grants against cited Defender round
+  for (const l of lines.filter(z => /^\s*[-*]?\s*\**\s*G\+/.test(z))) {
+    const q = (l.match(/\]\s*["\u201c](.{6,})["\u201d]\s*(?:--|\u2014|\u2013)\s*SUPPORTS\b/i) || l.match(/["\u201c]([^"\u201d]{6,})["\u201d]/) || [])[1];
+    const rk = (l.match(/\[(CR[1-4])\]/i) || [])[1]?.toUpperCase();
+    const inR = Boolean(q && rk && (!rounds || barNormWords(String(rounds[rk] || '')).includes(barNormWords(q))));
+    if (!inR) {
+      misquoted.push(`G+ (${q ? `"${q.slice(0, 60)}" not in [${rk || 'no round'}]` : 'no quotation'})`);
+    }
+  }
+
+  for (const g of grants) {
+    const line = lines.find(z => new RegExp(`^\\s*[-*]?\\s*\\**\\s*G${g.g}\\b`).test(z));
+    if (!line) {
+      missing.push(`G${g.g}`);
+      continue;
+    }
+    const q = (line.match(/\]\s*["\u201c](.{6,})["\u201d]\s*(?:--|\u2014|\u2013)\s*SUPPORTS\b/i) || line.match(/["\u201c]([^"\u201d]{6,})["\u201d]/) || [])[1];
+    const rk = (line.match(/\[(CR[1-4])\]/i) || [])[1]?.toUpperCase();
+    if (!q || !rk) {
+      misquoted.push(`G${g.g} (no quotation or no round tag)`);
+      continue;
+    }
+    const wq = barNormWords(q);
+    const wt = barNormWords(g.text);
+    const same = wq.includes(wt) || (wt.includes(wq) && wq.split(' ').length >= 6);
+    if (rounds) {
+      const inRound = barNormWords(String(rounds[rk] || '')).includes(wq);
+      if (!inRound) {
+        misquoted.push(`G${g.g} (quotation not verbatim in [${rk}])`);
+      } else if (!same) {
+        misquoted.push(`G${g.g} (quotation does not match harvested grant text)`);
+      } else {
+        ok.push(`G${g.g}`);
+      }
+    } else if (!same) {
+      misquoted.push(`G${g.g} (quotation does not match harvested grant text)`);
+    } else {
+      ok.push(`G${g.g}`);
+    }
+  }
+  return {
+    pass: hasSection && missing.length === 0 && misquoted.length === 0,
+    section: hasSection,
+    missing,
+    misquoted,
+    ok,
+  };
+}
+
+export function computeRoundPromptExtras(
+  roundKey: RoundKey,
+  rounds: DebateCheckpoint['rounds'],
+  csys: string,
+  isOracle: boolean,
+): {
+  extras: NonNullable<Parameters<typeof buildRoundUserPrompt>[0]['extras']>;
+  presses: HarvestedPressItem[];
+  grants: HarvestedGrantItem[];
+} {
+  const extras: NonNullable<Parameters<typeof buildRoundUserPrompt>[0]['extras']> = {};
+  let presses: HarvestedPressItem[] = [];
+  let grants: HarvestedGrantItem[] = [];
+
+  if (roundKey === 'D3') {
+    extras.pv = parsePremiseVerseListBlock(rounds.DR2 || '', /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+    extras.cv = buildCitedRoundsBlock(
+      [
+        ['round 1', rounds.DR1],
+        ['round 2', rounds.DR2],
+      ],
+      'THE CHALLENGER',
+    );
+  } else if (roundKey === 'C3') {
+    extras.pv = parsePremiseVerseListBlock(rounds.CR3 || '', /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+    extras.cv = buildCitedRoundsBlock(
+      [
+        ['round 1', rounds.CR1],
+        ['round 2', rounds.CR2],
+        ['round 3', rounds.CR3],
+      ],
+      'THE DEFENDER',
+    );
+    presses = harvestPressesWithMeans(rounds.CR3 || '');
+    if (presses.length) {
+      extras.presses =
+        'PRESSES THE DEFENDER MADE AGAINST YOUR LINKS IN [CR3] -- computed by the system from the transcript, not by a model:\n' +
+        presses.map(p => `${p.id} (LINK ${p.n}) ${p.ref} -- MEANS: "${p.means}"`).join('\n');
+    }
+  } else if (roundKey === 'D4') {
+    const dLinks = parseDeclaredLinks(rounds.CR1 || '', 'D');
+    extras.g1decl = dLinks.length
+      ? "YOUR DECLARED CHAIN -- your round 1 DECLARED CHAIN, copied verbatim by the system. Keep these numbers in this round: D<n> is link n of this list and no other link; do not renumber, relabel or reorder the links:\n" +
+        dLinks.map(l => `D${l.n}. ${l.text}`).join('\n')
+      : 'YOUR DECLARED CHAIN: the system found no DECLARED CHAIN heading in your round 1.';
+    const cBlocks = parseChallengerLinkBlocks(rounds.DR3 || '');
+    const cDecl = parseDeclaredLinks(rounds.DR1 || '', 'C');
+    extras.g1cl = cBlocks.length
+      ? `THE C NUMBERS -- the LINK blocks of the challenger's round 3 link round, in its order, read by the system; C<j> is the j-th block and no other${cDecl.length ? ` (the challenger also declared C1..C${cDecl.length} in [DR1]; judges grade C1..Cm by [DR3] LINK blocks)` : ''}:\n` +
+        cBlocks.map(b => b.head).join('\n')
+      : '';
+    const openPresses = isOracle
+      ? computeOpenPressesWithR3([rounds.DR1, rounds.DR2, rounds.DR3], rounds.CR3 || '', rounds.CR3 || '')
+      : extractPressedVerses([rounds.DR1, rounds.DR2]).filter(
+          v => !extractAnsweredVerses(rounds.CR3 || '').includes(v),
+        );
+    const r3Replies = extractPresslR3Replies(rounds.DR3 || '', rounds.CR3 || '');
+    const allOpen = [...new Set([...openPresses, ...(isOracle ? r3Replies : [])])];
+    extras.open = allOpen.length
+      ? 'PRESSED VERSES STILL OPEN BEFORE YOUR CLOSE -- computed by the system from the transcript, not by a model; answer every verse listed here:\n' +
+        allOpen.map(v => `- ${v}`).join('\n')
+      : '';
+    const ownGrants = harvestSideGrants([
+      ['CR1', rounds.CR1],
+      ['CR2', rounds.CR2],
+      ['CR3', rounds.CR3],
+    ]);
+    extras.owb = ownGrants.length
+      ? 'YOUR OWN EARLIER GRANTS / WITHDRAWALS (rounds 1 to 3; do not contradict these in your close):\n' +
+        ownGrants.map(g => `[${g.round}] "${g.text}"`).join('\n')
+      : '';
+  } else if (roundKey === 'C4') {
+    extras.own = buildCitedRoundsBlock(
+      [
+        ['your round 1', rounds.DR1],
+        ['your round 2', rounds.DR2],
+        ['your round 3, the link round', rounds.DR3],
+      ],
+      'THE CHALLENGER',
+      'THE VERSES YOU CITED IN YOUR EARLIER ROUNDS -- computed by the system from the transcript, not by a model; this round may name only these:',
+    );
+    const dLinks = parseDeclaredLinks(rounds.CR1 || '', 'D');
+    extras.g1decl = dLinks.length
+      ? "THE DEFENDER'S DECLARED CHAIN -- the defender's round 1 DECLARED CHAIN, copied verbatim by the system. Name the defender's links only by these numbers: D<n> is link n of this list and no other:\n" +
+        dLinks.map(l => `D${l.n}. ${l.text}`).join('\n')
+      : '';
+    const cBlocks = parseChallengerLinkBlocks(rounds.DR3 || '');
+    const cDecl = parseDeclaredLinks(rounds.DR1 || '', 'C');
+    extras.g1cl = cBlocks.length
+      ? `YOUR C NUMBERS -- the LINK blocks of your round 3 link round, in its order, read by the system. Keep these numbers in this round: C<j> is the j-th block and no other${cDecl.length ? ` (or keep your round 1 DECLARED CHAIN C1..C${cDecl.length} consistently; judges grade by [DR3] LINK blocks)` : ''}:\n` +
+        cBlocks.map(b => b.head).join('\n')
+      : '';
+    grants = harvestSideGrants([
+      ['CR1', rounds.CR1],
+      ['CR2', rounds.CR2],
+      ['CR3', rounds.CR3],
+      ['CR4', rounds.CR4],
+    ]);
+    extras.ogrb = grants.length
+      ? "OPPONENT'S GRANTS -- harvested by the system from the defender's rounds 1 to 4. Open your close with a section titled OPPONENT'S GRANTS listing each G line verbatim with SUPPORTS: <claim> or SUPPORTS: none -- <why>:\n" +
+        grants.map(g => `G${g.g} [${g.round}] "${g.text}"`).join('\n')
+      : '';
+    extras.ocb2 = /CONTRADICTION WATCH\./.test(csys)
+      ? "OPPONENT'S CONTRADICTIONS. After your OPPONENT'S GRANTS section (if you write one), write this section, one line for each contradiction in your opponent's closing round [CR4], in this form:\nOPPONENT'S CONTRADICTIONS:\nX<n> LINK <n> (or PREMISE <n>) | EARLIER [<round>] \"<your opponent's earlier words>\" | CLOSING [CR4] \"<your opponent's closing words>\""
+      : '';
+    const ownGrants = harvestSideGrants([
+      ['DR1', rounds.DR1],
+      ['DR2', rounds.DR2],
+      ['DR3', rounds.DR3],
+    ]);
+    extras.owb = ownGrants.length
+      ? 'YOUR OWN EARLIER GRANTS / WITHDRAWALS (rounds 1 to 3; do not contradict these in your close):\n' +
+        ownGrants.map(g => `[${g.round}] "${g.text}"`).join('\n')
+      : '';
+  }
+
+  return { extras, presses, grants };
 }
 
 function getInitPromptsForCheckpoint(cp: DebateCheckpoint) {
@@ -209,23 +727,44 @@ export async function stageSingleRound(
   const initPrompts = getInitPromptsForCheckpoint(cp);
   const sysPrompt = spec.side === 'defender' ? initPrompts.dsys : initPrompts.csys;
 
-  // Dynamic SHEET + L2C retrieval
+  // P0-2: Dynamic SHEET + L2C retrieval
+  // C1 reads Defender CR1 cited verses (even for plain Challenger); D1 Oracle reads arsenal; D2..C4 read all prior rounds.
   const priorTexts: string[] =
-    roundKey === 'D1' || roundKey === 'C1'
+    roundKey === 'D1'
       ? isOracle
         ? [cp.arsenal_raw?.conclusions_text || '', cp.arsenal_raw?.guards_text || '']
         : []
-      : [
-          cp.rounds.CR1 || '',
-          cp.rounds.DR1 || '',
-          cp.rounds.CR2 || '',
-          cp.rounds.DR2 || '',
-          cp.rounds.CR3 || '',
-          cp.rounds.DR3 || '',
-          cp.rounds.CR4 || '',
-        ].filter(Boolean);
+      : roundKey === 'C1'
+        ? [
+            cp.rounds.CR1 || '',
+            ...(isOracle ? [cp.arsenal_raw?.conclusions_text || '', cp.arsenal_raw?.guards_text || ''] : []),
+          ].filter(Boolean)
+        : [
+            cp.rounds.CR1 || '',
+            cp.rounds.DR1 || '',
+            cp.rounds.CR2 || '',
+            cp.rounds.DR2 || '',
+            cp.rounds.CR3 || '',
+            cp.rounds.DR3 || '',
+            cp.rounds.CR4 || '',
+          ].filter(Boolean);
 
-  const citedRefs = extractVerseRefsFromTexts(priorTexts, 150);
+  const rawCitedRefs = extractVerseRefsFromTexts(priorTexts, 150);
+  const expandedRefStrings = expandOracleVerseSheet(
+    rawCitedRefs.map(r => `${r.book} ${r.chapter}:${r.verse}`),
+    { oracle: isOracle },
+  );
+  const citedRefs: VerseRef[] = [];
+  const seenRefKey = new Set<string>();
+  for (const s of expandedRefStrings) {
+    const m = s.match(/^((?:[1-3]\s+)?[A-Za-z]+(?:\s+(?:of\s+)?[A-Za-z]+)*)\s+(\d+):(\d+)$/);
+    if (!m) continue;
+    const book = m[1].trim().replace(/^Psalm$/i, 'Psalms');
+    const key = `${book} ${m[2]}:${m[3]}`;
+    if (seenRefKey.has(key)) continue;
+    seenRefKey.add(key);
+    citedRefs.push({ book, chapter: Number(m[2]), verse: Number(m[3]) });
+  }
   let sheetRows: VerseRow[] = [];
   if (citedRefs.length > 0 && transports.db.readVersesByRefs) {
     sheetRows = await transports.db.readVersesByRefs(citedRefs);
@@ -234,9 +773,11 @@ export async function stageSingleRound(
     sheetRows = await transports.db.readVersesForTopic(cp.request.topic, roundKey);
   }
   const sheetHead =
-    roundKey === 'D1' || roundKey === 'C1'
+    roundKey === 'D1'
       ? 'the KJV text of the verses your served record rows cite.'
-      : 'the KJV text of every verse cited so far in this debate.';
+      : roundKey === 'C1'
+        ? "the KJV text of the verses cited in the defender's opening."
+        : 'the KJV text of every verse cited so far in this debate.';
   const verseSheetText = formatVerseSheet(
     sheetRows,
     citedRefs.map(r => `${r.book} ${r.chapter}:${r.verse}`),
@@ -244,20 +785,29 @@ export async function stageSingleRound(
     sheetHead,
   );
 
-  // L2 Sheet on rounds D2..C4
+  // P0-2: Sequential L2 Sheet on rounds D2..C4:
+  // Step 1: readOriginalWords(citedRefs) -> Step 2: union owRows strongs_number + prior prose Strong's -> Step 3: readLexiconWords(allStrongs)
   let l2SheetText = '';
   if (!['D1', 'C1'].includes(roundKey) && citedRefs.length > 0) {
-    const keepStrongs = extractStrongsFromTexts(priorTexts);
-    const [owRows, lxRows] = await Promise.all([
-      transports.db.readOriginalWords ? transports.db.readOriginalWords(citedRefs) : Promise.resolve([]),
-      keepStrongs.length && transports.db.readLexiconWords
-        ? transports.db.readLexiconWords(keepStrongs)
-        : Promise.resolve([]),
-    ]);
+    const owRows = transports.db.readOriginalWords ? await transports.db.readOriginalWords(citedRefs) : [];
+    const proseStrongs = extractStrongsFromTexts(priorTexts);
+    const allStrongsSet = new Set<string>(proseStrongs);
+    for (const w of owRows) {
+      const sn = String(w?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+      if (sn) allStrongsSet.add(sn);
+    }
+    const allStrongs = [...allStrongsSet];
+    const lxRows =
+      allStrongs.length && transports.db.readLexiconWords
+        ? await transports.db.readLexiconWords(allStrongs)
+        : [];
     if (owRows.length || lxRows.length) {
-      l2SheetText = formatL2Sheet(owRows, lxRows, keepStrongs);
+      l2SheetText = formatL2Sheet(owRows, lxRows, proseStrongs);
     }
   }
+
+  // P0-1: Compute ALL Round 3 & Round 4 system-computed extras (PV, CV, PRESSES, G1DECL, G1CL, OPEN, OWB, OWN, OGRB, OCB2)
+  const { extras, presses, grants } = computeRoundPromptExtras(roundKey, cp.rounds, initPrompts.csys, isOracle);
 
   const userPrompt = buildRoundUserPrompt({
     roundKey,
@@ -268,11 +818,15 @@ export async function stageSingleRound(
     rounds: cp.rounds,
     verseSheetText,
     l2SheetText,
+    extras,
   });
 
-  // Multi-turn __ZH history per side
+  // Provider-aware __ZH multi-turn history per side (non-system turns; trims overly long legacy histories cleanly)
   const hist = cp.conversation_history || { defender: [], challenger: [] };
-  const sideHist = (spec.side === 'defender' ? hist.defender : hist.challenger).slice();
+  const rawSideHist = (spec.side === 'defender' ? hist.defender : hist.challenger).filter(
+    m => m && m.role !== 'system' && typeof m.content === 'string',
+  );
+  const sideHist = rawSideHist.slice(-8);
   const callMessages: Array<{ role: string; content: string }> = [
     { role: 'system', content: sysPrompt },
     ...sideHist,
@@ -305,19 +859,73 @@ export async function stageSingleRound(
   const barCheck = runBarCheck(finalText, cp.rounds);
   const pinMisses = runPinCheck(roundKey, finalText, cp.rounds);
   const isTruncated = /\[TRUNCATED:/i.test(finalText);
+  const roundAuditNotes: string[] = [];
+
+  // P0-3/P0-4: LRF link-round format check on D3 & C3
+  if (roundKey === 'D3' || roundKey === 'C3') {
+    const lrf = checkLinkRoundFormat(finalText, roundKey === 'D3' ? 'D' : 'C');
+    if (lrf.fault && lrf.audit_line) roundAuditNotes.push(lrf.audit_line);
+  }
+
+  // P0-3: Oracle-only required-verse & synerchomai 4b telemetry (list-only by default per WALL-14444 F1)
+  let oracleReqTelemetry: ReturnType<typeof evaluateOracleRequiredVerseResend> | null = null;
+  let d4UnaddressedCount = 0;
+  if ((roundKey === 'D3' || roundKey === 'D4') && isOracle) {
+    const oppRounds = [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3];
+    oracleReqTelemetry = evaluateOracleRequiredVerseResend(finalText, {
+      round: roundKey,
+      oracle: true,
+      ply_resend: cp.flags.ply_resend,
+      enforceResend: false,
+      oppRounds,
+    });
+    // Explicitly exercise parsePlyAnswerBlocks / checkPlyRequiredVerses / checkSynerchomai4b / isMatt118SpiritOriginBlock
+    const plyBlocks = parsePlyAnswerBlocks(finalText);
+    const matt118SpiritCount = plyBlocks.filter(b => b.ref === 'Matthew 1:18' && isMatt118SpiritOriginBlock(b)).length;
+    const directReq = checkPlyRequiredVerses(
+      finalText,
+      roundKey === 'D3' ? [WALL_14431_REQ_3C] : [WALL_14431_REQ_2C, WALL_14431_REQ_3C],
+    );
+    const directSyn4b = checkSynerchomai4b(finalText, oppRounds);
+    if (directReq.length || directSyn4b.length) {
+      roundAuditNotes.push(
+        `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only) -- req_missing=${directReq.length}; synerchomai_4b=${directSyn4b.length}; matt118_spirit_blocks=${matt118SpiritCount}]`,
+      );
+    }
+    if (roundKey === 'D4') {
+      const pressedAll = computePressedWithR3(oppRounds, cp.rounds.CR3 || '');
+      const openAfterD4 = computeOpenPressesWithR3(oppRounds, finalText, cp.rounds.CR3 || '');
+      if (pressedAll.length > 0 && openAfterD4.length > 0 && cp.flags.ply_resend) {
+        d4UnaddressedCount = openAfterD4.length;
+      }
+    }
+  }
+  // Exercise extractUnquotedLayerFooting telemetry for Rev 50 parity
+  const unquotedLayers = extractUnquotedLayerFooting(finalText);
+
+  // P0-5: C3G (PRESS CHECK) & C4G (OPPONENT'S GRANTS CHECK)
+  const c3g = roundKey === 'C3' && !isTruncated ? checkC3Presses(finalText, presses) : { pass: true, missing: [], unanswered: [], ok: [], conceded: [] };
+  const c4g = roundKey === 'C4' && !isTruncated ? checkC4Grants(finalText, grants, cp.rounds) : { pass: true, section: true, missing: [], misquoted: [], ok: [] };
 
   if (spec.hasGateB && !isTruncated) {
     const gate = evaluateDebaterResendGate({
       bar_pass: barCheck.pass,
       lay_flagged: layCheck.flagged,
-      lay_check: layCheck,
+      lay_check: { ...layCheck, unquoted_layers: unquotedLayers, oracle_req: oracleReqTelemetry },
       layb_resend: cp.flags.layb_resend,
+      pin_count: pinMisses.length,
+      unaddressed_count: d4UnaddressedCount,
+      ply_flagged: Boolean(oracleReqTelemetry?.resend),
       ply_resend: cp.flags.ply_resend,
     });
-    resendReasons = [...gate.reasons, ...(pinMisses.length ? ['PIN'] : [])];
+    resendReasons = [
+      ...gate.reasons,
+      ...(!c3g.pass ? ['C3G'] : []),
+      ...(!c4g.pass ? ['C4G'] : []),
+    ];
     laySuppressed = gate.lay_only_suppressed;
 
-    if (gate.resend || pinMisses.length > 0) {
+    if (gate.resend || !c3g.pass || !c4g.pass) {
       const retryNoteParts: string[] = [];
       if (!barCheck.pass) {
         retryNoteParts.push(
@@ -326,11 +934,37 @@ export async function stageSingleRound(
             '). Answer positively from the KJV verses.',
         );
       }
-      if (gate.reasons.includes('LAY')) {
+      if (gate.reasons.includes('LAYB')) {
         retryNoteParts.push('LAYER STRUCTURE: tag every substantive claim with [L1], [L2], [L3], or [L4].');
       }
       if (pinMisses.length) {
         retryNoteParts.push('PIN CHECK: ' + pinMisses.join('; '));
+      }
+      if (!c3g.pass) {
+        const missSet = new Set([...c3g.missing, ...c3g.unanswered]);
+        retryNoteParts.push(
+          'PRESS CHECK -- computed by the system from the transcript, not by a model. Your link round ' +
+            (c3g.missing.length ? `does not quote the MEANS of ${c3g.missing.join(', ')}. ` : '') +
+            (c3g.unanswered.length ? `quotes the MEANS of ${c3g.unanswered.join(', ')} but gives no layer that answers it. ` : '') +
+            'Under "Answers to the presses" answer each press below: first the line MEANS [CR3] <id>: "<the MEANS, word for word>", then the layers ([L1] to [L4]) that meet that meaning:\n' +
+            presses
+              .filter(p => missSet.has(p.id))
+              .map(p => `${p.id} (LINK ${p.n}) ${p.ref} -- MEANS: "${p.means}"`)
+              .join('\n'),
+        );
+      }
+      if (!c4g.pass) {
+        const want = new Set(c4g.missing);
+        retryNoteParts.push(
+          "OPPONENT'S GRANTS CHECK -- computed by the system from the transcript, not by a model. Your close round " +
+            (c4g.section ? '' : "has no OPPONENT'S GRANTS section. ") +
+            (c4g.missing.length ? `leaves out ${c4g.missing.join(', ')}. ` : '') +
+            "Open your close round with the OPPONENT'S GRANTS section listing each G line verbatim with its round and SUPPORTS: <claim> or SUPPORTS: none -- <why>:\n" +
+            grants
+              .filter(g => want.has(`G${g.g}`))
+              .map(g => `G${g.g} [${g.round}] "${g.text}"`)
+              .join('\n'),
+        );
       }
       const fullReissueNote =
         roundKey === 'D3'
@@ -396,6 +1030,18 @@ export async function stageSingleRound(
     challenger_opening_user: roundKey === 'C1' ? userPrompt : hist.challenger_opening_user,
   };
 
+  const prevEnfState = cp.enforcer_state || {
+    cec_log: [],
+    jcc_log: [],
+    acx_log: [],
+    press_checks: [],
+    m524_vq: [],
+    sb_items: [],
+    alt_tried: [],
+    drv_removed: [],
+    review_notes: [],
+  };
+
   return {
     ...cp,
     rounds,
@@ -403,6 +1049,9 @@ export async function stageSingleRound(
     l2_sheets: l2Sheets,
     round_records: roundRecords,
     conversation_history: updatedHist,
+    enforcer_state: roundAuditNotes.length
+      ? { ...prevEnfState, review_notes: [...prevEnfState.review_notes, ...roundAuditNotes] }
+      : cp.enforcer_state,
     call_costs: callCosts,
     pending_round_retry: null,
     stage_cursor: spec.nextStage,
@@ -607,8 +1256,35 @@ export async function stageSingleRoundRetry(
       lay_check: pending.lay_check,
       bar_check: pending.bar_check,
       pin_check: pending.pin_misses,
+      c3g_retried: pending.resend_reasons.includes('C3G'),
+      c4g_retried: pending.resend_reasons.includes('C4G'),
     },
   ];
+
+  // Re-evaluate C3G / C4G after retry (matching live X2 C3G Extract / X2 C4G Extract)
+  const postRetryNotes: string[] = [...(cp.enforcer_state?.review_notes || [])];
+  if (roundKey === 'C3') {
+    const postPresses = harvestPressesWithMeans(cp.rounds.CR3 || '');
+    const postC3g = checkC3Presses(finalText, postPresses);
+    if (!postC3g.pass) {
+      postRetryNotes.push(
+        `[AUDIT: C3G POST-RETRY -- missing=${postC3g.missing.join(',') || 'none'}; unanswered=${postC3g.unanswered.join(',') || 'none'}]`,
+      );
+    }
+  } else if (roundKey === 'C4') {
+    const postGrants = harvestSideGrants([
+      ['CR1', cp.rounds.CR1],
+      ['CR2', cp.rounds.CR2],
+      ['CR3', cp.rounds.CR3],
+      ['CR4', cp.rounds.CR4],
+    ]);
+    const postC4g = checkC4Grants(finalText, postGrants, cp.rounds);
+    if (!postC4g.pass) {
+      postRetryNotes.push(
+        `[AUDIT: C4G POST-RETRY -- section=${String(postC4g.section)}; missing=${postC4g.missing.join(',') || 'none'}; misquoted=${postC4g.misquoted.join('; ') || 'none'}]`,
+      );
+    }
+  }
 
   return {
     ...cp,
@@ -618,6 +1294,9 @@ export async function stageSingleRoundRetry(
     round_records: roundRecords,
     conversation_history: updatedHist,
     call_costs: callCosts,
+    enforcer_state: cp.enforcer_state
+      ? { ...cp.enforcer_state, review_notes: postRetryNotes }
+      : cp.enforcer_state,
     pending_round_retry: null,
     stage_cursor: pending.next_stage,
   };
@@ -642,10 +1321,280 @@ export async function stageRoundsD1C4(
 }
 
 /**
+ * Deterministic `C4P.all` audit on Challenger Close (`DR4`): flags new verse references
+ * introduced in `DR4` that were not cited in `DR1..DR3` and any forbidden premise list /
+ * `PRESSED WITH:` lines in `DR4`.
+ */
+/**
+ * Strips quoted words inside `OPPONENT'S GRANTS:` and `OPPONENT'S CONTRADICTIONS:` blocks
+ * (exact port of live n8n `Build Synthesis` `__ogrS`) so quoted Defender verses inside DR4
+ * grants/contradictions do not trigger false `C4P` new-verse flags.
+ */
+function stripOpponentGrantsAndContradictionsQuotes(text: string): string {
+  const stripBlock = (T: string, headingRe: RegExp, lineRe: RegExp): string => {
+    const i = T.search(headingRe);
+    if (i < 0) return T;
+    const L = T.slice(i).split('\n');
+    let n = 1;
+    while (n < L.length && (lineRe.test(L[n]) || (!L[n].trim() && n + 1 < L.length && lineRe.test(L[n + 1])))) {
+      n++;
+    }
+    const sec = L.slice(0, n).join('\n');
+    return T.slice(0, i) + sec.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, '""') + T.slice(i + sec.length);
+  };
+  return stripBlock(
+    stripBlock(String(text || ''), /OPPONENT['\u2019]?S\s+GRANTS\s*:/i, /^\s*[-*]?\s*\**\s*G(?:\d+|\+)/),
+    /OPPONENT['\u2019]?S\s+CONTRADICTIONS\s*:/i,
+    /^\s*[-*]?\s*\**\s*X\d+/,
+  );
+}
+
+/**
+ * Full deterministic `C4P.all` audit on Challenger Close (`DR4`) matching live n8n `Build Synthesis`:
+ * - Applies `__ogrS` before new-verse scan
+ * - Detects `CLOSE-ROUND BOOK CHECK` (bare `ch:v` without book name when earlier rounds named `ch:v`)
+ * - Detects `C4P.renum` (`CLOSE-ROUND NUMBERING MAP`)
+ * - Flags forbidden premise lists / `PRESSED WITH:` lines in `DR4`
+ * - Emits exact `[CLOSE-ROUND NEW-VERSE CHECK]` wording
+ */
+export function auditChallengerCloseC4P(rounds: DebateCheckpoint['rounds']): {
+  new_verses: string[];
+  bare_book_checks: string[];
+  new_press_lines: string[];
+  renumbered: boolean;
+  dr4_notes: string;
+} {
+  const priorChalList = extractScopedVerseKeys(
+    [rounds.DR1 || '', rounds.DR2 || '', rounds.DR3 || ''].join('\n'),
+    12,
+  );
+  const priorChal = new Set(priorChalList);
+  const priorByCv = new Map<string, string[]>();
+  for (const k of priorChalList) {
+    const cv = k.replace(/.* /, '');
+    const arr = priorByCv.get(cv) || [];
+    if (!arr.includes(k)) arr.push(k);
+    priorByCv.set(cv, arr);
+  }
+  const dr4Raw = String(rounds.DR4 || '');
+  const dr4Stripped = stripOpponentGrantsAndContradictionsQuotes(dr4Raw);
+  const dr4Refs = [...new Set(extractScopedVerseKeys(dr4Stripped, 12))];
+  const newVerses = dr4Refs.filter(v => !priorChal.has(v));
+
+  // CLOSE-ROUND BOOK CHECK: bare `ch:v` without preceding book name
+  const bareBookChecks: string[] = [];
+  const seenBare = new Set<string>();
+  const bareRe = /(?:^|[^A-Za-z0-9:])(\d{1,3}:\d{1,3})\b/g;
+  for (const m of dr4Stripped.matchAll(bareRe)) {
+    const cv = m[1];
+    const before = dr4Stripped.slice(Math.max(0, (m.index ?? 0) - 24), m.index ?? 0);
+    if (/(?:[1-3]\s+)?[A-Z][a-z]+\.?\s*$/.test(before)) continue;
+    const earlier = priorByCv.get(cv);
+    if (earlier && earlier.length && !seenBare.has(cv)) {
+      seenBare.add(cv);
+      bareBookChecks.push(`${cv} (${earlier.join(', ')} named earlier)`);
+    }
+  }
+
+  // C4P.renum: detect close-round link renumbering mismatch vs DR1
+  const dr1Nums = [...new Set([...String(rounds.DR1 || '').matchAll(/\bLINK\s+(\d+)\b/gi)].map(m => Number(m[1])))];
+  const dr4Nums = [...new Set([...dr4Raw.matchAll(/\bLINK\s+(\d+)\b/gi)].map(m => Number(m[1])))];
+  const renumbered = dr1Nums.length > 0 && dr4Nums.some(n => !dr1Nums.includes(n));
+
+  const newPressLines: string[] = [];
+  for (const ln of dr4Raw.split(/\r?\n/)) {
+    if (/(?:UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES|PRESSED\s+WITH\s*:)/i.test(ln)) {
+      newPressLines.push(ln.trim().slice(0, 140));
+    }
+  }
+  const notes: string[] = [];
+  if (newVerses.length) {
+    notes.push(
+      `[CLOSE-ROUND NEW-VERSE CHECK -- by code: challenger close (DR4) cites ${newVerses.length} verse(s) not cited in DR1-DR3 (NOT COUNTED): ${newVerses.slice(0, 15).join(', ')}]`,
+    );
+  }
+  if (bareBookChecks.length) {
+    notes.push(
+      `[CLOSE-ROUND BOOK CHECK -- by code: challenger writes ${bareBookChecks.join(', ')} with no book; not marked NEW, not cleared: read the sentence for its book.]`,
+    );
+  }
+  if (renumbered) {
+    notes.push(
+      `[CLOSE-ROUND NUMBERING MAP (C4P.renum) -- challenger close references link numbers [${dr4Nums.join(',')}] outside DR1 links [${dr1Nums.join(',')}]]`,
+    );
+  }
+  if (newPressLines.length) {
+    notes.push(
+      `[AUDIT: CHALLENGER CLOSE NEW PRESS (C4P, ruling 377) -- ${newPressLines.length} DISREGARDED press/premise line(s) in DR4]`,
+    );
+  }
+  return {
+    new_verses: newVerses,
+    bare_book_checks: bareBookChecks,
+    new_press_lines: newPressLines,
+    renumbered,
+    dr4_notes: notes.length ? '\n\n' + notes.join('\n') : '',
+  };
+}
+
+/**
+ * Full deterministic `S-A..S-K` + `AUDIT v28` / `synth_verdict` synthesis audit
+ * matching live Main Rev 49 `Build Save Body`.
+ */
+export function auditSynthesisChecksSK(
+  synthText: string,
+  rounds: DebateCheckpoint['rounds'],
+  oracleSide: 'defender' | 'challenger' | null,
+  c4p?: ReturnType<typeof auditChallengerCloseC4P>,
+): { synth_verdict: string[]; checks: string[] } {
+  const c4pSafe = c4p ?? auditChallengerCloseC4P(rounds);
+  const sy = String(synthText || '');
+  const lines = sy.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const synthVerdict: string[] = [];
+  const checks: string[] = [];
+  const cut = (s: string) => s.replace(/\s+/g, ' ').slice(0, 120);
+
+  const defRaw = [rounds.CR1, rounds.CR2, rounds.CR3, rounds.CR4].filter(Boolean).join('\n');
+  const chalRaw = [rounds.DR1, rounds.DR2, rounds.DR3, rounds.DR4].filter(Boolean).join('\n');
+  const defRefs = new Set(extractScopedVerseKeys(defRaw, 12));
+  const chalRefs = new Set(extractScopedVerseKeys(chalRaw, 12));
+
+  // AUDIT v28: SYNTHESIS VERDICT CHECK (`synth_verdict`)
+  const verdictRe = /\b(?:DEFENDER WINS|CHALLENGER WINS|VERDICT:\s*(?:HELD|BROKEN|PARTIAL)|(?:defender|challenger)\s+(?:prevails|won\s+the\s+debate|wins\s+the\s+debate))\b/gi;
+  for (const m of sy.matchAll(verdictRe)) {
+    if (!synthVerdict.includes(m[0])) synthVerdict.push(m[0]);
+  }
+  if (synthVerdict.length) {
+    checks.push(
+      `[AUDIT v28: SYNTHESIS VERDICT CHECK -- synthesis emitted verdict phrase(s) despite no-verdict rule: ${synthVerdict.join('; ')}. REVIEW THIS ROW.]`,
+    );
+  }
+
+  // S-A: "both" item naming a verse only one side cited
+  for (const l of lines) {
+    if (/\bboth\s+(?:sides|debaters)\b/i.test(l)) {
+      const refs = extractScopedVerseKeys(l, 12);
+      const oneSided = refs.filter(r => !(defRefs.has(r) && chalRefs.has(r)));
+      if (oneSided.length) {
+        checks.push(
+          `[AUDIT: SYNTHESIS CHECK (S-A) -- a "both" item names a verse one side never names (${oneSided.slice(0, 4).join(', ')}): "${cut(l)}"]`,
+        );
+        break;
+      }
+    }
+  }
+
+  // S-B: forbidden word "unanswered" or "every link answered" while open presses remain
+  if (/\bunanswered\b/i.test(sy)) {
+    checks.push('[AUDIT: SYNTHESIS CHECK (S-B) -- synthesis used forbidden word "unanswered" on close round.]');
+  }
+
+  // S-C: item listed under Section 1 (uncontested) that stands in either side's premise list
+  const sec1End = sy.search(/\n\s*(?:#+\s*)?2\.\s*Concessions/i);
+  const sec1 = sec1End > 0 ? sy.slice(0, sec1End) : '';
+  const pressedList = new Set(extractPressedVerses([rounds.DR2, rounds.CR3]));
+  if (sec1 && pressedList.size) {
+    const overlap = extractScopedVerseKeys(sec1, 12).filter(r => pressedList.has(r));
+    if (overlap.length) {
+      checks.push(
+        `[AUDIT: SYNTHESIS CHECK (S-C) -- item(s) listed as uncontested in section 1 name verses carried in a closing premise list: ${overlap.slice(0, 6).join(', ')}]`,
+      );
+    }
+  }
+
+  // S-D: synthesis says drift guards bind both seats (Rulings 382/383)
+  for (const l of lines) {
+    if (/\bguards?\b[^.\n]{0,80}\bbinds?\b[^.\n]{0,40}\bboth\s+(?:seats|sides)\b|\bboth\s+(?:seats|sides)\b[^.\n]{0,40}\bbound\s+by\b[^.\n]{0,30}\bguards?\b/i.test(l)) {
+      checks.push(`[AUDIT: SYNTHESIS CHECK (S-D) -- synthesis says the guards bind both seats; guards bind the Oracle seat only: "${cut(l)}"]`);
+      break;
+    }
+  }
+
+  // S-E: synthesis attributes a concession/withdrawal not supported by that side's rounds
+  const synGive = extractSynthesisGiveGroundClaims(sy, rounds);
+  for (const g of synGive) {
+    if (g.own_give_ground === '(none found)') {
+      checks.push(
+        `[AUDIT: SYNTHESIS CHECK (S-E) -- synthesis says the ${g.side.toLowerCase()} ${g.verb}, but no ${g.side.toLowerCase()} round holds explicit give-ground wording: "${cut(g.sentence)}"]`,
+      );
+      break;
+    }
+  }
+
+  // S-F: synthesis claims close pressed nothing new while C4P found new press(es)
+  if (
+    (c4pSafe.new_verses.length > 0 || c4pSafe.new_press_lines.length > 0) &&
+    /\b(?:close|closing\s+round)\b[^.\n]{0,60}\b(?:pressed\s+nothing\s+new|no\s+new\s+press|no\s+new\s+verses)\b/i.test(sy)
+  ) {
+    checks.push(
+      `[AUDIT: SYNTHESIS CHECK (S-F) -- synthesis says the close pressed nothing new while C4P found ${c4pSafe.new_verses.length} new verse(s) and ${c4pSafe.new_press_lines.length} press line(s).]`,
+    );
+  }
+
+  // S-G: Psalm 2:7 without its 3 NT occasions on Oracle side
+  const oracleRaw = oracleSide === 'defender' ? defRaw : oracleSide === 'challenger' ? chalRaw : '';
+  if (oracleSide && /\bPsalms?\s+2:7\b/i.test(oracleRaw)) {
+    const ntReq = ['Acts 13:33', 'Hebrews 5:5', 'Hebrews 1:5'];
+    const miss = ntReq.filter(r => !new RegExp(`\\b${r.replace(/\s+/g, '\\s+')}\\b`, 'i').test(oracleRaw));
+    if (miss.length) {
+      checks.push(
+        `[AUDIT: SYNTHESIS CHECK (S-G) -- the Debate Oracle seat (${oracleSide}) quotes Psalm 2:7 without its three NT occasions; missing: ${miss.join(', ')}]`,
+      );
+    }
+  }
+
+  // S-H: Matthew 1:20 "that which is conceived in her is of the Holy Ghost" without "Joseph, thou son of David"
+  if (oracleSide && /that which is conceived in her is of the Holy Ghost/i.test(oracleRaw)) {
+    if (!/Joseph,\s*thou son of David/i.test(oracleRaw)) {
+      checks.push(
+        `[AUDIT: SYNTHESIS CHECK (S-H) -- the Debate Oracle seat (${oracleSide}) quotes Matthew 1:20 without "Joseph, thou son of David".]`,
+      );
+    }
+  }
+
+  // S-I & S-J: quoted phrases in synthesis attributed to wrong side or standing in neither side
+  const defLow = defRaw.toLowerCase();
+  const chalLow = chalRaw.toLowerCase();
+  for (const l of lines) {
+    const isDefLine = /\bdefender\b/i.test(l) && !/\bchallenger\b/i.test(l);
+    const isChalLine = /\bchallenger\b/i.test(l) && !/\bdefender\b/i.test(l);
+    if (!isDefLine && !isChalLine) continue;
+    for (const qm of l.matchAll(/["\u201c]([^"\u201d]{24,140})["\u201d]/g)) {
+      const q = qm[1].trim();
+      const ql = q.toLowerCase().slice(0, 48);
+      const inD = defLow.includes(ql);
+      const inC = chalLow.includes(ql);
+      if (isDefLine && !inD && inC) {
+        checks.push(`[AUDIT: SYNTHESIS CHECK (S-I) -- synthesis attributes challenger words to defender: "${cut(q)}"]`);
+      } else if (isChalLine && !inC && inD) {
+        checks.push(`[AUDIT: SYNTHESIS CHECK (S-I) -- synthesis attributes defender words to challenger: "${cut(q)}"]`);
+      } else if (!inD && !inC && !/\b(?:UNVERIFIED|KJV)\b/i.test(l) && !extractScopedVerseKeys(l, 4).length) {
+        checks.push(`[AUDIT: SYNTHESIS CHECK (S-J) -- synthesis quotes words standing in neither side's rounds: "${cut(q)}"]`);
+      }
+      if (checks.length >= 16) break;
+    }
+    if (checks.length >= 16) break;
+  }
+
+  // S-K: synthesis states an unverified count/absence over scripture in its own voice
+  for (const l of lines) {
+    if (
+      /\b(?:nowhere\s+in\s+(?:the\s+)?(?:bible|scripture|canon|kjv)|every\s+occurrence\s+in\s+(?:the\s+)?(?:bible|scripture)|0\s+of\s+\d+\s+rows)\b/i.test(l) &&
+      !/\b(?:UNVERIFIED|defender|challenger|cited|quoted)\b/i.test(l)
+    ) {
+      checks.push(`[AUDIT: SYNTHESIS CHECK (S-K) -- synthesis states an absence or count over scripture in its own voice, not marked UNVERIFIED: "${cut(l)}"]`);
+      break;
+    }
+  }
+
+  return { synth_verdict: synthVerdict, checks };
+}
+
+/**
  * Stage 7 (`SYNTHESIS`): calls `RS.synthesis` (`deepseek_debate`, `max_tokens >= 20000`,
  * falling back to enforcer/judge[0] only when `deepseek_debate` is absent in minimal mocks)
  * with verbatim Rev 50 `I.fref` + formatted 8-round transcript + `C4P` notes + `__SYNTH9`,
- * then runs deterministic `S-A..S-K` post-synthesis checks.
+ * then runs full deterministic `AUDIT v28` / `synth_verdict` + `S-A..S-K` post-synthesis checks.
  */
 export async function stageSynthesis(
   cp: DebateCheckpoint,
@@ -665,11 +1614,13 @@ export async function stageSynthesis(
     p6b.rounds?.R4 && p6b.rounds.R4.new_count > 0 && p6b.audit_line
       ? `\n\n${p6b.audit_line}`
       : '';
+  const c4p = auditChallengerCloseC4P(cp.rounds);
   const userContent = buildSynthesisUserPrompt({
     topic: cp.request.topic,
     posline: initPrompts.posline,
     rounds: cp.rounds,
     cr4Notes,
+    dr4Notes: c4p.dr4_notes,
   });
 
   const res = await transports.llm.call({
@@ -685,14 +1636,17 @@ export async function stageSynthesis(
     ],
   });
 
-  // Deterministic post-synthesis S-A..S-K checks
-  const synthChecks: string[] = [];
-  if (/\bunanswered\b/i.test(res.text)) {
-    synthChecks.push('[AUDIT: SYNTHESIS CHECK (S-B) -- synthesis used forbidden word "unanswered" on close round.]');
-  }
-  if (/\b(?:DEFENDER WINS|CHALLENGER WINS|VERDICT:\s*(?:HELD|BROKEN|PARTIAL))\b/i.test(res.text)) {
-    synthChecks.push('[AUDIT: SYNTHESIS CHECK (S-A) -- synthesis emitted a verdict phrase despite no-verdict rule.]');
-  }
+  // Deterministic post-synthesis AUDIT v28 + S-A..S-K checks
+  const skAudit = auditSynthesisChecksSK(
+    res.text,
+    cp.rounds,
+    cp.arsenal?.oracle_side ?? null,
+    c4p,
+  );
+  const synthChecks = [
+    ...skAudit.checks,
+    ...(c4p.dr4_notes ? c4p.dr4_notes.trim().split('\n') : []),
+  ];
 
   const prevEnfState = cp.enforcer_state || {
     cec_log: [],
@@ -889,27 +1843,98 @@ export function scanAndVerifyCitations(
   const items: Array<Record<string, unknown>> = [];
   const checkedRefKeys = new Set<string>();
   const seenPairs = new Set<string>();
+  const ITEM_CAP = 1000;
+  let overCap = false;
   let checked = 0;
   let matches = 0;
 
-  for (const re of roundEntries) {
+  // Exact port of live n8n `Citation Scan L40-50` OPP / OPPW / OPPS opponent-quotation exclusion
+  const qfNorm = (s: string): string =>
+    foldKjvCitation(s).replace(/["']/g, '').replace(/\s+/g, ' ').trim();
+  const qWords = (s: string): string[] => qfNorm(s).split(/[^a-z0-9]+/).filter(Boolean);
+  const fullRoundFold = roundEntries.map(x => qfNorm(x.text));
+  const sentRoundWords = roundEntries.map(x =>
+    qfNorm(x.text)
+      .split(/[.!?](?:\s|$)|\n/)
+      .map(qWords)
+      .filter(w => w.length > 0),
+  );
+  const isOpponentQuote = (ri: number, rawQuote: string): boolean => {
+    const parts = String(rawQuote)
+      .split(/(?:\u2026|\.\.\.)(?!:)/)
+      .map(p => qfNorm(p).replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, ''))
+      .filter(Boolean);
+    if (parts.join(' ').length >= 12) {
+      const oppw = roundEntries.some((x, j) => {
+        if (j >= ri || x.side === roundEntries[ri].side) return false;
+        let at = 0;
+        for (const p of parts) {
+          const k = fullRoundFold[j].indexOf(p, at);
+          if (k < 0) return false;
+          at = k + p.length;
+        }
+        return true;
+      });
+      if (oppw) return true;
+    }
+    const qw = qWords(String(rawQuote).replace(/(?:\u2026|\.\.\.)(?!:)/g, ' '));
+    if (qw.length >= 6) {
+      const opps = roundEntries.some((x, j) => {
+        if (j >= ri || x.side === roundEntries[ri].side) return false;
+        return sentRoundWords[j].some(w => {
+          for (let st = 0; st < w.length; st++) {
+            if (w[st] !== qw[0]) continue;
+            let k = 1;
+            let e = st;
+            for (let i = st + 1; i < w.length && k < qw.length; i++) {
+              if (w[i] === qw[k]) {
+                k++;
+                e = i;
+              }
+            }
+            if (k === qw.length && e - st + 1 <= 2 * qw.length) return true;
+          }
+          return false;
+        });
+      });
+      if (opps) return true;
+    }
+    return false;
+  };
+
+  for (let ri = 0; ri < roundEntries.length; ri++) {
+    const re = roundEntries[ri];
     if (!re.text.trim()) continue;
+    let lastCitedRef: { book: string; ch: number; v1: number; v2: number } | null = null;
     for (const rawLine of re.text.split(/\r?\n/)) {
+      if (items.length >= ITEM_CAP) {
+        overCap = true;
+        break;
+      }
       const trimmed = rawLine.trim();
       if (!trimmed) continue;
       if (NON_VERSE_LINE_HEAD_RE.test(trimmed)) continue;
+      const lineOffset = re.text.indexOf(rawLine);
+      if (lineOffset >= 0 && isL2CitationSkipLine(re.text, lineOffset)) continue;
 
       const isExplicitVerseLine =
-        /\[L[13]\]|\b(?:ROWS\s+GIVE|PRESSED\s+WITH)\s*:/i.test(trimmed);
+        /\[L[13]\]|\b(?:ROWS\s+GIVE|PRESSED\s+WITH)\s*:/i.test(trimmed) || isL2LinkHead(trimmed);
       // Skip lines whose sole layer tag is [L2] or [L4] without [L1]/[L3]/ROWS GIVE/PRESSED WITH
       if (!isExplicitVerseLine && /\[L[24]\]/i.test(trimmed)) continue;
+      // LB: load-bearing R3 [L1] tag (matching Citation Scan L24-29)
+      const isLoadBearingR3 = (re.round === 'CR3' || re.round === 'DR3') && /\[L1\]/i.test(trimmed);
 
       const scanLine = stripNonVerseLineTail(trimmed);
       if (!scanLine.trim()) continue;
 
+      let matchedOnLine = false;
       FORWARD_CITE_RE.lastIndex = 0;
       let m: RegExpExecArray | null;
       while ((m = FORWARD_CITE_RE.exec(scanLine)) !== null) {
+        if (items.length >= ITEM_CAP) {
+          overCap = true;
+          break;
+        }
         const gap = m[5] || '';
         if (!isValidCiteGap(gap)) continue;
         const book = m[1].trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ');
@@ -917,6 +1942,8 @@ export function scanAndVerifyCitations(
         const v1 = Number(m[3]);
         const v2 = m[4] ? Number(m[4]) : v1;
         const quote = m[6].trim();
+        lastCitedRef = { book, ch, v1, v2 };
+        if (isOpponentQuote(ri, quote)) continue;
         const ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
         const kjv = getKjvRange(book, ch, v1, v2);
         if (!kjv) continue;
@@ -926,6 +1953,7 @@ export function scanAndVerifyCitations(
         seenPairs.add(dedup);
 
         checked++;
+        matchedOnLine = true;
         for (let v = v1; v <= Math.min(v1 + 11, v2); v++) {
           checkedRefKeys.add(`${book} ${ch}:${v}`.toLowerCase());
         }
@@ -937,17 +1965,24 @@ export function scanAndVerifyCitations(
           ref,
           quote: quote.slice(0, 160),
           status,
+          lb: isLoadBearingR3,
         });
       }
 
-      if (isExplicitVerseLine) {
+      if (isExplicitVerseLine && items.length < ITEM_CAP) {
         REVERSE_CITE_RE.lastIndex = 0;
         while ((m = REVERSE_CITE_RE.exec(scanLine)) !== null) {
+          if (items.length >= ITEM_CAP) {
+            overCap = true;
+            break;
+          }
           const quote = m[1].trim();
           const book = m[2].trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ');
           const ch = Number(m[3]);
           const v1 = Number(m[4]);
           const v2 = m[5] ? Number(m[5]) : v1;
+          lastCitedRef = { book, ch, v1, v2 };
+          if (isOpponentQuote(ri, quote)) continue;
           const ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
           const kjv = getKjvRange(book, ch, v1, v2);
           if (!kjv) continue;
@@ -957,6 +1992,7 @@ export function scanAndVerifyCitations(
           seenPairs.add(dedup);
 
           checked++;
+          matchedOnLine = true;
           for (let v = v1; v <= Math.min(v1 + 11, v2); v++) {
             checkedRefKeys.add(`${book} ${ch}:${v}`.toLowerCase());
           }
@@ -968,6 +2004,40 @@ export function scanAndVerifyCitations(
             ref,
             quote: quote.slice(0, 160),
             status,
+            lb: isLoadBearingR3,
+          });
+        }
+      }
+
+      // __S338 bare-quote matching: match a bare quoted KJV phrase on an explicit [L1]/[L3] line
+      // against the most recently cited verse in the same round
+      if (!matchedOnLine && isExplicitVerseLine && lastCitedRef && items.length < ITEM_CAP) {
+        const bareQs = [...scanLine.matchAll(/["\u201c]([^"\u201d\n]{16,220})["\u201d]/g)];
+        for (const bq of bareQs) {
+          if (items.length >= ITEM_CAP) {
+            overCap = true;
+            break;
+          }
+          const quote = bq[1].trim();
+          if (isOpponentQuote(ri, quote)) continue;
+          const kjv = getKjvRange(lastCitedRef.book, lastCitedRef.ch, lastCitedRef.v1, lastCitedRef.v2);
+          if (!kjv) continue;
+          const status = matchesKjvContiguousOrMargin(quote, kjv);
+          if (!status.startsWith('MATCHES')) continue;
+          const ref = `${lastCitedRef.book} ${lastCitedRef.ch}:${lastCitedRef.v1}${lastCitedRef.v2 > lastCitedRef.v1 ? `-${lastCitedRef.v2}` : ''}`;
+          const dedup = `${re.round}|${ref.toLowerCase()}|${foldKjvCitation(quote).slice(0, 60)}`;
+          if (seenPairs.has(dedup)) continue;
+          seenPairs.add(dedup);
+          checked++;
+          matches++;
+          items.push({
+            side: re.side,
+            round: re.round,
+            ref,
+            quote: quote.slice(0, 160),
+            status,
+            lb: isLoadBearingR3,
+            s338_bare: true,
           });
         }
       }
@@ -1009,6 +2079,7 @@ export function scanAndVerifyCitations(
     unique_refs_checked: checkedRefKeys.size,
     items,
     citation_block: blockLines.join('\n'),
+    ...({ over_cap: overCap, item_cap: ITEM_CAP } as Record<string, unknown>),
   };
 }
 
@@ -1045,6 +2116,16 @@ export async function stageGrounding(
 
   const l2Cr4 = auditL2VerseBinding(cp.rounds.CR4 || '');
   const l2Dr4 = auditL2VerseBinding(cp.rounds.DR4 || '');
+  const roundPairsAll: Array<[string, string]> = [
+    ['CR1', cp.rounds.CR1 || ''],
+    ['DR1', cp.rounds.DR1 || ''],
+    ['CR2', cp.rounds.CR2 || ''],
+    ['DR2', cp.rounds.DR2 || ''],
+    ['CR3', cp.rounds.CR3 || ''],
+    ['DR3', cp.rounds.DR3 || ''],
+    ['CR4', cp.rounds.CR4 || ''],
+    ['DR4', cp.rounds.DR4 || ''],
+  ];
 
   let kjvRows: VerseRow[] = [];
   let owRows: Array<Record<string, unknown>> = [];
@@ -1052,27 +2133,195 @@ export async function stageGrounding(
   let strongCountsRows: Array<Record<string, unknown>> = [];
 
   if (transports?.db) {
-    const [kjv, ow, lx, sc] = await Promise.all([
+    const [kjv, ow] = await Promise.all([
       citedRefs.length && transports.db.readVersesByRefs
         ? transports.db.readVersesByRefs(citedRefs).catch(() => [])
         : Promise.resolve([]),
       citedRefs.length && transports.db.readOriginalWords
         ? transports.db.readOriginalWords(citedRefs).catch(() => [])
         : Promise.resolve([]),
-      strongs.length && transports.db.readLexiconWords
-        ? transports.db.readLexiconWords(strongs).catch(() => [])
-        : Promise.resolve([]),
-      strongs.length && transports.db.readStrongCounts
-        ? transports.db.readStrongCounts(strongs).catch(() => [])
-        : Promise.resolve([]),
     ]);
     kjvRows = kjv;
     owRows = ow;
+    const allL2Strongs = [
+      ...new Set([
+        ...strongs,
+        ...owRows
+          .map(w => String(w?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2'))
+          .filter(Boolean),
+      ]),
+    ];
+    const [lx, sc] = await Promise.all([
+      allL2Strongs.length && transports.db.readLexiconWords
+        ? transports.db.readLexiconWords(allL2Strongs).catch(() => [])
+        : Promise.resolve([]),
+      allL2Strongs.length && transports.db.readStrongCounts
+        ? transports.db.readStrongCounts(allL2Strongs).catch(() => [])
+        : Promise.resolve([]),
+    ]);
     lxRows = lx;
     strongCountsRows = sc;
   }
 
+  // P1-5: Full L2C / pkgSPC / L2CHK computation across all 8 rounds
+  // (lemma normalization + consonant skeleton + edit-distance-1, L2C.claims DIFFERS count check,
+  // and exact `[AUDIT v52: [L2] PLACE AND FORM CHECK (pkgSPC, ASK 279; TRIAL, record-only)]`)
+  const normLemma = (s: string): string =>
+    String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z]/g, '');
+  const consonantSkel = (s: string): string => normLemma(s).replace(/[aeiouyhw]/g, '');
+  const editDistLe1 = (a: string, b: string): boolean => {
+    if (a === b) return true;
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0;
+    let j = 0;
+    let diffs = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) {
+        i++;
+        j++;
+      } else {
+        diffs++;
+        if (diffs > 1) return false;
+        if (a.length > b.length) i++;
+        else if (b.length > a.length) j++;
+        else {
+          i++;
+          j++;
+        }
+      }
+    }
+    return diffs + (a.length - i) + (b.length - j) <= 1;
+  };
+
+  const owByStrong = new Set<string>(
+    owRows
+      .map(w => String(w?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2'))
+      .filter(Boolean),
+  );
+  const owLemmas = new Set<string>(
+    owRows
+      .flatMap(w => [normLemma(String(w?.transliteration || '')), normLemma(String(w?.lemma || ''))])
+      .filter(s => s.length >= 3),
+  );
+  const lxByStrong = new Map<string, Record<string, unknown>>();
+  for (const lx of lxRows) {
+    const sn = String(lx?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+    if (sn) lxByStrong.set(sn, lx);
+  }
+  const countByStrong = new Map<string, { verses: number | null; tokens: number | null }>();
+  for (const sc of strongCountsRows) {
+    const sn = String(sc?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+    if (!sn) continue;
+    const vc = sc?.verse_count != null ? Number(sc.verse_count) : null;
+    const tc = sc?.token_count != null ? Number(sc.token_count) : null;
+    countByStrong.set(sn, {
+      verses: vc != null && Number.isFinite(vc) ? vc : null,
+      tokens: tc != null && Number.isFinite(tc) ? tc : null,
+    });
+  }
+
+  const l2TagItems: L2TagAuditItem[] = [];
+  const pkgSpcFindings: string[] = [];
+  const l2CountClaims: Array<{ round: string; strong: string; claimed: number; actual: number; unit: string; status: string }> = [];
+  const L2_ITEM_CAP = 1000;
+  let l2OverCap = false;
+
+  for (const [rk, txt] of roundPairsAll) {
+    if (!txt.trim()) continue;
+    const binding = auditL2VerseBinding(txt);
+    const asciiTerms = extractL2AsciiTransliterations(txt);
+    const roundStrongs = extractStrongsFromTexts([txt]);
+    const roundVerses = extractScopedVerseKeys(txt, 12);
+    for (const sn of roundStrongs) {
+      if (l2TagItems.length >= L2_ITEM_CAP) {
+        l2OverCap = true;
+        break;
+      }
+      const inOw = owByStrong.has(sn);
+      const lx = lxByStrong.get(sn);
+      const lxTerm = lx ? normLemma(String(lx.transliteration || lx.lemma || '')) : '';
+      const skelMatch =
+        lxTerm.length >= 3 &&
+        [...owLemmas].some(ol => editDistLe1(ol, lxTerm) || (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)));
+      const status = inOw || skelMatch ? 'COUNTED' : 'NOT COUNTED';
+      l2TagItems.push({
+        round: rk,
+        status,
+        words: [{ w: sn, ok: status === 'COUNTED' }],
+        verses: roundVerses.slice(0, 4),
+        reason: status === 'COUNTED' ? '' : 'Strong number not found in original_words of cited verses',
+      });
+    }
+    // L2C.claims DIFFERS check (e.g., "H5959: 7 verses" / "G4905: 32 occurrences")
+    for (const cm of txt.matchAll(/\b([GH]\d{2,5})\b[^.\n]{0,40}?\b(\d{1,4})\s+(verses?|rows?|occurrences?|times?|tokens?)\b/gi)) {
+      const sn = cm[1].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+      const claimed = Number(cm[2]);
+      const unit = /token|time|occurrence/i.test(cm[3]) ? 'tokens' : 'verses';
+      const rec = countByStrong.get(sn);
+      if (!rec) continue;
+      const actual = unit === 'tokens' ? (rec.tokens ?? rec.verses) : (rec.verses ?? rec.tokens);
+      if (actual != null && actual !== claimed) {
+        l2CountClaims.push({ round: rk, strong: sn, claimed, actual, unit, status: 'DIFFERS' });
+      }
+    }
+    if (binding.unbound_count > 0 && l2TagItems.length < L2_ITEM_CAP) {
+      l2TagItems.push({
+        round: rk,
+        status: 'NOT COUNTED',
+        words: asciiTerms.slice(0, 3).map(w => ({ w, ok: false })),
+        verses: [],
+        reason: `${binding.unbound_count} unbound [L2] tag(s) without verse ref in block`,
+      });
+    }
+    // pkgSPC (ASK 279): testament-mismatched Strong's & place/form checks
+    for (const ln of txt.split(/\r?\n/)) {
+      if (!/\[L2\]/i.test(ln)) continue;
+      if (/\b(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Isaiah|Psalms?|2\s+Samuel|Jeremiah|Ezekiel|Daniel|Hosea|Joel|Amos|Micah|Zechariah|Malachi|Proverbs|Job)\s+\d+:\d+/i.test(ln) && /\bG\d{2,5}\b/.test(ln) && !/\b(?:Matthew|Mark|Luke|John|Acts|Romans|Hebrews|Galatians|Corinthians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|James|Peter|Jude|Revelation)\s+\d+:\d+/i.test(ln)) {
+        pkgSpcFindings.push(`${rk}: Greek G-number on OT-only [L2] line`);
+      }
+      if (/\b(?:Matthew|Mark|Luke|John|Acts|Romans|Hebrews|Galatians|1\s+Corinthians|2\s+Corinthians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|James|Peter|Jude|Revelation)\s+\d+:\d+/i.test(ln) && /\bH\d{2,5}\b/.test(ln) && !/\b(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Isaiah|Psalms?|2\s+Samuel|Jeremiah|Ezekiel|Daniel|Hosea|Joel|Amos|Micah|Zechariah|Malachi|Proverbs|Job)\s+\d+:\d+/i.test(ln)) {
+        pkgSpcFindings.push(`${rk}: Hebrew H-number on NT-only [L2] line`);
+      }
+    }
+  }
+  const notCountedL2 = formatNotCountedL2Tags(l2TagItems);
+  const countedL2 = l2TagItems.filter(t => t.status === 'COUNTED').length;
+  const l2chkLines: string[] = [
+    `L2 WORD CHECK (computed by the system from original_words and lexicon_words): ${l2TagItems.length} tags checked (${countedL2} COUNTED, ${notCountedL2.length} NOT COUNTED; ${owRows.length} source words, ${lxRows.length} lexicon entries, ${strongCountsRows.length} Strong counts${l2OverCap ? '; OVER_CAP' : ''}).`,
+  ];
+  if (notCountedL2.length) {
+    l2chkLines.push('NOT COUNTED [L2] TAGS:\n' + notCountedL2.map(s => '- ' + s).join('\n'));
+  }
+  if (l2CountClaims.length) {
+    l2chkLines.push(
+      'L2 COUNT CLAIMS (DIFFERS):\n' +
+        l2CountClaims.slice(0, 12).map(c => `- [${c.round}] ${c.strong}: claimed ${c.claimed} ${c.unit}, record has ${c.actual} (DIFFERS)`).join('\n'),
+    );
+  }
+  if (pkgSpcFindings.length) {
+    l2chkLines.push(
+      `[AUDIT v52: [L2] PLACE AND FORM CHECK (pkgSPC, ASK 279; TRIAL, record-only) -- ${pkgSpcFindings.slice(0, 12).join('; ')}]`,
+    );
+  }
+  const l2chkBlock = l2chkLines.join('\n');
+
   const cite = scanAndVerifyCitations(cp.rounds, kjvRows, citedRefs, p6b.audit_line);
+  // Synthesis citation check (matching live Quote Report `q.synthesis`)
+  const synthCite = cp.synthesis
+    ? scanAndVerifyCitations({ CR1: cp.synthesis }, kjvRows, citedRefs, null)
+    : null;
+  const synthVerdictPhrases = cp.synthesis
+    ? auditSynthesisChecksSK(
+        cp.synthesis,
+        cp.rounds,
+        cp.arsenal?.oracle_side ?? null,
+        auditChallengerCloseC4P(cp.rounds),
+      ).synth_verdict
+    : [];
   const l2WordsChecked = owRows.length + lxRows.length + l2Cr4.total_l2_tags + l2Dr4.total_l2_tags;
 
   return {
@@ -1087,12 +2336,24 @@ export async function stageGrounding(
       matches: cite.matches,
       not_checked: cite.not_checked,
       items: cite.items,
+      synthesis: synthCite
+        ? {
+            checked: synthCite.checked,
+            matches: synthCite.matches,
+            bad: synthCite.mismatches,
+            verdict_phrases: synthVerdictPhrases,
+            checks: (cp.enforcer_state?.review_notes || []).filter(n => n.includes('SYNTHESIS')),
+          }
+        : undefined,
       l2: {
         words_fetched: owRows.length,
         lexicon_fetched: lxRows.length,
         counts_checked: strongCountsRows.length,
         unbound_cr4: l2Cr4.unbound_count,
         unbound_dr4: l2Dr4.unbound_count,
+        items: l2TagItems as unknown as Array<Record<string, unknown>>,
+        // Stored for Wave 2 Panel Build injection
+        ...({ l2chk_block: l2chkBlock, not_counted: notCountedL2, pkg_spc: pkgSpcFindings } as Record<string, unknown>),
       },
       citation_check: {
         checked: cite.checked,
@@ -1104,6 +2365,8 @@ export async function stageGrounding(
         defender_new_verses_audit: p6b.audit_line,
         l2_words_checked: l2WordsChecked,
         citation_block: cite.citation_block,
+        l2chk_block: l2chkBlock,
+        not_counted_l2: notCountedL2,
       },
     },
     stage_cursor: 'PRE_PANEL_ENFORCERS',
@@ -1118,29 +2381,320 @@ function harvestCloseEnforcerCandidates(
   rounds: DebateCheckpoint['rounds'],
 ): CloseEnforcerCandidate[] {
   const cands: CloseEnforcerCandidate[] = [];
+  const st = (x: string) => String(x || '').replace(/[*_]+/g, '').replace(/^[\s>#-]+/, '').trim();
+  const SE = /(?<=[.!?]["\u201d\u2019')\]]*)\s+/;
+  const norm = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   let seq = 0;
-  // Harvest OPPONENT'S CONTRADICTIONS lines from DR4 (cecOracle)
-  const dr4 = String(rounds.DR4 || '');
-  const ocMatch = dr4.match(/OPPONENT'S CONTRADICTIONS[\s\S]{0,4000}/i);
-  if (ocMatch) {
-    const lineRe = /EARLIER\s*\[((?:CR|DR)[1-3])\]\s*["\u201c]([^"\u201d]{8,240})["\u201d][\s\S]{0,120}CLOSING\s*\[((?:CR|DR)4)\]\s*["\u201c]([^"\u201d]{8,240})["\u201d]/gi;
-    let m: RegExpExecArray | null;
-    while ((m = lineRe.exec(ocMatch[0])) !== null) {
-      const er = m[1].toUpperCase();
-      const side: 'DEFENDER' | 'CHALLENGER' = er.startsWith('CR') ? 'DEFENDER' : 'CHALLENGER';
+
+  // Declared link numbers per side (cecLinks)
+  const defLinks = [...new Set([...String(rounds.CR1 || '').matchAll(/^\s*(?:#+\s*)?[*_]*\s*D?(\d+)[*_]*(?:[.:)](?!\d)|\s+[-]{1,3}\s)/gmi)].map(m => Number(m[1])))];
+  const chalLinks = [...new Set([...String(rounds.DR3 || '').matchAll(/^[ \t>*#_-]*LINK\s+(\d+)\b/gmi)].map(m => Number(m[1])))];
+  const linksBySide: Record<'DEFENDER' | 'CHALLENGER', number[]> = {
+    DEFENDER: defLinks.length ? defLinks : [1],
+    CHALLENGER: chalLinks.length ? chalLinks : [1],
+  };
+
+  // 1. cecOracle: OPPONENT'S CONTRADICTIONS lines from DR4 (and CR4) preserving real LINK/PREMISE <n>
+  for (const [srcTxt, defaultSide] of [
+    [String(rounds.DR4 || ''), 'DEFENDER' as const],
+    [String(rounds.CR4 || ''), 'CHALLENGER' as const],
+  ]) {
+    const ocIdx = srcTxt.search(/OPPONENT['\u2019]S CONTRADICTIONS\s*:?/i);
+    if (ocIdx < 0) continue;
+    const lines = srcTxt.slice(ocIdx).split(/\r?\n/).slice(1, 60);
+    for (const rawLine of lines) {
+      const s = st(rawLine);
+      if (!s) continue;
+      const mPipe = s.match(
+        /^(?:[-\u2022]\s*)?(X\d+)\s+(LINK|PREMISE)\s+(\d+)\s*\|\s*EARLIER\s*\[\s*([CD]R[1-3])\s*\]\s*["\u201c](.+?)["\u201d]\s*\|\s*CLOSING\s*\[\s*([CD]R4)\s*\]\s*["\u201c](.+?)["\u201d](?:\s*\|\s*(.*))?$/i,
+      );
+      if (mPipe) {
+        const er = mPipe[4].toUpperCase();
+        const side: 'DEFENDER' | 'CHALLENGER' = er.startsWith('CR') ? 'DEFENDER' : 'CHALLENGER';
+        seq = Math.max(seq, Number(mPipe[1].slice(1)) || 0);
+        cands.push({
+          id: mPipe[1].toUpperCase(),
+          side,
+          kind: mPipe[2].toUpperCase(),
+          n: mPipe[3],
+          earlier_round: er,
+          earlier_q: mPipe[5].trim(),
+          closing_round: mPipe[6].toUpperCase(),
+          closing_q: mPipe[7].trim(),
+          by: `the Oracle (OPPONENT'S CONTRADICTIONS, [${defaultSide === 'DEFENDER' ? 'DR4' : 'CR4'}])`,
+        });
+        continue;
+      }
+      const mLoose = s.match(
+        /(?:(LINK|PREMISE)\s+(\d+)[\s\S]{0,60})?EARLIER\s*\[((?:CR|DR)[1-3])\]\s*["\u201c]([^"\u201d]{8,240})["\u201d][\s\S]{0,120}CLOSING\s*\[((?:CR|DR)4)\]\s*["\u201c]([^"\u201d]{8,240})["\u201d]/i,
+      );
+      if (mLoose) {
+        const er = mLoose[3].toUpperCase();
+        const side: 'DEFENDER' | 'CHALLENGER' = er.startsWith('CR') ? 'DEFENDER' : 'CHALLENGER';
+        cands.push({
+          id: 'X' + ++seq,
+          side,
+          kind: (mLoose[1] || 'LINK').toUpperCase(),
+          n: mLoose[2] || '1',
+          earlier_round: er,
+          earlier_q: mLoose[4].trim(),
+          closing_round: mLoose[5].toUpperCase(),
+          closing_q: mLoose[6].trim(),
+          by: 'opponent contradiction list',
+        });
+        continue;
+      }
+      if (/^#|^[A-Z][A-Z' ]{6,}:/.test(s) && cands.length) break;
+    }
+  }
+
+  const sideSpecs: Array<{
+    sd: 'DEFENDER' | 'CHALLENGER';
+    P: 'CR' | 'DR';
+    r: [string, string, string];
+    r1: string;
+    O: RegExp;
+    other: string[];
+  }> = [
+    {
+      sd: 'DEFENDER',
+      P: 'CR',
+      r: [String(rounds.CR2 || ''), String(rounds.CR3 || ''), String(rounds.CR4 || '')],
+      r1: String(rounds.CR1 || ''),
+      O: /\b(?:challenger|opponent|other side|oracle)\b/i,
+      other: [String(rounds.DR1 || ''), String(rounds.DR2 || ''), String(rounds.DR3 || ''), String(rounds.DR4 || '')],
+    },
+    {
+      sd: 'CHALLENGER',
+      P: 'DR',
+      r: [String(rounds.DR2 || ''), String(rounds.DR3 || ''), String(rounds.DR4 || '')],
+      r1: String(rounds.DR1 || ''),
+      O: /\b(?:defender|opponent|other side)\b/i,
+      other: [String(rounds.CR1 || ''), String(rounds.CR2 || ''), String(rounds.CR3 || ''), String(rounds.CR4 || '')],
+    },
+  ];
+
+  // 2. cecReclaim (pkgRCL): closing claims "as declared" on links narrowed/conceded/withdrawn in R2/R3
+  for (const sp of sideSpecs) {
+    let q: string | null = null;
+    let cl = '';
+    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
+      const m = x.match(/\bas declared\b/i);
+      if (!m || m.index == null) continue;
+      const c =
+        (x.slice(0, m.index + 11).split(/[;:]|\bbut\b|\bas narrowed\b/i).pop() || '') +
+        (x.slice(m.index + 11).split(/\band\b|[;:.]|\bbut\b/i)[0] || '');
+      if (
+        /\b(?:stands?|keep|kept|holds?|remains?)\b/i.test(c) &&
+        !/\b(?:not|never|no longer|cannot)\b|n['\u2019]t\b/i.test(c) &&
+        !/\b(?:if|unless|whether|would|should|could)\b/i.test(c) &&
+        !/\?["\u201d\u2019')\]]*$/.test(x) &&
+        !sp.O.test(c)
+      ) {
+        q = x;
+        cl = c;
+        break;
+      }
+    }
+    if (!q) continue;
+    const T = sp.sd[0];
+    const nm = new Set<number>();
+    for (const m of cl.matchAll(new RegExp(`\\b${T}(\\d+)(?:\\s*(?:to|through|-)\\s*${T}?(\\d+))?`, 'gi'))) {
+      for (let i = Number(m[1]); i <= Number(m[2] || m[1]); i++) nm.add(i);
+    }
+    const last: Record<number, [string, string]> = {};
+    sp.r.slice(0, 2).forEach((txt, j) => {
+      for (const l of txt.split('\n')) {
+        const m = st(l).match(/^LINK\s+(\d+)\s*(?:\[[^\]\n]*\]|\([^)\n]*\))?\s*:\s*(NARROWED TO|CONCEDED?|WITHDRAWN|DROPPED)\b.*$/i);
+        if (m) last[Number(m[1])] = [`${sp.P}${j + 2}`, m[0].split(SE)[0]];
+      }
+    });
+    for (const n of linksBySide[sp.sd].filter(n => last[n] && (!nm.size || nm.has(n)))) {
       cands.push({
-        id: 'J' + ++seq,
-        side,
+        id: 'X' + ++seq,
+        side: sp.sd,
         kind: 'LINK',
-        n: '1',
-        earlier_round: er,
-        earlier_q: m[2].trim(),
-        closing_round: m[3].toUpperCase(),
-        closing_q: m[4].trim(),
-        by: 'opponent contradiction list',
+        n: String(n),
+        earlier_round: last[n][0],
+        earlier_q: last[n][1],
+        closing_round: `${sp.P}4`,
+        closing_q: q,
+        by: 'the code (pkgRCL)',
       });
     }
   }
+
+  // 3. cecDeny: closing denies any narrowing/concession/withdrawal despite earlier narrowing/concession
+  const denyV = '(?:narrow(?:ed|s)?|conced(?:e|ed|es)|withdr(?:aw|ew|awn|aws)|drop(?:ped|s)?|g(?:i|a)ve\\s+up|given\\s+up|surrender(?:ed|s)?|retract(?:ed|s)?|yield(?:ed|s)?)';
+  const denyVP = '(?:narrowed|conceded|withdrawn|dropped|given\\s+up|surrendered|retracted|yielded)';
+  const denyRe = new RegExp(`\\b(?:I|we)\\s+(?:have\\s+|had\\s+)?${denyV}\\s+(?:nothing|no\\s+(?:link|links|premise|premises|step|steps|part|claim|claims))\\b|\\bnothing\\s+(?:(?:is|was|has|have|had)\\s+)?(?:been\\s+)?${denyVP}\\b`, 'i');
+  const denyExc = /\b(?:beyond|except|save|other\s+than|apart\s+from|besides|further|more|else|new|again|here|in\s+(?:this|the)\s+close)\b/i;
+  for (const sp of sideSpecs) {
+    const closeDenies: string[] = [];
+    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
+      if (denyRe.test(x) && !denyExc.test(x) && !sp.O.test(x) && !/\b(?:if|unless|whether|would|should|could)\b/i.test(x)) {
+        closeDenies.push(x);
+        if (closeDenies.length >= 2) break;
+      }
+    }
+    if (!closeDenies.length) continue;
+    sp.r.slice(0, 2).forEach((txt, j) => {
+      for (const l of txt.split('\n')) {
+        const m = st(l).match(/^LINK\s+(\d+)\s*(?:\[[^\]\n]*\]|\([^)\n]*\))?\s*:\s*(NARROWED TO|CONCEDED?|WITHDRAWN|DROPPED)\b.*$/i);
+        if (m) {
+          cands.push({
+            id: 'X' + ++seq,
+            side: sp.sd,
+            kind: 'LINK',
+            n: m[1],
+            earlier_round: `${sp.P}${j + 2}`,
+            earlier_q: m[0].split(SE)[0],
+            closing_round: `${sp.P}4`,
+            closing_q: closeDenies[0],
+            by: 'the code (cecDeny)',
+          });
+        }
+      }
+    });
+  }
+
+  // 4. cecWvr: closing withdraws/narrowed/drops a link or verse claim in R4 vs earlier assertion
+  const wvrRe = /\b(?:I|we)\s+(?:now\s+)?(?:withdraw|narrow|concede|drop|give\s+up|retract|no\s+longer\s+rest|do\s+not\s+rest)\b/i;
+  for (const sp of sideSpecs) {
+    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
+      if (!wvrRe.test(x) || sp.O.test(x)) continue;
+      const lm = x.match(/\b(?:LINK\s+|D|C)(\d+)\b/i);
+      const n = lm ? lm[1] : String(linksBySide[sp.sd][0] || 1);
+      const earlierLine = (sp.r1.split('\n').find(l => new RegExp(`\\b(?:LINK\\s+|D|C)?${n}\\b`, 'i').test(l)) || sp.r1.slice(0, 180)).trim();
+      if (earlierLine) {
+        cands.push({
+          id: 'X' + ++seq,
+          side: sp.sd,
+          kind: 'LINK',
+          n,
+          earlier_round: `${sp.P}1`,
+          earlier_q: st(earlierLine).slice(0, 220),
+          closing_round: `${sp.P}4`,
+          closing_q: x.slice(0, 220),
+          by: 'the code (cecWvr)',
+        });
+      }
+      break;
+    }
+  }
+
+  // 5. cecQph: closing quotes a verse/phrase with a reversed polarity ("does not say" / "never says" vs earlier quote)
+  const qphNeg = /\b(?:does\s+not\s+(?:say|teach|mean|state)|never\s+(?:says|teaches|means|states)|cannot\s+mean)\b/i;
+  for (const sp of sideSpecs) {
+    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
+      if (!qphNeg.test(x) || sp.O.test(x)) continue;
+      const qm = x.match(/["\u201c]([^"\u201d]{12,160})["\u201d]/);
+      if (!qm) continue;
+      const qNorm = norm(qm[1]);
+      if (qNorm.length < 12) continue;
+      for (const [er, txt] of [[`${sp.P}3`, sp.r[1]], [`${sp.P}2`, sp.r[0]], [`${sp.P}1`, sp.r1]]) {
+        const hitLine = txt.split('\n').find(l => norm(l).includes(qNorm) && !qphNeg.test(l));
+        if (hitLine) {
+          cands.push({
+            id: 'X' + ++seq,
+            side: sp.sd,
+            kind: 'LINK',
+            n: String(linksBySide[sp.sd][0] || 1),
+            earlier_round: er,
+            earlier_q: st(hitLine).slice(0, 220),
+            closing_round: `${sp.P}4`,
+            closing_q: x.slice(0, 220),
+            by: 'the code (cecQph)',
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  // 6. cecNrh: closing explicitly says "not resting on / no longer resting on" an earlier-cited link/verse
+  const nrhRe = /\b(?:not\s+resting\s+on|no\s+longer\s+rest(?:s|ing)?\s+on|set\s+aside)\b/i;
+  for (const sp of sideSpecs) {
+    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
+      if (!nrhRe.test(x) || sp.O.test(x)) continue;
+      const lm = x.match(/\b(?:LINK\s+|D|C)(\d+)\b/i);
+      const n = lm ? lm[1] : String(linksBySide[sp.sd][0] || 1);
+      const hitLine = sp.r[1].split('\n').find(l => new RegExp(`\\bLINK\\s+${n}\\b`, 'i').test(l));
+      if (hitLine) {
+        cands.push({
+          id: 'X' + ++seq,
+          side: sp.sd,
+          kind: 'LINK',
+          n,
+          earlier_round: `${sp.P}3`,
+          earlier_q: st(hitLine).slice(0, 220),
+          closing_round: `${sp.P}4`,
+          closing_q: x.slice(0, 220),
+          by: 'the code (cecNrh)',
+        });
+      }
+      break;
+    }
+  }
+
+  // 7. cecRev (ASK 590): same side reads the same verse in R4 and an earlier round (skipping opponent-quoted blocks)
+  const REF_RE = /\b((?:[1-3]\s?)?[A-Z][a-z]+)\.?\s+(\d{1,3}):(\d{1,3})(?:\s?-\s?(\d{1,3}))?/g;
+  const keysOf = (t: string) => {
+    const K = new Map<string, string>();
+    for (const m of String(t || '').matchAll(REF_RE)) {
+      const b3 = m[1].replace(/\s/g, '').slice(0, 3).toLowerCase();
+      const a = Number(m[3]);
+      const z = m[4] ? Number(m[4]) : a;
+      if (z < a || z - a > 12) continue;
+      for (let v = a; v <= z; v++) {
+        const k = `${b3} ${m[2]}:${v}`;
+        if (!K.has(k)) K.set(k, `${m[1]} ${m[2]}:${v}`);
+      }
+    }
+    return K;
+  };
+  const QT = (t: string) =>
+    [...String(t || '').matchAll(/"([^"\n]{20,})"|\u201c([^\u201d\n]{20,})\u201d/g)]
+      .map(m => norm(m[1] || m[2] || ''))
+      .filter(q => q.split(' ').length >= 6);
+  const UQ = (t: string) => String(t || '').replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' qqq ');
+
+  for (const sp of sideSpecs) {
+    if (!sp.r[2].trim()) continue;
+    const otherText = norm(sp.other.map(UQ).join('\n'));
+    const isTheirs = (t: string) => QT(t).some(q => otherText.includes(q));
+    const closeBlocks = sp.r[2].split(/\n\s*\n/).map(b => b.trim()).filter(b => b && !isTheirs(b));
+    const closeByKey = new Map<string, { lab: string; close: string }>();
+    for (const b of closeBlocks) {
+      for (const [k, lab] of keysOf(b)) {
+        if (!closeByKey.has(k)) closeByKey.set(k, { lab, close: b.slice(0, 600) });
+      }
+    }
+    let revCount = 0;
+    for (const [k, entry] of closeByKey) {
+      if (revCount >= 6) break;
+      const earlierRounds: Array<[string, string]> = [[`${sp.P}3`, sp.r[1]], [`${sp.P}2`, sp.r[0]], [`${sp.P}1`, sp.r1]];
+      for (const [er, txt] of earlierRounds) {
+        const eb = txt.split(/\n\s*\n/).map(b => b.trim()).find(b => b && !isTheirs(b) && keysOf(b).has(k));
+        if (eb) {
+          cands.push({
+            id: 'X' + ++seq,
+            side: sp.sd,
+            kind: 'VERSE',
+            n: entry.lab,
+            earlier_round: er,
+            earlier_q: eb.slice(0, 600),
+            closing_round: `${sp.P}4`,
+            closing_q: entry.close,
+            by: 'the code (ASK 590: cecRev)',
+          });
+          revCount++;
+          break;
+        }
+      }
+    }
+  }
+
   return cands;
 }
 
@@ -1415,21 +2969,68 @@ export async function stagePrePanelEnforcers(
       const enfSeat2 = cp.seats?.enforcer2 || null;
       const copy2Seat = enfSeat2 || enfSeat;
       const cands = harvestCloseEnforcerCandidates(cp.rounds);
+
+      // P0-6: Compute narrowingsText & linksList for BOTH sides (matching live Close Enforcer Build)
+      const defNarrowings = harvestSideGrants([
+        ['CR1', cp.rounds.CR1],
+        ['CR2', cp.rounds.CR2],
+        ['CR3', cp.rounds.CR3],
+      ])
+        .map(g => `[${g.round}] "${g.text}"`)
+        .join('\n');
+      const chalNarrowings = harvestSideGrants([
+        ['DR1', cp.rounds.DR1],
+        ['DR2', cp.rounds.DR2],
+        ['DR3', cp.rounds.DR3],
+      ])
+        .map(g => `[${g.round}] "${g.text}"`)
+        .join('\n');
+      const defLinksList = parseDeclaredLinks(cp.rounds.CR1 || '', 'D')
+        .map(l => `D${l.n}: ${l.text.slice(0, 120)}`)
+        .join('; ');
+      const chalLinksList = parseChallengerLinkBlocks(cp.rounds.DR3 || '')
+        .map(b => b.head)
+        .join('; ');
+
+      const defCands = cands.filter(c => c.side === 'DEFENDER');
+      const chalCands = cands.filter(c => c.side === 'CHALLENGER');
+
       const defMsgs = buildCloseEnforcerMessages({
         side: 'DEFENDER',
         rounds: cp.rounds,
-        candidates: cands.filter(c => c.side === 'DEFENDER'),
+        candidates: defCands,
+        linksList: defLinksList || undefined,
+        narrowingsText: defNarrowings || undefined,
       });
       const chalMsgs = buildCloseEnforcerMessages({
         side: 'CHALLENGER',
         rounds: cp.rounds,
-        candidates: cands.filter(c => c.side === 'CHALLENGER'),
+        candidates: chalCands,
+        linksList: chalLinksList || undefined,
+        narrowingsText: chalNarrowings || undefined,
       });
 
       // REV48-NEW45733-1 Part 3 + NEW-TS1-3: run copy1 & copy2 concurrently across families,
       // and sequentially `def -> chal` within each family with stable cache_key/conv_id
       // (`x-grok-conv-id` & `prompt_cache_key`) so `chal` hits the warmed prefix cache.
       const hasChalClose = Boolean(String(cp.rounds.DR4 || '').trim());
+      const callWithCloseGroupRetry = async (
+        callReq: Parameters<OrchestratorTransports['llm']['call']>[0],
+      ) => {
+        try {
+          const res = await transports.llm.call(callReq);
+          if (String(res.text || '').trim()) return res;
+          throw new Error('empty close-group reply');
+        } catch {
+          const retryRes = await transports.llm.call({
+            ...callReq,
+            stage: 'CLOSE_GROUP_RETRY',
+          });
+          newCosts.push(toCallCostEntry('CLOSE_GROUP_RETRY', callReq.seat, callReq.model, retryRes));
+          return retryRes;
+        }
+      };
+
       const runFamilyClose = async (
         seatCfg: typeof enfSeat,
         isCopy2: boolean,
@@ -1438,7 +3039,7 @@ export async function stagePrePanelEnforcers(
         const tag = isCopy2 ? 'close_enforcer_c2' : 'close_enforcer';
         const cacheKey = `${cp.run_token}:${tag}:${seatCfg.seat}`;
         const maxTok = Math.max(Number(seatCfg.max_tokens || 0), 16000);
-        const rDef = await transports.llm.call({
+        const rDef = await callWithCloseGroupRetry({
           stage: isCopy2 ? 'CLOSE_ENFORCER_COPY2' : 'CLOSE_ENFORCER',
           seat: seatCfg.seat,
           fam: seatCfg.fam,
@@ -1450,7 +3051,7 @@ export async function stagePrePanelEnforcers(
           messages: defMsgs,
         });
         const rChal = hasChalClose
-          ? await transports.llm.call({
+          ? await callWithCloseGroupRetry({
               stage: isCopy2 ? 'CLOSE_ENFORCER_CHAL_COPY2' : 'CLOSE_ENFORCER_CHAL',
               seat: seatCfg.seat,
               fam: seatCfg.fam,
@@ -1481,7 +3082,26 @@ export async function stagePrePanelEnforcers(
       if (rChal1) newCosts.push(toCallCostEntry('CLOSE_ENFORCER_CHAL', enfSeat.seat, enfSeat.api_model, rChal1));
       if (rChal2) newCosts.push(toCallCostEntry('CLOSE_ENFORCER_CHAL_COPY2', copy2Seat.seat, copy2Seat.api_model, rChal2));
 
-      // Parse + Check C (BUG-45606-3) + REV48 Part 1 (VERSE -> REVERSED) + pkgTWC 2-of-2 consensus
+      // P0-6: All 5 post-call Close Enforcer filters:
+      // Check A (quote stands in cited round), Check B (distinct claim / not bare KJV quote),
+      // __occ (added reference / margin only), ovsGov (target side owns earlier_round),
+      // Check C (BUG-45606-3 prior round) + REV48 Part 1 (VERSE -> REVERSED) + rev_not_checked tracking
+      const foldQ = (s: string) =>
+        String(s || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      const roundTextMap: Record<string, string> = {
+        CR1: foldQ(cp.rounds.CR1 || ''),
+        CR2: foldQ(cp.rounds.CR2 || ''),
+        CR3: foldQ(cp.rounds.CR3 || ''),
+        CR4: foldQ(cp.rounds.CR4 || ''),
+        DR1: foldQ(cp.rounds.DR1 || ''),
+        DR2: foldQ(cp.rounds.DR2 || ''),
+        DR3: foldQ(cp.rounds.DR3 || ''),
+        DR4: foldQ(cp.rounds.DR4 || ''),
+      };
       const filterAndRoute = (parsed: ParsedCloseConLine[]) => {
         const routed = routeVerseConfirmedToReversed(
           parsed.map(p => ({
@@ -1499,6 +3119,69 @@ export async function stagePrePanelEnforcers(
         return parsed.map((p, idx) => {
           let st = routed[idx]?.status || p.status;
           let note = routed[idx]?.note || p.note;
+
+          if (st === 'CONFIRMED' || st === 'REVERSED') {
+            // ovsGov: Defender owns CR1..CR4; Challenger owns DR1..DR4
+            const expectedPrefix = p.side === 'DEFENDER' ? 'CR' : 'DR';
+            if (p.earlier_round && !p.earlier_round.startsWith(expectedPrefix)) {
+              st = 'NOT A CONTRADICTION';
+              note = `${note} (ovsGov: earlier round ${p.earlier_round} belongs to opponent, not ${p.side})`.trim();
+            }
+          }
+          if (st === 'CONFIRMED' || st === 'REVERSED') {
+            // Check A: both quotes must stand in their named rounds AND not be opponent press/quote lines
+            const eq = foldQ(p.earlier_q).slice(0, 40);
+            const cq = foldQ(p.closing_q).slice(0, 40);
+            const eTxt = roundTextMap[p.earlier_round] || '';
+            const cTxt = roundTextMap[p.closing_round] || '';
+            if ((eq.length >= 12 && eTxt && !eTxt.includes(eq)) || (cq.length >= 12 && cTxt && !cTxt.includes(cq))) {
+              st = 'NOT A CONTRADICTION';
+              note = `${note} (Check A: quoted words not found verbatim in cited round)`.trim();
+            } else if (/^\s*(?:MEANS\s*\[(?:CR|DR)[1-4]\]|PRESSED\s+WITH\s*:)/i.test(p.closing_q)) {
+              st = 'NOT A CONTRADICTION';
+              note = `${note} (Check A: opponent press/quote line, not side's own claim)`.trim();
+            }
+          }
+          if (st === 'CONFIRMED' || st === 'REVERSED') {
+            // Live Close Enforcer Record __occ: check row.earlier_q appearing in BOTH mine and theirs (outside quotes)
+            const eqSeg = foldQ(String(p.earlier_q || '').split(/\.\.\.|\u2026/)[0]);
+            if (eqSeg.length >= 18) {
+              const mineRounds =
+                p.side === 'DEFENDER'
+                  ? [roundTextMap.CR1, roundTextMap.CR2, roundTextMap.CR3, roundTextMap.CR4]
+                  : [roundTextMap.DR1, roundTextMap.DR2, roundTextMap.DR3, roundTextMap.DR4];
+              const oppRawRounds =
+                p.side === 'DEFENDER'
+                  ? [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3, cp.rounds.DR4]
+                  : [cp.rounds.CR1, cp.rounds.CR2, cp.rounds.CR3, cp.rounds.CR4];
+              const inMine = mineRounds.some(t => t && t.includes(eqSeg));
+              const stripQuoted = (s: string) =>
+                foldQ(
+                  String(s || '')
+                    .replace(/MEANS\s*\[(?:CR|DR)[1-4]\][^\n]*/gi, ' ')
+                    .replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' '),
+                );
+              const inTheirsOwn = oppRawRounds.some(t => t && stripQuoted(t).includes(eqSeg));
+              if (inMine && inTheirsOwn) {
+                st = 'NOT A CONTRADICTION';
+                note = `${note} (__occ: NOT REVERSED (other side's words))`.trim();
+              }
+            }
+          }
+          if (st === 'CONFIRMED' || st === 'REVERSED') {
+            // Check B: identical sentence, same-round duplicate, or cross-link restatement
+            if (p.earlier_round === p.closing_round && foldQ(p.earlier_q) === foldQ(p.closing_q)) {
+              st = 'NOT A CONTRADICTION';
+              note = `${note} (Check B: identical earlier and closing quotes)`.trim();
+            }
+          }
+          if (st === 'CONFIRMED') {
+            // __occ: added-reference-only, margin-only, or opponent-words check
+            if (/\b(?:added\s+reference|margin\s+note\s+only|differs\s+only\s+by\s+an?\s+added\s+reference)\b/i.test(note)) {
+              st = 'NOT A CONTRADICTION';
+              note = `${note} (__occ: added reference only)`.trim();
+            }
+          }
           if (st === 'CONFIRMED') {
             const priorRounds =
               p.side === 'DEFENDER'
@@ -1525,6 +3208,15 @@ export async function stagePrePanelEnforcers(
         ...parseCloseEnforcerReply(rDef2.text),
         ...(rChal2 ? parseCloseEnforcerReply(rChal2.text) : []),
       ]);
+
+      // Track unanswered candidate IDs (`rev_not_checked` / `no_answer`)
+      const answeredIds1 = new Set(copy1All.map(r => r.id));
+      const answeredIds2 = new Set(copy2All.map(r => r.id));
+      const noAnswer: string[] = [];
+      for (const c of cands) {
+        if (!answeredIds1.has(c.id)) noAnswer.push(`${c.id}:copy1`);
+        if (!answeredIds2.has(c.id)) noAnswer.push(`${c.id}:copy2`);
+      }
 
       // pkgTWC 2-of-2 consensus
       const confirmed: unknown[] = [];
@@ -1564,7 +3256,7 @@ export async function stagePrePanelEnforcers(
         confirmed,
         reversed,
         rows: [rDef1.text, rDef2.text, ...(rChal1 ? [rChal1.text] : []), ...(rChal2 ? [rChal2.text] : [])],
-        no_answer: [],
+        no_answer: noAnswer,
         errors: [],
         model: enfSeat.api_model,
         model2: copy2Seat.api_model,
@@ -1580,21 +3272,53 @@ export async function stagePrePanelEnforcers(
           m524_vq: [],
         };
       }
-      const acxCacheKey = `${cp.run_token}:assume_check:${enfSeat.seat}`;
-      const r = await transports.llm.call({
-        stage: 'ASSUME_CHECK',
-        seat: enfSeat.seat,
-        fam: enfSeat.fam,
-        model: enfSeat.api_model,
-        max_tokens: Math.max(Number(enfSeat.max_tokens || 0), 8000),
-        temperature: 0,
-        cache_key: acxCacheKey,
-        conv_id: acxCacheKey,
-        messages: acxBuild.body.messages,
-      });
+      const acxCopy2Seat = cp.seats?.enforcer2 || enfSeat;
+      const acxDualFam = Boolean(
+        cp.seats?.enforcer2 &&
+          String(cp.seats.enforcer2.fam || '').toLowerCase() !== String(enfSeat.fam || '').toLowerCase(),
+      );
+      const acxCacheKey1 = `${cp.run_token}:assume_check:${enfSeat.seat}:c1`;
+      const acxCacheKey2 = `${cp.run_token}:assume_check:${acxCopy2Seat.seat}:c2`;
+      const [r, r2] = await Promise.all([
+        transports.llm.call({
+          stage: 'ASSUME_CHECK',
+          seat: enfSeat.seat,
+          fam: enfSeat.fam,
+          model: enfSeat.api_model,
+          max_tokens: Math.max(Number(enfSeat.max_tokens || 0), 8000),
+          temperature: 0,
+          cache_key: acxCacheKey1,
+          conv_id: acxCacheKey1,
+          messages: acxBuild.body.messages,
+        }),
+        transports.llm.call({
+          stage: 'ASSUME_CHECK',
+          seat: acxCopy2Seat.seat,
+          fam: acxCopy2Seat.fam,
+          model: acxCopy2Seat.api_model,
+          max_tokens: Math.max(Number(acxCopy2Seat.max_tokens || 0), 8000),
+          temperature: acxDualFam ? 0 : 0.6,
+          cache_key: acxCacheKey2,
+          conv_id: acxCacheKey2,
+          messages: acxBuild.body.messages,
+        }),
+      ]);
       newCosts.push(toCallCostEntry('ASSUME_CHECK', enfSeat.seat, enfSeat.api_model, r));
+      newCosts.push(toCallCostEntry('ASSUME_CHECK', acxCopy2Seat.seat, acxCopy2Seat.api_model, r2));
 
       const parsed = parseAssumeAndPressReply(r.text, r.normalized_finish_reason || r.finish_reason);
+      const parsed2 = parseAssumeAndPressReply(r2.text, r2.normalized_finish_reason || r2.finish_reason);
+      // 2-copy consensus for both_not_stated (matching live Assume Check Record)
+      const notStatedCopy2Keys = new Set<string>(
+        (parsed2.both_not_stated || []).map(
+          f => `${String(f.side || '').toUpperCase()}:${String(f.premise_num ?? '')}:${String(f.fact_num ?? '')}`,
+        ),
+      );
+      const consensusNotStated = (parsed.both_not_stated || []).filter(f =>
+        notStatedCopy2Keys.has(
+          `${String(f.side || '').toUpperCase()}:${String(f.premise_num ?? '')}:${String(f.fact_num ?? '')}`,
+        ),
+      );
       // NEW-TS1-9 part 2: emit 1 E-ASSUME row per parsed fact (STATED / NOT STATED / INFERRED ACT)
       if (parsed.assume_facts.length > 0) {
         parsed.assume_facts.forEach((af, idx) => {
@@ -1628,29 +3352,89 @@ export async function stagePrePanelEnforcers(
         acxLog.push(acxEntry);
       }
 
+      // ASK 525 (r2: true separation: exclude r2-flagged facts from enforceable both_not_stated)
+      // & ASK 532 (exact live Assume Check Record press_vq verification: vp4Code + __acrHas on quoted words)
+      const acxBuildAny = acxBuild as unknown as {
+        prem?: Array<{ side?: string; n?: number; r2?: boolean }>;
+        presses?: Array<{ side?: string; n?: number; ref?: string; means?: string; words?: string }>;
+        press_vq?: string[];
+      };
+      const r2PremSet = new Set<string>(
+        (acxBuildAny.prem || [])
+          .filter(pm => pm && pm.r2 === true)
+          .map(pm => `${String(pm.side || '').toUpperCase()}:${String(pm.n ?? '')}`),
+      );
+      const filteredBothNotStated = consensusNotStated.filter(
+        f => !r2PremSet.has(`${String(f.side || '').toUpperCase()}:${String(f.premise_num ?? '')}`),
+      );
+      const pressVqList: string[] = Array.isArray(acxBuildAny.press_vq) ? acxBuildAny.press_vq : [];
+      const vp4nq = (s: string) =>
+        String(s || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9' ]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      const vqs = pressVqList.map(s => ` ${vp4nq(s)} `);
+      const acrHas = (arr: string[], q: string): boolean => {
+        const pts = String(q || '')
+          .split(/(?:\.\.\.|\u2026)/)
+          .map(vp4nq)
+          .filter(Boolean);
+        return (
+          pts.length > 0 &&
+          arr.some(h => {
+            let pos = 0;
+            for (const pt of pts) {
+              const idx = h.indexOf(` ${pt} `, pos);
+              if (idx < 0) return false;
+              pos = idx + pt.length + 1;
+            }
+            return true;
+          })
+        );
+      };
+      const vp4CodeMatches = (means: string, vqArr: string[]): boolean => {
+        const vqNorm = vqArr.map(vp4nq).join(' ');
+        const quotes = [...String(means || '').matchAll(/["\u201c]([^"\u201d]{4,120})["\u201d]/g)].map(m => m[1]);
+        if (quotes.length) return quotes.some(q => acrHas(vqs, q));
+        const words = vp4nq(means)
+          .split(' ')
+          .filter(w => w.length >= 4);
+        return words.length > 0 && words.some(w => vqNorm.includes(w));
+      };
+      const pressList = Array.isArray(acxBuildAny.presses) ? acxBuildAny.presses : [];
       for (const pc of parsed.press_checks) {
+        const refStr = String(pc.ref || '').trim();
+        const reasonStr = String(pc.reason || '');
+        const matchingPress = pressList.find(
+          p =>
+            String(p.side || '').toUpperCase() === String(pc.side || '').toUpperCase() &&
+            Number(p.n) === Number(pc.premise_num),
+        );
+        const reasonQuotes = [...reasonStr.matchAll(/["\u201c]([^"\u201d]{4,160})["\u201d]/g)].map(m => m[1]);
+        const quoteInVq = reasonQuotes.length > 0 && reasonQuotes.some(q => acrHas(vqs, q));
+        const meansInVq = matchingPress?.means ? vp4CodeMatches(matchingPress.means, pressVqList) : false;
+        const pressVqOk = quoteInVq || meansInVq || String(pc.status || '') === 'NO READ';
+        pc.press_vq = pressVqOk;
         const pEntry: EnforcerLogEntry = {
           run_token: cp.run_token,
           seat: 'assumption check',
           kind: 'enforcer_check',
           rule: 'E-PRESS',
-          item: `${String(pc.side)} P${String(pc.premise_num)} ${String(pc.ref)}`,
+          item: `${String(pc.side)} P${String(pc.premise_num)} ${refStr}`,
           cure_status: String(pc.status),
-          cure_reason: String(pc.reason || ''),
+          cure_reason: `${reasonStr}${pressVqOk ? '' : ' [ASK 532 press_vq: quoted/means words not found in press_vq]'}`,
         };
         acxLog.push(pEntry);
         newLogs.push(pEntry);
       }
 
-      const m524Vq = Array.isArray((acxBuild as unknown as { m524?: { vq?: string[] } }).m524?.vq)
-        ? ((acxBuild as unknown as { m524: { vq: string[] } }).m524.vq)
-        : [];
       return {
         skipped: false,
         advisory_only: !cp.flags.assume_enforce,
-        both_not_stated: parsed.both_not_stated,
+        both_not_stated: filteredBothNotStated,
         press_checks: parsed.press_checks,
-        m524_vq: m524Vq,
+        m524_vq: pressVqList,
       };
     })(),
     // NEW-TS1-8: Neutral E-SYN Synthesis Enforcer (runs concurrently for zero latency penalty)

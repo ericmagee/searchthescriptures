@@ -56,6 +56,8 @@ export interface RawProviderCallEntry {
   cr?: number;
   w1?: number;
   w5?: number;
+  ov?: 1 | boolean;
+  t?: number | null;
   b?: number;
   usd?: number;
   src?: string;
@@ -144,14 +146,16 @@ export function normalizeCallUsage(
       j.cr !== undefined
     ) {
       e.n = j.n || nodeName;
-      e.k = j.k != null ? Number(j.k) : itemIdx;
+      e.k = j.k != null && Number.isFinite(Number(j.k)) ? Number(j.k) : itemIdx;
       e.m = j.m !== undefined ? j.m : model;
       e.f = j.f || 'other';
       e.i = num(j.i);
       e.o = num(j.o);
       e.cr = num(j.cr);
-      if (j.w1 !== undefined) e.w1 = num(j.w1);
+      if (j.w1 !== undefined && num(j.w1) > 0) e.w1 = num(j.w1);
       if (j.w5 !== undefined) e.w5 = num(j.w5);
+      if (j.ov) e.ov = 1;
+      if (j.t != null) e.t = num(j.t) || null;
       const billed = j.b != null ? num(j.b) : j.usd != null ? num(j.usd) : undefined;
       if (billed !== undefined) e.b = billed;
       return e;
@@ -172,8 +176,10 @@ export function normalizeCallUsage(
   if (u.prompt_cache_hit_tokens !== undefined) {
     e.f = 'deepseek';
     e.t = num(j.created) || null;
-    e.i = num(u.prompt_cache_miss_tokens);
     e.cr = num(u.prompt_cache_hit_tokens);
+    e.i = u.prompt_cache_miss_tokens !== undefined
+      ? num(u.prompt_cache_miss_tokens)
+      : Math.max(0, num(u.prompt_tokens) - e.cr);
     e.o = num(u.completion_tokens);
     return e;
   }
@@ -301,7 +307,8 @@ export function runCallCostsCollect(input: CallCostsCollectInput): CallCostsColl
   for (const e of out) {
     inputTok += e.i || 0;
     crTok += e.cr || 0;
-    cwTok += (e.w1 || 0) + (e.w5 || 0);
+    // ASK 632 parity (`Panel Tokens L25`): exclude w5 when ov=1 overlap flag is set
+    cwTok += (e.w1 || 0) + (e.ov ? 0 : (e.w5 || 0));
     outTok += e.o || 0;
     if (typeof e.b === 'number') billedUsd += e.b;
   }

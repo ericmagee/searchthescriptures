@@ -330,13 +330,23 @@ async function runTests(): Promise<void> {
     }).outcome;
     const curedEval = runCureEvaluate(
       outcome,
-      'K-G7 CURED\nCORRECTED STANDING: DEFENDER PROP-DEPENDENT\nCURED all live items.',
+      [
+        'RESTATED (K-B): D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "fits" -- FROM: [L1] Matthew 1:18 | [L2] G4905 -- MEETS: [CR3] "before they came together" -- WHY IT FAILS: [L1] Matthew 1:18',
+        'RESTATED (K-C): D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "chain footing exhibited across layers"',
+        'RESTATED (K-LYR): D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "fits" -- FROM: [L1] Matthew 1:18 | [L2] G4905 -- MEETS: [CR3] "before they came together" -- WHY IT FAILS: [L1] Matthew 1:18',
+        'FORCED (K-G4): D1 vs C1 -- MEANS [DR2]: "claim" -- ANSWER [CR3]: "before they came together" -- FAILS: "before they came together" -- GROUND: [L1] Matthew 1:18 "before they came together"',
+        'RESTATED (K-V): Premise 1 VOID -- "beyond quote" makes a stronger claim not in the quote.',
+        'RESTATED (K-S3): DEFENDER | [CR4] | I withdraw link 1. COUNTED',
+        'CHANGE TO: KEYSTONE: D2 -- BROKEN -- D1 vs C1 -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "D2 counted unexhibited"',
+        'CHANGE TO: CLAUSE: BROKEN-1 -- n=2 w=0 k=1',
+        'CORRECTED STANDING: DEFENDER PROP-DEPENDENT',
+      ].join('\n'),
       { cure_trial_resend: false },
     );
     check(
       'P6d-1f (NEW-TS1-1): runCureEvaluate applies cure rewrite and re-parses defense_standing -> PROP-DEPENDENT',
       curedEval.outcome.defense_standing === 'PROP-DEPENDENT' && curedEval.outcome.drv_uncured === 0,
-      `standing=${curedEval.outcome.defense_standing} uncured=${curedEval.outcome.drv_uncured}`,
+      `standing=${curedEval.outcome.defense_standing} uncured=${curedEval.outcome.drv_uncured} left=${(curedEval.outcome.drv_items || []).filter(x => x.status !== 'CURED' && !x.trial_skipped).map(x => x.rule + ':' + (x.cure_why || x.why || '')).join('|')}`,
     );
 
     const cpCure = makeBaseCheckpoint({
@@ -398,14 +408,15 @@ async function runTests(): Promise<void> {
     const sys0 = built.panel_prompts[0].messages[0].content;
     const usr0 = built.panel_prompts[0].messages[1].content;
     check(
-      'P6d-2a (NEW-TS1-2): stagePanelBuild injects served labels (S-41, S-42, #100), citation_block, synthesis, Pressed-Witness Ledger, Grants Lists, and Pre-Check',
+      'P6d-2a (NEW-TS1-2 / Rev 49 parity): stagePanelBuild injects served labels (S-41, S-42, #100), citation_block, Pressed-Witness Ledger, Grants Lists, and Pre-Check in SYS, and excludes POST-DEBATE ANALYSIS synthesis',
       sys0.includes('S-41, S-42, #100') &&
         sys0.includes('KJV CITATION CHECK (1611 KJV)') &&
-        usr0.includes('POST-DEBATE ANALYSIS (CONTEXT ONLY') &&
-        usr0.includes('PRESSED-WITNESS LEDGER') &&
-        usr0.includes('THE GRANTS LISTS') &&
-        usr0.includes('PRE-CHECKS (AIDS ONLY') &&
-        usr0.includes('Acts 10:37'),
+        !usr0.includes('POST-DEBATE ANALYSIS (CONTEXT ONLY') &&
+        !sys0.includes('POST-DEBATE ANALYSIS (CONTEXT ONLY') &&
+        sys0.includes('PRESSED-WITNESS LEDGER') &&
+        sys0.includes('THE GRANTS LISTS') &&
+        sys0.includes('PRE-CHECKS (AIDS ONLY') &&
+        sys0.includes('Acts 10:37'),
       `sys_len=${sys0.length} usr_len=${usr0.length}`,
     );
     check(
@@ -591,20 +602,21 @@ async function runTests(): Promise<void> {
         },
         {
           seat: 'sol',
-          sb_items: [{ sid: 'S2', rule: 'E-ANS', line: 'RESULT: UNDERDETERMINED -- Open.', why: 'check' }],
+          sb_items: [{ sid: 'S2', rule: 'E-ANS', line: 'RESULT: UNDERDETERMINED -- Open.', why: '(right: MEETS) check' }],
           sb_reply: 'SENDBACK: S2 || CHANGE TO: RESULT: UNDERDETERMINED -- Revised cleanly. || Revised.',
           sb_messages: [],
           tail: '',
         },
         {
           seat: 'chatgpt',
-          sb_items: [{ sid: 'S3', rule: 'E-ANS', line: 'RESULT: UNDERDETERMINED -- Open.', why: 'check' }],
+          sb_items: [{ sid: 'S3', rule: 'E-ANS', line: 'RESULT: UNDERDETERMINED -- Open.', why: '(right: MEETS) check' }],
           sb_reply: 'SENDBACK: S3 || CHANGE TO: RESULT: UNDERDETERMINED -- Revised cleanly. || Revised.',
           sb_messages: [],
           tail: '',
         },
       ],
     });
+    cpRr.flags.reread_enabled = true;
 
     const mockRrTransports: OrchestratorTransports = {
       db: {} as OrchestratorTransports['db'],
@@ -992,6 +1004,7 @@ async function runTests(): Promise<void> {
         },
       ],
     });
+    cpRrFail.flags.reread_enabled = true;
     const afterRrFail = await stageRereadAndGate(cpRrFail, {
       db: {} as OrchestratorTransports['db'],
       llm: {

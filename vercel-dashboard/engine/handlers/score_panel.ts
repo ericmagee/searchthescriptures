@@ -31,7 +31,7 @@ export interface ScorePanelResult {
   seated_count: number;
   removed_count: number;
   verdict_counts: Record<string, number>;
-  panel_verdict: 'HELD' | 'BROKEN' | 'TIE' | 'CONTESTED' | 'SPLIT' | 'NO VERDICT';
+  panel_verdict: 'HELD' | 'PARTIAL' | 'BROKEN' | 'CONTESTED' | 'SPLIT' | 'UNGRADED' | 'NO VERDICT';
   outcome:
     | 'DEFENDER PREVAILS'
     | 'CHALLENGER PREVAILS'
@@ -45,11 +45,14 @@ export interface ScorePanelResult {
   consistency_flags: SeatConsistencyFlag[];
 }
 
-function normVerdict(raw: string): 'HELD' | 'BROKEN' | 'TIE' | 'OTHER' {
+/**
+ * Live n8n `Panel Check` / `LIB[2299]` closed verdict_tag set: `['HELD', 'PARTIAL', 'BROKEN']`.
+ */
+function normVerdict(raw: string): 'HELD' | 'PARTIAL' | 'BROKEN' | 'OTHER' {
   const v = String(raw || '').trim().toUpperCase();
   if (v === 'HELD' || v === 'DEFENDER WINS' || v === 'DEFENDER PREVAILS') return 'HELD';
   if (v === 'BROKEN' || v === 'CHALLENGER WINS' || v === 'CHALLENGER PREVAILS') return 'BROKEN';
-  if (v === 'TIE' || v === 'UNDERDETERMINED') return 'TIE';
+  if (v === 'PARTIAL' || /^PARTIAL(?:[-_\s]\d+)?$/.test(v)) return 'PARTIAL';
   return 'OTHER';
 }
 
@@ -82,6 +85,15 @@ function seatBrokenYieldsChallengerWin(j: PanelSeatScoreInput): boolean {
 function seatHeldYieldsDefenderWin(j: PanelSeatScoreInput): boolean {
   const ew = normEngineWord(j.engine_result_word);
   if (ew !== null) return ew === 'DEFENDER WINS';
+  const ds = String(j.defense_standing || '').trim().toUpperCase();
+  const cs = String(j.challenge_standing || '').trim().toUpperCase();
+  const dc = Number(j.conceded_links || 0);
+  const cc = Number(j.challenger_conceded_links || 0);
+  // KB-0030 / LIB[1286] rd386 parity when engine_result_word is omitted:
+  // 0v0 SELF-SUPPORTED vs SELF-SUPPORTED (or non-SELF-SUPPORTED defense / dc >= cc) yields UNDERDETERMINED.
+  if (ds && ds !== 'SELF-SUPPORTED') return false;
+  if (ds === 'SELF-SUPPORTED' && cs === 'SELF-SUPPORTED' && dc === 0 && cc === 0) return false;
+  if (dc > 0 && dc >= cc) return false;
   return true;
 }
 
@@ -92,7 +104,7 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
 
   const seated = input.judgments.filter(j => j && j.removed !== true);
   const removedCount = input.judgments.length - seated.length;
-  const counts: Record<string, number> = { HELD: 0, BROKEN: 0, TIE: 0, OTHER: 0 };
+  const counts: Record<string, number> = { HELD: 0, PARTIAL: 0, BROKEN: 0, OTHER: 0 };
   const flags: SeatConsistencyFlag[] = [];
   let defConceded = 0;
   let chalConceded = 0;
@@ -141,21 +153,28 @@ export function runScorePanel(input: ScorePanelInput): ScorePanelResult {
       ).length;
       outcome = chalWins >= maj ? 'CHALLENGER PREVAILS' : 'UNDERDETERMINED';
       panel_split = `${counts.BROKEN}-${seated.length - counts.BROKEN}${removedSuffix}`;
-    } else if (counts.TIE >= maj) {
-      panel_verdict = 'TIE';
-      outcome = 'SPLIT';
-      panel_split = `${counts.TIE}-${seated.length - counts.TIE}${removedSuffix}`;
-    } else if (seated.length === 2 && counts.HELD === 1 && counts.BROKEN === 1) {
-      // Live Postgres derive_debate_outcome (Run 45417): a 2-seat 1-1 split yields
-      // panel_verdict='CONTESTED', outcome='UNGRADED \u2014 REVIEW', panel_split='1-1 (...)'
+    } else if (counts.PARTIAL >= maj) {
+      panel_verdict = 'PARTIAL';
+      const defWins = seated.filter(j => normEngineWord(j.engine_result_word) === 'DEFENDER WINS').length;
+      const chalWins = seated.filter(j => normEngineWord(j.engine_result_word) === 'CHALLENGER WINS').length;
+      outcome = defWins >= maj ? 'DEFENDER PREVAILS' : chalWins >= maj ? 'CHALLENGER PREVAILS' : 'UNDERDETERMINED';
+      panel_split = `${counts.PARTIAL}-${seated.length - counts.PARTIAL}${removedSuffix}`;
+    } else if (seated.length === 2 && counts.OTHER < 2) {
+      // Live Postgres derive_debate_outcome (Run 45417): any 2-seat 1-1 disagreement across the
+      // closed set ['HELD', 'PARTIAL', 'BROKEN'] yields CONTESTED / UNGRADED -- REVIEW / 1-1.
       panel_verdict = 'CONTESTED';
       outcome = 'UNGRADED \u2014 REVIEW';
       panel_split = `1-1${removedSuffix}`;
     } else {
       panel_verdict = 'SPLIT';
       outcome = 'SPLIT';
-      panel_split = `${counts.HELD}-${counts.BROKEN}-${counts.TIE}${removedSuffix}`;
+      panel_split = `${counts.HELD}-${counts.BROKEN}-${counts.PARTIAL + counts.OTHER}${removedSuffix}`;
     }
+  } else if (seated.length === 1) {
+    // Live derive_debate_outcome parity: 1 seated judge is below 2-seat quorum -> UNGRADED / UNGRADED -- REVIEW
+    panel_verdict = 'UNGRADED';
+    outcome = 'UNGRADED \u2014 REVIEW';
+    panel_split = `1-0${removedSuffix}`;
   }
 
   return {

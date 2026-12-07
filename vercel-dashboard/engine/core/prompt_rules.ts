@@ -58,11 +58,12 @@ export const REV50_ORACLE_HARDENING_DIRECTIVE =
   REV49_ORACLE_HARDENING_DIRECTIVE +
   ' REV 50-6 ADDITIONS: (5) OT verses carry Hebrew H-numbers only (H3045 yada on Genesis 4:1, 25; never Greek G1097 on OT verses) and NT verses carry Greek G-numbers only. (6) Verify occurrence counts and shared-word claims per exact verse (John 1:13 has ek G1537 4x and gennao G1080 1x; pneuma G4151 is absent from John 1:13 and 1 John 5:1). (7) Zero new verses in CR4 (check every reference against CR1..CR3, including adjacent verses such as Acts 10:37); foot CR3 LINK 6 on its own inline [L1]/[L2]/[L3] rows without borrowing contested D1 knowing or "as quoted"/"as glossed" shortcuts. (8) Pair every NOT A REQUIREMENT line with inline rebuts [<round>] "<6+ opponent words>" and positive row footing.';
 
-export const REV50_ORACLE_PROMPT_RULES = {
+const REV50_ORACLE_PROMPT_RULES = {
   ...REV48_ORACLE_PROMPT_RULES,
   REV49_ORACLE_HARDENING: REV49_ORACLE_HARDENING_DIRECTIVE,
   REV50_ORACLE_HARDENING: REV50_ORACLE_HARDENING_DIRECTIVE,
 } as const;
+void REV50_ORACLE_PROMPT_RULES;
 
 export const REV49_ORACLE_PROMPT_RULES = {
   ...REV48_ORACLE_PROMPT_RULES,

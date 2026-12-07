@@ -110,8 +110,13 @@ export function createNodeLongTimeoutFetch(): typeof fetch {
             const nextUrl = new URL(loc, urlObj).toString();
             const nextMethod = status === 303 ? 'GET' : method;
             const nextBody = status === 303 ? null : bodyBuf;
+            const nextHeaders = status === 303 ? { ...reqHeaders } : reqHeaders;
+            if (status === 303) {
+              delete nextHeaders['content-length'];
+              delete nextHeaders['content-type'];
+            }
             cleanup();
-            execute(nextUrl, nextMethod, reqHeaders, nextBody, signal, redirectsLeft - 1).then(
+            execute(nextUrl, nextMethod, nextHeaders, nextBody, signal, redirectsLeft - 1).then(
               r => {
                 if (!settled) {
                   settled = true;
@@ -241,8 +246,50 @@ function createPgNetChainHook(
   fetchFn: typeof fetch,
   delays: number[],
 ): NonNullable<EdgeRouterOptions['onAutoChain']> {
-  const rpcUrl = `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/rpc/odv1_chain_ts_step`;
+  const baseUrl = supabaseUrl.replace(/\/+$/, '');
+  const rpcUrl = `${baseUrl}/rest/v1/rpc/odv1_chain_ts_step`;
+  const errorsUrl = `${baseUrl}/rest/v1/debate_errors`;
   const maxAttempts = delays.length + 1;
+
+  const recordChainRelayFailure = async (
+    runToken: string,
+    expectedStage: string | undefined,
+    err: Error,
+    headers: Record<string, string>,
+  ): Promise<void> => {
+    const failMsg = `pg_net chain relay exhausted ${maxAttempts} attempts (stage=${expectedStage || 'unknown'}): ${err.message}`.slice(0, 500);
+    const nowIso = new Date().toISOString();
+    try {
+      await fetchFn(errorsUrl, {
+        method: 'POST',
+        headers: { ...headers, prefer: 'return=minimal' },
+        body: JSON.stringify({
+          workflow_id: 'debate-engine-ts',
+          execution_id: runToken,
+          engine: 'vercel-relay',
+          node_name: 'odv1_chain_ts_step',
+          error_message: failMsg,
+          error_detail: `stage=${expectedStage || 'unknown'}; attempts=${maxAttempts}; at=${nowIso}`,
+        }),
+      });
+    } catch (e) {
+      console.error('[vercel-debate-api] failed to write debate_errors on chain relay failure:', e);
+    }
+    try {
+      const cpUrl = `${baseUrl}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}`;
+      await fetchFn(cpUrl, {
+        method: 'PATCH',
+        headers: { ...headers, prefer: 'return=minimal' },
+        body: JSON.stringify({
+          status: 'failed',
+          error: failMsg,
+          updated_at: nowIso,
+        }),
+      });
+    } catch (e) {
+      console.error('[vercel-debate-api] failed to mark debate_checkpoints failed on chain relay failure:', e);
+    }
+  };
 
   return async (runToken, _stepUrl, _authHeader, expectedStage) => {
     const payload = JSON.stringify({
@@ -284,10 +331,13 @@ function createPgNetChainHook(
           if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
           continue;
         }
+        await recordChainRelayFailure(runToken, expectedStage, lastErr, headers);
         throw lastErr;
       }
     }
-    throw lastErr || new Error('odv1_chain_ts_step RPC failed');
+    const finalErr = lastErr || new Error('odv1_chain_ts_step RPC failed');
+    await recordChainRelayFailure(runToken, expectedStage, finalErr, headers);
+    throw finalErr;
   };
 }
 
