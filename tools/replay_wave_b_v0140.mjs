@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Section 27 Stored-Fixture Replay for Offline Wave B v3 (debate-engine-ts v0.14.0)
+ * Section 27 Stored-Fixture Replay for Offline Wave B v4 (debate-engine-ts v0.14.0)
  *
  * Self-contained Git-tracked fixtures ONLY (tests/fixtures/wave_b_v0140/ -- ZERO inputs/ paths,
  * runnable from any clean Git clone with 0 ENOENT errors; zero network/DB writes):
@@ -42,9 +42,12 @@ import {
 import { applyErt386AndCpdSync } from '../supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts';
 import { buildRecordDebateRowBody } from '../supabase/functions/debate-engine-ts/orchestrator/stages_persist.ts';
 import {
+  KJV_CANONICAL_BOOKS,
   checkC3Presses,
+  extractVerseRefsFromTexts,
   extractVersesForStrongTag,
   harvestPressesWithMeans,
+  resolveMissingVerseStatus,
   scanAndVerifyCitations,
   stageGrounding,
 } from '../supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts';
@@ -70,7 +73,7 @@ function readUtf8(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
 }
 
-console.log(`=== Wave B v3 (v${SERVICE_VERSION}) Section 27 Stored-Fixture Replay ===\n`);
+console.log(`=== Wave B v4 (v${SERVICE_VERSION}) Section 27 Stored-Fixture Replay ===\n`);
 
 assertTrue('Version pin SERVICE_VERSION === 0.14.0', SERVICE_VERSION === '0.14.0', SERVICE_VERSION);
 
@@ -337,17 +340,21 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (tests/fixtures/wave
   // WALL-14689 (c) + WALL-14695 (c): stored Run 4 citation_check lacked items; Wave B v3 emits exact live n8n
   // statuses (MATCHES, WORDING NOT FOUND IN <book>, WORDS ARE AT <ref>, CITED VERSE DOES NOT EXIST) & keeps citation_block=null
   const r4CiteScan = scanAndVerifyCitations(
-    { CR3: cr3, DR3: dr3 },
+    { CR1: cr1, DR1: dr1, CR2: cr2, DR2: dr2, CR3: cr3, DR3: dr3, CR4: cr4, DR4: dr4 },
     [
+      { book: 'Matthew', chapter: 1, verse: 18, text: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.' },
       { book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.' },
       { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh,' },
+      { book: 'Luke', chapter: 1, verse: 34, text: 'Then said Mary unto the angel, How shall this be, seeing I know not a man?' },
     ],
     [
+      { book: 'Matthew', chapter: 1, verse: 18 },
       { book: 'Matthew', chapter: 1, verse: 25 },
       { book: 'Romans', chapter: 1, verse: 3 },
+      { book: 'Luke', chapter: 1, verse: 34 },
     ],
     null,
-    { fetchedRefKeys: new Set(['matthew 1:25', 'romans 1:3']) },
+    { fetchedRefKeys: new Set(['matthew 1:18', 'matthew 1:25', 'romans 1:3', 'luke 1:34']) },
   );
   const hasLbR3 = r4CiteScan.items.some(
     it =>
@@ -357,14 +364,18 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (tests/fixtures/wave
       it.load_bearing === true &&
       typeof it.status === 'string',
   );
+  const chalLaterItems = r4CiteScan.items.filter(
+    it => it.side === 'CHALLENGER' && (it.round === 'R2' || it.round === 'R3' || it.round === 'R4') && String(it.status).startsWith('MATCHES'),
+  );
   assertTrue(
-    'WALL-14689 (c) Run 4 citation_check.items restored (R3 load_bearing + link + side + status) and top-level citation_block === null',
+    'WALL-14689 (c) + WALL-14700 N11 Run 4 citation_check.items restored (R3 load_bearing + Challenger R2..R4 matches preserved) & top-level citation_block === null',
     !Array.isArray(run4.stored_citation_check?.items) &&
       r4CiteScan.items.length >= 1 &&
       hasLbR3 &&
+      chalLaterItems.length >= 3 &&
       body.citation_block === null &&
       Array.isArray(body.citation_check?.items),
-    `r4Items=${r4CiteScan.items.length} hasLbR3=${hasLbR3} topCitationBlock=${String(body.citation_block)}`,
+    `r4Items=${r4CiteScan.items.length} chalR2..R4Matches=${chalLaterItems.length} hasLbR3=${hasLbR3} topCitationBlock=${String(body.citation_block)}`,
   );
 
   // WALL-14695 (c) + WALL-14696: exact live n8n citation statuses for load-bearing misquote, moved quote, and nonexistent verse
@@ -449,6 +460,91 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (tests/fixtures/wave
     'WALL-14695 (b) G1080: 64 verses matches verses=64 (0 false DIFFERS vs tokens=96) and skips cleanly when verses=null',
     !g1080ExactBlk.includes('DIFFERS') && !g1080NullBlk.includes('DIFFERS'),
     `exactDiff=${g1080ExactBlk.includes('DIFFERS')} nullDiff=${g1080NullBlk.includes('DIFFERS')}`,
+  );
+
+  // WALL-14700 F1 (BB-6833): citation_check.unavailable === true on KJV read error & book search error
+  const origWarnF1 = console.warn;
+  console.warn = () => {};
+  let f1KjvFailRes;
+  let f1BookFailRes;
+  try {
+    const f1Cp = {
+      ...fakeCp,
+      stage_cursor: 'GROUNDING',
+      rounds: {
+        CR3: 'LINK 1: SUPPORTED\n[L1] Matthew 1:25 "before they came together, she was found with child of the Holy Ghost"',
+      },
+    };
+    f1KjvFailRes = await stageGrounding(f1Cp, {
+      db: {
+        async readVersesByRefs() {
+          throw new Error('kjv_verses unavailable 503');
+        },
+        async readOriginalWords() {
+          return [];
+        },
+        async readLexiconWords() {
+          return [];
+        },
+        async readStrongCounts() {
+          return [];
+        },
+      },
+    });
+    f1BookFailRes = await stageGrounding(f1Cp, {
+      db: {
+        async readVersesByRefs() {
+          return [{ book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.' }];
+        },
+        async searchKjvVersesByBookPatterns() {
+          throw new Error('book search unavailable 503');
+        },
+        async readOriginalWords() {
+          return [];
+        },
+        async readLexiconWords() {
+          return [];
+        },
+        async readStrongCounts() {
+          return [];
+        },
+      },
+    });
+  } finally {
+    console.warn = origWarnF1;
+  }
+  const f1KjvCc = f1KjvFailRes.grounding_full?.citation_check;
+  const f1BookCc = f1BookFailRes.grounding_full?.citation_check;
+  const f1DeriveBlocks = (cc) => Boolean(cc && cc.unavailable === true);
+  assertTrue(
+    'WALL-14700 F1 (BB-6833): failed KJV read & failed book search both emit citation_check.unavailable=true (forcing derive_debate_outcome review block)',
+    f1DeriveBlocks(f1KjvCc) &&
+      f1DeriveBlocks(f1BookCc) &&
+      String(f1KjvCc?.unavailable_reason || '').includes('kjv_verses unavailable 503') &&
+      String(f1BookCc?.unavailable_reason || '').includes('book search unavailable 503'),
+    `kjvUnavail=${String(f1KjvCc?.unavailable)} bookUnavail=${String(f1BookCc?.unavailable)}`,
+  );
+
+  // WALL-14700 F2: 81-book canonical guard + 6 W1/W4 numeral/list cases + non-81-book NOT CHECKED
+  const f2Refs = extractVerseRefsFromTexts([
+    '1 Matthew 1:18; 2 Matthew 1:19; 2 Matthew 1:20; 3 Luke 1:36; 1 Corinthians 15:38; 1 Corinthians 15:39; bare Corinthians 15:38',
+  ], 50);
+  const f2Keys = f2Refs.map(r => `${r.book} ${r.chapter}:${r.verse}`);
+  assertTrue(
+    'WALL-14700 F2: 81 canonical books, 6 W1/W4 cases extract cleanly without list-digit fusion or dropped numeral, and non-canonical books emit NOT CHECKED',
+    KJV_CANONICAL_BOOKS.size === 81 &&
+      f2Keys.includes('Matthew 1:18') &&
+      f2Keys.includes('Matthew 1:19') &&
+      f2Keys.includes('Matthew 1:20') &&
+      f2Keys.includes('Luke 1:36') &&
+      f2Keys.includes('1 Corinthians 15:38') &&
+      f2Keys.includes('1 Corinthians 15:39') &&
+      !f2Keys.some(k => /^(?:1 Matthew|2 Matthew|3 Luke|Corinthians)\b/.test(k)) &&
+      resolveMissingVerseStatus('1 Matthew') === 'NOT CHECKED' &&
+      resolveMissingVerseStatus('Corinthians') === 'NOT CHECKED' &&
+      resolveMissingVerseStatus('Hezekiah') === 'NOT CHECKED' &&
+      resolveMissingVerseStatus('Genesis') === 'CITED VERSE DOES NOT EXIST',
+    `canon=${KJV_CANONICAL_BOOKS.size} keys=${f2Keys.join(',')}`,
   );
 
   // WALL-14679 (B) C3G checkC3Presses on Run 4 CR3 (48 presses) + DR3

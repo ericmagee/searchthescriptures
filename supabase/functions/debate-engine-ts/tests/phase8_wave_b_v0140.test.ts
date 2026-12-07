@@ -63,9 +63,13 @@ import {
   stagePersistAndDrive,
 } from '../orchestrator/stages_persist.ts';
 import {
+  KJV_CANONICAL_BOOKS,
   checkC3Presses,
+  extractVerseRefsFromTexts,
   extractVersesForStrongTag,
   harvestPressesWithMeans,
+  normalizeCanonicalKjvBook,
+  resolveMissingVerseStatus,
   scanAndVerifyCitations,
   stageGrounding,
 } from '../orchestrator/stages_rounds.ts';
@@ -1930,6 +1934,146 @@ async function main(): Promise<void> {
         bfBlock.includes('BOOK SEARCH: NOT CHECKED (searchKjvVersesByBookPatterns fetch failed:') &&
         String(bfCc?.book_search_error || '').includes('book search 503 timeout'),
       `n5Tag=${String(n5L2Items[0]?.status)} n6Unfetched=${String(n6Unfetched?.status)} bfStatus=${String(bfItem?.status)} bfErr=${String(bfCc?.book_search_error || 'none')}`,
+    );
+
+    // WB-30: WALL-14700 F1 (`BB-6833` / `derive_debate_outcome` lines 226-228):
+    // Both failed KJV read AND failed book search set `citation_check.unavailable === true` + `unavailable_reason`,
+    // persisted cleanly by `buildRecordDebateRowBody`, forcing `derive_debate_outcome` to `UNGRADED / citation check unavailable`.
+    const derivePredicateSim = (cc: Record<string, unknown> | null | undefined, side: string | null) => {
+      const isUnavail = Boolean(cc && side && cc.unavailable === true);
+      return isUnavail
+        ? { block: 'citation check unavailable', outcome: 'UNGRADED -- REVIEW' }
+        : { block: null, outcome: 'DEFENDER PREVAILS' };
+    };
+    const bodyKjvFail = buildRecordDebateRowBody(afterN5, false);
+    const bodyBookFail = buildRecordDebateRowBody(afterBookFail, false);
+    const bodyHealthy = buildRecordDebateRowBody(afterCiteGround, false);
+    const kjvFailCc = bodyKjvFail.citation_check as Record<string, unknown>;
+    const bookFailCc = bodyBookFail.citation_check as Record<string, unknown>;
+    const healthyCc = bodyHealthy.citation_check as Record<string, unknown>;
+    const simKjv = derivePredicateSim(kjvFailCc, 'DEFENDER');
+    const simBook = derivePredicateSim(bookFailCc, 'DEFENDER');
+    const simOk = derivePredicateSim(healthyCc, 'DEFENDER');
+    check(
+      'WB-30',
+      'WALL-14700 F1 (BB-6833): failed KJV read AND failed book search both set citation_check.unavailable=true + unavailable_reason (healthy omits it), triggering derive_debate_outcome review block',
+      kjvFailCc?.unavailable === true &&
+        String(kjvFailCc?.unavailable_reason || '').includes('kjv_verses 503 timeout') &&
+        bookFailCc?.unavailable === true &&
+        String(bookFailCc?.unavailable_reason || '').includes('book search 503 timeout') &&
+        healthyCc?.unavailable !== true &&
+        simKjv.block === 'citation check unavailable' &&
+        simKjv.outcome === 'UNGRADED -- REVIEW' &&
+        simBook.block === 'citation check unavailable' &&
+        simBook.outcome === 'UNGRADED -- REVIEW' &&
+        simOk.block === null &&
+        simOk.outcome === 'DEFENDER PREVAILS',
+      `kjvUnavail=${String(kjvFailCc?.unavailable)} bookUnavail=${String(bookFailCc?.unavailable)} healthyUnavail=${String(healthyCc?.unavailable)}`,
+    );
+
+    // WB-31: WALL-14700 F2 (81-book KJV_CANONICAL_BOOKS guard + numeral-safe extractor + defense-in-depth NOT CHECKED)
+    const f2Input = [
+      '1 Matthew 1:18 "before they came together, she was found with child of the Holy Ghost."',
+      '2 Matthew 1:19 "Then Joseph her husband, being a just man"',
+      '2 Matthew 1:20 "Joseph, thou son of David, fear not to take unto thee Mary thy wife"',
+      '3 Luke 1:36 "And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age"',
+      '1 Corinthians 15:38 "But God giveth it a body as it hath pleased him, and to every seed his own body."',
+      '1 Corinthians 15:39 "All flesh is not the same flesh"',
+      'Bare fragment without numeral: Corinthians 15:38 "But God giveth it a body" and Corinthians 15:39 "All flesh is not the same flesh".',
+      'Numbered John: 3 John 1:4 "I have no greater joy than to hear that my children walk in truth."',
+    ].join('\n');
+    const f2Refs = extractVerseRefsFromTexts([f2Input], 50);
+    const f2Keys = f2Refs.map(r => `${r.book} ${r.chapter}:${r.verse}`);
+    const f2KjvRows = [
+      { book: 'Matthew', chapter: 1, verse: 18, text: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.' },
+      { book: 'Matthew', chapter: 1, verse: 19, text: 'Then Joseph her husband, being a just man, and not willing to make her a publick example, was minded to put her away privily.' },
+      { book: 'Matthew', chapter: 1, verse: 20, text: 'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.' },
+      { book: 'Luke', chapter: 1, verse: 36, text: 'And, behold, thy cousin Elisabeth, she hath also conceived a son in her old age: and this is the sixth month with her, who was called barren.' },
+      { book: '1 Corinthians', chapter: 15, verse: 38, text: 'But God giveth it a body as it hath pleased him, and to every seed his own body.' },
+      { book: '1 Corinthians', chapter: 15, verse: 39, text: 'All flesh is not the same flesh: but there is one kind of flesh of men, another flesh of beasts, another of fishes, and another of birds.' },
+      { book: '3 John', chapter: 1, verse: 4, text: 'I have no greater joy than to hear that my children walk in truth.' },
+    ];
+    const f2Scan = scanAndVerifyCitations({ CR3: `LINK 1: SUPPORTED\n[L1] ${f2Input}` }, f2KjvRows, f2Refs);
+    const f2HasFalseNonExist = f2Scan.items.some(it => it.status === 'CITED VERSE DOES NOT EXIST');
+    const f2InvalidStatuses = [
+      resolveMissingVerseStatus('1 Matthew'),
+      resolveMissingVerseStatus('2 Matthew'),
+      resolveMissingVerseStatus('3 Luke'),
+      resolveMissingVerseStatus('Corinthians'),
+      resolveMissingVerseStatus('Hezekiah'),
+    ];
+    const f2ValidMissingStatus = resolveMissingVerseStatus('Genesis');
+    check(
+      'WB-31',
+      'WALL-14700 F2: 81-book KJV_CANONICAL_BOOKS, 6 W1/W4 cases (1 Matthew 1:18..3 Luke 1:36 -> unnumbered, 1 Corinthians 15:38/39 preserved, bare Corinthians rejected) & non-81-book defense-in-depth -> NOT CHECKED (never CITED VERSE DOES NOT EXIST)',
+      KJV_CANONICAL_BOOKS.size === 81 &&
+        f2Keys.includes('Matthew 1:18') &&
+        f2Keys.includes('Matthew 1:19') &&
+        f2Keys.includes('Matthew 1:20') &&
+        f2Keys.includes('Luke 1:36') &&
+        f2Keys.includes('1 Corinthians 15:38') &&
+        f2Keys.includes('1 Corinthians 15:39') &&
+        f2Keys.includes('3 John 1:4') &&
+        !f2Keys.some(k => /^(?:1 Matthew|2 Matthew|3 Luke|Corinthians)\b/.test(k)) &&
+        !f2HasFalseNonExist &&
+        normalizeCanonicalKjvBook('1 Matthew') === null &&
+        normalizeCanonicalKjvBook('Corinthians') === null &&
+        normalizeCanonicalKjvBook('1 Corinthians') === '1 Corinthians' &&
+        normalizeCanonicalKjvBook('Sirach') === 'Sirach (Ecclesiasticus)' &&
+        f2InvalidStatuses.every(st => st === 'NOT CHECKED') &&
+        f2ValidMissingStatus === 'CITED VERSE DOES NOT EXIST',
+      `canonSize=${KJV_CANONICAL_BOOKS.size} keys=${f2Keys.join(',')} falseNonExist=${f2HasFalseNonExist} invalidSt=${f2InvalidStatuses.join(',')}`,
+    );
+
+    // WB-32: WALL-14700 N11 (`#2114`/`#2115`):
+    // 1. Post-verify opp_words/opp_short keeps Challenger verbatim KJV quotes even when Defender quoted the exact same verse in CR1,
+    //    while STILL suppressing false mismatches when Challenger quotes Defender's non-KJV prose.
+    // 2. Non-`isExplicitVerseLine` reverse quotes ("quote" (Ref)) are captured on plain Challenger rounds.
+    // 3. `says` gap verb ("Matthew 1:18 says \"...\"") is accepted cleanly.
+    const n11Kjv = [
+      { book: 'Matthew', chapter: 1, verse: 18, text: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.' },
+      { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh,' },
+    ];
+    const n11Scan = scanAndVerifyCitations(
+      {
+        CR1: [
+          '[L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost."',
+          '[L1] Romans 1:3 "made of the seed of David according to the flesh"',
+          'Defender argued that Joseph knew Mary privately within the espousal before taking her home.',
+        ].join('\n'),
+        DR2: [
+          'Matthew 1:18 says "before they came together, she was found with child of the Holy Ghost."',
+          'Plain reverse quote without layer tag: "made of the seed of David according to the flesh" (Romans 1:3).',
+          'Opponent prose critique: Matthew 1:18 "Joseph knew Mary privately within the espousal before taking her home" is unstated.',
+        ].join('\n'),
+        DR3: [
+          'LINK 1: SUPPORTED',
+          '[L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost."',
+          '[L1] Romans 1:3 "fabricated non-KJV text never written by defender"',
+        ].join('\n'),
+      },
+      n11Kjv,
+      [
+        { book: 'Matthew', chapter: 1, verse: 18 },
+        { book: 'Romans', chapter: 1, verse: 3 },
+      ],
+    );
+    const dr2Matt = n11Scan.items.find(it => it.side === 'CHALLENGER' && it.round === 'R2' && it.ref === 'Matthew 1:18' && it.status === 'MATCHES');
+    const dr2RomRev = n11Scan.items.find(it => it.side === 'CHALLENGER' && it.round === 'R2' && it.ref === 'Romans 1:3' && it.status === 'MATCHES');
+    const dr2OppProseFalseMismatch = n11Scan.items.find(it => it.side === 'CHALLENGER' && it.round === 'R2' && String(it.quote || '').includes('privately within the espousal'));
+    const dr3Matt = n11Scan.items.find(it => it.side === 'CHALLENGER' && it.round === 'R3' && it.ref === 'Matthew 1:18' && it.status === 'MATCHES');
+    const dr3Fab = n11Scan.items.find(it => it.side === 'CHALLENGER' && it.round === 'R3' && it.ref === 'Romans 1:3' && it.status === 'WORDING NOT FOUND IN Romans');
+    check(
+      'WB-32',
+      'WALL-14700 N11: Challenger verbatim KJV quotes repeated after CR1 are kept (DR2 says + plain reverse quote + DR3), opponent prose critique stays suppressed, and genuine DR3 load-bearing misquote is caught',
+      Boolean(dr2Matt) &&
+        Boolean(dr2RomRev) &&
+        !dr2OppProseFalseMismatch &&
+        Boolean(dr3Matt) &&
+        dr3Matt?.load_bearing === true &&
+        Boolean(dr3Fab) &&
+        dr3Fab?.load_bearing === true,
+      `dr2Matt=${Boolean(dr2Matt)} dr2Rev=${Boolean(dr2RomRev)} oppProseSuppressed=${!dr2OppProseFalseMismatch} dr3Matt=${Boolean(dr3Matt)} dr3Fab=${Boolean(dr3Fab)}`,
     );
 
     // WB-27: W4 N3 (quote-stripped K-V side detection) & W4 N4 (computeEffectivePremiseDenominator double-subtraction clamp)

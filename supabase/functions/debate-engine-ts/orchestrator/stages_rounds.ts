@@ -72,8 +72,93 @@ const ROUND_SPECS: ReadonlyArray<{
 const BAR_MARK =
   '[VOID (pkgBAR): a barred move struck by the system. The press this answered counts as unanswered.]';
 
-const VERSE_REF_RE =
-  /\b((?:[1-3]\s+)?(?:Song of Solomon|Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Jude|Revelation))\s+(\d{1,3}):(\d{1,3})(?:\s*[-]\s*(\d{1,3}))?/g;
+/**
+ * Wave B v4 (`WALL-14700 F2`): exact 81 canonical book names present in `public.kjv_verses`
+ * (`SELECT DISTINCT book FROM public.kjv_verses`). Any missing/unmatched key whose book is not
+ * in this set MUST emit `NOT CHECKED` and NEVER `CITED VERSE DOES NOT EXIST`.
+ */
+export const KJV_CANONICAL_BOOKS: ReadonlySet<string> = new Set([
+  '1 Chronicles', '1 Corinthians', '1 Esdras', '1 John', '1 Kings',
+  '1 Maccabees', '1 Peter', '1 Samuel', '1 Thessalonians', '1 Timothy',
+  '2 Chronicles', '2 Corinthians', '2 Esdras', '2 John', '2 Kings',
+  '2 Maccabees', '2 Peter', '2 Samuel', '2 Thessalonians', '2 Timothy',
+  '3 John',
+  'Acts', 'Amos', 'Baruch', 'Bel and the Dragon', 'Colossians', 'Daniel',
+  'Deuteronomy', 'Ecclesiastes', 'Ephesians', 'Esther', 'Exodus', 'Ezekiel',
+  'Ezra', 'Galatians', 'Genesis', 'Habakkuk', 'Haggai', 'Hebrews', 'Hosea',
+  'Isaiah', 'James', 'Jeremiah', 'Job', 'Joel', 'John', 'Jonah', 'Joshua',
+  'Jude', 'Judges', 'Judith', 'Lamentations', 'Letter of Jeremiah',
+  'Leviticus', 'Luke', 'Malachi', 'Mark', 'Matthew', 'Micah', 'Nahum',
+  'Nehemiah', 'Numbers', 'Obadiah', 'Philemon', 'Philippians',
+  'Prayer of Azariah and the Song of the Three Jews', 'Prayer of Manassah',
+  'Proverbs', 'Psalms', 'Rest of Esther', 'Revelation', 'Romans', 'Ruth',
+  'Sirach (Ecclesiasticus)', 'Song of Solomon', 'Susanna', 'Titus', 'Tobit',
+  'Wisdom', 'Zechariah', 'Zephaniah',
+]);
+
+const KJV_BOOK_LOOKUP: ReadonlyMap<string, string> = (() => {
+  const m = new Map<string, string>();
+  for (const b of KJV_CANONICAL_BOOKS) {
+    m.set(b.toLowerCase(), b);
+  }
+  const aliases: Record<string, string> = {
+    psalm: 'Psalms',
+    'song of songs': 'Song of Solomon',
+    canticles: 'Song of Solomon',
+    sirach: 'Sirach (Ecclesiasticus)',
+    ecclesiasticus: 'Sirach (Ecclesiasticus)',
+    'wisdom of solomon': 'Wisdom',
+    revelations: 'Revelation',
+    'prayer of manasseh': 'Prayer of Manassah',
+  };
+  for (const [k, v] of Object.entries(aliases)) {
+    m.set(k, v);
+  }
+  return m;
+})();
+
+/**
+ * Normalizes a candidate book name to its exact 81-book `public.kjv_verses` canonical name,
+ * or returns `null` if it is not a valid canonical KJV book (e.g. `"1 Matthew"`, `"Corinthians"`).
+ */
+export function normalizeCanonicalKjvBook(raw: unknown): string | null {
+  const cleaned = String(raw == null ? '' : raw).trim().replace(/\s+/g, ' ');
+  if (!cleaned) return null;
+  return KJV_BOOK_LOOKUP.get(cleaned.toLowerCase()) ?? null;
+}
+
+// Numeral-safe canonical book regex pattern:
+// - 1/2-numbered books require an explicit leading `1` or `2` (never bare, never `3`).
+// - `John` accepts `1`/`2`/`3` or bare `John` (numbered branch first).
+// - All other unnumbered books never accept a leading numeral (so `"1 Matthew 1:18"` extracts `"Matthew 1:18"`).
+const CANONICAL_BOOK_REGEX_PAT = [
+  '[12]\\s+(?:Chronicles|Corinthians|Esdras|Kings|Maccabees|Peter|Samuel|Thessalonians|Timothy)',
+  '[1-3]\\s+John',
+  'Prayer of Azariah and the Song of the Three Jews',
+  'Sirach \\(Ecclesiasticus\\)',
+  'Bel and the Dragon',
+  'Letter of Jeremiah',
+  'Prayer of Manass[ae]h',
+  'Wisdom of Solomon',
+  'Song of Solomon',
+  'Song of Songs',
+  'Rest of Esther',
+  'Ecclesiasticus',
+  'Deuteronomy', 'Ecclesiastes', 'Lamentations', 'Philippians',
+  'Colossians', 'Galatians', 'Ephesians', 'Leviticus', 'Nehemiah',
+  'Revelation', 'Revelations', 'Zechariah', 'Zephaniah',
+  'Habakkuk', 'Jeremiah', 'Proverbs', 'Canticles',
+  'Ezekiel', 'Genesis', 'Hebrews', 'Malachi', 'Matthew', 'Numbers', 'Obadiah', 'Philemon', 'Susanna',
+  'Baruch', 'Daniel', 'Esther', 'Exodus', 'Haggai', 'Isaiah', 'Joshua', 'Judges', 'Judith', 'Psalms?', 'Romans', 'Sirach', 'Wisdom',
+  'Hosea', 'James', 'Jonah', 'Micah', 'Nahum', 'Titus', 'Tobit',
+  'Acts', 'Amos', 'Ezra', 'Joel', 'John', 'Jude', 'Luke', 'Mark', 'Ruth',
+  'Job',
+].join('|');
+
+const VERSE_REF_RE = new RegExp(
+  `(?<![A-Za-z0-9])(${CANONICAL_BOOK_REGEX_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?`,
+  'g',
+);
 
 const STRONGS_RE = /\b([GH])0*(\d{1,5})\b/g;
 
@@ -85,8 +170,8 @@ export function extractVerseRefsFromTexts(texts: string[], cap = 150): VerseRef[
     VERSE_REF_RE.lastIndex = 0;
     let m: RegExpExecArray | null;
     while ((m = VERSE_REF_RE.exec(s)) !== null) {
-      let book = m[1].trim().replace(/\s+/g, ' ');
-      if (book === 'Psalm') book = 'Psalms';
+      const book = normalizeCanonicalKjvBook(m[1]);
+      if (!book) continue;
       const chapter = Number(m[2]);
       const vStart = Number(m[3]);
       const vEnd = m[4] ? Math.min(vStart + 11, Number(m[4])) : vStart;
@@ -1785,16 +1870,15 @@ export async function stageSynthesis(
 // NEW-TS1-10: Deterministic KJV Citation Scanner & 1611 Verifier
 // ============================================================================
 
-const CITATION_BOOK_PAT =
-  '(?:[1-3]\\s+)?(?:Song of Solomon|Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Jude|Revelation)';
+const CITATION_BOOK_PAT = CANONICAL_BOOK_REGEX_PAT;
 
 const FORWARD_CITE_RE = new RegExp(
-  `\\b(${CITATION_BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?([^"\\u201c\\u201d\\n]{0,34})["\\u201c]([^"\\u201d\\n]{10,320})["\\u201d]`,
+  `(?<![A-Za-z0-9])(${CITATION_BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?([^"\\u201c\\u201d\\n]{0,34})["\\u201c]([^"\\u201d\\n]{10,400})["\\u201d]`,
   'g',
 );
 
 const REVERSE_CITE_RE = new RegExp(
-  `["\\u201c]([^"\\u201d\\n]{12,320})["\\u201d][ \\t]*\\**[ \\t]*(?:\\(\\s*|[-\\u2013\\u2014]+[ \\t]*\\**[ \\t]*)(${CITATION_BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?`,
+  `["\\u201c]([^"\\u201d\\n]{12,400})["\\u201d][ \\t]*\\**[ \\t]*(?:\\(\\s*|[-\\u2013\\u2014]+[ \\t]*\\**[ \\t]*)(?<![A-Za-z0-9])(${CITATION_BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?`,
   'g',
 );
 
@@ -1802,15 +1886,18 @@ const NON_VERSE_LINE_HEAD_RE =
   /^\s*(?:[-*\u2022>]|\d+[.)])?\s*[*_`]*\s*(?:\[L[24]\]|STEP\s*:|ASSUMES\s*:|MEANS\s*:|RULING\b|CLAIM\s*:|DECIDES\b|PREMISE\s+COUNT\s*:|GAPS\s+LEFT\s+OPEN)/i;
 
 const NON_VERSE_GAP_RE =
-  /\b(?:means|meaning|gloss|lexicon|strong(?:'s|\u2019s)?|step|assumes|implies|argues|claims|says|asks|shows|proves|rebuts|[GH]0*\d{2,5})\b/i;
+  /\b(?:means|meaning|gloss|lexicon|strong(?:'s|\u2019s)?|step|assumes|implies|argues|claims|asks|shows|proves|rebuts|[GH]0*\d{2,5})\b/i;
 
 function isValidCiteGap(gap: string): boolean {
   if (NON_VERSE_GAP_RE.test(gap)) return false;
   const cleaned = String(gap || '')
-    .replace(/\[(?:KJV|L[13])\]|\(KJV\)|\bKJV\b/gi, '')
+    .replace(/\[(?:KJV|L[1-4])\]|\(KJV\)|\bKJV\b/gi, '')
     .replace(/\([^()\n]{1,20}\)/g, '')
     .replace(/\bmargin\b/gi, '');
-  return /^[\s*_\])>:,;\u2013\u2014-]*(?:['\u2019]s)?[\s*_(]*$/.test(cleaned);
+  return (
+    /^[\s*_\])>:,;\u2013\u2014-]*(?:['\u2019]s)?[\s*_(]*$/.test(cleaned) ||
+    /^[\s*_\])]*(?:(?:is|was)\s+)?(?:quoted|cited|puts|says|saith|reads|records|writes|declares)\b[\s,:]*[*_(]*$/i.test(cleaned)
+  );
 }
 
 function stripNonVerseLineTail(line: string): string {
@@ -1923,13 +2010,24 @@ export interface CitationScanOptions {
 }
 
 /**
- * Pure deterministic KJV citation scanner & 1611 verifier (`NEW-TS1-10`, Wave B v3 `WALL-14695 (c)`):
+ * Wave B v4 (`WALL-14700 F2` defense-in-depth): resolves the status of a missing verse key.
+ * Any book NOT in the 81-book `KJV_CANONICAL_BOOKS` set MUST emit `NOT CHECKED` and NEVER
+ * `CITED VERSE DOES NOT EXIST`.
+ */
+export function resolveMissingVerseStatus(book: unknown): 'CITED VERSE DOES NOT EXIST' | 'NOT CHECKED' {
+  const canon = normalizeCanonicalKjvBook(book);
+  if (!canon || !KJV_CANONICAL_BOOKS.has(canon)) return 'NOT CHECKED';
+  return 'CITED VERSE DOES NOT EXIST';
+}
+
+/**
+ * Pure deterministic KJV citation scanner & 1611 verifier (`NEW-TS1-10`, Wave B v3/v4 `WALL-14695 (c)` / `WALL-14700`):
  * - Restricts quote scanning to `[L1]`/`[L3]` / `ROWS GIVE:` / `PRESSED WITH:` verse quotes,
  *   skipping `[L2]` lexicon glosses, `[L4]` inferences, and `STEP:`/`ASSUMES:`/`MEANS:` prose.
  * - Handles 1611 margin annotations (`[Heb. ...]`), italic brackets, and ellipsis-split fragments.
  * - Emits exact live n8n `Quote Report` statuses: `MATCHES`, `MATCHES (MARGIN)`,
- *   `CITED VERSE DOES NOT EXIST`, `WORDS ARE AT <ref>`, `WORDING DIFFERS FROM <ref>`, and
- *   `WORDING NOT FOUND IN <book>` (matching Postgres `derive_debate_outcome`).
+ *   `CITED VERSE DOES NOT EXIST`, `WORDS ARE AT <ref>`, `WORDING DIFFERS FROM <ref>`,
+ *   `WORDING NOT FOUND IN <book>`, and `NOT CHECKED` (for non-canonical books).
  * - Computes `not_checked` over unique cited refs (never `citedRefs.length - totalQuoteInstances`).
  * - Formats a clean `citation_block` for neutral judge prompts (stored inside `citation_check`).
  */
@@ -1940,7 +2038,8 @@ export function scanAndVerifyCitations(
   defenderNewVersesAudit?: string | null,
   opts?: CitationScanOptions,
 ): CitationScanAndVerifyResult {
-  const normBookName = (b: unknown): string => String(b || '').trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ');
+  const normBookName = (b: unknown): string =>
+    normalizeCanonicalKjvBook(b) || String(b || '').trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ');
   const kjvMap = new Map<string, string>();
   const bookRowsMap = new Map<string, VerseRow[]>();
   const seenBookRow = new Set<string>();
@@ -2002,6 +2101,13 @@ export function scanAndVerifyCitations(
   };
   const pendingBookQueries: Array<{ book: string; pattern: string }> = [];
   const seenBookQuery = new Set<string>();
+  const recordBookQuery = (qObj: { book: string; pattern: string } | null): void => {
+    if (!qObj) return;
+    const qk = `${qObj.book.toLowerCase()}|${qObj.pattern}`;
+    if (seenBookQuery.has(qk)) return;
+    seenBookQuery.add(qk);
+    pendingBookQueries.push(qObj);
+  };
 
   const classifyQuote = (
     book: string,
@@ -2011,20 +2117,15 @@ export function scanAndVerifyCitations(
     ref: string,
     quote: string,
     kjv: string,
-  ): string => {
-    if (!kjv) return 'CITED VERSE DOES NOT EXIST';
+  ): { status: string; bookQuery: { book: string; pattern: string } | null } => {
+    if (!kjv) return { status: resolveMissingVerseStatus(book), bookQuery: null };
     const rawStatus = matchesKjvContiguousOrMargin(quote, kjv);
-    if (rawStatus.startsWith('MATCHES')) return rawStatus;
+    if (rawStatus.startsWith('MATCHES')) return { status: rawStatus, bookQuery: null };
     const q = words3(unGlossQuoteAgainstKjv(quote, kjv));
+    let bookQuery: { book: string; pattern: string } | null = null;
     if (q.length > 0) {
       const pattern = buildBookPattern(q);
-      if (pattern) {
-        const qk = `${book.toLowerCase()}|${pattern}`;
-        if (!seenBookQuery.has(qk)) {
-          seenBookQuery.add(qk);
-          pendingBookQueries.push({ book, pattern });
-        }
-      }
+      if (pattern) bookQuery = { book, pattern };
     }
     const citedWords = new Set(words3(kjv));
     const citedScore = q.length > 0 ? q.filter(w => citedWords.has(w)).length / q.length : 0;
@@ -2052,12 +2153,15 @@ export function scanAndVerifyCitations(
       best.verse >= v1 &&
       best.verse <= endV;
     if (best && bs >= 0.75) {
-      return inRange ? `WORDING DIFFERS FROM ${ref}` : `WORDS ARE AT ${best.book} ${best.chapter}:${best.verse}`;
+      return {
+        status: inRange ? `WORDING DIFFERS FROM ${ref}` : `WORDS ARE AT ${best.book} ${best.chapter}:${best.verse}`,
+        bookQuery,
+      };
     }
     if (opts?.bookSearchFailed) {
-      return `WORDING DIFFERS FROM ${ref}`;
+      return { status: `WORDING DIFFERS FROM ${ref}`, bookQuery };
     }
-    return `WORDING NOT FOUND IN ${book}`;
+    return { status: `WORDING NOT FOUND IN ${book}`, bookQuery };
   };
 
   const roundEntries: Array<{ side: 'DEFENDER' | 'CHALLENGER'; round: string; roundLabel: string; text: string }> = [
@@ -2102,7 +2206,8 @@ export function scanAndVerifyCitations(
   let checked = 0;
   let matches = 0;
 
-  // Exact port of live n8n `Citation Scan L40-50` OPP / OPPW / OPPS opponent-quotation exclusion
+  // Exact port of live n8n `Citation Scan L40-50` OPP / OPPW / OPPS + `Quote Report L21` post-verify filter
+  // (`WALL-14700 N11`: NEVER drop verbatim KJV `MATCHES` just because the opponent quoted the same verse earlier!)
   const qfNorm = (s: string): string =>
     foldKjvCitation(s).replace(/["']/g, '').replace(/\s+/g, ' ').trim();
   const qWords = (s: string): string[] => qfNorm(s).split(/[^a-z0-9]+/).filter(Boolean);
@@ -2113,47 +2218,57 @@ export function scanAndVerifyCitations(
       .map(qWords)
       .filter(w => w.length > 0),
   );
-  const isOpponentQuote = (ri: number, rawQuote: string): boolean => {
+  const checkOppWords = (ri: number, rawQuote: string): boolean => {
     const parts = String(rawQuote)
       .split(/(?:\u2026|\.\.\.)(?!:)/)
       .map(p => qfNorm(p).replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, ''))
       .filter(Boolean);
-    if (parts.join(' ').length >= 12) {
-      const oppw = roundEntries.some((x, j) => {
-        if (j >= ri || x.side === roundEntries[ri].side) return false;
-        let at = 0;
-        for (const p of parts) {
-          const k = fullRoundFold[j].indexOf(p, at);
-          if (k < 0) return false;
-          at = k + p.length;
-        }
-        return true;
-      });
-      if (oppw) return true;
-    }
+    if (parts.join(' ').length < 12) return false;
+    return roundEntries.some((x, j) => {
+      if (j >= ri || x.side === roundEntries[ri].side) return false;
+      let at = 0;
+      for (const p of parts) {
+        const k = fullRoundFold[j].indexOf(p, at);
+        if (k < 0) return false;
+        at = k + p.length;
+      }
+      return true;
+    });
+  };
+  const checkOppShort = (ri: number, rawQuote: string): boolean => {
     const qw = qWords(String(rawQuote).replace(/(?:\u2026|\.\.\.)(?!:)/g, ' '));
-    if (qw.length >= 6) {
-      const opps = roundEntries.some((x, j) => {
-        if (j >= ri || x.side === roundEntries[ri].side) return false;
-        return sentRoundWords[j].some(w => {
-          for (let st = 0; st < w.length; st++) {
-            if (w[st] !== qw[0]) continue;
-            let k = 1;
-            let e = st;
-            for (let i = st + 1; i < w.length && k < qw.length; i++) {
-              if (w[i] === qw[k]) {
-                k++;
-                e = i;
-              }
+    if (qw.length < 6) return false;
+    return roundEntries.some((x, j) => {
+      if (j >= ri || x.side === roundEntries[ri].side) return false;
+      return sentRoundWords[j].some(w => {
+        for (let st = 0; st < w.length; st++) {
+          if (w[st] !== qw[0]) continue;
+          let k = 1;
+          let e = st;
+          for (let i = st + 1; i < w.length && k < qw.length; i++) {
+            if (w[i] === qw[k]) {
+              k++;
+              e = i;
             }
-            if (k === qw.length && e - st + 1 <= 2 * qw.length) return true;
           }
-          return false;
-        });
+          if (k === qw.length && e - st + 1 <= 2 * qw.length) return true;
+        }
+        return false;
       });
-      if (opps) return true;
-    }
-    return false;
+    });
+  };
+  const shouldKeepClassifiedItem = (
+    ri: number,
+    quote: string,
+    status: string,
+    citeForm: boolean,
+    loadBearing: boolean,
+  ): boolean => {
+    if (status.startsWith('MATCHES') || status === 'NOT CHECKED') return true;
+    if (!citeForm && !loadBearing) return false;
+    if (checkOppWords(ri, quote)) return false;
+    if (checkOppShort(ri, quote) && status.startsWith('WORDING NOT FOUND IN ')) return false;
+    return true;
   };
 
   for (let ri = 0; ri < roundEntries.length; ri++) {
@@ -2185,6 +2300,7 @@ export function scanAndVerifyCitations(
       const lineBasePos = effectiveLineStart + (trimDelta >= 0 ? trimDelta : 0);
 
       let matchedOnLine = false;
+      const forwardQuoteStarts = new Set<number>();
       FORWARD_CITE_RE.lastIndex = 0;
       let m: RegExpExecArray | null;
       while ((m = FORWARD_CITE_RE.exec(scanLine)) !== null) {
@@ -2193,32 +2309,36 @@ export function scanAndVerifyCitations(
           break;
         }
         const gap = m[5] || '';
-        if (!isValidCiteGap(gap)) continue;
-        const book = m[1].trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ');
+        const citeForm = isValidCiteGap(gap);
+        const book = normBookName(m[1]);
         const ch = Number(m[2]);
         const v1 = Number(m[3]);
         const v2 = m[4] ? Number(m[4]) : v1;
         const quote = m[6].trim();
         lastCitedRef = { book, ch, v1, v2 };
-        if (isOpponentQuote(ri, quote)) continue;
+        const openQuoteIdx = m.index + m[0].length - m[6].length - 2;
         if (opts?.kjvFetchFailed) continue;
         const ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
         const kjv = getKjvRange(book, ch, v1, v2);
         if (!kjv && !isRangeInFetchedSet(book, ch, v1, v2)) continue;
 
+        const quotePos = lineBasePos + m.index + m[0].length - m[6].length - 1;
+        const lbInfo = computeLoadBearing(re.text, re.roundLabel, quotePos);
+        const { status, bookQuery } = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
+        if (!shouldKeepClassifiedItem(ri, quote, status, citeForm, lbInfo.load_bearing)) continue;
+
         const dedup = `${re.round}|${ref.toLowerCase()}|${foldKjvCitation(quote).slice(0, 60)}`;
         if (seenPairs.has(dedup)) continue;
         seenPairs.add(dedup);
+        forwardQuoteStarts.add(openQuoteIdx);
+        recordBookQuery(bookQuery);
 
         checked++;
         matchedOnLine = true;
         for (let v = v1; v <= Math.min(v1 + 11, v2); v++) {
           checkedRefKeys.add(`${book} ${ch}:${v}`.toLowerCase());
         }
-        const status = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
         if (status.startsWith('MATCHES')) matches++;
-        const quotePos = lineBasePos + m.index + m[0].length - m[6].length - 1;
-        const lbInfo = computeLoadBearing(re.text, re.roundLabel, quotePos);
         items.push({
           ref,
           side: re.side,
@@ -2230,37 +2350,41 @@ export function scanAndVerifyCitations(
         });
       }
 
-      if (isExplicitVerseLine && items.length < ITEM_CAP) {
+      if (items.length < ITEM_CAP) {
         REVERSE_CITE_RE.lastIndex = 0;
         while ((m = REVERSE_CITE_RE.exec(scanLine)) !== null) {
           if (items.length >= ITEM_CAP) {
             overCap = true;
             break;
           }
+          if (forwardQuoteStarts.has(m.index)) continue;
           const quote = m[1].trim();
-          const book = m[2].trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ');
+          const book = normBookName(m[2]);
           const ch = Number(m[3]);
           const v1 = Number(m[4]);
           const v2 = m[5] ? Number(m[5]) : v1;
           lastCitedRef = { book, ch, v1, v2 };
-          if (isOpponentQuote(ri, quote)) continue;
           if (opts?.kjvFetchFailed) continue;
           const ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
           const kjv = getKjvRange(book, ch, v1, v2);
           if (!kjv && !isRangeInFetchedSet(book, ch, v1, v2)) continue;
 
+          const lbInfo = computeLoadBearing(re.text, re.roundLabel, lineBasePos + m.index + 1);
+          const citeForm = !/\d/.test(quote);
+          const { status, bookQuery } = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
+          if (!shouldKeepClassifiedItem(ri, quote, status, citeForm, lbInfo.load_bearing)) continue;
+
           const dedup = `${re.round}|${ref.toLowerCase()}|${foldKjvCitation(quote).slice(0, 60)}`;
           if (seenPairs.has(dedup)) continue;
           seenPairs.add(dedup);
+          recordBookQuery(bookQuery);
 
           checked++;
           matchedOnLine = true;
           for (let v = v1; v <= Math.min(v1 + 11, v2); v++) {
             checkedRefKeys.add(`${book} ${ch}:${v}`.toLowerCase());
           }
-          const status = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
           if (status.startsWith('MATCHES')) matches++;
-          const lbInfo = computeLoadBearing(re.text, re.roundLabel, lineBasePos + m.index + 1);
           items.push({
             ref,
             side: re.side,
@@ -2283,7 +2407,6 @@ export function scanAndVerifyCitations(
             break;
           }
           const quote = bq[1].trim();
-          if (isOpponentQuote(ri, quote)) continue;
           const kjv = getKjvRange(lastCitedRef.book, lastCitedRef.ch, lastCitedRef.v1, lastCitedRef.v2);
           if (!kjv) continue;
           const rawStatus = matchesKjvContiguousOrMargin(quote, kjv);
@@ -2316,8 +2439,10 @@ export function scanAndVerifyCitations(
   for (const k of uniqueCitedKeys) {
     if (!checkedRefKeys.has(k)) notChecked++;
   }
-  const mismatches = checked - matches;
-  const mismatchItems = items.filter(it => !String(it.status || '').startsWith('MATCHES'));
+  const mismatchItems = items.filter(
+    it => !String(it.status || '').startsWith('MATCHES') && it.status !== 'NOT CHECKED',
+  );
+  const mismatches = mismatchItems.length;
   const blockLines: string[] = opts?.kjvFetchFailed
     ? [
         `KJV CITATION CHECK (1611 KJV): NOT CHECKED (${opts.kjvFetchError ? `readVersesByRefs fetch failed: ${opts.kjvFetchError}` : 'kjv_verses unavailable'}).`,
@@ -2771,6 +2896,11 @@ export async function stageGrounding(
       ).synth_verdict
     : [];
   const l2WordsChecked = owRows.length + lxRows.length + l2Cr4.total_l2_tags + l2Dr4.total_l2_tags;
+  // Wave B v4 (`WALL-14700 F1` / `BB-6833`): set `citation_check.unavailable = true` whenever the
+  // KJV read or book-wide `Find Words` lookup fails so Postgres `derive_debate_outcome` lines 226-228
+  // forces a prevail to `UNGRADED -- REVIEW` / `citation check unavailable` (fail-closed).
+  const citationUnavailableReason = kjvFetchError ?? bookSearchError ?? null;
+  const citationUnavailable = citationUnavailableReason !== null;
 
   return {
     ...cp,
@@ -2825,6 +2955,12 @@ export async function stageGrounding(
         citation_block: cite.citation_block,
         l2chk_block: l2chkBlock,
         not_counted_l2: notCountedL2,
+        ...(citationUnavailable
+          ? {
+              unavailable: true,
+              unavailable_reason: citationUnavailableReason,
+            }
+          : {}),
         ...(kjvFetchError ? { kjv_fetch_error: kjvFetchError } : {}),
         ...(bookSearchError ? { book_search_error: bookSearchError } : {}),
       },
