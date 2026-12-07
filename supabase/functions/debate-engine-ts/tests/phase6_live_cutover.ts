@@ -94,7 +94,7 @@ async function main(): Promise<void> {
   console.log(`=== Phase 6: Standalone Live TS Cutover (v${SERVICE_VERSION}) ===`);
 
   // P6-0: Version & handler count
-  check('P6-0a SERVICE_VERSION is 0.9.9', SERVICE_VERSION === '0.10.0', SERVICE_VERSION);
+  check('P6-0a SERVICE_VERSION is >= 0.11.0', SERVICE_VERSION === '0.11.0', SERVICE_VERSION);
   check('P6-0b SUPPORTED_HANDLERS count stays 20', SUPPORTED_HANDLERS.length === 20, `${SUPPORTED_HANDLERS.length}`);
 
   // P6-1: Verbatim Rev 50 Neutral Panel Prompts & Rulings 382/383 isolation
@@ -137,22 +137,22 @@ async function main(): Promise<void> {
     `leaks=${dgLeak.length} msgs=${judgeMsgs.length}`,
   );
 
-  // P6-2: OBJ-11 + pkgREC 4-Message Judge Enforcer & Reread prefix-cache byte-identity
+  // P6-2: NEW-TS2-5 2-Message [system, user] Judge Enforcer & Reread prefix-cache byte-identity
   const jeBatch1 = buildJudgeEnforcerMessages(sampleRounds, 'ITEM E1 (E-ANS): check 1', 'P1: seed of David');
   const jeBatch2 = buildJudgeEnforcerMessages(sampleRounds, 'ITEM E2 (E-COL): check 2', 'P2: espousal');
   const rrBatch = buildRereadMessages(sampleRounds, 'ITEM E1: second reading');
   check(
-    'P6-2 OBJ-11 + pkgREC 4-message Judge Enforcer & Reread share byte-identical messages[0..2] cache prefix',
-    jeBatch1.length === 4 &&
-      jeBatch2.length === 4 &&
-      rrBatch.length === 4 &&
+    'P6-2 NEW-TS2-5 2-message [system, user] Judge Enforcer & Reread share byte-identical messages[0] system cache prefix',
+    jeBatch1.length === 2 &&
+      jeBatch2.length === 2 &&
+      rrBatch.length === 2 &&
+      jeBatch1[0].role === 'system' &&
+      jeBatch1[1].role === 'user' &&
+      rrBatch[0].role === 'system' &&
+      rrBatch[1].role === 'user' &&
       jeBatch1[0].content === jeBatch2[0].content &&
-      jeBatch1[1].content === jeBatch2[1].content &&
-      jeBatch1[2].content === jeBatch2[2].content &&
       jeBatch1[0].content === rrBatch[0].content &&
-      jeBatch1[1].content === rrBatch[1].content &&
-      jeBatch1[2].content === rrBatch[2].content &&
-      jeBatch1[3].content !== jeBatch2[3].content,
+      jeBatch1[1].content !== jeBatch2[1].content,
   );
 
   // P6-3: runPanelPayloadsForSeat deterministic B7 (REV50-2) + unquoted footing (REV50-4)
@@ -563,7 +563,7 @@ async function main(): Promise<void> {
   check(
     'P6-11 Authenticated HTTP Router /health, /v1/debate/start, /v1/debate/step, /v1/debate/status/:run_token + fail-closed 401 verified',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.10.0' &&
+      healthJson.service_version === SERVICE_VERSION &&
       unauthResp.status === 401 &&
       (startResp.status === 200 || startResp.status === 202) &&
       tok.length > 0 &&
@@ -1390,7 +1390,7 @@ async function main(): Promise<void> {
       check(
         'P6-22 (#1696 Vercel routes & dual auth) /api/debate/health|start|status(?run_token & /:run_token), x-odv1-key + Bearer, trimmed process.env, fail-closed 503',
         vHealthResp.status === 200 &&
-          vHealthJson.service_version === '0.10.0' &&
+          vHealthJson.service_version === SERVICE_VERSION &&
           vHealthJson.runtime === 'vercel-fluid-node' &&
           vBadKeyResp.status === 401 &&
           vFailClosedResp.status === 503 &&

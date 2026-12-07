@@ -332,6 +332,13 @@ export async function stageSingleRound(
       if (pinMisses.length) {
         retryNoteParts.push('PIN CHECK: ' + pinMisses.join('; '));
       }
+      const fullReissueNote =
+        roundKey === 'D3'
+          ? "REISSUE THE COMPLETE ROUND IN FULL: include EVERY Defender LINK 1..N answer block (responding to every premise listed against the defender in [DR2]) AND the complete CHALLENGER'S UNSUPPORTED-L4 PREMISES section. Do NOT emit a partial patch or omit any LINK block."
+          : roundKey === 'C3'
+            ? 'REISSUE THE COMPLETE ROUND IN FULL: include EVERY Challenger LINK 1..N answer block (responding to every premise listed against the challenger in [CR3]). Do NOT emit a partial patch or omit any LINK block.'
+            : `REISSUE THE COMPLETE ROUND ${roundKey} IN FULL with the violation(s) fixed. Do NOT emit a partial patch or drop existing sections.`;
+      retryNoteParts.push(fullReissueNote);
       const retryUserMsg = {
         role: 'user',
         content: retryNoteParts.join('\n\n') || `Correct violations (${resendReasons.join(', ')}) in round ${roundKey} and reissue cleanly.`,
@@ -402,10 +409,120 @@ export async function stageSingleRound(
   };
 }
 
+export interface RetryRoundGuardResult {
+  text: string;
+  preserved: boolean;
+  reason: string | null;
+  first_links: number;
+  retry_links: number;
+}
+
+const LINK_BLOCK_HEAD_RE =
+  /^\s*(?:#+\s*)?(?:\*\*)?(?:(?:DEFENDER|CHALLENGER)\s+)?LINK\s+(\d+)\b/gim;
+const CHAL_UNSUP_HEAD_RE = /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i;
+
+function countDistinctLinkBlocks(text: string): number {
+  const nums = new Set<string>();
+  const s = String(text || '');
+  LINK_BLOCK_HEAD_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = LINK_BLOCK_HEAD_RE.exec(s)) !== null) {
+    nums.add(m[1]);
+  }
+  return nums.size;
+}
+
+/**
+ * NEW-TS2-1 (`ROUND_D3B` / `ROUND_C3B` Link-Preservation Guard):
+ * Prevents a `*B` retry reply from wiping valid `LINK 1..N` answer blocks (or
+ * `CHALLENGER'S UNSUPPORTED-L4 PREMISES` on `D3`) when a model answers a retry
+ * note with only a partial section (Run TS2 `ODV1-mxcfzigv-32uyyl4x` `ROUND_D3B`).
+ */
+export function guardRetryRoundReplacement(
+  roundKey: RoundKey,
+  firstText: string,
+  retryText: string,
+): RetryRoundGuardResult {
+  const first = String(firstText || '');
+  const retry = String(retryText || '');
+  const firstLinks = countDistinctLinkBlocks(first);
+  const retryLinks = countDistinctLinkBlocks(retry);
+
+  if (!retry.trim()) {
+    return {
+      text: first,
+      preserved: true,
+      reason: `ROUND_${roundKey}B returned empty text; preserving first draft`,
+      first_links: firstLinks,
+      retry_links: retryLinks,
+    };
+  }
+
+  if (roundKey === 'D3') {
+    const firstHasChal = CHAL_UNSUP_HEAD_RE.test(first);
+    const retryHasChal = CHAL_UNSUP_HEAD_RE.test(retry);
+
+    if (firstLinks >= 1 && retryLinks === 0 && retryHasChal) {
+      const chalIdx = first.search(CHAL_UNSUP_HEAD_RE);
+      const preservedLinkPrefix = (chalIdx > 0 ? first.slice(0, chalIdx) : first).trim();
+      return {
+        text: `${preservedLinkPrefix}\n\n${retry.trim()}`,
+        preserved: true,
+        reason: `ROUND_D3B omitted all ${firstLinks} Defender LINK block(s); merged preserved LINK 1..${firstLinks} from first draft with retry CHALLENGER'S UNSUPPORTED-L4 PREMISES`,
+        first_links: firstLinks,
+        retry_links: retryLinks,
+      };
+    }
+
+    if (firstLinks >= 1 && (retryLinks === 0 || (firstLinks >= 2 && retryLinks < firstLinks))) {
+      return {
+        text: first,
+        preserved: true,
+        reason: `ROUND_D3B dropped Defender LINK blocks (${retryLinks}/${firstLinks}); preserving first draft for BAR.strike`,
+        first_links: firstLinks,
+        retry_links: retryLinks,
+      };
+    }
+
+    if (firstHasChal && !retryHasChal) {
+      const chalIdx = first.search(CHAL_UNSUP_HEAD_RE);
+      const preservedChal = chalIdx >= 0 ? first.slice(chalIdx).trim() : '';
+      if (preservedChal) {
+        return {
+          text: `${retry.trim()}\n\n${preservedChal}`,
+          preserved: true,
+          reason: "ROUND_D3B omitted CHALLENGER'S UNSUPPORTED-L4 PREMISES; appended preserved section from first draft",
+          first_links: firstLinks,
+          retry_links: retryLinks,
+        };
+      }
+    }
+  } else if (roundKey === 'C3') {
+    if (firstLinks >= 1 && (retryLinks === 0 || (firstLinks >= 2 && retryLinks < firstLinks))) {
+      return {
+        text: first,
+        preserved: true,
+        reason: `ROUND_C3B dropped Challenger LINK blocks (${retryLinks}/${firstLinks}); preserving first draft for BAR.strike`,
+        first_links: firstLinks,
+        retry_links: retryLinks,
+      };
+    }
+  }
+
+  return {
+    text: retry,
+    preserved: false,
+    reason: null,
+    first_links: firstLinks,
+    retry_links: retryLinks,
+  };
+}
+
 /**
  * Dedicated checkpointed `*B` retry stage (`ROUND_D1B..ROUND_C4B`).
- * Executes ONLY the single retry LLM call and post-retry `BAR.strike` so no
- * serverless invocation ever stacks two long-running LLM calls in one wall-clock budget.
+ * Executes ONLY the single retry LLM call, applies NEW-TS2-1 LINK preservation guard,
+ * and runs post-retry `BAR.strike` so no serverless invocation ever stacks two
+ * long-running LLM calls in one wall-clock budget.
  */
 export async function stageSingleRoundRetry(
   cp: DebateCheckpoint,
@@ -439,7 +556,11 @@ export async function stageSingleRoundRetry(
     messages: retryMsgs,
   });
 
-  let finalText = retryRes.text;
+  const guarded = guardRetryRoundReplacement(roundKey, pending.first_text, retryRes.text);
+  if (guarded.preserved && guarded.reason) {
+    console.warn(`[debate-engine-ts] ${guarded.reason}`);
+  }
+  let finalText = guarded.text;
   const callCosts = [
     ...cp.call_costs,
     toCallCostEntry(`ROUND_${roundKey}B`, seatCfg.seat, seatCfg.api_model, retryRes),

@@ -289,10 +289,26 @@ export function buildJudgeEnforcerRoundsPrefix(
 }
 
 /**
- * Builds the 4-message cache-aligned Judge Enforcer request (OBJ-11 + pkgREC):
- *   system: JUDGE_ENFORCER_SYS + JUDGE_ENFORCER_JAGR
- *   user:   JUDGE_ENFORCER_RULES + roundsPrefix
- *   assistant: fixed ack
+ * Exact v0.11.0 (`NEW-TS2-5`) unified Enforcer system prefix shared byte-for-byte
+ * across Judge Enforcer and Second-Reading (Reread) calls so `messages[0]` holds
+ * the entire >65k-token stable prefix (rules + rounds) for OpenAI/Grok auto-caching.
+ */
+export function buildEnforcerSystemPrefix(
+  rounds: Record<string, string | null | undefined>,
+): string {
+  return (
+    JUDGE_ENFORCER_SYS +
+    JUDGE_ENFORCER_JAGR +
+    '\n\n' +
+    JUDGE_ENFORCER_RULES +
+    '\n\n' +
+    buildJudgeEnforcerRoundsPrefix(rounds)
+  );
+}
+
+/**
+ * Builds the 2-message `[system, user]` cache-aligned Judge Enforcer request (`NEW-TS2-5`):
+ *   system: JUDGE_ENFORCER_SYS + JUDGE_ENFORCER_JAGR + JUDGE_ENFORCER_RULES + roundsPrefix
  *   user:   items batch (with POINTS AT ISSUE if present)
  */
 export function buildJudgeEnforcerMessages(
@@ -302,9 +318,7 @@ export function buildJudgeEnforcerMessages(
 ): Array<{ role: string; content: string }> {
   const pai = pointsAtIssue && pointsAtIssue.trim() ? `POINTS AT ISSUE:\n${pointsAtIssue.trim()}\n\n` : '';
   return [
-    { role: 'system', content: JUDGE_ENFORCER_SYS + JUDGE_ENFORCER_JAGR },
-    { role: 'user', content: JUDGE_ENFORCER_RULES + '\n\n' + buildJudgeEnforcerRoundsPrefix(rounds) },
-    { role: 'assistant', content: 'Understood. Send the judge items to check against the debate record.' },
+    { role: 'system', content: buildEnforcerSystemPrefix(rounds) },
     { role: 'user', content: pai + itemsText },
   ];
 }
@@ -352,16 +366,15 @@ export function buildSendBackUserPrompt(
 }
 
 /**
- * Builds the exact Rev 50 Second-Reading (Reread) Enforcer messages.
+ * Builds the 2-message `[system, user]` Second-Reading (Reread) Enforcer messages (`NEW-TS2-5`),
+ * sharing a byte-identical `messages[0]` system prefix with `buildJudgeEnforcerMessages`.
  */
 export function buildRereadMessages(
   rounds: Record<string, string | null | undefined>,
   itemsBlock: string,
 ): Array<{ role: string; content: string }> {
   return [
-    { role: 'system', content: JUDGE_ENFORCER_SYS + JUDGE_ENFORCER_JAGR },
-    { role: 'user', content: JUDGE_ENFORCER_RULES + '\n\n' + buildJudgeEnforcerRoundsPrefix(rounds) },
-    { role: 'assistant', content: 'Understood. Send the judge items to check against the debate record.' },
+    { role: 'system', content: buildEnforcerSystemPrefix(rounds) },
     { role: 'user', content: REREAD_HEAD + '\n\n' + itemsBlock },
   ];
 }

@@ -837,23 +837,32 @@ export async function stagePanelCuring(
 }
 
 /**
- * Stage 15 (`ENFORCERS`):
+ * Shared Stage 15 / Alternate Enforcer runner (`NEW-TS2-3` + `NEW-TS2-5`):
  * 1. Runs K-S3 Cure Follow-Up Enforcer (honoring Rev 45 v2 Trim D-d1).
- * 2. Runs real 4-message cached Judge Enforcer (`JUDGE_ENFORCER`, `buildJudgeEnforcerMessages`)
- *    over extracted `E-ANS`/`E-COL`/`E-PREM`/`E-HOLD`/`E-RES` items from seated judgments.
- * 3. Populates `outcome.sb_items` on each judge seat from enforcer `DISAGREE` rows so
- *    `stageSendbackRereadGate` executes live Send-Back -> Reread -> Gate!
+ * 2. Runs the 2-message cached Judge Enforcer (`buildJudgeEnforcerMessages`, shared
+ *    `${run_token}:judge_enforcer:${enf.seat}` cache key) over extracted `E-ANS`/`E-COL`/
+ *    `E-PREM`/`E-HOLD`/`E-KEY`/`E-RES` items for all active seats in `seatOutcomes`.
+ * 3. Populates `sb_items` on each seat from enforcer `DISAGREE` rows and tags every
+ *    logged row with `seat_role: seatRole` (`panel` or `alternate`).
  */
-export async function stageEnforcers(
+async function runJudgeEnforcerForSeats(
   cp: DebateCheckpoint,
-  transports?: OrchestratorTransports,
-): Promise<DebateCheckpoint> {
-  const newCosts = [...cp.call_costs];
-  const newLogs = [...cp.enforcer_log];
+  seatOutcomes: JudgeSeatOutcome[],
+  transports: OrchestratorTransports | undefined,
+  seatRole: 'panel' | 'alternate',
+  stagePrefix: string,
+): Promise<{
+  outcomes: JudgeSeatOutcome[];
+  logs: EnforcerLogEntry[];
+  costs: CallCostEntry[];
+}> {
+  const newCosts: CallCostEntry[] = [];
+  const newLogs: EnforcerLogEntry[] = [];
   const enf = cp.seats?.enforcer || null;
+  const activeSeats = seatOutcomes.filter(j => !j.removed);
 
   // 1. K-S3 Cure Follow-Up Enforcer (Trim D-d1)
-  const ks3Items = cp.panel_judgments.flatMap(j =>
+  const ks3Items = activeSeats.flatMap(j =>
     j.drv_items.filter(it => it.rule === 'K-S3' && it.live !== false),
   );
   const ks3Expected = ks3Items.map((_, idx) => `K${idx + 1}.1`);
@@ -865,29 +874,37 @@ export async function stageEnforcers(
       .join('\n\n');
     const msgs = buildEnforcerFollowupMessages(itemsText);
     const res = await transports.llm.call({
-      stage: 'ENFORCERS',
+      stage: stagePrefix === 'PANEL' ? 'ENFORCERS' : `${stagePrefix}_KS3_ENFORCER`,
       seat: enf.seat,
       fam: enf.fam,
       model: enf.api_model,
       max_tokens: seatMaxTokens(enf),
+      timeout_ms: PANEL_CALL_TIMEOUT_MS,
       cache_key: cacheKey,
       conv_id: cacheKey,
       messages: msgs,
     });
     ks3Reply = res.text;
-    newCosts.push(toCallCostEntry('ENFORCERS', enf.seat, enf.api_model, res));
+    newCosts.push(
+      toCallCostEntry(
+        stagePrefix === 'PANEL' ? 'ENFORCERS' : `${stagePrefix}_KS3_ENFORCER`,
+        enf.seat,
+        enf.api_model,
+        res,
+      ),
+    );
   }
-  const ks3Audit = runEnforcerAudit(cp.panel_judgments, ks3Expected, ks3Reply, cp.run_token, 'panel');
+  const ks3Audit = runEnforcerAudit(activeSeats, ks3Expected, ks3Reply, cp.run_token, seatRole);
   for (const l of ks3Audit.logs) newLogs.push(l);
 
-  // 2. Core Substantive Judge Enforcer (4-message cached prefix via buildJudgeEnforcerMessages)
-  const jeItems = extractJudgeEnforcerItems(cp.panel_judgments);
+  // 2. Core Substantive Judge Enforcer (2-message cached prefix via buildJudgeEnforcerMessages)
+  const jeItems = extractJudgeEnforcerItems(activeSeats);
   const seatSbMap = new Map<string, Array<Record<string, unknown>>>();
   if (jeItems.length > 0 && transports && enf) {
     const cacheKey = `${cp.run_token}:judge_enforcer:${enf.seat}`;
     const hasEKey = jeItems.some(it => it.rule === 'E-KEY');
     const eKeyNote = hasEKey
-      ? 'RULE E-KEY (a KEYSTONE line): verify that the keystone grade (STANDS, BROKEN, or WITHDRAWN) agrees with this judge\'s own collision lines on the last declared link D<n> and with Commitments 1, 8, 13, and 15; AGREE when it follows, DISAGREE with RIGHT: STANDS | BROKEN | DOES NOT FOLLOW when it does not.\n\n'
+      ? "RULE E-KEY (a KEYSTONE line): verify that the keystone grade (STANDS, BROKEN, or WITHDRAWN) agrees with this judge's own collision lines on the last declared link D<n> and with Commitments 1, 8, 13, and 15; AGREE when it follows, DISAGREE with RIGHT: STANDS | BROKEN | DOES NOT FOLLOW when it does not.\n\n"
       : '';
     const itemsText =
       eKeyNote +
@@ -895,18 +912,22 @@ export async function stageEnforcers(
         .map(it => `ITEM ${it.id} (${it.rule}; seat ${it.seat}):\n${it.line}`)
         .join('\n\n');
     const msgs = buildJudgeEnforcerMessages(cp.rounds, itemsText);
+    const enfStage = stagePrefix === 'PANEL' ? 'JUDGE_ENFORCER' : `${stagePrefix}_ENFORCER`;
+    const enfT0 = Date.now();
     const res = await transports.llm.call({
-      stage: 'JUDGE_ENFORCER',
+      stage: enfStage,
       seat: enf.seat,
       fam: enf.fam,
       model: enf.api_model,
       max_tokens: seatMaxTokens(enf),
+      timeout_ms: PANEL_CALL_TIMEOUT_MS,
       cache_key: cacheKey,
       conv_id: cacheKey,
       messages: msgs,
     });
-    newCosts.push(toCallCostEntry('JUDGE_ENFORCER', enf.seat, enf.api_model, res));
-    const jeAudit = runEnforcerAudit(cp.panel_judgments, jeItems, res.text, cp.run_token, 'panel');
+    logSlotProgress(enfStage, enf.seat, 'enforcer', Date.now() - enfT0, true, `items=${jeItems.length}`);
+    newCosts.push(toCallCostEntry(enfStage, enf.seat, enf.api_model, res));
+    const jeAudit = runEnforcerAudit(activeSeats, jeItems, res.text, cp.run_token, seatRole);
     for (const l of jeAudit.logs) {
       if (l.item !== 'ENFORCER_FOLLOWUP') newLogs.push(l);
     }
@@ -924,7 +945,7 @@ export async function stageEnforcers(
     }
   }
 
-  const updatedPanel = cp.panel_judgments.map(j => {
+  const updated = seatOutcomes.map(j => {
     const added = seatSbMap.get(j.seat);
     if (!added || added.length === 0) return j;
     return {
@@ -933,11 +954,27 @@ export async function stageEnforcers(
     };
   });
 
+  return { outcomes: updated, logs: newLogs, costs: newCosts };
+}
+
+/**
+ * Stage 15 (`ENFORCERS`):
+ * 1. Runs K-S3 Cure Follow-Up Enforcer (honoring Rev 45 v2 Trim D-d1).
+ * 2. Runs real 2-message cached Judge Enforcer (`JUDGE_ENFORCER`, `buildJudgeEnforcerMessages`)
+ *    over extracted `E-ANS`/`E-COL`/`E-PREM`/`E-HOLD`/`E-KEY`/`E-RES` items from seated judgments.
+ * 3. Populates `outcome.sb_items` on each judge seat from enforcer `DISAGREE` rows so
+ *    `stageSendbackRereadGate` executes live Send-Back -> Reread -> Gate!
+ */
+export async function stageEnforcers(
+  cp: DebateCheckpoint,
+  transports?: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const enfRes = await runJudgeEnforcerForSeats(cp, cp.panel_judgments, transports, 'panel', 'PANEL');
   return {
     ...cp,
-    panel_judgments: updatedPanel,
-    enforcer_log: newLogs,
-    call_costs: newCosts,
+    panel_judgments: enfRes.outcomes,
+    enforcer_log: [...cp.enforcer_log, ...enfRes.logs],
+    call_costs: [...cp.call_costs, ...enfRes.costs],
     stage_cursor: 'SENDBACK_REREAD_GATE',
   };
 }
@@ -1533,7 +1570,7 @@ async function runAlternatePass(
   const stageT0 = Date.now();
   logSlotProgress(stageName, 'all', 'start', 0, true, `seats=${acceptedPool.length}`);
 
-  const altOutcomes = await Promise.all(
+  const curedAlts = await Promise.all(
     acceptedPool.map(async ({ seatCfg, pe: altPe }) => {
       const msgs = buildSeatJudgeMessages(cp, seatCfg.seat, altPe);
       const jT0 = Date.now();
@@ -1552,9 +1589,22 @@ async function runAlternatePass(
       const cured = await cureSingleSeat(cp, audited.outcome, transports, `${stageName}_CURE`, 'alternate');
       for (const c of cured.costs) newCosts.push(c);
       for (const l of cured.logs) newLogs.push(l);
+      return cured.outcome;
+    }),
+  );
+
+  // NEW-TS2-3 (`operational_doc §27` parity): run full Stage 15 Judge Enforcer (`seat_role='alternate'`)
+  // on cured alternate seats BEFORE Send-Back, Reread, and Gate, reusing the warmed judge_enforcer cache.
+  const enfAlt = await runJudgeEnforcerForSeats(cp, curedAlts, transports, 'alternate', stageName);
+  for (const c of enfAlt.costs) newCosts.push(c);
+  for (const l of enfAlt.logs) newLogs.push(l);
+
+  const altOutcomes = await Promise.all(
+    enfAlt.outcomes.map(async altOutcome => {
+      if (altOutcome.removed) return altOutcome;
       const gated = await runSeatSendBackAndGate(
         cp,
-        cured.outcome,
+        altOutcome,
         transports,
         'alternate',
         stageName,

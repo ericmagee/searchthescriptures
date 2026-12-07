@@ -302,11 +302,31 @@ export function b7Refs(s: unknown): Set<string> {
   return o;
 }
 
+const B7_REF_LIST_PAT =
+  '(?:[1-3]\\s)?[A-Z][a-z]+\\s+\\d+:\\d+(?:\\s*(?:,|and|&)\\s*(?:[1-3]\\s)?[A-Z][a-z]+\\s+\\d+:\\d+)*';
+
+const B7_POST_EXCLUDE_A_RE = new RegExp(
+  `(?:^|[;,.(]\\s*)\\b${B7_REF_LIST_PAT}\\s+(?:(?:is|are|was|were)\\s+)?(?:answered|met|meets|satisfied|spared|excluded)\\b[^.;)\\n]*?\\b(?:not\\s+counted|no\\s+part\\s+of\\s+this\\s+count|excluded|spared|not\\s+relied\\s+on|dropped\\s+from\\s+(?:this|the)\\s+count)\\b`,
+  'gi',
+);
+
+const B7_POST_EXCLUDE_B_RE = new RegExp(
+  `(?:^|[;,.(]\\s*)\\b${B7_REF_LIST_PAT}\\s*(?:[,:-]\\s*|(?:is|are|was|were)\\s+)?(?:not\\s+counted|excluded\\s+from\\s+(?:this|the)\\s+count|no\\s+part\\s+of\\s+this\\s+count|answered\\s*,?\\s*not\\s+counted)\\b`,
+  'gi',
+);
+
+const B7_PRE_EXCLUDE_RE = new RegExp(
+  `\\b(?:not(?:\\s+(?:on|from|because\\s+of|over|counting|counted\\s+on))?|rather\\s+than(?:\\s+(?:on|from))?|instead\\s+of(?:\\s+(?:on|from))?|apart\\s+from|excluding|spared\\s+on)\\s+${B7_REF_LIST_PAT}`,
+  'gi',
+);
+
 /**
- * Matches live Rev 41 `LIB[2493]` `segClean` / `gRefs`: strips concessive
- * `while/whereas/although/though ... meets/answered/stands` clauses and
- * negative reference qualifiers (`not/rather than/instead of/apart from <ref>`)
- * before extracting verse refs from a CONCEDED LINKS segment.
+ * Matches live Rev 41 `LIB[2493]` `segClean` / `gRefs` + NEW-TS2-2 post-verse exclusion fix:
+ * strips concessive `while/whereas/although/though ... meets/answered/stands` clauses,
+ * pre-verse negative qualifiers (`not/rather than/instead of/apart from <ref>`), and
+ * post-verse exclusion clauses (`Acts 1:8 answered, not counted`,
+ * `Acts 1:8 is answered and is no part of this count`,
+ * `Luke 2:27 and Luke 2:33 answered, not counted`) before extracting counted verse refs.
  */
 export function b7SegClean(s: unknown): string {
   return String(s || '')
@@ -316,10 +336,9 @@ export function b7SegClean(s: unknown): string {
       /,?\s*\b(?:while|whereas|although|though)\b(?![^.;\n\u2014\u2013]*\b(?:not|never|no|misses|fails|unanswered)\b)[^.;\n\u2014\u2013]*?\b(?:meet|meets|answered|stands?)\b[^.;\n\u2014\u2013]*/gi,
       '',
     )
-    .replace(
-      /\b(?:not(?:\s+(?:on|from|because\s+of|over))?|rather\s+than(?:\s+(?:on|from))?|instead\s+of(?:\s+(?:on|from))?|apart\s+from)\s+(?:(?:[1-3]\s)?[A-Z][a-z]+\s+\d+:\d+(?:\s*(?:,|and|&)\s*(?:[1-3]\s)?[A-Z][a-z]+\s+\d+:\d+)*)/g,
-      '',
-    );
+    .replace(B7_POST_EXCLUDE_A_RE, '')
+    .replace(B7_POST_EXCLUDE_B_RE, '')
+    .replace(B7_PRE_EXCLUDE_RE, '');
 }
 
 export function b7GRefs(s: unknown): Set<string> {
@@ -397,23 +416,55 @@ function b7ChkTo(
     if (sd !== p.side) {
       return { ok: false, kind: 'CL', why: "the CHANGE TO is the other side's CONCEDED LINKS line" };
     }
-    const still = h[2].split(/(?=\bpremises?\s+\d+)/i).some(seg => {
-      const m = seg.match(/^premises?\s+(\d+)/i);
-      return Boolean(m && Number(m[1]) === Number(p.n) && /\bUNEXHIBITED\b/i.test(seg));
-    });
-    if (!still && bnsLocked) {
+    const stillSeg =
+      h[2].split(/(?=\bpremises?\s+\d+)/i).find(seg => {
+        const m = seg.match(/^premises?\s+(\d+)/i);
+        return Boolean(m && Number(m[1]) === Number(p.n) && /\bUNEXHIBITED\b/i.test(seg));
+      }) || null;
+    if (!stillSeg) {
+      if (bnsLocked) {
+        return {
+          ok: false,
+          kind: 'CL',
+          why: `premise ${p.n} is locked UNEXHIBITED by ASSUME-CHECK (both_not_stated) and cannot be dropped via CONCEDED LINKS`,
+        };
+      }
       return {
-        ok: false,
+        ok: true,
         kind: 'CL',
-        why: `premise ${p.n} is locked UNEXHIBITED by ASSUME-CHECK (both_not_stated) and cannot be dropped via CONCEDED LINKS`,
+        why: `the CHANGE TO no longer counts premise ${p.n} UNEXHIBITED`,
       };
     }
+
+    // NEW-TS2-2 (multi-witness premise fix): when a premise carries multiple pressed witnesses,
+    // excluding every flagged MEETS ref while retaining at least one other counted witness ref
+    // cures the E-B7 contradiction cleanly (gateEvaluateReply also verifies zero remaining MEETS
+    // hits on T2 via b7Diff('', T2, rounds)).
+    const offendingRefs = new Set((p.refs || []).map(r => String(r || '').toLowerCase()).filter(Boolean));
+    if (offendingRefs.size > 0) {
+      const keptRefs = [...b7GRefs(stillSeg)];
+      const stillCitesOffending = keptRefs.filter(r => offendingRefs.has(r));
+      const otherRemainingRefs = keptRefs.filter(r => !offendingRefs.has(r));
+      if (stillCitesOffending.length === 0 && otherRemainingRefs.length > 0) {
+        return {
+          ok: true,
+          kind: 'CL',
+          why: `the CHANGE TO excludes ${p.verses || 'the MEETS witness(es)'} from premise ${p.n}'s counted witnesses while retaining other counted witness(es) (${otherRemainingRefs.join(', ')})`,
+        };
+      }
+      if (stillCitesOffending.length > 0) {
+        return {
+          ok: false,
+          kind: 'CL',
+          why: `the CHANGE TO still counts premise ${p.n} UNEXHIBITED on ${stillCitesOffending.join(', ')}`,
+        };
+      }
+    }
+
     return {
-      ok: !still,
+      ok: false,
       kind: 'CL',
-      why: still
-        ? `the CHANGE TO still counts premise ${p.n} UNEXHIBITED`
-        : `the CHANGE TO no longer counts premise ${p.n} UNEXHIBITED`,
+      why: `the CHANGE TO still counts premise ${p.n} UNEXHIBITED`,
     };
   }
 

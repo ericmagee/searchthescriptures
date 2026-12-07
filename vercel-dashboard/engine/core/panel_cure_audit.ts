@@ -86,6 +86,17 @@ const QUOTED_VERSE_RE = new RegExp(
   'g',
 );
 
+/**
+ * NEW-TS2-4: Strict KJV quote-audit matcher requiring a tight quote-intro gap
+ * (`(?:\s*\(KJV\))?(?:\s*[:,])?\s+`) with ZERO intervening `--`, `)`, `;`, `|`, `.`,
+ * `MEANS:`, `ANSWER:`, `AT ISSUE:`, or prose words. Eliminates all 310 Run TS2
+ * false-positive `K-KJV` rows while catching genuine misquotes.
+ */
+const KJV_AUDIT_QUOTED_VERSE_RE = new RegExp(
+  `\\b(${BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?(?:\\s*\\(KJV\\))?(?:\\s*[:,])?\\s+(["\\u201c])([^"\\u201d\\n]{6,320})["\\u201d]`,
+  'g',
+);
+
 const REVERSE_QUOTED_VERSE_RE = new RegExp(
   `["\\u201c]([^"\\u201d\\n]{8,320})["\\u201d]\\s*(?:\\(\\s*|[-\\u2013\\u2014]+\\s*)(${BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})`,
   'g',
@@ -300,19 +311,26 @@ function parseLinkCountFromDr2(dr2: string | undefined): Map<number, number> {
   return map;
 }
 
-function extractCountedPremiseNumsFromLine(line: string): number[] {
+export function extractCountedPremiseNumsFromLine(line: string): number[] {
   const out: number[] = [];
   const clean = line.replace(/[*_`]+/g, '');
   const colonIdx = clean.indexOf(':');
   const body = colonIdx >= 0 ? clean.slice(colonIdx + 1) : clean;
+  // NEW-TS2-6: short-circuit when the leading conceded count is 0 (prevents trailing
+  // "No link is CONCEDED (stated)" prose from falsely marking the last spared premise as counted).
+  if (/^\s*0\b/.test(body)) return [];
   // Split into segments around Premise N mentions and check whether each is UNEXHIBITED/CONCEDED (not SPARED/VOID)
   const segments = body.split(/(?=\bPremises?\s+\d)/i);
   for (const seg of segments) {
     const head = seg.match(/^Premises?\s+([\d,\s]+(?:and\s+\d+)?)/i);
     if (!head) continue;
+    const segBody = seg.replace(
+      /\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED)\b[^.;\n]*/gi,
+      '',
+    );
     const isSparedOrVoid =
-      /\b(?:SPARED|VOID)\b/i.test(seg) && !/\b(?:UNEXHIBITED|CONCEDED)\b/i.test(seg);
-    const isCounted = /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(seg);
+      /\b(?:SPARED|VOID)\b/i.test(segBody) && !/\b(?:UNEXHIBITED|CONCEDED)\b/i.test(segBody);
+    const isCounted = /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(segBody);
     if (!isCounted || isSparedOrVoid) continue;
     for (const nm of head[1].matchAll(/\d+/g)) {
       const n = Number(nm[0]);
@@ -322,21 +340,55 @@ function extractCountedPremiseNumsFromLine(line: string): number[] {
   return out;
 }
 
+function unGlossKjvQuote(quote: string, kjvText: string): string {
+  const cv = ` ${foldKjv(kjvText)} `;
+  return String(quote || '').replace(/\[([^\]]*)\]|\(([^)]*)\)/g, (_all, a, b) => {
+    const inner = foldKjv(a !== undefined ? a : b);
+    return inner && cv.includes(` ${inner} `) ? ` ${inner} ` : ' ';
+  });
+}
+
 function kjvMatchesQuote(quote: string, kjvText: string): boolean {
   const cv = ` ${foldKjv(kjvText)} `;
   const cleanQuote = String(quote || '').replace(/\[[^\]]*:[^\]]*\]/g, ' ');
   const segs = cleanQuote
     .split(/\s*(?:\.{3}|\u2026|\[\.\.\.\])\s*/)
-    .map(seg => foldKjv(seg))
+    .map(seg => foldKjv(unGlossKjvQuote(seg, kjvText)))
     .filter(Boolean);
   if (segs.length === 0) return false;
-  let pos = 0;
-  for (const seg of segs) {
-    const idx = cv.indexOf(` ${seg} `, pos);
-    if (idx < 0) return false;
-    pos = idx + seg.length + 1;
+  const checkInOrder = (hay: string, parts: string[]): boolean => {
+    let pos = 0;
+    for (const seg of parts) {
+      const idx = hay.indexOf(` ${seg} `, pos);
+      if (idx < 0) return false;
+      pos = idx + seg.length + 1;
+    }
+    return true;
+  };
+  if (checkInOrder(cv, segs)) return true;
+  // Support 1611 margin annotations `[key: alt]` matching stages_rounds.ts citation verifier
+  const marginSegs = String(quote || '')
+    .split(/\s*(?:\.{3}|\u2026|\[\.\.\.\])\s*/)
+    .map(seg => foldKjv(seg))
+    .filter(Boolean);
+  for (const mm of String(kjvText).matchAll(/\[([^\]:]*):([^\]]*)\]/g)) {
+    const keyPart = mm[1];
+    const altRaw = mm[2];
+    const altClean = altRaw.replace(/^\s*(?:or|Heb|Gr|Chald|that is)\b[.,:]*\s*/i, '');
+    if (
+      checkInOrder(` ${foldKjv(`${keyPart} ${altRaw}`)} `, marginSegs) ||
+      checkInOrder(` ${foldKjv(altRaw)} `, marginSegs) ||
+      checkInOrder(` ${foldKjv(altClean)} `, marginSegs)
+    ) {
+      return true;
+    }
+    const kf = foldKjv(keyPart);
+    if (kf && cv.includes(` ${kf} `)) {
+      const swapped = cv.replace(` ${kf} `, ` ${foldKjv(altClean)} `);
+      if (checkInOrder(swapped, marginSegs)) return true;
+    }
   }
-  return true;
+  return false;
 }
 
 /**
@@ -577,9 +629,14 @@ export function runDeterministicCureAudit(
       const keyNum = Number(km[1]);
       const premToLink = parseLinkCountFromDr2(rounds.DR2);
       const countedPrems = extractCountedPremiseNumsFromLine(dConcLine);
-      const directLinkHit = new RegExp(`\\bLINK\\s+${keyNum}\\b[^;\\n]*\\b(?:UNEXHIBITED|CONCEDED|WITHDRAWN)\\b`, 'i').test(
-        dConcLine.replace(/[*_`]+/g, ''),
-      );
+      const dConcStripped = dConcLine
+        .replace(/[*_`]+/g, '')
+        .replace(/\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED|WITHDRAWN)\b[^.;\n]*/gi, '');
+      const directLinkHit =
+        dConc > 0 &&
+        new RegExp(`\\bLINK\\s+${keyNum}\\b[^;\\n]*\\b(?:UNEXHIBITED|CONCEDED|WITHDRAWN)\\b`, 'i').test(
+          dConcStripped,
+        );
       const mappedPrem = countedPrems.find(p => premToLink.get(p) === keyNum);
       if (directLinkHit || mappedPrem !== undefined) {
         pushItem(
@@ -915,11 +972,18 @@ export function runDeterministicCureAudit(
       continue;
     }
 
-    // 2. Stale RULING -- Premise N (<side>) / <side> Premise N -- UNEXHIBITED/CONCEDED contradicting spared premise
+    // 2. Stale RULING -- Premise N (<side>) / <side> Premise N / Premise N against the <side> -- UNEXHIBITED/CONCEDED
     const premSubjA = subj.match(/^Premise\s+(\d+)\s*\(\s*(defender|challenger)\s*\)/i);
     const premSubjB = subj.match(/^(defender|challenger)\s+Premise\s+(\d+)\b/i);
-    const premNum = premSubjA ? Number(premSubjA[1]) : premSubjB ? Number(premSubjB[2]) : null;
-    const premSideRaw = premSubjA ? premSubjA[2] : premSubjB ? premSubjB[1] : null;
+    const premSubjC = subj.match(/^Premise\s+(\d+)\s+against\s+the\s+(defender|challenger)\b/i);
+    const premNum = premSubjA
+      ? Number(premSubjA[1])
+      : premSubjB
+        ? Number(premSubjB[2])
+        : premSubjC
+          ? Number(premSubjC[1])
+          : null;
+    const premSideRaw = premSubjA ? premSubjA[2] : premSubjB ? premSubjB[1] : premSubjC ? premSubjC[2] : null;
     if (
       premNum !== null &&
       premSideRaw &&
@@ -945,26 +1009,42 @@ export function runDeterministicCureAudit(
     }
   }
 
-  // K-KJV (TRIAL): verify KJV quotes in judgment when kjvMap is available
+  // K-KJV (TRIAL): verify KJV quotes in judgment when kjvMap is available (`NEW-TS2-4` tightened regex)
   if (opts.kjvMap) {
-    QUOTED_VERSE_RE.lastIndex = 0;
-    let qm: RegExpExecArray | null;
     const seenKjv = new Set<string>();
-    while ((qm = QUOTED_VERSE_RE.exec(judgeText)) !== null) {
-      const ref = normRef(qm[1], qm[2], qm[3]);
-      const quote = qm[4].trim();
-      const kjvText = lookupKjv(opts.kjvMap, ref);
-      if (!kjvText) continue;
-      const dedupKey = `${ref}|${quote.slice(0, 40).toLowerCase()}`;
-      if (seenKjv.has(dedupKey)) continue;
-      seenKjv.add(dedupKey);
-      if (!kjvMatchesQuote(quote, kjvText)) {
-        pushItem('K-KJV', {
-          side: 'JUDGE',
-          link: `KJV QUOTE ${ref}`,
-          line: `[${ref}] "${quote.slice(0, 120)}" differs from 1611 KJV`,
-          why: `TRIAL K-KJV: quote for ${ref} does not match 1611 KJV text`,
-        });
+    for (const rawLine of rawLines) {
+      KJV_AUDIT_QUOTED_VERSE_RE.lastIndex = 0;
+      let qm: RegExpExecArray | null;
+      while ((qm = KJV_AUDIT_QUOTED_VERSE_RE.exec(rawLine)) !== null) {
+        const openQuote = qm[5];
+        // Guard against closing straight quote inside an already-open quoted string (e.g. `id=72117`)
+        if (openQuote === '"') {
+          const priorStraight = (rawLine.slice(0, qm.index).match(/"/g) || []).length;
+          if (priorStraight % 2 === 1) continue;
+        }
+        const book = qm[1];
+        const ch = Number(qm[2]);
+        const v1 = Number(qm[3]);
+        const v2 = qm[4] ? Math.min(v1 + 11, Number(qm[4])) : v1;
+        const ref = `${normRef(book, ch, v1)}${v2 > v1 ? `-${v2}` : ''}`;
+        const quote = qm[6].trim();
+        let kjvText = '';
+        for (let v = v1; v <= v2; v++) {
+          const t = lookupKjv(opts.kjvMap, normRef(book, ch, v));
+          if (t) kjvText = kjvText ? `${kjvText} ${t}` : t;
+        }
+        if (!kjvText) continue;
+        const dedupKey = `${ref}|${quote.slice(0, 40).toLowerCase()}`;
+        if (seenKjv.has(dedupKey)) continue;
+        seenKjv.add(dedupKey);
+        if (!kjvMatchesQuote(quote, kjvText)) {
+          pushItem('K-KJV', {
+            side: 'JUDGE',
+            link: `KJV QUOTE ${ref}`,
+            line: `[${ref}] "${quote.slice(0, 120)}" differs from 1611 KJV`,
+            why: `TRIAL K-KJV: quote for ${ref} does not match 1611 KJV text`,
+          });
+        }
       }
     }
   }

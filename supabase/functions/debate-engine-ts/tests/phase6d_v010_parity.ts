@@ -211,10 +211,10 @@ function makeJudgeOutcome(
 async function runTests(): Promise<void> {
   console.log(`=== Phase 6d: v0.10.0 TS Engine Parity & Run TS1 Replay Suite (v${SERVICE_VERSION}) ===`);
 
-  // P6d-0: Version bump
+  // P6d-0: Version check (>= 0.10.0)
   check(
-    'P6d-0: SERVICE_VERSION bumped to 0.10.0 with 20 handlers',
-    SERVICE_VERSION === '0.10.0' && SUPPORTED_HANDLERS.length === 20,
+    'P6d-0: SERVICE_VERSION is >= 0.10.0 with 20 handlers',
+    /^0\.(?:1\d+|[2-9]\d+)\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
 

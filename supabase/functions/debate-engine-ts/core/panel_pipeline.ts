@@ -39,6 +39,7 @@ import {
 import {
   applyCureReplyEdits,
   checkStandingCountSync,
+  extractCountedPremiseNumsFromLine,
   runDeterministicCureAudit,
   type DeterministicCureAuditOptions,
 } from './panel_cure_audit.ts';
@@ -52,6 +53,7 @@ import {
   sbApply,
   shouldInjectAssumeSendBack,
   syncAppliedPairMentions,
+  syncKeystoneRulingCard,
   syncOpeningVerdictProse,
   type SendBackItemSpec,
 } from './sendback.ts';
@@ -599,6 +601,243 @@ export function runSendBackBuild(
   };
 }
 
+export interface PostSendBackSyncResult {
+  text: string;
+  updated_cards: number;
+  retracted_forced: number;
+  clause_synced: boolean;
+  opening_synced: boolean;
+  keystone_card_synced: boolean;
+}
+
+/**
+ * NEW-TS2-6 (`pkgRCD` post-send-back / post-gate housekeeping):
+ * 1. Updates stale `RULING -- Challenger/Defender premise N -- UNEXHIBITED`,
+ *    `RULING -- Premise N against the defender/challenger -- UNEXHIBITED`, and bare
+ *    `RULING -- Premise N -- UNEXHIBITED` cards whenever the final `CONCEDED LINKS` /
+ *    `CHALLENGER CONCEDED LINKS` line spares that premise (Run TS2 Terra 1360 L125/135,
+ *    Qwen 4 Max L110/116/122).
+ * 2. Updates stale `RULING -- D<i> vs C<j> -- DEFENDER/CHALLENGER LINK BROKEN` cards and
+ *    retracts stale `FORCED: D<i> vs C<j>` lines when `COLLISION POINTS` cleared the pair
+ *    to `UNDERDETERMINED` or `STANDS` (Qwen 4 Max L28/30/33, L128/134/140).
+ * 3. Syncs stale `RULING -- KEYSTONE D<n>` cards against `KEYSTONE: D<n> -- STANDS|BROKEN`
+ *    (Qwen 4 Max L146/150).
+ * 4. Syncs stale `CLAUSE: ... n=<n> w=<w> k=<k>` and opening `BROKEN/PARTIAL/HELD` Line 1
+ *    prose against actual post-send-back `k`, `w`, `n`, keystone, and defense standing
+ *    (Qwen 4 Max L1 & L17).
+ */
+export function syncPostSendBackJudgmentLines(
+  rawText: string,
+  opts?: {
+    movedPairs?: Array<{ pair: string; old_grade: string; new_grade: string; sid: string }>;
+    origVerdict?: string | null;
+  },
+): PostSendBackSyncResult {
+  let text = String(rawText || '');
+  let textLines = text.split('\n');
+  let updatedCards = 0;
+  let retractedForced = 0;
+  let clauseSynced = false;
+  let openingSynced = false;
+  let keystoneCardSynced = false;
+
+  const movedPairs = opts?.movedPairs || [];
+  if (movedPairs.length > 0) {
+    const synced = syncAppliedPairMentions(textLines, movedPairs);
+    if (synced.updated_count > 0) {
+      textLines = synced.lines;
+      updatedCards += synced.updated_count;
+    }
+  }
+
+  const finalPairGrades = extractPairGradesFromText(textLines.join('\n'));
+  const dConcLine = textLines.find(l => /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i.test(l));
+  const cConcLine = textLines.find(l => /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i.test(l));
+  const defCounted = dConcLine ? new Set(extractCountedPremiseNumsFromLine(dConcLine)) : null;
+  const chalCounted = cConcLine ? new Set(extractCountedPremiseNumsFromLine(cConcLine)) : null;
+
+  const syncCardAppliedLine = (cardIdx: number, newGrade: string): void => {
+    for (let j = cardIdx + 1; j < textLines.length && j <= cardIdx + 8; j++) {
+      const al = textLines[j];
+      const alClean = al.replace(/[*_`]+/g, '').trim();
+      if (!alClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(al)) break;
+      if (/^APPLIED\s*:/i.test(alClean)) {
+        const nw = al.replace(
+          /;\s*so\s+[^.;\n]*\b(?:UNEXHIBITED|CONCEDED|BROKEN|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN)\b[^.;\n]*\.?/i,
+          `; so ${newGrade} (pkgRCD).`,
+        );
+        if (nw !== al) textLines[j] = nw;
+        break;
+      }
+    }
+  };
+
+  for (let idx = 0; idx < textLines.length; idx++) {
+    const raw = textLines[idx];
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+
+    // 1. Retract stale FORCED: D<i> vs C<j> when pair is no longer LINK BROKEN
+    const fm = clean.match(/^FORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    if (fm) {
+      const pairKey = `${fm[1].toUpperCase()} VS ${fm[2].toUpperCase()}`;
+      const actual = finalPairGrades[pairKey];
+      if (actual && actual !== 'DEFENDER LINK BROKEN' && actual !== 'CHALLENGER LINK BROKEN') {
+        textLines[idx] = `RETRACTED: FORCED ${fm[1].toUpperCase()} vs ${fm[2].toUpperCase()} (superseded after send-back: pair is now ${actual}; pkgRCD)`;
+        retractedForced++;
+      }
+      continue;
+    }
+
+    const rHeader = clean.match(
+      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)\s*(.+?)\s*(?:--|\u2014|\u2013)\s*(.+)$/i,
+    );
+    if (!rHeader) continue;
+    const subj = rHeader[1].trim();
+    const rGrade = rHeader[2].trim().replace(/\s+/g, ' ').toUpperCase();
+
+    // 2. Stale collision RULING card contradicting COLLISION POINTS
+    const colM = subj.match(/^(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    if (colM && /\bBROKEN\b/.test(rGrade)) {
+      const pairKey = `${colM[1].toUpperCase()} VS ${colM[2].toUpperCase()}`;
+      const actual = finalPairGrades[pairKey];
+      const rulingBroken = rGrade.includes('CHALLENGER LINK BROKEN')
+        ? 'CHALLENGER LINK BROKEN'
+        : 'DEFENDER LINK BROKEN';
+      if (actual && actual !== rulingBroken) {
+        textLines[idx] = raw.replace(
+          /((?:--|\u2014|\u2013)\s*)(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?BROKEN\b/i,
+          `$1${actual} (pkgRCD)`,
+        );
+        syncCardAppliedLine(idx, actual);
+        updatedCards++;
+      }
+      continue;
+    }
+
+    // 3. Stale premise RULING card (explicit side or bare) contradicting final CONCEDED LINKS
+    if (/\b(?:UNEXHIBITED|CONCEDED)\b/.test(rGrade) && !/\b(?:SPARED|VOID)\b/.test(rGrade)) {
+      const mExplicitA = subj.match(/^(defender|challenger)\s+Premise\s+(\d+)\b/i);
+      const mExplicitB = subj.match(/^Premise\s+(\d+)\s*\(\s*(defender|challenger)\s*\)/i);
+      const mExplicitC = subj.match(/^Premise\s+(\d+)\s+against\s+the\s+(defender|challenger)\b/i);
+      const mBare = !mExplicitA && !mExplicitB && !mExplicitC ? subj.match(/^Premise\s+(\d+)\b/i) : null;
+
+      let side: 'DEFENDER' | 'CHALLENGER' | null = null;
+      let pNum: number | null = null;
+      if (mExplicitA) {
+        side = /^d/i.test(mExplicitA[1]) ? 'DEFENDER' : 'CHALLENGER';
+        pNum = Number(mExplicitA[2]);
+      } else if (mExplicitB) {
+        side = /^d/i.test(mExplicitB[2]) ? 'DEFENDER' : 'CHALLENGER';
+        pNum = Number(mExplicitB[1]);
+      } else if (mExplicitC) {
+        side = /^d/i.test(mExplicitC[2]) ? 'DEFENDER' : 'CHALLENGER';
+        pNum = Number(mExplicitC[1]);
+      } else if (mBare) {
+        pNum = Number(mBare[1]);
+        const cands: Array<'DEFENDER' | 'CHALLENGER'> = [];
+        if (defCounted && !defCounted.has(pNum)) cands.push('DEFENDER');
+        if (chalCounted && !chalCounted.has(pNum)) cands.push('CHALLENGER');
+        if (cands.length > 0) {
+          side = disambiguateBarePremiseCardSide(textLines, idx, pNum, cands);
+        }
+      }
+
+      if (side && pNum !== null) {
+        const countedSet = side === 'DEFENDER' ? defCounted : chalCounted;
+        if (countedSet && !countedSet.has(pNum)) {
+          textLines[idx] = raw.replace(/\b(?:UNEXHIBITED|CONCEDED(?:\s*\([^)]*\))?)\b/i, 'SPARED (pkgRCD)');
+          syncCardAppliedLine(idx, 'SPARED');
+          updatedCards++;
+        }
+      }
+    }
+  }
+
+  text = textLines.join('\n');
+
+  // 4. Sync stale RULING -- KEYSTONE D<n> card against KEYSTONE line
+  const keystoneLine = textLines.find(l => /^\s*[*_`]*KEYSTONE\s*:/i.test(l));
+  const km = keystoneLine
+    ?.replace(/[*_`]+/g, '')
+    .trim()
+    .match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
+  if (km && (km[2].toUpperCase() === 'STANDS' || km[2].toUpperCase() === 'BROKEN')) {
+    const syncedKey = syncKeystoneRulingCard(text, km[1].toUpperCase(), km[2].toUpperCase() as 'STANDS' | 'BROKEN');
+    if (syncedKey !== text) {
+      text = syncedKey;
+      textLines = text.split('\n');
+      keystoneCardSynced = true;
+      updatedCards++;
+    }
+  }
+
+  // 5. Recompute CLAUSE and Line 1 opening verdict summary when actual k/w/standing disagree
+  let actualDefBroken = 0;
+  let actualWithdrawn = 0;
+  for (const grade of Object.values(finalPairGrades)) {
+    if (grade === 'DEFENDER LINK BROKEN') actualDefBroken++;
+  }
+  for (const raw of textLines) {
+    if (/^\s*[*_`]*D\d+\s*:\s*WITHDRAWN\b/i.test(raw)) actualWithdrawn++;
+  }
+  const defStandLine = textLines.find(l => /^\s*[*_`]*DEFENSE\s+STANDING\s*:/i.test(l));
+  const defStand =
+    defStandLine?.replace(/[*_`]+/g, '').match(/DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1]?.toUpperCase() ||
+    null;
+  const keyState = km ? km[2].toUpperCase() : null;
+
+  const clauseIdx = textLines.findIndex(l => /^\s*[*_`]*CLAUSE\s*:/i.test(l));
+  let derivedVerdict: 'BROKEN' | 'PARTIAL' | 'HELD' | null = null;
+  if (clauseIdx >= 0) {
+    const clClean = textLines[clauseIdx].replace(/[*_`]+/g, '').trim();
+    const clM = clClean.match(/^CLAUSE\s*:\s*(BROKEN-1|BROKEN-2|PARTIAL-1|PARTIAL-2|HELD-1)\b/i);
+    const nm = clClean.match(/\bn\s*=\s*(\d+)/i);
+    const wm = clClean.match(/\bw\s*=\s*(\d+)/i);
+    const km2 = clClean.match(/\bk\s*=\s*(\d+)/i);
+    if (clM && nm && km2) {
+      const nVal = Number(nm[1]);
+      const wVal = actualWithdrawn;
+      const kVal = actualDefBroken;
+      const oldTag = clM[1].toUpperCase();
+      const oldW = wm ? Number(wm[1]) : 0;
+      const oldK = Number(km2[1]);
+      let wantTag: 'BROKEN-1' | 'BROKEN-2' | 'PARTIAL-1' | 'PARTIAL-2' | 'HELD-1';
+      if (kVal >= 1) wantTag = 'BROKEN-1';
+      else if ((nVal > 0 && 2 * wVal > nVal) || keyState === 'WITHDRAWN') wantTag = 'BROKEN-2';
+      else if (wVal >= 1) wantTag = 'PARTIAL-1';
+      else if (defStand === 'COLLAPSED') wantTag = 'PARTIAL-2';
+      else wantTag = 'HELD-1';
+      derivedVerdict = wantTag.startsWith('BROKEN')
+        ? 'BROKEN'
+        : wantTag.startsWith('PARTIAL')
+          ? 'PARTIAL'
+          : 'HELD';
+      if (oldTag !== wantTag || oldK !== kVal || oldW !== wVal) {
+        textLines[clauseIdx] = `CLAUSE: ${wantTag} -- n=${nVal} w=${wVal} k=${kVal}`;
+        text = textLines.join('\n');
+        clauseSynced = true;
+      }
+    }
+  }
+
+  if (derivedVerdict) {
+    const openRes = syncOpeningVerdictProse(text, opts?.origVerdict || null, derivedVerdict);
+    if (openRes.changed) {
+      text = openRes.text;
+      openingSynced = true;
+    }
+  }
+
+  return {
+    text,
+    updated_cards: updatedCards,
+    retracted_forced: retractedForced,
+    clause_synced: clauseSynced,
+    opening_synced: openingSynced,
+    keystone_card_synced: keystoneCardSynced,
+  };
+}
+
 export interface SendBackApplyAndGateResult {
   outcome: JudgeSeatOutcome;
   not_applied_count: number;
@@ -706,12 +945,10 @@ export function runRereadAndGate(
       });
     }
 
-    // Apply REV50-5d APPLIED pair sync with real moved collision pairs & REV50-3a bare premise sparing
+    // Apply REV50-5d APPLIED pair sync + NEW-TS2-6 post-send-back pkgRCD / header sync
     const pairGradeRe =
       /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?\s*(?::|--|\u2014|\u2013)\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|STANDS|UNDERDETERMINED)\b/i;
     const movedPairs: Array<{ pair: string; old_grade: string; new_grade: string; sid: string }> = [];
-    const sparedSides = new Set<'DEFENDER' | 'CHALLENGER'>();
-    const sparedPremises = new Map<number, Set<'DEFENDER' | 'CHALLENGER'>>();
     for (const ch of changes) {
       if (!applied.applied.includes(ch.sid)) continue;
       const oldM = String(ch.line || '').trim().match(pairGradeRe);
@@ -724,37 +961,14 @@ export function runRereadAndGate(
           sid: ch.sid,
         });
       }
-      const oldCL = String(ch.line || '').match(/^(CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*(\d+)/i);
-      const newCL = String(ch.to || '').match(/^(CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*(\d+)/i);
-      if (oldCL && newCL && Number(newCL[2]) < Number(oldCL[2])) {
-        const side: 'DEFENDER' | 'CHALLENGER' = oldCL[1] ? 'CHALLENGER' : 'DEFENDER';
-        sparedSides.add(side);
-        for (const pm of String(ch.line || '').matchAll(/Premise\s+(\d+)/gi)) {
-          const pNum = Number(pm[1]);
-          if (!sparedPremises.has(pNum)) sparedPremises.set(pNum, new Set());
-          sparedPremises.get(pNum)!.add(side);
-        }
-      }
     }
-    let textLines = text.split('\n');
-    if (movedPairs.length > 0) {
-      const synced = syncAppliedPairMentions(textLines, movedPairs);
-      if (synced.updated_count > 0) textLines = synced.lines;
+    if (appliedAnySb) {
+      const sbSynced = syncPostSendBackJudgmentLines(text, {
+        movedPairs,
+        origVerdict: outcome.framework_verdict,
+      });
+      text = sbSynced.text;
     }
-    if (sparedPremises.size > 0 && sparedSides.size > 0) {
-      for (let idx = 0; idx < textLines.length; idx++) {
-        const rm = textLines[idx].match(/^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013)\s*)(Premise\s+(\d+))(\s*(?:--|\u2014|\u2013)\s*)UNEXHIBITED\b/i);
-        if (!rm) continue;
-        const pNum = Number(rm[3]);
-        const cands = [...(sparedPremises.get(pNum) || [])];
-        if (!cands.length) continue;
-        const resolved = disambiguateBarePremiseCardSide(textLines, idx, pNum, cands);
-        if (resolved) {
-          textLines[idx] = textLines[idx].replace(/\bUNEXHIBITED\b/i, 'SPARED (pkgRCD)');
-        }
-      }
-    }
-    text = textLines.join('\n');
   }
 
   // REV50-1d: deduplicate same-line NOT APPLIED gate items
@@ -824,6 +1038,9 @@ export function runRereadAndGate(
   if (gateItems.length > 0 && gateReplyText) {
     const evalRes = gateEvaluateReply(text, gateItems, gateReplyText, rounds, bnsFacts);
     text = evalRes.T1;
+    if (evalRes.res.some(r => r.cured)) {
+      text = syncPostSendBackJudgmentLines(text, { origVerdict: outcome.framework_verdict }).text;
+    }
     for (const r of evalRes.res) {
       const srcItem = gateItems.find(g => g.gid === r.gid);
       if (r.cured) {

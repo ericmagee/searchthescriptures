@@ -464,6 +464,11 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     synthesis: cp.synthesis || '',
     review_notes: reviewNotes,
     citation_check: cp.grounding_full?.citation_check || cp.grounding_summary || null,
+    citation_block:
+      typeof cp.grounding_full?.citation_check?.citation_block === 'string' &&
+      cp.grounding_full.citation_check.citation_block.trim()
+        ? cp.grounding_full.citation_check.citation_block
+        : null,
     claude_model: cp.seats?.defender?.api_model || cp.request?.defender?.engine || 'unknown',
     engine_model: cp.seats?.challenger?.api_model || cp.request?.challenger?.engine || 'unknown',
     defender_engine: cp.request?.defender?.engine || 'unknown',
