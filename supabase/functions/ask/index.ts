@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
+  aggregatePassAccounting,
   callAskOracleModel,
   FALLBACK_ASK_ORACLE_MODEL,
   resolveProviderApiKey,
@@ -901,15 +902,19 @@ async function verifyDashboardPass(supabaseAdmin: any, pass: string): Promise<bo
   }
 }
 
-// v39: per-pass usage for the ask_oracle_queries log; API field names unmapped.
+// v39+: per-pass usage & cost accounting for ask_oracle_queries.
 function passUsage(d: any) {
   const u = d?.usage;
   return {
     input_tokens: u?.input_tokens ?? null,
+    total_input_tokens: u?.total_input_tokens ?? u?.input_tokens ?? null,
     output_tokens: u?.output_tokens ?? null,
     thinking_tokens: u?.output_tokens_details?.thinking_tokens ?? u?.reasoning_tokens ?? null,
     cache_creation_input_tokens: u?.cache_creation_input_tokens ?? null,
+    cache_creation_1h_input_tokens: u?.cache_creation_1h_input_tokens ?? null,
     cache_read_input_tokens: u?.cache_read_input_tokens ?? null,
+    cost_usd: u?.cost_usd ?? null,
+    cost_source: u?.cost_source ?? null,
     stop_reason: d?.stop_reason ?? null,
     effort: d?.effort ?? null,
   };
@@ -972,11 +977,12 @@ serve(async (req) => {
     }
 
     // Resolve model row from ask_oracle_models (WALL-12927 Rev 3 + ask_oracle_* namespace)
+    const MODEL_COLS = "model_key, label, api_model, provider, endpoint, max_tokens, cap_source, effort, effort_param, caching, is_default, active, sort_order, input_per_m, cache_read_per_m, cache_write_5m_per_m, cache_write_1h_per_m, output_per_m";
     let defaultModelRow: AskOracleModelRow = FALLBACK_ASK_ORACLE_MODEL;
     try {
       const { data: defRow } = await supabaseAdmin
         .from("ask_oracle_models")
-        .select("model_key, label, api_model, provider, endpoint, max_tokens, cap_source, effort, effort_param, caching, is_default, active, sort_order")
+        .select(MODEL_COLS)
         .eq("is_default", true)
         .eq("active", true)
         .limit(1)
@@ -1000,7 +1006,7 @@ serve(async (req) => {
       } else {
         const { data: chosenRow, error: chosenErr } = await supabaseAdmin
           .from("ask_oracle_models")
-          .select("model_key, label, api_model, provider, endpoint, max_tokens, cap_source, effort, effort_param, caching, is_default, active, sort_order")
+          .select(MODEL_COLS)
           .eq("model_key", requestedKey)
           .eq("active", true)
           .maybeSingle();
@@ -1272,6 +1278,7 @@ serve(async (req) => {
     let retryStatus = "not_triggered";
     let retryInputTokens = 0;
     let retryOutputTokens = 0;
+    let retryDataObj: any = null;
     let retryPass: Record<string, unknown> | null = null;
     const pass1 = { answer, grounding, inflation };
     let pass2: { answer: string; grounding: ReturnType<typeof scanGrounding>; inflation: ReturnType<typeof scanInflation> } | null = null;
@@ -1315,6 +1322,7 @@ serve(async (req) => {
           const retryData = await retryResp.json();
           rMs = Date.now() - rStart;
           rData = retryData;
+          retryDataObj = retryData;
           const revised = (retryData.content ?? []).find((b: any) => b?.type === "text")?.text ?? "";
           const retryStopReason: string | null = retryData.stop_reason ?? null;
           resolvedRetry = retryData.model ?? null;
@@ -1417,6 +1425,8 @@ serve(async (req) => {
       empty_final: emptyFinal,
     };
 
+    const acct = aggregatePassAccounting(claudeData?.usage, retryDataObj?.usage);
+
     let queryId: number | null = null;
     try {
       const { data: insertedRow, error: logErr } = await supabaseAdmin
@@ -1436,6 +1446,14 @@ serve(async (req) => {
           effort_retry: effortRetry,
           resolved_pass1: resolvedPass1,
           resolved_retry: resolvedRetry,
+          input_tokens: acct.input_tokens,
+          output_tokens: acct.output_tokens,
+          cache_read_tokens: acct.cache_read_tokens,
+          cache_write_tokens: acct.cache_write_tokens,
+          cache_write_1h_tokens: acct.cache_write_1h_tokens,
+          cache_hit_pct: acct.cache_hit_pct,
+          cost_usd: acct.cost_usd,
+          cost_source: acct.cost_source,
           latency_ms: Date.now() - startedAt,
         })
         .select("id")
@@ -1462,8 +1480,15 @@ serve(async (req) => {
       model_fallback: modelFallback,
       effort_pass1: effortPass1,
       effort_retry: effortRetry,
-      cache_read_input_tokens: claudeData.usage?.cache_read_input_tokens ?? null,
-      tokens_used: inputTokens + outputTokens + retryInputTokens + retryOutputTokens,
+      input_tokens: acct.input_tokens,
+      output_tokens: acct.output_tokens,
+      cache_read_input_tokens: acct.cache_read_tokens,
+      cache_write_tokens: acct.cache_write_tokens,
+      cache_write_1h_tokens: acct.cache_write_1h_tokens,
+      cache_hit_pct: acct.cache_hit_pct,
+      cost_usd: acct.cost_usd,
+      cost_source: acct.cost_source,
+      tokens_used: acct.input_tokens + acct.output_tokens,
       questions_remaining: Math.max(0, maxAllowed - currentCount),
       retrieval_status: retrievalStatus,
       retrieved_count: retrievedSights.length,

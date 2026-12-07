@@ -152,8 +152,12 @@
         if (j.grounding_flag && j.grounding_flag !== 'ok') tags.push('<span class="tag t-gold">' + esc(j.grounding_flag) + '</span>');
         if (j.model_label) tags.push('<span class="tag t-mut">' + esc(j.model_label) + '</span>');
         if (j.resolved_model) tags.push('<span class="tag t-mut">resolved ' + esc(j.resolved_model) + '</span>');
+        if (typeof j.cost_usd === 'number') {
+          tags.push('<span class="tag t-teal">$' + esc(j.cost_usd.toFixed(5)) + '</span>');
+        }
         if (typeof j.cache_read_input_tokens === 'number' && j.cache_read_input_tokens > 0) {
-          tags.push('<span class="tag t-teal">cache ' + esc(String(j.cache_read_input_tokens)) + '</span>');
+          var pct = typeof j.cache_hit_pct === 'number' ? (' ' + j.cache_hit_pct.toFixed(1) + '%') : '';
+          tags.push('<span class="tag t-teal">cache' + esc(pct) + ' (' + esc(String(j.cache_read_input_tokens)) + ')</span>');
         }
         if (j.model_fallback) tags.push('<span class="tag t-gold">fallback</span>');
         listHTML('<div class="meta" style="margin-bottom:0">' + tags.join(' ') + '</div><div class="ans">' + esc(j.answer || '(no answer)') + '</div>');
