@@ -201,14 +201,12 @@ async function main(): Promise<void> {
       'Matthew 1:25',
     ].every(r => REV50_GUARDHOLD.includes(r));
     const ghNeverVolunteer1Cor75 = /never volunteer 1 Corinthians 7:5/i.test(REV50_GUARDHOLD);
-    // F3: 4b carries explicit [L1], [L2], and [L4] layer marks
+    // F3b (WALL-14613): 4b carries W1's exact Sight-1829-verified [L1]/[L2]/[L3]/[L4] layer span
     const gh4bLayers =
       /ONLY when your opponent presses 1 Corinthians 7:5/i.test(REV50_GUARDHOLD) &&
       REV50_GUARDHOLD.includes('Mark 3:20') &&
-      /at \[L1\], 1 Corinthians 7:3 and 7:4 name the marital duty/i.test(REV50_GUARDHOLD) &&
-      /at \[L2\], synerchomai \(G4905\) shows persons convening/i.test(REV50_GUARDHOLD) &&
-      /at \[L4\], footed on \[L1\] and \[L2\], "come together again" in 1 Corinthians 7:5/i.test(
-        REV50_GUARDHOLD,
+      REV50_GUARDHOLD.includes(
+        'at their layers: at [L1], 1 Corinthians 7:3 and 7:4 name the marital duty as "due benevolence" and "power" of the body rather than by "come together", and in the 30 other KJV rows the word is persons coming together in one place or on one way and no row renders it as the union; at [L2], the word is synerchomai (G4905), and its form at 1 Corinthians 7:5 is the identical form of 1 Corinthians 11:34 and 1 Corinthians 14:26 for the church assembling; at [L3], Mark 3:20 ("the multitude cometh together again") carries "again" with the same word for a crowd re-gathering; and at [L4], footed on [L1] and [L2], "come together again" in 1 Corinthians 7:5 is the reunion after the consented time apart and supplies no conjugal sense of the word',
       );
     // F3: 4c carries explicit [L1] and [L4] layer separation
     const gh4cLayers =
