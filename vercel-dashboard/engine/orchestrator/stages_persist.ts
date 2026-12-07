@@ -1371,7 +1371,7 @@ export async function stagePersistAndDrive(
     }
   }
 
-  // 3. record_debate_judgment (strict fail-closed per live Panel Done L5-7: reject null/{} and require recorded===true, truncated===false, operation==='inserted'|'updated')
+  // 3. record_debate_judgment (strict fail-closed per live Panel Done L5-7: reject null/{} and require recorded===true, truncated===false, operation==='inserted'|'updated'|'replaced')
   // Write all seated judges PLUS any unreplaced removed primary seats (with drv_uncured >= 1 so
   // aggregate_debate_panel marks them clean=false "not counted: debate rule"). Matches live n8n
   // Panel Done (Runs 45270/45417) and satisfies derive_debate_outcome FENCE 3 & FENCE 4 (seats match panel_expected).
@@ -1405,7 +1405,7 @@ export async function stagePersistAndDrive(
       !rec ||
       rec.recorded !== true ||
       rec.truncated !== false ||
-      (rec.operation !== 'inserted' && rec.operation !== 'updated')
+      (rec.operation !== 'inserted' && rec.operation !== 'updated' && rec.operation !== 'replaced')
     ) {
       throw new Error(`FAIL-CLOSED: record_debate_judgment failed for seat ${j.seat}: ${JSON.stringify(jRes)}`);
     }

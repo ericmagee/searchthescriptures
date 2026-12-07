@@ -395,7 +395,7 @@ async function main(): Promise<void> {
   // 1. SERVICE_VERSION & BUG-A (`ENF_STATUS['K-K'] === 'TRIAL'`)
   // ---------------------------------------------------------------------------
   console.log('1. SERVICE_VERSION & BUG-A (K-K -> TRIAL)');
-  check('WA-01', 'SERVICE_VERSION bumped to 0.13.3', SERVICE_VERSION === '0.13.3', `got=${SERVICE_VERSION}`);
+  check('WA-01', 'SERVICE_VERSION bumped to 0.13.4', SERVICE_VERSION === '0.13.4', `got=${SERVICE_VERSION}`);
   check('WA-02', 'BUG-A: ENF_STATUS["K-K"] === "TRIAL"', ENF_STATUS['K-K'] === 'TRIAL', `got=${ENF_STATUS['K-K']}`);
   check(
     'WA-03',
@@ -2816,6 +2816,65 @@ async function main(): Promise<void> {
           m21.drv_removed_payload[0].seat === 'qwen4max' &&
           [...m21.panel_effective].sort().join(',') === 'chatgpt,glm54,sol',
         `m20=${m20.panel_effective.join(',')} m21=${m21.panel_effective.join(',')}`,
+      );
+    }
+
+    // WA-62: v0.13.4 live Postgres record_debate_judgment operation==='replaced' passes cleanly through PERSIST_AND_DRIVE -> DONE (and 'rejected' still fails closed)
+    {
+      const cp = makePersistCp('ODV1-wa62-op-replaced');
+      cp.panel_judgments = [
+        makeOutcome({ seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', removed: false, drv_uncured: 0 }),
+        makeOutcome({ seat: 'chatgpt', fam: 'openai', api_model: 'gpt-6.1-terra', removed: false, drv_uncured: 0 }),
+        makeOutcome({ seat: 'qwen4max', fam: 'qwen', api_model: 'qwen/qwen4-max', removed: true, removed_reason: 'E-GATE uncured', drv_uncured: 1 }),
+      ];
+
+      let deriveCalled = false;
+      const { transports } = createMockTransports();
+      transports.db.recordPanelAlternates = async () => ({ ok: true, written: false });
+      transports.db.recordDebateJudgment = async () => ({
+        id: 1363,
+        recorded: true,
+        operation: 'replaced',
+        truncated: false,
+      });
+      transports.db.deriveDebateOutcome = async () => {
+        deriveCalled = true;
+        return {
+          written: true,
+          ok: true,
+          panel_verdict: 'HELD',
+          outcome: 'DEFENDER PREVAILS',
+          panel_split: '2-0 (1 not counted: debate rule)',
+          judged_by: ['chatgpt', 'qwen4max', 'sol'],
+        };
+      };
+
+      const doneCp = await stagePersistAndDrive(cp, transports);
+
+      // Negative control: operation: 'rejected' MUST still fail closed!
+      const { transports: tNeg } = createMockTransports();
+      tNeg.db.recordPanelAlternates = async () => ({ ok: true, written: false });
+      tNeg.db.recordDebateJudgment = async () => ({
+        id: 1363,
+        recorded: true,
+        operation: 'rejected',
+        truncated: false,
+      });
+      let threwOnRejected = false;
+      try {
+        await stagePersistAndDrive(cp, tNeg);
+      } catch {
+        threwOnRejected = true;
+      }
+
+      check(
+        'WA-62',
+        'v0.13.4 record_debate_judgment operation==="replaced" passes PERSIST_AND_DRIVE -> derive_debate_outcome -> DONE, while operation==="rejected" fails closed',
+        doneCp.stage_cursor === 'DONE' &&
+          doneCp.done === true &&
+          deriveCalled &&
+          threwOnRejected,
+        `cursor=${doneCp.stage_cursor} deriveCalled=${deriveCalled} threwOnRejected=${threwOnRejected}`,
       );
     }
   }

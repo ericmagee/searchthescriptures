@@ -235,7 +235,7 @@ async function main(): Promise<void> {
 
   // P6e-0: Version & handler count
   check(
-    'P6e-0: SERVICE_VERSION >= 0.11.0 (0.13.3) with 20 handlers',
+    'P6e-0: SERVICE_VERSION >= 0.11.0 (0.13.4) with 20 handlers',
     /^0\.(?:1[1-9]|[2-9]\d+)\.\d+$/.test(SERVICE_VERSION) && SUPPORTED_HANDLERS.length === 20,
     `version=${SERVICE_VERSION} handlers=${SUPPORTED_HANDLERS.length}`,
   );
