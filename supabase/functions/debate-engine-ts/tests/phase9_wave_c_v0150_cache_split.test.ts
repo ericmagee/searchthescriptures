@@ -180,6 +180,17 @@ test('Wave C Fix B2: buildJudgeContradictionRequests matches Close Enforcer 2msg
   assert.equal(c1.messages[0].content, chal2[0].content);
   assert.ok(!c1.messages[1].content.includes('=== [CR1] ==='), 'final user turn must not re-dump rounds');
   assert.ok(c1.messages[1].content.includes('CANDIDATES ALREADY NAMED'));
+  // Wave C v2 (`WALL-14720 F2`): explicit scope & answer-set override at top of customFinalUser
+  assert.ok(
+    c1.messages[1].content.startsWith('POST-PANEL JUDGE-CONTRADICTION CHECK OVERRIDE'),
+    'copy 1 final user turn must begin with explicit override header',
+  );
+  assert.ok(c1.messages[1].content.includes('SCOPE OVERRIDE') && c1.messages[1].content.includes('BOTH sides'));
+  assert.ok(
+    c1.messages[1].content.includes('ANSWER-SET OVERRIDE') &&
+      c1.messages[1].content.includes('ONLY CONFIRMED or NOT A CONTRADICTION') &&
+      c1.messages[1].content.includes('Do NOT output REVERSED READING'),
+  );
 
   // Copy 2 (Grok): 4msg layout, messages[0..2] byte-identical to Def & Chal Close Enforcer
   const c2 = build.copies[1];
@@ -195,6 +206,11 @@ test('Wave C Fix B2: buildJudgeContradictionRequests matches Close Enforcer 2msg
   assert.equal(c2.messages[1].content, chal4[1].content);
   assert.equal(c2.messages[2].content, chal4[2].content);
   assert.ok(!c2.messages[3].content.includes('=== [CR1] ==='), 'final user turn must not re-dump rounds');
+  assert.ok(
+    c2.messages[3].content.startsWith('POST-PANEL JUDGE-CONTRADICTION CHECK OVERRIDE'),
+    'copy 2 final user turn must begin with explicit override header',
+  );
+  assert.ok(c2.messages[3].content.includes('SCOPE OVERRIDE') && c2.messages[3].content.includes('ANSWER-SET OVERRIDE'));
 });
 
 test('Wave C Fix B2: stageJudgeContradiction reuses close_enforcer / close_enforcer_c2 cache keys', async () => {
@@ -377,6 +393,53 @@ test('Wave C Fix C: !hasChalClose (CR4 present, DR4 empty) finishes after PRE_PA
   assert.equal(cp.stage_cursor, 'EARLY_SAVE');
   assert.ok(!seenStages.some(s => s.includes('CHAL')), `expected zero CHAL calls, saw: ${seenStages.join(', ')}`);
   assert.equal(cp.close_enforcer?.skipped, false);
+});
+
+test('Wave C v2 Fix N6: regrade with stale prior close_enforcer.skipped=true clears stale skip in PRE_PANEL_CLOSE_DEF and executes PRE_PANEL_CLOSE_CHAL', async () => {
+  const seenStages: string[] = [];
+  const transports: OrchestratorTransports = {
+    llm: {
+      async call(req) {
+        seenStages.push(req.stage);
+        return { text: 'CLOSE-CONTRADICTION: NONE', usage: { input_tokens: 100, output_tokens: 10 } };
+      },
+    },
+  };
+
+  const cp0 = makeBaseCheckpoint({
+    stage_cursor: 'PRE_PANEL_CLOSE_DEF',
+    flags: {
+      regrade: true,
+      regrade_source_id: 999,
+      close_enforcer_llm: true,
+      assume_enforce: false,
+      layb_resend: false,
+      ply_resend: false,
+      dry_run: false,
+    },
+    close_enforcer: {
+      skipped: true,
+      why: 'stale skip from prior run',
+      confirmed: [],
+      reversed: [],
+      rows: [],
+      no_answer: [],
+      errors: [],
+      model: '',
+      model2: '',
+    },
+  });
+
+  const cp1 = await stepDebate(cp0, transports);
+  assert.equal(cp1.stage_cursor, 'PRE_PANEL_CLOSE_CHAL');
+  assert.equal(cp1.close_enforcer, null, 'PRE_PANEL_CLOSE_DEF must clear stale close_enforcer before writing partial');
+  assert.ok(cp1.close_enforcer_partial && typeof cp1.close_enforcer_partial === 'object');
+
+  const cp2 = await stepDebate(cp1, transports);
+  assert.equal(cp2.stage_cursor, 'PANEL_BUILD');
+  assert.equal(cp2.close_enforcer_partial, null);
+  assert.equal(cp2.close_enforcer?.skipped, false);
+  assert.equal(seenStages.filter(s => s.startsWith('CLOSE_ENFORCER')).length, 4);
 });
 
 // ============================================================================

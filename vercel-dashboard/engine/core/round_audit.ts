@@ -1278,7 +1278,8 @@ export interface Cr3OverreachFinding {
   quote: string;
 }
 
-const CR3_OVERREACH_TOKEN_RE = /\b(alone|only|never|all|merely|solely|exclusively|no\s+other)\b/gi;
+const CR3_OVERREACH_TOKEN_RE =
+  /\b(alone|only|never|all|merely|solely|exclusively|no\s+other|none|without|every)\b/gi;
 
 /**
  * Wave C (`v0.15.0` Target 3, strictly list-only `resend: false`):
@@ -1404,6 +1405,8 @@ const SIGHT_1826_REQUIRED_REFS = [
   'Genesis 18:14',
   'Judges 13:3',
   '2 Kings 4:16',
+  'Luke 1:13',
+  'Luke 1:31',
 ] as const;
 
 /**

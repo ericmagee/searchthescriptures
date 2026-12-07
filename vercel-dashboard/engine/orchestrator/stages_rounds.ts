@@ -4043,6 +4043,9 @@ export async function stagePrePanelCloseDef(
 
   return {
     ...cp,
+    // Wave C v2 (`WALL-14720 N6`): clear any stale prior `close_enforcer` (e.g. from an earlier
+    // skipped run on regrade) when starting a fresh Close Enforcer pass into `close_enforcer_partial`.
+    close_enforcer: null,
     ...({ close_enforcer_partial: partial as unknown as Record<string, unknown> } as Record<string, unknown>),
     call_costs: newCosts,
     enforcer_log: newLogs,
@@ -4068,7 +4071,12 @@ export async function stagePrePanelCloseChal(
   const prevState = defaultEnforcerState(cp);
   const cecLog: EnforcerLogEntry[] = [...prevState.cec_log];
 
-  if (cp.close_enforcer?.skipped === true || !enfSeat) {
+  const rawPartial = (cp as { close_enforcer_partial?: Record<string, unknown> | null }).close_enforcer_partial as
+    | Partial<CloseEnforcerPartialState>
+    | null
+    | undefined;
+
+  if ((!rawPartial && cp.close_enforcer?.skipped === true) || !enfSeat) {
     return {
       ...cp,
       ...({ close_enforcer_partial: null } as Record<string, unknown>),
@@ -4076,10 +4084,6 @@ export async function stagePrePanelCloseChal(
     };
   }
 
-  const rawPartial = (cp as { close_enforcer_partial?: Record<string, unknown> | null }).close_enforcer_partial as
-    | Partial<CloseEnforcerPartialState>
-    | null
-    | undefined;
   const enfSeat2 = cp.seats?.enforcer2 || null;
   const copy2Seat = enfSeat2 || enfSeat;
 

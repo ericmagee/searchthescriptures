@@ -173,10 +173,20 @@ async function main(): Promise<void> {
       !/explicitly refuse Strong's parenthetical/i.test(REV49_ORACLE_HARDENING_DIRECTIVE) &&
       !/explicitly refuse Strong's parenthetical/i.test(REV50_GUARDHOLD) &&
       !/0 of 32 KJV rows/i.test(REV49_ORACLE_HARDENING_DIRECTIVE) &&
-      !/0 of 32 KJV rows/i.test(REV50_GUARDHOLD);
+      !/0 of 32 KJV rows/i.test(REV50_GUARDHOLD) &&
+      !/triggers GLOSS TRIMMED/i.test(REV49_ORACLE_HARDENING_DIRECTIVE) &&
+      !/triggers GLOSS TRIMMED/i.test(REV50_GUARDHOLD) &&
+      !/household-convening sense/i.test(REV49_ORACLE_HARDENING_DIRECTIVE) &&
+      !/household-convening sense/i.test(REV50_GUARDHOLD);
     const bothHaveNewRule =
       REV49_ORACLE_HARDENING_DIRECTIVE.includes('WHOLE -- mandatory whenever the opponent presses') &&
       REV50_GUARDHOLD.includes('WHOLE -- mandatory whenever the opponent presses') &&
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('fails GLOSS CHECK as a partial gloss list') &&
+      REV50_GUARDHOLD.includes('fails GLOSS CHECK as a partial gloss list') &&
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('30 of 32 rows persons convening, 0 of 32 rendering conjugal union') &&
+      REV50_GUARDHOLD.includes('30 of 32 rows persons convening, 0 of 32 rendering conjugal union') &&
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('select the coming under one roof at the taking (Matthew 1:24)') &&
+      REV50_GUARDHOLD.includes('select the coming under one roof at the taking (Matthew 1:24)') &&
       REV49_ORACLE_HARDENING_DIRECTIVE.includes('Mark 3:20') &&
       REV50_GUARDHOLD.includes('Mark 3:20') &&
       REV49_ORACLE_HARDENING_DIRECTIVE.includes('never write "refused as unattested in the KJV"') &&
@@ -308,12 +318,13 @@ async function main(): Promise<void> {
     const run4Findings = checkCr3PremiseOverreach(run4Bundle.rounds.CR3);
     const run4Summary = run4Findings.map(f => `P${f.premise}:${f.tokens.join(',')}`).join('; ');
 
-    // Positive control: token appearing verbatim in BOTH charge AND quote is NOT flagged
+    // Positive control: token appearing verbatim in BOTH charge AND quote is NOT flagged;
+    // N3 added tokens (none, without, every) ARE caught when absent from quote
     const legitQuoteCr3 = [
       "CHALLENGER'S UNSUPPORTED-L4 PREMISES",
       '1. The inference that Spirit agency works only without a human father.',
       '   [DR2] "The text says Spirit agency works only without a human father here."',
-      '2. The inference that Scripture never allows any other reading and leaves no other option.',
+      '2. The inference that Scripture never allows any other reading, leaves no other option, and binds every row without exception while none stand.',
       '   [DR2] "The passage points to a direct divine act in the womb."',
     ].join('\n');
     const syntheticFindings = checkCr3PremiseOverreach(legitQuoteCr3);
@@ -348,7 +359,7 @@ async function main(): Promise<void> {
     );
 
     check(
-      'WC-P03: D3 prompt has PREMISE CHARGE FIDELITY (COMMITMENT 6); checkCr3PremiseOverreach hits exact 2 Run 4 findings (P4:alone; P6:only, 0 FP on P1/2/3/5); list-only telemetry triggers 0 resend',
+      'WC-P03: D3 prompt has PREMISE CHARGE FIDELITY (COMMITMENT 6); checkCr3PremiseOverreach hits exact 2 Run 4 findings (P4:alone; P6:only, 0 FP on P1/2/3/5) + N3 none/without/every; list-only telemetry triggers 0 resend',
       d3u.includes('PREMISE CHARGE FIDELITY (COMMITMENT 6)') &&
         run4Findings.length === 2 &&
         run4Summary === 'P4:alone; P6:only' &&
@@ -356,6 +367,9 @@ async function main(): Promise<void> {
         syntheticFindings[0].premise === 2 &&
         syntheticFindings[0].tokens.includes('never') &&
         syntheticFindings[0].tokens.includes('no other') &&
+        syntheticFindings[0].tokens.includes('every') &&
+        syntheticFindings[0].tokens.includes('without') &&
+        syntheticFindings[0].tokens.includes('none') &&
         llmCalls === 1 &&
         Boolean(d3Telemetry && d3Telemetry.includes('cr3_overreach=2 [P4:alone; P6:only]')),
       `run4="${run4Summary}" synth=${syntheticFindings.length} llmCalls=${llmCalls}`,
@@ -369,14 +383,25 @@ async function main(): Promise<void> {
   {
     const hasPromptClause =
       REV50_GUARDHOLD.includes('answer Luke 1:34 and Luke 1:35 together in ONE ANSWER block') &&
+      !REV50_GUARDHOLD.includes("Mary's present-state question") &&
+      REV50_GUARDHOLD.includes("[L2] Luke 1:34's present active indicative (andra ou ginosko, G1097) laid at [L2] rather than [L1]") &&
       REV50_GUARDHOLD.includes('Genesis 18:14, Judges 13:3, 2 Kings 4:16, Luke 1:13, and Luke 1:31') &&
       REV50_GUARDHOLD.includes('explicitly as an [L4] reading footed on those two lower layers ([L1] + [L3])');
 
-    // Real Run 4 CR4 split Luke 1:35 + Luke 1:34 blocks
+    // Real Run 4 CR4 split Luke 1:35 (missing all 7 N2 refs) + Luke 1:34 (missing 6 N2 refs; quotes Luke 1:31)
     const run4With1826 = checkSight1826Luke134(run4Bundle.rounds.CR4, [32, 1826, 1829]);
     const run4Without1826 = checkSight1826Luke134(run4Bundle.rounds.CR4, [32, 1822, 1829]);
 
-    // Compliant unified block passes cleanly
+    // N2 check: block missing ONLY Luke 1:13 & Luke 1:31 is caught
+    const missingLuke13And31 = [
+      '## ANSWER: Luke 1:34-35 -- D5 --',
+      '[L1] Luke 1:34 "How shall this be, seeing I know not a man?" Luke 1:35 "The Holy Ghost shall come upon thee" Luke 1:36 "thy cousin Elisabeth, she hath also conceived" Luke 1:37 "For with God nothing shall be impossible."',
+      '[L3] Genesis 18:14 "Is any thing too hard for the LORD?" Judges 13:3 "thou shalt conceive, and bear a son." 2 Kings 4:16 "thou shalt embrace a son."',
+      '[L4] Footed on [L1] and [L3], the announcing follows the promised-son pattern across scripture.',
+    ].join('\n');
+    const n2MissingFindings = checkSight1826Luke134(missingLuke13And31, [1826]);
+
+    // Compliant unified block passes cleanly (all 7 N2 refs present)
     const compliantBlock = [
       '## ANSWER: Luke 1:34-35 -- D5 --',
       '[L1] Luke 1:34 "How shall this be, seeing I know not a man?" Luke 1:35 "The Holy Ghost shall come upon thee" Luke 1:36 "thy cousin Elisabeth, she hath also conceived" Luke 1:37 "For with God nothing shall be impossible."',
@@ -437,31 +462,31 @@ async function main(): Promise<void> {
     );
 
     check(
-      'WC-P04: Sight 1826 R4 prompt clause present; Run 4 CR4 detects 2 split/missing Luke 1:34/1:35 blocks with Sight 1826 (0 without Sight 1826); compliant unified block passes; D1 list-only 0 resend; Plain C4 0 telemetry',
+      'WC-P04: Sight 1826 R4 prompt (S2 L1/L2 clean) + N2 7-ref tracking (incl. Luke 1:13 & 1:31); Run 4 CR4 detects 2 split blocks with Sight 1826 (0 without); compliant passes; D1 list-only 0 resend; Plain C4 0 telemetry',
       hasPromptClause &&
         run4With1826.length === 2 &&
-        run4With1826.every(f => !f.paired_luke134_135 && f.missing_refs.length === 5) &&
+        run4With1826[0].missing_refs.length === 7 &&
+        run4With1826[1].missing_refs.length === 6 &&
+        run4With1826.every(f => !f.paired_luke134_135) &&
+        n2MissingFindings.length === 1 &&
+        n2MissingFindings[0].missing_refs.join(',') === 'Luke 1:13,Luke 1:31' &&
         run4Without1826.length === 0 &&
         compliantFindings.length === 0 &&
         d1Calls === 1 &&
         Boolean(d1Note && d1Note.includes('sight1826_missing=1')) &&
         c4Telemetry.length === 0,
-      `with1826=${run4With1826.length} without1826=${run4Without1826.length} compliant=${compliantFindings.length} d1Calls=${d1Calls}`,
+      `with1826=${run4With1826.length} n2Miss=${n2MissingFindings[0]?.missing_refs.join(',')} without1826=${run4Without1826.length} compliant=${compliantFindings.length} d1Calls=${d1Calls}`,
     );
   }
 
   // -------------------------------------------------------------------------
-  // WC-P05: Target 5 (Judge Line 2 symmetric HELD rule + Rulings 382/383 isolation)
+  // WC-P05: Target 5 + WALL-14720 F1 (Judge Line 2 exact 08.0/rd386 HELD rule + Rulings 382/383)
   // -------------------------------------------------------------------------
-  console.log('\n5. Target 5: Judge Prompt Line 2 Alignment & Rulings 382/383 Neutrality');
+  console.log('\n5. Target 5 (F1): Judge Prompt Line 2 Exact 08.0/rd386 Alignment & Rulings 382/383');
   {
-    const hasHeldRule =
-      PANEL_JUDGE_SYS_BASE.includes(
-        'HELD gives DEFENDER WINS when DEFENSE STANDING is SELF-SUPPORTED and either CHALLENGE STANDING is PROP-DEPENDENT or COLLAPSED, or at least one challenger link is BROKEN;',
-      ) &&
-      PANEL_JUDGE_SYS_BASE.includes(
-        'HELD gives UNDERDETERMINED only when both chains stand SELF-SUPPORTED with zero broken links on either side',
-      );
+    const hasHeldRule = PANEL_JUDGE_SYS_BASE.includes(
+      'HELD gives DEFENDER WINS when CHALLENGE STANDING is not SELF-SUPPORTED or at least one collision is graded CHALLENGER LINK BROKEN; every other HELD case gives UNDERDETERMINED; and when both standings and both conceded counts are equal and no collision line reads LINK BROKEN, the RESULT is UNDERDETERMINED (a tie is not a HELD).',
+    );
     const panelNeutral =
       !/\bDG-\d+\b/i.test(PANEL_JUDGE_SYS_BASE) &&
       !/\bSight\s+\d+\b/i.test(PANEL_JUDGE_SYS_BASE) &&

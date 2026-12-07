@@ -934,7 +934,17 @@ export function buildJudgeContradictionRequests(
     })
     .join('\n');
 
+  // Wave C v2 (`WALL-14720 F2`): keep cached prefix (`messages[0]` for `2msg`, `messages[0..2]`
+  // for `4msg`) 100% byte-identical to `PRE_PANEL_CLOSE_DEF`/`PRE_PANEL_CLOSE_CHAL`, and place
+  // explicit scope + answer-set overrides at the top of `customFinalUser` so the model grades
+  // BOTH sides using ONLY `CONFIRMED` or `NOT A CONTRADICTION` (never `REVERSED READING`).
+  const JUDGE_CONTRADICTION_OVERRIDE_HEADER =
+    'POST-PANEL JUDGE-CONTRADICTION CHECK OVERRIDE (supersedes the single-side target note and REVERSED READING label in the cached rules above):\n' +
+    '- SCOPE OVERRIDE: Evaluate every candidate below across BOTH sides (DEFENDER [CR1]-[CR4] and CHALLENGER [DR1]-[DR4] rounds in the cached transcript above).\n' +
+    '- ANSWER-SET OVERRIDE: Reply for each candidate using ONLY CONFIRMED or NOT A CONTRADICTION (exact required line format below). Do NOT output REVERSED READING or any other label in this check -- only CONFIRMED and NOT A CONTRADICTION are accepted.\n\n';
+
   const customFinalUser =
+    JUDGE_CONTRADICTION_OVERRIDE_HEADER +
     JUDGE_CONTRADICTION_PROMPT +
     '\n\nCANDIDATES ALREADY NAMED (answer each one by its id):\n' +
     cl +
