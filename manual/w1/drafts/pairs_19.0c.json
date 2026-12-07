@@ -1,6 +1,6 @@
 [
  {
   "old": "(service-role key; on HTTP 5xx or 429 it tries again after 2 s, then 5 s).",
-  "new": "(service-role key; on HTTP 5xx or 429, or a failed request, it tries again after 2 s, then 5 s). When the third try fails it writes a `debate_errors` row (`engine` vercel-relay, `node_name` odv1_chain_ts_step, `error_message` \"pg_net chain relay exhausted 3 attempts (stage=<stage>): <error>\") and sets the checkpoint's `status` to 'failed' with that `error`."
+  "new": "(service-role key; on HTTP 5xx or 429, or a failed request, it tries again after 2 s, then 5 s). When the third try fails, or at once when the RPC answers an HTTP 4xx other than 429, it writes a `debate_errors` row (`engine` vercel-relay, `node_name` odv1_chain_ts_step, `error_message` \"pg_net chain relay exhausted 3 attempts (stage=<stage>): <error>\", which reads 3 attempts in both cases) and sets the checkpoint's `status` to 'failed' with that `error`."
  }
 ]

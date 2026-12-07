@@ -1,6 +1,6 @@
 [
  {
   "old": "`status` 'failed' with `stage_cursor` FAILED: `error` holds the failure message.",
-  "new": "`status` 'failed' with `stage_cursor` FAILED: `error` holds the failure message. `status` 'failed' with `stage_cursor` still a stage name: the relay to that stage failed three times; `error` reads \"pg_net chain relay exhausted 3 attempts (stage=<stage>): <error>\", and a `debate_errors` row with `node_name` odv1_chain_ts_step holds the same."
+  "new": "`status` 'failed' with `stage_cursor` FAILED: `error` holds the failure message. `status` 'failed' with `stage_cursor` still a stage name: the relay to that stage failed, after the third try, or at the first when `odv1_chain_ts_step` answered an HTTP 4xx other than 429; `error` reads \"pg_net chain relay exhausted 3 attempts (stage=<stage>): <error>\" in both cases, and a `debate_errors` row with `node_name` odv1_chain_ts_step holds the same."
  }
 ]
