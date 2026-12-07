@@ -1,0 +1,35 @@
+  - REVISION 47 v2, FIVE PACKAGES FROM RUN 45685 (Revision 47 v2; Init with Guards, D3B Build, D4B Build and the Shared Library):
+    - REV47-4A: the numbered-line reader also reads a bold number (`**n.**`) as an item number; an E-GATE B7 item that was never read is marked `live:false` and does not count.
+    - REV47-BUG45685-3: when Send Back Build cuts its list at 60 items, same-verdict E-ANS items are taken at priority 5, after E-COL, E-PREM, E-L2G and E-LAY; the reserve of pkgGRT2 is kept.
+    - REV47-4B (Oracle only): the Oracle lays Acts 11:12 and Acts 21:22 at a "came together" press, refuses the gloss "cohabit (conjugally)" as a KJV sense, does not raise 1 Corinthians 7:5 unless it is pressed, and names no sight by number (§5).
+    - REV47-4C: the rule 3c predicate on Matthew 1:18 is narrowed (list only; §6, REQUIRED VERSES IN AN ANSWER BLOCK).
+    - REV47-WHOLE-SIGHT (Oracle only): "READ AND CONSUME EVERY SERVED SIGHT WHOLE." The plain seat and the challenger's text are unchanged (md_notes_rulings 382, 383).
+    - Scope: 4 engine nodes, 7 library lines, no connection change, the child unchanged. Library sha 105aa7d26f8159f1, 3,953 lines.
+    - Why: run 45685.
+    - Status: REV47-4A, REV47-BUG45685-3, REV47-4C and REV47-WHOLE-SIGHT closed YES over two runs; REV47-4B closed IN PART (the gloss "cohabit (conjugally)" stood unrefused in rounds 3 and 4 of run 45763 and was cited against D3), carried into REV49-5.
+  - REVISION 48, SIX PACKAGES FROM RUN 45733 (Revision 48; Build Save Body, Close Batch Rest Prep, Close Batch Split, Close Enforcer Build, Close Enforcer Record, Close Group Retry Build, Init with Guards, Judge Contradiction Build, Judge Contradiction Record, Resolve Seats and the Shared Library):
+    - REV48-NEW45733-2: `__ecC` reads only lines stamped "[AUDIT: LINK n BROKEN BY A CONFIRMED CLOSING CONTRADICTION".
+    - REV48-NEW45733-3: a judge's "RETRACTED: FORCED <Dn> vs <Cm>." is parsed (`P.RETRACTED`) and applied by E-APPLY and pkgECF.
+    - REV48-BUG45606-2B: pkgRCD clears a stale untagged "Premise p" card at c=0.
+    - REV48-KFCR3-LIVE: K-FCR3 is LIVE (`ENF_STATUS`; §9, K-FCR3).
+    - REV48-NEW45733-4-AND-WHOLE: Build Save Body carries stacked "### ANSWER:" blocks; the Oracle's text reads "EVERY SERVED SIGHT AND HELD CONCLUSION WHOLE" (§5).
+    - REV48-NEW45733-1, the closing-contradiction repair in three parts: a VERSE line graded CONFIRMED and then REVERSED is disregarded; Check C P8 drops a pair only on a guarded run of 8 or more words in CER or JCR; the second-family close enforcer (`enforcer2`, pkgTWC) is routed through Close Batch Primer on one branch, and each copy records its own `judge_model` and `model2`.
+    - Scope: 11 engine nodes, 12 library lines, no connection change, the child unchanged. Library sha 742433acd88451fc, 3,953 lines.
+    - Why: run 45733.
+    - Status: REV48-NEW45733-1, REV48-KFCR3-LIVE and REV48-NEW45733-4-AND-WHOLE closed YES over two runs; REV48-BUG45606-2B closed IN PART (a bare "Premise 6" card was skipped when both sides moved Premise 6 out of COUNTED); REV48-NEW45733-2 and REV48-NEW45733-3 are not named in the close-out.
+  - REVISION 48.1, MINIMAX M4 MAY DEBATE (Revision 48.1; Accept Build, Init Seats and Resolve Seats; the library unchanged):
+    - What changed: the MiniMax debater bar (BB-6997) is lifted for the seat `minimax4` (`minimax/minimax-m4`, OpenRouter, 131,072 tokens) only; `alt_minimax3`, `alt_minimax31` and `deepseek` are still refused (§3).
+    - Scope: 3 engine nodes, no library line, no connection change, the child unchanged. Library sha 742433acd88451fc.
+    - Status: closed YES over two runs.
+  - REVISION 49, SIX PACKAGES FROM RUN 45763 (Revision 49; Build Independent Verdict, D4 Build, Init with Guards, Panel Build and the Shared Library of Main; the nine Direct Call nodes of ODV1 Direct LLM Call):
+    - REV49-1: K-C (and K-S2) asks for a CORRECTED RESULT only when a restated LINK BROKEN line changes grade into LINK BROKEN or changes side, not when the line was already graded the same and is restated with two-layer footing and no absence wording; pkgGCP (gcp2024) now reads the line "NOT COUNTED (K-C UNCURED)", clears a stale `drv_uncured` when an applied send-back replaces and cures the flagged line, and writes "[AUDIT v52: CURE COUNT OFF (pkgGCP) ...]".
+    - REV49-2: the nine Direct Call nodes (anthropic, openai, gemini, grok, mimo, openrouter, deepseek, qwen, meta) retry a failed call (`retryOnFail` true, `maxTries` 3, `waitBetweenTries` 5000); a call that still fails keeps `onError` continueRegularOutput; when a send-back call on a seat with at least one enforced item returns a transport or provider error, the seat's `drv_uncured` rises by 1 and the row gets "[AUDIT v41: SEND-BACK TRANSPORT FAILURE -- SEAT: <seat>; ITEMS: TRANSPORT_FAILURE (...); counted in drv_uncured. REVIEW THIS ROW.]"; a broken alternate is so left unseated and replaced (§4, §10).
+    - REV49-3: L2C binds a bare "ANSWER:" line and its sibling [L2] tag to the right link (§11).
+    - REV49-4: a same-verdict E-ANS DISAGREE item is not raised.
+    - REV49-5 (Oracle as defender only): the Init with Guards hardening of the defender's text; the challenger's text is unchanged (md_notes_rulings 382, 383; §5).
+    - REV49-6: Panel Build is aligned to ASK 517, and pkgRCD syncs the defender's keystone card.
+    - Not made: REV49-7 (Argon's Gemini cache), deferred to keep Direct LLM Call at 16 nodes.
+    - Scope: Main, 5 engine nodes and 16 library lines, no connection change, the child unchanged, library sha f5556aace46fd60f, 3,953 lines; Direct LLM Call, 9 nodes' retry settings, parameters and credentials unchanged. Main version `3bfffdc6`; Direct LLM Call version `21648130`. This is the n8n backup (§1, §19).
+    - Why: run 45763.
+    - Status: REV49-3 and REV49-6 closed YES over two runs; REV49-5 closed IN PART (carried into REV50-6 of the TypeScript engine); REV49-1, REV49-2 and REV49-4 live and UNEXERCISED.
+  - REVISION 50: built in the TypeScript engine only (§19); the n8n backup stays at Revision 49.
