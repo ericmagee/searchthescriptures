@@ -395,7 +395,7 @@ async function main(): Promise<void> {
   // 1. SERVICE_VERSION & BUG-A (`ENF_STATUS['K-K'] === 'TRIAL'`)
   // ---------------------------------------------------------------------------
   console.log('1. SERVICE_VERSION & BUG-A (K-K -> TRIAL)');
-  check('WA-01', 'SERVICE_VERSION bumped to 0.13.4', SERVICE_VERSION === '0.13.4', `got=${SERVICE_VERSION}`);
+  check('WA-01', 'SERVICE_VERSION bumped to 0.14.0', SERVICE_VERSION === '0.14.0', `got=${SERVICE_VERSION}`);
   check('WA-02', 'BUG-A: ENF_STATUS["K-K"] === "TRIAL"', ENF_STATUS['K-K'] === 'TRIAL', `got=${ENF_STATUS['K-K']}`);
   check(
     'WA-03',
@@ -1592,6 +1592,7 @@ async function main(): Promise<void> {
             neonCalls >= 1 &&
             glmOut?.removed === true &&
             glmOut?.parse_failed === true &&
+            glmOut?.failed_stage === 'ALT_JUDGE' &&
             /^ALT_JUDGE_PROVIDER_ERROR:/.test(String(glmOut?.removed_reason || '')) &&
             loggedErr &&
             neonOut?.removed === false &&
@@ -1650,6 +1651,7 @@ async function main(): Promise<void> {
             afterJ.stage_cursor === 'ALT_FINALIZE' &&
             out0?.removed === true &&
             out0?.parse_failed === true &&
+            out0?.failed_stage === 'ALT_JUDGE' &&
             /^ALT_JUDGE_PROVIDER_ERROR: retry failed:/.test(String(out0?.removed_reason || '')) &&
             preservedCost &&
             timeoutsSeen[2] === 540_000,
@@ -1841,6 +1843,7 @@ async function main(): Promise<void> {
             ergoRes?.removed === false &&
             glmRes?.removed === true &&
             glmRes?.parse_failed === true &&
+            glmRes?.failed_stage === 'ALT_JUDGE' &&
             !cureSeatsCalled.includes('glm54') &&
             cur.stage_cursor === 'ALTERNATE_PASS_2',
           `afterJ=${afterJ.stage_cursor} ergoRemoved=${ergoRes?.removed} glmRemoved=${glmRes?.removed} nextCursor=${cur.stage_cursor}`,
@@ -1900,9 +1903,13 @@ async function main(): Promise<void> {
         'v0.13.1 ALT_CURE & ALT_FUM provider timeouts fail soft to ALT_FINALIZE with removed_reason & Cure logs preserved',
         afterCureErr.stage_cursor === 'ALT_FINALIZE' &&
           cureOut?.removed === true &&
+          cureOut?.parse_failed === false &&
+          cureOut?.failed_stage === 'ALT_CURE' &&
           /^ALT_CURE_PROVIDER_ERROR:/.test(String(cureOut?.removed_reason || '')) &&
           afterFumErr.stage_cursor === 'ALT_FINALIZE' &&
           fumOut?.removed === true &&
+          fumOut?.parse_failed === false &&
+          fumOut?.failed_stage === 'ALT_FUM' &&
           /^ALT_FUM_PROVIDER_ERROR:/.test(String(fumOut?.removed_reason || '')) &&
           afterFumErr.enforcer_log.some(l => l.seat === 'ergo' && l.kind === 'cure'),
         `cureCursor=${afterCureErr.stage_cursor} cureReason=${cureOut?.removed_reason} fumCursor=${afterFumErr.stage_cursor} fumReason=${fumOut?.removed_reason}`,
@@ -1957,7 +1964,8 @@ async function main(): Promise<void> {
         'v0.13.1 ALT_ENFORCE all-enforcers-down fails closed (removed=true, never seats raw alt) and preserves partial enforcer cost',
         afterEnfErr.stage_cursor === 'ALT_FINALIZE' &&
           enfOut?.removed === true &&
-          enfOut?.parse_failed === true &&
+          enfOut?.parse_failed === false &&
+          enfOut?.failed_stage === 'ALT_ENFORCE' &&
           /^ALT_ENFORCE_PROVIDER_ERROR:/.test(String(enfOut?.removed_reason || '')) &&
           preservedSol62Cost,
         `cursor=${afterEnfErr.stage_cursor} removed=${enfOut?.removed} costPreserved=${preservedSol62Cost} reason=${enfOut?.removed_reason}`,
@@ -2094,15 +2102,20 @@ async function main(): Promise<void> {
         'v0.13.1 ALT_SENDBACK, ALT_REREAD_GATE, and ALT_LATE_GATE (on deferred removed=true alt) provider timeouts all fail soft to ALT_FINALIZE',
         afterSbErr.stage_cursor === 'ALT_FINALIZE' &&
           sbOut?.removed === true &&
+          sbOut?.parse_failed === false &&
+          sbOut?.failed_stage === 'ALT_SENDBACK' &&
           /^ALT_SENDBACK_PROVIDER_ERROR:/.test(String(sbOut?.removed_reason || '')) &&
           afterRgErr.stage_cursor === 'ALT_FINALIZE' &&
           rgOut?.removed === true &&
+          rgOut?.parse_failed === false &&
+          rgOut?.failed_stage === 'ALT_REREAD_GATE' &&
           /^ALT_REREAD_GATE_PROVIDER_ERROR:/.test(String(rgOut?.removed_reason || '')) &&
           bugEPrim.outcome.removed === true &&
           lgTimeoutCalls === 1 &&
           afterLgErr.stage_cursor === 'ALT_FINALIZE' &&
           lgOut?.removed === true &&
-          lgOut?.parse_failed === true &&
+          lgOut?.parse_failed === false &&
+          lgOut?.failed_stage === 'ALT_LATE_GATE' &&
           /^ALT_LATE_GATE_PROVIDER_ERROR:/.test(String(lgOut?.removed_reason || '')),
         `sb=${afterSbErr.stage_cursor}/${sbOut?.removed_reason?.slice(0, 30)} rg=${afterRgErr.stage_cursor}/${rgOut?.removed_reason?.slice(0, 30)} lgCalls=${lgTimeoutCalls} lg=${afterLgErr.stage_cursor}/${lgOut?.removed_reason?.slice(0, 30)}`,
       );

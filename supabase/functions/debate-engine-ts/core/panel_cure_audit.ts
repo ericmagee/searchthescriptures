@@ -14,6 +14,8 @@
 import {
   b7Scan,
   classifyKsuRule,
+  computeEffectivePremiseDenominator,
+  countVoidPremisesForSide,
   drvStripQ,
   enfLive,
   enfStatus,
@@ -25,6 +27,7 @@ import {
   type DebateRoundsMap,
   type KsuSentenceUnit,
 } from './cure.ts';
+export { computeEffectivePremiseDenominator, countVoidPremisesForSide } from './cure.ts';
 import { gateForcedCheck } from './gate.ts';
 import { __RL } from './rl.ts';
 import { auditL2VerseBinding, extractUnquotedLayerFooting } from './round_audit.ts';
@@ -72,6 +75,8 @@ export interface StandingCountMismatch {
   conceded_line: string;
   conceded_count: number;
   L: number | null;
+  L_eff?: number | null;
+  void_count?: number;
   c: number | null;
   expected_standing: 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED';
   standing_illegal: boolean;
@@ -173,23 +178,26 @@ export function countFootingLayerKinds(text: string): Array<'[L1]' | '[L2]' | '[
 }
 
 /**
- * Computes legal standing from `(concededCount, L)` under ASK 517 (`engine_manual s8`):
+ * Computes legal standing from `(concededCount, L, voidCount)` under ASK 517 (`engine_manual s8`)
+ * and Wave B (`L_eff = L_raw - void_count`):
  * - `c === 0` -> `SELF-SUPPORTED`
- * - `c >= 1 && L > 0 && 2 * c > L` -> `COLLAPSED`
- * - `c >= 1` (tie `2 * c === L` or `2 * c < L`) -> `PROP-DEPENDENT`
+ * - `c >= 1 && L_eff > 0 && 2 * c > L_eff` -> `COLLAPSED`
+ * - `c >= 1` (tie `2 * c === L_eff` or `2 * c < L_eff`) -> `PROP-DEPENDENT`
  */
 export function expectedStandingForCount(
   concededCount: number,
   L: number | null,
+  voidCount = 0,
 ): 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED' {
   if (concededCount <= 0) return 'SELF-SUPPORTED';
-  if (L !== null && L > 0 && 2 * concededCount > L) return 'COLLAPSED';
+  const effL = L !== null ? Math.max(0, L - Math.max(0, voidCount)) : null;
+  if (effL !== null && effL > 0 && 2 * concededCount > effL) return 'COLLAPSED';
   return 'PROP-DEPENDENT';
 }
 
 /**
  * Checks whether `DEFENSE STANDING` / `CHALLENGE STANDING` agrees with
- * `CONCEDED LINKS` / `CHALLENGER CONCEDED LINKS` (`K-G7` / `E-SCK`, ASK 517).
+ * `CONCEDED LINKS` / `CHALLENGER CONCEDED LINKS` (`K-G7` / `E-SCK`, ASK 517 + Wave B `L = L_raw - void_count`).
  * Catches both illegal standing (e.g. `SELF-SUPPORTED` with `CONCEDED LINKS: 5`,
  * as in Run 1 `sol 1354`) and stale `c=` count drift (`L=6 c=1` with `CHALLENGER CONCEDED LINKS: 3`,
  * as in Run 1 `qwen4max 1353`).
@@ -234,15 +242,19 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
     const cmVal = sClean.match(/\bc\s*=\s*(\d+)/i);
     const L = Lm ? Number(Lm[1]) : null;
     const c = cmVal ? Number(cmVal[1]) : null;
-    const expected = expectedStandingForCount(concededCount, L);
+    const { voidCount, maxPremise } = countVoidPremisesForSide(lines, sp.side);
+    const effL = computeEffectivePremiseDenominator(L, voidCount, maxPremise);
+    const expected = expectedStandingForCount(concededCount, effL);
 
     const standingIllegal =
       (concededCount === 0 && standing !== 'SELF-SUPPORTED') ||
       (concededCount >= 1 && standing === 'SELF-SUPPORTED');
     const cMismatch = c !== null && c !== concededCount;
-    const majorityMissed = L !== null && L > 0 && 2 * concededCount > L && standing !== 'COLLAPSED';
+    const majorityMissed = effL !== null && effL > 0 && 2 * concededCount > effL && standing !== 'COLLAPSED';
+    const minorityCollapsed =
+      effL !== null && effL > 0 && concededCount >= 1 && 2 * concededCount <= effL && standing === 'COLLAPSED';
 
-    if (standingIllegal || cMismatch || majorityMissed) {
+    if (standingIllegal || cMismatch || majorityMissed || minorityCollapsed) {
       const reasons: string[] = [];
       if (standingIllegal) {
         reasons.push(
@@ -256,7 +268,12 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
       }
       if (majorityMissed && !standingIllegal) {
         reasons.push(
-          `${sp.side} STANDING is ${standing} while ${concededCount}/${L} (>50%) premises are conceded/unexhibited (expected ${expected})`,
+          `${sp.side} STANDING is ${standing} while ${concededCount}/${effL}${voidCount > 0 ? ` (L_raw=${L}, void=${voidCount})` : ''} (>50%) premises are conceded/unexhibited (expected ${expected})`,
+        );
+      }
+      if (minorityCollapsed && !standingIllegal) {
+        reasons.push(
+          `${sp.side} STANDING is COLLAPSED while only ${concededCount}/${effL}${voidCount > 0 ? ` (L_raw=${L}, void=${voidCount})` : ''} (<=50%) premises are conceded/unexhibited (expected ${expected})`,
         );
       }
       out.push({
@@ -266,9 +283,11 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
         conceded_line: cLine,
         conceded_count: concededCount,
         L,
+        L_eff: effL,
+        void_count: voidCount,
         c,
         expected_standing: expected,
-        standing_illegal: standingIllegal || majorityMissed,
+        standing_illegal: standingIllegal || majorityMissed || minorityCollapsed,
         c_mismatch: cMismatch,
         why: reasons.join('; '),
       });
@@ -738,32 +757,74 @@ export function runDeterministicCureAudit(
 
   // ---------------------------------------------------------------------------
   // 5. K-V (LIVE): Bare VOID premise ruling without quoting beyond-quote words (Commitment 6)
-  //    Scoped strictly to positive VOID rulings on a premise (excluding "None is VOID",
-  //    "no premise is VOID", "NOT VOID", and unrelated later sentences).
+  //    Wave B (`BUG-TS4-5`): detect CHALLENGER anywhere in the line OR from active section
+  //    context (`CHALLENGER CONCEDED LINKS` / `CHALLENGE STANDING`), preserve full premise
+  //    clauses across `;`/`.` boundaries, and inspect `RULING` card `CLAIM:`/`NAMED BY:`/
+  //    `APPLIED:` body lines before flagging bare VOID.
   // ---------------------------------------------------------------------------
   const POS_PREMISE_VOID_RE =
     /\bPremise\s+(\d+)\b(?:\s*\([^)\n]*\))?\s*(?::|--|\u2014|\u2013|\bis\b|\bruled\b|\bmarked\b|\bgraded\b)?\s*(?:is\s+|ruled\s+|marked\s+|graded\s+)?\bVOID\b/i;
   const NEG_VOID_RE =
     /\b(?:not|none|no\s+premises?|neither|never)\s+(?:is\s+|are\s+|was\s+|were\s+|ruled\s+|marked\s+)?VOID\b|\bVOID\s*:\s*NONE\b/i;
 
-  for (const line of lines) {
-    const clean = line.replace(/[*_`]+/g, '');
+  let activeVoidSection: 'DEFENDER' | 'CHALLENGER' | null = null;
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+    const line = lines[lineIdx];
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    if (/^(?:CHALLENGER\s+CONCEDED\s+LINKS|CHALLENGE\s+STANDING)\s*:/i.test(clean)) {
+      activeVoidSection = 'CHALLENGER';
+    } else if (/^(?:CONCEDED\s+LINKS|DEFENSE\s+STANDING)\s*:/i.test(clean)) {
+      activeVoidSection = 'DEFENDER';
+    } else if (
+      /^(?:COLLISION\s+POINTS|ANSWER\s+CHECK|REFERENCE\s*:|OUT-OF-ROUND|KEYSTONE\s*:|RESULT\s*:|CLAUSE\s*:|RULING\b)/i.test(
+        clean,
+      )
+    ) {
+      activeVoidSection = null;
+    }
+
     if (!/\bPremise\s+\d+\b/i.test(clean) || !/\bVOID\b/.test(clean)) continue;
-    for (const clause of clean.split(/[.;]+/)) {
-      const cTrim = clause.trim();
+    const isRulingCard = /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(clean);
+    let cardContext = clean;
+    if (isRulingCard) {
+      const cardParts: string[] = [clean];
+      for (let j = lineIdx + 1; j < lines.length && j <= lineIdx + 6; j++) {
+        const sub = lines[j].replace(/[*_`]+/g, '').trim();
+        if (!sub || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b|^\[AUDIT\b|^(?:OUT-OF-ROUND|DEFENDER\s+CHAIN|CHALLENGER\s+CHAIN)/i.test(sub)) {
+          break;
+        }
+        if (/^(?:CLAIM|NAMED\s+BY|RULE|APPLIED)\s*:/i.test(sub)) {
+          cardParts.push(sub);
+        }
+      }
+      cardContext = cardParts.join(' ');
+    }
+
+    const segments = isRulingCard
+      ? [clean]
+      : clean.split(/(?=\bPremise\s+\d+\b)/i).filter(s => /\bPremise\s+\d+\b/i.test(s));
+
+    for (const seg of segments) {
+      const cTrim = seg.trim();
       if (!cTrim || !/\bVOID\b/.test(cTrim) || NEG_VOID_RE.test(cTrim)) continue;
       const pm = cTrim.match(POS_PREMISE_VOID_RE);
       if (!pm) continue;
       const premNum = Number(pm[1]);
-      const rest = cTrim.slice((pm.index ?? 0) + pm[0].length);
-      const hasQuote = /["\u201c][^"\u201d]{3,}["\u201d]/.test(cTrim);
+      const inspectText = isRulingCard ? cardContext : cTrim;
+      const rest = inspectText.slice(Math.max(0, (pm.index ?? 0) + pm[0].length));
+      const hasQuote = /["\u201c][^"\u201d]{3,}["\u201d]/.test(inspectText);
       const hasNoVerbatim = /\bno\s+verbatim\s+quote\b|\bwithout\s+(?:a\s+)?verbatim\s+quote\b/i.test(rest);
-      const hasKind = /\b(?:negation|universal|stronger|beyond|claim|not\s+make)\b/i.test(cTrim);
+      const hasKind = /\b(?:negation|universal|stronger|beyond|claim|not\s+make|overreach(?:ing)?|exclusiv(?:ity|e))\b/i.test(inspectText);
       if (!hasNoVerbatim && (!hasQuote || !hasKind)) {
+        const inferredSide: 'DEFENDER' | 'CHALLENGER' = /\bCHALLENGER\b/i.test(clean)
+          ? 'CHALLENGER'
+          : /\bDEFENDER\b/i.test(clean)
+            ? 'DEFENDER'
+            : activeVoidSection || 'DEFENDER';
         pushItem(
           'K-V',
           {
-            side: /^CHALLENGER/i.test(clean) ? 'CHALLENGER' : 'DEFENDER',
+            side: inferredSide,
             link: `Premise ${premNum}`,
             premise: premNum,
             line: cTrim.slice(0, 400),

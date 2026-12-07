@@ -867,6 +867,7 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-SU': 'LIVE',
   'K-SU-AC': 'TRIAL',
   'K-FCR3': 'LIVE',
+  'K-U': 'LIVE',
   'K-K': 'TRIAL',
   'K-RUD': 'TRIAL',
   'K-GLS': 'TRIAL',
@@ -904,9 +905,102 @@ export function enfSilent(item: CureRuleItemLike | null | undefined): boolean {
   );
 }
 
-/** Matches live `LIB[518]` `enfUncured`. */
+/**
+ * Wave B (`WALL-14653` W1 `(a)`): 1-time ruling-question cure rules sent once to the judge
+ * and recorded, without FUM re-ask or seat eviction if left uncured/silent.
+ */
+export const SOFT_CURE_QUESTION_RULES: ReadonlySet<string> = new Set(['K-G6']);
+
+/** Returns true for 1-time soft ruling-question cure items (`K-G6`). */
+export function isSoftCureQuestion(item: CureRuleItemLike | null | undefined): boolean {
+  return Boolean(item && SOFT_CURE_QUESTION_RULES.has(String(item.rule || '').trim()));
+}
+
+/** Matches live `LIB[518]` `enfUncured` + Wave B W1 `(a)` soft 1-time ruling-question exclusion. */
 export function enfUncured(items: Array<CureRuleItemLike | null | undefined> | null | undefined): number {
-  return (items || []).filter(x => x && x.status !== 'CURED' && (enfLive(x) || enfSilent(x))).length;
+  return (items || []).filter(
+    x => x && x.status !== 'CURED' && !isSoftCureQuestion(x) && (enfLive(x) || enfSilent(x)),
+  ).length;
+}
+
+/**
+ * Wave B (`v0.14.0`, `WALL-14653` W1 Check 1): counts distinct Commitment 6 VOID premises
+ * and highest premise index on a side's `CONCEDED LINKS` / `CHALLENGER CONCEDED LINKS` block
+ * (handling both inline summaries and following bulleted `Premise N: VOID` lines).
+ */
+export function countVoidPremisesForSide(
+  lines: string[],
+  side: 'DEFENDER' | 'CHALLENGER',
+): { voidCount: number; maxPremise: number } {
+  const headRe =
+    side === 'DEFENDER'
+      ? /^CONCEDED\s+LINKS\s*:/i
+      : /^CHALLENGER\s+CONCEDED\s+LINKS\s*:/i;
+  const stopRe =
+    /^(?:COLLISION\s+POINTS|ANSWER\s+CHECK|REFERENCE\s*:|RULING\b|OUT-OF-ROUND|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CONCEDED\s+LINKS|CHALLENGER\s+CONCEDED\s+LINKS|KEYSTONE\s*:|RESULT\s*:|CLAUSE\s*:|\[AUDIT)/i;
+  const negVoidRe = /\b(?:not|none|no\s+premises?|neither|never)\s+(?:is\s+|are\s+|was\s+|were\s+|ruled\s+|marked\s+)?VOID\b|\bVOID\s*:\s*NONE\b/i;
+
+  const headIdx = lines.findIndex(l => headRe.test(l.replace(/[*_`]+/g, '').trim()));
+  const blockLines: string[] = [];
+  if (headIdx >= 0) {
+    blockLines.push(lines[headIdx]);
+    for (let i = headIdx + 1; i < lines.length; i++) {
+      const cl = lines[i].replace(/[*_`]+/g, '').trim();
+      if (!cl || stopRe.test(cl)) break;
+      if (/^(?:[-\u2022]|\d+[.)])?\s*Premise\s+\d+\b/i.test(cl)) {
+        blockLines.push(lines[i]);
+      } else {
+        break;
+      }
+    }
+  }
+  const sideCardRe =
+    side === 'CHALLENGER'
+      ? /\bRULING\b[^\n]*\bCHALLENGER\b[^\n]*\bPremise\s+\d+\b/i
+      : /\bRULING\b[^\n]*\bDEFENDER\b[^\n]*\bPremise\s+\d+\b/i;
+  for (const raw of lines) {
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    if (sideCardRe.test(clean)) blockLines.push(raw);
+  }
+  if (!blockLines.length) return { voidCount: 0, maxPremise: 0 };
+
+  const voidSet = new Set<number>();
+  let maxPremise = 0;
+  for (const raw of blockLines) {
+    const clean = raw.replace(/[*_`]+/g, '');
+    for (const pm of clean.matchAll(/\bPremises?\s+(\d+)(?:\s*(?:-|to|through|\u2013)\s*(\d+))?/gi)) {
+      const a = Number(pm[1]);
+      const b = pm[2] ? Number(pm[2]) : a;
+      if (a > maxPremise) maxPremise = a;
+      if (b > maxPremise) maxPremise = b;
+    }
+    for (const seg of clean.split(/(?=\bPremise\s+\d+\b)/i)) {
+      if (!/\bVOID\b/.test(seg) || negVoidRe.test(seg)) continue;
+      const vm = seg.match(
+        /\bPremise\s+(\d+)\b(?:\s*\([^)\n]*\))?\s*(?::|--|\u2014|\u2013|\bis\b|\bruled\b|\bmarked\b|\bgraded\b)?\s*(?:is\s+|ruled\s+|marked\s+|graded\s+)?\bVOID\b/i,
+      );
+      if (vm) voidSet.add(Number(vm[1]));
+    }
+  }
+  return { voidCount: voidSet.size, maxPremise };
+}
+
+/**
+ * Wave B (`v0.14.0`): computes effective countable premise denominator `L_eff = L_raw - void_count`
+ * without double-subtracting when the judge already wrote the post-VOID denominator (e.g. `L=4`
+ * with 2 VOIDs out of 6 premises).
+ */
+export function computeEffectivePremiseDenominator(
+  statedL: number | null,
+  voidCount: number,
+  maxPremise = 0,
+): number | null {
+  if (statedL === null || !Number.isFinite(statedL)) return null;
+  if (voidCount <= 0) return statedL;
+  if (maxPremise > 0 && statedL <= maxPremise - voidCount) {
+    return statedL;
+  }
+  return Math.max(0, statedL - voidCount);
 }
 
 /** Matches live `LIB[519]` `enfTrialWhy`. */
@@ -2790,19 +2884,51 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // K-V (LIB[1154..1167]: verify quoted charge words against parseVoidPremiseEntry!)
+    // K-V (LIB[1154..1167] + Wave B BUG-TS4-5: slice UNSUPPORTED-L4 PREMISES section,
+    // verify quoted charge words against parseVoidPremiseEntry, and strip quotes before withdrewVoid!)
     if (rule === 'K-V') {
       const premNum = Number(item.premise || (String(link).match(/\d+/) || ['0'])[0]);
-      const side = String(item.side || 'DEFENDER').toUpperCase();
+      const rawSide = String(item.side || '').trim().toUpperCase();
+      const side =
+        rawSide === 'CHALLENGER' || rawSide === 'DEFENDER'
+          ? rawSide
+          : /\bCHALLENGER\b/i.test(`${String(item.line || '')} ${activeLine}`)
+            ? 'CHALLENGER'
+            : 'DEFENDER';
       const premRound = side === 'CHALLENGER' ? rounds.CR3 || '' : rounds.DR2 || '';
-      const entryText = premNum > 0 && premRound ? parseVoidPremiseEntry(premRound, premNum) : null;
+      const slicePremSection = (txt: string, isChal: boolean): string => {
+        if (!txt) return '';
+        const primaryRe = isChal
+          ? /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi
+          : /UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi;
+        let idx = -1;
+        for (const m of txt.matchAll(primaryRe)) {
+          if (m.index !== undefined) idx = m.index;
+        }
+        if (idx < 0 && isChal) {
+          for (const m of txt.matchAll(/UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi)) {
+            if (m.index !== undefined) idx = m.index;
+          }
+        }
+        return idx >= 0 ? txt.slice(idx) : txt;
+      };
+      const premSection = slicePremSection(premRound, side === 'CHALLENGER');
+      const entryText = premNum > 0 && premSection ? parseVoidPremiseEntry(premSection, premNum) : null;
       const qs = extractQuotes(activeLine);
-      const hasKind = /\b(?:negation|universal|stronger|beyond|not\s+make)\b/i.test(activeLine);
-      const withdrewVoid = /\b(?:NOT\s+VOID|SPARED|SUPPORTED|NARROWED|STANDS)\b/i.test(activeLine) && !/\bUNEXHIBITED\b/i.test(activeLine);
+      const hasKind = /\b(?:negation|universal|stronger|beyond|not\s+make|overreach(?:ing)?|exclusiv(?:ity|e))\b/i.test(activeLine);
+      const unquotedActive = drvStripQ(activeLine);
+      const voidStandsRe = /\b(?:VOID(?:\s+ruling)?|voiding(?:\s+ruling)?|ruling)\s+stands\b/i;
+      const withdrewVoid =
+        (/\b(?:NOT\s+VOID|SPARED|SUPPORTED|NARROWED)\b/i.test(unquotedActive) &&
+          !/\bUNEXHIBITED\b/i.test(unquotedActive)) ||
+        (/\bSTANDS\b/i.test(unquotedActive) &&
+          !voidStandsRe.test(unquotedActive) &&
+          !/\bVOID\b/i.test(unquotedActive) &&
+          !/\bUNEXHIBITED\b/i.test(unquotedActive));
       const quoteMatchesEntry =
         qs.length > 0 && (!entryText || qs.some(q => quoteFoundIn(q, entryText)));
       const countedInstead =
-        /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(activeLine) &&
+        /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(unquotedActive) &&
         parseCorrectedCounts(side).length === 1;
       const ok = (quoteMatchesEntry && hasKind) || withdrewVoid || countedInstead;
       results.push({

@@ -279,6 +279,8 @@ export interface JudgeSeatOutcome {
   fum_called: boolean;
   removed: boolean;
   parse_failed?: boolean;
+  /** Wave B (`WALL-14658 (a)`): exact stage name on post-parse provider/transport failure (e.g. `ALT_CURE`, `ALT_ENFORCE`). */
+  failed_stage?: string | null;
   removed_reason?: string | null;
   audit_marks?: string[];
   verdict_raw_before_cure?: string | null;
@@ -591,6 +593,17 @@ export interface DbTransport {
     judgments: JudgeSeatOutcome[];
   } | null>;
   recordDebateRow(payload: Record<string, unknown>): Promise<{ debate_id: string | number; ok?: boolean }>;
+  /** Wave B (`BUG-TS4-8`): updates post-panel `debate_results` columns (`citation_block`, chain marks, `conceded_split`, final `review_notes`) when `debate_id` was created at `EARLY_SAVE`. */
+  updateDebateRowPostPanel?(payload: {
+    p_debate_id: string | number;
+    p_defender_chain_mark: string | null;
+    p_challenger_chain_mark: string | null;
+    p_conceded_split: Record<string, unknown> | null;
+    p_citation_block: string | null;
+    p_independent_verdict_raw: string | null;
+    p_judge_model: string | null;
+    p_review_notes: string | null;
+  }): Promise<Record<string, unknown> | void>;
   recordDebateRowTokens(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
   recordDebateJudgment(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;
   recordPanelSubstitution(payload: Record<string, unknown>): Promise<Record<string, unknown> | void>;

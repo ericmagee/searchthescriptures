@@ -3,6 +3,8 @@ import {
   b7Diff,
   b7GRefs,
   b7HasRemainingMissesPress,
+  computeEffectivePremiseDenominator,
+  countVoidPremisesForSide,
   cureUnwrap,
   type B7DiffItem,
   type B7Metadata,
@@ -50,6 +52,9 @@ export interface GateItemSpec {
   key: string;
   lines: string[];
   live: boolean;
+  /** Wave B (`WALL-14653` W1 `(a)-(c)`): SOFT items are sent once, recorded, and silence/uncured never evicts. */
+  soft?: boolean;
+  eviction_tier?: 'HARD' | 'SOFT';
   b7?: Partial<B7Metadata>;
   bns?: boolean;
   lay?: { kind?: string; trial?: boolean; link?: string; nocol?: boolean };
@@ -855,8 +860,24 @@ export interface Sck624Item {
   rule: 'E-GCA' | 'E-RTL' | 'E-WHL' | 'E-KSC';
   key?: string;
   side?: 'DEFENDER' | 'CHALLENGER';
+  /** Wave B (`WALL-14653` W1 `(b)`): HARD (`E-GCA(a)`, `E-RTL RETRACTION`, `E-WHL`, `E-KSC`) vs SOFT (`E-GCA(b)`, `E-RTL` ruling mismatch). */
+  eviction_tier?: 'HARD' | 'SOFT';
   lines: string[];
   why: string;
+}
+
+/**
+ * Wave B (`WALL-14653` W1 `(b)`): splits `E-SCK` (`SCK624`) into HARD (evicting) vs SOFT (1-time question, non-evicting):
+ * - HARD: `E-GCA (a)` (`GCA_PAIR|`), `E-RTL RETRACTION` (`RTL_RETRACT|`), `E-WHL` (`WHL_AGREEMENT`), `E-KSC` (`KSC|`).
+ * - SOFT: `E-GCA (b)` (`GCA_STAND|`) and `E-RTL` non-retraction ruling mismatch (`RTL_RESULT_*`, `RTL_CHAL_KEYSTONE`).
+ */
+export function isHardSck624Item(item: Pick<Sck624Item, 'rule' | 'key'> | null | undefined): boolean {
+  if (!item) return false;
+  const k = String(item.key || '');
+  if (item.rule === 'E-WHL' || item.rule === 'E-KSC') return true;
+  if (item.rule === 'E-GCA') return k.startsWith('GCA_PAIR|');
+  if (item.rule === 'E-RTL') return k.startsWith('RTL_RETRACT|');
+  return false;
 }
 
 export interface Sck624EvalEntry {
@@ -999,6 +1020,7 @@ export function scanSck624SelfCheck(
         sid: `SCK${seq}`,
         rule: 'E-GCA',
         key: `GCA_PAIR|${pair}`,
+        eviction_tier: 'HARD',
         lines: entries.map(e => e.line),
         why: `SCK624 (E-GCA): TWO GRADES on ${pair} (${uniq.join(' vs ')})`,
       });
@@ -1006,6 +1028,7 @@ export function scanSck624SelfCheck(
   }
 
   // 2. E-GCA (b): standing vs conceded count for BOTH DEFENSE STANDING and CHALLENGE STANDING
+  //    Wave B (`L = L_raw - void_count` + `WALL-14653` W1 `(b)` SOFT 1-time ruling question)
   const checkSideStanding = (
     side: 'DEFENDER' | 'CHALLENGER',
     standLine: string,
@@ -1028,6 +1051,8 @@ export function scanSck624SelfCheck(
     const lcM = standLine.match(/\bL\s*=\s*(\d+)\s+c\s*=\s*(\d+)\b/i);
     const lVal = lcM ? Number(lcM[1]) : null;
     const standC = lcM ? Number(lcM[2]) : null;
+    const { voidCount, maxPremise } = countVoidPremisesForSide(lines, side);
+    const effL = computeEffectivePremiseDenominator(lVal, voidCount, maxPremise);
     const label = side === 'DEFENDER' ? 'DEFENSE STANDING' : 'CHALLENGE STANDING';
     const concLabel = side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS';
 
@@ -1036,8 +1061,8 @@ export function scanSck624SelfCheck(
       faults.push(`${label} (${st}) disagrees with ${concLabel} (0)`);
     } else if (c > 0 && st === 'SELF-SUPPORTED') {
       faults.push(`${label} (SELF-SUPPORTED) disagrees with ${concLabel} (${c})`);
-    } else if (st === 'COLLAPSED' && lVal !== null && lVal > 0 && 2 * c <= lVal) {
-      faults.push(`${label} (COLLAPSED) disagrees with L=${lVal} c=${c} (tie or minority is not COLLAPSED)`);
+    } else if (st === 'COLLAPSED' && effL !== null && effL > 0 && 2 * c <= effL) {
+      faults.push(`${label} (COLLAPSED) disagrees with L=${effL} c=${c} (tie or minority is not COLLAPSED)`);
     } else if (standC !== null && standC !== c) {
       faults.push(`${label} c=${standC} disagrees with ${concLabel} (${c})`);
     }
@@ -1049,6 +1074,7 @@ export function scanSck624SelfCheck(
         rule: 'E-GCA',
         key: `GCA_STAND|${side}`,
         side,
+        eviction_tier: 'SOFT',
         lines: [standLine, concLine],
         why: `SCK624 (E-GCA): ${faults.join('; ')}`,
       });
@@ -1057,7 +1083,8 @@ export function scanSck624SelfCheck(
   checkSideStanding('DEFENDER', dStand, dConc);
   checkSideStanding('CHALLENGER', cStand, cConc);
 
-  // 3. E-RTL: RESULT disagrees with DEFENDER LINK BROKEN / KEYSTONE, OR RETRACTION LEFT STANDING
+  // 3. E-RTL: RESULT disagrees with DEFENDER LINK BROKEN / KEYSTONE (SOFT 1-time ruling question),
+  //    OR RETRACTION LEFT STANDING (HARD)
   if (resLine) {
     const rm = resLine.match(/^RESULT\s*:\s*(HELD|BROKEN|PARTIAL|DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
     const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
@@ -1072,6 +1099,7 @@ export function scanSck624SelfCheck(
           sid: `SCK${seq}`,
           rule: 'E-RTL',
           key: 'RTL_RESULT_HELD',
+          eviction_tier: 'SOFT',
           lines: [resLine],
           why: `SCK624 (E-RTL): RESULT (${rWord}) disagrees with ${defBrokenCount} DEFENDER LINK BROKEN line(s)${keyState && keyState !== 'STANDS' ? ` and KEYSTONE ${keyState}` : ''}`,
         });
@@ -1088,6 +1116,7 @@ export function scanSck624SelfCheck(
           sid: `SCK${seq}`,
           rule: 'E-RTL',
           key: 'RTL_RESULT_BROKEN',
+          eviction_tier: 'SOFT',
           lines: [resLine],
           why: `SCK624 (E-RTL): RESULT (${rWord}) disagrees with 0 DEFENDER LINK BROKEN lines`,
         });
@@ -1097,6 +1126,7 @@ export function scanSck624SelfCheck(
           sid: `SCK${seq}`,
           rule: 'E-RTL',
           key: 'RTL_CHAL_KEYSTONE',
+          eviction_tier: 'SOFT',
           lines: [resLine, keyLine],
           why: `SCK624 (E-RTL): RESULT (CHALLENGER WINS) contradicts KEYSTONE STANDS`,
         });
@@ -1104,7 +1134,7 @@ export function scanSck624SelfCheck(
     }
   }
 
-  // Retraction left standing (`SCK624.rtl` LIB[3858]): a RETRACTED pair still has an active BROKEN line
+  // Retraction left standing (`SCK624.rtl` LIB[3858]): a RETRACTED pair still has an active BROKEN line (HARD)
   for (const rl of retractedLines) {
     const pm = rl.match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
     if (!pm) continue;
@@ -1116,13 +1146,14 @@ export function scanSck624SelfCheck(
         sid: `SCK${seq}`,
         rule: 'E-RTL',
         key: `RTL_RETRACT|${pair}`,
+        eviction_tier: 'HARD',
         lines: [active[0].line, rl],
         why: `SCK624 (E-RTL): RETRACTION LEFT STANDING -- ${pair} was retracted but still carries ${active[0].grade}`,
       });
     }
   }
 
-  // 4. E-WHL: WHICH HOLDS agrees with verdict word / RESULT (`WHL507`)
+  // 4. E-WHL: WHICH HOLDS agrees with verdict word / RESULT (`WHL507`) (HARD)
   const wh = whl507Read(txt);
   const vWord = whl507Verdict(txt, opts?.verdictWord || null);
   if (wh.w && wh.side && vWord) {
@@ -1134,13 +1165,14 @@ export function scanSck624SelfCheck(
         sid: `SCK${seq}`,
         rule: 'E-WHL',
         key: 'WHL_AGREEMENT',
+        eviction_tier: 'HARD',
         lines: resLine ? [wh.w, resLine] : [wh.w],
         why: `SCK624 (E-WHL): WHICH HOLDS (${wh.side}) disagrees with verdict/RESULT (${vWord})`,
       });
     }
   }
 
-  // 5. E-KSC: KEYSTONE consistency (`SCK624.ksc`)
+  // 5. E-KSC: KEYSTONE consistency (`SCK624.ksc`) (HARD)
   if (keyLine) {
     const km = keyLine.match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
     if (km) {
@@ -1152,6 +1184,7 @@ export function scanSck624SelfCheck(
           sid: `SCK${seq}`,
           rule: 'E-KSC',
           key: `KSC|${kId}`,
+          eviction_tier: 'HARD',
           lines: [keyLine],
           why: `SCK624 (E-KSC): KEYSTONE ${kId} says STANDS, but ${kId} is graded DEFENDER LINK BROKEN`,
         });
@@ -1161,6 +1194,7 @@ export function scanSck624SelfCheck(
           sid: `SCK${seq}`,
           rule: 'E-KSC',
           key: `KSC|${kId}`,
+          eviction_tier: 'HARD',
           lines: [keyLine],
           why: `SCK624 (E-KSC): KEYSTONE ${kId} says STANDS, but ${kId} is WITHDRAWN`,
         });
@@ -1170,6 +1204,7 @@ export function scanSck624SelfCheck(
           sid: `SCK${seq}`,
           rule: 'E-KSC',
           key: `KSC|${kId}`,
+          eviction_tier: 'HARD',
           lines: [keyLine],
           why: `SCK624 (E-KSC): KEYSTONE ${kId} says BROKEN, but no DEFENDER LINK BROKEN line exists`,
         });

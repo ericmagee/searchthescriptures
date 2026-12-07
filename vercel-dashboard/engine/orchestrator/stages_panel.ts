@@ -2,6 +2,7 @@ import { CURE_CALL_TIMEOUT_MS, DIRECT_CALL_TIMEOUT_MS } from '../core/contracts.
 import {
   buildCureCacheKey,
   filterCurePromptItems,
+  isSoftCureQuestion,
   type CureRuleItemLike,
   type KsuSentenceUnit,
 } from '../core/cure.ts';
@@ -29,6 +30,7 @@ import {
 } from '../core/panel_artifacts.ts';
 import type { CloseConConfirmedMeta, DeterministicCureAuditOptions, PressedWitnessMeta } from '../core/panel_cure_audit.ts';
 import {
+  ert386,
   extractJudgeEnforcerItems,
   runAlternateMerge,
   runCureEvaluate,
@@ -151,13 +153,17 @@ function buildAltProviderErrorOutcome(
 ): JudgeSeatOutcome {
   const detail = String(errMessage || 'provider/transport error').replace(/\s+/g, ' ').trim().slice(0, 300);
   const reason = `${code}: ${detail}`;
-  const auditMark = `[AUDIT v61: ${code} -- SEAT: ${seatCfg.seat}; REASON: ${detail} ; END]`;
+  const failedStage = code.replace(/_PROVIDER_ERROR$/i, '') || code;
+  const auditMark = `[AUDIT v61: ${code} -- SEAT: ${seatCfg.seat}; STAGE: ${failedStage}; REASON: ${detail} ; END]`;
   if (existingOutcome) {
+    // Wave B (`WALL-14658 (a)`): post-parse provider failures stamp explicit `failed_stage`
+    // without falsely overwriting `parse_failed` to true when the judgment already parsed cleanly!
     return {
       ...existingOutcome,
       drv_uncured: Math.max(1, Number(existingOutcome.drv_uncured || 0)),
       removed: true,
-      parse_failed: true,
+      parse_failed: Boolean(existingOutcome.parse_failed),
+      failed_stage: failedStage,
       removed_reason: reason,
       audit_marks: [...(existingOutcome.audit_marks || []), auditMark],
     };
@@ -183,6 +189,7 @@ function buildAltProviderErrorOutcome(
     fum_called: false,
     removed: true,
     parse_failed: true,
+    failed_stage: failedStage,
     removed_reason: reason,
     audit_marks: [auditMark],
     verdict_raw_before_cure: '',
@@ -754,32 +761,39 @@ function parseJudgeSeatResponse(
 }
 
 /**
- * Exact Rev 49 `ert386` (`LIB[1286]`) + `cpdSync` (`LIB[1536, 1556]`):
- * - Computes `[AUDIT v61: ENGINE RESULT ...]` from final judgment verdict/standings/result line
- * - Derives `counted_premises_defender` / `counted_premises_challenger` audit tag `[AUDIT v50: COUNTED PREMISES DERIVED (pkgCPD) ...]`
- * Runs identically on BOTH Panel and R2 Alternate passes (`P1-3`).
+ * Exact Rev 49 `ert386` (`LIB[1286]`) + `cpdSync` (`LIB[1536, 1556]`), Wave B `v0.14.0` (`BUG-TS4-4`):
+ * - Derives exact live n8n `rd386` `WORD:` (`DEFENDER WINS` | `CHALLENGER WINS` | `UNDERDETERMINED`)
+ *   including Clauses A (`HELD`), B (`BROKEN` + `ASK 517 S5` + `__cecU586`), C (`ASK 586 J1` `KEYSTONE STANDS`),
+ *   and D (`KB-0030` tie rule).
+ * - Formats `[AUDIT v61: ENGINE RESULT -- SEAT: ...; WORD: ...; ...; END]` matching live Postgres
+ *   `derive_debate_outcome` AND APPENDS it directly onto `outcome.raw_text` (`verdict_raw`) idempotently.
+ * - Derives `[AUDIT v50: COUNTED PREMISES DERIVED (pkgCPD) ...]` when conceded counts changed.
+ * Runs identically on Panel and Alternate passes (`P1-3`) and sweeps all seated judgments in `SCORE_PANEL`.
  */
 export function applyErt386AndCpdSync(
   outcome: JudgeSeatOutcome,
   preCounts?: { conceded_links?: number; challenger_conceded_links?: number } | null,
+  confirmedClose?: Array<{ side?: string; link?: number | string }> | null,
 ): JudgeSeatOutcome {
   if (outcome.removed || !outcome.raw_text) return outcome;
-  const marks = [...(outcome.audit_marks || [])];
+  const marks = [...(outcome.audit_marks || [])].filter(m => !m.includes('AUDIT v61: ENGINE RESULT'));
   const raw = String(outcome.raw_text || '');
-  const verdict = String(outcome.framework_verdict || '').toUpperCase();
-  const cStand = String(outcome.challenge_standing || '').toUpperCase();
-  const dStand = String(outcome.defense_standing || '').toUpperCase();
-  const derivedResult =
-    verdict === 'BROKEN'
-      ? cStand === 'SELF-SUPPORTED'
-        ? 'CHALLENGER WINS'
-        : 'UNDERDETERMINED'
-      : verdict === 'HELD' && dStand === 'SELF-SUPPORTED'
-        ? 'DEFENDER WINS'
-        : 'UNDERDETERMINED';
-  const ertTag = `[AUDIT v61: ENGINE RESULT -- SEAT: ${outcome.seat}; VERDICT: ${verdict || 'UNKNOWN'}; RESULT: ${derivedResult}; DEFENSE: ${dStand || 'UNKNOWN'}; CHALLENGE: ${cStand || 'UNKNOWN'} ; END]`;
-  if (!marks.some(m => m.includes('AUDIT v61: ENGINE RESULT'))) {
-    marks.push(ertTag);
+  const ert = ert386(
+    raw,
+    outcome.seat,
+    {
+      verdict_tag: outcome.framework_verdict,
+      defense_standing: outcome.defense_standing,
+      challenge_standing: outcome.challenge_standing,
+      conceded_links: outcome.conceded_links,
+      challenger_conceded_links: outcome.challenger_conceded_links,
+    },
+    confirmedClose || null,
+    { skipIfIdentical: true },
+  );
+  marks.push(ert.tag);
+  if (ert.v62Tag && !marks.includes(ert.v62Tag)) {
+    marks.push(ert.v62Tag);
   }
   if (preCounts) {
     for (const [side, preN, curN] of [
@@ -796,9 +810,17 @@ export function applyErt386AndCpdSync(
   }
   return {
     ...outcome,
-    engine_result_word: outcome.engine_result_word || derivedResult,
+    raw_text: ert.updatedRaw,
+    engine_result_word: ert.word || outcome.engine_result_word || null,
     audit_marks: marks,
   };
+}
+
+function collectConfirmedCloseForErt(cp: DebateCheckpoint): Array<{ side?: string; link?: number | string }> {
+  return [
+    ...((cp.close_enforcer?.confirmed || []) as Array<{ side?: string; link?: number | string }>),
+    ...((cp.judge_contradiction_confirmed || []) as Array<{ side?: string; link?: number | string }>),
+  ];
 }
 
 const ENFORCER_COST_STAGE_RE =
@@ -1015,11 +1037,14 @@ function buildCureLogRows(
   const nowIso = new Date().toISOString();
   return (outcome.drv_items || []).map((it, idx) => {
     const isTrialSkipped = Boolean(it.trial_skipped) || it.live === false;
+    const isSoftQuestion = isSoftCureQuestion(it);
     const status = isTrialSkipped
       ? 'RECORD-ONLY'
       : it.status === 'CURED'
         ? 'CURED'
-        : 'UNCURED';
+        : isSoftQuestion
+          ? 'RECORD-ONLY'
+          : 'UNCURED';
     return {
       run_token: runToken,
       seat: outcome.seat,
@@ -1033,7 +1058,10 @@ function buildCureLogRows(
       full_reply: idx === 0 ? cureReplyText : null,
       response_line: it.response_line ? String(it.response_line) : null,
       cure_status: status,
-      cure_reason: String(it.why || (status === 'CURED' ? 'CURED' : status === 'RECORD-ONLY' ? 'TRIAL rule (skipped under Trim A)' : 'UNCURED')),
+      cure_reason:
+        isSoftQuestion && it.status !== 'CURED'
+          ? `${String(it.why || '1-time ruling question')} (Wave B SOFT 1-time question: recorded, non-evicting)`
+          : String(it.why || (status === 'CURED' ? 'CURED' : status === 'RECORD-ONLY' ? 'TRIAL rule (skipped under Trim A)' : 'UNCURED')),
       at: nowIso,
     };
   });
@@ -1104,49 +1132,52 @@ async function cureSingleSeat(
   let thread = [...cureMessages, { role: 'assistant', content: res.text }];
   let lastReply = res.text;
 
-  // Focused FUM follow-up if live items remain uncured after Cure 1
+  // Focused FUM follow-up if HARD live items remain uncured after Cure 1
+  // (Wave B WALL-14653 W1(a): exclude soft 1-time cure questions such as K-G6 from FUM re-ask!)
   if (evaluated.fum_needed) {
     const uncuredLive = evaluated.outcome.drv_items.filter(
-      it => it.live !== false && it.status === 'UNCURED',
+      it => it.live !== false && it.status === 'UNCURED' && !isSoftCureQuestion(it),
     );
-    const fumPrompt =
-      'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
-      'Provide a direct CURED answer or retract the flagged line.\n\n' +
-      buildPanelCureUserPrompt(
-        uncuredLive.map(it => ({
-          rule: String(it.rule || 'K-B'),
-          link: it.link ? String(it.link) : null,
-          line: it.line ? String(it.line) : null,
-          why: it.why ? String(it.why) : null,
-          premise: typeof it.premise === 'number' ? it.premise : null,
-        })),
-        postureLines,
-      );
-    const fumMessages = [...thread, { role: 'user', content: fumPrompt }];
-    const fumT0 = Date.now();
-    const fumRes = await transports.llm.call({
-      stage: `${stageLabel}_FUM`,
-      seat: outcome.seat,
-      fam: outcome.fam,
-      model: outcome.api_model,
-      max_tokens: maxTok,
-      timeout_ms: PANEL_CURE_TIMEOUT_MS,
-      cache_key: cacheKey,
-      conv_id: cacheKey,
-      messages: fumMessages,
-    });
-    logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
-    costs.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
-    const fumEval = runCureEvaluate(evaluated.outcome, fumRes.text, cp.flags, cp.rounds, { sentenceUnits });
-    thread = [...fumMessages, { role: 'assistant', content: fumRes.text }];
-    lastReply = fumRes.text;
-    evaluated = {
-      ...fumEval,
-      outcome: {
-        ...fumEval.outcome,
-        fum_called: true,
-      },
-    };
+    if (uncuredLive.length > 0) {
+      const fumPrompt =
+        'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
+        'Provide a direct CURED answer or retract the flagged line.\n\n' +
+        buildPanelCureUserPrompt(
+          uncuredLive.map(it => ({
+            rule: String(it.rule || 'K-B'),
+            link: it.link ? String(it.link) : null,
+            line: it.line ? String(it.line) : null,
+            why: it.why ? String(it.why) : null,
+            premise: typeof it.premise === 'number' ? it.premise : null,
+          })),
+          postureLines,
+        );
+      const fumMessages = [...thread, { role: 'user', content: fumPrompt }];
+      const fumT0 = Date.now();
+      const fumRes = await transports.llm.call({
+        stage: `${stageLabel}_FUM`,
+        seat: outcome.seat,
+        fam: outcome.fam,
+        model: outcome.api_model,
+        max_tokens: maxTok,
+        timeout_ms: PANEL_CURE_TIMEOUT_MS,
+        cache_key: cacheKey,
+        conv_id: cacheKey,
+        messages: fumMessages,
+      });
+      logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
+      costs.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
+      const fumEval = runCureEvaluate(evaluated.outcome, fumRes.text, cp.flags, cp.rounds, { sentenceUnits });
+      thread = [...fumMessages, { role: 'assistant', content: fumRes.text }];
+      lastReply = fumRes.text;
+      evaluated = {
+        ...fumEval,
+        outcome: {
+          ...fumEval.outcome,
+          fum_called: true,
+        },
+      };
+    }
   }
 
   return {
@@ -2841,10 +2872,12 @@ async function runSeatRereadAndGateFromPending(
             : row,
         )
       : extraLogs;
+    const confirmedClose = collectConfirmedCloseForErt(cp);
     return {
       outcome: applyErt386AndCpdSync(
         { ...postGate.outcome, conversation_messages: thread },
         { conceded_links: outcome.conceded_links, challenger_conceded_links: outcome.challenger_conceded_links },
+        confirmedClose,
       ),
       logs: [...finalizedExtraLogs, ...postGate.logs],
       costs,
@@ -2856,6 +2889,7 @@ async function runSeatRereadAndGateFromPending(
     outcome: applyErt386AndCpdSync(
       { ...preGate.outcome, conversation_messages: thread },
       { conceded_links: outcome.conceded_links, challenger_conceded_links: outcome.challenger_conceded_links },
+      collectConfirmedCloseForErt(cp),
     ),
     logs: [...extraLogs, ...preGate.logs],
     costs,
@@ -3218,7 +3252,11 @@ export async function stageLateGate(
       );
       for (const l of lg.logs) newLogs.push(l);
       for (const c of lg.costs) newCosts.push(c);
-      return lg.outcome;
+      return applyErt386AndCpdSync(
+        lg.outcome,
+        { conceded_links: j.conceded_links, challenger_conceded_links: j.challenger_conceded_links },
+        collectConfirmedCloseForErt(cp),
+      );
     }),
   );
 
@@ -3396,7 +3434,7 @@ export async function stageAltJudge(
     return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
   }
   if (active.completed_sub_stages?.includes('ALT_JUDGE')) {
-    const anyRunnable = active.outcomes.some(o => !o.parse_failed && !o.removed);
+    const anyRunnable = active.outcomes.some(o => !o.parse_failed && !o.failed_stage && !o.removed);
     return { ...cp, stage_cursor: anyRunnable ? 'ALT_CURE' : 'ALT_FINALIZE' };
   }
 
@@ -3536,7 +3574,7 @@ export async function stageAltJudge(
     }),
   );
 
-  const anyRunnable = judgedOutcomes.some(o => !o.parse_failed && !o.removed);
+  const anyRunnable = judgedOutcomes.some(o => !o.parse_failed && !o.failed_stage && !o.removed);
   return {
     ...cp,
     early_alternate: updatedEarlyAlt,
@@ -3584,7 +3622,7 @@ export async function stageAltCure(
 
   const updatedOutcomes = await Promise.all(
     active.outcomes.map(async outcome => {
-      if (outcome.parse_failed || outcome.removed) return outcome;
+      if (outcome.parse_failed || outcome.failed_stage || outcome.removed) return outcome;
       const filtered = filterCurePromptItems(outcome.drv_items, cp.flags.cure_trial_resend);
       if (filtered.skipLlm) {
         const evaluated = runCureEvaluate(outcome, null, cp.flags, cp.rounds, { sentenceUnits });
@@ -3712,7 +3750,10 @@ export async function stageAltFum(
     active.outcomes.map(async outcome => {
       if (!fumSet.has(outcome.seat)) return outcome;
       const postureLines = cp.posture_exchanges?.[outcome.seat]?.lines || null;
-      const uncuredLive = outcome.drv_items.filter(it => it.live !== false && it.status === 'UNCURED');
+      const uncuredLive = outcome.drv_items.filter(
+        it => it.live !== false && it.status === 'UNCURED' && !isSoftCureQuestion(it),
+      );
+      if (uncuredLive.length === 0) return outcome;
       const fumPrompt =
         'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
         'Provide a direct CURED answer or retract the flagged line.\n\n' +
@@ -3902,10 +3943,14 @@ export async function stageAltSendback(
           pendingSb.push(sb.pending);
           return altOutcome;
         }
-        return applyErt386AndCpdSync(altOutcome, {
-          conceded_links: altOutcome.conceded_links,
-          challenger_conceded_links: altOutcome.challenger_conceded_links,
-        });
+        return applyErt386AndCpdSync(
+          altOutcome,
+          {
+            conceded_links: altOutcome.conceded_links,
+            challenger_conceded_links: altOutcome.challenger_conceded_links,
+          },
+          collectConfirmedCloseForErt(cp),
+        );
       } catch (err) {
         collectPartialCosts(err, newCosts);
         const errStr = err instanceof Error ? err.message : String(err);
@@ -3993,10 +4038,14 @@ export async function stageAltRereadGate(
             late_items: rg.lateGateItems as unknown as Array<Record<string, unknown>>,
           });
         }
-        return applyErt386AndCpdSync(rg.outcome, {
-          conceded_links: altOutcome.conceded_links,
-          challenger_conceded_links: altOutcome.challenger_conceded_links,
-        });
+        return applyErt386AndCpdSync(
+          rg.outcome,
+          {
+            conceded_links: altOutcome.conceded_links,
+            challenger_conceded_links: altOutcome.challenger_conceded_links,
+          },
+          collectConfirmedCloseForErt(cp),
+        );
       } catch (err) {
         collectPartialCosts(err, newCosts);
         const errStr = err instanceof Error ? err.message : String(err);
@@ -4059,7 +4108,7 @@ export async function stageAltLateGate(
   const updatedOutcomes = await Promise.all(
     active.outcomes.map(async altOutcome => {
       const pending = lateBySeat.get(altOutcome.seat);
-      if (!pending || altOutcome.parse_failed) return altOutcome;
+      if (!pending || altOutcome.parse_failed || altOutcome.failed_stage) return altOutcome;
       const lgT0 = Date.now();
       try {
         const lg = await runSeatLateGate(
@@ -4073,10 +4122,14 @@ export async function stageAltLateGate(
         );
         for (const c of lg.costs) newCosts.push(c);
         for (const l of lg.logs) newLogs.push(l);
-        return applyErt386AndCpdSync(lg.outcome, {
-          conceded_links: altOutcome.conceded_links,
-          challenger_conceded_links: altOutcome.challenger_conceded_links,
-        });
+        return applyErt386AndCpdSync(
+          lg.outcome,
+          {
+            conceded_links: altOutcome.conceded_links,
+            challenger_conceded_links: altOutcome.challenger_conceded_links,
+          },
+          collectConfirmedCloseForErt(cp),
+        );
       } catch (err) {
         collectPartialCosts(err, newCosts);
         const errStr = err instanceof Error ? err.message : String(err);
@@ -4447,19 +4500,28 @@ export async function stageFactualAppeal(
  * panel_effective / drv_removed across Panel + Alt 1..3) and scores all seated judgments via `runScorePanel`.
  */
 export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
-  const alt3 = cp.alt3_judgments || [];
+  // Wave B (`BUG-TS4-4`): idempotent final `ert386` sweep across ALL non-removed judgments
+  // (covering 0-sendback seats, post-Gate, and post-Late-Gate seats identically) so every
+  // stored `verdict_raw` carries `[AUDIT v61: ENGINE RESULT ... WORD: ...; END]`.
+  const confirmedClose = collectConfirmedCloseForErt(cp);
+  const sweepErt = (list: JudgeSeatOutcome[]): JudgeSeatOutcome[] =>
+    (list || []).map(j => (j.removed ? j : applyErt386AndCpdSync(j, null, confirmedClose)));
+  const panelSwept = sweepErt(cp.panel_judgments);
+  const alt1Swept = sweepErt(cp.alt1_judgments);
+  const alt2Swept = sweepErt(cp.alt2_judgments);
+  const alt3Swept = sweepErt(cp.alt3_judgments || []);
   const merged = runAlternateMerge(
-    cp.panel_judgments,
-    cp.alt1_judgments,
-    cp.alt2_judgments,
+    panelSwept,
+    alt1Swept,
+    alt2Swept,
     cp.enforcer_log,
-    alt3,
+    alt3Swept,
   );
   const allJudgments = [
-    ...cp.panel_judgments,
-    ...cp.alt1_judgments,
-    ...cp.alt2_judgments,
-    ...alt3,
+    ...panelSwept,
+    ...alt1Swept,
+    ...alt2Swept,
+    ...alt3Swept,
   ];
   const score = runScorePanel({
     run_token: cp.run_token,
@@ -4477,6 +4539,10 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
   const standingRuleNote = REV49_ASK517_STANDING_RULE;
   return {
     ...cp,
+    panel_judgments: panelSwept,
+    alt1_judgments: alt1Swept,
+    alt2_judgments: alt2Swept,
+    alt3_judgments: alt3Swept,
     enforcer_log: merged.deduped_enforcer_log,
     enforcer_state: {
       ...(cp.enforcer_state || {

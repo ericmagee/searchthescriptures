@@ -18,6 +18,9 @@ export interface SendBackItemSpec {
   to?: string;
   why?: string;
   forced_add?: boolean;
+  /** Wave B (`WALL-14653` W1 `(a)-(c)`): SOFT items are sent back once, recorded, and silence never evicts. */
+  soft?: boolean;
+  eviction_tier?: 'HARD' | 'SOFT';
 }
 
 export interface SbApplyIssue {
@@ -627,6 +630,47 @@ export function isSendBackSilenceExempt(
       (item.rule === 'E-LAY' && item.lay && item.lay.trial) ||
       (item.rule === 'E-ASSUME' && !assumeEnforce),
   );
+}
+
+/**
+ * Wave B (`WALL-14653` W1 `(a)-(c)`): classifies a Send-Back / Gate item into `'HARD'` vs `'SOFT'`.
+ * - SOFT items are sent back ONCE to the judge and recorded; silence or non-change NEVER evicts.
+ *   Includes: explicit `soft`/`eviction_tier === 'SOFT'`, `isSendBackSilenceExempt` items,
+ *   1-time ruling-mismatch questions (`E-RES` / `RESULT DIFFERS`), `E-CHAIN`, `E-REVCLOSE`,
+ *   `E-L2G`, `E-GRT`, and SOFT `E-SCK` sub-checks (everything except HARD `E-GCA(a)` `GCA_PAIR|`,
+ *   `E-RTL RETRACTION` `RTL_RETRACT|`, `E-WHL` `WHL_AGREEMENT`, `E-KSC` `KSC|`).
+ * - HARD items continue to route to Gate and evict on uncured/silence.
+ */
+export function classifySendBackEvictionTier(
+  item: (SendBackSilenceCheckItem & { kind?: string; key?: string; soft?: boolean; eviction_tier?: 'HARD' | 'SOFT' }) | null | undefined,
+  assumeEnforce = false,
+): 'HARD' | 'SOFT' {
+  if (!item) return 'SOFT';
+  if (item.eviction_tier === 'SOFT' || item.soft === true) return 'SOFT';
+  if (item.eviction_tier === 'HARD') return 'HARD';
+  if (isSendBackSilenceExempt(item, assumeEnforce)) return 'SOFT';
+  const r = String(item.rule || '').trim().toUpperCase();
+  const kind = String(item.kind || '').trim().toUpperCase();
+  const key = String(item.key || '');
+  if (
+    r === 'E-RES' ||
+    kind === 'RESULT DIFFERS' ||
+    r === 'E-CHAIN' ||
+    r === 'E-REVCLOSE' ||
+    r === 'E-L2G' ||
+    r === 'E-GRT'
+  ) {
+    return 'SOFT';
+  }
+  if (r === 'E-SCK') {
+    const isHardKey =
+      key.includes('GCA_PAIR|') ||
+      key.includes('RTL_RETRACT|') ||
+      key.includes('WHL_AGREEMENT') ||
+      key.includes('KSC|');
+    return isHardKey ? 'HARD' : 'SOFT';
+  }
+  return 'HARD';
 }
 
 /**

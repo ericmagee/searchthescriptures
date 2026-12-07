@@ -42,6 +42,7 @@ import {
   gateForcedSegs2024,
   gateLineFor,
   gbEmit2024,
+  isHardSck624Item,
   scanSck624SelfCheck,
   type BnsFactSpec,
   type GateItemSpec,
@@ -61,6 +62,7 @@ import { isR398UnprovenPrefixLine, scanR398UnprovenPress, type R398PressItem } f
 import { __RL } from './rl.ts';
 import {
   checkEcwQuoteGrounded,
+  classifySendBackEvictionTier,
   disambiguateBarePremiseCardSide,
   ecwGateCheck,
   ecwKeep3,
@@ -1185,18 +1187,60 @@ export function syncPostSendBackJudgmentLines(
     }
   };
 
+  const getLinkActualGrade = (linkId: string): string | null => {
+    const id = linkId.toUpperCase();
+    const isDef = id.startsWith('D');
+    const matchingGrades: string[] = [];
+    for (const [pk, gr] of Object.entries(finalPairGrades)) {
+      if (isDef ? pk.startsWith(`${id} VS `) : pk.endsWith(` VS ${id}`)) {
+        matchingGrades.push(gr);
+      }
+    }
+    if (isDef && textLines.some(l => new RegExp(`^\\s*[*_\`]*${id}\\s*:\\s*WITHDRAWN\\b`, 'i').test(l))) {
+      return 'WITHDRAWN';
+    }
+    if (!matchingGrades.length) return null;
+    if (isDef && matchingGrades.includes('DEFENDER LINK BROKEN')) return 'DEFENDER LINK BROKEN';
+    if (!isDef && matchingGrades.includes('CHALLENGER LINK BROKEN')) return 'CHALLENGER LINK BROKEN';
+    if (matchingGrades.includes('UNDERDETERMINED') && !matchingGrades.includes(isDef ? 'CHALLENGER LINK BROKEN' : 'DEFENDER LINK BROKEN')) {
+      return 'UNDERDETERMINED';
+    }
+    return 'STANDS';
+  };
+
   for (let idx = 0; idx < textLines.length; idx++) {
     const raw = textLines[idx];
     const clean = raw.replace(/[*_`]+/g, '').trim();
 
-    // 1. Retract stale FORCED: D<i> vs C<j> when pair is no longer LINK BROKEN
+    // 1. Retract stale FORCED: D<i> vs C<j> (WALL-14668 side-aware cleanup:
+    //    MEANS [DR*] / ANSWER [CR*] breaks DEFENDER; MEANS [CR*] / ANSWER [DR*] breaks CHALLENGER;
+    //    retract whenever actual pair grade disagrees with the FORCED line's target broken side!)
     const parsedRetForced = parseRetractedForcedLine(clean);
     if (parsedRetForced) continue;
     const fm = clean.match(/^FORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+)\s+vs\.?\s+(C\d+)\b/i);
     if (fm) {
       const pairKey = `${fm[1].toUpperCase()} VS ${fm[2].toUpperCase()}`;
       const actual = finalPairGrades[pairKey];
-      if (actual && actual !== 'DEFENDER LINK BROKEN' && actual !== 'CHALLENGER LINK BROKEN') {
+      const meansM = clean.match(/\bMEANS\s*\[?\s*(CR|DR)\s*[1-4]\s*\]?/i);
+      const ansM = clean.match(/\bANSWER\s*\[?\s*(CR|DR)\s*[1-4]\s*\]?/i);
+      const forcedBreaksSide: 'DEFENDER' | 'CHALLENGER' | null = meansM
+        ? meansM[1].toUpperCase() === 'CR'
+          ? 'CHALLENGER'
+          : 'DEFENDER'
+        : ansM
+          ? ansM[1].toUpperCase() === 'CR'
+            ? 'DEFENDER'
+            : 'CHALLENGER'
+          : null;
+      const isStaleForced = Boolean(
+        actual &&
+          (forcedBreaksSide === 'DEFENDER'
+            ? actual !== 'DEFENDER LINK BROKEN'
+            : forcedBreaksSide === 'CHALLENGER'
+              ? actual !== 'CHALLENGER LINK BROKEN'
+              : actual !== 'DEFENDER LINK BROKEN' && actual !== 'CHALLENGER LINK BROKEN'),
+      );
+      if (isStaleForced) {
         textLines[idx] = `RETRACTED: FORCED ${fm[1].toUpperCase()} vs ${fm[2].toUpperCase()} (superseded after send-back: pair is now ${actual}; pkgRCD)`;
         retractedForced++;
       }
@@ -1227,18 +1271,61 @@ export function syncPostSendBackJudgmentLines(
         ? 'CHALLENGER LINK BROKEN'
         : 'DEFENDER LINK BROKEN';
       if (actual && actual !== rulingBroken) {
-        textLines[idx] = raw.replace(
-          /((?:--|\u2014|\u2013)\s*)(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?BROKEN\b/i,
-          `$1${actual} (pkgRCD)`,
-        );
+        const sepM = raw.match(/^(.*?RULING\s*(?:--|\u2014|\u2013|:)\s*.+?\s*(?:--|\u2014|\u2013)\s*)([\s\S]+)$/i);
+        if (sepM) {
+          const updatedTail = sepM[2].replace(
+            /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?BROKEN\b/gi,
+            `${actual} (pkgRCD)`,
+          );
+          textLines[idx] = `${sepM[1]}${updatedTail}`;
+        } else {
+          textLines[idx] = raw.replace(
+            /((?:--|\u2014|\u2013)\s*)(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?BROKEN\b/gi,
+            `$1${actual} (pkgRCD)`,
+          );
+        }
         syncCardAppliedLine(idx, actual);
         updatedCards++;
       }
       continue;
     }
 
-    // 3. Stale premise RULING card (explicit side or bare) contradicting final CONCEDED LINKS
-    if (/\b(?:UNEXHIBITED|CONCEDED)\b/.test(rGrade) && !/\b(?:SPARED|VOID)\b/.test(rGrade)) {
+    // 2b. WALL-14668: Stale bare single-link RULING card (e.g. `RULING -- D1 -- BROKEN`,
+    //     `RULING -- Link D1 -- DEFENDER LINK BROKEN`, `RULING -- C1 -- CHALLENGER LINK BROKEN`)
+    const bareLinkM = subj.match(/^(?:(?:defender|challenger)\s+)?(?:link\s+)?(D\d+|C\d+)(?:\s*\([^)]*\))?$/i);
+    if (bareLinkM && /\bBROKEN\b/.test(rGrade)) {
+      const linkId = bareLinkM[1].toUpperCase();
+      const isDefLink = linkId.startsWith('D');
+      const actualLink = getLinkActualGrade(linkId);
+      const stillBroken = isDefLink
+        ? actualLink === 'DEFENDER LINK BROKEN'
+        : actualLink === 'CHALLENGER LINK BROKEN';
+      if (actualLink && !stillBroken) {
+        const sepM = raw.match(/^(.*?RULING\s*(?:--|\u2014|\u2013|:)\s*.+?\s*(?:--|\u2014|\u2013)\s*)([\s\S]+)$/i);
+        if (sepM) {
+          const updatedTail = sepM[2].replace(
+            /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?BROKEN\b/gi,
+            `${actualLink} (pkgRCD)`,
+          );
+          textLines[idx] = `${sepM[1]}${updatedTail}`;
+        } else {
+          textLines[idx] = raw.replace(
+            /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?BROKEN\b/gi,
+            `${actualLink} (pkgRCD)`,
+          );
+        }
+        syncCardAppliedLine(idx, `${linkId} ${actualLink}`);
+        updatedCards++;
+      }
+      continue;
+    }
+
+    // 3. Stale premise RULING card (explicit side, bare, OR compound premise + link like
+    //    `RULING -- defender premise 6 and D6 -- UNEXHIBITED AND BROKEN` / `SPARED (pkgRCD) AND BROKEN`, WALL-14668):
+    //    replaces ALL stale UNEXHIBITED/CONCEDED and BROKEN tokens in the grade tail (not just the first!).
+    const hasPremBrokenOrUnx =
+      /\b(?:UNEXHIBITED|CONCEDED)\b/.test(rGrade) || /\bBROKEN\b/.test(rGrade);
+    if (hasPremBrokenOrUnx && !/\bVOID\b/.test(rGrade)) {
       const mExplicitA = subj.match(/^(defender|challenger)\s+Premise\s+(\d+)\b/i);
       const mExplicitB = subj.match(/^Premise\s+(\d+)\s*\(\s*(defender|challenger)\s*\)/i);
       const mExplicitC = subj.match(/^Premise\s+(\d+)\s+against\s+the\s+(defender|challenger)\b/i);
@@ -1268,11 +1355,56 @@ export function syncPostSendBackJudgmentLines(
       if (side && pNum !== null) {
         const resolvedLink = resolvePremiseCardLinkId(subj, side);
         const countedSet = side === 'DEFENDER' ? defCounted : chalCounted;
-        if (countedSet && !countedSet.has(pNum)) {
-          textLines[idx] = raw.replace(
-            /\b(?:UNEXHIBITED|CONCEDED(?:\s*\([^)]*\))?)\b/i,
+        const premiseSpared = Boolean(countedSet && !countedSet.has(pNum));
+        const subjLinkM = subj.match(/\b(D\d+|C\d+)\b/i);
+        const compoundLinkId = subjLinkM ? subjLinkM[1].toUpperCase() : null;
+        const compoundLinkActual = compoundLinkId ? getLinkActualGrade(compoundLinkId) : null;
+        const compoundLinkStillBroken = compoundLinkId
+          ? compoundLinkId.startsWith('D')
+            ? compoundLinkActual === 'DEFENDER LINK BROKEN'
+            : compoundLinkActual === 'CHALLENGER LINK BROKEN'
+          : false;
+
+        const sepM = raw.match(/^(.*?RULING\s*(?:--|\u2014|\u2013|:)\s*.+?\s*(?:--|\u2014|\u2013)\s*)([\s\S]+)$/i);
+        const headPrefix = sepM ? sepM[1] : '';
+        let tail = sepM ? sepM[2] : raw;
+        let cardChanged = false;
+
+        if (premiseSpared && /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(tail)) {
+          const nw = tail.replace(
+            /\b(?:UNEXHIBITED|CONCEDED(?:\s*\([^)]*\))?)\b/gi,
             'SPARED (pkgRCD)',
           );
+          if (nw !== tail) {
+            tail = nw;
+            cardChanged = true;
+          }
+        }
+        if (/\bBROKEN\b/i.test(tail)) {
+          if (compoundLinkId && compoundLinkActual && !compoundLinkStillBroken) {
+            const nw = tail.replace(
+              /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?BROKEN\b/gi,
+              `${compoundLinkActual} (pkgRCD)`,
+            );
+            if (nw !== tail) {
+              tail = nw;
+              cardChanged = true;
+            }
+          } else if (!compoundLinkId && premiseSpared) {
+            const nw = tail.replace(
+              /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?BROKEN\b/gi,
+              'SPARED (pkgRCD)',
+            );
+            if (nw !== tail) {
+              tail = nw;
+              cardChanged = true;
+            }
+          }
+        }
+
+        if (cardChanged) {
+          tail = tail.replace(/\(pkgRCD\)\s*\(pkgRCD\)/gi, '(pkgRCD)');
+          textLines[idx] = sepM ? `${headPrefix}${tail}` : tail;
           syncCardAppliedLine(idx, resolvedLink ? `SPARED (${resolvedLink})` : 'SPARED');
           updatedCards++;
         }
@@ -1469,13 +1601,20 @@ export function runRereadAndGate(
         r398: it.rule === 'E-R398',
       });
 
-      // P0-S3-2 (live LIB[2784] SILENCE rule): every non-exempt unanswered Send-Back item MUST be
-      // marked SILENT, logged, routed to Gate, and counted in drv_uncured!
+      // P0-S3-2 (live LIB[2784] SILENCE rule) + Wave B (`WALL-14653` W1 `(a)-(c)`):
+      // HARD unanswered Send-Back items are marked SILENT, routed to Gate, and counted in drv_uncured;
+      // SOFT/exempt items are sent back once, recorded as RECORD-ONLY, and silence NEVER evicts!
       if (!ans) {
         const exempt = isSendBackSilenceExempt(
           it as unknown as SendBackSilenceCheckItem,
           opts?.assumeEnforce === true,
         );
+        const isSoftSb =
+          exempt ||
+          classifySendBackEvictionTier(
+            it as unknown as SendBackSilenceCheckItem & { soft?: boolean; eviction_tier?: 'HARD' | 'SOFT' },
+            opts?.assumeEnforce === true,
+          ) === 'SOFT';
         const sidEsc = String(it.sid || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const named = Boolean(
           sbReplyText && sidEsc && new RegExp(`\\b${sidEsc}(?!\\w)`, 'i').test(sbReplyText),
@@ -1489,15 +1628,15 @@ export function runRereadAndGate(
           rule: String(it.rule || 'E-ANS'),
           item: it.sid,
           flagged_line: it.line || null,
-          cure_status: exempt ? 'RECORD-ONLY' : 'UNCURED',
-          cure_reason: exempt
-            ? `SEND-BACK NO ANSWER (exempt/record-only ${String(it.rule || '')}; not counted)`
+          cure_status: isSoftSb ? 'RECORD-ONLY' : 'UNCURED',
+          cure_reason: isSoftSb
+            ? `SEND-BACK NO ANSWER (${exempt ? 'exempt/record-only' : 'Wave B SOFT 1-time question'} ${String(it.rule || '')}; recorded, silence never evicts)`
             : named
               ? `SEND-BACK WRITTEN, NOT READ: reply names ${it.sid} without parseable SENDBACK/RESPONSE line; counted in drv_uncured (LIB[2784])`
               : `SEND-BACK SILENT: no written answer to ${it.sid} (${String(it.rule || 'E-ANS')}); counted in drv_uncured (silence rule, LIB[2784])`,
           at: nowIso,
         });
-        if (!exempt) {
+        if (!isSoftSb) {
           sbSilentUncured++;
           if (it.rule === 'E-LAY') {
             const gKey = `E-LAY|${it.sid}`;
@@ -1860,6 +1999,8 @@ export function runRereadAndGate(
       if (rh.status !== 'NEW') continue;
       const isLiveRechk = enfLive({ rule: rh.rule });
       const rKey = `E-RECHK|${rh.rule}|${rh.id}`;
+      // Wave B (`BUG-TS4-9`): K-RECHK itself is a non-evicting detector/router (Gate logs CURED/UNCURED
+      // and decides eviction for live items), so K-RECHK always records `RECORD-ONLY`.
       logs.push({
         run_token: runToken,
         seat: outcome.seat,
@@ -1869,9 +2010,9 @@ export function runRereadAndGate(
         rule: 'K-RECHK',
         item: rh.id,
         flagged_line: rh.line,
-        cure_status: isLiveRechk ? 'UNCURED' : 'RECORD-ONLY',
+        cure_status: 'RECORD-ONLY',
         cure_reason: isLiveRechk
-          ? `K-RECHK (${rh.rule}) newly introduced on send-back rewrite: ${rh.why}`
+          ? `K-RECHK (${rh.rule}) newly introduced on send-back rewrite (routed to Gate): ${rh.why}`
           : `K-RECHK (${rh.rule}, TRIAL) newly introduced on send-back rewrite (record-only, not routed to Gate): ${rh.why}`,
         at: nowIso,
       });
@@ -1905,7 +2046,9 @@ export function runRereadAndGate(
     }
   }
 
-  // NEW-TS1-4b + Wave 2C SCK624 (`LIB[3858]`, ASK 624.5): post-send-back / Gate E-SCK checks
+  // NEW-TS1-4b + Wave 2C SCK624 (`LIB[3858]`, ASK 624.5) + Wave B (`WALL-14653` W1 `(b)`):
+  // Split E-SCK into HARD (`E-GCA(a)` GCA_PAIR, `E-RTL RETRACTION`, `E-WHL`, `E-KSC`) vs
+  // SOFT (standing-vs-count `E-GCA(b)` and `E-RTL` non-retraction ruling mismatch: asked once, recorded, never evicts).
   const sck624Items: Sck624Item[] = [];
   const hasExtraResultGate = (opts?.extraGateItems || []).some(
     eg => /E-RES|RESULT/i.test(String(eg.key || '')) || /RESULT/i.test(String(eg.kind || '')),
@@ -1922,6 +2065,8 @@ export function runRereadAndGate(
           key: sckKey,
           lines: [mm.standing_line, mm.conceded_line],
           live: true,
+          soft: true,
+          eviction_tier: 'SOFT',
           why: `${mm.why}. CHANGE TO your ${mm.side === 'DEFENDER' ? 'DEFENSE' : 'CHALLENGE'} STANDING line so standing (${mm.expected_standing}) and c=${mm.conceded_count} agree with ${mm.side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS'}: ${mm.conceded_count}.`,
         });
       }
@@ -1930,17 +2075,18 @@ export function runRereadAndGate(
   if (!opts?.isLateGate && (appliedAnySb || (opts?.extraGateItems && opts.extraGateItems.length > 0))) {
     for (const sck of scanSck624SelfCheck(text)) {
       // Avoid duplicating a RESULT Gate item already routed via E-REREAD pkgDLU or RESULT DIFFERS
-      if (sck.rule === 'E-RTL' && (hasExtraResultGate || gateItems.some(g => g.kind === 'RESULT DIFFERS'))) {
+      if (sck.rule === 'E-RTL' && !isHardSck624Item(sck) && (hasExtraResultGate || gateItems.some(g => g.kind === 'RESULT DIFFERS'))) {
         continue;
       }
-      // Avoid duplicating E-GCA when checkStandingCountSync already emitted E-SCK|DEFENDER
-      if (sck.rule === 'E-GCA' && gateItems.some(g => g.key === 'E-SCK|DEFENDER')) {
+      // Avoid duplicating E-GCA(b) when checkStandingCountSync already emitted E-SCK|DEFENDER
+      if (sck.rule === 'E-GCA' && !isHardSck624Item(sck) && gateItems.some(g => g.key === `E-SCK|${sck.side || 'DEFENDER'}`)) {
         continue;
       }
       const sckKey = `SCK624|${sck.rule}|${sck.sid}`;
+      const hardSck = isHardSck624Item(sck);
       if (!gateItems.some(g => g.key === sckKey)) {
         const assignedGid = `G${gateItems.length + 1}`;
-        sck624Items.push({ ...sck, gid: assignedGid });
+        sck624Items.push({ ...sck, gid: assignedGid, eviction_tier: hardSck ? 'HARD' : 'SOFT' });
         gateItems.push({
           gid: assignedGid,
           kind: `SCK624 ${sck.rule}`,
@@ -1948,6 +2094,8 @@ export function runRereadAndGate(
           key: sckKey,
           lines: sck.lines,
           live: true,
+          soft: !hardSck,
+          eviction_tier: hardSck ? 'HARD' : 'SOFT',
           why: `${sck.why}. A KEEP does not cure this item (ASK 624.5).`,
         });
       }
@@ -1998,10 +2146,12 @@ export function runRereadAndGate(
       }
     }
 
-    // Also check if Gate edits introduced any NEW post-gate SCK624 disagreement for Late Gate
+    // Also check if Gate edits introduced any NEW post-gate HARD SCK624 disagreement for Late Gate
+    // (Wave B W1 `(b)`/`(c)`: SOFT E-SCK items are asked at most once and NEVER looped into Late Gate!)
     if (!opts?.isLateGate) {
       const priorSckKeys = new Set(sck624Items.map(s => `${s.rule}|${s.lines.join('|')}`));
       for (const postSck of scanSck624SelfCheck(text)) {
+        if (!isHardSck624Item(postSck)) continue;
         if (!priorSckKeys.has(`${postSck.rule}|${postSck.lines.join('|')}`)) {
           const lKey = `LATE_SCK624|${postSck.rule}|${postSck.sid}`;
           if (!lateGateItems.some(lg => lg.key === lKey)) {
@@ -2012,6 +2162,8 @@ export function runRereadAndGate(
               key: lKey,
               lines: postSck.lines,
               live: true,
+              soft: false,
+              eviction_tier: 'HARD',
               why: `${postSck.why}. A KEEP does not cure this item (ASK 624.5).`,
             });
           }
@@ -2019,11 +2171,21 @@ export function runRereadAndGate(
       }
     }
 
+    const isSoftGateItem = (g: GateItemSpec | undefined): boolean =>
+      Boolean(
+        g &&
+          (g.soft === true ||
+            g.eviction_tier === 'SOFT' ||
+            g.kind === 'RESULT DIFFERS' ||
+            g.src === 'E-RES'),
+      );
+
     for (const r of evalRes.res) {
       const srcItem = gateItems.find(g => g.gid === r.gid);
       const sckOverride = srcItem ? sckByRule.get(srcItem.key) : undefined;
       const isCured = sckOverride ? sckOverride.cured : r.cured;
       const whyStr = sckOverride ? sckOverride.why : r.why;
+      const softItem = isSoftGateItem(srcItem);
       if (isCured) {
         gateCured++;
         if (srcItem && silentGateKeys.has(srcItem.key)) {
@@ -2032,7 +2194,7 @@ export function runRereadAndGate(
         if (srcItem && (srcItem.kind === 'RESULT DIFFERS' || /E-RES|RESULT/i.test(srcItem.key))) {
           resultCuredByGate = true;
         }
-      } else if (srcItem?.live !== false) {
+      } else if (srcItem?.live !== false && !softItem) {
         gateUncured++;
         if (srcItem && silentGateKeys.has(srcItem.key)) {
           silentUncuredInGate++;
@@ -2051,13 +2213,18 @@ export function runRereadAndGate(
         rule: sckOverride ? 'E-SCK' : opts?.isLateGate ? 'E-LATE-GATE' : 'E-GATE',
         item: r.gid,
         flagged_line: targetLine,
-        cure_status: isCured ? 'CURED' : 'UNCURED',
-        cure_reason: whyStr,
+        cure_status: isCured ? 'CURED' : softItem || srcItem?.live === false ? 'RECORD-ONLY' : 'UNCURED',
+        cure_reason:
+          !isCured && softItem
+            ? `${whyStr} (Wave B SOFT 1-time question: recorded, non-evicting)`
+            : whyStr,
         at: nowIso,
       });
     }
   } else if (gateItems.length > 0 && !gateReplyText) {
-    gateUncured = gateItems.filter(g => g.live).length;
+    gateUncured = gateItems.filter(
+      g => g.live && !g.soft && g.eviction_tier !== 'SOFT' && g.kind !== 'RESULT DIFFERS' && g.src !== 'E-RES',
+    ).length;
   }
 
   // REV49-1: reconcile stale K-C uncured if send-back/gate resolved the broken link
@@ -2272,5 +2439,612 @@ export function runAlternateMerge(
     alternates_payload: alternatesPayload,
     drv_removed_payload: drvRemovedPayload,
     deduped_enforcer_log: dedupedLogs,
+  };
+}
+
+// ============================================================================
+// Wave B (`v0.14.0`, BUG-TS4-4): Exact Live n8n `LIB[1286]` `rd386` / `ert386`
+// ============================================================================
+
+export interface Rc386CollisionEntry {
+  link: string;
+  grade: string | null;
+  raw?: string;
+  unread?: string;
+  ls?: boolean;
+  cec?: string;
+}
+
+export interface Rc386LinesResult {
+  col: Rc386CollisionEntry[];
+  clause: { raw: string; u: string } | null;
+  key: { raw: string; u: string } | null;
+  result: { raw: string; u: string } | null;
+  st: Record<string, { raw: string; u: string }>;
+  cn: Record<string, { raw: string; u: string }>;
+  wdn: number;
+  ls: Rc386CollisionEntry[];
+}
+
+export interface Ret386RestatedInfo {
+  restated: boolean;
+  grade: string | null;
+}
+
+export type Ret386List = string[] & { rs?: Record<string, Ret386RestatedInfo> };
+
+export interface Rd386Input {
+  verdict?: string | null;
+  dst?: string | null;
+  cst?: string | null;
+  cd?: number | null;
+  cc?: number | null;
+  col?: Rc386CollisionEntry[];
+  retracted?: Ret386List | string[];
+  key?: string | null;
+}
+
+export interface Rd386Result {
+  word: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' | null;
+  tie: boolean;
+  why: string | null;
+}
+
+export interface Ert386FieldsInput {
+  verdict_tag?: string | null;
+  defense_standing?: string | null;
+  challenge_standing?: string | null;
+  conceded_links?: number | null;
+  challenger_conceded_links?: number | null;
+}
+
+export interface Ert386Result {
+  word: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' | null;
+  tie: boolean;
+  why: string | null;
+  tag: string;
+  v62Tag: string | null;
+  supersededTags: string[];
+  updatedRaw: string;
+  brokenLines: string[];
+  retracted: string[];
+}
+
+function norm386Key(x: unknown): string {
+  return String(x || '').toUpperCase().replace(/\s+VS\.?\s+/, ' VS ').trim();
+}
+
+function rcOne386(s: unknown): string {
+  return String(s || '').replace(/\s+/g, ' ').trim();
+}
+
+function cureSafe386(s: unknown): string {
+  return String(s)
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\[/g, '(')
+    .replace(/\]/g, ')')
+    .replace(/;(\s*(?:SEAT|ITEM|RULE|RESULT|KINDS|WHY|LINE|STATEMENT|JUDGE STATEMENT):)/g, ',$1');
+}
+
+function ri5Rd386(line: string): ReturnType<typeof __RL.readLine> | null {
+  try {
+    const r = __RL.readLine(String(line == null ? '' : line));
+    return r && r.form && r.f && !(r.f as { restated?: boolean }).restated ? r : null;
+  } catch {
+    return null;
+  }
+}
+
+function rcObjEnd386(t: string, a: number): number {
+  let d = 0;
+  let q = false;
+  for (let i = a; i < t.length; i++) {
+    const c = t[i];
+    if (q) {
+      if (c === '\\') i++;
+      else if (c === '"') q = false;
+      continue;
+    }
+    if (c === '"') q = true;
+    else if (c === '{') d++;
+    else if (c === '}' && --d === 0) return i + 1;
+  }
+  return -1;
+}
+
+function cureJText386(raw: unknown, panel = true): string {
+  const s = String(raw || '');
+  if (!panel) {
+    const i = s.indexOf('\n\n[AUDIT');
+    return i < 0 ? s : s.slice(0, i);
+  }
+  const a = s.indexOf('{');
+  const b = a < 0 ? -1 : rcObjEnd386(s, a);
+  if (b > 0) {
+    try {
+      const o = JSON.parse(s.slice(a, b)) as Record<string, unknown>;
+      if (o && typeof o.reasoning === 'string') return o.reasoning;
+      if (o && typeof o.reason === 'string') return o.reason;
+    } catch {
+      // fall through
+    }
+    const m = s.slice(a, b).match(/"reason(?:ing)?"\s*:\s*"([\s\S]*)"\s*\}\s*$/);
+    if (m) {
+      return m[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+    }
+  }
+  return krulText(s).T;
+}
+
+/**
+ * Exact live n8n `LIB[1286]` `ks586` (`ASK 586 J1`):
+ * parses the grade word of a `KEYSTONE:` line (`STANDS`, `BROKEN`, `WITHDRAWN`, `UNDERDETERMINED`), or `null`.
+ */
+export function ks586(k: unknown): string | null {
+  const t = String(k || '')
+    .replace(/[*_`]+/g, '')
+    .replace(/^[\s\-\u2022>#]+/, '')
+    .trim();
+  const m = t.match(
+    /^KEYSTONE\s*:\s*D\d+(?:\s+vs\.?\s+C\d+)?(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN|UNDERDETERMINED)\b/i,
+  );
+  return m ? m[1].toUpperCase() : null;
+}
+
+/**
+ * Exact live n8n `LIB[1286]` `rcLines`: extracts collision lines (`col`), link-state breaks (`ls`),
+ * `CLAUSE`, `KEYSTONE`, `RESULT`, `DEFENSE/CHALLENGE STANDING`, and `(CHALLENGER )?CONCEDED LINKS`.
+ */
+export function rcLines386(text: unknown): Rc386LinesResult {
+  const out: Rc386LinesResult = {
+    col: [],
+    clause: null,
+    key: null,
+    result: null,
+    st: {},
+    cn: {},
+    wdn: 0,
+    ls: [],
+  };
+  let cp400 = false;
+  const ls400: Rc386CollisionEntry[] = [];
+  for (const raw of String(text || '').split('\n')) {
+    const l = raw.replace(/[*_`]+/g, '').trim();
+    const u = l.toUpperCase();
+    if (!l) continue;
+    if (/^#*\s*COLLISION POINTS\b/.test(u)) cp400 = true;
+
+    const pm400 = u.match(/^(?:[-\u2022]|\d+[.)])?\s*(D\d+)\s*:\s*(D\d+)\s+VS\.?\s+(C\d+)\b/);
+    if (pm400) {
+      if (pm400[1] === pm400[2]) {
+        const r = __RL.readLine(l.replace(/^((?:[-\u2022]|\d+[.)])?\s*)D\d+\s*:\s*/i, '$1'));
+        const ok = r.form === 'COLLISION' && !(r.f && (r.f as { restated?: boolean }).restated);
+        out.col.push(
+          ok
+            ? { link: `${pm400[2]} vs ${pm400[3]}`, grade: String((r.f as { grade?: string }).grade || ''), raw }
+            : {
+                link: `${pm400[2]} vs ${pm400[3]}`,
+                grade: null,
+                raw,
+                unread: r.detail || r.code || 'NO_LINE_FORM',
+              },
+        );
+      } else {
+        out.col.push({
+          link: `${pm400[2]} vs ${pm400[3]}`,
+          grade: null,
+          raw,
+          unread: `PREFIX LABEL ${pm400[1]} IS NOT ${pm400[2]}`,
+        });
+      }
+      continue;
+    }
+
+    const hy400 =
+      cp400 &&
+      u.match(/^(?:[-\u2022]|\d+[.)])?\s*(D\d+)\s*:\s*(DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED|STANDS)\s+VS\.?\s+(C\d+)\b/);
+    if (hy400) {
+      out.col.push({ link: `${hy400[1]} vs ${hy400[3]}`, grade: hy400[2], raw });
+      continue;
+    }
+
+    const m = u.match(/^(?:[-\u2022]|\d+[.)])?\s*(D\d+)\s+VS\.?\s+(C\d+)\b/);
+    if (m) {
+      const r = __RL.readLine(raw);
+      const ok = r.form === 'COLLISION' && !(r.f && (r.f as { restated?: boolean }).restated);
+      out.col.push(
+        ok
+          ? { link: `${m[1]} vs ${m[2]}`, grade: String((r.f as { grade?: string }).grade || ''), raw }
+          : {
+              link: `${m[1]} vs ${m[2]}`,
+              grade: null,
+              raw,
+              unread: r.detail || r.code || 'NO_LINE_FORM',
+            },
+      );
+      continue;
+    }
+
+    if (/^(?:[-\u2022]|\d+[.)])?\s*D\d+\s*:?\s*(?:--|\u2014|\u2013|-|:)?\s*WITHDRAWN\b/.test(u)) {
+      out.wdn++;
+    }
+    if (cp400 && /^(?:[-\u2022]|\d+[.)])?\s*D\d+\s*:/.test(u)) {
+      const r = __RL.readLine(raw);
+      if (r && r.form === 'LINK STATE' && r.f && /^D\d+$/i.test(String((r.f as { link?: string }).link || ''))) {
+        const g = String((r.f as { grade?: string }).grade || '').toUpperCase();
+        const k = String((r.f as { link?: string }).link || '').toUpperCase();
+        if (g === 'DEFENDER LINK BROKEN') {
+          ls400.push({ link: k, grade: g, raw, ls: true });
+        } else if (g === 'CHALLENGER LINK BROKEN' || g === 'BROKEN') {
+          ls400.push({ link: k, grade: null, raw, ls: true, unread: `LINK STATE ${g} ON ${k}` });
+        }
+      }
+    }
+
+    if (/^CLAUSE\s*:/.test(u)) {
+      if (!out.clause) out.clause = { raw, u };
+      continue;
+    }
+    if (/^KEYSTONE\s*:/.test(u)) {
+      if (!out.key) out.key = { raw, u };
+      continue;
+    }
+    if (/^RESULT\s*:/.test(u)) {
+      if (!out.result) out.result = { raw, u };
+      continue;
+    }
+    const s = u.match(/^(DEFENSE|CHALLENGE) STANDING\s*:/);
+    if (s) {
+      if (!out.st[s[1]]) out.st[s[1]] = { raw, u };
+      continue;
+    }
+    const c = u.match(/^(CHALLENGER CONCEDED LINKS|CONCEDED LINKS)\s*:/);
+    if (c && !out.cn[c[1]]) out.cn[c[1]] = { raw, u };
+  }
+
+  out.col = out.col.filter(z => z.grade || !out.col.some(y => y.grade && y.link === z.link));
+  for (const z of ls400) {
+    if (out.col.some(y => String(y.link).toUpperCase().startsWith(`${z.link} VS`))) continue;
+    if (out.ls.some(y => y.link === z.link)) continue;
+    out.ls.push(z);
+  }
+  return out;
+}
+
+/**
+ * Exact live n8n `LIB[1286]` `ret386` (`ASK 386` + `ASK 399`): extracts retracted collision links
+ * from `[AUDIT v21: CORRECTED RESULT ...; RETRACTED: ...]` and attaches restated flags (`rs`).
+ */
+export function ret386(s: unknown, seat: string, add?: string[], app?: string[]): Ret386List {
+  const ret: Ret386List = [];
+  const put = (y: unknown): void => {
+    const t = String(y || '').trim();
+    if (/^D\d+\s+vs\.?\s+C\d+$/i.test(t) && !ret.some(z => norm386Key(z) === norm386Key(t))) {
+      ret.push(t);
+    }
+  };
+  const T0 = String(s == null ? '' : s);
+  for (const m of T0.matchAll(
+    /\[AUDIT v21: CORRECTED RESULT -- SEAT: ([^;\]]*); ORIGINAL: \w+; COUNTED: \w+ \([A-Z]+-\d\)(?:; RETRACTED: ([^\]]*))?\]/g,
+  )) {
+    if (m[1] !== seat || !m[2]) continue;
+    for (const x of m[2].split(/\s*,\s*/)) put(x);
+  }
+  for (const x of add || []) put(x);
+
+  const rs: Record<string, Ret386RestatedInfo> = {};
+  const ad = new Set((app || add || []).map(norm386Key));
+  for (const y of ret) {
+    const k = norm386Key(y);
+    let st = ad.has(k);
+    let gr: string | null = null;
+    for (const t of T0.matchAll(/\[AUDIT v25: RECOMPUTED AFTER CURE -- SEAT: ([^;\]]*); TRIGGER: ([^;\]]*)/g)) {
+      if (t[1] !== seat) continue;
+      for (const e of t[2].matchAll(/(D\d+\s+vs\.?\s+C\d+) \(([A-Z ]+?) to ([A-Z ]+?)\)/gi)) {
+        if (norm386Key(e[1]) === k) {
+          st = true;
+          gr = e[3].trim().toUpperCase();
+        }
+      }
+    }
+    if (!gr) {
+      for (const t of T0.matchAll(
+        /\[AUDIT v21: DEBATE RULE VIOLATION REPORT -- SEAT: ([^;\]]*); ITEM: (D\d+\s+vs\.?\s+C\d+);[^\]]*?STATEMENT: RESTATED: (D\d+\s+vs\.?\s+C\d+)(?: \([^)]*\))?: ([A-Z ]+?) --/gi,
+      )) {
+        if (t[1] !== seat || norm386Key(t[2]) !== k || norm386Key(t[3]) !== k) continue;
+        st = true;
+        gr = t[4].trim().toUpperCase();
+      }
+    }
+    if (!st) {
+      for (const t of T0.matchAll(/\[AUDIT v27: SUPERSEDED LINE -- SEAT: ([^;\]]*); LABEL: ([^;\]]*);/g)) {
+        if (t[1] === seat && norm386Key(t[2]) === k) st = true;
+      }
+    }
+    rs[k] = { restated: st, grade: st ? gr : null };
+  }
+  ret.rs = rs;
+  return ret;
+}
+
+/**
+ * Exact live n8n `LIB[1286]` `ap399` (`ASK 399` + `ASK 400 item 2f`):
+ * filters collision and link-state entries against `ret386` retracted/restated flags.
+ */
+export function ap399(
+  cl: Rc386CollisionEntry[] | null | undefined,
+  R?: Ret386List | string[] | null,
+): Rc386CollisionEntry[] {
+  const BR = /LINK BROKEN$/;
+  const ex = [...new Set((R || []).map(norm386Key))];
+  const F = (R as Ret386List | null | undefined)?.rs || null;
+  const out: Rc386CollisionEntry[] = [];
+  for (const z of cl || []) {
+    const lk = norm386Key(z.link);
+    const pr = / VS /.test(lk);
+    const nm = pr ? [] : ex.filter(x => x.startsWith(`${lk} VS `));
+    if (!pr && nm.length > 1) {
+      out.push({ ...z, grade: null, unread: 'RETRACTION JOIN AMBIGUOUS' });
+      continue;
+    }
+    const key = pr ? (ex.includes(lk) ? lk : null) : nm.length === 1 ? nm[0] : null;
+    if (!key) {
+      out.push(z);
+      continue;
+    }
+    const g0 = String(z.grade || '');
+    if (!F) {
+      if (!BR.test(g0)) out.push(z);
+      continue;
+    }
+    const f = F[key];
+    if (!f || !f.restated) continue;
+    const g = BR.test(g0) && f.grade && !BR.test(f.grade) ? f.grade : z.grade;
+    out.push(g === z.grade ? z : { ...z, grade: g });
+  }
+  return out;
+}
+
+/**
+ * Exact live n8n `LIB[1286]` `__cecU586` (`ASK 587 D3`):
+ * returns unmapped confirmed Challenger `CLOSE-CONTRADICTION` breaks not already named by a
+ * non-defender-broken collision line.
+ */
+export function cecU586(
+  t: unknown,
+  col: Rc386CollisionEntry[] | null | undefined,
+  confirmedClose?: Array<{ side?: string; link?: number | string }> | null,
+): Rc386CollisionEntry[] {
+  const named = new Set<string>();
+  for (const c of col || []) {
+    const m = norm386Key(c.link).match(/^D(\d+) VS C(\d+)$/);
+    if (m && c.grade !== 'DEFENDER LINK BROKEN' && c.cec !== 'DEFENDER') {
+      named.add(`C${m[2]}`);
+    }
+  }
+  const L = new Set<string>();
+  for (const m of String(t || '').matchAll(
+    /CLOSE-CONTRADICTION (C\d+) \(no collision line names it; counted as one CHALLENGER LINK BROKEN\)/g,
+  )) {
+    L.add(m[1]);
+  }
+  for (const x of confirmedClose || []) {
+    if (x && String(x.side || '').toUpperCase() === 'CHALLENGER' && x.link != null) {
+      const num = String(x.link).replace(/^C/i, '').trim();
+      if (/^\d+$/.test(num)) L.add(`C${num}`);
+    }
+  }
+  return [...L]
+    .filter(k => !named.has(k))
+    .map(k => ({
+      link: `${k} (CLOSE-CONTRADICTION, no collision line names it)`,
+      grade: 'CHALLENGER LINK BROKEN',
+    }));
+}
+
+/**
+ * Exact live n8n `LIB[1286]` `rd386` (`ASK 386`, `ASK 404`, `ASK 517 S5`, `ASK 586 J1`, `KB-0030`):
+ * derives the authoritative per-seat `WORD` (`DEFENDER WINS` | `CHALLENGER WINS` | `UNDERDETERMINED`).
+ */
+export function rd386(i: Rd386Input | null | undefined): Rd386Result {
+  const w = String(i?.verdict || '')
+    .toUpperCase()
+    .replace(/-\d$/, '');
+  if (!/^(?:HELD|BROKEN|PARTIAL)$/.test(w)) {
+    return { word: null, tie: false, why: 'no verdict' };
+  }
+  const col = ap399(i?.col, i?.retracted);
+  let r: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED';
+  let k586: string | null = null;
+  if (w === 'BROKEN') {
+    if (!i?.cst) return { word: null, tie: false, why: 'no challenge standing' };
+    r =
+      i.cst === 'SELF-SUPPORTED' && !col.some(z => z.grade === 'CHALLENGER LINK BROKEN')
+        ? 'CHALLENGER WINS'
+        : 'UNDERDETERMINED';
+    if (r === 'CHALLENGER WINS' && ks586(i.key) === 'STANDS') {
+      r = 'UNDERDETERMINED';
+      k586 =
+        'KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN)';
+    }
+  } else if (w === 'PARTIAL') {
+    r = 'UNDERDETERMINED';
+  } else {
+    if (!i?.cst) return { word: null, tie: false, why: 'no challenge standing' };
+    r =
+      i.cst !== 'SELF-SUPPORTED' || col.some(z => z.grade === 'CHALLENGER LINK BROKEN')
+        ? 'DEFENDER WINS'
+        : 'UNDERDETERMINED';
+  }
+
+  const tie =
+    col.length > 0 &&
+    Boolean(i?.dst) &&
+    Boolean(i?.cst) &&
+    typeof i?.cd === 'number' &&
+    typeof i?.cc === 'number' &&
+    !col.some(z => !z.grade) &&
+    !col.some(z => /LINK BROKEN$/.test(String(z.grade || ''))) &&
+    i.dst === i.cst &&
+    i.cd === i.cc;
+  if (tie && (r === 'DEFENDER WINS' || r === 'CHALLENGER WINS')) {
+    return { word: 'UNDERDETERMINED', tie: true, why: k586 };
+  }
+  return { word: r, tie: false, why: k586 };
+}
+
+/**
+ * Exact live n8n `LIB[1286]` `ert386` (`ASK 386`, `ASK 389`, `ASK 400`, `ASK 402`):
+ * computes `[AUDIT v61: ENGINE RESULT -- SEAT: ...; WORD: ...; ...; END]`, supersedes any
+ * earlier `[AUDIT v61: ENGINE RESULT` tag, optionally emits `[AUDIT v62]` (`ASK 402`), and
+ * APPENDS the tag onto `raw` (`updatedRaw`) so Postgres `derive_debate_outcome` reads `WORD:`.
+ */
+export function ert386(
+  raw: unknown,
+  seat: string,
+  F?: Ert386FieldsInput | null,
+  confirmedClose?: Array<{ side?: string; link?: number | string }> | null,
+  opts?: { skipIfIdentical?: boolean },
+): Ert386Result {
+  const TAG = '[AUDIT v61: ENGINE RESULT';
+  const origRaw = String(raw == null ? '' : raw);
+  let s = origRaw;
+
+  const existingMatches = [...origRaw.matchAll(/\[AUDIT v61: ENGINE RESULT[^\]]*\]/g)];
+  const lastExistingTag = existingMatches.length ? existingMatches[existingMatches.length - 1][0] : null;
+
+  const sup: string[] = [];
+  let idx: number;
+  while ((idx = s.indexOf(TAG)) >= 0) {
+    const e = s.indexOf(']', idx);
+    const fr = s.slice(idx, e < 0 ? Math.min(s.length, idx + 600) : Math.min(e + 1, idx + 600));
+    sup.push(
+      `[AUDIT v27: SUPERSEDED LINE -- SEAT: ${seat}; LABEL: ENGINE RESULT; ORIGINAL: ${cureSafe386(rcOne386(fr)).replace(/;\s*END\]/g, ', END')} ; END]`,
+    );
+    s = `${s.slice(0, idx)}(${s.slice(idx + 1)}`;
+  }
+
+  const hd = (k: string, numeric?: boolean): string | number | null => {
+    const m = s.match(new RegExp(`"${k}"\\s*:\\s*${numeric ? '(\\d+)' : '"([A-Z-]+)"'}`));
+    return m ? (numeric ? Number(m[1]) : m[1]) : null;
+  };
+  const gStr = (k: keyof Ert386FieldsInput): string | null => {
+    const v = F?.[k];
+    if (v != null && String(v).trim() !== '' && String(v).toUpperCase() !== 'UNKNOWN') {
+      return String(v).trim().toUpperCase();
+    }
+    const h = hd(k, false);
+    return typeof h === 'string' ? h : null;
+  };
+  const gNum = (k: keyof Ert386FieldsInput): number | null => {
+    const v = F?.[k];
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    const h = hd(k, true);
+    return typeof h === 'number' && Number.isFinite(h) ? h : null;
+  };
+
+  const ret = ret386(s, seat);
+  const JT = cureJText386(s, true);
+  const P = rcLines386(JT);
+  const lsD = new Set((P.ls || []).filter(z => z.grade).map(z => String(z.link).toUpperCase()));
+  const sfu =
+    !P.col.length &&
+    String(JT)
+      .split('\n')
+      .some(l => {
+        const x = l.replace(/^[\s*\-\u2022>#]+/, '').replace(/[*_]+/g, '');
+        const q = ri5Rd386(x);
+        const qLink = q && q.f ? String((q.f as { link?: string }).link || '') : '';
+        const qGrade = q && q.f ? String((q.f as { grade?: string }).grade || '').trim() : '';
+        return (
+          (q &&
+            q.form === 'LINK STATE' &&
+            /^D\d+$/i.test(qLink) &&
+            !(lsD.has(qLink.toUpperCase()) && /(?:LINK BROKEN|^BROKEN)$/i.test(qGrade))) ||
+          /^D\d+\s*:\s*D\d+\s+vs\.?\s+C\d+/i.test(x)
+        );
+      });
+
+  const v = gStr('verdict_tag');
+  const dst = gStr('defense_standing');
+  const cst = gStr('challenge_standing');
+  const cd = gNum('conceded_links');
+  const cc = gNum('challenger_conceded_links');
+  const c400 = P.col.concat(P.ls || []).concat(cecU586(s, P.col, confirmedClose));
+  const r = rd386({
+    verdict: v,
+    cst,
+    dst,
+    cd,
+    cc,
+    col: c400,
+    retracted: ret,
+    key: P.key ? P.key.raw : null,
+  });
+
+  const lb = c400
+    .filter(
+      z =>
+        /LINK BROKEN$/.test(String(z.grade || '')) &&
+        !ret.some(y => norm386Key(y) === norm386Key(z.link)) &&
+        !(z.ls && ret.filter(y => norm386Key(y).startsWith(`${norm386Key(z.link)} VS `)).length >= 1),
+    )
+    .map(z => `${z.link} ${z.grade}`);
+
+  const v62 = (() => {
+    const ks = String(JT)
+      .split('\n')
+      .map(l => l.replace(/^[\s*\-\u2022>#]+/, '').replace(/[*_]+/g, ''))
+      .filter(l => /^KEYSTONE\s*:/i.test(l));
+    const k = ks.length ? ks[ks.length - 1] : '';
+    const m = k.match(/^KEYSTONE\s*:\s*D(\d+)\s*--\s*BROKEN\b/i);
+    if (!m || !ret.length) return '';
+    const RK = new Set(ret.map(norm386Key));
+    const hit: string[] = [];
+    for (const x of k.matchAll(/\bD\d+\s+vs\.?\s+C\d+\b/gi)) {
+      const y = x[0].replace(/\s+vs\.?\s+/i, ' vs ');
+      if (RK.has(norm386Key(y)) && !hit.some(z => norm386Key(z) === norm386Key(y))) hit.push(y);
+    }
+    for (const x of k.replace(/\bD\d+\s+vs\.?\s+C\d+\b/gi, ' ').matchAll(/\bC(\d+)\b/g)) {
+      const y = `D${m[1]} vs C${x[1]}`;
+      if (RK.has(norm386Key(y)) && !hit.some(z => norm386Key(z) === norm386Key(y))) hit.push(y);
+    }
+    if (!hit.length) return '';
+    const t = `[AUDIT v62: KEYSTONE CITES A RETRACTED LINE (ASK 402, TRIAL, record only) -- SEAT: ${seat}; KEYSTONE: D${m[1]} BROKEN; RETRACTED: ${hit.join(', ')}; it moves no word, count or seat; END]`;
+    return s.includes(`[AUDIT v62: KEYSTONE CITES A RETRACTED LINE (ASK 402, TRIAL, record only) -- SEAT: ${seat};`) ? '' : t;
+  })();
+
+  const tag =
+    `[AUDIT v61: ENGINE RESULT -- SEAT: ${seat}; WORD: ${r.word || 'none'}; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT ${v || 'none'}, DEFENSE STANDING ${dst || 'none'}, CHALLENGE STANDING ${cst || 'none'}, CONCEDED ${cd == null ? '?' : cd} and ${cc == null ? '?' : cc}, BROKEN LINES ${lb.length ? lb.join(', ') : 'none'}` +
+    `${ret.length ? `, RETRACTED ${ret.join(', ')}` : ''}` +
+    `${sfu ? ', LINK STATE LINES NOT READ (short form)' : ''}` +
+    `${r.tie ? ', TIE yes' : ''}` +
+    `${r.why ? `; WHY: ${r.why}` : ''}; END]`;
+
+  if (opts?.skipIfIdentical && lastExistingTag && lastExistingTag === tag) {
+    return {
+      word: r.word,
+      tie: r.tie,
+      why: r.why,
+      tag,
+      v62Tag: null,
+      supersededTags: [],
+      updatedRaw: origRaw,
+      brokenLines: lb,
+      retracted: [...ret],
+    };
+  }
+
+  const updatedRaw = `${s}${sup.length ? `\n${sup.join('\n')}` : ''}${v62 ? `\n${v62}` : ''}\n${tag}`;
+  return {
+    word: r.word,
+    tie: r.tie,
+    why: r.why,
+    tag,
+    v62Tag: v62 || null,
+    supersededTags: sup,
+    updatedRaw,
+    brokenLines: lb,
+    retracted: [...ret],
   };
 }

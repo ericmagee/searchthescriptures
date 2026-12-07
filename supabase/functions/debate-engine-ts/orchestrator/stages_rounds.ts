@@ -102,6 +102,73 @@ export function extractVerseRefsFromTexts(texts: string[], cap = 150): VerseRef[
   return out;
 }
 
+/**
+ * Wave B (`BUG-TS4-7`): extracts the unique verse reference(s) cited with a specific
+ * Strong's tag (`sn`) from its own line or tight local block (never `roundVerses.slice(0, 4)`
+ * across the whole round), deduplicated and capped to 4 entries.
+ */
+export function extractVersesForStrongTag(
+  roundText: string,
+  strongNum: string,
+  fallbackVerses?: string[],
+): string[] {
+  const normSn = String(strongNum || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+  const mParts = normSn.match(/^([GH])(\d+)$/);
+  if (!mParts) {
+    return [...new Set(fallbackVerses || [])].slice(0, 4);
+  }
+  const snRe = new RegExp(`\\b${mParts[1]}0*${mParts[2]}\\b`, 'i');
+  const lines = String(roundText || '').split(/\r?\n/);
+  const headingStopRe = /^\s*(?:#+\s+|LINK\s+\d+\b|\d+[.)]\s+)/i;
+  const matchedVerses: string[] = [];
+  const seen = new Set<string>();
+  const addRefs = (refs: string[]): void => {
+    for (const r of refs) {
+      if (!seen.has(r)) {
+        seen.add(r);
+        matchedVerses.push(r);
+      }
+    }
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (!snRe.test(ln)) continue;
+    const lineRefs = [...new Set(extractScopedVerseKeys(ln, 12))];
+    if (lineRefs.length > 0) {
+      addRefs(lineRefs);
+      if (matchedVerses.length >= 4) break;
+      continue;
+    }
+    // Check tight local block (up to 2 lines back + 1 line forward within same block)
+    const blockLines: string[] = [];
+    for (let b = Math.max(0, i - 2); b < i; b++) {
+      if (!lines[b].trim()) {
+        blockLines.length = 0;
+        continue;
+      }
+      if (headingStopRe.test(lines[b])) {
+        blockLines.length = 0;
+      }
+      blockLines.push(lines[b]);
+    }
+    blockLines.push(ln);
+    if (i + 1 < lines.length && lines[i + 1].trim() && !headingStopRe.test(lines[i + 1])) {
+      blockLines.push(lines[i + 1]);
+    }
+    const blockRefs = [...new Set(extractScopedVerseKeys(blockLines.join('\n'), 12))];
+    if (blockRefs.length > 0) {
+      addRefs(blockRefs);
+      if (matchedVerses.length >= 4) break;
+    }
+  }
+
+  if (matchedVerses.length > 0) {
+    return matchedVerses.slice(0, 4);
+  }
+  return [...new Set(fallbackVerses || [])].slice(0, 4);
+}
+
 export function extractStrongsFromTexts(texts: string[]): string[] {
   const seen = new Set<string>();
   for (const txt of texts) {
@@ -466,25 +533,41 @@ export function checkC3Presses(
     const scopeText = sec ? sec.text : T;
     const probeWords = barNormWords(p.means).split(' ').filter(Boolean);
     const probeShort = probeWords.slice(0, Math.min(6, probeWords.length)).join(' ');
-    // Locate quoted or MEANS [CR3] mention inside `scopeText`
-    const quotes = [...scopeText.matchAll(/["\u201c]([^"\u201d\n]{8,})["\u201d]/g)].map(m => ({
-      q: m[1],
-      at: m.index ?? 0,
-      end: (m.index ?? 0) + m[0].length,
-    }));
-    const hitQ = quotes.find(z => {
-      const wq = barNormWords(z.q);
-      return (probeShort.length >= 8 && wq.includes(probeShort)) || (wq.length >= 12 && barNormWords(p.means).includes(wq));
-    });
-    const fallbackIdx = hitQ ? hitQ.at : scopeText.toLowerCase().indexOf(p.means.toLowerCase().slice(0, 28));
-    if (fallbackIdx < 0) {
+    const locatePressInText = (hay: string): { idx: number; qEnd: number; text: string } | null => {
+      // Locate quoted or MEANS [CR3] mention inside `hay`
+      const quotes = [...hay.matchAll(/["\u201c]([^"\u201d\n]{8,})["\u201d]/g)].map(m => ({
+        q: m[1],
+        at: m.index ?? 0,
+        end: (m.index ?? 0) + m[0].length,
+      }));
+      const hitQ = quotes.find(z => {
+        const wq = barNormWords(z.q);
+        return (probeShort.length >= 8 && wq.includes(probeShort)) || (wq.length >= 12 && barNormWords(p.means).includes(wq));
+      });
+      if (hitQ) return { idx: hitQ.at, qEnd: hitQ.end, text: hay };
+      const subIdx = hay.toLowerCase().indexOf(p.means.toLowerCase().slice(0, 28));
+      if (subIdx >= 0) return { idx: subIdx, qEnd: subIdx + Math.min(28, p.means.length), text: hay };
+      // WALL-14679 (B): explicit `MEANS [CR3] P<n>` anchor (e.g. consolidated P1..P48 answer block)
+      const idEsc = String(p.id || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (idEsc) {
+        const idM = hay.match(new RegExp(`MEANS\\s*\\[\\s*CR3\\s*\\]\\s*(?:[-:]\\s*)?${idEsc}\\b`, 'i'));
+        if (idM && idM.index !== undefined) {
+          return { idx: idM.index, qEnd: idM.index + idM[0].length, text: hay };
+        }
+      }
+      return null;
+    };
+
+    // Search LINK n section first; if absent (e.g. consolidated MEANS [CR3] P1..P48 block after LINK 6,
+    // WALL-14679 (B)), fall back cleanly to full round text `T`.
+    const found = locatePressInText(scopeText) || (sec ? locatePressInText(T) : null);
+    if (!found) {
       missing.push(p.id);
       continue;
     }
-    const qEnd = hitQ ? hitQ.end : fallbackIdx + Math.min(28, p.means.length);
-    const after = scopeText.slice(fallbackIdx, qEnd + 900);
-    const nx = after.slice(qEnd - fallbackIdx).search(/\n\s*(?:[-*\u2022]\s*)?\**\s*MEANS\s*\[CR3\]/i);
-    const seg = nx >= 0 ? after.slice(0, qEnd - fallbackIdx + nx) : after;
+    const after = found.text.slice(found.idx, found.qEnd + 900);
+    const nx = after.slice(found.qEnd - found.idx).search(/\n\s*(?:[-*\u2022]\s*)?\**\s*MEANS\s*\[CR3\]/i);
+    const seg = nx >= 0 ? after.slice(0, found.qEnd - found.idx + nx) : after;
     if (/\[L[1-4]\]/i.test(seg)) {
       ok.push(p.id);
     } else {
@@ -2236,15 +2319,28 @@ export async function stageGrounding(
     if (sn) lxByStrong.set(sn, lx);
   }
   const countByStrong = new Map<string, { verses: number | null; tokens: number | null }>();
+  const rawStrongAgg = new Map<string, { verseSet: Set<string>; tokens: number }>();
   for (const sc of strongCountsRows) {
     const sn = String(sc?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
     if (!sn) continue;
     const vc = sc?.verse_count != null ? Number(sc.verse_count) : null;
     const tc = sc?.token_count != null ? Number(sc.token_count) : null;
-    countByStrong.set(sn, {
-      verses: vc != null && Number.isFinite(vc) ? vc : null,
-      tokens: tc != null && Number.isFinite(tc) ? tc : null,
-    });
+    if ((vc != null && Number.isFinite(vc)) || (tc != null && Number.isFinite(tc))) {
+      countByStrong.set(sn, {
+        verses: vc != null && Number.isFinite(vc) ? vc : null,
+        tokens: tc != null && Number.isFinite(tc) ? tc : null,
+      });
+    } else if (sc?.book != null && sc?.chapter != null && sc?.verse != null) {
+      const agg = rawStrongAgg.get(sn) || { verseSet: new Set<string>(), tokens: 0 };
+      agg.verseSet.add(`${String(sc.book)} ${String(sc.chapter)}:${String(sc.verse)}`);
+      agg.tokens++;
+      rawStrongAgg.set(sn, agg);
+    }
+  }
+  for (const [sn, agg] of rawStrongAgg.entries()) {
+    if (!countByStrong.has(sn)) {
+      countByStrong.set(sn, { verses: agg.verseSet.size, tokens: agg.tokens });
+    }
   }
 
   const l2TagItems: L2TagAuditItem[] = [];
@@ -2258,7 +2354,7 @@ export async function stageGrounding(
     const binding = auditL2VerseBinding(txt);
     const asciiTerms = extractL2AsciiTransliterations(txt);
     const roundStrongs = extractStrongsFromTexts([txt]);
-    const roundVerses = extractScopedVerseKeys(txt, 12);
+    const roundVerses = [...new Set(extractScopedVerseKeys(txt, 12))];
     for (const sn of roundStrongs) {
       if (l2TagItems.length >= L2_ITEM_CAP) {
         l2OverCap = true;
@@ -2275,7 +2371,7 @@ export async function stageGrounding(
         round: rk,
         status,
         words: [{ w: sn, ok: status === 'COUNTED' }],
-        verses: roundVerses.slice(0, 4),
+        verses: extractVersesForStrongTag(txt, sn, roundVerses),
         reason: status === 'COUNTED' ? '' : 'Strong number not found in original_words of cited verses',
       });
     }

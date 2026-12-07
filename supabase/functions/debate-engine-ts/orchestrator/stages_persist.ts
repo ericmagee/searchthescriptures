@@ -622,7 +622,7 @@ export function formatDebateMarkdown(
   const noMarkers = (t: string): string =>
     String(t || '')
       .split('\n')
-      .filter(l => !/^\s*\[AUDIT\b/i.test(l) && !/^\s*\[REMOVED SEAT:/i.test(l))
+      .filter(l => !/^\s*\[AUDIT\b/i.test(l) && !/^\s*\(AUDIT v61:/i.test(l) && !/^\s*\[REMOVED SEAT:/i.test(l))
       .join('\n')
       .trim();
   const formatJudgeBody = (j: JudgeSeatOutcome): string => {
@@ -899,11 +899,9 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
       }
     }
   }
-  // (b2) LRF.audit (LINK-ROUND FORMAT CHECK -- both Build Save Body & Failure Salvage)
+  // (b2) LRF.audit (LINK-ROUND FORMAT CHECK -- Wave B BUG-TS4-9: link rounds CR3/DR3 ONLY, never CR2/DR2)
   const lrfMissing: string[] = [];
   for (const [rk, txt] of [
-    ['CR2', cp.rounds.CR2 || ''],
-    ['DR2', cp.rounds.DR2 || ''],
     ['CR3', cp.rounds.CR3 || ''],
     ['DR3', cp.rounds.DR3 || ''],
   ] as const) {
@@ -928,11 +926,11 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     auditLines.push(`[AUDIT: ORACLE LAYERS (CR4) -- L1=${l1Count}; L2=${l2Count}; L3=${l3Count}; L4=${l4Count}]`);
   }
   if (cp.rounds.CR4) {
-    const closePresses = (cp.rounds.CR4.match(/^\s*[*_`]*\s*ANSWER\s*:/gim) || []).length;
+    const closePresses = (cp.rounds.CR4.match(/^\s*(?:#+\s*)?[*_`]*\s*ANSWER\s*:/gim) || []).length;
     auditLines.push(`[AUDIT: CLOSE PRESS LIST (CR4) -- answers=${closePresses}]`);
   }
   if (cp.rounds.CR1) {
-    const dLinksCount = (cp.rounds.CR1.match(/^\s*[*_`]*\s*D\d+\b/gim) || []).length;
+    const dLinksCount = (cp.rounds.CR1.match(/^\s*(?:#+\s*|(?:[-\u2022]|\d+[.)])\s*)?[*_`]*\s*D\d+\b/gim) || []).length;
     auditLines.push(`[AUDIT: CR1 CHECK (record-only) -- declared_links=${dLinksCount}]`);
   }
   for (const [who, rk, txt] of [
@@ -1296,9 +1294,10 @@ export async function stagePersistAndDrive(
   }
 
   let debateId = cp.debate_id;
+  const finalRowBody = buildRecordDebateRowBody(cp, false);
   if (debateId == null) {
     const savedRow = (await transports.db.recordDebateRow({
-      payload: buildRecordDebateRowBody(cp, false),
+      payload: finalRowBody,
     })) as { debate_id?: string | number; recorded?: boolean; ok?: boolean };
     if (
       !savedRow ||
@@ -1309,6 +1308,29 @@ export async function stagePersistAndDrive(
       throw new Error(`FAIL-CLOSED: record_debate_row did not confirm insert: ${JSON.stringify(savedRow)}`);
     }
     debateId = savedRow.debate_id;
+  } else if (typeof transports.db.updateDebateRowPostPanel === 'function') {
+    // Wave B (`BUG-TS4-8`): when `debate_id` was inserted before panel judging at `EARLY_SAVE`,
+    // update post-panel columns (`defender_chain_mark`, `challenger_chain_mark`, `conceded_split`,
+    // `citation_block`, `independent_verdict_raw`, `judge_model`, and final `review_notes`).
+    await transports.db.updateDebateRowPostPanel({
+      p_debate_id: debateId,
+      p_defender_chain_mark:
+        typeof finalRowBody.defender_chain_mark === 'string' ? finalRowBody.defender_chain_mark : null,
+      p_challenger_chain_mark:
+        typeof finalRowBody.challenger_chain_mark === 'string' ? finalRowBody.challenger_chain_mark : null,
+      p_conceded_split:
+        finalRowBody.conceded_split && typeof finalRowBody.conceded_split === 'object'
+          ? (finalRowBody.conceded_split as Record<string, unknown>)
+          : null,
+      p_citation_block:
+        typeof finalRowBody.citation_block === 'string' ? finalRowBody.citation_block : null,
+      p_independent_verdict_raw:
+        typeof finalRowBody.independent_verdict_raw === 'string' ? finalRowBody.independent_verdict_raw : null,
+      p_judge_model:
+        typeof finalRowBody.judge_model === 'string' ? finalRowBody.judge_model : null,
+      p_review_notes:
+        typeof finalRowBody.review_notes === 'string' ? finalRowBody.review_notes : null,
+    });
   }
 
   // 1. odv1_record_panel_substitution

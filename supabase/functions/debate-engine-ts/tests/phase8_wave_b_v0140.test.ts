@@ -1,0 +1,1566 @@
+/**
+ * Phase 8 Wave B (v0.14.0) Comprehensive Unit & Regression Test Suite
+ *
+ * Self-contained inline fixtures ONLY (ZERO untracked inputs/ paths).
+ * Covers all Wave B deliverables (a)-(g) + WALL-14679 (B):
+ *   - BUG-TS4-4: rd386 / ert386 n8n LIB[1286] byte-exact parity + AUDIT v61 stamped on raw_text
+ *   - L_eff = L_raw - void_count denominator across cure.ts, panel_cure_audit.ts, gate.ts
+ *   - BUG-TS4-5: K-V side detection, UNSUPPORTED-L4 PREMISES slice, quote-stripped withdrewVoid
+ *   - WALL-14668: pkgRCD side-aware FORCED retraction + multi-token / bare RULING sync
+ *   - WALL-14653 W1 (a)-(c): Hard/Soft eviction split (K-G6, E-SCK, Send-Back) + ENF_STATUS['K-U']='LIVE'
+ *   - WALL-14658 (a): Distinct failed_stage on post-parse alternate provider failures (parse_failed=false)
+ *   - BUG-TS4-7: L2CHK PostgREST >1,000-row pagination + per-tag verse binding + raw count aggregation
+ *   - WALL-14679 (B): C3G checkC3Presses full-round MEANS [CR3] Pn fallback
+ *   - BUG-TS4-8 & BUG-TS4-9: Post-panel debate_results update + review_notes regexes + K-RECHK RECORD-ONLY
+ *   - Offline SQL migration hygiene: candidate/wave_b_v0140/enforcer_log_idempotent.sql
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { SERVICE_VERSION } from '../core/contracts.ts';
+import {
+  computeEffectivePremiseDenominator,
+  countVoidPremisesForSide,
+  ENF_STATUS,
+  enfLive,
+  enfUncured,
+  evaluateCureReplySubstance,
+  filterCurePromptItems,
+  isSoftCureQuestion,
+  SOFT_CURE_QUESTION_RULES,
+} from '../core/cure.ts';
+import { isHardSck624Item, scanSck624SelfCheck } from '../core/gate.ts';
+import {
+  runDeterministicCureAudit,
+  checkStandingCountSync,
+  expectedStandingForCount,
+} from '../core/panel_cure_audit.ts';
+import {
+  ert386,
+  rd386,
+  runRereadAndGate,
+  syncPostSendBackJudgmentLines,
+} from '../core/panel_pipeline.ts';
+import { classifySendBackEvictionTier } from '../core/sendback.ts';
+import {
+  applyErt386AndCpdSync,
+  stagePanelCuring,
+  stageAltAccept,
+  stageAltCure,
+  stageAltEnforce,
+  stageAltFum,
+  stageAltJudge,
+  stageAltLateGate,
+  stageAltRereadGate,
+  stageAltSendback,
+  stageScorePanel,
+} from '../orchestrator/stages_panel.ts';
+import {
+  buildRecordDebateRowBody,
+  formatDebateMarkdown,
+  stagePersistAndDrive,
+} from '../orchestrator/stages_persist.ts';
+import {
+  checkC3Presses,
+  extractVersesForStrongTag,
+  harvestPressesWithMeans,
+  stageGrounding,
+} from '../orchestrator/stages_rounds.ts';
+import { createLiveDbTransport } from '../orchestrator/transports.ts';
+import type {
+  DebateCheckpoint,
+  JudgeSeatOutcome,
+  LlmCallRequest,
+  LlmCallResponse,
+  OrchestratorTransports,
+  SeatSpec,
+} from '../orchestrator/types.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '../../../..');
+
+let passed = 0;
+let failed = 0;
+
+function check(id: string, desc: string, cond: boolean, detail = ''): void {
+  if (cond) {
+    passed++;
+    console.log(`  [PASS] ${id}: ${desc}${detail ? ` (${detail})` : ''}`);
+  } else {
+    failed++;
+    console.error(`  [FAIL] ${id}: ${desc}${detail ? ` (${detail})` : ''}`);
+  }
+}
+
+function makeSeat(seat: string, provider: string, api_model: string, fam: string): SeatSpec {
+  return {
+    seat,
+    provider,
+    api_model,
+    fam,
+    family_group: fam,
+    max_tokens: 65536,
+    base_url: 'https://example.invalid',
+  };
+}
+
+function makeOutcome(overrides: Partial<JudgeSeatOutcome> = {}): JudgeSeatOutcome {
+  return {
+    seat: 'sol',
+    fam: 'openai',
+    api_model: 'gpt-6.1-sol',
+    role: 'panel',
+    raw_text: '',
+    framework_verdict: 'HELD',
+    defense_standing: 'PROP-DEPENDENT',
+    challenge_standing: 'COLLAPSED',
+    conceded_links: 0,
+    challenger_conceded_links: 3,
+    engine_result_word: null,
+    drv_items: [],
+    drv_uncured: 0,
+    drv_enforced_live: false,
+    removed: false,
+    removed_reason: null,
+    parse_failed: false,
+    failed_stage: null,
+    truncated: false,
+    sb_items: [],
+    sb_reply: null,
+    gate_items: [],
+    gate_reply: null,
+    ...overrides,
+  };
+}
+
+function makeBaseCheckpoint(overrides: Partial<DebateCheckpoint> = {}): DebateCheckpoint {
+  return {
+    run_token: 'ODV1-wave-b-test',
+    debate_id: '00000000-0000-4000-8000-000000000001',
+    created_at: '2026-12-07T18:00:00.000Z',
+    updated_at: '2026-12-07T18:00:00.000Z',
+    stage_cursor: 'SCORE_PANEL',
+    status: 'running',
+    error: null,
+    request: {
+      topic: 'Did Joseph father Jesus according to the flesh?',
+      defender: { engine: 'opus', profile: 'oracle' },
+      challenger: { engine: 'sonnet', profile: 'plain' },
+    },
+    flags: {
+      shadow_mode: false,
+      dry_run: false,
+      enforce_drv: true,
+      skip_drive: true,
+      skip_db: false,
+      regrade: false,
+      lazy_accept: false,
+    },
+    seats: {
+      defender: makeSeat('opus', 'anthropic', 'claude-opus-5-5', 'anthropic'),
+      challenger: makeSeat('sonnet', 'anthropic', 'claude-sonnet-5-5', 'anthropic'),
+      judges: [
+        makeSeat('qwen4max', 'qwen', 'qwen4-max', 'qwen'),
+        makeSeat('sol', 'openai', 'gpt-6.1-sol', 'openai'),
+        makeSeat('chatgpt', 'openai', 'gpt-6.1-terra', 'openai'),
+      ],
+      panel_expected: ['qwen4max', 'sol', 'chatgpt'],
+      reserve: makeSeat('ergo', 'openrouter', 'amazon/ergo-1.0', 'amazon'),
+      alternates: [
+        makeSeat('glm54', 'zai', 'glm-5.4', 'zai'),
+        makeSeat('neon', 'gemini', 'gemini-4-neon', 'gemini'),
+      ],
+      enforcer: makeSeat('sol62', 'openai', 'gpt-6.2-sol', 'openai'),
+      backup_enforcers: [makeSeat('grok', 'xai', 'grok-4.7', 'xai')],
+      judge_order_version: 20,
+    },
+    arsenal: {
+      oracle_side: 'defender',
+      sights: [],
+      conclusions: [],
+      guards: [],
+      prompt_blocks: {},
+    },
+    rounds: {
+      CR1: '1. D1: Joseph is the named Davidic father.\n[L1] Romans 1:3 "seed of David according to the flesh".',
+      DR1: '1. C1: Matthew 1:25 excludes union.\n[L1] Matthew 1:25 "knew her not till".',
+      CR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Mary had no man.\nPREMISE COUNT: 1',
+      DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPREMISE COUNT: 1',
+      CR3: 'LINK 1: SUPPORTED -- [L1] Romans 1:3\nCHALLENGER\'S UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Mary had no man.\nPREMISE COUNT: 1',
+      DR3: 'LINK 1: SUPPORTED -- [L1] Matthew 1:25',
+      CR4: '## ANSWER: Matthew 1:25 -- D1 --\n[L1] Matthew 1:25 bounds abstinence.',
+      DR4: '## ANSWER: Romans 1:3 -- C1 --\n[L1] Romans 1:3 is legal descent.',
+    },
+    round_records: [],
+    synthesis: 'Synthesis text.',
+    grounding_summary: {},
+    grounding_full: {
+      citation_block: 'CITATION CHECK: 10 of 10 verified (0 mismatches).',
+      citation_check: {
+        checked: 10,
+        bad: 0,
+        exact: 10,
+        citation_block: 'CITATION CHECK: 10 of 10 verified (0 mismatches).',
+      },
+    },
+    posture_accepted: { qwen4max: true, sol: true, chatgpt: true, ergo: true, glm54: true, neon: true },
+    posture_exchanges: {
+      ergo: { seat: 'ergo', status: 'ACCEPT', placed: true, first_reply: 'I ACCEPT', exchange: [] },
+    },
+    panel_prompts: [],
+    panel_judgments: [],
+    alt1_judgments: [],
+    alt2_judgments: [],
+    alt3_judgments: [],
+    enforcer_log: [],
+    call_costs: [],
+    enforcer_state: { review_notes: [], sb_items: [], gate_items: [] },
+    panel_meta: {},
+    ...overrides,
+  };
+}
+
+function makeMockTransports(overrides: Partial<OrchestratorTransports> = {}): OrchestratorTransports {
+  const base: OrchestratorTransports = {
+    llm: {
+      async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+        return {
+          text: 'VERDICT: HELD',
+          raw: {},
+          prompt_tokens: 100,
+          completion_tokens: 40,
+          cost_usd: 0.001,
+          finish_reason: 'stop',
+          model: req.model,
+        };
+      },
+    },
+    db: {
+      async loadCheckpoint() { return null; },
+      async saveCheckpoint() {},
+      async loadJudgeLineup() { return {}; },
+      async loadModelConfigs() { return []; },
+      async loadArsenal() { return { sights: [], conclusions: [], guards: [] }; },
+      async loadModelPrices() { return []; },
+      async readKjvVerses() { return []; },
+      async readOriginalWords() { return []; },
+      async readStrongCounts() { return []; },
+      async recordDebateRow() { return { id: '00000000-0000-4000-8000-000000000001', recorded: true }; },
+      async recordDebateRowTokens() { return { run_cost_usd: 0.1 }; },
+      async recordDebateJudgment() { return { ok: true, id: 1400, recorded: true, truncated: false, operation: 'inserted' }; },
+      async recordEnforcerLog() { return { ok: true, written: 1 }; },
+      async recordPanelSubstitution() { return { ok: true }; },
+      async recordPanelAlternates() { return { ok: true, written: true }; },
+      async deriveDebateOutcome() { return { ok: true, written: true, outcome: 'DEFENDER WINS', panel_verdict: 'HELD 2-0' }; },
+      async readRegradeSource() { return null; },
+      async recordDebateError() {},
+      async updateDebateRowPostPanel() { return { ok: true, updated: true }; },
+    },
+    drive: {
+      async createTextFile() { return { id: 'drive-file-1', fileId: 'drive-file-1', url: 'https://drive.invalid/1' }; },
+      async uploadMarkdown() { return { id: 'drive-file-1', fileId: 'drive-file-1', url: 'https://drive.invalid/1' }; },
+    },
+  };
+  return {
+    llm: overrides.llm || base.llm,
+    db: { ...base.db, ...(overrides.db || {}) },
+    drive: overrides.drive || base.drive,
+  };
+}
+
+async function main(): Promise<void> {
+  console.log(`=== Phase 8 Wave B (v${SERVICE_VERSION}) Comprehensive Unit Suite ===\n`);
+
+  // ---------------------------------------------------------------------------
+  // 1. Version & Explicit ENF_STATUS Contracts
+  // ---------------------------------------------------------------------------
+  console.log('1. Version & Explicit ENF_STATUS Contracts');
+  check(
+    'WB-01',
+    'SERVICE_VERSION === 0.14.0, ENF_STATUS[K-U] === LIVE, K-G6 === LIVE (soft), K-K === TRIAL',
+    SERVICE_VERSION === '0.14.0' &&
+      ENF_STATUS['K-U'] === 'LIVE' &&
+      ENF_STATUS['K-G6'] === 'LIVE' &&
+      ENF_STATUS['K-K'] === 'TRIAL' &&
+      enfLive({ rule: 'K-U' }) === true &&
+      SOFT_CURE_QUESTION_RULES.has('K-G6'),
+    `ver=${SERVICE_VERSION} K-U=${ENF_STATUS['K-U']} K-G6=${ENF_STATUS['K-G6']} K-K=${ENF_STATUS['K-K']}`,
+  );
+
+  // ---------------------------------------------------------------------------
+  // 2. BUG-TS4-4: rd386 / ert386 n8n LIB[1286] Parity & AUDIT v61 Stamp
+  // ---------------------------------------------------------------------------
+  console.log('\n2. BUG-TS4-4: rd386 / ert386 n8n LIB[1286] Parity & AUDIT v61 Stamp');
+  {
+    const rawDefWins = [
+      '## RULING ON EACH LINK',
+      'D1 vs C1: STANDS',
+      'D2 vs C2: CHALLENGER LINK BROKEN',
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 3',
+      'DEFENSE STANDING: PROP-DEPENDENT',
+      'CHALLENGE STANDING: COLLAPSED',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: HELD',
+      'RESULT: UNDERDETERMINED',
+    ].join('\n');
+    const rDef = ert386(rawDefWins, 'sol', {
+      verdict_tag: 'HELD',
+      defense_standing: 'PROP-DEPENDENT',
+      challenge_standing: 'COLLAPSED',
+      conceded_links: 0,
+      challenger_conceded_links: 3,
+    });
+
+    const rawHeld0v0 = [
+      'D1 vs C1: STANDS',
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'DEFENSE STANDING: SELF-SUPPORTED',
+      'CHALLENGE STANDING: SELF-SUPPORTED',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: HELD',
+      'RESULT: DEFENDER WINS',
+    ].join('\n');
+    const r0v0 = ert386(rawHeld0v0, 'grok', {
+      verdict_tag: 'HELD',
+      defense_standing: 'SELF-SUPPORTED',
+      challenge_standing: 'SELF-SUPPORTED',
+      conceded_links: 0,
+      challenger_conceded_links: 0,
+    });
+
+    check(
+      'WB-02',
+      'rd386/ert386 Clause A (HELD): 0v3 PROP-DEPENDENT vs COLLAPSED -> DEFENDER WINS; 0v0 SELF-SUPPORTED vs SELF-SUPPORTED -> UNDERDETERMINED',
+      rDef.word === 'DEFENDER WINS' &&
+        r0v0.word === 'UNDERDETERMINED',
+      `0v3=${rDef.word} 0v0=${r0v0.word}`,
+    );
+
+    const rawBrokenChalOnly = [
+      'D1 vs C1: STANDS',
+      'D2 vs C2: CHALLENGER LINK BROKEN',
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 4',
+      'DEFENSE STANDING: SELF-SUPPORTED',
+      'CHALLENGE STANDING: COLLAPSED',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: BROKEN',
+      'RESULT: DEFENDER WINS',
+    ].join('\n');
+    const rChalOnly = ert386(rawBrokenChalOnly, 'sol', {
+      verdict_tag: 'BROKEN',
+      defense_standing: 'SELF-SUPPORTED',
+      challenge_standing: 'COLLAPSED',
+      conceded_links: 0,
+      challenger_conceded_links: 4,
+    });
+
+    const rawBrokenCloseCon = [
+      'D1 vs C1: STANDS',
+      'D2 vs C2: STANDS',
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'DEFENSE STANDING: SELF-SUPPORTED',
+      'CHALLENGE STANDING: SELF-SUPPORTED',
+      'KEYSTONE: D1 -- BROKEN -- [L1] Matthew 1:25',
+      'VERDICT: BROKEN',
+      'RESULT: CHALLENGER WINS',
+    ].join('\n');
+    const rCloseCon = ert386(
+      rawBrokenCloseCon,
+      'qwen4max',
+      {
+        verdict_tag: 'BROKEN',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+      },
+      [{ side: 'challenger', link: 2 }],
+    );
+
+    const rawBrokenDefLost = [
+      'D1 vs C1: DEFENDER LINK BROKEN',
+      'D2 vs C2: DEFENDER LINK BROKEN',
+      'CONCEDED LINKS: 3',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'DEFENSE STANDING: COLLAPSED',
+      'CHALLENGE STANDING: SELF-SUPPORTED',
+      'KEYSTONE: D1 -- BROKEN -- [L1] Matthew 1:25',
+      'VERDICT: BROKEN',
+      'RESULT: CHALLENGER WINS',
+    ].join('\n');
+    const rDefLost = ert386(rawBrokenDefLost, 'sol', {
+      verdict_tag: 'BROKEN',
+      defense_standing: 'COLLAPSED',
+      challenge_standing: 'SELF-SUPPORTED',
+      conceded_links: 3,
+      challenger_conceded_links: 0,
+    });
+
+    check(
+      'WB-03',
+      'rd386/ert386 Clause B (BROKEN): chal-only break -> UNDERDETERMINED; confirmed challenger close-contradiction -> UNDERDETERMINED; genuine defender break + broken keystone -> CHALLENGER WINS',
+      rChalOnly.word === 'UNDERDETERMINED' &&
+        rCloseCon.word === 'UNDERDETERMINED' &&
+        rDefLost.word === 'CHALLENGER WINS',
+      `chalOnly=${rChalOnly.word} closeCon=${rCloseCon.word} defLost=${rDefLost.word}`,
+    );
+
+    const rawKeystoneStands = [
+      'D1 vs C1: DEFENDER LINK BROKEN',
+      'D2 vs C2: DEFENDER LINK BROKEN',
+      'CONCEDED LINKS: 3',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'DEFENSE STANDING: COLLAPSED',
+      'CHALLENGE STANDING: SELF-SUPPORTED',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: BROKEN',
+      'RESULT: CHALLENGER WINS',
+    ].join('\n');
+    const rKsStands = ert386(rawKeystoneStands, 'grok', {
+      verdict_tag: 'BROKEN',
+      defense_standing: 'COLLAPSED',
+      challenge_standing: 'SELF-SUPPORTED',
+      conceded_links: 3,
+      challenger_conceded_links: 0,
+    });
+    check(
+      'WB-04',
+      'rd386/ert386 Clause C (KEYSTONE STANDS): BROKEN with KEYSTONE STANDS -> UNDERDETERMINED + WHY: KEYSTONE STANDS (negative control BROKEN keystone stays CHALLENGER WINS)',
+      rKsStands.word === 'UNDERDETERMINED' &&
+        /KEYSTONE STANDS/i.test(String(rKsStands.why || '')) &&
+        rDefLost.word === 'CHALLENGER WINS',
+      `ksStands=${rKsStands.word}/${rKsStands.why}`,
+    );
+
+    // KB-0030 symmetric tie: equal standing, equal conceded count, zero broken links
+    const rTie = rd386({
+      verdict: 'HELD',
+      dst: 'PROP-DEPENDENT',
+      cst: 'PROP-DEPENDENT',
+      cd: 1,
+      cc: 1,
+      col: [{ link: 'D1 vs C1', grade: 'STANDS' }],
+      retracted: [],
+      key: 'KEYSTONE: D1 -- STANDS',
+    });
+    check(
+      'WB-05',
+      'rd386 Clause D (KB-0030 symmetric tie): HELD PROP-DEPENDENT 1v1 with 0 broken links -> UNDERDETERMINED with tie=true',
+      rTie.word === 'UNDERDETERMINED' && rTie.tie === true,
+      `tie=${rTie.word}/tie=${rTie.tie}`,
+    );
+
+    // WB-06: ert386 stamps [AUDIT v61: ENGINE RESULT ...] idempotently + stageScorePanel sweep + formatDebateMarkdown strips AUDIT v61
+    const e1 = ert386(
+      rawDefWins,
+      'sol',
+      {
+        verdict_tag: 'HELD',
+        defense_standing: 'PROP-DEPENDENT',
+        challenge_standing: 'COLLAPSED',
+        conceded_links: 0,
+        challenger_conceded_links: 3,
+      },
+      [],
+      { skipIfIdentical: true },
+    );
+    const e2 = ert386(
+      e1.updatedRaw,
+      'sol',
+      {
+        verdict_tag: 'HELD',
+        defense_standing: 'PROP-DEPENDENT',
+        challenge_standing: 'COLLAPSED',
+        conceded_links: 0,
+        challenger_conceded_links: 3,
+      },
+      [],
+      { skipIfIdentical: true },
+    );
+    const auditMatches = (e2.updatedRaw.match(/\[AUDIT v61: ENGINE RESULT/g) || []).length;
+
+    const zeroSbOutcome = applyErt386AndCpdSync(
+      makeOutcome({
+        seat: 'sol',
+        raw_text: rawDefWins,
+        engine_result_word: null,
+      }),
+      null,
+      [],
+    );
+
+    const cpScoreIn = makeBaseCheckpoint({
+      panel_judgments: [
+        makeOutcome({ seat: 'sol', raw_text: rawDefWins, engine_result_word: null }),
+        makeOutcome({ seat: 'chatgpt', raw_text: rawDefWins, engine_result_word: null }),
+      ],
+    });
+    const cpScored = stageScorePanel(cpScoreIn);
+    const md = formatDebateMarkdown({
+      ...cpScored,
+      panel_judgments: cpScored.panel_judgments.map(j => ({
+        ...j,
+        raw_text: `${j.raw_text}\n(AUDIT v61: synthetic paren marker)\n`,
+      })),
+    });
+
+    check(
+      'WB-06',
+      'ert386 stamps [AUDIT v61: ENGINE RESULT] idempotently onto raw_text, stageScorePanel sweeps 0-sendback seats, and formatDebateMarkdown strips [AUDIT v61] & (AUDIT v61:',
+      e1.updatedRaw !== rawDefWins &&
+        e1.word === 'DEFENDER WINS' &&
+        e1.updatedRaw.includes('[AUDIT v61: ENGINE RESULT') &&
+        e1.updatedRaw.includes('WORD: DEFENDER WINS') &&
+        e2.updatedRaw === e1.updatedRaw &&
+        auditMatches === 1 &&
+        zeroSbOutcome.engine_result_word === 'DEFENDER WINS' &&
+        zeroSbOutcome.raw_text.includes('[AUDIT v61: ENGINE RESULT') &&
+        cpScored.panel_judgments.every(
+          j => j.engine_result_word === 'DEFENDER WINS' && j.raw_text.includes('[AUDIT v61: ENGINE RESULT'),
+        ) &&
+        !md.includes('[AUDIT v61:') &&
+        !md.includes('(AUDIT v61:'),
+      `e1Word=${e1.word} auditMatches=${auditMatches} scoreWords=${cpScored.panel_judgments.map(j => j.engine_result_word).join(',')}`,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. L = L_raw - void_count Effective Premise Denominator
+  // ---------------------------------------------------------------------------
+  console.log('\n3. L = L_raw - void_count Effective Premise Denominator');
+  {
+    const neonLikeText = [
+      'CHALLENGER CONCEDED LINKS: 3',
+      'RULING -- Challenger Premise 1 -- UNEXHIBITED',
+      'RULING -- Challenger Premise 2 -- UNEXHIBITED',
+      'RULING -- Challenger Premise 3 -- UNEXHIBITED',
+      'RULING -- Challenger Premise 4 -- VOID',
+      'RULING -- Challenger Premise 5 -- SPARED',
+      'RULING -- Challenger Premise 6 -- VOID',
+      'DEFENSE STANDING: SELF-SUPPORTED (L=6, c=0)',
+      'CHALLENGE STANDING: COLLAPSED (L=4, c=3)',
+      'CONCEDED LINKS: 0',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: HELD',
+    ].join('\n');
+    const { voidCount: voidCnt, maxPremise: maxPrem } = countVoidPremisesForSide(
+      neonLikeText.split('\n'),
+      'CHALLENGER',
+    );
+    const lEffSub = computeEffectivePremiseDenominator(4, voidCnt, maxPrem);
+    const lEffRaw = computeEffectivePremiseDenominator(6, voidCnt, maxPrem);
+    const stand6v2 = expectedStandingForCount(3, 6, 2);
+    const stand4v0 = expectedStandingForCount(3, 4, 0);
+
+    check(
+      'WB-07',
+      'countVoidPremisesForSide=2 & computeEffectivePremiseDenominator avoids double-subtraction (L=4 -> 4, L=6 -> 4, both COLLAPSED at c=3)',
+      voidCnt === 2 &&
+        lEffSub === 4 &&
+        lEffRaw === 4 &&
+        stand6v2 === 'COLLAPSED' &&
+        stand4v0 === 'COLLAPSED',
+      `voidCnt=${voidCnt} lEff(4)=${lEffSub} lEff(6)=${lEffRaw} stand=${stand6v2}`,
+    );
+
+    const kcsNeon = checkStandingCountSync(neonLikeText);
+    const kcsRaw6 = checkStandingCountSync(neonLikeText.replace('CHALLENGE STANDING: COLLAPSED (L=4, c=3)', 'CHALLENGE STANDING: COLLAPSED (L=6, c=3)'));
+    const badStandingText = [
+      'CONCEDED LINKS: 1',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'DEFENSE STANDING: COLLAPSED (L=6, c=1)',
+      'CHALLENGE STANDING: SELF-SUPPORTED (L=6, c=0)',
+      'VERDICT: BROKEN',
+    ].join('\n');
+    const kcsBad = checkStandingCountSync(badStandingText);
+    const sckNeon = scanSck624SelfCheck(neonLikeText, 0, 3);
+
+    check(
+      'WB-08',
+      'checkStandingCountSync & scanSck624SelfCheck accept L=4/c=3 and L=6/c=3 (2 VOIDs) as COLLAPSED, while flagging bogus L=6/c=1 (0 VOIDs) -> COLLAPSED',
+      kcsNeon.length === 0 &&
+        kcsRaw6.length === 0 &&
+        kcsBad.length >= 1 &&
+        !sckNeon.some(it => it.rule === 'E-SCK' && /CHALLENGER/i.test(it.key)),
+      `kcsNeon=${kcsNeon.length} kcsRaw6=${kcsRaw6.length} kcsBad=${kcsBad.length} sckNeon=${sckNeon.length}`,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. BUG-TS4-5: K-V side detection, UNSUPPORTED-L4 PREMISES slice, withdrewVoid
+  // ---------------------------------------------------------------------------
+  console.log('\n4. BUG-TS4-5: K-V side detection, UNSUPPORTED-L4 PREMISES slice, withdrewVoid');
+  {
+    const cr3WithPriorList = [
+      'LINK 1: SUPPORTED -- [L1] Romans 1:3',
+      '1. Joseph is called "thy father" by Mary at Luke 2:48.',
+      '2. Joseph is called husband at Matthew 1:19.',
+      '3. Matthew 1:16 is passive.',
+      '4. Earlier numbered item mentioning "thy father" and "biological paternity".',
+      '',
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. LINK 1: Mary had no man at conception.',
+      '2. LINK 2: The Holy Ghost begat flesh.',
+      '3. LINK 3: Legal adoption transmits seed.',
+      '4. LINK 4: The genealogy in Matthew skips paternity.',
+      '5. LINK 5: Espousal excludes union.',
+      '6. LINK 6: Silence on union proves non-union.',
+      'PREMISE COUNT: 6',
+    ].join('\n');
+
+    const dr2Empty = 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary within espousal.\nPREMISE COUNT: 1';
+
+    // Ergo-style bulleted VOID under CHALLENGER CONCEDED LINKS + Neon-style RULING -- Challenger Premise 4 -- VOID
+    const neonCleanJudge = [
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 1',
+      'RULING -- Challenger Premise 4 -- VOID -- CLAIM: "her father word" -- NAMED BY: Defender in CR3.',
+      'VERDICT: HELD',
+    ].join('\n');
+    const ergoBulletedJudge = [
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 2',
+      '- Premise 4: VOID (claimed "genealogy" was not stated). Premise 6: VOID (claimed "non-union" was not stated).',
+      'VERDICT: HELD',
+    ].join('\n');
+
+    const auditNeon = runDeterministicCureAudit(neonCleanJudge, {
+      rounds: { CR3: cr3WithPriorList, DR2: dr2Empty },
+    });
+    const kvNeon = auditNeon.items.filter(it => it.rule === 'K-V');
+
+    const auditErgo = runDeterministicCureAudit(ergoBulletedJudge, {
+      rounds: { CR3: cr3WithPriorList, DR2: dr2Empty },
+    });
+    const kvErgo = auditErgo.items.filter(it => it.rule === 'K-V');
+
+    check(
+      'WB-09',
+      'BUG-TS4-5 K-V audit detects CHALLENGER side on both RULING card and bulleted multi-premise lines, with 0 false K-V on absent phrase',
+      kvNeon.length === 0 &&
+        kvErgo.length === 2 &&
+        kvErgo.every(it => it.side === 'CHALLENGER'),
+      `kvNeon=${kvNeon.length} kvErgo=${kvErgo.length} sides=${kvErgo.map(it => it.side).join(',')}`,
+    );
+
+    // WB-10: Cure verification slices CR3 to CHALLENGER'S UNSUPPORTED-L4 PREMISES & passes verbatim quote
+    const kvItem = {
+      rule: 'K-V',
+      link: 'Premise 4',
+      side: 'CHALLENGER',
+      line: 'RULING -- Challenger Premise 4 -- VOID',
+      why: 'Verify Challenger Premise 4 verbatim from CR3.',
+      status: 'UNCURED' as const,
+      live: true,
+    };
+    const kvGoodReply =
+      'CURE 1: Premise 4 -- Verbatim from CR3 CHALLENGER\'S UNSUPPORTED-L4 PREMISES: "The genealogy in Matthew skips paternity." That charge goes beyond the quote, so the VOID ruling stands.';
+    const evGood = evaluateCureReplySubstance(
+      [kvItem],
+      kvGoodReply,
+      { rounds: { CR3: cr3WithPriorList, DR2: dr2Empty } },
+    );
+    check(
+      'WB-10',
+      'BUG-TS4-5 K-V cure slices CHALLENGER UNSUPPORTED-L4 PREMISES (ignoring earlier numbered 4.) and passes verbatim Premise 4 quote',
+      evGood.items[0]?.status === 'CURED',
+      `status=${evGood.items[0]?.status} reason=${evGood.items[0]?.cure_reason}`,
+    );
+
+    // WB-11: Negative control -- fabricated quote containing "her father word stands" + unquoted "VOID ruling stands" MUST stay UNCURED
+    const kvFabricatedReply =
+      'CURE 1: Premise 4 -- Challenger Premise 4 says "her father word stands in Matthew 1" and therefore the VOID ruling stands without withdrawal.';
+    const evBad = evaluateCureReplySubstance(
+      [kvItem],
+      kvFabricatedReply,
+      { rounds: { CR3: cr3WithPriorList, DR2: dr2Empty } },
+    );
+    check(
+      'WB-11',
+      'BUG-TS4-5 K-V negative control: fabricated quote containing "stands" + unquoted "VOID ruling stands" MUST stay UNCURED',
+      evBad.items[0]?.status === 'UNCURED',
+      `status=${evBad.items[0]?.status} reason=${evBad.items[0]?.cure_reason}`,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. WALL-14668: pkgRCD syncPostSendBackJudgmentLines
+  // ---------------------------------------------------------------------------
+  console.log('\n5. WALL-14668: pkgRCD syncPostSendBackJudgmentLines');
+  {
+    const rawForcedBoth = [
+      'D1 vs C1: CHALLENGER LINK BROKEN -- Challenger failed to answer Romans 1:3.',
+      'FORCED: D1 vs C1 -- MEANS [DR1]: "no human father" -- ANSWER [CR1]: "Romans 1:3" -- Defender forced on seed.',
+      'FORCED: D1 vs C1 -- MEANS [CR1]: "seed of David" -- ANSWER [DR1]: "Matthew 1:25" -- Challenger forced on knowing.',
+      'RULING -- defender premise 6 and D6 -- UNEXHIBITED AND BROKEN',
+      'RULING -- defender premise 5 and D5 -- SPARED (pkgRCD) AND BROKEN',
+      'RULING -- D1 -- BROKEN',
+      'APPLIED: D1 was pressed without answer; so D1 BROKEN.',
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 1',
+      'DEFENSE STANDING: SELF-SUPPORTED',
+      'CHALLENGE STANDING: PROP-DEPENDENT',
+      'VERDICT: HELD',
+    ].join('\n');
+
+    const syncedA = syncPostSendBackJudgmentLines(rawForcedBoth);
+    const txtA = syncedA.text;
+
+    // Reverse check: DEFENDER LINK BROKEN should retract Challenger-side FORCED ([CR1]) and preserve Defender-side FORCED ([DR1])
+    const rawForcedRev = [
+      'D1 vs C1: DEFENDER LINK BROKEN -- Defender failed.',
+      'FORCED: D1 vs C1 -- MEANS [DR1]: "no human father" -- ANSWER [CR1]: "Romans 1:3" -- Defender forced.',
+      'FORCED: D1 vs C1 -- MEANS [CR1]: "seed of David" -- ANSWER [DR1]: "Matthew 1:25" -- Challenger forced.',
+      'VERDICT: BROKEN',
+    ].join('\n');
+    const syncedB = syncPostSendBackJudgmentLines(rawForcedRev);
+    const txtB = syncedB.text;
+
+    check(
+      'WB-12',
+      'WALL-14668 side-aware FORCED retraction: CHALLENGER LINK BROKEN retracts Defender FORCED ([DR1]) & preserves Challenger FORCED ([CR1]); DEFENDER LINK BROKEN does exact inverse',
+      syncedA.retracted_forced === 1 &&
+        /RETRACTED: FORCED D1 vs C1.*CHALLENGER LINK BROKEN.*pkgRCD/i.test(txtA) &&
+        !/MEANS \[DR1\]/i.test(txtA) &&
+        /^FORCED: D1 vs C1 -- MEANS \[CR1\]/im.test(txtA) &&
+        syncedB.retracted_forced === 1 &&
+        /RETRACTED: FORCED D1 vs C1.*DEFENDER LINK BROKEN.*pkgRCD/i.test(txtB) &&
+        /^FORCED: D1 vs C1 -- MEANS \[DR1\]/im.test(txtB) &&
+        !/MEANS \[CR1\]/i.test(txtB),
+      `retractedA=${syncedA.retracted_forced} retractedB=${syncedB.retracted_forced}`,
+    );
+
+    const rawMultiCard = [
+      'D1 vs C1: CHALLENGER LINK BROKEN -- D1 stands.',
+      'D5 vs C5: UNDERDETERMINED -- neither proved.',
+      'D6 vs C6: UNDERDETERMINED -- neither proved.',
+      'RULING -- defender premise 6 and D6 -- UNEXHIBITED AND BROKEN',
+      'RULING -- defender premise 5 and D5 -- SPARED (pkgRCD) AND BROKEN',
+      'RULING -- D1 -- BROKEN',
+      'APPLIED: D1 was pressed without answer; so D1 BROKEN.',
+      'CONCEDED LINKS: 0',
+      'VERDICT: HELD',
+    ].join('\n');
+    const syncedC = syncPostSendBackJudgmentLines(rawMultiCard);
+    const txtC = syncedC.text;
+    check(
+      'WB-13',
+      'WALL-14668 multi-token premise/link cards + bare RULING -- D1 -- BROKEN + APPLIED sync cleanly to STANDS/UNDERDETERMINED (pkgRCD)',
+      /RULING -- defender premise 6 and D6 -- SPARED \(pkgRCD\) AND UNDERDETERMINED \(pkgRCD\)/.test(txtC) &&
+        /RULING -- defender premise 5 and D5 -- SPARED \(pkgRCD\) AND UNDERDETERMINED \(pkgRCD\)/.test(txtC) &&
+        /RULING -- D1 -- STANDS \(pkgRCD\)/.test(txtC) &&
+        /so D1 STANDS \(pkgRCD\)\./.test(txtC),
+      `updatedCards=${syncedC.updated_cards}`,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. WALL-14653 W1 (a)-(c) Hard/Soft Eviction Split + WALL-14658 (a) failed_stage
+  // ---------------------------------------------------------------------------
+  console.log('\n6. WALL-14653 W1 (a)-(c) Hard/Soft Split + WALL-14658 (a) failed_stage');
+  {
+    const kg6Item = {
+      rule: 'K-G6',
+      link: 'D1',
+      side: 'DEFENDER',
+      line: 'D1: generic summary',
+      why: 'Name the specific verse text.',
+      status: 'UNCURED' as const,
+      live: true,
+    };
+    const kfItem = {
+      rule: 'K-F',
+      link: 'D2',
+      side: 'DEFENDER',
+      line: 'D2: DEFENDER LINK BROKEN',
+      why: 'Missing witness.',
+      status: 'UNCURED' as const,
+      live: true,
+    };
+    const promptItems = filterCurePromptItems([kg6Item]);
+    let cureCalls = 0;
+    const cpKg6 = makeBaseCheckpoint({
+      stage_cursor: 'PANEL_CURING',
+      panel_prompts: [
+        { seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', messages: [{ role: 'user', content: 'judge' }] },
+      ],
+      panel_judgments: [
+        makeOutcome({
+          seat: 'sol',
+          raw_text: 'D1 vs C1: STANDS\nCONCEDED LINKS: 0\nCHALLENGER CONCEDED LINKS: 0\nDEFENSE STANDING: SELF-SUPPORTED\nCHALLENGE STANDING: SELF-SUPPORTED\nVERDICT: HELD',
+          drv_items: [kg6Item],
+          drv_uncured: 0,
+        }),
+      ],
+    });
+    const trKg6 = makeMockTransports({
+      llm: {
+        async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+          cureCalls++;
+          return {
+            text: 'No change to my generic summary.',
+            raw: {},
+            prompt_tokens: 50,
+            completion_tokens: 10,
+            cost_usd: 0.0005,
+            finish_reason: 'stop',
+            model: req.model,
+          };
+        },
+      },
+    });
+    const afterKg6 = await stagePanelCuring(cpKg6, trKg6);
+    const kg6Out = afterKg6.panel_judgments[0];
+    const kg6Log = afterKg6.enforcer_log.find(l => l.seat === 'sol' && l.kind === 'cure' && l.rule === 'K-G6');
+    check(
+      'WB-14',
+      'WALL-14653 W1(a) K-G6 soft 1-time cure: sent once in Cure (no FUM call), enfUncured=0, removed=false, logged as RECORD-ONLY (while K-F stays HARD)',
+      isSoftCureQuestion(kg6Item) === true &&
+        isSoftCureQuestion(kfItem) === false &&
+        promptItems.liveItems.length === 1 &&
+        enfUncured([kg6Item]) === 0 &&
+        enfUncured([kfItem]) === 1 &&
+        cureCalls === 1 &&
+        kg6Out.removed === false &&
+        kg6Out.drv_uncured === 0 &&
+        kg6Log?.cure_status === 'RECORD-ONLY',
+      `cureCalls=${cureCalls} removed=${kg6Out.removed} uncured=${kg6Out.drv_uncured} logStatus=${kg6Log?.cure_status}`,
+    );
+
+    // WB-14b: Mixed [hard K-F uncured + soft K-G6 uncured] omits K-G6 from BOTH primary FUM & alternate stageAltFum prompts (WB-1)
+    let primFumPrompt = '';
+    const cpMixedPrim = makeBaseCheckpoint({
+      stage_cursor: 'PANEL_CURING',
+      panel_prompts: [
+        { seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', messages: [{ role: 'user', content: 'judge' }] },
+      ],
+      panel_judgments: [
+        makeOutcome({
+          seat: 'sol',
+          raw_text: 'D2 vs C2: DEFENDER LINK BROKEN\nCONCEDED LINKS: 0\nCHALLENGER CONCEDED LINKS: 0\nDEFENSE STANDING: SELF-SUPPORTED\nCHALLENGE STANDING: SELF-SUPPORTED\nVERDICT: HELD',
+          drv_items: [kfItem, kg6Item],
+          drv_uncured: 1,
+        }),
+      ],
+    });
+    const trMixedPrim = makeMockTransports({
+      llm: {
+        async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+          if (req.stage.endsWith('_FUM')) {
+            primFumPrompt = String(req.messages[req.messages.length - 1]?.content || '');
+          }
+          return {
+            text: 'No change to my lines.',
+            raw: {},
+            prompt_tokens: 50,
+            completion_tokens: 10,
+            cost_usd: 0.0005,
+            finish_reason: 'stop',
+            model: req.model,
+          };
+        },
+      },
+    });
+    await stagePanelCuring(cpMixedPrim, trMixedPrim);
+
+    let altFumPrompt = '';
+    const trMixedAlt = makeMockTransports({
+      llm: {
+        async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+          if (req.stage.endsWith('_FUM')) {
+            altFumPrompt = String(req.messages[req.messages.length - 1]?.content || '');
+          }
+          return {
+            text: 'No change.',
+            raw: {},
+            prompt_tokens: 50,
+            completion_tokens: 10,
+            cost_usd: 0.0005,
+            finish_reason: 'stop',
+            model: req.model,
+          };
+        },
+      },
+    });
+    const accMixed = await stageAltAccept(
+      makeBaseCheckpoint({
+        stage_cursor: 'ALTERNATE_PASS_1',
+        panel_judgments: [
+          makeOutcome({ seat: 'qwen4max', removed: true, drv_uncured: 1 }),
+          makeOutcome({ seat: 'sol', removed: false }),
+          makeOutcome({ seat: 'chatgpt', removed: false }),
+        ],
+      }),
+      trMixedAlt,
+      1,
+    );
+    const mixedAltOutcome = makeOutcome({
+      seat: 'ergo',
+      fam: 'openrouter',
+      api_model: 'amazon/ergo-1.0',
+      role: 'alternate',
+      raw_text: 'D2 vs C2: DEFENDER LINK BROKEN\nVERDICT: HELD',
+      drv_items: [kfItem, kg6Item],
+      drv_uncured: 1,
+      conversation_messages: [{ role: 'user', content: 'judge' }, { role: 'assistant', content: 'verdict' }],
+    });
+    await stageAltFum(
+      {
+        ...accMixed,
+        stage_cursor: 'ALT_FUM',
+        active_alt_pass: {
+          ...accMixed.active_alt_pass!,
+          outcomes: [mixedAltOutcome],
+          fum_seats: ['ergo'],
+          cure_prompts: { ergo: 'CURE PROMPT' },
+        },
+      },
+      trMixedAlt,
+    );
+    check(
+      'WB-14b',
+      'WALL-14653 W1(a) mixed [hard K-F + soft K-G6] omits K-G6 from BOTH primary FUM and alternate stageAltFum prompts while keeping K-F',
+      primFumPrompt.includes('K-F') &&
+        !primFumPrompt.includes('K-G6') &&
+        altFumPrompt.includes('K-F') &&
+        !altFumPrompt.includes('K-G6'),
+      `primHasKF=${primFumPrompt.includes('K-F')} primHasKG6=${primFumPrompt.includes('K-G6')} altHasKF=${altFumPrompt.includes('K-F')} altHasKG6=${altFumPrompt.includes('K-G6')}`,
+    );
+
+    // WB-15: E-SCK Hard vs Soft split
+    const softSckRaw = [
+      'D1 vs C1: STANDS',
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'DEFENSE STANDING: PROP-DEPENDENT',
+      'CHALLENGE STANDING: SELF-SUPPORTED',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: HELD',
+      'RESULT: DEFENDER WINS',
+    ].join('\n');
+    const softRun = runRereadAndGate(
+      makeOutcome({ seat: 'sol', raw_text: softSckRaw, removed: false }),
+      [{ sid: 'S1', rule: 'E-ANS', item: 'D1', line: 'D1 vs C1: STANDS', why: 'Check D1.' }],
+      'SENDBACK: S1 || KEEP || D1 stands.',
+      'GATE: G1 || KEEP || no change to standing.', // uncured SOFT E-SCK standing mismatch
+      [],
+      'ODV1-wave-b-sck-soft',
+      'panel',
+    );
+    const hardSckOutcome = makeOutcome({ seat: 'sol', raw_text: softSckRaw, removed: false });
+    const hardRun = runRereadAndGate(
+      hardSckOutcome,
+      [],
+      null,
+      'GATE: G1 || KEEP || refusing to fix.', // uncured HARD E-SCK (E-WHL)
+      [],
+      'ODV1-wave-b-sck-hard',
+      'panel',
+      {
+        extraGateItems: [
+          {
+            gid: 'G1',
+            key: 'WHL|D1',
+            src: 'E-WHL',
+            kind: 'E-WHL',
+            live: true,
+            eviction_tier: 'HARD',
+            why: 'Which-holds mismatch.',
+            lines: ['D1 vs C1: STANDS'],
+          },
+        ],
+      },
+    );
+    check(
+      'WB-15',
+      'WALL-14653 W1(b) E-SCK split: SOFT E-SCK (standing/GCA(b)/RTL non-retract/RESULT) logs RECORD-ONLY, never evicts, never Late-Gates; HARD (GCA(a)/RTL retract/E-WHL/E-KSC) still evicts',
+      isHardSck624Item({ rule: 'E-GCA', key: 'GCA_PAIR|D1', item: 'D1', why: '', lines: [] }) === true &&
+        isHardSck624Item({ rule: 'E-GCA', key: 'GCA_STAND|DEF', item: 'DEF', why: '', lines: [] }) === false &&
+        isHardSck624Item({ rule: 'E-RTL', key: 'RTL_RETRACT|D1', item: 'D1', why: '', lines: [] }) === true &&
+        isHardSck624Item({ rule: 'E-RTL', key: 'RTL_RESULT_MISMATCH', item: 'RES', why: '', lines: [] }) === false &&
+        isHardSck624Item({ rule: 'E-SCK', key: 'DEFENDER', item: 'DEF', why: '', lines: [] }) === false &&
+        isHardSck624Item({ rule: 'E-WHL', key: 'WHL|D1', item: 'D1', why: '', lines: [] }) === true &&
+        isHardSck624Item({ rule: 'E-KSC', key: 'KSC|D1', item: 'D1', why: '', lines: [] }) === true &&
+        softRun.outcome.removed === false &&
+        softRun.late_gate_items.length === 0 &&
+        softRun.logs.some(l => (l.rule === 'E-GATE' || l.rule === 'E-SCK') && l.cure_status === 'RECORD-ONLY') &&
+        hardRun.outcome.removed === true &&
+        hardRun.logs.some(l => l.rule === 'E-GATE' && l.cure_status === 'UNCURED'),
+      `softRem=${softRun.outcome.removed} softLate=${softRun.late_gate_items.length} hardRem=${hardRun.outcome.removed}`,
+    );
+
+    // WB-16: SOFT Send-Back silence vs HARD Send-Back silence
+    const cleanRaw = [
+      'D1 vs C1: STANDS',
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'DEFENSE STANDING: SELF-SUPPORTED',
+      'CHALLENGE STANDING: SELF-SUPPORTED',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: HELD',
+      'RESULT: UNDERDETERMINED',
+    ].join('\n');
+    const sbSoftSilent = runRereadAndGate(
+      makeOutcome({ seat: 'sol', raw_text: cleanRaw, removed: false }),
+      [{ sid: 'S1', rule: 'E-RES', item: 'RESULT', line: 'RESULT: UNDERDETERMINED', why: 'Soft result check.' }],
+      'NO SENDBACK REPLY', // silent on S1
+      null,
+      [],
+      'ODV1-wave-b-sb-soft',
+      'panel',
+    );
+    const sbHardSilent = runRereadAndGate(
+      makeOutcome({ seat: 'sol', raw_text: cleanRaw, removed: false }),
+      [{ sid: 'S1', rule: 'E-PREM', item: 'D1', line: 'D1 vs C1: STANDS', why: 'Hard premise error.' }],
+      'NO SENDBACK REPLY', // silent on S1
+      '', // also silent at Gate
+      [],
+      'ODV1-wave-b-sb-hard',
+      'panel',
+    );
+    check(
+      'WB-16',
+      'WALL-14653 W1(c) Send-Back split: SOFT silence (E-RES/E-CHAIN) logs RECORD-ONLY & never evicts; HARD silence (E-PREM) gates & evicts',
+      classifySendBackEvictionTier({ sid: 'S1', rule: 'E-RES', line: '' }, false) === 'SOFT' &&
+        classifySendBackEvictionTier({ sid: 'S1', rule: 'E-CHAIN', line: '' }, false) === 'SOFT' &&
+        classifySendBackEvictionTier({ sid: 'S1', rule: 'E-PREM', line: '' }, false) === 'HARD' &&
+        sbSoftSilent.outcome.removed === false &&
+        sbSoftSilent.logs.some(l => l.kind === 'send_back' && l.cure_status === 'RECORD-ONLY') &&
+        sbHardSilent.outcome.removed === true,
+      `softRem=${sbSoftSilent.outcome.removed} hardRem=${sbHardSilent.outcome.removed}`,
+    );
+
+    // WB-17: WALL-14658 (a) failed_stage across ALT_JUDGE vs post-parse stages
+    const trFailAll = makeMockTransports({
+      llm: {
+        async call(): Promise<LlmCallResponse> {
+          throw new Error('simulated timeout');
+        },
+      },
+    });
+    const cpAltBase = makeBaseCheckpoint({
+      stage_cursor: 'ALTERNATE_PASS_1',
+      panel_judgments: [
+        makeOutcome({ seat: 'qwen4max', removed: true, drv_uncured: 1 }),
+        makeOutcome({ seat: 'sol', removed: false }),
+        makeOutcome({ seat: 'chatgpt', removed: false }),
+      ],
+    });
+    const acc1 = await stageAltAccept(cpAltBase, trFailAll, 1);
+    const jFail = await stageAltJudge(acc1, trFailAll);
+    const outJ = jFail.active_alt_pass?.outcomes?.[0];
+
+    const parsedAlt = makeOutcome({
+      seat: 'ergo',
+      fam: 'openrouter',
+      api_model: 'amazon/ergo-1.0',
+      role: 'alternate',
+      raw_text: cleanRaw,
+      parse_failed: false,
+      drv_items: [{ rule: 'K-F', link: 'D1', line: 'D1', why: 'w', status: 'UNCURED', live: true }],
+      drv_uncured: 1,
+      sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'D1', why: 'w' }],
+    });
+    const cFail = await stageAltCure(
+      { ...acc1, stage_cursor: 'ALT_CURE', active_alt_pass: { ...acc1.active_alt_pass!, outcomes: [parsedAlt] } },
+      trFailAll,
+    );
+    const fFail = await stageAltFum(
+      {
+        ...acc1,
+        stage_cursor: 'ALT_FUM',
+        active_alt_pass: { ...acc1.active_alt_pass!, outcomes: [parsedAlt], fum_seats: ['ergo'], cure_prompts: { ergo: 'P' } },
+      },
+      trFailAll,
+    );
+    const eFail = await stageAltEnforce(
+      {
+        ...acc1,
+        stage_cursor: 'ALT_ENFORCE',
+        active_alt_pass: { ...acc1.active_alt_pass!, outcomes: [{ ...parsedAlt, drv_uncured: 0, drv_items: [] }] },
+      },
+      trFailAll,
+    );
+    const sFail = await stageAltSendback(
+      { ...acc1, stage_cursor: 'ALT_SENDBACK', active_alt_pass: { ...acc1.active_alt_pass!, outcomes: [parsedAlt] } },
+      trFailAll,
+    );
+    const rFail = await stageAltRereadGate(
+      {
+        ...acc1,
+        stage_cursor: 'ALT_REREAD_GATE',
+        active_alt_pass: {
+          ...acc1.active_alt_pass!,
+          outcomes: [parsedAlt],
+          pending_sb: [{ seat: 'ergo', sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'MISSING', why: 'w' }], sb_reply: 'SENDBACK: S1 || CHANGE TO: X || y', sb_messages: [], tail: '' }],
+        },
+      },
+      trFailAll,
+    );
+    const lFail = await stageAltLateGate(
+      {
+        ...acc1,
+        stage_cursor: 'ALT_LATE_GATE',
+        active_alt_pass: {
+          ...acc1.active_alt_pass!,
+          outcomes: [parsedAlt],
+          pending_late: [{ seat: 'ergo', role: 'alternate', stage_prefix: 'ALTERNATE_PASS_1', tail: '', late_items: [{ gid: 'G1', key: 'K', src: 'E-APPLY', kind: 'NOT APPLIED', live: true, why: 'w', lines: ['X'] }] }],
+        },
+      },
+      trFailAll,
+    );
+    const stagesCheck =
+      outJ?.parse_failed === true &&
+      outJ?.failed_stage === 'ALT_JUDGE' &&
+      cFail.active_alt_pass?.outcomes?.[0]?.parse_failed === false &&
+      cFail.active_alt_pass?.outcomes?.[0]?.failed_stage === 'ALT_CURE' &&
+      fFail.active_alt_pass?.outcomes?.[0]?.parse_failed === false &&
+      fFail.active_alt_pass?.outcomes?.[0]?.failed_stage === 'ALT_FUM' &&
+      eFail.active_alt_pass?.outcomes?.[0]?.parse_failed === false &&
+      eFail.active_alt_pass?.outcomes?.[0]?.failed_stage === 'ALT_ENFORCE' &&
+      sFail.active_alt_pass?.outcomes?.[0]?.parse_failed === false &&
+      sFail.active_alt_pass?.outcomes?.[0]?.failed_stage === 'ALT_SENDBACK' &&
+      rFail.active_alt_pass?.outcomes?.[0]?.parse_failed === false &&
+      rFail.active_alt_pass?.outcomes?.[0]?.failed_stage === 'ALT_REREAD_GATE' &&
+      lFail.active_alt_pass?.outcomes?.[0]?.parse_failed === false &&
+      lFail.active_alt_pass?.outcomes?.[0]?.failed_stage === 'ALT_LATE_GATE';
+    check(
+      'WB-17',
+      'WALL-14658 (a): ALT_JUDGE sets parse_failed=true/failed_stage=ALT_JUDGE; all 6 post-parse stages preserve parse_failed=false with exact failed_stage',
+      stagesCheck,
+      `J=${outJ?.failed_stage}/${outJ?.parse_failed} C=${cFail.active_alt_pass?.outcomes?.[0]?.failed_stage} E=${eFail.active_alt_pass?.outcomes?.[0]?.failed_stage} LG=${lFail.active_alt_pass?.outcomes?.[0]?.failed_stage}`,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. BUG-TS4-7 (L2CHK Pagination & Per-Tag Verse Binding) + WALL-14679 (B) (C3G)
+  // ---------------------------------------------------------------------------
+  console.log('\n7. BUG-TS4-7 (L2CHK Pagination & Binding) + WALL-14679 (B) (C3G)');
+  {
+    const seenUrls: string[] = [];
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request): Promise<Response> => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      seenUrls.push(url);
+      const offMatch = url.match(/offset=(\d+)/);
+      const offset = offMatch ? Number(offMatch[1]) : 0;
+      if (url.includes('strongs_number=in.')) {
+        const total = 1250;
+        const count = Math.max(0, Math.min(1000, total - offset));
+        const rows = Array.from({ length: count }, (_, idx) => ({
+          book: 'Matthew',
+          chapter: 1 + Math.floor((offset + idx) / 100),
+          verse: 1 + ((offset + idx) % 100),
+          strongs_number: 'G1080',
+        }));
+        return new Response(JSON.stringify(rows), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('original_words')) {
+        // Simulate 2,350 total rows for a single batch across 3 pages (1000, 1000, 350)
+        const total = url.includes('chapter.eq.1') ? 2350 : 120;
+        const count = Math.max(0, Math.min(1000, total - offset));
+        const rows = Array.from({ length: count }, (_, idx) => ({
+          book: 'Matthew',
+          chapter: 1,
+          verse: 18,
+          word_position: offset + idx + 1,
+          word: 'word',
+          strongs_number: 'G1080',
+        }));
+        return new Response(JSON.stringify(rows), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }) as typeof fetch;
+
+    try {
+      const liveDb = createLiveDbTransport({
+        supabaseUrl: 'https://mock.supabase.co',
+        supabaseAnonKey: 'anon-key',
+        supabaseServiceKey: 'service-key',
+      });
+      // Pass 25 verses so batching splits into 20 + 5 (<=20 per batch) AND batch 1 paginates 2,350 rows
+      const twentyFiveVerses = Array.from({ length: 25 }, (_, i) => ({
+        book: 'Matthew',
+        chapter: i < 20 ? 1 : 2,
+        verse: i + 1,
+      }));
+      const owRows = await liveDb.readOriginalWords(twentyFiveVerses);
+      const scRows = await liveDb.readStrongCounts(['G1080']);
+      const owUrls = seenUrls.filter(u => u.includes('original_words') && u.includes('or='));
+      const scUrls = seenUrls.filter(u => u.includes('strongs_number=in.'));
+      check(
+        'WB-18',
+        'BUG-TS4-7 readOriginalWords batches <=20 verses & paginates 2,350 rows across 3 pages; readStrongCounts paginates 1,250 rows across 2 pages',
+        owRows.length === 2470 &&
+          scRows.length === 1250 &&
+          owUrls.some(u => u.includes('offset=1000')) &&
+          owUrls.some(u => u.includes('offset=2000')) &&
+          owUrls.every(u => u.includes('order=book.asc,chapter.asc,verse.asc,word_position.asc')) &&
+          scUrls.some(u => u.includes('offset=1000')),
+        `ow=${owRows.length} sc=${scRows.length} owReqs=${owUrls.length} scReqs=${scUrls.length}`,
+      );
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+
+    // WB-19: extractVersesForStrongTag binds each [L2] Strong's tag to its OWN line/block unique verses + stageGrounding raw count aggregation
+    const multiTagRound = [
+      '[L1] Genesis 4:1 "And Adam knew Eve his wife; and she conceived." Genesis 4:1 repeats Genesis 4:1.',
+      '[L2] Genesis 4:1 Hebrew yada (H3045) means sexual knowing.',
+      '',
+      '[L1] Matthew 1:18 "before they came together, she was found with child."',
+      '[L2] Matthew 1:18 Greek synerchomai (G4905) means coming together under one roof.',
+      '',
+      '[L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son."',
+      '[L2] Matthew 1:25 Greek ginosko (G1097) is the union verb (G1097 occurs 99 verses and G1097 99 tokens).',
+    ].join('\n');
+    const vH3045 = extractVersesForStrongTag(multiTagRound, 'H3045');
+    const vG4905 = extractVersesForStrongTag(multiTagRound, 'G4905');
+    const vG1097 = extractVersesForStrongTag(multiTagRound, 'G1097');
+
+    const cpGround = makeBaseCheckpoint({
+      stage_cursor: 'GROUNDING',
+      rounds: { CR1: multiTagRound },
+    });
+    const trGround = makeMockTransports({
+      db: {
+        async readKjvVerses() {
+          return [
+            { book: 'Genesis', chapter: 4, verse: 1, text: 'And Adam knew Eve his wife; and she conceived.' },
+            { book: 'Matthew', chapter: 1, verse: 18, text: 'before they came together, she was found with child.' },
+            { book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son.' },
+          ];
+        },
+        async readOriginalWords() {
+          return [
+            { book: 'Genesis', chapter: 4, verse: 1, word_position: 2, word: 'yada', strongs_number: 'H3045', gloss: 'know' },
+            { book: 'Matthew', chapter: 1, verse: 18, word_position: 5, word: 'synerchomai', strongs_number: 'G4905', gloss: 'come together' },
+            { book: 'Matthew', chapter: 1, verse: 25, word_position: 2, word: 'ginosko', strongs_number: 'G1097', gloss: 'know' },
+          ];
+        },
+        async readStrongCounts() {
+          // Raw row format returned by PostgREST pagination (2 tokens in 1 verse + 1 token in another verse)
+          return [
+            { book: 'Matthew', chapter: 1, verse: 25, strongs_number: 'G1097' },
+            { book: 'Matthew', chapter: 1, verse: 25, strongs_number: 'G1097' },
+            { book: 'Luke', chapter: 1, verse: 34, strongs_number: 'G1097' },
+          ];
+        },
+      },
+    });
+    const afterGround = await stageGrounding(cpGround, trGround);
+    const l2chk = String((afterGround.grounding_full?.citation_check as Record<string, unknown>)?.l2chk_block || '');
+    const l2Items = (afterGround.grounding_full?.l2?.items || []) as Array<{
+      words?: Array<{ w?: string }>;
+      verses?: string[];
+    }>;
+    const itemH3045 = l2Items.find(it => it.words?.some(w => w.w === 'H3045'));
+    const itemG4905 = l2Items.find(it => it.words?.some(w => w.w === 'G4905'));
+    const itemG1097 = l2Items.find(it => it.words?.some(w => w.w === 'G1097'));
+    check(
+      'WB-19',
+      'BUG-TS4-7 extractVersesForStrongTag binds each [L2] tag to its own unique local verse (no duplicates, no wrong-tag bleed) + aggregates raw strongCountsRows',
+      vH3045.join(',') === 'Genesis 4:1' &&
+        vG4905.join(',') === 'Matthew 1:18' &&
+        vG1097.join(',') === 'Matthew 1:25' &&
+        itemH3045?.verses?.join(',') === 'Genesis 4:1' &&
+        itemG4905?.verses?.join(',') === 'Matthew 1:18' &&
+        itemG1097?.verses?.join(',') === 'Matthew 1:25' &&
+        l2chk.includes('G1097: claimed 99 verses, record has 2 (DIFFERS)') &&
+        l2chk.includes('G1097: claimed 99 tokens, record has 3 (DIFFERS)'),
+      `H3045=${itemH3045?.verses?.join(',')} G4905=${itemG4905?.verses?.join(',')} G1097=${itemG1097?.verses?.join(',')} agg2=${l2chk.includes('record has 2')} agg3=${l2chk.includes('record has 3')}`,
+    );
+
+    // WB-20: WALL-14679 (B) C3G checkC3Presses consolidated MEANS [CR3] P1..P4 block after LINK 2 + negative control
+    const cr3PressesText = [
+      "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+      '1. LINK 1: Mary had no man.',
+      'PRESSED WITH: Romans 1:3 "seed of David according to the flesh" -- MEANS: flesh seed requires a human father.',
+      'PRESSED WITH: Luke 2:48 "thy father and I have sought thee" -- MEANS: Mary calls Joseph father.',
+      '2. LINK 2: The Holy Ghost begat flesh.',
+      'PRESSED WITH: Acts 2:30 "fruit of his loins" -- MEANS: literal bodily descent from David.',
+      'PREMISE COUNT: 2',
+    ].join('\n');
+    const presses = harvestPressesWithMeans(cr3PressesText);
+    const consolidatedDr3 = [
+      'LINK 1: SUPPORTED -- [L1] Matthew 1:18 proves the virgin conception.',
+      'LINK 2: SUPPORTED -- [L1] Luke 1:35 proves Holy Ghost paternity.',
+      '',
+      'CONSOLIDATED PRESS ANSWERS:',
+      'MEANS [CR3] P1 (Romans 1:3): [L1] Matthew 1:16 answers legal Davidic lineage through Joseph.',
+      'MEANS [CR3] P2 (Luke 2:48): [L2] pater (G3962) carries guardian/legal father sense.',
+      'MEANS [CR3] P3 (Acts 2:30): [L3] Galatians 4:4 "made of a woman" answers the flesh descent.',
+    ].join('\n');
+    const missingDr3 = [
+      'LINK 1: SUPPORTED -- [L1] Matthew 1:18.',
+      'LINK 2: SUPPORTED -- [L1] Luke 1:35.',
+      'MEANS [CR3] P1 (Romans 1:3): [L1] Matthew 1:16 answers legal lineage.',
+    ].join('\n');
+    const c3Pass = checkC3Presses(consolidatedDr3, presses);
+    const c3Fail = checkC3Presses(missingDr3, presses);
+    check(
+      'WB-20',
+      'WALL-14679 (B) C3G checkC3Presses passes consolidated MEANS [CR3] P1..P3 block after LINK 2 while still failing genuinely missing P2/P3',
+      presses.length === 3 &&
+        c3Pass.pass === true &&
+        c3Pass.ok.length === 3 &&
+        c3Fail.pass === false &&
+        c3Fail.missing.includes('P2') &&
+        c3Fail.missing.includes('P3'),
+      `presses=${presses.length} passOk=${c3Pass.ok.length} failMissing=${c3Fail.missing.join(',')}`,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. BUG-TS4-8, BUG-TS4-9 & Offline SQL Migration Hygiene
+  // ---------------------------------------------------------------------------
+  console.log('\n8. BUG-TS4-8, BUG-TS4-9 & Offline SQL Migration Hygiene');
+  {
+    const cpReview = makeBaseCheckpoint({
+      rounds: {
+        CR1: [
+          '## OPENING ACCOUNT',
+          '1. D1: Joseph is the named father.',
+          '2. D2: Romans 1:3 requires flesh seed.',
+          '3. D3: Acts 2:30 confirms fruit of loins.',
+          '4. D4: Matthew 1:18 coming together is taking under one roof.',
+          '5. D5: Matthew 1:25 bounds abstinence after taking.',
+          '6. D6: Luke 1:35 is covenant anointing.',
+        ].join('\n'),
+        CR2: 'Plain R2 cross-examination with zero LINK N headings (must NOT trigger LRF!).',
+        DR2: 'Plain DR2 cross-examination with zero LINK N headings (must NOT trigger LRF!).',
+        CR3: 'LINK 1: SUPPORTED -- [L1] Romans 1:3\nLINK 2: SUPPORTED -- [L1] Acts 2:30',
+        DR3: 'LINK 1: SUPPORTED -- [L1] Matthew 1:25',
+        CR4: [
+          '## ANSWER: Matthew 1:25 -- D1 --\n[L1] Matthew 1:25',
+          '### ANSWER: Luke 1:34 -- D2 --\n[L1] Luke 1:34',
+          'ANSWER: Isaiah 7:14 -- D3 --\n[L2] H5959 almah',
+        ].join('\n\n'),
+        DR4: 'ANSWER: Romans 1:3 -- C1 --\n[L1] Romans 1:3',
+      },
+    });
+    const rowBody = buildRecordDebateRowBody(cpReview, false);
+    const notes = String(rowBody.review_notes || '');
+
+    // K-RECHK detector log row must be RECORD-ONLY while E-GATE still evicts uncured live K-RECHK
+    const krechkRaw = [
+      'D1 vs C1: STANDS',
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'DEFENSE STANDING: SELF-SUPPORTED',
+      'CHALLENGE STANDING: SELF-SUPPORTED',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: HELD',
+      'RESULT: UNDERDETERMINED',
+    ].join('\n');
+    const krechkRun = runRereadAndGate(
+      makeOutcome({ seat: 'sol', raw_text: krechkRaw, removed: false }),
+      [{ sid: 'S1', rule: 'E-PREM', item: 'D1', line: 'D1 vs C1: STANDS', why: 'Check D1.' }],
+      'SENDBACK: S1 || CHANGE TO: D1 vs C1: DEFENDER LINK BROKEN -- GROUND: no single verse states it in its own words. || changed',
+      'GATE: G1 || KEEP || no change.', // uncured at Gate so E-GATE evicts
+      [],
+      'ODV1-wave-b-krechk',
+      'panel',
+      {
+        rounds: { CR1: '1. D1: Joseph is father.', DR1: '1. C1: No man.' },
+      },
+    );
+    const krechkDetRow = krechkRun.logs.find(l => l.rule === 'K-RECHK');
+    const krechkGateRow = krechkRun.logs.find(l => l.rule === 'E-GATE');
+    check(
+      'WB-21',
+      'BUG-TS4-9: review_notes skips CR2/DR2 in LRF, counts ## ANSWER: (3) in CR4 and 1. D1..6. D6 (6) in CR1; K-RECHK logs RECORD-ONLY while E-GATE still evicts',
+      !/LRF[^;\n]*\b(?:CR2|DR2)\b/i.test(notes) &&
+        /CLOSE PRESS LIST \(CR4\) -- answers=3\b/.test(notes) &&
+        /CR1 CHECK \(record-only\) -- declared_links=6\b/.test(notes) &&
+        krechkDetRow?.cure_status === 'RECORD-ONLY' &&
+        krechkGateRow?.cure_status === 'UNCURED' &&
+        krechkRun.outcome.removed === true,
+      `notesHasAnswers3=${/answers=3/.test(notes)} decl6=${/declared_links=6/.test(notes)} detStatus=${krechkDetRow?.cure_status ?? 'none'} gateStatus=${krechkGateRow?.cure_status ?? 'none'}`,
+    );
+
+    // WB-22: BUG-TS4-8 stagePersistAndDrive calls updateDebateRowPostPanel + live 404 PGRST202 graceful degradation
+    let postPanelPayload: Record<string, unknown> | null = null;
+    const rawWon = [
+      'D1 vs C1: CHALLENGER LINK BROKEN',
+      'CONCEDED LINKS: 0',
+      'CHALLENGER CONCEDED LINKS: 3',
+      'DEFENSE STANDING: PROP-DEPENDENT',
+      'CHALLENGE STANDING: COLLAPSED',
+      'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'VERDICT: HELD',
+      'RESULT: DEFENDER WINS',
+    ].join('\n');
+    const cpPersist = makeBaseCheckpoint({
+      stage_cursor: 'PERSIST_AND_DRIVE',
+      panel_judgments: [
+        makeOutcome({ seat: 'sol', raw_text: rawWon, engine_result_word: 'DEFENDER WINS', conceded_links: 0, challenger_conceded_links: 3 }),
+        makeOutcome({ seat: 'chatgpt', raw_text: rawWon, engine_result_word: 'DEFENDER WINS', conceded_links: 0, challenger_conceded_links: 3 }),
+      ],
+      score_result: {
+        outcome: 'DEFENDER WINS',
+        panel_verdict: 'HELD 2-0',
+        panel_split: 'HELD 2-0 (sol, chatgpt)',
+        conceded_split: '0v3, 0v3',
+        defender_chain_mark: 'PROP-DEPENDENT',
+        challenger_chain_mark: 'COLLAPSED',
+        underdetermined_seats: [],
+        seated_count: 2,
+      } as unknown as DebateCheckpoint['score_result'],
+    });
+    const trPersist = makeMockTransports({
+      db: {
+        async updateDebateRowPostPanel(payload) {
+          postPanelPayload = payload as unknown as Record<string, unknown>;
+          return { ok: true, updated: true };
+        },
+      },
+    });
+    const afterPersist = await stagePersistAndDrive(cpPersist, trPersist);
+
+    // Test HTTP 404 PGRST202 graceful fallback in createLiveDbTransport
+    const origFetch2 = globalThis.fetch;
+    let fallbackWarned = false;
+    const origWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      if (args.map(String).join(' ').includes('odv1_update_debate_row_post_panel')) fallbackWarned = true;
+    };
+    globalThis.fetch = (async (): Promise<Response> => {
+      return new Response(JSON.stringify({ code: 'PGRST202', message: 'Could not find the function' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof fetch;
+    let live404Res: Record<string, unknown> | null = null;
+    try {
+      const liveDb = createLiveDbTransport({
+        supabaseUrl: 'https://mock.supabase.co',
+        supabaseAnonKey: 'anon',
+        supabaseServiceKey: 'srv',
+      });
+      live404Res = await liveDb.updateDebateRowPostPanel!({
+        p_debate_id: '00000000-0000-4000-8000-000000000001',
+        p_defender_chain_mark: 'PROP-DEPENDENT',
+        p_challenger_chain_mark: 'COLLAPSED',
+        p_conceded_split: '0v3',
+        p_citation_block: 'CITATION CHECK',
+        p_independent_verdict_raw: rawWon,
+        p_judge_model: 'gpt-6.1-sol',
+        p_review_notes: 'notes',
+      });
+    } finally {
+      globalThis.fetch = origFetch2;
+      console.warn = origWarn;
+    }
+
+    check(
+      'WB-22',
+      'BUG-TS4-8 stagePersistAndDrive updates all 7 post-panel debate_results columns + citation_block, and live HTTP 404 PGRST202 degrades gracefully',
+      afterPersist.stage_cursor === 'DONE' &&
+        postPanelPayload != null &&
+        postPanelPayload.p_debate_id === '00000000-0000-4000-8000-000000000001' &&
+        typeof postPanelPayload.p_citation_block === 'string' &&
+        postPanelPayload.p_citation_block.includes('CITATION CHECK') &&
+        postPanelPayload.p_conceded_split != null &&
+        typeof postPanelPayload.p_judge_model === 'string' &&
+        typeof postPanelPayload.p_independent_verdict_raw === 'string' &&
+        live404Res?.ok === false &&
+        live404Res?.skipped === 'rpc_not_found' &&
+        fallbackWarned === true,
+      `cursor=${afterPersist.stage_cursor} keys=${postPanelPayload ? Object.keys(postPanelPayload).length : 0} fallback=${live404Res?.skipped}`,
+    );
+
+    // WB-23: Offline SQL migration candidate/wave_b_v0140/enforcer_log_idempotent.sql structural integrity
+    const sqlPath = path.join(ROOT, 'candidate', 'wave_b_v0140', 'enforcer_log_idempotent.sql');
+    const sqlExists = fs.existsSync(sqlPath);
+    const sqlText = sqlExists ? fs.readFileSync(sqlPath, 'utf8') : '';
+    const sqlCr = sqlText.includes('\r');
+    const sqlEmEn = /[\u2013\u2014]/.test(sqlText);
+    const doBlocks = (sqlText.match(/DO\s+\$\$/g) || []).length;
+    const endDollar = (sqlText.match(/\$\$/g) || []).length;
+    let parenBal = 0;
+    let parenMin = 0;
+    for (const ch of sqlText) {
+      if (ch === '(') parenBal++;
+      else if (ch === ')') {
+        parenBal--;
+        if (parenBal < parenMin) parenMin = parenBal;
+      }
+    }
+    check(
+      'WB-23',
+      'Offline SQL candidate/wave_b_v0140/enforcer_log_idempotent.sql is LF-only, balanced, sets session_id, has pre/post DO $$ checks, idempotent delete, 7 post-panel cols & ASK 494 A2 grants',
+      sqlExists &&
+        !sqlCr &&
+        !sqlEmEn &&
+        doBlocks >= 2 &&
+        endDollar % 2 === 0 &&
+        parenBal === 0 &&
+        parenMin === 0 &&
+        sqlText.includes("SET LOCAL truth.session_id = 'Anti_Neon_C1'") &&
+        sqlText.includes("'3ab3c3bdbf3775216d462248b52093fc'") &&
+        sqlText.includes("RAISE EXCEPTION 'record_enforcer_log: p_run_token required'") &&
+        sqlText.includes("RAISE EXCEPTION 'record_enforcer_log: p_rows must be a json array'") &&
+        sqlText.includes('jsonb_array_length(p_rows) = 0') &&
+        sqlText.includes("COALESCE(r->>'kind','cure')") &&
+        sqlText.includes("public.enforcer_status_stored(r->>'cure_status', r->>'cure_reason')") &&
+        sqlText.includes("'rows', v_inserted") &&
+        sqlText.includes('DELETE FROM public.debate_enforcer_log') &&
+        sqlText.includes('odv1_update_debate_row_post_panel') &&
+        sqlText.includes('citation_block') &&
+        sqlText.includes('REVOKE ALL ON FUNCTION public.odv1_update_debate_row_post_panel') &&
+        sqlText.includes('GRANT EXECUTE ON FUNCTION public.odv1_update_debate_row_post_panel') &&
+        sqlText.includes('TO service_role, lab_seat'),
+      `bytes=${sqlText.length} doBlocks=${doBlocks} parensBalanced=${parenBal === 0 && parenMin === 0}`,
+    );
+
+    // WB-24: Static hygiene check on this test file & touched Wave B runtime files
+    const selfText = fs.readFileSync(__filename, 'utf8');
+    const selfClean =
+      !selfText.includes('\r') &&
+      !/[\u2013\u2014]/.test(selfText) &&
+      !/['"`]inputs\//.test(selfText);
+    const waveBRuntimeFiles = [
+      'core/contracts.ts',
+      'core/cure.ts',
+      'core/gate.ts',
+      'core/panel_cure_audit.ts',
+      'core/panel_pipeline.ts',
+      'core/sendback.ts',
+      'orchestrator/stages_panel.ts',
+      'orchestrator/stages_persist.ts',
+      'orchestrator/stages_rounds.ts',
+      'orchestrator/transports.ts',
+      'orchestrator/types.ts',
+    ];
+    let badRuntime = '';
+    for (const rel of waveBRuntimeFiles) {
+      const t = fs.readFileSync(path.join(ROOT, 'supabase', 'functions', 'debate-engine-ts', rel), 'utf8');
+      if (t.includes('\r') || /[\u2013\u2014]/.test(t) || /from\s+['"]node:/.test(t) || /\bDG-\d+\b/.test(t)) {
+        badRuntime = rel;
+        break;
+      }
+    }
+    check(
+      'WB-24',
+      'Wave B static hygiene: phase8_wave_b_v0140.test.ts has 0 CR, 0 em/en, 0 inputs/ paths; 11/11 touched runtime TS files have 0 CR, 0 em/en, 0 node:*, 0 DG-<n>',
+      selfClean && badRuntime === '',
+      `selfClean=${selfClean} badRuntime=${badRuntime || 'none'}`,
+    );
+  }
+
+  console.log(`\nSUMMARY: ${passed} passed, ${failed} failed (total ${passed + failed})`);
+  if (failed > 0) process.exit(1);
+}
+
+main().catch(err => {
+  console.error('FATAL:', err);
+  process.exit(1);
+});

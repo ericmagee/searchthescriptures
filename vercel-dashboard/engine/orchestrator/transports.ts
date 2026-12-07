@@ -1008,6 +1008,31 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
     return (await res.json()) as T;
   }
 
+  /**
+   * Wave B (`BUG-TS4-7`): paginates PostgREST GET queries past the 1,000-row default cap.
+   * Sends a single request without `&offset=` on page 0 (preserving mock URL parity) and loops
+   * with `&offset=<n>` ONLY when a full `pageSize` page is returned.
+   */
+  async function restGetPaginated(
+    path: string,
+    useService = false,
+    pageSize = 1000,
+    maxPages = 20,
+  ): Promise<Array<Record<string, unknown>>> {
+    const hasLimit = /(?:[?&])limit=\d+/i.test(path);
+    const baseNoOffset = path.replace(/[&?]offset=\d+/gi, '');
+    const page0Path = hasLimit ? baseNoOffset : `${baseNoOffset}${baseNoOffset.includes('?') ? '&' : '?'}limit=${pageSize}`;
+    const out: Array<Record<string, unknown>> = [];
+    for (let page = 0; page < maxPages; page++) {
+      const q = page === 0 ? page0Path : `${page0Path}&offset=${page * pageSize}`;
+      const rows = await restGet<Array<Record<string, unknown>>>(q, useService);
+      if (!Array.isArray(rows) || rows.length === 0) break;
+      out.push(...rows);
+      if (rows.length < pageSize) break;
+    }
+    return out;
+  }
+
   class NonRetryableRpcError extends Error {
     readonly status: number;
     constructor(message: string, status: number) {
@@ -1252,11 +1277,18 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
     },
     async readOriginalWords(refs: VerseRef[]) {
       if (!refs.length) return [];
-      const { queries } = buildChunkedVerseOrQueries(
-        'original_words?select=book,chapter,verse,word_position,language,original_script,transliteration,strongs_number,morph',
-        refs,
-      );
-      const chunks = await Promise.all(queries.map(q => restGet<Array<Record<string, unknown>>>(q, false)));
+      // Wave B (`BUG-TS4-7`): batch verses <= 20 per query + paginate past PostgREST's 1,000-row cap
+      const verseBatchSize = 20;
+      const allQueries: string[] = [];
+      for (let i = 0; i < refs.length; i += verseBatchSize) {
+        const slice = refs.slice(i, i + verseBatchSize);
+        const { queries } = buildChunkedVerseOrQueries(
+          'original_words?select=book,chapter,verse,word_position,language,original_script,transliteration,strongs_number,morph&order=book.asc,chapter.asc,verse.asc,word_position.asc',
+          slice,
+        );
+        allQueries.push(...queries);
+      }
+      const chunks = await Promise.all(allQueries.map(q => restGetPaginated(q, false, 1000, 10)));
       return chunks.flat();
     },
     async readLexiconWords(strongs: string[]) {
@@ -1276,12 +1308,16 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
     async readStrongCounts(strongs: string[]) {
       const uniq = [...new Set(strongs.map(s => String(s || '').trim().toUpperCase()).filter(Boolean))];
       if (!uniq.length) return [];
+      // Wave B (`BUG-TS4-7`): smaller Strong's batches (10) + deterministic order + offset pagination
+      // so PostgREST's 1,000-row cap never silently truncates Strong's counts.
       const out: Array<Record<string, unknown>> = [];
-      for (let i = 0; i < uniq.length; i += 40) {
-        const batch = uniq.slice(i, i + 40);
-        const rows = await restGet<Array<Record<string, unknown>>>(
-          `original_words?select=book,chapter,verse,strongs_number&limit=1000&strongs_number=in.(${encodeURIComponent(batch.join(','))})`,
+      for (let i = 0; i < uniq.length; i += 10) {
+        const batch = uniq.slice(i, i + 10);
+        const rows = await restGetPaginated(
+          `original_words?select=book,chapter,verse,strongs_number&order=strongs_number.asc,book.asc,chapter.asc,verse.asc&limit=1000&strongs_number=in.(${encodeURIComponent(batch.join(','))})`,
           false,
+          1000,
+          10,
         );
         out.push(...rows);
       }
@@ -1377,6 +1413,24 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
         );
       }
       return { debate_id: id, ok: true };
+    },
+    async updateDebateRowPostPanel(payload) {
+      try {
+        return await rpcPost<Record<string, unknown>>(
+          'odv1_update_debate_row_post_panel',
+          payload,
+          true,
+          true,
+        );
+      } catch (err) {
+        // Graceful fallback if SQL migration (`candidate/wave_b_v0140/enforcer_log_idempotent.sql`)
+        // has not yet been applied to Postgres (HTTP 404 PGRST202).
+        if (err instanceof NonRetryableRpcError && err.status === 404) {
+          console.warn('[debate-engine-ts] odv1_update_debate_row_post_panel not yet deployed (404); skipping post-panel update');
+          return { ok: false, skipped: 'rpc_not_found' };
+        }
+        throw err;
+      }
     },
     async recordDebateRowTokens(payload) {
       return await rpcPost<Record<string, unknown>>(
