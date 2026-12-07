@@ -1,0 +1,24 @@
+== c98b7156 n8n 1001 {"DR1":97,"CR1":97,"DR2":164,"CR2":92,"DR3":269,"CR3":89,"DR4":158,"CR4":35} | v4 836 {"DR1":90,"CR1":74,"DR2":138,"CR2":62,"DR3":217,"CR3":79,"DR4":144,"CR4":32}
+  n8n: DR2 Isaiah 7:14 lb=false WORDING NOT FOUND IN Isaiah; DR3 Job 14:1 lb=false WORDING NOT FOUND IN Job
+  v4 : 
+== 036ed552 n8n 913 {"DR1":104,"CR1":96,"DR2":146,"CR2":90,"DR3":233,"CR3":72,"DR4":154,"CR4":18} | v4 746 {"DR1":93,"CR1":61,"DR2":124,"CR2":57,"DR3":202,"CR3":49,"DR4":145,"CR4":15}
+  n8n: DR2 Luke 1:13 lb=false WORDS ARE AT Luke 1:36; CR3 Galatians 4:29 lb=true WORDING DIFFERS FROM Galatians 4:29
+  v4 : DR1 Luke 2:41 lb=false WORDS ARE AT Luke 2:33; DR2 Genesis 4:1 lb=false WORDING NOT FOUND IN Genesis; DR2 Acts 16:13 lb=false WORDS ARE AT Acts 13:39; CR3 Galatians 4:29 lb=true WORDING DIFFERS FROM Galatians 4:29
+== 2d86155a n8n 827 {"DR1":85,"CR1":54,"DR2":137,"CR2":70,"DR3":235,"CR3":88,"DR4":137,"CR4":21} | v4 692 {"DR1":78,"CR1":43,"DR2":110,"CR2":46,"DR3":197,"CR3":76,"DR4":121,"CR4":21}
+  n8n: DR2 Hebrews 7:14 lb=false WORDING NOT FOUND IN Hebrews
+  v4 : DR2 Hebrews 7:14 lb=false WORDING NOT FOUND IN Hebrews; DR2 Galatians 4:29 lb=false WORDING NOT FOUND IN Galatians; DR3 Luke 2:4 lb=false WORDING NOT FOUND IN Luke; DR3 Hebrews 2:14 lb=false WORDS ARE AT Hebrews 2:17
+== b125fb47 n8n 981 {"DR1":85,"CR1":65,"DR2":128,"CR2":105,"DR3":255,"CR3":107,"DR4":206,"CR4":30} | v4 789 {"DR1":83,"CR1":60,"DR2":101,"CR2":52,"DR3":201,"CR3":90,"DR4":174,"CR4":28}
+  n8n: CR1 Deuteronomy 22:23–24 lb=false WORDING DIFFERS FROM Deuteronomy 22:23–24; DR3 Luke 1:13 lb=false WORDS ARE AT Luke 1:15
+  v4 : DR1 Matthew 1:19 lb=false WORDS ARE AT Matthew 1:20; CR1 Deuteronomy 22:23-24 lb=false WORDING DIFFERS FROM Deuteronomy 22:23-24; DR2 Hebrews 2:14 lb=false WORDS ARE AT Hebrews 2:16
+== 3c2f785f n8n 391 {"DR1":109,"CR1":21,"DR2":80,"CR2":12,"DR3":55,"CR3":46,"DR4":52,"CR4":16} | v4 341 {"DR1":104,"CR1":21,"DR2":46,"CR2":11,"DR3":51,"CR3":46,"DR4":47,"CR4":15}
+  n8n: DR1 Matthew 1:18 lb=false WORDS ARE AT Matthew 1:20
+  v4 : 
+== bc06272e n8n 859 {"DR1":101,"CR1":55,"DR2":125,"CR2":69,"DR3":211,"CR3":95,"DR4":178,"CR4":25} | v4 666 {"DR1":89,"CR1":42,"DR2":94,"CR2":29,"DR3":161,"CR3":78,"DR4":148,"CR4":25}
+  n8n: CR1 Matthew 1:24 lb=false WORDING NOT FOUND IN Matthew
+  v4 : 
+== ff7fd0fb n8n 721 {"DR1":145,"CR1":29,"DR2":146,"CR2":50,"DR3":184,"CR3":39,"DR4":117,"CR4":11} | v4 605 {"DR1":127,"CR1":30,"DR2":128,"CR2":23,"DR3":138,"CR3":39,"DR4":109,"CR4":11}
+  n8n: DR1 Acts 11:12 lb=false WORDING DIFFERS FROM Acts 11:12; DR2 Luke 1:42 lb=false WORDS ARE AT Luke 1:41; DR2 Galatians 4:29 lb=false WORDING DIFFERS FROM Galatians 4:29; DR2 Luke 1:42 lb=false WORDS ARE AT Luke 1:41
+  v4 : DR1 Acts 11:12 lb=false WORDING DIFFERS FROM Acts 11:12; DR2 Luke 1:42 lb=false WORDS ARE AT Luke 1:41; DR2 Galatians 4:29 lb=false WORDING DIFFERS FROM Galatians 4:29; DR2 Luke 1:42 lb=false WORDS ARE AT Luke 1:41
+== 0766e0b8 n8n 615 {"DR1":110,"CR1":63,"DR2":124,"CR2":33,"DR3":106,"CR3":77,"DR4":85,"CR4":17} | v4 482 {"DR1":101,"CR1":46,"DR2":93,"CR2":23,"DR3":84,"CR3":44,"DR4":74,"CR4":17}
+  n8n: DR2 Matthew 1:24 lb=false WORDING NOT FOUND IN Matthew
+  v4 : 
