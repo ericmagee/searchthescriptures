@@ -549,3 +549,27 @@ you restarted it several times without asking me.. why are you wasting time doin
 ```text
 Instruct the models to read their MD notes and give the command muster. 
 ```
+
+
+## 2026-12-06 16:34 CST & 16:36 CST | Readable Markdown AAR Standard & Codification in Shared The Wall Manual v25 (Antigravity Thread)
+```text
+please make that a standard
+```
+```text
+yes, please add it to the Wall manual as well.
+```
+
+## 2026-12-06 16:52 CST | Approval of TS Run 1 AAR Suggested Improvements (debate-engine-ts v0.10.0 Waves 1-3, Antigravity Thread)
+```text
+Suggested Improvement APPROVED.
+```
+
+## 2026-12-06 16:54 CST | Authorization to Launch TS Verification Run 2 on v0.10.0 (Antigravity Thread)
+```text
+you are authorized to rerun job flow when ready. 
+```
+
+## 2026-12-06 18:17 CST | Directive for All Team Models to Read Freshly Live-Pulled md_notes (Antigravity Thread)
+```text
+have the models read their md_notes
+```
