@@ -1,0 +1,14 @@
+[
+ {
+  "old": "(a) 3 stored lines (luna in run 34726, sol in run 34780, luna in run 35173) carry no engine marker and are set aside on label, side word and confirmed link alone, whatever ground the judge wrote (the send-back already refused such lines, pkgECB);",
+  "new": "(a) a line is set aside only when it carries the engine's stamp for the same link (`__ecC`, section 9); the 3 stored lines without it (luna in run 34726, sol in run 34780, luna in run 35173) are asked;"
+ },
+ {
+  "old": "- Panel, reserve, cure and alternate calls carry no retry (§4); the enforcer model's calls are split and resent once (§9). Today the call nodes of the four call sub-workflows and Panel Reserve openrouter carry no retry; the debater, Synthesis and Diagnostic call nodes of the main workflow retry (3 tries).",
+  "new": "- Panel and cure calls, Panel Reserve openrouter and the early alternate call carry no retry; a call made through ODV1 Direct LLM Call is retried (§4); the enforcer model's calls are split and resent once (§9). Today the call nodes of WALL-2024 Panel Judge Call, ODV1 Cure Call and WALL-2024 Early Alternate and Panel Reserve openrouter carry no retry; the nine Direct Call nodes of ODV1 Direct LLM Call (called by 59 main-workflow nodes, among them Panel Reserve direct, Alternate Call openrouter and the send-back and gate calls) and the debater, Synthesis and Diagnostic call nodes of the main workflow retry (3 tries)."
+ },
+ {
+  "old": "- OPEN LIMITS OF THE RULES WRITTEN AFTER s82",
+  "new": "- NO EXPLICIT GEMINI CACHE: neither ODV1 Direct LLM Call nor the TypeScript engine (section 19) creates a Gemini context cache (`cachedContents`) for a Gemini seat such as Argon; a Gemini call reads from cache only what the provider caches on its own. Today this stands.\n- OPEN LIMITS OF THE RULES WRITTEN AFTER s82"
+ }
+]
