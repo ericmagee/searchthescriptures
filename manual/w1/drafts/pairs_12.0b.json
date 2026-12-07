@@ -1,0 +1,6 @@
+[
+ {
+  "old": "The block is put in the panel judges' system message and stored in `debate_results.citation_block`.\n",
+  "new": "The block is put in the panel judges' system message and stored in `debate_results.citation_block`.\n  - Synthesis: the same check runs over the synthesis alone, with no new-verse audit line. Its counts (checked, matches, mismatches) are printed under \"Citation check of the synthesis\" in the transcript (section 13), and when a quotation in it differs the row's review lines carry \"[AUDIT v28: SYNTHESIS CITATION CHECK -- <mismatches> of <checked> quotations do not match the KJV. REVIEW THIS ROW.]\".\n"
+ }
+]

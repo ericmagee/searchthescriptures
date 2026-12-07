@@ -1,0 +1,6 @@
+[
+ {
+  "old": "`status` 'failed' with `stage_cursor` FAILED: `error` holds the failure message.",
+  "new": "`status` 'failed' with `stage_cursor` FAILED: `error` holds the failure message. `status` 'failed' with `stage_cursor` still a stage name: the relay to that stage failed three times; `error` reads \"pg_net chain relay exhausted 3 attempts (stage=<stage>): <error>\", and a `debate_errors` row with `node_name` odv1_chain_ts_step holds the same."
+ }
+]
