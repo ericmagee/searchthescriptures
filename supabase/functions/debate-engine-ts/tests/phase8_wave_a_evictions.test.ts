@@ -43,6 +43,7 @@ import {
 } from '../core/cure.ts';
 import { gateEvaluateReply, type GateItemSpec } from '../core/gate.ts';
 import {
+  runAlternateMerge,
   runCureEvaluate,
   runLateGateEvaluate,
   runRereadAndGate,
@@ -73,7 +74,11 @@ import {
   formatUnsupportedSeatReason,
   mapProviderToFamily,
 } from '../orchestrator/transports.ts';
-import { resolveCallCostUsd } from '../orchestrator/stages_persist.ts';
+import {
+  resolveCallCostUsd,
+  runFailureSalvage,
+  stagePersistAndDrive,
+} from '../orchestrator/stages_persist.ts';
 import {
   sanitizeProviderRequest,
   stripDirectModelPrefix,
@@ -390,7 +395,7 @@ async function main(): Promise<void> {
   // 1. SERVICE_VERSION & BUG-A (`ENF_STATUS['K-K'] === 'TRIAL'`)
   // ---------------------------------------------------------------------------
   console.log('1. SERVICE_VERSION & BUG-A (K-K -> TRIAL)');
-  check('WA-01', 'SERVICE_VERSION bumped to 0.13.2', SERVICE_VERSION === '0.13.2', `got=${SERVICE_VERSION}`);
+  check('WA-01', 'SERVICE_VERSION bumped to 0.13.3', SERVICE_VERSION === '0.13.3', `got=${SERVICE_VERSION}`);
   check('WA-02', 'BUG-A: ENF_STATUS["K-K"] === "TRIAL"', ENF_STATUS['K-K'] === 'TRIAL', `got=${ENF_STATUS['K-K']}`);
   check(
     'WA-03',
@@ -2425,6 +2430,397 @@ async function main(): Promise<void> {
   }
 
   // ---------------------------------------------------------------------------
+  // 9d. v0.13.3 Persist & Salvage Unreplaced / Partial Replacement Parity
+  // ---------------------------------------------------------------------------
+  console.log('\n9d. v0.13.3 Persist Unreplaced 2-0 / Partial 2-1 & Salvage FENCE 4 Safety');
+  {
+    const makePersistCp = (runToken: string): DebateCheckpoint => {
+      const base = createInitialCheckpoint({
+        run_token: runToken,
+        topic: 'Test v0.13.3 persist parity',
+        defender: { engine: 'minimax4', profile: 'oracle' },
+        challenger: { engine: 'spark', profile: 'plain' },
+      });
+      base.debate_id = '00000000-0000-4000-8000-000000000133';
+      base.stage_cursor = 'PERSIST_AND_DRIVE';
+      base.seats = {
+        defender: makeSeat('minimax4', 'openrouter', 'minimax/minimax-m4', 'minimax'),
+        challenger: makeSeat('spark', 'meta', 'meta/muse-spark', 'meta'),
+        judges: [
+          makeSeat('chatgpt', 'openai', 'gpt-6.1-terra', 'openai'),
+          makeSeat('qwen4max', 'qwen', 'qwen/qwen4-max', 'qwen'),
+          makeSeat('sol', 'openai', 'gpt-6.1-sol', 'openai'),
+        ],
+        reserve: makeSeat('ergo', 'openrouter', 'amazon/ergo-1.0', 'amazon'),
+        alternates: [
+          makeSeat('glm54', 'zai', 'z-ai/glm-5.4', 'zhipu'),
+          makeSeat('neon', 'gemini', 'gemini-4-neon', 'google'),
+        ],
+        enforcer: makeSeat('sol62', 'openai', 'gpt-6.2-sol', 'openai'),
+        enforcer_chain: [makeSeat('sol62', 'openai', 'gpt-6.2-sol', 'openai')],
+        synthesis: makeSeat('deepseek_synth', 'openrouter', 'deepseek/deepseek-v3.2', 'deepseek'),
+        panel_expected: ['chatgpt', 'qwen4max', 'sol'],
+      };
+      base.panel_meta = {
+        prompts_sent: [],
+        panel_effective: ['chatgpt', 'qwen4max', 'sol'],
+        panel_expected: ['chatgpt', 'qwen4max', 'sol'],
+        pass_count: 3,
+        alt_needed: true,
+        panel_failed: null,
+        derived_outcome: null,
+      };
+      base.rounds = {
+        CR1: 'D1: Romans 1:3 seed of David.',
+        DR1: 'C1: Matthew 1:16 passive.',
+        CR2: 'LINK 1: D1 stands.',
+        DR2: 'LINK 1: C1 challenges.',
+        CR3: 'LINK 1: D1 exhibited.',
+        DR3: 'LINK 1: C1 exhibited.',
+        CR4: 'Defender closing.',
+        DR4: 'Challenger closing.',
+      };
+      base.synthesis = 'Synthesis text.';
+      base.score_result = {
+        run_token: runToken,
+        seated_count: 2,
+        removed_count: 4,
+        verdict_counts: { HELD: 2 },
+        panel_verdict: 'HELD',
+        outcome: 'DEFENDER PREVAILS',
+        panel_split: '2-0',
+        defender_conceded_total: 0,
+        challenger_conceded_total: 2,
+        consistency_flags: [],
+      };
+      return base;
+    };
+
+    // WA-57: Live Run 4 shape (2-0 unreplaced panel: 1 primary removed, 3 alts all failed -> altSeated=0)
+    {
+      const cp = makePersistCp('ODV1-wa57-unreplaced20');
+      cp.panel_judgments = [
+        makeOutcome({ seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', removed: false, drv_uncured: 0 }),
+        makeOutcome({ seat: 'chatgpt', fam: 'openai', api_model: 'gpt-6.1-terra', removed: false, drv_uncured: 0 }),
+        makeOutcome({
+          seat: 'qwen4max',
+          fam: 'qwen',
+          api_model: 'qwen/qwen4-max',
+          removed: true,
+          removed_reason: 'E-GATE uncured',
+          drv_uncured: 0, // intentionally 0 to verify Math.max(1, ...) enforcement!
+        }),
+      ];
+      cp.alt1_judgments = [
+        makeOutcome({ seat: 'ergo', fam: 'openrouter', api_model: 'amazon/ergo-1.0', role: 'alternate', removed: true, removed_reason: 'ALT_JUDGE_PROVIDER_ERROR', drv_uncured: 1 }),
+      ];
+      cp.alt2_judgments = [
+        makeOutcome({ seat: 'glm54', fam: 'zai', api_model: 'z-ai/glm-5.4', role: 'alternate', removed: true, removed_reason: 'E-GATE uncured', drv_uncured: 1 }),
+      ];
+      cp.alt3_judgments = [
+        makeOutcome({ seat: 'neon', fam: 'gemini', api_model: 'gemini-4-neon', role: 'alternate', removed: true, removed_reason: 'E-GATE uncured', drv_uncured: 1 }),
+      ];
+
+      let capturedAlt: Record<string, unknown> | null = null;
+      const writtenJudgments: Array<Record<string, unknown>> = [];
+      let deriveCalled = false;
+      const { transports } = createMockTransports();
+      transports.db.recordPanelAlternates = async (params: any) => {
+        capturedAlt = { ...params };
+        // Exact live Postgres return when p_alternates is []
+        return { ok: true, written: false };
+      };
+      transports.db.recordDebateJudgment = async (arg: any) => {
+        writtenJudgments.push({ ...(arg?.payload || arg) });
+        return { recorded: true, operation: 'inserted', truncated: false, id: 5700 + writtenJudgments.length };
+      };
+      transports.db.deriveDebateOutcome = async () => {
+        deriveCalled = true;
+        return {
+          written: true,
+          ok: true,
+          panel_verdict: 'HELD',
+          outcome: 'DEFENDER PREVAILS',
+          panel_split: '2-0 (1 not counted: debate rule)',
+          judged_by: ['chatgpt', 'qwen4max', 'sol'],
+        };
+      };
+
+      const doneCp = await stagePersistAndDrive(cp, transports);
+      const seatsWritten = writtenJudgments.map(j => String(j.judge_seat)).sort();
+      const qwenRow = writtenJudgments.find(j => j.judge_seat === 'qwen4max');
+      const noUnseatedAltsWritten = !seatsWritten.some(s => s === 'ergo' || s === 'glm54' || s === 'neon');
+
+      // Negative control: ok:false MUST still throw even when altSeated.length === 0
+      const { transports: tNeg } = createMockTransports();
+      tNeg.db.recordPanelAlternates = async () => ({ ok: false, written: false } as any);
+      let threwOnOkFalse = false;
+      try {
+        await stagePersistAndDrive(cp, tNeg);
+      } catch {
+        threwOnOkFalse = true;
+      }
+
+      check(
+        'WA-57',
+        'v0.13.3 2-0 unreplaced panel accepts {ok:true,written:false} for p_alternates=[], writes 2 seated + unreplaced primary (drv_uncured>=1), matches judged_by, rejects ok:false',
+        doneCp.stage_cursor === 'DONE' &&
+          doneCp.done === true &&
+          deriveCalled &&
+          Array.isArray(capturedAlt?.p_alternates) &&
+          (capturedAlt?.p_alternates as unknown[]).length === 0 &&
+          Array.isArray(capturedAlt?.p_drv_removed) &&
+          (capturedAlt?.p_drv_removed as unknown[]).length === 0 &&
+          seatsWritten.join(',') === 'chatgpt,qwen4max,sol' &&
+          Number(qwenRow?.drv_uncured) >= 1 &&
+          noUnseatedAltsWritten &&
+          threwOnOkFalse,
+        `seats=${seatsWritten.join(',')} qwenDrv=${qwenRow?.drv_uncured} altLen=${(capturedAlt?.p_alternates as unknown[] | undefined)?.length} drvLen=${(capturedAlt?.p_drv_removed as unknown[] | undefined)?.length} negThrew=${threwOnOkFalse}`,
+      );
+    }
+
+    // WA-58: 2-1 partial replacement (2 primary removed, 1 failed alt + 1 seated alt -> p_alternates.length === p_drv_removed.length === 1)
+    {
+      const cp = makePersistCp('ODV1-wa58-partial21');
+      cp.panel_judgments = [
+        makeOutcome({ seat: 'chatgpt', fam: 'openai', api_model: 'gpt-6.1-terra', removed: false, drv_uncured: 0 }),
+        makeOutcome({ seat: 'qwen4max', fam: 'qwen', api_model: 'qwen/qwen4-max', removed: true, removed_reason: 'cure uncured', drv_uncured: 1 }),
+        makeOutcome({ seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', removed: true, removed_reason: 'gate uncured', drv_uncured: 0 }),
+      ];
+      cp.alt1_judgments = [
+        makeOutcome({ seat: 'ergo', fam: 'openrouter', api_model: 'amazon/ergo-1.0', role: 'alternate', removed: true, removed_reason: 'alt failed', drv_uncured: 1 }),
+      ];
+      cp.alt2_judgments = [
+        makeOutcome({ seat: 'glm54', fam: 'zai', api_model: 'z-ai/glm-5.4', role: 'alternate', removed: false, drv_uncured: 0 }),
+      ];
+
+      let capturedAlt: any = null;
+      const writtenJudgments: Array<Record<string, unknown>> = [];
+      const { transports } = createMockTransports();
+      transports.db.recordPanelAlternates = async (params: any) => {
+        capturedAlt = { ...params };
+        return { ok: true, written: true, panel_expected: ['chatgpt', 'glm54', 'sol'] };
+      };
+      transports.db.recordDebateJudgment = async (arg: any) => {
+        writtenJudgments.push({ ...(arg?.payload || arg) });
+        return { recorded: true, operation: 'inserted', truncated: false, id: 5800 + writtenJudgments.length };
+      };
+      transports.db.deriveDebateOutcome = async () => ({
+        written: true,
+        ok: true,
+        panel_verdict: 'HELD',
+        outcome: 'DEFENDER PREVAILS',
+        panel_split: '2-0 (1 not counted: debate rule)',
+        judged_by: ['chatgpt', 'glm54', 'sol'],
+      });
+
+      const doneCp = await stagePersistAndDrive(cp, transports);
+      const seatsWritten = writtenJudgments.map(j => String(j.judge_seat)).sort();
+      const solRow = writtenJudgments.find(j => j.judge_seat === 'sol');
+      const pAlt = capturedAlt?.p_alternates || [];
+      const pDrv = capturedAlt?.p_drv_removed || [];
+
+      check(
+        'WA-58',
+        'v0.13.3 2-1 partial replacement sends p_alternates.length === p_drv_removed.length === 1 (primary only) and writes 2 seated + unreplaced primary (drv_uncured>=1)',
+        doneCp.stage_cursor === 'DONE' &&
+          pAlt.length === 1 &&
+          pDrv.length === 1 &&
+          pAlt[0].removed_seat === 'qwen4max' &&
+          pAlt[0].alternate_seat === 'glm54' &&
+          pDrv[0].seat === 'qwen4max' &&
+          pDrv[0].replaced_by === 'glm54' &&
+          seatsWritten.join(',') === 'chatgpt,glm54,sol' &&
+          Number(solRow?.drv_uncured) >= 1 &&
+          !seatsWritten.includes('ergo') &&
+          !seatsWritten.includes('qwen4max'),
+        `pAlt=${JSON.stringify(pAlt.map((x: any) => `${x.removed_seat}->${x.alternate_seat}`))} pDrv=${JSON.stringify(pDrv.map((x: any) => `${x.seat}->${x.replaced_by}`))} written=${seatsWritten.join(',')} solDrv=${solRow?.drv_uncured}`,
+      );
+    }
+
+    // WA-59: Full 3-0 replacement after 2 failed earlier alts (p_drv_removed must NOT include failed alts, AND written!==true fails closed!)
+    {
+      const cp = makePersistCp('ODV1-wa59-alt3seated');
+      cp.panel_judgments = [
+        makeOutcome({ seat: 'chatgpt', fam: 'openai', api_model: 'gpt-6.1-terra', removed: false, drv_uncured: 0 }),
+        makeOutcome({ seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', removed: false, drv_uncured: 0 }),
+        makeOutcome({ seat: 'qwen4max', fam: 'qwen', api_model: 'qwen/qwen4-max', removed: true, removed_reason: 'gate uncured', drv_uncured: 1 }),
+      ];
+      cp.alt1_judgments = [
+        makeOutcome({ seat: 'ergo', fam: 'openrouter', api_model: 'amazon/ergo-1.0', role: 'alternate', removed: true, removed_reason: 'alt1 failed', drv_uncured: 1 }),
+      ];
+      cp.alt2_judgments = [
+        makeOutcome({ seat: 'glm54', fam: 'zai', api_model: 'z-ai/glm-5.4', role: 'alternate', removed: true, removed_reason: 'alt2 failed', drv_uncured: 1 }),
+      ];
+      cp.alt3_judgments = [
+        makeOutcome({ seat: 'neon', fam: 'gemini', api_model: 'gemini-4-neon', role: 'alternate', removed: false, drv_uncured: 0 }),
+      ];
+
+      let capturedAlt: any = null;
+      const writtenJudgments: Array<Record<string, unknown>> = [];
+      const { transports } = createMockTransports();
+      transports.db.recordPanelAlternates = async (params: any) => {
+        capturedAlt = { ...params };
+        return { ok: true, written: true, panel_expected: ['chatgpt', 'neon', 'sol'] };
+      };
+      transports.db.recordDebateJudgment = async (arg: any) => {
+        writtenJudgments.push({ ...(arg?.payload || arg) });
+        return { recorded: true, operation: 'inserted', truncated: false, id: 5900 + writtenJudgments.length };
+      };
+      transports.db.deriveDebateOutcome = async () => ({
+        written: true,
+        ok: true,
+        panel_verdict: 'HELD',
+        outcome: 'DEFENDER PREVAILS',
+        panel_split: '3-0',
+        judged_by: ['chatgpt', 'neon', 'sol'],
+      });
+
+      const doneCp = await stagePersistAndDrive(cp, transports);
+      const seatsWritten = writtenJudgments.map(j => String(j.judge_seat)).sort();
+
+      // Negative control: when altSeated.length > 0, {ok:true, written:false} MUST fail closed!
+      const { transports: tFailClosed } = createMockTransports();
+      tFailClosed.db.recordPanelAlternates = async () => ({ ok: true, written: false } as any);
+      let threwOnUnwrittenSeatedAlt = false;
+      try {
+        await stagePersistAndDrive(cp, tFailClosed);
+      } catch {
+        threwOnUnwrittenSeatedAlt = true;
+      }
+
+      check(
+        'WA-59',
+        'v0.13.3 Alt-3 seated after 2 failed alts sends 1:1 p_alternates/p_drv_removed (no failed alts in p_drv_removed), writes [chatgpt,neon,sol], and fails closed if written!==true',
+        doneCp.stage_cursor === 'DONE' &&
+          capturedAlt?.p_alternates?.length === 1 &&
+          capturedAlt?.p_drv_removed?.length === 1 &&
+          capturedAlt.p_alternates[0].removed_seat === 'qwen4max' &&
+          capturedAlt.p_alternates[0].alternate_seat === 'neon' &&
+          capturedAlt.p_drv_removed[0].seat === 'qwen4max' &&
+          seatsWritten.join(',') === 'chatgpt,neon,sol' &&
+          threwOnUnwrittenSeatedAlt,
+        `pAlt=${capturedAlt?.p_alternates?.length} pDrv=${capturedAlt?.p_drv_removed?.length} written=${seatsWritten.join(',')} negThrew=${threwOnUnwrittenSeatedAlt}`,
+      );
+    }
+
+    // WA-60: runFailureSalvage skips unseated/unpersisted alternate seats in debate_judgments (FENCE 4 safety) while preserving full alternate texts in Salvage Drive MD
+    {
+      const cp = makePersistCp('ODV1-wa60-salvage-fence4');
+      cp.panel_judgments = [
+        makeOutcome({ seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', removed: false, drv_uncured: 0 }),
+        makeOutcome({ seat: 'chatgpt', fam: 'openai', api_model: 'gpt-6.1-terra', removed: false, drv_uncured: 0 }),
+        makeOutcome({ seat: 'qwen4max', fam: 'qwen', api_model: 'qwen/qwen4-max', removed: true, removed_reason: 'gate uncured', drv_uncured: 0 }),
+      ];
+      cp.alt1_judgments = [
+        makeOutcome({
+          seat: 'ergo',
+          fam: 'openrouter',
+          api_model: 'amazon/ergo-1.0',
+          role: 'alternate',
+          raw_text: 'ERGO_UNIQUE_SALVAGE_TEXT_MARKER',
+          removed: true,
+          removed_reason: 'alt1 failed',
+          drv_uncured: 1,
+        }),
+      ];
+      cp.alt2_judgments = [
+        makeOutcome({
+          seat: 'glm54',
+          fam: 'zai',
+          api_model: 'z-ai/glm-5.4',
+          role: 'alternate',
+          raw_text: 'GLM54_UNIQUE_SALVAGE_TEXT_MARKER',
+          removed: true,
+          removed_reason: 'alt2 failed',
+          drv_uncured: 1,
+        }),
+      ];
+      cp.alt3_judgments = [
+        makeOutcome({
+          seat: 'neon',
+          fam: 'gemini',
+          api_model: 'gemini-4-neon',
+          role: 'alternate',
+          raw_text: 'NEON_UNIQUE_SALVAGE_TEXT_MARKER',
+          removed: false, // even a seated alt not yet written into panel_expected must NOT pollute debate_judgments!
+          drv_uncured: 0,
+        }),
+      ];
+
+      const salvageWritten: Array<Record<string, unknown>> = [];
+      let salvageMd = '';
+      const { transports } = createMockTransports();
+      transports.db.recordDebateJudgment = async (arg: any) => {
+        salvageWritten.push({ ...(arg?.payload || arg) });
+        return { recorded: true, operation: 'inserted', truncated: false, id: 6000 + salvageWritten.length };
+      };
+      transports.drive.createTextFile = async (opts: any) => {
+        salvageMd = String(opts?.content || '');
+        return { fileId: 'salvage-wa60', name: opts?.name || 'salvage.md' };
+      };
+
+      const salvaged = await runFailureSalvage(cp, 'simulated failure before persist', transports);
+      const writtenSeats = salvageWritten.map(j => String(j.judge_seat)).sort();
+      const qwenRow = salvageWritten.find(j => j.judge_seat === 'qwen4max');
+      const mdHasAllAlts =
+        salvageMd.includes('ERGO_UNIQUE_SALVAGE_TEXT_MARKER') &&
+        salvageMd.includes('GLM54_UNIQUE_SALVAGE_TEXT_MARKER') &&
+        salvageMd.includes('NEON_UNIQUE_SALVAGE_TEXT_MARKER');
+
+      check(
+        'WA-60',
+        'v0.13.3 runFailureSalvage writes ONLY active panel_expected seats to debate_judgments (zero alt seats -> zero FENCE 4 pollution) while preserving all alt texts in Salvage Drive MD',
+        salvaged.stage_cursor === 'FAILED' &&
+          writtenSeats.join(',') === 'chatgpt,qwen4max,sol' &&
+          Number(qwenRow?.drv_uncured) >= 1 &&
+          !writtenSeats.some(s => s === 'ergo' || s === 'glm54' || s === 'neon') &&
+          mdHasAllAlts,
+        `writtenSeats=${writtenSeats.join(',')} qwenDrv=${qwenRow?.drv_uncured} mdHasAllAlts=${mdHasAllAlts}`,
+      );
+    }
+
+    // WA-61: runAlternateMerge aligns alternates_payload, drv_removed_payload (1:1 primary only), and panel_effective (includes unreplaced primary)
+    {
+      const m20 = runAlternateMerge(
+        [
+          makeOutcome({ seat: 'sol', removed: false }),
+          makeOutcome({ seat: 'chatgpt', removed: false }),
+          makeOutcome({ seat: 'qwen4max', removed: true, drv_uncured: 1 }),
+        ],
+        [makeOutcome({ seat: 'ergo', role: 'alternate', removed: true, drv_uncured: 1 })],
+        [makeOutcome({ seat: 'glm54', role: 'alternate', removed: true, drv_uncured: 1 })],
+        [],
+        [makeOutcome({ seat: 'neon', role: 'alternate', removed: true, drv_uncured: 1 })],
+      );
+      const m21 = runAlternateMerge(
+        [
+          makeOutcome({ seat: 'chatgpt', removed: false }),
+          makeOutcome({ seat: 'qwen4max', removed: true, drv_uncured: 1 }),
+          makeOutcome({ seat: 'sol', removed: true, drv_uncured: 1 }),
+        ],
+        [makeOutcome({ seat: 'ergo', role: 'alternate', removed: true, drv_uncured: 1 })],
+        [makeOutcome({ seat: 'glm54', role: 'alternate', api_model: 'z-ai/glm-5.4', removed: false })],
+        [],
+        [],
+      );
+      check(
+        'WA-61',
+        'v0.13.3 runAlternateMerge keeps alternates_payload/drv_removed_payload 1:1 on replaced primary seats and preserves unreplaced primary in panel_effective',
+        m20.alternates_payload.length === 0 &&
+          m20.drv_removed_payload.length === 0 &&
+          [...m20.panel_effective].sort().join(',') === 'chatgpt,qwen4max,sol' &&
+          m21.alternates_payload.length === 1 &&
+          m21.drv_removed_payload.length === 1 &&
+          m21.alternates_payload[0].removed_seat === 'qwen4max' &&
+          m21.drv_removed_payload[0].seat === 'qwen4max' &&
+          [...m21.panel_effective].sort().join(',') === 'chatgpt,glm54,sol',
+        `m20=${m20.panel_effective.join(',')} m21=${m21.panel_effective.join(',')}`,
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // 10. Static File Hygiene Check (LF-only, zero em/en dashes, zero untracked inputs/ refs)
   // ---------------------------------------------------------------------------
   console.log('\n10. Wave A Static Hygiene & Fixture Integrity');
@@ -2436,6 +2832,7 @@ async function main(): Promise<void> {
       path.join(ENGINE_ROOT, 'core/contracts.ts'),
       path.join(ENGINE_ROOT, 'orchestrator/types.ts'),
       path.join(ENGINE_ROOT, 'orchestrator/stages_panel.ts'),
+      path.join(ENGINE_ROOT, 'orchestrator/stages_persist.ts'),
       path.join(ENGINE_ROOT, 'orchestrator/runner.ts'),
       path.join(ENGINE_ROOT, 'orchestrator/transports.ts'),
       path.join(FIXTURE_DIR, 'ts2_qwen4max_pkgeb7.json'),
@@ -2450,9 +2847,9 @@ async function main(): Promise<void> {
     }
     check(
       'WA-38',
-      'All 12 Wave A source + fixture files are LF-only (cr=0)',
+      'All 13 Wave A source + fixture files are LF-only (cr=0)',
       crViolations.length === 0,
-      crViolations.length ? `crlf=${crViolations.join(',')}` : '12/12 LF-only',
+      crViolations.length ? `crlf=${crViolations.join(',')}` : '13/13 LF-only',
     );
 
     const selfSrc = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');

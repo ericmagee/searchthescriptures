@@ -307,8 +307,8 @@ async function main() {
 
   console.log('\n## 4. BUG-A / BUG-B / BUG-C-SILENT / BUG-E & ALT_* Reserve Fold-Back Replay');
   assertTrue(
-    'SERVICE_VERSION === 0.13.2 and BUG-A K-K === TRIAL',
-    SERVICE_VERSION === '0.13.2' &&
+    'SERVICE_VERSION === 0.13.3 and BUG-A K-K === TRIAL',
+    SERVICE_VERSION === '0.13.3' &&
       ENF_STATUS['K-K'] === 'TRIAL' &&
       !enfLive({ rule: 'K-K' }) &&
       enfUncured([{ rule: 'K-K', status: 'UNCURED', link: 'KEYSTONE', side: 'JUDGE' }]) === 0,

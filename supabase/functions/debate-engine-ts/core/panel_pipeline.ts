@@ -2207,26 +2207,30 @@ export function runAlternateMerge(
   allLogs: EnforcerLogEntry[],
   alt3Judgments: JudgeSeatOutcome[] = [],
 ): AlternateMergeResult {
-  const all = [...panelJudgments, ...alt1Judgments, ...alt2Judgments, ...alt3Judgments];
-  const seated = all.filter(j => !j.removed).slice(0, 3);
-  const removed = all.filter(j => j.removed);
-  const altsSeated = [...alt1Judgments, ...alt2Judgments, ...alt3Judgments].filter(j => !j.removed);
+  const primarySeated = panelJudgments.filter(j => !j.removed);
+  const primaryRemoved = panelJudgments.filter(j => j.removed);
+  const allAlts = [...alt1Judgments, ...alt2Judgments, ...alt3Judgments];
+  const altsSeated = allAlts.filter(j => !j.removed);
+  const replacedCount = Math.min(altsSeated.length, primaryRemoved.length, 2);
+  const altsReplacing = altsSeated.slice(0, replacedCount);
+  const replacedPrimary = primaryRemoved.slice(0, replacedCount);
+  const unreplacedPrimary = primaryRemoved.slice(replacedCount);
+  const seated = [...primarySeated, ...altsReplacing].slice(0, 3);
+  const removed = [...panelJudgments, ...allAlts].filter(j => j.removed);
 
   const alternatesPayload: AlternateMergeResult['alternates_payload'] = [];
   const drvRemovedPayload: AlternateMergeResult['drv_removed_payload'] = [];
 
-  removed.forEach((rem, idx) => {
-    const rep = altsSeated[idx] || null;
-    if (rep) {
-      alternatesPayload.push({
-        removed_seat: rem.seat,
-        alternate_seat: rep.seat,
-        alternate_api_model: rep.api_model,
-      });
-    }
+  replacedPrimary.forEach((rem, idx) => {
+    const rep = altsReplacing[idx];
+    alternatesPayload.push({
+      removed_seat: rem.seat,
+      alternate_seat: rep.seat,
+      alternate_api_model: rep.api_model,
+    });
     drvRemovedPayload.push({
       seat: rem.seat,
-      replaced_by: rep ? rep.seat : null,
+      replaced_by: rep.seat,
       verdict_raw: rem.raw_text,
     });
   });
@@ -2264,7 +2268,7 @@ export function runAlternateMerge(
   return {
     seated: seatedWithSplit,
     removed,
-    panel_effective: seatedWithSplit.map(j => j.seat),
+    panel_effective: [...seatedWithSplit.map(j => j.seat), ...unreplacedPrimary.map(j => j.seat)],
     alternates_payload: alternatesPayload,
     drv_removed_payload: drvRemovedPayload,
     deduped_enforcer_log: dedupedLogs,

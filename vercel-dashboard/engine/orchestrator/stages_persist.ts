@@ -1245,14 +1245,28 @@ export async function stagePersistAndDrive(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  const allJudgments = [
-    ...cp.panel_judgments,
-    ...cp.alt1_judgments,
-    ...cp.alt2_judgments,
+  const primaryJudgments = cp.panel_judgments || [];
+  const primarySeated = primaryJudgments.filter(j => !j.removed);
+  const primaryRemoved = primaryJudgments.filter(j => j.removed);
+  const allAlts = [
+    ...(cp.alt1_judgments || []),
+    ...(cp.alt2_judgments || []),
     ...(cp.alt3_judgments || []),
   ];
-  const seated = allJudgments.filter(j => !j.removed);
-  const removed = allJudgments.filter(j => j.removed);
+  const altSeated = allAlts.filter(j => !j.removed);
+  const allJudgments = [...primaryJudgments, ...allAlts];
+
+  // Pair seated alternates strictly 1:1 with removed PRIMARY panel seats (never removed alternates).
+  // Matches live Postgres odv1_record_panel_alternates invariants:
+  //   - p_alternates=[] -> {ok:true, written:false} (panel_expected unchanged)
+  //   - jsonb_array_length(p_alternates) <= 2
+  //   - jsonb_array_length(p_drv_removed) === jsonb_array_length(p_alternates)
+  //   - every p_alternates[i].removed_seat is in panel_expected (primary) and equals p_drv_removed[i].seat
+  const replacedCount = Math.min(altSeated.length, primaryRemoved.length, 2);
+  const altsReplacing = altSeated.slice(0, replacedCount);
+  const replacedPrimary = primaryRemoved.slice(0, replacedCount);
+  const unreplacedPrimary = primaryRemoved.slice(replacedCount);
+  const seated = [...primarySeated, ...altsReplacing];
 
   if (cp.flags.regrade_dry) {
     await transports.db.recordReplayJudgments({
@@ -1325,20 +1339,21 @@ export async function stagePersistAndDrive(
   }
 
   // 2. odv1_record_panel_alternates (P0-S5-1: EXACT 3 live Postgres params ONLY -- no p_alternates_tried!)
-  const allAlts = [...cp.alt1_judgments, ...cp.alt2_judgments, ...(cp.alt3_judgments || [])];
-  const altSeated = allAlts.filter(j => !j.removed);
-  if (allAlts.length || removed.length) {
-    const pAlternates = altSeated.map((a, idx) => ({
-      removed_seat: removed[idx]?.seat || 'unknown',
+  // Live Postgres returns {ok:true, written:false} when p_alternates is [] (0 seated replacements).
+  // Require written===true ONLY when altsReplacing.length > 0 (matching live n8n Panel Done L14),
+  // while always requiring ok===true.
+  if (allAlts.length || primaryRemoved.length) {
+    const pAlternates = altsReplacing.map((a, idx) => ({
+      removed_seat: replacedPrimary[idx].seat,
       alternate_seat: a.seat,
       alternate_api_model: a.api_model,
       pass: a.role,
     }));
-    const pDrvRemoved = removed.map((r, idx) => ({
+    const pDrvRemoved = replacedPrimary.map((r, idx) => ({
       seat: r.seat,
-      replaced_by: altSeated[idx]?.seat || null,
+      replaced_by: altsReplacing[idx].seat,
       removed_reason: r.removed_reason || null,
-      drv_uncured: r.drv_uncured,
+      drv_uncured: Math.max(1, Number(r.drv_uncured || 0)),
       verdict_raw: r.raw_text,
     }));
     const altRes = await transports.db.recordPanelAlternates({
@@ -1350,16 +1365,24 @@ export async function stagePersistAndDrive(
       !altRes ||
       typeof altRes !== 'object' ||
       (altRes as { ok?: unknown }).ok !== true ||
-      ((altSeated.length > 0 || removed.length > 0) && (altRes as { written?: unknown }).written !== true)
+      (altsReplacing.length > 0 && (altRes as { written?: unknown }).written !== true)
     ) {
       throw new Error(`FAIL-CLOSED: odv1_record_panel_alternates failed: ${JSON.stringify(altRes)}`);
     }
   }
 
   // 3. record_debate_judgment (strict fail-closed per live Panel Done L5-7: reject null/{} and require recorded===true, truncated===false, operation==='inserted'|'updated')
-  // Only write seated judges; removed judges are logged via odv1_record_panel_alternates (p_drv_removed),
-  // matching live n8n Panel Done and avoiding judged_by !== panel_effective on 0-seated UNGRADED runs.
-  const judgmentsToWrite = seated;
+  // Write all seated judges PLUS any unreplaced removed primary seats (with drv_uncured >= 1 so
+  // aggregate_debate_panel marks them clean=false "not counted: debate rule"). Matches live n8n
+  // Panel Done (Runs 45270/45417) and satisfies derive_debate_outcome FENCE 3 & FENCE 4 (seats match panel_expected).
+  // Unseated alternates are NEVER written to debate_judgments.
+  const judgmentsToWrite: JudgeSeatOutcome[] = [
+    ...seated,
+    ...unreplacedPrimary.map(r => ({
+      ...r,
+      drv_uncured: Math.max(1, Number(r.drv_uncured || 0)),
+    })),
+  ];
   for (const j of judgmentsToWrite) {
     const jRes = await transports.db.recordDebateJudgment({
       payload: {
@@ -1415,7 +1438,9 @@ export async function stagePersistAndDrive(
   }
 
   // 5. derive_debate_outcome (exact live 1-parameter contract { p_debate_id } ONLY -- A-1; strict fail-closed)
-  const panelEffective = seated.map(j => j.seat);
+  // Live derive_debate_outcome returns ALL seats in debate_judgments (= panel_expected = seated + unreplacedPrimary)
+  // in `judged_by`, matching live n8n Alternate Merge `panel_effective` & Panel Done L18.
+  const panelEffective = judgmentsToWrite.map(j => j.seat);
   let derived: {
     panel_verdict: string;
     outcome: string;
@@ -1429,11 +1454,11 @@ export async function stagePersistAndDrive(
       p_debate_id: debateId,
     })) as typeof derived | null;
     derived = {
-      panel_verdict: 'UNGRADED',
-      outcome: 'UNGRADED',
+      panel_verdict: rawDerived?.panel_verdict || 'UNGRADED',
+      outcome: rawDerived?.outcome || 'UNGRADED',
       written: rawDerived?.written ?? true,
       panel_split: rawDerived?.panel_split ?? '0-0',
-      judged_by: [],
+      judged_by: Array.isArray(rawDerived?.judged_by) ? rawDerived.judged_by : panelEffective,
     };
     if (transports.db.markGradingFailed) {
       try {
@@ -1487,7 +1512,10 @@ export async function stagePersistAndDrive(
     panel_meta: {
       prompts_sent: cp.panel_meta?.prompts_sent || [],
       panel_effective: panelEffective,
-      panel_expected: cp.panel_meta?.panel_expected || cp.seats?.panel_expected || [],
+      panel_expected:
+        altsReplacing.length > 0
+          ? [...panelEffective].sort()
+          : cp.panel_meta?.panel_expected || cp.seats?.panel_expected || [],
       pass_count: cp.panel_meta?.pass_count || 0,
       alt_needed: Boolean(cp.panel_meta?.alt_needed),
       panel_failed: cp.panel_meta?.panel_failed || null,
@@ -1583,13 +1611,31 @@ export async function runFailureSalvage(
     }
   }
 
-  // Write any partial judgments produced before failure (including alt3_judgments)
-  const partialJudgments = [
+  // Write only partial judgments for seats in the active panel_expected set (never unseated or
+  // unpersisted alternates, preventing derive_debate_outcome FENCE 4 UNDISPATCHED SEAT PRESENT
+  // contamination if the run later resumes). Full alternate texts remain preserved in Salvage
+  // Drive Markdown via formatDebateMarkdown(failedCp, true, ...).
+  const expectedSeats =
+    cp.panel_meta?.panel_expected && cp.panel_meta.panel_expected.length > 0
+      ? cp.panel_meta.panel_expected
+      : cp.seats?.panel_expected && cp.seats.panel_expected.length > 0
+        ? cp.seats.panel_expected
+        : (cp.panel_judgments || []).map(j => j.seat);
+  const expectedSet = new Set(expectedSeats.filter(Boolean));
+  const candidateSalvageJudgments = [
     ...(cp.panel_judgments || []),
-    ...(cp.alt1_judgments || []),
-    ...(cp.alt2_judgments || []),
-    ...(cp.alt3_judgments || []),
+    ...(cp.alt1_judgments || []).filter(j => !j.removed),
+    ...(cp.alt2_judgments || []).filter(j => !j.removed),
+    ...(cp.alt3_judgments || []).filter(j => !j.removed),
   ];
+  const seenSalvageSeats = new Set<string>();
+  const partialJudgments = candidateSalvageJudgments.filter(j => {
+    if (!j || !j.seat || seenSalvageSeats.has(j.seat)) return false;
+    if (j.role !== 'panel' && j.removed) return false;
+    if (!expectedSet.has(j.seat)) return false;
+    seenSalvageSeats.add(j.seat);
+    return true;
+  });
   if (debateId != null && !cp.flags.regrade_dry && partialJudgments.length) {
     for (const j of partialJudgments) {
       try {
@@ -1605,7 +1651,7 @@ export async function runFailureSalvage(
             conceded_links: j.conceded_links,
             challenger_conceded_links: j.challenger_conceded_links,
             finish_reason: j.finish_reason ?? null,
-            drv_uncured: j.drv_uncured,
+            drv_uncured: j.removed ? Math.max(1, Number(j.drv_uncured || 0)) : j.drv_uncured,
             conceded_split: j.conceded_split ?? null,
           },
         });
