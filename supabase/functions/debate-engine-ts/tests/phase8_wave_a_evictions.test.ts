@@ -54,6 +54,7 @@ import {
   stageAltAccept,
   stageAltCure,
   stageAltJudge,
+  stageEarlyAlternate,
 } from '../orchestrator/stages_panel.ts';
 import {
   createLiveDbTransport,
@@ -678,6 +679,51 @@ async function main(): Promise<void> {
       rLateWithUnrelated.outcome.drv_uncured === 1 && rLateWithUnrelated.outcome.removed === true,
       `drv_uncured=${rLateWithUnrelated.outcome.drv_uncured} removed=${rLateWithUnrelated.outcome.removed}`,
     );
+
+    // W4 N4 / W1 N4: marker-only BUG-E (no syntheticLateCredit or prose-why fallback)
+    const outcomeNoMarkerEmpty: JudgeSeatOutcome = {
+      ...rPrim.outcome,
+      drv_uncured: 1,
+      gate_items: [],
+    };
+    const rNoMarkerEmpty = runLateGateEvaluate(
+      outcomeNoMarkerEmpty,
+      rPrim.late_gate_items,
+      lateReplyCures,
+      [],
+      'ODV1-bug-e-nomarker-empty',
+      'panel',
+      {
+        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"',
+      },
+    );
+    const outcomeProseOnly: JudgeSeatOutcome = {
+      ...rPrim.outcome,
+      drv_uncured: 1,
+      gate_items: [
+        { gid: 'G1', key: 'NOT APPLIED|S1', cured: false, why: 'gate change introduced new post-gate E-GATE B7 item(s): E-B7|D|1' },
+      ],
+    };
+    const rProseOnly = runLateGateEvaluate(
+      outcomeProseOnly,
+      rPrim.late_gate_items,
+      lateReplyCures,
+      [],
+      'ODV1-bug-e-prose-only',
+      'panel',
+      {
+        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"',
+      },
+    );
+    check(
+      'WA-14b',
+      'W4 N4 marker-only BUG-E: empty gate_items and prose-only why without deferred_to_late_gate=true do NOT clear drv_uncured',
+      rNoMarkerEmpty.outcome.drv_uncured === 1 &&
+        rNoMarkerEmpty.outcome.removed === true &&
+        rProseOnly.outcome.drv_uncured === 1 &&
+        rProseOnly.outcome.removed === true,
+      `emptyUncured=${rNoMarkerEmpty.outcome.drv_uncured} proseUncured=${rProseOnly.outcome.drv_uncured}`,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -783,6 +829,46 @@ async function main(): Promise<void> {
         phantomEval.res[0]?.cured === false &&
         /no remaining MISSES\/FAILS-graded pressed witness/i.test(String(phantomEval.res[0]?.why || '')),
       `why=${phantomEval.res[0]?.why}`,
+    );
+
+    // W4 N5 (a): fail closed when T2 has ZERO ANSWER CHECK lines for that side
+    const noAcRaw = [
+      'CHALLENGER CONCEDED LINKS: 1 -- Premise 4 (LINK 4, C4): UNEXHIBITED (Acts 1:8 passed over).',
+      'CHALLENGE STANDING: PROP-DEPENDENT',
+    ].join('\n');
+    const noAcChk = b7HasRemainingMissesPress(noAcRaw, 'CHALLENGER', ['john 3:6']);
+    const noAcGateItem: GateItemSpec = {
+      ...alignedGateItem,
+      lines: [noAcRaw.split('\n')[0]],
+    };
+    const noAcEval = gateEvaluateReply(
+      noAcRaw,
+      [noAcGateItem],
+      'GATE: G1 || CHANGE TO: CHALLENGER CONCEDED LINKS: 1 -- Premise 4 (LINK 4, C4): UNEXHIBITED (John 3:6 unanswered; Acts 1:8 is answered and is no part of this count). || kept',
+      {},
+    );
+    check(
+      'WA-20b',
+      'W4 N5 fail-closed missing ANSWER CHECK: 0 side ANSWER CHECKs -> hasMisses=false and gateEvaluateReply rejects',
+      noAcChk.hasSideAcs === false &&
+        noAcChk.hasMisses === false &&
+        noAcEval.res[0]?.cured === false &&
+        /no ANSWER CHECK lines|no remaining MISSES\/FAILS/i.test(String(noAcEval.res[0]?.why || '')),
+      `hasSideAcs=${noAcChk.hasSideAcs} hasMisses=${noAcChk.hasMisses} why=${noAcEval.res[0]?.why}`,
+    );
+
+    // W4 N5 (b): b7SegClean preserves debater-omission phrases while stripping explicit scoped disclaimers
+    const keepOmit1 = b7SegClean('Premise 3 fails by omitting Luke 1:27 in its answer').toLowerCase();
+    const keepOmit2 = b7SegClean('Premise 4 fails by dropping Acts 1:8 from the chain').toLowerCase();
+    const stripDisc = b7SegClean('Acts 1:8 dropped from this count; Matthew 1:25 unanswered').toLowerCase();
+    check(
+      'WA-20c',
+      'W4 N5 b7SegClean scope: preserves debater-omission verses while stripping explicit scoped disclaimers',
+      keepOmit1.includes('luke 1:27') &&
+        keepOmit2.includes('acts 1:8') &&
+        !stripDisc.includes('acts 1:8') &&
+        stripDisc.includes('matthew 1:25'),
+      `keep1=${keepOmit1.includes('luke 1:27')} keep2=${keepOmit2.includes('acts 1:8')} stripDisc=${!stripDisc.includes('acts 1:8')}`,
     );
   }
 
@@ -938,6 +1024,17 @@ async function main(): Promise<void> {
       /Resolve refused/i.test(resolveErr) && /kimi/i.test(resolveErr) && /moonshot/i.test(resolveErr) && /unsupported/i.test(resolveErr),
       `err=${resolveErr}`,
     );
+
+    // W4 N6 / W1 N5: zero cross-catalog leak (WeakMap only, no LAST_SKIPPED_UNSUPPORTED fallback)
+    const leakClone = formatUnsupportedSeatReason('kimi', [...catalog]);
+    const leakEmpty = formatUnsupportedSeatReason('kimi', []);
+    const leakNull = formatUnsupportedSeatReason('kimi', null);
+    check(
+      'WA-25c',
+      'W4 N6 zero cross-catalog leak: cloned, empty, and null catalogs return null (WeakMap strictly scoped)',
+      leakClone === null && leakEmpty === null && leakNull === null,
+      `clone=${leakClone} empty=${leakEmpty} null=${leakNull}`,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -1031,7 +1128,6 @@ async function main(): Promise<void> {
     const expectedPrefix: StageId[] = [
       'ALTERNATE_PASS_1',
       'ALT_JUDGE',
-      'ALT_JUDGE_CONTRADICTION',
       'ALT_CURE',
       'ALT_ENFORCE',
       'ALT_SENDBACK',
@@ -1044,8 +1140,8 @@ async function main(): Promise<void> {
     );
     check(
       'WA-26',
-      'Legacy ALTERNATE_PASS_1 aliases cleanly into granular ALT_* stages and reaches SCORE_PANEL',
-      traversedOk,
+      'Blocking F1: Legacy ALTERNATE_PASS_1 aliases through ALT_JUDGE -> ALT_CURE (0 ALT_JUDGE_CONTRADICTION) to SCORE_PANEL',
+      traversedOk && !visitedStages.includes('ALT_JUDGE_CONTRADICTION' as StageId),
       `visited=${visitedStages.join(' -> ')} final=${cp.stage_cursor}`,
     );
     check(
@@ -1138,8 +1234,8 @@ async function main(): Promise<void> {
       idempCalls === callsAfterAccept1 + 1 &&
         callsAfterJudge1 === callsAfterJudge2 &&
         callsAfterCure1 === callsAfterCure2 &&
-        afterJudge2.stage_cursor === 'ALT_JUDGE_CONTRADICTION',
-      `accept1=${callsAfterAccept1} judge1=${callsAfterJudge1} judge2=${callsAfterJudge2} cure1=${callsAfterCure1} cure2=${callsAfterCure2}`,
+        afterJudge2.stage_cursor === 'ALT_CURE',
+      `accept1=${callsAfterAccept1} judge1=${callsAfterJudge1} judge2=${callsAfterJudge2} cure1=${callsAfterCure1} cure2=${callsAfterCure2} next=${afterJudge2.stage_cursor}`,
     );
 
     // 8d. 04.0 NO REASONING FIELD & Rulings 382/383 isolation on all captured ALT_* requests
@@ -1250,6 +1346,120 @@ async function main(): Promise<void> {
       'Debater family collision excludes meta reserve candidate and falls through to neon',
       resFamCol.active_alt_pass?.pool.map(p => p.seat).join(',') === 'neon',
       `pool=${resFamCol.active_alt_pass?.pool.map(p => p.seat).join(',')}`,
+    );
+
+    // W1 N3: stageEarlyAlternate must NEVER pull cp.seats.reserve (ergo); picks cp.seats.alternates[0] (grok) ONLY
+    const earlyAltSeatsCalled: string[] = [];
+    const trEarlyAlt: OrchestratorTransports = {
+      ...baseMock,
+      db: {
+        ...(baseMock.db || ({} as OrchestratorTransports['db'])),
+        getEarlyAlternate: async () => null,
+        recordEarlyAlternate: async () => ({ ok: true }),
+      },
+      llm: {
+        async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+          earlyAltSeatsCalled.push(req.seat);
+          return {
+            text: makeCleanAlternateVerdict(),
+            raw: {},
+            prompt_tokens: 50,
+            completion_tokens: 30,
+            cost_usd: 0.001,
+            finish_reason: 'stop',
+            model: req.api_model,
+          };
+        },
+      },
+    };
+    const cpEarly = buildAltCheckpoint({
+      stage_cursor: 'EARLY_ALTERNATE',
+      panel_judgments: [],
+    });
+    const afterEarly = await stageEarlyAlternate(cpEarly, trEarlyAlt);
+    check(
+      'WA-40',
+      'W1 N3: stageEarlyAlternate keeps reserve (ergo) untouched and calls alternates[0] (grok) only',
+      earlyAltSeatsCalled.length === 1 &&
+        earlyAltSeatsCalled[0] === 'grok' &&
+        afterEarly.early_alternate?.seat === 'grok',
+      `called=${earlyAltSeatsCalled.join(',')} recorded=${afterEarly.early_alternate?.seat}`,
+    );
+
+    // W4 N1: stageAltJudge caps catch-retry timeout to <= 740s - elapsedMs and skips retry when elapsedMs >= 300s
+    const retryTimeouts: Array<number | undefined> = [];
+    let attemptNum = 0;
+    const origDateNow = Date.now;
+    let fakeNow = 1_700_000_000_000;
+    Date.now = () => fakeNow;
+    try {
+      // Case A: elapsed 250_000ms (< 300s) -> retry runs with timeout_ms === Math.min(540_000, 740_000 - 250_000) = 490_000
+      const trCapA: OrchestratorTransports = {
+        ...baseMock,
+        llm: {
+          async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+            attemptNum++;
+            retryTimeouts.push(req.timeout_ms);
+            if (attemptNum === 1) {
+              fakeNow += 250_000;
+              throw new Error('transient upstream 503');
+            }
+            return {
+              text: makeCleanAlternateVerdict(),
+              raw: {},
+              prompt_tokens: 50,
+              completion_tokens: 30,
+              cost_usd: 0.001,
+              finish_reason: 'stop',
+              model: req.api_model,
+            };
+          },
+        },
+      };
+      const cpCapA = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
+      await stageAltJudge(cpCapA, trCapA);
+
+      // Case B: elapsed 310_000ms (>= 300s) -> catch-retry SKIPPED (throws after 1 call)
+      let callsB = 0;
+      let threwB = false;
+      const trCapB: OrchestratorTransports = {
+        ...baseMock,
+        llm: {
+          async call(_req: LlmCallRequest): Promise<LlmCallResponse> {
+            callsB++;
+            fakeNow += 310_000;
+            throw new Error('transient slow timeout');
+          },
+        },
+      };
+      const cpCapB = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
+      try {
+        await stageAltJudge(cpCapB, trCapB);
+      } catch {
+        threwB = true;
+      }
+      check(
+        'WA-41',
+        'W4 N1: stageAltJudge caps catch-retry timeout (490000ms at 250s elapsed) and skips retry when elapsed >= 300s',
+        retryTimeouts.length === 2 &&
+          retryTimeouts[1] === 490_000 &&
+          callsB === 1 &&
+          threwB === true,
+        `retryTimeouts=${JSON.stringify(retryTimeouts)} callsB=${callsB} threwB=${threwB}`,
+      );
+    } finally {
+      Date.now = origDateNow;
+    }
+
+    // Blocking F1 static removal assertion across types.ts, runner.ts, stages_panel.ts
+    const f1LeakFiles = ['orchestrator/types.ts', 'orchestrator/runner.ts', 'orchestrator/stages_panel.ts'].filter(rel =>
+      /ALT_JUDGE_CONTRADICTION|stageAltJudgeContradiction/.test(fs.readFileSync(path.join(ENGINE_ROOT, rel), 'utf8')),
+    );
+    check(
+      'WA-42',
+      'Blocking F1 static check: zero ALT_JUDGE_CONTRADICTION / stageAltJudgeContradiction symbols remain in runtime',
+      f1LeakFiles.length === 0,
+      f1LeakFiles.length ? `found=${f1LeakFiles.join(',')}` : '0 remaining symbols',
     );
   }
 

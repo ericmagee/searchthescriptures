@@ -2082,34 +2082,17 @@ export function runRereadAndGate(
       : silentUncuredInGate;
   const effectiveGateUncured = Math.max(0, gateUncured - silentOverlapInGate);
 
-  // Wave A (`BUG-E`): when Late Gate cures ALL triggered post-Gate B7 items (`gateUncured === 0`),
-  // decrement the parent primary-Gate B7 failure count cleanly so a 100%-cured Late Gate seats
-  // (`removed = false`), while still evicting on ANY uncured Late Gate item or unrelated uncured failure.
+  // Wave A (`BUG-E`, `W4 N4` / `W1 N4`): when Late Gate cures ALL triggered post-Gate B7 items
+  // (`gateUncured === 0`), decrement ONLY primary-Gate parents explicitly marked
+  // `deferred_to_late_gate === true` (zero prose or synthetic fallbacks), while still evicting
+  // on ANY uncured Late Gate item or unrelated uncured failure.
   const lateAllCured = Boolean(opts?.isLateGate && gateItems.length > 0 && gateReplyText && gateUncured === 0);
   const priorGateItems = Array.isArray(outcome.gate_items) ? outcome.gate_items : [];
   const priorDeferredParents = opts?.isLateGate
-    ? priorGateItems.filter(
-        g =>
-          Boolean(g) &&
-          (g.deferred_to_late_gate === true || /introduced new post-gate E-GATE B7/i.test(String(g.why || ''))),
-      ).length
+    ? priorGateItems.filter(g => Boolean(g) && g.deferred_to_late_gate === true).length
     : 0;
-  const syntheticLateCredit =
-    lateAllCured &&
-    priorDeferredParents === 0 &&
-    priorGateItems.length === 0 &&
-    enfUncured(outcome.drv_items || []) === 0 &&
-    (!outcome.removed_reason || /gate|b7/i.test(String(outcome.removed_reason)))
-      ? Math.min(
-          outcome.drv_uncured,
-          gateItems.filter(g => g.live && (Boolean(g.b7) || /B7/i.test(String(g.src || g.key || '')))).length,
-        )
-      : 0;
-  const lateGateParentCredit = lateAllCured
-    ? priorDeferredParents > 0
-      ? Math.min(outcome.drv_uncured, priorDeferredParents)
-      : syntheticLateCredit
-    : 0;
+  const lateGateParentCredit =
+    lateAllCured && priorDeferredParents > 0 ? Math.min(outcome.drv_uncured, priorDeferredParents) : 0;
 
   const finalUncured = Math.max(
     0,

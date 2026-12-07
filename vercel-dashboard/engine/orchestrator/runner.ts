@@ -13,7 +13,6 @@ import {
   stageAltFinalize,
   stageAltFum,
   stageAltJudge,
-  stageAltJudgeContradiction,
   stageAltLateGate,
   stageAltRereadGate,
   stageAltSendback,
@@ -87,7 +86,6 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'ALTERNATE_PASS_3',
   'ALT_ACCEPT',
   'ALT_JUDGE',
-  'ALT_JUDGE_CONTRADICTION',
   'ALT_CURE',
   'ALT_FUM',
   'ALT_ENFORCE',
@@ -331,9 +329,6 @@ export async function stepDebate(
           break;
         case 'ALT_JUDGE':
           next = await stageAltJudge(cp, transports);
-          break;
-        case 'ALT_JUDGE_CONTRADICTION':
-          next = await stageAltJudgeContradiction(cp, transports);
           break;
         case 'ALT_CURE':
           next = await stageAltCure(cp, transports);

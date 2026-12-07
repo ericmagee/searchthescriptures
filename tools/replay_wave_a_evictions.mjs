@@ -42,8 +42,8 @@ import {
   runRereadAndGate,
 } from '../supabase/functions/debate-engine-ts/core/panel_pipeline.ts';
 import { createInitialCheckpoint, stepDebate } from '../supabase/functions/debate-engine-ts/orchestrator/runner.ts';
-import { stageAltAccept } from '../supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts';
-import { createMockTransports } from '../supabase/functions/debate-engine-ts/orchestrator/transports.ts';
+import { stageAltAccept, stageEarlyAlternate } from '../supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts';
+import { createMockTransports, formatUnsupportedSeatReason } from '../supabase/functions/debate-engine-ts/orchestrator/transports.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -510,14 +510,55 @@ async function main() {
     cur = await stepDebate(cur, tr);
   }
   assertTrue(
-    'ALT_* checkpointed split + ergo reserve fold-back reaches SCORE_PANEL',
+    'ALT_* checkpointed split (F1: ALT_JUDGE -> ALT_CURE, 0 ALT_JUDGE_CONTRADICTION) + ergo reserve fold-back reaches SCORE_PANEL',
     cur.stage_cursor === 'SCORE_PANEL' &&
       trace.includes('ALT_JUDGE') &&
-      trace.includes('ALT_CURE') &&
+      !trace.includes('ALT_JUDGE_CONTRADICTION') &&
+      trace.indexOf('ALT_CURE') === trace.indexOf('ALT_JUDGE') + 1 &&
       trace.includes('ALT_ENFORCE') &&
       trace.includes('ALT_FINALIZE') &&
       cur.alt1_judgments[0]?.seat === 'ergo',
     `trace=${trace.join('->')} alt1=${cur.alt1_judgments[0]?.seat}`,
+  );
+
+  // W1 N3: stageEarlyAlternate keeps reserve (ergo) untouched -> calls grok
+  const earlyRes = await stageEarlyAlternate(
+    { ...baseCp, stage_cursor: 'EARLY_ALTERNATE', panel_judgments: [] },
+    {
+      ...tr,
+      db: {
+        ...(tr.db || {}),
+        getEarlyAlternate: async () => null,
+        recordEarlyAlternate: async () => ({ ok: true }),
+      },
+    },
+  );
+  assertTrue(
+    'W1 N3: stageEarlyAlternate keeps reserve (ergo) untouched -> picks alternates[0] (grok)',
+    earlyRes.early_alternate?.seat === 'grok',
+    `early_seat=${earlyRes.early_alternate?.seat}`,
+  );
+
+  // W4 N4 + W4 N5 + W4 N6 replay assertions
+  const rNoMarker = runLateGateEvaluate(
+    { ...rPrimE.outcome, drv_uncured: 1, gate_items: [] },
+    rPrimE.late_gate_items,
+    'GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered; Luke 1:27 is answered and is no part of this count). || fixed',
+    [],
+    'ODV1-replay-w4n4',
+    'panel',
+    bugERounds,
+  );
+  const w4n5Chk = b7HasRemainingMissesPress('CHALLENGER CONCEDED LINKS: 1 -- Premise 4: UNEXHIBITED (John 3:6).', 'CHALLENGER', ['john 3:6']);
+  const w4n6Leak = formatUnsupportedSeatReason('kimi', []);
+  assertTrue(
+    'W4 N4/N5/N6 hardening: marker-only BUG-E, fail-closed 0-AC b7HasRemainingMissesPress, zero cross-catalog leak',
+    rNoMarker.outcome.drv_uncured === 1 &&
+      rNoMarker.outcome.removed === true &&
+      w4n5Chk.hasSideAcs === false &&
+      w4n5Chk.hasMisses === false &&
+      w4n6Leak === null,
+    `n4=${rNoMarker.outcome.drv_uncured} n5=${w4n5Chk.hasMisses} n6=${w4n6Leak}`,
   );
 
   const ask608Res = await stageAltAccept(

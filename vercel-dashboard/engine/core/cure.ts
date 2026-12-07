@@ -318,7 +318,7 @@ const B7_POST_EXCLUDE_B_RE = new RegExp(
 );
 
 const B7_PRE_EXCLUDE_RE = new RegExp(
-  `\\b(?:not(?:\\s+(?:on|from|because\\s+of|over|counting|counted\\s+on|relying\\s+on))?|rather\\s+than(?:\\s+(?:on|from))?|instead\\s+of(?:\\s+(?:on|from))?|apart\\s+from|excluding|striking|omitting|dropping|removing|without\\s+(?:counting|relying\\s+on)|spared\\s+on)\\s+${B7_REF_LIST_PAT}`,
+  `\\b(?:not(?:\\s+(?:on|from|because\\s+of|over|counting|counted\\s+on|relying\\s+on))?|rather\\s+than(?:\\s+(?:on|from))?|instead\\s+of(?:\\s+(?:on|from))?|apart\\s+from|excluding|without\\s+(?:counting|relying\\s+on)|spared\\s+on)\\s+${B7_REF_LIST_PAT}`,
   'gi',
 );
 
@@ -348,10 +348,10 @@ export function b7GRefs(s: unknown): Set<string> {
 }
 
 /**
- * Wave A (`pkgEB7` multi-press guard): checks whether `T` carries at least one `MISSES` or `FAILS`
- * `ANSWER CHECK` line on the premise's answering side (`CR` for `DEFENDER`, `DR` for `CHALLENGER`)
- * matching any ref in `remainingRefs`. When `T` has no `ANSWER CHECK` lines for that side at all,
- * returns `hasSideAcs: false` so minimal synthetic unit tests without `ANSWER CHECK` blocks stay unaffected.
+ * Wave A (`pkgEB7` multi-press guard, `W4 N5`): checks whether `T` carries at least one `MISSES`
+ * or `FAILS` `ANSWER CHECK` line on the premise's answering side (`CR` for `DEFENDER`, `DR` for
+ * `CHALLENGER`) matching any ref in `remainingRefs`. Fails closed (`hasMisses: false`) when `T`
+ * has zero `ANSWER CHECK` lines for that side.
  */
 export function b7HasRemainingMissesPress(
   T: string,
@@ -367,7 +367,7 @@ export function b7HasRemainingMissesPress(
     .map(a => b7ParseAc(a))
     .filter((p): p is NonNullable<ReturnType<typeof b7ParseAc>> => p !== null && p.rl === rl);
   if (sideAcs.length === 0) {
-    return { hasSideAcs: false, hasMisses: true, missesRefs: [] };
+    return { hasSideAcs: false, hasMisses: false, missesRefs: [] };
   }
   const normRefs = [...new Set((remainingRefs || []).map(r => String(r || '').toLowerCase()).filter(Boolean))];
   const missesRefs: string[] = [];

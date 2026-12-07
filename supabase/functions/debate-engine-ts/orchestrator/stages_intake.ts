@@ -210,7 +210,7 @@ export async function stagePreChecks(
     judge_order_version: orderDetailed.version ?? null,
     judge_order_panel: orderDetailed.panel,
     judge_order_alternate: orderDetailed.alternate,
-    model_catalog: models.filter(m => m.active !== false),
+    model_catalog: models.every(m => m.active !== false) ? models : models.filter(m => m.active !== false),
     stage_cursor: 'ACCEPT_POSTURE',
   };
 }

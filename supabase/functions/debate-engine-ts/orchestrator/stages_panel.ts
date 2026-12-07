@@ -806,7 +806,7 @@ function canStartEarlyAlternate(cp: DebateCheckpoint): boolean {
   const enabled = flags.early_alternate === true || flags.enable_early_alternate === true;
   return (
     enabled &&
-    Boolean(cp.seats && (cp.seats.reserve || (Array.isArray(cp.seats.alternates) && cp.seats.alternates.length > 0))) &&
+    Boolean(cp.seats && Array.isArray(cp.seats.alternates) && cp.seats.alternates.length > 0) &&
     !cp.early_alternate &&
     !cp.flags.regrade_dry
   );
@@ -887,13 +887,14 @@ async function callJudgeWithEmptyRetry(
 
   if (retryPlan.retry_needed && !String(attempt1.text || '').trim() && firstElapsed < elapsedCapMs) {
     retried = true;
+    const emptyRetryTimeoutMs = Math.min(timeoutMs, Math.max(60_000, 740_000 - firstElapsed));
     const attempt2 = await transports.llm.call({
       stage: `${stage}_EMPTY_RETRY`,
       seat: seatCfg.seat,
       fam: seatCfg.fam,
       model: seatCfg.api_model,
       max_tokens: maxTok,
-      timeout_ms: timeoutMs,
+      timeout_ms: emptyRetryTimeoutMs,
       cache_key: cacheKey,
       conv_id: cacheKey,
       messages,
@@ -1462,7 +1463,9 @@ export async function stageEarlyAlternate(
   const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
   const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
   try {
-    const cand = buildAvailableAlternateCandidates(cp, updatedPostureAccepted)[0] || null;
+    // W1 N3: EARLY_ALTERNATE runs before PANEL_RESERVE_SUB, so never pull cp.seats.reserve here;
+    // unused reserve fold-back runs strictly post-panel inside buildAvailableAlternateCandidates.
+    const cand = cp.seats.alternates[0] || null;
     const removedSeat = cp.panel_judgments.find(j => j.removed)?.seat || cp.seats.judges[0]?.seat || 'panel';
     const hasExplicitRemoval = cp.panel_judgments.some(j => j.removed);
     let pe: PostureExchange | null = cand ? updatedPostureExchanges[cand.seat] || null : null;
@@ -3274,7 +3277,7 @@ export async function stageAltJudge(
   }
   if (active.completed_sub_stages?.includes('ALT_JUDGE')) {
     const anyRunnable = active.outcomes.some(o => !o.parse_failed && !o.removed);
-    return { ...cp, stage_cursor: anyRunnable ? 'ALT_JUDGE_CONTRADICTION' : 'ALT_FINALIZE' };
+    return { ...cp, stage_cursor: anyRunnable ? 'ALT_CURE' : 'ALT_FINALIZE' };
   }
 
   const newCosts = [...cp.call_costs];
@@ -3345,13 +3348,14 @@ export async function stageAltJudge(
             !/\blength\b|\bmax_tokens\b/i.test(errStr)
           ) {
             updatedAltRetryUsed[seatCfg.seat] = true;
+            const catchRetryTimeoutMs = Math.min(PANEL_CALL_TIMEOUT_MS, Math.max(60_000, 740_000 - elapsedMs));
             const retryCall = await callJudgeWithEmptyRetry(
               transports,
               `${active.stage_name}_RETRY`,
               seatCfg,
               `${cp.run_token}:judge:${seatCfg.seat}`,
               msgs,
-              { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token },
+              { timeoutMs: catchRetryTimeoutMs, runToken: cp.run_token },
             );
             for (const c of retryCall.costs) newCosts.push(c);
             rawText = retryCall.res.text;
@@ -3389,128 +3393,8 @@ export async function stageAltJudge(
       outcomes: judgedOutcomes,
       completed_sub_stages: markAltSubStage(active, 'ALT_JUDGE'),
     },
-    stage_cursor: anyRunnable ? 'ALT_JUDGE_CONTRADICTION' : 'ALT_FINALIZE',
+    stage_cursor: anyRunnable ? 'ALT_CURE' : 'ALT_FINALIZE',
   };
-}
-
-/**
- * Wave A (`v0.13.0`) Granular Stage 17c (`ALT_JUDGE_CONTRADICTION`):
- * Parity with primary panel `JUDGE_CONTRADICTION` (0 LLM calls / <5ms when no new contradictions).
- */
-export async function stageAltJudgeContradiction(
-  cp: DebateCheckpoint,
-  transports?: OrchestratorTransports,
-): Promise<DebateCheckpoint> {
-  const active = cp.active_alt_pass;
-  if (!active) {
-    return { ...cp, active_alt_pass: null, stage_cursor: postAlternatesNextStage(cp) };
-  }
-  if (active.completed_sub_stages?.includes('ALT_JUDGE_CONTRADICTION')) {
-    return { ...cp, stage_cursor: 'ALT_CURE' };
-  }
-
-  const newCosts = [...cp.call_costs];
-  const newLogs = [...cp.enforcer_log];
-  const enfChain = resolveEnforcerFailoverChain(cp);
-  const primaryEnf = enfChain[0] || cp.seats?.enforcer || null;
-  const secondEnf = enfChain[1] || cp.seats?.enforcer2 || null;
-
-  const build = buildJudgeContradictionRequests({
-    run_token: cp.run_token,
-    rounds: cp.rounds,
-    enforcer: primaryEnf ? { api_model: primaryEnf.api_model, max_tokens: seatMaxTokens(primaryEnf) } : null,
-    enforcer2: secondEnf ? { api_model: secondEnf.api_model, max_tokens: seatMaxTokens(secondEnf) } : null,
-    panelJudgments: active.outcomes.filter(j => !j.parse_failed).map(j => ({ seat: j.seat, verdict_raw: j.raw_text })),
-    qrQa: (cp.qr_result?.agree_pairs as unknown as Parameters<typeof buildJudgeContradictionRequests>[0]['qrQa']) || undefined,
-    preCloseEnforcerRows: (cp.close_enforcer?.rows as unknown as Parameters<typeof buildJudgeContradictionRequests>[0]['preCloseEnforcerRows']) || undefined,
-  });
-
-  if (build.cec_skip || !transports || build.copies.length === 0) {
-    return {
-      ...cp,
-      active_alt_pass: {
-        ...active,
-        completed_sub_stages: markAltSubStage(active, 'ALT_JUDGE_CONTRADICTION'),
-      },
-      stage_cursor: 'ALT_CURE',
-    };
-  }
-
-  const replies: JudgeContradictionReplyInput[] = await Promise.all(
-    build.copies.map(async copySpec => {
-      const targetSeat = copySpec.copy === 2 && secondEnf ? secondEnf : primaryEnf!;
-      try {
-        const res = await transports.llm.call({
-          stage: `${active.stage_name}_JUDGE_CONTRADICTION_COPY_${copySpec.copy}`,
-          seat: targetSeat.seat,
-          fam: targetSeat.fam,
-          model: targetSeat.api_model,
-          max_tokens: copySpec.max_tokens,
-          temperature: copySpec.temperature,
-          timeout_ms: PANEL_CALL_TIMEOUT_MS,
-          cache_key: `${cp.run_token}:judge_contradiction:${targetSeat.seat}`,
-          conv_id: `${cp.run_token}:judge_contradiction:${targetSeat.seat}`,
-          messages: copySpec.messages,
-        });
-        newCosts.push(toCallCostEntry(`${active.stage_name}_JUDGE_CONTRADICTION_COPY_${copySpec.copy}`, targetSeat.seat, targetSeat.api_model, res));
-        return { copy: copySpec.copy, model: targetSeat.api_model, text: res.text, error: null };
-      } catch (err) {
-        return {
-          copy: copySpec.copy,
-          model: targetSeat.api_model,
-          text: null,
-          error: err instanceof Error ? err.message : String(err),
-        };
-      }
-    }),
-  );
-
-  const rec = recordJudgeContradictionResults(build, cp.rounds, replies);
-  for (const row of rec.cec_log) {
-    newLogs.push({
-      run_token: cp.run_token,
-      seat: String(row.seat || 'alternate'),
-      seat_role: 'alternate',
-      judge_model: row.judge_model || null,
-      kind: 'enforcer_check',
-      rule: String(row.rule || 'E-CLOSECON'),
-      item: String(row.item || 'JCC'),
-      flagged_line: row.flagged_line || null,
-      prompt_sent: row.prompt_sent || null,
-      full_reply: row.full_reply || null,
-      response_line: row.response_line || null,
-      reply_error: row.reply_error || null,
-      cure_status: row.cure_status || null,
-      cure_reason: String(row.cure_reason || ''),
-      at: row.at || new Date().toISOString(),
-    });
-  }
-
-  const confirmedList = [
-    ...(cp.judge_contradiction_confirmed || []),
-    ...(rec.cec.confirmed as unknown as Array<Record<string, unknown>>),
-  ];
-  const nextCpBase: DebateCheckpoint = {
-    ...cp,
-    judge_contradiction_confirmed: confirmedList,
-    enforcer_log: newLogs,
-    call_costs: newCosts,
-    active_alt_pass: {
-      ...active,
-      completed_sub_stages: markAltSubStage(active, 'ALT_JUDGE_CONTRADICTION'),
-    },
-    stage_cursor: 'ALT_CURE',
-  };
-  if (rec.cec.confirmed.length > 0 && nextCpBase.active_alt_pass) {
-    const auditOpts = buildAuditOptsForCheckpoint(nextCpBase);
-    nextCpBase.active_alt_pass = {
-      ...nextCpBase.active_alt_pass,
-      outcomes: nextCpBase.active_alt_pass.outcomes.map(j =>
-        j.parse_failed ? j : runPanelPayloadsForSeat(j, nextCpBase.rounds, auditOpts).outcome,
-      ),
-    };
-  }
-  return nextCpBase;
 }
 
 /**
@@ -4020,9 +3904,6 @@ async function runAlternatePass(
     switch (cur.stage_cursor) {
       case 'ALT_JUDGE':
         cur = await stageAltJudge(cur, transports);
-        break;
-      case 'ALT_JUDGE_CONTRADICTION':
-        cur = await stageAltJudgeContradiction(cur, transports);
         break;
       case 'ALT_CURE':
         cur = await stageAltCure(cur, transports);

@@ -622,8 +622,10 @@ export function gateEvaluateReply(
               const side: 'DEFENDER' | 'CHALLENGER' =
                 x.b7.side === 'CHALLENGER' || /^CHALLENGER/i.test(clMatch[1]) ? 'CHALLENGER' : 'DEFENDER';
               const missesChk = b7HasRemainingMissesPress(T2, side, keptRefs);
-              if (missesChk.hasSideAcs && !missesChk.hasMisses) {
-                noRemainingMissesWhy = `the gate change disclaims ${x.b7.verses || 'the met witness(es)'} but premise ${x.b7.n} has no remaining MISSES/FAILS-graded pressed witness on the corrected text (pkgEB7)`;
+              if (!missesChk.hasMisses) {
+                noRemainingMissesWhy = missesChk.hasSideAcs
+                  ? `the gate change disclaims ${x.b7.verses || 'the met witness(es)'} but premise ${x.b7.n} has no remaining MISSES/FAILS-graded pressed witness on the corrected text (pkgEB7)`
+                  : `the gate change disclaims ${x.b7.verses || 'the met witness(es)'} but the corrected text has no ANSWER CHECK lines for ${side} verifying a remaining MISSES/FAILS pressed witness for premise ${x.b7.n} (pkgEB7)`;
               }
             }
           }

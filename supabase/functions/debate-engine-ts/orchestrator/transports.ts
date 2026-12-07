@@ -960,27 +960,24 @@ export interface SkippedUnsupportedSeatInfo {
 }
 
 const SKIPPED_UNSUPPORTED_BY_CATALOG = new WeakMap<ModelSeatConfig[], Map<string, SkippedUnsupportedSeatInfo>>();
-const LAST_SKIPPED_UNSUPPORTED = new Map<string, SkippedUnsupportedSeatInfo>();
 
 /**
- * Wave A (`WALL-14621 N2`): returns a clear unsupported-provider reason when `seatOrModel` was
- * skipped during `readActiveModels()` due to an unsupported provider (e.g. `moonshot`), so
- * fail-closed `ACCEPT_POSTURE` / `RESOLVE_SEATS` errors report the exact provider skip cause.
+ * Wave A (`WALL-14621 N2`, `W4 N6` / `W1 N5`): returns a clear unsupported-provider reason when
+ * `seatOrModel` was skipped during `readActiveModels()` for this exact `catalog` instance
+ * (`SKIPPED_UNSUPPORTED_BY_CATALOG` WeakMap only -- zero module-global cross-run state).
  */
 export function formatUnsupportedSeatReason(
   seatOrModel: string,
   catalog?: ModelSeatConfig[] | null,
 ): string | null {
   const key = String(seatOrModel || '').trim().toLowerCase();
-  if (!key) return null;
-  if (Array.isArray(catalog)) {
-    const inCatalog = catalog.some(
-      m => m.active !== false && (m.seat.toLowerCase() === key || m.api_model.toLowerCase() === key),
-    );
-    if (inCatalog) return null;
-  }
-  const catMap = Array.isArray(catalog) ? SKIPPED_UNSUPPORTED_BY_CATALOG.get(catalog) : undefined;
-  const hit = catMap?.get(key) || LAST_SKIPPED_UNSUPPORTED.get(key);
+  if (!key || !Array.isArray(catalog)) return null;
+  const inCatalog = catalog.some(
+    m => m.active !== false && (m.seat.toLowerCase() === key || m.api_model.toLowerCase() === key),
+  );
+  if (inCatalog) return null;
+  const catMap = SKIPPED_UNSUPPORTED_BY_CATALOG.get(catalog);
+  const hit = catMap?.get(key);
   if (!hit) return null;
   return `seat "${hit.seat}" was skipped because provider "${hit.provider}" is unsupported (${hit.reason})`;
 }
@@ -1141,10 +1138,6 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
         });
       }
       SKIPPED_UNSUPPORTED_BY_CATALOG.set(activeModels, skippedMap);
-      LAST_SKIPPED_UNSUPPORTED.clear();
-      for (const [k, v] of skippedMap.entries()) {
-        LAST_SKIPPED_UNSUPPORTED.set(k, v);
-      }
       return activeModels;
     },
     async checkTopicGate(

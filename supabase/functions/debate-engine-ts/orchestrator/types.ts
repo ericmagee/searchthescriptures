@@ -53,7 +53,6 @@ export type StageId =
   | 'ALTERNATE_PASS_3'
   | 'ALT_ACCEPT'
   | 'ALT_JUDGE'
-  | 'ALT_JUDGE_CONTRADICTION'
   | 'ALT_CURE'
   | 'ALT_FUM'
   | 'ALT_ENFORCE'
