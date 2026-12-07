@@ -8,6 +8,8 @@ import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.t
 import {
   auditDefenderNewVerses,
   auditL2VerseBinding,
+  checkCr3PremiseOverreach,
+  checkSight1826Luke134,
   computeOpenPressesWithR3,
   computePressedWithR3,
   evaluateDebaterResendGate,
@@ -1031,11 +1033,13 @@ export async function stageSingleRound(
     if (lrf.fault && lrf.audit_line) roundAuditNotes.push(lrf.audit_line);
   }
 
-  // P0-3: Oracle-only required-verse & synerchomai 4b telemetry (list-only by default per WALL-14444 F1)
+  // P0-3 + Wave C (v0.15.0) Targets 3 & 4: Oracle-only required-verse, synerchomai 4b,
+  // CR3 premise-overreach, and Sight 1826 Luke 1:34/1:35 telemetry (strictly list-only: resend=false)
   let oracleReqTelemetry: ReturnType<typeof evaluateOracleRequiredVerseResend> | null = null;
+  let cr3OverreachFindings: ReturnType<typeof checkCr3PremiseOverreach> = [];
+  let sight1826Findings: ReturnType<typeof checkSight1826Luke134> = [];
   let d4UnaddressedCount = 0;
-  if ((roundKey === 'D3' || roundKey === 'D4') && isOracle) {
-    const oppRounds = [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3];
+  if ((roundKey === 'D1' || roundKey === 'D3' || roundKey === 'D4') && isOracle) {
     // WALL-14602 Point B(ii) / WALL-14611 F1: extract topic-matched served sight IDs
     // (guard rule_num 8 is loaded in cp.arsenal.guards on every Oracle run via rule_num <= 12 /
     // compaction_read, so 4a/4c gate strictly on Guard 8's topic-matched served sights [32, 1822, 266, 519]).
@@ -1062,33 +1066,68 @@ export async function stageSingleRound(
       }),
     ].filter(Number.isFinite);
 
-    oracleReqTelemetry = evaluateOracleRequiredVerseResend(finalText, {
-      round: roundKey,
-      oracle: true,
-      ply_resend: cp.flags.ply_resend,
-      enforceResend: false,
-      oppRounds,
-      servedGuardNums,
-      servedSightIds,
-    });
-    // Reuse single-pass oracleReqTelemetry results (avoids running checkPlyRequiredVerses / checkSynerchomai4b twice)
-    const plyBlocks = parsePlyAnswerBlocks(finalText);
-    const matt118SpiritCount = plyBlocks.filter(b => b.ref === 'Matthew 1:18' && isMatt118SpiritOriginBlock(b)).length;
-    const directReq = oracleReqTelemetry.findings;
-    const directSyn4b = oracleReqTelemetry.synerchomai_4b;
-    if (directReq.length || directSyn4b.length) {
+    // Wave C Target 4 (list-only, gated on Sight 1826 in servedSightIds, runs on CR1/CR3/CR4)
+    sight1826Findings = checkSight1826Luke134(finalText, servedSightIds);
+
+    let directReq: ReturnType<typeof evaluateOracleRequiredVerseResend>['findings'] = [];
+    let directSyn4b: ReturnType<typeof evaluateOracleRequiredVerseResend>['synerchomai_4b'] = [];
+    let matt118SpiritCount = 0;
+
+    if (roundKey === 'D3' || roundKey === 'D4') {
+      const oppRounds = [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3];
+      oracleReqTelemetry = evaluateOracleRequiredVerseResend(finalText, {
+        round: roundKey,
+        oracle: true,
+        ply_resend: cp.flags.ply_resend,
+        enforceResend: false,
+        oppRounds,
+        servedGuardNums,
+        servedSightIds,
+      });
+      // Reuse single-pass oracleReqTelemetry results (avoids running checkPlyRequiredVerses / checkSynerchomai4b twice)
+      const plyBlocks = parsePlyAnswerBlocks(finalText);
+      matt118SpiritCount = plyBlocks.filter(b => b.ref === 'Matthew 1:18' && isMatt118SpiritOriginBlock(b)).length;
+      directReq = oracleReqTelemetry.findings;
+      directSyn4b = oracleReqTelemetry.synerchomai_4b;
+
+      // Wave C Target 3 (list-only, runs on CR3 only)
+      if (roundKey === 'D3') {
+        cr3OverreachFindings = checkCr3PremiseOverreach(finalText);
+      }
+
+      if (roundKey === 'D4') {
+        const pressedAll = computePressedWithR3(oppRounds, cp.rounds.CR3 || '');
+        const openAfterD4 = computeOpenPressesWithR3(oppRounds, finalText, cp.rounds.CR3 || '');
+        if (pressedAll.length > 0 && openAfterD4.length > 0 && cp.flags.ply_resend) {
+          d4UnaddressedCount = openAfterD4.length;
+        }
+      }
+    }
+
+    if (directReq.length || directSyn4b.length || cr3OverreachFindings.length || sight1826Findings.length) {
       const reqDetails = directReq.map(f => `${f.rule}@${f.ref}:${f.missing.join(',')}`).join('; ');
       const synDetails = directSyn4b.map(f => `${f.rule}@${f.ref}${f.missing?.length ? ':' + f.missing.join(',') : ''}`).join('; ');
-      roundAuditNotes.push(
-        `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}]`,
-      );
-    }
-    if (roundKey === 'D4') {
-      const pressedAll = computePressedWithR3(oppRounds, cp.rounds.CR3 || '');
-      const openAfterD4 = computeOpenPressesWithR3(oppRounds, finalText, cp.rounds.CR3 || '');
-      if (pressedAll.length > 0 && openAfterD4.length > 0 && cp.flags.ply_resend) {
-        d4UnaddressedCount = openAfterD4.length;
+      const cr3Details = cr3OverreachFindings.map(f => `P${f.premise}:${f.tokens.join(',')}`).join('; ');
+      const s1826Details = sight1826Findings
+        .map(f => {
+          const tags = [
+            ...f.missing_refs,
+            ...(!f.paired_luke134_135 ? ['split_luke134_135'] : []),
+            ...(!f.has_l4_with_l1_l3 ? ['missing_l4_footing'] : []),
+          ];
+          return `${f.ref}:${tags.join(',')}`;
+        })
+        .join('; ');
+      const extraParts: string[] = [];
+      if (cr3OverreachFindings.length) {
+        extraParts.push(`cr3_overreach=${cr3OverreachFindings.length} [${cr3Details}]`);
       }
+      if (sight1826Findings.length) {
+        extraParts.push(`sight1826_missing=${sight1826Findings.length} [${s1826Details}]`);
+      }
+      roundAuditNotes.push(
+        `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}${extraParts.length ? `; ${extraParts.join('; ')}` : ''}]`,
+      );
     }
   }
   // Exercise extractUnquotedLayerFooting telemetry for Rev 50 parity
@@ -1102,7 +1141,13 @@ export async function stageSingleRound(
     const gate = evaluateDebaterResendGate({
       bar_pass: barCheck.pass,
       lay_flagged: layCheck.flagged,
-      lay_check: { ...layCheck, unquoted_layers: unquotedLayers, oracle_req: oracleReqTelemetry },
+      lay_check: {
+        ...layCheck,
+        unquoted_layers: unquotedLayers,
+        oracle_req: oracleReqTelemetry,
+        cr3_overreach: cr3OverreachFindings,
+        sight1826: sight1826Findings,
+      },
       layb_resend: cp.flags.layb_resend,
       pin_count: pinMisses.length,
       unaddressed_count: d4UnaddressedCount,
@@ -1885,8 +1930,15 @@ const REVERSE_CITE_RE = new RegExp(
 const NON_VERSE_LINE_HEAD_RE =
   /^\s*(?:[-*\u2022>]|\d+[.)])?\s*[*_`]*\s*(?:\[L[24]\]|STEP\s*:|ASSUMES\s*:|MEANS\s*:|RULING\b|CLAIM\s*:|DECIDES\b|PREMISE\s+COUNT\s*:|GAPS\s+LEFT\s+OPEN)/i;
 
+// Wave C (`WALL-14707` Note A):
+// - `NOT_CITE` / `OPP` gap rejection implemented directly below inside `NON_VERSE_GAP_RE` so
+//   negated-saying ("does not say", "never reads") and opponent-attribution ("defender/challenger/opponent")
+//   gaps do not count as `cite_form = true` mismatches while keeping verbatim `MATCHES`.
+// - Remaining live n8n `Citation Scan` parity items explicitly tracked for a future cleanup pass:
+//   (1) cross-sentence book inheritance across bare `ch:v`, (2) multi-line blockquote scanning,
+//   (3) inline `[L4]`-span skipping inside mixed lines, and (4) abbreviated book names (`Matt.`, `1 Cor.`).
 const NON_VERSE_GAP_RE =
-  /\b(?:means|meaning|gloss|lexicon|strong(?:'s|\u2019s)?|step|assumes|implies|argues|claims|asks|shows|proves|rebuts|[GH]0*\d{2,5})\b/i;
+  /\b(?:means|meaning|gloss|lexicon|strong(?:'s|\u2019s)?|step|assumes|implies|argues|claims|asks|shows|proves|rebuts|defender|challenger|opponent|oracle|[GH]0*\d{2,5})\b|\b(?:does\s+not|do\s+not|never|not)\s+(?:say|saith|read|state|record|write|declare)\b/i;
 
 function isValidCiteGap(gap: string): boolean {
   if (NON_VERSE_GAP_RE.test(gap)) return false;
@@ -2848,10 +2900,15 @@ export async function stageGrounding(
   }
   const l2chkBlock = l2chkLines.join('\n');
 
+  // Wave C (`WALL-14707` Note B / `BB-6833`): fail closed when cited verses exist but no KJV
+  // reader is configured (`!kjvQueried && citedRefs.length > 0`), emitting `unavailable: true`
+  // and `unavailable_reason: 'no KJV reader configured'` so `derive_debate_outcome` never
+  // grades an unverified prevail.
+  const noKjvReaderReason = !kjvQueried && citedRefs.length > 0 ? 'no KJV reader configured' : null;
   const citeOpts: CitationScanOptions = {
     fetchedRefKeys: fetchedVerseKeys,
-    kjvFetchFailed: kjvFetchError != null || (!kjvQueried && citedRefs.length > 0),
-    kjvFetchError,
+    kjvFetchFailed: kjvFetchError != null || noKjvReaderReason != null,
+    kjvFetchError: kjvFetchError ?? noKjvReaderReason,
   };
   let cite = scanAndVerifyCitations(cp.rounds, kjvRows, citedRefs, p6b.audit_line, citeOpts);
   // Wave B v3 (`WALL-14695 (c)`): live n8n `Find Words` second-pass book search for non-matching quotes
@@ -2896,10 +2953,11 @@ export async function stageGrounding(
       ).synth_verdict
     : [];
   const l2WordsChecked = owRows.length + lxRows.length + l2Cr4.total_l2_tags + l2Dr4.total_l2_tags;
-  // Wave B v4 (`WALL-14700 F1` / `BB-6833`): set `citation_check.unavailable = true` whenever the
-  // KJV read or book-wide `Find Words` lookup fails so Postgres `derive_debate_outcome` lines 226-228
-  // forces a prevail to `UNGRADED -- REVIEW` / `citation check unavailable` (fail-closed).
-  const citationUnavailableReason = kjvFetchError ?? bookSearchError ?? null;
+  // Wave B v4 (`WALL-14700 F1` / `BB-6833`) + Wave C (`WALL-14707` Note B):
+  // set `citation_check.unavailable = true` whenever KJV read fails, book-wide `Find Words`
+  // fails, OR cited verses exist with no KJV reader configured, so Postgres `derive_debate_outcome`
+  // lines 226-228 forces a prevail to `UNGRADED -- REVIEW` / `citation check unavailable` (fail-closed).
+  const citationUnavailableReason = kjvFetchError ?? bookSearchError ?? noKjvReaderReason ?? null;
   const citationUnavailable = citationUnavailableReason !== null;
 
   return {
@@ -2965,7 +3023,7 @@ export async function stageGrounding(
         ...(bookSearchError ? { book_search_error: bookSearchError } : {}),
       },
     },
-    stage_cursor: 'PRE_PANEL_ENFORCERS',
+    stage_cursor: 'PRE_PANEL_ASSUME_AND_SYN' as StageId,
   };
 }
 
@@ -3492,23 +3550,68 @@ const E_SYN_RULES =
   'Reply with exactly one line per answer id:\n' +
   'ENFORCER: <id> -- AGREE | DISAGREE | NO ANSWER -- RIGHT: TRUE | OVERSTATED -- <one sentence quoting the deciding words>';
 
+function closeEnforcerLayoutForSeat(fam: string | null | undefined): '2msg' | '4msg' {
+  return String(fam || '').trim().toLowerCase() === 'grok' ? '4msg' : '2msg';
+}
+
+function defaultEnforcerState(cp: DebateCheckpoint): NonNullable<DebateCheckpoint['enforcer_state']> {
+  return (
+    cp.enforcer_state || {
+      cec_log: [],
+      jcc_log: [],
+      acx_log: [],
+      press_checks: [],
+      m524_vq: [],
+      sb_items: [],
+      alt_tried: [],
+      drv_removed: [],
+      review_notes: [],
+    }
+  );
+}
+
+interface CloseEnforcerPartialState {
+  cands: CloseEnforcerCandidate[];
+  def_r1_text: string;
+  def_r2_text: string;
+  def_narrowings: string;
+  chal_narrowings: string;
+  def_links: string;
+  chal_links: string;
+  model: string;
+  model2: string;
+}
+
+async function callCloseGroupWithRetry(
+  transports: OrchestratorTransports,
+  callReq: Parameters<OrchestratorTransports['llm']['call']>[0],
+  newCosts: DebateCheckpoint['call_costs'],
+) {
+  try {
+    const res = await transports.llm.call(callReq);
+    if (String(res.text || '').trim()) return res;
+    throw new Error('empty close-group reply');
+  } catch {
+    const retryRes = await transports.llm.call({
+      ...callReq,
+      stage: 'CLOSE_GROUP_RETRY',
+    });
+    newCosts.push(toCallCostEntry('CLOSE_GROUP_RETRY', callReq.seat, callReq.model, retryRes));
+    return retryRes;
+  }
+}
+
 /**
- * Stage 9 (`PRE_PANEL_ENFORCERS`): runs dual-family `Close Enforcer` (`enforcer` + `enforcer2`,
- * `pkgTWC` 2-of-2 consensus, Check C `BUG-45606-3`, `REV48-NEW45733-1 Part 1`, `NEW-TS1-3`
- * cache-keyed per-family sequential `def -> chal` warming), `Assume Check` (`REV50-1a/1b` +
- * `E-PRESS` + `NEW-TS1-9` per-fact `E-ASSUME` log rows), and neutral `E-SYN` Synthesis Enforcer
- * (`NEW-TS1-8`, `seat_role: 'synthesis'`) concurrently via `Promise.all`.
+ * Wave C Stage 9a (`PRE_PANEL_ASSUME_AND_SYN`): runs `Assume Check` (copy 1 + copy 2,
+ * `REV50-1a/1b` + `E-PRESS` + `NEW-TS1-9` per-fact `E-ASSUME` log rows) and neutral `E-SYN`
+ * Synthesis Enforcer (`NEW-TS1-8`, `seat_role: 'synthesis'`) concurrently, then checkpoints
+ * before `PRE_PANEL_CLOSE_DEF`.
  */
-export async function stagePrePanelEnforcers(
+export async function stagePrePanelAssumeAndSyn(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
   const enfSeat = cp.seats?.enforcer;
-  const cecGate = evaluateCloseEnforcerGate({
-    close_enforcer_llm: cp.flags.close_enforcer_llm,
-    run_token: cp.run_token,
-  });
-
   const acxBuild = runAssumeCheckBuild({
     init_seats: { run_token: cp.run_token },
     resolve_seats: { enforcer: enfSeat ? { api_model: enfSeat.api_model, max_tokens: enfSeat.max_tokens } : null },
@@ -3524,340 +3627,11 @@ export async function stagePrePanelEnforcers(
 
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
-  const prevState = cp.enforcer_state || {
-    cec_log: [],
-    jcc_log: [],
-    acx_log: [],
-    press_checks: [],
-    m524_vq: [],
-    sb_items: [],
-    alt_tried: [],
-    drv_removed: [],
-    review_notes: [],
-  };
-  const cecLog: EnforcerLogEntry[] = [...prevState.cec_log];
+  const prevState = defaultEnforcerState(cp);
   const acxLog: EnforcerLogEntry[] = [...prevState.acx_log];
   const synClaims = extractSynthesisGiveGroundClaims(cp.synthesis, cp.rounds);
 
-  const [cecResult, acxResult, synLogs] = await Promise.all([
-    (async () => {
-      if (cecGate.cec_skip || !enfSeat) {
-        const rec = buildCloseEnforcerSkippedRecord(
-          cp.run_token,
-          cecGate.cec_skip ? cecGate.why : 'no enforcer seat configured',
-        );
-        for (const l of rec.cec_log) {
-          const row: EnforcerLogEntry = {
-            run_token: cp.run_token,
-            seat: 'close enforcer',
-            kind: 'enforcer_check',
-            rule: l.rule,
-            item: l.item,
-            cure_status: l.cure_status,
-            cure_reason: l.cure_reason,
-          };
-          newLogs.push(row);
-          cecLog.push(row);
-        }
-        return rec.cec;
-      }
-
-      const enfSeat2 = cp.seats?.enforcer2 || null;
-      const copy2Seat = enfSeat2 || enfSeat;
-      const cands = harvestCloseEnforcerCandidates(cp.rounds);
-
-      // P0-6: Compute narrowingsText & linksList for BOTH sides (matching live Close Enforcer Build)
-      const defNarrowings = harvestSideGrants([
-        ['CR1', cp.rounds.CR1],
-        ['CR2', cp.rounds.CR2],
-        ['CR3', cp.rounds.CR3],
-      ])
-        .map(g => `[${g.round}] "${g.text}"`)
-        .join('\n');
-      const chalNarrowings = harvestSideGrants([
-        ['DR1', cp.rounds.DR1],
-        ['DR2', cp.rounds.DR2],
-        ['DR3', cp.rounds.DR3],
-      ])
-        .map(g => `[${g.round}] "${g.text}"`)
-        .join('\n');
-      const defLinksList = parseDeclaredLinks(cp.rounds.CR1 || '', 'D')
-        .map(l => `D${l.n}: ${l.text.slice(0, 120)}`)
-        .join('; ');
-      const chalLinksList = parseChallengerLinkBlocks(cp.rounds.DR3 || '')
-        .map(b => b.head)
-        .join('; ');
-
-      const defCands = cands.filter(c => c.side === 'DEFENDER');
-      const chalCands = cands.filter(c => c.side === 'CHALLENGER');
-
-      const defMsgs = buildCloseEnforcerMessages({
-        side: 'DEFENDER',
-        rounds: cp.rounds,
-        candidates: defCands,
-        linksList: defLinksList || undefined,
-        narrowingsText: defNarrowings || undefined,
-      });
-      const chalMsgs = buildCloseEnforcerMessages({
-        side: 'CHALLENGER',
-        rounds: cp.rounds,
-        candidates: chalCands,
-        linksList: chalLinksList || undefined,
-        narrowingsText: chalNarrowings || undefined,
-      });
-
-      // REV48-NEW45733-1 Part 3 + NEW-TS1-3: run copy1 & copy2 concurrently across families,
-      // and sequentially `def -> chal` within each family with stable cache_key/conv_id
-      // (`x-grok-conv-id` & `prompt_cache_key`) so `chal` hits the warmed prefix cache.
-      const hasChalClose = Boolean(String(cp.rounds.DR4 || '').trim());
-      const callWithCloseGroupRetry = async (
-        callReq: Parameters<OrchestratorTransports['llm']['call']>[0],
-      ) => {
-        try {
-          const res = await transports.llm.call(callReq);
-          if (String(res.text || '').trim()) return res;
-          throw new Error('empty close-group reply');
-        } catch {
-          const retryRes = await transports.llm.call({
-            ...callReq,
-            stage: 'CLOSE_GROUP_RETRY',
-          });
-          newCosts.push(toCallCostEntry('CLOSE_GROUP_RETRY', callReq.seat, callReq.model, retryRes));
-          return retryRes;
-        }
-      };
-
-      const runFamilyClose = async (
-        seatCfg: typeof enfSeat,
-        isCopy2: boolean,
-        temp: number,
-      ) => {
-        const tag = isCopy2 ? 'close_enforcer_c2' : 'close_enforcer';
-        const cacheKey = `${cp.run_token}:${tag}:${seatCfg.seat}`;
-        const maxTok = Math.max(Number(seatCfg.max_tokens || 0), 16000);
-        const rDef = await callWithCloseGroupRetry({
-          stage: isCopy2 ? 'CLOSE_ENFORCER_COPY2' : 'CLOSE_ENFORCER',
-          seat: seatCfg.seat,
-          fam: seatCfg.fam,
-          model: seatCfg.api_model,
-          max_tokens: maxTok,
-          temperature: temp,
-          cache_key: cacheKey,
-          conv_id: cacheKey,
-          messages: defMsgs,
-        });
-        const rChal = hasChalClose
-          ? await callWithCloseGroupRetry({
-              stage: isCopy2 ? 'CLOSE_ENFORCER_CHAL_COPY2' : 'CLOSE_ENFORCER_CHAL',
-              seat: seatCfg.seat,
-              fam: seatCfg.fam,
-              model: seatCfg.api_model,
-              max_tokens: maxTok,
-              temperature: temp,
-              cache_key: cacheKey,
-              conv_id: cacheKey,
-              messages: chalMsgs,
-            })
-          : null;
-        return { rDef, rChal };
-      };
-
-      const [fam1, fam2] = await Promise.all([
-        runFamilyClose(enfSeat, false, 0),
-        runFamilyClose(copy2Seat, true, enfSeat2 ? 0 : 0.6),
-      ]);
-      const rDef1 = fam1.rDef;
-      const rChal1 = fam1.rChal;
-      const rDef2 = fam2.rDef;
-      const rChal2 = fam2.rChal;
-
-      newCosts.push(
-        toCallCostEntry('CLOSE_ENFORCER', enfSeat.seat, enfSeat.api_model, rDef1),
-        toCallCostEntry('CLOSE_ENFORCER_COPY2', copy2Seat.seat, copy2Seat.api_model, rDef2),
-      );
-      if (rChal1) newCosts.push(toCallCostEntry('CLOSE_ENFORCER_CHAL', enfSeat.seat, enfSeat.api_model, rChal1));
-      if (rChal2) newCosts.push(toCallCostEntry('CLOSE_ENFORCER_CHAL_COPY2', copy2Seat.seat, copy2Seat.api_model, rChal2));
-
-      // P0-6: All 5 post-call Close Enforcer filters:
-      // Check A (quote stands in cited round), Check B (distinct claim / not bare KJV quote),
-      // __occ (added reference / margin only), ovsGov (target side owns earlier_round),
-      // Check C (BUG-45606-3 prior round) + REV48 Part 1 (VERSE -> REVERSED) + rev_not_checked tracking
-      const foldQ = (s: string) =>
-        String(s || '')
-          .toLowerCase()
-          .replace(/[^a-z0-9\s]+/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-      const roundTextMap: Record<string, string> = {
-        CR1: foldQ(cp.rounds.CR1 || ''),
-        CR2: foldQ(cp.rounds.CR2 || ''),
-        CR3: foldQ(cp.rounds.CR3 || ''),
-        CR4: foldQ(cp.rounds.CR4 || ''),
-        DR1: foldQ(cp.rounds.DR1 || ''),
-        DR2: foldQ(cp.rounds.DR2 || ''),
-        DR3: foldQ(cp.rounds.DR3 || ''),
-        DR4: foldQ(cp.rounds.DR4 || ''),
-      };
-      const filterAndRoute = (parsed: ParsedCloseConLine[]) => {
-        const routed = routeVerseConfirmedToReversed(
-          parsed.map(p => ({
-            id: p.id,
-            side: p.side,
-            status: p.status,
-            earlier_round: p.earlier_round,
-            earlier_q: p.earlier_q,
-            closing_q: p.closing_q,
-            note: p.note,
-          })),
-          cands,
-          { rounds: cp.rounds },
-        );
-        return parsed.map((p, idx) => {
-          let st = routed[idx]?.status || p.status;
-          let note = routed[idx]?.note || p.note;
-
-          if (st === 'CONFIRMED' || st === 'REVERSED') {
-            // ovsGov: Defender owns CR1..CR4; Challenger owns DR1..DR4
-            const expectedPrefix = p.side === 'DEFENDER' ? 'CR' : 'DR';
-            if (p.earlier_round && !p.earlier_round.startsWith(expectedPrefix)) {
-              st = 'NOT A CONTRADICTION';
-              note = `${note} (ovsGov: earlier round ${p.earlier_round} belongs to opponent, not ${p.side})`.trim();
-            }
-          }
-          if (st === 'CONFIRMED' || st === 'REVERSED') {
-            // Check A: both quotes must stand in their named rounds AND not be opponent press/quote lines
-            const eq = foldQ(p.earlier_q).slice(0, 40);
-            const cq = foldQ(p.closing_q).slice(0, 40);
-            const eTxt = roundTextMap[p.earlier_round] || '';
-            const cTxt = roundTextMap[p.closing_round] || '';
-            if ((eq.length >= 12 && eTxt && !eTxt.includes(eq)) || (cq.length >= 12 && cTxt && !cTxt.includes(cq))) {
-              st = 'NOT A CONTRADICTION';
-              note = `${note} (Check A: quoted words not found verbatim in cited round)`.trim();
-            } else if (/^\s*(?:MEANS\s*\[(?:CR|DR)[1-4]\]|PRESSED\s+WITH\s*:)/i.test(p.closing_q)) {
-              st = 'NOT A CONTRADICTION';
-              note = `${note} (Check A: opponent press/quote line, not side's own claim)`.trim();
-            }
-          }
-          if (st === 'CONFIRMED' || st === 'REVERSED') {
-            // Live Close Enforcer Record __occ: check row.earlier_q appearing in BOTH mine and theirs (outside quotes)
-            const eqSeg = foldQ(String(p.earlier_q || '').split(/\.\.\.|\u2026/)[0]);
-            if (eqSeg.length >= 18) {
-              const mineRounds =
-                p.side === 'DEFENDER'
-                  ? [roundTextMap.CR1, roundTextMap.CR2, roundTextMap.CR3, roundTextMap.CR4]
-                  : [roundTextMap.DR1, roundTextMap.DR2, roundTextMap.DR3, roundTextMap.DR4];
-              const oppRawRounds =
-                p.side === 'DEFENDER'
-                  ? [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3, cp.rounds.DR4]
-                  : [cp.rounds.CR1, cp.rounds.CR2, cp.rounds.CR3, cp.rounds.CR4];
-              const inMine = mineRounds.some(t => t && t.includes(eqSeg));
-              const stripQuoted = (s: string) =>
-                foldQ(
-                  String(s || '')
-                    .replace(/MEANS\s*\[(?:CR|DR)[1-4]\][^\n]*/gi, ' ')
-                    .replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' '),
-                );
-              const inTheirsOwn = oppRawRounds.some(t => t && stripQuoted(t).includes(eqSeg));
-              if (inMine && inTheirsOwn) {
-                st = 'NOT A CONTRADICTION';
-                note = `${note} (__occ: NOT REVERSED (other side's words))`.trim();
-              }
-            }
-          }
-          if (st === 'CONFIRMED' || st === 'REVERSED') {
-            // Check B: identical sentence, same-round duplicate, or cross-link restatement
-            if (p.earlier_round === p.closing_round && foldQ(p.earlier_q) === foldQ(p.closing_q)) {
-              st = 'NOT A CONTRADICTION';
-              note = `${note} (Check B: identical earlier and closing quotes)`.trim();
-            }
-          }
-          if (st === 'CONFIRMED') {
-            // __occ: added-reference-only, margin-only, or opponent-words check
-            if (/\b(?:added\s+reference|margin\s+note\s+only|differs\s+only\s+by\s+an?\s+added\s+reference)\b/i.test(note)) {
-              st = 'NOT A CONTRADICTION';
-              note = `${note} (__occ: added reference only)`.trim();
-            }
-          }
-          if (st === 'CONFIRMED') {
-            const priorRounds =
-              p.side === 'DEFENDER'
-                ? [cp.rounds.CR2 || '', cp.rounds.CR3 || '']
-                : [cp.rounds.DR2 || '', cp.rounds.DR3 || ''];
-            const chkC = checkCloseClaimInPriorRounds(p.closing_q, priorRounds, {
-              earlierRound: p.earlier_round,
-              earlierQuote: p.earlier_q,
-            });
-            if (chkC.prior) {
-              st = 'NOT A CONTRADICTION';
-              note = `${note} (${chkC.verdict_note})`.trim();
-            }
-          }
-          return { ...p, status: st, note };
-        });
-      };
-
-      const copy1All = filterAndRoute([
-        ...parseCloseEnforcerReply(rDef1.text),
-        ...(rChal1 ? parseCloseEnforcerReply(rChal1.text) : []),
-      ]);
-      const copy2All = filterAndRoute([
-        ...parseCloseEnforcerReply(rDef2.text),
-        ...(rChal2 ? parseCloseEnforcerReply(rChal2.text) : []),
-      ]);
-
-      // Track unanswered candidate IDs (`rev_not_checked` / `no_answer`)
-      const answeredIds1 = new Set(copy1All.map(r => r.id));
-      const answeredIds2 = new Set(copy2All.map(r => r.id));
-      const noAnswer: string[] = [];
-      for (const c of cands) {
-        if (!answeredIds1.has(c.id)) noAnswer.push(`${c.id}:copy1`);
-        if (!answeredIds2.has(c.id)) noAnswer.push(`${c.id}:copy2`);
-      }
-
-      // pkgTWC 2-of-2 consensus
-      const confirmed: unknown[] = [];
-      const reversed: unknown[] = [];
-      for (const r1 of copy1All) {
-        if (r1.status === 'CONFIRMED') {
-          const match2 = copy2All.find(
-            r2 => r2.status === 'CONFIRMED' && r2.side === r1.side && r2.link === r1.link,
-          );
-          if (match2) confirmed.push(r1);
-        } else if (r1.status === 'REVERSED') {
-          const match2 = copy2All.find(
-            r2 => (r2.status === 'REVERSED' || r2.status === 'CONFIRMED') && r2.id === r1.id && r2.side === r1.side,
-          );
-          if (match2) reversed.push(r1);
-        }
-      }
-
-      for (const row of [...copy1All, ...copy2All]) {
-        const entry: EnforcerLogEntry = {
-          run_token: cp.run_token,
-          seat: 'close enforcer',
-          kind: 'enforcer_check',
-          rule: 'E-CLOSECON',
-          item: `${row.side} ${row.id} LINK ${row.link}`,
-          response_line: row.raw_line,
-          cure_status: String(row.status),
-          cure_reason: row.note,
-        };
-        cecLog.push(entry);
-        newLogs.push(entry);
-      }
-
-      return {
-        skipped: false,
-        why: '',
-        confirmed,
-        reversed,
-        rows: [rDef1.text, rDef2.text, ...(rChal1 ? [rChal1.text] : []), ...(rChal2 ? [rChal2.text] : [])],
-        no_answer: noAnswer,
-        errors: [],
-        model: enfSeat.api_model,
-        model2: copy2Seat.api_model,
-      };
-    })(),
+  const [acxResult, synLogs] = await Promise.all([
     (async () => {
       if (acxBuild.acx_skip || !enfSeat) {
         return {
@@ -3904,7 +3678,6 @@ export async function stagePrePanelEnforcers(
 
       const parsed = parseAssumeAndPressReply(r.text, r.normalized_finish_reason || r.finish_reason);
       const parsed2 = parseAssumeAndPressReply(r2.text, r2.normalized_finish_reason || r2.finish_reason);
-      // 2-copy consensus for both_not_stated (matching live Assume Check Record)
       const notStatedCopy2Keys = new Set<string>(
         (parsed2.both_not_stated || []).map(
           f => `${String(f.side || '').toUpperCase()}:${String(f.premise_num ?? '')}:${String(f.fact_num ?? '')}`,
@@ -3915,7 +3688,6 @@ export async function stagePrePanelEnforcers(
           `${String(f.side || '').toUpperCase()}:${String(f.premise_num ?? '')}:${String(f.fact_num ?? '')}`,
         ),
       );
-      // NEW-TS1-9 part 2: emit 1 E-ASSUME row per parsed fact (STATED / NOT STATED / INFERRED ACT)
       if (parsed.assume_facts.length > 0) {
         parsed.assume_facts.forEach((af, idx) => {
           const acxEntry: EnforcerLogEntry = {
@@ -3948,8 +3720,6 @@ export async function stagePrePanelEnforcers(
         acxLog.push(acxEntry);
       }
 
-      // ASK 525 (r2: true separation: exclude r2-flagged facts from enforceable both_not_stated)
-      // & ASK 532 (exact live Assume Check Record press_vq verification: vp4Code + __acrHas on quoted words)
       const acxBuildAny = acxBuild as unknown as {
         prem?: Array<{ side?: string; n?: number; r2?: boolean }>;
         presses?: Array<{ side?: string; n?: number; ref?: string; means?: string; words?: string }>;
@@ -4033,7 +3803,6 @@ export async function stagePrePanelEnforcers(
         m524_vq: pressVqList,
       };
     })(),
-    // NEW-TS1-8: Neutral E-SYN Synthesis Enforcer (runs concurrently for zero latency penalty)
     (async (): Promise<EnforcerLogEntry[]> => {
       const nowIso = new Date().toISOString();
       if (!cp.synthesis || !cp.synthesis.trim()) return [];
@@ -4115,20 +3884,477 @@ export async function stagePrePanelEnforcers(
 
   for (const sl of synLogs) newLogs.push(sl);
 
-  const nextStage = cp.flags.regrade ? 'PANEL_BUILD' : 'EARLY_SAVE';
   return {
     ...cp,
-    close_enforcer: cecResult,
     assume_check: acxResult,
     enforcer_state: {
       ...prevState,
-      cec_log: cecLog,
       acx_log: acxLog,
       press_checks: acxResult.press_checks || [],
       m524_vq: acxResult.m524_vq || [],
     },
     call_costs: newCosts,
     enforcer_log: newLogs,
-    stage_cursor: nextStage,
+    stage_cursor: 'PRE_PANEL_CLOSE_DEF' as StageId,
   };
+}
+
+/**
+ * Wave C Stage 9b (`PRE_PANEL_CLOSE_DEF`): runs dual-family Defender `Close Enforcer`
+ * (`enforcer` copy 1 with `'2msg'` for OpenAI/non-Grok + `enforcer2` copy 2 with `'4msg'`
+ * when `fam === 'grok'`), warming both prefix caches before `PRE_PANEL_CLOSE_CHAL`.
+ * On skip (`cec_skip || !enfSeat`), records the skipped row and jumps straight to
+ * `cp.flags.regrade ? 'PANEL_BUILD' : 'EARLY_SAVE'`.
+ */
+export async function stagePrePanelCloseDef(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const enfSeat = cp.seats?.enforcer;
+  const cecGate = evaluateCloseEnforcerGate({
+    close_enforcer_llm: cp.flags.close_enforcer_llm,
+    run_token: cp.run_token,
+  });
+
+  const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
+  const prevState = defaultEnforcerState(cp);
+  const cecLog: EnforcerLogEntry[] = [...prevState.cec_log];
+  const postCloseStage: StageId = cp.flags.regrade ? 'PANEL_BUILD' : 'EARLY_SAVE';
+
+  const hasDefClose = Boolean(String(cp.rounds.CR4 || '').trim());
+  const hasChalClose = Boolean(String(cp.rounds.DR4 || '').trim());
+
+  if (cecGate.cec_skip || !enfSeat || (!hasDefClose && !hasChalClose)) {
+    const rec = buildCloseEnforcerSkippedRecord(
+      cp.run_token,
+      cecGate.cec_skip
+        ? cecGate.why
+        : !enfSeat
+          ? 'no enforcer seat configured'
+          : 'no closing rounds present',
+    );
+    for (const l of rec.cec_log) {
+      const row: EnforcerLogEntry = {
+        run_token: cp.run_token,
+        seat: 'close enforcer',
+        kind: 'enforcer_check',
+        rule: l.rule,
+        item: l.item,
+        cure_status: l.cure_status,
+        cure_reason: l.cure_reason,
+      };
+      newLogs.push(row);
+      cecLog.push(row);
+    }
+    return {
+      ...cp,
+      close_enforcer: rec.cec,
+      ...({ close_enforcer_partial: null } as Record<string, unknown>),
+      enforcer_state: {
+        ...prevState,
+        cec_log: cecLog,
+      },
+      call_costs: newCosts,
+      enforcer_log: newLogs,
+      stage_cursor: postCloseStage,
+    };
+  }
+
+  const enfSeat2 = cp.seats?.enforcer2 || null;
+  const copy2Seat = enfSeat2 || enfSeat;
+  const cands = harvestCloseEnforcerCandidates(cp.rounds);
+
+  const defNarrowings = harvestSideGrants([
+    ['CR1', cp.rounds.CR1],
+    ['CR2', cp.rounds.CR2],
+    ['CR3', cp.rounds.CR3],
+  ])
+    .map(g => `[${g.round}] "${g.text}"`)
+    .join('\n');
+  const chalNarrowings = harvestSideGrants([
+    ['DR1', cp.rounds.DR1],
+    ['DR2', cp.rounds.DR2],
+    ['DR3', cp.rounds.DR3],
+  ])
+    .map(g => `[${g.round}] "${g.text}"`)
+    .join('\n');
+  const defLinksList = parseDeclaredLinks(cp.rounds.CR1 || '', 'D')
+    .map(l => `D${l.n}: ${l.text.slice(0, 120)}`)
+    .join('; ');
+  const chalLinksList = parseChallengerLinkBlocks(cp.rounds.DR3 || '')
+    .map(b => b.head)
+    .join('; ');
+
+  const defCands = cands.filter(c => c.side === 'DEFENDER');
+
+  const buildDefMsgsForSeat = (seatCfg: typeof enfSeat) =>
+    buildCloseEnforcerMessages({
+      side: 'DEFENDER',
+      rounds: cp.rounds,
+      candidates: defCands,
+      linksList: defLinksList || undefined,
+      narrowingsText: defNarrowings || undefined,
+      layout: closeEnforcerLayoutForSeat(seatCfg.fam),
+    });
+
+  const runDefCopy = async (seatCfg: typeof enfSeat, isCopy2: boolean, temp: number) => {
+    const tag = isCopy2 ? 'close_enforcer_c2' : 'close_enforcer';
+    const cacheKey = `${cp.run_token}:${tag}:${seatCfg.seat}`;
+    const maxTok = Math.max(Number(seatCfg.max_tokens || 0), 16000);
+    return callCloseGroupWithRetry(
+      transports,
+      {
+        stage: isCopy2 ? 'CLOSE_ENFORCER_COPY2' : 'CLOSE_ENFORCER',
+        seat: seatCfg.seat,
+        fam: seatCfg.fam,
+        model: seatCfg.api_model,
+        max_tokens: maxTok,
+        temperature: temp,
+        cache_key: cacheKey,
+        conv_id: cacheKey,
+        messages: buildDefMsgsForSeat(seatCfg),
+      },
+      newCosts,
+    );
+  };
+
+  const [rDef1, rDef2] = await Promise.all([
+    runDefCopy(enfSeat, false, 0),
+    runDefCopy(copy2Seat, true, enfSeat2 ? 0 : 0.6),
+  ]);
+
+  newCosts.push(
+    toCallCostEntry('CLOSE_ENFORCER', enfSeat.seat, enfSeat.api_model, rDef1),
+    toCallCostEntry('CLOSE_ENFORCER_COPY2', copy2Seat.seat, copy2Seat.api_model, rDef2),
+  );
+
+  const partial: CloseEnforcerPartialState = {
+    cands,
+    def_r1_text: rDef1.text,
+    def_r2_text: rDef2.text,
+    def_narrowings: defNarrowings,
+    chal_narrowings: chalNarrowings,
+    def_links: defLinksList,
+    chal_links: chalLinksList,
+    model: enfSeat.api_model,
+    model2: copy2Seat.api_model,
+  };
+
+  return {
+    ...cp,
+    ...({ close_enforcer_partial: partial as unknown as Record<string, unknown> } as Record<string, unknown>),
+    call_costs: newCosts,
+    enforcer_log: newLogs,
+    stage_cursor: 'PRE_PANEL_CLOSE_CHAL' as StageId,
+  };
+}
+
+/**
+ * Wave C Stage 9c (`PRE_PANEL_CLOSE_CHAL`): runs dual-family Challenger `Close Enforcer`
+ * (immediately hitting the warm prefix caches written by `PRE_PANEL_CLOSE_DEF`, using `'4msg'`
+ * for `fam === 'grok'` and `'2msg'` otherwise; skipped when `!hasChalClose`), runs all 5
+ * post-call filters + `pkgTWC` 2-of-2 consensus, clears `close_enforcer_partial`, and advances
+ * to `cp.flags.regrade ? 'PANEL_BUILD' : 'EARLY_SAVE'`.
+ */
+export async function stagePrePanelCloseChal(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const postCloseStage: StageId = cp.flags.regrade ? 'PANEL_BUILD' : 'EARLY_SAVE';
+  const enfSeat = cp.seats?.enforcer;
+  const newCosts = [...cp.call_costs];
+  const newLogs = [...cp.enforcer_log];
+  const prevState = defaultEnforcerState(cp);
+  const cecLog: EnforcerLogEntry[] = [...prevState.cec_log];
+
+  if (cp.close_enforcer?.skipped === true || !enfSeat) {
+    return {
+      ...cp,
+      ...({ close_enforcer_partial: null } as Record<string, unknown>),
+      stage_cursor: postCloseStage,
+    };
+  }
+
+  const rawPartial = (cp as { close_enforcer_partial?: Record<string, unknown> | null }).close_enforcer_partial as
+    | Partial<CloseEnforcerPartialState>
+    | null
+    | undefined;
+  const enfSeat2 = cp.seats?.enforcer2 || null;
+  const copy2Seat = enfSeat2 || enfSeat;
+
+  const cands: CloseEnforcerCandidate[] = Array.isArray(rawPartial?.cands)
+    ? (rawPartial!.cands as CloseEnforcerCandidate[])
+    : harvestCloseEnforcerCandidates(cp.rounds);
+  const defR1Text = String(rawPartial?.def_r1_text || '');
+  const defR2Text = String(rawPartial?.def_r2_text || '');
+  const chalNarrowings =
+    typeof rawPartial?.chal_narrowings === 'string'
+      ? rawPartial.chal_narrowings
+      : harvestSideGrants([
+          ['DR1', cp.rounds.DR1],
+          ['DR2', cp.rounds.DR2],
+          ['DR3', cp.rounds.DR3],
+        ])
+          .map(g => `[${g.round}] "${g.text}"`)
+          .join('\n');
+  const chalLinksList =
+    typeof rawPartial?.chal_links === 'string'
+      ? rawPartial.chal_links
+      : parseChallengerLinkBlocks(cp.rounds.DR3 || '')
+          .map(b => b.head)
+          .join('; ');
+
+  const chalCands = cands.filter(c => c.side === 'CHALLENGER');
+  const hasChalClose = Boolean(String(cp.rounds.DR4 || '').trim());
+
+  let rChal1: Awaited<ReturnType<OrchestratorTransports['llm']['call']>> | null = null;
+  let rChal2: Awaited<ReturnType<OrchestratorTransports['llm']['call']>> | null = null;
+
+  if (hasChalClose) {
+    const buildChalMsgsForSeat = (seatCfg: typeof enfSeat) =>
+      buildCloseEnforcerMessages({
+        side: 'CHALLENGER',
+        rounds: cp.rounds,
+        candidates: chalCands,
+        linksList: chalLinksList || undefined,
+        narrowingsText: chalNarrowings || undefined,
+        layout: closeEnforcerLayoutForSeat(seatCfg.fam),
+      });
+
+    const runChalCopy = async (seatCfg: typeof enfSeat, isCopy2: boolean, temp: number) => {
+      const tag = isCopy2 ? 'close_enforcer_c2' : 'close_enforcer';
+      const cacheKey = `${cp.run_token}:${tag}:${seatCfg.seat}`;
+      const maxTok = Math.max(Number(seatCfg.max_tokens || 0), 16000);
+      return callCloseGroupWithRetry(
+        transports,
+        {
+          stage: isCopy2 ? 'CLOSE_ENFORCER_CHAL_COPY2' : 'CLOSE_ENFORCER_CHAL',
+          seat: seatCfg.seat,
+          fam: seatCfg.fam,
+          model: seatCfg.api_model,
+          max_tokens: maxTok,
+          temperature: temp,
+          cache_key: cacheKey,
+          conv_id: cacheKey,
+          messages: buildChalMsgsForSeat(seatCfg),
+        },
+        newCosts,
+      );
+    };
+
+    const [c1, c2] = await Promise.all([
+      runChalCopy(enfSeat, false, 0),
+      runChalCopy(copy2Seat, true, enfSeat2 ? 0 : 0.6),
+    ]);
+    rChal1 = c1;
+    rChal2 = c2;
+    newCosts.push(
+      toCallCostEntry('CLOSE_ENFORCER_CHAL', enfSeat.seat, enfSeat.api_model, rChal1),
+      toCallCostEntry('CLOSE_ENFORCER_CHAL_COPY2', copy2Seat.seat, copy2Seat.api_model, rChal2),
+    );
+  }
+
+  // P0-6: All 5 post-call Close Enforcer filters:
+  // Check A (quote stands in cited round), Check B (distinct claim / not bare KJV quote),
+  // __occ (added reference / margin only), ovsGov (target side owns earlier_round),
+  // Check C (BUG-45606-3 prior round) + REV48 Part 1 (VERSE -> REVERSED) + rev_not_checked tracking
+  const foldQ = (s: string) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const roundTextMap: Record<string, string> = {
+    CR1: foldQ(cp.rounds.CR1 || ''),
+    CR2: foldQ(cp.rounds.CR2 || ''),
+    CR3: foldQ(cp.rounds.CR3 || ''),
+    CR4: foldQ(cp.rounds.CR4 || ''),
+    DR1: foldQ(cp.rounds.DR1 || ''),
+    DR2: foldQ(cp.rounds.DR2 || ''),
+    DR3: foldQ(cp.rounds.DR3 || ''),
+    DR4: foldQ(cp.rounds.DR4 || ''),
+  };
+  const filterAndRoute = (parsed: ParsedCloseConLine[]) => {
+    const routed = routeVerseConfirmedToReversed(
+      parsed.map(p => ({
+        id: p.id,
+        side: p.side,
+        status: p.status,
+        earlier_round: p.earlier_round,
+        earlier_q: p.earlier_q,
+        closing_q: p.closing_q,
+        note: p.note,
+      })),
+      cands,
+      { rounds: cp.rounds },
+    );
+    return parsed.map((p, idx) => {
+      let st = routed[idx]?.status || p.status;
+      let note = routed[idx]?.note || p.note;
+
+      if (st === 'CONFIRMED' || st === 'REVERSED') {
+        const expectedPrefix = p.side === 'DEFENDER' ? 'CR' : 'DR';
+        if (p.earlier_round && !p.earlier_round.startsWith(expectedPrefix)) {
+          st = 'NOT A CONTRADICTION';
+          note = `${note} (ovsGov: earlier round ${p.earlier_round} belongs to opponent, not ${p.side})`.trim();
+        }
+      }
+      if (st === 'CONFIRMED' || st === 'REVERSED') {
+        const eq = foldQ(p.earlier_q).slice(0, 40);
+        const cq = foldQ(p.closing_q).slice(0, 40);
+        const eTxt = roundTextMap[p.earlier_round] || '';
+        const cTxt = roundTextMap[p.closing_round] || '';
+        if ((eq.length >= 12 && eTxt && !eTxt.includes(eq)) || (cq.length >= 12 && cTxt && !cTxt.includes(cq))) {
+          st = 'NOT A CONTRADICTION';
+          note = `${note} (Check A: quoted words not found verbatim in cited round)`.trim();
+        } else if (/^\s*(?:MEANS\s*\[(?:CR|DR)[1-4]\]|PRESSED\s+WITH\s*:)/i.test(p.closing_q)) {
+          st = 'NOT A CONTRADICTION';
+          note = `${note} (Check A: opponent press/quote line, not side's own claim)`.trim();
+        }
+      }
+      if (st === 'CONFIRMED' || st === 'REVERSED') {
+        const eqSeg = foldQ(String(p.earlier_q || '').split(/\.\.\.|\u2026/)[0]);
+        if (eqSeg.length >= 18) {
+          const mineRounds =
+            p.side === 'DEFENDER'
+              ? [roundTextMap.CR1, roundTextMap.CR2, roundTextMap.CR3, roundTextMap.CR4]
+              : [roundTextMap.DR1, roundTextMap.DR2, roundTextMap.DR3, roundTextMap.DR4];
+          const oppRawRounds =
+            p.side === 'DEFENDER'
+              ? [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3, cp.rounds.DR4]
+              : [cp.rounds.CR1, cp.rounds.CR2, cp.rounds.CR3, cp.rounds.CR4];
+          const inMine = mineRounds.some(t => t && t.includes(eqSeg));
+          const stripQuoted = (s: string) =>
+            foldQ(
+              String(s || '')
+                .replace(/MEANS\s*\[(?:CR|DR)[1-4]\][^\n]*/gi, ' ')
+                .replace(/"[^"\n]*"|\u201c[^\u201d\n]*\u201d/g, ' '),
+            );
+          const inTheirsOwn = oppRawRounds.some(t => t && stripQuoted(t).includes(eqSeg));
+          if (inMine && inTheirsOwn) {
+            st = 'NOT A CONTRADICTION';
+            note = `${note} (__occ: NOT REVERSED (other side's words))`.trim();
+          }
+        }
+      }
+      if (st === 'CONFIRMED' || st === 'REVERSED') {
+        if (p.earlier_round === p.closing_round && foldQ(p.earlier_q) === foldQ(p.closing_q)) {
+          st = 'NOT A CONTRADICTION';
+          note = `${note} (Check B: identical earlier and closing quotes)`.trim();
+        }
+      }
+      if (st === 'CONFIRMED') {
+        if (/\b(?:added\s+reference|margin\s+note\s+only|differs\s+only\s+by\s+an?\s+added\s+reference)\b/i.test(note)) {
+          st = 'NOT A CONTRADICTION';
+          note = `${note} (__occ: added reference only)`.trim();
+        }
+      }
+      if (st === 'CONFIRMED') {
+        const priorRounds =
+          p.side === 'DEFENDER'
+            ? [cp.rounds.CR2 || '', cp.rounds.CR3 || '']
+            : [cp.rounds.DR2 || '', cp.rounds.DR3 || ''];
+        const chkC = checkCloseClaimInPriorRounds(p.closing_q, priorRounds, {
+          earlierRound: p.earlier_round,
+          earlierQuote: p.earlier_q,
+        });
+        if (chkC.prior) {
+          st = 'NOT A CONTRADICTION';
+          note = `${note} (${chkC.verdict_note})`.trim();
+        }
+      }
+      return { ...p, status: st, note };
+    });
+  };
+
+  const copy1All = filterAndRoute([
+    ...parseCloseEnforcerReply(defR1Text),
+    ...(rChal1 ? parseCloseEnforcerReply(rChal1.text) : []),
+  ]);
+  const copy2All = filterAndRoute([
+    ...parseCloseEnforcerReply(defR2Text),
+    ...(rChal2 ? parseCloseEnforcerReply(rChal2.text) : []),
+  ]);
+
+  const answeredIds1 = new Set(copy1All.map(r => r.id));
+  const answeredIds2 = new Set(copy2All.map(r => r.id));
+  const noAnswer: string[] = [];
+  for (const c of cands) {
+    if (!answeredIds1.has(c.id)) noAnswer.push(`${c.id}:copy1`);
+    if (!answeredIds2.has(c.id)) noAnswer.push(`${c.id}:copy2`);
+  }
+
+  const confirmed: unknown[] = [];
+  const reversed: unknown[] = [];
+  for (const r1 of copy1All) {
+    if (r1.status === 'CONFIRMED') {
+      const match2 = copy2All.find(
+        r2 => r2.status === 'CONFIRMED' && r2.side === r1.side && r2.link === r1.link,
+      );
+      if (match2) confirmed.push(r1);
+    } else if (r1.status === 'REVERSED') {
+      const match2 = copy2All.find(
+        r2 => (r2.status === 'REVERSED' || r2.status === 'CONFIRMED') && r2.id === r1.id && r2.side === r1.side,
+      );
+      if (match2) reversed.push(r1);
+    }
+  }
+
+  for (const row of [...copy1All, ...copy2All]) {
+    const entry: EnforcerLogEntry = {
+      run_token: cp.run_token,
+      seat: 'close enforcer',
+      kind: 'enforcer_check',
+      rule: 'E-CLOSECON',
+      item: `${row.side} ${row.id} LINK ${row.link}`,
+      response_line: row.raw_line,
+      cure_status: String(row.status),
+      cure_reason: row.note,
+    };
+    cecLog.push(entry);
+    newLogs.push(entry);
+  }
+
+  const cecResult = {
+    skipped: false,
+    why: '',
+    confirmed,
+    reversed,
+    rows: [defR1Text, defR2Text, ...(rChal1 ? [rChal1.text] : []), ...(rChal2 ? [rChal2.text] : [])],
+    no_answer: noAnswer,
+    errors: [],
+    model: String(rawPartial?.model || enfSeat.api_model),
+    model2: String(rawPartial?.model2 || copy2Seat.api_model),
+  };
+
+  return {
+    ...cp,
+    close_enforcer: cecResult,
+    ...({ close_enforcer_partial: null } as Record<string, unknown>),
+    enforcer_state: {
+      ...prevState,
+      cec_log: cecLog,
+    },
+    call_costs: newCosts,
+    enforcer_log: newLogs,
+    stage_cursor: postCloseStage,
+  };
+}
+
+/**
+ * Backward-compatible monolithic wrapper (`PRE_PANEL_ENFORCERS`) chaining the 3 Wave C
+ * checkpointed stages `stagePrePanelAssumeAndSyn -> stagePrePanelCloseDef -> stagePrePanelCloseChal`
+ * (honoring skip/`!hasChalClose` branches cleanly).
+ */
+export async function stagePrePanelEnforcers(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<DebateCheckpoint> {
+  const afterAssume = await stagePrePanelAssumeAndSyn(cp, transports);
+  const afterDef = await stagePrePanelCloseDef(afterAssume, transports);
+  if (afterDef.stage_cursor !== ('PRE_PANEL_CLOSE_CHAL' as StageId)) {
+    return afterDef;
+  }
+  return stagePrePanelCloseChal(afterDef, transports);
 }

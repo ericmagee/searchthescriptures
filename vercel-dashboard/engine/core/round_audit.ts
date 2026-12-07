@@ -1266,3 +1266,207 @@ export function buildWall14520RequiredVerseRules(
 
   return rules;
 }
+
+// ============================================================================
+// Wave C (v0.15.0) List-Only Oracle Telemetry Audits (Targets 3 & 4)
+// ============================================================================
+
+export interface Cr3OverreachFinding {
+  premise: number;
+  tokens: string[];
+  charge: string;
+  quote: string;
+}
+
+const CR3_OVERREACH_TOKEN_RE = /\b(alone|only|never|all|merely|solely|exclusively|no\s+other)\b/gi;
+
+/**
+ * Wave C (`v0.15.0` Target 3, strictly list-only `resend: false`):
+ * parses numbered entries inside `CHALLENGER'S UNSUPPORTED-L4 PREMISES` in Oracle `CR3`
+ * and flags any universalizer/exclusion token (`alone`, `only`, `never`, `all`, `merely`,
+ * `solely`, `exclusively`, `no other`) added in the charge sentence that does NOT appear
+ * (case-insensitive word-boundary match) in the immediate quoted opponent sentence.
+ */
+export function checkCr3PremiseOverreach(cr3Text: unknown): Cr3OverreachFinding[] {
+  const raw = String(cr3Text || '').replace(/\r\n/g, '\n');
+  const secIdx = raw.search(
+    /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?CHALLENGER['\u2019]S[ \t]+UNSUPPORTED[- ]?\[?L4\]?[ \t]+PREMISES\b/i,
+  );
+  if (secIdx < 0) return [];
+  const sec = raw.slice(secIdx);
+  const lines = sec.split('\n');
+
+  interface RawPremiseEntry {
+    premise: number;
+    lines: string[];
+  }
+  const entries: RawPremiseEntry[] = [];
+  let cur: RawPremiseEntry | null = null;
+  let inPressedWith = false;
+
+  for (let i = 1; i < lines.length; i++) {
+    const ln = lines[i];
+    const headM = ln.match(/^[ \t]{0,2}(?:\*\*|__)?(\d+)[.)][ \t]+(.*)$/);
+    if (headM) {
+      inPressedWith = false;
+      cur = { premise: Number(headM[1]), lines: [headM[2].trim()] };
+      entries.push(cur);
+      continue;
+    }
+    if (!cur) continue;
+    if (/^[ \t]*PRESSED[ \t]+WITH\s*:/i.test(ln)) {
+      inPressedWith = true;
+      continue;
+    }
+    if (inPressedWith) continue;
+    cur.lines.push(ln.trim());
+  }
+
+  const out: Cr3OverreachFinding[] = [];
+  for (const entry of entries) {
+    const chargeLines: string[] = [];
+    let quote = '';
+
+    for (let i = 0; i < entry.lines.length; i++) {
+      const l = entry.lines[i];
+      if (!l) continue;
+      if (/^(?:STEP|CHALLENGE|PRESSED\s+WITH)\s*:/i.test(l)) break;
+
+      const taggedQuoteM = l.match(/\[(?:DR|CR)[1-3]\][ \t]*["\u201c]([^"\u201d]+)["\u201d]/i);
+      if (taggedQuoteM) {
+        const before = l.slice(0, taggedQuoteM.index ?? 0).trim();
+        if (before) chargeLines.push(before);
+        quote = taggedQuoteM[1].trim();
+        break;
+      }
+
+      if (i > 0) {
+        const bareQuoteM = l.match(/^["\u201c]([^"\u201d]+)["\u201d]/);
+        if (bareQuoteM) {
+          quote = bareQuoteM[1].trim();
+          break;
+        }
+      } else {
+        // Handle single-line charge + quote without round tag (e.g. `1. The inference ...: "..."`)
+        const inlineQuoteM = l.match(/["\u201c]([^"\u201d]{16,})["\u201d]/);
+        if (inlineQuoteM && (inlineQuoteM.index ?? 0) > 12) {
+          const before = l.slice(0, inlineQuoteM.index ?? 0).trim();
+          const hasFollowupQuote = entry.lines
+            .slice(1)
+            .some(nl => /\[(?:DR|CR)[1-3]\][ \t]*["\u201c]|^["\u201c]/.test(nl));
+          if (!hasFollowupQuote) {
+            chargeLines.push(before);
+            quote = inlineQuoteM[1].trim();
+            break;
+          }
+        }
+      }
+
+      chargeLines.push(l);
+    }
+
+    const charge = chargeLines.join(' ').trim();
+    if (!charge || !quote) continue;
+
+    const addedTokens: string[] = [];
+    const seenTok = new Set<string>();
+    CR3_OVERREACH_TOKEN_RE.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = CR3_OVERREACH_TOKEN_RE.exec(charge)) !== null) {
+      const tok = m[1].toLowerCase().replace(/\s+/g, ' ');
+      if (seenTok.has(tok)) continue;
+      seenTok.add(tok);
+      const qRe = new RegExp(`\\b${tok.replace(/\s+/g, '\\s+')}\\b`, 'i');
+      if (!qRe.test(quote)) {
+        addedTokens.push(tok);
+      }
+    }
+
+    if (addedTokens.length > 0) {
+      out.push({ premise: entry.premise, tokens: addedTokens, charge, quote });
+    }
+  }
+  return out;
+}
+
+export interface Sight1826Finding {
+  ref: string;
+  head: string;
+  paired_luke134_135: boolean;
+  has_l4_with_l1_l3: boolean;
+  missing_refs: string[];
+  detail: string;
+}
+
+const SIGHT_1826_REQUIRED_REFS = [
+  'Luke 1:36',
+  'Luke 1:37',
+  'Genesis 18:14',
+  'Judges 13:3',
+  '2 Kings 4:16',
+] as const;
+
+/**
+ * Wave C (`v0.15.0` Target 4, strictly list-only `resend: false`, gated on Sight `1826` in `servedSights`):
+ * checks Oracle `ANSWER:` blocks targeting `Luke 1:34` or `Luke 1:35` across `CR1`, `CR3`, and `CR4`
+ * for: (a) `Luke 1:34` and `Luke 1:35` answered together in the same block; (b) explicit `[L4]`
+ * labeling with `[L1]` + `[L3]` shown; and (c) Sight 1826 `R4` refs (`Luke 1:36`, `Luke 1:37`,
+ * `Genesis 18:14`, `Judges 13:3`, `2 Kings 4:16`). Returns `[]` whenever `1826` is not in `servedSights`.
+ */
+export function checkSight1826Luke134(
+  ownText: unknown,
+  servedSights: Array<number | string>,
+): Sight1826Finding[] {
+  const sightSet = new Set((servedSights || []).map(x => Number(x)).filter(Number.isFinite));
+  if (!sightSet.has(1826)) return [];
+
+  const blocks = parsePlyAnswerBlocks(ownText);
+  const refRe = new RegExp(KJV_REF_SRC, 'g');
+  const rqRe = new RegExp(KJV_REF_SRC + '[^"\\u201c\\n.!?]{0,40}["\\u201c][^"\\u201d\\n]{4,}["\\u201d]', 'g');
+  const qrRe = new RegExp('["\\u201c][^"\\u201d\\n]{4,}["\\u201d][^\\n.!?]{0,20}' + KJV_REF_SRC, 'g');
+  const out: Sight1826Finding[] = [];
+
+  for (const b of blocks) {
+    const headExpanded = expandRangeKeys(b.ref);
+    const targetsLuke34Or35 = headExpanded.includes('Luke 1:34') || headExpanded.includes('Luke 1:35');
+    if (!targetsLuke34Or35) continue;
+
+    const bKeys = new Set<string>(headExpanded);
+    const nonL4 = b.lines.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
+    for (const l of nonL4) {
+      for (const m of l.matchAll(refRe)) {
+        for (const k of expandRangeKeys(m[1])) bKeys.add(k);
+      }
+    }
+    for (const l of b.lines) {
+      for (const m of l.matchAll(rqRe)) {
+        for (const k of expandRangeKeys(m[1])) bKeys.add(k);
+      }
+      for (const m of l.matchAll(qrRe)) {
+        for (const k of expandRangeKeys(m[1])) bKeys.add(k);
+      }
+    }
+
+    const blockText = b.lines.join('\n');
+    const paired = bKeys.has('Luke 1:34') && bKeys.has('Luke 1:35');
+    const hasL4WithL1L3 =
+      /\[L4\]/i.test(blockText) && /\[L1\]/i.test(blockText) && /\[L3\]/i.test(blockText);
+    const missingRefs = SIGHT_1826_REQUIRED_REFS.filter(k => !bKeys.has(k));
+
+    if (!paired || !hasL4WithL1L3 || missingRefs.length > 0) {
+      const parts: string[] = [];
+      if (missingRefs.length) parts.push(`missing=${missingRefs.join(',')}`);
+      if (!paired) parts.push('split_luke134_135');
+      if (!hasL4WithL1L3) parts.push('missing_l4_footing');
+      out.push({
+        ref: b.ref,
+        head: b.head,
+        paired_luke134_135: paired,
+        has_l4_with_l1_l3: hasL4WithL1L3,
+        missing_refs: [...missingRefs],
+        detail: `Sight 1826 Luke 1:34/1:35 block (${b.ref}): ${parts.join('; ')}`,
+      });
+    }
+  }
+  return out;
+}

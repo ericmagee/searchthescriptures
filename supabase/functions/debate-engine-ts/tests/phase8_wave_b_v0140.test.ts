@@ -285,8 +285,8 @@ async function main(): Promise<void> {
   console.log('1. Version & Explicit ENF_STATUS Contracts');
   check(
     'WB-01',
-    'SERVICE_VERSION === 0.14.0, ENF_STATUS[K-U] === LIVE, K-G6 === LIVE (soft), K-K === TRIAL',
-    SERVICE_VERSION === '0.14.0' &&
+    'SERVICE_VERSION >= 0.14.0 (0.15.0), ENF_STATUS[K-U] === LIVE, K-G6 === LIVE (soft), K-K === TRIAL',
+    /^0\.(?:1[4-9]|[2-9]\d+)\.\d+$/.test(SERVICE_VERSION) &&
       ENF_STATUS['K-U'] === 'LIVE' &&
       ENF_STATUS['K-G6'] === 'LIVE' &&
       ENF_STATUS['K-K'] === 'TRIAL' &&

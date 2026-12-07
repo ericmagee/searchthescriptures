@@ -75,7 +75,7 @@ function readUtf8(relPath) {
 
 console.log(`=== Wave B v4 (v${SERVICE_VERSION}) Section 27 Stored-Fixture Replay ===\n`);
 
-assertTrue('Version pin SERVICE_VERSION === 0.14.0', SERVICE_VERSION === '0.14.0', SERVICE_VERSION);
+assertTrue('Version pin SERVICE_VERSION >= 0.14.0', /^0\.(?:1[4-9]|[2-9]\d+)\.\d+$/.test(SERVICE_VERSION), SERVICE_VERSION);
 
 // ---------------------------------------------------------------------------
 // 1. 27-Row Historical Judgment Replay (tests/fixtures/wave_b_v0140/judgments_27rows.json)

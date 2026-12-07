@@ -213,9 +213,9 @@ assert(
   assert(
     orRes.req_body.session_id === 'ODV1-45137:judge:seat1'
     && JSON.stringify(orRes.req_body.provider) === '{"ignore":["azure"]}'
-    && grokRes.conv_id === 'ODV1-45137:defender:grok'
+    && grokRes.conv_id === 'ODV1-45137-defender-grok'
     && !('prompt_cache_key' in grokRes.req_body),
-    'P4-M1c: OpenRouter session_id + configurable azure_ignore_models; Grok conv_id propagation & prompt_cache_key strip',
+    'P4-M1c: OpenRouter session_id + configurable azure_ignore_models; Grok hyphenated conv_id propagation (Wave C Fix B1) & prompt_cache_key strip',
   );
 
   // Gemini multi-hop continuation reducer

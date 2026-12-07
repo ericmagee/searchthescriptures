@@ -35,6 +35,9 @@ export type StageId =
   | 'SYNTHESIS'
   | 'GROUNDING'
   | 'PRE_PANEL_ENFORCERS'
+  | 'PRE_PANEL_ASSUME_AND_SYN'
+  | 'PRE_PANEL_CLOSE_DEF'
+  | 'PRE_PANEL_CLOSE_CHAL'
   | 'EARLY_SAVE'
   | 'PANEL_BUILD'
   | 'QR_ROUND'
@@ -442,6 +445,7 @@ export interface DebateCheckpoint {
     model?: string | null;
     model2?: string | null;
   } | null;
+  close_enforcer_partial?: Record<string, unknown> | null;
   assume_check: {
     skipped: boolean;
     advisory_only: boolean;

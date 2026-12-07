@@ -395,7 +395,7 @@ async function main(): Promise<void> {
   // 1. SERVICE_VERSION & BUG-A (`ENF_STATUS['K-K'] === 'TRIAL'`)
   // ---------------------------------------------------------------------------
   console.log('1. SERVICE_VERSION & BUG-A (K-K -> TRIAL)');
-  check('WA-01', 'SERVICE_VERSION bumped to 0.14.0', SERVICE_VERSION === '0.14.0', `got=${SERVICE_VERSION}`);
+  check('WA-01', 'SERVICE_VERSION >= 0.14.0 (0.15.0)', /^0\.(?:1[4-9]|[2-9]\d+)\.\d+$/.test(SERVICE_VERSION), `got=${SERVICE_VERSION}`);
   check('WA-02', 'BUG-A: ENF_STATUS["K-K"] === "TRIAL"', ENF_STATUS['K-K'] === 'TRIAL', `got=${ENF_STATUS['K-K']}`);
   check(
     'WA-03',

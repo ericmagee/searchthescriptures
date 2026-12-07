@@ -542,6 +542,17 @@ export function applyOpenRouterCacheControl(
 }
 
 /**
+ * Sanitizes xAI `x-grok-conv-id` to a clean hyphenated routing token (no colons, max 64 chars)
+ * so xAI sticky prompt-cache routing matches across multi-turn Enforcer & Contradiction calls.
+ */
+export function sanitizeGrokConvId(raw: string): string {
+  return String(raw || '')
+    .replace(/[^A-Za-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+}
+
+/**
  * Pure TypeScript port of live Rev 41..49 + REV41-META-CACHE `Prepare Direct Request` `sanitizeRequest`.
  */
 export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): SanitizeProviderRequestOutput {
@@ -614,7 +625,8 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
       req.prompt_cache_key = rawCk.slice(0, 64);
       req.prompt_cache_retention = '24h';
     }
-    const outConvId = fam === 'grok' ? String(cacheKey || convId || execId || '') : convId;
+    const rawGrokConvId = String(cacheKey || convId || execId || '');
+    const outConvId = fam === 'grok' ? sanitizeGrokConvId(rawGrokConvId) : convId;
     const headers: Record<string, string> = {};
     if (fam === 'grok' && outConvId) headers['x-grok-conv-id'] = outConvId;
     return {

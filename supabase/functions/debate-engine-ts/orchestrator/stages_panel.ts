@@ -4319,8 +4319,8 @@ export async function stageJudgeContradiction(
   const build = buildJudgeContradictionRequests({
     run_token: cp.run_token,
     rounds: cp.rounds,
-    enforcer: primaryEnf ? { api_model: primaryEnf.api_model, max_tokens: seatMaxTokens(primaryEnf) } : null,
-    enforcer2: secondEnf ? { api_model: secondEnf.api_model, max_tokens: seatMaxTokens(secondEnf) } : null,
+    enforcer: primaryEnf ? { api_model: primaryEnf.api_model, fam: primaryEnf.fam, max_tokens: seatMaxTokens(primaryEnf) } : null,
+    enforcer2: secondEnf ? { api_model: secondEnf.api_model, fam: secondEnf.fam, max_tokens: seatMaxTokens(secondEnf) } : null,
     panelJudgments: cp.panel_judgments.map(j => ({ seat: j.seat, verdict_raw: j.raw_text })),
     qrQa: (cp.qr_result?.agree_pairs as unknown as Parameters<typeof buildJudgeContradictionRequests>[0]['qrQa']) || undefined,
     preCloseEnforcerRows: (cp.close_enforcer?.rows as unknown as Parameters<typeof buildJudgeContradictionRequests>[0]['preCloseEnforcerRows']) || undefined,
@@ -4337,6 +4337,10 @@ export async function stageJudgeContradiction(
   const replies: JudgeContradictionReplyInput[] = await Promise.all(
     build.copies.map(async copySpec => {
       const targetSeat = copySpec.copy === 2 && secondEnf ? secondEnf : primaryEnf!;
+      const cacheKey =
+        copySpec.copy === 2
+          ? `${cp.run_token}:close_enforcer_c2:${targetSeat.seat}`
+          : `${cp.run_token}:close_enforcer:${targetSeat.seat}`;
       try {
         const res = await transports.llm.call({
           stage: `JUDGE_CONTRADICTION_COPY_${copySpec.copy}`,
@@ -4346,8 +4350,8 @@ export async function stageJudgeContradiction(
           max_tokens: copySpec.max_tokens,
           temperature: copySpec.temperature,
           timeout_ms: PANEL_CALL_TIMEOUT_MS,
-          cache_key: `${cp.run_token}:judge_contradiction:${targetSeat.seat}`,
-          conv_id: `${cp.run_token}:judge_contradiction:${targetSeat.seat}`,
+          cache_key: cacheKey,
+          conv_id: cacheKey,
           messages: copySpec.messages,
         });
         newCosts.push(toCallCostEntry(`JUDGE_CONTRADICTION_COPY_${copySpec.copy}`, targetSeat.seat, targetSeat.api_model, res));

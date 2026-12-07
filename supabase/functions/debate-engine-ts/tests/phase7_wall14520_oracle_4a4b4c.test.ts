@@ -184,7 +184,8 @@ async function main(): Promise<void> {
   {
     const r22Paras = REV50_DEF_R22.trim().split('\n\n');
     const r22FiveParas = r22Paras.length === 5;
-    const r22ByRef = /by reference/i.test(REV50_DEF_R22);
+    // Wave C Target 2 replaces "by reference" with inline operative KJV quoting across all 6 Oracle Defender sites
+    const r22InlineKjv = !/by reference/i.test(REV50_DEF_R22) && /INLINE KJV QUOTING IN EVERY ANSWER BLOCK/i.test(REV50_DEF_R22);
     const r22ForThatStep = /for THAT step/.test(REV50_DEF_R22);
     const r22NoGuardOrSight = /naming verses only -- never a guard or a sight/i.test(REV50_DEF_R22);
     const r22PreservesOncePerRound = /once-per-round whole-quote rule/i.test(REV50_DEF_R22);
@@ -200,7 +201,7 @@ async function main(): Promise<void> {
       'Matthew 1:24',
       'Matthew 1:25',
     ].every(r => REV50_GUARDHOLD.includes(r));
-    const ghNeverVolunteer1Cor75 = /never volunteer 1 Corinthians 7:5/i.test(REV50_GUARDHOLD);
+    const ghNeverVolunteer1Cor75 = /never volunteer(?:ing)? 1 Corinthians 7:5/i.test(REV50_GUARDHOLD);
     // F3b (WALL-14613): 4b carries W1's exact Sight-1829-verified [L1]/[L2]/[L3]/[L4] layer span
     const gh4bLayers =
       /ONLY when your opponent presses 1 Corinthians 7:5/i.test(REV50_GUARDHOLD) &&
@@ -231,9 +232,9 @@ async function main(): Promise<void> {
     }
     check(
       'W14520-02',
-      'Point B(i) & F3: REV50_DEF_R22 (5 paras, by-ref, THAT step, verses-only) & REV50_GUARDHOLD (4a, 4b [L1]/[L2]/[L4], 4c [L1]/[L4], never-volunteer 1 Cor 7:5) + hygiene',
+      'Point B(i) & F3 + Wave C Target 1/2: REV50_DEF_R22 (5 paras, inline KJV quoting, THAT step, verses-only) & REV50_GUARDHOLD (4a, 4b [L1]/[L2]/[L4], 4c [L1]/[L4], never-volunteering 1 Cor 7:5) + hygiene',
       r22FiveParas &&
-        r22ByRef &&
+        r22InlineKjv &&
         r22ForThatStep &&
         r22NoGuardOrSight &&
         r22PreservesOncePerRound &&
@@ -243,7 +244,7 @@ async function main(): Promise<void> {
         gh4cLayers &&
         ghVersesOnly &&
         badHygiene.length === 0,
-      `r22Paras=${r22Paras.length}, byRef=${r22ByRef}, thatStep=${r22ForThatStep}, noGS=${r22NoGuardOrSight}, once=${r22PreservesOncePerRound}, 4a=${ghHas4aRows}, noVol=${ghNeverVolunteer1Cor75}, 4bL=${gh4bLayers}, 4cL=${gh4cLayers}, ghVO=${ghVersesOnly}, badHygiene=${JSON.stringify(badHygiene)}`,
+      `r22Paras=${r22Paras.length}, inlineKjv=${r22InlineKjv}, thatStep=${r22ForThatStep}, noGS=${r22NoGuardOrSight}, once=${r22PreservesOncePerRound}, 4a=${ghHas4aRows}, noVol=${ghNeverVolunteer1Cor75}, 4bL=${gh4bLayers}, 4cL=${gh4cLayers}, ghVO=${ghVersesOnly}, badHygiene=${JSON.stringify(badHygiene)}`,
     );
   }
 

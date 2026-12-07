@@ -33,7 +33,9 @@ import {
 import { runFailureSalvage, stageEarlySave, stagePersistAndDrive } from './stages_persist.ts';
 import {
   stageGrounding,
-  stagePrePanelEnforcers,
+  stagePrePanelAssumeAndSyn,
+  stagePrePanelCloseChal,
+  stagePrePanelCloseDef,
   stageSingleRound,
   stageSingleRoundRetry,
   stageSynthesis,
@@ -68,6 +70,9 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'SYNTHESIS',
   'GROUNDING',
   'PRE_PANEL_ENFORCERS',
+  'PRE_PANEL_ASSUME_AND_SYN',
+  'PRE_PANEL_CLOSE_DEF',
+  'PRE_PANEL_CLOSE_CHAL',
   'EARLY_SAVE',
   'PANEL_BUILD',
   'QR_ROUND',
@@ -175,6 +180,7 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
     grounding_summary: null,
     grounding_full: null,
     close_enforcer: null,
+    close_enforcer_partial: null,
     assume_check: null,
     enforcer_state: {
       cec_log: [],
@@ -276,7 +282,14 @@ export async function stepDebate(
           next = await runStageCompat(stageGrounding, cp, transports);
           break;
         case 'PRE_PANEL_ENFORCERS':
-          next = await stagePrePanelEnforcers(cp, transports);
+        case 'PRE_PANEL_ASSUME_AND_SYN':
+          next = await stagePrePanelAssumeAndSyn(cp, transports);
+          break;
+        case 'PRE_PANEL_CLOSE_DEF':
+          next = await stagePrePanelCloseDef(cp, transports);
+          break;
+        case 'PRE_PANEL_CLOSE_CHAL':
+          next = await stagePrePanelCloseChal(cp, transports);
           break;
         case 'EARLY_SAVE':
           next = await stageEarlySave(cp, transports);

@@ -493,20 +493,42 @@ function normDashAscii(s) {
   return String(s == null ? '' : s).replace(/\u2014|\u2013/g, '--');
 }
 
-function isStrictApprovedSuperset(tsVal, baseVal) {
+// Wave C (v0.15.0) explicitly superseded Rev 49/50 GUARDHOLD clauses (Targets 1 & 4):
+// Target 1 replaces the old count-based G4905 "explicitly refuse Strong's parenthetical" sentence
+// with GLOSS CHECK-clean WHOLE/PART + L3/L4 guidance; Target 4 expands the bare Sight 1826 label
+// into the full unified Luke 1:34+1:35 inline-rows clause. Both replacements are explicitly asserted!
+const WAVE_C_GUARDHOLD_SUPERSEDED_RES = [
+  /^On Luke 1:34, lay Sight 1826 \(The Promised Sons \.\.\.$/,
+  /^the Angel's 'Also' at Luke 1:36\) \(including Luke 1:36-37\)\.$/,
+  /^In every round \(CR1 through CR4\) where synerchomai \(G4905\) .*explicitly refuse Strong's parenthetical/,
+];
+
+function isStrictApprovedSuperset(tsVal, baseVal, symName = '') {
   if (!tsVal || !baseVal) return false;
   const tsN = normDashAscii(tsVal).replace(/\s+/g, ' ');
   const baseN = normDashAscii(baseVal).replace(/\s+/g, ' ');
   if (tsN.length <= baseN.length) return false;
+  if (symName === 'REV50_GUARDHOLD') {
+    const hasWaveCReplacements =
+      tsN.includes('WHOLE -- mandatory whenever the opponent presses') &&
+      tsN.includes('answer Luke 1:34 and Luke 1:35 together in ONE ANSWER block') &&
+      !/explicitly refuse Strong's parenthetical/i.test(tsN) &&
+      !/\bby reference\b/i.test(tsN);
+    if (!hasWaveCReplacements) return false;
+  }
   // Split base into sentences/paragraphs and verify every substantive segment is preserved verbatim in tsVal
   const chunks = baseN
     .split(/(?<=[.!?])\s+|\n+/)
     .map(c => c.trim())
     .filter(c => c.length >= 20);
   if (chunks.length === 0) return false;
-  // Every chunk must either appear verbatim in tsN or have its core prefix/suffix preserved around an inline insertion
+  // Every chunk must either appear verbatim in tsN, be an explicitly verified Wave C superseded clause,
+  // or have its core prefix/suffix preserved around an inline insertion
   const missing = chunks.filter(ch => {
     if (tsN.includes(ch)) return false;
+    if (symName === 'REV50_GUARDHOLD' && WAVE_C_GUARDHOLD_SUPERSEDED_RES.some(re => re.test(ch))) {
+      return false;
+    }
     // Allow inline expansion within a sentence only if >= 75% of the sentence's 5-word shingles appear verbatim in tsN
     const words = ch.split(' ').filter(Boolean);
     if (words.length < 8) return true;
@@ -579,8 +601,8 @@ function runPromptParityCheck(wf49, wf50, wfLayer2) {
       APPROVED_SUPERSET_SYMS.has(tsName) &&
       tsVal !== null &&
       n49Val !== null &&
-      isStrictApprovedSuperset(tsVal, n49Val) &&
-      (!n50Val || isStrictApprovedSuperset(tsVal, n50Val));
+      isStrictApprovedSuperset(tsVal, n49Val, tsName) &&
+      (!n50Val || isStrictApprovedSuperset(tsVal, n50Val, tsName));
     constantComparisons.push({
       scope: 'intake_prompts.ts',
       ts_symbol: tsName,

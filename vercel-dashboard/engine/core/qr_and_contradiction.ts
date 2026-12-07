@@ -20,6 +20,13 @@ export type DebateSide = 'DEFENDER' | 'CHALLENGER';
 export type QrSide = 'defender' | 'challenger';
 export type QrForm = 'MEANING' | 'FIT' | 'AGREE';
 
+import { buildCloseEnforcerMessages } from '../prompts/intake_prompts.ts';
+
+function isGrokEnforcerSeat(fam?: string | null, apiModel?: string | null): boolean {
+  if (String(fam || '').toLowerCase() === 'grok') return true;
+  return /^(?:x-ai\/)?grok-/i.test(String(apiModel || '').trim());
+}
+
 export interface DebateRoundsInput {
   CR1?: string | null;
   DR1?: string | null;
@@ -821,8 +828,8 @@ function extractJudgeContradictionCandidates(
 export interface BuildJudgeContradictionInput {
   run_token?: string | null;
   rounds: DebateRoundsInput;
-  enforcer: { api_model: string; max_tokens?: number | null } | null;
-  enforcer2?: { api_model: string; max_tokens?: number | null } | null;
+  enforcer: { api_model: string; fam?: string | null; max_tokens?: number | null } | null;
+  enforcer2?: { api_model: string; fam?: string | null; max_tokens?: number | null } | null;
   panelJudgments: Array<{ seat: string; verdict_raw: string }>;
   singleJudgeVerdictRaw?: string | null;
   qrQa?: ExtractJudgeContradictionCandidatesInput['qrQa'];
@@ -890,8 +897,6 @@ export function buildJudgeContradictionRequests(
     return 'a judge';
   };
 
-  const renderRound = (lab: string, k: keyof DebateRoundsInput) =>
-    `=== [${lab}] ===\n${String(F[k] || '').trim() || '(no text)'}`;
   const renderLinks = (sd: DebateSide) =>
     links[sd].length
       ? links[sd].map(n => `${sd === 'DEFENDER' ? 'D' : 'C'}${n} = LINK ${n}`).join(', ')
@@ -929,43 +934,55 @@ export function buildJudgeContradictionRequests(
     })
     .join('\n');
 
-  const user =
+  const customFinalUser =
     JUDGE_CONTRADICTION_PROMPT +
     '\n\nCANDIDATES ALREADY NAMED (answer each one by its id):\n' +
     cl +
-    "\n\n######## THE DEFENDER ########\nThe defender's links: " +
+    "\n\nThe defender's links: " +
     renderLinks('DEFENDER') +
-    ' (its DECLARED CHAIN in [CR1]). Its closing round is [CR4].\n\n' +
-    (
-      [
-        ['CR1', 'CR1'],
-        ['CR2', 'CR2'],
-        ['CR3', 'CR3'],
-        ["CR4 -- THE DEFENDER'S CLOSING ROUND", 'CR4'],
-      ] as const
-    )
-      .map(([lab, k]) => renderRound(lab, k))
-      .join('\n\n') +
-    "\n\n######## THE CHALLENGER ########\nThe challenger's links: " +
+    ' (its DECLARED CHAIN in [CR1]). Its closing round is [CR4].' +
+    "\nThe challenger's links: " +
     renderLinks('CHALLENGER') +
-    ' (its LINK blocks in [DR3]). Its closing round is [DR4].\n\n' +
-    (
-      [
-        ['DR1', 'DR1'],
-        ['DR2', 'DR2'],
-        ['DR3', 'DR3'],
-        ["DR4 -- THE CHALLENGER'S CLOSING ROUND", 'DR4'],
-      ] as const
-    )
-      .map(([lab, k]) => renderRound(lab, k))
-      .join('\n\n');
+    ' (its LINK blocks in [DR3]). Its closing round is [DR4].' +
+    '\n\nAll eight debate rounds ([CR1]-[CR4], [DR1]-[DR4]) are already provided in the transcript above.';
 
-  const messages: ChatMessage[] = [
-    { role: 'system', content: JUDGE_CONTRADICTION_SYSTEM_PROMPT },
-    { role: 'user', content: user },
-  ];
-  const mt1 = Math.max(Number(input.enforcer.max_tokens) || 0, 16000);
+  const roundsMap = {
+    CR1: String(F.CR1 || ''),
+    DR1: String(F.DR1 || ''),
+    CR2: String(F.CR2 || ''),
+    DR2: String(F.DR2 || ''),
+    CR3: String(F.CR3 || ''),
+    DR3: String(F.DR3 || ''),
+    CR4: String(F.CR4 || ''),
+    DR4: String(F.DR4 || ''),
+  };
+  const copy1Layout: '2msg' | '4msg' = isGrokEnforcerSeat(input.enforcer.fam, input.enforcer.api_model)
+    ? '4msg'
+    : '2msg';
   const m2 = input.enforcer2?.api_model || input.enforcer.api_model;
+  const copy2Fam = input.enforcer2?.api_model ? input.enforcer2.fam : input.enforcer.fam;
+  const copy2Layout: '2msg' | '4msg' = isGrokEnforcerSeat(copy2Fam, m2) ? '4msg' : '2msg';
+
+  const copy1Messages: ChatMessage[] = buildCloseEnforcerMessages({
+    side: 'DEFENDER',
+    rounds: roundsMap,
+    candidates: [],
+    layout: copy1Layout,
+    customFinalUser,
+  }).map(m => ({ role: m.role as ChatMessage['role'], content: m.content }));
+
+  const copy2Messages: ChatMessage[] =
+    copy2Layout === copy1Layout
+      ? copy1Messages
+      : buildCloseEnforcerMessages({
+          side: 'DEFENDER',
+          rounds: roundsMap,
+          candidates: [],
+          layout: copy2Layout,
+          customFinalUser,
+        }).map(m => ({ role: m.role as ChatMessage['role'], content: m.content }));
+
+  const mt1 = Math.max(Number(input.enforcer.max_tokens) || 0, 16000);
   const mt2 = input.enforcer2?.api_model
     ? Math.max(Number(input.enforcer2.max_tokens) || 0, 16000)
     : mt1;
@@ -978,7 +995,7 @@ export function buildJudgeContradictionRequests(
     links,
     cands: extracted.cands,
     missing_rounds: miss,
-    user_prompt: user,
+    user_prompt: customFinalUser,
     run_token: runToken,
     copies: [
       {
@@ -986,14 +1003,14 @@ export function buildJudgeContradictionRequests(
         model: input.enforcer.api_model,
         max_tokens: mt1,
         temperature: 0,
-        messages,
+        messages: copy1Messages,
       },
       {
         copy: 2,
         model: m2,
         max_tokens: mt2,
         temperature: t2,
-        messages,
+        messages: copy2Messages,
       },
     ],
   };
