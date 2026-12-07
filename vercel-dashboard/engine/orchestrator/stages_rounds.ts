@@ -8,8 +8,6 @@ import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.t
 import {
   auditDefenderNewVerses,
   auditL2VerseBinding,
-  checkPlyRequiredVerses,
-  checkSynerchomai4b,
   computeOpenPressesWithR3,
   computePressedWithR3,
   evaluateDebaterResendGate,
@@ -27,8 +25,6 @@ import {
   isMatt118SpiritOriginBlock,
   parseDeclaredLinks,
   parsePlyAnswerBlocks,
-  WALL_14431_REQ_2C,
-  WALL_14431_REQ_3C,
   type L2TagAuditItem,
 } from '../core/round_audit.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
@@ -872,24 +868,49 @@ export async function stageSingleRound(
   let d4UnaddressedCount = 0;
   if ((roundKey === 'D3' || roundKey === 'D4') && isOracle) {
     const oppRounds = [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3];
+    // WALL-14602 Point B(ii): extract active served guard rule_nums and strictly filtered sight IDs
+    const servedGuardNums = (cp.arsenal?.guards || [])
+      .map(g => Number(g.rule_num))
+      .filter(Number.isFinite);
+    const servedSightIds = [
+      ...(cp.arsenal?.conclusions || [])
+        .filter(c => {
+          const rec = c as { kind?: unknown; status?: unknown; sight_number?: unknown };
+          return (
+            String(rec.kind || '').toUpperCase() === 'SIGHT' ||
+            String(rec.status || '').toUpperCase().startsWith('SIGHT/') ||
+            rec.sight_number != null
+          );
+        })
+        .map(c => Number((c as { sight_number?: unknown; id?: unknown }).sight_number ?? c.id)),
+      ...(cp.arsenal_raw?.sight_links || []).map(sl =>
+        Number((sl as { sight_number?: unknown; id?: unknown }).sight_number ?? (sl as { id?: unknown }).id),
+      ),
+      ...(cp.arsenal_raw?.served_labels || []).map(lbl => {
+        const m = String(lbl || '').match(/^S-(\d+)$/i);
+        return m ? Number(m[1]) : NaN;
+      }),
+    ].filter(Number.isFinite);
+
     oracleReqTelemetry = evaluateOracleRequiredVerseResend(finalText, {
       round: roundKey,
       oracle: true,
       ply_resend: cp.flags.ply_resend,
       enforceResend: false,
       oppRounds,
+      servedGuardNums,
+      servedSightIds,
     });
-    // Explicitly exercise parsePlyAnswerBlocks / checkPlyRequiredVerses / checkSynerchomai4b / isMatt118SpiritOriginBlock
+    // Reuse single-pass oracleReqTelemetry results (avoids running checkPlyRequiredVerses / checkSynerchomai4b twice)
     const plyBlocks = parsePlyAnswerBlocks(finalText);
     const matt118SpiritCount = plyBlocks.filter(b => b.ref === 'Matthew 1:18' && isMatt118SpiritOriginBlock(b)).length;
-    const directReq = checkPlyRequiredVerses(
-      finalText,
-      roundKey === 'D3' ? [WALL_14431_REQ_3C] : [WALL_14431_REQ_2C, WALL_14431_REQ_3C],
-    );
-    const directSyn4b = checkSynerchomai4b(finalText, oppRounds);
+    const directReq = oracleReqTelemetry.findings;
+    const directSyn4b = oracleReqTelemetry.synerchomai_4b;
     if (directReq.length || directSyn4b.length) {
+      const reqDetails = directReq.map(f => `${f.rule}@${f.ref}:${f.missing.join(',')}`).join('; ');
+      const synDetails = directSyn4b.map(f => `${f.rule}@${f.ref}${f.missing?.length ? ':' + f.missing.join(',') : ''}`).join('; ');
       roundAuditNotes.push(
-        `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only) -- req_missing=${directReq.length}; synerchomai_4b=${directSyn4b.length}; matt118_spirit_blocks=${matt118SpiritCount}]`,
+        `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}]`,
       );
     }
     if (roundKey === 'D4') {
