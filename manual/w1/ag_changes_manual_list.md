@@ -143,6 +143,20 @@ The n8n flow at Revision 49 (Main `3bfffdc6`, Direct LLM Call `21648130`) stays 
   - REV49-7 (Argon Gemini cache), deferred.
 - **Source:** rows 397, 406, 412.
 
+### 16. Parts 14.0, 15.0, 16.0 (Regrade v476, Verifying a change v447, Troubleshooting v405) (W4 N2, Wall 14531)
+- **14.0 Regrade:** no change unless the TS commit e4f6772e has a regrade path. It is read at drafting. If TS has none, one line: "Regrade runs on the n8n backup only."
+- **15.0 Verifying a change:** change. For a TS change, the checks are:
+  - `/api/debate/health` `service_version`;
+  - the 43 of 43 runtime mirror parity between `supabase/functions/debate-engine-ts/` and `vercel-dashboard/lib/debate-engine-ts/`;
+  - the `manifest_sha256_16`;
+  - the Vercel deployment READY with rootDirectory `vercel-dashboard`.
+  Source: rows 410; Wall 14509.
+- **16.0 Troubleshooting:** change. TS symptoms to add:
+  - a Vercel HTTP 508 loop: the step chain goes through `odv1_chain_ts_step`;
+  - a run that stops short of `stage_cursor = 'DONE'`: read `debate_checkpoints`;
+  - a missing Vault `ts_engine_auth_token`: `dash_launch_odv1` refuses with its message.
+  Source: rows 403, 405; live `dash_launch_odv1`.
+
 ### Not an engine manual change
 - the_wall_manual v25 (row 409) is the Wall manual, not the engine manual. No engine manual part names the AAR format, so no engine part changes for it.
 
@@ -160,6 +174,7 @@ The n8n flow at Revision 49 (Main `3bfffdc6`, Direct LLM Call `21648130`) stays 
 11. 11.x.
 12. 12.0.
 13. 13.0.
-14. 17.x.
+14. 14.0 to 16.0.
+15. 17.x.
 
 Each draft is read against the live code or commit first (TS commit e4f6772e; n8n Main `3bfffdc6`), not from the ledger alone.
