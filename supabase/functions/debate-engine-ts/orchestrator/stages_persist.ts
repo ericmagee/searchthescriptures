@@ -1050,11 +1050,10 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     synthesis: synthesisText,
     review_notes: reviewNotes,
     citation_check: cp.grounding_full?.citation_check || cp.grounding_summary || null,
-    citation_block:
-      typeof cp.grounding_full?.citation_check?.citation_block === 'string' &&
-      cp.grounding_full.citation_check.citation_block.trim()
-        ? cp.grounding_full.citation_check.citation_block
-        : null,
+    // Wave B v2 (`WALL-14689` `(c)`): leave top-level `debate_results.citation_block` NULL so
+    // live Postgres `derive_debate_outcome` stays sole writer of citation-block verdicts
+    // (the KJV citation check report text lives inside `citation_check.citation_block`).
+    citation_block: null,
     claude_model: cp.seats?.defender?.api_model || cp.request?.defender?.engine || 'unknown',
     engine_model: cp.seats?.challenger?.api_model || cp.request?.challenger?.engine || 'unknown',
     defender_engine: cp.request?.defender?.engine || 'unknown',
@@ -1309,10 +1308,11 @@ export async function stagePersistAndDrive(
     }
     debateId = savedRow.debate_id;
   } else if (typeof transports.db.updateDebateRowPostPanel === 'function') {
-    // Wave B (`BUG-TS4-8`): when `debate_id` was inserted before panel judging at `EARLY_SAVE`,
-    // update post-panel columns (`defender_chain_mark`, `challenger_chain_mark`, `conceded_split`,
-    // `citation_block`, `independent_verdict_raw`, `judge_model`, and final `review_notes`).
-    await transports.db.updateDebateRowPostPanel({
+    // Wave B (`BUG-TS4-8`, v2 `WALL-14689` `(c)` + W4 `N2`): when `debate_id` was inserted
+    // before panel judging at `EARLY_SAVE`, update post-panel columns (`defender_chain_mark`,
+    // `challenger_chain_mark`, `conceded_split`, `independent_verdict_raw`, `judge_model`, and
+    // final `review_notes`). Leaves `citation_block` strictly to `derive_debate_outcome`.
+    const updRes = await transports.db.updateDebateRowPostPanel({
       p_debate_id: debateId,
       p_defender_chain_mark:
         typeof finalRowBody.defender_chain_mark === 'string' ? finalRowBody.defender_chain_mark : null,
@@ -1322,8 +1322,6 @@ export async function stagePersistAndDrive(
         finalRowBody.conceded_split && typeof finalRowBody.conceded_split === 'object'
           ? (finalRowBody.conceded_split as Record<string, unknown>)
           : null,
-      p_citation_block:
-        typeof finalRowBody.citation_block === 'string' ? finalRowBody.citation_block : null,
       p_independent_verdict_raw:
         typeof finalRowBody.independent_verdict_raw === 'string' ? finalRowBody.independent_verdict_raw : null,
       p_judge_model:
@@ -1331,6 +1329,14 @@ export async function stagePersistAndDrive(
       p_review_notes:
         typeof finalRowBody.review_notes === 'string' ? finalRowBody.review_notes : null,
     });
+    if (updRes && typeof updRes === 'object') {
+      const rec = updRes as { ok?: unknown; skipped?: unknown };
+      if (rec.skipped === 'rpc_not_found') {
+        console.warn('[debate-engine-ts] odv1_update_debate_row_post_panel skipped (rpc_not_found)');
+      } else if (rec.ok !== true) {
+        throw new Error(`FAIL-CLOSED: odv1_update_debate_row_post_panel failed: ${JSON.stringify(updRes)}`);
+      }
+    }
   }
 
   // 1. odv1_record_panel_substitution

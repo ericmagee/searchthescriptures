@@ -1,22 +1,27 @@
 #!/usr/bin/env node
 /**
- * Section 27 Stored-Fixture Replay for Offline Wave B (debate-engine-ts v0.14.0)
+ * Section 27 Stored-Fixture Replay for Offline Wave B v2 (debate-engine-ts v0.14.0)
  *
- * Replays real stored production rows (strictly offline, zero network/DB writes):
- *   1. All 24 stored judgments in inputs/wave_b_8runs/judgments_8runs.json:
+ * Self-contained Git-tracked fixtures ONLY (tests/fixtures/wave_b_v0140/ -- ZERO inputs/ paths,
+ * runnable from any clean Git clone with 0 ENOENT errors; zero network/DB writes):
+ *   1. All 27 stored judgments in tests/fixtures/wave_b_v0140/judgments_27rows.json (1335-1355, 1359-1364):
  *      - 18/18 n8n rows byte-exact [AUDIT v61: ENGINE RESULT ...] match (incl. all 7 prior gap rows
  *        1336, 1338, 1339, 1343, 1345, 1346, 1352)
- *      - 6/6 TS rows (1353..1355, 1359..1361) derive exact WORD & stamp [AUDIT v61]
- *      - 0 false L_eff standing regressions across all 24 rows (incl. 1343, 1347, 1349)
- *   2. Real TS Run 4 (ODV1-mxdjayas-h6dcfkin, inputs/run_ts4/):
- *      - judgment_1363_sol.txt & judgment_1364_chatgpt.txt -> ert386 WORD: DEFENDER WINS stamped
- *      - judgment_1364_chatgpt.txt -> WALL-14668 pkgRCD cleans L22 FORCED, L133, L143, L147
- *      - unseated_alt3_neon.txt -> 0 false K-V, L_eff=4 COLLAPSED valid (0 false K-G7 / E-SCK)
- *      - unseated_alt1_ergo.txt -> K-V tagged side='CHALLENGER', verbatim CR3 cure PASS + neg control UNCURED
- *      - claude_r1.txt + result_meta.json (defender_r4) -> BUG-TS4-9 review_notes (declared_links=6, answers=21, 0 CR2/DR2 LRF)
- *      - engine_r3.txt (48 presses) + result_meta.json (challenger_r3) -> WALL-14679 (B) C3G 48/48 PASS
- *      - claude_r1.txt -> BUG-TS4-7 extractVersesForStrongTag unique per-tag local verse binding
- *   3. Offline SQL candidate/wave_b_v0140/enforcer_log_idempotent.sql hygiene & balance check.
+ *      - 9/9 TS rows (1353-1355, 1359-1364) derive exact WORD & stamp [AUDIT v61]
+ *      - WALL-14689 (a): Row 1354 (sol, BROKEN with stale CHALLENGE STANDING: SELF-SUPPORTED L=6 c=0
+ *        vs CHALLENGER CONCEDED LINKS: 5) derives challenge_standing=COLLAPSED -> WORD: UNDERDETERMINED
+ *        (NEVER CHALLENGER WINS!)
+ *      - 0 false L_eff standing regressions on stored rows 1343, 1347, 1349
+ *   2. Real TS Run 4 (ODV1-mxdjayas-h6dcfkin, tests/fixtures/wave_b_v0140/run4_bundle.json):
+ *      - 1363 (sol) & 1364 (chatgpt) from stored judgments_meta (PROP-DEPENDENT, 1) -> WORD: DEFENDER WINS
+ *      - 1364 (chatgpt) -> WALL-14668 pkgRCD cleans L22 FORCED, L133, L143, L147
+ *      - unseated_alt3_neon -> 0 false K-V, L_eff=4 COLLAPSED valid (0 false K-G7 / E-SCK)
+ *      - unseated_alt1_ergo -> K-V tagged side='CHALLENGER', verbatim CR3 cure PASS + neg control UNCURED
+ *      - BUG-TS4-9 review_notes -> CR1 declared_links=6, CR4 answers=21, 0 CR2/DR2 LRF
+ *      - WALL-14679 (B) C3G -> 48/48 consolidated MEANS [CR3] P1..P48 PASS
+ *      - BUG-TS4-7 extractVersesForStrongTag -> unique per-tag local verse binding (0 duplicates)
+ *      - WALL-14689 (c) citation_check.items -> live derive_debate_outcome schema + top-level citation_block=null
+ *   3. Offline SQL candidate/wave_b_v0140/enforcer_log_idempotent.sql hygiene & live-parity verification.
  */
 
 import fs from 'node:fs';
@@ -34,11 +39,13 @@ import {
   ert386,
   syncPostSendBackJudgmentLines,
 } from '../supabase/functions/debate-engine-ts/core/panel_pipeline.ts';
+import { applyErt386AndCpdSync } from '../supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts';
 import { buildRecordDebateRowBody } from '../supabase/functions/debate-engine-ts/orchestrator/stages_persist.ts';
 import {
   checkC3Presses,
   extractVersesForStrongTag,
   harvestPressesWithMeans,
+  scanAndVerifyCitations,
 } from '../supabase/functions/debate-engine-ts/orchestrator/stages_rounds.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -62,17 +69,21 @@ function readUtf8(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
 }
 
-console.log(`=== Wave B (v${SERVICE_VERSION}) Section 27 Stored-Fixture Replay ===\n`);
+console.log(`=== Wave B v2 (v${SERVICE_VERSION}) Section 27 Stored-Fixture Replay ===\n`);
 
 assertTrue('Version pin SERVICE_VERSION === 0.14.0', SERVICE_VERSION === '0.14.0', SERVICE_VERSION);
 
 // ---------------------------------------------------------------------------
-// 1. 24-Row Historical Judgment Replay (inputs/wave_b_8runs/judgments_8runs.json)
+// 1. 27-Row Historical Judgment Replay (tests/fixtures/wave_b_v0140/judgments_27rows.json)
 // ---------------------------------------------------------------------------
-console.log('\n## 1. 24-Row Historical ert386 & L_eff Parity Replay (inputs/wave_b_8runs/judgments_8runs.json)');
+console.log('\n## 1. 27-Row Historical ert386, Row 1354 Count-Derived Standing & L_eff Parity Replay');
+const items27 = JSON.parse(readUtf8('tests/fixtures/wave_b_v0140/judgments_27rows.json'));
 {
-  const items = JSON.parse(readUtf8('inputs/wave_b_8runs/judgments_8runs.json'));
-  assertTrue('Loaded 24 stored judgment rows', Array.isArray(items) && items.length === 24, `count=${items.length}`);
+  assertTrue(
+    'Loaded all 27 stored judgment rows (1335-1355, 1359-1364) from Git-tracked fixture',
+    Array.isArray(items27) && items27.length === 27,
+    `count=${items27.length}`,
+  );
 
   let n8nTotal = 0;
   let n8nExact = 0;
@@ -84,7 +95,7 @@ console.log('\n## 1. 24-Row Historical ert386 & L_eff Parity Replay (inputs/wave
   const targetStandingRows = new Set([1343, 1347, 1349]);
   let targetStandingErrors = 0;
 
-  for (const item of items) {
+  for (const item of items27) {
     const r = item.row;
     const raw = String(r.verdict_raw || '');
     const liveTags = [...raw.matchAll(/\[AUDIT v61: ENGINE RESULT[^\]]*\]/g)].map(m => m[0]);
@@ -99,7 +110,6 @@ console.log('\n## 1. 24-Row Historical ert386 & L_eff Parity Replay (inputs/wave
     if (liveTags.length > 0) {
       n8nTotal++;
       const expectedTag = liveTags[liveTags.length - 1];
-      // Strip the final live [AUDIT v61] tag to simulate pre-ert386 judgment text
       const stripped = raw.replace(/\n?\[AUDIT v61: ENGINE RESULT[^\]]*\]\s*$/, '');
       const got = ert386(stripped, r.judge_seat, fields);
       if (got.tag === expectedTag) {
@@ -133,8 +143,8 @@ console.log('\n## 1. 24-Row Historical ert386 & L_eff Parity Replay (inputs/wave
     `matched=[${gapMatched.sort((a, b) => a - b).join(',')}]`,
   );
   assertTrue(
-    '6/6 TS rows (1353..1355, 1359..1361) stamp valid [AUDIT v61: ENGINE RESULT] word',
-    tsTotal === 6 && tsOk === 6,
+    '9/9 TS rows (1353-1355, 1359-1364) stamp valid [AUDIT v61: ENGINE RESULT] word',
+    tsTotal === 9 && tsOk === 9,
     `ok=${tsOk}/${tsTotal}`,
   );
   assertTrue(
@@ -142,32 +152,64 @@ console.log('\n## 1. 24-Row Historical ert386 & L_eff Parity Replay (inputs/wave
     targetStandingErrors === 0,
     `errors=${targetStandingErrors}`,
   );
+
+  // WALL-14689 (a): Row 1354 (sol) stale CHALLENGE STANDING: SELF-SUPPORTED (L=6 c=0) vs CHALLENGER CONCEDED LINKS: 5
+  const row1354 = items27.find(x => x.row.id === 1354)?.row;
+  const out1354 = applyErt386AndCpdSync(
+    {
+      seat: 'sol',
+      fam: 'openai',
+      api_model: 'gpt-6.1-sol',
+      role: 'panel',
+      raw_text: String(row1354?.verdict_raw || ''),
+      framework_verdict: 'BROKEN',
+      defense_standing: 'SELF-SUPPORTED',
+      challenge_standing: 'SELF-SUPPORTED',
+      conceded_links: 0,
+      challenger_conceded_links: 5,
+      engine_result_word: null,
+      drv_items: [],
+      drv_uncured: 0,
+      drv_enforced_live: false,
+      removed: false,
+      removed_reason: null,
+      parse_failed: false,
+      failed_stage: null,
+      truncated: false,
+      sb_items: [],
+      sb_reply: null,
+      gate_items: [],
+      gate_reply: null,
+    },
+    null,
+    [],
+  );
+  assertTrue(
+    'WALL-14689 (a) Row 1354 (sol): stale CHALLENGE STANDING SELF-SUPPORTED vs 5 conceded -> derives COLLAPSED -> WORD: UNDERDETERMINED (not CHALLENGER WINS)',
+    Boolean(row1354) &&
+      out1354.challenge_standing === 'COLLAPSED' &&
+      out1354.engine_result_word === 'UNDERDETERMINED' &&
+      out1354.raw_text.includes('CHALLENGE STANDING COLLAPSED') &&
+      out1354.raw_text.includes('WORD: UNDERDETERMINED'),
+    `derivedChal=${out1354.challenge_standing} word=${out1354.engine_result_word}`,
+  );
 }
 
 // ---------------------------------------------------------------------------
-// 2. Real TS Run 4 (ODV1-mxdjayas-h6dcfkin, inputs/run_ts4/)
+// 2. Real TS Run 4 (ODV1-mxdjayas-h6dcfkin, tests/fixtures/wave_b_v0140/run4_bundle.json)
 // ---------------------------------------------------------------------------
-console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (inputs/run_ts4/)');
+console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (tests/fixtures/wave_b_v0140/run4_bundle.json)');
 {
-  const sol1363 = readUtf8('inputs/run_ts4/judgment_1363_sol.txt');
-  const chat1364 = readUtf8('inputs/run_ts4/judgment_1364_chatgpt.txt');
-  const neonRaw = readUtf8('inputs/run_ts4/unseated_alt3_neon.txt');
-  const ergoRaw = readUtf8('inputs/run_ts4/unseated_alt1_ergo.txt');
-  const cr1 = readUtf8('inputs/run_ts4/claude_r1.txt');
-  const cr2 = readUtf8('inputs/run_ts4/claude_r2.txt');
-  const dr1 = readUtf8('inputs/run_ts4/engine_r1.txt');
-  const dr2 = readUtf8('inputs/run_ts4/engine_r2.txt');
-  const cr3 = readUtf8('inputs/run_ts4/engine_r3.txt'); // Defender R3 in Run 4 dump
-  const rmRaw = JSON.parse(readUtf8('inputs/run_ts4/result_meta.json'));
-  const rm = Array.isArray(rmRaw) ? rmRaw[0] : rmRaw;
-  const dr3 = String(rm.challenger_r3 || '');
-  const cr4 = String(rm.defender_r4 || '');
-  const dr4 = String(rm.challenger_r4 || '');
+  const run4 = JSON.parse(readUtf8('tests/fixtures/wave_b_v0140/run4_bundle.json'));
+  const sol1363 = String(items27.find(x => x.row.id === 1363)?.row.verdict_raw || '');
+  const chat1364 = String(items27.find(x => x.row.id === 1364)?.row.verdict_raw || '');
+  const neonRaw = String(run4.unseated_alt3_neon || '');
+  const ergoRaw = String(run4.unseated_alt1_ergo || '');
+  const { CR1: cr1, CR2: cr2, CR3: cr3, CR4: cr4, DR1: dr1, DR2: dr2, DR3: dr3, DR4: dr4 } = run4.rounds;
 
-  // BUG-TS4-4 on Run 4 seated judges 1363 (sol) & 1364 (chatgpt) using ACTUAL stored judgments_meta.json fields (§27)
-  const jMeta = JSON.parse(readUtf8('inputs/run_ts4/judgments_meta.json'));
-  const m1363 = jMeta.find(r => r.id === 1363);
-  const m1364 = jMeta.find(r => r.id === 1364);
+  // BUG-TS4-4 on Run 4 seated judges 1363 (sol) & 1364 (chatgpt) using ACTUAL stored judgments_meta fields (§27)
+  const m1363 = run4.judgments_meta.find(r => r.id === 1363);
+  const m1364 = run4.judgments_meta.find(r => r.id === 1364);
   const e1363 = ert386(sol1363, m1363.judge_seat, {
     verdict_tag: m1363.verdict_tag,
     defense_standing: m1363.defense_standing,
@@ -183,7 +225,7 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (inputs/run_ts4/)');
     challenger_conceded_links: m1364.challenger_conceded_links,
   });
   assertTrue(
-    'BUG-TS4-4 Run 4 1363 (sol) & 1364 (chatgpt) from stored judgments_meta.json (PROP-DEPENDENT, 1) both derive WORD: DEFENDER WINS & stamp [AUDIT v61]',
+    'BUG-TS4-4 Run 4 1363 (sol) & 1364 (chatgpt) from stored judgments_meta (PROP-DEPENDENT, 1) both derive WORD: DEFENDER WINS & stamp [AUDIT v61]',
     m1363?.challenge_standing === 'PROP-DEPENDENT' &&
       m1363?.challenger_conceded_links === 1 &&
       m1364?.challenge_standing === 'PROP-DEPENDENT' &&
@@ -208,20 +250,20 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (inputs/run_ts4/)');
     `retractedForced=${synced1364.retracted_forced} updatedCards=${synced1364.updated_cards}`,
   );
 
-  // BUG-TS4-5 + L_eff on Run 4 unseated_alt3_neon.txt
+  // BUG-TS4-5 + L_eff on Run 4 unseated_alt3_neon
   const neonAudit = runDeterministicCureAudit(neonRaw, { rounds: { CR3: cr3, DR2: dr2 } });
   const neonKv = neonAudit.items.filter(it => it.rule === 'K-V');
   const neonKcs = checkStandingCountSync(neonRaw);
   const neonSck = scanSck624SelfCheck(neonRaw, 0, 3);
   assertTrue(
-    'BUG-TS4-5 + L_eff Run 4 unseated_alt3_neon.txt: 0 false K-V, 0 false K-G7 standing sync, 0 false E-SCK on L=4 c=3 (2 VOIDs)',
+    'BUG-TS4-5 + L_eff Run 4 unseated_alt3_neon: 0 false K-V, 0 false K-G7 standing sync, 0 false E-SCK on L=4 c=3 (2 VOIDs)',
     neonKv.length === 0 &&
       neonKcs.length === 0 &&
       !neonSck.some(it => it.rule === 'E-SCK' && /CHALLENGER/i.test(it.key)),
     `kv=${neonKv.length} kcs=${neonKcs.length} sck=${neonSck.length}`,
   );
 
-  // BUG-TS4-5 on Run 4 unseated_alt1_ergo.txt (side='CHALLENGER' + CR3 slice cure PASS + fabricated neg control UNCURED)
+  // BUG-TS4-5 on Run 4 unseated_alt1_ergo
   const ergoAudit = runDeterministicCureAudit(ergoRaw, { rounds: { CR3: cr3, DR2: dr2 } });
   const ergoKv = ergoAudit.items.filter(it => it.rule === 'K-V');
   const ergoPrem6 = ergoKv.find(it => Number(it.premise) === 6 || /6/.test(String(it.link)));
@@ -244,7 +286,7 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (inputs/run_ts4/)');
       )
     : null;
   assertTrue(
-    'BUG-TS4-5 Run 4 unseated_alt1_ergo.txt: K-V tagged CHALLENGER, verbatim CR3 Premise 6 cure PASSES, fabricated quote stays UNCURED',
+    'BUG-TS4-5 Run 4 unseated_alt1_ergo: K-V tagged CHALLENGER, verbatim CR3 Premise 6 cure PASSES, fabricated quote stays UNCURED',
     ergoKv.length >= 1 &&
       ergoKv.every(it => it.side === 'CHALLENGER') &&
       Boolean(ergoPrem6) &&
@@ -253,12 +295,12 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (inputs/run_ts4/)');
     `kvCount=${ergoKv.length} sides=${ergoKv.map(x => x.side).join(',')} good=${ergoGoodCure?.items[0]?.status} bad=${ergoBadCure?.items[0]?.status}`,
   );
 
-  // BUG-TS4-9 review_notes on Run 4 rounds
+  // BUG-TS4-9 review_notes + WALL-14689 (c) citation_check.items & citation_block=null on Run 4 rounds
   const fakeCp = {
-    run_token: 'ODV1-mxdjayas-h6dcfkin',
+    run_token: run4.run_token,
     created_at: '2026-12-07T12:00:00.000Z',
     request: {
-      topic: rm.topic || 'Run 4',
+      topic: run4.topic,
       defender: { engine: 'opus', profile: 'oracle' },
       challenger: { engine: 'sonnet', profile: 'plain' },
     },
@@ -267,6 +309,12 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (inputs/run_ts4/)');
     rounds: { CR1: cr1, DR1: dr1, CR2: cr2, DR2: dr2, CR3: cr3, DR3: dr3, CR4: cr4, DR4: dr4 },
     round_records: [],
     synthesis: '',
+    grounding_full: {
+      citation_check: {
+        ...run4.stored_citation_check,
+        items: [{ ref: 'Matthew 1:25', side: 'DEFENDER', round: 'R3', link: 1, load_bearing: true, status: 'MATCHES' }],
+      },
+    },
     panel_judgments: [],
     alt1_judgments: [],
     alt2_judgments: [],
@@ -285,7 +333,37 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (inputs/run_ts4/)');
     `decl6=${/declared_links=6\b/.test(notes)} ans21=${/answers=21\b/.test(notes)}`,
   );
 
-  // WALL-14679 (B) C3G checkC3Presses on Run 4 engine_r3 (48 presses) + challenger_r3
+  // WALL-14689 (c): stored Run 4 citation_check lacked items; Wave B v2 scanAndVerifyCitations emits derive_debate_outcome items & buildRecordDebateRowBody keeps citation_block=null
+  const r4CiteScan = scanAndVerifyCitations(
+    { CR3: cr3, DR3: dr3 },
+    [
+      { book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.' },
+      { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh,' },
+    ],
+    [
+      { book: 'Matthew', chapter: 1, verse: 25 },
+      { book: 'Romans', chapter: 1, verse: 3 },
+    ],
+  );
+  const hasLbR3 = r4CiteScan.items.some(
+    it =>
+      it.round === 'R3' &&
+      (it.side === 'DEFENDER' || it.side === 'CHALLENGER') &&
+      typeof it.link === 'number' &&
+      it.load_bearing === true &&
+      typeof it.status === 'string',
+  );
+  assertTrue(
+    'WALL-14689 (c) Run 4 citation_check.items restored (R3 load_bearing + link + side + status) and top-level citation_block === null',
+    !Array.isArray(run4.stored_citation_check?.items) &&
+      r4CiteScan.items.length >= 1 &&
+      hasLbR3 &&
+      body.citation_block === null &&
+      Array.isArray(body.citation_check?.items),
+    `r4Items=${r4CiteScan.items.length} hasLbR3=${hasLbR3} topCitationBlock=${String(body.citation_block)}`,
+  );
+
+  // WALL-14679 (B) C3G checkC3Presses on Run 4 CR3 (48 presses) + DR3
   const presses48 = harvestPressesWithMeans(cr3);
   const c3Res = checkC3Presses(dr3, presses48);
   assertTrue(
@@ -294,7 +372,7 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (inputs/run_ts4/)');
     `presses=${presses48.length} pass=${c3Res.pass} ok=${c3Res.ok.length} missing=${c3Res.missing.length}`,
   );
 
-  // BUG-TS4-7 extractVersesForStrongTag unique per-tag verse binding on Run 4 claude_r1.txt
+  // BUG-TS4-7 extractVersesForStrongTag unique per-tag verse binding on Run 4 CR1
   const r1Strongs = [...new Set([...cr1.matchAll(/\b([GH])0*(\d{2,5})\b/g)].map(m => `${m[1]}${m[2]}`))];
   let hasDupVerse = false;
   let boundDistinct = 0;
@@ -304,7 +382,7 @@ console.log('\n## 2. Real TS Run 4 Stored-Transcript Replay (inputs/run_ts4/)');
     if (vs.length > 0 && vs.length <= 4) boundDistinct++;
   }
   assertTrue(
-    'BUG-TS4-7 Run 4 claude_r1.txt extractVersesForStrongTag binds every [L2] Strong tag to <=4 unique local verses (0 duplicates)',
+    'BUG-TS4-7 Run 4 CR1 extractVersesForStrongTag binds every [L2] Strong tag to <=4 unique local verses (0 duplicates)',
     r1Strongs.length > 0 && !hasDupVerse && boundDistinct === r1Strongs.length,
     `strongs=${r1Strongs.length} bound=${boundDistinct} dup=${hasDupVerse}`,
   );
@@ -328,7 +406,7 @@ console.log('\n## 3. Offline SQL Migration Integrity (candidate/wave_b_v0140/enf
     }
   }
   assertTrue(
-    'SQL migration LF-only, 0 em/en, balanced parens, Anti_Neon_C1 session, idempotent DELETE, 7 post-panel cols & ASK 494 A2 grants',
+    'SQL migration LF-only, 0 em/en, balanced parens, live record_enforcer_log parity, 6 post-panel cols (no p_citation_block) & ASK 494 A2 grants',
     !cr &&
       !emEn &&
       bal === 0 &&
@@ -343,6 +421,8 @@ console.log('\n## 3. Offline SQL Migration Integrity (candidate/wave_b_v0140/enf
       sql.includes("'rows', v_inserted") &&
       sql.includes('DELETE FROM public.debate_enforcer_log') &&
       sql.includes('odv1_update_debate_row_post_panel') &&
+      !sql.includes('p_citation_block') &&
+      sql.includes('REVOKE ALL ON FUNCTION public.odv1_update_debate_row_post_panel(uuid, text, text, jsonb, text, text, text) FROM PUBLIC, anon, authenticated') &&
       sql.includes('TO service_role, lab_seat'),
     `bytes=${sql.length} bal=${bal}`,
   );

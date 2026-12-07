@@ -231,13 +231,15 @@ const baseCp = {
 
 const bodyWithBlock = buildRecordDebateRowBody(baseCp, false);
 const expectedBlock = String(ts2CitationCheck.citation_block || '');
+const savedCitationCheck = bodyWithBlock.citation_check as Record<string, unknown> | null;
 assert(
-  typeof bodyWithBlock.citation_block === 'string' &&
-    bodyWithBlock.citation_block === expectedBlock &&
+  bodyWithBlock.citation_block === null &&
+    typeof savedCitationCheck?.citation_block === 'string' &&
+    savedCitationCheck.citation_block === expectedBlock &&
     expectedBlock.includes('156') &&
     expectedBlock.includes('CITATION CHECK'),
-  `V11-3a: buildRecordDebateRowBody populates top-level citation_block matching real TS2 citation_check.citation_block (len=${expectedBlock.length})`,
-  `got=${typeof bodyWithBlock.citation_block}`,
+  `V11-3a: Wave B v2 WALL-14689(c) keeps KJV report in citation_check.citation_block (len=${expectedBlock.length}) while leaving top-level debate_results.citation_block null for derive_debate_outcome`,
+  `topLevel=${String(bodyWithBlock.citation_block)} nested=${typeof savedCitationCheck?.citation_block}`,
 );
 
 // Known-bad / null control (`operational_doc §27`): missing citation_block must store null cleanly
@@ -254,7 +256,7 @@ const cpNoBlock = {
 const bodyNoBlock = buildRecordDebateRowBody(cpNoBlock, false);
 assert(
   bodyNoBlock.citation_block === null,
-  'V11-3b: Known-bad control -- blank/missing citation_block cleanly persists null',
+  'V11-3b: Known-bad control -- top-level debate_results.citation_block remains null cleanly',
   `got=${String(bodyNoBlock.citation_block)}`,
 );
 

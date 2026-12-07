@@ -593,13 +593,12 @@ export interface DbTransport {
     judgments: JudgeSeatOutcome[];
   } | null>;
   recordDebateRow(payload: Record<string, unknown>): Promise<{ debate_id: string | number; ok?: boolean }>;
-  /** Wave B (`BUG-TS4-8`): updates post-panel `debate_results` columns (`citation_block`, chain marks, `conceded_split`, final `review_notes`) when `debate_id` was created at `EARLY_SAVE`. */
+  /** Wave B (`BUG-TS4-8`, v2 `WALL-14689` `(c)`): updates post-panel `debate_results` columns (chain marks, `conceded_split`, `independent_verdict_raw`, `judge_model`, final `review_notes`) when `debate_id` was created at `EARLY_SAVE`. Leaves `citation_block` solely to `derive_debate_outcome`. */
   updateDebateRowPostPanel?(payload: {
     p_debate_id: string | number;
     p_defender_chain_mark: string | null;
     p_challenger_chain_mark: string | null;
     p_conceded_split: Record<string, unknown> | null;
-    p_citation_block: string | null;
     p_independent_verdict_raw: string | null;
     p_judge_model: string | null;
     p_review_notes: string | null;

@@ -974,6 +974,10 @@ export function countVoidPremisesForSide(
       if (a > maxPremise) maxPremise = a;
       if (b > maxPremise) maxPremise = b;
     }
+    for (const tm of clean.matchAll(/\b(?:of|total|all|out\s+of)\s+(\d{1,2})\s+(?:listed\s+|charged\s+)?premises?\b/gi)) {
+      const n = Number(tm[1]);
+      if (n > maxPremise) maxPremise = n;
+    }
     for (const seg of clean.split(/(?=\bPremise\s+\d+\b)/i)) {
       if (!/\bVOID\b/.test(seg) || negVoidRe.test(seg)) continue;
       const vm = seg.match(
@@ -986,9 +990,10 @@ export function countVoidPremisesForSide(
 }
 
 /**
- * Wave B (`v0.14.0`): computes effective countable premise denominator `L_eff = L_raw - void_count`
- * without double-subtracting when the judge already wrote the post-VOID denominator (e.g. `L=4`
- * with 2 VOIDs out of 6 premises).
+ * Wave B (`v0.14.0`, tightened W4 `N4`): computes effective countable premise denominator
+ * `L_eff = L_raw - void_count` without double-subtracting when the judge already wrote the
+ * post-VOID denominator (`L_written <= total - voidCount`), and clamps partial subtractions
+ * (`L_written < total`) to `total - voidCount` so `L_eff` never double-subtracts.
  */
 export function computeEffectivePremiseDenominator(
   statedL: number | null,
@@ -997,8 +1002,10 @@ export function computeEffectivePremiseDenominator(
 ): number | null {
   if (statedL === null || !Number.isFinite(statedL)) return null;
   if (voidCount <= 0) return statedL;
-  if (maxPremise > 0 && statedL <= maxPremise - voidCount) {
-    return statedL;
+  if (maxPremise > 0) {
+    const netTotal = Math.max(0, maxPremise - voidCount);
+    if (statedL <= netTotal) return statedL;
+    if (statedL < maxPremise) return netTotal;
   }
   return Math.max(0, statedL - voidCount);
 }
@@ -2889,10 +2896,14 @@ export function evaluateCureReplySubstance(
     if (rule === 'K-V') {
       const premNum = Number(item.premise || (String(link).match(/\d+/) || ['0'])[0]);
       const rawSide = String(item.side || '').trim().toUpperCase();
+      const unquotedSideProbe = drvStripQ(`${String(item.line || '')} ${activeLine}`).replace(
+        /'[^'\n]{2,300}'/g,
+        ' ',
+      );
       const side =
         rawSide === 'CHALLENGER' || rawSide === 'DEFENDER'
           ? rawSide
-          : /\bCHALLENGER\b/i.test(`${String(item.line || '')} ${activeLine}`)
+          : /\bCHALLENGER\b/i.test(unquotedSideProbe)
             ? 'CHALLENGER'
             : 'DEFENDER';
       const premRound = side === 'CHALLENGER' ? rounds.CR3 || '' : rounds.DR2 || '';

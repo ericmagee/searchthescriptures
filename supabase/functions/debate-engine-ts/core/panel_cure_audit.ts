@@ -816,9 +816,11 @@ export function runDeterministicCureAudit(
       const hasNoVerbatim = /\bno\s+verbatim\s+quote\b|\bwithout\s+(?:a\s+)?verbatim\s+quote\b/i.test(rest);
       const hasKind = /\b(?:negation|universal|stronger|beyond|claim|not\s+make|overreach(?:ing)?|exclusiv(?:ity|e))\b/i.test(inspectText);
       if (!hasNoVerbatim && (!hasQuote || !hasKind)) {
-        const inferredSide: 'DEFENDER' | 'CHALLENGER' = /\bCHALLENGER\b/i.test(clean)
+        // W4 N3: strip quoted text before detecting DEFENDER/CHALLENGER side
+        const unquotedClean = drvStripQ(clean).replace(/'[^'\n]{2,300}'/g, ' ');
+        const inferredSide: 'DEFENDER' | 'CHALLENGER' = /\bCHALLENGER\b/i.test(unquotedClean)
           ? 'CHALLENGER'
-          : /\bDEFENDER\b/i.test(clean)
+          : /\bDEFENDER\b/i.test(unquotedClean)
             ? 'DEFENDER'
             : activeVoidSection || 'DEFENDER';
         pushItem(

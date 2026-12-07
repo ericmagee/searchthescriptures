@@ -30,6 +30,7 @@ import {
 } from '../core/panel_artifacts.ts';
 import type { CloseConConfirmedMeta, DeterministicCureAuditOptions, PressedWitnessMeta } from '../core/panel_cure_audit.ts';
 import {
+  deriveStandingForErt386,
   ert386,
   extractJudgeEnforcerItems,
   runAlternateMerge,
@@ -778,13 +779,21 @@ export function applyErt386AndCpdSync(
   if (outcome.removed || !outcome.raw_text) return outcome;
   const marks = [...(outcome.audit_marks || [])].filter(m => !m.includes('AUDIT v61: ENGINE RESULT'));
   const raw = String(outcome.raw_text || '');
+  // Wave B v2 (`WALL-14689`/`WALL-14690` `(a)`): derive standing from counts + L_eff before ert386
+  // so soft E-GCA(b) stale standing (e.g. row 1354 sol) never corrupts rd386 or saved standings.
+  const derivedDefStanding =
+    deriveStandingForErt386(raw, 'DEFENDER', outcome.defense_standing, outcome.conceded_links) ||
+    outcome.defense_standing;
+  const derivedChalStanding =
+    deriveStandingForErt386(raw, 'CHALLENGER', outcome.challenge_standing, outcome.challenger_conceded_links) ||
+    outcome.challenge_standing;
   const ert = ert386(
     raw,
     outcome.seat,
     {
       verdict_tag: outcome.framework_verdict,
-      defense_standing: outcome.defense_standing,
-      challenge_standing: outcome.challenge_standing,
+      defense_standing: derivedDefStanding,
+      challenge_standing: derivedChalStanding,
       conceded_links: outcome.conceded_links,
       challenger_conceded_links: outcome.challenger_conceded_links,
     },
@@ -810,6 +819,8 @@ export function applyErt386AndCpdSync(
   }
   return {
     ...outcome,
+    defense_standing: derivedDefStanding,
+    challenge_standing: derivedChalStanding,
     raw_text: ert.updatedRaw,
     engine_result_word: ert.word || outcome.engine_result_word || null,
     audit_marks: marks,

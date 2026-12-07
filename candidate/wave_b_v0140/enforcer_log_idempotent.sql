@@ -3,9 +3,9 @@
 --    (deletes prior debate_enforcer_log rows for the same debate_id before inserting p_rows,
 --    eliminating 3x-4x duplication across Failure Salvage and PERSIST_AND_DRIVE retries).
 -- 2. Add public.odv1_update_debate_row_post_panel(...) to persist post-panel debate_results
---    columns (defender_chain_mark, challenger_chain_mark, conceded_split, citation_block,
+--    columns (defender_chain_mark, challenger_chain_mark, conceded_split,
 --    independent_verdict_raw, judge_model, and final review_notes) when debate_id was created
---    at EARLY_SAVE, plus verify citation_block persistence.
+--    at EARLY_SAVE. Leaves debate_results.citation_block strictly to derive_debate_outcome.
 --
 -- Strictly offline staged SQL migration draft (NOT executed live).
 -- Operational Doc v152 section 20 & section 30: verify live prosrc before live execution and
@@ -38,11 +38,11 @@ BEGIN
       FROM information_schema.columns
      WHERE table_schema = 'public'
        AND table_name = 'debate_results'
-       AND column_name = 'citation_block'
+       AND column_name = 'conceded_split'
   ) INTO v_res_col_exists;
 
   IF NOT v_res_col_exists THEN
-    RAISE EXCEPTION 'Wave B pre-flight failed: public.debate_results.citation_block column not found';
+    RAISE EXCEPTION 'Wave B pre-flight failed: public.debate_results.conceded_split column not found';
   END IF;
 END $$;
 
@@ -147,14 +147,13 @@ REVOKE ALL ON FUNCTION public.record_enforcer_log(uuid, text, jsonb) FROM PUBLIC
 GRANT EXECUTE ON FUNCTION public.record_enforcer_log(uuid, text, jsonb) TO service_role, lab_seat;
 
 -- ---------------------------------------------------------------------------
--- 2. BUG-TS4-8: Persist post-panel debate_results columns + citation_block
+-- 2. BUG-TS4-8: Persist post-panel debate_results columns (leaving citation_block to derive_debate_outcome)
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.odv1_update_debate_row_post_panel(
   p_debate_id uuid,
   p_defender_chain_mark text DEFAULT NULL,
   p_challenger_chain_mark text DEFAULT NULL,
   p_conceded_split jsonb DEFAULT NULL,
-  p_citation_block text DEFAULT NULL,
   p_independent_verdict_raw text DEFAULT NULL,
   p_judge_model text DEFAULT NULL,
   p_review_notes text DEFAULT NULL
@@ -175,7 +174,6 @@ BEGIN
      SET defender_chain_mark = coalesce(nullif(btrim(p_defender_chain_mark), ''), defender_chain_mark),
          challenger_chain_mark = coalesce(nullif(btrim(p_challenger_chain_mark), ''), challenger_chain_mark),
          conceded_split = coalesce(p_conceded_split, conceded_split),
-         citation_block = coalesce(nullif(btrim(p_citation_block), ''), citation_block),
          independent_verdict_raw = coalesce(nullif(p_independent_verdict_raw, ''), independent_verdict_raw),
          judge_model = coalesce(nullif(btrim(p_judge_model), ''), judge_model),
          review_notes = coalesce(nullif(btrim(p_review_notes), ''), review_notes)
@@ -193,8 +191,8 @@ END
 $function$;
 
 -- ASK 494 A2 privilege fence preserved explicitly
-REVOKE ALL ON FUNCTION public.odv1_update_debate_row_post_panel(uuid, text, text, jsonb, text, text, text, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.odv1_update_debate_row_post_panel(uuid, text, text, jsonb, text, text, text, text) TO service_role, lab_seat;
+REVOKE ALL ON FUNCTION public.odv1_update_debate_row_post_panel(uuid, text, text, jsonb, text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.odv1_update_debate_row_post_panel(uuid, text, text, jsonb, text, text, text) TO service_role, lab_seat;
 
 -- Post-write verification inside the transaction
 DO $$

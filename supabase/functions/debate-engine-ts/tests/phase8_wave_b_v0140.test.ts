@@ -66,6 +66,7 @@ import {
   checkC3Presses,
   extractVersesForStrongTag,
   harvestPressesWithMeans,
+  scanAndVerifyCitations,
   stageGrounding,
 } from '../orchestrator/stages_rounds.ts';
 import { createLiveDbTransport } from '../orchestrator/transports.ts';
@@ -1145,22 +1146,44 @@ async function main(): Promise<void> {
   console.log('\n7. BUG-TS4-7 (L2CHK Pagination & Binding) + WALL-14679 (B) (C3G)');
   {
     const seenUrls: string[] = [];
+    const seenHeaders: Array<Record<string, string>> = [];
     const origFetch = globalThis.fetch;
-    globalThis.fetch = (async (input: string | URL | Request): Promise<Response> => {
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       seenUrls.push(url);
+      const hdrs: Record<string, string> = {};
+      if (init?.headers && typeof init.headers === 'object') {
+        for (const [k, v] of Object.entries(init.headers as Record<string, string>)) {
+          hdrs[k.toLowerCase()] = String(v);
+        }
+      }
+      seenHeaders.push(hdrs);
       const offMatch = url.match(/offset=(\d+)/);
       const offset = offMatch ? Number(offMatch[1]) : 0;
-      if (url.includes('strongs_number=in.')) {
-        const total = 1250;
-        const count = Math.max(0, Math.min(1000, total - offset));
-        const rows = Array.from({ length: count }, (_, idx) => ({
-          book: 'Matthew',
-          chapter: 1 + Math.floor((offset + idx) / 100),
-          verse: 1 + ((offset + idx) % 100),
-          strongs_number: 'G1080',
-        }));
-        return new Response(JSON.stringify(rows), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.includes('strongs_number=eq.')) {
+        if (url.includes('G3588')) {
+          return new Response(JSON.stringify([{ strongs_number: 'G3588' }]), {
+            status: 206,
+            headers: { 'Content-Type': 'application/json', 'Content-Range': '0-0/20417' },
+          });
+        }
+        if (url.includes('H853')) {
+          return new Response(JSON.stringify([{ strongs_number: 'H853' }]), {
+            status: 206,
+            headers: { 'Content-Type': 'application/json', 'Content-Range': '0-0/10936' },
+          });
+        }
+        if (url.includes('G99999')) {
+          return new Response('', {
+            status: 416,
+            headers: { 'Content-Range': '*/0' },
+          });
+        }
+        // Fail-closed test: missing numeric Content-Range
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'Content-Range': '*/*' },
+        });
       }
       if (url.includes('original_words')) {
         // Simulate 2,350 total rows for a single batch across 3 pages (1000, 1000, 350)
@@ -1192,25 +1215,37 @@ async function main(): Promise<void> {
         verse: i + 1,
       }));
       const owRows = await liveDb.readOriginalWords(twentyFiveVerses);
-      const scRows = await liveDb.readStrongCounts(['G1080']);
+      const scRows = await liveDb.readStrongCounts(['G3588', 'H853', 'G99999']);
+      let failClosedThrew = false;
+      try {
+        await liveDb.readStrongCounts(['G77777']);
+      } catch (err) {
+        if (/FAIL-CLOSED readStrongCounts/.test(String(err))) failClosedThrew = true;
+      }
       const owUrls = seenUrls.filter(u => u.includes('original_words') && u.includes('or='));
-      const scUrls = seenUrls.filter(u => u.includes('strongs_number=in.'));
+      const scHdrs = seenHeaders.filter(h => h.prefer === 'count=exact' && h.range === '0-0');
+      const g3588 = scRows.find(r => r.strongs_number === 'G3588');
+      const h853 = scRows.find(r => r.strongs_number === 'H853');
+      const g99999 = scRows.find(r => r.strongs_number === 'G99999');
       check(
         'WB-18',
-        'BUG-TS4-7 readOriginalWords batches <=20 verses & paginates 2,350 rows across 3 pages; readStrongCounts paginates 1,250 rows across 2 pages',
+        'WALL-14689 (b) readOriginalWords batches <=20 verses & paginates 2,350 rows; readStrongCounts uses exact Prefer:count=exact Range:0-0 (G3588=20417, H853=10936, 416->0) & fails closed on missing total',
         owRows.length === 2470 &&
-          scRows.length === 1250 &&
           owUrls.some(u => u.includes('offset=1000')) &&
           owUrls.some(u => u.includes('offset=2000')) &&
           owUrls.every(u => u.includes('order=book.asc,chapter.asc,verse.asc,word_position.asc')) &&
-          scUrls.some(u => u.includes('offset=1000')),
-        `ow=${owRows.length} sc=${scRows.length} owReqs=${owUrls.length} scReqs=${scUrls.length}`,
+          g3588?.token_count === 20417 &&
+          h853?.token_count === 10936 &&
+          g99999?.token_count === 0 &&
+          scHdrs.length >= 4 &&
+          failClosedThrew === true,
+        `ow=${owRows.length} G3588=${g3588?.token_count} H853=${h853?.token_count} zero=${g99999?.token_count} failClosed=${failClosedThrew}`,
       );
     } finally {
       globalThis.fetch = origFetch;
     }
 
-    // WB-19: extractVersesForStrongTag binds each [L2] Strong's tag to its OWN line/block unique verses + stageGrounding raw count aggregation
+    // WB-19: extractVersesForStrongTag binds each [L2] Strong's tag to its OWN local verse + per-tag local verse testing (wrong-verse H3045 on Matt 1:25 -> NOT COUNTED even though H3045 is in Gen 4:1!)
     const multiTagRound = [
       '[L1] Genesis 4:1 "And Adam knew Eve his wife; and she conceived." Genesis 4:1 repeats Genesis 4:1.',
       '[L2] Genesis 4:1 Hebrew yada (H3045) means sexual knowing.',
@@ -1221,17 +1256,18 @@ async function main(): Promise<void> {
       '[L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son."',
       '[L2] Matthew 1:25 Greek ginosko (G1097) is the union verb (G1097 occurs 99 verses and G1097 99 tokens).',
     ].join('\n');
+    const wrongVerseRound = '[L2] Matthew 1:25 Hebrew yada (H3045) cited wrongly on NT verse Matthew 1:25.';
     const vH3045 = extractVersesForStrongTag(multiTagRound, 'H3045');
     const vG4905 = extractVersesForStrongTag(multiTagRound, 'G4905');
     const vG1097 = extractVersesForStrongTag(multiTagRound, 'G1097');
 
     const cpGround = makeBaseCheckpoint({
       stage_cursor: 'GROUNDING',
-      rounds: { CR1: multiTagRound },
+      rounds: { CR1: multiTagRound, CR2: wrongVerseRound },
     });
     const trGround = makeMockTransports({
       db: {
-        async readKjvVerses() {
+        async readVersesByRefs() {
           return [
             { book: 'Genesis', chapter: 4, verse: 1, text: 'And Adam knew Eve his wife; and she conceived.' },
             { book: 'Matthew', chapter: 1, verse: 18, text: 'before they came together, she was found with child.' },
@@ -1258,24 +1294,32 @@ async function main(): Promise<void> {
     const afterGround = await stageGrounding(cpGround, trGround);
     const l2chk = String((afterGround.grounding_full?.citation_check as Record<string, unknown>)?.l2chk_block || '');
     const l2Items = (afterGround.grounding_full?.l2?.items || []) as Array<{
+      round?: string;
+      status?: string;
       words?: Array<{ w?: string }>;
       verses?: string[];
     }>;
-    const itemH3045 = l2Items.find(it => it.words?.some(w => w.w === 'H3045'));
+    const itemH3045Cr1 = l2Items.find(it => it.round === 'CR1' && it.words?.some(w => w.w === 'H3045'));
+    const itemH3045Cr2Wrong = l2Items.find(it => it.round === 'CR2' && it.words?.some(w => w.w === 'H3045'));
     const itemG4905 = l2Items.find(it => it.words?.some(w => w.w === 'G4905'));
     const itemG1097 = l2Items.find(it => it.words?.some(w => w.w === 'G1097'));
     check(
       'WB-19',
-      'BUG-TS4-7 extractVersesForStrongTag binds each [L2] tag to its own unique local verse (no duplicates, no wrong-tag bleed) + aggregates raw strongCountsRows',
+      'WALL-14689 (b) per-tag local verse testing: H3045 at Gen 4:1 COUNTED while H3045 wrongly on Matt 1:25 is NOT COUNTED (never borrows Gen 4:1 across rounds!) + raw count agg',
       vH3045.join(',') === 'Genesis 4:1' &&
         vG4905.join(',') === 'Matthew 1:18' &&
         vG1097.join(',') === 'Matthew 1:25' &&
-        itemH3045?.verses?.join(',') === 'Genesis 4:1' &&
+        itemH3045Cr1?.status === 'COUNTED' &&
+        itemH3045Cr1?.verses?.join(',') === 'Genesis 4:1' &&
+        itemH3045Cr2Wrong?.status === 'NOT COUNTED' &&
+        itemH3045Cr2Wrong?.verses?.join(',') === 'Matthew 1:25' &&
+        itemG4905?.status === 'COUNTED' &&
         itemG4905?.verses?.join(',') === 'Matthew 1:18' &&
+        itemG1097?.status === 'COUNTED' &&
         itemG1097?.verses?.join(',') === 'Matthew 1:25' &&
         l2chk.includes('G1097: claimed 99 verses, record has 2 (DIFFERS)') &&
         l2chk.includes('G1097: claimed 99 tokens, record has 3 (DIFFERS)'),
-      `H3045=${itemH3045?.verses?.join(',')} G4905=${itemG4905?.verses?.join(',')} G1097=${itemG1097?.verses?.join(',')} agg2=${l2chk.includes('record has 2')} agg3=${l2chk.includes('record has 3')}`,
+      `H3045(CR1)=${itemH3045Cr1?.status} H3045(CR2@Matt1:25)=${itemH3045Cr2Wrong?.status} agg2=${l2chk.includes('record has 2')} agg3=${l2chk.includes('record has 3')}`,
     );
 
     // WB-20: WALL-14679 (B) C3G checkC3Presses consolidated MEANS [CR3] P1..P4 block after LINK 2 + negative control
@@ -1449,8 +1493,7 @@ async function main(): Promise<void> {
         p_debate_id: '00000000-0000-4000-8000-000000000001',
         p_defender_chain_mark: 'PROP-DEPENDENT',
         p_challenger_chain_mark: 'COLLAPSED',
-        p_conceded_split: '0v3',
-        p_citation_block: 'CITATION CHECK',
+        p_conceded_split: { defender_total: 0, challenger_total: 3 },
         p_independent_verdict_raw: rawWon,
         p_judge_model: 'gpt-6.1-sol',
         p_review_notes: 'notes',
@@ -1460,21 +1503,38 @@ async function main(): Promise<void> {
       console.warn = origWarn;
     }
 
+    // W4 N2: non-404 ok:false return from updateDebateRowPostPanel fails closed!
+    let n2Threw = false;
+    try {
+      await stagePersistAndDrive(
+        cpPersist,
+        makeMockTransports({
+          db: {
+            async updateDebateRowPostPanel() {
+              return { ok: false, written: false, updated: 0 };
+            },
+          },
+        }),
+      );
+    } catch (err) {
+      if (/FAIL-CLOSED: odv1_update_debate_row_post_panel/.test(String(err))) n2Threw = true;
+    }
+
     check(
       'WB-22',
-      'BUG-TS4-8 stagePersistAndDrive updates all 7 post-panel debate_results columns + citation_block, and live HTTP 404 PGRST202 degrades gracefully',
+      'BUG-TS4-8 + WALL-14689 (c) + W4 N2: stagePersistAndDrive updates 6 post-panel cols (NO p_citation_block!), fails closed on ok:false, and degrades gracefully on HTTP 404 PGRST202',
       afterPersist.stage_cursor === 'DONE' &&
         postPanelPayload != null &&
         postPanelPayload.p_debate_id === '00000000-0000-4000-8000-000000000001' &&
-        typeof postPanelPayload.p_citation_block === 'string' &&
-        postPanelPayload.p_citation_block.includes('CITATION CHECK') &&
+        !('p_citation_block' in postPanelPayload) &&
         postPanelPayload.p_conceded_split != null &&
         typeof postPanelPayload.p_judge_model === 'string' &&
         typeof postPanelPayload.p_independent_verdict_raw === 'string' &&
         live404Res?.ok === false &&
         live404Res?.skipped === 'rpc_not_found' &&
-        fallbackWarned === true,
-      `cursor=${afterPersist.stage_cursor} keys=${postPanelPayload ? Object.keys(postPanelPayload).length : 0} fallback=${live404Res?.skipped}`,
+        fallbackWarned === true &&
+        n2Threw === true,
+      `cursor=${afterPersist.stage_cursor} keys=${postPanelPayload ? Object.keys(postPanelPayload).length : 0} n2Threw=${n2Threw} fallback=${live404Res?.skipped}`,
     );
 
     // WB-23: Offline SQL migration candidate/wave_b_v0140/enforcer_log_idempotent.sql structural integrity
@@ -1496,7 +1556,7 @@ async function main(): Promise<void> {
     }
     check(
       'WB-23',
-      'Offline SQL candidate/wave_b_v0140/enforcer_log_idempotent.sql is LF-only, balanced, sets session_id, has pre/post DO $$ checks, idempotent delete, 7 post-panel cols & ASK 494 A2 grants',
+      'Offline SQL candidate/wave_b_v0140/enforcer_log_idempotent.sql is LF-only, balanced, live record_enforcer_log parity, 6 post-panel cols (NO p_citation_block) & ASK 494 A2 grants',
       sqlExists &&
         !sqlCr &&
         !sqlEmEn &&
@@ -1514,11 +1574,134 @@ async function main(): Promise<void> {
         sqlText.includes("'rows', v_inserted") &&
         sqlText.includes('DELETE FROM public.debate_enforcer_log') &&
         sqlText.includes('odv1_update_debate_row_post_panel') &&
-        sqlText.includes('citation_block') &&
-        sqlText.includes('REVOKE ALL ON FUNCTION public.odv1_update_debate_row_post_panel') &&
-        sqlText.includes('GRANT EXECUTE ON FUNCTION public.odv1_update_debate_row_post_panel') &&
+        !sqlText.includes('p_citation_block') &&
+        sqlText.includes('REVOKE ALL ON FUNCTION public.odv1_update_debate_row_post_panel(uuid, text, text, jsonb, text, text, text) FROM PUBLIC, anon, authenticated') &&
+        sqlText.includes('GRANT EXECUTE ON FUNCTION public.odv1_update_debate_row_post_panel(uuid, text, text, jsonb, text, text, text) TO service_role, lab_seat') &&
         sqlText.includes('TO service_role, lab_seat'),
       `bytes=${sqlText.length} doBlocks=${doBlocks} parensBalanced=${parenBal === 0 && parenMin === 0}`,
+    );
+
+    // -------------------------------------------------------------------------
+    // 9. Wave B v2 Claude Cross-Lab Findings ((a) row 1354, (c) citation_check.items, N3/N4)
+    // -------------------------------------------------------------------------
+    console.log('\n9. Wave B v2 Findings: (a) Row 1354 Count-Derived Standing, (c) citation_check.items, W4 N3/N4');
+
+    // WB-25: WALL-14689 (a) Row 1354 (sol) stale CHALLENGE STANDING: SELF-SUPPORTED (L=6 c=0) vs 5 conceded -> COLLAPSED -> UNDERDETERMINED
+    const raw1354Like = [
+      'D6 vs C4: DEFENDER LINK BROKEN -- Virgin-conception witnesses defeat Joseph begetting.',
+      'KEYSTONE: D6 -- BROKEN -- [L1] Matthew 1:23',
+      'DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0',
+      'CONCEDED LINKS: 0',
+      'CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0',
+      'CHALLENGER CONCEDED LINKS: 5 -- Premises 2, 3, 4, 5, and 6 are UNEXHIBITED.',
+      'VERDICT: BROKEN',
+      'RESULT: UNDERDETERMINED',
+    ].join('\n');
+    const out1354Synced = applyErt386AndCpdSync(
+      makeOutcome({
+        seat: 'sol',
+        raw_text: raw1354Like,
+        framework_verdict: 'BROKEN',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 5,
+      }),
+      null,
+      [],
+    );
+    const direct1354 = ert386(raw1354Like, 'sol', {
+      verdict_tag: 'BROKEN',
+      defense_standing: 'SELF-SUPPORTED',
+      challenge_standing: 'SELF-SUPPORTED',
+      conceded_links: 0,
+      challenger_conceded_links: 5,
+    });
+    check(
+      'WB-25',
+      'WALL-14689 (a) Row 1354 stale CHALLENGE STANDING SELF-SUPPORTED (L=6 c=0) vs 5 conceded derives COLLAPSED before ert386 -> UNDERDETERMINED (never CHALLENGER WINS)',
+      out1354Synced.challenge_standing === 'COLLAPSED' &&
+        out1354Synced.engine_result_word === 'UNDERDETERMINED' &&
+        out1354Synced.raw_text.includes('CHALLENGE STANDING COLLAPSED') &&
+        direct1354.word === 'UNDERDETERMINED',
+      `syncedChal=${out1354Synced.challenge_standing} syncedWord=${out1354Synced.engine_result_word} directWord=${direct1354.word}`,
+    );
+
+    // WB-26: WALL-14689 (c) citation_check.items persisted with exact derive_debate_outcome schema & top-level citation_block === null
+    const citeKjv = [
+      { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh,' },
+      { book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.' },
+      { book: 'Luke', chapter: 2, verse: 48, text: 'And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.' },
+    ];
+    const citeRounds = {
+      CR1: '[L1] Romans 1:3 "made of the seed of David according to the flesh"',
+      CR3: [
+        'LINK 2: SUPPORTED',
+        '[L1] Romans 1:3 "made of the seed of David according to the flesh"',
+        '[L1] Matthew 1:25 "fabricated non-KJV wording never in verse"',
+        'LINK 3: CONCEDED',
+        '[L1] Luke 2:48 "thy father and I have sought thee sorrowing"',
+        "CHALLENGER'S UNSUPPORTED-L4 PREMISES:",
+        '1. LINK 1: [L1] Luke 2:48 "thy father and I have sought thee sorrowing"',
+      ].join('\n'),
+    };
+    const scanItemsRes = scanAndVerifyCitations(citeRounds, citeKjv, [
+      { book: 'Romans', chapter: 1, verse: 3 },
+      { book: 'Matthew', chapter: 1, verse: 25 },
+      { book: 'Luke', chapter: 2, verse: 48 },
+    ]);
+    const lbMatch = scanItemsRes.items.find(it => it.round === 'R3' && it.ref === 'Romans 1:3');
+    const lbMismatch = scanItemsRes.items.find(it => it.round === 'R3' && it.ref === 'Matthew 1:25');
+    const concededItem = scanItemsRes.items.find(it => it.round === 'R3' && it.ref === 'Luke 2:48' && it.link === 3);
+    const cpCiteGround = makeBaseCheckpoint({
+      stage_cursor: 'GROUNDING',
+      rounds: citeRounds,
+    });
+    const afterCiteGround = await stageGrounding(
+      cpCiteGround,
+      makeMockTransports({ db: { async readVersesByRefs() { return citeKjv; } } }),
+    );
+    const ccObj = afterCiteGround.grounding_full?.citation_check as Record<string, unknown>;
+    const bodyCite = buildRecordDebateRowBody(afterCiteGround, false);
+    check(
+      'WB-26',
+      'WALL-14689 (c) citation_check.items persisted with live derive_debate_outcome schema (ref/side/round/link/load_bearing/status) & top-level citation_block === null',
+      lbMatch?.side === 'DEFENDER' &&
+        lbMatch?.round === 'R3' &&
+        lbMatch?.link === 2 &&
+        lbMatch?.load_bearing === true &&
+        lbMatch?.status === 'MATCHES' &&
+        lbMismatch?.link === 2 &&
+        lbMismatch?.load_bearing === true &&
+        lbMismatch?.status === 'WORDING DIFFERS FROM Matthew 1:25' &&
+        typeof lbMismatch?.quote === 'string' &&
+        concededItem?.load_bearing === false &&
+        Array.isArray(ccObj?.items) &&
+        (ccObj.items as unknown[]).length >= 3 &&
+        bodyCite.citation_block === null &&
+        Array.isArray((bodyCite.citation_check as Record<string, unknown>)?.items),
+      `items=${scanItemsRes.items.length} stageItems=${Array.isArray(ccObj?.items) ? (ccObj.items as unknown[]).length : -1} lbMatch=${lbMatch?.link}/${lbMatch?.load_bearing} concededLB=${String(concededItem?.load_bearing)} lbMismatch=${lbMismatch?.status} topBlock=${String(bodyCite.citation_block)}`,
+    );
+
+    // WB-27: W4 N3 (quote-stripped K-V side detection) & W4 N4 (computeEffectivePremiseDenominator double-subtraction clamp)
+    const defVoidQuotingChal = [
+      'CONCEDED LINKS: 0',
+      'Premise 2: VOID -- quoted "the challenger denies biological descent" without naming kind.',
+      'VERDICT: HELD',
+    ].join('\n');
+    const n3Audit = runDeterministicCureAudit(defVoidQuotingChal, { rounds: {} });
+    const n3Kv = n3Audit.items.find(it => it.rule === 'K-V');
+    const n4Raw6 = computeEffectivePremiseDenominator(6, 2, 6);
+    const n4Post4 = computeEffectivePremiseDenominator(4, 2, 6);
+    const n4Partial5 = computeEffectivePremiseDenominator(5, 2, 6);
+    check(
+      'WB-27',
+      'W4 N3 quote-stripped K-V side detection keeps DEFENDER when quote mentions "challenger"; W4 N4 computeEffectivePremiseDenominator prevents double-subtraction (6->4, 4->4, 5->4)',
+      n3Kv?.side === 'DEFENDER' &&
+        n4Raw6 === 4 &&
+        n4Post4 === 4 &&
+        n4Partial5 === 4,
+      `n3Side=${n3Kv?.side} n4(6,4,5)=${n4Raw6},${n4Post4},${n4Partial5}`,
     );
 
     // WB-24: Static hygiene check on this test file & touched Wave B runtime files

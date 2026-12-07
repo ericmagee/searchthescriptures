@@ -15,6 +15,8 @@
 import {
   b7Diff,
   buildSyntheticRetractionLine,
+  computeEffectivePremiseDenominator,
+  countVoidPremisesForSide,
   enfLive,
   enfUncured,
   evaluateCureReplySubstance,
@@ -52,6 +54,7 @@ import {
 import {
   applyCureReplyEdits,
   checkStandingCountSync,
+  expectedStandingForCount,
   extractCountedPremiseNumsFromLine,
   runDeterministicCureAudit,
   runRechk2024,
@@ -2894,6 +2897,49 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
 }
 
 /**
+ * Wave B v2 (`WALL-14689`/`WALL-14690` finding `(a)`): derives canonical standing from the
+ * side's conceded count and effective countable premise denominator `L_eff = L_raw - void_count`
+ * BEFORE `ert386` runs so a stale standing left behind by soft `E-GCA(b)` (e.g. row `1354 sol`:
+ * `CHALLENGE STANDING: SELF-SUPPORTED (L=6, c=0)` vs `CHALLENGER CONCEDED LINKS: 5`) can never
+ * flip `rd386` into `CHALLENGER WINS` when the challenger is actually `COLLAPSED`.
+ */
+export function deriveStandingForErt386(
+  rawText: string,
+  side: 'DEFENDER' | 'CHALLENGER',
+  statedStanding: string | null | undefined,
+  concededCount: number | null | undefined,
+): string | null {
+  const stated =
+    statedStanding != null && String(statedStanding).trim() !== '' && String(statedStanding).toUpperCase() !== 'UNKNOWN'
+      ? String(statedStanding).trim().toUpperCase()
+      : null;
+  if (typeof concededCount !== 'number' || !Number.isFinite(concededCount)) {
+    return stated;
+  }
+  if (concededCount <= 0) return 'SELF-SUPPORTED';
+  const lines = String(rawText || '')
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean);
+  const standRe =
+    side === 'DEFENDER'
+      ? /^DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i
+      : /^CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i;
+  const sLine = lines.find(l => standRe.test(l.replace(/[*_`]+/g, '')));
+  const Lm = sLine ? sLine.replace(/[*_`]+/g, '').match(/\bL\s*=\s*(\d+)/i) : null;
+  const statedL = Lm ? Number(Lm[1]) : null;
+  const { voidCount, maxPremise } = countVoidPremisesForSide(lines, side);
+  const effL = computeEffectivePremiseDenominator(statedL, voidCount, maxPremise);
+  if (effL !== null && effL > 0) {
+    return expectedStandingForCount(concededCount, effL);
+  }
+  if (stated === 'COLLAPSED' || stated === 'PROP-DEPENDENT') {
+    return stated;
+  }
+  return 'PROP-DEPENDENT';
+}
+
+/**
  * Exact live n8n `LIB[1286]` `ert386` (`ASK 386`, `ASK 389`, `ASK 400`, `ASK 402`):
  * computes `[AUDIT v61: ENGINE RESULT -- SEAT: ...; WORD: ...; ...; END]`, supersedes any
  * earlier `[AUDIT v61: ENGINE RESULT` tag, optionally emits `[AUDIT v62]` (`ASK 402`), and
@@ -2966,10 +3012,11 @@ export function ert386(
       });
 
   const v = gStr('verdict_tag');
-  const dst = gStr('defense_standing');
-  const cst = gStr('challenge_standing');
   const cd = gNum('conceded_links');
   const cc = gNum('challenger_conceded_links');
+  // Wave B v2 (`WALL-14689` `(a)`): derive standing from conceded counts + L_eff before rd386
+  const dst = deriveStandingForErt386(JT, 'DEFENDER', gStr('defense_standing'), cd);
+  const cst = deriveStandingForErt386(JT, 'CHALLENGER', gStr('challenge_standing'), cc);
   const c400 = P.col.concat(P.ls || []).concat(cecU586(s, P.col, confirmedClose));
   const r = rd386({
     verdict: v,

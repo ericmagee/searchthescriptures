@@ -1306,20 +1306,54 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
       return out;
     },
     async readStrongCounts(strongs: string[]) {
-      const uniq = [...new Set(strongs.map(s => String(s || '').trim().toUpperCase()).filter(Boolean))];
+      const uniq = [
+        ...new Set(
+          strongs
+            .map(s => String(s || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2'))
+            .filter(Boolean),
+        ),
+      ];
       if (!uniq.length) return [];
-      // Wave B (`BUG-TS4-7`): smaller Strong's batches (10) + deterministic order + offset pagination
-      // so PostgREST's 1,000-row cap never silently truncates Strong's counts.
+      // Wave B v2 (`WALL-14689` `(b)`): exact per-Strong's-number PostgREST count via
+      // `Prefer: count=exact` + `Range: 0-0`, parsing `Content-Range: 0-0/<total>` / `*/<total>`
+      // (fail closed if numeric Content-Range total is missing; zero row downloads and zero
+      // 10-page cap even for frequent words like G3588=20,417 or H853=10,936).
       const out: Array<Record<string, unknown>> = [];
-      for (let i = 0; i < uniq.length; i += 10) {
-        const batch = uniq.slice(i, i + 10);
-        const rows = await restGetPaginated(
-          `original_words?select=book,chapter,verse,strongs_number&order=strongs_number.asc,book.asc,chapter.asc,verse.asc&limit=1000&strongs_number=in.(${encodeURIComponent(batch.join(','))})`,
-          false,
-          1000,
-          10,
+      const batchSize = 12;
+      for (let i = 0; i < uniq.length; i += batchSize) {
+        const batch = uniq.slice(i, i + batchSize);
+        const batchRows = await Promise.all(
+          batch.map(async sn => {
+            const path = `original_words?select=strongs_number&strongs_number=eq.${encodeURIComponent(sn)}`;
+            const res = await fetchFn(`${base}/rest/v1/${path}`, {
+              headers: {
+                apikey: config.anonKey,
+                authorization: `Bearer ${config.anonKey}`,
+                prefer: 'count=exact',
+                range: '0-0',
+              },
+            });
+            if (res.status !== 200 && res.status !== 206 && res.status !== 416) {
+              const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+              throw new Error(
+                `Supabase exact count GET ${path} failed: HTTP ${res.status}${errText ? ': ' + errText.slice(0, 300) : ''}`,
+              );
+            }
+            const contentRange =
+              res.headers?.get('content-range') || res.headers?.get('Content-Range') || '';
+            const m = String(contentRange).trim().match(/^(?:\d+-\d+|\*)\/(\d+)$/);
+            if (!m) {
+              throw new Error(
+                `FAIL-CLOSED readStrongCounts(${sn}): missing numeric Content-Range total (got "${contentRange}")`,
+              );
+            }
+            return {
+              strongs_number: sn,
+              token_count: Number(m[1]),
+            };
+          }),
         );
-        out.push(...rows);
+        out.push(...batchRows);
       }
       return out;
     },

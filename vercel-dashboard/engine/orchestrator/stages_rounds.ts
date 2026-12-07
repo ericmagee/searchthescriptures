@@ -1935,16 +1935,39 @@ export function scanAndVerifyCitations(
     return parts.join(' ');
   };
 
-  const roundEntries: Array<{ side: string; round: string; text: string }> = [
-    { side: 'DEFENDER', round: 'CR1', text: rounds.CR1 || '' },
-    { side: 'CHALLENGER', round: 'DR1', text: rounds.DR1 || '' },
-    { side: 'DEFENDER', round: 'CR2', text: rounds.CR2 || '' },
-    { side: 'CHALLENGER', round: 'DR2', text: rounds.DR2 || '' },
-    { side: 'DEFENDER', round: 'CR3', text: rounds.CR3 || '' },
-    { side: 'CHALLENGER', round: 'DR3', text: rounds.DR3 || '' },
-    { side: 'DEFENDER', round: 'CR4', text: rounds.CR4 || '' },
-    { side: 'CHALLENGER', round: 'DR4', text: rounds.DR4 || '' },
+  const roundEntries: Array<{ side: 'DEFENDER' | 'CHALLENGER'; round: string; roundLabel: string; text: string }> = [
+    { side: 'DEFENDER', round: 'CR1', roundLabel: 'R1', text: rounds.CR1 || '' },
+    { side: 'CHALLENGER', round: 'DR1', roundLabel: 'R1', text: rounds.DR1 || '' },
+    { side: 'DEFENDER', round: 'CR2', roundLabel: 'R2', text: rounds.CR2 || '' },
+    { side: 'CHALLENGER', round: 'DR2', roundLabel: 'R2', text: rounds.DR2 || '' },
+    { side: 'DEFENDER', round: 'CR3', roundLabel: 'R3', text: rounds.CR3 || '' },
+    { side: 'CHALLENGER', round: 'DR3', roundLabel: 'R3', text: rounds.DR3 || '' },
+    { side: 'DEFENDER', round: 'CR4', roundLabel: 'R4', text: rounds.CR4 || '' },
+    { side: 'CHALLENGER', round: 'DR4', roundLabel: 'R4', text: rounds.DR4 || '' },
   ];
+
+  // Exact port of live n8n `Citation Scan L24-29` `LB(t, round, pos)` for Postgres `derive_debate_outcome`
+  const LBH = /^[ \t>#*_-]*(?:\d+[.)][ \t]*)?\**[ \t]*LINK[ \t]+(\d+)\b[^\n]*/gim;
+  const computeLoadBearing = (
+    t: string,
+    roundLabel: string,
+    pos: number,
+  ): { link: number | null; load_bearing: boolean } => {
+    if (roundLabel !== 'R3') return { link: null, load_bearing: false };
+    let h: RegExpExecArray | null = null;
+    let x: RegExpExecArray | null;
+    LBH.lastIndex = 0;
+    while ((x = LBH.exec(t)) !== null && x.index < pos) h = x;
+    if (!h) return { link: null, load_bearing: false };
+    if (/(?:^|\n)[ \t>#*_]*(?:[A-Z]+['\u2019]S[ \t]+)?UNSUPPORTED[- ]L4[ \t]+PREMISES/i.test(t.slice(0, pos))) {
+      return { link: null, load_bearing: false };
+    }
+    const link = Number(h[1]);
+    const st = (h[0].match(/LINK[ \t]+\d+[^:\n]{0,40}:[ \t*_]*([A-Za-z-]+)/i) || [])[1] || '';
+    if (/^CONCEDED$/i.test(st)) return { link, load_bearing: false };
+    const tags = [...t.slice(h.index, pos).matchAll(/\[L([1-4])\]/g)];
+    return { link, load_bearing: tags.length > 0 && tags[tags.length - 1][1] === '1' };
+  };
 
   const items: Array<Record<string, unknown>> = [];
   const checkedRefKeys = new Set<string>();
@@ -2012,7 +2035,11 @@ export function scanAndVerifyCitations(
     const re = roundEntries[ri];
     if (!re.text.trim()) continue;
     let lastCitedRef: { book: string; ch: number; v1: number; v2: number } | null = null;
+    let scanPos = 0;
     for (const rawLine of re.text.split(/\r?\n/)) {
+      const lineOffset = re.text.indexOf(rawLine, scanPos);
+      const effectiveLineStart = lineOffset >= 0 ? lineOffset : scanPos;
+      scanPos = effectiveLineStart + rawLine.length + 1;
       if (items.length >= ITEM_CAP) {
         overCap = true;
         break;
@@ -2020,18 +2047,17 @@ export function scanAndVerifyCitations(
       const trimmed = rawLine.trim();
       if (!trimmed) continue;
       if (NON_VERSE_LINE_HEAD_RE.test(trimmed)) continue;
-      const lineOffset = re.text.indexOf(rawLine);
       if (lineOffset >= 0 && isL2CitationSkipLine(re.text, lineOffset)) continue;
 
       const isExplicitVerseLine =
         /\[L[13]\]|\b(?:ROWS\s+GIVE|PRESSED\s+WITH)\s*:/i.test(trimmed) || isL2LinkHead(trimmed);
       // Skip lines whose sole layer tag is [L2] or [L4] without [L1]/[L3]/ROWS GIVE/PRESSED WITH
       if (!isExplicitVerseLine && /\[L[24]\]/i.test(trimmed)) continue;
-      // LB: load-bearing R3 [L1] tag (matching Citation Scan L24-29)
-      const isLoadBearingR3 = (re.round === 'CR3' || re.round === 'DR3') && /\[L1\]/i.test(trimmed);
 
       const scanLine = stripNonVerseLineTail(trimmed);
       if (!scanLine.trim()) continue;
+      const trimDelta = rawLine.indexOf(trimmed);
+      const lineBasePos = effectiveLineStart + (trimDelta >= 0 ? trimDelta : 0);
 
       let matchedOnLine = false;
       FORWARD_CITE_RE.lastIndex = 0;
@@ -2063,15 +2089,19 @@ export function scanAndVerifyCitations(
         for (let v = v1; v <= Math.min(v1 + 11, v2); v++) {
           checkedRefKeys.add(`${book} ${ch}:${v}`.toLowerCase());
         }
-        const status = matchesKjvContiguousOrMargin(quote, kjv);
+        const rawStatus = matchesKjvContiguousOrMargin(quote, kjv);
+        const status = rawStatus === 'WORDING DIFFERS' ? `WORDING DIFFERS FROM ${ref}` : rawStatus;
         if (status.startsWith('MATCHES')) matches++;
+        const quotePos = lineBasePos + m.index + m[0].length - m[6].length - 1;
+        const lbInfo = computeLoadBearing(re.text, re.roundLabel, quotePos);
         items.push({
-          side: re.side,
-          round: re.round,
           ref,
-          quote: quote.slice(0, 160),
+          side: re.side,
+          round: re.roundLabel,
+          link: lbInfo.link,
+          load_bearing: lbInfo.load_bearing,
           status,
-          lb: isLoadBearingR3,
+          ...(!status.startsWith('MATCHES') ? { quote: quote.slice(0, 160) } : {}),
         });
       }
 
@@ -2102,15 +2132,18 @@ export function scanAndVerifyCitations(
           for (let v = v1; v <= Math.min(v1 + 11, v2); v++) {
             checkedRefKeys.add(`${book} ${ch}:${v}`.toLowerCase());
           }
-          const status = matchesKjvContiguousOrMargin(quote, kjv);
+          const rawStatus = matchesKjvContiguousOrMargin(quote, kjv);
+          const status = rawStatus === 'WORDING DIFFERS' ? `WORDING DIFFERS FROM ${ref}` : rawStatus;
           if (status.startsWith('MATCHES')) matches++;
+          const lbInfo = computeLoadBearing(re.text, re.roundLabel, lineBasePos + m.index + 1);
           items.push({
-            side: re.side,
-            round: re.round,
             ref,
-            quote: quote.slice(0, 160),
+            side: re.side,
+            round: re.roundLabel,
+            link: lbInfo.link,
+            load_bearing: lbInfo.load_bearing,
             status,
-            lb: isLoadBearingR3,
+            ...(!status.startsWith('MATCHES') ? { quote: quote.slice(0, 160) } : {}),
           });
         }
       }
@@ -2128,21 +2161,22 @@ export function scanAndVerifyCitations(
           if (isOpponentQuote(ri, quote)) continue;
           const kjv = getKjvRange(lastCitedRef.book, lastCitedRef.ch, lastCitedRef.v1, lastCitedRef.v2);
           if (!kjv) continue;
-          const status = matchesKjvContiguousOrMargin(quote, kjv);
-          if (!status.startsWith('MATCHES')) continue;
+          const rawStatus = matchesKjvContiguousOrMargin(quote, kjv);
+          if (!rawStatus.startsWith('MATCHES')) continue;
           const ref = `${lastCitedRef.book} ${lastCitedRef.ch}:${lastCitedRef.v1}${lastCitedRef.v2 > lastCitedRef.v1 ? `-${lastCitedRef.v2}` : ''}`;
           const dedup = `${re.round}|${ref.toLowerCase()}|${foldKjvCitation(quote).slice(0, 60)}`;
           if (seenPairs.has(dedup)) continue;
           seenPairs.add(dedup);
           checked++;
           matches++;
+          const lbInfo = computeLoadBearing(re.text, re.roundLabel, lineBasePos + (bq.index ?? 0) + 1);
           items.push({
-            side: re.side,
-            round: re.round,
             ref,
-            quote: quote.slice(0, 160),
-            status,
-            lb: isLoadBearingR3,
+            side: re.side,
+            round: re.roundLabel,
+            link: lbInfo.link,
+            load_bearing: lbInfo.load_bearing,
+            status: rawStatus,
             s338_bare: true,
           });
         }
@@ -2313,6 +2347,30 @@ export async function stageGrounding(
       .flatMap(w => [normLemma(String(w?.transliteration || '')), normLemma(String(w?.lemma || ''))])
       .filter(s => s.length >= 3),
   );
+  // Wave B v2 (`WALL-14689` `(b)`): per-verse original_words index so each [L2] Strong's tag
+  // is tested against its OWN local cited verses rather than whole-debate owByStrong.
+  const normVerseKey = (v: string): string =>
+    String(v || '')
+      .trim()
+      .replace(/^Psalm\b/i, 'Psalms')
+      .replace(/\s+/g, ' ')
+      .toLowerCase();
+  const owByVerse = new Map<string, { strongs: Set<string>; lemmas: Set<string> }>();
+  for (const w of owRows) {
+    if (!w?.book || w?.chapter == null || w?.verse == null) continue;
+    const vk = normVerseKey(`${String(w.book)} ${String(w.chapter)}:${String(w.verse)}`);
+    let bucket = owByVerse.get(vk);
+    if (!bucket) {
+      bucket = { strongs: new Set<string>(), lemmas: new Set<string>() };
+      owByVerse.set(vk, bucket);
+    }
+    const sn = String(w.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+    if (sn) bucket.strongs.add(sn);
+    for (const rawL of [w.transliteration, w.lemma]) {
+      const nl = normLemma(String(rawL || ''));
+      if (nl.length >= 3) bucket.lemmas.add(nl);
+    }
+  }
   const lxByStrong = new Map<string, Record<string, unknown>>();
   for (const lx of lxRows) {
     const sn = String(lx?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
@@ -2360,19 +2418,41 @@ export async function stageGrounding(
         l2OverCap = true;
         break;
       }
-      const inOw = owByStrong.has(sn);
+      const localVerses = extractVersesForStrongTag(txt, sn);
+      const displayVerses = localVerses.length ? localVerses : extractVersesForStrongTag(txt, sn, roundVerses);
       const lx = lxByStrong.get(sn);
       const lxTerm = lx ? normLemma(String(lx.transliteration || lx.lemma || '')) : '';
-      const skelMatch =
-        lxTerm.length >= 3 &&
-        [...owLemmas].some(ol => editDistLe1(ol, lxTerm) || (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)));
+      let inOw = false;
+      let skelMatch = false;
+      if (localVerses.length > 0 && owByVerse.size > 0) {
+        const localBuckets = localVerses
+          .map(v => owByVerse.get(normVerseKey(v)))
+          .filter((b): b is { strongs: Set<string>; lemmas: Set<string> } => Boolean(b));
+        inOw = localBuckets.some(b => b.strongs.has(sn));
+        if (!inOw && lxTerm.length >= 3 && localBuckets.length > 0) {
+          const localLemmas = localBuckets.flatMap(b => [...b.lemmas]);
+          skelMatch = localLemmas.some(
+            ol => editDistLe1(ol, lxTerm) || (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)),
+          );
+        }
+      } else {
+        inOw = owByStrong.has(sn);
+        skelMatch =
+          lxTerm.length >= 3 &&
+          [...owLemmas].some(ol => editDistLe1(ol, lxTerm) || (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)));
+      }
       const status = inOw || skelMatch ? 'COUNTED' : 'NOT COUNTED';
       l2TagItems.push({
         round: rk,
         status,
         words: [{ w: sn, ok: status === 'COUNTED' }],
-        verses: extractVersesForStrongTag(txt, sn, roundVerses),
-        reason: status === 'COUNTED' ? '' : 'Strong number not found in original_words of cited verses',
+        verses: displayVerses,
+        reason:
+          status === 'COUNTED'
+            ? ''
+            : localVerses.length > 0
+              ? `Strong number not found in original_words at cited verse(s): ${localVerses.join(', ')}`
+              : 'Strong number not found in original_words of cited verses',
       });
     }
     // L2C.claims DIFFERS check (e.g., "H5959: 7 verses" / "G4905: 32 occurrences")
@@ -2479,6 +2559,9 @@ export async function stageGrounding(
         matches: cite.matches,
         mismatches: cite.mismatches,
         not_checked: cite.not_checked,
+        scanned: cite.items.length,
+        item_cap: 1000,
+        items: cite.items,
         unique_refs_cited: cite.unique_refs_cited,
         unique_refs_checked: cite.unique_refs_checked,
         defender_new_verses_audit: p6b.audit_line,
