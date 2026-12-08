@@ -27,11 +27,11 @@ import {
 } from '../schemas/provider_adapter.ts';
 
 // ============================================================================
-// WF-0: SERVICE_VERSION = 0.18.0 & 12-Provider DEFAULT_PROVIDER_URLS Registry
+// WF-0: SERVICE_VERSION >= 0.18.0 & 12-Provider DEFAULT_PROVIDER_URLS Registry
 // ============================================================================
 
-test('WF-0: SERVICE_VERSION === 0.18.0, /api/debate/health reports 0.18.0, and DEFAULT_PROVIDER_URLS registers bedrock & minimax', async () => {
-  assert.equal(SERVICE_VERSION, '0.18.0');
+test('WF-0: SERVICE_VERSION >= 0.18.0, /api/debate/health reports SERVICE_VERSION, and DEFAULT_PROVIDER_URLS registers bedrock & minimax', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:1[89]|[2-9]\d+)\.\d+$/);
   assert.equal(
     DEFAULT_PROVIDER_URLS.bedrock,
     'https://bedrock-runtime.{region}.amazonaws.com/model/{model}/converse',
@@ -45,8 +45,8 @@ test('WF-0: SERVICE_VERSION === 0.18.0, /api/debate/health reports 0.18.0, and D
   assert.equal(resp.status, 200);
   const json = (await resp.json()) as { ok: boolean; service_version: string; engine_sha: string };
   assert.equal(json.ok, true);
-  assert.equal(json.service_version, '0.18.0');
-  assert.equal(resp.headers.get('x-service-version'), '0.18.0');
+  assert.equal(json.service_version, SERVICE_VERSION);
+  assert.equal(resp.headers.get('x-service-version'), SERVICE_VERSION);
 });
 
 // ============================================================================

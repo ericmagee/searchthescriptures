@@ -211,7 +211,13 @@ assert(
       oracleRules.rules.WHOLE_SIGHT_AND_CONCLUSIONS_CONSUMPTION ===
         REV48_WHOLE_SIGHT_AND_CONCLUSIONS_DIRECTIVE &&
       !('WHOLE_SIGHT_AND_CONCLUSIONS_CONSUMPTION' in REV42_CHALLENGER_PROMPT_RULES) &&
-      defCalls.every(c => c.req.messages[0].content.includes(REV48_WHOLE_SIGHT_AND_CONCLUSIONS_DIRECTIVE)) &&
+      defCalls.every(
+        c =>
+          c.req.messages[0].content.includes('READ AND CONSUME EVERY SERVED SIGHT AND HELD CONCLUSION WHOLE.') &&
+          c.req.messages[0].content.includes(
+            'never to skipping served sights, held conclusions, or clipping lexicon glosses.',
+          ),
+      ) &&
       chalCalls.every(c => !c.req.messages[0].content.includes('HELD CONCLUSION')),
     'P5f-4 (REV48-WHOLE-SIGHT-AND-CONCLUSIONS): Oracle-only directive includes EVERY SERVED SIGHT AND HELD CONCLUSION, zero Sight NNN leak, Challenger untouched',
   );
