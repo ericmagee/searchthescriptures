@@ -36,6 +36,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SERVICE_VERSION } from '../core/contracts.ts';
 import { runRereadAndGate } from '../core/panel_pipeline.ts';
 import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
 import { PANEL_CALL_TIMEOUT_MS } from '../orchestrator/stages_panel.ts';
@@ -201,7 +202,7 @@ async function main(): Promise<void> {
   check(
     'V-3 vercel_adapter.ts + synced vercel-dashboard/engine/index.ts emit debate.stage.completed & debate.stage.duration_ms metrics, enqueue waitUntil chain, and honor expected_stage skip',
     healthResp.status === 200 &&
-      healthJson.service_version === '0.17.0' &&
+      healthJson.service_version === SERVICE_VERSION &&
       startResp.status === 202 &&
       chainedUrl === 'https://truth-app-dashboard.vercel.app/api/debate/step' &&
       chainedBody.expected_stage === 'PRE_CHECKS' &&

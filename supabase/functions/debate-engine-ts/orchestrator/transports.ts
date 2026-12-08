@@ -82,6 +82,8 @@ export const DEFAULT_PROVIDER_URLS: Readonly<Record<ProviderFamily, string>> = {
   qwen: 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions',
   meta: 'https://api.meta.ai/v1/chat/completions',
   zai: 'https://api.z.ai/api/paas/v4/chat/completions',
+  bedrock: 'https://bedrock-runtime.{region}.amazonaws.com/model/{model}/converse',
+  minimax: 'https://api.minimax.io/v1/chat/completions',
 };
 
 const DIRECT_FAM_SET = new Set<ProviderFamily>([
@@ -95,6 +97,8 @@ const DIRECT_FAM_SET = new Set<ProviderFamily>([
   'qwen',
   'meta',
   'zai',
+  'bedrock',
+  'minimax',
 ]);
 
 /**
@@ -107,6 +111,8 @@ export function mapProviderToFamily(provider: unknown, rawModel?: unknown): Prov
   if (p === 'xai' || p === 'x-ai' || p === 'grok') return 'grok';
   if (p === 'xiaomi' || p === 'mimo') return 'mimo';
   if (p === 'zai' || p === 'z-ai' || p === 'z.ai' || p === 'zhipu') return 'zai';
+  if (p === 'bedrock' || p === 'aws' || p === 'aws-bedrock' || p === 'amazon') return 'bedrock';
+  if (p === 'minimax' || p === 'minimaxi') return 'minimax';
   if (DIRECT_FAM_SET.has(p as ProviderFamily)) {
     return p as ProviderFamily;
   }
@@ -124,6 +130,8 @@ export function mapProviderToFamily(provider: unknown, rawModel?: unknown): Prov
     if (/^(?:qwen\/)?qwen4-max$/i.test(m)) return 'qwen';
     if (/^(?:meta\/)?muse-spark-/i.test(m)) return 'meta';
     if (/^(?:z-ai\/|zai\/|zhipu\/)?glm-/i.test(m)) return 'zai';
+    if (/^(?:global\.|us\.|eu\.|ap\.)?(?:amazon[./])?ergo-/i.test(m)) return 'bedrock';
+    if (/^(?:minimax\/)?minimax-m\d/i.test(m)) return 'minimax';
     return 'openrouter';
   }
   throw new Error('FAIL-CLOSED (REV13): missing provider fam');
@@ -217,6 +225,55 @@ function extractWrappedProviderError(json: Record<string, unknown>): {
     typeof json.status === 'string' && json.status.toLowerCase() === 'failed'
       ? { message: 'Responses API status=failed', status: 'failed' }
       : null;
+
+  // Amazon Bedrock wrapped error (`__type` + `message` when `output` is missing)
+  const bedrockType = typeof json.__type === 'string' && json.__type.trim() ? json.__type.trim() : '';
+  const bedrockMsg =
+    typeof json.message === 'string'
+      ? json.message
+      : typeof json.Message === 'string'
+        ? json.Message
+        : '';
+  if (!json.output && bedrockType && bedrockMsg) {
+    const message = `${bedrockType}: ${bedrockMsg}`.slice(0, 300);
+    const transient =
+      /Throttling|ServiceUnavailable|InternalServer|ModelTimeout|ModelNotReady|TooManyRequests/i.test(bedrockType) ||
+      /\b(429|500|502|503|504)\b|throttl|rate.?limit|temporarily|timeout|timed out|unavailable|overloaded/i.test(
+        bedrockMsg,
+      );
+    return { raw: json, code: bedrockType, message, transient };
+  }
+
+  // MiniMax wrapped error (`base_resp.status_code !== 0`)
+  const baseResp =
+    json.base_resp && typeof json.base_resp === 'object'
+      ? (json.base_resp as Record<string, unknown>)
+      : null;
+  if (baseResp && baseResp.status_code != null && baseResp.status_code !== '') {
+    const mmCode = Number(baseResp.status_code);
+    if (Number.isFinite(mmCode) && mmCode !== 0) {
+      const mmMsg = String(baseResp.status_msg || baseResp.message || `MiniMax error status_code=${mmCode}`);
+      const isAuthOrQuota =
+        mmCode === 1004 ||
+        /auth|api.?key|login.?fail|unauthoriz|forbidden|permission|invalid.?token|quota|balance|insufficient|credit|billing|expired/i.test(
+          mmMsg,
+        );
+      const transient =
+        !isAuthOrQuota &&
+        ([1002, 1008, 1024, 1027].includes(mmCode) ||
+          /\b(429|500|502|503|504)\b/.test(mmMsg) ||
+          /overloaded|rate.?limit|too many requests|temporarily|timeout|timed out|internal error|service unavailable|busy|server error/i.test(
+            mmMsg,
+          ));
+      return {
+        raw: baseResp,
+        code: mmCode,
+        message: `MiniMax status_code ${mmCode}: ${mmMsg}`.slice(0, 300),
+        transient,
+      };
+    }
+  }
+
   const errObj = json.error ?? c0?.error ?? statusFailed ?? null;
   if (!errObj) return null;
   const eo = typeof errObj === 'object' ? (errObj as Record<string, unknown>) : null;
@@ -250,11 +307,24 @@ function extractWrappedProviderError(json: Record<string, unknown>): {
   return { raw: errObj, code, message, transient };
 }
 
-function resolveEndpointUrl(fam: ProviderFamily, epUrl: string, cleanModel: string): string {
+export function resolveEndpointUrl(fam: ProviderFamily, epUrl: string, cleanModel: string): string {
   if (fam === 'grok') {
     return epUrl.replace(/\/(?:v1\/)?chat\/completions\/?$/i, m =>
       /\/v1\//i.test(m) ? '/v1/responses' : '/responses',
     );
+  }
+  if (fam === 'bedrock') {
+    let out = epUrl.replace(/\{region\}/g, 'us-east-1');
+    const encodedModel = encodeURIComponent(String(cleanModel || '').trim());
+    if (out.includes('{model}')) {
+      out = out.replace(/\{model\}/g, encodedModel);
+    } else if (/bedrock-runtime\./i.test(out) && !/\/converse(?:$|\?)/i.test(out)) {
+      const trimmed = out.replace(/\/+$/, '');
+      out = /\/model$/i.test(trimmed)
+        ? `${trimmed}/${encodedModel}/converse`
+        : `${trimmed}/model/${encodedModel}/converse`;
+    }
+    return out;
   }
   if (fam !== 'gemini') return epUrl;
   const modelId = String(cleanModel || '').replace(/^google\//i, '').replace(/^models\//i, '');
@@ -293,6 +363,14 @@ function applyProviderWireRules(
     }
     delete out.max_tokens;
     delete out.temperature;
+  } else if (fam === 'minimax') {
+    if (typeof out.temperature === 'number') {
+      if (!Number.isFinite(out.temperature) || out.temperature <= 0) {
+        delete out.temperature;
+      } else if (out.temperature > 1) {
+        out.temperature = 1;
+      }
+    }
   } else if (fam === 'openrouter') {
     const md = String(out.model || rawModel || '');
     if (/^z-ai\//i.test(md) && !out.provider) {
@@ -314,9 +392,15 @@ export function extractCallCostEntry(
   itemIdx = 0,
 ): CallCostEntry {
   const servedModel = String(json.model || json.modelVersion || req.model || '');
+  const respMeta =
+    json.ResponseMetadata && typeof json.ResponseMetadata === 'object'
+      ? (json.ResponseMetadata as Record<string, unknown>)
+      : null;
   const responseId =
     (typeof json.id === 'string' && json.id) ||
     (typeof json.responseId === 'string' && json.responseId) ||
+    (typeof json.requestId === 'string' && json.requestId) ||
+    (typeof respMeta?.RequestId === 'string' && respMeta.RequestId) ||
     null;
   const hasUsage = Boolean(json.usage && typeof json.usage === 'object' && Object.keys(json.usage as object).length > 0);
   const hasUm = Boolean(json.usageMetadata && typeof json.usageMetadata === 'object' && Object.keys(json.usageMetadata as object).length > 0);
@@ -343,16 +427,21 @@ export function extractCallCostEntry(
   const um = (hasUm ? json.usageMetadata : null) as Record<string, unknown> | null;
   const u = (hasUsage ? json.usage : null) as Record<string, unknown> | null;
 
+  const isBedrockUsage =
+    fam === 'bedrock' ||
+    Boolean(u && (u.inputTokens !== undefined || u.outputTokens !== undefined));
   const promptTokens =
     norm.f === 'gemini'
       ? Number(um?.promptTokenCount || 0)
       : norm.f === 'anthropic'
         ? Number(norm.i || 0)
-        : norm.f === 'deepseek'
-          ? Number(u?.prompt_tokens || 0) || (Number(norm.i || 0) + Number(norm.cr || 0))
-          : norm.f === 'none'
-            ? 0
-            : Number(u?.prompt_tokens ?? u?.input_tokens ?? 0);
+        : isBedrockUsage
+          ? Number(norm.i || 0) + Number(norm.cr || 0) + Number(norm.w5 || 0)
+          : norm.f === 'deepseek'
+            ? Number(u?.prompt_tokens || 0) || (Number(norm.i || 0) + Number(norm.cr || 0))
+            : norm.f === 'none'
+              ? 0
+              : Number(u?.prompt_tokens ?? u?.input_tokens ?? 0);
 
   const completionTokens = Number(norm.o || 0);
   const costUsd = norm.b != null ? norm.b : Number(u?.cost || 0);
@@ -544,6 +633,11 @@ function normalizeFinishReason(fam: ProviderFamily, rawFinish: string | null): s
     if (rawFinish === 'end_turn') return 'stop';
     if (rawFinish === 'max_tokens') return 'length';
   }
+  if (fam === 'bedrock') {
+    if (rawFinish === 'end_turn' || rawFinish === 'stop_sequence') return 'stop';
+    if (rawFinish === 'max_tokens') return 'length';
+    if (rawFinish === 'content_filtered') return 'content_filter';
+  }
   if (fam === 'gemini') {
     if (rawFinish === 'STOP') return 'stop';
     if (rawFinish === 'MAX_TOKENS' || rawFinish === 'CONTINUATION') return 'length';
@@ -554,11 +648,11 @@ function normalizeFinishReason(fam: ProviderFamily, rawFinish: string | null): s
 }
 
 /**
- * Builds a live fetch-backed LlmTransport supporting all 10 live providers (`openai`, `anthropic`,
- * `gemini`, `grok`, `qwen`, `meta`, `deepseek`, `mimo`, `zai`, `openrouter`), dynamic Gemini URLs +
- * 4-hop `CONTINUATION` loop (`MAX_HOPS=4`, `MAX_OUT_TOKENS=262144`), exact `call_costs` extraction,
- * recursive `04.0` stripping, `PROVIDER_TIMEOUT_MS` (1,500,000 ms), and bounded `3x / 5s` retries
- * on transient HTTP 429/502/503/504 errors (Rev 49 `REV49-2`).
+ * Builds a live fetch-backed LlmTransport supporting all 12 live providers (`openai`, `anthropic`,
+ * `gemini`, `grok`, `qwen`, `meta`, `deepseek`, `mimo`, `zai`, `bedrock`, `minimax`, `openrouter`),
+ * dynamic Gemini & Bedrock Converse URLs + 4-hop Gemini `CONTINUATION` loop (`MAX_HOPS=4`,
+ * `MAX_OUT_TOKENS=262144`), exact `call_costs` extraction, recursive `04.0` stripping,
+ * `PROVIDER_TIMEOUT_MS` (1,500,000 ms), and bounded `3x / 5s` retries on transient HTTP 429/502/503/504 errors (Rev 49 `REV49-2`).
  */
 export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTransport {
   const fetchFn = config.fetchImpl || globalThis.fetch;
@@ -671,6 +765,8 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
                 `Provider ${label} failed after ${attemptElapsed}ms (>= ${noRetryAbortThresholdMs}ms no-retry cap): ${errDetail}`,
               );
         }
+        // Non-transient or already-exhausted HTTP/wrapped provider errors thrown above must not re-enter retry loop.
+        if (err instanceof ProviderResponseError) throw lastErr;
         const isTransient =
           /HTTP (429|500|502|503|504|520|522|524)\b/.test(errDetail) ||
           /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(errDetail) ||
@@ -921,6 +1017,44 @@ function parseLiveProviderResponse(
       cost_usd: 0,
       finish_reason: rawFin,
       normalized_finish_reason: normalizeFinishReason('gemini', rawFin),
+      response_id: callCost.response_id ?? null,
+      call_cost: callCost,
+    };
+  }
+
+  // Amazon Bedrock Converse API (`POST /model/{model}/converse`, Wave F v0.18.0):
+  // Extracts visible text ONLY from `output.message.content` `{ text }` blocks (explicitly ignoring `reasoningContent`).
+  const bedrockOut =
+    json.output && typeof json.output === 'object' && !Array.isArray(json.output)
+      ? (json.output as Record<string, unknown>)
+      : null;
+  if (fam === 'bedrock' || (bedrockOut && bedrockOut.message && typeof bedrockOut.message === 'object')) {
+    const msgObj =
+      bedrockOut && bedrockOut.message && typeof bedrockOut.message === 'object'
+        ? (bedrockOut.message as Record<string, unknown>)
+        : null;
+    const contentBlocks =
+      msgObj && Array.isArray(msgObj.content) ? (msgObj.content as Array<Record<string, unknown>>) : [];
+    const text = contentBlocks
+      .filter(b => b && typeof b === 'object' && !('reasoningContent' in b) && typeof b.text === 'string')
+      .map(b => b.text as string)
+      .join('');
+    const usage = (json.usage && typeof json.usage === 'object' ? json.usage : {}) as Record<string, unknown>;
+    const inTok = Number(usage.inputTokens || 0);
+    const crTok = Number(usage.cacheReadInputTokens || 0);
+    const cwTok = Number(usage.cacheWriteInputTokens || 0);
+    const outTok = Number(usage.outputTokens || 0);
+    const rawFin = typeof json.stopReason === 'string' ? json.stopReason : null;
+    return {
+      text,
+      raw: json,
+      prompt_tokens: inTok + crTok + cwTok,
+      completion_tokens: outTok,
+      cache_read_tokens: crTok,
+      cache_write_tokens: cwTok,
+      cost_usd: callCost.cost_usd,
+      finish_reason: rawFin,
+      normalized_finish_reason: normalizeFinishReason('bedrock', rawFin),
       response_id: callCost.response_id ?? null,
       call_cost: callCost,
     };
@@ -1753,6 +1887,14 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
               .map(p => p.text as string)
               .join('');
             if (!extractedFinish && typeof gc0?.finishReason === 'string') extractedFinish = gc0.finishReason;
+          } else if (replyObj.output && typeof replyObj.output === 'object' && !Array.isArray(replyObj.output)) {
+            const bMsg = (replyObj.output as Record<string, unknown>).message as Record<string, unknown> | undefined;
+            const bBlocks = Array.isArray(bMsg?.content) ? (bMsg!.content as Array<Record<string, unknown>>) : [];
+            extractedText = bBlocks
+              .filter(b => b && typeof b === 'object' && !('reasoningContent' in b) && typeof b.text === 'string')
+              .map(b => b.text as string)
+              .join('');
+            if (!extractedFinish && typeof replyObj.stopReason === 'string') extractedFinish = replyObj.stopReason;
           } else if (typeof replyObj.text === 'string') {
             extractedText = replyObj.text;
           }
@@ -2118,7 +2260,7 @@ export interface LiveTransportsFromEnvOptions {
 }
 
 /**
- * Wires live Supabase DB, CheckpointStore, 10-provider LLM transport, and Google Drive transport
+ * Wires live Supabase DB, CheckpointStore, 12-provider LLM transport, and Google Drive transport
  * purely from `Deno.env.get(...)` (or optional injected `env` map for testing).
  */
 export function createLiveTransportsFromEnv(
@@ -2143,6 +2285,7 @@ export function createLiveTransportsFromEnv(
     ['deepseek', 'DEEPSEEK_API_KEY', 'DEEPSEEK_API_URL'],
     ['mimo', 'MIMO_API_KEY', 'MIMO_API_URL'],
     ['zai', ['Z_ai_API_KEY', 'Z_AI_API_KEY', 'ZAI_API_KEY'], ['ZAI_API_URL', 'Z_AI_API_URL']],
+    ['minimax', 'MINIMAX_API_KEY', 'MINIMAX_API_URL'],
     ['openrouter', 'OPENROUTER_API_KEY', 'OPENROUTER_API_URL'],
   ];
   const firstEnv = (names: string | readonly string[]): string | undefined => {
@@ -2161,6 +2304,15 @@ export function createLiveTransportsFromEnv(
         apiKey,
       };
     }
+  }
+  const bedrockKey = firstEnv(['AWS_BEARER_TOKEN_BEDROCK', 'BEDROCK_API_KEY']);
+  if (bedrockKey) {
+    const bedrockRegion = firstEnv(['AWS_BEDROCK_REGION', 'AWS_REGION', 'AWS_DEFAULT_REGION']) || 'us-east-1';
+    const bedrockBaseUrl = firstEnv('BEDROCK_API_URL') || DEFAULT_PROVIDER_URLS.bedrock;
+    endpoints.bedrock = {
+      url: bedrockBaseUrl.replace(/\{region\}/g, encodeURIComponent(bedrockRegion)),
+      apiKey: bedrockKey,
+    };
   }
 
   const db = createLiveDbTransport({

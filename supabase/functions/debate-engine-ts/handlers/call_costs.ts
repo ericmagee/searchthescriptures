@@ -34,6 +34,11 @@ export interface RawProviderCallEntry {
       cached_tokens?: number;
       cache_write_tokens?: number;
     };
+    inputTokens?: number;
+    outputTokens?: number;
+    totalTokens?: number;
+    cacheReadInputTokens?: number;
+    cacheWriteInputTokens?: number;
     cost?: number;
     is_byok?: boolean;
     cost_details?: { upstream_inference_cost?: number };
@@ -224,6 +229,21 @@ export function normalizeCallUsage(
       ? num(u.prompt_cache_miss_tokens)
       : Math.max(0, num(u.prompt_tokens) - e.cr);
     e.o = num(u.completion_tokens);
+    return e;
+  }
+  if (
+    u.inputTokens !== undefined ||
+    u.outputTokens !== undefined ||
+    u.cacheReadInputTokens !== undefined ||
+    u.cacheWriteInputTokens !== undefined
+  ) {
+    // Wave F (`v0.18.0`): AWS Bedrock Converse API camelCase usage.
+    // `inputTokens`, `cacheReadInputTokens`, and `cacheWriteInputTokens` are mutually exclusive (zero subtraction).
+    e.f = 'other';
+    e.i = num(u.inputTokens);
+    e.cr = num(u.cacheReadInputTokens);
+    e.w5 = num(u.cacheWriteInputTokens);
+    e.o = num(u.outputTokens);
     return e;
   }
 

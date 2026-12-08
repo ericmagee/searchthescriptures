@@ -10,7 +10,9 @@ export type ProviderFamily =
   | 'meta'
   | 'deepseek'
   | 'mimo'
-  | 'zai';
+  | 'zai'
+  | 'bedrock'
+  | 'minimax';
 
 export interface StructuredSchemaSpec {
   name: string;
@@ -173,6 +175,25 @@ export function extractStructuredPayload(providerResponse: unknown): { ok: boole
         return { ok: true, payload: JSON.parse(txt) };
       } catch (e) {
         return { ok: false, error: `invalid JSON in Responses API output text: ${String(e)}` };
+      }
+    }
+  }
+
+  if (r.output && typeof r.output === 'object' && !Array.isArray(r.output)) {
+    const outObj = r.output as Record<string, unknown>;
+    const msg = outObj.message && typeof outObj.message === 'object' ? (outObj.message as Record<string, unknown>) : null;
+    const content = msg && Array.isArray(msg.content) ? (msg.content as Array<Record<string, unknown>>) : null;
+    if (content) {
+      const txt = content
+        .filter(b => b && typeof b === 'object' && !('reasoningContent' in b) && typeof b.text === 'string')
+        .map(b => b.text as string)
+        .join('');
+      if (txt.trim()) {
+        try {
+          return { ok: true, payload: JSON.parse(txt) };
+        } catch (e) {
+          return { ok: false, error: `invalid JSON in Bedrock Converse output text: ${String(e)}` };
+        }
       }
     }
   }
@@ -461,6 +482,19 @@ export function stripDirectModelPrefix(fam: ProviderFamily, model: string): stri
   if (fam === 'qwen') return m.replace(/^qwen\//i, '');
   if (fam === 'meta') return m.replace(/^meta\//i, '');
   if (fam === 'zai') return m.replace(/^(?:z-ai|zai|zhipu)\//i, '');
+  if (fam === 'bedrock') {
+    const trimmed = m.trim();
+    if (/^(?:global|us|eu|ap)\./i.test(trimmed)) return trimmed;
+    if (/^amazon\//i.test(trimmed)) return `global.amazon.${trimmed.slice(7)}`;
+    if (/^amazon\./i.test(trimmed)) return `global.${trimmed}`;
+    return trimmed;
+  }
+  if (fam === 'minimax') {
+    const trimmed = m.trim();
+    const mm = trimmed.match(/^(?:minimax\/)?minimax-m(\d+(?:\.\d+)?)$/i);
+    if (mm) return `MiniMax-M${mm[1]}`;
+    return trimmed.replace(/^minimax\//i, '');
+  }
   return m;
 }
 
@@ -820,6 +854,167 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
       model: cleanModel,
       conv_id: outUuid,
       ...(Object.keys(headers).length ? { headers } : {}),
+      is_one_shot: isOneShot,
+      is_terminal_tail: isTerminalTail,
+      timeout_ms: PROVIDER_TIMEOUT_MS,
+      req_body: req,
+    };
+  }
+
+  // MiniMax direct (`POST https://api.minimax.io/v1/chat/completions`, Wave F v0.18.0):
+  // OpenAI-compatible allow-listed body; MiniMax rejects temperature <= 0 or > 1 with HTTP 400.
+  if (fam === 'minimax') {
+    const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);
+    const req: Record<string, unknown> = {
+      model: cleanModel,
+      messages: (msgs as Array<{ role?: string; content?: unknown }>).map(m => ({
+        role: m.role === 'model' ? 'assistant' : String(m.role || 'user'),
+        content: flattenProviderContent(m.content),
+      })),
+      max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192),
+    };
+    if (typeof o.temperature === 'number' && Number.isFinite(o.temperature) && o.temperature > 0) {
+      req.temperature = Math.min(1, o.temperature);
+    }
+    if (o.response_format) req.response_format = o.response_format;
+    return {
+      fam,
+      model: cleanModel,
+      conv_id: convId,
+      is_one_shot: isOneShot,
+      is_terminal_tail: isTerminalTail,
+      timeout_ms: PROVIDER_TIMEOUT_MS,
+      req_body: req,
+    };
+  }
+
+  // Amazon Bedrock Converse API direct (`POST /model/{model}/converse`, Wave F v0.18.0):
+  // Model lives in the URL path; body carries allow-listed `system`, `messages`, and `inferenceConfig`
+  // with Bedrock `{ cachePoint: { type: 'default' } }` prefix caching and strict 04.0 compliance.
+  if (fam === 'bedrock') {
+    const msgsIn = Array.isArray(o.messages)
+      ? (o.messages as Array<{ role?: string; content?: unknown }>)
+      : (Array.isArray(o.contents) ? geminiToMessages(o) : []);
+    const baseSysBlocks: Array<Record<string, unknown>> = [];
+    if (typeof o.system === 'string' && o.system.length > 0) {
+      baseSysBlocks.push({ text: o.system });
+    } else if (Array.isArray(o.system)) {
+      for (const b of o.system as Array<unknown>) {
+        if (typeof b === 'string' && b.length > 0) {
+          baseSysBlocks.push({ text: b });
+        } else if (b && typeof b === 'object') {
+          const t = flattenProviderContent((b as Record<string, unknown>).text ?? (b as Record<string, unknown>).content);
+          if (t) baseSysBlocks.push({ text: t });
+        }
+      }
+    }
+    const hasBaseSys = baseSysBlocks.length > 0;
+    const leadingSysTexts: string[] = [];
+    const deferredExtraSys: string[] = [];
+    const cleanedMsgs: Array<{ role: 'user' | 'assistant'; content: Array<Record<string, unknown>> }> = [];
+
+    const appendTextToMessage = (msg: { role: 'user' | 'assistant'; content: Array<Record<string, unknown>> }, txt: string) => {
+      if (!txt) return;
+      const last = msg.content.length ? msg.content[msg.content.length - 1] : null;
+      if (last && typeof last.text === 'string') {
+        last.text = last.text ? `${last.text}\n\n${txt}` : txt;
+      } else {
+        msg.content.push({ text: txt });
+      }
+    };
+
+    for (const m of msgsIn) {
+      if (!m || typeof m !== 'object') continue;
+      if (m.role === 'system') {
+        const st = flattenProviderContent(m.content);
+        if (!st) continue;
+        if (hasBaseSys || cleanedMsgs.length > 0) {
+          const prev = cleanedMsgs.length ? cleanedMsgs[cleanedMsgs.length - 1] : null;
+          if (prev && prev.role === 'user') {
+            appendTextToMessage(prev, st);
+          } else {
+            deferredExtraSys.push(st);
+          }
+        } else {
+          leadingSysTexts.push(st);
+        }
+        continue;
+      }
+      const role: 'user' | 'assistant' = m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user';
+      const txt = flattenProviderContent(m.content);
+      if (cleanedMsgs.length && cleanedMsgs[cleanedMsgs.length - 1].role === role) {
+        appendTextToMessage(cleanedMsgs[cleanedMsgs.length - 1], txt);
+      } else {
+        cleanedMsgs.push({ role, content: [{ text: txt || '(continue)' }] });
+      }
+    }
+
+    if (deferredExtraSys.length) {
+      const extraStr = deferredExtraSys.join('\n\n');
+      const lastM = cleanedMsgs.length ? cleanedMsgs[cleanedMsgs.length - 1] : null;
+      if (lastM && lastM.role === 'user') {
+        appendTextToMessage(lastM, extraStr);
+      } else {
+        cleanedMsgs.push({ role: 'user', content: [{ text: extraStr }] });
+      }
+    }
+
+    if (!cleanedMsgs.length) {
+      cleanedMsgs.push({ role: 'user', content: [{ text: '(continue)' }] });
+    }
+    if (cleanedMsgs[0].role !== 'user') {
+      cleanedMsgs.unshift({ role: 'user', content: [{ text: '(continue)' }] });
+    }
+
+    const sysOut: Array<Record<string, unknown>> = hasBaseSys
+      ? baseSysBlocks
+      : leadingSysTexts.length
+        ? [{ text: leadingSysTexts.join('\n\n') }]
+        : [];
+
+    if (!isOneShot) {
+      if (sysOut.length > 0) {
+        sysOut.push({ cachePoint: { type: 'default' } });
+      }
+      if (!isTerminalTail) {
+        let longestIdx = -1;
+        let longestLen = 0;
+        cleanedMsgs.forEach((m, i) => {
+          if (m.role !== 'user') return;
+          const len = m.content.reduce((acc, b) => acc + (typeof b.text === 'string' ? b.text.length : 0), 0);
+          if (len > longestLen) {
+            longestLen = len;
+            longestIdx = i;
+          }
+        });
+        if (longestIdx >= 0) {
+          cleanedMsgs[longestIdx].content.push({ cachePoint: { type: 'default' } });
+        }
+      }
+    }
+
+    const rawMaxTok =
+      o.max_tokens != null
+        ? Number(o.max_tokens)
+        : o.max_completion_tokens != null
+          ? Number(o.max_completion_tokens)
+          : 8192;
+    const inferenceConfig: Record<string, unknown> = {
+      maxTokens: Number.isFinite(rawMaxTok) && rawMaxTok > 0 ? rawMaxTok : 8192,
+    };
+    if (typeof o.temperature === 'number' && Number.isFinite(o.temperature)) {
+      inferenceConfig.temperature = o.temperature;
+    }
+
+    const req: Record<string, unknown> = {};
+    if (sysOut.length > 0) req.system = sysOut;
+    req.messages = cleanedMsgs;
+    req.inferenceConfig = inferenceConfig;
+
+    return {
+      fam,
+      model: cleanModel,
+      conv_id: convId,
       is_one_shot: isOneShot,
       is_terminal_tail: isTerminalTail,
       timeout_ms: PROVIDER_TIMEOUT_MS,

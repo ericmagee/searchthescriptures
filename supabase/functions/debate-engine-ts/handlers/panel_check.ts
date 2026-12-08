@@ -171,6 +171,42 @@ function envelope(seat: string, j: unknown, rt: string): { text: string; finish:
       if (t) return { text: t, finish: (candidates[0].finishReason as string | null) || null };
     }
   }
+  if (rec && rec.output && typeof rec.output === 'object' && !Array.isArray(rec.output)) {
+    const bOut = rec.output as Record<string, unknown>;
+    const bMsg = bOut.message && typeof bOut.message === 'object' ? (bOut.message as Record<string, unknown>) : null;
+    if (bMsg && Array.isArray(bMsg.content)) {
+      const txt = (bMsg.content as Array<Record<string, unknown>>)
+        .filter(b => b && typeof b === 'object' && !('reasoningContent' in b) && typeof b.text === 'string')
+        .map(b => b.text as string)
+        .join('');
+      const rawStop = typeof rec.stopReason === 'string' ? rec.stopReason : null;
+      const finish =
+        rawStop === 'end_turn' || rawStop === 'stop_sequence'
+          ? 'stop'
+          : rawStop === 'max_tokens'
+            ? 'length'
+            : rawStop === 'content_filtered'
+              ? 'content_filter'
+              : rawStop;
+      if (txt.trim()) return { text: txt, finish };
+      const u = (rec.usage || {}) as { inputTokens?: unknown; outputTokens?: unknown };
+      const v = (x: unknown): string => (x === undefined || x === null ? 'not given' : Number(x).toLocaleString('en-US'));
+      throw new ContractError(
+        422,
+        'FAIL_CLOSED',
+        'FAIL-CLOSED: seat "' +
+          seat +
+          '" returned no text: stopReason ' +
+          (rawStop || 'not given') +
+          '; output tokens ' +
+          v(u.outputTokens) +
+          '; input tokens ' +
+          v(u.inputTokens) +
+          '. NO ROW IS WRITTEN.' +
+          rt,
+      );
+    }
+  }
   if (rec && (Array.isArray(rec.output) || typeof rec.output_text === 'string')) {
     const statusStr = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
     const incDet =
@@ -364,6 +400,40 @@ function classify(seat: string, raw: unknown, rt: string): ClassifyOutcome {
       msg: 'FAIL-CLOSED: seat "' + seat + '" judge call failed (error): ' + det + rt,
     };
   }
+  if (r && !r.output && typeof r.__type === 'string' && r.__type.trim() && (typeof r.message === 'string' || typeof r.Message === 'string')) {
+    const bm = String(r.message || r.Message || '').slice(0, 300);
+    const det = `${r.__type.trim()}: ${bm}`;
+    const kind = /timeout|timed out/i.test(det)
+      ? 'timeout'
+      : /AccessDenied|Unauthorized|refus|safety|content.?filter/i.test(det)
+        ? 'refused'
+        : 'error';
+    return {
+      ok: false,
+      kind,
+      detail: det,
+      msg: 'FAIL-CLOSED: seat "' + seat + '" judge call failed (' + kind + '): ' + det + rt,
+    };
+  }
+  if (r && r.base_resp && typeof r.base_resp === 'object') {
+    const br = r.base_resp as Record<string, unknown>;
+    const sc = br.status_code != null && br.status_code !== '' ? Number(br.status_code) : 0;
+    if (Number.isFinite(sc) && sc !== 0) {
+      const bm = String(br.status_msg || br.message || `status_code=${sc}`).slice(0, 300);
+      const det = `MiniMax status_code ${sc}: ${bm}`;
+      const kind = /timeout|timed out/i.test(bm)
+        ? 'timeout'
+        : sc === 1004 || /auth|login|forbidden|refus|safety/i.test(bm)
+          ? 'refused'
+          : 'error';
+      return {
+        ok: false,
+        kind,
+        detail: det,
+        msg: 'FAIL-CLOSED: seat "' + seat + '" judge call failed (' + kind + '): ' + det + rt,
+      };
+    }
+  }
   try {
     const env = envelope(seat, raw, rt);
     const v = parseVerdictJson(seat, env.text, rt);
@@ -537,8 +607,18 @@ export function runPanelCheck(input: PanelCheckInput): PanelCheckOutputItem[] {
       const choices = Array.isArray(j.choices) ? (j.choices as Array<Record<string, unknown>>) : null;
       const ch = choices && choices[0] ? choices[0] : null;
       const chMsg = ch && (ch.message as Record<string, unknown> | undefined);
-      const hasRespOut = Array.isArray(j.output) || typeof j.output_text === 'string';
-      const respFailed = typeof j.status === 'string' && j.status.toLowerCase() === 'failed';
+      const hasRespOut =
+        Array.isArray(j.output) ||
+        typeof j.output_text === 'string' ||
+        Boolean(j.output && typeof j.output === 'object');
+      const respFailed =
+        (typeof j.status === 'string' && j.status.toLowerCase() === 'failed') ||
+        Boolean(!j.output && typeof j.__type === 'string' && j.__type.trim()) ||
+        Boolean(
+          j.base_resp &&
+            typeof j.base_resp === 'object' &&
+            Number((j.base_resp as Record<string, unknown>).status_code || 0) !== 0,
+        );
       const empty =
         !j.error &&
         !respFailed &&

@@ -162,12 +162,32 @@ function pickProviderError(r: Record<string, unknown>): unknown {
   if (typeof r.status === 'string' && r.status.toLowerCase() === 'failed') {
     return { message: 'Responses API status=failed', status: 'failed' };
   }
+  if (!r.output && typeof r.__type === 'string' && r.__type.trim() && (typeof r.message === 'string' || typeof r.Message === 'string')) {
+    return { code: r.__type.trim(), message: String(r.message || r.Message) };
+  }
+  if (r.base_resp && typeof r.base_resp === 'object') {
+    const br = r.base_resp as Record<string, unknown>;
+    const sc = br.status_code != null && br.status_code !== '' ? Number(br.status_code) : 0;
+    if (Number.isFinite(sc) && sc !== 0) {
+      return { code: sc, message: String(br.status_msg || br.message || `MiniMax status_code=${sc}`) };
+    }
+  }
   const choices = Array.isArray(r.choices) ? (r.choices as Array<Record<string, unknown>>) : null;
   if (choices && choices[0] && choices[0].error) return choices[0].error;
   return null;
 }
 
 function responseHasText(r: Record<string, unknown>): boolean {
+  if (r.output && typeof r.output === 'object' && !Array.isArray(r.output)) {
+    const bMsg = (r.output as Record<string, unknown>).message as Record<string, unknown> | undefined;
+    if (bMsg && Array.isArray(bMsg.content)) {
+      const t = (bMsg.content as Array<Record<string, unknown>>)
+        .filter(b => b && typeof b === 'object' && !('reasoningContent' in b) && typeof b.text === 'string')
+        .map(b => b.text as string)
+        .join('');
+      if (t.trim()) return true;
+    }
+  }
   if (Array.isArray(r.output)) {
     for (const item of r.output as Array<Record<string, unknown>>) {
       if (!item || typeof item !== 'object' || item.type !== 'message' || !Array.isArray(item.content)) continue;
@@ -248,6 +268,7 @@ export function planPanelEmptyRetries(input: PanelEmptyRetryPrepInput): PanelEmp
     const fr = String(
       (choices && choices[0] && choices[0].finish_reason) ||
         (cands && cands[0] && cands[0].finishReason) ||
+        (typeof r.stopReason === 'string' ? r.stopReason : '') ||
         (respStatus === 'incomplete' ? incDet?.reason || 'incomplete' : '') ||
         '',
     ).toLowerCase();
@@ -315,6 +336,7 @@ export function collectPanelEmptyRetries(input: PanelEmptyRetryCollectInput): Pa
         (r2.id ||
           r2.responseId ||
           Array.isArray(r2.output) ||
+          Boolean(r2.output && typeof r2.output === 'object') ||
           Array.isArray(r2.choices) ||
           Array.isArray(r2.candidates) ||
           r2.usage ||

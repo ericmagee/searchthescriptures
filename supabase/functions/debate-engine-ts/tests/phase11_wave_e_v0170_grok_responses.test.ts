@@ -39,8 +39,8 @@ const SAMPLE_ROUNDS = {
 // WE-0: SERVICE_VERSION = 0.17.0 & engine_sha resolution (W4 WALL-14764)
 // ============================================================================
 
-test('WE-0: SERVICE_VERSION === 0.17.0 and /health resolves engine_sha from VERCEL_GIT_COMMIT_SHA / ENGINE_SHA / ENGINE_GIT_SHA', async () => {
-  assert.equal(SERVICE_VERSION, '0.17.0');
+test('WE-0: SERVICE_VERSION >= 0.17.0 and /health resolves engine_sha from VERCEL_GIT_COMMIT_SHA / ENGINE_SHA / ENGINE_GIT_SHA', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:1[7-9]|[2-9]\d+)\.\d+$/);
 
   const savedGit = process.env.ENGINE_GIT_SHA;
   const savedVercel = process.env.VERCEL_GIT_COMMIT_SHA;
@@ -53,7 +53,7 @@ test('WE-0: SERVICE_VERSION === 0.17.0 and /health resolves engine_sha from VERC
     // Fallback offline-dev
     const r0 = await handleRequest(new Request('https://example.test/api/debate/health'));
     const j0 = (await r0.json()) as { service_version: string; engine_sha: string };
-    assert.equal(j0.service_version, '0.17.0');
+    assert.equal(j0.service_version, SERVICE_VERSION);
     assert.equal(j0.engine_sha, 'offline-dev');
 
     // ENGINE_SHA fallback
