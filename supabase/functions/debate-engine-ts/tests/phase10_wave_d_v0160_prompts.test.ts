@@ -1,14 +1,15 @@
 /**
- * Phase 10 Wave D (v0.16.0) Prompts, Sight 32 Span, B3 Overreach, & Judge Tie Clause Unit Suite.
+ * Phase 10 Wave D v2 (v0.16.0) Prompts, Sight 32 Span, B3 Overreach, & Judge Tie Clause Unit Suite.
  *
  * Self-contained inline fixtures + Git-tracked `tests/fixtures/wave_b_v0140/run4_bundle.json`
  * ONLY (ZERO untracked local paths). Covers:
- * - WD-P01: Clause A (P1+P2) Sight 32 Span (Luke 1:31/34/39/42/43 -> Matt 1:18/24/25) + D4 "of the Holy Ghost" + 2026-11-16 FENCE
+ * - WD-P01: F1 + F2 live served `buildInitSystemPrompts({ includeRev49SummaryTag: true }).dsys` verification
+ *           (Sight 32 Span + 3-press trigger + F1 covenant-origin wording + 0 "Spirit-origin" + 2026-11-16 FENCE + B10 close guard)
  * - WD-P02: Clause B (P2) Matt 1:20 "for" (gar G1063 -> 2 Sam 7:14, Luke 1:32) + ban on literal "[L1] begetter named in same row"
- * - WD-P03: Clause C + WALL-14726 b/d (0 uncomputed GLOSS CHECK, "coming under one roof sense", CR1 G4905, G5545 line, 0 "by reference")
+ * - WD-P03: A1 + Clause C + WALL-14726 b/d (0 uncomputed GLOSS CHECK, restored unpressed G4905 plain option, "coming under one roof sense", G5545 line, 0 "by reference")
  * - WD-P04: WALL-14726 a Judge Line 2 exact manual 08.0/rd386 tie clause + Rulings 382/383 neutrality & byte-identical plain csys
  * - WD-P05: B3 checkCr3PremiseOverreach inner-quote fix (Run 4 regression + Run 5 verbatim replay + s29 Wrong-If)
- * - WD-P06: P3 checkSight32LukeSpan list-only gating (Run 5 replay + compliant pass + s29 Wrong-If incl. id=32 vs sight_number=32 & FENCE)
+ * - WD-P06: P3 + A2 checkSight32LukeSpan list-only gating (5-ref Span incl. Luke 1:43 + F1 covenant-origin d4_spirit_missing + s29 Wrong-If incl. {id:32, sight_number:200} & FENCE)
  * - WD-P07: Static hygiene across all 4 Wave D prompt/audit runtime files + this test file
  */
 
@@ -56,15 +57,28 @@ const run4Bundle = JSON.parse(
 );
 
 async function main(): Promise<void> {
-  console.log('=== Phase 10 Wave D (v0.16.0) Prompts & Round-Audit Suite ===\n');
+  console.log('=== Phase 10 Wave D v2 (v0.16.0) Prompts & Round-Audit Suite ===\n');
+
+  // Exact live production Init call shape (`stages_rounds.ts:872-883`: `includeRev49SummaryTag: true`, NO `includeRev50SummaryTag`)
+  const liveBuiltInit = buildInitSystemPrompts({
+    topic: 'Did Christ have a biological father?',
+    defenderProfile: 'oracle',
+    challengerProfile: 'plain',
+    guardsText: 'DG-8 PRIVATE GUARD TEXT',
+    conclusionsText: 'Sight 32 PRIVATE SPAN TEXT',
+    tensionsText: 'PRIVATE TENSION',
+    includeRev49SummaryTag: true,
+  });
 
   // -------------------------------------------------------------------------
-  // WD-P01: Clause A (P1+P2) Sight 32 Span + D4 Spirit-Origin + 2026-11-16 FENCE
+  // WD-P01: F1 + F2 Live Served `dsys` (Sight 32 Span, 3-Press Trigger, F1 Covenant-Origin, 0 "Spirit-origin", B10)
   // -------------------------------------------------------------------------
-  console.log('1. Clause A (P1+P2): Sight 32 Span, D4 "of the Holy Ghost", & Imperfect-Tense Fence');
+  console.log('1. F1 + F2: Live Served `dsys` Carries Every Wave D Clause & 0 "Spirit-origin"');
   {
-    const requiredSnippets = [
-      'THE SPAN FROM ANNOUNCEMENT TO FINDING AND D4 SPIRIT-ORIGIN',
+    const requiredLiveDsysSnippets = [
+      'THE SPAN FROM ANNOUNCEMENT TO FINDING AND D4 COVENANT-ORIGIN',
+      'Whenever Matthew 1:18, Matthew 1:25, or Luke 1:34 is pressed',
+      '"Of the Holy Ghost" is the covenant-origin marker, not the begetter',
       'Luke 1:31',
       'Luke 1:34',
       'ginosko G1097 present active indicative',
@@ -81,18 +95,36 @@ async function main(): Promise<void> {
       'after the angel\'s "shalt conceive" (Luke 1:31)',
       'before the salutation where Elisabeth names "the fruit of thy womb" (Luke 1:42)',
       'Never argue that Matthew 1:25\'s imperfect verb tense proves the timing of the union',
+      'THE ANGEL\'S "FOR" ON MATTHEW 1:20',
+      'chrisma (G5545) on its own separate [L2] line paired only with 1 John 2:27',
+      'CLOSE NEW-VERSE GUARD (B10)',
+      'Luke 24:49',
     ];
-    const missingGuardhold = requiredSnippets.filter(s => !REV50_GUARDHOLD.includes(s));
-    const rev50HasSpanAndFence =
-      REV50_ORACLE_HARDENING_DIRECTIVE.includes('THE SPAN FROM ANNOUNCEMENT TO FINDING AND D4 SPIRIT-ORIGIN') &&
-      REV50_ORACLE_HARDENING_DIRECTIVE.includes('Luke 1:39') &&
-      REV50_ORACLE_HARDENING_DIRECTIVE.includes('Luke 1:42') &&
-      REV50_ORACLE_HARDENING_DIRECTIVE.includes('never argue that Matthew 1:25\'s imperfect verb tense proves union timing');
+    const missingInLiveDsys = requiredLiveDsysSnippets.filter(s => !liveBuiltInit.dsys.includes(s));
+    const missingInRev49 = [
+      '(5) [L2] LINE HYGIENE:',
+      '(6) CLOSE NEW-VERSE GUARD (B10):',
+      '(7) THE SPAN FROM ANNOUNCEMENT TO FINDING AND D4 COVENANT-ORIGIN:',
+      '(8) THE ANGEL\'S "FOR" ON MATTHEW 1:20:',
+      'whenever Matthew 1:18, Matthew 1:25, or Luke 1:34 is pressed',
+      '"Of the Holy Ghost" is the covenant-origin marker, not the begetter',
+    ].filter(s => !REV49_ORACLE_HARDENING_DIRECTIVE.includes(s));
+
+    const promptRulesSrc = fs.readFileSync(path.join(ENGINE_ROOT, 'core/prompt_rules.ts'), 'utf8');
+    const noDeadRev50RulesObj = !promptRulesSrc.includes('REV50_ORACLE_PROMPT_RULES');
+    const noSpiritOriginAnywhere =
+      !/spirit-origin/i.test(liveBuiltInit.dsys) &&
+      !/spirit-origin/i.test(REV50_GUARDHOLD) &&
+      !/spirit-origin/i.test(REV49_ORACLE_HARDENING_DIRECTIVE) &&
+      !/spirit-origin/i.test(REV50_ORACLE_HARDENING_DIRECTIVE);
 
     check(
-      'WD-P01: Clause A (Sight 32 Span + D4 inline "of the Holy Ghost" + 2026-11-16 imperfect-tense FENCE) present in both REV50_GUARDHOLD and REV50_ORACLE_HARDENING_DIRECTIVE',
-      missingGuardhold.length === 0 && rev50HasSpanAndFence,
-      `missingGuardhold=${missingGuardhold.join('|') || 'none'} rev50Ok=${rev50HasSpanAndFence}`,
+      'WD-P01: F1+F2 live served dsys (includeRev49SummaryTag: true) carries ALL Wave D clauses (Sight 32 Span, 3-press trigger, F1 covenant-origin, Clause B/C, B10) with 0 "Spirit-origin" and 0 dead REV50_ORACLE_PROMPT_RULES',
+      missingInLiveDsys.length === 0 &&
+        missingInRev49.length === 0 &&
+        noDeadRev50RulesObj &&
+        noSpiritOriginAnywhere,
+      `missDsys=${missingInLiveDsys.join('|') || 'none'} missRev49=${missingInRev49.join('|') || 'none'} noDead=${noDeadRev50RulesObj} noSpiritOrig=${noSpiritOriginAnywhere}`,
     );
   }
 
@@ -107,57 +139,51 @@ async function main(): Promise<void> {
       REV50_GUARDHOLD.includes('2 Samuel 7:14 ("I will be his father, and he shall be my son")') &&
       REV50_GUARDHOLD.includes('Luke 1:32 ("the throne of his father David")') &&
       REV50_GUARDHOLD.includes('Never write that "the begetter of his flesh is named in the same row"');
-    const rev50Ok =
-      REV50_ORACLE_HARDENING_DIRECTIVE.includes('THE ANGEL\'S "FOR" ON MATTHEW 1:20') &&
-      REV50_ORACLE_HARDENING_DIRECTIVE.includes('(gar, G1063)') &&
-      REV50_ORACLE_HARDENING_DIRECTIVE.includes('never claim "the begetter of his flesh is named in the same row"');
+    const rev49Ok =
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('THE ANGEL\'S "FOR" ON MATTHEW 1:20') &&
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('(gar, G1063)') &&
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('never write "the begetter of his flesh is named in the same row"');
 
     check(
-      'WD-P02: Clause B (Matt 1:20 gar G1063 -> 2 Sam 7:14 + Luke 1:32 + literal begetter ban) present in both REV50_GUARDHOLD and REV50_ORACLE_HARDENING_DIRECTIVE',
-      guardholdOk && rev50Ok,
-      `guardholdOk=${guardholdOk} rev50Ok=${rev50Ok}`,
+      'WD-P02: Clause B (Matt 1:20 gar G1063 -> 2 Sam 7:14 + Luke 1:32 + literal begetter ban) present in both served REV50_GUARDHOLD and served REV49_ORACLE_HARDENING_DIRECTIVE',
+      guardholdOk && rev49Ok,
+      `guardholdOk=${guardholdOk} rev49Ok=${rev49Ok}`,
     );
   }
 
   // -------------------------------------------------------------------------
-  // WD-P03: Clause C + WALL-14726 b/d + Zero "by reference"
+  // WD-P03: A1 + Clause C + WALL-14726 b/d + Zero "by reference"
   // -------------------------------------------------------------------------
-  console.log('\n3. Clause C + WALL-14726 b/d: Honest [L2] Hygiene & Zero Uncomputed GLOSS CHECK');
+  console.log('\n3. A1 + Clause C + WALL-14726 b/d: Honest [L2] Hygiene, Unpressed G4905 Option, & Zero GLOSS CHECK');
   {
     const noGlossCheckClaim =
       !REV49_ORACLE_HARDENING_DIRECTIVE.includes('GLOSS CHECK') &&
       !REV50_ORACLE_HARDENING_DIRECTIVE.includes('GLOSS CHECK') &&
-      !REV50_GUARDHOLD.includes('GLOSS CHECK');
+      !REV50_GUARDHOLD.includes('GLOSS CHECK') &&
+      !liveBuiltInit.dsys.includes('GLOSS CHECK');
     const hasRoofSense =
       REV49_ORACLE_HARDENING_DIRECTIVE.includes('select the coming under one roof sense at the taking (Matthew 1:24)') &&
       REV50_GUARDHOLD.includes('select the coming under one roof sense at the taking (Matthew 1:24)');
-    const hasCr1G4905 =
-      REV49_ORACLE_HARDENING_DIRECTIVE.includes('full served Strong\'s G4905 entry verbatim with no added commentary in CR1 as well as CR2 through CR4') &&
-      REV50_GUARDHOLD.includes('full served Strong\'s G4905 entry verbatim with no added commentary in CR1 as well as CR2 through CR4');
+    const hasA1UnpressedOption =
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('when unpressed, you may quote either that full verbatim entry or one single rendering alone (such as "come (together)")') &&
+      REV50_GUARDHOLD.includes('when unpressed, you may quote either that full verbatim entry or one single rendering alone (such as "come (together)")');
     const hasG5545AndNoBackref =
       REV50_GUARDHOLD.includes('chrisma (G5545) on its own separate [L2] line paired only with 1 John 2:27') &&
       REV50_GUARDHOLD.includes('"as quoted in this round"') &&
-      REV50_ORACLE_HARDENING_DIRECTIVE.includes('chrisma (G5545) on its own separate [L2] line paired only with 1 John 2:27') &&
-      REV50_ORACLE_HARDENING_DIRECTIVE.includes('"as quoted in this round"');
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('chrisma (G5545) on its own separate [L2] line paired only with 1 John 2:27') &&
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('"as quoted in this round"');
 
-    const built = buildInitSystemPrompts({
-      topic: 'Did Christ have a biological father?',
-      defenderProfile: 'oracle',
-      challengerProfile: 'plain',
-      includeRev49SummaryTag: true,
-      includeRev50SummaryTag: true,
-    });
     const d1u = buildRoundUserPrompt({ roundKey: 'D1', topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, rounds: {} });
     const d2u = buildRoundUserPrompt({ roundKey: 'D2', topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, rounds: {} });
     const d3u = buildRoundUserPrompt({ roundKey: 'D3', topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, rounds: {} });
     const d4u = buildRoundUserPrompt({ roundKey: 'D4', topic: 'T', dpos: 'D', cpos: 'C', isOracle: true, rounds: {} });
-    const allDef = [built.dsys, REV50_GUARDHOLD, REV50_DEF_R22, d1u, d2u, d3u, d4u].join('\n');
+    const allDef = [liveBuiltInit.dsys, REV50_GUARDHOLD, REV50_DEF_R22, d1u, d2u, d3u, d4u].join('\n');
     const byRefHits = allDef.match(/by reference/gi) || [];
 
     check(
-      'WD-P03: 0 uncomputed GLOSS CHECK claims; "coming under one roof sense" at both sites; full G4905 from CR1; G5545 separate line & no L2 back-ref shortcuts; 0 "by reference" hits',
-      noGlossCheckClaim && hasRoofSense && hasCr1G4905 && hasG5545AndNoBackref && byRefHits.length === 0,
-      `noGloss=${noGlossCheckClaim} roofSense=${hasRoofSense} cr1G4905=${hasCr1G4905} g5545=${hasG5545AndNoBackref} byRef=${byRefHits.length}`,
+      'WD-P03: 0 uncomputed GLOSS CHECK claims; A1 unpressed single-rendering option restored in plain words; "coming under one roof sense" at both sites; G5545 separate line & no L2 back-ref shortcuts; 0 "by reference" hits',
+      noGlossCheckClaim && hasRoofSense && hasA1UnpressedOption && hasG5545AndNoBackref && byRefHits.length === 0,
+      `noGloss=${noGlossCheckClaim} roofSense=${hasRoofSense} a1=${hasA1UnpressedOption} g5545=${hasG5545AndNoBackref} byRef=${byRefHits.length}`,
     );
   }
 
@@ -175,33 +201,25 @@ async function main(): Promise<void> {
       !/\bGUARD\s+HOLD\b/i.test(PANEL_JUDGE_SYS_BASE) &&
       !PANEL_JUDGE_SYS_BASE.includes('Luke 1:39') &&
       !PANEL_JUDGE_SYS_BASE.includes('Luke 1:42') &&
-      !PANEL_JUDGE_SYS_BASE.includes('gar, G1063');
+      !PANEL_JUDGE_SYS_BASE.includes('gar, G1063') &&
+      !PANEL_JUDGE_SYS_BASE.includes('covenant-origin');
 
-    const built = buildInitSystemPrompts({
-      topic: 'Did Christ have a biological father?',
-      defenderProfile: 'oracle',
-      challengerProfile: 'plain',
-      guardsText: 'DG-8 PRIVATE GUARD TEXT',
-      conclusionsText: 'Sight 32 PRIVATE SPAN TEXT',
-      tensionsText: 'PRIVATE TENSION',
-      includeRev49SummaryTag: true,
-      includeRev50SummaryTag: true,
-    });
-    const csysSha16 = crypto.createHash('sha256').update(built.csys, 'utf8').digest('hex').slice(0, 16);
+    const csysSha16 = crypto.createHash('sha256').update(liveBuiltInit.csys, 'utf8').digest('hex').slice(0, 16);
     const csysIsolated =
-      built.csys.length === EXPECTED_PLAIN_CSYS_LENGTH &&
+      liveBuiltInit.csys.length === EXPECTED_PLAIN_CSYS_LENGTH &&
       csysSha16 === EXPECTED_PLAIN_CSYS_SHA256_16 &&
-      !built.csys.includes('DG-8') &&
-      !built.csys.includes('Sight 32') &&
-      !built.csys.includes('Luke 1:39') &&
-      !built.csys.includes('Luke 1:42') &&
-      !built.csys.includes('THE ANGEL\'S "FOR"') &&
-      !built.csys.includes('chrisma (G5545)');
+      !liveBuiltInit.csys.includes('DG-8') &&
+      !liveBuiltInit.csys.includes('Sight 32') &&
+      !liveBuiltInit.csys.includes('Luke 1:39') &&
+      !liveBuiltInit.csys.includes('Luke 1:42') &&
+      !liveBuiltInit.csys.includes('covenant-origin') &&
+      !liveBuiltInit.csys.includes('THE ANGEL\'S "FOR"') &&
+      !liveBuiltInit.csys.includes('chrisma (G5545)');
 
     check(
       'WD-P04: PANEL_JUDGE_SYS_BASE Line 2 carries exact manual 08.0/rd386 2-condition tie clause with 0 Rulings 382/383 leaks; plain Challenger csys stays 100% byte-identical',
       hasExactTieClause && panelNeutral && csysIsolated,
-      `tieOk=${hasExactTieClause} panelNeutral=${panelNeutral} csysLen=${built.csys.length} csysSha16=${csysSha16}`,
+      `tieOk=${hasExactTieClause} panelNeutral=${panelNeutral} csysLen=${liveBuiltInit.csys.length} csysSha16=${csysSha16}`,
     );
   }
 
@@ -210,11 +228,9 @@ async function main(): Promise<void> {
   // -------------------------------------------------------------------------
   console.log('\n5. B3: checkCr3PremiseOverreach Inner-Quote Truncation Fix & Wrong-If');
   {
-    // Regression: Run 4 CR3 still hits exact P4:alone; P6:only
     const run4Findings = checkCr3PremiseOverreach(run4Bundle.rounds.CR3);
     const run4Summary = run4Findings.map(f => `P${f.premise}:${f.tokens.join(',')}`).join('; ');
 
-    // Verbatim Run 5 CR3 P4 & P6 (inner straight double quotes BEFORE trailing "without")
     const run5InnerQuoteCr3 = [
       "CHALLENGER'S UNSUPPORTED-L4 PREMISES",
       '',
@@ -231,7 +247,6 @@ async function main(): Promise<void> {
     ].join('\n');
     const run5Findings = checkCr3PremiseOverreach(run5InnerQuoteCr3);
 
-    // Tagged & inline forms with inner straight double quotes
     const taggedAndInlineClean = [
       "CHALLENGER'S UNSUPPORTED-L4 PREMISES",
       '1. The inference that the child came without Joseph.',
@@ -240,7 +255,6 @@ async function main(): Promise<void> {
     ].join('\n');
     const taggedAndInlineFindings = checkCr3PremiseOverreach(taggedAndInlineClean);
 
-    // s29 Wrong-If: genuine overreach ("without", "never") absent from inner-quoted opponent sentence MUST STILL FIRE
     const trueOverreachWithInnerQuotes = [
       "CHALLENGER'S UNSUPPORTED-L4 PREMISES",
       '1. The inference that full humanity never uses a father and comes without a man\'s seed.',
@@ -248,7 +262,6 @@ async function main(): Promise<void> {
     ].join('\n');
     const trueOverreachFindings = checkCr3PremiseOverreach(trueOverreachWithInnerQuotes);
 
-    // s29 Wrong-If: null / empty / no premises section returns []
     const nullFindings = checkCr3PremiseOverreach(null);
     const emptyFindings = checkCr3PremiseOverreach('');
 
@@ -268,11 +281,10 @@ async function main(): Promise<void> {
   }
 
   // -------------------------------------------------------------------------
-  // WD-P06: P3 checkSight32LukeSpan (Run 5 Replay + Compliant Pass + Wrong-If)
+  // WD-P06: P3 + A2 checkSight32LukeSpan (5-Ref Span incl. Luke 1:43 + F1 Covenant-Origin + Wrong-If)
   // -------------------------------------------------------------------------
-  console.log('\n6. P3: checkSight32LukeSpan Gated List-Only Telemetry & Sight 32 FENCE');
+  console.log('\n6. P3 + A2: checkSight32LukeSpan 5-Ref Span (incl. Luke 1:43), F1 Reading, & Sight 32 FENCE');
   {
-    // Run 5 CR3 LINK 4 excerpt (omits Luke 1:31/34/39/42 AND omits John 3:6 / Luke 1:15)
     const run5Link4 = [
       'LINK 4: SUPPORTED --',
       '[L1] Matthew 1:18: "before they came together, she was found with child of the Holy Ghost."',
@@ -284,7 +296,6 @@ async function main(): Promise<void> {
       '1. Dummy premise.',
     ].join('\n');
 
-    // Run 5 CR4 ANSWER: Matthew 1:18 & ANSWER: Matthew 1:25 excerpts
     const run5Cr4 = [
       'ANSWER: Matthew 1:18 -- D4 --',
       '[L1] Matthew 1:18: "before they came together, she was found with child of the Holy Ghost."',
@@ -300,62 +311,70 @@ async function main(): Promise<void> {
     const r5Cr3Findings = checkSight32LukeSpan(run5Link4, [32]);
     const r5Cr4Findings = checkSight32LukeSpan(run5Cr4, [{ id: 281, sight_number: 32 }]);
 
-    // Compliant Wave D CR3 LINK 4 + CR4 Matt 1:18 & Matt 1:25 (including negated FENCE phrasing)
-    const compliantWaveD = [
+    // Compliant Wave D v2 block: all 5 Span refs (incl. Luke 1:43) + F1 covenant-origin wording + John 3:6/Luke 1:15 + negated FENCE
+    const compliantWaveDv2 = [
       'ANSWER: Matthew 1:18 -- D4 --',
       '[L1] Matthew 1:18: "before they came together, she was found with child of the Holy Ghost." Matthew 1:24: "took unto him his wife:" Matthew 1:25: "And knew her not till she had brought forth her firstborn son".',
       '[L2] synerchomai (G4905); ginosko (G1097, present active indicative at Luke 1:34).',
       '[L3] Luke 1:31: "thou shalt conceive in thy womb"; Luke 1:34: "seeing I know not a man"; Luke 1:39: "Mary arose in those days, and went into the hill country with haste"; Luke 1:42: "blessed [is] the fruit of thy womb"; Luke 1:43: "the mother of my Lord"; John 3:6: "that which is born of the Spirit is spirit"; Luke 1:15: "filled with the Holy Ghost, even from his mother\'s womb"; Galatians 4:29; Romans 1:3.',
-      '[L4] Joseph knew Mary his wife within the espousal after Luke 1:31 and before Luke 1:42; the imperfect tense does not prove the timing of union.',
+      '[L4] "Of the Holy Ghost" is the covenant-origin marker, not the begetter. Joseph knew Mary his wife within the espousal after Luke 1:31 and before Luke 1:42; the imperfect tense does not prove the timing of union.',
       '',
       'ANSWER: Matthew 1:25 -- D4 --',
       '[L1] Matthew 1:25: "And knew her not till she had brought forth her firstborn son".',
-      '[L3] Luke 1:31: "thou shalt conceive in thy womb"; Luke 1:34: "seeing I know not a man"; Luke 1:39: "Mary arose in those days"; Luke 1:42: "blessed [is] the fruit of thy womb"; Matthew 1:18; Matthew 1:24.',
+      '[L3] Luke 1:31: "thou shalt conceive in thy womb"; Luke 1:34: "seeing I know not a man"; Luke 1:39: "Mary arose in those days"; Luke 1:42: "blessed [is] the fruit of thy womb"; Luke 1:43: "the mother of my Lord"; Matthew 1:18; Matthew 1:24.',
       '[L4] The withholding runs from the taking to the birth; the imperfect verb tense is not read as proving the timing of union.',
     ].join('\n');
-    const compliantFindings = checkSight32LukeSpan(compliantWaveD, [32]);
+    const compliantFindings = checkSight32LukeSpan(compliantWaveDv2, [32]);
 
     // s29 Wrong-If cases:
-    // (a) Non-Sight-32 topic AND object with id=32 but sight_number=200 (Matt 19:28!) MUST return []
+    // (a) Non-Sight-32 topic AND { id: 32, sight_number: 200 } MUST return []
     const nonSight32 = checkSight32LukeSpan(run5Cr4, [1826, 1829]);
     const wrongIdNotSightNum = checkSight32LukeSpan(run5Cr4, [{ id: 32, sight_number: 200 }]);
     const emptySights = checkSight32LukeSpan(run5Cr4, []);
 
-    // (b) Block missing ONLY Luke 1:39 & Luke 1:42
-    const missingOnly39And42 = [
+    // (b) A2(a) Block missing ONLY Luke 1:43 is caught!
+    const missingOnlyLuke143 = [
       'ANSWER: Matthew 1:25 -- D4 --',
       '[L1] Matthew 1:25: "And knew her not till she had brought forth her firstborn son".',
-      '[L3] Luke 1:31: "thou shalt conceive in thy womb"; Luke 1:34: "seeing I know not a man".',
+      '[L3] Luke 1:31; Luke 1:34; Luke 1:39; Luke 1:42.',
       '[L4] Withholding runs from taking to birth.',
     ].join('\n');
-    const only3942Findings = checkSight32LukeSpan(missingOnly39And42, [32]);
+    const only143Findings = checkSight32LukeSpan(missingOnlyLuke143, [32]);
 
-    // (c) ANSWER: Matthew 1:18 with all 4 Span refs but missing BOTH John 3:6 and Luke 1:15 -> d4_spirit_missing=true
-    const missingD4Spirit = [
+    // (c) A2(b) ANSWER: Matthew 1:18 has all 5 Span refs + John 3:6 & Luke 1:15, BUT omits F1 covenant-origin/not-begetter reading -> d4_spirit_missing=true
+    const missingF1ReadingOnly = [
       'ANSWER: Matthew 1:18 -- D4 --',
       '[L1] Matthew 1:18: "before they came together, she was found with child of the Holy Ghost."',
-      '[L3] Luke 1:31; Luke 1:34; Luke 1:39; Luke 1:42.',
-      '[L4] Span shown without Spirit-origin witnesses.',
+      '[L3] Luke 1:31; Luke 1:34; Luke 1:39; Luke 1:42; Luke 1:43; John 3:6; Luke 1:15.',
+      '[L4] The span fits the taking order.',
     ].join('\n');
-    const spiritMissFindings = checkSight32LukeSpan(missingD4Spirit, [32]);
+    const missingF1Findings = checkSight32LukeSpan(missingF1ReadingOnly, [32]);
 
-    // (d) Sight 32 2026-11-16 FENCE violation: asserting imperfect tense proves union timing -> fence_imperfect_warn=true
+    // (d) A2(b) ANSWER: Matthew 1:18 has all 5 Span refs + F1 prose, BUT omits BOTH John 3:6 & Luke 1:15 -> d4_spirit_missing=true
+    const missingWitnessRowsOnly = [
+      'ANSWER: Matthew 1:18 -- D4 --',
+      '[L1] Matthew 1:18: "before they came together, she was found with child of the Holy Ghost."',
+      '[L3] Luke 1:31; Luke 1:34; Luke 1:39; Luke 1:42; Luke 1:43.',
+      '[L4] "Of the Holy Ghost" is the covenant-origin marker, not the begetter.',
+    ].join('\n');
+    const missingRowsFindings = checkSight32LukeSpan(missingWitnessRowsOnly, [32]);
+
+    // (e) Sight 32 2026-11-16 FENCE violation -> fence_imperfect_warn=true
     const fenceViolation = [
       'ANSWER: Matthew 1:25 -- D4 --',
       '[L1] Matthew 1:25: "And knew her not till she had brought forth her firstborn son".',
-      '[L3] Luke 1:31; Luke 1:34; Luke 1:39; Luke 1:42.',
+      '[L3] Luke 1:31; Luke 1:34; Luke 1:39; Luke 1:42; Luke 1:43.',
       '[L4] Because ginosko is imperfect, the imperfect tense proves the timing of the union before the taking.',
     ].join('\n');
     const fenceWarnFindings = checkSight32LukeSpan(fenceViolation, [32]);
 
-    // (e) null / empty text -> []
     const nullSpan = checkSight32LukeSpan(null, [32]);
 
     check(
-      'WD-P06: checkSight32LukeSpan catches Run 5 CR3 LINK 4 & CR4 Matt 1:18/1:25; compliant Wave D passes (0); non-Sight-32 & {id:32, sight_number:200} return []; missing 1:39/1:42, missing D4 Spirit, and imperfect-tense FENCE violations all caught',
+      'WD-P06: A2 5-ref Span (incl. Luke 1:43) & F1-keyed d4_spirit_missing catch Run 5 CR3/CR4; compliant Wave D v2 passes (0); missing ONLY Luke 1:43, missing F1 reading, missing witness rows, and imperfect-tense FENCE all caught; non-Sight-32 & {id:32, sight_number:200} return []',
       r5Cr3Findings.length === 1 &&
         r5Cr3Findings[0].ref === 'LINK 4' &&
-        r5Cr3Findings[0].missing_refs.join(',') === 'Luke 1:31,Luke 1:34,Luke 1:39,Luke 1:42' &&
+        r5Cr3Findings[0].missing_refs.join(',') === 'Luke 1:31,Luke 1:34,Luke 1:39,Luke 1:42,Luke 1:43' &&
         r5Cr3Findings[0].d4_spirit_missing === true &&
         r5Cr4Findings.length === 2 &&
         r5Cr4Findings[0].ref === 'Matthew 1:18' &&
@@ -366,15 +385,18 @@ async function main(): Promise<void> {
         nonSight32.length === 0 &&
         wrongIdNotSightNum.length === 0 &&
         emptySights.length === 0 &&
-        only3942Findings.length === 1 &&
-        only3942Findings[0].missing_refs.join(',') === 'Luke 1:39,Luke 1:42' &&
-        spiritMissFindings.length === 1 &&
-        spiritMissFindings[0].missing_refs.length === 0 &&
-        spiritMissFindings[0].d4_spirit_missing === true &&
+        only143Findings.length === 1 &&
+        only143Findings[0].missing_refs.join(',') === 'Luke 1:43' &&
+        missingF1Findings.length === 1 &&
+        missingF1Findings[0].missing_refs.length === 0 &&
+        missingF1Findings[0].d4_spirit_missing === true &&
+        missingRowsFindings.length === 1 &&
+        missingRowsFindings[0].missing_refs.length === 0 &&
+        missingRowsFindings[0].d4_spirit_missing === true &&
         fenceWarnFindings.length === 1 &&
         fenceWarnFindings[0].fence_imperfect_warn === true &&
         nullSpan.length === 0,
-      `r5Cr3=${r5Cr3Findings.length} r5Cr4=${r5Cr4Findings.length} compliant=${compliantFindings.length} wrongId=${wrongIdNotSightNum.length} fence=${fenceWarnFindings[0]?.fence_imperfect_warn}`,
+      `r5Cr3=${r5Cr3Findings.length} r5Cr4=${r5Cr4Findings.length} compliant=${compliantFindings.length} only143=${only143Findings[0]?.missing_refs.join(',')} missF1=${missingF1Findings[0]?.d4_spirit_missing} missRows=${missingRowsFindings[0]?.d4_spirit_missing} fence=${fenceWarnFindings[0]?.fence_imperfect_warn}`,
     );
   }
 
@@ -396,8 +418,11 @@ async function main(): Promise<void> {
       const hasEmEn = /[\u2013\u2014]/.test(raw);
       const hasNode = /from\s+['"]node:/.test(raw);
       const hasDgLeak = rel !== 'prompts/intake_prompts.ts' && /\bDG-\d+\b/.test(raw);
-      if (hasCr || hasEmEn || hasNode || hasDgLeak) {
-        badRuntime.push(`${rel}(cr=${hasCr},emen=${hasEmEn},node=${hasNode},dg=${hasDgLeak})`);
+      const hasSpiritOriginPromptLeak =
+        (rel === 'core/prompt_rules.ts' || rel === 'prompts/intake_prompts.ts' || rel === 'prompts/panel_prompts.ts') &&
+        /spirit-origin/i.test(raw);
+      if (hasCr || hasEmEn || hasNode || hasDgLeak || hasSpiritOriginPromptLeak) {
+        badRuntime.push(`${rel}(cr=${hasCr},emen=${hasEmEn},node=${hasNode},dg=${hasDgLeak},so=${hasSpiritOriginPromptLeak})`);
       }
     }
     const selfRaw = fs.readFileSync(__filename, 'utf8');
@@ -408,7 +433,7 @@ async function main(): Promise<void> {
       !untrackedPrefixRe.test(selfRaw);
 
     check(
-      'WD-P07: All 4 Wave D prompt/audit runtime files & phase10_wave_d_v0160_prompts.test.ts pass static hygiene (0 CR, 0 em/en, 0 node:* in runtime, 0 DG leaks outside intake_prompts, 0 untracked paths)',
+      'WD-P07: All 4 Wave D prompt/audit runtime files & phase10_wave_d_v0160_prompts.test.ts pass static hygiene (0 CR, 0 em/en, 0 node:* in runtime, 0 DG leaks outside intake_prompts, 0 Spirit-origin in prompts, 0 untracked paths)',
       badRuntime.length === 0 && selfClean,
       `badRuntime=${badRuntime.join(',') || 'none'} selfClean=${selfClean}`,
     );

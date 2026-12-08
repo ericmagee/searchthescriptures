@@ -352,26 +352,32 @@ export function extractCountedPremiseNumsFromLine(line: string): number[] {
       '',
     );
     const segments = clauseClean.split(/(?=\bPremises?\s+\d)/i);
-    // Track whether a shared trailing `UNEXHIBITED`/`CONCEDED` applies to unmarked comma-joined items
+    // Track whether a shared trailing plural (`each`/`all`/`both` + `UNEXHIBITED`/`CONCEDED`)
+    // applies to unmarked comma-joined items (`WALL-14755 A3`: NEVER back-propagate from singular
+    // "Premise 5 (LINK 1) holds, Premise 6 (LINK 2) is UNEXHIBITED").
     const segStates = segments.map(seg => {
       const head = seg.match(/^Premises?\s+([\d,\s]+(?:and\s+\d+)?)/i);
       const hasCounted = /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(seg);
+      const hasPluralCounted = /\b(?:each|all|both)\b[^.;\n]{0,24}\b(?:UNEXHIBITED|CONCEDED)\b/i.test(seg);
       const hasSpared = /\b(?:SPARED|VOID)\b/i.test(seg);
-      return { seg, head, hasCounted, hasSpared };
+      const hasExplicitOtherStatus = /\b(?:HOLDS?|STANDS?|SUPPORTED|FOOTED|ANSWERED|MET)\b/i.test(seg);
+      return { seg, head, hasCounted, hasPluralCounted, hasSpared, hasExplicitOtherStatus };
     });
     for (let i = 0; i < segStates.length; i++) {
       const st = segStates[i];
       if (!st.head) continue;
       if (st.hasSpared && !st.hasCounted) continue;
       let isCounted = st.hasCounted;
-      if (!isCounted && !st.hasSpared) {
-        // Propagate from a later segment in the same clause only if no intervening SPARED/VOID
+      if (!isCounted && !st.hasSpared && !st.hasExplicitOtherStatus) {
+        // Propagate ONLY from a later segment carrying explicit plural `each|all|both UNEXHIBITED|CONCEDED`,
+        // stopping at any intervening SPARED/VOID or explicit other-status segment.
         for (let j = i + 1; j < segStates.length; j++) {
-          if (segStates[j].hasSpared && !segStates[j].hasCounted) break;
-          if (segStates[j].hasCounted) {
+          if ((segStates[j].hasSpared && !segStates[j].hasCounted) || segStates[j].hasExplicitOtherStatus) break;
+          if (segStates[j].hasPluralCounted) {
             isCounted = true;
             break;
           }
+          if (segStates[j].hasCounted) break;
         }
       }
       if (!isCounted) continue;

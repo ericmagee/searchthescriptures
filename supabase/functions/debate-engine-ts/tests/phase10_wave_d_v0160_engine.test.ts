@@ -238,6 +238,16 @@ test('WD-4 (BUG-TS5-1 / W4 B4): pkgRCD comma-list extraction + sol 1380 ordinal 
     extractCountedPremiseNumsFromLine('CONCEDED LINKS: 1 -- Premise 1 (LINK 4) SPARED, Premise 2 (LINK 6) UNEXHIBITED'),
     [2],
   );
+  // Wrong-If 1b (WALL-14755 A3): singular trailing UNEXHIBITED MUST NOT back-propagate onto "Premise 5 (LINK 1) holds"
+  assert.deepEqual(
+    extractCountedPremiseNumsFromLine('CONCEDED LINKS: 1 -- Premise 5 (LINK 1) holds, Premise 6 (LINK 2) is UNEXHIBITED'),
+    [6],
+  );
+  // Wrong-If 1c (WALL-14755 A3): unmarked singular trailing UNEXHIBITED without plural (each|all|both) MUST NOT pull in Premise 5
+  assert.deepEqual(
+    extractCountedPremiseNumsFromLine('CONCEDED LINKS: 1 -- Premise 5 (LINK 1), Premise 6 (LINK 2) is UNEXHIBITED'),
+    [6],
+  );
   // Wrong-If 2: leading 0 short-circuits even with trailing UNEXHIBITED prose
   assert.deepEqual(
     extractCountedPremiseNumsFromLine('CONCEDED LINKS: 0 -- no premise is UNEXHIBITED'),
@@ -263,7 +273,7 @@ test('WD-4 (BUG-TS5-1 / W4 B4): pkgRCD comma-list extraction + sol 1380 ordinal 
   }
 });
 
-test('WD-5 (NEW-TS2-5 / W4 B6 + E-CLOSECON D1/1 + WALL-14726 c N-b): merged grok Close Enforcer skips CHAL COPY2, normalizes LINK D1===1, no double costing', async () => {
+test('WD-5 (WALL-14755 F3 + E-CLOSECON D1/1 + WALL-14726 c N-b): 2-call grok Close Enforcer preserved (4msg), normalizes LINK D1===1, no double costing', async () => {
   const calls: Array<{ stage: string; seat: string; messages: Array<{ role: string; content: string }> }> = [];
   let solDefAttempts = 0;
 
@@ -292,20 +302,17 @@ test('WD-5 (NEW-TS2-5 / W4 B6 + E-CLOSECON D1/1 + WALL-14726 c N-b): merged grok
             return { text: '   ', prompt_tokens: 100, completion_tokens: 10, cost_usd: 0.01 };
           }
         }
-        if (req.seat === 'grok') {
-          // Grok returns LINK D1 (with leading D) and answers both DEFENDER and CHALLENGER
+        if (req.seat === 'grok' && req.stage === 'CLOSE_ENFORCER_COPY2') {
           return {
-            text:
-              'CLOSE-CONTRADICTION: K1 -- DEFENDER -- LINK D1 -- CONFIRMED -- EARLIER [CR1] "Joseph is the biological father." -- CLOSING [CR4] "Joseph knew Mary before the finding." -- Test contradiction.\n' +
-              'CLOSE-CONTRADICTION: K2 -- CHALLENGER -- LINK C1 -- NOT A CONTRADICTION -- EARLIER [DR1] "And knew her not till" -- CLOSING [DR4] "Knowing was withheld until birth." -- Consistent.',
+            text: 'CLOSE-CONTRADICTION: K1 -- DEFENDER -- LINK D1 -- CONFIRMED -- EARLIER [CR1] "Joseph is the biological father." -- CLOSING [CR4] "Joseph knew Mary before the finding." -- Test contradiction.',
             prompt_tokens: 500,
             completion_tokens: 50,
             cost_usd: 0.05,
           };
         }
-        if (req.stage === 'CLOSE_ENFORCER_CHAL') {
+        if (req.stage === 'CLOSE_ENFORCER_CHAL' || req.stage === 'CLOSE_ENFORCER_CHAL_COPY2') {
           return {
-            text: 'CLOSE-CONTRADICTION: K2 -- CHALLENGER -- LINK 1 -- NOT A CONTRADICTION -- EARLIER [DR1] "And knew her not till" -- CLOSING [DR4] "Knowing was withheld until birth." -- Consistent.',
+            text: 'CLOSE-CONTRADICTION: K2 -- CHALLENGER -- LINK C1 -- NOT A CONTRADICTION -- EARLIER [DR1] "And knew her not till" -- CLOSING [DR4] "Knowing was withheld until birth." -- Consistent.',
             prompt_tokens: 500,
             completion_tokens: 50,
             cost_usd: 0.05,
@@ -322,25 +329,22 @@ test('WD-5 (NEW-TS2-5 / W4 B6 + E-CLOSECON D1/1 + WALL-14726 c N-b): merged grok
   };
 
   const afterDef = await stagePrePanelCloseDef(cp, transports);
-  const partial = (afterDef as { close_enforcer_partial?: { copy2_merged?: boolean } }).close_enforcer_partial;
-  assert.equal(partial?.copy2_merged, true, 'grok Copy 2 should run merged DEF+CHAL');
-  const grokCall = calls.find(c => c.seat === 'grok');
-  assert.ok(grokCall, 'grok Copy 2 called in PRE_PANEL_CLOSE_DEF');
-  assert.equal(grokCall!.messages.length, 2, 'merged grok call uses 2msg (zero synthetic assistant ack)');
-  assert.match(grokCall!.messages[1].content, /=== CHALLENGER CANDIDATES ===/);
-  assert.doesNotMatch(grokCall!.messages[1].content, /LINK undefined/, 'merged grok prompt must use c.n, never undefined');
+  const grokDefCall = calls.find(c => c.seat === 'grok' && c.stage === 'CLOSE_ENFORCER_COPY2');
+  assert.ok(grokDefCall, 'grok Copy 2 called in PRE_PANEL_CLOSE_DEF');
+  assert.equal(grokDefCall!.messages.length, 4, 'F3: grok Copy 2 preserves 4msg layout for P4 diagnostics');
 
-  // Verify WALL-14726 c (N-b): sol62 empty attempt billed once as CLOSE_ENFORCER_EMPTY, retry billed ONCE as CLOSE_ENFORCER (NOT doubled as CLOSE_GROUP_RETRY)
+  // Verify WALL-14726 c (N-b): sol62 empty attempt billed once as CLOSE_ENFORCER_EMPTY, retry billed ONCE as CLOSE_ENFORCER
   const emptyCostRows = afterDef.call_costs.filter(c => c.stage === 'CLOSE_ENFORCER_EMPTY');
   const retryCostRows = afterDef.call_costs.filter(c => c.stage === 'CLOSE_GROUP_RETRY');
   assert.equal(emptyCostRows.length, 1, 'empty attempt billed once');
   assert.equal(retryCostRows.length, 0, 'retryRes NOT double-billed inside callCloseGroupWithRetry');
 
   const afterChal = await stagePrePanelCloseChal(afterDef, transports);
-  const grokChalCalls = calls.filter(c => c.seat === 'grok' && c.stage === 'CLOSE_ENFORCER_CHAL_COPY2');
-  assert.equal(grokChalCalls.length, 0, 'grok CLOSE_ENFORCER_CHAL_COPY2 MUST be skipped when copy2_merged=true');
+  const grokChalCall = calls.find(c => c.seat === 'grok' && c.stage === 'CLOSE_ENFORCER_CHAL_COPY2');
+  assert.ok(grokChalCall, 'F3: grok CLOSE_ENFORCER_CHAL_COPY2 executes normally in PRE_PANEL_CLOSE_CHAL');
+  assert.equal(grokChalCall!.messages.length, 4, 'F3: grok CHAL Copy 2 preserves 4msg layout');
 
-  // Verify E-CLOSECON LINK D1 normalized to 1 matches sol62 LINK 1
+  // Verify E-CLOSECON LINK D1 / C1 normalized to 1 matches sol62 LINK 1
   const cecEntries = afterChal.enforcer_log.filter(e => e.rule === 'E-CLOSECON');
   assert.ok(cecEntries.every(e => !/LINK [DC]\d/.test(e.item)), `expected normalized numeric LINK, got ${JSON.stringify(cecEntries.map(e => e.item))}`);
 });

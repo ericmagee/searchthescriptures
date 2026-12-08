@@ -1486,7 +1486,7 @@ export function checkSight1826Luke134(
 }
 
 // ============================================================================
-// Wave D (v0.16.0) List-Only Sight 32 Span & Spirit-Origin Audit (P1/P2/P3)
+// Wave D (v0.16.0) List-Only Sight 32 Span & Covenant-Origin Audit (P1/P2/P3/A2)
 // ============================================================================
 
 export interface Sight32SpanFinding {
@@ -1503,7 +1503,11 @@ const SIGHT_32_SPAN_REQUIRED_REFS = [
   'Luke 1:34',
   'Luke 1:39',
   'Luke 1:42',
+  'Luke 1:43',
 ] as const;
+
+const SIGHT_32_COVENANT_ORIGIN_RE =
+  /\b(?:covenant[\s-]+origin|not\s+(?:the\s+)?(?:biological\s+)?begetter|not\s+paternity)\b/i;
 
 const SIGHT_32_FENCE_IMPERFECT_RE =
   /\bimperfect\b[^.\n]{0,60}\b(?:proves?|establishes?|shows?)\b[^.\n]{0,40}\b(?:union|timing|before|espousal)\b/gi;
@@ -1523,13 +1527,14 @@ function hasSight32FenceImperfectViolation(blockText: string): boolean {
 }
 
 /**
- * Wave D (`v0.16.0` P1/P2/P3, strictly list-only `resend: false`, gated on Sight `32` in `servedSights`):
+ * Wave D (`v0.16.0` P1/P2/P3/A2, strictly list-only `resend: false`, gated on Sight `32` in `servedSights`):
  * scans Oracle `ANSWER: Matthew 1:18`, `ANSWER: Matthew 1:25`, and `CR3` `LINK` blocks carrying
  * `Matthew 1:25` + `ESPOUSAL_KNOWING_RE` for:
- * 1. `missing_refs`: any missing ref from `['Luke 1:31', 'Luke 1:34', 'Luke 1:39', 'Luke 1:42']`
+ * 1. `missing_refs`: any missing ref from `['Luke 1:31', 'Luke 1:34', 'Luke 1:39', 'Luke 1:42', 'Luke 1:43']`
  *    (Sight 32 THE SPAN FROM THE ANNOUNCEMENT TO THE FINDING).
  * 2. `d4_spirit_missing`: on `ANSWER: Matthew 1:18` and `CR3 LINK` blocks covering `Matthew 1:18`,
- *    flags when both `John 3:6` and `Luke 1:15` are absent (Claude `WALL-14745` `P2`).
+ *    keyed to Sight 32's `F1` reading -- flags when the covenant-origin / not-the-begetter reading is absent
+ *    OR both `John 3:6` and `Luke 1:15` witness rows are absent (`WALL-14745` `P2`, `WALL-14753` `F1`/`A2`).
  * 3. `fence_imperfect_warn`: flags when a target block claims the imperfect tense proves union timing
  *    (guarding Sight 32's explicit `2026-11-16` FENCE).
  * Returns `[]` immediately whenever Sight `32` is absent from `servedSights`.
@@ -1646,7 +1651,9 @@ export function checkSight32LukeSpan(
     const bKeys = collectBlockKeys(t.lines, t.seedKeys);
     const blockText = t.lines.join('\n');
     const missingRefs = SIGHT_32_SPAN_REQUIRED_REFS.filter(k => !bKeys.has(k));
-    const d4SpiritMissing = t.checkD4Spirit && !bKeys.has('John 3:6') && !bKeys.has('Luke 1:15');
+    const hasF1CovenantOrigin = SIGHT_32_COVENANT_ORIGIN_RE.test(blockText);
+    const hasSpiritWitnessRow = bKeys.has('John 3:6') || bKeys.has('Luke 1:15');
+    const d4SpiritMissing = t.checkD4Spirit && (!hasF1CovenantOrigin || !hasSpiritWitnessRow);
     const fenceImperfectWarn = hasSight32FenceImperfectViolation(blockText);
 
     if (missingRefs.length > 0 || d4SpiritMissing || fenceImperfectWarn) {

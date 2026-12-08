@@ -809,13 +809,13 @@ async function runTests(): Promise<void> {
     const synRows = afterPre.enforcer_log.filter(r => r.rule === 'E-SYN');
 
     check(
-      'P6d-5e (NEW-TS1-3 + Wave D Option A): CLOSE_ENFORCER sets stable cache_key/conv_id per family, runs sol62 def -> chal sequentially, and merges grok Copy 2 into 1 call',
-      closeCalls.length === 3 &&
+      'P6d-5e (NEW-TS1-3): CLOSE_ENFORCER sets stable cache_key/conv_id per family and runs def -> chal sequentially',
+      closeCalls.length === 4 &&
         closeCalls.every(c => Boolean(c.cache_key && c.conv_id && c.cache_key === c.conv_id)) &&
         prePanelCalls[c1Def].cache_key === prePanelCalls[c1Chal].cache_key &&
+        prePanelCalls[c2Def].cache_key === prePanelCalls[c2Chal].cache_key &&
         c1Def < c1Chal &&
-        c2Def >= 0 &&
-        c2Chal === -1,
+        c2Def < c2Chal,
       `c1=${c1Def}->${c1Chal} c2=${c2Def}->${c2Chal}`,
     );
     check(

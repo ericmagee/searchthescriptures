@@ -439,9 +439,7 @@ test('Wave C v2 Fix N6: regrade with stale prior close_enforcer.skipped=true cle
   assert.equal(cp2.stage_cursor, 'PANEL_BUILD');
   assert.equal(cp2.close_enforcer_partial, null);
   assert.equal(cp2.close_enforcer?.skipped, false);
-  // Wave D (`WALL-14742 B6` Option A): grok Copy 2 merges DEF+CHAL into 1 call in PRE_PANEL_CLOSE_DEF,
-  // so total Close Enforcer calls = 3 (sol62 DEF + grok merged DEF/CHAL + sol62 CHAL).
-  assert.equal(seenStages.filter(s => s.startsWith('CLOSE_ENFORCER')).length, 3);
+  assert.equal(seenStages.filter(s => s.startsWith('CLOSE_ENFORCER')).length, 4);
 });
 
 // ============================================================================

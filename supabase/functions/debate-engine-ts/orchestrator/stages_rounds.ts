@@ -3704,8 +3704,6 @@ interface CloseEnforcerPartialState {
   chal_links: string;
   model: string;
   model2: string;
-  /** Wave D (`BUG-TS5-6` / `WALL-14742 B6` Option A): true when Copy 2 (`grok`) ran 1 merged DEF+CHAL call in `PRE_PANEL_CLOSE_DEF`. */
-  copy2_merged?: boolean;
 }
 
 async function callCloseGroupWithRetry(
@@ -4115,50 +4113,9 @@ export async function stagePrePanelCloseDef(
     .join('; ');
 
   const defCands = cands.filter(c => c.side === 'DEFENDER');
-  const chalCands = cands.filter(c => c.side === 'CHALLENGER');
-  // Wave D (`WALL-14742 B6` Option A): merge DEF + CHAL into 1 call for `grok` Copy 2
-  // (eliminating the second 85k-tok uncached `CLOSE_ENFORCER_CHAL_COPY2` call at 1.79% cache),
-  // while keeping GPT-6.2 Sol's 2-call 97% warm-prefix split completely intact.
-  const copy2Merged = copy2Seat.fam === 'grok' && Boolean(String(cp.rounds.DR4 || '').trim());
 
-  const formatMergedCandsBlock = (sideLabel: 'DEFENDER' | 'CHALLENGER', list: CloseEnforcerCandidate[], links: string, narrow: string) => {
-    const rows = list.length
-      ? list
-          .map(
-            c =>
-              `CANDIDATE ${c.id} (${c.side}, ${c.kind} ${c.n}${c.note ? `; ${c.note}` : ''})\n` +
-              `EARLIER [${c.earlier_round}]: "${c.earlier_q}"\n` +
-              `CLOSING [${c.closing_round}]: "${c.closing_q}"`,
-          )
-          .join('\n\n')
-      : '(none)';
-    return (
-      `=== ${sideLabel} CANDIDATES ===\n` +
-      (links ? `${sideLabel} DECLARED LINKS: ${links}\n` : '') +
-      (narrow ? `${sideLabel} EARLIER NARROWINGS / GRANTS:\n${narrow}\n` : '') +
-      rows
-    );
-  };
-
-  const buildDefMsgsForSeat = (seatCfg: typeof enfSeat, merged: boolean) => {
-    if (merged) {
-      const mergedUser =
-        `Check BOTH DEFENDER and CHALLENGER closing candidates below against the debate rounds above.\n` +
-        `Reply with exactly one CLOSE-CONTRADICTION line per candidate id (preserving the exact id and side):\n` +
-        `CLOSE-CONTRADICTION: <id> -- DEFENDER|CHALLENGER -- LINK <n> -- CONFIRMED|REVERSED READING|NOT A CONTRADICTION -- EARLIER [<round>] "<quote>" -- CLOSING [<round>] "<quote>" -- <one sentence>\n\n` +
-        `${formatMergedCandsBlock('DEFENDER', defCands, defLinksList, defNarrowings)}\n\n` +
-        `${formatMergedCandsBlock('CHALLENGER', chalCands, chalLinksList, chalNarrowings)}`;
-      return buildCloseEnforcerMessages({
-        side: 'DEFENDER',
-        rounds: cp.rounds,
-        candidates: cands,
-        linksList: defLinksList || undefined,
-        narrowingsText: defNarrowings || undefined,
-        layout: '2msg',
-        customFinalUser: mergedUser,
-      });
-    }
-    return buildCloseEnforcerMessages({
+  const buildDefMsgsForSeat = (seatCfg: typeof enfSeat) =>
+    buildCloseEnforcerMessages({
       side: 'DEFENDER',
       rounds: cp.rounds,
       candidates: defCands,
@@ -4166,7 +4123,6 @@ export async function stagePrePanelCloseDef(
       narrowingsText: defNarrowings || undefined,
       layout: closeEnforcerLayoutForSeat(seatCfg.fam),
     });
-  };
 
   const runDefCopy = async (seatCfg: typeof enfSeat, isCopy2: boolean, temp: number) => {
     const tag = isCopy2 ? 'close_enforcer_c2' : 'close_enforcer';
@@ -4183,7 +4139,7 @@ export async function stagePrePanelCloseDef(
         temperature: temp,
         cache_key: cacheKey,
         conv_id: cacheKey,
-        messages: buildDefMsgsForSeat(seatCfg, isCopy2 && copy2Merged),
+        messages: buildDefMsgsForSeat(seatCfg),
       },
       newCosts,
     );
@@ -4209,7 +4165,6 @@ export async function stagePrePanelCloseDef(
     chal_links: chalLinksList,
     model: enfSeat.api_model,
     model2: copy2Seat.api_model,
-    copy2_merged: copy2Merged,
   };
 
   return {
@@ -4318,22 +4273,16 @@ export async function stagePrePanelCloseChal(
       );
     };
 
-    if (rawPartial?.copy2_merged === true) {
-      rChal1 = await runChalCopy(enfSeat, false, 0);
-      rChal2 = null;
-      newCosts.push(toCallCostEntry('CLOSE_ENFORCER_CHAL', enfSeat.seat, enfSeat.api_model, rChal1));
-    } else {
-      const [c1, c2] = await Promise.all([
-        runChalCopy(enfSeat, false, 0),
-        runChalCopy(copy2Seat, true, enfSeat2 ? 0 : 0.6),
-      ]);
-      rChal1 = c1;
-      rChal2 = c2;
-      newCosts.push(
-        toCallCostEntry('CLOSE_ENFORCER_CHAL', enfSeat.seat, enfSeat.api_model, rChal1),
-        toCallCostEntry('CLOSE_ENFORCER_CHAL_COPY2', copy2Seat.seat, copy2Seat.api_model, rChal2),
-      );
-    }
+    const [c1, c2] = await Promise.all([
+      runChalCopy(enfSeat, false, 0),
+      runChalCopy(copy2Seat, true, enfSeat2 ? 0 : 0.6),
+    ]);
+    rChal1 = c1;
+    rChal2 = c2;
+    newCosts.push(
+      toCallCostEntry('CLOSE_ENFORCER_CHAL', enfSeat.seat, enfSeat.api_model, rChal1),
+      toCallCostEntry('CLOSE_ENFORCER_CHAL_COPY2', copy2Seat.seat, copy2Seat.api_model, rChal2),
+    );
   }
 
   // P0-6: All 5 post-call Close Enforcer filters:

@@ -725,9 +725,10 @@ async function main(): Promise<void> {
         partialCleared &&
         solDef?.msgCount === 2 &&
         solChal?.msgCount === 2 &&
-        grokDef?.msgCount === 2 &&
-        grokChal === undefined &&
+        grokDef?.msgCount === 4 &&
+        grokChal?.msgCount === 4 &&
         solDef?.cacheKey === solChal?.cacheKey &&
+        grokDef?.cacheKey === grokChal?.cacheKey &&
         skipCalls === 0 &&
         afterSkip.close_enforcer?.skipped === true &&
         afterSkip.stage_cursor === 'EARLY_SAVE' &&
