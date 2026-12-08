@@ -2381,7 +2381,7 @@ export function auditPostRecomputeContradictions(text: string): {
     for (let j = i + 1; j < lines.length && j <= i + 8; j++) {
       const alClean = lines[j].replace(/[*_`]+/g, '').trim();
       if (!alClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(alClean)) break;
-      if (/^APPLIED\s*:/i.test(alClean)) {
+      if (/^APPLIED(?:\s*\[[^\]]*\])?\s*:/i.test(alClean)) {
         if (/\[superseded\s+after\s+send-back\s+recompute/i.test(alClean)) break;
         if (
           /\b(?:so\s+the\s+premise\s+and\s+keystone\s+fail|the\s+record\s+shows\s+it\s+does\s+not|answers?\s+to\s+[^.;]{1,60}\s+MISS\b|reduces\s+of\s+the\s+Holy\s+Ghost|places?\s+a\s+begetting\s+inside\s+the\s+espousal|fails?\s+at\s+collision|not\s+established\s+by\s+the\s+cited\s+rows)\b/i.test(

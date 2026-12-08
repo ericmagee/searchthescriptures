@@ -1,13 +1,13 @@
 /**
- * Phase 11 Wave E v2 (v0.17.0) WALL-14784 P1..P5 Prompts & Round-Audit Suite.
+ * Phase 11 Wave E v3 (v0.17.0) WALL-14784 + WALL-14792 P1..P5 Prompts & Round-Audit Suite.
  *
  * Self-contained inline fixtures (ZERO untracked local paths). Covers:
- * - WE-W1: P1 Matt 1:24-25 joined sentence + Sight 1822 untold-act footing in both synchronized prompt sites
- * - WE-W2: P2 Matt 1:19 GUARD HOLD rewrite (Sight 32 + Sight 266 coordinate grounds + explicit [L4] tradition)
- * - WE-W3: P3 close-template second [L1] slot in both sites + auditCloseNewVerses (Run 6 Luke 3:22, Hosea 14:1 strip)
+ * - WE-W1: P1 + WALL-14792 Item 1 (W3 S1) Matt 1:24-25 joined sentence + Sight 1822 untold-act footing & 2 closing sentences in both sites
+ * - WE-W2: P2 + WALL-14792 W3 S2 Matt 1:19 GUARD HOLD rewrite (Sight 32 + Sight 266 coordinate grounds, G1342/G3361/G2309/G3856/G2977/G435, explicit [L4] tradition)
+ * - WE-W3: P3 + WALL-14792 Item 2 (W3 S3) close-only fallback + restored "quoted with its reference" in D4 + auditCloseNewVerses
  * - WE-W4: P4 Gospel-internal orders separated + cross-Gospel Luke 1:39 placement explicitly [L4] in both sites
- * - WE-W5: P5/B1 auditL2QuotedGlosses (Run 6 CR1:29 G4905 GLOSS ADDED, WHOLE, PART, GLOSS TRIMMED, multi-tag, inner quotes)
- * - WE-W6: P5/B5 checkSight1826Luke134 sibling ANSWER: Luke 1:31/1:13 credit (Run 6 1 -> 0) + Wrong-If controls
+ * - WE-W5: P5/B1 + WALL-14792 Item 5 + Note (d) auditL2QuotedGlosses (Run 6 CR1:29 G4905/H3045/G3880/G1097 GLOSS ADDED, H3610 etymology lead & H2030 (Hosea 14:1) 0 false TRIMMED, addedLines/trimmedLines split, 0 dead kjv_definition)
+ * - WE-W6: P5/B5 + WALL-14792 Item 3 (W3 S4) strict in-block checkSight1826Luke134 (no sibling credit; Run 6 sibling split flags Luke 1:13,Luke 1:31)
  * - WE-W7: Rulings 382/383 isolation (plain Challenger csys byte-identical, neutral panel) & 04.0 zero reasoning keys
  * - WE-W8: Static hygiene across owned runtime files + this suite (0 CR, 0 em/en dashes, 0 node:* in runtime, 0 untracked paths)
  */
@@ -51,7 +51,7 @@ function check(name: string, cond: boolean, detail = ''): void {
 }
 
 async function main(): Promise<void> {
-  console.log('=== Phase 11 Wave E v2 (v0.17.0) WALL-14784 P1..P5 Suite ===\n');
+  console.log('=== Phase 11 Wave E v3 (v0.17.0) WALL-14784 + WALL-14792 P1..P5 Suite ===\n');
 
   const liveBuiltInit = buildInitSystemPrompts({
     defenderProfile: 'oracle',
@@ -71,9 +71,9 @@ async function main(): Promise<void> {
   });
 
   // -------------------------------------------------------------------------
-  // WE-W1: P1 Matt 1:24-25 joined sentence + Sight 1822 untold-act footing
+  // WE-W1: P1 + WALL-14792 Item 1 (W3 S1) Matt 1:24-25 + Sight 1822 untold-act & 2 closing sentences
   // -------------------------------------------------------------------------
-  console.log('1. P1: Matthew 1:24-25 Joined Clause & Untold-Act Footing (Both Synchronized Sites)');
+  console.log('1. P1 + W3 S1: Matthew 1:24-25 Joined Clause, Untold-Act Footing & Sight 1822 Closing Sentences');
   {
     const requiredP1 = [
       'Matthew 1:24-25 ("took unto him his wife: And knew her not till she had brought forth her firstborn son")',
@@ -82,7 +82,9 @@ async function main(): Promise<void> {
       'Genesis 21:1-2, 1 Samuel 2:20-21, Luke 1:23-24, Luke 1:36, and Hebrews 11:11-12 beside Genesis 4:1 and 1 Samuel 1:19',
       'laying representative rows in CR1 and CR3 so zero new verses enter CR4',
       'verses only, never sight numbers',
-      'stating explicitly at [L4] footed on those rows that where Scripture tells a conception with God\'s part and leaves the act untold, the husband named in the row or its chain is still the man of the conception',
+      'stating explicitly at [L4] footed on those rows that where Scripture tells a conception with God\'s part and leaves the act untold, the husband named in the row or its chain is still the man of the conception.',
+      'Matthew 1:18 to 1:20 tells God\'s part ("of the Holy Ghost"), names the husband ("Joseph her husband", 1:19; "Mary thy wife", 1:20), and leaves the act untold, as those rows do.',
+      '"An untold act is not a withheld one: the only withholding the account states is from the taking to the birth (1:24-25)."',
     ];
     const missRev49 = requiredP1.filter(s => !REV49_ORACLE_HARDENING_DIRECTIVE.includes(s));
     const missGuardhold = requiredP1.filter(s => !REV50_GUARDHOLD.includes(s));
@@ -92,23 +94,23 @@ async function main(): Promise<void> {
       !REV50_GUARDHOLD.includes('Sight 1822');
 
     check(
-      'WE-W1: P1 joined Matt 1:24-25 clause & untold-act footing synchronized in REV49_ORACLE_HARDENING_DIRECTIVE, REV50_GUARDHOLD, and live dsys (0 Sight 1822 label leaks)',
+      'WE-W1: P1 + W3 S1 joined Matt 1:24-25 clause, untold-act footing, and both Sight 1822 sentences synchronized in REV49_ORACLE_HARDENING_DIRECTIVE, REV50_GUARDHOLD, and live dsys (0 Sight 1822 label leaks)',
       missRev49.length === 0 && missGuardhold.length === 0 && missDsys.length === 0 && noSight1822NumLeak,
       `missRev49=${missRev49.length} missGH=${missGuardhold.length} missDsys=${missDsys.length} noNumLeak=${noSight1822NumLeak}`,
     );
   }
 
   // -------------------------------------------------------------------------
-  // WE-W2: P2 Matthew 1:19 GUARD HOLD rewrite (Sight 32 + Sight 266)
+  // WE-W2: P2 + WALL-14792 W3 S2 Matthew 1:19 GUARD HOLD rewrite (Sight 32 + Sight 266)
   // -------------------------------------------------------------------------
-  console.log('\n2. P2: Matthew 1:19 GUARD HOLD Rewrite (Coordinate Grounds + Explicit [L4] Tradition)');
+  console.log('\n2. P2 + W3 S2: Matthew 1:19 GUARD HOLD Rewrite (All 6 Strong\'s Numbers + Explicit [L4] Tradition)');
   {
     const requiredP2 = [
       "MATTHEW 1:19: lead at [L1] and [L2] with Matthew 1:19's stated intent and coordinate grounds",
-      'dikaios (G1342, "being just") and me thelon ("not willing") are coordinate participles joined by kai',
+      'dikaios (G1342, "being just") and me thelon (G3361/G2309, "not willing") are coordinate participles joined by kai',
       'paradeigmatizo (G3856, "make her a publick example", with [L3] Hebrews 6:6 "put [him] to an open shame")',
       'lathra (G2977, "privily")',
-      'aner ("Joseph her husband")',
+      'aner (G435, "Joseph her husband")',
       'Matthew 1:19 names no sin and no sentence of law, and no row states the ground of the intent in its own words',
       'stigma of the broken tradition of waiting for the ceremony strictly as an explicitly labeled [L4] reading footed on those rows',
       'Mark 7:7-9, 13',
@@ -121,19 +123,21 @@ async function main(): Promise<void> {
     const missP2 = requiredP2.filter(s => !REV50_GUARDHOLD.includes(s));
 
     check(
-      'WE-W2: P2 Matthew 1:19 GUARD HOLD leads with [L1]/[L2] coordinate grounds, marks ceremony-tradition strictly [L4], bans L1 locate/state claim, and keeps Deut/Num/LXX bar',
+      'WE-W2: P2 + W3 S2 Matthew 1:19 GUARD HOLD leads with [L1]/[L2] coordinate grounds (G1342, G3361/G2309, G3856, G2977, G435), marks ceremony-tradition strictly [L4], bans L1 locate/state claim, and keeps Deut/Num/LXX bar',
       oldP2Removed && missP2.length === 0,
       `oldRemoved=${oldP2Removed} miss=${missP2.join('|') || 'none'}`,
     );
   }
 
   // -------------------------------------------------------------------------
-  // WE-W3: P3 Close Template Slot (Both Sites) & auditCloseNewVerses
+  // WE-W3: P3 + WALL-14792 Item 2 (W3 S3) Close-Only Fallback, Restored "quoted with its reference", & auditCloseNewVerses
   // -------------------------------------------------------------------------
-  console.log('\n3. P3: Close Template Second [L1] Slot & auditCloseNewVerses');
+  console.log('\n3. P3 + W3 S3: Close-Only Second [L1] Slot, Restored "quoted with its reference", & auditCloseNewVerses');
   {
-    const exactP3Slot =
-      "another verse of its chapter (from rounds 1 to 3), or write 'no other verse of this chapter stands in rounds 1 to 3' rather than introducing a new verse";
+    const formCloseOnlyClause =
+      "an [L1] line quotes another verse of its chapter (in the close, only from rounds 1 to 3, or write 'no other verse of this chapter stands in rounds 1 to 3' rather than introducing a new verse)";
+    const d4RestoredClause =
+      "[L1] another verse of its chapter (from rounds 1 to 3), quoted with its reference, or write 'no other verse of this chapter stands in rounds 1 to 3' rather than introducing a new verse";
     const d4User = buildRoundUserPrompt({
       roundKey: 'D4',
       topic: 'Did Jesus Christ have a biological father?',
@@ -142,15 +146,14 @@ async function main(): Promise<void> {
       isOracle: true,
       rounds: { DR3: 'Challenger link round.' },
     });
-    const inGuardhold = REV50_GUARDHOLD.includes(exactP3Slot);
-    const inD4Template = d4User.includes(exactP3Slot);
+    const inGuardhold = REV50_GUARDHOLD.includes(formCloseOnlyClause);
+    const inD4Template = d4User.includes(d4RestoredClause);
 
     // Verbatim Run 6 CR4 Luke 3:22 leak caught against CR1..CR3 + DR1..DR3
     const priorRounds = [
       '[L1] Matthew 1:18: "before they came together, she was found with child of the Holy Ghost."',
       '[L1] Luke 3:23: "being (as was supposed) the son of Joseph, which was [the son] of Heli,"',
       '[L3] Genesis 38:24: "she [is] with child by whoredom."',
-      // Challenger-only prior verse (DR2): citing it in CR4 must NOT be flagged new
       '[L1] Acts 16:13: "where prayer was wont to be made"',
     ];
     const run6CloseWithLeak = [
@@ -162,7 +165,6 @@ async function main(): Promise<void> {
     ].join('\n');
     const leakRes = auditCloseNewVerses(run6CloseWithLeak, priorRounds);
 
-    // Compliant close using the P3 fallback line + Strong's gloss paren ref -> 0 new verses
     const cleanClose = [
       '## ANSWER: Luke 3:23 -- D3 -- (answers C5)',
       '[L1] Luke 3:23: \u201cbeing (as was supposed) the son of Joseph, which was [the son] of Heli,\u201d',
@@ -172,7 +174,6 @@ async function main(): Promise<void> {
     ].join('\n');
     const cleanRes = auditCloseNewVerses(cleanClose, priorRounds);
 
-    // Multiple new verses returned sorted and deduplicated
     const multiNew = auditCloseNewVerses(
       '[L1] Luke 24:49 and Acts 10:37 and Luke 24:49 again.',
       priorRounds,
@@ -180,7 +181,7 @@ async function main(): Promise<void> {
     const emptyRes = auditCloseNewVerses('', priorRounds);
 
     check(
-      'WE-W3: P3 close template updated at both REV50_GUARDHOLD and D4_USER_TEMPLATE; auditCloseNewVerses catches Run 6 Luke 3:22, strips (Hosea 14:1) gloss ref, honors DR1..DR3 prior verses, sorts/dedups multi-new, and handles empty safely',
+      'WE-W3: P3 + W3 S3 FORM. restricts fallback strictly to close; D4 restores "quoted with its reference"; auditCloseNewVerses catches Run 6 Luke 3:22, strips (Hosea 14:1), honors DR1..DR3, sorts/dedups multi-new',
       inGuardhold &&
         inD4Template &&
         leakRes.newRefs.join(',') === 'Luke 3:22' &&
@@ -214,11 +215,11 @@ async function main(): Promise<void> {
   }
 
   // -------------------------------------------------------------------------
-  // WE-W5: P5/B1 auditL2QuotedGlosses (Run 6 CR1:29 G4905 + WHOLE/PART/TRIMMED/ADDED + multi-tag)
+  // WE-W5: P5/B1 + WALL-14792 Item 5 + Note (d) auditL2QuotedGlosses
   // -------------------------------------------------------------------------
-  console.log('\n5. P5/B1: auditL2QuotedGlosses Classifier & Verbatim Run 6 CR1:29 G4905 Catch');
+  console.log('\n5. P5/B1 + Item 5 + Note (d): auditL2QuotedGlosses (H3610/H2030 Clean, Run 6 G4905/H3045/G3880/G1097 Added, addedLines/trimmedLines Split)');
   {
-    const lxByStrong = new Map<string, { strongs_number: string; anchor_gloss?: string; kjv_definition?: string; gloss?: string }>([
+    const lxByStrong = new Map<string, { strongs_number: string; anchor_gloss?: string; gloss?: string }>([
       [
         'G4905',
         {
@@ -259,6 +260,22 @@ async function main(): Promise<void> {
         },
       ],
       [
+        'G3880',
+        {
+          strongs_number: 'G3880',
+          anchor_gloss:
+            'from \u03c0\u03b1\u03c1\u03ac and \u03bb\u03b1\u03bc\u03b2\u03ac\u03bd\u03c9; to receive near, i.e. associate with oneself (in any familiar or intimate act or relation); by analogy, to assume an office; figuratively, to learn:--receive, take (unto, with).',
+        },
+      ],
+      [
+        'H3045',
+        {
+          strongs_number: 'H3045',
+          anchor_gloss:
+            'a primitive root; to know (properly, to ascertain by seeing); used in a great variety of senses, figuratively, literally, euphemistically and inferentially.',
+        },
+      ],
+      [
         'G1537',
         {
           strongs_number: 'G1537',
@@ -266,14 +283,49 @@ async function main(): Promise<void> {
             'a primary preposition denoting origin (the point whence action or motion proceeds), from, out (of place, time, or cause; literal or figurative; direct or remote):--after, among, at, from, of, out of.',
         },
       ],
+      // WALL-14792 Item 5 real Run 6 witnesses: H3610 etymology lead & H2030 (Hosea 14:1)
+      [
+        'H3610',
+        {
+          strongs_number: 'H3610',
+          anchor_gloss:
+            'dual of \u05db\u05bc\u05b6\u05dc\u05b6\u05d0 in the original sense of separation; two heterogeneities; divers seeds (-e kinds), mingled (seed).',
+        },
+      ],
+      [
+        'H2030',
+        {
+          strongs_number: 'H2030',
+          anchor_gloss:
+            'or \u05d4\u05b8\u05e8\u05b4\u05d9; (Hosea 14:1), from \u05d4\u05b8\u05e8\u05b8\u05d4; pregnant; (be, woman) with child, conceive, [idiom] great.',
+        },
+      ],
     ]);
 
-    // Verbatim Run 6 claude_r1.txt:29 G4905 memory paraphrase -> GLOSS ADDED
-    const run6Cr1Line29 =
-      '[L2] synerchomai (G4905), at Matthew 1:18: \u201cto come together, i.e. to convene (join in assembly); by implication, to cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort.\u201d';
-    const r6Added = auditL2QuotedGlosses([['CR1', run6Cr1Line29]], lxByStrong);
+    // 1. Verbatim Run 6 R1 memory paraphrases -> ALL 4 caught in addedLines (GLOSS ADDED)
+    const run6Cr1Paraphrases = [
+      '[L2] yada (H3045), at Genesis 4:1: \u201cto know (properly, by perception)...\u201d',
+      '[L2] synerchomai (G4905), at Matthew 1:18: \u201cto come together, i.e. to convene (join in assembly); by implication, to cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort.\u201d',
+      '[L2] paralambano (G3880), at Matthew 1:20 and Matthew 1:24: \u201cto take along, i.e. to carry with oneself (literally or figuratively); to take to oneself, i.e. to receive...\u201d',
+      '[L2] ginosko (G1097), at Matthew 1:25: \u201cto learn, to come to know, to know...\u201d',
+    ].join('\n');
+    const r6Added = auditL2QuotedGlosses([['CR1', run6Cr1Paraphrases]], lxByStrong);
 
-    // Verbatim Run 6 defender_r4.txt WHOLE quotes (including multi-tag line, inner straight quotes "sperm"/"know", and prefix before :--)
+    // 2. WALL-14792 Item 5: H3610 etymology lead ("dual of ...") and H2030 "(Hosea 14:1), from ..."
+    //    must NEVER be counted as left out!
+    const run6H3610AndH2030 = [
+      '[L2] kil\'ayim (H3610), at Leviticus 19:19: \u201ctwo heterogeneities; divers seeds (-e kinds), mingled (seed).\u201d',
+      '[L2] harah (H2030), at Genesis 38:24: \u201cpregnant; (be, woman) with child, conceive, [idiom] great.\u201d',
+      // Also verify H2030 partial quote without (Hosea 14:1) never mentions Hosea in `missing`
+      '[L2] harah (H2030), at Genesis 38:25: \u201cpregnant; (be, woman) with child.\u201d',
+    ].join('\n');
+    const h3610H2030Res = auditL2QuotedGlosses([['CR1', run6H3610AndH2030]], lxByStrong);
+    const h3610Row = h3610H2030Res.glossRows[0];
+    const h2030FullRow = h3610H2030Res.glossRows[1];
+    const h2030PartRow = h3610H2030Res.glossRows[2];
+    const noHoseaInMissing = !/hosea/i.test(String(h2030PartRow?.missing || ''));
+
+    // 3. Verbatim WHOLE quotes + multi-tag + inner "sperm"/"know" + prefix before :--
     const wholeRound = [
       '[L2] synerchomai (G4905), at Matthew 1:18: \u201cfrom \u03c3\u03cd\u03bd and \u1f14\u03c1\u03c7\u03bf\u03bc\u03b1\u03b9; to convene, depart in company with, associate with, or (specially), cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort.\u201d',
       '[L2] paradeigmatizo (G3856), at Matthew 1:19: \u201cfrom \u03c0\u03b1\u03c1\u03ac and \u03b4\u03b5\u03b9\u03b3\u03bc\u03b1\u03c4\u03af\u03b6\u03c9; to show alongside (the public), i.e. expose to infamy:--make a public example, put to an open shame.\u201d lathra (G2977), at Matthew 1:19: \u201cadverb from \u03bb\u03b1\u03bd\u03b8\u03ac\u03bd\u03c9; privately:--privily, secretly.\u201d',
@@ -283,17 +335,25 @@ async function main(): Promise<void> {
     ].join('\n');
     const wholeRes = auditL2QuotedGlosses([['CR4', wholeRound]], lxByStrong);
 
-    // PART (single rendering alone), GLOSS TRIMMED (multi-item list omitting cohabit), and injected "only" (GLOSS ADDED)
+    // 4. Separate addedLines vs trimmedLines, with GLOSS ADDED sorted FIRST in discrepancyLines
     const mixedRound = [
       '[L2] synerchomai (G4905), at Matthew 1:18: "come (together)"',
       '[L2] synerchomai (G4905), at Matthew 1:18: "to convene, depart in company with, associate with"',
-      '[L2] paradeigmatizo (G3856), at Matthew 1:19: "from \u03c0\u03b1\u03c1\u03ac and \u03b4\u03b5\u03b9\u03b3\u03bc\u03b1\u03c4\u03af\u03b6\u03c9; to show alongside (the public), i.e. expose to infamy:--make a public example, put to an open shame." lathra (G2977), at Matthew 1:19: "privately, secretly, merely quietly"',
+      '[L2] lathra (G2977), at Matthew 1:19: "privately, secretly, merely quietly"',
     ].join('\n');
     const mixedRes = auditL2QuotedGlosses([['CR2', mixedRound]], lxByStrong);
+    const addedBeforeTrimmed =
+      mixedRes.addedLines.length === 1 &&
+      mixedRes.trimmedLines.length === 1 &&
+      mixedRes.discrepancyLines.length === 2 &&
+      mixedRes.discrepancyLines[0].includes('GLOSS ADDED') &&
+      mixedRes.discrepancyLines[1].includes('GLOSS TRIMMED');
 
-    // Verify Map<string, Record<string, unknown>> compatibility + kjv_definition fallback + empty safety
+    // 5. Note (d): ZERO dead kjv_definition references in core/round_audit.ts + Map<string, Record<string, unknown>> compatibility
+    const roundAuditSrc = fs.readFileSync(path.join(ENGINE_ROOT, 'core/round_audit.ts'), 'utf8');
+    const noDeadKjvDef = !roundAuditSrc.includes('kjv_definition');
     const genericMap = new Map<string, Record<string, unknown>>([
-      ['G2977', { strongs_number: 'G2977', kjv_definition: 'privately:--privily, secretly.' }],
+      ['G2977', { strongs_number: 'G2977', gloss: 'privately:--privily, secretly.' }],
     ]);
     const fallbackRes = auditL2QuotedGlosses(
       [['CR3', '[L2] lathra (G2977): "privately:--privily, secretly."']],
@@ -301,7 +361,6 @@ async function main(): Promise<void> {
     );
     const emptyGlossRes = auditL2QuotedGlosses([], lxByStrong);
 
-    // Verify ZERO "GLOSS CHECK" mentions inside Oracle dsys
     const noGlossCheckInOracle =
       !REV49_ORACLE_HARDENING_DIRECTIVE.includes('GLOSS CHECK') &&
       !REV50_ORACLE_HARDENING_DIRECTIVE.includes('GLOSS CHECK') &&
@@ -309,40 +368,36 @@ async function main(): Promise<void> {
       !liveBuiltInit.dsys.includes('GLOSS CHECK');
 
     check(
-      'WE-W5: auditL2QuotedGlosses catches Run 6 CR1:29 G4905 as GLOSS ADDED; classifies verbatim WHOLE (incl. multi-tag & inner "sperm"/"know"), PART, GLOSS TRIMMED, and multi-tag isolation cleanly; 0 GLOSS CHECK mentions in Oracle dsys',
-      r6Added.glossRows.length === 1 &&
-        r6Added.glossRows[0].strong === 'G4905' &&
-        r6Added.glossRows[0].status === 'GLOSS ADDED' &&
-        Boolean(r6Added.glossRows[0].added && r6Added.glossRows[0].added.includes('join')) &&
-        r6Added.discrepancyLines.length === 1 &&
+      'WE-W5: auditL2QuotedGlosses catches Run 6 R1 G4905/H3045/G3880/G1097 as GLOSS ADDED; H3610 etymology & H2030 (Hosea 14:1) yield 0 false TRIMMED; addedLines/trimmedLines split with ADDED first; 0 dead kjv_definition; 0 GLOSS CHECK in dsys',
+      r6Added.addedLines.length === 4 &&
+        r6Added.trimmedLines.length === 0 &&
+        r6Added.glossRows.every(r => r.status === 'GLOSS ADDED') &&
+        r6Added.glossRows.some(r => r.strong === 'G4905' && Boolean(r.added?.includes('join'))) &&
+        h3610Row?.status === 'WHOLE' &&
+        h2030FullRow?.status === 'WHOLE' &&
+        noHoseaInMissing &&
         wholeRes.glossRows.length === 6 &&
         wholeRes.glossRows.every(r => r.status === 'WHOLE') &&
         wholeRes.discrepancyLines.length === 0 &&
-        mixedRes.glossRows.length === 4 &&
-        mixedRes.glossRows[0].status === 'PART' &&
-        mixedRes.glossRows[1].status === 'GLOSS TRIMMED' &&
-        Boolean(mixedRes.glossRows[1].missing && /cohabit/i.test(mixedRes.glossRows[1].missing)) &&
-        mixedRes.glossRows[2].strong === 'G3856' &&
-        mixedRes.glossRows[2].status === 'WHOLE' &&
-        mixedRes.glossRows[3].strong === 'G2977' &&
-        mixedRes.glossRows[3].status === 'GLOSS ADDED' &&
-        mixedRes.discrepancyLines.length === 2 &&
+        mixedRes.glossRows[0]?.status === 'PART' &&
+        addedBeforeTrimmed &&
+        noDeadKjvDef &&
         fallbackRes.glossRows.length === 1 &&
         fallbackRes.glossRows[0].status === 'WHOLE' &&
         emptyGlossRes.glossRows.length === 0 &&
         noGlossCheckInOracle,
-      `r6=${r6Added.glossRows[0]?.status}(${r6Added.glossRows[0]?.added}) whole=${wholeRes.glossRows.length}/${wholeRes.discrepancyLines.length} mixed=${mixedRes.glossRows.map(r => r.status).join(',')} noGC=${noGlossCheckInOracle}`,
+      `r6Added=${r6Added.addedLines.length} h3610=${h3610Row?.status} h2030=${h2030FullRow?.status} noHosea=${noHoseaInMissing} addedFirst=${addedBeforeTrimmed} noKjvDef=${noDeadKjvDef}`,
     );
   }
 
   // -------------------------------------------------------------------------
-  // WE-W6: P5/B5 checkSight1826Luke134 Sibling ANSWER: Luke 1:31/1:13 Credit & Wrong-If
+  // WE-W6: P5/B5 + WALL-14792 Item 3 (W3 S4) Strict In-Block checkSight1826Luke134
   // -------------------------------------------------------------------------
-  console.log('\n6. P5/B5: checkSight1826Luke134 Sibling Announcement Credit & Wrong-If Controls');
+  console.log('\n6. P5/B5 + W3 S4: Strict In-Block checkSight1826Luke134 (Zero Cross-Block Sibling Credit)');
   {
     // Verbatim Run 6 defender_r4.txt structure: sibling ANSWER: Luke 1:31 carries Luke 1:31 & Luke 1:13,
-    // paired ANSWER: Luke 1:34; Luke 1:35 carries the other 5 refs + [L1]+[L3]+[L4] -> 0 findings!
-    const run6SiblingBlocks = [
+    // while ANSWER: Luke 1:34; Luke 1:35 omits Luke 1:13 & Luke 1:31 -> MUST STILL FLAG!
+    const run6SiblingSplitBlocks = [
       '## ANSWER: Luke 1:31 -- D4 --',
       '[L1] Luke 1:31: \u201cAnd, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS.\u201d',
       '[L1] Luke 1:36: \u201cthy cousin Elisabeth, she hath also conceived a son in her old age\u201d Luke 1:13: \u201cthy wife Elisabeth shall bear thee a son, and thou shalt call his name John.\u201d',
@@ -354,55 +409,28 @@ async function main(): Promise<void> {
       '[L3] Genesis 18:14: \u201cIs any thing too hard for the LORD?\u201d Judges 13:3: \u201cthou shalt conceive, and bear a son.\u201d 2 Kings 4:16: \u201cthou shalt embrace a son.\u201d',
       '[L4] Footed on [L1] and [L3], Mary\'s verb states her present condition at that hour and follows the promised-son pattern.',
     ].join('\n');
-    const r6Pass = checkSight1826Luke134(run6SiblingBlocks, [32, 1826, 1829]);
+    const r6StrictFlag = checkSight1826Luke134(run6SiblingSplitBlocks, [32, 1826, 1829]);
 
-    // Wrong-If 1: Missing Luke 1:13 & 1:31 with NO sibling ANSWER: Luke 1:31 / 1:13 block -> MUST flag!
-    const noSiblingBlock = [
-      '## ANSWER: Matthew 1:18 -- D4 --',
-      '[L1] Matthew 1:18: "before they came together, she was found with child of the Holy Ghost."',
-      '[L3] Luke 1:31: "thou shalt conceive in thy womb"; Luke 1:13: "thy wife Elisabeth shall bear thee a son".',
-      '',
+    // Self-contained compliant block carrying all 7 Sight 1826 refs inline -> 0 findings!
+    const selfContainedCompliant = [
       '## ANSWER: Luke 1:34; Luke 1:35 -- D4/D5 --',
       '[L1] Luke 1:34: "How shall this be, seeing I know not a man?" Luke 1:35: "The Holy Ghost shall come upon thee" Luke 1:36: "she hath also conceived" Luke 1:37: "with God nothing shall be impossible."',
-      '[L3] Genesis 18:14; Judges 13:3; 2 Kings 4:16.',
+      '[L3] Genesis 18:14; Judges 13:3; 2 Kings 4:16; Luke 1:13; Luke 1:31.',
       '[L4] Promised-son reading footed on [L1] and [L3].',
     ].join('\n');
-    const wiNoSibling = checkSight1826Luke134(noSiblingBlock, [1826]);
+    const compliantPass = checkSight1826Luke134(selfContainedCompliant, [1826]);
 
-    // Wrong-If 2: Sibling ANSWER: Luke 1:31 cites Luke 1:36, but ANSWER: Luke 1:34; Luke 1:35 OMITS Luke 1:36 -> MUST still flag Luke 1:36!
-    const missingNonSiblingRef = run6SiblingBlocks.replace(
-      '[L1] Luke 1:36: \u201cshe hath also conceived a son in her old age\u201d; Luke 1:37:',
-      '[L1] Luke 1:37:',
-    );
-    const wiMissing136 = checkSight1826Luke134(missingNonSiblingRef, [1826]);
-
-    // Wrong-If 3: Split (unpaired) ANSWER: Luke 1:34 with sibling ANSWER: Luke 1:31 -> MUST still flag split AND NOT excuse Luke 1:13/1:31!
-    const splitWithSibling = [
-      '## ANSWER: Luke 1:31 -- D4 --',
-      '[L1] Luke 1:31: "thou shalt conceive in thy womb" Luke 1:13: "thy wife Elisabeth shall bear thee a son."',
-      '',
-      '## ANSWER: Luke 1:34 -- D4 --',
-      '[L1] Luke 1:34: "How shall this be, seeing I know not a man?" Luke 1:36; Luke 1:37.',
-      '[L3] Genesis 18:14; Judges 13:3; 2 Kings 4:16.',
-      '[L4] Present state only.',
-    ].join('\n');
-    const wiSplit = checkSight1826Luke134(splitWithSibling, [1826]);
-
-    // Wrong-If 4: Sight 1826 not served -> []
-    const wiNotServed = checkSight1826Luke134(wiNoSibling.length ? noSiblingBlock : '', [32, 1822]);
+    // Non-Sight-1826 topic -> []
+    const wiNotServed = checkSight1826Luke134(run6SiblingSplitBlocks, [32, 1822]);
 
     check(
-      'WE-W6: checkSight1826Luke134 drops Run 6 sibling Luke 1:31 + paired Luke 1:34/1:35 finding 1 -> 0; unrelated Matt 1:18 block, missing Luke 1:36, and split unpaired blocks still flag; non-Sight-1826 returns []',
-      r6Pass.length === 0 &&
-        wiNoSibling.length === 1 &&
-        wiNoSibling[0].missing_refs.join(',') === 'Luke 1:13,Luke 1:31' &&
-        wiMissing136.length === 1 &&
-        wiMissing136[0].missing_refs.join(',') === 'Luke 1:36' &&
-        wiSplit.length === 1 &&
-        !wiSplit[0].paired_luke134_135 &&
-        wiSplit[0].missing_refs.join(',') === 'Luke 1:13,Luke 1:31' &&
+      'WE-W6: Strict checkSight1826Luke134 still flags Run 6 sibling-split Luke 1:34; 1:35 (missing Luke 1:13,Luke 1:31); self-contained 7-ref block returns 0; non-Sight-1826 returns []',
+      r6StrictFlag.length === 1 &&
+        r6StrictFlag[0].paired_luke134_135 === true &&
+        r6StrictFlag[0].missing_refs.join(',') === 'Luke 1:13,Luke 1:31' &&
+        compliantPass.length === 0 &&
         wiNotServed.length === 0,
-      `r6=${r6Pass.length} noSib="${wiNoSibling[0]?.missing_refs.join(',')}" miss136="${wiMissing136[0]?.missing_refs.join(',')}" split="${wiSplit[0]?.missing_refs.join(',')}"`,
+      `r6Strict="${r6StrictFlag[0]?.missing_refs.join(',')}" compliant=${compliantPass.length} non1826=${wiNotServed.length}`,
     );
   }
 
@@ -472,7 +500,7 @@ async function main(): Promise<void> {
       !untrackedPrefixRe.test(selfRaw);
 
     check(
-      'WE-W8: All 3 owned Wave E v2 runtime files & phase11_wave_e_v0170_wall14784.test.ts pass static hygiene (0 CR, 0 em/en, 0 node:* in runtime, 0 DG leaks outside intake_prompts, 0 Spirit-origin, 0 untracked paths)',
+      'WE-W8: All 3 owned Wave E v3 runtime files & phase11_wave_e_v0170_wall14784.test.ts pass static hygiene (0 CR, 0 em/en, 0 node:* in runtime, 0 DG leaks outside intake_prompts, 0 Spirit-origin, 0 untracked paths)',
       badRuntime.length === 0 && selfClean,
       `badRuntime=${badRuntime.join(',') || 'none'} selfClean=${selfClean}`,
     );

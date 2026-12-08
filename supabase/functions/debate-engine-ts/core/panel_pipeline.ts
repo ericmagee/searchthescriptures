@@ -1194,12 +1194,21 @@ export function syncPostSendBackJudgmentLines(
       const al = textLines[j];
       const alClean = al.replace(/[*_`]+/g, '').trim();
       if (!alClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(al)) break;
-      if (/^APPLIED\s*:/i.test(alClean)) {
+      if (/^APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*:/i.test(alClean)) {
         if (isNonAdverse) {
-          // Wave E v2 (`WALL-14784 P5/B3`): replace contradictory pre-flip APPLIED prose cleanly
+          // Wave E v3 (`WALL-14792 Item 4 / B3`): preserve judge's verbatim original APPLIED reasoning
+          // text and prefix-mark the label idempotently so re-running never double-prefixes.
           const leadWs = (al.match(/^(\s*)/) || ['', ''])[1];
+          const bodyMatch = al.match(
+            /^\s*[*_`]*APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*[*_`]*:\s*[*_`]*(.*)$/i,
+          );
+          const originalBody = (
+            bodyMatch
+              ? bodyMatch[1]
+              : alClean.replace(/^APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*:\s*/i, '')
+          ).trim();
           textLines[j] =
-            `${leadWs}APPLIED: [superseded after send-back recompute (pkgRCD): grade moved to ${newGrade}; see updated COLLISION POINTS / CONCEDED LINKS / KEYSTONE above]`;
+            `${leadWs}APPLIED [superseded after send-back recompute (pkgRCD): grade moved to ${newGrade}]: ${originalBody}`;
         } else {
           const nw = al.replace(
             /;\s*so\s+[^.;\n]*\b(?:UNEXHIBITED|CONCEDED|BROKEN|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN)\b[^.;\n]*\.?/i,

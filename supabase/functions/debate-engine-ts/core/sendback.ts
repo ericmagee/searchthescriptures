@@ -716,9 +716,9 @@ export function syncKeystoneRulingCard(
     editedHeaders.push(i);
   }
 
-  // Live 6.4e-6 + Wave E v2 (`WALL-14784 P5/B3`): when a Keystone RULING card flips from BROKEN
-  // to STANDS, replace contradictory pre-flip APPLIED: prose cleanly with a superseded notice
-  // so opposite-reasoning prose does not remain under a STANDS header.
+  // Live 6.4e-6 + Wave E v3 (`WALL-14792 Item 4 / B3`): when a Keystone RULING card flips from
+  // BROKEN to STANDS, preserve the judge's verbatim original APPLIED reasoning text and prefix-mark
+  // the label idempotently so re-running never double-prefixes.
   for (const ri of editedHeaders) {
     for (let j = ri + 1; j < lines.length && j <= ri + 8; j++) {
       const al = lines[j];
@@ -726,11 +726,19 @@ export function syncKeystoneRulingCard(
       if (!al.trim() || /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(al)) {
         break;
       }
-      if (/^\s*APPLIED\s*:/i.test(alClean)) {
+      if (/^\s*APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*:/i.test(alClean)) {
         if (newStatus === 'STANDS') {
           const leadWs = (al.match(/^(\s*)/) || ['', ''])[1];
+          const bodyMatch = al.match(
+            /^\s*[*_`]*APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*[*_`]*:\s*[*_`]*(.*)$/i,
+          );
+          const originalBody = (
+            bodyMatch
+              ? bodyMatch[1]
+              : alClean.replace(/^APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*:\s*/i, '')
+          ).trim();
           lines[j] =
-            `${leadWs}APPLIED: [superseded after send-back recompute (pkgRCD): grade moved to ${newStatus}; see updated COLLISION POINTS / CONCEDED LINKS / KEYSTONE above]`;
+            `${leadWs}APPLIED [superseded after send-back recompute (pkgRCD): grade moved to ${newStatus}]: ${originalBody}`;
         } else {
           const nw = al.replace(appliedTailRe, (_, tl) => `; so ${newStatus}${tl || '.'}`);
           if (nw !== al) lines[j] = nw;

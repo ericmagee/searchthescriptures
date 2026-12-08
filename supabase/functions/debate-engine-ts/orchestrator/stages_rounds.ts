@@ -1440,7 +1440,17 @@ export async function stageSingleRoundRetry(
         cp.arsenal?.guards?.length,
     );
   if (retryIsOracle && (roundKey === 'D1' || roundKey === 'D3' || roundKey === 'D4')) {
-    const postPly = computeOraclePlyTelemetry(cp, roundKey, finalText, true);
+    // Wave E v3 (`WALL-14792 Note (c)`): label any prior initial-attempt telemetry as superseded
+    // and emit the retried round's telemetry under `${roundKey}B, post-retry`.
+    const priorPrefix = `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only)`;
+    for (let ni = 0; ni < postRetryNotes.length; ni++) {
+      if (postRetryNotes[ni].startsWith(priorPrefix)) {
+        postRetryNotes[ni] =
+          `[AUDIT: ORACLE PLY TELEMETRY (${roundKey} initial, superseded by ${roundKey}B, list-only)` +
+          postRetryNotes[ni].slice(priorPrefix.length);
+      }
+    }
+    const postPly = computeOraclePlyTelemetry(cp, roundKey, finalText, true, `${roundKey}B, post-retry`);
     if (postPly.telemetryNote) {
       postRetryNotes.push(postPly.telemetryNote);
     }
@@ -1477,7 +1487,8 @@ export async function stageSingleRoundRetry(
     conversation_history: updatedHist,
     call_costs: callCosts,
     enforcer_state:
-      postRetryNotes.length > (cp.enforcer_state?.review_notes?.length || 0)
+      postRetryNotes.length !== (cp.enforcer_state?.review_notes?.length || 0) ||
+      postRetryNotes.some((n, i) => n !== (cp.enforcer_state?.review_notes || [])[i])
         ? { ...defaultEnforcerState(cp), review_notes: postRetryNotes }
         : cp.enforcer_state,
     pending_round_retry: null,
@@ -1494,6 +1505,7 @@ export function computeOraclePlyTelemetry(
   roundKey: RoundKey,
   finalText: string,
   isOracle: boolean,
+  labelOverride?: string,
 ): {
   oracleReqTelemetry: ReturnType<typeof evaluateOracleRequiredVerseResend> | null;
   cr3OverreachFindings: ReturnType<typeof checkCr3PremiseOverreach>;
@@ -1629,7 +1641,8 @@ export function computeOraclePlyTelemetry(
       if (closeNewRefs.length) {
         extraParts.push(`close_new_verses=${closeNewRefs.length} [${closeNewRefs.join(',')}]`);
       }
-      telemetryNote = `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}${extraParts.length ? `; ${extraParts.join('; ')}` : ''}]`;
+      const plyLabel = labelOverride || roundKey;
+      telemetryNote = `[AUDIT: ORACLE PLY TELEMETRY (${plyLabel}, list-only) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}${extraParts.length ? `; ${extraParts.join('; ')}` : ''}]`;
     }
   }
 
@@ -3130,11 +3143,13 @@ export async function stageGrounding(
       }
     }
   }
-  // Wave E v2 (`WALL-14784 P5/B1`): verify quoted [L2] Strong's glosses against served lexicon_words
+  // Wave E v3 (`WALL-14792 Item 5 / B1`): verify quoted [L2] Strong's glosses against served
+  // lexicon_words; put GLOSS ADDED ONLY into the panel's l2chkBlock (all rounds kept, uncapped),
+  // and route GLOSS TRIMMED strictly list-only into enforcer_state.review_notes.
   const glossAudit =
     lxFetchError == null && lxByStrong.size > 0
       ? auditL2QuotedGlosses(roundPairsAll, lxByStrong)
-      : { glossRows: [], discrepancyLines: [] };
+      : { glossRows: [], addedLines: [], trimmedLines: [], discrepancyLines: [] };
 
   const notCountedL2 = formatNotCountedL2Tags(l2TagItems);
   const countedL2 = l2TagItems.filter(t => t.status === 'COUNTED').length;
@@ -3151,9 +3166,9 @@ export async function stageGrounding(
   if (notCountedL2.length) {
     l2chkLines.push('NOT COUNTED [L2] TAGS:\n' + notCountedL2.map(s => '- ' + s).join('\n'));
   }
-  if (glossAudit.discrepancyLines.length) {
+  if (glossAudit.addedLines.length) {
     l2chkLines.push(
-      'L2 GLOSS CHECK DISCREPANCIES:\n' + glossAudit.discrepancyLines.slice(0, 16).map(s => '- ' + s).join('\n'),
+      'L2 GLOSS CHECK (GLOSS ADDED):\n' + glossAudit.addedLines.map(s => '- ' + s).join('\n'),
     );
   }
   if (scFetchError != null) {
@@ -3243,8 +3258,19 @@ export async function stageGrounding(
   const citationUnavailableReason = kjvFetchError ?? bookSearchError ?? noKjvReaderReason ?? null;
   const citationUnavailable = citationUnavailableReason !== null;
 
+  const groundingNotes: string[] = [...(cp.enforcer_state?.review_notes || [])];
+  if (glossAudit.trimmedLines.length) {
+    groundingNotes.push(
+      `[AUDIT: L2 GLOSS TRIMMED (list-only) -- ${glossAudit.trimmedLines.slice(0, 16).join('; ')}]`,
+    );
+  }
+
   return {
     ...cp,
+    enforcer_state:
+      groundingNotes.length > (cp.enforcer_state?.review_notes?.length || 0)
+        ? { ...defaultEnforcerState(cp), review_notes: groundingNotes }
+        : cp.enforcer_state,
     grounding_summary: {
       citations_found: Math.max(p6b.unique_total, citedRefs.length),
       defender_new_verses_audit: p6b.audit_line,

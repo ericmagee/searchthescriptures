@@ -157,11 +157,10 @@ async function run(): Promise<void> {
     const synced = syncKeystoneRulingCard(grokCard, 'D6', 'STANDS');
     assert(
       synced.includes('RULING -- D6 -- STANDS (derived by the engine from KEYSTONE)') &&
-        synced.includes('APPLIED: [superseded after send-back recompute (pkgRCD): grade moved to STANDS') &&
-        !synced.includes('; so KEYSTONE BROKEN.') &&
+        synced.includes('APPLIED [superseded after send-back recompute (pkgRCD): grade moved to STANDS]: premise unexhibited; so KEYSTONE BROKEN.') &&
         synced.includes('RULING -- D3 -- BROKEN') &&
         synced.includes('RULING -- Defender Premise 6 -- BROKEN'),
-      'P4d-3a: syncKeystoneRulingCard updates RULING -- D6 -- BROKEN & APPLIED tail while leaving D3 and Premise 6 untouched',
+      'P4d-3a: syncKeystoneRulingCard updates RULING -- D6 -- BROKEN & prefix-marks APPLIED while preserving original reasoning and leaving D3/Premise 6 untouched',
       synced,
     );
 
@@ -169,8 +168,8 @@ async function run(): Promise<void> {
     const syncedLink = syncKeystoneRulingCard(linkD6Card, 'D6', 'STANDS');
     assert(
       syncedLink.includes('RULING -- LINK D6 (seed line) -- STANDS (derived by the engine from KEYSTONE)') &&
-        syncedLink.includes('[superseded after send-back recompute (pkgRCD): grade moved to STANDS'),
-      'P4d-3b: syncKeystoneRulingCard matches LINK D6 (parenthetical) and syncs KEYSTONE D6 BROKEN -> STANDS',
+        syncedLink.includes('APPLIED [superseded after send-back recompute (pkgRCD): grade moved to STANDS]: fails; so KEYSTONE D6 BROKEN.'),
+      'P4d-3b: syncKeystoneRulingCard matches LINK D6 (parenthetical) and prefix-marks APPLIED while preserving original text',
     );
 
     // B2(a-d) regressions: mismatching KEYSTONE D5 untouched, DEFENDER LINK BROKEN handled, EOL-anchored APPLIED + copula form, blank/[AUDIT]/unedited-header boundary respected
@@ -191,10 +190,10 @@ async function run(): Promise<void> {
       b2Synced.includes('- RULING -- KEYSTONE D5 -- BROKEN') &&
         b2Synced.includes('APPLIED: D5 fails; so KEYSTONE D5 BROKEN.') &&
         b2Synced.includes('- RULING -- D6 -- STANDS (derived by the engine from KEYSTONE)') &&
-        b2Synced.includes('APPLIED: [superseded after send-back recompute (pkgRCD): grade moved to STANDS') &&
+        b2Synced.includes('APPLIED [superseded after send-back recompute (pkgRCD): grade moved to STANDS]: Earlier panel said so BROKEN in draft; so the keystone is BROKEN.') &&
         b2Synced.includes('APPLIED: unrelated downstream; so BROKEN.') &&
         b2Synced.includes('APPLIED: already stands; so BROKEN.'),
-      'P4d-3c (B2a-d regression): guards KEYSTONE D5, handles DEFENDER LINK BROKEN, anchors EOL + copula, and stops at blank/[AUDIT]/unedited header',
+      'P4d-3c (B2a-d regression): guards KEYSTONE D5, handles DEFENDER LINK BROKEN, preserves original APPLIED text under superseded prefix, and stops at blank/[AUDIT]/unedited header',
       b2Synced,
     );
   }

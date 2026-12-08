@@ -401,7 +401,6 @@ export function auditCloseNewVerses(
 export interface L2LexiconEntryLike {
   strongs_number: string;
   anchor_gloss?: string;
-  kjv_definition?: string;
   gloss?: string;
 }
 
@@ -418,6 +417,8 @@ export interface L2GlossAuditRow {
 
 export interface L2QuotedGlossAuditResult {
   glossRows: L2GlossAuditRow[];
+  addedLines: string[];
+  trimmedLines: string[];
   discrepancyLines: string[];
 }
 
@@ -460,7 +461,12 @@ const L2_GLOSS_IRR: Record<string, string> = {
 };
 
 const L2_GLOSS_LEAD_RE =
-  /^\s*(?:(?:a|an|the)\s+)?(?:from|prolong|primary|primitive|conjunction|particle|prepos|adverb|middle|reduplicat|contract|compar|superl|feminine|masculine|neuter|derivative|variation|apparently|probably|perhaps|of\s+(?:uncertain|unknown|foreign|hebrew|chaldee|latin)|immediately|denominative|plural|diminutive)[^;]*;\s*/i;
+  /^\s*(?:(?:a|an|the)\s+)?(?:dual|or\b|from|prolong|primary|primitive|compound|conjunction|particle|prepos|adverb|middle|passive|active|reduplicat|contract|corrupt|shorten|strengthen|compar|superl|feminine|masculine|neuter|derivative|variation|apparently|probably|perhaps|of\s+(?:uncertain|unknown|foreign|hebrew|chaldee|aramaic|latin|persian|egyptian)|immediately|denominative|plural|singular|diminutive|unused|akin|corresp)[^;]*;\s*/i;
+
+const L2_GLOSS_SCRIPT_LEAD_RE = /^\s*[^;]*[\u0370-\u03FF\u0590-\u05FF\u1F00-\u1FFF][^;]*;\s*/;
+
+const L2_GLOSS_PAREN_BIBREF_RE =
+  /\(\s*(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]{1,42}?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*\)/g;
 
 const L2_GLOSS_GRAMMAR_ONLY_RE =
   /^\s*(?:(?:active|passive|middle|aorist|perfect|imperfect|present|future|participle|infinitive|indicative|subjunctive|imperative|optative|genitive|dative|accusative|nominative|vocative|plural|singular|feminine|masculine|neuter|verb|noun|adjective|adverb|preposition|conjunction|particle|pronoun|voice|tense|form|case|mood)\b[\s,/-]*)+$/i;
@@ -492,11 +498,24 @@ function stemGlossWord(w: string): string {
 }
 
 function defBodyOfGloss(rawGloss: string): string {
-  let d = String(rawGloss || '').replace(/\[source:[^\]]*\]/gi, '').split(':--')[0];
-  for (let i = 0; i < 4 && L2_GLOSS_LEAD_RE.test(d); i++) {
-    d = d.replace(L2_GLOSS_LEAD_RE, '');
+  let d = String(rawGloss || '')
+    .replace(/\[source:[^\]]*\]/gi, '')
+    .replace(L2_GLOSS_PAREN_BIBREF_RE, ' ')
+    .replace(/\bCompare\s+[^.;]+\.?/gi, ' ')
+    .split(':--')[0];
+  for (let i = 0; i < 6; i++) {
+    d = d.replace(/^[\s,;]+/, '');
+    if (L2_GLOSS_LEAD_RE.test(d)) {
+      d = d.replace(L2_GLOSS_LEAD_RE, '');
+      continue;
+    }
+    if (L2_GLOSS_SCRIPT_LEAD_RE.test(d)) {
+      d = d.replace(L2_GLOSS_SCRIPT_LEAD_RE, '');
+      continue;
+    }
+    break;
   }
-  return d.trim();
+  return d.replace(/^[\s,;]+/, '').trim();
 }
 
 function extractQuotedSpanAt(
@@ -598,21 +617,25 @@ function extractL2StrongGlossQuotesFromLine(
 }
 
 /**
- * Wave E v2 (`WALL-14784` `P5/B1`):
+ * Wave E v3 (`WALL-14784` `P5/B1`, `WALL-14792` Item 5 + Note (d)):
  * Audits quoted `[L2]` Strong's glosses (`[GH]\d{2,5}` + `"..."` / `“...”`) across all debate
- * rounds against live `lexicon_words` (`anchor_gloss || kjv_definition || gloss`), classifying
- * each quoted gloss as `WHOLE`, `PART`, `GLOSS TRIMMED`, or `GLOSS ADDED` (matching live n8n
- * `GLOSS CHECK` / ruling 421 semantics while properly preserving etymology lead words and inner
- * Strong's quotes like `"sperm"` and `"know"`).
+ * rounds against live `lexicon_words` (`anchor_gloss || gloss`), classifying each quoted gloss
+ * as `WHOLE`, `PART`, `GLOSS TRIMMED`, or `GLOSS ADDED`. Strips etymology leads (incl. Hebrew/
+ * Greek script leads like `H3610` `dual of ...;`) and parenthetical Bible refs (like `H2030`
+ * `(Hosea 14:1)`) before checking left-out senses so neither is ever flagged as `GLOSS TRIMMED`.
+ * Exposes `addedLines` (`GLOSS ADDED` only, in round order, uncapped) and `trimmedLines`
+ * (`GLOSS TRIMMED` only, for list-only `review_notes`), with `discrepancyLines` ordered
+ * `GLOSS ADDED` first.
  */
 export function auditL2QuotedGlosses(
   roundPairs: Array<[string, string]>,
   lxByStrong: ReadonlyMap<string, L2LexiconEntryLike | Record<string, unknown>>,
 ): L2QuotedGlossAuditResult {
   const glossRows: L2GlossAuditRow[] = [];
-  const discrepancyLines: string[] = [];
+  const addedLines: string[] = [];
+  const trimmedLines: string[] = [];
   if (!Array.isArray(roundPairs) || !lxByStrong || lxByStrong.size === 0) {
-    return { glossRows, discrepancyLines };
+    return { glossRows, addedLines, trimmedLines, discrepancyLines: [] };
   }
 
   const normMap = new Map<string, L2LexiconEntryLike>();
@@ -625,7 +648,6 @@ export function auditL2QuotedGlosses(
       normMap.set(nk, {
         strongs_number: nk,
         anchor_gloss: typeof v.anchor_gloss === 'string' ? v.anchor_gloss : undefined,
-        kjv_definition: typeof v.kjv_definition === 'string' ? v.kjv_definition : undefined,
         gloss: typeof v.gloss === 'string' ? v.gloss : undefined,
       });
     }
@@ -658,7 +680,7 @@ export function auditL2QuotedGlosses(
       for (const p of pairs) {
         const lx = normMap.get(p.strong);
         if (!lx) continue;
-        const recordGloss = String(lx.anchor_gloss || lx.kjv_definition || lx.gloss || '').trim();
+        const recordGloss = String(lx.anchor_gloss || lx.gloss || '').trim();
         if (!recordGloss) continue;
 
         const qClean = p.quoted.trim();
@@ -670,11 +692,7 @@ export function auditL2QuotedGlosses(
         seen.add(dedupKey);
 
         // Build allowed vocabulary from the ENTIRE lexicon entry (etymology lead + definition + KJV tail)
-        const extraTail =
-          lx.anchor_gloss && lx.kjv_definition && !lx.anchor_gloss.includes(lx.kjv_definition)
-            ? ` ${lx.kjv_definition}`
-            : '';
-        const entryFullClean = `${recordGloss}${extraTail}`.replace(/\[source:[^\]]*\]/gi, '');
+        const entryFullClean = recordGloss.replace(/\[source:[^\]]*\]/gi, '');
         const gs = new Set(glossContentWords(entryFullClean).map(stemGlossWord));
         const hasStem = (w: string): boolean => {
           if (gs.has(w)) return true;
@@ -699,13 +717,13 @@ export function auditL2QuotedGlosses(
             word: p.word || undefined,
             added: addedStr,
           });
-          discrepancyLines.push(
+          addedLines.push(
             `[${rk}] ${p.strong}${p.word ? ` (${p.word})` : ''}: GLOSS ADDED -- added: ${addedStr} -- quoted "${qClean.slice(0, 160)}"`,
           );
           continue;
         }
 
-        // Check coverage of definition senses (`defBodyOfGloss(recordGloss)`)
+        // Check coverage of definition senses (`defBodyOfGloss(recordGloss)`, etymology + paren Bible refs stripped)
         const qs = new Set(qw.map(stemGlossWord));
         const hasQuotedWord = (w0: string): boolean => {
           const sw = stemGlossWord(w0);
@@ -744,7 +762,7 @@ export function auditL2QuotedGlosses(
           missing: missingStr,
         });
         if (status === 'GLOSS TRIMMED') {
-          discrepancyLines.push(
+          trimmedLines.push(
             `[${rk}] ${p.strong}${p.word ? ` (${p.word})` : ''}: GLOSS TRIMMED -- left out: "${(missingStr || '').slice(0, 160)}"`,
           );
         }
@@ -752,7 +770,12 @@ export function auditL2QuotedGlosses(
     }
   }
 
-  return { glossRows, discrepancyLines };
+  return {
+    glossRows,
+    addedLines,
+    trimmedLines,
+    discrepancyLines: [...addedLines, ...trimmedLines],
+  };
 }
 
 export function auditDefenderNewVerses(rounds: {
@@ -1834,17 +1857,15 @@ const SIGHT_1826_REQUIRED_REFS = [
   'Luke 1:31',
 ] as const;
 
-const SIGHT_1826_SIBLING_ALLOWED = new Set<string>(['Luke 1:13', 'Luke 1:31']);
-
 /**
  * Wave C (`v0.15.0` Target 4, strictly list-only `resend: false`, gated on Sight `1826` in `servedSights`)
- * + Wave E v2 (`WALL-14784` `P5/B5`):
- * checks Oracle `ANSWER:` blocks targeting `Luke 1:34` or `Luke 1:35` across `CR1`, `CR3`, and `CR4`
- * for: (a) `Luke 1:34` and `Luke 1:35` answered together in the same block; (b) explicit `[L4]`
- * labeling with `[L1]` + `[L3]` shown; and (c) Sight 1826 `R4` refs (`Luke 1:36`, `Luke 1:37`,
- * `Genesis 18:14`, `Judges 13:3`, `2 Kings 4:16`, `Luke 1:13`, `Luke 1:31`), allowing ONLY
- * `Luke 1:13` and `Luke 1:31` to be satisfied from a sibling `ANSWER: Luke 1:31` or
- * `ANSWER: Luke 1:13` block in the same round. Returns `[]` whenever `1826` is not in `servedSights`.
+ * + Wave E v3 (`WALL-14792` Item 3 / `W3 S4`):
+ * strictly checks Oracle `ANSWER:` blocks targeting `Luke 1:34` or `Luke 1:35` across `CR1`, `CR3`,
+ * and `CR4` for: (a) `Luke 1:34` and `Luke 1:35` answered together in the same block; (b) explicit
+ * `[L4]` labeling with `[L1]` + `[L3]` shown; and (c) ALL 7 Sight 1826 `R4` refs (`Luke 1:36`,
+ * `Luke 1:37`, `Genesis 18:14`, `Judges 13:3`, `2 Kings 4:16`, `Luke 1:13`, `Luke 1:31`) inline
+ * inside the same self-contained `Luke 1:34/1:35` block (no cross-block sibling credit).
+ * Returns `[]` whenever `1826` is not in `servedSights`.
  */
 export function checkSight1826Luke134(
   ownText: unknown,
@@ -1859,53 +1880,32 @@ export function checkSight1826Luke134(
   const qrRe = new RegExp('["\\u201c][^"\\u201d\\n]{4,}["\\u201d][^\\n.!?]{0,20}' + KJV_REF_SRC, 'g');
   const out: Sight1826Finding[] = [];
 
-  const collectKeys = (b: { ref: string; lines: string[] }, headExpanded: string[]): Set<string> => {
-    const keys = new Set<string>(headExpanded);
-    const nonL4 = b.lines.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
-    for (const l of nonL4) {
-      for (const m of l.matchAll(refRe)) {
-        for (const k of expandRangeKeys(m[1])) keys.add(k);
-      }
-    }
-    for (const l of b.lines) {
-      for (const m of l.matchAll(rqRe)) {
-        for (const k of expandRangeKeys(m[1])) keys.add(k);
-      }
-      for (const m of l.matchAll(qrRe)) {
-        for (const k of expandRangeKeys(m[1])) keys.add(k);
-      }
-    }
-    return keys;
-  };
-
-  // Wave E v2 (`P5/B5`): pre-collect `Luke 1:13` / `Luke 1:31` from sibling announcement ANSWER blocks.
-  const siblingAnnounceKeys = new Set<string>();
-  for (const b of blocks) {
-    const headExpanded = expandRangeKeys(b.ref);
-    const targetsLuke34Or35 = headExpanded.includes('Luke 1:34') || headExpanded.includes('Luke 1:35');
-    if (targetsLuke34Or35) continue;
-    const isSiblingAnnounce = headExpanded.includes('Luke 1:31') || headExpanded.includes('Luke 1:13');
-    if (!isSiblingAnnounce) continue;
-    for (const k of collectKeys(b, headExpanded)) {
-      if (SIGHT_1826_SIBLING_ALLOWED.has(k)) siblingAnnounceKeys.add(k);
-    }
-  }
-
   for (const b of blocks) {
     const headExpanded = expandRangeKeys(b.ref);
     const targetsLuke34Or35 = headExpanded.includes('Luke 1:34') || headExpanded.includes('Luke 1:35');
     if (!targetsLuke34Or35) continue;
 
-    const bKeys = collectKeys(b, headExpanded);
+    const bKeys = new Set<string>(headExpanded);
+    const nonL4 = b.lines.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
+    for (const l of nonL4) {
+      for (const m of l.matchAll(refRe)) {
+        for (const k of expandRangeKeys(m[1])) bKeys.add(k);
+      }
+    }
+    for (const l of b.lines) {
+      for (const m of l.matchAll(rqRe)) {
+        for (const k of expandRangeKeys(m[1])) bKeys.add(k);
+      }
+      for (const m of l.matchAll(qrRe)) {
+        for (const k of expandRangeKeys(m[1])) bKeys.add(k);
+      }
+    }
+
     const blockText = b.lines.join('\n');
     const paired = bKeys.has('Luke 1:34') && bKeys.has('Luke 1:35');
     const hasL4WithL1L3 =
       /\[L4\]/i.test(blockText) && /\[L1\]/i.test(blockText) && /\[L3\]/i.test(blockText);
-    const missingRefs = SIGHT_1826_REQUIRED_REFS.filter(
-      k =>
-        !bKeys.has(k) &&
-        !(paired && SIGHT_1826_SIBLING_ALLOWED.has(k) && siblingAnnounceKeys.has(k)),
-    );
+    const missingRefs = SIGHT_1826_REQUIRED_REFS.filter(k => !bKeys.has(k));
 
     if (!paired || !hasL4WithL1L3 || missingRefs.length > 0) {
       const parts: string[] = [];

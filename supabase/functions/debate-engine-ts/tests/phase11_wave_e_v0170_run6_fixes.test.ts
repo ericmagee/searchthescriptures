@@ -244,6 +244,17 @@ test('WE-R3 (BUG-TS6-3): stageSingleRoundRetry preserves ORACLE PLY TELEMETRY on
   const cp = makeBaseCheckpoint({
     stage_cursor: 'ROUND_D3B',
     rounds: { CR1: 'r1', DR1: 'd1', CR2: 'r2', DR2: 'd2', CR3: '', DR3: '', CR4: '', DR4: '' },
+    enforcer_state: {
+      cec_log: [],
+      jcc_log: [],
+      acx_log: [],
+      press_checks: [],
+      m524_vq: [],
+      sb_items: [],
+      alt_tried: [],
+      drv_removed: [],
+      review_notes: ['[AUDIT: ORACLE PLY TELEMETRY (D3, list-only) -- req_missing=1; synerchomai_4b=0; matt118_spirit_blocks=0]'],
+    },
     pending_round_retry: {
       round_key: 'D3',
       side: 'defender',
@@ -272,10 +283,15 @@ test('WE-R3 (BUG-TS6-3): stageSingleRoundRetry preserves ORACLE PLY TELEMETRY on
   };
 
   const next = await stageSingleRoundRetry(cp, transports, 'D3');
-  const plyNote = (next.enforcer_state?.review_notes || []).find(n =>
-    n.includes('ORACLE PLY TELEMETRY (D3, list-only)') && n.includes('sight32_span_missing=1'),
+  const notes = next.enforcer_state?.review_notes || [];
+  const plyNote = notes.find(n =>
+    n.includes('ORACLE PLY TELEMETRY (D3B, post-retry, list-only)') && n.includes('sight32_span_missing=1'),
   );
-  assert.ok(plyNote, `expected D3 ORACLE PLY TELEMETRY after ROUND_D3B retry, got: ${JSON.stringify(next.enforcer_state?.review_notes)}`);
+  assert.ok(plyNote, `expected D3B post-retry ORACLE PLY TELEMETRY after ROUND_D3B retry, got: ${JSON.stringify(notes)}`);
+  const supersededNote = notes.find(n =>
+    n.includes('ORACLE PLY TELEMETRY (D3 initial, superseded by D3B, list-only)'),
+  );
+  assert.ok(supersededNote, `expected initial D3 telemetry relabeled as superseded by D3B, got: ${JSON.stringify(notes)}`);
 });
 
 // ============================================================================
@@ -290,7 +306,7 @@ test('WE-R4 (BUG-TS6-4): runPostSynthesisChecks eliminates Run 6 S-I ([is] brack
     'Of the house of David attaches to Joseph espoused, while made of seed of David stands with made of a woman, so house naming does not add begetting.';
 
   const synthesis = [
-    '- Luke 1:34 — the defender\'s own reading places the begetting after this hour and before Luke 1:42\'s "blessed is the fruit of thy womb"; the rows state neither the act nor its hour.',
+    '- Luke 1:34 \u2014 the defender\'s own reading places the begetting after this hour and before Luke 1:42\'s "blessed is the fruit of thy womb"; the rows state neither the act nor its hour.',
     '- The challenger\'s own close: "**David seed according to the flesh stands made of the woman with her seed named while sonship follows the Spirit work without a man begetting**"; and its answer to the lineage charge keeps the link without a lineage row: "**Of the house of David attaches to Joseph espoused, while made of seed of David stands with made of a woman, so house naming does not add begetting**."',
   ].join('\n');
 
@@ -569,10 +585,11 @@ test('WE-R7 (WALL-14784 P5/B2): runRereadAndGate & runAlternateMerge surface exa
 });
 
 // ============================================================================
-// WE-R8: WALL-14784 P5/B3 (superseded APPLIED prose + post-recompute contradiction detector)
+// WE-R8: WALL-14792 Item 4 / P5/B3 (prefix-marked APPLIED preserving original + idempotency + detector)
 // ============================================================================
-test('WE-R8 (WALL-14784 P5/B3): syncPostSendBackJudgmentLines & syncKeystoneRulingCard replace pre-flip APPLIED prose and auditPostRecomputeContradictions catches Run 6 1382/1383/1384', () => {
-  // 1. Sync replaces pre-flip adverse APPLIED prose when flipping to SPARED/STANDS
+test('WE-R8 (WALL-14792 Item 4 / B3): syncPostSendBackJudgmentLines & syncKeystoneRulingCard prefix-mark APPLIED idempotently while preserving judge reasoning, and auditPostRecomputeContradictions catches Run 6 1382/1383/1384', () => {
+  // 1. Sync prefix-marks pre-flip adverse APPLIED prose while preserving original judge reasoning
+  const origKsBody = 'the cited rows do not establish the proposed beginning of withholding; so the premise and keystone fail.';
   const preFlipJudgment = [
     'FRAMEWORK VERDICT: HELD',
     'RESULT: DEFENDER WINS',
@@ -581,16 +598,30 @@ test('WE-R8 (WALL-14784 P5/B3): syncPostSendBackJudgmentLines & syncKeystoneRuli
     'KEYSTONE: D6 -- STANDS',
     'D6 vs C6: UNDERDETERMINED',
     'RULING -- D6 -- BROKEN',
-    'APPLIED: the cited rows do not establish the proposed beginning of withholding; so the premise and keystone fail.',
+    `APPLIED: ${origKsBody}`,
   ].join('\n');
 
   const syncedKs = syncKeystoneRulingCard(preFlipJudgment, 'D6', 'STANDS');
+  const expectedKsLine = `APPLIED [superseded after send-back recompute (pkgRCD): grade moved to STANDS]: ${origKsBody}`;
   assert.ok(
-    syncedKs.includes('[superseded after send-back recompute (pkgRCD): grade moved to STANDS'),
-    `syncKeystoneRulingCard must replace pre-flip APPLIED prose: ${syncedKs}`,
+    syncedKs.includes(expectedKsLine),
+    `syncKeystoneRulingCard must prefix-mark APPLIED while preserving original reasoning:\n${syncedKs}`,
   );
-  assert.ok(!syncedKs.includes('so the premise and keystone fail.'));
+  assert.equal(auditPostRecomputeContradictions(syncedKs).contradictions.length, 0);
+  // Idempotency: re-running never double-prefixes
+  const syncedKsTwice = syncKeystoneRulingCard(
+    syncedKs.replace('RULING -- D6 -- STANDS (derived by the engine from KEYSTONE)', 'RULING -- D6 -- BROKEN'),
+    'D6',
+    'STANDS',
+  );
+  assert.equal(
+    (syncedKsTwice.match(/\[superseded after send-back recompute/g) || []).length,
+    1,
+    `syncKeystoneRulingCard must be idempotent (no double-prefix):\n${syncedKsTwice}`,
+  );
+  assert.ok(syncedKsTwice.includes(expectedKsLine));
 
+  const origSbBody = 'the answer fixes a beginning not established by the cited rows; so UNEXHIBITED.';
   const syncedSb = syncPostSendBackJudgmentLines(
     [
       'FRAMEWORK VERDICT: HELD',
@@ -598,15 +629,25 @@ test('WE-R8 (WALL-14784 P5/B3): syncPostSendBackJudgmentLines & syncKeystoneRuli
       'CHALLENGER CONCEDED LINKS: 1 (C6)',
       'D4 vs C1: UNDERDETERMINED',
       'RULING -- Premise 4 (D4) -- UNEXHIBITED',
-      'APPLIED: the answer fixes a beginning not established by the cited rows; so UNEXHIBITED.',
+      `APPLIED: ${origSbBody}`,
     ].join('\n'),
     { movedPairs: [{ pair: 'D4 VS C1', old_grade: 'DEFENDER LINK BROKEN', new_grade: 'UNDERDETERMINED', sid: 'S1' }] },
   );
   assert.ok(
-    syncedSb.text.includes('[superseded after send-back recompute (pkgRCD): grade moved to SPARED'),
-    `syncPostSendBackJudgmentLines must replace pre-flip APPLIED prose: ${syncedSb.text}`,
+    syncedSb.text.includes(`APPLIED [superseded after send-back recompute (pkgRCD): grade moved to SPARED (D4)]: ${origSbBody}`),
+    `syncPostSendBackJudgmentLines must prefix-mark APPLIED while preserving original reasoning:\n${syncedSb.text}`,
   );
   assert.equal(auditPostRecomputeContradictions(syncedSb.text).contradictions.length, 0);
+  // Idempotency on double-run of syncPostSendBackJudgmentLines
+  const syncedSbTwice = syncPostSendBackJudgmentLines(
+    syncedSb.text.replace('RULING -- Premise 4 (D4) -- SPARED (pkgRCD)', 'RULING -- Premise 4 (D4) -- UNEXHIBITED'),
+  );
+  assert.equal(
+    (syncedSbTwice.text.match(/\[superseded after send-back recompute/g) || []).length,
+    1,
+    `syncPostSendBackJudgmentLines must be idempotent (no double-prefix):\n${syncedSbTwice.text}`,
+  );
+  assert.ok(syncedSbTwice.text.includes(origSbBody));
 
   // 2. Verbatim Run 6 judgments 1382, 1383, 1384 all trigger auditPostRecomputeContradictions cleanly
   const run6Files = [
@@ -626,9 +667,9 @@ test('WE-R8 (WALL-14784 P5/B3): syncPostSendBackJudgmentLines & syncKeystoneRuli
 });
 
 // ============================================================================
-// WE-R9: WALL-14784 P3 & P5/B1 wiring in stages_rounds.ts (D4 close_new_verses + L2 gloss audit)
+// WE-R9: WALL-14792 Item 5 / P3 & P5/B1 wiring in stages_rounds.ts
 // ============================================================================
-test('WE-R9 (WALL-14784 P3 & P5/B1): computeOraclePlyTelemetry emits list-only close_new_verses on D4 and stageGrounding wires auditL2QuotedGlosses into grounding_full.l2 & l2chkBlock', async () => {
+test('WE-R9 (WALL-14792 Item 5 / P3 & P5/B1): D4 close_new_verses telemetry; stageGrounding puts GLOSS ADDED ONLY in l2chkBlock and routes GLOSS TRIMMED list-only to review_notes', async () => {
   // 1. P3: D4 introduces Luke 3:22 not in CR1..DR3 -> list-only telemetry emits close_new_verses=1 [Luke 3:22]
   const cpD4 = makeBaseCheckpoint({
     rounds: {
@@ -649,9 +690,11 @@ test('WE-R9 (WALL-14784 P3 & P5/B1): computeOraclePlyTelemetry emits list-only c
     `Expected close_new_verses=1 [Luke 3:22] in D4 telemetry, got: ${ply.telemetryNote}`,
   );
 
-  // 2. P5/B1: stageGrounding detects Run 6 CR1:29 G4905 gloss addition and populates grounding_full.l2.gloss
-  const cr1Gloss =
-    '[L2] synerchomai (G4905), at Matthew 1:18: "to come together, i.e. to convene (join in assembly); by implication, to cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort."';
+  // 2. P5/B1: stageGrounding puts GLOSS ADDED (G4905) in l2chkBlock and GLOSS TRIMMED (G1080) ONLY in review_notes
+  const cr1Gloss = [
+    '[L2] synerchomai (G4905), at Matthew 1:18: "to come together, i.e. to convene (join in assembly); by implication, to cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort."',
+    '[L2] gennao (G1080), at Matthew 1:20: "to procreate (properly, of the father, but by extension of the mother)"',
+  ].join('\n');
   const cpG = makeBaseCheckpoint({
     rounds: { CR1: cr1Gloss, DR1: '', CR2: '', DR2: '', CR3: '', DR3: '', CR4: '', DR4: '' },
   });
@@ -659,7 +702,10 @@ test('WE-R9 (WALL-14784 P3 & P5/B1): computeOraclePlyTelemetry emits list-only c
     db: {
       async readKjvVerses() { return []; },
       async readOriginalWords() {
-        return [{ book: 'Matthew', chapter: 1, verse: 18, strongs_number: 'G4905', transliteration: 'synerchomai' }];
+        return [
+          { book: 'Matthew', chapter: 1, verse: 18, strongs_number: 'G4905', transliteration: 'synerchomai' },
+          { book: 'Matthew', chapter: 1, verse: 20, strongs_number: 'G1080', transliteration: 'gennao' },
+        ];
       },
       async readLexiconWords() {
         return [
@@ -669,9 +715,20 @@ test('WE-R9 (WALL-14784 P3 & P5/B1): computeOraclePlyTelemetry emits list-only c
             anchor_gloss:
               'from G4862 and G2064; to convene, depart in company with, associate with, or (specially), cohabit (conjugally):--accompany, assemble (with), come (together), come (company, go) with, resort.',
           },
+          {
+            strongs_number: 'G1080',
+            transliteration: 'gennao',
+            anchor_gloss:
+              'from a variation of G1085; to procreate (properly, of the father, but by extension of the mother); figuratively, to regenerate:--bear, beget, be born, bring forth, conceive, be delivered of, gender, make, spring.',
+          },
         ];
       },
-      async readStrongCounts() { return [{ strongs_number: 'G4905', verses: 32, tokens: 32 }]; },
+      async readStrongCounts() {
+        return [
+          { strongs_number: 'G4905', verses: 32, tokens: 32 },
+          { strongs_number: 'G1080', verses: 97, tokens: 97 },
+        ];
+      },
     },
   });
   const l2Obj = gRes.grounding_full?.l2 as {
@@ -685,7 +742,19 @@ test('WE-R9 (WALL-14784 P3 & P5/B1): computeOraclePlyTelemetry emits list-only c
     `grounding_full.l2.gloss must flag G4905 GLOSS ADDED, got: ${JSON.stringify(l2Obj?.gloss)}`,
   );
   assert.ok(
-    String(l2Obj?.l2chk_block || '').includes('L2 GLOSS CHECK DISCREPANCIES:'),
-    `l2chk_block must include gloss discrepancy lines, got:\n${l2Obj?.l2chk_block}`,
+    String(l2Obj?.l2chk_block || '').includes('L2 GLOSS CHECK (GLOSS ADDED):') &&
+      String(l2Obj?.l2chk_block || '').includes('G4905'),
+    `l2chk_block must include GLOSS ADDED lines, got:\n${l2Obj?.l2chk_block}`,
+  );
+  assert.ok(
+    !String(l2Obj?.l2chk_block || '').includes('GLOSS TRIMMED'),
+    `l2chk_block must NOT include GLOSS TRIMMED lines, got:\n${l2Obj?.l2chk_block}`,
+  );
+  const trimmedNote = (gRes.enforcer_state?.review_notes || []).find(n =>
+    n.includes('[AUDIT: L2 GLOSS TRIMMED (list-only)') && n.includes('G1080'),
+  );
+  assert.ok(
+    trimmedNote,
+    `GLOSS TRIMMED must be routed list-only to enforcer_state.review_notes, got: ${JSON.stringify(gRes.enforcer_state?.review_notes)}`,
   );
 });
