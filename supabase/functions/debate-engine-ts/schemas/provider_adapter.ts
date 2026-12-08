@@ -142,6 +142,27 @@ export function buildProviderStructuredConfig(
   };
 }
 
+const LEADING_THINK_BLOCK_RE = /^(?:\s*<think>[\s\S]*?<\/think>\s*)+/i;
+const UNCLOSED_THINK_ONLY_RE = /^\s*<think>[\s\S]*$/i;
+
+/**
+ * Wave F v2 (`WALL-14810 N4`): defensively strips leading `<think>...</think>` blocks
+ * from MiniMax `choices[0].message.content` replies and treats unclosed think-only
+ * outputs as empty text so thoughts never leak into transcripts or judgments.
+ */
+export function stripMiniMaxLeadingThink(
+  text: string,
+  famOrModel?: { fam?: string | null; model?: string | null },
+): string {
+  const isMiniMax =
+    String(famOrModel?.fam || '').trim().toLowerCase() === 'minimax' ||
+    /minimax/i.test(String(famOrModel?.model || ''));
+  if (!isMiniMax || typeof text !== 'string') return text;
+  const stripped = text.replace(LEADING_THINK_BLOCK_RE, '');
+  if (UNCLOSED_THINK_ONLY_RE.test(stripped)) return '';
+  return stripped;
+}
+
 // Normalize provider response (OpenAI/Grok/Qwen/OpenRouter JSON string, Gemini text, or Anthropic tool_use.input).
 export function extractStructuredPayload(providerResponse: unknown): { ok: boolean; payload?: unknown; error?: string } {
   if (!providerResponse || typeof providerResponse !== 'object') {
@@ -201,8 +222,14 @@ export function extractStructuredPayload(providerResponse: unknown): { ok: boole
   if (Array.isArray(r.choices) && r.choices[0] && typeof r.choices[0] === 'object') {
     const msg = (r.choices[0] as Record<string, unknown>).message as Record<string, unknown> | undefined;
     if (msg && typeof msg.content === 'string') {
+      const contentTxt = stripMiniMaxLeadingThink(msg.content, {
+        model: typeof r.model === 'string' ? r.model : null,
+      });
+      if (!contentTxt.trim()) {
+        return { ok: false, error: 'empty content in choices[0].message.content' };
+      }
       try {
-        return { ok: true, payload: JSON.parse(msg.content) };
+        return { ok: true, payload: JSON.parse(contentTxt) };
       } catch (e) {
         return { ok: false, error: `invalid JSON in choices[0].message.content: ${String(e)}` };
       }
@@ -861,8 +888,8 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
     };
   }
 
-  // MiniMax direct (`POST https://api.minimax.io/v1/chat/completions`, Wave F v0.18.0):
-  // OpenAI-compatible allow-listed body; MiniMax rejects temperature <= 0 or > 1 with HTTP 400.
+  // MiniMax direct (`POST https://api.minimax.io/v1/chat/completions`, Wave F v0.18.0 + WALL-14810 N2):
+  // OpenAI-compatible allow-listed body; MiniMax requires temperature in (0.0, 1.0], so <= 0 clamps to 0.01 and > 1 to 1.
   if (fam === 'minimax') {
     const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);
     const req: Record<string, unknown> = {
@@ -873,8 +900,8 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
       })),
       max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192),
     };
-    if (typeof o.temperature === 'number' && Number.isFinite(o.temperature) && o.temperature > 0) {
-      req.temperature = Math.min(1, o.temperature);
+    if (typeof o.temperature === 'number' && Number.isFinite(o.temperature)) {
+      req.temperature = o.temperature <= 0 ? 0.01 : Math.min(1, o.temperature);
     }
     if (o.response_format) req.response_format = o.response_format;
     return {

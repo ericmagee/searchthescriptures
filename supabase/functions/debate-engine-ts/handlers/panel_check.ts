@@ -1,4 +1,5 @@
 import { ContractError } from '../core/contracts.ts';
+import { stripMiniMaxLeadingThink } from '../schemas/provider_adapter.ts';
 
 const TAGS = ['HELD', 'PARTIAL', 'BROKEN'] as const;
 const STAND = ['SELF-SUPPORTED', 'PROP-DEPENDENT', 'COLLAPSED'] as const;
@@ -153,12 +154,21 @@ function mergeQrIntoPanelBuild(
   return panelBuild;
 }
 
-function envelope(seat: string, j: unknown, rt: string): { text: string; finish: string | null } {
+function envelope(
+  seat: string,
+  j: unknown,
+  rt: string,
+  hint?: { fam?: string | null; api_model?: string | null },
+): { text: string; finish: string | null } {
   const rec = j as Record<string, unknown> | null | undefined;
   const choices = rec && Array.isArray(rec.choices) ? (rec.choices as Array<Record<string, unknown>>) : null;
   if (choices && choices[0] && choices[0].message && typeof (choices[0].message as Record<string, unknown>).content === 'string') {
     const msg = choices[0].message as { content: string };
-    return { text: msg.content, finish: (choices[0].finish_reason as string | null) || null };
+    const text = stripMiniMaxLeadingThink(msg.content, {
+      fam: hint?.fam,
+      model: (typeof rec?.model === 'string' && rec.model) || hint?.api_model || null,
+    });
+    return { text, finish: (choices[0].finish_reason as string | null) || null };
   }
   const candidates = rec && Array.isArray(rec.candidates) ? (rec.candidates as Array<Record<string, unknown>>) : null;
   if (candidates && candidates[0] && candidates[0].content) {
@@ -370,7 +380,12 @@ type ClassifyOutcome =
   | { ok: true; kind?: undefined; detail?: undefined; msg?: undefined }
   | { ok: false; kind: string; detail: string; msg: string };
 
-function classify(seat: string, raw: unknown, rt: string): ClassifyOutcome {
+function classify(
+  seat: string,
+  raw: unknown,
+  rt: string,
+  hint?: { fam?: string | null; api_model?: string | null },
+): ClassifyOutcome {
   const r = raw as Record<string, unknown> | null | undefined;
   if (r && r.error) {
     const e = r.error as Record<string, unknown> | string;
@@ -421,11 +436,14 @@ function classify(seat: string, raw: unknown, rt: string): ClassifyOutcome {
     if (Number.isFinite(sc) && sc !== 0) {
       const bm = String(br.status_msg || br.message || `status_code=${sc}`).slice(0, 300);
       const det = `MiniMax status_code ${sc}: ${bm}`;
-      const kind = /timeout|timed out/i.test(bm)
-        ? 'timeout'
-        : sc === 1004 || /auth|login|forbidden|refus|safety/i.test(bm)
-          ? 'refused'
-          : 'error';
+      const kind =
+        sc === 1008
+          ? 'error'
+          : /timeout|timed out/i.test(bm)
+            ? 'timeout'
+            : sc === 1004 || /auth|login|forbidden|refus|safety/i.test(bm)
+              ? 'refused'
+              : 'error';
       return {
         ok: false,
         kind,
@@ -435,7 +453,7 @@ function classify(seat: string, raw: unknown, rt: string): ClassifyOutcome {
     }
   }
   try {
-    const env = envelope(seat, raw, rt);
+    const env = envelope(seat, raw, rt, hint);
     const v = parseVerdictJson(seat, env.text, rt);
     if (TAGS.indexOf(v.verdict_tag as (typeof TAGS)[number]) === -1) {
       throw new ContractError(
@@ -586,7 +604,8 @@ export function runPanelCheck(input: PanelCheckInput): PanelCheckOutputItem[] {
       );
     }
 
-    let c = classify(jd.seat, raw, RT);
+    const seatHint = { fam: jd.fam ?? null, api_model: jd.api_model ?? null };
+    let c = classify(jd.seat, raw, RT, seatHint);
     if (S.dry === true && S.test_fail_seat === jd.seat) {
       c = {
         ok: false,
@@ -599,7 +618,7 @@ export function runPanelCheck(input: PanelCheckInput): PanelCheckOutputItem[] {
     const g4 = (() => {
       let t0: string | null = null;
       try {
-        t0 = envelope(jd.seat, raw, RT).text;
+        t0 = envelope(jd.seat, raw, RT, seatHint).text;
       } catch {
         t0 = null;
       }
@@ -662,7 +681,7 @@ export function runPanelCheck(input: PanelCheckInput): PanelCheckOutputItem[] {
     if (!c.ok) {
       let txt: string | null = null;
       try {
-        txt = envelope(jd.seat, raw, RT).text;
+        txt = envelope(jd.seat, raw, RT, seatHint).text;
       } catch {
         try {
           txt = JSON.stringify(raw);

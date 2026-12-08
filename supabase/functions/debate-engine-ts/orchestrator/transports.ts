@@ -8,6 +8,7 @@ import { runProviderRoute } from '../handlers/provider_route.ts';
 import {
   GEMINI_MAX_HOPS,
   GEMINI_MAX_OUT_TOKENS,
+  stripMiniMaxLeadingThink,
   type GeminiHopReduced,
   type GeminiHopResponse,
   type ProviderFamily,
@@ -190,12 +191,14 @@ export interface LiveLlmTransportConfig {
 const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504, 520, 522, 524]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-class ProviderResponseError extends Error {
+export class ProviderResponseError extends Error {
   readonly rawJson?: Record<string, unknown>;
-  constructor(message: string, rawJson?: Record<string, unknown>) {
+  readonly nonRetryable: boolean;
+  constructor(message: string, rawJson?: Record<string, unknown>, nonRetryable = false) {
     super(message);
     this.name = 'ProviderResponseError';
     this.rawJson = rawJson;
+    this.nonRetryable = nonRetryable;
   }
 }
 
@@ -244,7 +247,8 @@ function extractWrappedProviderError(json: Record<string, unknown>): {
     return { raw: json, code: bedrockType, message, transient };
   }
 
-  // MiniMax wrapped error (`base_resp.status_code !== 0`)
+  // MiniMax wrapped error (`base_resp.status_code !== 0`, WALL-14810 N3):
+  // 1004 (auth fail) and 1008 (insufficient balance) are strictly non-transient by code with zero retry.
   const baseResp =
     json.base_resp && typeof json.base_resp === 'object'
       ? (json.base_resp as Record<string, unknown>)
@@ -255,12 +259,18 @@ function extractWrappedProviderError(json: Record<string, unknown>): {
       const mmMsg = String(baseResp.status_msg || baseResp.message || `MiniMax error status_code=${mmCode}`);
       const isAuthOrQuota =
         mmCode === 1004 ||
+        mmCode === 1008 ||
         /auth|api.?key|login.?fail|unauthoriz|forbidden|permission|invalid.?token|quota|balance|insufficient|credit|billing|expired/i.test(
           mmMsg,
         );
+      const isTransientCode =
+        mmCode === 1002 ||
+        mmCode === 1024 ||
+        mmCode === 1039 ||
+        (mmCode >= 500 && mmCode < 600);
       const transient =
         !isAuthOrQuota &&
-        ([1002, 1008, 1024, 1027].includes(mmCode) ||
+        (isTransientCode ||
           /\b(429|500|502|503|504)\b/.test(mmMsg) ||
           /overloaded|rate.?limit|too many requests|temporarily|timeout|timed out|internal error|service unavailable|busy|server error/i.test(
             mmMsg,
@@ -365,8 +375,10 @@ function applyProviderWireRules(
     delete out.temperature;
   } else if (fam === 'minimax') {
     if (typeof out.temperature === 'number') {
-      if (!Number.isFinite(out.temperature) || out.temperature <= 0) {
+      if (!Number.isFinite(out.temperature)) {
         delete out.temperature;
+      } else if (out.temperature <= 0) {
+        out.temperature = 0.01;
       } else if (out.temperature > 1) {
         out.temperature = 1;
       }
@@ -700,12 +712,14 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
               parsedErrJson = undefined;
             }
           }
+          const isTransientHttp = TRANSIENT_HTTP_STATUSES.has(res.status);
           const err = new ProviderResponseError(
             `Provider ${label} HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 300)}` : ''}`,
             parsedErrJson,
+            !isTransientHttp,
           );
           if (
-            TRANSIENT_HTTP_STATUSES.has(res.status) &&
+            isTransientHttp &&
             attempt < maxTries &&
             attemptElapsed < noRetryAbortThresholdMs
           ) {
@@ -726,6 +740,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           const err = new ProviderResponseError(
             `Provider ${label} ${statusTag} (wrapped in HTTP ${res.status}): ${wrappedErr.message}`,
             json,
+            !wrappedErr.transient,
           );
           if (wrappedErr.transient && attempt < maxTries && attemptElapsed < noRetryAbortThresholdMs) {
             lastErr = err;
@@ -742,11 +757,15 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         const attemptElapsed = Date.now() - attemptStart;
         const baseErr = err instanceof Error ? err : new Error(String(err));
         const rawErrJson = err instanceof ProviderResponseError ? err.rawJson : undefined;
+        const nonRetryable = err instanceof ProviderResponseError ? err.nonRetryable : false;
         const causeObj = (err as { cause?: { code?: string; message?: string } })?.cause;
         const causeCode = typeof causeObj?.code === 'string' ? causeObj.code : '';
         const causeMsg = typeof causeObj?.message === 'string' ? causeObj.message : '';
         const errDetail = `${baseErr.message}${causeCode ? ` [${causeCode}]` : ''}${causeMsg && !baseErr.message.includes(causeMsg) ? ` (${causeMsg})` : ''}`;
-        lastErr = rawErrJson ? new ProviderResponseError(errDetail, rawErrJson) : new Error(errDetail);
+        lastErr =
+          rawErrJson || nonRetryable
+            ? new ProviderResponseError(errDetail, rawErrJson, nonRetryable)
+            : new Error(errDetail);
         if (timedOut && effectiveTimeoutMs >= noRetryAbortThresholdMs) {
           throw new Error(`Provider ${label} timed out after ${effectiveTimeoutMs}ms (${errDetail})`);
         }
@@ -760,13 +779,14 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             ? new ProviderResponseError(
                 `Provider ${label} failed after ${attemptElapsed}ms (>= ${noRetryAbortThresholdMs}ms no-retry cap): ${errDetail}`,
                 rawErrJson,
+                nonRetryable,
               )
             : new Error(
                 `Provider ${label} failed after ${attemptElapsed}ms (>= ${noRetryAbortThresholdMs}ms no-retry cap): ${errDetail}`,
               );
         }
-        // Non-transient or already-exhausted HTTP/wrapped provider errors thrown above must not re-enter retry loop.
-        if (err instanceof ProviderResponseError) throw lastErr;
+        // Only short-circuit retry when postWithRetry explicitly marked the error nonRetryable (WALL-14810 N1).
+        if (err instanceof ProviderResponseError && err.nonRetryable) throw lastErr;
         const isTransient =
           /HTTP (429|500|502|503|504|520|522|524)\b/.test(errDetail) ||
           /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(errDetail) ||
@@ -1126,7 +1146,11 @@ function parseLiveProviderResponse(
 
   const choices = Array.isArray(json.choices) ? (json.choices as Array<Record<string, unknown>>) : [];
   const msg = choices[0]?.message as Record<string, unknown> | undefined;
-  const text = typeof msg?.content === 'string' ? msg.content : '';
+  const rawText = typeof msg?.content === 'string' ? msg.content : '';
+  const text = stripMiniMaxLeadingThink(rawText, {
+    fam,
+    model: String(json.model || req.model || ''),
+  });
   const usage = (json.usage || {}) as Record<string, unknown>;
   const rawFin = (choices[0]?.finish_reason as string | null) ?? null;
   return {
@@ -1871,7 +1895,9 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
           const c0 = Array.isArray(replyObj.choices) ? (replyObj.choices[0] as Record<string, unknown> | undefined) : undefined;
           const msg = c0?.message as Record<string, unknown> | undefined;
           if (typeof msg?.content === 'string') {
-            extractedText = msg.content;
+            extractedText = stripMiniMaxLeadingThink(msg.content, {
+              model: String(replyObj.model || row.api_model || ''),
+            });
             if (!extractedFinish && typeof c0?.finish_reason === 'string') extractedFinish = c0.finish_reason;
           } else if (Array.isArray(replyObj.content)) {
             extractedText = (replyObj.content as Array<Record<string, unknown>>)

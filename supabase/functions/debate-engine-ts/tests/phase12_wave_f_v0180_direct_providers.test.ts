@@ -16,12 +16,14 @@ import {
   DEFAULT_PROVIDER_URLS,
   extractCallCostEntry,
   mapProviderToFamily,
+  ProviderResponseError,
   resolveEndpointUrl,
 } from '../orchestrator/transports.ts';
 import {
   extractStructuredPayload,
   sanitizeProviderRequest,
   stripDirectModelPrefix,
+  stripMiniMaxLeadingThink,
 } from '../schemas/provider_adapter.ts';
 
 // ============================================================================
@@ -290,7 +292,7 @@ test('WF-3: sanitizeProviderRequest builds Bedrock Converse body, folds late sys
 // WF-4: sanitizeProviderRequest for Direct MiniMax
 // ============================================================================
 
-test('WF-4: sanitizeProviderRequest for minimax enforces MiniMax-M4, omits temp <= 0, clamps temp > 1, and strips 04.0 keys', () => {
+test('WF-4: sanitizeProviderRequest for minimax enforces MiniMax-M4, clamps temp <= 0 to 0.01 & > 1 to 1 (N2), and strips 04.0 keys', () => {
   const baseBody = {
     model: 'minimax/minimax-m4',
     max_tokens: 131072,
@@ -304,7 +306,7 @@ test('WF-4: sanitizeProviderRequest for minimax enforces MiniMax-M4, omits temp 
     extra_bogus_key: 'strip-me',
   };
 
-  // temp = 0 omitted
+  // temp = 0 clamped to 0.01 (WALL-14810 N2: keeps deterministic behavior without HTTP 400 or fallback to 1.0)
   const t0 = sanitizeProviderRequest({
     fam: 'minimax',
     model: 'minimax/minimax-m4',
@@ -313,7 +315,7 @@ test('WF-4: sanitizeProviderRequest for minimax enforces MiniMax-M4, omits temp 
   });
   assert.equal(t0.model, 'MiniMax-M4');
   assert.equal(t0.req_body.model, 'MiniMax-M4');
-  assert.equal('temperature' in t0.req_body, false);
+  assert.equal(t0.req_body.temperature, 0.01);
   assert.equal('reasoning' in t0.req_body, false);
   assert.equal('thinking' in t0.req_body, false);
   assert.equal('extra_bogus_key' in t0.req_body, false);
@@ -324,14 +326,23 @@ test('WF-4: sanitizeProviderRequest for minimax enforces MiniMax-M4, omits temp 
     { role: 'user', content: 'Debate round 1.' },
   ]);
 
-  // temp < 0 omitted
+  // temp < 0 clamped to 0.01
   const tNeg = sanitizeProviderRequest({
     fam: 'minimax',
     model: 'minimax/minimax-m4',
     stage: 'ROUND_D1',
     body: { ...baseBody, temperature: -0.5 },
   });
-  assert.equal('temperature' in tNeg.req_body, false);
+  assert.equal(tNeg.req_body.temperature, 0.01);
+
+  // temp undefined remains omitted
+  const tUndef = sanitizeProviderRequest({
+    fam: 'minimax',
+    model: 'minimax/minimax-m4',
+    stage: 'ROUND_D1',
+    body: { ...baseBody },
+  });
+  assert.equal('temperature' in tUndef.req_body, false);
 
   // temp in (0, 1] kept verbatim
   const tMid = sanitizeProviderRequest({
@@ -627,7 +638,51 @@ test('WF-6: createLiveLlmTransport for minimax sends Bearer auth, MiniMax-M4, pr
       if (userTxt.includes('TRIGGER_MM_QUOTA_FAIL')) {
         return new Response(
           JSON.stringify({
-            base_resp: { status_code: 1008, status_msg: 'insufficient balance' },
+            base_resp: { status_code: 1008, status_msg: 'error' },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (userTxt.includes('TRIGGER_MM_THINK_VISIBLE')) {
+        return new Response(
+          JSON.stringify({
+            id: 'mm-think-1',
+            model: 'MiniMax-M4',
+            base_resp: { status_code: 0, status_msg: '' },
+            choices: [
+              {
+                index: 0,
+                message: {
+                  role: 'assistant',
+                  content: '<think>Internal MiniMax scratchpad reasoning</think>\nClean visible answer.',
+                },
+                finish_reason: 'stop',
+              },
+            ],
+            usage: { prompt_tokens: 100, completion_tokens: 40 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (userTxt.includes('TRIGGER_MM_THINK_ONLY')) {
+        return new Response(
+          JSON.stringify({
+            id: 'mm-think-2',
+            model: 'MiniMax-M4',
+            base_resp: { status_code: 0, status_msg: '' },
+            choices: [
+              {
+                index: 0,
+                message: {
+                  role: 'assistant',
+                  content: '<think>Only internal reasoning, no answer text.</think>   ',
+                },
+                finish_reason: 'stop',
+              },
+            ],
+            usage: { prompt_tokens: 100, completion_tokens: 40 },
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         );
@@ -659,7 +714,7 @@ test('WF-6: createLiveLlmTransport for minimax sends Bearer auth, MiniMax-M4, pr
     },
   });
 
-  // 1) Happy path: Bearer auth, MiniMax-M4, temp=0 omitted, prompt_tokens_details.cached_tokens billing
+  // 1) Happy path: Bearer auth, MiniMax-M4, temp=0 clamped to 0.01 (N2), prompt_tokens_details.cached_tokens billing
   const res = await llm.call({
     fam: 'minimax',
     model: 'minimax/minimax-m4',
@@ -677,7 +732,7 @@ test('WF-6: createLiveLlmTransport for minimax sends Bearer auth, MiniMax-M4, pr
   assert.equal(captured[0].url, 'https://api.minimax.io/v1/chat/completions');
   assert.equal(captured[0].headers.authorization, 'Bearer minimax-secret-key-456');
   assert.equal(captured[0].body.model, 'MiniMax-M4');
-  assert.equal('temperature' in captured[0].body, false);
+  assert.equal(captured[0].body.temperature, 0.01);
   assert.equal('reasoning' in captured[0].body, false);
   assert.equal(res.text, 'MiniMax M4 debate reply.');
   assert.equal(res.finish_reason, 'stop');
@@ -717,7 +772,7 @@ test('WF-6: createLiveLlmTransport for minimax sends Bearer auth, MiniMax-M4, pr
   );
   assert.equal(captured.length - beforeAuth, 1, 'MiniMax 1004 auth error must not retry');
 
-  // 4) Non-transient MiniMax 1008 insufficient balance fails immediately (ZERO retries)
+  // 4) Non-transient MiniMax 1008 fails immediately by code even with generic message "error" (N3, ZERO retries)
   const beforeQuota = captured.length;
   await assert.rejects(
     () =>
@@ -730,7 +785,27 @@ test('WF-6: createLiveLlmTransport for minimax sends Bearer auth, MiniMax-M4, pr
       }),
     /MiniMax status_code 1008/,
   );
-  assert.equal(captured.length - beforeQuota, 1, 'MiniMax 1008 insufficient balance must not retry');
+  assert.equal(captured.length - beforeQuota, 1, 'MiniMax 1008 must not retry even with generic status_msg');
+
+  // 5) MiniMax leading <think>...</think> stripped from visible reply, think-only becomes empty string (N4)
+  const thinkVis = await llm.call({
+    fam: 'minimax',
+    model: 'minimax/minimax-m4',
+    stage: 'ROUND_D3',
+    seat: 'minimax4',
+    messages: [{ role: 'user', content: 'TRIGGER_MM_THINK_VISIBLE' }],
+  });
+  assert.equal(thinkVis.text, 'Clean visible answer.');
+  assert.equal(thinkVis.text.includes('Internal MiniMax scratchpad'), false);
+
+  const thinkOnly = await llm.call({
+    fam: 'minimax',
+    model: 'minimax/minimax-m4',
+    stage: 'ROUND_D3',
+    seat: 'minimax4',
+    messages: [{ role: 'user', content: 'TRIGGER_MM_THINK_ONLY' }],
+  });
+  assert.equal(thinkOnly.text, '');
 });
 
 // ============================================================================
@@ -1076,4 +1151,206 @@ test('WF-9: Wave F touched files pass LF-only, zero em/en dash, and zero node:* 
   );
   assert.equal(testRaw.includes('\r'), false, 'Wave F test file must be LF-only');
   assert.equal(/[\u2013\u2014]/.test(testRaw), false, 'Wave F test file must contain zero em/en dashes');
+});
+
+// ============================================================================
+// WF-10: WALL-14810 N1 (nonRetryable ProviderResponseError) & N4 (MiniMax <think> stripping)
+// ============================================================================
+
+test('WF-10: WALL-14810 N1 nonRetryable vs retryable ProviderResponseError and N4 MiniMax think-tag stripping across structured/panel/retry', async () => {
+  // N1a: ProviderResponseError default nonRetryable is false, explicit true sets true
+  const retryableErr = new ProviderResponseError('HTTP 503 transient', { error: 'busy' });
+  assert.equal(retryableErr.nonRetryable, false);
+  const nonRetryableErr = new ProviderResponseError('HTTP 400 bad request', { error: 'bad' }, true);
+  assert.equal(nonRetryableErr.nonRetryable, true);
+
+  // N1b: Catch-side retry still retries a retryable ProviderResponseError thrown from fetchImpl,
+  // while non-transient HTTP 400 (even with "network 503" in body) fails immediately with 1 attempt.
+  let retryableCalls = 0;
+  let http400Calls = 0;
+  const llm = createLiveLlmTransport({
+    endpoints: {
+      openai: { url: DEFAULT_PROVIDER_URLS.openai, apiKey: 'oa-n1-key' },
+    },
+    maxTries: 3,
+    waitBetweenTriesMs: 1,
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(String(init?.body || '{}')) as { messages?: Array<{ content?: string }> };
+      const txt = String(body.messages?.[0]?.content || '');
+      if (txt === 'RETRYABLE_THROW') {
+        retryableCalls++;
+        if (retryableCalls === 1) {
+          throw new ProviderResponseError('Provider openai HTTP 503 transient', undefined, false);
+        }
+        return new Response(
+          JSON.stringify({
+            id: 'oa-n1-ok',
+            choices: [{ message: { content: 'Recovered from retryable ProviderResponseError' }, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 10, completion_tokens: 5 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      http400Calls++;
+      return new Response(
+        JSON.stringify({ error: { message: 'invalid request mentioning network 503' } }),
+        { status: 400, headers: { 'content-type': 'application/json' } },
+      );
+    },
+  });
+
+  const rec = await llm.call({
+    fam: 'openai',
+    model: 'openai/gpt-6.1-sol',
+    stage: 'ROUND_D1',
+    seat: 'sol',
+    messages: [{ role: 'user', content: 'RETRYABLE_THROW' }],
+  });
+  assert.equal(retryableCalls, 2);
+  assert.equal(rec.text, 'Recovered from retryable ProviderResponseError');
+
+  await assert.rejects(
+    () =>
+      llm.call({
+        fam: 'openai',
+        model: 'openai/gpt-6.1-sol',
+        stage: 'ROUND_D1',
+        seat: 'sol',
+        messages: [{ role: 'user', content: 'HTTP_400_NO_RETRY' }],
+      }),
+    /HTTP 400/,
+  );
+  assert.equal(http400Calls, 1, 'non-transient HTTP 400 must fail immediately with zero retry');
+
+  // N4a: stripMiniMaxLeadingThink strips leading <think> blocks for minimax/model only, leaves others untouched
+  assert.equal(
+    stripMiniMaxLeadingThink('<think>step 1</think>\n<think>step 2</think>  Final', { fam: 'minimax' }),
+    'Final',
+  );
+  assert.equal(
+    stripMiniMaxLeadingThink('<think>only reasoning</think>\n  ', { model: 'minimax/minimax-m4' }),
+    '',
+  );
+  assert.equal(
+    stripMiniMaxLeadingThink('<think>unclosed truncated reasoning...', { fam: 'minimax' }),
+    '',
+  );
+  assert.equal(
+    stripMiniMaxLeadingThink('<think>literal tag</think>Reply', { fam: 'openai', model: 'gpt-6.1-sol' }),
+    '<think>literal tag</think>Reply',
+  );
+
+  // N4b: extractStructuredPayload strips leading <think> on MiniMax JSON and rejects think-only
+  const okStruct = extractStructuredPayload({
+    model: 'MiniMax-M4',
+    choices: [{ message: { content: '<think>reasoning</think>\n{"verdict_tag":"HELD","conceded_links":0}' } }],
+  });
+  assert.equal(okStruct.ok, true);
+  assert.deepEqual(okStruct.payload, { verdict_tag: 'HELD', conceded_links: 0 });
+
+  const badStruct = extractStructuredPayload({
+    model: 'MiniMax-M4',
+    choices: [{ message: { content: '<think>{"verdict_tag":"HELD"} only inside think</think>' } }],
+  });
+  assert.equal(badStruct.ok, false);
+
+  // N4c: runPanelCheck accepts MiniMax <think>+JSON and substitutes reserve with reason='empty reply' on think-only
+  const validVerdictJson = JSON.stringify({
+    verdict_tag: 'HELD',
+    defense_standing: 'SELF-SUPPORTED',
+    challenge_standing: 'PROP-DEPENDENT',
+    conceded_links: 0,
+    challenger_conceded_links: 1,
+    reasoning: 'KEYSTONE: D1 STANDS.',
+  });
+  const okPanel = runPanelCheck({
+    init_seats: { run_token: 'ODV1-WF-N4-OK' },
+    panel_build: {
+      judges: [
+        { seat: 'minimax4', fam: 'minimax', api_model: 'minimax/minimax-m4', body: {} },
+        { seat: 'sol', fam: 'openai', api_model: 'openai/gpt-6.1-sol', body: {} },
+        { seat: 'ergo', fam: 'bedrock', api_model: 'amazon/ergo-1.0', body: {} },
+      ],
+    },
+    slots: [
+      [
+        {
+          model: 'MiniMax-M4',
+          choices: [{ message: { content: `<think>draft thought</think>\n${validVerdictJson}` }, finish_reason: 'stop' }],
+        },
+      ],
+      [{ choices: [{ message: { content: validVerdictJson }, finish_reason: 'stop' }] }],
+      [{ output: { message: { role: 'assistant', content: [{ text: validVerdictJson }] } }, stopReason: 'end_turn' }],
+    ],
+  });
+  assert.equal(okPanel[0].sub, null);
+
+  const thinkOnlyPanel = runPanelCheck({
+    init_seats: { run_token: 'ODV1-WF-N4-EMPTY' },
+    panel_build: {
+      judges: [
+        { seat: 'minimax4', fam: 'minimax', api_model: 'minimax/minimax-m4', body: {} },
+        { seat: 'sol', fam: 'openai', api_model: 'openai/gpt-6.1-sol', body: {} },
+        { seat: 'ergo', fam: 'bedrock', api_model: 'amazon/ergo-1.0', body: {} },
+      ],
+    },
+    resolve_seats: { reserve: { seat: 'neon' } },
+    slots: [
+      [
+        {
+          model: 'MiniMax-M4',
+          choices: [{ message: { content: '<think>reasoning only</think>' }, finish_reason: 'stop' }],
+        },
+      ],
+      [{ choices: [{ message: { content: validVerdictJson }, finish_reason: 'stop' }] }],
+      [{ output: { message: { role: 'assistant', content: [{ text: validVerdictJson }] } }, stopReason: 'end_turn' }],
+    ],
+  });
+  assert.ok(thinkOnlyPanel[0].sub);
+  assert.equal(thinkOnlyPanel[0].sub.failed_seat, 'minimax4');
+  assert.equal(thinkOnlyPanel[0].sub.substitute, 'neon');
+  assert.equal(thinkOnlyPanel[0].sub.reason, 'empty reply');
+  assert.equal(thinkOnlyPanel[0].sub.body_chars, 0);
+
+  // N4d: planPanelEmptyRetries queues retry on MiniMax think-only stop, skips on visible text or length exhaustion
+  const retryPlan = planPanelEmptyRetries({
+    run_token: 'ODV1-WF-N4-RET',
+    panel_build_judges: [
+      { seat: 'minimax4', fam: 'minimax', api_model: 'minimax/minimax-m4', body: { messages: [] } },
+      { seat: 'minimax4_len', fam: 'minimax', api_model: 'minimax/minimax-m4', body: { messages: [] } },
+      { seat: 'minimax4_vis', fam: 'minimax', api_model: 'minimax/minimax-m4', body: { messages: [] } },
+    ],
+    panel_judges_prep: [
+      { ppj_slot: 1, ppj_provider: 'minimax', seat: 'minimax4', api_model: 'minimax/minimax-m4' },
+      { ppj_slot: 2, ppj_provider: 'minimax', seat: 'minimax4_len', api_model: 'minimax/minimax-m4' },
+      { ppj_slot: 3, ppj_provider: 'minimax', seat: 'minimax4_vis', api_model: 'minimax/minimax-m4' },
+    ],
+    panel_judges_collect: [
+      {
+        ppj_slot: 1,
+        ppj_provider: 'minimax',
+        response: {
+          model: 'MiniMax-M4',
+          choices: [{ message: { content: '<think>only thought</think>' }, finish_reason: 'stop' }],
+        },
+      },
+      {
+        ppj_slot: 2,
+        ppj_provider: 'minimax',
+        response: {
+          model: 'MiniMax-M4',
+          choices: [{ message: { content: '<think>truncated thought...' }, finish_reason: 'length' }],
+        },
+      },
+      {
+        ppj_slot: 3,
+        ppj_provider: 'minimax',
+        response: {
+          model: 'MiniMax-M4',
+          choices: [{ message: { content: `<think>thought</think>\n${validVerdictJson}` }, finish_reason: 'stop' }],
+        },
+      },
+    ],
+  });
+  assert.deepEqual(retryPlan.retried_slots, [1]);
 });

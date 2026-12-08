@@ -1,4 +1,5 @@
 import { ContractError } from '../core/contracts.ts';
+import { stripMiniMaxLeadingThink } from '../schemas/provider_adapter.ts';
 
 export interface PanelPrepSlot {
   ppj_slot?: number;
@@ -177,7 +178,10 @@ function pickProviderError(r: Record<string, unknown>): unknown {
   return null;
 }
 
-function responseHasText(r: Record<string, unknown>): boolean {
+function responseHasText(
+  r: Record<string, unknown>,
+  hint?: { fam?: string | null; api_model?: string | null },
+): boolean {
   if (r.output && typeof r.output === 'object' && !Array.isArray(r.output)) {
     const bMsg = (r.output as Record<string, unknown>).message as Record<string, unknown> | undefined;
     if (bMsg && Array.isArray(bMsg.content)) {
@@ -202,7 +206,13 @@ function responseHasText(r: Record<string, unknown>): boolean {
   const choices = Array.isArray(r.choices) ? (r.choices as Array<Record<string, unknown>>) : null;
   if (choices && choices[0] && choices[0].message) {
     const c = (choices[0].message as Record<string, unknown>).content;
-    if (typeof c === 'string' && c.trim()) return true;
+    if (typeof c === 'string') {
+      const visible = stripMiniMaxLeadingThink(c, {
+        fam: hint?.fam,
+        model: (typeof r.model === 'string' && r.model) || hint?.api_model || null,
+      });
+      if (visible.trim()) return true;
+    }
   }
   const cands = Array.isArray(r.candidates) ? (r.candidates as Array<Record<string, unknown>>) : null;
   if (cands && cands[0] && cands[0].content) {
@@ -274,9 +284,16 @@ export function planPanelEmptyRetries(input: PanelEmptyRetryPrepInput): PanelEmp
     ).toLowerCase();
     // WALL-14197 5a: length/MAX_TOKENS/max_output_tokens exhaustions skip retry straight to reserve.
     if (fr === 'length' || fr === 'max_tokens' || fr === 'max_output_tokens' || fr === 'incomplete') continue;
-    if (responseHasText(r)) continue;
-
     const jd = judges[slot - 1] || ({} as PanelJudgeBuildSlot);
+    if (
+      responseHasText(r, {
+        fam: String(q.ppj_provider || jd.fam || ''),
+        api_model: String(q.api_model || jd.api_model || ''),
+      })
+    ) {
+      continue;
+    }
+
     let body = getBody(slot);
     const provider = String(q.ppj_provider || jd.fam || 'openrouter');
     if (provider === 'openrouter') {
