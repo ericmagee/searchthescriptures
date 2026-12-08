@@ -1,0 +1,12 @@
+const root = process.argv[2] + '/supabase/functions/debate-engine-ts/orchestrator/transports.ts';
+const T = await import(root);
+const env = { AWS_BEARER_TOKEN_BEDROCK: 'tok', SUPABASE_URL: 'https://s', SUPABASE_SERVICE_ROLE_KEY: 'k', OPENROUTER_API_KEY:'o' };
+let cap = [];
+const reply = { output:{message:{role:'assistant',content:[{reasoningContent:{reasoningText:{text:'think'}}},{text:'VERDICT ok'}]}}, stopReason:'end_turn', usage:{inputTokens:100,outputTokens:20,totalTokens:1120,cacheReadInputTokens:1000,cacheWriteInputTokens:0}, metrics:{latencyMs:5} };
+const tr = T.createLiveTransportsFromEnv({ env, fetchImpl: async (u, o) => { cap.push([u, o]); return { ok:true, status:200, json: async()=>reply, text: async()=>JSON.stringify(reply) }; } });
+const llm = tr.llm || tr.llmTransport || Object.values(tr).find(v => v && typeof v.call === 'function');
+console.log('fam map', T.mapProviderToFamily('bedrock','amazon/ergo-1.0'), T.mapProviderToFamily('openrouter','amazon/ergo-1.0'), T.mapProviderToFamily('','amazon/ergo-1.0'));
+const r = await llm.call({ fam:'bedrock', model:'amazon/ergo-1.0', messages:[{role:'system',content:'SYS RULES'},{role:'user',content:'U1 '.repeat(50)},{role:'assistant',content:'A1'},{role:'user',content:'U2'}], max_tokens:131072, temperature:0, stage:'PANEL_JUDGING', cache_key:'ck', conv_id:'c1', extra_body:{reasoning:{effort:'high'}, provider:{order:['x']}} });
+const [u,o] = cap[0];
+console.log('URL', u); console.log('HDR', JSON.stringify(o.headers)); console.log('BODY', o.body);
+console.log('RESP', JSON.stringify({text:r.text, pt:r.prompt_tokens, ct:r.completion_tokens, fin:r.normalized_finish_reason, cc:r.call_cost}));

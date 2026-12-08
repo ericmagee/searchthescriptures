@@ -1,0 +1,10 @@
+== wtB
+HTTP 400 body says network -> calls 3
+HTTP 200 wrapped code 400 says network -> calls 3
+HTTP 404 plain -> calls 1
+HTTP 503 -> calls 3
+== wtF
+HTTP 400 body says network -> calls 1
+HTTP 200 wrapped code 400 says network -> calls 1
+HTTP 404 plain -> calls 1
+HTTP 503 -> calls 3
