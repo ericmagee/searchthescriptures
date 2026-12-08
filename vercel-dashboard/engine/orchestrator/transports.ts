@@ -75,7 +75,7 @@ export const DEFAULT_PROVIDER_URLS: Readonly<Record<ProviderFamily, string>> = {
   anthropic: 'https://api.anthropic.com/v1/messages',
   openai: 'https://api.openai.com/v1/chat/completions',
   gemini: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-  grok: 'https://api.x.ai/v1/chat/completions',
+  grok: 'https://api.x.ai/v1/responses',
   mimo: 'https://api.xiaomimimo.com/v1/chat/completions',
   openrouter: 'https://openrouter.ai/api/v1/chat/completions',
   deepseek: 'https://api.deepseek.com/v1/chat/completions',
@@ -213,7 +213,11 @@ function extractWrappedProviderError(json: Record<string, unknown>): {
     return { raw: json, code: null, message: 'empty response object', transient: true };
   }
   const c0 = Array.isArray(json.choices) ? (json.choices[0] as Record<string, unknown> | undefined) : undefined;
-  const errObj = json.error ?? c0?.error ?? null;
+  const statusFailed =
+    typeof json.status === 'string' && json.status.toLowerCase() === 'failed'
+      ? { message: 'Responses API status=failed', status: 'failed' }
+      : null;
+  const errObj = json.error ?? c0?.error ?? statusFailed ?? null;
   if (!errObj) return null;
   const eo = typeof errObj === 'object' ? (errObj as Record<string, unknown>) : null;
   const rawCode = eo
@@ -247,6 +251,11 @@ function extractWrappedProviderError(json: Record<string, unknown>): {
 }
 
 function resolveEndpointUrl(fam: ProviderFamily, epUrl: string, cleanModel: string): string {
+  if (fam === 'grok') {
+    return epUrl.replace(/\/(?:v1\/)?chat\/completions\/?$/i, m =>
+      /\/v1\//i.test(m) ? '/v1/responses' : '/responses',
+    );
+  }
   if (fam !== 'gemini') return epUrl;
   const modelId = String(cleanModel || '').replace(/^google\//i, '').replace(/^models\//i, '');
   if (epUrl.includes('{model}')) {
@@ -318,7 +327,13 @@ export function extractCallCostEntry(
     model: typeof json.model === 'string' ? json.model : null,
     modelVersion: typeof json.modelVersion === 'string' ? json.modelVersion : null,
     api_model: req.model || null,
-    created: typeof json.created === 'number' ? json.created : null,
+    created:
+      typeof json.created === 'number'
+        ? json.created
+        : typeof json.created_at === 'number'
+          ? json.created_at
+          : null,
+    created_at: typeof json.created_at === 'number' ? json.created_at : null,
     provider_family: fam,
     ...(hasUsage ? { usage: json.usage as RawProviderCallEntry['usage'] } : {}),
     ...(hasUm ? { usageMetadata: json.usageMetadata as RawProviderCallEntry['usageMetadata'] } : {}),
@@ -337,7 +352,7 @@ export function extractCallCostEntry(
           ? Number(u?.prompt_tokens || 0) || (Number(norm.i || 0) + Number(norm.cr || 0))
           : norm.f === 'none'
             ? 0
-            : Number(u?.prompt_tokens || 0);
+            : Number(u?.prompt_tokens ?? u?.input_tokens ?? 0);
 
   const completionTokens = Number(norm.o || 0);
   const costUsd = norm.b != null ? norm.b : Number(u?.cost || 0);
@@ -533,6 +548,8 @@ function normalizeFinishReason(fam: ProviderFamily, rawFinish: string | null): s
     if (rawFinish === 'STOP') return 'stop';
     if (rawFinish === 'MAX_TOKENS' || rawFinish === 'CONTINUATION') return 'length';
   }
+  if (rawFinish === 'completed') return 'stop';
+  if (rawFinish === 'max_output_tokens' || rawFinish === 'incomplete') return 'length';
   return rawFinish;
 }
 
@@ -826,7 +843,12 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             ? usageObj.completion_tokens_details
             : {}
         ) as Record<string, unknown>;
-        const rTok = Number(compDet.reasoning_tokens ?? usageObj.reasoning_tokens ?? 0);
+        const outDet = (
+          usageObj.output_tokens_details && typeof usageObj.output_tokens_details === 'object'
+            ? usageObj.output_tokens_details
+            : {}
+        ) as Record<string, unknown>;
+        const rTok = Number(compDet.reasoning_tokens ?? outDet.reasoning_tokens ?? usageObj.reasoning_tokens ?? 0);
         if (Number.isFinite(rTok) && rTok > 0) {
           parsed.call_cost.reasoning_tokens = rTok;
         }
@@ -900,6 +922,70 @@ function parseLiveProviderResponse(
       finish_reason: rawFin,
       normalized_finish_reason: normalizeFinishReason('gemini', rawFin),
       response_id: callCost.response_id ?? null,
+      call_cost: callCost,
+    };
+  }
+
+  // xAI / OpenAI Responses API (`POST /v1/responses`, Wave E v0.17.0):
+  // Extracts visible text from `output` items where `type === 'message'` and part `type === 'output_text'`
+  // (ignoring opaque `type === 'reasoning'` items), maps `status === 'incomplete'` cleanly to `length`.
+  if (Array.isArray(json.output) || typeof json.output_text === 'string') {
+    const outItems = Array.isArray(json.output) ? (json.output as Array<Record<string, unknown>>) : [];
+    const textParts: string[] = [];
+    for (const item of outItems) {
+      if (!item || typeof item !== 'object') continue;
+      if (item.type === 'message' && Array.isArray(item.content)) {
+        for (const part of item.content as Array<Record<string, unknown>>) {
+          if (
+            part &&
+            typeof part === 'object' &&
+            (part.type === 'output_text' || part.type === 'text') &&
+            typeof part.text === 'string'
+          ) {
+            textParts.push(part.text);
+          }
+        }
+      }
+    }
+    const text =
+      textParts.length > 0
+        ? textParts.join('')
+        : typeof json.output_text === 'string'
+          ? json.output_text
+          : '';
+    const usage = (json.usage || {}) as Record<string, unknown>;
+    const outDet = (
+      usage.output_tokens_details && typeof usage.output_tokens_details === 'object'
+        ? usage.output_tokens_details
+        : {}
+    ) as Record<string, unknown>;
+    const rTok = Number(outDet.reasoning_tokens ?? usage.reasoning_tokens ?? 0);
+    const statusStr = typeof json.status === 'string' ? json.status.toLowerCase() : '';
+    const incDet =
+      json.incomplete_details && typeof json.incomplete_details === 'object'
+        ? (json.incomplete_details as Record<string, unknown>)
+        : null;
+    const incReason = typeof incDet?.reason === 'string' && incDet.reason ? incDet.reason : null;
+    const rawFin =
+      statusStr === 'incomplete'
+        ? incReason || 'incomplete'
+        : statusStr === 'completed'
+          ? 'stop'
+          : statusStr || null;
+    return {
+      text,
+      raw: json,
+      prompt_tokens: Number(usage.input_tokens ?? callCost.prompt_tokens ?? 0),
+      completion_tokens: callCost.o ?? Number(usage.output_tokens || 0),
+      cache_read_tokens: callCost.cr ?? 0,
+      cache_write_tokens: callCost.w5 ?? 0,
+      ...(Number.isFinite(rTok) && rTok > 0 ? { thoughts_tokens: rTok } : {}),
+      cost_usd: callCost.cost_usd,
+      billed_cost_usd: callCost.b ?? null,
+      finish_reason: rawFin,
+      normalized_finish_reason: normalizeFinishReason(fam, rawFin),
+      response_id: callCost.response_id ?? null,
+      created_epoch: callCost.t ?? null,
       call_cost: callCost,
     };
   }

@@ -13,11 +13,14 @@ export interface RawProviderCallEntry {
   model?: string | null;
   modelVersion?: string | null;
   created?: number | null;
+  created_at?: number | null;
   /** Optional explicit provider family hint (e.g. 'openai' for direct OpenAI calls). */
   provider_family?: string | null;
   usage?: {
     input_tokens?: number;
     output_tokens?: number;
+    input_tokens_details?: { cached_tokens?: number };
+    output_tokens_details?: { reasoning_tokens?: number };
     cache_read_input_tokens?: number;
     cache_creation_input_tokens?: number;
     cache_creation?: { ephemeral_1h_input_tokens?: number };
@@ -164,6 +167,46 @@ export function normalizeCallUsage(
     return e;
   }
   if (u.input_tokens !== undefined) {
+    // Wave E (`v0.17.0`, Landmine #1): distinguish xAI/OpenAI Responses API (`usage.input_tokens` +
+    // `input_tokens_details`/`output_tokens_details`, where `cached_tokens` is a subset of `input_tokens`)
+    // from Anthropic Messages API (`cache_read_input_tokens`/`cache_creation_input_tokens`).
+    const famLow = String(j.provider_family || '').toLowerCase();
+    const mLow = String(model || '').toLowerCase();
+    const hasAnthropicCache =
+      u.cache_read_input_tokens !== undefined ||
+      u.cache_creation_input_tokens !== undefined ||
+      u.cache_creation !== undefined;
+    const isResponsesApi =
+      !hasAnthropicCache &&
+      (u.input_tokens_details !== undefined ||
+        u.output_tokens_details !== undefined ||
+        famLow === 'grok' ||
+        famLow === 'openai' ||
+        /^(?:x-ai\/)?grok-/i.test(mLow) ||
+        OA_DIR_RE.test(String(model || '')));
+    if (isResponsesApi) {
+      const bc =
+        (u.cost != null ? num(u.cost) : 0) +
+        (u.is_byok ? num(u.cost_details && u.cost_details.upstream_inference_cost) : 0);
+      const hasB = u.cost != null && (bc > 0 || (num(u.input_tokens) === 0 && num(u.output_tokens) === 0));
+      const oaDir =
+        !hasB &&
+        (famLow === 'openai' ||
+          OA_DIR_RE.test(String(model || '')) ||
+          (Array.isArray(openaiDirectPrefixes) &&
+            openaiDirectPrefixes.some(p => mLow.startsWith(p.toLowerCase()))));
+      e.f = hasB ? 'openrouter' : oaDir ? 'openai' : 'other';
+      e.cr = num(u.input_tokens_details?.cached_tokens != null ? u.input_tokens_details.cached_tokens : u.cached_tokens);
+      e.w5 = 0;
+      e.i = Math.max(0, num(u.input_tokens) - e.cr);
+      e.o =
+        num(u.output_tokens) +
+        (!hasB ? Math.max(0, num(u.total_tokens) - num(u.input_tokens) - num(u.output_tokens)) : 0);
+      const createdEpoch = num(j.created ?? j.created_at);
+      if (createdEpoch > 0) e.t = createdEpoch;
+      if (hasB) e.b = bc;
+      return e;
+    }
     const c = u.cache_creation || {};
     e.f = 'anthropic';
     e.i = num(u.input_tokens);

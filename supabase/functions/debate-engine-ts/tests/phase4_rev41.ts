@@ -41,6 +41,7 @@ import {
   sanitizeAnthropicBreakpoints,
   sanitizeProviderRequest,
   stripDirectModelPrefix,
+  toDeterministicGrokUuid,
 } from '../schemas/provider_adapter.ts';
 
 const require = createRequire(import.meta.url);
@@ -210,12 +211,19 @@ assert(
     cache_key: 'ODV1-45137:defender:grok',
     body: { messages: [{ role: 'user', content: 'hi' }], prompt_cache_key: 'stale' },
   });
+  const expectedGrokUuid = toDeterministicGrokUuid('ODV1-45137:defender:grok');
   assert(
     orRes.req_body.session_id === 'ODV1-45137:judge:seat1'
     && JSON.stringify(orRes.req_body.provider) === '{"ignore":["azure"]}'
-    && grokRes.conv_id === 'ODV1-45137-defender-grok'
-    && !('prompt_cache_key' in grokRes.req_body),
-    'P4-M1c: OpenRouter session_id + configurable azure_ignore_models; Grok hyphenated conv_id propagation (Wave C Fix B1) & prompt_cache_key strip',
+    && grokRes.conv_id === expectedGrokUuid
+    && grokRes.headers?.['x-grok-conv-id'] === expectedGrokUuid
+    && grokRes.req_body.prompt_cache_key === expectedGrokUuid
+    && grokRes.req_body.store === false
+    && Array.isArray(grokRes.req_body.input)
+    && !('messages' in grokRes.req_body)
+    && !('max_tokens' in grokRes.req_body)
+    && grokRes.req_body.max_output_tokens === 8192,
+    'P4-M1c: OpenRouter session_id + configurable azure_ignore_models; Grok /v1/responses deterministic UUID prompt_cache_key & x-grok-conv-id (Wave E)',
   );
 
   // Gemini multi-hop continuation reducer

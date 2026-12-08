@@ -164,7 +164,7 @@ async function main(): Promise<void> {
   // -------------------------------------------------------------------------
   check(
     'WC-P00: SERVICE_VERSION >= 0.15.0',
-    SERVICE_VERSION === '0.15.0' || SERVICE_VERSION === '0.16.0',
+    /^0\.(?:1[5-9]|[2-9]\d+)\.\d+$/.test(SERVICE_VERSION),
     `ver=${SERVICE_VERSION}`,
   );
 
@@ -647,7 +647,7 @@ async function main(): Promise<void> {
       ) &&
       m4Jc[3].content === 'JUDGE CONTRADICTION CANDIDATES';
 
-    // 3-stage execution with sol62 (openai -> 2msg) + grok (grok -> 4msg)
+    // 3-stage execution with sol62 (openai -> 2msg) + grok (Wave E /v1/responses -> 2msg)
     const recorded: Array<{ stage: string; seat: string; fam: string; msgCount: number; cacheKey?: string }> = [];
     const mockTransports: OrchestratorTransports = {
       db: {} as OrchestratorTransports['db'],
@@ -715,7 +715,7 @@ async function main(): Promise<void> {
     });
 
     check(
-      'WC-P07: 2msg (OpenAI) & 4msg (Grok) prefixes are 100% byte-identical across Def/Chal/JudgeContradiction; 3-stage split checkpoints partial, routes grok=4msg & openai=2msg, clears partial -> EARLY_SAVE/PANEL_BUILD, and honors skip + !hasChalClose',
+      'WC-P07: 2msg (OpenAI + Wave E Grok /v1/responses) & legacy 4msg helper prefixes are 100% byte-identical across Def/Chal/JudgeContradiction; 3-stage split checkpoints partial, routes grok=2msg & openai=2msg, clears partial -> EARLY_SAVE/PANEL_BUILD, and honors skip + !hasChalClose',
       prefix2Ok &&
         prefix4Ok &&
         s1.stage_cursor === ('PRE_PANEL_CLOSE_DEF' as DebateCheckpoint['stage_cursor']) &&
@@ -725,8 +725,8 @@ async function main(): Promise<void> {
         partialCleared &&
         solDef?.msgCount === 2 &&
         solChal?.msgCount === 2 &&
-        grokDef?.msgCount === 4 &&
-        grokChal?.msgCount === 4 &&
+        grokDef?.msgCount === 2 &&
+        grokChal?.msgCount === 2 &&
         solDef?.cacheKey === solChal?.cacheKey &&
         grokDef?.cacheKey === grokChal?.cacheKey &&
         skipCalls === 0 &&

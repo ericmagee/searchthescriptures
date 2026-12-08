@@ -716,7 +716,9 @@ export function syncKeystoneRulingCard(
     editedHeaders.push(i);
   }
 
-  // Live 6.4e-6: sync APPLIED: ...; so <OLD_GRADE>... directly under edited RULING headers
+  // Live 6.4e-6 + Wave E v2 (`WALL-14784 P5/B3`): when a Keystone RULING card flips from BROKEN
+  // to STANDS, replace contradictory pre-flip APPLIED: prose cleanly with a superseded notice
+  // so opposite-reasoning prose does not remain under a STANDS header.
   for (const ri of editedHeaders) {
     for (let j = ri + 1; j < lines.length && j <= ri + 8; j++) {
       const al = lines[j];
@@ -725,8 +727,14 @@ export function syncKeystoneRulingCard(
         break;
       }
       if (/^\s*APPLIED\s*:/i.test(alClean)) {
-        const nw = al.replace(appliedTailRe, (_, tl) => `; so ${newStatus}${tl || '.'}`);
-        if (nw !== al) lines[j] = nw;
+        if (newStatus === 'STANDS') {
+          const leadWs = (al.match(/^(\s*)/) || ['', ''])[1];
+          lines[j] =
+            `${leadWs}APPLIED: [superseded after send-back recompute (pkgRCD): grade moved to ${newStatus}; see updated COLLISION POINTS / CONCEDED LINKS / KEYSTONE above]`;
+        } else {
+          const nw = al.replace(appliedTailRe, (_, tl) => `; so ${newStatus}${tl || '.'}`);
+          if (nw !== al) lines[j] = nw;
+        }
         break;
       }
     }

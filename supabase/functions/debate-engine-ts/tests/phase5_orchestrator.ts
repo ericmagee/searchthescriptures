@@ -11,6 +11,7 @@ import {
 } from '../orchestrator/transports.ts';
 import { isPostureAccepted } from '../orchestrator/stages_intake.ts';
 import type { DebateCheckpoint, DebateRequestInput } from '../orchestrator/types.ts';
+import { toDeterministicGrokUuid } from '../schemas/provider_adapter.ts';
 
 let passed = 0;
 let failed = 0;
@@ -426,6 +427,32 @@ async function main(): Promise<void> {
           { status: 200 },
         );
       }
+      if (url.includes('api.x.ai')) {
+        return new Response(
+          JSON.stringify({
+            id: 'resp_grok_p5_11',
+            status: 'completed',
+            created_at: 1796600000,
+            model: 'm-grok',
+            output: [
+              { type: 'reasoning', id: 'rs_1', summary: [] },
+              {
+                type: 'message',
+                role: 'assistant',
+                content: [{ type: 'output_text', text: 'OPENAI_OR_GROK_REPLY' }],
+              },
+            ],
+            usage: {
+              input_tokens: 80,
+              output_tokens: 20,
+              total_tokens: 100,
+              input_tokens_details: { cached_tokens: 64 },
+              output_tokens_details: { reasoning_tokens: 12 },
+            },
+          }),
+          { status: 200 },
+        );
+      }
       return new Response(
         JSON.stringify({
           choices: [{ message: { content: 'OPENAI_OR_GROK_REPLY' }, finish_reason: 'stop' }],
@@ -478,6 +505,7 @@ async function main(): Promise<void> {
       extra_body: dirtyExtra,
     });
 
+    const expectedGrokUuid = toDeterministicGrokUuid('conv-grok-123');
     assert(
       rAnt.text === 'ANTHROPIC LIVE REPLY' &&
         rAnt.prompt_tokens === 123 &&
@@ -495,13 +523,18 @@ async function main(): Promise<void> {
         rGem.finish_reason === 'STOP' &&
         captured[1].headers['x-goog-api-key'] === 'gem-key' &&
         !('authorization' in captured[1].headers) &&
+        captured[2].url === 'https://api.x.ai/v1/responses' &&
         rGrok.text === 'OPENAI_OR_GROK_REPLY' &&
         rGrok.cache_read_tokens === 64 &&
-        captured[2].headers['x-grok-conv-id'] === 'conv-grok-123' &&
+        rGrok.call_cost?.f === 'other' &&
+        rGrok.call_cost?.i === 16 &&
+        rGrok.call_cost?.reasoning_tokens === 12 &&
+        captured[2].headers['x-grok-conv-id'] === expectedGrokUuid &&
+        captured[2].body.prompt_cache_key === expectedGrokUuid &&
         rOai.text === 'OPENAI_OR_GROK_REPLY' &&
         !('effort' in captured[3].body) &&
         !(['reasoning', 'effort'].join('_') in captured[3].body),
-      'P5-11 (DEFECT-P5-1): createLiveLlmTransport extracts Anthropic/Gemini/Grok/OpenAI responses, cache tokens, headers, and strips 04.0 keys',
+      'P5-11 (DEFECT-P5-1 + Wave E): createLiveLlmTransport extracts Anthropic/Gemini/Grok(/v1/responses)/OpenAI responses, cache tokens, headers, and strips 04.0 keys',
     );
   }
 

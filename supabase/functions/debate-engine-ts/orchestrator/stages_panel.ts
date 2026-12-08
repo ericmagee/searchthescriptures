@@ -621,6 +621,7 @@ async function ensureLazyPostureAccepted(
 ): Promise<{
   exchange: PostureExchange | null;
   costs: CallCostEntry[];
+  error?: string;
 }> {
   const existing = cp.posture_exchanges?.[seatCfg.seat];
   if (existing && Array.isArray(existing.exchange) && existing.exchange.length > 0) {
@@ -635,9 +636,15 @@ async function ensureLazyPostureAccepted(
   }
   try {
     const res = await acceptPostureForSeat(cp, seatCfg, transports, timeoutMs);
-    return { exchange: res.exchange, costs: res.costs };
-  } catch {
-    return { exchange: null, costs: [] };
+    const faultErr =
+      !res.exchange.placed && res.exchange.faults?.length
+        ? res.exchange.faults.join('; ').slice(0, 240)
+        : undefined;
+    return { exchange: res.exchange, costs: res.costs, ...(faultErr ? { error: faultErr } : {}) };
+  } catch (err) {
+    // Wave E (`BUG-TS6-2`): preserve provider/timeout error instead of silent catch
+    const msg = err instanceof Error ? err.message : String(err);
+    return { exchange: null, costs: [], error: msg.slice(0, 240) };
   }
 }
 
@@ -1792,10 +1799,10 @@ export async function stagePanelJudging(
               updatedPostureAccepted[seatCfg.seat] = false;
             }
             const placed = Boolean(lazy.exchange && lazy.exchange.placed);
-            logSlotProgress('PANEL_JUDGING', p.seat, 'posture', Date.now() - pT0, placed, lazy.exchange?.status || 'ERROR');
+            logSlotProgress('PANEL_JUDGING', p.seat, 'posture', Date.now() - pT0, placed, lazy.error || lazy.exchange?.status || 'ERROR');
             if (!placed) {
               throw new Error(
-                `Lazy posture rejected for ${seatCfg.seat} (${lazy.exchange?.status || 'ERROR'})`,
+                `Lazy posture rejected for ${seatCfg.seat} (${lazy.error || lazy.exchange?.status || 'ERROR'})`,
               );
             }
             msgs = buildSeatJudgeMessages(cp, seatCfg.seat, lazy.exchange);
@@ -3414,13 +3421,17 @@ export async function stageAltAccept(
   }
 
   const acceptedPool: Array<{ seat: string; pe: PostureExchange | null }> = [];
+  const postureSkipNotes: string[] = [];
+  const postureTriedEntries: Array<Record<string, unknown>> = [];
   if (cp.flags.lazy_accept) {
     for (const cand of availableAlts) {
       if (acceptedPool.length >= needed) break;
       let altPe: PostureExchange | null = updatedPostureExchanges[cand.seat] || null;
+      let lazyErr: string | undefined;
       if (!altPe && updatedPostureAccepted[cand.seat] !== true) {
         const pT0 = Date.now();
         const lazy = await ensureLazyPostureAccepted(cp, cand, transports);
+        lazyErr = lazy.error;
         for (const c of lazy.costs) newCosts.push(c);
         if (lazy.exchange) {
           altPe = lazy.exchange;
@@ -3435,10 +3446,20 @@ export async function stageAltAccept(
           'posture',
           Date.now() - pT0,
           Boolean(lazy.exchange?.placed),
-          lazy.exchange?.status || 'ERROR',
+          lazy.error || lazy.exchange?.status || 'ERROR',
         );
       }
       if (updatedPostureAccepted[cand.seat] !== true && (!altPe || !altPe.placed)) {
+        // Wave E (`BUG-TS6-2`): record why this alternate seat was skipped during posture accept
+        const faultDetail =
+          lazyErr || (altPe?.faults?.length ? altPe.faults.join('; ').slice(0, 240) : '');
+        const skipReason = faultDetail
+          ? `${altPe?.status || 'POSTURE_ERROR'}: ${faultDetail}`
+          : `POSTURE_REJECTED: ${altPe?.status || 'NOT_PLACED'}`;
+        postureTriedEntries.push({ seat: cand.seat, stage: stageName, reason: skipReason });
+        postureSkipNotes.push(
+          `[AUDIT: ALT POSTURE SKIP -- seat=${cand.seat}; stage=${stageName}; reason=${skipReason}]`,
+        );
         continue;
       }
       acceptedPool.push({ seat: cand.seat, pe: altPe });
@@ -3449,12 +3470,47 @@ export async function stageAltAccept(
     }
   }
 
+  const nextEnforcerState =
+    postureSkipNotes.length > 0 || postureTriedEntries.length > 0
+      ? (() => {
+          const existingTried = [...(cp.enforcer_state?.alt_tried || [])];
+          const seenTriedSeats = new Set(
+            existingTried
+              .map(entry => (typeof entry === 'string' ? entry : String((entry as { seat?: unknown })?.seat || '')))
+              .filter(Boolean),
+          );
+          for (const entry of postureTriedEntries) {
+            const sKey = String(entry.seat || '');
+            if (sKey && !seenTriedSeats.has(sKey)) {
+              seenTriedSeats.add(sKey);
+              existingTried.push(entry);
+            }
+          }
+          return {
+            ...(cp.enforcer_state || {
+              cec_log: [],
+              jcc_log: [],
+              acx_log: [],
+              press_checks: [],
+              m524_vq: [],
+              sb_items: [],
+              alt_tried: [],
+              drv_removed: [],
+              review_notes: [],
+            }),
+            alt_tried: existingTried,
+            review_notes: [...(cp.enforcer_state?.review_notes || []), ...postureSkipNotes],
+          };
+        })()
+      : cp.enforcer_state;
+
   if (acceptedPool.length === 0) {
     return {
       ...cp,
       posture_exchanges: updatedPostureExchanges,
       posture_accepted: updatedPostureAccepted,
       call_costs: newCosts,
+      enforcer_state: nextEnforcerState,
       active_alt_pass: null,
       stage_cursor: postAlternatesNextStage(cp),
     };
@@ -3468,6 +3524,7 @@ export async function stageAltAccept(
     posture_exchanges: updatedPostureExchanges,
     posture_accepted: updatedPostureAccepted,
     call_costs: newCosts,
+    enforcer_state: nextEnforcerState,
     active_alt_pass: {
       pass_num: passNum,
       role,

@@ -87,6 +87,7 @@ import type {
 import {
   reduceGeminiHops,
   sanitizeProviderRequest,
+  toDeterministicGrokUuid,
 } from '../schemas/provider_adapter.ts';
 import { createNodeLongTimeoutFetch } from '../../../../vercel-dashboard/lib/vercel_adapter.ts';
 
@@ -269,7 +270,10 @@ async function runSection1Checks(): Promise<void> {
     });
     const oaNoLeak = !oa.headers || !('x-grok-conv-id' in oa.headers);
     const anNoLeak = !an.headers || !('x-grok-conv-id' in an.headers);
-    const gkHas = Boolean(gk.headers?.['x-grok-conv-id']?.includes('45808'));
+    const expectedGrokUuid = toDeterministicGrokUuid('45808');
+    const gkHas =
+      gk.headers?.['x-grok-conv-id'] === expectedGrokUuid &&
+      gk.req_body.prompt_cache_key === expectedGrokUuid;
     const orHas = Boolean(orq.headers?.['x-grok-conv-id']?.includes('45808'));
     check(
       'S1',

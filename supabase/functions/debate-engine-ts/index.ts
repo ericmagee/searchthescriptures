@@ -402,7 +402,9 @@ function summarizeCheckpoint(cp: DebateCheckpoint) {
 export async function handleRequest(req: Request, options: EdgeRouterOptions = {}): Promise<Response> {
   const maxBodyBytes = options.maxBodyBytes ?? Number(getEnv('ENGINE_MAX_BODY_BYTES') || 4 * 1024 * 1024);
   const authToken = options.authToken !== undefined ? options.authToken : (getEnv('ENGINE_AUTH_TOKEN') || null);
-  const engineSha = options.engineSha ?? (getEnv('ENGINE_GIT_SHA') || 'offline-dev');
+  const engineSha =
+    options.engineSha ??
+    (getEnv('ENGINE_GIT_SHA') || getEnv('VERCEL_GIT_COMMIT_SHA') || getEnv('ENGINE_SHA') || 'offline-dev');
   const method = req.method.toUpperCase();
   const parsedUrl = new URL(req.url);
   const pathname = normalizePath(parsedUrl.pathname);

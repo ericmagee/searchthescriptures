@@ -53,6 +53,7 @@ import {
 } from './gate.ts';
 import {
   applyCureReplyEdits,
+  auditPostRecomputeContradictions,
   checkStandingCountSync,
   expectedStandingForCount,
   extractCountedPremiseNumsFromLine,
@@ -566,6 +567,14 @@ export function runCureEvaluate(
   }
 
   const uncured = enfUncured(graded);
+  const uncuredCureRules = [
+    ...new Set(
+      graded
+        .filter(it => !it.trial_skipped && enfUncured([it]) > 0)
+        .map(it => String(it.rule || 'CURE').trim())
+        .filter(Boolean),
+    ),
+  ];
   const blocking = graded.some(it => isCureItemBlockingCorrectedCount(it));
   const fumNeeded = graded.some(it => !it.trial_skipped && enfUncured([it]) > 0 && !it.silent);
 
@@ -578,7 +587,12 @@ export function runCureEvaluate(
       cure_llm_called: true,
       fum_called: false,
       removed: uncured > 0,
-      removed_reason: uncured > 0 ? 'live cure item uncured' : null,
+      removed_reason:
+        uncured > 0
+          ? uncuredCureRules.length > 0
+            ? `live cure item uncured [${uncuredCureRules.join(', ')}]`
+            : 'live cure item uncured'
+          : null,
       audit_marks: [...(outcome.audit_marks || []), ...rechkAuditMarks, ...syncNotes.map(n => `[AUDIT v50: ${n}]`)],
     },
     fum_needed: fumNeeded,
@@ -1175,16 +1189,24 @@ export function syncPostSendBackJudgmentLines(
   const chalCounted = cConcLine ? new Set(extractCountedPremiseNumsFromLine(cConcLine)) : null;
 
   const syncCardAppliedLine = (cardIdx: number, newGrade: string): void => {
+    const isNonAdverse = /\b(?:SPARED|UNDERDETERMINED|STANDS)\b/i.test(newGrade);
     for (let j = cardIdx + 1; j < textLines.length && j <= cardIdx + 8; j++) {
       const al = textLines[j];
       const alClean = al.replace(/[*_`]+/g, '').trim();
       if (!alClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(al)) break;
       if (/^APPLIED\s*:/i.test(alClean)) {
-        const nw = al.replace(
-          /;\s*so\s+[^.;\n]*\b(?:UNEXHIBITED|CONCEDED|BROKEN|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN)\b[^.;\n]*\.?/i,
-          `; so ${newGrade} (pkgRCD).`,
-        );
-        if (nw !== al) textLines[j] = nw;
+        if (isNonAdverse) {
+          // Wave E v2 (`WALL-14784 P5/B3`): replace contradictory pre-flip APPLIED prose cleanly
+          const leadWs = (al.match(/^(\s*)/) || ['', ''])[1];
+          textLines[j] =
+            `${leadWs}APPLIED: [superseded after send-back recompute (pkgRCD): grade moved to ${newGrade}; see updated COLLISION POINTS / CONCEDED LINKS / KEYSTONE above]`;
+        } else {
+          const nw = al.replace(
+            /;\s*so\s+[^.;\n]*\b(?:UNEXHIBITED|CONCEDED|BROKEN|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN)\b[^.;\n]*\.?/i,
+            `; so ${newGrade} (pkgRCD).`,
+          );
+          if (nw !== al) textLines[j] = nw;
+        }
         break;
       }
     }
@@ -2110,6 +2132,7 @@ export function runRereadAndGate(
   let silentCuredInGate = 0;
   let silentUncuredInGate = 0;
   const deferredLateGateGids = new Set<string>();
+  const uncuredGateReasons: string[] = [];
   let resultCuredByGate = false;
   const lateGateItems: GateItemSpec[] = [];
 
@@ -2199,6 +2222,10 @@ export function runRereadAndGate(
         }
       } else if (srcItem?.live !== false && !softItem) {
         gateUncured++;
+        // Wave E v2 (`WALL-14784 P5/B2`): preserve exact uncured gate reason/tag
+        uncuredGateReasons.push(
+          `${r.gid} (${srcItem?.src || 'E-GATE'}/${srcItem?.kind || 'UNCURED'}): ${String(whyStr || 'uncured').slice(0, 140)}`,
+        );
         if (srcItem && silentGateKeys.has(srcItem.key)) {
           silentUncuredInGate++;
         }
@@ -2225,9 +2252,15 @@ export function runRereadAndGate(
       });
     }
   } else if (gateItems.length > 0 && !gateReplyText) {
-    gateUncured = gateItems.filter(
+    const liveUnanswered = gateItems.filter(
       g => g.live && !g.soft && g.eviction_tier !== 'SOFT' && g.kind !== 'RESULT DIFFERS' && g.src !== 'E-RES',
-    ).length;
+    );
+    gateUncured = liveUnanswered.length;
+    for (const g of liveUnanswered) {
+      uncuredGateReasons.push(
+        `${g.gid} (${g.src || 'E-GATE'}/${g.kind || 'UNCURED'}): no gate reply`,
+      );
+    }
   }
 
   // REV49-1: reconcile stale K-C uncured if send-back/gate resolved the broken link
@@ -2290,6 +2323,17 @@ export function runRereadAndGate(
         ...(deferredLateGateGids.has(g.gid) ? { deferred_to_late_gate: true } : {}),
       }));
 
+  // Wave E v2 (`WALL-14784 P5/B3`): run deterministic post-recompute contradiction check
+  const postRecomputeAudit = auditPostRecomputeContradictions(text);
+  const postRecomputeMarks = postRecomputeAudit.audit_mark ? [postRecomputeAudit.audit_mark] : [];
+  const silentRuleTags = [
+    ...new Set(
+      (sbItems || [])
+        .map(it => String((it as { rule?: unknown }).rule || '').trim())
+        .filter(Boolean),
+    ),
+  ];
+
   return {
     outcome: {
       ...reparsedOutcome,
@@ -2300,12 +2344,16 @@ export function runRereadAndGate(
           (sbTransportFailDelta > 0
             ? 'send-back transport failure'
             : effectiveSbSilentUncured > 0
-              ? 'send-back silent'
+              ? silentRuleTags.length > 0
+                ? `send-back silent [${silentRuleTags.join(', ')}]`
+                : 'send-back silent'
               : gateUncured > 0
-                ? 'gate uncured'
+                ? uncuredGateReasons.length > 0
+                  ? `gate uncured [${uncuredGateReasons.join('; ').slice(0, 260)}]`
+                  : 'gate uncured'
                 : 'drv_uncured > 0')
         : null,
-      audit_marks: [...(reparsedOutcome.audit_marks || []), ...rechkAuditMarks],
+      audit_marks: [...(reparsedOutcome.audit_marks || []), ...rechkAuditMarks, ...postRecomputeMarks],
       gate_items: nextGateItems,
     },
     not_applied_count: notAppliedCandidates.length,
@@ -2362,6 +2410,8 @@ export interface AlternateMergeResult {
     seat: string;
     replaced_by: string | null;
     verdict_raw: string;
+    removed_reason?: string | null;
+    uncured_reasons?: string[];
   }>;
   deduped_enforcer_log: EnforcerLogEntry[];
 }
@@ -2398,10 +2448,18 @@ export function runAlternateMerge(
       alternate_seat: rep.seat,
       alternate_api_model: rep.api_model,
     });
+    const uncuredReasons = [
+      ...(rem.removed_reason ? [rem.removed_reason] : []),
+      ...(rem.drv_items || [])
+        .filter(it => it && it.status !== 'CURED')
+        .map(it => `${String(it.rule || 'ITEM')}: ${String(it.why || it.status || 'UNCURED').slice(0, 120)}`),
+    ];
     drvRemovedPayload.push({
       seat: rem.seat,
       replaced_by: rep.seat,
       verdict_raw: rem.raw_text,
+      removed_reason: rem.removed_reason || null,
+      ...(uncuredReasons.length > 0 ? { uncured_reasons: [...new Set(uncuredReasons)].slice(0, 8) } : {}),
     });
   });
 

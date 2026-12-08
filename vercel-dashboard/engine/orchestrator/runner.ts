@@ -415,17 +415,29 @@ export async function stepDebate(
   }
 
   const stageEndMs = Date.now();
+  const timingEntry = {
+    started_at: stageStartedAt,
+    finished_at: new Date(stageEndMs).toISOString(),
+    elapsed_ms: Math.max(0, stageEndMs - stageStartMs),
+  };
+  // Wave E (`BUG-TS6-6`): preserve per-pass `ALT_JUDGE_PASS_<N>` timing keys alongside `ALT_JUDGE`
+  // so failed alternate judge passes (e.g. Pass 1 `ergo`, Pass 2 `glm`) are not overwritten by Pass 3.
+  const altPassNum =
+    current === 'ALT_JUDGE'
+      ? (cp.active_alt_pass?.pass_num ?? next.active_alt_pass?.pass_num ?? null)
+      : null;
+  const altPassTiming =
+    altPassNum && Number.isFinite(altPassNum) && altPassNum > 0
+      ? { [`ALT_JUDGE_PASS_${altPassNum}`]: timingEntry }
+      : {};
   const stamped: DebateCheckpoint = {
     ...next,
     completed_stages: [...cp.completed_stages, current],
     stage_times: {
       ...(cp.stage_times || {}),
       ...(next.stage_times || {}),
-      [current]: {
-        started_at: stageStartedAt,
-        finished_at: new Date(stageEndMs).toISOString(),
-        elapsed_ms: Math.max(0, stageEndMs - stageStartMs),
-      },
+      [current]: timingEntry,
+      ...altPassTiming,
     },
   };
   if (transports.checkpoints) {

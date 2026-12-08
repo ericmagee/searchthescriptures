@@ -2309,3 +2309,117 @@ export function runRechk2024(
   }
   return out;
 }
+
+/**
+ * Wave E v2 (`WALL-14784 P5/B3`): deterministic post-recompute contradiction detector
+ * catching stale pre-flip reasoning prose left in a judgment after send-back/gate recompute:
+ * (i) `HELD` / `CONCEDED LINKS: 0` judgments still citing active `FORCED` lines or
+ *     `"breaks at D<n>"` / `"unexhibited defender premises"`;
+ * (ii) `RULING` cards with non-adverse headers (`SPARED` / `UNDERDETERMINED` / `STANDS`)
+ *      whose `APPLIED:` line still carries adverse conclusions (`fail`/`unexhibited`/`misses`/`broken`);
+ * (iii) opening `BROKEN` / `VERDICT` paragraphs naming a link `D<n>` whose collision pair in the
+ *       same judgment flipped to `UNDERDETERMINED` / `STANDS`.
+ */
+export function auditPostRecomputeContradictions(text: string): {
+  contradictions: string[];
+  audit_mark: string | null;
+} {
+  const s = String(text || '');
+  if (!s.trim()) return { contradictions: [], audit_mark: null };
+  const lines = s.split(/\r?\n/);
+  const findings: string[] = [];
+
+  const isHeld =
+    /\b(?:FRAMEWORK\s+VERDICT|VERDICT)\s*:\s*HELD\b/i.test(s) ||
+    /\bRESULT\s*:\s*DEFENDER\s+WINS\b/i.test(s);
+  const defConcededZero = /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*0\b/im.test(s);
+
+  // Build map of non-adverse Defender links from final COLLISION POINTS lines
+  const nonAdverseDefLinks = new Set<string>();
+  const brokenDefLinks = new Set<string>();
+  for (const ln of lines) {
+    const clean = ln.replace(/[*_`]+/g, '').trim();
+    const pm = clean.match(
+      /^(?:[-\u2022]\s*|\d+[.)]\s*)?(?:FORCED(?:\s*\([^)]*\))?\s*:\s*)?(D\d+)\s+vs\.?\s+C\d+\b(?:\s*\([^)]*\))?\s*(?::|--|\u2014|\u2013)\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|STANDS|UNDERDETERMINED)\b/i,
+    );
+    if (!pm) continue;
+    const dId = pm[1].toUpperCase();
+    const gr = pm[2].replace(/\s+/g, ' ').toUpperCase();
+    if (gr === 'DEFENDER LINK BROKEN') brokenDefLinks.add(dId);
+    else nonAdverseDefLinks.add(dId);
+  }
+  const onlyNonAdverseDefLinks = new Set(
+    [...nonAdverseDefLinks].filter(d => !brokenDefLinks.has(d)),
+  );
+
+  // (i) HELD / CONCEDED LINKS: 0 still citing active FORCED lines or unexhibited defender premises
+  if (isHeld || defConcededZero) {
+    for (let i = 0; i < lines.length; i++) {
+      const clean = lines[i].replace(/[*_`]+/g, '').trim();
+      if (!clean || /^\[AUDIT\b/.test(clean) || /\[superseded\b/i.test(clean)) continue;
+      if (/\bwith\s+FORCED\s+lines\b/i.test(clean)) {
+        findings.push(`L${i + 1}: HELD/0-conceded judgment still cites active FORCED lines`);
+      }
+      if (
+        defConcededZero &&
+        /\b(?:one|two|three|four|five|six|\d+)\s+unexhibited\s+defender\s+premises?\b/i.test(clean)
+      ) {
+        findings.push(`L${i + 1}: CONCEDED LINKS: 0 judgment still cites unexhibited defender premises`);
+      }
+    }
+  }
+
+  // (ii) RULING cards with non-adverse headers whose APPLIED: line still carries adverse prose
+  const rulingNonAdverseRe =
+    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013|:)\s*(.+?)\s*(?:--|\u2014|\u2013)\s*(SPARED|UNDERDETERMINED|STANDS)\b/i;
+  for (let i = 0; i < lines.length; i++) {
+    const clean = lines[i].replace(/[*_`]+/g, '').trim();
+    const rm = clean.match(rulingNonAdverseRe);
+    if (!rm) continue;
+    const target = rm[1].trim();
+    const grade = rm[2].toUpperCase();
+    for (let j = i + 1; j < lines.length && j <= i + 8; j++) {
+      const alClean = lines[j].replace(/[*_`]+/g, '').trim();
+      if (!alClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(alClean)) break;
+      if (/^APPLIED\s*:/i.test(alClean)) {
+        if (/\[superseded\s+after\s+send-back\s+recompute/i.test(alClean)) break;
+        if (
+          /\b(?:so\s+the\s+premise\s+and\s+keystone\s+fail|the\s+record\s+shows\s+it\s+does\s+not|answers?\s+to\s+[^.;]{1,60}\s+MISS\b|reduces\s+of\s+the\s+Holy\s+Ghost|places?\s+a\s+begetting\s+inside\s+the\s+espousal|fails?\s+at\s+collision|not\s+established\s+by\s+the\s+cited\s+rows)\b/i.test(
+            alClean,
+          )
+        ) {
+          findings.push(
+            `L${j + 1}: RULING ${target} (${grade}) APPLIED line retains pre-flip adverse prose`,
+          );
+        }
+        break;
+      }
+    }
+  }
+
+  // (iii) Opening summary lines naming a retracted D<n> link as broken
+  if (onlyNonAdverseDefLinks.size > 0) {
+    for (let i = 0; i < Math.min(lines.length, 40); i++) {
+      const clean = lines[i].replace(/[*_`]+/g, '').trim();
+      if (!clean || /^\[AUDIT\b/.test(clean) || /\[superseded\b/i.test(clean)) continue;
+      const bm = clean.match(/\bbreaks?\s+at\s+([^.;\n]{1,80})/i);
+      if (!bm) continue;
+      const mentioned = [...bm[1].matchAll(/\b(D\d+)\b/gi)].map(m => m[1].toUpperCase());
+      const retracted = mentioned.filter(d => onlyNonAdverseDefLinks.has(d));
+      if (retracted.length > 0) {
+        findings.push(
+          `L${i + 1}: opening summary still states chain breaks at retracted link(s) ${retracted.join(',')}`,
+        );
+      }
+    }
+  }
+
+  const deduped = [...new Set(findings)].slice(0, 12);
+  return {
+    contradictions: deduped,
+    audit_mark:
+      deduped.length > 0
+        ? `[AUDIT: POST-RECOMPUTE CONTRADICTION -- ${deduped.join('; ')}]`
+        : null,
+  };
+}

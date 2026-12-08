@@ -22,11 +22,6 @@ export type QrForm = 'MEANING' | 'FIT' | 'AGREE';
 
 import { buildCloseEnforcerMessages } from '../prompts/intake_prompts.ts';
 
-function isGrokEnforcerSeat(fam?: string | null, apiModel?: string | null): boolean {
-  if (String(fam || '').toLowerCase() === 'grok') return true;
-  return /^(?:x-ai\/)?grok-/i.test(String(apiModel || '').trim());
-}
-
 export interface DebateRoundsInput {
   CR1?: string | null;
   DR1?: string | null;
@@ -966,12 +961,13 @@ export function buildJudgeContradictionRequests(
     CR4: String(F.CR4 || ''),
     DR4: String(F.DR4 || ''),
   };
-  const copy1Layout: '2msg' | '4msg' = isGrokEnforcerSeat(input.enforcer.fam, input.enforcer.api_model)
-    ? '4msg'
-    : '2msg';
+  // Wave E (`v0.17.0`): both OpenAI (`gpt-6.2-sol`) and xAI Responses API (`grok-4.7`) use clean
+  // `'2msg'` (`[system(prefix), user(finalUser)]`), which maps on `/v1/responses` to a 100%
+  // byte-identical `instructions` prefix across `PRE_PANEL_CLOSE_DEF`, `PRE_PANEL_CLOSE_CHAL`,
+  // and `JUDGE_CONTRADICTION` with zero synthetic assistant ack turn.
+  const copy1Layout: '2msg' | '4msg' = '2msg';
   const m2 = input.enforcer2?.api_model || input.enforcer.api_model;
-  const copy2Fam = input.enforcer2?.api_model ? input.enforcer2.fam : input.enforcer.fam;
-  const copy2Layout: '2msg' | '4msg' = isGrokEnforcerSeat(copy2Fam, m2) ? '4msg' : '2msg';
+  const copy2Layout: '2msg' | '4msg' = '2msg';
 
   const copy1Messages: ChatMessage[] = buildCloseEnforcerMessages({
     side: 'DEFENDER',

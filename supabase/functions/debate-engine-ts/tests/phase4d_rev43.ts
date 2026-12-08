@@ -157,7 +157,7 @@ async function run(): Promise<void> {
     const synced = syncKeystoneRulingCard(grokCard, 'D6', 'STANDS');
     assert(
       synced.includes('RULING -- D6 -- STANDS (derived by the engine from KEYSTONE)') &&
-        synced.includes('APPLIED: premise unexhibited; so STANDS.') &&
+        synced.includes('APPLIED: [superseded after send-back recompute (pkgRCD): grade moved to STANDS') &&
         !synced.includes('; so KEYSTONE BROKEN.') &&
         synced.includes('RULING -- D3 -- BROKEN') &&
         synced.includes('RULING -- Defender Premise 6 -- BROKEN'),
@@ -169,7 +169,7 @@ async function run(): Promise<void> {
     const syncedLink = syncKeystoneRulingCard(linkD6Card, 'D6', 'STANDS');
     assert(
       syncedLink.includes('RULING -- LINK D6 (seed line) -- STANDS (derived by the engine from KEYSTONE)') &&
-        syncedLink.includes('; so STANDS.'),
+        syncedLink.includes('[superseded after send-back recompute (pkgRCD): grade moved to STANDS'),
       'P4d-3b: syncKeystoneRulingCard matches LINK D6 (parenthetical) and syncs KEYSTONE D6 BROKEN -> STANDS',
     );
 
@@ -191,7 +191,7 @@ async function run(): Promise<void> {
       b2Synced.includes('- RULING -- KEYSTONE D5 -- BROKEN') &&
         b2Synced.includes('APPLIED: D5 fails; so KEYSTONE D5 BROKEN.') &&
         b2Synced.includes('- RULING -- D6 -- STANDS (derived by the engine from KEYSTONE)') &&
-        b2Synced.includes('APPLIED: Earlier panel said so BROKEN in draft; so STANDS.') &&
+        b2Synced.includes('APPLIED: [superseded after send-back recompute (pkgRCD): grade moved to STANDS') &&
         b2Synced.includes('APPLIED: unrelated downstream; so BROKEN.') &&
         b2Synced.includes('APPLIED: already stands; so BROKEN.'),
       'P4d-3c (B2a-d regression): guards KEYSTONE D5, handles DEFENDER LINK BROKEN, anchors EOL + copula, and stops at blank/[AUDIT]/unedited header',

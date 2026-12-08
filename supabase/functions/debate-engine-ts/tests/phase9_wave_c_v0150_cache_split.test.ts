@@ -8,7 +8,7 @@ import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
 import { stageJudgeContradiction } from '../orchestrator/stages_panel.ts';
 import type { DebateCheckpoint, ModelSeatConfig, OrchestratorTransports } from '../orchestrator/types.ts';
 import { buildCloseEnforcerMessages } from '../prompts/intake_prompts.ts';
-import { sanitizeGrokConvId, sanitizeProviderRequest } from '../schemas/provider_adapter.ts';
+import { sanitizeGrokConvId, sanitizeProviderRequest, toDeterministicGrokUuid } from '../schemas/provider_adapter.ts';
 
 const SAMPLE_ROUNDS = {
   CR1: 'DECLARED CHAIN:\nLINK 1: [L1] 2 Samuel 7:12 seed of David.\nLINK 2: [L1] Romans 1:3 seed according to the flesh.',
@@ -85,7 +85,7 @@ test('Wave C Fix B1: sanitizeGrokConvId strips colons, collapses separators, and
   assert.ok(!sanitized.includes(':'));
 });
 
-test('Wave C Fix B1: sanitizeProviderRequest sets hyphenated x-grok-conv-id and preserves 04.0 no-reasoning', () => {
+test('Wave E / Wave C Fix B1: sanitizeProviderRequest builds /v1/responses body with deterministic UUID prompt_cache_key + x-grok-conv-id and preserves 04.0 no-reasoning', () => {
   const grokOut = sanitizeProviderRequest({
     fam: 'grok',
     model: 'grok-4.7',
@@ -95,8 +95,6 @@ test('Wave C Fix B1: sanitizeProviderRequest sets hyphenated x-grok-conv-id and 
     body: {
       messages: [
         { role: 'system', content: 'sys' },
-        { role: 'user', content: 'rounds' },
-        { role: 'assistant', content: 'Understood.' },
         { role: 'user', content: 'items' },
       ],
       max_tokens: 16000,
@@ -106,9 +104,16 @@ test('Wave C Fix B1: sanitizeProviderRequest sets hyphenated x-grok-conv-id and 
     },
   });
 
-  assert.equal(grokOut.headers?.['x-grok-conv-id'], 'ODV1-mxdjayas-h6dcfkin-close_enforcer_c2-grok');
-  assert.equal(grokOut.conv_id, 'ODV1-mxdjayas-h6dcfkin-close_enforcer_c2-grok');
-  assert.ok(!String(grokOut.headers?.['x-grok-conv-id']).includes(':'));
+  const expectedUuid = toDeterministicGrokUuid('ODV1-mxdjayas-h6dcfkin:close_enforcer_c2:grok');
+  assert.equal(grokOut.headers?.['x-grok-conv-id'], expectedUuid);
+  assert.equal(grokOut.conv_id, expectedUuid);
+  assert.equal(grokOut.req_body.prompt_cache_key, expectedUuid);
+  assert.equal(grokOut.req_body.instructions, 'sys');
+  assert.deepEqual(grokOut.req_body.input, [{ role: 'user', content: 'items' }]);
+  assert.equal(grokOut.req_body.max_output_tokens, 16000);
+  assert.equal(grokOut.req_body.store, false);
+  assert.equal('max_tokens' in grokOut.req_body, false);
+  assert.equal('messages' in grokOut.req_body, false);
   assert.equal('reasoning' in grokOut.req_body, false);
   assert.equal('reasoning_effort' in grokOut.req_body, false);
   assert.equal('thinking' in grokOut.req_body, false);
@@ -192,25 +197,21 @@ test('Wave C Fix B2: buildJudgeContradictionRequests matches Close Enforcer 2msg
       c1.messages[1].content.includes('Do NOT output REVERSED READING'),
   );
 
-  // Copy 2 (Grok): 4msg layout, messages[0..2] byte-identical to Def & Chal Close Enforcer
+  // Copy 2 (Grok, Wave E /v1/responses): clean 2msg layout, messages[0] byte-identical to Def & Chal Close Enforcer
   const c2 = build.copies[1];
-  assert.equal(c2.messages.length, 4);
+  assert.equal(c2.messages.length, 2);
   assert.equal(c2.messages[0].role, 'system');
   assert.equal(c2.messages[1].role, 'user');
-  assert.equal(c2.messages[2].role, 'assistant');
-  assert.equal(c2.messages[3].role, 'user');
-  assert.equal(c2.messages[0].content, def4[0].content);
-  assert.equal(c2.messages[1].content, def4[1].content);
-  assert.equal(c2.messages[2].content, def4[2].content);
-  assert.equal(c2.messages[0].content, chal4[0].content);
-  assert.equal(c2.messages[1].content, chal4[1].content);
-  assert.equal(c2.messages[2].content, chal4[2].content);
-  assert.ok(!c2.messages[3].content.includes('=== [CR1] ==='), 'final user turn must not re-dump rounds');
+  assert.equal(c2.messages[0].content, def2[0].content);
+  assert.equal(c2.messages[0].content, chal2[0].content);
+  assert.ok(!c2.messages[1].content.includes('=== [CR1] ==='), 'final user turn must not re-dump rounds');
   assert.ok(
-    c2.messages[3].content.startsWith('POST-PANEL JUDGE-CONTRADICTION CHECK OVERRIDE'),
+    c2.messages[1].content.startsWith('POST-PANEL JUDGE-CONTRADICTION CHECK OVERRIDE'),
     'copy 2 final user turn must begin with explicit override header',
   );
-  assert.ok(c2.messages[3].content.includes('SCOPE OVERRIDE') && c2.messages[3].content.includes('ANSWER-SET OVERRIDE'));
+  assert.ok(c2.messages[1].content.includes('SCOPE OVERRIDE') && c2.messages[1].content.includes('ANSWER-SET OVERRIDE'));
+  assert.equal(def4.length, 4);
+  assert.equal(chal4.length, 4);
 });
 
 test('Wave C Fix B2: stageJudgeContradiction reuses close_enforcer / close_enforcer_c2 cache keys', async () => {
@@ -266,9 +267,9 @@ test('Wave C Fix B2: stageJudgeContradiction reuses close_enforcer / close_enfor
 
   assert.equal(call2.cache_key, 'ODV1-wavec-test0001:close_enforcer_c2:grok');
   assert.equal(call2.conv_id, 'ODV1-wavec-test0001:close_enforcer_c2:grok');
-  assert.equal(call2.msgCount, 4);
+  assert.equal(call2.msgCount, 2);
 
-  // Confirm Grok adapter converts Copy 2 cache_key into clean hyphenated x-grok-conv-id
+  // Confirm Grok adapter converts Copy 2 cache_key into deterministic UUID prompt_cache_key + x-grok-conv-id
   const sanitized = sanitizeProviderRequest({
     fam: 'grok',
     model: 'grok-4.7',
@@ -277,7 +278,9 @@ test('Wave C Fix B2: stageJudgeContradiction reuses close_enforcer / close_enfor
     conv_id: call2.conv_id,
     body: { messages: [{ role: 'user', content: 'x' }], max_tokens: 16000 },
   });
-  assert.equal(sanitized.headers?.['x-grok-conv-id'], 'ODV1-wavec-test0001-close_enforcer_c2-grok');
+  const expectedCopy2Uuid = toDeterministicGrokUuid('ODV1-wavec-test0001:close_enforcer_c2:grok');
+  assert.equal(sanitized.headers?.['x-grok-conv-id'], expectedCopy2Uuid);
+  assert.equal(sanitized.req_body.prompt_cache_key, expectedCopy2Uuid);
 });
 
 // ============================================================================

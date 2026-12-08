@@ -761,7 +761,7 @@ async function main(): Promise<void> {
       /RULING -- defender premise 6 and D6 -- SPARED \(pkgRCD\) AND UNDERDETERMINED \(pkgRCD\)/.test(txtC) &&
         /RULING -- defender premise 5 and D5 -- SPARED \(pkgRCD\) AND UNDERDETERMINED \(pkgRCD\)/.test(txtC) &&
         /RULING -- D1 -- STANDS \(pkgRCD\)/.test(txtC) &&
-        /so D1 STANDS \(pkgRCD\)\./.test(txtC),
+        /APPLIED: \[superseded after send-back recompute \(pkgRCD\): grade moved to D1 STANDS/.test(txtC),
       `updatedCards=${syncedC.updated_cards}`,
     );
   }

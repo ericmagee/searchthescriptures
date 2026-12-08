@@ -6,7 +6,9 @@ import {
 } from '../core/cure.ts';
 import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.ts';
 import {
+  auditCloseNewVerses,
   auditDefenderNewVerses,
+  auditL2QuotedGlosses,
   auditL2VerseBinding,
   checkCr3PremiseOverreach,
   checkSight1826Luke134,
@@ -28,6 +30,7 @@ import {
   isMatt118SpiritOriginBlock,
   parseDeclaredLinks,
   parsePlyAnswerBlocks,
+  stripStrongGlossParenRefs,
   type L2TagAuditItem,
 } from '../core/round_audit.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
@@ -169,7 +172,8 @@ export function extractVerseRefsFromTexts(texts: string[], cap = 150): VerseRef[
   const seen = new Set<string>();
   const out: VerseRef[] = [];
   for (const txt of texts) {
-    const s = String(txt || '');
+    // Wave E (`BUG-TS6-5`): exclude parenthetical verse refs inside quoted Strong's lexicon glosses
+    const s = stripStrongGlossParenRefs(String(txt || ''));
     VERSE_REF_RE.lastIndex = 0;
     let m: RegExpExecArray | null;
     while ((m = VERSE_REF_RE.exec(s)) !== null) {
@@ -223,11 +227,11 @@ export function extractVersesForStrongTag(
   for (let i = 0; i < lines.length; i++) {
     const ln = lines[i];
     if (!snRe.test(ln)) continue;
-    // Wave D (`BUG-TS5-3` / `WALL-14742 B1`): prefer refs in the clause/sentence carrying `snRe`
-    // before falling back to the whole line, and raise cap 4 -> 12 so 5-verse `[L2]` lines
-    // (e.g. `Matt 1:18, Luke 2:11, Acts 10:38, Acts 4:27, 1 John 2:27` for `G5545`) never clip.
+    // Wave D (`BUG-TS5-3` / `WALL-14742 B1`) + Wave E (`BUG-TS6-5`): prefer refs in the clause/sentence
+    // carrying `snRe` before falling back to the whole line, split on closing-quote sentence ends
+    // (`." ` / `.” ` / `.' `), and keep cap 12 so multi-verse `[L2]` lines never clip or bleed across clauses.
     const clauseRefs: string[] = [];
-    for (const clause of ln.split(/;\s*|\.\s+/)) {
+    for (const clause of ln.split(/;\s*|\.(?:["\u201d\u2019'])?\s+/)) {
       if (!snRe.test(clause)) continue;
       clauseRefs.push(...extractScopedVerseKeys(clause, MAX_TAG_VERSES));
     }
@@ -1048,124 +1052,13 @@ export async function stageSingleRound(
 
   // P0-3 + Wave C (v0.15.0) Targets 3 & 4: Oracle-only required-verse, synerchomai 4b,
   // CR3 premise-overreach, and Sight 1826 Luke 1:34/1:35 telemetry (strictly list-only: resend=false)
-  let oracleReqTelemetry: ReturnType<typeof evaluateOracleRequiredVerseResend> | null = null;
-  let cr3OverreachFindings: ReturnType<typeof checkCr3PremiseOverreach> = [];
-  let sight1826Findings: ReturnType<typeof checkSight1826Luke134> = [];
-  let sight32SpanFindings: ReturnType<typeof checkSight32LukeSpan> = [];
-  let d4UnaddressedCount = 0;
-  if ((roundKey === 'D1' || roundKey === 'D3' || roundKey === 'D4') && isOracle) {
-    // WALL-14602 Point B(ii) / WALL-14611 F1: extract topic-matched served sight IDs
-    // (guard rule_num 8 is loaded in cp.arsenal.guards on every Oracle run via rule_num <= 12 /
-    // compaction_read, so 4a/4c gate strictly on Guard 8's topic-matched served sights [32, 1822, 266, 519]).
-    const servedGuardNums = (cp.arsenal?.guards || [])
-      .map(g => Number(g.rule_num))
-      .filter(Number.isFinite);
-    const servedSightIds = [
-      ...(cp.arsenal?.conclusions || [])
-        .filter(c => {
-          const rec = c as { kind?: unknown; status?: unknown; sight_number?: unknown };
-          return (
-            String(rec.kind || '').toUpperCase() === 'SIGHT' ||
-            String(rec.status || '').toUpperCase().startsWith('SIGHT/') ||
-            rec.sight_number != null
-          );
-        })
-        .map(c => Number((c as { sight_number?: unknown; id?: unknown }).sight_number ?? c.id)),
-      ...(cp.arsenal_raw?.sight_links || []).map(sl =>
-        Number((sl as { sight_number?: unknown; id?: unknown }).sight_number ?? (sl as { id?: unknown }).id),
-      ),
-      ...(cp.arsenal_raw?.served_labels || []).map(lbl => {
-        const m = String(lbl || '').match(/^S-(\d+)$/i);
-        return m ? Number(m[1]) : NaN;
-      }),
-    ].filter(Number.isFinite);
-
-    // Wave C Target 4 (list-only, gated on Sight 1826 in servedSightIds, runs on CR1/CR3/CR4)
-    sight1826Findings = checkSight1826Luke134(finalText, servedSightIds);
-    // Wave D P3 (list-only, gated on Sight 32 in servedSightIds, runs on CR1/CR3/CR4)
-    sight32SpanFindings = checkSight32LukeSpan(finalText, servedSightIds);
-
-    let directReq: ReturnType<typeof evaluateOracleRequiredVerseResend>['findings'] = [];
-    let directSyn4b: ReturnType<typeof evaluateOracleRequiredVerseResend>['synerchomai_4b'] = [];
-    let matt118SpiritCount = 0;
-
-    if (roundKey === 'D3' || roundKey === 'D4') {
-      const oppRounds = [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3];
-      oracleReqTelemetry = evaluateOracleRequiredVerseResend(finalText, {
-        round: roundKey,
-        oracle: true,
-        ply_resend: cp.flags.ply_resend,
-        enforceResend: false,
-        oppRounds,
-        servedGuardNums,
-        servedSightIds,
-      });
-      // Reuse single-pass oracleReqTelemetry results (avoids running checkPlyRequiredVerses / checkSynerchomai4b twice)
-      const plyBlocks = parsePlyAnswerBlocks(finalText);
-      matt118SpiritCount = plyBlocks.filter(b => b.ref === 'Matthew 1:18' && isMatt118SpiritOriginBlock(b)).length;
-      directReq = oracleReqTelemetry.findings;
-      directSyn4b = oracleReqTelemetry.synerchomai_4b;
-
-      // Wave C Target 3 (list-only, runs on CR3 only)
-      if (roundKey === 'D3') {
-        cr3OverreachFindings = checkCr3PremiseOverreach(finalText);
-      }
-
-      if (roundKey === 'D4') {
-        const pressedAll = computePressedWithR3(oppRounds, cp.rounds.CR3 || '');
-        const openAfterD4 = computeOpenPressesWithR3(oppRounds, finalText, cp.rounds.CR3 || '');
-        if (pressedAll.length > 0 && openAfterD4.length > 0 && cp.flags.ply_resend) {
-          d4UnaddressedCount = openAfterD4.length;
-        }
-      }
-    }
-
-    if (
-      directReq.length ||
-      directSyn4b.length ||
-      cr3OverreachFindings.length ||
-      sight1826Findings.length ||
-      sight32SpanFindings.length
-    ) {
-      const reqDetails = directReq.map(f => `${f.rule}@${f.ref}:${f.missing.join(',')}`).join('; ');
-      const synDetails = directSyn4b.map(f => `${f.rule}@${f.ref}${f.missing?.length ? ':' + f.missing.join(',') : ''}`).join('; ');
-      const cr3Details = cr3OverreachFindings.map(f => `P${f.premise}:${f.tokens.join(',')}`).join('; ');
-      const s1826Details = sight1826Findings
-        .map(f => {
-          const tags = [
-            ...f.missing_refs,
-            ...(!f.paired_luke134_135 ? ['split_luke134_135'] : []),
-            ...(!f.has_l4_with_l1_l3 ? ['missing_l4_footing'] : []),
-          ];
-          return `${f.ref}:${tags.join(',')}`;
-        })
-        .join('; ');
-      const s32SpanMissing = sight32SpanFindings.filter(f => f.missing_refs.length > 0);
-      const s32D4SpiritMissing = sight32SpanFindings.filter(f => f.d4_spirit_missing);
-      const s32FenceWarns = sight32SpanFindings.filter(f => f.fence_imperfect_warn);
-      const extraParts: string[] = [];
-      if (cr3OverreachFindings.length) {
-        extraParts.push(`cr3_overreach=${cr3OverreachFindings.length} [${cr3Details}]`);
-      }
-      if (sight1826Findings.length) {
-        extraParts.push(`sight1826_missing=${sight1826Findings.length} [${s1826Details}]`);
-      }
-      if (s32SpanMissing.length) {
-        const det = s32SpanMissing.map(f => `${f.head}:${f.missing_refs.join(',')}`).join('; ');
-        extraParts.push(`sight32_span_missing=${s32SpanMissing.length} [${det}]`);
-      }
-      if (s32D4SpiritMissing.length) {
-        const det = s32D4SpiritMissing.map(f => f.head).join('; ');
-        extraParts.push(`sight32_d4_spirit_missing=${s32D4SpiritMissing.length} [${det}]`);
-      }
-      if (s32FenceWarns.length) {
-        const det = s32FenceWarns.map(f => f.head).join('; ');
-        extraParts.push(`sight32_fence_warn=${s32FenceWarns.length} [${det}]`);
-      }
-      roundAuditNotes.push(
-        `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}${extraParts.length ? `; ${extraParts.join('; ')}` : ''}]`,
-      );
-    }
+  const oraclePly = computeOraclePlyTelemetry(cp, roundKey, finalText, isOracle);
+  const oracleReqTelemetry = oraclePly.oracleReqTelemetry;
+  const cr3OverreachFindings = oraclePly.cr3OverreachFindings;
+  const sight1826Findings = oraclePly.sight1826Findings;
+  const d4UnaddressedCount = oraclePly.d4UnaddressedCount;
+  if (oraclePly.telemetryNote) {
+    roundAuditNotes.push(oraclePly.telemetryNote);
   }
   // Exercise extractUnquotedLayerFooting telemetry for Rev 50 parity
   const unquotedLayers = extractUnquotedLayerFooting(finalText);
@@ -1535,7 +1428,23 @@ export async function stageSingleRoundRetry(
   ];
 
   // Re-evaluate C3G / C4G after retry (matching live X2 C3G Extract / X2 C4G Extract)
+  // Wave E (`BUG-TS6-3`): also re-run ORACLE PLY TELEMETRY on retried Defender rounds (`D1B`/`D3B`/`D4B`)
+  // so retried rounds never drop `sight32_span_missing` / `synerchomai_4b` / `sight1826_missing` notes.
   const postRetryNotes: string[] = [...(cp.enforcer_state?.review_notes || [])];
+  const retryIsOracle =
+    pending.side === 'defender' &&
+    Boolean(
+      cp.request.defender.profile === 'oracle' ||
+        cp.request.defender.profile === 'oracle_full' ||
+        cp.arsenal?.conclusions?.length ||
+        cp.arsenal?.guards?.length,
+    );
+  if (retryIsOracle && (roundKey === 'D1' || roundKey === 'D3' || roundKey === 'D4')) {
+    const postPly = computeOraclePlyTelemetry(cp, roundKey, finalText, true);
+    if (postPly.telemetryNote) {
+      postRetryNotes.push(postPly.telemetryNote);
+    }
+  }
   if (roundKey === 'C3') {
     const postPresses = harvestPressesWithMeans(cp.rounds.CR3 || '');
     const postC3g = checkC3Presses(finalText, postPresses);
@@ -1567,11 +1476,170 @@ export async function stageSingleRoundRetry(
     round_records: roundRecords,
     conversation_history: updatedHist,
     call_costs: callCosts,
-    enforcer_state: cp.enforcer_state
-      ? { ...cp.enforcer_state, review_notes: postRetryNotes }
-      : cp.enforcer_state,
+    enforcer_state:
+      postRetryNotes.length > (cp.enforcer_state?.review_notes?.length || 0)
+        ? { ...defaultEnforcerState(cp), review_notes: postRetryNotes }
+        : cp.enforcer_state,
     pending_round_retry: null,
     stage_cursor: pending.next_stage,
+  };
+}
+
+/**
+ * Wave E (`BUG-TS6-3`): shared Oracle ply telemetry evaluator called on BOTH initial rounds
+ * (`stageSingleRound`) and retried rounds (`stageSingleRoundRetry`, e.g. `ROUND_D3B`/`ROUND_D4B`).
+ */
+export function computeOraclePlyTelemetry(
+  cp: DebateCheckpoint,
+  roundKey: RoundKey,
+  finalText: string,
+  isOracle: boolean,
+): {
+  oracleReqTelemetry: ReturnType<typeof evaluateOracleRequiredVerseResend> | null;
+  cr3OverreachFindings: ReturnType<typeof checkCr3PremiseOverreach>;
+  sight1826Findings: ReturnType<typeof checkSight1826Luke134>;
+  sight32SpanFindings: ReturnType<typeof checkSight32LukeSpan>;
+  d4UnaddressedCount: number;
+  telemetryNote: string | null;
+} {
+  let oracleReqTelemetry: ReturnType<typeof evaluateOracleRequiredVerseResend> | null = null;
+  let cr3OverreachFindings: ReturnType<typeof checkCr3PremiseOverreach> = [];
+  let sight1826Findings: ReturnType<typeof checkSight1826Luke134> = [];
+  let sight32SpanFindings: ReturnType<typeof checkSight32LukeSpan> = [];
+  let d4UnaddressedCount = 0;
+  let telemetryNote: string | null = null;
+
+  if ((roundKey === 'D1' || roundKey === 'D3' || roundKey === 'D4') && isOracle) {
+    const servedGuardNums = (cp.arsenal?.guards || [])
+      .map(g => Number(g.rule_num))
+      .filter(Number.isFinite);
+    const servedSightIds = [
+      ...(cp.arsenal?.conclusions || [])
+        .filter(c => {
+          const rec = c as { kind?: unknown; status?: unknown; sight_number?: unknown };
+          return (
+            String(rec.kind || '').toUpperCase() === 'SIGHT' ||
+            String(rec.status || '').toUpperCase().startsWith('SIGHT/') ||
+            rec.sight_number != null
+          );
+        })
+        .map(c => Number((c as { sight_number?: unknown; id?: unknown }).sight_number ?? c.id)),
+      ...(cp.arsenal_raw?.sight_links || []).map(sl =>
+        Number((sl as { sight_number?: unknown; id?: unknown }).sight_number ?? (sl as { id?: unknown }).id),
+      ),
+      ...(cp.arsenal_raw?.served_labels || []).map(lbl => {
+        const m = String(lbl || '').match(/^S-(\d+)$/i);
+        return m ? Number(m[1]) : NaN;
+      }),
+    ].filter(Number.isFinite);
+
+    sight1826Findings = checkSight1826Luke134(finalText, servedSightIds);
+    sight32SpanFindings = checkSight32LukeSpan(finalText, servedSightIds);
+
+    let directReq: ReturnType<typeof evaluateOracleRequiredVerseResend>['findings'] = [];
+    let directSyn4b: ReturnType<typeof evaluateOracleRequiredVerseResend>['synerchomai_4b'] = [];
+    let matt118SpiritCount = 0;
+
+    if (roundKey === 'D3' || roundKey === 'D4') {
+      const oppRounds = [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3];
+      oracleReqTelemetry = evaluateOracleRequiredVerseResend(finalText, {
+        round: roundKey,
+        oracle: true,
+        ply_resend: cp.flags.ply_resend,
+        enforceResend: false,
+        oppRounds,
+        servedGuardNums,
+        servedSightIds,
+      });
+      // Reuse single-pass oracleReqTelemetry results (avoids running checkPlyRequiredVerses / checkSynerchomai4b twice)
+      const plyBlocks = parsePlyAnswerBlocks(finalText);
+      matt118SpiritCount = plyBlocks.filter(b => b.ref === 'Matthew 1:18' && isMatt118SpiritOriginBlock(b)).length;
+      directReq = oracleReqTelemetry.findings;
+      directSyn4b = oracleReqTelemetry.synerchomai_4b;
+
+      if (roundKey === 'D3') {
+        cr3OverreachFindings = checkCr3PremiseOverreach(finalText);
+      }
+
+      if (roundKey === 'D4') {
+        const pressedAll = computePressedWithR3(oppRounds, cp.rounds.CR3 || '');
+        const openAfterD4 = computeOpenPressesWithR3(oppRounds, finalText, cp.rounds.CR3 || '');
+        if (pressedAll.length > 0 && openAfterD4.length > 0 && cp.flags.ply_resend) {
+          d4UnaddressedCount = openAfterD4.length;
+        }
+      }
+    }
+
+    // Wave E v2 (`WALL-14784 P3`, strictly list-only `resend: false`): detect new verses introduced in D4
+    const closeNewRefs =
+      roundKey === 'D4'
+        ? auditCloseNewVerses(finalText, [
+            cp.rounds.CR1 || '',
+            cp.rounds.CR2 || '',
+            cp.rounds.CR3 || '',
+            cp.rounds.DR1 || '',
+            cp.rounds.DR2 || '',
+            cp.rounds.DR3 || '',
+          ]).newRefs
+        : [];
+
+    if (
+      directReq.length ||
+      directSyn4b.length ||
+      cr3OverreachFindings.length ||
+      sight1826Findings.length ||
+      sight32SpanFindings.length ||
+      closeNewRefs.length
+    ) {
+      const reqDetails = directReq.map(f => `${f.rule}@${f.ref}:${f.missing.join(',')}`).join('; ');
+      const synDetails = directSyn4b.map(f => `${f.rule}@${f.ref}${f.missing?.length ? ':' + f.missing.join(',') : ''}`).join('; ');
+      const cr3Details = cr3OverreachFindings.map(f => `P${f.premise}:${f.tokens.join(',')}`).join('; ');
+      const s1826Details = sight1826Findings
+        .map(f => {
+          const tags = [
+            ...f.missing_refs,
+            ...(!f.paired_luke134_135 ? ['split_luke134_135'] : []),
+            ...(!f.has_l4_with_l1_l3 ? ['missing_l4_footing'] : []),
+          ];
+          return `${f.ref}:${tags.join(',')}`;
+        })
+        .join('; ');
+      const s32SpanMissing = sight32SpanFindings.filter(f => f.missing_refs.length > 0);
+      const s32D4SpiritMissing = sight32SpanFindings.filter(f => f.d4_spirit_missing);
+      const s32FenceWarns = sight32SpanFindings.filter(f => f.fence_imperfect_warn);
+      const extraParts: string[] = [];
+      if (cr3OverreachFindings.length) {
+        extraParts.push(`cr3_overreach=${cr3OverreachFindings.length} [${cr3Details}]`);
+      }
+      if (sight1826Findings.length) {
+        extraParts.push(`sight1826_missing=${sight1826Findings.length} [${s1826Details}]`);
+      }
+      if (s32SpanMissing.length) {
+        const det = s32SpanMissing.map(f => `${f.head}:${f.missing_refs.join(',')}`).join('; ');
+        extraParts.push(`sight32_span_missing=${s32SpanMissing.length} [${det}]`);
+      }
+      if (s32D4SpiritMissing.length) {
+        const det = s32D4SpiritMissing.map(f => f.head).join('; ');
+        extraParts.push(`sight32_d4_spirit_missing=${s32D4SpiritMissing.length} [${det}]`);
+      }
+      if (s32FenceWarns.length) {
+        const det = s32FenceWarns.map(f => f.head).join('; ');
+        extraParts.push(`sight32_fence_warn=${s32FenceWarns.length} [${det}]`);
+      }
+      if (closeNewRefs.length) {
+        extraParts.push(`close_new_verses=${closeNewRefs.length} [${closeNewRefs.join(',')}]`);
+      }
+      telemetryNote = `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}${extraParts.length ? `; ${extraParts.join('; ')}` : ''}]`;
+    }
+  }
+
+  return {
+    oracleReqTelemetry,
+    cr3OverreachFindings,
+    sight1826Findings,
+    sight32SpanFindings,
+    d4UnaddressedCount,
+    telemetryNote,
   };
 }
 
@@ -1826,11 +1894,15 @@ export function auditSynthesisChecksSK(
   }
 
   // S-I & S-J: quoted phrases in synthesis attributed to wrong side or standing in neither side
-  // Wave D (`BUG-TS5-4` / `WALL-14742..14744`): recognize `defense`/`challenge` as side nouns,
-  // skip lines negating the other side (`no item/press ... challenger`), and skip negated S-J
-  // mentions (`does not appear`, `never appears`, `absent from`).
-  const defLow = defRaw.toLowerCase();
-  const chalLow = chalRaw.toLowerCase();
+  // Wave D (`BUG-TS5-4` / `WALL-14742..14744`) + Wave E (`BUG-TS6-4`):
+  // - Normalize KJV italic brackets `[...]` before matching so `"blessed is the fruit of thy womb"`
+  //   matches Defender's `"blessed [is] the fruit of thy womb"` cleanly (eliminating Run 6 S-I FP).
+  // - Match balanced quote spans `[^"\u201d\n]+` first, then filter `24..140` chars, so a >140-char
+  //   quote never causes its closing `"` to pair with the next quote's opening `"` (Run 6 S-J FP).
+  const normSynthQuote = (s: string): string =>
+    s.toLowerCase().replace(/[\[\]]/g, '').replace(/\s+/g, ' ').trim();
+  const defLow = normSynthQuote(defRaw);
+  const chalLow = normSynthQuote(chalRaw);
   for (const l of lines) {
     const hasDefWord = /\bdefen(?:der|se)\b/i.test(l);
     const hasChalWord = /\bchalleng(?:er|e)\b/i.test(l);
@@ -1841,9 +1913,10 @@ export function auditSynthesisChecksSK(
       !/\bno\s+(?:item|press)\b[^.\n]{0,30}\bchallenger\b/i.test(l);
     if (!isDefLine && !isChalLine) continue;
     const isNegatedAbsence = /\b(?:does\s+not\s+appear|never\s+appears?|nowhere\s+appears?|absent\s+from)\b/i.test(l);
-    for (const qm of l.matchAll(/["\u201c]([^"\u201d]{24,140})["\u201d]/g)) {
+    for (const qm of l.matchAll(/["\u201c]([^"\u201d\n]+)["\u201d]/g)) {
       const q = qm[1].trim();
-      const ql = q.toLowerCase().slice(0, 48);
+      if (q.length < 24 || q.length > 140) continue;
+      const ql = normSynthQuote(q).slice(0, 48);
       const inD = defLow.includes(ql);
       const inC = chalLow.includes(ql);
       if (isDefLine && !inD && inC) {
@@ -2902,21 +2975,55 @@ export async function stageGrounding(
         reason,
       });
     }
-    // L2C.claims DIFFERS check (e.g., "H5959: 7 verses" / "G4905: 32 KJV rows" / "synerchomai ... 30 of 32 rows")
-    // Wave B v3 (`WALL-14695 (b)` + `WALL-14696 N5`) + Wave D (`WALL-14742 B2`):
-    // allow optional qualifier before unit, expand window to 120 chars, check total Y in `X of Y`
-    // (never subset X), and resolve lemma-only claims via per-round lemma->Strong map.
+    // L2C.claims DIFFERS check (e.g., "H5959: 7 verses" / "G4905: 32 KJV rows" / "Thirty of the 32 KJV verses")
+    // Wave B v3 (`WALL-14695 (b)` + `WALL-14696 N5`) + Wave D (`WALL-14742 B2`) + Wave E (`BUG-TS6-6` / `DEF-WE-1`):
+    // - Ignore `claimed <= 0` (`zero` is never a Strong's canon total; eliminates TS4 CR1:37 FP).
+    // - Bound Pass 1/2 so matches NEVER cross `;` or another Strong's number `[GH]\d{2,5}`
+    //   (eliminates TS5 CR3:191 & TS4 CR1:221 cross-tag bleeds).
+    // - Allow spelled-out English numbers in the subset `X` of `X of [the] Y` (e.g. "Thirty of the 32 KJV verses");
+    //   for the total `Y`, accept digits (not preceded by `these`/`those`) or spelled-out totals ONLY with an
+    //   explicit canon qualifier (`KJV|NT|OT|canon|Bible|total`), never bare single-verse `"stands four times"`.
+    // - Pass 3 requires explicit anaphoric cue (`using|of|for this word`, `of the word`, `this Greek/Hebrew word`)
+    //   instead of bare `within350` (eliminates generic `[L3] across these 2 verses` FP).
     if (scFetchError == null) {
+      const WORD_NUMS: Record<string, number> = {
+        one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+        ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+        seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50,
+        sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+      };
+      const SPELLED_NUM_PAT =
+        '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[-\\s](?:one|two|three|four|five|six|seven|eight|nine))?)';
+      const SUBSET_NUM_PAT = `(?:\\d{1,4}|${SPELLED_NUM_PAT})`;
+      const parseNumOrWord = (raw: string): number | null => {
+        const s = String(raw || '').trim().toLowerCase();
+        if (/^\d+$/.test(s)) return Number(s);
+        if (s in WORD_NUMS) return WORD_NUMS[s];
+        const parts = s.split(/[-\s]+/);
+        if (parts.length === 2 && parts[0] in WORD_NUMS && parts[1] in WORD_NUMS) {
+          return WORD_NUMS[parts[0]] + WORD_NUMS[parts[1]];
+        }
+        return null;
+      };
       const seenCountClaim = new Set<string>();
+      const LEMMA_STOP = new Set([
+        'word', 'words', 'term', 'terms', 'verb', 'noun', 'form', 'root', 'text', 'case', 'line',
+        'verse', 'verses', 'name', 'names', 'sense', 'gloss', 'greek', 'hebrew', 'strong', 'strongs',
+        'number', 'clause', 'phrase', 'scripture', 'this', 'that', 'from', 'with', 'into', 'unto',
+        'also', 'only', 'both', 'each', 'same', 'then', 'when', 'here', 'there', 'said', 'made',
+        'have', 'been', 'were', 'they', 'them', 'their', 'your', 'which', 'where', 'what', 'whom',
+        'whose', 'know', 'knew', 'come', 'born', 'seed', 'wife', 'child', 'father', 'mother',
+      ]);
       const roundLemmaToStrong = new Map<string, string>();
       for (const lm of txt.matchAll(/\b([a-zA-Z][a-zA-Z\u00C0-\u024F\u1E00-\u1EFF'-]{2,28})\s*\(\s*([GH]\d{2,5})\s*\)/g)) {
         const key = normLemma(lm[1]);
         const sn = lm[2].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
-        if (key && countByStrong.has(sn) && !roundLemmaToStrong.has(key)) {
+        if (key && key.length >= 4 && !LEMMA_STOP.has(key) && countByStrong.has(sn) && !roundLemmaToStrong.has(key)) {
           roundLemmaToStrong.set(key, sn);
         }
       }
-      const recordCountClaim = (sn: string, claimed: number, unitWord: string) => {
+      const recordCountClaim = (sn: string, claimed: number | null, unitWord: string) => {
+        if (claimed == null || !Number.isFinite(claimed) || claimed <= 0) return;
         const unit = /token|time|occurrence/i.test(unitWord) ? 'tokens' : 'verses';
         const dedupKey = `${rk}|${sn}|${claimed}|${unit}`;
         if (seenCountClaim.has(dedupKey)) return;
@@ -2930,22 +3037,70 @@ export async function stageGrounding(
           l2CountClaims.push({ round: rk, strong: sn, claimed, actual, unit, status: 'DIFFERS' });
         }
       };
-      // Pass 1: explicit Strong's number within 120 chars on same line/sentence
-      for (const cm of txt.matchAll(
-        /\b([GH]\d{2,5})\b[^.\n]{0,120}?(?:\b\d{1,4}\s+of\s+(?:the\s+)?)?\b(\d{1,4})\s+(?:(?:KJV|NT|OT|canon(?:ical)?|Bible)\s+)?(verses?|rows?|occurrences?|times?|tokens?)\b/gi,
-      )) {
+      // Total Y: either digits `\d{1,4}` (not preceded by `these`/`those`) with optional canon qualifier,
+      // OR spelled-out total ONLY with an explicit canon qualifier (`KJV|NT|OT|canon|Bible|total`).
+      const UNIT_PAT = '(verses?|rows?|occurrences?|times?|tokens?)';
+      const QUAL_PAT = '(?:KJV|NT|OT|canon(?:ical)?|Bible|total)';
+      const countTailPat =
+        `(?:\\b${SUBSET_NUM_PAT}\\s+of\\s+(?:the\\s+)?)?` +
+        `(?<!\\b(?:these|those)\\s+)` +
+        `(?:\\b(\\d{1,4})\\s+(?:${QUAL_PAT}\\s+)?${UNIT_PAT}|\\b(${SPELLED_NUM_PAT})\\s+${QUAL_PAT}\\s+${UNIT_PAT})\\b`;
+      const safeGap = '(?:(?!\\b[GH]\\d{2,5}\\b)[^.;\\n]){0,200}?';
+      // Pass 1: explicit Strong's number within same clause (never crossing `;` or another Strong's tag)
+      const p1Re = new RegExp(`\\b([GH]\\d{2,5})\\b${safeGap}${countTailPat}`, 'gi');
+      for (const cm of txt.matchAll(p1Re)) {
         const sn = cm[1].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
-        recordCountClaim(sn, Number(cm[2]), cm[3]);
+        const numRaw = cm[2] || cm[4];
+        const unitRaw = cm[3] || cm[5];
+        recordCountClaim(sn, parseNumOrWord(numRaw), unitRaw);
       }
-      // Pass 2: lemma-only count claim resolved via roundLemmaToStrong (e.g. "synerchomai, as served, is 30 of 32 rows")
+      // Pass 2: lemma-only count claim resolved via roundLemmaToStrong within same clause
       if (roundLemmaToStrong.size > 0) {
         for (const [lemKey, sn] of roundLemmaToStrong.entries()) {
           const lemRe = new RegExp(
-            `\\b${lemKey}[a-z\\u00C0-\\u024F]{0,4}\\b[^.\\n]{0,120}?(?:\\b\\d{1,4}\\s+of\\s+(?:the\\s+)?)?\\b(\\d{1,4})\\s+(?:(?:KJV|NT|OT|canon(?:ical)?|Bible)\\s+)?(verses?|rows?|occurrences?|times?|tokens?)\\b`,
+            `\\b${lemKey}[a-z\\u00C0-\\u024F]{0,4}\\b${safeGap}${countTailPat}`,
             'gi',
           );
           for (const lm of txt.matchAll(lemRe)) {
-            recordCountClaim(sn, Number(lm[1]), lm[2]);
+            const numRaw = lm[1] || lm[3];
+            const unitRaw = lm[2] || lm[4];
+            recordCountClaim(sn, parseNumOrWord(numRaw), unitRaw);
+          }
+        }
+      }
+      // Pass 3 (Wave E `BUG-TS6-6` / `DEF-WE-1`): block-level anaphoric count claim (e.g. CR1:35
+      // `"Thirty of the 32 KJV verses using this word"`) resolved to the nearest preceding unique
+      // `[L2]` Strong's tag in the same section block. Requires explicit anaphoric word cue.
+      const sectionBlocks = txt.split(/\n(?=\s*(?:#{1,4}\s+|LINK\s+\d+\b|ANSWER\s*:))/i);
+      const p3Re = new RegExp(countTailPat, 'gi');
+      for (const block of sectionBlocks) {
+        const blockLines = block.split(/\r?\n/);
+        let lastL2Strong: string | null = null;
+        for (const bln of blockLines) {
+          if (/\[L2\]/i.test(bln)) {
+            const tags = [...bln.matchAll(/\b([GH]\d{2,5})\b/gi)].map(m =>
+              m[1].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2'),
+            );
+            const countedTags = tags.filter(t => countByStrong.has(t));
+            if (countedTags.length === 1) {
+              lastL2Strong = countedTags[0];
+            } else if (countedTags.length > 1) {
+              lastL2Strong = null;
+            }
+          }
+          if (lastL2Strong) {
+            const isAnaphoric =
+              /\b(?:using|of|for)\s+this\s+word\b|\bof\s+the\s+word\b|\bthis\s+(?:Greek|Hebrew)\s+word\b/i.test(
+                bln,
+              );
+            if (isAnaphoric) {
+              p3Re.lastIndex = 0;
+              for (const pm of bln.matchAll(p3Re)) {
+                const numRaw = pm[1] || pm[3];
+                const unitRaw = pm[2] || pm[4];
+                recordCountClaim(lastL2Strong, parseNumOrWord(numRaw), unitRaw);
+              }
+            }
           }
         }
       }
@@ -2959,17 +3114,28 @@ export async function stageGrounding(
         reason: `${binding.unbound_count} unbound [L2] tag(s) without verse ref in block`,
       });
     }
-    // pkgSPC (ASK 279): testament-mismatched Strong's & place/form checks
+    // pkgSPC (ASK 279) + Wave E (`BUG-TS6-5`): complete 39 OT books + 27 NT books so Ruth &
+    // all other OT books never trigger false `Hebrew H-number on NT-only [L2] line` findings.
+    const OT_BOOK_REF_RE =
+      /\b(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|[12]\s+Samuel|[12]\s+Kings|[12]\s+Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Song\s+of\s+Solomon|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi)\s+\d+:\d+/i;
+    const NT_BOOK_REF_RE =
+      /\b(?:Matthew|Mark|Luke|John|Acts|Romans|[12]\s+Corinthians|Galatians|Ephesians|Philippians|Colossians|[12]\s+Thessalonians|[12]\s+Timothy|Titus|Philemon|Hebrews|James|[12]\s+Peter|[1-3]\s+John|Jude|Revelation)\s+\d+:\d+/i;
     for (const ln of txt.split(/\r?\n/)) {
       if (!/\[L2\]/i.test(ln)) continue;
-      if (/\b(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Isaiah|Psalms?|2\s+Samuel|Jeremiah|Ezekiel|Daniel|Hosea|Joel|Amos|Micah|Zechariah|Malachi|Proverbs|Job)\s+\d+:\d+/i.test(ln) && /\bG\d{2,5}\b/.test(ln) && !/\b(?:Matthew|Mark|Luke|John|Acts|Romans|Hebrews|Galatians|Corinthians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|James|Peter|Jude|Revelation)\s+\d+:\d+/i.test(ln)) {
+      if (OT_BOOK_REF_RE.test(ln) && /\bG\d{2,5}\b/.test(ln) && !NT_BOOK_REF_RE.test(ln)) {
         pkgSpcFindings.push(`${rk}: Greek G-number on OT-only [L2] line`);
       }
-      if (/\b(?:Matthew|Mark|Luke|John|Acts|Romans|Hebrews|Galatians|1\s+Corinthians|2\s+Corinthians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|James|Peter|Jude|Revelation)\s+\d+:\d+/i.test(ln) && /\bH\d{2,5}\b/.test(ln) && !/\b(?:Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Isaiah|Psalms?|2\s+Samuel|Jeremiah|Ezekiel|Daniel|Hosea|Joel|Amos|Micah|Zechariah|Malachi|Proverbs|Job)\s+\d+:\d+/i.test(ln)) {
+      if (NT_BOOK_REF_RE.test(ln) && /\bH\d{2,5}\b/.test(ln) && !OT_BOOK_REF_RE.test(ln)) {
         pkgSpcFindings.push(`${rk}: Hebrew H-number on NT-only [L2] line`);
       }
     }
   }
+  // Wave E v2 (`WALL-14784 P5/B1`): verify quoted [L2] Strong's glosses against served lexicon_words
+  const glossAudit =
+    lxFetchError == null && lxByStrong.size > 0
+      ? auditL2QuotedGlosses(roundPairsAll, lxByStrong)
+      : { glossRows: [], discrepancyLines: [] };
+
   const notCountedL2 = formatNotCountedL2Tags(l2TagItems);
   const countedL2 = l2TagItems.filter(t => t.status === 'COUNTED').length;
   const notCheckedL2 = l2TagItems.filter(t => t.status === 'NOT CHECKED').length;
@@ -2984,6 +3150,11 @@ export async function stageGrounding(
   }
   if (notCountedL2.length) {
     l2chkLines.push('NOT COUNTED [L2] TAGS:\n' + notCountedL2.map(s => '- ' + s).join('\n'));
+  }
+  if (glossAudit.discrepancyLines.length) {
+    l2chkLines.push(
+      'L2 GLOSS CHECK DISCREPANCIES:\n' + glossAudit.discrepancyLines.slice(0, 16).map(s => '- ' + s).join('\n'),
+    );
   }
   if (scFetchError != null) {
     l2chkLines.push(`L2 COUNT CLAIMS: NOT CHECKED (readStrongCounts fetch failed: ${scFetchError})`);
@@ -3101,12 +3272,37 @@ export async function stageGrounding(
         unbound_cr4: l2Cr4.unbound_count,
         unbound_dr4: l2Dr4.unbound_count,
         items: l2TagItems as unknown as Array<Record<string, unknown>>,
-        // Stored for Wave 2 Panel Build injection
+        // Stored for Wave 2 Panel Build injection (`stages_panel.ts:568` `buildL2WordCheckBlock`)
         ...({
           l2chk_block: l2chkBlock,
           not_counted: notCountedL2,
           not_checked: notCheckedL2,
           pkg_spc: pkgSpcFindings,
+          tags: l2TagItems.map(t => ({
+            side: /^DR/i.test(t.round) ? 'CHALLENGER' : 'DEFENDER',
+            round: t.round,
+            status: t.status,
+            why: t.reason,
+            words: t.words.map(w => ({ w: w.w })),
+          })),
+          counts: l2CountClaims.map(c => ({
+            side: /^DR/i.test(c.round) ? 'CHALLENGER' : 'DEFENDER',
+            round: c.round,
+            said: `${c.strong}: ${c.claimed} ${c.unit}`,
+            num: c.actual,
+            status: c.status,
+          })),
+          gloss: glossAudit.glossRows.map(g => ({
+            side: /^DR/i.test(g.round) ? 'CHALLENGER' : 'DEFENDER',
+            round: g.round,
+            num: g.strong,
+            word: g.word,
+            status: g.status,
+            quote: g.quoted,
+            missing: g.missing,
+            added: g.added,
+            entry: g.record_gloss,
+          })),
           ...(owFetchError ? { ow_fetch_error: owFetchError } : {}),
           ...(scFetchError ? { sc_fetch_error: scFetchError } : {}),
         } as Record<string, unknown>),
@@ -3674,8 +3870,11 @@ const E_SYN_RULES =
   'Reply with exactly one line per answer id:\n' +
   'ENFORCER: <id> -- AGREE | DISAGREE | NO ANSWER -- RIGHT: TRUE | OVERSTATED -- <one sentence quoting the deciding words>';
 
-function closeEnforcerLayoutForSeat(fam: string | null | undefined): '2msg' | '4msg' {
-  return String(fam || '').trim().toLowerCase() === 'grok' ? '4msg' : '2msg';
+function closeEnforcerLayoutForSeat(_fam: string | null | undefined): '2msg' | '4msg' {
+  // Wave E (xAI `/v1/responses` migration): Grok uses clean `2msg` (`instructions` + `input`),
+  // dropping the legacy synthetic `4msg` assistant ack turn so `instructions` is 100% byte-identical
+  // across Def/Chal Close Enforcer and `JUDGE_CONTRADICTION`.
+  return '2msg';
 }
 
 function defaultEnforcerState(cp: DebateCheckpoint): NonNullable<DebateCheckpoint['enforcer_state']> {

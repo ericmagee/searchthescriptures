@@ -171,6 +171,64 @@ function envelope(seat: string, j: unknown, rt: string): { text: string; finish:
       if (t) return { text: t, finish: (candidates[0].finishReason as string | null) || null };
     }
   }
+  if (rec && (Array.isArray(rec.output) || typeof rec.output_text === 'string')) {
+    const statusStr = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
+    const incDet =
+      rec.incomplete_details && typeof rec.incomplete_details === 'object'
+        ? (rec.incomplete_details as Record<string, unknown>)
+        : null;
+    const incReason = typeof incDet?.reason === 'string' && incDet.reason ? incDet.reason : null;
+    const finish =
+      statusStr === 'incomplete'
+        ? incReason || 'incomplete'
+        : statusStr === 'completed'
+          ? 'stop'
+          : statusStr || null;
+    if (statusStr === 'failed') {
+      throw new ContractError(
+        422,
+        'FAIL_CLOSED',
+        'FAIL-CLOSED: seat "' + seat + '" Responses API returned status=failed. NO ROW IS WRITTEN.' + rt,
+      );
+    }
+    const outItems = Array.isArray(rec.output) ? (rec.output as Array<Record<string, unknown>>) : [];
+    const parts: string[] = [];
+    for (const item of outItems) {
+      if (!item || typeof item !== 'object' || item.type !== 'message' || !Array.isArray(item.content)) continue;
+      for (const p of item.content as Array<Record<string, unknown>>) {
+        if (p && typeof p === 'object' && (p.type === 'output_text' || p.type === 'text') && typeof p.text === 'string') {
+          parts.push(p.text);
+        }
+      }
+    }
+    const txt = parts.length > 0 ? parts.join('') : typeof rec.output_text === 'string' ? rec.output_text : '';
+    if (txt.trim()) {
+      return { text: txt, finish };
+    }
+    const u = (rec.usage || {}) as {
+      output_tokens?: unknown;
+      output_tokens_details?: { reasoning_tokens?: unknown };
+      input_tokens?: unknown;
+    };
+    const v = (x: unknown): string => (x === undefined || x === null ? 'not given' : Number(x).toLocaleString('en-US'));
+    throw new ContractError(
+      422,
+      'FAIL_CLOSED',
+      'FAIL-CLOSED: seat "' +
+        seat +
+        '" returned no text: status ' +
+        (statusStr || 'not given') +
+        (incReason ? ' (' + incReason + ')' : '') +
+        '; output tokens ' +
+        v(u.output_tokens) +
+        ' (reasoning ' +
+        v(u.output_tokens_details && u.output_tokens_details.reasoning_tokens) +
+        '); input tokens ' +
+        v(u.input_tokens) +
+        '. NO ROW IS WRITTEN.' +
+        rt,
+    );
+  }
   const c0 = choices ? choices[0] : null;
   if (c0 && c0.message && typeof (c0.message as Record<string, unknown>).content !== 'string') {
     const u = (rec?.usage || {}) as {
@@ -295,6 +353,15 @@ function classify(seat: string, raw: unknown, rt: string): ClassifyOutcome {
       kind,
       detail: det,
       msg: 'FAIL-CLOSED: seat "' + seat + '" judge call failed (' + kind + '): ' + det + rt,
+    };
+  }
+  if (r && typeof r.status === 'string' && r.status.toLowerCase() === 'failed') {
+    const det = 'Responses API status=failed';
+    return {
+      ok: false,
+      kind: 'error',
+      detail: det,
+      msg: 'FAIL-CLOSED: seat "' + seat + '" judge call failed (error): ' + det + rt,
     };
   }
   try {
@@ -470,10 +537,14 @@ export function runPanelCheck(input: PanelCheckInput): PanelCheckOutputItem[] {
       const choices = Array.isArray(j.choices) ? (j.choices as Array<Record<string, unknown>>) : null;
       const ch = choices && choices[0] ? choices[0] : null;
       const chMsg = ch && (ch.message as Record<string, unknown> | undefined);
+      const hasRespOut = Array.isArray(j.output) || typeof j.output_text === 'string';
+      const respFailed = typeof j.status === 'string' && j.status.toLowerCase() === 'failed';
       const empty =
         !j.error &&
+        !respFailed &&
         (Object.keys(j).length === 0 ||
           Boolean(ch && !(chMsg && typeof chMsg.content === 'string' && chMsg.content.trim())) ||
+          Boolean(hasRespOut && !(t0 != null && String(t0).trim())) ||
           (typeof j.data === 'string' && !j.data.trim()) ||
           (t0 != null && !String(t0).trim()));
       const st = (() => {

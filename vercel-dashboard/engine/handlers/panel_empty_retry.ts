@@ -159,12 +159,26 @@ function spliceQrTail(body: Record<string, unknown>, txt: string): Record<string
 
 function pickProviderError(r: Record<string, unknown>): unknown {
   if (r.error) return r.error;
+  if (typeof r.status === 'string' && r.status.toLowerCase() === 'failed') {
+    return { message: 'Responses API status=failed', status: 'failed' };
+  }
   const choices = Array.isArray(r.choices) ? (r.choices as Array<Record<string, unknown>>) : null;
   if (choices && choices[0] && choices[0].error) return choices[0].error;
   return null;
 }
 
 function responseHasText(r: Record<string, unknown>): boolean {
+  if (Array.isArray(r.output)) {
+    for (const item of r.output as Array<Record<string, unknown>>) {
+      if (!item || typeof item !== 'object' || item.type !== 'message' || !Array.isArray(item.content)) continue;
+      for (const p of item.content as Array<Record<string, unknown>>) {
+        if (p && typeof p === 'object' && (p.type === 'output_text' || p.type === 'text') && typeof p.text === 'string' && p.text.trim()) {
+          return true;
+        }
+      }
+    }
+  }
+  if (typeof r.output_text === 'string' && r.output_text.trim()) return true;
   const choices = Array.isArray(r.choices) ? (r.choices as Array<Record<string, unknown>>) : null;
   if (choices && choices[0] && choices[0].message) {
     const c = (choices[0].message as Record<string, unknown>).content;
@@ -226,13 +240,19 @@ export function planPanelEmptyRetries(input: PanelEmptyRetryPrepInput): PanelEmp
 
     const choices = Array.isArray(r.choices) ? (r.choices as Array<Record<string, unknown>>) : null;
     const cands = Array.isArray(r.candidates) ? (r.candidates as Array<Record<string, unknown>>) : null;
+    const incDet =
+      r.incomplete_details && typeof r.incomplete_details === 'object'
+        ? (r.incomplete_details as Record<string, unknown>)
+        : null;
+    const respStatus = typeof r.status === 'string' ? r.status.toLowerCase() : '';
     const fr = String(
       (choices && choices[0] && choices[0].finish_reason) ||
         (cands && cands[0] && cands[0].finishReason) ||
+        (respStatus === 'incomplete' ? incDet?.reason || 'incomplete' : '') ||
         '',
     ).toLowerCase();
-    // WALL-14197 5a: length/MAX_TOKENS exhaustions skip retry straight to reserve.
-    if (fr === 'length' || fr === 'max_tokens') continue;
+    // WALL-14197 5a: length/MAX_TOKENS/max_output_tokens exhaustions skip retry straight to reserve.
+    if (fr === 'length' || fr === 'max_tokens' || fr === 'max_output_tokens' || fr === 'incomplete') continue;
     if (responseHasText(r)) continue;
 
     const jd = judges[slot - 1] || ({} as PanelJudgeBuildSlot);
@@ -294,6 +314,7 @@ export function collectPanelEmptyRetries(input: PanelEmptyRetryCollectInput): Pa
         typeof r2 === 'object' &&
         (r2.id ||
           r2.responseId ||
+          Array.isArray(r2.output) ||
           Array.isArray(r2.choices) ||
           Array.isArray(r2.candidates) ||
           r2.usage ||
