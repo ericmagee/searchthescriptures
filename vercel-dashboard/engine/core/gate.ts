@@ -746,28 +746,17 @@ function bnsFactHit(txt: string, fc: BnsFactSpec): boolean {
     );
   const wordSet = new Set(bnsNorm(cln).split(' ').filter(Boolean));
   const cw = [...new Set(bnsNorm(ft).split(' ').filter(w => w.length > 3 && !BNS_STOP.has(w)))];
-  const nm = [
-    ...new Set(
-      (Array.isArray(fc.names) && fc.names.length > 0
-        ? fc.names
-        : [...ft.replace(/["\u201c\u201d]/g, ' ').matchAll(/\b([A-Z][a-z]+)(?:['\u2019]s)?\b/g)].map(
-            m => m[1],
-          )
-      )
-        .map(w => w.toLowerCase())
-        .filter(w => !BNS_STOP.has(w)),
-    ),
-  ];
+  const nm = (
+    Array.isArray(fc.names) && fc.names.length > 0
+      ? fc.names
+      : [...ft.replace(/["\u201c\u201d]/g, ' ').matchAll(/\b([A-Z][a-z]+)(?:['\u2019]s)?\b/g)].map(
+          m => m[1],
+        )
+  )
+    .map(w => w.toLowerCase())
+    .filter(w => !BNS_STOP.has(w));
   const sh = cw.filter(w => wordSet.has(w));
-  if (nm.length > 0) {
-    // Wave E (`BUG-TS6-1`): require ALL proper names when `nm.length >= 2` (and the proper name
-    // when `nm.length === 1`), PLUS at least one non-name predicate content word when present.
-    const allNamesHit = nm.every(w => wordSet.has(w));
-    if (!allNamesHit) return false;
-    const pred = cw.filter(w => !nm.includes(w));
-    if (pred.length > 0) return pred.some(w => wordSet.has(w));
-    return sh.length >= Math.min(2, cw.length);
-  }
+  if (nm.length > 0) return sh.length >= 2 && sh.some(w => nm.includes(w));
   return cw.length > 0 ? sh.length >= Math.min(2, cw.length) : true;
 }
 

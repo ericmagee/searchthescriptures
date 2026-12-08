@@ -590,7 +590,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
 
 export const SHEET_CAP_V = 150;
 export const SHEET_CAP_C = 24000;
-export const L2_SHEET_CAP_C = 26000;
+export const L2_SHEET_CAP_C = 40000;
 
 export function formatVerseSheet(
   rows: VerseRow[],
@@ -641,50 +641,180 @@ export function formatVerseSheet(
   );
 }
 
+function normL2SheetStrong(raw: unknown): string {
+  return String(raw || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+}
+
+/**
+ * Symmetric, topic-neutral port of live n8n `Shared Library` `L2C.isFunc`:
+ * identifies articles, conjunctions, prepositions, pronouns, and non-negation particles
+ * so noisy function-word glosses do not starve substantive words on the `[L2] SHEET`.
+ * Preserves Greek/Hebrew negative particles (`PRT-N`, e.g. G3361 me / G3756 ou; Hebrew `Tn`)
+ * as substantive because negation particles are load-bearing in textual claims.
+ */
+function isL2SheetFunctionWord(row: Record<string, unknown>): boolean {
+  const m = String(row?.morph || '').trim();
+  if (!m) return false;
+  if (/^H/.test(m)) {
+    const sg = m.slice(1).split(/[\/\s]/).filter(x => x && !/^S/.test(x));
+    const main = sg[sg.length - 1] || '';
+    if (/^Tn\b/i.test(main)) return false;
+    return /^[TCRPc]/.test(main);
+  }
+  if (/^PRT-N\b/i.test(m)) return false;
+  return /^(?:T|CONJ|COND|PREP|PRT|INJ|P|R|C|D|K|I|X|Q|F|S)$/.test(m.split(/[\s-]/)[0]);
+}
+
 export function formatL2Sheet(
   owRows: Array<Record<string, unknown>>,
   lxRows: Array<Record<string, unknown>>,
   keepStrongs: string[] = [],
+  capChars: number = L2_SHEET_CAP_C,
 ): string {
   if (!owRows.length && !lxRows.length) return '';
   const lexMap = new Map<string, Record<string, unknown>>();
   for (const lx of lxRows) {
-    const sn = String(lx.strongs_number || '').toUpperCase();
-    if (sn) lexMap.set(sn, lx);
+    const sn = normL2SheetStrong(lx?.strongs_number);
+    if (sn && !lexMap.has(sn)) lexMap.set(sn, lx);
   }
+
   const lines: string[] = [];
   const seenLex = new Set<string>();
+  const leftOff: string[] = [];
+  const leftOffSet = new Set<string>();
+  const noLex: string[] = [];
+  const noLexSet = new Set<string>();
   let chars = 0;
-  const pushLine = (ln: string): boolean => {
-    if (chars + ln.length + 1 > L2_SHEET_CAP_C) return false;
+
+  const pushLine = (sn: string, ln: string): boolean => {
+    if (chars + ln.length + 1 > capChars) {
+      if (!leftOffSet.has(sn)) {
+        leftOffSet.add(sn);
+        leftOff.push(sn);
+      }
+      return false;
+    }
     lines.push(ln);
     chars += ln.length + 1;
     return true;
   };
-  for (const sn of keepStrongs) {
-    const key = sn.toUpperCase();
-    const lx = lexMap.get(key);
-    if (!lx || seenLex.has(key)) continue;
+
+  // Tier 1: Strong's numbers explicitly named in prior debate prose (always prioritized, incl. function words).
+  for (const rawSn of keepStrongs) {
+    const key = normL2SheetStrong(rawSn);
+    if (!key || seenLex.has(key)) continue;
     seenLex.add(key);
-    const gloss = String(lx.anchor_gloss || lx.definition || lx.kjv_def || '').trim();
+    const lx = lexMap.get(key);
+    if (!lx) {
+      if (!/^H9\d{3}$/.test(key) && key !== 'G0' && !noLexSet.has(key)) {
+        noLexSet.add(key);
+        noLex.push(key);
+      }
+      continue;
+    }
+    const gloss = String(lx.anchor_gloss || lx.gloss || lx.definition || lx.kjv_def || '').trim();
     const tr = String(lx.transliteration || lx.lemma || '').trim();
-    if (!pushLine(key + (tr ? ' ' + tr : '') + ': ' + gloss)) break;
+    pushLine(key, key + (tr ? ' ' + tr : '') + ': ' + gloss);
   }
+
+  // Group owRows by Strong's number (to detect all-function-word lemmas matching live n8n `byN[n].every(isFunc)`)
+  // and by verse key (for round-robin fairness so alphabetical book order never starves later books like Matthew..Revelation).
+  const bySn = new Map<string, Array<Record<string, unknown>>>();
+  const verseOrder: string[] = [];
+  const byVerse = new Map<string, Array<Record<string, unknown>>>();
   for (const w of owRows) {
-    const sn = String(w.strongs_number || '').toUpperCase();
+    const sn = normL2SheetStrong(w?.strongs_number);
+    if (!sn) continue;
+    const arr = bySn.get(sn);
+    if (arr) arr.push(w);
+    else bySn.set(sn, [w]);
+
+    const vKey =
+      w.book && w.chapter != null && w.verse != null
+        ? `${String(w.book)} ${String(w.chapter)}:${String(w.verse)}`
+        : '__noref__';
+    let vArr = byVerse.get(vKey);
+    if (!vArr) {
+      vArr = [];
+      byVerse.set(vKey, vArr);
+      verseOrder.push(vKey);
+    }
+    vArr.push(w);
+  }
+
+  // Interleave rows round-robin across distinct cited verses so every verse gets substantive entries fairly.
+  const interleavedOw: Array<Record<string, unknown>> = [];
+  let depth = 0;
+  let progressed = true;
+  while (progressed) {
+    progressed = false;
+    for (const vk of verseOrder) {
+      const vArr = byVerse.get(vk);
+      if (vArr && depth < vArr.length) {
+        interleavedOw.push(vArr[depth]);
+        progressed = true;
+      }
+    }
+    depth++;
+  }
+
+  // Tier 2: substantive (non-function-word) original_words entries, round-robin across cited verses.
+  let skippedFuncCount = 0;
+  const skippedFuncSeen = new Set<string>();
+  for (const w of interleavedOw) {
+    const sn = normL2SheetStrong(w?.strongs_number);
     if (!sn || seenLex.has(sn)) continue;
-    const lx = lexMap.get(sn);
-    if (!lx) continue;
+    const occ = bySn.get(sn) || [w];
+    if (occ.every(isL2SheetFunctionWord)) {
+      if (!skippedFuncSeen.has(sn)) {
+        skippedFuncSeen.add(sn);
+        skippedFuncCount++;
+      }
+      continue;
+    }
     seenLex.add(sn);
+    const lx = lexMap.get(sn);
+    if (!lx) {
+      if (!/^H9\d{3}$/.test(sn) && sn !== 'G0' && !noLexSet.has(sn)) {
+        noLexSet.add(sn);
+        noLex.push(sn);
+      }
+      continue;
+    }
     const ref = w.book && w.chapter != null && w.verse != null ? w.book + ' ' + w.chapter + ':' + w.verse + ' -- ' : '';
     const tr = String(w.transliteration || lx.transliteration || '').trim();
-    const gloss = String(lx.anchor_gloss || lx.definition || lx.kjv_def || '').trim();
-    if (!pushLine(ref + sn + (tr ? ' ' + tr : '') + ': ' + gloss)) break;
+    const gloss = String(lx.anchor_gloss || lx.gloss || lx.definition || lx.kjv_def || '').trim();
+    pushLine(sn, ref + sn + (tr ? ' ' + tr : '') + ': ' + gloss);
   }
-  if (!lines.length) return '';
+
+  // Fallback when called with lxRows directly and no owRows/keepStrongs.
+  if (!owRows.length && !keepStrongs.length) {
+    for (const lx of lxRows) {
+      const sn = normL2SheetStrong(lx?.strongs_number);
+      if (!sn || seenLex.has(sn)) continue;
+      seenLex.add(sn);
+      const tr = String(lx.transliteration || lx.lemma || '').trim();
+      const gloss = String(lx.anchor_gloss || lx.gloss || lx.definition || lx.kjv_def || '').trim();
+      pushLine(sn, sn + (tr ? ' ' + tr : '') + ': ' + gloss);
+    }
+  }
+
+  if (!lines.length && !leftOff.length && !noLex.length) return '';
+  const tailParts: string[] = [];
+  if (leftOff.length) {
+    tailParts.push(`over the ${capChars}-character [L2] sheet cap (${leftOff.length}): ${leftOff.join(', ')}`);
+  }
+  if (noLex.length) {
+    tailParts.push(`not in lexicon_words (${noLex.length}): ${noLex.join(', ')}`);
+  }
+  const funcNote =
+    skippedFuncCount > 0
+      ? ` (${skippedFuncCount} function words -- articles, conjunctions, prepositions, non-negation particles, pronouns -- omitted unless named in prose)`
+      : '';
   return (
-    "[L2] SHEET -- original words and lexicon entries read by the system from original_words and lexicon_words. Quote lexicon glosses verbatim:\n" +
-    lines.join('\n')
+    `[L2] SHEET -- original words and lexicon entries read by the system from original_words and lexicon_words${funcNote}. Quote lexicon glosses verbatim:\n` +
+    (lines.length ? lines.join('\n') : '(no lexicon entries fit within cap)') +
+    (tailParts.length ? '\nLEFT OFF: ' + tailParts.join('; ') + '.' : '')
   );
 }
 

@@ -164,13 +164,40 @@ test('WE-R1 (BUG-TS6-1): bnsRefuse allows Run 6 sol 75337 (G1 KEEP, 0 Mary) & 75
     'GROUND: [L1] Luke 1:34 "How shall this be, seeing I know not a man?"; [L3] Romans 1:3 "made of the seed of David according to the flesh" -- ' +
     'DECIDES [L4]: "Luke\'s answer to Mary\'s question in Luke 1:35 excludes marital begetting before the birth."';
 
-  // True positive: judge genuinely relies on Mary's descent from David
-  const trueBnsReliance =
-    'D6 vs C6: DEFENDER LINK BROKEN -- DECIDES [L4]: "Mary\'s descent from David supplies the seed of David without Joseph begetting the child."';
+  // True positives (WALL-14795 Item 6 / W4 F1): ALL FOUR restated reliance forms MUST be refused
+  const w1w4RelianceCases = [
+    'D6 vs C6: DEFENDER LINK BROKEN -- Mary is of the house of David.',
+    'D6 vs C6: DEFENDER LINK BROKEN -- the seed of David must come through Mary herself.',
+    "D6 vs C6: DEFENDER LINK BROKEN -- Mary's descent from David supplies the seed.",
+    'D6 vs C6: DEFENDER LINK BROKEN -- her descent from David supplies the seed.',
+  ];
 
   assert.equal(bnsRefuse(sol75337Original, bnsFacts), null, 'Run 6 sol 75337 (0 Mary) must NOT be refused');
   assert.equal(bnsRefuse(sol75336ChangeTo, bnsFacts), null, 'Run 6 sol 75336 (0 descent + KJV quote) must NOT be refused');
-  assert.notEqual(bnsRefuse(trueBnsReliance, bnsFacts), null, 'True reliance on Mary + David + descent MUST still be refused');
+  for (const rc of w1w4RelianceCases) {
+    assert.notEqual(bnsRefuse(rc, bnsFacts), null, `Restated BNS reliance MUST be refused: ${rc}`);
+  }
+
+  // Empirical check against verbatim Run 6 sol enforcer_log rows 75336 & 75337 when local snapshot is present
+  const run6LogPath = 'inputs/run_ts6/enforcer_log.json';
+  if (fs.existsSync(run6LogPath)) {
+    const log = JSON.parse(fs.readFileSync(run6LogPath, 'utf8')) as Array<{
+      id?: number;
+      flagged_line?: string;
+      full_reply?: string;
+    }>;
+    const r36 = log.find(r => r.id === 75336);
+    const r37 = log.find(r => r.id === 75337);
+    if (r37?.flagged_line) {
+      assert.equal(bnsRefuse(r37.flagged_line, bnsFacts, 'D6 vs C6'), null, 'Verbatim Run 6 sol 75337 must NOT be refused');
+    }
+    if (r36?.full_reply) {
+      const parsed36 = (JSON.parse(r36.full_reply) as { reasoning?: string }).reasoning || '';
+      const s7Line = parsed36.split('\n').find(l => l.includes('SENDBACK: S7')) || '';
+      assert.ok(s7Line.length > 0, 'Expected SENDBACK: S7 line in verbatim Run 6 sol 75336');
+      assert.equal(bnsRefuse(s7Line, bnsFacts, 'D6 vs C6'), null, 'Verbatim Run 6 sol 75336 S7 must NOT be refused');
+    }
+  }
 });
 
 // ============================================================================

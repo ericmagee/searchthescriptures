@@ -10,6 +10,7 @@
  * - WE-W6: P5/B5 + WALL-14792 Item 3 (W3 S4) strict in-block checkSight1826Luke134 (no sibling credit; Run 6 sibling split flags Luke 1:13,Luke 1:31)
  * - WE-W7: Rulings 382/383 isolation (plain Challenger csys byte-identical, neutral panel) & 04.0 zero reasoning keys
  * - WE-W8: Static hygiene across owned runtime files + this suite (0 CR, 0 em/en dashes, 0 node:* in runtime, 0 untracked paths)
+ * - WE-W9: WALL-14795 Item 8 formatL2Sheet (>26,000-char Run-6-sized input keeps all 6 Matt 1:19 Strong's; oversized input emits explicit LEFT OFF: line naming every omitted Strong's)
  */
 
 import crypto from 'node:crypto';
@@ -30,6 +31,8 @@ import {
   buildRoundUserPrompt,
   EXPECTED_PLAIN_CSYS_LENGTH,
   EXPECTED_PLAIN_CSYS_SHA256_16,
+  formatL2Sheet,
+  L2_SHEET_CAP_C,
   REV50_GUARDHOLD,
 } from '../prompts/intake_prompts.ts';
 import { PANEL_JUDGE_SYS_BASE } from '../prompts/panel_prompts.ts';
@@ -503,6 +506,135 @@ async function main(): Promise<void> {
       'WE-W8: All 3 owned Wave E v3 runtime files & phase11_wave_e_v0170_wall14784.test.ts pass static hygiene (0 CR, 0 em/en, 0 node:* in runtime, 0 DG leaks outside intake_prompts, 0 Spirit-origin, 0 untracked paths)',
       badRuntime.length === 0 && selfClean,
       `badRuntime=${badRuntime.join(',') || 'none'} selfClean=${selfClean}`,
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // WE-W9: WALL-14795 Item 8 formatL2Sheet (>26,000-char Run-6-sized input & explicit LEFT OFF:)
+  // -------------------------------------------------------------------------
+  console.log('\n9. WALL-14795 Item 8: formatL2Sheet Budget, Function-Word Filter & Explicit LEFT OFF: Line');
+  {
+    // (a) Large Run-6-sized input (>26,000 raw chars across alphabetical books before Matthew)
+    //     containing Matthew 1:19 MUST serve ALL SIX G1342, G3361, G2309, G435, G3856, G2977!
+    const owRows: Array<Record<string, unknown>> = [];
+    const lxRows: Array<Record<string, unknown>> = [];
+    const booksBeforeMatt = [
+      '1 Chronicles', '1 Corinthians', '1 Kings', '1 Samuel', '2 Kings', '2 Samuel',
+      'Acts', 'Colossians', 'Exodus', 'Galatians', 'Genesis', 'Hebrews', 'Isaiah', 'John', 'Luke', 'Mark',
+    ];
+    // Seed 70 noisy function words + 95 earlier-book content words (~31,000+ raw chars before Matthew!)
+    for (let i = 1; i <= 70; i++) {
+      const bk = booksBeforeMatt[i % booksBeforeMatt.length];
+      const sn = `G${8000 + i}`;
+      owRows.push({
+        book: bk,
+        chapter: 1,
+        verse: (i % 15) + 1,
+        transliteration: `funcword${i}`,
+        strongs_number: sn,
+        morph: i % 3 === 0 ? 'CONJ' : i % 3 === 1 ? 'T-NSM' : 'PREP',
+      });
+      lxRows.push({
+        strongs_number: sn,
+        transliteration: `funcword${i}`,
+        anchor_gloss: `function word filler entry ${i} with extended lexicographical notes for budgeting verification across long debate transcripts.`,
+      });
+    }
+    for (let i = 1; i <= 95; i++) {
+      const bk = booksBeforeMatt[i % booksBeforeMatt.length];
+      const sn = `H${7000 + i}`;
+      owRows.push({
+        book: bk,
+        chapter: 2,
+        verse: (i % 20) + 1,
+        transliteration: `contentword${i}`,
+        strongs_number: sn,
+        morph: 'HNcmsa',
+      });
+      lxRows.push({
+        strongs_number: sn,
+        transliteration: `contentword${i}`,
+        anchor_gloss: `substantive earlier-book word ${i} with realistic full Strong's gloss length around two hundred characters so raw input easily exceeds the legacy 26000 character cap before Matthew arrives.`,
+      });
+    }
+    // Append Matthew 1:19 at the very end (exact alphabetical position in Postgres original_words!)
+    const matt119Words: Array<{ sn: string; tr: string; morph: string; gloss: string }> = [
+      { sn: 'G1161', tr: 'de', morph: 'CONJ', gloss: 'a primary particle (adversative or continuative):--also, and, but.' },
+      { sn: 'G435', tr: 'aner', morph: 'N-NSM', gloss: 'a primary word; a man (properly as an individual male):--fellow, husband, man, sir.' },
+      { sn: 'G1342', tr: 'dikaios', morph: 'A-NSM', gloss: 'from dike; equitable (in character or act); by implication, innocent, holy:--just, meet, right(-eous).' },
+      { sn: 'G3361', tr: 'me', morph: 'PRT-N', gloss: 'a primary particle of qualified negation:--any but (that), not, lest.' },
+      { sn: 'G2309', tr: 'thelo', morph: 'V-PAP-NSM', gloss: 'to determine (as an active option from subjective impulse); to choose or prefer:--desire, intend, mean, be minded, willing.' },
+      { sn: 'G3856', tr: 'paradeigmatizo', morph: 'V-AAN', gloss: 'to show alongside (the public), i.e. expose to infamy:--make a public example, put to an open shame.' },
+      { sn: 'G2977', tr: 'lathra', morph: 'ADV', gloss: 'privately:--privily, secretly.' },
+    ];
+    for (const w of matt119Words) {
+      owRows.push({
+        book: 'Matthew',
+        chapter: 1,
+        verse: 19,
+        transliteration: w.tr,
+        strongs_number: w.sn,
+        morph: w.morph,
+      });
+      lxRows.push({
+        strongs_number: w.sn,
+        transliteration: w.tr,
+        anchor_gloss: w.gloss,
+      });
+    }
+
+    const rawUnfilteredBytes = lxRows.reduce((acc, r) => acc + String(r.anchor_gloss || '').length + 35, 0);
+    // Notice keepStrongs ONLY names G3856 & G2977 (simulating Run 6 R1 where G1342/G3361/G2309/G435 were NOT named in R1 prose!)
+    const run6SizedSheet = formatL2Sheet(owRows, lxRows, ['G3856', 'G2977']);
+    const requiredMatt119 = ['G1342', 'G3361', 'G2309', 'G435', 'G3856', 'G2977'];
+    const missingMatt119 = requiredMatt119.filter(sn => !new RegExp(`\\b${sn}\\b`).test(run6SizedSheet));
+    const funcWordsSkipped = !/\bG8001\b/.test(run6SizedSheet) && !/\bG1161\b/.test(run6SizedSheet);
+
+    // (b) Oversized input past L2_SHEET_CAP_C MUST emit an explicit `LEFT OFF:` line naming EVERY omitted Strong's!
+    const overOw: Array<Record<string, unknown>> = [];
+    const overLx: Array<Record<string, unknown>> = [];
+    for (let i = 1; i <= 260; i++) {
+      const sn = `G${5000 + i}`;
+      overOw.push({
+        book: 'Genesis',
+        chapter: 1,
+        verse: (i % 31) + 1,
+        transliteration: `bigword${i}`,
+        strongs_number: sn,
+        morph: 'N-NSM',
+      });
+      overLx.push({
+        strongs_number: sn,
+        transliteration: `bigword${i}`,
+        anchor_gloss: `oversized substantive lexicon entry number ${i} padded with realistic multi-clause Strong's definition and rendering list to deliberately overflow the ${L2_SHEET_CAP_C}-character L2 sheet budget cleanly.`,
+      });
+    }
+    const oversizedSheet = formatL2Sheet(overOw, overLx, []);
+    const leftOffMatch = oversizedSheet.match(/\nLEFT OFF:([^\n]+)$/);
+    const leftOffLine = leftOffMatch ? leftOffMatch[1] : '';
+    // Every Strong's from G5001..G5260 must appear EITHER in the sheet body OR on the LEFT OFF: line (0 silent drops!)
+    const bodyPart = leftOffMatch ? oversizedSheet.slice(0, leftOffMatch.index) : oversizedSheet;
+    let silentDrops = 0;
+    let omittedCount = 0;
+    for (let i = 1; i <= 260; i++) {
+      const sn = `G${5000 + i}`;
+      const re = new RegExp(`\\b${sn}\\b`);
+      const inBody = re.test(bodyPart);
+      const inLeft = re.test(leftOffLine);
+      if (!inBody && !inLeft) silentDrops++;
+      if (!inBody && inLeft) omittedCount++;
+    }
+
+    check(
+      'WE-W9: formatL2Sheet (>26,000 raw chars before Matt 1:19) filters function words and serves all 6 Matt 1:19 Strong\'s (G1342, G3361, G2309, G435, G3856, G2977); oversized input (>cap) emits explicit LEFT OFF: naming every omitted Strong\'s with 0 silent drops',
+      rawUnfilteredBytes > 26000 &&
+        missingMatt119.length === 0 &&
+        funcWordsSkipped &&
+        !run6SizedSheet.includes('LEFT OFF:') &&
+        Boolean(leftOffMatch) &&
+        omittedCount > 0 &&
+        silentDrops === 0,
+      `rawBytes=${rawUnfilteredBytes} sheetLen=${run6SizedSheet.length} missMatt119=${missingMatt119.join(',') || 'none'} funcSkipped=${funcWordsSkipped} omitted=${omittedCount} silentDrops=${silentDrops}`,
     );
   }
 
