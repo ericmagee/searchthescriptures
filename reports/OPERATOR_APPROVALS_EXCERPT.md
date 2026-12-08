@@ -744,3 +744,23 @@ when ready submit next run
 ```text
 Launch a clean replacement TypeScript Run 5 with the same matchup (MiniMax M4 as The Oracle Defender versus Meta Muse Spark as Plain Challenger on "Did Christ have a biological father?").
 ```
+
+## Transcript Line 35473 | 2026-12-07 22:36:25 CST (UTC 2026-12-08T04:36:25Z) | Authorization to Launch Live TypeScript Run 6 (ODV1-mxe7kgh3-mxeyobwe, Wave D v3 v0.16.0)
+```text
+relaunch live run
+```
+
+## Transcript Line 35587 | 2026-12-07 23:03:19 CST (UTC 2026-12-08T05:03:19Z) | Approval of Offline Grok 4.7 xAI Responses API Caching Suggestions (Wave E v0.17.0 Candidate)
+```text
+i don't know if you implemented the suggestions .. .but i approve.
+```
+
+## Transcript Line 35683 | 2026-12-08 00:10:08 CST (UTC 2026-12-08T06:10:08Z) | Strategic Direction to Move Debate Engine Off OpenRouter to Direct Vendor APIs
+```text
+i think I'm going to totally move away from OpenRouter... and us it only for benchmarking and hermes.  this is unacceptable.   i will setup direct API accounts with afew more vendors tomorrow 
+```
+
+## Transcript Line 35693 | 2026-12-08 00:12:15 CST (UTC 2026-12-08T06:12:15Z) | Explicit Exclusion of Kimi K3 from Debate Engine Roster
+```text
+kimi k3 is extremely slow... i will not use it
+```
