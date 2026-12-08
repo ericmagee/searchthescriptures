@@ -357,10 +357,15 @@ export function extractCountedPremiseNumsFromLine(line: string): number[] {
     // "Premise 5 (LINK 1) holds, Premise 6 (LINK 2) is UNEXHIBITED").
     const segStates = segments.map(seg => {
       const head = seg.match(/^Premises?\s+([\d,\s]+(?:and\s+\d+)?)/i);
-      const hasCounted = /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(seg);
+      const countedIdx = seg.search(/\b(?:UNEXHIBITED|CONCEDED)\b/i);
+      const hasCounted = countedIdx >= 0;
+      const preCounted = hasCounted ? seg.slice(0, countedIdx) : seg;
       const hasPluralCounted = /\b(?:each|all|both)\b[^.;\n]{0,24}\b(?:UNEXHIBITED|CONCEDED)\b/i.test(seg);
-      const hasSpared = /\b(?:SPARED|VOID)\b/i.test(seg);
-      const hasExplicitOtherStatus = /\b(?:HOLDS?|STANDS?|SUPPORTED|FOOTED|ANSWERED|MET)\b/i.test(seg);
+      const hasSpared = /\b(?:SPARED|VOID)\b/i.test(preCounted);
+      // Wave D v3 (`WALL-14758 A3`): test other-status words ONLY on text BEFORE the first
+      // `UNEXHIBITED`/`CONCEDED` so trailing reason prose ("because the pressed meaning is not
+      // answered" / "because the step stands on no row") NEVER blocks plural back-propagation.
+      const hasExplicitOtherStatus = /\b(?:HOLDS?|STANDS?|SUPPORTED|FOOTED|ANSWERED|MET)\b/i.test(preCounted);
       return { seg, head, hasCounted, hasPluralCounted, hasSpared, hasExplicitOtherStatus };
     });
     for (let i = 0; i < segStates.length; i++) {

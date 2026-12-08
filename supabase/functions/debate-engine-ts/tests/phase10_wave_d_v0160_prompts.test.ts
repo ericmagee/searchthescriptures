@@ -136,16 +136,18 @@ async function main(): Promise<void> {
     const guardholdOk =
       REV50_GUARDHOLD.includes('THE ANGEL\'S "FOR" ON MATTHEW 1:20') &&
       REV50_GUARDHOLD.includes('(gar, G1063)') &&
+      REV50_GUARDHOLD.includes('grounds the command to take her') &&
       REV50_GUARDHOLD.includes('2 Samuel 7:14 ("I will be his father, and he shall be my son")') &&
       REV50_GUARDHOLD.includes('Luke 1:32 ("the throne of his father David")') &&
       REV50_GUARDHOLD.includes('Never write that "the begetter of his flesh is named in the same row"');
     const rev49Ok =
       REV49_ORACLE_HARDENING_DIRECTIVE.includes('THE ANGEL\'S "FOR" ON MATTHEW 1:20') &&
       REV49_ORACLE_HARDENING_DIRECTIVE.includes('(gar, G1063)') &&
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('grounds the command to take her') &&
       REV49_ORACLE_HARDENING_DIRECTIVE.includes('never write "the begetter of his flesh is named in the same row"');
 
     check(
-      'WD-P02: Clause B (Matt 1:20 gar G1063 -> 2 Sam 7:14 + Luke 1:32 + literal begetter ban) present in both served REV50_GUARDHOLD and served REV49_ORACLE_HARDENING_DIRECTIVE',
+      'WD-P02: Clause B + N1 (Matt 1:20 gar G1063 grounds the command to take her -> 2 Sam 7:14 + Luke 1:32 + literal begetter ban) present in both served REV50_GUARDHOLD and served REV49_ORACLE_HARDENING_DIRECTIVE',
       guardholdOk && rev49Ok,
       `guardholdOk=${guardholdOk} rev49Ok=${rev49Ok}`,
     );

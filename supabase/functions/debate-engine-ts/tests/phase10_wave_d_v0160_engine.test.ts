@@ -238,7 +238,25 @@ test('WD-4 (BUG-TS5-1 / W4 B4): pkgRCD comma-list extraction + sol 1380 ordinal 
     extractCountedPremiseNumsFromLine('CONCEDED LINKS: 1 -- Premise 1 (LINK 4) SPARED, Premise 2 (LINK 6) UNEXHIBITED'),
     [2],
   );
-  // Wrong-If 1b (WALL-14755 A3): singular trailing UNEXHIBITED MUST NOT back-propagate onto "Premise 5 (LINK 1) holds"
+  // Positive (WALL-14758 A3 cases (a) & (b)): trailing reason prose containing "not answered" or "stands on no row"
+  // AFTER "each UNEXHIBITED" MUST NOT block plural back-propagation onto Premise 1.
+  assert.deepEqual(
+    extractCountedPremiseNumsFromLine(
+      'CONCEDED LINKS: 2 -- counted: Premise 1 (LINK 4), Premise 2 (LINK 6), each UNEXHIBITED because the pressed meaning is not answered',
+    ),
+    [1, 2],
+  );
+  assert.deepEqual(
+    extractCountedPremiseNumsFromLine(
+      'CONCEDED LINKS: 2 -- counted: Premise 1 (LINK 4), Premise 2 (LINK 6), each UNEXHIBITED because the step stands on no row',
+    ),
+    [1, 2],
+  );
+  // Wrong-If 1b (WALL-14755/14758 A3 case (c)): singular trailing UNEXHIBITED MUST NOT back-propagate onto "Premise 5 (LINK 1) holds"
+  assert.deepEqual(
+    extractCountedPremiseNumsFromLine('CONCEDED LINKS: 1 -- Premise 5 (LINK 1) holds, Premise 6 (LINK 2) UNEXHIBITED'),
+    [6],
+  );
   assert.deepEqual(
     extractCountedPremiseNumsFromLine('CONCEDED LINKS: 1 -- Premise 5 (LINK 1) holds, Premise 6 (LINK 2) is UNEXHIBITED'),
     [6],
