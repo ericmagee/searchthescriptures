@@ -2824,6 +2824,55 @@ async function runSeatRereadAndGateFromPending(
   );
   let thread = [...pending.sb_messages, { role: 'assistant', content: pending.sb_reply }];
 
+  // Wave D (`WALL-14742 B5`): persist send-back prompt_sent + full_reply on the first send_back
+  // row (and E-GATE prompt_sent + full_reply on the first E-GATE row) for post-run auditability.
+  const sbPromptSent =
+    [...pending.sb_messages].reverse().find(m => m.role === 'user')?.content || null;
+  const attachSendBackAndGatePayloads = (
+    rows: EnforcerLogEntry[],
+    gatePromptSent?: string | null,
+    gateFullReply?: string | null,
+  ): EnforcerLogEntry[] => {
+    const out = rows.map(r => ({ ...r }));
+    if (sbPromptSent || pending.sb_reply) {
+      const sbRow = out.find(
+        r =>
+          r.kind === 'send_back' &&
+          r.rule !== 'E-REREAD' &&
+          r.rule !== 'E-GATE' &&
+          r.rule !== 'E-RECHK' &&
+          r.rule !== 'K-RECHK',
+      );
+      if (sbRow) {
+        if (!sbRow.prompt_sent) sbRow.prompt_sent = sbPromptSent;
+        if (!sbRow.full_reply) sbRow.full_reply = pending.sb_reply || null;
+      } else {
+        out.unshift({
+          run_token: cp.run_token,
+          seat: outcome.seat,
+          seat_role: seatRole,
+          judge_model: outcome.api_model,
+          kind: 'send_back',
+          rule: 'E-SENDBACK',
+          item: 'REPLY',
+          prompt_sent: sbPromptSent,
+          full_reply: pending.sb_reply || null,
+          cure_status: 'CURED',
+          cure_reason: 'SEND-BACK PROMPT AND REPLY RECORDED (B5)',
+          at: new Date().toISOString(),
+        });
+      }
+    }
+    if (gatePromptSent || gateFullReply) {
+      const gateRow = out.find(r => r.rule === 'E-GATE');
+      if (gateRow) {
+        if (!gateRow.prompt_sent) gateRow.prompt_sent = gatePromptSent || null;
+        if (!gateRow.full_reply) gateRow.full_reply = gateFullReply || null;
+      }
+    }
+    return out;
+  };
+
   if (preGate.gate_items.length > 0 && transports) {
     const gatePrompt = buildGateUserPrompt(
       preGate.gate_items.map(g => ({
@@ -2890,7 +2939,11 @@ async function runSeatRereadAndGateFromPending(
         { conceded_links: outcome.conceded_links, challenger_conceded_links: outcome.challenger_conceded_links },
         confirmedClose,
       ),
-      logs: [...finalizedExtraLogs, ...postGate.logs],
+      logs: attachSendBackAndGatePayloads(
+        [...finalizedExtraLogs, ...postGate.logs],
+        gatePrompt,
+        gateRes.text,
+      ),
       costs,
       lateGateItems: postGate.late_gate_items,
     };
@@ -2902,7 +2955,7 @@ async function runSeatRereadAndGateFromPending(
       { conceded_links: outcome.conceded_links, challenger_conceded_links: outcome.challenger_conceded_links },
       collectConfirmedCloseForErt(cp),
     ),
-    logs: [...extraLogs, ...preGate.logs],
+    logs: attachSendBackAndGatePayloads([...extraLogs, ...preGate.logs]),
     costs,
     lateGateItems: preGate.late_gate_items,
   };

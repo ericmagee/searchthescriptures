@@ -930,7 +930,18 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     auditLines.push(`[AUDIT: CLOSE PRESS LIST (CR4) -- answers=${closePresses}]`);
   }
   if (cp.rounds.CR1) {
-    const dLinksCount = (cp.rounds.CR1.match(/^\s*(?:#+\s*|(?:[-\u2022]|\d+[.)])\s*)?[*_`]*\s*D\d+\b/gim) || []).length;
+    // Wave D (`BUG-TS5-8`): Defender R1 (`claude_r1.txt:389-401`) may declare its chain as
+    // `DECLARED CHAIN` followed by bare `1. [L4]`..`6. [L4]` items rather than `D1..D6`.
+    let dLinksCount = (cp.rounds.CR1.match(/^\s*(?:#+\s*|(?:[-\u2022]|\d+[.)])\s*)?[*_`]*\s*(?:D\d+|LINK\s+\d+)\b/gim) || []).length;
+    if (dLinksCount === 0) {
+      const chainIdx = cp.rounds.CR1.search(/^\s*(?:#+\s*)?[*_`]*\s*DECLARED\s+CHAIN\b/im);
+      if (chainIdx >= 0) {
+        const afterChain = cp.rounds.CR1.slice(chainIdx);
+        const stopIdx = afterChain.search(/\n\s*(?:#+\s*)?[*_`]*\s*(?:PRESSES\s+AGAINST|KEYSTONE|SUMMARY|CLOSING)\b/i);
+        const chainSlice = stopIdx > 0 ? afterChain.slice(0, stopIdx) : afterChain;
+        dLinksCount = (chainSlice.match(/^\s*(?:[-\u2022]\s*)?[*_`]*\s*\d+[.)]\s+\S/gm) || []).length;
+      }
+    }
     auditLines.push(`[AUDIT: CR1 CHECK (record-only) -- declared_links=${dLinksCount}]`);
   }
   for (const [who, rk, txt] of [

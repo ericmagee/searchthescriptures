@@ -10,6 +10,7 @@ import {
   auditL2VerseBinding,
   checkCr3PremiseOverreach,
   checkSight1826Luke134,
+  checkSight32LukeSpan,
   computeOpenPressesWithR3,
   computePressedWithR3,
   evaluateDebaterResendGate,
@@ -199,10 +200,11 @@ export function extractVersesForStrongTag(
   strongNum: string,
   fallbackVerses?: string[],
 ): string[] {
+  const MAX_TAG_VERSES = 12;
   const normSn = String(strongNum || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
   const mParts = normSn.match(/^([GH])(\d+)$/);
   if (!mParts) {
-    return [...new Set(fallbackVerses || [])].slice(0, 4);
+    return [...new Set(fallbackVerses || [])].slice(0, MAX_TAG_VERSES);
   }
   const snRe = new RegExp(`\\b${mParts[1]}0*${mParts[2]}\\b`, 'i');
   const lines = String(roundText || '').split(/\r?\n/);
@@ -221,10 +223,21 @@ export function extractVersesForStrongTag(
   for (let i = 0; i < lines.length; i++) {
     const ln = lines[i];
     if (!snRe.test(ln)) continue;
-    const lineRefs = [...new Set(extractScopedVerseKeys(ln, 12))];
+    // Wave D (`BUG-TS5-3` / `WALL-14742 B1`): prefer refs in the clause/sentence carrying `snRe`
+    // before falling back to the whole line, and raise cap 4 -> 12 so 5-verse `[L2]` lines
+    // (e.g. `Matt 1:18, Luke 2:11, Acts 10:38, Acts 4:27, 1 John 2:27` for `G5545`) never clip.
+    const clauseRefs: string[] = [];
+    for (const clause of ln.split(/;\s*|\.\s+/)) {
+      if (!snRe.test(clause)) continue;
+      clauseRefs.push(...extractScopedVerseKeys(clause, MAX_TAG_VERSES));
+    }
+    const lineRefs =
+      clauseRefs.length > 0
+        ? [...new Set(clauseRefs)]
+        : [...new Set(extractScopedVerseKeys(ln, MAX_TAG_VERSES))];
     if (lineRefs.length > 0) {
       addRefs(lineRefs);
-      if (matchedVerses.length >= 4) break;
+      if (matchedVerses.length >= MAX_TAG_VERSES) break;
       continue;
     }
     // Check tight local block (up to 2 lines back + 1 line forward within same block)
@@ -243,17 +256,17 @@ export function extractVersesForStrongTag(
     if (i + 1 < lines.length && lines[i + 1].trim() && !headingStopRe.test(lines[i + 1])) {
       blockLines.push(lines[i + 1]);
     }
-    const blockRefs = [...new Set(extractScopedVerseKeys(blockLines.join('\n'), 12))];
+    const blockRefs = [...new Set(extractScopedVerseKeys(blockLines.join('\n'), MAX_TAG_VERSES))];
     if (blockRefs.length > 0) {
       addRefs(blockRefs);
-      if (matchedVerses.length >= 4) break;
+      if (matchedVerses.length >= MAX_TAG_VERSES) break;
     }
   }
 
   if (matchedVerses.length > 0) {
-    return matchedVerses.slice(0, 4);
+    return matchedVerses.slice(0, MAX_TAG_VERSES);
   }
-  return [...new Set(fallbackVerses || [])].slice(0, 4);
+  return [...new Set(fallbackVerses || [])].slice(0, MAX_TAG_VERSES);
 }
 
 export function extractStrongsFromTexts(texts: string[]): string[] {
@@ -1038,6 +1051,7 @@ export async function stageSingleRound(
   let oracleReqTelemetry: ReturnType<typeof evaluateOracleRequiredVerseResend> | null = null;
   let cr3OverreachFindings: ReturnType<typeof checkCr3PremiseOverreach> = [];
   let sight1826Findings: ReturnType<typeof checkSight1826Luke134> = [];
+  let sight32SpanFindings: ReturnType<typeof checkSight32LukeSpan> = [];
   let d4UnaddressedCount = 0;
   if ((roundKey === 'D1' || roundKey === 'D3' || roundKey === 'D4') && isOracle) {
     // WALL-14602 Point B(ii) / WALL-14611 F1: extract topic-matched served sight IDs
@@ -1068,6 +1082,8 @@ export async function stageSingleRound(
 
     // Wave C Target 4 (list-only, gated on Sight 1826 in servedSightIds, runs on CR1/CR3/CR4)
     sight1826Findings = checkSight1826Luke134(finalText, servedSightIds);
+    // Wave D P3 (list-only, gated on Sight 32 in servedSightIds, runs on CR1/CR3/CR4)
+    sight32SpanFindings = checkSight32LukeSpan(finalText, servedSightIds);
 
     let directReq: ReturnType<typeof evaluateOracleRequiredVerseResend>['findings'] = [];
     let directSyn4b: ReturnType<typeof evaluateOracleRequiredVerseResend>['synerchomai_4b'] = [];
@@ -1104,7 +1120,13 @@ export async function stageSingleRound(
       }
     }
 
-    if (directReq.length || directSyn4b.length || cr3OverreachFindings.length || sight1826Findings.length) {
+    if (
+      directReq.length ||
+      directSyn4b.length ||
+      cr3OverreachFindings.length ||
+      sight1826Findings.length ||
+      sight32SpanFindings.length
+    ) {
       const reqDetails = directReq.map(f => `${f.rule}@${f.ref}:${f.missing.join(',')}`).join('; ');
       const synDetails = directSyn4b.map(f => `${f.rule}@${f.ref}${f.missing?.length ? ':' + f.missing.join(',') : ''}`).join('; ');
       const cr3Details = cr3OverreachFindings.map(f => `P${f.premise}:${f.tokens.join(',')}`).join('; ');
@@ -1118,12 +1140,27 @@ export async function stageSingleRound(
           return `${f.ref}:${tags.join(',')}`;
         })
         .join('; ');
+      const s32SpanMissing = sight32SpanFindings.filter(f => f.missing_refs.length > 0);
+      const s32D4SpiritMissing = sight32SpanFindings.filter(f => f.d4_spirit_missing);
+      const s32FenceWarns = sight32SpanFindings.filter(f => f.fence_imperfect_warn);
       const extraParts: string[] = [];
       if (cr3OverreachFindings.length) {
         extraParts.push(`cr3_overreach=${cr3OverreachFindings.length} [${cr3Details}]`);
       }
       if (sight1826Findings.length) {
         extraParts.push(`sight1826_missing=${sight1826Findings.length} [${s1826Details}]`);
+      }
+      if (s32SpanMissing.length) {
+        const det = s32SpanMissing.map(f => `${f.head}:${f.missing_refs.join(',')}`).join('; ');
+        extraParts.push(`sight32_span_missing=${s32SpanMissing.length} [${det}]`);
+      }
+      if (s32D4SpiritMissing.length) {
+        const det = s32D4SpiritMissing.map(f => f.head).join('; ');
+        extraParts.push(`sight32_d4_spirit_missing=${s32D4SpiritMissing.length} [${det}]`);
+      }
+      if (s32FenceWarns.length) {
+        const det = s32FenceWarns.map(f => f.head).join('; ');
+        extraParts.push(`sight32_fence_warn=${s32FenceWarns.length} [${det}]`);
       }
       roundAuditNotes.push(
         `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}${extraParts.length ? `; ${extraParts.join('; ')}` : ''}]`,
@@ -1789,12 +1826,21 @@ export function auditSynthesisChecksSK(
   }
 
   // S-I & S-J: quoted phrases in synthesis attributed to wrong side or standing in neither side
+  // Wave D (`BUG-TS5-4` / `WALL-14742..14744`): recognize `defense`/`challenge` as side nouns,
+  // skip lines negating the other side (`no item/press ... challenger`), and skip negated S-J
+  // mentions (`does not appear`, `never appears`, `absent from`).
   const defLow = defRaw.toLowerCase();
   const chalLow = chalRaw.toLowerCase();
   for (const l of lines) {
-    const isDefLine = /\bdefender\b/i.test(l) && !/\bchallenger\b/i.test(l);
-    const isChalLine = /\bchallenger\b/i.test(l) && !/\bdefender\b/i.test(l);
+    const hasDefWord = /\bdefen(?:der|se)\b/i.test(l);
+    const hasChalWord = /\bchalleng(?:er|e)\b/i.test(l);
+    const isDefLine = hasDefWord && !hasChalWord;
+    const isChalLine =
+      hasChalWord &&
+      !hasDefWord &&
+      !/\bno\s+(?:item|press)\b[^.\n]{0,30}\bchallenger\b/i.test(l);
     if (!isDefLine && !isChalLine) continue;
+    const isNegatedAbsence = /\b(?:does\s+not\s+appear|never\s+appears?|nowhere\s+appears?|absent\s+from)\b/i.test(l);
     for (const qm of l.matchAll(/["\u201c]([^"\u201d]{24,140})["\u201d]/g)) {
       const q = qm[1].trim();
       const ql = q.toLowerCase().slice(0, 48);
@@ -1804,7 +1850,13 @@ export function auditSynthesisChecksSK(
         checks.push(`[AUDIT: SYNTHESIS CHECK (S-I) -- synthesis attributes challenger words to defender: "${cut(q)}"]`);
       } else if (isChalLine && !inC && inD) {
         checks.push(`[AUDIT: SYNTHESIS CHECK (S-I) -- synthesis attributes defender words to challenger: "${cut(q)}"]`);
-      } else if (!inD && !inC && !/\b(?:UNVERIFIED|KJV)\b/i.test(l) && !extractScopedVerseKeys(l, 4).length) {
+      } else if (
+        !inD &&
+        !inC &&
+        !isNegatedAbsence &&
+        !/\b(?:UNVERIFIED|KJV)\b/i.test(l) &&
+        !extractScopedVerseKeys(l, 4).length
+      ) {
         checks.push(`[AUDIT: SYNTHESIS CHECK (S-J) -- synthesis quotes words standing in neither side's rounds: "${cut(q)}"]`);
       }
       if (checks.length >= 16) break;
@@ -2059,6 +2111,10 @@ export interface CitationScanOptions {
   bookSearchFailed?: boolean;
   /** Optional error detail printed into `citation_block` when `bookSearchFailed` is true. */
   bookSearchError?: string | null;
+  /** Wave D (`BUG-TS5-4` / `WALL-14742 B7`): when scanning synthesis text, filter out verbatim debater-prose quotes (`on Matthew 1:18: "<defender prose>"`). */
+  isSynthesis?: boolean;
+  /** Raw debater round texts used when `isSynthesis` is true to detect verbatim debater-prose quotes. */
+  allRoundTexts?: string[];
 }
 
 /**
@@ -2309,6 +2365,10 @@ export function scanAndVerifyCitations(
       });
     });
   };
+  const foldedAllRounds =
+    opts?.isSynthesis && Array.isArray(opts.allRoundTexts)
+      ? opts.allRoundTexts.map(t => foldKjvCitation(t)).filter(Boolean)
+      : [];
   const shouldKeepClassifiedItem = (
     ri: number,
     quote: string,
@@ -2317,6 +2377,12 @@ export function scanAndVerifyCitations(
     loadBearing: boolean,
   ): boolean => {
     if (status.startsWith('MATCHES') || status === 'NOT CHECKED') return true;
+    if (opts?.isSynthesis && foldedAllRounds.length > 0) {
+      const fq = foldKjvCitation(quote);
+      if (fq.length >= 12 && foldedAllRounds.some(rt => rt.includes(fq))) {
+        return false;
+      }
+    }
     if (!citeForm && !loadBearing) return false;
     if (checkOppWords(ri, quote)) return false;
     if (checkOppShort(ri, quote) && status.startsWith('WORDING NOT FOUND IN ')) return false;
@@ -2627,8 +2693,10 @@ export async function stageGrounding(
             return [] as Array<Record<string, unknown>>;
           })
         : Promise.resolve([] as Array<Record<string, unknown>>),
-      allL2Strongs.length && transports.db.readStrongCounts
-        ? transports.db.readStrongCounts(allL2Strongs).catch(err => {
+      // Wave D (`BUG-TS5-2`): pass ONLY debater-cited `strongs` (<=36) to `odv1_strong_counts`,
+      // NEVER all 722 `allL2Strongs` (which includes stop-words G3588/G2532/H853 and blows 57014).
+      strongs.length && transports.db.readStrongCounts
+        ? transports.db.readStrongCounts(strongs).catch(err => {
             scFetchError = String(err instanceof Error ? err.message : err).slice(0, 240);
             return [] as Array<Record<string, unknown>>;
           })
@@ -2748,6 +2816,7 @@ export async function stageGrounding(
   const l2TagItems: L2TagAuditItem[] = [];
   const pkgSpcFindings: string[] = [];
   const l2CountClaims: Array<{ round: string; strong: string; claimed: number; actual: number; unit: string; status: string }> = [];
+  let l2CountChecked = 0;
   const L2_ITEM_CAP = 1000;
   let l2OverCap = false;
 
@@ -2833,20 +2902,51 @@ export async function stageGrounding(
         reason,
       });
     }
-    // L2C.claims DIFFERS check (e.g., "H5959: 7 verses" / "G4905: 32 occurrences")
-    // Wave B v3 (`WALL-14695 (b)` + `WALL-14696 N5`): skip if `readStrongCounts` failed, and
-    // NEVER cross-substitute `tokens` when `verses` is null (or vice versa).
+    // L2C.claims DIFFERS check (e.g., "H5959: 7 verses" / "G4905: 32 KJV rows" / "synerchomai ... 30 of 32 rows")
+    // Wave B v3 (`WALL-14695 (b)` + `WALL-14696 N5`) + Wave D (`WALL-14742 B2`):
+    // allow optional qualifier before unit, expand window to 120 chars, check total Y in `X of Y`
+    // (never subset X), and resolve lemma-only claims via per-round lemma->Strong map.
     if (scFetchError == null) {
-      for (const cm of txt.matchAll(/\b([GH]\d{2,5})\b[^.\n]{0,40}?\b(\d{1,4})\s+(verses?|rows?|occurrences?|times?|tokens?)\b/gi)) {
-        const sn = cm[1].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
-        const claimed = Number(cm[2]);
-        const unit = /token|time|occurrence/i.test(cm[3]) ? 'tokens' : 'verses';
+      const seenCountClaim = new Set<string>();
+      const roundLemmaToStrong = new Map<string, string>();
+      for (const lm of txt.matchAll(/\b([a-zA-Z][a-zA-Z\u00C0-\u024F\u1E00-\u1EFF'-]{2,28})\s*\(\s*([GH]\d{2,5})\s*\)/g)) {
+        const key = normLemma(lm[1]);
+        const sn = lm[2].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+        if (key && countByStrong.has(sn) && !roundLemmaToStrong.has(key)) {
+          roundLemmaToStrong.set(key, sn);
+        }
+      }
+      const recordCountClaim = (sn: string, claimed: number, unitWord: string) => {
+        const unit = /token|time|occurrence/i.test(unitWord) ? 'tokens' : 'verses';
+        const dedupKey = `${rk}|${sn}|${claimed}|${unit}`;
+        if (seenCountClaim.has(dedupKey)) return;
         const rec = countByStrong.get(sn);
-        if (!rec) continue;
+        if (!rec) return;
         const actual = unit === 'tokens' ? rec.tokens : rec.verses;
-        if (actual == null) continue;
+        if (actual == null) return;
+        seenCountClaim.add(dedupKey);
+        l2CountChecked++;
         if (actual !== claimed) {
           l2CountClaims.push({ round: rk, strong: sn, claimed, actual, unit, status: 'DIFFERS' });
+        }
+      };
+      // Pass 1: explicit Strong's number within 120 chars on same line/sentence
+      for (const cm of txt.matchAll(
+        /\b([GH]\d{2,5})\b[^.\n]{0,120}?(?:\b\d{1,4}\s+of\s+(?:the\s+)?)?\b(\d{1,4})\s+(?:(?:KJV|NT|OT|canon(?:ical)?|Bible)\s+)?(verses?|rows?|occurrences?|times?|tokens?)\b/gi,
+      )) {
+        const sn = cm[1].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+        recordCountClaim(sn, Number(cm[2]), cm[3]);
+      }
+      // Pass 2: lemma-only count claim resolved via roundLemmaToStrong (e.g. "synerchomai, as served, is 30 of 32 rows")
+      if (roundLemmaToStrong.size > 0) {
+        for (const [lemKey, sn] of roundLemmaToStrong.entries()) {
+          const lemRe = new RegExp(
+            `\\b${lemKey}[a-z\\u00C0-\\u024F]{0,4}\\b[^.\\n]{0,120}?(?:\\b\\d{1,4}\\s+of\\s+(?:the\\s+)?)?\\b(\\d{1,4})\\s+(?:(?:KJV|NT|OT|canon(?:ical)?|Bible)\\s+)?(verses?|rows?|occurrences?|times?|tokens?)\\b`,
+            'gi',
+          );
+          for (const lm of txt.matchAll(lemRe)) {
+            recordCountClaim(sn, Number(lm[1]), lm[2]);
+          }
         }
       }
     }
@@ -2889,9 +2989,11 @@ export async function stageGrounding(
     l2chkLines.push(`L2 COUNT CLAIMS: NOT CHECKED (readStrongCounts fetch failed: ${scFetchError})`);
   } else if (l2CountClaims.length) {
     l2chkLines.push(
-      'L2 COUNT CLAIMS (DIFFERS):\n' +
+      `L2 COUNT CLAIMS: ${l2CountChecked} checked (${l2CountClaims.length} DIFFERS)\n` +
         l2CountClaims.slice(0, 12).map(c => `- [${c.round}] ${c.strong}: claimed ${c.claimed} ${c.unit}, record has ${c.actual} (DIFFERS)`).join('\n'),
     );
+  } else if (l2CountChecked > 0) {
+    l2chkLines.push(`L2 COUNT CLAIMS: ${l2CountChecked} checked (0 DIFFERS)`);
   }
   if (pkgSpcFindings.length) {
     l2chkLines.push(
@@ -2904,13 +3006,16 @@ export async function stageGrounding(
   // reader is configured (`!kjvQueried && citedRefs.length > 0`), emitting `unavailable: true`
   // and `unavailable_reason: 'no KJV reader configured'` so `derive_debate_outcome` never
   // grades an unverified prevail.
+  // Wave D (`John 3:7` synthesis range leak): scope transcript `not_checked` to verses cited in
+  // `cp.rounds` ONLY (keep `citedRefs` with `cp.synthesis` for KJV fetching so synthesis quotes verify).
+  const roundCitedRefs = extractVerseRefsFromTexts(roundPairsAll.map(([, t]) => t), 200);
   const noKjvReaderReason = !kjvQueried && citedRefs.length > 0 ? 'no KJV reader configured' : null;
   const citeOpts: CitationScanOptions = {
     fetchedRefKeys: fetchedVerseKeys,
     kjvFetchFailed: kjvFetchError != null || noKjvReaderReason != null,
     kjvFetchError: kjvFetchError ?? noKjvReaderReason,
   };
-  let cite = scanAndVerifyCitations(cp.rounds, kjvRows, citedRefs, p6b.audit_line, citeOpts);
+  let cite = scanAndVerifyCitations(cp.rounds, kjvRows, roundCitedRefs, p6b.audit_line, citeOpts);
   // Wave B v3 (`WALL-14695 (c)`): live n8n `Find Words` second-pass book search for non-matching quotes
   // so moved quotes resolve to `WORDS ARE AT <book> <ch>:<v>` vs `WORDING NOT FOUND IN <book>`.
   let bookSearchError: string | null = null;
@@ -2928,22 +3033,29 @@ export async function stageGrounding(
         return [] as VerseRow[];
       });
     if (bookSearchError != null) {
-      cite = scanAndVerifyCitations(cp.rounds, kjvRows, citedRefs, p6b.audit_line, {
+      cite = scanAndVerifyCitations(cp.rounds, kjvRows, roundCitedRefs, p6b.audit_line, {
         ...citeOpts,
         bookSearchFailed: true,
         bookSearchError,
       });
     } else if (foundBookRows.length > 0) {
-      cite = scanAndVerifyCitations(cp.rounds, kjvRows, citedRefs, p6b.audit_line, {
+      cite = scanAndVerifyCitations(cp.rounds, kjvRows, roundCitedRefs, p6b.audit_line, {
         ...citeOpts,
         bookSearchRows: foundBookRows,
       });
     }
   }
-  // Synthesis citation check (matching live Quote Report `q.synthesis`)
+  // Synthesis citation check (matching live Quote Report `q.synthesis` + Wave D debater-prose filter & B7 storage)
   const synthCite = cp.synthesis
-    ? scanAndVerifyCitations({ CR1: cp.synthesis }, kjvRows, citedRefs, null, citeOpts)
+    ? scanAndVerifyCitations({ CR1: cp.synthesis }, kjvRows, citedRefs, null, {
+        ...citeOpts,
+        isSynthesis: true,
+        allRoundTexts: roundPairsAll.map(([, t]) => t),
+      })
     : null;
+  const synthMismatchItems = synthCite
+    ? synthCite.items.filter(it => !String(it.status || '').startsWith('MATCHES'))
+    : [];
   const synthVerdictPhrases = cp.synthesis
     ? auditSynthesisChecksSK(
         cp.synthesis,
@@ -2979,6 +3091,7 @@ export async function stageGrounding(
             bad: synthCite.mismatches,
             verdict_phrases: synthVerdictPhrases,
             checks: (cp.enforcer_state?.review_notes || []).filter(n => n.includes('SYNTHESIS')),
+            items: synthMismatchItems,
           }
         : undefined,
       l2: {
@@ -3013,6 +3126,16 @@ export async function stageGrounding(
         citation_block: cite.citation_block,
         l2chk_block: l2chkBlock,
         not_counted_l2: notCountedL2,
+        ...(synthCite
+          ? {
+              synthesis_citation: {
+                checked: synthCite.checked,
+                matches: synthCite.matches,
+                mismatches: synthCite.mismatches,
+                items: synthMismatchItems,
+              },
+            }
+          : {}),
         ...(citationUnavailable
           ? {
               unavailable: true,
@@ -3383,7 +3506,8 @@ function parseCloseEnforcerReply(text: string): ParsedCloseConLine[] {
     out.push({
       id: m[1],
       side: m[2].toUpperCase() as 'DEFENDER' | 'CHALLENGER',
-      link: m[3].trim(),
+      // Wave D (`E-CLOSECON` consensus fix): normalize `LINK D1` / `LINK C2` -> `1` / `2`
+      link: m[3].trim().replace(/^[DC]\s*(?=\d)/i, ''),
       status,
       earlier_round: m[5].trim().toUpperCase(),
       earlier_q: m[6].trim(),
@@ -3519,7 +3643,7 @@ export function extractSynthesisGiveGroundClaims(
     if (!s) continue;
     const m = s.match(SYN_GIVE_GROUND_RE);
     if (!m || m.index === undefined) continue;
-    if (/\b(?:no|not|never|neither)\b/i.test(s.slice(0, m.index + m[0].length))) continue;
+    if (/\b(?:no|not|never|neither|nothing|none)\b/i.test(s.slice(0, m.index + m[0].length))) continue;
 
     // pkgACT ASK 275: nearest non-possessive side word owns the give-ground verb
     const pv = s.slice(m.index, m.index + m[0].length - m[2].length);
@@ -3580,6 +3704,8 @@ interface CloseEnforcerPartialState {
   chal_links: string;
   model: string;
   model2: string;
+  /** Wave D (`BUG-TS5-6` / `WALL-14742 B6` Option A): true when Copy 2 (`grok`) ran 1 merged DEF+CHAL call in `PRE_PANEL_CLOSE_DEF`. */
+  copy2_merged?: boolean;
 }
 
 async function callCloseGroupWithRetry(
@@ -3590,13 +3716,15 @@ async function callCloseGroupWithRetry(
   try {
     const res = await transports.llm.call(callReq);
     if (String(res.text || '').trim()) return res;
+    // Wave D (`WALL-14726 c` / `N-b`): bill the empty attempt once before retrying, and do NOT
+    // double-bill `retryRes` here because the caller pushes the returned response once.
+    newCosts.push(toCallCostEntry(`${callReq.stage}_EMPTY`, callReq.seat, callReq.model, res));
     throw new Error('empty close-group reply');
   } catch {
     const retryRes = await transports.llm.call({
       ...callReq,
       stage: 'CLOSE_GROUP_RETRY',
     });
-    newCosts.push(toCallCostEntry('CLOSE_GROUP_RETRY', callReq.seat, callReq.model, retryRes));
     return retryRes;
   }
 }
@@ -3987,9 +4115,50 @@ export async function stagePrePanelCloseDef(
     .join('; ');
 
   const defCands = cands.filter(c => c.side === 'DEFENDER');
+  const chalCands = cands.filter(c => c.side === 'CHALLENGER');
+  // Wave D (`WALL-14742 B6` Option A): merge DEF + CHAL into 1 call for `grok` Copy 2
+  // (eliminating the second 85k-tok uncached `CLOSE_ENFORCER_CHAL_COPY2` call at 1.79% cache),
+  // while keeping GPT-6.2 Sol's 2-call 97% warm-prefix split completely intact.
+  const copy2Merged = copy2Seat.fam === 'grok' && Boolean(String(cp.rounds.DR4 || '').trim());
 
-  const buildDefMsgsForSeat = (seatCfg: typeof enfSeat) =>
-    buildCloseEnforcerMessages({
+  const formatMergedCandsBlock = (sideLabel: 'DEFENDER' | 'CHALLENGER', list: CloseEnforcerCandidate[], links: string, narrow: string) => {
+    const rows = list.length
+      ? list
+          .map(
+            c =>
+              `CANDIDATE ${c.id} (${c.side}, ${c.kind} ${c.n}${c.note ? `; ${c.note}` : ''})\n` +
+              `EARLIER [${c.earlier_round}]: "${c.earlier_q}"\n` +
+              `CLOSING [${c.closing_round}]: "${c.closing_q}"`,
+          )
+          .join('\n\n')
+      : '(none)';
+    return (
+      `=== ${sideLabel} CANDIDATES ===\n` +
+      (links ? `${sideLabel} DECLARED LINKS: ${links}\n` : '') +
+      (narrow ? `${sideLabel} EARLIER NARROWINGS / GRANTS:\n${narrow}\n` : '') +
+      rows
+    );
+  };
+
+  const buildDefMsgsForSeat = (seatCfg: typeof enfSeat, merged: boolean) => {
+    if (merged) {
+      const mergedUser =
+        `Check BOTH DEFENDER and CHALLENGER closing candidates below against the debate rounds above.\n` +
+        `Reply with exactly one CLOSE-CONTRADICTION line per candidate id (preserving the exact id and side):\n` +
+        `CLOSE-CONTRADICTION: <id> -- DEFENDER|CHALLENGER -- LINK <n> -- CONFIRMED|REVERSED READING|NOT A CONTRADICTION -- EARLIER [<round>] "<quote>" -- CLOSING [<round>] "<quote>" -- <one sentence>\n\n` +
+        `${formatMergedCandsBlock('DEFENDER', defCands, defLinksList, defNarrowings)}\n\n` +
+        `${formatMergedCandsBlock('CHALLENGER', chalCands, chalLinksList, chalNarrowings)}`;
+      return buildCloseEnforcerMessages({
+        side: 'DEFENDER',
+        rounds: cp.rounds,
+        candidates: cands,
+        linksList: defLinksList || undefined,
+        narrowingsText: defNarrowings || undefined,
+        layout: '2msg',
+        customFinalUser: mergedUser,
+      });
+    }
+    return buildCloseEnforcerMessages({
       side: 'DEFENDER',
       rounds: cp.rounds,
       candidates: defCands,
@@ -3997,6 +4166,7 @@ export async function stagePrePanelCloseDef(
       narrowingsText: defNarrowings || undefined,
       layout: closeEnforcerLayoutForSeat(seatCfg.fam),
     });
+  };
 
   const runDefCopy = async (seatCfg: typeof enfSeat, isCopy2: boolean, temp: number) => {
     const tag = isCopy2 ? 'close_enforcer_c2' : 'close_enforcer';
@@ -4013,7 +4183,7 @@ export async function stagePrePanelCloseDef(
         temperature: temp,
         cache_key: cacheKey,
         conv_id: cacheKey,
-        messages: buildDefMsgsForSeat(seatCfg),
+        messages: buildDefMsgsForSeat(seatCfg, isCopy2 && copy2Merged),
       },
       newCosts,
     );
@@ -4039,6 +4209,7 @@ export async function stagePrePanelCloseDef(
     chal_links: chalLinksList,
     model: enfSeat.api_model,
     model2: copy2Seat.api_model,
+    copy2_merged: copy2Merged,
   };
 
   return {
@@ -4147,16 +4318,22 @@ export async function stagePrePanelCloseChal(
       );
     };
 
-    const [c1, c2] = await Promise.all([
-      runChalCopy(enfSeat, false, 0),
-      runChalCopy(copy2Seat, true, enfSeat2 ? 0 : 0.6),
-    ]);
-    rChal1 = c1;
-    rChal2 = c2;
-    newCosts.push(
-      toCallCostEntry('CLOSE_ENFORCER_CHAL', enfSeat.seat, enfSeat.api_model, rChal1),
-      toCallCostEntry('CLOSE_ENFORCER_CHAL_COPY2', copy2Seat.seat, copy2Seat.api_model, rChal2),
-    );
+    if (rawPartial?.copy2_merged === true) {
+      rChal1 = await runChalCopy(enfSeat, false, 0);
+      rChal2 = null;
+      newCosts.push(toCallCostEntry('CLOSE_ENFORCER_CHAL', enfSeat.seat, enfSeat.api_model, rChal1));
+    } else {
+      const [c1, c2] = await Promise.all([
+        runChalCopy(enfSeat, false, 0),
+        runChalCopy(copy2Seat, true, enfSeat2 ? 0 : 0.6),
+      ]);
+      rChal1 = c1;
+      rChal2 = c2;
+      newCosts.push(
+        toCallCostEntry('CLOSE_ENFORCER_CHAL', enfSeat.seat, enfSeat.api_model, rChal1),
+        toCallCostEntry('CLOSE_ENFORCER_CHAL_COPY2', copy2Seat.seat, copy2Seat.api_model, rChal2),
+      );
+    }
   }
 
   // P0-6: All 5 post-call Close Enforcer filters:

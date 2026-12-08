@@ -314,6 +314,10 @@ export interface CallCostEntry {
   t?: number;
   usd?: number | null;
   response_id?: string | null;
+  /** Wave D (`WALL-14745 P4`): per-call latency, xAI/provider reasoning tokens, and sent `x-grok-conv-id`. */
+  elapsed_ms?: number | null;
+  reasoning_tokens?: number | null;
+  grok_conv_id?: string | null;
 }
 
 export interface EnforcerLogEntry {
@@ -345,6 +349,8 @@ export interface GroundingFullData {
     bad: number;
     verdict_phrases: string[];
     checks?: string[];
+    /** Wave D (`WALL-14742 B7`): non-matching synthesis citation items for audit traceability. */
+    items?: Array<Record<string, unknown>>;
   };
   l2?: {
     words_fetched: number;
@@ -498,6 +504,8 @@ export interface DebateCheckpoint {
   factual_appeal_results: JudgeFactualAppealResult[];
   score_result: ScorePanelResult | null;
   call_costs: CallCostEntry[];
+  /** Wave D (`WALL-14745 P4`): per-stage wall-clock timing map keyed by StageId. */
+  stage_times?: Record<string, { started_at: string; finished_at: string; elapsed_ms: number }>;
   debate_id: string | number | null;
   save_failed: boolean;
   drive_config?: { folder_id: string; enabled?: boolean } | null;

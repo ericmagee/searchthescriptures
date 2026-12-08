@@ -249,6 +249,8 @@ export async function stepDebate(
     return cp;
   }
   const current = cp.stage_cursor;
+  const stageStartMs = Date.now();
+  const stageStartedAt = new Date(stageStartMs).toISOString();
   let next: DebateCheckpoint;
 
   try {
@@ -412,9 +414,19 @@ export async function stepDebate(
     return failed;
   }
 
+  const stageEndMs = Date.now();
   const stamped: DebateCheckpoint = {
     ...next,
     completed_stages: [...cp.completed_stages, current],
+    stage_times: {
+      ...(cp.stage_times || {}),
+      ...(next.stage_times || {}),
+      [current]: {
+        started_at: stageStartedAt,
+        finished_at: new Date(stageEndMs).toISOString(),
+        elapsed_ms: Math.max(0, stageEndMs - stageStartMs),
+      },
+    },
   };
   if (transports.checkpoints) {
     await transports.checkpoints.save(stamped.run_token, stamped);

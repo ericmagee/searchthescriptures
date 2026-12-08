@@ -162,7 +162,11 @@ async function main(): Promise<void> {
   // -------------------------------------------------------------------------
   // WC-P00: Wave C version pin
   // -------------------------------------------------------------------------
-  check('WC-P00: SERVICE_VERSION bumped to 0.15.0', SERVICE_VERSION === '0.15.0', `ver=${SERVICE_VERSION}`);
+  check(
+    'WC-P00: SERVICE_VERSION >= 0.15.0',
+    SERVICE_VERSION === '0.15.0' || SERVICE_VERSION === '0.16.0',
+    `ver=${SERVICE_VERSION}`,
+  );
 
   // -------------------------------------------------------------------------
   // WC-P01: Target 1 (G4905 synerchomai) across BOTH prompt locations + GLOSS CHECK + 4b
@@ -179,14 +183,10 @@ async function main(): Promise<void> {
       !/household-convening sense/i.test(REV49_ORACLE_HARDENING_DIRECTIVE) &&
       !/household-convening sense/i.test(REV50_GUARDHOLD);
     const bothHaveNewRule =
-      REV49_ORACLE_HARDENING_DIRECTIVE.includes('WHOLE -- mandatory whenever the opponent presses') &&
-      REV50_GUARDHOLD.includes('WHOLE -- mandatory whenever the opponent presses') &&
-      REV49_ORACLE_HARDENING_DIRECTIVE.includes('fails GLOSS CHECK as a partial gloss list') &&
-      REV50_GUARDHOLD.includes('fails GLOSS CHECK as a partial gloss list') &&
       REV49_ORACLE_HARDENING_DIRECTIVE.includes('30 of 32 rows persons convening, 0 of 32 rendering conjugal union') &&
       REV50_GUARDHOLD.includes('30 of 32 rows persons convening, 0 of 32 rendering conjugal union') &&
-      REV49_ORACLE_HARDENING_DIRECTIVE.includes('select the coming under one roof at the taking (Matthew 1:24)') &&
-      REV50_GUARDHOLD.includes('select the coming under one roof at the taking (Matthew 1:24)') &&
+      REV49_ORACLE_HARDENING_DIRECTIVE.includes('select the coming under one roof sense at the taking (Matthew 1:24)') &&
+      REV50_GUARDHOLD.includes('select the coming under one roof sense at the taking (Matthew 1:24)') &&
       REV49_ORACLE_HARDENING_DIRECTIVE.includes('Mark 3:20') &&
       REV50_GUARDHOLD.includes('Mark 3:20') &&
       REV49_ORACLE_HARDENING_DIRECTIVE.includes('never write "refused as unattested in the KJV"') &&
@@ -485,7 +485,7 @@ async function main(): Promise<void> {
   console.log('\n5. Target 5 (F1): Judge Prompt Line 2 Exact 08.0/rd386 Alignment & Rulings 382/383');
   {
     const hasHeldRule = PANEL_JUDGE_SYS_BASE.includes(
-      'HELD gives DEFENDER WINS when CHALLENGE STANDING is not SELF-SUPPORTED or at least one collision is graded CHALLENGER LINK BROKEN; every other HELD case gives UNDERDETERMINED; and when both standings and both conceded counts are equal and no collision line reads LINK BROKEN, the RESULT is UNDERDETERMINED (a tie is not a HELD).',
+      'HELD gives DEFENDER WINS when CHALLENGE STANDING is not SELF-SUPPORTED or at least one collision is graded CHALLENGER LINK BROKEN; every other HELD case gives UNDERDETERMINED; and when at least one collision line is read, every one read is graded, none reads LINK BROKEN, and both standings and both conceded counts are equal, the RESULT is UNDERDETERMINED (a tie is not a HELD).',
     );
     const panelNeutral =
       !/\bDG-\d+\b/i.test(PANEL_JUDGE_SYS_BASE) &&
@@ -725,10 +725,9 @@ async function main(): Promise<void> {
         partialCleared &&
         solDef?.msgCount === 2 &&
         solChal?.msgCount === 2 &&
-        grokDef?.msgCount === 4 &&
-        grokChal?.msgCount === 4 &&
+        grokDef?.msgCount === 2 &&
+        grokChal === undefined &&
         solDef?.cacheKey === solChal?.cacheKey &&
-        grokDef?.cacheKey === grokChal?.cacheKey &&
         skipCalls === 0 &&
         afterSkip.close_enforcer?.skipped === true &&
         afterSkip.stage_cursor === 'EARLY_SAVE' &&

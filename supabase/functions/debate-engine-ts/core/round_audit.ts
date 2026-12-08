@@ -1333,7 +1333,9 @@ export function checkCr3PremiseOverreach(cr3Text: unknown): Cr3OverreachFinding[
       if (!l) continue;
       if (/^(?:STEP|CHALLENGE|PRESSED\s+WITH)\s*:/i.test(l)) break;
 
-      const taggedQuoteM = l.match(/\[(?:DR|CR)[1-3]\][ \t]*["\u201c]([^"\u201d]+)["\u201d]/i);
+      const taggedQuoteM = l.match(
+        /\[(?:DR|CR)[1-3]\][ \t]*["\u201c](.+)["\u201d](?=\s*[.;,]?\s*(?:\((?:DR|CR)[1-3]\)|\[(?:DR|CR)[1-3]\])?\s*$)/i,
+      );
       if (taggedQuoteM) {
         const before = l.slice(0, taggedQuoteM.index ?? 0).trim();
         if (before) chargeLines.push(before);
@@ -1342,14 +1344,23 @@ export function checkCr3PremiseOverreach(cr3Text: unknown): Cr3OverreachFinding[
       }
 
       if (i > 0) {
-        const bareQuoteM = l.match(/^["\u201c]([^"\u201d]+)["\u201d]/);
+        const bareQuoteM = l.match(
+          /^["\u201c](.+)["\u201d](?=\s*[.;,]?\s*(?:\((?:DR|CR)[1-3]\)|\[(?:DR|CR)[1-3]\])?\s*$)/i,
+        );
         if (bareQuoteM) {
           quote = bareQuoteM[1].trim();
           break;
         }
       } else {
         // Handle single-line charge + quote without round tag (e.g. `1. The inference ...: "..."`)
-        const inlineQuoteM = l.match(/["\u201c]([^"\u201d]{16,})["\u201d]/);
+        const inlineDelimM = l.match(
+          /(?::|--)[ \t]*["\u201c](.{16,})["\u201d](?=\s*[.;,]?\s*(?:\((?:DR|CR)[1-3]\)|\[(?:DR|CR)[1-3]\])?\s*$)/i,
+        );
+        const inlineQuoteM =
+          inlineDelimM ||
+          l.match(
+            /["\u201c](.{16,})["\u201d](?=\s*[.;,]?\s*(?:\((?:DR|CR)[1-3]\)|\[(?:DR|CR)[1-3]\])?\s*$)/i,
+          );
         if (inlineQuoteM && (inlineQuoteM.index ?? 0) > 12) {
           const before = l.slice(0, inlineQuoteM.index ?? 0).trim();
           const hasFollowupQuote = entry.lines
@@ -1471,5 +1482,188 @@ export function checkSight1826Luke134(
       });
     }
   }
+  return out;
+}
+
+// ============================================================================
+// Wave D (v0.16.0) List-Only Sight 32 Span & Spirit-Origin Audit (P1/P2/P3)
+// ============================================================================
+
+export interface Sight32SpanFinding {
+  ref: string;
+  head: string;
+  missing_refs: string[];
+  d4_spirit_missing: boolean;
+  fence_imperfect_warn: boolean;
+  detail: string;
+}
+
+const SIGHT_32_SPAN_REQUIRED_REFS = [
+  'Luke 1:31',
+  'Luke 1:34',
+  'Luke 1:39',
+  'Luke 1:42',
+] as const;
+
+const SIGHT_32_FENCE_IMPERFECT_RE =
+  /\bimperfect\b[^.\n]{0,60}\b(?:proves?|establishes?|shows?)\b[^.\n]{0,40}\b(?:union|timing|before|espousal)\b/gi;
+
+const SIGHT_32_FENCE_NEGATION_RE =
+  /\b(?:not|never|nor|neither|cannot|can't|does\s+not|do\s+not|did\s+not|is\s+not|are\s+not)\s+(?:be\s+)?(?:read\s+as\s+|used\s+to\s+)?(?:proving|prove|proves|establish|establishes|establishing|show|shows|showing)\b/i;
+
+function hasSight32FenceImperfectViolation(blockText: string): boolean {
+  SIGHT_32_FENCE_IMPERFECT_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = SIGHT_32_FENCE_IMPERFECT_RE.exec(blockText)) !== null) {
+    if (!SIGHT_32_FENCE_NEGATION_RE.test(m[0])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Wave D (`v0.16.0` P1/P2/P3, strictly list-only `resend: false`, gated on Sight `32` in `servedSights`):
+ * scans Oracle `ANSWER: Matthew 1:18`, `ANSWER: Matthew 1:25`, and `CR3` `LINK` blocks carrying
+ * `Matthew 1:25` + `ESPOUSAL_KNOWING_RE` for:
+ * 1. `missing_refs`: any missing ref from `['Luke 1:31', 'Luke 1:34', 'Luke 1:39', 'Luke 1:42']`
+ *    (Sight 32 THE SPAN FROM THE ANNOUNCEMENT TO THE FINDING).
+ * 2. `d4_spirit_missing`: on `ANSWER: Matthew 1:18` and `CR3 LINK` blocks covering `Matthew 1:18`,
+ *    flags when both `John 3:6` and `Luke 1:15` are absent (Claude `WALL-14745` `P2`).
+ * 3. `fence_imperfect_warn`: flags when a target block claims the imperfect tense proves union timing
+ *    (guarding Sight 32's explicit `2026-11-16` FENCE).
+ * Returns `[]` immediately whenever Sight `32` is absent from `servedSights`.
+ */
+export function checkSight32LukeSpan(
+  ownText: unknown,
+  servedSights: unknown[],
+): Sight32SpanFinding[] {
+  const hasSight32 = (Array.isArray(servedSights) ? servedSights : []).some(x => {
+    if (x && typeof x === 'object') {
+      const obj = x as Record<string, unknown>;
+      return Number(obj.sight_number) === 32;
+    }
+    return Number(x) === 32;
+  });
+  if (!hasSight32) return [];
+
+  const raw = String(ownText || '').replace(/\r\n/g, '\n');
+  if (!raw.trim()) return [];
+
+  const refRe = new RegExp(KJV_REF_SRC, 'g');
+  const rqRe = new RegExp(KJV_REF_SRC + '[^"\\u201c\\n.!?]{0,40}["\\u201c][^"\\u201d\\n]{4,}["\\u201d]', 'g');
+  const qrRe = new RegExp('["\\u201c][^"\\u201d\\n]{4,}["\\u201d][^\\n.!?]{0,20}' + KJV_REF_SRC, 'g');
+
+  const collectBlockKeys = (lines: string[], seedKeys: string[]): Set<string> => {
+    const keys = new Set<string>(seedKeys);
+    const nonL4 = lines.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
+    for (const l of nonL4) {
+      for (const m of l.matchAll(refRe)) {
+        for (const k of expandRangeKeys(m[1])) keys.add(k);
+      }
+    }
+    for (const l of lines) {
+      for (const m of l.matchAll(rqRe)) {
+        for (const k of expandRangeKeys(m[1])) keys.add(k);
+      }
+      for (const m of l.matchAll(qrRe)) {
+        for (const k of expandRangeKeys(m[1])) keys.add(k);
+      }
+    }
+    return keys;
+  };
+
+  interface SpanTargetBlock {
+    ref: string;
+    head: string;
+    lines: string[];
+    seedKeys: string[];
+    checkD4Spirit: boolean;
+  }
+
+  const targets: SpanTargetBlock[] = [];
+  const answerBlocks = parsePlyAnswerBlocks(raw);
+  for (const b of answerBlocks) {
+    const headExpanded = expandRangeKeys(b.ref);
+    const isMatt118 = headExpanded.includes('Matthew 1:18');
+    const isMatt125 = headExpanded.includes('Matthew 1:25');
+    if (!isMatt118 && !isMatt125) continue;
+    targets.push({
+      ref: b.ref,
+      head: b.head,
+      lines: b.lines,
+      seedKeys: headExpanded,
+      checkD4Spirit: isMatt118,
+    });
+  }
+
+  // Also scan CR3 LINK blocks carrying Matthew 1:25 + ESPOUSAL_KNOWING_RE when not already covered by ANSWER sub-blocks
+  const rawLines = raw.split('\n');
+  const linkHeadRe = /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?LINK\s+(\d+)\b.*$/i;
+  const premStopRe =
+    /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?CHALLENGER['\u2019]S\s+UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES\b/i;
+
+  interface RawLinkBlock {
+    linkNum: string;
+    head: string;
+    lines: string[];
+  }
+  const linkBlocks: RawLinkBlock[] = [];
+  let curLink: RawLinkBlock | null = null;
+  for (const ln of rawLines) {
+    if (premStopRe.test(ln)) {
+      curLink = null;
+      break;
+    }
+    const lm = ln.match(linkHeadRe);
+    if (lm) {
+      curLink = { linkNum: lm[1], head: ln.trim(), lines: [ln] };
+      linkBlocks.push(curLink);
+      continue;
+    }
+    if (curLink) curLink.lines.push(ln);
+  }
+
+  for (const lb of linkBlocks) {
+    const joined = lb.lines.join('\n');
+    const nestedAnswers = parsePlyAnswerBlocks(joined).some(nb => {
+      const exp = expandRangeKeys(nb.ref);
+      return exp.includes('Matthew 1:18') || exp.includes('Matthew 1:25');
+    });
+    if (nestedAnswers) continue;
+    if (!/\bMatthew\s+1:25\b/i.test(joined) || !ESPOUSAL_KNOWING_RE.test(joined)) continue;
+    targets.push({
+      ref: `LINK ${lb.linkNum}`,
+      head: lb.head,
+      lines: lb.lines,
+      seedKeys: [],
+      checkD4Spirit: /\bMatthew\s+1:18\b/i.test(joined),
+    });
+  }
+
+  const out: Sight32SpanFinding[] = [];
+  for (const t of targets) {
+    const bKeys = collectBlockKeys(t.lines, t.seedKeys);
+    const blockText = t.lines.join('\n');
+    const missingRefs = SIGHT_32_SPAN_REQUIRED_REFS.filter(k => !bKeys.has(k));
+    const d4SpiritMissing = t.checkD4Spirit && !bKeys.has('John 3:6') && !bKeys.has('Luke 1:15');
+    const fenceImperfectWarn = hasSight32FenceImperfectViolation(blockText);
+
+    if (missingRefs.length > 0 || d4SpiritMissing || fenceImperfectWarn) {
+      const parts: string[] = [];
+      if (missingRefs.length > 0) parts.push(`missing=${missingRefs.join(',')}`);
+      if (d4SpiritMissing) parts.push('d4_spirit_missing');
+      if (fenceImperfectWarn) parts.push('fence_imperfect_warn');
+      out.push({
+        ref: t.ref,
+        head: t.head,
+        missing_refs: [...missingRefs],
+        d4_spirit_missing: d4SpiritMissing,
+        fence_imperfect_warn: fenceImperfectWarn,
+        detail: `Sight 32 Span block (${t.ref}): ${parts.join('; ')}`,
+      });
+    }
+  }
+
   return out;
 }

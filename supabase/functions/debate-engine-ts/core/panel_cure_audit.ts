@@ -339,22 +339,46 @@ export function extractCountedPremiseNumsFromLine(line: string): number[] {
   // NEW-TS2-6: short-circuit when the leading conceded count is 0 (prevents trailing
   // "No link is CONCEDED (stated)" prose from falsely marking the last spared premise as counted).
   if (/^\s*0\b/.test(body)) return [];
-  // Split into segments around Premise N mentions and check whether each is UNEXHIBITED/CONCEDED (not SPARED/VOID)
-  const segments = body.split(/(?=\bPremises?\s+\d)/i);
-  for (const seg of segments) {
-    const head = seg.match(/^Premises?\s+([\d,\s]+(?:and\s+\d+)?)/i);
-    if (!head) continue;
-    const segBody = seg.replace(
+  // Wave D (`BUG-TS5-1` / `WALL-14742 B4`): split into clauses on `;` or before `SPARED:`/`VOID:`
+  // first so a comma-joined list with one shared trailing status (e.g., `Premise 1 (LINK 4),
+  // Premise 2 (LINK 6), Premise 3 (LINK 3), Premise 4 (LINK 5), each UNEXHIBITED`) propagates
+  // `UNEXHIBITED`/`CONCEDED` across unmarked preceding premises in the SAME clause without
+  // ever pulling in any segment explicitly marked `SPARED` or `VOID`.
+  const clauses = body.split(/;\s*|(?=\b(?:SPARED|VOID)\s*:)/i);
+  for (const rawClause of clauses) {
+    if (/^\s*(?:SPARED|VOID)\s*:/i.test(rawClause)) continue;
+    const clauseClean = rawClause.replace(
       /\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED)\b[^.;\n]*/gi,
       '',
     );
-    const isSparedOrVoid =
-      /\b(?:SPARED|VOID)\b/i.test(segBody) && !/\b(?:UNEXHIBITED|CONCEDED)\b/i.test(segBody);
-    const isCounted = /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(segBody);
-    if (!isCounted || isSparedOrVoid) continue;
-    for (const nm of head[1].matchAll(/\d+/g)) {
-      const n = Number(nm[0]);
-      if (Number.isInteger(n) && n >= 1 && !out.includes(n)) out.push(n);
+    const segments = clauseClean.split(/(?=\bPremises?\s+\d)/i);
+    // Track whether a shared trailing `UNEXHIBITED`/`CONCEDED` applies to unmarked comma-joined items
+    const segStates = segments.map(seg => {
+      const head = seg.match(/^Premises?\s+([\d,\s]+(?:and\s+\d+)?)/i);
+      const hasCounted = /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(seg);
+      const hasSpared = /\b(?:SPARED|VOID)\b/i.test(seg);
+      return { seg, head, hasCounted, hasSpared };
+    });
+    for (let i = 0; i < segStates.length; i++) {
+      const st = segStates[i];
+      if (!st.head) continue;
+      if (st.hasSpared && !st.hasCounted) continue;
+      let isCounted = st.hasCounted;
+      if (!isCounted && !st.hasSpared) {
+        // Propagate from a later segment in the same clause only if no intervening SPARED/VOID
+        for (let j = i + 1; j < segStates.length; j++) {
+          if (segStates[j].hasSpared && !segStates[j].hasCounted) break;
+          if (segStates[j].hasCounted) {
+            isCounted = true;
+            break;
+          }
+        }
+      }
+      if (!isCounted) continue;
+      for (const nm of st.head[1].matchAll(/\d+/g)) {
+        const n = Number(nm[0]);
+        if (Number.isInteger(n) && n >= 1 && !out.includes(n)) out.push(n);
+      }
     }
   }
   return out;

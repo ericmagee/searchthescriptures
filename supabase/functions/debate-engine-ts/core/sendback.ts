@@ -906,9 +906,10 @@ export function checkEcwQuoteGrounded(quote: unknown, sources: EcwQuoteSources):
 }
 
 /**
- * Pure TypeScript port of Rev 46 `BUG-45606-2` (`pkgRCD` `6.4e-1b` `LIB[1478]`):
- * parses explicit `(LINK <k>)` from a Premise card header BEFORE falling back to
- * `Premise <p>` so `Premise 3 (LINK 5)` resolves to `D5` and `Premise 6 (LINK 4)` to `D4`.
+ * Pure TypeScript port of Rev 46 `BUG-45606-2` (`pkgRCD` `6.4e-1b` `LIB[1478]`) + Wave D `WALL-14742 B4`:
+ * parses explicit `(LINK <k>)` / `LINK <k>` OR explicit side link token (`D<k>` for DEFENDER,
+ * `C<k>` for CHALLENGER, e.g. `Defender Premise 1 / D4 vs C1` -> `D4`) BEFORE falling back to
+ * `Premise <p>` so `sol 1380` ordinal cards never mislabel `D4` as `D1` or `D6` as `D2`.
  */
 export function resolvePremiseCardLinkId(
   header: unknown,
@@ -916,8 +917,11 @@ export function resolvePremiseCardLinkId(
 ): string | null {
   const clean = String(header || '').replace(/[*_`]+/g, '').trim();
   const prefix = side === 'DEFENDER' ? 'D' : 'C';
-  const explicitLink = clean.match(/\(\s*LINK\s+(\d+)\s*\)/i);
+  const explicitLink = clean.match(/(?:\(\s*)?\bLINK\s+(\d+)\b/i);
   if (explicitLink) return `${prefix}${explicitLink[1]}`;
+  const sideLinkRe = side === 'DEFENDER' ? /\bD(\d+)\b/ : /\bC(\d+)\b/;
+  const explicitSideLink = clean.match(sideLinkRe);
+  if (explicitSideLink) return `${prefix}${explicitSideLink[1]}`;
   const premiseNum = clean.match(/\bPREMISE\s+(\d+)\b/i);
   if (premiseNum) return `${prefix}${premiseNum[1]}`;
   return null;

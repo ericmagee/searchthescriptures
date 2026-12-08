@@ -460,11 +460,30 @@ export function buildDebateRowTokensPayload(
   }
 
   const collected = runCallCostsCollect({ calls: rawCalls });
+  // Wave D (`WALL-14745 P4`): preserve optional `elapsed_ms`, `reasoning_tokens`, and `grok_conv_id`
+  // from `entries` onto `pCalls` so `record_debate_row_tokens` persists them in `debate_results.call_costs`.
+  const p4MetaByKey = new Map<string, { elapsed_ms?: number | null; reasoning_tokens?: number | null; grok_conv_id?: string | null }>();
+  for (let idx = 0; idx < (entries || []).length; idx++) {
+    const e = entries[idx];
+    if (!e) continue;
+    const n = e.n || e.stage || 'CALL';
+    const numK = typeof e.k === 'number' && Number.isFinite(e.k) ? e.k : idx;
+    const meta = {
+      ...(e.elapsed_ms != null ? { elapsed_ms: Number(e.elapsed_ms) } : {}),
+      ...(e.reasoning_tokens != null ? { reasoning_tokens: Number(e.reasoning_tokens) } : {}),
+      ...(e.grok_conv_id ? { grok_conv_id: String(e.grok_conv_id) } : {}),
+    };
+    if (Object.keys(meta).length > 0) {
+      p4MetaByKey.set(`${n}|${numK}|${e.m || e.model || 'unknown'}`, meta);
+    }
+  }
   const pCalls: Array<Record<string, unknown>> = collected.calls.map((c, idx) => {
+    const numK = typeof c.k === 'number' && Number.isFinite(c.k) ? c.k : idx;
+    const m = c.m || 'unknown';
     const item: Record<string, unknown> = {
       n: c.n,
-      k: typeof c.k === 'number' && Number.isFinite(c.k) ? c.k : idx,
-      m: c.m || 'unknown',
+      k: numK,
+      m,
       f: c.f || 'other',
       i: Number(c.i ?? 0),
       o: Number(c.o ?? 0),
@@ -475,6 +494,12 @@ export function buildDebateRowTokensPayload(
     if (c.ov) item.ov = 1;
     if (c.b != null) item.b = c.b;
     if (c.t != null) item.t = c.t;
+    const p4 = p4MetaByKey.get(`${c.n}|${numK}|${m}`);
+    if (p4) {
+      if (p4.elapsed_ms != null) item.elapsed_ms = p4.elapsed_ms;
+      if (p4.reasoning_tokens != null) item.reasoning_tokens = p4.reasoning_tokens;
+      if (p4.grok_conv_id) item.grok_conv_id = p4.grok_conv_id;
+    }
     return item;
   });
 
@@ -688,6 +713,8 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       if ((req.fam === 'grok' || req.fam === 'openrouter') && sanitized.conv_id) {
         headers['x-grok-conv-id'] = sanitized.conv_id;
       }
+      const callT0 = Date.now();
+      const sentGrokConvId = headers['x-grok-conv-id'] || null;
 
       // Gemini 4-hop CONTINUATION loop (MAX_HOPS=4, MAX_OUT_TOKENS=262144) wired via provider_route/reduceGeminiHops
       if (req.fam === 'gemini') {
@@ -769,6 +796,10 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         };
         delete mergedJson.continuationToken;
         const callCost = extractCallCostEntry('gemini', req, mergedJson);
+        callCost.elapsed_ms = Math.max(0, Date.now() - callT0);
+        if (reduced.usageMetadata.thoughtsTokenCount) {
+          callCost.reasoning_tokens = reduced.usageMetadata.thoughtsTokenCount;
+        }
         return {
           text: reduced.text,
           raw: mergedJson,
@@ -786,7 +817,24 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       }
 
       const json = await postWithRetry(url, headers, cleanBody, `${req.fam}/${req.model}`, req.timeout_ms);
-      return parseLiveProviderResponse(req.fam, req, json);
+      const parsed = parseLiveProviderResponse(req.fam, req, json);
+      if (parsed.call_cost) {
+        parsed.call_cost.elapsed_ms = Math.max(0, Date.now() - callT0);
+        const usageObj = (json.usage && typeof json.usage === 'object' ? json.usage : {}) as Record<string, unknown>;
+        const compDet = (
+          usageObj.completion_tokens_details && typeof usageObj.completion_tokens_details === 'object'
+            ? usageObj.completion_tokens_details
+            : {}
+        ) as Record<string, unknown>;
+        const rTok = Number(compDet.reasoning_tokens ?? usageObj.reasoning_tokens ?? 0);
+        if (Number.isFinite(rTok) && rTok > 0) {
+          parsed.call_cost.reasoning_tokens = rTok;
+        }
+        if (sentGrokConvId && req.fam === 'grok') {
+          parsed.call_cost.grok_conv_id = sentGrokConvId;
+        }
+      }
+      return parsed;
     },
   };
 }
