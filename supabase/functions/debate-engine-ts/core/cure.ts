@@ -2001,25 +2001,34 @@ export function cureReasoned(replyText: unknown, flaggedLines: Array<unknown> = 
   return [...out];
 }
 
-const CURE_EMPTY_HEADER_RE =
-  /^(?:[-\u2022>]\s*|\d+[.)]\s*)?(?:CURED\s+|ITEM\s+\d+\s*(?:--|:|\|\|)\s*)?(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--)\s*$/i;
+const CURE_HEADER_RE =
+  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s*(?:--|:|\|\|)?\s*|ITEM\s+\d+\s*(?:--|:|\|\|)\s*)?((?:K|E)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\|\|)/i;
 
 const CURE_BLOCK_BOUNDARY_RE =
-  /^(?:[-\u2022>]\s*|\d+[.)]\s*)?(?:CURED\s+(?:K-|E-|[A-Z])|ITEM\s+\d+\s*(?:--|:|\|\|)|(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--))/i;
+  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s+(?!line\s*:)(?:K-|E-|[A-Z])|CURED\s*(?:--|:|\|\|)\s*(?:K|E)-|ITEM\s+\d+\s*(?:--|:|\|\|)|(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\|\|))/i;
+
+const CURE_CONTINUATION_LINE_RE =
+  /^(?:[-\u2022>]\s*)?(?:FORCED(?:\s*\([^)]*\))?\s*:|PRESSED\s*:|STATEMENT\s*:|CORRECTED\s+(?:COUNT|STANDING|RESULT)\s*:|ANSWER\s+CHECK\s*:|Cured\s+line\s*:|\[L[1-4]\]|D\d+\s+vs\.?\s+C\d+\b|KEYSTONE\s*:|RESULT\s*:|WHICH\s+HOLDS\s*:|DEFENDER\s+LINK\b|CHALLENGER\s+LINK\b|RESTATED\b|CHANGE\s+TO\b|RETRACTED\b|NOT\s+HELD\b)/i;
 
 const CURE_INLINE_WRAPPER_RE =
-  /^(?:[-\u2022>]\s*|\d+[.)]\s*)?CURED\s+(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*:\s*(\S[\s\S]*)$/i;
+  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s*(?:--|:|\|\|)?\s*|ITEM\s+\d+\s*(?:--|:|\|\|)\s*)?(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\|\|)\s*(\S[\s\S]*)$/i;
 
 export interface MultilineCureBlock {
   header: string;
   body: string;
   body_lines: string[];
+  rule?: string;
+  line_indices?: number[];
 }
 
 /**
- * Wave A (`FUM` multi-line block capture): when a `CURED <RULE> (<LINK>):` header has an empty
- * tail before `\n`, captures contiguous non-empty body lines immediately below until the next
- * blank line or next `CURED `/rule header boundary. Empty bodies stay empty (fail-closed).
+ * Wave A + Wave L (`BUG-TS9-MULTILINE-CURE`) multi-line cure block capture:
+ * matches BOTH empty-tail (`CURED K-F (D4 vs C4):`) AND non-empty headers
+ * (`**K-G4 (D2 vs C1) -- CURED, grade kept: ...**`, `K-FCR3 (D3 vs C4) -- ... corrected lines:`,
+ * `K-SU (SENTENCE D6 vs C2): CURED ...`), allows up to ONE blank line immediately after the
+ * header before body lines start, and continues past a single internal blank line when followed
+ * by a cure payload continuation line (`FORCED:`, `PRESSED:`, `[L1]-[L4]`, `D<n> vs C<n>`, etc.).
+ * Empty bodies stay empty (`body: ''`, fail-closed).
  */
 export function extractMultilineCureBlocks(replyText: unknown): MultilineCureBlock[] {
   const rawLines = cureUnwrap(replyText)
@@ -2029,21 +2038,62 @@ export function extractMultilineCureBlocks(replyText: unknown): MultilineCureBlo
   const blocks: MultilineCureBlock[] = [];
   for (let i = 0; i < rawLines.length; i++) {
     const hdr = rawLines[i];
-    if (!hdr || !CURE_EMPTY_HEADER_RE.test(hdr)) continue;
+    if (!hdr) continue;
+    const hm = hdr.match(CURE_HEADER_RE);
+    if (!hm) continue;
+    const blockRule = hm[1].toUpperCase();
     const bodyLines: string[] = [];
+    const lineIndices: number[] = [i];
+    let leadingBlanks = 0;
     for (let j = i + 1; j < rawLines.length; j++) {
       const next = rawLines[j];
-      if (!next) break;
+      if (!next) {
+        if (bodyLines.length === 0) {
+          leadingBlanks++;
+          if (leadingBlanks > 1) break;
+          continue;
+        }
+        const peek = rawLines[j + 1];
+        if (peek && !CURE_BLOCK_BOUNDARY_RE.test(peek) && CURE_CONTINUATION_LINE_RE.test(peek)) {
+          continue;
+        }
+        break;
+      }
       if (CURE_BLOCK_BOUNDARY_RE.test(next)) break;
       bodyLines.push(next);
+      lineIndices.push(j);
     }
     blocks.push({
       header: hdr,
       body: bodyLines.join(' ').trim(),
       body_lines: bodyLines,
+      rule: blockRule,
+      line_indices: lineIndices,
     });
   }
   return blocks;
+}
+
+function buildLineIndexMap(replyText: unknown): string[] {
+  return cureUnwrap(replyText)
+    .replace(/\\n/g, '\n')
+    .split(/\r?\n/)
+    .map(l => l.replace(/[*_`]+/g, '').trim());
+}
+
+function isLineOwnedByOtherCureRule(
+  lineIdx: number,
+  targetRule: string,
+  blocks: MultilineCureBlock[],
+): boolean {
+  const rk = targetRule.toUpperCase();
+  return blocks.some(
+    b => Boolean(b.rule && b.rule.toUpperCase() !== rk && b.line_indices && b.line_indices.includes(lineIdx)),
+  );
+}
+
+function combineMultilineBlock(b: MultilineCureBlock): string {
+  return b.body ? `${b.header} ${b.body}` : b.header;
 }
 
 function normCurePairCompare(s: string): string {
@@ -2069,14 +2119,24 @@ export function mlsCure(
   const blocks = extractMultilineCureBlocks(txt);
   const matchedBlock =
     blocks.find(
-      b => matchCureResponseRule(b.header, rule) && (normPair ? normCurePairCompare(b.header).includes(normPair) : true),
+      b =>
+        (b.rule ? b.rule === rule : matchCureResponseRule(b.header, rule)) &&
+        (normPair ? normCurePairCompare(b.header).includes(normPair) : true),
     ) || null;
-  const lines = txt.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
-  const matching =
-    (matchedBlock ? matchedBlock.body || matchedBlock.header : null) ||
-    lines.find(
-      l => matchCureResponseRule(l, rule) && (normPair ? normCurePairCompare(l).includes(normPair) : true),
-    );
+  const rawLines = buildLineIndexMap(txt);
+  let fallbackMatch: string | undefined;
+  if (!matchedBlock) {
+    for (let li = 0; li < rawLines.length; li++) {
+      const l = rawLines[li];
+      if (!l) continue;
+      if (isLineOwnedByOtherCureRule(li, rule, blocks)) continue;
+      if (matchCureResponseRule(l, rule) && (normPair ? normCurePairCompare(l).includes(normPair) : true)) {
+        fallbackMatch = l;
+        break;
+      }
+    }
+  }
+  const matching = matchedBlock ? combineMultilineBlock(matchedBlock) : fallbackMatch;
   if (!matching) {
     return {
       st: 'UNCURED',
@@ -2084,6 +2144,20 @@ export function mlsCure(
       line: null,
       retracted: false,
     };
+  }
+  if (normPair && /^D\d+\s+VS\s+C\d+$/i.test(normPair) && matchedBlock && matchedBlock.body) {
+    const bodyPairHeads = matchedBlock.body_lines
+      .map(l => l.match(/^(?:[-\u2022]\s*)?(?:FORCED\s*:\s*)?(D\d+\s+vs\.?\s+C\d+)\b/i))
+      .filter((m): m is RegExpMatchArray => Boolean(m))
+      .map(m => normCurePairCompare(m[1]));
+    if (bodyPairHeads.length > 0 && !bodyPairHeads.includes(normPair)) {
+      return {
+        st: 'UNCURED',
+        why: enfTrialWhy(item, `${rule} block body addresses wrong pair (${bodyPairHeads[0]} instead of ${pair})`),
+        line: matching,
+        retracted: false,
+      };
+    }
   }
   if (/\bRETRACTED\b/i.test(matching)) {
     const trialOnly = isTrialOnlyCollisionRetraction(pair, allItems);
@@ -2099,7 +2173,22 @@ export function mlsCure(
     };
   }
   if ((rule === 'K-SU' || rule === 'K-SU-AC') && Array.isArray(opts?.sentenceUnits) && opts!.sentenceUnits!.length > 0) {
-    const matchedUnit = opts!.sentenceUnits!.find(u => hasKsuCompanionInRound(matching, u));
+    const itemContext = `${String(item?.line || '')} ${String(item?.why || '')}`;
+    const scopedUnits = itemContext.trim()
+      ? opts!.sentenceUnits!.filter(u => {
+          const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const bookPat = /^Psalms?$/i.test(u.b) ? 'Psalms?' : esc(u.b);
+          const re = new RegExp(`\\b${bookPat}\\.?\\s+${u.c}:(\\d+)(?:\\s*[-\\u2013]\\s*(\\d+))?`, 'g');
+          for (const m of itemContext.matchAll(re)) {
+            const a = Number(m[1]);
+            const z = m[2] ? Number(m[2]) : a;
+            if (z >= u.v1 && a <= u.v2) return true;
+          }
+          return false;
+        })
+      : [];
+    const candidateUnits = scopedUnits.length > 0 ? scopedUnits : opts!.sentenceUnits!;
+    const matchedUnit = candidateUnits.find(u => hasKsuCompanionInRound(matching, u));
     if (matchedUnit) {
       const attr = buildKsuAttributionSentence(null, opts?.rounds || {}, matchedUnit);
       return {
@@ -2143,7 +2232,8 @@ export function evaluateCureReplySubstance(
 ): CureSubstanceEvalResult {
   const txt = cureUnwrap(cureReplyText).replace(/\\n/g, '\n');
   const multilineBlocks = extractMultilineCureBlocks(txt);
-  const lines = txt.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
+  const rawIndexedLines = buildLineIndexMap(txt);
+  const lines = rawIndexedLines.filter(Boolean);
   const cureTrialResend = opts.cureTrialResend === true;
   const rounds = opts.rounds || {};
   const suSourceText = krulSuSrc(items);
@@ -2418,17 +2508,31 @@ export function evaluateCureReplySubstance(
     }
 
     const normPairKey = normCurePairCompare(pairKey);
+    const blockMatchesRule = (b: MultilineCureBlock) =>
+      b.rule ? b.rule === rule : matchCureResponseRule(b.header, rule);
     const matchedBlock =
       multilineBlocks.find(
-        b => matchCureResponseRule(b.header, rule) && normPairKey && normCurePairCompare(b.header).includes(normPairKey),
+        b => blockMatchesRule(b) && normPairKey && normCurePairCompare(b.header).includes(normPairKey),
       ) ||
-      (!normPairKey ? multilineBlocks.find(b => matchCureResponseRule(b.header, rule)) : null) ||
+      (!normPairKey ? multilineBlocks.find(b => blockMatchesRule(b)) : null) ||
       null;
 
+    const findScopedLine = (pred: (l: string) => boolean): string | null => {
+      for (let li = 0; li < rawIndexedLines.length; li++) {
+        const l = rawIndexedLines[li];
+        if (!l) continue;
+        if (isLineOwnedByOtherCureRule(li, rule, multilineBlocks)) continue;
+        if (pred(l)) return l;
+      }
+      return null;
+    };
+
     const rawRespLine = matchedBlock
-      ? matchedBlock.body || matchedBlock.header
-      : lines.find(l => matchCureResponseRule(l, rule) && normPairKey && normCurePairCompare(l).includes(normPairKey)) ||
-        lines.find(
+      ? combineMultilineBlock(matchedBlock)
+      : findScopedLine(
+          l => matchCureResponseRule(l, rule) && Boolean(normPairKey) && normCurePairCompare(l).includes(normPairKey),
+        ) ||
+        findScopedLine(
           l =>
             matchCureResponseRule(l, rule) &&
             /^(?:RESTATED|RETRACTED|CHANGE\s+TO|FORCED|CORRECTED|STATEMENT|RESPONSE|RULING|CONTRADICTION|NOT\s+HELD|PRESSED|COUNTED|TOUCHES\s+NO\s+LINK|STANDS\s+WITHOUT\s+IT|CONCEDED|REASSERTED|REFERENCE)/i.test(
@@ -2861,18 +2965,29 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // K-G4 / K-F / K-FF / K-FC (LIB[1179..1192])
+    // K-G4 / K-F / K-FF / K-FC (LIB[1179..1192] + Wave L BUG-TS9-MULTILINE-CURE pair check)
     if (rule === 'K-G4' || rule === 'K-F' || rule === 'K-FF' || rule === 'K-FC') {
+      const forcedPairMatches = [
+        ...activeLine.matchAll(/\bFORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b/gi),
+      ].map(m => normCurePairCompare(m[1]));
+      const forcedPairOk =
+        !/^D\d+\s+VS\s+C\d+$/i.test(normPairKey) ||
+        forcedPairMatches.length === 0 ||
+        forcedPairMatches.includes(normPairKey);
       const hasForced =
+        forcedPairOk &&
         /\bFORCED(?:\s*\([^)]*\))?\s*:/i.test(activeLine) &&
         /\bMEANS\s*\[/i.test(activeLine) &&
         /\bANSWER\s*\[/i.test(activeLine) &&
         (rule !== 'K-FC' || /\bCARRIED\s+BY\b/i.test(activeLine)) &&
         (rule !== 'K-FF' || /\bFAILS\s*:\s*["\u201c]/i.test(activeLine));
       const downgraded = /\b(?:STANDS|UNDERDETERMINED)\b/i.test(activeLine) && !/\bLINK\s+BROKEN\b/i.test(activeLine);
+      const hasPressedLine =
+        /^PRESSED\s*:/i.test(activeLine) ||
+        Boolean(matchedBlock?.body_lines.some(l => /^(?:[-\u2022]\s*)?PRESSED\s*:/i.test(l)));
       const hasPressed =
         rule === 'K-G4' &&
-        /^PRESSED\s*:/i.test(activeLine) &&
+        hasPressedLine &&
         /\[(?:CR[1-3]|DR[1-2])\]/i.test(activeLine) &&
         extractQuotes(activeLine).length > 0;
       const ok = hasForced || downgraded || hasPressed;
@@ -2882,7 +2997,9 @@ export function evaluateCureReplySubstance(
         status: ok ? 'CURED' : 'UNCURED',
         why: ok
           ? `CURED (${rule}): ${hasForced ? 'supplied valid FORCED line' : hasPressed ? 'supplied PRESSED quote' : 'regraded off LINK BROKEN'}`
-          : `${rule} reply lacks complete FORCED line (MEANS/ANSWER/FAILS), PRESSED quote, or regrade`,
+          : !forcedPairOk
+            ? `${rule} FORCED line addresses wrong pair (${forcedPairMatches[0]} instead of ${link})`
+            : `${rule} reply lacks complete FORCED line (MEANS/ANSWER/FAILS), PRESSED quote, or regrade`,
         silent: false,
         trial_skipped: false,
         response_line: activeLine,
@@ -3106,18 +3223,37 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // K-CON (confirmed closing contradiction)
+    // K-CON (confirmed closing contradiction -- Wave L BUG-TS9-KCON-STRICT)
     if (rule === 'K-CON') {
-      const ok =
+      const leavesLinkStands = /:\s*STANDS(?!\s+WITHOUT\s+IT)\b/i.test(activeLine);
+      const groundedNotHeld =
+        /\bNOT\s+HELD\b/i.test(activeLine) &&
+        /\[?(?:CR|DR)[1-4]\]?/i.test(activeLine) &&
+        extractQuotes(activeLine).length > 0 &&
+        activeLine.split(/\s+/).filter(Boolean).length >= 8;
+      const hypotheticalBrokenOnly =
+        /\b(?:grading|marking)\s+(?:[CD]\d+|LINK\s+\d+)\s+BROKEN\b[^.\n]{0,80}\bwould\s+need\b/i.test(activeLine) ||
+        /\b(?:not|never|nor|without)\s+(?:\w+\s+){0,4}(?:LINK\s+)?BROKEN\b/i.test(activeLine);
+      const explicitUnderdetermined =
+        /\bUNDERDETERMINED\b/i.test(activeLine) &&
+        /\bCONTRADICTION\s*(?:--|\u2014)/i.test(activeLine) &&
+        !leavesLinkStands;
+      const markedBroken =
         /\b(?:LINK\s+BROKEN|BROKEN|CONCEDED|WITHDRAWN)\b/i.test(activeLine) &&
-        !/:\s*STANDS\b/i.test(activeLine);
+        !hypotheticalBrokenOnly &&
+        !leavesLinkStands;
+      const ok = groundedNotHeld || explicitUnderdetermined || markedBroken;
       results.push({
         rule,
         link,
         status: ok ? 'CURED' : 'UNCURED',
-        why: ok
-          ? 'CURED (K-CON): confirmed closing-contradiction link marked BROKEN/CONCEDED'
-          : 'K-CON reply still leaves confirmed-contradicted link STANDS',
+        why: groundedNotHeld
+          ? 'CURED (K-CON): grounded NOT HELD with round citation and quoted text (Commitment 10)'
+          : explicitUnderdetermined
+            ? 'CURED (K-CON): retains CONTRADICTION -- and grades link UNDERDETERMINED (not STANDS)'
+            : markedBroken
+              ? 'CURED (K-CON): confirmed closing-contradiction link marked BROKEN/CONCEDED'
+              : 'K-CON reply still leaves confirmed-contradicted link STANDS',
         silent: false,
         trial_skipped: false,
         response_line: activeLine,

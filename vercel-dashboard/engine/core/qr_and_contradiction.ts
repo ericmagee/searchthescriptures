@@ -690,6 +690,21 @@ function cecIsOppDecl(
 const JUDGE_CONTRADICTION_LINE_RE =
   /CONTRADICTION\s*(?:--|\u2014)\s*(DEFENDER|CHALLENGER)\s*(?:--|\u2014)\s*EARLIER\s*\(\s*\[?\s*([CD]R\d)\s*\]?\s*,\s*["\u201c'](.+?)["\u201d']\s*\)\s*(?:--|\u2014)\s*LATER\s*\(\s*\[?\s*([CD]R\d)\s*\]?\s*,\s*["\u201c'](.+?)["\u201d']\s*\)/gi;
 
+/**
+ * Wave L (`BUG-TS9-ECLOSECON-GAP`): matches structured opponent-gap tracking lines emitted
+ * under `### GAPS LEFT OPEN` (e.g. `GAP: premise 6 [CR3] -- Isaiah 7:14 -- UNANSWERED`).
+ * These track the opponent's unanswered press/premise and are never closing self-contradictions.
+ */
+const OPPONENT_GAP_TRACKING_LINE_RE =
+  /^\s*(?:[-*\u2022>]\s*)?GAP\s*:\s*premise\s+\d+\s*\[(?:CR|DR)[1-3]\][^\n]*\bUNANSWERED\b/i;
+
+function isOpponentGapTrackingLine(quote: unknown): boolean {
+  const s = String(quote == null ? '' : quote)
+    .replace(/[*_`]+/g, '')
+    .trim();
+  return OPPONENT_GAP_TRACKING_LINE_RE.test(s);
+}
+
 export interface ExtractJudgeContradictionCandidatesInput {
   panelJudgments: Array<{ seat: string; verdict_raw: string }>;
   singleJudgeVerdictRaw?: string | null;
@@ -743,6 +758,10 @@ function extractJudgeContradictionCandidates(
     const er = String(erRaw).toUpperCase();
     const lr = String(lrRaw).toUpperCase();
     if (lr !== CEC_PRE[side] + '4') return;
+    // Wave L (`BUG-TS9-ECLOSECON-GAP`): reject same-round `er === lr` (`CR4` vs `CR4` / `DR4` vs `DR4`)
+    // and opponent-gap tracking lines (`GAP: premise N [CR/DR1-3] ... UNANSWERED`).
+    if (er === lr) return;
+    if (isOpponentGapTrackingLine(eq) || isOpponentGapTrackingLine(lq)) return;
     const k = side + '|' + er + '|' + cecNormalize(eq) + '|' + cecNormalize(lq);
     const existing = found.find(x => x.k === k);
     if (existing) {
@@ -1178,6 +1197,16 @@ export function recordJudgeContradictionResults(
         if (!(er.startsWith(P) && /[1234]$/.test(er))) {
           f.push(
             `the earlier round ${er} is not one of the ${side.toLowerCase()}'s rounds 1 to 4`,
+          );
+        }
+        if (er === cr) {
+          f.push(
+            `same-round closing contradiction (${er} vs ${cr}) is rejected: a closing contradiction requires an earlier round (${P}1-${P}3) against ${P}4 (BUG-TS9-ECLOSECON-GAP)`,
+          );
+        }
+        if (isOpponentGapTrackingLine(row.earlier_q) || isOpponentGapTrackingLine(row.closing_q)) {
+          f.push(
+            `quotation is an opponent-gap tracking line (GAP: premise N [CR/DR1-3] ... UNANSWERED), not a closing self-contradiction (BUG-TS9-ECLOSECON-GAP)`,
           );
         }
         if (er === P + '4' && cr === P + '4') {

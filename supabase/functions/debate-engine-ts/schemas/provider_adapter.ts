@@ -290,6 +290,44 @@ export function normCacheControl(ttl?: unknown): CacheControlSpec {
 }
 
 /**
+ * Wave L Item 5 (BUG-TS9-ANTHROPIC-FUM-CACHE): on an Anthropic terminal-tail stage, mark the last
+ * cacheable block of the penultimate message (the prior turn of the warm thread) with cache_control,
+ * leaving the final message unmarked. Skips when there are fewer than two messages, when any message
+ * block already carries a mark (the caller chose placement), or when the penultimate message holds no
+ * non-empty, non-thinking block. String content is converted to a single text block. Mutates in place;
+ * returns true when a mark was placed.
+ */
+export function applyAnthropicTerminalTailPenultimateMark(
+  msgs: Array<{ role: string; content: unknown }>,
+  cc: CacheControlSpec,
+): boolean {
+  if (!Array.isArray(msgs) || msgs.length < 2) return false;
+  const hasMsgMark = msgs.some(m =>
+    m && Array.isArray(m.content) &&
+    (m.content as Array<Record<string, unknown>>).some(b => b && typeof b === 'object' && b.cache_control));
+  if (hasMsgMark) return false;
+  const pen = msgs[msgs.length - 2];
+  if (!pen) return false;
+  if (!Array.isArray(pen.content)) {
+    const txt = String(pen.content == null ? '' : pen.content);
+    if (!txt.length) return false;
+    pen.content = [{ type: 'text', text: txt, cache_control: { ...cc } }];
+    return true;
+  }
+  const blocks = pen.content as Array<Record<string, unknown>>;
+  for (let bi = blocks.length - 1; bi >= 0; bi--) {
+    const b = blocks[bi];
+    if (!b || typeof b !== 'object') continue;
+    const t = String(b.type || 'text');
+    if (t === 'thinking' || t === 'redacted_thinking') continue;
+    if (b.text !== undefined && String(b.text).length === 0) continue;
+    b.cache_control = { ...cc };
+    return true;
+  }
+  return false;
+}
+
+/**
  * Matches live Rev 41 Prepare Request `sanitizeAnthropicBreakpoints`:
  * - Rule 1: maxExplicit = topCc ? 3 : 4 (priority: tools -> sys[0..2] -> latest msgs)
  * - Rule 2: non-increasing TTL order (tools -> sys -> msgs -> topCc)
@@ -1190,6 +1228,13 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
           }
         }
       }
+      // Wave L Item 5 (BUG-TS9-ANTHROPIC-FUM-CACHE): a terminal-tail call (e.g. ALTERNATE_PASS_2_CURE_FUM)
+      // re-sends the whole warm debate thread. Marking only the system block left the ~142K-token history
+      // unmarked (Run 9 opus/sonnet cache read fell to ~17%). Also mark the last cacheable block of the
+      // penultimate message (the prior assistant turn) so the warm prefix is read back; the final user
+      // message stays unmarked. sanitizeAnthropicBreakpoints() below still caps breakpoints at 4 and
+      // keeps TTL order non-increasing.
+      applyAnthropicTerminalTailPenultimateMark(cleanedMsgs, cc);
     }
 
     const topCc = (isOneShot || isTerminalTail) ? null : { ...cc };

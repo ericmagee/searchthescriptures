@@ -43,6 +43,12 @@ export const VERCEL_DEFAULT_PROVIDER_TIMEOUT_MS = 720_000;
 export const NO_RETRY_ABORT_THRESHOLD_MS = 120_000;
 /** Wave K (`v0.20.0` / `v0.20.1`, `BUG-TS8-PROVIDERS`): default SSE idle-chunk watchdog timeout (120s) for streaming OpenAI-compatible providers (`qwen`, `zai`, `minimax`). */
 export const DEFAULT_SSE_IDLE_TIMEOUT_MS = 120_000;
+/**
+ * Wave L (`v0.21.0`, `BUG-TS9-ZAI-540S` / `WALL-14980 N2`): default pre-header (time-to-first-byte)
+ * watchdog for streaming requests. The 120s idle watchdog only starts once response headers arrive, so
+ * a provider that never sends headers used to burn the whole 540s/660s/720s attempt budget.
+ */
+export const DEFAULT_SSE_HEADERS_TIMEOUT_MS = 180_000;
 const STREAMING_OPENAI_FAMS = new Set<ProviderFamily>(['qwen', 'zai', 'minimax']);
 const REASONING_DELTA_FIELDS = ['reasoning_content', 'reasoning'] as const;
 
@@ -196,6 +202,8 @@ export interface LiveLlmTransportConfig {
   noRetryAbortThresholdMs?: number;
   /** Wave K (`v0.20.0`): SSE idle-chunk watchdog timeout in ms (default `120_000`; configurable for fast tests). */
   idleTimeoutMs?: number;
+  /** Wave L (`v0.21.0`): pre-header watchdog for streaming (`stream: true`) requests in ms (default `180_000`; configurable for fast tests). */
+  headersTimeoutMs?: number;
 }
 
 const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504, 520, 522, 524]);
@@ -747,6 +755,10 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     config.idleTimeoutMs !== undefined && Number.isFinite(config.idleTimeoutMs) && config.idleTimeoutMs > 0
       ? Math.floor(config.idleTimeoutMs)
       : DEFAULT_SSE_IDLE_TIMEOUT_MS;
+  const defaultHeadersTimeoutMs =
+    config.headersTimeoutMs !== undefined && Number.isFinite(config.headersTimeoutMs) && config.headersTimeoutMs > 0
+      ? Math.floor(config.headersTimeoutMs)
+      : DEFAULT_SSE_HEADERS_TIMEOUT_MS;
   const retryReserveMs =
     config.waitBetweenTriesMs !== undefined && config.waitBetweenTriesMs < 1_000
       ? 1
@@ -886,6 +898,21 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       (attemptTimeoutCappedByDeadline ||
         (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && Date.now() >= stepDeadlineMs));
 
+    // Wave L (`v0.21.0`, `WALL-14980 N1`): the outer per-attempt AbortController fired while the stream
+    // was open (not the idle watchdog, not the step deadline). Log the stream telemetry that the
+    // post-loop `provider_stream_done` line never reaches, and carry it in the rethrown message.
+    const outerTimeoutAbortError = (cause: unknown): Error => {
+      const elapsed = Date.now() - attemptStart;
+      const contentChars = contentParts.reduce((n, p) => n + p.length, 0);
+      const tuple = `ttft_ms=${ttftMs ?? -1} chunks=${chunkCount} reasoning_chunks=${reasoningChunkCount} content_chars=${contentChars} elapsed_ms=${elapsed}`;
+      console.warn(
+        `[debate-engine-ts] provider_stream_outer_timeout_abort label=${label} attempt=${attempt}/${effectiveMaxTries} ${tuple}`,
+      );
+      const causeMsg = cause instanceof Error ? cause.message : String(cause ?? 'aborted');
+      return new Error(`SSE stream aborted by outer attempt timeout (${tuple}): ${causeMsg}`);
+    };
+    const isOuterTimeoutAbort = () => controller.signal.aborted && !idleTimedOut && !deadlineTimedOut;
+
     const processSseLine = (rawLine: string) => {
       const line = rawLine.trim();
       if (!line || line.startsWith(':')) return;
@@ -906,6 +933,10 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         return;
       }
       if (!parsed) return;
+      // Wave L (`v0.21.0`, `WALL-14998` Bug #12): `chunks` counts parsed SSE `data:` events, so it is
+      // always >= `reasoning_chunks` (Run 9 glm54 logged reasoning_chunks 1138 > chunks 1102 because
+      // `chunks` used to count network reads, and one read can carry several SSE events).
+      chunkCount++;
       if (parsed.error !== undefined && parsed.error !== null) {
         streamError = parsed;
         return;
@@ -992,6 +1023,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
               true,
             );
           }
+          if (isOuterTimeoutAbort()) throw outerTimeoutAbortError(readErr);
           throw readErr;
         }
         throwIfStreamTimedOut();
@@ -1003,11 +1035,11 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
               true,
             );
           }
+          if (isOuterTimeoutAbort()) throw outerTimeoutAbortError('stream closed after outer abort');
           break;
         }
         const val = readRes.value;
         if (val && val.byteLength > 0) {
-          chunkCount++;
           if (ttftMs === null) ttftMs = Math.max(0, Date.now() - attemptStart);
           armIdle();
           lineBuf += decoder.decode(val, { stream: true });
@@ -1125,13 +1157,41 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         timedOut = true;
         controller.abort();
       }, attemptTimeoutMs);
+      // Wave L (`v0.21.0`, `BUG-TS9-ZAI-540S` / `WALL-14980 N2`): pre-header watchdog for streaming
+      // requests. Armed only when it is tighter than this attempt's budget; when the step deadline is
+      // nearer, the outer timer (capped by the deadline) fires first and stays non-retryable
+      // `step_deadline_exceeded` (DEF-WK-1 preserved).
+      const isStreamingReq = bodyObj.stream === true;
+      const headersLimitMs = defaultHeadersTimeoutMs;
+      let preHeaderTimedOut = false;
+      let headersTimer: ReturnType<typeof setTimeout> | null = null;
+      if (isStreamingReq && headersLimitMs < attemptTimeoutMs) {
+        headersTimer = setTimeout(() => {
+          preHeaderTimedOut = true;
+          console.warn(
+            `[debate-engine-ts] provider_pre_header_timeout label=${label} attempt=${attempt}/${effectiveMaxTries} headers_timeout_ms=${headersLimitMs} elapsed_ms=${Date.now() - attemptStart}`,
+          );
+          controller.abort();
+        }, headersLimitMs);
+      }
+      const clearHeadersTimer = () => {
+        if (headersTimer !== null) {
+          clearTimeout(headersTimer);
+          headersTimer = null;
+        }
+      };
       try {
-        const res = await fetchFn(url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(bodyObj),
-          signal: controller.signal,
-        });
+        let res: Response;
+        try {
+          res = await fetchFn(url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(bodyObj),
+            signal: controller.signal,
+          });
+        } finally {
+          clearHeadersTimer();
+        }
         const retryAfterHeader =
           typeof res.headers?.get === 'function' ? res.headers.get('retry-after') : null;
         if (!res.ok) {
@@ -1244,8 +1304,17 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           throw err;
         }
         return json;
-      } catch (err) {
+      } catch (caughtErr) {
         const attemptElapsed = Date.now() - attemptStart;
+        // Wave L: a pre-header watchdog abort (and not the outer timer) becomes a retryable error.
+        const err: unknown =
+          preHeaderTimedOut && !timedOut
+            ? new ProviderResponseError(
+                `Provider ${label} pre_header_timeout after ${headersLimitMs}ms (elapsed_ms=${attemptElapsed}, no response headers)`,
+                undefined,
+                false,
+              )
+            : caughtErr;
         const baseErr = err instanceof Error ? err : new Error(String(err));
         const rawErrJson = err instanceof ProviderResponseError ? err.rawJson : undefined;
         const nonRetryable = err instanceof ProviderResponseError ? err.nonRetryable : false;
@@ -1278,7 +1347,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         // `NO_RETRY_ABORT_THRESHOLD_MS` (`120_000`), and premature SSE EOF can arrive after >= 120s
         // of streaming; bypass the generic `noRetryAbortThresholdMs` cap for SSE idle/EOF retries
         // so `effectiveMaxTries` + `capDelayByDeadline(rawDelayMs, stepDeadlineMs)` govern cleanly.
-        const isSseRetryableErr = /idle_stream_timeout|premature SSE stream EOF|empty SSE stream/i.test(errDetail);
+        const isSseRetryableErr = /idle_stream_timeout|premature SSE stream EOF|empty SSE stream|pre_header_timeout/i.test(errDetail);
         if (!isSseRetryableErr && attemptElapsed >= noRetryAbortThresholdMs) {
           throw rawErrJson
             ? new ProviderResponseError(
@@ -1320,6 +1389,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         );
         if (delayMs > 0) await sleepFn(delayMs);
       } finally {
+        clearHeadersTimer();
         clearTimeout(timer);
       }
     }

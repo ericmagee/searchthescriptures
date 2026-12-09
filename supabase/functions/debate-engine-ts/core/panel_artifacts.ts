@@ -340,11 +340,24 @@ export function buildGrantsLists(
     for (const rk of keys) {
       const txt = String(rounds[rk] || '');
       if (!txt.trim()) continue;
+      let inGapsSection = false;
       for (const rawLine of txt.split(/\r?\n/)) {
         const clean = rawLine.replace(/[*_`]+/g, '').trim();
-        if (!clean || clean.length < 12) continue;
-        // Skip prompt headings / boilerplate lines
-        if (/^(?:UNSUPPORTED-L4|PRESSED WITH|GAPS LEFT OPEN|DECLARED CHAIN)/i.test(clean)) continue;
+        if (!clean) continue;
+        const headingStripped = clean.replace(/^(?:#+\s*|[-*\u2022>]\s*)+/, '').trim();
+        if (/^#{1,6}\s+/.test(clean) || /^-{3,}$/.test(clean)) {
+          inGapsSection = /^GAPS\s+LEFT\s+OPEN\b/i.test(headingStripped);
+          if (inGapsSection) continue;
+        } else if (/^GAPS\s+LEFT\s+OPEN\b/i.test(headingStripped)) {
+          inGapsSection = true;
+          continue;
+        }
+        if (inGapsSection) continue;
+        if (clean.length < 12) continue;
+        // Skip prompt headings / boilerplate / structured opponent-gap tracking lines (`WALL-14998` SI #1)
+        if (/^(?:UNSUPPORTED-?\[?L4\]?|PRESSED WITH|GAPS LEFT OPEN|DECLARED CHAIN|GAP\s*:)/i.test(headingStripped)) {
+          continue;
+        }
         const sentences = clean.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
         for (const sent of sentences) {
           const s = sent.trim();

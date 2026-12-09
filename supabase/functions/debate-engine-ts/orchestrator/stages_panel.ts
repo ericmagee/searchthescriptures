@@ -30,6 +30,7 @@ import {
 } from '../core/panel_artifacts.ts';
 import type { CloseConConfirmedMeta, DeterministicCureAuditOptions, PressedWitnessMeta } from '../core/panel_cure_audit.ts';
 import {
+  checkEnforcerFourLayerDisagree,
   deriveStandingForErt386,
   ert386,
   extractJudgeEnforcerItems,
@@ -93,9 +94,15 @@ import type {
 } from './types.ts';
 
 const DEFAULT_PANEL_MAX_TOKENS = 16000;
-/** Bounded per-judge HTTP timeout (9 min, used where posture may run in the same 720s step, e.g. PANEL_RESERVE_SUB / ALT_JUDGE). */
+/**
+ * Wave L (`v0.21.0`, `BUG-TS9-ENFORCER-FOUR-LAYERS`): stored/forwarded Enforcer reason slice for
+ * E-REREAD log rows and pkgDLU Gate reasons (was 500 chars), so a four-layer reason is never cut
+ * mid-[L4].
+ */
+export const ENFORCER_WHY_LOG_SLICE = 900;
+/** Bounded per-judge HTTP timeout (9 min, used where posture may run in the same 720s step, e.g. PANEL_RESERVE_SUB). */
 export const PANEL_CALL_TIMEOUT_MS = Math.min(DIRECT_CALL_TIMEOUT_MS, 540_000);
-/** Wave K (`v0.20.0`): bounded per-judge HTTP timeout (11 min, capped under 720s stepDeadlineMs) for already-postured primary judges in PANEL_JUDGING. */
+/** Wave K (`v0.20.0`): bounded per-judge HTTP timeout (11 min, capped under 720s stepDeadlineMs) for already-postured primary judges in PANEL_JUDGING; Wave L (`v0.21.0`) also uses it for ALT_JUDGE (posture accepted in a prior step). */
 export const PANEL_PRIMARY_CALL_TIMEOUT_MS = Math.min(DIRECT_CALL_TIMEOUT_MS, 660_000);
 /** Bounded cure HTTP timeout (capped under CURE_CALL_TIMEOUT_MS / Vercel 800s Fluid Compute SIGKILL). */
 export const PANEL_CURE_TIMEOUT_MS = Math.min(CURE_CALL_TIMEOUT_MS, 540_000);
@@ -2911,6 +2918,7 @@ async function runSeatRereadAndGateFromPending(
       [{ choices: [{ message: { content: rrRes.text } }] }],
     );
     const nowIso = new Date().toISOString();
+    const rrRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
 
     stagedRr.forEach((x, idx) => {
       const fromRr: RereadParsedVerdict | null = rrMap[x.rrId] || null;
@@ -2943,7 +2951,14 @@ async function runSeatRereadAndGateFromPending(
         to: x.to,
         rule: x.it.rule,
       });
-      const isDluActionable = st === 'DISAGREE' && isDecidingRule && !isRestated && !validity;
+      // Wave L Item 3 (`BUG-TS9-ENFORCER-FOUR-LAYERS`): a second-reading DISAGREE must prove its right
+      // grade in [L1] + ([L2] | [L3]) + [L4] from the quoted record, or it is held and never routed to Gate.
+      const rrFourLayer =
+        st === 'DISAGREE' && v
+          ? checkEnforcerFourLayerDisagree(v.why, 'E-REREAD', rrRoundsText)
+          : null;
+      const rrE4lHeld = Boolean(rrFourLayer && !rrFourLayer.ok);
+      const isDluActionable = st === 'DISAGREE' && isDecidingRule && !isRestated && !validity && !rrE4lHeld;
 
       extraLogs.push({
         run_token: cp.run_token,
@@ -2956,8 +2971,9 @@ async function runSeatRereadAndGateFromPending(
         flagged_line: x.to,
         response_line: v ? v.line.slice(0, 1500) : null,
         full_reply: idx === 0 ? rrRes.text : null,
-        cure_status: st === 'AGREE' ? 'CURED' : isDluActionable ? 'UNCURED' : 'RECORD-ONLY',
+        cure_status: st === 'AGREE' ? 'CURED' : rrE4lHeld ? 'HELD' : isDluActionable ? 'UNCURED' : 'RECORD-ONLY',
         cure_reason:
+          (rrE4lHeld && rrFourLayer ? `${rrFourLayer.reason} -- ` : '') +
           `SECOND READING (${x.rrId}; ` +
           (isDluActionable
             ? 'DECIDING LINE pkgDLU routed to Gate'
@@ -2968,7 +2984,7 @@ async function runSeatRereadAndGateFromPending(
                 : 'RECORD-ONLY') +
           `): ENFORCER ${st}` +
           (v?.right ? ` (RIGHT: ${v.right})` : '') +
-          (v?.why ? ` -- ${v.why.slice(0, 500)}` : ''),
+          (v?.why ? ` -- ${v.why.slice(0, ENFORCER_WHY_LOG_SLICE)}` : ''),
         at: nowIso,
       });
 
@@ -2982,7 +2998,7 @@ async function runSeatRereadAndGateFromPending(
           why:
             `Second reading (E-REREAD ${x.rrId}, pkgDLU) disagreed with your replaced deciding line` +
             (v?.right ? ` (RIGHT: ${v.right})` : '') +
-            (v?.why ? `: ${v.why.slice(0, 500)}` : '. Revise the deciding line to match your graded collisions.'),
+            (v?.why ? `: ${v.why.slice(0, ENFORCER_WHY_LOG_SLICE)}` : '. Revise the deciding line to match your graded collisions.'),
         });
       }
     });
@@ -3835,7 +3851,10 @@ export async function stageAltJudge(
             `${cp.run_token}:judge:${seatCfg.seat}`,
             msgs,
             {
-              timeoutMs: PANEL_CALL_TIMEOUT_MS,
+              // Wave L Item 4 (BUG-TS9-ZAI-540S): ALT_ACCEPT already ran in its own ALTERNATE_PASS_<N>
+              // step, so ALT_JUDGE gets the same 660s headroom as an already-postured primary judge
+              // (still bounded by this step's 720s stepDeadlineMs).
+              timeoutMs: PANEL_PRIMARY_CALL_TIMEOUT_MS,
               runToken: cp.run_token,
               stepStartMs,
               stepDeadlineMs,

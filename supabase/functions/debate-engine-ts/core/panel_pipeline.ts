@@ -33,7 +33,12 @@ import {
   type DebateRoundsMap,
   type KsuSentenceUnit,
 } from './cure.ts';
-import { extractChoiceText, parseEs2Replies, type EnforcerItemMeta } from './enforcer_parse.ts';
+import {
+  extractChoiceText,
+  parseEs2Replies,
+  parseFourLayerWhy,
+  type EnforcerItemMeta,
+} from './enforcer_parse.ts';
 import { listTranscriptRoundKeys } from './factual_appeal.ts';
 import {
   bnsRefuse,
@@ -679,6 +684,247 @@ export interface EnforcerAuditResult {
   missing_ids: string[];
 }
 
+// ============================================================================
+// Wave L (`v0.21.0`, `BUG-TS9-ENFORCER-FOUR-LAYERS`, ASK 427): deterministic four-layer DISAGREE gate
+// ============================================================================
+
+/** Substantive Enforcer rules whose DISAGREE must carry the four-layer proof (structural rules exempt). */
+export const ENFORCER_FOUR_LAYER_RULES: ReadonlySet<string> = new Set([
+  'E-ANS',
+  'E-COL',
+  'E-PREM',
+  'E-HOLD',
+  'E-RES',
+  'E-KEY',
+  'E-REREAD',
+]);
+
+export const ENFORCER_FOUR_LAYER_HOLD_PREFIX =
+  'ENFORCER HELD (E-4L: DISAGREE lacks [L1]+([L2]|[L3])+[L4] from quoted record)';
+
+export interface EnforcerFourLayerCheck {
+  ok: boolean;
+  exempt: boolean;
+  missing: string[];
+  reason: string;
+}
+
+const E4L_CANONICAL_BOOK_PAT = [
+  '[12]\\s+(?:Chronicles|Corinthians|Esdras|Kings|Maccabees|Peter|Samuel|Thessalonians|Timothy)',
+  '[1-3]\\s+John',
+  'Prayer of Azariah and the Song of the Three Jews',
+  'Sirach \\(Ecclesiasticus\\)',
+  'Bel and the Dragon',
+  'Letter of Jeremiah',
+  'Prayer of Manass[ae]h',
+  'Wisdom of Solomon',
+  'Song of Solomon',
+  'Song of Songs',
+  'Rest of Esther',
+  'Ecclesiasticus',
+  'Deuteronomy', 'Ecclesiastes', 'Lamentations', 'Philippians',
+  'Colossians', 'Galatians', 'Ephesians', 'Leviticus', 'Nehemiah',
+  'Revelation', 'Revelations', 'Zechariah', 'Zephaniah',
+  'Habakkuk', 'Jeremiah', 'Proverbs', 'Canticles',
+  'Ezekiel', 'Genesis', 'Hebrews', 'Malachi', 'Matthew', 'Numbers', 'Obadiah', 'Philemon', 'Susanna',
+  'Baruch', 'Daniel', 'Esther', 'Exodus', 'Haggai', 'Isaiah', 'Joshua', 'Judges', 'Judith', 'Psalms?', 'Romans', 'Sirach', 'Wisdom',
+  'Hosea', 'James', 'Jonah', 'Micah', 'Nahum', 'Titus', 'Tobit',
+  'Acts', 'Amos', 'Ezra', 'Joel', 'John', 'Jude', 'Luke', 'Mark', 'Ruth',
+  'Job',
+].join('|');
+
+const E4L_BOOK_ALIASES: Readonly<Record<string, string>> = {
+  psalm: 'psalms',
+  'song of songs': 'song of solomon',
+  canticles: 'song of solomon',
+  sirach: 'sirach (ecclesiasticus)',
+  ecclesiasticus: 'sirach (ecclesiasticus)',
+  'wisdom of solomon': 'wisdom',
+  revelations: 'revelation',
+  'prayer of manasseh': 'prayer of manassah',
+};
+
+const E4L_VERSE_REF_RE = new RegExp(
+  `(?<![A-Za-z0-9])(${E4L_CANONICAL_BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?((?:\\s*,\\s*\\d{1,3}(?!\\s*:)(?:\\s*[-\\u2013]\\s*\\d{1,3})?)*)`,
+  'gi',
+);
+
+const E4L_L2_STOPWORDS: ReadonlySet<string> = new Set([
+  'the', 'and', 'for', 'with', 'from', 'that', 'this', 'these', 'those', 'not', 'but', 'are', 'was',
+  'were', 'been', 'being', 'have', 'has', 'had', 'does', 'did', 'will', 'would', 'shall', 'should',
+  'can', 'could', 'may', 'might', 'must', 'into', 'onto', 'upon', 'over', 'under', 'only', 'also',
+  'both', 'each', 'every', 'other', 'some', 'such', 'than', 'then', 'there', 'their', 'them', 'they',
+  'here', 'where', 'when', 'what', 'which', 'who', 'whom', 'whose', 'why', 'how', 'same', 'own',
+  'word', 'words', 'term', 'terms', 'phrase', 'clause', 'form', 'forms', 'root', 'stem',
+  'greek', 'hebrew', 'aramaic', 'kjv', 'english', 'original', 'language', 'source',
+  'verb', 'verbs', 'noun', 'nouns', 'participle', 'infinitive', 'aorist', 'passive', 'active',
+  'present', 'future', 'perfect', 'imperfect', 'plural', 'singular', 'neuter', 'masculine', 'feminine',
+  'gloss', 'glosses', 'lexicon', 'strong', 'strongs', 'number', 'entry', 'sheet',
+  'mean', 'means', 'meaning', 'meant', 'sense', 'senses', 'read', 'reads', 'reading', 'carries',
+  'carry', 'denotes', 'refers', 'names', 'states', 'says', 'said', 'uses', 'used', 'using',
+  'text', 'verse', 'verses', 'passage', 'record', 'round', 'rounds', 'quoted', 'quote', 'cited',
+  'shows', 'shown', 'proves', 'never', 'nothing', 'none', 'neither', 'either', 'without', 'within',
+  'about', 'above', 'after', 'again', 'against', 'before', 'between', 'during', 'through',
+  'whatever', 'whichever', 'however', 'something', 'anything', 'everything', 'always', 'still',
+  'just', 'even', 'like', 'very', 'much', 'more', 'most', 'less', 'make', 'makes', 'made',
+  'give', 'gives', 'given', 'take', 'takes', 'taken', 'come', 'comes', 'came', 'goes', 'went',
+  'true', 'false', 'right', 'wrong', 'valid', 'invalid', 'clear', 'clearly', 'plain', 'plainly',
+  'exact', 'exactly', 'literal', 'literally', 'actually', 'simply', 'merely', 'rather', 'cannot',
+  'because', 'since', 'while', 'though', 'although', 'unless', 'until',
+  'defender', 'challenger', 'judge', 'enforcer', 'link', 'premise', 'claim', 'grade',
+]);
+
+function e4lNormBook(raw: string): string {
+  const low = String(raw || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return E4L_BOOK_ALIASES[low] || low;
+}
+
+function e4lFold(s: string): string {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201f\u2033]/g, '"')
+    .replace(/[\[\]]/g, ' ')
+    .replace(/[^a-z0-9':\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function e4lRefs(seg: string): Array<{ book: string; canonBook: string; ch: string; v: string; key: string }> {
+  const out: Array<{ book: string; canonBook: string; ch: string; v: string; key: string }> = [];
+  const seen = new Set<string>();
+  const pushSpan = (book: string, canonBook: string, ch: string, v1: number, v2: number) => {
+    const hi = v2 >= v1 && v2 - v1 <= 20 ? v2 : v1;
+    for (let v = v1; v <= hi; v++) {
+      const vs = String(v);
+      const key = `${canonBook} ${ch}:${vs}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ book, canonBook, ch, v: vs, key });
+    }
+  };
+  for (const m of String(seg || '').matchAll(E4L_VERSE_REF_RE)) {
+    const book = m[1].replace(/\s+/g, ' ').trim();
+    const canonBook = e4lNormBook(book);
+    const ch = m[2];
+    const v1 = Number(m[3]);
+    const v2 = m[4] ? Number(m[4]) : v1;
+    pushSpan(book, canonBook, ch, v1, v2);
+    const tail = m[5] || '';
+    if (tail) {
+      for (const tm of tail.matchAll(/,\s*(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?/g)) {
+        const tv1 = Number(tm[1]);
+        const tv2 = tm[2] ? Number(tm[2]) : tv1;
+        pushSpan(book, canonBook, ch, tv1, tv2);
+      }
+    }
+  }
+  return out;
+}
+
+function e4lQuotes(seg: string): string[] {
+  const s = String(seg || '');
+  const pick = (re: RegExp) =>
+    [...s.matchAll(re)].map(m => m[1].trim()).filter(q => q.split(/\s+/).filter(Boolean).length >= 2);
+  // Double (straight or curly) quotes first; single quotes only when no double-quoted words exist,
+  // so an apostrophe (`Strong's`) never pairs with a real quote mark.
+  const dbl = pick(/["\u201c]([^"\u201c\u201d]{3,}?)["\u201d]/g);
+  return dbl.length ? dbl : pick(/(?:^|[\s(:|])['\u2018]([^'\u2018\u2019]{3,}?)['\u2019](?=$|[\s),.;:|])/g);
+}
+
+/** A quote stands in the record when every ellipsis-separated part (folded) is a substring of it. */
+function e4lQuoteInRecord(q: string, rtFold: string): boolean {
+  const parts = String(q || '')
+    .split(/\.{3}|\u2026/)
+    .map(p => e4lFold(p))
+    .filter(p => p.length > 0);
+  return parts.length > 0 && parts.every(p => rtFold.includes(p));
+}
+
+/**
+ * Checks that an Enforcer DISAGREE reason proves its right grade in the four layers, from the quoted
+ * debate record (`roundsText`), for either side alike (Rulings 382/383 neutral: no corpus text is used,
+ * only the debaters' own rounds):
+ * - `[L1]` names a canonical 1611 KJV `Book Ch:V` (normalizing `Psalms?`, enclosing ranges `V1-V2`,
+ *   and comma lists `Ch:V1, V2`) that stands in the record and quotes words (2+ words) standing there;
+ * - at least one of `[L2]` (when Strong's numbers are cited, at least one must stand in the record;
+ *   otherwise a non-stopword lexical headword >= 4 chars or quoted transliteration >= 3 chars in the
+ *   record) or `[L3]` (a canonical `Book Ch:V`, distinct from `[L1]`, standing in the record);
+ * - `[L4]` is a footed sentence of at least 6 words.
+ * Rules outside `ENFORCER_FOUR_LAYER_RULES` are exempt (`ok: true, exempt: true`).
+ */
+export function checkEnforcerFourLayerDisagree(
+  why: string,
+  rule: string,
+  roundsText: string,
+): EnforcerFourLayerCheck {
+  if (!ENFORCER_FOUR_LAYER_RULES.has(String(rule || '').toUpperCase())) {
+    return { ok: true, exempt: true, missing: [], reason: '' };
+  }
+  const rt = String(roundsText || '');
+  const rtFold = e4lFold(rt);
+  const recordRefKeys = new Set(e4lRefs(rt).map(r => r.key));
+  const layers = parseFourLayerWhy(why);
+  const missing: string[] = [];
+
+  // [L1]: a canonical verse in the record + quoted words that stand in the record
+  const l1Keys = new Set<string>();
+  if (layers.l1 === null || !layers.l1) {
+    missing.push('[L1] absent');
+  } else {
+    const refs = e4lRefs(layers.l1);
+    const inRecRefs = refs.filter(r => recordRefKeys.has(r.key));
+    if (!refs.length) missing.push('[L1] names no Book Ch:V');
+    else if (!inRecRefs.length) missing.push(`[L1] ${refs[0].book} ${refs[0].ch}:${refs[0].v} not in the record`);
+    else for (const r of inRecRefs) l1Keys.add(r.key);
+    const quotes = e4lQuotes(layers.l1);
+    if (!quotes.length) {
+      missing.push('[L1] quotes no KJV words');
+    } else if (!quotes.some(q => e4lQuoteInRecord(q, rtFold))) {
+      missing.push('[L1] quoted words do not stand in the record');
+    }
+  }
+
+  // [L2] or [L3]: at least one counted lower supporting layer
+  const l2Counted = layers.l2.some(seg => {
+    if (!seg) return false;
+    const strongs = seg.match(/\b[GH]\d{1,5}\b/gi) || [];
+    // DEF-WL-2(a): explicit Strong's citation must stand in roundsText (zero prose fallback on fabricated tags)
+    if (strongs.length > 0) {
+      return strongs.some(sn => new RegExp(`\\b${sn}\\b`, 'i').test(rt));
+    }
+    // DEF-WL-2(b): no Strong's cited -> extract non-stopword lexical headword before gloss/explanation separator
+    const headPart =
+      seg.split(/[:=]|--|\b(?:means?|denotes?|refers?\s+to|applies?\s+to|is\s+used|carries?)\b/i)[0] || seg;
+    const quotedLex = [...headPart.matchAll(/["\u201c']([A-Za-z\u00C0-\u024F\u1E00-\u1FFF'-]{3,})["\u201d']/g)]
+      .map(m => m[1].replace(/^['-]+|['-]+$/g, ''))
+      .filter(w => w.length >= 3 && !E4L_L2_STOPWORDS.has(w.toLowerCase()));
+    const bareTokens = (headPart.match(/[A-Za-z\u00C0-\u024F\u1E00-\u1FFF]{4,}/g) || []).filter(
+      w => !E4L_L2_STOPWORDS.has(w.toLowerCase()),
+    );
+    const candidates = [...new Set([...quotedLex, ...bareTokens])];
+    return candidates.some(tok =>
+      new RegExp(`(?<![A-Za-z0-9])${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'i').test(rt),
+    );
+  });
+  const l3Counted = layers.l3.some(seg =>
+    e4lRefs(seg).some(r => !l1Keys.has(r.key) && recordRefKeys.has(r.key)),
+  );
+  if (!l2Counted && !l3Counted) missing.push('no counted [L2] or [L3] from the record');
+
+  // [L4]: footed sentence (>= 6 words)
+  const l4Words = String(layers.l4 || '').split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
+  if (l4Words < 6) missing.push('[L4] absent or under 6 words');
+
+  if (!missing.length) return { ok: true, exempt: false, missing, reason: '' };
+  return {
+    ok: false,
+    exempt: false,
+    missing,
+    reason: `${ENFORCER_FOUR_LAYER_HOLD_PREFIX}: ${missing.join('; ')}`,
+  };
+}
+
 /**
  * Deterministic Enforcer & Judge Enforcer audit parser:
  * - Honors Trim D-d1 (filterEnforcerFollowupRows keeps K-S3 only)
@@ -727,6 +973,11 @@ export function runEnforcerAudit(
   }
 
   const missingIds: string[] = [];
+  // Wave L: only real extracted Judge Enforcer items (objects carrying their own rule) are subject to
+  // the four-layer DISAGREE gate; bare string ids (K-S3 follow-up pass) keep their prior behavior.
+  const explicitItemIds = new Set(
+    expectedItems.filter((x): x is JudgeEnforcerExtractedItem => typeof x !== 'string').map(x => x.id),
+  );
   const normalizedItems: JudgeEnforcerExtractedItem[] = expectedItems.map(x =>
     typeof x === 'string'
       ? { id: x, seat: outcomes[0]?.seat || 'panel', rule: 'E-ANS', line: '' }
@@ -774,6 +1025,19 @@ export function runEnforcerAudit(
           cureReason = `${ecw.reason}: ${hit.why}`;
         }
       }
+      // Wave L Item 3 (`BUG-TS9-ENFORCER-FOUR-LAYERS`): a DISAGREE that does not prove its right grade
+      // in [L1] + ([L2] | [L3]) + [L4] from the quoted record is held (same fail-safe as pkgECW) and is
+      // never pushed to Send-Back; pkgES2 only rewrites rows whose reason starts `ENFORCER DISAGREE`, so
+      // it cannot resurrect an E-4L hold.
+      let e4lHeld = false;
+      if (hit.v === 'DISAGREE' && roundsText && !ecwHeld && explicitItemIds.has(it.id)) {
+        const e4l = checkEnforcerFourLayerDisagree(hit.why, it.rule, roundsText);
+        if (!e4l.ok) {
+          e4lHeld = true;
+          cureReason = `${e4l.reason}: ${hit.why}`;
+        }
+      }
+      const heldNow = ecwHeld || e4lHeld;
 
       // Exact Rev 49 UND.isUndBroken (`E-HOLD-UND`, `ASK 515`) & `pkgUNA` (`E-HOLD-UNA`) tagging
       const undMeta: { kind: 'E-HOLD-UND' | 'E-HOLD-UNA' } | undefined =
@@ -794,14 +1058,14 @@ export function runEnforcerAudit(
         item: it.id,
         flagged_line: it.line || null,
         response_line: `${it.id} -- ${hit.v}${hit.right ? ` -- RIGHT: ${hit.right}` : ''} -- ${hit.why}`,
-        cure_status: ecwHeld ? 'HELD' : hit.v,
+        cure_status: heldNow ? 'HELD' : hit.v,
         cure_reason:
-          hit.v === 'DISAGREE' && !ecwHeld && hit.right
+          hit.v === 'DISAGREE' && !heldNow && hit.right
             ? `ENFORCER DISAGREE (right: ${hit.right}): ${cureReason} (judge wrote ${it.grade || 'line'})`
             : cureReason,
         at: nowIso,
       });
-      if (hit.v === 'DISAGREE' && !ecwHeld) {
+      if (hit.v === 'DISAGREE' && !heldNow) {
         disagreements.push({
           seat: it.seat,
           id: it.id,
@@ -1187,6 +1451,27 @@ function collectMovedLinksBetweenTexts(beforeText: string, afterText: string): s
   return [...moved];
 }
 
+/** Wave L Item 7 (`BUG-TS9-STALE-TAIL`): noun-phrase link-failure tails (`D6's collision failure`). */
+export const STALE_TAIL_NOUN_FAILURE_RE =
+  /(?:'s|\u2019s)?\s+(?:collision\s+failure|link\s+failure|timing\s+failure|failure\s+at\s+(?:the\s+)?collision)\b/i;
+/** Wave L Item 7: concessive phrases that keep a failure note asserted (`does not change the fact ...`). */
+export const STALE_TAIL_CONCESSIVE_RE = /\b(?:does|do|did)\s+not\s+(?:change|alter|affect|undo|erase|remove)\b/gi;
+/** Wave L Item 7: `no <collision/rule> ... breaks/fails` negates the failure verb's own subject. */
+export const STALE_TAIL_NO_SUBJECT_NEGATION_RE = /\b(?:no|nothing)\s+(?:[\w-]+\s+){0,6}?(?:breaks?|fails?)\b/i;
+/** Wave L Item 7: spelled-out UNEXHIBITED/CONCEDED grade count on a CHAIN MARK line. */
+export const STALE_TAIL_GRADE_COUNT_RE =
+  /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)\b/i;
+
+const STALE_TAIL_COUNT_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+};
+
+export function staleTailWordToCount(tok: string): number | null {
+  const t = String(tok || '').trim().toLowerCase();
+  if (/^\d+$/.test(t)) return Number(t);
+  return Object.prototype.hasOwnProperty.call(STALE_TAIL_COUNT_WORDS, t) ? STALE_TAIL_COUNT_WORDS[t] : null;
+}
+
 export function syncPostSendBackJudgmentLines(
   rawText: string,
   opts?: {
@@ -1239,6 +1524,12 @@ export function syncPostSendBackJudgmentLines(
   const cConcLine = textLines.find(l => /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i.test(l));
   const defCounted = dConcLine ? new Set(extractCountedPremiseNumsFromLine(dConcLine)) : null;
   const chalCounted = cConcLine ? new Set(extractCountedPremiseNumsFromLine(cConcLine)) : null;
+  const readConcededTotal = (ln: string | undefined): number | null => {
+    const m = ln ? ln.replace(/[*_`]+/g, '').match(/CONCEDED\s+LINKS\s*:\s*(\d+)/i) : null;
+    return m ? Number(m[1]) : null;
+  };
+  const defConcededTotal = readConcededTotal(dConcLine);
+  const chalConcededTotal = readConcededTotal(cConcLine);
 
   const syncCardAppliedLine = (cardIdx: number, newGrade: string): void => {
     const isNonAdverse = /\b(?:SPARED|UNDERDETERMINED|STANDS)\b/i.test(newGrade);
@@ -1579,6 +1870,7 @@ export function syncPostSendBackJudgmentLines(
   const markSupersededStaleLinkTail = (
     line: string,
     sideFilter: 'DEFENDER' | 'CHALLENGER' | 'BOTH',
+    chainMarkSide?: 'DEFENDER' | 'CHALLENGER',
   ): string | null => {
     if (/\[superseded\s+after\s+send-back\s+recompute/i.test(line)) return null;
     if (
@@ -1614,15 +1906,22 @@ export function syncPostSendBackJudgmentLines(
     // and unrelated healthy links in earlier clauses are never tagged.
     const clauses = clean.split(/[.;]|--|\u2014|,\s*(?=(?:although|though|while|whereas|yet|but)\b)/i);
     for (const cl of clauses) {
+      // Wave L Item 7 (BUG-TS9-STALE-TAIL): also catch noun-phrase failure tails such as
+      // `D6's collision failure does not change ...` (ergo 1392 L164).
       const hasFailVerb =
         /\b(?:breaks?(?:\s+at\s+(?:the\s+)?collision)?|is\s+broken|broken\s+at\s+(?:the\s+)?collision|loses?\s+on|fit\s+fails?|fails?\s+at\s+(?:the\s+)?collision|proposed\s+proof\s+fails?)\b/i.test(
           cl,
-        );
+        ) || STALE_TAIL_NOUN_FAILURE_RE.test(cl);
       if (!hasFailVerb) continue;
+      // Concessive `does not change/alter/affect ...` keeps the failure note asserted, so it is not a
+      // negation of the failure (ergo 1392 L164). `no <rule/collision> ... breaks` IS a negation
+      // (ergo 1392 L15 `so no collision or conceded-link rule breaks the keystone`).
+      const negScan = cl.replace(STALE_TAIL_CONCESSIVE_RE, ' ');
       if (
         /\b(?:neither|nor|does\s+not|do\s+not|did\s+not|cannot|not\s+broken|not\s+refuted|fails?\s+to\s+break|unrefuted|survives?)\b/i.test(
-          cl,
-        )
+          negScan,
+        ) ||
+        STALE_TAIL_NO_SUBJECT_NEGATION_RE.test(negScan)
       ) {
         continue;
       }
@@ -1641,9 +1940,29 @@ export function syncPostSendBackJudgmentLines(
       }
     }
 
-    if (staleRefs.length === 0) return null;
-    const summary = staleRefs.map(r => `${r.id} is now ${r.actual}`).join(', ');
-    return `${line.trimEnd()} [superseded after send-back recompute (pkgRCD): ${summary}; prior failure note no longer stands]`;
+    // Wave L Item 7: on a CHAIN MARK line, a spelled-out UNEXHIBITED/CONCEDED grade count that no
+    // longer matches that side's post-recompute CONCEDED LINKS count is stale (ergo 1392 L165
+    // `the four UNEXHIBITED grades` after recompute left 3). Only tagged when recompute actually moved
+    // a link on that side, so an unmoved judge self-contradiction is never stamped (WALL-14956 N1).
+    let staleCount: { actual: number } | null = null;
+    if (chainMarkSide) {
+      const cm = clean.match(STALE_TAIL_GRADE_COUNT_RE);
+      const stated = cm ? staleTailWordToCount(cm[1]) : null;
+      const actual = chainMarkSide === 'DEFENDER' ? defConcededTotal : chalConcededTotal;
+      const sidePrefix = chainMarkSide === 'DEFENDER' ? 'D' : 'C';
+      const sideMoved = [...movedLinks].some(id => id.startsWith(sidePrefix));
+      if (stated !== null && actual !== null && stated !== actual && sideMoved) {
+        staleCount = { actual };
+      }
+    }
+
+    if (staleRefs.length === 0 && !staleCount) return null;
+    const parts: string[] = [];
+    if (staleRefs.length) {
+      parts.push(`${staleRefs.map(r => `${r.id} is now ${r.actual}`).join(', ')}; prior failure note no longer stands`);
+    }
+    if (staleCount) parts.push(`count is now ${staleCount.actual}`);
+    return `${line.trimEnd()} [superseded after send-back recompute (pkgRCD): ${parts.join('; ')}]`;
   };
 
   for (let idx = 0; idx < textLines.length; idx++) {
@@ -1678,7 +1997,13 @@ export function syncPostSendBackJudgmentLines(
       continue;
     }
     if (sideForTail) {
-      const marked = markSupersededStaleLinkTail(raw, sideForTail);
+      const chainMarkSide =
+        /^DEFENDER\s+CHAIN\s+MARK\s*:/i.test(clean)
+          ? 'DEFENDER'
+          : /^CHALLENGER\s+CHAIN\s+MARK\s*:/i.test(clean)
+            ? 'CHALLENGER'
+            : undefined;
+      const marked = markSupersededStaleLinkTail(raw, sideForTail, chainMarkSide);
       if (marked) {
         textLines[idx] = marked;
         updatedCards++;

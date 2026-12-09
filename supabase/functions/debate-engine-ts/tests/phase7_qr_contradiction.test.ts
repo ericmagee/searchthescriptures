@@ -239,19 +239,20 @@ runTest('QRC-03: recordJudgeContradictionResults rejects Check A (opponent quote
         verdict_raw: [
           'CONTRADICTION -- DEFENDER -- EARLIER (CR2, "The challenger claims there was no human father involved at all.") -- LATER (CR4, "The genealogy register confirms Joseph as named Davidic father in the plain text.")',
           'CONTRADICTION -- DEFENDER -- EARLIER (CR3, "The genealogy register confirms Joseph as named Davidic father in the plain text.") -- LATER (CR4, "The genealogy register confirms Joseph as named Davidic father in the plain text.")',
+          // Wave L (`BUG-TS9-ECLOSECON-GAP`): same-round CR4 vs CR4 is rejected at candidate extraction (0 candidates emitted for it).
           'CONTRADICTION -- DEFENDER -- EARLIER (CR4, "The opponent\'s own contradiction on Luke 3:23 fails here.") -- LATER (CR4, "The genealogy register confirms Joseph as named Davidic father in the plain text.")',
         ].join('\n'),
       },
     ],
   });
-  assert.equal(built.cands.length, 3);
+  assert.equal(built.cands.length, 2, 'same-round CR4 vs CR4 must be rejected at extraction (BUG-TS9-ECLOSECON-GAP)');
 
   const lines = [
     // J1: Check A (EARLIER is inside MEANS [DR1] opponent quote)
     'CLOSE-CONTRADICTION: J1 -- DEFENDER -- LINK 1 -- CONFIRMED -- EARLIER [CR2] "The challenger claims there was no human father involved at all." -- CLOSING [CR4] "The genealogy register confirms Joseph as named Davidic father in the plain text." -- Contradicts.',
     // J2: Check C (CLOSING already stood verbatim in CR2/CR3) AND Check B if named LINK 2
     'CLOSE-CONTRADICTION: J2 -- DEFENDER -- LINK 2 -- CONFIRMED -- EARLIER [CR3] "The genealogy register confirms Joseph as named Davidic father in the plain text." -- CLOSING [CR4] "The genealogy register confirms Joseph as named Davidic father in the plain text." -- Contradicts.',
-    // J3: pkgJ2 rev 2 (earlier stands after closing in CR4) + pkgOPC (opponent's own contradiction)
+    // J3: same-round CR4 vs CR4 (BUG-TS9-ECLOSECON-GAP / pkgJ2 rev 2) + pkgOPC (opponent's own contradiction)
     'CLOSE-CONTRADICTION: J3 -- DEFENDER -- LINK 2 -- CONFIRMED -- EARLIER [CR4] "The opponent\'s own contradiction on Luke 3:23 fails here." -- CLOSING [CR4] "The genealogy register confirms Joseph as named Davidic father in the plain text." -- Contradicts.',
   ].join('\n');
 

@@ -703,8 +703,14 @@ async function main(): Promise<void> {
         };
       }
       if (req.stage === 'JUDGE_ENFORCER') {
+        // Wave L Part B (#2418 Item 3): DISAGREE carries the RULE FOUR-LAYER PROOF from the quoted record (ROUND_D1 below).
         return {
-          text: 'ENFORCER: B1 -- DISAGREE -- RIGHT: BROKEN -- D6 vs C1 should be CHALLENGER LINK BROKEN',
+          text: 'ENFORCER: B1 -- DISAGREE -- RIGHT: BROKEN -- [L1] Romans 1:3 "made of the seed of David" | [L3] 2 Samuel 7:12 "thy seed after thee" | [L4] D6 vs C1 should be CHALLENGER LINK BROKEN on the quoted rows',
+        };
+      }
+      if (req.stage === 'ROUND_D1') {
+        return {
+          text: 'OK\n[L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "I will set up thy seed after thee"',
         };
       }
       if (req.stage === 'PANEL_SENDBACK') {

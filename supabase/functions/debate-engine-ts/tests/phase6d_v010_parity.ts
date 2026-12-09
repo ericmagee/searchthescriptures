@@ -208,6 +208,16 @@ function makeJudgeOutcome(
   };
 }
 
+// Wave L (`v0.21.0`, `BUG-TS9-ENFORCER-FOUR-LAYERS`): an Enforcer/second-reading DISAGREE is only acted
+// on when it proves its right grade in [L1] + ([L2] | [L3]) + [L4] from the quoted rounds, so the
+// E-REREAD pkgDLU fixtures below carry rounds with quotable rows and a four-layer reason.
+const WL_FOUR_LAYER_ROUNDS = {
+  CR1: 'R1 LINK 1: [L1] Genesis 2:24 "they shall be one flesh"',
+  DR1: 'R1 PRESS: [L1] Matthew 19:5 "shall cleave to his wife"',
+};
+const WL_FOUR_LAYER_WHY =
+  '[L1] Genesis 2:24 "they shall be one flesh" | [L3] Matthew 19:5 "shall cleave to his wife" | [L4] the replaced RESULT line contradicts the graded collision lines read with these rows.';
+
 async function runTests(): Promise<void> {
   console.log(`=== Phase 6d: v0.10.0 TS Engine Parity & Run TS1 Replay Suite (v${SERVICE_VERSION}) ===`);
 
@@ -583,7 +593,7 @@ async function runTests(): Promise<void> {
     const j3 = makeJudgeOutcome('chatgpt', 'RESULT: UNDERDETERMINED -- Open.\nCLAUSE: BROKEN-1 -- n=1 w=0 k=1\nDEFENSE STANDING: SELF-SUPPORTED -- L=1 c=0\nCONCEDED LINKS: 0\nCHALLENGE STANDING: SELF-SUPPORTED -- L=1 c=0\nCHALLENGER CONCEDED LINKS: 0');
 
     const cpRr = makeBaseCheckpoint({
-      rounds: { CR1: 'R1', DR1: 'R1' },
+      rounds: WL_FOUR_LAYER_ROUNDS,
       panel_judgments: [j1, j2, j3],
       pending_sendback_results: [
         {
@@ -632,7 +642,7 @@ async function runTests(): Promise<void> {
               firstRereadDone = true;
               activeRereads--;
               return {
-                text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- CHALLENGER WINS contradicts PROP-DEPENDENT challenger standing.',
+                text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${WL_FOUR_LAYER_WHY}`,
                 prompt_tokens: 100,
                 completion_tokens: 40,
               };
@@ -990,7 +1000,7 @@ async function runTests(): Promise<void> {
       { framework_verdict: 'HELD', engine_result_word: 'DEFENDER WINS' },
     );
     const cpRrFail = makeBaseCheckpoint({
-      rounds: { CR1: 'R1', DR1: 'R1' },
+      rounds: WL_FOUR_LAYER_ROUNDS,
       panel_judgments: [jFail],
       pending_sendback_results: [
         {
@@ -1016,7 +1026,7 @@ async function runTests(): Promise<void> {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
           if (req.stage === 'PANEL_REREAD') {
             return {
-              text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- Invalid CHALLENGER WINS.',
+              text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${WL_FOUR_LAYER_WHY}`,
               prompt_tokens: 50,
               completion_tokens: 20,
             };

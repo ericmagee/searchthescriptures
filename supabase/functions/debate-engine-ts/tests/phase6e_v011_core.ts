@@ -537,7 +537,7 @@ async function main(): Promise<void> {
           if (req.stage === 'ALTERNATE_PASS_1_ENFORCER') {
             const lines = neonItems.map(it =>
               it.id === resItem.id
-                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- The record leaves the outcome open.`
+                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] The record leaves the outcome open on these quoted rows.`
                 : `ENFORCER: ${it.id} -- AGREE -- Matches the quoted round text.`,
             );
             return { text: lines.join('\n'), prompt_tokens: 68000, cached_tokens: 66000, completion_tokens: 1200 };
@@ -551,7 +551,7 @@ async function main(): Promise<void> {
           }
           if (req.stage === 'ALTERNATE_PASS_1_REREAD') {
             return {
-              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- Replaced line still claims DEFENDER WINS without engaging Matthew 1:18.`,
+              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:18 "before they came together" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Replaced line still claims DEFENDER WINS without engaging Matthew 1:18.`,
               prompt_tokens: 68000,
               cached_tokens: 66000,
               completion_tokens: 150,

@@ -261,3 +261,61 @@ export function parseRereadReplyMap(txt: string): Record<string, RereadParsedVer
   }
   return V;
 }
+
+// ============================================================================
+// Wave L (`v0.21.0`, `BUG-TS9-ENFORCER-FOUR-LAYERS`): four-layer DISAGREE reason parsing
+// ============================================================================
+
+export interface FourLayerWhy {
+  /** Text after the first `[L1]` tag (up to the next layer tag), separators trimmed. */
+  l1: string | null;
+  /** Every `[L2]` segment, separators trimmed. */
+  l2: string[];
+  /** Every `[L3]` segment, separators trimmed. */
+  l3: string[];
+  /** Text after the first `[L4]` tag, separators trimmed. */
+  l4: string | null;
+}
+
+/**
+ * Normalizes a four-layer Enforcer reason so the tags parse whatever markdown the model wrapped
+ * around them: strips stray `**` / `__` / backticks around `[L1]`..`[L4]`, tolerates `[ L2 ]` and
+ * `L2:` spacing variants inside brackets, and leaves `|` and `;` separators in place for
+ * `parseFourLayerWhy` to trim.
+ */
+export function normalizeFourLayerWhy(why: unknown): string {
+  return String(why == null ? '' : why)
+    .replace(/(?:\*\*|__|`)+\s*(\[\s*L[1-4]\s*\])\s*(?:\*\*|__|`)*/gi, '$1')
+    .replace(/(\[\s*L[1-4]\s*\])\s*(?:\*\*|__|`)+/gi, '$1')
+    .replace(/\[\s*L\s*([1-4])\s*\]/gi, '[L$1]')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Splits a (normalized) four-layer Enforcer reason into its `[L1]`..`[L4]` segments. Segments are
+ * separated by the next layer tag; a trailing `|` or `;` separator and surrounding spaces are trimmed.
+ */
+export function parseFourLayerWhy(why: unknown): FourLayerWhy {
+  const s = normalizeFourLayerWhy(why);
+  const out: FourLayerWhy = { l1: null, l2: [], l3: [], l4: null };
+  const tagRe = /\[L([1-4])\]/g;
+  const hits: Array<{ n: number; start: number; end: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(s)) !== null) {
+    hits.push({ n: Number(m[1]), start: m.index, end: m.index + m[0].length });
+  }
+  hits.forEach((h, i) => {
+    const stop = i + 1 < hits.length ? hits[i + 1].start : s.length;
+    const seg = s
+      .slice(h.end, stop)
+      .replace(/^[\s:|;,-]+/, '')
+      .replace(/[\s|;,]+$/, '')
+      .trim();
+    if (h.n === 1 && out.l1 === null) out.l1 = seg;
+    else if (h.n === 2) out.l2.push(seg);
+    else if (h.n === 3) out.l3.push(seg);
+    else if (h.n === 4 && out.l4 === null) out.l4 = seg;
+  });
+  return out;
+}

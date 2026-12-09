@@ -5,6 +5,16 @@ import {
   routeVerseConfirmedToReversed,
 } from '../core/cure.ts';
 import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.ts';
+
+const OPPONENT_GAP_TRACKING_LINE_RE =
+  /^\s*(?:[-*\u2022>]\s*)?GAP\s*:\s*premise\s+\d+\s*\[(?:CR|DR)[1-3]\][^\n]*\bUNANSWERED\b/i;
+
+function isOpponentGapTrackingLine(quote: unknown): boolean {
+  const s = String(quote == null ? '' : quote)
+    .replace(/[*_`]+/g, '')
+    .trim();
+  return OPPONENT_GAP_TRACKING_LINE_RE.test(s);
+}
 import {
   auditCloseNewVerses,
   auditDefenderNewVerses,
@@ -1775,6 +1785,13 @@ export async function stageSingleRoundRetry(
   // Wave E (`BUG-TS6-3`): also re-run ORACLE PLY TELEMETRY on retried Defender rounds (`D1B`/`D3B`/`D4B`)
   // so retried rounds never drop `sight32_span_missing` / `synerchomai_4b` / `sight1826_missing` notes.
   const postRetryNotes: string[] = [...(cp.enforcer_state?.review_notes || [])];
+  // Wave L (`BUG-TS9-SI-FP` / retry provenance): persist every retried round's trigger reasons
+  // directly into `review_notes` (`D1B..D4B`, `C1B..C4B`).
+  const retryReasonsCsv =
+    Array.isArray(pending.resend_reasons) && pending.resend_reasons.length > 0
+      ? pending.resend_reasons.join(',')
+      : 'unspecified';
+  postRetryNotes.push(`[AUDIT: ROUND RETRY (${roundKey}B) -- reasons=${retryReasonsCsv}]`);
   const retryIsOracle =
     pending.side === 'defender' &&
     Boolean(
@@ -1784,13 +1801,13 @@ export async function stageSingleRoundRetry(
         cp.arsenal?.guards?.length,
     );
   if (retryIsOracle && (roundKey === 'D1' || roundKey === 'D2' || roundKey === 'D3' || roundKey === 'D4')) {
-    // Wave E v3 (`WALL-14792 Note (c)`): label any prior initial-attempt telemetry as superseded
-    // and emit the retried round's telemetry under `${roundKey}B, post-retry`.
-    const priorPrefix = `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, list-only)`;
+    // Wave E v3 (`WALL-14792 Note (c)`) + Wave L (`WALL-14960 L1`): broaden `priorPrefix` match
+    // so both `(D3, list-only)` and `(D2, 1-retry on ...; other checks list-only)` get marked superseded.
+    const priorPrefix = `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, `;
     for (let ni = 0; ni < postRetryNotes.length; ni++) {
       if (postRetryNotes[ni].startsWith(priorPrefix)) {
         postRetryNotes[ni] =
-          `[AUDIT: ORACLE PLY TELEMETRY (${roundKey} initial, superseded by ${roundKey}B, list-only)` +
+          `[AUDIT: ORACLE PLY TELEMETRY (${roundKey} initial, superseded by ${roundKey}B, ` +
           postRetryNotes[ni].slice(priorPrefix.length);
       }
     }
@@ -2346,7 +2363,7 @@ export function auditSynthesisChecksSK(
   const normSynthQuote = (s: string): string =>
     s
       .toLowerCase()
-      .replace(/[\[\]]/g, '')
+      .replace(/[\[\]"'\u2018\u2019\u201c\u201d]/g, '')
       .replace(/\s+/g, ' ')
       .trim()
       .replace(/[.,;:!?]+$/g, '')
@@ -2354,10 +2371,37 @@ export function auditSynthesisChecksSK(
   const defLow = normSynthQuote(defRaw);
   const chalLow = normSynthQuote(chalRaw);
   const stripObjectSideRe =
-    /\b(?:answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|against|of|to)\s+the\s+(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b/gi;
+    /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|against|by|from|in|of|to)\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b/gi;
   const verseBeforeQuoteRe = /\b\d+:\d+\s*[:,-]?\s*$/;
+  const verseAfterQuoteRe = /^\s*\(\s*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+/;
+  const directRoundOwnerRe = /\b(defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\s+R[1-4](?:\s*#\d+)?\s*(?::|\()\s*$/i;
   const speakerVerbRe =
     /\b(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b[^.\n]{0,45}\b(?:said|says|wrote|writes|claimed|claims|answered|answers|quoted|quotes|asserted|asserts|stated|states|replied|replies|argued|argues|formulation|own\s+r[1-4])\b/i;
+  // Split a synthesis line into sentence spans without breaking inside quotation marks.
+  const splitSentencesWithOffsets = (line: string): Array<{ start: number; end: number; text: string }> => {
+    const out: Array<{ start: number; end: number; text: string }> = [];
+    let inQuote = false;
+    let start = 0;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"' || ch === '\u201c' || ch === '\u201d') {
+        inQuote = !inQuote;
+        continue;
+      }
+      if (!inQuote && (ch === '.' || ch === '!' || ch === '?')) {
+        let j = i + 1;
+        while (j < line.length && (line[j] === '*' || line[j] === ')' || line[j] === '"' || line[j] === '\u201d')) j++;
+        if (j < line.length && /\s/.test(line[j])) {
+          out.push({ start, end: j, text: line.slice(start, j) });
+          while (j < line.length && /\s/.test(line[j])) j++;
+          start = j;
+          i = j - 1;
+        }
+      }
+    }
+    if (start < line.length) out.push({ start, end: line.length, text: line.slice(start) });
+    return out.length ? out : [{ start: 0, end: line.length, text: line }];
+  };
   let currentSectionSide: 'DEFENDER' | 'CHALLENGER' | null = null;
   for (const l of lines) {
     const hm = l.match(/^\s*#{2,4}\s+(.+)$/);
@@ -2368,26 +2412,15 @@ export function auditSynthesisChecksSK(
       currentSectionSide = hDef && !hChal ? 'DEFENDER' : hChal && !hDef ? 'CHALLENGER' : null;
       continue;
     }
-    // Strip quoted text and object-position mentions (`answered the challenger's`) BEFORE checking
-    // which side a line speaks about, so a Defender heading like `"THE CHALLENGER'S LINK ROUND..."`
-    // never tricks S-I into attributing the line to the Challenger.
-    const unquotedLine = l.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
-    const lineForSide = unquotedLine.replace(stripObjectSideRe, ' ');
-    const hasDefWord = /\bdefen(?:der|se)\b/i.test(lineForSide);
-    const hasChalWord = /\bchalleng(?:er|e)\b/i.test(lineForSide);
-    const lineDef = hasDefWord && !hasChalWord;
-    const lineChal =
-      hasChalWord &&
-      !hasDefWord &&
-      !/\bno\s+(?:item|press)\b[^.\n]{0,30}\bchallenger\b/i.test(l);
-    const lineSide: 'DEFENDER' | 'CHALLENGER' | null = lineDef
+    // Wave L (`BUG-TS9-SI-FP`): detect explicit bullet side prefixes (`- **D4 -- ...**` / `- **C3 -- ...**`)
+    // and determine attribution per quote from the sentence containing the quote (never letting a trailing
+    // sentence like `The challenger's own press words it as ...` flip earlier sentences on the same line).
+    const bulletSide: 'DEFENDER' | 'CHALLENGER' | null = /^\s*[-*]\s*\**\s*D\d+\b/.test(l)
       ? 'DEFENDER'
-      : lineChal
+      : /^\s*[-*]\s*\**\s*C\d+\b/.test(l)
         ? 'CHALLENGER'
-        : !hasDefWord && !hasChalWord
-          ? currentSectionSide
-          : null;
-    if (!lineSide) continue;
+        : null;
+    const sentences = splitSentencesWithOffsets(l);
     const isNegatedAbsence =
       /\b(?:does\s+not\s+appear|never\s+appears?|nowhere\s+appears?|absent\s+from|contains?\s+no\b|no\s+placeholder(?:\s+line)?|finds?\s+no\s+specimen)\b/i.test(
         l,
@@ -2398,18 +2431,45 @@ export function auditSynthesisChecksSK(
       const ql = normSynthQuote(q).slice(0, 48).replace(/[.,;:!?]+$/g, '').trim();
       const inD = defLow.includes(ql);
       const inC = chalLow.includes(ql);
-      // Determine quote-local attribution: a quote immediately introduced by a KJV verse reference
-      // (e.g. `[L1] Hebrews 7:10 "For he was yet..."`) with no speaker verb in its local clause is a
-      // direct scripture citation rather than a wrong-side prose attribution.
       const qIdx = typeof qm.index === 'number' ? qm.index : 0;
-      const beforeQuote = l.slice(Math.max(0, qIdx - 140), qIdx);
+      const qEnd = qIdx + qm[0].length;
+      const sent = sentences.find(s => qIdx >= s.start && qIdx < s.end) || { start: 0, end: l.length, text: l };
+      const unquotedSent = sent.text.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
+      const sentForSide = unquotedSent.replace(stripObjectSideRe, ' ');
+      const sDef = /\bdefen(?:der|se)\b/i.test(sentForSide);
+      const sChal =
+        /\bchalleng(?:er|e)\b/i.test(sentForSide) &&
+        !/\bno\s+(?:item|press)\b[^.\n]{0,30}\bchallenger\b/i.test(sent.text);
+      const sentSide: 'DEFENDER' | 'CHALLENGER' | null =
+        sDef && !sChal
+          ? 'DEFENDER'
+          : sChal && !sDef
+            ? 'CHALLENGER'
+            : !sDef && !sChal
+              ? bulletSide || currentSectionSide
+              : null;
+
+      // Determine quote-local attribution: a quote immediately introduced by a KJV verse reference
+      // (or immediately followed by `(Book Ch:V)`) with no speaker verb in its local clause is a
+      // direct scripture citation rather than a wrong-side prose attribution.
+      const beforeQuote = l.slice(Math.max(sent.start, qIdx - 140), qIdx);
+      const afterQuote = l.slice(qEnd, Math.min(l.length, qEnd + 60));
       const localClause = beforeQuote.split(/(?:\.["\u201d]?\s+|;\s+|\|\s+|\[L[1-4]\])/).pop() || beforeQuote;
-      const isBareVerseCitation = verseBeforeQuoteRe.test(localClause) && !speakerVerbRe.test(localClause);
+      const isBareVerseCitation =
+        (verseBeforeQuoteRe.test(localClause) || verseAfterQuoteRe.test(afterQuote)) &&
+        !speakerVerbRe.test(localClause);
+      const directOwnerMatch = localClause.match(directRoundOwnerRe);
+      const directOwnerSide: 'DEFENDER' | 'CHALLENGER' | null = directOwnerMatch
+        ? /^defen/i.test(directOwnerMatch[1])
+          ? 'DEFENDER'
+          : 'CHALLENGER'
+        : null;
       const clauseForSide = localClause.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ').replace(stripObjectSideRe, ' ');
       const cDef = /\bdefen(?:der|se)\b/i.test(clauseForSide);
       const cChal = /\bchalleng(?:er|e)\b/i.test(clauseForSide);
-      const effectiveSide: 'DEFENDER' | 'CHALLENGER' =
-        cDef && !cChal ? 'DEFENDER' : cChal && !cDef ? 'CHALLENGER' : lineSide;
+      const effectiveSide: 'DEFENDER' | 'CHALLENGER' | null =
+        directOwnerSide ?? (cDef && !cChal ? 'DEFENDER' : cChal && !cDef ? 'CHALLENGER' : sentSide);
+      if (!effectiveSide) continue;
 
       if (!isBareVerseCitation && effectiveSide === 'DEFENDER' && !inD && inC) {
         checks.push(`[AUDIT: SYNTHESIS CHECK (S-I) -- synthesis attributes challenger words to defender: "${cut(q)}"]`);
@@ -3890,7 +3950,7 @@ export async function stageGrounding(
 // PRE-PANEL ENFORCERS (CLOSE ENFORCER DUAL-FAMILY + ASSUME/PRESS CHECK)
 // ============================================================================
 
-function harvestCloseEnforcerCandidates(
+export function harvestCloseEnforcerCandidates(
   rounds: DebateCheckpoint['rounds'],
 ): CloseEnforcerCandidate[] {
   const cands: CloseEnforcerCandidate[] = [];
@@ -4208,7 +4268,14 @@ function harvestCloseEnforcerCandidates(
     }
   }
 
-  return cands;
+  // Wave L (`BUG-TS9-ECLOSECON-GAP`): reject same-round (`er === lr`) and opponent-gap tracking lines
+  // (`GAP: premise N [CR/DR1-3] ... UNANSWERED`) before any Close Enforcer call.
+  return cands.filter(
+    c =>
+      String(c.earlier_round || '').toUpperCase() !== String(c.closing_round || '').toUpperCase() &&
+      !isOpponentGapTrackingLine(c.earlier_q) &&
+      !isOpponentGapTrackingLine(c.closing_q),
+  );
 }
 
 interface ParsedCloseConLine {
@@ -4970,6 +5037,8 @@ export async function stagePrePanelCloseDef(
   };
 }
 
+export const DEFAULT_GROK_CLOSE_CHAL_SETTLE_DELAY_MS = 3_000;
+
 /**
  * Wave C Stage 9c (`PRE_PANEL_CLOSE_CHAL`): runs dual-family Challenger `Close Enforcer`
  * (immediately hitting the warm prefix caches written by `PRE_PANEL_CLOSE_DEF`, using `'4msg'`
@@ -4980,6 +5049,7 @@ export async function stagePrePanelCloseDef(
 export async function stagePrePanelCloseChal(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
+  opts?: { grokSettleDelayMs?: number; sleepFn?: (ms: number) => Promise<void> },
 ): Promise<DebateCheckpoint> {
   const postCloseStage: StageId = cp.flags.regrade ? 'PANEL_BUILD' : 'EARLY_SAVE';
   const enfSeat = cp.seats?.enforcer;
@@ -5043,7 +5113,20 @@ export async function stagePrePanelCloseChal(
         layout: closeEnforcerLayoutForSeat(seatCfg.fam, seatCfg.api_model),
       });
 
+    const grokSettleDelayMs =
+      typeof opts?.grokSettleDelayMs === 'number'
+        ? Math.max(0, opts.grokSettleDelayMs)
+        : DEFAULT_GROK_CLOSE_CHAL_SETTLE_DELAY_MS;
+    const sleepFn =
+      opts?.sleepFn ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
+
     const runChalCopy = async (seatCfg: typeof enfSeat, isCopy2: boolean, temp: number) => {
+      if (isCopy2 && seatCfg.fam === 'grok' && grokSettleDelayMs > 0) {
+        // Wave L (`BUG-TS7-GROK-CACHE` residual): allow xAI's async KV prefix cache ~4.5s total
+        // settle window after `CLOSE_ENFORCER_COPY2` before firing `CLOSE_ENFORCER_CHAL_COPY2`
+        // with the identical `x-grok-conv-id` and byte-identical `msg[0..2]` prefix.
+        await sleepFn(grokSettleDelayMs);
+      }
       const tag = isCopy2 ? 'close_enforcer_c2' : 'close_enforcer';
       const cacheKey = `${cp.run_token}:${tag}:${seatCfg.seat}`;
       const maxTok = Math.max(Number(seatCfg.max_tokens || 0), 16000);
@@ -5160,7 +5243,17 @@ export async function stagePrePanelCloseChal(
         }
       }
       if (st === 'CONFIRMED' || st === 'REVERSED') {
-        if (p.earlier_round === p.closing_round && foldQ(p.earlier_q) === foldQ(p.closing_q)) {
+        if (
+          p.earlier_round &&
+          p.closing_round &&
+          p.earlier_round.toUpperCase() === p.closing_round.toUpperCase()
+        ) {
+          st = 'NOT A CONTRADICTION';
+          note = `${note} (BUG-TS9-ECLOSECON-GAP: same-round ${p.earlier_round} vs ${p.closing_round} rejected)`.trim();
+        } else if (isOpponentGapTrackingLine(p.earlier_q) || isOpponentGapTrackingLine(p.closing_q)) {
+          st = 'NOT A CONTRADICTION';
+          note = `${note} (BUG-TS9-ECLOSECON-GAP: opponent-gap tracking line rejected)`.trim();
+        } else if (p.earlier_round === p.closing_round && foldQ(p.earlier_q) === foldQ(p.closing_q)) {
           st = 'NOT A CONTRADICTION';
           note = `${note} (Check B: identical earlier and closing quotes)`.trim();
         }

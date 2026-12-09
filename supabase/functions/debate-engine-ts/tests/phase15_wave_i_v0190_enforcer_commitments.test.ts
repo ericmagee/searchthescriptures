@@ -468,7 +468,13 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
   const cp: DebateCheckpoint = {
     ...cpBase,
     stage_cursor: 'PANEL_ENFORCERS',
-    rounds: SAMPLE_ROUNDS,
+    // Wave L Part B (#2418 Item 3): DISAGREE lines must carry the RULE FOUR-LAYER PROOF
+    // footed on quoted record rows, so the record carries the KJV words the replies quote.
+    rounds: {
+      ...SAMPLE_ROUNDS,
+      CR3: 'LINK 1: SUPPORTED -- [L1] Genesis 1:1 "In the beginning God created the heaven and the earth."',
+      DR3: 'LINK 1: SUPPORTED -- [L1] Genesis 1:2 "And the earth was without form, and void."',
+    },
     panel_judgments: [seatOutcome],
     seats: {
       enforcer: { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', max_tokens: 16000, role: 'enforcer' },
@@ -491,10 +497,10 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
         jeCalls.push(req);
         return {
           text: [
-            `ENFORCER: ${colId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- Narrow passage cluster dismissed multi-passage chain.`,
-            `ENFORCER: ${premId} -- DISAGREE -- RIGHT: SPARED -- Premise counted UNEXHIBITED via outside assumption.`,
-            `ENFORCER: ${holdId} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- WHICH HOLDS rests on narrow passage dismissal.`,
-            `ENFORCER: ${keyId} -- DISAGREE -- RIGHT: STANDS -- Keystone D3 stands when D3 vs C3 is UNDERDETERMINED.`,
+            `ENFORCER: ${colId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "In the beginning God created" | [L4] Narrow passage cluster dismissed the multi-passage chain without weighing both rows.`,
+            `ENFORCER: ${premId} -- DISAGREE -- RIGHT: SPARED -- [L1] Genesis 1:1 "the heaven and the earth" | [L3] Genesis 1:2 "without form, and void" | [L4] Premise was counted UNEXHIBITED through an outside assumption not in the record.`,
+            `ENFORCER: ${holdId} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "God created the heaven" | [L4] WHICH HOLDS rests on a narrow passage dismissal the rows do not carry.`,
+            `ENFORCER: ${keyId} -- DISAGREE -- RIGHT: STANDS -- [L1] Genesis 1:1 "In the beginning God created" | [L3] Genesis 1:2 "the earth was without form" | [L4] Keystone D3 stands when D3 vs C3 is UNDERDETERMINED on this record.`,
           ].join('\n'),
           prompt_tokens: 200,
           completion_tokens: 60,
