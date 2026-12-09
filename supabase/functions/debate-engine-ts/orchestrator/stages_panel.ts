@@ -2221,7 +2221,7 @@ async function runJudgeEnforcerForSeats(
         sid: `S${list.length + 1}`,
         rule: d.rule,
         line: d.flagged_line,
-        why: d.reason,
+        why: d.right && !/^\(right:/i.test(String(d.reason || '').trim()) ? `(right: ${d.right}) ${d.reason}` : d.reason,
         enforcer_id: d.id,
         ...(d.judge_grade ? { judge_grade: d.judge_grade } : {}),
         ...(d.right ? { enforcer_right: d.right } : {}),
@@ -2234,10 +2234,20 @@ async function runJudgeEnforcerForSeats(
 
   if (jeItems.length > 0 && transports && enf) {
     const CALL_CHARS = 40_000;
-    const hasEKey = jeItems.some(it => it.rule === 'E-KEY');
-    const eKeyNote = hasEKey
-      ? "RULE E-KEY (a KEYSTONE line): verify that the keystone grade (STANDS, BROKEN, or WITHDRAWN) agrees with this judge's own collision lines on the last declared link D<n> and with Commitments 1, 8, 13, and 15; AGREE when it follows, DISAGREE with RIGHT: STANDS | BROKEN | DOES NOT FOLLOW when it does not.\n\n"
-      : '';
+    const collectBatchPointsAtIssue = (items: typeof jeItems): string => {
+      const seenPai = new Set<string>();
+      const paiLines: string[] = [];
+      for (const it of items) {
+        for (const ln of it.at_issue_lines || []) {
+          const t = String(ln || '').trim();
+          if (t && !seenPai.has(t)) {
+            seenPai.add(t);
+            paiLines.push(t);
+          }
+        }
+      }
+      return paiLines.join('\n');
+    };
 
     // Partition items into <= CALL_CHARS batches (Batch 0 = Cache Primer, Batches 1..N = Parallel Rest)
     const itemBatches: Array<typeof jeItems> = [[]];
@@ -2254,12 +2264,11 @@ async function runJudgeEnforcerForSeats(
 
     const enfStage = stagePrefix === 'PANEL' ? 'JUDGE_ENFORCER' : `${stagePrefix}_ENFORCER`;
     const builtBatches: EnforcerBuildBatch[] = itemBatches.map(batch => {
-      const itemsText =
-        eKeyNote +
-        batch
-          .map(it => `ITEM ${it.id.split('.')[0]} (${it.rule}; seat ${it.seat}):\nREPLY LINE DUE FOR THIS ITEM: ${it.id}\n${it.line}`)
-          .join('\n\n');
-      const msgs = buildJudgeEnforcerMessages(cp.rounds, itemsText);
+      const itemsText = batch
+        .map(it => `ITEM ${it.id.split('.')[0]} (${it.rule}; seat ${it.seat}):\nREPLY LINE DUE FOR THIS ITEM: ${it.id}\n${it.line}`)
+        .join('\n\n');
+      const pointsAtIssue = collectBatchPointsAtIssue(batch);
+      const msgs = buildJudgeEnforcerMessages(cp.rounds, itemsText, pointsAtIssue);
       return {
         ids: batch.map(it => ({
           id: it.id,
@@ -2341,7 +2350,8 @@ async function runJudgeEnforcerForSeats(
             const retryText = chunk
               .map(it => `ITEM ${it.id.split('.')[0]} (${it.rule}; seat ${it.seat}):\nREPLY LINE DUE FOR THIS ITEM: ${it.id}\n${it.line}`)
               .join('\n\n');
-            const retryMsgs = buildJudgeEnforcerMessages(cp.rounds, eKeyNote + retryText);
+            const retryPointsAtIssue = collectBatchPointsAtIssue(chunk);
+            const retryMsgs = buildJudgeEnforcerMessages(cp.rounds, retryText, retryPointsAtIssue);
             const stageTag = retryChunks.length > 1 ? `${enfStage}_RETRY_${chunkIdx + 1}` : `${enfStage}_RETRY`;
             try {
               const rCall = await callEnforcerWithFailover(cp, transports, stageTag, 'judge_enforcer', retryMsgs);

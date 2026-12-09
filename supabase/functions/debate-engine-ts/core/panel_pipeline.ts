@@ -1368,7 +1368,7 @@ export function syncPostSendBackJudgmentLines(
       const mExplicitB = subj.match(
         /^Premise\s+(\d+)\s*\((?:[^)]*\bagainst\s+the\s+|[^)]*\bfor\s+the\s+|\s*)?(defender|challenger)\b[^)]*\)/i,
       );
-      const mExplicitC = subj.match(/^Premise\s+(\d+)\b[^(\n]{0,40}\bagainst\s+the\s+(defender|challenger)\b/i);
+      const mExplicitC = subj.match(/^Premise\s+(\d+)\b[^(\n.;]{0,40}\bagainst\s+the\s+(defender|challenger)\b/i);
       const mBare = !mExplicitA && !mExplicitB && !mExplicitC ? subj.match(/^Premise\s+(\d+)\b/i) : null;
 
       let side: 'DEFENDER' | 'CHALLENGER' | null = null;

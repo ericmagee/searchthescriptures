@@ -2125,3 +2125,157 @@ export function checkSight32LukeSpan(
 
   return out;
 }
+
+// ============================================================================
+// Wave I (v0.19.0) Claude WALL-14866 List-Only P1 & P2 Telemetry Checks
+// ============================================================================
+
+export interface Matt12425JoinedFinding {
+  answering_blocks: string[];
+  detail: string;
+}
+
+export interface G4905ConjugalL4Finding {
+  block_head: string;
+  line_numbers: number[];
+  detail: string;
+}
+
+const MATT_124_125_JOINED_RE = /took\s+unto\s+him\s+his\s+wife\s*:\s*and\s+knew\s+her\s+not\s+till/i;
+const G4905_COHABIT_CONJUGALLY_RE = /cohabit\s*\(\s*conjugally\s*\)/i;
+
+/**
+ * Wave I (`v0.19.0`, Claude `WALL-14866 P1`, strictly list-only `resend: false`):
+ * In each Oracle round that answers `Matthew 1:18` or `Matthew 1:25`, flag when
+ * `"took unto him his wife: And knew her not till"` is absent from the round.
+ */
+export function checkMatt12425JoinedSentence(ownText: unknown): Matt12425JoinedFinding[] {
+  const raw = String(ownText || '').replace(/\r\n/g, '\n');
+  if (!raw.trim()) return [];
+
+  const answeringHeads: string[] = [];
+  const seenHeads = new Set<string>();
+
+  for (const b of parsePlyAnswerBlocks(raw)) {
+    const exp = expandRangeKeys(b.ref);
+    if (exp.includes('Matthew 1:18') || exp.includes('Matthew 1:25')) {
+      const h = b.head || b.ref;
+      if (!seenHeads.has(h)) {
+        seenHeads.add(h);
+        answeringHeads.push(h);
+      }
+    }
+  }
+
+  if (answeringHeads.length === 0) {
+    // Also detect CR3 LINK answer blocks answering Matthew 1:18 or Matthew 1:25 directly
+    const lines = raw.split('\n');
+    const linkHeadRe = /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?LINK\s+\d+\b.*$/i;
+    const premStopRe =
+      /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?CHALLENGER['\u2019]S\s+UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES\b/i;
+    let curHead = '';
+    let curBuf: string[] = [];
+    const flushLink = () => {
+      if (!curHead || !curBuf.length) return;
+      const joined = curBuf.join('\n');
+      if (/\bMatthew\s+1:(?:18|25)\b/i.test(joined) && !seenHeads.has(curHead)) {
+        seenHeads.add(curHead);
+        answeringHeads.push(curHead);
+      }
+    };
+    for (const ln of lines) {
+      if (premStopRe.test(ln)) {
+        flushLink();
+        curHead = '';
+        curBuf = [];
+        break;
+      }
+      if (linkHeadRe.test(ln)) {
+        flushLink();
+        curHead = ln.trim();
+        curBuf = [ln];
+      } else if (curHead) {
+        curBuf.push(ln);
+      }
+    }
+    flushLink();
+  }
+
+  if (answeringHeads.length === 0) return [];
+  if (MATT_124_125_JOINED_RE.test(raw)) return [];
+
+  return [
+    {
+      answering_blocks: answeringHeads,
+      detail: `Oracle round answers Matthew 1:18/1:25 (${answeringHeads.join(', ')}) without joined sentence "took unto him his wife: And knew her not till"`,
+    },
+  ];
+}
+
+/**
+ * Wave I (`v0.19.0`, Claude `WALL-14866 P2`, strictly list-only `resend: false`):
+ * Flag any block of an Oracle round (`ANSWER:`, `LINK`, `PRESSED WITH`, or premise entry)
+ * that prints `"cohabit (conjugally)"` and holds no `[L4]` line carrying `"conjugal"` (case-insensitive).
+ */
+export function checkG4905ConjugalL4Answer(ownText: unknown): G4905ConjugalL4Finding[] {
+  const raw = String(ownText || '').replace(/\r\n/g, '\n');
+  if (!raw.trim() || !G4905_COHABIT_CONJUGALLY_RE.test(raw)) return [];
+
+  const lines = raw.split('\n');
+  const blockStartRe =
+    /^\s*(?:#{1,6}\s+|(?:\*\*|__)?ANSWER\s*:|(?:\*\*|__)?LINK\s+\d+\b|(?:\*\*|__)?Premise\s+\d+\b|\d+[.)]\s+)/i;
+  const pressedWithHeadRe = /^\s*(?:\*\*|__)?PRESSED\s+WITH\s*:/i;
+  const l4LineRe = /^\s*(?:[-*+]\s+|>\s*)?(?:\*\*|__)?\[L4\]/i;
+
+  interface AuditBlock {
+    head: string;
+    isPremise: boolean;
+    entries: Array<{ lineNum: number; text: string }>;
+  }
+
+  const blocks: AuditBlock[] = [];
+  let cur: AuditBlock | null = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    const trimmed = ln.trim();
+    const isBlockStart = blockStartRe.test(ln);
+    const isPressedWith = pressedWithHeadRe.test(ln);
+
+    if (isBlockStart) {
+      const isPrem = /^\s*(?:(?:\*\*|__)?Premise\s+\d+\b|\d+[.)]\s+)/i.test(ln);
+      cur = { head: trimmed.slice(0, 96), isPremise: isPrem, entries: [{ lineNum: i + 1, text: ln }] };
+      blocks.push(cur);
+    } else if (isPressedWith && (!cur || !cur.isPremise)) {
+      // Standalone PRESSED WITH block outside a numbered premise entry
+      cur = { head: trimmed.slice(0, 96), isPremise: true, entries: [{ lineNum: i + 1, text: ln }] };
+      blocks.push(cur);
+    } else {
+      if (!cur) {
+        if (!trimmed) continue;
+        cur = { head: trimmed.slice(0, 96), isPremise: false, entries: [] };
+        blocks.push(cur);
+      }
+      cur.entries.push({ lineNum: i + 1, text: ln });
+    }
+  }
+
+  const out: G4905ConjugalL4Finding[] = [];
+  for (const blk of blocks) {
+    const hitLineNums = blk.entries
+      .filter(e => G4905_COHABIT_CONJUGALLY_RE.test(e.text))
+      .map(e => e.lineNum);
+    if (hitLineNums.length === 0) continue;
+
+    const hasConjugalL4 = blk.entries.some(e => l4LineRe.test(e.text) && /conjugal/i.test(e.text));
+    if (!hasConjugalL4) {
+      out.push({
+        block_head: blk.head,
+        line_numbers: hitLineNums,
+        detail: `Block "${blk.head}" prints "cohabit (conjugally)" at L${hitLineNums.join(',L')} with no [L4] line carrying "conjugal"`,
+      });
+    }
+  }
+
+  return out;
+}

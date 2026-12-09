@@ -712,18 +712,21 @@ async function runTests(): Promise<void> {
       rounds: { CR1: 'R1' },
       panel_judgments: [makeJudgeOutcome('chatgpt', run1J1355)],
     });
+    let jeSysSent = '';
     await stageEnforcers(cpEnf, {
       db: {} as OrchestratorTransports['db'],
       llm: {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+          jeSysSent = req.messages[0]?.content || '';
           jePromptSent = req.messages[req.messages.length - 1]?.content || '';
           return { text: 'ENFORCER: Z1.1 -- AGREE -- RIGHT: BROKEN -- Matches D6 vs C4.', prompt_tokens: 50, completion_tokens: 20 };
         },
       },
     });
     check(
-      'P6d-5b (NEW-TS1-8): stageEnforcers sends RULE E-KEY guidance alongside E-KEY items',
-      jePromptSent.includes('RULE E-KEY') && jePromptSent.includes('(E-KEY; seat chatgpt)'),
+      'P6d-5b (NEW-TS1-8 / Wave I Catch 2): stageEnforcers carries canonical E-KEY guidance in cached system prefix alongside E-KEY items',
+      (jeSysSent.includes('RULE E-HOLD, E-RES & E-KEY') || jePromptSent.includes('RULE E-KEY')) &&
+        jePromptSent.includes('(E-KEY; seat chatgpt)'),
       'RULE E-KEY present',
     );
 

@@ -1,0 +1,83 @@
+# DEBATE SYNTHESIS — "Did Christ have a biological father?"
+
+Format note: this transcript contains no placeholder line of the "Noted. Not conceding here. Goes to review." type on either side; every press in both R3 link rounds received an itemized answer, so judge_fix8 R8's defect clause finds no specimen here. The challenger's close round (R4) is structurally last and carries no new press; nothing in this synthesis treats that position in the round order as anything but procedural.
+
+---
+
+## 1. WHAT STOOD AT L1–L2–L3, UNCONTESTED BY EITHER LIST
+
+- **Joseph is named husband, Mary wife.** [L1] Matthew 1:19 "Then Joseph her husband, being a just [man], and not willing to make her a publick example, was minded to put her away privily"; Matthew 1:20 "Mary thy wife"; Luke 2:5 "Mary his espoused wife". [L2] aner (G435) at Matthew 1:19. Neither side's charge list disputes the wording or the naming.
+- **The birth-verb runs from Mary.** [L1] Matthew 1:16 "And Jacob begat Joseph the husband of Mary, of whom was born Jesus, who is called Christ." [L2] hes, feminine singular. The challenger employs it; the defender does not contest that the child is born of her.
+- **Matthew's order: finding, then taking.** [L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost"; Matthew 1:24 "and took unto him his wife". Both sides cite the order; what the order entails is charged elsewhere.
+- **The stated not-knowing is bounded by "till".** [L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son: and he called his name JESUS." The bound is on the record on both sides; the span's reach backward is charged.
+- **Luke's announcement order: conception announced as future, her state at that hour present.** [L1] Luke 1:31 "And, behold, thou shalt conceive in thy womb, and bring forth a son, and shalt call his name JESUS"; Luke 1:34 "Then said Mary unto the angel, How shall this be, seeing I know not a man?" Both sides cite both rows.
+- **The seed-and-loins rows, as words.** [L1] Romans 1:3 "which was made of the seed of David according to the flesh"; Acts 2:30 "of the fruit of his loins, according to the flesh"; 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels". [L2] sperma (G4690) at Romans 1:3; osphys (G3751) at Acts 2:30. The challenger's own R3 answer to P44: "loins reckoning generally holds, while this child is reckoned by supposed house with woman flesh." [L1] Hebrews 7:5 "though they come out of the loins of Abraham"; Hebrews 7:10 "For he was yet in the loins of his father, when Melchisedec met him."
+- **The three distinct Greek words.** [L2] synerchomai (G4905) at Matthew 1:18, paralambano (G3880) at Matthew 1:24, ginosko (G1097) at Matthew 1:25. The challenger: "distinct words hold and withholding fits the link."
+- **The Hebrew word counts at Isaiah 7:14.** [L2] almah (H5959), 7 verses; bethulah (H1330), 50 verses in 19 books; parthenos (G3933) at Matthew 1:23. No charge on either list contests the counts.
+- **The gennao gloss both sides use.** [L2] gennao (G1080): "to procreate (properly, of the father, but by extension of the mother)" — quoted by the defender at Matthew 1:16 and 1:20 and by the challenger at Matthew 1:20 and in its R4 close.
+- **The register's form.** [L1] Numbers 1:2 "after their families, by the house of their fathers"; Numbers 1:18 "they declared their pedigrees after their families, by the house of their fathers". Both sides cite it; what it yields for this child is charged.
+
+**Charged and therefore not listed above:** whether synerchomai at Matthew 1:18 denotes the conjugal union (the defender's own count: "0 of the 32 are rendered by the KJV as the conjugal union," beside the lexicon's "(specially), cohabit (conjugally)"); whether "of the Holy Ghost" is the origin of a begetting or the covenant-origin/anointing marker; the span of the withholding (taking-to-birth vs. announcement-to-birth); whether naming Joseph as father entails begetting; whether nomizo at Luke 3:23 (G3543) downgrades the sonship; whether "made of a woman" (Galatians 4:4) places the flesh's source in the woman; whether almah/bethulah bears on the question.
+
+---
+
+## 2. CONCESSIONS, NARROWINGS, AND LINK-ROUND RESULTS
+
+### Defender's chain (D1–D5), pressed in challenger R2 Presses 1–5, answered in defender R3
+
+| Link | Status | Record |
+|---|---|---|
+| D1 seed out of loins/bowels is Christ's flesh | **CITED-WITH-FOOTING** | R3 "LINK 1: SUPPORTED" with added rows 2 Samuel 7:12, Psalm 132:11 "Of the fruit of thy body will I set upon thy throne", 1 Kings 8:19, Genesis 35:11–12, Romans 1:3, Acts 2:30; L2 zera, sperma, osphys. Closes "It fits the link." |
+| D2 the father named in four registers | **CITED-WITH-FOOTING, one limb narrowed by its own side** | R3 "LINK 2: SUPPORTED"; but the defender's own words on the tradition-of-men ground: "That is an inference from those rows; the verses do not name a marriage-timing tradition. Matthew 1:19 names no sin and no sentence of law, and no row states the ground of the intent in its own words." Then: "NOT A REQUIREMENT -- rebuts [DR1]". R4 repeats: "The verse names no sin and no sentence of law, and no row states the ground of the intent in its own words." |
+| D3 knowing within the espousal; withholding taking-to-birth | **CITED-WITH-FOOTING, one limb narrowed by its own side** | R3 "LINK 3: SUPPORTED", and the defender's own count on its pressed word: "Served count: G4905, 32 verses in the New Testament; 30 of the 32 are persons convening, accompanying or resorting; 0 of the 32 are rendered by the KJV as the conjugal union." |
+| D4 "of the Holy Ghost" is origin-marker, not begetter | **CITED-WITH-FOOTING** | R3 "LINK 4: SUPPORTED" on gennao/ek/pneuma beside John 3:6 "That which is born of the flesh is flesh; and that which is born of the Spirit is spirit", Luke 1:15, 1:13. |
+| D5 therefore Joseph, biological father | **CITED-WITH-FOOTING** | R3 "LINK 5: SUPPORTED" on Numbers 1:2, Hebrews 7:5, 7:10, 7:14, Luke 2:4, Matthew 1:20. |
+
+Additional defense narrowing in R4, on lexical footing: "the served sheet of this round carries no entry for that number, so its meaning is not quoted here" — said of pater (G3962) at Luke 2:48, syllambano (G4815) at Luke 1:24, and the words of Luke 1:37. The links are kept; the footing for those words is expressly withheld rather than asserted.
+
+### Challenger's chain (C1–C6), pressed by defender R3 unsupported-L4 list, answered in challenger R3 link round
+
+| Link | Status | Record |
+|---|---|---|
+| C1 found with child before coming together, of the Holy Ghost | **CITED-WITH-FOOTING, narrowed by its own side** | R3 "LINK 1: SUPPORTED"; and, answering the canon-way press: "the canon way is told as withheld in this birth, which fits the link." |
+| C2 virgin sign; seed "of a woman" | **CITED-WITH-FOOTING, narrowed by its own side** | R3 "LINK 2: SUPPORTED", in its own words: "made of a woman names the mother while fathers still stand in those rows, so the phrase gives mother side and fits flesh from the woman"; and on the same point "mother phrase does not deny fathers there." Its R1 formulation had been that "the defender inference that loins require Joseph begetting lacks footing in these rows." |
+| C3 not-knowing spans announcement to birth | **CITED-WITH-FOOTING** | R3 "LINK 3: SUPPORTED", answering P16: "the till covers announcement to birth, which fits the link." |
+| C4 begetting in her is of the Holy Ghost unto Son of God | **CITED-WITH-FOOTING** | R3 "LINK 4: SUPPORTED"; answering P23: "the therefore joins throne and power to Spirit birth, which fits the link." |
+| C5 son of Joseph by supposition; made of a woman | **CITED-WITH-FOOTING, narrowed by its own side** | R3 "LINK 5: SUPPORTED"; answering P22: "husband naming gives charge to receive, not begetting, which fits the link"; answering P1: "the husband naming gives espousal while the finding before coming fits no begetting before birth." |
+| C6 tribe and seed by house reckoning | **CITED-WITH-FOOTING, narrowed by its own side** | R3 "LINK 6: SUPPORTED"; answering P44: "loins reckoning generally holds, while this child is reckoned by supposed house with woman flesh." |
+
+### What the defender's close round answered
+
+R4 answered the challenger's six links under the heading "THE CHALLENGER'S LINK ROUND, C1 TO C6, ANSWERED", one line each — e.g. "C3 — answered at ANSWER: Matthew 1:18, ANSWER: Matthew 1:25, ANSWER: Genesis 29:31, ANSWER: Luke 1:24 and ANSWER: Luke 1:34 (D3): the withholding runs from the taking to the birth; Luke 1:34 is her state at the hour the angel spoke, and the conception is still to come, 'thou shalt conceive in thy womb' (Luke 1:31)." It closed "THE CHAIN, D1 TO D5, HELD" and "GAPS: NONE."
+
+R4 also added one footing the earlier rounds had not carried: Hebrews 7:5 "though they come out of the loins of Abraham" and Hebrews 7:10 "For he was yet in the loins of his father, when Melchisedec met him."
+
+### The challenger's close round (R4)
+
+Restated C1–C6 under "[DR4] CLOSE", each as a one-sentence L4 with its L1–L3 footing, and pressed nothing new. Its last line on the tribe question: "the evident springing stands by supposed house with woman flesh unto David seed, with God as Father."
+
+---
+
+## 3. (numbered 4 in the brief) HOW THE CHALLENGER ENGAGED; THE DEFENSE'S RETURNS
+
+The challenger engaged the chain **as a chain**: it named the defender's five links, and pressed each with cited rows and words rather than one proof-text — Press 1 with Galatians 4:4 "made of a woman", Genesis 3:15 "her seed", Romans 1:3; Press 2 with Luke 3:23 "(as was supposed)", Luke 2:48/2:49, Matthew 1:16; Press 3 with Matthew 1:18, 1:25, Luke 1:34; Press 4 with Matthew 1:20, Luke 1:35, John 3:6; Press 5 with Numbers 1:2, Hebrews 7:14. It then filed a numbered unsupported-L4 list (5 premises), and in R3 answered the defender's press list item by item, forty-four times, each ending "which fits the link."
+
+The defense returned an answer to every press: five "LINK n: SUPPORTED" answers in R3 with L1, L2 and L3 shown for each, and in R4 a one-line answer to each of C1–C6, plus a restatement of D1–D5. On the two points where the defense's own footing was thinnest it said so in its own words: "the verses do not name a marriage-timing tradition," and "0 of the 32 are rendered by the KJV as the conjugal union." On the challenger's side, the same discipline appears in "loins reckoning generally holds" and "made of a woman names the mother."
+
+No sentence in either side's rounds stands in for an answer; no placeholder appears.
+
+---
+
+## 4. (numbered 5 in the brief) WHERE THE TWO CHAINS MEET — THE RECORD'S OWN WORDS
+
+No verdict is given here; these are the points on which the two chains rest their weight on the same rows read to different ends.
+
+**a. Matthew 1:18 against the espousal begetting.** [L1] "When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost." The challenger's use: "the finding before coming fits no begetting before birth." The defender's return rests on its own count: "0 of the 32 are rendered by the KJV as the conjugal union," with the lexicon's parenthetical "(specially), cohabit (conjugally)" standing in the same entry it quotes, and on the taking: Matthew 1:24 "and took unto him his wife."
+
+**b. Matthew 1:25 and Luke 1:34 against the bounded withholding.** [L1] "And knew her not till she had brought forth her firstborn son"; "How shall this be, seeing I know not a man?" The challenger: "the till covers announcement to birth." The defender: "the withholding runs from the taking (Matthew 1:24) to the birth (Matthew 1:25), and the begetting stands before it within the espousal."
+
+**c. The loins rows against "made of a woman."** [L1] 2 Samuel 7:12 "which shall proceed out of thy bowels"; Romans 1:3 "made of the seed of David according to the flesh"; against Galatians 4:4 "God sent forth his Son, made of a woman, made under the law." The challenger grants "loins reckoning generally holds" and answers with "made of a woman names the mother while fathers still stand in those rows."
+
+**d. Naming against begetting.** [L1] Luke 2:48 "thy father and I have sought thee sorrowing" beside Luke 2:49 "wist ye not that I must be about my Father's business?"; Luke 3:23 "being (as was supposed) the son of Joseph"; Luke 2:4 "(because he was of the house and lineage of David:)"; Hebrews 7:14 "For it is evident that our Lord sprang out of Juda." The defender's question to the challenger in R1 was answered twice — challenger R1: "the evidence stands in legal house by espousal and supposition with flesh from the woman, unto seed of David"; defender R4: "the evident springing is given as seed of David."
+
+**e. The verse the defender itself set aside.** The defense's own words on Matthew 1:19 — "the verses do not name a marriage-timing tradition" and "NOT A REQUIREMENT" — mark the one place in its own chain it declined to carry.

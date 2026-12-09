@@ -39,26 +39,26 @@ import { sanitizeProviderRequest } from '../schemas/provider_adapter.ts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
-const RUN7_DIR = path.join(REPO_ROOT, 'inputs', 'run_ts7');
+const RUN7_DIR = path.join(__dirname, 'fixtures', 'run_ts7');
 
 function sha256_16(text: string): string {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 16);
 }
 
 // ============================================================================
-// WH-0: SERVICE_VERSION === '0.18.2' & /api/debate/health + plain csys parity
+// WH-0: SERVICE_VERSION >= '0.18.2' & /api/debate/health + plain csys parity
 // ============================================================================
 
-test('WH-0: SERVICE_VERSION is 0.18.2, /api/debate/health matches, and plain Challenger csys stays 100% byte-identical', async () => {
-  assert.equal(SERVICE_VERSION, '0.18.2');
+test('WH-0: SERVICE_VERSION >= 0.18.2, /api/debate/health matches, and plain Challenger csys stays 100% byte-identical', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:18\.[2-9]\d*|19\.\d+|[2-9]\d+\.\d+)$/);
   const resp = await handleRequest(new Request('https://example.test/api/debate/health'), {
     engineSha: 'wave-h-offline-sha',
   });
   assert.equal(resp.status, 200);
   const json = (await resp.json()) as { ok: boolean; service_version: string; engine_sha: string };
   assert.equal(json.ok, true);
-  assert.equal(json.service_version, '0.18.2');
-  assert.equal(resp.headers.get('x-service-version'), '0.18.2');
+  assert.equal(json.service_version, SERVICE_VERSION);
+  assert.equal(resp.headers.get('x-service-version'), SERVICE_VERSION);
 
   const built = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
@@ -348,16 +348,15 @@ test('WH-2 (BUG-TS7-PKGRCD-1 & -2): parenthetical side labels never invert, bare
   );
 
   // Replay directly on stored Run 7 judgment_1385_qwen4max.txt if present on disk:
-  // reconstruct pre-pkgRCD lines from 1385 and verify Collision D4 vs C4 syncs cleanly
+  // Fail-closed replay directly on committed Run 7 fixture `judgment_1385_qwen4max.txt` (`WALL-14875 N4`):
   const j1385Path = path.join(RUN7_DIR, 'judgment_1385_qwen4max.txt');
-  if (fs.existsSync(j1385Path)) {
-    const raw1385 = fs.readFileSync(j1385Path, 'utf8');
-    const synced1385 = syncPostSendBackJudgmentLines(raw1385);
-    assert.ok(
-      synced1385.text.includes('RULING -- Collision D4 vs C4 -- UNDERDETERMINED (pkgRCD)'),
-      'live Run 7 qwen4max 1385 L114 Collision D4 vs C4 must sync to UNDERDETERMINED (pkgRCD)',
-    );
-  }
+  assert.ok(fs.existsSync(j1385Path), `missing committed Run 7 fixture: ${j1385Path}`);
+  const raw1385 = fs.readFileSync(j1385Path, 'utf8');
+  const synced1385 = syncPostSendBackJudgmentLines(raw1385);
+  assert.ok(
+    synced1385.text.includes('RULING -- Collision D4 vs C4 -- UNDERDETERMINED (pkgRCD)'),
+    'live Run 7 qwen4max 1385 L114 Collision D4 vs C4 must sync to UNDERDETERMINED (pkgRCD)',
+  );
 });
 
 // ============================================================================
@@ -577,27 +576,26 @@ test('WH-4 (BUG-TS7-SYN-FP): Run 7 synthesis.txt yields 0 false S-I/S-J hits whi
     `true S-J fabricated quote must still fire: ${JSON.stringify(badRes.checks)}`,
   );
 
-  // Full live Run 7 replay if inputs/run_ts7 is present on disk
+  // Full live Run 7 replay fail-closed from committed `tests/fixtures/run_ts7/` (`WALL-14875 N4`)
   const synPath = path.join(RUN7_DIR, 'synthesis.txt');
-  if (fs.existsSync(synPath)) {
-    const fullSyn = fs.readFileSync(synPath, 'utf8');
-    const r7Rounds = {
-      CR1: fs.readFileSync(path.join(RUN7_DIR, 'D1_defender.txt'), 'utf8'),
-      CR2: fs.readFileSync(path.join(RUN7_DIR, 'D2_defender.txt'), 'utf8'),
-      CR3: fs.readFileSync(path.join(RUN7_DIR, 'D3_defender.txt'), 'utf8'),
-      CR4: fs.readFileSync(path.join(RUN7_DIR, 'D4_defender.txt'), 'utf8'),
-      DR1: fs.readFileSync(path.join(RUN7_DIR, 'C1_challenger.txt'), 'utf8'),
-      DR2: fs.readFileSync(path.join(RUN7_DIR, 'C2_challenger.txt'), 'utf8'),
-      DR3: fs.readFileSync(path.join(RUN7_DIR, 'C3_challenger.txt'), 'utf8'),
-      DR4: fs.readFileSync(path.join(RUN7_DIR, 'C4_challenger.txt'), 'utf8'),
-    };
-    const r7Check = auditSynthesisChecksSK(fullSyn, r7Rounds, 'defender');
-    assert.deepEqual(
-      r7Check.checks.filter(c => c.includes('(S-I)') || c.includes('(S-J)')),
-      [],
-      `full Run 7 synthesis.txt must produce 0 S-I/S-J FPs, got ${JSON.stringify(r7Check.checks)}`,
-    );
-  }
+  assert.ok(fs.existsSync(synPath), `missing committed Run 7 fixture: ${synPath}`);
+  const fullSyn = fs.readFileSync(synPath, 'utf8');
+  const r7Rounds = {
+    CR1: fs.readFileSync(path.join(RUN7_DIR, 'D1_defender.txt'), 'utf8'),
+    CR2: fs.readFileSync(path.join(RUN7_DIR, 'D2_defender.txt'), 'utf8'),
+    CR3: fs.readFileSync(path.join(RUN7_DIR, 'D3_defender.txt'), 'utf8'),
+    CR4: fs.readFileSync(path.join(RUN7_DIR, 'D4_defender.txt'), 'utf8'),
+    DR1: fs.readFileSync(path.join(RUN7_DIR, 'C1_challenger.txt'), 'utf8'),
+    DR2: fs.readFileSync(path.join(RUN7_DIR, 'C2_challenger.txt'), 'utf8'),
+    DR3: fs.readFileSync(path.join(RUN7_DIR, 'C3_challenger.txt'), 'utf8'),
+    DR4: fs.readFileSync(path.join(RUN7_DIR, 'C4_challenger.txt'), 'utf8'),
+  };
+  const r7Check = auditSynthesisChecksSK(fullSyn, r7Rounds, 'defender');
+  assert.deepEqual(
+    r7Check.checks.filter(c => c.includes('(S-I)') || c.includes('(S-J)')),
+    [],
+    `full Run 7 synthesis.txt must produce 0 S-I/S-J FPs, got ${JSON.stringify(r7Check.checks)}`,
+  );
 });
 
 // ============================================================================

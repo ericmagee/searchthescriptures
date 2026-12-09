@@ -1725,6 +1725,7 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
       // remaining Strong's counts for the debate.
       const RPC_CHUNK_SIZE = 6;
       const resolved = new Map<string, Record<string, unknown>>();
+      const failedTags = new Map<string, string>();
       let rpcNotDeployed = false;
       let lastTimeoutErr: unknown = null;
 
@@ -1785,6 +1786,10 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
                   throw exactErr;
                 }
                 lastTimeoutErr = exactErr;
+                failedTags.set(
+                  sn,
+                  String(exactErr instanceof Error ? exactErr.message : exactErr).slice(0, 160),
+                );
               }
             }
           }
@@ -1796,7 +1801,24 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
         if (resolved.size === 0 && lastTimeoutErr) {
           throw lastTimeoutErr;
         }
-        return uniq.filter(sn => resolved.has(sn)).map(sn => resolved.get(sn)!);
+        const outRows: Array<Record<string, unknown>> = [];
+        for (const sn of uniq) {
+          if (resolved.has(sn)) {
+            outRows.push(resolved.get(sn)!);
+          } else if (failedTags.has(sn)) {
+            // Wave I (`WALL-14872 N2`): surface failed tag explicitly rather than silently dropping it
+            outRows.push({
+              strongs_number: sn,
+              tokens: null,
+              verses: null,
+              token_count: null,
+              verse_count: null,
+              failed: true,
+              error: failedTags.get(sn),
+            });
+          }
+        }
+        return outRows;
       }
 
       console.warn(
@@ -1807,8 +1829,34 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
       const batchSize = 12;
       for (let i = 0; i < uniq.length; i += batchSize) {
         const batch = uniq.slice(i, i + batchSize);
-        const batchRows = await Promise.all(batch.map(sn => fetchExactCountOne(sn)));
+        const batchRows = await Promise.all(
+          batch.map(async sn => {
+            try {
+              return await fetchExactCountOne(sn);
+            } catch (exactErr) {
+              if (
+                /FAIL-CLOSED readStrongCounts/.test(String(exactErr)) ||
+                !isTimeoutOrTransientRpcErr(exactErr)
+              ) {
+                throw exactErr;
+              }
+              lastTimeoutErr = exactErr;
+              return {
+                strongs_number: sn,
+                tokens: null,
+                verses: null,
+                token_count: null,
+                verse_count: null,
+                failed: true,
+                error: String(exactErr instanceof Error ? exactErr.message : exactErr).slice(0, 160),
+              };
+            }
+          }),
+        );
         out.push(...batchRows);
+      }
+      if (out.every(r => r.failed === true) && lastTimeoutErr) {
+        throw lastTimeoutErr;
       }
       return out;
     },

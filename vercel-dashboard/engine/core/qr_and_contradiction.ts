@@ -20,7 +20,7 @@ export type DebateSide = 'DEFENDER' | 'CHALLENGER';
 export type QrSide = 'defender' | 'challenger';
 export type QrForm = 'MEANING' | 'FIT' | 'AGREE';
 
-import { buildCloseEnforcerMessages } from '../prompts/intake_prompts.ts';
+import { buildCloseEnforcerMessages, closeEnforcerLayoutForSeat } from '../prompts/intake_prompts.ts';
 
 export interface DebateRoundsInput {
   CR1?: string | null;
@@ -961,15 +961,11 @@ export function buildJudgeContradictionRequests(
     CR4: String(F.CR4 || ''),
     DR4: String(F.DR4 || ''),
   };
-  // Wave H (`BUG-TS7-GROK-CACHE`): restore `'4msg'` layout for Grok (`fam === 'grok'` or `/^grok/i`)
-  // so xAI `/v1/responses` keeps short `CLOSE_ENFORCER_SYS` in `instructions` and places the shared
-  // ~77k-token transcript in `input[0..1]` (`user`/`assistant`), matching `CLOSE_ENFORCER_COPY2`
-  // and `CLOSE_ENFORCER_CHAL_COPY2` byte-for-byte. OpenAI (`gpt-6.2-sol`) keeps clean `'2msg'`.
-  const isGrokSeat = (fam?: string | null, model?: string | null): boolean =>
-    String(fam || '').trim().toLowerCase() === 'grok' || /^grok/i.test(String(model || '').trim());
-  const copy1Layout: '2msg' | '4msg' = isGrokSeat(input.enforcer.fam, input.enforcer.api_model) ? '4msg' : '2msg';
+  // Wave H (`BUG-TS7-GROK-CACHE`) + Wave I (`WALL-14875 N1`): unified layout selector shared
+  // across `stages_rounds.ts` and `qr_and_contradiction.ts`.
+  const copy1Layout: '2msg' | '4msg' = closeEnforcerLayoutForSeat(input.enforcer.fam, input.enforcer.api_model);
   const m2 = input.enforcer2?.api_model || input.enforcer.api_model;
-  const copy2Layout: '2msg' | '4msg' = isGrokSeat(input.enforcer2?.fam || input.enforcer.fam, m2) ? '4msg' : '2msg';
+  const copy2Layout: '2msg' | '4msg' = closeEnforcerLayoutForSeat(input.enforcer2?.fam || input.enforcer.fam, m2);
 
   const copy1Messages: ChatMessage[] = buildCloseEnforcerMessages({
     side: 'DEFENDER',
