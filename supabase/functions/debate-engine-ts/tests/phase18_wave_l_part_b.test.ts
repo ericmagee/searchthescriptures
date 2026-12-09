@@ -30,6 +30,7 @@ import {
 } from '../core/panel_pipeline.ts';
 import { runEs2Adjudicate } from '../handlers/enforcer_resend.ts';
 import {
+  ENFORCER_KJV_HYDRATE_TIMEOUT_MS,
   ENFORCER_WHY_LOG_SLICE,
   PANEL_PRIMARY_CALL_TIMEOUT_MS,
   populateMissingEnforcerKjvMap,
@@ -905,4 +906,15 @@ test('WL-B5d (WALL-15016 V1 & V2): EVERY quoted span must match named KJV verse;
   const failedHydrate = await populateMissingEnforcerKjvMap(new Map<string, string>(), sirachReply, failMock);
   assert.equal(failedHydrate.size, 0);
   assert.equal(checkEnforcerFourLayerDisagree(sirachWhy, 'E-COL', rec, failedHydrate).ok, false, 'V2 DB failure must fail closed (HELD)');
+
+  // WALL-15021 N1: 20s default hydrate timeout bounds stalled DB reads and fails closed (HELD) promptly
+  assert.equal(ENFORCER_KJV_HYDRATE_TIMEOUT_MS, 20_000);
+  const { transports: hangMock } = createMockTransports();
+  hangMock.db.readVersesByRefs = () => new Promise(() => {});
+  const t0 = Date.now();
+  const timedOutHydrate = await populateMissingEnforcerKjvMap(new Map<string, string>(), sirachReply, hangMock, 25);
+  const elapsed = Date.now() - t0;
+  assert.ok(elapsed < 1000, `N1 hydrate timeout must resolve promptly, took ${elapsed}ms`);
+  assert.equal(timedOutHydrate.size, 0, 'N1 timed-out hydrate must leave missing verses absent');
+  assert.equal(checkEnforcerFourLayerDisagree(sirachWhy, 'E-COL', rec, timedOutHydrate).ok, false, 'N1 timed-out hydrate must fail closed (HELD)');
 });

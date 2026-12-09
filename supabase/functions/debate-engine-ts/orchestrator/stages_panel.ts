@@ -520,17 +520,21 @@ function buildAuditOptsForCheckpoint(cp: DebateCheckpoint): Omit<DeterministicCu
   };
 }
 
+export const ENFORCER_KJV_HYDRATE_TIMEOUT_MS = 20_000;
+
 /**
- * Wave L v4 (`WALL-15016 V2`): before fail-closed `E-4L` validation (`runEnforcerAudit` / `E-REREAD`),
- * extract any canonical 1611 KJVA `Book Ch:V` cited inside `[L1]`/`[L3]` of an Enforcer reply that is
- * absent from `kjvMap`, fetch those rows live via `transports.db.readVersesByRefs`, and store them
- * under exact lowercase canonical keys (including `"sirach (ecclesiasticus) ch:v"`). Any DB read
- * error is caught so unreadable verses stay absent and fail closed (HELD).
+ * Wave L v4/v5 (`WALL-15016 V2` + `WALL-15021 N1`): before fail-closed `E-4L` validation
+ * (`runEnforcerAudit` / `E-REREAD`), extract any canonical 1611 KJVA `Book Ch:V` cited inside
+ * `[L1]`/`[L3]` of an Enforcer reply that is absent from `kjvMap`, fetch those rows live via
+ * `transports.db.readVersesByRefs` (bounded by a 20s timeout so a stalled DB read never hangs
+ * the panel step), and store them under exact lowercase canonical keys (including
+ * `"sirach (ecclesiasticus) ch:v"`). Any DB error or timeout fails closed (HELD).
  */
 export async function populateMissingEnforcerKjvMap(
   baseKjvMap: Map<string, string> | Record<string, string> | null | undefined,
   replyText: string,
   transports?: OrchestratorTransports,
+  timeoutMs: number = ENFORCER_KJV_HYDRATE_TIMEOUT_MS,
 ): Promise<Map<string, string>> {
   const kjvMap =
     baseKjvMap instanceof Map
@@ -550,15 +554,28 @@ export async function populateMissingEnforcerKjvMap(
     missing.push({ book: r.book, chapter: r.chapter, verse: r.verse });
   }
   if (!missing.length) return kjvMap;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   try {
-    const rows = await transports.db.readVersesByRefs(missing);
+    const fetchPromise = Promise.resolve().then(() => transports.db.readVersesByRefs!(missing));
+    fetchPromise.catch(() => {});
+    const rows = await Promise.race([
+      fetchPromise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`enforcer kjv hydrate timeout after ${timeoutMs}ms`)),
+          Math.max(1, timeoutMs),
+        );
+      }),
+    ]);
     for (const row of rows || []) {
       if (!row || !row.book || !row.text) continue;
       const canonBook = e4lCanonDbBook(String(row.book)) || String(row.book).trim().replace(/^Psalm\b/i, 'Psalms');
       kjvMap.set(`${canonBook} ${row.chapter}:${row.verse}`.toLowerCase(), String(row.text));
     }
   } catch {
-    // Fail closed (WALL-15016 V2): unreadable verses stay absent from kjvMap and HOLD.
+    // Fail closed (WALL-15016 V2 / WALL-15021 N1): unreadable or timed-out verses stay absent from kjvMap and HOLD.
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
   return kjvMap;
 }

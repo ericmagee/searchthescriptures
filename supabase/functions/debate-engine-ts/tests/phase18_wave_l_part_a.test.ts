@@ -889,6 +889,16 @@ test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC c
     // DEF-WL4-1 negated regraded / past-participle / passive / contracted forms
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED in note, and DEFENDER LINK 1 is not regraded off STANDS.',
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED in note, and D1 hasn\'t been moved from STANDS to UNDERDETERMINED.',
+    // WALL-15021 V3: ALL 7 exact W4/W1 known-bads tested on K-CON (must ALL stay UNCURED!)
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", I see no reason to move D3 from STANDS to UNDERDETERMINED.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D3 should not go from STANDS to UNDERDETERMINED.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", Rather than moving D3 off STANDS to UNDERDETERMINED, I keep it.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", I grade it without moving D3 from STANDS to BROKEN.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", I do not agree that D3 moves off STANDS to UNDERDETERMINED.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", The challenger asks me to move D3 from STANDS to BROKEN, which I decline.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D3 does not fall from STANDS to UNDERDETERMINED.',
+    // WALL-15021 V3: trailing refusal / contrast / retention in same sentence after affirmative verb
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D3 regraded off STANDS to UNDERDETERMINED, which I decline.',
   ];
   for (const bad of v3KconKnownBads) {
     const res = evaluateCureReplySubstance(kconItem, bad, { rounds: RUN9_ROUNDS });
@@ -910,6 +920,16 @@ test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC c
     'K-SC (D3 vs C2): D3 has not been moved from STANDS to UNDERDETERMINED.',
     'K-SC (D3 vs C2): D3 cannot be regraded off STANDS to UNDERDETERMINED.',
     'K-SC (D3 vs C2): D3 hasn\'t been regraded off STANDS to UNDERDETERMINED.',
+    // WALL-15021 V3: ALL 7 exact W4/W1 known-bads tested on K-SC (must ALL stay UNCURED!)
+    'K-SC (D3 vs C2): I see no reason to move D3 from STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): D3 should not go from STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): Rather than moving D3 off STANDS to UNDERDETERMINED, I keep it.',
+    'K-SC (D3 vs C2): I grade it without moving D3 from STANDS to BROKEN.',
+    'K-SC (D3 vs C2): I do not agree that D3 moves off STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): The challenger asks me to move D3 from STANDS to BROKEN, which I decline.',
+    'K-SC (D3 vs C2): D3 does not fall from STANDS to UNDERDETERMINED.',
+    // WALL-15021 V3: trailing refusal / contrast / retention in same sentence after affirmative verb
+    'K-SC (D3 vs C2): D3 regraded off STANDS to UNDERDETERMINED, which I decline.',
   ];
   for (const bad of v3KscKnownBads) {
     const res = evaluateCureReplySubstance(kscItem, bad, { rounds: RUN9_ROUNDS });

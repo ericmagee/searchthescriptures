@@ -3184,27 +3184,31 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // WALL-15016 V3 + DEF-WL4-1: strip ONLY genuinely non-affirmative STANDS phrases (`STANDS WITHOUT IT`,
-    // `not STANDS`, `no longer STANDS`, and `regraded off STANDS` / `off STANDS to` / `from STANDS to`
-    // ONLY when not negated in the same clause, including past participles, passives, and contractions).
+    // WALL-15016 V3 + WALL-15021 V3: strip ONLY genuinely non-affirmative STANDS phrases (`STANDS WITHOUT IT`,
+    // `not STANDS`, `no longer STANDS`), and strip a regrade phrase (`regraded off STANDS` / `(?:off|from) STANDS to`)
+    // ONLY when BOTH: (a) an affirmative completed regrade verb stands directly before it (allowing only a short
+    // link/pronoun target), AND (b) NO negator, refusal, contrast, request, conditional, or retention word stands
+    // anywhere in the same sentence/clause (before or after, up to . ; ! ? or newline -- never stopping at commas).
     // NEVER strip `was STANDS`, `formerly STANDS`, `previously STANDS`, bare `off STANDS`, or bare `from STANDS`.
-    const moveNegRe =
-      /\b(?:not|never|no|neither|nor|[a-z]+n['\u2019]t|cannot|refuse(?:s|d)?\s+to|decline(?:s|d)?\s+to)\s+(?:(?:yet|to|be|been|being)\s+){0,3}(?:move|moved|moving|regrade|regraded|regrading|change|changed|changing|shift|shifted|shifting|take|taken|taking|pull|pulled|pulling)\b/i;
+    const affirmativeRegradePhraseRe =
+      /\b(?:regraded\s+(?:(?:(?:(?:DEFENDER|CHALLENGER)\s+)?LINK\s+\d+|[CD]\d+(?:\s+vs\.?\s+[CD]\d+)?|it|(?:this|the)\s+(?:link|line|pair|grade))\s+)?off\s+STANDS(?:\s+to)?|(?:regraded|moved|changed|shifted|downgraded|updated|revised)\s+(?:(?:(?:(?:DEFENDER|CHALLENGER)\s+)?LINK\s+\d+|[CD]\d+(?:\s+vs\.?\s+[CD]\d+)?|it|(?:this|the)\s+(?:link|line|pair|grade))\s+)?(?:off|from)\s+STANDS\s+to)\b/gi;
+    const sentenceDisqualifierRe =
+      /\b(?:no|not|never|neither|nor|without|rather\s+than|instead\s+of|declin(?:e|es|ed|ing)|refus(?:e|es|ed|ing)|reject(?:s|ed|ing)?|disagree(?:s|d|ing)?|ask(?:s|ed|ing)?|demand(?:s|ed|ing)?|propos(?:e|es|ed|ing)|want(?:s|ed|ing)?|keep(?:s|ing)?|kept|leav(?:e|es|ing)|left|stay(?:s|ed|ing)?|remain(?:s|ed|ing)?|would|should|could|might|may|if|unless|whether|alleg(?:e|es|ed)|claim(?:s|ed|ing)?|cannot|[a-z]+n['\u2019]t)\b/i;
     const stripSafeStandsMentions = (s: string): string => {
       const base = drvStripQ(s)
         .replace(/\bSTANDS\s+WITHOUT\s+IT\b/gi, ' ')
         .replace(/\b(?:not|no\s+longer)\s+STANDS\b/gi, ' ');
-      return base.replace(
-        /\b(?:regraded\s+off\s+STANDS|(?:off|from)\s+STANDS\s+to)\b/gi,
-        (match, offset: number, full: string) => {
-          const before = full.slice(Math.max(0, offset - 80), offset);
-          const clauseBefore = before.split(/[.;!?\n]/).pop() || before;
-          if (moveNegRe.test(`${clauseBefore}${match}`)) {
-            return match;
-          }
-          return ' ';
-        },
-      );
+      return base.replace(affirmativeRegradePhraseRe, (match, offset: number, full: string) => {
+        let start = offset;
+        while (start > 0 && !/[.;!?\n]/.test(full[start - 1])) start--;
+        let end = offset + match.length;
+        while (end < full.length && !/[.;!?\n]/.test(full[end])) end++;
+        const sentenceSpan = full.slice(start, end);
+        if (sentenceDisqualifierRe.test(sentenceSpan)) {
+          return match;
+        }
+        return ' ';
+      });
     };
 
     // K-SC (LIB[1257..1261] + WALL-15010 R1 + WALL-15016 V3: clause-scoped no-STANDS check)
