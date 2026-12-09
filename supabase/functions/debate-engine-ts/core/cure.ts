@@ -3184,10 +3184,13 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // WALL-15016 V3 + WALL-15021 V3 + WALL-15026 V3: strip ONLY `STANDS WITHOUT IT`, `not STANDS`,
-    // `no longer STANDS`, and exact closed-form whole-clause affirmative regrades (`^...$`) ending in
-    // `.`, `;`, `\n`, or EOF (never `?` or `!`) with zero disqualifier words in the clause. Every other
-    // mention of `STANDS` stays intact and fails closed.
+    // WALL-15016/15021/15026/15033 V3:
+    // (i) Keep quoted spans IN PLACE while splitting clauses and testing closed-form regrades, then
+    //     run `drvStripQ` + `STANDS WITHOUT IT` / `not STANDS` / `no longer STANDS` afterward.
+    // (ii) Strip closed-form affirmative regrade clauses (`Patterns A/B/C`, ending in `.`/`;`/`\n`/EOF,
+    //     zero disqualifier words) ONLY when EVERY non-empty clause in the matched cure block is
+    //     header-only, a closed-form affirmative regrade, or a grounding clause (`[CR/DR1-4]` + quote).
+    //     If ANY clause in the block fails the allowlist, strip ZERO regrade clauses in the block.
     const v3Verb = '(?:regraded|moved|changed|shifted|downgraded|updated|revised)';
     const v3Target = '(?:(?:DEFENDER|CHALLENGER)\\s+)?(?:LINK\\s+\\d+|PREMISE\\s+\\d+|[DC]\\d+|it)';
     const v3Grade = '(?:UNDERDETERMINED|BROKEN|CONCEDED|WITHDRAWN|NOT\\s+HELD|UNEXHIBITED)';
@@ -3207,49 +3210,100 @@ export function evaluateCureReplySubstance(
       /^(?:[-\u2022]\s*)?(?:(?:K-SC|K-CON)\s*(?:\([^)\n]*\))?\s*(?::|--|\u2014)\s*)?(?:CURED\s*(?:--|\u2014|:)\s*)?/i;
     const sentenceDisqualifierRe =
       /\b(?:no|not|never|neither|nor|without|rather\s+than|instead\s+of|declin(?:e|es|ed|ing)|refus(?:e|es|ed|ing)|reject(?:s|ed|ing)?|disagree(?:s|d|ing)?|ask(?:s|ed|ing)?|demand(?:s|ed|ing)?|propos(?:e|es|ed|ing)|want(?:s|ed|ing)?|keep(?:s|ing)?|kept|leav(?:e|es|ing)|left|stay(?:s|ed|ing)?|remain(?:s|ed|ing)?|would|should|could|might|may|if|unless|whether|alleg(?:e|es|ed)|claim(?:s|ed|ing)?|cannot|[a-z]+n['\u2019]t)\b/i;
-    const stripSafeStandsMentions = (s: string): string => {
-      const base = drvStripQ(s)
+    const splitClausesOutsideQuotes = (text: string): Array<{ body: string; delim: string }> => {
+      const res: Array<{ body: string; delim: string }> = [];
+      let cur = '';
+      let inStraight = false;
+      let curlyDepth = 0;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '\r') continue;
+        if (ch === '\n') {
+          res.push({ body: cur, delim: '\n' });
+          cur = '';
+          inStraight = false;
+          curlyDepth = 0;
+          continue;
+        }
+        if (ch === '"') {
+          inStraight = !inStraight;
+          cur += ch;
+          continue;
+        }
+        if (ch === '\u201c') {
+          curlyDepth++;
+          cur += ch;
+          continue;
+        }
+        if (ch === '\u201d') {
+          if (curlyDepth > 0) curlyDepth--;
+          cur += ch;
+          continue;
+        }
+        if (!inStraight && curlyDepth === 0 && (ch === '.' || ch === ';' || ch === '!' || ch === '?')) {
+          res.push({ body: cur, delim: ch });
+          cur = '';
+          continue;
+        }
+        cur += ch;
+      }
+      if (cur.length > 0) res.push({ body: cur, delim: '' });
+      return res;
+    };
+    const stripSafeStandsMentions = (rawBlock: string): string => {
+      const clauses = splitClausesOutsideQuotes(rawBlock).map(({ body, delim }) => {
+        const trimmed = body.trim();
+        const isHeaderOnly =
+          trimmed.length === 0 ||
+          trimmed.replace(clauseHeaderPrefixRe, '').replace(/^CURED$/i, '').trim() === '';
+        const allowedEnd = delim === '' || delim === '.' || delim === ';' || delim === '\n';
+        const coreClause = trimmed.replace(clauseHeaderPrefixRe, '').trim();
+        const disqProbe = body.replace(/\bNOT\s+HELD\b/gi, ' ');
+        const isClosedRegrade =
+          allowedEnd &&
+          /\bSTANDS\b/i.test(body) &&
+          (closedRegradeA.test(coreClause) ||
+            closedRegradeB.test(coreClause) ||
+            closedRegradeC.test(coreClause)) &&
+          !sentenceDisqualifierRe.test(disqProbe);
+        const isGrounding =
+          allowedEnd &&
+          /\b(?:CR|DR)[1-4]\b/i.test(body) &&
+          /["\u201c][^"\u201d\n]{3,}["\u201d]/.test(body) &&
+          !/\b(?:false|wrong|den(?:y|ies|ied|ying)|declin(?:e|es|ed|ing)|refus(?:e|es|ed|ing)|reject(?:s|ed|ing)?|disagree(?:s|d|ing)?|keep(?:s|ing)?|kept|leav(?:e|es|ing)|left|stay(?:s|ed|ing)?|remain(?:s|ed|ing)?|hold(?:s|ing)?\s+(?:[DC]\d+|LINK\s+\d+|it))\b/i.test(
+            drvStripQ(body),
+          );
+        return { body, delim, isHeaderOnly, isClosedRegrade, isGrounding };
+      });
+      const allClausesAllowed = clauses.every(
+        cl => cl.isHeaderOnly || cl.isClosedRegrade || cl.isGrounding,
+      );
+      const afterRegrades = clauses
+        .map(cl => (allClausesAllowed && cl.isClosedRegrade ? ` ${cl.delim}` : `${cl.body}${cl.delim}`))
+        .join('');
+      return drvStripQ(afterRegrades)
         .replace(/\bSTANDS\s+WITHOUT\s+IT\b/gi, ' ')
         .replace(/\b(?:not|no\s+longer)\s+STANDS\b/gi, ' ');
-      const out: string[] = [];
-      for (const m of base.matchAll(/([^.;!?\n]*)([.;!?\n]?)/g)) {
-        const body = m[1];
-        const delim = m[2];
-        if (!body && !delim) break;
-        const allowedEnd = delim === '' || delim === '.' || delim === ';' || delim === '\n';
-        if (allowedEnd && /\bSTANDS\b/i.test(body)) {
-          const coreClause = body.trim().replace(clauseHeaderPrefixRe, '').trim();
-          const disqProbe = body.replace(/\bNOT\s+HELD\b/gi, ' ');
-          const matchesClosedForm =
-            closedRegradeA.test(coreClause) ||
-            closedRegradeB.test(coreClause) ||
-            closedRegradeC.test(coreClause);
-          if (matchesClosedForm && !sentenceDisqualifierRe.test(disqProbe)) {
-            out.push(' ', delim);
-            continue;
-          }
-        }
-        out.push(body, delim);
-      }
-      return out.join('');
     };
 
-    // K-SC (LIB[1257..1261] + WALL-15010 R1 + WALL-15016/15021/15026 V3: clause-scoped closed-form no-STANDS check)
+    // K-SC (LIB[1257..1261] + WALL-15010 R1 + WALL-15016..15033 V3: whole-block closed-form allowlist no-STANDS check)
     if (rule === 'K-SC') {
-      const kscClauses = [
-        ...(matchedBlock?.body_lines?.length ? [matchedBlock.header, ...matchedBlock.body_lines] : [activeLine]),
-      ]
-        .flatMap(s => s.split(/(?<=[.!?;])\s+|\r?\n/))
-        .map(s => s.trim())
+      const kscFullBlock = matchedBlock?.body_lines?.length
+        ? [matchedBlock.header, ...matchedBlock.body_lines].join('\n')
+        : activeLine;
+      const kscStripped = stripSafeStandsMentions(kscFullBlock);
+      const hasAffirmativeStandsClause = /\bSTANDS\b/i.test(kscStripped);
+      const kscClauses = splitClausesOutsideQuotes(kscFullBlock)
+        .map(cl => cl.body.trim())
         .filter(Boolean);
-      const hasAffirmativeStandsClause = kscClauses.some(c => /\bSTANDS\b/i.test(stripSafeStandsMentions(c)));
-      const hasRegradeOffStandsClause = kscClauses.some(
-        c =>
-          !/\bSTANDS\b/i.test(stripSafeStandsMentions(c)) &&
-          /\b(?:UNDERDETERMINED|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|BROKEN|WITHDRAWN)\b/i.test(c) &&
-          !/\b(?:not|never)\s+(?:LINK\s+)?BROKEN\b/i.test(c) &&
-          !/\bUNDERDETERMINED\s+(?:does\s+not|doesn't|cannot|can't|will\s+not|won't)\s+apply\b/i.test(c),
-      );
+      const hasRegradeOffStandsClause =
+        !hasAffirmativeStandsClause &&
+        kscClauses.some(
+          c =>
+            /\b(?:UNDERDETERMINED|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|BROKEN|WITHDRAWN)\b/i.test(c) &&
+            !/\b(?:not|never)\s+(?:LINK\s+)?BROKEN\b/i.test(c) &&
+            !/\bUNDERDETERMINED\s+(?:does\s+not|doesn't|cannot|can't|will\s+not|won't)\s+apply\b/i.test(c),
+        );
       const regradedOffStands = hasRegradeOffStandsClause && !hasAffirmativeStandsClause;
       if (regradedOffStands) {
         const isBroken = /LINK\s+BROKEN\b/i.test(activeLine);
@@ -3290,20 +3344,23 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // K-CON (confirmed closing contradiction -- Wave L v4 BUG-TS9-KCON-STRICT + WALL-15010 G4/R1 + WALL-15016 V3/V6)
+    // K-CON (confirmed closing contradiction -- Wave L v7 BUG-TS9-KCON-STRICT + WALL-15010..15033 V3/V6)
     if (rule === 'K-CON') {
-      // WALL-15010 G4 + WALL-15016 V3: reject affirmative `STANDS` on the link in ANY form
-      const leavesLinkStands = /\bSTANDS\b/i.test(stripSafeStandsMentions(activeLine));
       // Grounding bar (Commitment 10 / WALL-15010 G4 / WALL-15016 V6): round tag + quoted text + >= 8 words
       const hasRoundAndQuote = (s: string) =>
         /\b(?:CR|DR)[1-4]\b/i.test(s) &&
         extractQuotes(s).length > 0 &&
         s.split(/\s+/).filter(Boolean).length >= 8;
-      // Strip the echoed `CONTRADICTION -- ... LATER (...)` header when verifying NOT HELD & UNDERDETERMINED grounding
-      const withoutConEcho = activeLine.replace(
+      // Strip the echoed `CONTRADICTION -- ... LATER (...)` header when verifying NOT HELD, UNDERDETERMINED, and V3 whole-block allowlist
+      const kconFullBlock = matchedBlock?.body_lines?.length
+        ? [matchedBlock.header, ...matchedBlock.body_lines].join('\n')
+        : activeLine;
+      const withoutConEcho = kconFullBlock.replace(
         /CONTRADICTION\s*(?:--|\u2014)\s*(?:DEFENDER|CHALLENGER)\s*(?:--|\u2014)\s*EARLIER\s*\((?:[^)"\u201c\u201d]|"[^"]*"|\u201c[^\u201d]*\u201d)*\)\s*(?:--|\u2014)\s*LATER\s*\((?:[^)"\u201c\u201d]|"[^"]*"|\u201c[^\u201d]*\u201d)*\)/gi,
         ' ',
       );
+      // WALL-15010 G4 + WALL-15033 V3(i)+(ii): run whole-block closed-form strip BEFORE drvStripQ on `withoutConEcho`
+      const leavesLinkStands = /\bSTANDS\b/i.test(stripSafeStandsMentions(withoutConEcho));
       // WALL-15016 V6: check `withoutConEcho` (not raw `activeLine`) so echoing the contradiction header cannot satisfy NOT HELD
       const groundedNotHeld = /\bNOT\s+HELD\b/i.test(activeLine) && hasRoundAndQuote(withoutConEcho);
       const explicitUnderdetermined =
