@@ -764,3 +764,90 @@ i think I'm going to totally move away from OpenRouter... and us it only for ben
 ```text
 kimi k3 is extremely slow... i will not use it
 ```
+
+## Transcript Lines 36684, 36747, 36770 | 2026-12-08 14:13:08 - 14:24:29 CST (UTC 2026-12-08T20:13:08Z - 20:24:29Z) | Direct Amazon Bedrock Key (AWS_BEARER_TOKEN_BEDROCK) & Official Amazon Ergo-1.0 Coding-Tools Documentation (Wave F v0.18.0)
+```text
+FYI.  amazon ergo is now setup in Vercel:  AWS_BEARER_TOKEN_BEDROCK
+```
+```text
+you also need this: [Use Amazon Ergo-1.0 with coding tools - Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0-coding-tools.html)
+```
+```text
+AWS key setup is messy ... i   create what they called a long-term key
+```
+
+## Transcript Lines 36819, 36835 | 2026-12-08 14:38:37 - 14:42:03 CST (UTC 2026-12-08T20:38:37Z - 20:42:03Z) | Direct MiniMax API Key (MINIMAX_API_KEY) & Prompt Caching Documentation (Wave F v2 v0.18.0)
+```text
+MINIMAX_API_KEY  added to vercel
+```
+```text
+additional info for minimax m4:
+[Prompt Caching - MiniMax API Docs](https://platform.minimax.io/docs/api-reference/text-prompt-caching)
+```
+
+## Transcript Lines 36994, 37055 | 2026-12-08 15:11:09 - 15:17:30 CST (UTC 2026-12-08T21:11:09Z - 21:17:30Z) | Confirmation of Provider-Default Effort Levels for Direct MiniMax M4 (MAX) and Direct Amazon Ergo 1.0 (Medium)
+```text
+Minimax m4 has a default effort level of MAX.  I want it to be MAX.
+Set amazon Ergo reasoning effort to HIGH.
+
+let me know if you have any questions.
+
+[Thinking & Reasoning Levels - MiniMax Code Docs](https://code.minimax.io/docs/code/get-started/thinking-and-effort)
+
+[Use Amazon Ergo-1.0 with coding tools - Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0-coding-tools.html)
+```
+```text
+if the default for Amazon Ergo 1.0 is medium ... the please set to Medium
+```
+
+## Transcript Line 37065 | 2026-12-08 15:18:22 CST (UTC 2026-12-08T21:18:22Z) | Explicit Approval of MiniMax Direct API temperature 0 -> 0.01 Clamp for Wave F v2 Option (b) (minimax4 -> minimax, audit 46359)
+```text
+//Because MiniMax's direct API rejects temperature 0 with an error (requiring a value above 0 up to 1), do you approve clamping zero-temperature deterministic calls to 0.01 for direct MiniMax M4 so we can switch MiniMax M4 off OpenRouter to your direct MiniMax API key as well?// ... YES
+```
+
+## Transcript Line 37149 | 2026-12-08 16:11:03 CST (UTC 2026-12-08T22:11:03Z) | Direct Instruction to Place Sonnet 5.5 Ahead of Google 4 Neon and Google 4 Argon (odv1_judge_order v23, audit 46372)
+```text
+i want sonnet 5.5 before neon and argon ... 
+```
+
+## Transcript Line 37205 | 2026-12-08 16:21:29 CST (UTC 2026-12-08T22:21:29Z) | Retention of Grok 4.7 as Enforcer Copy 2 Pending Caching Verification
+```text
+okay.  I will try looking into get a cheaper replacement ... if we can't improve grok's caching.  Grok will do for now.  I'm would like to reduce cost with scraficing peformance.  I'll get back to you later on this.
+```
+
+## Transcript Lines 37301, 37308, 37313 | 2026-12-08 17:08:07 - 17:09:53 CST (UTC 2026-12-08T23:08:07Z - 23:09:53Z) | Direct Instruction for Wave G (v0.18.1 Full-Sight Search Prompt), MiniMax M4 Conditional Notice, & Live Launch Release for TS Run 7 (ODV1-mxfc3bgx-6u8yt299, audit 46395)
+```text
+prompt the oracle model to search the sight in full for every press.
+```
+```text
+if MiniMax fail after this run ... we will replace with a stronger model ... like sonnect 5.5
+```
+```text
+once approved launch live run 
+```
+
+## Transcript Line 37452 | 2026-12-08 17:31:10 CST (UTC 2026-12-08T23:31:10Z) | Approval of Option 1 Keeping DeepSeek Flash in Synthesis Role Only
+```text
+1
+```
+
+## Transcript Lines 37504, 37518 | 2026-12-08 18:17:06 - 18:18:19 CST (UTC 2026-12-09T00:17:06Z - 00:18:19Z) | Direct Instruction to Fix Misleading Dashboard Queue Stage Labels (public.dash_queue ed9ff60a -> e9078855, audit 46399)
+```text
+look at the message ... it's wrong ... fix it
+```
+```text
+if its not at pre-panel checks .. it shouldn't say  so
+```
+
+## Transcript Lines 37708, 37716, 37736 | 2026-12-08 19:07:17 - 19:16:06 CST (UTC 2026-12-09T01:07:17Z - 01:16:06Z) | Option 2 Retaining MiniMax M4 for Run 8 & Option 1 Approving Symmetric Judge Enforcer Commitment-Enforcement Upgrade (Offline Wave I v0.19.0)
+```text
+i think we need to instruct the enforcer to watch the judges from imposing their own default training... they are instructed to only consider the evidence presented in the debate.   they continue to base decisions on satisfying their own understanding as they are programmed.  the enforcer must enforce the weight of the evidence over a narrow view pushed by a judge.. making Isaiah 28:10 null and void.  I think this is a major problem area 
+```
+```text
+2
+```
+```text
+1.
+
+we simply need to have the enforcer to enforce the agreement/commitments... that's the gap we didn't see. it will likely fix other problems.  and continue to force judges to validate any claim and verdict using the layers... just as the debaters are required 
+```
