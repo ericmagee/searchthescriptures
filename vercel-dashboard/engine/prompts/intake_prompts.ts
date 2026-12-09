@@ -950,7 +950,7 @@ export function closeEnforcerLayoutForSeat(
 ): '2msg' | '4msg' {
   const isGrok =
     String(fam || '').trim().toLowerCase() === 'grok' ||
-    /^grok/i.test(String(model || '').trim());
+    /(?:^|\/)grok/i.test(String(model || '').trim());
   return isGrok ? '4msg' : '2msg';
 }
 

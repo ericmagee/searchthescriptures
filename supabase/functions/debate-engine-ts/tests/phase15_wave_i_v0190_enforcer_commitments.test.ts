@@ -46,6 +46,7 @@ import {
   EXPECTED_PLAIN_CSYS_LENGTH,
   EXPECTED_PLAIN_CSYS_SHA256_16,
   ORACLE_DEFENDER_OPERATOR_ANCHOR,
+  POSTURE_PART2,
   REV50_GUARDHOLD,
 } from '../prompts/intake_prompts.ts';
 import {
@@ -281,6 +282,23 @@ test('WI-2: JUDGE_ENFORCER_RULES, REREAD_HEAD, and buildSendBackUserPrompt carry
   assert.ok(JUDGE_ENFORCER_RULES.includes('whether against the defender or the challenger'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('four layers ([L1]'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('Equal scrutiny (Commitment 4)'));
+
+  // WALL-14890 F1: Commitment 7 clauses in JUDGE_ENFORCER_RULES match served POSTURE_PART2 wording (0 "textually open")
+  assert.ok(POSTURE_PART2.includes("where the sides show different meanings for one verse, I rule which shown meaning the verse's own layers support".replace(/^w/, 'W')));
+  assert.ok(POSTURE_PART2.includes("both links agree with every pressed verse's meaning"));
+  assert.ok(
+    JUDGE_ENFORCER_RULES.includes(
+      "Under Commitment 7, where the sides show different meanings for one verse, the judge rules which shown meaning the verse's own layers support; a collision is UNDERDETERMINED only when, after that weighing across all four layers, both links agree with every pressed verse's meaning; and when they do, Commitment 7 requires UNDERDETERMINED, not LINK BROKEN.",
+    ),
+    'WALL-14890 F1: RULE COMMITMENT ENFORCEMENT (2) must carry exact Commitment 7 weighing rule',
+  );
+  assert.ok(
+    JUDGE_ENFORCER_RULES.includes(
+      "or when, after weighing each verse's own layers, both links agree with every pressed verse's meaning (Commitment 7);",
+    ),
+    'WALL-14890 F1: RULE E-COL must carry exact Commitment 7 weighing rule',
+  );
+  assert.ok(!/textually\s+open/i.test(JUDGE_ENFORCER_RULES), 'WALL-14890 F1: zero "textually open" wording in JUDGE_ENFORCER_RULES');
 
   // Section 1A.3: Upgraded RULE E-COL, RULE E-PREM, RULE E-HOLD, E-RES & E-KEY (Catch 5: RIGHT: DOES NOT FOLLOW on E-HOLD!)
   assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-COL (a collision line D<n> vs C<m>). Check whether the quoted verses and all four layers'));
@@ -911,9 +929,10 @@ test('WI-7 (N2/N3/N1): readStrongCounts surfaces failed tags explicitly into L2 
     'N3: legitimate same-clause "Premise 2 against the challenger" must still resolve to Challenger and spare',
   );
 
-  // 3. N1: unified closeEnforcerLayoutForSeat predicate across both stages_rounds.ts & qr_and_contradiction.ts
+  // 3. N1 + WALL-14890 N4: unified closeEnforcerLayoutForSeat predicate across both stages_rounds.ts & qr_and_contradiction.ts
   assert.equal(closeEnforcerLayoutForSeat('grok', 'x-ai/grok-4.7'), '4msg');
   assert.equal(closeEnforcerLayoutForSeat('openrouter', 'grok-4.7'), '4msg');
+  assert.equal(closeEnforcerLayoutForSeat('openrouter', 'x-ai/grok-4.7'), '4msg');
   assert.equal(closeEnforcerLayoutForSeat('openai', 'gpt-6.2-sol'), '2msg');
   assert.equal(closeEnforcerLayoutForSeat('anthropic', 'claude-sonnet-5-5'), '2msg');
   const stagesRoundsSrc = fs.readFileSync(path.join(ENGINE_ROOT, 'orchestrator/stages_rounds.ts'), 'utf8');
