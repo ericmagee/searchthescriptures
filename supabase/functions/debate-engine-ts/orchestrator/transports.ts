@@ -184,12 +184,54 @@ export interface LiveLlmTransportConfig {
   maxTries?: number;
   /** Rev 49 (`REV49-2`): delay in ms between transient retries (default 5000). */
   waitBetweenTriesMs?: number;
+  /** Wave J (`v0.19.1`): backoff schedule in ms for HTTP 429 / Bedrock ThrottlingException (default `[10000, 20000, 35000]` when `waitBetweenTriesMs` is undefined). */
+  rateLimitDelaysMs?: number[];
+  /** Optional sleep hook for deterministic fast unit testing of backoff schedules. */
+  sleepImpl?: (ms: number) => Promise<void>;
   /** Optional abort retry cutoff in ms (default `120_000`); timeouts >= this fail immediately without 3x retries. */
   noRetryAbortThresholdMs?: number;
 }
 
 const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504, 520, 522, 524]);
+const DEFAULT_RATE_LIMIT_DELAYS_MS = [10_000, 20_000, 35_000] as const;
+const RETRY_AFTER_MIN_MS = 1_000;
+const RETRY_AFTER_MAX_MS = 60_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Parses an HTTP `Retry-After` header (integer/decimal seconds OR HTTP-date) into milliseconds,
+ * clamped to `[1_000, 60_000]` ms. Returns `null` when missing or unparseable.
+ */
+export function parseRetryAfterMs(headerVal: string | null | undefined, nowMs = Date.now()): number | null {
+  if (!headerVal) return null;
+  const trimmed = String(headerVal).trim();
+  if (!trimmed) return null;
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const secs = Number(trimmed);
+    if (!Number.isFinite(secs)) return null;
+    return Math.min(RETRY_AFTER_MAX_MS, Math.max(RETRY_AFTER_MIN_MS, Math.round(secs * 1000)));
+  }
+  const targetMs = Date.parse(trimmed);
+  if (!Number.isFinite(targetMs)) return null;
+  return Math.min(RETRY_AFTER_MAX_MS, Math.max(RETRY_AFTER_MIN_MS, Math.round(targetMs - nowMs)));
+}
+
+function isRateLimitSignal(
+  status?: number | null,
+  code?: number | string | null,
+  detail?: string,
+): boolean {
+  if (status === 429) return true;
+  if (code === 429 || String(code ?? '') === '429') return true;
+  if (typeof code === 'string' && /Throttling|TooManyRequests|RateLimit/i.test(code)) return true;
+  if (
+    detail &&
+    /\b429\b|ThrottlingException|TooManyRequests|too many tokens|too many requests|rate.?limit/i.test(detail)
+  ) {
+    return true;
+  }
+  return false;
+}
 
 export class ProviderResponseError extends Error {
   readonly rawJson?: Record<string, unknown>;
@@ -382,6 +424,11 @@ function applyProviderWireRules(
       } else if (out.temperature > 1) {
         out.temperature = 1;
       }
+    }
+  } else if (fam === 'zai') {
+    // Wave J (`v0.19.1`): Direct Z.AI rejects legacy OpenRouter max_tokens (e.g. glm54 943718) with instant HTTP 400.
+    if (typeof out.max_tokens === 'number' && Number.isFinite(out.max_tokens) && out.max_tokens > 131_072) {
+      out.max_tokens = 131_072;
     }
   } else if (fam === 'openrouter') {
     const md = String(out.model || rawModel || '');
@@ -671,7 +718,38 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
   const defaultTimeoutMs = config.timeoutMs ?? resolveDefaultProviderTimeoutMs();
   const maxTries = Math.max(1, config.maxTries ?? 3);
   const waitMs = Math.max(0, config.waitBetweenTriesMs ?? 5000);
+  const explicitRateLimitDelays =
+    Array.isArray(config.rateLimitDelaysMs) && config.rateLimitDelaysMs.length > 0
+      ? config.rateLimitDelaysMs.map(n => Math.max(0, Math.floor(Number(n) || 0)))
+      : null;
+  const rateLimitSchedule =
+    explicitRateLimitDelays ?? (config.waitBetweenTriesMs === undefined ? [...DEFAULT_RATE_LIMIT_DELAYS_MS] : null);
+  const rateLimitMaxTries =
+    config.maxTries !== undefined
+      ? maxTries
+      : Math.max(
+          maxTries,
+          (rateLimitSchedule ? rateLimitSchedule.length : DEFAULT_RATE_LIMIT_DELAYS_MS.length) + 1,
+        );
+  const sleepFn = config.sleepImpl ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)));
   const noRetryAbortThresholdMs = config.noRetryAbortThresholdMs ?? NO_RETRY_ABORT_THRESHOLD_MS;
+
+  function resolveRetryDelayMs(
+    attempt: number,
+    rateLimited: boolean,
+    retryAfterHeader?: string | null,
+  ): number {
+    if (rateLimited) {
+      if (config.waitBetweenTriesMs === undefined || explicitRateLimitDelays !== null) {
+        const parsedRetryAfter = parseRetryAfterMs(retryAfterHeader);
+        if (parsedRetryAfter !== null) return parsedRetryAfter;
+        const sched = rateLimitSchedule || [...DEFAULT_RATE_LIMIT_DELAYS_MS];
+        return sched[Math.min(attempt - 1, sched.length - 1)] ?? 0;
+      }
+      return waitMs === 0 ? 0 : waitMs * Math.pow(2, attempt - 1);
+    }
+    return waitMs;
+  }
 
   async function postWithRetry(
     url: string,
@@ -685,7 +763,8 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         ? Math.floor(callTimeoutMs)
         : defaultTimeoutMs;
     let lastErr: Error | null = null;
-    for (let attempt = 1; attempt <= maxTries; attempt++) {
+    let effectiveMaxTries = maxTries;
+    for (let attempt = 1; attempt <= effectiveMaxTries; attempt++) {
       const attemptStart = Date.now();
       const controller = new AbortController();
       let timedOut = false;
@@ -700,6 +779,8 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           body: JSON.stringify(bodyObj),
           signal: controller.signal,
         });
+        const retryAfterHeader =
+          typeof res.headers?.get === 'function' ? res.headers.get('retry-after') : null;
         if (!res.ok) {
           const attemptElapsed = Date.now() - attemptStart;
           const errBody = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
@@ -713,6 +794,14 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             }
           }
           const isTransientHttp = TRANSIENT_HTTP_STATUSES.has(res.status);
+          const rateLimited = isRateLimitSignal(
+            res.status,
+            typeof parsedErrJson?.__type === 'string' ? parsedErrJson.__type : null,
+            errBody,
+          );
+          if (rateLimited) {
+            effectiveMaxTries = Math.max(effectiveMaxTries, rateLimitMaxTries);
+          }
           const err = new ProviderResponseError(
             `Provider ${label} HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 300)}` : ''}`,
             parsedErrJson,
@@ -720,14 +809,15 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           );
           if (
             isTransientHttp &&
-            attempt < maxTries &&
+            attempt < effectiveMaxTries &&
             attemptElapsed < noRetryAbortThresholdMs
           ) {
             lastErr = err;
+            const delayMs = resolveRetryDelayMs(attempt, rateLimited, retryAfterHeader);
             console.warn(
-              `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${maxTries} elapsed_ms=${attemptElapsed} err=${err.message}`,
+              `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs} err=${err.message}`,
             );
-            if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
+            if (delayMs > 0) await sleepFn(delayMs);
             continue;
           }
           throw err;
@@ -736,18 +826,23 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         const wrappedErr = extractWrappedProviderError(json);
         if (wrappedErr) {
           const attemptElapsed = Date.now() - attemptStart;
+          const rateLimited = isRateLimitSignal(res.status, wrappedErr.code, wrappedErr.message);
+          if (rateLimited) {
+            effectiveMaxTries = Math.max(effectiveMaxTries, rateLimitMaxTries);
+          }
           const statusTag = wrappedErr.code != null ? `HTTP ${wrappedErr.code}` : 'provider error';
           const err = new ProviderResponseError(
             `Provider ${label} ${statusTag} (wrapped in HTTP ${res.status}): ${wrappedErr.message}`,
             json,
             !wrappedErr.transient,
           );
-          if (wrappedErr.transient && attempt < maxTries && attemptElapsed < noRetryAbortThresholdMs) {
+          if (wrappedErr.transient && attempt < effectiveMaxTries && attemptElapsed < noRetryAbortThresholdMs) {
             lastErr = err;
+            const delayMs = resolveRetryDelayMs(attempt, rateLimited, retryAfterHeader);
             console.warn(
-              `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${maxTries} elapsed_ms=${attemptElapsed} err=${err.message}`,
+              `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs} err=${err.message}`,
             );
-            if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
+            if (delayMs > 0) await sleepFn(delayMs);
             continue;
           }
           throw err;
@@ -787,21 +882,27 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         }
         // Only short-circuit retry when postWithRetry explicitly marked the error nonRetryable (WALL-14810 N1).
         if (err instanceof ProviderResponseError && err.nonRetryable) throw lastErr;
+        const rateLimited = isRateLimitSignal(null, null, errDetail);
+        if (rateLimited) {
+          effectiveMaxTries = Math.max(effectiveMaxTries, rateLimitMaxTries);
+        }
         const isTransient =
+          rateLimited ||
           /HTTP (429|500|502|503|504|520|522|524)\b/.test(errDetail) ||
           /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(errDetail) ||
           (!timedOut && /aborted/i.test(errDetail)) ||
           (timedOut && effectiveTimeoutMs < noRetryAbortThresholdMs);
-        if (attempt >= maxTries || !isTransient) throw lastErr;
+        if (attempt >= effectiveMaxTries || !isTransient) throw lastErr;
+        const delayMs = resolveRetryDelayMs(attempt, rateLimited, null);
         console.warn(
-          `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${maxTries} elapsed_ms=${attemptElapsed} err=${errDetail}`,
+          `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs} err=${errDetail}`,
         );
-        if (waitMs > 0) await new Promise(r => setTimeout(r, waitMs));
+        if (delayMs > 0) await sleepFn(delayMs);
       } finally {
         clearTimeout(timer);
       }
     }
-    throw lastErr || new Error(`Provider ${label} failed after ${maxTries} attempts`);
+    throw lastErr || new Error(`Provider ${label} failed after ${effectiveMaxTries} attempts`);
   }
 
   return {

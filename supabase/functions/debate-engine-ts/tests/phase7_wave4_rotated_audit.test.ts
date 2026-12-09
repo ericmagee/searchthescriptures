@@ -1331,8 +1331,14 @@ async function runSection3Checks(): Promise<void> {
         };
       },
     });
-    await stagePanelReserveSub(cp, transports);
-    const advancedPastErgo = seatsCalled.some(s => s.includes('ergo')) && seatsCalled.length >= 2;
+    let curSubCp = { ...cp, stage_cursor: 'PANEL_RESERVE_SUB' as const };
+    for (let step = 0; step < 5 && curSubCp.stage_cursor === 'PANEL_RESERVE_SUB'; step++) {
+      curSubCp = await stagePanelReserveSub(curSubCp, transports);
+    }
+    const advancedPastErgo =
+      seatsCalled.some(s => s.includes('ergo')) &&
+      seatsCalled.length >= 2 &&
+      curSubCp.stage_cursor === 'JUDGE_CONTRADICTION';
 
     const cpAlt = makeBaseCheckpoint('ODV1-99027-altparse');
     cpAlt.panel_judgments = [

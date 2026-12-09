@@ -231,6 +231,10 @@ export interface PendingPanelSub {
   failed_seat: string;
   failed_reason: string;
   succeeded_outcomes: JudgeSeatOutcome[];
+  /** Wave J (`v0.19.1`): seats already attempted or pre-skipped across checkpointed `PANEL_RESERVE_SUB` steps. */
+  tried_seats?: string[];
+  /** Wave J (`v0.19.1`): diagnostic skip reasons accumulated across checkpointed `PANEL_RESERVE_SUB` steps. */
+  rejected_subs?: string[];
 }
 
 export interface PendingLateGateSeat {

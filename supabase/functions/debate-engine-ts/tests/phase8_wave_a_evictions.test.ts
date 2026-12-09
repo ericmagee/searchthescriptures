@@ -2266,10 +2266,10 @@ async function main(): Promise<void> {
     const zaiMsgs = zaiBody.messages as Array<{ role: string; content: unknown }>;
     check(
       'WA-53',
-      'v0.13.2 sanitizeProviderRequest(zai) emits model=glm-5.4, max_tokens=943718, stable string messages, 0 provider/cache_control/04.0 keys',
+      'v0.19.1 sanitizeProviderRequest(zai) emits model=glm-5.4, max_tokens clamped to 131072, stable string messages, 0 provider/cache_control/04.0 keys',
       zaiSanitized.model === 'glm-5.4' &&
         zaiBody.model === 'glm-5.4' &&
-        zaiBody.max_tokens === 943718 &&
+        zaiBody.max_tokens === 131072 &&
         !('provider' in zaiBody) &&
         !('session_id' in zaiBody) &&
         !('prompt_cache_key' in zaiBody) &&
@@ -2358,7 +2358,7 @@ async function main(): Promise<void> {
         !f0?.headers?.['x-grok-conv-id'] &&
         !f0?.headers?.['x-api-key'] &&
         f0?.body?.model === 'glm-5.4' &&
-        f0?.body?.max_tokens === 943718 &&
+        f0?.body?.max_tokens === 131072 &&
         !('provider' in (f0?.body || {})) &&
         !('session_id' in (f0?.body || {})) &&
         zaiLiveRes.text === 'VERDICT: HELD' &&

@@ -102,19 +102,19 @@ const EXACT_ENFORCER_MANTRA_BLOCK =
   EXACT_OPERATOR_ANCHOR_LINE;
 
 // ============================================================================
-// WI-0: SERVICE_VERSION === '0.19.0', /api/debate/health, Mirror Parity, Plain csys
+// WI-0: SERVICE_VERSION >= '0.19.0', /api/debate/health, Mirror Parity, Plain csys
 // ============================================================================
 
-test('WI-0: SERVICE_VERSION is 0.19.0, /api/debate/health matches, 44/44 Vercel mirror byte-identical, plain csys locked', async () => {
-  assert.equal(SERVICE_VERSION, '0.19.0');
+test('WI-0: SERVICE_VERSION >= 0.19.0, /api/debate/health matches, 44/44 Vercel mirror byte-identical, plain csys locked', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:19\.\d+|[2-9]\d+\.\d+)$/);
   const resp = await handleRequest(new Request('https://example.test/api/debate/health'), {
     engineSha: 'wave-i-offline-sha',
   });
   assert.equal(resp.status, 200);
   const json = (await resp.json()) as { ok: boolean; service_version: string; engine_sha: string };
   assert.equal(json.ok, true);
-  assert.equal(json.service_version, '0.19.0');
-  assert.equal(resp.headers.get('x-service-version'), '0.19.0');
+  assert.equal(json.service_version, SERVICE_VERSION);
+  assert.equal(resp.headers.get('x-service-version'), SERVICE_VERSION);
 
   const built = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',

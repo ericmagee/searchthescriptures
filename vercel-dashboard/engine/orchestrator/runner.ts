@@ -430,6 +430,19 @@ export async function stepDebate(
     altPassNum && Number.isFinite(altPassNum) && altPassNum > 0
       ? { [`ALT_JUDGE_PASS_${altPassNum}`]: timingEntry }
       : {};
+  // Wave J (`v0.19.1`): preserve per-attempt `PANEL_RESERVE_SUB_TRY_<N>` timing keys across
+  // checkpointed single-candidate reserve/alternate substitution steps.
+  const reserveSubTryNum =
+    current === 'PANEL_RESERVE_SUB'
+      ? Math.max(
+          cp.completed_stages.filter(s => s === 'PANEL_RESERVE_SUB').length,
+          Object.keys(cp.stage_times || {}).filter(k => /^PANEL_RESERVE_SUB_TRY_\d+$/.test(k)).length,
+        ) + 1
+      : null;
+  const reserveSubTiming =
+    reserveSubTryNum && reserveSubTryNum > 0
+      ? { [`PANEL_RESERVE_SUB_TRY_${reserveSubTryNum}`]: timingEntry }
+      : {};
   const stamped: DebateCheckpoint = {
     ...next,
     completed_stages: [...cp.completed_stages, current],
@@ -438,6 +451,7 @@ export async function stepDebate(
       ...(next.stage_times || {}),
       [current]: timingEntry,
       ...altPassTiming,
+      ...reserveSubTiming,
     },
   };
   if (transports.checkpoints) {

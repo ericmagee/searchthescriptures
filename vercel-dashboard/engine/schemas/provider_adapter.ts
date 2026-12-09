@@ -1052,13 +1052,19 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
   // DeepSeek / MiMo / Qwen / Meta / Z.AI direct (live Prepare Direct Request L386-401: allow-listed keys + flatten)
   if (fam === 'deepseek' || fam === 'mimo' || fam === 'qwen' || fam === 'meta' || fam === 'zai') {
     const msgs = Array.isArray(o.messages) ? o.messages : (Array.isArray(o.contents) ? geminiToMessages(o) : []);
+    const rawMaxTokens =
+      o.max_tokens != null ? Number(o.max_tokens) : (o.max_completion_tokens != null ? Number(o.max_completion_tokens) : 8192);
+    const resolvedMaxTokens =
+      Number.isFinite(rawMaxTokens) && rawMaxTokens > 0 ? Math.floor(rawMaxTokens) : 8192;
+    // Wave J (`v0.19.1`): Direct Z.AI rejects legacy OpenRouter max_tokens (e.g. glm54 943718) with instant HTTP 400.
+    const finalMaxTokens = fam === 'zai' ? Math.min(resolvedMaxTokens, 131_072) : resolvedMaxTokens;
     const req: Record<string, unknown> = {
       model: cleanModel,
       messages: (msgs as Array<{ role?: string; content?: unknown }>).map(m => ({
         role: m.role === 'model' ? 'assistant' : String(m.role || 'user'),
         content: flattenProviderContent(m.content),
       })),
-      max_tokens: o.max_tokens != null ? o.max_tokens : (o.max_completion_tokens != null ? o.max_completion_tokens : 8192),
+      max_tokens: finalMaxTokens,
     };
     if (typeof o.temperature === 'number') req.temperature = o.temperature;
     if (o.response_format) req.response_format = o.response_format;

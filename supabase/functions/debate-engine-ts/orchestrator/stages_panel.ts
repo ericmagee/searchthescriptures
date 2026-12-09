@@ -1930,8 +1930,10 @@ export async function stagePanelJudging(
 
 /**
  * Stage 13b (`PANEL_RESERVE_SUB`): dedicated checkpointed Reserve/Alternate substitution stage.
- * Runs ONLY when exactly 1 panel slot failed in `PANEL_JUDGING`, merging the substitute in exact
- * slot order with the 2 saved panel outcomes before advancing to `PANEL_CURING`.
+ * Runs ONLY when exactly 1 panel slot failed in `PANEL_JUDGING`, executing AT MOST ONE untried
+ * substitute candidate per `/api/debate/step` invocation (Wave J `v0.19.1`) so consecutive slow
+ * timeouts never stack past the 800s serverless ceiling, merging the winning substitute in exact
+ * slot order with the 2 saved panel outcomes before advancing to `JUDGE_CONTRADICTION`.
  */
 export async function stagePanelReserveSub(
   cp: DebateCheckpoint,
@@ -1957,12 +1959,20 @@ export async function stagePanelReserveSub(
   const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
 
   const alreadyInPanel = new Set(cp.seats.judges.map(j => j.seat));
-  const subCandidates: ModelSeatConfig[] = [
+  const enforcerSeatsUsed = collectEnforcerSeatsUsed(cp);
+  const rawCandidates: ModelSeatConfig[] = [
     ...(cp.seats.reserve ? [cp.seats.reserve] : []),
-    ...cp.seats.alternates.filter(
-      a => !alreadyInPanel.has(a.seat) && a.seat !== cp.seats!.reserve?.seat,
-    ),
+    ...cp.seats.alternates,
   ];
+  const seenCandSeats = new Set<string>();
+  const subCandidates: ModelSeatConfig[] = [];
+  for (const c of rawCandidates) {
+    if (!c || !c.seat || seenCandSeats.has(c.seat)) continue;
+    seenCandSeats.add(c.seat);
+    if (alreadyInPanel.has(c.seat)) continue;
+    if (enforcerSeatsUsed.has(c.seat)) continue;
+    subCandidates.push(c);
+  }
   if (subCandidates.length === 0) {
     logSlotProgress('PANEL_RESERVE_SUB', pending.failed_seat, 'fail', Date.now() - stageT0, false, 'no_reserve');
     throw new Error(
@@ -1970,128 +1980,207 @@ export async function stagePanelReserveSub(
     );
   }
 
-  // P1-S3-6: fail-closed candidate loop -- if Reserve (or an alternate) refuses posture, throws a
-  // transport error, OR returns an unparseable verdict (`parsed.parse_failed === true`), advance
-  // to the next `subCandidate` cleanly instead of auditing/seating an unparseable reply.
-  let chosenSub: ModelSeatConfig | null = null;
-  let chosenParsed: JudgeSeatOutcome | null = null;
-  let chosenRetried = false;
-  const rejectedSubs: string[] = [];
+  const triedSeats = new Set<string>(pending.tried_seats || []);
+  const rejectedSubs: string[] = [...(pending.rejected_subs || [])];
+  const reserveSkipNotes: string[] = [];
+
+  const appendSkipNotes = (): DebateCheckpoint['enforcer_state'] => {
+    if (reserveSkipNotes.length === 0) return cp.enforcer_state;
+    return {
+      ...(cp.enforcer_state || {
+        cec_log: [],
+        jcc_log: [],
+        acx_log: [],
+        press_checks: [],
+        m524_vq: [],
+        sb_items: [],
+        alt_tried: [],
+        drv_removed: [],
+        review_notes: [],
+      }),
+      review_notes: [...(cp.enforcer_state?.review_notes || []), ...reserveSkipNotes],
+    };
+  };
+
+  // Skip previously tried seats and zero-cost prior posture refusals to select AT MOST ONE
+  // untried substitute candidate for this `/api/debate/step` invocation.
+  let targetCand: ModelSeatConfig | null = null;
   for (const cand of subCandidates) {
+    if (triedSeats.has(cand.seat)) continue;
     if (updatedPostureAccepted[cand.seat] === false) {
+      triedSeats.add(cand.seat);
       rejectedSubs.push(`${cand.seat}:REFUSED_PREV`);
+      reserveSkipNotes.push(`[AUDIT: RESERVE SUB SKIP -- seat=${cand.seat}; reason=REFUSED_PREV]`);
       continue;
     }
-    let candPe: PostureExchange | null = updatedPostureExchanges[cand.seat] || null;
-    if (cp.flags.lazy_accept) {
-      if (!candPe && updatedPostureAccepted[cand.seat] !== true) {
-        const pT0 = Date.now();
-        const lazy = await ensureLazyPostureAccepted(cp, cand, transports);
-        for (const c of lazy.costs) newCosts.push(c);
-        if (lazy.exchange) {
-          candPe = lazy.exchange;
-          updatedPostureExchanges[cand.seat] = lazy.exchange;
-          updatedPostureAccepted[cand.seat] = lazy.exchange.placed;
-        } else {
-          updatedPostureAccepted[cand.seat] = false;
-        }
-        logSlotProgress(
-          'PANEL_RESERVE_SUB',
-          cand.seat,
-          'posture',
-          Date.now() - pT0,
-          Boolean(lazy.exchange?.placed),
-          lazy.exchange?.status || 'ERROR',
-        );
-      }
-      if (updatedPostureAccepted[cand.seat] !== true && (!candPe || !candPe.placed)) {
-        rejectedSubs.push(`${cand.seat}:${candPe?.status || 'ERROR'}`);
-        continue;
-      }
-    }
-
-    const reserveMsgs = buildSeatJudgeMessages(cp, cand.seat, candPe);
-    const jT0 = Date.now();
-    let res: LlmCallResponse;
-    let retried = false;
-    try {
-      const called = await callJudgeWithEmptyRetry(
-        transports,
-        'RESERVE_JUDGING',
-        cand,
-        `${cp.run_token}:judge:${cand.seat}`,
-        reserveMsgs,
-        { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token, stepStartMs: stageT0 },
-      );
-      res = called.res;
-      retried = called.retried;
-      for (const c of called.costs) newCosts.push(c);
-      logSlotProgress(
-        'PANEL_RESERVE_SUB',
-        cand.seat,
-        'judge',
-        Date.now() - jT0,
-        true,
-        retried ? 'retried=true' : undefined,
-      );
-    } catch (callErr) {
-      collectPartialCosts(callErr, newCosts);
-      const errMsg = callErr instanceof Error ? callErr.message : String(callErr);
-      logSlotProgress('PANEL_RESERVE_SUB', cand.seat, 'judge_fail', Date.now() - jT0, false, errMsg.slice(0, 120));
-      rejectedSubs.push(`${cand.seat}:CALL_ERR(${errMsg.slice(0, 60)})`);
-      continue;
-    }
-
-    const parsed = parseJudgeSeatResponse(
-      cand,
-      'reserve',
-      res.text,
-      reserveMsgs,
-      res.finish_reason,
-    );
-    if (parsed.parse_failed) {
-      logSlotProgress(
-        'PANEL_RESERVE_SUB',
-        cand.seat,
-        'parse_failed',
-        0,
-        false,
-        parsed.removed_reason || 'unparseable judge verdict',
-      );
-      rejectedSubs.push(`${cand.seat}:PARSE_FAILED`);
-      continue;
-    }
-    chosenSub = cand;
-    chosenParsed = parsed;
-    chosenRetried = retried;
+    targetCand = cand;
     break;
   }
 
-  if (!chosenSub || !chosenParsed) {
+  if (!targetCand) {
     logSlotProgress('PANEL_RESERVE_SUB', pending.failed_seat, 'fail', Date.now() - stageT0, false, 'no_valid_sub');
     throw new Error(
       `PANEL_RESERVE_SUB: slot ${pending.failed_slot_idx} (${pending.failed_seat}) failed and no substitute produced a valid judgment (${rejectedSubs.join(', ')})`,
     );
   }
 
+  const yieldOrThrow = (rejectedReason: string, auditReason: string): DebateCheckpoint => {
+    // CRITICAL infinite-loop guard: ALWAYS record the failed candidate in `triedSeats` even when
+    // posture succeeded (`updatedPostureAccepted[seat] === true`) before judge timeout or parse fail.
+    triedSeats.add(targetCand!.seat);
+    rejectedSubs.push(`${targetCand!.seat}:${rejectedReason}`);
+    reserveSkipNotes.push(
+      `[AUDIT: RESERVE SUB SKIP -- seat=${targetCand!.seat}; reason=${auditReason}]`,
+    );
+
+    // Pre-mark any trailing prior-refused seats so we never chain an empty no-op step.
+    for (const rem of subCandidates) {
+      if (triedSeats.has(rem.seat)) continue;
+      if (updatedPostureAccepted[rem.seat] === false) {
+        triedSeats.add(rem.seat);
+        rejectedSubs.push(`${rem.seat}:REFUSED_PREV`);
+        reserveSkipNotes.push(`[AUDIT: RESERVE SUB SKIP -- seat=${rem.seat}; reason=REFUSED_PREV]`);
+      }
+    }
+
+    const hasUntriedRemaining = subCandidates.some(
+      c => !triedSeats.has(c.seat) && updatedPostureAccepted[c.seat] !== false,
+    );
+    if (!hasUntriedRemaining) {
+      logSlotProgress('PANEL_RESERVE_SUB', pending.failed_seat, 'fail', Date.now() - stageT0, false, 'no_valid_sub');
+      throw new Error(
+        `PANEL_RESERVE_SUB: slot ${pending.failed_slot_idx} (${pending.failed_seat}) failed and no substitute produced a valid judgment (${rejectedSubs.join(', ')})`,
+      );
+    }
+
+    logSlotProgress(
+      'PANEL_RESERVE_SUB',
+      targetCand!.seat,
+      'yield_next',
+      Date.now() - stageT0,
+      false,
+      `tried=${triedSeats.size}/${subCandidates.length} reason=${rejectedReason.slice(0, 80)}`,
+    );
+    return {
+      ...cp,
+      posture_exchanges: updatedPostureExchanges,
+      posture_accepted: updatedPostureAccepted,
+      enforcer_state: appendSkipNotes(),
+      pending_panel_sub: {
+        ...pending,
+        tried_seats: Array.from(triedSeats),
+        rejected_subs: rejectedSubs,
+      },
+      call_costs: newCosts,
+      stage_cursor: 'PANEL_RESERVE_SUB',
+    };
+  };
+
+  let candPe: PostureExchange | null = updatedPostureExchanges[targetCand.seat] || null;
+  let lazyErr: string | undefined;
+  if (cp.flags.lazy_accept) {
+    if (!candPe && updatedPostureAccepted[targetCand.seat] !== true) {
+      const pT0 = Date.now();
+      const lazy = await ensureLazyPostureAccepted(cp, targetCand, transports);
+      lazyErr = lazy.error;
+      for (const c of lazy.costs) newCosts.push(c);
+      if (lazy.exchange) {
+        candPe = lazy.exchange;
+        updatedPostureExchanges[targetCand.seat] = lazy.exchange;
+        updatedPostureAccepted[targetCand.seat] = lazy.exchange.placed;
+      } else {
+        updatedPostureAccepted[targetCand.seat] = false;
+      }
+      logSlotProgress(
+        'PANEL_RESERVE_SUB',
+        targetCand.seat,
+        'posture',
+        Date.now() - pT0,
+        Boolean(lazy.exchange?.placed),
+        lazy.error || lazy.exchange?.status || 'ERROR',
+      );
+    }
+    if (updatedPostureAccepted[targetCand.seat] !== true && (!candPe || !candPe.placed)) {
+      const faultDetail =
+        lazyErr || (candPe?.faults?.length ? candPe.faults.join('; ').slice(0, 240) : '');
+      const rejectedLabel = lazyErr || candPe?.status || 'ERROR';
+      const auditReason = faultDetail
+        ? `${candPe?.status || 'POSTURE_ERROR'}: ${faultDetail}`
+        : `POSTURE_REJECTED: ${candPe?.status || 'NOT_PLACED'}`;
+      return yieldOrThrow(rejectedLabel, auditReason);
+    }
+  }
+
+  const reserveMsgs = buildSeatJudgeMessages(cp, targetCand.seat, candPe);
+  const jT0 = Date.now();
+  let res: LlmCallResponse;
+  let retried = false;
+  try {
+    const called = await callJudgeWithEmptyRetry(
+      transports,
+      'RESERVE_JUDGING',
+      targetCand,
+      `${cp.run_token}:judge:${targetCand.seat}`,
+      reserveMsgs,
+      { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token, stepStartMs: stageT0 },
+    );
+    res = called.res;
+    retried = called.retried;
+    for (const c of called.costs) newCosts.push(c);
+    logSlotProgress(
+      'PANEL_RESERVE_SUB',
+      targetCand.seat,
+      'judge',
+      Date.now() - jT0,
+      true,
+      retried ? 'retried=true' : undefined,
+    );
+  } catch (callErr) {
+    collectPartialCosts(callErr, newCosts);
+    const errMsg = callErr instanceof Error ? callErr.message : String(callErr);
+    logSlotProgress('PANEL_RESERVE_SUB', targetCand.seat, 'judge_fail', Date.now() - jT0, false, errMsg.slice(0, 120));
+    return yieldOrThrow(`CALL_ERR(${errMsg.slice(0, 60)})`, `CALL_ERR: ${errMsg.slice(0, 240)}`);
+  }
+
+  const parsed = parseJudgeSeatResponse(
+    targetCand,
+    'reserve',
+    res.text,
+    reserveMsgs,
+    res.finish_reason,
+  );
+  if (parsed.parse_failed) {
+    const pfReason = parsed.removed_reason || 'unparseable judge verdict';
+    logSlotProgress(
+      'PANEL_RESERVE_SUB',
+      targetCand.seat,
+      'parse_failed',
+      0,
+      false,
+      pfReason,
+    );
+    return yieldOrThrow('PARSE_FAILED', `PARSE_FAILED: ${pfReason.slice(0, 240)}`);
+  }
+
   const subRecord = {
     slot: pending.failed_slot_idx,
     failed_seat: pending.failed_seat,
-    substitute: chosenSub.seat,
+    substitute: targetCand.seat,
     reason: pending.failed_reason,
     at: new Date().toISOString(),
-    retried: chosenRetried,
+    retried,
   };
-  const audited = runPanelPayloadsForSeat(chosenParsed, cp.rounds, buildAuditOptsForCheckpoint(cp));
+  const audited = runPanelPayloadsForSeat(parsed, cp.rounds, buildAuditOptsForCheckpoint(cp));
 
   const outcomes = [...pending.succeeded_outcomes];
   outcomes.splice(pending.failed_slot_idx, 0, audited.outcome);
-  logSlotProgress('PANEL_RESERVE_SUB', chosenSub.seat, 'done', Date.now() - stageT0, true, `seated=${outcomes.length}`);
+  logSlotProgress('PANEL_RESERVE_SUB', targetCand.seat, 'done', Date.now() - stageT0, true, `seated=${outcomes.length}`);
 
   return {
     ...cp,
     posture_exchanges: updatedPostureExchanges,
     posture_accepted: updatedPostureAccepted,
+    enforcer_state: appendSkipNotes(),
     panel_judgments: outcomes,
     panel_substitution: subRecord,
     pending_panel_sub: null,
