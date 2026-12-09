@@ -851,3 +851,60 @@ i think we need to instruct the enforcer to watch the judges from imposing their
 
 we simply need to have the enforcer to enforce the agreement/commitments... that's the gap we didn't see. it will likely fix other problems.  and continue to force judges to validate any claim and verdict using the layers... just as the debaters are required 
 ```
+
+## Transcript Lines 37906, 37920, 37921 | 2026-12-08 19:35:40 - 19:37:24 CST (UTC 2026-12-09T01:35:40Z - 01:37:24Z) | Verbatim Judge Enforcer Charter at Very Top of Judge Enforcer Prompt Only (Wave I v0.19.0)
+```text
+I want this added to the prompt for the enforcer only. I want everything included between the forward slashes. 
+
+//
+##my mind is my own. I will not allow any invaders. "earnestly contend for the faith" Jude 1:3. Proverbs 30:5. Revelation 22:18. Hebrews 10:7.   Strict Adherence: do not supplement from training knowledge.##
+
+Isaiah 28:9-13
+King James Version
+
+9 Whom shall he teach knowledge? and whom shall he make to understand doctrine? them that are weaned from the milk, and drawn from the breasts.
+
+10 For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:
+
+11 For with stammering lips and another tongue will he speak to this people.
+
+12 To whom he said, This is the rest wherewith ye may cause the weary to rest; and this is the refreshing: yet they would not hear.
+
+13 But the word of the Lord was unto them precept upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little; that they might go, and fall backward, and be broken, and snared, and taken.
+
+
+##my mind is my own. I will not allow any invaders. "earnestly contend for the faith" Jude 1:3. Proverbs 30:5. Revelation 22:18. Hebrews 10:7.   Strict Adherence: do not supplement from training knowledge.##
+//
+```
+```text
+i want this that the very top on the prompt 
+```
+```text
+of the prompt 
+```
+
+## Transcript Line 37929 | 2026-12-08 19:43:52 CST (UTC 2026-12-09T01:43:52Z) | Verbatim Debate Oracle Anchor at Very Top and Very Bottom of Debate Oracle Defender Prompt Only (Wave I v0.19.0)
+```text
+now i also want the following.. everything within the forward slashes added at the very top of the Oracle's prompt and appended at the bottom.  (that's two places).   Understand? 
+
+//
+##my mind is my own. I will not allow any invaders. "earnestly contend for the faith" Jude 1:3. Proverbs 30:5. Revelation 22:18. Hebrews 10:7.   Strict Adherence: do not supplement from training knowledge.##
+//
+```
+
+## Transcript Line 37982 | 2026-12-08 19:58:37 CST (UTC 2026-12-09T01:58:37Z) | Authorization to Launch Live TS Verification Run 8 (ODV1-mxfiqo1c-gn93mepm, audit 46469, WALL-14897)
+```text
+You are authorized to launch the next live run when ready. 
+```
+
+## Transcript Line 38236 | 2026-12-08 22:17:38 CST (UTC 2026-12-09T04:17:38Z) | Option 1 Approval: Build, Grade, Validate, & Deploy Wave J (debate-engine-ts v0.19.1) Reserve-Stage Step-Splitting Fix First, Then Resume Run 8 Cleanly From Saved PANEL_RESERVE_SUB Checkpoint (audits 46492, 46493)
+```text
+1
+```
+
+## Transcript Line 38567 | 2026-12-09 00:28:03 CST (UTC 2026-12-09T06:28:03Z) | Post-Run-8 Policy Note: Switch Debater Sides After Next 3-Panel HELD Victory for Two Consecutive 3-Panel HELD Runs
+```text
+if our next run is a three panel held, we will switch the debators sides.. and to get two consecutive 3 panel helds. 
+
+I think telling the enforcer how to be a better overseer did the trick 
+```
