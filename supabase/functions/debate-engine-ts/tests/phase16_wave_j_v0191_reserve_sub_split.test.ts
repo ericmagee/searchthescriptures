@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { SERVICE_VERSION } from '../core/contracts.ts';
 import { handleRequest } from '../index.ts';
 import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
-import { stagePanelReserveSub } from '../orchestrator/stages_panel.ts';
+import {
+  PANEL_RESERVE_SUB_STEP_BUDGET_MS,
+  stagePanelReserveSub,
+} from '../orchestrator/stages_panel.ts';
 import {
   createLiveLlmTransport,
   createMockTransports,
@@ -249,6 +252,7 @@ test('WJ-0: SERVICE_VERSION is 0.19.1, /api/debate/health matches, 44/44 mirror 
     'core/contracts.ts',
     'orchestrator/types.ts',
     'orchestrator/runner.ts',
+    'orchestrator/stages_intake.ts',
     'orchestrator/stages_panel.ts',
     'orchestrator/transports.ts',
     'schemas/provider_adapter.ts',
@@ -914,4 +918,295 @@ test('WJ-5: fam === zai clamps max_tokens > 131072 to 131072 (glm54 943718 -> 13
   assert.equal(wireBody.max_tokens, 131072);
   assert.equal(hasForbiddenReasoningKey(wireBody), false);
   assert.equal(wireRes.text, 'I ACCEPT THIS POSTURE.');
+});
+
+// ============================================================================
+// WJ-6 (WALL-14903 F1): Hard stepDeadlineMs Cap Across HTTP 429 / Retry-After & Fetch Timeouts
+// ============================================================================
+
+test('WJ-6 (WALL-14903 F1): stepDeadlineMs caps Retry-After sleeps, aborts cleanly before deadline when budget exhausts, and clamps attempt timeout without retrying past deadline', async () => {
+  const warnings: string[] = [];
+  const origWarn = console.warn;
+  const origDateNow = Date.now;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.map(a => String(a)).join(' '));
+  };
+
+  try {
+    // 1) HTTP 429 with Retry-After: 60 under a tight 50s stepDeadlineMs:
+    //    Attempt 1 (+500ms -> 49.5s left) caps sleep to 39.5s (49.5s - 10s reserve),
+    //    Attempt 2 (+500ms -> 9.5s left <= 10s reserve) aborts immediately with ZERO 2nd sleep!
+    {
+      let fakeNow = 1_733_700_000_000;
+      Date.now = () => fakeNow;
+      const stepDeadlineMs = fakeNow + 50_000;
+      const sleeps: number[] = [];
+      let attempts = 0;
+
+      const llm = createLiveLlmTransport({
+        endpoints: {
+          bedrock: {
+            url: 'https://bedrock-runtime.us-east-1.amazonaws.com/model/{model}/converse',
+            apiKey: 'bedrock-test-key',
+          },
+        },
+        sleepImpl: async ms => {
+          sleeps.push(ms);
+          fakeNow += ms;
+        },
+        fetchImpl: (async () => {
+          attempts++;
+          fakeNow += 500;
+          return new Response(
+            JSON.stringify({ message: 'Too many tokens, please wait before trying again.' }),
+            {
+              status: 429,
+              headers: { 'content-type': 'application/json', 'retry-after': '60' },
+            },
+          );
+        }) as typeof fetch,
+      });
+
+      await assert.rejects(
+        () =>
+          llm.call({
+            stage: 'RESERVE_JUDGING',
+            seat: 'ergo',
+            fam: 'bedrock',
+            model: 'amazon/ergo-1.0',
+            stepDeadlineMs,
+            messages: [{ role: 'user', content: 'Judge' }],
+          }),
+        /step_deadline_exceeded/,
+      );
+      assert.equal(attempts, 2, 'Must stop after attempt 2 once remaining budget <= 10s reserve');
+      assert.deepEqual(sleeps, [39_500], 'Retry-After 60s must be capped to 39.5s and never sleep a 2nd time');
+      assert.ok(fakeNow <= stepDeadlineMs, `Must finish before stepDeadlineMs (${fakeNow} <= ${stepDeadlineMs})`);
+      assert.ok(
+        warnings.some(w => w.includes('wait_ms=39500') && w.includes('deadline_capped=true')),
+        `Expected deadline_capped=true warning, got: ${JSON.stringify(warnings)}`,
+      );
+      assert.ok(
+        warnings.some(w => w.includes('provider_retry_aborted') && w.includes('reason=step_deadline_exceeded')),
+        `Expected provider_retry_aborted warning, got: ${JSON.stringify(warnings)}`,
+      );
+    }
+
+    // 2) Pre-attempt guard when remainingMs <= 1000ms: launches 0 fetches and sleeps 0ms
+    {
+      let fakeNow = 1_733_700_100_000;
+      Date.now = () => fakeNow;
+      let fetchCount = 0;
+      const llm = createLiveLlmTransport({
+        endpoints: {
+          bedrock: {
+            url: 'https://bedrock-runtime.us-east-1.amazonaws.com/model/{model}/converse',
+            apiKey: 'bedrock-test-key',
+          },
+        },
+        fetchImpl: (async () => {
+          fetchCount++;
+          return new Response('{}', { status: 200 });
+        }) as typeof fetch,
+      });
+      await assert.rejects(
+        () =>
+          llm.call({
+            stage: 'RESERVE_JUDGING',
+            seat: 'ergo',
+            fam: 'bedrock',
+            model: 'amazon/ergo-1.0',
+            stepDeadlineMs: fakeNow + 500,
+            messages: [{ role: 'user', content: 'Judge' }],
+          }),
+        /step_deadline_exceeded before attempt 1/,
+      );
+      assert.equal(fetchCount, 0, 'Must launch 0 fetches when <= 1000ms remain');
+    }
+
+    // 3) Deadline-clamped fetch timeout aborts immediately on attempt 1 with 0 retries
+    {
+      Date.now = origDateNow;
+      let attempts = 0;
+      const llm = createLiveLlmTransport({
+        endpoints: {
+          openai: { url: 'https://mock.local/v1/chat/completions', apiKey: 'test-key' },
+        },
+        noRetryAbortThresholdMs: 120_000,
+        waitBetweenTriesMs: 1,
+        fetchImpl: ((_url: unknown, init?: { signal?: AbortSignal }) => {
+          attempts++;
+          return new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new Error('AbortError: signal aborted')));
+          });
+        }) as unknown as typeof fetch,
+      });
+
+      const t0 = Date.now();
+      await assert.rejects(
+        () =>
+          llm.call({
+            stage: 'RESERVE_JUDGING',
+            seat: 'sol',
+            fam: 'openai',
+            model: 'gpt-6.1-sol',
+            timeout_ms: 540_000,
+            stepDeadlineMs: t0 + 1_060,
+            messages: [{ role: 'user', content: 'Judge' }],
+          }),
+        /timed out at step_deadline_exceeded/,
+      );
+      const elapsed = Date.now() - t0;
+      assert.equal(attempts, 1, 'Deadline-clamped timeout must NOT retry');
+      assert.ok(elapsed < 2_500, `Expected quick abort near 1.06s deadline, got ${elapsed}ms`);
+    }
+  } finally {
+    Date.now = origDateNow;
+    console.warn = origWarn;
+  }
+});
+
+// ============================================================================
+// WJ-7 (WALL-14903 F1): End-to-End PANEL_RESERVE_SUB Budget Enforcement Under 429 Storm
+// ============================================================================
+
+test('WJ-7 (WALL-14903 F1): PANEL_RESERVE_SUB enforces 720s stepDeadlineMs across posture + judge Retry-After: 60 storm, persists tried_seats before 800s, and seats next candidate without repeating', async () => {
+  const origDateNow = Date.now;
+  const origWarn = console.warn;
+  console.warn = () => {};
+
+  try {
+    let fakeNow = 1_733_800_000_000;
+    Date.now = () => fakeNow;
+    const step1Start = fakeNow;
+    const sleeps: number[] = [];
+    const wireCalls: Array<{ step: number; url: string; model: string }> = [];
+    let currentStep = 1;
+
+    const liveLlm = createLiveLlmTransport({
+      endpoints: {
+        bedrock: {
+          url: 'https://bedrock-runtime.us-east-1.amazonaws.com/model/{model}/converse',
+          apiKey: 'bedrock-test-key',
+        },
+        zai: {
+          url: 'https://api.z.ai/api/paas/v4/chat/completions',
+          apiKey: 'zai-test-key',
+        },
+      },
+      sleepImpl: async ms => {
+        sleeps.push(ms);
+        fakeNow += ms;
+      },
+      fetchImpl: (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        const model = String(body.model || (url.includes('bedrock') ? 'amazon.ergo-v1:0' : 'unknown'));
+        wireCalls.push({ step: currentStep, url, model });
+
+        if (url.includes('bedrock')) {
+          const msgs = Array.isArray(body.messages) ? body.messages : [];
+          const isPosture = msgs.length === 1;
+          if (isPosture) {
+            // Simulate posture consuming 650s (e.g., slow 429 waits + fault return) before accepting,
+            // leaving only 70s inside the 720s step budget for the judge call!
+            fakeNow += 650_000;
+            return new Response(
+              JSON.stringify({
+                output: { message: { role: 'assistant', content: [{ text: 'I ACCEPT THIS POSTURE.' }] } },
+                stopReason: 'end_turn',
+                usage: { inputTokens: 200, outputTokens: 10 },
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            );
+          }
+          // Judge call hits HTTP 429 with Retry-After: 60 on every attempt!
+          fakeNow += 1_000;
+          return new Response(
+            JSON.stringify({ message: 'Too many tokens, please wait before trying again.' }),
+            {
+              status: 429,
+              headers: { 'content-type': 'application/json', 'retry-after': '60' },
+            },
+          );
+        }
+
+        // Step 2: Direct Z.AI glm succeeds posture + judge cleanly
+        fakeNow += 2_000;
+        const msgs = Array.isArray(body.messages) ? body.messages : [];
+        const replyText = msgs.length === 1 ? 'I ACCEPT THIS POSTURE.' : makeCleanJudgmentText();
+        return new Response(
+          JSON.stringify({
+            id: `zai-wj7-${wireCalls.length}`,
+            model: 'glm-5.3',
+            choices: [{ index: 0, message: { role: 'assistant', content: replyText }, finish_reason: 'stop' }],
+            usage: { prompt_tokens: 500, completion_tokens: 120 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }) as typeof fetch,
+    });
+
+    const { transports: baseMock } = createMockTransports();
+    const transports: OrchestratorTransports = { ...baseMock, llm: liveLlm };
+
+    let cp = makeLegacyReserveSubCheckpoint({
+      seats: {
+        ...makeLegacyReserveSubCheckpoint().seats!,
+        reserve: makeSeat('ergo', 'bedrock', 'amazon/ergo-1.0', 131072),
+        alternates: [makeSeat('glm', 'zai', 'z-ai/glm-5.3', 131072)],
+      },
+    });
+
+    // Step 1: ergo eats 650s in posture, then judge hits 429 Retry-After: 60 -> capped to 59s,
+    // attempt 2 hits 429 at 711s (9s left <= 10s reserve) -> aborts cleanly BEFORE 720s (<< 800s)!
+    currentStep = 1;
+    cp = await stepDebate(cp, transports);
+    const step1Elapsed = fakeNow - step1Start;
+
+    assert.equal(PANEL_RESERVE_SUB_STEP_BUDGET_MS, 720_000);
+    assert.ok(
+      step1Elapsed <= PANEL_RESERVE_SUB_STEP_BUDGET_MS,
+      `Step 1 MUST finish within 720s budget (80s below 800s SIGKILL); got ${step1Elapsed}ms`,
+    );
+    assert.equal(step1Elapsed, 711_000, 'Expected exact 650s posture + 1s + 59s capped wait + 1s abort = 711s');
+    assert.deepEqual(sleeps, [59_000], 'Retry-After 60s must be capped to 59s (leaving 10s reserve) with 0 further sleeps');
+    assert.equal(cp.stage_cursor, 'PANEL_RESERVE_SUB');
+    assert.equal(cp.posture_accepted.ergo, true, 'ergo posture acceptance persisted despite judge deadline abort');
+    assert.deepEqual(cp.pending_panel_sub?.tried_seats, ['ergo']);
+    assert.ok(
+      (cp.pending_panel_sub?.rejected_subs || []).some(
+        r => r.startsWith('ergo:CALL_ERR(') && r.includes('step_deadline_exceeded'),
+      ),
+      `Expected step_deadline_exceeded in rejected_subs, got: ${JSON.stringify(cp.pending_panel_sub?.rejected_subs)}`,
+    );
+    assert.ok(
+      (cp.enforcer_state?.review_notes || []).some(
+        n => n.includes('[AUDIT: RESERVE SUB SKIP -- seat=ergo;') && n.includes('step_deadline_exceeded'),
+      ),
+      'Expected step_deadline_exceeded audit skip note in review_notes',
+    );
+
+    // Reload serialized checkpoint as Vercel Fluid does between steps
+    cp = JSON.parse(JSON.stringify(cp)) as DebateCheckpoint;
+
+    // Step 2: fresh 720s budget skips ergo (no repeat loop!) and seats glm cleanly
+    currentStep = 2;
+    cp = await stepDebate(cp, transports);
+    assert.equal(cp.stage_cursor, 'JUDGE_CONTRADICTION');
+    assert.equal(cp.pending_panel_sub, null);
+    assert.equal(cp.panel_substitution?.substitute, 'glm');
+    assert.deepEqual(
+      cp.panel_judgments.map(j => j.seat),
+      ['qwen4max', 'glm', 'chatgpt'],
+    );
+    assert.equal(
+      wireCalls.filter(c => c.step === 2 && c.url.includes('bedrock')).length,
+      0,
+      'Step 2 MUST NOT re-attempt ergo',
+    );
+  } finally {
+    Date.now = origDateNow;
+    console.warn = origWarn;
+  }
 });

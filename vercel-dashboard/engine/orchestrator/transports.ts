@@ -196,6 +196,10 @@ const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504, 520, 522, 524]
 const DEFAULT_RATE_LIMIT_DELAYS_MS = [10_000, 20_000, 35_000] as const;
 const RETRY_AFTER_MIN_MS = 1_000;
 const RETRY_AFTER_MAX_MS = 60_000;
+/** Wave J v2 (`WALL-14903 F1`): minimum remaining step budget required to launch a fetch attempt. */
+export const STEP_DEADLINE_MIN_ATTEMPT_MS = 1_000;
+/** Wave J v2 (`WALL-14903 F1`): minimum remaining budget reserved after a retry sleep so the retry fetch can execute. */
+export const STEP_DEADLINE_RETRY_RESERVE_MS = 10_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -733,6 +737,10 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         );
   const sleepFn = config.sleepImpl ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)));
   const noRetryAbortThresholdMs = config.noRetryAbortThresholdMs ?? NO_RETRY_ABORT_THRESHOLD_MS;
+  const retryReserveMs =
+    config.waitBetweenTriesMs !== undefined && config.waitBetweenTriesMs < 1_000
+      ? 1
+      : STEP_DEADLINE_RETRY_RESERVE_MS;
 
   function resolveRetryDelayMs(
     attempt: number,
@@ -751,27 +759,63 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     return waitMs;
   }
 
+  function capDelayByDeadline(
+    delayMs: number,
+    stepDeadlineMs?: number,
+  ): { ok: true; delayMs: number; capped: boolean } | { ok: false; remainingMs: number } {
+    if (stepDeadlineMs === undefined || !Number.isFinite(stepDeadlineMs)) {
+      return { ok: true, delayMs, capped: false };
+    }
+    const remainingMs = Math.floor(stepDeadlineMs - Date.now());
+    const maxWaitMs = remainingMs - retryReserveMs;
+    if (maxWaitMs <= 0) {
+      return { ok: false, remainingMs };
+    }
+    if (delayMs > maxWaitMs) {
+      return { ok: true, delayMs: maxWaitMs, capped: true };
+    }
+    return { ok: true, delayMs, capped: false };
+  }
+
   async function postWithRetry(
     url: string,
     headers: Record<string, string>,
     bodyObj: Record<string, unknown>,
     label: string,
     callTimeoutMs?: number,
+    stepDeadlineMs?: number,
   ): Promise<Record<string, unknown>> {
-    const effectiveTimeoutMs =
+    const baseTimeoutMs =
       callTimeoutMs !== undefined && Number.isFinite(callTimeoutMs) && callTimeoutMs > 0
         ? Math.floor(callTimeoutMs)
         : defaultTimeoutMs;
+    const hasDeadline = stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs);
     let lastErr: Error | null = null;
     let effectiveMaxTries = maxTries;
     for (let attempt = 1; attempt <= effectiveMaxTries; attempt++) {
+      let attemptTimeoutMs = baseTimeoutMs;
+      let attemptTimeoutCappedByDeadline = false;
+      if (hasDeadline) {
+        const remainingMs = Math.floor(stepDeadlineMs! - Date.now());
+        if (remainingMs <= STEP_DEADLINE_MIN_ATTEMPT_MS) {
+          throw new ProviderResponseError(
+            `Provider ${label} step_deadline_exceeded before attempt ${attempt} (remaining_ms=${remainingMs})`,
+            undefined,
+            true,
+          );
+        }
+        if (remainingMs < attemptTimeoutMs) {
+          attemptTimeoutMs = remainingMs;
+          attemptTimeoutCappedByDeadline = true;
+        }
+      }
       const attemptStart = Date.now();
       const controller = new AbortController();
       let timedOut = false;
       const timer = setTimeout(() => {
         timedOut = true;
         controller.abort();
-      }, effectiveTimeoutMs);
+      }, attemptTimeoutMs);
       try {
         const res = await fetchFn(url, {
           method: 'POST',
@@ -812,10 +856,22 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             attempt < effectiveMaxTries &&
             attemptElapsed < noRetryAbortThresholdMs
           ) {
+            const rawDelayMs = resolveRetryDelayMs(attempt, rateLimited, retryAfterHeader);
+            const budget = capDelayByDeadline(rawDelayMs, stepDeadlineMs);
+            if (!budget.ok) {
+              console.warn(
+                `[debate-engine-ts] provider_retry_aborted label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} remaining_ms=${budget.remainingMs} reason=step_deadline_exceeded err=${err.message}`,
+              );
+              throw new ProviderResponseError(
+                `Provider ${label} step_deadline_exceeded (remaining_ms=${budget.remainingMs}): ${err.message}`,
+                parsedErrJson,
+                true,
+              );
+            }
             lastErr = err;
-            const delayMs = resolveRetryDelayMs(attempt, rateLimited, retryAfterHeader);
+            const delayMs = budget.delayMs;
             console.warn(
-              `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs} err=${err.message}`,
+              `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs}${budget.capped ? ' deadline_capped=true' : ''} err=${err.message}`,
             );
             if (delayMs > 0) await sleepFn(delayMs);
             continue;
@@ -837,10 +893,22 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             !wrappedErr.transient,
           );
           if (wrappedErr.transient && attempt < effectiveMaxTries && attemptElapsed < noRetryAbortThresholdMs) {
+            const rawDelayMs = resolveRetryDelayMs(attempt, rateLimited, retryAfterHeader);
+            const budget = capDelayByDeadline(rawDelayMs, stepDeadlineMs);
+            if (!budget.ok) {
+              console.warn(
+                `[debate-engine-ts] provider_retry_aborted label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} remaining_ms=${budget.remainingMs} reason=step_deadline_exceeded err=${err.message}`,
+              );
+              throw new ProviderResponseError(
+                `Provider ${label} step_deadline_exceeded (remaining_ms=${budget.remainingMs}): ${err.message}`,
+                json,
+                true,
+              );
+            }
             lastErr = err;
-            const delayMs = resolveRetryDelayMs(attempt, rateLimited, retryAfterHeader);
+            const delayMs = budget.delayMs;
             console.warn(
-              `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs} err=${err.message}`,
+              `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs}${budget.capped ? ' deadline_capped=true' : ''} err=${err.message}`,
             );
             if (delayMs > 0) await sleepFn(delayMs);
             continue;
@@ -861,8 +929,17 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           rawErrJson || nonRetryable
             ? new ProviderResponseError(errDetail, rawErrJson, nonRetryable)
             : new Error(errDetail);
-        if (timedOut && effectiveTimeoutMs >= noRetryAbortThresholdMs) {
-          throw new Error(`Provider ${label} timed out after ${effectiveTimeoutMs}ms (${errDetail})`);
+        // Only short-circuit retry when postWithRetry explicitly marked the error nonRetryable (WALL-14810 N1 / WALL-14903 F1).
+        if (err instanceof ProviderResponseError && err.nonRetryable) throw lastErr;
+        if (timedOut && attemptTimeoutCappedByDeadline) {
+          throw new ProviderResponseError(
+            `Provider ${label} timed out at step_deadline_exceeded after ${attemptTimeoutMs}ms (${errDetail})`,
+            rawErrJson,
+            true,
+          );
+        }
+        if (timedOut && attemptTimeoutMs >= noRetryAbortThresholdMs) {
+          throw new Error(`Provider ${label} timed out after ${attemptTimeoutMs}ms (${errDetail})`);
         }
         if (causeCode === 'UND_ERR_HEADERS_TIMEOUT' || causeCode === 'UND_ERR_BODY_TIMEOUT') {
           throw new Error(
@@ -880,8 +957,6 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
                 `Provider ${label} failed after ${attemptElapsed}ms (>= ${noRetryAbortThresholdMs}ms no-retry cap): ${errDetail}`,
               );
         }
-        // Only short-circuit retry when postWithRetry explicitly marked the error nonRetryable (WALL-14810 N1).
-        if (err instanceof ProviderResponseError && err.nonRetryable) throw lastErr;
         const rateLimited = isRateLimitSignal(null, null, errDetail);
         if (rateLimited) {
           effectiveMaxTries = Math.max(effectiveMaxTries, rateLimitMaxTries);
@@ -891,11 +966,23 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           /HTTP (429|500|502|503|504|520|522|524)\b/.test(errDetail) ||
           /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(errDetail) ||
           (!timedOut && /aborted/i.test(errDetail)) ||
-          (timedOut && effectiveTimeoutMs < noRetryAbortThresholdMs);
+          (timedOut && attemptTimeoutMs < noRetryAbortThresholdMs);
         if (attempt >= effectiveMaxTries || !isTransient) throw lastErr;
-        const delayMs = resolveRetryDelayMs(attempt, rateLimited, null);
+        const rawDelayMs = resolveRetryDelayMs(attempt, rateLimited, null);
+        const budget = capDelayByDeadline(rawDelayMs, stepDeadlineMs);
+        if (!budget.ok) {
+          console.warn(
+            `[debate-engine-ts] provider_retry_aborted label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} remaining_ms=${budget.remainingMs} reason=step_deadline_exceeded err=${errDetail}`,
+          );
+          throw new ProviderResponseError(
+            `Provider ${label} step_deadline_exceeded (remaining_ms=${budget.remainingMs}): ${errDetail}`,
+            rawErrJson,
+            true,
+          );
+        }
+        const delayMs = budget.delayMs;
         console.warn(
-          `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs} err=${errDetail}`,
+          `[debate-engine-ts] provider_retry label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} wait_ms=${delayMs}${budget.capped ? ' deadline_capped=true' : ''} err=${errDetail}`,
         );
         if (delayMs > 0) await sleepFn(delayMs);
       } finally {
@@ -963,7 +1050,14 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           const hopBody = contTok ? { ...cleanBody, continuationToken: contTok } : cleanBody;
           let json: Record<string, unknown>;
           try {
-            json = await postWithRetry(url, headers, hopBody, `${req.fam}/${req.model}`, req.timeout_ms);
+            json = await postWithRetry(
+              url,
+              headers,
+              hopBody,
+              `${req.fam}/${req.model}`,
+              req.timeout_ms,
+              req.stepDeadlineMs,
+            );
           } catch (err) {
             if (hop === 1) throw err;
             const errMsg = err instanceof Error ? err.message : String(err);
@@ -1050,7 +1144,14 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         };
       }
 
-      const json = await postWithRetry(url, headers, cleanBody, `${req.fam}/${req.model}`, req.timeout_ms);
+      const json = await postWithRetry(
+        url,
+        headers,
+        cleanBody,
+        `${req.fam}/${req.model}`,
+        req.timeout_ms,
+        req.stepDeadlineMs,
+      );
       const parsed = parseLiveProviderResponse(req.fam, req, json);
       if (parsed.call_cost) {
         parsed.call_cost.elapsed_ms = Math.max(0, Date.now() - callT0);

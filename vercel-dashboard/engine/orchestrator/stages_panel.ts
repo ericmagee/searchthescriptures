@@ -99,6 +99,8 @@ export const PANEL_CALL_TIMEOUT_MS = Math.min(DIRECT_CALL_TIMEOUT_MS, 540_000);
 export const PANEL_CURE_TIMEOUT_MS = Math.min(CURE_CALL_TIMEOUT_MS, 540_000);
 /** Bounded lazy-posture HTTP timeout (3 min) so posture + judge <= 720s < 800s. */
 export const LAZY_POSTURE_TIMEOUT_MS = 180_000;
+/** Wave J v2 (`WALL-14903 F1`): hard per-step budget (720s) leaving 80s below Vercel's 800s Fluid Compute ceiling. */
+export const PANEL_RESERVE_SUB_STEP_BUDGET_MS = 720_000;
 /** Suppress empty-reply second LLM call when Call #1 already consumed >= 5 min (prevents stacking inside 800s). */
 export const EMPTY_RETRY_ELAPSED_CAP_MS = 300_000;
 /** Total additional alternate pass cap matching Main Rev 49 `Second Alternate?` (`__CAP = 3`). */
@@ -618,6 +620,7 @@ async function ensureLazyPostureAccepted(
   seatCfg: ModelSeatConfig,
   transports: OrchestratorTransports,
   timeoutMs = LAZY_POSTURE_TIMEOUT_MS,
+  stepDeadlineMs?: number,
 ): Promise<{
   exchange: PostureExchange | null;
   costs: CallCostEntry[];
@@ -635,7 +638,7 @@ async function ensureLazyPostureAccepted(
     return { exchange: null, costs: [] };
   }
   try {
-    const res = await acceptPostureForSeat(cp, seatCfg, transports, timeoutMs);
+    const res = await acceptPostureForSeat(cp, seatCfg, transports, timeoutMs, stepDeadlineMs);
     const faultErr =
       !res.exchange.placed && res.exchange.faults?.length
         ? res.exchange.faults.join('; ').slice(0, 240)
@@ -955,7 +958,13 @@ async function callJudgeWithEmptyRetry(
   seatCfg: ModelSeatConfig,
   cacheKey: string,
   messages: Array<{ role: string; content: string }>,
-  opts: { timeoutMs?: number; emptyRetryElapsedCapMs?: number; runToken?: string; stepStartMs?: number } = {},
+  opts: {
+    timeoutMs?: number;
+    emptyRetryElapsedCapMs?: number;
+    runToken?: string;
+    stepStartMs?: number;
+    stepDeadlineMs?: number;
+  } = {},
 ): Promise<{
   res: LlmCallResponse;
   retried: boolean;
@@ -967,6 +976,7 @@ async function callJudgeWithEmptyRetry(
   const elapsedCapMs = opts.emptyRetryElapsedCapMs ?? EMPTY_RETRY_ELAPSED_CAP_MS;
   const t0 = Date.now();
   const budgetStartMs = opts.stepStartMs ?? t0;
+  const stepDeadlineMs = opts.stepDeadlineMs;
   const attempt1 = await transports.llm.call({
     stage,
     seat: seatCfg.seat,
@@ -974,6 +984,7 @@ async function callJudgeWithEmptyRetry(
     model: seatCfg.api_model,
     max_tokens: maxTok,
     timeout_ms: timeoutMs,
+    ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
     cache_key: cacheKey,
     conv_id: cacheKey,
     messages,
@@ -1004,7 +1015,14 @@ async function callJudgeWithEmptyRetry(
     panel_judges_collect: [{ ppj_slot: 1, ppj_provider: seatCfg.fam, response: synthEnvelope }],
   });
 
-  if (retryPlan.retry_needed && !String(attempt1.text || '').trim() && stepElapsed < elapsedCapMs) {
+  const hasEmptyRetryDeadlineRoom =
+    stepDeadlineMs === undefined || stepDeadlineMs - Date.now() > 15_000;
+  if (
+    retryPlan.retry_needed &&
+    !String(attempt1.text || '').trim() &&
+    stepElapsed < elapsedCapMs &&
+    hasEmptyRetryDeadlineRoom
+  ) {
     retried = true;
     const emptyRetryTimeoutMs = Math.min(timeoutMs, Math.max(60_000, 740_000 - stepElapsed));
     let attempt2: LlmCallResponse;
@@ -1016,6 +1034,7 @@ async function callJudgeWithEmptyRetry(
         model: seatCfg.api_model,
         max_tokens: maxTok,
         timeout_ms: emptyRetryTimeoutMs,
+        ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
         cache_key: cacheKey,
         conv_id: cacheKey,
         messages,
@@ -1596,6 +1615,7 @@ export async function stageEarlyAlternate(
   const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
   const updatedPostureAccepted = { ...(cp.posture_accepted || {}) };
   const eaStepStartMs = Date.now();
+  const eaStepDeadlineMs = eaStepStartMs + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   try {
     // W1 N3: EARLY_ALTERNATE runs before PANEL_RESERVE_SUB, so never pull cp.seats.reserve here;
     // unused reserve fold-back runs strictly post-panel inside buildAvailableAlternateCandidates.
@@ -1604,7 +1624,13 @@ export async function stageEarlyAlternate(
     const hasExplicitRemoval = cp.panel_judgments.some(j => j.removed);
     let pe: PostureExchange | null = cand ? updatedPostureExchanges[cand.seat] || null : null;
     if (cand && cp.flags.lazy_accept && !pe && updatedPostureAccepted[cand.seat] !== true) {
-      const lazy = await ensureLazyPostureAccepted(cp, cand, transports);
+      const lazy = await ensureLazyPostureAccepted(
+        cp,
+        cand,
+        transports,
+        LAZY_POSTURE_TIMEOUT_MS,
+        eaStepDeadlineMs,
+      );
       for (const c of lazy.costs) newCosts.push(c);
       if (lazy.exchange) {
         pe = lazy.exchange;
@@ -1687,7 +1713,12 @@ export async function stageEarlyAlternate(
       cand,
       `${cp.run_token}:judge:${cand.seat}`,
       msgs,
-      { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token, stepStartMs: eaStepStartMs },
+      {
+        timeoutMs: PANEL_CALL_TIMEOUT_MS,
+        runToken: cp.run_token,
+        stepStartMs: eaStepStartMs,
+        stepDeadlineMs: eaStepDeadlineMs,
+      },
     );
     const eaMs = Math.max(1, Date.now() - eaT0);
     for (const c of costs) newCosts.push(c);
@@ -1769,6 +1800,7 @@ export async function stagePanelJudging(
   if (!cp.seats) throw new Error('PANEL_JUDGING: seats not resolved');
   const effectivePrompts = resolveEffectivePanelPrompts(cp);
   const stageT0 = Date.now();
+  const stageDeadlineMs = stageT0 + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   logSlotProgress('PANEL_JUDGING', 'all', 'start', 0, true, `slots=${effectivePrompts.length}`);
   const newCosts = [...cp.call_costs];
   const updatedPostureExchanges = { ...(cp.posture_exchanges || {}) };
@@ -1790,7 +1822,13 @@ export async function stagePanelJudging(
             msgs = buildSeatJudgeMessages(cp, seatCfg.seat, existingPe);
           } else if (updatedPostureAccepted[seatCfg.seat] !== true) {
             const pT0 = Date.now();
-            const lazy = await ensureLazyPostureAccepted(cp, seatCfg, transports);
+            const lazy = await ensureLazyPostureAccepted(
+              cp,
+              seatCfg,
+              transports,
+              LAZY_POSTURE_TIMEOUT_MS,
+              stageDeadlineMs,
+            );
             for (const c of lazy.costs) newCosts.push(c);
             if (lazy.exchange) {
               updatedPostureExchanges[seatCfg.seat] = lazy.exchange;
@@ -1815,7 +1853,12 @@ export async function stagePanelJudging(
           seatCfg,
           `${cp.run_token}:judge:${p.seat}`,
           msgs,
-          { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token, stepStartMs: slotT0 },
+          {
+            timeoutMs: PANEL_CALL_TIMEOUT_MS,
+            runToken: cp.run_token,
+            stepStartMs: slotT0,
+            stepDeadlineMs: stageDeadlineMs,
+          },
         );
         logSlotProgress('PANEL_JUDGING', p.seat, 'judge', Date.now() - jT0, true, retried ? 'retried=true' : undefined);
         for (const c of callCosts) newCosts.push(c);
@@ -1946,6 +1989,7 @@ export async function stagePanelReserveSub(
   }
 
   const stageT0 = Date.now();
+  const stepDeadlineMs = stageT0 + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   logSlotProgress(
     'PANEL_RESERVE_SUB',
     pending.failed_seat,
@@ -2081,7 +2125,13 @@ export async function stagePanelReserveSub(
   if (cp.flags.lazy_accept) {
     if (!candPe && updatedPostureAccepted[targetCand.seat] !== true) {
       const pT0 = Date.now();
-      const lazy = await ensureLazyPostureAccepted(cp, targetCand, transports);
+      const lazy = await ensureLazyPostureAccepted(
+        cp,
+        targetCand,
+        transports,
+        LAZY_POSTURE_TIMEOUT_MS,
+        stepDeadlineMs,
+      );
       lazyErr = lazy.error;
       for (const c of lazy.costs) newCosts.push(c);
       if (lazy.exchange) {
@@ -2122,7 +2172,12 @@ export async function stagePanelReserveSub(
       targetCand,
       `${cp.run_token}:judge:${targetCand.seat}`,
       reserveMsgs,
-      { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token, stepStartMs: stageT0 },
+      {
+        timeoutMs: PANEL_CALL_TIMEOUT_MS,
+        runToken: cp.run_token,
+        stepStartMs: stageT0,
+        stepDeadlineMs,
+      },
     );
     res = called.res;
     retried = called.retried;
@@ -3522,6 +3577,7 @@ export async function stageAltAccept(
   const acceptedPool: Array<{ seat: string; pe: PostureExchange | null }> = [];
   const postureSkipNotes: string[] = [];
   const postureTriedEntries: Array<Record<string, unknown>> = [];
+  const altAcceptDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   if (cp.flags.lazy_accept) {
     for (const cand of availableAlts) {
       if (acceptedPool.length >= needed) break;
@@ -3529,7 +3585,13 @@ export async function stageAltAccept(
       let lazyErr: string | undefined;
       if (!altPe && updatedPostureAccepted[cand.seat] !== true) {
         const pT0 = Date.now();
-        const lazy = await ensureLazyPostureAccepted(cp, cand, transports);
+        const lazy = await ensureLazyPostureAccepted(
+          cp,
+          cand,
+          transports,
+          LAZY_POSTURE_TIMEOUT_MS,
+          altAcceptDeadlineMs,
+        );
         lazyErr = lazy.error;
         for (const c of lazy.costs) newCosts.push(c);
         if (lazy.exchange) {
@@ -3659,6 +3721,7 @@ export async function stageAltJudge(
   }
 
   const stepStartMs = Date.now();
+  const stepDeadlineMs = stepStartMs + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
   const newCosts = [...cp.call_costs];
   const updatedAltRetryUsed = { ...(cp.alt_retry_used || {}) };
   let updatedEarlyAlt = cp.early_alternate || null;
@@ -3713,7 +3776,12 @@ export async function stageAltJudge(
             seatCfg,
             `${cp.run_token}:judge:${seatCfg.seat}`,
             msgs,
-            { timeoutMs: PANEL_CALL_TIMEOUT_MS, runToken: cp.run_token, stepStartMs },
+            {
+              timeoutMs: PANEL_CALL_TIMEOUT_MS,
+              runToken: cp.run_token,
+              stepStartMs,
+              stepDeadlineMs,
+            },
           );
           logSlotProgress(active.stage_name, seatCfg.seat, 'judge', Date.now() - jT0, true, retried ? 'retried=true' : undefined);
           for (const c of altCosts) newCosts.push(c);
@@ -3737,7 +3805,12 @@ export async function stageAltJudge(
                 seatCfg,
                 `${cp.run_token}:judge:${seatCfg.seat}`,
                 msgs,
-                { timeoutMs: catchRetryTimeoutMs, runToken: cp.run_token, stepStartMs },
+                {
+                  timeoutMs: catchRetryTimeoutMs,
+                  runToken: cp.run_token,
+                  stepStartMs,
+                  stepDeadlineMs,
+                },
               );
               logSlotProgress(
                 `${active.stage_name}_RETRY`,

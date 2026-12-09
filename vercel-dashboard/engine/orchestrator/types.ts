@@ -529,6 +529,8 @@ export interface LlmCallRequest {
   max_tokens?: number;
   temperature?: number;
   timeout_ms?: number;
+  /** Wave J v2 (`WALL-14903 F1`): hard epoch-ms deadline for the enclosing serverless step; bounds fetch timeout and retry sleeps. */
+  stepDeadlineMs?: number;
   cache_key?: string | null;
   conv_id?: string | null;
   extra_body?: Record<string, unknown>;

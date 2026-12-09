@@ -236,6 +236,7 @@ export async function acceptPostureForSeat(
   m: ModelSeatConfig,
   transports: OrchestratorTransports,
   timeoutMs?: number,
+  stepDeadlineMs?: number,
 ): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
   const costs: CallCostEntry[] = [];
   const temp = postureTemperature(m);
@@ -256,6 +257,7 @@ export async function acceptPostureForSeat(
       conv_id: acceptConvId,
       extra_body: { session_id: acceptSessionId },
       ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
+      ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
       messages: [firstUserMsg],
     });
     costs.push(
@@ -297,6 +299,7 @@ export async function acceptPostureForSeat(
       conv_id: acceptConvId,
       extra_body: { session_id: acceptSessionId },
       ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
+      ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
       messages: [...msgs, retUserMsg],
     });
     costs.push(
