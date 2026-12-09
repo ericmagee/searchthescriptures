@@ -3184,7 +3184,7 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // WALL-15016..15038 V3:
+    // WALL-15016..15046 V3:
     // (i) Keep quoted spans IN PLACE while splitting clauses and testing closed-form regrades/grounding,
     //     then run `drvStripQ` + `STANDS WITHOUT IT` / `not STANDS` / `no longer STANDS` afterward.
     // (ii) Strip closed-form affirmative regrade clauses (`Patterns A/B/C`, ending in `.`/`;`/`\n`/EOF,
@@ -3192,8 +3192,9 @@ export function evaluateCureReplySubstance(
     //     - header-only (first clause only), OR
     //     - a closed-form affirmative regrade clause, OR
     //     - an exact closed-form grounding clause (`CLOSED_GROUNDING_CLAUSE_RE`) whose quoted span
-    //       passes `quoteFoundIn(quote, rounds[tag])` FAIL-CLOSED (returns false when `rounds` or the
-    //       tagged round text is missing/empty).
+    //       passes `groundingQuoteFoundIn(quote, rounds[tag])` FAIL-CLOSED (returns false when `rounds`
+    //       or the tagged round text is missing/empty, or when ANY non-empty ellipsis-separated segment
+    //       has < 3 normalized words or is not found whole in the tagged round).
     //     If ANY clause in the block fails the allowlist, strip ZERO regrade clauses in the block.
     const v3Verb = '(?:regraded|moved|changed|shifted|downgraded|updated|revised)';
     const v3Target = '(?:(?:DEFENDER|CHALLENGER)\\s+)?(?:LINK\\s+\\d+|PREMISE\\s+\\d+|[DC]\\d+|it)';
@@ -3256,6 +3257,19 @@ export function evaluateCureReplySubstance(
       if (cur.length > 0) res.push({ body: cur, delim: '' });
       return res;
     };
+    const groundingQuoteFoundIn = (quote: string, roundText: string): boolean => {
+      if (!quote || !roundText || !roundText.trim()) return false;
+      const parts = String(quote)
+        .split(/\.{3,}|\u2026/)
+        .map(p => p.trim())
+        .filter(Boolean);
+      if (parts.length === 0) return false;
+      const normRound = ' ' + normWords(roundText) + ' ';
+      return parts.every(part => {
+        const pn = normWords(part);
+        return pn.split(' ').filter(Boolean).length >= 3 && normRound.includes(' ' + pn + ' ');
+      });
+    };
     const stripSafeStandsMentions = (rawBlock: string, roundsMap?: DebateRoundsMap | null): string => {
       const clauses = splitClausesOutsideQuotes(rawBlock).map(({ body, delim }, idx) => {
         const trimmed = body.trim();
@@ -3283,7 +3297,7 @@ export function evaluateCureReplySubstance(
             if (
               typeof roundText === 'string' &&
               roundText.trim().length > 0 &&
-              quoteFoundIn(extractedQuote, roundText)
+              groundingQuoteFoundIn(extractedQuote, roundText)
             ) {
               isGrounding = true;
             }

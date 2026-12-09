@@ -967,6 +967,69 @@ test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC c
     );
   }
 
+  // WALL-15046 V3(c) (Wave L v9): grounding-only strict ellipsis check (`groundingQuoteFoundIn`)
+  // Every non-empty ellipsis-separated part (`...` or `\u2026`) MUST have >= 3 normalized words and stand whole in rounds[tag].
+  const wall15046Rounds: DebateRoundsInput = {
+    ...RUN9_ROUNDS,
+    CR4: `${RUN9_ROUNDS.CR4}\n[L1] Genesis 4:1 And Adam knew Eve his wife; and she conceived, and bare Cain, and said, I have gotten a man from the LORD.`,
+  };
+  const wall15046GoodGroundingClauses = [
+    '[CR4] "And Adam knew Eve his wife" names the pressed witness.',
+    '[CR4] "And Adam knew Eve his wife ... I have gotten a man from the LORD" is the answer.',
+    '[CR4] "And Adam knew Eve his wife \u2026 I have gotten a man from the LORD" names the witness.',
+    '[CR4] "And Adam knew Eve his wife ..." answers the press.',
+  ];
+  for (const gc of wall15046GoodGroundingClauses) {
+    const kscGood = `K-SC (D3 vs C2): CURED -- D3 is regraded off STANDS to UNDERDETERMINED; ${gc}`;
+    const kconGood = `K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). ${gc} DEFENDER LINK 1 regraded off STANDS to UNDERDETERMINED.`;
+    assert.equal(
+      evaluateCureReplySubstance(kscItem, kscGood, { rounds: wall15046Rounds }).items[0].status,
+      'CURED',
+      `WALL-15046 K-SC known-good ellipsis grounding must cure: ${gc}`,
+    );
+    assert.equal(
+      evaluateCureReplySubstance(kconItem, kconGood, { rounds: wall15046Rounds }).items[0].status,
+      'CURED',
+      `WALL-15046 K-CON known-good ellipsis grounding must cure: ${gc}`,
+    );
+  }
+  const wall15046BadQuotes = [
+    // (20) short refusal smuggled between two found parts
+    'And Adam knew Eve his wife ... I refuse ... I have gotten a man from the LORD',
+    // (21) "not so" smuggled between two found parts
+    'And Adam knew Eve his wife ... not so ... I have gotten a man from the LORD',
+    // W4 WALL-15044 single-word "no" smuggled between two found parts
+    'And Adam knew Eve his wife ... no ... I have gotten a man from the LORD',
+    // trailing "... no" after found part
+    'And Adam knew Eve his wife ... no',
+    // leading "I refuse ..." before found part
+    'I refuse ... And Adam knew Eve his wife',
+    // 3-word unfound refusal between two found parts
+    'And Adam knew Eve his wife ... I reject this ... I have gotten a man from the LORD',
+    // 2-word quote
+    'Adam knew',
+    // refusal appended after period inside quote
+    'And Adam knew Eve his wife. I refuse',
+    // bare ASCII ellipsis
+    '...',
+    // bare Unicode ellipsis
+    '\u2026',
+  ];
+  for (const bq of wall15046BadQuotes) {
+    const kscBad = `K-SC (D3 vs C2): D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${bq}" is the answer.`;
+    const kconBad = `K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). [CR4] "${bq}" is the answer. DEFENDER LINK 1 regraded off STANDS to UNDERDETERMINED.`;
+    assert.equal(
+      evaluateCureReplySubstance(kscItem, kscBad, { rounds: wall15046Rounds }).items[0].status,
+      'UNCURED',
+      `WALL-15046 K-SC ellipsis known-bad must stay UNCURED: ${bq}`,
+    );
+    assert.equal(
+      evaluateCureReplySubstance(kconItem, kconBad, { rounds: wall15046Rounds }).items[0].status,
+      'UNCURED',
+      `WALL-15046 K-CON ellipsis known-bad must stay UNCURED: ${bq}`,
+    );
+  }
+
   // V3: ALL WALL-15016 + DEF-WL4-1 + WALL-15021 + WALL-15026 + WALL-15033 exact known-bads MUST stay UNCURED on BOTH K-CON and K-SC!
   const v3KconKnownBads = [
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED, and I do not move DEFENDER LINK 1 off STANDS.',
