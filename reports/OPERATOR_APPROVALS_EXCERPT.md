@@ -908,3 +908,93 @@ if our next run is a three panel held, we will switch the debators sides.. and t
 
 I think telling the enforcer how to be a better overseer did the trick 
 ```
+
+## Transcript Line 38949 | 2026-12-09 02:18:44 CST (UTC 2026-12-09T08:18:44Z) | Direct Instruction for Roster v24 & Debaters List Update: Remove Google 4 Neon as Judge (Add as Debater) & Deactivate Google 4 Argon (audit 46574, WALL-14962, W4 WALL-14964 MATCH)
+```text
+i want neon removed as a judge and added a debater.
+remove argon as a judge and a debater (it will be deprecated next week)
+```
+
+## Transcript Line 39092 | 2026-12-09 03:35:02 CST (UTC 2026-12-09T09:35:02Z) | Rejecting Any OpenRouter Rollback for Amazon Ergo 1.0 (Journal 2258 / Drift Entry 24 Recurrence 2)
+```text
+why would you want to route back to openrouter when that was the problem to begin with 
+```
+
+## Transcript Lines 39117 & 39162 | 2026-12-09 03:50:16 & 03:57:39 CST (UTC 2026-12-09T09:50:16Z & 09:57:39Z) | Anthropic Workspace Key Replacement & Direct Authorization for Zero-Code Production Redeploy of v0.20.0 (dpl_7TxnrjoCEaJ3v2QTfF7HZXjvTJkj, audit 46587, WALL-14969, W4 WALL-14970 MATCH)
+```text
+Antropic key is replace with workspace key
+```
+```text
+i don't see it . you do it
+```
+
+## Transcript Lines 39234 & 39259 | 2026-12-09 04:03:19 & 04:05:07 CST (UTC 2026-12-09T10:03:19Z & 10:05:07Z) | Dashboard Save of Judge Order v25 (odv1_judge_order_log id = 25 at 04:05:23 CST, verified W4 WALL-14973) & Release of TS Run 9a (ODV1-mxfyqus5-esi7fjba, audit 46591, WALL-14971)
+*(Standing authority note: Wave K v4 [debate-engine-ts v0.20.0, commit 2b176069, dpl_BTC9DZP2DUP4vDVTzjqwb2UWL28g, audit 46571, WALL-14960/14961/14963] and Wave K.1 [debate-engine-ts v0.20.1, commit 1086fed6, dpl_59FBZf3iwvjNFP5o6KgXFY7pCBjW, audit 46611, WALL-14980/14981/14983] were deployed under the standing Two-Team Mutual-Agreement Pre-Approval of 2026-12-02 14:34-14:35 CST [operational_doc v152 Section 2 / Section 32] following Claude Debate Team One-Voice AGREED TO PUBLISH.)*
+```text
+done .. move on
+```
+```text
+check again
+```
+
+## Transcript Line 39524 | 2026-12-09 09:31:46 CST (UTC 2026-12-09T15:31:46Z) | Option 1 Authorization to Launch Live TS Verification Run 9 (ODV1-mxgaf2ge-9sp1q2kb on v0.20.1 1086fed6 + Judge Order v25, audit 46626, WALL-14990)
+```text
+1
+```
+
+## Transcript Line 39608 | 2026-12-09 10:53:47 CST (UTC 2026-12-09T16:53:47Z) | Directive to Pause Second Builder (builder-2)
+```text
+we no longer need a second builder-2 .. you can pause the second builder
+```
+
+## Transcript Lines 39621, 39659, 39666, 39670, 39677 | 2026-12-09 10:56:35 - 11:20:15 CST (UTC 2026-12-09T16:56:35Z - 17:20:15Z) | Direct Instructions for public.dash_queue() Clear Stage Labels & 4-Phase Progress Labels (audits 46628 md5 3af717d7 & 46630 md5 b4316e348c693680ab94e7ad450b6b54)
+```text
+that's a dumb label you have .. change it to something more meandingful
+```
+```text
+you need to pay attention to what you're doing ... why change to alternate jujdge scroring debate  .. when you just said it passed "judges scoring finished debate" ... it makes no sense
+```
+```text
+i don't care why it went there ... you're not paying attention to the messages you're putting out ... pay a fucking attention ... your messages makes no sense to someone who reading them ... 
+```
+```text
+replace them .. why would I fucking wait ?
+```
+```text
+with phaes ... i can see the process moving forward 
+```
+
+## Transcript Lines 39736 & 39743 | 2026-12-09 11:29:46 & 11:30:20 CST (UTC 2026-12-09T17:29:46Z & 17:30:20Z) | Unchanged Live TS Run 10 Launch (ODV1-mxgem4my-5raupo4d, Sonnet 5.5 Defender vs Meta Muse Spark Challenger, WALL-14992)
+```text
+i'm going to run again but with Sonnet 5.5  ... don't change anything. 
+```
+```text
+job running ... inform Claude Team
+```
+
+## Transcript Lines 39881, 39885, 39905, 39921, 39926 | 2026-12-09 12:03:02 - 12:14:20 CST (UTC 2026-12-09T18:03:02Z - 18:14:20Z) | Strict Four-Layer Clarification (L1 Single Anchor, L2 Original-Language Breakdown of L1 Only, L3 Supporting Cross-Book Scriptures) & Enforcer Four-Layer Requirement (BUG-TS9-ENFORCER-L1L4)
+```text
+i have a question on what you just wrote.   shouldn't L1 be 1 scripture and all the other supporting scriptures you listed in L1 be  in L3 as supporting scriptures (Isaish 28:10)?
+```
+```text
+L2 should be the orginal language breakdown of L1
+```
+```text
+i think when the enforcer forces a judge on anything ,,, it most do what you just did ... explain it enforcement via the models.   what are you thoughts ... do you think that would have prevent this?
+```
+```text
+type .. explain it's enforments via the layers
+```
+```text
+who making the claim you just mentioned.  I'm simply applying the same rules to the Enforcer as it pertains to every model in the debate ... closing a gap ... why are you making more of it than it is
+```
+
+## Transcript Line 39936 | 2026-12-09 12:17:31 CST (UTC 2026-12-09T18:17:31Z) | Standing Two-Consecutive-Wins & MiniMax-vs-Claude Testing Roadmap (Recorded in md_notes_hermes_rulings)
+```text
+after this run I will run MiniMax again ... now that we understand what happen.  I need two clear consecutive wins by a model.   after that I need to test MiniMax against Claude as the challeger.  Claude is a great challenger who pulls every trick in the book ... so it will press all our countermeasures. 
+```
+
+## Transcript Line 39960 | 2026-12-09 12:28:38 CST (UTC 2026-12-09T18:28:38Z) | Lifting Offline Bug-Fix Freeze During Run 10 & Waiving AAR for Experimental Sonnet 5.5 Run 10
+```text
+we can still fix bugs in the meantime ... I went out of order ... the Sonnet 5.5 is just a experiment I thought was needed ... i was mistaken.  I thought the issue was fully with MiniMax.   NO AAR is necessary for the this current Sonnet run.
+```
