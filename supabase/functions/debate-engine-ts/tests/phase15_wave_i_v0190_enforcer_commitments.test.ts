@@ -475,6 +475,12 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
       CR3: 'LINK 1: SUPPORTED -- [L1] Genesis 1:1 "In the beginning God created the heaven and the earth."',
       DR3: 'LINK 1: SUPPORTED -- [L1] Genesis 1:2 "And the earth was without form, and void."',
     },
+    verse_sheets: {
+      D1: [
+        { book: 'Genesis', chapter: 1, verse: 1, text: 'In the beginning God created the heaven and the earth.' },
+        { book: 'Genesis', chapter: 1, verse: 2, text: 'And the earth was without form, and void; and darkness was upon the face of the deep. And the Spirit of God moved upon the face of the waters.' },
+      ],
+    },
     panel_judgments: [seatOutcome],
     seats: {
       enforcer: { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', max_tokens: 16000, role: 'enforcer' },

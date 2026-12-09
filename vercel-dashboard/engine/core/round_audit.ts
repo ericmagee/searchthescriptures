@@ -1080,7 +1080,7 @@ function canonPressRef(r: unknown): string {
 
 function expandRangeKeys(ref: string): string[] {
   const c = canonPressRef(ref);
-  const m = c.match(/^((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*)\s+(\d+):(\d+)(?:\s*[-\u2013]\s*(\d+))?$/);
+  const m = c.match(/^(.+?)\s+(\d+):(\d+)(?:\s*[-\u2013]\s*(\d+))?$/);
   if (!m) return c ? [c] : [];
   const book = m[1];
   const ch = Number(m[2]);

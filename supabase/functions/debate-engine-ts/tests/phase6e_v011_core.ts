@@ -526,6 +526,13 @@ async function main(): Promise<void> {
       ],
     });
     cpAltBad.flags.reread_enabled = true;
+    cpAltBad.verse_sheets = {
+      D1: [
+        { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;' },
+        { book: 'Luke', chapter: 2, verse: 48, text: 'And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.' },
+        { book: 'Matthew', chapter: 1, verse: 18, text: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.' },
+      ],
+    };
     const altTransportsBad: OrchestratorTransports = {
       db: {} as OrchestratorTransports['db'],
       llm: {

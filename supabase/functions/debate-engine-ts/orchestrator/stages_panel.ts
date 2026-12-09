@@ -32,7 +32,9 @@ import type { CloseConConfirmedMeta, DeterministicCureAuditOptions, PressedWitne
 import {
   checkEnforcerFourLayerDisagree,
   deriveStandingForErt386,
+  e4lCanonDbBook,
   ert386,
+  extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
   runAlternateMerge,
   runCureEvaluate,
@@ -91,6 +93,7 @@ import type {
   PendingPanelSub,
   PendingSendbackSeatResult,
   PostureExchange,
+  VerseRef,
 } from './types.ts';
 
 const DEFAULT_PANEL_MAX_TOKENS = 16000;
@@ -270,7 +273,7 @@ function parseVerseSheetRows(
 ): Map<string, { b: string; c: number; v: number; text: string }> {
   const index = new Map<string, { b: string; c: number; v: number; text: string }>();
   const addRow = (book: string, c: number, v: number, text: string) => {
-    const b = String(book || '').trim().replace(/^Psalm\b/i, 'Psalms');
+    const b = e4lCanonDbBook(book) || String(book || '').trim().replace(/^Psalm\b/i, 'Psalms');
     if (!b || !Number.isInteger(c) || !Number.isInteger(v) || !String(text || '').trim()) return;
     const key = `${b}|${c}|${v}`;
     if (!index.has(key)) index.set(key, { b, c, v, text: String(text) });
@@ -284,8 +287,8 @@ function parseVerseSheetRows(
       }
     } else if (typeof val === 'string') {
       for (const ln of val.split(/\r?\n/)) {
-        const m = ln.trim().match(/^((?:[1-3]\s+)?[A-Za-z]+(?:\s+(?:of\s+)?[A-Za-z]+)?)\s+(\d{1,3}):(\d{1,3})\s*(?::|--|\u2014|\u2013|-)?\s+([\s\S]+)$/);
-        if (m) addRow(m[1], Number(m[2]), Number(m[3]), m[4]);
+        const m = ln.trim().match(/^(.+?)\s+(\d{1,3}):(\d{1,3})\s*(?::|--|\u2014|\u2013|-)?\s+([\s\S]+)$/);
+        if (m && e4lCanonDbBook(m[1])) addRow(m[1], Number(m[2]), Number(m[3]), m[4]);
       }
     }
   }
@@ -481,7 +484,7 @@ function buildAuditOptsForCheckpoint(cp: DebateCheckpoint): Omit<DeterministicCu
   for (const rows of Object.values(cp.verse_sheets || {})) {
     for (const r of rows || []) {
       if (r && r.book && r.text) {
-        const b = String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
+        const b = e4lCanonDbBook(String(r.book)) || String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
         kjvMap.set(`${b} ${r.chapter}:${r.verse}`.toLowerCase(), String(r.text));
       }
     }
@@ -515,6 +518,49 @@ function buildAuditOptsForCheckpoint(cp: DebateCheckpoint): Omit<DeterministicCu
     sentenceUnits: sentenceUnits.length > 0 ? sentenceUnits : null,
     askedCitationCheck: true,
   };
+}
+
+/**
+ * Wave L v4 (`WALL-15016 V2`): before fail-closed `E-4L` validation (`runEnforcerAudit` / `E-REREAD`),
+ * extract any canonical 1611 KJVA `Book Ch:V` cited inside `[L1]`/`[L3]` of an Enforcer reply that is
+ * absent from `kjvMap`, fetch those rows live via `transports.db.readVersesByRefs`, and store them
+ * under exact lowercase canonical keys (including `"sirach (ecclesiasticus) ch:v"`). Any DB read
+ * error is caught so unreadable verses stay absent and fail closed (HELD).
+ */
+export async function populateMissingEnforcerKjvMap(
+  baseKjvMap: Map<string, string> | Record<string, string> | null | undefined,
+  replyText: string,
+  transports?: OrchestratorTransports,
+): Promise<Map<string, string>> {
+  const kjvMap =
+    baseKjvMap instanceof Map
+      ? baseKjvMap
+      : new Map<string, string>(
+          baseKjvMap && typeof baseKjvMap === 'object'
+            ? Object.entries(baseKjvMap).map(([k, v]) => [k.toLowerCase(), String(v)])
+            : [],
+        );
+  if (!replyText || !transports?.db?.readVersesByRefs) return kjvMap;
+  const refs = extractFourLayerVerseRefs(replyText);
+  const missing: VerseRef[] = [];
+  const seenMissing = new Set<string>();
+  for (const r of refs) {
+    if (kjvMap.has(r.key) || seenMissing.has(r.key)) continue;
+    seenMissing.add(r.key);
+    missing.push({ book: r.book, chapter: r.chapter, verse: r.verse });
+  }
+  if (!missing.length) return kjvMap;
+  try {
+    const rows = await transports.db.readVersesByRefs(missing);
+    for (const row of rows || []) {
+      if (!row || !row.book || !row.text) continue;
+      const canonBook = e4lCanonDbBook(String(row.book)) || String(row.book).trim().replace(/^Psalm\b/i, 'Psalms');
+      kjvMap.set(`${canonBook} ${row.chapter}:${row.verse}`.toLowerCase(), String(row.text));
+    }
+  } catch {
+    // Fail closed (WALL-15016 V2): unreadable verses stay absent from kjvMap and HOLD.
+  }
+  return kjvMap;
 }
 
 function buildSeatJudgeMessages(
@@ -2371,7 +2417,9 @@ async function runJudgeEnforcerForSeats(
   // 2. Core Substantive Judge Enforcer (batch primer #0 + parallel rest + split retry + pkgES2 resend + ASK 608 failover)
   //    + ALWAYS run deterministic Send-Back scans (`E-LAY`/`E-OOR`/`E-CHAIN`/`E-HOLD-UNA`/`E-REVCLOSE`) even when `jeItems.length === 0` (P1-S3-3)!
   const jeItems = extractJudgeEnforcerItems(activeSeats);
-  const auditKjvMap = buildAuditOptsForCheckpoint(cp).kjvMap;
+  const baseAuditKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
+  let auditKjvMap: Map<string, string> =
+    baseAuditKjv instanceof Map ? baseAuditKjv : new Map<string, string>();
   const closeConfirmedList = [
     ...(Array.isArray(cp.close_enforcer?.confirmed) ? (cp.close_enforcer!.confirmed as Array<{ side?: string; link?: number | string; why?: string }>) : []),
     ...(Array.isArray(cp.judge_contradiction_confirmed) ? (cp.judge_contradiction_confirmed as Array<{ side?: string; link?: number | string; why?: string }>) : []),
@@ -2488,6 +2536,7 @@ async function runJudgeEnforcerForSeats(
     }
 
     const combinedReply = batchResponses.map(r => r.text).filter(Boolean).join('\n');
+    auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, combinedReply, transports);
     const jeAudit = runEnforcerAudit(activeSeats, jeItems, combinedReply, cp.run_token, seatRole, roundsText, {
       rounds: cp.rounds,
       kjvMap: auditKjvMap,
@@ -2544,6 +2593,7 @@ async function runJudgeEnforcerForSeats(
               retryEnvelopes.push({
                 choices: [{ message: { content: rCall.res.text }, finish_reason: rCall.res.finish_reason || 'stop' }],
               });
+              auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, rCall.res.text, transports);
               const rAudit = runEnforcerAudit(activeSeats, chunk, rCall.res.text, cp.run_token, seatRole, roundsText, {
                 kjvMap: auditKjvMap,
                 skipDeterministicScans: true,
@@ -2920,6 +2970,13 @@ async function runSeatRereadAndGateFromPending(
     );
     const nowIso = new Date().toISOString();
     const rrRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+    const rrKjvMap = await populateMissingEnforcerKjvMap(
+      buildAuditOptsForCheckpoint(cp).kjvMap instanceof Map
+        ? (buildAuditOptsForCheckpoint(cp).kjvMap as Map<string, string>)
+        : new Map<string, string>(),
+      rrRes.text,
+      transports,
+    );
 
     stagedRr.forEach((x, idx) => {
       const fromRr: RereadParsedVerdict | null = rrMap[x.rrId] || null;
@@ -2952,10 +3009,9 @@ async function runSeatRereadAndGateFromPending(
         to: x.to,
         rule: x.it.rule,
       });
-      // Wave L v3 (`BUG-TS9-ENFORCER-FOUR-LAYERS`, WALL-15010 G2/G3): a second-reading DISAGREE must
+      // Wave L v4 (`BUG-TS9-ENFORCER-FOUR-LAYERS`, WALL-15016 V1/V2): a second-reading DISAGREE must
       // prove its right grade in [L1] + [L3] (+ [L2] when given) + [L4] validated against the quoted
-      // record and kjvMap, or it is held and never routed to Gate.
-      const rrKjvMap = buildAuditOptsForCheckpoint(cp).kjvMap;
+      // record and fail-closed kjvMap (hydrated from public.kjv_verses above), or it is held.
       const rrFourLayer =
         st === 'DISAGREE' && v
           ? checkEnforcerFourLayerDisagree(v.why, 'E-REREAD', rrRoundsText, rrKjvMap)

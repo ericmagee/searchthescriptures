@@ -1236,9 +1236,11 @@ export async function stageSingleRound(
   const citedRefs: VerseRef[] = [];
   const seenRefKey = new Set<string>();
   for (const s of expandedRefStrings) {
-    const m = s.match(/^((?:[1-3]\s+)?[A-Za-z]+(?:\s+(?:of\s+)?[A-Za-z]+)*)\s+(\d+):(\d+)$/);
+    // Wave L v4 (WALL-15016 V5): allow canonical books with parentheses / multi-word names
+    // (e.g., "Sirach (Ecclesiasticus) 1:1", "Prayer of Azariah and the Song of the Three Jews 1:1")
+    const m = s.match(/^(.+?)\s+(\d+):(\d+)$/);
     if (!m) continue;
-    const book = m[1].trim().replace(/^Psalm$/i, 'Psalms');
+    const book = normalizeCanonicalKjvBook(m[1]) || m[1].trim().replace(/^Psalm$/i, 'Psalms');
     const key = `${book} ${m[2]}:${m[3]}`;
     if (seenRefKey.has(key)) continue;
     seenRefKey.add(key);

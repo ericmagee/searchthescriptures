@@ -215,6 +215,12 @@ const WL_FOUR_LAYER_ROUNDS = {
   CR1: 'R1 LINK 1: [L1] Genesis 2:24 "they shall be one flesh"',
   DR1: 'R1 PRESS: [L1] Matthew 19:5 "shall cleave to his wife"',
 };
+const WL_FOUR_LAYER_VERSE_SHEETS = {
+  D1: [
+    { book: 'Genesis', chapter: 2, verse: 24, text: 'Therefore shall a man leave his father and his mother, and shall cleave unto his wife: and they shall be one flesh.' },
+    { book: 'Matthew', chapter: 19, verse: 5, text: 'And said, For this cause shall a man leave father and mother, and shall cleave to his wife: and they twain shall be one flesh?' },
+  ],
+};
 const WL_FOUR_LAYER_WHY =
   '[L1] Genesis 2:24 "they shall be one flesh" | [L3] Matthew 19:5 "shall cleave to his wife" | [L4] the replaced RESULT line contradicts the graded collision lines read with these rows.';
 
@@ -594,6 +600,7 @@ async function runTests(): Promise<void> {
 
     const cpRr = makeBaseCheckpoint({
       rounds: WL_FOUR_LAYER_ROUNDS,
+      verse_sheets: WL_FOUR_LAYER_VERSE_SHEETS,
       panel_judgments: [j1, j2, j3],
       pending_sendback_results: [
         {
@@ -1001,6 +1008,7 @@ async function runTests(): Promise<void> {
     );
     const cpRrFail = makeBaseCheckpoint({
       rounds: WL_FOUR_LAYER_ROUNDS,
+      verse_sheets: WL_FOUR_LAYER_VERSE_SHEETS,
       panel_judgments: [jFail],
       pending_sendback_results: [
         {

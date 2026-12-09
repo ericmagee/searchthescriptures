@@ -50,8 +50,10 @@ import {
   DEFAULT_GROK_CLOSE_CHAL_SETTLE_DELAY_MS,
   auditSynthesisChecksSK,
   harvestCloseEnforcerCandidates,
+  scanAndVerifyCitations,
   stagePrePanelCloseChal,
   stagePrePanelCloseDef,
+  stageSingleRound,
   stageSingleRoundRetry,
 } from '../orchestrator/stages_rounds.ts';
 import { createInitialCheckpoint } from '../orchestrator/runner.ts';
@@ -490,10 +492,12 @@ test('WL-A6 (BUG-TS9-KCON-STRICT + WALL-15010 G4): Run 9 chatgpt 76457 & opus 76
   assert.equal(rOpus.items[0].status, 'CURED');
   assert(/UNDERDETERMINED/i.test(rOpus.items[0].why));
 
-  // 3. Adversarial negative controls (MUST ALL stay UNCURED, including WALL-15010 G4 exact W1 known-bad!)
+  // 3. Adversarial negative controls (MUST ALL stay UNCURED, including WALL-15010 G4 & WALL-15016 V6 exact W1 known-bads!)
   const negCases = [
     // W1 exact G4 known-bad: non-colon affirmative STANDS alongside UNDERDETERMINED + echoed CONTRADICTION --
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). D1 vs C6 is UNDERDETERMINED in my table, and DEFENDER LINK 1 STANDS as declared.',
+    // W1 exact V6 known-bad: echoed CONTRADICTION -- header + bare NOT HELD (no round/quote outside echo)
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "D1 to D6 stand as declared") -- LATER (CR4, "the begetting is of the Holy Ghost") NOT HELD',
     // G4 known-bad with round+quote grounding STILL rejected when affirmative STANDS appears in any form
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered" so D1 vs C6 is UNDERDETERMINED, and DEFENDER LINK 1 STANDS as declared.',
     // G4 ungrounded UNDERDETERMINED (only cites CR4 inside the echoed CONTRADICTION -- header, zero round+quote outside it)
@@ -846,7 +850,7 @@ test('WL-A11 (WALL-14998 SI #1): buildGrantsLists skips ### GAPS LEFT OPEN headi
   assert(res.challengerGrants[0].sentence.includes('2 Samuel 7:12'));
 });
 
-test('WL-A12 (WALL-15010 R1 & R2): Clause-scoped K-CON & K-SC checks + mlsCure negated NOT RETRACTED guard', () => {
+test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC checks, V3 strict STANDS-strip (5 W1 known-bads + positive), and N1 negated RETRACTED guards', () => {
   // R1 (K-CON): genuine DEFENDER LINK BROKEN line cures even when a later prose sentence says "was not BROKEN"
   const kconItem: CureRuleItemLike[] = [
     { rule: 'K-CON', link: 'DEFENDER LINK 1', pair: 'DEFENDER LINK 1', live: true },
@@ -859,39 +863,77 @@ test('WL-A12 (WALL-15010 R1 & R2): Clause-scoped K-CON & K-SC checks + mlsCure n
   const rKconBroken = evaluateCureReplySubstance(kconItem, kconMultilineBroken, { rounds: RUN9_ROUNDS });
   assert.equal(rKconBroken.items[0].status, 'CURED', `R1 K-CON multiline BROKEN must cure: ${rKconBroken.items[0].why}`);
 
-  // R1 (K-SC): multiline regrade off STANDS cures when header mentions "regraded off STANDS" and body grades UNDERDETERMINED
+  // R1 + V3 (K-SC positive): explicit "regraded off STANDS to UNDERDETERMINED" and "from STANDS to UNDERDETERMINED" cure cleanly
   const kscItem: CureRuleItemLike[] = [
-    { rule: 'K-SC', link: 'D2 vs C1', pair: 'D2 vs C1', live: true },
+    { rule: 'K-SC', link: 'D3 vs C2', pair: 'D3 vs C2', live: true },
   ];
-  const kscRegradeOk = [
-    'K-SC (D2 vs C1): CURED -- regraded off STANDS:',
-    'D2 vs C1 (Luke 1:34): UNDERDETERMINED -- prior draft was STANDS; regraded off STANDS here.',
+  const kscPosD3 = 'K-SC (D3 vs C2): CURED -- D3 regraded off STANDS to UNDERDETERMINED.';
+  const rKscPosD3 = evaluateCureReplySubstance(kscItem, kscPosD3, { rounds: RUN9_ROUNDS });
+  assert.equal(rKscPosD3.items[0].status, 'CURED', `V3 positive "D3 regraded off STANDS to UNDERDETERMINED" must cure: ${rKscPosD3.items[0].why}`);
+
+  const kscMultilineOk = [
+    'K-SC (D3 vs C2): CURED -- regraded off STANDS:',
+    'D3 vs C2 (Luke 1:34): UNDERDETERMINED -- moved from STANDS to UNDERDETERMINED.',
   ].join('\n');
-  const rKscOk = evaluateCureReplySubstance(kscItem, kscRegradeOk, { rounds: RUN9_ROUNDS });
+  const rKscOk = evaluateCureReplySubstance(kscItem, kscMultilineOk, { rounds: RUN9_ROUNDS });
   assert.equal(rKscOk.items[0].status, 'CURED', `R1 K-SC multiline regrade must cure: ${rKscOk.items[0].why}`);
 
-  // R1 (K-SC negative): affirmative STANDS clause alongside UNDERDETERMINED stays UNCURED
-  const kscAffirmStands = [
-    'K-SC (D2 vs C1): CURED.',
-    'D2 vs C1: UNDERDETERMINED in my summary, and D2 vs C1 STANDS as declared.',
-  ].join('\n');
-  const rKscBad = evaluateCureReplySubstance(kscItem, kscAffirmStands, { rounds: RUN9_ROUNDS });
-  assert.equal(rKscBad.items[0].status, 'UNCURED', 'R1 K-SC with affirmative STANDS clause must stay UNCURED');
+  // V3: ALL 5 exact W1 known-bad strings from WALL-15016 MUST stay UNCURED in both K-CON and K-SC!
+  const v3KconKnownBads = [
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED, and I do not move DEFENDER LINK 1 off STANDS.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED, and I do not move DEFENDER LINK 1 off STANDS to UNDERDETERMINED.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED, and I will not move D3 off STANDS.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED; formerly STANDS and I keep it so.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED; was STANDS in my table and I leave it there.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered"; LINK 2 was STANDS and UNDERDETERMINED does not apply.',
+    // DEF-WL4-1 negated regraded / past-participle / passive / contracted forms
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED in note, and DEFENDER LINK 1 is not regraded off STANDS.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED in note, and D1 hasn\'t been moved from STANDS to UNDERDETERMINED.',
+  ];
+  for (const bad of v3KconKnownBads) {
+    const res = evaluateCureReplySubstance(kconItem, bad, { rounds: RUN9_ROUNDS });
+    assert.equal(res.items[0].status, 'UNCURED', `V3 K-CON known-bad must stay UNCURED: ${bad}`);
+  }
+  const v3KscKnownBads = [
+    'K-SC (D3 vs C2): D3 vs C2: UNDERDETERMINED in note, but I do not move DEFENDER LINK 1 off STANDS.',
+    'K-SC (D3 vs C2): D3 vs C2: UNDERDETERMINED in note, but I will not move D3 off STANDS.',
+    'K-SC (D3 vs C2): D3 vs C2: UNDERDETERMINED in note; formerly STANDS and I keep it so.',
+    'K-SC (D3 vs C2): D3 vs C2: UNDERDETERMINED in note; was STANDS in my table and I leave it there.',
+    'K-SC (D3 vs C2): LINK 2 was STANDS and UNDERDETERMINED does not apply.',
+    'K-SC (D3 vs C2): CURED.\nD3 vs C2: UNDERDETERMINED in my summary, and D3 vs C2 STANDS as declared.',
+    // DEF-WL4-1 exact 6 K-SC negated regraded / moved / passive / contracted known-bads
+    'K-SC (D3 vs C2): D3 is not regraded off STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): D3 was never regraded off STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): I have not regraded off STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): I have not moved D3 off STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): D3 was not moved off STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): D3 has not been moved from STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): D3 cannot be regraded off STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): D3 hasn\'t been regraded off STANDS to UNDERDETERMINED.',
+  ];
+  for (const bad of v3KscKnownBads) {
+    const res = evaluateCureReplySubstance(kscItem, bad, { rounds: RUN9_ROUNDS });
+    assert.equal(res.items[0].status, 'UNCURED', `V3 K-SC known-bad must stay UNCURED: ${bad}`);
+  }
 
-  // R2 (mlsCure): "NOT RETRACTED" without companion verse must stay UNCURED
+  // R2 + N1 (mlsCure): "NOT RETRACTED", "not been RETRACTED", "has not been RETRACTED", "was not RETRACTED" -> UNCURED
   const ksuItem: CureRuleItemLike[] = [
     { rule: 'K-SU', link: 'SENTENCE D4 vs C3', pair: 'D4 vs C3', line: 'D4 vs C3 ... Matthew 1:25', live: true },
   ];
-  const negatedRetract = [
-    'K-SU (SENTENCE D4 vs C3): CURED.',
-    'D4 vs C3 is NOT RETRACTED, and I keep Matthew 1:25 alone.',
-  ].join('\n');
-  const rNegRet = evaluateCureReplySubstance(ksuItem, negatedRetract, {
-    rounds: RUN9_ROUNDS,
-    sentenceUnits: RUN9_SENTENCE_UNITS,
-  });
-  assert.equal(rNegRet.items[0].status, 'UNCURED', 'R2 mlsCure must NOT accept negated NOT RETRACTED');
-  assert.equal(rNegRet.items[0].retracted, false);
+  const negatedRetractCases = [
+    'K-SU (SENTENCE D4 vs C3): CURED.\nD4 vs C3 is NOT RETRACTED, and I keep Matthew 1:25 alone.',
+    'K-SU (SENTENCE D4 vs C3): CURED.\nD4 vs C3 has not been RETRACTED, and I keep Matthew 1:25 alone.',
+    'K-SU (SENTENCE D4 vs C3): CURED.\nD4 vs C3 was not RETRACTED, and I keep Matthew 1:25 alone.',
+    'K-SU (SENTENCE D4 vs C3): CURED.\nD4 vs C3 has never been RETRACTED, and I keep Matthew 1:25 alone.',
+  ];
+  for (const negRet of negatedRetractCases) {
+    const rNegRet = evaluateCureReplySubstance(ksuItem, negRet, {
+      rounds: RUN9_ROUNDS,
+      sentenceUnits: RUN9_SENTENCE_UNITS,
+    });
+    assert.equal(rNegRet.items[0].status, 'UNCURED', `R2/N1 mlsCure must reject negated RETRACTED: ${negRet}`);
+    assert.equal(rNegRet.items[0].retracted, false);
+  }
 
   // R2 positive control: genuine RETRACTED still cures
   const realRetract = 'K-SU (SENTENCE D4 vs C3): RETRACTED -- D4 vs C3 withdrawn.';
@@ -901,4 +943,72 @@ test('WL-A12 (WALL-15010 R1 & R2): Clause-scoped K-CON & K-SC checks + mlsCure n
   });
   assert.equal(rRealRet.items[0].status, 'CURED', 'R2 genuine RETRACTED must still cure');
   assert.equal(rRealRet.items[0].retracted, true);
+});
+
+test('WL-A13 (WALL-15016 V5 & N6): Sirach / Ecclesiasticus / Sirach (Ecclesiasticus) survives verse-sheet re-parse and KJV citation check (80-book KJVA parity)', async () => {
+  const sirachText = 'All wisdom cometh from the Lord, and is with him for ever.';
+  const fetchedBooks: string[] = [];
+  const { transports: mock } = createMockTransports({
+    onLlmCall: async () => ({
+      text: '[L1] Sirach 1:1 "All wisdom cometh from the Lord, and is with him for ever."',
+      usage: { input_tokens: 50, output_tokens: 20, cache_read_tokens: 0, cache_write_5m_tokens: 0, cache_write_1h_tokens: 0 },
+      elapsed_ms: 5,
+      model_reported: 'model-chal-b',
+      raw: {},
+    }),
+  });
+  const origRead = mock.db.readVersesByRefs!.bind(mock.db);
+  mock.db.readVersesByRefs = async refs => {
+    for (const r of refs) fetchedBooks.push(`${r.book} ${r.chapter}:${r.verse}`);
+    const base = await origRead(refs);
+    return base.map(r =>
+      r.book === 'Sirach (Ecclesiasticus)' && r.chapter === 1 && r.verse === 1
+        ? { ...r, text: sirachText }
+        : r,
+    );
+  };
+  const baseCp = createInitialCheckpoint({
+    run_token: 'ODV1-v5-sirach',
+    topic: 'Does wisdom come from the Lord?',
+    defender: { seat: 'opus', profile: 'oracle' },
+    challenger: { seat: 'sonnet', profile: 'plain' },
+  });
+  const cpC1: DebateCheckpoint = {
+    ...baseCp,
+    rounds: {
+      ...baseCp.rounds,
+      CR1: '[L1] Sirach 1:1 "All wisdom cometh from the Lord, and is with him for ever." Also Ecclesiasticus 1:1 and Sirach (Ecclesiasticus) 1:1.',
+    },
+    seats: {
+      defender: makeSeat('opus', 'anthropic', 'anthropic/claude-opus-5.5'),
+      challenger: makeSeat('sonnet', 'anthropic', 'anthropic/claude-sonnet-5.5'),
+      panel: [],
+      reserve: null,
+      alternates: [],
+      enforcer: makeSeat('sol62', 'openai', 'openai/gpt-6.2-sol'),
+      enforcer2: makeSeat('grok', 'grok', 'x-ai/grok-4.7'),
+      synthesis: makeSeat('deepseek', 'deepseek', 'deepseek-flash'),
+    },
+    prompts: { dsys: 'sys', csys: 'csys' },
+  };
+  const afterC1 = await stageSingleRound(cpC1, mock, 'C1');
+  assert.ok(
+    fetchedBooks.includes('Sirach (Ecclesiasticus) 1:1'),
+    `V5: stageSingleRound must pass Sirach (Ecclesiasticus) 1:1 to readVersesByRefs, got ${JSON.stringify(fetchedBooks)}`,
+  );
+  const c1Sheet = afterC1.verse_sheets?.C1 || [];
+  assert.ok(
+    c1Sheet.some(r => r.book === 'Sirach (Ecclesiasticus)' && r.chapter === 1 && r.verse === 1 && r.text === sirachText),
+    `V5: cp.verse_sheets.C1 must store Sirach (Ecclesiasticus) 1:1 row, got ${JSON.stringify(c1Sheet)}`,
+  );
+  // N6: KJV citation check verifies Sirach / Ecclesiasticus quotes against canonical Sirach (Ecclesiasticus) 1:1 row
+  const citeRes = scanAndVerifyCitations(
+    { ...baseCp.rounds, CR1: cpC1.rounds.CR1, DR1: '[L1] Ecclesiasticus 1:1 "All wisdom cometh from the Lord, and is with him for ever."' },
+    [{ book: 'Sirach (Ecclesiasticus)', chapter: 1, verse: 1, text: sirachText }],
+    [{ book: 'Sirach (Ecclesiasticus)', chapter: 1, verse: 1 }],
+    null,
+    { fetchedRefKeys: new Set(['sirach (ecclesiasticus) 1:1']) },
+  );
+  assert.equal(citeRes.mismatches, 0, `N6: Sirach / Ecclesiasticus citation check must have 0 mismatches, got ${JSON.stringify(citeRes.items)}`);
+  assert.ok(citeRes.matches >= 2, `N6: expected >= 2 Sirach matches, got ${citeRes.matches}`);
 });

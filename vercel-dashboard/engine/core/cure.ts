@@ -2159,8 +2159,10 @@ export function mlsCure(
       };
     }
   }
-  // WALL-15010 R2: guard against negated `not RETRACTED` / `never RETRACTED`
-  if (/\bRETRACTED\b/i.test(matching) && !/\b(?:not|no|never)\s+RETRACTED\b/i.test(matching)) {
+  // WALL-15010 R2 + WALL-15016 N1: guard against negated `not RETRACTED`, `has not been RETRACTED`, `was not RETRACTED`
+  const negatedRetractedRe =
+    /\b(?:not|no|never)\s+(?:yet\s+)?(?:been\s+)?RETRACTED\b|\b(?:is|was|are|were|has|have|had)\s+(?:not|never)\s+(?:yet\s+)?(?:been\s+)?RETRACTED\b/i;
+  if (/\bRETRACTED\b/i.test(matching) && !negatedRetractedRe.test(matching)) {
     const trialOnly = isTrialOnlyCollisionRetraction(pair, allItems);
     const hasLive = hasLiveRuleOnPair(pair, allItems);
     return {
@@ -2560,7 +2562,9 @@ export function evaluateCureReplySubstance(
     const isRetracted = Boolean(
       respLine &&
         /\bRETRACTED\b/i.test(respLine) &&
-        !/\b(?:not|no|never)\s+RETRACTED\b/i.test(respLine),
+        !/\b(?:not|no|never)\s+(?:yet\s+)?(?:been\s+)?RETRACTED\b|\b(?:is|was|are|were|has|have|had)\s+(?:not|never)\s+(?:yet\s+)?(?:been\s+)?RETRACTED\b/i.test(
+          respLine,
+        ),
     );
     const layForbidsRetract =
       (rule === 'K-LYR' || rule === 'E-LAY') &&
@@ -3180,7 +3184,30 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // K-SC (LIB[1257..1261] + WALL-15010 R1: scope no-STANDS check to grade-carrying clauses)
+    // WALL-15016 V3 + DEF-WL4-1: strip ONLY genuinely non-affirmative STANDS phrases (`STANDS WITHOUT IT`,
+    // `not STANDS`, `no longer STANDS`, and `regraded off STANDS` / `off STANDS to` / `from STANDS to`
+    // ONLY when not negated in the same clause, including past participles, passives, and contractions).
+    // NEVER strip `was STANDS`, `formerly STANDS`, `previously STANDS`, bare `off STANDS`, or bare `from STANDS`.
+    const moveNegRe =
+      /\b(?:not|never|no|neither|nor|[a-z]+n['\u2019]t|cannot|refuse(?:s|d)?\s+to|decline(?:s|d)?\s+to)\s+(?:(?:yet|to|be|been|being)\s+){0,3}(?:move|moved|moving|regrade|regraded|regrading|change|changed|changing|shift|shifted|shifting|take|taken|taking|pull|pulled|pulling)\b/i;
+    const stripSafeStandsMentions = (s: string): string => {
+      const base = drvStripQ(s)
+        .replace(/\bSTANDS\s+WITHOUT\s+IT\b/gi, ' ')
+        .replace(/\b(?:not|no\s+longer)\s+STANDS\b/gi, ' ');
+      return base.replace(
+        /\b(?:regraded\s+off\s+STANDS|(?:off|from)\s+STANDS\s+to)\b/gi,
+        (match, offset: number, full: string) => {
+          const before = full.slice(Math.max(0, offset - 80), offset);
+          const clauseBefore = before.split(/[.;!?\n]/).pop() || before;
+          if (moveNegRe.test(`${clauseBefore}${match}`)) {
+            return match;
+          }
+          return ' ';
+        },
+      );
+    };
+
+    // K-SC (LIB[1257..1261] + WALL-15010 R1 + WALL-15016 V3: clause-scoped no-STANDS check)
     if (rule === 'K-SC') {
       const kscClauses = [
         ...(matchedBlock?.body_lines?.length ? [matchedBlock.header, ...matchedBlock.body_lines] : [activeLine]),
@@ -3188,19 +3215,13 @@ export function evaluateCureReplySubstance(
         .flatMap(s => s.split(/(?<=[.!?])\s+|\s*;\s*/))
         .map(s => s.trim())
         .filter(Boolean);
-      const kscStandsProbe = (s: string) =>
-        drvStripQ(s)
-          .replace(/\bSTANDS\s+WITHOUT\s+IT\b/gi, ' ')
-          .replace(
-            /\b(?:regraded?\s+off|off|from|was|formerly|previously|not|never|no\s+longer|instead\s+of|rather\s+than)\s+(?:graded\s+|marked\s+)?STANDS\b/gi,
-            ' ',
-          );
-      const hasAffirmativeStandsClause = kscClauses.some(c => /\bSTANDS\b/i.test(kscStandsProbe(c)));
+      const hasAffirmativeStandsClause = kscClauses.some(c => /\bSTANDS\b/i.test(stripSafeStandsMentions(c)));
       const hasRegradeOffStandsClause = kscClauses.some(
         c =>
-          !/\bSTANDS\b/i.test(kscStandsProbe(c)) &&
+          !/\bSTANDS\b/i.test(stripSafeStandsMentions(c)) &&
           /\b(?:UNDERDETERMINED|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|BROKEN|WITHDRAWN)\b/i.test(c) &&
-          !/\b(?:not|never)\s+(?:LINK\s+)?BROKEN\b/i.test(c),
+          !/\b(?:not|never)\s+(?:LINK\s+)?BROKEN\b/i.test(c) &&
+          !/\bUNDERDETERMINED\s+(?:does\s+not|doesn't|cannot|can't|will\s+not|won't)\s+apply\b/i.test(c),
       );
       const regradedOffStands = hasRegradeOffStandsClause && !hasAffirmativeStandsClause;
       if (regradedOffStands) {
@@ -3242,28 +3263,22 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // K-CON (confirmed closing contradiction -- Wave L v3 BUG-TS9-KCON-STRICT + WALL-15010 G4/R1)
+    // K-CON (confirmed closing contradiction -- Wave L v4 BUG-TS9-KCON-STRICT + WALL-15010 G4/R1 + WALL-15016 V3/V6)
     if (rule === 'K-CON') {
-      // WALL-15010 G4: reject affirmative `STANDS` on the link in ANY form (not only after a colon),
-      // excluding quoted spans, `STANDS WITHOUT IT` (`K-W`), and explicit negations (`not STANDS`, etc.).
-      const kconStandsProbe = drvStripQ(activeLine)
-        .replace(/\bSTANDS\s+WITHOUT\s+IT\b/gi, ' ')
-        .replace(
-          /\b(?:not|never|no\s+longer|neither|nor|rather\s+than|instead\s+of|off|from|formerly)\s+(?:graded\s+|marked\s+|left\s+|kept\s+)?STANDS\b/gi,
-          ' ',
-        );
-      const leavesLinkStands = /\bSTANDS\b/i.test(kconStandsProbe);
-      // Grounding bar (Commitment 10 / WALL-15010 G4): round tag + quoted text + >= 8 words
+      // WALL-15010 G4 + WALL-15016 V3: reject affirmative `STANDS` on the link in ANY form
+      const leavesLinkStands = /\bSTANDS\b/i.test(stripSafeStandsMentions(activeLine));
+      // Grounding bar (Commitment 10 / WALL-15010 G4 / WALL-15016 V6): round tag + quoted text + >= 8 words
       const hasRoundAndQuote = (s: string) =>
         /\b(?:CR|DR)[1-4]\b/i.test(s) &&
         extractQuotes(s).length > 0 &&
         s.split(/\s+/).filter(Boolean).length >= 8;
-      const groundedNotHeld = /\bNOT\s+HELD\b/i.test(activeLine) && hasRoundAndQuote(activeLine);
-      // Strip the echoed `CONTRADICTION -- ... LATER (...)` header when verifying UNDERDETERMINED grounding
+      // Strip the echoed `CONTRADICTION -- ... LATER (...)` header when verifying NOT HELD & UNDERDETERMINED grounding
       const withoutConEcho = activeLine.replace(
         /CONTRADICTION\s*(?:--|\u2014)\s*(?:DEFENDER|CHALLENGER)\s*(?:--|\u2014)\s*EARLIER\s*\((?:[^)"\u201c\u201d]|"[^"]*"|\u201c[^\u201d]*\u201d)*\)\s*(?:--|\u2014)\s*LATER\s*\((?:[^)"\u201c\u201d]|"[^"]*"|\u201c[^\u201d]*\u201d)*\)/gi,
         ' ',
       );
+      // WALL-15016 V6: check `withoutConEcho` (not raw `activeLine`) so echoing the contradiction header cannot satisfy NOT HELD
+      const groundedNotHeld = /\bNOT\s+HELD\b/i.test(activeLine) && hasRoundAndQuote(withoutConEcho);
       const explicitUnderdetermined =
         /\bUNDERDETERMINED\b/i.test(activeLine) &&
         /\bCONTRADICTION\s*(?:--|\u2014)/i.test(activeLine) &&

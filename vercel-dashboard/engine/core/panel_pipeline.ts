@@ -774,9 +774,77 @@ const E4L_L2_STOPWORDS: ReadonlySet<string> = new Set([
   'defender', 'challenger', 'judge', 'enforcer', 'link', 'premise', 'claim', 'grade',
 ]);
 
+const E4L_CANON_DB_BOOKS: Readonly<Record<string, string>> = {
+  '1 chronicles': '1 Chronicles', '1 corinthians': '1 Corinthians', '1 esdras': '1 Esdras',
+  '1 john': '1 John', '1 kings': '1 Kings', '1 maccabees': '1 Maccabees', '1 peter': '1 Peter',
+  '1 samuel': '1 Samuel', '1 thessalonians': '1 Thessalonians', '1 timothy': '1 Timothy',
+  '2 chronicles': '2 Chronicles', '2 corinthians': '2 Corinthians', '2 esdras': '2 Esdras',
+  '2 john': '2 John', '2 kings': '2 Kings', '2 maccabees': '2 Maccabees', '2 peter': '2 Peter',
+  '2 samuel': '2 Samuel', '2 thessalonians': '2 Thessalonians', '2 timothy': '2 Timothy',
+  '3 john': '3 John',
+  acts: 'Acts', amos: 'Amos', baruch: 'Baruch', 'bel and the dragon': 'Bel and the Dragon',
+  colossians: 'Colossians', daniel: 'Daniel', deuteronomy: 'Deuteronomy', ecclesiastes: 'Ecclesiastes',
+  ephesians: 'Ephesians', esther: 'Esther', exodus: 'Exodus', ezekiel: 'Ezekiel', ezra: 'Ezra',
+  galatians: 'Galatians', genesis: 'Genesis', habakkuk: 'Habakkuk', haggai: 'Haggai',
+  hebrews: 'Hebrews', hosea: 'Hosea', isaiah: 'Isaiah', james: 'James', jeremiah: 'Jeremiah',
+  job: 'Job', joel: 'Joel', john: 'John', jonah: 'Jonah', joshua: 'Joshua', jude: 'Jude',
+  judges: 'Judges', judith: 'Judith', lamentations: 'Lamentations', 'letter of jeremiah': 'Letter of Jeremiah',
+  leviticus: 'Leviticus', luke: 'Luke', malachi: 'Malachi', mark: 'Mark', matthew: 'Matthew',
+  micah: 'Micah', nahum: 'Nahum', nehemiah: 'Nehemiah', numbers: 'Numbers', obadiah: 'Obadiah',
+  philemon: 'Philemon', philippians: 'Philippians',
+  'prayer of azariah and the song of the three jews': 'Prayer of Azariah and the Song of the Three Jews',
+  'prayer of manassah': 'Prayer of Manassah', proverbs: 'Proverbs', psalms: 'Psalms',
+  'rest of esther': 'Rest of Esther', revelation: 'Revelation', romans: 'Romans', ruth: 'Ruth',
+  'sirach (ecclesiasticus)': 'Sirach (Ecclesiasticus)', 'song of solomon': 'Song of Solomon',
+  susanna: 'Susanna', titus: 'Titus', tobit: 'Tobit', wisdom: 'Wisdom', zechariah: 'Zechariah',
+  zephaniah: 'Zephaniah',
+};
+
 function e4lNormBook(raw: string): string {
   const low = String(raw || '').replace(/\s+/g, ' ').trim().toLowerCase();
   return E4L_BOOK_ALIASES[low] || low;
+}
+
+/**
+ * Maps a raw book name or alias (e.g. `"Sirach"`, `"Ecclesiasticus"`, `"Psalm"`) to its exact
+ * `public.kjv_verses` canonical book string (e.g. `"Sirach (Ecclesiasticus)"`, `"Psalms"`), or
+ * returns `null` when unrecognized.
+ */
+export function e4lCanonDbBook(raw: string): string | null {
+  const canon = e4lNormBook(raw);
+  return E4L_CANON_DB_BOOKS[canon] || null;
+}
+
+/**
+ * Extracts all canonical 1611 KJVA `Book Ch:V` references cited inside `[L1]` and `[L3]` segments
+ * of an Enforcer or Reread reply (expanding ranges and comma lists), normalized to exact
+ * `public.kjv_verses` canonical book names and lowercase lookup keys (`WALL-15016 V2`).
+ */
+export function extractFourLayerVerseRefs(
+  replyText: string,
+): Array<{ book: string; chapter: number; verse: number; key: string }> {
+  const out: Array<{ book: string; chapter: number; verse: number; key: string }> = [];
+  const seen = new Set<string>();
+  const lines = String(replyText || '').split(/\r?\n/);
+  for (const ln of lines) {
+    if (!/\[L[13]\]/i.test(ln)) continue;
+    const layers = parseFourLayerWhy(ln);
+    const segs = [layers.l1 || '', ...layers.l3].filter(Boolean);
+    for (const seg of segs) {
+      for (const r of e4lRefs(seg)) {
+        const dbBook = E4L_CANON_DB_BOOKS[r.canonBook];
+        if (!dbBook) continue;
+        const chapter = Number(r.ch);
+        const verse = Number(r.v);
+        if (!Number.isInteger(chapter) || !Number.isInteger(verse)) continue;
+        const key = `${dbBook} ${chapter}:${verse}`.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ book: dbBook, chapter, verse, key });
+      }
+    }
+  }
+  return out;
 }
 
 function e4lFold(s: string): string {
@@ -905,27 +973,26 @@ function e4lQuotesMatchNamedVerse(
   refs: Array<{ book: string; canonBook: string; ch: string; v: string; key: string }>,
   rtFold: string,
   kjvMap?: Map<string, string> | Record<string, string> | null,
-): { ok: boolean; mismatchNamedVerse: boolean } {
-  if (!quotes.length) return { ok: false, mismatchNamedVerse: false };
+): { ok: boolean; mismatchNamedVerse: boolean; missingFromKjvMap: boolean } {
+  if (!quotes.length) return { ok: false, mismatchNamedVerse: false, missingFromKjvMap: false };
+  // WALL-15016 V2: FAIL CLOSED when kjvMap is absent or lacks the named verse(s) -- zero fallback to roundsText.
+  if (!kjvMap) return { ok: false, mismatchNamedVerse: false, missingFromKjvMap: true };
   const kjvTexts: string[] = [];
-  if (kjvMap) {
-    for (const r of refs) {
-      const vt = e4lLookupKjvMap(kjvMap, r);
-      if (vt) kjvTexts.push(vt);
-    }
+  for (const r of refs) {
+    const vt = e4lLookupKjvMap(kjvMap, r);
+    if (vt) kjvTexts.push(vt);
   }
-  if (kjvTexts.length > 0) {
-    // WALL-15010 G3: when kjvMap holds the named verse(s), quoted words MUST stand in that named
-    // verse's KJV text (joined across consecutive named verses for ranges like Matthew 1:24-25)
-    // AND stand in the debate record (`rtFold`).
-    const namedFold = e4lFold(kjvTexts.join(' '));
-    const inNamedVerse = quotes.some(q => e4lQuoteInRecord(q, namedFold));
-    if (!inNamedVerse) return { ok: false, mismatchNamedVerse: true };
-    const inRecord = quotes.some(q => e4lQuoteInRecord(q, namedFold) && e4lQuoteInRecord(q, rtFold));
-    return { ok: inRecord, mismatchNamedVerse: false };
+  if (kjvTexts.length === 0) {
+    return { ok: false, mismatchNamedVerse: false, missingFromKjvMap: true };
   }
-  // Fallback when kjvMap is absent or lacks the named verse: quoted words must stand in roundsText
-  return { ok: quotes.some(q => e4lQuoteInRecord(q, rtFold)), mismatchNamedVerse: false };
+  // WALL-15016 V1: EVERY quoted span in [L1] and in the counted [L3] MUST stand in BOTH
+  // that named verse's KJV text (joined across consecutive named verses for ranges like Matthew 1:24-25)
+  // AND the debate record (`rtFold`).
+  const namedFold = e4lFold(kjvTexts.join(' '));
+  const allInNamedVerse = quotes.every(q => e4lQuoteInRecord(q, namedFold));
+  if (!allInNamedVerse) return { ok: false, mismatchNamedVerse: true, missingFromKjvMap: false };
+  const allInRecord = quotes.every(q => e4lQuoteInRecord(q, rtFold));
+  return { ok: allInRecord, mismatchNamedVerse: false, missingFromKjvMap: false };
 }
 
 /**
@@ -974,9 +1041,11 @@ export function checkEnforcerFourLayerDisagree(
       const qChk = e4lQuotesMatchNamedVerse(quotes, inRecRefs.length ? inRecRefs : refs, rtFold, kjvMap);
       if (!qChk.ok) {
         missing.push(
-          qChk.mismatchNamedVerse
-            ? '[L1] quoted words do not stand in the named KJV verse'
-            : '[L1] quoted words do not stand in the record',
+          qChk.missingFromKjvMap
+            ? '[L1] named verse not loaded in kjvMap (fail-closed)'
+            : qChk.mismatchNamedVerse
+              ? '[L1] quoted words do not stand in the named KJV verse'
+              : '[L1] quoted words do not stand in the record',
         );
       }
     }
@@ -989,7 +1058,7 @@ export function checkEnforcerFourLayerDisagree(
   }
 
   // [L3]: REQUIRED distinct second canonical Book Ch:V standing in the record + quoted KJV words
-  // standing in that named verse & the record (WALL-15010 G2 single-verse ban & G3 kjvMap check)
+  // standing in that named verse & the record (WALL-15010 G2/G3, WALL-15016 V1/V2)
   const nonEmptyL3 = layers.l3.filter(seg => Boolean(seg && seg.trim()));
   if (nonEmptyL3.length === 0) {
     missing.push('[L3] absent (single-verse override prohibited)');
@@ -998,6 +1067,7 @@ export function checkEnforcerFourLayerDisagree(
     let l3HasDistinctRef = false;
     let l3HasQuote = false;
     let l3MismatchNamedVerse = false;
+    let l3MissingFromKjvMap = false;
     for (const seg of nonEmptyL3) {
       const distinctInRec = e4lRefs(seg).filter(r => !l1Keys.has(r.key) && recordRefKeys.has(r.key));
       if (!distinctInRec.length) continue;
@@ -1011,10 +1081,12 @@ export function checkEnforcerFourLayerDisagree(
         break;
       }
       if (qChk.mismatchNamedVerse) l3MismatchNamedVerse = true;
+      if (qChk.missingFromKjvMap) l3MissingFromKjvMap = true;
     }
     if (!l3Ok) {
       if (!l3HasDistinctRef) missing.push('[L3] names no distinct Book Ch:V from the record');
       else if (!l3HasQuote) missing.push('[L3] quotes no KJV words');
+      else if (l3MissingFromKjvMap && !l3MismatchNamedVerse) missing.push('[L3] named verse not loaded in kjvMap (fail-closed)');
       else if (l3MismatchNamedVerse) missing.push('[L3] quoted words do not stand in the named KJV verse');
       else missing.push('[L3] quoted words do not stand in the record');
     }
@@ -1133,10 +1205,10 @@ export function runEnforcerAudit(
           cureReason = `${ecw.reason}: ${hit.why}`;
         }
       }
-      // Wave L Item 3 (`BUG-TS9-ENFORCER-FOUR-LAYERS`): a DISAGREE that does not prove its right grade
-      // in [L1] + ([L2] | [L3]) + [L4] from the quoted record is held (same fail-safe as pkgECW) and is
-      // never pushed to Send-Back; pkgES2 only rewrites rows whose reason starts `ENFORCER DISAGREE`, so
-      // it cannot resurrect an E-4L hold.
+      // Wave L v4 (`BUG-TS9-ENFORCER-FOUR-LAYERS`, WALL-15016 N2): a DISAGREE that does not prove its
+      // right grade in [L1] + [L3] + [L4] (plus [L2] when present) from the quoted record and kjvMap is
+      // held (same fail-safe as pkgECW) and is never pushed to Send-Back; pkgES2 only rewrites rows whose
+      // reason starts `ENFORCER DISAGREE`, so it cannot resurrect an E-4L hold.
       let e4lHeld = false;
       if (hit.v === 'DISAGREE' && roundsText && !ecwHeld && explicitItemIds.has(it.id)) {
         const e4l = checkEnforcerFourLayerDisagree(hit.why, it.rule, roundsText, opts?.kjvMap || null);
