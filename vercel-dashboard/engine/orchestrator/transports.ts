@@ -41,9 +41,9 @@ export const EDGE_DEFAULT_PROVIDER_TIMEOUT_MS = 330_000;
 export const VERCEL_DEFAULT_PROVIDER_TIMEOUT_MS = 720_000;
 /** Timeout threshold (ms) above which a local AbortController timeout must NOT retry 3x (prevents burning worker wall-clock). */
 export const NO_RETRY_ABORT_THRESHOLD_MS = 120_000;
-/** Wave K (`v0.20.0`, `BUG-TS8-PROVIDERS`): default SSE idle-chunk watchdog timeout (120s) for streaming OpenAI-compatible providers (`qwen`, `zai`). */
+/** Wave K (`v0.20.0` / `v0.20.1`, `BUG-TS8-PROVIDERS`): default SSE idle-chunk watchdog timeout (120s) for streaming OpenAI-compatible providers (`qwen`, `zai`, `minimax`). */
 export const DEFAULT_SSE_IDLE_TIMEOUT_MS = 120_000;
-const STREAMING_OPENAI_FAMS = new Set<ProviderFamily>(['qwen', 'zai']);
+const STREAMING_OPENAI_FAMS = new Set<ProviderFamily>(['qwen', 'zai', 'minimax']);
 const REASONING_DELTA_FIELDS = ['reasoning_content', 'reasoning'] as const;
 
 export function isDenoRuntime(): boolean {
@@ -908,13 +908,23 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       if (!parsed) return;
       if (parsed.error !== undefined && parsed.error !== null) {
         streamError = parsed;
+        return;
+      }
+      if (extractWrappedProviderError(parsed)) {
+        streamError = parsed;
+        return;
       }
       if (typeof parsed.id === 'string' && parsed.id) streamId = parsed.id;
       if (typeof parsed.model === 'string' && parsed.model) streamModel = parsed.model;
       if (typeof parsed.created === 'number' && Number.isFinite(parsed.created)) {
         streamCreated = parsed.created;
       }
-      if (parsed.usage && typeof parsed.usage === 'object' && !Array.isArray(parsed.usage)) {
+      if (
+        parsed.usage &&
+        typeof parsed.usage === 'object' &&
+        !Array.isArray(parsed.usage) &&
+        Object.keys(parsed.usage as Record<string, unknown>).length > 0
+      ) {
         finalUsage = parsed.usage as Record<string, unknown>;
       }
       const choices = Array.isArray(parsed.choices) ? (parsed.choices as Array<Record<string, unknown>>) : [];
@@ -922,6 +932,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       if (ch0 && typeof ch0 === 'object') {
         if (ch0.error !== undefined && ch0.error !== null) {
           streamError = parsed;
+          return;
         }
         if (typeof ch0.finish_reason === 'string' && ch0.finish_reason) {
           finishReason = ch0.finish_reason;
@@ -934,12 +945,23 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           if (typeof delta.content === 'string' && delta.content.length > 0) {
             contentParts.push(delta.content);
           }
+          let sawReasoning = false;
           for (const rk of REASONING_DELTA_FIELDS) {
             const rv = delta[rk];
             if (typeof rv === 'string' && rv.length > 0) {
-              reasoningChunkCount++;
+              sawReasoning = true;
               break;
             }
+          }
+          if (
+            !sawReasoning &&
+            Array.isArray(delta.reasoning_details) &&
+            delta.reasoning_details.length > 0
+          ) {
+            sawReasoning = true;
+          }
+          if (sawReasoning) {
+            reasoningChunkCount++;
           }
         }
       }
@@ -947,7 +969,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
 
     armIdle();
     try {
-      while (!sawDone) {
+      while (!sawDone && !streamError) {
         if (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && Date.now() >= stepDeadlineMs) {
           deadlineTimedOut = true;
           controller.abort();
@@ -993,18 +1015,22 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           lineBuf = lines.pop() ?? '';
           for (const ln of lines) {
             processSseLine(ln);
-            if (sawDone) break;
+            if (sawDone || streamError) break;
           }
         }
       }
       lineBuf += decoder.decode();
-      if (lineBuf.trim() && !sawDone) {
+      if (lineBuf.trim() && !sawDone && !streamError) {
         for (const ln of lineBuf.split(/\r?\n/)) {
           processSseLine(ln);
+          if (sawDone || streamError) break;
         }
       }
     } finally {
       clearIdle();
+      if (streamError) {
+        reader.cancel().catch(() => {});
+      }
       try {
         reader.releaseLock();
       } catch {
@@ -1025,6 +1051,15 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     if (!sawDone && !finishReason) {
       throw new ProviderResponseError(
         `Provider ${label} premature SSE stream EOF without [DONE] or finish_reason (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, content_chars=${content.length}, elapsed_ms=${Date.now() - attemptStart})`,
+        undefined,
+        false,
+      );
+    }
+    // v0.20.1: if an SSE stream closed with `data: [DONE]` but emitted ZERO visible content
+    // AND `finish_reason: null` (dropped backend decode), treat it as a retryable empty SSE stream.
+    if (!finishReason && content.trim().length === 0) {
+      throw new ProviderResponseError(
+        `Provider ${label} empty SSE stream without finish_reason or content (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, elapsed_ms=${Date.now() - attemptStart})`,
         undefined,
         false,
       );
@@ -1243,7 +1278,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         // `NO_RETRY_ABORT_THRESHOLD_MS` (`120_000`), and premature SSE EOF can arrive after >= 120s
         // of streaming; bypass the generic `noRetryAbortThresholdMs` cap for SSE idle/EOF retries
         // so `effectiveMaxTries` + `capDelayByDeadline(rawDelayMs, stepDeadlineMs)` govern cleanly.
-        const isSseRetryableErr = /idle_stream_timeout|premature SSE stream EOF/i.test(errDetail);
+        const isSseRetryableErr = /idle_stream_timeout|premature SSE stream EOF|empty SSE stream/i.test(errDetail);
         if (!isSseRetryableErr && attemptElapsed >= noRetryAbortThresholdMs) {
           throw rawErrJson
             ? new ProviderResponseError(

@@ -135,16 +135,16 @@ function listTsFiles(dir: string, out: string[] = []): string[] {
 // WK-0: Version 0.20.0, Mirror Parity, Prompt Locks, and Hygiene
 // ============================================================================
 
-test('WK-0: SERVICE_VERSION is 0.20.0, /api/debate/health matches, 44/44 mirror byte-identical, plain csys & operator anchors locked, clean hygiene', async () => {
-  assert.equal(SERVICE_VERSION, '0.20.0');
+test('WK-0: SERVICE_VERSION >= 0.20.0, /api/debate/health matches, 44/44 mirror byte-identical, plain csys & operator anchors locked, clean hygiene', async () => {
+  assert.match(SERVICE_VERSION, /^0\.2\d\.\d+$/);
   const resp = await handleRequest(new Request('https://example.test/api/debate/health'), {
     engineSha: 'wave-k-offline-sha',
   });
   assert.equal(resp.status, 200);
   const json = (await resp.json()) as { ok: boolean; service_version: string; engine_sha: string };
   assert.equal(json.ok, true);
-  assert.equal(json.service_version, '0.20.0');
-  assert.equal(resp.headers.get('x-service-version'), '0.20.0');
+  assert.equal(json.service_version, SERVICE_VERSION);
+  assert.equal(resp.headers.get('x-service-version'), SERVICE_VERSION);
 
   // Plain Challenger csys locked (8866 chars / 583d67a691dd35e7) + both Wave I anchors untouched
   const built = buildInitSystemPrompts({
