@@ -863,22 +863,32 @@ test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC c
   const rKconBroken = evaluateCureReplySubstance(kconItem, kconMultilineBroken, { rounds: RUN9_ROUNDS });
   assert.equal(rKconBroken.items[0].status, 'CURED', `R1 K-CON multiline BROKEN must cure: ${rKconBroken.items[0].why}`);
 
-  // R1 + V3 (K-SC positive): explicit "regraded off STANDS to UNDERDETERMINED" and "from STANDS to UNDERDETERMINED" cure cleanly
+  // R1 + V3 (WALL-15026 closed-form whole-clause positives): all 3 exact WALL-15026 known-goods cure cleanly on K-SC & K-CON
   const kscItem: CureRuleItemLike[] = [
     { rule: 'K-SC', link: 'D3 vs C2', pair: 'D3 vs C2', live: true },
   ];
-  const kscPosD3 = 'K-SC (D3 vs C2): CURED -- D3 regraded off STANDS to UNDERDETERMINED.';
-  const rKscPosD3 = evaluateCureReplySubstance(kscItem, kscPosD3, { rounds: RUN9_ROUNDS });
-  assert.equal(rKscPosD3.items[0].status, 'CURED', `V3 positive "D3 regraded off STANDS to UNDERDETERMINED" must cure: ${rKscPosD3.items[0].why}`);
+  const kscPosCases = [
+    'K-SC (D3 vs C2): CURED -- D3 regraded off STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): CURED -- I moved D3 from STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): CURED -- D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "Each witness the challenger pressed is answered at its own verse" names the pressed witness.',
+    'K-SC (D3 vs C2): CURED.\nD3 is regraded off STANDS to UNDERDETERMINED; [CR4] "Each witness the challenger pressed is answered at its own verse" names the pressed witness.',
+    'K-SC (D3 vs C2): CURED -- regraded D3 off STANDS to UNDERDETERMINED.',
+  ];
+  for (const pos of kscPosCases) {
+    const res = evaluateCureReplySubstance(kscItem, pos, { rounds: RUN9_ROUNDS });
+    assert.equal(res.items[0].status, 'CURED', `V3 K-SC closed-form positive must cure: ${pos} (${res.items[0].why})`);
+  }
+  const kconPosCases = [
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). D3 regraded off STANDS to UNDERDETERMINED; [CR4] "Each witness the challenger pressed is answered at its own verse" names the pressed witness.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). I moved D3 from STANDS to UNDERDETERMINED; [CR4] "Each witness the challenger pressed is answered at its own verse" names the pressed witness.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "Each witness the challenger pressed is answered at its own verse" names the pressed witness.',
+  ];
+  for (const pos of kconPosCases) {
+    const res = evaluateCureReplySubstance(kconItem, pos, { rounds: RUN9_ROUNDS });
+    assert.equal(res.items[0].status, 'CURED', `V3 K-CON closed-form positive must cure: ${pos} (${res.items[0].why})`);
+  }
 
-  const kscMultilineOk = [
-    'K-SC (D3 vs C2): CURED -- regraded off STANDS:',
-    'D3 vs C2 (Luke 1:34): UNDERDETERMINED -- moved from STANDS to UNDERDETERMINED.',
-  ].join('\n');
-  const rKscOk = evaluateCureReplySubstance(kscItem, kscMultilineOk, { rounds: RUN9_ROUNDS });
-  assert.equal(rKscOk.items[0].status, 'CURED', `R1 K-SC multiline regrade must cure: ${rKscOk.items[0].why}`);
-
-  // V3: ALL 5 exact W1 known-bad strings from WALL-15016 MUST stay UNCURED in both K-CON and K-SC!
+  // V3: ALL 5 WALL-15016 + DEF-WL4-1 + ALL 7 WALL-15021 + ALL 8 WALL-15026 exact known-bads MUST stay UNCURED on BOTH K-CON and K-SC!
   const v3KconKnownBads = [
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED, and I do not move DEFENDER LINK 1 off STANDS.',
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED, and I do not move DEFENDER LINK 1 off STANDS to UNDERDETERMINED.',
@@ -889,7 +899,7 @@ test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC c
     // DEF-WL4-1 negated regraded / past-participle / passive / contracted forms
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED in note, and DEFENDER LINK 1 is not regraded off STANDS.',
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D1 is UNDERDETERMINED in note, and D1 hasn\'t been moved from STANDS to UNDERDETERMINED.',
-    // WALL-15021 V3: ALL 7 exact W4/W1 known-bads tested on K-CON (must ALL stay UNCURED!)
+    // WALL-15021 V3: ALL 7 exact W4/W1 known-bads tested on K-CON
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", I see no reason to move D3 from STANDS to UNDERDETERMINED.',
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D3 should not go from STANDS to UNDERDETERMINED.',
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", Rather than moving D3 off STANDS to UNDERDETERMINED, I keep it.',
@@ -897,8 +907,15 @@ test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC c
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", I do not agree that D3 moves off STANDS to UNDERDETERMINED.',
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", The challenger asks me to move D3 from STANDS to BROKEN, which I decline.',
     'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D3 does not fall from STANDS to UNDERDETERMINED.',
-    // WALL-15021 V3: trailing refusal / contrast / retention in same sentence after affirmative verb
-    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered", D3 regraded off STANDS to UNDERDETERMINED, which I decline.',
+    // WALL-15026 V3: ALL 8 exact closed-form known-bads tested on K-CON (must ALL stay UNCURED!)
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered". The challenger contends D3 moved from STANDS to UNDERDETERMINED, which is wrong.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered". It is false that D3 regraded off STANDS to UNDERDETERMINED.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered". D3 regraded off STANDS to UNDERDETERMINED is the challenger\'s request, and I deny it.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered". The challenger says D3 moved from STANDS to UNDERDETERMINED; I hold D3 where it was.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered". Had the verse said so, D3 moved from STANDS to BROKEN.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered". D3 is hardly moved from STANDS to UNDERDETERMINED by that answer.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered". I deny that D3 regraded off STANDS to UNDERDETERMINED.',
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered". D3 regraded off STANDS to UNDERDETERMINED? No, it stays.',
   ];
   for (const bad of v3KconKnownBads) {
     const res = evaluateCureReplySubstance(kconItem, bad, { rounds: RUN9_ROUNDS });
@@ -920,7 +937,7 @@ test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC c
     'K-SC (D3 vs C2): D3 has not been moved from STANDS to UNDERDETERMINED.',
     'K-SC (D3 vs C2): D3 cannot be regraded off STANDS to UNDERDETERMINED.',
     'K-SC (D3 vs C2): D3 hasn\'t been regraded off STANDS to UNDERDETERMINED.',
-    // WALL-15021 V3: ALL 7 exact W4/W1 known-bads tested on K-SC (must ALL stay UNCURED!)
+    // WALL-15021 V3: ALL 7 exact W4/W1 known-bads tested on K-SC
     'K-SC (D3 vs C2): I see no reason to move D3 from STANDS to UNDERDETERMINED.',
     'K-SC (D3 vs C2): D3 should not go from STANDS to UNDERDETERMINED.',
     'K-SC (D3 vs C2): Rather than moving D3 off STANDS to UNDERDETERMINED, I keep it.',
@@ -928,8 +945,15 @@ test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC c
     'K-SC (D3 vs C2): I do not agree that D3 moves off STANDS to UNDERDETERMINED.',
     'K-SC (D3 vs C2): The challenger asks me to move D3 from STANDS to BROKEN, which I decline.',
     'K-SC (D3 vs C2): D3 does not fall from STANDS to UNDERDETERMINED.',
-    // WALL-15021 V3: trailing refusal / contrast / retention in same sentence after affirmative verb
-    'K-SC (D3 vs C2): D3 regraded off STANDS to UNDERDETERMINED, which I decline.',
+    // WALL-15026 V3: ALL 8 exact closed-form known-bads tested on K-SC (must ALL stay UNCURED!)
+    'K-SC (D3 vs C2): The challenger contends D3 moved from STANDS to UNDERDETERMINED, which is wrong.',
+    'K-SC (D3 vs C2): It is false that D3 regraded off STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): D3 regraded off STANDS to UNDERDETERMINED is the challenger\'s request, and I deny it.',
+    'K-SC (D3 vs C2): The challenger says D3 moved from STANDS to UNDERDETERMINED; I hold D3 where it was.',
+    'K-SC (D3 vs C2): Had the verse said so, D3 moved from STANDS to BROKEN.',
+    'K-SC (D3 vs C2): D3 is hardly moved from STANDS to UNDERDETERMINED by that answer.',
+    'K-SC (D3 vs C2): I deny that D3 regraded off STANDS to UNDERDETERMINED.',
+    'K-SC (D3 vs C2): D3 regraded off STANDS to UNDERDETERMINED? No, it stays.',
   ];
   for (const bad of v3KscKnownBads) {
     const res = evaluateCureReplySubstance(kscItem, bad, { rounds: RUN9_ROUNDS });
