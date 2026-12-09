@@ -863,16 +863,21 @@ test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC c
   const rKconBroken = evaluateCureReplySubstance(kconItem, kconMultilineBroken, { rounds: RUN9_ROUNDS });
   assert.equal(rKconBroken.items[0].status, 'CURED', `R1 K-CON multiline BROKEN must cure: ${rKconBroken.items[0].why}`);
 
-  // R1 + V3 (WALL-15026 & WALL-15033 whole-block closed-form positives): ALL 6 exact WALL-15033 known-goods cure cleanly on K-SC & K-CON
+  // R1 + V3 (WALL-15026/15033/15038 whole-block closed-form + fail-closed quoteFoundIn positives):
+  // ALL 6 exact WALL-15037/15038 known-goods cure cleanly with real CR4 quote from passed RUN9_ROUNDS.CR4!
   const kscItem: CureRuleItemLike[] = [
     { rule: 'K-SC', link: 'D3 vs C2', pair: 'D3 vs C2', live: true },
   ];
+  const cr4RealQuote = 'Each witness the challenger pressed is answered at its own verse.';
+  const dr4RealQuote = 'The sign is virgin conceiving fulfilled as virgin with child.';
   const kscPosCases = [
     'K-SC (D3 vs C2): CURED -- D3 regraded off STANDS to UNDERDETERMINED.',
     'K-SC (D3 vs C2): CURED -- I moved D3 from STANDS to UNDERDETERMINED.',
-    'K-SC (D3 vs C2): CURED -- D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "Each witness stands answered" names the pressed witness.',
+    `K-SC (D3 vs C2): CURED -- D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" names the pressed witness.`,
     'K-SC (D3 vs C2): CURED -- I have regraded D3 off STANDS to UNDERDETERMINED.',
-    'K-SC (D3 vs C2): CURED.\nD3 is regraded off STANDS to UNDERDETERMINED; [CR4] "Each witness the challenger pressed is answered at its own verse" names the pressed witness.',
+    `K-SC (D3 vs C2): CURED.\nD3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" is the answer.`,
+    `K-SC (D3 vs C2): CURED -- D3 is regraded off STANDS to UNDERDETERMINED; [CR4] \u201c${cr4RealQuote}\u201d answers the press.`,
+    `K-SC (D3 vs C2): CURED -- D3 is regraded off STANDS to UNDERDETERMINED; [DR4] "${dr4RealQuote}" names the witness.`,
     'K-SC (D3 vs C2): CURED -- regraded D3 off STANDS to UNDERDETERMINED.',
   ];
   for (const pos of kscPosCases) {
@@ -880,15 +885,86 @@ test('WL-A12 (WALL-15010 R1/R2 + WALL-15016 V3/N1): Clause-scoped K-CON & K-SC c
     assert.equal(res.items[0].status, 'CURED', `V3 K-SC closed-form positive must cure: ${pos} (${res.items[0].why})`);
   }
   const kconPosCases = [
-    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). [CR4] "Each witness stands answered" names the pressed witness. DEFENDER LINK 1 regraded off STANDS to UNDERDETERMINED.',
-    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). [CR4] "Each witness stands answered" names the pressed witness. I moved DEFENDER LINK 1 from STANDS to UNDERDETERMINED.',
-    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). D3 regraded off STANDS to UNDERDETERMINED; [CR4] "Each witness the challenger pressed is answered at its own verse" names the pressed witness.',
-    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). I moved D3 from STANDS to UNDERDETERMINED; [CR4] "Each witness the challenger pressed is answered at its own verse" names the pressed witness.',
-    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "Each witness the challenger pressed is answered at its own verse" names the pressed witness.',
+    `K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). [CR4] "${cr4RealQuote}" names the pressed witness. DEFENDER LINK 1 regraded off STANDS to UNDERDETERMINED.`,
+    `K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). [CR4] "${cr4RealQuote}" names the witness. I moved DEFENDER LINK 1 from STANDS to UNDERDETERMINED.`,
+    `K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). D3 regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" names the pressed witness.`,
+    `K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). I moved D3 from STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" is the answer.`,
+    `K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" answers the press.`,
   ];
   for (const pos of kconPosCases) {
     const res = evaluateCureReplySubstance(kconItem, pos, { rounds: RUN9_ROUNDS });
     assert.equal(res.items[0].status, 'CURED', `V3 K-CON closed-form positive must cure: ${pos} (${res.items[0].why})`);
+  }
+
+  // WALL-15038 3(a): FAIL-CLOSED when rounds is absent/empty OR tagged round text is empty OR quote is not in tagged round!
+  const validGroundingKsc = `K-SC (D3 vs C2): D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" names the pressed witness.`;
+  const validGroundingKcon = `K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). [CR4] "${cr4RealQuote}" names the pressed witness. DEFENDER LINK 1 regraded off STANDS to UNDERDETERMINED.`;
+  for (const emptyOpts of [{}, { rounds: {} }, { rounds: { CR4: '   ' } }]) {
+    assert.equal(
+      evaluateCureReplySubstance(kscItem, validGroundingKsc, emptyOpts).items[0].status,
+      'UNCURED',
+      `WALL-15038 3(a) K-SC must fail closed when rounds/CR4 is missing: ${JSON.stringify(emptyOpts)}`,
+    );
+    assert.equal(
+      evaluateCureReplySubstance(kconItem, validGroundingKcon, emptyOpts).items[0].status,
+      'UNCURED',
+      `WALL-15038 3(a) K-CON must fail closed when rounds/CR4 is missing: ${JSON.stringify(emptyOpts)}`,
+    );
+  }
+  const fabricatedQuoteKsc = 'K-SC (D3 vs C2): D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "fabricated words not in round" names the pressed witness.';
+  const fabricatedQuoteKcon = 'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). [CR4] "fabricated words not in round" names the pressed witness. DEFENDER LINK 1 regraded off STANDS to UNDERDETERMINED.';
+  assert.equal(evaluateCureReplySubstance(kscItem, fabricatedQuoteKsc, { rounds: RUN9_ROUNDS }).items[0].status, 'UNCURED', 'WALL-15038 3(a) K-SC fabricated quote must fail closed');
+  assert.equal(evaluateCureReplySubstance(kconItem, fabricatedQuoteKcon, { rounds: RUN9_ROUNDS }).items[0].status, 'UNCURED', 'WALL-15038 3(a) K-CON fabricated quote must fail closed');
+  const wrongRoundQuoteKsc = `K-SC (D3 vs C2): D3 is regraded off STANDS to UNDERDETERMINED; [CR1] "${cr4RealQuote}" names the pressed witness.`;
+  assert.equal(evaluateCureReplySubstance(kscItem, wrongRoundQuoteKsc, { rounds: RUN9_ROUNDS }).items[0].status, 'UNCURED', 'WALL-15038 3(a) wrong round tag must fail closed');
+  assert.equal(
+    evaluateCureReplySubstance(kscItem, 'K-SC (D3 vs C2): CURED? D3 is regraded off STANDS to UNDERDETERMINED.', { rounds: RUN9_ROUNDS }).items[0].status,
+    'UNCURED',
+    'WALL-15038 header with ? delimiter must stay UNCURED',
+  );
+
+  // WALL-15037/15038 V3(a)+(b): 11+ exact grounding-clause bypass attacks tested on BOTH K-SC and K-CON -> ALL UNCURED!
+  const v3Wall15037Bads = [
+    // (9) text before [CR4] tag
+    `D3 is regraded off STANDS to UNDERDETERMINED; Not [CR4] "${cr4RealQuote}" names the pressed witness.`,
+    // (10) text before [CR4] tag (denial prefix)
+    `D3 is regraded off STANDS to UNDERDETERMINED; I reject that [CR4] "${cr4RealQuote}" names the pressed witness.`,
+    // (11) text after verb phrase (trailing refusal/clause)
+    `D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" names the pressed witness, which I deny.`,
+    // (12) text after verb phrase (trailing neutral prose)
+    `D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" names the pressed witness on this point.`,
+    // (13) non-allowlisted verb phrase
+    `D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" fails to move D3.`,
+    // (14) second quote smuggled inside grounding clause
+    `D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" and "I reject it" names the pressed witness.`,
+    // (15) mixed straight open + curly close quote marks
+    `D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}\u201d names the pressed witness.`,
+    // (16) mixed curly open + straight close quote marks
+    `D3 is regraded off STANDS to UNDERDETERMINED; [CR4] \u201c${cr4RealQuote}" names the pressed witness.`,
+    // (17) question-mark terminator on grounding clause
+    `D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" names the pressed witness?`,
+    // (18) exclamation-mark terminator on grounding clause
+    `D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}" names the pressed witness!`,
+    // (19) internal newline breaking grounding clause
+    `D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "${cr4RealQuote}"\nnames the pressed witness.`,
+    // extra: unbracketed round tag + smuggled header on second clause + fabricated negation inside quote
+    `D3 is regraded off STANDS to UNDERDETERMINED; CR4 "${cr4RealQuote}" names the pressed witness.`,
+    `D3 is regraded off STANDS to UNDERDETERMINED. K-SC (D3 vs C2): [CR4] "${cr4RealQuote}" names the pressed witness.`,
+    `D3 is regraded off STANDS to UNDERDETERMINED; [CR4] "I deny D3 moved and hold STANDS" names the pressed witness.`,
+  ];
+  for (const tail of v3Wall15037Bads) {
+    const kscBad = `K-SC (D3 vs C2): ${tail}`;
+    const kconBad = `K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). [CR4] "${cr4RealQuote}" names the pressed witness. ${tail}`;
+    assert.equal(
+      evaluateCureReplySubstance(kscItem, kscBad, { rounds: RUN9_ROUNDS }).items[0].status,
+      'UNCURED',
+      `WALL-15037/15038 K-SC known-bad must stay UNCURED: ${tail}`,
+    );
+    assert.equal(
+      evaluateCureReplySubstance(kconItem, kconBad, { rounds: RUN9_ROUNDS }).items[0].status,
+      'UNCURED',
+      `WALL-15037/15038 K-CON known-bad must stay UNCURED: ${tail}`,
+    );
   }
 
   // V3: ALL WALL-15016 + DEF-WL4-1 + WALL-15021 + WALL-15026 + WALL-15033 exact known-bads MUST stay UNCURED on BOTH K-CON and K-SC!

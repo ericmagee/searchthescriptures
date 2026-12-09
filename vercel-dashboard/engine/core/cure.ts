@@ -3184,12 +3184,16 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // WALL-15016/15021/15026/15033 V3:
-    // (i) Keep quoted spans IN PLACE while splitting clauses and testing closed-form regrades, then
-    //     run `drvStripQ` + `STANDS WITHOUT IT` / `not STANDS` / `no longer STANDS` afterward.
+    // WALL-15016..15038 V3:
+    // (i) Keep quoted spans IN PLACE while splitting clauses and testing closed-form regrades/grounding,
+    //     then run `drvStripQ` + `STANDS WITHOUT IT` / `not STANDS` / `no longer STANDS` afterward.
     // (ii) Strip closed-form affirmative regrade clauses (`Patterns A/B/C`, ending in `.`/`;`/`\n`/EOF,
-    //     zero disqualifier words) ONLY when EVERY non-empty clause in the matched cure block is
-    //     header-only, a closed-form affirmative regrade, or a grounding clause (`[CR/DR1-4]` + quote).
+    //     zero disqualifier words) ONLY when EVERY non-empty clause in the matched cure block is:
+    //     - header-only (first clause only), OR
+    //     - a closed-form affirmative regrade clause, OR
+    //     - an exact closed-form grounding clause (`CLOSED_GROUNDING_CLAUSE_RE`) whose quoted span
+    //       passes `quoteFoundIn(quote, rounds[tag])` FAIL-CLOSED (returns false when `rounds` or the
+    //       tagged round text is missing/empty).
     //     If ANY clause in the block fails the allowlist, strip ZERO regrade clauses in the block.
     const v3Verb = '(?:regraded|moved|changed|shifted|downgraded|updated|revised)';
     const v3Target = '(?:(?:DEFENDER|CHALLENGER)\\s+)?(?:LINK\\s+\\d+|PREMISE\\s+\\d+|[DC]\\d+|it)';
@@ -3206,6 +3210,8 @@ export function evaluateCureReplySubstance(
       `^${v3Verb}\\s+${v3Target}\\s+(?:off|from)\\s+STANDS\\s+to\\s+${v3Grade}$`,
       'i',
     );
+    const CLOSED_GROUNDING_CLAUSE_RE =
+      /^\[(CR|DR)([1-4])\]\s*(?:"([^"\r\n]+)"|\u201c([^\u201d\r\n]+)\u201d)\s+(?:names the pressed witness|names the witness|is the answer|answers the press)\s*[.;]?$/;
     const clauseHeaderPrefixRe =
       /^(?:[-\u2022]\s*)?(?:(?:K-SC|K-CON)\s*(?:\([^)\n]*\))?\s*(?::|--|\u2014)\s*)?(?:CURED\s*(?:--|\u2014|:)\s*)?/i;
     const sentenceDisqualifierRe =
@@ -3250,14 +3256,15 @@ export function evaluateCureReplySubstance(
       if (cur.length > 0) res.push({ body: cur, delim: '' });
       return res;
     };
-    const stripSafeStandsMentions = (rawBlock: string): string => {
-      const clauses = splitClausesOutsideQuotes(rawBlock).map(({ body, delim }) => {
+    const stripSafeStandsMentions = (rawBlock: string, roundsMap?: DebateRoundsMap | null): string => {
+      const clauses = splitClausesOutsideQuotes(rawBlock).map(({ body, delim }, idx) => {
         const trimmed = body.trim();
-        const isHeaderOnly =
-          trimmed.length === 0 ||
-          trimmed.replace(clauseHeaderPrefixRe, '').replace(/^CURED$/i, '').trim() === '';
+        const coreClause = idx === 0 ? trimmed.replace(clauseHeaderPrefixRe, '').trim() : trimmed;
         const allowedEnd = delim === '' || delim === '.' || delim === ';' || delim === '\n';
-        const coreClause = trimmed.replace(clauseHeaderPrefixRe, '').trim();
+        const isHeaderOnly =
+          allowedEnd &&
+          (trimmed.length === 0 ||
+            (idx === 0 && coreClause.replace(/^CURED$/i, '').trim() === ''));
         const disqProbe = body.replace(/\bNOT\s+HELD\b/gi, ' ');
         const isClosedRegrade =
           allowedEnd &&
@@ -3266,13 +3273,22 @@ export function evaluateCureReplySubstance(
             closedRegradeB.test(coreClause) ||
             closedRegradeC.test(coreClause)) &&
           !sentenceDisqualifierRe.test(disqProbe);
-        const isGrounding =
-          allowedEnd &&
-          /\b(?:CR|DR)[1-4]\b/i.test(body) &&
-          /["\u201c][^"\u201d\n]{3,}["\u201d]/.test(body) &&
-          !/\b(?:false|wrong|den(?:y|ies|ied|ying)|declin(?:e|es|ed|ing)|refus(?:e|es|ed|ing)|reject(?:s|ed|ing)?|disagree(?:s|d|ing)?|keep(?:s|ing)?|kept|leav(?:e|es|ing)|left|stay(?:s|ed|ing)?|remain(?:s|ed|ing)?|hold(?:s|ing)?\s+(?:[DC]\d+|LINK\s+\d+|it))\b/i.test(
-            drvStripQ(body),
-          );
+        let isGrounding = false;
+        if (allowedEnd) {
+          const gm = coreClause.match(CLOSED_GROUNDING_CLAUSE_RE);
+          if (gm) {
+            const rdKey = `${gm[1]}${gm[2]}` as keyof DebateRoundsMap;
+            const extractedQuote = gm[3] ?? gm[4] ?? '';
+            const roundText = roundsMap ? roundsMap[rdKey] : undefined;
+            if (
+              typeof roundText === 'string' &&
+              roundText.trim().length > 0 &&
+              quoteFoundIn(extractedQuote, roundText)
+            ) {
+              isGrounding = true;
+            }
+          }
+        }
         return { body, delim, isHeaderOnly, isClosedRegrade, isGrounding };
       });
       const allClausesAllowed = clauses.every(
@@ -3286,12 +3302,12 @@ export function evaluateCureReplySubstance(
         .replace(/\b(?:not|no\s+longer)\s+STANDS\b/gi, ' ');
     };
 
-    // K-SC (LIB[1257..1261] + WALL-15010 R1 + WALL-15016..15033 V3: whole-block closed-form allowlist no-STANDS check)
+    // K-SC (LIB[1257..1261] + WALL-15010 R1 + WALL-15016..15038 V3: whole-block closed-form allowlist no-STANDS check)
     if (rule === 'K-SC') {
       const kscFullBlock = matchedBlock?.body_lines?.length
         ? [matchedBlock.header, ...matchedBlock.body_lines].join('\n')
         : activeLine;
-      const kscStripped = stripSafeStandsMentions(kscFullBlock);
+      const kscStripped = stripSafeStandsMentions(kscFullBlock, rounds);
       const hasAffirmativeStandsClause = /\bSTANDS\b/i.test(kscStripped);
       const kscClauses = splitClausesOutsideQuotes(kscFullBlock)
         .map(cl => cl.body.trim())
@@ -3359,8 +3375,8 @@ export function evaluateCureReplySubstance(
         /CONTRADICTION\s*(?:--|\u2014)\s*(?:DEFENDER|CHALLENGER)\s*(?:--|\u2014)\s*EARLIER\s*\((?:[^)"\u201c\u201d]|"[^"]*"|\u201c[^\u201d]*\u201d)*\)\s*(?:--|\u2014)\s*LATER\s*\((?:[^)"\u201c\u201d]|"[^"]*"|\u201c[^\u201d]*\u201d)*\)/gi,
         ' ',
       );
-      // WALL-15010 G4 + WALL-15033 V3(i)+(ii): run whole-block closed-form strip BEFORE drvStripQ on `withoutConEcho`
-      const leavesLinkStands = /\bSTANDS\b/i.test(stripSafeStandsMentions(withoutConEcho));
+      // WALL-15010 G4 + WALL-15033/15038 V3(a)+(b): run whole-block closed-form strip with fail-closed `rounds` BEFORE drvStripQ
+      const leavesLinkStands = /\bSTANDS\b/i.test(stripSafeStandsMentions(withoutConEcho, rounds));
       // WALL-15016 V6: check `withoutConEcho` (not raw `activeLine`) so echoing the contradiction header cannot satisfy NOT HELD
       const groundedNotHeld = /\bNOT\s+HELD\b/i.test(activeLine) && hasRoundAndQuote(withoutConEcho);
       const explicitUnderdetermined =
