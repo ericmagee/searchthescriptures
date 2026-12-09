@@ -1210,3 +1210,329 @@ test('WJ-7 (WALL-14903 F1): PANEL_RESERVE_SUB enforces 720s stepDeadlineMs acros
     console.warn = origWarn;
   }
 });
+
+// ============================================================================
+// WJ-8 (WALL-14908 F2): 4-Seat stageAltAccept Probe (ergo, glm54, glm slow 429s + neon ACCEPT)
+// ============================================================================
+
+test('WJ-8 (WALL-14908 F2): stageAltAccept yields ALT_ACCEPT on step_deadline_exceeded without disqualifying cut/uncalled seats, then seats neon in Step 2', async () => {
+  const origDateNow = Date.now;
+  const origWarn = console.warn;
+  console.warn = () => {};
+
+  try {
+    let fakeNow = 1_733_900_000_000;
+    Date.now = () => fakeNow;
+    const step1Start = fakeNow;
+    let currentStep = 1;
+    let glmAttemptsStep1 = 0;
+    const wireCalls: Array<{ step: number; url: string; model: string }> = [];
+
+    const liveLlm = createLiveLlmTransport({
+      endpoints: {
+        bedrock: {
+          url: 'https://bedrock-runtime.us-east-1.amazonaws.com/model/{model}/converse',
+          apiKey: 'bedrock-test-key',
+        },
+        zai: {
+          url: 'https://api.z.ai/api/paas/v4/chat/completions',
+          apiKey: 'zai-test-key',
+        },
+        gemini: {
+          url: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+          apiKey: 'gemini-test-key',
+        },
+      },
+      sleepImpl: async ms => {
+        fakeNow += ms;
+      },
+      fetchImpl: (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        const model = String(
+          body.model ||
+            (url.includes('bedrock')
+              ? 'amazon.ergo-v1:0'
+              : url.includes('generativelanguage')
+                ? 'gemini-4-neon'
+                : 'unknown'),
+        );
+        wireCalls.push({ step: currentStep, url, model });
+
+        // ergo (bedrock): 4x HTTP 429 Retry-After: 60 (184s total -> real non-deadline exhaustion)
+        if (url.includes('bedrock')) {
+          fakeNow += 1_000;
+          return new Response(JSON.stringify({ message: 'Too many tokens' }), {
+            status: 429,
+            headers: { 'content-type': 'application/json', 'retry-after': '60' },
+          });
+        }
+        // glm54 (zai): 4x HTTP 429 Retry-After: 60 (184s total -> real non-deadline exhaustion)
+        if (model === 'glm-5.4') {
+          fakeNow += 1_000;
+          return new Response(JSON.stringify({ message: 'Too many requests' }), {
+            status: 429,
+            headers: { 'content-type': 'application/json', 'retry-after': '60' },
+          });
+        }
+        // glm (zai): Step 1 slow 429s hit 720s step_deadline_exceeded mid-call; Step 2 fails fast with HTTP 400
+        if (model === 'glm-5.3') {
+          if (currentStep === 1) {
+            glmAttemptsStep1++;
+            fakeNow += glmAttemptsStep1 <= 2 ? 100_000 : 25_000;
+            return new Response(JSON.stringify({ message: 'Too many requests' }), {
+              status: 429,
+              headers: { 'content-type': 'application/json', 'retry-after': '60' },
+            });
+          }
+          fakeNow += 1_000;
+          return new Response(JSON.stringify({ error: { message: 'HTTP 400 bad request' } }), {
+            status: 400,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        // neon (gemini): accepts posture cleanly!
+        if (url.includes('generativelanguage')) {
+          fakeNow += 2_000;
+          return new Response(
+            JSON.stringify({
+              candidates: [
+                {
+                  content: { role: 'model', parts: [{ text: 'I ACCEPT THIS POSTURE.' }] },
+                  finishReason: 'STOP',
+                },
+              ],
+              usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 10 },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        throw new Error(`Unexpected fetch URL: ${url}`);
+      }) as typeof fetch,
+    });
+
+    const { transports: baseMock } = createMockTransports();
+    const transports: OrchestratorTransports = { ...baseMock, llm: liveLlm };
+
+    const qwenOut = makeSavedPanelOutcome('qwen4max', 'qwen', 'qwen4-max');
+    const chatgptOut = makeSavedPanelOutcome('chatgpt', 'openai', 'gpt-6.1-terra');
+    const removedSol: JudgeSeatOutcome = {
+      ...makeSavedPanelOutcome('sol', 'openai', 'gpt-6.1-sol'),
+      removed: true,
+      removed_reason: 'drv_uncured=1',
+    };
+
+    let cp = makeLegacyReserveSubCheckpoint({
+      stage_cursor: 'ALTERNATE_PASS_1',
+      panel_judgments: [qwenOut, removedSol, chatgptOut],
+      pending_panel_sub: null,
+      seats: {
+        ...makeLegacyReserveSubCheckpoint().seats!,
+        reserve: makeSeat('ergo', 'bedrock', 'amazon/ergo-1.0', 131072),
+        alternates: [
+          makeSeat('glm54', 'zai', 'z-ai/glm-5.4', 943718),
+          makeSeat('glm', 'zai', 'z-ai/glm-5.3', 131072),
+          makeSeat('neon', 'gemini', 'gemini-4-neon', 131072),
+        ],
+      },
+    });
+
+    // Step 1: ergo (184s fail) + glm54 (184s fail) + glm cut by step_deadline_exceeded (<= 720s)
+    currentStep = 1;
+    cp = await stepDebate(cp, transports);
+    const step1Elapsed = fakeNow - step1Start;
+
+    assert.ok(step1Elapsed <= PANEL_RESERVE_SUB_STEP_BUDGET_MS, `Step 1 must finish <= 720s; got ${step1Elapsed}ms`);
+    assert.equal(cp.stage_cursor, 'ALT_ACCEPT', 'Must yield ALT_ACCEPT (NOT drop to SCORE_PANEL)');
+    assert.equal(cp.posture_accepted.ergo, false);
+    assert.equal(cp.posture_accepted.glm54, false);
+    assert.equal(cp.posture_accepted.glm, undefined, 'Cut seat glm must remain UNSET (not false)');
+    assert.equal(cp.posture_accepted.neon, undefined, 'Uncalled seat neon must remain UNSET (not false)');
+    assert.equal(
+      wireCalls.filter(c => c.step === 1 && c.url.includes('generativelanguage')).length,
+      0,
+      'neon must NOT be called after Step 1 breaks on step_deadline_exceeded',
+    );
+    const triedSeatsStep1 = (cp.enforcer_state?.alt_tried || []).map(e => (e as { seat?: string }).seat);
+    assert.deepEqual(triedSeatsStep1, ['ergo', 'glm54'], 'Only real failed seats belong in alt_tried');
+    const skipNotesStep1 = cp.enforcer_state?.review_notes || [];
+    assert.ok(skipNotesStep1.some(n => n.includes('ALT POSTURE SKIP -- seat=ergo;')));
+    assert.ok(skipNotesStep1.some(n => n.includes('ALT POSTURE SKIP -- seat=glm54;')));
+    assert.ok(!skipNotesStep1.some(n => n.includes('seat=glm;')), 'Cut seat glm must have NO ALT POSTURE SKIP note');
+    assert.ok(!skipNotesStep1.some(n => n.includes('seat=neon;')), 'Uncalled seat neon must have NO ALT POSTURE SKIP note');
+    assert.ok(cp.stage_times?.ALT_ACCEPT_TRY_1, 'Step 1 must record ALT_ACCEPT_TRY_1');
+
+    // Reload checkpoint across Vercel Fluid boundary
+    cp = JSON.parse(JSON.stringify(cp)) as DebateCheckpoint;
+
+    // Step 2: fresh ALT_ACCEPT skips ergo/glm54, tries glm (real HTTP 400), calls neon -> ACCEPT -> ALT_JUDGE!
+    currentStep = 2;
+    cp = await stepDebate(cp, transports);
+    assert.equal(cp.stage_cursor, 'ALT_JUDGE');
+    assert.equal(cp.posture_accepted.glm, false);
+    assert.equal(cp.posture_accepted.neon, true);
+    assert.deepEqual(
+      (cp.active_alt_pass?.pool || []).map(p => p.seat),
+      ['neon'],
+    );
+    assert.equal(
+      wireCalls.filter(c => c.step === 2 && (c.url.includes('bedrock') || c.model === 'glm-5.4')).length,
+      0,
+      'Step 2 must not re-call already-failed ergo or glm54',
+    );
+    assert.ok(cp.stage_times?.ALT_ACCEPT_TRY_1 && cp.stage_times?.ALT_ACCEPT_TRY_2);
+  } finally {
+    Date.now = origDateNow;
+    console.warn = origWarn;
+  }
+});
+
+// ============================================================================
+// WJ-9 (WALL-14908 F2): Partial Acceptance Before Deadline (need = 2) Preserves Seat 1 at Zero Cost
+// ============================================================================
+
+test('WJ-9 (WALL-14908 F2): stageAltAccept with need=2 preserves accepted seat 1 across ALT_ACCEPT yield and reuses it at zero LLM cost in Step 2', async () => {
+  const origDateNow = Date.now;
+  const origWarn = console.warn;
+  console.warn = () => {};
+
+  try {
+    let fakeNow = 1_733_950_000_000;
+    Date.now = () => fakeNow;
+    const step1Start = fakeNow;
+    let currentStep = 1;
+    const wireCalls: Array<{ step: number; url: string; model: string }> = [];
+
+    const liveLlm = createLiveLlmTransport({
+      endpoints: {
+        bedrock: {
+          url: 'https://bedrock-runtime.us-east-1.amazonaws.com/model/{model}/converse',
+          apiKey: 'bedrock-test-key',
+        },
+        zai: {
+          url: 'https://api.z.ai/api/paas/v4/chat/completions',
+          apiKey: 'zai-test-key',
+        },
+      },
+      sleepImpl: async ms => {
+        fakeNow += ms;
+      },
+      fetchImpl: (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        const model = String(body.model || (url.includes('bedrock') ? 'amazon.ergo-v1:0' : 'unknown'));
+        wireCalls.push({ step: currentStep, url, model });
+
+        if (url.includes('bedrock')) {
+          // Seat 1 (ergo) accepts posture after 660s (leaving 60s in Step 1 budget)
+          fakeNow += 660_000;
+          return new Response(
+            JSON.stringify({
+              output: { message: { role: 'assistant', content: [{ text: 'I ACCEPT THIS POSTURE.' }] } },
+              stopReason: 'end_turn',
+              usage: { inputTokens: 250, outputTokens: 12 },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        if (model === 'glm-5.4') {
+          if (currentStep === 1) {
+            // Seat 2 hits HTTP 429 Retry-After: 60 near 720s deadline -> capped + step_deadline_exceeded!
+            fakeNow += 1_000;
+            return new Response(JSON.stringify({ message: 'Too many requests' }), {
+              status: 429,
+              headers: { 'content-type': 'application/json', 'retry-after': '60' },
+            });
+          }
+          // Step 2: fresh budget -> glm54 accepts cleanly!
+          fakeNow += 2_000;
+          return new Response(
+            JSON.stringify({
+              id: 'zai-wj9-ok',
+              model: 'glm-5.4',
+              choices: [{ index: 0, message: { role: 'assistant', content: 'I ACCEPT THIS POSTURE.' }, finish_reason: 'stop' }],
+              usage: { prompt_tokens: 210, completion_tokens: 10 },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        throw new Error(`Unexpected call: ${url} (${model})`);
+      }) as typeof fetch,
+    });
+
+    const { transports: baseMock } = createMockTransports();
+    const transports: OrchestratorTransports = { ...baseMock, llm: liveLlm };
+
+    const chatgptOut = makeSavedPanelOutcome('chatgpt', 'openai', 'gpt-6.1-terra');
+    const removedQwen: JudgeSeatOutcome = {
+      ...makeSavedPanelOutcome('qwen4max', 'qwen', 'qwen4-max'),
+      removed: true,
+      removed_reason: 'drv_uncured=1',
+    };
+    const removedSol: JudgeSeatOutcome = {
+      ...makeSavedPanelOutcome('sol', 'openai', 'gpt-6.1-sol'),
+      removed: true,
+      removed_reason: 'drv_uncured=1',
+    };
+
+    let cp = makeLegacyReserveSubCheckpoint({
+      stage_cursor: 'ALTERNATE_PASS_1',
+      panel_judgments: [removedQwen, removedSol, chatgptOut],
+      pending_panel_sub: null,
+      seats: {
+        ...makeLegacyReserveSubCheckpoint().seats!,
+        reserve: makeSeat('ergo', 'bedrock', 'amazon/ergo-1.0', 131072),
+        alternates: [
+          makeSeat('glm54', 'zai', 'z-ai/glm-5.4', 943718),
+          makeSeat('neon', 'gemini', 'gemini-4-neon', 131072),
+        ],
+      },
+    });
+
+    // Step 1: ergo accepts (1/2 needed), glm54 hits step_deadline_exceeded at 711s -> yields ALT_ACCEPT
+    currentStep = 1;
+    cp = await stepDebate(cp, transports);
+    const step1Elapsed = fakeNow - step1Start;
+
+    assert.ok(step1Elapsed <= PANEL_RESERVE_SUB_STEP_BUDGET_MS, `Step 1 must stay <= 720s; got ${step1Elapsed}ms`);
+    assert.equal(cp.stage_cursor, 'ALT_ACCEPT');
+    assert.equal(cp.posture_accepted.ergo, true);
+    assert.equal(cp.posture_exchanges.ergo?.placed, true);
+    assert.equal(cp.posture_accepted.glm54, undefined, 'Cut seat glm54 must remain UNSET');
+    assert.equal(cp.posture_accepted.neon, undefined, 'Uncalled seat neon must remain UNSET');
+    assert.equal((cp.enforcer_state?.alt_tried || []).length, 0);
+    assert.equal((cp.enforcer_state?.review_notes || []).length, 0);
+    assert.ok(cp.call_costs.some(c => c.seat === 'ergo'), 'ergo posture cost must be preserved');
+
+    // Reload checkpoint across Vercel Fluid boundary
+    cp = JSON.parse(JSON.stringify(cp)) as DebateCheckpoint;
+
+    // Step 2: reuses ergo at ZERO LLM cost, accepts glm54, advances to ALT_JUDGE with BOTH [ergo, glm54]!
+    currentStep = 2;
+    cp = await stepDebate(cp, transports);
+    assert.equal(cp.stage_cursor, 'ALT_JUDGE');
+    assert.equal(
+      wireCalls.filter(c => c.step === 2 && c.url.includes('bedrock')).length,
+      0,
+      'ergo MUST be reused at zero LLM cost in Step 2',
+    );
+    assert.equal(
+      wireCalls.filter(c => c.step === 2 && c.model === 'glm-5.4').length,
+      1,
+      'glm54 must be called once and accept in Step 2',
+    );
+    assert.deepEqual(
+      (cp.active_alt_pass?.pool || []).map(p => p.seat),
+      ['ergo', 'glm54'],
+      'Both accepted seats must enter ALT_JUDGE in order',
+    );
+    assert.ok(
+      cp.active_alt_pass?.pool.every(p => p.pe?.placed === true),
+      'Both pooled seats must carry their placed PostureExchange',
+    );
+    assert.ok(cp.stage_times?.ALT_ACCEPT_TRY_1 && cp.stage_times?.ALT_ACCEPT_TRY_2);
+  } finally {
+    Date.now = origDateNow;
+    console.warn = origWarn;
+  }
+});

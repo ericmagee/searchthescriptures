@@ -615,6 +615,8 @@ function buildSeatJudgeMessages(
   });
 }
 
+const STEP_DEADLINE_EXCEEDED_RE = /step_deadline_exceeded/i;
+
 async function ensureLazyPostureAccepted(
   cp: DebateCheckpoint,
   seatCfg: ModelSeatConfig,
@@ -625,6 +627,7 @@ async function ensureLazyPostureAccepted(
   exchange: PostureExchange | null;
   costs: CallCostEntry[];
   error?: string;
+  deadlineExceeded?: boolean;
 }> {
   const existing = cp.posture_exchanges?.[seatCfg.seat];
   if (existing && Array.isArray(existing.exchange) && existing.exchange.length > 0) {
@@ -643,11 +646,21 @@ async function ensureLazyPostureAccepted(
       !res.exchange.placed && res.exchange.faults?.length
         ? res.exchange.faults.join('; ').slice(0, 240)
         : undefined;
+    const deadlineExceeded = Boolean(faultErr && STEP_DEADLINE_EXCEEDED_RE.test(faultErr));
+    if (deadlineExceeded) {
+      return { exchange: null, costs: res.costs, error: faultErr, deadlineExceeded: true };
+    }
     return { exchange: res.exchange, costs: res.costs, ...(faultErr ? { error: faultErr } : {}) };
   } catch (err) {
     // Wave E (`BUG-TS6-2`): preserve provider/timeout error instead of silent catch
     const msg = err instanceof Error ? err.message : String(err);
-    return { exchange: null, costs: [], error: msg.slice(0, 240) };
+    const deadlineExceeded = STEP_DEADLINE_EXCEEDED_RE.test(msg);
+    return {
+      exchange: null,
+      costs: [],
+      error: msg.slice(0, 240),
+      ...(deadlineExceeded ? { deadlineExceeded: true } : {}),
+    };
   }
 }
 
@@ -3578,6 +3591,7 @@ export async function stageAltAccept(
   const postureSkipNotes: string[] = [];
   const postureTriedEntries: Array<Record<string, unknown>> = [];
   const altAcceptDeadlineMs = Date.now() + PANEL_RESERVE_SUB_STEP_BUDGET_MS;
+  let hitStepDeadline = false;
   if (cp.flags.lazy_accept) {
     for (const cand of availableAlts) {
       if (acceptedPool.length >= needed) break;
@@ -3594,6 +3608,26 @@ export async function stageAltAccept(
         );
         lazyErr = lazy.error;
         for (const c of lazy.costs) newCosts.push(c);
+        const isDeadlineExceeded = Boolean(
+          lazy.deadlineExceeded ||
+            (lazy.error && STEP_DEADLINE_EXCEEDED_RE.test(lazy.error)) ||
+            (lazy.exchange?.faults || []).some(f => STEP_DEADLINE_EXCEEDED_RE.test(String(f))),
+        );
+        if (isDeadlineExceeded) {
+          // Wave J v3 (`WALL-14908 F2`): never permanently disqualify a seat cut or uncalled due to
+          // enclosing step deadline; keep `posture_accepted[seat]` unset, add no `alt_tried` /
+          // `ALT POSTURE SKIP`, and break so the next `ALT_ACCEPT` step resumes with a fresh budget.
+          logSlotProgress(
+            stageName,
+            cand.seat,
+            'posture_deadline',
+            Date.now() - pT0,
+            false,
+            lazy.error || 'step_deadline_exceeded',
+          );
+          hitStepDeadline = true;
+          break;
+        }
         if (lazy.exchange) {
           altPe = lazy.exchange;
           updatedPostureExchanges[cand.seat] = lazy.exchange;
@@ -3664,6 +3698,26 @@ export async function stageAltAccept(
           };
         })()
       : cp.enforcer_state;
+
+  if (hitStepDeadline && acceptedPool.length < needed) {
+    logSlotProgress(
+      stageName,
+      'all',
+      'yield_alt_accept',
+      0,
+      false,
+      `accepted=${acceptedPool.length}/${needed}`,
+    );
+    return {
+      ...cp,
+      posture_exchanges: updatedPostureExchanges,
+      posture_accepted: updatedPostureAccepted,
+      call_costs: newCosts,
+      enforcer_state: nextEnforcerState,
+      active_alt_pass: null,
+      stage_cursor: 'ALT_ACCEPT',
+    };
+  }
 
   if (acceptedPool.length === 0) {
     return {

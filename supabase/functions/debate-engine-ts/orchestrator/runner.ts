@@ -443,6 +443,19 @@ export async function stepDebate(
     reserveSubTryNum && reserveSubTryNum > 0
       ? { [`PANEL_RESERVE_SUB_TRY_${reserveSubTryNum}`]: timingEntry }
       : {};
+  // Wave J v3 (`WALL-14908 F2`): preserve per-attempt `ALT_ACCEPT_TRY_<N>` timing keys whenever
+  // `stageAltAccept` yields back to `ALT_ACCEPT` on `step_deadline_exceeded`.
+  const isAltAcceptSplitStep =
+    current === 'ALT_ACCEPT' ||
+    ((current === 'ALTERNATE_PASS_1' || current === 'ALTERNATE_PASS_2' || current === 'ALTERNATE_PASS_3') &&
+      next.stage_cursor === 'ALT_ACCEPT');
+  const altAcceptTryNum = isAltAcceptSplitStep
+    ? Object.keys(cp.stage_times || {}).filter(k => /^ALT_ACCEPT_TRY_\d+$/.test(k)).length + 1
+    : null;
+  const altAcceptTiming =
+    altAcceptTryNum && altAcceptTryNum > 0
+      ? { [`ALT_ACCEPT_TRY_${altAcceptTryNum}`]: timingEntry }
+      : {};
   const stamped: DebateCheckpoint = {
     ...next,
     completed_stages: [...cp.completed_stages, current],
@@ -452,6 +465,7 @@ export async function stepDebate(
       [current]: timingEntry,
       ...altPassTiming,
       ...reserveSubTiming,
+      ...altAcceptTiming,
     },
   };
   if (transports.checkpoints) {
