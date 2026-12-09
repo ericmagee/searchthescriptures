@@ -2159,7 +2159,8 @@ export function mlsCure(
       };
     }
   }
-  if (/\bRETRACTED\b/i.test(matching)) {
+  // WALL-15010 R2: guard against negated `not RETRACTED` / `never RETRACTED`
+  if (/\bRETRACTED\b/i.test(matching) && !/\b(?:not|no|never)\s+RETRACTED\b/i.test(matching)) {
     const trialOnly = isTrialOnlyCollisionRetraction(pair, allItems);
     const hasLive = hasLiveRuleOnPair(pair, allItems);
     return {
@@ -3179,11 +3180,29 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // K-SC (LIB[1257..1261])
+    // K-SC (LIB[1257..1261] + WALL-15010 R1: scope no-STANDS check to grade-carrying clauses)
     if (rule === 'K-SC') {
-      const regradedOffStands =
-        !/\bSTANDS\b/i.test(activeLine) &&
-        /\b(?:UNDERDETERMINED|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|BROKEN|WITHDRAWN)\b/i.test(activeLine);
+      const kscClauses = [
+        ...(matchedBlock?.body_lines?.length ? [matchedBlock.header, ...matchedBlock.body_lines] : [activeLine]),
+      ]
+        .flatMap(s => s.split(/(?<=[.!?])\s+|\s*;\s*/))
+        .map(s => s.trim())
+        .filter(Boolean);
+      const kscStandsProbe = (s: string) =>
+        drvStripQ(s)
+          .replace(/\bSTANDS\s+WITHOUT\s+IT\b/gi, ' ')
+          .replace(
+            /\b(?:regraded?\s+off|off|from|was|formerly|previously|not|never|no\s+longer|instead\s+of|rather\s+than)\s+(?:graded\s+|marked\s+)?STANDS\b/gi,
+            ' ',
+          );
+      const hasAffirmativeStandsClause = kscClauses.some(c => /\bSTANDS\b/i.test(kscStandsProbe(c)));
+      const hasRegradeOffStandsClause = kscClauses.some(
+        c =>
+          !/\bSTANDS\b/i.test(kscStandsProbe(c)) &&
+          /\b(?:UNDERDETERMINED|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|BROKEN|WITHDRAWN)\b/i.test(c) &&
+          !/\b(?:not|never)\s+(?:LINK\s+)?BROKEN\b/i.test(c),
+      );
+      const regradedOffStands = hasRegradeOffStandsClause && !hasAffirmativeStandsClause;
       if (regradedOffStands) {
         const isBroken = /LINK\s+BROKEN\b/i.test(activeLine);
         const ok = !isBroken || correctedResultCount === 1;
@@ -3223,25 +3242,51 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // K-CON (confirmed closing contradiction -- Wave L BUG-TS9-KCON-STRICT)
+    // K-CON (confirmed closing contradiction -- Wave L v3 BUG-TS9-KCON-STRICT + WALL-15010 G4/R1)
     if (rule === 'K-CON') {
-      const leavesLinkStands = /:\s*STANDS(?!\s+WITHOUT\s+IT)\b/i.test(activeLine);
-      const groundedNotHeld =
-        /\bNOT\s+HELD\b/i.test(activeLine) &&
-        /\[?(?:CR|DR)[1-4]\]?/i.test(activeLine) &&
-        extractQuotes(activeLine).length > 0 &&
-        activeLine.split(/\s+/).filter(Boolean).length >= 8;
-      const hypotheticalBrokenOnly =
-        /\b(?:grading|marking)\s+(?:[CD]\d+|LINK\s+\d+)\s+BROKEN\b[^.\n]{0,80}\bwould\s+need\b/i.test(activeLine) ||
-        /\b(?:not|never|nor|without)\s+(?:\w+\s+){0,4}(?:LINK\s+)?BROKEN\b/i.test(activeLine);
+      // WALL-15010 G4: reject affirmative `STANDS` on the link in ANY form (not only after a colon),
+      // excluding quoted spans, `STANDS WITHOUT IT` (`K-W`), and explicit negations (`not STANDS`, etc.).
+      const kconStandsProbe = drvStripQ(activeLine)
+        .replace(/\bSTANDS\s+WITHOUT\s+IT\b/gi, ' ')
+        .replace(
+          /\b(?:not|never|no\s+longer|neither|nor|rather\s+than|instead\s+of|off|from|formerly)\s+(?:graded\s+|marked\s+|left\s+|kept\s+)?STANDS\b/gi,
+          ' ',
+        );
+      const leavesLinkStands = /\bSTANDS\b/i.test(kconStandsProbe);
+      // Grounding bar (Commitment 10 / WALL-15010 G4): round tag + quoted text + >= 8 words
+      const hasRoundAndQuote = (s: string) =>
+        /\b(?:CR|DR)[1-4]\b/i.test(s) &&
+        extractQuotes(s).length > 0 &&
+        s.split(/\s+/).filter(Boolean).length >= 8;
+      const groundedNotHeld = /\bNOT\s+HELD\b/i.test(activeLine) && hasRoundAndQuote(activeLine);
+      // Strip the echoed `CONTRADICTION -- ... LATER (...)` header when verifying UNDERDETERMINED grounding
+      const withoutConEcho = activeLine.replace(
+        /CONTRADICTION\s*(?:--|\u2014)\s*(?:DEFENDER|CHALLENGER)\s*(?:--|\u2014)\s*EARLIER\s*\((?:[^)"\u201c\u201d]|"[^"]*"|\u201c[^\u201d]*\u201d)*\)\s*(?:--|\u2014)\s*LATER\s*\((?:[^)"\u201c\u201d]|"[^"]*"|\u201c[^\u201d]*\u201d)*\)/gi,
+        ' ',
+      );
       const explicitUnderdetermined =
         /\bUNDERDETERMINED\b/i.test(activeLine) &&
         /\bCONTRADICTION\s*(?:--|\u2014)/i.test(activeLine) &&
+        hasRoundAndQuote(withoutConEcho) &&
         !leavesLinkStands;
+      // WALL-15010 R1: scope hypothetical/negated BROKEN check to the grade-carrying clause so trailing
+      // prose (`prior draft was not BROKEN`) never poisons a genuine `DEFENDER LINK BROKEN` cure line.
+      const kconClauses = [
+        ...(matchedBlock?.body_lines?.length ? [matchedBlock.header, ...matchedBlock.body_lines] : [activeLine]),
+      ]
+        .flatMap(s => s.split(/(?<=[.!?])\s+|\s*;\s*/))
+        .map(s => s.trim())
+        .filter(Boolean);
+      const isHypotheticalBrokenClause = (c: string) =>
+        /\b(?:grading|marking)\s+(?:[CD]\d+|LINK\s+\d+)\s+BROKEN\b[^.\n]{0,80}\bwould\s+need\b/i.test(c) ||
+        /\b(?:not|never|nor|without)\s+(?:\w+\s+){0,4}(?:LINK\s+)?BROKEN\b/i.test(c);
       const markedBroken =
-        /\b(?:LINK\s+BROKEN|BROKEN|CONCEDED|WITHDRAWN)\b/i.test(activeLine) &&
-        !hypotheticalBrokenOnly &&
-        !leavesLinkStands;
+        !leavesLinkStands &&
+        kconClauses.some(
+          c =>
+            /\b(?:LINK\s+BROKEN|BROKEN|CONCEDED|WITHDRAWN)\b/i.test(c) &&
+            !isHypotheticalBrokenClause(c),
+        );
       const ok = groundedNotHeld || explicitUnderdetermined || markedBroken;
       results.push({
         rule,
@@ -3250,7 +3295,7 @@ export function evaluateCureReplySubstance(
         why: groundedNotHeld
           ? 'CURED (K-CON): grounded NOT HELD with round citation and quoted text (Commitment 10)'
           : explicitUnderdetermined
-            ? 'CURED (K-CON): retains CONTRADICTION -- and grades link UNDERDETERMINED (not STANDS)'
+            ? 'CURED (K-CON): retains CONTRADICTION -- and grades link UNDERDETERMINED with grounded citation (not STANDS)'
             : markedBroken
               ? 'CURED (K-CON): confirmed closing-contradiction link marked BROKEN/CONCEDED'
               : 'K-CON reply still leaves confirmed-contradicted link STANDS',

@@ -2545,6 +2545,7 @@ async function runJudgeEnforcerForSeats(
                 choices: [{ message: { content: rCall.res.text }, finish_reason: rCall.res.finish_reason || 'stop' }],
               });
               const rAudit = runEnforcerAudit(activeSeats, chunk, rCall.res.text, cp.run_token, seatRole, roundsText, {
+                kjvMap: auditKjvMap,
                 skipDeterministicScans: true,
                 skipKs3Followup: true,
               });
@@ -2951,11 +2952,13 @@ async function runSeatRereadAndGateFromPending(
         to: x.to,
         rule: x.it.rule,
       });
-      // Wave L Item 3 (`BUG-TS9-ENFORCER-FOUR-LAYERS`): a second-reading DISAGREE must prove its right
-      // grade in [L1] + ([L2] | [L3]) + [L4] from the quoted record, or it is held and never routed to Gate.
+      // Wave L v3 (`BUG-TS9-ENFORCER-FOUR-LAYERS`, WALL-15010 G2/G3): a second-reading DISAGREE must
+      // prove its right grade in [L1] + [L3] (+ [L2] when given) + [L4] validated against the quoted
+      // record and kjvMap, or it is held and never routed to Gate.
+      const rrKjvMap = buildAuditOptsForCheckpoint(cp).kjvMap;
       const rrFourLayer =
         st === 'DISAGREE' && v
-          ? checkEnforcerFourLayerDisagree(v.why, 'E-REREAD', rrRoundsText)
+          ? checkEnforcerFourLayerDisagree(v.why, 'E-REREAD', rrRoundsText, rrKjvMap)
           : null;
       const rrE4lHeld = Boolean(rrFourLayer && !rrFourLayer.ok);
       const isDluActionable = st === 'DISAGREE' && isDecidingRule && !isRestated && !validity && !rrE4lHeld;

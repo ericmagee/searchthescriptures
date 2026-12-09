@@ -5,16 +5,7 @@ import {
   routeVerseConfirmedToReversed,
 } from '../core/cure.ts';
 import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.ts';
-
-const OPPONENT_GAP_TRACKING_LINE_RE =
-  /^\s*(?:[-*\u2022>]\s*)?GAP\s*:\s*premise\s+\d+\s*\[(?:CR|DR)[1-3]\][^\n]*\bUNANSWERED\b/i;
-
-function isOpponentGapTrackingLine(quote: unknown): boolean {
-  const s = String(quote == null ? '' : quote)
-    .replace(/[*_`]+/g, '')
-    .trim();
-  return OPPONENT_GAP_TRACKING_LINE_RE.test(s);
-}
+import { isOpponentGapTrackingLine } from '../core/qr_and_contradiction.ts';
 import {
   auditCloseNewVerses,
   auditDefenderNewVerses,
@@ -4268,13 +4259,10 @@ export function harvestCloseEnforcerCandidates(
     }
   }
 
-  // Wave L (`BUG-TS9-ECLOSECON-GAP`): reject same-round (`er === lr`) and opponent-gap tracking lines
-  // (`GAP: premise N [CR/DR1-3] ... UNANSWERED`) before any Close Enforcer call.
+  // Wave L v3 (`BUG-TS9-ECLOSECON-GAP`, WALL-15010 G1/N6): reject opponent-gap tracking lines
+  // (`GAP: premise N [CR/DR1-3] ... UNANSWERED`) while preserving `pkgJ2` within-close contradictions.
   return cands.filter(
-    c =>
-      String(c.earlier_round || '').toUpperCase() !== String(c.closing_round || '').toUpperCase() &&
-      !isOpponentGapTrackingLine(c.earlier_q) &&
-      !isOpponentGapTrackingLine(c.closing_q),
+    c => !isOpponentGapTrackingLine(c.earlier_q) && !isOpponentGapTrackingLine(c.closing_q),
   );
 }
 
@@ -5243,14 +5231,7 @@ export async function stagePrePanelCloseChal(
         }
       }
       if (st === 'CONFIRMED' || st === 'REVERSED') {
-        if (
-          p.earlier_round &&
-          p.closing_round &&
-          p.earlier_round.toUpperCase() === p.closing_round.toUpperCase()
-        ) {
-          st = 'NOT A CONTRADICTION';
-          note = `${note} (BUG-TS9-ECLOSECON-GAP: same-round ${p.earlier_round} vs ${p.closing_round} rejected)`.trim();
-        } else if (isOpponentGapTrackingLine(p.earlier_q) || isOpponentGapTrackingLine(p.closing_q)) {
+        if (isOpponentGapTrackingLine(p.earlier_q) || isOpponentGapTrackingLine(p.closing_q)) {
           st = 'NOT A CONTRADICTION';
           note = `${note} (BUG-TS9-ECLOSECON-GAP: opponent-gap tracking line rejected)`.trim();
         } else if (p.earlier_round === p.closing_round && foldQ(p.earlier_q) === foldQ(p.closing_q)) {

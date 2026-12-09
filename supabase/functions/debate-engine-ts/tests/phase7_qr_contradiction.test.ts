@@ -239,13 +239,14 @@ runTest('QRC-03: recordJudgeContradictionResults rejects Check A (opponent quote
         verdict_raw: [
           'CONTRADICTION -- DEFENDER -- EARLIER (CR2, "The challenger claims there was no human father involved at all.") -- LATER (CR4, "The genealogy register confirms Joseph as named Davidic father in the plain text.")',
           'CONTRADICTION -- DEFENDER -- EARLIER (CR3, "The genealogy register confirms Joseph as named Davidic father in the plain text.") -- LATER (CR4, "The genealogy register confirms Joseph as named Davidic father in the plain text.")',
-          // Wave L (`BUG-TS9-ECLOSECON-GAP`): same-round CR4 vs CR4 is rejected at candidate extraction (0 candidates emitted for it).
+          // Wave L v3 (WALL-15010 G1): genuine CR4 vs CR4 stays eligible at extraction (pkgJ2 restored);
+          // J3 here is rejected later by pkgOPC (`opponent's own contradiction`) inside recordJudgeContradictionResults.
           'CONTRADICTION -- DEFENDER -- EARLIER (CR4, "The opponent\'s own contradiction on Luke 3:23 fails here.") -- LATER (CR4, "The genealogy register confirms Joseph as named Davidic father in the plain text.")',
         ].join('\n'),
       },
     ],
   });
-  assert.equal(built.cands.length, 2, 'same-round CR4 vs CR4 must be rejected at extraction (BUG-TS9-ECLOSECON-GAP)');
+  assert.equal(built.cands.length, 3);
 
   const lines = [
     // J1: Check A (EARLIER is inside MEANS [DR1] opponent quote)
@@ -499,7 +500,7 @@ runTest('QRC-06 (Run TS2): QA new-verse flagging, Follow-up Ruling 515/ASK 645 e
 });
 
 // QRC-07: Governance & export surface hygiene on core/qr_and_contradiction.ts
-runTest('QRC-07: core/qr_and_contradiction.ts has exactly 11 public runtime exports, 0 DG-* strings, 0 reasoning fields, LF-only', () => {
+runTest('QRC-07: core/qr_and_contradiction.ts has exactly 13 public runtime exports (+GAP helper per WALL-15010 N6), 0 DG-* strings, 0 reasoning fields, LF-only', () => {
   const srcPath = path.join(ROOT, 'supabase', 'functions', 'debate-engine-ts', 'core', 'qr_and_contradiction.ts');
   const buf = fs.readFileSync(srcPath);
   const src = buf.toString('utf8');
@@ -509,7 +510,9 @@ runTest('QRC-07: core/qr_and_contradiction.ts has exactly 11 public runtime expo
   const exps = [...src.matchAll(/^export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z0-9_]+)/gm)].map(
     m => m[1],
   );
-  assert.equal(exps.length, 11, `expected 11 runtime exports, got ${exps.length}: ${exps.join(', ')}`);
+  assert.equal(exps.length, 13, `expected 13 runtime exports, got ${exps.length}: ${exps.join(', ')}`);
+  assert.ok(exps.includes('OPPONENT_GAP_TRACKING_LINE_RE'));
+  assert.ok(exps.includes('isOpponentGapTrackingLine'));
 });
 
 console.log(`\nPhase 7 QR & Judge Contradiction Summary: ${passed} PASS, ${failed} FAIL`);

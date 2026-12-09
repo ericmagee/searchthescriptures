@@ -695,10 +695,10 @@ const JUDGE_CONTRADICTION_LINE_RE =
  * under `### GAPS LEFT OPEN` (e.g. `GAP: premise 6 [CR3] -- Isaiah 7:14 -- UNANSWERED`).
  * These track the opponent's unanswered press/premise and are never closing self-contradictions.
  */
-const OPPONENT_GAP_TRACKING_LINE_RE =
+export const OPPONENT_GAP_TRACKING_LINE_RE =
   /^\s*(?:[-*\u2022>]\s*)?GAP\s*:\s*premise\s+\d+\s*\[(?:CR|DR)[1-3]\][^\n]*\bUNANSWERED\b/i;
 
-function isOpponentGapTrackingLine(quote: unknown): boolean {
+export function isOpponentGapTrackingLine(quote: unknown): boolean {
   const s = String(quote == null ? '' : quote)
     .replace(/[*_`]+/g, '')
     .trim();
@@ -758,9 +758,8 @@ function extractJudgeContradictionCandidates(
     const er = String(erRaw).toUpperCase();
     const lr = String(lrRaw).toUpperCase();
     if (lr !== CEC_PRE[side] + '4') return;
-    // Wave L (`BUG-TS9-ECLOSECON-GAP`): reject same-round `er === lr` (`CR4` vs `CR4` / `DR4` vs `DR4`)
-    // and opponent-gap tracking lines (`GAP: premise N [CR/DR1-3] ... UNANSWERED`).
-    if (er === lr) return;
+    // Wave L v3 (`BUG-TS9-ECLOSECON-GAP`, WALL-15010 G1): keep `pkgJ2` within-close contradictions intact
+    // while rejecting structured opponent-gap tracking lines (`GAP: premise N [CR/DR1-3] ... UNANSWERED`).
     if (isOpponentGapTrackingLine(eq) || isOpponentGapTrackingLine(lq)) return;
     const k = side + '|' + er + '|' + cecNormalize(eq) + '|' + cecNormalize(lq);
     const existing = found.find(x => x.k === k);
@@ -1197,11 +1196,6 @@ export function recordJudgeContradictionResults(
         if (!(er.startsWith(P) && /[1234]$/.test(er))) {
           f.push(
             `the earlier round ${er} is not one of the ${side.toLowerCase()}'s rounds 1 to 4`,
-          );
-        }
-        if (er === cr) {
-          f.push(
-            `same-round closing contradiction (${er} vs ${cr}) is rejected: a closing contradiction requires an earlier round (${P}1-${P}3) against ${P}4 (BUG-TS9-ECLOSECON-GAP)`,
           );
         }
         if (isOpponentGapTrackingLine(row.earlier_q) || isOpponentGapTrackingLine(row.closing_q)) {

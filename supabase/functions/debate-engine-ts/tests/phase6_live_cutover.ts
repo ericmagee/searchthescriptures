@@ -724,6 +724,24 @@ async function main(): Promise<void> {
       return { text: 'OK' };
     },
   });
+  // Wave L v3 (WALL-15010 G3): supply real 1611 KJV text for Romans 1:3 & 2 Samuel 7:12 so
+  // checkEnforcerFourLayerDisagree kjvMap validation passes end-to-end through JUDGE_ENFORCER -> REREAD.
+  const origB4ReadVersesByRefs = b4Transports.db.readVersesByRefs.bind(b4Transports.db);
+  b4Transports.db.readVersesByRefs = async refs => {
+    const base = await origB4ReadVersesByRefs(refs);
+    return base.map(r => {
+      if (r.book === 'Romans' && r.chapter === 1 && r.verse === 3) {
+        return { ...r, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;' };
+      }
+      if (r.book === '2 Samuel' && r.chapter === 7 && r.verse === 12) {
+        return {
+          ...r,
+          text: 'And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.',
+        };
+      }
+      return r;
+    });
+  };
   const b4Fin = await runDebateToCompletion(
     createInitialCheckpoint({
       topic: 'Did Jesus have a biological human father?',

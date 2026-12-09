@@ -357,11 +357,14 @@ test('WL-A4 (BUG-TS9-MULTILINE-CURE): Adversarial empty-body, wrong-pair, and mi
 // 2. BUG-TS9-ECLOSECON-GAP + BUG-TS9-KCON-STRICT (qr_and_contradiction.ts + cure.ts)
 // ---------------------------------------------------------------------------
 
-test('WL-A5 (BUG-TS9-ECLOSECON-GAP): Rejects same-round er===lr and GAP: premise N [CR/DR1-3] ... UNANSWERED across extraction, harvesting, and recording', () => {
-  // Replay Run 9 76383/76384 exact pattern (same-round CR4 vs CR4 + GAP line) AND cross-round GAP line AND symmetric DR4 vs DR4
+test('WL-A5 (BUG-TS9-ECLOSECON-GAP + WALL-15010 G1/N6): Rejects GAP: premise N [CR/DR1-3] ... UNANSWERED while restoring genuine CR4 vs CR4 (pkgJ2) contradictions', () => {
+  // Replay Run 9 76383/76384 exact GAP pattern (both CR4 vs CR4 and CR1 vs CR4) + symmetric Challenger GAP line -> 0 cands
   const built = buildJudgeContradictionRequests({
     run_token: 'ODV1-mxgaf2ge-9sp1q2kb',
-    rounds: RUN9_ROUNDS,
+    rounds: {
+      ...RUN9_ROUNDS,
+      DR4: `${RUN9_ROUNDS.DR4}\nGAP: premise 2 [DR2] -- Romans 1:3 -- UNANSWERED`,
+    },
     enforcer: { api_model: 'openai/gpt-6.2-sol', fam: 'openai', max_tokens: 16000 },
     enforcer2: { api_model: 'x-ai/grok-4.7', fam: 'grok', max_tokens: 16000 },
     panelJudgments: [
@@ -378,14 +381,46 @@ test('WL-A5 (BUG-TS9-ECLOSECON-GAP): Rejects same-round er===lr and GAP: premise
       {
         seat: 'sol',
         verdict_raw:
-          'CONTRADICTION -- CHALLENGER -- EARLIER (DR4, "C1 to C6 stand as declared.") -- LATER (DR4, "The sign is virgin conceiving fulfilled as virgin with child.")',
+          'CONTRADICTION -- CHALLENGER -- EARLIER (DR4, "C1 to C6 stand as declared.") -- LATER (DR4, "GAP: premise 2 [DR2] -- Romans 1:3 -- UNANSWERED")',
       },
     ],
   });
   assert.equal(built.cec_skip, true);
   assert.equal(built.cands.length, 0);
 
-  // harvestCloseEnforcerCandidates must also filter out opponent-gap lines from OPPONENT'S CONTRADICTIONS
+  // WALL-15010 G1: genuine two-sentence within-close CR4 vs CR4 contradiction MUST STILL be extracted (pkgJ2) & confirmed on 2-of-2!
+  const withinCloseRounds: DebateRoundsInput = {
+    ...RUN9_ROUNDS,
+    CR4: [
+      RUN9_ROUNDS.CR4,
+      'D2: I completely withdraw the secondary claim about Luke 3 genealogy order in this closing.',
+      'D2: Therefore the secondary claim about Luke 3 genealogy order stands proven in full.',
+    ].join('\n'),
+  };
+  const builtPkgJ2 = buildJudgeContradictionRequests({
+    run_token: 'ODV1-g1-pkgj2',
+    rounds: withinCloseRounds,
+    enforcer: { api_model: 'openai/gpt-6.2-sol', fam: 'openai', max_tokens: 16000 },
+    enforcer2: { api_model: 'x-ai/grok-4.7', fam: 'grok', max_tokens: 16000 },
+    panelJudgments: [
+      {
+        seat: 'sol',
+        verdict_raw:
+          'CONTRADICTION -- DEFENDER -- EARLIER (CR4, "I completely withdraw the secondary claim about Luke 3 genealogy order in this closing.") -- LATER (CR4, "Therefore the secondary claim about Luke 3 genealogy order stands proven in full.")',
+      },
+    ],
+  });
+  assert.equal(builtPkgJ2.cec_skip, false, 'G1: genuine CR4 vs CR4 contradiction must not be skipped');
+  assert.equal(builtPkgJ2.cands.length, 1, 'G1: genuine CR4 vs CR4 contradiction must still extract 1 candidate');
+  const okWithinCloseReply =
+    'CLOSE-CONTRADICTION: J1 -- DEFENDER -- LINK 2 -- CONFIRMED -- EARLIER [CR4] "I completely withdraw the secondary claim about Luke 3 genealogy order in this closing." -- CLOSING [CR4] "Therefore the secondary claim about Luke 3 genealogy order stands proven in full." -- Self-contradicts within CR4.';
+  const recPkgJ2 = recordJudgeContradictionResults(builtPkgJ2, withinCloseRounds, [
+    { copy: 1, model: 'openai/gpt-6.2-sol', text: okWithinCloseReply },
+    { copy: 2, model: 'x-ai/grok-4.7', text: okWithinCloseReply },
+  ]);
+  assert.equal(recPkgJ2.cec.confirmed.length, 1, 'G1: genuine 2-of-2 CR4 vs CR4 contradiction must still confirm (pkgJ2)');
+
+  // harvestCloseEnforcerCandidates must filter out opponent-gap lines from OPPONENT'S CONTRADICTIONS
   const harvested = harvestCloseEnforcerCandidates({
     ...RUN9_ROUNDS,
     DR4: [
@@ -400,7 +435,7 @@ test('WL-A5 (BUG-TS9-ECLOSECON-GAP): Rejects same-round er===lr and GAP: premise
     'harvestCloseEnforcerCandidates must reject GAP: premise N [CR/DR1-3] ... UNANSWERED',
   );
 
-  // Defense-in-depth: genuine CR1 vs CR4 contradiction still extracts & confirms, while a same-round or GAP reply is rejected as NOT CONFIRMED (form)
+  // Defense-in-depth: genuine CR3 vs CR4 contradiction extracts, while a GAP reply is rejected as NOT CONFIRMED (form)
   const genuineRounds: DebateRoundsInput = {
     ...RUN9_ROUNDS,
     CR3: 'I withdraw the secondary claim about Luke 3 genealogy order completely.',
@@ -432,7 +467,7 @@ test('WL-A5 (BUG-TS9-ECLOSECON-GAP): Rejects same-round er===lr and GAP: premise
   assert(recBad.cec.rows.every(r => r.status === 'NOT CONFIRMED (form)'));
 });
 
-test('WL-A6 (BUG-TS9-KCON-STRICT): Run 9 chatgpt 76457 & opus 76552 cure cleanly; genuine : STANDS & ungrounded NOT HELD stay UNCURED', () => {
+test('WL-A6 (BUG-TS9-KCON-STRICT + WALL-15010 G4): Run 9 chatgpt 76457 & opus 76552 cure cleanly; any-form STANDS & ungrounded UNDERDETERMINED stay UNCURED', () => {
   const kconItem: CureRuleItemLike[] = [
     { rule: 'K-CON', link: 'DEFENDER LINK 1', pair: 'DEFENDER LINK 1', live: true },
   ];
@@ -444,10 +479,10 @@ test('WL-A6 (BUG-TS9-KCON-STRICT): Run 9 chatgpt 76457 & opus 76552 cure cleanly
   assert.equal(rChat.items[0].status, 'CURED');
   assert(/grounded NOT HELD/i.test(rChat.items[0].why));
 
-  // 2. opus 76552 (retains CONTRADICTION --, grades UNDERDETERMINED, mentions K-W STANDS WITHOUT IT and hypothetical "Grading D1 BROKEN would need")
+  // 2. opus 76552 (retains CONTRADICTION --, grounds UNDERDETERMINED with [DR2]/[CR3] + quote outside echo, mentions K-W STANDS WITHOUT IT and hypothetical "Grading D1 BROKEN would need")
   const opusReply = [
     'K-CON (DEFENDER LINK 1): CURED. I keep the contradiction listed: CONTRADICTION -- DEFENDER -- EARLIER (CR4, "D1 to D6 stand as declared.") -- LATER (CR4, "GAP: premise 6 [CR3] -- Isaiah 7:14 -- UNANSWERED").',
-    '- On the link: my D1 line is not STANDS. It is UNDERDETERMINED, and it stays so.',
+    '- On the link: my D1 line is not STANDS. It is UNDERDETERMINED, and it stays so. The [DR2] press on D1, Premise 6 with Isaiah 7:14, was answered in [CR3]: "The sign\'s stated content is the child, the name, and the clock".',
     '- K-W answer for D1: STANDS WITHOUT IT, because [L1] John 1:14 "And the Word was made flesh" carries D1.',
     '- Grading D1 BROKEN on this contradiction would need four quoted layers that exclude D1\'s meaning, and the record gives none. D1 therefore remains UNDERDETERMINED.',
   ].join('\n');
@@ -455,8 +490,14 @@ test('WL-A6 (BUG-TS9-KCON-STRICT): Run 9 chatgpt 76457 & opus 76552 cure cleanly
   assert.equal(rOpus.items[0].status, 'CURED');
   assert(/UNDERDETERMINED/i.test(rOpus.items[0].why));
 
-  // 3. Adversarial negative controls (MUST ALL stay UNCURED!)
+  // 3. Adversarial negative controls (MUST ALL stay UNCURED, including WALL-15010 G4 exact W1 known-bad!)
   const negCases = [
+    // W1 exact G4 known-bad: non-colon affirmative STANDS alongside UNDERDETERMINED + echoed CONTRADICTION --
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). D1 vs C6 is UNDERDETERMINED in my table, and DEFENDER LINK 1 STANDS as declared.',
+    // G4 known-bad with round+quote grounding STILL rejected when affirmative STANDS appears in any form
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). In [CR4] "Each witness is answered" so D1 vs C6 is UNDERDETERMINED, and DEFENDER LINK 1 STANDS as declared.',
+    // G4 ungrounded UNDERDETERMINED (only cites CR4 inside the echoed CONTRADICTION -- header, zero round+quote outside it)
+    'K-CON (DEFENDER LINK 1): CONTRADICTION -- DEFENDER -- EARLIER (CR4, "x") -- LATER (CR4, "y"). My D1 line is UNDERDETERMINED and not STANDS.',
     'K-CON (DEFENDER LINK 1): D1 vs C6: STANDS -- kept as graded.',
     'K-CON (DEFENDER LINK 1): NOT HELD -- I disagree with the enforcer.',
     'K-CON (DEFENDER LINK 1): D1 vs C6: UNDERDETERMINED -- no contradiction retained.',
@@ -803,4 +844,61 @@ test('WL-A11 (WALL-14998 SI #1): buildGrantsLists skips ### GAPS LEFT OPEN headi
   assert(res.defenderGrants[0].sentence.includes('Luke 3:23'));
   assert.equal(res.challengerGrants.length, 1, `expected only 1 real Challenger grant, got ${JSON.stringify(res.challengerGrants)}`);
   assert(res.challengerGrants[0].sentence.includes('2 Samuel 7:12'));
+});
+
+test('WL-A12 (WALL-15010 R1 & R2): Clause-scoped K-CON & K-SC checks + mlsCure negated NOT RETRACTED guard', () => {
+  // R1 (K-CON): genuine DEFENDER LINK BROKEN line cures even when a later prose sentence says "was not BROKEN"
+  const kconItem: CureRuleItemLike[] = [
+    { rule: 'K-CON', link: 'DEFENDER LINK 1', pair: 'DEFENDER LINK 1', live: true },
+  ];
+  const kconMultilineBroken = [
+    'K-CON (DEFENDER LINK 1): CURED.',
+    'DEFENDER LINK 1: DEFENDER LINK BROKEN -- withdrawn on confirmed closing contradiction.',
+    'Note: my prior draft was not BROKEN before the closing contradiction.',
+  ].join('\n');
+  const rKconBroken = evaluateCureReplySubstance(kconItem, kconMultilineBroken, { rounds: RUN9_ROUNDS });
+  assert.equal(rKconBroken.items[0].status, 'CURED', `R1 K-CON multiline BROKEN must cure: ${rKconBroken.items[0].why}`);
+
+  // R1 (K-SC): multiline regrade off STANDS cures when header mentions "regraded off STANDS" and body grades UNDERDETERMINED
+  const kscItem: CureRuleItemLike[] = [
+    { rule: 'K-SC', link: 'D2 vs C1', pair: 'D2 vs C1', live: true },
+  ];
+  const kscRegradeOk = [
+    'K-SC (D2 vs C1): CURED -- regraded off STANDS:',
+    'D2 vs C1 (Luke 1:34): UNDERDETERMINED -- prior draft was STANDS; regraded off STANDS here.',
+  ].join('\n');
+  const rKscOk = evaluateCureReplySubstance(kscItem, kscRegradeOk, { rounds: RUN9_ROUNDS });
+  assert.equal(rKscOk.items[0].status, 'CURED', `R1 K-SC multiline regrade must cure: ${rKscOk.items[0].why}`);
+
+  // R1 (K-SC negative): affirmative STANDS clause alongside UNDERDETERMINED stays UNCURED
+  const kscAffirmStands = [
+    'K-SC (D2 vs C1): CURED.',
+    'D2 vs C1: UNDERDETERMINED in my summary, and D2 vs C1 STANDS as declared.',
+  ].join('\n');
+  const rKscBad = evaluateCureReplySubstance(kscItem, kscAffirmStands, { rounds: RUN9_ROUNDS });
+  assert.equal(rKscBad.items[0].status, 'UNCURED', 'R1 K-SC with affirmative STANDS clause must stay UNCURED');
+
+  // R2 (mlsCure): "NOT RETRACTED" without companion verse must stay UNCURED
+  const ksuItem: CureRuleItemLike[] = [
+    { rule: 'K-SU', link: 'SENTENCE D4 vs C3', pair: 'D4 vs C3', line: 'D4 vs C3 ... Matthew 1:25', live: true },
+  ];
+  const negatedRetract = [
+    'K-SU (SENTENCE D4 vs C3): CURED.',
+    'D4 vs C3 is NOT RETRACTED, and I keep Matthew 1:25 alone.',
+  ].join('\n');
+  const rNegRet = evaluateCureReplySubstance(ksuItem, negatedRetract, {
+    rounds: RUN9_ROUNDS,
+    sentenceUnits: RUN9_SENTENCE_UNITS,
+  });
+  assert.equal(rNegRet.items[0].status, 'UNCURED', 'R2 mlsCure must NOT accept negated NOT RETRACTED');
+  assert.equal(rNegRet.items[0].retracted, false);
+
+  // R2 positive control: genuine RETRACTED still cures
+  const realRetract = 'K-SU (SENTENCE D4 vs C3): RETRACTED -- D4 vs C3 withdrawn.';
+  const rRealRet = evaluateCureReplySubstance(ksuItem, realRetract, {
+    rounds: RUN9_ROUNDS,
+    sentenceUnits: RUN9_SENTENCE_UNITS,
+  });
+  assert.equal(rRealRet.items[0].status, 'CURED', 'R2 genuine RETRACTED must still cure');
+  assert.equal(rRealRet.items[0].retracted, true);
 });

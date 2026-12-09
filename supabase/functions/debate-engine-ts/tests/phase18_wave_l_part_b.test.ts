@@ -74,16 +74,20 @@ function seat(seatName: string, raw: string): JudgeSeatOutcome {
 // WL-B1: Enforcer four-layer proof (prompt, parser, gate)
 // ============================================================================
 
-test('WL-B1a: JUDGE_ENFORCER_RULES + REREAD_HEAD carry a symmetric RULE FOUR-LAYER PROOF with 0 corpus/topic leaks and 0 em/en dashes', () => {
+test('WL-B1a: JUDGE_ENFORCER_RULES + REREAD_HEAD carry a symmetric RULE FOUR-LAYER PROOF (G2 single-verse ban, W4 N6 single-line | form) with 0 corpus/topic leaks and 0 em/en dashes', () => {
   assert.ok(JUDGE_ENFORCER_RULES.includes('RULE FOUR-LAYER PROOF'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('for either side alike'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('An AGREE or NO ANSWER line stays one short sentence.'));
-  assert.ok(JUDGE_ENFORCER_RULES.includes('[L1] is required; at least one of [L2] or [L3] is required; [L4] is required.'));
-  assert.ok(JUDGE_ENFORCER_RULES.includes('for DISAGREE, the four-layer proof on this line'));
+  assert.ok(JUDGE_ENFORCER_RULES.includes('never from one verse alone (RULE ONE VERSE, Isaiah 28:10)'));
+  assert.ok(JUDGE_ENFORCER_RULES.includes('Write the ENTIRE ENFORCER: reply on ONE single line separated by |'));
+  assert.ok(
+    JUDGE_ENFORCER_RULES.includes('[L1], [L3] (a distinct second verse with quoted KJV words), and [L4] are ALL required on every DISAGREE'),
+  );
+  assert.ok(JUDGE_ENFORCER_RULES.includes('for DISAGREE, the four-layer proof all on this one line'));
   for (const rule of ['E-ANS', 'E-COL', 'E-PREM', 'E-HOLD', 'E-RES', 'E-KEY']) {
     assert.ok(JUDGE_ENFORCER_RULES.slice(JUDGE_ENFORCER_RULES.indexOf('RULE FOUR-LAYER PROOF')).includes(rule), `four-layer rule names ${rule}`);
   }
-  assert.ok(REREAD_HEAD.includes('A DISAGREE carries the RULE FOUR-LAYER PROOF on its line'));
+  assert.ok(REREAD_HEAD.includes('A DISAGREE carries the RULE FOUR-LAYER PROOF all on one single line separated by |'));
   // Rulings 382/383: the same neutrality scans phase15 WI-2 runs on these surfaces.
   const DOCTRINAL_NEUT_RX = /\b(?:DG-(?!61\b)\d+|drift_guards|kb_sights|kb_conclusions|Lo-ammi|Hellenistai|Biological Father)\b/i;
   const TOPIC_LEAK_RX = /\b(?:Sight\s+\d+|DG-\d+|Joseph|Mary|David|virgin|synerchomai|almah)\b/i;
@@ -203,7 +207,7 @@ test('WL-B1e: gate fail cases (verse absent from the record, quote absent, no L2
     rt,
   );
   assert.equal(noLower.ok, false);
-  assert.ok(noLower.missing.includes('no counted [L2] or [L3] from the record'));
+  assert.ok(noLower.missing.includes('[L3] absent (single-verse override prohibited)'));
 
   const sameVerseL3 = checkEnforcerFourLayerDisagree(
     '[L1] Matthew 1:24 "took unto him his wife" | [L3] Matthew 1:24 "took unto him his wife" | [L4] the record gives both senses so the adverse grade does not follow.',
@@ -220,12 +224,14 @@ test('WL-B1e: gate fail cases (verse absent from the record, quote absent, no L2
   assert.equal(shortL4.ok, false);
   assert.ok(shortL4.missing.includes('[L4] absent or under 6 words'));
 
+  // WALL-15010 G2: single-verse [L1]+[L2]+[L4] with NO [L3] is now HELD (single-verse override prohibited)
   const l2Only = checkEnforcerFourLayerDisagree(
     '[L1] Matthew 1:24 "took unto him his wife" | [L2] synerchomai (G4905) convene | [L4] the record gives both senses so the adverse grade does not follow.',
     'E-ANS',
     rt,
   );
-  assert.equal(l2Only.ok, true, '[L2] alone satisfies the lower-layer requirement');
+  assert.equal(l2Only.ok, false, 'G2: single-verse [L1]+[L2]+[L4] without [L3] must be HELD');
+  assert.ok(l2Only.missing.includes('[L3] absent (single-verse override prohibited)'));
 
   for (const exempt of ['E-VOID', 'K-W', 'K-S3']) {
     const r = checkEnforcerFourLayerDisagree('bare prose', exempt, rt);
@@ -560,9 +566,9 @@ test('WL-B5a (DEF-WL-1): Canonical KJV book extraction ignores leading prose wor
     'Psalms 132:11 "Of the fruit of thy body will I set upon thy throne"',
   ].join('\n');
 
-  // ADV-1a: leading "In" before Matthew 1:18
+  // ADV-1a: leading "In" before Matthew 1:18 (with distinct [L3] + quoted KJV words per G2)
   const adv1a = checkEnforcerFourLayerDisagree(
-    '[L1] In Matthew 1:18 "before they came together, she was found with child" | [L2] synerchomai (G4905) | [L4] the judge omitted the quoted timing clause in Matthew 1:18 so RIGHT: UNDERDETERMINED follows.',
+    '[L1] In Matthew 1:18 "before they came together, she was found with child" | [L2] synerchomai (G4905) | [L3] Acts 2:30 "of the fruit of his loins" | [L4] the judge omitted the quoted timing clause in Matthew 1:18 so RIGHT: UNDERDETERMINED follows.',
     'E-COL',
     rec,
   );
@@ -592,33 +598,34 @@ test('WL-B5a (DEF-WL-1): Canonical KJV book extraction ignores leading prose wor
   );
   assert.equal(adv1d.ok, true, `ADV-1d must pass: ${adv1d.reason}`);
 
-  // ADV-1e: comma-listed verse Numbers 1:18 matched against "Numbers 1:2, 18" in record
+  // ADV-1e: comma-listed verse Numbers 1:18 matched against "Numbers 1:2, 18" in record (with quoted [L3] per G3)
   const adv1e = checkEnforcerFourLayerDisagree(
-    '[L1] Read Numbers 1:18 "by the house of their fathers" | [L3] See Numbers 1:2 | [L4] both numbered verses place tribal house under the fathers so RIGHT: COUNTED follows.',
+    '[L1] Read Numbers 1:18 "by the house of their fathers" | [L3] See Numbers 1:2 "by the house of their fathers" | [L4] both numbered verses place tribal house under the fathers so RIGHT: COUNTED follows.',
     'E-PREM',
     rec,
   );
   assert.equal(adv1e.ok, true, `ADV-1e must pass: ${adv1e.reason}`);
 });
 
-test('WL-B5b (DEF-WL-2): Fabricated Strongs numbers and stopword/prose-only [L2] segments cannot bypass E-4L', () => {
+test('WL-B5b (DEF-WL-2): Fabricated Strongs numbers and stopword/prose-only [L2] segments cannot bypass E-4L even when [L1]+[L3]+[L4] are valid', () => {
   const rec = [
     'Matthew 1:18 "before they came together, she was found with child of the Holy Ghost"',
+    'Acts 2:30 "of the fruit of his loins, according to the flesh"',
     'The defender quotes synerchomai (G4905) and Joseph is named.',
   ].join('\n');
 
   // ADV-2a: fabricated Strong's G99999 with English stopword "the" present in record -> MUST FAIL
   const adv2a = checkEnforcerFourLayerDisagree(
-    '[L1] Matthew 1:18 "before they came together" | [L2] the Greek word bogusfake (G99999) means nothing | [L4] the judge misread this verse so RIGHT: UNDERDETERMINED follows from the quoted text.',
+    '[L1] Matthew 1:18 "before they came together" | [L2] the Greek word bogusfake (G99999) means nothing | [L3] Acts 2:30 "of the fruit of his loins" | [L4] the judge misread this verse so RIGHT: UNDERDETERMINED follows from the quoted text.',
     'E-COL',
     rec,
   );
   assert.equal(adv2a.ok, false, 'ADV-2a fabricated Strongs G99999 must be HELD');
-  assert.ok(adv2a.missing.some(m => m.includes('no counted [L2] or [L3]')));
+  assert.ok(adv2a.missing.some(m => m.includes('[L2] cites no Strongs number or lexical term')));
 
   // ADV-2b: stopword + invented lexical term with no Strong's -> MUST FAIL
   const adv2b = checkEnforcerFourLayerDisagree(
-    '[L1] Matthew 1:18 "before they came together" | [L2] the word inventedterm means whatever I claim | [L4] the judge misread this verse so RIGHT: UNDERDETERMINED follows from the quoted text.',
+    '[L1] Matthew 1:18 "before they came together" | [L2] the word inventedterm means whatever I claim | [L3] Acts 2:30 "of the fruit of his loins" | [L4] the judge misread this verse so RIGHT: UNDERDETERMINED follows from the quoted text.',
     'E-COL',
     rec,
   );
@@ -626,17 +633,129 @@ test('WL-B5b (DEF-WL-2): Fabricated Strongs numbers and stopword/prose-only [L2]
 
   // ADV-2c: invented headword mentioning a real record name after "applies to" -> MUST FAIL
   const adv2c = checkEnforcerFourLayerDisagree(
-    '[L1] Matthew 1:18 "before they came together" | [L2] the word inventedterm applies to Joseph | [L4] the judge misread this verse so RIGHT: UNDERDETERMINED follows from the quoted text.',
+    '[L1] Matthew 1:18 "before they came together" | [L2] the word inventedterm applies to Joseph | [L3] Acts 2:30 "of the fruit of his loins" | [L4] the judge misread this verse so RIGHT: UNDERDETERMINED follows from the quoted text.',
     'E-COL',
     rec,
   );
   assert.equal(adv2c.ok, false, 'ADV-2c invented headword with trailing record word must be HELD');
 
-  // Positive control: genuine non-Strong's lexical headword standing in record -> PASSES
+  // Positive control: genuine non-Strong's lexical headword standing in record with [L1]+[L3]+[L4] -> PASSES
   const adv2Pos = checkEnforcerFourLayerDisagree(
-    '[L1] Matthew 1:18 "before they came together" | [L2] the Greek word synerchomai means to come together | [L4] the lexical range in the record allows taking under one roof so RIGHT: UNDERDETERMINED follows.',
+    '[L1] Matthew 1:18 "before they came together" | [L2] the Greek word synerchomai means to come together | [L3] Acts 2:30 "of the fruit of his loins" | [L4] the lexical range in the record allows taking under one roof so RIGHT: UNDERDETERMINED follows.',
     'E-COL',
     rec,
   );
   assert.equal(adv2Pos.ok, true, `real headword synerchomai must pass: ${adv2Pos.reason}`);
+});
+
+test('WL-B5c (WALL-15010 G2 & G3): Single-verse [L1]+[L2]+[L4] ban, named-verse KJV validation via kjvMap, and bare [L3] rejection across runEnforcerAudit and E-REREAD', () => {
+  const kjvMap = new Map<string, string>([
+    [
+      'matthew 1:18',
+      'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.',
+    ],
+    [
+      'matthew 1:24',
+      'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:',
+    ],
+    [
+      'luke 1:27',
+      "To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin's name was Mary.",
+    ],
+    [
+      'acts 2:30',
+      'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;',
+    ],
+  ]);
+  const rec = [
+    'Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" synerchomai (G4905)',
+    'Matthew 1:24 "took unto him his wife"',
+    'Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David"',
+    'Acts 2:30 "of the fruit of his loins, according to the flesh"',
+    'Debater prose in CR4: "The coming together is the coming under one roof at the taking."',
+  ].join('\n');
+
+  // G2 known-bad: [L1]+[L2]+[L4] without [L3] -> HELD (E-4L)
+  const g2SingleVerse = checkEnforcerFourLayerDisagree(
+    '[L1] Matthew 1:18 "before they came together" | [L2] synerchomai (G4905) | [L4] the judge ignored the lexical range so RIGHT: UNDERDETERMINED follows.',
+    'E-COL',
+    rec,
+    kjvMap,
+  );
+  assert.equal(g2SingleVerse.ok, false, 'G2: [L1]+[L2]+[L4] without [L3] must be HELD');
+  assert.ok(g2SingleVerse.missing.includes('[L3] absent (single-verse override prohibited)'));
+
+  // G3 known-bad #1 (W1 exact): Matthew 1:18 with words of 1:24 ("took unto him his wife") -> HELD (E-4L)
+  const g3WrongVerse = checkEnforcerFourLayerDisagree(
+    '[L1] Matthew 1:18 "took unto him his wife" | [L3] Acts 2:30 "of the fruit of his loins" | [L4] both rows stand in the quoted record so RIGHT: UNDERDETERMINED follows.',
+    'E-COL',
+    rec,
+    kjvMap,
+  );
+  assert.equal(g3WrongVerse.ok, false, 'G3 #1: Matthew 1:18 with 1:24 words must be HELD');
+  assert.ok(g3WrongVerse.missing.includes('[L1] quoted words do not stand in the named KJV verse'));
+
+  // G3 known-bad #2 (W1 exact): Luke 1:27 with debater prose ("The coming together is the coming under one roof") -> HELD (E-4L)
+  const g3ProseAsKjv = checkEnforcerFourLayerDisagree(
+    '[L1] Luke 1:27 "The coming together is the coming under one roof" | [L3] Acts 2:30 "of the fruit of his loins" | [L4] both rows stand in the quoted record so RIGHT: UNDERDETERMINED follows.',
+    'E-COL',
+    rec,
+    kjvMap,
+  );
+  assert.equal(g3ProseAsKjv.ok, false, 'G3 #2: Luke 1:27 with debater prose must be HELD');
+  assert.ok(g3ProseAsKjv.missing.includes('[L1] quoted words do not stand in the named KJV verse'));
+
+  // G3 known-bad #3 (W1 exact): bare [L3] Acts 2:30 without quoted KJV words -> HELD (E-4L)
+  const g3BareL3 = checkEnforcerFourLayerDisagree(
+    '[L1] Matthew 1:18 "before they came together" | [L3] Acts 2:30 | [L4] both rows stand in the quoted record so RIGHT: UNDERDETERMINED follows.',
+    'E-COL',
+    rec,
+    kjvMap,
+  );
+  assert.equal(g3BareL3.ok, false, 'G3 #3: bare [L3] Acts 2:30 without quoted words must be HELD');
+  assert.ok(g3BareL3.missing.includes('[L3] quotes no KJV words'));
+
+  // G3 known-bad #4: [L3] Acts 2:30 with Matthew 1:24 words (both in E-REREAD and runEnforcerAudit) -> HELD (E-4L)
+  const g3BadL3Why =
+    '[L1] Matthew 1:18 "before they came together" | [L3] Acts 2:30 "took unto him his wife" | [L4] both rows stand in the quoted record so RIGHT: UNDERDETERMINED follows.';
+  const g3Reread = checkEnforcerFourLayerDisagree(g3BadL3Why, 'E-REREAD', rec, kjvMap);
+  assert.equal(g3Reread.ok, false, 'G3 #4: E-REREAD with mismatched [L3] KJV quote must be HELD');
+  assert.ok(g3Reread.missing.includes('[L3] quoted words do not stand in the named KJV verse'));
+
+  const flagged = 'D6 vs C2 (Matthew 1:18): DEFENDER LINK BROKEN -- sample adverse grade';
+  const item: JudgeEnforcerExtractedItem = { id: 'B1.1', seat: 'sol', rule: 'E-COL', line: flagged };
+  const auditHeld = runEnforcerAudit(
+    [seat('sol', flagged)],
+    [item],
+    `ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${g3BadL3Why}`,
+    'ODV1-g3-test',
+    'panel',
+    rec,
+    { kjvMap, skipDeterministicScans: true, skipKs3Followup: true },
+  );
+  assert.equal(auditHeld.disagreements.length, 0, 'G3: runEnforcerAudit with kjvMap must hold mismatched [L3] DISAGREE');
+  assert.equal(auditHeld.logs.find(l => l.item === 'B1.1')?.cure_status, 'HELD');
+
+  // Positive controls: valid [L1]+[L3]+[L4] (with and without [L2]) pass against kjvMap and reach disagreements
+  const validWhy =
+    '[L1] Matthew 1:18 "before they came together" | [L3] Acts 2:30 "of the fruit of his loins" | [L4] both named verses stand in the quoted record so RIGHT: UNDERDETERMINED follows.';
+  const auditPass = runEnforcerAudit(
+    [seat('sol', flagged)],
+    [item],
+    `ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${validWhy}`,
+    'ODV1-g3-pass',
+    'panel',
+    rec,
+    { kjvMap, skipDeterministicScans: true, skipKs3Followup: true },
+  );
+  assert.equal(auditPass.disagreements.length, 1, 'G3: valid [L1]+[L3]+[L4] matching kjvMap must pass');
+  assert.equal(
+    checkEnforcerFourLayerDisagree(
+      '[L1] Matthew 1:18 "before they came together" | [L2] synerchomai (G4905) | [L3] Acts 2:30 "of the fruit of his loins" | [L4] all four layers stand in the quoted record so RIGHT: UNDERDETERMINED follows.',
+      'E-COL',
+      rec,
+      kjvMap,
+    ).ok,
+    true,
+  );
 });

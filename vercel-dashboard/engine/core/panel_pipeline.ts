@@ -700,7 +700,7 @@ export const ENFORCER_FOUR_LAYER_RULES: ReadonlySet<string> = new Set([
 ]);
 
 export const ENFORCER_FOUR_LAYER_HOLD_PREFIX =
-  'ENFORCER HELD (E-4L: DISAGREE lacks [L1]+([L2]|[L3])+[L4] from quoted record)';
+  'ENFORCER HELD (E-4L: DISAGREE lacks [L1]+[L3]+[L4] from quoted record)';
 
 export interface EnforcerFourLayerCheck {
   ok: boolean;
@@ -841,15 +841,104 @@ function e4lQuoteInRecord(q: string, rtFold: string): boolean {
   return parts.length > 0 && parts.every(p => rtFold.includes(p));
 }
 
+function e4lLookupKjvMap(
+  kjvMap: Map<string, string> | Record<string, string> | null | undefined,
+  ref: { book: string; canonBook: string; ch: string; v: string },
+): string | null {
+  if (!kjvMap) return null;
+  const titleCanon = ref.canonBook.replace(/(^|\s)([a-z])/g, (_, sp: string, ch: string) => `${sp}${ch.toUpperCase()}`);
+  const cands = [
+    `${ref.canonBook} ${ref.ch}:${ref.v}`,
+    `${titleCanon} ${ref.ch}:${ref.v}`,
+    `${ref.book} ${ref.ch}:${ref.v}`,
+    `${ref.book.toLowerCase()} ${ref.ch}:${ref.v}`,
+  ];
+  if (ref.canonBook === 'psalms') {
+    cands.push(`psalm ${ref.ch}:${ref.v}`, `Psalm ${ref.ch}:${ref.v}`);
+  }
+  if (kjvMap instanceof Map) {
+    for (const c of cands) {
+      const hit = kjvMap.get(c);
+      if (hit) return hit;
+    }
+    const wantLow = new Set(cands.map(c => c.toLowerCase()));
+    for (const [k, v] of kjvMap.entries()) {
+      if (wantLow.has(String(k).toLowerCase()) && v) return v;
+    }
+    return null;
+  }
+  for (const c of cands) {
+    const hit = kjvMap[c];
+    if (hit) return hit;
+  }
+  const wantLow = new Set(cands.map(c => c.toLowerCase()));
+  for (const [k, v] of Object.entries(kjvMap)) {
+    if (wantLow.has(String(k).toLowerCase()) && v) return v;
+  }
+  return null;
+}
+
+function e4lCheckL2Segment(seg: string, rt: string): boolean {
+  if (!seg) return false;
+  const strongs = seg.match(/\b[GH]\d{1,5}\b/gi) || [];
+  // DEF-WL-2(a): explicit Strong's citation must stand in roundsText (zero prose fallback on fabricated tags)
+  if (strongs.length > 0) {
+    return strongs.some(sn => new RegExp(`\\b${sn}\\b`, 'i').test(rt));
+  }
+  // DEF-WL-2(b): no Strong's cited -> extract non-stopword lexical headword before gloss/explanation separator
+  const headPart =
+    seg.split(/[:=]|--|\b(?:means?|denotes?|refers?\s+to|applies?\s+to|is\s+used|carries?)\b/i)[0] || seg;
+  const quotedLex = [...headPart.matchAll(/["\u201c']([A-Za-z\u00C0-\u024F\u1E00-\u1FFF'-]{3,})["\u201d']/g)]
+    .map(m => m[1].replace(/^['-]+|['-]+$/g, ''))
+    .filter(w => w.length >= 3 && !E4L_L2_STOPWORDS.has(w.toLowerCase()));
+  const bareTokens = (headPart.match(/[A-Za-z\u00C0-\u024F\u1E00-\u1FFF]{4,}/g) || []).filter(
+    w => !E4L_L2_STOPWORDS.has(w.toLowerCase()),
+  );
+  const candidates = [...new Set([...quotedLex, ...bareTokens])];
+  return candidates.some(tok =>
+    new RegExp(`(?<![A-Za-z0-9])${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'i').test(rt),
+  );
+}
+
+function e4lQuotesMatchNamedVerse(
+  quotes: string[],
+  refs: Array<{ book: string; canonBook: string; ch: string; v: string; key: string }>,
+  rtFold: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+): { ok: boolean; mismatchNamedVerse: boolean } {
+  if (!quotes.length) return { ok: false, mismatchNamedVerse: false };
+  const kjvTexts: string[] = [];
+  if (kjvMap) {
+    for (const r of refs) {
+      const vt = e4lLookupKjvMap(kjvMap, r);
+      if (vt) kjvTexts.push(vt);
+    }
+  }
+  if (kjvTexts.length > 0) {
+    // WALL-15010 G3: when kjvMap holds the named verse(s), quoted words MUST stand in that named
+    // verse's KJV text (joined across consecutive named verses for ranges like Matthew 1:24-25)
+    // AND stand in the debate record (`rtFold`).
+    const namedFold = e4lFold(kjvTexts.join(' '));
+    const inNamedVerse = quotes.some(q => e4lQuoteInRecord(q, namedFold));
+    if (!inNamedVerse) return { ok: false, mismatchNamedVerse: true };
+    const inRecord = quotes.some(q => e4lQuoteInRecord(q, namedFold) && e4lQuoteInRecord(q, rtFold));
+    return { ok: inRecord, mismatchNamedVerse: false };
+  }
+  // Fallback when kjvMap is absent or lacks the named verse: quoted words must stand in roundsText
+  return { ok: quotes.some(q => e4lQuoteInRecord(q, rtFold)), mismatchNamedVerse: false };
+}
+
 /**
  * Checks that an Enforcer DISAGREE reason proves its right grade in the four layers, from the quoted
- * debate record (`roundsText`), for either side alike (Rulings 382/383 neutral: no corpus text is used,
- * only the debaters' own rounds):
- * - `[L1]` names a canonical 1611 KJV `Book Ch:V` (normalizing `Psalms?`, enclosing ranges `V1-V2`,
- *   and comma lists `Ch:V1, V2`) that stands in the record and quotes words (2+ words) standing there;
- * - at least one of `[L2]` (when Strong's numbers are cited, at least one must stand in the record;
- *   otherwise a non-stopword lexical headword >= 4 chars or quoted transliteration >= 3 chars in the
- *   record) or `[L3]` (a canonical `Book Ch:V`, distinct from `[L1]`, standing in the record);
+ * debate record (`roundsText`) and KJV verse text (`kjvMap`), for either side alike (Rulings 382/383
+ * neutral: no corpus text is used, only the debaters' own rounds and 1611 KJV text):
+ * - `[L1]` names a canonical 1611 KJV `Book Ch:V` standing in the record and quotes exact KJV words
+ *   (2+ words) standing in that named verse and in the record;
+ * - `[L3]` names at least one distinct second canonical `Book Ch:V` standing in the record and quotes
+ *   exact KJV words (2+ words) standing in that named verse and in the record (enforcing RULE ONE VERSE /
+ *   Isaiah 28:10 -- no single-verse `[L1]+[L2]+[L4]` override, WALL-15010 G2 & G3);
+ * - `[L2]` when present (word meaning at issue) is validated against the record (Strong's number when
+ *   cited, or non-stopword lexical headword when no Strong's is cited);
  * - `[L4]` is a footed sentence of at least 6 words.
  * Rules outside `ENFORCER_FOUR_LAYER_RULES` are exempt (`ok: true, exempt: true`).
  */
@@ -857,6 +946,7 @@ export function checkEnforcerFourLayerDisagree(
   why: string,
   rule: string,
   roundsText: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
 ): EnforcerFourLayerCheck {
   if (!ENFORCER_FOUR_LAYER_RULES.has(String(rule || '').toUpperCase())) {
     return { ok: true, exempt: true, missing: [], reason: '' };
@@ -867,7 +957,7 @@ export function checkEnforcerFourLayerDisagree(
   const layers = parseFourLayerWhy(why);
   const missing: string[] = [];
 
-  // [L1]: a canonical verse in the record + quoted words that stand in the record
+  // [L1]: a canonical verse in the record + quoted words standing in that named verse & the record
   const l1Keys = new Set<string>();
   if (layers.l1 === null || !layers.l1) {
     missing.push('[L1] absent');
@@ -880,37 +970,55 @@ export function checkEnforcerFourLayerDisagree(
     const quotes = e4lQuotes(layers.l1);
     if (!quotes.length) {
       missing.push('[L1] quotes no KJV words');
-    } else if (!quotes.some(q => e4lQuoteInRecord(q, rtFold))) {
-      missing.push('[L1] quoted words do not stand in the record');
+    } else {
+      const qChk = e4lQuotesMatchNamedVerse(quotes, inRecRefs.length ? inRecRefs : refs, rtFold, kjvMap);
+      if (!qChk.ok) {
+        missing.push(
+          qChk.mismatchNamedVerse
+            ? '[L1] quoted words do not stand in the named KJV verse'
+            : '[L1] quoted words do not stand in the record',
+        );
+      }
     }
   }
 
-  // [L2] or [L3]: at least one counted lower supporting layer
-  const l2Counted = layers.l2.some(seg => {
-    if (!seg) return false;
-    const strongs = seg.match(/\b[GH]\d{1,5}\b/gi) || [];
-    // DEF-WL-2(a): explicit Strong's citation must stand in roundsText (zero prose fallback on fabricated tags)
-    if (strongs.length > 0) {
-      return strongs.some(sn => new RegExp(`\\b${sn}\\b`, 'i').test(rt));
+  // [L2]: optional when no word is at issue, but strictly validated whenever present (DEF-WL-2)
+  const nonEmptyL2 = layers.l2.filter(seg => Boolean(seg && seg.trim()));
+  if (nonEmptyL2.length > 0 && !nonEmptyL2.some(seg => e4lCheckL2Segment(seg, rt))) {
+    missing.push('[L2] cites no Strongs number or lexical term standing in the record');
+  }
+
+  // [L3]: REQUIRED distinct second canonical Book Ch:V standing in the record + quoted KJV words
+  // standing in that named verse & the record (WALL-15010 G2 single-verse ban & G3 kjvMap check)
+  const nonEmptyL3 = layers.l3.filter(seg => Boolean(seg && seg.trim()));
+  if (nonEmptyL3.length === 0) {
+    missing.push('[L3] absent (single-verse override prohibited)');
+  } else {
+    let l3Ok = false;
+    let l3HasDistinctRef = false;
+    let l3HasQuote = false;
+    let l3MismatchNamedVerse = false;
+    for (const seg of nonEmptyL3) {
+      const distinctInRec = e4lRefs(seg).filter(r => !l1Keys.has(r.key) && recordRefKeys.has(r.key));
+      if (!distinctInRec.length) continue;
+      l3HasDistinctRef = true;
+      const qs = e4lQuotes(seg);
+      if (!qs.length) continue;
+      l3HasQuote = true;
+      const qChk = e4lQuotesMatchNamedVerse(qs, distinctInRec, rtFold, kjvMap);
+      if (qChk.ok) {
+        l3Ok = true;
+        break;
+      }
+      if (qChk.mismatchNamedVerse) l3MismatchNamedVerse = true;
     }
-    // DEF-WL-2(b): no Strong's cited -> extract non-stopword lexical headword before gloss/explanation separator
-    const headPart =
-      seg.split(/[:=]|--|\b(?:means?|denotes?|refers?\s+to|applies?\s+to|is\s+used|carries?)\b/i)[0] || seg;
-    const quotedLex = [...headPart.matchAll(/["\u201c']([A-Za-z\u00C0-\u024F\u1E00-\u1FFF'-]{3,})["\u201d']/g)]
-      .map(m => m[1].replace(/^['-]+|['-]+$/g, ''))
-      .filter(w => w.length >= 3 && !E4L_L2_STOPWORDS.has(w.toLowerCase()));
-    const bareTokens = (headPart.match(/[A-Za-z\u00C0-\u024F\u1E00-\u1FFF]{4,}/g) || []).filter(
-      w => !E4L_L2_STOPWORDS.has(w.toLowerCase()),
-    );
-    const candidates = [...new Set([...quotedLex, ...bareTokens])];
-    return candidates.some(tok =>
-      new RegExp(`(?<![A-Za-z0-9])${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'i').test(rt),
-    );
-  });
-  const l3Counted = layers.l3.some(seg =>
-    e4lRefs(seg).some(r => !l1Keys.has(r.key) && recordRefKeys.has(r.key)),
-  );
-  if (!l2Counted && !l3Counted) missing.push('no counted [L2] or [L3] from the record');
+    if (!l3Ok) {
+      if (!l3HasDistinctRef) missing.push('[L3] names no distinct Book Ch:V from the record');
+      else if (!l3HasQuote) missing.push('[L3] quotes no KJV words');
+      else if (l3MismatchNamedVerse) missing.push('[L3] quoted words do not stand in the named KJV verse');
+      else missing.push('[L3] quoted words do not stand in the record');
+    }
+  }
 
   // [L4]: footed sentence (>= 6 words)
   const l4Words = String(layers.l4 || '').split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
@@ -1031,7 +1139,7 @@ export function runEnforcerAudit(
       // it cannot resurrect an E-4L hold.
       let e4lHeld = false;
       if (hit.v === 'DISAGREE' && roundsText && !ecwHeld && explicitItemIds.has(it.id)) {
-        const e4l = checkEnforcerFourLayerDisagree(hit.why, it.rule, roundsText);
+        const e4l = checkEnforcerFourLayerDisagree(hit.why, it.rule, roundsText, opts?.kjvMap || null);
         if (!e4l.ok) {
           e4lHeld = true;
           cureReason = `${e4l.reason}: ${hit.why}`;
