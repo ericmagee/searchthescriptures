@@ -203,9 +203,9 @@ test('WE-2: sanitizeProviderRequest builds clean xAI /v1/responses payload, pres
   assert.equal('"reasoning":' in out.req_body, false);
   assert.equal(serialized.includes('"reasoning":'), false);
 
-  // Byte-identical instructions prefix across Def, Chal, and JUDGE_CONTRADICTION under clean 2msg
-  const defMsgs = buildCloseEnforcerMessages({ side: 'DEFENDER', rounds: SAMPLE_ROUNDS, candidates: [], layout: '2msg' });
-  const chalMsgs = buildCloseEnforcerMessages({ side: 'CHALLENGER', rounds: SAMPLE_ROUNDS, candidates: [], layout: '2msg' });
+  // Byte-identical instructions + input[0..1] prefix across Def, Chal, and JUDGE_CONTRADICTION under Wave H 4msg
+  const defMsgs = buildCloseEnforcerMessages({ side: 'DEFENDER', rounds: SAMPLE_ROUNDS, candidates: [], layout: '4msg' });
+  const chalMsgs = buildCloseEnforcerMessages({ side: 'CHALLENGER', rounds: SAMPLE_ROUNDS, candidates: [], layout: '4msg' });
   const jcBuild = buildJudgeContradictionRequests({
     run_token: 'ODV1-wavee-test',
     rounds: SAMPLE_ROUNDS,
@@ -244,9 +244,16 @@ test('WE-2: sanitizeProviderRequest builds clean xAI /v1/responses payload, pres
   assert.equal(sDef.req_body.instructions, sJc.req_body.instructions);
   assert.equal(sDef.req_body.prompt_cache_key, sChal.req_body.prompt_cache_key);
   assert.equal(sDef.req_body.prompt_cache_key, sJc.req_body.prompt_cache_key);
-  assert.equal((sDef.req_body.input as unknown[]).length, 1);
-  assert.equal((sChal.req_body.input as unknown[]).length, 1);
-  assert.equal((sJc.req_body.input as unknown[]).length, 1);
+  const defInp = sDef.req_body.input as Array<{ role: string; content: string }>;
+  const chalInp = sChal.req_body.input as Array<{ role: string; content: string }>;
+  const jcInp = sJc.req_body.input as Array<{ role: string; content: string }>;
+  assert.equal(defInp.length, 3);
+  assert.equal(chalInp.length, 3);
+  assert.equal(jcInp.length, 3);
+  assert.deepEqual(defInp[0], chalInp[0]);
+  assert.deepEqual(defInp[0], jcInp[0]);
+  assert.deepEqual(defInp[1], chalInp[1]);
+  assert.deepEqual(defInp[1], jcInp[1]);
 });
 
 // ============================================================================

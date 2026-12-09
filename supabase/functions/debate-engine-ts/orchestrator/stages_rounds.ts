@@ -244,21 +244,47 @@ export function extractVersesForStrongTag(
       if (matchedVerses.length >= MAX_TAG_VERSES) break;
       continue;
     }
-    // Check tight local block (up to 2 lines back + 1 line forward within same block)
+    // Wave H (`BUG-TS7-L2BIND`): when an `[L2]` line carries no inline verse reference, bind to the
+    // enclosing `### ANSWER: <ref>` header and preceding `[L1]`/`[L2]` lines in the same block FIRST
+    // (stopping at blank lines only after checking an immediate `### ANSWER:` header), then include
+    // any following `[L3]` lines in the SAME contiguous block (matching `REV50_PROVE9` "stands in a
+    // verse the same block cites"), so stacked verbatim `[L2]` glosses never push `G4151` past
+    // `Matthew 1:20` into `[L3] 2 Samuel 7:14` or strand `G3880` before `[L3] Matthew 1:24`.
     const blockLines: string[] = [];
-    for (let b = Math.max(0, i - 2); b < i; b++) {
-      if (!lines[b].trim()) {
-        blockLines.length = 0;
-        continue;
+    // 1. Scan backward within the enclosing contiguous block (and check 1 blank line above for `### ANSWER:` header)
+    const backLines: string[] = [];
+    let b = i - 1;
+    let passedBlank = false;
+    const minBack = Math.max(0, i - 16);
+    while (b >= minBack) {
+      const bl = lines[b];
+      if (!bl.trim()) {
+        if (!passedBlank && b > 0 && /^\s*#+\s*ANSWER\s*:/i.test(lines[b - 1])) {
+          passedBlank = true;
+          b--;
+          continue;
+        }
+        break;
       }
-      if (headingStopRe.test(lines[b])) {
-        blockLines.length = 0;
+      backLines.unshift(bl);
+      if (headingStopRe.test(bl)) {
+        break;
       }
-      blockLines.push(lines[b]);
+      b--;
     }
-    blockLines.push(ln);
-    if (i + 1 < lines.length && lines[i + 1].trim() && !headingStopRe.test(lines[i + 1])) {
-      blockLines.push(lines[i + 1]);
+    // Prioritize enclosing `### ANSWER:` header and `[L1]` lines before other lines in the block
+    const answerHeaderLines = backLines.filter(l => /^\s*#+\s*ANSWER\s*:/i.test(l));
+    const l1Lines = backLines.filter(l => /^\s*[*_`]*\[L1\]/i.test(l) && !/^\s*#+\s*ANSWER\s*:/i.test(l));
+    const otherBackLines = backLines.filter(
+      l => !/^\s*#+\s*ANSWER\s*:/i.test(l) && !/^\s*[*_`]*\[L1\]/i.test(l),
+    );
+    blockLines.push(...answerHeaderLines, ...l1Lines, ...otherBackLines, ln);
+    // 2. Scan forward within the SAME contiguous block (stop at blank line, new heading, or `[L4]`)
+    const maxFwd = Math.min(lines.length - 1, i + 10);
+    for (let f = i + 1; f <= maxFwd; f++) {
+      const fl = lines[f];
+      if (!fl.trim() || headingStopRe.test(fl) || /^\s*[*_`]*\[L4\]/i.test(fl)) break;
+      blockLines.push(fl);
     }
     const blockRefs = [...new Set(extractScopedVerseKeys(blockLines.join('\n'), MAX_TAG_VERSES))];
     if (blockRefs.length > 0) {
@@ -1907,34 +1933,86 @@ export function auditSynthesisChecksSK(
   }
 
   // S-I & S-J: quoted phrases in synthesis attributed to wrong side or standing in neither side
-  // Wave D (`BUG-TS5-4` / `WALL-14742..14744`) + Wave E (`BUG-TS6-4`):
-  // - Normalize KJV italic brackets `[...]` before matching so `"blessed is the fruit of thy womb"`
-  //   matches Defender's `"blessed [is] the fruit of thy womb"` cleanly (eliminating Run 6 S-I FP).
-  // - Match balanced quote spans `[^"\u201d\n]+` first, then filter `24..140` chars, so a >140-char
-  //   quote never causes its closing `"` to pair with the next quote's opening `"` (Run 6 S-J FP).
+  // Wave D (`BUG-TS5-4` / `WALL-14742..14744`) + Wave E (`BUG-TS6-4`) + Wave H (`BUG-TS7-SYN-FP`):
+  // - Normalize KJV italic brackets `[...]` and strip trailing punctuation `[.,;:!?]` on matched
+  //   quote tokens so `"mother phrase does not deny fathers there."` matches C3's trailing comma.
+  // - Match balanced quote spans `[^"\u201d\n]+` first, then filter `24..140` chars.
+  // - Ignore negated meta-examples (`contains no`, `no placeholder`, `finds no specimen`) in S-J.
+  // - Track active section headings (`### What the defender's close round answered`) and strip
+  //   object-position side mentions (`answered the challenger's`, `against the defender's`) plus
+  //   direct KJV verse-ref quotes (`Hebrews 7:10 "..."`) so S-I never fires false positives on
+  //   Defender-subject sentences mentioning the Challenger as object or Section 1 `[L1]` verses.
   const normSynthQuote = (s: string): string =>
-    s.toLowerCase().replace(/[\[\]]/g, '').replace(/\s+/g, ' ').trim();
+    s
+      .toLowerCase()
+      .replace(/[\[\]]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[.,;:!?]+$/g, '')
+      .trim();
   const defLow = normSynthQuote(defRaw);
   const chalLow = normSynthQuote(chalRaw);
+  const stripObjectSideRe =
+    /\b(?:answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|against|of|to)\s+the\s+(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b/gi;
+  const verseBeforeQuoteRe = /\b\d+:\d+\s*[:,-]?\s*$/;
+  const speakerVerbRe =
+    /\b(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b[^.\n]{0,45}\b(?:said|says|wrote|writes|claimed|claims|answered|answers|quoted|quotes|asserted|asserts|stated|states|replied|replies|argued|argues|formulation|own\s+r[1-4])\b/i;
+  let currentSectionSide: 'DEFENDER' | 'CHALLENGER' | null = null;
   for (const l of lines) {
-    const hasDefWord = /\bdefen(?:der|se)\b/i.test(l);
-    const hasChalWord = /\bchalleng(?:er|e)\b/i.test(l);
-    const isDefLine = hasDefWord && !hasChalWord;
-    const isChalLine =
+    const hm = l.match(/^\s*#{2,4}\s+(.+)$/);
+    if (hm) {
+      const ht = hm[1];
+      const hDef = /\bdefen(?:der|se)\b/i.test(ht);
+      const hChal = /\bchalleng(?:er|e)\b/i.test(ht);
+      currentSectionSide = hDef && !hChal ? 'DEFENDER' : hChal && !hDef ? 'CHALLENGER' : null;
+      continue;
+    }
+    // Strip quoted text and object-position mentions (`answered the challenger's`) BEFORE checking
+    // which side a line speaks about, so a Defender heading like `"THE CHALLENGER'S LINK ROUND..."`
+    // never tricks S-I into attributing the line to the Challenger.
+    const unquotedLine = l.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
+    const lineForSide = unquotedLine.replace(stripObjectSideRe, ' ');
+    const hasDefWord = /\bdefen(?:der|se)\b/i.test(lineForSide);
+    const hasChalWord = /\bchalleng(?:er|e)\b/i.test(lineForSide);
+    const lineDef = hasDefWord && !hasChalWord;
+    const lineChal =
       hasChalWord &&
       !hasDefWord &&
       !/\bno\s+(?:item|press)\b[^.\n]{0,30}\bchallenger\b/i.test(l);
-    if (!isDefLine && !isChalLine) continue;
-    const isNegatedAbsence = /\b(?:does\s+not\s+appear|never\s+appears?|nowhere\s+appears?|absent\s+from)\b/i.test(l);
+    const lineSide: 'DEFENDER' | 'CHALLENGER' | null = lineDef
+      ? 'DEFENDER'
+      : lineChal
+        ? 'CHALLENGER'
+        : !hasDefWord && !hasChalWord
+          ? currentSectionSide
+          : null;
+    if (!lineSide) continue;
+    const isNegatedAbsence =
+      /\b(?:does\s+not\s+appear|never\s+appears?|nowhere\s+appears?|absent\s+from|contains?\s+no\b|no\s+placeholder(?:\s+line)?|finds?\s+no\s+specimen)\b/i.test(
+        l,
+      );
     for (const qm of l.matchAll(/["\u201c]([^"\u201d\n]+)["\u201d]/g)) {
       const q = qm[1].trim();
       if (q.length < 24 || q.length > 140) continue;
-      const ql = normSynthQuote(q).slice(0, 48);
+      const ql = normSynthQuote(q).slice(0, 48).replace(/[.,;:!?]+$/g, '').trim();
       const inD = defLow.includes(ql);
       const inC = chalLow.includes(ql);
-      if (isDefLine && !inD && inC) {
+      // Determine quote-local attribution: a quote immediately introduced by a KJV verse reference
+      // (e.g. `[L1] Hebrews 7:10 "For he was yet..."`) with no speaker verb in its local clause is a
+      // direct scripture citation rather than a wrong-side prose attribution.
+      const qIdx = typeof qm.index === 'number' ? qm.index : 0;
+      const beforeQuote = l.slice(Math.max(0, qIdx - 140), qIdx);
+      const localClause = beforeQuote.split(/(?:\.["\u201d]?\s+|;\s+|\|\s+|\[L[1-4]\])/).pop() || beforeQuote;
+      const isBareVerseCitation = verseBeforeQuoteRe.test(localClause) && !speakerVerbRe.test(localClause);
+      const clauseForSide = localClause.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ').replace(stripObjectSideRe, ' ');
+      const cDef = /\bdefen(?:der|se)\b/i.test(clauseForSide);
+      const cChal = /\bchalleng(?:er|e)\b/i.test(clauseForSide);
+      const effectiveSide: 'DEFENDER' | 'CHALLENGER' =
+        cDef && !cChal ? 'DEFENDER' : cChal && !cDef ? 'CHALLENGER' : lineSide;
+
+      if (!isBareVerseCitation && effectiveSide === 'DEFENDER' && !inD && inC) {
         checks.push(`[AUDIT: SYNTHESIS CHECK (S-I) -- synthesis attributes challenger words to defender: "${cut(q)}"]`);
-      } else if (isChalLine && !inC && inD) {
+      } else if (!isBareVerseCitation && effectiveSide === 'CHALLENGER' && !inC && inD) {
         checks.push(`[AUDIT: SYNTHESIS CHECK (S-I) -- synthesis attributes defender words to challenger: "${cut(q)}"]`);
       } else if (
         !inD &&
@@ -3896,11 +3974,14 @@ const E_SYN_RULES =
   'Reply with exactly one line per answer id:\n' +
   'ENFORCER: <id> -- AGREE | DISAGREE | NO ANSWER -- RIGHT: TRUE | OVERSTATED -- <one sentence quoting the deciding words>';
 
-function closeEnforcerLayoutForSeat(_fam: string | null | undefined): '2msg' | '4msg' {
-  // Wave E (xAI `/v1/responses` migration): Grok uses clean `2msg` (`instructions` + `input`),
-  // dropping the legacy synthetic `4msg` assistant ack turn so `instructions` is 100% byte-identical
-  // across Def/Chal Close Enforcer and `JUDGE_CONTRADICTION`.
-  return '2msg';
+function closeEnforcerLayoutForSeat(fam: string | null | undefined): '2msg' | '4msg' {
+  // Wave H (`BUG-TS7-GROK-CACHE`): restore `'4msg'` layout when `fam === 'grok'` so xAI
+  // `/v1/responses` keeps short `CLOSE_ENFORCER_SYS` in `instructions` and places the shared
+  // ~77k-token transcript (`CLOSE_ENFORCER_PROMPT + 8 rounds` + `CLOSE_ENFORCER_4MSG_ASSISTANT_ACK`)
+  // in `input[0..1]` (`user`/`assistant`) ahead of `input[2]` (`user`: side-specific target),
+  // restoring ~88% prefix caching across `CLOSE_ENFORCER_COPY2`, `CLOSE_ENFORCER_CHAL_COPY2`,
+  // and `JUDGE_CONTRADICTION_COPY_2`.
+  return String(fam || '').trim().toLowerCase() === 'grok' ? '4msg' : '2msg';
 }
 
 function defaultEnforcerState(cp: DebateCheckpoint): NonNullable<DebateCheckpoint['enforcer_state']> {

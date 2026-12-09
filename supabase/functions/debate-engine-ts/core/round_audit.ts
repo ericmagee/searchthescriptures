@@ -580,6 +580,7 @@ function extractL2StrongGlossQuotesFromLine(
     const searchWindow = nextTagRel >= 0 ? tail.slice(0, nextTagRel) : tail;
 
     let openRel = -1;
+    let isWeakDirectQuote = false;
     const explicitIntro = searchWindow.match(
       /^[^"\u201c\n]{0,120}(?::|=|\b(?:means|meaning|glossed|gloss|defined\s+as))\s*\(?\s*["\u201c]/i,
     );
@@ -596,6 +597,7 @@ function extractL2StrongGlossQuotesFromLine(
         const directQuote = searchWindow.match(/^\s*(?:[,(\s]|--){0,6}\s*["\u201c]/);
         if (directQuote && !/\d+:\d+/.test(directQuote[0])) {
           openRel = directQuote[0].length - 1;
+          isWeakDirectQuote = true;
         }
       }
     }
@@ -604,7 +606,16 @@ function extractL2StrongGlossQuotesFromLine(
       const span = extractQuotedSpanAt(seg, afterTagStart + openRel);
       if (span) {
         const q = span.quote.trim();
-        if (q.length >= 3 && !L2_GLOSS_GRAMMAR_ONLY_RE.test(q)) {
+        // Wave H (`BUG-TS7-L2BIND`): when no explicit gloss introducer (`:`, `=`, `means`, etc.)
+        // preceded the quote, skip KJV verse quotes immediately followed by a verse locator
+        // (e.g. `[L2] aner (G435), "Joseph her husband" at Matthew 1:19` or `"... " (Matthew 1:19)`).
+        const afterClose = seg.slice(span.endIdx, span.endIdx + 64);
+        const isAdjacentKjvQuote =
+          isWeakDirectQuote &&
+          /^\s*(?:(?:at|in|from|of)\s+|\(\s*)[1-3]?\s*[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+\b/.test(
+            afterClose,
+          );
+        if (q.length >= 3 && !L2_GLOSS_GRAMMAR_ONLY_RE.test(q) && !isAdjacentKjvQuote) {
           out.push({ strong, word, quoted: q });
         }
         cursor = span.endIdx;

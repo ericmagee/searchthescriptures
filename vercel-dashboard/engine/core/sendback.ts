@@ -1243,14 +1243,24 @@ export function disambiguateBarePremiseCardSide(
   premiseNum: number,
   cands: Array<'DEFENDER' | 'CHALLENGER'>,
   explicitSide: 'DEFENDER' | 'CHALLENGER' | null = null,
+  otherSideStillCounted = false,
 ): 'DEFENDER' | 'CHALLENGER' | null {
   if (!Array.isArray(cands) || cands.length === 0) return null;
-  const cardLine = lines[cardIndex] || '';
   const chSiblingRe = new RegExp(
-    `^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*Challenger\\s+Premise\\s+${premiseNum}\\b`,
+    `^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*(?:Challenger\\s+Premise\\s+${premiseNum}|Premise\\s+${premiseNum}\\s*\\([^)]*\\bchallenger\\b[^)]*\\))\\b`,
+    'i',
+  );
+  const defSiblingRe = new RegExp(
+    `^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*(?:Defender\\s+Premise\\s+${premiseNum}|Premise\\s+${premiseNum}\\s*\\([^)]*\\bdefender\\b[^)]*\\))\\b`,
     'i',
   );
   const hasChSibling = lines.some((q, idx) => idx !== cardIndex && chSiblingRe.test(normRcdLine(q)));
+  const hasDefSibling = lines.some((q, idx) => idx !== cardIndex && defSiblingRe.test(normRcdLine(q)));
+
+  const cardNorm = normRcdLine(lines[cardIndex] || '');
+  // Check explicit parenthetical/link hints in the card line itself (e.g. `(D4)` vs `(C6)` or `against the defender/challenger`)
+  const cardSaysDef = /\bagainst\s+the\s+defender\b|\(\s*D\d+\s*\)/i.test(cardNorm);
+  const cardSaysCh = /\bagainst\s+the\s+challenger\b|\(\s*C\d+\s*\)/i.test(cardNorm);
 
   let nb = '';
   let cl = '';
@@ -1263,16 +1273,36 @@ export function disambiguateBarePremiseCardSide(
     if (cm) cl = cm[1];
   }
   const combined = `${nb} ${cl}`;
-  const isCh = /\bDR[1-4]\b/i.test(combined) && !/\bCR[1-4]\b/i.test(combined);
-  const isDef = /\bCR[1-4]\b/i.test(combined) && !/\bDR[1-4]\b/i.test(combined);
+  // Wave H (`BUG-TS7-PKGRCD-1`): in live ODV1 RULING cards, `NAMED BY:` cites the pressing round:
+  // `[DR1-4]` (Challenger rounds, e.g. `pressed in [DR2]`) press premises against the DEFENDER,
+  // while `[CR1-4]` (Defender rounds, e.g. `ASSUMES: ... (CR3)` or `pressed in [CR2]`) press
+  // premises against the CHALLENGER. Explicit `pressed in [DR*]`/`[CR*]` takes precedence when both appear.
+  const pressedInDr = /\bpressed\s+in\s+\[?\s*DR[1-4]\s*\]?/i.test(nb);
+  const pressedInCr = /\bpressed\s+in\s+\[?\s*CR[1-4]\s*\]?/i.test(nb);
+  const isDef =
+    cardSaysDef ||
+    pressedInDr ||
+    (!cardSaysCh && !pressedInCr && /\bDR[1-4]\b/i.test(combined) && !/\bCR[1-4]\b/i.test(combined));
+  const isCh =
+    cardSaysCh ||
+    pressedInCr ||
+    (!cardSaysDef && !pressedInDr && /\bCR[1-4]\b/i.test(combined) && !/\bDR[1-4]\b/i.test(combined));
 
   if (cands.length === 1) {
     if (!explicitSide && cands[0] === 'CHALLENGER' && (hasChSibling || isDef)) return null;
-    if (!explicitSide && cands[0] === 'DEFENDER' && isCh) return null;
+    if (!explicitSide && cands[0] === 'DEFENDER' && (hasDefSibling || isCh)) return null;
+    // Wave H (`BUG-TS7-PKGRCD-1`): never flip a bare premise card to SPARED under side A when
+    // the opposite side B STILL counts `premiseNum` unless positive evidence identifies side A.
+    if (!explicitSide && otherSideStillCounted) {
+      if (cands[0] === 'DEFENDER' && !isDef && !hasChSibling) return null;
+      if (cands[0] === 'CHALLENGER' && !isCh && !hasDefSibling) return null;
+    }
     return cands[0];
   }
 
-  return isCh && !hasChSibling ? 'CHALLENGER' : 'DEFENDER';
+  if (isDef && !isCh) return 'DEFENDER';
+  if (isCh && !isDef && !hasChSibling) return 'CHALLENGER';
+  return hasChSibling ? 'DEFENDER' : hasDefSibling ? 'CHALLENGER' : 'DEFENDER';
 }
 
 export interface OpeningVerdictProseSyncResult {

@@ -1288,8 +1288,9 @@ export function syncPostSendBackJudgmentLines(
     const subj = rHeader[1].trim();
     const rGrade = rHeader[2].trim().replace(/\s+/g, ' ').toUpperCase();
 
-    // 2. Stale collision RULING card contradicting COLLISION POINTS (incl. compound KEYSTONE cards via REV49-6)
-    const colM = subj.match(/^(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    // 2. Stale collision RULING card contradicting COLLISION POINTS (incl. compound KEYSTONE cards via REV49-6
+    //    and Wave H `BUG-TS7-PKGRCD-2` optional `Collision `/`Pair ` prefix like `RULING -- Collision D4 vs C4`)
+    const colM = subj.match(/^(?:(?:Collision|Pair)\s+)?(D\d+)\s+vs\.?\s+(C\d+)\b/i);
     if (colM && /\bBROKEN\b/.test(rGrade)) {
       const pairKey = `${colM[1].toUpperCase()} VS ${colM[2].toUpperCase()}`;
       const actual = finalPairGrades[pairKey];
@@ -1361,8 +1362,13 @@ export function syncPostSendBackJudgmentLines(
       /\b(?:UNEXHIBITED|CONCEDED)\b/.test(rGrade) || /\bBROKEN\b/.test(rGrade);
     if (hasPremBrokenOrUnx && !/\bVOID\b/.test(rGrade)) {
       const mExplicitA = subj.match(/^(defender|challenger)\s+Premise\s+(\d+)\b/i);
-      const mExplicitB = subj.match(/^Premise\s+(\d+)\s*\(\s*(defender|challenger)\s*\)/i);
-      const mExplicitC = subj.match(/^Premise\s+(\d+)\s+against\s+the\s+(defender|challenger)\b/i);
+      // Wave H (`BUG-TS7-PKGRCD-1`): match parenthetical side labels including
+      // `Premise 1 (LINK 1, against the defender)` and `Premise 6 (against the challenger)`
+      // so they NEVER fall through to `mBare` and invert sides.
+      const mExplicitB = subj.match(
+        /^Premise\s+(\d+)\s*\((?:[^)]*\bagainst\s+the\s+|[^)]*\bfor\s+the\s+|\s*)?(defender|challenger)\b[^)]*\)/i,
+      );
+      const mExplicitC = subj.match(/^Premise\s+(\d+)\b[^(\n]{0,40}\bagainst\s+the\s+(defender|challenger)\b/i);
       const mBare = !mExplicitA && !mExplicitB && !mExplicitC ? subj.match(/^Premise\s+(\d+)\b/i) : null;
 
       let side: 'DEFENDER' | 'CHALLENGER' | null = null;
@@ -1381,8 +1387,19 @@ export function syncPostSendBackJudgmentLines(
         const cands: Array<'DEFENDER' | 'CHALLENGER'> = [];
         if (defCounted && !defCounted.has(pNum)) cands.push('DEFENDER');
         if (chalCounted && !chalCounted.has(pNum)) cands.push('CHALLENGER');
+        const otherSideStillCounted =
+          cands.length === 1 &&
+          ((cands[0] === 'DEFENDER' && Boolean(chalCounted?.has(pNum))) ||
+            (cands[0] === 'CHALLENGER' && Boolean(defCounted?.has(pNum))));
         if (cands.length > 0) {
-          side = disambiguateBarePremiseCardSide(textLines, idx, pNum, cands);
+          side = disambiguateBarePremiseCardSide(
+            textLines,
+            idx,
+            pNum,
+            cands,
+            null,
+            otherSideStillCounted,
+          );
         }
       }
 

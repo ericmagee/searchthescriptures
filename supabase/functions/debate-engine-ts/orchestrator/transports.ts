@@ -1652,21 +1652,53 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
         ),
       ];
       if (!uniq.length) return [];
-      // Wave B v3 (`WALL-14695` `(b)`): call read-only `odv1_strong_counts(p_strongs text[])` first
-      // so BOTH exact `tokens` and exact distinct `verses` are returned with zero pagination cap.
-      // If the RPC is not yet deployed (HTTP 404 PGRST202), fall back to per-Strong's-number
-      // PostgREST `Prefer: count=exact` + `Range: 0-0` (`tokens` exact, `verses: null`).
-      try {
+
+      // Single-tag PostgREST `Prefer: count=exact` + `Range: 0-0` fallback (`tokens` exact, `verses: null`).
+      const fetchExactCountOne = async (sn: string): Promise<Record<string, unknown>> => {
+        const path = `original_words?select=strongs_number&strongs_number=eq.${encodeURIComponent(sn)}`;
+        const res = await fetchFn(`${base}/rest/v1/${path}`, {
+          headers: {
+            apikey: config.anonKey,
+            authorization: `Bearer ${config.anonKey}`,
+            prefer: 'count=exact',
+            range: '0-0',
+          },
+        });
+        if (res.status !== 200 && res.status !== 206 && res.status !== 416) {
+          const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+          throw new Error(
+            `Supabase exact count GET ${path} failed: HTTP ${res.status}${errText ? ': ' + errText.slice(0, 300) : ''}`,
+          );
+        }
+        const contentRange =
+          res.headers?.get('content-range') || res.headers?.get('Content-Range') || '';
+        const m = String(contentRange).trim().match(/^(?:\d+-\d+|\*)\/(\d+)$/);
+        if (!m) {
+          throw new Error(
+            `FAIL-CLOSED readStrongCounts(${sn}): missing numeric Content-Range total (got "${contentRange}")`,
+          );
+        }
+        const tk = Number(m[1]);
+        return {
+          strongs_number: sn,
+          tokens: tk,
+          verses: null,
+          token_count: tk,
+          verse_count: null,
+        };
+      };
+
+      const callRpcChunk = async (tags: string[]): Promise<Map<string, { tokens: number; verses: number }>> => {
         const rpcRows = await rpcPost<Array<Record<string, unknown>>>(
           'odv1_strong_counts',
-          { p_strongs: uniq },
+          { p_strongs: tags },
           true,
           false,
         );
         if (!Array.isArray(rpcRows)) {
           throw new Error('FAIL-CLOSED readStrongCounts: odv1_strong_counts returned non-array');
         }
-        const bySn = new Map<string, { tokens: number; verses: number }>();
+        const chunkMap = new Map<string, { tokens: number; verses: number }>();
         for (const r of rpcRows) {
           const sn = String(r?.strongs_number || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
           if (!sn) continue;
@@ -1675,66 +1707,107 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
           if (!Number.isFinite(tk) || !Number.isFinite(vs)) {
             throw new Error(`FAIL-CLOSED readStrongCounts(${sn}): non-numeric tokens/verses from odv1_strong_counts`);
           }
-          bySn.set(sn, { tokens: tk, verses: vs });
+          chunkMap.set(sn, { tokens: tk, verses: vs });
         }
-        return uniq.map(sn => {
-          const hit = bySn.get(sn) || { tokens: 0, verses: 0 };
-          return {
-            strongs_number: sn,
-            tokens: hit.tokens,
-            verses: hit.verses,
-            token_count: hit.tokens,
-            verse_count: hit.verses,
-          };
-        });
-      } catch (err) {
-        if (!(err instanceof NonRetryableRpcError && err.status === 404)) {
-          throw err;
+        return chunkMap;
+      };
+
+      const isTimeoutOrTransientRpcErr = (err: unknown): boolean => {
+        const msg = String(err instanceof Error ? err.message : err);
+        return /57014|statement\s+timeout|HTTP\s+50[0234]|HTTP\s+52[024]|timeout|ETIMEDOUT/i.test(msg);
+      };
+
+      // Wave B v3 (`WALL-14695 (b)`) + Wave H (`BUG-TS7-STRONG-TIMEOUT`):
+      // Chunk `odv1_strong_counts` into small sequential batches of 6 Strong's numbers so large
+      // cited sets (e.g. 38 tags) do not hit Postgres `57014` statement timeout. On any chunk
+      // `57014` / HTTP 5xx timeout, retry each tag individually via `odv1_strong_counts([sn])`
+      // and fall back per-tag to `Prefer: count=exact` so a single heavy tag never wipes out the
+      // remaining Strong's counts for the debate.
+      const RPC_CHUNK_SIZE = 6;
+      const resolved = new Map<string, Record<string, unknown>>();
+      let rpcNotDeployed = false;
+      let lastTimeoutErr: unknown = null;
+
+      for (let i = 0; i < uniq.length; i += RPC_CHUNK_SIZE) {
+        const chunk = uniq.slice(i, i + RPC_CHUNK_SIZE);
+        try {
+          const chunkMap = await callRpcChunk(chunk);
+          for (const sn of chunk) {
+            const hit = chunkMap.get(sn) || { tokens: 0, verses: 0 };
+            resolved.set(sn, {
+              strongs_number: sn,
+              tokens: hit.tokens,
+              verses: hit.verses,
+              token_count: hit.tokens,
+              verse_count: hit.verses,
+            });
+          }
+        } catch (err) {
+          if (err instanceof NonRetryableRpcError && err.status === 404) {
+            rpcNotDeployed = true;
+            break;
+          }
+          if (!isTimeoutOrTransientRpcErr(err)) {
+            throw err;
+          }
+          lastTimeoutErr = err;
+          console.warn(
+            `[debate-engine-ts] odv1_strong_counts chunk (${chunk.join(',')}) hit timeout/5xx; retrying individually`,
+          );
+          for (const sn of chunk) {
+            try {
+              const singleMap = await callRpcChunk([sn]);
+              const hit = singleMap.get(sn) || { tokens: 0, verses: 0 };
+              resolved.set(sn, {
+                strongs_number: sn,
+                tokens: hit.tokens,
+                verses: hit.verses,
+                token_count: hit.tokens,
+                verse_count: hit.verses,
+              });
+            } catch (singleErr) {
+              if (singleErr instanceof NonRetryableRpcError && singleErr.status === 404) {
+                rpcNotDeployed = true;
+                break;
+              }
+              if (!isTimeoutOrTransientRpcErr(singleErr)) {
+                throw singleErr;
+              }
+              lastTimeoutErr = singleErr;
+              try {
+                const exactRow = await fetchExactCountOne(sn);
+                resolved.set(sn, exactRow);
+              } catch (exactErr) {
+                if (
+                  /FAIL-CLOSED readStrongCounts/.test(String(exactErr)) ||
+                  !isTimeoutOrTransientRpcErr(exactErr)
+                ) {
+                  throw exactErr;
+                }
+                lastTimeoutErr = exactErr;
+              }
+            }
+          }
+          if (rpcNotDeployed) break;
         }
-        console.warn(
-          '[debate-engine-ts] odv1_strong_counts not yet deployed (404); falling back to Prefer: count=exact (tokens only, verses=null)',
-        );
       }
+
+      if (!rpcNotDeployed) {
+        if (resolved.size === 0 && lastTimeoutErr) {
+          throw lastTimeoutErr;
+        }
+        return uniq.filter(sn => resolved.has(sn)).map(sn => resolved.get(sn)!);
+      }
+
+      console.warn(
+        '[debate-engine-ts] odv1_strong_counts not yet deployed (404); falling back to Prefer: count=exact (tokens only, verses=null)',
+      );
 
       const out: Array<Record<string, unknown>> = [];
       const batchSize = 12;
       for (let i = 0; i < uniq.length; i += batchSize) {
         const batch = uniq.slice(i, i + batchSize);
-        const batchRows = await Promise.all(
-          batch.map(async sn => {
-            const path = `original_words?select=strongs_number&strongs_number=eq.${encodeURIComponent(sn)}`;
-            const res = await fetchFn(`${base}/rest/v1/${path}`, {
-              headers: {
-                apikey: config.anonKey,
-                authorization: `Bearer ${config.anonKey}`,
-                prefer: 'count=exact',
-                range: '0-0',
-              },
-            });
-            if (res.status !== 200 && res.status !== 206 && res.status !== 416) {
-              const errText = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
-              throw new Error(
-                `Supabase exact count GET ${path} failed: HTTP ${res.status}${errText ? ': ' + errText.slice(0, 300) : ''}`,
-              );
-            }
-            const contentRange =
-              res.headers?.get('content-range') || res.headers?.get('Content-Range') || '';
-            const m = String(contentRange).trim().match(/^(?:\d+-\d+|\*)\/(\d+)$/);
-            if (!m) {
-              throw new Error(
-                `FAIL-CLOSED readStrongCounts(${sn}): missing numeric Content-Range total (got "${contentRange}")`,
-              );
-            }
-            const tk = Number(m[1]);
-            return {
-              strongs_number: sn,
-              tokens: tk,
-              verses: null,
-              token_count: tk,
-              verse_count: null,
-            };
-          }),
-        );
+        const batchRows = await Promise.all(batch.map(sn => fetchExactCountOne(sn)));
         out.push(...batchRows);
       }
       return out;

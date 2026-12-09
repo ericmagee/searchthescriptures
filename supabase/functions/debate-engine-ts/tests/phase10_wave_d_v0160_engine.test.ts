@@ -291,7 +291,7 @@ test('WD-4 (BUG-TS5-1 / W4 B4): pkgRCD comma-list extraction + sol 1380 ordinal 
   }
 });
 
-test('WD-5 (WALL-14755 F3 + Wave E 2msg + E-CLOSECON D1/1 + WALL-14726 c N-b): 2-call grok Close Enforcer preserved (2msg), normalizes LINK D1===1, no double costing', async () => {
+test('WD-5 (WALL-14755 F3 + Wave H 4msg + E-CLOSECON D1/1 + WALL-14726 c N-b): 2-call grok Close Enforcer preserved (4msg), normalizes LINK D1===1, no double costing', async () => {
   const calls: Array<{ stage: string; seat: string; messages: Array<{ role: string; content: string }> }> = [];
   let solDefAttempts = 0;
 
@@ -349,7 +349,7 @@ test('WD-5 (WALL-14755 F3 + Wave E 2msg + E-CLOSECON D1/1 + WALL-14726 c N-b): 2
   const afterDef = await stagePrePanelCloseDef(cp, transports);
   const grokDefCall = calls.find(c => c.seat === 'grok' && c.stage === 'CLOSE_ENFORCER_COPY2');
   assert.ok(grokDefCall, 'grok Copy 2 called in PRE_PANEL_CLOSE_DEF');
-  assert.equal(grokDefCall!.messages.length, 2, 'Wave E: grok Copy 2 uses clean 2msg layout for /v1/responses instructions prefix');
+  assert.equal(grokDefCall!.messages.length, 4, 'Wave H: grok Copy 2 uses 4msg layout for /v1/responses input[0..1] prefix cache');
 
   // Verify WALL-14726 c (N-b): sol62 empty attempt billed once as CLOSE_ENFORCER_EMPTY, retry billed ONCE as CLOSE_ENFORCER
   const emptyCostRows = afterDef.call_costs.filter(c => c.stage === 'CLOSE_ENFORCER_EMPTY');
@@ -360,7 +360,7 @@ test('WD-5 (WALL-14755 F3 + Wave E 2msg + E-CLOSECON D1/1 + WALL-14726 c N-b): 2
   const afterChal = await stagePrePanelCloseChal(afterDef, transports);
   const grokChalCall = calls.find(c => c.seat === 'grok' && c.stage === 'CLOSE_ENFORCER_CHAL_COPY2');
   assert.ok(grokChalCall, 'F3: grok CLOSE_ENFORCER_CHAL_COPY2 executes normally in PRE_PANEL_CLOSE_CHAL');
-  assert.equal(grokChalCall!.messages.length, 2, 'Wave E: grok CHAL Copy 2 uses clean 2msg layout for /v1/responses instructions prefix');
+  assert.equal(grokChalCall!.messages.length, 4, 'Wave H: grok CHAL Copy 2 uses 4msg layout for /v1/responses input[0..1] prefix cache');
 
   // Verify E-CLOSECON LINK D1 / C1 normalized to 1 matches sol62 LINK 1
   const cecEntries = afterChal.enforcer_log.filter(e => e.rule === 'E-CLOSECON');

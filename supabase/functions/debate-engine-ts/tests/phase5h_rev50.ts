@@ -207,24 +207,26 @@ check(
   `quotedMid=${b7Scan(b7ScanQuotedMid).length} genuine=${b7Scan(b7ScanGenuine).length}`,
 );
 
-// P5h-4: REV50-3 dual-side pkgRCD disambiguateBarePremiseCardSide
+// P5h-4: REV50-3 / Wave H (`BUG-TS7-PKGRCD-1`) dual-side pkgRCD disambiguateBarePremiseCardSide
+// In live ODV1 RULING cards, `NAMED BY: [DR*]` (Challenger round) presses a premise against the DEFENDER,
+// while `NAMED BY: [CR*]` (Defender round) presses a premise against the CHALLENGER.
 const rcdLines = [
   'RULING -- Premise 6 -- UNEXHIBITED',
-  'NAMED BY: [CR3] Luke 1:27',
+  'NAMED BY: [DR2] Matthew 1:18',
   'CLAIM: Davidic house through Joseph',
   'RULING -- Challenger Premise 6 -- SPARED',
 ];
 check(
-  'P5h-4a dual-side spare with sibling Challenger Premise 6 resolves bare card to DEFENDER',
+  'P5h-4a dual-side spare with [DR2] and sibling Challenger Premise 6 resolves bare card to DEFENDER',
   disambiguateBarePremiseCardSide(rcdLines, 0, 6, ['DEFENDER', 'CHALLENGER']) === 'DEFENDER',
 );
 const rcdChOnlyLines = [
   'RULING -- Premise 6 -- UNEXHIBITED',
-  'NAMED BY: [DR2] Luke 3:23',
+  'NAMED BY: [CR3] Luke 1:27',
   'CLAIM: supposed son',
 ];
 check(
-  'P5h-4b dual-side spare with DR2 and no sibling Challenger card resolves bare card to CHALLENGER',
+  'P5h-4b dual-side spare with [CR3] and no sibling Challenger card resolves bare card to CHALLENGER',
   disambiguateBarePremiseCardSide(rcdChOnlyLines, 0, 6, ['DEFENDER', 'CHALLENGER']) === 'CHALLENGER',
 );
 check(
@@ -233,11 +235,11 @@ check(
 );
 const rcdBareDefNoSibling = [
   'RULING -- Premise 6 -- UNEXHIBITED',
-  'NAMED BY: [CR3] Luke 1:27',
+  'NAMED BY: [DR2] Matthew 1:18',
   'CLAIM: Davidic house through Joseph',
 ];
 check(
-  'P5h-4d adversarial (grader #1640 Defect #3): Challenger-only spare without sibling card does NOT spare bare [CR3] card (and symmetric)',
+  'P5h-4d adversarial (grader #1640 Defect #3 + Wave H): Challenger-only spare without sibling card does NOT spare bare [DR2] card (and symmetric [CR3])',
   disambiguateBarePremiseCardSide(rcdBareDefNoSibling, 0, 6, ['CHALLENGER']) === null &&
     disambiguateBarePremiseCardSide(rcdChOnlyLines, 0, 6, ['DEFENDER']) === null,
 );

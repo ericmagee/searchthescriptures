@@ -197,19 +197,25 @@ test('Wave C Fix B2: buildJudgeContradictionRequests matches Close Enforcer 2msg
       c1.messages[1].content.includes('Do NOT output REVERSED READING'),
   );
 
-  // Copy 2 (Grok, Wave E /v1/responses): clean 2msg layout, messages[0] byte-identical to Def & Chal Close Enforcer
+  // Copy 2 (Grok, Wave H /v1/responses 4msg): short system + shared user/assistant prefix byte-identical to Def & Chal Close Enforcer
   const c2 = build.copies[1];
-  assert.equal(c2.messages.length, 2);
+  assert.equal(c2.messages.length, 4);
   assert.equal(c2.messages[0].role, 'system');
   assert.equal(c2.messages[1].role, 'user');
-  assert.equal(c2.messages[0].content, def2[0].content);
-  assert.equal(c2.messages[0].content, chal2[0].content);
-  assert.ok(!c2.messages[1].content.includes('=== [CR1] ==='), 'final user turn must not re-dump rounds');
+  assert.equal(c2.messages[2].role, 'assistant');
+  assert.equal(c2.messages[3].role, 'user');
+  assert.equal(c2.messages[0].content, def4[0].content);
+  assert.equal(c2.messages[0].content, chal4[0].content);
+  assert.equal(c2.messages[1].content, def4[1].content);
+  assert.equal(c2.messages[1].content, chal4[1].content);
+  assert.equal(c2.messages[2].content, def4[2].content);
+  assert.equal(c2.messages[2].content, chal4[2].content);
+  assert.ok(!c2.messages[3].content.includes('=== [CR1] ==='), 'final user turn must not re-dump rounds');
   assert.ok(
-    c2.messages[1].content.startsWith('POST-PANEL JUDGE-CONTRADICTION CHECK OVERRIDE'),
+    c2.messages[3].content.startsWith('POST-PANEL JUDGE-CONTRADICTION CHECK OVERRIDE'),
     'copy 2 final user turn must begin with explicit override header',
   );
-  assert.ok(c2.messages[1].content.includes('SCOPE OVERRIDE') && c2.messages[1].content.includes('ANSWER-SET OVERRIDE'));
+  assert.ok(c2.messages[3].content.includes('SCOPE OVERRIDE') && c2.messages[3].content.includes('ANSWER-SET OVERRIDE'));
   assert.equal(def4.length, 4);
   assert.equal(chal4.length, 4);
 });
@@ -267,7 +273,7 @@ test('Wave C Fix B2: stageJudgeContradiction reuses close_enforcer / close_enfor
 
   assert.equal(call2.cache_key, 'ODV1-wavec-test0001:close_enforcer_c2:grok');
   assert.equal(call2.conv_id, 'ODV1-wavec-test0001:close_enforcer_c2:grok');
-  assert.equal(call2.msgCount, 2);
+  assert.equal(call2.msgCount, 4);
 
   // Confirm Grok adapter converts Copy 2 cache_key into deterministic UUID prompt_cache_key + x-grok-conv-id
   const sanitized = sanitizeProviderRequest({

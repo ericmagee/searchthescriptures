@@ -22,19 +22,19 @@ function sha256_16(text: string): string {
 }
 
 // ============================================================================
-// WG-0: SERVICE_VERSION === '0.18.1' & /api/debate/health parity
+// WG-0: SERVICE_VERSION >= 0.18.1 & /api/debate/health parity
 // ============================================================================
 
-test('WG-0: SERVICE_VERSION is 0.18.1 and /api/debate/health reports 0.18.1', async () => {
-  assert.equal(SERVICE_VERSION, '0.18.1');
+test('WG-0: SERVICE_VERSION >= 0.18.1 and /api/debate/health reports SERVICE_VERSION', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:18\.[1-9]\d*|19\.\d+|[2-9]\d+\.\d+)$/);
   const resp = await handleRequest(new Request('https://example.test/api/debate/health'), {
     engineSha: 'wave-g-offline-sha',
   });
   assert.equal(resp.status, 200);
   const json = (await resp.json()) as { ok: boolean; service_version: string; engine_sha: string };
   assert.equal(json.ok, true);
-  assert.equal(json.service_version, '0.18.1');
-  assert.equal(resp.headers.get('x-service-version'), '0.18.1');
+  assert.equal(json.service_version, SERVICE_VERSION);
+  assert.equal(resp.headers.get('x-service-version'), SERVICE_VERSION);
 });
 
 // ============================================================================
