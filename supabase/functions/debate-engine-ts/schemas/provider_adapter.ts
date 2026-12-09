@@ -799,9 +799,10 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
   }
 
   // xAI Grok direct (`POST https://api.x.ai/v1/chat/completions`, Wave K v0.20.0, `BUG-TS7-GROK-CACHE`):
-  // Restored to Chat Completions with deterministic RFC-4122 UUID `x-grok-conv-id` header + shared
-  // `messages[0..1]` prefix (proven 88.18% prompt cache hit in Run 6), allow-listed keys only, and
-  // strict Engine Manual 04.0 compliance (zero reasoning/effort/thinking keys).
+  // Live cache test restoring Chat Completions + deterministic RFC-4122 UUID `x-grok-conv-id` header +
+  // shared 4msg prefix (Run 6 hit 88.18% on CLOSE_ENFORCER_CHAL_COPY2 while earlier non-4msg Chat
+  // Completions copy-2 calls hit 1.32%-7.71%; `/v1/responses` with `store: false` stayed flat at
+  // 1.17%-1.43%). Allow-listed keys only, strict Engine Manual 04.0 compliance (zero reasoning/effort/thinking keys).
   if (fam === 'grok') {
     const rawItems = Array.isArray(o.messages)
       ? (o.messages as Array<Record<string, unknown>>)

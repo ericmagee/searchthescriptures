@@ -355,7 +355,7 @@ async function main(): Promise<void> {
       'D3',
     );
     const d3Telemetry = (afterD3.enforcer_state?.review_notes || []).find(n =>
-      n.includes('[AUDIT: ORACLE PLY TELEMETRY (D3, list-only)'),
+      n.includes('[AUDIT: ORACLE PLY TELEMETRY (D3,'),
     );
 
     check(

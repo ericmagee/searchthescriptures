@@ -75,6 +75,7 @@ import {
   extractSynthesisGiveGroundClaims,
   extractVerseRefsFromTexts,
   extractVersesForStrongTag,
+  isBookMatchingTagTestament,
   scanAndVerifyCitations,
   stageSingleRound,
   stageSingleRoundRetry,
@@ -323,51 +324,303 @@ test('WK-1: qwen & zai stream SSE with reasoning heartbeats, full usage/call_cos
     assert.deepEqual(seenBodies[1].body.stream_options, { include_usage: true });
     assert.equal(zRes.text, 'JSON_FALLBACK_OK');
 
-    // (c) Idle-chunk watchdog aborts dead socket immediately with idle_stream_timeout (no 3x retry)
-    let stalledAttempts = 0;
-    const stalledFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
-      stalledAttempts++;
-      const stream = new ReadableStream<Uint8Array>({
+    // (c) Wave K v3 (`WALL-14956 F3`): Idle-chunk watchdog is RETRYABLE when headroom remains
+    //     (retries and recovers cleanly), rejects on exhaustion, and aborts cleanly with
+    //     step_deadline_exceeded when stepDeadlineMs leaves insufficient retry headroom.
+    let idleRecoverAttempts = 0;
+    const idleThenOkFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      idleRecoverAttempts++;
+      if (idleRecoverAttempts === 1) {
+        const stream = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'stall_1', choices: [{ index: 0, delta: { reasoning_content: 'thinking...' }, finish_reason: null }] })}\n\n`));
+            init?.signal?.addEventListener('abort', () => {
+              try { ctrl.error(new Error('Aborted')); } catch { /* ignore */ }
+            });
+          },
+        });
+        return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }
+      const okStream = new ReadableStream<Uint8Array>({
         start(ctrl) {
-          ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'stall_1', choices: [{ index: 0, delta: { reasoning_content: 'thinking...' }, finish_reason: null }] })}\n\n`));
-          init?.signal?.addEventListener('abort', () => {
-            try {
-              ctrl.error(new Error('Aborted'));
-            } catch {
-              // ignore
-            }
-          });
+          ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'ok_2', choices: [{ index: 0, delta: { content: 'RECOVERED_AFTER_IDLE' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+          ctrl.close();
         },
       });
-      return new Response(stream, {
-        status: 200,
-        headers: { 'content-type': 'text/event-stream' },
-      });
+      return new Response(okStream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
     }) as typeof fetch;
 
-    const stalledLlm = createLiveLlmTransport({
-      fetchImpl: stalledFetch,
+    const idleRecoverLlm = createLiveLlmTransport({
+      fetchImpl: idleThenOkFetch,
       idleTimeoutMs: 45,
       maxTries: 3,
       waitBetweenTriesMs: 5,
       endpoints: { zai: { url: DEFAULT_PROVIDER_URLS.zai, apiKey: 'zai-key' } },
     });
-    const t0 = Date.now();
+    const recRes = await idleRecoverLlm.call({
+      stage: 'ROUND_D1',
+      seat: 'glm54',
+      fam: 'zai',
+      model: 'glm-5.4',
+      messages: [{ role: 'user', content: 'recover-from-idle' }],
+    });
+    assert.equal(idleRecoverAttempts, 2, 'idle_stream_timeout must retry cleanly when headroom remains');
+    assert.equal(recRes.text, 'RECOVERED_AFTER_IDLE');
+    assert.ok(warns.some(w => w.includes('provider_stream_idle_abort') && w.includes('reasoning_chunks=1')));
+
+    // Exhausted retries still throw idle_stream_timeout
+    let alwaysIdleAttempts = 0;
+    const alwaysIdleFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      alwaysIdleAttempts++;
+      const stream = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'stall_x', choices: [{ index: 0, delta: { reasoning_content: 'thinking...' }, finish_reason: null }] })}\n\n`));
+          init?.signal?.addEventListener('abort', () => {
+            try { ctrl.error(new Error('Aborted')); } catch { /* ignore */ }
+          });
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }) as typeof fetch;
+
+    const alwaysIdleLlm = createLiveLlmTransport({
+      fetchImpl: alwaysIdleFetch,
+      idleTimeoutMs: 40,
+      maxTries: 2,
+      waitBetweenTriesMs: 5,
+      endpoints: { zai: { url: DEFAULT_PROVIDER_URLS.zai, apiKey: 'zai-key' } },
+    });
     await assert.rejects(
       () =>
-        stalledLlm.call({
+        alwaysIdleLlm.call({
+          stage: 'ROUND_D2',
+          seat: 'glm54',
+          fam: 'zai',
+          model: 'glm-5.4',
+          messages: [{ role: 'user', content: 'stall-exhaust' }],
+        }),
+      /idle_stream_timeout/i,
+    );
+    assert.equal(alwaysIdleAttempts, 2, 'must exhaust maxTries=2 on repeated idle_stream_timeout');
+
+    // Tight stepDeadlineMs aborts retry cleanly with step_deadline_exceeded instead of overshooting
+    let tightIdleAttempts = 0;
+    const tightIdleFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      tightIdleAttempts++;
+      const stream = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'stall_t', choices: [{ index: 0, delta: { reasoning_content: 'thinking...' }, finish_reason: null }] })}\n\n`));
+          init?.signal?.addEventListener('abort', () => {
+            try { ctrl.error(new Error('Aborted')); } catch { /* ignore */ }
+          });
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }) as typeof fetch;
+    const tightIdleLlm = createLiveLlmTransport({
+      fetchImpl: tightIdleFetch,
+      idleTimeoutMs: 60,
+      maxTries: 3,
+      waitBetweenTriesMs: 1_500, // default 10s STEP_DEADLINE_RETRY_RESERVE_MS applies
+      endpoints: { zai: { url: DEFAULT_PROVIDER_URLS.zai, apiKey: 'zai-key' } },
+    });
+    await assert.rejects(
+      () =>
+        tightIdleLlm.call({
           stage: 'PANEL_RESERVE_SUB',
           seat: 'glm54',
           fam: 'zai',
           model: 'glm-5.4',
-          messages: [{ role: 'user', content: 'stall' }],
+          messages: [{ role: 'user', content: 'tight-deadline-idle' }],
+          stepDeadlineMs: Date.now() + 2_000, // > 1000ms min attempt, < 10s retry reserve -> aborts retry cleanly!
         }),
-      /idle_stream_timeout/i,
+      /step_deadline_exceeded/i,
     );
-    const elapsed = Date.now() - t0;
-    assert.equal(stalledAttempts, 1, 'idle_stream_timeout must fail fast without 3x retries');
-    assert.ok(elapsed < 1000, `expected fast idle abort, took ${elapsed}ms`);
-    assert.ok(warns.some(w => w.includes('provider_stream_idle_abort') && w.includes('reasoning_chunks=1')));
+    assert.equal(tightIdleAttempts, 1, 'tight stepDeadlineMs must abort idle retry cleanly without overshooting');
+
+    // (c2) Wave K v3 (`WALL-14956 F2`): Premature SSE EOF without [DONE] AND without finish_reason
+    //      throws a retryable error and recovers cleanly on retry (never returning truncated stop).
+    let eofAttempts = 0;
+    const prematureEofFetch = (async () => {
+      eofAttempts++;
+      if (eofAttempts === 1) {
+        const cutStream = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'cut_1', choices: [{ index: 0, delta: { content: 'PARTIAL_CUT_' }, finish_reason: null }] })}\n\n`));
+            ctrl.close(); // Premature EOF: NO [DONE], NO finish_reason
+          },
+        });
+        return new Response(cutStream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }
+      const cleanStream = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'cut_2', choices: [{ index: 0, delta: { content: 'FULL_RETRY_OK' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+          ctrl.close();
+        },
+      });
+      return new Response(cleanStream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }) as typeof fetch;
+
+    const eofLlm = createLiveLlmTransport({
+      fetchImpl: prematureEofFetch,
+      maxTries: 3,
+      waitBetweenTriesMs: 5,
+      endpoints: { qwen: { url: DEFAULT_PROVIDER_URLS.qwen, apiKey: 'q-key' } },
+    });
+    const eofRes = await eofLlm.call({
+      stage: 'PANEL_JUDGING',
+      seat: 'qwen4max',
+      fam: 'qwen',
+      model: 'qwen4-max',
+      messages: [{ role: 'user', content: 'premature-eof' }],
+    });
+    assert.equal(eofAttempts, 2, 'premature SSE EOF without [DONE] or finish_reason must trigger retry');
+    assert.equal(eofRes.text, 'FULL_RETRY_OK');
+
+    // Stream with non-null finish_reason (without trailing [DONE]) still succeeds on attempt 1
+    let noDoneCount = 0;
+    const finishOnlyLlm = createLiveLlmTransport({
+      fetchImpl: (async () => {
+        noDoneCount++;
+        const s = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'fin_only', choices: [{ index: 0, delta: { content: 'FINISH_ONLY_OK' }, finish_reason: 'stop' }] })}\n\n`));
+            ctrl.close();
+          },
+        });
+        return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }) as typeof fetch,
+      maxTries: 2,
+      waitBetweenTriesMs: 5,
+      endpoints: { qwen: { url: DEFAULT_PROVIDER_URLS.qwen, apiKey: 'q-key' } },
+    });
+    const finOnlyRes = await finishOnlyLlm.call({
+      stage: 'PANEL_JUDGING',
+      seat: 'qwen4max',
+      fam: 'qwen',
+      model: 'qwen4-max',
+      messages: [{ role: 'user', content: 'finish-only' }],
+    });
+    assert.equal(noDoneCount, 1);
+    assert.equal(finOnlyRes.text, 'FINISH_ONLY_OK');
+
+    // (c3) Wave K v4 (`DEF-WK3-1`): exact 1:1 production ratio (`idleTimeoutMs === noRetryAbortThresholdMs`)
+    //      for BOTH `F3` (idle_stream_timeout) and late `F2` (premature SSE EOF after >= noRetryAbortThresholdMs)
+    //      must retry cleanly on attempt 2 (never short-circuited by `noRetryAbortThresholdMs`).
+    let prodRatioIdleAttempts = 0;
+    const prodRatioIdleLlm = createLiveLlmTransport({
+      fetchImpl: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        prodRatioIdleAttempts++;
+        if (prodRatioIdleAttempts === 1) {
+          const s = new ReadableStream<Uint8Array>({
+            start(ctrl) {
+              ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'pr_idle_1', choices: [{ index: 0, delta: { reasoning_content: 'thinking...' }, finish_reason: null }] })}\n\n`));
+              init?.signal?.addEventListener('abort', () => {
+                try { ctrl.error(new Error('Aborted')); } catch { /* ignore */ }
+              });
+            },
+          });
+          return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+        }
+        const ok = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'pr_idle_2', choices: [{ index: 0, delta: { content: 'PROD_RATIO_IDLE_RECOVERED' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+            ctrl.close();
+          },
+        });
+        return new Response(ok, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }) as typeof fetch,
+      idleTimeoutMs: 120,
+      noRetryAbortThresholdMs: 120,
+      maxTries: 3,
+      waitBetweenTriesMs: 5,
+      endpoints: { zai: { url: DEFAULT_PROVIDER_URLS.zai, apiKey: 'zai-key' } },
+    });
+    const prodIdleRes = await prodRatioIdleLlm.call({
+      stage: 'ROUND_D1',
+      seat: 'glm54',
+      fam: 'zai',
+      model: 'glm-5.4',
+      messages: [{ role: 'user', content: 'prod-ratio-idle' }],
+    });
+    assert.equal(prodRatioIdleAttempts, 2, 'DEF-WK3-1: F3 must retry at 1:1 production ratio idleTimeoutMs === noRetryAbortThresholdMs');
+    assert.equal(prodIdleRes.text, 'PROD_RATIO_IDLE_RECOVERED');
+
+    let lateEofAttempts = 0;
+    const lateEofLlm = createLiveLlmTransport({
+      fetchImpl: (async () => {
+        lateEofAttempts++;
+        if (lateEofAttempts === 1) {
+          const s = new ReadableStream<Uint8Array>({
+            start(ctrl) {
+              ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'late_eof_1', choices: [{ index: 0, delta: { content: 'PARTIAL_' }, finish_reason: null }] })}\n\n`));
+              setTimeout(() => {
+                try { ctrl.close(); } catch { /* ignore */ }
+              }, 135);
+            },
+          });
+          return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+        }
+        const ok = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'late_eof_2', choices: [{ index: 0, delta: { content: 'LATE_EOF_RECOVERED' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+            ctrl.close();
+          },
+        });
+        return new Response(ok, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }) as typeof fetch,
+      idleTimeoutMs: 500,
+      noRetryAbortThresholdMs: 120,
+      maxTries: 3,
+      waitBetweenTriesMs: 5,
+      endpoints: { qwen: { url: DEFAULT_PROVIDER_URLS.qwen, apiKey: 'q-key' } },
+    });
+    const lateEofRes = await lateEofLlm.call({
+      stage: 'PANEL_JUDGING',
+      seat: 'qwen4max',
+      fam: 'qwen',
+      model: 'qwen4-max',
+      messages: [{ role: 'user', content: 'late-eof-retry' }],
+      stepDeadlineMs: Date.now() + 20_000,
+    });
+    assert.equal(lateEofAttempts, 2, 'DEF-WK3-1: late F2 premature EOF after >= noRetryAbortThresholdMs must retry when stepDeadlineMs has headroom');
+    assert.equal(lateEofRes.text, 'LATE_EOF_RECOVERED');
+
+    // Production-ratio tight stepDeadlineMs: idleTimeoutMs === noRetryAbortThresholdMs (120ms) with
+    // insufficient retry reserve must abort cleanly with step_deadline_exceeded on attempt 1.
+    let prodTightAttempts = 0;
+    const prodTightLlm = createLiveLlmTransport({
+      fetchImpl: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        prodTightAttempts++;
+        const s = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(enc.encode(`data: ${JSON.stringify({ id: 'pr_tight', choices: [{ index: 0, delta: { reasoning_content: 'thinking...' }, finish_reason: null }] })}\n\n`));
+            init?.signal?.addEventListener('abort', () => {
+              try { ctrl.error(new Error('Aborted')); } catch { /* ignore */ }
+            });
+          },
+        });
+        return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }) as typeof fetch,
+      idleTimeoutMs: 120,
+      noRetryAbortThresholdMs: 120,
+      maxTries: 3,
+      waitBetweenTriesMs: 1_500, // default 10s STEP_DEADLINE_RETRY_RESERVE_MS applies
+      endpoints: { zai: { url: DEFAULT_PROVIDER_URLS.zai, apiKey: 'zai-key' } },
+    });
+    await assert.rejects(
+      () =>
+        prodTightLlm.call({
+          stage: 'PANEL_RESERVE_SUB',
+          seat: 'glm54',
+          fam: 'zai',
+          model: 'glm-5.4',
+          messages: [{ role: 'user', content: 'prod-ratio-tight-deadline' }],
+          stepDeadlineMs: Date.now() + 2_000,
+        }),
+      /step_deadline_exceeded/i,
+    );
+    assert.equal(prodTightAttempts, 1, 'DEF-WK3-1: production-ratio tight stepDeadlineMs must abort with step_deadline_exceeded on attempt 1');
 
     // (d) stepDeadlineMs hard cap terminates trickling SSE stream cleanly with step_deadline_exceeded
     const slowTrickleFetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -987,15 +1240,21 @@ test('WK-8 (WALL-14925 P1): matt12425_joined_missing triggers bounded 1-retry re
   const gClean = evaluateDebaterResendGate({ bar_pass: true, lay_flagged: false, matt12425_joined_missing: false });
   assert.equal(gClean.resend, false);
 
-  // 2. Synthetic known-good joined controls (0 false flags) vs split-quote control (1 true positive)
+  // 2. Synthetic known-good joined controls (0 false flags, incl. #2380 A1 bolded forms) vs split-quote control (1 true positive)
   const goodExact = 'ANSWER: Matthew 1:25 -- D1 --\n[L1] Matthew 1:24-25 "took unto him his wife: And knew her not till she had brought forth her firstborn son."';
   const goodLower = 'ANSWER: Matthew 1:18 -- D1 --\n[L1] Matthew 1:24-25 "took unto him his wife: and knew her not till she had brought forth her firstborn son."';
   const goodBracket = 'ANSWER: Matthew 1:25 -- D1 --\n[L1] Matthew 1:24-25 "took unto him his wife: [25] And knew her not till she had brought forth her firstborn son."';
+  const goodBoldA = 'ANSWER: Matthew 1:25 -- D1 --\n[L1] Matthew 1:24-25 "Joseph ... took unto him his wife: And **knew her not till she had brought forth*"';
+  const goodBoldB = 'ANSWER: Matthew 1:25 -- D1 --\n[L1] Matthew 1:24-25 "and took unto him his wife: **And knew her not till she had brought forth"';
   const badSplit = 'ANSWER: Matthew 1:25 -- D1 --\n[L1] Matthew 1:24 "took unto him his wife:" and Matthew 1:25 "And knew her not till she had brought forth her firstborn son."';
+  const badD4NoMatt124 = 'ANSWER: Matthew 1:25 -- D1 --\n[L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son."';
   assert.equal(checkMatt12425JoinedSentence(goodExact).length, 0);
   assert.equal(checkMatt12425JoinedSentence(goodLower).length, 0);
   assert.equal(checkMatt12425JoinedSentence(goodBracket).length, 0);
+  assert.equal(checkMatt12425JoinedSentence(goodBoldA).length, 0);
+  assert.equal(checkMatt12425JoinedSentence(goodBoldB).length, 0);
   assert.equal(checkMatt12425JoinedSentence(badSplit).length, 1);
+  assert.equal(checkMatt12425JoinedSentence(badD4NoMatt124).length, 1);
 
   // 3. Stage routing: D2/D3/D4 Oracle trigger ROUND_*B with exact missing joined string; D1 & Plain C2 do NOT resend; retry is bounded to 1
   const makeCpForRound = (roundStage: 'ROUND_D1' | 'ROUND_D2' | 'ROUND_D3' | 'ROUND_D4' | 'ROUND_C2'): DebateCheckpoint => {
@@ -1068,7 +1327,33 @@ test('WK-8 (WALL-14925 P1): matt12425_joined_missing triggers bounded 1-retry re
     const cleanOut = await stageSingleRound(makeCpForRound(stg), mkTr(goodExact), rk);
     assert.equal(cleanOut.stage_cursor, nextStg);
     assert.equal(cleanOut.pending_round_retry, null);
+
+    // Wave K v3 (`WALL-14956 N4`): telemetry note on retry-triggered Oracle D2-D4 must NOT say `list-only`
+    const firstNotes = firstOut.enforcer_state?.review_notes || [];
+    const plyNote = firstNotes.find(n => n.includes('[AUDIT: ORACLE PLY TELEMETRY'));
+    assert.ok(plyNote, `${rk} expected ORACLE PLY TELEMETRY note`);
+    assert.ok(
+      plyNote.includes('1-retry on matt12425_joined_missing; other checks list-only'),
+      `${rk} telemetry must distinguish 1-retry matt12425_joined_missing from list-only checks, got: ${plyNote}`,
+    );
   }
+
+  // 3b. Wave K v3 (`WALL-14956 N5`): D4 new-verse guard -- if Matthew 1:24 was NOT laid in R1..R3
+  //     and does NOT appear in the D4 draft, D4 must NOT trigger MATT12425_JOINED retry!
+  const cpD4NoMatt124 = makeCpForRound('ROUND_D4');
+  cpD4NoMatt124.rounds = { CR1: '[L1] Matthew 1:18 "found with child"', DR1: '[L1] Matthew 1:25 "knew her not till"' };
+  const outD4Guard = await stageSingleRound(cpD4NoMatt124, mkTr(badD4NoMatt124), 'D4');
+  assert.equal(outD4Guard.stage_cursor, 'ROUND_C4', 'N5: D4 must NOT retry when Matthew 1:24 was absent from R1..R3 and D4');
+  assert.equal(outD4Guard.pending_round_retry, null);
+  const d4GuardNote = (outD4Guard.enforcer_state?.review_notes || []).find(n => n.includes('[AUDIT: ORACLE PLY TELEMETRY'));
+  assert.ok(d4GuardNote?.includes('D4 skipped retry'), `N4/N5 telemetry must explain skipped D4 retry, got: ${d4GuardNote}`);
+
+  // When Matthew 1:24 WAS laid in R1..R3 (even if absent from D4 draft), D4 DOES trigger ROUND_D4B!
+  const cpD4HasPriorMatt124 = makeCpForRound('ROUND_D4');
+  cpD4HasPriorMatt124.rounds = { CR1: '[L1] Matthew 1:24 "and took unto him his wife:"' };
+  const outD4Prior = await stageSingleRound(cpD4HasPriorMatt124, mkTr(badD4NoMatt124), 'D4');
+  assert.equal(outD4Prior.stage_cursor, 'ROUND_D4B', 'N5: D4 MUST retry when Matthew 1:24 was already laid in R1..R3');
+  assert.ok(outD4Prior.pending_round_retry?.resend_reasons.includes('MATT12425_JOINED'));
 
   // 4. Mandatory 8-round Run 7 + Run 8 stored Oracle replay check (when local inputs/ fixtures exist)
   const r7Files = ['D1_defender.txt', 'D2_defender.txt', 'D3_defender.txt', 'D4_defender.txt'].map(f => path.join(RUN7_INPUT_DIR, f));
@@ -1106,8 +1391,16 @@ test('WK-9 (WALL-14925 P3 & BUG-TS8-PKGRCD-COSMETIC): collapses double SPARED (p
     'CHALLENGER CHAIN MARK: FOOTED -- every load-bearing link C1 through C6 exhibits [L1]-[L3], although C6 breaks at collision on the unquoted assumption.',
   ].join('\n');
 
-  const r1 = syncPostSendBackJudgmentLines(synth);
-  const r2 = syncPostSendBackJudgmentLines(r1.text);
+  const r1 = syncPostSendBackJudgmentLines(synth, {
+    movedPairs: [
+      { pair: 'D2 VS C6', old_grade: 'CHALLENGER LINK BROKEN', new_grade: 'UNDERDETERMINED', sid: 'S2' },
+    ],
+  });
+  const r2 = syncPostSendBackJudgmentLines(r1.text, {
+    movedPairs: [
+      { pair: 'D2 VS C6', old_grade: 'CHALLENGER LINK BROKEN', new_grade: 'UNDERDETERMINED', sid: 'S2' },
+    ],
+  });
   assert.equal(r1.text, r2.text, 'syncPostSendBackJudgmentLines must be strictly idempotent');
   assert.ok(r1.text.includes('RULING -- Defender Premise 1 / P1 -- SPARED (pkgRCD)'));
   assert.equal(/SPARED \(pkgRCD\)\s+and\s+SPARED \(pkgRCD\)/i.test(r1.text), false);
@@ -1115,6 +1408,27 @@ test('WK-9 (WALL-14925 P3 & BUG-TS8-PKGRCD-COSMETIC): collapses double SPARED (p
   assert.ok(r1.text.includes('D1 loses on its temporal fit, not for floating without layers. [superseded after send-back recompute (pkgRCD): D1 is now UNDERDETERMINED; prior failure note no longer stands]'));
   assert.ok(r1.text.includes('although C6 breaks at collision on the unquoted assumption. [superseded after send-back recompute (pkgRCD): C6 is now UNDERDETERMINED; prior failure note no longer stands]'));
   assert.equal(/KEYSTONE: D5 -- STANDS[^\n]*\[superseded/.test(r1.text), false, 'already-withdrawn KEYSTONE line must not be double-marked');
+
+  // Wave K v3 (`WALL-14956 N1`): unmoved raw judge self-contradiction MUST NOT be stamped superseded!
+  const unmovedSelfContradiction = [
+    'VERDICT SUMMARY: HELD',
+    'RESULT: DEFENDER WINS -- P1-P5 hold.',
+    'CLAUSE: HELD-1 -- n=5 w=0 k=0',
+    'KEYSTONE: D5 -- STANDS',
+    'DEFENSE STANDING: SELF-SUPPORTED -- L=5 c=0 -- none.',
+    'CONCEDED LINKS: 0 -- none.',
+    'CHALLENGE STANDING: SELF-SUPPORTED -- L=5 c=0 -- none.',
+    'CHALLENGER CONCEDED LINKS: 0 -- none.',
+    'COLLISION POINTS',
+    'D2 vs C2: UNDERDETERMINED -- Both readings fit.',
+    'DEFENDER CHAIN MARK: FOOTED -- every link exhibits layers, although D2 breaks at collision on an unquoted point.',
+  ].join('\n');
+  const unmovedOut = syncPostSendBackJudgmentLines(unmovedSelfContradiction);
+  assert.equal(
+    unmovedOut.text.includes('[superseded after send-back recompute'),
+    false,
+    'N1: unmoved raw judge self-contradiction must NEVER be stamped superseded',
+  );
 
   // Verify on all 3 real Run 8 judgments when present locally
   const j8Files = ['judgment_1388_neon.txt', 'judgment_1389_sol.txt', 'judgment_1390_chatgpt.txt'].map(f => path.join(RUN8_INPUT_DIR, f));
@@ -1189,6 +1503,34 @@ test('WK-11 (BUG-TS7-L2BIND): binds all 7 Run 8 FP tags cleanly and preserves F1
     '[L2] "being a just [man]" is dikaios (G1342): "equitable."; "not willing" is me (G3361), "a primary particle of qualified negation; (adverb) not, (conjunction) lest ...", with thelo (G2309), "to determine, i.e. choose or prefer"; "privily" is lathra (G2977).',
   ].join('\n');
   assert.deepEqual(extractVersesForStrongTag(cr4Sample, 'G2309'), ['Matthew 1:19']);
+
+  // 3b. Wave K v3 (`WALL-14956 F1`): canonical testament filter (G* -> 27 NT, H* -> 39 OT, 0 Apocrypha)
+  //     + earlier-sibling-clause verse inheritance on same line (`CR1 G1135`, `CR3 G435/G1537/H1`).
+  assert.equal(isBookMatchingTagTestament('Galatians 4:4', 'G1135'), true);
+  assert.equal(isBookMatchingTagTestament('Genesis 3:15', 'G1135'), false);
+  assert.equal(isBookMatchingTagTestament('Numbers 1:2', 'H1'), true);
+  assert.equal(isBookMatchingTagTestament('Luke 3:23', 'H1'), false);
+  assert.equal(isBookMatchingTagTestament('Tobit 1:1', 'H1'), false);
+  assert.equal(isBookMatchingTagTestament('Wisdom 3:1', 'G1135'), false);
+
+  const cr1G1135Sample = [
+    '[L1] Genesis 3:15: "And I will put enmity between thee and the woman, and between thy seed and her seed."',
+    '[L1] Galatians 4:4: "God sent forth his Son, made of a woman, made under the law."',
+    '[L2] "made" at Galatians 4:4 is ginomai (G1096), "to become (come into being), used with great latitude"; "woman" is gyne (G1135), "a woman; specially, a wife".',
+  ].join('\n');
+  assert.deepEqual(extractVersesForStrongTag(cr1G1135Sample, 'G1135'), ['Galatians 4:4']);
+
+  const cr3CrossLangSample = [
+    '[L1] 2 Kings 4:16: "do not lie unto thine handmaid, thou man of God."',
+    '[L1] Genesis 35:11: "kings shall come out of thy loins."',
+    '[L1] Luke 3:23: "being (as was supposed) the son of Joseph."',
+    '[L2] "know" at Luke 1:34 is ginosko (G1097); "man" is aner (G435): "a man".',
+    '[L2] "born of thee" at Luke 1:35 is gennao (G1080); with ek (G1537): "origin".',
+    '[L2] "by the house of their fathers" at Numbers 1:2 and Numbers 1:18 is bayith (H1004); with \'ab (H1): "father".',
+  ].join('\n');
+  assert.deepEqual(extractVersesForStrongTag(cr3CrossLangSample, 'G435'), ['Luke 1:34']);
+  assert.deepEqual(extractVersesForStrongTag(cr3CrossLangSample, 'G1537'), ['Luke 1:35']);
+  assert.deepEqual(extractVersesForStrongTag(cr3CrossLangSample, 'H1'), ['Numbers 1:2', 'Numbers 1:18']);
 
   // 4. F1 1,902-swap regression check on committed Run 7 fixtures
   const r7Pairs: Array<[string, string]> = [

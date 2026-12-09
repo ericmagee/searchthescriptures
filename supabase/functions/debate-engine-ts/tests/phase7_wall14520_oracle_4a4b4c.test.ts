@@ -557,7 +557,7 @@ async function main(): Promise<void> {
     cpOnlyNonSight.rounds = { CR1: ts2Cr1, DR1: ts2Dr1, CR2: ts2Cr2, DR2: ts2Dr2, CR3: ts2Cr3, DR3: ts2Dr3 };
     const afterNonSight = await stageSingleRound(cpOnlyNonSight, transports, 'D4');
     const noteA = (afterNonSight.enforcer_state?.review_notes || []).find(n =>
-      n.includes('[AUDIT: ORACLE PLY TELEMETRY (D4, list-only)'),
+      n.includes('[AUDIT: ORACLE PLY TELEMETRY (D4,'),
     );
     const no4a4b4cOnNonSight = Boolean(!noteA || (!noteA.includes('4a@') && !noteA.includes('4b@') && !noteA.includes('4c@')));
 
@@ -584,7 +584,7 @@ async function main(): Promise<void> {
     cpSight32.rounds = { CR1: ts2Cr1, DR1: ts2Dr1, CR2: ts2Cr2, DR2: ts2Dr2, CR3: ts2Cr3, DR3: ts2Dr3 };
     const afterSight32 = await stageSingleRound(cpSight32, transports, 'D4');
     const noteB = (afterSight32.enforcer_state?.review_notes || []).find(n =>
-      n.includes('[AUDIT: ORACLE PLY TELEMETRY (D4, list-only)'),
+      n.includes('[AUDIT: ORACLE PLY TELEMETRY (D4,'),
     );
     const no4bLeak = Boolean(noteB && !noteB.includes('4b@1 Corinthians 7:5'));
     const noLuke25Leak = Boolean(noteB && !noteB.includes('Luke 2:5'));

@@ -2188,7 +2188,7 @@ export interface G4905ConjugalL4Finding {
 }
 
 const MATT_124_125_JOINED_RE =
-  /took\s+unto\s+him\s+his\s+wife\s*:\s*(?:(?:\[25\]|\(25\)|v\.?\s*25)\s+)?and\s+knew\s+her\s+not\s+till/i;
+  /took\s+unto\s+him\s+his\s+wife[*_]{0,3}\s*:\s*[*_]{0,3}(?:(?:\[25\]|\(25\)|v\.?\s*25)\s+)?[*_]{0,3}and\s+[*_]{0,3}knew\s+her\s+not\s+till/i;
 const G4905_COHABIT_CONJUGALLY_RE = /cohabit\s*\(\s*conjugally\s*\)/i;
 
 /**

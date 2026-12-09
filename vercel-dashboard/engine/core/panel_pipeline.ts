@@ -1158,10 +1158,40 @@ export interface PostSendBackSyncResult {
  *    prose against actual post-send-back `k`, `w`, `n`, keystone, and defense standing
  *    (Qwen 4 Max L1 & L17).
  */
+function collectMovedLinksBetweenTexts(beforeText: string, afterText: string): string[] {
+  const moved = new Set<string>();
+  const beforePairs = extractPairGradesFromText(beforeText);
+  const afterPairs = extractPairGradesFromText(afterText);
+  for (const [pk, oldG] of Object.entries(beforePairs)) {
+    const newG = afterPairs[pk];
+    if (!newG || oldG === newG) continue;
+    const pm = pk.match(/^(D\d+)\s+VS\s+(C\d+)$/i);
+    if (!pm) continue;
+    if (oldG === 'DEFENDER LINK BROKEN' && newG !== 'DEFENDER LINK BROKEN') {
+      moved.add(pm[1].toUpperCase());
+    }
+    if (oldG === 'CHALLENGER LINK BROKEN' && newG !== 'CHALLENGER LINK BROKEN') {
+      moved.add(pm[2].toUpperCase());
+    }
+  }
+  const extractConceded = (txt: string, re: RegExp): Set<number> => {
+    const ln = txt.split('\n').find(l => re.test(l));
+    return ln ? new Set(extractCountedPremiseNumsFromLine(ln)) : new Set<number>();
+  };
+  const oldDefC = extractConceded(beforeText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const newDefC = extractConceded(afterText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
+  for (const n of oldDefC) if (!newDefC.has(n)) moved.add(`D${n}`);
+  const oldChalC = extractConceded(beforeText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const newChalC = extractConceded(afterText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
+  for (const n of oldChalC) if (!newChalC.has(n)) moved.add(`C${n}`);
+  return [...moved];
+}
+
 export function syncPostSendBackJudgmentLines(
   rawText: string,
   opts?: {
     movedPairs?: Array<{ pair: string; old_grade: string; new_grade: string; sid: string }>;
+    movedLinks?: Iterable<string>;
     origVerdict?: string | null;
   },
 ): PostSendBackSyncResult {
@@ -1174,6 +1204,28 @@ export function syncPostSendBackJudgmentLines(
   let keystoneCardSynced = false;
 
   const movedPairs = opts?.movedPairs || [];
+  // Wave K v3 (`WALL-14956 N1`): track links actually moved off BROKEN/UNEXHIBITED by send-back,
+  // Gate, or pkgRCD recompute so `markSupersededStaleLinkTail` NEVER stamps an unmoved raw judge
+  // self-contradiction as `[superseded after send-back recompute (pkgRCD): ...]`.
+  const movedLinks = new Set<string>();
+  if (opts?.movedLinks) {
+    for (const id of opts.movedLinks) {
+      const norm = String(id || '').trim().toUpperCase();
+      if (/^[DC]\d+$/.test(norm)) movedLinks.add(norm);
+    }
+  }
+  for (const mp of movedPairs) {
+    const pm = String(mp.pair || '').trim().match(/^(D\d+)\s+VS\.?\s+(C\d+)$/i);
+    if (!pm) continue;
+    const oldG = String(mp.old_grade || '').toUpperCase();
+    const newG = String(mp.new_grade || '').toUpperCase();
+    if (oldG === 'DEFENDER LINK BROKEN' && newG !== 'DEFENDER LINK BROKEN') {
+      movedLinks.add(pm[1].toUpperCase());
+    }
+    if (oldG === 'CHALLENGER LINK BROKEN' && newG !== 'CHALLENGER LINK BROKEN') {
+      movedLinks.add(pm[2].toUpperCase());
+    }
+  }
   if (movedPairs.length > 0) {
     const synced = syncAppliedPairMentions(textLines, movedPairs);
     if (synced.updated_count > 0) {
@@ -1250,7 +1302,17 @@ export function syncPostSendBackJudgmentLines(
     //    MEANS [DR*] / ANSWER [CR*] breaks DEFENDER; MEANS [CR*] / ANSWER [DR*] breaks CHALLENGER;
     //    retract whenever actual pair grade disagrees with the FORCED line's target broken side!)
     const parsedRetForced = parseRetractedForcedLine(clean);
-    if (parsedRetForced) continue;
+    if (parsedRetForced) {
+      const rfm = clean.match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+      if (rfm) {
+        const dId = rfm[1].toUpperCase();
+        const cId = rfm[2].toUpperCase();
+        const actual = finalPairGrades[`${dId} VS ${cId}`];
+        if (actual && actual !== 'DEFENDER LINK BROKEN') movedLinks.add(dId);
+        if (actual && actual !== 'CHALLENGER LINK BROKEN') movedLinks.add(cId);
+      }
+      continue;
+    }
     const fm = clean.match(/^FORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+)\s+vs\.?\s+(C\d+)\b/i);
     if (fm) {
       const pairKey = `${fm[1].toUpperCase()} VS ${fm[2].toUpperCase()}`;
@@ -1277,6 +1339,12 @@ export function syncPostSendBackJudgmentLines(
       if (isStaleForced) {
         textLines[idx] = `RETRACTED: FORCED ${fm[1].toUpperCase()} vs ${fm[2].toUpperCase()} (superseded after send-back: pair is now ${actual}; pkgRCD)`;
         retractedForced++;
+        if (forcedBreaksSide === 'DEFENDER') movedLinks.add(fm[1].toUpperCase());
+        else if (forcedBreaksSide === 'CHALLENGER') movedLinks.add(fm[2].toUpperCase());
+        else {
+          movedLinks.add(fm[1].toUpperCase());
+          movedLinks.add(fm[2].toUpperCase());
+        }
       }
       continue;
     }
@@ -1291,6 +1359,14 @@ export function syncPostSendBackJudgmentLines(
     // 2. Stale collision RULING card contradicting COLLISION POINTS (incl. compound KEYSTONE cards via REV49-6
     //    and Wave H `BUG-TS7-PKGRCD-2` optional `Collision `/`Pair ` prefix like `RULING -- Collision D4 vs C4`)
     const colM = subj.match(/^(?:(?:Collision|Pair)\s+)?(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    if (colM && /\(PKGRCD\)/.test(rGrade) && !/\bBROKEN\b/.test(rGrade)) {
+      const dId = colM[1].toUpperCase();
+      const cId = colM[2].toUpperCase();
+      const actual = finalPairGrades[`${dId} VS ${cId}`];
+      if (actual && actual !== 'DEFENDER LINK BROKEN') movedLinks.add(dId);
+      if (actual && actual !== 'CHALLENGER LINK BROKEN') movedLinks.add(cId);
+      continue;
+    }
     if (colM && /\bBROKEN\b/.test(rGrade)) {
       const pairKey = `${colM[1].toUpperCase()} VS ${colM[2].toUpperCase()}`;
       const actual = finalPairGrades[pairKey];
@@ -1300,6 +1376,7 @@ export function syncPostSendBackJudgmentLines(
         syncCardAppliedLine(idx, actual || 'STANDS');
         updatedCards++;
         keystoneCardSynced = true;
+        movedLinks.add(colM[1].toUpperCase());
         continue;
       }
       const rulingBroken = rGrade.includes('CHALLENGER LINK BROKEN')
@@ -1321,6 +1398,9 @@ export function syncPostSendBackJudgmentLines(
         }
         syncCardAppliedLine(idx, actual);
         updatedCards++;
+        movedLinks.add(
+          rulingBroken === 'CHALLENGER LINK BROKEN' ? colM[2].toUpperCase() : colM[1].toUpperCase(),
+        );
       }
       continue;
     }
@@ -1328,6 +1408,10 @@ export function syncPostSendBackJudgmentLines(
     // 2b. WALL-14668: Stale bare single-link RULING card (e.g. `RULING -- D1 -- BROKEN`,
     //     `RULING -- Link D1 -- DEFENDER LINK BROKEN`, `RULING -- C1 -- CHALLENGER LINK BROKEN`)
     const bareLinkM = subj.match(/^(?:(?:defender|challenger)\s+)?(?:link\s+)?(D\d+|C\d+)(?:\s*\([^)]*\))?$/i);
+    if (bareLinkM && /\(PKGRCD\)/.test(rGrade) && !/\bBROKEN\b/.test(rGrade)) {
+      movedLinks.add(bareLinkM[1].toUpperCase());
+      continue;
+    }
     if (bareLinkM && /\bBROKEN\b/.test(rGrade)) {
       const linkId = bareLinkM[1].toUpperCase();
       const isDefLink = linkId.startsWith('D');
@@ -1351,6 +1435,7 @@ export function syncPostSendBackJudgmentLines(
         }
         syncCardAppliedLine(idx, `${linkId} ${actualLink}`);
         updatedCards++;
+        movedLinks.add(linkId);
       }
       continue;
     }
@@ -1460,16 +1545,30 @@ export function syncPostSendBackJudgmentLines(
           textLines[idx] = sepM ? `${headPrefix}${tail}` : tail;
           syncCardAppliedLine(idx, resolvedLink ? `SPARED (${resolvedLink})` : 'SPARED');
           updatedCards++;
+          if (resolvedLink) movedLinks.add(resolvedLink.toUpperCase());
+          if (compoundLinkId) movedLinks.add(compoundLinkId);
+          movedLinks.add(`${side === 'DEFENDER' ? 'D' : 'C'}${pNum}`);
         }
       }
-    } else if (/SPARED\s*\(pkgRCD\)\s*(?:and|&|\/|,)\s*SPARED\s*\(pkgRCD\)/i.test(raw)) {
-      const deduped = raw.replace(
-        /SPARED\s*\(pkgRCD\)(?:\s*(?:and|&|\/|,)\s*SPARED\s*\(pkgRCD\))+/gi,
-        'SPARED (pkgRCD)',
+    } else if (/SPARED\s*\(pkgRCD\)/i.test(raw)) {
+      const mPremSparedA = subj.match(/^(defender|challenger)\s+Premise\s+(\d+)\b/i);
+      const mPremSparedB = subj.match(
+        /^Premise\s+(\d+)\s*\((?:[^)]*\bagainst\s+the\s+|[^)]*\bfor\s+the\s+|\s*)?(defender|challenger)\b[^)]*\)/i,
       );
-      if (deduped !== raw) {
-        textLines[idx] = deduped;
-        updatedCards++;
+      if (mPremSparedA) {
+        movedLinks.add(`${/^d/i.test(mPremSparedA[1]) ? 'D' : 'C'}${mPremSparedA[2]}`);
+      } else if (mPremSparedB) {
+        movedLinks.add(`${/^d/i.test(mPremSparedB[2]) ? 'D' : 'C'}${mPremSparedB[1]}`);
+      }
+      if (/SPARED\s*\(pkgRCD\)\s*(?:and|&|\/|,)\s*SPARED\s*\(pkgRCD\)/i.test(raw)) {
+        const deduped = raw.replace(
+          /SPARED\s*\(pkgRCD\)(?:\s*(?:and|&|\/|,)\s*SPARED\s*\(pkgRCD\))+/gi,
+          'SPARED (pkgRCD)',
+        );
+        if (deduped !== raw) {
+          textLines[idx] = deduped;
+          updatedCards++;
+        }
       }
     }
   }
@@ -1496,6 +1595,7 @@ export function syncPostSendBackJudgmentLines(
     const checkLinkId = (idRaw: string): void => {
       const id = idRaw.toUpperCase();
       if (seenIds.has(id)) return;
+      if (!movedLinks.has(id)) return;
       if (sideFilter === 'DEFENDER' && !id.startsWith('D')) return;
       if (sideFilter === 'CHALLENGER' && !id.startsWith('C')) return;
       const actual = getLinkActualGrade(id);
@@ -2124,8 +2224,10 @@ export function runRereadAndGate(
       }
     }
     if (appliedAnySb) {
+      const sbMovedLinks = collectMovedLinksBetweenTexts(outcome.raw_text, text);
       const sbSynced = syncPostSendBackJudgmentLines(text, {
         movedPairs,
+        movedLinks: sbMovedLinks,
         origVerdict: outcome.framework_verdict,
       });
       text = sbSynced.text;
@@ -2299,10 +2401,15 @@ export function runRereadAndGate(
   const lateGateItems: GateItemSpec[] = [];
 
   if (gateItems.length > 0 && gateReplyText) {
+    const preGateTextForSync = text;
     const evalRes = gateEvaluateReply(text, gateItems, gateReplyText, rounds, bnsFacts, opts?.kjvMap || null);
     text = evalRes.T1;
     if (evalRes.res.some(r => r.cured)) {
-      text = syncPostSendBackJudgmentLines(text, { origVerdict: outcome.framework_verdict }).text;
+      const gateMovedLinks = collectMovedLinksBetweenTexts(preGateTextForSync, text);
+      text = syncPostSendBackJudgmentLines(text, {
+        movedLinks: gateMovedLinks,
+        origVerdict: outcome.framework_verdict,
+      }).text;
     }
 
     // P0-S3-1: Evaluate SCK624 items via exact LIB[3946-3947] evaluateSck624Reply on the ALREADY-UPDATED
@@ -2311,7 +2418,11 @@ export function runRereadAndGate(
       sck624Items.length > 0 ? evaluateSck624Reply(sck624Items, gateReplyText, text) : null;
     const sckByRule = new Map((sckEval?.results || []).map(r => [`SCK624|${r.rule}|${r.sid}`, r]));
     if (sckEval?.updatedText && sckEval.updatedText !== text) {
-      text = syncPostSendBackJudgmentLines(sckEval.updatedText, { origVerdict: outcome.framework_verdict }).text;
+      const sckMovedLinks = collectMovedLinksBetweenTexts(text, sckEval.updatedText);
+      text = syncPostSendBackJudgmentLines(sckEval.updatedText, {
+        movedLinks: sckMovedLinks,
+        origVerdict: outcome.framework_verdict,
+      }).text;
     }
 
     // Collect newly introduced post-gate E-GATE B7 items from evalRes.late for Late Gate (`P0-13`)

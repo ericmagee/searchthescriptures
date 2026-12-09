@@ -199,6 +199,42 @@ export function extractVerseRefsFromTexts(texts: string[], cap = 150): VerseRef[
   return out;
 }
 
+const OT_CANONICAL_BOOKS = new Set<string>([
+  'Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy',
+  'Joshua', 'Judges', 'Ruth', '1 Samuel', '2 Samuel', '1 Kings', '2 Kings',
+  '1 Chronicles', '2 Chronicles', 'Ezra', 'Nehemiah', 'Esther',
+  'Job', 'Psalms', 'Proverbs', 'Ecclesiastes', 'Song of Solomon',
+  'Isaiah', 'Jeremiah', 'Lamentations', 'Ezekiel', 'Daniel',
+  'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah',
+  'Nahum', 'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah', 'Malachi',
+]);
+
+const NT_CANONICAL_BOOKS = new Set<string>([
+  'Matthew', 'Mark', 'Luke', 'John', 'Acts',
+  'Romans', '1 Corinthians', '2 Corinthians', 'Galatians', 'Ephesians',
+  'Philippians', 'Colossians', '1 Thessalonians', '2 Thessalonians',
+  '1 Timothy', '2 Timothy', 'Titus', 'Philemon', 'Hebrews',
+  'James', '1 Peter', '2 Peter', '1 John', '2 John', '3 John',
+  'Jude', 'Revelation',
+]);
+
+/**
+ * Wave K v3 (`WALL-14956 F1`): canonical testament check for Strong's tag binding.
+ * `G*` tags belong exclusively to the 27 canonical NT books; `H*` tags belong exclusively
+ * to the 39 canonical OT books (Apocrypha excluded for both since `original_words` is canonical 66).
+ */
+export function isBookMatchingTagTestament(bookOrRef: string, strongNum: string): boolean {
+  const mTag = String(strongNum || '').trim().toUpperCase().match(/^([GH])0*\d+$/);
+  if (!mTag) return true;
+  const rawBook = String(bookOrRef || '')
+    .trim()
+    .replace(/\s+\d+:\d+(?:\s*[-\u2013]\s*\d+)?\s*$/, '')
+    .trim();
+  const canon = normalizeCanonicalKjvBook(rawBook);
+  if (!canon) return false;
+  return mTag[1] === 'G' ? NT_CANONICAL_BOOKS.has(canon) : OT_CANONICAL_BOOKS.has(canon);
+}
+
 /**
  * Wave B (`BUG-TS4-7`): extracts the unique verse reference(s) cited with a specific
  * Strong's tag (`sn`) from its own line or tight local block (never `roundVerses.slice(0, 4)`
@@ -215,6 +251,8 @@ export function extractVersesForStrongTag(
   if (!mParts) {
     return [...new Set(fallbackVerses || [])].slice(0, MAX_TAG_VERSES);
   }
+  const filterTestament = (refs: string[]): string[] =>
+    refs.filter(r => isBookMatchingTagTestament(r, normSn));
   const snRe = new RegExp(`\\b${mParts[1]}0*${mParts[2]}\\b`, 'i');
   const lines = String(roundText || '').split(/\r?\n/);
   const headingStopRe = /^\s*(?:#+\s+|LINK\s+\d+\b|\d+[.)]\s+)/i;
@@ -312,16 +350,24 @@ export function extractVersesForStrongTag(
   for (let i = 0; i < lines.length; i++) {
     const ln = lines[i];
     if (!snRe.test(ln)) continue;
-    // Wave D (`BUG-TS5-3` / `WALL-14742 B1`) + Wave E (`BUG-TS6-5`) + Wave K (`BUG-TS7-L2BIND`):
+    // Wave D (`BUG-TS5-3` / `WALL-14742 B1`) + Wave E (`BUG-TS6-5`) + Wave K v3 (`BUG-TS7-L2BIND` / `WALL-14956 F1`):
     // Split on `;`, `--`, `|`, and sentence `. ` outside quotes so `-- [L2] ... | [L3] Verse2`
-    // never binds `[L2]` to the trailing `[L3]` verse, and sibling `;`-clauses owned by a DIFFERENT
-    // Strong's tag (e.g. `G5547 ...; "anointed" at Acts 10:38 is chrio (G5548)`) never steal that verse!
+    // never binds `[L2]` to the trailing `[L3]` verse, sibling clauses with their own verse stay isolated,
+    // and testament filtering (`G*` -> 27 NT, `H*` -> 39 OT) eliminates cross-language pollution.
     const allClauses = splitUnquotedClauses(ln, true);
-    const clauseRefs: string[] = [];
-    for (const clause of allClauses) {
+    const rawClauseRefs: string[] = [];
+    const matchingClauseIdxs: number[] = [];
+    for (let ci = 0; ci < allClauses.length; ci++) {
+      const clause = allClauses[ci];
       if (!snRe.test(clause)) continue;
-      clauseRefs.push(...extractScopedVerseKeys(clause, MAX_TAG_VERSES));
+      matchingClauseIdxs.push(ci);
+      rawClauseRefs.push(...extractScopedVerseKeys(clause, MAX_TAG_VERSES));
     }
+    const testamentClauseRefs = filterTestament(rawClauseRefs);
+    // If the tag's OWN clause carries >= 1 testament-matching verse, keep ONLY those (drops cross-language noise);
+    // if the tag's OWN clause explicitly cites ONLY a wrong-testament verse (e.g. `H3045` on `Matthew 1:25`),
+    // preserve that explicit inline error so L2 WORD CHECK marks it NOT COUNTED rather than falling back.
+    const clauseRefs = testamentClauseRefs.length > 0 ? testamentClauseRefs : rawClauseRefs;
 
     let lineRefs: string[] = [];
     if (clauseRefs.length > 0) {
@@ -332,7 +378,7 @@ export function extractVersesForStrongTag(
       const inlineL2Pos = ln.search(/--\s*\[L2\]/i);
       if (inlineL2Pos > 0) {
         const headSeg = ln.slice(0, inlineL2Pos).split(/\s+--\s+/)[0] || '';
-        const headRefs = [...new Set(extractScopedVerseKeys(headSeg, MAX_TAG_VERSES))];
+        const headRefs = [...new Set(filterTestament(extractScopedVerseKeys(headSeg, MAX_TAG_VERSES)))];
         if (headRefs.length > 0) {
           lineRefs = headRefs;
         }
@@ -343,9 +389,28 @@ export function extractVersesForStrongTag(
         for (const cl of allClauses) {
           if (/^\[L3\]/i.test(cl)) continue;
           if (!snRe.test(cl) && hasOtherStrongTag(cl)) continue;
-          safeLineRefs.push(...extractScopedVerseKeys(cl, MAX_TAG_VERSES));
+          safeLineRefs.push(...filterTestament(extractScopedVerseKeys(cl, MAX_TAG_VERSES)));
         }
         lineRefs = [...new Set(safeLineRefs)];
+      }
+      if (lineRefs.length === 0) {
+        // Wave K v3 (`WALL-14956 F1`): when a semicolon/sibling clause on the SAME line carries no
+        // explicit verse ref of its own (e.g. `[L2] "made" at Galatians 4:4 is ginomai (G1096); "woman" is gyne (G1135)`),
+        // inherit the nearest EARLIER sibling clause's explicit verse ref(s) iff matching this tag's testament.
+        // Never look forward into a later sibling clause (so `G5547; "anointed" at Acts 10:38 is G5548` stays isolated).
+        const inheritedRefs: string[] = [];
+        for (const ci of matchingClauseIdxs) {
+          for (let p = ci - 1; p >= 0; p--) {
+            const prevCl = allClauses[p];
+            if (/^\[L3\]/i.test(prevCl)) continue;
+            const prevRefs = filterTestament(extractScopedVerseKeys(prevCl, MAX_TAG_VERSES));
+            if (prevRefs.length > 0) {
+              inheritedRefs.push(...prevRefs);
+              break;
+            }
+          }
+        }
+        lineRefs = [...new Set(inheritedRefs)];
       }
     }
     if (lineRefs.length > 0) {
@@ -380,11 +445,11 @@ export function extractVersesForStrongTag(
         const subHits: string[] = [];
         for (const sp of subParts) {
           if (phraseRx.test(sp.replace(/[\[\]]/g, ''))) {
-            subHits.push(...extractScopedVerseKeys(sp, MAX_TAG_VERSES));
+            subHits.push(...filterTestament(extractScopedVerseKeys(sp, MAX_TAG_VERSES)));
           }
         }
         if (subHits.length > 0) return [...new Set(subHits)];
-        return [...new Set(extractScopedVerseKeys(candLine, MAX_TAG_VERSES))];
+        return [...new Set(filterTestament(extractScopedVerseKeys(candLine, MAX_TAG_VERSES)))];
       };
       let lo = i;
       while (lo > Math.max(0, i - 10) && lines[lo - 1].trim() && !headingStopRe.test(lines[lo - 1])) {
@@ -458,7 +523,7 @@ export function extractVersesForStrongTag(
           }
           break;
         }
-        const bRefs = [...new Set(extractScopedVerseKeys(bl, MAX_TAG_VERSES))];
+        const bRefs = [...new Set(filterTestament(extractScopedVerseKeys(bl, MAX_TAG_VERSES)))];
         if (bRefs.length > 0) {
           prevRefLine = bRefs;
           break;
@@ -490,7 +555,7 @@ export function extractVersesForStrongTag(
     if (i + 1 < lines.length && lines[i + 1].trim() && !headingStopRe.test(lines[i + 1])) {
       blockLines.push(lines[i + 1]);
     }
-    const blockRefs = [...new Set(extractScopedVerseKeys(blockLines.join('\n'), MAX_TAG_VERSES))];
+    const blockRefs = [...new Set(filterTestament(extractScopedVerseKeys(blockLines.join('\n'), MAX_TAG_VERSES)))];
     if (blockRefs.length > 0) {
       addRefs(blockRefs);
       if (matchedVerses.length >= MAX_TAG_VERSES) break;
@@ -500,7 +565,7 @@ export function extractVersesForStrongTag(
   if (matchedVerses.length > 0) {
     return matchedVerses.slice(0, MAX_TAG_VERSES);
   }
-  return [...new Set(fallbackVerses || [])].slice(0, MAX_TAG_VERSES);
+  return [...new Set(filterTestament(fallbackVerses || []))].slice(0, MAX_TAG_VERSES);
 }
 
 export function extractStrongsFromTexts(texts: string[]): string[] {
@@ -1298,11 +1363,28 @@ export async function stageSingleRound(
   const c4g = roundKey === 'C4' && !isTruncated ? checkC4Grants(finalText, grants, cp.rounds) : { pass: true, section: true, missing: [], misquoted: [], ok: [] };
 
   if (spec.hasGateB && !isTruncated) {
-    // Wave K (`WALL-14925 P1`): promote `matt12425_joined_missing` to a bounded 1-retry resend
-    // trigger on Oracle rounds D2, D3, and D4 ONLY (never D1, never Challenger, zero dsys edits).
+    // Wave K (`WALL-14925 P1` + `WALL-14956 N5`): promote `matt12425_joined_missing` to a bounded
+    // 1-retry resend trigger on Oracle rounds D2, D3, and D4 ONLY (never D1, never Challenger, zero dsys edits).
+    // On Round 4 (`D4`, closing statement), ONLY trigger the retry if Matthew 1:24 was ALREADY laid in
+    // R1..R3 or already appears in the D4 draft so the retry never forces the close to introduce a new verse.
+    const d4AllowsMatt12425Retry =
+      roundKey !== 'D4' ||
+      extractVerseRefsFromTexts(
+        [
+          cp.rounds.CR1 || '',
+          cp.rounds.DR1 || '',
+          cp.rounds.CR2 || '',
+          cp.rounds.DR2 || '',
+          cp.rounds.CR3 || '',
+          cp.rounds.DR3 || '',
+          finalText,
+        ],
+        1000,
+      ).some(r => r.book === 'Matthew' && r.chapter === 1 && r.verse === 24);
     const matt12425Resend =
       isOracle &&
       (roundKey === 'D2' || roundKey === 'D3' || roundKey === 'D4') &&
+      d4AllowsMatt12425Retry &&
       oraclePly.matt12425JoinedFindings.length > 0;
     const gate = evaluateDebaterResendGate({
       bar_pass: barCheck.pass,
@@ -1915,18 +1997,45 @@ export function computeOraclePlyTelemetry(
       if (closeNewRefs.length) {
         extraParts.push(`close_new_verses=${closeNewRefs.length} [${closeNewRefs.join(',')}]`);
       }
+      const d4Matt124Present =
+        roundKey !== 'D4' ||
+        extractVerseRefsFromTexts(
+          [
+            cp.rounds.CR1 || '',
+            cp.rounds.DR1 || '',
+            cp.rounds.CR2 || '',
+            cp.rounds.DR2 || '',
+            cp.rounds.CR3 || '',
+            cp.rounds.DR3 || '',
+            finalText,
+          ],
+          1000,
+        ).some(r => r.book === 'Matthew' && r.chapter === 1 && r.verse === 24);
+      const isPostRetry = Boolean(labelOverride && /post-retry/i.test(labelOverride));
+      const matt12425RetryEligible =
+        !isPostRetry &&
+        matt12425JoinedFindings.length > 0 &&
+        (roundKey === 'D2' || roundKey === 'D3' || (roundKey === 'D4' && d4Matt124Present));
       if (matt12425JoinedFindings.length) {
         const det = matt12425JoinedFindings.flatMap(f => f.answering_blocks).join('; ');
-        extraParts.push(`matt12425_joined_missing=${matt12425JoinedFindings.length} [${det}]`);
+        const tag = matt12425RetryEligible
+          ? '(1-retry Oracle D2-D4)'
+          : roundKey === 'D4'
+            ? '(list-only; D4 skipped retry -- Matt 1:24 not laid in R1-R3/D4)'
+            : '(list-only)';
+        extraParts.push(`matt12425_joined_missing=${matt12425JoinedFindings.length} ${tag} [${det}]`);
       }
       if (g4905ConjugalL4Findings.length) {
         const det = g4905ConjugalL4Findings
           .map(f => `${f.block_head}@L${f.line_numbers.join(',L')}`)
           .join('; ');
-        extraParts.push(`g4905_conjugal_l4_missing=${g4905ConjugalL4Findings.length} [${det}]`);
+        extraParts.push(`g4905_conjugal_l4_missing=${g4905ConjugalL4Findings.length} (list-only) [${det}]`);
       }
       const plyLabel = labelOverride || roundKey;
-      telemetryNote = `[AUDIT: ORACLE PLY TELEMETRY (${plyLabel}, list-only) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}${extraParts.length ? `; ${extraParts.join('; ')}` : ''}]`;
+      const modeTag = matt12425RetryEligible
+        ? '1-retry on matt12425_joined_missing; other checks list-only'
+        : 'list-only';
+      telemetryNote = `[AUDIT: ORACLE PLY TELEMETRY (${plyLabel}, ${modeTag}) -- req_missing=${directReq.length}${reqDetails ? ` [${reqDetails}]` : ''}; synerchomai_4b=${directSyn4b.length}${synDetails ? ` [${synDetails}]` : ''}; matt118_spirit_blocks=${matt118SpiritCount}${extraParts.length ? `; ${extraParts.join('; ')}` : ''}]`;
     }
   }
 

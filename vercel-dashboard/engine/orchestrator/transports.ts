@@ -869,10 +869,13 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         );
       }
       if (idleTimedOut) {
+        // Wave K v3 (`WALL-14956 F3`): idle_stream_timeout is retryable (`nonRetryable = false`)
+        // so `postWithRetry` retries cleanly within existing tries whenever `stepDeadlineMs` leaves
+        // room (and always when there is no `stepDeadlineMs`, such as debate rounds).
         throw new ProviderResponseError(
           `Provider ${label} idle_stream_timeout after ${idleTimeoutMs}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, elapsed_ms=${Date.now() - attemptStart})`,
           undefined,
-          true,
+          false,
         );
       }
     };
@@ -1015,6 +1018,16 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     );
     if (streamError) {
       return streamError;
+    }
+    // Wave K v3 (`WALL-14956 F2`): if the SSE stream ended cleanly WITHOUT `data: [DONE]`
+    // AND WITHOUT a non-null `finish_reason`, treat it as a retryable premature EOF instead of
+    // silently returning a truncated completion as `finish_reason: 'stop'`.
+    if (!sawDone && !finishReason) {
+      throw new ProviderResponseError(
+        `Provider ${label} premature SSE stream EOF without [DONE] or finish_reason (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, content_chars=${content.length}, elapsed_ms=${Date.now() - attemptStart})`,
+        undefined,
+        false,
+      );
     }
     return {
       ...(streamId ? { id: streamId } : {}),
@@ -1226,7 +1239,12 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             `Provider ${label} failed after ${attemptElapsed}ms without retry: ${errDetail}`,
           );
         }
-        if (attemptElapsed >= noRetryAbortThresholdMs) {
+        // Wave K v4 (`DEF-WK3-1` / `WALL-14956 F2/F3`): `DEFAULT_SSE_IDLE_TIMEOUT_MS` equals
+        // `NO_RETRY_ABORT_THRESHOLD_MS` (`120_000`), and premature SSE EOF can arrive after >= 120s
+        // of streaming; bypass the generic `noRetryAbortThresholdMs` cap for SSE idle/EOF retries
+        // so `effectiveMaxTries` + `capDelayByDeadline(rawDelayMs, stepDeadlineMs)` govern cleanly.
+        const isSseRetryableErr = /idle_stream_timeout|premature SSE stream EOF/i.test(errDetail);
+        if (!isSseRetryableErr && attemptElapsed >= noRetryAbortThresholdMs) {
           throw rawErrJson
             ? new ProviderResponseError(
                 `Provider ${label} failed after ${attemptElapsed}ms (>= ${noRetryAbortThresholdMs}ms no-retry cap): ${errDetail}`,
@@ -1243,6 +1261,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         }
         const isTransient =
           rateLimited ||
+          isSseRetryableErr ||
           /HTTP (429|500|502|503|504|520|522|524)\b/.test(errDetail) ||
           /network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(errDetail) ||
           (!timedOut && /aborted/i.test(errDetail)) ||
