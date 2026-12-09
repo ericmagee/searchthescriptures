@@ -93,8 +93,10 @@ import type {
 } from './types.ts';
 
 const DEFAULT_PANEL_MAX_TOKENS = 16000;
-/** Bounded per-judge HTTP timeout (9 min, capped under DIRECT_CALL_TIMEOUT_MS / Vercel 800s Fluid Compute SIGKILL). */
+/** Bounded per-judge HTTP timeout (9 min, used where posture may run in the same 720s step, e.g. PANEL_RESERVE_SUB / ALT_JUDGE). */
 export const PANEL_CALL_TIMEOUT_MS = Math.min(DIRECT_CALL_TIMEOUT_MS, 540_000);
+/** Wave K (`v0.20.0`): bounded per-judge HTTP timeout (11 min, capped under 720s stepDeadlineMs) for already-postured primary judges in PANEL_JUDGING. */
+export const PANEL_PRIMARY_CALL_TIMEOUT_MS = Math.min(DIRECT_CALL_TIMEOUT_MS, 660_000);
 /** Bounded cure HTTP timeout (capped under CURE_CALL_TIMEOUT_MS / Vercel 800s Fluid Compute SIGKILL). */
 export const PANEL_CURE_TIMEOUT_MS = Math.min(CURE_CALL_TIMEOUT_MS, 540_000);
 /** Bounded lazy-posture HTTP timeout (3 min) so posture + judge <= 720s < 800s. */
@@ -1826,6 +1828,7 @@ export async function stagePanelJudging(
       logSlotProgress('PANEL_JUDGING', p.seat, 'start', 0, true);
       try {
         let msgs = p.messages;
+        let ranLazyPosture = false;
         if (cp.flags.lazy_accept) {
           const existingPe = updatedPostureExchanges[seatCfg.seat];
           if (existingPe) {
@@ -1834,6 +1837,7 @@ export async function stagePanelJudging(
             }
             msgs = buildSeatJudgeMessages(cp, seatCfg.seat, existingPe);
           } else if (updatedPostureAccepted[seatCfg.seat] !== true) {
+            ranLazyPosture = true;
             const pT0 = Date.now();
             const lazy = await ensureLazyPostureAccepted(
               cp,
@@ -1867,7 +1871,7 @@ export async function stagePanelJudging(
           `${cp.run_token}:judge:${p.seat}`,
           msgs,
           {
-            timeoutMs: PANEL_CALL_TIMEOUT_MS,
+            timeoutMs: ranLazyPosture ? PANEL_CALL_TIMEOUT_MS : PANEL_PRIMARY_CALL_TIMEOUT_MS,
             runToken: cp.run_token,
             stepStartMs: slotT0,
             stepDeadlineMs: stageDeadlineMs,

@@ -529,6 +529,8 @@ export interface LlmCallRequest {
   max_tokens?: number;
   temperature?: number;
   timeout_ms?: number;
+  /** Wave K (`v0.20.0`): optional per-call SSE idle-chunk watchdog timeout in ms (defaults to 120_000 on streaming families). */
+  idle_timeout_ms?: number;
   /** Wave J v2 (`WALL-14903 F1`): hard epoch-ms deadline for the enclosing serverless step; bounds fetch timeout and retry sleeps. */
   stepDeadlineMs?: number;
   cache_key?: string | null;

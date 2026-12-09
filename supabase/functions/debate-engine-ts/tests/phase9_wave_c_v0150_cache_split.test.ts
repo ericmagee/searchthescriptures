@@ -85,7 +85,7 @@ test('Wave C Fix B1: sanitizeGrokConvId strips colons, collapses separators, and
   assert.ok(!sanitized.includes(':'));
 });
 
-test('Wave E / Wave C Fix B1: sanitizeProviderRequest builds /v1/responses body with deterministic UUID prompt_cache_key + x-grok-conv-id and preserves 04.0 no-reasoning', () => {
+test('Wave K / Wave C Fix B1: sanitizeProviderRequest builds /v1/chat/completions body with deterministic UUID x-grok-conv-id and preserves 04.0 no-reasoning', () => {
   const grokOut = sanitizeProviderRequest({
     fam: 'grok',
     model: 'grok-4.7',
@@ -107,13 +107,15 @@ test('Wave E / Wave C Fix B1: sanitizeProviderRequest builds /v1/responses body 
   const expectedUuid = toDeterministicGrokUuid('ODV1-mxdjayas-h6dcfkin:close_enforcer_c2:grok');
   assert.equal(grokOut.headers?.['x-grok-conv-id'], expectedUuid);
   assert.equal(grokOut.conv_id, expectedUuid);
-  assert.equal(grokOut.req_body.prompt_cache_key, expectedUuid);
-  assert.equal(grokOut.req_body.instructions, 'sys');
-  assert.deepEqual(grokOut.req_body.input, [{ role: 'user', content: 'items' }]);
-  assert.equal(grokOut.req_body.max_output_tokens, 16000);
-  assert.equal(grokOut.req_body.store, false);
-  assert.equal('max_tokens' in grokOut.req_body, false);
-  assert.equal('messages' in grokOut.req_body, false);
+  assert.deepEqual(grokOut.req_body.messages, [
+    { role: 'system', content: 'sys' },
+    { role: 'user', content: 'items' },
+  ]);
+  assert.equal(grokOut.req_body.max_tokens, 16000);
+  assert.equal('prompt_cache_key' in grokOut.req_body, false);
+  assert.equal('store' in grokOut.req_body, false);
+  assert.equal('input' in grokOut.req_body, false);
+  assert.equal('max_output_tokens' in grokOut.req_body, false);
   assert.equal('reasoning' in grokOut.req_body, false);
   assert.equal('reasoning_effort' in grokOut.req_body, false);
   assert.equal('thinking' in grokOut.req_body, false);
@@ -275,7 +277,7 @@ test('Wave C Fix B2: stageJudgeContradiction reuses close_enforcer / close_enfor
   assert.equal(call2.conv_id, 'ODV1-wavec-test0001:close_enforcer_c2:grok');
   assert.equal(call2.msgCount, 4);
 
-  // Confirm Grok adapter converts Copy 2 cache_key into deterministic UUID prompt_cache_key + x-grok-conv-id
+  // Confirm Grok adapter converts Copy 2 cache_key into deterministic UUID x-grok-conv-id on Chat Completions
   const sanitized = sanitizeProviderRequest({
     fam: 'grok',
     model: 'grok-4.7',
@@ -286,7 +288,7 @@ test('Wave C Fix B2: stageJudgeContradiction reuses close_enforcer / close_enfor
   });
   const expectedCopy2Uuid = toDeterministicGrokUuid('ODV1-wavec-test0001:close_enforcer_c2:grok');
   assert.equal(sanitized.headers?.['x-grok-conv-id'], expectedCopy2Uuid);
-  assert.equal(sanitized.req_body.prompt_cache_key, expectedCopy2Uuid);
+  assert.equal('prompt_cache_key' in sanitized.req_body, false);
 });
 
 // ============================================================================

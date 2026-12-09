@@ -119,24 +119,15 @@ test('WE-1: toDeterministicGrokUuid matches Node SHA-256 RFC-4122 v5 bits, passe
 });
 
 // ============================================================================
-// WE-2: sanitizeProviderRequest for fam === 'grok' (/v1/responses)
+// WE-2: sanitizeProviderRequest for fam === 'grok' (Wave K restored /v1/chat/completions)
 // ============================================================================
 
-test('WE-2: sanitizeProviderRequest builds clean xAI /v1/responses payload, preserves opaque reasoning items, strips 04.0 keys, maps response_format', () => {
-  const opaqueReasoning = {
-    type: 'reasoning',
-    id: 'rs_opaque_1',
-    summary: [{ type: 'summary_text', text: 'opaque' }],
-    encrypted_content: 'gAAAAAB_test_blob',
-  };
+test('WE-2: sanitizeProviderRequest builds clean xAI /v1/chat/completions payload, deterministic UUID x-grok-conv-id, strips 04.0 keys, keeps response_format', () => {
   const dirtyBody: Record<string, unknown> = {
     messages: [
       { role: 'system', content: 'Leading sys 1' },
-      { role: 'system', content: 'Leading sys 2' },
       { role: 'user', content: 'First user prompt' },
-      opaqueReasoning,
       { role: 'assistant', content: 'First assistant reply' },
-      { role: 'system', content: 'Late mid-turn system notice' },
       { role: 'user', content: 'Second user prompt' },
     ],
     max_tokens: 32768,
@@ -169,30 +160,21 @@ test('WE-2: sanitizeProviderRequest builds clean xAI /v1/responses payload, pres
   assert.equal(out.conv_id, expectedUuid);
   assert.equal(out.headers?.['x-grok-conv-id'], expectedUuid);
   assert.equal(out.req_body.model, 'grok-4.7');
-  assert.equal(out.req_body.instructions, 'Leading sys 1\n\nLeading sys 2');
-  assert.equal(out.req_body.max_output_tokens, 32768);
-  assert.equal(out.req_body.store, false);
+  assert.equal(out.req_body.max_tokens, 32768);
   assert.equal(out.req_body.temperature, 0.2);
-  assert.equal(out.req_body.prompt_cache_key, expectedUuid);
-  assert.equal('max_tokens' in out.req_body, false);
-  assert.equal('messages' in out.req_body, false);
-  assert.equal('response_format' in out.req_body, false);
-  assert.deepEqual(out.req_body.text, {
-    format: {
-      type: 'json_schema',
-      name: 'verdict_schema',
-      strict: true,
-      schema: { type: 'object', properties: { verdict: { type: 'string' } }, required: ['verdict'], additionalProperties: false },
-    },
-  });
+  assert.equal('prompt_cache_key' in out.req_body, false);
+  assert.equal('store' in out.req_body, false);
+  assert.equal('input' in out.req_body, false);
+  assert.equal('instructions' in out.req_body, false);
+  assert.equal('max_output_tokens' in out.req_body, false);
+  assert.deepEqual(out.req_body.response_format, dirtyBody.response_format);
 
-  const inp = out.req_body.input as Array<Record<string, unknown>>;
-  assert.equal(inp.length, 5);
-  assert.deepEqual(inp[0], { role: 'user', content: 'First user prompt' });
-  assert.deepEqual(inp[1], opaqueReasoning, 'opaque type=reasoning item preserved verbatim');
-  assert.deepEqual(inp[2], { role: 'assistant', content: 'First assistant reply' });
-  assert.deepEqual(inp[3], { role: 'system', content: 'Late mid-turn system notice' }, 'late system preserved in-place');
-  assert.deepEqual(inp[4], { role: 'user', content: 'Second user prompt' });
+  const msgs = out.req_body.messages as Array<Record<string, unknown>>;
+  assert.equal(msgs.length, 4);
+  assert.deepEqual(msgs[0], { role: 'system', content: 'Leading sys 1' });
+  assert.deepEqual(msgs[1], { role: 'user', content: 'First user prompt' });
+  assert.deepEqual(msgs[2], { role: 'assistant', content: 'First assistant reply' });
+  assert.deepEqual(msgs[3], { role: 'user', content: 'Second user prompt' });
 
   // 04.0 compliance: zero forbidden keys anywhere in serialized payload
   const serialized = JSON.stringify(out.req_body);
@@ -203,7 +185,7 @@ test('WE-2: sanitizeProviderRequest builds clean xAI /v1/responses payload, pres
   assert.equal('"reasoning":' in out.req_body, false);
   assert.equal(serialized.includes('"reasoning":'), false);
 
-  // Byte-identical instructions + input[0..1] prefix across Def, Chal, and JUDGE_CONTRADICTION under Wave H 4msg
+  // Byte-identical messages[0..2] prefix across Def, Chal, and JUDGE_CONTRADICTION under 4msg layout
   const defMsgs = buildCloseEnforcerMessages({ side: 'DEFENDER', rounds: SAMPLE_ROUNDS, candidates: [], layout: '4msg' });
   const chalMsgs = buildCloseEnforcerMessages({ side: 'CHALLENGER', rounds: SAMPLE_ROUNDS, candidates: [], layout: '4msg' });
   const jcBuild = buildJudgeContradictionRequests({
@@ -240,28 +222,28 @@ test('WE-2: sanitizeProviderRequest builds clean xAI /v1/responses payload, pres
     cache_key: 'ODV1-wavee-test:close_enforcer_c2:grok',
     body: { messages: jcBuild.copies[1].messages, max_tokens: 32768 },
   });
-  assert.equal(sDef.req_body.instructions, sChal.req_body.instructions);
-  assert.equal(sDef.req_body.instructions, sJc.req_body.instructions);
-  assert.equal(sDef.req_body.prompt_cache_key, sChal.req_body.prompt_cache_key);
-  assert.equal(sDef.req_body.prompt_cache_key, sJc.req_body.prompt_cache_key);
-  const defInp = sDef.req_body.input as Array<{ role: string; content: string }>;
-  const chalInp = sChal.req_body.input as Array<{ role: string; content: string }>;
-  const jcInp = sJc.req_body.input as Array<{ role: string; content: string }>;
-  assert.equal(defInp.length, 3);
-  assert.equal(chalInp.length, 3);
-  assert.equal(jcInp.length, 3);
-  assert.deepEqual(defInp[0], chalInp[0]);
-  assert.deepEqual(defInp[0], jcInp[0]);
-  assert.deepEqual(defInp[1], chalInp[1]);
-  assert.deepEqual(defInp[1], jcInp[1]);
+  assert.equal(sDef.headers?.['x-grok-conv-id'], sChal.headers?.['x-grok-conv-id']);
+  assert.equal(sDef.headers?.['x-grok-conv-id'], sJc.headers?.['x-grok-conv-id']);
+  const defM = sDef.req_body.messages as Array<{ role: string; content: string }>;
+  const chalM = sChal.req_body.messages as Array<{ role: string; content: string }>;
+  const jcM = sJc.req_body.messages as Array<{ role: string; content: string }>;
+  assert.equal(defM.length, 4);
+  assert.equal(chalM.length, 4);
+  assert.equal(jcM.length, 4);
+  assert.deepEqual(defM[0], chalM[0]);
+  assert.deepEqual(defM[0], jcM[0]);
+  assert.deepEqual(defM[1], chalM[1]);
+  assert.deepEqual(defM[1], jcM[1]);
+  assert.deepEqual(defM[2], chalM[2]);
+  assert.deepEqual(defM[2], jcM[2]);
 });
 
 // ============================================================================
 // WE-3: transports.ts URL normalization, output parsing, incomplete & failed
 // ============================================================================
 
-test('WE-3: DEFAULT_PROVIDER_URLS.grok, stale GROK_API_URL rewrite, Responses API parsing, incomplete/failed handling', async () => {
-  assert.equal(DEFAULT_PROVIDER_URLS.grok, 'https://api.x.ai/v1/responses');
+test('WE-3: DEFAULT_PROVIDER_URLS.grok, stale /v1/responses URL rewrite back to /v1/chat/completions, backward-compatible Responses API parsing, incomplete/failed handling', async () => {
+  assert.equal(DEFAULT_PROVIDER_URLS.grok, 'https://api.x.ai/v1/chat/completions');
 
   const urlsSeen: string[] = [];
   const bodiesSeen: Array<Record<string, unknown>> = [];
@@ -339,8 +321,8 @@ test('WE-3: DEFAULT_PROVIDER_URLS.grok, stale GROK_API_URL rewrite, Responses AP
     maxTries: 1,
     waitBetweenTriesMs: 0,
     endpoints: {
-      // Deliberately stale Chat Completions URL to verify resolveEndpointUrl rewrite
-      grok: { url: 'https://api.x.ai/v1/chat/completions', apiKey: 'xai-test-key' },
+      // Deliberately stale Responses API URL to verify Wave K resolveEndpointUrl rewrite back to /v1/chat/completions
+      grok: { url: 'https://api.x.ai/v1/responses', apiKey: 'xai-test-key' },
     },
   });
 
@@ -358,9 +340,12 @@ test('WE-3: DEFAULT_PROVIDER_URLS.grok, stale GROK_API_URL rewrite, Responses AP
   });
 
   const expectedUuid = toDeterministicGrokUuid('ODV1-run6:close_enforcer_c2:grok');
-  assert.equal(urlsSeen[0], 'https://api.x.ai/v1/responses');
-  assert.equal(bodiesSeen[0].instructions, 'CACHED PREFIX');
-  assert.equal(bodiesSeen[0].prompt_cache_key, expectedUuid);
+  assert.equal(urlsSeen[0], 'https://api.x.ai/v1/chat/completions');
+  assert.deepEqual(bodiesSeen[0].messages, [
+    { role: 'system', content: 'CACHED PREFIX' },
+    { role: 'user', content: 'TARGET SIDE: CHALLENGER' },
+  ]);
+  assert.equal('prompt_cache_key' in bodiesSeen[0], false);
   assert.equal(res1.text, 'CLOSE-CONTRADICTION: NONE');
   assert.equal(res1.text.includes('HIDDEN THOUGHT'), false);
   assert.equal(res1.finish_reason, 'stop');

@@ -17,6 +17,7 @@ import {
   checkSight32LukeSpan,
   computeOpenPressesWithR3,
   computePressedWithR3,
+  countStraightDoubleQuotesBefore,
   evaluateDebaterResendGate,
   evaluateOracleRequiredVerseResend,
   expandOracleVerseSheet,
@@ -27,6 +28,7 @@ import {
   extractScopedVerseKeys,
   extractUnquotedLayerFooting,
   formatNotCountedL2Tags,
+  isInsideDoubleQuoteSpan,
   isL2CitationSkipLine,
   isL2LinkHead,
   isMatt118SpiritOriginBlock,
@@ -227,43 +229,145 @@ export function extractVersesForStrongTag(
     }
   };
 
+  // Wave K (`BUG-TS7-L2BIND`): split a line on `;`, `--`, `|`, or sentence-ending `. `
+  // OUTSIDE double quotes so semicolons inside Strong's glosses (e.g. `G3361: "...; (adverb) not..."`)
+  // never cleave a clause away from its KJV target phrase (`"not willing"` -> `G2309`).
+  const splitUnquotedClauses = (s: string, includePipeDash: boolean): string[] => {
+    const parts: string[] = [];
+    let cur = '';
+    let inStraight = false;
+    let curlyDepth = 0;
+    for (let p = 0; p < s.length; p++) {
+      const ch = s[p];
+      if (ch === '"') {
+        const wasOpen = inStraight;
+        inStraight = !inStraight;
+        cur += ch;
+        if (wasOpen && !inStraight && curlyDepth === 0 && s[p - 1] === '.' && /\s/.test(s[p + 1] || '')) {
+          parts.push(cur.trim());
+          cur = '';
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+        }
+        continue;
+      }
+      if (ch === '\u201c') {
+        curlyDepth++;
+        cur += ch;
+        continue;
+      }
+      if (ch === '\u201d' && curlyDepth > 0) {
+        curlyDepth--;
+        cur += ch;
+        if (!inStraight && curlyDepth === 0 && s[p - 1] === '.' && /\s/.test(s[p + 1] || '')) {
+          parts.push(cur.trim());
+          cur = '';
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+        }
+        continue;
+      }
+      const inQuotes = inStraight || curlyDepth > 0;
+      if (!inQuotes) {
+        if (ch === ';') {
+          parts.push(cur.trim());
+          cur = '';
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+          continue;
+        }
+        if (includePipeDash && ch === '|') {
+          parts.push(cur.trim());
+          cur = '';
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+          continue;
+        }
+        if (includePipeDash && ch === '-' && s[p + 1] === '-' && (p === 0 || /\s/.test(s[p - 1])) && /\s/.test(s[p + 2] || '')) {
+          parts.push(cur.trim());
+          cur = '';
+          p += 2;
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+          continue;
+        }
+        if (ch === '.' && /\s/.test(s[p + 1] || '')) {
+          parts.push((cur + '.').trim());
+          cur = '';
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+          continue;
+        }
+      }
+      cur += ch;
+    }
+    if (cur.trim()) parts.push(cur.trim());
+    return parts.filter(Boolean);
+  };
+
+  const ANY_STRONG_RE = /\b[GH]0*\d{1,5}\b/gi;
+  const hasOtherStrongTag = (seg: string): boolean => {
+    ANY_STRONG_RE.lastIndex = 0;
+    let tm: RegExpExecArray | null;
+    while ((tm = ANY_STRONG_RE.exec(seg)) !== null) {
+      if (!snRe.test(tm[0])) return true;
+    }
+    return false;
+  };
+
   for (let i = 0; i < lines.length; i++) {
     const ln = lines[i];
     if (!snRe.test(ln)) continue;
-    // Wave D (`BUG-TS5-3` / `WALL-14742 B1`) + Wave E (`BUG-TS6-5`): prefer refs in the clause/sentence
-    // carrying `snRe` before falling back to the whole line, split on closing-quote sentence ends
-    // (`." ` / `.” ` / `.' `), and keep cap 12 so multi-verse `[L2]` lines never clip or bleed across clauses.
+    // Wave D (`BUG-TS5-3` / `WALL-14742 B1`) + Wave E (`BUG-TS6-5`) + Wave K (`BUG-TS7-L2BIND`):
+    // Split on `;`, `--`, `|`, and sentence `. ` outside quotes so `-- [L2] ... | [L3] Verse2`
+    // never binds `[L2]` to the trailing `[L3]` verse, and sibling `;`-clauses owned by a DIFFERENT
+    // Strong's tag (e.g. `G5547 ...; "anointed" at Acts 10:38 is chrio (G5548)`) never steal that verse!
+    const allClauses = splitUnquotedClauses(ln, true);
     const clauseRefs: string[] = [];
-    for (const clause of ln.split(/;\s*|\.(?:["\u201d\u2019'])?\s+/)) {
+    for (const clause of allClauses) {
       if (!snRe.test(clause)) continue;
       clauseRefs.push(...extractScopedVerseKeys(clause, MAX_TAG_VERSES));
     }
-    const lineRefs =
-      clauseRefs.length > 0
-        ? [...new Set(clauseRefs)]
-        : [...new Set(extractScopedVerseKeys(ln, MAX_TAG_VERSES))];
+
+    let lineRefs: string[] = [];
+    if (clauseRefs.length > 0) {
+      lineRefs = [...new Set(clauseRefs)];
+    } else {
+      // Inline press line `<Verse1> "..." -- MEANS: ... -- [L2] word Strong (...) | [L3] <Verse2> "..."`:
+      // bind `[L2]` to the leading `<Verse1>` head segment BEFORE `-- MEANS:` / `-- [L2]`, NEVER the trailing `[L3]`!
+      const inlineL2Pos = ln.search(/--\s*\[L2\]/i);
+      if (inlineL2Pos > 0) {
+        const headSeg = ln.slice(0, inlineL2Pos).split(/\s+--\s+/)[0] || '';
+        const headRefs = [...new Set(extractScopedVerseKeys(headSeg, MAX_TAG_VERSES))];
+        if (headRefs.length > 0) {
+          lineRefs = headRefs;
+        }
+      }
+      if (lineRefs.length === 0) {
+        // Whole-line fallback ONLY from clauses NOT owned by another Strong's tag and NOT starting with `[L3]`
+        const safeLineRefs: string[] = [];
+        for (const cl of allClauses) {
+          if (/^\[L3\]/i.test(cl)) continue;
+          if (!snRe.test(cl) && hasOtherStrongTag(cl)) continue;
+          safeLineRefs.push(...extractScopedVerseKeys(cl, MAX_TAG_VERSES));
+        }
+        lineRefs = [...new Set(safeLineRefs)];
+      }
+    }
     if (lineRefs.length > 0) {
       addRefs(lineRefs);
       if (matchedVerses.length >= MAX_TAG_VERSES) break;
       continue;
     }
-    // Wave I (`WALL-14875 F1`): precision same-block binding for ref-less `[L2]` lines that fixes
-    // `CR2 G3880 -> Matthew 1:24`, `CR2 G4151 -> Matthew 1:20`, and `CR3 G3856/G2977 -> Matthew 1:19`
-    // WITHOUT widening general cross-verse scans (tightening total Run 7 bound refs from base 224 -> 189
-    // and keeping wrong-tag swap acceptance strictly <= base f125b8fd).
+    // Wave I (`WALL-14875 F1`) + Wave K (`BUG-TS7-L2BIND`): precision same-block binding for ref-less `[L2]` lines.
     const l2LineRe = /^\s*[*_`>-]*\s*\[L2\]/i;
     const l1LineRe = /^\s*[*_`>-]*\s*\[L1\]/i;
     const escapeRx = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-    // 1. Phrase-targeted single-line match: if the clause introducing `sn` quotes a short target
-    //    KJV phrase BEFORE `sn` (e.g. `[L2] "took unto him" is paralambano (G3880)` or
-    //    `[L2] "Ghost" is pneuma (G4151)`), bind ONLY the nearest matching verse line in the SAME
-    //    contiguous block (preferring `[L1]` first on ties).
-    const snClause =
-      ln.split(/;\s*/).find(c => snRe.test(c)) || ln;
+    // 1. Phrase-targeted single-line match: split on unquoted `;` so gloss semicolons stay intact,
+    //    and strip any earlier Strong's tag + gloss before `sn` (`me (G3361), "..." with thelo (G2309)`)
+    //    so `"not willing"` is selected as the target KJV phrase rather than `G3361`'s gloss!
+    const semiClauses = splitUnquotedClauses(ln, false);
+    const snClause = semiClauses.find(c => snRe.test(c)) || ln;
     const snPosInClause = snClause.search(snRe);
     const prefixBeforeSn = snPosInClause > 0 ? snClause.slice(0, snPosInClause) : '';
-    const quoteMatches = [...prefixBeforeSn.matchAll(/["\u201c]([^"\u201d]{2,50})["\u201d]/g)];
+    const firstStrongInPrefix = prefixBeforeSn.search(/\b[GH]0*\d{1,5}\b/i);
+    const targetPrefix = firstStrongInPrefix >= 0 ? prefixBeforeSn.slice(0, firstStrongInPrefix) : prefixBeforeSn;
+    const quoteMatches = [...targetPrefix.matchAll(/["\u201c]([^"\u201d]{2,50})["\u201d]/g)];
     const targetQuote = quoteMatches.length > 0 ? quoteMatches[quoteMatches.length - 1][1] : '';
     const targetPhrase = targetQuote.replace(/[\[\]]/g, '').trim().replace(/\s+/g, ' ');
     if (targetPhrase.length >= 2) {
@@ -271,6 +375,17 @@ export function extractVersesForStrongTag(
         `(?<![A-Za-z])${escapeRx(targetPhrase).replace(/\\ /g, '\\s+')}(?![A-Za-z])`,
         'i',
       );
+      const extractPhraseMatchedRefs = (candLine: string): string[] => {
+        const subParts = splitUnquotedClauses(candLine, false);
+        const subHits: string[] = [];
+        for (const sp of subParts) {
+          if (phraseRx.test(sp.replace(/[\[\]]/g, ''))) {
+            subHits.push(...extractScopedVerseKeys(sp, MAX_TAG_VERSES));
+          }
+        }
+        if (subHits.length > 0) return [...new Set(subHits)];
+        return [...new Set(extractScopedVerseKeys(candLine, MAX_TAG_VERSES))];
+      };
       let lo = i;
       while (lo > Math.max(0, i - 10) && lines[lo - 1].trim() && !headingStopRe.test(lines[lo - 1])) {
         lo--;
@@ -288,10 +403,10 @@ export function extractVersesForStrongTag(
       const phraseHits: Array<{ k: number; dist: number; isL1: boolean; refs: string[] }> = [];
       for (let k = lo; k <= hi; k++) {
         if (k === i || l2LineRe.test(lines[k])) continue;
-        const refs = [...new Set(extractScopedVerseKeys(lines[k], MAX_TAG_VERSES))];
-        if (!refs.length) continue;
         const normCand = lines[k].replace(/[\[\]]/g, '');
-        if (phraseRx.test(normCand)) {
+        if (!phraseRx.test(normCand)) continue;
+        const refs = extractPhraseMatchedRefs(lines[k]);
+        if (refs.length > 0) {
           phraseHits.push({ k, dist: Math.abs(k - i), isL1: l1LineRe.test(lines[k]), refs });
         }
       }
@@ -300,6 +415,28 @@ export function extractVersesForStrongTag(
         addRefs(phraseHits[0].refs);
         if (matchedVerses.length >= MAX_TAG_VERSES) break;
         continue;
+      }
+      // If the `[L2]` line explicitly quoted a KJV phrase (e.g. `"Christ" is Christos (G5547)`)
+      // alongside a sibling clause owned by ANOTHER Strong's tag (`G5548 at Acts 10:38`) and the
+      // immediate block does not contain that phrase, check the nearest `[L1]` line in the same
+      // round carrying that exact quoted word so `G5547` binds to its true verse (e.g. `Matthew 1:16`)
+      // instead of falling through to `Acts 10:38`.
+      if (hasOtherStrongTag(ln) && targetPhrase.length >= 4) {
+        const roundPhraseHits: Array<{ dist: number; refs: string[] }> = [];
+        for (let k = 0; k < lines.length; k++) {
+          if (k === i || !l1LineRe.test(lines[k])) continue;
+          if (!phraseRx.test(lines[k].replace(/[\[\]]/g, ''))) continue;
+          const refs = extractPhraseMatchedRefs(lines[k]);
+          if (refs.length > 0) {
+            roundPhraseHits.push({ dist: Math.abs(k - i), refs });
+          }
+        }
+        if (roundPhraseHits.length > 0) {
+          roundPhraseHits.sort((a, b) => a.dist - b.dist);
+          addRefs(roundPhraseHits[0].refs.slice(0, 1));
+          if (matchedVerses.length >= MAX_TAG_VERSES) break;
+          continue;
+        }
       }
     }
 
@@ -1161,6 +1298,12 @@ export async function stageSingleRound(
   const c4g = roundKey === 'C4' && !isTruncated ? checkC4Grants(finalText, grants, cp.rounds) : { pass: true, section: true, missing: [], misquoted: [], ok: [] };
 
   if (spec.hasGateB && !isTruncated) {
+    // Wave K (`WALL-14925 P1`): promote `matt12425_joined_missing` to a bounded 1-retry resend
+    // trigger on Oracle rounds D2, D3, and D4 ONLY (never D1, never Challenger, zero dsys edits).
+    const matt12425Resend =
+      isOracle &&
+      (roundKey === 'D2' || roundKey === 'D3' || roundKey === 'D4') &&
+      oraclePly.matt12425JoinedFindings.length > 0;
     const gate = evaluateDebaterResendGate({
       bar_pass: barCheck.pass,
       lay_flagged: layCheck.flagged,
@@ -1170,12 +1313,14 @@ export async function stageSingleRound(
         oracle_req: oracleReqTelemetry,
         cr3_overreach: cr3OverreachFindings,
         sight1826: sight1826Findings,
+        matt12425_joined: oraclePly.matt12425JoinedFindings,
       },
       layb_resend: cp.flags.layb_resend,
       pin_count: pinMisses.length,
       unaddressed_count: d4UnaddressedCount,
       ply_flagged: Boolean(oracleReqTelemetry?.resend),
       ply_resend: cp.flags.ply_resend,
+      matt12425_joined_missing: matt12425Resend,
     });
     resendReasons = [
       ...gate.reasons,
@@ -1191,6 +1336,16 @@ export async function stageSingleRound(
           'BARRED MOVE DETECTED: remove or properly rebut each barred move from silence (' +
             barCheck.hits.map(h => h.sentence.slice(0, 120)).join('; ') +
             '). Answer positively from the KJV verses.',
+        );
+      }
+      if (gate.reasons.includes('MATT12425_JOINED')) {
+        const blockList = oraclePly.matt12425JoinedFindings
+          .flatMap(f => f.answering_blocks)
+          .join('; ');
+        retryNoteParts.push(
+          `MATTHEW 1:24-25 JOINED-SENTENCE CHECK -- computed by the system from your draft (${blockList || 'Matthew 1:18/1:25'}). ` +
+            'Your answer to Matthew 1:18 or Matthew 1:25 omits the continuous colon-joined KJV sentence across Matthew 1:24-25. ' +
+            'Include the exact joined string verbatim inside your Matthew 1:18/1:25 answer: "took unto him his wife: And knew her not till" (Matthew 1:24-25).',
         );
       }
       if (gate.reasons.includes('LAYB')) {
@@ -1254,9 +1409,23 @@ export async function stageSingleRound(
         sheet_rows: sheetRows,
         l2_sheet_text: l2SheetText,
       };
+      const prevEnfForRetry = cp.enforcer_state || {
+        cec_log: [],
+        jcc_log: [],
+        acx_log: [],
+        press_checks: [],
+        m524_vq: [],
+        sb_items: [],
+        alt_tried: [],
+        drv_removed: [],
+        review_notes: [],
+      };
       // Checkpoint and yield to dedicated ROUND_<key>B stage so no single invocation runs two LLM calls.
       return {
         ...cp,
+        enforcer_state: roundAuditNotes.length
+          ? { ...prevEnfForRetry, review_notes: [...prevEnfForRetry.review_notes, ...roundAuditNotes] }
+          : cp.enforcer_state,
         call_costs: callCosts,
         pending_round_retry: pendingRetry,
         stage_cursor: `ROUND_${roundKey}B` as StageId,
@@ -1942,10 +2111,42 @@ export function auditSynthesisChecksSK(
   }
 
   // S-A: "both" item naming a verse only one side cited
+  // Wave K (`BUG-TS8-SA-RANGE`): evaluate verse ranges (`Matthew 1:16-25`) as satisfied when BOTH
+  // sides cited at least one verse within the range, while still flagging any one-sided range or
+  // standalone verse `Book ch:v`.
+  const saRangeRe = new RegExp(
+    `(?<![A-Za-z0-9])(${CANONICAL_BOOK_REGEX_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})\\s*[-\\u2013\\u2014]\\s*(\\d{1,3})(?!\\d|:\\d)`,
+    'gi',
+  );
   for (const l of lines) {
     if (/\bboth\s+(?:sides|debaters)\b/i.test(l)) {
-      const refs = extractScopedVerseKeys(l, 12);
-      const oneSided = refs.filter(r => !(defRefs.has(r) && chalRefs.has(r)));
+      const oneSided: string[] = [];
+      const seenOneSided = new Set<string>();
+      const pushOneSided = (k: string) => {
+        if (!seenOneSided.has(k)) {
+          seenOneSided.add(k);
+          oneSided.push(k);
+        }
+      };
+      const lWithoutRanges = l.replace(saRangeRe, (fullMatch, rawBook: string, chStr: string, v1Str: string, v2Str: string) => {
+        const rangeKeys = extractScopedVerseKeys(fullMatch, 24);
+        if (rangeKeys.length >= 2) {
+          const defHas = rangeKeys.some(k => defRefs.has(k));
+          const chalHas = rangeKeys.some(k => chalRefs.has(k));
+          if (!(defHas && chalHas)) {
+            const canonB = normalizeCanonicalKjvBook(rawBook) || rawBook;
+            pushOneSided(`${canonB} ${chStr}:${v1Str}-${v2Str}`);
+          }
+          return ' ';
+        }
+        return fullMatch;
+      });
+      const standaloneRefs = extractScopedVerseKeys(lWithoutRanges, 12);
+      for (const r of standaloneRefs) {
+        if (!(defRefs.has(r) && chalRefs.has(r))) {
+          pushOneSided(r);
+        }
+      }
       if (oneSided.length) {
         checks.push(
           `[AUDIT: SYNTHESIS CHECK (S-A) -- a "both" item names a verse one side never names (${oneSided.slice(0, 4).join(', ')}): "${cut(l)}"]`,
@@ -2681,6 +2882,18 @@ export function scanAndVerifyCitations(
           overCap = true;
           break;
         }
+        const openQuoteIdx = m.index + m[0].length - m[6].length - 2;
+        // Wave K (`BUG-TS8-QUOTE-PARITY`): never treat a closing `"` (odd straight-quote parity)
+        // or a verse reference sitting inside an already-open quote span (e.g. `synthesis.txt L27`
+        // `"almah H5959 ... stands in Isaiah 7:14" (challenger R2, press six); "The word..."`)
+        // as opening a KJV scripture quotation!
+        if (
+          isInsideDoubleQuoteSpan(scanLine, m.index) ||
+          (scanLine[openQuoteIdx] === '"' && countStraightDoubleQuotesBefore(scanLine, openQuoteIdx) % 2 === 1)
+        ) {
+          FORWARD_CITE_RE.lastIndex = openQuoteIdx + 1;
+          continue;
+        }
         const gap = m[5] || '';
         const citeForm = isValidCiteGap(gap);
         const book = normBookName(m[1]);
@@ -2689,7 +2902,6 @@ export function scanAndVerifyCitations(
         const v2 = m[4] ? Number(m[4]) : v1;
         const quote = m[6].trim();
         lastCitedRef = { book, ch, v1, v2 };
-        const openQuoteIdx = m.index + m[0].length - m[6].length - 2;
         if (opts?.kjvFetchFailed) continue;
         const ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
         const kjv = getKjvRange(book, ch, v1, v2);
@@ -2729,6 +2941,10 @@ export function scanAndVerifyCitations(
           if (items.length >= ITEM_CAP) {
             overCap = true;
             break;
+          }
+          if (scanLine[m.index] === '"' && countStraightDoubleQuotesBefore(scanLine, m.index) % 2 === 1) {
+            REVERSE_CITE_RE.lastIndex = m.index + 1;
+            continue;
           }
           if (forwardQuoteStarts.has(m.index)) continue;
           const quote = m[1].trim();
@@ -4029,7 +4245,17 @@ export function extractSynthesisGiveGroundClaims(
   const sy = String(synthesisText || '').trim();
   if (!sy) return [];
 
-  const ownSideLines = (keys: Array<keyof DebateCheckpoint['rounds']>): string => {
+  const normQuoteSearch = (raw: string): string =>
+    String(raw || '')
+      .toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201c\u201d]/g, '"')
+      .replace(/[*_`]+/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const ownSideLines = (keys: Array<keyof DebateCheckpoint['rounds']>): string[] => {
     const hits: string[] = [];
     for (const k of keys) {
       const t = String(rounds[k] || '');
@@ -4037,15 +4263,54 @@ export function extractSynthesisGiveGroundClaims(
         const c = ln.replace(/[*_`]+/g, '').trim();
         if (c.length >= 12 && OWN_GIVE_GROUND_RE.test(c)) {
           hits.push(`[${String(k)}] ${c.slice(0, 260)}`);
-          if (hits.length >= 12) return hits.join('\n');
+          if (hits.length >= 12) return hits;
         }
       }
     }
-    return hits.join('\n') || '(none found)';
+    return hits;
   };
 
-  const ownDef = ownSideLines(['CR1', 'CR2', 'CR3', 'CR4']);
-  const ownChal = ownSideLines(['DR1', 'DR2', 'DR3', 'DR4']);
+  // Wave K (`WALL-14925 B1`): when the synthesis quotes a debater's own words directly
+  // (e.g. `"the seed rows speak a man's body" (challenger R3, LINK 2)`), search that side's rounds
+  // for lines matching the quoted words and supply them to `E-SYN` / `S-E` alongside explicit
+  // `OWN_GIVE_GROUND_RE` hits so real quoted round lines never collapse to `(none found)`.
+  const findQuotedRoundLines = (
+    sentence: string,
+    keys: Array<keyof DebateCheckpoint['rounds']>,
+  ): string[] => {
+    const quotes: string[] = [];
+    for (const qm of sentence.matchAll(/["\u201c]([^"\u201d\n]{8,240})["\u201d]/g)) {
+      const nq = normQuoteSearch(qm[1]);
+      if (nq.split(' ').filter(Boolean).length >= 3) {
+        quotes.push(nq);
+      }
+    }
+    if (!quotes.length) return [];
+    const hits: string[] = [];
+    const seen = new Set<string>();
+    for (const k of keys) {
+      const t = String(rounds[k] || '');
+      for (const ln of t.split(/\r?\n/)) {
+        const c = ln.replace(/[*_`]+/g, '').trim();
+        if (c.length < 12) continue;
+        const nc = normQuoteSearch(c);
+        if (quotes.some(q => nc.includes(q))) {
+          const entry = `[${String(k)}] ${c.slice(0, 260)}`;
+          if (!seen.has(entry)) {
+            seen.add(entry);
+            hits.push(entry);
+            if (hits.length >= 6) return hits;
+          }
+        }
+      }
+    }
+    return hits;
+  };
+
+  const defKeys: Array<keyof DebateCheckpoint['rounds']> = ['CR1', 'CR2', 'CR3', 'CR4'];
+  const chalKeys: Array<keyof DebateCheckpoint['rounds']> = ['DR1', 'DR2', 'DR3', 'DR4'];
+  const ownDefList = ownSideLines(defKeys);
+  const ownChalList = ownSideLines(chalKeys);
 
   const out: SynthesisEnforcerItem[] = [];
   let si = 0;
@@ -4063,6 +4328,16 @@ export function extractSynthesisGiveGroundClaims(
     );
     const sideWord = sw.length ? sw[sw.length - 1][1] : m[1];
     const side: 'DEFENDER' | 'CHALLENGER' = /^d/i.test(sideWord) ? 'DEFENDER' : 'CHALLENGER';
+    const sideKeys = side === 'DEFENDER' ? defKeys : chalKeys;
+    const baseList = side === 'DEFENDER' ? ownDefList : ownChalList;
+    const quotedHits = findQuotedRoundLines(s, sideKeys);
+    const merged: string[] = [];
+    for (const ln of [...quotedHits, ...baseList]) {
+      if (!merged.includes(ln)) {
+        merged.push(ln);
+        if (merged.length >= 12) break;
+      }
+    }
 
     si++;
     if (si > 20) break;
@@ -4071,7 +4346,7 @@ export function extractSynthesisGiveGroundClaims(
       side,
       verb: m[2].toLowerCase(),
       sentence: s.slice(0, 700),
-      own_give_ground: side === 'DEFENDER' ? ownDef : ownChal,
+      own_give_ground: merged.join('\n') || '(none found)',
     });
   }
   return out;

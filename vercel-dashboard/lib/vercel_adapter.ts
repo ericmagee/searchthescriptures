@@ -1,6 +1,13 @@
 import http from 'node:http';
 import https from 'node:https';
-import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
+import {
+  brotliDecompressSync,
+  createBrotliDecompress,
+  createGunzip,
+  createInflate,
+  gunzipSync,
+  inflateSync,
+} from 'node:zlib';
 import { handleRequest, type EdgeRouterOptions } from '../engine/index.ts';
 
 function normalizeRequestHeaders(
@@ -78,6 +85,7 @@ export function createNodeLongTimeoutFetch(): typeof fetch {
       }
 
       let settled = false;
+      let activeStreamError: ((err: Error) => void) | null = null;
       const finishResolve = (resp: Response) => {
         if (settled) return;
         settled = true;
@@ -133,6 +141,114 @@ export function createNodeLongTimeoutFetch(): typeof fetch {
             return;
           }
 
+          const isNullBody = status === 204 || status === 205 || status === 304;
+          const rawCt = Array.isArray(res.headers['content-type'])
+            ? res.headers['content-type'][0] || ''
+            : String(res.headers['content-type'] || '');
+          const isSse = rawCt.toLowerCase().includes('text/event-stream');
+
+          if (isSse && !isNullBody) {
+            const encHeader = Array.isArray(res.headers['content-encoding'])
+              ? res.headers['content-encoding'][0] || ''
+              : String(res.headers['content-encoding'] || '');
+            const enc = encHeader.trim().toLowerCase();
+            let streamSrc: NodeJS.ReadableStream = res;
+            let decompressed = false;
+            if (enc === 'gzip' || enc === 'x-gzip') {
+              const gunzip = createGunzip();
+              res.pipe(gunzip);
+              streamSrc = gunzip;
+              decompressed = true;
+            } else if (enc === 'deflate') {
+              const inflate = createInflate();
+              res.pipe(inflate);
+              streamSrc = inflate;
+              decompressed = true;
+            } else if (enc === 'br') {
+              const brotli = createBrotliDecompress();
+              res.pipe(brotli);
+              streamSrc = brotli;
+              decompressed = true;
+            }
+            const webHeaders = new Headers();
+            for (const [k, v] of Object.entries(res.headers)) {
+              if (v === undefined) continue;
+              if (decompressed && (k === 'content-encoding' || k === 'content-length')) continue;
+              if (Array.isArray(v)) {
+                for (const item of v) webHeaders.append(k, item);
+              } else {
+                webHeaders.append(k, v);
+              }
+            }
+            let streamClosed = false;
+            const bodyStream = new ReadableStream<Uint8Array>({
+              start(streamCtrl) {
+                const failStream = (err: Error) => {
+                  if (streamClosed) return;
+                  streamClosed = true;
+                  activeStreamError = null;
+                  cleanup();
+                  if (streamSrc !== res) {
+                    (streamSrc as { destroy?: () => void }).destroy?.();
+                  }
+                  try {
+                    streamCtrl.error(err);
+                  } catch {
+                    // stream already errored or closed
+                  }
+                };
+                activeStreamError = failStream;
+                streamSrc.on('data', (chunk: Buffer | string) => {
+                  if (streamClosed) return;
+                  const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+                  if (buf.byteLength > 0) {
+                    try {
+                      streamCtrl.enqueue(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
+                    } catch {
+                      // stream cancelled by consumer
+                    }
+                  }
+                });
+                streamSrc.on('end', () => {
+                  if (streamClosed) return;
+                  streamClosed = true;
+                  activeStreamError = null;
+                  cleanup();
+                  try {
+                    streamCtrl.close();
+                  } catch {
+                    // already closed
+                  }
+                });
+                streamSrc.on('error', (err: Error) => failStream(err));
+                if (streamSrc !== res) {
+                  res.on('error', (err: Error) => failStream(err));
+                }
+              },
+              cancel() {
+                streamClosed = true;
+                activeStreamError = null;
+                cleanup();
+                if (streamSrc !== res) {
+                  (streamSrc as { destroy?: () => void }).destroy?.();
+                }
+                res.destroy();
+                req.destroy();
+              },
+            });
+            if (!settled) {
+              settled = true;
+              resolve(
+                new Response(bodyStream, {
+                  status,
+                  statusText: res.statusMessage || '',
+                  headers: webHeaders,
+                }),
+              );
+            }
+            return;
+          }
+
           const chunks: Buffer[] = [];
           res.on('data', (chunk: Buffer | string) => {
             chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
@@ -156,7 +272,6 @@ export function createNodeLongTimeoutFetch(): typeof fetch {
                   webHeaders.append(k, v);
                 }
               }
-              const isNullBody = status === 204 || status === 205 || status === 304;
               const bodyInit = isNullBody
                 ? null
                 : new Uint8Array(decoded.buffer, decoded.byteOffset, decoded.byteLength);
@@ -177,13 +292,21 @@ export function createNodeLongTimeoutFetch(): typeof fetch {
       req.setTimeout(0);
       req.on('socket', sock => {
         sock.setTimeout(0);
+        sock.setKeepAlive(true, 30_000);
       });
 
       const onAbort = () => {
         const abortErr = new Error('The operation was aborted');
         abortErr.name = 'AbortError';
         req.destroy(abortErr);
-        finishReject(abortErr);
+        if (activeStreamError) {
+          const fn = activeStreamError;
+          activeStreamError = null;
+          cleanup();
+          fn(abortErr);
+        } else {
+          finishReject(abortErr);
+        }
       };
 
       const cleanup = () => {
@@ -194,7 +317,16 @@ export function createNodeLongTimeoutFetch(): typeof fetch {
         signal.addEventListener('abort', onAbort, { once: true });
       }
 
-      req.on('error', err => finishReject(err));
+      req.on('error', err => {
+        if (activeStreamError) {
+          const fn = activeStreamError;
+          activeStreamError = null;
+          cleanup();
+          fn(err);
+        } else {
+          finishReject(err);
+        }
+      });
       if (bodyBuf && bodyBuf.byteLength > 0) {
         req.write(bodyBuf);
       }

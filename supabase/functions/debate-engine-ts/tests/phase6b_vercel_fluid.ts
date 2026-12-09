@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { SERVICE_VERSION } from '../core/contracts.ts';
 import { runRereadAndGate } from '../core/panel_pipeline.ts';
 import { createInitialCheckpoint, stepDebate } from '../orchestrator/runner.ts';
-import { PANEL_CALL_TIMEOUT_MS } from '../orchestrator/stages_panel.ts';
+import { PANEL_CALL_TIMEOUT_MS, PANEL_PRIMARY_CALL_TIMEOUT_MS } from '../orchestrator/stages_panel.ts';
 import {
   buildRecordDebateRowBody,
   dedupeEnforcerLogRows,
@@ -931,7 +931,7 @@ async function main(): Promise<void> {
           cpAfterPJ.pending_panel_sub?.succeeded_outcomes.length === 2 &&
           cpAfterPJ.panel_judgments.length === 2 &&
           !pjCalls.some(c => c.stage === 'RESERVE_JUDGING') &&
-          pjJudgeCalls.every(c => c.timeout_ms === PANEL_CALL_TIMEOUT_MS) &&
+          pjJudgeCalls.every(c => c.timeout_ms === PANEL_PRIMARY_CALL_TIMEOUT_MS) &&
           salvagedMissingSub.done === true &&
           salvagedMissingSub.salvage_written === true &&
           subCalls.filter(c => c.stage === 'RESERVE_JUDGING').length === 1 &&

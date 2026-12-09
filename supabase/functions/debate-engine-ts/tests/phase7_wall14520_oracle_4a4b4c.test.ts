@@ -481,8 +481,11 @@ async function main(): Promise<void> {
       CR3: ts2Cr3,
       DR3: ts2Dr3,
     };
+    // Append the continuous Matthew 1:24-25 joined sentence so Wave K P1 does not trigger ROUND_D4B
+    // while keeping every 4a/4b/4c missing-ref check 100% intact on Run TS2 CR4.
+    const ts2Cr4WithJoined = `${ts2Cr4}\n[L1] Matthew 1:24-25 "took unto him his wife: And knew her not till she had brought forth her firstborn son."`;
     const { transports } = createMockTransports({
-      onLlmCall: () => ({ text: ts2Cr4 }),
+      onLlmCall: () => ({ text: ts2Cr4WithJoined }),
     });
     const afterD4 = await stageSingleRound(cp, transports, 'D4');
     const notesD4 = afterD4.enforcer_state?.review_notes || [];
@@ -494,7 +497,7 @@ async function main(): Promise<void> {
         telemetryNote.includes('4c@Isaiah 7:14:Matthew 1:18,Matthew 1:24,Matthew 1:25') &&
         telemetryNote.includes('4c@Matthew 1:23:Matthew 1:18,Matthew 1:24,Matthew 1:25'),
     );
-    const transcriptUnmutated = afterD4.rounds.CR4 === ts2Cr4;
+    const transcriptUnmutated = afterD4.rounds.CR4 === ts2Cr4WithJoined;
     const noRetryQueued = !afterD4.pending_round_retry;
 
     // Plain Challenger C4 must NOT run Oracle ply telemetry

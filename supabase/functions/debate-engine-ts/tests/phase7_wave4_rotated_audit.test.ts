@@ -273,7 +273,7 @@ async function runSection1Checks(): Promise<void> {
     const expectedGrokUuid = toDeterministicGrokUuid('45808');
     const gkHas =
       gk.headers?.['x-grok-conv-id'] === expectedGrokUuid &&
-      gk.req_body.prompt_cache_key === expectedGrokUuid;
+      !('prompt_cache_key' in gk.req_body);
     const orHas = Boolean(orq.headers?.['x-grok-conv-id']?.includes('45808'));
     check(
       'S1',

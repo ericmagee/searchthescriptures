@@ -212,16 +212,16 @@ function makeLegacyReserveSubCheckpoint(
 // WJ-0: SERVICE_VERSION = '0.19.1', /health, Mirror Parity, Prompt Locks, 0 Em/En Dashes
 // ============================================================================
 
-test('WJ-0: SERVICE_VERSION is 0.19.1, /api/debate/health matches, 44/44 mirror byte-identical, plain csys & operator anchors locked, 0 em/en dashes', async () => {
-  assert.equal(SERVICE_VERSION, '0.19.1');
+test('WJ-0: SERVICE_VERSION >= 0.19.1, /api/debate/health matches, 44/44 mirror byte-identical, plain csys & operator anchors locked, 0 em/en dashes', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:19\.\d+|[2-9]\d+\.\d+)$/);
   const resp = await handleRequest(new Request('https://example.test/api/debate/health'), {
     engineSha: 'wave-j-offline-sha',
   });
   assert.equal(resp.status, 200);
   const json = (await resp.json()) as { ok: boolean; service_version: string; engine_sha: string };
   assert.equal(json.ok, true);
-  assert.equal(json.service_version, '0.19.1');
-  assert.equal(resp.headers.get('x-service-version'), '0.19.1');
+  assert.equal(json.service_version, SERVICE_VERSION);
+  assert.equal(resp.headers.get('x-service-version'), SERVICE_VERSION);
 
   // Plain Challenger csys locked (`8866` chars / `583d67a691dd35e7`) & Oracle anchor intact
   const built = buildInitSystemPrompts({

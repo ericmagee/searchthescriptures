@@ -217,13 +217,13 @@ assert(
     && JSON.stringify(orRes.req_body.provider) === '{"ignore":["azure"]}'
     && grokRes.conv_id === expectedGrokUuid
     && grokRes.headers?.['x-grok-conv-id'] === expectedGrokUuid
-    && grokRes.req_body.prompt_cache_key === expectedGrokUuid
-    && grokRes.req_body.store === false
-    && Array.isArray(grokRes.req_body.input)
-    && !('messages' in grokRes.req_body)
-    && !('max_tokens' in grokRes.req_body)
-    && grokRes.req_body.max_output_tokens === 8192,
-    'P4-M1c: OpenRouter session_id + configurable azure_ignore_models; Grok /v1/responses deterministic UUID prompt_cache_key & x-grok-conv-id (Wave E)',
+    && !('prompt_cache_key' in grokRes.req_body)
+    && !('store' in grokRes.req_body)
+    && !('input' in grokRes.req_body)
+    && Array.isArray(grokRes.req_body.messages)
+    && grokRes.req_body.max_tokens === 8192
+    && !('max_output_tokens' in grokRes.req_body),
+    'P4-M1c: OpenRouter session_id + configurable azure_ignore_models; Grok /v1/chat/completions deterministic UUID x-grok-conv-id (Wave K)',
   );
 
   // Gemini multi-hop continuation reducer

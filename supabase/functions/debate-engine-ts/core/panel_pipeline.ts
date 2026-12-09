@@ -1454,11 +1454,134 @@ export function syncPostSendBackJudgmentLines(
         }
 
         if (cardChanged) {
-          tail = tail.replace(/\(pkgRCD\)\s*\(pkgRCD\)/gi, '(pkgRCD)');
+          tail = tail
+            .replace(/\(pkgRCD\)\s*\(pkgRCD\)/gi, '(pkgRCD)')
+            .replace(/SPARED\s*\(pkgRCD\)(?:\s*(?:and|&|\/|,)\s*SPARED\s*\(pkgRCD\))+/gi, 'SPARED (pkgRCD)');
           textLines[idx] = sepM ? `${headPrefix}${tail}` : tail;
           syncCardAppliedLine(idx, resolvedLink ? `SPARED (${resolvedLink})` : 'SPARED');
           updatedCards++;
         }
+      }
+    } else if (/SPARED\s*\(pkgRCD\)\s*(?:and|&|\/|,)\s*SPARED\s*\(pkgRCD\)/i.test(raw)) {
+      const deduped = raw.replace(
+        /SPARED\s*\(pkgRCD\)(?:\s*(?:and|&|\/|,)\s*SPARED\s*\(pkgRCD\))+/gi,
+        'SPARED (pkgRCD)',
+      );
+      if (deduped !== raw) {
+        textLines[idx] = deduped;
+        updatedCards++;
+      }
+    }
+  }
+
+  // 3b. Wave K (`WALL-14925 P3`): mark stale link-failure tails on DEFENDER/CHALLENGER CHAIN MARK,
+  //     KEYSTONE: D<n> -- STANDS, RULING -- KEYSTONE ... CLAIM:, and RESULT: lines when pkgRCD/send-back
+  //     recompute cleared that link so it is no longer broken (preserving original judge prose verbatim).
+  const markSupersededStaleLinkTail = (
+    line: string,
+    sideFilter: 'DEFENDER' | 'CHALLENGER' | 'BOTH',
+  ): string | null => {
+    if (/\[superseded\s+after\s+send-back\s+recompute/i.test(line)) return null;
+    if (
+      /\b(?:reference\s+to\s+[^.\n]{0,40}\s+is\s+withdrawn|no\s+longer\s+stands|superseded)\b/i.test(
+        line,
+      )
+    ) {
+      return null;
+    }
+    const clean = line.replace(/[*_`]+/g, '');
+    const staleRefs: Array<{ id: string; actual: string }> = [];
+    const seenIds = new Set<string>();
+
+    const checkLinkId = (idRaw: string): void => {
+      const id = idRaw.toUpperCase();
+      if (seenIds.has(id)) return;
+      if (sideFilter === 'DEFENDER' && !id.startsWith('D')) return;
+      if (sideFilter === 'CHALLENGER' && !id.startsWith('C')) return;
+      const actual = getLinkActualGrade(id);
+      if (!actual) return;
+      const stillBroken = id.startsWith('D')
+        ? actual === 'DEFENDER LINK BROKEN' || actual === 'WITHDRAWN'
+        : actual === 'CHALLENGER LINK BROKEN';
+      if (!stillBroken) {
+        seenIds.add(id);
+        staleRefs.push({ id, actual });
+      }
+    };
+
+    // Split into clause segments (including concessive `, although/though/while/whereas/yet/but`)
+    // so negated assertions (`neither withdrawn nor broken`, `does not refute`) never mask a trailing stale break clause
+    // and unrelated healthy links in earlier clauses are never tagged.
+    const clauses = clean.split(/[.;]|--|\u2014|,\s*(?=(?:although|though|while|whereas|yet|but)\b)/i);
+    for (const cl of clauses) {
+      const hasFailVerb =
+        /\b(?:breaks?(?:\s+at\s+(?:the\s+)?collision)?|is\s+broken|broken\s+at\s+(?:the\s+)?collision|loses?\s+on|fit\s+fails?|fails?\s+at\s+(?:the\s+)?collision|proposed\s+proof\s+fails?)\b/i.test(
+          cl,
+        );
+      if (!hasFailVerb) continue;
+      if (
+        /\b(?:neither|nor|does\s+not|do\s+not|did\s+not|cannot|not\s+broken|not\s+refuted|fails?\s+to\s+break|unrefuted|survives?)\b/i.test(
+          cl,
+        )
+      ) {
+        continue;
+      }
+      for (const lm of cl.matchAll(/\b([DC]\d+)\b/gi)) {
+        checkLinkId(lm[1]);
+      }
+      // Also catch `"although its fit fails at the collision"` when the link ID appeared in the preceding clause
+      if (staleRefs.length === 0 && /\b(?:its\s+fit\s+fails?|fails?\s+at\s+(?:the\s+)?collision|breaks?\s+at\s+(?:the\s+)?collision)\b/i.test(cl)) {
+        const lineIds = [...clean.matchAll(/\b([DC]\d+)\b/gi)].map(m => m[1].toUpperCase());
+        const filteredIds = lineIds.filter(id =>
+          sideFilter === 'DEFENDER' ? id.startsWith('D') : sideFilter === 'CHALLENGER' ? id.startsWith('C') : true,
+        );
+        if (filteredIds.length === 1) {
+          checkLinkId(filteredIds[0]);
+        }
+      }
+    }
+
+    if (staleRefs.length === 0) return null;
+    const summary = staleRefs.map(r => `${r.id} is now ${r.actual}`).join(', ');
+    return `${line.trimEnd()} [superseded after send-back recompute (pkgRCD): ${summary}; prior failure note no longer stands]`;
+  };
+
+  for (let idx = 0; idx < textLines.length; idx++) {
+    const raw = textLines[idx];
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    let sideForTail: 'DEFENDER' | 'CHALLENGER' | 'BOTH' | null = null;
+    if (/^DEFENDER\s+CHAIN\s+MARK\s*:/i.test(clean)) {
+      sideForTail = 'DEFENDER';
+    } else if (/^CHALLENGER\s+CHAIN\s+MARK\s*:/i.test(clean)) {
+      sideForTail = 'CHALLENGER';
+    } else if (/^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*STANDS\b/i.test(clean)) {
+      sideForTail = 'DEFENDER';
+    } else if (/^RESULT\s*:/i.test(clean)) {
+      sideForTail = 'BOTH';
+    } else if (
+      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)\s*KEYSTONE\b.*(?:--|\u2014|\u2013)\s*STANDS\b/i.test(
+        clean,
+      )
+    ) {
+      for (let j = idx + 1; j < textLines.length && j <= idx + 5; j++) {
+        const subClean = textLines[j].replace(/[*_`]+/g, '').trim();
+        if (!subClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(subClean)) break;
+        if (/^CLAIM\s*:/i.test(subClean)) {
+          const markedClaim = markSupersededStaleLinkTail(textLines[j], 'DEFENDER');
+          if (markedClaim) {
+            textLines[j] = markedClaim;
+            updatedCards++;
+          }
+          break;
+        }
+      }
+      continue;
+    }
+    if (sideForTail) {
+      const marked = markSupersededStaleLinkTail(raw, sideForTail);
+      if (marked) {
+        textLines[idx] = marked;
+        updatedCards++;
       }
     }
   }
@@ -1522,18 +1645,25 @@ export function syncPostSendBackJudgmentLines(
         : wantTag.startsWith('PARTIAL')
           ? 'PARTIAL'
           : 'HELD';
+      const chalStandLine = textLines.find(l => /^\s*[*_`]*CHALLENGE\s+STANDING\s*:/i.test(l));
+      const chalStand =
+        chalStandLine?.replace(/[*_`]+/g, '').match(/CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1]?.toUpperCase() ||
+        'PROP-DEPENDENT';
+      const resIdx = textLines.findIndex(l => /^\s*[*_`]*RESULT\s*:/i.test(l));
       if (oldTag !== wantTag || oldK !== kVal || oldW !== wVal) {
         textLines[clauseIdx] = `CLAUSE: ${wantTag} -- n=${nVal} w=${wVal} k=${kVal}`;
-        const chalStandLine = textLines.find(l => /^\s*[*_`]*CHALLENGE\s+STANDING\s*:/i.test(l));
-        const chalStand =
-          chalStandLine?.replace(/[*_`]+/g, '').match(/CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1]?.toUpperCase() ||
-          'PROP-DEPENDENT';
-        const resIdx = textLines.findIndex(l => /^\s*[*_`]*RESULT\s*:/i.test(l));
         if (resIdx >= 0 && defStand) {
           textLines[resIdx] = syncResultTrailerLine(textLines[resIdx], wantTag, defStand, chalStand);
         }
         text = textLines.join('\n');
         clauseSynced = true;
+      } else if (resIdx >= 0 && defStand && chalStandLine) {
+        const syncedRes = syncResultTrailerLine(textLines[resIdx], wantTag, defStand, chalStand);
+        if (syncedRes !== textLines[resIdx]) {
+          textLines[resIdx] = syncedRes;
+          text = textLines.join('\n');
+          updatedCards++;
+        }
       }
     }
   }
@@ -2109,6 +2239,8 @@ export function runRereadAndGate(
     for (const mm of sckMismatches) {
       const sckKey = `E-SCK|${mm.side}`;
       if (!gateItems.some(g => g.key === sckKey)) {
+        const standLbl = mm.side === 'DEFENDER' ? 'DEFENSE STANDING' : 'CHALLENGE STANDING';
+        const concLbl = mm.side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS';
         gateItems.push({
           gid: `G${gateItems.length + 1}`,
           kind: 'STANDING VS COUNT',
@@ -2118,7 +2250,11 @@ export function runRereadAndGate(
           live: true,
           soft: true,
           eviction_tier: 'SOFT',
-          why: `${mm.why}. CHANGE TO your ${mm.side === 'DEFENDER' ? 'DEFENSE' : 'CHALLENGE'} STANDING line so standing (${mm.expected_standing}) and c=${mm.conceded_count} agree with ${mm.side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS'}: ${mm.conceded_count}.`,
+          why:
+            `${mm.why}. Decide which of the two disagreeing lines reflects your actual reading and CHANGE TO that corrected line so ${standLbl} and ${concLbl} agree: ` +
+            `(1) CHANGE TO your ${concLbl} line (naming the counted premise(s) and count that justify ${mm.standing}), OR ` +
+            `(2) CHANGE TO your ${standLbl} line (setting standing to ${mm.expected_standing} with c=${mm.conceded_count} to match ${concLbl}: ${mm.conceded_count}). ` +
+            `A KEEP does not cure this disagreement.`,
         });
       }
     }

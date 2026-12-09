@@ -798,82 +798,46 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
     };
   }
 
-  // xAI Grok direct (`POST https://api.x.ai/v1/responses`, Wave E v0.17.0):
-  // Uses Responses API request shape (`instructions`, `input`, `max_output_tokens`, `store: false`,
-  // deterministic RFC-4122 UUID `prompt_cache_key` + `x-grok-conv-id`), preserves opaque `type === 'reasoning'`
-  // items verbatim in `input`, and strictly enforces Engine Manual 04.0 (zero reasoning/effort/budget keys).
+  // xAI Grok direct (`POST https://api.x.ai/v1/chat/completions`, Wave K v0.20.0, `BUG-TS7-GROK-CACHE`):
+  // Restored to Chat Completions with deterministic RFC-4122 UUID `x-grok-conv-id` header + shared
+  // `messages[0..1]` prefix (proven 88.18% prompt cache hit in Run 6), allow-listed keys only, and
+  // strict Engine Manual 04.0 compliance (zero reasoning/effort/thinking keys).
   if (fam === 'grok') {
     const rawItems = Array.isArray(o.messages)
       ? (o.messages as Array<Record<string, unknown>>)
       : Array.isArray(o.input)
-        ? (o.input as Array<Record<string, unknown>>)
+        ? [
+            ...(typeof o.instructions === 'string' && o.instructions.trim()
+              ? [{ role: 'system', content: o.instructions }]
+              : []),
+            ...(o.input as Array<Record<string, unknown>>).filter(
+              item => item && typeof item === 'object' && item.type !== 'reasoning',
+            ),
+          ]
         : Array.isArray(o.contents)
           ? (geminiToMessages(o) as Array<Record<string, unknown>>)
           : [];
-    const leadingSys: string[] = [];
-    if (typeof o.instructions === 'string' && o.instructions.trim()) {
-      leadingSys.push(o.instructions);
-    }
-    const inputItems: Array<Record<string, unknown>> = [];
-    let seenNonLeading = false;
-    for (const m of rawItems) {
-      if (!m || typeof m !== 'object') continue;
-      if (m.type === 'reasoning') {
-        seenNonLeading = true;
-        inputItems.push({ ...m });
-        continue;
-      }
-      const rawRole = String(m.role || 'user');
-      if (!seenNonLeading && rawRole === 'system') {
-        const sysTxt = flattenProviderContent(m.content);
-        if (sysTxt) leadingSys.push(sysTxt);
-        continue;
-      }
-      seenNonLeading = true;
-      inputItems.push({
-        role: rawRole === 'model' ? 'assistant' : rawRole,
-        content: flattenProviderContent(m.content),
-      });
-    }
-    const instructions = leadingSys.join('\n\n');
     const req: Record<string, unknown> = {
       model: cleanModel,
-      ...(instructions ? { instructions } : {}),
-      input: inputItems.length ? inputItems : [{ role: 'user', content: '' }],
-      max_output_tokens:
-        o.max_output_tokens != null
-          ? o.max_output_tokens
-          : o.max_tokens != null
-            ? o.max_tokens
-            : o.max_completion_tokens != null
-              ? o.max_completion_tokens
+      messages: rawItems.map(m => ({
+        role: m.role === 'model' ? 'assistant' : String(m.role || 'user'),
+        content: flattenProviderContent(m.content),
+      })),
+      max_tokens:
+        o.max_tokens != null
+          ? o.max_tokens
+          : o.max_completion_tokens != null
+            ? o.max_completion_tokens
+            : o.max_output_tokens != null
+              ? o.max_output_tokens
               : 8192,
-      store: false,
     };
     if (typeof o.temperature === 'number') req.temperature = o.temperature;
-    if (o.response_format && typeof o.response_format === 'object') {
-      const rf = o.response_format as Record<string, unknown>;
-      if (rf.type === 'json_schema' && rf.json_schema && typeof rf.json_schema === 'object') {
-        const js = rf.json_schema as Record<string, unknown>;
-        req.text = {
-          format: {
-            type: 'json_schema',
-            name: js.name,
-            strict: js.strict,
-            schema: js.schema,
-          },
-        };
-      } else if (rf.type === 'json_object') {
-        req.text = { format: { type: 'json_object' } };
-      }
-    } else if (o.text && typeof o.text === 'object') {
-      req.text = o.text;
-    }
+    if (o.response_format) req.response_format = o.response_format;
     const rawGrokKey = String(cacheKey || convId || execId || '');
     const outUuid = toDeterministicGrokUuid(rawGrokKey);
     const headers: Record<string, string> = {};
     if (outUuid) {
-      req.prompt_cache_key = outUuid;
       headers['x-grok-conv-id'] = outUuid;
     }
     return {

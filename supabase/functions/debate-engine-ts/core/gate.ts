@@ -85,7 +85,7 @@ export interface GateCureResult {
 }
 
 const GATE_PIPE_RE =
-  /^(?:[-\u2022>]\s+)?(?:GATE\s*:?\s*)?(?:ITEM\s*)?#?\s*(G\s*\d+)\s*:?\s*\|{1,2}\s*(KEEP\b|CHANGE\s+TO\s*(?::|\|{1,2})\s*([\s\S]*?))\s*(?:\|{1,2}\s*([\s\S]*))?$/i;
+  /^(?:[-\u2022>]\s+)?(?:GATE\s*:?\s*)?(?:ITEM\s*)?#?\s*(G\s*\d+)\s*:?\s*\|{1,2}\s*(KEEP\b|CHANGE\s+TO\s*(?::|\|{1,2})\s*([\s\S]*?))\s*(?:\|\|\s*([\s\S]*))?$/i;
 
 const FORCED_HEAD_RE = /^FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:/i;
 
@@ -684,6 +684,28 @@ export function gateEvaluateReply(
     }
 
     const ok = appliedSet.has(x.gid);
+    if (ok && x.kind === 'STANDING VS COUNT' && x.src === 'E-SCK') {
+      const targetSide: 'DEFENDER' | 'CHALLENGER' = x.key.endsWith('|CHALLENGER') ? 'CHALLENGER' : 'DEFENDER';
+      const stillOpen = scanSck624SelfCheck(T2).find(
+        rem => rem.rule === 'E-GCA' && rem.key === `GCA_STAND|${targetSide}`,
+      );
+      if (stillOpen) {
+        res.push({
+          gid: x.gid,
+          key: x.key,
+          cured: false,
+          why: `standing-vs-count disagreement still stands after CHANGE TO: ${stillOpen.why}`,
+        });
+        continue;
+      }
+      res.push({
+        gid: x.gid,
+        key: x.key,
+        cured: true,
+        why: 'standing-vs-count disagreement resolved via CHANGE TO',
+      });
+      continue;
+    }
     res.push({
       gid: x.gid,
       key: x.key,
@@ -1083,7 +1105,9 @@ export function scanSck624SelfCheck(
         side,
         eviction_tier: 'SOFT',
         lines: [standLine, concLine],
-        why: `SCK624 (E-GCA): ${faults.join('; ')}`,
+        why:
+          `SCK624 (E-GCA): ${faults.join('; ')}. Decide which of the two disagreeing lines reflects your actual reading and CHANGE TO either ` +
+          `${concLabel} (with the counted premise(s) matching ${st}) OR ${label} (matching ${concLabel}: ${c})`,
       });
     }
   };
@@ -1238,7 +1262,7 @@ function parseSckReplyMap(replyText: unknown): Record<string, GateParsedReply> {
     if (A[id]) continue;
     const isKeep = /^KEEP$/i.test(m[2].trim());
     const rest = m[3].trim();
-    const parts = rest.split(/\s*\|{1,2}\s*/);
+    const parts = rest.split(/\s*\|\|\s*/);
     A[id] = {
       ans: isKeep ? 'KEEP' : 'CHANGE',
       to: isKeep ? '' : (parts[0] || '').trim(),
@@ -1254,11 +1278,12 @@ function parseSckReplyMap(replyText: unknown): Record<string, GateParsedReply> {
  * `scanSck624SelfCheck(updatedText)` and verify the disagreement is genuinely resolved.
  */
 function applySckReplacement(origText: string, it: Sck624Item, to: string): string {
+  const targetLine = gateLineFor(it, to) || it.lines[0] || '';
   const res = sbApply(origText, [
     {
       sid: it.sid,
       rule: it.rule,
-      line: it.lines[0] || '',
+      line: targetLine,
       ans: 'CHANGE',
       to,
     },
@@ -1336,7 +1361,8 @@ export function evaluateSck624Reply(
 
     // Reject hollow restatement of the exact conflicting line (unless no origText was passed
     // and a sibling CHANGE TO in the same reply modified the paired conflicting line)
-    const origNorm0 = it.lines[0] ? sckNorm(it.lines[0]).toLowerCase() : '';
+    const matchedOrigLine = gateLineFor(it, to) || it.lines[0] || '';
+    const origNorm0 = matchedOrigLine ? sckNorm(matchedOrigLine).toLowerCase() : '';
     const toNorm = sckNorm(to).toLowerCase();
     const selfGid = it.gid || `G${i + 1}`;
     const siblingChangedPaired =

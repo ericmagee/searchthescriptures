@@ -523,18 +523,18 @@ async function main(): Promise<void> {
         rGem.finish_reason === 'STOP' &&
         captured[1].headers['x-goog-api-key'] === 'gem-key' &&
         !('authorization' in captured[1].headers) &&
-        captured[2].url === 'https://api.x.ai/v1/responses' &&
+        captured[2].url === 'https://api.x.ai/v1/chat/completions' &&
         rGrok.text === 'OPENAI_OR_GROK_REPLY' &&
         rGrok.cache_read_tokens === 64 &&
         rGrok.call_cost?.f === 'other' &&
         rGrok.call_cost?.i === 16 &&
         rGrok.call_cost?.reasoning_tokens === 12 &&
         captured[2].headers['x-grok-conv-id'] === expectedGrokUuid &&
-        captured[2].body.prompt_cache_key === expectedGrokUuid &&
+        !('prompt_cache_key' in captured[2].body) &&
         rOai.text === 'OPENAI_OR_GROK_REPLY' &&
         !('effort' in captured[3].body) &&
         !(['reasoning', 'effort'].join('_') in captured[3].body),
-      'P5-11 (DEFECT-P5-1 + Wave E): createLiveLlmTransport extracts Anthropic/Gemini/Grok(/v1/responses)/OpenAI responses, cache tokens, headers, and strips 04.0 keys',
+      'P5-11 (DEFECT-P5-1 + Wave K): createLiveLlmTransport extracts Anthropic/Gemini/Grok(/v1/chat/completions)/OpenAI responses, cache tokens, headers, and strips 04.0 keys',
     );
   }
 

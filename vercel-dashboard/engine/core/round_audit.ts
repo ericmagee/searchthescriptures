@@ -352,7 +352,7 @@ export function stripStrongGlossParenRefs(text: string): string {
   if (!s) return s;
   const cleanGloss = (gloss: string): string =>
     gloss.replace(
-      /\(\s*(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]{1,42}?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*\)/g,
+      /\(\s*(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]{1,42}?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*\([^()\n]{1,40}\))?\s*\)/g,
       '( )',
     );
   return s
@@ -466,7 +466,7 @@ const L2_GLOSS_LEAD_RE =
 const L2_GLOSS_SCRIPT_LEAD_RE = /^\s*[^;]*[\u0370-\u03FF\u0590-\u05FF\u1F00-\u1FFF][^;]*;\s*/;
 
 const L2_GLOSS_PAREN_BIBREF_RE =
-  /\(\s*(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]{1,42}?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*\)/g;
+  /\(\s*(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]{1,42}?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*\([^()\n]{1,40}\))?\s*\)/g;
 
 const L2_GLOSS_GRAMMAR_ONLY_RE =
   /^\s*(?:(?:active|passive|middle|aorist|perfect|imperfect|present|future|participle|infinitive|indicative|subjunctive|imperative|optative|genitive|dative|accusative|nominative|vocative|plural|singular|feminine|masculine|neuter|verb|noun|adjective|adverb|preposition|conjunction|particle|pronoun|voice|tense|form|case|mood)\b[\s,/-]*)+$/i;
@@ -553,12 +553,40 @@ function extractQuotedSpanAt(
   return null;
 }
 
+/**
+ * Wave K (`v0.20.0`, `BUG-TS8-QUOTE-PARITY`): checks straight/curly double-quote balance
+ * before index `pos` on a single line so a closing `"` (odd parity) is NEVER mistaken for an
+ * opening quote and tags/refs inside an already-open quote span are recognized cleanly.
+ */
+export function countStraightDoubleQuotesBefore(line: string, pos: number): number {
+  let n = 0;
+  const end = Math.max(0, Math.min(pos, line.length));
+  for (let i = 0; i < end; i++) {
+    if (line[i] === '"') n++;
+  }
+  return n;
+}
+
+export function isInsideDoubleQuoteSpan(line: string, pos: number): boolean {
+  let straightOpen = false;
+  let curlyDepth = 0;
+  const end = Math.max(0, Math.min(pos, line.length));
+  for (let i = 0; i < end; i++) {
+    const ch = line[i];
+    if (ch === '"') straightOpen = !straightOpen;
+    else if (ch === '\u201c') curlyDepth++;
+    else if (ch === '\u201d' && curlyDepth > 0) curlyDepth--;
+  }
+  return straightOpen || curlyDepth > 0;
+}
+
 function extractL2StrongGlossQuotesFromLine(
   line: string,
 ): Array<{ strong: string; word: string; quoted: string }> {
   const out: Array<{ strong: string; word: string; quoted: string }> = [];
   const l2Pos = line.search(/\[L2\]/i);
-  const seg = l2Pos >= 0 ? line.slice(l2Pos + 4) : line;
+  const segOffset = l2Pos >= 0 ? l2Pos + 4 : 0;
+  const seg = l2Pos >= 0 ? line.slice(segOffset) : line;
   const tagRe = /(?:([A-Za-z][A-Za-z\u00C0-\u024F\u1E00-\u1EFF'\u2019-]{1,32})\s*\(\s*)?\b([GH]0*\d{1,5})\b(?:\s*\))?/g;
 
   let cursor = 0;
@@ -570,6 +598,16 @@ function extractL2StrongGlossQuotesFromLine(
     const strong = normStrongKeyForGloss(m[2]);
     const word = String(m[1] || '').trim();
     const afterTagStart = m.index + m[0].length;
+    const absTagPos = segOffset + m.index;
+
+    // Wave K (`BUG-TS8-QUOTE-PARITY`): when the Strong's tag itself sits inside a quoted
+    // opponent snippet (e.g. `places "parthenos G3933" under Isaiah 7:14`), never treat the
+    // closing `"` of that quote as an opening gloss quote!
+    if (isInsideDoubleQuoteSpan(line, absTagPos)) {
+      cursor = afterTagStart;
+      continue;
+    }
+
     const tail = seg.slice(afterTagStart);
 
     // Locate the gloss quote bound to this Strong's tag before the next Strong's tag.
@@ -603,6 +641,11 @@ function extractL2StrongGlossQuotesFromLine(
     }
 
     if (openRel >= 0) {
+      const absOpenIdx = segOffset + afterTagStart + openRel;
+      if (line[absOpenIdx] === '"' && countStraightDoubleQuotesBefore(line, absOpenIdx) % 2 === 1) {
+        cursor = afterTagStart;
+        continue;
+      }
       const span = extractQuotedSpanAt(seg, afterTagStart + openRel);
       if (span) {
         const q = span.quote.trim();
@@ -957,6 +1000,8 @@ export interface DebaterResendGateInput {
   ply_flagged?: boolean;
   /** Opt-in flag from `Init Seats` (`ply_resend === true`); defaults to `false`. */
   ply_resend?: boolean;
+  /** Wave K (`v0.20.0`, Claude `WALL-14925 P1`): bounded 1-retry resend trigger on Oracle D2/D3/D4 when Matthew 1:24-25 joined sentence is omitted. */
+  matt12425_joined_missing?: boolean;
 }
 
 export interface DebaterResendGateResult {
@@ -982,6 +1027,7 @@ export function evaluateDebaterResendGate(input: DebaterResendGateInput): Debate
   if (Number(input.pin_count || 0) > 0) reasons.push('PIN');
   if (Number(input.unaddressed_count || 0) > 0) reasons.push('PRESS_LIST');
   if (input.ply_flagged === true && plyResend) reasons.push('PLY');
+  if (input.matt12425_joined_missing === true) reasons.push('MATT12425_JOINED');
   if (input.lay_flagged === true && layResend) reasons.push('LAYB');
 
   const resend = reasons.length > 0;
@@ -2141,7 +2187,8 @@ export interface G4905ConjugalL4Finding {
   detail: string;
 }
 
-const MATT_124_125_JOINED_RE = /took\s+unto\s+him\s+his\s+wife\s*:\s*and\s+knew\s+her\s+not\s+till/i;
+const MATT_124_125_JOINED_RE =
+  /took\s+unto\s+him\s+his\s+wife\s*:\s*(?:(?:\[25\]|\(25\)|v\.?\s*25)\s+)?and\s+knew\s+her\s+not\s+till/i;
 const G4905_COHABIT_CONJUGALLY_RE = /cohabit\s*\(\s*conjugally\s*\)/i;
 
 /**

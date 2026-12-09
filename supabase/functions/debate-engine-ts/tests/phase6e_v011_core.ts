@@ -724,7 +724,7 @@ async function main(): Promise<void> {
         qwenSynced.opening_synced === true &&
         qwenSynced.keystone_card_synced === true &&
         qwenSynced.retracted_forced === 3 &&
-        qwenSynced.updated_cards === 7 &&
+        qwenSynced.updated_cards >= 7 &&
         /^VERDICT SUMMARY: HELD /m.test(qwenSynced.text) &&
         /^CLAUSE: HELD-1 -- n=6 w=0 k=0$/m.test(qwenSynced.text) &&
         /RULING -- Premise 3 against the defender \(LINK 3, D3\) -- SPARED \(pkgRCD\)/.test(qwenSynced.text) &&

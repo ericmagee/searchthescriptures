@@ -41,6 +41,10 @@ export const EDGE_DEFAULT_PROVIDER_TIMEOUT_MS = 330_000;
 export const VERCEL_DEFAULT_PROVIDER_TIMEOUT_MS = 720_000;
 /** Timeout threshold (ms) above which a local AbortController timeout must NOT retry 3x (prevents burning worker wall-clock). */
 export const NO_RETRY_ABORT_THRESHOLD_MS = 120_000;
+/** Wave K (`v0.20.0`, `BUG-TS8-PROVIDERS`): default SSE idle-chunk watchdog timeout (120s) for streaming OpenAI-compatible providers (`qwen`, `zai`). */
+export const DEFAULT_SSE_IDLE_TIMEOUT_MS = 120_000;
+const STREAMING_OPENAI_FAMS = new Set<ProviderFamily>(['qwen', 'zai']);
+const REASONING_DELTA_FIELDS = ['reasoning_content', 'reasoning'] as const;
 
 export function isDenoRuntime(): boolean {
   const g = globalThis as Record<string, unknown>;
@@ -76,7 +80,7 @@ export const DEFAULT_PROVIDER_URLS: Readonly<Record<ProviderFamily, string>> = {
   anthropic: 'https://api.anthropic.com/v1/messages',
   openai: 'https://api.openai.com/v1/chat/completions',
   gemini: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-  grok: 'https://api.x.ai/v1/responses',
+  grok: 'https://api.x.ai/v1/chat/completions',
   mimo: 'https://api.xiaomimimo.com/v1/chat/completions',
   openrouter: 'https://openrouter.ai/api/v1/chat/completions',
   deepseek: 'https://api.deepseek.com/v1/chat/completions',
@@ -190,6 +194,8 @@ export interface LiveLlmTransportConfig {
   sleepImpl?: (ms: number) => Promise<void>;
   /** Optional abort retry cutoff in ms (default `120_000`); timeouts >= this fail immediately without 3x retries. */
   noRetryAbortThresholdMs?: number;
+  /** Wave K (`v0.20.0`): SSE idle-chunk watchdog timeout in ms (default `120_000`; configurable for fast tests). */
+  idleTimeoutMs?: number;
 }
 
 const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504, 520, 522, 524]);
@@ -365,8 +371,8 @@ function extractWrappedProviderError(json: Record<string, unknown>): {
 
 export function resolveEndpointUrl(fam: ProviderFamily, epUrl: string, cleanModel: string): string {
   if (fam === 'grok') {
-    return epUrl.replace(/\/(?:v1\/)?chat\/completions\/?$/i, m =>
-      /\/v1\//i.test(m) ? '/v1/responses' : '/responses',
+    return epUrl.replace(/\/(?:v1\/)?responses\/?$/i, m =>
+      /\/v1\//i.test(m) ? '/v1/chat/completions' : '/chat/completions',
     );
   }
   if (fam === 'bedrock') {
@@ -737,6 +743,10 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         );
   const sleepFn = config.sleepImpl ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)));
   const noRetryAbortThresholdMs = config.noRetryAbortThresholdMs ?? NO_RETRY_ABORT_THRESHOLD_MS;
+  const defaultIdleTimeoutMs =
+    config.idleTimeoutMs !== undefined && Number.isFinite(config.idleTimeoutMs) && config.idleTimeoutMs > 0
+      ? Math.floor(config.idleTimeoutMs)
+      : DEFAULT_SSE_IDLE_TIMEOUT_MS;
   const retryReserveMs =
     config.waitBetweenTriesMs !== undefined && config.waitBetweenTriesMs < 1_000
       ? 1
@@ -777,6 +787,256 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     return { ok: true, delayMs, capped: false };
   }
 
+  async function readOpenAiSseResponse(
+    res: Response,
+    controller: AbortController,
+    label: string,
+    attempt: number,
+    effectiveMaxTries: number,
+    attemptStart: number,
+    idleTimeoutMs: number,
+    stepDeadlineMs?: number,
+    attemptTimeoutCappedByDeadline = false,
+  ): Promise<Record<string, unknown>> {
+    const body = res.body;
+    if (!body || typeof body.getReader !== 'function') {
+      return (await res.json()) as Record<string, unknown>;
+    }
+    const reader = body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let ttftMs: number | null = null;
+    let chunkCount = 0;
+    let reasoningChunkCount = 0;
+    let lineBuf = '';
+    let streamId: string | null = null;
+    let streamModel: string | null = null;
+    let streamCreated: number | null = null;
+    let finishReason: string | null = null;
+    let finalUsage: Record<string, unknown> | null = null;
+    let streamError: Record<string, unknown> | null = null;
+    let sawDone = false;
+    const contentParts: string[] = [];
+
+    let idleTimedOut = false;
+    let deadlineTimedOut = false;
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearIdle = () => {
+      if (idleTimer !== null) {
+        clearTimeout(idleTimer);
+        idleTimer = null;
+      }
+    };
+
+    const armIdle = () => {
+      clearIdle();
+      let waitLimit = idleTimeoutMs;
+      let isDeadlineCap = false;
+      if (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs)) {
+        const rem = Math.max(1, Math.floor(stepDeadlineMs - Date.now()));
+        if (rem <= waitLimit) {
+          waitLimit = rem;
+          isDeadlineCap = true;
+        }
+      }
+      idleTimer = setTimeout(() => {
+        const elapsed = Date.now() - attemptStart;
+        if (
+          isDeadlineCap ||
+          (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && Date.now() >= stepDeadlineMs)
+        ) {
+          deadlineTimedOut = true;
+          console.warn(
+            `[debate-engine-ts] provider_stream_deadline_abort label=${label} attempt=${attempt}/${effectiveMaxTries} ttft_ms=${ttftMs ?? -1} chunks=${chunkCount} reasoning_chunks=${reasoningChunkCount} elapsed_ms=${elapsed}`,
+          );
+        } else {
+          idleTimedOut = true;
+          console.warn(
+            `[debate-engine-ts] provider_stream_idle_abort label=${label} attempt=${attempt}/${effectiveMaxTries} idle_timeout_ms=${idleTimeoutMs} ttft_ms=${ttftMs ?? -1} chunks=${chunkCount} reasoning_chunks=${reasoningChunkCount} elapsed_ms=${elapsed}`,
+          );
+        }
+        controller.abort();
+        reader.cancel().catch(() => {});
+      }, waitLimit);
+    };
+
+    const throwIfStreamTimedOut = () => {
+      if (deadlineTimedOut) {
+        throw new ProviderResponseError(
+          `Provider ${label} step_deadline_exceeded during SSE stream after ${Date.now() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
+          undefined,
+          true,
+        );
+      }
+      if (idleTimedOut) {
+        throw new ProviderResponseError(
+          `Provider ${label} idle_stream_timeout after ${idleTimeoutMs}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, elapsed_ms=${Date.now() - attemptStart})`,
+          undefined,
+          true,
+        );
+      }
+    };
+
+    const isOuterDeadlineAbort = () =>
+      controller.signal.aborted &&
+      !idleTimedOut &&
+      (attemptTimeoutCappedByDeadline ||
+        (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && Date.now() >= stepDeadlineMs));
+
+    const processSseLine = (rawLine: string) => {
+      const line = rawLine.trim();
+      if (!line || line.startsWith(':')) return;
+      if (!line.startsWith('data:')) return;
+      const payload = line.slice(5).trim();
+      if (!payload) return;
+      if (payload === '[DONE]') {
+        sawDone = true;
+        return;
+      }
+      let parsed: Record<string, unknown> | null = null;
+      try {
+        const obj = JSON.parse(payload);
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          parsed = obj as Record<string, unknown>;
+        }
+      } catch {
+        return;
+      }
+      if (!parsed) return;
+      if (parsed.error !== undefined && parsed.error !== null) {
+        streamError = parsed;
+      }
+      if (typeof parsed.id === 'string' && parsed.id) streamId = parsed.id;
+      if (typeof parsed.model === 'string' && parsed.model) streamModel = parsed.model;
+      if (typeof parsed.created === 'number' && Number.isFinite(parsed.created)) {
+        streamCreated = parsed.created;
+      }
+      if (parsed.usage && typeof parsed.usage === 'object' && !Array.isArray(parsed.usage)) {
+        finalUsage = parsed.usage as Record<string, unknown>;
+      }
+      const choices = Array.isArray(parsed.choices) ? (parsed.choices as Array<Record<string, unknown>>) : [];
+      const ch0 = choices[0];
+      if (ch0 && typeof ch0 === 'object') {
+        if (ch0.error !== undefined && ch0.error !== null) {
+          streamError = parsed;
+        }
+        if (typeof ch0.finish_reason === 'string' && ch0.finish_reason) {
+          finishReason = ch0.finish_reason;
+        }
+        const delta =
+          ch0.delta && typeof ch0.delta === 'object' && !Array.isArray(ch0.delta)
+            ? (ch0.delta as Record<string, unknown>)
+            : null;
+        if (delta) {
+          if (typeof delta.content === 'string' && delta.content.length > 0) {
+            contentParts.push(delta.content);
+          }
+          for (const rk of REASONING_DELTA_FIELDS) {
+            const rv = delta[rk];
+            if (typeof rv === 'string' && rv.length > 0) {
+              reasoningChunkCount++;
+              break;
+            }
+          }
+        }
+      }
+    };
+
+    armIdle();
+    try {
+      while (!sawDone) {
+        if (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && Date.now() >= stepDeadlineMs) {
+          deadlineTimedOut = true;
+          controller.abort();
+          reader.cancel().catch(() => {});
+          throw new ProviderResponseError(
+            `Provider ${label} step_deadline_exceeded during SSE stream after ${Date.now() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
+            undefined,
+            true,
+          );
+        }
+        let readRes: ReadableStreamReadResult<Uint8Array>;
+        try {
+          readRes = await reader.read();
+        } catch (readErr) {
+          throwIfStreamTimedOut();
+          if (isOuterDeadlineAbort()) {
+            throw new ProviderResponseError(
+              `Provider ${label} step_deadline_exceeded during SSE stream after ${Date.now() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
+              undefined,
+              true,
+            );
+          }
+          throw readErr;
+        }
+        throwIfStreamTimedOut();
+        if (readRes.done) {
+          if (isOuterDeadlineAbort()) {
+            throw new ProviderResponseError(
+              `Provider ${label} step_deadline_exceeded during SSE stream after ${Date.now() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
+              undefined,
+              true,
+            );
+          }
+          break;
+        }
+        const val = readRes.value;
+        if (val && val.byteLength > 0) {
+          chunkCount++;
+          if (ttftMs === null) ttftMs = Math.max(0, Date.now() - attemptStart);
+          armIdle();
+          lineBuf += decoder.decode(val, { stream: true });
+          const lines = lineBuf.split(/\r?\n/);
+          lineBuf = lines.pop() ?? '';
+          for (const ln of lines) {
+            processSseLine(ln);
+            if (sawDone) break;
+          }
+        }
+      }
+      lineBuf += decoder.decode();
+      if (lineBuf.trim() && !sawDone) {
+        for (const ln of lineBuf.split(/\r?\n/)) {
+          processSseLine(ln);
+        }
+      }
+    } finally {
+      clearIdle();
+      try {
+        reader.releaseLock();
+      } catch {
+        // ignore if already locked/cancelled
+      }
+    }
+
+    const content = contentParts.join('');
+    console.log(
+      `[debate-engine-ts] provider_stream_done label=${label} ttft_ms=${ttftMs ?? -1} chunks=${chunkCount} reasoning_chunks=${reasoningChunkCount} content_chars=${content.length} finish=${finishReason ?? 'null'} elapsed_ms=${Date.now() - attemptStart}`,
+    );
+    if (streamError) {
+      return streamError;
+    }
+    return {
+      ...(streamId ? { id: streamId } : {}),
+      ...(streamModel ? { model: streamModel } : {}),
+      ...(streamCreated !== null ? { created: streamCreated } : {}),
+      object: 'chat.completion',
+      choices: [
+        {
+          index: 0,
+          message: { role: 'assistant', content },
+          finish_reason: finishReason,
+        },
+      ],
+      ...(finalUsage ? { usage: finalUsage } : {}),
+      _stream_meta: {
+        ttft_ms: ttftMs,
+        chunks: chunkCount,
+        reasoning_chunks: reasoningChunkCount,
+      },
+    };
+  }
+
   async function postWithRetry(
     url: string,
     headers: Record<string, string>,
@@ -784,6 +1044,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     label: string,
     callTimeoutMs?: number,
     stepDeadlineMs?: number,
+    callIdleTimeoutMs?: number,
   ): Promise<Record<string, unknown>> {
     const baseTimeoutMs =
       callTimeoutMs !== undefined && Number.isFinite(callTimeoutMs) && callTimeoutMs > 0
@@ -878,7 +1139,26 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           }
           throw err;
         }
-        const json = (await res.json()) as Record<string, unknown>;
+        const resCt =
+          typeof res.headers?.get === 'function' ? String(res.headers.get('content-type') || '').toLowerCase() : '';
+        const isSseResponse = resCt.includes('text/event-stream');
+        const effectiveIdleMs =
+          callIdleTimeoutMs !== undefined && Number.isFinite(callIdleTimeoutMs) && callIdleTimeoutMs > 0
+            ? Math.floor(callIdleTimeoutMs)
+            : defaultIdleTimeoutMs;
+        const json = isSseResponse
+          ? await readOpenAiSseResponse(
+              res,
+              controller,
+              label,
+              attempt,
+              effectiveMaxTries,
+              attemptStart,
+              effectiveIdleMs,
+              stepDeadlineMs,
+              attemptTimeoutCappedByDeadline,
+            )
+          : ((await res.json()) as Record<string, unknown>);
         const wrappedErr = extractWrappedProviderError(json);
         if (wrappedErr) {
           const attemptElapsed = Date.now() - attemptStart;
@@ -1144,13 +1424,24 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         };
       }
 
+      const enableOpenAiSse =
+        STREAMING_OPENAI_FAMS.has(req.fam) && req.extra_body?.stream !== false;
+      const wireBody: Record<string, unknown> = enableOpenAiSse
+        ? {
+            ...cleanBody,
+            stream: true,
+            stream_options: { include_usage: true },
+          }
+        : cleanBody;
+
       const json = await postWithRetry(
         url,
         headers,
-        cleanBody,
+        wireBody,
         `${req.fam}/${req.model}`,
         req.timeout_ms,
         req.stepDeadlineMs,
+        req.idle_timeout_ms,
       );
       const parsed = parseLiveProviderResponse(req.fam, req, json);
       if (parsed.call_cost) {
@@ -1354,6 +1645,12 @@ function parseLiveProviderResponse(
     model: String(json.model || req.model || ''),
   });
   const usage = (json.usage || {}) as Record<string, unknown>;
+  const compDet = (
+    usage.completion_tokens_details && typeof usage.completion_tokens_details === 'object'
+      ? usage.completion_tokens_details
+      : {}
+  ) as Record<string, unknown>;
+  const rTok = Number(compDet.reasoning_tokens ?? usage.reasoning_tokens ?? 0);
   const rawFin = (choices[0]?.finish_reason as string | null) ?? null;
   return {
     text,
@@ -1362,6 +1659,7 @@ function parseLiveProviderResponse(
     completion_tokens: callCost.o ?? Number(usage.completion_tokens || 0),
     cache_read_tokens: callCost.cr ?? 0,
     cache_write_tokens: callCost.w5 ?? 0,
+    ...(Number.isFinite(rTok) && rTok > 0 ? { thoughts_tokens: rTok } : {}),
     cost_usd: callCost.cost_usd,
     billed_cost_usd: callCost.b ?? null,
     finish_reason: rawFin,
@@ -2653,6 +2951,13 @@ export function createLiveTransportsFromEnv(
         apiKey,
       };
     }
+  }
+  const anthropicWorkspaceId = firstEnv('ANTHROPIC_WORKSPACE_ID');
+  if (anthropicWorkspaceId && endpoints.anthropic) {
+    endpoints.anthropic.extraHeaders = {
+      ...(endpoints.anthropic.extraHeaders || {}),
+      'anthropic-workspace-id': anthropicWorkspaceId,
+    };
   }
   const bedrockKey = firstEnv(['AWS_BEARER_TOKEN_BEDROCK', 'BEDROCK_API_KEY']);
   if (bedrockKey) {

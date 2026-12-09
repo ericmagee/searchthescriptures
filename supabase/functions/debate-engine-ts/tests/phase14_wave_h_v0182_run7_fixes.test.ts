@@ -183,28 +183,28 @@ test('WH-1 (BUG-TS7-GROK-CACHE): Grok uses 4msg across Close Enforcer Def/Chal &
     body: { messages: jcBuild.copies[1].messages, max_tokens: 32768 },
   });
 
-  // Short CLOSE_ENFORCER_SYS in instructions, shared transcript in input[0..1]
-  assert.equal(sDef.req_body.instructions, CLOSE_ENFORCER_SYS);
-  assert.equal(sChal.req_body.instructions, CLOSE_ENFORCER_SYS);
-  assert.equal(sJc.req_body.instructions, CLOSE_ENFORCER_SYS);
-  assert.equal(sDef.req_body.store, false);
-  assert.equal(sChal.req_body.store, false);
-  assert.ok(sDef.req_body.prompt_cache_key && sDef.req_body.prompt_cache_key === sChal.req_body.prompt_cache_key);
-  assert.equal(sDef.headers?.['x-grok-conv-id'], sDef.req_body.prompt_cache_key);
-  assert.equal(sChal.headers?.['x-grok-conv-id'], sChal.req_body.prompt_cache_key);
+  // Wave K (`BUG-TS7-GROK-CACHE`): Chat Completions 4msg layout (`messages[0..2]` shared prefix + `x-grok-conv-id`)
+  assert.equal('instructions' in sDef.req_body, false);
+  assert.equal('store' in sDef.req_body, false);
+  assert.equal('prompt_cache_key' in sDef.req_body, false);
+  assert.ok(sDef.headers?.['x-grok-conv-id'] && sDef.headers?.['x-grok-conv-id'] === sChal.headers?.['x-grok-conv-id']);
+  assert.equal(sDef.headers?.['x-grok-conv-id'], sJc.headers?.['x-grok-conv-id']);
 
-  const defInp = sDef.req_body.input as Array<{ role: string; content: string }>;
-  const chalInp = sChal.req_body.input as Array<{ role: string; content: string }>;
-  const jcInp = sJc.req_body.input as Array<{ role: string; content: string }>;
-  assert.equal(defInp.length, 3);
-  assert.equal(chalInp.length, 3);
-  assert.equal(jcInp.length, 3);
-  assert.deepEqual(defInp[0], chalInp[0]);
-  assert.deepEqual(defInp[0], jcInp[0]);
-  assert.ok(defInp[0].content.includes('DEBATE ROUNDS (cached full record'));
-  assert.deepEqual(defInp[1], { role: 'assistant', content: CLOSE_ENFORCER_4MSG_ASSISTANT_ACK });
-  assert.deepEqual(defInp[1], chalInp[1]);
-  assert.deepEqual(defInp[1], jcInp[1]);
+  const defMsgs = sDef.req_body.messages as Array<{ role: string; content: string }>;
+  const chalMsgs = sChal.req_body.messages as Array<{ role: string; content: string }>;
+  const jcMsgs = sJc.req_body.messages as Array<{ role: string; content: string }>;
+  assert.equal(defMsgs.length, 4);
+  assert.equal(chalMsgs.length, 4);
+  assert.equal(jcMsgs.length, 4);
+  assert.deepEqual(defMsgs[0], { role: 'system', content: CLOSE_ENFORCER_SYS });
+  assert.deepEqual(defMsgs[0], chalMsgs[0]);
+  assert.deepEqual(defMsgs[0], jcMsgs[0]);
+  assert.deepEqual(defMsgs[1], chalMsgs[1]);
+  assert.deepEqual(defMsgs[1], jcMsgs[1]);
+  assert.ok(defMsgs[1].content.includes('DEBATE ROUNDS (cached full record'));
+  assert.deepEqual(defMsgs[2], { role: 'assistant', content: CLOSE_ENFORCER_4MSG_ASSISTANT_ACK });
+  assert.deepEqual(defMsgs[2], chalMsgs[2]);
+  assert.deepEqual(defMsgs[2], jcMsgs[2]);
 
   // 04.0 compliance: zero reasoning/effort/thinking keys
   for (const s of [sDef, sChal, sJc]) {
