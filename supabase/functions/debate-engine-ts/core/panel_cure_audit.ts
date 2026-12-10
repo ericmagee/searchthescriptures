@@ -21,6 +21,7 @@ import {
   enfLive,
   enfStatus,
   hasKsuCompanionInRound,
+  isPureTallyLine,
   k7cc2024,
   krulText,
   mergeRevisedTallyForCureCheck,
@@ -1567,99 +1568,135 @@ export function applyCureReplyEdits(
   let appliedCount = 0;
   const notes: string[] = [];
 
-  // 1. Apply any structured `SENDBACK`/`ITEM` `CHANGE TO:` lines via sbApply
-  const parsedSb = parseSendBackReply(reply);
-  const sbChanges: SendBackItemSpec[] = [];
-  for (const [sid, entry] of Object.entries(parsedSb)) {
-    if (entry.ans === 'CHANGE' && entry.to) {
-      const idx = Number(sid.replace(/\D+/g, '')) - 1;
-      const targetItem = items[idx] || items.find(it => it.line && entry.to.toLowerCase().includes(String(it.link || '').toLowerCase()));
-      if (targetItem?.line) {
-        sbChanges.push({
-          sid,
-          line: String(targetItem.line),
-          rule: String(targetItem.rule || 'K-B'),
-          ans: 'CHANGE',
-          to: entry.to,
-        });
+  // WALL-15099 V1 + N2: separate K-TALLY from non-tally items.
+  // When `items` contains ONLY K-TALLY, skip Steps 1-3 completely and run ONLY verified Step 4
+  // so a tally cure can NEVER rewrite collision, KEYSTONE, RESULT, CLAUSE, STANDING, CONCEDED LINKS,
+  // or WHICH HOLDS lines. Even in mixed sets, K-TALLY items/lines NEVER enter Steps 1-3.
+  const itemList = Array.isArray(items) ? items : [];
+  const hasKTally = itemList.some(it => String(it?.rule || '').toUpperCase() === 'K-TALLY');
+  const nonTallyItems = itemList.filter(it => String(it?.rule || '').toUpperCase() !== 'K-TALLY');
+  const kTallyItemNums = new Set<number>();
+  itemList.forEach((it, i) => {
+    if (String(it?.rule || '').toUpperCase() === 'K-TALLY') kTallyItemNums.add(i + 1);
+  });
+
+  if (nonTallyItems.length > 0) {
+    // 1. Apply any structured `SENDBACK`/`ITEM` `CHANGE TO:` lines via sbApply (non-tally items ONLY, N2)
+    const parsedSb = parseSendBackReply(reply);
+    const sbChanges: SendBackItemSpec[] = [];
+    for (const [sid, entry] of Object.entries(parsedSb)) {
+      if (entry.ans === 'CHANGE' && entry.to) {
+        const idx = Number(sid.replace(/\D+/g, '')) - 1;
+        const indexedItem = Number.isInteger(idx) && idx >= 0 ? itemList[idx] : undefined;
+        if (indexedItem && String(indexedItem.rule || '').toUpperCase() === 'K-TALLY') {
+          continue;
+        }
+        const targetItem =
+          indexedItem ||
+          nonTallyItems.find(
+            it => it.line && entry.to.toLowerCase().includes(String(it.link || '').toLowerCase()),
+          );
+        if (targetItem?.line && String(targetItem.rule || '').toUpperCase() !== 'K-TALLY') {
+          sbChanges.push({
+            sid,
+            line: String(targetItem.line),
+            rule: String(targetItem.rule || 'K-B'),
+            ans: 'CHANGE',
+            to: entry.to,
+          });
+        }
       }
     }
-  }
-  if (sbChanges.length > 0) {
-    const res = sbApply(text, sbChanges);
-    if (res.applied.length > 0) {
-      text = res.T1;
-      appliedCount += res.applied.length;
-      notes.push(`Applied ${res.applied.length} structured cure CHANGE TO rewrite(s)`);
+    if (sbChanges.length > 0) {
+      const res = sbApply(text, sbChanges);
+      if (res.applied.length > 0) {
+        text = res.T1;
+        appliedCount += res.applied.length;
+        notes.push(`Applied ${res.applied.length} structured cure CHANGE TO rewrite(s)`);
+      }
     }
-  }
 
-  // 2. Apply direct `CHANGE TO: <replacement>` or `RESTATED: <replacement>` lines by head match
-  const replyLines = reply.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
-  for (const rl of replyLines) {
-    const m = rl.match(/^(?:(?:[A-Z0-9-]+\s*(?:\([^)]*\))?\s*:?\s*)?CHANGE\s+TO|RESTATED)\s*:\s*(.+)$/i);
-    if (!m) continue;
-    const replacement = m[1].trim();
-    if (!replacement) continue;
+    // 2. Apply direct `CHANGE TO: <replacement>` or `RESTATED: <replacement>` lines by head match
+    //    (skipping any K-TALLY-tagged or K-TALLY ITEM-indexed line, and skipping pure tally lines)
+    const replyLines = reply.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
+    const isKTallyTaggedLine = (rl: string): boolean => {
+      if (/^(?:CURED\s*(?:--|:|\|\|)?\s*)?K-TALLY\b/i.test(rl)) return true;
+      const im = rl.match(/^(?:ITEM|SENDBACK)\s*#?\s*(\d+)\b/i);
+      if (im && kTallyItemNums.has(Number(im[1]))) return true;
+      return false;
+    };
+    for (const rl of replyLines) {
+      if (isKTallyTaggedLine(rl)) continue;
+      const m = rl.match(/^(?:(?:[A-Z0-9-]+\s*(?:\([^)]*\))?\s*:?\s*)?CHANGE\s+TO|RESTATED)\s*:\s*(.+)$/i);
+      if (!m) continue;
+      const replacement = m[1].trim();
+      if (!replacement || isPureTallyLine(replacement)) continue;
 
-    // Match collision pair, KEYSTONE, RESULT, CLAUSE, CONCEDED LINKS, STANDING
-    const pairM = replacement.match(/^(D\d+\s+vs\.?\s+C\d+)\b/i);
-    if (pairM) {
-      const pairRx = new RegExp(
-        `^[^\\n]*${pairM[1].replace(/\s+vs\.?\s+/i, '\\s+vs\\.?\\s+')}\\b[^\\n]*$`,
-        'im',
+      // Match collision pair, KEYSTONE, RESULT, CLAUSE, CONCEDED LINKS, STANDING
+      const pairM = replacement.match(/^(D\d+\s+vs\.?\s+C\d+)\b/i);
+      if (pairM) {
+        const pairRx = new RegExp(
+          `^[^\\n]*${pairM[1].replace(/\s+vs\.?\s+/i, '\\s+vs\\.?\\s+')}\\b[^\\n]*$`,
+          'im',
+        );
+        if (pairRx.test(text)) {
+          text = text.replace(pairRx, replacement);
+          appliedCount++;
+          notes.push(`Cure replaced ${pairM[1]}`);
+        }
+        continue;
+      }
+
+      const headM = replacement.match(
+        /^(KEYSTONE|RESULT|CLAUSE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|WHICH\s+HOLDS)\s*:/i,
       );
-      if (pairRx.test(text)) {
-        text = text.replace(pairRx, replacement);
-        appliedCount++;
-        notes.push(`Cure replaced ${pairM[1]}`);
+      if (headM) {
+        const headKey = headM[1].replace(/\s+/g, '\\s+');
+        const lineRx = new RegExp(`^\\s*[*_\`]*${headKey}\\s*:[^\\n]*$`, 'im');
+        if (lineRx.test(text)) {
+          text = text.replace(lineRx, replacement);
+          appliedCount++;
+          notes.push(`Cure replaced ${headM[1].toUpperCase()}`);
+        }
       }
-      continue;
     }
 
-    const headM = replacement.match(
-      /^(KEYSTONE|RESULT|CLAUSE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|WHICH\s+HOLDS)\s*:/i,
-    );
-    if (headM) {
-      const headKey = headM[1].replace(/\s+/g, '\\s+');
-      const lineRx = new RegExp(`^\\s*[*_\`]*${headKey}\\s*:[^\\n]*$`, 'im');
-      if (lineRx.test(text)) {
-        text = text.replace(lineRx, replacement);
-        appliedCount++;
-        notes.push(`Cure replaced ${headM[1].toUpperCase()}`);
+    // 3. Apply `CORRECTED STANDING: <SIDE> <STANDING>` and `CORRECTED COUNT: <SIDE> <N>`
+    for (const rl of replyLines) {
+      if (isKTallyTaggedLine(rl)) continue;
+      const cs = rl.match(
+        /^CORRECTED\s+STANDING\s*:\s*(DEFENDER|CHALLENGER)\s+(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i,
+      );
+      if (cs) {
+        const sideWord = cs[1].toUpperCase() === 'DEFENDER' ? 'DEFENSE' : 'CHALLENGE';
+        const newStand = cs[2].toUpperCase();
+        const rx = new RegExp(
+          `^(\\s*[*_\`]*${sideWord}\\s+STANDING\\s*:\\s*)(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\\b`,
+          'im',
+        );
+        if (rx.test(text)) {
+          text = text.replace(rx, `$1${newStand}`);
+          appliedCount++;
+          notes.push(`Cure synced ${sideWord} STANDING -> ${newStand}`);
+        }
       }
-    }
-  }
-
-  // 3. Apply `CORRECTED STANDING: <SIDE> <STANDING>` and `CORRECTED COUNT: <SIDE> <N>`
-  for (const rl of replyLines) {
-    const cs = rl.match(/^CORRECTED\s+STANDING\s*:\s*(DEFENDER|CHALLENGER)\s+(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i);
-    if (cs) {
-      const sideWord = cs[1].toUpperCase() === 'DEFENDER' ? 'DEFENSE' : 'CHALLENGE';
-      const newStand = cs[2].toUpperCase();
-      const rx = new RegExp(`^(\\s*[*_\`]*${sideWord}\\s+STANDING\\s*:\\s*)(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\\b`, 'im');
-      if (rx.test(text)) {
-        text = text.replace(rx, `$1${newStand}`);
-        appliedCount++;
-        notes.push(`Cure synced ${sideWord} STANDING -> ${newStand}`);
-      }
-    }
-    const cc = rl.match(/^CORRECTED\s+COUNT\s*:\s*(DEFENDER|CHALLENGER)\s+(\d+)\b/i);
-    if (cc) {
-      const prefix = cc[1].toUpperCase() === 'DEFENDER' ? 'CONCEDED\\s+LINKS' : 'CHALLENGER\\s+CONCEDED\\s+LINKS';
-      const newN = cc[2];
-      const rx = new RegExp(`^(\\s*[*_\`]*${prefix}\\s*:\\s*)\\d+\\b`, 'im');
-      if (rx.test(text)) {
-        text = text.replace(rx, `$1${newN}`);
-        appliedCount++;
-        notes.push(`Cure synced ${cc[1].toUpperCase()} CONCEDED LINKS -> ${newN}`);
+      const cc = rl.match(/^CORRECTED\s+COUNT\s*:\s*(DEFENDER|CHALLENGER)\s+(\d+)\b/i);
+      if (cc) {
+        const prefix = cc[1].toUpperCase() === 'DEFENDER' ? 'CONCEDED\\s+LINKS' : 'CHALLENGER\\s+CONCEDED\\s+LINKS';
+        const newN = cc[2];
+        const rx = new RegExp(`^(\\s*[*_\`]*${prefix}\\s*:\\s*)\\d+\\b`, 'im');
+        if (rx.test(text)) {
+          text = text.replace(rx, `$1${newN}`);
+          appliedCount++;
+          notes.push(`Cure synced ${cc[1].toUpperCase()} CONCEDED LINKS -> ${newN}`);
+        }
       }
     }
   }
 
   // 4. Apply verified K-TALLY cure updates (full ROUND TALLY rewrite or targeted P<n>/TALLY TOTAL/FINAL edit)
-  // only when deterministic checkKTally passes on the merged text (`WALL-15093 G6`).
-  if (items.some(it => String(it.rule || '') === 'K-TALLY')) {
+  // only when deterministic checkKTally passes on the merged text (`WALL-15093 G6` + `WALL-15099 V1`).
+  if (hasKTally) {
     const parsedOrig = krulText(text);
     const mergedT = mergeRevisedTallyForCureCheck(parsedOrig.T, reply);
     if (mergedT !== parsedOrig.T && checkKTally(mergedT, { allowMissingForLegacy: false }).ok) {

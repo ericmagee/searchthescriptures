@@ -46,6 +46,7 @@ import {
   parseEs2Replies,
   parseResendV1Replies,
 } from '../core/enforcer_parse.ts';
+import { applyCureReplyEdits } from '../core/panel_cure_audit.ts';
 import {
   ENFORCER_FOUR_LAYER_RULES,
   checkKTally,
@@ -59,7 +60,7 @@ import {
   runPanelPayloadsForSeat,
   runRereadAndGate,
 } from '../core/panel_pipeline.ts';
-import { classifySendBackEvictionTier } from '../core/sendback.ts';
+import { classifySendBackEvictionTier, sbApply } from '../core/sendback.ts';
 import { runRereadRecord } from '../handlers/reread.ts';
 import { runScorePanel } from '../handlers/score_panel.ts';
 import { formatDebateMarkdown } from '../orchestrator/stages_persist.ts';
@@ -217,19 +218,33 @@ check(
     });
     assert.ok(draftMsgs[0].content.includes('BAR, applied first:'));
 
-    // WALL-15093 G1: ZERO grade-changing invitation in PANEL_JUDGE_SYS_BASE (Line 2 RESULT & WHOLE POSITIONS)
+    // WALL-15093 G1 + WALL-15099 V2: ZERO grade-changing invitation AND ZERO dead CHALLENGER > DEFENDER sentences
     assert.equal(
       /reconcile\s+your\s+keystone\/collision\s+grades\s+or\s+tally/i.test(PANEL_JUDGE_SYS_BASE),
       false,
       'G1: PANEL_JUDGE_SYS_BASE must NEVER invite a judge to alter prior keystone/collision grades to fit the tally',
     );
-    assert.ok(
-      PANEL_JUDGE_SYS_BASE.includes('contradicting your own CHALLENGER > DEFENDER tally leaves the seat unresolved under Commitment 17).'),
-      'G1: Line 2 RESULT must state unresolved under Commitment 17 without grade-changing invitation',
+    assert.equal(
+      /CHALLENGER\s*>\s*DEFENDER\s+while\s+KEYSTONE\s+reads\s+STANDS/i.test(PANEL_JUDGE_SYS_BASE),
+      false,
+      'V2: PANEL_JUDGE_SYS_BASE must NOT carry dead "CHALLENGER > DEFENDER while KEYSTONE reads STANDS" clause',
+    );
+    assert.equal(
+      /CHALLENGER\s*>\s*DEFENDER/i.test(PANEL_JUDGE_SYS_BASE),
+      false,
+      'V2: PANEL_JUDGE_SYS_BASE must have 0 dead CHALLENGER > DEFENDER references',
     );
     assert.ok(
-      PANEL_JUDGE_SYS_BASE.includes('if your ROUND TALLY has CHALLENGER > DEFENDER while KEYSTONE reads STANDS, RESULT stays UNDERDETERMINED under Commitment 17 and the keystone rule).'),
-      'G1: WHOLE POSITIONS must state RESULT stays UNDERDETERMINED without grade-changing invitation',
+      PANEL_JUDGE_SYS_BASE.includes(
+        'the defender\'s chain survived the challenger\'s chain-breaking burden (Commitment 8), so RESULT is DEFENDER WINS (pure ROUND TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote).',
+      ),
+      'V2: Line 2 RESULT must state crisp unbroken 0v0 HELD -> DEFENDER WINS pure-tally rule',
+    );
+    assert.ok(
+      PANEL_JUDGE_SYS_BASE.includes(
+        'on an unbroken tied seat (HELD, 0 broken links, equal standings and conceded counts, KEYSTONE: STANDS), WHICH HOLDS: DEFENDER is that seat\'s deciding vote.',
+      ),
+      'V2: WHOLE POSITIONS must close cleanly on WHICH HOLDS: DEFENDER deciding vote with no dead CHALLENGER > DEFENDER clause',
     );
 
     // K-TALLY commitment mapping, LIVE status, & G6 non-evicting soft cure set
@@ -494,6 +509,54 @@ check(
     assert.equal(uncuredRun.outcome.removed, false, 'G6: uncured K-TALLY must NEVER evict judge');
     assert.equal(uncuredRun.fum_needed, false, 'G6: uncured K-TALLY must NEVER trigger FUM');
     assert.equal(uncuredRun.outcome.drv_uncured, 0);
+
+    // WALL-15099 V1 (Cure): W1's exact K-TALLY-only attack probe trying to rewrite collision/KEYSTONE/RESULT/STANDING/CONCEDED/WHICH HOLDS
+    // MUST yield applied_count === 0 and leave EVERY prior ruling 100% untouched!
+    const v1CureAttack = [
+      'SENDBACK: S1 || CHANGE TO: D1 vs C1 (Romans 1:3): DEFENDER LINK BROKEN -- flipped during tally cure.',
+      'CHANGE TO: D1 vs C1 (Romans 1:3): DEFENDER LINK BROKEN -- flipped during tally cure.',
+      'CHANGE TO: KEYSTONE: D3 -- BROKEN -- flipped during tally cure.',
+      'CHANGE TO: RESULT: CHALLENGER WINS -- flipped during tally cure.',
+      'CHANGE TO: WHICH HOLDS: CHALLENGER -- DECIDES [L4]: "flipped."',
+      'CORRECTED STANDING: DEFENDER COLLAPSED',
+      'CORRECTED COUNT: DEFENDER 2',
+      'RETRACT D1 vs C1',
+    ].join('\n');
+    const v1EditRes = applyCureReplyEdits(
+      badSumOpen,
+      v1CureAttack,
+      [{ rule: 'K-TALLY', link: 'TALLY TOTAL', line: 'TALLY TOTAL: DEFENDER 3 | CHALLENGER 1 | SPLIT 1' }],
+    );
+    assert.equal(v1EditRes.applied_count, 0, 'V1: K-TALLY-only attack reply must yield applied_count === 0');
+    assert.equal(v1EditRes.text, badSumOpen, 'V1: K-TALLY-only attack reply must leave judgment text 100% untouched');
+
+    const v1CureRun = runCureEvaluate(payRes.outcome, v1CureAttack, { cure_trial_resend: false });
+    assert.equal(v1CureRun.outcome.removed, false, 'V1+G6: rejected K-TALLY attack stays non-evicting');
+    assert.equal(v1CureRun.outcome.drv_uncured, 0);
+    assert.ok(v1CureRun.outcome.raw_text.includes('D1 vs C1 (Romans 1:3): UNDERDETERMINED'), 'V1: D1 vs C1 must remain untouched');
+    assert.ok(v1CureRun.outcome.raw_text.includes('KEYSTONE: D3 -- STANDS'), 'V1: KEYSTONE must remain untouched');
+    assert.ok(v1CureRun.outcome.raw_text.includes('RESULT: DEFENDER WINS'), 'V1: RESULT must remain untouched');
+    assert.ok(v1CureRun.outcome.raw_text.includes('WHICH HOLDS: DEFENDER'), 'V1: WHICH HOLDS must remain untouched');
+    assert.ok(v1CureRun.outcome.raw_text.includes('DEFENSE STANDING: SELF-SUPPORTED'), 'V1: DEFENSE STANDING must remain untouched');
+    assert.ok(v1CureRun.outcome.raw_text.includes('CONCEDED LINKS: 0'), 'V1: CONCEDED LINKS must remain untouched');
+
+    // WALL-15099 V1 + N2 (Mixed cure set): K-TALLY-tagged/indexed lines blocked from Steps 1-3 while verified tally applies cleanly
+    const mixedEdit = applyCureReplyEdits(
+      badSumOpen,
+      [
+        'ITEM 1 || CHANGE TO: D1 vs C1 (Romans 1:3): DEFENDER LINK BROKEN -- K-TALLY item 1 sneak attack.',
+        'K-TALLY: CHANGE TO: KEYSTONE: D3 -- BROKEN -- K-TALLY tagged sneak attack.',
+        'K-TALLY: CHANGE TO: TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 3',
+      ].join('\n'),
+      [
+        { rule: 'K-TALLY', link: 'TALLY TOTAL', line: 'TALLY TOTAL: DEFENDER 3 | CHALLENGER 1 | SPLIT 1' },
+        { rule: 'K-KJV', link: 'Romans 1:3', line: 'D1 vs C1 (Romans 1:3): UNDERDETERMINED -- both fit -- POINT: P1 -- GROUND: [L1] Romans 1:3 "seed of David".' },
+      ],
+    );
+    assert.equal(mixedEdit.applied_count, 1, 'V1+N2: mixed cure applies ONLY verified Step 4 tally update');
+    assert.ok(mixedEdit.text.includes('D1 vs C1 (Romans 1:3): UNDERDETERMINED'), 'V1+N2: Step 1 skipped K-TALLY item 1');
+    assert.ok(mixedEdit.text.includes('KEYSTONE: D3 -- STANDS'), 'V1+N2: Step 2 skipped K-TALLY tagged KEYSTONE');
+    assert.equal(checkKTally(mixedEdit.text).ok, true, 'V1+N2: verified pure-tally update applied cleanly');
   },
 );
 
@@ -640,6 +703,75 @@ check(
     if (!rrRes.reread.skipped) {
       assert.equal(rrRes.rr_dlu.length, 0, 'E-TALLY must NEVER enter pkgDLU hard eviction');
     }
+
+    // WALL-15099 V1 (Send-Back): E-TALLY-only send-back can ONLY update verified pure tally lines and
+    // can NEVER alter collision, KEYSTONE, RESULT, STANDING, CONCEDED LINKS, or WHICH HOLDS lines!
+    const sbBaseJudgment = [
+      'POINTS AT ISSUE',
+      'P1: D1 vs C1 -- DEFENDER: "Seed." -- CHALLENGER: "No man." -- AT ISSUE: "Seed?"',
+      'WHOLE POSITIONS',
+      'WHICH HOLDS: DEFENDER -- DECIDES [L4]: "Chain holds."',
+      'RESULT: DEFENDER WINS -- Chain holds.',
+      'CLAUSE: HELD-1 -- n=1 w=0 k=0',
+      'KEYSTONE: D1 -- STANDS -- Unbroken.',
+      'DEFENSE STANDING: SELF-SUPPORTED -- L=1 c=0 -- None.',
+      'CONCEDED LINKS: 0 -- none.',
+      'CHALLENGE STANDING: SELF-SUPPORTED -- L=1 c=0 -- None.',
+      'CHALLENGER CONCEDED LINKS: 0 -- none.',
+      'COLLISION POINTS',
+      'D1 vs C1 (Romans 1:3): UNDERDETERMINED -- both fit -- POINT: P1 -- GROUND: [L1] Romans 1:3 "seed of David".',
+      'ROUND TALLY',
+      'P1 (D1 vs C1): DEFENDER -- BASIS: misaligned pre-send-back tally.',
+      'TALLY TOTAL: DEFENDER 1 | CHALLENGER 0 | SPLIT 0',
+      'FINAL: DEFENDER',
+    ].join('\n');
+    const sbAttackDirect = sbApply(sbBaseJudgment, [
+      { sid: 'S1', rule: 'E-TALLY', line: 'P1 (D1 vs C1): DEFENDER -- BASIS: misaligned pre-send-back tally.', ans: 'CHANGE', to: 'D1 vs C1 (Romans 1:3): DEFENDER LINK BROKEN -- sneak rewrite.' },
+      { sid: 'S2', rule: 'E-TALLY', line: 'KEYSTONE: D1 -- STANDS -- Unbroken.', ans: 'CHANGE', to: 'KEYSTONE: D1 -- BROKEN -- sneak rewrite.' },
+      { sid: 'S3', rule: 'E-TALLY', line: 'RESULT: DEFENDER WINS -- Chain holds.', ans: 'CHANGE', to: 'RESULT: CHALLENGER WINS -- sneak rewrite.' },
+      { sid: 'S4', rule: 'E-TALLY', line: 'P1 (D1 vs C1): DEFENDER -- BASIS: misaligned pre-send-back tally.', ans: 'CHANGE', to: 'FORCED: D1 vs C1 -- sneak forced.', forced_add: true },
+      { sid: 'S5', rule: 'E-TALLY', line: 'P1 (D1 vs C1): DEFENDER -- BASIS: misaligned pre-send-back tally.', ans: 'CHANGE', to: 'P1 (D1 vs C1): CHALLENGER -- still misaligned on UNDERDETERMINED.' },
+    ]);
+    assert.equal(sbAttackDirect.applied.length, 0, 'V1: sbApply must reject ALL non-tally and misaligned E-TALLY rewrites');
+    assert.equal(sbAttackDirect.issues.filter(i => i.kind === 'NOT APPLIED').length, 5);
+    assert.equal(sbAttackDirect.T1, sbAttackDirect.T0, 'V1: sbApply E-TALLY refusal must leave T1 === T0');
+
+    const sbAttackPipeline = runRereadAndGate(
+      makeOutcome({ seat: 'sol', raw_text: sbBaseJudgment }),
+      [{ sid: 'S1', rule: 'E-TALLY', line: 'P1 (D1 vs C1): DEFENDER -- BASIS: misaligned pre-send-back tally.', why: 'UNDERDETERMINED must tally SPLIT' }],
+      'SENDBACK: S1 || CHANGE TO: D1 vs C1 (Romans 1:3): DEFENDER LINK BROKEN -- sneak rewrite. || FORCED: D1 vs C1 -- sneak forced.',
+      null,
+      [],
+      'TEST-TOKEN',
+    );
+    assert.equal(sbAttackPipeline.outcome.removed, false, 'V1+G6: rejected E-TALLY send-back must stay SOFT non-evicting');
+    assert.equal(sbAttackPipeline.gate_items.length, 0, 'V1+G6: rejected SOFT E-TALLY must NOT emit hard Gate items');
+    assert.ok(sbAttackPipeline.outcome.raw_text.includes('D1 vs C1 (Romans 1:3): UNDERDETERMINED'), 'V1: send-back attack left D1 vs C1 untouched');
+    assert.ok(sbAttackPipeline.outcome.raw_text.includes('KEYSTONE: D1 -- STANDS'), 'V1: send-back attack left KEYSTONE untouched');
+    assert.ok(sbAttackPipeline.outcome.raw_text.includes('RESULT: DEFENDER WINS'), 'V1: send-back attack left RESULT untouched');
+    assert.ok(sbAttackPipeline.outcome.raw_text.includes('WHICH HOLDS: DEFENDER'), 'V1: send-back attack left WHICH HOLDS untouched');
+    assert.ok(sbAttackPipeline.logs.some(l => l.rule === 'E-APPLY' && l.cure_status === 'NOT APPLIED'));
+
+    // Valid E-TALLY pure-tally send-back updates ONLY the tally line and leaves all prior rulings untouched
+    const sbValidTally = runRereadAndGate(
+      makeOutcome({ seat: 'sol', raw_text: sbBaseJudgment }),
+      [
+        { sid: 'S1', rule: 'E-TALLY', line: 'P1 (D1 vs C1): DEFENDER -- BASIS: misaligned pre-send-back tally.', why: 'UNDERDETERMINED must tally SPLIT' },
+        { sid: 'S2', rule: 'E-TALLY', line: 'TALLY TOTAL: DEFENDER 1 | CHALLENGER 0 | SPLIT 0', why: 'Update total' },
+      ],
+      [
+        'SENDBACK: S1 || CHANGE TO: P1 (D1 vs C1): SPLIT -- BASIS: Collision graded UNDERDETERMINED. || fixed pure tally',
+        'SENDBACK: S2 || CHANGE TO: TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 1 || fixed total',
+      ].join('\n'),
+      null,
+      [],
+      'TEST-TOKEN',
+    );
+    assert.equal(sbValidTally.outcome.removed, false);
+    assert.equal(checkKTally(sbValidTally.outcome.raw_text).ok, true, 'V1: valid E-TALLY send-back updates tally cleanly');
+    assert.ok(sbValidTally.outcome.raw_text.includes('D1 vs C1 (Romans 1:3): UNDERDETERMINED'));
+    assert.ok(sbValidTally.outcome.raw_text.includes('KEYSTONE: D1 -- STANDS'));
+    assert.ok(sbValidTally.outcome.raw_text.includes('RESULT: DEFENDER WINS'));
   },
 );
 
@@ -669,18 +801,15 @@ check(
     // Legacy (tally == null) on unbroken 0v0 HELD with WHICH HOLDS: DEFENDER -> DEFENDER WINS
     assert.equal(rd386({ ...base0v0, tally: null }).word, 'DEFENDER WINS');
 
-    // Mode 1 d > c -> DEFENDER WINS
-    assert.equal(rd386({ ...base0v0, tally: { defender: 4, challenger: 2, split: 0 } }).word, 'DEFENDER WINS');
-
-    // Mode 1 d === c (3-3) & Run 11 all-SPLIT (0-0 / 6 SPLIT) -> DEFENDER WINS (unbroken chain, Commitment 8)
-    assert.equal(rd386({ ...base0v0, tally: { defender: 3, challenger: 3, split: 0 } }).word, 'DEFENDER WINS');
+    // Pure Tally (0-0 / all SPLIT) on unbroken 0v0 HELD -> DEFENDER WINS (Commitment 8)
+    assert.equal(rd386({ ...base0v0, tally: { defender: 0, challenger: 0, split: 2 } }).word, 'DEFENDER WINS');
     assert.equal(rd386({ ...base0v0, tally: { defender: 0, challenger: 0, split: 6 } }).word, 'DEFENDER WINS');
 
-    // Mode 1 c > d: Option A sole live rule -> UNDERDETERMINED (ASK 586 J1 + Commitment 17 mismatch)
-    const optAChalMore = rd386({ ...base0v0, tally: { defender: 2, challenger: 4, split: 0 } });
-    assert.equal(optAChalMore.word, 'UNDERDETERMINED');
-    assert.equal(optAChalMore.tie, true);
-    assert.ok(String(optAChalMore.why || '').includes('Commitment 17'));
+    // WALL-15099 V2: even a misaligned 0/2/0 (c > d) tally on unbroken 0v0 HELD with KEYSTONE: STANDS &
+    // WHICH HOLDS: DEFENDER MUST still return DEFENDER WINS (never turned back to UNDERDETERMINED)!
+    const v2Misaligned = rd386({ ...base0v0, tally: { defender: 0, challenger: 2, split: 0 } });
+    assert.equal(v2Misaligned.word, 'DEFENDER WINS', 'V2: misaligned 0/2/0 tally must NEVER turn unbroken 0v0 HELD into UNDERDETERMINED');
+    assert.equal(v2Misaligned.tie, false);
 
     // Missing WHICH HOLDS: DEFENDER on 0v0 HELD stays UNDERDETERMINED
     assert.equal(rd386({ ...base0v0, whichHolds: null, tally: null }).word, 'UNDERDETERMINED');
@@ -1047,11 +1176,11 @@ check(
     assert.equal(unchangedIds.length, 12, `Expected 12/18 untouched rows, got ${unchangedIds.length}`);
     assert.deepEqual(flippedIds, [...expectedFlippedIds]);
 
-    // Synthetic Mode 1 ROUND TALLY replay over real stored Run 11 row 1398 (sol)
+    // Synthetic Pure Tally & WALL-15099 V2 misaligned 0/2/0 replay over real stored Run 11 row 1398 (sol)
     const row1398 = allRows.find(r => r.id === 1398)!;
     const j1398Reasoning = krulText(row1398.verdict_raw).T;
-    const withAllSplit = `${j1398Reasoning}\n\nROUND TALLY\nP1 (D1 vs C1): SPLIT -- BASIS: a fact that the quoted rows, read together, do not give.\nTALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 1\nFINAL: DEFENDER`;
-    const withChalMore = `${j1398Reasoning}\n\nROUND TALLY\nP1 (D1 vs C1): CHALLENGER -- BASIS: stronger.\nP2 (D2 vs C2): CHALLENGER -- BASIS: stronger.\nP3 (D3 vs C3): DEFENDER -- BASIS: stronger.\nTALLY TOTAL: DEFENDER 1 | CHALLENGER 2 | SPLIT 0\nFINAL: DEFENDER`;
+    const withAllSplit = `${j1398Reasoning}\n\nROUND TALLY\nP1 (D1 vs C1): SPLIT -- BASIS: Collision graded UNDERDETERMINED.\nTALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 1\nFINAL: DEFENDER`;
+    const withMisalignedChal = `${j1398Reasoning}\n\nROUND TALLY\nP1 (D1 vs C1): CHALLENGER -- BASIS: misaligned.\nP2 (D2 vs C2): CHALLENGER -- BASIS: misaligned.\nTALLY TOTAL: DEFENDER 0 | CHALLENGER 2 | SPLIT 0\nFINAL: DEFENDER`;
 
     assert.equal(
       ert386(withAllSplit, 'sol', {
@@ -1064,16 +1193,17 @@ check(
       'DEFENDER WINS',
       'Run 11 1398 with all-SPLIT tally must yield DEFENDER WINS under unbroken-chain rule',
     );
+    assert.equal(checkKTally(withMisalignedChal).ok, false, 'V2: misaligned 0/2/0 tally on Run 11 1398 must fail checkKTally');
     assert.equal(
-      ert386(withChalMore, 'sol', {
+      ert386(withMisalignedChal, 'sol', {
         verdict_tag: 'HELD',
         defense_standing: 'SELF-SUPPORTED',
         challenge_standing: 'SELF-SUPPORTED',
         conceded_links: 0,
         challenger_conceded_links: 0,
       }).word,
-      'UNDERDETERMINED',
-      'Run 11 1398 with c > d tally on 0v0 HELD KEYSTONE STANDS must yield UNDERDETERMINED under Option A',
+      'DEFENDER WINS',
+      'V2: rejected misaligned 0/2/0 tally on unbroken 0v0 HELD Run 11 1398 MUST still yield DEFENDER WINS (never UNDERDETERMINED)',
     );
   },
 );

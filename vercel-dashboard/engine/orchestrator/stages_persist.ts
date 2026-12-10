@@ -646,7 +646,7 @@ export function formatDebateMarkdown(
       String(j.framework_verdict || '').toUpperCase() === 'HELD' &&
       Number(j.conceded_links || 0) === 0 &&
       Number(j.challenger_conceded_links || 0) === 0
-        ? '\n\n*Unbroken-chain tie rule (Wave M / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and WHICH HOLDS: DEFENDER resolves to DEFENDER WINS whenever ROUND TALLY has DEFENDER >= CHALLENGER (or is absent on legacy rows), and to UNDERDETERMINED only if ROUND TALLY has CHALLENGER > DEFENDER (Option A ASK 586 Keystone Lock / Commitment 17 mismatch) or draft EXCLUSIVITY BAR applies.*'
+        ? '\n\n*Unbroken-chain tie rule (Wave M / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and WHICH HOLDS: DEFENDER resolves to DEFENDER WINS (pure ROUND TALLY records 0-0 / all SPLIT; draft EXCLUSIVITY BAR overrides to UNDERDETERMINED when applicable).*'
         : '';
     return (
       cleaned +

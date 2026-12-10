@@ -2340,6 +2340,28 @@ export function checkKTally(
   };
 }
 
+/**
+ * Authoritative recognizer for pure `ROUND TALLY` lines (`ROUND TALLY` header, `P<n>` award line,
+ * `TALLY TOTAL:`, or `FINAL:`). Shared across `core/cure.ts`, `core/sendback.ts`, and
+ * `core/panel_cure_audit.ts` to enforce `WALL-15099 V1` (tally cures and `E-TALLY` send-backs
+ * can ONLY update tally lines and can NEVER rewrite prior rulings).
+ */
+export function isPureTallyLine(rawLine: unknown): boolean {
+  const cl = String(rawLine == null ? '' : rawLine)
+    .replace(/[*_`]+/g, '')
+    .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+    .trim();
+  if (!cl) return false;
+  return (
+    /^#*\s*ROUND\s+TALLY\b/i.test(cl) ||
+    /^P\d+\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||$))/i.test(
+      cl,
+    ) ||
+    /^TALLY\s+TOTAL\s*:/i.test(cl) ||
+    /^FINAL\s*:/i.test(cl)
+  );
+}
+
 export function mergeRevisedTallyForCureCheck(originalJudgmentText: string | null | undefined, replyText: string): string {
   const cleanedReplyLines = String(replyText || '')
     .split('\n')

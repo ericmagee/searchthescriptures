@@ -1,8 +1,8 @@
 # Wave M (`debate-engine-ts v0.22.0`) Old-vs-New Served Sentence & Twin-File Manifest
 
 - **Target Engine Version:** `0.22.0` (strictly offline local candidate; zero live deploys, zero live DB/n8n writes, zero git push)
-- **Canonical / Vercel Twin Mirror Parity:** `44/44` runtime `.ts` files byte-identical (`manifest_sha256_16 = befcb6fc74eedc7b`)
-- **Governance Alignment:** Claude `WALL-15092`/`15093` Pure Tally (`G2`: `DEFENDER LINK BROKEN` -> `CHALLENGER`, `CHALLENGER LINK BROKEN` -> `DEFENDER`, `UNDERDETERMINED`/`STANDS` -> `SPLIT`, no second award on open collisions; `ANSWER CHECK` visibility-only) + Decision 2 (Option A sole live rule preserving `ASK 586` Keystone Lock & `ASK 488` unanimous `derive_debate_outcome`, unified with `WALL-15080 3b & 4(i)` unbroken `0v0 HELD` rule) + `WALL-15074` / `WALL-15075` / `WALL-15080` / `WALL-15084` / `WALL-15093` (`G1..G6`, `N1`) + Operator Option 1 Enforcer Mantra (`2026-12-09 15:51 CST`) + `WALL-15067` `P1..P4` & `B7`.
+- **Canonical / Vercel Twin Mirror Parity:** `44/44` runtime `.ts` files byte-identical (`manifest_sha256_16 = a31b021932710ace`)
+- **Governance Alignment:** Claude `WALL-15092`/`15093`/`15099` Pure Tally (`G2`: `DEFENDER LINK BROKEN` -> `CHALLENGER`, `CHALLENGER LINK BROKEN` -> `DEFENDER`, `UNDERDETERMINED`/`STANDS` -> `SPLIT`, no second award on open collisions; `ANSWER CHECK` visibility-only) + Decision 2 (Option A sole live rule preserving `ASK 586` Keystone Lock & `ASK 488` unanimous `derive_debate_outcome`, unified with `WALL-15080 3b & 4(i)` unbroken `0v0 HELD` rule) + `WALL-15074` / `WALL-15075` / `WALL-15080` / `WALL-15084` / `WALL-15093` (`G1..G6`, `N1`) + `WALL-15099` (`V1` non-ruling tally guard across Cure & Send-Back + `V2` rejected misaligned tally never overrides `0v0 HELD -> DEFENDER WINS` & dead `c > d` prompt clauses removed) + Operator Option 1 Enforcer Mantra (`2026-12-09 15:51 CST`) + `WALL-15067` `P1..P4` & `B7`.
 - **Neutrality & Hygiene:** Rulings 382/383 `0` corpus/DG leaks into judge/enforcer/challenger prompts; plain Challenger `csys` 100% byte-identical (`8,866` chars, `sha256_16 = 583d67a691dd35e7`); `04.0 NO REASONING FIELD` (`0` violations); `0` em/en dashes; `0` operator personal names (`operational_doc s0(7)`).
 
 ---
@@ -14,12 +14,12 @@ Every modified canonical runtime file under `supabase/functions/debate-engine-ts
 | # | Canonical Source Path | Vercel Mirror Twin Path | Wave M Scope |
 |---|---|---|---|
 | 1 | `supabase/functions/debate-engine-ts/core/contracts.ts` | `vercel-dashboard/engine/core/contracts.ts` | Bump `SERVICE_VERSION`: `'0.21.0'` -> `'0.22.0'` |
-| 2 | `supabase/functions/debate-engine-ts/core/cure.ts` | `vercel-dashboard/engine/core/cure.ts` | Register `'K-TALLY': 'LIVE'` in `ENF_STATUS`, add `'K-TALLY'` to `SOFT_CURE_QUESTION_RULES` (non-evicting `G6`), `extractWhichHoldsSide` / `parseRoundTally` / `checkKTally` (strict pure-tally `G2` `GRADE_ALIGNMENT` + `allowMissingForLegacy = false` default `G4`) / `mergeRevisedTallyForCureCheck`, and deterministic `checkKTally` re-verification on cure (`G6`) |
+| 2 | `supabase/functions/debate-engine-ts/core/cure.ts` | `vercel-dashboard/engine/core/cure.ts` | Register `'K-TALLY': 'LIVE'` in `ENF_STATUS`, add `'K-TALLY'` to `SOFT_CURE_QUESTION_RULES` (non-evicting `G6`), `extractWhichHoldsSide` / `parseRoundTally` / `checkKTally` (strict pure-tally `G2` `GRADE_ALIGNMENT` + `allowMissingForLegacy = false` default `G4`) / `isPureTallyLine` (`V1`) / `mergeRevisedTallyForCureCheck`, and deterministic `checkKTally` re-verification on cure (`G6`) |
 | 3 | `supabase/functions/debate-engine-ts/core/enforcer_parse.ts` | `vercel-dashboard/engine/core/enforcer_parse.ts` | Expand `[BVKYHZPRS]` -> `[BVKYHZPRST]` at all 5 sites (`L7, L12, L80, L135, L220`) for `E-TALLY` (`T<seq>.1`) |
-| 4 | `supabase/functions/debate-engine-ts/core/panel_cure_audit.ts` | `vercel-dashboard/engine/core/panel_cure_audit.ts` | Add `allowMissingRoundTally?: boolean` legacy replay option (`G4`) + Step 4 verified `K-TALLY` cure edit persistence in `applyCureReplyEdits` (`G6`) |
-| 5 | `supabase/functions/debate-engine-ts/core/panel_pipeline.ts` | `vercel-dashboard/engine/core/panel_pipeline.ts` | Part A (`pkgRCD` Step 4b/5b standing & result sync, `qwen4max 1397` tail markers) + Part B (`E-TALLY` extraction + `WALL-15075` vote-preservation hold + exempt from `ENFORCER_FOUR_LAYER_RULES` `G3`, `K-TALLY` required on live `v0.22.0` `G4`, `rd386`/`ert386` Option A sole live rule with dormant `tallyOption` removed `G5` + Draft `BAR`) |
+| 4 | `supabase/functions/debate-engine-ts/core/panel_cure_audit.ts` | `vercel-dashboard/engine/core/panel_cure_audit.ts` | Add `allowMissingRoundTally?: boolean` legacy replay option (`G4`) + `WALL-15099 V1/N2` tally-isolation guard in `applyCureReplyEdits` (`K-TALLY`-only bypasses Steps 1-3; mixed excludes `K-TALLY` from Steps 1-3; Step 4 persists verified `ROUND TALLY` only) |
+| 5 | `supabase/functions/debate-engine-ts/core/panel_pipeline.ts` | `vercel-dashboard/engine/core/panel_pipeline.ts` | Part A (`pkgRCD` Step 4b/5b standing & result sync, `qwen4max 1397` tail markers) + Part B (`E-TALLY` extraction + `WALL-15075` vote-preservation hold + exempt from `ENFORCER_FOUR_LAYER_RULES` `G3`, `K-TALLY` required on live `v0.22.0` `G4`, `V1` `K-TALLY`/`E-TALLY` non-ruling isolation in `runCureEvaluate` & `runRereadAndGate`, `V2` `checkKTally`-gated `rd386` inputs & pure unbroken `0v0 HELD -> DEFENDER WINS` with dormant `tallyOption` removed `G5` + Draft `BAR`) |
 | 6 | `supabase/functions/debate-engine-ts/core/prompt_rules.ts` | `vercel-dashboard/engine/core/prompt_rules.ts` | Part A `P1` Matt 1:18/1:25 joined-row lead in `REV49_ORACLE_HARDENING_DIRECTIVE` `(7)` |
-| 7 | `supabase/functions/debate-engine-ts/core/sendback.ts` | `vercel-dashboard/engine/core/sendback.ts` | Part A `collapseDuplicateGroundMarkers` (`sol 1398`) + Part B `r === 'E-TALLY'` -> `'SOFT'` in `classifySendBackEvictionTier` |
+| 7 | `supabase/functions/debate-engine-ts/core/sendback.ts` | `vercel-dashboard/engine/core/sendback.ts` | Part A `collapseDuplicateGroundMarkers` (`sol 1398`) + Part B `r === 'E-TALLY'` -> `'SOFT'` in `classifySendBackEvictionTier` + `WALL-15099 V1` `E-TALLY`/`K-TALLY` guard in `sbApply` (blocks non-tally `orig`/`to`, `forced_add`, and misaligned tally replacements) |
 | 8 | `supabase/functions/debate-engine-ts/handlers/score_panel.ts` | `vercel-dashboard/engine/handlers/score_panel.ts` | Part B `seatHeldYieldsDefenderWin` aligned with `rd386` (Option A `ASK 586`/`ASK 488` preserved; unbroken `0v0 HELD` -> `DEFENDER WINS`; `HELD` never yields `CHALLENGER WINS`) |
 | 9 | `supabase/functions/debate-engine-ts/orchestrator/runner.ts` | `vercel-dashboard/engine/orchestrator/runner.ts` | Part A `BUG-TS11-ENGINE-ATTR` stage-aware `resolveStageErrorEngine` wired into `recordDebateError` |
 | 10 | `supabase/functions/debate-engine-ts/orchestrator/stages_panel.ts` | `vercel-dashboard/engine/orchestrator/stages_panel.ts` | Part A `P4` send-back `finish_reason`/`output_tokens` + `RECORD-ONLY` `E-SB-FIN` row |
@@ -74,8 +74,8 @@ Every modified canonical runtime file under `supabase/functions/debate-engine-ts
 
 - **OLD:**
   > `HELD gives DEFENDER WINS when CHALLENGE STANDING is not SELF-SUPPORTED or at least one collision is graded CHALLENGER LINK BROKEN; every other HELD case gives UNDERDETERMINED; and when at least one collision line is read, every one read is graded, none reads LINK BROKEN, and both standings and both conceded counts are equal, the RESULT is UNDERDETERMINED (a tie is not a HELD).`
-- **NEW:**
-  > `HELD gives DEFENDER WINS when CHALLENGE STANDING is not SELF-SUPPORTED or at least one collision is graded CHALLENGER LINK BROKEN. When HELD stands on an unbroken tied seat (0 broken links, equal standings and equal conceded counts, KEYSTONE: STANDS, and WHICH HOLDS: DEFENDER), the defender's chain survived the challenger's chain-breaking burden (Commitment 8): ROUND TALLY confirms DEFENDER WINS whenever DEFENDER >= CHALLENGER (including 0-0 or all SPLIT, because WHICH HOLDS: DEFENDER is that seat's deciding vote); if CHALLENGER > DEFENDER while KEYSTONE reads STANDS, write UNDERDETERMINED (because a RESULT against the defender still requires KEYSTONE: BROKEN, and contradicting your own CHALLENGER > DEFENDER tally leaves the seat unresolved under Commitment 17). Every other HELD case gives UNDERDETERMINED.`
+- **NEW (`WALL-15099 V2`):**
+  > `HELD gives DEFENDER WINS when CHALLENGE STANDING is not SELF-SUPPORTED or at least one collision is graded CHALLENGER LINK BROKEN. When HELD stands on an unbroken tied seat (0 broken links, equal standings and equal conceded counts, KEYSTONE: STANDS, and WHICH HOLDS: DEFENDER), the defender's chain survived the challenger's chain-breaking burden (Commitment 8), so RESULT is DEFENDER WINS (pure ROUND TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat's deciding vote). Every other HELD case gives UNDERDETERMINED.`
 - **Preserved Verbatim Anchor Immediately Following:**
   > `A RESULT against the defender requires your KEYSTONE line to read BROKEN, by a collision line on the keystone link or by the link it rests on. If your keystone line reads STANDS, you may not write a RESULT against the defender: write UNDERDETERMINED unless your verdict is HELD. Otherwise the RESULT is your judgment (Commitments 7 and 8): DEFENDER WINS when the verses of the record, read together line upon line, support the chain of the defender against the chain of the challenger; UNDERDETERMINED when, read together, they leave the topic open.`
 
@@ -83,8 +83,8 @@ Every modified canonical runtime file under `supabase/functions/debate-engine-ts
 
 - **OLD:**
   > `Your grades agree with your finding: WHICH HOLDS: CHALLENGER goes with the verdict BROKEN, and WHICH HOLDS: DEFENDER with a verdict that is not BROKEN.`
-- **NEW:**
-  > `Your grades and ROUND TALLY FINAL line agree with your finding: WHICH HOLDS: CHALLENGER goes with the verdict BROKEN, and WHICH HOLDS: DEFENDER with a verdict that is not BROKEN; on an unbroken tied seat (HELD, 0 broken links, equal standings and conceded counts, KEYSTONE: STANDS), WHICH HOLDS: DEFENDER is that seat's deciding vote (if your ROUND TALLY has CHALLENGER > DEFENDER while KEYSTONE reads STANDS, RESULT stays UNDERDETERMINED under Commitment 17 and the keystone rule).`
+- **NEW (`WALL-15099 V2`):**
+  > `Your grades and ROUND TALLY FINAL line agree with your finding: WHICH HOLDS: CHALLENGER goes with the verdict BROKEN, and WHICH HOLDS: DEFENDER with a verdict that is not BROKEN; on an unbroken tied seat (HELD, 0 broken links, equal standings and conceded counts, KEYSTONE: STANDS), WHICH HOLDS: DEFENDER is that seat's deciding vote.`
 
 ### 2.7 `PANEL_JUDGE_SYS_BASE` New `ROUND TALLY` / `TALLY TOTAL` / `FINAL` Specification (`WALL-15092`/`15093 G2` Pure Tally)
 
@@ -107,8 +107,8 @@ Every modified canonical runtime file under `supabase/functions/debate-engine-ts
 
 - **OLD:**
   > `*Tie rule (KB-0030): both sides have 0 conceded links; a HELD framework verdict with a 0-0 tie resolves to UNDERDETERMINED unless the judge states a clear winner.*`
-- **NEW:**
-  > `*Unbroken-chain tie rule (Wave M / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and WHICH HOLDS: DEFENDER resolves to DEFENDER WINS whenever ROUND TALLY has DEFENDER >= CHALLENGER (or is absent on legacy rows), and to UNDERDETERMINED only if ROUND TALLY has CHALLENGER > DEFENDER (Option A ASK 586 Keystone Lock / Commitment 17 mismatch) or draft EXCLUSIVITY BAR applies.*`
+- **NEW (`WALL-15099 V2`):**
+  > `*Unbroken-chain tie rule (Wave M / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and WHICH HOLDS: DEFENDER resolves to DEFENDER WINS (pure ROUND TALLY records 0-0 / all SPLIT; draft EXCLUSIVITY BAR overrides to UNDERDETERMINED when applicable).*`
 
 ---
 

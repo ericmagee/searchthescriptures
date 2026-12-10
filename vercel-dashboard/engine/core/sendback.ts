@@ -1,4 +1,4 @@
-import { cureUnwrap } from './cure.ts';
+import { checkKTally, cureUnwrap, isPureTallyLine } from './cure.ts';
 import { __RL } from './rl.ts';
 
 export interface ParsedReplyEntry {
@@ -395,6 +395,35 @@ export function sbApply(
       continue;
     }
 
+    const isTallyRule =
+      String(x.rule || '').toUpperCase() === 'E-TALLY' || String(x.rule || '').toUpperCase() === 'K-TALLY';
+    if (isTallyRule) {
+      if (x.forced_add) {
+        issues.push({
+          sid: x.sid,
+          kind: 'NOT APPLIED',
+          why: `${x.rule} refusal (WALL-15099 V1): tally send-back cannot add FORCED lines or alter prior rulings`,
+          to,
+          lines: x.line ? [x.line] : [],
+        });
+        continue;
+      }
+      const toSubLines = to
+        .split('\n')
+        .map(l => l.trim())
+        .filter(Boolean);
+      if (toSubLines.length === 0 || !toSubLines.every(l => isPureTallyLine(l))) {
+        issues.push({
+          sid: x.sid,
+          kind: 'NOT APPLIED',
+          why: `${x.rule} refusal (WALL-15099 V1): CHANGE TO must be a ROUND TALLY / P<n> / TALLY TOTAL / FINAL line and cannot rewrite collision, KEYSTONE, RESULT, STANDING, CONCEDED LINKS, or WHICH HOLDS lines`,
+          to,
+          lines: x.line ? [x.line] : [],
+        });
+        continue;
+      }
+    }
+
     const orig = findLine(x.line);
     if (x.forced_add) {
       if (!orig) {
@@ -425,6 +454,45 @@ export function sbApply(
         lines: x.line ? [x.line] : [],
       });
       continue;
+    }
+
+    // WALL-15099 V1: E-TALLY / K-TALLY send-backs can ONLY update pure tally lines and NEVER
+    // mutate prior collision, KEYSTONE, RESULT, STANDING, CONCEDED LINKS, or WHICH HOLDS lines,
+    // and any replaced P<n> / FINAL line must obey pure-tally collision-grade & FINAL alignment.
+    if (isTallyRule) {
+      if (!isPureTallyLine(orig)) {
+        issues.push({
+          sid: x.sid,
+          kind: 'NOT APPLIED',
+          why: `${x.rule} refusal (WALL-15099 V1): target line is not a ROUND TALLY / P<n> / TALLY TOTAL / FINAL line; cannot alter prior rulings`,
+          to,
+          lines: [orig],
+        });
+        continue;
+      }
+      const candText = lines.map(l => (l === orig ? to : map.has(l) ? map.get(l)!.to : l)).join('\n');
+      const candCheck = checkKTally(candText, { allowMissingForLegacy: false });
+      const cleanTo = to.replace(/[*_`]+/g, '').trim();
+      const ptM = cleanTo.match(/^P(\d+)\b/i);
+      const badAlign = ptM
+        ? candCheck.violations.find(
+            v =>
+              (v.code === 'BREAK_ALIGNMENT' || v.code === 'GRADE_ALIGNMENT') &&
+              new RegExp(`^P${ptM[1]}\\b`, 'i').test(v.link),
+          )
+        : /^FINAL\s*:/i.test(cleanTo)
+          ? candCheck.violations.find(v => v.code === 'FINAL_MISMATCH')
+          : null;
+      if (badAlign) {
+        issues.push({
+          sid: x.sid,
+          kind: 'NOT APPLIED',
+          why: `${x.rule} refusal (WALL-15099 V1/G2): replacement tally line fails pure-tally alignment (${badAlign.why})`,
+          to,
+          lines: [orig],
+        });
+        continue;
+      }
     }
 
     // Exact Rev 49 LIB[1431-1433]: E-OOR STRUCK/NONE strike & non-close COUNTED refusal

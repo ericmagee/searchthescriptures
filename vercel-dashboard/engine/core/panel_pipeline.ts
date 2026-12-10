@@ -556,31 +556,34 @@ export function runCureEvaluate(
   }
 
   // Apply REV50-5a synthetic retraction line ONLY for explicitly retracted collision pair(s)
-  // (P1-S3-4: parse positive RETRACTED: / RETRACT <D# vs C#> commands; reject negative phrasing
-  // like "I do not retract" and NEVER blindly overwrite an unrelated first D# vs C# line).
+  // when at least one non-K-TALLY live item was cured (`WALL-15099 V1`: K-TALLY-only cures
+  // can NEVER retract or mutate prior collision rulings).
+  const hasNonTallyLive = filtered.liveItems.some(it => String(it?.rule || '').toUpperCase() !== 'K-TALLY');
   const retractedPairs = new Set<string>();
   const NEG_RETRACT_RE = /\b(?:do\s+not|does\s+not|did\s+not|will\s+not|cannot|can't|won't|never|not|no)\s+retract(?:ed|ion)?\b/i;
-  for (const rawReplyLine of replyLines) {
-    if (NEG_RETRACT_RE.test(rawReplyLine)) continue;
-    const rlParsed = __RL.readLine(rawReplyLine);
-    if (rlParsed.form === 'RETRACTED' && rlParsed.f?.pair) {
-      const pNorm = String(rlParsed.f.pair).replace(/\s+vs\.?\s+/i, ' vs ').replace(/^d/i, 'D').replace(/c(\d+)$/i, 'C$1');
-      retractedPairs.add(pNorm);
-      continue;
+  if (hasNonTallyLive) {
+    for (const rawReplyLine of replyLines) {
+      if (NEG_RETRACT_RE.test(rawReplyLine)) continue;
+      const rlParsed = __RL.readLine(rawReplyLine);
+      if (rlParsed.form === 'RETRACTED' && rlParsed.f?.pair) {
+        const pNorm = String(rlParsed.f.pair).replace(/\s+vs\.?\s+/i, ' vs ').replace(/^d/i, 'D').replace(/c(\d+)$/i, 'C$1');
+        retractedPairs.add(pNorm);
+        continue;
+      }
+      const posRet = rawReplyLine.match(
+        /^(?:(?:CURED|ITEM\s*\d+|K-[A-Z0-9-]+)(?:\s*\([^)]*\))?\s*(?:--|:|\|\|)\s*)*RETRACT(?:ED)?\b[^\n]*?\b(D\d+)\s+vs\.?\s+(C\d+)\b/i,
+      );
+      if (posRet) {
+        retractedPairs.add(`${posRet[1].toUpperCase()} vs ${posRet[2].toUpperCase()}`);
+      }
     }
-    const posRet = rawReplyLine.match(
-      /^(?:(?:CURED|ITEM\s*\d+|K-[A-Z0-9-]+)(?:\s*\([^)]*\))?\s*(?:--|:|\|\|)\s*)*RETRACT(?:ED)?\b[^\n]*?\b(D\d+)\s+vs\.?\s+(C\d+)\b/i,
-    );
-    if (posRet) {
-      retractedPairs.add(`${posRet[1].toUpperCase()} vs ${posRet[2].toUpperCase()}`);
-    }
-  }
-  for (const blk of extractMultilineCureBlocks(reply)) {
-    if (!blk.body || NEG_RETRACT_RE.test(blk.body)) continue;
-    if (!/\bRETRACT(?:ED)?\b/i.test(blk.body)) continue;
-    const hdrPair = blk.header.match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
-    if (hdrPair) {
-      retractedPairs.add(`${hdrPair[1].toUpperCase()} vs ${hdrPair[2].toUpperCase()}`);
+    for (const blk of extractMultilineCureBlocks(reply)) {
+      if (!blk.body || NEG_RETRACT_RE.test(blk.body)) continue;
+      if (!/\bRETRACT(?:ED)?\b/i.test(blk.body)) continue;
+      const hdrPair = blk.header.match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+      if (hdrPair) {
+        retractedPairs.add(`${hdrPair[1].toUpperCase()} vs ${hdrPair[2].toUpperCase()}`);
+      }
     }
   }
   for (const targetPair of retractedPairs) {
@@ -2493,7 +2496,8 @@ export function syncPostSendBackJudgmentLines(
         const ret5b = ret386(text, '');
         const dst5b = deriveStandingForErt386(text, 'DEFENDER', defStand, defConcededTotal);
         const cst5b = deriveStandingForErt386(text, 'CHALLENGER', chalStand5b, chalConcededTotal);
-        const tally5b = parseRoundTally(text);
+        const tally5bCheck = checkKTally(text, { allowMissingForLegacy: false });
+        const tally5b = tally5bCheck.ok && tally5bCheck.parsed.present ? tally5bCheck.parsed : null;
         const r5b = rd386({
           verdict: effectiveVerdict5b,
           dst: dst5b,
@@ -2504,7 +2508,7 @@ export function syncPostSendBackJudgmentLines(
           retracted: ret5b,
           key: P5b.key ? P5b.key.raw : null,
           whichHolds: P5b.whichHolds ?? null,
-          tally: tally5b.present
+          tally: tally5b
             ? { defender: tally5b.defender, challenger: tally5b.challenger, split: tally5b.split }
             : null,
           exclusivity: P5b.exclusivity ? P5b.exclusivity.raw : null,
@@ -2925,24 +2929,31 @@ export function runRereadAndGate(
           continue;
         }
         changes.push({ ...it, ans: 'CHANGE', to: ans.to });
-        const forcedSegs = gateForcedSegs2024([ans.fz, ans.why]);
-        for (const fseg of forcedSegs) {
-          changes.push({
-            sid: `${it.sid}_F`,
-            line: it.line,
-            rule: it.rule,
-            ans: 'CHANGE',
-            to: fseg,
-            forced_add: true,
-          });
+        // WALL-15099 V1: E-TALLY send-backs can NEVER emit FORCED additions onto prior rulings
+        if (String(it.rule || '').toUpperCase() !== 'E-TALLY') {
+          const forcedSegs = gateForcedSegs2024([ans.fz, ans.why]);
+          for (const fseg of forcedSegs) {
+            changes.push({
+              sid: `${it.sid}_F`,
+              line: it.line,
+              rule: it.rule,
+              ans: 'CHANGE',
+              to: fseg,
+              forced_add: true,
+            });
+          }
         }
       }
     }
+    const isTallyOnlySb =
+      sbItems.length > 0 && sbItems.every(it => String(it.rule || '').toUpperCase() === 'E-TALLY');
     const applied = sbApply(text, changes);
     text = applied.T1;
     appliedAnySb = applied.applied.length > 0;
     for (const iss of applied.issues) {
-      if (iss.kind === 'NOT APPLIED') {
+      const origCh = changes.find(c => c.sid === iss.sid);
+      const isSoftTallyNotApplied = String(origCh?.rule || '').toUpperCase() === 'E-TALLY';
+      if (iss.kind === 'NOT APPLIED' && !isSoftTallyNotApplied) {
         const bnsReason = iss.to ? bnsRefuse(iss.to, bnsFacts) : null;
         notAppliedCandidates.push({
           kind: iss.kind,
@@ -2969,11 +2980,13 @@ export function runRereadAndGate(
     }
 
     // Apply REV50-5d APPLIED pair sync + NEW-TS2-6 post-send-back pkgRCD / header sync
+    // (WALL-15099 V1: skipped on E-TALLY-only send-backs so tally edits NEVER alter prior rulings)
     const pairGradeRe =
       /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?\s*(?::|--|\u2014|\u2013)\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|STANDS|UNDERDETERMINED)\b/i;
     const movedPairs: Array<{ pair: string; old_grade: string; new_grade: string; sid: string }> = [];
     for (const ch of changes) {
       if (!applied.applied.includes(ch.sid)) continue;
+      if (String(ch.rule || '').toUpperCase() === 'E-TALLY') continue;
       const oldM = String(ch.line || '').trim().match(pairGradeRe);
       const newM = String(ch.to || '').trim().match(pairGradeRe);
       if (oldM && newM && oldM[2].toUpperCase() !== newM[2].toUpperCase()) {
@@ -2985,7 +2998,7 @@ export function runRereadAndGate(
         });
       }
     }
-    if (appliedAnySb) {
+    if (appliedAnySb && !isTallyOnlySb) {
       const sbMovedLinks = collectMovedLinksBetweenTexts(outcome.raw_text, text);
       const sbMovedConcededSides = collectMovedConcededSidesBetweenTexts(outcome.raw_text, text);
       for (const id of sbMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
@@ -4065,14 +4078,12 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
     i.dst === i.cst &&
     i.cd === i.cc;
 
-  // Wave M Part B (Option A sole live rule + WALL-15080 3b & 4(i), WALL-15093 G5):
+  // Wave M Part B (`WALL-15080 3b & 4(i)`, `WALL-15093 G2/G5`, `WALL-15099 V2`):
   // On an unbroken 0v0 HELD tied seat (SELF-SUPPORTED vs SELF-SUPPORTED, 0v0, 0 broken links,
   // KEYSTONE: STANDS, WHICH HOLDS: DEFENDER), the defender's chain survived the challenger's
-  // Commitment 8 chain-breaking burden:
-  // - tally == null (legacy rows) OR tally.defender >= tally.challenger (including 0-0 / all SPLIT)
-  //   yields DEFENDER WINS.
-  // - tally != null && tally.challenger > tally.defender: Option A preserves ASK 586 Keystone Lock
-  //   & Commitment 17 -> UNDERDETERMINED (flagged mismatch; zero dormant Option B path).
+  // Commitment 8 chain-breaking burden, so RESULT is ALWAYS DEFENDER WINS (subject only to
+  // draft EXCLUSIVITY BAR). Under Pure Tally (G2) all open collisions tally SPLIT (0-0 / n SPLIT),
+  // and a rejected misaligned tally can NEVER turn an unbroken 0v0 HELD seat back to UNDERDETERMINED (V2).
   const isUnbroken0v0Held =
     w === 'HELD' &&
     tie &&
@@ -4083,14 +4094,6 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
     keyState === 'STANDS';
 
   if (isUnbroken0v0Held) {
-    const tally = i?.tally ?? null;
-    if (tally !== null && tally.challenger > tally.defender) {
-      return {
-        word: 'UNDERDETERMINED',
-        tie: true,
-        why: 'ROUND TALLY CHALLENGER > DEFENDER on 0v0 HELD with KEYSTONE STANDS (Option A ASK 586 J1 / Commitment 17 mismatch)',
-      };
-    }
     if (whSide === 'DEFENDER') {
       const barWhy = checkExclusivityBar('DEFENDER WINS', i?.key, i?.exclusivity);
       if (barWhy) return { word: 'UNDERDETERMINED', tie: false, why: barWhy };
@@ -4230,7 +4233,8 @@ export function ert386(
   const dst = deriveStandingForErt386(JT, 'DEFENDER', gStr('defense_standing'), cd);
   const cst = deriveStandingForErt386(JT, 'CHALLENGER', gStr('challenge_standing'), cc);
   const c400 = P.col.concat(P.ls || []).concat(cecU586(s, P.col, confirmedClose));
-  const parsedTally = parseRoundTally(JT);
+  const tallyCheck = checkKTally(JT, { allowMissingForLegacy: false });
+  const parsedTally = tallyCheck.ok && tallyCheck.parsed.present ? tallyCheck.parsed : null;
   const r = rd386({
     verdict: v,
     cst,
@@ -4241,7 +4245,7 @@ export function ert386(
     retracted: ret,
     key: P.key ? P.key.raw : null,
     whichHolds: P.whichHolds ?? null,
-    tally: parsedTally.present
+    tally: parsedTally
       ? { defender: parsedTally.defender, challenger: parsedTally.challenger, split: parsedTally.split }
       : null,
     exclusivity: P.exclusivity ? P.exclusivity.raw : null,
