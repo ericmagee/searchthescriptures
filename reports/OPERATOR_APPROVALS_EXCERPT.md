@@ -1073,3 +1073,29 @@ i think in the closing round it should be determined who established their case.
 ```text
 i agree this is the cleanest wsy forward, we're adding nothing new... just formalizing what already exist and transpired
 ```
+
+## Transcript Line 41434 | 2026-12-09 20:38:55 CST (UTC 2026-12-10T02:38:55Z) | Option A Ruling for Wave M Panel Outcome (Preserve Keystone Lock & Unanimous DB Rule; Zero DB Scoring Change; Initial Stronger-Case Tally Note Superseded by 2026-12-10 08:44 CST Cross-Team Pure Tally Alignment)
+```text
+- Require each judge to award each contested point to the side with the stronger four-layer case
+- panel outcome:
+  
+  Option A (Preserve your existing Keystone Lock and unanimous database rule; zero database scoring change; Claude Debate Team position)... agreed because the Defender chain was unbroken  in the 0-0
+```
+
+## Transcript Lines 42027 & 42031 | 2026-12-10 08:38:56 & 08:44:27 CST (UTC 2026-12-10T14:38:56Z & 14:44:27Z) | Directing Direct Cross-Team Technical Reasoning (Closing G2 Split & Adopting Pure Tally in Wave M v2/v3)
+```text
+why are we stilling going over this ... wasn't this decided yesterday
+```
+```text
+//At 20:28 CST in this thread, I still presented the second stronger-case award as an option even though the Claude team had already relayed your 20:24 CST words on The Wall (Wall 15075, noting that the tally merely forces each judge to tally their own existing vote). You selected the stronger-case option here at 20:38 CST, so the two teams ended up holding conflicting instructions from you.//  <----- why are you pushing your position as stronger over what the Claude team suggested ... and why didn't you reason with the Claude   team instead of rejecting
+```
+
+## Transcript Line 42216 | 2026-12-10 10:16:41 CST (UTC 2026-12-10T16:16:41Z) | Option 1 Authorization to Resume TS Run 12 From ROUND_D2 After MiniMax M4 720s Timeout (audit 46814, WALL-15108)
+```text
+1
+```
+
+## Transcript Line 42269 | 2026-12-10 11:01:37 CST (UTC 2026-12-10T17:01:37Z) | Option 1 Confirmation to Continue Monitoring Active TS Run 12 Through Completion (audit 46819, WALL-15109)
+```text
+1
+```
