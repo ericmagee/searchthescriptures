@@ -37,4 +37,4 @@ P4. Store each panel call's finish reason (B2).
 
 5. PANEL MEASURE (outside 383), no fault and no build. All three seats mark IMPOSED on "The passive 'of whom was born' does not narrate the begetting" (CR4; NO ROW SETS IT in each) and on "no row states the ground of the intent in its own words" (CR3, CR4; NO ROW SETS IT in 1398 and 1399, a row named against it in 1397).
 
-6. OURS, NOT AG'S (our Wall, operational doc section 29). The wording of sight_number 32 on Matthew 1:19; what the served set holds on the span between the announcement and the finding; the Luke 1:27 press. No corpus change is asked here.
+6. OURS, NOT AG'S (our Wall, operational doc section 29). The wording of sight_number 32 on Matthew 1:19, and the Luke 1:27 press. No corpus change is asked here.
