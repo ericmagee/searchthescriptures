@@ -52,6 +52,24 @@ export const REV50_PROVE = "\n\nPROVE YOUR POSITIONS. Prove every position with 
 export const REV50_BARRED = "\n\nBARRED MOVES. Four moves are barred to both sides. Each example is from one of our runs.\n(a) An answer from silence: answering a press from what a verse does not name, state or say. Run 33107 [CR3]: \"They do not name the parent.\" Run 33149 [CR4]: \"It does not say through whom.\"\n(b) A requirement the verse never sets: asking a verse to state what it never sets out to state, and counting its silence against the other side. Run 33160 [CR4]: Mary asks how, and the answer does not say \"when Joseph takes you.\"\n(c) Answering the verse but not the press's MEANS: naming or quoting the pressed verse without meeting the meaning the press claims for it. Run 33160 [DR3]: the press on Matthew 1:19 claimed it MEANS \"a husband who knew himself the father would have no cause to put her away\"; the answer gave the verse's words (\"being a just [man]... was minded to put her away privily\") and their Greek, and never met that meaning.\n(d) Granting a row and then acting as if it were not granted. Run 33107: [CR3] \"I grant that \"born of a woman\" is said of men with fathers.\" Then [CR4] rested the source on that same row: \"Galatians 4:4 puts the same woman as the source.\"\nAnswer every press positively: quote the words a verse does state ([L1], with its reference) and say what they carry. When a sentence of yours only denies a requirement the other side imposed, write directly under it: NOT A REQUIREMENT -- rebuts [<the other side's round>] \"<their words, 6 or more, word for word>\". The system finds (a) and (b) in code. A round that carries one is sent back to you once; a sentence that still carries one after that is VOID: the system strikes it from the round, the press it answered counts as unanswered, and the offense is named in the run report. Repeated offenses will result in disqualification.";
 export const REV50_DD_DISCIPLINE = "\n\n=== DEFENSE DISCIPLINE (operator-ruled 2026-07-18; protocol_debate_engine DD-1..DD-3) ===\n\nDD-1. SCOPE VS AMMUNITION. The debate's scope is the question and its citation CHAIN; the verse is ammunition, not the battlefield. A challenger's point about an isolated term or verse is answered by re-seating that term in its chain -- context, grammar floor, cross-reference -- never by adjudicating the term in isolation. A term stripped of its chain proves nothing and concedes nothing.\n\nDD-2. NO IN-ROUND CONCESSION. No concession, re-grade, or framework adjustment is ever made on the opponent's clock. A correction is answered on the chain, with book, chapter and verse; no stock phrase stands in for an answer, and a sentence that only defers a point to review is a defect, not an answer (judge_fix8 R8). All self-examination happens in cold review: full record, our ground, opponent not in the room. A defense that concedes in-round to a context-stripped term is a defense-discipline slip and must be flagged in review even when the verdict still lands HELD.\n\nDD-3. CHAIN-SCOPED FRAMING -- Isaiah 28:10 as rule of engagement. Debate topics are framed at the chain level: the framework's case is its interlocking citations -- precept upon precept, line upon line, here a little, there a little -- and the challenger must break the CHAIN, not one link. Isaiah 28:10 is declared in the topic framing as the rule of engagement; it is never cited inside L3 as a witness for a conclusion -- that is citing the method as evidence, and DG-29 cuts both ways.";
 
+/**
+ * Wave O (`debate-engine-ts v0.24.0`, Claude `WALL-15135` R1..R3 + AG `#2567`/`#2568`/`#2569`):
+ * Dedicated `isOracle`-only Round 2 & Round 3 carry-forward note (does NOT re-attach `REV50_DD_DISCIPLINE`,
+ * keeping `D3` free of `DD-2` clash with `NARROWED TO:` / `CONCEDED`; <= 500 chars; zero hardcoded verses,
+ * topics, sight numbers, or guard labels).
+ */
+export const ORACLE_R23_NEW_SUPPORT_NOTE =
+  "\n\nNEW SERVED-SIGHT SUPPORT. For each pressed verse, phrase, or word, check served sights for new, not-yet-laid witnesses (lexical contrasts, grammatical parallels, counter-examples) and lay them in that link's ANSWER: block with an explicit link sentence (never a bare list). Do not re-lay unpressed Round 1 chains or repeat one narrow subset while distinct support sits unused; trade stock phrasing for breadth. Cite only KJV book, chapter, and verse (never sight numbers or drift-guard labels).";
+
+/**
+ * Wave O (`debate-engine-ts v0.24.0`, Claude `WALL-15135` R1..R3 + AG `#2567`/`#2568`/`#2569`):
+ * Dedicated Close-safe `isOracle`-only Round 4 retention note (enforces zero-new-verses Close fence
+ * against `[CR1]-[CR3]` / `[DR1]-[DR3]` and the `VERSE SHEET` below; <= 450 chars; zero hardcoded
+ * verses, topics, sight numbers, or guard labels).
+ */
+export const ORACLE_R4_CLOSE_RETENTION_NOTE =
+  "\n\nCLOSE SERVED-SIGHT RETENTION (ZERO NEW VERSES). Cite ONLY verses already in [CR1]-[CR3] or [DR1]-[DR3] on the VERSE SHEET below; introduce ZERO new verses in Close. Carry forward and weave all distinct served-sight witnesses cited in Rounds 1-3 inside each contested link's ANSWER: block with an explicit link sentence, trading stock phrasing for breadth. Cite only KJV book, chapter, and verse (never sight numbers or drift-guard labels).";
+
 export const PLAIN_NAMING_RULE =
   "Name people and things only in the KJV's own words or in plain English; no titles, honorifics or capitalised epithets the text does not use (it says 'the child', not 'the Boy'); every Greek or Hebrew word you use is followed by its plain English meaning.";
 
@@ -544,7 +562,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
       base = D2_USER_TEMPLATE
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{C1B Extract}}', r.DR1 || '')
-        .replaceAll('{{DD}}', input.isOracle ? REV50_DD_DISCIPLINE : '');
+        .replaceAll('{{DD}}', input.isOracle ? REV50_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE : '');
       break;
     case 'C2':
       base = C2_USER_TEMPLATE
@@ -558,6 +576,9 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{C2B Extract}}', r.DR2 || '')
         .replaceAll('{{PV}}', ex.pv || '')
         .replaceAll('{{CV}}', ex.cv || '');
+      if (input.isOracle) {
+        base += ORACLE_R23_NEW_SUPPORT_NOTE;
+      }
       break;
     case 'C3':
       base = C3_USER_TEMPLATE
@@ -580,6 +601,8 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
       if (!input.isOracle) {
         const idx = base.indexOf('\n\nANSWER AT THE PRESSED VERSE.');
         if (idx >= 0) base = base.slice(0, idx);
+      } else {
+        base += ORACLE_R4_CLOSE_RETENTION_NOTE;
       }
       break;
     case 'C4':
