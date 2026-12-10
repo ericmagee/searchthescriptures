@@ -998,3 +998,78 @@ after this run I will run MiniMax again ... now that we understand what happen. 
 ```text
 we can still fix bugs in the meantime ... I went out of order ... the Sonnet 5.5 is just a experiment I thought was needed ... i was mistaken.  I thought the issue was fully with MiniMax.   NO AAR is necessary for the this current Sonnet run.
 ```
+
+
+## Transcript Line 40182 | 2026-12-09 13:37:24 CST (UTC 2026-12-09T19:37:24Z) | Z.AI Pay-As-You-Go Key Update in Vercel Production (Picked Up by Wave L v9 Deploy)
+```text
+GLM has been updated with pay-as-you go key
+```
+
+## Transcript Lines 40224, 40228, 40232 | 2026-12-09 13:52:04 - 13:54:43 CST (UTC 2026-12-09T19:52:04Z - 19:54:43Z) | Approval of All Run 9 Suggested Improvements (Wave L v0.21.0) & Standing Two-Team Rubber-Stamp Notification Rule
+```text
+i approve all suggestions
+```
+```text
+as a reminder, with the suggested improvement... if both TEAM agree on   any improvement ... you can rubber stamp my approval.
+```
+```text
+just be sure to tell me when the rubber stamp is used.
+```
+
+## Transcript Line 40243 | 2026-12-09 13:57:51 CST (UTC 2026-12-09T19:57:51Z) | Pre-Authorization to Launch Live TS Run 11 (MiniMax M4 Oracle Defender vs Meta Muse Spark Challenger on Wave L v9 v0.21.0, audit 46730)
+```text
+WHEN READY:  you are authorized to run another live run with MiniMax M4 as the Oracle defender vs Muse Spark as the challenger.
+```
+
+## Transcript Line 40269 | 2026-12-09 14:02:48 CST (UTC 2026-12-09T20:02:48Z) | Keep builder-1 on xhigh Model Tier
+```text
+leave it
+```
+
+## Transcript Line 40385 | 2026-12-09 14:18:57 CST (UTC 2026-12-09T20:18:57Z) | Confirming No Action / No AAR on Completed Experimental Sonnet 5.5 Run 10 (ODV1-mxgem4my-5raupo4d)
+```text
+then this really doesn't count ... do not take any action on this transcript.
+```
+
+## Transcript Lines 40559, 40571, 40585 | 2026-12-09 15:48:23 - 15:51:02 CST (UTC 2026-12-09T21:48:23Z - 21:51:02Z) | Option 1 Approval: Queue Phase-Level Enforcer Role Reminders for Next Wave (Wave M v0.22.0) Without Interrupting Wave L
+```text
+question:  do you think the enforce needs to be reminted about it's role at each phase ... to prevent drift?
+```
+```text
+typo... reminded of it's role..
+```
+```text
+1
+```
+
+## Transcript Line 40792 | 2026-12-09 16:57:21 CST (UTC 2026-12-09T22:57:21Z) | Option 1 Authorization to Launch Clean Retry Live TS Run 11 (ODV1-mxgqesrl-7066c3pu after Run 11a ROUND_D1 Timeout, audit 46736, WALL-15057)
+```text
+1
+```
+
+## Transcript Line 40931 | 2026-12-09 18:48:19 CST (UTC 2026-12-10T00:48:19Z) | Meta Billing Issue Resolved & Authorization to Resume TS Run 11 from ROUND_C3 Checkpoint (audit 46741, WALL-15059)
+```text
+i clear the billing issue with meta. it's not showing restrictive anymore.. continue
+```
+
+## Transcript Line 41020 | 2026-12-09 19:40:06 CST (UTC 2026-12-10T01:40:06Z) | Authorization to Fix All Run 11 Bugs/Defects, Implement Mutually Agreed Suggestions (With Notification), & Rerun When Ready
+```text
+Great, let's fix all bugs and defects.  if both teams agree on suggestions.. implement and notify me.  Rerun when ready
+```
+
+## Transcript Lines 41046, 41063, 41088, 41120, 41133 | 2026-12-09 19:42:02 - 20:00:20 CST (UTC 2026-12-10T01:42:02Z - 02:00:20Z) | Option 2 Directive: Bundle Formal Round-Tally Scorecard Matrix With Run 11 Bug Fixes & Agreed Suggestions in Wave M (v0.22.0) Before Next Live Rerun
+```text
+how can it be 3-0 and no broken links.    either christ had a biological father or not
+```
+```text
+the judges have to make a decision or one must be calculated by some matrix... like 3-0 or 2-1... something.  this is another gap.
+```
+```text
+i think in the closing round it should be determined who established their case.    at that point the judges have asked their questions... and the prior rounds are recored... there's no going back on their word (The enforcer is looking over each judge shoulder).   I think the judges should be forced to tally their own rounds... that will systematically give us the surviving link.  your thoughts?
+```
+```text
+2
+```
+```text
+i agree this is the cleanest wsy forward, we're adding nothing new... just formalizing what already exist and transpired
+```
