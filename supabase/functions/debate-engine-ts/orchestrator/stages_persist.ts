@@ -646,7 +646,7 @@ export function formatDebateMarkdown(
       String(j.framework_verdict || '').toUpperCase() === 'HELD' &&
       Number(j.conceded_links || 0) === 0 &&
       Number(j.challenger_conceded_links || 0) === 0
-        ? '\n\n*Tie rule (KB-0030): both sides have 0 conceded links; a HELD framework verdict with a 0-0 tie resolves to UNDERDETERMINED unless the judge states a clear winner.*'
+        ? '\n\n*Unbroken-chain tie rule (Wave M / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and WHICH HOLDS: DEFENDER resolves to DEFENDER WINS whenever ROUND TALLY has DEFENDER >= CHALLENGER (or is absent on legacy rows), and to UNDERDETERMINED only if ROUND TALLY has CHALLENGER > DEFENDER (Option A ASK 586 Keystone Lock / Commitment 17 mismatch) or draft EXCLUSIVITY BAR applies.*'
         : '';
     return (
       cleaned +
@@ -1097,8 +1097,60 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
   }
   if (salvage) {
     body.quarantine_reason = `SALVAGE: ${errMsg || 'stage failure'}`;
+  } else {
+    body.quarantine_reason = null;
   }
   return body;
+}
+
+/**
+ * Wave M (`BUG-TS11-ENGINE-ATTR`): resolve the active failing seat/engine for `debate_errors.engine`
+ * from the stage cursor instead of hardcoding `cp.request.challenger.engine` (which misattributed
+ * Run 11's `ROUND_D4` Defender timeout to the Challenger seat).
+ */
+export function resolveStageErrorEngine(cp: DebateCheckpoint, stage: string): string {
+  const raw = String(stage || '').trim();
+  const unwrappedMatch = raw.match(/^(?:ASYNC_STEP|AUTO_CHAIN)\(([^)]+)\)$/i);
+  const s = (unwrappedMatch ? unwrappedMatch[1] : raw).trim().toUpperCase();
+
+  if (/^ROUND_D[1-4]B?$/.test(s)) {
+    return cp.request?.defender?.engine || cp.seats?.defender?.seat || 'debate-engine-ts';
+  }
+  if (/^ROUND_C[1-4]B?$/.test(s)) {
+    return cp.request?.challenger?.engine || cp.seats?.challenger?.seat || 'debate-engine-ts';
+  }
+  if (s === 'SYNTHESIS') {
+    return cp.seats?.synthesis?.seat || cp.seats?.synthesis?.api_model || 'deepseek-flash';
+  }
+  if (
+    s === 'PRE_PANEL_ENFORCERS' ||
+    s === 'PRE_PANEL_ASSUME_AND_SYN' ||
+    s === 'PRE_PANEL_CLOSE_DEF' ||
+    s === 'PRE_PANEL_CLOSE_CHAL' ||
+    s === 'ENFORCERS' ||
+    s === 'REREAD_AND_GATE' ||
+    s === 'LATE_GATE' ||
+    s === 'JUDGE_CONTRADICTION'
+  ) {
+    return cp.seats?.enforcer?.seat || 'enforcer';
+  }
+  if (/^ALT(?:ERNATE_PASS_[1-3]|_)/.test(s)) {
+    if (s === 'ALT_ENFORCE' || s === 'ALT_REREAD_GATE' || s === 'ALT_LATE_GATE') {
+      return cp.seats?.enforcer?.seat || 'enforcer';
+    }
+    const activePoolSeat = cp.active_alt_pass?.pool?.[0]?.seat;
+    return activePoolSeat || cp.seats?.alternates?.[0]?.seat || 'alternate';
+  }
+  if (s === 'PANEL_RESERVE_SUB') {
+    return cp.seats?.reserve?.seat || cp.seats?.alternates?.[0]?.seat || 'panel';
+  }
+  if (s === 'EARLY_ALTERNATE') {
+    return cp.seats?.alternates?.[0]?.seat || 'alternate';
+  }
+  if (s === 'PANEL_JUDGING' || s === 'PANEL_CURING' || s === 'SENDBACK_ONLY' || s === 'SENDBACK_REREAD_GATE') {
+    return cp.seats?.judges?.map(j => j.seat).filter(Boolean).join(',') || 'panel';
+  }
+  return cp.request?.defender?.engine || cp.request?.challenger?.engine || 'debate-engine-ts';
 }
 
 const ALLOWED_ENFORCER_KINDS = new Set([
@@ -1227,10 +1279,17 @@ export async function stageEarlySave(
     const res = await transports.db.recordDebateRow({
       payload: buildRecordDebateRowBody(cp, false),
     });
+    // Wave M (`BUG-TS11-RESUME-PERSIST`): when resuming after Failure Salvage, clear
+    // `salvage_written` once `record_debate_row` replaced the salvage row (or wrote a fresh row).
+    // If an older DB returned `existing: true` without `salvage_replaced: true`, keep
+    // `salvage_written: true` so `PERSIST_AND_DRIVE` retries full replacement.
+    const stillUnreplacedSalvage =
+      cp.salvage_written === true && res.existing === true && res.salvage_replaced !== true;
     return {
       ...cp,
       debate_id: res.debate_id,
       save_failed: false,
+      salvage_written: stillUnreplacedSalvage,
       stage_cursor: 'PANEL_BUILD',
     };
   } catch (err) {
@@ -1305,10 +1364,20 @@ export async function stagePersistAndDrive(
 
   let debateId = cp.debate_id;
   const finalRowBody = buildRecordDebateRowBody(cp, false);
-  if (debateId == null) {
+  let needPostPanelUpdate = debateId != null;
+  if (debateId == null || cp.salvage_written === true) {
+    // Wave M (`BUG-TS11-RESUME-PERSIST`): also call `recordDebateRow` when `cp.salvage_written`
+    // is true so a resumed run that bypassed or failed `EARLY_SAVE` replaces the stale SALVAGE
+    // row in place (`quarantine_reason = NULL`, `data_class = 'study'`, all 8 rounds + synthesis).
     const savedRow = (await transports.db.recordDebateRow({
       payload: finalRowBody,
-    })) as { debate_id?: string | number; recorded?: boolean; ok?: boolean };
+    })) as {
+      debate_id?: string | number;
+      recorded?: boolean;
+      ok?: boolean;
+      existing?: boolean;
+      salvage_replaced?: boolean;
+    };
     if (
       !savedRow ||
       savedRow.debate_id == null ||
@@ -1318,7 +1387,12 @@ export async function stagePersistAndDrive(
       throw new Error(`FAIL-CLOSED: record_debate_row did not confirm insert: ${JSON.stringify(savedRow)}`);
     }
     debateId = savedRow.debate_id;
-  } else if (typeof transports.db.updateDebateRowPostPanel === 'function') {
+    // If `record_debate_row` inserted a fresh row or replaced the salvage row with `finalRowBody`,
+    // all post-panel columns are already written. Only fall back to `updateDebateRowPostPanel` when
+    // an existing non-replaced row came back (e.g. legacy DB before SQL migration).
+    needPostPanelUpdate = savedRow.existing === true && savedRow.salvage_replaced !== true;
+  }
+  if (needPostPanelUpdate && typeof transports.db.updateDebateRowPostPanel === 'function') {
     // Wave B (`BUG-TS4-8`, v2 `WALL-14689` `(c)` + W4 `N2`): when `debate_id` was inserted
     // before panel judging at `EARLY_SAVE`, update post-panel columns (`defender_chain_mark`,
     // `challenger_chain_mark`, `conceded_split`, `independent_verdict_raw`, `judge_model`, and
@@ -1548,6 +1622,7 @@ export async function stagePersistAndDrive(
     ...cp,
     debate_id: debateId,
     save_failed: false,
+    salvage_written: false,
     panel_meta: {
       prompts_sent: cp.panel_meta?.prompts_sent || [],
       panel_effective: panelEffective,
@@ -1617,6 +1692,7 @@ export async function runFailureSalvage(
       try {
         await dbAny.recordDebateError({
           execution_id: cp.run_token,
+          engine: resolveStageErrorEngine(cp, String(cp.stage_cursor || 'FAILURE_SALVAGE')),
           node_name: `FAILURE_SALVAGE:${phase}`,
           error_message: msg.slice(0, 500),
           error_detail: errMsg.slice(0, 500),
@@ -1766,6 +1842,6 @@ export async function runFailureSalvage(
     debate_id: debateId,
     drive_file_id: driveId,
     drive_file_name: driveName,
-    salvage_written: salvageLanded,
+    salvage_written: Boolean(cp.salvage_written || salvageLanded),
   };
 }

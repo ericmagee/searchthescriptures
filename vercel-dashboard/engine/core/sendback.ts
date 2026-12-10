@@ -323,6 +323,24 @@ export function syncResultTrailerLine(
 }
 
 /**
+ * Wave M (`BUG-TS11-GATE-STALE-LINES` / `sol 1398` D3-D6):
+ * When a judge emits a collision `CHANGE TO:` line carrying two or more `-- GROUND:` markers,
+ * preserve 100% of the judge's prose verbatim while collapsing each subsequent duplicate
+ * `-- GROUND:` separator into `; ` (or ` ` immediately after terminal punctuation).
+ */
+export function collapseDuplicateGroundMarkers(line: string): string {
+  const s = String(line || '');
+  if (!/\bD\d+\s+vs\.?\s+C\d+\b/i.test(s)) return s;
+  let seen = 0;
+  return s.replace(/(\s*)(?:--|\u2014|\u2013)\s*GROUND\s*:\s*/gi, (match, _ws, offset: number, full: string) => {
+    seen++;
+    if (seen === 1) return match;
+    const before = full.slice(0, offset).trimEnd();
+    return /[.;:!?]$/.test(before) ? ' ' : '; ';
+  });
+}
+
+/**
  * Deterministic Send-Back applier (`sbApply`): unwraps raw judgment text, applies CHANGE
  * items cleanly with normalized line matching and chained rewrites, optionally syncs the
  * RESULT / STANDING trailer (Rev 42 `bug45137_2`), and reports NOT APPLIED or RESULT DIFFERS.
@@ -361,9 +379,11 @@ export function sbApply(
   const ordered = ch0.filter(x => !x.forced_add).concat(ch0.filter(x => x.forced_add));
 
   for (const x of ordered) {
-    const to = one(String(x.to ?? '').replace(/\\+"/g, '"'))
-      .replace(/^["\u201c]+([\s\S]*?)["\u201d]+$/, '$1')
-      .trim();
+    const to = collapseDuplicateGroundMarkers(
+      one(String(x.to ?? '').replace(/\\+"/g, '"'))
+        .replace(/^["\u201c]+([\s\S]*?)["\u201d]+$/, '$1')
+        .trim(),
+    );
     if (!to) {
       issues.push({
         sid: x.sid,
@@ -655,6 +675,7 @@ export function classifySendBackEvictionTier(
   if (
     r === 'E-RES' ||
     kind === 'RESULT DIFFERS' ||
+    r === 'E-TALLY' ||
     r === 'E-CHAIN' ||
     r === 'E-REVCLOSE' ||
     r === 'E-L2G' ||

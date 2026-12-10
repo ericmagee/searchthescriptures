@@ -2723,6 +2723,7 @@ export async function stageEnforcers(
   cp: DebateCheckpoint,
   transports?: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
+  // Delegates to runJudgeEnforcerForSeats (primary -> enforcer2 failover chain).
   const enfRes = await runJudgeEnforcerForSeats(cp, cp.panel_judgments, transports, 'panel', 'PANEL');
   return {
     ...cp,
@@ -2807,7 +2808,14 @@ async function runSeatSendBackOnly(
     conv_id: cacheKey,
     messages: sbMessages,
   });
-  logSlotProgress(`${stagePrefix}_SENDBACK`, outcome.seat, 'sendback', Date.now() - sbT0, true, `items=${sbBuilt.items.length}`);
+  logSlotProgress(
+    `${stagePrefix}_SENDBACK`,
+    outcome.seat,
+    'sendback',
+    Date.now() - sbT0,
+    true,
+    `items=${sbBuilt.items.length} finish=${sbRes.finish_reason || 'unknown'}`,
+  );
   costs.push(toCallCostEntry(`${stagePrefix}_SENDBACK`, outcome.seat, outcome.api_model, sbRes));
 
   return {
@@ -2817,6 +2825,8 @@ async function runSeatSendBackOnly(
       sb_reply: sbRes.text,
       sb_messages: sbMessages,
       tail,
+      sb_finish_reason: sbRes.finish_reason ?? sbRes.normalized_finish_reason ?? null,
+      sb_output_tokens: sbRes.completion_tokens ?? sbRes.call_cost?.o ?? null,
     },
     costs,
     itemsSent: sbBuilt.items.length,
@@ -2885,6 +2895,31 @@ async function runSeatRereadAndGateFromPending(
   const extraGateItems: Array<Omit<GateItemSpec, 'gid'>> = [];
   const enfChain = resolveEnforcerFailoverChain(cp);
   const enf = enfChain[0] || cp.seats?.enforcer || null;
+  // Wave M (`WALL-15067 P4` / `B2`): record exact `finish_reason` telemetry in `debate_enforcer_log`
+  // whenever a judge answers fewer send-back items than sent (e.g. `qwen4max` `1/23` answered on Run 11)
+  // or whenever `sb_finish_reason` indicates truncation (`length`/`max_tokens`).
+  const answeredSbCount = pending.sb_items.filter(it => Boolean(parsedSb[it.sid])).length;
+  const sbFin = pending.sb_finish_reason ? String(pending.sb_finish_reason) : null;
+  const isTruncFin = Boolean(sbFin && /^(?:length|max_tokens|incomplete)$/i.test(sbFin));
+  if (
+    pending.sb_items.length > 0 &&
+    (answeredSbCount < pending.sb_items.length || isTruncFin) &&
+    sbFin
+  ) {
+    extraLogs.push({
+      run_token: cp.run_token,
+      seat: outcome.seat,
+      seat_role: seatRole,
+      judge_model: outcome.api_model,
+      kind: 'send_back',
+      rule: 'E-SB-FIN',
+      item: 'SENDBACK',
+      flagged_line: null,
+      cure_status: 'RECORD-ONLY',
+      cure_reason: `send-back reply answered ${answeredSbCount}/${pending.sb_items.length} items (finish_reason=${sbFin}${pending.sb_output_tokens != null ? `, output_tokens=${pending.sb_output_tokens}` : ''}, reply_chars=${String(pending.sb_reply || '').length})`,
+      at: new Date().toISOString(),
+    });
+  }
   if (changedItems.length > 0 && enf && transports) {
     // Extract judge's POINTS AT ISSUE entries (`pkgREC`, ASK 515) for matching pairs/points
     const pointsAtIssueLines: string[] = [];
@@ -3174,7 +3209,14 @@ async function runSeatRereadAndGateFromPending(
     } catch (err) {
       throw attachPartialCosts(err, costs);
     }
-    logSlotProgress(`${stagePrefix}_GATE`, outcome.seat, 'gate', Date.now() - gT0, true, `items=${preGate.gate_items.length}`);
+    logSlotProgress(
+      `${stagePrefix}_GATE`,
+      outcome.seat,
+      'gate',
+      Date.now() - gT0,
+      true,
+      `items=${preGate.gate_items.length} finish=${gateRes.finish_reason || 'unknown'}`,
+    );
     costs.push(toCallCostEntry(`${stagePrefix}_GATE`, outcome.seat, outcome.api_model, gateRes));
     thread = [...gateMessages, { role: 'assistant', content: gateRes.text }];
     const postGate = runRereadAndGate(

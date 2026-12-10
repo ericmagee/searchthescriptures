@@ -485,7 +485,7 @@ async function main(): Promise<void> {
   console.log('\n5. Target 5 (F1): Judge Prompt Line 2 Exact 08.0/rd386 Alignment & Rulings 382/383');
   {
     const hasHeldRule = PANEL_JUDGE_SYS_BASE.includes(
-      'HELD gives DEFENDER WINS when CHALLENGE STANDING is not SELF-SUPPORTED or at least one collision is graded CHALLENGER LINK BROKEN; every other HELD case gives UNDERDETERMINED; and when at least one collision line is read, every one read is graded, none reads LINK BROKEN, and both standings and both conceded counts are equal, the RESULT is UNDERDETERMINED (a tie is not a HELD).',
+      "HELD gives DEFENDER WINS when CHALLENGE STANDING is not SELF-SUPPORTED or at least one collision is graded CHALLENGER LINK BROKEN. When HELD stands on an unbroken tied seat (0 broken links, equal standings and equal conceded counts, KEYSTONE: STANDS, and WHICH HOLDS: DEFENDER), the defender's chain survived the challenger's chain-breaking burden (Commitment 8): ROUND TALLY confirms DEFENDER WINS whenever DEFENDER >= CHALLENGER (including 0-0 or all SPLIT, because WHICH HOLDS: DEFENDER is that seat's deciding vote); if CHALLENGER > DEFENDER while KEYSTONE reads STANDS, write UNDERDETERMINED (because a RESULT against the defender still requires KEYSTONE: BROKEN, and contradicting your own CHALLENGER > DEFENDER tally violates Commitment 17 -- reconcile your keystone/collision grades or tally before closing). Every other HELD case gives UNDERDETERMINED.",
     );
     const panelNeutral =
       !/\bDG-\d+\b/i.test(PANEL_JUDGE_SYS_BASE) &&

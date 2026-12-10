@@ -561,12 +561,23 @@ export function toCallCostEntry(
     cache_write_tokens?: number;
     cost_usd?: number;
     response_id?: string | null;
+    finish_reason?: string | null;
+    normalized_finish_reason?: string | null;
     call_cost?: CallCostEntry;
   },
 ): CallCostEntry {
+  const fin =
+    res.call_cost?.finish_reason ?? res.finish_reason ?? res.normalized_finish_reason ?? null;
   if (res.call_cost) {
     const numK = typeof res.call_cost.k === 'number' && Number.isFinite(res.call_cost.k) ? res.call_cost.k : 0;
-    return { ...res.call_cost, stage, seat, n: res.call_cost.n || stage, k: numK };
+    return {
+      ...res.call_cost,
+      stage,
+      seat,
+      n: res.call_cost.n || stage,
+      k: numK,
+      ...(fin ? { finish_reason: fin } : {}),
+    };
   }
   return {
     stage,
@@ -583,6 +594,7 @@ export function toCallCostEntry(
     cr: res.cache_read_tokens || 0,
     w5: res.cache_write_tokens || 0,
     response_id: res.response_id ?? null,
+    ...(fin ? { finish_reason: fin } : {}),
   };
 }
 
@@ -641,9 +653,18 @@ export function buildDebateRowTokensPayload(
   }
 
   const collected = runCallCostsCollect({ calls: rawCalls });
-  // Wave D (`WALL-14745 P4`): preserve optional `elapsed_ms`, `reasoning_tokens`, and `grok_conv_id`
-  // from `entries` onto `pCalls` so `record_debate_row_tokens` persists them in `debate_results.call_costs`.
-  const p4MetaByKey = new Map<string, { elapsed_ms?: number | null; reasoning_tokens?: number | null; grok_conv_id?: string | null }>();
+  // Wave D (`WALL-14745 P4`) + Wave M (`WALL-15067 P4`): preserve optional `elapsed_ms`,
+  // `reasoning_tokens`, `grok_conv_id`, and `finish_reason` onto `pCalls` so
+  // `record_debate_row_tokens` persists them in `debate_results.call_costs`.
+  const p4MetaByKey = new Map<
+    string,
+    {
+      elapsed_ms?: number | null;
+      reasoning_tokens?: number | null;
+      grok_conv_id?: string | null;
+      finish_reason?: string | null;
+    }
+  >();
   for (let idx = 0; idx < (entries || []).length; idx++) {
     const e = entries[idx];
     if (!e) continue;
@@ -653,6 +674,7 @@ export function buildDebateRowTokensPayload(
       ...(e.elapsed_ms != null ? { elapsed_ms: Number(e.elapsed_ms) } : {}),
       ...(e.reasoning_tokens != null ? { reasoning_tokens: Number(e.reasoning_tokens) } : {}),
       ...(e.grok_conv_id ? { grok_conv_id: String(e.grok_conv_id) } : {}),
+      ...(e.finish_reason ? { finish_reason: String(e.finish_reason) } : {}),
     };
     if (Object.keys(meta).length > 0) {
       p4MetaByKey.set(`${n}|${numK}|${e.m || e.model || 'unknown'}`, meta);
@@ -680,6 +702,7 @@ export function buildDebateRowTokensPayload(
       if (p4.elapsed_ms != null) item.elapsed_ms = p4.elapsed_ms;
       if (p4.reasoning_tokens != null) item.reasoning_tokens = p4.reasoning_tokens;
       if (p4.grok_conv_id) item.grok_conv_id = p4.grok_conv_id;
+      if (p4.finish_reason) item.finish_reason = p4.finish_reason;
     }
     return item;
   });
@@ -1529,6 +1552,9 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         delete mergedJson.continuationToken;
         const callCost = extractCallCostEntry('gemini', req, mergedJson);
         callCost.elapsed_ms = Math.max(0, Date.now() - callT0);
+        if (reduced.raw_finish_reason) {
+          callCost.finish_reason = reduced.raw_finish_reason;
+        }
         if (reduced.usageMetadata.thoughtsTokenCount) {
           callCost.reasoning_tokens = reduced.usageMetadata.thoughtsTokenCount;
         }
@@ -1570,6 +1596,9 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       const parsed = parseLiveProviderResponse(req.fam, req, json);
       if (parsed.call_cost) {
         parsed.call_cost.elapsed_ms = Math.max(0, Date.now() - callT0);
+        if (parsed.finish_reason) {
+          parsed.call_cost.finish_reason = parsed.finish_reason;
+        }
         const usageObj = (json.usage && typeof json.usage === 'object' ? json.usage : {}) as Record<string, unknown>;
         const compDet = (
           usageObj.completion_tokens_details && typeof usageObj.completion_tokens_details === 'object'
@@ -2561,7 +2590,13 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
     },
     async recordDebateRow(payload) {
       const body = 'payload' in payload && typeof payload.payload === 'object' ? payload : { payload };
-      const res = await rpcPost<{ recorded?: boolean; id?: string | number | null; debate_id?: string | number | null }>(
+      const res = await rpcPost<{
+        recorded?: boolean;
+        id?: string | number | null;
+        debate_id?: string | number | null;
+        existing?: boolean;
+        salvage_replaced?: boolean;
+      }>(
         'record_debate_row',
         body,
         true,
@@ -2573,7 +2608,12 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
           `FAIL-CLOSED: record_debate_row did not return recorded=true with a valid id: ${JSON.stringify(res).slice(0, 300)}`,
         );
       }
-      return { debate_id: id, ok: true };
+      return {
+        debate_id: id,
+        ok: true,
+        ...(typeof res.existing === 'boolean' ? { existing: res.existing } : {}),
+        ...(typeof res.salvage_replaced === 'boolean' ? { salvage_replaced: res.salvage_replaced } : {}),
+      };
     },
     async updateDebateRowPostPanel(payload) {
       try {

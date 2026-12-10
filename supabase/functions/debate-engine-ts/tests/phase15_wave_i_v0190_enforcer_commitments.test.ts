@@ -238,20 +238,25 @@ test('WI-1: Judge Enforcer carries exact verbatim operator mantra block at char 
   assert.equal(d1Sys.endsWith(EXACT_OPERATOR_ANCHOR_LINE), true, 'actual ROUND_D1 LLM system message ends with exact anchor');
   assert.ok(!c1Sys.includes('##my mind is my own.'), 'actual ROUND_C1 plain Challenger LLM system message has 0 anchor');
 
-  // 3. Verify ZERO leakage into Panel Judge, Close Enforcer, Follow-Up Enforcer, Send-Back, or Gate prompts
+  // 3. Verify Operator Option 1 (15:51 CST) mantra coverage on Close Enforcer & Follow-Up Enforcer,
+  //    AND strict ZERO leakage into Panel Judge, Send-Back, or Gate prompts
   const panelMsgs = buildNeutralPanelJudgeMessages({ topic: 'Sample', rounds: SAMPLE_ROUNDS });
   const closeMsgs = buildCloseEnforcerMessages({ side: 'DEFENDER', rounds: SAMPLE_ROUNDS, candidates: [] });
   const fuMsgs = buildEnforcerFollowupMessages('ITEM K1.1 (K-S3):\nsample');
   const sbPrompt = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-COL', reason: 'test' }]);
   const gatePrompt = buildGateUserPrompt([{ gid: 'G1', kind: 'K-G', src: 'E-GATE', why: 'test' }], false);
   for (const [name, txt] of [
+    ['CLOSE_ENFORCER_SYS', CLOSE_ENFORCER_SYS],
+    ['closeMsgs[0]', closeMsgs[0].content],
+    ['ENFORCER_FOLLOWUP_SYS', ENFORCER_FOLLOWUP_SYS],
+    ['fuMsgs[0]', fuMsgs[0].content],
+  ]) {
+    assert.equal(txt.startsWith(EXACT_ENFORCER_MANTRA_BLOCK + '\n\n'), true, `${name} must start with exact verbatim operator mantra block (Operator Option 1, 15:51 CST)`);
+  }
+  for (const [name, txt] of [
     ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
     ['PANEL_JUDGE_SYS_BASE', PANEL_JUDGE_SYS_BASE],
     ['panelMsgs', panelMsgs.map(m => m.content).join('\n')],
-    ['CLOSE_ENFORCER_SYS', CLOSE_ENFORCER_SYS],
-    ['closeMsgs', closeMsgs.map(m => m.content).join('\n')],
-    ['ENFORCER_FOLLOWUP_SYS', ENFORCER_FOLLOWUP_SYS],
-    ['fuMsgs', fuMsgs.map(m => m.content).join('\n')],
     ['sbPrompt', sbPrompt],
     ['gatePrompt', gatePrompt],
   ]) {

@@ -30,7 +30,13 @@ import {
   stageScorePanel,
   stageSendbackRereadGate,
 } from './stages_panel.ts';
-import { runFailureSalvage, stageEarlySave, stagePersistAndDrive } from './stages_persist.ts';
+import {
+  resolveStageErrorEngine,
+  runFailureSalvage,
+  stageEarlySave,
+  stagePersistAndDrive,
+} from './stages_persist.ts';
+export { resolveStageErrorEngine };
 import {
   stageGrounding,
   stagePrePanelAssumeAndSyn,
@@ -386,7 +392,7 @@ export async function stepDebate(
         await transports.db.recordDebateError({
           workflow_id: 'debate-engine-ts',
           execution_id: cp.run_token,
-          engine: cp.request?.challenger?.engine || cp.request?.defender?.engine || 'debate-engine-ts',
+          engine: resolveStageErrorEngine(cp, String(current)),
           node_name: String(current),
           error_message: msg,
           error_detail: err instanceof Error && err.stack ? err.stack.slice(0, 4000) : null,

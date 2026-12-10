@@ -76,16 +76,17 @@ function listRuntimeTsFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test('WL-A0 (Wave L v0.21.0): SERVICE_VERSION is 0.21.0, /api/debate/health matches, 44/44 Vercel mirror byte-identical, plain csys & operator anchors locked', async () => {
-  assert.equal(SERVICE_VERSION, '0.21.0');
+test('WL-A0 (Wave L v0.21.0+): SERVICE_VERSION >= 0.21.0, /api/debate/health matches, 44/44 Vercel mirror byte-identical, plain csys & operator anchors locked', async () => {
+  const [maj, min] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(maj > 0 || min >= 21, `expected SERVICE_VERSION >= 0.21.0, got ${SERVICE_VERSION}`);
   const resp = await handleRequest(new Request('https://example.test/api/debate/health'), {
     engineSha: 'wave-l-v0210-offline-sha',
   });
   assert.equal(resp.status, 200);
   const json = (await resp.json()) as { ok: boolean; service_version: string; engine_sha: string };
   assert.equal(json.ok, true);
-  assert.equal(json.service_version, '0.21.0');
-  assert.equal(resp.headers.get('x-service-version'), '0.21.0');
+  assert.equal(json.service_version, SERVICE_VERSION);
+  assert.equal(resp.headers.get('x-service-version'), SERVICE_VERSION);
 
   const built = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
@@ -673,8 +674,8 @@ test('WL-A8 (resend_reasons + WALL-14960 L1): stageSingleRoundRetry persists [AU
 // 4. BUG-TS7-GROK-CACHE residual (orchestrator/stages_rounds.ts)
 // ---------------------------------------------------------------------------
 
-test('WL-A9 (BUG-TS7-GROK-CACHE residual): 3_000ms settle delay for Grok Copy 2 ONLY + byte-identical msg[0..2] & x-grok-conv-id across DEF, CHAL, and JUDGE_CONTRADICTION', async () => {
-  assert.equal(DEFAULT_GROK_CLOSE_CHAL_SETTLE_DELAY_MS, 3_000);
+test('WL-A9 (BUG-TS7-GROK-CACHE residual): 15_000ms settle delay for Grok Copy 2 ONLY + byte-identical msg[0..2] & x-grok-conv-id across DEF, CHAL, and JUDGE_CONTRADICTION', async () => {
+  assert.equal(DEFAULT_GROK_CLOSE_CHAL_SETTLE_DELAY_MS, 15_000);
 
   const enf1 = makeSeat('sol62', 'openai', 'openai/gpt-6.2-sol');
   const enf2Grok = makeSeat('grok', 'grok', 'x-ai/grok-4.7');
@@ -716,14 +717,14 @@ test('WL-A9 (BUG-TS7-GROK-CACHE residual): 3_000ms settle delay for Grok Copy 2 
   // Step 1: PRE_PANEL_CLOSE_DEF
   const afterDef = await stagePrePanelCloseDef(cpBase, mock);
 
-  // Step 2: PRE_PANEL_CLOSE_CHAL with Grok Copy 2 -> sleepFn called ONCE with 3_000ms
+  // Step 2: PRE_PANEL_CLOSE_CHAL with Grok Copy 2 -> sleepFn called ONCE with 15_000ms
   const grokDelays: number[] = [];
   await stagePrePanelCloseChal(afterDef, mock, {
     sleepFn: async ms => {
       grokDelays.push(ms);
     },
   });
-  assert.deepEqual(grokDelays, [3_000], 'Grok Copy 2 must settle 3_000ms before CLOSE_ENFORCER_CHAL_COPY2');
+  assert.deepEqual(grokDelays, [15_000], 'Grok Copy 2 must settle 15_000ms before CLOSE_ENFORCER_CHAL_COPY2');
 
   // Step 2b: Non-Grok Copy 2 (Anthropic) -> ZERO settle delay
   const nonGrokDelays: number[] = [];

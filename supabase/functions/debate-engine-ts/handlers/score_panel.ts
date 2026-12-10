@@ -78,9 +78,15 @@ function seatBrokenYieldsChallengerWin(j: PanelSeatScoreInput): boolean {
 }
 
 /**
- * Live `LIB[1286]` `rd386` per-seat outcome word for HELD seats:
- * when `engine_result_word` is supplied, requires `'DEFENDER WINS'`; when omitted,
- * preserves the backward-compatible `true` fallback (see `PanelSeatScoreInput.engine_result_word`).
+ * Live `LIB[1286]` `rd386` + Wave M Part B (`WALL-15080 3b & 4(i)` Option A) per-seat outcome word
+ * for HELD seats:
+ * - When `engine_result_word` is supplied (authoritative `ert386`/`rd386` output), requires
+ *   `'DEFENDER WINS'` (so Option A `c > d` Commitment 17 mismatches, `BAR` overrides, and
+ *   missing `WHICH HOLDS: DEFENDER` seats stay `UNDERDETERMINED`; `HELD` seats never yield
+ *   `CHALLENGER WINS`, preserving `ASK 586` Keystone Lock & `ASK 488`).
+ * - When `engine_result_word` is omitted, an unbroken `0v0` `SELF-SUPPORTED` vs `SELF-SUPPORTED`
+ *   `HELD` seat yields `DEFENDER WINS` (`true`), while `ds !== 'SELF-SUPPORTED'` or `dc > 0 && dc >= cc`
+ *   (e.g. `1v1` `PROP-DEPENDENT` tie) still yields `UNDERDETERMINED` (`false`).
  */
 function seatHeldYieldsDefenderWin(j: PanelSeatScoreInput): boolean {
   const ew = normEngineWord(j.engine_result_word);
@@ -89,11 +95,12 @@ function seatHeldYieldsDefenderWin(j: PanelSeatScoreInput): boolean {
   const cs = String(j.challenge_standing || '').trim().toUpperCase();
   const dc = Number(j.conceded_links || 0);
   const cc = Number(j.challenger_conceded_links || 0);
-  // KB-0030 / LIB[1286] rd386 parity when engine_result_word is omitted:
-  // 0v0 SELF-SUPPORTED vs SELF-SUPPORTED (or non-SELF-SUPPORTED defense / dc >= cc) yields UNDERDETERMINED.
   if (ds && ds !== 'SELF-SUPPORTED') return false;
-  if (ds === 'SELF-SUPPORTED' && cs === 'SELF-SUPPORTED' && dc === 0 && cc === 0) return false;
   if (dc > 0 && dc >= cc) return false;
+  // Unbroken 0v0 HELD (SELF-SUPPORTED vs SELF-SUPPORTED) yields DEFENDER WINS under Wave M Part B
+  // Option A + Commitment 8 chain-breaking burden (WALL-15080 3b & 4(i)); non-SELF-SUPPORTED or
+  // dc > 0 symmetric ties remain UNDERDETERMINED above.
+  if (ds === 'SELF-SUPPORTED' && cs === 'SELF-SUPPORTED' && dc === 0 && cc === 0) return true;
   return true;
 }
 

@@ -4,12 +4,12 @@ export const ENF_RIGHT_WORDS =
   'MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND';
 
 export const RX_ENF = new RegExp(
-  `^ENFORCER\\s*:\\s*(?:(?:ITEM|ANSWER|ID)\\s+)?([BVKYHZPRS]\\d+(?:\\.\\d+)?)(?:\\s*(?:\\(\\s*[A-Za-z][\\w.-]*\\s*\\)|,\\s*[A-Za-z][\\w.-]*))?\\s*(?:--|—|–|-)\\s*(AGREE|DISAGREE|NO ANSWER)\\s*(?:--|—|–|-)?\\s*(?:RIGHT\\s*:\\s*(${ENF_RIGHT_WORDS})\\s*(?:--|—|–|-)?)?\\s*(.*)$`,
+  `^ENFORCER\\s*:\\s*(?:(?:ITEM|ANSWER|ID)\\s+)?([BVKYHZPRST]\\d+(?:\\.\\d+)?)(?:\\s*(?:\\(\\s*[A-Za-z][\\w.-]*\\s*\\)|,\\s*[A-Za-z][\\w.-]*))?\\s*(?:--|—|–|-)\\s*(AGREE|DISAGREE|NO ANSWER)\\s*(?:--|—|–|-)?\\s*(?:RIGHT\\s*:\\s*(${ENF_RIGHT_WORDS})\\s*(?:--|—|–|-)?)?\\s*(.*)$`,
   'i',
 );
 
 export const RX_SEAT_FIRST =
-  /^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*\(\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRS]\d+(?:\.\d+)?)\s*\)\s*((?:--|—|–|-)[\s\S]*)$/i;
+  /^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*\(\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRST]\d+(?:\.\d+)?)\s*\)\s*((?:--|—|–|-)[\s\S]*)$/i;
 
 export const RX_SEAT_ONLY = new RegExp(
   `^ENFORCER\\s*:\\s*(?:(?:JUDGE|SEAT)\\s+)?([A-Za-z][\\w.-]*)\\s*(?:--|—|–|-)\\s*(AGREE|DISAGREE|NO ANSWER)\\s*(?:--|—|–|-)?\\s*(?:RIGHT\\s*:\\s*(${ENF_RIGHT_WORDS})\\s*(?:--|—|–|-)?)?\\s*(.*)$`,
@@ -77,7 +77,7 @@ export function eplOk(ids: EnforcerItemMeta[] | undefined): boolean {
 export function normalizeSeatFirstLine(rawLine: string): { line: string; flipped: boolean } {
   const cleaned = rawLine.replace(/[*_`]+/g, '').trim();
   const sf = cleaned.match(RX_SEAT_FIRST);
-  if (sf && !/^[BVKYHZPRS]\d/i.test(sf[1])) {
+  if (sf && !/^[BVKYHZPRST]\d/i.test(sf[1])) {
     return { line: 'ENFORCER: ' + sf[2] + ' (' + sf[1] + ') ' + sf[3], flipped: true };
   }
   return { line: cleaned, flipped: false };
@@ -132,7 +132,7 @@ export function parseResendV1Replies(
         continue;
       }
       const s = t.match(RX_SEAT_ONLY);
-      if (s && !/^[BVKYHZPRS]\d/i.test(s[1])) sk.push(s);
+      if (s && !/^[BVKYHZPRST]\d/i.test(s[1])) sk.push(s);
     }
     if (sk.length) {
       const ids = (batches[i] || {}).ids || [];
@@ -217,7 +217,7 @@ export function parseEs2Replies(
         continue;
       }
       const s = __t.match(RX_SEAT_ONLY);
-      if (s && !/^[BVKYHZPRS]\d/i.test(s[1])) sk.push(s);
+      if (s && !/^[BVKYHZPRST]\d/i.test(s[1])) sk.push(s);
     }
     if (sk.length) {
       const ids = (s2Batches[ci] || {}).ids || [];

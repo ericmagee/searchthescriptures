@@ -262,6 +262,9 @@ export interface PendingSendbackSeatResult {
   sb_reply: string;
   sb_messages: Array<{ role: string; content: string }>;
   tail: string;
+  /** Wave M (`WALL-15067 P4` / `B2`): provider `finish_reason` and output tokens of the send-back call. */
+  sb_finish_reason?: string | null;
+  sb_output_tokens?: number | null;
 }
 
 export interface JudgeSeatOutcome {
@@ -322,6 +325,8 @@ export interface CallCostEntry {
   elapsed_ms?: number | null;
   reasoning_tokens?: number | null;
   grok_conv_id?: string | null;
+  /** Wave M (`WALL-15067 P4` / `B2`): provider `finish_reason` persisted in `debate_results.call_costs`. */
+  finish_reason?: string | null;
 }
 
 export interface EnforcerLogEntry {
@@ -614,7 +619,12 @@ export interface DbTransport {
     rounds: DebateRoundsMap;
     judgments: JudgeSeatOutcome[];
   } | null>;
-  recordDebateRow(payload: Record<string, unknown>): Promise<{ debate_id: string | number; ok?: boolean }>;
+  recordDebateRow(payload: Record<string, unknown>): Promise<{
+    debate_id: string | number;
+    ok?: boolean;
+    existing?: boolean;
+    salvage_replaced?: boolean;
+  }>;
   /** Wave B (`BUG-TS4-8`, v2 `WALL-14689` `(c)`): updates post-panel `debate_results` columns (chain marks, `conceded_split`, `independent_verdict_raw`, `judge_model`, final `review_notes`) when `debate_id` was created at `EARLY_SAVE`. Leaves `citation_block` solely to `derive_debate_outcome`. */
   updateDebateRowPostPanel?(payload: {
     p_debate_id: string | number;

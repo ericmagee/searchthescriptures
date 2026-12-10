@@ -2357,6 +2357,10 @@ export function auditSynthesisChecksSK(
     s
       .toLowerCase()
       .replace(/[\[\]"'\u2018\u2019\u201c\u201d]/g, '')
+      // Wave M (`BUG-TS9-SI-FP` residual): normalize punctuation immediately following a
+      // chapter:verse reference (e.g. DR3 `1 Corinthians 11:8: "For the man..."` vs CR3/synthesis
+      // `1 Corinthians 11:8 "For the man..."`) so identical verse citations match both sides.
+      .replace(/(\b\d{1,3}:\d{1,3}(?:-\d{1,3})?)\s*[:;,-]+(?=\s)/g, '$1')
       .replace(/\s+/g, ' ')
       .trim()
       .replace(/[.,;:!?]+$/g, '')
@@ -2367,6 +2371,8 @@ export function auditSynthesisChecksSK(
     /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|against|by|from|in|of|to)\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b/gi;
   const verseBeforeQuoteRe = /\b\d+:\d+\s*[:,-]?\s*$/;
   const verseAfterQuoteRe = /^\s*\(\s*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+/;
+  const quoteStartsWithVerseRefRe =
+    /^(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}\b/;
   const directRoundOwnerRe = /\b(defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\s+R[1-4](?:\s*#\d+)?\s*(?::|\()\s*$/i;
   const speakerVerbRe =
     /\b(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b[^.\n]{0,45}\b(?:said|says|wrote|writes|claimed|claims|answered|answers|quoted|quotes|asserted|asserts|stated|states|replied|replies|argued|argues|formulation|own\s+r[1-4])\b/i;
@@ -2449,7 +2455,9 @@ export function auditSynthesisChecksSK(
       const afterQuote = l.slice(qEnd, Math.min(l.length, qEnd + 60));
       const localClause = beforeQuote.split(/(?:\.["\u201d]?\s+|;\s+|\|\s+|\[L[1-4]\])/).pop() || beforeQuote;
       const isBareVerseCitation =
-        (verseBeforeQuoteRe.test(localClause) || verseAfterQuoteRe.test(afterQuote)) &&
+        (verseBeforeQuoteRe.test(localClause) ||
+          verseAfterQuoteRe.test(afterQuote) ||
+          quoteStartsWithVerseRefRe.test(q)) &&
         !speakerVerbRe.test(localClause);
       const directOwnerMatch = localClause.match(directRoundOwnerRe);
       const directOwnerSide: 'DEFENDER' | 'CHALLENGER' | null = directOwnerMatch
@@ -5027,7 +5035,9 @@ export async function stagePrePanelCloseDef(
   };
 }
 
-export const DEFAULT_GROK_CLOSE_CHAL_SETTLE_DELAY_MS = 3_000;
+// Wave M (`#2494` Grok cache forensics): 15s settle window accommodates xAI async KV-cache
+// replication on ~91k-token shared close-enforcer prefixes while keeping step latency ~195s / 720s.
+export const DEFAULT_GROK_CLOSE_CHAL_SETTLE_DELAY_MS = 15_000;
 
 /**
  * Wave C Stage 9c (`PRE_PANEL_CLOSE_CHAL`): runs dual-family Challenger `Close Enforcer`
@@ -5112,9 +5122,9 @@ export async function stagePrePanelCloseChal(
 
     const runChalCopy = async (seatCfg: typeof enfSeat, isCopy2: boolean, temp: number) => {
       if (isCopy2 && seatCfg.fam === 'grok' && grokSettleDelayMs > 0) {
-        // Wave L (`BUG-TS7-GROK-CACHE` residual): allow xAI's async KV prefix cache ~4.5s total
-        // settle window after `CLOSE_ENFORCER_COPY2` before firing `CLOSE_ENFORCER_CHAL_COPY2`
-        // with the identical `x-grok-conv-id` and byte-identical `msg[0..2]` prefix.
+        // Wave M (`#2494` Grok cache forensics): allow xAI's async KV prefix cache a 15s
+        // settle window for ~91k-token prompts after `CLOSE_ENFORCER_COPY2` before firing
+        // `CLOSE_ENFORCER_CHAL_COPY2` with identical `x-grok-conv-id` and byte-identical `msg[0..2]`.
         await sleepFn(grokSettleDelayMs);
       }
       const tag = isCopy2 ? 'close_enforcer_c2' : 'close_enforcer';

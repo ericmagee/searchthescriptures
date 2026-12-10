@@ -278,6 +278,26 @@ export function runPanelPayloadsForSeat(
   for (const mk of audit.marks) {
     if (!auditMarks.includes(mk)) auditMarks.push(mk);
   }
+  // Wave M Part B: deterministic K-TALLY check (zero model call; runs only when ROUND TALLY is present)
+  const kTallyRes = checkKTally(outcome.raw_text);
+  if (kTallyRes.parsed.present && !kTallyRes.ok) {
+    for (const v of kTallyRes.violations) {
+      const dup = existingItems.some(
+        x => String(x.rule || '') === 'K-TALLY' && String(x.link || '') === v.link,
+      );
+      if (!dup) {
+        existingItems.push({
+          rule: 'K-TALLY',
+          side: 'JUDGE',
+          link: v.link,
+          line: v.line,
+          why: v.why,
+        });
+      }
+      const mk = `[AUDIT v50: DEBATE RULE VIOLATION (K-TALLY) -- ${v.link}: ${v.why}]`;
+      if (!auditMarks.includes(mk)) auditMarks.push(mk);
+    }
+  }
   if (audit.b7_hits > 0 && !auditMarks.some(m => m.includes('E-B7 hits='))) {
     auditMarks.push(`[AUDIT v50: E-B7 hits=${audit.b7_hits}]`);
   }
@@ -661,6 +681,8 @@ export function extractJudgeEnforcerItems(
         out.push({ id: `Z${++seq}.1`, seat: j.seat, rule: 'E-KEY', line: ln });
       } else if (/^RESULT\s*:/i.test(ln)) {
         out.push({ id: `R${++seq}.1`, seat: j.seat, rule: 'E-RES', line: ln });
+      } else if (/^P\d+\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||$))/i.test(ln)) {
+        out.push({ id: `T${++seq}.1`, seat: j.seat, rule: 'E-TALLY', line: ln });
       }
     }
   }
@@ -696,6 +718,7 @@ export const ENFORCER_FOUR_LAYER_RULES: ReadonlySet<string> = new Set([
   'E-HOLD',
   'E-RES',
   'E-KEY',
+  'E-TALLY',
   'E-REREAD',
 ]);
 
@@ -1205,19 +1228,32 @@ export function runEnforcerAudit(
           cureReason = `${ecw.reason}: ${hit.why}`;
         }
       }
+      // Wave M Part B (`WALL-15075`): E-TALLY structurally preserves the judge's vote -- an enforcer
+      // DISAGREE that attempts to specify `RIGHT: DEFENDER|CHALLENGER|SPLIT` (instead of `FOLLOWS |
+      // DOES NOT FOLLOW`) is held and never pushed to Send-Back.
+      let tallyVoteHeld = false;
+      if (
+        it.rule === 'E-TALLY' &&
+        hit.v === 'DISAGREE' &&
+        (/\bRIGHT\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)\b/i.test(hit.why) ||
+          (hit.right && !/^(?:FOLLOWS|DOES NOT FOLLOW)$/.test(hit.right)))
+      ) {
+        tallyVoteHeld = true;
+        cureReason = `ENFORCER HELD (E-TALLY vote-preservation, WALL-15075: use RIGHT: FOLLOWS | DOES NOT FOLLOW only, never tell a judge how to vote): ${hit.why}`;
+      }
       // Wave L v4 (`BUG-TS9-ENFORCER-FOUR-LAYERS`, WALL-15016 N2): a DISAGREE that does not prove its
       // right grade in [L1] + [L3] + [L4] (plus [L2] when present) from the quoted record and kjvMap is
       // held (same fail-safe as pkgECW) and is never pushed to Send-Back; pkgES2 only rewrites rows whose
       // reason starts `ENFORCER DISAGREE`, so it cannot resurrect an E-4L hold.
       let e4lHeld = false;
-      if (hit.v === 'DISAGREE' && roundsText && !ecwHeld && explicitItemIds.has(it.id)) {
+      if (hit.v === 'DISAGREE' && roundsText && !ecwHeld && !tallyVoteHeld && explicitItemIds.has(it.id)) {
         const e4l = checkEnforcerFourLayerDisagree(hit.why, it.rule, roundsText, opts?.kjvMap || null);
         if (!e4l.ok) {
           e4lHeld = true;
           cureReason = `${e4l.reason}: ${hit.why}`;
         }
       }
-      const heldNow = ecwHeld || e4lHeld;
+      const heldNow = ecwHeld || tallyVoteHeld || e4lHeld;
 
       // Exact Rev 49 UND.isUndBroken (`E-HOLD-UND`, `ASK 515`) & `pkgUNA` (`E-HOLD-UNA`) tagging
       const undMeta: { kind: 'E-HOLD-UND' | 'E-HOLD-UNA' } | undefined =
@@ -1584,6 +1620,8 @@ export interface PostSendBackSyncResult {
   clause_synced: boolean;
   opening_synced: boolean;
   keystone_card_synced: boolean;
+  standing_synced?: boolean;
+  result_synced?: boolean;
 }
 
 /**
@@ -1652,12 +1690,34 @@ export function staleTailWordToCount(tok: string): number | null {
   return Object.prototype.hasOwnProperty.call(STALE_TAIL_COUNT_WORDS, t) ? STALE_TAIL_COUNT_WORDS[t] : null;
 }
 
+function collectMovedConcededSidesBetweenTexts(
+  beforeText: string,
+  afterText: string,
+): Array<'DEFENDER' | 'CHALLENGER'> {
+  const sides: Array<'DEFENDER' | 'CHALLENGER'> = [];
+  const readCount = (txt: string, re: RegExp): number | null => {
+    const ln = txt.split('\n').find(l => re.test(l));
+    const m = ln ? ln.replace(/[*_`]+/g, '').match(/CONCEDED\s+LINKS\s*:\s*(\d+)/i) : null;
+    return m ? Number(m[1]) : null;
+  };
+  const oldDefN = readCount(beforeText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const newDefN = readCount(afterText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
+  if (oldDefN !== null && newDefN !== null && oldDefN !== newDefN) sides.push('DEFENDER');
+  const oldChalN = readCount(beforeText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const newChalN = readCount(afterText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
+  if (oldChalN !== null && newChalN !== null && oldChalN !== newChalN) sides.push('CHALLENGER');
+  return sides;
+}
+
 export function syncPostSendBackJudgmentLines(
   rawText: string,
   opts?: {
     movedPairs?: Array<{ pair: string; old_grade: string; new_grade: string; sid: string }>;
     movedLinks?: Iterable<string>;
+    movedConcededSides?: Iterable<'DEFENDER' | 'CHALLENGER'>;
     origVerdict?: string | null;
+    /** Wave M (`BUG-TS11-GATE-STALE-LINES`): sync standalone DEFENSE/CHALLENGE STANDING and RESULT lines against recomputed counts/rd386 (default true; pass false pre-Gate so soft E-SCK asks the judge once first). */
+    syncStandingAndResult?: boolean;
   },
 ): PostSendBackSyncResult {
   let text = String(rawText || '');
@@ -1667,6 +1727,10 @@ export function syncPostSendBackJudgmentLines(
   let clauseSynced = false;
   let openingSynced = false;
   let keystoneCardSynced = false;
+  let standingSynced = false;
+  let resultSynced = false;
+  const doSyncStandingAndResult = opts?.syncStandingAndResult !== false;
+  const movedConcededSides = new Set<'DEFENDER' | 'CHALLENGER'>(opts?.movedConcededSides || []);
 
   const movedPairs = opts?.movedPairs || [];
   // Wave K v3 (`WALL-14956 N1`): track links actually moved off BROKEN/UNEXHIBITED by send-back,
@@ -1773,8 +1837,11 @@ export function syncPostSendBackJudgmentLines(
     //    MEANS [DR*] / ANSWER [CR*] breaks DEFENDER; MEANS [CR*] / ANSWER [DR*] breaks CHALLENGER;
     //    retract whenever actual pair grade disagrees with the FORCED line's target broken side!)
     const parsedRetForced = parseRetractedForcedLine(clean);
-    if (parsedRetForced) {
-      const rfm = clean.match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    const pkgRcdRetForced = !parsedRetForced
+      ? clean.match(/^RETRACTED\s*:\s*FORCED\s+(D\d+)\s+vs\.?\s+(C\d+)\s*\(/i)
+      : null;
+    if (parsedRetForced || pkgRcdRetForced) {
+      const rfm = pkgRcdRetForced || clean.match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
       if (rfm) {
         const dId = rfm[1].toUpperCase();
         const cId = rfm[2].toUpperCase();
@@ -2051,6 +2118,7 @@ export function syncPostSendBackJudgmentLines(
     line: string,
     sideFilter: 'DEFENDER' | 'CHALLENGER' | 'BOTH',
     chainMarkSide?: 'DEFENDER' | 'CHALLENGER',
+    implicitLinkId?: string,
   ): string | null => {
     if (/\[superseded\s+after\s+send-back\s+recompute/i.test(line)) return null;
     if (
@@ -2081,24 +2149,31 @@ export function syncPostSendBackJudgmentLines(
       }
     };
 
-    // Split into clause segments (including concessive `, although/though/while/whereas/yet/but`)
+    // Split into clause segments (including concessive `, although/though/while/whereas/yet/but` and `even though`)
     // so negated assertions (`neither withdrawn nor broken`, `does not refute`) never mask a trailing stale break clause
     // and unrelated healthy links in earlier clauses are never tagged.
-    const clauses = clean.split(/[.;]|--|\u2014|,\s*(?=(?:although|though|while|whereas|yet|but)\b)/i);
+    const clauses = clean.split(
+      /[.;]|--|\u2014|,\s*(?=(?:even\s+though|although|though|while|whereas|yet|but)\b)|\s+(?=even\s+though\b)/i,
+    );
     for (const cl of clauses) {
-      // Wave L Item 7 (BUG-TS9-STALE-TAIL): also catch noun-phrase failure tails such as
-      // `D6's collision failure does not change ...` (ergo 1392 L164).
+      // Wave L Item 7 (BUG-TS9-STALE-TAIL) + Wave M (BUG-TS11-GATE-STALE-LINES): catch noun-phrase
+      // failure tails (`D6's collision failure`) and whole-chain exclusion tails (`the chain is
+      // excluded at its collisions`, qwen4max 1397 L158) as well as `broken at its own collision` (L149).
+      const hasWholeChainExcluded =
+        /\b(?:(?:the\s+)?chain\s+is\s+)?excluded\s+at\s+(?:its|the)\s+collisions?\b/i.test(cl);
       const hasFailVerb =
-        /\b(?:breaks?(?:\s+at\s+(?:the\s+)?collision)?|is\s+broken|broken\s+at\s+(?:the\s+)?collision|loses?\s+on|fit\s+fails?|fails?\s+at\s+(?:the\s+)?collision|proposed\s+proof\s+fails?)\b/i.test(
+        /\b(?:breaks?(?:\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?)?|is\s+broken|broken\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|loses?\s+on|fit\s+fails?|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|proposed\s+proof\s+fails?)\b/i.test(
           cl,
-        ) || STALE_TAIL_NOUN_FAILURE_RE.test(cl);
+        ) ||
+        hasWholeChainExcluded ||
+        STALE_TAIL_NOUN_FAILURE_RE.test(cl);
       if (!hasFailVerb) continue;
       // Concessive `does not change/alter/affect ...` keeps the failure note asserted, so it is not a
       // negation of the failure (ergo 1392 L164). `no <rule/collision> ... breaks` IS a negation
       // (ergo 1392 L15 `so no collision or conceded-link rule breaks the keystone`).
       const negScan = cl.replace(STALE_TAIL_CONCESSIVE_RE, ' ');
       if (
-        /\b(?:neither|nor|does\s+not|do\s+not|did\s+not|cannot|not\s+broken|not\s+refuted|fails?\s+to\s+break|unrefuted|survives?)\b/i.test(
+        /\b(?:neither|nor|does\s+not|do\s+not|did\s+not|cannot\s+(?:break|refute|overturn|defeat|exclude|invalidate|undermine)|not\s+broken|not\s+excluded|not\s+refuted|fails?\s+to\s+break|unrefuted|survives?)\b/i.test(
           negScan,
         ) ||
         STALE_TAIL_NO_SUBJECT_NEGATION_RE.test(negScan)
@@ -2108,14 +2183,39 @@ export function syncPostSendBackJudgmentLines(
       for (const lm of cl.matchAll(/\b([DC]\d+)\b/gi)) {
         checkLinkId(lm[1]);
       }
-      // Also catch `"although its fit fails at the collision"` when the link ID appeared in the preceding clause
-      if (staleRefs.length === 0 && /\b(?:its\s+fit\s+fails?|fails?\s+at\s+(?:the\s+)?collision|breaks?\s+at\s+(?:the\s+)?collision)\b/i.test(cl)) {
+      // Also catch `"although its fit fails at the collision"` / `"even though its temporal reconciliation fails at collision P6"`
+      // when the link ID appeared in the preceding clause
+      if (staleRefs.length === 0 && /\b(?:its\s+fit\s+fails?|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|breaks?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?)\b/i.test(cl)) {
         const lineIds = [...clean.matchAll(/\b([DC]\d+)\b/gi)].map(m => m[1].toUpperCase());
         const filteredIds = lineIds.filter(id =>
           sideFilter === 'DEFENDER' ? id.startsWith('D') : sideFilter === 'CHALLENGER' ? id.startsWith('C') : true,
         );
         if (filteredIds.length === 1) {
           checkLinkId(filteredIds[0]);
+        }
+      }
+      // Wave M (`BUG-TS11-GATE-STALE-LINES`): on `RULING -- KEYSTONE D<n> -- STANDS` CLAIM lines
+      // that say `"the conclusion link is ... broken at its own collision"` without repeating `D<n>`,
+      // bind the keystone link ID from the card header (`qwen4max 1397` L149).
+      if (staleRefs.length === 0 && implicitLinkId) {
+        checkLinkId(implicitLinkId);
+      }
+      // Wave M (`BUG-TS11-GATE-STALE-LINES`): on CHAIN MARK lines asserting `"the chain is excluded
+      // at its collisions"` (`qwen4max 1397` L158), bind all cleared movedLinks on that side when
+      // no link on that side remains broken/withdrawn.
+      if (staleRefs.length === 0 && chainMarkSide && hasWholeChainExcluded) {
+        const sidePrefix = chainMarkSide === 'DEFENDER' ? 'D' : 'C';
+        const sortedMoved = [...movedLinks]
+          .filter(id => id.startsWith(sidePrefix))
+          .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+        const anySideStillBroken = sortedMoved.some(id => {
+          const g = getLinkActualGrade(id);
+          return sidePrefix === 'D'
+            ? g === 'DEFENDER LINK BROKEN' || g === 'WITHDRAWN'
+            : g === 'CHALLENGER LINK BROKEN';
+        });
+        if (!anySideStillBroken) {
+          for (const id of sortedMoved) checkLinkId(id);
         }
       }
     }
@@ -2162,11 +2262,13 @@ export function syncPostSendBackJudgmentLines(
         clean,
       )
     ) {
+      const rKeyM = clean.match(/RULING\s*(?:--|\u2014|\u2013|:)\s*KEYSTONE\s+(D\d+)\b/i);
+      const rKeyId = rKeyM ? rKeyM[1].toUpperCase() : undefined;
       for (let j = idx + 1; j < textLines.length && j <= idx + 5; j++) {
         const subClean = textLines[j].replace(/[*_`]+/g, '').trim();
         if (!subClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(subClean)) break;
         if (/^CLAIM\s*:/i.test(subClean)) {
-          const markedClaim = markSupersededStaleLinkTail(textLines[j], 'DEFENDER');
+          const markedClaim = markSupersededStaleLinkTail(textLines[j], 'DEFENDER', undefined, rKeyId);
           if (markedClaim) {
             textLines[j] = markedClaim;
             updatedCards++;
@@ -2207,6 +2309,60 @@ export function syncPostSendBackJudgmentLines(
       keystoneCardSynced = true;
       updatedCards++;
     }
+  }
+
+  // 4b. Wave M (`BUG-TS11-GATE-STALE-LINES`): when send-back/Gate recompute moved a side's
+  //     conceded links or link grades and left its standalone `DEFENSE STANDING:` or
+  //     `CHALLENGE STANDING:` line stale (`qwen4max 1397` L17 `PROP-DEPENDENT -- L=6 c=2` vs
+  //     L18 `CONCEDED LINKS: 0`), rewrite it idempotently preserving verbatim original prose.
+  //     Guarded by `sideMoved` so unmoved raw judge self-contradictions are NEVER masked (WALL-14956 N1).
+  if (doSyncStandingAndResult) {
+    const syncStandaloneStanding = (
+      side: 'DEFENDER' | 'CHALLENGER',
+      actualC: number | null,
+    ): void => {
+      if (actualC === null) return;
+      const sidePrefix = side === 'DEFENDER' ? 'D' : 'C';
+      const sideMoved =
+        movedConcededSides.has(side) || [...movedLinks].some(id => id.startsWith(sidePrefix));
+      if (!sideMoved) return;
+      const label = side === 'DEFENDER' ? 'DEFENSE STANDING' : 'CHALLENGE STANDING';
+      const standRe =
+        side === 'DEFENDER'
+          ? /^\s*[*_`]*DEFENSE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i
+          : /^\s*[*_`]*CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i;
+      const sIdx = textLines.findIndex(l => standRe.test(l));
+      if (sIdx < 0) return;
+      const sRaw = textLines[sIdx];
+      if (/\[superseded\s+original\b/i.test(sRaw)) return;
+      const sClean = sRaw.replace(/[*_`]+/g, '').trim();
+      const sm = sClean.match(
+        /^(?:DEFENSE|CHALLENGE)\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b(.*)$/i,
+      );
+      if (!sm) return;
+      const oldStand = sm[1].toUpperCase();
+      const rest = sm[2] || '';
+      const lm = rest.match(/\bL\s*=\s*(\d+)/i);
+      const cm = rest.match(/\bc\s*=\s*(\d+)/i);
+      const oldL = lm ? Number(lm[1]) : null;
+      const oldC = cm ? Number(cm[1]) : null;
+      const expectedStand = deriveStandingForErt386(text, side, oldStand, actualC) || oldStand;
+      if (oldStand === expectedStand && (oldC === null || oldC === actualC)) return;
+      const leadWs = (sRaw.match(/^(\s*)/) || ['', ''])[1];
+      const origProse = rest
+        .replace(/^\s*(?:--|\u2014|\u2013|:)?\s*(?:L\s*=\s*\d+\s*,?\s*)?(?:c\s*=\s*\d+\s*)?(?:--|\u2014|\u2013|:)?\s*/i, '')
+        .trim();
+      const lPart = oldL !== null ? `L=${oldL} ` : '';
+      const oldDesc = oldC !== null ? `${oldStand} (c=${oldC})` : oldStand;
+      const proseSuffix = origProse ? `: ${origProse}` : '';
+      textLines[sIdx] =
+        `${leadWs}${label}: ${expectedStand} -- ${lPart}c=${actualC} -- [superseded original ${oldDesc} after send-back recompute (pkgRCD)${proseSuffix}]`;
+      text = textLines.join('\n');
+      standingSynced = true;
+      updatedCards++;
+    };
+    syncStandaloneStanding('DEFENDER', defConcededTotal);
+    syncStandaloneStanding('CHALLENGER', chalConcededTotal);
   }
 
   // 5. Recompute CLAUSE and Line 1 opening verdict summary when actual k/w/standing disagree
@@ -2273,6 +2429,81 @@ export function syncPostSendBackJudgmentLines(
     }
   }
 
+  // 5b. Wave M (`BUG-TS11-GATE-STALE-LINES`): after CLAUSE / STANDING recompute, when send-back or
+  //     Gate moved links/standings and the body `RESULT:` line's written word (`CHALLENGER WINS` /
+  //     `DEFENDER WINS` / `UNDERDETERMINED`) disagrees with recomputed `rd386` (`qwen4max 1397` L14
+  //     `RESULT: CHALLENGER WINS` vs `[AUDIT v61] WORD: UNDERDETERMINED`), supersede it idempotently
+  //     while preserving the judge's original prose verbatim. Never runs on unmoved raw judgments.
+  if (
+    doSyncStandingAndResult &&
+    (movedLinks.size > 0 ||
+      movedConcededSides.size > 0 ||
+      clauseSynced ||
+      standingSynced ||
+      keystoneCardSynced ||
+      retractedForced > 0)
+  ) {
+    const resIdx5b = textLines.findIndex(l => /^\s*[*_`]*RESULT\s*:/i.test(l));
+    if (resIdx5b >= 0 && !/\[superseded\s+original\b/i.test(textLines[resIdx5b])) {
+      const resRawLine = textLines[resIdx5b];
+      const resCleanLine = resRawLine.replace(/[*_`]+/g, '').trim();
+      const rwM = resCleanLine.match(
+        /^RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i,
+      );
+      if (rwM) {
+        const writtenWord = rwM[1].replace(/\s+/g, ' ').toUpperCase();
+        const chalStandLine5b = textLines.find(l => /^\s*[*_`]*CHALLENGE\s+STANDING\s*:/i.test(l));
+        const chalStand5b =
+          chalStandLine5b
+            ?.replace(/[*_`]+/g, '')
+            .match(/CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1]
+            ?.toUpperCase() || null;
+        const effectiveVerdict5b =
+          derivedVerdict ||
+          (Object.keys(finalPairGrades).length > 0
+            ? actualDefBroken > 0
+              ? 'BROKEN'
+              : actualWithdrawn > 0 || defStand === 'COLLAPSED'
+                ? 'PARTIAL'
+                : 'HELD'
+            : null);
+        const P5b = rcLines386(text);
+        const ret5b = ret386(text, '');
+        const dst5b = deriveStandingForErt386(text, 'DEFENDER', defStand, defConcededTotal);
+        const cst5b = deriveStandingForErt386(text, 'CHALLENGER', chalStand5b, chalConcededTotal);
+        const tally5b = parseRoundTally(text);
+        const r5b = rd386({
+          verdict: effectiveVerdict5b,
+          dst: dst5b,
+          cst: cst5b,
+          cd: defConcededTotal,
+          cc: chalConcededTotal,
+          col: P5b.col.concat(P5b.ls || []),
+          retracted: ret5b,
+          key: P5b.key ? P5b.key.raw : null,
+          whichHolds: P5b.whichHolds ?? null,
+          tally: tally5b.present
+            ? { defender: tally5b.defender, challenger: tally5b.challenger, split: tally5b.split }
+            : null,
+          exclusivity: P5b.exclusivity ? P5b.exclusivity.raw : null,
+        });
+        if (r5b.word && r5b.word !== writtenWord) {
+          const leadWs = (resRawLine.match(/^(\s*)/) || ['', ''])[1];
+          const tailAfterWord = resCleanLine
+            .slice(rwM[0].length)
+            .replace(/^\s*(?:--|\u2014|\u2013|:)\s*/, '')
+            .trim();
+          const tailPart = tailAfterWord ? ` -- ${tailAfterWord}` : '';
+          textLines[resIdx5b] =
+            `${leadWs}RESULT: ${r5b.word} [superseded original ${writtenWord} after send-back recompute (pkgRCD)]${tailPart}`;
+          text = textLines.join('\n');
+          resultSynced = true;
+          updatedCards++;
+        }
+      }
+    }
+  }
+
   if (derivedVerdict) {
     const openRes = syncOpeningVerdictProse(text, opts?.origVerdict || null, derivedVerdict);
     if (openRes.changed) {
@@ -2288,6 +2519,8 @@ export function syncPostSendBackJudgmentLines(
     clause_synced: clauseSynced,
     opening_synced: openingSynced,
     keystone_card_synced: keystoneCardSynced,
+    standing_synced: standingSynced,
+    result_synced: resultSynced,
   };
 }
 
@@ -2338,6 +2571,8 @@ export function runRereadAndGate(
   const T0 = krulText(outcome.raw_text).T;
   let text = outcome.raw_text;
   const notAppliedCandidates: NotAppliedCandidate[] = [];
+  const allMovedLinksAcrossSbAndGate = new Set<string>();
+  const allMovedConcededSidesAcrossSbAndGate = new Set<'DEFENDER' | 'CHALLENGER'>();
   const eLayGateQueue: Array<{
     sid?: string;
     key?: string;
@@ -2730,10 +2965,18 @@ export function runRereadAndGate(
     }
     if (appliedAnySb) {
       const sbMovedLinks = collectMovedLinksBetweenTexts(outcome.raw_text, text);
+      const sbMovedConcededSides = collectMovedConcededSidesBetweenTexts(outcome.raw_text, text);
+      for (const id of sbMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
+      for (const side of sbMovedConcededSides) allMovedConcededSidesAcrossSbAndGate.add(side);
+      // Pre-Gate sync keeps standalone STANDING and RESULT untouched (`syncStandingAndResult: false`)
+      // so SOFT `E-SCK` still gives the judge its 1-time chance to rewrite them in its own words;
+      // post-Gate sync runs with `syncStandingAndResult: true` so no stale line ever persists.
       const sbSynced = syncPostSendBackJudgmentLines(text, {
         movedPairs,
         movedLinks: sbMovedLinks,
+        movedConcededSides: sbMovedConcededSides,
         origVerdict: outcome.framework_verdict,
+        syncStandingAndResult: false,
       });
       text = sbSynced.text;
     }
@@ -2911,9 +3154,14 @@ export function runRereadAndGate(
     text = evalRes.T1;
     if (evalRes.res.some(r => r.cured)) {
       const gateMovedLinks = collectMovedLinksBetweenTexts(preGateTextForSync, text);
+      const gateMovedConcededSides = collectMovedConcededSidesBetweenTexts(preGateTextForSync, text);
+      for (const id of gateMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
+      for (const side of gateMovedConcededSides) allMovedConcededSidesAcrossSbAndGate.add(side);
       text = syncPostSendBackJudgmentLines(text, {
-        movedLinks: gateMovedLinks,
+        movedLinks: allMovedLinksAcrossSbAndGate,
+        movedConcededSides: allMovedConcededSidesAcrossSbAndGate,
         origVerdict: outcome.framework_verdict,
+        syncStandingAndResult: true,
       }).text;
     }
 
@@ -2924,9 +3172,14 @@ export function runRereadAndGate(
     const sckByRule = new Map((sckEval?.results || []).map(r => [`SCK624|${r.rule}|${r.sid}`, r]));
     if (sckEval?.updatedText && sckEval.updatedText !== text) {
       const sckMovedLinks = collectMovedLinksBetweenTexts(text, sckEval.updatedText);
+      const sckMovedConcededSides = collectMovedConcededSidesBetweenTexts(text, sckEval.updatedText);
+      for (const id of sckMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
+      for (const side of sckMovedConcededSides) allMovedConcededSidesAcrossSbAndGate.add(side);
       text = syncPostSendBackJudgmentLines(sckEval.updatedText, {
-        movedLinks: sckMovedLinks,
+        movedLinks: allMovedLinksAcrossSbAndGate,
+        movedConcededSides: allMovedConcededSidesAcrossSbAndGate,
         origVerdict: outcome.framework_verdict,
+        syncStandingAndResult: true,
       }).text;
     }
 
@@ -3039,6 +3292,18 @@ export function runRereadAndGate(
         `${g.gid} (${g.src || 'E-GATE'}/${g.kind || 'UNCURED'}): no gate reply`,
       );
     }
+  }
+
+  // Wave M (`BUG-TS11-GATE-STALE-LINES`): if send-back or Gate moved any link or conceded count
+  // and Gate either had 0 items or the judge declined a soft E-SCK rewrite, run one final idempotent
+  // sync pass so stale DEFENSE/CHALLENGE STANDING or RESULT lines never persist to debate_judgments.
+  if (allMovedLinksAcrossSbAndGate.size > 0 || allMovedConcededSidesAcrossSbAndGate.size > 0) {
+    text = syncPostSendBackJudgmentLines(text, {
+      movedLinks: allMovedLinksAcrossSbAndGate,
+      movedConcededSides: allMovedConcededSidesAcrossSbAndGate,
+      origVerdict: outcome.framework_verdict,
+      syncStandingAndResult: true,
+    }).text;
   }
 
   // REV49-1: reconcile stale K-C uncured if send-back/gate resolved the broken link
@@ -3303,6 +3568,8 @@ export interface Rc386LinesResult {
   cn: Record<string, { raw: string; u: string }>;
   wdn: number;
   ls: Rc386CollisionEntry[];
+  whichHolds?: 'DEFENDER' | 'CHALLENGER' | null;
+  exclusivity?: { raw: string; u: string } | null;
 }
 
 export interface Ret386RestatedInfo {
@@ -3311,6 +3578,50 @@ export interface Ret386RestatedInfo {
 }
 
 export type Ret386List = string[] & { rs?: Record<string, Ret386RestatedInfo> };
+
+export interface Rd386TallyInput {
+  defender: number;
+  challenger: number;
+  split: number;
+}
+
+export interface RoundTallyEntry {
+  point: string;
+  point_num: number;
+  pair: string | null;
+  award: 'DEFENDER' | 'CHALLENGER' | 'SPLIT';
+  answer_checks_raw: string | null;
+  layers_raw: string | null;
+  basis: string | null;
+  raw_line: string;
+}
+
+export interface ParsedRoundTally {
+  present: boolean;
+  entries: RoundTallyEntry[];
+  defender: number;
+  challenger: number;
+  split: number;
+  stated_total: { defender: number; challenger: number; split: number; raw_line: string } | null;
+  final_side: 'DEFENDER' | 'CHALLENGER' | null;
+  final_raw: string | null;
+  has_tally_header: boolean;
+}
+
+export interface KTallyViolation {
+  code: 'MISSING_POINT' | 'EMPTY_TALLY' | 'MISSING_TOTAL' | 'SUM_MISMATCH' | 'COUNT_MISMATCH' | 'BREAK_ALIGNMENT' | 'FINAL_MISMATCH' | 'MISSING_FINAL';
+  link: string;
+  line: string;
+  why: string;
+}
+
+export interface KTallyCheckResult {
+  ok: boolean;
+  parsed: ParsedRoundTally;
+  expected_points: string[];
+  which_holds: 'DEFENDER' | 'CHALLENGER' | null;
+  violations: KTallyViolation[];
+}
 
 export interface Rd386Input {
   verdict?: string | null;
@@ -3321,6 +3632,14 @@ export interface Rd386Input {
   col?: Rc386CollisionEntry[];
   retracted?: Ret386List | string[];
   key?: string | null;
+  /** Optional `WHICH HOLDS` side (`'DEFENDER' | 'CHALLENGER' | null`) or raw `WHICH HOLDS:` line. */
+  whichHolds?: string | null;
+  /** Optional parsed `ROUND TALLY` counts (`null`/omitted on legacy pre-Wave-M rows). */
+  tally?: Rd386TallyInput | null;
+  /** Option A (default, preserves ASK 586 Keystone Lock) vs Option B (policy/test switch). */
+  tallyOption?: 'A' | 'B';
+  /** Optional draft `EXCLUSIVITY:` line for `BAR` precedence. */
+  exclusivity?: string | null;
 }
 
 export interface Rd386Result {
@@ -3430,9 +3749,307 @@ export function ks586(k: unknown): string | null {
   return m ? m[1].toUpperCase() : null;
 }
 
+export function extractWhichHoldsSide(input: unknown): 'DEFENDER' | 'CHALLENGER' | null {
+  const s = String(input == null ? '' : input).trim();
+  if (!s) return null;
+  const up = s.toUpperCase();
+  if (up === 'DEFENDER' || up === 'CHALLENGER') return up;
+  let found: 'DEFENDER' | 'CHALLENGER' | null = null;
+  for (const raw of s.split('\n')) {
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    if (!clean) continue;
+    if (
+      /^(?:\[AUDIT\b|>\s*|RULING\s*(?:--|\u2014|\u2013|:)|CLAIM\s*:|NAMED\s+BY\s*:|RULE\s*:|APPLIED\s*:|SENDBACK\s*:|GATE\s*:|ANSWER\s+CHECK\s*:|IMPOSED\s*:|FORCED\s*:|REFERENCE\s*:)/i.test(
+        clean,
+      )
+    ) {
+      continue;
+    }
+    const m = clean.match(
+      /(?:^|\|\s*|;\s*|[\s\-\u2022])WHICH\s+HOLDS\s*:\s*["'\u201c]?\s*(DEFENDER|CHALLENGER)\b/i,
+    );
+    if (m) {
+      found = m[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
+    }
+  }
+  return found;
+}
+
+/**
+ * Wave M Part B (`WALL-15074`/`15080`): deterministic parser for `ROUND TALLY`,
+ * `TALLY TOTAL`, and `FINAL` lines from judge reasoning text (handles JSON-wrapped or plain text,
+ * both `P1 (D1 vs C1): DEFENDER` and `P1: DEFENDER`, and both `DEFENDER <d>` and `DEFENDER=<d>`).
+ * Never collides with `POINTS AT ISSUE` lines (`P1: D1 vs C1 -- ...`).
+ */
+export function parseRoundTally(rawText: unknown): ParsedRoundTally {
+  const unwrapped = cureJText386(rawText, true);
+  const lines = String(unwrapped || '').split('\n');
+  const entriesByPoint = new Map<number, RoundTallyEntry>();
+  let hasTallyHeader = false;
+  let inTallyBlock = false;
+  let statedTotal: ParsedRoundTally['stated_total'] = null;
+  let finalSide: 'DEFENDER' | 'CHALLENGER' | null = null;
+  let finalRaw: string | null = null;
+
+  const entryRe =
+    /^P(\d+)\s*(?:\(\s*(D\d+\s+vs\.?\s+C\d+)\s*\))?\s*:\s*(DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||$))(.*)$/i;
+  const totalRe =
+    /^TALLY\s+TOTAL\s*:\s*DEFENDER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*CHALLENGER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*SPLIT\s*(?:=|:)?\s*(\d+)\b/i;
+  const finalRe = /^FINAL\s*:\s*(DEFENDER|CHALLENGER)\b/i;
+
+  for (const raw of lines) {
+    const clean = raw
+      .replace(/[*_`]+/g, '')
+      .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+      .trim();
+    if (!clean) continue;
+    if (/^\[AUDIT\b/i.test(clean)) continue;
+
+    if (/^#*\s*ROUND\s+TALLY\b/i.test(clean)) {
+      hasTallyHeader = true;
+      inTallyBlock = true;
+      continue;
+    }
+    if (
+      inTallyBlock &&
+      /^#*\s*(?:CITATION\s+CHECK|OUT-OF-ROUND\s+CONCESSIONS|DEFENDER\s+CHAIN\s+MARK|CHALLENGER\s+CHAIN\s+MARK|RULING\s*(?:--|\u2014|\u2013|:)|EXCLUSIVITY\s*:)/i.test(
+        clean,
+      )
+    ) {
+      inTallyBlock = false;
+    }
+
+    const em = clean.match(entryRe);
+    if (em) {
+      const pointNum = Number(em[1]);
+      const pair = em[2] ? em[2].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase() : null;
+      const award = em[3].toUpperCase() as 'DEFENDER' | 'CHALLENGER' | 'SPLIT';
+      const rest = em[4] || '';
+      const acM = rest.match(/ANSWER\s+CHECKS?\s*:\s*(.+?)(?=\s*(?:--|\u2014|\u2013)\s*(?:LAYERS|BASIS)\s*:|$)/i);
+      const layM = rest.match(/LAYERS\s*:\s*(.+?)(?=\s*(?:--|\u2014|\u2013)\s*BASIS\s*:|$)/i);
+      const basM = rest.match(/BASIS\s*:\s*(.+)$/i);
+      entriesByPoint.set(pointNum, {
+        point: `P${pointNum}`,
+        point_num: pointNum,
+        pair,
+        award,
+        answer_checks_raw: acM ? acM[1].trim() : null,
+        layers_raw: layM ? layM[1].trim() : null,
+        basis: basM ? basM[1].trim() : null,
+        raw_line: raw.trim(),
+      });
+      continue;
+    }
+
+    const tm = clean.match(totalRe);
+    if (tm) {
+      statedTotal = {
+        defender: Number(tm[1]),
+        challenger: Number(tm[2]),
+        split: Number(tm[3]),
+        raw_line: raw.trim(),
+      };
+      continue;
+    }
+
+    const fm = clean.match(finalRe);
+    if (fm) {
+      finalSide = fm[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
+      finalRaw = raw.trim();
+      continue;
+    }
+  }
+
+  const entries = [...entriesByPoint.values()].sort((a, b) => a.point_num - b.point_num);
+  const entryDef = entries.filter(e => e.award === 'DEFENDER').length;
+  const entryChal = entries.filter(e => e.award === 'CHALLENGER').length;
+  const entrySplit = entries.filter(e => e.award === 'SPLIT').length;
+  const defender = entries.length > 0 ? entryDef : statedTotal ? statedTotal.defender : 0;
+  const challenger = entries.length > 0 ? entryChal : statedTotal ? statedTotal.challenger : 0;
+  const split = entries.length > 0 ? entrySplit : statedTotal ? statedTotal.split : 0;
+  const present = hasTallyHeader || entries.length > 0 || statedTotal !== null || finalSide !== null;
+
+  return {
+    present,
+    entries,
+    defender,
+    challenger,
+    split,
+    stated_total: statedTotal,
+    final_side: finalSide,
+    final_raw: finalRaw,
+    has_tally_header: hasTallyHeader,
+  };
+}
+
+/**
+ * Wave M Part B (`WALL-15074`/`15080`): deterministic `K-TALLY` audit (ZERO model call).
+ * Runs ONLY when `ROUND TALLY` is present (`parsed.present === true`), leaving pre-Wave-M rows
+ * untouched. Checks:
+ * 1. Completeness: every `P<n>` declared under `POINTS AT ISSUE` / `-- POINT: P<n>` has an entry.
+ * 2. Arithmetic: `TALLY TOTAL` exists, `d + c + s === P_count`, and counts match `P1..Pn` entries.
+ * 3. Break-alignment: `DEFENDER LINK BROKEN` must tally `CHALLENGER`; `CHALLENGER LINK BROKEN`
+ *    must tally `DEFENDER`. Valid `SPLIT` on `UNDERDETERMINED`/`STANDS` is NEVER rejected, and
+ *    `ANSWER CHECK` counts NEVER mechanically override a tally award (`WALL-15074 3c`).
+ * 4. `FINAL` alignment: `FINAL: DEFENDER | CHALLENGER` must agree with `WHICH HOLDS`.
+ */
+export function checkKTally(rawText: unknown): KTallyCheckResult {
+  const unwrapped = cureJText386(rawText, true);
+  const parsed = parseRoundTally(unwrapped);
+  const whichHolds = extractWhichHoldsSide(unwrapped);
+  const violations: KTallyViolation[] = [];
+
+  const pointToPair = new Map<string, string>();
+  const expectedNums = new Set<number>();
+  for (const raw of String(unwrapped || '').split('\n')) {
+    const clean = raw
+      .replace(/[*_`]+/g, '')
+      .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+      .trim();
+    if (!clean || /^\[AUDIT\b/i.test(clean)) continue;
+    const pai = clean.match(/^P(\d+)\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b/i);
+    if (pai) {
+      const pNum = Number(pai[1]);
+      expectedNums.add(pNum);
+      pointToPair.set(`P${pNum}`, pai[2].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase());
+      continue;
+    }
+    const colPt = clean.match(/^(D\d+\s+vs\.?\s+C\d+)\b[^\n]*--\s*POINT\s*:\s*P(\d+)\b/i);
+    if (colPt) {
+      const pNum = Number(colPt[2]);
+      expectedNums.add(pNum);
+      if (!pointToPair.has(`P${pNum}`)) {
+        pointToPair.set(`P${pNum}`, colPt[1].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase());
+      }
+    }
+  }
+  const expectedPoints = [...expectedNums].sort((a, b) => a - b).map(n => `P${n}`);
+
+  if (!parsed.present) {
+    return { ok: true, parsed, expected_points: expectedPoints, which_holds: whichHolds, violations };
+  }
+
+  // 1. Completeness
+  const entryMap = new Map(parsed.entries.map(e => [e.point, e]));
+  if (parsed.entries.length === 0) {
+    violations.push({
+      code: 'EMPTY_TALLY',
+      link: 'ROUND TALLY',
+      line: parsed.stated_total?.raw_line || 'ROUND TALLY',
+      why: 'ROUND TALLY section has 0 P<n> point lines',
+    });
+  } else {
+    for (const pt of expectedPoints) {
+      if (!entryMap.has(pt)) {
+        violations.push({
+          code: 'MISSING_POINT',
+          link: `ROUND TALLY ${pt}`,
+          line: `ROUND TALLY missing ${pt}`,
+          why: `ROUND TALLY is missing an entry for contested point ${pt}`,
+        });
+      }
+    }
+  }
+
+  // 2. Arithmetic (`d + c + s === P_count` and matches entries)
+  const expectedCount = expectedPoints.length > 0 ? expectedPoints.length : parsed.entries.length;
+  if (!parsed.stated_total) {
+    violations.push({
+      code: 'MISSING_TOTAL',
+      link: 'TALLY TOTAL',
+      line: 'TALLY TOTAL missing',
+      why: 'ROUND TALLY is missing its closing TALLY TOTAL line',
+    });
+  } else {
+    const st = parsed.stated_total;
+    const sum = st.defender + st.challenger + st.split;
+    if (expectedCount > 0 && sum !== expectedCount) {
+      violations.push({
+        code: 'SUM_MISMATCH',
+        link: 'TALLY TOTAL',
+        line: st.raw_line,
+        why: `TALLY TOTAL sum (${st.defender}+${st.challenger}+${st.split}=${sum}) does not equal contested point count (${expectedCount})`,
+      });
+    }
+    if (
+      parsed.entries.length > 0 &&
+      (st.defender !== parsed.defender || st.challenger !== parsed.challenger || st.split !== parsed.split)
+    ) {
+      violations.push({
+        code: 'COUNT_MISMATCH',
+        link: 'TALLY TOTAL',
+        line: st.raw_line,
+        why: `TALLY TOTAL (${st.defender}/${st.challenger}/${st.split}) disagrees with ROUND TALLY entries (${parsed.defender}/${parsed.challenger}/${parsed.split})`,
+      });
+    }
+  }
+
+  // 3. Break-alignment against COLLISION POINTS (non-retracted final grades)
+  const P = rcLines386(unwrapped);
+  const ret = ret386(String(rawText || ''), '');
+  const activeCol = ap399(P.col, ret);
+  const gradeByPair = new Map<string, string>();
+  const gradeByPoint = new Map<string, { pair: string; grade: string }>();
+  for (const c of activeCol) {
+    if (!c.grade) continue;
+    const pairKey = norm386Key(c.link);
+    gradeByPair.set(pairKey, c.grade);
+    const pm = String(c.raw || '').match(/--\s*POINT\s*:\s*(P\d+)\b/i);
+    if (pm) {
+      gradeByPoint.set(pm[1].toUpperCase(), { pair: c.link, grade: c.grade });
+    }
+  }
+  for (const e of parsed.entries) {
+    const pairKey = e.pair ? norm386Key(e.pair) : pointToPair.get(e.point) ? norm386Key(pointToPair.get(e.point)!) : null;
+    const resolvedGrade = (pairKey ? gradeByPair.get(pairKey) : null) || gradeByPoint.get(e.point)?.grade || null;
+    const labelPair = e.pair || pointToPair.get(e.point) || gradeByPoint.get(e.point)?.pair || e.point;
+    if (resolvedGrade === 'DEFENDER LINK BROKEN' && e.award !== 'CHALLENGER') {
+      violations.push({
+        code: 'BREAK_ALIGNMENT',
+        link: `${e.point} (${labelPair})`,
+        line: e.raw_line,
+        why: `${e.point} (${labelPair}) is graded DEFENDER LINK BROKEN so ROUND TALLY must award CHALLENGER, not ${e.award}`,
+      });
+    } else if (resolvedGrade === 'CHALLENGER LINK BROKEN' && e.award !== 'DEFENDER') {
+      violations.push({
+        code: 'BREAK_ALIGNMENT',
+        link: `${e.point} (${labelPair})`,
+        line: e.raw_line,
+        why: `${e.point} (${labelPair}) is graded CHALLENGER LINK BROKEN so ROUND TALLY must award DEFENDER, not ${e.award}`,
+      });
+    }
+  }
+
+  // 4. FINAL alignment with WHICH HOLDS
+  if (parsed.final_side && whichHolds && parsed.final_side !== whichHolds) {
+    violations.push({
+      code: 'FINAL_MISMATCH',
+      link: 'FINAL',
+      line: parsed.final_raw || `FINAL: ${parsed.final_side}`,
+      why: `FINAL: ${parsed.final_side} disagrees with WHICH HOLDS: ${whichHolds} (Commitment 17)`,
+    });
+  } else if (parsed.has_tally_header && !parsed.final_side && whichHolds) {
+    violations.push({
+      code: 'MISSING_FINAL',
+      link: 'FINAL',
+      line: 'FINAL line missing',
+      why: `ROUND TALLY is missing its closing FINAL: ${whichHolds} line (Commitment 17)`,
+    });
+  }
+
+  return {
+    ok: violations.length === 0,
+    parsed,
+    expected_points: expectedPoints,
+    which_holds: whichHolds,
+    violations,
+  };
+}
+
 /**
  * Exact live n8n `LIB[1286]` `rcLines`: extracts collision lines (`col`), link-state breaks (`ls`),
- * `CLAUSE`, `KEYSTONE`, `RESULT`, `DEFENSE/CHALLENGE STANDING`, and `(CHALLENGER )?CONCEDED LINKS`.
+ * `CLAUSE`, `KEYSTONE`, `RESULT`, `DEFENSE/CHALLENGE STANDING`, `(CHALLENGER )?CONCEDED LINKS`,
+ * plus Wave M `whichHolds` and draft `exclusivity` lines.
  */
 export function rcLines386(text: unknown): Rc386LinesResult {
   const out: Rc386LinesResult = {
@@ -3444,6 +4061,8 @@ export function rcLines386(text: unknown): Rc386LinesResult {
     cn: {},
     wdn: 0,
     ls: [],
+    whichHolds: extractWhichHoldsSide(text),
+    exclusivity: null,
   };
   let cp400 = false;
   const ls400: Rc386CollisionEntry[] = [];
@@ -3530,6 +4149,10 @@ export function rcLines386(text: unknown): Rc386LinesResult {
     }
     if (/^RESULT\s*:/.test(u)) {
       if (!out.result) out.result = { raw, u };
+      continue;
+    }
+    if (/^EXCLUSIVITY\s*:/.test(u)) {
+      out.exclusivity = { raw, u };
       continue;
     }
     const s = u.match(/^(DEFENSE|CHALLENGE) STANDING\s*:/);
@@ -3682,7 +4305,35 @@ export function cecU586(
 }
 
 /**
- * Exact live n8n `LIB[1286]` `rd386` (`ASK 386`, `ASK 404`, `ASK 517 S5`, `ASK 586 J1`, `KB-0030`):
+ * Draft rulebook `BAR, applied first`: a side's `WINS` is barred when its own keystone was
+ * charged CONTESTED EXCLUSIVITY and graded `EXCLUSIVITY UNMET` / `UNMET` or answered
+ * `NON-EXCLUSIVE`; a barred `WINS` yields `UNDERDETERMINED`.
+ */
+function checkExclusivityBar(
+  word: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED',
+  key: unknown,
+  exclusivity: unknown,
+): string | null {
+  const k = String(key || '');
+  const ex = String(exclusivity || '');
+  if (word === 'DEFENDER WINS') {
+    if (
+      /STANDS\s*\(\s*EXCLUSIVITY\s+UNMET\s*\)/i.test(k) ||
+      /\bD\d+\s*(?::|\s)\s*(?:EXCLUSIVITY\s+)?(?:UNMET|NON-EXCLUSIVE)\b/i.test(ex)
+    ) {
+      return 'BAR: DEFENDER keystone EXCLUSIVITY UNMET / NON-EXCLUSIVE (draft rulebook BAR)';
+    }
+  } else if (word === 'CHALLENGER WINS') {
+    if (/\bC\d+\s*(?::|\s)\s*(?:EXCLUSIVITY\s+)?(?:UNMET|NON-EXCLUSIVE)\b/i.test(ex)) {
+      return 'BAR: CHALLENGER keystone EXCLUSIVITY UNMET / NON-EXCLUSIVE (draft rulebook BAR)';
+    }
+  }
+  return null;
+}
+
+/**
+ * Exact live n8n `LIB[1286]` `rd386` (`ASK 386`, `ASK 404`, `ASK 517 S5`, `ASK 586 J1`, `KB-0030`)
+ * + Wave M Part B (`WALL-15080 3b & 4(i)` Option A unbroken-chain `0v0 HELD` rule + Draft `BAR`):
  * derives the authoritative per-seat `WORD` (`DEFENDER WINS` | `CHALLENGER WINS` | `UNDERDETERMINED`).
  */
 export function rd386(i: Rd386Input | null | undefined): Rd386Result {
@@ -3693,6 +4344,8 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
     return { word: null, tie: false, why: 'no verdict' };
   }
   const col = ap399(i?.col, i?.retracted);
+  const keyState = ks586(i?.key);
+  const whSide = extractWhichHoldsSide(i?.whichHolds);
   let r: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED';
   let k586: string | null = null;
   if (w === 'BROKEN') {
@@ -3701,7 +4354,7 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
       i.cst === 'SELF-SUPPORTED' && !col.some(z => z.grade === 'CHALLENGER LINK BROKEN')
         ? 'CHALLENGER WINS'
         : 'UNDERDETERMINED';
-    if (r === 'CHALLENGER WINS' && ks586(i.key) === 'STANDS') {
+    if (r === 'CHALLENGER WINS' && keyState === 'STANDS') {
       r = 'UNDERDETERMINED';
       k586 =
         'KEYSTONE STANDS (the keystone link is not broken; ASK 586 J1, operator 23:30 CST 11-23: a RESULT against the defender needs the keystone BROKEN)';
@@ -3726,8 +4379,51 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
     !col.some(z => /LINK BROKEN$/.test(String(z.grade || ''))) &&
     i.dst === i.cst &&
     i.cd === i.cc;
+
+  // Wave M Part B (Option A + WALL-15080 3b & 4(i)):
+  // On an unbroken 0v0 HELD tied seat (SELF-SUPPORTED vs SELF-SUPPORTED, 0v0, 0 broken links,
+  // KEYSTONE: STANDS, WHICH HOLDS: DEFENDER), the defender's chain survived the challenger's
+  // Commitment 8 chain-breaking burden:
+  // - tally == null (legacy rows) OR tally.defender >= tally.challenger (including 0-0 / all SPLIT)
+  //   yields DEFENDER WINS.
+  // - tally != null && tally.challenger > tally.defender: Option A (default) preserves ASK 586
+  //   Keystone Lock & Commitment 17 -> UNDERDETERMINED (flagged mismatch); Option B yields CHALLENGER WINS.
+  const isUnbroken0v0Held =
+    w === 'HELD' &&
+    tie &&
+    i?.dst === 'SELF-SUPPORTED' &&
+    i?.cst === 'SELF-SUPPORTED' &&
+    i?.cd === 0 &&
+    i?.cc === 0 &&
+    keyState === 'STANDS';
+
+  if (isUnbroken0v0Held) {
+    const tally = i?.tally ?? null;
+    if (tally !== null && tally.challenger > tally.defender) {
+      if (i?.tallyOption === 'B') {
+        const barWhy = checkExclusivityBar('CHALLENGER WINS', i?.key, i?.exclusivity);
+        if (barWhy) return { word: 'UNDERDETERMINED', tie: false, why: barWhy };
+        return { word: 'CHALLENGER WINS', tie: false, why: null };
+      }
+      return {
+        word: 'UNDERDETERMINED',
+        tie: true,
+        why: 'ROUND TALLY CHALLENGER > DEFENDER on 0v0 HELD with KEYSTONE STANDS (Option A ASK 586 J1 / Commitment 17 mismatch)',
+      };
+    }
+    if (whSide === 'DEFENDER') {
+      const barWhy = checkExclusivityBar('DEFENDER WINS', i?.key, i?.exclusivity);
+      if (barWhy) return { word: 'UNDERDETERMINED', tie: false, why: barWhy };
+      return { word: 'DEFENDER WINS', tie: false, why: null };
+    }
+  }
+
   if (tie && (r === 'DEFENDER WINS' || r === 'CHALLENGER WINS')) {
     return { word: 'UNDERDETERMINED', tie: true, why: k586 };
+  }
+  const barWhy = checkExclusivityBar(r, i?.key, i?.exclusivity);
+  if (barWhy) {
+    return { word: 'UNDERDETERMINED', tie: false, why: barWhy };
   }
   return { word: r, tie: false, why: k586 };
 }
@@ -3854,6 +4550,7 @@ export function ert386(
   const dst = deriveStandingForErt386(JT, 'DEFENDER', gStr('defense_standing'), cd);
   const cst = deriveStandingForErt386(JT, 'CHALLENGER', gStr('challenge_standing'), cc);
   const c400 = P.col.concat(P.ls || []).concat(cecU586(s, P.col, confirmedClose));
+  const parsedTally = parseRoundTally(JT);
   const r = rd386({
     verdict: v,
     cst,
@@ -3863,6 +4560,11 @@ export function ert386(
     col: c400,
     retracted: ret,
     key: P.key ? P.key.raw : null,
+    whichHolds: P.whichHolds ?? null,
+    tally: parsedTally.present
+      ? { defender: parsedTally.defender, challenger: parsedTally.challenger, split: parsedTally.split }
+      : null,
+    exclusivity: P.exclusivity ? P.exclusivity.raw : null,
   });
 
   const lb = c400

@@ -871,6 +871,7 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-K': 'TRIAL',
   'K-RUD': 'TRIAL',
   'K-GLS': 'TRIAL',
+  'K-TALLY': 'LIVE',
 };
 
 export interface CureRuleItemLike {
@@ -3514,6 +3515,28 @@ export function evaluateCureReplySubstance(
         silent: false,
         trial_skipped: false,
         response_line: sLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    // K-TALLY (Wave M Part B, Commitment 7 deterministic tally completeness / arithmetic / break-alignment / FINAL cure)
+    if (rule === 'K-TALLY') {
+      const ok =
+        /(?:^|\n)\s*(?:CHANGE\s+TO|RESTATED|CORRECTED\s+TALLY)\s*:/i.test(activeLine) ||
+        /\bTALLY\s+TOTAL\s*:\s*DEFENDER\s*(?:=|:)?\s*\d+/i.test(activeLine) ||
+        /\bP\d+\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)\b/i.test(activeLine) ||
+        /\bFINAL\s*:\s*(?:DEFENDER|CHALLENGER)\b/i.test(activeLine);
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? 'CURED (K-TALLY): restated ROUND TALLY / TALLY TOTAL / FINAL line supplied'
+          : 'K-TALLY reply lacks corrected ROUND TALLY, TALLY TOTAL, or FINAL line',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
         retracted: false,
       });
       continue;

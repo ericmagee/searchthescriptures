@@ -1434,7 +1434,7 @@ test('WK-9 (WALL-14925 P3 & BUG-TS8-PKGRCD-COSMETIC): collapses double SPARED (p
   const j8Files = ['judgment_1388_neon.txt', 'judgment_1389_sol.txt', 'judgment_1390_chatgpt.txt'].map(f => path.join(RUN8_INPUT_DIR, f));
   if (j8Files.every(p => fs.existsSync(p))) {
     const [j1388, j1389, j1390] = j8Files.map(p => syncPostSendBackJudgmentLines(fs.readFileSync(p, 'utf8')));
-    assert.ok(j1388.text.includes('RESULT: UNDERDETERMINED'), '0v0 tie on neon 1388 must stay UNDERDETERMINED');
+    assert.ok(j1388.text.includes('RESULT: DEFENDER WINS [superseded original UNDERDETERMINED after send-back recompute (pkgRCD)]'), 'Wave M unbroken 0v0 HELD with WHICH HOLDS: DEFENDER on neon 1388 supersedes UNDERDETERMINED -> DEFENDER WINS');
     assert.ok(j1388.text.includes('C6 is now UNDERDETERMINED; prior failure note no longer stands'));
     assert.equal(j1388.text.includes('C1 is now UNDERDETERMINED'), false);
     assert.equal(/SPARED \(pkgRCD\)\s+and\s+SPARED \(pkgRCD\)/i.test(j1389.text), false);

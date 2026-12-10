@@ -600,6 +600,26 @@ async function runSection1Checks(): Promise<void> {
         {
           seat: 'sol',
           framework_verdict: 'HELD',
+          defense_standing: 'PROP-DEPENDENT',
+          challenge_standing: 'PROP-DEPENDENT',
+          conceded_links: 1,
+          challenger_conceded_links: 1,
+        },
+        {
+          seat: 'chatgpt',
+          framework_verdict: 'HELD',
+          defense_standing: 'PROP-DEPENDENT',
+          challenge_standing: 'PROP-DEPENDENT',
+          conceded_links: 1,
+          challenger_conceded_links: 1,
+        },
+      ],
+    });
+    const twoSeatedUnbroken0v0 = runScorePanel({
+      judgments: [
+        {
+          seat: 'sol',
+          framework_verdict: 'HELD',
           defense_standing: 'SELF-SUPPORTED',
           challenge_standing: 'SELF-SUPPORTED',
           conceded_links: 0,
@@ -616,13 +636,17 @@ async function runSection1Checks(): Promise<void> {
       ],
     });
     const oneOk = String(oneSeated.panel_verdict) === 'UNGRADED' && /^UNGRADED/i.test(oneSeated.outcome);
-    const tieOk = twoSeatedTie.panel_verdict === 'HELD' && twoSeatedTie.outcome === 'UNDERDETERMINED';
+    const tieOk =
+      twoSeatedTie.panel_verdict === 'HELD' &&
+      twoSeatedTie.outcome === 'UNDERDETERMINED' &&
+      twoSeatedUnbroken0v0.panel_verdict === 'HELD' &&
+      twoSeatedUnbroken0v0.outcome === 'DEFENDER PREVAILS';
     check(
       'S1',
       'W4-S1-P2-3',
-      'runScorePanel returns UNGRADED for 1-seated quorum and UNDERDETERMINED for 2-seated HELD 0v0 tie (KB-0030)',
+      'runScorePanel returns UNGRADED for 1-seated quorum, UNDERDETERMINED for 1v1 HELD tie (KB-0030), and DEFENDER PREVAILS for unbroken 0v0 HELD (Wave M)',
       oneOk && tieOk,
-      `1-seated=(${oneSeated.panel_verdict}/${oneSeated.outcome}), 2-seated-0v0=(${twoSeatedTie.panel_verdict}/${twoSeatedTie.outcome})`,
+      `1-seated=(${oneSeated.panel_verdict}/${oneSeated.outcome}), 1v1-tie=(${twoSeatedTie.panel_verdict}/${twoSeatedTie.outcome}), 0v0-unbroken=(${twoSeatedUnbroken0v0.panel_verdict}/${twoSeatedUnbroken0v0.outcome})`,
     );
   });
 
