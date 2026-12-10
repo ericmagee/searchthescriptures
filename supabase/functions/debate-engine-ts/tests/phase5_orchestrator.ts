@@ -184,6 +184,12 @@ async function main(): Promise<void> {
               challenge_standing: 'PROP-DEPENDENT',
               conceded_links: 0,
               challenger_conceded_links: 1,
+              reasoning: [
+                'ROUND TALLY',
+                'P1: DEFENDER -- BASIS: Seed chain holds.',
+                'TALLY TOTAL: DEFENDER 1 | CHALLENGER 0 | SPLIT 0',
+                'FINAL: DEFENDER',
+              ].join('\n'),
               drv_items:
                 req.seat === 'judge_1'
                   ? [{ rule: 'K-W' }, { rule: 'K-CMT' }, { rule: 'K-LB' }]

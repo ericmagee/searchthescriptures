@@ -13,6 +13,7 @@
 
 import {
   b7Scan,
+  checkKTally,
   classifyKsuRule,
   computeEffectivePremiseDenominator,
   countVoidPremisesForSide,
@@ -22,6 +23,7 @@ import {
   hasKsuCompanionInRound,
   k7cc2024,
   krulText,
+  mergeRevisedTallyForCureCheck,
   scanForcedR3WhenR4Answers,
   type CureRuleItemLike,
   type DebateRoundsMap,
@@ -57,6 +59,8 @@ export interface DeterministicCureAuditOptions {
   pressedWitnesses?: PressedWitnessMeta[] | null;
   sentenceUnits?: KsuSentenceUnit[] | null;
   askedCitationCheck?: boolean;
+  /** Explicit legacy opt-in ONLY for pre-v0.22.0 stored historical replay rows lacking ROUND TALLY (G4). */
+  allowMissingRoundTally?: boolean;
 }
 
 export interface DeterministicCureAuditResult {
@@ -1650,6 +1654,24 @@ export function applyCureReplyEdits(
         appliedCount++;
         notes.push(`Cure synced ${cc[1].toUpperCase()} CONCEDED LINKS -> ${newN}`);
       }
+    }
+  }
+
+  // 4. Apply verified K-TALLY cure updates (full ROUND TALLY rewrite or targeted P<n>/TALLY TOTAL/FINAL edit)
+  // only when deterministic checkKTally passes on the merged text (`WALL-15093 G6`).
+  if (items.some(it => String(it.rule || '') === 'K-TALLY')) {
+    const parsedOrig = krulText(text);
+    const mergedT = mergeRevisedTallyForCureCheck(parsedOrig.T, reply);
+    if (mergedT !== parsedOrig.T && checkKTally(mergedT, { allowMissingForLegacy: false }).ok) {
+      const trailMatch = text.match(/(\n\n\[AUDIT v[\s\S]*)$/);
+      const trail = trailMatch ? trailMatch[1] : '';
+      if (parsedOrig.J && typeof parsedOrig.J.reasoning === 'string') {
+        text = JSON.stringify({ ...parsedOrig.J, reasoning: mergedT }) + trail;
+      } else {
+        text = mergedT + trail;
+      }
+      appliedCount++;
+      notes.push('Cure applied verified ROUND TALLY update');
     }
   }
 

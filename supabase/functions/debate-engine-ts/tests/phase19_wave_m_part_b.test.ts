@@ -31,7 +31,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SERVICE_VERSION } from '../core/contracts.ts';
-import { ENF_STATUS, evaluateCureReplySubstance, krulText } from '../core/cure.ts';
+import {
+  ENF_STATUS,
+  SOFT_CURE_QUESTION_RULES,
+  enfUncured,
+  evaluateCureReplySubstance,
+  krulText,
+} from '../core/cure.ts';
 import {
   ENF_RIGHT_WORDS,
   RX_ENF,
@@ -48,6 +54,7 @@ import {
   extractWhichHoldsSide,
   parseRoundTally,
   rd386,
+  runCureEvaluate,
   runEnforcerAudit,
   runPanelPayloadsForSeat,
   runRereadAndGate,
@@ -128,26 +135,26 @@ check(
   'Triple-Copy Mirror Lock (PANEL_METHOD_TOP/POSTURE_PART2/JUDGE_ENFORCER_JAGR), Draft Anchor, E-TALLY rules, & Rulings 382/383 neutrality',
   () => {
     const c7Phrase =
-      'In my ROUND TALLY, I award each contested point P1..Pn to the side that established the stronger four-layer ([L1]-[L4]) case on the locked record, reserving SPLIT strictly for a point that turns on a fact that the quoted rows, read together, do not give (Commitment 8). ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.';
+      "In my ROUND TALLY, each contested point P1..Pn strictly records my own collision grade for that point (DEFENDER LINK BROKEN tallies CHALLENGER, CHALLENGER LINK BROKEN tallies DEFENDER, and UNDERDETERMINED or STANDS tallies SPLIT, with no second award on open collisions; Commitment 8's standard of a fact that the quoted rows, read together, do not give stays on the collision and answer grades themselves). ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.";
     const c8Phrase =
-      "When neither chain breaks and both standings and conceded counts are equal, the defender's unbroken chain stands under this chain-breaking burden, and ROUND TALLY across P1..Pn records which side carried more points on the locked four-layer record (with WHICH HOLDS naming that seat's deciding vote).";
+      "When neither chain breaks and both standings and conceded counts are equal, the defender's unbroken chain stands under this chain-breaking burden, and ROUND TALLY across P1..Pn records the collision-grade tally on the locked record (with WHICH HOLDS naming that seat's deciding vote).";
     const c17Phrase =
       'At the verdict I set the two whole positions side by side, read each with all its witnesses together, and name the one that holds; my grades and ROUND TALLY FINAL line agree with it, and on an unbroken tied seat my WHICH HOLDS line is my deciding vote.';
 
-    // Commitment 7 mirrored across POSTURE_PART2 & JUDGE_ENFORCER_JAGR
-    assert.ok(POSTURE_PART2.includes(c7Phrase), 'POSTURE_PART2 missing Mode 1 Commitment 7');
-    assert.ok(JUDGE_ENFORCER_JAGR.includes(c7Phrase), 'JUDGE_ENFORCER_JAGR missing Mode 1 Commitment 7');
+    // Commitment 7 mirrored across POSTURE_PART2 & JUDGE_ENFORCER_JAGR (G2 Pure Tally)
+    assert.ok(POSTURE_PART2.includes(c7Phrase), 'POSTURE_PART2 missing G2 Pure Tally Commitment 7');
+    assert.ok(JUDGE_ENFORCER_JAGR.includes(c7Phrase), 'JUDGE_ENFORCER_JAGR missing G2 Pure Tally Commitment 7');
 
     // Commitment 8 mirrored across ALL THREE copies
-    assert.ok(PANEL_METHOD_TOP.includes(c8Phrase), 'PANEL_METHOD_TOP missing Mode 1 Commitment 8');
-    assert.ok(POSTURE_PART2.includes(c8Phrase), 'POSTURE_PART2 missing Mode 1 Commitment 8');
-    assert.ok(JUDGE_ENFORCER_JAGR.includes(c8Phrase), 'JUDGE_ENFORCER_JAGR missing Mode 1 Commitment 8');
+    assert.ok(PANEL_METHOD_TOP.includes(c8Phrase), 'PANEL_METHOD_TOP missing G2 Pure Tally Commitment 8');
+    assert.ok(POSTURE_PART2.includes(c8Phrase), 'POSTURE_PART2 missing G2 Pure Tally Commitment 8');
+    assert.ok(JUDGE_ENFORCER_JAGR.includes(c8Phrase), 'JUDGE_ENFORCER_JAGR missing G2 Pure Tally Commitment 8');
 
     // Commitment 17 mirrored across POSTURE_PART2 & JUDGE_ENFORCER_JAGR
-    assert.ok(POSTURE_PART2.includes(c17Phrase), 'POSTURE_PART2 missing Mode 1 Commitment 17');
-    assert.ok(JUDGE_ENFORCER_JAGR.includes(c17Phrase), 'JUDGE_ENFORCER_JAGR missing Mode 1 Commitment 17');
+    assert.ok(POSTURE_PART2.includes(c17Phrase), 'POSTURE_PART2 missing Commitment 17');
+    assert.ok(JUDGE_ENFORCER_JAGR.includes(c17Phrase), 'JUDGE_ENFORCER_JAGR missing Commitment 17');
 
-    // Zero occurrences of forbidden "explicit scriptural withholding" phrase (WALL-15074 3b)
+    // Zero occurrences of forbidden "explicit scriptural withholding" (WALL-15074 3b) or retired Mode 1 stronger-case award (G2)
     for (const [label, txt] of [
       ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
       ['PANEL_JUDGE_SYS_BASE', PANEL_JUDGE_SYS_BASE],
@@ -160,8 +167,26 @@ check(
         false,
         `${label} must NEVER contain "explicit scriptural withholding"`,
       );
+      assert.equal(
+        /stronger\s+four-layer/i.test(txt),
+        false,
+        `G2: ${label} must NEVER contain retired Mode 1 "stronger four-layer" award wording`,
+      );
+      assert.equal(
+        /carried\s+more\s+points/i.test(txt),
+        false,
+        `G2: ${label} must NEVER contain retired Mode 1 "carried more points" wording`,
+      );
       assert.equal(/[\u2014\u2013]/.test(txt), false, `${label} must have 0 raw em/en dashes`);
     }
+
+    // PANEL_JUDGE_SYS_BASE Pure Tally wording (G2)
+    assert.ok(
+      PANEL_JUDGE_SYS_BASE.includes(
+        'Pure tally of your own collision grades (no second award on open collisions): tally every DEFENDER LINK BROKEN collision as CHALLENGER, every CHALLENGER LINK BROKEN collision as DEFENDER, and every UNDERDETERMINED or STANDS collision as SPLIT',
+      ),
+      'G2: PANEL_JUDGE_SYS_BASE must carry exact pure-tally mapping',
+    );
 
     // PANEL_JUDGE_SYS_BASE JSON schema & ROUND TALLY / TALLY TOTAL / FINAL format
     assert.ok(
@@ -192,14 +217,47 @@ check(
     });
     assert.ok(draftMsgs[0].content.includes('BAR, applied first:'));
 
-    // K-TALLY commitment mapping & LIVE status
+    // WALL-15093 G1: ZERO grade-changing invitation in PANEL_JUDGE_SYS_BASE (Line 2 RESULT & WHOLE POSITIONS)
+    assert.equal(
+      /reconcile\s+your\s+keystone\/collision\s+grades\s+or\s+tally/i.test(PANEL_JUDGE_SYS_BASE),
+      false,
+      'G1: PANEL_JUDGE_SYS_BASE must NEVER invite a judge to alter prior keystone/collision grades to fit the tally',
+    );
+    assert.ok(
+      PANEL_JUDGE_SYS_BASE.includes('contradicting your own CHALLENGER > DEFENDER tally leaves the seat unresolved under Commitment 17).'),
+      'G1: Line 2 RESULT must state unresolved under Commitment 17 without grade-changing invitation',
+    );
+    assert.ok(
+      PANEL_JUDGE_SYS_BASE.includes('if your ROUND TALLY has CHALLENGER > DEFENDER while KEYSTONE reads STANDS, RESULT stays UNDERDETERMINED under Commitment 17 and the keystone rule).'),
+      'G1: WHOLE POSITIONS must state RESULT stays UNDERDETERMINED without grade-changing invitation',
+    );
+
+    // K-TALLY commitment mapping, LIVE status, & G6 non-evicting soft cure set
     assert.equal(POSTURE_RULE_COMMITMENT_MAP['K-TALLY'], 7);
     assert.equal(ENF_STATUS['K-TALLY'], 'LIVE');
+    assert.equal(SOFT_CURE_QUESTION_RULES.has('K-TALLY'), true, 'G6: K-TALLY must be in SOFT_CURE_QUESTION_RULES');
 
-    // E-TALLY in RULE FOUR-LAYER PROOF & RULE E-TALLY, strictly OUT of RULE COMMITMENT ENFORCEMENT
-    assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-TALLY'));
-    assert.ok(JUDGE_ENFORCER_RULES.includes('Use ONLY RIGHT: FOLLOWS'));
-    assert.ok(JUDGE_ENFORCER_RULES.includes('E-ANS, E-COL, E-PREM, E-HOLD, E-RES, E-KEY and E-TALLY'));
+    // WALL-15093 G3 + G2: RULE E-TALLY strictly non-vote (rules (1)-(2) pure-tally grade alignment + arithmetic only;
+    // item (3)/BASIS/SPLIT-basis dropped; E-TALLY removed from RULE FOUR-LAYER PROOF & ENFORCER_FOUR_LAYER_RULES)
+    assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-TALLY (one-time non-vote format, arithmetic, and grade-alignment check; the judge keeps the vote).'));
+    assert.ok(JUDGE_ENFORCER_RULES.includes('UNDERDETERMINED or STANDS must tally SPLIT'));
+    assert.ok(JUDGE_ENFORCER_RULES.includes('Never evaluate, contest, or send back the judge\'s underlying collision grade, WHICH HOLDS vote, or BASIS prose.'));
+    assert.ok(JUDGE_ENFORCER_RULES.includes('Use ONLY RIGHT: FOLLOWS (when the tally line obeys rules (1)-(2))'));
+    assert.equal(
+      JUDGE_ENFORCER_RULES.includes('and (3) whether the stated BASIS'),
+      false,
+      'G3: RULE E-TALLY must NOT contain item (3) BASIS check',
+    );
+    assert.equal(
+      JUDGE_ENFORCER_RULES.includes('NEVER reject a SPLIT whose BASIS'),
+      false,
+      'G3: RULE E-TALLY must NOT contain SPLIT-basis clause',
+    );
+    assert.ok(
+      JUDGE_ENFORCER_RULES.includes('RULE FOUR-LAYER PROOF (it binds every DISAGREE you write on E-ANS, E-COL, E-PREM, E-HOLD, E-RES and E-KEY, and on the second reading, for either side alike).'),
+      'G3: RULE FOUR-LAYER PROOF must exclude E-TALLY',
+    );
+    assert.equal(ENFORCER_FOUR_LAYER_RULES.has('E-TALLY'), false, 'G3: ENFORCER_FOUR_LAYER_RULES must exclude E-TALLY');
     const rceStart = JUDGE_ENFORCER_RULES.indexOf('RULE COMMITMENT ENFORCEMENT');
     const rceEnd = JUDGE_ENFORCER_RULES.indexOf('RULE E-ANS');
     assert.ok(rceStart >= 0 && rceEnd > rceStart);
@@ -235,6 +293,7 @@ check(
   'WM-B2',
   'parseRoundTally & deterministic K-TALLY (valid parse, sum/count mismatch, missing P<n>, break inversion, ANSWER CHECK non-override, valid SPLIT, legacy null)',
   () => {
+    // Pure Tally (G2): P1/P2 CHALLENGER LINK BROKEN -> DEFENDER; P3 UNDERDETERMINED -> SPLIT
     const validJudgment = [
       'POINTS AT ISSUE',
       'P1: D1 vs C1 -- DEFENDER: "Davidic seed." ([L1] Romans 1:3) -- CHALLENGER: "No man." ([L1] Matthew 1:18) -- AT ISSUE: "Which reading holds?"',
@@ -250,13 +309,13 @@ check(
       'CHALLENGE STANDING: SELF-SUPPORTED -- L=3 c=0 -- None.',
       'CHALLENGER CONCEDED LINKS: 0 -- none.',
       'COLLISION POINTS',
-      'D1 vs C1 (Romans 1:3): UNDERDETERMINED -- both fit -- POINT: P1 -- GROUND: [L1] Romans 1:3 "seed of David".',
-      'D2 vs C2 (Matthew 1:19): UNDERDETERMINED -- both fit -- POINT: P2 -- GROUND: [L1] Matthew 1:19 "Joseph her husband".',
+      'D1 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN -- seed holds -- POINT: P1 -- GROUND: [L1] Romans 1:3 "seed of David".',
+      'D2 vs C2 (Matthew 1:19): CHALLENGER LINK BROKEN -- husband named -- POINT: P2 -- GROUND: [L1] Matthew 1:19 "Joseph her husband".',
       'D3 vs C3 (Matthew 1:24): UNDERDETERMINED -- both fit -- POINT: P3 -- GROUND: [L1] Matthew 1:24 "took unto him his wife".',
       'ROUND TALLY',
-      'P1 (D1 vs C1): DEFENDER -- ANSWER CHECKS: DEF 2/4 MEETS, CHAL 4/4 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: Four-layer seed chain carries stronger footing.',
-      'P2 (D2 vs C2): DEFENDER -- ANSWER CHECKS: DEF 2/2 MEETS, CHAL 1/2 MEETS -- LAYERS: [L1][L3] -- BASIS: Named husband rows stand together.',
-      'P3 (D3 vs C3): SPLIT -- ANSWER CHECKS: DEF 1/1 MEETS, CHAL 1/1 MEETS -- LAYERS: [L1][L3] -- BASIS: Turns on a fact that the quoted rows, read together, do not give.',
+      'P1 (D1 vs C1): DEFENDER -- ANSWER CHECKS: DEF 2/4 MEETS, CHAL 4/4 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: Collision graded CHALLENGER LINK BROKEN.',
+      'P2 (D2 vs C2): DEFENDER -- ANSWER CHECKS: DEF 2/2 MEETS, CHAL 1/2 MEETS -- LAYERS: [L1][L3] -- BASIS: Collision graded CHALLENGER LINK BROKEN.',
+      'P3 (D3 vs C3): SPLIT -- ANSWER CHECKS: DEF 1/1 MEETS, CHAL 1/1 MEETS -- LAYERS: [L1][L3] -- BASIS: Collision graded UNDERDETERMINED.',
       'TALLY TOTAL: DEFENDER 2 | CHALLENGER 0 | SPLIT 1 -- ANSWER CHECKS: DEF 5/7 MEETS (2 MISSES, 0 FAILS) | CHAL 6/7 MEETS (1 MISSES, 0 FAILS)',
       'FINAL: DEFENDER',
     ].join('\n');
@@ -269,9 +328,45 @@ check(
     assert.equal(pValid.split, 1);
     assert.equal(pValid.final_side, 'DEFENDER');
 
-    // Valid judgment: ANSWER CHECK DEF 2/4 MEETS does NOT override P1: DEFENDER; valid Commitment 8 SPLIT passes
+    // Valid judgment: ANSWER CHECK DEF 2/4 MEETS does NOT override P1: DEFENDER; pure-tally SPLIT passes
     const kValid = checkKTally(validJudgment);
-    assert.equal(kValid.ok, true, `Expected valid K-TALLY, got: ${JSON.stringify(kValid.violations)}`);
+    assert.equal(kValid.ok, true, `Expected valid pure-tally K-TALLY, got: ${JSON.stringify(kValid.violations)}`);
+
+    // G2 Pure Tally enforcement: UNDERDETERMINED or STANDS awarded DEFENDER/CHALLENGER MUST fail with GRADE_ALIGNMENT!
+    const badUndAward = validJudgment
+      .replace('P3 (D3 vs C3): SPLIT', 'P3 (D3 vs C3): DEFENDER')
+      .replace('DEFENDER 2 | CHALLENGER 0 | SPLIT 1', 'DEFENDER 3 | CHALLENGER 0 | SPLIT 0');
+    const kBadUnd = checkKTally(badUndAward);
+    assert.equal(kBadUnd.ok, false, 'G2: UNDERDETERMINED collision tallied as DEFENDER must fail K-TALLY');
+    assert.ok(kBadUnd.violations.some(v => v.code === 'GRADE_ALIGNMENT' && v.why.includes('UNDERDETERMINED')));
+
+    const badStandsAward = validJudgment
+      .replace('D3 vs C3 (Matthew 1:24): UNDERDETERMINED', 'D3 vs C3 (Matthew 1:24): STANDS')
+      .replace('P3 (D3 vs C3): SPLIT', 'P3 (D3 vs C3): CHALLENGER')
+      .replace('DEFENDER 2 | CHALLENGER 0 | SPLIT 1', 'DEFENDER 2 | CHALLENGER 1 | SPLIT 0');
+    const kBadStands = checkKTally(badStandsAward);
+    assert.equal(kBadStands.ok, false, 'G2: STANDS collision tallied as CHALLENGER must fail K-TALLY');
+    assert.ok(kBadStands.violations.some(v => v.code === 'GRADE_ALIGNMENT' && v.why.includes('STANDS')));
+
+    // G2 All-open 0v0 HELD pure tally (0-0 / 3 SPLIT) passes K-TALLY and resolves to DEFENDER WINS under ert386!
+    const allOpen0v0 = validJudgment
+      .replace('D1 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN', 'D1 vs C1 (Romans 1:3): UNDERDETERMINED')
+      .replace('D2 vs C2 (Matthew 1:19): CHALLENGER LINK BROKEN', 'D2 vs C2 (Matthew 1:19): STANDS')
+      .replace('P1 (D1 vs C1): DEFENDER', 'P1 (D1 vs C1): SPLIT')
+      .replace('P2 (D2 vs C2): DEFENDER', 'P2 (D2 vs C2): SPLIT')
+      .replace('DEFENDER 2 | CHALLENGER 0 | SPLIT 1', 'DEFENDER 0 | CHALLENGER 0 | SPLIT 3');
+    assert.equal(checkKTally(allOpen0v0).ok, true, 'G2: all-open 0v0 HELD pure tally (0/0/3 SPLIT) must pass K-TALLY');
+    assert.equal(
+      ert386(allOpen0v0, 'sol', {
+        verdict_tag: 'HELD',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+      }).word,
+      'DEFENDER WINS',
+      'G2: all-open 0v0 HELD pure tally (0/0/3 SPLIT) with WHICH HOLDS: DEFENDER must resolve to DEFENDER WINS',
+    );
 
     // Also accepts `DEFENDER=2 | CHALLENGER=0 | SPLIT=1` and bare `P1: DEFENDER`
     const eqForm = validJudgment
@@ -294,7 +389,7 @@ check(
 
     // Break-alignment inversion rejected (both Defender broken -> DEFENDER and Challenger broken -> CHALLENGER)
     const defBrokenInverted = validJudgment.replace(
-      'D1 vs C1 (Romans 1:3): UNDERDETERMINED',
+      'D1 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN',
       'D1 vs C1 (Romans 1:3): DEFENDER LINK BROKEN',
     );
     const kDefInv = checkKTally(defBrokenInverted);
@@ -302,7 +397,6 @@ check(
     assert.ok(kDefInv.violations.some(v => v.code === 'BREAK_ALIGNMENT' && v.why.includes('DEFENDER LINK BROKEN')));
 
     const chalBrokenInverted = validJudgment
-      .replace('D2 vs C2 (Matthew 1:19): UNDERDETERMINED', 'D2 vs C2 (Matthew 1:19): CHALLENGER LINK BROKEN')
       .replace('P2 (D2 vs C2): DEFENDER', 'P2 (D2 vs C2): CHALLENGER')
       .replace('DEFENDER 2 | CHALLENGER 0 | SPLIT 1', 'DEFENDER 1 | CHALLENGER 1 | SPLIT 1');
     const kChalInv = checkKTally(chalBrokenInverted);
@@ -315,21 +409,91 @@ check(
     assert.equal(kBadFinal.ok, false);
     assert.ok(kBadFinal.violations.some(v => v.code === 'FINAL_MISMATCH'));
 
-    // Legacy judgment (no ROUND TALLY) -> present=false, ok=true, 0 false K-TALLY items
-    const legacyOnly = validJudgment.slice(0, validJudgment.indexOf('ROUND TALLY'));
-    const kLegacy = checkKTally(legacyOnly);
-    assert.equal(kLegacy.parsed.present, false);
-    assert.equal(kLegacy.ok, true);
+    // WALL-15093 G4: Live v0.22.0 default REQUIRES ROUND TALLY (MISSING_ROUND_TALLY);
+    // explicit allowMissingForLegacy: true allows pre-v0.22.0 historical replay rows only.
+    const legacyOnly = allOpen0v0.slice(0, allOpen0v0.indexOf('ROUND TALLY'));
+    const kLiveMissing = checkKTally(legacyOnly);
+    assert.equal(kLiveMissing.parsed.present, false);
+    assert.equal(kLiveMissing.ok, false, 'G4: live v0.22.0 missing ROUND TALLY must fail K-TALLY');
+    assert.ok(kLiveMissing.violations.some(v => v.code === 'MISSING_ROUND_TALLY'));
 
-    // Wired into runPanelPayloadsForSeat + evaluateCureReplySubstance
-    const payRes = runPanelPayloadsForSeat(makeOutcome({ raw_text: badSum }), {});
+    const kLegacyOptIn = checkKTally(legacyOnly, { allowMissingForLegacy: true });
+    assert.equal(kLegacyOptIn.parsed.present, false);
+    assert.equal(kLegacyOptIn.ok, true, 'G4: legacy opt-in allowMissingForLegacy=true must pass pre-v0.22.0 rows');
+
+    // Wired into runPanelPayloadsForSeat + G6 non-evicting SOFT_CURE_QUESTION_RULES + deterministic cure re-verification
+    // (use allOpen0v0 with bad total so K-TALLY is the SOLE defect on the seat)
+    const badSumOpen = allOpen0v0.replace('DEFENDER 0 | CHALLENGER 0 | SPLIT 3', 'DEFENDER 3 | CHALLENGER 1 | SPLIT 1');
+    const payRes = runPanelPayloadsForSeat(makeOutcome({ raw_text: badSumOpen }), {});
     assert.ok(payRes.outcome.drv_items.some(it => it.rule === 'K-TALLY'), 'runPanelPayloadsForSeat must emit K-TALLY');
-    const cureEval = evaluateCureReplySubstance(
+    assert.equal(payRes.outcome.drv_uncured, 0, 'G6: K-TALLY alone must NOT increment drv_uncured');
+
+    const payMissingLive = runPanelPayloadsForSeat(makeOutcome({ raw_text: legacyOnly }), {});
+    assert.ok(
+      payMissingLive.outcome.drv_items.some(it => it.rule === 'K-TALLY' && String(it.why || '').includes('required on v0.22.0')),
+      'G4: runPanelPayloadsForSeat must emit K-TALLY MISSING_ROUND_TALLY on live v0.22.0 judgment',
+    );
+    assert.equal(payMissingLive.outcome.drv_uncured, 0, 'G6: missing K-TALLY alone must remain soft non-evicting');
+
+    const payMissingLegacy = runPanelPayloadsForSeat(
+      makeOutcome({ raw_text: legacyOnly }),
+      {},
+      { allowMissingRoundTally: true },
+    );
+    assert.equal(
+      payMissingLegacy.outcome.drv_items.some(it => it.rule === 'K-TALLY'),
+      false,
+      'G4: allowMissingRoundTally=true suppresses MISSING_ROUND_TALLY on legacy replay',
+    );
+
+    // G6 deterministic cure check: valid fix cures; broken arithmetic is REJECTED (UNCURED) yet non-evicting!
+    const cureEvalValid = evaluateCureReplySubstance(
       [{ rule: 'K-TALLY', link: 'TALLY TOTAL', line: 'TALLY TOTAL: DEFENDER 3 | CHALLENGER 1 | SPLIT 1' }],
       'CHANGE TO: TALLY TOTAL: DEFENDER 2 | CHALLENGER 0 | SPLIT 1',
-      { cureTrialResend: false },
+      { cureTrialResend: false, originalJudgmentText: badSum },
     );
-    assert.equal(cureEval.items[0].status, 'CURED', 'K-TALLY cure reply with corrected TALLY TOTAL must cure cleanly');
+    assert.equal(cureEvalValid.items[0].status, 'CURED', 'G6: valid deterministic K-TALLY fix must cure cleanly');
+    assert.equal(cureEvalValid.uncured_count, 0);
+
+    const cureEvalStillBroken = evaluateCureReplySubstance(
+      [{ rule: 'K-TALLY', link: 'TALLY TOTAL', line: 'TALLY TOTAL: DEFENDER 3 | CHALLENGER 1 | SPLIT 1' }],
+      'CHANGE TO: TALLY TOTAL: DEFENDER 9 | CHALLENGER 0 | SPLIT 0',
+      { cureTrialResend: false, originalJudgmentText: badSum },
+    );
+    assert.equal(
+      cureEvalStillBroken.items[0].status,
+      'UNCURED',
+      'G6: broken arithmetic cure reply must NOT be falsely marked CURED',
+    );
+    assert.equal(
+      cureEvalStillBroken.uncured_count,
+      0,
+      'G6: uncured K-TALLY must NOT increment enfUncured / drv_uncured (non-evicting)',
+    );
+    assert.equal(
+      enfUncured([{ rule: 'K-TALLY', status: 'UNCURED', silent: true }]),
+      0,
+      'G6: silent uncured K-TALLY must NOT evict a judge seat',
+    );
+
+    // End-to-end runCureEvaluate: verified K-TALLY cure persists into raw_text; broken reply leaves removed=false & fum_needed=false
+    const curedRun = runCureEvaluate(
+      payRes.outcome,
+      'CHANGE TO: TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 3',
+      { cure_trial_resend: false },
+    );
+    assert.equal(curedRun.outcome.removed, false);
+    assert.equal(curedRun.fum_needed, false);
+    assert.equal(checkKTally(curedRun.outcome.raw_text).ok, true, 'G6: verified K-TALLY cure must persist cleanly into outcome.raw_text');
+
+    const uncuredRun = runCureEvaluate(
+      payRes.outcome,
+      'CHANGE TO: TALLY TOTAL: DEFENDER 9 | CHALLENGER 0 | SPLIT 0',
+      { cure_trial_resend: false },
+    );
+    assert.equal(uncuredRun.outcome.removed, false, 'G6: uncured K-TALLY must NEVER evict judge');
+    assert.equal(uncuredRun.fum_needed, false, 'G6: uncured K-TALLY must NEVER trigger FUM');
+    assert.equal(uncuredRun.outcome.drv_uncured, 0);
   },
 );
 
@@ -391,8 +555,9 @@ check(
     assert.equal(v2.v2['T1.1']?.v, 'DISAGREE');
     assert.equal(v2.v2['T1.1']?.right, 'DOES NOT FOLLOW');
 
-    // E-4L holds E-TALLY DISAGREE missing [L1]+[L3]+[L4]
-    assert.equal(ENFORCER_FOUR_LAYER_RULES.has('E-TALLY'), true);
+    // WALL-15093 G3: E-TALLY is exempt from E-4L (pure arithmetic/alignment check; no scripture layers needed)
+    // while WALL-15075 structural vote preservation STILL holds any enforcer attempt to dictate RIGHT: CHALLENGER/DEFENDER/SPLIT.
+    assert.equal(ENFORCER_FOUR_LAYER_RULES.has('E-TALLY'), false);
     const roundsText =
       'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;" ' +
       'Acts 2:30 "of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"';
@@ -401,23 +566,11 @@ check(
       ['Acts 2:30', 'of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;'],
     ]);
 
-    const heldNo4L = runEnforcerAudit(
-      [makeOutcome({ seat: 'sol', raw_text: rawWithTally })],
-      [tallyItems[0]],
-      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- Plain English objection with no layers.`,
-      'TEST-TOKEN',
-      'panel',
-      roundsText,
-      { kjvMap, skipDeterministicScans: true, skipKs3Followup: true },
-    );
-    assert.equal(heldNo4L.logs[0].cure_status, 'HELD');
-    assert.equal(heldNo4L.disagreements.length, 0);
-
     // WALL-15075 structural vote preservation: enforcer attempting `RIGHT: CHALLENGER` is HELD
     const heldVoteOverride = runEnforcerAudit(
       [makeOutcome({ seat: 'sol', raw_text: rawWithTally })],
       [tallyItems[0]],
-      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: CHALLENGER -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "fruit of his loins, according to the flesh" | [L4] Enforcer tries to dictate a challenger vote directly here.`,
+      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: CHALLENGER -- Enforcer tries to dictate a challenger vote directly here.`,
       'TEST-TOKEN',
       'panel',
       roundsText,
@@ -427,11 +580,11 @@ check(
     assert.ok(String(heldVoteOverride.logs[0].cure_reason || '').includes('WALL-15075'));
     assert.equal(heldVoteOverride.disagreements.length, 0);
 
-    // Valid four-layer E-TALLY DISAGREE with RIGHT: DOES NOT FOLLOW passes through
+    // G3: Non-vote format/alignment E-TALLY DISAGREE with RIGHT: DOES NOT FOLLOW passes cleanly WITHOUT scripture layers
     const validDisagree = runEnforcerAudit(
       [makeOutcome({ seat: 'sol', raw_text: rawWithTally })],
       [tallyItems[0]],
-      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "fruit of his loins, according to the flesh" | [L4] The stated basis cites a verse absent from the judge line and contradicts its own answer grade.`,
+      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- Collision grade DEFENDER LINK BROKEN requires tally CHALLENGER.`,
       'TEST-TOKEN',
       'panel',
       roundsText,
@@ -491,12 +644,16 @@ check(
 );
 
 // ---------------------------------------------------------------------------
-// WM-B4: Mode 1/2 x Option A/B rd386 / ert386 / runScorePanel Matrix
+// WM-B4: Option A Sole Live Rule rd386 / ert386 / runScorePanel Matrix (G5: 0 dormant Option B)
 // ---------------------------------------------------------------------------
 check(
   'WM-B4',
-  'Mode 1/2 x Option A/B rd386 / ert386 / runScorePanel matrix (0v0 unbroken HELD, c > d Option A vs B, 1v1 KB-0030 tie, non-tie precedence)',
+  'Option A sole live rule rd386 / ert386 / runScorePanel matrix (0v0 unbroken HELD, c > d Option A lock, 0 dormant Option B, 1v1 KB-0030 tie, non-tie precedence)',
   () => {
+    // WALL-15093 G5: zero dormant Option B (`tallyOption`) code in core/panel_pipeline.ts
+    const pipelineSrc = fs.readFileSync(path.join(ENGINE_ROOT, 'core/panel_pipeline.ts'), 'utf8');
+    assert.equal(/\btallyOption\b/.test(pipelineSrc), false, 'G5: core/panel_pipeline.ts must contain ZERO dormant tallyOption code');
+
     const base0v0 = {
       verdict: 'HELD',
       dst: 'SELF-SUPPORTED',
@@ -512,22 +669,18 @@ check(
     // Legacy (tally == null) on unbroken 0v0 HELD with WHICH HOLDS: DEFENDER -> DEFENDER WINS
     assert.equal(rd386({ ...base0v0, tally: null }).word, 'DEFENDER WINS');
 
-    // Mode 1 d > c -> DEFENDER WINS (Option A & B)
-    assert.equal(rd386({ ...base0v0, tally: { defender: 4, challenger: 2, split: 0 }, tallyOption: 'A' }).word, 'DEFENDER WINS');
-    assert.equal(rd386({ ...base0v0, tally: { defender: 4, challenger: 2, split: 0 }, tallyOption: 'B' }).word, 'DEFENDER WINS');
+    // Mode 1 d > c -> DEFENDER WINS
+    assert.equal(rd386({ ...base0v0, tally: { defender: 4, challenger: 2, split: 0 } }).word, 'DEFENDER WINS');
 
     // Mode 1 d === c (3-3) & Run 11 all-SPLIT (0-0 / 6 SPLIT) -> DEFENDER WINS (unbroken chain, Commitment 8)
-    assert.equal(rd386({ ...base0v0, tally: { defender: 3, challenger: 3, split: 0 }, tallyOption: 'A' }).word, 'DEFENDER WINS');
-    assert.equal(rd386({ ...base0v0, tally: { defender: 0, challenger: 0, split: 6 }, tallyOption: 'A' }).word, 'DEFENDER WINS');
+    assert.equal(rd386({ ...base0v0, tally: { defender: 3, challenger: 3, split: 0 } }).word, 'DEFENDER WINS');
+    assert.equal(rd386({ ...base0v0, tally: { defender: 0, challenger: 0, split: 6 } }).word, 'DEFENDER WINS');
 
-    // Mode 1 c > d: Option A -> UNDERDETERMINED (ASK 586 J1 + Commitment 17 mismatch); Option B -> CHALLENGER WINS
-    const optAChalMore = rd386({ ...base0v0, tally: { defender: 2, challenger: 4, split: 0 }, tallyOption: 'A' });
+    // Mode 1 c > d: Option A sole live rule -> UNDERDETERMINED (ASK 586 J1 + Commitment 17 mismatch)
+    const optAChalMore = rd386({ ...base0v0, tally: { defender: 2, challenger: 4, split: 0 } });
     assert.equal(optAChalMore.word, 'UNDERDETERMINED');
     assert.equal(optAChalMore.tie, true);
     assert.ok(String(optAChalMore.why || '').includes('Commitment 17'));
-
-    const optBChalMore = rd386({ ...base0v0, tally: { defender: 2, challenger: 4, split: 0 }, tallyOption: 'B' });
-    assert.equal(optBChalMore.word, 'CHALLENGER WINS');
 
     // Missing WHICH HOLDS: DEFENDER on 0v0 HELD stays UNDERDETERMINED
     assert.equal(rd386({ ...base0v0, whichHolds: null, tally: null }).word, 'UNDERDETERMINED');
@@ -718,16 +871,15 @@ check(
       verdict_raw: string;
     }
 
-    const loadRun = (run: string, jsonRel: string, rawFiles?: Record<number, string>): StoredRow[] => {
-      const fullJson = path.join(REPO_ROOT, jsonRel);
-      assert.ok(fs.existsSync(fullJson), `Missing replay fixture: ${fullJson}`);
+    // N1 (operational_doc s29 INPUTS IN GIT): self-contained committed fixtures under candidate/wave_m_v0220/fixtures/
+    const loadRun = (run: string, fixtureFile: string): StoredRow[] => {
+      const fullJson = path.join(REPO_ROOT, 'candidate', 'wave_m_v0220', 'fixtures', fixtureFile);
+      assert.ok(fs.existsSync(fullJson), `Missing committed N1 replay fixture: ${fullJson}`);
       const arr = JSON.parse(fs.readFileSync(fullJson, 'utf8')) as Array<Record<string, unknown>>;
       return arr.map(r => {
         const id = Number(r.id);
-        let raw = String(r.verdict_raw || '');
-        if (!raw && rawFiles && rawFiles[id]) {
-          raw = fs.readFileSync(path.join(REPO_ROOT, rawFiles[id]), 'utf8');
-        }
+        const raw = String(r.verdict_raw || '');
+        assert.ok(raw.length > 0, `Fixture ${fixtureFile} row ${id} missing verdict_raw`);
         return {
           run,
           id,
@@ -753,41 +905,37 @@ check(
         run: 'TS6',
         expectedOldOutcome: 'DEFENDER PREVAILS',
         expectedNewOutcome: 'DEFENDER PREVAILS',
-        rows: loadRun('TS6', 'inputs/run_ts6/debate_judgments.json', {
-          1382: 'inputs/run_ts6/judgment_1382_qwen4max.txt',
-          1383: 'inputs/run_ts6/judgment_1383_chatgpt.txt',
-          1384: 'inputs/run_ts6/judgment_1384_neon.txt',
-        }),
+        rows: loadRun('TS6', 'run_ts6_judgments.json'),
       },
       {
         run: 'TS7',
         expectedOldOutcome: 'UNDERDETERMINED',
         expectedNewOutcome: 'UNDERDETERMINED',
-        rows: loadRun('TS7', 'inputs/run_ts7/judgments.json'),
+        rows: loadRun('TS7', 'run_ts7_judgments.json'),
       },
       {
         run: 'TS8',
         expectedOldOutcome: 'DEFENDER PREVAILS',
         expectedNewOutcome: 'DEFENDER PREVAILS',
-        rows: loadRun('TS8', 'inputs/run_ts8/debate_judgments.json'),
+        rows: loadRun('TS8', 'run_ts8_judgments.json'),
       },
       {
         run: 'TS9',
         expectedOldOutcome: 'UNDERDETERMINED',
         expectedNewOutcome: 'DEFENDER PREVAILS',
-        rows: loadRun('TS9', 'inputs/run_ts9/debate_judgments.json'),
+        rows: loadRun('TS9', 'run_ts9_judgments.json'),
       },
       {
         run: 'TS10',
         expectedOldOutcome: 'UNGRADED \u2014 REVIEW',
         expectedNewOutcome: 'UNGRADED \u2014 REVIEW',
-        rows: loadRun('TS10', 'inputs/run_ts10/judgments.json'),
+        rows: loadRun('TS10', 'run_ts10_judgments.json'),
       },
       {
         run: 'TS11',
         expectedOldOutcome: 'UNDERDETERMINED',
         expectedNewOutcome: 'DEFENDER PREVAILS',
-        rows: loadRun('TS11', 'inputs/run_ts11/judgments.json'),
+        rows: loadRun('TS11', 'run_ts11_judgments.json'),
       },
     ];
 

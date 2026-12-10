@@ -121,9 +121,9 @@ async function main(): Promise<void> {
   const dgLeak = judgeAllText.match(/\bDG-\d+\b|kb_sights|kb_conclusions|open_tensions|guard_served_sets/gi) || [];
   check(
     'P6-1a Wave M v0.22.0 PANEL_METHOD_TOP, PANEL_JUDGE_SYS_BASE, POSTURE_PART2, and 17 Commitments loaded',
-    PANEL_METHOD_TOP.length === 2350 &&
+    PANEL_METHOD_TOP.length === 2334 &&
       PANEL_JUDGE_SYS_BASE.length > 45000 &&
-      POSTURE_PART2.length === 19168 &&
+      POSTURE_PART2.length === 19290 &&
       POSTURE_HEADS.length === 17,
     `MTOP=${PANEL_METHOD_TOP.length} SYS=${PANEL_JUDGE_SYS_BASE.length} PART2=${POSTURE_PART2.length} HEADS=${POSTURE_HEADS.length}`,
   );

@@ -15,6 +15,7 @@
 import {
   b7Diff,
   buildSyntheticRetractionLine,
+  checkKTally,
   computeEffectivePremiseDenominator,
   countVoidPremisesForSide,
   enfLive,
@@ -22,16 +23,33 @@ import {
   evaluateCureReplySubstance,
   evaluateTrialSkippedCureItem,
   extractMultilineCureBlocks,
+  extractWhichHoldsSide,
   filterCurePromptItems,
   filterEnforcerFollowupRows,
   isCureItemBlockingCorrectedCount,
   krulText,
+  parseRoundTally,
   reconcileStaleKcUncured,
   rewriteVerdictSummary,
   syncWhichHoldsAfterCure,
   type CureRuleItemLike,
   type DebateRoundsMap,
+  type KTallyCheckOptions,
+  type KTallyCheckResult,
+  type KTallyViolation,
   type KsuSentenceUnit,
+  type ParsedRoundTally,
+  type RoundTallyEntry,
+} from './cure.ts';
+export {
+  checkKTally,
+  extractWhichHoldsSide,
+  parseRoundTally,
+  type KTallyCheckOptions,
+  type KTallyCheckResult,
+  type KTallyViolation,
+  type ParsedRoundTally,
+  type RoundTallyEntry,
 } from './cure.ts';
 import {
   extractChoiceText,
@@ -278,9 +296,13 @@ export function runPanelPayloadsForSeat(
   for (const mk of audit.marks) {
     if (!auditMarks.includes(mk)) auditMarks.push(mk);
   }
-  // Wave M Part B: deterministic K-TALLY check (zero model call; runs only when ROUND TALLY is present)
-  const kTallyRes = checkKTally(outcome.raw_text);
-  if (kTallyRes.parsed.present && !kTallyRes.ok) {
+  // Wave M v2 (`WALL-15093 G4/G6`): deterministic K-TALLY check (zero model call; requires
+  // ROUND TALLY on live v0.22.0 judgments unless allowMissingRoundTally=true for legacy replay;
+  // non-evicting via SOFT_CURE_QUESTION_RULES).
+  const kTallyRes = checkKTally(outcome.raw_text, {
+    allowMissingForLegacy: auditOpts?.allowMissingRoundTally === true,
+  });
+  if (!kTallyRes.ok) {
     for (const v of kTallyRes.violations) {
       const dup = existingItems.some(
         x => String(x.rule || '') === 'K-TALLY' && String(x.link || '') === v.link,
@@ -433,6 +455,7 @@ export function runCureEvaluate(
     cureTrialResend: flags.cure_trial_resend,
     rounds: rounds || null,
     sentenceUnits: opts?.sentenceUnits || null,
+    originalJudgmentText: outcome.raw_text,
   });
 
   const replyLines = reply.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
@@ -718,7 +741,6 @@ export const ENFORCER_FOUR_LAYER_RULES: ReadonlySet<string> = new Set([
   'E-HOLD',
   'E-RES',
   'E-KEY',
-  'E-TALLY',
   'E-REREAD',
 ]);
 
@@ -3585,44 +3607,6 @@ export interface Rd386TallyInput {
   split: number;
 }
 
-export interface RoundTallyEntry {
-  point: string;
-  point_num: number;
-  pair: string | null;
-  award: 'DEFENDER' | 'CHALLENGER' | 'SPLIT';
-  answer_checks_raw: string | null;
-  layers_raw: string | null;
-  basis: string | null;
-  raw_line: string;
-}
-
-export interface ParsedRoundTally {
-  present: boolean;
-  entries: RoundTallyEntry[];
-  defender: number;
-  challenger: number;
-  split: number;
-  stated_total: { defender: number; challenger: number; split: number; raw_line: string } | null;
-  final_side: 'DEFENDER' | 'CHALLENGER' | null;
-  final_raw: string | null;
-  has_tally_header: boolean;
-}
-
-export interface KTallyViolation {
-  code: 'MISSING_POINT' | 'EMPTY_TALLY' | 'MISSING_TOTAL' | 'SUM_MISMATCH' | 'COUNT_MISMATCH' | 'BREAK_ALIGNMENT' | 'FINAL_MISMATCH' | 'MISSING_FINAL';
-  link: string;
-  line: string;
-  why: string;
-}
-
-export interface KTallyCheckResult {
-  ok: boolean;
-  parsed: ParsedRoundTally;
-  expected_points: string[];
-  which_holds: 'DEFENDER' | 'CHALLENGER' | null;
-  violations: KTallyViolation[];
-}
-
 export interface Rd386Input {
   verdict?: string | null;
   dst?: string | null;
@@ -3636,8 +3620,6 @@ export interface Rd386Input {
   whichHolds?: string | null;
   /** Optional parsed `ROUND TALLY` counts (`null`/omitted on legacy pre-Wave-M rows). */
   tally?: Rd386TallyInput | null;
-  /** Option A (default, preserves ASK 586 Keystone Lock) vs Option B (policy/test switch). */
-  tallyOption?: 'A' | 'B';
   /** Optional draft `EXCLUSIVITY:` line for `BAR` precedence. */
   exclusivity?: string | null;
 }
@@ -3747,303 +3729,6 @@ export function ks586(k: unknown): string | null {
     /^KEYSTONE\s*:\s*D\d+(?:\s+vs\.?\s+C\d+)?(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN|UNDERDETERMINED)\b/i,
   );
   return m ? m[1].toUpperCase() : null;
-}
-
-export function extractWhichHoldsSide(input: unknown): 'DEFENDER' | 'CHALLENGER' | null {
-  const s = String(input == null ? '' : input).trim();
-  if (!s) return null;
-  const up = s.toUpperCase();
-  if (up === 'DEFENDER' || up === 'CHALLENGER') return up;
-  let found: 'DEFENDER' | 'CHALLENGER' | null = null;
-  for (const raw of s.split('\n')) {
-    const clean = raw.replace(/[*_`]+/g, '').trim();
-    if (!clean) continue;
-    if (
-      /^(?:\[AUDIT\b|>\s*|RULING\s*(?:--|\u2014|\u2013|:)|CLAIM\s*:|NAMED\s+BY\s*:|RULE\s*:|APPLIED\s*:|SENDBACK\s*:|GATE\s*:|ANSWER\s+CHECK\s*:|IMPOSED\s*:|FORCED\s*:|REFERENCE\s*:)/i.test(
-        clean,
-      )
-    ) {
-      continue;
-    }
-    const m = clean.match(
-      /(?:^|\|\s*|;\s*|[\s\-\u2022])WHICH\s+HOLDS\s*:\s*["'\u201c]?\s*(DEFENDER|CHALLENGER)\b/i,
-    );
-    if (m) {
-      found = m[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
-    }
-  }
-  return found;
-}
-
-/**
- * Wave M Part B (`WALL-15074`/`15080`): deterministic parser for `ROUND TALLY`,
- * `TALLY TOTAL`, and `FINAL` lines from judge reasoning text (handles JSON-wrapped or plain text,
- * both `P1 (D1 vs C1): DEFENDER` and `P1: DEFENDER`, and both `DEFENDER <d>` and `DEFENDER=<d>`).
- * Never collides with `POINTS AT ISSUE` lines (`P1: D1 vs C1 -- ...`).
- */
-export function parseRoundTally(rawText: unknown): ParsedRoundTally {
-  const unwrapped = cureJText386(rawText, true);
-  const lines = String(unwrapped || '').split('\n');
-  const entriesByPoint = new Map<number, RoundTallyEntry>();
-  let hasTallyHeader = false;
-  let inTallyBlock = false;
-  let statedTotal: ParsedRoundTally['stated_total'] = null;
-  let finalSide: 'DEFENDER' | 'CHALLENGER' | null = null;
-  let finalRaw: string | null = null;
-
-  const entryRe =
-    /^P(\d+)\s*(?:\(\s*(D\d+\s+vs\.?\s+C\d+)\s*\))?\s*:\s*(DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||$))(.*)$/i;
-  const totalRe =
-    /^TALLY\s+TOTAL\s*:\s*DEFENDER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*CHALLENGER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*SPLIT\s*(?:=|:)?\s*(\d+)\b/i;
-  const finalRe = /^FINAL\s*:\s*(DEFENDER|CHALLENGER)\b/i;
-
-  for (const raw of lines) {
-    const clean = raw
-      .replace(/[*_`]+/g, '')
-      .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
-      .trim();
-    if (!clean) continue;
-    if (/^\[AUDIT\b/i.test(clean)) continue;
-
-    if (/^#*\s*ROUND\s+TALLY\b/i.test(clean)) {
-      hasTallyHeader = true;
-      inTallyBlock = true;
-      continue;
-    }
-    if (
-      inTallyBlock &&
-      /^#*\s*(?:CITATION\s+CHECK|OUT-OF-ROUND\s+CONCESSIONS|DEFENDER\s+CHAIN\s+MARK|CHALLENGER\s+CHAIN\s+MARK|RULING\s*(?:--|\u2014|\u2013|:)|EXCLUSIVITY\s*:)/i.test(
-        clean,
-      )
-    ) {
-      inTallyBlock = false;
-    }
-
-    const em = clean.match(entryRe);
-    if (em) {
-      const pointNum = Number(em[1]);
-      const pair = em[2] ? em[2].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase() : null;
-      const award = em[3].toUpperCase() as 'DEFENDER' | 'CHALLENGER' | 'SPLIT';
-      const rest = em[4] || '';
-      const acM = rest.match(/ANSWER\s+CHECKS?\s*:\s*(.+?)(?=\s*(?:--|\u2014|\u2013)\s*(?:LAYERS|BASIS)\s*:|$)/i);
-      const layM = rest.match(/LAYERS\s*:\s*(.+?)(?=\s*(?:--|\u2014|\u2013)\s*BASIS\s*:|$)/i);
-      const basM = rest.match(/BASIS\s*:\s*(.+)$/i);
-      entriesByPoint.set(pointNum, {
-        point: `P${pointNum}`,
-        point_num: pointNum,
-        pair,
-        award,
-        answer_checks_raw: acM ? acM[1].trim() : null,
-        layers_raw: layM ? layM[1].trim() : null,
-        basis: basM ? basM[1].trim() : null,
-        raw_line: raw.trim(),
-      });
-      continue;
-    }
-
-    const tm = clean.match(totalRe);
-    if (tm) {
-      statedTotal = {
-        defender: Number(tm[1]),
-        challenger: Number(tm[2]),
-        split: Number(tm[3]),
-        raw_line: raw.trim(),
-      };
-      continue;
-    }
-
-    const fm = clean.match(finalRe);
-    if (fm) {
-      finalSide = fm[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
-      finalRaw = raw.trim();
-      continue;
-    }
-  }
-
-  const entries = [...entriesByPoint.values()].sort((a, b) => a.point_num - b.point_num);
-  const entryDef = entries.filter(e => e.award === 'DEFENDER').length;
-  const entryChal = entries.filter(e => e.award === 'CHALLENGER').length;
-  const entrySplit = entries.filter(e => e.award === 'SPLIT').length;
-  const defender = entries.length > 0 ? entryDef : statedTotal ? statedTotal.defender : 0;
-  const challenger = entries.length > 0 ? entryChal : statedTotal ? statedTotal.challenger : 0;
-  const split = entries.length > 0 ? entrySplit : statedTotal ? statedTotal.split : 0;
-  const present = hasTallyHeader || entries.length > 0 || statedTotal !== null || finalSide !== null;
-
-  return {
-    present,
-    entries,
-    defender,
-    challenger,
-    split,
-    stated_total: statedTotal,
-    final_side: finalSide,
-    final_raw: finalRaw,
-    has_tally_header: hasTallyHeader,
-  };
-}
-
-/**
- * Wave M Part B (`WALL-15074`/`15080`): deterministic `K-TALLY` audit (ZERO model call).
- * Runs ONLY when `ROUND TALLY` is present (`parsed.present === true`), leaving pre-Wave-M rows
- * untouched. Checks:
- * 1. Completeness: every `P<n>` declared under `POINTS AT ISSUE` / `-- POINT: P<n>` has an entry.
- * 2. Arithmetic: `TALLY TOTAL` exists, `d + c + s === P_count`, and counts match `P1..Pn` entries.
- * 3. Break-alignment: `DEFENDER LINK BROKEN` must tally `CHALLENGER`; `CHALLENGER LINK BROKEN`
- *    must tally `DEFENDER`. Valid `SPLIT` on `UNDERDETERMINED`/`STANDS` is NEVER rejected, and
- *    `ANSWER CHECK` counts NEVER mechanically override a tally award (`WALL-15074 3c`).
- * 4. `FINAL` alignment: `FINAL: DEFENDER | CHALLENGER` must agree with `WHICH HOLDS`.
- */
-export function checkKTally(rawText: unknown): KTallyCheckResult {
-  const unwrapped = cureJText386(rawText, true);
-  const parsed = parseRoundTally(unwrapped);
-  const whichHolds = extractWhichHoldsSide(unwrapped);
-  const violations: KTallyViolation[] = [];
-
-  const pointToPair = new Map<string, string>();
-  const expectedNums = new Set<number>();
-  for (const raw of String(unwrapped || '').split('\n')) {
-    const clean = raw
-      .replace(/[*_`]+/g, '')
-      .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
-      .trim();
-    if (!clean || /^\[AUDIT\b/i.test(clean)) continue;
-    const pai = clean.match(/^P(\d+)\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b/i);
-    if (pai) {
-      const pNum = Number(pai[1]);
-      expectedNums.add(pNum);
-      pointToPair.set(`P${pNum}`, pai[2].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase());
-      continue;
-    }
-    const colPt = clean.match(/^(D\d+\s+vs\.?\s+C\d+)\b[^\n]*--\s*POINT\s*:\s*P(\d+)\b/i);
-    if (colPt) {
-      const pNum = Number(colPt[2]);
-      expectedNums.add(pNum);
-      if (!pointToPair.has(`P${pNum}`)) {
-        pointToPair.set(`P${pNum}`, colPt[1].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase());
-      }
-    }
-  }
-  const expectedPoints = [...expectedNums].sort((a, b) => a - b).map(n => `P${n}`);
-
-  if (!parsed.present) {
-    return { ok: true, parsed, expected_points: expectedPoints, which_holds: whichHolds, violations };
-  }
-
-  // 1. Completeness
-  const entryMap = new Map(parsed.entries.map(e => [e.point, e]));
-  if (parsed.entries.length === 0) {
-    violations.push({
-      code: 'EMPTY_TALLY',
-      link: 'ROUND TALLY',
-      line: parsed.stated_total?.raw_line || 'ROUND TALLY',
-      why: 'ROUND TALLY section has 0 P<n> point lines',
-    });
-  } else {
-    for (const pt of expectedPoints) {
-      if (!entryMap.has(pt)) {
-        violations.push({
-          code: 'MISSING_POINT',
-          link: `ROUND TALLY ${pt}`,
-          line: `ROUND TALLY missing ${pt}`,
-          why: `ROUND TALLY is missing an entry for contested point ${pt}`,
-        });
-      }
-    }
-  }
-
-  // 2. Arithmetic (`d + c + s === P_count` and matches entries)
-  const expectedCount = expectedPoints.length > 0 ? expectedPoints.length : parsed.entries.length;
-  if (!parsed.stated_total) {
-    violations.push({
-      code: 'MISSING_TOTAL',
-      link: 'TALLY TOTAL',
-      line: 'TALLY TOTAL missing',
-      why: 'ROUND TALLY is missing its closing TALLY TOTAL line',
-    });
-  } else {
-    const st = parsed.stated_total;
-    const sum = st.defender + st.challenger + st.split;
-    if (expectedCount > 0 && sum !== expectedCount) {
-      violations.push({
-        code: 'SUM_MISMATCH',
-        link: 'TALLY TOTAL',
-        line: st.raw_line,
-        why: `TALLY TOTAL sum (${st.defender}+${st.challenger}+${st.split}=${sum}) does not equal contested point count (${expectedCount})`,
-      });
-    }
-    if (
-      parsed.entries.length > 0 &&
-      (st.defender !== parsed.defender || st.challenger !== parsed.challenger || st.split !== parsed.split)
-    ) {
-      violations.push({
-        code: 'COUNT_MISMATCH',
-        link: 'TALLY TOTAL',
-        line: st.raw_line,
-        why: `TALLY TOTAL (${st.defender}/${st.challenger}/${st.split}) disagrees with ROUND TALLY entries (${parsed.defender}/${parsed.challenger}/${parsed.split})`,
-      });
-    }
-  }
-
-  // 3. Break-alignment against COLLISION POINTS (non-retracted final grades)
-  const P = rcLines386(unwrapped);
-  const ret = ret386(String(rawText || ''), '');
-  const activeCol = ap399(P.col, ret);
-  const gradeByPair = new Map<string, string>();
-  const gradeByPoint = new Map<string, { pair: string; grade: string }>();
-  for (const c of activeCol) {
-    if (!c.grade) continue;
-    const pairKey = norm386Key(c.link);
-    gradeByPair.set(pairKey, c.grade);
-    const pm = String(c.raw || '').match(/--\s*POINT\s*:\s*(P\d+)\b/i);
-    if (pm) {
-      gradeByPoint.set(pm[1].toUpperCase(), { pair: c.link, grade: c.grade });
-    }
-  }
-  for (const e of parsed.entries) {
-    const pairKey = e.pair ? norm386Key(e.pair) : pointToPair.get(e.point) ? norm386Key(pointToPair.get(e.point)!) : null;
-    const resolvedGrade = (pairKey ? gradeByPair.get(pairKey) : null) || gradeByPoint.get(e.point)?.grade || null;
-    const labelPair = e.pair || pointToPair.get(e.point) || gradeByPoint.get(e.point)?.pair || e.point;
-    if (resolvedGrade === 'DEFENDER LINK BROKEN' && e.award !== 'CHALLENGER') {
-      violations.push({
-        code: 'BREAK_ALIGNMENT',
-        link: `${e.point} (${labelPair})`,
-        line: e.raw_line,
-        why: `${e.point} (${labelPair}) is graded DEFENDER LINK BROKEN so ROUND TALLY must award CHALLENGER, not ${e.award}`,
-      });
-    } else if (resolvedGrade === 'CHALLENGER LINK BROKEN' && e.award !== 'DEFENDER') {
-      violations.push({
-        code: 'BREAK_ALIGNMENT',
-        link: `${e.point} (${labelPair})`,
-        line: e.raw_line,
-        why: `${e.point} (${labelPair}) is graded CHALLENGER LINK BROKEN so ROUND TALLY must award DEFENDER, not ${e.award}`,
-      });
-    }
-  }
-
-  // 4. FINAL alignment with WHICH HOLDS
-  if (parsed.final_side && whichHolds && parsed.final_side !== whichHolds) {
-    violations.push({
-      code: 'FINAL_MISMATCH',
-      link: 'FINAL',
-      line: parsed.final_raw || `FINAL: ${parsed.final_side}`,
-      why: `FINAL: ${parsed.final_side} disagrees with WHICH HOLDS: ${whichHolds} (Commitment 17)`,
-    });
-  } else if (parsed.has_tally_header && !parsed.final_side && whichHolds) {
-    violations.push({
-      code: 'MISSING_FINAL',
-      link: 'FINAL',
-      line: 'FINAL line missing',
-      why: `ROUND TALLY is missing its closing FINAL: ${whichHolds} line (Commitment 17)`,
-    });
-  }
-
-  return {
-    ok: violations.length === 0,
-    parsed,
-    expected_points: expectedPoints,
-    which_holds: whichHolds,
-    violations,
-  };
 }
 
 /**
@@ -4380,14 +4065,14 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
     i.dst === i.cst &&
     i.cd === i.cc;
 
-  // Wave M Part B (Option A + WALL-15080 3b & 4(i)):
+  // Wave M Part B (Option A sole live rule + WALL-15080 3b & 4(i), WALL-15093 G5):
   // On an unbroken 0v0 HELD tied seat (SELF-SUPPORTED vs SELF-SUPPORTED, 0v0, 0 broken links,
   // KEYSTONE: STANDS, WHICH HOLDS: DEFENDER), the defender's chain survived the challenger's
   // Commitment 8 chain-breaking burden:
   // - tally == null (legacy rows) OR tally.defender >= tally.challenger (including 0-0 / all SPLIT)
   //   yields DEFENDER WINS.
-  // - tally != null && tally.challenger > tally.defender: Option A (default) preserves ASK 586
-  //   Keystone Lock & Commitment 17 -> UNDERDETERMINED (flagged mismatch); Option B yields CHALLENGER WINS.
+  // - tally != null && tally.challenger > tally.defender: Option A preserves ASK 586 Keystone Lock
+  //   & Commitment 17 -> UNDERDETERMINED (flagged mismatch; zero dormant Option B path).
   const isUnbroken0v0Held =
     w === 'HELD' &&
     tie &&
@@ -4400,11 +4085,6 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
   if (isUnbroken0v0Held) {
     const tally = i?.tally ?? null;
     if (tally !== null && tally.challenger > tally.defender) {
-      if (i?.tallyOption === 'B') {
-        const barWhy = checkExclusivityBar('CHALLENGER WINS', i?.key, i?.exclusivity);
-        if (barWhy) return { word: 'UNDERDETERMINED', tie: false, why: barWhy };
-        return { word: 'CHALLENGER WINS', tie: false, why: null };
-      }
       return {
         word: 'UNDERDETERMINED',
         tie: true,
