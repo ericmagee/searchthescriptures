@@ -2177,8 +2177,13 @@ export function checkKTally(
     }
   }
 
+  // Wave N v3 (`WALL-15125` Fix 1): follow the served judge rulebook form
+  // `D<i> vs C<j> (<verse>): WITHDRAWN AFTER AN UNANSWERED WITNESS -- <grade>` by parsing the
+  // explicit trailing `<grade>` (`DEFENDER LINK BROKEN`, `CHALLENGER LINK BROKEN`, `BOTH BROKEN`,
+  // `UNDERDETERMINED`, `STANDS`). Leave a bare `WITHDRAWN` (without `AFTER AN UNANSWERED WITNESS -- <grade>`)
+  // untouched: no `checkKTally` violation and no Step `5c` rewrite.
   const colPairRe =
-    /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|DEFENDER\s+LINK\s+WITHDRAWN|CHALLENGER\s+LINK\s+WITHDRAWN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i;
+    /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|BOTH\s+BROKEN|UNDERDETERMINED|STANDS)\b/i;
 
   for (const raw of String(unwrapped || '').split('\n')) {
     const clean = raw
@@ -2291,30 +2296,26 @@ export function checkKTally(
         : null;
     const resolvedGrade = (pairKey ? gradeByPair.get(pairKey) : null) || gradeByPoint.get(e.point)?.grade || null;
     const labelPair = e.pair || pointToPair.get(e.point) || gradeByPoint.get(e.point)?.pair || e.point;
-    if (
-      (resolvedGrade === 'DEFENDER LINK BROKEN' ||
-        resolvedGrade === 'WITHDRAWN' ||
-        resolvedGrade === 'DEFENDER LINK WITHDRAWN') &&
-      e.award !== 'CHALLENGER'
-    ) {
+    if (resolvedGrade === 'DEFENDER LINK BROKEN' && e.award !== 'CHALLENGER') {
       violations.push({
         code: 'BREAK_ALIGNMENT',
         link: `${e.point} (${labelPair})`,
         line: e.raw_line,
         why: `${e.point} (${labelPair}) is graded ${resolvedGrade} so ROUND TALLY must award CHALLENGER, not ${e.award}`,
       });
-    } else if (
-      (resolvedGrade === 'CHALLENGER LINK BROKEN' ||
-        resolvedGrade === 'CHALLENGER LINK WITHDRAWN') &&
-      e.award !== 'DEFENDER'
-    ) {
+    } else if (resolvedGrade === 'CHALLENGER LINK BROKEN' && e.award !== 'DEFENDER') {
       violations.push({
         code: 'BREAK_ALIGNMENT',
         link: `${e.point} (${labelPair})`,
         line: e.raw_line,
         why: `${e.point} (${labelPair}) is graded ${resolvedGrade} so ROUND TALLY must award DEFENDER, not ${e.award}`,
       });
-    } else if ((resolvedGrade === 'UNDERDETERMINED' || resolvedGrade === 'STANDS') && e.award !== 'SPLIT') {
+    } else if (
+      (resolvedGrade === 'UNDERDETERMINED' ||
+        resolvedGrade === 'STANDS' ||
+        resolvedGrade === 'BOTH BROKEN') &&
+      e.award !== 'SPLIT'
+    ) {
       violations.push({
         code: 'GRADE_ALIGNMENT',
         link: `${e.point} (${labelPair})`,

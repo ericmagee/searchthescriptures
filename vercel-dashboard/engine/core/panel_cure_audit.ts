@@ -1623,42 +1623,30 @@ export function applyCureReplyEdits(
 
     // 2. Apply direct `CHANGE TO: <replacement>` or `RESTATED: <replacement>` lines by head match
     //    (skipping any K-TALLY-tagged or K-TALLY ITEM-indexed line, skipping pure tally lines, and
-    //    restricting untagged replacements strictly to pairs/headers named by a sent non-tally item
-    //    per WALL-15104 N-a so a cure reply can never mutate unrelated rulings).
+    //    restricting untagged replacements strictly to pairs/headers explicitly named by a sent
+    //    non-tally item per WALL-15104 N-a & WALL-15125 Fix 2 -- ZERO rule-kind head grants).
     const allowedPairs = new Set<string>();
     const allowedHeads = new Set<string>();
     const normPairKey = (s: string): string => s.replace(/\s+vs\.?\s+/i, ' VS ').toUpperCase().trim();
-    const headScanRe =
-      /\b(KEYSTONE|RESULT|CLAUSE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|WHICH\s+HOLDS)\b/gi;
+    const headNameRe =
+      /^(KEYSTONE|RESULT|CLAUSE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|WHICH\s+HOLDS)\b/i;
+    const lineHeadRe =
+      /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*\s*(?:RULING\s*(?:--|\u2014|\u2013)\s*)?(KEYSTONE|RESULT|CLAUSE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|WHICH\s+HOLDS)\s*(?::|--|\u2014|\u2013|\b$)/i;
     for (const it of nonTallyItems) {
-      const ruleUp = String(it?.rule || '').toUpperCase();
-      const hay = [it?.pair, it?.link, it?.line].filter(Boolean).map(String).join(' ');
-      for (const pm of hay.matchAll(/\b(D\d+\s+vs\.?\s+C\d+)\b/gi)) {
+      const pairHay = [it?.pair, it?.link, it?.line].filter(Boolean).map(String).join(' ');
+      for (const pm of pairHay.matchAll(/\b(D\d+\s+vs\.?\s+C\d+)\b/gi)) {
         allowedPairs.add(normPairKey(pm[1]));
       }
-      for (const hm of hay.matchAll(headScanRe)) {
-        allowedHeads.add(hm[1].replace(/\s+/g, ' ').toUpperCase());
+      const linkStr = String(it?.link || '').replace(/[*_`]+/g, '').trim();
+      const linkHeadM = linkStr.match(headNameRe);
+      if (linkHeadM) {
+        allowedHeads.add(linkHeadM[1].replace(/\s+/g, ' ').toUpperCase());
       }
-      if (ruleUp === 'K-G7') {
-        allowedHeads.add('DEFENSE STANDING');
-        allowedHeads.add('CHALLENGE STANDING');
-        allowedHeads.add('CONCEDED LINKS');
-        allowedHeads.add('CHALLENGER CONCEDED LINKS');
-      } else if (ruleUp === 'K-G8') {
-        allowedHeads.add('KEYSTONE');
-      } else if (ruleUp === 'K-S' || ruleUp === 'K-S2') {
-        allowedHeads.add('CLAUSE');
-        allowedHeads.add('RESULT');
-        allowedHeads.add('KEYSTONE');
-      } else if (ruleUp === 'K-S3' || ruleUp === 'K-CON') {
-        allowedHeads.add('CONCEDED LINKS');
-        allowedHeads.add('CHALLENGER CONCEDED LINKS');
-        allowedHeads.add('KEYSTONE');
-        allowedHeads.add('RESULT');
-      } else if (ruleUp === 'K-G1' || ruleUp === 'K-G3') {
-        allowedHeads.add('WHICH HOLDS');
-        allowedHeads.add('RESULT');
-        allowedHeads.add('KEYSTONE');
+      for (const seg of String(it?.line || '').split(/\r?\n/)) {
+        const lineHeadM = seg.match(lineHeadRe);
+        if (lineHeadM) {
+          allowedHeads.add(lineHeadM[1].replace(/\s+/g, ' ').toUpperCase());
+        }
       }
     }
 
