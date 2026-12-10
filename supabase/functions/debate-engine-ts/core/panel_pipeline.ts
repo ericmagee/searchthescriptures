@@ -27,7 +27,9 @@ import {
   filterCurePromptItems,
   filterEnforcerFollowupRows,
   isCureItemBlockingCorrectedCount,
+  isSoftCureQuestion,
   krulText,
+  mergeRevisedTallyForCureCheck,
   parseRoundTally,
   reconcileStaleKcUncured,
   rewriteVerdictSummary,
@@ -1647,6 +1649,7 @@ export interface PostSendBackSyncResult {
   keystone_card_synced: boolean;
   standing_synced?: boolean;
   result_synced?: boolean;
+  tally_synced?: boolean;
 }
 
 /**
@@ -1743,6 +1746,8 @@ export function syncPostSendBackJudgmentLines(
     origVerdict?: string | null;
     /** Wave M (`BUG-TS11-GATE-STALE-LINES`): sync standalone DEFENSE/CHALLENGE STANDING and RESULT lines against recomputed counts/rd386 (default true; pass false pre-Gate so soft E-SCK asks the judge once first). */
     syncStandingAndResult?: boolean;
+    /** Wave N (`BUG-TS12-1`): true when send-back or Gate changed `WHICH HOLDS` so Step `5c` syncs `FINAL`. */
+    whichHoldsChanged?: boolean;
   },
 ): PostSendBackSyncResult {
   let text = String(rawText || '');
@@ -1754,6 +1759,7 @@ export function syncPostSendBackJudgmentLines(
   let keystoneCardSynced = false;
   let standingSynced = false;
   let resultSynced = false;
+  let tallySynced = false;
   const doSyncStandingAndResult = opts?.syncStandingAndResult !== false;
   const movedConcededSides = new Set<'DEFENDER' | 'CHALLENGER'>(opts?.movedConcededSides || []);
 
@@ -1919,9 +1925,9 @@ export function syncPostSendBackJudgmentLines(
     const subj = rHeader[1].trim();
     const rGrade = rHeader[2].trim().replace(/\s+/g, ' ').toUpperCase();
 
-    // 2. Stale collision RULING card contradicting COLLISION POINTS (incl. compound KEYSTONE cards via REV49-6
-    //    and Wave H `BUG-TS7-PKGRCD-2` optional `Collision `/`Pair ` prefix like `RULING -- Collision D4 vs C4`)
-    const colM = subj.match(/^(?:(?:Collision|Pair)\s+)?(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    // 2. Stale collision RULING card contradicting COLLISION POINTS (incl. compound KEYSTONE cards via REV49-6,
+    //    Wave H `BUG-TS7-PKGRCD-2` optional `Collision `/`Pair ` prefix, and Wave N `BUG-TS12-2` optional `P<n>, ` prefix)
+    const colM = subj.match(/^(?:P\d+,\s*)?(?:(?:Collision|Pair)\s+)?(D\d+)\s+vs\.?\s+(C\d+)\b/i);
     if (colM && /\(PKGRCD\)/.test(rGrade) && !/\bBROKEN\b/.test(rGrade)) {
       const dId = colM[1].toUpperCase();
       const cId = colM[2].toUpperCase();
@@ -2187,7 +2193,7 @@ export function syncPostSendBackJudgmentLines(
       const hasWholeChainExcluded =
         /\b(?:(?:the\s+)?chain\s+is\s+)?excluded\s+at\s+(?:its|the)\s+collisions?\b/i.test(cl);
       const hasFailVerb =
-        /\b(?:breaks?(?:\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?)?|is\s+broken|broken\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|loses?\s+on|fit\s+fails?|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|proposed\s+proof\s+fails?)\b/i.test(
+        /\b(?:breaks?(?:\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?)?|is\s+broken|broken\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|loses?\s+on|fails?\s+on|fit\s+fails?|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|proposed\s+proof\s+fails?)\b/i.test(
           cl,
         ) ||
         hasWholeChainExcluded ||
@@ -2208,9 +2214,9 @@ export function syncPostSendBackJudgmentLines(
       for (const lm of cl.matchAll(/\b([DC]\d+)\b/gi)) {
         checkLinkId(lm[1]);
       }
-      // Also catch `"although its fit fails at the collision"` / `"even though its temporal reconciliation fails at collision P6"`
-      // when the link ID appeared in the preceding clause
-      if (staleRefs.length === 0 && /\b(?:its\s+fit\s+fails?|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|breaks?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?)\b/i.test(cl)) {
+      // Also catch `"although its fit fails at the collision"`, `"but it fails on the meaning..."`,
+      // or `"even though its temporal reconciliation fails at collision P6"` when the link ID appeared in the preceding clause
+      if (staleRefs.length === 0 && /\b(?:its\s+fit\s+fails?|(?:it\s+)?fails?\s+on|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|breaks?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?)\b/i.test(cl)) {
         const lineIds = [...clean.matchAll(/\b([DC]\d+)\b/gi)].map(m => m[1].toUpperCase());
         const filteredIds = lineIds.filter(id =>
           sideFilter === 'DEFENDER' ? id.startsWith('D') : sideFilter === 'CHALLENGER' ? id.startsWith('C') : true,
@@ -2454,6 +2460,217 @@ export function syncPostSendBackJudgmentLines(
     }
   }
 
+  // 5c. Wave N (`BUG-TS12-1` / Claude `WALL-15113` `B1`): BEFORE Step `5b` (and `ert386`),
+  //     whenever send-back/Gate moved collisions or `WHICH HOLDS` (or `checkKTally` reports a
+  //     post-send-back mismatch), deterministically recompute every misaligned `P<n>` line under
+  //     Pure Tally (`DEFENDER LINK BROKEN|WITHDRAWN -> CHALLENGER`, `CHALLENGER LINK BROKEN -> DEFENDER`,
+  //     `UNDERDETERMINED|STANDS -> SPLIT`), update `TALLY TOTAL` (recomputing `ANSWER CHECKS` counts
+  //     when present), and sync `FINAL` to `WHICH HOLDS` while preserving original `ANSWER CHECKS:`,
+  //     `LAYERS:`, and `BASIS:` verbatim and remaining 100% idempotent.
+  const parsedTally5c = parseRoundTally(text);
+  const tallyCheck5c = parsedTally5c.present
+    ? checkKTally(text, { allowMissingForLegacy: false })
+    : null;
+  if (
+    parsedTally5c.present &&
+    (movedLinks.size > 0 ||
+      movedPairs.length > 0 ||
+      movedConcededSides.size > 0 ||
+      opts?.whichHoldsChanged === true ||
+      clauseSynced ||
+      keystoneCardSynced ||
+      retractedForced > 0 ||
+      (tallyCheck5c && !tallyCheck5c.ok))
+  ) {
+    const pointToPair5c = new Map<string, string>();
+    const gradeByPair5c = new Map<string, string>();
+    const gradeByPoint5c = new Map<string, string>();
+    const colPairRe5c =
+      /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|DEFENDER\s+LINK\s+WITHDRAWN|CHALLENGER\s+LINK\s+WITHDRAWN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i;
+    const retractedSet5c = new Set<string>();
+    for (const rm of text.matchAll(/\[AUDIT v21:[^\]]*?; RETRACTED: ([^\]]*)\]/g)) {
+      for (const tok of rm[1].split(/\s*,\s*/)) {
+        if (/^D\d+\s+vs\.?\s+C\d+$/i.test(tok.trim())) {
+          retractedSet5c.add(tok.trim().toUpperCase().replace(/\s+VS\.?\s+/, ' VS '));
+        }
+      }
+    }
+    for (const rawL of textLines) {
+      const cl = rawL
+        .replace(/[*_`]+/g, '')
+        .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+        .trim();
+      if (!cl || /^\[AUDIT\b/i.test(cl)) continue;
+      const pai = cl.match(/^P(\d+)\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b/i);
+      if (pai) {
+        pointToPair5c.set(`P${pai[1]}`, pai[2].replace(/\s+vs\.?\s+/i, ' VS ').toUpperCase());
+        continue;
+      }
+      const cm = cl.match(colPairRe5c);
+      if (cm) {
+        const pk = cm[1].replace(/\s+vs\.?\s+/i, ' VS ').toUpperCase();
+        const gr = cm[2].replace(/\s+/g, ' ').toUpperCase();
+        if (!retractedSet5c.has(pk) || !/LINK BROKEN$/.test(gr)) {
+          gradeByPair5c.set(pk, gr);
+          const pm = cl.match(/--\s*POINT\s*:\s*(P\d+)\b/i);
+          if (pm) {
+            const pt = pm[1].toUpperCase();
+            gradeByPoint5c.set(pt, gr);
+            if (!pointToPair5c.has(pt)) pointToPair5c.set(pt, pk);
+          }
+        }
+      }
+    }
+    const pureAwardForGrade = (gr: string | null): 'DEFENDER' | 'CHALLENGER' | 'SPLIT' | null => {
+      if (!gr) return null;
+      if (gr === 'DEFENDER LINK BROKEN' || gr === 'WITHDRAWN' || gr === 'DEFENDER LINK WITHDRAWN') {
+        return 'CHALLENGER';
+      }
+      if (gr === 'CHALLENGER LINK BROKEN' || gr === 'CHALLENGER LINK WITHDRAWN') {
+        return 'DEFENDER';
+      }
+      if (gr === 'UNDERDETERMINED' || gr === 'STANDS') return 'SPLIT';
+      return null;
+    };
+
+    const pLineRe5c =
+      /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*P(\d+)\s*(?:\(\s*(D\d+\s+vs\.?\s+C\d+)\s*\))?\s*[*_`]*:\s*[*_`]*)(DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||\[|$))(.*)$/i;
+    let dCnt = 0;
+    let cCnt = 0;
+    let sCnt = 0;
+    let pLineCount = 0;
+    let tallyChanged = false;
+    for (let i = 0; i < textLines.length; i++) {
+      const rawL = textLines[i];
+      if (/^\s*\[AUDIT\b/i.test(rawL)) continue;
+      const pm = rawL.match(pLineRe5c);
+      if (!pm) continue;
+      pLineCount++;
+      const prefix = pm[1];
+      const ptKey = `P${pm[2]}`;
+      const pairKey = pm[3]
+        ? pm[3].replace(/\s+vs\.?\s+/i, ' VS ').toUpperCase()
+        : pointToPair5c.get(ptKey) || null;
+      const curAward = pm[4].toUpperCase() as 'DEFENDER' | 'CHALLENGER' | 'SPLIT';
+      const tail = pm[5] || '';
+      const resolvedGr = (pairKey ? gradeByPair5c.get(pairKey) : null) || gradeByPoint5c.get(ptKey) || null;
+      const wantAward = pureAwardForGrade(resolvedGr) || curAward;
+      if (wantAward !== curAward) {
+        const strippedTail = tail.replace(
+          /^\s*(?:(?:--|\u2014|\u2013)\s*)?\[superseded\s+original\s+(?:DEFENDER|CHALLENGER|SPLIT)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]\s*/i,
+          '',
+        );
+        const restNorm = strippedTail.trim();
+        const restSuffix = restNorm
+          ? /^(?:--|\u2014|\u2013|\|)/.test(restNorm)
+            ? ` ${restNorm}`
+            : ` -- ${restNorm}`
+          : '';
+        textLines[i] =
+          `${prefix}${wantAward} -- [superseded original ${curAward} after send-back recompute (pkgRCD)]${restSuffix}`;
+        tallyChanged = true;
+      }
+      if (wantAward === 'DEFENDER') dCnt++;
+      else if (wantAward === 'CHALLENGER') cCnt++;
+      else sCnt++;
+    }
+
+    const acStats = {
+      DEF: { meets: 0, misses: 0, fails: 0, total: 0 },
+      CHAL: { meets: 0, misses: 0, fails: 0, total: 0 },
+    };
+    for (const rawL of textLines) {
+      const cl = rawL
+        .replace(/[*_`]+/g, '')
+        .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+        .trim();
+      if (!/^ANSWER\s+CHECK\s*:/i.test(cl)) continue;
+      const sm = cl.match(/\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]/i) || cl.match(/(?:--|\u2014|\u2013)\s*(CR|DR)[1-4]\b/i);
+      if (!sm) continue;
+      const sideKey = /^CR/i.test(sm[1]) ? 'DEF' : 'CHAL';
+      const gm = cl.match(/(?:--|\u2014|\u2013)\s*(MEETS|MISSES|FAILS)\b/i);
+      if (!gm) continue;
+      const g = gm[1].toUpperCase();
+      if (g === 'MEETS') acStats[sideKey].meets++;
+      else if (g === 'MISSES') acStats[sideKey].misses++;
+      else acStats[sideKey].fails++;
+      acStats[sideKey].total++;
+    }
+    const hasAcCounts = acStats.DEF.total > 0 || acStats.CHAL.total > 0;
+    const recomputedAcStr = hasAcCounts
+      ? `ANSWER CHECKS: DEF ${acStats.DEF.meets}/${acStats.DEF.total} MEETS (${acStats.DEF.misses} MISSES, ${acStats.DEF.fails} FAILS) | CHAL ${acStats.CHAL.meets}/${acStats.CHAL.total} MEETS (${acStats.CHAL.misses} MISSES, ${acStats.CHAL.fails} FAILS)`
+      : null;
+
+    if (pLineCount > 0) {
+      const totalLineRe5c =
+        /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*TALLY\s+TOTAL\s*[*_`]*:\s*[*_`]*)(DEFENDER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*CHALLENGER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*SPLIT\s*(?:=|:)?\s*(\d+))(.*)$/i;
+      const tIdx = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && totalLineRe5c.test(l));
+      if (tIdx >= 0) {
+        const tm = textLines[tIdx].match(totalLineRe5c)!;
+        const oldD = Number(tm[3]);
+        const oldC = Number(tm[4]);
+        const oldS = Number(tm[5]);
+        const rawTail = tm[6] || '';
+        const tailWithoutTag = rawTail
+          .replace(
+            /\s*(?:--|\u2014|\u2013)\s*\[superseded\s+original\s+TALLY\s+TOTAL[^\]]*\]/gi,
+            '',
+          )
+          .trim();
+        const hasOldAc = /ANSWER\s+CHECKS?\s*:/i.test(tailWithoutTag);
+        const existingAcPart = hasOldAc
+          ? tailWithoutTag.replace(/^(?:--|\u2014|\u2013)\s*/, '').trim()
+          : '';
+        const acChanged = Boolean(
+          recomputedAcStr &&
+            hasOldAc &&
+            existingAcPart.replace(/\s+/g, ' ').replace(/\.+$/, '') !== recomputedAcStr,
+        );
+        if (oldD !== dCnt || oldC !== cCnt || oldS !== sCnt || acChanged) {
+          const acDisplay = recomputedAcStr || existingAcPart;
+          const acSuffix = acDisplay ? ` -- ${acDisplay}` : tailWithoutTag ? ` ${tailWithoutTag}` : '';
+          const origSummary = `DEFENDER ${oldD} | CHALLENGER ${oldC} | SPLIT ${oldS}`;
+          textLines[tIdx] =
+            `${tm[1]}DEFENDER ${dCnt} | CHALLENGER ${cCnt} | SPLIT ${sCnt}${acSuffix} -- [superseded original TALLY TOTAL ${origSummary} after send-back recompute (pkgRCD)]`;
+          tallyChanged = true;
+        }
+      }
+    }
+
+    const whichHolds5c = extractWhichHoldsSide(textLines.join('\n'));
+    if (whichHolds5c) {
+      const finalLineRe5c =
+        /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*FINAL\s*[*_`]*:\s*[*_`]*)(DEFENDER|CHALLENGER)\b(.*)$/i;
+      const fIdx = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && finalLineRe5c.test(l));
+      if (fIdx >= 0) {
+        const fm = textLines[fIdx].match(finalLineRe5c)!;
+        const curFinal = fm[2].toUpperCase();
+        if (curFinal !== whichHolds5c) {
+          const restAfter = (fm[3] || '')
+            .replace(
+              /^\s*(?:(?:--|\u2014|\u2013)\s*)?\[superseded\s+original\s+(?:DEFENDER|CHALLENGER)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]\s*/i,
+              '',
+            )
+            .trim();
+          const tailPart = restAfter
+            ? /^(?:--|\u2014|\u2013|\|)/.test(restAfter)
+              ? ` ${restAfter}`
+              : ` -- ${restAfter}`
+            : '';
+          textLines[fIdx] =
+            `${fm[1]}${whichHolds5c} -- [superseded original ${curFinal} after send-back recompute (pkgRCD)]${tailPart}`;
+          tallyChanged = true;
+        }
+      }
+    }
+
+    if (tallyChanged) {
+      text = textLines.join('\n');
+      tallySynced = true;
+      updatedCards++;
+    }
+  }
+
   // 5b. Wave M (`BUG-TS11-GATE-STALE-LINES`): after CLAUSE / STANDING recompute, when send-back or
   //     Gate moved links/standings and the body `RESULT:` line's written word (`CHALLENGER WINS` /
   //     `DEFENDER WINS` / `UNDERDETERMINED`) disagrees with recomputed `rd386` (`qwen4max 1397` L14
@@ -2547,6 +2764,7 @@ export function syncPostSendBackJudgmentLines(
     keystone_card_synced: keystoneCardSynced,
     standing_synced: standingSynced,
     result_synced: resultSynced,
+    tally_synced: tallySynced,
   };
 }
 
@@ -2999,8 +3217,23 @@ export function runRereadAndGate(
       }
     }
     if (appliedAnySb && !isTallyOnlySb) {
+      // Wave N (`BUG-TS12-1`): if the judge's send-back reply carried an explicit valid
+      // `CORRECTED ROUND TALLY` / `TALLY TOTAL` / `FINAL` block (like `sol 77890`), apply ONLY
+      // those pure-tally updates when deterministic `checkKTally` passes before Step `5c`.
+      const sbUnwrapped = krulText(sbReplyText).T;
+      if (/(?:CORRECTED\s+ROUND\s+TALLY|TALLY\s+TOTAL\s*:|FINAL\s*:)/i.test(sbUnwrapped)) {
+        const mergedTallyCand = mergeRevisedTallyForCureCheck(text, sbUnwrapped);
+        if (
+          mergedTallyCand !== text &&
+          checkKTally(mergedTallyCand, { allowMissingForLegacy: false }).ok
+        ) {
+          text = mergedTallyCand;
+        }
+      }
       const sbMovedLinks = collectMovedLinksBetweenTexts(outcome.raw_text, text);
       const sbMovedConcededSides = collectMovedConcededSidesBetweenTexts(outcome.raw_text, text);
+      const sbWhichHoldsChanged =
+        extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(text);
       for (const id of sbMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
       for (const side of sbMovedConcededSides) allMovedConcededSidesAcrossSbAndGate.add(side);
       // Pre-Gate sync keeps standalone STANDING and RESULT untouched (`syncStandingAndResult: false`)
@@ -3012,6 +3245,7 @@ export function runRereadAndGate(
         movedConcededSides: sbMovedConcededSides,
         origVerdict: outcome.framework_verdict,
         syncStandingAndResult: false,
+        whichHoldsChanged: sbWhichHoldsChanged,
       });
       text = sbSynced.text;
     }
@@ -3064,9 +3298,11 @@ export function runRereadAndGate(
     for (const rh of sbRechkHits) {
       if (rh.status !== 'NEW') continue;
       const isLiveRechk = enfLive({ rule: rh.rule });
+      const isSoftRechk = isSoftCureQuestion({ rule: rh.rule });
       const rKey = `E-RECHK|${rh.rule}|${rh.id}`;
       // Wave B (`BUG-TS4-9`): K-RECHK itself is a non-evicting detector/router (Gate logs CURED/UNCURED
       // and decides eviction for live items), so K-RECHK always records `RECORD-ONLY`.
+      // Wave N (`BUG-TS12-1` `B2`): `K-TALLY` inside `K-RECHK` stays SOFT / non-evicting.
       logs.push({
         run_token: runToken,
         seat: outcome.seat,
@@ -3078,7 +3314,9 @@ export function runRereadAndGate(
         flagged_line: rh.line,
         cure_status: 'RECORD-ONLY',
         cure_reason: isLiveRechk
-          ? `K-RECHK (${rh.rule}) newly introduced on send-back rewrite (routed to Gate): ${rh.why}`
+          ? isSoftRechk
+            ? `K-RECHK (${rh.rule}, SOFT non-evicting) newly introduced on send-back rewrite (routed to Gate): ${rh.why}`
+            : `K-RECHK (${rh.rule}) newly introduced on send-back rewrite (routed to Gate): ${rh.why}`
           : `K-RECHK (${rh.rule}, TRIAL) newly introduced on send-back rewrite (record-only, not routed to Gate): ${rh.why}`,
         at: nowIso,
       });
@@ -3095,6 +3333,8 @@ export function runRereadAndGate(
             key: rKey,
             lines: [rh.line],
             live: true,
+            soft: isSoftRechk,
+            eviction_tier: isSoftRechk ? 'SOFT' : 'HARD',
             why: `K-RECHK (${rh.rule}) newly introduced by send-back change: ${rh.why}. CHANGE TO a compliant line or RETRACTED.`,
           });
         }
@@ -3190,6 +3430,8 @@ export function runRereadAndGate(
     if (evalRes.res.some(r => r.cured)) {
       const gateMovedLinks = collectMovedLinksBetweenTexts(preGateTextForSync, text);
       const gateMovedConcededSides = collectMovedConcededSidesBetweenTexts(preGateTextForSync, text);
+      const gateWhichHoldsChanged =
+        extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(text);
       for (const id of gateMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
       for (const side of gateMovedConcededSides) allMovedConcededSidesAcrossSbAndGate.add(side);
       text = syncPostSendBackJudgmentLines(text, {
@@ -3197,6 +3439,7 @@ export function runRereadAndGate(
         movedConcededSides: allMovedConcededSidesAcrossSbAndGate,
         origVerdict: outcome.framework_verdict,
         syncStandingAndResult: true,
+        whichHoldsChanged: gateWhichHoldsChanged,
       }).text;
     }
 
@@ -3208,6 +3451,8 @@ export function runRereadAndGate(
     if (sckEval?.updatedText && sckEval.updatedText !== text) {
       const sckMovedLinks = collectMovedLinksBetweenTexts(text, sckEval.updatedText);
       const sckMovedConcededSides = collectMovedConcededSidesBetweenTexts(text, sckEval.updatedText);
+      const sckWhichHoldsChanged =
+        extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(sckEval.updatedText);
       for (const id of sckMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
       for (const side of sckMovedConcededSides) allMovedConcededSidesAcrossSbAndGate.add(side);
       text = syncPostSendBackJudgmentLines(sckEval.updatedText, {
@@ -3215,6 +3460,7 @@ export function runRereadAndGate(
         movedConcededSides: allMovedConcededSidesAcrossSbAndGate,
         origVerdict: outcome.framework_verdict,
         syncStandingAndResult: true,
+        whichHoldsChanged: sckWhichHoldsChanged,
       }).text;
     }
 
@@ -3332,12 +3578,19 @@ export function runRereadAndGate(
   // Wave M (`BUG-TS11-GATE-STALE-LINES`): if send-back or Gate moved any link or conceded count
   // and Gate either had 0 items or the judge declined a soft E-SCK rewrite, run one final idempotent
   // sync pass so stale DEFENSE/CHALLENGE STANDING or RESULT lines never persist to debate_judgments.
-  if (allMovedLinksAcrossSbAndGate.size > 0 || allMovedConcededSidesAcrossSbAndGate.size > 0) {
+  const finalWhichHoldsChanged =
+    extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(text);
+  if (
+    allMovedLinksAcrossSbAndGate.size > 0 ||
+    allMovedConcededSidesAcrossSbAndGate.size > 0 ||
+    finalWhichHoldsChanged
+  ) {
     text = syncPostSendBackJudgmentLines(text, {
       movedLinks: allMovedLinksAcrossSbAndGate,
       movedConcededSides: allMovedConcededSidesAcrossSbAndGate,
       origVerdict: outcome.framework_verdict,
       syncStandingAndResult: true,
+      whichHoldsChanged: finalWhichHoldsChanged,
     }).text;
   }
 

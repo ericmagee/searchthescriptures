@@ -2050,7 +2050,7 @@ export function parseRoundTally(rawText: unknown): ParsedRoundTally {
   let finalRaw: string | null = null;
 
   const entryRe =
-    /^P(\d+)\s*(?:\(\s*(D\d+\s+vs\.?\s+C\d+)\s*\))?\s*:\s*(DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||$))(.*)$/i;
+    /^P(\d+)\s*(?:\(\s*(D\d+\s+vs\.?\s+C\d+)\s*\))?\s*:\s*(DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||\[|$))(.*)$/i;
   const totalRe =
     /^TALLY\s+TOTAL\s*:\s*DEFENDER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*CHALLENGER\s*(?:=|:)?\s*(\d+)\s*(?:\||,|;)\s*SPLIT\s*(?:=|:)?\s*(\d+)\b/i;
   const finalRe = /^FINAL\s*:\s*(DEFENDER|CHALLENGER)\b/i;
@@ -2178,7 +2178,7 @@ export function checkKTally(
   }
 
   const colPairRe =
-    /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i;
+    /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|DEFENDER\s+LINK\s+WITHDRAWN|CHALLENGER\s+LINK\s+WITHDRAWN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i;
 
   for (const raw of String(unwrapped || '').split('\n')) {
     const clean = raw
@@ -2291,19 +2291,28 @@ export function checkKTally(
         : null;
     const resolvedGrade = (pairKey ? gradeByPair.get(pairKey) : null) || gradeByPoint.get(e.point)?.grade || null;
     const labelPair = e.pair || pointToPair.get(e.point) || gradeByPoint.get(e.point)?.pair || e.point;
-    if (resolvedGrade === 'DEFENDER LINK BROKEN' && e.award !== 'CHALLENGER') {
+    if (
+      (resolvedGrade === 'DEFENDER LINK BROKEN' ||
+        resolvedGrade === 'WITHDRAWN' ||
+        resolvedGrade === 'DEFENDER LINK WITHDRAWN') &&
+      e.award !== 'CHALLENGER'
+    ) {
       violations.push({
         code: 'BREAK_ALIGNMENT',
         link: `${e.point} (${labelPair})`,
         line: e.raw_line,
-        why: `${e.point} (${labelPair}) is graded DEFENDER LINK BROKEN so ROUND TALLY must award CHALLENGER, not ${e.award}`,
+        why: `${e.point} (${labelPair}) is graded ${resolvedGrade} so ROUND TALLY must award CHALLENGER, not ${e.award}`,
       });
-    } else if (resolvedGrade === 'CHALLENGER LINK BROKEN' && e.award !== 'DEFENDER') {
+    } else if (
+      (resolvedGrade === 'CHALLENGER LINK BROKEN' ||
+        resolvedGrade === 'CHALLENGER LINK WITHDRAWN') &&
+      e.award !== 'DEFENDER'
+    ) {
       violations.push({
         code: 'BREAK_ALIGNMENT',
         link: `${e.point} (${labelPair})`,
         line: e.raw_line,
-        why: `${e.point} (${labelPair}) is graded CHALLENGER LINK BROKEN so ROUND TALLY must award DEFENDER, not ${e.award}`,
+        why: `${e.point} (${labelPair}) is graded ${resolvedGrade} so ROUND TALLY must award DEFENDER, not ${e.award}`,
       });
     } else if ((resolvedGrade === 'UNDERDETERMINED' || resolvedGrade === 'STANDS') && e.award !== 'SPLIT') {
       violations.push({
@@ -2354,7 +2363,7 @@ export function isPureTallyLine(rawLine: unknown): boolean {
   if (!cl) return false;
   return (
     /^#*\s*ROUND\s+TALLY\b/i.test(cl) ||
-    /^P\d+\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||$))/i.test(
+    /^P\d+\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||\[|$))/i.test(
       cl,
     ) ||
     /^TALLY\s+TOTAL\s*:/i.test(cl) ||
@@ -2363,20 +2372,38 @@ export function isPureTallyLine(rawLine: unknown): boolean {
 }
 
 export function mergeRevisedTallyForCureCheck(originalJudgmentText: string | null | undefined, replyText: string): string {
-  const cleanedReplyLines = String(replyText || '')
-    .split('\n')
-    .map(raw =>
-      raw
-        .replace(/[*_`]+/g, '')
-        .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
-        .replace(/^(?:(?:CURED|ITEM\s*\d+|K-TALLY)(?:\s*\([^)]*\))?\s*(?:--|:|\|\|)\s*)*/i, '')
-        .replace(/^(?:CHANGE\s+TO|RESTATED|CORRECTED\s+TALLY)\s*:\s*/i, '')
-        .trim(),
-    )
-    .filter(Boolean);
+  const expandedLines: string[] = [];
+  for (const raw of String(replyText || '').split('\n')) {
+    const cleaned = raw
+      .replace(/[*_`]+/g, '')
+      .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+      .replace(/^(?:(?:CURED|ITEM\s*\d+|K-TALLY)(?:\s*\([^)]*\))?\s*(?:--|:|\|\|)\s*)*/i, '')
+      .replace(/^(?:CHANGE\s+TO|RESTATED|CORRECTED\s+TALLY)\s*:\s*/i, '')
+      .trim();
+    if (!cleaned) continue;
+    // Wave N (`BUG-TS12-1`, `sol 77890`): expand inline semicolon-delimited
+    // `CORRECTED ROUND TALLY: P1 SPLIT; P2 SPLIT; ...` into targeted `P<n>: <AWARD>` updates
+    // without wiping existing `ANSWER CHECKS:` / `LAYERS:` / `BASIS:` metadata.
+    const inlineTallyM = cleaned.match(/^CORRECTED\s+ROUND\s+TALLY\s*:\s*(.+)$/i);
+    if (inlineTallyM) {
+      for (const seg of inlineTallyM[1].split(/\s*[;,]\s*/)) {
+        const pm = seg
+          .trim()
+          .replace(/\.+$/, '')
+          .match(/^P(\d+)\s*(?:\(\s*(D\d+\s+vs\.?\s+C\d+)\s*\))?\s*(?::|\s)\s*(DEFENDER|CHALLENGER|SPLIT)\b(.*)$/i);
+        if (pm) {
+          const pairPart = pm[2] ? ` (${pm[2].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase()})` : '';
+          expandedLines.push(`P${pm[1]}${pairPart}: ${pm[3].toUpperCase()}${pm[4] || ''}`.trim());
+        }
+      }
+      continue;
+    }
+    expandedLines.push(cleaned);
+  }
+  const cleanedReplyLines = expandedLines.filter(Boolean);
 
   const tallyEntryRe =
-    /^P(\d+)\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||$))/i;
+    /^P(\d+)\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||\[|$))/i;
 
   const tallyReplyLines = cleanedReplyLines.filter(
     l =>
@@ -2412,13 +2439,26 @@ export function mergeRevisedTallyForCureCheck(originalJudgmentText: string | nul
     const pm = repLine.match(tallyEntryRe);
     if (pm) {
       const pNum = pm[1];
+      const newAward = pm[2].toUpperCase();
       const idx = lines.findIndex(l => {
         const cl = l.replace(/[*_`]+/g, '').replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '').trim();
         const lm = cl.match(tallyEntryRe);
         return Boolean(lm && lm[1] === pNum);
       });
-      if (idx >= 0) lines[idx] = repLine;
-      else lines.push(repLine);
+      if (idx >= 0) {
+        const hasDetail = /ANSWER\s+CHECKS|LAYERS|BASIS/i.test(repLine);
+        if (!hasDetail && /ANSWER\s+CHECKS|LAYERS|BASIS/i.test(lines[idx])) {
+          // Preserve existing (D<i> vs C<j>), ANSWER CHECKS, LAYERS, and BASIS on shorthand updates
+          lines[idx] = lines[idx].replace(
+            /(^[\s*_`-]*(?:[-\u2022]|\d+[.)])?\s*P\d+\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*)(DEFENDER|CHALLENGER|SPLIT)\b/i,
+            `$1${newAward}`,
+          );
+        } else {
+          lines[idx] = repLine;
+        }
+      } else {
+        lines.push(repLine);
+      }
       continue;
     }
     if (/^TALLY\s+TOTAL\s*:/i.test(repLine)) {

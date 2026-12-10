@@ -67,8 +67,12 @@ export interface PanelPreCheckInput {
 
 const MAX_WITNESSES_PER_PREMISE = 8;
 
-const BOOK_REF_SRC =
-  '(?:[1-3]\\s)?(?:Song of Solomon|[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?)\\s+\\d+:\\d+(?:\\s*[-\\u2013,]\\s*\\d+)*';
+// Wave N v2 (`BUG-TS12-5` / `NEW-TS12-2` / `DEF-WN-1`): prevent `\d+` backtracking with `(?!\d)`
+// and scope the negative lookahead strictly to numbered Bible book prefixes (`[1-3] <BookName> <ch>:<v>`)
+// so `"Romans 1:3, 2 Samuel 7:12"` never eats `, 2` while `"Matthew 1:24-25 KJV"`, `"Matthew 1:18, 25 KJV"`,
+// `"Romans 1:3-4 Concerning his Son"`, and `"Genesis 1:1, 2:4"` all stay intact.
+export const BOOK_REF_SRC =
+  '(?:[1-3]\\s)?(?:Song of Solomon|[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?)\\s+\\d+:\\d+(?:\\s*[-\\u2013,]\\s*(?:\\d+:\\d+(?!\\d)|\\d+(?!\\d)(?!:\\d)(?!(?<=\\b[1-3])\\s+(?:Song of Solomon|[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?)\\s+\\d+:\\d+)))*';
 
 /**
  * Splits a `PRESSED WITH:` body into individual press items, handling BOTH newline-delimited
@@ -687,13 +691,53 @@ export function buildReversedCloseSentencesNote(
   );
 }
 
-function extractNormalizedVerseRefs(text: string): Array<{ label: string; keys: string[] }> {
+export function extractNormalizedVerseRefs(text: string): Array<{ label: string; keys: string[] }> {
   const re = new RegExp(`\\b(${BOOK_REF_SRC})`, 'g');
   const out: Array<{ label: string; keys: string[] }> = [];
   for (const m of String(text || '').matchAll(re)) {
-    const label = m[1].replace(/\s+/g, ' ').trim();
-    const base = label.replace(/[-\u2013,].*$/, '').trim().toLowerCase();
-    out.push({ label, keys: [label.toLowerCase(), base] });
+    const raw = m[1].replace(/\s+/g, ' ').trim();
+    const headM = raw.match(/^((?:[1-3]\s)?(?:Song of Solomon|[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?))\s+(\d+):(.+)$/);
+    if (!headM) {
+      const base = raw.replace(/[-\u2013,].*$/, '').trim().toLowerCase();
+      out.push({ label: raw, keys: [raw.toLowerCase(), base] });
+      continue;
+    }
+    const book = headM[1];
+    const bookLow = book.toLowerCase();
+    let curChap = Number(headM[2]);
+    const parts = headM[3]
+      .split(/\s*,\s*/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    for (let idx = 0; idx < parts.length; idx++) {
+      let seg = parts[idx];
+      const chapSegM = seg.match(/^(\d+):(\d+(?:\s*[-\u2013]\s*\d+)?)$/);
+      if (chapSegM) {
+        curChap = Number(chapSegM[1]);
+        seg = chapSegM[2];
+      }
+      const rngM = seg.match(/^(\d+)\s*[-\u2013]\s*(\d+)$/);
+      if (rngM) {
+        const v1 = Number(rngM[1]);
+        const v2 = Math.max(v1, Math.min(Number(rngM[2]), v1 + 30));
+        const label = `${book} ${curChap}:${v1}-${rngM[2]}`;
+        const keys = [label.toLowerCase()];
+        for (let v = v1; v <= v2; v++) {
+          keys.push(`${bookLow} ${curChap}:${v}`);
+        }
+        out.push({ label, keys: [...new Set(keys)] });
+      } else {
+        const vNum = Number(seg);
+        if (Number.isFinite(vNum) && vNum > 0) {
+          const label = `${book} ${curChap}:${vNum}`;
+          out.push({ label, keys: [label.toLowerCase()] });
+        } else {
+          const label = `${book} ${curChap}:${seg}`;
+          const base = label.replace(/[-\u2013,].*$/, '').trim().toLowerCase();
+          out.push({ label, keys: [...new Set([label.toLowerCase(), base])] });
+        }
+      }
+    }
   }
   return out;
 }

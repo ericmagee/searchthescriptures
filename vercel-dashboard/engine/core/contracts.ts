@@ -1,5 +1,5 @@
 export const SERVICE_NAME = 'truth-debate-engine-ts';
-export const SERVICE_VERSION = '0.22.0';
+export const SERVICE_VERSION = '0.23.0';
 export const SCHEMA_VERSION = '2026-11-28.phase0.v1';
 
 /** Live Rev 40..42 provider HTTP request timeout across Direct, Cure, PPJ, Early Alt (1500s). */

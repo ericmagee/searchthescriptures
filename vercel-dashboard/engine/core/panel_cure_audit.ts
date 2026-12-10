@@ -34,7 +34,12 @@ export { computeEffectivePremiseDenominator, countVoidPremisesForSide } from './
 import { gateForcedCheck } from './gate.ts';
 import { __RL } from './rl.ts';
 import { auditL2VerseBinding, extractUnquotedLayerFooting } from './round_audit.ts';
-import { parseSendBackReply, sbApply, type SendBackItemSpec } from './sendback.ts';
+import {
+  collapseDuplicateGroundMarkers,
+  parseSendBackReply,
+  sbApply,
+  type SendBackItemSpec,
+} from './sendback.ts';
 
 export interface PressedWitnessMeta {
   side: 'DEFENDER' | 'CHALLENGER';
@@ -1396,8 +1401,8 @@ export function runDeterministicCureAudit(
     const subj = rm[1].trim();
     const rGrade = rm[2].trim().replace(/\s+/g, ' ').toUpperCase();
 
-    // 1. Stale RULING -- D<i> vs C<j> -- DEFENDER/CHALLENGER LINK BROKEN contradicting non-broken collision line
-    const colSubj = subj.match(/^(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    // 1. Stale RULING -- [P<n>, ] [Collision|Pair] D<i> vs C<j> -- DEFENDER/CHALLENGER LINK BROKEN contradicting non-broken collision line
+    const colSubj = subj.match(/^(?:P\d+,\s*)?(?:(?:Collision|Pair)\s+)?(D\d+)\s+vs\.?\s+(C\d+)\b/i);
     if (colSubj && (rGrade.includes('DEFENDER LINK BROKEN') || rGrade.includes('CHALLENGER LINK BROKEN'))) {
       const pairId = `${colSubj[1].toUpperCase()} vs ${colSubj[2].toUpperCase()}`;
       const actualGrade = collisionGradeByPair.get(pairId.toUpperCase());
@@ -1617,7 +1622,46 @@ export function applyCureReplyEdits(
     }
 
     // 2. Apply direct `CHANGE TO: <replacement>` or `RESTATED: <replacement>` lines by head match
-    //    (skipping any K-TALLY-tagged or K-TALLY ITEM-indexed line, and skipping pure tally lines)
+    //    (skipping any K-TALLY-tagged or K-TALLY ITEM-indexed line, skipping pure tally lines, and
+    //    restricting untagged replacements strictly to pairs/headers named by a sent non-tally item
+    //    per WALL-15104 N-a so a cure reply can never mutate unrelated rulings).
+    const allowedPairs = new Set<string>();
+    const allowedHeads = new Set<string>();
+    const normPairKey = (s: string): string => s.replace(/\s+vs\.?\s+/i, ' VS ').toUpperCase().trim();
+    const headScanRe =
+      /\b(KEYSTONE|RESULT|CLAUSE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|WHICH\s+HOLDS)\b/gi;
+    for (const it of nonTallyItems) {
+      const ruleUp = String(it?.rule || '').toUpperCase();
+      const hay = [it?.pair, it?.link, it?.line].filter(Boolean).map(String).join(' ');
+      for (const pm of hay.matchAll(/\b(D\d+\s+vs\.?\s+C\d+)\b/gi)) {
+        allowedPairs.add(normPairKey(pm[1]));
+      }
+      for (const hm of hay.matchAll(headScanRe)) {
+        allowedHeads.add(hm[1].replace(/\s+/g, ' ').toUpperCase());
+      }
+      if (ruleUp === 'K-G7') {
+        allowedHeads.add('DEFENSE STANDING');
+        allowedHeads.add('CHALLENGE STANDING');
+        allowedHeads.add('CONCEDED LINKS');
+        allowedHeads.add('CHALLENGER CONCEDED LINKS');
+      } else if (ruleUp === 'K-G8') {
+        allowedHeads.add('KEYSTONE');
+      } else if (ruleUp === 'K-S' || ruleUp === 'K-S2') {
+        allowedHeads.add('CLAUSE');
+        allowedHeads.add('RESULT');
+        allowedHeads.add('KEYSTONE');
+      } else if (ruleUp === 'K-S3' || ruleUp === 'K-CON') {
+        allowedHeads.add('CONCEDED LINKS');
+        allowedHeads.add('CHALLENGER CONCEDED LINKS');
+        allowedHeads.add('KEYSTONE');
+        allowedHeads.add('RESULT');
+      } else if (ruleUp === 'K-G1' || ruleUp === 'K-G3') {
+        allowedHeads.add('WHICH HOLDS');
+        allowedHeads.add('RESULT');
+        allowedHeads.add('KEYSTONE');
+      }
+    }
+
     const replyLines = reply.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
     const isKTallyTaggedLine = (rl: string): boolean => {
       if (/^(?:CURED\s*(?:--|:|\|\|)?\s*)?K-TALLY\b/i.test(rl)) return true;
@@ -1632,15 +1676,18 @@ export function applyCureReplyEdits(
       const replacement = m[1].trim();
       if (!replacement || isPureTallyLine(replacement)) continue;
 
-      // Match collision pair, KEYSTONE, RESULT, CLAUSE, CONCEDED LINKS, STANDING
+      // Match collision pair, KEYSTONE, RESULT, CLAUSE, CONCEDED LINKS, STANDING (ONLY if targeted by a sent item)
       const pairM = replacement.match(/^(D\d+\s+vs\.?\s+C\d+)\b/i);
       if (pairM) {
+        const pairKey = normPairKey(pairM[1]);
+        if (!allowedPairs.has(pairKey)) continue;
         const pairRx = new RegExp(
           `^[^\\n]*${pairM[1].replace(/\s+vs\.?\s+/i, '\\s+vs\\.?\\s+')}\\b[^\\n]*$`,
           'im',
         );
         if (pairRx.test(text)) {
-          text = text.replace(pairRx, replacement);
+          const cleanedRep = collapseDuplicateGroundMarkers(replacement);
+          text = text.replace(pairRx, cleanedRep);
           appliedCount++;
           notes.push(`Cure replaced ${pairM[1]}`);
         }
@@ -1651,12 +1698,14 @@ export function applyCureReplyEdits(
         /^(KEYSTONE|RESULT|CLAUSE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|WHICH\s+HOLDS)\s*:/i,
       );
       if (headM) {
+        const headNorm = headM[1].replace(/\s+/g, ' ').toUpperCase();
+        if (!allowedHeads.has(headNorm)) continue;
         const headKey = headM[1].replace(/\s+/g, '\\s+');
         const lineRx = new RegExp(`^\\s*[*_\`]*${headKey}\\s*:[^\\n]*$`, 'im');
         if (lineRx.test(text)) {
           text = text.replace(lineRx, replacement);
           appliedCount++;
-          notes.push(`Cure replaced ${headM[1].toUpperCase()}`);
+          notes.push(`Cure replaced ${headNorm}`);
         }
       }
     }
@@ -2366,6 +2415,37 @@ export function runRechk2024(
       });
     }
   }
+  // Wave N (`BUG-TS12-1` / Claude `WALL-15112`/`15113` `B2`): run deterministic `checkKTally` inside
+  // `K-RECHK` whenever either `origText` or `newText` carries a `ROUND TALLY` so any post-send-back
+  // tally mismatch or deleted tally is caught and audited (non-evicting soft rule `K-TALLY` preserved).
+  const beforeTallyProbe = checkKTally(origText, { allowMissingForLegacy: true });
+  const afterTallyProbe = checkKTally(newText, { allowMissingForLegacy: true });
+  if (beforeTallyProbe.parsed.present || afterTallyProbe.parsed.present) {
+    const beforeTally = checkKTally(origText, { allowMissingForLegacy: false });
+    const afterTally = checkKTally(newText, { allowMissingForLegacy: false });
+    const beforeTallyKeys = new Set(beforeTally.violations.map(v => `${v.code}|${v.link}`));
+    for (const v of afterTally.violations) {
+      const tk = `${v.code}|${v.link}`;
+      if (beforeTallyKeys.has(tk)) continue;
+      seq++;
+      const id = `R${seq}`;
+      const linkTok = String(v.link || '').toUpperCase();
+      const matchedOrig =
+        (linkTok && origLines.find(l => l.toUpperCase().includes(linkTok))) ||
+        origLines.find(l => /^\s*[*_`]*TALLY\s+TOTAL\s*:/i.test(l)) ||
+        '';
+      out.push({
+        id,
+        rule: 'K-TALLY',
+        status: 'NEW',
+        why: v.why,
+        line: v.line,
+        original: matchedOrig,
+        audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: K-TALLY; NEW: ${v.why}; LINE: ${v.line.slice(0, 300)}; ORIGINAL: ${matchedOrig.slice(0, 300)}; SOFT rule, non-evicting ; END]`,
+      });
+    }
+  }
+
   return out;
 }
 

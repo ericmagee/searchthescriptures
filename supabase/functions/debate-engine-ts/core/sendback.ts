@@ -323,21 +323,25 @@ export function syncResultTrailerLine(
 }
 
 /**
- * Wave M (`BUG-TS11-GATE-STALE-LINES` / `sol 1398` D3-D6):
- * When a judge emits a collision `CHANGE TO:` line carrying two or more `-- GROUND:` markers,
- * preserve 100% of the judge's prose verbatim while collapsing each subsequent duplicate
- * `-- GROUND:` separator into `; ` (or ` ` immediately after terminal punctuation).
+ * Wave M (`BUG-TS11-GATE-STALE-LINES` / `sol 1398` D3-D6) + Wave N (`BUG-TS12-3` / `sol 1401` L27):
+ * When a judge emits a collision line carrying two or more `GROUND:` markers (dashed `-- GROUND:`,
+ * piped `| GROUND:`, or sentence-initial `. GROUND:`), preserve 100% of the judge's prose verbatim
+ * while collapsing each subsequent duplicate `GROUND:` separator into `; ` (or ` ` after terminal
+ * punctuation).
  */
 export function collapseDuplicateGroundMarkers(line: string): string {
   const s = String(line || '');
   if (!/\bD\d+\s+vs\.?\s+C\d+\b/i.test(s)) return s;
   let seen = 0;
-  return s.replace(/(\s*)(?:--|\u2014|\u2013)\s*GROUND\s*:\s*/gi, (match, _ws, offset: number, full: string) => {
-    seen++;
-    if (seen === 1) return match;
-    const before = full.slice(0, offset).trimEnd();
-    return /[.;:!?]$/.test(before) ? ' ' : '; ';
-  });
+  return s.replace(
+    /(\s*)(?:(?:--|\u2014|\u2013|\|)\s*GROUND\s*:\s*|(?<=[.;:!?])\s+GROUND\s*:\s*)/gi,
+    (match, _ws, offset: number, full: string) => {
+      seen++;
+      if (seen === 1) return match;
+      const before = full.slice(0, offset).trimEnd();
+      return /[.;:!?]$/.test(before) ? ' ' : '; ';
+    },
+  );
 }
 
 /**

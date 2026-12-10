@@ -1213,9 +1213,9 @@ check(
 // ---------------------------------------------------------------------------
 check(
   'WM-B7',
-  'SERVICE_VERSION === 0.22.0, updated unbroken-chain tie notice in formatDebateMarkdown, & 44/44 Vercel mirror byte parity',
+  'SERVICE_VERSION >= 0.22.0, updated unbroken-chain tie notice in formatDebateMarkdown, & 44/44 Vercel mirror byte parity',
   () => {
-    assert.equal(SERVICE_VERSION, '0.22.0');
+    assert.match(SERVICE_VERSION, /^0\.(?:2[2-9]|[3-9]\d+)\.\d+$/);
 
     const cp: DebateCheckpoint = {
       ...createInitialCheckpoint({

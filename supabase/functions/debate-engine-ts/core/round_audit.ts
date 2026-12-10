@@ -347,6 +347,13 @@ export interface DefenderNewVersesAudit {
  * lexicon glosses (e.g. `[L2] hareh (H2030), at Genesis 38:24: "or ... (Hosea 14:1), from ..."`)
  * so verbatim lexicon apparatus citations do not inflate `citation_check.not_checked` or `P6b`.
  */
+/**
+ * Wave E (`BUG-TS6-6`) + Wave N (`WALL-15088 T4(a)`): strips parenthetical Bible refs embedded
+ * inside Strong's lexicon glosses -- BOTH quoted (`[L2] hareh (H2030), at Genesis 38:24: "or ... (Hosea 14:1), from ..."`)
+ * AND unquoted lexicon definitions (`[L2] H2030 hâreh: or הָרִי; (Hosea 14:1), from הָרָה; pregnant; ...`) --
+ * so verbatim lexicon apparatus citations never inflate `citation_check.not_checked`, `P6b`,
+ * `auditL2VerseBinding`, or `extractVersesForStrongTag`.
+ */
 export function stripStrongGlossParenRefs(text: string): string {
   const s = String(text || '');
   if (!s) return s;
@@ -355,17 +362,27 @@ export function stripStrongGlossParenRefs(text: string): string {
       /\(\s*(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]{1,42}?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?(?:\s*\([^()\n]{1,40}\))?\s*\)/g,
       '( )',
     );
+  const unquotedLexDefCueRe =
+    /\b(?:or\s+[^\s;]{1,24}\s*;\s*\(|from\s+[^\s;.,]{1,32}[;.,]|a\s+primitive\b|properly,|figuratively,|by\s+implication|contracted\s+(?:from|for)|feminine\s+(?:passive|of)|masculine\s+of|neuter\s+of|shortened\s+from|\[idiom\]|\[phrase\]|:--)/i;
   return s
     .split(/\r?\n/)
     .map(ln => {
       if (!/\b[GH]\d{2,5}\b/.test(ln)) return ln;
-      return ln.replace(
+      // 1. Quoted Strong's glosses
+      let out = ln.replace(
         /(\b[GH]\d{2,5}\b[^"\u201c\n]{0,120}:\s*)(?:\u201c([^\u201d\n]+)\u201d|"([^"\n]+)")/g,
         (_m, prefix: string, curlyGloss?: string, straightGloss?: string) => {
           if (curlyGloss !== undefined) return `${prefix}\u201c${cleanGloss(curlyGloss)}\u201d`;
           return `${prefix}"${cleanGloss(straightGloss || '')}"`;
         },
       );
+      // 2. Unquoted Strong's lexicon definition tails (`[L2] H2030 hâreh: or ... (Hosea 14:1), from ...`)
+      out = out.replace(
+        /(\b[GH]\d{2,5}\b[^:\n]{0,80}:\s*)([^\n]+)$/,
+        (full, prefix: string, body: string) =>
+          unquotedLexDefCueRe.test(body) ? `${prefix}${cleanGloss(body)}` : full,
+      );
+      return out;
     })
     .join('\n');
 }
@@ -1521,15 +1538,60 @@ function extractVerseRefsInText(s: string): string[] {
   return [...String(s || '').matchAll(L2C_VERSE_REF_RE)].map(m => m[0].trim());
 }
 
+const CONTRAST_WORD_REF_RE = new RegExp(
+  `\\b((?:${[...REFP_BOOKS, 'Psalm'].join('|')})\\s+\\d+:\\d+(?:\\s*[-\\u2013]\\s*\\d+)?)\\s+(?:uses?|reads?|has)\\s+(?!(?:[GH]0*\\d{2,5}\\b))[A-Za-z\\u00C0-\\u024F\\u1E00-\\u1EFF'\\u2019-]+`,
+  'gi',
+);
+const CONTRAST_UNUSED_AT_RE = new RegExp(
+  `\\b(?:not\\s+used|unused|absent|does\\s+not\\s+appear|is\\s+not\\s+used)\\s+(?:at|in)\\s+((?:${[...REFP_BOOKS, 'Psalm'].join('|')})\\s+\\d+:\\d+(?:\\s*[-\\u2013]\\s*\\d+)?)`,
+  'gi',
+);
+
+/**
+ * Wave N (`WALL-15088 T4(b)`): identifies verse refs inside a contrast-word `[L2]` line that
+ * explicitly name a verse using a DIFFERENT word (e.g. `[L2] H1330 bethulah ... Isaiah 7:14 uses almah`
+ * or `H1330 bethulah at Isaiah 7:14: "..."; Isaiah 7:14 uses almah`) so the contrasted verse is NOT
+ * treated as the occurrence verse of the contrasted Strong's word.
+ */
+export function extractContrastExcludedVerseRefs(text: string): Set<string> {
+  const s = String(text || '');
+  const out = new Set<string>();
+  const normK = (v: string): string => v.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase();
+  CONTRAST_WORD_REF_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = CONTRAST_WORD_REF_RE.exec(s)) !== null) {
+    // Only treat `<Ref> uses <otherWord>` as a contrast exclusion when the line/paragraph ALSO
+    // signals a contrast word (`other word`, `not`, `unused`, `instead`, `vs`, `rather than`,
+    // or a Strong's tag whose own lemma does NOT match `<otherWord>`).
+    const otherWord = m[0].split(/\s+(?:uses?|reads?|has)\s+/i)[1] || '';
+    const normOther = otherWord.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+    const strongLemmas = [...s.matchAll(/\b[GH]0*\d{2,5}\b\s+([A-Za-z\u00C0-\u024F\u1E00-\u1EFF'\u2019\u02bc\u02bb-]{3,})|([A-Za-z\u00C0-\u024F\u1E00-\u1EFF'\u2019\u02bc\u02bb-]{3,})\s*\(\s*[GH]0*\d{2,5}\s*\)/g)]
+      .map(lm => (lm[1] || lm[2] || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, ''))
+      .filter(Boolean);
+    const hasContrastCue =
+      /\b(?:other\s+word|not\s+used|unused|instead\s+of|rather\s+than|contrast(?:ed)?|versus|vs\.?)\b/i.test(s) ||
+      (normOther.length >= 3 && strongLemmas.length > 0 && !strongLemmas.some(l => l === normOther || l.includes(normOther) || normOther.includes(l)));
+    if (hasContrastCue) {
+      out.add(normK(m[1]));
+    }
+  }
+  CONTRAST_UNUSED_AT_RE.lastIndex = 0;
+  while ((m = CONTRAST_UNUSED_AT_RE.exec(s)) !== null) {
+    out.add(normK(m[1]));
+  }
+  return out;
+}
+
 /**
  * Pure TypeScript port of Rev 49 `REV49-3` (`L2C.blockAt` `0-based LIB[124, 126]` + `L2C.__run336`
- * `0-based LIB[158]`): binds `[L2]` tags inside bare `ANSWER:`/`MEANS:` blocks (without requiring
- * `###` or `**`) and walks back across sibling `[L2]`-only paragraphs separated by blank lines
- * to locate the block's `[L1]` or header verse reference (reduces Run 45763 `CR4` unbound `[L2]`
- * tags from `84` to `0`).
+ * `0-based LIB[158]`) + Wave N (`WALL-15088 T4(a)/(b)`):
+ * - Strips Strong's lexicon-gloss parenthetical refs (`H2030` `(Hosea 14:1)`) before verse extraction
+ *   so lexicon apparatus never falsely binds an `[L2]` paragraph (`T4(a)`).
+ * - Excludes explicit contrast-word refs (`H1330` with `Isaiah 7:14 uses almah`) as inline bindings
+ *   and allows contrast-word `[L2]` paragraphs to bind to a sibling `[L1]`/`[L3]` verse in the same block (`T4(b)`).
  */
 export function auditL2VerseBinding(roundText: unknown): L2VerseBindingAuditResult {
-  const raw = String(roundText || '').replace(/\r\n/g, '\n');
+  const raw = stripStrongGlossParenRefs(String(roundText || '').replace(/\r\n/g, '\n'));
   const paras = raw.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
 
   let total = 0;
@@ -1542,8 +1604,11 @@ export function auditL2VerseBinding(roundText: unknown): L2VerseBindingAuditResu
     const l2Matches = [...p.matchAll(/\[L2\]/gi)];
     if (l2Matches.length === 0) continue;
 
-    // 1. Direct verse ref in same paragraph
-    let refs = extractVerseRefsInText(p);
+    // 1. Direct non-contrast verse ref in same paragraph (lexicon gloss parens already stripped)
+    const contrastExcl = extractContrastExcludedVerseRefs(p);
+    let refs = extractVerseRefsInText(p).filter(
+      r => !contrastExcl.has(r.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase()),
+    );
 
     // 2. Walk back across sibling [L2]-only paragraphs and preceding [L1] / ANSWER: / MEANS: header
     // Check block-header / [L4] boundary FIRST so scan NEVER bleeds across into a prior block.
@@ -1565,6 +1630,25 @@ export function auditL2VerseBinding(roundText: unknown): L2VerseBindingAuditResu
         const isL2Only = /^[\s>*_-]*\[L2\]/i.test(prev) && !/\[L[134]\]/i.test(prev);
         if (isL2Only) continue;
         if (i - k >= 4) break;
+      }
+    }
+
+    // 3. Contrast-word `[L2]` (`T4(b)`): when the paragraph explicitly contrasted a verse (`Isaiah 7:14 uses almah`),
+    //    also check immediate sibling `[L3]` paragraphs in the same block (e.g. `[L3] Genesis 24:16`) before marking unbound.
+    if (refs.length === 0 && contrastExcl.size > 0 && !L2C_HEAD_RE.test(p)) {
+      for (let k = i + 1; k < paras.length && k <= i + 4; k++) {
+        const next = paras[k];
+        if (L2C_HEAD_RE.test(next) || /^[\s>*_-]*\[L4\]/i.test(next)) break;
+        if (/^[\s>*_-]*\[L2\]/i.test(next) && !/\[L[134]\]/i.test(next)) continue;
+        if (/^[\s>*_-]*\[L3\]/i.test(next)) {
+          const nextRefs = extractVerseRefsInText(next).filter(
+            r => !contrastExcl.has(r.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase()),
+          );
+          if (nextRefs.length > 0) {
+            refs = nextRefs;
+            break;
+          }
+        }
       }
     }
 

@@ -839,7 +839,32 @@ export function formatL2Sheet(
 // 4. VERBATIM REV 50 SYNTHESIS & CLOSE ENFORCER PROMPTS
 // ============================================================================
 
-export const REV50_SYNTHESIS_G3 = "";
+export const REV50_SYNTHESIS_G3 = '';
+
+/**
+ * Wave N (`BUG-TS12-6` / Claude `B3`): restores live n8n Rev 49 `Build Synthesis L98` Section 3
+ * (`drift guard violations`) verbatim while keeping zero em/en dashes and preserving Rulings 382/383
+ * (plain seats are never faulted under drift guards).
+ */
+export function buildSynthesisG3(
+  oracleSide?: 'defender' | 'challenger' | 'both' | 'DEFENDER' | 'CHALLENGER' | 'BOTH' | null,
+): string {
+  const norm = String(oracleSide || '').trim().toUpperCase();
+  const ors: string[] =
+    norm === 'BOTH'
+      ? ['DEFENDER', 'CHALLENGER']
+      : norm === 'DEFENDER'
+        ? ['DEFENDER']
+        : norm === 'CHALLENGER'
+          ? ['CHALLENGER']
+          : [];
+  return ors.length
+    ? '3. Drift guard violations by the ' +
+        ors.join(' and ') +
+        " only: the drift guards were given to that seat as The Oracle. A plain seat was never given the drift guards; do not fault a plain seat under any guard. Test that seat's GRANTS and CONCESSIONS as well as its claims: a statement a guard lists as FORBIDDEN that the seat granted, accepted at full weight, or conceded, in any round or the link round, is a violation exactly as if the seat had asserted it; quote the seat's words and name the guard. "
+    : '3. Neither seat was given the drift guards (both seats are plain): do not assess drift guard violations and do not fault either side under any guard. ';
+}
+
 export const REV50_SYNTHESIS_TAIL = " QUOTE ONLY THE RECORD: every quotation you give is words of the transcript above or of the KJV, with its book, chapter and verse; the system checks your quotations against the KJV as it checks the debaters'. Give no verdict of any kind: do not say which side won, prevailed, held, broke or should be believed, do not grade any link, and do not state a doctrinal conclusion of your own.";
 
 export function buildSynthesisUserPrompt(params: {
@@ -848,8 +873,10 @@ export function buildSynthesisUserPrompt(params: {
   rounds: Partial<Record<'CR1' | 'DR1' | 'CR2' | 'DR2' | 'CR3' | 'DR3' | 'CR4' | 'DR4', string>>;
   cr4Notes?: string;
   dr4Notes?: string;
+  oracleSide?: 'defender' | 'challenger' | 'both' | 'DEFENDER' | 'CHALLENGER' | 'BOTH' | null;
 }): string {
   const r = params.rounds;
+  const g3 = buildSynthesisG3(params.oracleSide);
   return (
     'DEBATE COMPLETE\n\n' +
     params.posline +
@@ -857,18 +884,18 @@ export function buildSynthesisUserPrompt(params: {
     'This debate was chain-scoped (Isaiah 28:10 rule of engagement): assess both sides by whether they engaged chains as chains or stripped isolated terms.\n\n' +
     'TOPIC: ' +
     params.topic +
-    '\n\nROUND LABELS (strict -- never swap [CR*] and [DR*]): [CR1], [CR2], [CR3] and [CR4] are ALWAYS the DEFENDER\'s rounds 1 to 4 ([CR3] = Defender link round, [CR4] = Defender close round); [DR1], [DR2], [DR3] and [DR4] are ALWAYS the CHALLENGER\'s rounds 1 to 4 ([DR3] = Challenger link round, [DR4] = Challenger close round). When citing a round tag, use [CR3] only for Defender R3 and [DR3] only for Challenger R3.' +
+    "\n\nROUND LABELS (strict -- never swap [CR*] and [DR*]): [CR1], [CR2], [CR3] and [CR4] are ALWAYS the DEFENDER's rounds 1 to 4 ([CR2] = Defender rebuttal, [CR3] = Defender link round answering [DR2] presses and issuing Defender MEANS presses, [CR4] = Defender close round); [DR1], [DR2], [DR3] and [DR4] are ALWAYS the CHALLENGER's rounds 1 to 4 ([DR2] = Challenger rebuttal issuing Challenger MEANS presses, [DR3] = Challenger link round answering [CR3] MEANS presses, [DR4] = Challenger close round). When citing a round tag, use [CR3] only for Defender R3 (including Defender's MEANS presses -- never label [CR3] MEANS blocks as [CR2]) and [DR3] only for Challenger R3." +
     '\n\n[CR1] [DEFENDER R1]\n' +
     (r.CR1 || '') +
     '\n\n[DR1] [CHALLENGER R1]\n' +
     (r.DR1 || '') +
-    '\n\n[CR2] [DEFENDER R2]\n' +
+    '\n\n[CR2] [DEFENDER R2 -- REBUTTAL]\n' +
     (r.CR2 || '') +
-    '\n\n[DR2] [CHALLENGER R2]\n' +
+    '\n\n[DR2] [CHALLENGER R2 -- REBUTTAL (challenger MEANS presses answered in [CR3])]\n' +
     (r.DR2 || '') +
-    '\n\n[CR3] [DEFENDER R3 -- LINK ROUND (defender cite-or-concede)]\n' +
+    '\n\n[CR3] [DEFENDER R3 -- LINK ROUND (defender cite-or-concede & defender MEANS presses answered in [DR3])]\n' +
     (r.CR3 || '') +
-    '\n\n[DR3] [CHALLENGER R3 -- LINK ROUND (challenger cite-or-concede)]\n' +
+    '\n\n[DR3] [CHALLENGER R3 -- LINK ROUND (challenger cite-or-concede answering [CR3] MEANS presses)]\n' +
     (r.DR3 || '') +
     '\n\n[CR4] [DEFENDER R4 -- CLOSE ROUND (defender final defense)]\n' +
     (r.CR4 || '') +
@@ -877,7 +904,7 @@ export function buildSynthesisUserPrompt(params: {
     (r.DR4 || '') +
     (params.dr4Notes || '') +
     "\n\nSynthesize: 1. What held at L1-L2-L3? List a point here only if no charge in either side's lists contests it; a charged point goes under 2 with both sides' answers, unresolved. 2. Concessions? Include the results of BOTH LINK ROUNDS and BOTH CLOSE ROUNDS: for each link state CITED-WITH-FOOTING, CONCEDED-BY-ITS-OWN-SIDE, NARROWED-BY-ITS-OWN-SIDE (a limb dropped and the link kept is a narrowing, not a concession) or NO-FOOTING-EXHIBITED, on each side; say what the defender's close round answered, and quote a side's own words for every concession or withdrawal you report. Do NOT use the word \"unanswered\" anywhere in this analysis: the challenger close round is structurally LAST in this format, so the defender gets no round after it -- that silence is procedural, not a concession, and counts against neither side. The challenger's close round may not press: a verse it names that its earlier rounds never named is not counted. A verse counts only when its book, chapter and verse are stated and the words quoted are exactly the words of the KJV; a quotation may be part of a verse; paraphrased or misquoted words do not count (operator ruling 3). " +
-    REV50_SYNTHESIS_G3 +
+    g3 +
     '4. How did the challenger engage, and did the defense hold its ground? A sentence that stands in for an answer, such as the defender placeholder "Noted. Not conceding here. Goes to review.", is a defect of method, not discipline: name it as a defect, and never credit it as method (judge_fix8 R8). 5. Most vulnerable? Do NOT deliver a verdict.' +
     REV50_SYNTHESIS_TAIL
   );
