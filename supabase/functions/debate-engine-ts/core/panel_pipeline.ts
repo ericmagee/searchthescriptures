@@ -2485,10 +2485,12 @@ export function syncPostSendBackJudgmentLines(
     const pointToPair5c = new Map<string, string>();
     const gradeByPair5c = new Map<string, string>();
     const gradeByPoint5c = new Map<string, string>();
-    // Wave N v3 (`WALL-15125` Fix 1): parse trailing `<grade>` after
-    // `WITHDRAWN AFTER AN UNANSWERED WITNESS -- `; leave bare `WITHDRAWN` untouched.
+    // Wave N v4 (`WALL-15125` Fix 1 + `WALL-15132` R1): parse ONLY served rulebook grades
+    // (`DEFENDER LINK BROKEN`, `CHALLENGER LINK BROKEN`, `UNDERDETERMINED`, `STANDS`), including
+    // trailing `<grade>` after `WITHDRAWN AFTER AN UNANSWERED WITNESS -- `; leave bare `WITHDRAWN`
+    // and unserved `BOTH BROKEN` untouched.
     const colPairRe5c =
-      /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|BOTH\s+BROKEN|UNDERDETERMINED|STANDS)\b/i;
+      /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS)\b/i;
     const retractedSet5c = new Set<string>();
     for (const rm of text.matchAll(/\[AUDIT v21:[^\]]*?; RETRACTED: ([^\]]*)\]/g)) {
       for (const tok of rm[1].split(/\s*,\s*/)) {
@@ -2527,7 +2529,7 @@ export function syncPostSendBackJudgmentLines(
       if (!gr) return null;
       if (gr === 'DEFENDER LINK BROKEN') return 'CHALLENGER';
       if (gr === 'CHALLENGER LINK BROKEN') return 'DEFENDER';
-      if (gr === 'UNDERDETERMINED' || gr === 'STANDS' || gr === 'BOTH BROKEN') return 'SPLIT';
+      if (gr === 'UNDERDETERMINED' || gr === 'STANDS') return 'SPLIT';
       return null;
     };
 

@@ -753,8 +753,8 @@ test('WN-7a (WALL-15104 N-a & WALL-15125 Fix 2): applyCureReplyEdits Step 2 bloc
   assert.ok(kg1Res.text.includes('WHICH HOLDS: DEFENDER'));
 });
 
-test('WN-7b (WALL-15104 N-b & WALL-15125 Fix 1): checkKTally & Step 5c follow trailing grade after WITHDRAWN AFTER AN UNANSWERED WITNESS and leave bare WITHDRAWN untouched', () => {
-  // All 3 Claude W3 WITHDRAWN AFTER AN UNANSWERED WITNESS trailing-grade probes + BOTH BROKEN + bare WITHDRAWN
+test('WN-7b (WALL-15104 N-b, WALL-15125 Fix 1, & WALL-15132 R1): checkKTally & Step 5c follow served grades after WITHDRAWN AFTER AN UNANSWERED WITNESS and leave bare WITHDRAWN and BOTH BROKEN untouched', () => {
+  // All 3 Claude W3 WITHDRAWN AFTER AN UNANSWERED WITNESS trailing-grade probes + unserved BOTH BROKEN + bare WITHDRAWN
   const withdrawnText = [
     'HELD -- test.',
     'WHICH HOLDS: DEFENDER -- DECIDES [L4]: "d" -- FROM: [L1] Romans 1:3 -- MEETS: [DR3] "c" -- WHY IT FAILS: w.',
@@ -762,7 +762,7 @@ test('WN-7b (WALL-15104 N-b & WALL-15125 Fix 1): checkKTally & Step 5c follow tr
     'D1 vs C1 (Romans 1:3): WITHDRAWN AFTER AN UNANSWERED WITNESS -- STANDS -- POINT: P1 -- GROUND: [L1] Romans 1:3 -- DEFENDER [CR3]: "d" -- CHALLENGER [DR3]: "c" -- ANSWER ROUND: CR3',
     'D2 vs C2 (Acts 2:30): WITHDRAWN AFTER AN UNANSWERED WITNESS -- CHALLENGER LINK BROKEN -- POINT: P2 -- GROUND: [L1] Acts 2:30 -- DEFENDER [CR3]: "d" -- CHALLENGER [DR3]: "c" -- ANSWER ROUND: DR3',
     'D3 vs C3 (Matthew 1:25): WITHDRAWN AFTER AN UNANSWERED WITNESS -- DEFENDER LINK BROKEN -- POINT: P3 -- GROUND: [L1] Matthew 1:25 -- DEFENDER [CR3]: "d" -- CHALLENGER [DR3]: "c" -- ANSWER ROUND: CR3',
-    'D4 vs C4 (Isaiah 7:14): WITHDRAWN AFTER AN UNANSWERED WITNESS -- BOTH BROKEN -- POINT: P4 -- GROUND: [L1] Isaiah 7:14 -- DEFENDER [CR3]: "d" -- CHALLENGER [DR3]: "c" -- ANSWER ROUND: CR3',
+    'D4 vs C4 (Isaiah 7:14): BOTH BROKEN -- POINT: P4 -- GROUND: [L1] Isaiah 7:14 -- DEFENDER [CR3]: "d" -- CHALLENGER [DR3]: "c" -- ANSWER ROUND: CR3',
     'D5 vs C5 (Luke 1:34): WITHDRAWN -- POINT: P5 -- GROUND: [L1] Luke 1:34 -- DEFENDER [CR3]: "withdrawn" -- CHALLENGER [DR3]: "c" -- ANSWER ROUND: CR3',
     'ROUND TALLY',
     'P1 (D1 vs C1): CHALLENGER -- ANSWER CHECKS: DEF 1/1 MEETS, CHAL 1/1 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: withdrawn stands.',
@@ -776,9 +776,15 @@ test('WN-7b (WALL-15104 N-b & WALL-15125 Fix 1): checkKTally & Step 5c follow tr
 
   const kBad = checkKTally(withdrawnText, { allowMissingForLegacy: false });
   assert.equal(kBad.ok, false);
-  // P1 (STANDS->SPLIT) + P4 (BOTH BROKEN->SPLIT) = 2 GRADE_ALIGNMENT; P2 (CLB->DEFENDER) + P3 (DLB->CHALLENGER) = 2 BREAK_ALIGNMENT; P5 (bare WITHDRAWN) = 0 violations!
-  assert.equal(kBad.violations.filter(v => v.code === 'GRADE_ALIGNMENT').length, 2, 'P1 STANDS and P4 BOTH BROKEN must flag GRADE_ALIGNMENT');
+  // P1 (STANDS->SPLIT) = 1 GRADE_ALIGNMENT; P2 (CLB->DEFENDER) + P3 (DLB->CHALLENGER) = 2 BREAK_ALIGNMENT;
+  // P4 (unserved BOTH BROKEN) = 0 violations; P5 (bare WITHDRAWN) = 0 violations!
+  assert.equal(kBad.violations.filter(v => v.code === 'GRADE_ALIGNMENT').length, 1, 'Only P1 STANDS must flag GRADE_ALIGNMENT');
   assert.equal(kBad.violations.filter(v => v.code === 'BREAK_ALIGNMENT').length, 2, 'P2 CLB and P3 DLB must flag BREAK_ALIGNMENT');
+  assert.equal(
+    kBad.violations.some(v => v.link.startsWith('P4')),
+    false,
+    'Unserved BOTH BROKEN (P4) must emit ZERO checkKTally alignment violations (WALL-15132 R1)',
+  );
   assert.equal(
     kBad.violations.some(v => v.link.startsWith('P5')),
     false,
@@ -787,12 +793,17 @@ test('WN-7b (WALL-15104 N-b & WALL-15125 Fix 1): checkKTally & Step 5c follow tr
 
   const synced = syncPostSendBackJudgmentLines(withdrawnText, { rescoreOnMovedLinks: true });
   const kGood = checkKTally(synced.text, { allowMissingForLegacy: false });
-  assert.equal(kGood.ok, true, `Step 5c must realign P1..P4 per trailing grade: ${JSON.stringify(kGood.violations)}`);
+  assert.equal(kGood.ok, true, `Step 5c must realign P1..P3 per served trailing grade: ${JSON.stringify(kGood.violations)}`);
   const tGood = parseRoundTally(synced.text);
   assert.equal(tGood.entries.find(e => e.point === 'P1')?.award, 'SPLIT', 'WITHDRAWN AFTER AN UNANSWERED WITNESS -- STANDS -> SPLIT');
   assert.equal(tGood.entries.find(e => e.point === 'P2')?.award, 'DEFENDER', 'WITHDRAWN AFTER AN UNANSWERED WITNESS -- CHALLENGER LINK BROKEN -> DEFENDER');
   assert.equal(tGood.entries.find(e => e.point === 'P3')?.award, 'CHALLENGER', 'WITHDRAWN AFTER AN UNANSWERED WITNESS -- DEFENDER LINK BROKEN -> CHALLENGER');
-  assert.equal(tGood.entries.find(e => e.point === 'P4')?.award, 'SPLIT', 'WITHDRAWN AFTER AN UNANSWERED WITNESS -- BOTH BROKEN -> SPLIT');
+  assert.equal(tGood.entries.find(e => e.point === 'P4')?.award, 'CHALLENGER', 'Unserved BOTH BROKEN P4 must remain untouched (0 Step 5c rewrite)');
+  assert.equal(
+    synced.text.includes('P4 (D4 vs C4): CHALLENGER -- [superseded'),
+    false,
+    'Unserved BOTH BROKEN P4 must NOT be rewritten by Step 5c',
+  );
   assert.equal(tGood.entries.find(e => e.point === 'P5')?.award, 'SPLIT', 'Bare WITHDRAWN P5 must remain untouched');
   assert.equal(
     synced.text.includes('P5 (D5 vs C5): SPLIT -- [superseded'),
@@ -800,10 +811,27 @@ test('WN-7b (WALL-15104 N-b & WALL-15125 Fix 1): checkKTally & Step 5c follow tr
     'Bare WITHDRAWN P5 must NOT be rewritten by Step 5c',
   );
   assert.equal(tGood.defender, 1);
-  assert.equal(tGood.challenger, 1);
-  assert.equal(tGood.split, 3);
+  assert.equal(tGood.challenger, 2);
+  assert.equal(tGood.split, 2);
 
-  // Standalone bare WITHDRAWN check: ZERO checkKTally items AND ZERO Step 5c rewrite even if tallied DEFENDER/SPLIT/CHALLENGER
+  // Standalone BOTH BROKEN check (both direct and after WITHDRAWN AFTER AN UNANSWERED WITNESS): ZERO checkKTally items & ZERO Step 5c rewrite
+  const bothBrokenOnly = [
+    'HELD -- test.',
+    'WHICH HOLDS: DEFENDER -- DECIDES [L4]: "d" -- FROM: [L1] Isaiah 7:14 -- MEETS: [DR3] "c" -- WHY IT FAILS: open.',
+    'COLLISION POINTS',
+    'D1 vs C1 (Isaiah 7:14): BOTH BROKEN -- POINT: P1 -- GROUND: [L1] Isaiah 7:14 -- DEFENDER [CR3]: "d" -- CHALLENGER [DR3]: "c" -- ANSWER ROUND: CR3',
+    'D2 vs C2 (Luke 1:34): WITHDRAWN AFTER AN UNANSWERED WITNESS -- BOTH BROKEN -- POINT: P2 -- GROUND: [L1] Luke 1:34 -- DEFENDER [CR3]: "d" -- CHALLENGER [DR3]: "c" -- ANSWER ROUND: CR3',
+    'ROUND TALLY',
+    'P1 (D1 vs C1): CHALLENGER -- ANSWER CHECKS: DEF 0/1 MEETS, CHAL 0/1 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: both broken.',
+    'P2 (D2 vs C2): DEFENDER -- ANSWER CHECKS: DEF 0/1 MEETS, CHAL 0/1 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: withdrawn both broken.',
+    'TALLY TOTAL: DEFENDER 1 | CHALLENGER 1 | SPLIT 0',
+    'FINAL: DEFENDER',
+  ].join('\n');
+  assert.equal(checkKTally(bothBrokenOnly, { allowMissingForLegacy: false }).ok, true, 'BOTH BROKEN must emit 0 checkKTally violations (R1)');
+  const bothBrokenSynced = syncPostSendBackJudgmentLines(bothBrokenOnly, { movedLinks: new Set(['D1', 'D2']), rescoreOnMovedLinks: true });
+  assert.equal(bothBrokenSynced.text, bothBrokenOnly, 'BOTH BROKEN must receive 0 Step 5c rewrites (R1)');
+
+  // Standalone bare WITHDRAWN check: ZERO checkKTally items AND ZERO Step 5c rewrite
   const bareOnly = [
     'HELD -- test.',
     'WHICH HOLDS: DEFENDER -- DECIDES [L4]: "d" -- FROM: [L1] Luke 1:34 -- MEETS: [DR3] "c" -- WHY IT FAILS: open.',

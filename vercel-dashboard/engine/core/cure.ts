@@ -2177,13 +2177,12 @@ export function checkKTally(
     }
   }
 
-  // Wave N v3 (`WALL-15125` Fix 1): follow the served judge rulebook form
-  // `D<i> vs C<j> (<verse>): WITHDRAWN AFTER AN UNANSWERED WITNESS -- <grade>` by parsing the
-  // explicit trailing `<grade>` (`DEFENDER LINK BROKEN`, `CHALLENGER LINK BROKEN`, `BOTH BROKEN`,
-  // `UNDERDETERMINED`, `STANDS`). Leave a bare `WITHDRAWN` (without `AFTER AN UNANSWERED WITNESS -- <grade>`)
-  // untouched: no `checkKTally` violation and no Step `5c` rewrite.
+  // Wave N v4 (`WALL-15125` Fix 1 + `WALL-15132` R1): follow ONLY the served judge rulebook grades
+  // (`DEFENDER LINK BROKEN`, `CHALLENGER LINK BROKEN`, `UNDERDETERMINED`, `STANDS`), including the
+  // explicit trailing `<grade>` after `WITHDRAWN AFTER AN UNANSWERED WITNESS -- `. Leave bare
+  // `WITHDRAWN` or unserved grades (e.g. `BOTH BROKEN`) untouched: no `checkKTally` item and no Step `5c` rewrite.
   const colPairRe =
-    /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|BOTH\s+BROKEN|UNDERDETERMINED|STANDS)\b/i;
+    /^(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS)\b/i;
 
   for (const raw of String(unwrapped || '').split('\n')) {
     const clean = raw
@@ -2310,12 +2309,7 @@ export function checkKTally(
         line: e.raw_line,
         why: `${e.point} (${labelPair}) is graded ${resolvedGrade} so ROUND TALLY must award DEFENDER, not ${e.award}`,
       });
-    } else if (
-      (resolvedGrade === 'UNDERDETERMINED' ||
-        resolvedGrade === 'STANDS' ||
-        resolvedGrade === 'BOTH BROKEN') &&
-      e.award !== 'SPLIT'
-    ) {
+    } else if ((resolvedGrade === 'UNDERDETERMINED' || resolvedGrade === 'STANDS') && e.award !== 'SPLIT') {
       violations.push({
         code: 'GRADE_ALIGNMENT',
         link: `${e.point} (${labelPair})`,
