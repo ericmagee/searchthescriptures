@@ -1,7 +1,8 @@
 /**
- * Phase 21 -- Wave O (`debate-engine-ts v0.24.0`, strictly offline) Verification Suite
+ * Phase 21 -- Wave O v2 (`debate-engine-ts v0.24.0`, strictly offline) Verification Suite
  *
- * Debate Oracle R2-R4 New-Support Served-Sight Carry-Forward (AG `#2567`/`#2568`/`#2569` + Claude `WALL-15135` R1..R3).
+ * Debate Oracle R2-R4 New-Support Served-Sight Carry-Forward
+ * (AG `#2567`/`#2568`/`#2569` + Claude `WALL-15135` R1..R3 + `WALL-15141`/`WALL-15142` Fix 1/Fix 2/N1/N2).
  * 100% self-contained (zero untracked `inputs/` or `scratch/` dependencies; passes on a pure clean Git checkout).
  *
  * Covers:
@@ -19,9 +20,10 @@
  *             - `C1..C4` (both `isOracle: false` and `true`) get neither Wave O note and stay byte-identical.
  *             - `isOracle: false` across all 8 rounds (`D1..D4`, `C1..C4`) gets zero Wave O text and preserves
  *               the `!input.isOracle` `D4` slice before `ANSWER AT THE PRESSED VERSE.`.
- *   - `WO-3`: Budgets (`<= 500` chars for `ORACLE_R23_NEW_SUPPORT_NOTE`, `<= 450` chars for
- *             `ORACLE_R4_CLOSE_RETENTION_NOTE`), `0` hardcoded verses/topics/sight-numbers/DG-numbers,
- *             and required semantic clauses (`WALL-15135` R1..R3 + `#2567`/`#2568`/`#2569`).
+ *   - `WO-3`: Budgets (`<= 550` chars each), `0` hardcoded verses/topics/sight-numbers/DG-numbers,
+ *             `WALL-15142` Fix 1 (per-link scoped once-only retention; no `"all distinct served-sight witnesses"`),
+ *             Fix 2 (quoted-words KJV citation; no `"Cite only KJV book, chapter, and verse"`),
+ *             N1 (`"new, not-yet-laid witnesses that answer it"`), and N2 (`"named in rounds 1 to 3 (the VERSE SHEET below gives their words)"`).
  *   - `WO-4`: `stages_rounds.ts` isolation (`verseSheetText` `D2`/`D3` unchanged; zero `arsenal_raw` injection)
  *             and full `buildRoundUserPrompt` ordering with `verseSheetText`, `REV50_PROVE9`, and `l2SheetText`.
  *
@@ -274,13 +276,13 @@ test('WO-2: Exact Wave O gating matrix across D1..D4 and C1..C4 (isOracle true v
 });
 
 // ============================================================================
-// WO-3: Char/Token Budgets, Zero Hardcoded Verses/Topics/Sights/DGs, Semantics
+// WO-3: Char/Token Budgets, Zero Hardcoded Verses/Topics/Sights/DGs, WALL-15142 Fixes
 // ============================================================================
 
-test('WO-3: Wave O note budgets, zero hardcoded verses/topics/sight-numbers/DG-numbers, and required clauses', () => {
-  assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.length <= 500, `R2-R3 note too long: ${ORACLE_R23_NEW_SUPPORT_NOTE.length} > 500`);
+test('WO-3: Wave O v2 note budgets (<= 550c), zero hardcoded verses/topics/sight-numbers/DG-numbers, and WALL-15142 Fix 1/Fix 2/N1/N2', () => {
+  assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.length <= 550, `R2-R3 note too long: ${ORACLE_R23_NEW_SUPPORT_NOTE.length} > 550`);
   assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.trim().length >= 200, 'R2-R3 note unexpectedly short');
-  assert.ok(ORACLE_R4_CLOSE_RETENTION_NOTE.length <= 450, `R4 note too long: ${ORACLE_R4_CLOSE_RETENTION_NOTE.length} > 450`);
+  assert.ok(ORACLE_R4_CLOSE_RETENTION_NOTE.length <= 550, `R4 note too long: ${ORACLE_R4_CLOSE_RETENTION_NOTE.length} > 550`);
   assert.ok(ORACLE_R4_CLOSE_RETENTION_NOTE.trim().length >= 200, 'R4 note unexpectedly short');
 
   const bothNotes = [ORACLE_R23_NEW_SUPPORT_NOTE, ORACLE_R4_CLOSE_RETENTION_NOTE];
@@ -301,27 +303,46 @@ test('WO-3: Wave O note budgets, zero hardcoded verses/topics/sight-numbers/DG-n
     }
     assert.ok(note.includes("ANSWER: block"), 'Note must direct placement inside ANSWER: block');
     assert.ok(note.includes('explicit link sentence'), 'Note must require explicit link sentence');
-    assert.ok(note.includes('breadth'), 'Note must direct trading stock phrasing for breadth');
+    assert.ok(note.includes('trade stock phrasing for breadth'), 'Note must direct trading stock phrasing for breadth');
+    // WALL-15142 Fix 2: require quoted KJV words alongside book, chapter and verse; forbid old bare-citation wording
     assert.ok(
-      note.includes('Cite only KJV book, chapter, and verse (never sight numbers or drift-guard labels).'),
-      'Note must enforce KJV-only citation and never cite sight numbers or drift-guard labels',
+      note.includes('Name verses only by KJV book, chapter and verse with their quoted words; never a sight number or a guard label.'),
+      'Note must carry exact WALL-15142 Fix 2 quoted-words KJV citation guard',
+    );
+    assert.equal(
+      note.includes('Cite only KJV book, chapter, and verse'),
+      false,
+      'Note must NOT carry superseded bare-citation wording (WALL-15142 Fix 2)',
     );
   }
 
-  // R2-R3 specific clauses (WALL-15135 R1..R3)
-  assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.includes('new, not-yet-laid witnesses'));
+  // R2-R3 specific clauses (WALL-15135 R1..R3 + WALL-15142 N1)
+  assert.ok(
+    ORACLE_R23_NEW_SUPPORT_NOTE.includes('new, not-yet-laid witnesses that answer it'),
+    'R2-R3 note must carry WALL-15142 N1 answer-scoped wording',
+  );
   assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.includes('lexical contrasts'));
   assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.includes('grammatical parallels'));
   assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.includes('counter-examples'));
   assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.includes('never a bare list'));
   assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.includes('Do not re-lay unpressed Round 1 chains'));
-  assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.includes('repeat one narrow subset'));
+  assert.ok(ORACLE_R23_NEW_SUPPORT_NOTE.includes('repeat one narrow subset while unused support sits ready'));
 
-  // R4 Close-safe specific clauses (zero-new-verses fence)
+  // R4 Close-safe specific clauses (WALL-15142 Fix 1 + N2 + zero-new-verses fence)
   assert.ok(ORACLE_R4_CLOSE_RETENTION_NOTE.includes('ZERO NEW VERSES'));
-  assert.ok(ORACLE_R4_CLOSE_RETENTION_NOTE.includes('[CR1]-[CR3]'));
-  assert.ok(ORACLE_R4_CLOSE_RETENTION_NOTE.includes('[DR1]-[DR3]'));
-  assert.ok(ORACLE_R4_CLOSE_RETENTION_NOTE.includes('VERSE SHEET below'));
+  assert.equal(
+    ORACLE_R4_CLOSE_RETENTION_NOTE.includes('all distinct served-sight witnesses'),
+    false,
+    'R4 note must NOT contain superseded "all distinct served-sight witnesses" (WALL-15142 Fix 1)',
+  );
+  assert.ok(
+    ORACLE_R4_CLOSE_RETENTION_NOTE.includes("that directly answer that link's pressed verse, each written once"),
+    'R4 note must scope retention per pressed verse, each written once (WALL-15142 Fix 1)',
+  );
+  assert.ok(
+    ORACLE_R4_CLOSE_RETENTION_NOTE.includes('named in rounds 1 to 3 (the VERSE SHEET below gives their words)'),
+    'R4 note must carry WALL-15142 N2 rounds-1-to-3 / VERSE SHEET wording',
+  );
   assert.ok(ORACLE_R4_CLOSE_RETENTION_NOTE.includes('introduce ZERO new verses in Close'));
   assert.ok(ORACLE_R4_CLOSE_RETENTION_NOTE.includes('Rounds 1-3'));
 });
