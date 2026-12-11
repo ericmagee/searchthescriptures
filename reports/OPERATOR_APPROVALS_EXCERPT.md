@@ -1103,3 +1103,44 @@ why are we stilling going over this ... wasn't this decided yesterday
 ```text
 i approve the suggestions from the AAR
 ```
+
+## Transcript Line 42837 | 2026-12-10 13:57:45 CST (UTC 2026-12-10T19:57:45Z) | Approval of Oracle Prompt Consistency / Freshness Recommendation (Wave O) for Team Review & Claude Feedback
+```text
+good.  I approve your recommendation ... please pass to your Team to review and to the Claude Team for feedback
+```
+
+## Transcript Line 42915 | 2026-12-10 14:18:19 CST (UTC 2026-12-10T20:18:19Z) | Option 1 Approval: Keep Wave O Strictly Offline & Generic
+```text
+1
+```
+
+## Transcript Lines 42953, 42976, 42981 | 2026-12-10 14:30:11 - 15:05:53 CST (UTC 2026-12-10T20:30:11Z - 21:05:53Z) | Prohibiting Topic-Specific Hardcoding in Round Prompts & Selecting Option 1 (100% Generic Topic-Neutral Wave O Notes)
+```text
+why would we hardcode specific instructions into round three.   that would interfere with other debate subjects 
+```
+```text
+this sounds like hard coding to me
+```
+```text
+option 1
+```
+
+## Transcript Line 43044 | 2026-12-10 15:20:35 CST (UTC 2026-12-10T21:20:35Z) | Pre-Authorization to Launch Live TS Run 13 Once Both Teams Agree on Combined Wave N v4 + Wave O v2 (audit 46878, WALL-15147)
+```text
+Once both teams agree, you're authorized for another live run. 
+```
+
+## Transcript Line 43187 | 2026-12-10 16:34:05 CST (UTC 2026-12-10T22:34:05Z) | Deferring Prompt/Token Optimization Pass Until Full Planned Verification Run Schedule Completes
+```text
+we can wait on that part... i want to get all the runs out the way first... we still have a ways to go... 
+```
+
+## Transcript Line 43261 | 2026-12-10 17:20:21 CST (UTC 2026-12-10T23:20:21Z) | Milestone Clarification: Two Consecutive 3-0 Wins Required (TS Run 13 Is 3-0 Win #1 of 2; TS Run 12 2-1 Held Does Not Count)
+```text
+we need two consecutive 3-0 wins.   there is no reason for the oracle to ever lose a single  round on this topic
+```
+
+## Transcript Line 43301 | 2026-12-10 17:29:32 CST (UTC 2026-12-10T23:29:32Z) | Confirming Standing Unbroken-Chain Burden / Keystone Lock Rule Untouched
+```text
+we can leave it as is.   The is for the defender to defend its link and the challenger to break it... if it can't the defender HELD and wins.  no need to complicate it past that. 
+```
