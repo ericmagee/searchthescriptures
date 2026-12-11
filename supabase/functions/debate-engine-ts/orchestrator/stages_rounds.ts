@@ -87,6 +87,12 @@ const BAR_MARK =
   '[VOID (pkgBAR): a barred move struck by the system. The press this answered counts as unanswered.]';
 
 /**
+ * v0.27.2 v2 (`WALL-15245`/`WALL-15246` FIX C): single-invocation step deadline budget for debate
+ * rounds (`12m` inside Vercel's `800s` `maxDuration`, leaving `80s` margin for DB/checkpoint writes).
+ */
+export const ROUND_STEP_DEADLINE_MS = 720_000;
+
+/**
  * Wave B v4 (`WALL-14700 F2`): exact 81 canonical book names present in `public.kjv_verses`
  * (`SELECT DISTINCT book FROM public.kjv_verses`). Any missing/unmatched key whose book is not
  * in this set MUST emit `NOT CHECKED` and NEVER `CITED VERSE DOES NOT EXIST`.
@@ -1560,6 +1566,7 @@ export async function stageSingleRound(
   if (!cp.seats) throw new Error(`ROUND_${roundKey}: seats not resolved`);
   const spec = ROUND_SPECS.find(r => r.key === roundKey);
   if (!spec) throw new Error(`Unknown roundKey: ${roundKey}`);
+  const roundStepDeadlineMs = Date.now() + ROUND_STEP_DEADLINE_MS;
 
   const seatCfg = spec.side === 'defender' ? cp.seats.defender : cp.seats.challenger;
   const isOracle = cp.arsenal?.oracle_side === spec.side;
@@ -1684,6 +1691,7 @@ export async function stageSingleRound(
     cache_key: `${cp.run_token}:${spec.side}:${seatCfg.seat}`,
     conv_id: `${cp.run_token}:${spec.side}:${seatCfg.seat}`,
     messages: callMessages,
+    stepDeadlineMs: roundStepDeadlineMs,
   });
 
   const callCosts = [
@@ -2083,6 +2091,7 @@ export async function stageSingleRoundRetry(
     cache_key: `${cp.run_token}:${pending.side}:${seatCfg.seat}`,
     conv_id: `${cp.run_token}:${pending.side}:${seatCfg.seat}`,
     messages: retryMsgs,
+    stepDeadlineMs: Date.now() + ROUND_STEP_DEADLINE_MS,
   });
 
   const guarded = guardRetryRoundReplacement(roundKey, pending.first_text, retryRes.text);

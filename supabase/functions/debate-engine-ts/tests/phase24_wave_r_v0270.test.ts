@@ -102,8 +102,10 @@ import {
   extractStrongsFromTexts,
   extractVersesForStrongTag,
   harvestSideGrants,
+  ROUND_STEP_DEADLINE_MS,
   scanAndVerifyCitations,
   stageGrounding,
+  stageSingleRound,
   stripGrantLabelsForStrongs,
 } from '../orchestrator/stages_rounds.ts';
 import type { JudgeSeatOutcome, ModelSeatConfig } from '../orchestrator/types.ts';
@@ -1547,11 +1549,12 @@ test('WR-14 (WALL-15228 N4 + WALL-15234/15235 FIX A/B): both Oracle prompt copie
 });
 
 // ============================================================================
-// WR-15 (v0.27.2 / WALL-15243 B1 + B2): SSE Peer-Abort Retry Past 120s Cap &
-// Stream Diagnostic Tuple Preservation
+// WR-15 (v0.27.2 v2 / WALL-15243 B1 + B2 + WALL-15245/15246 FIX C): SSE Peer-Abort
+// Retry Past 120s Cap, Stream Diagnostic Tuple Preservation, & Single-Invocation
+// Step Deadline Enforcement
 // ============================================================================
 
-test('WR-15 (WALL-15243 B1 + B2): peer SSE aborted/terminated drops >= noRetryAbortThresholdMs retry cleanly when !timedOut, fail closed on tight stepDeadlineMs / outer timedOut / UND_ERR_BODY_TIMEOUT, and emit full stream diagnostic tuple', async () => {
+test('WR-15 (WALL-15243 B1 + B2 + WALL-15245/15246 FIX C): peer SSE aborted/terminated drops >= noRetryAbortThresholdMs retry cleanly when !timedOut, fail closed on tight/default stepDeadlineMs / outer timedOut / UND_ERR_BODY_TIMEOUT, cap retries to remaining budget, and emit full stream diagnostic tuple', async () => {
   const enc = new TextEncoder();
 
   // (a1) B1 retry past 120s cap (scaled 1:1 with noRetryAbortThresholdMs=120): peer SSE `aborted` at >=120ms retries & succeeds on attempt 2
@@ -1858,4 +1861,382 @@ test('WR-15 (WALL-15243 B1 + B2): peer SSE aborted/terminated drops >= noRetryAb
   assert.match(b2ErrMsg, /reasoning_chunks=1\b/, `expected reasoning_chunks=1 in B2 tuple, got: ${b2ErrMsg}`);
   assert.match(b2ErrMsg, /content_chars=8\b/, `expected content_chars=8 in B2 tuple, got: ${b2ErrMsg}`);
   assert.match(b2ErrMsg, /elapsed_ms=\d+/, `expected elapsed_ms in B2 tuple, got: ${b2ErrMsg}`);
+
+  // --------------------------------------------------------------------------
+  // WALL-15245/15246 FIX C: Invocation/step deadline bounds for retries
+  // --------------------------------------------------------------------------
+
+  // (e1) Insufficient remaining time after a 230s peer drop inside a 235s step budget (5s <= 10s reserve)
+  //      fails closed IMMEDIATELY with step_deadline_exceeded (attempts=1, NEVER launches a fresh 720s retry)
+  {
+    let fakeNow = 1_700_000_000_000;
+    let e1Attempts = 0;
+    const e1Llm = createLiveLlmTransport({
+      nowImpl: () => fakeNow,
+      sleepImpl: async (ms: number) => { fakeNow += ms; },
+      fetchImpl: (async () => {
+        e1Attempts++;
+        const s = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(
+              enc.encode(
+                `data: ${JSON.stringify({
+                  id: 'fc_e1',
+                  model: 'MiniMax-M4',
+                  choices: [{ index: 0, delta: { reasoning_content: 'r' }, finish_reason: null }],
+                })}\n\n`,
+              ),
+            );
+            fakeNow += 230_000;
+            ctrl.error(new Error('aborted'));
+          },
+        });
+        return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }) as typeof fetch,
+      timeoutMs: 720_000,
+      idleTimeoutMs: 120_000,
+      noRetryAbortThresholdMs: 120_000,
+      maxTries: 3,
+      waitBetweenTriesMs: 5_000,
+      endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+    });
+    await assert.rejects(
+      () =>
+        e1Llm.call({
+          stage: 'ROUND_D1',
+          seat: 'minimax4',
+          fam: 'minimax',
+          model: 'minimax/minimax-m4',
+          messages: [{ role: 'user', content: 'fix-c-e1' }],
+          stepDeadlineMs: fakeNow + 235_000,
+        }),
+      (err: unknown) =>
+        err instanceof ProviderResponseError &&
+        err.nonRetryable === true &&
+        /step_deadline_exceeded/i.test(err.message),
+    );
+    assert.equal(e1Attempts, 1, 'FIX C (e1): insufficient remaining step budget after 230s drop must fail closed on attempt 1');
+  }
+
+  // (e2) Sufficient remaining time after a 230s peer drop inside a 720s budget:
+  //      attempt 2 runs with CAPPED attemptTimeoutMs strictly < 720s (485,000ms) and recovers cleanly;
+  //      plus real-timer check confirming attempt 2's actual AbortController aborts at capped remaining budget
+  {
+    let fakeNow = 1_700_000_000_000;
+    const seenAttempts: Array<{ attempt: number; attemptTimeoutMs: number; attemptTimeoutCappedByDeadline: boolean }> = [];
+    const e2Llm = createLiveLlmTransport({
+      nowImpl: () => fakeNow,
+      sleepImpl: async (ms: number) => { fakeNow += ms; },
+      onAttemptStart: info => {
+        seenAttempts.push({
+          attempt: info.attempt,
+          attemptTimeoutMs: info.attemptTimeoutMs,
+          attemptTimeoutCappedByDeadline: info.attemptTimeoutCappedByDeadline,
+        });
+      },
+      fetchImpl: (async () => {
+        if (seenAttempts.length === 1) {
+          const s = new ReadableStream<Uint8Array>({
+            start(ctrl) {
+              ctrl.enqueue(
+                enc.encode(
+                  `data: ${JSON.stringify({
+                    id: 'fc_e2_1',
+                    model: 'MiniMax-M4',
+                    choices: [{ index: 0, delta: { reasoning_content: 'r' }, finish_reason: null }],
+                  })}\n\n`,
+                ),
+              );
+              fakeNow += 230_000;
+              ctrl.error(new Error('aborted'));
+            },
+          });
+          return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+        }
+        const ok = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(
+              enc.encode(
+                `data: ${JSON.stringify({
+                  id: 'fc_e2_2',
+                  model: 'MiniMax-M4',
+                  choices: [{ index: 0, delta: { content: 'FIX_C_E2_RECOVERED' }, finish_reason: 'stop' }],
+                })}\n\ndata: [DONE]\n\n`,
+              ),
+            );
+            ctrl.close();
+          },
+        });
+        return new Response(ok, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }) as typeof fetch,
+      timeoutMs: 720_000,
+      idleTimeoutMs: 120_000,
+      noRetryAbortThresholdMs: 120_000,
+      maxTries: 3,
+      waitBetweenTriesMs: 5_000,
+      endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+    });
+    const e2Res = await e2Llm.call({
+      stage: 'ROUND_D1',
+      seat: 'minimax4',
+      fam: 'minimax',
+      model: 'minimax/minimax-m4',
+      messages: [{ role: 'user', content: 'fix-c-e2' }],
+      stepDeadlineMs: fakeNow + 720_000,
+    });
+    assert.equal(e2Res.text, 'FIX_C_E2_RECOVERED');
+    assert.equal(seenAttempts.length, 2);
+    assert.equal(seenAttempts[0].attemptTimeoutMs, 720_000);
+    assert.equal(seenAttempts[1].attemptTimeoutMs, 485_000, 'FIX C (e2): attempt 2 timeout must be capped to remaining 485s (< 720s)');
+    assert.equal(seenAttempts[1].attemptTimeoutCappedByDeadline, true);
+
+    // Real-timer proof: attempt 2 hangs and its actual timer aborts strictly under base timeoutMs (2500ms)
+    let realAttempts = 0;
+    const realCappedLlm = createLiveLlmTransport({
+      fetchImpl: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        realAttempts++;
+        if (realAttempts === 1) {
+          const s = new ReadableStream<Uint8Array>({
+            start(ctrl) {
+              ctrl.enqueue(
+                enc.encode(
+                  `data: ${JSON.stringify({
+                    id: 'fc_real_1',
+                    model: 'MiniMax-M4',
+                    choices: [{ index: 0, delta: { content: 'p' }, finish_reason: null }],
+                  })}\n\n`,
+                ),
+              );
+              setTimeout(() => {
+                try { ctrl.error(new Error('aborted')); } catch { /* ignore */ }
+              }, 130);
+            },
+          });
+          return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        });
+      }) as typeof fetch,
+      timeoutMs: 2_500,
+      idleTimeoutMs: 500,
+      noRetryAbortThresholdMs: 120,
+      maxTries: 3,
+      waitBetweenTriesMs: 5,
+      endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+    });
+    const t0 = Date.now();
+    await assert.rejects(
+      () =>
+        realCappedLlm.call({
+          stage: 'ROUND_D1',
+          seat: 'minimax4',
+          fam: 'minimax',
+          model: 'minimax/minimax-m4',
+          messages: [{ role: 'user', content: 'fix-c-e2-real' }],
+          stepDeadlineMs: t0 + 1_250,
+        }),
+      (err: unknown) =>
+        err instanceof ProviderResponseError &&
+        err.nonRetryable === true &&
+        /step_deadline_exceeded/i.test(err.message),
+    );
+    assert.equal(realAttempts, 2);
+    assert.ok(Date.now() - t0 < 2_200, 'attempt 2 must abort on capped remaining step deadline rather than full 2500ms retry');
+  }
+
+  // (e3) Default production deadline WITHOUT explicit stepDeadlineMs (`timeoutMs = 720_000`):
+  //      (i) elapsed 715s -> fails closed immediately with step_deadline_exceeded (attempts=1);
+  //      (ii) elapsed 230s -> attempt 2 capped to 485s (< 720s) and recovers cleanly
+  {
+    let fakeNow = 1_700_000_000_000;
+    let e3FailAttempts = 0;
+    const e3FailLlm = createLiveLlmTransport({
+      nowImpl: () => fakeNow,
+      sleepImpl: async (ms: number) => { fakeNow += ms; },
+      fetchImpl: (async () => {
+        e3FailAttempts++;
+        const s = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(
+              enc.encode(
+                `data: ${JSON.stringify({
+                  id: 'fc_e3_fail',
+                  model: 'MiniMax-M4',
+                  choices: [{ index: 0, delta: { reasoning_content: 'r' }, finish_reason: null }],
+                })}\n\n`,
+              ),
+            );
+            fakeNow += 715_000;
+            ctrl.error(new Error('aborted'));
+          },
+        });
+        return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }) as typeof fetch,
+      timeoutMs: 720_000,
+      idleTimeoutMs: 120_000,
+      noRetryAbortThresholdMs: 120_000,
+      maxTries: 3,
+      waitBetweenTriesMs: 5_000,
+      endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+    });
+    await assert.rejects(
+      () =>
+        e3FailLlm.call({
+          stage: 'SYNTHESIS',
+          seat: 'minimax4',
+          fam: 'minimax',
+          model: 'minimax/minimax-m4',
+          messages: [{ role: 'user', content: 'fix-c-e3-no-explicit-deadline-fail' }],
+        }),
+      (err: unknown) =>
+        err instanceof ProviderResponseError &&
+        err.nonRetryable === true &&
+        /step_deadline_exceeded/i.test(err.message),
+    );
+    assert.equal(e3FailAttempts, 1, 'FIX C (e3): production 720s call with no explicit stepDeadlineMs must fail closed when elapsed leaves <= 10s');
+
+    let fakeNow2 = 1_700_000_000_000;
+    const e3Seen: Array<{ attempt: number; attemptTimeoutMs: number; attemptTimeoutCappedByDeadline: boolean; effectiveStepDeadlineMs?: number }> = [];
+    const e3OkLlm = createLiveLlmTransport({
+      nowImpl: () => fakeNow2,
+      sleepImpl: async (ms: number) => { fakeNow2 += ms; },
+      onAttemptStart: info => e3Seen.push(info),
+      fetchImpl: (async () => {
+        if (e3Seen.length === 1) {
+          const s = new ReadableStream<Uint8Array>({
+            start(ctrl) {
+              ctrl.enqueue(
+                enc.encode(
+                  `data: ${JSON.stringify({
+                    id: 'fc_e3_ok_1',
+                    model: 'MiniMax-M4',
+                    choices: [{ index: 0, delta: { reasoning_content: 'r' }, finish_reason: null }],
+                  })}\n\n`,
+                ),
+              );
+              fakeNow2 += 230_000;
+              ctrl.error(new Error('aborted'));
+            },
+          });
+          return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+        }
+        const ok = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(
+              enc.encode(
+                `data: ${JSON.stringify({
+                  id: 'fc_e3_ok_2',
+                  model: 'MiniMax-M4',
+                  choices: [{ index: 0, delta: { content: 'FIX_C_E3_RECOVERED' }, finish_reason: 'stop' }],
+                })}\n\ndata: [DONE]\n\n`,
+              ),
+            );
+            ctrl.close();
+          },
+        });
+        return new Response(ok, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }) as typeof fetch,
+      timeoutMs: 720_000,
+      idleTimeoutMs: 120_000,
+      noRetryAbortThresholdMs: 120_000,
+      maxTries: 3,
+      waitBetweenTriesMs: 5_000,
+      endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+    });
+    const e3Res = await e3OkLlm.call({
+      stage: 'SYNTHESIS',
+      seat: 'minimax4',
+      fam: 'minimax',
+      model: 'minimax/minimax-m4',
+      messages: [{ role: 'user', content: 'fix-c-e3-no-explicit-deadline-ok' }],
+    });
+    assert.equal(e3Res.text, 'FIX_C_E3_RECOVERED');
+    assert.equal(e3Seen.length, 2);
+    assert.equal(e3Seen[0].effectiveStepDeadlineMs, 1_700_000_000_000 + 720_000);
+    assert.equal(e3Seen[1].attemptTimeoutMs, 485_000);
+    assert.equal(e3Seen[1].attemptTimeoutCappedByDeadline, true);
+  }
+
+  // (e4) stageSingleRound passes finite stepDeadlineMs bounded to <= Date.now() + 720_000
+  {
+    assert.equal(ROUND_STEP_DEADLINE_MS, 720_000);
+    let capturedDeadline: number | undefined;
+    const beforeMs = Date.now();
+    const cpD1 = createInitialCheckpoint({
+      run_token: 'ODV1-wr15-fixc',
+      topic: 'Did Christ have a biological father?',
+      defender: { engine: 'minimax4', profile: 'oracle' },
+      challenger: { engine: 'spark', profile: 'plain' },
+    });
+    const seatDef: ModelSeatConfig = {
+      seat: 'minimax4',
+      fam: 'minimax',
+      family: 'minimax',
+      api_model: 'minimax/minimax-m4',
+      active: true,
+      max_tokens: 131072,
+    };
+    const seatChal: ModelSeatConfig = {
+      seat: 'spark',
+      fam: 'meta',
+      family: 'meta',
+      api_model: 'meta-muse-spark',
+      active: true,
+      max_tokens: 32000,
+    };
+    await stageSingleRound(
+      {
+        ...cpD1,
+        seats: {
+          defender: seatDef,
+          challenger: seatChal,
+          judges: [],
+          reserve: null,
+          alternates: [],
+          enforcer: null,
+          enforcer2: null,
+          single_judge: null,
+          synthesis: null,
+          panel_expected: [],
+        },
+        arsenal: { oracle_side: 'defender', guards_count: 0, conclusions_count: 0, tensions_count: 0 },
+        arsenal_raw: { guards_text: '', conclusions_text: '', tensions_text: '', sight_ids: [] },
+      },
+      {
+        llm: {
+          async call(req) {
+            capturedDeadline = req.stepDeadlineMs;
+            return { text: 'DECLARED CHAIN\nD1: [L1] Matthew 1:16.', prompt_tokens: 10, completion_tokens: 5, cost_usd: 0 };
+          },
+        },
+        db: {
+          readActiveModelCatalog: async () => [],
+          readJudgeOrder: async () => ({ panel: [], alternate: [] }),
+          readActiveGuardsAndConclusions: async () => ({ guards: [], conclusions: [], tensions: [] }),
+          readVersesByRefs: async () => [],
+          readVersesForTopic: async () => [],
+          readOriginalWords: async () => [],
+          readLexiconWords: async () => [],
+          readStrongCounts: async () => [],
+          recordDebateRow: async () => ({ recorded: true, id: '1' }),
+          recordDebateRowTokens: async () => ({}),
+          recordDebateJudgment: async () => ({}),
+          recordEnforcerLog: async () => ({}),
+          deriveDebateOutcome: async () => ({}),
+          markGradingFailed: async () => ({}),
+          uploadDriveTranscript: async () => ({ fileId: 'x' }),
+        },
+      } as unknown as OrchestratorTransports,
+      'D1',
+    );
+    const afterMs = Date.now();
+    assert.equal(typeof capturedDeadline, 'number', 'FIX C (e4): stageSingleRound must pass numeric stepDeadlineMs');
+    assert.ok(Number.isFinite(capturedDeadline!), 'FIX C (e4): stepDeadlineMs must be finite');
+    assert.ok(
+      capturedDeadline! >= beforeMs + ROUND_STEP_DEADLINE_MS - 1_000 &&
+        capturedDeadline! <= afterMs + ROUND_STEP_DEADLINE_MS,
+      `FIX C (e4): stepDeadlineMs (${capturedDeadline}) must be bounded to ~Date.now() + 720_000`,
+    );
+  }
 });

@@ -204,6 +204,15 @@ export interface LiveLlmTransportConfig {
   idleTimeoutMs?: number;
   /** Wave L (`v0.21.0`): pre-header watchdog for streaming (`stream: true`) requests in ms (default `180_000`; configurable for fast tests). */
   headersTimeoutMs?: number;
+  /** Optional clock hook for deterministic unit testing of invocation deadlines (defaults to `Date.now`). */
+  nowImpl?: () => number;
+  /** Optional observation hook fired right before each `postWithRetry` attempt arms its timeout. */
+  onAttemptStart?: (info: {
+    attempt: number;
+    attemptTimeoutMs: number;
+    attemptTimeoutCappedByDeadline: boolean;
+    effectiveStepDeadlineMs?: number;
+  }) => void;
 }
 
 const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504, 520, 522, 524]);
@@ -214,6 +223,8 @@ const RETRY_AFTER_MAX_MS = 60_000;
 export const STEP_DEADLINE_MIN_ATTEMPT_MS = 1_000;
 /** Wave J v2 (`WALL-14903 F1`): minimum remaining budget reserved after a retry sleep so the retry fetch can execute. */
 export const STEP_DEADLINE_RETRY_RESERVE_MS = 10_000;
+/** v0.27.2 v2 (`WALL-15245`/`WALL-15246` FIX C): calls with timeout >= 60s default to a single invocation deadline (`callStart + baseTimeoutMs`) when caller omits `stepDeadlineMs`. */
+export const DEFAULT_INVOCATION_DEADLINE_MIN_TIMEOUT_MS = 60_000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -773,6 +784,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           (rateLimitSchedule ? rateLimitSchedule.length : DEFAULT_RATE_LIMIT_DELAYS_MS.length) + 1,
         );
   const sleepFn = config.sleepImpl ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)));
+  const nowFn = config.nowImpl ?? (() => Date.now());
   const noRetryAbortThresholdMs = config.noRetryAbortThresholdMs ?? NO_RETRY_ABORT_THRESHOLD_MS;
   const defaultIdleTimeoutMs =
     config.idleTimeoutMs !== undefined && Number.isFinite(config.idleTimeoutMs) && config.idleTimeoutMs > 0
@@ -811,7 +823,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     if (stepDeadlineMs === undefined || !Number.isFinite(stepDeadlineMs)) {
       return { ok: true, delayMs, capped: false };
     }
-    const remainingMs = Math.floor(stepDeadlineMs - Date.now());
+    const remainingMs = Math.floor(stepDeadlineMs - nowFn());
     const maxWaitMs = remainingMs - retryReserveMs;
     if (maxWaitMs <= 0) {
       return { ok: false, remainingMs };
@@ -868,17 +880,17 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       let waitLimit = idleTimeoutMs;
       let isDeadlineCap = false;
       if (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs)) {
-        const rem = Math.max(1, Math.floor(stepDeadlineMs - Date.now()));
+        const rem = Math.max(1, Math.floor(stepDeadlineMs - nowFn()));
         if (rem <= waitLimit) {
           waitLimit = rem;
           isDeadlineCap = true;
         }
       }
       idleTimer = setTimeout(() => {
-        const elapsed = Date.now() - attemptStart;
+        const elapsed = nowFn() - attemptStart;
         if (
           isDeadlineCap ||
-          (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && Date.now() >= stepDeadlineMs)
+          (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && nowFn() >= stepDeadlineMs)
         ) {
           deadlineTimedOut = true;
           console.warn(
@@ -898,7 +910,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     const throwIfStreamTimedOut = () => {
       if (deadlineTimedOut) {
         throw new ProviderResponseError(
-          `Provider ${label} step_deadline_exceeded during SSE stream after ${Date.now() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
+          `Provider ${label} step_deadline_exceeded during SSE stream after ${nowFn() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
           undefined,
           true,
         );
@@ -908,7 +920,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         // so `postWithRetry` retries cleanly within existing tries whenever `stepDeadlineMs` leaves
         // room (and always when there is no `stepDeadlineMs`, such as debate rounds).
         throw new ProviderResponseError(
-          `Provider ${label} idle_stream_timeout after ${idleTimeoutMs}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, elapsed_ms=${Date.now() - attemptStart})`,
+          `Provider ${label} idle_stream_timeout after ${idleTimeoutMs}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, elapsed_ms=${nowFn() - attemptStart})`,
           undefined,
           false,
         );
@@ -919,13 +931,13 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       controller.signal.aborted &&
       !idleTimedOut &&
       (attemptTimeoutCappedByDeadline ||
-        (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && Date.now() >= stepDeadlineMs));
+        (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && nowFn() >= stepDeadlineMs));
 
     // Wave L (`v0.21.0`, `WALL-14980 N1`): the outer per-attempt AbortController fired while the stream
     // was open (not the idle watchdog, not the step deadline). Log the stream telemetry that the
     // post-loop `provider_stream_done` line never reaches, and carry it in the rethrown message.
     const outerTimeoutAbortError = (cause: unknown): Error => {
-      const elapsed = Date.now() - attemptStart;
+      const elapsed = nowFn() - attemptStart;
       const contentChars = contentParts.reduce((n, p) => n + p.length, 0);
       const tuple = `ttft_ms=${ttftMs ?? -1} chunks=${chunkCount} reasoning_chunks=${reasoningChunkCount} content_chars=${contentChars} elapsed_ms=${elapsed}`;
       console.warn(
@@ -1024,12 +1036,12 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     armIdle();
     try {
       while (!sawDone && !streamError) {
-        if (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && Date.now() >= stepDeadlineMs) {
+        if (stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs) && nowFn() >= stepDeadlineMs) {
           deadlineTimedOut = true;
           controller.abort();
           reader.cancel().catch(() => {});
           throw new ProviderResponseError(
-            `Provider ${label} step_deadline_exceeded during SSE stream after ${Date.now() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
+            `Provider ${label} step_deadline_exceeded during SSE stream after ${nowFn() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
             undefined,
             true,
           );
@@ -1041,7 +1053,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           throwIfStreamTimedOut();
           if (isOuterDeadlineAbort()) {
             throw new ProviderResponseError(
-              `Provider ${label} step_deadline_exceeded during SSE stream after ${Date.now() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
+              `Provider ${label} step_deadline_exceeded during SSE stream after ${nowFn() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
               undefined,
               true,
             );
@@ -1049,7 +1061,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           if (isOuterTimeoutAbort()) throw outerTimeoutAbortError(readErr);
           // v0.27.2 (`WALL-15243` B2): wrap peer/socket SSE read errors with full stream telemetry
           // while preserving `readErr`'s original message and `cause` (e.g. `UND_ERR_BODY_TIMEOUT`).
-          const readElapsed = Math.max(0, Date.now() - attemptStart);
+          const readElapsed = Math.max(0, nowFn() - attemptStart);
           const contentChars = contentParts.reduce((n, p) => n + p.length, 0);
           const readMsg = readErr instanceof Error ? readErr.message : String(readErr);
           const diagTuple = `ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, content_chars=${contentChars}, elapsed_ms=${readElapsed}`;
@@ -1069,7 +1081,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         if (readRes.done) {
           if (isOuterDeadlineAbort()) {
             throw new ProviderResponseError(
-              `Provider ${label} step_deadline_exceeded during SSE stream after ${Date.now() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
+              `Provider ${label} step_deadline_exceeded during SSE stream after ${nowFn() - attemptStart}ms (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount})`,
               undefined,
               true,
             );
@@ -1079,7 +1091,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         }
         const val = readRes.value;
         if (val && val.byteLength > 0) {
-          if (ttftMs === null) ttftMs = Math.max(0, Date.now() - attemptStart);
+          if (ttftMs === null) ttftMs = Math.max(0, nowFn() - attemptStart);
           armIdle();
           lineBuf += decoder.decode(val, { stream: true });
           const lines = lineBuf.split(/\r?\n/);
@@ -1111,7 +1123,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
 
     const content = contentParts.join('');
     console.log(
-      `[debate-engine-ts] provider_stream_done label=${label} ttft_ms=${ttftMs ?? -1} chunks=${chunkCount} reasoning_chunks=${reasoningChunkCount} content_chars=${content.length} finish=${finishReason ?? 'null'} elapsed_ms=${Date.now() - attemptStart}`,
+      `[debate-engine-ts] provider_stream_done label=${label} ttft_ms=${ttftMs ?? -1} chunks=${chunkCount} reasoning_chunks=${reasoningChunkCount} content_chars=${content.length} finish=${finishReason ?? 'null'} elapsed_ms=${nowFn() - attemptStart}`,
     );
     if (streamError) {
       return streamError;
@@ -1121,7 +1133,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     // silently returning a truncated completion as `finish_reason: 'stop'`.
     if (!sawDone && !finishReason) {
       throw new ProviderResponseError(
-        `Provider ${label} premature SSE stream EOF without [DONE] or finish_reason (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, content_chars=${content.length}, elapsed_ms=${Date.now() - attemptStart})`,
+        `Provider ${label} premature SSE stream EOF without [DONE] or finish_reason (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, content_chars=${content.length}, elapsed_ms=${nowFn() - attemptStart})`,
         undefined,
         false,
       );
@@ -1130,7 +1142,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     // AND `finish_reason: null` (dropped backend decode), treat it as a retryable empty SSE stream.
     if (!finishReason && content.trim().length === 0) {
       throw new ProviderResponseError(
-        `Provider ${label} empty SSE stream without finish_reason or content (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, elapsed_ms=${Date.now() - attemptStart})`,
+        `Provider ${label} empty SSE stream without finish_reason or content (ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, elapsed_ms=${nowFn() - attemptStart})`,
         undefined,
         false,
       );
@@ -1165,18 +1177,29 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
     stepDeadlineMs?: number,
     callIdleTimeoutMs?: number,
   ): Promise<Record<string, unknown>> {
+    const callStart = nowFn();
     const baseTimeoutMs =
       callTimeoutMs !== undefined && Number.isFinite(callTimeoutMs) && callTimeoutMs > 0
         ? Math.floor(callTimeoutMs)
         : defaultTimeoutMs;
-    const hasDeadline = stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs);
+    // v0.27.2 v2 (`WALL-15245`/`WALL-15246` FIX C): bound all retries to a single invocation
+    // deadline (`effectiveStepDeadlineMs`). Honor explicit `stepDeadlineMs`; otherwise for
+    // production-scale calls (`baseTimeoutMs >= 60_000`), default to `callStart + baseTimeoutMs`
+    // so no retry can launch a fresh 720s attempt past Vercel's 800s `maxDuration` ceiling.
+    const explicitDeadline = stepDeadlineMs !== undefined && Number.isFinite(stepDeadlineMs);
+    const effectiveStepDeadlineMs = explicitDeadline
+      ? stepDeadlineMs
+      : baseTimeoutMs >= DEFAULT_INVOCATION_DEADLINE_MIN_TIMEOUT_MS
+        ? callStart + baseTimeoutMs
+        : undefined;
+    const hasDeadline = effectiveStepDeadlineMs !== undefined && Number.isFinite(effectiveStepDeadlineMs);
     let lastErr: Error | null = null;
     let effectiveMaxTries = maxTries;
     for (let attempt = 1; attempt <= effectiveMaxTries; attempt++) {
       let attemptTimeoutMs = baseTimeoutMs;
       let attemptTimeoutCappedByDeadline = false;
       if (hasDeadline) {
-        const remainingMs = Math.floor(stepDeadlineMs! - Date.now());
+        const remainingMs = Math.floor(effectiveStepDeadlineMs! - nowFn());
         if (remainingMs <= STEP_DEADLINE_MIN_ATTEMPT_MS) {
           throw new ProviderResponseError(
             `Provider ${label} step_deadline_exceeded before attempt ${attempt} (remaining_ms=${remainingMs})`,
@@ -1184,12 +1207,18 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             true,
           );
         }
-        if (remainingMs < attemptTimeoutMs) {
+        if ((explicitDeadline || attempt > 1) && remainingMs < attemptTimeoutMs) {
           attemptTimeoutMs = remainingMs;
           attemptTimeoutCappedByDeadline = true;
         }
       }
-      const attemptStart = Date.now();
+      config.onAttemptStart?.({
+        attempt,
+        attemptTimeoutMs,
+        attemptTimeoutCappedByDeadline,
+        effectiveStepDeadlineMs,
+      });
+      const attemptStart = nowFn();
       const controller = new AbortController();
       let timedOut = false;
       const timer = setTimeout(() => {
@@ -1208,7 +1237,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         headersTimer = setTimeout(() => {
           preHeaderTimedOut = true;
           console.warn(
-            `[debate-engine-ts] provider_pre_header_timeout label=${label} attempt=${attempt}/${effectiveMaxTries} headers_timeout_ms=${headersLimitMs} elapsed_ms=${Date.now() - attemptStart}`,
+            `[debate-engine-ts] provider_pre_header_timeout label=${label} attempt=${attempt}/${effectiveMaxTries} headers_timeout_ms=${headersLimitMs} elapsed_ms=${nowFn() - attemptStart}`,
           );
           controller.abort();
         }, headersLimitMs);
@@ -1234,7 +1263,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         const retryAfterHeader =
           typeof res.headers?.get === 'function' ? res.headers.get('retry-after') : null;
         if (!res.ok) {
-          const attemptElapsed = Date.now() - attemptStart;
+          const attemptElapsed = nowFn() - attemptStart;
           const errBody = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
           let parsedErrJson: Record<string, unknown> | undefined;
           if (errBody && errBody.trim().startsWith('{')) {
@@ -1265,7 +1294,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             attemptElapsed < noRetryAbortThresholdMs
           ) {
             const rawDelayMs = resolveRetryDelayMs(attempt, rateLimited, retryAfterHeader);
-            const budget = capDelayByDeadline(rawDelayMs, stepDeadlineMs);
+            const budget = capDelayByDeadline(rawDelayMs, effectiveStepDeadlineMs);
             if (!budget.ok) {
               console.warn(
                 `[debate-engine-ts] provider_retry_aborted label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} remaining_ms=${budget.remainingMs} reason=step_deadline_exceeded err=${err.message}`,
@@ -1302,13 +1331,13 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
               effectiveMaxTries,
               attemptStart,
               effectiveIdleMs,
-              stepDeadlineMs,
+              effectiveStepDeadlineMs,
               attemptTimeoutCappedByDeadline,
             )
           : ((await res.json()) as Record<string, unknown>);
         const wrappedErr = extractWrappedProviderError(json);
         if (wrappedErr) {
-          const attemptElapsed = Date.now() - attemptStart;
+          const attemptElapsed = nowFn() - attemptStart;
           const rateLimited = isRateLimitSignal(res.status, wrappedErr.code, wrappedErr.message);
           if (rateLimited) {
             effectiveMaxTries = Math.max(effectiveMaxTries, rateLimitMaxTries);
@@ -1321,7 +1350,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           );
           if (wrappedErr.transient && attempt < effectiveMaxTries && attemptElapsed < noRetryAbortThresholdMs) {
             const rawDelayMs = resolveRetryDelayMs(attempt, rateLimited, retryAfterHeader);
-            const budget = capDelayByDeadline(rawDelayMs, stepDeadlineMs);
+            const budget = capDelayByDeadline(rawDelayMs, effectiveStepDeadlineMs);
             if (!budget.ok) {
               console.warn(
                 `[debate-engine-ts] provider_retry_aborted label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} remaining_ms=${budget.remainingMs} reason=step_deadline_exceeded err=${err.message}`,
@@ -1344,7 +1373,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         }
         return json;
       } catch (caughtErr) {
-        const attemptElapsed = Date.now() - attemptStart;
+        const attemptElapsed = nowFn() - attemptStart;
         // Wave L: a pre-header watchdog abort (and not the outer timer) becomes a retryable error.
         const err: unknown =
           preHeaderTimedOut && !timedOut
@@ -1420,7 +1449,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
           (timedOut && attemptTimeoutMs < noRetryAbortThresholdMs);
         if (attempt >= effectiveMaxTries || !isTransient) throw lastErr;
         const rawDelayMs = resolveRetryDelayMs(attempt, rateLimited, null);
-        const budget = capDelayByDeadline(rawDelayMs, stepDeadlineMs);
+        const budget = capDelayByDeadline(rawDelayMs, effectiveStepDeadlineMs);
         if (!budget.ok) {
           console.warn(
             `[debate-engine-ts] provider_retry_aborted label=${label} attempt=${attempt}/${effectiveMaxTries} elapsed_ms=${attemptElapsed} remaining_ms=${budget.remainingMs} reason=step_deadline_exceeded err=${errDetail}`,
@@ -1486,7 +1515,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       if ((req.fam === 'grok' || req.fam === 'openrouter') && sanitized.conv_id) {
         headers['x-grok-conv-id'] = sanitized.conv_id;
       }
-      const callT0 = Date.now();
+      const callT0 = nowFn();
       const sentGrokConvId = headers['x-grok-conv-id'] || null;
 
       // Gemini 4-hop CONTINUATION loop (MAX_HOPS=4, MAX_OUT_TOKENS=262144) wired via provider_route/reduceGeminiHops
@@ -1576,7 +1605,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
         };
         delete mergedJson.continuationToken;
         const callCost = extractCallCostEntry('gemini', req, mergedJson);
-        callCost.elapsed_ms = Math.max(0, Date.now() - callT0);
+        callCost.elapsed_ms = Math.max(0, nowFn() - callT0);
         if (reduced.raw_finish_reason) {
           callCost.finish_reason = reduced.raw_finish_reason;
         }
@@ -1620,7 +1649,7 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
       );
       const parsed = parseLiveProviderResponse(req.fam, req, json);
       if (parsed.call_cost) {
-        parsed.call_cost.elapsed_ms = Math.max(0, Date.now() - callT0);
+        parsed.call_cost.elapsed_ms = Math.max(0, nowFn() - callT0);
         if (parsed.finish_reason) {
           parsed.call_cost.finish_reason = parsed.finish_reason;
         }
