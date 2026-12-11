@@ -185,15 +185,15 @@ function sha256_16(text: string): string {
 // WR-0: Version, Health, 44/44 Mirror Parity, Plain csys Lock, Hygiene
 // ============================================================================
 
-test('WR-0: SERVICE_VERSION is 0.27.4, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
-  assert.equal(SERVICE_VERSION, '0.27.4');
+test('WR-0: SERVICE_VERSION >= 0.27.4, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:27\.[4-9]\d*|2[89]\.\d+|[3-9]\d+\.\d+)$/);
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.27.4');
-  assert.equal(res.headers.get('x-service-version'), '0.27.4');
+  assert.equal(body.service_version, SERVICE_VERSION);
+  assert.equal(res.headers.get('x-service-version'), SERVICE_VERSION);
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);

@@ -972,7 +972,10 @@ export function runDeterministicCureAudit(
           const rule = classifyKsuRule(label);
           pushItem(rule, {
             side: 'JUDGE',
-            link: `SENTENCE ${label}`,
+            link:
+              label === 'ANSWER CHECK'
+                ? `SENTENCE ANSWER CHECK (${unit.b} ${unit.c}:${unit.v1})`
+                : `SENTENCE ${label}`,
             pair: /^D\d+\s+vs\s+C\d+$/i.test(label) ? label : undefined,
             line,
             why: `${label} cites ${unit.b} ${unit.c}:${unit.v1} without companion verse(s) of sentence unit ${unit.b} ${unit.c}:${unit.a}-${unit.z}`,

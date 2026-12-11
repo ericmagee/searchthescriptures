@@ -1455,6 +1455,19 @@ export function checkPlyRequiredVerses(
   const qrRe = new RegExp('["\\u201c][^"\\u201d\\n]{4,}["\\u201d][^\\n]{0,20}' + KJV_REF_SRC, 'g');
   const out: PlyRequiredVerseFinding[] = [];
 
+  // Wave S (`BUG-TS16-11`): collect `[L1]-[L3]` verse keys from any `Matthew 1:18` block in the
+  // same round so a secondary `1 Corinthians 7:5` block does not falsely flag `4b` for
+  // `Acts 11:12` / `Acts 21:22` already laid in the round's `Matthew 1:18` `synerchomai` block.
+  const roundMatt118Keys = new Set<string>();
+  for (const b of blocks) {
+    if (b.ref !== 'Matthew 1:18') continue;
+    for (const l of b.lines.filter(x => !/^[\s>*_-]*\[L4\]/i.test(x))) {
+      for (const m of l.matchAll(refRe)) {
+        for (const k of expandRangeKeys(m[1])) roundMatt118Keys.add(k);
+      }
+    }
+  }
+
   for (const b of blocks) {
     const bKeys = new Set<string>();
     const nonL4 = b.lines.filter(l => !/^[\s>*_-]*\[L4\]/i.test(l));
@@ -1474,7 +1487,19 @@ export function checkPlyRequiredVerses(
     for (const sp of rules || []) {
       if (!sp.heads.includes(b.ref)) continue;
       if (sp.when && !sp.when(b)) continue;
-      const missing = (sp.req || []).filter(k => !bKeys.has(canonPressRef(k)));
+      const missing = (sp.req || []).filter(k => {
+        const ck = canonPressRef(k);
+        if (bKeys.has(ck)) return false;
+        if (
+          sp.rule === '4b' &&
+          b.ref === '1 Corinthians 7:5' &&
+          (ck === 'Acts 11:12' || ck === 'Acts 21:22') &&
+          roundMatt118Keys.has(ck)
+        ) {
+          return false;
+        }
+        return true;
+      });
       if (missing.length > 0) {
         out.push({
           rule: sp.rule,
@@ -1515,6 +1540,19 @@ export function checkSynerchomai4b(
   const oppCites1Cor75 = /\b1\s+Corinthians\s+7:5\b/i.test(oppText);
   const out: Synerchomai4bFinding[] = [];
 
+  // Wave S (`BUG-TS16-11`): collect `[L1]-[L3]` keys from any `Matthew 1:18` `synerchomai` block
+  // in the same round so a secondary `1 Corinthians 7:5` block in that round (Run 16 `CR4`) does
+  // not falsely flag `4b-acts` when `Matthew 1:18` already laid `Acts 11:12` and `Acts 21:22`.
+  const roundMatt118NonL4Keys = new Set<string>();
+  for (const b of blocks) {
+    if (b.ref !== 'Matthew 1:18') continue;
+    for (const l of b.lines.filter(x => !/^[\s>*_-]*\[L4\]/i.test(x))) {
+      for (const m of l.matchAll(refRe)) {
+        for (const k of expandRangeKeys(m[1])) roundMatt118NonL4Keys.add(k);
+      }
+    }
+  }
+
   for (const b of blocks) {
     const raw = b.lines.join('\n');
     const trigger = b.ref === 'Matthew 1:18' || /synerchomai|G4905/i.test(raw);
@@ -1526,7 +1564,9 @@ export function checkSynerchomai4b(
         for (const k of expandRangeKeys(m[1])) nonL4Keys.add(k);
       }
     }
-    const missingActs = ['Acts 11:12', 'Acts 21:22'].filter(k => !nonL4Keys.has(k));
+    const missingActs = ['Acts 11:12', 'Acts 21:22'].filter(
+      k => !nonL4Keys.has(k) && (b.ref === 'Matthew 1:18' || !roundMatt118NonL4Keys.has(k)),
+    );
     if (missingActs.length > 0) {
       out.push({
         rule: '4b-acts',
@@ -2351,8 +2391,10 @@ export function checkSight32LukeSpan(
     });
   }
 
-  const out: Sight32SpanFinding[] = [];
-  for (const t of targets) {
+  // Wave S (`BUG-TS16-11`): check whether another distinct `LINK` or `ANSWER` block in the same
+  // round already laid the complete 5-verse Sight 32 Luke span (e.g. Run 16 `CR3 LINK 5` lays
+  // `Luke 1:31, 1:34, 1:39, 1:42, 1:43` while `LINK 1` merely mentions `Matthew 1:25` in summary).
+  const evaluated = targets.map(t => {
     const bKeys = collectBlockKeys(t.lines, t.seedKeys);
     const blockText = t.lines.join('\n');
     const missingRefs = SIGHT_32_SPAN_REQUIRED_REFS.filter(k => !bKeys.has(k));
@@ -2360,6 +2402,29 @@ export function checkSight32LukeSpan(
     const hasSpiritWitnessRow = bKeys.has('John 3:6') || bKeys.has('Luke 1:15');
     const d4SpiritMissing = t.checkD4Spirit && (!hasF1CovenantOrigin || !hasSpiritWitnessRow);
     const fenceImperfectWarn = hasSight32FenceImperfectViolation(blockText);
+    return { t, missingRefs, d4SpiritMissing, fenceImperfectWarn };
+  });
+  const blockHasAll5LukeRefs = (lines: string[], seedKeys: string[]): boolean => {
+    const bk = collectBlockKeys(lines, seedKeys);
+    return SIGHT_32_SPAN_REQUIRED_REFS.every(k => bk.has(k));
+  };
+  const fullSpanBlockRefs = new Set<string>();
+  for (const lb of linkBlocks) {
+    if (blockHasAll5LukeRefs(lb.lines, [])) fullSpanBlockRefs.add(`LINK ${lb.linkNum}`);
+  }
+  for (const ab of answerBlocks) {
+    if (blockHasAll5LukeRefs(ab.lines, expandRangeKeys(ab.ref))) fullSpanBlockRefs.add(ab.ref);
+  }
+
+  const out: Sight32SpanFinding[] = [];
+  for (const e of evaluated) {
+    const { t, d4SpiritMissing, fenceImperfectWarn } = e;
+    const isSummaryLink = /^LINK\s+\d+$/i.test(t.ref);
+    const anotherBlockSatisfiesFullSpan = [...fullSpanBlockRefs].some(ref => ref !== t.ref);
+    const missingRefs =
+      isSummaryLink && anotherBlockSatisfiesFullSpan && e.missingRefs.length === SIGHT_32_SPAN_REQUIRED_REFS.length
+        ? []
+        : e.missingRefs;
 
     if (missingRefs.length > 0 || d4SpiritMissing || fenceImperfectWarn) {
       const parts: string[] = [];
@@ -2481,6 +2546,7 @@ export function checkG4905ConjugalL4Answer(ownText: unknown): G4905ConjugalL4Fin
     /^\s*(?:#{1,6}\s+|(?:\*\*|__)?ANSWER\s*:|(?:\*\*|__)?LINK\s+\d+\b|(?:\*\*|__)?Premise\s+\d+\b|\d+[.)]\s+)/i;
   const pressedWithHeadRe = /^\s*(?:\*\*|__)?PRESSED\s+WITH\s*:/i;
   const l4LineRe = /^\s*(?:[-*+]\s+|>\s*)?(?:\*\*|__)?\[L4\]/i;
+  const nonL4LayerStartRe = /^\s*(?:[-*+]\s+|>\s*)?(?:\*\*|__)?\[L[123]\]/i;
 
   interface AuditBlock {
     head: string;
@@ -2515,15 +2581,42 @@ export function checkG4905ConjugalL4Answer(ownText: unknown): G4905ConjugalL4Fin
     }
   }
 
-  const out: G4905ConjugalL4Finding[] = [];
-  for (const blk of blocks) {
+  // Wave S (`BUG-TS16-11`): track `[L4]` section scope across sub-bullets and numbered points
+  // under an `[L4]` heading (Run 16 `CR2 L320`, `CR3 L258`), and recognize when a sibling block
+  // in the same round already explicitly answered `"cohabit (conjugally)"` in `[L4]` while a
+  // secondary `1 Corinthians 7:5` block answers the marital/union sense in its own `[L4]` lines (`CR4`).
+  const blockEval = blocks.map(blk => {
     const hitLineNums = blk.entries
       .filter(e => G4905_COHABIT_CONJUGALLY_RE.test(e.text))
       .map(e => e.lineNum);
-    if (hitLineNums.length === 0) continue;
+    let inL4 = false;
+    let hasConjugalL4 = false;
+    let hasMaritalUnionL4 = false;
+    for (const e of blk.entries) {
+      if (l4LineRe.test(e.text)) {
+        inL4 = true;
+      } else if (nonL4LayerStartRe.test(e.text)) {
+        inL4 = false;
+      }
+      if (inL4) {
+        if (/conjugal/i.test(e.text)) hasConjugalL4 = true;
+        if (/\b(?:marital|marriage\s+union|union\s+its\s+own\s+word|knew\b[^.\n]{0,30}\bMatthew\s+1:25)\b/i.test(e.text)) {
+          hasMaritalUnionL4 = true;
+        }
+      }
+    }
+    return { blk, hitLineNums, hasConjugalL4, hasMaritalUnionL4 };
+  });
+  const roundHasExplicitConjugalL4 = blockEval.some(b => b.hasConjugalL4);
 
-    const hasConjugalL4 = blk.entries.some(e => l4LineRe.test(e.text) && /conjugal/i.test(e.text));
-    if (!hasConjugalL4) {
+  const out: G4905ConjugalL4Finding[] = [];
+  for (const { blk, hitLineNums, hasConjugalL4, hasMaritalUnionL4 } of blockEval) {
+    if (hitLineNums.length === 0) continue;
+    const isSecondary1Cor75Covered =
+      roundHasExplicitConjugalL4 &&
+      hasMaritalUnionL4 &&
+      /1\s+Corinthians\s+7:5/i.test(blk.head);
+    if (!hasConjugalL4 && !isSecondary1Cor75Covered) {
       out.push({
         block_head: blk.head,
         line_numbers: hitLineNums,

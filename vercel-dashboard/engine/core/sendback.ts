@@ -1509,17 +1509,29 @@ export function disambiguateBarePremiseCardSide(
     if (cm) cl = cm[1];
   }
   const combined = `${nb} ${cl}`;
-  // Wave H (`BUG-TS7-PKGRCD-1`) + Wave P (`BUG-TS13-6`): in live ODV1 RULING cards, `NAMED BY:` cites
-  // pressing rounds (`[DR1-3]` Challenger rounds press premises against the DEFENDER; `[CR1-3]` Defender
-  // rounds press premises against the CHALLENGER) AND may quote a side's Close Round answer (`(CR4)` is
-  // Defender's closing answer on a DEFENDER premise, Run 13 seat 1404 L66-70; `(DR4)` is Challenger's
-  // closing answer on a CHALLENGER premise). Explicit `pressed in [DR*]`/`[CR*]` takes precedence when present.
-  const pressedInDr = /\bpressed\s+in\s+\[?\s*DR[1-4]\s*\]?/i.test(nb);
-  const pressedInCr = /\bpressed\s+in\s+\[?\s*CR[1-4]\s*\]?/i.test(nb);
-  const hasDrPress = /\bDR[1-3]\b/i.test(combined);
-  const hasCrPress = /\bCR[1-3]\b/i.test(combined);
-  const hasDefCloseAns = !pressedInCr && /\bCR4\b/i.test(combined);
-  const hasChCloseAns = !pressedInDr && /\bDR4\b/i.test(combined);
+  // Wave H (`BUG-TS7-PKGRCD-1`) + Wave P (`BUG-TS13-6`) + Wave S (`BUG-TS16-1`): in live ODV1 RULING cards,
+  // explicit `pressed/ASSUMES/charged/listed/MEANS in [DR*]` presses DEFENDER while `[CR*]` presses CHALLENGER.
+  // A quoted round answer (`"..." [CR3]` or `CR3's` without an explicit press/charge keyword, e.g. Run 16
+  // `sol 1415 L129-133`) names DEFENDER's own answer on a DEFENDER premise (and symmetrically `"..." [DR3]`
+  // names CHALLENGER's own answer on a CHALLENGER premise), NOT a press against the opposite side.
+  const pressedInDr = /\b(?:pressed|charged|listed|ASSUMES|MEANS)\s+(?:in\s+)?[\[(]?\s*DR[1-4]\s*[\])]?/i.test(combined);
+  const pressedInCr = /\b(?:pressed|charged|listed|ASSUMES|MEANS)\s+(?:in\s+)?[\[(]?\s*CR[1-4]\s*[\])]?/i.test(combined);
+  const hasDefQuotedCr3Ans =
+    !pressedInCr &&
+    (/(?:["\u201d]\s*[\[(]?\s*CR3\s*[\])]?|\bCR3['\u2019]s\b|\bCR3\s+(?:block|answer|link|text|explanation)\b)/i.test(
+      combined,
+    ) &&
+      !/\bchallenger\b/i.test(combined));
+  const hasChQuotedDr3Ans =
+    !pressedInDr &&
+    (/(?:["\u201d]\s*[\[(]?\s*DR3\s*[\])]?|\bDR3['\u2019]s\b|\bDR3\s+(?:block|answer|link|text|explanation)\b)/i.test(
+      combined,
+    ) &&
+      !/\bdefender\b/i.test(combined));
+  const hasDrPress = !hasChQuotedDr3Ans && /\bDR[1-3]\b/i.test(combined);
+  const hasCrPress = !hasDefQuotedCr3Ans && /\bCR[1-3]\b/i.test(combined);
+  const hasDefCloseAns = !pressedInCr && (/\bCR4\b/i.test(combined) || hasDefQuotedCr3Ans);
+  const hasChCloseAns = !pressedInDr && (/\bDR4\b/i.test(combined) || hasChQuotedDr3Ans);
   const defSignal = hasDrPress || hasDefCloseAns;
   const chSignal = hasCrPress || hasChCloseAns;
   const isDef =

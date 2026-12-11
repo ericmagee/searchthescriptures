@@ -344,28 +344,55 @@ export function buildGrantsLists(
     for (const rk of keys) {
       const txt = String(rounds[rk] || '');
       if (!txt.trim()) continue;
-      let inGapsSection = false;
+      const oppTagRe = side === 'DEFENDER' ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
+      let inExcludedSection = false;
       for (const rawLine of txt.split(/\r?\n/)) {
         const clean = rawLine.replace(/[*_`]+/g, '').trim();
         if (!clean) continue;
         const headingStripped = clean.replace(/^(?:#+\s*|[-*\u2022>]\s*)+/, '').trim();
+        // Wave S (`BUG-TS16-4`): skip `OPPONENT'S GRANTS` and `OPPONENT'S CONTRADICTIONS` blocks
+        // alongside `GAPS LEFT OPEN` so Defender's quoted grants listed at the top of Challenger's
+        // close (`DR4`, Run 16 `G36..G42`) never leak into `CHALLENGER GRANTS` or fire false `K-S3` cures.
+        const isExcludedHeading =
+          /^(?:GAPS\s+LEFT\s+OPEN|OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS)\b/i.test(
+            headingStripped,
+          );
         if (/^#{1,6}\s+/.test(clean) || /^-{3,}$/.test(clean)) {
-          inGapsSection = /^GAPS\s+LEFT\s+OPEN\b/i.test(headingStripped);
-          if (inGapsSection) continue;
-        } else if (/^GAPS\s+LEFT\s+OPEN\b/i.test(headingStripped)) {
-          inGapsSection = true;
+          inExcludedSection = isExcludedHeading;
+          if (inExcludedSection) continue;
+        } else if (isExcludedHeading) {
+          inExcludedSection = true;
           continue;
         }
-        if (inGapsSection) continue;
+        if (inExcludedSection) continue;
         if (clean.length < 12) continue;
         // Skip prompt headings / boilerplate / structured opponent-gap tracking lines (`WALL-14998` SI #1)
-        if (/^(?:UNSUPPORTED-?\[?L4\]?|PRESSED WITH|GAPS LEFT OPEN|DECLARED CHAIN|GAP\s*:)/i.test(headingStripped)) {
+        // and standalone `G<n> [CR1-4]` / `G<n> [DR1-4]` opponent-grant quotation rows (`BUG-TS16-4`).
+        if (
+          /^(?:UNSUPPORTED-?\[?L4\]?|PRESSED WITH|GAPS LEFT OPEN|DECLARED CHAIN|GAP\s*:|SUPPORTS\s*:)/i.test(
+            headingStripped,
+          ) ||
+          /^G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(headingStripped)
+        ) {
+          continue;
+        }
+        // Reject lines quoting an opponent's round grant (`[CR2] "I grant..."` inside DR4 or
+        // `[DR3] "I grant..."` inside CR4), including lines with nested inner quotation marks.
+        const firstQuoteIdx = clean.search(/["\u201c]/);
+        const lastQuoteIdx = Math.max(clean.lastIndexOf('"'), clean.lastIndexOf('\u201d'));
+        const ownUnquotedLine =
+          oppTagRe.test(clean) && firstQuoteIdx >= 0 && lastQuoteIdx > firstQuoteIdx
+            ? `${clean.slice(0, firstQuoteIdx)} ${clean.slice(lastQuoteIdx + 1)}`
+            : clean.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+        if (oppTagRe.test(clean) && !grantRe.test(ownUnquotedLine)) {
           continue;
         }
         const sentences = clean.split(/(?<=[.!?])\s+(?=[A-Z["\u201c])/);
         for (const sent of sentences) {
           const s = sent.trim();
           if (s.length < 12 || !grantRe.test(s)) continue;
+          const sUnquoted = s.replace(/"[^"\n]*"/g, ' ').replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+          if (!grantRe.test(sUnquoted)) continue;
           const norm = `${rk}:${s.toLowerCase().replace(/\s+/g, ' ')}`;
           if (seen.has(norm)) continue;
           seen.add(norm);

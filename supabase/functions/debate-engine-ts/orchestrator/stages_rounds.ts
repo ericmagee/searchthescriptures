@@ -1209,21 +1209,44 @@ export function harvestPressesWithMeans(cr3Text: string): HarvestedPressItem[] {
 export function harvestSideGrants(roundPairs: Array<[string, string | undefined]>): HarvestedGrantItem[] {
   const out: HarvestedGrantItem[] = [];
   const seen = new Set<string>();
+  const SKIP_SECTION_RE =
+    /^(?:#{1,6}\s+)?(?:OPPONENT['\u2019]?S\s+(?:GRANTS|CONTRADICTIONS)|GAPS\s+LEFT\s+OPEN)\b/i;
   for (const [rd, txt] of roundPairs) {
     const isDefRound = /^CR/i.test(String(rd || ''));
     const oppTagRe = isDefRound ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
+    let inSkipSection = false;
     for (const ln of String(txt || '').split(/\r?\n/)) {
+      const trimmed = ln.trim();
       const clean = ln.replace(/[*_`]+/g, '').trim();
+      if (/^[-*_]{3,}$/.test(trimmed)) {
+        inSkipSection = false;
+        continue;
+      }
+      if (/^#{1,6}\s+/.test(trimmed)) {
+        inSkipSection = SKIP_SECTION_RE.test(clean);
+        continue;
+      }
+      if (SKIP_SECTION_RE.test(clean)) {
+        inSkipSection = true;
+        continue;
+      }
+      if (inSkipSection) continue;
+      // Wave S (`BUG-TS16-4`): skip `G<n> [CR1-4]` / `G<n> [DR1-4]` opponent-grant quote lines
+      // and `SUPPORTS:` lines even outside a markdown heading (eliminating DR4 G1..G7 false K-S3).
+      if (/^(?:[-*\u2022]\s*)?G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean)) continue;
+      if (/^SUPPORTS\s*:/i.test(clean)) continue;
       if (clean.length < 16 || !GRANT_SENTENCE_RE.test(clean)) continue;
-      // Wave R (`BUG-TS15-2`): never harvest quoted opponent grants (e.g. Run 15 `defender_r4.txt`
-      // `[L4] [DR3] "I grant the taking..."` quoting Challenger's `[DR3]` grants inside `CR4`).
-      // Test `GRANT_SENTENCE_RE` against the speaker's own unquoted prose and reject lines where
-      // an opposite-side round citation immediately precedes the grant clause.
-      const unquotedOwn = clean
+      // Wave R (`BUG-TS15-2`) + Wave S (`BUG-TS16-4`): never harvest quoted opponent grants
+      // even when they carry nested inner quotes (`[DR4] G1 [CR2] "... "..." I grant this."`).
+      const stripOuterQuotedOpp = clean
+        .replace(/\[\s*(?:CR|DR)[1-4]\s*\]\s*["\u201c][^\n]*["\u201d]/gi, ' ')
         .replace(/"[^"\n]*"/g, ' ')
         .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
-      if (!GRANT_SENTENCE_RE.test(unquotedOwn)) continue;
-      if (oppTagRe.test(unquotedOwn) && /^\s*(?:\[L[1-4]\]\s*)?\[\s*(?:CR|DR)[1-4]\s*\]\s*[:\-"'\u201c]?/i.test(clean)) {
+      if (!GRANT_SENTENCE_RE.test(stripOuterQuotedOpp)) continue;
+      if (
+        oppTagRe.test(stripOuterQuotedOpp) &&
+        /^\s*(?:\[L[1-4]\]\s*)?\[\s*(?:CR|DR)[1-4]\s*\]\s*[:\-"'\u201c]?/i.test(clean)
+      ) {
         continue;
       }
       const key = clean.toLowerCase().slice(0, 80);
@@ -1348,19 +1371,53 @@ export function checkC4Grants(
   const T = String(c4Text || '');
   const idx = T.search(/OPPONENT['\u2019]?S\s+GRANTS\s*:?/i);
   const hasSection = idx >= 0;
-  const sec = hasSection ? T.slice(idx).split(/\n\s*\n(?!\s*[-*]?\s*G\d)/)[0] : '';
-  const lines = sec.split(/\r?\n/).filter(l => /^\s*[-*]?\s*\**\s*G(?:\d+\b|\+)/.test(l));
+  // Wave S (`BUG-TS16-3`): scan the `OPPONENT'S GRANTS` section line-by-line until a horizontal
+  // rule (`---`) or next heading (`## ...`) rather than splitting on `\n\n(?!\s*[-*]?\s*G\d)`
+  // (which dropped bold `**G1**..**G7**` blocks in Run 16 `challenger_r4.txt:7-28`), and attach
+  // next-line `SUPPORTS:` continuations onto their preceding `G<n>` / `G+` entry so outer quotes
+  // containing nested inner quotes extract cleanly.
+  const lines: string[] = [];
+  if (hasSection) {
+    const rawSecLines = T.slice(idx).split(/\r?\n/);
+    for (let i = 1; i < rawSecLines.length; i++) {
+      const ln = rawSecLines[i];
+      const trimmed = ln.trim();
+      if (!trimmed) continue;
+      if (/^[-*_]{3,}$/.test(trimmed) || /^#{1,6}\s+/.test(trimmed)) break;
+      const cleanStart = trimmed.replace(/^[-*\u2022]\s*/, '').replace(/[*_`]+/g, '');
+      if (
+        /^(?:OPPONENT['\u2019]?S\s+CONTRADICTIONS|GAPS\s+LEFT\s+OPEN|C\d+\s*\(\s*LINK\b|LINK\s+\d+\b)/i.test(
+          cleanStart,
+        )
+      ) {
+        break;
+      }
+      if (/^\s*[-*\u2022]?\s*[*_`]*\s*G(?:\d+\b|\+)/.test(ln)) {
+        lines.push(ln);
+      } else if (lines.length > 0 && /^\s*[-*\u2022]?\s*[*_`]*\s*SUPPORTS\b/i.test(ln)) {
+        lines[lines.length - 1] = `${lines[lines.length - 1]} ${trimmed}`;
+      }
+    }
+  }
   const missing: string[] = [];
   const misquoted: string[] = [];
   const ok: string[] = [];
 
-  // Wave R (`BUG-TS15-2`): allow optional separator before `SUPPORTS` (not just `--`) so nested
-  // inner quotations (`G1 [CR4] "[L4] [DR3] "I grant..."" SUPPORTS: C3.`) extract the full outer quote.
-  const C4G_OUTER_QUOTE_RE = /\]\s*["\u201c](.{6,})["\u201d]\s*(?:(?:--|\u2014|\u2013|[-:,.])\s*)?SUPPORTS\b/i;
+  // Wave R (`BUG-TS15-2`) + Wave S (`BUG-TS16-3`): allow optional separator before `SUPPORTS`
+  // (same line or attached next line) AND end-of-line outer quote so nested inner quotations
+  // extract the full outer quote cleanly.
+  const C4G_OUTER_QUOTE_RE =
+    /\]\s*["\u201c](.{6,})["\u201d]\s*(?:(?:--|\u2014|\u2013|[-:,.])\s*)?SUPPORTS\b/i;
+  const C4G_EOL_OUTER_QUOTE_RE = /\]\s*["\u201c](.{6,})["\u201d]\s*$/;
+  const extractGrantQuote = (entry: string): string | undefined =>
+    (entry.match(C4G_OUTER_QUOTE_RE) ||
+      entry.match(C4G_EOL_OUTER_QUOTE_RE) ||
+      entry.match(/["\u201c]([^"\u201d]{6,})["\u201d]/) ||
+      [])[1];
 
   // Check any G+ extra grants against cited Defender round
-  for (const l of lines.filter(z => /^\s*[-*]?\s*\**\s*G\+/.test(z))) {
-    const q = (l.match(C4G_OUTER_QUOTE_RE) || l.match(/["\u201c]([^"\u201d]{6,})["\u201d]/) || [])[1];
+  for (const l of lines.filter(z => /^\s*[-*\u2022]?\s*[*_`]*\s*G\+/.test(z))) {
+    const q = extractGrantQuote(l);
     const rk = (l.match(/\[(CR[1-4])\]/i) || [])[1]?.toUpperCase();
     const inR = Boolean(q && rk && (!rounds || barNormWords(String(rounds[rk] || '')).includes(barNormWords(q))));
     if (!inR) {
@@ -1369,12 +1426,12 @@ export function checkC4Grants(
   }
 
   for (const g of grants) {
-    const line = lines.find(z => new RegExp(`^\\s*[-*]?\\s*\\**\\s*G${g.g}\\b`).test(z));
+    const line = lines.find(z => new RegExp(`^\\s*[-*\\u2022]?\\s*[*_\`]*\\s*G${g.g}\\b`).test(z));
     if (!line) {
       missing.push(`G${g.g}`);
       continue;
     }
-    const q = (line.match(C4G_OUTER_QUOTE_RE) || line.match(/["\u201c]([^"\u201d]{6,})["\u201d]/) || [])[1];
+    const q = extractGrantQuote(line);
     const rk = (line.match(/\[(CR[1-4])\]/i) || [])[1]?.toUpperCase();
     if (!q || !rk) {
       misquoted.push(`G${g.g} (no quotation or no round tag)`);
@@ -2791,7 +2848,7 @@ export function auditSynthesisChecksSK(
     return false;
   };
   const stripObjectSideRe =
-    /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|against|by|from|in|of|to)\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b/gi;
+    /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|against|by|from|in|of|on|to)\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b/gi;
   const verseBeforeQuoteRe = /\b\d+:\d+\s*[:,-]?\s*$/;
   const verseAfterQuoteRe = /^\s*\(\s*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+/;
   const quoteStartsWithVerseRefRe =
@@ -3606,20 +3663,20 @@ export function scanAndVerifyCitations(
           continue;
         }
         const citeForm = isValidCiteGap(gap);
-        const book = normBookName(m[1]);
-        const ch = Number(m[2]);
-        const v1 = Number(m[3]);
-        const v2 = m[4] ? Number(m[4]) : v1;
+        let book = normBookName(m[1]);
+        let ch = Number(m[2]);
+        let v1 = Number(m[3]);
+        let v2 = m[4] ? Number(m[4]) : v1;
         const quote = m[6].trim();
         lastCitedRef = { book, ch, v1, v2 };
         if (opts?.kjvFetchFailed) continue;
-        const ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
+        let ref = `${book} ${ch}:${v1}${v2 > v1 ? `-${v2}` : ''}`;
         const kjv = getKjvRange(book, ch, v1, v2);
         if (!kjv && !isRangeInFetchedSet(book, ch, v1, v2)) continue;
 
         const quotePos = lineBasePos + m.index + m[0].length - m[6].length - 1;
         const lbInfo = computeLoadBearing(re.text, re.roundLabel, quotePos);
-        const { status, bookQuery } = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
+        let { status, bookQuery } = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
         // Wave R (`BUG-TS15-10`): when a forward match (`of Matthew 1:19: "fear not to take unto thee Mary thy wife"`)
         // does not match `ref` AND the quote is immediately followed by its own explicit reverse citation
         // to a DIFFERENT verse (`(Matthew 1:20)`, Run 15 `CR1 L54`), yield to `REVERSE_CITE_RE` so the
@@ -3635,6 +3692,37 @@ export function scanAndVerifyCitations(
             const revRef = `${revBook} ${revCh}:${revV1}${revV2 > revV1 ? `-${revV2}` : ''}`;
             if (revRef.toLowerCase() !== ref.toLowerCase()) {
               continue;
+            }
+          }
+          // Wave S (`BUG-TS16-11`): when a parenthetical/appositive ref intervenes before the colon
+          // (Run 16 `CR1 L271`: `- Galatians 4:29, of Isaac, whose father Abraham is named in Genesis 21:2: "..."`),
+          // check if an earlier explicit ref on the SAME line's unquoted prefix actually `MATCHES` the quote
+          // in live KJV; if so, rebind to that governing ref instead of emitting a false mismatch.
+          const unquotedPrefix = beforeRef.slice(Math.max(beforeRef.lastIndexOf('"'), beforeRef.lastIndexOf('\u201d')) + 1);
+          const earlierRefRe = new RegExp(
+            `(?<![A-Za-z0-9])(${CITATION_BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?`,
+            'gi',
+          );
+          for (const em of unquotedPrefix.matchAll(earlierRefRe)) {
+            const altBook = normBookName(em[1]);
+            const altCh = Number(em[2]);
+            const altV1 = Number(em[3]);
+            const altV2 = em[4] ? Number(em[4]) : altV1;
+            const altRef = `${altBook} ${altCh}:${altV1}${altV2 > altV1 ? `-${altV2}` : ''}`;
+            if (altRef.toLowerCase() === ref.toLowerCase()) continue;
+            const altKjv = getKjvRange(altBook, altCh, altV1, altV2);
+            if (!altKjv) continue;
+            const altClass = classifyQuote(altBook, altCh, altV1, altV2, altRef, quote, altKjv);
+            if (altClass.status.startsWith('MATCHES')) {
+              book = altBook;
+              ch = altCh;
+              v1 = altV1;
+              v2 = altV2;
+              ref = altRef;
+              status = altClass.status;
+              bookQuery = altClass.bookQuery;
+              lastCitedRef = { book, ch, v1, v2 };
+              break;
             }
           }
         }
@@ -4246,12 +4334,26 @@ export async function stageGrounding(
         `(?<!\\b(?:these|those)\\s+)` +
         `(?:\\b(\\d{1,4})\\s+(?:${QUAL_PAT}\\s+)?${UNIT_PAT}|\\b(${SPELLED_NUM_PAT})\\s+${QUAL_PAT}\\s+${UNIT_PAT})\\b`;
       const safeGap = '(?:(?!\\b[GH]\\d{2,5}\\b)[^.;\\n]){0,200}?';
+      // Wave S (`BUG-TS16-7`): reject chapter references immediately preceded by a canonical Bible
+      // book name (e.g. Run 16 `claude_r2.txt:167` `"the Genesis 24 verses"` -> `24` is a chapter,
+      // not a Strong's verse count for `H5959`/`H1330`). Applied uniformly across Passes 1, 2, and 3.
+      const BOOK_CHAPTER_BEFORE_RE = new RegExp(`(?:^|[^A-Za-z0-9])(?:${CANONICAL_BOOK_REGEX_PAT})\\.?\\s+$`, 'i');
+      const isBookChapterCountMatch = (source: string, match: RegExpMatchArray, numRaw: string | undefined): boolean => {
+        if (!numRaw || !/^\d+$/.test(numRaw)) return false;
+        const mIdx = match.index ?? 0;
+        const relNum = match[0].search(new RegExp(`\\b${numRaw}\\s+(?:${QUAL_PAT}\\s+)?${UNIT_PAT}\\b`, 'i'));
+        if (relNum < 0) return false;
+        const absNum = mIdx + relNum;
+        const beforeNum = source.slice(Math.max(0, absNum - 48), absNum);
+        return BOOK_CHAPTER_BEFORE_RE.test(beforeNum);
+      };
       // Pass 1: explicit Strong's number within same clause (never crossing `;` or another Strong's tag)
       const p1Re = new RegExp(`\\b([GH]\\d{2,5})\\b${safeGap}${countTailPat}`, 'gi');
       for (const cm of txt.matchAll(p1Re)) {
         const sn = cm[1].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
         const numRaw = cm[2] || cm[4];
         const unitRaw = cm[3] || cm[5];
+        if (isBookChapterCountMatch(txt, cm, numRaw)) continue;
         recordCountClaim(sn, parseNumOrWord(numRaw), unitRaw);
       }
       // Pass 2: lemma-only count claim resolved via roundLemmaToStrong within same clause
@@ -4264,6 +4366,7 @@ export async function stageGrounding(
           for (const lm of txt.matchAll(lemRe)) {
             const numRaw = lm[1] || lm[3];
             const unitRaw = lm[2] || lm[4];
+            if (isBookChapterCountMatch(txt, lm, numRaw)) continue;
             recordCountClaim(sn, parseNumOrWord(numRaw), unitRaw);
           }
         }
@@ -4298,6 +4401,7 @@ export async function stageGrounding(
               for (const pm of bln.matchAll(p3Re)) {
                 const numRaw = pm[1] || pm[3];
                 const unitRaw = pm[2] || pm[4];
+                if (isBookChapterCountMatch(bln, pm, numRaw)) continue;
                 recordCountClaim(lastL2Strong, parseNumOrWord(numRaw), unitRaw);
               }
             }
@@ -5118,15 +5222,34 @@ export function extractSynthesisGiveGroundClaims(
       }
     }
     if (!quotes.length) return [];
+    // Wave S (`BUG-TS16-10`): prioritize longer substantive quotes over short section-title quotes
+    // (e.g. `"It is feminine, and its antecedent is Mary. I grant this."` over `"OPPONENT'S GRANTS"`),
+    // and scan any round tag(s) explicitly cited in `sentence` (e.g. `[DR4]` on Run 16 `SYN L69`)
+    // FIRST so earlier rounds (`DR2`/`DR3`) cannot exhaust the 6-hit cap before `[DR4]` is searched.
+    const sortedQuotes = [...quotes].sort((a, b) => b.length - a.length);
+    const citedRoundTags = new Set<string>(
+      [...sentence.matchAll(/\[\s*(CR[1-4]|DR[1-4])\s*\]/gi)].map(m => m[1].toUpperCase()),
+    );
+    const orderedKeys: Array<keyof DebateCheckpoint['rounds']> =
+      citedRoundTags.size > 0
+        ? [
+            ...keys.filter(k => citedRoundTags.has(String(k).toUpperCase())),
+            ...keys.filter(k => !citedRoundTags.has(String(k).toUpperCase())),
+          ]
+        : keys;
     const hits: string[] = [];
     const seen = new Set<string>();
-    for (const k of keys) {
+    for (const k of orderedKeys) {
       const t = String(rounds[k] || '');
       for (const ln of t.split(/\r?\n/)) {
+        // Wave S (`BUG-TS16-10`): skip bare Markdown heading lines (e.g. `## OPPONENT'S GRANTS`)
+        // so `findQuotedRoundLines` surfaces the actual body quotation line (`**G1** [CR2] ...`)
+        // instead of matching a section heading title.
+        if (/^\s*#{1,6}\s+/.test(ln)) continue;
         const c = ln.replace(/[*_`]+/g, '').trim();
         if (c.length < 12) continue;
         const nc = normQuoteSearch(c);
-        const matchedQ = quotes.find(q => nc.includes(q));
+        const matchedQ = sortedQuotes.find(q => nc.includes(q));
         if (matchedQ) {
           const entry = `[${String(k)}] ${extractCenteredQuoteExcerpt(c, matchedQ, 400)}`;
           if (!seen.has(entry)) {
@@ -5140,6 +5263,56 @@ export function extractSynthesisGiveGroundClaims(
     return hits;
   };
 
+  // Wave S (`BUG-TS16-10`): quote-aware sentence splitting so multi-sentence quotations
+  // (e.g. `*"It is feminine, and its antecedent is Mary. I grant this."*`, Run 16 `E-SYN 79049 Y3.1`)
+  // are never torn open mid-quote at `Mary.`.
+  const splitSynSentencesQuoteAware = (text: string): string[] => {
+    const outSents: string[] = [];
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      let inQuote = false;
+      let start = 0;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"' || ch === '\u201c' || ch === '\u201d') {
+          const wasInQuote = inQuote;
+          inQuote = ch === '\u201c' ? true : ch === '\u201d' ? false : !inQuote;
+          if (wasInQuote && !inQuote && i > 0 && (line[i - 1] === '.' || line[i - 1] === '!' || line[i - 1] === '?')) {
+            let j = i + 1;
+            while (j < line.length && (line[j] === '*' || line[j] === ')')) j++;
+            if (j < line.length && /\s/.test(line[j])) {
+              let k = j;
+              while (k < line.length && /\s/.test(line[k])) k++;
+              if (k < line.length && /[A-Z*_"\u201c]/.test(line[k])) {
+                outSents.push(line.slice(start, j).trim());
+                start = k;
+                i = k - 1;
+              }
+            }
+          }
+          continue;
+        }
+        if (!inQuote && (ch === '.' || ch === '!' || ch === '?')) {
+          let j = i + 1;
+          while (j < line.length && (line[j] === '*' || line[j] === ')' || line[j] === '"' || line[j] === '\u201d')) j++;
+          if (j < line.length && /\s/.test(line[j])) {
+            let k = j;
+            while (k < line.length && /\s/.test(line[k])) k++;
+            if (k < line.length && /[A-Z*_"\u201c]/.test(line[k])) {
+              outSents.push(line.slice(start, j).trim());
+              start = k;
+              i = k - 1;
+            }
+          }
+        }
+      }
+      const tail = line.slice(start).trim();
+      if (tail) outSents.push(tail);
+    }
+    return outSents;
+  };
+
   const defKeys: Array<keyof DebateCheckpoint['rounds']> = ['CR1', 'CR2', 'CR3', 'CR4'];
   const chalKeys: Array<keyof DebateCheckpoint['rounds']> = ['DR1', 'DR2', 'DR3', 'DR4'];
   const ownDefList = ownSideLines(defKeys);
@@ -5147,7 +5320,7 @@ export function extractSynthesisGiveGroundClaims(
 
   const out: SynthesisEnforcerItem[] = [];
   let si = 0;
-  for (const sRaw of sy.split(/\n|(?<=[.!?])\s+(?=[A-Z*_"\u201c])/)) {
+  for (const sRaw of splitSynSentencesQuoteAware(sy)) {
     const s = sRaw.trim();
     if (!s) continue;
     const m = s.match(SYN_GIVE_GROUND_RE);
@@ -5192,6 +5365,34 @@ const E_SYN_RULES =
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
   'Reply with exactly one line per answer id:\n' +
   'ENFORCER: <id> -- AGREE | DISAGREE | NO ANSWER -- RIGHT: TRUE | OVERSTATED -- <one sentence quoting the deciding words>';
+
+const ROUND_ENFORCER_STAGE_RE =
+  /(?:ENFORCER|CLOSE_ENFORCER|ASSUME_CHECK|SYNTHESIS_ENFORCER)/i;
+
+function mergeRoundEnforcerSeatsUsed(
+  existing: string[] | undefined,
+  costs: CallCostEntry[],
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const s of existing || []) {
+    const t = String(s || '').trim();
+    if (t && !seen.has(t)) {
+      seen.add(t);
+      out.push(t);
+    }
+  }
+  for (const c of costs || []) {
+    if (c && c.seat && ROUND_ENFORCER_STAGE_RE.test(String(c.stage || ''))) {
+      const t = String(c.seat).trim();
+      if (t && !seen.has(t)) {
+        seen.add(t);
+        out.push(t);
+      }
+    }
+  }
+  return out;
+}
 
 function defaultEnforcerState(cp: DebateCheckpoint): NonNullable<DebateCheckpoint['enforcer_state']> {
   return (
@@ -5535,6 +5736,7 @@ export async function stagePrePanelAssumeAndSyn(
       m524_vq: acxResult.m524_vq || [],
     },
     call_costs: newCosts,
+    enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     enforcer_log: newLogs,
     stage_cursor: 'PRE_PANEL_CLOSE_DEF' as StageId,
   };
@@ -5689,6 +5891,7 @@ export async function stagePrePanelCloseDef(
     close_enforcer: null,
     ...({ close_enforcer_partial: partial as unknown as Record<string, unknown> } as Record<string, unknown>),
     call_costs: newCosts,
+    enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     enforcer_log: newLogs,
     stage_cursor: 'PRE_PANEL_CLOSE_CHAL' as StageId,
   };
@@ -6008,6 +6211,7 @@ export async function stagePrePanelCloseChal(
       cec_log: cecLog,
     },
     call_costs: newCosts,
+    enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     enforcer_log: newLogs,
     stage_cursor: postCloseStage,
   };

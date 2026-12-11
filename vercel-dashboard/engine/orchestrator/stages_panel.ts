@@ -191,6 +191,7 @@ function buildAltProviderErrorOutcome(
     api_model: seatCfg.api_model,
     role,
     raw_text: '',
+    verdict_tag: 'UNPARSEABLE',
     framework_verdict: 'UNPARSEABLE',
     defense_standing: 'UNKNOWN',
     challenge_standing: 'UNKNOWN',
@@ -930,7 +931,11 @@ export function applyErt386AndCpdSync(
   preCounts?: { conceded_links?: number; challenger_conceded_links?: number } | null,
   confirmedClose?: Array<{ side?: string; link?: number | string }> | null,
 ): JudgeSeatOutcome {
-  if (outcome.removed || !outcome.raw_text) return outcome;
+  if (outcome.removed || !outcome.raw_text) {
+    return outcome.verdict_tag === outcome.framework_verdict
+      ? outcome
+      : { ...outcome, verdict_tag: outcome.framework_verdict };
+  }
   const marks = [...(outcome.audit_marks || [])].filter(m => !m.includes('AUDIT v61: ENGINE RESULT'));
   // Wave Q (`BUG-TS14-1`): sweep untouched pass-1 / K-SU collision lines so 0 duplicate `GROUND:`
   // markers ever survive into `debate_judgments`.
@@ -975,6 +980,7 @@ export function applyErt386AndCpdSync(
   }
   return {
     ...outcome,
+    verdict_tag: outcome.framework_verdict,
     defense_standing: derivedDefStanding,
     challenge_standing: derivedChalStanding,
     raw_text: ert.updatedRaw,
@@ -992,6 +998,34 @@ function collectConfirmedCloseForErt(cp: DebateCheckpoint): Array<{ side?: strin
 
 const ENFORCER_COST_STAGE_RE =
   /(?:ENFORCER|REREAD|CLOSE_ENFORCER|JUDGE_CONTRADICTION|ASSUME_CHECK|KS3_ENFORCER)/i;
+
+/**
+ * Wave S (`BUG-TS16-6` / Claude `WALL-15279 B4`): persists every executed primary, Copy 2,
+ * or failover Enforcer seat into `checkpoint.enforcer_seats_used` cleanly and idempotently.
+ */
+export function mergeEnforcerSeatsUsed(
+  existing: string[] | undefined,
+  costs?: CallCostEntry[],
+  extraSeats?: Array<string | null | undefined>,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const add = (s: string | null | undefined) => {
+    const t = String(s || '').trim();
+    if (t && !seen.has(t)) {
+      seen.add(t);
+      out.push(t);
+    }
+  };
+  for (const s of existing || []) add(s);
+  for (const s of extraSeats || []) add(s);
+  for (const c of costs || []) {
+    if (c && c.seat && ENFORCER_COST_STAGE_RE.test(String(c.stage || ''))) {
+      add(String(c.seat));
+    }
+  }
+  return out;
+}
 
 /**
  * ASK 608: collects the primary Enforcer plus ANY seat that dynamically executed as a
@@ -2815,6 +2849,7 @@ export async function stageEnforcers(
     panel_judgments: enfRes.outcomes,
     enforcer_log: [...cp.enforcer_log, ...enfRes.logs],
     call_costs: [...cp.call_costs, ...enfRes.costs],
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, enfRes.costs),
     stage_cursor: 'SENDBACK_REREAD_GATE',
   };
 }
@@ -3645,6 +3680,7 @@ export async function stageRereadAndGate(
       panel_judgments: updatedPanel,
       enforcer_log: newLogs,
       call_costs: newCosts,
+      enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
       pending_sendback_results: null,
       pending_late_gate: pendingLateGate,
       stage_cursor: 'LATE_GATE',
@@ -3667,6 +3703,7 @@ export async function stageRereadAndGate(
     panel_judgments: updatedPanel,
     enforcer_log: newLogs,
     call_costs: newCosts,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     pending_sendback_results: null,
     pending_late_gate: null,
     panel_meta: {
@@ -4448,6 +4485,7 @@ export async function stageAltEnforce(
       ...cp,
       call_costs: newCosts,
       enforcer_log: newLogs,
+      enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
       active_alt_pass: {
         ...active,
         outcomes: enfAlt.outcomes,
@@ -4475,6 +4513,7 @@ export async function stageAltEnforce(
     return {
       ...cp,
       call_costs: newCosts,
+      enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
       active_alt_pass: {
         ...active,
         outcomes: failedOutcomes,
@@ -4639,6 +4678,7 @@ export async function stageAltRereadGate(
     ...cp,
     call_costs: newCosts,
     enforcer_log: newLogs,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     active_alt_pass: {
       ...active,
       outcomes: updatedOutcomes,
@@ -4962,6 +5002,7 @@ export async function stageJudgeContradiction(
     contradiction_checked: true,
     enforcer_log: newLogs,
     call_costs: newCosts,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     stage_cursor: 'PANEL_CURING',
   };
   if (rec.cec.confirmed.length > 0) {
@@ -5120,6 +5161,7 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
     alt1_judgments: alt1Swept,
     alt2_judgments: alt2Swept,
     alt3_judgments: alt3Swept,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, cp.call_costs),
     enforcer_log: merged.deduped_enforcer_log,
     enforcer_state: {
       ...(cp.enforcer_state || {

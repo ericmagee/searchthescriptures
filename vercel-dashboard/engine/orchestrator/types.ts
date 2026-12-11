@@ -274,6 +274,8 @@ export interface JudgeSeatOutcome {
   api_model: string;
   role: 'panel' | 'reserve' | 'alternate' | 'r2_alternate';
   raw_text: string;
+  /** Wave S (`BUG-TS16-6` / Claude `WALL-15279 B1`): mirrors post-recompute `framework_verdict` on checkpoint outcomes. */
+  verdict_tag?: string;
   framework_verdict: string;
   defense_standing: string;
   challenge_standing: string;

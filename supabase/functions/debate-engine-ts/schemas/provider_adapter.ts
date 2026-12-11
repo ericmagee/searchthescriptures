@@ -1002,11 +1002,21 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
         ? [{ text: leadingSysTexts.join('\n\n') }]
         : [];
 
-    if (!isOneShot) {
+    // Wave S (`BUG-TS16-5`): `CLOSE_ENFORCER_COPY2` / `CLOSE_ENFORCER_CHAL_COPY2` (and
+    // `JUDGE_CONTRADICTION_COPY_2`) share an identical ~77k-token `system` prefix (`'2msg'` layout)
+    // followed by a short side-specific `user` turn. Although `ONE_SHOT_STAGE_RE` sets `isOneShot=true`
+    // to prevent caching the varying user turn, Direct Bedrock (Amazon Ergo 1.0) MUST place an explicit
+    // `{ cachePoint: { type: 'default' } }` at the end of `system` so the second call reads the ~77k
+    // cached prefix instead of missing 100% (`cr=0`, Run 16 `w5=81,076` + `w5=81,540`).
+    const isBedrockSharedPrefixClose =
+      isOneShot &&
+      /^(?:close_enforcer(?:_chal)?(?:_copy\d+)?|judge_contradiction(?:_copy_\d+)?)$/i.test(stage.trim());
+
+    if (!isOneShot || isBedrockSharedPrefixClose) {
       if (sysOut.length > 0) {
         sysOut.push({ cachePoint: { type: 'default' } });
       }
-      if (!isTerminalTail) {
+      if (!isOneShot && !isTerminalTail) {
         let longestIdx = -1;
         let longestLen = 0;
         cleanedMsgs.forEach((m, i) => {

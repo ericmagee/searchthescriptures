@@ -890,7 +890,7 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
       );
     } else {
       const tail = txt.slice(hIdx);
-      const hasNumbered = /^\s*[*_`]*\s*1[.)]\s+/m.test(tail);
+      const hasNumbered = /^\s*[*_`]*\s*1[.)][*_`]*\s+/m.test(tail);
       const zeroCount = /PREMISE\s+COUNT\s*:\s*0\b/i.test(tail);
       if (!hasNumbered || zeroCount) {
         auditLines.push(

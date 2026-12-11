@@ -714,6 +714,7 @@ export function applyFactualAppealResponse<
 
     updated = {
       ...outcome,
+      verdict_tag: nextVerdict,
       framework_verdict: nextVerdict,
       defense_standing: nextDefStanding,
       challenge_standing: nextChalStanding,
