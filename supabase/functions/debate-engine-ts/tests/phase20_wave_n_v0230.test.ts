@@ -1004,16 +1004,20 @@ test('WN-ADV: 12 adversarial probes prevent regressions and sneaky bypasses acro
     'Probe 10: non-lexicon prose parenthetical verse ref must NOT be stripped',
   );
 
-  // Probe 11 (WALL-15088 T4(b)): genuine non-contrast wrong-verse tag (`DR3: G435 at Matthew 1:18`) STILL binds to Matthew 1:18
-  const genuineWrongVerse = '[L2] aner (G435) at Matthew 1:18: "a man (properly as an individual male)".';
+  // Probe 11 (WALL-15088 T4(b)): genuine non-contrast wrong-verse tag on governing [L1] (`DR3: G435 at Matthew 1:18`) STILL binds to Matthew 1:18
+  const genuineWrongVerse =
+    '[L1] Matthew 1:18: "before they came together, she was found with child of the Holy Ghost."\n' +
+    '[L2] aner (G435) at Matthew 1:18: "a man (properly as an individual male)".';
   assert.deepEqual(
     extractVersesForStrongTag(genuineWrongVerse, 'G435'),
     ['Matthew 1:18'],
     'Probe 11: genuine non-contrast wrong-verse tag must remain bound to Matthew 1:18 so L2 WORD CHECK marks it NOT COUNTED',
   );
 
-  // Probe 12 (WALL-15088 T4(b)): same-word confirmation (`H5959 almah at Isaiah 7:14. Isaiah 7:14 uses almah.`) is NOT excluded
-  const sameWordLine = '[L2] H5959 almah at Isaiah 7:14: "a lass". Isaiah 7:14 uses almah.';
+  // Probe 12 (WALL-15088 T4(b)): same-word confirmation on governing [L1] (`H5959 almah at Isaiah 7:14. Isaiah 7:14 uses almah.`) is NOT excluded
+  const sameWordLine =
+    '[L1] Isaiah 7:14: "Behold, a virgin shall conceive, and bear a son"\n' +
+    '[L2] H5959 almah at Isaiah 7:14: "a lass". Isaiah 7:14 uses almah.';
   assert.equal(
     extractContrastExcludedVerseRefs(sameWordLine).size,
     0,

@@ -1,7 +1,8 @@
 -- Wave R v2 (debate-engine-ts v0.27.0) Companion SQL Candidate (STRICTLY OFFLINE -- ZERO LIVE EXECUTION UNTIL APPROVED)
--- Syncs public.dash_judge_lineup(text, text, jsonb, text[]) with TS stageResolveSeats (operator 2026-12-11 05:54/06:00 CST):
---   1. Updates Enforcer primary, Copy 2, and failover priority roster from ['sol62','grok','neon'] to
---      ['sol62','ergo','spark','qwen4max','minimax4','neon','grok'] (Amazon Ergo 1.0 second / Copy 2; Grok 4.7 last).
+-- Syncs public.dash_judge_lineup(text, text, jsonb, text[]) with TS stageResolveSeats (operator 2026-12-11 05:54/06:00 CST; WALL-15223 FIX 4):
+--   1. Keeps PRIMARY Enforcer selection unchanged on PRIMARY_ENFORCER_ROSTER = ['sol62','grok','neon']
+--      and applies the 7-seat ENFORCER2_ROSTER = ['sol62','ergo','spark','qwen4max','minimax4','neon','grok']
+--      strictly to Enforcer Copy 2 / failover (Amazon Ergo 1.0 first non-primary Copy 2; Grok 4.7 last).
 --   2. Selects backup enforcer (enf2_seat) AFTER primary panel selection and excludes seated panel judges
 --      (NOT (m.seat = ANY (panel))) so Copy 2 / failover never collides with a seated panel judge.
 --   3. Preserves all prior ab9c66b (audit 45723/45724) TS-parity mechanics (Pass 0 explicit saved panel priority,
@@ -45,6 +46,18 @@ BEGIN
 
   SELECT count(*) INTO v_cnt
     FROM public.model_config_jfl
+   WHERE seat IN ('sol62', 'grok', 'neon')
+     AND active
+     AND api_model IS NOT NULL
+     AND coalesce(max_tokens, 0) > 0
+     AND family IS NOT NULL
+     AND btrim(family) <> '';
+  IF v_cnt < 1 THEN
+    RAISE EXCEPTION 'WAVE_R_V2 SQL abort: expected at least 1 active primary enforcer candidate in model_config_jfl, found %', v_cnt;
+  END IF;
+
+  SELECT count(*) INTO v_cnt
+    FROM public.model_config_jfl
    WHERE seat IN ('sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok')
      AND active
      AND api_model IS NOT NULL
@@ -52,7 +65,7 @@ BEGIN
      AND family IS NOT NULL
      AND btrim(family) <> '';
   IF v_cnt < 2 THEN
-    RAISE EXCEPTION 'WAVE_R_V2 SQL abort: expected at least 2 active enforcer candidates in model_config_jfl, found %', v_cnt;
+    RAISE EXCEPTION 'WAVE_R_V2 SQL abort: expected at least 2 active enforcer2 candidates in model_config_jfl, found %', v_cnt;
   END IF;
 END $$;
 
@@ -68,7 +81,8 @@ AS $function$
 DECLARE
   NOT_PANEL constant text[] := ARRAY['deepseek','qwen','mimo'];
   TIME_REMOVED constant text[] := ARRAY['qwen'];
-  ENFORCER_ROSTER constant text[] := ARRAY['sol62','ergo','spark','qwen4max','minimax4','neon','grok'];
+  PRIMARY_ENFORCER_ROSTER constant text[] := ARRAY['sol62','grok','neon'];
+  ENFORCER2_ROSTER constant text[] := ARRAY['sol62','ergo','spark','qwen4max','minimax4','neon','grok'];
   l jsonb := coalesce(p_order, odv1_judge_order_lists());
   pan text[]; alt text[]; ord0 text[]; moved text[]; dfam text[]; bothc boolean; deb text[];
   free text[] := '{}'; pfree0 text[] := '{}'; pfree text[]; panel text[] := '{}'; rem text[];
@@ -96,9 +110,9 @@ BEGIN
   bothc := coalesce(cardinality(dfam) = 2 AND dfam[1] = 'anthropic' AND dfam[2] = 'anthropic', false);
   dm := ARRAY(SELECT replace(regexp_replace(lower(btrim(m.api_model)),'^anthropic/',''),'.','-') FROM unnest(dmc) x JOIN model_config_jfl m ON m.active AND m.seat = x);
 
-  -- Primary enforcer (ASK 608 / Wave R v2 roster: ['sol62','ergo','spark','qwen4max','minimax4','neon','grok'])
+  -- Primary enforcer (ASK 608 unchanged live roster: ['sol62','grok','neon'])
   SELECT m.seat, lower(btrim(m.family)) INTO enf_seat, enf_fam
-    FROM unnest(ENFORCER_ROSTER) WITH ORDINALITY u(k, ord)
+    FROM unnest(PRIMARY_ENFORCER_ROSTER) WITH ORDINALITY u(k, ord)
     JOIN model_config_jfl m ON m.active AND m.seat = u.k
    WHERE m.api_model IS NOT NULL
      AND coalesce(m.max_tokens, 0) > 0
@@ -188,10 +202,10 @@ BEGIN
     );
   END IF;
 
-  -- Backup enforcer / Copy 2 (selected AFTER panel so enf2_seat never collides with a seated panel judge)
+  -- Backup enforcer / Copy 2 (ENFORCER2_ROSTER; selected AFTER panel so enf2_seat never collides with a seated panel judge)
   IF enf_seat IS NOT NULL THEN
     SELECT m.seat INTO enf2_seat
-      FROM unnest(ENFORCER_ROSTER) WITH ORDINALITY u(k, ord)
+      FROM unnest(ENFORCER2_ROSTER) WITH ORDINALITY u(k, ord)
       JOIN model_config_jfl m ON m.active AND m.seat = u.k
      WHERE m.seat <> enf_seat
        AND NOT (m.seat = ANY (panel))
@@ -316,9 +330,10 @@ GRANT EXECUTE ON FUNCTION public.dash_judge_lineup(text, text, jsonb, text[]) TO
 DO $$
 DECLARE
   v_ord jsonb := '{"panel":["sol","qwen4max","chatgpt"],"alternate":["sol62","ergo","spark","neon","minimax4","opus","sonnet","grok"]}'::jsonb;
+  v_ord_copy2 jsonb := '{"panel":["sol","qwen4max","minimax4"],"alternate":["sol62","neon","ergo","spark","grok"]}'::jsonb;
   v_res jsonb;
 BEGIN
-  -- minimax4 vs spark: panel stays [qwen4max,sol,chatgpt], enforcer=sol62, enforcer2=ergo (never panel judge)
+  -- minimax4 vs spark: panel stays [qwen4max,sol,chatgpt], primary enforcer=sol62, enforcer2=ergo (never panel judge)
   v_res := public.dash_judge_lineup('minimax4', 'spark', v_ord, ARRAY[]::text[]);
   IF v_res ? 'error'
      OR (v_res->>'enforcer') <> 'sol62'
@@ -328,7 +343,7 @@ BEGIN
     RAISE EXCEPTION 'WAVE_R_V2 SQL post-check minimax4 vs spark failed: %', v_res;
   END IF;
 
-  -- opus vs sonnet: enforcer=sol62, enforcer2=ergo (never qwen4max which sits on panel)
+  -- opus vs sonnet: primary enforcer=sol62, enforcer2=ergo (never qwen4max which sits on panel)
   v_res := public.dash_judge_lineup('opus', 'sonnet', v_ord, ARRAY[]::text[]);
   IF v_res ? 'error'
      OR (v_res->>'enforcer') <> 'sol62'
@@ -338,13 +353,26 @@ BEGIN
     RAISE EXCEPTION 'WAVE_R_V2 SQL post-check opus vs sonnet failed: %', v_res;
   END IF;
 
-  -- sol vs spark: openai & meta debate -> enforcer=ergo, enforcer2 must NOT collide with panel
+  -- sol vs spark (live roster shape): openai & meta debate -> primary enforcer=grok (from PRIMARY_ENFORCER_ROSTER),
+  -- enforcer2 skips seated panel judges and must NOT collide with panel
   v_res := public.dash_judge_lineup('sol', 'spark', v_ord, ARRAY[]::text[]);
   IF v_res ? 'error'
-     OR (v_res->>'enforcer') <> 'ergo'
+     OR (v_res->>'enforcer') <> 'grok'
+     OR (v_res->>'enforcer2') IS NULL
+     OR (v_res->>'enforcer2') = (v_res->>'enforcer')
      OR (v_res->'panel') @> jsonb_build_array(v_res->>'enforcer')
-     OR (v_res->>'enforcer2' IS NOT NULL AND (v_res->'panel') @> jsonb_build_array(v_res->>'enforcer2')) THEN
+     OR (v_res->'panel') @> jsonb_build_array(v_res->>'enforcer2') THEN
     RAISE EXCEPTION 'WAVE_R_V2 SQL post-check sol vs spark failed: %', v_res;
+  END IF;
+
+  -- sol vs spark (ergo off panel): primary enforcer=grok (PRIMARY_ENFORCER_ROSTER), enforcer2=ergo (ENFORCER2_ROSTER)
+  v_res := public.dash_judge_lineup('sol', 'spark', v_ord_copy2, ARRAY[]::text[]);
+  IF v_res ? 'error'
+     OR (v_res->>'enforcer') <> 'grok'
+     OR (v_res->>'enforcer2') <> 'ergo'
+     OR (v_res->'panel') @> jsonb_build_array(v_res->>'enforcer')
+     OR (v_res->'panel') @> jsonb_build_array(v_res->>'enforcer2') THEN
+    RAISE EXCEPTION 'WAVE_R_V2 SQL post-check sol vs spark (copy2=ergo) failed: %', v_res;
   END IF;
 END $$;
 

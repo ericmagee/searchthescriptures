@@ -354,6 +354,8 @@ test('WE-R4 (BUG-TS6-4): runPostSynthesisChecks eliminates Run 6 S-I ([is] brack
 test('WE-R5 (BUG-TS6-5): extractVersesForStrongTag splits closing-quote periods, stripStrongGlossParenRefs strips (Hosea 14:1), and pkgSPC recognizes Ruth as OT', async () => {
   // 1. Run 6 CR1:227 quote-boundary split: H2029 must bind to Ruth 4:13 ONLY, NOT Luke 1:24
   const cr1Line227 =
+    '[L1] Ruth 4:13: "the LORD gave her conception, and she bare a son."\n' +
+    '[L1] Luke 1:24: "And after those days his wife Elisabeth conceived"\n' +
     '[L2] harah (H2029), at Ruth 4:13: “a primitive root; to be (or become) pregnant, conceive (literally or figuratively); been, be with child, conceive, progenitor.” ' +
     'syllambano (G4815), at Luke 1:24: “from G4862 and G2983; to clasp, i.e. seize (arrest, capture); specially, to conceive (literally or figuratively).”';
   const h2029Verses = extractVersesForStrongTag(cr1Line227, 'H2029');

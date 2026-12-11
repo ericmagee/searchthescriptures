@@ -853,18 +853,23 @@ test('WQ-8 (BUG-TS14-8): stagePrePanelCloseChal unconditionally rejects intra-ro
 
 test('WQ-9 (BUG-TS14-9 + WALL-15175 2b): extractExplicitVersesForStrongTag & stageGrounding catch H2029 (Ruth 4:13) and H5959 (Genesis 24:16) despite valid round occurrences', async () => {
   const cr1 = [
+    '[L1] Genesis 4:1: "And Adam knew Eve his wife; and she conceived"',
+    '[L1] Ruth 4:13: "the LORD gave her conception"; Genesis 21:2: "Sarah conceived"; Genesis 25:21: "Rebekah his wife conceived"; Genesis 29:32: "Leah conceived"',
     '[L2] At Genesis 4:1, "conceived" is harah (H2029), "to be (or become) pregnant, conceive."',
     '[L2] At Ruth 4:13, Genesis 21:2, Genesis 25:21 and Genesis 29:32, "conceived" is harah (H2029), "to be (or become) pregnant, conceive."',
   ].join('\n');
   const cr3 = [
+    '[L1] Isaiah 7:14: "Behold, a virgin shall conceive"; Genesis 24:16: "And the damsel was very fair to look upon, a virgin"; Genesis 24:43: "when the virgin cometh forth"',
     '[L2] almah (H5959), at Isaiah 7:14, at "damsel" in Genesis 24:16, and at "virgin" in Genesis 24:43: "a lass; damsel, maid, virgin."',
     '[L2] bethulah (H1330), at "virgin" in Genesis 24:16: "a virgin"; Isaiah 7:14 uses almah (not bethulah).',
   ].join('\n');
   const cr4 = [
+    '[L1] Genesis 4:1: "she conceived"; Ruth 4:13: "the LORD gave her conception"',
     '[L2] harah (H2029), at Genesis 4:1: "to be pregnant, conceive."',
     '[L2] harah (H2029), at Ruth 4:13: "to be (or become) pregnant, conceive."',
   ].join('\n');
   const dr1 =
+    '[L1] Luke 1:34: "How shall this be, seeing I know not a man?"; Luke 1:35: "The Holy Ghost shall come upon thee"\n' +
     '[L2] ginosko (G1097) meaning to know stands in know in Luke 1:34 in present state, and eperchomai (G1904) meaning to come upon stands in shall come upon in Luke 1:35. [L2]';
 
   assert.deepEqual(extractExplicitVersesForStrongTag(cr1, 'H2029'), [
@@ -896,7 +901,7 @@ test('WQ-9 (BUG-TS14-9 + WALL-15175 2b): extractExplicitVersesForStrongTag & sta
     CR4: cr4,
     DR1: dr1,
     DR2: '',
-    DR3: '[L2] harah (H2029) is implied in conception in Ruth 4:13.',
+    DR3: '[L1] Ruth 4:13: "the LORD gave her conception"\n[L2] harah (H2029) is implied in conception in Ruth 4:13.',
     DR4: '',
   };
 

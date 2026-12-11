@@ -164,6 +164,7 @@ test('WD-1 (BUG-TS5-2): stageGrounding passes ONLY debater-cited strongs (<=36) 
 
 test('WD-2 (BUG-TS5-3 / B1): extractVersesForStrongTag binds 5th verse 1 John 2:27 for G5545 on Run 5 lines', () => {
   const sampleLine =
+    '[L1] 1 John 2:27: "But the anointing which ye have received of him abideth in you"\n' +
     '[L2] Christos (G5547) at Matthew 1:18 and Luke 2:11; chrio (G5548) at Acts 10:38 and Acts 4:27; chrisma (G5545), anointing, at 1 John 2:27.';
   const refs = extractVersesForStrongTag(sampleLine, 'G5545');
   assert.ok(refs.includes('1 John 2:27'), `expected 1 John 2:27 in ${JSON.stringify(refs)}`);

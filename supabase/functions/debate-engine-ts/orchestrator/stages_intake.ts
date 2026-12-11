@@ -30,7 +30,9 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
 
 const JUDGE_EXCLUDED_SEATS = new Set(['qwen', 'deepseek', 'mimo']);
 const SYNTHESIS_SEAT_NAME = 'deepseek_debate';
-/** Wave R v2 (operator 05:54/06:00 CST): Enforcer primary, Copy 2, and failover priority roster (`grok` last). */
+/** Live ASK 608 primary Enforcer priority roster (`['sol62', 'grok', 'neon']`, unchanged). */
+export const PRIMARY_ENFORCER_ROSTER = ['sol62', 'grok', 'neon'] as const;
+/** Wave R v2 (operator 05:54/06:00 CST; WALL-15223 FIX 4): Enforcer Copy 2 and failover priority roster (`grok` last). */
 export const BACKUP_ENFORCER_ROSTER = ['sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'] as const;
 const DEBATER_SEAT_ALIAS: Readonly<Record<string, string>> = {
   claude: 'claude_synthesis',
@@ -382,7 +384,7 @@ export async function stageAcceptPosture(
     Boolean(m.api_model && debNormModels.has(normalizeApiModelId(m.api_model)));
 
   const enf637 =
-    BACKUP_ENFORCER_ROSTER.find(k => {
+    PRIMARY_ENFORCER_ROSTER.find(k => {
       const x = bySeat.get(k);
       if (!x || x.active === false || !x.api_model) return false;
       if (x.max_tokens !== undefined && !(Number(x.max_tokens) > 0)) return false;
@@ -612,10 +614,10 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
 
   const bySeat = new Map(catalog.map(m => [m.seat, m]));
 
-  // Live ASK 608 enforcer selection (Resolve Seats L24): strictly `BACKUP_ENFORCER_ROSTER` non-debating; fail closed!
+  // Live ASK 608 primary enforcer selection (Resolve Seats L24): strictly `PRIMARY_ENFORCER_ROSTER` (`['sol62','grok','neon']`) non-debating; fail closed!
   let enforcer: ModelSeatConfig | null = null;
   const enfReasons: string[] = [];
-  for (const seatName of BACKUP_ENFORCER_ROSTER) {
+  for (const seatName of PRIMARY_ENFORCER_ROSTER) {
     const m = bySeat.get(seatName);
     if (!m || m.active === false || !m.api_model || (m.max_tokens !== undefined && !(Number(m.max_tokens) > 0))) {
       enfReasons.push(`${seatName}: no active model_config row with api_model and max_tokens`);
@@ -635,7 +637,7 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
   }
   if (!enforcer) {
     failResolve(
-      `ENFORCER: no active non-debating enforcer seat in [${BACKUP_ENFORCER_ROSTER.join(', ')}] (${enfReasons.join('; ')}) (ASK 608).`,
+      `ENFORCER: no active non-debating enforcer seat in [${PRIMARY_ENFORCER_ROSTER.join(', ')}] (${enfReasons.join('; ')}) (ASK 608).`,
     );
   }
 

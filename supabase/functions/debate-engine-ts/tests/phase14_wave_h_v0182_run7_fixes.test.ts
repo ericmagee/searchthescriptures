@@ -631,8 +631,10 @@ test('WH-5 (BUG-TS7-L2BIND): [L2] lines without inline ref bind enclosing ANSWER
   assert.ok(g4151Refs.includes('Matthew 1:20'), `G4151 must bind enclosing Matthew 1:20, got ${JSON.stringify(g4151Refs)}`);
   assert.equal(g4151Refs[0], 'Matthew 1:20', `G4151 must prioritize enclosing ANSWER/L1 Matthew 1:20 first, got ${JSON.stringify(g4151Refs)}`);
 
-  // Negative control: inline wrong-testament ref MUST still bind ONLY that inline ref
-  const badInline = '[L2] "knew" at Genesis 4:1 is ginosko (G1097): "to know."';
+  // Negative control: inline wrong-testament ref on governing [L1] MUST still bind ONLY that inline ref
+  const badInline =
+    '[L1] Genesis 4:1: "And Adam knew Eve his wife; and she conceived."\n' +
+    '[L2] "knew" at Genesis 4:1 is ginosko (G1097): "to know."';
   assert.deepEqual(extractVersesForStrongTag(badInline, 'G1097'), ['Genesis 4:1']);
 
   // 2. Run 7 D1:150 (`[L2] aner (G435), "Joseph her husband" at Matthew 1:19`) must NOT fire GLOSS ADDED,

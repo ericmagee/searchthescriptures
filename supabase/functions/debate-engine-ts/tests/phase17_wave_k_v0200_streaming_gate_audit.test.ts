@@ -1522,10 +1522,15 @@ test('WK-11 (BUG-TS7-L2BIND): binds all 7 Run 8 FP tags cleanly and preserves F1
 
   const cr3CrossLangSample = [
     '[L1] 2 Kings 4:16: "do not lie unto thine handmaid, thou man of God."',
-    '[L1] Genesis 35:11: "kings shall come out of thy loins."',
-    '[L1] Luke 3:23: "being (as was supposed) the son of Joseph."',
+    '[L1] Luke 1:34: "How shall this be, seeing I know not a man?"',
     '[L2] "know" at Luke 1:34 is ginosko (G1097); "man" is aner (G435): "a man".',
+    '',
+    '[L1] Genesis 35:11: "kings shall come out of thy loins."',
+    '[L1] Luke 1:35: "therefore also that holy thing which shall be born of thee"',
     '[L2] "born of thee" at Luke 1:35 is gennao (G1080); with ek (G1537): "origin".',
+    '',
+    '[L1] Luke 3:23: "being (as was supposed) the son of Joseph."',
+    '[L1] Numbers 1:2: "by the house of their fathers"; Numbers 1:18: "by the house of their fathers".',
     '[L2] "by the house of their fathers" at Numbers 1:2 and Numbers 1:18 is bayith (H1004); with \'ab (H1): "father".',
   ].join('\n');
   assert.deepEqual(extractVersesForStrongTag(cr3CrossLangSample, 'G435'), ['Luke 1:34']);

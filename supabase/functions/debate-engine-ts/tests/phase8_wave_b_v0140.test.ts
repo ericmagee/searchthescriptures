@@ -1301,7 +1301,9 @@ async function main(): Promise<void> {
       '[L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son."',
       '[L2] Matthew 1:25 Greek ginosko (G1097) is the union verb (G1097 occurs 99 verses and G1097 99 tokens).',
     ].join('\n');
-    const wrongVerseRound = '[L2] Matthew 1:25 Hebrew yada (H3045) cited wrongly on NT verse Matthew 1:25.';
+    const wrongVerseRound =
+      '[L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son."\n' +
+      '[L2] Matthew 1:25 Hebrew yada (H3045) cited wrongly on NT verse Matthew 1:25.';
     const vH3045 = extractVersesForStrongTag(multiTagRound, 'H3045');
     const vG4905 = extractVersesForStrongTag(multiTagRound, 'G4905');
     const vG1097 = extractVersesForStrongTag(multiTagRound, 'G1097');
@@ -1854,7 +1856,10 @@ async function main(): Promise<void> {
 
     // N6: 202 distinct verses where verse #202 (Malachi 4:6) carries [L2] H7725 (outside 200-verse cap)
     //     while verse #1 (Genesis 1:1) carries bogus [L2] H99999 (inside fetched set -> NOT COUNTED)
-    const manyVersesLines: string[] = ['[L2] Genesis 1:1 bogus (H99999) inside fetched set.'];
+    const manyVersesLines: string[] = [
+      '[L1] Genesis 1:1 "In the beginning God created the heaven and the earth."',
+      '[L2] Genesis 1:1 bogus (H99999) inside fetched set.',
+    ];
     let vCount = 1;
     for (let ch = 1; ch <= 8 && vCount < 201; ch++) {
       for (let v = 1; v <= 30 && vCount < 201; v++) {
@@ -1863,6 +1868,7 @@ async function main(): Promise<void> {
         vCount++;
       }
     }
+    manyVersesLines.push('[L1] Malachi 4:6 "And he shall turn the heart of the fathers to the children."');
     manyVersesLines.push('[L2] Malachi 4:6 Hebrew shuv (H7725) past the 200-verse cap.');
     const cpN6 = makeBaseCheckpoint({
       stage_cursor: 'GROUNDING',

@@ -395,59 +395,41 @@ export function extractVersesForStrongTag(
   const cleanedRoundText = stripStrongGlossParenRefs(String(roundText || ''));
   const lines = cleanedRoundText.split(/\r?\n/);
   const headingStopRe = /^\s*(?:#+\s+|LINK\s+\d+\b|\d+[.)]\s+)/i;
-  const l1LineRe = /^\s*[*_`>-]*\s*\[L1\]/i;
+  const l1LineRe =
+    /^\s*(?:[*_`>\u2022-]+\s*)*(?:(?:LINK|PREMISE|[DC])\s*\d+\s*[:.)-]?\s*|\d+[.)]\s+)?(?:[*_`]+\s*)*\[L1\]/i;
   const l2LineRe = /^\s*[*_`>-]*\s*\[L2\]/i;
   const l3LineRe = /^\s*[*_`>-]*\s*\[L3\]/i;
   const l4LineRe = /^\s*[*_`>-]*\s*\[L4\]/i;
   const normVk = (r: string): string =>
     r.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase();
-  // Wave R v2 (`WALL-15214` Fix 1 / `DECISION-TS15-1`): track `[L1]` vs `[L3]` verse sets so `[L2]`
-  // binds strictly to the block's `[L1]` verse(s) and NEVER validates a word standing only in `[L3]`.
-  const roundL1Set = new Set<string>();
-  const roundL3Set = new Set<string>();
-  for (const rln of lines) {
-    if (l1LineRe.test(rln)) {
-      for (const r of extractScopedVerseKeys(rln, MAX_TAG_VERSES)) roundL1Set.add(normVk(r));
-    } else if (l3LineRe.test(rln)) {
-      for (const r of extractScopedVerseKeys(rln, MAX_TAG_VERSES)) roundL3Set.add(normVk(r));
-    }
-  }
-  const getBlockLayerSets = (lineIdx: number): { blockL1Set: Set<string>; blockL3Set: Set<string> } => {
+  // Wave R v3 (`WALL-15223` FIX 1a / `DECISION-TS15-1`): collect ONLY the governing `[L1]`
+  // verse(s) of THIS SAME BLOCK (walking strictly backward above `lineIdx`, stopping at any
+  // heading, `[L3]`, `[L4]`, blank line pair, or prior block's `[L2]`/prose once `[L1]` has been seen).
+  // Never scan forward (an `[L1]` below starts a new block), and never allow an `[L2]` inline
+  // `"at <verse>"` to bind a verse laid nowhere or laid at `[L1]` in a DIFFERENT block.
+  const getBlockL1Set = (lineIdx: number): Set<string> => {
     const blockL1Set = new Set<string>();
-    const blockL3Set = new Set<string>();
-    for (let b = lineIdx - 1; b >= Math.max(0, lineIdx - 24); b--) {
+    let sawL1 = false;
+    let nonBlankCount = 0;
+    for (let b = lineIdx - 1; b >= 0 && nonBlankCount < 24; b--) {
       const bl = lines[b];
       if (!bl.trim()) {
+        // Allow single blank lines between sibling `[L2]` / `[L1]` Markdown paragraphs within the same block
         if (b > 0 && !lines[b - 1].trim()) break;
         continue;
       }
-      if (headingStopRe.test(bl) || l4LineRe.test(bl)) break;
+      nonBlankCount++;
       if (l1LineRe.test(bl)) {
         for (const r of extractScopedVerseKeys(bl, MAX_TAG_VERSES)) blockL1Set.add(normVk(r));
-      } else if (l3LineRe.test(bl)) {
-        for (const r of extractScopedVerseKeys(bl, MAX_TAG_VERSES)) blockL3Set.add(normVk(r));
-      }
-    }
-    for (let f = lineIdx + 1; f < Math.min(lines.length, lineIdx + 24); f++) {
-      const fl = lines[f];
-      if (!fl.trim()) {
-        if (f + 1 < lines.length && !lines[f + 1].trim()) break;
+        sawL1 = true;
+        if (headingStopRe.test(bl)) break;
         continue;
       }
-      if (headingStopRe.test(fl) || l4LineRe.test(fl)) break;
-      if (l1LineRe.test(fl)) {
-        for (const r of extractScopedVerseKeys(fl, MAX_TAG_VERSES)) blockL1Set.add(normVk(r));
-      } else if (l3LineRe.test(fl)) {
-        for (const r of extractScopedVerseKeys(fl, MAX_TAG_VERSES)) blockL3Set.add(normVk(r));
-      }
+      if (headingStopRe.test(bl) || l3LineRe.test(bl) || l4LineRe.test(bl)) break;
+      if (!sawL1 && l2LineRe.test(bl)) continue;
+      break;
     }
-    return { blockL1Set, blockL3Set };
-  };
-  const isL3OnlyVerse = (r: string, bL1: Set<string>, bL3: Set<string>): boolean => {
-    const k = normVk(r);
-    if (bL3.has(k) && !bL1.has(k)) return true;
-    if (roundL3Set.has(k) && !roundL1Set.has(k)) return true;
-    return false;
+    return blockL1Set;
   };
   const matchedVerses: string[] = [];
   const seen = new Set<string>();
@@ -572,20 +554,19 @@ export function extractVersesForStrongTag(
       rawClauseRefs.push(...filterContrast(extractScopedVerseKeys(clause, MAX_TAG_VERSES)));
     }
     const isCurL2Line = l2LineRe.test(ln);
-    const { blockL1Set, blockL3Set } = isCurL2Line
-      ? getBlockLayerSets(i)
-      : { blockL1Set: new Set<string>(), blockL3Set: new Set<string>() };
-    const filterNotL3Only = (refs: string[]): string[] =>
-      isCurL2Line ? refs.filter(r => !isL3OnlyVerse(r, blockL1Set, blockL3Set)) : refs;
+    const blockL1Set = isCurL2Line ? getBlockL1Set(i) : new Set<string>();
+    const filterToBlockL1 = (refs: string[]): string[] =>
+      isCurL2Line ? refs.filter(r => blockL1Set.has(normVk(r))) : refs;
 
     const testamentClauseRefs = filterTestament(rawClauseRefs);
     // If the tag's OWN clause carries >= 1 testament-matching verse, keep ONLY those (drops cross-language noise);
     // if the tag's OWN clause explicitly cites ONLY a wrong-testament verse (e.g. `H3045` on `Matthew 1:25`),
     // preserve that explicit inline error so L2 WORD CHECK marks it NOT COUNTED rather than falling back.
     const rawBoundClauseRefs = testamentClauseRefs.length > 0 ? testamentClauseRefs : rawClauseRefs;
-    // Wave R v2 (`WALL-15214` Fix 1): restrict inline `"at <verse>"` binding on `[L2]` lines so a word
-    // standing ONLY in an `[L3]` supporting verse is NOT counted (never falls back to `[L1]` either).
-    const clauseRefs = filterNotL3Only(rawBoundClauseRefs);
+    // Wave R v3 (`WALL-15223` FIX 1a): on `[L2]` lines, an inline `"at <verse>"` reference MUST
+    // bind ONLY when it is in THAT SAME BLOCK'S governing `[L1]` verse set; otherwise drop it -> `[]`
+    // (`NOT COUNTED`, never binding an unlaid verse or an `[L1]` from a different block).
+    const clauseRefs = filterToBlockL1(rawBoundClauseRefs);
     if (isCurL2Line && rawBoundClauseRefs.length > 0 && clauseRefs.length === 0) {
       continue;
     }
@@ -599,7 +580,7 @@ export function extractVersesForStrongTag(
       const inlineL2Pos = ln.search(/--\s*\[L2\]/i);
       if (inlineL2Pos > 0) {
         const headSeg = ln.slice(0, inlineL2Pos).split(/\s+--\s+/)[0] || '';
-        const headRefs = [...new Set(filterNotL3Only(filterContrast(filterTestament(extractScopedVerseKeys(headSeg, MAX_TAG_VERSES)))))];
+        const headRefs = [...new Set(filterToBlockL1(filterContrast(filterTestament(extractScopedVerseKeys(headSeg, MAX_TAG_VERSES)))))];
         if (headRefs.length > 0) {
           lineRefs = headRefs;
         }
@@ -615,21 +596,20 @@ export function extractVersesForStrongTag(
           const cl = allClauses[ci];
           if (/^\[L3\]/i.test(cl)) continue;
           if (!snRe.test(cl) && hasOtherStrongTag(cl)) continue;
-          safeLineRefs.push(...filterNotL3Only(filterContrast(filterTestament(extractScopedVerseKeys(cl, MAX_TAG_VERSES)))));
+          safeLineRefs.push(...filterToBlockL1(filterContrast(filterTestament(extractScopedVerseKeys(cl, MAX_TAG_VERSES)))));
         }
         lineRefs = [...new Set(safeLineRefs)];
       }
       if (lineRefs.length === 0) {
-        // Wave K v3 (`WALL-14956 F1`): when a semicolon/sibling clause on the SAME line carries no
-        // explicit verse ref of its own (e.g. `[L2] "made" at Galatians 4:4 is ginomai (G1096); "woman" is gyne (G1135)`),
-        // inherit the nearest EARLIER sibling clause's explicit verse ref(s) iff matching this tag's testament
-        // and not an `[L3]`-only supporting verse.
+        // Wave K v3 (`WALL-14956 F1`) + Wave R v3 (`WALL-15223` FIX 1a): when a semicolon/sibling clause
+        // on the SAME line carries no explicit verse ref of its own, inherit the nearest EARLIER sibling
+        // clause's explicit verse ref(s) iff matching this tag's testament and in this block's `[L1]` set.
         const inheritedRefs: string[] = [];
         for (const ci of matchingClauseIdxs) {
           for (let p = ci - 1; p >= 0; p--) {
             const prevCl = allClauses[p];
             if (/^\[L3\]/i.test(prevCl)) continue;
-            const prevRefs = filterNotL3Only(filterContrast(filterTestament(extractScopedVerseKeys(prevCl, MAX_TAG_VERSES))));
+            const prevRefs = filterToBlockL1(filterContrast(filterTestament(extractScopedVerseKeys(prevCl, MAX_TAG_VERSES))));
             if (prevRefs.length > 0) {
               inheritedRefs.push(...prevRefs);
               break;
@@ -690,14 +670,15 @@ export function extractVersesForStrongTag(
       }
       if (lo > 0 && headingStopRe.test(lines[lo - 1])) lo--;
       let hi = i;
-      while (
-        hi < Math.min(lines.length - 1, i + 10) &&
-        lines[hi + 1].trim() &&
-        !headingStopRe.test(lines[hi + 1]) &&
-        !l4LineRe.test(lines[hi + 1]) &&
-        !(isCurL2Line && l3LineRe.test(lines[hi + 1]))
-      ) {
-        hi++;
+      if (!isCurL2Line) {
+        while (
+          hi < Math.min(lines.length - 1, i + 10) &&
+          lines[hi + 1].trim() &&
+          !headingStopRe.test(lines[hi + 1]) &&
+          !l4LineRe.test(lines[hi + 1])
+        ) {
+          hi++;
+        }
       }
       const phraseHits: Array<{ k: number; dist: number; isL1: boolean; refs: string[] }> = [];
       for (let k = lo; k <= hi; k++) {
@@ -705,7 +686,7 @@ export function extractVersesForStrongTag(
         if (isCurL2Line && !l1LineRe.test(lines[k])) continue;
         const normCand = lines[k].replace(/[\[\]]/g, '');
         if (!phraseRx.test(normCand)) continue;
-        const refs = filterContrast(extractPhraseMatchedRefs(lines[k]));
+        const refs = filterToBlockL1(filterContrast(extractPhraseMatchedRefs(lines[k])));
         if (refs.length > 0) {
           phraseHits.push({ k, dist: Math.abs(k - i), isL1: l1LineRe.test(lines[k]), refs });
         }
@@ -718,15 +699,14 @@ export function extractVersesForStrongTag(
       }
       // If the `[L2]` line explicitly quoted a KJV phrase (e.g. `"Christ" is Christos (G5547)`)
       // alongside a sibling clause owned by ANOTHER Strong's tag (`G5548 at Acts 10:38`) and the
-      // immediate block does not contain that phrase, check the nearest `[L1]` line in the same
-      // round carrying that exact quoted word so `G5547` binds to its true verse (e.g. `Matthew 1:16`)
-      // instead of falling through to `Acts 10:38`.
+      // immediate line did not bind, restrict phrase matching strictly to THIS BLOCK's `[L1]` set
+      // (`DEF-WR3-1`: never leak an `[L1]` from another block).
       if (hasOtherStrongTag(ln) && targetPhrase.length >= 4) {
         const roundPhraseHits: Array<{ dist: number; refs: string[] }> = [];
         for (let k = 0; k < lines.length; k++) {
           if (k === i || !l1LineRe.test(lines[k])) continue;
           if (!phraseRx.test(lines[k].replace(/[\[\]]/g, ''))) continue;
-          const refs = extractPhraseMatchedRefs(lines[k]);
+          const refs = filterToBlockL1(filterContrast(extractPhraseMatchedRefs(lines[k])));
           if (refs.length > 0) {
             roundPhraseHits.push({ dist: Math.abs(k - i), refs });
           }
@@ -761,6 +741,17 @@ export function extractVersesForStrongTag(
           }
           break;
         }
+        if (l1LineRe.test(bl)) {
+          collectingRefs = true;
+          const bRefs = [...new Set(filterContrast(filterTestament(extractScopedVerseKeys(bl, MAX_TAG_VERSES))))];
+          if (bRefs.length > 0) {
+            contiguousPrevRefs.push(...bRefs);
+          }
+          if (headingStopRe.test(bl)) break;
+          b--;
+          steps++;
+          continue;
+        }
         if (headingStopRe.test(bl) || l4LineRe.test(bl) || l3LineRe.test(bl)) {
           // Include ref on an immediate `## ANSWER: <Verse>` header only if no `[L1]` or `[L3]` intervened
           if (!collectingRefs && /^\s*#+\s*ANSWER\s*:/i.test(bl)) {
@@ -771,16 +762,6 @@ export function extractVersesForStrongTag(
         }
         if (l2LineRe.test(bl)) {
           if (collectingRefs) break;
-          b--;
-          steps++;
-          continue;
-        }
-        if (l1LineRe.test(bl)) {
-          const bRefs = [...new Set(filterContrast(filterTestament(extractScopedVerseKeys(bl, MAX_TAG_VERSES))))];
-          if (bRefs.length > 0) {
-            collectingRefs = true;
-            contiguousPrevRefs.push(...bRefs);
-          }
           b--;
           steps++;
           continue;

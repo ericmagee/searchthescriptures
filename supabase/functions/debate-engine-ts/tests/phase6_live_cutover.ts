@@ -918,13 +918,13 @@ async function main(): Promise<void> {
   const v18SolDebating = stageResolveSeats(makeV18Cp('sol', 'spark'));
   const v18SolJudges = (v18SolDebating.seats?.judges || []).map(j => j.seat);
   check(
-    'P6-17c (#1680 backfill on debater disqualification + Wave R v2) qwen4max debating keeps [sol,chatgpt]+ergo with enforcer2=minimax4 & reserve=neon; sol debating drops openai (BB-6993) and seats [qwen4max,neon,minimax4] with enforcer=ergo & enforcer2=grok',
+    'P6-17c (#1680 backfill on debater disqualification + Wave R v2 / WALL-15223 FIX 4) qwen4max debating keeps [sol,chatgpt]+ergo with enforcer2=minimax4 & reserve=neon; sol debating drops openai (BB-6993) and seats [qwen4max,ergo,neon] with primary enforcer=grok & enforcer2=minimax4',
     v18QwenJudges.join(',') === 'sol,chatgpt,ergo' &&
       v18QwenDebating.seats?.enforcer2?.seat === 'minimax4' &&
       v18QwenDebating.seats?.reserve?.seat === 'neon' &&
-      v18SolJudges.join(',') === 'qwen4max,neon,minimax4' &&
-      v18SolDebating.seats?.enforcer?.seat === 'ergo' &&
-      v18SolDebating.seats?.enforcer2?.seat === 'grok',
+      v18SolJudges.join(',') === 'qwen4max,ergo,neon' &&
+      v18SolDebating.seats?.enforcer?.seat === 'grok' &&
+      v18SolDebating.seats?.enforcer2?.seat === 'minimax4',
     `qwenDeb=[${v18QwenJudges.join(',')}] qwenEnf2=${v18QwenDebating.seats?.enforcer2?.seat} qwenRes=${v18QwenDebating.seats?.reserve?.seat} solDeb=[${v18SolJudges.join(',')}] solEnf=${v18SolDebating.seats?.enforcer?.seat} solEnf2=${v18SolDebating.seats?.enforcer2?.seat}`,
   );
 
