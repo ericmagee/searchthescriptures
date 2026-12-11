@@ -160,7 +160,7 @@ function extractFrameworkVerdictFromText(
 function extractPairGradesFromText(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   const rx =
-    /^(?:[-\u2022]|\d+[.)])?\s*(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i;
+    /^(?:[-\u2022]|\d+[.)])?\s*(?:P\d+\s*[:.)-]?\s*)?(D\d+\s+vs\.?\s+C\d+)\b(?:\s*\([^)]*\))?[^:\n]*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i;
   for (const raw of String(text || '').split('\n')) {
     const clean = raw.replace(/[*_`]+/g, '').trim();
     const m = clean.match(rx);
@@ -1107,10 +1107,16 @@ export function checkEnforcerFourLayerDisagree(
     missing.push('[L1] absent');
   } else {
     const refs = e4lRefs(layers.l1);
+    const distinctL1Keys = new Set(refs.map(r => r.key));
     const inRecRefs = refs.filter(r => recordRefKeys.has(r.key));
     if (!refs.length) missing.push('[L1] names no Book Ch:V');
-    else if (!inRecRefs.length) missing.push(`[L1] ${refs[0].book} ${refs[0].ch}:${refs[0].v} not in the record`);
-    else for (const r of inRecRefs) l1Keys.add(r.key);
+    else if (distinctL1Keys.size > 1) {
+      missing.push('[L1] carries multiple scriptures (keep 1 scripture in [L1] and move supporting verses to [L3])');
+    } else if (!inRecRefs.length) {
+      missing.push(`[L1] ${refs[0].book} ${refs[0].ch}:${refs[0].v} not in the record`);
+    } else {
+      for (const r of inRecRefs) l1Keys.add(r.key);
+    }
     const quotes = e4lQuotes(layers.l1);
     if (!quotes.length) {
       missing.push('[L1] quotes no KJV words');
@@ -1211,21 +1217,38 @@ export function runEnforcerAudit(
   const disagreements: EnforcerAuditResult['disagreements'] = [];
   const nowIso = new Date().toISOString();
 
-  // Trim D-d1: K-S3 followup rows only (runs on the K-S3 pass unless skipKs3Followup is set)
+  // Trim D-d1 + Wave R (`BUG-TS15-10`): emit one deduplicated `ENFORCER_FOLLOWUP` row per `(seat, rule)`
+  // instead of N identical `seat='panel'` duplicates when a single seat carries multiple `K-S3` items
+  // (Run 15 rows `78755..78762`).
   if (!opts?.skipKs3Followup) {
-    const followup = filterEnforcerFollowupRows(outcomes.flatMap(j => j.drv_items));
-    for (const row of followup) {
-      logs.push({
-        run_token: runToken,
-        seat: 'panel',
-        seat_role: seatRole,
-        kind: 'enforcer_check',
-        rule: String(row.rule || 'K-S3'),
-        item: 'ENFORCER_FOLLOWUP',
-        cure_status: 'CHECKED',
-        cure_reason: 'Rev 45 v2 Trim D-d1 K-S3 followup',
-        at: nowIso,
-      });
+    for (const j of outcomes) {
+      const seatFollowup = filterEnforcerFollowupRows(j.drv_items || []);
+      if (seatFollowup.length === 0) continue;
+      const byRule = new Map<string, typeof seatFollowup>();
+      for (const row of seatFollowup) {
+        const rk = String(row.rule || 'K-S3');
+        const arr = byRule.get(rk) || [];
+        arr.push(row);
+        byRule.set(rk, arr);
+      }
+      for (const [rk, rows] of byRule.entries()) {
+        const firstLine = rows.map(r => String(r.line || '').trim()).find(Boolean) || null;
+        logs.push({
+          run_token: runToken,
+          seat: j.seat || 'panel',
+          seat_role: seatRole,
+          kind: 'enforcer_check',
+          rule: rk,
+          item: 'ENFORCER_FOLLOWUP',
+          flagged_line: firstLine,
+          cure_status: 'CHECKED',
+          cure_reason:
+            rows.length > 1
+              ? `Rev 45 v2 Trim D-d1 K-S3 followup (${rows.length} items)`
+              : 'Rev 45 v2 Trim D-d1 K-S3 followup',
+          at: nowIso,
+        });
+      }
     }
   }
 
@@ -1714,10 +1737,14 @@ export interface PostSendBackSyncResult {
  *    prose against actual post-send-back `k`, `w`, `n`, keystone, and defense standing
  *    (Qwen 4 Max L1 & L17).
  */
-function collectMovedLinksBetweenTexts(beforeText: string, afterText: string): string[] {
+export function collectMovedLinksBetweenTexts(beforeText: string, afterText: string): string[] {
   const moved = new Set<string>();
-  const beforePairs = extractPairGradesFromText(beforeText);
-  const afterPairs = extractPairGradesFromText(afterText);
+  // Wave R (`BUG-TS15-4`): unwrap JSON-wrapped raw judge payloads via `krulText` so diff helpers
+  // never receive raw JSON strings (Run 15 JSON-wrapped seats).
+  const bText = krulText(beforeText).T;
+  const aText = krulText(afterText).T;
+  const beforePairs = extractPairGradesFromText(bText);
+  const afterPairs = extractPairGradesFromText(aText);
   for (const [pk, oldG] of Object.entries(beforePairs)) {
     const newG = afterPairs[pk];
     if (!newG || oldG === newG) continue;
@@ -1734,11 +1761,11 @@ function collectMovedLinksBetweenTexts(beforeText: string, afterText: string): s
     const ln = txt.split('\n').find(l => re.test(l));
     return ln ? new Set(extractCountedPremiseNumsFromLine(ln)) : new Set<number>();
   };
-  const oldDefC = extractConceded(beforeText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
-  const newDefC = extractConceded(afterText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const oldDefC = extractConceded(bText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const newDefC = extractConceded(aText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
   for (const n of oldDefC) if (!newDefC.has(n)) moved.add(`D${n}`);
-  const oldChalC = extractConceded(beforeText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
-  const newChalC = extractConceded(afterText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const oldChalC = extractConceded(bText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const newChalC = extractConceded(aText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
   for (const n of oldChalC) if (!newChalC.has(n)) moved.add(`C${n}`);
   return [...moved];
 }
@@ -1753,9 +1780,9 @@ export const STALE_TAIL_NO_SUBJECT_NEGATION_RE = /\b(?:no|nothing)\s+(?:[\w-]+\s
 /** Wave L Item 7: spelled-out UNEXHIBITED/CONCEDED grade count on a CHAIN MARK line. */
 export const STALE_TAIL_GRADE_COUNT_RE =
   /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)|(?:[a-z-]+\s+){0,2}(?:grades?|premises?|links?)\s+(?:are|is|were|was|remain|remains|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:UNEXHIBITED|CONCEDED))\b/i;
-/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute (including predicate `C6's routing step is unexhibited` and `premises are unexhibited`). */
+/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute (including `Premises 2, 5, and 6 are counted` and `C1's unexhibited house assumption`, Run 15 L154/155). */
 export const STALE_TAIL_ZERO_CONCEDED_PROSE_RE =
-  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above)\b/i;
+  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above)\b/i;
 
 export interface ChangedAnswerCheckDelta {
   side: 'DEF' | 'CHAL';
@@ -1799,8 +1826,9 @@ export function collectChangedAnswerChecksBetweenTexts(
     }
     return out;
   };
-  const before = parseLines(beforeText);
-  const after = parseLines(afterText);
+  // Wave R (`BUG-TS15-4`): unwrap JSON-wrapped judgment payloads before scanning ANSWER CHECK lines.
+  const before = parseLines(krulText(beforeText).T);
+  const after = parseLines(krulText(afterText).T);
   const deltas: ChangedAnswerCheckDelta[] = [];
   for (const side of ['DEF', 'CHAL'] as const) {
     const bSide = before.filter(x => x.side === side);
@@ -1841,21 +1869,24 @@ export function staleTailWordToCount(tok: string): number | null {
   return Object.prototype.hasOwnProperty.call(STALE_TAIL_COUNT_WORDS, t) ? STALE_TAIL_COUNT_WORDS[t] : null;
 }
 
-function collectMovedConcededSidesBetweenTexts(
+export function collectMovedConcededSidesBetweenTexts(
   beforeText: string,
   afterText: string,
 ): Array<'DEFENDER' | 'CHALLENGER'> {
   const sides: Array<'DEFENDER' | 'CHALLENGER'> = [];
+  // Wave R (`BUG-TS15-4`): unwrap JSON-wrapped raw judgment payloads via `krulText`.
+  const bText = krulText(beforeText).T;
+  const aText = krulText(afterText).T;
   const readCount = (txt: string, re: RegExp): number | null => {
     const ln = txt.split('\n').find(l => re.test(l));
     const m = ln ? ln.replace(/[*_`]+/g, '').match(/CONCEDED\s+LINKS\s*:\s*(\d+)/i) : null;
     return m ? Number(m[1]) : null;
   };
-  const oldDefN = readCount(beforeText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
-  const newDefN = readCount(afterText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const oldDefN = readCount(bText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const newDefN = readCount(aText, /^\s*[*_`]*CONCEDED\s+LINKS\s*:\s*\d+/i);
   if (oldDefN !== null && newDefN !== null && oldDefN !== newDefN) sides.push('DEFENDER');
-  const oldChalN = readCount(beforeText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
-  const newChalN = readCount(afterText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const oldChalN = readCount(bText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
+  const newChalN = readCount(aText, /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*\d+/i);
   if (oldChalN !== null && newChalN !== null && oldChalN !== newChalN) sides.push('CHALLENGER');
   return sides;
 }
@@ -2143,7 +2174,9 @@ export function syncPostSendBackJudgmentLines(
     const hasPremBrokenOrUnx =
       /\b(?:UNEXHIBITED|CONCEDED)\b/.test(rGrade) || /\bBROKEN\b/.test(rGrade);
     if (hasPremBrokenOrUnx && !/\bVOID\b/.test(rGrade)) {
-      const mExplicitA = subj.match(/^(defender|challenger)\s+Premise\s+(\d+)\b/i);
+      // Wave R (`BUG-TS15-5`): also match `Defender-listed Premise N` / `Challenger-listed Premise N`
+      // (`ergo 1409 L45, L51, L57, L63`).
+      const mExplicitA = subj.match(/^(defender|challenger)(?:-listed|\s+listed)?\s+Premise\s+(\d+)\b/i);
       // Wave H (`BUG-TS7-PKGRCD-1`): match parenthetical side labels including
       // `Premise 1 (LINK 1, against the defender)` and `Premise 6 (against the challenger)`
       // so they NEVER fall through to `mBare` and invert sides.
@@ -3642,6 +3675,7 @@ export function runRereadAndGate(
               why: `E-OOR CHANGE TO rejected (vp1Oor2024): ${oorCheck.why}`,
               lines: it.line ? [it.line] : [],
               to: ans.to,
+              origRule: 'E-OOR',
             });
             logs.push({
               run_token: runToken,
@@ -3796,11 +3830,12 @@ export function runRereadAndGate(
           text = mergedTallyCand;
         }
       }
-      const sbMovedLinks = collectMovedLinksBetweenTexts(outcome.raw_text, text);
-      const sbMovedConcededSides = collectMovedConcededSidesBetweenTexts(outcome.raw_text, text);
-      const sbChangedAnswerChecks = collectChangedAnswerChecksBetweenTexts(outcome.raw_text, text);
+      // Wave R (`BUG-TS15-4`): pass unwrapped `T0` instead of raw JSON-wrapped `outcome.raw_text`.
+      const sbMovedLinks = collectMovedLinksBetweenTexts(T0, text);
+      const sbMovedConcededSides = collectMovedConcededSidesBetweenTexts(T0, text);
+      const sbChangedAnswerChecks = collectChangedAnswerChecksBetweenTexts(T0, text);
       const sbWhichHoldsChanged =
-        extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(text);
+        extractWhichHoldsSide(T0) !== extractWhichHoldsSide(text);
       for (const id of sbMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
       for (const side of sbMovedConcededSides) allMovedConcededSidesAcrossSbAndGate.add(side);
       // Pre-Gate sync keeps standalone STANDING and RESULT untouched (`syncStandingAndResult: false`)
@@ -3829,6 +3864,7 @@ export function runRereadAndGate(
     lines: d.lines,
     live: true,
     bns: d.bns,
+    ...(d.origRule ? { origRule: d.origRule } : {}),
     why: d.why,
   }));
   if (eLayGateQueue.length > 0) {
@@ -4000,7 +4036,7 @@ export function runRereadAndGate(
       const gateMovedConcededSides = collectMovedConcededSidesBetweenTexts(preGateTextForSync, text);
       const gateChangedAnswerChecks = collectChangedAnswerChecksBetweenTexts(preGateTextForSync, text);
       const gateWhichHoldsChanged =
-        extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(text);
+        extractWhichHoldsSide(T0) !== extractWhichHoldsSide(text);
       for (const id of gateMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
       for (const side of gateMovedConcededSides) allMovedConcededSidesAcrossSbAndGate.add(side);
       text = syncPostSendBackJudgmentLines(text, {
@@ -4023,7 +4059,7 @@ export function runRereadAndGate(
       const sckMovedConcededSides = collectMovedConcededSidesBetweenTexts(text, sckEval.updatedText);
       const sckChangedAnswerChecks = collectChangedAnswerChecksBetweenTexts(text, sckEval.updatedText);
       const sckWhichHoldsChanged =
-        extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(sckEval.updatedText);
+        extractWhichHoldsSide(T0) !== extractWhichHoldsSide(sckEval.updatedText);
       for (const id of sckMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
       for (const side of sckMovedConcededSides) allMovedConcededSidesAcrossSbAndGate.add(side);
       text = syncPostSendBackJudgmentLines(sckEval.updatedText, {
@@ -4116,6 +4152,16 @@ export function runRereadAndGate(
         if (!opts?.isLateGate && r.deferred_to_late_gate === true) {
           deferredLateGateGids.add(r.gid);
         }
+        // Wave R (`BUG-TS15-1`): when a HARD primary-Gate E-SCK item failed because the judge's
+        // CHANGE TO produced a rewritten line that was queued into Late Gate (`LATE_SCK624|<rule>|`),
+        // mark the primary-Gate parent deferred so curing the Late Gate item credits back this failure.
+        if (
+          !opts?.isLateGate &&
+          sckOverride &&
+          lateGateItems.some(lg => lg.key.startsWith(`LATE_SCK624|${sckOverride.rule}|`))
+        ) {
+          deferredLateGateGids.add(r.gid);
+        }
       }
       const targetLine = srcItem ? gateLineFor(srcItem, srcItem.lines?.[0] || '') || srcItem.lines?.[0] || null : null;
       logs.push({
@@ -4151,7 +4197,7 @@ export function runRereadAndGate(
   // and Gate either had 0 items or the judge declined a soft E-SCK rewrite, run one final idempotent
   // sync pass so stale DEFENSE/CHALLENGE STANDING or RESULT lines never persist to debate_judgments.
   const finalWhichHoldsChanged =
-    extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(text);
+    extractWhichHoldsSide(T0) !== extractWhichHoldsSide(text);
   if (
     allMovedLinksAcrossSbAndGate.size > 0 ||
     allMovedConcededSidesAcrossSbAndGate.size > 0 ||
@@ -4635,15 +4681,22 @@ export function rcLines386(text: unknown): Rc386LinesResult {
       continue;
     }
 
-    const m = u.match(/^(?:[-\u2022]|\d+[.)])?\s*(D\d+)\s+VS\.?\s+(C\d+)\b/);
+    // Wave R (`BUG-TS15-1`): support optional `P<n>:` prefix on COLLISION POINTS lines
+    // (`P3: D3 vs C3 (Matthew 1:18): DEFENDER LINK BROKEN`, Run 15 L21-28), while
+    // skipping `POINTS AT ISSUE` (`P1: D1 vs C1 -- DEFENDER: ... -- AT ISSUE: ...`).
+    const m = u.match(/^(?:[-\u2022]|\d+[.)])?\s*(P\d+\s*[:.)-]?\s*)?(D\d+)\s+VS\.?\s+(C\d+)\b/);
     if (m) {
+      const hasPointPrefix = Boolean(m[1]);
+      if (hasPointPrefix && (!cp400 || /--\s*AT\s+ISSUE\s*:|--\s*DEFENDER\s*:/i.test(u))) {
+        continue;
+      }
       const r = __RL.readLine(raw);
       const ok = r.form === 'COLLISION' && !(r.f && (r.f as { restated?: boolean }).restated);
       out.col.push(
         ok
-          ? { link: `${m[1]} vs ${m[2]}`, grade: String((r.f as { grade?: string }).grade || ''), raw }
+          ? { link: `${m[2]} vs ${m[3]}`, grade: String((r.f as { grade?: string }).grade || ''), raw }
           : {
-              link: `${m[1]} vs ${m[2]}`,
+              link: `${m[2]} vs ${m[3]}`,
               grade: null,
               raw,
               unread: r.detail || r.code || 'NO_LINE_FORM',

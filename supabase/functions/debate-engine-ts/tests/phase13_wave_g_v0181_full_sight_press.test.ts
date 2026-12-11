@@ -103,9 +103,9 @@ test('WG-2: REV50_GUARDHOLD carries full-sight search trigger in both SERVED SIG
   );
   assert.ok(
     answerSection.includes(
-      "an [L1] line quotes another verse of its chapter (in the close, only from rounds 1 to 3, or write 'no other verse of this chapter stands in rounds 1 to 3' rather than introducing a new verse)",
+      "one [L1] line quotes the single pressed verse ONLY with its reference (never stack multiple verses under [L1]); an [L2] line carries the Strong's number and meaning of the pressed word(s) from that single [L1] verse; [L3] line(s) quote supporting scripture(s) (another verse of the same chapter or another passage; in the close, only from rounds 1 to 3)",
     ),
-    'FORM. close-only fallback clause (WE-W3) must remain intact',
+    'FORM. Wave R DECISION-TS15-1 single-verse [L1] + [L3] close-only clause must remain intact',
   );
 });
 

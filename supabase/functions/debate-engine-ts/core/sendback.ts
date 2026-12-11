@@ -1587,18 +1587,29 @@ export function syncOpeningVerdictProse(
       } else if (tr && !/^(?:SUPERSEDED BY |CONTRADICTIONS\s*:)/i.test(tr.replace(/[*_`]+/g, ''))) {
         seen++;
       }
-      // Wave P (`BUG-TS13-3`): also refresh an existing `VERDICT SUMMARY: <OLD>` line when a
-      // later recompute (e.g. `E-GATE` moving `PARTIAL -> HELD` on Run 13 seat 1405 L1) updates
-      // `newVerdict`, preserving any prior `(superseded original ...)` note and line ending idempotently.
+      // Wave P (`BUG-TS13-3`) + Wave R (`BUG-TS15-8`): refresh an existing `VERDICT SUMMARY: <OLD>`
+      // line when a later recompute updates `newVerdict`, AND strip any no-op
+      // `(superseded original <orig> summary after recompute; ...)` suffix whenever `nv` returns to
+      // or equals `<orig>` (Run 15 L12).
       const vsM = l.match(/^([ \t*_]*VERDICT\s+SUMMARY\s*:\s*[*_]*)(HELD|BROKEN|PARTIAL)\b([^\r\n]*)(\r?)$/i);
       if (vsM) {
         const curVerdict = vsM[2].toUpperCase();
         const tail = vsM[3] || '';
         const cr = vsM[4] || '';
-        const alreadySuperseded =
-          /\(\s*superseded\s+original\s+(?:held|broken|partial)\s+summary\s+after\s+recompute\b/i.test(
-            tail,
-          );
+        const supRe = /\s*\(\s*superseded\s+original\s+(held|broken|partial)\s+summary\s+after\s+recompute[^)]*\)/i;
+        const supM = tail.match(supRe);
+        const origWord = supM ? supM[1].toUpperCase() : null;
+        if (origWord && origWord === nv) {
+          const cleanTail = tail.replace(supRe, '');
+          const nw = `VERDICT SUMMARY: ${nv}${cleanTail}${cr}`;
+          if (nw !== l) {
+            replacements.push([l, nw]);
+            changed = true;
+            return nw;
+          }
+          return l;
+        }
+        const alreadySuperseded = Boolean(supM);
         if (curVerdict !== nv && (alreadySuperseded || ov || seen === 1)) {
           const nw = alreadySuperseded
             ? `VERDICT SUMMARY: ${nv}${tail}${cr}`

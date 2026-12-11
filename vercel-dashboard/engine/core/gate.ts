@@ -15,6 +15,7 @@ import {
   normalizeDashReplyLine,
   sbApply,
   undOk,
+  vp1Oor2024,
   type ParsedReplyEntry,
   type SendBackItemSpec,
 } from './sendback.ts';
@@ -57,6 +58,8 @@ export interface GateItemSpec {
   eviction_tier?: 'HARD' | 'SOFT';
   b7?: Partial<B7Metadata>;
   bns?: boolean;
+  /** Wave R (`BUG-TS15-7`): preserves originating send-back rule (e.g. `'E-OOR'`) so Gate re-runs `vp1Oor2024`. */
+  origRule?: string;
   lay?: { kind?: string; trial?: boolean; link?: string; nocol?: boolean };
   why?: string;
 }
@@ -499,6 +502,12 @@ export function gateEvaluateReply(
 ): GateCureResult {
   const A = gateRead(replyText);
   const gateChanges: SendBackItemSpec[] = [];
+  // Wave R (`BUG-TS15-7`): validate `E-OOR` Gate `CHANGE TO` items via `vp1Oor2024` BEFORE applying
+  // onto `T2`, preventing non-verbatim `[CR2]`/`[DR2]` lines from slipping through Gate (Run 15 row `78914`).
+  const isOorGateItem = (x: GateItemSpec): boolean =>
+    String(x.origRule || '').toUpperCase() === 'E-OOR' ||
+    (x.kind === 'NOT APPLIED' && /\bE-OOR\b|\bvp1Oor2024\b/i.test(String(x.why || '')));
+  const oorGateRejectWhy = new Map<string, string>();
   for (const x of gateItems) {
     const a = A[x.gid];
     if (!a) continue;
@@ -518,6 +527,13 @@ export function gateEvaluateReply(
       }
     }
     if (a.ans === 'CHANGE' && a.to) {
+      if (isOorGateItem(x)) {
+        const oorCheck = vp1Oor2024(a.to, rounds);
+        if (oorCheck && oorCheck.status === 'UNCURED') {
+          oorGateRejectWhy.set(x.gid, `E-OOR Gate CHANGE TO rejected (vp1Oor2024): ${oorCheck.why}`);
+          continue;
+        }
+      }
       const isForcedAdd = x.kind === 'RULE K-G4' && FORCED_HEAD_RE.test(a.to.trim());
       gateChanges.push({
         sid: x.gid,
@@ -656,6 +672,18 @@ export function gateEvaluateReply(
     }
 
     if (x.kind === 'NOT APPLIED' && a.ans === 'KEEP') {
+      if (isOorGateItem(x) && x.lines && x.lines[0]) {
+        const origOorCheck = vp1Oor2024(x.lines[0], rounds);
+        if (origOorCheck && origOorCheck.status === 'UNCURED') {
+          res.push({
+            gid: x.gid,
+            key: x.key,
+            cured: false,
+            why: `KEEP does not cure an E-OOR item when the retained original line fails vp1Oor2024: ${origOorCheck.why}`,
+          });
+          continue;
+        }
+      }
       const isBnsKeep =
         (Boolean(x.bns) || /\(pkgBNS\b/.test(String(x.why || ''))) &&
         Boolean(x.lines && x.lines[0] && bnsFacts.length > 0 && bnsRefuse(x.lines[0], bnsFacts));
@@ -679,6 +707,16 @@ export function gateEvaluateReply(
         key: x.key,
         cured: false,
         why: `KEEP does not cure a ${x.kind} item (2243): a line must change`,
+      });
+      continue;
+    }
+
+    if (oorGateRejectWhy.has(x.gid)) {
+      res.push({
+        gid: x.gid,
+        key: x.key,
+        cured: false,
+        why: oorGateRejectWhy.get(x.gid)!,
       });
       continue;
     }
@@ -826,6 +864,7 @@ export interface NotAppliedCandidate {
   lines?: string[];
   to?: string;
   bns?: boolean;
+  origRule?: string;
 }
 
 export interface DedupedGateCandidate {
@@ -837,6 +876,7 @@ export interface DedupedGateCandidate {
   lines: string[];
   to?: string;
   bns?: boolean;
+  origRule?: string;
 }
 
 /**
@@ -861,6 +901,7 @@ export function dedupNotAppliedGateItems(items: NotAppliedCandidate[]): DedupedG
       const prev = seen.get(ln0)!;
       if (!prev.src.includes(x.sid)) prev.src += `, ${x.sid}`;
       if (x.bns) prev.bns = true;
+      if (x.origRule && !prev.origRule) prev.origRule = x.origRule;
       continue;
     }
     const entry: DedupedGateCandidate = {
@@ -872,6 +913,7 @@ export function dedupNotAppliedGateItems(items: NotAppliedCandidate[]): DedupedG
       lines: x.lines && x.lines.length > 0 ? x.lines : [],
       ...(x.to !== undefined ? { to: x.to } : {}),
       ...(x.bns ? { bns: true } : {}),
+      ...(x.origRule ? { origRule: x.origRule } : {}),
     };
     if (kind === 'NOT APPLIED' && ln0) seen.set(ln0, entry);
     out.push(entry);
@@ -1001,8 +1043,9 @@ export function scanSck624SelfCheck(
   const clauseLine = lines.find(l => /^CLAUSE\s*:/i.test(l)) || '';
 
   // 1. E-GCA (a): two conflicting grades on the same D<i> vs C<j> pair
+  // Wave R (`BUG-TS15-1`): allow optional `P<n>:` point prefix (`P3: D3 vs C3 ...`, Run 15 L21-28).
   const pairGrades = new Map<string, { grade: string; line: string }[]>();
-  const colRe = /^(?:[-\u2022]\s*)?(D\d+)\s+vs\.?\s+(C\d+)\b(?:\([^)\n]*\)|[^:\n])*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS(?:\s*--\s*(?:DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS))?)\b/i;
+  const colRe = /^(?:[-\u2022]\s*)?(?:P\d+\s*[:.)-]?\s*)?(D\d+)\s+vs\.?\s+(C\d+)\b(?:\([^)\n]*\)|[^:\n])*:\s*(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS(?:\s*--\s*(?:DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS))?)\b/i;
   let defBrokenCount = 0;
   const brokenDefLinks = new Set<string>();
   const withdrawnDefLinks = new Set<string>();
@@ -1013,7 +1056,7 @@ export function scanSck624SelfCheck(
       retractedLines.push(l);
       continue;
     }
-    const wm = l.match(/^(?:[-\u2022]\s*)?(D\d+)\s*:\s*WITHDRAWN\b/i);
+    const wm = l.match(/^(?:[-\u2022]\s*)?(?:P\d+\s*[:.)-]?\s*)?(D\d+)\s*:\s*WITHDRAWN\b/i);
     if (wm) {
       withdrawnDefLinks.add(wm[1].toUpperCase());
       continue;

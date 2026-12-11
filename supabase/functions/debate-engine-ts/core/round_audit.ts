@@ -2311,6 +2311,9 @@ export function checkSight32LukeSpan(
   }
   const linkBlocks: RawLinkBlock[] = [];
   let curLink: RawLinkBlock | null = null;
+  // Wave R (`BUG-TS15-10`): merge split sub-headers for the same LINK number
+  // (e.g. Run 15 `engine_r3.txt` `## LINK 3: SUPPORTED` L96 + `## LINK 3 [premise 4]: SUPPORTED` L152)
+  // so `checkSight32LukeSpan` sees the full Link 3 span across both sub-blocks.
   for (const ln of rawLines) {
     if (premStopRe.test(ln)) {
       curLink = null;
@@ -2318,8 +2321,14 @@ export function checkSight32LukeSpan(
     }
     const lm = ln.match(linkHeadRe);
     if (lm) {
-      curLink = { linkNum: lm[1], head: ln.trim(), lines: [ln] };
-      linkBlocks.push(curLink);
+      const existing = linkBlocks.find(lb => lb.linkNum === lm[1]);
+      if (existing) {
+        curLink = existing;
+        curLink.lines.push(ln);
+      } else {
+        curLink = { linkNum: lm[1], head: ln.trim(), lines: [ln] };
+        linkBlocks.push(curLink);
+      }
       continue;
     }
     if (curLink) curLink.lines.push(ln);
@@ -2524,4 +2533,80 @@ export function checkG4905ConjugalL4Answer(ownText: unknown): G4905ConjugalL4Fin
   }
 
   return out;
+}
+
+// ============================================================================
+// Wave R (`BUG-TS15-11` / `DECISION-TS15-1`): List-Only Layer Form Telemetry
+// ============================================================================
+
+export interface LayerFormTelemetryResult {
+  total_l1_lines: number;
+  multi_verse_l1_lines: number;
+  stacked_l1_lines: number;
+  samples: string[];
+}
+
+/**
+ * Wave R (`BUG-TS15-11` / `DECISION-TS15-1`, strictly list-only telemetry, zero retries/evictions):
+ * symmetrically audits both Defender and Challenger rounds for two `[L1]` misuse shapes:
+ *   1. A single `[L1]` line carrying `> 1` distinct canonical Book Ch:V scripture refs
+ *      (including verse ranges like `Luke 1:34-37` or stacked refs on one line).
+ *   2. Back-to-back stacked `[L1]` lines inside the same answer/link block (before any
+ *      `[L2]`/`[L3]`/`[L4]` or heading separator).
+ * Supporting scriptures (same chapter or other passages) belong under `[L3]`, keeping `[L1]`
+ * strictly to ONE primary KJV scripture.
+ */
+export function auditLayerFormTelemetry(roundText: unknown): LayerFormTelemetryResult {
+  const raw = String(roundText || '').replace(/\r\n/g, '\n');
+  if (!raw.trim()) {
+    return { total_l1_lines: 0, multi_verse_l1_lines: 0, stacked_l1_lines: 0, samples: [] };
+  }
+  const lines = raw.split('\n');
+  const l1StartRe = /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?\[L1\]/i;
+  const otherLayerOrHeadRe =
+    /^\s*(?:#{1,6}\s+|(?:[-*\u2022]\s*)?(?:\*\*|__)?(?:ANSWER\s*:|LINK\s+(?:\d+|none)\b|\[L[234]\]|PRESSED\s+WITH\s*:|DECLARED\s+CHAIN\b|(?:CHALLENGER['\u2019]S\s+)?UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES\b))/i;
+
+  let totalL1 = 0;
+  let multiVerseL1 = 0;
+  let stackedL1 = 0;
+  const samples: string[] = [];
+  let prevWasL1 = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    const tr = ln.trim();
+    if (!tr) continue;
+
+    if (l1StartRe.test(ln)) {
+      totalL1++;
+      const l1Segment = ln.split(/\[L[234]\]/i)[0] || ln;
+      const expandedRefs = extractVerseRefsInText(l1Segment).flatMap(r => expandRangeKeys(r));
+      const refs = [...new Set(expandedRefs.map(r => r.toLowerCase()))];
+      if (refs.length > 1) {
+        multiVerseL1++;
+        if (samples.length < 8) {
+          samples.push(`L${i + 1} multi-verse [L1] (${refs.length} refs): ${tr.slice(0, 96)}`);
+        }
+      }
+      if (prevWasL1) {
+        stackedL1++;
+        if (samples.length < 8) {
+          samples.push(`L${i + 1} stacked [L1]: ${tr.slice(0, 96)}`);
+        }
+      }
+      prevWasL1 = true;
+      continue;
+    }
+
+    if (otherLayerOrHeadRe.test(ln) || /^\s*\d+[.)]\s+/.test(ln)) {
+      prevWasL1 = false;
+    }
+  }
+
+  return {
+    total_l1_lines: totalL1,
+    multi_verse_l1_lines: multiVerseL1,
+    stacked_l1_lines: stackedL1,
+    samples,
+  };
 }

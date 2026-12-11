@@ -138,9 +138,9 @@ async function main(): Promise<void> {
   console.log('\n3. P3 + W3 S3: Close-Only Second [L1] Slot, Restored "quoted with its reference", & auditCloseNewVerses');
   {
     const formCloseOnlyClause =
-      "an [L1] line quotes another verse of its chapter (in the close, only from rounds 1 to 3, or write 'no other verse of this chapter stands in rounds 1 to 3' rather than introducing a new verse)";
+      "one [L1] line quotes the single pressed verse ONLY with its reference (never stack multiple verses under [L1]); an [L2] line carries the Strong's number and meaning of the pressed word(s) from that single [L1] verse; [L3] line(s) quote supporting scripture(s) (another verse of the same chapter or another passage; in the close, only from rounds 1 to 3)";
     const d4RestoredClause =
-      "[L1] another verse of its chapter (from rounds 1 to 3), quoted with its reference, or write 'no other verse of this chapter stands in rounds 1 to 3' rather than introducing a new verse";
+      '[L3] supporting scripture(s) -- any other verse of the same chapter or any other passage (from rounds 1 to 3), quoted with its reference';
     const d4User = buildRoundUserPrompt({
       roundKey: 'D4',
       topic: 'Did Jesus Christ have a biological father?',
@@ -201,8 +201,8 @@ async function main(): Promise<void> {
   console.log('\n4. P4: Luke 1:39 Ordering Separation & Explicit [L4] Cross-Gospel Placement');
   {
     const requiredP4 = [
-      'within Luke ([L1]/[L3])',
-      'within Matthew ([L1])',
+      'within Luke ([L1] for the single primary verse; [L3] for all supporting span verses)',
+      'within Matthew ([L1] for the single pressed verse; [L3] for the supporting order verses)',
       "Mark placing Luke's journey and salutation against Matthew's finding explicitly as [L4] (never pressing Luke 1:39 at [L1] as dating Matthew 1:18).",
     ];
     const missRev49 = requiredP4.filter(s => !REV49_ORACLE_HARDENING_DIRECTIVE.includes(s));

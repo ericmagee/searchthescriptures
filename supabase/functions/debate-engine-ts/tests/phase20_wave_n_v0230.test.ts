@@ -181,9 +181,9 @@ test('WN-0: SERVICE_VERSION >= 0.23.0, /api/debate/health matches, 44/44 Vercel 
     conclusionsText: 'HELD CONCLUSIONS (LIVE RECORD):\nS-32 [SIGHT/SEALED]: sample',
     tensionsText: '',
   });
-  assert.equal(initPrompts.csys.length, 8866, `Plain Challenger csys length drifted: ${initPrompts.csys.length}`);
+  assert.equal(initPrompts.csys.length, 9336, `Plain Challenger csys length drifted: ${initPrompts.csys.length}`);
   const csysSha = crypto.createHash('sha256').update(initPrompts.csys, 'utf8').digest('hex').slice(0, 16);
-  assert.equal(csysSha, '583d67a691dd35e7', `Plain Challenger csys SHA drifted: ${csysSha}`);
+  assert.equal(csysSha, 'cd1047793b3b559e', `Plain Challenger csys SHA drifted: ${csysSha}`);
 
   // Hygiene on Wave N edited runtime files & new test: 0 raw U+2014/U+2013 chars, 0 reasoning params
   const waveNFiles = [

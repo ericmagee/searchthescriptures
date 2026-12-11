@@ -162,9 +162,9 @@ test('WO-1: dsys carries zero Wave O user-turn notes and plain Challenger csys s
 
   // Plain Challenger csys locked byte-for-byte (Rulings 382/383)
   assert.equal(initPrompts.csys.length, EXPECTED_PLAIN_CSYS_LENGTH);
-  assert.equal(initPrompts.csys.length, 8866);
+  assert.equal(initPrompts.csys.length, 9336);
   assert.equal(sha256_16(initPrompts.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
-  assert.equal(sha256_16(initPrompts.csys), '583d67a691dd35e7');
+  assert.equal(sha256_16(initPrompts.csys), 'cd1047793b3b559e');
   assert.equal(initPrompts.csys.includes('NEW SERVED-SIGHT SUPPORT'), false);
   assert.equal(initPrompts.csys.includes('CLOSE SERVED-SIGHT RETENTION'), false);
 

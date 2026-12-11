@@ -161,7 +161,7 @@ async function main(): Promise<void> {
     const csys = prompts.csys;
     const dsys = prompts.dsys;
     const csysSha16 = crypto.createHash('sha256').update(csys, 'utf8').digest('hex').slice(0, 16);
-    const csysLenOk = csys.length === 8866 && csysSha16 === '583d67a691dd35e7';
+    const csysLenOk = csys.length === 9336 && csysSha16 === 'cd1047793b3b559e';
     const csysNoLeaks =
       !/\bDG-8\b|GUARD HOLD|Sight\s*519|Sight\s*1829|Luke 2:5|Mark 3:20|2 Samuel 7:12|Acts 2:30|espousal-knowing|4a\/4b\/4c/i.test(
         csys,
@@ -207,13 +207,13 @@ async function main(): Promise<void> {
       /ONLY when your opponent presses 1 Corinthians 7:5/i.test(REV50_GUARDHOLD) &&
       REV50_GUARDHOLD.includes('Mark 3:20') &&
       REV50_GUARDHOLD.includes(
-        'at their layers: at [L1], 1 Corinthians 7:3 and 7:4 name the marital duty as "due benevolence" and "power" of the body rather than by "come together", and in the 30 other KJV rows the word is persons coming together in one place or on one way and no row renders it as the union; at [L2], the word is synerchomai (G4905), and its form at 1 Corinthians 7:5 is the identical form of 1 Corinthians 11:34 and 1 Corinthians 14:26 for the church assembling; at [L3], Mark 3:20 ("the multitude cometh together again") carries "again" with the same word for a crowd re-gathering; and at [L4], footed on [L1] and [L2], "come together again" in 1 Corinthians 7:5 is the reunion after the consented time apart and supplies no conjugal sense of the word',
+        'at their layers: at [L1], 1 Corinthians 7:5 ("come together again") is the single pressed verse; at [L2], the word is synerchomai (G4905) in 1 Corinthians 7:5, and its form there is the identical form of 1 Corinthians 11:34 and 1 Corinthians 14:26 for the church assembling; at [L3], 1 Corinthians 7:3 and 7:4 name the marital duty as "due benevolence" and "power" of the body rather than by "come together", in the 30 other KJV rows the word is persons coming together in one place or on one way and no row renders it as the union, and Mark 3:20 ("the multitude cometh together again") carries "again" with the same word for a crowd re-gathering; and at [L4], footed on [L1], [L2], and [L3], "come together again" in 1 Corinthians 7:5 is the reunion after the consented time apart and supplies no conjugal sense of the word',
       );
-    // F3: 4c carries explicit [L1] and [L4] layer separation
+    // F3 + Wave R DECISION-TS15-1: 4c carries explicit [L1] single-verse, [L3] sequence verses, and [L4] layer separation
     const gh4cLayers =
       /Whenever an Isaiah 7:14 or Matthew 1:23 press is joined with Matthew 1:25/i.test(REV50_GUARDHOLD) &&
       REV50_GUARDHOLD.includes('Matthew 1:18, Matthew 1:24, and Matthew 1:25') &&
-      /at \[L1\], the finding with child is told before the taking \(Matthew 1:18\)/i.test(REV50_GUARDHOLD) &&
+      /at \[L1\] for the single pressed verse and \[L3\] for the other two sequence verses, the finding with child is told before the taking \(Matthew 1:18\)/i.test(REV50_GUARDHOLD) &&
       /at \[L4\] footed on those rows, the withholding runs from the taking to the birth and the begetting stands before it within the espousal/i.test(
         REV50_GUARDHOLD,
       );

@@ -1,7 +1,7 @@
 // Pure port of Shared Library __RL (Judge/Round/Reply line parser).
 // Strict Rulings 382/383 isolation: zero corpus, sight, conclusion, or guard text.
 
-export const SEP = '(?:--|—|–)';
+export const SEP = '(?:--|\\u2014|\\u2013)';
 export const PAIR = '(D\\d+)\\s+[vV][sS]\\.?\\s+(C\\d+)';
 export const RND = '\\[{0,2}\\s*((?:CR|DR)[1-4]|(?:Defender|Challenger)\\s*R(?:ound)?\\s*[1-4])\\s*\\]{0,2}';
 export const TAG = '\\(\\s*[Cc]ommitment\\s+(\\d+)\\s*\\)';
@@ -115,19 +115,21 @@ P.FORCED = s => {
 };
 
 P.COLLISION = s => {
-  const m = s.match(new RegExp('^(RESTATED\\s*:\\s*)?' + PAIR + '\\b'));
+  const m = s.match(new RegExp('^(RESTATED\\s*:\\s*)?(P\\d+\\s*[:.)-]?\\s*)?' + PAIR + '\\b'));
   if (!m) return null;
+  const hasPointPrefix = Boolean(m[2]);
   let r = s.slice(m[0].length);
-  const f: Record<string, unknown> = { restated: !!m[1], pair: m[2] + ' vs ' + m[3] };
+  const f: Record<string, unknown> = { restated: !!m[1], pair: m[3] + ' vs ' + m[4] };
   const v = r.match(/^\s*\(([^)\n]*)\)/);
   if (v) { f.verse = v[1].trim(); r = r.slice(v[0].length); }
   const c = r.match(/^[^:\n(]*:/);
-  if (!c) return { why: 'COLLISION: no ":" after the pair (CP2)', code: 'COLLISION_NO_COLON_AFTER_THE_PAIR_CP2' };
+  if (!c) return hasPointPrefix ? null : { why: 'COLLISION: no ":" after the pair (CP2)', code: 'COLLISION_NO_COLON_AFTER_THE_PAIR_CP2' };
   const pre = c[0].slice(0, -1).trim();
   if (pre) f.text = pre;
   r = r.slice(c[0].length);
   const g = r.match(new RegExp('^\\s*(' + COL_GRADE + ')\\b'));
   if (!g) {
+    if (hasPointPrefix) return null;
     const lc = r.match(new RegExp('^\\s*(' + COL_GRADE + ')\\b', 'i'));
     return lc ? { why: 'COLLISION: grade word not upper case (CP2)', code: 'COLLISION_GRADE_NOT_UPPER_CASE_CP2' } : { why: 'COLLISION: no grade word after ":"', code: 'COLLISION_NO_GRADE_WORD' };
   }

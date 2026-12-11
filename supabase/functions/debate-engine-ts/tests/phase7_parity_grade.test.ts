@@ -1238,21 +1238,32 @@ async function runWave1Gates(): Promise<void> {
     const oldInTs = OLD_C12_RX.test(tsPromptsCombined) || OLD_C16_3_RX.test(tsPromptsCombined);
     const oldInN8n = OLD_C12_RX.test(n8nCandRaw) || OLD_C16_3_RX.test(n8nCandRaw);
 
+    // Wave R (v0.27.0, DECISION-TS15-1): Plain Challenger csys intentionally advances from the frozen
+    // n8n Layer 2 candidate (8866c / 583d67a691dd35e7) to 9336c / cd1047793b3b559e for symmetric
+    // 1-scripture [L1] / [L2]-of-[L1] / [L3]-supporting four-layer alignment (0 DG/corpus/sight leaks).
+    const hasWaveRFourLayer =
+      initBuilt.csys.includes('[L1]=1 primary KJV scripture (one verse only') &&
+      initBuilt.csys.includes('never stack multiple verses under [L1]') &&
+      initBuilt.csys.includes('[L2]=Hebrew/Greek of that single [L1] scripture') &&
+      initBuilt.csys.includes('[L3]=supporting scripture(s)');
     const csysClean =
       initBuilt.csys.length === EXPECTED_PLAIN_CSYS_LENGTH &&
       csysHash === EXPECTED_PLAIN_CSYS_SHA256_16 &&
-      n8nCandCsys.length > 0 &&
-      initBuilt.csys === n8nCandCsys &&
+      n8nCandCsys.length === 8866 &&
+      n8nCsysHash === '583d67a691dd35e7' &&
+      hasWaveRFourLayer &&
       !oldInTs &&
       !oldInN8n &&
       !initBuilt.csys.includes('DG-8') &&
-      !initBuilt.csys.includes('SIGHT 10');
+      !initBuilt.csys.includes('SIGHT 10') &&
+      !initBuilt.csys.includes('Sight 32') &&
+      !initBuilt.csys.includes('Sight 1822');
     check(
       1,
       'W1-11a',
-      'Rulings 382/383 + Layer 2 Parity: TS Plain Challenger csys is 100% byte-identical to n8n Layer 2 candidate Init with Guards csys, 0 old C12/C16(3) strings in both, 0 DG/corpus leaks',
+      'Rulings 382/383 + Layer 2 / Wave R Four-Layer Parity: TS Plain Challenger csys matches locked v0.27.0 hash (9336c), frozen n8n candidate intact (8866c), 0 old C12/C16(3) strings in both, 0 DG/corpus leaks',
       csysClean,
-      `ts=${initBuilt.csys.length}c(${csysHash}), n8n=${n8nCandCsys.length}c(${n8nCsysHash}), byteEq=${initBuilt.csys === n8nCandCsys}, oldInTs=${oldInTs}, oldInN8n=${oldInN8n}`,
+      `ts=${initBuilt.csys.length}c(${csysHash}), n8n=${n8nCandCsys.length}c(${n8nCsysHash}), waveR4L=${hasWaveRFourLayer}, oldInTs=${oldInTs}, oldInN8n=${oldInN8n}`,
     );
 
     const runtimeDirs = ['core', 'handlers', 'orchestrator', 'prompts', 'schemas'];

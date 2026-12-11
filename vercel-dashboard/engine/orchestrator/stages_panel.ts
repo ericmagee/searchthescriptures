@@ -2441,14 +2441,38 @@ async function runJudgeEnforcerForSeats(
   const roundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
 
   // 1. K-S3 Cure Follow-Up Enforcer (Trim D-d1) with ASK 608 failover
-  const ks3Items = activeSeats.flatMap(j =>
-    j.drv_items.filter(it => it.rule === 'K-S3' && it.live !== false),
+  // Wave R (`BUG-TS15-10`): drop cure items whose ONLY text is empty cure-status metadata
+  // (`"answered: touches no declared link or listed premise, with reason"`, Run 15 `78763..78770`,
+  // `78849`) and feed real flagged sentence + judge cure reply (`line` / `response_line`) instead.
+  const CURE_META_ONLY_RE =
+    /^(?:answered\s*:\s*)?(?:touches\s+no\s+declared\s+link\s+or\s+listed\s+premise,\s*with\s+reason|the\s+close\s+concession\s+is\s+counted|answered\s+NOT\s+HELD\b[^"]{0,40})$/i;
+  const ks3Entries = activeSeats.flatMap(j =>
+    j.drv_items
+      .filter(it => it.rule === 'K-S3' && it.live !== false)
+      .map(it => {
+        const flagged = String(it.line || '').trim();
+        const resp = String((it as { response_line?: unknown }).response_line || '').trim();
+        const safeFlag = flagged && !CURE_META_ONLY_RE.test(flagged) ? flagged : '';
+        const safeResp = resp && !CURE_META_ONLY_RE.test(resp) ? resp : '';
+        return { seat: j.seat, item: it, safeFlag, safeResp };
+      })
+      .filter(e => Boolean(e.safeFlag || e.safeResp)),
   );
-  const ks3Expected = ks3Items.map((_, idx) => `K${idx + 1}.1`);
+  const ks3Expected = ks3Entries.map((e, idx) => ({
+    id: `K${idx + 1}.1`,
+    seat: e.seat,
+    rule: 'E-ANS',
+    line: e.safeFlag || e.safeResp,
+  }));
   let ks3Reply: string | null = null;
-  if (ks3Items.length > 0 && transports && enf) {
-    const itemsText = ks3Items
-      .map((it, idx) => `ITEM K${idx + 1}.1 (K-S3):\n${String(it.why || it.line || '')}`)
+  if (ks3Entries.length > 0 && transports && enf) {
+    const itemsText = ks3Entries
+      .map((e, idx) => {
+        const parts: string[] = [];
+        if (e.safeFlag) parts.push(`FLAGGED: ${e.safeFlag}`);
+        if (e.safeResp) parts.push(`JUDGE ANSWER: ${e.safeResp}`);
+        return `ITEM K${idx + 1}.1 (K-S3; seat ${e.seat}):\n${parts.join('\n')}`;
+      })
       .join('\n\n');
     const msgs = buildEnforcerFollowupMessages(itemsText);
     const ks3Stage = stagePrefix === 'PANEL' ? 'ENFORCERS' : `${stagePrefix}_KS3_ENFORCER`;

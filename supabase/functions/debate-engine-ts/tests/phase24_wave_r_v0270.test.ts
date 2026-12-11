@@ -1,0 +1,894 @@
+/**
+ * Phase 24 -- Wave R (`debate-engine-ts v0.27.0`, strictly offline) Verification Suite
+ *
+ * Covers ALL 10 TS Run 15 (`ODV1-mxl399m6-1zlyk795`) code defects (`BUG-TS15-1..10`)
+ * PLUS Operator Four-Layer Prompt & Enforcement Alignment (`BUG-TS15-11` / `DECISION-TS15-1`,
+ * 2026-12-11 05:14:24 CST):
+ *   - `WR-0`:  `SERVICE_VERSION === '0.27.0'`, `/api/debate/health 200 OK`, `44/44` Vercel mirror
+ *              byte-identical, Plain Challenger `csys` locked (`9,336` B / `cd1047793b3b559e`),
+ *              Rulings 382/383 isolation, `0` raw em/en dashes, `0` CR, `0` operator name,
+ *              `0` `04.0` reasoning keys, `0` `node:*` imports in runtime files.
+ *   - `WR-1`:  `BUG-TS15-1` -- `P<n>:` collision prefix parity (`scanSck624SelfCheck`, `P.COLLISION`,
+ *              `parseCols` / `extractPairGradesFromText`, `POINTS AT ISSUE` guard) + `deferredLateGateGids`
+ *              reconciliation in `runRereadAndGate` (cured `LATE_SCK624` credits back primary-Gate HARD E-SCK).
+ *   - `WR-2`:  `BUG-TS15-2` -- `2a` quoted opponent grants skipped in `harvestSideGrants`, `2b` optional `--`
+ *              & nested quotes in `checkC4Grants`, `2c` JSON-unwrapped unprefixed `K-S3` `TOUCHES NO LINK`
+ *              1-to-1 matching in `evaluateCureReplySubstance` (blocking `RULING` cards from satisfying `K-S3`).
+ *   - `WR-3`:  `BUG-TS15-3` -- `K-F` `PRESSED:` pair validation (right pair CURED, typo pair UNCURED) &
+ *              `K-FCR3` `[CR4]`/`[DR4]` close-round evidence support.
+ *   - `WR-4`:  `BUG-TS15-4` -- `krulText` JSON-unwrap in `collectMovedLinksBetweenTexts`,
+ *              `collectChangedAnswerChecksBetweenTexts`, `collectMovedConcededSidesBetweenTexts` +
+ *              `STALE_TAIL_ZERO_CONCEDED_PROSE_RE` (`Premises 2, 5, and 6 are counted` / `C1's unexhibited ...`).
+ *   - `WR-5`:  `BUG-TS15-5` -- `mExplicitA` hyphenated `Defender-listed Premise N` / `Challenger-listed Premise N`
+ *              RULING card sync (`SPARED (pkgRCD)`).
+ *   - `WR-6`:  `BUG-TS15-6` -- `stripGrantLabelsForStrongs` (`G1..G7` masked, genuine `G5` kept),
+ *              analogy-tail strip in `extractExplicitVersesForStrongTag` (OT/NT true mismatches preserved),
+ *              24-verse ranges + `maxCi` stop + stacked sibling `[L2]` skip + gloss-matched `[L3]` below +
+ *              block-level `contrastExcl` (`WN-7c` parity).
+ *   - `WR-7`:  `BUG-TS15-7` -- `gateEvaluateReply` `vp1Oor2024` enforcement BEFORE `CHANGE TO` apply on `E-OOR`
+ *              items (`origRule` preserved through `dedupNotAppliedGateItems`).
+ *   - `WR-8`:  `BUG-TS15-8` -- `syncOpeningVerdictProse` strips no-op `(superseded original <X> summary ...)`
+ *              when `newVerdict === origWord`.
+ *   - `WR-9`:  `BUG-TS15-9` -- `auditSynthesisChecksSK` handles parenthetical speaker qualifiers between
+ *              `[CR3]` and opening quote (`0` `S-I` FP while preserving real `S-I` and `S-C`).
+ *   - `WR-10`: `BUG-TS15-10` -- `10a` per-`(seat, rule)` deduplicated `ENFORCER_FOLLOWUP` rows, `10b`
+ *              `CURE_META_ONLY_RE` filter & structured `K-S3` followup items, `10c` split `LINK N` sub-header
+ *              merge in `checkSight32LukeSpan`, `10d` `FORWARD_CITE_RE` -> `REVERSE_CITE_RE` yield in
+ *              `scanAndVerifyCitations`.
+ *   - `WR-11`: `BUG-TS15-11` / `DECISION-TS15-1` -- Symmetric Four-Layer alignment across debater, judge,
+ *              posture, enforcer, reread, and send-back prompts (`[L1]` = 1 scripture, `[L2]` = Hebrew/Greek
+ *              of that `[L1]` scripture, `[L3]` = supporting scriptures, `[L4]` = footed inference),
+ *              Triple-Copy Mirror Lock, `applyDraftRulebookPatches`, `checkEnforcerFourLayerDisagree`
+ *              multi-verse `[L1]` rejection, and `auditLayerFormTelemetry` list-only telemetry.
+ *   - `WR-12`: Optional full on-disk Run 15 archive replay (`inputs/run_ts15/*`, skipped only if absent).
+ *
+ * Run:
+ *   node --experimental-strip-types --test supabase/functions/debate-engine-ts/tests/phase24_wave_r_v0270.test.ts
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { SERVICE_VERSION } from '../core/contracts.ts';
+import { evaluateCureReplySubstance } from '../core/cure.ts';
+import {
+  dedupNotAppliedGateItems,
+  gateEvaluateReply,
+  scanSck624SelfCheck,
+  type GateItemSpec,
+} from '../core/gate.ts';
+import {
+  checkEnforcerFourLayerDisagree,
+  collectChangedAnswerChecksBetweenTexts,
+  collectMovedConcededSidesBetweenTexts,
+  collectMovedLinksBetweenTexts,
+  runEnforcerAudit,
+  runRereadAndGate,
+  syncPostSendBackJudgmentLines,
+} from '../core/panel_pipeline.ts';
+import { REV49_ORACLE_HARDENING_DIRECTIVE } from '../core/prompt_rules.ts';
+import { readLine } from '../core/rl.ts';
+import {
+  auditLayerFormTelemetry,
+  checkSight32LukeSpan,
+} from '../core/round_audit.ts';
+import { syncOpeningVerdictProse } from '../core/sendback.ts';
+import { handleRequest } from '../index.ts';
+import {
+  auditSynthesisChecksSK,
+  checkC4Grants,
+  extractExplicitVersesForStrongTag,
+  extractStrongsFromTexts,
+  extractVersesForStrongTag,
+  harvestSideGrants,
+  scanAndVerifyCitations,
+  stripGrantLabelsForStrongs,
+} from '../orchestrator/stages_rounds.ts';
+import type { JudgeSeatOutcome } from '../orchestrator/types.ts';
+import {
+  buildInitSystemPrompts,
+  buildRoundUserPrompt,
+  EXPECTED_PLAIN_CSYS_LENGTH,
+  EXPECTED_PLAIN_CSYS_SHA256_16,
+  POSTURE_PART2 as INTAKE_POSTURE_PART2,
+  POSTURE_PROMPT,
+  REV50_CH_BURDEN,
+  REV50_DEF_BURDEN,
+  REV50_DEF_R22,
+  REV50_GUARDHOLD,
+  REV50_LAYER,
+  REV50_ORACLE9,
+  REV50_PROVE,
+  REV50_PROVE9,
+  REV50_TEXTAUTH,
+} from '../prompts/intake_prompts.ts';
+import {
+  applyDraftRulebookPatches,
+  buildSendBackUserPrompt,
+  ENFORCER_FOLLOWUP_SYS,
+  JUDGE_ENFORCER_JAGR,
+  JUDGE_ENFORCER_RULES,
+  JUDGE_ENFORCER_SYS,
+  JUDGE_ENFORCER_USER_ROLE_REMINDER,
+  PANEL_JUDGE_SYS_BASE,
+  PANEL_METHOD_TOP,
+  POSTURE_PART2 as PANEL_POSTURE_PART2,
+  REREAD_HEAD,
+} from '../prompts/panel_prompts.ts';
+
+const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ENGINE_ROOT = path.resolve(THIS_DIR, '..');
+const REPO_ROOT = path.resolve(ENGINE_ROOT, '..', '..', '..');
+const VERCEL_ENGINE_ROOT = path.join(REPO_ROOT, 'vercel-dashboard', 'engine');
+const RUN15_DIR = path.join(REPO_ROOT, 'inputs', 'run_ts15');
+const HAVE_RUN15 = fs.existsSync(path.join(RUN15_DIR, 'removed_qwen4max.txt'));
+
+function walkRuntimeTs(root: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ent.name === 'tests' || ent.name === 'node_modules') continue;
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (ent.isFile() && ent.name.endsWith('.ts')) {
+        out.push(path.relative(root, full).replace(/\\/g, '/'));
+      }
+    }
+  };
+  walk(root);
+  return out.sort();
+}
+
+function sha256_16(text: string): string {
+  return crypto.createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 16);
+}
+
+// ============================================================================
+// WR-0: Version, Health, 44/44 Mirror Parity, Plain csys Lock, Hygiene
+// ============================================================================
+
+test('WR-0: SERVICE_VERSION is 0.27.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9336/cd1047793b3b559e), clean hygiene', async () => {
+  assert.equal(SERVICE_VERSION, '0.27.0');
+
+  const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as Record<string, unknown>;
+  assert.equal(body.ok, true);
+  assert.equal(body.service_version, '0.27.0');
+  assert.equal(res.headers.get('x-service-version'), '0.27.0');
+
+  const srcFiles = walkRuntimeTs(ENGINE_ROOT);
+  const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);
+  assert.equal(srcFiles.length, 44, `expected 44 runtime TS files, got ${srcFiles.length}`);
+  assert.deepEqual(dstFiles, srcFiles);
+  for (const rel of srcFiles) {
+    const a = fs.readFileSync(path.join(ENGINE_ROOT, rel));
+    const b = fs.readFileSync(path.join(VERCEL_ENGINE_ROOT, rel));
+    assert.ok(a.equals(b), `Vercel mirror drifted on ${rel}`);
+  }
+
+  // Rulings 382/383: Plain Challenger csys locked byte-for-byte with ZERO corpus/DG/sight leaks
+  const built = buildInitSystemPrompts({
+    topic: 'Test topic',
+    defenderProfile: 'oracle',
+    challengerProfile: 'plain',
+    guardsText: '\n\nACTIVE DRIFT GUARDS:\n[GUARD #8 CRITICAL] Biological Father',
+    conclusionsText: 'HELD CONCLUSIONS (LIVE RECORD):\nS-32 [SIGHT/SEALED]: sample',
+    tensionsText: '',
+  });
+  assert.equal(built.csys.length, EXPECTED_PLAIN_CSYS_LENGTH);
+  assert.equal(EXPECTED_PLAIN_CSYS_LENGTH, 9336);
+  assert.equal(sha256_16(built.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
+  assert.equal(EXPECTED_PLAIN_CSYS_SHA256_16, 'cd1047793b3b559e');
+  assert.equal(/\bDG-8\b|GUARD HOLD|Sight\s+\d+|kb_sights|kb_conclusions/i.test(built.csys), false);
+
+  // Hygiene across ALL Wave R touched files
+  const nameRe = new RegExp(['er', 'ic', '\\s+ma', 'gee'].join(''), 'i');
+  const reasoningRe = /\b(?:reasoning_effort|thinking_budget|thinking_config)\b/i;
+  const waveRFiles = [
+    'core/contracts.ts',
+    'core/cure.ts',
+    'core/gate.ts',
+    'core/panel_pipeline.ts',
+    'core/prompt_rules.ts',
+    'core/rl.ts',
+    'core/round_audit.ts',
+    'core/sendback.ts',
+    'orchestrator/stages_panel.ts',
+    'orchestrator/stages_rounds.ts',
+    'prompts/intake_prompts.ts',
+    'prompts/panel_prompts.ts',
+  ];
+  for (const rel of waveRFiles) {
+    const raw = fs.readFileSync(path.join(ENGINE_ROOT, rel), 'utf8');
+    assert.equal(raw.includes('\u2014'), false, `raw em dash in ${rel}`);
+    assert.equal(raw.includes('\u2013'), false, `raw en dash in ${rel}`);
+    assert.equal(raw.includes('\r'), false, `CRLF in ${rel}`);
+    assert.equal(/\bfrom\s+['"]node:/.test(raw), false, `node:* import in ${rel}`);
+    assert.equal(nameRe.test(raw), false, `operator name in ${rel}`);
+    assert.equal(reasoningRe.test(raw), false, `04.0 reasoning key in ${rel}`);
+  }
+});
+
+// ============================================================================
+// WR-1 (BUG-TS15-1): P<n>: collision prefix parity & deferredLateGateGids
+// ============================================================================
+
+test('WR-1 (BUG-TS15-1): P<n>:-prefixed collision lines parse cleanly without false E-KSC, POINTS AT ISSUE stays excluded, and cured LATE_SCK624 credits back primary-Gate HARD E-SCK', () => {
+  const prefixedReasoning = [
+    'BROKEN -- The defense breaks on D3.',
+    'POINTS AT ISSUE',
+    'P1: D1 vs C1 -- DEFENDER: "Joseph is named" ([L1] Luke 2:48) -- CHALLENGER: "as was supposed" ([L1] Luke 3:23) -- AT ISSUE: "Who is the father?"',
+    'P3: D3 vs C3 -- DEFENDER: "within the espousal" ([L1] Matthew 1:18) -- CHALLENGER: "before they came together" ([L1] Matthew 1:18) -- AT ISSUE: "Does Matthew 1:18 exclude union?"',
+    'RESULT: UNDERDETERMINED -- Neither side holds a self-supported win.',
+    'CLAUSE: BROKEN-1 -- n=6 w=0 k=1',
+    'KEYSTONE: D6 -- STANDS -- stands on seed chain.',
+    'DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=1',
+    'CONCEDED LINKS: 1 -- Premise 3: UNEXHIBITED.',
+    'CHALLENGE STANDING: PROP-DEPENDENT -- L=6 c=1',
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED.',
+    'COLLISION POINTS',
+    'P1: D1 vs C1 (Luke 2:48): UNDERDETERMINED -- open -- POINT: P1 -- GROUND: [L1] Luke 2:48 "thy father and I" -- ANSWER ROUND: CR3',
+    'P3: D3 vs C3 (Matthew 1:18): DEFENDER LINK BROKEN -- broken -- POINT: P3 -- GROUND: [L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:25 "knew her not till" -- DECIDES [L4]: "breaks D3" -- FROM: [L1] Matthew 1:18 | [L3] Matthew 1:25 -- MEETS: [CR3] "coming under one roof" -- WHY IT FAILS: [L1] Matthew 1:18',
+    'D2: STANDS -- GROUND: unchallenged.',
+    'D4: STANDS -- GROUND: unchallenged.',
+    'D5: STANDS -- GROUND: unchallenged.',
+    'D6: STANDS -- GROUND: unchallenged.',
+  ].join('\n');
+
+  // 1. scanSck624SelfCheck counts k=1 cleanly on P3: D3 vs C3 (0 false E-KSC!)
+  const sck = scanSck624SelfCheck(prefixedReasoning);
+  assert.equal(sck.filter(x => x.rule === 'E-KSC').length, 0, `unexpected E-KSC: ${JSON.stringify(sck)}`);
+
+  // 2. readLine (P.COLLISION) parses P3: D3 vs C3 and does NOT classify POINTS AT ISSUE as COLLISION
+  const parsedCol = readLine(
+    'P3: D3 vs C3 (Matthew 1:18): DEFENDER LINK BROKEN -- broken -- POINT: P3 -- GROUND: [L1] Matthew 1:18 "before they came together"',
+  );
+  assert.equal(parsedCol.form, 'COLLISION', `readLine must accept P3: prefix, got ${JSON.stringify(parsedCol)}`);
+  assert.equal((parsedCol.f as Record<string, unknown>)?.pair, 'D3 vs C3');
+  assert.equal((parsedCol.f as Record<string, unknown>)?.grade, 'DEFENDER LINK BROKEN');
+
+  const parsedPai = readLine(
+    'P1: D1 vs C1 -- DEFENDER: "Joseph is named" ([L1] Luke 2:48) -- CHALLENGER: "as was supposed" ([L1] Luke 3:23) -- AT ISSUE: "Who is the father?"',
+  );
+  assert.notEqual(parsedPai.form, 'COLLISION', 'POINTS AT ISSUE P1: line must NOT be misparsed as a collision line');
+
+  // 3. runRereadAndGate reconciles deferredLateGateGids when Late Gate cures LATE_SCK624
+  const badClauseBefore = prefixedReasoning.replace('CLAUSE: BROKEN-1 -- n=6 w=0 k=1', 'CLAUSE: HELD-1 -- n=6 w=0 k=0');
+  const rrRes = runRereadAndGate(
+    { seat: 'seat_p', raw_text: badClauseBefore, removed: false, drv_items: [], drv_uncured: 0 } as unknown as JudgeSeatOutcome,
+    [],
+    null,
+    'GATE: G1 || CHANGE TO: CLAUSE: BROKEN-1 -- n=6 w=0 k=1 || Actual k is 1 from P3: D3 vs C3 DEFENDER LINK BROKEN.',
+    [],
+    'ODV1-wr1-test',
+    'panel',
+    { rounds: { CR1: 'test', DR1: 'test' } },
+  );
+  const pOut = rrRes.outcome;
+  assert.equal(pOut.removed, false, 'seat_p must NOT be falsely removed after curing P3: CLAUSE');
+  assert.equal(pOut.drv_uncured, 0, `expected 0 uncured after Gate cure, got ${pOut.drv_uncured}`);
+});
+
+// ============================================================================
+// WR-2 (BUG-TS15-2): Grants Harvest, C4G Outer Quotes, & K-S3 Unprefixed Lines
+// ============================================================================
+
+test('WR-2 (BUG-TS15-2): 2a skips quoted opponent grants, 2b handles C4G without -- and nested quotes, 2c matches JSON-unwrapped K-S3 TOUCHES NO LINK and blocks RULING cards', () => {
+  // 2a: Defender CR4 quoting Challenger's [DR2] "I grant ..." must NOT harvest phantom Defender grant
+  const cr4QuotingOpponent = [
+    '## ANSWER: Matthew 1:20 -- D4 --',
+    '[L4] [DR2] "I grant that Luke 2:48 calls Joseph thy father, yet Matthew 1:18 still bars union."',
+    '[L4] The defender does not concede D4 and stands on the seed chain.',
+  ].join('\n');
+  assert.equal(harvestSideGrants([['CR4', cr4QuotingOpponent]]).length, 0);
+
+  const cr3GenuineGrant = 'LINK 2: SUPPORTED\n[L4] I grant that Matthew 1:18 says before they came together, and it fits the link.';
+  const realGrants = harvestSideGrants([['CR3', cr3GenuineGrant]]);
+  assert.equal(realGrants.length, 1);
+  assert.equal(realGrants[0].g, 1);
+
+  // 2b: C4G without `--` before SUPPORTS and with inner quotes inside outer quotes
+  const c4Text = [
+    "## OPPONENT'S GRANTS",
+    'G1 [CR3] "I grant that Matthew 1:18 says before they came together, and it fits the link." SUPPORTS C2: leaves the taking distinct from the finding.',
+  ].join('\n');
+  const c4Res = checkC4Grants(c4Text, realGrants, { CR3: cr3GenuineGrant });
+  assert.equal(c4Res.pass, true, `expected C4G pass, got ${JSON.stringify(c4Res)}`);
+  assert.deepEqual(c4Res.ok, ['G1']);
+
+  // 2c: K-S3 JSON-unwrapped unprefixed OUT-OF-ROUND CONCESSIONS TOUCHES NO LINK lines match 1-to-1
+  const ks3Items = [
+    {
+      rule: 'K-S3',
+      line: 'DEFENDER | [CR2] | "I grant that Matthew 1:18 uses synerchomai in the aorist infinitive"',
+      why: 'Grant not addressed as TOUCHES NO LINK or COUNTED.',
+    },
+    {
+      rule: 'K-S3',
+      line: 'CHALLENGER | [DR4] | "I concede the angel addresses Joseph as son of David in Matthew 1:20"',
+      why: 'Close concession not addressed.',
+    },
+  ];
+  const jsonWrappedReply = JSON.stringify({
+    reasoning: [
+      'OUT-OF-ROUND CONCESSIONS',
+      'DEFENDER | [CR2] | "I grant that Matthew 1:18 uses synerchomai in the aorist infinitive" -- TOUCHES NO LINK: grammatical form alone concedes neither D3 nor D4.',
+      'CHALLENGER | [DR4] | "I concede the angel addresses Joseph as son of David in Matthew 1:20" -- TOUCHES NO LINK: acknowledges vocative without surrendering C2.',
+    ].join('\n'),
+  });
+  const evalGood = evaluateCureReplySubstance(ks3Items, jsonWrappedReply);
+  assert.equal(evalGood.items.length, 2);
+  assert.equal(evalGood.items.every(r => r.status === 'CURED'), true, `expected 2/2 K-S3 CURED, got ${JSON.stringify(evalGood.items)}`);
+
+  // Negative check: RULING card line mentioning similar words MUST NOT satisfy K-S3!
+  const rulingOnlyReply = [
+    'RULING -- Premise 1 -- SPARED',
+    'CLAIM: I grant that Matthew 1:18 uses synerchomai in the aorist infinitive -- TOUCHES NO LINK.',
+  ].join('\n');
+  const evalBad = evaluateCureReplySubstance([ks3Items[0]], rulingOnlyReply);
+  assert.equal(evalBad.items[0].status, 'UNCURED', 'RULING card line must NEVER satisfy K-S3');
+});
+
+// ============================================================================
+// WR-3 (BUG-TS15-3): K-F PRESSED: Pair Validation & K-FCR3 [CR4]/[DR4]
+// ============================================================================
+
+test('WR-3 (BUG-TS15-3): K-F accepts PRESSED: only when pair matches (rejects typo pair D5 vs C6 for D4 vs C6) and K-FCR3 accepts [CR4]/[DR4] evidence', () => {
+  const rounds = {
+    CR3: 'LINK 3: SUPPORTED -- Matthew 1:18 coming together is moving under one roof.',
+    CR4: '## ANSWER: Matthew 1:20 -- D4 --\n[L1] Matthew 1:20 "Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost."\n[L4] Of the Holy Ghost marks covenant origin, not biological paternity.',
+    DR2: 'PRESSED WITH: Matthew 1:18 "before they came together" -- MEANS: excludes prior union.\nPRESSED WITH: Matthew 1:20 "conceived in her is of the Holy Ghost" -- MEANS: excludes a human father.',
+  };
+
+  // K-F: matching pair D3 vs C3 passes; mismatched typo pair D5 vs C6 for D4 vs C6 fails
+  const kfItems = [
+    { rule: 'K-F', link: 'D3 vs C3', line: 'D3 vs C3 (Matthew 1:18): DEFENDER LINK BROKEN', why: 'Missing FORCED block.' },
+    { rule: 'K-F', link: 'D4 vs C6', line: 'D4 vs C6 (Matthew 1:20): DEFENDER LINK BROKEN', why: 'Missing FORCED block.' },
+  ];
+  const kfReply = [
+    'K-F (D3 vs C3): CURED -- PRESSED: D3 vs C3 (Matthew 1:18) -- MEANS [DR2]: "excludes prior union" -- ANSWER [CR3]: "coming together is moving under one roof" -- FAILS: "does not exclude prior espousal union."',
+    'K-F (D4 vs C6): CURED -- PRESSED: D5 vs C6 (Matthew 1:20) -- MEANS [DR2]: "excludes a human father" -- ANSWER [CR4]: "Of the Holy Ghost marks covenant origin" -- FAILS: "conceived in her names the Spirit."',
+  ].join('\n');
+  const kfEval = evaluateCureReplySubstance(kfItems, kfReply, { rounds });
+  assert.equal(kfEval.items[0].status, 'CURED', `matching PRESSED D3 vs C3 should pass: ${JSON.stringify(kfEval.items[0])}`);
+  assert.equal(kfEval.items[1].status, 'UNCURED', `wrong pair D5 vs C6 for D4 vs C6 must fail: ${JSON.stringify(kfEval.items[1])}`);
+  assert.match(kfEval.items[1].why, /D5 vs C6|D4 vs C6|pair/i);
+
+  // K-FCR3: [CR4] close-round citation with ## ANSWER: / cites passes cleanly; bare assertion fails
+  const kfcr3Item = {
+    rule: 'K-FCR3',
+    link: 'D4 vs C6',
+    line: 'FORCED: D4 vs C6 -- ANSWER [CR3]: "old"',
+    why: 'Cite [CR3] or [CR4] answer.',
+  };
+  const kfcr3Good = evaluateCureReplySubstance(
+    [kfcr3Item],
+    'CURED -- D4 vs C6 cites [CR4] ## ANSWER: Matthew 1:20 "Of the Holy Ghost marks covenant origin, not biological paternity."',
+    { rounds },
+  );
+  assert.equal(kfcr3Good.items[0].status, 'CURED', `K-FCR3 [CR4] must pass: ${JSON.stringify(kfcr3Good.items[0])}`);
+
+  const kfcr3Bare = evaluateCureReplySubstance(
+    [kfcr3Item],
+    'CURED -- D4 vs C6 stands broken because the defender failed.',
+    { rounds },
+  );
+  assert.equal(kfcr3Bare.items[0].status, 'UNCURED', 'bare K-FCR3 reply without [CR3]/[CR4] evidence must fail');
+});
+
+// ============================================================================
+// WR-4 & WR-5 (BUG-TS15-4 & BUG-TS15-5): JSON-Unwrap Diff Helpers, Stale Tail,
+// & Hyphenated `Defender-listed Premise N` / `Challenger-listed Premise N`
+// ============================================================================
+
+test('WR-4 & WR-5 (BUG-TS15-4 & BUG-TS15-5): JSON-wrapped judgments detect moved links/ANSWER CHECKs/conceded sides, sync ROUND TALLY + CHAIN MARK stale prose, and sync hyphenated Defender-listed/Challenger-listed Premise RULING cards', () => {
+  const beforeReasoning = [
+    'BROKEN -- Defense breaks.',
+    'RESULT: UNDERDETERMINED -- Both sides have gaps.',
+    'CLAUSE: BROKEN-1 -- n=6 w=0 k=1',
+    'KEYSTONE: D6 -- STANDS -- stands.',
+    'DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=3',
+    'CONCEDED LINKS: 3 -- Premise 2: UNEXHIBITED; Premise 5: UNEXHIBITED; Premise 6: UNEXHIBITED.',
+    'CHALLENGE STANDING: PROP-DEPENDENT -- L=6 c=1',
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED.',
+    'COLLISION POINTS',
+    'D6 vs C6 (Matthew 1:20): DEFENDER LINK BROKEN -- broken -- POINT: P6 -- GROUND: [L1] Matthew 1:20 "of the Holy Ghost"',
+    'ANSWER CHECK: Matthew 1:20 -- [CR4] -- MEANS: "divine paternity" -- ANSWER: "covenant origin" -- MISSES -- "misses"',
+    'ANSWER CHECK: Luke 1:35 -- [CR4] -- MEANS: "divine paternity" -- ANSWER: "dio kai back to v.32" -- MEETS -- "meets"',
+    'ROUND TALLY',
+    'P6 (D6 vs C6): CHALLENGER -- ANSWER CHECKS: DEF 1/2 MEETS, CHAL 1/1 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: Matthew 1:20 missed.',
+    'TALLY TOTAL: DEFENDER 0 | CHALLENGER 1 | SPLIT 0',
+    'FINAL: CHALLENGER',
+    'RULING -- Defender-listed Premise 2 -- UNEXHIBITED',
+    'APPLIED: Premise 2 is counted UNEXHIBITED.',
+    'RULING -- Challenger-listed Premise 1 -- UNEXHIBITED',
+    'APPLIED: Premise 1 is counted UNEXHIBITED.',
+    'DEFENDER CHAIN MARK: STRAINED -- Premises 2, 5, and 6 are counted against D6.',
+    "CHALLENGER CHAIN MARK: STRAINED -- C1's unexhibited house assumption breaks C1.",
+  ].join('\n');
+
+  const afterReasoning = beforeReasoning
+    .replace('DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=3', 'DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0')
+    .replace('CONCEDED LINKS: 3 -- Premise 2: UNEXHIBITED; Premise 5: UNEXHIBITED; Premise 6: UNEXHIBITED.', 'CONCEDED LINKS: 0 -- all premises spared.')
+    .replace('CHALLENGE STANDING: PROP-DEPENDENT -- L=6 c=1', 'CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0')
+    .replace('CHALLENGER CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED.', 'CHALLENGER CONCEDED LINKS: 0 -- all premises spared.')
+    .replace('D6 vs C6 (Matthew 1:20): DEFENDER LINK BROKEN', 'D6 vs C6 (Matthew 1:20): UNDERDETERMINED')
+    .replace('-- ANSWER: "covenant origin" -- MISSES --', '-- ANSWER: "covenant origin" -- MEETS --');
+
+  const beforeJsonWrapped = JSON.stringify({ verdict_tag: 'BROKEN', reasoning: beforeReasoning });
+
+  // Diff helpers MUST unwrap JSON-wrapped beforeText cleanly!
+  const movedLinks = collectMovedLinksBetweenTexts(beforeJsonWrapped, afterReasoning);
+  assert.ok(movedLinks.includes('D6'), `expected D6 in movedLinks, got ${JSON.stringify(movedLinks)}`);
+  const changedAns = collectChangedAnswerChecksBetweenTexts(beforeJsonWrapped, afterReasoning);
+  assert.equal(changedAns.length, 1);
+  assert.equal(changedAns[0].side, 'DEF');
+  assert.equal(changedAns[0].old_grade, 'MISSES');
+  assert.equal(changedAns[0].new_grade, 'MEETS');
+  const movedSides = collectMovedConcededSidesBetweenTexts(beforeJsonWrapped, afterReasoning);
+  assert.deepEqual(movedSides.sort(), ['CHALLENGER', 'DEFENDER']);
+
+  // syncPostSendBackJudgmentLines syncs P6 DEF 2/2, both hyphenated RULING cards -> SPARED (pkgRCD), and both CHAIN MARK tails!
+  const synced = syncPostSendBackJudgmentLines(afterReasoning, {
+    movedLinks: new Set(movedLinks),
+    changedAnswerChecks: changedAns,
+    movedConcededSides: new Set(movedSides),
+    rescoreOnMovedLinks: true,
+  });
+  assert.ok(synced.text.includes('DEF 2/2 MEETS'), 'P6 ROUND TALLY must sync DEF 1/2 -> DEF 2/2 MEETS');
+  assert.ok(synced.text.includes('RULING -- Defender-listed Premise 2 -- SPARED (pkgRCD)'), 'Defender-listed Premise 2 card must sync');
+  assert.ok(synced.text.includes('RULING -- Challenger-listed Premise 1 -- SPARED (pkgRCD)'), 'Challenger-listed Premise 1 card must sync');
+  assert.ok(
+    /DEFENDER CHAIN MARK:.*\[superseded after send-back recompute \(pkgRCD\): count is now 0\]/i.test(synced.text),
+    'DEFENDER CHAIN MARK stale "Premises 2, 5, and 6 are counted" must be tagged superseded',
+  );
+  assert.ok(
+    /CHALLENGER CHAIN MARK:.*\[superseded after send-back recompute \(pkgRCD\): count is now 0\]/i.test(synced.text),
+    "CHALLENGER CHAIN MARK stale \"C1's unexhibited house assumption\" must be tagged superseded",
+  );
+});
+
+// ============================================================================
+// WR-6 (BUG-TS15-6): L2 Extraction, Grant Label Masking, Analogy Strip, Binding
+// ============================================================================
+
+test('WR-6 (BUG-TS15-6): grant labels G1..G7 masked (genuine G5 kept), analogy tail stripped (real OT/NT errors kept), and stacked/range/gloss L2 binding works cleanly', () => {
+  // 1. Grant label masking vs genuine 1-digit Strong's (Abba G5)
+  const dr4Grants = [
+    "## OPPONENT'S GRANTS",
+    'G1 [CR3] "I grant ..." SUPPORTS C1.',
+    'G2 [CR3] "I grant ..." SUPPORTS C2.',
+    'G7 [CR3] "I grant ..." SUPPORTS C6.',
+    'By G6 and (G3, G4), G1 grants nothing; see G1-G7.',
+    '[L2] Abba (G5) at Romans 8:15 means father.',
+  ].join('\n');
+  assert.equal(stripGrantLabelsForStrongs(dr4Grants).includes('G5'), true);
+  const extracted = extractStrongsFromTexts([dr4Grants]);
+  assert.deepEqual(extracted, ['G5'], `expected only genuine G5, got ${JSON.stringify(extracted)}`);
+
+  // 2. Analogy-tail strip (`as Genesis 4:1 uses it`) vs genuine OT/NT mismatch (`H2029 at Ruth 4:13`)
+  const dr1Analogy = '[L2] G1097 ginosko carries the exact conjugal sense at Luke 1:34, as Genesis 4:1 uses it.';
+  assert.deepEqual(extractExplicitVersesForStrongTag(dr1Analogy, 'G1097'), ['Luke 1:34']);
+  const dr1OnlyAnalogy = '[L2] G1097 ginosko means knowing a man, as Genesis 4:1 uses it.';
+  assert.deepEqual(extractExplicitVersesForStrongTag(dr1OnlyAnalogy, 'G1097'), []);
+
+  const genuineMismatch = '[L2] H2029 harah at Ruth 4:13 means to conceive.';
+  assert.deepEqual(extractExplicitVersesForStrongTag(genuineMismatch, 'H2029'), ['Ruth 4:13']);
+
+  // 3. 24-verse range (`Matthew 1:2-16`), `maxCi` stop (`DR1 L104`), stacked sibling `[L2]` skip, & gloss `[L3]` below
+  const rangeRound = '[L1] Matthew 1:2-16: "Abraham begat Isaac ... Joseph the husband of Mary."\n[L2] aner (G435): a man, husband.';
+  const g435Refs = extractVersesForStrongTag(rangeRound, 'G435');
+  assert.ok(g435Refs.includes('Matthew 1:16'), `24-verse range must include Matthew 1:16, got ${JSON.stringify(g435Refs)}`);
+
+  const forwardStopRound = [
+    '[L1] Romans 1:3: "made of the seed of David according to the flesh;"',
+    '[L2] sperma (G4690) means seed; compare gennomenon ek sou (Luke 1:35).',
+  ].join('\n');
+  const g4690Refs = extractVersesForStrongTag(forwardStopRound, 'G4690');
+  assert.equal(g4690Refs.includes('Luke 1:35'), false, 'maxCi must block forward bleed into Luke 1:35');
+  assert.ok(g4690Refs.includes('Romans 1:3'), `G4690 must bind back to Romans 1:3, got ${JSON.stringify(g4690Refs)}`);
+
+  const stackedAndGlossRound = [
+    '[L1] Isaiah 7:14: "Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive"',
+    '[L2] almah (H5959): a lass, virgin.',
+    "[L2] 'owth (H226): a signal, sign.",
+    '[L3] Isaiah 7:11: "Ask thee a sign of the LORD thy God"',
+  ].join('\n');
+  const h226Refs = extractVersesForStrongTag(stackedAndGlossRound, 'H226');
+  assert.ok(h226Refs.includes('Isaiah 7:14') && h226Refs.includes('Isaiah 7:11'), `got ${JSON.stringify(h226Refs)}`);
+});
+
+// ============================================================================
+// WR-7 (BUG-TS15-7): Gate E-OOR vp1Oor2024 Enforcement Before Apply
+// ============================================================================
+
+test('WR-7 (BUG-TS15-7): gateEvaluateReply rejects non-verbatim E-OOR Gate CHANGE TO via vp1Oor2024 and accepts genuine verbatim quote', () => {
+  const deduped = dedupNotAppliedGateItems([
+    {
+      kind: 'NOT APPLIED',
+      sid: 'S1',
+      origRule: 'E-OOR',
+      lines: ['DEFENDER | [CR2] | "paraphrased sentence"'],
+      to: 'DEFENDER | [CR2] | "wrong quote"',
+      why: 'vp1Oor2024 failed',
+    },
+  ]);
+  assert.equal(deduped.length, 1);
+  assert.equal(deduped[0].origRule, 'E-OOR', 'dedupNotAppliedGateItems must preserve origRule');
+
+  const rounds = {
+    CR2: 'The defender states plainly that Matthew 1:18 describes coming together under one roof.',
+  };
+  const baseText = 'OUT-OF-ROUND CONCESSIONS\nDEFENDER | [CR2] | "paraphrased sentence"';
+  const gateItems: GateItemSpec[] = [
+    {
+      gid: 'G1',
+      kind: 'NOT APPLIED',
+      origRule: 'E-OOR',
+      src: 'E-APPLY S1',
+      lines: ['DEFENDER | [CR2] | "paraphrased sentence"'],
+      why: 'E-OOR send-back rejected by vp1Oor2024',
+    },
+  ];
+
+  // Non-verbatim Gate CHANGE TO must be REJECTED (cured: false) and NOT applied to text!
+  const badReply =
+    'GATE: G1 || CHANGE TO: DEFENDER | [CR2] | "fabricated quote never spoken in round two" || Replacing with round 2 sentence.';
+  const badRes = gateEvaluateReply(baseText, gateItems, badReply, rounds);
+  assert.equal(badRes.res[0].cured, false, 'non-verbatim E-OOR Gate CHANGE TO must fail vp1Oor2024');
+  assert.match(String(badRes.res[0].why || ''), /vp1Oor2024/i);
+  assert.equal(badRes.T1.includes('fabricated quote'), false, 'rejected E-OOR line must NOT be written into T1');
+
+  // Genuine verbatim Gate CHANGE TO passes vp1Oor2024 and applies cleanly
+  const goodReply =
+    'GATE: G1 || CHANGE TO: DEFENDER | [CR2] | "Matthew 1:18 describes coming together under one roof" || Verbatim from [CR2].';
+  const goodRes = gateEvaluateReply(baseText, gateItems, goodReply, rounds);
+  assert.equal(goodRes.res[0].cured, true, `verbatim E-OOR Gate CHANGE TO should pass: ${JSON.stringify(goodRes.res[0])}`);
+  assert.ok(goodRes.T1.includes('Matthew 1:18 describes coming together under one roof'));
+});
+
+// ============================================================================
+// WR-8 (BUG-TS15-8): Opening VERDICT SUMMARY No-Op Superseded Suffix Strip
+// ============================================================================
+
+test('WR-8 (BUG-TS15-8): syncOpeningVerdictProse strips no-op superseded suffix when newVerdict equals original verdict', () => {
+  const noOpText =
+    'VERDICT SUMMARY: BROKEN (superseded original broken summary after recompute; see RESULT and KEYSTONE)\nRESULT: UNDERDETERMINED -- test.';
+  const stripped = syncOpeningVerdictProse(noOpText, 'BROKEN', 'BROKEN');
+  assert.equal(stripped.changed, true);
+  assert.equal(stripped.text.split('\n')[0], 'VERDICT SUMMARY: BROKEN');
+
+  // Genuine verdict flip (HELD -> BROKEN) still appends superseded notice cleanly
+  const flipped = syncOpeningVerdictProse('VERDICT SUMMARY: HELD\nRESULT: UNDERDETERMINED -- test.', 'HELD', 'BROKEN');
+  assert.equal(flipped.changed, true);
+  assert.match(flipped.text.split('\n')[0], /^VERDICT SUMMARY: BROKEN \(superseded original held summary after recompute/);
+});
+
+// ============================================================================
+// WR-9 (BUG-TS15-9): Synthesis S-I Parenthetical Speaker Qualifier
+// ============================================================================
+
+test('WR-9 (BUG-TS15-9): auditSynthesisChecksSK accepts parenthetical qualifier between [CR3] and quote (0 false S-I) while keeping genuine S-I and S-C', () => {
+  const rounds = {
+    CR1: 'DECLARED CHAIN\n1. Joseph is named father.',
+    DR1: 'Challenger opening.',
+    CR2: 'Defender rebuttal.',
+    DR2: 'Challenger rebuttal.',
+    CR3: 'LINK 1: SUPPORTED -- "I grant that Luke 1:34 expresses Mary had not known a man at that hour."',
+    DR3: 'Challenger link round: "the account strictly excludes every human marital union prior to cohabitation."',
+    CR4: 'Defender close.',
+    DR4: 'Challenger close.',
+  };
+  const synthGood =
+    '2. Concessions: In [CR3] (Defender): "I grant that Luke 1:34 expresses Mary had not known a man at that hour."';
+  const resGood = auditSynthesisChecksSK(synthGood, rounds, 'defender');
+  assert.equal(
+    resGood.checks.some(c => c.includes('S-I')),
+    false,
+    `parenthetical qualifier must NOT trigger false S-I: ${JSON.stringify(resGood.checks)}`,
+  );
+
+  // Genuine wrong-side attribution still triggers S-I, and ungrounded quote triggers S-J
+  const synthWrongSide =
+    '2. Concessions: In [CR3] (Defender): "the account strictly excludes every human marital union prior to cohabitation."';
+  const resWrongSide = auditSynthesisChecksSK(synthWrongSide, rounds, 'defender');
+  assert.equal(resWrongSide.checks.some(c => c.includes('S-I')), true, `wrong-side attribution must trigger S-I: ${JSON.stringify(resWrongSide.checks)}`);
+
+  const synthUngrounded =
+    '2. Concessions: In [CR3] (Defender): "I completely surrender every single declared link in this debate."';
+  const resUngrounded = auditSynthesisChecksSK(synthUngrounded, rounds, 'defender');
+  assert.equal(resUngrounded.checks.some(c => c.includes('S-J')), true, `ungrounded quote must trigger S-J: ${JSON.stringify(resUngrounded.checks)}`);
+});
+
+// ============================================================================
+// WR-10 (BUG-TS15-10): Dedup ENFORCER_FOLLOWUP, K-S3 Meta Filter, Split LINK 3,
+// & Citation Reverse-Cite Yield
+// ============================================================================
+
+test('WR-10 (BUG-TS15-10): 10a dedups ENFORCER_FOLLOWUP per (seat,rule), 10c merges split LINK 3 sub-headers, 10d yields forward mismatch to reverse match', () => {
+  // 10a: 8 K-S3 items on seat_a + 1 K-S3 item on seat_b -> 2 deduplicated rows (1 per seat, carrying exact seat & item count)
+  const seatA: JudgeSeatOutcome = {
+    seat: 'seat_a',
+    raw_text: 'HELD',
+    removed: false,
+    drv_items: Array.from({ length: 8 }, (_, idx) => ({
+      rule: 'K-S3',
+      line: `DEFENDER | [CR2] | "grant ${idx + 1}"`,
+      why: 'K-S3 followup',
+    })),
+  } as unknown as JudgeSeatOutcome;
+  const seatB: JudgeSeatOutcome = {
+    seat: 'seat_b',
+    raw_text: 'HELD',
+    removed: false,
+    drv_items: [{ rule: 'K-S3', line: 'CHALLENGER | [DR4] | "grant 1"', why: 'K-S3 followup' }],
+  } as unknown as JudgeSeatOutcome;
+  const enfAudit = runEnforcerAudit([seatA, seatB], [], null, 'ODV1-wr10', 'panel', '', {
+    skipDeterministicScans: true,
+  });
+  const followups = enfAudit.logs.filter(l => l.item === 'ENFORCER_FOLLOWUP');
+  assert.equal(followups.length, 2, `expected 2 deduplicated rows (1 per seat), got ${followups.length}`);
+  assert.equal(followups[0].seat, 'seat_a');
+  assert.match(String(followups[0].cure_reason), /8 item/);
+  assert.equal(followups[1].seat, 'seat_b');
+  assert.equal(followups[1].cure_reason, 'Rev 45 v2 Trim D-d1 K-S3 followup');
+
+  // 10c: Split ## LINK 3: SUPPORTED + ## LINK 3 [premise 4]: SUPPORTED merged cleanly in checkSight32LukeSpan
+  const splitLink3 = [
+    '## LINK 3: SUPPORTED',
+    '[L1] Luke 1:31: "thou shalt conceive in thy womb"',
+    '[L3] Luke 1:34: "seeing I know not a man"; Luke 1:39: "went into the hill country with haste"; Luke 1:42: "blessed [is] the fruit of thy womb"; Luke 1:43: "the mother of my Lord".',
+    '## LINK 3 [premise 4]: SUPPORTED',
+    '[L1] Matthew 1:18: "before they came together, she was found with child of the Holy Ghost."',
+    '[L3] Matthew 1:24: "took unto him his wife:"; Matthew 1:25: "And knew her not till she had brought forth her firstborn son:"; John 3:6: "that which is born of the Spirit is spirit."',
+    '[L4] Joseph knew Mary his wife within the espousal; of the Holy Ghost is the covenant-origin marker.',
+  ].join('\n');
+  assert.deepEqual(checkSight32LukeSpan(splitLink3, [32]), [], 'split LINK 3 sub-headers must merge with 0 false findings');
+
+  // 10d: Forward ref Matthew 1:19 followed by prose then reverse-cited quote (Matthew 1:20) yields to Matthew 1:20 MATCHES
+  const cr1 =
+    'Matthew 1:19 shows Joseph her husband; the angel then tells him "fear not to take unto thee Mary thy wife" (Matthew 1:20) and he "took unto him his wife" (Matthew 1:24).';
+  const kjvRows = [
+    { book: 'Matthew', chapter: 1, verse: 19, text: 'Then Joseph her husband, being a just man, and not willing to make her a publick example, was minded to put her away privily.' },
+    { book: 'Matthew', chapter: 1, verse: 20, text: 'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.' },
+    { book: 'Matthew', chapter: 1, verse: 24, text: 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:' },
+  ];
+  const citeRes = scanAndVerifyCitations(
+    { CR1: cr1 },
+    kjvRows,
+    [
+      { book: 'Matthew', chapter: 1, verse: 19, key: 'Matthew 1:19' },
+      { book: 'Matthew', chapter: 1, verse: 20, key: 'Matthew 1:20' },
+      { book: 'Matthew', chapter: 1, verse: 24, key: 'Matthew 1:24' },
+    ],
+  );
+  assert.equal(citeRes.mismatches, 0, `expected 0 false Matthew 1:19 mismatches, got: ${citeRes.citation_block}`);
+  assert.ok(citeRes.matches >= 2, `expected Matthew 1:20 & 1:24 MATCHES, got ${citeRes.matches}`);
+});
+
+// ============================================================================
+// WR-11 (BUG-TS15-11 / DECISION-TS15-1): Operator Four-Layer Alignment
+// ============================================================================
+
+test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and send-back prompts align on 1-scripture [L1], [L2]-of-[L1], [L3]-supporting; Triple-Copy Mirror Lock, draft patches, E-4L single-verse [L1] gate, and list-only layer telemetry all pass', () => {
+  // 1. Debater prompts: 0 multi-verse [L1] instructions remain; symmetric 1-scripture [L1] / [L2]-of-[L1] / [L3]-supporting
+  for (const [label, txt] of [
+    ['REV50_TEXTAUTH', REV50_TEXTAUTH],
+    ['REV50_LAYER', REV50_LAYER],
+    ['REV50_PROVE9', REV50_PROVE9],
+    ['REV50_ORACLE9', REV50_ORACLE9],
+    ['REV50_DEF_BURDEN', REV50_DEF_BURDEN],
+    ['REV50_CH_BURDEN', REV50_CH_BURDEN],
+    ['REV50_GUARDHOLD', REV50_GUARDHOLD],
+    ['REV50_DEF_R22', REV50_DEF_R22],
+    ['REV50_PROVE', REV50_PROVE],
+    ['REV49_ORACLE_HARDENING_DIRECTIVE', REV49_ORACLE_HARDENING_DIRECTIVE],
+  ] as const) {
+    assert.equal(txt.includes('another verse of its chapter'), false, `${label} must NOT retain old second-[L1] instruction`);
+    assert.equal(txt.includes('inside [L1] or [L3]'), false, `${label} must NOT retain old "inside [L1] or [L3]" instruction`);
+  }
+  assert.ok(REV50_LAYER.includes('[L1]=1 primary KJV scripture (one verse only'));
+  assert.ok(REV50_LAYER.includes('[L2]=Hebrew/Greek of that single [L1] scripture'));
+  assert.ok(REV50_LAYER.includes('[L3]=supporting scripture(s) (same chapter or other passages'));
+  assert.ok(REV50_PROVE9.includes('never stack multiple verses under [L1]'));
+  assert.ok(REV50_PROVE9.includes('it counts only when the word stands in that [L1] verse'));
+  assert.ok(REV50_PROVE9.includes('whether from the same chapter or another passage, as its support'));
+
+  const d4Oracle = buildRoundUserPrompt({
+    roundKey: 'D4',
+    topic: 'Test topic',
+    dpos: 'YES',
+    cpos: 'NO',
+    isOracle: true,
+    rounds: { DR3: 'Challenger link round.' },
+  });
+  const d4Plain = buildRoundUserPrompt({
+    roundKey: 'D4',
+    topic: 'Test topic',
+    dpos: 'YES',
+    cpos: 'NO',
+    isOracle: false,
+    rounds: { DR3: 'Challenger link round.' },
+  });
+  assert.ok(d4Oracle.includes('[L1] the single pressed verse ONLY (one scripture)'));
+  assert.equal(d4Oracle.includes('another verse of its chapter'), false);
+  assert.equal(d4Plain.includes('ANSWER AT THE PRESSED VERSE.'), false, 'plain defender D4 must still strip Oracle close anchor');
+
+  // 2. Judge, Posture, Enforcer, Reread & Send-Back prompts + Triple-Copy Mirror Lock + Rulings 382/383
+  const fourBullets =
+    '- [L1] The primary KJV scripture: ONE single KJV verse, quoted exactly with its book, chapter and verse (never stack multiple verses under [L1]).\n' +
+    "- [L2] Source language: the Hebrew or Greek word(s) behind THAT single [L1] verse (with Strong's number and lexicon meaning).\n" +
+    '- [L3] Supporting scripture: every further KJV verse quoted with its reference to support or contextualize [L1] (same chapter or other passages).\n' +
+    '- [L4] Inference: a conclusion drawn from at least two prior layers ([L1]-[L3]).';
+
+  for (const [label, txt] of [
+    ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
+    ['PANEL_POSTURE_PART2', PANEL_POSTURE_PART2],
+    ['INTAKE_POSTURE_PART2', INTAKE_POSTURE_PART2],
+    ['POSTURE_PROMPT', POSTURE_PROMPT],
+    ['JUDGE_ENFORCER_JAGR', JUDGE_ENFORCER_JAGR],
+  ] as const) {
+    assert.ok(txt.includes(fourBullets), `${label} must carry exact synchronized four-layer bullets`);
+  }
+  assert.ok(PANEL_JUDGE_SYS_BASE.includes('ONE single quoted KJV verse given with its book, chapter and verse is [L1]'));
+  assert.ok(ENFORCER_FOLLOWUP_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures.'));
+  assert.ok(JUDGE_ENFORCER_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures.'));
+  assert.ok(JUDGE_ENFORCER_USER_ROLE_REMINDER.includes('[L1] one primary KJV scripture, [L2] Hebrew/Greek of that single [L1] verse & full gloss, [L3] supporting scriptures across the record'));
+  assert.ok(JUDGE_ENFORCER_RULES.includes('Put only ONE scripture in [L1]; place every additional supporting verse (same chapter or other passages) in [L3].'));
+  assert.ok(REREAD_HEAD.includes('[L1] one primary verse with quoted KJV words'));
+  const sbPrompt = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-COL', reason: 'sample' }]);
+  assert.ok(sbPrompt.includes('Keep [L1] strictly to one primary KJV verse'));
+
+  // Draft rulebook patch anchor stays 100% intact
+  const draftPatched = applyDraftRulebookPatches(`${PANEL_METHOD_TOP}\n\n${PANEL_JUDGE_SYS_BASE}`);
+  assert.ok(draftPatched.includes('SUPPLIED WORDS:') && draftPatched.includes('PARTIAL-3:'));
+
+  // Rulings 382/383 strict neutrality on ALL panel/enforcer prompts
+  const leakRe = /\b(?:DG-(?!61\b)\d+|Sight\s+\d+|kb_sights|kb_conclusions|GUARD\s+HOLD|Joseph|Mary|David|almah|synerchomai)\b/i;
+  for (const [label, txt] of [
+    ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
+    ['PANEL_JUDGE_SYS_BASE', PANEL_JUDGE_SYS_BASE],
+    ['PANEL_POSTURE_PART2', PANEL_POSTURE_PART2],
+    ['JUDGE_ENFORCER_SYS', JUDGE_ENFORCER_SYS],
+    ['JUDGE_ENFORCER_JAGR', JUDGE_ENFORCER_JAGR],
+    ['JUDGE_ENFORCER_USER_ROLE_REMINDER', JUDGE_ENFORCER_USER_ROLE_REMINDER],
+    ['JUDGE_ENFORCER_RULES', JUDGE_ENFORCER_RULES],
+    ['REREAD_HEAD', REREAD_HEAD],
+    ['sbPrompt', sbPrompt],
+  ] as const) {
+    assert.equal(leakRe.test(txt), false, `Rulings 382/383 violation in ${label}`);
+  }
+
+  // 3. Code enforcement: checkEnforcerFourLayerDisagree rejects multi-scripture [L1] and accepts single-scripture [L1]
+  const roundsText =
+    '[CR1]\nMatthew 1:18 "before they came together, she was found with child"\nMatthew 1:24 "took unto him his wife"\nActs 21:22 "the multitude must needs come together"';
+  const kjvMap = new Map<string, string>([
+    ['matthew 1:18', 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'],
+    ['matthew 1:24', 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:'],
+    ['acts 21:22', 'What is it therefore? the multitude must needs come together: for they will hear that thou art come.'],
+  ]);
+  const multiL1 = checkEnforcerFourLayerDisagree(
+    '[L1] Matthew 1:18 "before they came together" and Matthew 1:24 "took unto him his wife" | [L3] Acts 21:22 "the multitude must needs come together" | [L4] both verses stand together so the adverse break does not follow.',
+    'E-COL',
+    roundsText,
+    kjvMap,
+  );
+  assert.equal(multiL1.ok, false, 'multi-verse [L1] enforcer DISAGREE must be HELD');
+  assert.ok(multiL1.missing.some(m => m.includes('[L1] carries multiple scriptures')));
+
+  const singleL1 = checkEnforcerFourLayerDisagree(
+    '[L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:24 "took unto him his wife" and Acts 21:22 "the multitude must needs come together" | [L4] the supporting verses show coming together under one roof so the break does not follow.',
+    'E-COL',
+    roundsText,
+    kjvMap,
+  );
+  assert.equal(singleL1.ok, true, `single-verse [L1] + multi-verse [L3] must PASS: ${singleL1.reason}`);
+
+  // 4. List-only Layer Form Telemetry (symmetric across debaters, zero retries/evictions)
+  const badDebaterRound = [
+    '## ANSWER: Luke 1:34 -- D4 --',
+    '[L1] Luke 1:34-37: "How shall this be, seeing I know not a man?"',
+    '[L1] Luke 1:35: "The Holy Ghost shall come upon thee"',
+    '[L2] ginosko (G1097): to know.',
+    '[L3] Genesis 18:14: "Is any thing too hard for the LORD?"',
+    '[L4] Footed inference.',
+  ].join('\n');
+  const badTel = auditLayerFormTelemetry(badDebaterRound);
+  assert.equal(badTel.total_l1_lines, 2);
+  assert.equal(badTel.multi_verse_l1_lines, 1);
+  assert.equal(badTel.stacked_l1_lines, 1);
+
+  const goodDebaterRound = [
+    '## ANSWER: Luke 1:34 -- D4 --',
+    '[L1] Luke 1:34: "How shall this be, seeing I know not a man?"',
+    '[L2] ginosko (G1097): to know.',
+    '[L3] Luke 1:35: "The Holy Ghost shall come upon thee"',
+    '[L3] Genesis 18:14: "Is any thing too hard for the LORD?"',
+    '[L4] Footed inference.',
+  ].join('\n');
+  const goodTel = auditLayerFormTelemetry(goodDebaterRound);
+  assert.equal(goodTel.total_l1_lines, 1);
+  assert.equal(goodTel.multi_verse_l1_lines, 0);
+  assert.equal(goodTel.stacked_l1_lines, 0);
+});
+
+// ============================================================================
+// WR-12: Optional Live Run 15 On-Disk Archive Replay (`inputs/run_ts15/*`)
+// ============================================================================
+
+test('WR-12: Real Run 15 archive replay verifies BUG-TS15-1, 2, 3, 4, 5, 6, 8, 9, 10c empirically on stored files', { skip: !HAVE_RUN15 }, () => {
+  const read15 = (name: string) => fs.readFileSync(path.join(RUN15_DIR, name), 'utf8');
+  const engineR1 = read15('engine_r1.txt');
+  const engineR2 = read15('engine_r2.txt');
+  const engineR3 = read15('engine_r3.txt');
+  const defenderR4 = read15('defender_r4.txt');
+  const claudeR1 = read15('claude_r1.txt');
+  const claudeR2 = read15('claude_r2.txt');
+  const challengerR3 = read15('challenger_r3.txt');
+  const challengerR4 = read15('challenger_r4.txt');
+  const removedSeatText = read15('removed_qwen4max.txt');
+  const synthText = read15('synthesis.txt');
+
+  // BUG-TS15-1: 0 false E-KSC on real Run 15 P1..P6-prefixed removed seat
+  const sck = scanSck624SelfCheck(removedSeatText);
+  assert.equal(sck.filter(x => x.rule === 'E-KSC').length, 0);
+
+  // BUG-TS15-8: strips no-op superseded broken summary on L12 of real Run 15 removed seat
+  const opened = syncOpeningVerdictProse(removedSeatText, 'BROKEN', 'BROKEN');
+  assert.ok(opened.text.includes('VERDICT SUMMARY: BROKEN\n') || opened.text.includes('VERDICT SUMMARY: BROKEN'));
+  assert.equal(opened.text.includes('(superseded original broken summary after recompute'), false);
+
+  // BUG-TS15-2a & 2b: 0 phantom Defender grants on real defender_r4 + PASS on real challenger_r4 C4G
+  // Note operational_doc s27 crossed columns: claude_r1=CR1, claude_r2=CR2, engine_r3=CR3, defender_r4=CR4
+  const defR4Grants = harvestSideGrants([['CR4', defenderR4]]);
+  assert.equal(defR4Grants.length, 0);
+  const allDefGrants = harvestSideGrants([
+    ['CR1', claudeR1],
+    ['CR2', claudeR2],
+    ['CR3', engineR3],
+    ['CR4', defenderR4],
+  ]);
+  const c4g = checkC4Grants(challengerR4, allDefGrants, {
+    CR1: claudeR1,
+    CR2: claudeR2,
+    CR3: engineR3,
+    CR4: defenderR4,
+  });
+  assert.equal(c4g.pass, true);
+
+  // BUG-TS15-6: 0 phantom G1..G7 Strong's tags in real challenger_r4
+  const dr4Strongs = extractStrongsFromTexts([challengerR4]);
+  for (let n = 1; n <= 7; n++) {
+    assert.equal(dr4Strongs.includes(`G${n}`), false, `phantom grant label G${n} leaked into DR4 Strongs`);
+  }
+
+  // BUG-TS15-9: 0 false S-I on real Run 15 synthesis.txt (while preserving real S-C!)
+  const synRes = auditSynthesisChecksSK(
+    synthText,
+    {
+      CR1: claudeR1,
+      DR1: engineR1,
+      CR2: claudeR2,
+      DR2: engineR2,
+      CR3: engineR3,
+      DR3: challengerR3,
+      CR4: defenderR4,
+      DR4: challengerR4,
+    },
+    'defender',
+  );
+  assert.equal(synRes.checks.some(c => c.includes('S-I')), false, `unexpected S-I FP on Run 15 synthesis: ${JSON.stringify(synRes.checks)}`);
+
+  // BUG-TS15-10c: split LINK 3 sub-headers merge cleanly -> 0 missing Luke span refs on real Run 15 engine_r3
+  const spanFindings = checkSight32LukeSpan(engineR3, [32]);
+  assert.equal(
+    spanFindings.every(f => f.missing_refs.length === 0),
+    true,
+    `split LINK 3 sub-headers must produce 0 missing Luke span refs, got ${JSON.stringify(spanFindings)}`,
+  );
+});

@@ -3014,6 +3014,7 @@ export function evaluateCureReplySubstance(
   };
 
   const results: CureSubstanceItemResult[] = [];
+  const usedKs3LineIdxs = new Set<number>();
   const enforcedLiveCount = (items || []).filter(
     it => Boolean(it && it.trial_skipped !== true && enfLive(it)),
   ).length;
@@ -3088,13 +3089,68 @@ export function evaluateCureReplySubstance(
       return null;
     };
 
-    const rawRespLine = matchedBlock
+    // Wave R (`BUG-TS15-2`): match unprefixed `OUT-OF-ROUND CONCESSIONS` cure lines
+    // (`CHALLENGER | [DR4] | "..." -- TOUCHES NO LINK: ...`, Run 15 row `78731`) for `K-S3`,
+    // preferring unused lines whose quoted words overlap `item.line`, and NEVER letting a
+    // `RULING -- D<n> -- STANDS` line steal a `K-S3` fallback match.
+    const findKs3MatchedLine = (): string | null => {
+      if (rule !== 'K-S3') return null;
+      const itemWords = new Set(
+        normWords(String(item?.line || ''))
+          .split(' ')
+          .filter(w => w.length >= 4 && !/^(?:defender|challenger|grant|grants|that|this|with|from|into|have|been|were|which)$/.test(w)),
+      );
+      const ks3TargetSide = /\bCHALLENGER\b/i.test(normPairKey)
+        ? 'CHALLENGER'
+        : /\bDEFENDER\b/i.test(normPairKey)
+          ? 'DEFENDER'
+          : '';
+      const ks3TargetRound = (normPairKey.match(/\b((?:CR|DR)[1-4])\b/i) || [])[1]?.toUpperCase() || '';
+      const candidates: Array<{ li: number; l: string; score: number }> = [];
+      for (let li = 0; li < rawIndexedLines.length; li++) {
+        const l = rawIndexedLines[li];
+        if (!l || /^RULING\b/i.test(l)) continue;
+        if (isLineOwnedByOtherCureRule(li, rule, multilineBlocks)) continue;
+        if (!matchCureResponseRule(l, rule)) continue;
+        const isOorShape = /^(?:(?:K-S3\b[^:\n]*:\s*)?(?:CURED\s*(?:--|:)\s*)?)?(?:DEFENDER|CHALLENGER)\s*\|\s*\[?(?:CR|DR)[1-4]\]?\s*\|/i.test(l);
+        const isKs3AnswerShape = /\b(?:TOUCHES\s+NO\s+LINK|COUNTED|NOT\s+HELD)\b/i.test(l);
+        if (!isOorShape && !isKs3AnswerShape) continue;
+        if (ks3TargetSide && /^(?:DEFENDER|CHALLENGER)\s*\|/i.test(l) && !new RegExp(`^${ks3TargetSide}\\s*\\|`, 'i').test(l)) {
+          continue;
+        }
+        if (ks3TargetRound && /\[\s*(?:CR|DR)[1-4]\s*\]/i.test(l) && !new RegExp(`\\[?${ks3TargetRound}\\]?`, 'i').test(l)) {
+          continue;
+        }
+        const lw = new Set(normWords(l).split(' ').filter(w => w.length >= 4));
+        let overlap = 0;
+        for (const w of itemWords) if (lw.has(w)) overlap++;
+        const explicitKs3Bonus = /\bK-S3\b/i.test(l) ? 2 : 0;
+        const unusedBonus = usedKs3LineIdxs.has(li) ? 0 : 100;
+        const oorBonus = isOorShape ? 5 : 0;
+        candidates.push({ li, l, score: unusedBonus + overlap * 10 + oorBonus + explicitKs3Bonus });
+      }
+      if (candidates.length === 0) return null;
+      candidates.sort((a, b) => b.score - a.score || a.li - b.li);
+      usedKs3LineIdxs.add(candidates[0].li);
+      return candidates[0].l;
+    };
+
+    const ks3MatchedLine = findKs3MatchedLine();
+
+    const rawRespLine = ks3MatchedLine
+      ? ks3MatchedLine
+      : matchedBlock
       ? combineMultilineBlock(matchedBlock)
       : findScopedLine(
-          l => matchCureResponseRule(l, rule) && Boolean(normPairKey) && normCurePairCompare(l).includes(normPairKey),
+          l =>
+            !(rule === 'K-S3' && /^RULING\b/i.test(l)) &&
+            matchCureResponseRule(l, rule) &&
+            Boolean(normPairKey) &&
+            normCurePairCompare(l).includes(normPairKey),
         ) ||
         findScopedLine(
           l =>
+            !(rule === 'K-S3' && /^RULING\b/i.test(l)) &&
             matchCureResponseRule(l, rule) &&
             /^(?:RESTATED|RETRACTED|CHANGE\s+TO|FORCED|CORRECTED|STATEMENT|RESPONSE|RULING|CONTRADICTION|NOT\s+HELD|PRESSED|COUNTED|TOUCHES\s+NO\s+LINK|STANDS\s+WITHOUT\s+IT|CONCEDED|REASSERTED|REFERENCE)/i.test(
               l,
@@ -3528,10 +3584,10 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // K-G4 / K-F / K-FF / K-FC (LIB[1179..1192] + Wave L BUG-TS9-MULTILINE-CURE pair check)
+    // K-G4 / K-F / K-FF / K-FC (LIB[1179..1192] + Wave L BUG-TS9-MULTILINE-CURE pair check + Wave R BUG-TS15-3)
     if (rule === 'K-G4' || rule === 'K-F' || rule === 'K-FF' || rule === 'K-FC') {
       const forcedPairMatches = [
-        ...activeLine.matchAll(/\bFORCED(?:\s*\([^)]*\))?\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b/gi),
+        ...activeLine.matchAll(/\b(?:FORCED|PRESSED)(?:\s*\([^)]*\))?\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b/gi),
       ].map(m => normCurePairCompare(m[1]));
       const forcedPairOk =
         !/^D\d+\s+VS\s+C\d+$/i.test(normPairKey) ||
@@ -3544,6 +3600,15 @@ export function evaluateCureReplySubstance(
         /\bANSWER\s*\[/i.test(activeLine) &&
         (rule !== 'K-FC' || /\bCARRIED\s+BY\b/i.test(activeLine)) &&
         (rule !== 'K-FF' || /\bFAILS\s*:\s*["\u201c]/i.test(activeLine));
+      // Wave R (`BUG-TS15-3`): accept `K-F` `CURED -- PRESSED: <pair> ... -- MEANS [...]: ... -- ANSWER [...]: ... -- FAILS: ...`
+      // ONLY when `forcedPairOk` passes (still rejecting pair typos like `D5 vs C6` for `D4 vs C6`, Run 15 `spark 78694/78695`).
+      const hasPressedForced =
+        rule === 'K-F' &&
+        forcedPairOk &&
+        /\bPRESSED\s*:/i.test(activeLine) &&
+        /\bMEANS\s*\[/i.test(activeLine) &&
+        /\bANSWER\s*\[/i.test(activeLine) &&
+        /\bFAILS\s*:/i.test(activeLine);
       const downgraded = /\b(?:STANDS|UNDERDETERMINED)\b/i.test(activeLine) && !/\bLINK\s+BROKEN\b/i.test(activeLine);
       const hasPressedLine =
         /^PRESSED\s*:/i.test(activeLine) ||
@@ -3553,13 +3618,13 @@ export function evaluateCureReplySubstance(
         hasPressedLine &&
         /\[(?:CR[1-3]|DR[1-2])\]/i.test(activeLine) &&
         extractQuotes(activeLine).length > 0;
-      const ok = hasForced || downgraded || hasPressed;
+      const ok = hasForced || hasPressedForced || downgraded || hasPressed;
       results.push({
         rule,
         link,
         status: ok ? 'CURED' : 'UNCURED',
         why: ok
-          ? `CURED (${rule}): ${hasForced ? 'supplied valid FORCED line' : hasPressed ? 'supplied PRESSED quote' : 'regraded off LINK BROKEN'}`
+          ? `CURED (${rule}): ${hasForced || hasPressedForced ? 'supplied valid FORCED line' : hasPressed ? 'supplied PRESSED quote' : 'regraded off LINK BROKEN'}`
           : !forcedPairOk
             ? `${rule} FORCED line addresses wrong pair (${forcedPairMatches[0]} instead of ${link})`
             : `${rule} reply lacks complete FORCED line (MEANS/ANSWER/FAILS), PRESSED quote, or regrade`,
@@ -4193,16 +4258,20 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // P0-S3-3: Explicit cure handlers for K-FCR3 (LIB[701] mlsCure), K-U, K-P (LIB[919,959]), K-R (LIB[1009]), and E-B7
+    // P0-S3-3 + Wave R (`BUG-TS15-3`): Explicit cure handlers for K-FCR3 (LIB[701] mlsCure), K-U, K-P, K-R, and E-B7
     if (rule === 'K-FCR3') {
       const ml = mlsCure(item, txt);
       if (ml) {
         results.push({ rule, link, status: ml.st, why: ml.why, silent: false, trial_skipped: false, response_line: ml.line || activeLine, retracted: false });
         continue;
       }
+      const citesR4Answer =
+        /\[(?:CR4|DR4)\]/i.test(activeLine) &&
+        (/\b(?:cites?|quoted?)\b|##\s*ANSWER\b|\bANSWER\s*:/i.test(activeLine) || extractQuotes(activeLine).length > 0);
       const ok =
-        /\b(?:RESTATED|CHANGE\s+TO|NOT\s+HELD|FORCED)\b/i.test(activeLine) &&
-        (/\[(CR4|DR4)\]/i.test(activeLine) || /\bNOT\s+HELD\b/i.test(activeLine) || extractQuotes(activeLine).length > 0);
+        (/\b(?:RESTATED|CHANGE\s+TO|NOT\s+HELD|FORCED)\b/i.test(activeLine) &&
+          (/\[(CR4|DR4)\]/i.test(activeLine) || /\bNOT\s+HELD\b/i.test(activeLine) || extractQuotes(activeLine).length > 0)) ||
+        citesR4Answer;
       results.push({
         rule,
         link,
