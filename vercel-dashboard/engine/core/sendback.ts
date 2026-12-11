@@ -323,25 +323,39 @@ export function syncResultTrailerLine(
 }
 
 /**
- * Wave M (`BUG-TS11-GATE-STALE-LINES` / `sol 1398` D3-D6) + Wave N (`BUG-TS12-3` / `sol 1401` L27):
+ * Wave M (`BUG-TS11-GATE-STALE-LINES` / `sol 1398` D3-D6) + Wave N (`BUG-TS12-3` / `sol 1401` L27)
+ * + Wave Q (`BUG-TS14-1` / `sol 1407` L25/27/28/29):
  * When a judge emits a collision line carrying two or more `GROUND:` markers (dashed `-- GROUND:`,
- * piped `| GROUND:`, or sentence-initial `. GROUND:`), preserve 100% of the judge's prose verbatim
- * while collapsing each subsequent duplicate `GROUND:` separator into `; ` (or ` ` after terminal
- * punctuation).
+ * piped `| GROUND:`, or sentence-initial `. GROUND:`, with optional markdown emphasis or closing
+ * quotes/brackets before `GROUND:`), preserve 100% of the judge's prose verbatim while collapsing
+ * each subsequent duplicate `GROUND:` separator into `; ` (or ` ` after terminal punctuation).
  */
 export function collapseDuplicateGroundMarkers(line: string): string {
   const s = String(line || '');
   if (!/\bD\d+\s+vs\.?\s+C\d+\b/i.test(s)) return s;
   let seen = 0;
   return s.replace(
-    /(\s*)(?:(?:--|\u2014|\u2013|\|)\s*GROUND\s*:\s*|(?<=[.;:!?])\s+GROUND\s*:\s*)/gi,
+    /(\s*)(?:(?:--|\u2014|\u2013|\|)\s*[*_`]*GROUND[*_`]*\s*:[*_`]*\s*|(?<=[.;:!?]["'\u201d\u2019)\]]?)\s+[*_`]*GROUND[*_`]*\s*:[*_`]*\s*)/gi,
     (match, _ws, offset: number, full: string) => {
       seen++;
       if (seen === 1) return match;
       const before = full.slice(0, offset).trimEnd();
-      return /[.;:!?]$/.test(before) ? ' ' : '; ';
+      return /[.;:!?]["'\u201d\u2019)\]]?$/.test(before) ? ' ' : '; ';
     },
   );
+}
+
+/**
+ * Wave Q (`BUG-TS14-1`): idempotent full-text sweep collapsing duplicate `GROUND:` markers on every
+ * non-`[AUDIT` collision line (including untouched pass-1 lines and non-`CHANGE TO:` `K-SU` cures).
+ */
+export function sweepDuplicateGroundMarkersInText(text: string): string {
+  const raw = String(text || '');
+  if (!raw || !/GROUND\s*:/i.test(raw)) return raw;
+  return raw
+    .split('\n')
+    .map(ln => (/^\s*\[AUDIT\b/i.test(ln) ? ln : collapseDuplicateGroundMarkers(ln)))
+    .join('\n');
 }
 
 /**

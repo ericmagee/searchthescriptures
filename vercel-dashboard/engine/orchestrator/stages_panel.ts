@@ -61,7 +61,7 @@ import {
 } from '../core/qr_and_contradiction.ts';
 import { REV49_ASK517_STANDING_RULE } from '../core/prompt_rules.ts';
 import { routeBatchRestItem } from '../core/r398.ts';
-import { parseSendBackReply, type SendBackItemSpec } from '../core/sendback.ts';
+import { parseSendBackReply, sweepDuplicateGroundMarkersInText, type SendBackItemSpec } from '../core/sendback.ts';
 import { md5Hex } from '../core/text_utils.ts';
 import { runEs2Adjudicate, runResendBuild, type EnforcerBuildBatch } from '../handlers/enforcer_resend.ts';
 import { collectPanelEmptyRetries, planPanelEmptyRetries } from '../handlers/panel_empty_retry.ts';
@@ -908,7 +908,9 @@ export function applyErt386AndCpdSync(
 ): JudgeSeatOutcome {
   if (outcome.removed || !outcome.raw_text) return outcome;
   const marks = [...(outcome.audit_marks || [])].filter(m => !m.includes('AUDIT v61: ENGINE RESULT'));
-  const raw = String(outcome.raw_text || '');
+  // Wave Q (`BUG-TS14-1`): sweep untouched pass-1 / K-SU collision lines so 0 duplicate `GROUND:`
+  // markers ever survive into `debate_judgments`.
+  const raw = sweepDuplicateGroundMarkersInText(String(outcome.raw_text || ''));
   // Wave B v2 (`WALL-14689`/`WALL-14690` `(a)`): derive standing from counts + L_eff before ert386
   // so soft E-GCA(b) stale standing (e.g. row 1354 sol) never corrupts rd386 or saved standings.
   const derivedDefStanding =

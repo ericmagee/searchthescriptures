@@ -119,6 +119,7 @@ import {
   sendBackRecordLabel,
   shouldInjectAssumeSendBack,
   shouldSkipCollisionForCloseCon,
+  sweepDuplicateGroundMarkersInText,
   syncAppliedPairMentions,
   syncDefenderKeystoneCard,
   syncKeystoneRulingCard,
@@ -429,7 +430,7 @@ export function runCureEvaluate(
 
   if (filtered.skipLlm || cureReplyText === null) {
     const graded = filtered.allItems.map(it => {
-      const short = evaluateTrialSkippedCureItem(it, flags.cure_trial_resend);
+      const short = evaluateTrialSkippedCureItem(it, flags.cure_trial_resend, filtered.liveItems.length);
       return short.handled ? { ...it, ...short } : it;
     });
     const uncured = enfUncured(graded);
@@ -1751,10 +1752,84 @@ export const STALE_TAIL_CONCESSIVE_RE = /\b(?:does|do|did)\s+not\s+(?:change|alt
 export const STALE_TAIL_NO_SUBJECT_NEGATION_RE = /\b(?:no|nothing)\s+(?:[\w-]+\s+){0,6}?(?:breaks?|fails?)\b/i;
 /** Wave L Item 7: spelled-out UNEXHIBITED/CONCEDED grade count on a CHAIN MARK line. */
 export const STALE_TAIL_GRADE_COUNT_RE =
-  /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)\b/i;
-/** Wave P (`BUG-TS13-2`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute. */
+  /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)|(?:[a-z-]+\s+){0,2}(?:grades?|premises?|links?)\s+(?:are|is|were|was|remain|remains|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:UNEXHIBITED|CONCEDED))\b/i;
+/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute (including predicate `C6's routing step is unexhibited` and `premises are unexhibited`). */
 export const STALE_TAIL_ZERO_CONCEDED_PROSE_RE =
-  /\b(?:(?:premise|link|gap)\s+(?:is|was|remains)\s+counted(?:\s+as)?\s+(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above)\b/i;
+  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above)\b/i;
+
+export interface ChangedAnswerCheckDelta {
+  side: 'DEF' | 'CHAL';
+  verse: string;
+  old_grade: 'MEETS' | 'MISSES' | 'FAILS';
+  new_grade: 'MEETS' | 'MISSES' | 'FAILS';
+  delta_meets: number;
+  /** Optional nearest same-side `ANSWER CHECK:` verses around this line for block-aware per-point routing. */
+  neighbor_verses?: string[];
+}
+
+/**
+ * Wave Q (`BUG-TS14-2`): detects `ANSWER CHECK:` lines whose grade (`MEETS`/`MISSES`/`FAILS`)
+ * changed between `beforeText` and `afterText` (e.g. after `E-ANS` send-back or Gate edits),
+ * returning exact side + verse + `delta_meets` (`+1` / `-1`) + neighbor verses for Step `5c` tally sync.
+ */
+export function collectChangedAnswerChecksBetweenTexts(
+  beforeText: string,
+  afterText: string,
+): ChangedAnswerCheckDelta[] {
+  const parseLines = (
+    txt: string,
+  ): Array<{ side: 'DEF' | 'CHAL'; verse: string; grade: 'MEETS' | 'MISSES' | 'FAILS' }> => {
+    const out: Array<{ side: 'DEF' | 'CHAL'; verse: string; grade: 'MEETS' | 'MISSES' | 'FAILS' }> = [];
+    for (const rawL of String(txt || '').split('\n')) {
+      const cl = rawL
+        .replace(/[*_`]+/g, '')
+        .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+        .trim();
+      if (!/^ANSWER\s+CHECK\s*:/i.test(cl)) continue;
+      const sm =
+        cl.match(/\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]/i) ||
+        cl.match(/(?:--|\u2014|\u2013)\s*(CR|DR)[1-4]\b/i);
+      if (!sm) continue;
+      const gm = cl.match(/(?:--|\u2014|\u2013)\s*(MEETS|MISSES|FAILS)\b/i);
+      if (!gm) continue;
+      const vm = cl.match(/^ANSWER\s+CHECK\s*:\s*(.+?)\s*(?:--|\u2014|\u2013)/i);
+      const side: 'DEF' | 'CHAL' = /^CR/i.test(sm[1]) ? 'DEF' : 'CHAL';
+      const grade = gm[1].toUpperCase() as 'MEETS' | 'MISSES' | 'FAILS';
+      out.push({ side, verse: (vm ? vm[1] : '').trim(), grade });
+    }
+    return out;
+  };
+  const before = parseLines(beforeText);
+  const after = parseLines(afterText);
+  const deltas: ChangedAnswerCheckDelta[] = [];
+  for (const side of ['DEF', 'CHAL'] as const) {
+    const bSide = before.filter(x => x.side === side);
+    const aSide = after.filter(x => x.side === side);
+    const len = Math.min(bSide.length, aSide.length);
+    for (let i = 0; i < len; i++) {
+      const oldG = bSide[i].grade;
+      const newG = aSide[i].grade;
+      if (oldG === newG) continue;
+      const deltaMeets = (newG === 'MEETS' ? 1 : 0) - (oldG === 'MEETS' ? 1 : 0);
+      if (deltaMeets !== 0) {
+        const neighbors: string[] = [];
+        for (let d = 1; d <= 4; d++) {
+          if (i - d >= 0 && aSide[i - d].verse) neighbors.push(aSide[i - d].verse);
+          if (i + d < aSide.length && aSide[i + d].verse) neighbors.push(aSide[i + d].verse);
+        }
+        deltas.push({
+          side,
+          verse: aSide[i].verse || bSide[i].verse,
+          old_grade: oldG,
+          new_grade: newG,
+          delta_meets: deltaMeets,
+          neighbor_verses: neighbors,
+        });
+      }
+    }
+  }
+  return deltas;
+}
 
 const STALE_TAIL_COUNT_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -1796,9 +1871,13 @@ export function syncPostSendBackJudgmentLines(
     syncStandingAndResult?: boolean;
     /** Wave N (`BUG-TS12-1`): true when send-back or Gate changed `WHICH HOLDS` so Step `5c` syncs `FINAL`. */
     whichHoldsChanged?: boolean;
+    /** Wave Q (`BUG-TS14-2`): `ANSWER CHECK:` lines whose `MEETS`/`MISSES`/`FAILS` grade changed in this step. */
+    changedAnswerChecks?: ChangedAnswerCheckDelta[];
   },
 ): PostSendBackSyncResult {
-  let text = String(rawText || '');
+  // Wave Q (`BUG-TS14-1`): sweep untouched pass-1 / K-SU collision lines so 0 duplicate `GROUND:`
+  // markers survive post-send-back sync.
+  let text = sweepDuplicateGroundMarkersInText(String(rawText || ''));
   let textLines = text.split('\n');
   let updatedCards = 0;
   let retractedForced = 0;
@@ -2259,7 +2338,7 @@ export function syncPostSendBackJudgmentLines(
       const hasWholeChainExcluded =
         /\b(?:(?:the\s+)?chain\s+is\s+)?excluded\s+at\s+(?:its|the)\s+collisions?\b/i.test(cl);
       const hasFailVerb =
-        /\b(?:breaks?(?:\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?)?|is\s+broken|broken\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?|loses?\s+on|fails?\s+on|fit\s+fails?|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}(?:collisions?|pressed\s+rows?)|proposed\s+proof\s+fails?)\b/i.test(
+        /\b(?:breaks?(?:\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?)?|is\s+broken|broken\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?|loses?\s+on|fails?\s+on|fit\s+fails?|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}(?:collisions?|pressed\s+rows?)|proposed\s+proof\s+fails?|both\s+fail|is\s+not\s+fitted\s+to)\b/i.test(
           cl,
         ) ||
         hasWholeChainExcluded ||
@@ -2338,7 +2417,9 @@ export function syncPostSendBackJudgmentLines(
         for (const cl of clauses) {
           if (!STALE_TAIL_ZERO_CONCEDED_PROSE_RE.test(cl)) continue;
           if (
-            /\b(?:not\s+counted|(?:no|zero|neither)\b[^.;\n]{0,30}\bcounted)\b/i.test(cl)
+            /\b(?:not\s+(?:counted|unexhibited|conceded)|(?:no|zero|neither|none(?:\s+of)?)\b[^.;\n]{0,35}\b(?:counted|unexhibited|conceded))\b/i.test(
+              cl,
+            )
           ) {
             continue;
           }
@@ -2357,6 +2438,52 @@ export function syncPostSendBackJudgmentLines(
     return `${line.trimEnd()} [superseded after send-back recompute (pkgRCD): ${parts.join('; ')}]`;
   };
 
+  // 3a. Wave Q (`WALL-15175 2d`): sync stale `RULING -- KEYSTONE D<n>` cards BEFORE Step `3b`
+  //     so `RULING -- keystone D6 -- STANDS (derived by the engine from KEYSTONE)` has its
+  //     header & `APPLIED:` synced first AND Step `3b` immediately supersedes any stale `CLAIM:`
+  //     line (e.g. `qwen4max 1406 L131`: `"and both fail."`) on the very first sync pass.
+  text = textLines.join('\n');
+  const keystoneLineEarly = textLines.find(l => /^\s*[*_`]*KEYSTONE\s*:/i.test(l));
+  const kmEarly = keystoneLineEarly
+    ?.replace(/[*_`]+/g, '')
+    .trim()
+    .match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
+  if (kmEarly && (kmEarly[2].toUpperCase() === 'STANDS' || kmEarly[2].toUpperCase() === 'BROKEN')) {
+    const syncedKey = syncKeystoneRulingCard(
+      text,
+      kmEarly[1].toUpperCase(),
+      kmEarly[2].toUpperCase() as 'STANDS' | 'BROKEN',
+    );
+    if (syncedKey !== text) {
+      text = syncedKey;
+      textLines = text.split('\n');
+      keystoneCardSynced = true;
+      updatedCards++;
+      if (kmEarly[2].toUpperCase() === 'STANDS') movedLinks.add(kmEarly[1].toUpperCase());
+    }
+  }
+
+  // Defensive pass (`WALL-15175 2d`): ensure any already-recomputed `(pkgRCD)` or
+  // `(derived by the engine from KEYSTONE)` non-adverse `RULING` card whose `APPLIED:` line
+  // still lacks `[superseded after send-back recompute ...]` gets prefix-marked idempotently.
+  for (let idx = 0; idx < textLines.length; idx++) {
+    const clean = textLines[idx].replace(/[*_`]+/g, '').trim();
+    const rh = clean.match(
+      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)\s*(.+?)\s*(?:--|\u2014|\u2013)\s*(UNDERDETERMINED|STANDS|SPARED)\s*\((?:pkgRCD|derived\s+by\s+the\s+engine\s+from\s+KEYSTONE)\)/i,
+    );
+    if (!rh) continue;
+    const targetGrade = rh[2].toUpperCase();
+    for (let j = idx + 1; j < textLines.length && j <= idx + 8; j++) {
+      const alClean = textLines[j].replace(/[*_`]+/g, '').trim();
+      if (!alClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(textLines[j])) break;
+      if (/^APPLIED\s*:/i.test(alClean) && !/\[superseded\s+after\s+send-back\s+recompute/i.test(alClean)) {
+        syncCardAppliedLine(idx, targetGrade);
+        updatedCards++;
+        break;
+      }
+    }
+  }
+
   for (let idx = 0; idx < textLines.length; idx++) {
     const raw = textLines[idx];
     const clean = raw.replace(/[*_`]+/g, '').trim();
@@ -2370,11 +2497,11 @@ export function syncPostSendBackJudgmentLines(
     } else if (/^RESULT\s*:/i.test(clean)) {
       sideForTail = 'BOTH';
     } else if (
-      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)\s*KEYSTONE\b.*(?:--|\u2014|\u2013)\s*STANDS\b/i.test(
+      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)[^\n]*\bKEYSTONE\b.*(?:--|\u2014|\u2013)\s*(?:STANDS|UNDERDETERMINED)\b/i.test(
         clean,
       )
     ) {
-      const rKeyM = clean.match(/RULING\s*(?:--|\u2014|\u2013|:)\s*KEYSTONE\s+(D\d+)\b/i);
+      const rKeyM = clean.match(/\bKEYSTONE\s+(D\d+)\b/i);
       const rKeyId = rKeyM ? rKeyM[1].toUpperCase() : undefined;
       for (let j = idx + 1; j < textLines.length && j <= idx + 5; j++) {
         const subClean = textLines[j].replace(/[*_`]+/g, '').trim();
@@ -2407,7 +2534,7 @@ export function syncPostSendBackJudgmentLines(
 
   text = textLines.join('\n');
 
-  // 4. Sync stale RULING -- KEYSTONE D<n> card against KEYSTONE line
+  // 4. Re-verify stale RULING -- KEYSTONE D<n> card against KEYSTONE line (idempotent)
   const keystoneLine = textLines.find(l => /^\s*[*_`]*KEYSTONE\s*:/i.test(l));
   const km = keystoneLine
     ?.replace(/[*_`]+/g, '')
@@ -2557,12 +2684,16 @@ export function syncPostSendBackJudgmentLines(
       l,
     ),
   );
+  const changedAnswerChecks = Array.isArray(opts?.changedAnswerChecks)
+    ? opts.changedAnswerChecks.filter(x => x && x.delta_meets !== 0)
+    : [];
   if (
     parsedTally5c.present &&
     (movedLinks.size > 0 ||
       movedPairs.length > 0 ||
       movedConcededSides.size > 0 ||
       opts?.whichHoldsChanged === true ||
+      changedAnswerChecks.length > 0 ||
       clauseSynced ||
       keystoneCardSynced ||
       retractedForced > 0 ||
@@ -2572,6 +2703,11 @@ export function syncPostSendBackJudgmentLines(
     const pointToPair5c = new Map<string, string>();
     const gradeByPair5c = new Map<string, string>();
     const gradeByPoint5c = new Map<string, string>();
+    const pointContextText5c = new Map<string, string>();
+    const linkRulingContext5c = new Map<string, string>();
+    const appendCtx = (map: Map<string, string>, key: string, seg: string): void => {
+      map.set(key, `${map.get(key) || ''} ${seg}`.trim());
+    };
     // Wave N v4 (`WALL-15125` Fix 1 + `WALL-15132` R1): parse ONLY served rulebook grades
     // (`DEFENDER LINK BROKEN`, `CHALLENGER LINK BROKEN`, `UNDERDETERMINED`, `STANDS`), including
     // trailing `<grade>` after `WITHDRAWN AFTER AN UNANSWERED WITNESS -- `; leave bare `WITHDRAWN`
@@ -2586,15 +2722,29 @@ export function syncPostSendBackJudgmentLines(
         }
       }
     }
+    let activeRulingLink5c: string | null = null;
     for (const rawL of textLines) {
       const cl = rawL
         .replace(/[*_`]+/g, '')
         .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
         .trim();
       if (!cl || /^\[AUDIT\b/i.test(cl)) continue;
+      const rPremM = cl.match(/^RULING\s*(?:--|\u2014|\u2013|:)\s*(defender|challenger)\s+Premise\s+(\d+)\b/i);
+      if (rPremM) {
+        activeRulingLink5c = `${/^d/i.test(rPremM[1]) ? 'D' : 'C'}${rPremM[2]}`;
+        appendCtx(linkRulingContext5c, activeRulingLink5c, cl);
+        continue;
+      }
+      if (/^(?:RULING\s*(?:--|\u2014|\u2013|:)|ROUND\s+TALLY|CITATION\s+CHECK|DEFENDER\s+CHAIN\s+MARK|CHALLENGER\s+CHAIN\s+MARK)/i.test(cl)) {
+        activeRulingLink5c = null;
+      } else if (activeRulingLink5c && /^(?:CLAIM|NAMED\s+BY|APPLIED)\s*:/i.test(cl)) {
+        appendCtx(linkRulingContext5c, activeRulingLink5c, cl);
+      }
       const pai = cl.match(/^P(\d+)\s*:\s*(D\d+\s+vs\.?\s+C\d+)\b/i);
       if (pai) {
-        pointToPair5c.set(`P${pai[1]}`, pai[2].replace(/\s+vs\.?\s+/i, ' VS ').toUpperCase());
+        const pt = `P${pai[1]}`;
+        pointToPair5c.set(pt, pai[2].replace(/\s+vs\.?\s+/i, ' VS ').toUpperCase());
+        appendCtx(pointContextText5c, pt, cl);
         continue;
       }
       const cm = cl.match(colPairRe5c);
@@ -2607,6 +2757,7 @@ export function syncPostSendBackJudgmentLines(
           if (pm) {
             const pt = pm[1].toUpperCase();
             gradeByPoint5c.set(pt, gr);
+            appendCtx(pointContextText5c, pt, cl);
             if (!pointToPair5c.has(pt)) pointToPair5c.set(pt, pk);
           }
         }
@@ -2627,6 +2778,12 @@ export function syncPostSendBackJudgmentLines(
     let sCnt = 0;
     let pLineCount = 0;
     let tallyChanged = false;
+    const pEntries5c: Array<{
+      lineIdx: number;
+      ptKey: string;
+      pairKey: string | null;
+      pLineMoved: boolean;
+    }> = [];
     for (let i = 0; i < textLines.length; i++) {
       const rawL = textLines[i];
       if (/^\s*\[AUDIT\b/i.test(rawL)) continue;
@@ -2658,18 +2815,27 @@ export function syncPostSendBackJudgmentLines(
           `${prefix}${wantAward} -- [superseded original ${curAward} after send-back recompute (pkgRCD)]${restSuffix}${cr}`;
         tallyChanged = true;
       }
-      // Wave P (`BUG-TS13-2` extension): when a recomputed `P<n>` line is now non-broken
-      // (`UNDERDETERMINED` / `STANDS`) and its `BASIS:` clause still asserts a link break or
-      // `FORCED line` (Run 13 seats 1403 L60-64, 1404 L88, 1405 L57-62), append a trailing
-      // superseded note idempotently while preserving `-- BASIS: <original>` verbatim.
-      if (resolvedGr === 'UNDERDETERMINED' || resolvedGr === 'STANDS') {
-        const pairParts = pairKey ? pairKey.split(/\s+VS\s+/i) : [];
-        const pLineMoved =
-          wantAward !== curAward ||
-          /\[superseded\s+original\s+(?:DEFENDER|CHALLENGER|SPLIT)\s+after\s+send-back\s+recompute/i.test(
+      const pairParts = pairKey ? pairKey.split(/\s+VS\s+/i) : [];
+      const awardFlippedFromSideToSplit =
+        wantAward === 'SPLIT' &&
+        (curAward === 'DEFENDER' ||
+          curAward === 'CHALLENGER' ||
+          /\[superseded\s+original\s+(?:DEFENDER|CHALLENGER)\s+after\s+send-back\s+recompute/i.test(
             textLines[i],
-          ) ||
-          pairParts.some(id => movedLinks.has(id.toUpperCase()));
+          ));
+      const pLineMoved =
+        wantAward !== curAward ||
+        /\[superseded\s+original\s+(?:DEFENDER|CHALLENGER|SPLIT)\s+after\s+send-back\s+recompute/i.test(
+          textLines[i],
+        ) ||
+        pairParts.some(id => movedLinks.has(id.toUpperCase()));
+      pEntries5c.push({ lineIdx: i, ptKey, pairKey, pLineMoved });
+
+      // Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`): when a recomputed `P<n>` line is now non-broken
+      // (`UNDERDETERMINED` / `STANDS`) and its `BASIS:` clause still asserts a link break, `FORCED`
+      // line, or one-sided failure rationale (`chatgpt 1408 L108`: `"does not fit the sign as answered"`),
+      // append a trailing superseded note idempotently while preserving `-- BASIS: <original>` verbatim.
+      if (resolvedGr === 'UNDERDETERMINED' || resolvedGr === 'STANDS') {
         if (pLineMoved && !/\[superseded\s+after\s+send-back\s+recompute/i.test(textLines[i])) {
           const lineNoCr = textLines[i].replace(/\r$/, '');
           const basisM = lineNoCr.match(
@@ -2678,12 +2844,16 @@ export function syncPostSendBackJudgmentLines(
           if (basisM) {
             const basisBody = basisM[1];
             const saysBroken =
-              /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|(?:[DC]\d+|link)\s+(?:is|was|graded)\s+(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?broken|with\s+a\s+FORCED\s+line)\b/i.test(
+              /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|(?:[DC]\d+|link)\s+(?:is|was|graded)\s+(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?broken|with\s+(?:a\s+)?FORCED(?:\s+line)?|(?:does|do|did)\s+not\s+(?:fit|stand|carry|answer|meet)|cannot\s+(?:stand|fit|sustain)|fails?\s+(?:to\s+(?:fit|answer|meet|stand)|at\s+collision|on\s+the)|defeats?|refutes?|overturns?|disproves?|contradicts?|unexhibited|conceded)\b/i.test(
                 basisBody,
               );
             const negatedBroken =
               /\b(?:no\s+link\s+(?:is\s+)?broken|not\s+broken|neither\b[^.;\n]*\bbroken)\b/i.test(basisBody);
-            if (saysBroken && !negatedBroken) {
+            const alreadyNeutral =
+              /\b(?:UNDERDETERMINED|STANDS|remains?\s+open|leaves?\s+[^.;\n]{0,40}\bopen|coexist|both\s+stand|settle\s+neither|neither\s+side\s+breaks?)\b/i.test(
+                basisBody,
+              );
+            if ((saysBroken && !negatedBroken) || (awardFlippedFromSideToSplit && !alreadyNeutral && !negatedBroken)) {
               const pairDisp = pairKey ? pairKey.replace(/\s+VS\s+/i, ' vs ') : ptKey;
               textLines[i] =
                 `${lineNoCr.trimEnd()} [superseded after send-back recompute (pkgRCD): ${pairDisp} is now ${resolvedGr}]${cr}`;
@@ -2718,6 +2888,188 @@ export function syncPostSendBackJudgmentLines(
       else acStats[sideKey].fails++;
       acStats[sideKey].total++;
     }
+
+    // Wave Q (`BUG-TS14-2`): sync per-point `ANSWER CHECKS: DEF m/t MEETS, CHAL a/b MEETS` when
+    // `E-ANS` send-back / Gate flips changed `ANSWER CHECK:` grades (`qwen4max 1406 L106-108`,
+    // `chatgpt 1408 L108`), keeping per-point numerators bounded within `[0, total]` and consistent
+    // with the recomputed `TALLY TOTAL` counts.
+    if (changedAnswerChecks.length > 0 && pEntries5c.length > 0) {
+      const normRefTokens = (v: string): { full: string; bookChap: string; verses: number[] } => {
+        const clean = v.replace(/\s+/g, ' ').trim();
+        const m = clean.match(/^((?:[1-3]\s+)?[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d+):(\d+)(?:\s*-\s*(\d+))?/i);
+        if (!m) return { full: clean.toLowerCase(), bookChap: '', verses: [] };
+        const book = m[1].replace(/^Psalm$/i, 'Psalms').toLowerCase();
+        const ch = m[2];
+        const v1 = Number(m[3]);
+        const v2 = m[4] ? Number(m[4]) : v1;
+        const verses: number[] = [];
+        for (let k = v1; k <= Math.min(v2, v1 + 10); k++) verses.push(k);
+        return { full: `${book} ${ch}:${v1}`, bookChap: `${book} ${ch}:`, verses };
+      };
+      const ctxMatchesVerse = (ctxLow: string, refStr: string): number => {
+        const tok = normRefTokens(refStr);
+        if (!tok.bookChap || !ctxLow) return 0;
+        for (const vNum of tok.verses) {
+          const singleRe = new RegExp(`\\b${tok.bookChap.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\d+-)?${vNum}\\b`);
+          const rangeRe = new RegExp(`\\b${tok.bookChap.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)-(\\d+)\\b`, 'g');
+          if (singleRe.test(ctxLow)) return 10;
+          for (const rm of ctxLow.matchAll(rangeRe)) {
+            if (vNum >= Number(rm[1]) && vNum <= Number(rm[2])) return 10;
+          }
+        }
+        if (ctxLow.includes(tok.bookChap)) return 3;
+        return 0;
+      };
+      const pointSideRe = (side: 'DEF' | 'CHAL'): RegExp =>
+        side === 'DEF'
+          ? /(\bDEF(?:ENDER)?\s+)(\d+)\s*\/\s*(\d+)(\s+MEETS\b)/i
+          : /(\bCHAL(?:LENGER)?\s+)(\d+)\s*\/\s*(\d+)(\s+MEETS\b)/i;
+      const getPointSideCount = (lineIdx: number, side: 'DEF' | 'CHAL'): { m: number; t: number } | null => {
+        const acSeg = textLines[lineIdx].match(
+          /ANSWER\s+CHECKS?\s*:\s*([\s\S]+?)(?=\s*(?:--|\u2014|\u2013)\s*(?:LAYERS|BASIS)\s*:|$)/i,
+        );
+        if (!acSeg) return null;
+        const sm = acSeg[1].match(pointSideRe(side));
+        return sm ? { m: Number(sm[2]), t: Number(sm[3]) } : null;
+      };
+      const setPointSideCount = (lineIdx: number, side: 'DEF' | 'CHAL', newM: number): boolean => {
+        let updated = false;
+        textLines[lineIdx] = textLines[lineIdx].replace(
+          /(ANSWER\s+CHECKS?\s*:\s*)([\s\S]+?)(?=\s*(?:--|\u2014|\u2013)\s*(?:LAYERS|BASIS)\s*:|$)/i,
+          (_all, head: string, body: string) => {
+            const nextBody = body.replace(
+              pointSideRe(side),
+              (_m, p1: string, _oldM: string, tStr: string, p4: string) => {
+                updated = true;
+                return `${p1}${newM}/${tStr}${p4}`;
+              },
+            );
+            return `${head}${nextBody}`;
+          },
+        );
+        return updated;
+      };
+      const getEntryCtxLow = (ent: { ptKey: string; pairKey: string | null }): string => {
+        const parts: string[] = [pointContextText5c.get(ent.ptKey) || ''];
+        if (ent.pairKey) {
+          for (const lk of ent.pairKey.split(/\s+VS\s+/i)) {
+            const rCtx = linkRulingContext5c.get(lk.toUpperCase());
+            if (rCtx) parts.push(rCtx);
+          }
+        }
+        return parts.join(' ').replace(/\bPsalm\b/gi, 'Psalms').toLowerCase();
+      };
+
+      // Build same-side ANSWER CHECK verse sequence so even callers without explicit `neighbor_verses`
+      // get block-aware neighbor affinity (e.g. `Isaiah 7:14` surrounded by `Matthew 1:23` & `Luke 1:34` -> `P6`).
+      const acSideVerses: Record<'DEF' | 'CHAL', string[]> = { DEF: [], CHAL: [] };
+      for (const rawL of textLines) {
+        const cl = rawL
+          .replace(/[*_`]+/g, '')
+          .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '')
+          .trim();
+        if (!/^ANSWER\s+CHECK\s*:/i.test(cl)) continue;
+        const sm =
+          cl.match(/\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]/i) ||
+          cl.match(/(?:--|\u2014|\u2013)\s*(CR|DR)[1-4]\b/i);
+        if (!sm) continue;
+        const vm = cl.match(/^ANSWER\s+CHECK\s*:\s*(.+?)\s*(?:--|\u2014|\u2013)/i);
+        if (!vm) continue;
+        acSideVerses[/^CR/i.test(sm[1]) ? 'DEF' : 'CHAL'].push(vm[1].trim());
+      }
+      const lookupNeighbors = (fl: ChangedAnswerCheckDelta, occCursor: Map<string, number>): string[] => {
+        if (Array.isArray(fl.neighbor_verses) && fl.neighbor_verses.length > 0) {
+          return fl.neighbor_verses;
+        }
+        const seq = acSideVerses[fl.side];
+        const targetTok = normRefTokens(fl.verse);
+        const cKey = `${fl.side}|${targetTok.full}`;
+        const startAt = occCursor.get(cKey) || 0;
+        let foundIdx = -1;
+        for (let k = startAt; k < seq.length; k++) {
+          const kt = normRefTokens(seq[k]);
+          if (
+            kt.full === targetTok.full ||
+            (kt.bookChap && kt.bookChap === targetTok.bookChap && kt.verses.some(v => targetTok.verses.includes(v)))
+          ) {
+            foundIdx = k;
+            occCursor.set(cKey, k + 1);
+            break;
+          }
+        }
+        if (foundIdx < 0) return [];
+        const outN: string[] = [];
+        for (let d = 1; d <= 4; d++) {
+          if (foundIdx - d >= 0) outN.push(seq[foundIdx - d]);
+          if (foundIdx + d < seq.length) outN.push(seq[foundIdx + d]);
+        }
+        return outN;
+      };
+      const occCursor = new Map<string, number>();
+      const enrichedFlips = changedAnswerChecks.map(fl => ({
+        fl,
+        neighbors: lookupNeighbors(fl, occCursor),
+      }));
+
+      // Score each eligible P<n> using direct verse match (+10 exact / +3 chapter),
+      // neighbor-block verse match (weighted closer neighbors first), and moved-point tie-breaker (+2).
+      // Require positive verse or neighbor evidence unless strictly 1 eligible point has headroom.
+      const scoreFlipForEntry = (
+        fl: ChangedAnswerCheckDelta,
+        neighbors: string[],
+        ent: { lineIdx: number; ptKey: string; pairKey: string | null; pLineMoved: boolean },
+      ): { total: number; evidence: number; exact: boolean } => {
+        const cnt = getPointSideCount(ent.lineIdx, fl.side);
+        if (!cnt || cnt.t <= 0) return { total: -1, evidence: 0, exact: false };
+        const nextM = cnt.m + fl.delta_meets;
+        if (nextM < 0 || nextM > cnt.t) return { total: -1, evidence: 0, exact: false };
+        const ctxLow = getEntryCtxLow(ent);
+        const vScore = ctxMatchesVerse(ctxLow, fl.verse);
+        let nScore = 0;
+        for (let ni = 0; ni < neighbors.length; ni++) {
+          const nm = ctxMatchesVerse(ctxLow, neighbors[ni]);
+          if (nm >= 10) nScore += ni < 2 ? 6 : 3;
+        }
+        const evidence = vScore + nScore;
+        const moveBonus = ent.pLineMoved ? 2 : 0;
+        return { total: evidence + moveBonus, evidence, exact: vScore >= 10 };
+      };
+      const remainingFlips: Array<{ fl: ChangedAnswerCheckDelta; neighbors: string[] }> = [];
+      for (const item of enrichedFlips) {
+        const scored = pEntries5c
+          .map(ent => ({ ent, sc: scoreFlipForEntry(item.fl, item.neighbors, ent) }))
+          .filter(x => x.sc.total >= 0 && x.sc.exact);
+        const maxScore = scored.reduce((acc, x) => Math.max(acc, x.sc.total), -1);
+        const winners = scored.filter(x => x.sc.total === maxScore);
+        if (winners.length === 1) {
+          const cur = getPointSideCount(winners[0].ent.lineIdx, item.fl.side)!;
+          if (setPointSideCount(winners[0].ent.lineIdx, item.fl.side, cur.m + item.fl.delta_meets)) {
+            tallyChanged = true;
+          }
+        } else {
+          remainingFlips.push(item);
+        }
+      }
+      for (const item of remainingFlips) {
+        const eligible = pEntries5c
+          .map(ent => ({ ent, sc: scoreFlipForEntry(item.fl, item.neighbors, ent) }))
+          .filter(x => x.sc.total >= 0);
+        if (eligible.length === 0) continue;
+        const withEvidence = eligible.filter(x => x.sc.evidence > 0);
+        const pool = withEvidence.length > 0 ? withEvidence : eligible.length === 1 ? eligible : [];
+        if (pool.length === 0) continue;
+        const maxScore = pool.reduce((acc, x) => Math.max(acc, x.sc.total), -1);
+        const winners = pool.filter(x => x.sc.total === maxScore);
+        const chosen = winners[0].ent;
+        const cur = getPointSideCount(chosen.lineIdx, item.fl.side);
+        if (cur && cur.m + item.fl.delta_meets >= 0 && cur.m + item.fl.delta_meets <= cur.t) {
+          if (setPointSideCount(chosen.lineIdx, item.fl.side, cur.m + item.fl.delta_meets)) {
+            tallyChanged = true;
+          }
+        }
+      }
+    }
+
     const hasAcCounts = acStats.DEF.total > 0 || acStats.CHAL.total > 0;
     const recomputedAcStr = hasAcCounts
       ? `ANSWER CHECKS: DEF ${acStats.DEF.meets}/${acStats.DEF.total} MEETS (${acStats.DEF.misses} MISSES, ${acStats.DEF.fails} FAILS) | CHAL ${acStats.CHAL.meets}/${acStats.CHAL.total} MEETS (${acStats.CHAL.misses} MISSES, ${acStats.CHAL.fails} FAILS)`
@@ -2735,7 +3087,7 @@ export function syncPostSendBackJudgmentLines(
         const rawTail = tm[6] || '';
         const tailWithoutTag = rawTail
           .replace(
-            /\s*(?:--|\u2014|\u2013)\s*\[superseded\s+original\s+TALLY\s+TOTAL[^\]]*\]/gi,
+            /\s*(?:--|\u2014|\u2013)\s*\[superseded\s+original\s+(?:TALLY\s+TOTAL|ANSWER\s+CHECKS)[^\]]*\]/gi,
             '',
           )
           .trim();
@@ -2743,17 +3095,53 @@ export function syncPostSendBackJudgmentLines(
         const existingAcPart = hasOldAc
           ? tailWithoutTag.replace(/^(?:--|\u2014|\u2013)\s*/, '').trim()
           : '';
-        const acChanged = Boolean(
+        // Wave Q (`BUG-TS14-4` / `sol 1407 L126`): compare numeric counts rather than punctuation,
+        // and NEVER emit a no-op `[superseded original TALLY TOTAL DEFENDER X | CHALLENGER Y | SPLIT Z]`
+        // when `DEFENDER | CHALLENGER | SPLIT` did not change!
+        const parseAcNums = (s: string) => {
+          const dm = s.match(
+            /\bDEF(?:ENDER)?\s+(\d+)\s*\/\s*(\d+)\s+MEETS(?:\s*\(\s*(\d+)\s+MISSES\s*,\s*(\d+)\s+FAILS\s*\))?/i,
+          );
+          const cm = s.match(
+            /\bCHAL(?:LENGER)?\s+(\d+)\s*\/\s*(\d+)\s+MEETS(?:\s*\(\s*(\d+)\s+MISSES\s*,\s*(\d+)\s+FAILS\s*\))?/i,
+          );
+          if (!dm || !cm) return null;
+          return {
+            dm: Number(dm[1]),
+            dt: Number(dm[2]),
+            dmi: dm[3] !== undefined ? Number(dm[3]) : null,
+            df: dm[4] !== undefined ? Number(dm[4]) : null,
+            cm: Number(cm[1]),
+            ct: Number(cm[2]),
+            cmi: cm[3] !== undefined ? Number(cm[3]) : null,
+            cf: cm[4] !== undefined ? Number(cm[4]) : null,
+          };
+        };
+        const tallyNumsChanged = oldD !== dCnt || oldC !== cCnt || oldS !== sCnt;
+        const parsedOldAc = hasOldAc ? parseAcNums(existingAcPart) : null;
+        const acNumsChanged = Boolean(
           recomputedAcStr &&
             hasOldAc &&
-            existingAcPart.replace(/\s+/g, ' ').replace(/\.+$/, '') !== recomputedAcStr,
+            (!parsedOldAc ||
+              parsedOldAc.dm !== acStats.DEF.meets ||
+              parsedOldAc.dt !== acStats.DEF.total ||
+              (parsedOldAc.dmi !== null && parsedOldAc.dmi !== acStats.DEF.misses) ||
+              (parsedOldAc.df !== null && parsedOldAc.df !== acStats.DEF.fails) ||
+              parsedOldAc.cm !== acStats.CHAL.meets ||
+              parsedOldAc.ct !== acStats.CHAL.total ||
+              (parsedOldAc.cmi !== null && parsedOldAc.cmi !== acStats.CHAL.misses) ||
+              (parsedOldAc.cf !== null && parsedOldAc.cf !== acStats.CHAL.fails)),
         );
-        if (oldD !== dCnt || oldC !== cCnt || oldS !== sCnt || acChanged) {
-          const acDisplay = recomputedAcStr || existingAcPart;
+        if (tallyNumsChanged) {
+          const acDisplay = acNumsChanged && recomputedAcStr ? recomputedAcStr : existingAcPart || recomputedAcStr;
           const acSuffix = acDisplay ? ` -- ${acDisplay}` : tailWithoutTag ? ` ${tailWithoutTag}` : '';
           const origSummary = `DEFENDER ${oldD} | CHALLENGER ${oldC} | SPLIT ${oldS}`;
           textLines[tIdx] =
             `${tm[1]}DEFENDER ${dCnt} | CHALLENGER ${cCnt} | SPLIT ${sCnt}${acSuffix} -- [superseded original TALLY TOTAL ${origSummary} after send-back recompute (pkgRCD)]`;
+          tallyChanged = true;
+        } else if (acNumsChanged && recomputedAcStr) {
+          textLines[tIdx] =
+            `${tm[1]}DEFENDER ${dCnt} | CHALLENGER ${cCnt} | SPLIT ${sCnt} -- ${recomputedAcStr} -- [superseded original ANSWER CHECKS after send-back recompute (pkgRCD)]`;
           tallyChanged = true;
         }
       }
@@ -3383,6 +3771,7 @@ export function runRereadAndGate(
       }
       const sbMovedLinks = collectMovedLinksBetweenTexts(outcome.raw_text, text);
       const sbMovedConcededSides = collectMovedConcededSidesBetweenTexts(outcome.raw_text, text);
+      const sbChangedAnswerChecks = collectChangedAnswerChecksBetweenTexts(outcome.raw_text, text);
       const sbWhichHoldsChanged =
         extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(text);
       for (const id of sbMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
@@ -3397,6 +3786,7 @@ export function runRereadAndGate(
         origVerdict: outcome.framework_verdict,
         syncStandingAndResult: false,
         whichHoldsChanged: sbWhichHoldsChanged,
+        changedAnswerChecks: sbChangedAnswerChecks,
       });
       text = sbSynced.text;
     }
@@ -3581,6 +3971,7 @@ export function runRereadAndGate(
     if (evalRes.res.some(r => r.cured)) {
       const gateMovedLinks = collectMovedLinksBetweenTexts(preGateTextForSync, text);
       const gateMovedConcededSides = collectMovedConcededSidesBetweenTexts(preGateTextForSync, text);
+      const gateChangedAnswerChecks = collectChangedAnswerChecksBetweenTexts(preGateTextForSync, text);
       const gateWhichHoldsChanged =
         extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(text);
       for (const id of gateMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
@@ -3591,6 +3982,7 @@ export function runRereadAndGate(
         origVerdict: outcome.framework_verdict,
         syncStandingAndResult: true,
         whichHoldsChanged: gateWhichHoldsChanged,
+        changedAnswerChecks: gateChangedAnswerChecks,
       }).text;
     }
 
@@ -3602,6 +3994,7 @@ export function runRereadAndGate(
     if (sckEval?.updatedText && sckEval.updatedText !== text) {
       const sckMovedLinks = collectMovedLinksBetweenTexts(text, sckEval.updatedText);
       const sckMovedConcededSides = collectMovedConcededSidesBetweenTexts(text, sckEval.updatedText);
+      const sckChangedAnswerChecks = collectChangedAnswerChecksBetweenTexts(text, sckEval.updatedText);
       const sckWhichHoldsChanged =
         extractWhichHoldsSide(outcome.raw_text) !== extractWhichHoldsSide(sckEval.updatedText);
       for (const id of sckMovedLinks) allMovedLinksAcrossSbAndGate.add(id);
@@ -3612,6 +4005,7 @@ export function runRereadAndGate(
         origVerdict: outcome.framework_verdict,
         syncStandingAndResult: true,
         whichHoldsChanged: sckWhichHoldsChanged,
+        changedAnswerChecks: sckChangedAnswerChecks,
       }).text;
     }
 
@@ -3744,6 +4138,10 @@ export function runRereadAndGate(
       whichHoldsChanged: finalWhichHoldsChanged,
     }).text;
   }
+
+  // Wave Q (`BUG-TS14-1`): final idempotent sweep collapsing any untouched pass-1 / K-SU duplicate
+  // `GROUND:` markers on collision lines before scalar re-parse & persist.
+  text = sweepDuplicateGroundMarkersInText(text);
 
   // REV49-1: reconcile stale K-C uncured if send-back/gate resolved the broken link
   const finalPairGrades = extractPairGradesFromText(text);

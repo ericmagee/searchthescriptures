@@ -238,6 +238,130 @@ export function isBookMatchingTagTestament(bookOrRef: string, strongNum: string)
 }
 
 /**
+ * Wave Q (`BUG-TS14-9`): extracts verses EXPLICITLY attributed to a Strong's tag (`sn`) via
+ * `at <Verse(s)>` or `in <Verse(s)>` inside an unquoted single-tag clause (e.g., `CR4 L475`
+ * `harah (H2029), at Ruth 4:13:` or `CR1 L333` `At Ruth 4:13, Genesis 21:2, ... is harah (H2029)`).
+ * Excludes lexicon-gloss parens (`T4(a)`), explicit contrast-word refs (`T4(b)`), and mixed
+ * multi-Strong clauses (`G1097 ... Luke 1:34, and G1904 ... Luke 1:35`) so per-verse checking
+ * catches wrong-verse Strong's tags (like `H2029` at `Ruth 4:13`) even when `sn` validly
+ * appears at other verses in the same round, with zero false positives.
+ */
+export function extractExplicitVersesForStrongTag(
+  roundText: string,
+  strongNum: string,
+): string[] {
+  const MAX_TAG_VERSES = 12;
+  const normSn = String(strongNum || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+  const mParts = normSn.match(/^([GH])(\d+)$/);
+  if (!mParts) return [];
+  const snRe = new RegExp(`\\b${mParts[1]}0*${mParts[2]}\\b`, 'i');
+  const ANY_STRONG_RE = /\b[GH]0*\d{1,5}\b/gi;
+  const filterTestament = (refs: string[]): string[] =>
+    refs.filter(r => isBookMatchingTagTestament(r, normSn));
+
+  const cleanedRoundText = stripStrongGlossParenRefs(String(roundText || ''));
+  const lines = cleanedRoundText.split(/\r?\n/);
+  const out: string[] = [];
+  const seen = new Set<string>();
+
+  const splitClauses = (s: string): string[] => {
+    const parts: string[] = [];
+    let cur = '';
+    let inStraight = false;
+    let curlyDepth = 0;
+    for (let p = 0; p < s.length; p++) {
+      const ch = s[p];
+      if (ch === '"') {
+        const wasOpen = inStraight;
+        inStraight = !inStraight;
+        cur += ch;
+        if (wasOpen && !inStraight && curlyDepth === 0 && s[p - 1] === '.' && /\s/.test(s[p + 1] || '')) {
+          parts.push(cur.trim());
+          cur = '';
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+        }
+        continue;
+      }
+      if (ch === '\u201c') {
+        curlyDepth++;
+        cur += ch;
+        continue;
+      }
+      if (ch === '\u201d' && curlyDepth > 0) {
+        curlyDepth--;
+        cur += ch;
+        if (!inStraight && curlyDepth === 0 && s[p - 1] === '.' && /\s/.test(s[p + 1] || '')) {
+          parts.push(cur.trim());
+          cur = '';
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+        }
+        continue;
+      }
+      if (!inStraight && curlyDepth === 0) {
+        if (ch === ';' || ch === '|') {
+          parts.push(cur.trim());
+          cur = '';
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+          continue;
+        }
+        if (ch === '-' && s[p + 1] === '-' && (p === 0 || /\s/.test(s[p - 1])) && /\s/.test(s[p + 2] || '')) {
+          parts.push(cur.trim());
+          cur = '';
+          p += 2;
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+          continue;
+        }
+        if (ch === '.' && /\s/.test(s[p + 1] || '')) {
+          parts.push((cur + '.').trim());
+          cur = '';
+          while (p + 1 < s.length && s[p + 1] === ' ') p++;
+          continue;
+        }
+      }
+      cur += ch;
+    }
+    if (cur.trim()) parts.push(cur.trim());
+    return parts.filter(Boolean);
+  };
+
+  for (const ln of lines) {
+    if (!snRe.test(ln)) continue;
+    const contrastExcl = extractContrastExcludedVerseRefs(ln);
+    const filterContrast = (refs: string[]): string[] =>
+      contrastExcl.size === 0
+        ? refs
+        : refs.filter(
+            r => !contrastExcl.has(r.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase()),
+          );
+    for (const clause of splitClauses(ln)) {
+      if (!snRe.test(clause)) continue;
+      // Strip double-quoted prose/glosses before inspecting explicit `at`/`in <Verse>` bindings
+      const unquoted = clause
+        .replace(/"[^"\n]*"/g, ' ')
+        .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+      // Skip mixed clauses carrying a separate Strong's tag (unless compound slash pair like `(G2596/G4561)`)
+      const otherTags = [...unquoted.matchAll(ANY_STRONG_RE)].filter(m => !snRe.test(m[0]));
+      if (otherTags.length > 0) {
+        const isSingleCompoundGroup = /\(\s*[GH]0*\d{1,5}(?:\s*\/\s*[GH]0*\d{1,5})+\s*\)/i.test(unquoted);
+        if (!isSingleCompoundGroup) continue;
+      }
+      if (!/\b(?:at|in)\b/i.test(unquoted)) continue;
+      const rawRefs = filterContrast(extractScopedVerseKeys(unquoted, MAX_TAG_VERSES));
+      const tRefs = filterTestament(rawRefs);
+      const chosen = tRefs.length > 0 ? tRefs : rawRefs;
+      for (const r of chosen) {
+        if (!seen.has(r)) {
+          seen.add(r);
+          out.push(r);
+          if (out.length >= MAX_TAG_VERSES) return out;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Wave B (`BUG-TS4-7`): extracts the unique verse reference(s) cited with a specific
  * Strong's tag (`sn`) from its own line or tight local block (never `roundVerses.slice(0, 4)`
  * across the whole round), deduplicated and capped to 4 entries.
@@ -2451,7 +2575,10 @@ export function auditSynthesisChecksSK(
   const normSynthQuote = (s: string): string =>
     s
       .toLowerCase()
-      .replace(/[\[\]"'\u2018\u2019\u201c\u201d]/g, '')
+      .replace(/[\[\]"'\u2018\u2019\u201c\u201d*`]/g, '')
+      // Wave Q (`BUG-TS14-3` / `SYN L35, L37, L40`): strip Markdown emphasis (`*`, `` ` ``, word-edge `_`)
+      // so `"the conception is assigned to the Holy Ghost, **not to Joseph**."` matches verbatim `[DR1]` text.
+      .replace(/(^|[\s(])_+|_+([\s.,;:!?)]|$)/g, '$1$2')
       // Wave M (`BUG-TS9-SI-FP` residual): normalize punctuation immediately following a
       // chapter:verse reference (e.g. DR3 `1 Corinthians 11:8: "For the man..."` vs CR3/synthesis
       // `1 Corinthians 11:8 "For the man..."`) so identical verse citations match both sides.
@@ -2462,14 +2589,18 @@ export function auditSynthesisChecksSK(
       .trim();
   const defLow = normSynthQuote(defRaw);
   const chalLow = normSynthQuote(chalRaw);
-  // Wave P (`BUG-TS13-4` `S-J` ellipsis extension): support Unicode `...` / `\u2026` splits inside
-  // synthesis quotes (e.g. Run 13 `SYN L36` `"60 verses ... 33 narrate ... the act is told in 21 and left untold in 12"`)
-  // by verifying that every normalized non-empty segment appears in order within a bounded span.
+  // Wave P (`BUG-TS13-4` `S-J` ellipsis extension) + Wave Q (`BUG-TS14-3` leading `[CR/DR]` quote tag strip):
+  // - Strip a leading inline round tag inside synthesis quotes (`"[DR2] the found child..."`, Run 14 `SYN L76/80`)
+  //   so `normSynthQuote` does not flatten `[DR2]` to `dr2 ` and miss the speaker's own round text.
+  // - Support Unicode `...` / `\u2026` splits inside synthesis quotes (`SYN L36`).
+  const stripLeadingQuoteRoundTag = (q: string): string =>
+    String(q || '').replace(/^\s*\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]\s*/i, '');
   const synthQuoteInCorpus = (qRaw: string, corpusLow: string): boolean => {
-    const ql = normSynthQuote(qRaw).slice(0, 48).replace(/[.,;:!?]+$/g, '').trim();
+    const qClean = stripLeadingQuoteRoundTag(qRaw);
+    const ql = normSynthQuote(qClean).slice(0, 48).replace(/[.,;:!?]+$/g, '').trim();
     if (ql && corpusLow.includes(ql)) return true;
-    if (!/\u2026|\.{3}|\.\s+\.\s+\./.test(qRaw)) return false;
-    const segs = qRaw
+    if (!/\u2026|\.{3}|\.\s+\.\s+\./.test(qClean)) return false;
+    const segs = qClean
       .split(/\s*(?:\u2026|\.{3}|\.\s+\.\s+\.)\s*/)
       .map(part => normSynthQuote(part).replace(/[.,;:!?]+$/g, '').trim())
       .filter(s => s.length >= 2);
@@ -2547,6 +2678,12 @@ export function auditSynthesisChecksSK(
   };
   const stripObjectRoundTagRe =
     /\b(?:against|rebut(?:ted|s|ting)?|answer(?:ed|s|ing)?|challeng(?:ed|es|ing)?|directed\s+against|targeting)\s+\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]/gi;
+  // Wave Q (`BUG-TS14-3` / `SYN L22`): strip sentence-level charge tags (`Charged at [DR2]`,
+  // `Pressed at [CR2]`, `Raised at [DR2]`) ONLY from sentence-wide `sentRoundTagSide` so Quote 1
+  // inside `Charged at [DR2] ("...")` still inherits `[DR2]` locally while a trailing clause
+  // `; answered in the same link with "..."` inherits the bullet/prior `[CR3]` subject cleanly.
+  const stripChargeRoundTagRe =
+    /\b(?:charged|pressed|raised)\s+(?:at|in|by)\s+\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]/gi;
   let currentSectionSide: 'DEFENDER' | 'CHALLENGER' | null = null;
   for (const l of lines) {
     const hm = l.match(/^\s*#{2,4}\s+(.+)$/);
@@ -2567,7 +2704,7 @@ export function auditSynthesisChecksSK(
         : null;
     const sentences = splitSentencesWithOffsets(l);
     const isNegatedAbsence =
-      /\b(?:does\s+not\s+appear|never\s+appears?|nowhere\s+appears?|absent\s+from|contains?\s+no\b|no\s+placeholder(?:\s+line)?|finds?\s+no\s+specimen)\b/i.test(
+      /\b(?:does\s+not\s+appear|never\s+appears?|nowhere\s+appears?|appears?\s+nowhere|absent\s+from|contains?\s+no\b|no\s+(?:placeholder|stand-?in|boilerplate|template)(?:\s+(?:line|sentence|phrase))?|finds?\s+no\s+specimen|no\b[^.\n]{0,80}\bappears?\s+anywhere\s+in\s+this\s+transcript)\b/i.test(
         l,
       );
     for (const qm of l.matchAll(/["\u201c]([^"\u201d\n]+)["\u201d]/g)) {
@@ -2584,14 +2721,20 @@ export function auditSynthesisChecksSK(
       const sChal =
         /\bchalleng(?:er|e)\b/i.test(sentForSide) &&
         !/\bno\s+(?:item|press)\b[^.\n]{0,30}\bchallenger\b/i.test(sent.text);
-      // Wave N (`BUG-TS12-4` / `BUG-TS9-SI-FP` residual) + Wave P (`BUG-TS13-4`):
+      // Wave N (`BUG-TS12-4` / `BUG-TS9-SI-FP` residual) + Wave P (`BUG-TS13-4`) + Wave Q (`BUG-TS14-3`):
       // Check nearest preceding subject-position round tag (`[CR1-4]` -> DEFENDER, `[DR1-4]` -> CHALLENGER),
-      // stripping object-position round tags (`against [DR3]`, `answering [DR3]`, Run 13 `SYN L53`) so
-      // target rounds never override the subject round (`**What [CR4] answered.** ... against [DR3]`).
-      const nearestRoundTagSide = (seg: string): 'DEFENDER' | 'CHALLENGER' | null => {
-        const cleaned = seg
+      // stripping object-position round tags (`against [DR3]`, `answering [DR3]`) everywhere and stripping
+      // charge-position tags (`Charged at [DR2]`) at sentence scope so `; answered ...` stays with its subject.
+      const nearestRoundTagSide = (
+        seg: string,
+        stripChargeTags = false,
+      ): 'DEFENDER' | 'CHALLENGER' | null => {
+        let cleaned = seg
           .replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ')
           .replace(stripObjectRoundTagRe, ' ');
+        if (stripChargeTags) {
+          cleaned = cleaned.replace(stripChargeRoundTagRe, ' ');
+        }
         let last: 'DEFENDER' | 'CHALLENGER' | null = null;
         for (const tm of cleaned.matchAll(/\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]/gi)) {
           last = /^CR$/i.test(tm[1]) ? 'DEFENDER' : 'CHALLENGER';
@@ -2599,9 +2742,9 @@ export function auditSynthesisChecksSK(
         return last;
       };
       const beforeInSent = l.slice(sent.start, qIdx);
-      const sentRoundTagSide = nearestRoundTagSide(beforeInSent);
+      const sentRoundTagSide = nearestRoundTagSide(beforeInSent, true);
       const linePrecedingRoundTagSide =
-        sent.start > 0 ? nearestRoundTagSide(l.slice(0, sent.start)) : null;
+        sent.start > 0 ? nearestRoundTagSide(l.slice(0, sent.start), true) : null;
       const sentSide: 'DEFENDER' | 'CHALLENGER' | null =
         sDef && !sChal
           ? 'DEFENDER'
@@ -2881,26 +3024,49 @@ function matchesKjvContiguousOrMargin(
 
   if (checkInOrder(cv, rawSegs)) return 'MATCHES';
 
-  // Fallback: check 1611 margin annotations `[key: alt]` (matches Quote Compare `inMargin`)
+  // Fallback: check 1611 margin annotations `[key: alt]` (matches Quote Compare `inMargin`).
+  // Wave Q (`BUG-TS14-10` / Run 14 `CR4 L131` Hebrews 2:16): when a quote includes the 1611 margin
+  // wording BEFORE its `[key: alt]` bracket, verify every `[key: alt]` bracket present in `quote`
+  // matches a real margin bracket in `citedKjv` (blocking altered/fabricated brackets), and then
+  // also test `rawSegs` (`quoteNoMargin`) against `altClean`/`altRaw`/`swapped`.
   const marginSegs = String(quote || '')
     .split(/\s*(?:\.{3}|\u2026|\[\.\.\.\])\s*/)
     .map(seg => foldKjvCitation(seg))
     .filter(Boolean);
-  for (const mm of String(citedKjv).matchAll(/\[([^\]:]*):([^\]]*)\]/g)) {
-    const keyPart = mm[1];
-    const altRaw = mm[2];
-    const altClean = altRaw.replace(/^\s*(?:or|Heb|Gr|Chald|that is)\b[.,:]*\s*/i, '');
+  const citedMargins = [...String(citedKjv).matchAll(/\[([^\]:]*):([^\]]*)\]/g)].map(mm => ({
+    keyPart: mm[1],
+    altRaw: mm[2],
+    altClean: mm[2].replace(/^\s*(?:or|Heb|Gr|Chald|that is)\b[.,:]*\s*/i, ''),
+    fullFold: foldKjvCitation(`${mm[1]} ${mm[2]}`),
+  }));
+  const quoteBrackets = [...String(quote || '').matchAll(/\[([^\]:]*):([^\]]*)\]/g)];
+  const quoteBracketsValid =
+    quoteBrackets.length > 0 &&
+    quoteBrackets.every(qb => {
+      const qFull = foldKjvCitation(`${qb[1]} ${qb[2]}`);
+      return qFull.length > 0 && citedMargins.some(cm => cm.fullFold === qFull);
+    });
+  for (const cm of citedMargins) {
+    const keyAltHay = ` ${cm.fullFold} `;
+    const altRawHay = ` ${foldKjvCitation(cm.altRaw)} `;
+    const altCleanHay = ` ${foldKjvCitation(cm.altClean)} `;
     if (
-      checkInOrder(` ${foldKjvCitation(`${keyPart} ${altRaw}`)} `, marginSegs) ||
-      checkInOrder(` ${foldKjvCitation(altRaw)} `, marginSegs) ||
-      checkInOrder(` ${foldKjvCitation(altClean)} `, marginSegs)
+      checkInOrder(keyAltHay, marginSegs) ||
+      checkInOrder(altRawHay, marginSegs) ||
+      checkInOrder(altCleanHay, marginSegs) ||
+      (quoteBracketsValid &&
+        (checkInOrder(keyAltHay, rawSegs) ||
+          checkInOrder(altRawHay, rawSegs) ||
+          checkInOrder(altCleanHay, rawSegs)))
     ) {
       return 'MATCHES (MARGIN)';
     }
-    const kf = foldKjvCitation(keyPart);
+    const kf = foldKjvCitation(cm.keyPart);
     if (kf && cv.includes(` ${kf} `)) {
-      const swapped = cv.replace(` ${kf} `, ` ${foldKjvCitation(altClean)} `);
-      if (checkInOrder(swapped, marginSegs)) return 'MATCHES (MARGIN)';
+      const swapped = cv.replace(` ${kf} `, ` ${foldKjvCitation(cm.altClean)} `);
+      if (checkInOrder(swapped, marginSegs) || (quoteBracketsValid && checkInOrder(swapped, rawSegs))) {
+        return 'MATCHES (MARGIN)';
+      }
     }
   }
   return 'WORDING DIFFERS';
@@ -3764,6 +3930,46 @@ export async function stageGrounding(
         verses: displayVerses,
         reason,
       });
+
+      // Wave Q (`BUG-TS14-9` / Run 14 `CR1 L333` & `CR4 L475` `H2029` at `Ruth 4:13`):
+      // When a Strong's tag passed at round level via other valid verses (e.g. `Genesis 4:1`),
+      // check each explicitly `at`/`in <Verse>` bound verse bucket individually so another verse
+      // in the same round never masks a wrong-verse Strong's attribution.
+      if (status === 'COUNTED' && owQueried && l2TagItems.length < L2_ITEM_CAP) {
+        const explicitVerses = extractExplicitVersesForStrongTag(txt, sn);
+        if (explicitVerses.length > 0) {
+          const missingExplicitVerses: string[] = [];
+          for (const ev of explicitVerses) {
+            const vk = normVerseKey(ev);
+            if (!fetchedVerseKeys.has(vk)) continue;
+            const bucket = owByVerse.get(vk);
+            const hasExact = Boolean(bucket && bucket.strongs.has(sn));
+            const hasSkel =
+              !hasExact &&
+              lxTerm.length >= 3 &&
+              Boolean(
+                bucket &&
+                  [...bucket.lemmas].some(
+                    ol =>
+                      editDistLe1(ol, lxTerm) ||
+                      (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)),
+                  ),
+              );
+            if (!hasExact && !hasSkel) {
+              missingExplicitVerses.push(ev);
+            }
+          }
+          if (missingExplicitVerses.length > 0) {
+            l2TagItems.push({
+              round: rk,
+              status: 'NOT COUNTED',
+              words: [{ w: sn, ok: false }],
+              verses: missingExplicitVerses,
+              reason: `Strong number not found in original_words at explicitly cited verse(s): ${missingExplicitVerses.join(', ')}`,
+            });
+          }
+        }
+      }
     }
     // L2C.claims DIFFERS check (e.g., "H5959: 7 verses" / "G4905: 32 KJV rows" / "Thirty of the 32 KJV verses")
     // Wave B v3 (`WALL-14695 (b)` + `WALL-14696 N5`) + Wave D (`WALL-14742 B2`) + Wave E (`BUG-TS6-6` / `DEF-WE-1`):
@@ -4654,10 +4860,48 @@ export function extractSynthesisGiveGroundClaims(
     return hits;
   };
 
-  // Wave K (`WALL-14925 B1`): when the synthesis quotes a debater's own words directly
-  // (e.g. `"the seed rows speak a man's body" (challenger R3, LINK 2)`), search that side's rounds
-  // for lines matching the quoted words and supply them to `E-SYN` / `S-E` alongside explicit
-  // `OWN_GIVE_GROUND_RE` hits so real quoted round lines never collapse to `(none found)`.
+  // Wave K (`WALL-14925 B1`) + Wave Q (`BUG-TS14-7` / `E-SYN Y2.1` `78220`):
+  // When the synthesis quotes a debater's own words directly, search that side's rounds for lines
+  // matching the quoted words and center/window the excerpt around the matched quote instead of
+  // blindly slicing `c.slice(0, 260)` so the matched phrase is never amputated before `E-SYN`.
+  const extractCenteredQuoteExcerpt = (lineText: string, matchedNormQuote: string, maxLen = 400): string => {
+    if (lineText.length <= maxLen) return lineText;
+    const words = matchedNormQuote.split(' ').filter(Boolean);
+    let mStart = -1;
+    let mEnd = -1;
+    if (words.length > 0) {
+      const esc = (w: string): string => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const phraseRe = new RegExp(words.map(esc).join('[^a-z0-9]+'), 'i');
+      const pm = phraseRe.exec(lineText);
+      if (pm && typeof pm.index === 'number') {
+        mStart = pm.index;
+        mEnd = pm.index + pm[0].length;
+      }
+    }
+    if (mStart < 0) {
+      return lineText.slice(0, maxLen);
+    }
+    const span = mEnd - mStart;
+    const winLen = Math.max(maxLen, span + 80);
+    const pad = Math.floor((winLen - span) / 2);
+    let winStart = Math.max(0, mStart - pad);
+    let winEnd = Math.min(lineText.length, winStart + winLen);
+    if (winEnd === lineText.length) {
+      winStart = Math.max(0, lineText.length - winLen);
+    }
+    if (winStart > 0) {
+      const nextSp = lineText.indexOf(' ', winStart);
+      if (nextSp > winStart && nextSp < mStart) winStart = nextSp + 1;
+    }
+    if (winEnd < lineText.length) {
+      const prevSp = lineText.lastIndexOf(' ', winEnd);
+      if (prevSp > mEnd) winEnd = prevSp;
+    }
+    const prefix = winStart > 0 ? '... ' : '';
+    const suffix = winEnd < lineText.length ? ' ...' : '';
+    return `${prefix}${lineText.slice(winStart, winEnd).trim()}${suffix}`;
+  };
+
   const findQuotedRoundLines = (
     sentence: string,
     keys: Array<keyof DebateCheckpoint['rounds']>,
@@ -4678,8 +4922,9 @@ export function extractSynthesisGiveGroundClaims(
         const c = ln.replace(/[*_`]+/g, '').trim();
         if (c.length < 12) continue;
         const nc = normQuoteSearch(c);
-        if (quotes.some(q => nc.includes(q))) {
-          const entry = `[${String(k)}] ${c.slice(0, 260)}`;
+        const matchedQ = quotes.find(q => nc.includes(q));
+        if (matchedQ) {
+          const entry = `[${String(k)}] ${extractCenteredQuoteExcerpt(c, matchedQ, 400)}`;
           if (!seen.has(entry)) {
             seen.add(entry);
             hits.push(entry);
@@ -5456,9 +5701,14 @@ export async function stagePrePanelCloseChal(
         if (isOpponentGapTrackingLine(p.earlier_q) || isOpponentGapTrackingLine(p.closing_q)) {
           st = 'NOT A CONTRADICTION';
           note = `${note} (BUG-TS9-ECLOSECON-GAP: opponent-gap tracking line rejected)`.trim();
-        } else if (p.earlier_round === p.closing_round && foldQ(p.earlier_q) === foldQ(p.closing_q)) {
+        } else if (p.earlier_round && p.closing_round && p.earlier_round === p.closing_round) {
+          // Wave Q (`BUG-TS14-8`): closing contradiction requires an EARLIER round vs the closing round,
+          // never an intra-round `[CR4]`-vs-`[CR4]` or `[DR4]`-vs-`[DR4]` pair (identical or distinct).
           st = 'NOT A CONTRADICTION';
-          note = `${note} (Check B: identical earlier and closing quotes)`.trim();
+          note =
+            foldQ(p.earlier_q) === foldQ(p.closing_q)
+              ? `${note} (Check B: identical earlier and closing quotes)`.trim()
+              : `${note} (Check B: intra-round ${p.earlier_round} vs ${p.closing_round} pair rejected; requires earlier round vs closing round)`.trim();
         }
       }
       if (st === 'CONFIRMED') {

@@ -118,14 +118,14 @@ function sha256_16(text: string): string {
 // WP-0: Version, Health, 44/44 Vercel Mirror Parity, Rulings 382/383, Hygiene
 // ============================================================================
 
-test('WP-0: SERVICE_VERSION is 0.25.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked', async () => {
-  assert.equal(SERVICE_VERSION, '0.25.0');
+test('WP-0: SERVICE_VERSION >= 0.25.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:2[5-9]|[3-9]\d+)\.\d+$/);
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.25.0');
+  assert.equal(body.service_version, SERVICE_VERSION);
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);

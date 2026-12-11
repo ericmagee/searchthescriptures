@@ -141,12 +141,26 @@ Object.assign(REFP_BK, {
   jdg: 'Judges',
   '1sam': '1 Samuel',
   '2sam': '2 Samuel',
+  firstsamuel: '1 Samuel',
+  firstsam: '1 Samuel',
+  secondsamuel: '2 Samuel',
+  secondsam: '2 Samuel',
   '1kgs': '1 Kings',
   '2kgs': '2 Kings',
+  firstkings: '1 Kings',
+  firstkgs: '1 Kings',
+  secondkings: '2 Kings',
+  secondkgs: '2 Kings',
   '1chr': '1 Chronicles',
   '2chr': '2 Chronicles',
   '1chron': '1 Chronicles',
   '2chron': '2 Chronicles',
+  firstchronicles: '1 Chronicles',
+  firstchron: '1 Chronicles',
+  firstchr: '1 Chronicles',
+  secondchronicles: '2 Chronicles',
+  secondchron: '2 Chronicles',
+  secondchr: '2 Chronicles',
   neh: 'Nehemiah',
   esth: 'Esther',
   ps: 'Psalms',
@@ -176,14 +190,26 @@ Object.assign(REFP_BK, {
   rom: 'Romans',
   '1cor': '1 Corinthians',
   '2cor': '2 Corinthians',
+  firstcorinthians: '1 Corinthians',
+  firstcor: '1 Corinthians',
+  secondcorinthians: '2 Corinthians',
+  secondcor: '2 Corinthians',
   gal: 'Galatians',
   eph: 'Ephesians',
   phil: 'Philippians',
   col: 'Colossians',
   '1thess': '1 Thessalonians',
   '2thess': '2 Thessalonians',
+  firstthessalonians: '1 Thessalonians',
+  firstthess: '1 Thessalonians',
+  secondthessalonians: '2 Thessalonians',
+  secondthess: '2 Thessalonians',
   '1tim': '1 Timothy',
   '2tim': '2 Timothy',
+  firsttimothy: '1 Timothy',
+  firsttim: '1 Timothy',
+  secondtimothy: '2 Timothy',
+  secondtim: '2 Timothy',
   tit: 'Titus',
   phlm: 'Philemon',
   philem: 'Philemon',
@@ -191,9 +217,19 @@ Object.assign(REFP_BK, {
   jas: 'James',
   '1pet': '1 Peter',
   '2pet': '2 Peter',
+  firstpeter: '1 Peter',
+  firstpet: '1 Peter',
+  secondpeter: '2 Peter',
+  secondpet: '2 Peter',
   '1jn': '1 John',
   '2jn': '2 John',
   '3jn': '3 John',
+  firstjohn: '1 John',
+  firstjn: '1 John',
+  secondjohn: '2 John',
+  secondjn: '2 John',
+  thirdjohn: '3 John',
+  thirdjn: '3 John',
   rev: 'Revelation',
 });
 
@@ -207,6 +243,14 @@ const REFP_CE: Record<string, number[]> = {};
 function resolveRefpBook(raw: string | undefined): string | null {
   if (!raw) return null;
   let b = REFP_BK[refpKey(raw)];
+  if (!b) {
+    // Wave Q (`BUG-TS14-5`): normalize spelled-out ordinals (`First`/`Second`/`Third` -> `1`/`2`/`3`)
+    // before falling back to the trailing word so `Second Samuel` -> `2 Samuel` and `Second John` -> `2 John`.
+    const ordNorm = String(raw).replace(/^(?:First|Second|Third)\s+/i, m =>
+      /^first/i.test(m) ? '1 ' : /^second/i.test(m) ? '2 ' : '3 ',
+    );
+    b = REFP_BK[refpKey(ordNorm)] || '';
+  }
   if (!b) {
     const w = String(raw).split(/\s/).pop() || '';
     b = REFP_BK[refpKey(w)] || '';
@@ -230,8 +274,8 @@ export function extractScopedVerseKeys(text: string, cap = 12): string[] {
   const T = String(text || '');
   const sc = true;
   const parsed: Array<{ book: string | null; ctx: string | null; c: number; v1: number; v2: number }> = [];
-  const PO = [...T.matchAll(/(?<![A-Za-z0-9])((?:[1-3]\s)?[A-Z][A-Za-z]+)['\u2019]s\b/g)]
-    .map(x => ({ at: x.index ?? 0, b: REFP_BK[refpKey(x[1])] || null }))
+  const PO = [...T.matchAll(/(?<![A-Za-z0-9])((?:(?:[1-3]|First|Second|Third)\s)?[A-Z][A-Za-z]+)['\u2019]s\b/g)]
+    .map(x => ({ at: x.index ?? 0, b: resolveRefpBook(x[1]) }))
     .filter((x): x is { at: number; b: string } => Boolean(x.b));
 
   let pi = 0;
@@ -248,7 +292,11 @@ export function extractScopedVerseKeys(text: string, cap = 12): string[] {
       }
       pi++;
     }
-    const ctx = b || (sc && (lastAt < 0 || REFP_SENT.test(T.slice(lastAt, m.index))) ? null : lastBook);
+    // Wave Q (`BUG-TS14-5`): include `T[m.index]` in the slice tested by `REFP_SENT` so its uppercase
+    // lookahead `(?=["\u201c'\u2018(\[]*[A-Z])` is never starved at the match boundary and `lastBook`
+    // cannot bleed across a sentence-ending period into an unrecognized capitalized word.
+    const ctx =
+      b || (sc && (lastAt < 0 || REFP_SENT.test(T.slice(lastAt, Math.min(T.length, m.index + 1)))) ? null : lastBook);
     if (b) {
       lastBook = b;
       lastAt = m.index;
@@ -1630,9 +1678,22 @@ export function auditL2VerseBinding(roundText: unknown): L2VerseBindingAuditResu
   let bound = 0;
   let unbound = 0;
   const unboundSamples: string[] = [];
+  // Wave Q (`BUG-TS14-6`): track active `## ANSWER:` / `## MEANS:` heading verse refs so
+  // `[L2] (theirs) -- fails:` opponent-layer-audit lines inside an `ANSWER: <Ref>` section still
+  // bind to their parent answer heading when an `[L4]` line sits between the heading and `[L2] (theirs)`.
+  const ANSWER_OR_MEANS_HEAD_RE = /^[ \t>*#_-]*(?:\*\*\s*|#{1,4}\s*)?(?:ANSWER|MEANS)\s*(?::|--)/i;
+  const THEIRS_L2_AUDIT_RE = /^[\s>*_-]*\[L2\]\s*\(\s*theirs\s*\)/i;
+  const FAILED_LAYERS_SUMMARY_RE = /^\s*[*_`>-]*\s*(?:Failed|Missing)\s+layers?\s*:/i;
+  const PRESSED_WITH_LINE_RE = /^\s*[*_`>-]*\s*PRESSED\s+WITH\s*:/i;
+  let currentAnswerHeadRefs: string[] = [];
 
   for (let i = 0; i < paras.length; i++) {
     const p = paras[i];
+    if (ANSWER_OR_MEANS_HEAD_RE.test(p)) {
+      currentAnswerHeadRefs = extractVerseRefsInText(p);
+    } else if (L2C_HEAD_RE.test(p)) {
+      currentAnswerHeadRefs = [];
+    }
     const l2Matches = [...p.matchAll(/\[L2\]/gi)];
     if (l2Matches.length === 0) continue;
 
@@ -1662,6 +1723,28 @@ export function auditL2VerseBinding(roundText: unknown): L2VerseBindingAuditResu
         const isL2Only = /^[\s>*_-]*\[L2\]/i.test(prev) && !/\[L[134]\]/i.test(prev);
         if (isL2Only) continue;
         if (i - k >= 4) break;
+      }
+    }
+
+    // 2b. Wave Q (`BUG-TS14-6`):
+    //     - Opponent layer-audit `[L2] (theirs) -- fails:` / `holds:` inside an active `## ANSWER:` / `MEANS:`
+    //       section inherits that section's heading verse refs even when `[L4]` sat between them.
+    //     - Prose layer-summary line (`Failed layers: [L2] and [L4].`) binds to an immediately following
+    //       `PRESSED WITH: <verses>` paragraph within the same premise item (never across a heading).
+    if (refs.length === 0 && THEIRS_L2_AUDIT_RE.test(p) && currentAnswerHeadRefs.length > 0) {
+      refs = currentAnswerHeadRefs;
+    }
+    if (refs.length === 0 && FAILED_LAYERS_SUMMARY_RE.test(p)) {
+      for (let k = i + 1; k < paras.length && k <= i + 2; k++) {
+        const next = paras[k];
+        if (L2C_HEAD_RE.test(next)) break;
+        if (PRESSED_WITH_LINE_RE.test(next)) {
+          const nextRefs = extractVerseRefsInText(next);
+          if (nextRefs.length > 0) {
+            refs = nextRefs;
+            break;
+          }
+        }
       }
     }
 

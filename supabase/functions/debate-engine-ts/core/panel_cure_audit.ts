@@ -38,6 +38,7 @@ import {
   collapseDuplicateGroundMarkers,
   parseSendBackReply,
   sbApply,
+  sweepDuplicateGroundMarkersInText,
   type SendBackItemSpec,
 } from './sendback.ts';
 
@@ -1752,6 +1753,14 @@ export function applyCureReplyEdits(
       appliedCount++;
       notes.push('Cure applied verified ROUND TALLY update');
     }
+  }
+
+  // Wave Q (`BUG-TS14-1`): sweep untouched pass-1 / non-CHANGE-TO K-SU collision lines so duplicate
+  // `GROUND:` markers are collapsed idempotently before send-back/persist.
+  const swept = sweepDuplicateGroundMarkersInText(text);
+  if (swept !== text) {
+    text = swept;
+    notes.push('Swept duplicate GROUND: markers on collision lines');
   }
 
   return { text, applied_count: appliedCount, notes };

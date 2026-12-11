@@ -1086,19 +1086,27 @@ export interface TrialSkippedCureVerdict {
 }
 
 /**
- * Pure TypeScript port of Rev 45 Trim A `LIB[1056]` short-circuit:
+ * Pure TypeScript port of Rev 45 Trim A `LIB[1056]` short-circuit + Wave Q (`BUG-TS14-11`):
  * prevents mixed LIVE+TRIAL cure replies from marking stripped TRIAL items `silent: true`
- * (which would trigger `enfSilent`, `drv_uncured++`, and FUM re-calls).
+ * (which would trigger `enfSilent`, `drv_uncured++`, and FUM re-calls), while reporting
+ * the actual enforced K- defect count on that seat instead of hardcoding `0`.
  */
 export function evaluateTrialSkippedCureItem(
   item: CureRuleItemLike | null | undefined,
   cureTrialResend = false,
+  enforcedLiveCount?: number,
 ): TrialSkippedCureVerdict {
   if (!cureTrialResend && item && item.trial_skipped === true) {
+    const detail =
+      typeof enforcedLiveCount === 'number' && Number.isFinite(enforcedLiveCount)
+        ? enforcedLiveCount === 0
+          ? '0 enforced K- defects'
+          : `${enforcedLiveCount} enforced K- defect${enforcedLiveCount === 1 ? '' : 's'} on seat`
+        : 'trial item excluded';
     return {
       handled: true,
       status: 'UNCURED',
-      why: 'skipped LLM cure under cure_trial_resend=false (0 enforced K- defects)',
+      why: `skipped LLM cure under cure_trial_resend=false (${detail})`,
       response_line: null,
       trial_skipped: true,
       silent: false,
@@ -3006,13 +3014,16 @@ export function evaluateCureReplySubstance(
   };
 
   const results: CureSubstanceItemResult[] = [];
+  const enforcedLiveCount = (items || []).filter(
+    it => Boolean(it && it.trial_skipped !== true && enfLive(it)),
+  ).length;
 
   for (const item of items || []) {
     const rule = String(item?.rule || 'UNKNOWN').toUpperCase();
     const link = String(item?.link || item?.pair || '');
     const pairKey = String(item?.pair || link).toUpperCase();
 
-    const tsCheck = evaluateTrialSkippedCureItem(item, cureTrialResend);
+    const tsCheck = evaluateTrialSkippedCureItem(item, cureTrialResend, enforcedLiveCount);
     if (tsCheck.handled) {
       results.push({
         rule,
