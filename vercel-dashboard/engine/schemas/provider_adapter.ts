@@ -1032,7 +1032,10 @@ export function sanitizeProviderRequest(input: SanitizeProviderRequestInput): Sa
     const inferenceConfig: Record<string, unknown> = {
       maxTokens: Number.isFinite(rawMaxTok) && rawMaxTok > 0 ? rawMaxTok : 8192,
     };
-    if (typeof o.temperature === 'number' && Number.isFinite(o.temperature)) {
+    // v0.27.3 (`WALL-15258`): Amazon Ergo 1.0 rejects `inferenceConfig.temperature` with HTTP 400
+    // ("This model doesn't support the temperature field. Remove temperature and try again.").
+    const isBedrockNoTempModel = /(?:^|[./])ergo-/i.test(cleanModel);
+    if (!isBedrockNoTempModel && typeof o.temperature === 'number' && Number.isFinite(o.temperature)) {
       inferenceConfig.temperature = o.temperature;
     }
 

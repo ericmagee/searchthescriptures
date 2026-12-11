@@ -139,6 +139,7 @@ import {
   POSTURE_PART2 as PANEL_POSTURE_PART2,
   REREAD_HEAD,
 } from '../prompts/panel_prompts.ts';
+import { sanitizeProviderRequest } from '../schemas/provider_adapter.ts';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE_ROOT = path.resolve(THIS_DIR, '..');
@@ -171,15 +172,15 @@ function sha256_16(text: string): string {
 // WR-0: Version, Health, 44/44 Mirror Parity, Plain csys Lock, Hygiene
 // ============================================================================
 
-test('WR-0: SERVICE_VERSION is 0.27.2, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
-  assert.equal(SERVICE_VERSION, '0.27.2');
+test('WR-0: SERVICE_VERSION is 0.27.3, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
+  assert.equal(SERVICE_VERSION, '0.27.3');
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.27.2');
-  assert.equal(res.headers.get('x-service-version'), '0.27.2');
+  assert.equal(body.service_version, '0.27.3');
+  assert.equal(res.headers.get('x-service-version'), '0.27.3');
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);
@@ -2238,5 +2239,128 @@ test('WR-15 (WALL-15243 B1 + B2 + WALL-15245/15246 FIX C): peer SSE aborted/term
         capturedDeadline! <= afterMs + ROUND_STEP_DEADLINE_MS,
       `FIX C (e4): stepDeadlineMs (${capturedDeadline}) must be bounded to ~Date.now() + 720_000`,
     );
+  }
+});
+
+// ============================================================================
+// WR-16 (v0.27.3 / WALL-15258): Amazon Ergo 1.0 Bedrock Converse Strips
+// `temperature` on Sanitize & Wire While Preserving `maxTokens`, `cachePoint`,
+// and Non-Ergo Bedrock `temperature`
+// ============================================================================
+
+test('WR-16 (v0.27.3 / WALL-15258): Bedrock Amazon Ergo omits inferenceConfig.temperature across all model ID forms and ASSUME_CHECK / Enforcer Copy 2 wire calls', async () => {
+  // (a) sanitizeProviderRequest strips temperature (0 and 0.6) across all Ergo model forms (both one-shot ASSUME_CHECK and cached PANEL_JUDGING)
+  for (const model of ['amazon/ergo-1.0', 'global.amazon.ergo-1.0', 'us.amazon.ergo-1.0', 'amazon.ergo-1.0', 'ergo-1.0']) {
+    for (const stage of ['ASSUME_CHECK', 'PANEL_JUDGING']) {
+      for (const temp of [0, 0.6]) {
+        const san = sanitizeProviderRequest({
+          fam: 'bedrock',
+          model,
+          stage,
+          body: {
+            model,
+            max_tokens: 131072,
+            temperature: temp,
+            messages: [
+              { role: 'system', content: 'System prompt.' },
+              { role: 'user', content: 'Check assumptions in D1..C4.' },
+            ],
+          },
+        });
+        const ic = san.req_body.inferenceConfig as Record<string, unknown>;
+        assert.deepEqual(ic, { maxTokens: 131072 }, `Ergo (${model}, ${stage}, temp=${temp}) must omit temperature`);
+        assert.equal('temperature' in ic, false);
+        assert.equal('temperature' in san.req_body, false);
+        const sysBlocks = san.req_body.system as Array<Record<string, unknown>>;
+        const hasCachePoint = sysBlocks.some(b => (b.cachePoint as { type?: string } | undefined)?.type === 'default');
+        assert.equal(hasCachePoint, stage === 'PANEL_JUDGING', `cachePoint expectation for ${stage}`);
+      }
+    }
+  }
+
+  // (b) Non-Ergo Bedrock model still preserves inferenceConfig.temperature
+  const nova = sanitizeProviderRequest({
+    fam: 'bedrock',
+    model: 'amazon.nova-pro-v1:0',
+    stage: 'ASSUME_CHECK',
+    body: {
+      model: 'amazon.nova-pro-v1:0',
+      max_tokens: 8000,
+      temperature: 0.6,
+      messages: [{ role: 'user', content: 'Check.' }],
+    },
+  });
+  assert.deepEqual(nova.req_body.inferenceConfig, { maxTokens: 8000, temperature: 0.6 });
+
+  // (c) Live wire transport replay for ASSUME_CHECK & CLOSE_ENFORCER_COPY2 with ergo (temp=0 & temp=0.6)
+  const sentPayloads: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const llm = createLiveLlmTransport({
+    endpoints: {
+      bedrock: {
+        url: DEFAULT_PROVIDER_URLS.bedrock,
+        apiKey: 'test-bedrock-token',
+      },
+    },
+    timeoutMs: 5_000,
+    maxTries: 1,
+    fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
+      const parsedBody = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+      sentPayloads.push({ url: String(url), body: parsedBody });
+      // Reject with exact live Bedrock Run 16 HTTP 400 if temperature ever appears anywhere on wire
+      if (JSON.stringify(parsedBody).includes('temperature')) {
+        return new Response(
+          JSON.stringify({ message: "This model doesn't support the temperature field. Remove temperature and try again." }),
+          { status: 400, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          output: { message: { role: 'assistant', content: [{ text: 'ASSUME_CHECK_OK' }] } },
+          stopReason: 'end_turn',
+          usage: { inputTokens: 120, outputTokens: 20, totalTokens: 140 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }) as typeof fetch,
+  });
+
+  const acxTemp0 = await llm.call({
+    stage: 'ASSUME_CHECK',
+    seat: 'ergo',
+    fam: 'bedrock',
+    model: 'amazon/ergo-1.0',
+    max_tokens: 131072,
+    temperature: 0,
+    cache_key: 'ODV1-run16-replay:assume_check:ergo:c2',
+    conv_id: 'ODV1-run16-replay:assume_check:ergo:c2',
+    messages: [
+      { role: 'system', content: 'Assume check system.' },
+      { role: 'user', content: 'Transcript body.' },
+    ],
+  });
+  const acxTemp06 = await llm.call({
+    stage: 'CLOSE_ENFORCER_COPY2',
+    seat: 'ergo',
+    fam: 'bedrock',
+    model: 'global.amazon.ergo-1.0',
+    max_tokens: 131072,
+    temperature: 0.6,
+    cache_key: 'ODV1-run16-replay:close_enforcer:ergo:c2',
+    conv_id: 'ODV1-run16-replay:close_enforcer:ergo:c2',
+    messages: [
+      { role: 'system', content: 'Close enforcer copy 2 system.' },
+      { role: 'user', content: 'Closing rounds.' },
+    ],
+  });
+
+  assert.equal(acxTemp0.text, 'ASSUME_CHECK_OK');
+  assert.equal(acxTemp06.text, 'ASSUME_CHECK_OK');
+  assert.equal(sentPayloads.length, 2);
+  for (const p of sentPayloads) {
+    assert.match(p.url, /global\.amazon\.ergo-1\.0\/converse$/);
+    assert.deepEqual(p.body.inferenceConfig, { maxTokens: 131072 });
+    assert.equal('temperature' in (p.body.inferenceConfig as Record<string, unknown>), false);
+    assert.equal('temperature' in p.body, false);
+    assert.equal(JSON.stringify(p.body).includes('temperature'), false);
   }
 });

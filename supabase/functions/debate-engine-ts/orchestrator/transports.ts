@@ -459,6 +459,17 @@ function applyProviderWireRules(
     if (typeof out.max_tokens === 'number' && Number.isFinite(out.max_tokens) && out.max_tokens > 131_072) {
       out.max_tokens = 131_072;
     }
+  } else if (fam === 'bedrock') {
+    // v0.27.3 (`WALL-15258`): Amazon Ergo 1.0 rejects `inferenceConfig.temperature` with HTTP 400.
+    // Defense-in-depth alongside `schemas/provider_adapter.ts`.
+    if (/(?:^|[./])ergo-/i.test(String(rawModel || ''))) {
+      delete out.temperature;
+      if (out.inferenceConfig && typeof out.inferenceConfig === 'object' && !Array.isArray(out.inferenceConfig)) {
+        const ic = { ...(out.inferenceConfig as Record<string, unknown>) };
+        delete ic.temperature;
+        out.inferenceConfig = ic;
+      }
+    }
   } else if (fam === 'openrouter') {
     const md = String(out.model || rawModel || '');
     if (/^z-ai\//i.test(md) && !out.provider) {

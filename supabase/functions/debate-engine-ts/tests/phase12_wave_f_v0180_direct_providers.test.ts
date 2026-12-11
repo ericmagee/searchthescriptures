@@ -195,7 +195,23 @@ test('WF-3: sanitizeProviderRequest builds Bedrock Converse body, folds late sys
   assert.equal('reasoning' in nb, false);
   assert.equal('thinking' in nb, false);
   assert.equal('effort' in nb, false);
-  assert.deepEqual(nb.inferenceConfig, { maxTokens: 131072, temperature: 0.2 });
+  // v0.27.3 (`WALL-15258`): Amazon Ergo 1.0 rejects `inferenceConfig.temperature` with HTTP 400.
+  assert.deepEqual(nb.inferenceConfig, { maxTokens: 131072 });
+  assert.equal('temperature' in (nb.inferenceConfig as Record<string, unknown>), false);
+
+  // Non-Ergo Bedrock models still preserve `inferenceConfig.temperature`
+  const nonErgo = sanitizeProviderRequest({
+    fam: 'bedrock',
+    model: 'amazon.nova-pro-v1:0',
+    stage: 'PANEL_JUDGING',
+    body: {
+      model: 'amazon.nova-pro-v1:0',
+      max_tokens: 8192,
+      temperature: 0.2,
+      messages: [{ role: 'user', content: 'Hello.' }],
+    },
+  });
+  assert.deepEqual(nonErgo.req_body.inferenceConfig, { maxTokens: 8192, temperature: 0.2 });
 
   const sysArr = nb.system as Array<Record<string, unknown>>;
   assert.equal(sysArr.length, 2);
