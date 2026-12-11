@@ -1419,23 +1419,33 @@ test('WR-13 (WALL-15230 Option 1): Unified 7-seat Enforcer primary, Copy 2 & fai
 // WR-14 (v0.27.1 / WALL-15228 N4): Separated Matthew 1:23 vs Isaiah 7:14 Blocks
 // ============================================================================
 
-test('WR-14 (WALL-15228 N4): both Oracle prompt copies separate [L1] Matthew 1:23 (G3933) and [L1] Isaiah 7:14 (H5959) blocks, and stageGrounding counts BOTH G3933@Matt 1:23 and H5959@Isa 7:14', async () => {
+test('WR-14 (WALL-15228 N4 + WALL-15234/15235 FIX A/B): both Oracle prompt copies separate [L1] Matthew 1:23 and [L1] Isaiah 7:14 (H5959) blocks with 0 parthenos/G3933 strings and CR4-close anchor, and stageGrounding counts BOTH G3933@Matt 1:23 and H5959@Isa 7:14', async () => {
   const n4PromptRules =
-    '(4) In Round 4 ANSWER: Matthew 1:23, answer Matthew 1:23 with [L1] Matthew 1:23 alone (with Greek parthenos G3933 at [L2] and Isaiah 7:14, Isaiah 7:16, Isaiah 8:3-4, Genesis 24:16, 43, 60 at [L3]), and lay Hebrew almah (H5959) vs unused bethulah (H1330) at [L2] inside its own separate [L1] Isaiah 7:14 block (with Genesis 24:16, 43, 60 and Isaiah 7:16 / 8:3-4 at [L3]); state the verse reference on every [L2] line.';
+    '(4) In Round 4 ANSWER: Matthew 1:23, answer Matthew 1:23 with [L1] Matthew 1:23 alone (with Isaiah 7:14, Isaiah 7:16, Isaiah 8:3-4, Genesis 24:16, 43, 60 at [L3]), and lay Hebrew almah (H5959) vs unused bethulah (H1330) at [L2] inside its own separate [L1] Isaiah 7:14 block (with Genesis 24:16, 43, 60 and Isaiah 7:16 / 8:3-4 at [L3]); state the verse reference on every [L2] line.';
   const n4GuardHold =
-    'On Isaiah 7:14 or Matthew 1:23, lay Sight 24\'s original-language distinction (Hebrew almah H5959 vs unused bethulah H1330) and the sign\'s own clock (Isaiah 7:16 and Isaiah 8:3-4, quoted whole) -- keeping [L1] strictly to ONE verse per block: answer Matthew 1:23 in a [L1] Matthew 1:23 block (with Greek parthenos G3933 at [L2] and Isaiah 7:14, Isaiah 7:16, Isaiah 8:3-4, Genesis 24:16, 43, 60 as [L3] supporting verses) and lay Hebrew almah (H5959) vs unused bethulah (H1330) at [L2] inside its own separate [L1] Isaiah 7:14 block (with Genesis 24:16, 43, 60, Isaiah 7:16, and Isaiah 8:3-4 at [L3]) so every [L2] Strong\'s breakdown stays paired with its own [L1] verse; never write that "virgin" is kept at the conception.';
+    'On Isaiah 7:14 or Matthew 1:23, lay Sight 24\'s original-language distinction (Hebrew almah H5959 vs unused bethulah H1330) and the sign\'s own clock (Isaiah 7:16 and Isaiah 8:3-4, quoted whole) -- and in your CR4 close keep [L1] strictly to ONE verse per block: answer Matthew 1:23 in a [L1] Matthew 1:23 block (with Isaiah 7:14, Isaiah 7:16, Isaiah 8:3-4, Genesis 24:16, 43, 60 as [L3] supporting verses) and lay Hebrew almah (H5959) vs unused bethulah (H1330) at [L2] inside its own separate [L1] Isaiah 7:14 block (with Genesis 24:16, 43, 60, Isaiah 7:16, and Isaiah 8:3-4 at [L3]) so every [L2] Strong\'s breakdown stays paired with its own [L1] verse; never write that "virgin" is kept at the conception.';
 
-  assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes(n4PromptRules), 'core/prompt_rules.ts must carry exact WALL-15228 N4 wording');
+  assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes(n4PromptRules), 'core/prompt_rules.ts must carry exact WALL-15228 N4 + FIX A wording');
   assert.equal(
     REV49_ORACLE_HARDENING_DIRECTIVE.includes('carry almah (H5959) vs bethulah (H1330) with Genesis 24:16'),
     false,
     'core/prompt_rules.ts must remove old Matthew 1:23 inline-almah instruction',
   );
-  assert.ok(REV50_GUARDHOLD.includes(n4GuardHold), 'prompts/intake_prompts.ts must carry exact WALL-15228 N4 wording');
+  assert.equal(
+    /parthenos|G3933/i.test(REV49_ORACLE_HARDENING_DIRECTIVE),
+    false,
+    'WALL-15234 FIX A: core/prompt_rules.ts must have 0 occurrences of parthenos / G3933',
+  );
+  assert.ok(REV50_GUARDHOLD.includes(n4GuardHold), 'prompts/intake_prompts.ts must carry exact WALL-15228 N4 + FIX A/B wording');
   assert.equal(
     REV50_GUARDHOLD.includes('inline inside your ANSWER: Matthew 1:23 block as well as ANSWER: Isaiah 7:14'),
     false,
     'prompts/intake_prompts.ts must remove old Matthew 1:23 inline-almah instruction',
+  );
+  assert.equal(
+    /parthenos|G3933/i.test(REV50_GUARDHOLD),
+    false,
+    'WALL-15234 FIX A: prompts/intake_prompts.ts REV50_GUARDHOLD must have 0 occurrences of parthenos / G3933',
   );
 
   // Rulings 382/383: Plain Challenger csys untouched (byte-locked 9419 / 4ca698a297489964)
