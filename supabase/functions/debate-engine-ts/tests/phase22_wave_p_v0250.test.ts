@@ -960,10 +960,15 @@ test('WP-9 (BUG-TS13-9): K-SU never demands out-of-record Matthew 1:22 and mlsCu
 test('WP-10 (Operator Decision 2): PANEL_JUDGE_SYS_BASE carries exact neutral symmetric step-check sentence with zero C4-PRESS/C4P.noteP regression', () => {
   const anchor = '[DR4] never answers a witness pressed against the challenger.';
   const expectedInsertion =
-    " However, in either close round ([CR4] or [DR4]), a side may flag a step where an opponent's prior-round assertion lacks scriptural footing without introducing any new verse or new press: read and weigh that step check on the already-cited record rather than disregarding it or marking it IMPOSED.";
+    " However, in either close round ([CR4] or [DR4]), a side may flag a step where an opponent's prior-round assertion lacks scriptural footing without introducing any new verse or new press: read and weigh that step check on the already-cited record rather than disregarding it.";
 
   const idx = PANEL_JUDGE_SYS_BASE.indexOf(anchor + expectedInsertion);
   assert.ok(idx >= 0, 'PANEL_JUDGE_SYS_BASE must contain the exact Decision 2 sentence immediately after the [DR4] rule');
+  assert.equal(
+    PANEL_JUDGE_SYS_BASE.includes('or marking it IMPOSED'),
+    false,
+    'WALL-15166 FIX 1: Decision 2 sentence must NOT contain "or marking it IMPOSED" (preserves Commitment 14)',
+  );
   assert.equal(/[\u2013\u2014]/.test(expectedInsertion), false, 'Decision 2 sentence must be pure ASCII (zero em/en dashes)');
   assert.ok(expectedInsertion.includes('([CR4] or [DR4])'), 'Decision 2 sentence must be symmetric across [CR4] and [DR4]');
 
