@@ -3332,6 +3332,33 @@ export function syncPostSendBackJudgmentLines(
       }
     }
 
+    const whichHolds5c = extractWhichHoldsSide(textLines.join('\n'));
+    if (whichHolds5c) {
+      const finalLineRe5c =
+        /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*FINAL\s*[*_`]*:\s*[*_`]*)(DEFENDER|CHALLENGER)\b(.*)$/i;
+      const fIdx = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && finalLineRe5c.test(l));
+      if (fIdx >= 0) {
+        const fm = textLines[fIdx].match(finalLineRe5c)!;
+        const curFinal = fm[2].toUpperCase();
+        if (curFinal !== whichHolds5c) {
+          const restAfter = (fm[3] || '')
+            .replace(
+              /^\s*(?:(?:--|\u2014|\u2013)\s*)?\[superseded\s+original\s+(?:DEFENDER|CHALLENGER)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]\s*/i,
+              '',
+            )
+            .trim();
+          const tailPart = restAfter
+            ? /^(?:--|\u2014|\u2013|\|)/.test(restAfter)
+              ? ` ${restAfter}`
+              : ` -- ${restAfter}`
+            : '';
+          textLines[fIdx] =
+            `${fm[1]}${whichHolds5c} -- [superseded original ${curFinal} after send-back recompute (pkgRCD)]${tailPart}`;
+          tallyChanged = true;
+        }
+      }
+    }
+
     if (tallyChanged) {
       text = textLines.join('\n');
       tallySynced = true;
@@ -3409,64 +3436,6 @@ export function syncPostSendBackJudgmentLines(
             `${leadWs}RESULT: ${r5b.word} [superseded original ${writtenWord} after send-back recompute (pkgRCD)]${tailPart}`;
           text = textLines.join('\n');
           resultSynced = true;
-          updatedCards++;
-        }
-      }
-    }
-  }
-
-  // 5d. Wave S (`BUG-TS16-2`): sync `FINAL:` AFTER Step `5b` recomputes `RESULT:` so that when
-  //     send-back recompute produces `RESULT: UNDERDETERMINED` (`sol 1415 L160`: `c=0` vs `c=0`
-  //     or `c=1` vs `c=0`), `FINAL:` syncs to `UNDERDETERMINED` (preserving the original side word
-  //     idempotently) instead of staying `FINAL: DEFENDER` against `RESULT: UNDERDETERMINED`.
-  if (
-    doSyncStandingAndResult &&
-    (movedLinks.size > 0 ||
-      movedConcededSides.size > 0 ||
-      clauseSynced ||
-      standingSynced ||
-      tallySynced ||
-      resultSynced ||
-      keystoneCardSynced ||
-      retractedForced > 0)
-  ) {
-    const whichHolds5d = extractWhichHoldsSide(text);
-    const bodyResultLine5d = textLines.find(l => /^\s*[*_`]*RESULT\s*:/i.test(l));
-    const bodyResultWord5d =
-      bodyResultLine5d
-        ?.replace(/[*_`]+/g, '')
-        .match(/^\s*RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i)?.[1]
-        ?.replace(/\s+/g, ' ')
-        .toUpperCase() || null;
-    const desiredFinal5d: 'DEFENDER' | 'CHALLENGER' | 'UNDERDETERMINED' | null =
-      bodyResultWord5d === 'UNDERDETERMINED' ? 'UNDERDETERMINED' : whichHolds5d;
-    if (desiredFinal5d) {
-      const finalLineRe5d =
-        /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*FINAL\s*[*_`]*:\s*[*_`]*)(DEFENDER|CHALLENGER|UNDERDETERMINED)\b(.*)$/i;
-      const fIdx = textLines.findIndex(l => !/^\s*\[AUDIT\b/i.test(l) && finalLineRe5d.test(l));
-      if (fIdx >= 0) {
-        const fm = textLines[fIdx].match(finalLineRe5d)!;
-        const curFinal = fm[2].toUpperCase();
-        if (curFinal !== desiredFinal5d) {
-          const existingOrigM = (fm[3] || '').match(
-            /\[superseded\s+original\s+(DEFENDER|CHALLENGER|UNDERDETERMINED)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]/i,
-          );
-          const origFinalWord = existingOrigM ? existingOrigM[1].toUpperCase() : curFinal;
-          const restAfter = (fm[3] || '')
-            .replace(
-              /^\s*(?:(?:--|\u2014|\u2013)\s*)?\[superseded\s+original\s+(?:DEFENDER|CHALLENGER|UNDERDETERMINED)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]\s*/i,
-              '',
-            )
-            .trim();
-          const tailPart = restAfter
-            ? /^(?:--|\u2014|\u2013|\|)/.test(restAfter)
-              ? ` ${restAfter}`
-              : ` -- ${restAfter}`
-            : '';
-          textLines[fIdx] =
-            `${fm[1]}${desiredFinal5d} -- [superseded original ${origFinalWord} after send-back recompute (pkgRCD)]${tailPart}`;
-          text = textLines.join('\n');
-          tallySynced = true;
           updatedCards++;
         }
       }

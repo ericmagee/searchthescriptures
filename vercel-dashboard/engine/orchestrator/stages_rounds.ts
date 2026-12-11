@@ -1224,9 +1224,8 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
       }
       if (/^#{1,6}\s+/.test(trimmed)) {
         inSkipSection = SKIP_SECTION_RE.test(clean);
-        continue;
-      }
-      if (SKIP_SECTION_RE.test(clean)) {
+        if (inSkipSection) continue;
+      } else if (SKIP_SECTION_RE.test(clean)) {
         inSkipSection = true;
         continue;
       }
