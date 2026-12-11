@@ -60,6 +60,8 @@ export interface GateItemSpec {
   bns?: boolean;
   /** Wave R (`BUG-TS15-7`): preserves originating send-back rule (e.g. `'E-OOR'`) so Gate re-runs `vp1Oor2024`. */
   origRule?: string;
+  /** Wave R v2 (`WALL-15214` Fix 3): links a Late Gate item (`B7` or `LATE_SCK624`) to its exact primary-Gate parent `gid`. */
+  parent_gid?: string;
   lay?: { kind?: string; trial?: boolean; link?: string; nocol?: boolean };
   why?: string;
 }
@@ -956,6 +958,11 @@ export interface Sck624EvalEntry {
   rule: 'E-GCA' | 'E-RTL' | 'E-WHL' | 'E-KSC';
   cured: boolean;
   why: string;
+  /** Wave R v2 (`WALL-15214` Fix 3): tracks whether the judge answered `CHANGE`, `KEEP`, or `NONE` so `KEEP` never earns Late-Gate credit. */
+  action?: 'CHANGE' | 'KEEP' | 'NONE';
+  /** Wave R v2 (`WALL-15214` Fix 3): exact remaining post-CHANGE SCK key/lines so `LATE_SCK624` links to its exact parent `gid`. */
+  still_open_key?: string;
+  still_open_lines?: string[];
 }
 
 function sckNorm(s: unknown): string {
@@ -1384,7 +1391,7 @@ export function evaluateSck624Reply(
     const it = sckItems[i];
     const ans = lookupSckAns(it, i);
     if (!ans) {
-      results.push({ sid: it.sid, rule: it.rule, cured: false, why: 'no answer to SCK624 self-check item' });
+      results.push({ sid: it.sid, rule: it.rule, cured: false, action: 'NONE', why: 'no answer to SCK624 self-check item' });
       continue;
     }
     if (ans.ans === 'KEEP') {
@@ -1392,13 +1399,14 @@ export function evaluateSck624Reply(
         sid: it.sid,
         rule: it.rule,
         cured: false,
+        action: 'KEEP',
         why: `KEEP is uncured on SCK624 ${it.rule} (ASK 624.5): a disagreeing line must CHANGE`,
       });
       continue;
     }
     const to = String(ans.to || '').trim();
     if (!to) {
-      results.push({ sid: it.sid, rule: it.rule, cured: false, why: `empty CHANGE TO on SCK624 ${it.rule}` });
+      results.push({ sid: it.sid, rule: it.rule, cured: false, action: 'CHANGE', why: `empty CHANGE TO on SCK624 ${it.rule}` });
       continue;
     }
 
@@ -1421,6 +1429,7 @@ export function evaluateSck624Reply(
         sid: it.sid,
         rule: it.rule,
         cured: false,
+        action: 'CHANGE',
         why: `SCK624 ${it.rule} CHANGE TO restated the exact conflicting line without resolving the disagreement`,
       });
       continue;
@@ -1437,6 +1446,9 @@ export function evaluateSck624Reply(
           sid: it.sid,
           rule: it.rule,
           cured: false,
+          action: 'CHANGE',
+          still_open_key: stillOpen.key,
+          still_open_lines: stillOpen.lines,
           why: `SCK624 ${it.rule} disagreement still stands after CHANGE TO: ${stillOpen.why}`,
         });
         continue;
@@ -1447,6 +1459,7 @@ export function evaluateSck624Reply(
       sid: it.sid,
       rule: it.rule,
       cured: true,
+      action: 'CHANGE',
       why: `SCK624 ${it.rule} cured and re-verified via CHANGE TO`,
     });
   }

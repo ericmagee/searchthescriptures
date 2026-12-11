@@ -1204,15 +1204,17 @@ test('WQ-12: Full Run 14 on-disk artifact replay (when inputs/run_ts14/ is prese
   const r14L2 = (groundedR14.grounding_full?.l2 as Record<string, unknown> | undefined) || {};
   const r14Blk = String(r14L2.l2chk_block || '');
   const r14Tags = (r14L2.tags as Array<{ round: string; status: string; words: Array<{ w: string }> }>) || [];
-  // Run 14 has exactly 192 unique (round, Strong's) pairs (193 in Run 14 included the 1 CR2 unbound FP cleared by BUG-TS14-6).
-  // With Wave Q v2 FIX 1: 192 tags checked (187 COUNTED, 5 NOT COUNTED), 0 duplicate entries, strictly < 191 COUNTED.
+  // Run 14 has exactly 192 unique (round, Strong's) pairs (0 duplicates).
+  // Under Wave Q v2 FIX 1 + Wave R v2 (`WALL-15214` Fix 1 `[L1]`-only `[L2]` binding):
+  // 192 tags checked (177 COUNTED, 15 NOT COUNTED: 5 prior wrong-verse TPs incl. H2029 Ruth 4:13
+  // & H5959 Genesis 24:16 + 10 `[L3]`-only `[L2]` tags).
   assert.ok(
-    r14Blk.includes('192 tags checked (187 COUNTED, 5 NOT COUNTED;'),
-    `Wave Q v2 FIX 1 Run 14 header mismatch, got:\n${r14Blk.slice(0, 400)}`,
+    r14Blk.includes('192 tags checked (177 COUNTED, 15 NOT COUNTED;'),
+    `Wave Q v2 + Wave R v2 Run 14 header mismatch, got:\n${r14Blk.slice(0, 400)}`,
   );
   assert.equal(r14Tags.length, 192);
-  assert.equal(r14Tags.filter(x => x.status === 'COUNTED').length, 187);
-  assert.equal(r14Tags.filter(x => x.status === 'NOT COUNTED').length, 5);
+  assert.equal(r14Tags.filter(x => x.status === 'COUNTED').length, 177);
+  assert.equal(r14Tags.filter(x => x.status === 'NOT COUNTED').length, 15);
   const r14Keys = r14Tags.map(x => `${x.round}:${x.words.map(w => w.w).join(',')}`);
   assert.equal(new Set(r14Keys).size, 192, 'Run 14 l2.tags must have zero duplicate (round, Strong) entries');
 

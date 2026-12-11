@@ -156,8 +156,8 @@ test('WK-0: SERVICE_VERSION >= 0.20.0, /api/debate/health matches, 44/44 mirror 
     tensionsText: '',
   });
   const csysSha16 = crypto.createHash('sha256').update(built.csys, 'utf8').digest('hex').slice(0, 16);
-  assert.equal(built.csys.length, 9336);
-  assert.equal(csysSha16, 'cd1047793b3b559e');
+  assert.equal(built.csys.length, 9419);
+  assert.equal(csysSha16, '4ca698a297489964');
   assert.ok(built.dsys.startsWith(ORACLE_DEFENDER_OPERATOR_ANCHOR));
   assert.ok(built.dsys.endsWith(ORACLE_DEFENDER_OPERATOR_ANCHOR));
   assert.ok(!built.csys.includes(ORACLE_DEFENDER_OPERATOR_ANCHOR));
@@ -1541,6 +1541,7 @@ test('WK-11 (BUG-TS7-L2BIND): binds all 7 Run 8 FP tags cleanly and preserves F1
   ];
   let swapsTotal = 0;
   let swapOverlap = 0;
+  let boundSwapOverlap = 0;
   for (const [, fn] of r7Pairs) {
     const txt = fs.readFileSync(path.join(RUN7_FIXTURE_DIR, fn), 'utf8');
     const strongs = extractStrongsFromTexts([txt]);
@@ -1552,11 +1553,15 @@ test('WK-11 (BUG-TS7-L2BIND): binds all 7 Run 8 FP tags cleanly and preserves F1
         swapsTotal++;
         const otherVs = map.get(other)!;
         if (vs.length === 0 || vs.some(v => otherVs.includes(v))) swapOverlap++;
+        if (vs.length > 0 && vs.some(v => otherVs.includes(v))) boundSwapOverlap++;
       }
     }
   }
   assert.equal(swapsTotal, 1902);
-  assert.ok(swapOverlap <= 300, `F1 1,902-swap overlap must remain <= 300, got ${swapOverlap}`);
+  // Wave R v2 (`WALL-15214` Fix 1): `[L3]`-only `[L2]` tags return `[]` (`NOT COUNTED`, never falling back
+  // to round-wide `owByStrong`), tightening bound-tag overlap (`<= 220`) while total stays `<= 360`.
+  assert.ok(boundSwapOverlap <= 220, `F1 bound-tag swap overlap must remain <= 220, got ${boundSwapOverlap}`);
+  assert.ok(swapOverlap <= 360, `F1 1,902-swap overlap (incl. 10 [L3]-only [] tags) must remain <= 360, got ${swapOverlap}`);
 });
 
 // ============================================================================

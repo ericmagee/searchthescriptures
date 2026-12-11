@@ -4085,6 +4085,7 @@ export function runRereadAndGate(
               lines: b7Item.lines || [],
               live: b7Item.live !== false,
               b7: b7Item.b7,
+              ...(lateEntry.g ? { parent_gid: lateEntry.g } : {}),
               why: b7Item.why,
             });
           }
@@ -4094,13 +4095,35 @@ export function runRereadAndGate(
 
     // Also check if Gate edits introduced any NEW post-gate HARD SCK624 disagreement for Late Gate
     // (Wave B W1 `(b)`/`(c)`: SOFT E-SCK items are asked at most once and NEVER looped into Late Gate!)
+    // Wave R v2 (`WALL-15214` Fix 3): link each `LATE_SCK624` item to its exact primary-Gate `CHANGE TO`
+    // parent `gid` so Late-Gate credit applies ONLY to that parent `gid` and never to an unrelated same-rule `KEEP`.
     if (!opts?.isLateGate) {
       const priorSckKeys = new Set(sck624Items.map(s => `${s.rule}|${s.lines.join('|')}`));
+      const usedParentGids = new Set<string>();
       for (const postSck of scanSck624SelfCheck(text)) {
         if (!isHardSck624Item(postSck)) continue;
-        if (!priorSckKeys.has(`${postSck.rule}|${postSck.lines.join('|')}`)) {
+        const postLinesSig = postSck.lines.join('|');
+        if (!priorSckKeys.has(`${postSck.rule}|${postLinesSig}`)) {
           const lKey = `LATE_SCK624|${postSck.rule}|${postSck.sid}`;
           if (!lateGateItems.some(lg => lg.key === lKey)) {
+            let matchedParentGid: string | undefined;
+            for (const pSck of sck624Items) {
+              if (!pSck.gid || usedParentGids.has(pSck.gid)) continue;
+              if (pSck.rule !== postSck.rule) continue;
+              if (pSck.side && postSck.side && pSck.side !== postSck.side) continue;
+              const pEval = sckByRule.get(`SCK624|${pSck.rule}|${pSck.sid}`);
+              if (!pEval || pEval.cured || pEval.action !== 'CHANGE') continue;
+              const exactLinesMatch =
+                Array.isArray(pEval.still_open_lines) && pEval.still_open_lines.join('|') === postLinesSig;
+              const exactKeyMatch =
+                Boolean(postSck.key) &&
+                (pEval.still_open_key === postSck.key || (Boolean(pSck.key) && pSck.key === postSck.key));
+              if (exactLinesMatch || exactKeyMatch) {
+                matchedParentGid = pSck.gid;
+                usedParentGids.add(pSck.gid);
+                break;
+              }
+            }
             lateGateItems.push({
               gid: `G${lateGateItems.length + 1}`,
               kind: `SCK624 ${postSck.rule}`,
@@ -4110,6 +4133,7 @@ export function runRereadAndGate(
               live: true,
               soft: false,
               eviction_tier: 'HARD',
+              ...(matchedParentGid ? { parent_gid: matchedParentGid } : {}),
               why: `${postSck.why}. A KEEP does not cure this item (ASK 624.5).`,
             });
           }
@@ -4152,13 +4176,14 @@ export function runRereadAndGate(
         if (!opts?.isLateGate && r.deferred_to_late_gate === true) {
           deferredLateGateGids.add(r.gid);
         }
-        // Wave R (`BUG-TS15-1`): when a HARD primary-Gate E-SCK item failed because the judge's
-        // CHANGE TO produced a rewritten line that was queued into Late Gate (`LATE_SCK624|<rule>|`),
-        // mark the primary-Gate parent deferred so curing the Late Gate item credits back this failure.
+        // Wave R v2 (`WALL-15214` Fix 3): when a HARD primary-Gate E-SCK `CHANGE TO` (never `KEEP`)
+        // produced a rewritten line queued into Late Gate (`LATE_SCK624`), mark ONLY the exact
+        // matching parent `gid` deferred so curing its Late Gate item never credits an unrelated same-rule `KEEP`.
         if (
           !opts?.isLateGate &&
           sckOverride &&
-          lateGateItems.some(lg => lg.key.startsWith(`LATE_SCK624|${sckOverride.rule}|`))
+          sckOverride.action === 'CHANGE' &&
+          lateGateItems.some(lg => lg.key.startsWith('LATE_SCK624|') && lg.parent_gid === r.gid)
         ) {
           deferredLateGateGids.add(r.gid);
         }
@@ -4238,17 +4263,52 @@ export function runRereadAndGate(
       : silentUncuredInGate;
   const effectiveGateUncured = Math.max(0, gateUncured - silentOverlapInGate);
 
-  // Wave A (`BUG-E`, `W4 N4` / `W1 N4`): when Late Gate cures ALL triggered post-Gate B7 items
-  // (`gateUncured === 0`), decrement ONLY primary-Gate parents explicitly marked
-  // `deferred_to_late_gate === true` (zero prose or synthetic fallbacks), while still evicting
-  // on ANY uncured Late Gate item or unrelated uncured failure.
+  // Wave A (`BUG-E`, `W4 N4` / `W1 N4`) + Wave R v2 (`WALL-15214` Fix 3):
+  // When Late Gate runs, credit each deferred primary-Gate parent `gid` strictly by its exact
+  // `parent_gid` link (all Late Gate items carrying `parent_gid === g.gid` must be cured); if
+  // legacy callers supply Late Gate items without `parent_gid`, retain the exact `lateAllCured`
+  // marker-only check on `deferred_to_late_gate === true`.
   const lateAllCured = Boolean(opts?.isLateGate && gateItems.length > 0 && gateReplyText && gateUncured === 0);
   const priorGateItems = Array.isArray(outcome.gate_items) ? outcome.gate_items : [];
+  const lateGidCuredMap = new Map<string, boolean>();
+  if (opts?.isLateGate && gateItems.length > 0 && gateReplyText) {
+    for (const lg of logs) {
+      if (lg.kind === 'send_back' && (lg.rule === 'E-LATE-GATE' || lg.rule === 'E-SCK') && lg.item) {
+        lateGidCuredMap.set(lg.item, lg.cure_status === 'CURED');
+      }
+    }
+  }
+  const hasExplicitParentGids = Boolean(opts?.isLateGate && gateItems.some(g => Boolean(g.parent_gid)));
+  const creditedParentGids = new Set<string>();
+  if (opts?.isLateGate && gateReplyText) {
+    if (hasExplicitParentGids) {
+      const byParent = new Map<string, GateItemSpec[]>();
+      for (const g of gateItems) {
+        if (!g.parent_gid) continue;
+        const arr = byParent.get(g.parent_gid) || [];
+        arr.push(g);
+        byParent.set(g.parent_gid, arr);
+      }
+      for (const [pgid, children] of byParent.entries()) {
+        if (children.every(ch => lateGidCuredMap.get(ch.gid) === true)) {
+          creditedParentGids.add(pgid);
+        }
+      }
+    } else if (lateAllCured) {
+      for (const g of priorGateItems) {
+        if (g && g.deferred_to_late_gate === true && typeof g.gid === 'string') {
+          creditedParentGids.add(g.gid);
+        }
+      }
+    }
+  }
   const priorDeferredParents = opts?.isLateGate
-    ? priorGateItems.filter(g => Boolean(g) && g.deferred_to_late_gate === true).length
+    ? priorGateItems.filter(
+        g => Boolean(g) && g.deferred_to_late_gate === true && typeof g.gid === 'string' && creditedParentGids.has(g.gid),
+      ).length
     : 0;
   const lateGateParentCredit =
-    lateAllCured && priorDeferredParents > 0 ? Math.min(outcome.drv_uncured, priorDeferredParents) : 0;
+    priorDeferredParents > 0 ? Math.min(outcome.drv_uncured, priorDeferredParents) : 0;
 
   const finalUncured = Math.max(
     0,
@@ -4265,7 +4325,7 @@ export function runRereadAndGate(
     ? [
         ...priorGateItems.map(g => ({
           ...g,
-          ...(lateAllCured && g && g.deferred_to_late_gate === true
+          ...(g && g.deferred_to_late_gate === true && typeof g.gid === 'string' && creditedParentGids.has(g.gid)
             ? { deferred_to_late_gate: false, late_gate_cured: true }
             : {}),
         })),

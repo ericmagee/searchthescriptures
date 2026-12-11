@@ -172,14 +172,16 @@ test('WD-2 (BUG-TS5-3 / B1): extractVersesForStrongTag binds 5th verse 1 John 2:
   // Wrong-If: null/empty line returns []
   assert.deepEqual(extractVersesForStrongTag('', 'G5545'), []);
 
-  // Stored Run 5 replay
+  // Stored Run 5 replay: under Wave R v2 (`WALL-15214` Fix 1 / `DECISION-TS15-1`), `1 John 2:27`
+  // appears ONLY on `[L3]` in Run 5 CR1 & CR3 (not `[L1]`), so `[L2] G5545` properly returns `[]`
+  // (NOT COUNTED) rather than binding to an `[L3]` supporting verse.
   if (hasRun5) {
     const cr1 = readRun5('claude_r1.txt');
     const cr3 = readRun5('engine_r3.txt');
     const r1 = extractVersesForStrongTag(cr1, 'G5545');
     const r3 = extractVersesForStrongTag(cr3, 'G5545');
-    assert.ok(r1.includes('1 John 2:27'), `Run 5 CR1 G5545 missing 1 John 2:27: ${JSON.stringify(r1)}`);
-    assert.ok(r3.includes('1 John 2:27'), `Run 5 CR3 G5545 missing 1 John 2:27: ${JSON.stringify(r3)}`);
+    assert.deepEqual(r1, [], `Run 5 CR1 G5545 ([L3]-only 1 John 2:27) must not bind [L3], got ${JSON.stringify(r1)}`);
+    assert.deepEqual(r3, [], `Run 5 CR3 G5545 ([L3]-only 1 John 2:27) must not bind [L3], got ${JSON.stringify(r3)}`);
   }
 });
 

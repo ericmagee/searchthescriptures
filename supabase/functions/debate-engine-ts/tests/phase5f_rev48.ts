@@ -458,27 +458,33 @@ assert(
   );
 }
 
-// P5f-9: REV48-NEW45733-1 Part 3 (selectBackupEnforcer + 2-copy Close Enforcer orchestrator)
+// P5f-9: REV48-NEW45733-1 Part 3 (selectBackupEnforcer + 2-copy Close Enforcer orchestrator; updated for Wave R v2 roster)
 {
   const catalogFull: ModelSeatConfig[] = [
     { seat: 'oracle_def', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-opus-5.5', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
     { seat: 'plain_chal', fam: 'mimo', family: 'mimo', api_model: 'xiaomi/mimo-v2', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
     { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', active: true, can_enforce: true, can_judge: true, max_tokens: 16000 },
+    { seat: 'ergo', fam: 'bedrock', family: 'amazon', api_model: 'amazon/ergo-1.0', active: true, can_judge: true, max_tokens: 16000 },
     { seat: 'grok', fam: 'grok', api_model: 'grok-4.20', active: true, can_judge: true, max_tokens: 16000 },
     { seat: 'neon', fam: 'gemini', api_model: 'gemini-3.1-pro', active: true, can_judge: true, max_tokens: 16000 },
     { seat: 'qwen4max', fam: 'qwen', api_model: 'qwen-4-max', active: true, can_judge: true, max_tokens: 16000 },
   ];
   const primarySol = catalogFull.find(m => m.seat === 'sol62')!;
-  const primaryGrok = catalogFull.find(m => m.seat === 'grok')!;
+  const primaryErgo = catalogFull.find(m => m.seat === 'ergo')!;
   const pick1 = selectBackupEnforcer(catalogFull, primarySol, new Set(['anthropic', 'mimo']), new Set(['claude-opus', 'mimo-v2']));
-  const pick2 = selectBackupEnforcer(catalogFull, primarySol, new Set(['anthropic', 'grok']), new Set(['claude-opus', 'grok-4.20']));
-  const pick3 = selectBackupEnforcer(catalogFull, primaryGrok, new Set(['openai', 'anthropic']), new Set(['gpt-6.2-sol', 'claude-opus']));
-  const pickNone = selectBackupEnforcer(catalogFull, primarySol, new Set(['grok', 'gemini']), new Set(['grok-4.20', 'gemini-3.1-pro']));
+  const pick2 = selectBackupEnforcer(catalogFull, primarySol, new Set(['anthropic', 'amazon']), new Set(['claude-opus', 'amazon/ergo-1.0']));
+  const pick3 = selectBackupEnforcer(catalogFull, primaryErgo, new Set(['openai', 'qwen']), new Set(['gpt-6.2-sol', 'qwen-4-max']));
+  const pickNone = selectBackupEnforcer(
+    catalogFull,
+    primarySol,
+    new Set(['amazon', 'qwen', 'gemini', 'grok']),
+    new Set(['amazon/ergo-1.0', 'qwen-4-max', 'gemini-3.1-pro', 'grok-4.20']),
+  );
 
-  // Full orchestrator run with primary=sol62 + backup=grok -> 2 Close Enforcer calls on distinct families both temp=0
+  // Full orchestrator run with primary=sol62 + backup=ergo -> 2 Close Enforcer calls on distinct families both temp=0
   const { transports: t1, telemetry: tel1 } = createMockTransports({
     models: catalogFull,
-    judgeOrder: ['sol62', 'grok', 'neon', 'qwen4max'],
+    judgeOrder: ['sol62', 'grok', 'neon', 'qwen4max', 'ergo'],
   });
   const cp1 = createInitialCheckpoint({
     topic: 'Rev 48 Part 3 two-family Close Enforcer',
@@ -490,7 +496,7 @@ assert(
   const ce1Copy1 = tel1.llmCalls.find(c => c.req.stage === 'CLOSE_ENFORCER');
   const ce1Copy2 = tel1.llmCalls.find(c => c.req.stage === 'CLOSE_ENFORCER_COPY2');
 
-  // Fallback run when enforcer2 === null (grok & gemini excluded) -> copy 2 falls back to primary at temp=0.6
+  // Fallback run when enforcer2 === null (all remaining enforcer seats sit on panel) -> copy 2 falls back to primary at temp=0.6
   const catalogSingleEnf: ModelSeatConfig[] = [
     { seat: 'oracle_def', fam: 'anthropic', family: 'anthropic', api_model: 'anthropic/claude-opus-5.5', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
     { seat: 'plain_chal', fam: 'mimo', family: 'mimo', api_model: 'xiaomi/mimo-v2', active: true, can_debate: true, can_judge: false, max_tokens: 32000 },
@@ -514,17 +520,17 @@ assert(
   const ce2Copy2 = tel2.llmCalls.find(c => c.req.stage === 'CLOSE_ENFORCER_COPY2');
 
   assert(
-    pick1?.seat === 'grok' &&
-      pick2?.seat === 'neon' &&
+    pick1?.seat === 'ergo' &&
+      pick2?.seat === 'qwen4max' &&
       pick3?.seat === 'neon' &&
       pickNone === null &&
       done1.seats?.enforcer?.seat === 'sol62' &&
-      done1.seats?.enforcer2?.seat === 'grok' &&
+      done1.seats?.enforcer2?.seat === 'ergo' &&
       done1.close_enforcer?.model === 'gpt-6.2-sol' &&
-      done1.close_enforcer?.model2 === 'grok-4.20' &&
+      done1.close_enforcer?.model2 === 'amazon/ergo-1.0' &&
       ce1Copy1?.req.model === 'gpt-6.2-sol' &&
       ce1Copy1?.req.temperature === 0 &&
-      ce1Copy2?.req.model === 'grok-4.20' &&
+      ce1Copy2?.req.model === 'amazon/ergo-1.0' &&
       ce1Copy2?.req.temperature === 0 &&
       done2.seats?.enforcer2 === null &&
       done2.close_enforcer?.model2 === 'gpt-6.2-sol' &&
@@ -532,7 +538,7 @@ assert(
       ce2Copy1?.req.temperature === 0 &&
       ce2Copy2?.req.model === 'gpt-6.2-sol' &&
       ce2Copy2?.req.temperature === 0.6,
-    'P5f-9 (REV48-NEW45733-1 Part 3 pkgTWC): selectBackupEnforcer picks cross-family backup (sol62->grok->neon); orchestrator runs 2 independent Close Enforcer reads (temp=0 cross-family, temp=0.6 fallback)',
+    'P5f-9 (REV48-NEW45733-1 Part 3 pkgTWC + Wave R v2 roster): selectBackupEnforcer picks cross-family backup (sol62->ergo->qwen4max->neon->grok); orchestrator runs 2 independent Close Enforcer reads (temp=0 cross-family, temp=0.6 fallback)',
     JSON.stringify({
       picks: [pick1?.seat, pick2?.seat, pick3?.seat, pickNone],
       run1: { enf2: done1.seats?.enforcer2?.seat, ce: done1.close_enforcer, c1: ce1Copy1?.req.temperature, c2: ce1Copy2?.req.temperature },

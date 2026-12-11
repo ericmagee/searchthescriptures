@@ -1,11 +1,12 @@
 /**
  * Phase 24 -- Wave R (`debate-engine-ts v0.27.0`, strictly offline) Verification Suite
  *
- * Covers ALL 10 TS Run 15 (`ODV1-mxl399m6-1zlyk795`) code defects (`BUG-TS15-1..10`)
- * PLUS Operator Four-Layer Prompt & Enforcement Alignment (`BUG-TS15-11` / `DECISION-TS15-1`,
- * 2026-12-11 05:14:24 CST):
+ * Covers ALL 10 TS Run 15 (`ODV1-mxirk4mb-0sy9hq7x`) code defects (`BUG-TS15-1..10`),
+ * Operator Four-Layer Prompt & Enforcement Alignment (`BUG-TS15-11` / `DECISION-TS15-1`,
+ * 2026-12-11 05:14:24 CST), Claude `WALL-15214` Wave R v2 fixes (1-3), and Operator Enforcer
+ * Copy 2 / Failover Roster (`05:54`/`06:00 CST`):
  *   - `WR-0`:  `SERVICE_VERSION === '0.27.0'`, `/api/debate/health 200 OK`, `44/44` Vercel mirror
- *              byte-identical, Plain Challenger `csys` locked (`9,336` B / `cd1047793b3b559e`),
+ *              byte-identical, Plain Challenger `csys` locked (`9,419` B / `4ca698a297489964`),
  *              Rulings 382/383 isolation, `0` raw em/en dashes, `0` CR, `0` operator name,
  *              `0` `04.0` reasoning keys, `0` `node:*` imports in runtime files.
  *   - `WR-1`:  `BUG-TS15-1` -- `P<n>:` collision prefix parity (`scanSck624SelfCheck`, `P.COLLISION`,
@@ -67,6 +68,7 @@ import {
   collectMovedConcededSidesBetweenTexts,
   collectMovedLinksBetweenTexts,
   runEnforcerAudit,
+  runLateGateEvaluate,
   runRereadAndGate,
   syncPostSendBackJudgmentLines,
 } from '../core/panel_pipeline.ts';
@@ -78,6 +80,13 @@ import {
 } from '../core/round_audit.ts';
 import { syncOpeningVerdictProse } from '../core/sendback.ts';
 import { handleRequest } from '../index.ts';
+import { createInitialCheckpoint } from '../orchestrator/runner.ts';
+import {
+  BACKUP_ENFORCER_ROSTER,
+  selectBackupEnforcer,
+  stageResolveSeats,
+} from '../orchestrator/stages_intake.ts';
+import { resolveEnforcerFailoverChain } from '../orchestrator/stages_panel.ts';
 import {
   auditSynthesisChecksSK,
   checkC4Grants,
@@ -86,9 +95,10 @@ import {
   extractVersesForStrongTag,
   harvestSideGrants,
   scanAndVerifyCitations,
+  stageGrounding,
   stripGrantLabelsForStrongs,
 } from '../orchestrator/stages_rounds.ts';
-import type { JudgeSeatOutcome } from '../orchestrator/types.ts';
+import type { JudgeSeatOutcome, ModelSeatConfig } from '../orchestrator/types.ts';
 import {
   buildInitSystemPrompts,
   buildRoundUserPrompt,
@@ -151,7 +161,7 @@ function sha256_16(text: string): string {
 // WR-0: Version, Health, 44/44 Mirror Parity, Plain csys Lock, Hygiene
 // ============================================================================
 
-test('WR-0: SERVICE_VERSION is 0.27.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9336/cd1047793b3b559e), clean hygiene', async () => {
+test('WR-0: SERVICE_VERSION is 0.27.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
   assert.equal(SERVICE_VERSION, '0.27.0');
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
@@ -181,9 +191,9 @@ test('WR-0: SERVICE_VERSION is 0.27.0, /api/debate/health 200 OK, 44/44 Vercel m
     tensionsText: '',
   });
   assert.equal(built.csys.length, EXPECTED_PLAIN_CSYS_LENGTH);
-  assert.equal(EXPECTED_PLAIN_CSYS_LENGTH, 9336);
+  assert.equal(EXPECTED_PLAIN_CSYS_LENGTH, 9419);
   assert.equal(sha256_16(built.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
-  assert.equal(EXPECTED_PLAIN_CSYS_SHA256_16, 'cd1047793b3b559e');
+  assert.equal(EXPECTED_PLAIN_CSYS_SHA256_16, '4ca698a297489964');
   assert.equal(/\bDG-8\b|GUARD HOLD|Sight\s+\d+|kb_sights|kb_conclusions/i.test(built.csys), false);
 
   // Hygiene across ALL Wave R touched files
@@ -198,6 +208,7 @@ test('WR-0: SERVICE_VERSION is 0.27.0, /api/debate/health 200 OK, 44/44 Vercel m
     'core/rl.ts',
     'core/round_audit.ts',
     'core/sendback.ts',
+    'orchestrator/stages_intake.ts',
     'orchestrator/stages_panel.ts',
     'orchestrator/stages_rounds.ts',
     'prompts/intake_prompts.ts',
@@ -272,6 +283,103 @@ test('WR-1 (BUG-TS15-1): P<n>:-prefixed collision lines parse cleanly without fa
   const pOut = rrRes.outcome;
   assert.equal(pOut.removed, false, 'seat_p must NOT be falsely removed after curing P3: CLAUSE');
   assert.equal(pOut.drv_uncured, 0, `expected 0 uncured after Gate cure, got ${pOut.drv_uncured}`);
+
+  // 4. WALL-15214 Fix 3: Late-Gate credit is strictly keyed by exact parent `gid`!
+  //    Two REAL same-rule HARD `E-GCA` items (`GCA_PAIR|D1 vs C1` and `GCA_PAIR|D3 vs C3`):
+  //    - `D1 vs C1` answered `KEEP` (uncured, NOT deferred)
+  //    - `D3 vs C3` answered `CHANGE TO` into a still-disagreeing grade (`UNDERDETERMINED` vs `DEFENDER LINK BROKEN`),
+  //      which queues `LATE_SCK624|E-GCA` carrying exact `parent_gid` of `D3 vs C3` ONLY!
+  //    - Curing the Late Gate item credits ONLY `D3 vs C3` (`-1`), leaving the unrelated same-rule `KEEP` uncured (`drv_uncured === 1`, `removed === true`)!
+  const dualGcaText = [
+    'BROKEN -- Defense breaks.',
+    'RESULT: UNDERDETERMINED -- neither side wins.',
+    'CLAUSE: BROKEN-1 -- n=6 w=0 k=2',
+    'KEYSTONE: D6 -- STANDS -- stands on seed chain.',
+    'DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0',
+    'CONCEDED LINKS: 0',
+    'CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0',
+    'CHALLENGER CONCEDED LINKS: 0',
+    'COLLISION POINTS',
+    'P1: D1 vs C1 (Luke 2:48): STANDS -- line A -- POINT: P1 -- GROUND: [L1] Luke 2:48 -- ANSWER ROUND: CR3',
+    'P1: D1 vs C1 (Luke 2:48): DEFENDER LINK BROKEN -- line B -- POINT: P1 -- GROUND: [L1] Luke 2:48 -- ANSWER ROUND: CR3',
+    'P3: D3 vs C3 (Matthew 1:18): STANDS -- line C -- POINT: P3 -- GROUND: [L1] Matthew 1:18 -- ANSWER ROUND: CR3',
+    'P3: D3 vs C3 (Matthew 1:18): DEFENDER LINK BROKEN -- line D -- POINT: P3 -- GROUND: [L1] Matthew 1:18 -- ANSWER ROUND: CR3',
+    'D6: STANDS -- GROUND: unchallenged.',
+  ].join('\n');
+  const dualSckScan = scanSck624SelfCheck(dualGcaText).filter(s => s.rule === 'E-GCA');
+  assert.equal(dualSckScan.length, 2, `expected 2 real E-GCA pairs, got ${JSON.stringify(dualSckScan)}`);
+  // Trigger SCK624 scan inside runRereadAndGate via an unrelated cured send-back on D6
+  const sbTriggerItems = [{ sid: 'S1', rule: 'E-COL', line: 'D6: STANDS -- GROUND: unchallenged.', reason: 'Confirm D6.' }];
+  const sbTriggerReply = 'SEND-BACK: S1 || CHANGE TO: D6: STANDS -- GROUND: unchallenged on seed chain. || Confirmed.';
+
+  const dualPrimary = runRereadAndGate(
+    { seat: 'seat_p2', raw_text: dualGcaText, removed: false, drv_items: [], drv_uncured: 0 } as unknown as JudgeSeatOutcome,
+    sbTriggerItems,
+    sbTriggerReply,
+    [
+      'GATE: G1 || KEEP || Keeping D1 vs C1 as written.',
+      'GATE: G2 || CHANGE TO: P3: D3 vs C3 (Matthew 1:18): UNDERDETERMINED -- line C -- POINT: P3 -- GROUND: [L1] Matthew 1:18 -- ANSWER ROUND: CR3 || Still disagrees with line D.',
+    ].join('\n'),
+    [],
+    'ODV1-wr1-fix3',
+    'panel',
+    { rounds: { CR1: 'test', DR1: 'test' } },
+  );
+  const g1Item = dualPrimary.gate_items.find(g => g.gid === 'G1');
+  const g2Item = dualPrimary.gate_items.find(g => g.gid === 'G2');
+  assert.ok(g1Item && g2Item && g1Item.src === 'E-SCK' && g2Item.src === 'E-SCK', 'both G1 and G2 must be E-SCK E-GCA items');
+  const lateGcaItem = dualPrimary.late_gate_items.find(lg => lg.key.startsWith('LATE_SCK624|E-GCA|'));
+  assert.ok(lateGcaItem, `expected LATE_SCK624|E-GCA in late_gate_items, got ${JSON.stringify(dualPrimary.late_gate_items)}`);
+  assert.equal(lateGcaItem!.parent_gid, 'G2', 'LATE_SCK624 must carry exact CHANGE TO parent gid G2');
+  const storedG1 = (dualPrimary.outcome.gate_items || []).find(g => g.gid === 'G1');
+  const storedG2 = (dualPrimary.outcome.gate_items || []).find(g => g.gid === 'G2');
+  assert.equal(storedG1?.deferred_to_late_gate, undefined, 'unrelated same-rule G1 (KEEP) must NOT be marked deferred');
+  assert.equal(storedG2?.deferred_to_late_gate, true, 'CHANGE TO parent G2 MUST be marked deferred');
+  assert.equal(dualPrimary.outcome.drv_uncured, 2, 'both G1 and G2 uncured after primary Gate');
+
+  // Cure G2's LATE_SCK624 item -> credits ONLY G2 (-1), leaving same-rule G1 KEEP uncured (`drv_uncured === 1`, `removed === true`)!
+  const dualLate = runLateGateEvaluate(
+    dualPrimary.outcome,
+    dualPrimary.late_gate_items,
+    'GATE: G1 || CHANGE TO: P3: D3 vs C3 (Matthew 1:18): DEFENDER LINK BROKEN -- line C -- POINT: P3 -- GROUND: [L1] Matthew 1:18 -- ANSWER ROUND: CR3 || Both P3 lines now agree.',
+    [],
+    'ODV1-wr1-fix3',
+    'panel',
+    { CR1: 'test', DR1: 'test' },
+  );
+  assert.equal(dualLate.outcome.drv_uncured, 1, `curing G2 late item must credit ONLY G2 (leaving unrelated G1 KEEP uncured=1), got ${dualLate.outcome.drv_uncured}`);
+  assert.equal(dualLate.outcome.removed, true, 'unrelated same-rule G1 KEEP must still keep seat removed');
+  const postG2 = (dualLate.outcome.gate_items || []).find(g => g.gid === 'G2' && !g.late_gate);
+  assert.equal(postG2?.late_gate_cured, true, 'parent G2 must be marked late_gate_cured=true');
+
+  // Case B: Solo CHANGE TO parent (no unrelated G1 KEEP) clears drv_uncured cleanly to 0 on Late Gate cure!
+  const soloGcaText = dualGcaText.replace(
+    'P1: D1 vs C1 (Luke 2:48): STANDS -- line A -- POINT: P1 -- GROUND: [L1] Luke 2:48 -- ANSWER ROUND: CR3\n',
+    '',
+  );
+  const soloPrimary = runRereadAndGate(
+    { seat: 'seat_p3', raw_text: soloGcaText, removed: false, drv_items: [], drv_uncured: 0 } as unknown as JudgeSeatOutcome,
+    sbTriggerItems,
+    sbTriggerReply,
+    'GATE: G1 || CHANGE TO: P3: D3 vs C3 (Matthew 1:18): UNDERDETERMINED -- line C -- POINT: P3 -- GROUND: [L1] Matthew 1:18 -- ANSWER ROUND: CR3 || Partial rewrite.',
+    [],
+    'ODV1-wr1-fix3-solo',
+    'panel',
+    { rounds: { CR1: 'test', DR1: 'test' } },
+  );
+  assert.equal(soloPrimary.outcome.drv_uncured, 1);
+  assert.equal(soloPrimary.late_gate_items[0]?.parent_gid, 'G1');
+  const soloLate = runLateGateEvaluate(
+    soloPrimary.outcome,
+    soloPrimary.late_gate_items,
+    'GATE: G1 || CHANGE TO: P3: D3 vs C3 (Matthew 1:18): DEFENDER LINK BROKEN -- line C -- POINT: P3 -- GROUND: [L1] Matthew 1:18 -- ANSWER ROUND: CR3 || Both P3 lines now agree.',
+    [],
+    'ODV1-wr1-fix3-solo',
+    'panel',
+    { CR1: 'test', DR1: 'test' },
+  );
+  assert.equal(soloLate.outcome.drv_uncured, 0, 'solo deferred CHANGE TO parent must clear to 0 on Late Gate cure');
+  assert.equal(soloLate.outcome.removed, false);
 });
 
 // ============================================================================
@@ -457,7 +565,7 @@ test('WR-4 & WR-5 (BUG-TS15-4 & BUG-TS15-5): JSON-wrapped judgments detect moved
 // WR-6 (BUG-TS15-6): L2 Extraction, Grant Label Masking, Analogy Strip, Binding
 // ============================================================================
 
-test('WR-6 (BUG-TS15-6): grant labels G1..G7 masked (genuine G5 kept), analogy tail stripped (real OT/NT errors kept), and stacked/range/gloss L2 binding works cleanly', () => {
+test('WR-6 (BUG-TS15-6 + WALL-15214 Fix 1): grant labels masked, analogy tail stripped, stacked [L2] binds ONLY [L1] (never [L3]), and [L3]-only tags mark NOT COUNTED', async () => {
   // 1. Grant label masking vs genuine 1-digit Strong's (Abba G5)
   const dr4Grants = [
     "## OPPONENT'S GRANTS",
@@ -480,7 +588,7 @@ test('WR-6 (BUG-TS15-6): grant labels G1..G7 masked (genuine G5 kept), analogy t
   const genuineMismatch = '[L2] H2029 harah at Ruth 4:13 means to conceive.';
   assert.deepEqual(extractExplicitVersesForStrongTag(genuineMismatch, 'H2029'), ['Ruth 4:13']);
 
-  // 3. 24-verse range (`Matthew 1:2-16`), `maxCi` stop (`DR1 L104`), stacked sibling `[L2]` skip, & gloss `[L3]` below
+  // 3. 24-verse range (`Matthew 1:2-16`), `maxCi` stop (`DR1 L104`), & stacked sibling `[L2]` binding STRICTLY `[L1]` (never `[L3]`)
   const rangeRound = '[L1] Matthew 1:2-16: "Abraham begat Isaac ... Joseph the husband of Mary."\n[L2] aner (G435): a man, husband.';
   const g435Refs = extractVersesForStrongTag(rangeRound, 'G435');
   assert.ok(g435Refs.includes('Matthew 1:16'), `24-verse range must include Matthew 1:16, got ${JSON.stringify(g435Refs)}`);
@@ -493,14 +601,77 @@ test('WR-6 (BUG-TS15-6): grant labels G1..G7 masked (genuine G5 kept), analogy t
   assert.equal(g4690Refs.includes('Luke 1:35'), false, 'maxCi must block forward bleed into Luke 1:35');
   assert.ok(g4690Refs.includes('Romans 1:3'), `G4690 must bind back to Romans 1:3, got ${JSON.stringify(g4690Refs)}`);
 
-  const stackedAndGlossRound = [
+  // WALL-15214 Fix 1: stacked sibling [L2] binds ONLY to governing [L1] (`Isaiah 7:14`), NEVER [L3] (`Isaiah 7:11`)!
+  const stackedL1OnlyRound = [
     '[L1] Isaiah 7:14: "Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive"',
     '[L2] almah (H5959): a lass, virgin.',
     "[L2] 'owth (H226): a signal, sign.",
     '[L3] Isaiah 7:11: "Ask thee a sign of the LORD thy God"',
   ].join('\n');
-  const h226Refs = extractVersesForStrongTag(stackedAndGlossRound, 'H226');
-  assert.ok(h226Refs.includes('Isaiah 7:14') && h226Refs.includes('Isaiah 7:11'), `got ${JSON.stringify(h226Refs)}`);
+  const h226Refs = extractVersesForStrongTag(stackedL1OnlyRound, 'H226');
+  assert.deepEqual(h226Refs, ['Isaiah 7:14'], `stacked [L2] must bind ONLY to [L1] Isaiah 7:14 (never [L3] Isaiah 7:11), got ${JSON.stringify(h226Refs)}`);
+
+  // WALL-15214 Fix 1: word standing ONLY in [L3] (both bare and inline `at <L3>`) MUST mark NOT COUNTED in stageGrounding!
+  const l3OnlyRound = [
+    '[L1] Matthew 1:18: "before they came together, she was found with child of the Holy Ghost."',
+    '[L2] synerchomai (G4905): to convene.',
+    '[L2] katartizo (G2675) at Hebrews 10:5: to fit, frame, prepare.',
+    '[L3] Hebrews 10:5: "but a body hast thou prepared me:"',
+    '',
+    '[L3] Jeremiah 31:22: "for the LORD hath created a new thing in the earth"',
+    "[L2] 'owth (H226): a sign, miracle, wonder.",
+    '[L3] Isaiah 7:11: "Ask thee a sign of the LORD thy God"',
+  ].join('\n');
+  assert.deepEqual(extractVersesForStrongTag(l3OnlyRound, 'G4905'), ['Matthew 1:18']);
+  assert.deepEqual(extractVersesForStrongTag(l3OnlyRound, 'G2675'), [], 'inline "at [L3]" must NOT bind Hebrews 10:5');
+  assert.deepEqual(extractVersesForStrongTag(l3OnlyRound, 'H226'), [], 'bare [L2] beside [L3]-only lines must NOT bind Isaiah 7:11');
+
+  const cpG = createInitialCheckpoint({
+    run_token: 'ODV1-wr6-l3-block',
+    topic: 'Fix 1 L3 block check',
+    defender: { engine: 'minimax4', profile: 'oracle' },
+    challenger: { engine: 'spark', profile: 'plain' },
+  });
+  cpG.rounds = { CR1: stackedL1OnlyRound, DR1: l3OnlyRound };
+  const grounded = await stageGrounding(cpG, {
+    llm: { call: async () => ({ text: '', prompt_tokens: 0, completion_tokens: 0 }) },
+    db: {
+      readJudgeOrder: async () => [],
+      readActiveModels: async () => [],
+      checkTopicGate: async () => ({ ok: true }),
+      readGuardedArsenal: async () => ({ guards: [], conclusions: [], tensions: [] }),
+      readRegradeSource: async () => null,
+      readVersesByRefs: async () => [],
+      readOriginalWords: async () => [
+        { book: 'Isaiah', chapter: 7, verse: 14, strongs_number: 'H5959', transliteration: 'almah' },
+        { book: 'Isaiah', chapter: 7, verse: 14, strongs_number: 'H226', transliteration: 'owth' },
+        { book: 'Isaiah', chapter: 7, verse: 11, strongs_number: 'H226', transliteration: 'owth' },
+        { book: 'Matthew', chapter: 1, verse: 18, strongs_number: 'G4905', transliteration: 'synerchomai' },
+        { book: 'Hebrews', chapter: 10, verse: 5, strongs_number: 'G2675', transliteration: 'katartizo' },
+      ],
+      readLexiconWords: async () => [
+        { strongs_number: 'H5959', transliteration: 'almah', anchor_gloss: 'virgin' },
+        { strongs_number: 'H226', transliteration: 'owth', anchor_gloss: 'sign' },
+        { strongs_number: 'G4905', transliteration: 'synerchomai', anchor_gloss: 'come together' },
+        { strongs_number: 'G2675', transliteration: 'katartizo', anchor_gloss: 'prepare' },
+      ],
+      readStrongCounts: async () => [],
+      recordDebateRow: async () => ({ recorded: true, id: '1' }),
+      recordDebateRowTokens: async () => ({}),
+      recordDebateJudgment: async () => ({}),
+      recordEnforcerLog: async () => ({}),
+      deriveDebateOutcome: async () => ({}),
+      markGradingFailed: async () => ({}),
+      uploadDriveTranscript: async () => ({ fileId: 'x' }),
+    },
+  });
+  const tags = ((grounded.grounding_full?.l2 as { tags?: Array<{ round: string; status: string; words: Array<{ w: string }> }> })?.tags || []);
+  const findTag = (round: string, sn: string) => tags.find(t => t.round === round && t.words.some(w => w.w === sn));
+  assert.equal(findTag('CR1', 'H5959')?.status, 'COUNTED', '[L2] H5959 in [L1] Isaiah 7:14 must COUNT');
+  assert.equal(findTag('CR1', 'H226')?.status, 'COUNTED', 'stacked [L2] H226 in [L1] Isaiah 7:14 must COUNT');
+  assert.equal(findTag('DR1', 'G4905')?.status, 'COUNTED', '[L2] G4905 in [L1] Matthew 1:18 must COUNT');
+  assert.equal(findTag('DR1', 'G2675')?.status, 'NOT COUNTED', '[L2] G2675 standing ONLY at [L3] Hebrews 10:5 MUST be NOT COUNTED');
+  assert.equal(findTag('DR1', 'H226')?.status, 'NOT COUNTED', '[L2] H226 standing ONLY at [L3] Isaiah 7:11 MUST be NOT COUNTED');
 });
 
 // ============================================================================
@@ -698,6 +869,11 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
   assert.ok(REV50_PROVE9.includes('never stack multiple verses under [L1]'));
   assert.ok(REV50_PROVE9.includes('it counts only when the word stands in that [L1] verse'));
   assert.ok(REV50_PROVE9.includes('whether from the same chapter or another passage, as its support'));
+  // WALL-15214 Fix 2: BOTH copies explicitly name `[L1]` for single pressed verse and `[L3]` for joined Matthew 1:24-25 + order rows
+  const fix2Exact =
+    'At any press on Matthew 1:18 or Matthew 1:25, lead the quoted answer with the single pressed verse at [L1] and place the joined sentence Matthew 1:24-25 ("took unto him his wife: And knew her not till she had brought forth her firstborn son") and the remaining order rows (Matthew 1:18, Matthew 1:24, Matthew 1:25) at [L3] FIRST, with the [L4] conclusion following after them and explicitly marked [L4].';
+  assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes(fix2Exact), 'core/prompt_rules.ts must carry exact WALL-15214 Fix 2 wording');
+  assert.ok(REV50_GUARDHOLD.includes(fix2Exact), 'prompts/intake_prompts.ts must carry exact WALL-15214 Fix 2 wording');
 
   const d4Oracle = buildRoundUserPrompt({
     roundKey: 'D4',
@@ -724,7 +900,7 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
     '- [L1] The primary KJV scripture: ONE single KJV verse, quoted exactly with its book, chapter and verse (never stack multiple verses under [L1]).\n' +
     "- [L2] Source language: the Hebrew or Greek word(s) behind THAT single [L1] verse (with Strong's number and lexicon meaning).\n" +
     '- [L3] Supporting scripture: every further KJV verse quoted with its reference to support or contextualize [L1] (same chapter or other passages).\n' +
-    '- [L4] Inference: a conclusion drawn from at least two prior layers ([L1]-[L3]).';
+    '- [L4] Inference: a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.';
 
   for (const [label, txt] of [
     ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
@@ -739,7 +915,9 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
   assert.ok(ENFORCER_FOLLOWUP_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures.'));
   assert.ok(JUDGE_ENFORCER_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures.'));
   assert.ok(JUDGE_ENFORCER_USER_ROLE_REMINDER.includes('[L1] one primary KJV scripture, [L2] Hebrew/Greek of that single [L1] verse & full gloss, [L3] supporting scriptures across the record'));
-  assert.ok(JUDGE_ENFORCER_RULES.includes('Put only ONE scripture in [L1]; place every additional supporting verse (same chapter or other passages) in [L3].'));
+  assert.ok(JUDGE_ENFORCER_RULES.includes('Put only ONE scripture in [L1]; place every additional supporting verse (same chapter or other passages) in [L3]. Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
+  assert.ok(REV50_PROVE9.includes('Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
+  assert.ok(REV50_GUARDHOLD.includes('beside [L3] "Mary thy wife" (Matthew 1:20);'));
   assert.ok(REREAD_HEAD.includes('[L1] one primary verse with quoted KJV words'));
   const sbPrompt = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-COL', reason: 'sample' }]);
   assert.ok(sbPrompt.includes('Keep [L1] strictly to one primary KJV verse'));
@@ -861,11 +1039,18 @@ test('WR-12: Real Run 15 archive replay verifies BUG-TS15-1, 2, 3, 4, 5, 6, 8, 9
   });
   assert.equal(c4g.pass, true);
 
-  // BUG-TS15-6: 0 phantom G1..G7 Strong's tags in real challenger_r4
+  // BUG-TS15-6 + WALL-15214 Fix 1 on real Run 15: 0 phantom G1..G7 in DR4, AND DR1 G2675 / DR2 H226 do NOT bind [L3]!
   const dr4Strongs = extractStrongsFromTexts([challengerR4]);
   for (let n = 1; n <= 7; n++) {
     assert.equal(dr4Strongs.includes(`G${n}`), false, `phantom grant label G${n} leaked into DR4 Strongs`);
   }
+  const dr1G2675 = extractVersesForStrongTag(engineR1, 'G2675');
+  assert.equal(dr1G2675.includes('Hebrews 10:5'), false, `Run 15 DR1 G2675 must NOT bind [L3] Hebrews 10:5, got ${JSON.stringify(dr1G2675)}`);
+  const dr2H226 = extractVersesForStrongTag(engineR2, 'H226');
+  assert.equal(dr2H226.includes('Isaiah 7:11'), false, `Run 15 DR2 H226 must NOT bind [L3] Isaiah 7:11, got ${JSON.stringify(dr2H226)}`);
+  assert.deepEqual(dr2H226, [], `Run 15 DR2 H226 has no [L1] verse in its block, got ${JSON.stringify(dr2H226)}`);
+  assert.ok(extractExplicitVersesForStrongTag(claudeR1, 'H2029').includes('Ruth 4:13'), 'Run 15 CR1 H2029 Ruth 4:13 TP preserved');
+  assert.ok(extractExplicitVersesForStrongTag(claudeR2, 'H5959').includes('Genesis 24:16'), 'Run 15 CR2 H5959 Genesis 24:16 TP preserved');
 
   // BUG-TS15-9: 0 false S-I on real Run 15 synthesis.txt (while preserving real S-C!)
   const synRes = auditSynthesisChecksSK(
@@ -891,4 +1076,107 @@ test('WR-12: Real Run 15 archive replay verifies BUG-TS15-1, 2, 3, 4, 5, 6, 8, 9
     true,
     `split LINK 3 sub-headers must produce 0 missing Luke span refs, got ${JSON.stringify(spanFindings)}`,
   );
+});
+
+// ============================================================================
+// WR-13: Operator Enforcer Copy 2 & Failover Roster (05:54/06:00 CST) + SQL
+// ============================================================================
+
+test('WR-13: Enforcer Copy 2 & failover roster follows sol62->ergo->spark->qwen4max->minimax4->neon->grok with strict judge/enforcer separation and balanced offline SQL candidate', () => {
+  assert.deepEqual(
+    [...BACKUP_ENFORCER_ROSTER],
+    ['sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'],
+  );
+
+  const fullCatalog: ModelSeatConfig[] = [
+    { seat: 'sol', fam: 'openai', family: 'openai', api_model: 'gpt-6.1-sol', active: true, can_judge: true, jfl_move: true, max_tokens: 32000 },
+    { seat: 'qwen4max', fam: 'qwen', family: 'qwen', api_model: 'qwen-4-max', active: true, can_judge: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'chatgpt', fam: 'openai', family: 'openai', api_model: 'gpt-6.1-terra', active: true, can_judge: true, jfl_move: true, max_tokens: 32000 },
+    { seat: 'sol62', fam: 'openai', family: 'openai', api_model: 'gpt-6.2-sol', active: true, can_judge: true, can_enforce: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'ergo', fam: 'bedrock', family: 'amazon', api_model: 'amazon/ergo-1.0', active: true, can_judge: true, jfl_move: false, max_tokens: 131072 },
+    { seat: 'spark', fam: 'meta', family: 'meta', api_model: 'meta-muse-spark', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'neon', fam: 'gemini', family: 'gemini', api_model: 'gemini-4-neon', active: true, can_judge: true, can_enforce: true, jfl_move: false, max_tokens: 131072 },
+    { seat: 'minimax4', fam: 'minimax', family: 'minimax', api_model: 'minimax-m4', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 131072 },
+    { seat: 'opus', fam: 'anthropic', family: 'anthropic', api_model: 'claude-opus-5-5', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'sonnet', fam: 'anthropic', family: 'anthropic', api_model: 'claude-sonnet-5-5', active: true, can_judge: true, can_debate: true, jfl_move: false, max_tokens: 32000 },
+    { seat: 'grok', fam: 'grok', family: 'grok', api_model: 'grok-4.7', active: true, can_judge: true, can_enforce: true, jfl_move: false, max_tokens: 32000 },
+  ];
+
+  // 1. opus vs sonnet: explicit panel [qwen4max, sol, chatgpt] stays intact, enforcer=sol62, enforcer2=ergo, reserve=spark
+  const cpOpusSonnet = createInitialCheckpoint({
+    run_token: 'ODV1-wr13-os',
+    topic: 'Enforcer Copy 2 order check',
+    defender: { engine: 'opus', profile: 'oracle' },
+    challenger: { engine: 'sonnet', profile: 'plain' },
+  });
+  const resOS = stageResolveSeats({
+    ...cpOpusSonnet,
+    judge_order_panel: ['sol', 'qwen4max', 'chatgpt'],
+    judge_order_alternate: ['sol62', 'ergo', 'spark', 'neon', 'minimax4', 'opus', 'sonnet', 'grok'],
+    judge_order: ['sol', 'qwen4max', 'chatgpt', 'sol62', 'ergo', 'spark', 'neon', 'minimax4', 'opus', 'sonnet', 'grok'],
+    model_catalog: fullCatalog,
+  });
+  assert.deepEqual((resOS.seats?.judges || []).map(j => j.seat), ['qwen4max', 'sol', 'chatgpt']);
+  assert.equal(resOS.seats?.enforcer?.seat, 'sol62');
+  assert.equal(resOS.seats?.enforcer2?.seat, 'ergo');
+  assert.equal(resOS.seats?.reserve?.seat, 'spark');
+
+  // Failover chain skips seated panel judge `qwen4max` and keeps exact order with `grok` LAST
+  const chainOS = resolveEnforcerFailoverChain(resOS).map(m => m.seat);
+  assert.deepEqual(
+    chainOS,
+    ['sol62', 'ergo', 'spark', 'minimax4', 'neon', 'grok'],
+    `failover chain must skip seated panel judge qwen4max and put grok last, got ${JSON.stringify(chainOS)}`,
+  );
+
+  // 2. When ergo backfills onto panel (chatgpt refused posture) and minimax4 vs spark debate:
+  //    enforcer2 skips ergo (on panel), spark (debater), qwen4max (on panel), minimax4 (debater) -> picks neon!
+  const cpBackfill = createInitialCheckpoint({
+    run_token: 'ODV1-wr13-bf',
+    topic: 'Enforcer judge separation check',
+    defender: { engine: 'minimax4', profile: 'oracle' },
+    challenger: { engine: 'spark', profile: 'plain' },
+  });
+  const resBF = stageResolveSeats({
+    ...cpBackfill,
+    posture_accepted: { chatgpt: false },
+    judge_order_panel: ['sol', 'qwen4max', 'chatgpt'],
+    judge_order_alternate: ['sol62', 'ergo', 'spark', 'neon', 'minimax4', 'opus', 'sonnet', 'grok'],
+    judge_order: ['sol', 'qwen4max', 'chatgpt', 'sol62', 'ergo', 'spark', 'neon', 'minimax4', 'opus', 'sonnet', 'grok'],
+    model_catalog: fullCatalog,
+  });
+  const bfJudges = (resBF.seats?.judges || []).map(j => j.seat);
+  assert.deepEqual(bfJudges, ['qwen4max', 'sol', 'ergo']);
+  assert.equal(resBF.seats?.enforcer?.seat, 'sol62');
+  assert.equal(resBF.seats?.enforcer2?.seat, 'neon');
+  assert.equal(bfJudges.includes(resBF.seats!.enforcer2!.seat), false, 'enforcer2 must NEVER sit on panel');
+  assert.deepEqual(resolveEnforcerFailoverChain(resBF).map(m => m.seat), ['sol62', 'neon', 'grok']);
+
+  // Direct selectBackupEnforcer respects excludedSeats & debater family/model exclusions
+  const sol62Row = fullCatalog.find(m => m.seat === 'sol62')!;
+  assert.equal(
+    selectBackupEnforcer(fullCatalog, sol62Row, new Set(['anthropic']), new Set(), new Set(['ergo', 'qwen4max']))?.seat,
+    'spark',
+  );
+
+  // 3. Offline SQL candidate validation (`candidate/wave_r_v0270/dash_judge_lineup_enforcer_order.sql`)
+  const sqlPath = path.join(REPO_ROOT, 'candidate', 'wave_r_v0270', 'dash_judge_lineup_enforcer_order.sql');
+  assert.equal(fs.existsSync(sqlPath), true, 'offline SQL candidate file must exist');
+  const sql = fs.readFileSync(sqlPath, 'utf8');
+  assert.ok(sql.includes("ARRAY['sol62','ergo','spark','qwen4max','minimax4','neon','grok']"));
+  assert.ok(sql.includes('7ba7536c097701edae2a0a7b1a21115c'));
+  assert.ok(sql.includes('NOT (m.seat = ANY (panel))'));
+  assert.ok(sql.includes('REVOKE ALL ON FUNCTION public.dash_judge_lineup(text, text, jsonb, text[]) FROM PUBLIC, anon, authenticated;'));
+  assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.dash_judge_lineup(text, text, jsonb, text[]) TO postgres, service_role, lab_seat;'));
+  assert.equal(sql.includes('\r'), false, 'SQL candidate must be LF-only');
+  assert.equal(sql.includes('\u2014') || sql.includes('\u2013'), false, 'SQL candidate must have 0 em/en dashes');
+  const fnMatch = sql.match(/AS \$function\$([\s\S]*?)\$function\$/);
+  assert.ok(fnMatch, 'SQL candidate must define $function$ body');
+  let openP = 0;
+  let closeP = 0;
+  for (const ch of fnMatch![1]) {
+    if (ch === '(') openP++;
+    else if (ch === ')') closeP++;
+  }
+  assert.equal(openP, closeP, `SQL $function$ parens must balance (${openP} vs ${closeP})`);
 });

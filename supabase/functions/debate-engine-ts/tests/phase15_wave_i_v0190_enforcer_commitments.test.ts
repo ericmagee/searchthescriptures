@@ -780,7 +780,8 @@ test('WI-6 (WALL-14875 F1): bounded L2 binding fixes Run 7 CR2 G3880 & G4151 whi
     }
 
     if (rk === 'CR2') {
-      assert.deepEqual(waveIMap.get('G3880'), ['Matthew 1:24'], 'Run 7 CR2 G3880 must bind Matthew 1:24 cleanly');
+      // Wave R v2 (`WALL-15214` Fix 1 / `DECISION-TS15-1`): `[L2]` binds strictly to block `[L1]` (`Matthew 1:18`), not `[L3] Matthew 1:24`.
+      assert.deepEqual(waveIMap.get('G3880'), ['Matthew 1:18'], 'Run 7 CR2 G3880 must bind strictly to block [L1] Matthew 1:18');
       assert.deepEqual(waveIMap.get('G4151'), ['Matthew 1:20'], 'Run 7 CR2 G4151 must bind Matthew 1:20 cleanly');
     }
     if (rk === 'CR3') {
@@ -797,7 +798,9 @@ test('WI-6 (WALL-14875 F1): bounded L2 binding fixes Run 7 CR2 G3880 & G4151 whi
         swapsTotal++;
         const otherTrue = waveIMap.get(other)!;
         if (bSn.length === 0 || bSn.some(v => otherTrue.includes(v))) baseSwapOverlap++;
-        if (wSn.length === 0 || wSn.some(v => otherTrue.includes(v))) waveISwapOverlap++;
+        // Wave R v2 (`WALL-15214` Fix 1): `wSn.length === 0` is rejected as `NOT COUNTED` in `stageGrounding`
+        // (never falls back to whole-round `owByStrong`), so empty bindings accept 0 swaps.
+        if (wSn.some(v => otherTrue.includes(v))) waveISwapOverlap++;
       }
     }
   }
@@ -805,11 +808,12 @@ test('WI-6 (WALL-14875 F1): bounded L2 binding fixes Run 7 CR2 G3880 & G4151 whi
   assert.equal(totalTags, 112);
   assert.equal(swapsTotal, 1902, 'exact W1 1,902 same-language swap count');
   assert.ok(waveIRefsSum < baseRefsSum, `total bound refs must shrink vs base (${waveIRefsSum} < ${baseRefsSum})`);
-  assert.equal(waveIEmpty, 0, `zero whole-round empty fallbacks (base had ${baseEmpty})`);
+  // Wave R v2 (`WALL-15214` Fix 1): the 10 pre-DECISION-TS15-1 `[L3]`-only Run 7 tags intentionally return `[]` (`NOT COUNTED`).
+  assert.equal(waveIEmpty, 10, `expected 10 [L3]-only Run 7 tags returning [] under DECISION-TS15-1, got ${waveIEmpty}`);
   assert.deepEqual(
     extraTagKeys.sort(),
-    ['CR2:G3880', 'CR2:G4151', 'CR3:G2977', 'CR3:G3856'],
-    'ONLY the 4 repaired tags may bind a verse outside base; 108/112 tags must be strict subsets of base',
+    ['CR2:G1097', 'CR2:G4151', 'CR3:G1097', 'CR3:G2977', 'CR3:G3856'],
+    'ONLY the 5 repaired [L1] stacked-walk tags (incl. CR2/CR3 G1097 binding governing [L1] Matt 1:18 instead of [L3] Matt 1:25) may bind a verse outside base; CR2:G3880 & all remaining 107/112 tags stay strict subsets of base',
   );
   assert.ok(
     waveISwapOverlap <= baseSwapOverlap,

@@ -569,8 +569,9 @@ test('WM-A7 (#2494 + #2495 P1, P2, P4, B7): Grok 15s delay, Oracle P1/P2 (isolat
   // Grok 4.7 settle delay bumped 3_000 -> 15_000 per #2494 forensics
   assert.equal(DEFAULT_GROK_CLOSE_CHAL_SETTLE_DELAY_MS, 15_000);
 
-  // P1: Oracle prompt leads with joined Matthew 1:24-25 + order rows FIRST before [L4]
-  const p1Phrase = 'lead the quoted answer with the joined sentence Matthew 1:24-25';
+  // P1 + Wave R v2 (`WALL-15214` Fix 2): Oracle prompt leads with single pressed verse at [L1] and joined Matthew 1:24-25 + order rows at [L3] FIRST before [L4]
+  const p1Phrase =
+    'lead the quoted answer with the single pressed verse at [L1] and place the joined sentence Matthew 1:24-25';
   assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes(p1Phrase));
   assert.ok(REV50_GUARDHOLD.includes(p1Phrase));
   const initPrompts = buildInitSystemPrompts({

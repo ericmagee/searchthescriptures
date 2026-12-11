@@ -294,10 +294,11 @@ async function main(): Promise<void> {
       jluBody.includes("'enforcer2', enf2_seat") &&
       jluBody.includes('IF reserve IS NOT NULL AND s = reserve THEN CONTINUE; END IF;') &&
       tsPanel === 'qwen4max,sol,chatgpt' &&
-      tsRes.seats?.reserve?.seat === 'ergo' &&
+      tsRes.seats?.reserve?.seat === 'neon' &&
       tsRes.seats?.enforcer?.seat === 'sol62' &&
-      tsRes.seats?.enforcer2?.seat === 'grok' &&
+      tsRes.seats?.enforcer2?.seat === 'ergo' &&
       !tsAlts.includes('ergo') &&
+      !tsAlts.includes('neon') &&
       !tsAlts.includes('luna'),
     `tsPanel=[${tsPanel}] res=${tsRes.seats?.reserve?.seat} enf=${tsRes.seats?.enforcer?.seat} enf2=${tsRes.seats?.enforcer2?.seat}`,
   );

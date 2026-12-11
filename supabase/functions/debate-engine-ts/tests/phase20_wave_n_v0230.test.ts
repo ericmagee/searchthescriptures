@@ -181,9 +181,9 @@ test('WN-0: SERVICE_VERSION >= 0.23.0, /api/debate/health matches, 44/44 Vercel 
     conclusionsText: 'HELD CONCLUSIONS (LIVE RECORD):\nS-32 [SIGHT/SEALED]: sample',
     tensionsText: '',
   });
-  assert.equal(initPrompts.csys.length, 9336, `Plain Challenger csys length drifted: ${initPrompts.csys.length}`);
+  assert.equal(initPrompts.csys.length, 9419, `Plain Challenger csys length drifted: ${initPrompts.csys.length}`);
   const csysSha = crypto.createHash('sha256').update(initPrompts.csys, 'utf8').digest('hex').slice(0, 16);
-  assert.equal(csysSha, 'cd1047793b3b559e', `Plain Challenger csys SHA drifted: ${csysSha}`);
+  assert.equal(csysSha, '4ca698a297489964', `Plain Challenger csys SHA drifted: ${csysSha}`);
 
   // Hygiene on Wave N edited runtime files & new test: 0 raw U+2014/U+2013 chars, 0 reasoning params
   const waveNFiles = [
@@ -864,13 +864,16 @@ test('WN-7c (WALL-15088 T4(a)/(b)): Run 11 real excerpts fix H2030 lexicon-gloss
   );
   assert.equal(cr2Excl.has('isaiah 7:14'), true);
 
+  // Wave R v2 (`WALL-15214` Fix 1 / `DECISION-TS15-1`): contrast-word H1330 MUST STILL NOT bind to
+  // contrasted Isaiah 7:14 AND must NOT reach forward into `[L3]` supporting verse `Genesis 24:16`
+  // (`[L2]` binds strictly to `[L1]` only).
   const cr2H1330Refs = extractVersesForStrongTag(RUN11_T4.cr2_h1330_block, 'H1330');
   assert.equal(cr2H1330Refs.includes('Isaiah 7:14'), false, 'R11.CR2 H1330 must NOT bind to contrasted Isaiah 7:14');
-  assert.deepEqual(cr2H1330Refs, ['Genesis 24:16'], 'R11.CR2 H1330 must bind to sibling [L3] Genesis 24:16');
+  assert.deepEqual(cr2H1330Refs, [], 'R11.CR2 H1330 must NOT reach into [L3] Genesis 24:16 under DECISION-TS15-1');
 
   const cr4H1330Refs = extractVersesForStrongTag(RUN11_T4.cr4_h1330_block, 'H1330');
   assert.equal(cr4H1330Refs.includes('Isaiah 7:14'), false, 'R11.CR4 H1330 must NOT bind to contrasted Isaiah 7:14');
-  assert.ok(cr4H1330Refs.includes('Genesis 24:16'), `R11.CR4 H1330 must include sibling [L3] Genesis 24:16, got: ${JSON.stringify(cr4H1330Refs)}`);
+  assert.equal(cr4H1330Refs.includes('Genesis 24:16'), false, 'R11.CR4 H1330 must NOT bind [L3] Genesis 24:16 under DECISION-TS15-1');
 
   const l2Cr2 = auditL2VerseBinding(RUN11_T4.cr2_h1330_block);
   assert.equal(l2Cr2.unbound_count, 0, 'R11.CR2 H1330 block must have 0 unbound [L2] tags');

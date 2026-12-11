@@ -121,9 +121,9 @@ async function main(): Promise<void> {
   const dgLeak = judgeAllText.match(/\bDG-\d+\b|kb_sights|kb_conclusions|open_tensions|guard_served_sets/gi) || [];
   check(
     'P6-1a Wave R v0.27.0 PANEL_METHOD_TOP, PANEL_JUDGE_SYS_BASE, POSTURE_PART2, and 17 Commitments loaded',
-    PANEL_METHOD_TOP.length === 2575 &&
+    PANEL_METHOD_TOP.length === 2658 &&
       PANEL_JUDGE_SYS_BASE.length > 45000 &&
-      POSTURE_PART2.length === 19724 &&
+      POSTURE_PART2.length === 19807 &&
       POSTURE_HEADS.length === 17,
     `MTOP=${PANEL_METHOD_TOP.length} SYS=${PANEL_JUDGE_SYS_BASE.length} PART2=${POSTURE_PART2.length} HEADS=${POSTURE_HEADS.length}`,
   );
@@ -883,18 +883,18 @@ async function main(): Promise<void> {
     };
   };
 
-  // P6-17a: Roster v18 minimax4 vs spark seats [qwen4max, sol, chatgpt], reserve=ergo, enforcer=sol62
+  // P6-17a: Roster v18 minimax4 vs spark seats [qwen4max, sol, chatgpt], enforcer=sol62, enforcer2=ergo, reserve=neon (Wave R v2)
   const v18Resolved = stageResolveSeats(makeV18Cp('minimax4', 'spark'));
   const v18Judges = (v18Resolved.seats?.judges || []).map(j => j.seat);
   const v18Alts = (v18Resolved.seats?.alternates || []).map(a => a.seat);
   check(
-    'P6-17a (#1680 Roster v18) minimax4 vs spark seats explicit panel [qwen4max,sol,chatgpt] together with reserve=ergo and enforcer=sol62',
+    'P6-17a (#1680 Roster v18 + Wave R v2 enforcer order) minimax4 vs spark seats explicit panel [qwen4max,sol,chatgpt] with enforcer=sol62, enforcer2=ergo, reserve=neon',
     v18Judges.join(',') === 'qwen4max,sol,chatgpt' &&
-      v18Resolved.seats?.reserve?.seat === 'ergo' &&
+      v18Resolved.seats?.reserve?.seat === 'neon' &&
       v18Resolved.seats?.enforcer?.seat === 'sol62' &&
-      v18Resolved.seats?.enforcer2?.seat === 'grok' &&
-      v18Alts.join(',') === 'neon,opus,sonnet,argon,grok',
-    `judges=[${v18Judges.join(',')}] reserve=${v18Resolved.seats?.reserve?.seat} enf=${v18Resolved.seats?.enforcer?.seat} enf2=${v18Resolved.seats?.enforcer2?.seat}`,
+      v18Resolved.seats?.enforcer2?.seat === 'ergo' &&
+      v18Alts.join(',') === 'opus,sonnet,argon,grok',
+    `judges=[${v18Judges.join(',')}] reserve=${v18Resolved.seats?.reserve?.seat} enf=${v18Resolved.seats?.enforcer?.seat} enf2=${v18Resolved.seats?.enforcer2?.seat} alts=[${v18Alts.join(',')}]`,
   );
 
   // P6-17b: When an explicit panel seat fails posture, remaining slot backfills from alternates with family diversity & non-Anthropic preference
@@ -904,11 +904,12 @@ async function main(): Promise<void> {
   );
   const v18PostureJudges = (v18PostureDrop.seats?.judges || []).map(j => j.seat);
   check(
-    'P6-17b (#1680 backfill on posture refusal) skips anthropic (opus) and duplicate family (openai_alt) to backfill with ergo + reserve=neon',
+    'P6-17b (#1680 backfill on posture refusal + Wave R v2) skips anthropic (opus) and duplicate family (openai_alt) to backfill with ergo + enforcer2=neon + reserve=argon',
     v18PostureJudges.join(',') === 'qwen4max,sol,ergo' &&
-      v18PostureDrop.seats?.reserve?.seat === 'neon' &&
-      v18PostureDrop.seats?.enforcer?.seat === 'sol62',
-    `judges=[${v18PostureJudges.join(',')}] reserve=${v18PostureDrop.seats?.reserve?.seat}`,
+      v18PostureDrop.seats?.enforcer?.seat === 'sol62' &&
+      v18PostureDrop.seats?.enforcer2?.seat === 'neon' &&
+      v18PostureDrop.seats?.reserve?.seat === 'argon',
+    `judges=[${v18PostureJudges.join(',')}] reserve=${v18PostureDrop.seats?.reserve?.seat} enf2=${v18PostureDrop.seats?.enforcer2?.seat}`,
   );
 
   // P6-17c: When an explicit panel seat is debating, BB-6993 applies and alternates backfill with family diversity
@@ -917,13 +918,14 @@ async function main(): Promise<void> {
   const v18SolDebating = stageResolveSeats(makeV18Cp('sol', 'spark'));
   const v18SolJudges = (v18SolDebating.seats?.judges || []).map(j => j.seat);
   check(
-    'P6-17c (#1680 backfill on debater disqualification) qwen4max debating keeps [sol,chatgpt]+ergo; sol debating drops openai (BB-6993) and seats [qwen4max,ergo,neon] with enforcer=grok',
+    'P6-17c (#1680 backfill on debater disqualification + Wave R v2) qwen4max debating keeps [sol,chatgpt]+ergo with enforcer2=minimax4 & reserve=neon; sol debating drops openai (BB-6993) and seats [qwen4max,neon,minimax4] with enforcer=ergo & enforcer2=grok',
     v18QwenJudges.join(',') === 'sol,chatgpt,ergo' &&
+      v18QwenDebating.seats?.enforcer2?.seat === 'minimax4' &&
       v18QwenDebating.seats?.reserve?.seat === 'neon' &&
-      v18SolJudges.join(',') === 'qwen4max,ergo,neon' &&
-      v18SolDebating.seats?.enforcer?.seat === 'grok' &&
-      v18SolDebating.seats?.enforcer2?.seat === 'neon',
-    `qwenDeb=[${v18QwenJudges.join(',')}] solDeb=[${v18SolJudges.join(',')}] solEnf=${v18SolDebating.seats?.enforcer?.seat}`,
+      v18SolJudges.join(',') === 'qwen4max,neon,minimax4' &&
+      v18SolDebating.seats?.enforcer?.seat === 'ergo' &&
+      v18SolDebating.seats?.enforcer2?.seat === 'grok',
+    `qwenDeb=[${v18QwenJudges.join(',')}] qwenEnf2=${v18QwenDebating.seats?.enforcer2?.seat} qwenRes=${v18QwenDebating.seats?.reserve?.seat} solDeb=[${v18SolJudges.join(',')}] solEnf=${v18SolDebating.seats?.enforcer?.seat} solEnf2=${v18SolDebating.seats?.enforcer2?.seat}`,
   );
 
   // P6-18: #1689/#1690 BUG 2 -- Exact Rev 50 POSTURE Accept Check parity
@@ -1123,16 +1125,17 @@ async function main(): Promise<void> {
     p19bMock.transports,
   );
   check(
-    'P6-19b (Accept Build L63-70) Upfront refusal by chatgpt promotes deferred ergo, whose lazy refusal blocks judging both and substitutes alternate neon cleanly',
+    'P6-19b (Accept Build L63-70 + Wave R v2 ASK 608) Upfront refusal by chatgpt promotes deferred ergo (enforcer2=neon), whose lazy refusal blocks judging both and substitutes non-Anthropic reserve argon cleanly (never seating enforcer2 neon)',
     p19bFin.done === true &&
       p19bFin.posture_accepted.chatgpt === false &&
       p19bFin.posture_accepted.ergo === false &&
-      p19bFin.posture_accepted.neon === true &&
+      p19bFin.posture_accepted.argon === true &&
       !p19bJudgedSeats.includes('chatgpt') &&
       !p19bJudgedSeats.includes('ergo') &&
-      p19bJudgedSeats.includes('neon') &&
+      !p19bJudgedSeats.includes('neon') &&
+      p19bJudgedSeats.includes('argon') &&
       p19bFin.panel_substitution?.failed_seat === 'ergo' &&
-      p19bFin.panel_substitution?.substitute === 'neon',
+      p19bFin.panel_substitution?.substitute === 'argon',
     `judged=[${p19bJudgedSeats.join(',')}] sub=${p19bFin.panel_substitution?.failed_seat}->${p19bFin.panel_substitution?.substitute}`,
   );
 

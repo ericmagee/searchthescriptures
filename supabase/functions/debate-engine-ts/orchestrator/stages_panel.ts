@@ -422,14 +422,26 @@ export function buildSentenceUnitsFromVerseSheets(
 }
 
 /**
- * Resolves the ASK 608 3-family enforcer failover chain (`primary -> enforcer2 -> remaining BACKUP_ENFORCER_ROSTER`),
- * excluding any debater model or family (unless both debaters are Anthropic).
+ * Resolves the ASK 608 enforcer failover chain (`primary -> enforcer2 -> remaining BACKUP_ENFORCER_ROSTER`),
+ * excluding any debater model or family (unless both debaters are Anthropic) AND skipping any seat
+ * currently seated as a primary/active panel judge (Wave R v2 operator 05:54/06:00 CST).
  */
-function resolveEnforcerFailoverChain(cp: DebateCheckpoint): ModelSeatConfig[] {
+export function resolveEnforcerFailoverChain(cp: DebateCheckpoint): ModelSeatConfig[] {
   const out: ModelSeatConfig[] = [];
   const seen = new Set<string>();
+  const normModel = (model: string): string =>
+    String(model || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^[a-z0-9._-]+\//, '')
+      .replace(/\./g, '-');
+  const seatedJudgeSeats = new Set<string>([
+    ...((cp.seats?.judges || []).map(j => j.seat)),
+    ...((cp.panel_judgments || []).filter(j => !j.removed).map(j => j.seat)),
+  ]);
   const add = (m: ModelSeatConfig | null | undefined) => {
     if (!m || !m.api_model || seen.has(m.seat)) return;
+    if (seatedJudgeSeats.has(m.seat)) return;
     seen.add(m.seat);
     out.push(m);
   };
@@ -437,13 +449,24 @@ function resolveEnforcerFailoverChain(cp: DebateCheckpoint): ModelSeatConfig[] {
   add(cp.seats?.enforcer2);
   const defModel = cp.seats?.defender?.api_model || '';
   const chalModel = cp.seats?.challenger?.api_model || '';
+  const defNorm = normModel(defModel);
+  const chalNorm = normModel(chalModel);
   const defFam = String(cp.seats?.defender?.family || cp.seats?.defender?.fam || '').toLowerCase();
   const chalFam = String(cp.seats?.challenger?.family || cp.seats?.challenger?.fam || '').toLowerCase();
   const bothAnthropic = defFam === 'anthropic' && chalFam === 'anthropic';
   for (const seatName of BACKUP_ENFORCER_ROSTER) {
+    if (seatedJudgeSeats.has(seatName)) continue;
     const cand = (cp.model_catalog || []).find(m => m.seat === seatName && m.active !== false && Boolean(m.api_model));
     if (!cand) continue;
-    if (cand.api_model === defModel || cand.api_model === chalModel) continue;
+    if (cand.max_tokens !== undefined && Number(cand.max_tokens) <= 0) continue;
+    const candNorm = normModel(cand.api_model);
+    if (
+      cand.api_model === defModel ||
+      cand.api_model === chalModel ||
+      (candNorm && (candNorm === defNorm || candNorm === chalNorm))
+    ) {
+      continue;
+    }
     const cFam = String(cand.family || cand.fam || '').toLowerCase();
     if (!bothAnthropic && (cFam === defFam || cFam === chalFam)) continue;
     add(cand);

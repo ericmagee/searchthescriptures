@@ -625,7 +625,9 @@ test('WH-5 (BUG-TS7-L2BIND): [L2] lines without inline ref bind enclosing ANSWER
 
   const g3880Refs = extractVersesForStrongTag(d2Excerpt, 'G3880');
   const g4151Refs = extractVersesForStrongTag(d2Excerpt, 'G4151');
-  assert.ok(g3880Refs.includes('Matthew 1:24'), `G3880 must bind same-block Matthew 1:24, got ${JSON.stringify(g3880Refs)}`);
+  // Wave R v2 (`WALL-15214` Fix 1 / `DECISION-TS15-1`): `[L2]` binds strictly to the block's `[L1]` verse
+  // (`Matthew 1:18`), NEVER reaching into `[L3]` supporting verse `Matthew 1:24`.
+  assert.deepEqual(g3880Refs, ['Matthew 1:18'], `G3880 must bind strictly to block [L1] Matthew 1:18 (not [L3] Matthew 1:24), got ${JSON.stringify(g3880Refs)}`);
   assert.ok(g4151Refs.includes('Matthew 1:20'), `G4151 must bind enclosing Matthew 1:20, got ${JSON.stringify(g4151Refs)}`);
   assert.equal(g4151Refs[0], 'Matthew 1:20', `G4151 must prioritize enclosing ANSWER/L1 Matthew 1:20 first, got ${JSON.stringify(g4151Refs)}`);
 

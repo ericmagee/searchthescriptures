@@ -233,8 +233,8 @@ test('WJ-0: SERVICE_VERSION >= 0.19.1, /api/debate/health matches, 44/44 mirror 
     tensionsText: '',
   });
   const csysSha16 = crypto.createHash('sha256').update(built.csys, 'utf8').digest('hex').slice(0, 16);
-  assert.equal(built.csys.length, 9336);
-  assert.equal(csysSha16, 'cd1047793b3b559e');
+  assert.equal(built.csys.length, 9419);
+  assert.equal(csysSha16, '4ca698a297489964');
   assert.ok(built.dsys.startsWith(ORACLE_DEFENDER_OPERATOR_ANCHOR));
   assert.ok(built.dsys.endsWith(ORACLE_DEFENDER_OPERATOR_ANCHOR));
   assert.ok(!built.csys.includes(ORACLE_DEFENDER_OPERATOR_ANCHOR));

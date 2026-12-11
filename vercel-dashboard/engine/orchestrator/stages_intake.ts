@@ -30,7 +30,8 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
 
 const JUDGE_EXCLUDED_SEATS = new Set(['qwen', 'deepseek', 'mimo']);
 const SYNTHESIS_SEAT_NAME = 'deepseek_debate';
-export const BACKUP_ENFORCER_ROSTER = ['sol62', 'grok', 'neon'] as const;
+/** Wave R v2 (operator 05:54/06:00 CST): Enforcer primary, Copy 2, and failover priority roster (`grok` last). */
+export const BACKUP_ENFORCER_ROSTER = ['sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'] as const;
 const DEBATER_SEAT_ALIAS: Readonly<Record<string, string>> = {
   claude: 'claude_synthesis',
   deepseek: 'deepseek_debate',
@@ -477,22 +478,26 @@ export function isPostureAccepted(replyText: unknown): boolean {
 }
 
 /**
- * Pure TypeScript port of Rev 48 `REV48-NEW45733-1` Part 3 (`Resolve Seats` `__EF2`):
- * picks the first active seat in `['sol62', 'grok', 'neon']` whose seat and provider family
- * differ from the primary `enforcer`, whose family and model do not collide with either debater,
- * and whose `max_tokens` (when present) is `> 0`. Returns `null` when no backup is eligible.
+ * Pure TypeScript port of Rev 48 `REV48-NEW45733-1` Part 3 (`Resolve Seats` `__EF2`), updated
+ * in Wave R v2 (operator 05:54/06:00 CST): picks the first active seat in
+ * `BACKUP_ENFORCER_ROSTER` (`['sol62','ergo','spark','qwen4max','minimax4','neon','grok']`)
+ * whose seat and provider family differ from the primary `enforcer`, whose family and model
+ * do not collide with either debater, whose seat is not in `excludedSeats` (such as seated
+ * panel judges), and whose `max_tokens` (when present) is `> 0`. Returns `null` when none eligible.
  */
 export function selectBackupEnforcer(
   catalog: ModelSeatConfig[],
   primaryEnforcer: ModelSeatConfig | null,
   debaterFams: Set<string>,
   debaterModels: Set<string>,
+  excludedSeats?: Set<string>,
 ): ModelSeatConfig | null {
   if (!primaryEnforcer) return null;
   const primaryFam = String(primaryEnforcer.family || primaryEnforcer.fam || '').toLowerCase();
   const debaterNormModels = new Set([...debaterModels].map(normalizeApiModelId).filter(Boolean));
   const bySeat = new Map(catalog.map(m => [m.seat, m]));
   for (const seatName of BACKUP_ENFORCER_ROSTER) {
+    if (excludedSeats && excludedSeats.has(seatName)) continue;
     const m = bySeat.get(seatName);
     if (!m || m.active === false || !m.api_model) continue;
     if (m.max_tokens !== undefined && Number(m.max_tokens) <= 0) continue;
@@ -607,7 +612,7 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
 
   const bySeat = new Map(catalog.map(m => [m.seat, m]));
 
-  // Live ASK 608 enforcer selection (Resolve Seats L24): strictly ['sol62','grok','neon'] non-debating; fail closed!
+  // Live ASK 608 enforcer selection (Resolve Seats L24): strictly `BACKUP_ENFORCER_ROSTER` non-debating; fail closed!
   let enforcer: ModelSeatConfig | null = null;
   const enfReasons: string[] = [];
   for (const seatName of BACKUP_ENFORCER_ROSTER) {
@@ -633,7 +638,6 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
       `ENFORCER: no active non-debating enforcer seat in [${BACKUP_ENFORCER_ROSTER.join(', ')}] (${enfReasons.join('; ')}) (ASK 608).`,
     );
   }
-  const enforcer2 = selectBackupEnforcer(catalog, enforcer, debaterFams, debaterModels);
 
   // Order judge pool: [non-jfl_move panel, jfl_move panel, alternate]
   const panelList = cp.judge_order_panel?.length ? cp.judge_order_panel : cp.judge_order.slice(0, 3);
@@ -701,8 +705,17 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
   }
 
   const judgeSeats = new Set(judges.map(j => j.seat));
+  // Wave R v2 (operator 05:54/06:00 CST): select Copy 2 / backup enforcer AFTER primary panel
+  // judges are fixed so `enforcer2` never collides with a seated panel judge while keeping explicit
+  // panel seats (e.g. `[qwen4max, sol, chatgpt]`) intact and `ergo` cleanly as `enforcer2`.
+  const enforcer2 = selectBackupEnforcer(catalog, enforcer, debaterFams, debaterModels, judgeSeats);
   const panelFams = new Set(judges.map(famOf).filter(Boolean));
-  const remaining = judgePool.filter(m => !judgeSeats.has(m.seat));
+  // Exclude `enforcer2` from `remaining` (reserve/alternates) whenever other seats exist, because
+  // `enforcer2` runs `CLOSE_ENFORCER_COPY2` before `PANEL_JUDGING` and is barred by ASK 608
+  // (`collectEnforcerSeatsUsed`) from substituting onto the panel.
+  const remainingAll = judgePool.filter(m => !judgeSeats.has(m.seat));
+  const remainingNoEnf2 = enforcer2 ? remainingAll.filter(m => m.seat !== enforcer2.seat) : remainingAll;
+  const remaining = remainingNoEnf2.length > 0 ? remainingNoEnf2 : remainingAll;
   const reserve =
     remaining.find(m => !m.jfl_move && famOf(m) !== 'anthropic' && !panelFams.has(famOf(m))) ||
     remaining.find(m => !m.jfl_move && famOf(m) !== 'anthropic') ||

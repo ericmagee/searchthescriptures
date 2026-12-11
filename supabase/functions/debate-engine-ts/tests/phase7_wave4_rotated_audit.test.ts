@@ -391,11 +391,12 @@ async function runSection1Checks(): Promise<void> {
       makeSeat('chatgpt', 'openai', 'gpt-6.1-terra', 2000, { family: 'openai' }),
       makeSeat('opus', 'anthropic', 'claude-opus-5-5', 2000, { family: 'anthropic' }),
       makeSeat('ergo', 'openrouter', 'amazon/ergo-1.0', 2000, { family: 'amazon' }),
+      makeSeat('neon', 'gemini', 'gemini-4-neon', 2000, { family: 'google' }),
     ];
-    cp.judge_order = ['sol', 'qwen4max', 'chatgpt', 'ergo', 'opus'];
+    cp.judge_order = ['sol', 'qwen4max', 'chatgpt', 'ergo', 'neon', 'opus'];
     cp.judge_order_panel = ['sol', 'qwen4max', 'chatgpt'];
-    cp.judge_order_alternate = ['ergo', 'opus'];
-    cp.posture_accepted = { sol: true, qwen4max: true, chatgpt: true, ergo: true, opus: true };
+    cp.judge_order_alternate = ['ergo', 'neon', 'opus'];
+    cp.posture_accepted = { sol: true, qwen4max: true, chatgpt: true, ergo: true, neon: true, opus: true };
     const resolved = stageResolveSeats(cp);
     const expectedSorted = JSON.stringify(resolved.seats?.panel_expected) === JSON.stringify(['chatgpt', 'qwen4max', 'sol']);
     const panelFloorsOk = Boolean(resolved.seats?.judges.every(s => (s.max_tokens || 0) >= 4000));
