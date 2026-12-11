@@ -2321,7 +2321,7 @@ export async function stagePanelReserveSub(
       `${cp.run_token}:judge:${targetCand.seat}`,
       reserveMsgs,
       {
-        timeoutMs: PANEL_CALL_TIMEOUT_MS,
+        timeoutMs: PANEL_PRIMARY_CALL_TIMEOUT_MS,
         runToken: cp.run_token,
         stepStartMs: stageT0,
         stepDeadlineMs,

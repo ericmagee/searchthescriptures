@@ -88,8 +88,21 @@ import {
   stageAcceptPosture,
   stageResolveSeats,
 } from '../orchestrator/stages_intake.ts';
-import type { OrchestratorTransports } from '../orchestrator/types.ts';
-import { resolveEnforcerFailoverChain } from '../orchestrator/stages_panel.ts';
+import type {
+  DebateCheckpoint,
+  LlmCallRequest,
+  LlmCallResponse,
+  OrchestratorTransports,
+} from '../orchestrator/types.ts';
+import {
+  PANEL_CALL_TIMEOUT_MS,
+  PANEL_PRIMARY_CALL_TIMEOUT_MS,
+  PANEL_RESERVE_SUB_STEP_BUDGET_MS,
+  resolveEnforcerFailoverChain,
+  stageEarlyAlternate,
+  stagePanelJudging,
+  stagePanelReserveSub,
+} from '../orchestrator/stages_panel.ts';
 import {
   createLiveLlmTransport,
   DEFAULT_PROVIDER_URLS,
@@ -172,15 +185,15 @@ function sha256_16(text: string): string {
 // WR-0: Version, Health, 44/44 Mirror Parity, Plain csys Lock, Hygiene
 // ============================================================================
 
-test('WR-0: SERVICE_VERSION is 0.27.3, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
-  assert.equal(SERVICE_VERSION, '0.27.3');
+test('WR-0: SERVICE_VERSION is 0.27.4, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
+  assert.equal(SERVICE_VERSION, '0.27.4');
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.27.3');
-  assert.equal(res.headers.get('x-service-version'), '0.27.3');
+  assert.equal(body.service_version, '0.27.4');
+  assert.equal(res.headers.get('x-service-version'), '0.27.4');
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);
@@ -2363,4 +2376,239 @@ test('WR-16 (v0.27.3 / WALL-15258): Bedrock Amazon Ergo omits inferenceConfig.te
     assert.equal('temperature' in p.body, false);
     assert.equal(JSON.stringify(p.body).includes('temperature'), false);
   }
+});
+
+// ============================================================================
+// WR-17 (v0.27.4 / WALL-15269): Strict L2324 Reserve Judge 660s Timeout
+// Headroom Clipped by 720s stepDeadlineMs inside postWithRetry
+// ============================================================================
+
+test('WR-17 (v0.27.4 / WALL-15269): stagePanelReserveSub passes 660s timeout_ms clipped at 720s stepDeadlineMs inside postWithRetry while sibling L1863/L2005 remain untouched at 540s', async () => {
+  assert.equal(PANEL_CALL_TIMEOUT_MS, 540_000);
+  assert.equal(PANEL_PRIMARY_CALL_TIMEOUT_MS, 660_000);
+  assert.equal(PANEL_RESERVE_SUB_STEP_BUDGET_MS, 720_000);
+  assert.ok(PANEL_PRIMARY_CALL_TIMEOUT_MS < PANEL_RESERVE_SUB_STEP_BUDGET_MS);
+
+  const verdictJson = JSON.stringify({
+    verdict_tag: 'HELD',
+    defense_standing: 'SELF-SUPPORTED',
+    challenge_standing: 'PROP-DEPENDENT',
+    conceded_links: 0,
+    challenger_conceded_links: 1,
+  });
+
+  const makeBaseCp = (overrides: Partial<DebateCheckpoint> = {}): DebateCheckpoint => {
+    const cp0 = createInitialCheckpoint({
+      topic: 'Run 16 reserve sub timeout headroom topic',
+      defender: { engine: 'opus', profile: 'oracle' },
+      challenger: { engine: 'sonnet', profile: 'plain' },
+      run_token: 'ODV1-wr17-headroom',
+      flags: { lazy_accept: true },
+    });
+    return {
+      ...cp0,
+      stage_cursor: 'PANEL_JUDGING',
+      seats: {
+        defender: { seat: 'opus', fam: 'anthropic', api_model: 'claude-opus-5-5', active: true, max_tokens: 32000 },
+        challenger: { seat: 'sonnet', fam: 'anthropic', api_model: 'claude-sonnet-5-5', active: true, max_tokens: 32000 },
+        judges: [
+          { seat: 'qwen4max', fam: 'qwen', api_model: 'qwen4-max', active: true, max_tokens: 32000 },
+          { seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', active: true, max_tokens: 32000 },
+          { seat: 'chatgpt', fam: 'openai', api_model: 'gpt-6.1-terra', active: true, max_tokens: 32000 },
+        ],
+        reserve: { seat: 'glm54', fam: 'zai', api_model: 'glm-5.4', active: true, max_tokens: 131072 },
+        alternates: [
+          { seat: 'minimax4', fam: 'minimax', api_model: 'minimax-m4', active: true, max_tokens: 131072 },
+        ],
+        enforcer: { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', active: true, max_tokens: 32000 },
+        enforcer2: { seat: 'ergo', fam: 'bedrock', api_model: 'amazon/ergo-1.0', active: true, max_tokens: 131072 },
+        single_judge: null,
+      },
+      panel_prompts: [
+        { seat: 'qwen4max', fam: 'qwen', api_model: 'qwen4-max', messages: [{ role: 'user', content: 'TRANSCRIPT' }] },
+        { seat: 'sol', fam: 'openai', api_model: 'gpt-6.1-sol', messages: [{ role: 'user', content: 'TRANSCRIPT' }] },
+        { seat: 'chatgpt', fam: 'openai', api_model: 'gpt-6.1-terra', messages: [{ role: 'user', content: 'TRANSCRIPT' }] },
+      ],
+      ...overrides,
+    };
+  };
+
+  // (a) Strict L2324-only scope check:
+  //     - stagePanelReserveSub (L2324) passes 660_000 + 720s stepDeadlineMs (fresh lazy posture AND pre-accepted).
+  //     - Inline lazy-posture PANEL_JUDGING (L2005) and EARLY_ALTERNATE (L1863) stay untouched at 540_000.
+  const recorded: Array<{ stage: string; seat: string; timeout_ms?: number; stepDeadlineMs?: number }> = [];
+  const mockTransports: OrchestratorTransports = {
+    db: {} as OrchestratorTransports['db'],
+    llm: {
+      async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+        recorded.push({
+          stage: req.stage,
+          seat: req.seat,
+          timeout_ms: req.timeout_ms,
+          stepDeadlineMs: req.stepDeadlineMs,
+        });
+        if (req.stage === 'ACCEPT_POSTURE') {
+          return { text: 'I ACCEPT THIS POSTURE.', prompt_tokens: 20, completion_tokens: 6 };
+        }
+        if (req.stage === 'PANEL_JUDGING' && req.seat === 'qwen4max') {
+          throw new Error('Provider qwen/qwen4-max HTTP 400 data_inspection_failed');
+        }
+        return { text: verdictJson, prompt_tokens: 200, completion_tokens: 60, finish_reason: 'stop' };
+      },
+    },
+  };
+
+  const afterPj = await stagePanelJudging(makeBaseCp({ posture_accepted: { qwen4max: true, chatgpt: true } }), mockTransports);
+  assert.equal(afterPj.stage_cursor, 'PANEL_RESERVE_SUB');
+  assert.equal(
+    recorded.find(r => r.stage === 'PANEL_JUDGING' && r.seat === 'sol')?.timeout_ms,
+    540_000,
+    'Inline lazy-posture PANEL_JUDGING (L2005) remains untouched at 540_000 per WALL-15269 scope',
+  );
+  assert.equal(
+    recorded.find(r => r.stage === 'PANEL_JUDGING' && r.seat === 'chatgpt')?.timeout_ms,
+    660_000,
+    'Already-postured PANEL_JUDGING remains 660_000',
+  );
+
+  // Reserve sub with fresh lazy posture (glm54)
+  const subFreshT0 = Date.now();
+  const afterSubFresh = await stagePanelReserveSub(afterPj, mockTransports);
+  assert.equal(afterSubFresh.panel_judgments.length, 3);
+  const subFreshCall = recorded.find(r => r.stage === 'RESERVE_JUDGING' && r.seat === 'glm54');
+  assert.equal(subFreshCall?.timeout_ms, 660_000, 'RESERVE_JUDGING (fresh lazy posture) must pass 660_000');
+  assert.ok(
+    typeof subFreshCall?.stepDeadlineMs === 'number' &&
+      subFreshCall.stepDeadlineMs >= subFreshT0 + 715_000 &&
+      subFreshCall.stepDeadlineMs <= Date.now() + 720_000,
+    'RESERVE_JUDGING (fresh lazy posture) must carry 720s stepDeadlineMs',
+  );
+
+  // Reserve sub with pre-accepted posture
+  recorded.length = 0;
+  const subPreT0 = Date.now();
+  const afterSubPre = await stagePanelReserveSub(
+    { ...afterPj, posture_accepted: { ...afterPj.posture_accepted, glm54: true } },
+    mockTransports,
+  );
+  assert.equal(afterSubPre.panel_judgments.length, 3);
+  const subPreCall = recorded.find(r => r.stage === 'RESERVE_JUDGING' && r.seat === 'glm54');
+  assert.equal(subPreCall?.timeout_ms, 660_000, 'RESERVE_JUDGING (pre-accepted posture) must pass 660_000');
+  assert.ok(
+    typeof subPreCall?.stepDeadlineMs === 'number' &&
+      subPreCall.stepDeadlineMs >= subPreT0 + 715_000 &&
+      subPreCall.stepDeadlineMs <= Date.now() + 720_000,
+    'RESERVE_JUDGING (pre-accepted posture) must carry 720s stepDeadlineMs',
+  );
+
+  // Sibling EARLY_ALTERNATE (L1863) stays untouched at 540_000 per WALL-15269 scope
+  recorded.length = 0;
+  const afterEa = await stageEarlyAlternate(makeBaseCp({ stage_cursor: 'EARLY_ALTERNATE' }), mockTransports);
+  assert.equal(afterEa.early_alternate?.seat, 'minimax4');
+  assert.equal(
+    recorded.find(r => r.stage === 'EARLY_ALTERNATE' && r.seat === 'minimax4')?.timeout_ms,
+    540_000,
+    'EARLY_ALTERNATE (L1863) remains untouched at 540_000 per WALL-15269 scope',
+  );
+
+  // (b) End-to-end live transport + postWithRetry deadline clipping inside stagePanelReserveSub:
+  //     Case 1: 15s lazy posture -> 705s left in 720s budget -> full 660_000ms attempt (NOT cut at 540_000ms).
+  //     Case 2: 150s lazy posture -> 570s left in 720s budget -> postWithRetry clips attempt to 570_000ms (<= 720s < 800s).
+  //     Case 3: 719.5s lazy posture -> 500ms left (<= 1s STEP_DEADLINE_MIN_ATTEMPT_MS) -> postWithRetry aborts step_deadline_exceeded before launching attempt 1.
+  const runReserveWireScenario = async (postureDurationMs: number) => {
+    const origDateNow = Date.now;
+    let fakeNow = 1_735_000_000_000;
+    Date.now = () => fakeNow;
+    const attemptsSeen: Array<{
+      attempt: number;
+      attemptTimeoutMs: number;
+      attemptTimeoutCappedByDeadline: boolean;
+      effectiveStepDeadlineMs?: number;
+    }> = [];
+    let callIdx = 0;
+    try {
+      const liveLlm = createLiveLlmTransport({
+        endpoints: {
+          zai: {
+            url: 'https://api.z.ai/api/paas/v4/chat/completions',
+            apiKey: 'test-zai-key',
+          },
+        },
+        nowImpl: () => fakeNow,
+        maxTries: 1,
+        onAttemptStart: info => {
+          attemptsSeen.push(info);
+        },
+        fetchImpl: (async () => {
+          callIdx += 1;
+          if (callIdx === 1) {
+            fakeNow += postureDurationMs;
+            return new Response(
+              JSON.stringify({
+                id: 'zai-posture',
+                model: 'glm-5.4',
+                choices: [{ index: 0, message: { role: 'assistant', content: 'I ACCEPT THIS POSTURE.' }, finish_reason: 'stop' }],
+                usage: { prompt_tokens: 100, completion_tokens: 8 },
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            );
+          }
+          fakeNow += 5_000;
+          return new Response(
+            JSON.stringify({
+              id: 'zai-judge',
+              model: 'glm-5.4',
+              choices: [{ index: 0, message: { role: 'assistant', content: verdictJson }, finish_reason: 'stop' }],
+              usage: { prompt_tokens: 500, completion_tokens: 120 },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }) as unknown as typeof fetch,
+      });
+
+      const subCp = await stagePanelReserveSub(
+        {
+          ...afterPj,
+          posture_accepted: { qwen4max: true, sol: true, chatgpt: true },
+          posture_exchanges: {},
+        },
+        { db: {} as OrchestratorTransports['db'], llm: liveLlm },
+      );
+      return { stepStart: 1_735_000_000_000, subCp, attemptsSeen };
+    } finally {
+      Date.now = origDateNow;
+    }
+  };
+
+  const fastPosture = await runReserveWireScenario(15_000);
+  assert.equal(fastPosture.subCp.panel_judgments.length, 3);
+  assert.equal(fastPosture.attemptsSeen.length, 2);
+  assert.equal(
+    fastPosture.attemptsSeen[1].attemptTimeoutMs,
+    660_000,
+    'After 15s lazy posture (705s remaining), reserve judge must get full 660s (11m), never 540s',
+  );
+  assert.equal(fastPosture.attemptsSeen[1].attemptTimeoutCappedByDeadline, false);
+  assert.equal(fastPosture.attemptsSeen[1].effectiveStepDeadlineMs, fastPosture.stepStart + 720_000);
+
+  const slowPosture = await runReserveWireScenario(150_000);
+  assert.equal(slowPosture.subCp.panel_judgments.length, 3);
+  assert.equal(slowPosture.attemptsSeen.length, 2);
+  assert.equal(
+    slowPosture.attemptsSeen[1].attemptTimeoutMs,
+    570_000,
+    'After 150s lazy posture (570s remaining), postWithRetry must clip 660s reserve judge to 570s inside 720s deadline',
+  );
+  assert.equal(slowPosture.attemptsSeen[1].attemptTimeoutCappedByDeadline, true);
+  assert.equal(slowPosture.attemptsSeen[1].effectiveStepDeadlineMs, slowPosture.stepStart + 720_000);
+
+  const exhaustedPosture = await runReserveWireScenario(719_500);
+  assert.equal(exhaustedPosture.attemptsSeen.length, 1, 'Judge attempt must NOT launch when <= 1s (STEP_DEADLINE_MIN_ATTEMPT_MS) remains in 720s step deadline');
+  assert.equal(exhaustedPosture.subCp.stage_cursor, 'PANEL_RESERVE_SUB');
+  assert.ok(
+    (exhaustedPosture.subCp.pending_panel_sub?.rejected_subs || []).some(
+      r => r.startsWith('glm54:CALL_ERR(') && r.includes('step_deadline_exceeded'),
+    ),
+    `Expected glm54 step_deadline_exceeded yield, got ${JSON.stringify(exhaustedPosture.subCp.pending_panel_sub?.rejected_subs)}`,
+  );
 });

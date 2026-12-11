@@ -935,7 +935,7 @@ async function main(): Promise<void> {
           salvagedMissingSub.done === true &&
           salvagedMissingSub.salvage_written === true &&
           subCalls.filter(c => c.stage === 'RESERVE_JUDGING').length === 1 &&
-          subCalls.find(c => c.stage === 'RESERVE_JUDGING')?.timeout_ms === PANEL_CALL_TIMEOUT_MS &&
+          subCalls.find(c => c.stage === 'RESERVE_JUDGING')?.timeout_ms === PANEL_PRIMARY_CALL_TIMEOUT_MS &&
           cpAfterSub.stage_cursor === 'JUDGE_CONTRADICTION' &&
           cpAfterSub.pending_panel_sub === null &&
           cpAfterSub.panel_substitution?.slot === 1 &&

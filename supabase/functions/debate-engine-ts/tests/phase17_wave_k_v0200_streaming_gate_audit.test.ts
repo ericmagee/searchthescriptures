@@ -10,8 +10,9 @@
  *          idle_stream_timeout fail-fast, stepDeadlineMs hard cap, JSON fallback, 04.0 compliance).
  * - WK-2:  `vercel_adapter.ts` global TCP keepalive (`sock.setKeepAlive(true, 30_000)`) and live
  *          incremental SSE ReadableStream passthrough (raw + gzip + AbortSignal teardown).
- * - WK-3:  `PANEL_PRIMARY_CALL_TIMEOUT_MS = 660_000` (11m) for already-postured primary judges in
- *          `PANEL_JUDGING` while `PANEL_RESERVE_SUB` & inline lazy-posture stay at `540_000` (9m).
+ * - WK-3:  `PANEL_PRIMARY_CALL_TIMEOUT_MS = 660_000` (11m, capped by 720s `stepDeadlineMs`) for
+ *          already-postured primary judges in `PANEL_JUDGING` and `PANEL_RESERVE_SUB` (`v0.27.4` / `WALL-15269`),
+ *          while inline lazy-posture `PANEL_JUDGING` stays at `540_000` (9m).
  * - WK-4:  Optional `ANTHROPIC_WORKSPACE_ID` -> `anthropic-workspace-id` header in
  *          `createLiveTransportsFromEnv` (100% no-op when unset).
  * - WK-5:  Restore Grok 4.7 `/v1/chat/completions` + deterministic UUID `x-grok-conv-id` + shared
@@ -888,11 +889,11 @@ test('WK-2: vercel_adapter.ts sets 30s TCP keepalive and streams text/event-stre
 // WK-3: Already-Postured Primary Judge 660s Headroom
 // ============================================================================
 
-test('WK-3: PANEL_PRIMARY_CALL_TIMEOUT_MS is 660s for already-postured PANEL_JUDGING while PANEL_RESERVE_SUB stays 540s', async () => {
+test('WK-3: PANEL_PRIMARY_CALL_TIMEOUT_MS is 660s (bounded by 720s stepDeadlineMs) for already-postured PANEL_JUDGING and PANEL_RESERVE_SUB (v0.27.4 / WALL-15269)', async () => {
   assert.equal(PANEL_PRIMARY_CALL_TIMEOUT_MS, 660_000);
   assert.equal(PANEL_CALL_TIMEOUT_MS, 540_000);
 
-  const recorded: Array<{ stage: string; seat: string; timeout_ms?: number }> = [];
+  const recorded: Array<{ stage: string; seat: string; timeout_ms?: number; stepDeadlineMs?: number }> = [];
   const verdictJson = JSON.stringify({
     verdict_tag: 'HELD',
     defense_standing: 'SELF-SUPPORTED',
@@ -937,7 +938,7 @@ test('WK-3: PANEL_PRIMARY_CALL_TIMEOUT_MS is 660s for already-postured PANEL_JUD
     db: {} as OrchestratorTransports['db'],
     llm: {
       async call(req: LlmCallRequest): Promise<LlmCallResponse> {
-        recorded.push({ stage: req.stage, seat: req.seat, timeout_ms: req.timeout_ms });
+        recorded.push({ stage: req.stage, seat: req.seat, timeout_ms: req.timeout_ms, stepDeadlineMs: req.stepDeadlineMs });
         if (req.stage === 'PANEL_JUDGING' && req.seat === 'qwen4max') {
           throw new Error('simulated idle_stream_timeout');
         }
@@ -955,9 +956,16 @@ test('WK-3: PANEL_PRIMARY_CALL_TIMEOUT_MS is 660s for already-postured PANEL_JUD
   assert.equal(pjCalls.length, 3);
   assert.ok(pjCalls.every(c => c.timeout_ms === 660_000), `expected 660000 on already-postured PANEL_JUDGING, got ${JSON.stringify(pjCalls)}`);
 
+  const subT0 = Date.now();
   const afterSub = await stagePanelReserveSub(afterPj, transports);
   const subCall = recorded.find(r => r.stage === 'RESERVE_JUDGING');
-  assert.equal(subCall?.timeout_ms, 540_000, 'RESERVE_JUDGING must stay at 540_000');
+  assert.equal(subCall?.timeout_ms, 660_000, 'RESERVE_JUDGING must use PANEL_PRIMARY_CALL_TIMEOUT_MS (660_000, bounded by 720s stepDeadlineMs)');
+  assert.ok(
+    typeof subCall?.stepDeadlineMs === 'number' &&
+      subCall.stepDeadlineMs >= subT0 + 715_000 &&
+      subCall.stepDeadlineMs <= Date.now() + 720_000,
+    `RESERVE_JUDGING must carry 720s stepDeadlineMs bound, got ${subCall?.stepDeadlineMs}`,
+  );
   assert.equal(afterSub.panel_judgments.length, 3);
 });
 
