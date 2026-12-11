@@ -83,6 +83,7 @@ import { applyErt386AndCpdSync } from '../orchestrator/stages_panel.ts';
 import {
   auditSynthesisChecksSK,
   extractExplicitVersesForStrongTag,
+  extractStrongsFromTexts,
   extractSynthesisGiveGroundClaims,
   scanAndVerifyCitations,
   stageGrounding,
@@ -339,6 +340,20 @@ test('WQ-2 (BUG-TS14-2 + WALL-15175 2c/2d): Step 5c BASIS:, CHAIN MARK c=0, per-
   assert.ok(p8Line.includes('SPLIT -- [superseded original CHALLENGER'), 'P8 award flipped to SPLIT');
   assert.ok(p8Line.includes('DEF 4/4 MEETS'), `P8 per-point DEF AC must sync 2/4 -> 4/4, got: ${p8Line}`);
   assert.ok(
+    p8Line.includes('[superseded original DEF 2/4 MEETS after send-back recompute (pkgRCD)]'),
+    `Wave Q v2 FIX 2: P8 must carry original DEF 2/4 superseded tag (not intermediate 3/4), got: ${p8Line}`,
+  );
+  assert.equal(
+    (p8Line.match(/\[superseded original DEF \d+\/\d+ MEETS after send-back recompute \(pkgRCD\)\]/g) || []).length,
+    1,
+    'Wave Q v2 FIX 2: multi-flip DEF update must emit exactly one original DEF tag',
+  );
+  assert.equal(
+    p8Line.includes('[superseded original CHAL '),
+    false,
+    'Wave Q v2 FIX 2: unchanged CHAL count on P8 must NOT emit a CHAL superseded tag',
+  );
+  assert.ok(
     p8Line.includes(
       "BASIS: The defender's proposed relation does not fit the sign as answered. [superseded after send-back recompute (pkgRCD): D6 vs C5 is now UNDERDETERMINED]",
     ),
@@ -346,6 +361,84 @@ test('WQ-2 (BUG-TS14-2 + WALL-15175 2c/2d): Step 5c BASIS:, CHAIN MARK c=0, per-
   );
   const p1Line = synced1.text.split('\n').find(l => l.startsWith('P1 (D1 vs C6):'))!;
   assert.equal(p1Line.includes('superseded'), false, 'untouched SPLIT P1 must stay untouched');
+
+  // Wave Q v2 FIX 2: both DEF and CHAL changed on same P<n> line, staged multi-pass preservation,
+  // and net-zero reversal stripping
+  const bothSidesDoc = [
+    'WHICH HOLDS: DEFENDER',
+    'D1 vs C6 (Genesis 35:11): UNDERDETERMINED -- POINT: P1 -- GROUND: [L1] Genesis 35:11.',
+    'D5 vs C3 (Matthew 1:20; Luke 1:35): UNDERDETERMINED -- POINT: P5 -- GROUND: [L1] Matthew 1:20; Luke 1:35.',
+    'ANSWER CHECK: Matthew 1:20 -- [CR4] -- MEANS: "a" -- ANSWER: "b" -- MEETS -- ok.',
+    'ANSWER CHECK: Luke 1:35 -- [DR4] -- MEANS: "c" -- ANSWER: "d" -- MISSES -- fixed.',
+    'ROUND TALLY',
+    'P1 (D1 vs C6): SPLIT -- ANSWER CHECKS: DEF 3/3 MEETS, CHAL 1/1 MEETS -- LAYERS: [L1][L3] -- BASIS: Both stand.',
+    'P5 (D5 vs C3): SPLIT -- ANSWER CHECKS: DEF 1/4 MEETS, CHAL 8/8 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: Both stand.',
+    'TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 2',
+    'FINAL: DEFENDER',
+  ].join('\n');
+  const bothPass1 = syncPostSendBackJudgmentLines(bothSidesDoc, {
+    movedLinks: ['D5', 'C3'],
+    changedAnswerChecks: [
+      { side: 'DEF', verse: 'Matthew 1:20', from_grade: 'MISSES', to_grade: 'MEETS', delta_meets: 1 },
+      { side: 'CHAL', verse: 'Luke 1:35', from_grade: 'MEETS', to_grade: 'MISSES', delta_meets: -1 },
+    ],
+  });
+  const p5Pass1 = bothPass1.text.split('\n').find(l => l.startsWith('P5 (D5 vs C3):'))!;
+  assert.ok(p5Pass1.includes('DEF 2/4 MEETS, CHAL 7/8 MEETS'), `P5 pass 1 counts updated, got: ${p5Pass1}`);
+  assert.ok(
+    p5Pass1.includes('[superseded original DEF 1/4 MEETS after send-back recompute (pkgRCD)]'),
+    `P5 must record original DEF 1/4 tag, got: ${p5Pass1}`,
+  );
+  assert.ok(
+    p5Pass1.includes('[superseded original CHAL 8/8 MEETS after send-back recompute (pkgRCD)]'),
+    `P5 must record original CHAL 8/8 tag, got: ${p5Pass1}`,
+  );
+  const p1Unchanged = bothPass1.text.split('\n').find(l => l.startsWith('P1 (D1 vs C6):'))!;
+  assert.equal(p1Unchanged.includes('[superseded'), false, 'unchanged P1 must carry zero superseded tags');
+  // Second stage flips DEF again (2/4 -> 3/4): must preserve original DEF 1/4 without duplication
+  const bothPass2 = syncPostSendBackJudgmentLines(bothPass1.text, {
+    movedLinks: ['D5', 'C3'],
+    changedAnswerChecks: [
+      { side: 'DEF', verse: 'Matthew 1:20', from_grade: 'MISSES', to_grade: 'MEETS', delta_meets: 1 },
+    ],
+  });
+  const p5Pass2 = bothPass2.text.split('\n').find(l => l.startsWith('P5 (D5 vs C3):'))!;
+  assert.ok(p5Pass2.includes('DEF 3/4 MEETS, CHAL 7/8 MEETS'), `P5 pass 2 DEF 2/4 -> 3/4, got: ${p5Pass2}`);
+  assert.equal(
+    (p5Pass2.match(/\[superseded original DEF 1\/4 MEETS after send-back recompute \(pkgRCD\)\]/g) || []).length,
+    1,
+    'second-stage DEF flip must retain original DEF 1/4 tag exactly once',
+  );
+  assert.equal(
+    (p5Pass2.match(/\[superseded original CHAL 8\/8 MEETS after send-back recompute \(pkgRCD\)\]/g) || []).length,
+    1,
+    'CHAL 8/8 tag must remain intact exactly once',
+  );
+  // Idempotent re-run without changedAnswerChecks
+  assert.equal(
+    syncPostSendBackJudgmentLines(bothPass2.text, { movedLinks: ['D5', 'C3'] }).text,
+    bothPass2.text,
+    'both-sides P5 sync must be 100% idempotent',
+  );
+  assert.equal(checkKTally(bothPass2.text, { allowMissingForLegacy: false }).ok, true);
+  // Reversing CHAL back to 8/8 strips the CHAL superseded tag cleanly (no bogus no-op tag)
+  const bothReverted = syncPostSendBackJudgmentLines(bothPass2.text, {
+    movedLinks: ['D5', 'C3'],
+    changedAnswerChecks: [
+      { side: 'CHAL', verse: 'Luke 1:35', from_grade: 'MISSES', to_grade: 'MEETS', delta_meets: 1 },
+    ],
+  });
+  const p5Reverted = bothReverted.text.split('\n').find(l => l.startsWith('P5 (D5 vs C3):'))!;
+  assert.ok(p5Reverted.includes('CHAL 8/8 MEETS'), `CHAL reverted to 8/8, got: ${p5Reverted}`);
+  assert.equal(
+    p5Reverted.includes('[superseded original CHAL '),
+    false,
+    `reverted CHAL 8/8 must strip no-op CHAL superseded tag, got: ${p5Reverted}`,
+  );
+  assert.ok(
+    p5Reverted.includes('[superseded original DEF 1/4 MEETS after send-back recompute (pkgRCD)]'),
+    'DEF 1/4 tag must stay intact when only CHAL reverts',
+  );
 
   const claimLine = synced1.text.split('\n').find(l => l.startsWith('CLAIM:'))!;
   assert.ok(
@@ -837,7 +930,26 @@ test('WQ-9 (BUG-TS14-9 + WALL-15175 2b): extractExplicitVersesForStrongTag & sta
   };
 
   const out = await stageGrounding(cp, mockDbTransports);
-  const blk = String((out.grounding_full?.l2 as Record<string, unknown> | undefined)?.l2chk_block || '');
+  const l2Obj = (out.grounding_full?.l2 as Record<string, unknown> | undefined) || {};
+  const blk = String(l2Obj.l2chk_block || '');
+  const l2Tags = (l2Obj.tags as Array<{ round: string; status: string; words: Array<{ w: string }> }>) || [];
+
+  // Wave Q v2 FIX 1: exact 7 unique (round, Strong's) pairs (NOT inflated to 10!),
+  // 3 COUNTED (CR3:H1330, DR1:G1097, DR1:G1904) and 4 NOT COUNTED (CR1:H2029, CR3:H5959, CR4:H2029, DR3:H2029).
+  assert.ok(
+    blk.includes('7 tags checked (3 COUNTED, 4 NOT COUNTED;'),
+    `Wave Q v2 FIX 1: header must report exact 7 tags checked (3 COUNTED, 4 NOT COUNTED), got:\n${blk}`,
+  );
+  assert.equal(l2Tags.length, 7, 'l2.tags must contain exactly 7 unique (round, Strong) entries');
+  assert.equal(l2Tags.filter(t => t.status === 'COUNTED').length, 3, 'exact 3 COUNTED tags (0 wrong tags left in COUNTED)');
+  assert.equal(l2Tags.filter(t => t.status === 'NOT COUNTED').length, 4, 'exact 4 NOT COUNTED tags');
+  const pairKeys = l2Tags.map(t => `${t.round}:${t.words.map(w => w.w).join(',')}`);
+  assert.equal(new Set(pairKeys).size, pairKeys.length, `zero duplicate (round, Strong) entries allowed, got: ${JSON.stringify(pairKeys)}`);
+  for (const badPair of ['CR1:H2029', 'CR3:H5959', 'CR4:H2029', 'DR3:H2029']) {
+    const matches = l2Tags.filter(t => `${t.round}:${t.words.map(w => w.w).join(',')}` === badPair);
+    assert.equal(matches.length, 1, `${badPair} must appear exactly once in l2.tags`);
+    assert.equal(matches[0].status, 'NOT COUNTED', `${badPair} must be NOT COUNTED (never left in COUNTED)`);
+  }
 
   assert.ok(blk.includes('CR1: H2029 (Ruth 4:13)'), `CR1 H2029 (Ruth 4:13) must be NOT COUNTED, got:\n${blk}`);
   assert.ok(blk.includes('CR4: H2029 (Ruth 4:13)'), `CR4 H2029 (Ruth 4:13) must be NOT COUNTED, got:\n${blk}`);
@@ -995,7 +1107,7 @@ test('WQ-11 (BUG-TS14-11): evaluateTrialSkippedCureItem, evaluateCureReplySubsta
 // WQ-12: Full Real Run 14 Disk Replay (Runs Automatically When inputs/run_ts14 Exists)
 // ============================================================================
 
-test('WQ-12: Full Run 14 on-disk artifact replay (when inputs/run_ts14/ is present locally)', t => {
+test('WQ-12: Full Run 14 on-disk artifact replay (when inputs/run_ts14/ is present locally)', async t => {
   const run14Dir = path.join(REPO_ROOT, 'inputs', 'run_ts14');
   if (!fs.existsSync(path.join(run14Dir, 'synthesis.txt'))) {
     t.skip('inputs/run_ts14/ is local-only and absent in clean Git checkout');
@@ -1040,8 +1152,96 @@ test('WQ-12: Full Run 14 on-disk artifact replay (when inputs/run_ts14/ is prese
   const y2 = esyn.find(x => x.id === 'Y2.1');
   assert.ok(y2 && y2.own_give_ground.includes('while the house of David is given to Joseph'));
 
-  // 6. Explicit H2029 (Ruth 4:13) and H5959 (Genesis 24:16) extracted cleanly
+  // 6. Explicit H2029 (Ruth 4:13) and H5959 (Genesis 24:16) extracted cleanly + Wave Q v2 FIX 1 header counts
   assert.ok(extractExplicitVersesForStrongTag(rounds.CR1, 'H2029').includes('Ruth 4:13'));
   assert.ok(extractExplicitVersesForStrongTag(rounds.CR4, 'H2029').includes('Ruth 4:13'));
+  assert.ok(extractExplicitVersesForStrongTag(rounds.CR2, 'H5959').includes('Genesis 24:16'));
   assert.ok(extractExplicitVersesForStrongTag(rounds.CR3, 'H5959').includes('Genesis 24:16'));
+
+  const cpR14 = createInitialCheckpoint({
+    run_token: 'ODV1-wq12-r14',
+    topic: 'Run 14 replay',
+    defender_profile: 'oracle',
+    challenger_profile: 'plain',
+  });
+  cpR14.rounds = rounds;
+  const allR14Strongs = extractStrongsFromTexts(Object.values(rounds));
+  const groundedR14 = await stageGrounding(cpR14, {
+    llm: { call: async () => ({ text: '', prompt_tokens: 0, completion_tokens: 0, cost_usd: 0 }) },
+    db: {
+      readVersesByRefs: async () => [],
+      readOriginalWords: async refs => {
+        const rows: Array<{ book: string; chapter: number; verse: number; strongs_number: string; transliteration: string }> = [];
+        for (const ref of refs) {
+          const vk = `${ref.book} ${ref.chapter}:${ref.verse}`;
+          for (const sn of allR14Strongs) {
+            if (vk === 'Ruth 4:13' && sn === 'H2029') continue;
+            if (vk === 'Genesis 24:16' && sn === 'H5959') continue;
+            rows.push({
+              book: ref.book,
+              chapter: ref.chapter,
+              verse: ref.verse,
+              strongs_number: sn,
+              transliteration: sn === 'H2029' ? 'harah' : sn === 'H5959' ? 'almah' : sn.toLowerCase(),
+            });
+          }
+          if (vk === 'Ruth 4:13') {
+            rows.push({ book: ref.book, chapter: ref.chapter, verse: ref.verse, strongs_number: 'H2032', transliteration: 'herayon' });
+          }
+        }
+        return rows;
+      },
+      readLexiconWords: async strongs =>
+        strongs.map(sn => ({
+          strongs_number: sn,
+          transliteration: sn === 'H2029' ? 'harah' : sn === 'H5959' ? 'almah' : sn.toLowerCase(),
+          anchor_gloss: 'gloss',
+        })),
+      readStrongCounts: async () => [],
+    },
+  });
+  const r14L2 = (groundedR14.grounding_full?.l2 as Record<string, unknown> | undefined) || {};
+  const r14Blk = String(r14L2.l2chk_block || '');
+  const r14Tags = (r14L2.tags as Array<{ round: string; status: string; words: Array<{ w: string }> }>) || [];
+  // Run 14 has exactly 192 unique (round, Strong's) pairs (193 in Run 14 included the 1 CR2 unbound FP cleared by BUG-TS14-6).
+  // With Wave Q v2 FIX 1: 192 tags checked (187 COUNTED, 5 NOT COUNTED), 0 duplicate entries, strictly < 191 COUNTED.
+  assert.ok(
+    r14Blk.includes('192 tags checked (187 COUNTED, 5 NOT COUNTED;'),
+    `Wave Q v2 FIX 1 Run 14 header mismatch, got:\n${r14Blk.slice(0, 400)}`,
+  );
+  assert.equal(r14Tags.length, 192);
+  assert.equal(r14Tags.filter(x => x.status === 'COUNTED').length, 187);
+  assert.equal(r14Tags.filter(x => x.status === 'NOT COUNTED').length, 5);
+  const r14Keys = r14Tags.map(x => `${x.round}:${x.words.map(w => w.w).join(',')}`);
+  assert.equal(new Set(r14Keys).size, 192, 'Run 14 l2.tags must have zero duplicate (round, Strong) entries');
+
+  // 7. Wave Q v2 FIX 2 on real Run 14 chatgpt 1408 P8 (2 DEF flips -> 4/4 + original DEF 2/4 tag; P1..P7 untouched)
+  const s1408 = syncPostSendBackJudgmentLines(r('judgment_1408_chatgpt.txt'), {
+    movedLinks: ['D6', 'C5', 'C6'],
+    movedConcededSides: ['DEFENDER', 'CHALLENGER'],
+    changedAnswerChecks: [
+      { side: 'DEF', verse: 'Matthew 1:23', from_grade: 'MISSES', to_grade: 'MEETS', delta_meets: 1 },
+      { side: 'DEF', verse: 'Isaiah 7:14', from_grade: 'MISSES', to_grade: 'MEETS', delta_meets: 1 },
+    ],
+  });
+  const r14P8 = s1408.text.split('\n').find(l => l.startsWith('P8 (D6 vs C5):'))!;
+  assert.ok(r14P8.includes('DEF 4/4 MEETS'), `Run 14 1408 P8 must update DEF 2/4 -> 4/4, got: ${r14P8}`);
+  assert.ok(
+    r14P8.includes('[superseded original DEF 2/4 MEETS after send-back recompute (pkgRCD)]'),
+    `Run 14 1408 P8 must carry original DEF 2/4 superseded tag, got: ${r14P8}`,
+  );
+  for (let pn = 1; pn <= 7; pn++) {
+    const pLn = s1408.text.split('\n').find(l => l.startsWith(`P${pn} (`))!;
+    assert.equal(pLn.includes('[superseded original DEF '), false, `Run 14 1408 P${pn} must not carry DEF superseded tag`);
+    assert.equal(pLn.includes('[superseded original CHAL '), false, `Run 14 1408 P${pn} must not carry CHAL superseded tag`);
+  }
+  assert.equal(checkKTally(s1408.text, { allowMissingForLegacy: false }).ok, true);
+  assert.equal(
+    syncPostSendBackJudgmentLines(s1408.text, {
+      movedLinks: ['D6', 'C5', 'C6'],
+      movedConcededSides: ['DEFENDER', 'CHALLENGER'],
+    }).text,
+    s1408.text,
+    'Run 14 1408 sync must be 100% idempotent',
+  );
 });

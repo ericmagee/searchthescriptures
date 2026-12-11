@@ -3923,19 +3923,23 @@ export async function stageGrounding(
         }
       }
 
-      l2TagItems.push({
+      const tagItem: L2TagAuditItem = {
         round: rk,
         status,
         words: [{ w: sn, ok: status === 'COUNTED' }],
         verses: displayVerses,
         reason,
-      });
+      };
+      l2TagItems.push(tagItem);
 
-      // Wave Q (`BUG-TS14-9` / Run 14 `CR1 L333` & `CR4 L475` `H2029` at `Ruth 4:13`):
+      // Wave Q (`BUG-TS14-9` / Run 14 `CR1 L333` & `CR4 L475` `H2029` at `Ruth 4:13`,
+      // `WALL-15175 2b` `CR2 L385` & `CR3 L403` `H5959` at `Genesis 24:16`) + Wave Q v2 (`WALL-15184` FIX 1):
       // When a Strong's tag passed at round level via other valid verses (e.g. `Genesis 4:1`),
       // check each explicitly `at`/`in <Verse>` bound verse bucket individually so another verse
-      // in the same round never masks a wrong-verse Strong's attribution.
-      if (status === 'COUNTED' && owQueried && l2TagItems.length < L2_ITEM_CAP) {
+      // in the same round never masks a wrong-verse Strong's attribution. Update `tagItem` in place
+      // rather than pushing a duplicate entry so `"tags checked"` stays exact and the wrong tag is
+      // not left inside `COUNTED`.
+      if (status === 'COUNTED' && owQueried) {
         const explicitVerses = extractExplicitVersesForStrongTag(txt, sn);
         if (explicitVerses.length > 0) {
           const missingExplicitVerses: string[] = [];
@@ -3960,13 +3964,10 @@ export async function stageGrounding(
             }
           }
           if (missingExplicitVerses.length > 0) {
-            l2TagItems.push({
-              round: rk,
-              status: 'NOT COUNTED',
-              words: [{ w: sn, ok: false }],
-              verses: missingExplicitVerses,
-              reason: `Strong number not found in original_words at explicitly cited verse(s): ${missingExplicitVerses.join(', ')}`,
-            });
+            tagItem.status = 'NOT COUNTED';
+            tagItem.words = [{ w: sn, ok: false }];
+            tagItem.verses = missingExplicitVerses;
+            tagItem.reason = `Strong number not found in original_words at explicitly cited verse(s): ${missingExplicitVerses.join(', ')}`;
           }
         }
       }

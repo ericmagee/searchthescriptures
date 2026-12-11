@@ -2926,28 +2926,55 @@ export function syncPostSendBackJudgmentLines(
           : /(\bCHAL(?:LENGER)?\s+)(\d+)\s*\/\s*(\d+)(\s+MEETS\b)/i;
       const getPointSideCount = (lineIdx: number, side: 'DEF' | 'CHAL'): { m: number; t: number } | null => {
         const acSeg = textLines[lineIdx].match(
-          /ANSWER\s+CHECKS?\s*:\s*([\s\S]+?)(?=\s*(?:--|\u2014|\u2013)\s*(?:LAYERS|BASIS)\s*:|$)/i,
+          /ANSWER\s+CHECKS?\s*:\s*([\s\S]+?)(?=\s*(?:(?:--|\u2014|\u2013)\s*(?:LAYERS|BASIS)\s*:|(?:(?:--|\u2014|\u2013)\s*)?\[superseded\b)|$)/i,
         );
         if (!acSeg) return null;
         const sm = acSeg[1].match(pointSideRe(side));
         return sm ? { m: Number(sm[2]), t: Number(sm[3]) } : null;
       };
+      // Wave Q v2 (`WALL-15184` FIX 2): preserve an explicit `pkgRCD` audit trail whenever a
+      // per-point `ANSWER CHECKS:` numerator changes, keeping the judge's first original count on
+      // multi-flip updates (e.g. `2/4 -> 3/4 -> 4/4` logs `2/4`), supporting independent `DEF` and
+      // `CHAL` tags on the same `P<n>` line, and stripping the tag cleanly if flips cancel back to
+      // the original numerator.
       const setPointSideCount = (lineIdx: number, side: 'DEF' | 'CHAL', newM: number): boolean => {
         let updated = false;
-        textLines[lineIdx] = textLines[lineIdx].replace(
-          /(ANSWER\s+CHECKS?\s*:\s*)([\s\S]+?)(?=\s*(?:--|\u2014|\u2013)\s*(?:LAYERS|BASIS)\s*:|$)/i,
+        let origM = -1;
+        let origT = '';
+        const cr = textLines[lineIdx].endsWith('\r') ? '\r' : '';
+        let lineNoCr = cr ? textLines[lineIdx].slice(0, -1) : textLines[lineIdx];
+        lineNoCr = lineNoCr.replace(
+          /(ANSWER\s+CHECKS?\s*:\s*)([\s\S]+?)(?=\s*(?:(?:--|\u2014|\u2013)\s*(?:LAYERS|BASIS)\s*:|(?:(?:--|\u2014|\u2013)\s*)?\[superseded\b)|$)/i,
           (_all, head: string, body: string) => {
             const nextBody = body.replace(
               pointSideRe(side),
-              (_m, p1: string, _oldM: string, tStr: string, p4: string) => {
+              (mFull, p1: string, oldMStr: string, tStr: string, p4: string) => {
+                const parsedOldM = Number(oldMStr);
+                if (parsedOldM === newM) return mFull;
                 updated = true;
+                origM = parsedOldM;
+                origT = tStr;
                 return `${p1}${newM}/${tStr}${p4}`;
               },
             );
             return `${head}${nextBody}`;
           },
         );
-        return updated;
+        if (!updated) return false;
+        const sideTagRe = new RegExp(
+          `\\s*\\[superseded\\s+original\\s+${side}\\s+(\\d+)\\s*\\/\\s*(\\d+)\\s+MEETS\\s+after\\s+send-back\\s+recompute\\s*\\(pkgRCD\\)\\]`,
+          'i',
+        );
+        const existingTag = lineNoCr.match(sideTagRe);
+        if (existingTag) {
+          if (Number(existingTag[1]) === newM && existingTag[2] === origT) {
+            lineNoCr = lineNoCr.replace(sideTagRe, '').trimEnd();
+          }
+        } else {
+          lineNoCr = `${lineNoCr.trimEnd()} [superseded original ${side} ${origM}/${origT} MEETS after send-back recompute (pkgRCD)]`;
+        }
+        textLines[lineIdx] = `${lineNoCr}${cr}`;
+        return true;
       };
       const getEntryCtxLow = (ent: { ptKey: string; pairKey: string | null }): string => {
         const parts: string[] = [pointContextText5c.get(ent.ptKey) || ''];
