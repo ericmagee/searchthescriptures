@@ -91,6 +91,11 @@ import {
 import type { OrchestratorTransports } from '../orchestrator/types.ts';
 import { resolveEnforcerFailoverChain } from '../orchestrator/stages_panel.ts';
 import {
+  createLiveLlmTransport,
+  DEFAULT_PROVIDER_URLS,
+  ProviderResponseError,
+} from '../orchestrator/transports.ts';
+import {
   auditSynthesisChecksSK,
   checkC4Grants,
   extractExplicitVersesForStrongTag,
@@ -164,15 +169,15 @@ function sha256_16(text: string): string {
 // WR-0: Version, Health, 44/44 Mirror Parity, Plain csys Lock, Hygiene
 // ============================================================================
 
-test('WR-0: SERVICE_VERSION is 0.27.1, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
-  assert.equal(SERVICE_VERSION, '0.27.1');
+test('WR-0: SERVICE_VERSION is 0.27.2, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
+  assert.equal(SERVICE_VERSION, '0.27.2');
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.27.1');
-  assert.equal(res.headers.get('x-service-version'), '0.27.1');
+  assert.equal(body.service_version, '0.27.2');
+  assert.equal(res.headers.get('x-service-version'), '0.27.2');
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);
@@ -1539,4 +1544,318 @@ test('WR-14 (WALL-15228 N4 + WALL-15234/15235 FIX A/B): both Oracle prompt copie
     'NOT COUNTED',
     'Negative control: old combined H5959 inside [L1] Matthew 1:23 block alone MUST remain NOT COUNTED',
   );
+});
+
+// ============================================================================
+// WR-15 (v0.27.2 / WALL-15243 B1 + B2): SSE Peer-Abort Retry Past 120s Cap &
+// Stream Diagnostic Tuple Preservation
+// ============================================================================
+
+test('WR-15 (WALL-15243 B1 + B2): peer SSE aborted/terminated drops >= noRetryAbortThresholdMs retry cleanly when !timedOut, fail closed on tight stepDeadlineMs / outer timedOut / UND_ERR_BODY_TIMEOUT, and emit full stream diagnostic tuple', async () => {
+  const enc = new TextEncoder();
+
+  // (a1) B1 retry past 120s cap (scaled 1:1 with noRetryAbortThresholdMs=120): peer SSE `aborted` at >=120ms retries & succeeds on attempt 2
+  let abortedAttempts = 0;
+  const abortedLlm = createLiveLlmTransport({
+    fetchImpl: (async () => {
+      abortedAttempts++;
+      if (abortedAttempts === 1) {
+        const s = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(
+              enc.encode(
+                `data: ${JSON.stringify({
+                  id: 'b1_abort_1',
+                  model: 'MiniMax-M4',
+                  choices: [{ index: 0, delta: { reasoning_content: 'thinking...' }, finish_reason: null }],
+                })}\n\n`,
+              ),
+            );
+            setTimeout(() => {
+              try { ctrl.error(new Error('aborted')); } catch { /* ignore */ }
+            }, 140);
+          },
+        });
+        return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }
+      const ok = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.enqueue(
+            enc.encode(
+              `data: ${JSON.stringify({
+                id: 'b1_abort_2',
+                model: 'MiniMax-M4',
+                choices: [{ index: 0, delta: { content: 'B1_ABORT_RECOVERED' }, finish_reason: 'stop' }],
+                usage: { prompt_tokens: 10, completion_tokens: 5 },
+              })}\n\ndata: [DONE]\n\n`,
+            ),
+          );
+          ctrl.close();
+        },
+      });
+      return new Response(ok, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }) as typeof fetch,
+    timeoutMs: 10_000,
+    idleTimeoutMs: 500,
+    noRetryAbortThresholdMs: 120,
+    maxTries: 3,
+    waitBetweenTriesMs: 5,
+    endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+  });
+  const abortedRes = await abortedLlm.call({
+    stage: 'ROUND_D1',
+    seat: 'minimax4',
+    fam: 'minimax',
+    model: 'minimax/minimax-m4',
+    messages: [{ role: 'user', content: 'b1-peer-aborted-past-120s' }],
+    stepDeadlineMs: Date.now() + 60_000,
+  });
+  assert.equal(abortedAttempts, 2, 'peer SSE aborted error at >=120s with !timedOut must retry and recover on attempt 2');
+  assert.equal(abortedRes.text, 'B1_ABORT_RECOVERED');
+
+  // (a2) B1 retry past 120s cap for peer `terminated` TypeError as well
+  let termAttempts = 0;
+  const termLlm = createLiveLlmTransport({
+    fetchImpl: (async () => {
+      termAttempts++;
+      if (termAttempts === 1) {
+        const s = new ReadableStream<Uint8Array>({
+          start(ctrl) {
+            ctrl.enqueue(
+              enc.encode(
+                `data: ${JSON.stringify({
+                  id: 'b1_term_1',
+                  model: 'MiniMax-M4',
+                  choices: [{ index: 0, delta: { content: 'PARTIAL' }, finish_reason: null }],
+                })}\n\n`,
+              ),
+            );
+            setTimeout(() => {
+              try { ctrl.error(new TypeError('terminated')); } catch { /* ignore */ }
+            }, 140);
+          },
+        });
+        return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      }
+      const ok = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.enqueue(
+            enc.encode(
+              `data: ${JSON.stringify({
+                id: 'b1_term_2',
+                model: 'MiniMax-M4',
+                choices: [{ index: 0, delta: { content: 'B1_TERMINATED_RECOVERED' }, finish_reason: 'stop' }],
+              })}\n\ndata: [DONE]\n\n`,
+            ),
+          );
+          ctrl.close();
+        },
+      });
+      return new Response(ok, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }) as typeof fetch,
+    timeoutMs: 10_000,
+    idleTimeoutMs: 500,
+    noRetryAbortThresholdMs: 120,
+    maxTries: 3,
+    waitBetweenTriesMs: 5,
+    endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+  });
+  const termRes = await termLlm.call({
+    stage: 'ROUND_D1',
+    seat: 'minimax4',
+    fam: 'minimax',
+    model: 'minimax/minimax-m4',
+    messages: [{ role: 'user', content: 'b1-peer-terminated-past-120s' }],
+    stepDeadlineMs: Date.now() + 60_000,
+  });
+  assert.equal(termAttempts, 2, 'peer SSE terminated error at >=120s with !timedOut must retry and recover on attempt 2');
+  assert.equal(termRes.text, 'B1_TERMINATED_RECOVERED');
+
+  // (b) B1 fail-closed on tight stepDeadlineMs: insufficient remaining budget -> step_deadline_exceeded on attempt 1
+  let tightAttempts = 0;
+  const tightLlm = createLiveLlmTransport({
+    fetchImpl: (async () => {
+      tightAttempts++;
+      const s = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.enqueue(
+            enc.encode(
+              `data: ${JSON.stringify({
+                id: 'b1_tight_1',
+                model: 'MiniMax-M4',
+                choices: [{ index: 0, delta: { reasoning_content: 'thinking...' }, finish_reason: null }],
+              })}\n\n`,
+            ),
+          );
+          setTimeout(() => {
+            try { ctrl.error(new Error('aborted')); } catch { /* ignore */ }
+          }, 140);
+        },
+      });
+      return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }) as typeof fetch,
+    timeoutMs: 10_000,
+    idleTimeoutMs: 500,
+    noRetryAbortThresholdMs: 120,
+    maxTries: 3,
+    waitBetweenTriesMs: 1_500, // default 10s STEP_DEADLINE_RETRY_RESERVE_MS applies
+    endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+  });
+  await assert.rejects(
+    () =>
+      tightLlm.call({
+        stage: 'ROUND_D1',
+        seat: 'minimax4',
+        fam: 'minimax',
+        model: 'minimax/minimax-m4',
+        messages: [{ role: 'user', content: 'b1-tight-deadline' }],
+        stepDeadlineMs: Date.now() + 2_000,
+      }),
+    (err: unknown) =>
+      err instanceof ProviderResponseError &&
+      err.nonRetryable === true &&
+      /step_deadline_exceeded/i.test(err.message),
+  );
+  assert.equal(tightAttempts, 1, 'peer SSE aborted with insufficient stepDeadlineMs must fail closed on attempt 1');
+
+  // (c1) B1 fail-closed on our own outer timeout (`timedOut === true` at >=120ms): refuses retry (attempts === 1)
+  let outerToAttempts = 0;
+  const outerToLlm = createLiveLlmTransport({
+    fetchImpl: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      outerToAttempts++;
+      const s = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.enqueue(
+            enc.encode(
+              `data: ${JSON.stringify({
+                id: 'b1_outer_to',
+                model: 'MiniMax-M4',
+                choices: [{ index: 0, delta: { reasoning_content: 'slow...' }, finish_reason: null }],
+              })}\n\n`,
+            ),
+          );
+          init?.signal?.addEventListener('abort', () => {
+            try { ctrl.error(new Error('aborted')); } catch { /* ignore */ }
+          });
+        },
+      });
+      return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }) as typeof fetch,
+    timeoutMs: 140,
+    idleTimeoutMs: 500,
+    noRetryAbortThresholdMs: 120,
+    maxTries: 3,
+    waitBetweenTriesMs: 5,
+    endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+  });
+  await assert.rejects(
+    () =>
+      outerToLlm.call({
+        stage: 'ROUND_D1',
+        seat: 'minimax4',
+        fam: 'minimax',
+        model: 'minimax/minimax-m4',
+        messages: [{ role: 'user', content: 'b1-outer-timeout' }],
+      }),
+    /timed out after 140ms/i,
+  );
+  assert.equal(outerToAttempts, 1, 'genuine outer timeout >= noRetryAbortThresholdMs must still refuse retry');
+
+  // (c2) B1 + B2 fail-closed on UND_ERR_BODY_TIMEOUT cause preserved across SSE read wrapper (0 retries)
+  let bodyToAttempts = 0;
+  const bodyToLlm = createLiveLlmTransport({
+    fetchImpl: (async () => {
+      bodyToAttempts++;
+      const s = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.enqueue(
+            enc.encode(
+              `data: ${JSON.stringify({
+                id: 'b1_und_body_to',
+                model: 'MiniMax-M4',
+                choices: [{ index: 0, delta: { content: 'hi' }, finish_reason: null }],
+              })}\n\n`,
+            ),
+          );
+          setTimeout(() => {
+            const undErr = new TypeError('terminated', {
+              cause: { code: 'UND_ERR_BODY_TIMEOUT', message: 'Body Timeout Error' },
+            });
+            try { ctrl.error(undErr); } catch { /* ignore */ }
+          }, 20);
+        },
+      });
+      return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }) as typeof fetch,
+    timeoutMs: 10_000,
+    idleTimeoutMs: 500,
+    noRetryAbortThresholdMs: 120,
+    maxTries: 3,
+    waitBetweenTriesMs: 5,
+    endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+  });
+  await assert.rejects(
+    () =>
+      bodyToLlm.call({
+        stage: 'ROUND_D1',
+        seat: 'minimax4',
+        fam: 'minimax',
+        model: 'minimax/minimax-m4',
+        messages: [{ role: 'user', content: 'b1-und-body-timeout' }],
+      }),
+    /without retry.*UND_ERR_BODY_TIMEOUT/i,
+  );
+  assert.equal(bodyToAttempts, 1, 'UND_ERR_BODY_TIMEOUT preserved via B2 cause must still fail closed with 0 retries');
+
+  // (d) B2 stream diagnostic tuple: reader.read() throws `new Error('aborted')` after 2 SSE chunks (1 reasoning + 1 content)
+  const b2Llm = createLiveLlmTransport({
+    fetchImpl: (async () => {
+      const s = new ReadableStream<Uint8Array>({
+        start(ctrl) {
+          ctrl.enqueue(
+            enc.encode(
+              `data: ${JSON.stringify({
+                id: 'b2_diag_1',
+                model: 'MiniMax-M4',
+                choices: [{ index: 0, delta: { reasoning_content: 'step 1' }, finish_reason: null }],
+              })}\n\n` +
+                `data: ${JSON.stringify({
+                  id: 'b2_diag_1',
+                  model: 'MiniMax-M4',
+                  choices: [{ index: 0, delta: { content: 'HELLO_B2' }, finish_reason: null }],
+                })}\n\n`,
+            ),
+          );
+          setTimeout(() => {
+            try { ctrl.error(new Error('aborted')); } catch { /* ignore */ }
+          }, 15);
+        },
+      });
+      return new Response(s, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }) as typeof fetch,
+    timeoutMs: 10_000,
+    idleTimeoutMs: 500,
+    noRetryAbortThresholdMs: 120,
+    maxTries: 1,
+    waitBetweenTriesMs: 5,
+    endpoints: { minimax: { url: DEFAULT_PROVIDER_URLS.minimax, apiKey: 'mm-key' } },
+  });
+  let b2ErrMsg = '';
+  try {
+    await b2Llm.call({
+      stage: 'ROUND_D1',
+      seat: 'minimax4',
+      fam: 'minimax',
+      model: 'minimax/minimax-m4',
+      messages: [{ role: 'user', content: 'b2-diag-tuple' }],
+    });
+  } catch (e) {
+    b2ErrMsg = e instanceof Error ? e.message : String(e);
+  }
+  assert.match(b2ErrMsg, /SSE stream read error:\s*aborted/i, `expected SSE stream read error + aborted, got: ${b2ErrMsg}`);
+  assert.match(b2ErrMsg, /ttft_ms=\d+/, `expected ttft_ms in B2 tuple, got: ${b2ErrMsg}`);
+  assert.match(b2ErrMsg, /chunks=2\b/, `expected chunks=2 in B2 tuple, got: ${b2ErrMsg}`);
+  assert.match(b2ErrMsg, /reasoning_chunks=1\b/, `expected reasoning_chunks=1 in B2 tuple, got: ${b2ErrMsg}`);
+  assert.match(b2ErrMsg, /content_chars=8\b/, `expected content_chars=8 in B2 tuple, got: ${b2ErrMsg}`);
+  assert.match(b2ErrMsg, /elapsed_ms=\d+/, `expected elapsed_ms in B2 tuple, got: ${b2ErrMsg}`);
 });

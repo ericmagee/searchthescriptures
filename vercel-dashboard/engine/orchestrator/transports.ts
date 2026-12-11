@@ -1047,7 +1047,23 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             );
           }
           if (isOuterTimeoutAbort()) throw outerTimeoutAbortError(readErr);
-          throw readErr;
+          // v0.27.2 (`WALL-15243` B2): wrap peer/socket SSE read errors with full stream telemetry
+          // while preserving `readErr`'s original message and `cause` (e.g. `UND_ERR_BODY_TIMEOUT`).
+          const readElapsed = Math.max(0, Date.now() - attemptStart);
+          const contentChars = contentParts.reduce((n, p) => n + p.length, 0);
+          const readMsg = readErr instanceof Error ? readErr.message : String(readErr);
+          const diagTuple = `ttft_ms=${ttftMs ?? -1}, chunks=${chunkCount}, reasoning_chunks=${reasoningChunkCount}, content_chars=${contentChars}, elapsed_ms=${readElapsed}`;
+          console.warn(
+            `[debate-engine-ts] provider_stream_read_error label=${label} attempt=${attempt}/${effectiveMaxTries} ${diagTuple.replace(/, /g, ' ')} err=${readMsg}`,
+          );
+          const readCause = (readErr as { cause?: unknown })?.cause;
+          const wrappedReadErr =
+            readCause !== undefined
+              ? new Error(`SSE stream read error: ${readMsg} (${diagTuple})`, { cause: readCause })
+              : typeof (readErr as { code?: unknown })?.code === 'string'
+                ? new Error(`SSE stream read error: ${readMsg} (${diagTuple})`, { cause: readErr })
+                : new Error(`SSE stream read error: ${readMsg} (${diagTuple})`);
+          throw wrappedReadErr;
         }
         throwIfStreamTimedOut();
         if (readRes.done) {
@@ -1366,11 +1382,20 @@ export function createLiveLlmTransport(config: LiveLlmTransportConfig): LlmTrans
             `Provider ${label} failed after ${attemptElapsed}ms without retry: ${errDetail}`,
           );
         }
-        // Wave K v4 (`DEF-WK3-1` / `WALL-14956 F2/F3`): `DEFAULT_SSE_IDLE_TIMEOUT_MS` equals
-        // `NO_RETRY_ABORT_THRESHOLD_MS` (`120_000`), and premature SSE EOF can arrive after >= 120s
-        // of streaming; bypass the generic `noRetryAbortThresholdMs` cap for SSE idle/EOF retries
-        // so `effectiveMaxTries` + `capDelayByDeadline(rawDelayMs, stepDeadlineMs)` govern cleanly.
-        const isSseRetryableErr = /idle_stream_timeout|premature SSE stream EOF|empty SSE stream|pre_header_timeout/i.test(errDetail);
+        // Wave K v4 (`DEF-WK3-1` / `WALL-14956 F2/F3`) + v0.27.2 (`WALL-15243` B1):
+        // `DEFAULT_SSE_IDLE_TIMEOUT_MS` equals `NO_RETRY_ABORT_THRESHOLD_MS` (`120_000`), and
+        // premature SSE EOF or peer/socket stream drops (`aborted`/`terminated`/`ECONNRESET`/
+        // `socket hang up`/`other side closed`/`SSE stream read error`) when our own outer timer
+        // did NOT fire (`!timedOut`) can arrive after >= 120s of streaming; bypass the generic
+        // `noRetryAbortThresholdMs` cap so `effectiveMaxTries` + `capDelayByDeadline(rawDelayMs,
+        // stepDeadlineMs)` + `step_deadline_exceeded` govern cleanly.
+        const isPeerStreamDropErr =
+          !timedOut &&
+          !(err instanceof ProviderResponseError) &&
+          /SSE stream read error|\b(aborted|terminated)\b|ECONNRESET|socket hang up|other side closed/i.test(errDetail);
+        const isSseRetryableErr =
+          /idle_stream_timeout|premature SSE stream EOF|empty SSE stream|pre_header_timeout/i.test(errDetail) ||
+          isPeerStreamDropErr;
         if (!isSseRetryableErr && attemptElapsed >= noRetryAbortThresholdMs) {
           throw rawErrJson
             ? new ProviderResponseError(
