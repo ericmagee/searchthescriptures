@@ -1144,3 +1144,19 @@ we need two consecutive 3-0 wins.   there is no reason for the oracle to ever lo
 ```text
 we can leave it as is.   The is for the defender to defend its link and the challenger to break it... if it can't the defender HELD and wins.  no need to complicate it past that. 
 ```
+
+## 2026-12-10 18:33:34 CST | Operator Decisions 1 & 2 (md_notes_hermes_rulings id 34: Keep Concrete Named Enforcer Replacement Grades & Approve Neutral Symmetric Close-Round Step-Check Rule)
+```text
+1. Enforcer Revision Labels.  I'm not sure what the issue is here.  we don't want an abstract message here
+2. Close-Round Step-Check Rule.  yes
+```
+
+## 2026-12-10 19:09:55 CST | Approval of TS Run 13 AAR Section 13 Suggested Improvements (md_notes_hermes_rulings id 35: Wave P v4 v0.25.0)
+```text
+i approve the aar suggestions
+```
+
+## 2026-12-10 19:48:32 CST | Explicit Launch Authorization for Live TS Verification Run 14 (md_notes_hermes_rulings id 36: ODV1-mxibvxcu-089rvfee, audit 46919, WALL-15172)
+```text
+go
+```
