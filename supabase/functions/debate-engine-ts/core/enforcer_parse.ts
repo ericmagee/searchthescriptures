@@ -1,23 +1,23 @@
 import { __RL } from './rl.ts';
 
 export const ENF_RIGHT_WORDS =
-  'MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND';
+  'MEETS|MISSES|NOT VOID|VOID|BROKEN|STANDS|UNDERDETERMINED|COUNTED|SPARED|DOES NOT FOLLOW|FOLLOWS|TRUE|OVERSTATED|SAME GROUND|DIFFERENT GROUND|DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|DEFENDER WINS|CHALLENGER WINS|DEFENDER|CHALLENGER|NEITHER';
 
 export const RX_ENF = new RegExp(
-  `^ENFORCER\\s*:\\s*(?:(?:ITEM|ANSWER|ID)\\s+)?([BVKYHZPRST]\\d+(?:\\.\\d+)?)(?:\\s*(?:\\(\\s*[A-Za-z][\\w.-]*\\s*\\)|,\\s*[A-Za-z][\\w.-]*))?\\s*(?:--|—|–|-)\\s*(AGREE|DISAGREE|NO ANSWER)\\s*(?:--|—|–|-)?\\s*(?:RIGHT\\s*:\\s*(${ENF_RIGHT_WORDS})\\s*(?:--|—|–|-)?)?\\s*(.*)$`,
+  `^ENFORCER\\s*:\\s*(?:(?:ITEM|ANSWER|ID)\\s+)?([BVKYHZPRST]\\d+(?:\\.\\d+)?)(?:\\s*(?:\\(\\s*[A-Za-z][\\w.-]*\\s*\\)|,\\s*[A-Za-z][\\w.-]*))?\\s*(?:--|\\u2014|\\u2013|-)\\s*(AGREE|DISAGREE|NO ANSWER)\\s*(?:--|\\u2014|\\u2013|-)?\\s*(?:RIGHT\\s*:\\s*(${ENF_RIGHT_WORDS})\\s*(?:--|\\u2014|\\u2013|-)?)?\\s*(.*)$`,
   'i',
 );
 
 export const RX_SEAT_FIRST =
-  /^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*\(\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRST]\d+(?:\.\d+)?)\s*\)\s*((?:--|—|–|-)[\s\S]*)$/i;
+  /^ENFORCER\s*:\s*(?:(?:JUDGE|SEAT)\s+)?([A-Za-z][\w.-]*)\s*\(\s*(?:(?:ITEM|ANSWER|ID)\s+)?([BVKYHZPRST]\d+(?:\.\d+)?)\s*\)\s*((?:--|\u2014|\u2013|-)[\s\S]*)$/i;
 
 export const RX_SEAT_ONLY = new RegExp(
-  `^ENFORCER\\s*:\\s*(?:(?:JUDGE|SEAT)\\s+)?([A-Za-z][\\w.-]*)\\s*(?:--|—|–|-)\\s*(AGREE|DISAGREE|NO ANSWER)\\s*(?:--|—|–|-)?\\s*(?:RIGHT\\s*:\\s*(${ENF_RIGHT_WORDS})\\s*(?:--|—|–|-)?)?\\s*(.*)$`,
+  `^ENFORCER\\s*:\\s*(?:(?:JUDGE|SEAT)\\s+)?([A-Za-z][\\w.-]*)\\s*(?:--|\\u2014|\\u2013|-)\\s*(AGREE|DISAGREE|NO ANSWER)\\s*(?:--|\\u2014|\\u2013|-)?\\s*(?:RIGHT\\s*:\\s*(${ENF_RIGHT_WORDS})\\s*(?:--|\\u2014|\\u2013|-)?)?\\s*(.*)$`,
   'i',
 );
 
 export const RX_RR = new RegExp(
-  `^ENFORCER\\s*:\\s*(?:(?:ITEM|ANSWER|ID)\\s+)?([A-Z]+\\d+\\.\\d+)(?:\\s*(?:\\(\\s*[A-Za-z][\\w.-]*\\s*\\)|,\\s*[A-Za-z][\\w.-]*))?\\s*(?:--|—|–|-)\\s*(AGREE|DISAGREE|NO ANSWER)\\s*(?:--|—|–|-)?\\s*(?:RIGHT\\s*:\\s*(${ENF_RIGHT_WORDS})\\s*(?:--|—|–|-)?)?\\s*(.*)$`,
+  `^ENFORCER\\s*:\\s*(?:(?:ITEM|ANSWER|ID)\\s+)?([A-Z]+\\d+\\.\\d+)(?:\\s*(?:\\(\\s*[A-Za-z][\\w.-]*\\s*\\)|,\\s*[A-Za-z][\\w.-]*))?\\s*(?:--|\\u2014|\\u2013|-)\\s*(AGREE|DISAGREE|NO ANSWER)\\s*(?:--|\\u2014|\\u2013|-)?\\s*(?:RIGHT\\s*:\\s*(${ENF_RIGHT_WORDS})\\s*(?:--|\\u2014|\\u2013|-)?)?\\s*(.*)$`,
   'i',
 );
 

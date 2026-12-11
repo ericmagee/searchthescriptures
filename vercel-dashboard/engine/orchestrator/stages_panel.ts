@@ -328,7 +328,10 @@ export function buildSentenceUnitsFromVerseSheets(
     return hasKsuCompanionInRound(allRoundText, probe, verseTextMap);
   };
 
-  // Exact mlsUnit punctuation walk across chapter verses (max span 6 verses)
+  // Exact mlsUnit punctuation walk across chapter verses (max span 6 verses).
+  // Wave P v3 (`N4`): when `hasRoundFilter` is true, stop BOTH backward and forward walks before
+  // any out-of-record verse (not edge-only post-trim) so no out-of-record edge OR interior verse
+  // of a 3+ verse sentence can ever enter an emitted K-SU unit.
   for (const row of index.values()) {
     if (hasRoundFilter && !isVerseInDebateRounds(row.b, row.c, row.v)) continue;
     let a = row.v;
@@ -336,6 +339,7 @@ export function buildSentenceUnitsFromVerseSheets(
     while (back < 5) {
       const prev = index.get(`${row.b}|${row.c}|${a - 1}`);
       if (!prev) break;
+      if (hasRoundFilter && !isVerseInDebateRounds(row.b, row.c, a - 1)) break;
       const end = mlsEnd(prev.text);
       if (/[.?!]$/.test(end)) break;
       if (!/[:;,]$/.test(end) && !/[A-Za-z0-9]$/.test(end)) break;
@@ -350,21 +354,19 @@ export function buildSentenceUnitsFromVerseSheets(
       const end = mlsEnd(cur.text);
       if (/[.?!]$/.test(end)) break;
       if (!index.has(`${row.b}|${row.c}|${z + 1}`)) break;
+      if (hasRoundFilter && !isVerseInDebateRounds(row.b, row.c, z + 1)) break;
       z++;
       fwd++;
-    }
-    if (hasRoundFilter) {
-      while (a < row.v && !isVerseInDebateRounds(row.b, row.c, a)) a++;
-      while (z > row.v && !isVerseInDebateRounds(row.b, row.c, z)) z--;
     }
     if (a < row.v || z > row.v) {
       pushUnit(row.b, row.c, row.v, row.v, a, z);
     }
   }
 
-  // Also expand explicit verse ranges (`Book C:v1-v2`) cited in rounds when contiguous verses exist in index
+  // Also expand explicit verse ranges (`Book C:v1-v2`) cited in rounds when contiguous verses exist in index.
+  // Wave P v3 (`N4`): when `hasRoundFilter` is true, require every verse in `[v1..v2]` to exist in
+  // `index` AND be in debate rounds so an unquoted interior verse is never demanded.
   if (rounds) {
-    const allRoundText = Object.values(rounds).filter(Boolean).join('\n');
     const rangeRe = /\b((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)?)\s+(\d{1,3}):(\d{1,3})\s*[-\u2013]\s*(\d{1,3})\b/g;
     for (const m of allRoundText.matchAll(rangeRe)) {
       const b = m[1].trim().replace(/^Psalm\b/i, 'Psalms');
@@ -372,23 +374,36 @@ export function buildSentenceUnitsFromVerseSheets(
       const v1 = Number(m[3]);
       const v2 = Number(m[4]);
       if (v2 > v1 && v2 - v1 <= 12) {
-        let hasAny = false;
-        for (let v = v1; v <= v2; v++) {
-          if (index.has(`${b}|${c}|${v}`)) {
-            hasAny = true;
-            break;
+        if (hasRoundFilter) {
+          let allInRecord = true;
+          for (let v = v1; v <= v2; v++) {
+            if (!index.has(`${b}|${c}|${v}`) || !isVerseInDebateRounds(b, c, v)) {
+              allInRecord = false;
+              break;
+            }
           }
+          if (allInRecord) pushUnit(b, c, v1, v2, v1, v2);
+        } else {
+          let hasAny = false;
+          for (let v = v1; v <= v2; v++) {
+            if (index.has(`${b}|${c}|${v}`)) {
+              hasAny = true;
+              break;
+            }
+          }
+          if (hasAny) pushUnit(b, c, v1, v2, v1, v2);
         }
-        if (hasAny) pushUnit(b, c, v1, v2, v1, v2);
       }
     }
   }
 
   // Fallback: when multi-verse contiguous block exists in verseSheets with no mid-verse punctuation break,
-  // still emit contiguous chapter span if rounds referenced that chapter
+  // still emit contiguous chapter span if rounds referenced that chapter (filtering out-of-record verses
+  // when `hasRoundFilter` is active so unquoted edge/interior verses never slip in).
   if (units.length === 0 && index.size >= 2) {
     const byChap = new Map<string, number[]>();
     for (const r of index.values()) {
+      if (hasRoundFilter && !isVerseInDebateRounds(r.b, r.c, r.v)) continue;
       const ck = `${r.b}|${r.c}`;
       const arr = byChap.get(ck) || [];
       arr.push(r.v);
@@ -530,7 +545,7 @@ function buildAuditOptsForCheckpoint(cp: DebateCheckpoint): Omit<DeterministicCu
       ? (cp.judge_contradiction_confirmed as unknown as CloseConConfirmedMeta[])
       : []),
   ];
-  const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.verse_sheets);
+  const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.rounds, cp.verse_sheets);
   return {
     kjvMap: kjvMap.size > 0 ? kjvMap : null,
     closeEnforcerConfirmed: closeConfirmed,
@@ -1220,7 +1235,7 @@ async function cureSingleSeat(
   costs: CallCostEntry[];
   logs: EnforcerLogEntry[];
 }> {
-  const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.verse_sheets);
+  const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.rounds, cp.verse_sheets);
   const filtered = filterCurePromptItems(outcome.drv_items, cp.flags.cure_trial_resend);
   if (filtered.skipLlm) {
     const evaluated = runCureEvaluate(outcome, null, cp.flags, cp.rounds, { sentenceUnits });
@@ -4121,7 +4136,7 @@ export async function stageAltCure(
     };
   }
 
-  const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.verse_sheets);
+  const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.rounds, cp.verse_sheets);
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
   const curePrompts: Record<string, string> = { ...(active.cure_prompts || {}) };
@@ -4249,7 +4264,7 @@ export async function stageAltFum(
     return { ...cp, stage_cursor: anyLive ? 'ALT_ENFORCE' : 'ALT_FINALIZE' };
   }
 
-  const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.verse_sheets);
+  const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.rounds, cp.verse_sheets);
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
   const stageLabel = `${active.stage_name}_CURE`;

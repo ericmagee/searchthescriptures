@@ -4045,6 +4045,8 @@ export interface Rd386Result {
   word: 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' | null;
   tie: boolean;
   why: string | null;
+  /** Wave P v3 (`N5` / `WALL-15157` Item 3): true ONLY when the Wave M unbroken 0v0 HELD branch fired. */
+  unbroken0v0Held?: boolean;
 }
 
 export interface Ert386FieldsInput {
@@ -4501,7 +4503,7 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
     if (whSide === 'DEFENDER') {
       const barWhy = checkExclusivityBar('DEFENDER WINS', i?.key, i?.exclusivity);
       if (barWhy) return { word: 'UNDERDETERMINED', tie: false, why: barWhy };
-      return { word: 'DEFENDER WINS', tie: false, why: null };
+      return { word: 'DEFENDER WINS', tie: false, why: null, unbroken0v0Held: true };
     }
   }
 
@@ -4687,8 +4689,11 @@ export function ert386(
     return s.includes(`[AUDIT v62: KEYSTONE CITES A RETRACTED LINE (ASK 402, TRIAL, record only) -- SEAT: ${seat};`) ? '' : t;
   })();
 
+  const ruleText = r.unbroken0v0Held
+    ? 'engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the Wave M unbroken 0v0 HELD clause (Commitment 8)'
+    : 'engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030';
   const tag =
-    `[AUDIT v61: ENGINE RESULT -- SEAT: ${seat}; WORD: ${r.word || 'none'}; RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030; INPUTS: VERDICT ${v || 'none'}, DEFENSE STANDING ${dst || 'none'}, CHALLENGE STANDING ${cst || 'none'}, CONCEDED ${cd == null ? '?' : cd} and ${cc == null ? '?' : cc}, BROKEN LINES ${lb.length ? lb.join(', ') : 'none'}` +
+    `[AUDIT v61: ENGINE RESULT -- SEAT: ${seat}; WORD: ${r.word || 'none'}; RULE: ${ruleText}; INPUTS: VERDICT ${v || 'none'}, DEFENSE STANDING ${dst || 'none'}, CHALLENGE STANDING ${cst || 'none'}, CONCEDED ${cd == null ? '?' : cd} and ${cc == null ? '?' : cc}, BROKEN LINES ${lb.length ? lb.join(', ') : 'none'}` +
     `${ret.length ? `, RETRACTED ${ret.join(', ')}` : ''}` +
     `${sfu ? ', LINK STATE LINES NOT READ (short form)' : ''}` +
     `${r.tie ? ', TIE yes' : ''}` +

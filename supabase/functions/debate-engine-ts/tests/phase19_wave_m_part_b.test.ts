@@ -587,9 +587,13 @@ check(
     assert.ok(RX_ENF.test('ENFORCER: T9.1 -- AGREE -- RIGHT: FOLLOWS -- Tally aligns with collision grades.'));
     assert.ok(RX_SEAT_FIRST.test('ENFORCER: sol (T1.1) -- AGREE -- RIGHT: FOLLOWS -- ok'));
     assert.equal(normalizeSeatFirstLine('ENFORCER: sol (T1.1) -- AGREE -- RIGHT: FOLLOWS -- ok').flipped, true);
-    assert.equal(ENF_RIGHT_WORDS.includes('DEFENDER'), false, 'ENF_RIGHT_WORDS must never allow DEFENDER/CHALLENGER/SPLIT');
-    assert.equal(ENF_RIGHT_WORDS.includes('CHALLENGER'), false);
-    assert.equal(ENF_RIGHT_WORDS.includes('SPLIT'), false);
+    // Wave P v3 (N2): ENF_RIGHT_WORDS allows DEFENDER WINS|CHALLENGER WINS|DEFENDER|CHALLENGER|NEITHER
+    // for E-HOLD/E-RES same-grade suppression while NEVER allowing SPLIT, and WALL-15075 structural vote
+    // preservation (verified below) still holds any E-TALLY RIGHT: CHALLENGER/DEFENDER vote override.
+    assert.equal(ENF_RIGHT_WORDS.includes('SPLIT'), false, 'ENF_RIGHT_WORDS must never allow SPLIT');
+    assert.ok(ENF_RIGHT_WORDS.includes('DEFENDER WINS'));
+    assert.ok(ENF_RIGHT_WORDS.includes('CHALLENGER WINS'));
+    assert.ok(ENF_RIGHT_WORDS.includes('NEITHER'));
 
     const v1 = parseResendV1Replies(
       [{ ids: [{ id: 'T1.1', seat: 'sol', rule: 'E-TALLY' }, { id: 'T2.1', seat: 'sol', rule: 'E-TALLY' }] }],

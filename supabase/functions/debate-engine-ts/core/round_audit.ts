@@ -628,15 +628,35 @@ function extractL2StrongGlossQuotesFromLine(
     const tail = seg.slice(afterTagStart);
 
     // Locate the gloss quote bound to this Strong's tag before the next Strong's tag or
-    // layer/citation boundary (`|`, `[L1]`/`[L3]`/`[L4]`, or a new clause `; Book ch:v` / `-- Book ch:v`,
-    // Wave P `BUG-TS13-5`: Run 13 `[DR2]` `ginosko (G1097) (to know) | [L3] Genesis 4:1: "..."`,
-    // while keeping inline `, at Matthew 1:18: "..."` gloss locators intact).
+    // layer/citation boundary (`|`, `[L1]`/`[L3]`/`[L4]`, or a top-level new verse-quote clause
+    // `; Book ch:v: "..."` / `-- Book ch:v: "..."` outside parentheses).
+    // Wave P (`BUG-TS13-5` + v3 `N3`): stops Run 13 `[DR2]` `ginosko (G1097) (to know) | [L3] Genesis 4:1: "..."`
+    // and `; Genesis 4:1: "..."` verse quotes while preserving BOTH inline `, at Matthew 1:18: "..."`
+    // gloss locators AND multi-reference locators like `(Matthew 1:25; Genesis 4:1): "..."` or
+    // `at Matthew 1:25; Luke 1:34 -- means "..."` (and `Book Ch:V; Book Ch:V -- G####: "..."` where
+    // the locator precedes the Strong's token so `tail` starts after `G####`).
     // Prefer an explicit gloss introducer (`:`, `=`, `means`, `meaning`, `glossed`) before the quote;
     // otherwise allow an immediate quote after `(G1234)` (e.g. `G4905 ("...")` or `G4905, "..."`)
     // provided no verse reference (`ch:v`) sits uncolonized between the tag and the quote.
-    const boundaryRel = tail.search(
-      /\b[GH]0*\d{1,5}\b|\||\[L[134]\]|(?:;|--|\u2014)\s*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}\b/i,
-    );
+    let boundaryRel = -1;
+    const nextStrongRel = tail.search(/\b[GH]0*\d{1,5}\b/i);
+    if (nextStrongRel >= 0) boundaryRel = nextStrongRel;
+    const clauseStopRe =
+      /\||\[L[134]\]|(?:;|--|\u2014)\s*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*:\s*["\u201c]/gi;
+    let cm: RegExpExecArray | null;
+    while ((cm = clauseStopRe.exec(tail)) !== null) {
+      if (boundaryRel >= 0 && cm.index >= boundaryRel) break;
+      // Ignore `; Book ch:v` inside a parenthesized locator `(Ref1; Ref2): "gloss"`
+      let parenDepth = 0;
+      for (let pi = 0; pi < cm.index; pi++) {
+        if (tail[pi] === '(') parenDepth++;
+        else if (tail[pi] === ')' && parenDepth > 0) parenDepth--;
+      }
+      if (parenDepth === 0) {
+        boundaryRel = cm.index;
+        break;
+      }
+    }
     const searchWindow = boundaryRel >= 0 ? tail.slice(0, boundaryRel) : tail;
     // Wave P (`BUG-TS13-5` CR1 `G2596/G4561` joint tag): when this tag is the trailing member of a
     // compound multi-tag phrase (`G2596/G4561`, `G2596+G4561`), a bare weak quote like

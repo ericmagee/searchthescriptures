@@ -38,6 +38,17 @@
  *   - `WP-9` (`BUG-TS13-9`): `buildSentenceUnitsFromVerseSheets` and `runDeterministicCureAudit` never demand
  *             out-of-record `K-SU` companion verses (e.g. `Matthew 1:22` unquoted in all rounds), and `mlsCure`
  *             never stamps `CURED` when the judge's cure reply refuses/declines to cite the companion verse.
+ *   - `WP-10` (Operator Decision 2): neutral symmetric Close-Round step-check sentence in `PANEL_JUDGE_SYS_BASE`,
+ *             zero unintended interaction with `C4-PRESS` or `C4P.noteP`, Plain `csys` locked.
+ *   - `WP-11` (`WALL-15162 N1+N4`): all 4 live call sites in `stages_panel.ts` pass `(cp.rounds, cp.verse_sheets)`
+ *             and walk-stopping + explicit-range/fallback checks prevent out-of-record interior verses.
+ *   - `WP-12` (`WALL-15162 N2`): `ENF_RIGHT_WORDS` parses `DEFENDER WINS|CHALLENGER WINS|DEFENDER|CHALLENGER|NEITHER`
+ *             (plus `DEFENDER/CHALLENGER LINK BROKEN` greedily) activating `E-HOLD`/`E-RES` same-grade suppression
+ *             while preserving different-grade `DISAGREE` and `WALL-15075` `E-TALLY` vote preservation.
+ *   - `WP-13` (`WALL-15157 Item 3 / N5`): `rd386` `unbroken0v0Held` emits Wave M Commitment 8 `RULE:` text on
+ *             unbroken `0v0 HELD` seats while genuine `1v1` ties preserve `tie rule KB-0030`.
+ *   - `WP-14` (`WALL-15162 N3`): paren-depth-aware L2 gloss boundary keeps multi-reference locators intact
+ *             while preserving Run 13 `[DR2]` and `CR1 G4561` clears and `G4905`/`H2504` audits.
  *
  * Run:
  *   node --experimental-strip-types --test supabase/functions/debate-engine-ts/tests/phase22_wave_p_v0250.test.ts
@@ -53,10 +64,14 @@ import { fileURLToPath } from 'node:url';
 import { SERVICE_VERSION } from '../core/contracts.ts';
 import { handleRequest } from '../index.ts';
 import { checkKTally, mlsCure } from '../core/cure.ts';
+import { ENF_RIGHT_WORDS, parseEs2Replies, RX_ENF } from '../core/enforcer_parse.ts';
+import { buildCloseRoundInlineNotes } from '../core/panel_artifacts.ts';
 import { auditL2QuotedGlosses } from '../core/round_audit.ts';
 import { runDeterministicCureAudit } from '../core/panel_cure_audit.ts';
 import {
+  ert386,
   extractJudgeEnforcerItems,
+  rd386,
   runEnforcerAudit,
   syncPostSendBackJudgmentLines,
 } from '../core/panel_pipeline.ts';
@@ -75,6 +90,7 @@ import {
   EXPECTED_PLAIN_CSYS_LENGTH,
   EXPECTED_PLAIN_CSYS_SHA256_16,
 } from '../prompts/intake_prompts.ts';
+import { PANEL_JUDGE_SYS_BASE } from '../prompts/panel_prompts.ts';
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE_ROOT = path.resolve(THIS_DIR, '..');
@@ -935,4 +951,348 @@ test('WP-9 (BUG-TS13-9): K-SU never demands out-of-record Matthew 1:22 and mlsCu
     'CURED',
     'DEF-WP-1: valid cure mentioning "declined to" / "refused to" about an actor/debater MUST return CURED',
   );
+});
+
+// ============================================================================
+// WP-10 (Operator Decision 2): Neutral Symmetric Close-Round Step-Check Sentence
+// ============================================================================
+
+test('WP-10 (Operator Decision 2): PANEL_JUDGE_SYS_BASE carries exact neutral symmetric step-check sentence with zero C4-PRESS/C4P.noteP regression', () => {
+  const anchor = '[DR4] never answers a witness pressed against the challenger.';
+  const expectedInsertion =
+    " However, in either close round ([CR4] or [DR4]), a side may flag a step where an opponent's prior-round assertion lacks scriptural footing without introducing any new verse or new press: read and weigh that step check on the already-cited record rather than disregarding it or marking it IMPOSED.";
+
+  const idx = PANEL_JUDGE_SYS_BASE.indexOf(anchor + expectedInsertion);
+  assert.ok(idx >= 0, 'PANEL_JUDGE_SYS_BASE must contain the exact Decision 2 sentence immediately after the [DR4] rule');
+  assert.equal(/[\u2013\u2014]/.test(expectedInsertion), false, 'Decision 2 sentence must be pure ASCII (zero em/en dashes)');
+  assert.ok(expectedInsertion.includes('([CR4] or [DR4])'), 'Decision 2 sentence must be symmetric across [CR4] and [DR4]');
+
+  // Zero unintended interaction with C4-PRESS: reading/weighing a step check on already-cited verses in [DR4] or [CR4] does NOT trip C4-PRESS
+  const judgmentWeighingStepCheck = [
+    'COLLISION POINTS',
+    'D1 vs C1 (Matthew 1:25): UNDERDETERMINED -- [CR4] flagged that [DR3] lacked scriptural footing on Matthew 1:25 without adding a new verse; [DR4] likewise flagged a step check on Romans 1:3 on the already-cited record. -- GROUND: [L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son:" leaves the pre-taking span open.',
+  ].join('\n');
+  const stepAudit = runDeterministicCureAudit(judgmentWeighingStepCheck, {
+    rounds: {
+      CR1: '[L1] Romans 1:3 "made of the seed of David according to the flesh;"',
+      DR1: '[L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son:"',
+      CR4: 'Step check: [DR3] lacks scriptural footing for extending Matthew 1:25 before Matthew 1:24.',
+      DR4: 'Step check: [CR3] lacks scriptural footing on Romans 1:3.',
+    },
+  });
+  assert.equal(
+    stepAudit.items.filter(it => it.rule === 'C4-PRESS').length,
+    0,
+    'weighing a close-round step check on already-cited verses must NOT fire C4-PRESS',
+  );
+
+  // Positive control: crediting an actual [DR4] new press still fires C4-PRESS
+  const badDr4Press = 'D1 vs C1: DEFENDER LINK BROKEN -- credits [DR4] new press on Isaiah 7:14 -- GROUND: [DR4] new press.';
+  const badAudit = runDeterministicCureAudit(badDr4Press, {
+    rounds: { CR1: 'Romans 1:3', DR1: 'Matthew 1:25', DR4: 'Isaiah 7:14 new press' },
+  });
+  assert.equal(
+    badAudit.items.filter(it => it.rule === 'C4-PRESS').length,
+    1,
+    'genuine [DR4] new press must still fire C4-PRESS',
+  );
+
+  // C4P.noteP unchanged when closeGraded is passed or empty
+  const inlineNotes = buildCloseRoundInlineNotes(
+    'D',
+    'Step check on Romans 1:3 already cited in [CR1].',
+    {
+      cr1: 'Romans 1:3',
+      cr2: '',
+      cr3: '',
+      dr1: 'Matthew 1:25',
+      dr2: '',
+      dr3: '',
+      closeGraded: [],
+    },
+  );
+  assert.equal(inlineNotes.includes('CLOSE-ROUND GRADING CHECK'), false);
+});
+
+// ============================================================================
+// WP-11 (WALL-15162 N1 + N4): Live Call Sites Wired & Interior Out-of-Record Safety
+// ============================================================================
+
+test('WP-11 (N1 + N4): stages_panel.ts wires cp.rounds at all 4 call sites and blocks out-of-record interior K-SU verses', () => {
+  // 1. Source check: zero 1-arg cp.verse_sheets calls remain; all 4 live call sites pass (cp.rounds, cp.verse_sheets)
+  const stagesPanelSrc = fs.readFileSync(path.join(ENGINE_ROOT, 'orchestrator', 'stages_panel.ts'), 'utf8');
+  const bareCalls = stagesPanelSrc.match(/buildSentenceUnitsFromVerseSheets\(\s*cp\.verse_sheets\s*\)/g) || [];
+  assert.equal(bareCalls.length, 0, `expected 0 un-filtered buildSentenceUnitsFromVerseSheets(cp.verse_sheets) calls, found ${bareCalls.length}`);
+  const wiredCalls = stagesPanelSrc.match(/buildSentenceUnitsFromVerseSheets\(\s*cp\.rounds\s*,\s*cp\.verse_sheets\s*\)/g) || [];
+  assert.equal(wiredCalls.length, 4, `expected 4 live wired buildSentenceUnitsFromVerseSheets(cp.rounds, cp.verse_sheets) calls, found ${wiredCalls.length}`);
+
+  // 2. N4 interior verse test: 3-verse sentence (10, 11, 12) where 10 & 12 are in rounds but interior 11 is NOT
+  const threeVerseSheet = {
+    D1: [
+      { book: 'Romans', chapter: 1, verse: 10, text: 'Making request, if by any means now at length I might have a prosperous journey,' },
+      { book: 'Romans', chapter: 1, verse: 11, text: 'For I long to see you, that I may impart unto you some spiritual gift,' },
+      { book: 'Romans', chapter: 1, verse: 12, text: 'That is, that I may be comforted together with you by the mutual faith.' },
+    ],
+  };
+  const roundsMissingInterior = {
+    CR1: '[L1] Romans 1:10 "Making request, if by any means now at length I might have a prosperous journey,"',
+    DR1: '[L1] Romans 1:12 "That is, that I may be comforted together with you by the mutual faith."',
+  };
+  const unitsMissingInterior = buildSentenceUnitsFromVerseSheets(roundsMissingInterior, threeVerseSheet);
+  assert.equal(
+    unitsMissingInterior.length,
+    0,
+    `unquoted interior verse Romans 1:11 must yield 0 K-SU units (neither walk nor fallback), got: ${JSON.stringify(unitsMissingInterior)}`,
+  );
+
+  // 3. Explicit range `Romans 1:10-12` in prose where interior verse 11 was never quoted/cited individually must NOT emit a unit demanding 11
+  const roundsWithRangeMissingInterior = {
+    CR1: 'See Romans 1:10-12 -- [L1] Romans 1:10 "Making request, if by any means now at length" and Romans 1:12 "comforted together with you by the mutual faith."',
+  };
+  const unitsRangeMissingInterior = buildSentenceUnitsFromVerseSheets(roundsWithRangeMissingInterior, threeVerseSheet);
+  assert.equal(
+    unitsRangeMissingInterior.some(u => u.a <= 11 && u.z >= 11),
+    false,
+    `explicit range with unquoted interior verse 11 must NOT emit a unit covering 11, got: ${JSON.stringify(unitsRangeMissingInterior)}`,
+  );
+
+  // 4. Positive control: 10 & 11 in rounds (12 omitted) yields only in-record 10-11, and 1-arg backward compat still yields 10-12
+  const rounds10and11 = {
+    CR1: '[L1] Romans 1:10 "Making request, if by any means now at length" [L1] Romans 1:11 "For I long to see you, that I may impart"',
+  };
+  const units10and11 = buildSentenceUnitsFromVerseSheets(rounds10and11, threeVerseSheet);
+  assert.ok(
+    units10and11.some(u => u.b === 'Romans' && u.c === 1 && u.a === 10 && u.z === 11),
+    'in-record contiguous 10-11 must still be emitted',
+  );
+  assert.equal(
+    units10and11.some(u => u.z >= 12),
+    false,
+    'out-of-record trailing verse 12 must NOT enter unit',
+  );
+
+  const unitsLegacy1Arg = buildSentenceUnitsFromVerseSheets(threeVerseSheet);
+  assert.ok(
+    unitsLegacy1Arg.some(u => u.b === 'Romans' && u.c === 1 && u.a === 10 && u.z === 12),
+    '1-arg backward-compatible buildSentenceUnitsFromVerseSheets(verseSheets) must preserve 10-12',
+  );
+});
+
+// ============================================================================
+// WP-12 (WALL-15162 N2): E-HOLD & E-RES ENF_RIGHT_WORDS Activation & Controls
+// ============================================================================
+
+test('WP-12 (N2): ENF_RIGHT_WORDS parses E-HOLD/E-RES/E-COL multi-word grades greedily and activates end-to-end same-grade suppression', () => {
+  // 1. Parser checks: multi-word forms match greedily before bare DEFENDER/CHALLENGER; SPLIT stays excluded
+  assert.equal(ENF_RIGHT_WORDS.includes('SPLIT'), false);
+  const sampleLines = [
+    ['ENFORCER: H1.1 -- DISAGREE -- RIGHT: DEFENDER -- already defender', 'DEFENDER'],
+    ['ENFORCER: H2.1 -- DISAGREE -- RIGHT: CHALLENGER -- challenger holds', 'CHALLENGER'],
+    ['ENFORCER: H3.1 -- DISAGREE -- RIGHT: NEITHER -- neither holds', 'NEITHER'],
+    ['ENFORCER: R1.1 -- DISAGREE -- RIGHT: DEFENDER WINS -- defender wins', 'DEFENDER WINS'],
+    ['ENFORCER: R2.1 -- DISAGREE -- RIGHT: CHALLENGER WINS -- challenger wins', 'CHALLENGER WINS'],
+    ['ENFORCER: B1.1 -- DISAGREE -- RIGHT: DEFENDER LINK BROKEN -- broken', 'DEFENDER LINK BROKEN'],
+    ['ENFORCER: B2.1 -- DISAGREE -- RIGHT: CHALLENGER LINK BROKEN -- chal broken', 'CHALLENGER LINK BROKEN'],
+  ] as const;
+  for (const [line, expectedRight] of sampleLines) {
+    const m = line.match(RX_ENF);
+    assert.ok(m, `RX_ENF must match: ${line}`);
+    assert.equal((m![3] || '').toUpperCase(), expectedRight, `expected RIGHT: ${expectedRight} on ${line}`);
+  }
+
+  // 2. End-to-end runEnforcerAudit: same-grade E-HOLD & E-RES are HELD (0 disagreements)
+  const rawJudgment = [
+    'RESULT: DEFENDER WINS -- The chain stands unbroken.',
+    'WHOLE POSITIONS',
+    'WHICH HOLDS: DEFENDER -- DECIDES [L4]: "Chain holds."',
+    'ROUND TALLY',
+    'P1 (D1 vs C1): DEFENDER -- ANSWER CHECKS: DEF 1/1 MEETS, CHAL 1/1 MEETS -- LAYERS: [L1][L3] -- BASIS: Stands.',
+  ].join('\n');
+  const outcome = {
+    seat: 'sol',
+    model: 'sol',
+    raw_text: rawJudgment,
+    parsed: null,
+    parse_failed: false,
+    drv_items: [],
+    drv_uncured: 0,
+    removed: false,
+  } as any;
+  const extracted = extractJudgeEnforcerItems([outcome]);
+  const eHold = extracted.find(it => it.rule === 'E-HOLD');
+  const eRes = extracted.find(it => it.rule === 'E-RES');
+  const eTally = extracted.find(it => it.rule === 'E-TALLY');
+  assert.ok(eHold && eRes && eTally, 'must extract E-HOLD, E-RES, and E-TALLY');
+
+  const kjvMap = new Map<string, string>([
+    ['romans 1:3', 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;'],
+    ['acts 2:30', 'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;'],
+  ]);
+  const roundsText =
+    'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;" ' +
+    'Acts 2:30 "of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;"';
+
+  const sameGradeReply = [
+    `ENFORCER: ${eHold!.id} -- DISAGREE -- RIGHT: DEFENDER -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" [L4] Defender already holds.`,
+    `ENFORCER: ${eRes!.id} -- DISAGREE -- RIGHT: DEFENDER WINS -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" [L4] Defender already wins.`,
+  ].join('\n');
+  const sameAudit = runEnforcerAudit([outcome], [eHold!, eRes!], sameGradeReply, 'WP12-SAME', 'panel', roundsText, {
+    kjvMap,
+    skipDeterministicScans: true,
+    skipKs3Followup: true,
+  });
+  assert.equal(sameAudit.disagreements.length, 0, 'same-grade E-HOLD and E-RES must both be suppressed (0 disagreements)');
+  assert.ok(sameAudit.logs.every(l => l.cure_status === 'HELD'), 'both same-grade E-HOLD and E-RES logs must be HELD');
+  assert.ok(sameAudit.logs.some(l => String(l.cure_reason || '').includes('same-grade E-HOLD')));
+  assert.ok(sameAudit.logs.some(l => String(l.cure_reason || '').includes('same-grade E-RES')));
+
+  // 3. Positive controls: genuine different-grade E-HOLD & E-RES still enter disagreements, and E-TALLY RIGHT: DEFENDER stays WALL-15075 HELD
+  const diffGradeReply = [
+    `ENFORCER: ${eHold!.id} -- DISAGREE -- RIGHT: CHALLENGER -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Weighing both passages together on the exhibited record overturns the holding to Challenger rather than Defender.`,
+    `ENFORCER: ${eRes!.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Reading both quoted passages together leaves the competing readings open, so the result is undetermined.`,
+    `ENFORCER: ${eTally!.id} -- DISAGREE -- RIGHT: DEFENDER -- Enforcer attempts vote override on E-TALLY.`,
+  ].join('\n');
+  const diffAudit = runEnforcerAudit([outcome], [eHold!, eRes!, eTally!], diffGradeReply, 'WP12-DIFF', 'panel', roundsText, {
+    kjvMap,
+    skipDeterministicScans: true,
+    skipKs3Followup: true,
+  });
+  assert.equal(
+    diffAudit.disagreements.length,
+    2,
+    `different-grade E-HOLD & E-RES must produce 2 disagreements while E-TALLY override stays HELD; logs=${JSON.stringify(diffAudit.logs)}`,
+  );
+  assert.equal(diffAudit.disagreements.find(d => d.rule === 'E-HOLD')?.right, 'CHALLENGER');
+  assert.equal(diffAudit.disagreements.find(d => d.rule === 'E-RES')?.right, 'UNDERDETERMINED');
+  const tallyLog = diffAudit.logs.find(l => l.rule === 'E-TALLY');
+  assert.equal(tallyLog?.cure_status, 'HELD');
+  assert.ok(String(tallyLog?.cure_reason || '').includes('WALL-15075'));
+
+  // 4. Doc comment alignment check in core/sendback.ts (names the 5 real branches, drops stale E-TALLY)
+  const sendbackSrc = fs.readFileSync(path.join(ENGINE_ROOT, 'core', 'sendback.ts'), 'utf8');
+  const docIdx = sendbackSrc.indexOf('export function isSameGradeEnforcerDisagree');
+  const docSlice = sendbackSrc.slice(Math.max(0, docIdx - 500), docIdx);
+  assert.equal(docSlice.includes('E-TALLY'), false, 'isSameGradeEnforcerDisagree doc comment must not mention stale E-TALLY');
+  for (const br of ['E-ANS', 'E-COL', 'E-KEY', 'E-HOLD', 'E-RES']) {
+    assert.ok(docSlice.includes(br), `isSameGradeEnforcerDisagree doc comment must name ${br}`);
+  }
+});
+
+// ============================================================================
+// WP-13 (WALL-15157 Item 3 / N5): AUDIT v61 ENGINE RESULT RULE: Text
+// ============================================================================
+
+test('WP-13 (N5): ert386 emits Wave M Commitment 8 RULE text on unbroken 0v0 HELD seats while preserving KB-0030 on 1v1 ties', () => {
+  // 1. Wave M unbroken 0v0 HELD seat
+  const r0v0 = rd386({
+    verdict: 'HELD',
+    dst: 'SELF-SUPPORTED',
+    cst: 'SELF-SUPPORTED',
+    cd: 0,
+    cc: 0,
+    col: [{ pair: 'D1 vs C1', grade: 'UNDERDETERMINED' }],
+    key: 'KEYSTONE: D6 -- STANDS',
+    whichHolds: 'DEFENDER',
+  });
+  assert.equal(r0v0.word, 'DEFENDER WINS');
+  assert.equal(r0v0.unbroken0v0Held, true);
+
+  const raw0v0 = [
+    'HELD -- Unbroken chain.',
+    'RESULT: DEFENDER WINS -- The defender chain survived.',
+    'CLAUSE: HELD-1 -- n=6 w=0 k=0',
+    'KEYSTONE: D6 -- STANDS',
+    'DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0',
+    'CONCEDED LINKS: 0',
+    'CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0',
+    'CHALLENGER CONCEDED LINKS: 0',
+    'WHOLE POSITIONS',
+    'WHICH HOLDS: DEFENDER -- DECIDES [L4]: "Unbroken chain stands."',
+    'COLLISION POINTS',
+    'D1 vs C1 (Matthew 1:25): UNDERDETERMINED -- open on the text -- GROUND: [L1] Matthew 1:25 leaves pre-taking open.',
+  ].join('\n');
+  const e0v0 = ert386(raw0v0, 'sol', {
+    verdict_tag: 'HELD',
+    defense_standing: 'SELF-SUPPORTED',
+    challenge_standing: 'SELF-SUPPORTED',
+    conceded_links: 0,
+    challenger_conceded_links: 0,
+  });
+  assert.equal(e0v0.word, 'DEFENDER WINS');
+  assert.ok(
+    e0v0.tag.includes(
+      'RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the Wave M unbroken 0v0 HELD clause (Commitment 8);',
+    ),
+    `expected Wave M Commitment 8 RULE text on 0v0 HELD, got: ${e0v0.tag}`,
+  );
+  assert.equal(e0v0.tag.includes('KB-0030'), false, '0v0 unbroken HELD tag must not cite tie rule KB-0030');
+
+  // 2. Genuine 1v1 PROP-DEPENDENT tie keeps tie rule KB-0030
+  const r1v1 = rd386({
+    verdict: 'HELD',
+    dst: 'PROP-DEPENDENT',
+    cst: 'PROP-DEPENDENT',
+    cd: 1,
+    cc: 1,
+    col: [{ pair: 'D1 vs C1', grade: 'UNDERDETERMINED' }],
+    key: 'KEYSTONE: D6 -- STANDS',
+    whichHolds: 'DEFENDER',
+  });
+  assert.equal(r1v1.word, 'UNDERDETERMINED');
+  assert.equal(Boolean(r1v1.unbroken0v0Held), false);
+
+  const raw1v1 = raw0v0
+    .replace('DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0', 'DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=1')
+    .replace('CONCEDED LINKS: 0', 'CONCEDED LINKS: 1')
+    .replace('CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0', 'CHALLENGE STANDING: PROP-DEPENDENT -- L=6 c=1')
+    .replace('CHALLENGER CONCEDED LINKS: 0', 'CHALLENGER CONCEDED LINKS: 1');
+  const e1v1 = ert386(raw1v1, 'sol', {
+    verdict_tag: 'HELD',
+    defense_standing: 'PROP-DEPENDENT',
+    challenge_standing: 'PROP-DEPENDENT',
+    conceded_links: 1,
+    challenger_conceded_links: 1,
+  });
+  assert.equal(e1v1.word, 'UNDERDETERMINED');
+  assert.ok(
+    e1v1.tag.includes('RULE: engine_manual section 8, STANDINGS, RESULT and VERDICT DEFINITIONS, then the tie rule KB-0030;'),
+    `expected tie rule KB-0030 on 1v1 tie, got: ${e1v1.tag}`,
+  );
+});
+
+// ============================================================================
+// WP-14 (WALL-15162 N3): Multi-Reference Locator L2 Gloss Scan Safety
+// ============================================================================
+
+test('WP-14 (N3): auditL2QuotedGlosses preserves multi-reference locators before/after Strong tags while stopping top-level verse quotes', () => {
+  const lx = new Map<string, { strongs_number: string; gloss: string }>([
+    ['G3423', { strongs_number: 'G3423', gloss: 'to give a souvenir (engagement present), i.e. betroth' }],
+    ['G1097', { strongs_number: 'G1097', gloss: 'to know (absolutely) in a great variety of applications' }],
+    ['G4561', { strongs_number: 'G4561', gloss: 'flesh (as stripped of the skin), i.e. the meat of an animal or human body' }],
+  ]);
+
+  const roundText = [
+    // 1. Multi-ref locator BEFORE Strong's token
+    '[L2] Matthew 1:18; Luke 1:27 -- mnesteuo (G3423): "legally consummated marriage contract"',
+    // 2. Parenthesized multi-ref locator AFTER Strong's token
+    '[L2] ginosko (G1097) (Matthew 1:25; Genesis 4:1): "exclusively ceremonial adoption"',
+    // 3. Unparenthesized multi-ref locator AFTER Strong's token with explicit `means`
+    '[L2] ginosko (G1097) at Matthew 1:25; Luke 1:34 -- means "strictly prophetic announcement"',
+    // 4. Negative controls: top-level verse-quote clauses & joint tag still cleared
+    '[L2] ginosko (G1097) (to know); Genesis 4:1: "And Adam knew Eve his wife; and she conceived, and bare Cain"',
+    '[L2] ginosko (G1097) (to know) -- Genesis 4:1: "And Adam knew Eve his wife; and she conceived, and bare Cain"',
+    '[L2] kata sarka (G2596/G4561), "according to the flesh," stands at Romans 1:3.',
+  ].join('\n');
+
+  const res = auditL2QuotedGlosses([['[CR1]', roundText]], lx);
+  assert.equal(
+    res.addedLines.length,
+    3,
+    `expected exactly 3 multi-ref GLOSS ADDED hits (1 G3423 + 2 G1097) and 0 FPs on verse-quote clauses/G4561, got: ${JSON.stringify(res.addedLines)}`,
+  );
+  assert.ok(res.addedLines.some(l => l.includes('G3423') && l.includes('consummated')));
+  assert.ok(res.addedLines.some(l => l.includes('G1097') && l.includes('ceremonial')));
+  assert.ok(res.addedLines.some(l => l.includes('G1097') && l.includes('prophetic')));
+  assert.equal(res.addedLines.some(l => l.includes('Adam knew')), false);
+  assert.equal(res.addedLines.some(l => l.includes('G4561')), false);
 });

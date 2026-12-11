@@ -1288,10 +1288,10 @@ export interface SameGradeDisagreeResult {
 }
 
 /**
- * Wave P (`BUG-TS13-8`): suppresses same-grade Judge Enforcer `DISAGREE` rows across `E-ANS`,
- * `E-COL`, `E-KEY`, `E-HOLD`, `E-RES`, and `E-TALLY` when the Enforcer's `RIGHT:` grade already
- * equals the judge's written grade (e.g. Run 13 row 78061 where judge wrote `UNDERDETERMINED` and
- * Enforcer returned `DISAGREE -- RIGHT: UNDERDETERMINED`).
+ * Wave P (`BUG-TS13-8` + v3 `N2`): suppresses same-grade Judge Enforcer `DISAGREE` rows across the
+ * 5 grade-bearing Enforcer branches (`E-ANS`, `E-COL`, `E-KEY`, `E-HOLD`, `E-RES`) when the
+ * Enforcer's `RIGHT:` grade already equals the judge's written grade (e.g. Run 13 row 78061 where
+ * judge wrote `UNDERDETERMINED` and Enforcer returned `DISAGREE -- RIGHT: UNDERDETERMINED`).
  */
 export function isSameGradeEnforcerDisagree(
   rule: unknown,
