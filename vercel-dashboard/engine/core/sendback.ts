@@ -1280,6 +1280,135 @@ export function filterSameVerdictEAns(
   };
 }
 
+export interface SameGradeDisagreeResult {
+  suppress: boolean;
+  norm_judge: string | null;
+  norm_right: string | null;
+  reason: string | null;
+}
+
+/**
+ * Wave P (`BUG-TS13-8`): suppresses same-grade Judge Enforcer `DISAGREE` rows across `E-ANS`,
+ * `E-COL`, `E-KEY`, `E-HOLD`, `E-RES`, and `E-TALLY` when the Enforcer's `RIGHT:` grade already
+ * equals the judge's written grade (e.g. Run 13 row 78061 where judge wrote `UNDERDETERMINED` and
+ * Enforcer returned `DISAGREE -- RIGHT: UNDERDETERMINED`).
+ */
+export function isSameGradeEnforcerDisagree(
+  rule: unknown,
+  judgeGrade: unknown,
+  judgeLine: unknown,
+  enforcerRight: unknown,
+): SameGradeDisagreeResult {
+  const r = String(rule || '').trim().toUpperCase();
+  const rawRight = String(enforcerRight || '').replace(/\s+/g, ' ').trim().toUpperCase();
+  if (!rawRight) return { suppress: false, norm_judge: null, norm_right: null, reason: null };
+
+  if (r === 'E-ANS') {
+    const res = filterSameVerdictEAns(judgeGrade, rawRight);
+    return {
+      suppress: res.suppress,
+      norm_judge: res.norm_judge,
+      norm_right: res.norm_right,
+      reason: res.reason,
+    };
+  }
+
+  const cleanLine = String(judgeLine || '').replace(/[*_`]+/g, '').trim();
+  const explicitGrade = String(judgeGrade || '').replace(/\s+/g, ' ').trim().toUpperCase();
+
+  if (r === 'E-COL') {
+    const normCol = (v: string): string | null => {
+      if (!v) return null;
+      if (/\bDEFENDER\s+LINK\s+BROKEN\b/.test(v)) return 'DEFENDER LINK BROKEN';
+      if (/\bCHALLENGER\s+LINK\s+BROKEN\b/.test(v)) return 'CHALLENGER LINK BROKEN';
+      if (/\bUNDERDETERMINED\b/.test(v)) return 'UNDERDETERMINED';
+      if (/\bWITHDRAWN\b/.test(v)) return 'WITHDRAWN';
+      if (/\bSTANDS\b/.test(v)) return 'STANDS';
+      return null;
+    };
+    const fromLineM = cleanLine.match(
+      /^D\d+\s+vs\.?\s+C\d+\b(?:\s*\([^)]*\))?[^:\n]*:\s*(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i,
+    );
+    const nj = normCol(explicitGrade) || (fromLineM ? normCol(fromLineM[1].toUpperCase()) : null);
+    const nr = normCol(rawRight);
+    if (nj && nr && nj === nr) {
+      return {
+        suppress: true,
+        norm_judge: nj,
+        norm_right: nr,
+        reason: `ENFORCER HELD (same-grade E-COL: judge already graded ${nj}, not sent back)`,
+      };
+    }
+    return { suppress: false, norm_judge: nj, norm_right: nr, reason: null };
+  }
+
+  if (r === 'E-KEY') {
+    const normKey = (v: string): string | null => {
+      if (/\bSTANDS\b/.test(v)) return 'STANDS';
+      if (/\bBROKEN\b/.test(v)) return 'BROKEN';
+      if (/\bWITHDRAWN\b/.test(v)) return 'WITHDRAWN';
+      return null;
+    };
+    const fromLineM = cleanLine.match(/^KEYSTONE\s*:\s*(?:D\d+\s*(?:--|\u2014|\u2013|-|:)\s*)?(STANDS|BROKEN|WITHDRAWN)\b/i);
+    const nj = normKey(explicitGrade) || (fromLineM ? normKey(fromLineM[1].toUpperCase()) : null);
+    const nr = normKey(rawRight);
+    if (nj && nr && nj === nr) {
+      return {
+        suppress: true,
+        norm_judge: nj,
+        norm_right: nr,
+        reason: `ENFORCER HELD (same-grade E-KEY: judge already graded ${nj}, not sent back)`,
+      };
+    }
+    return { suppress: false, norm_judge: nj, norm_right: nr, reason: null };
+  }
+
+  if (r === 'E-HOLD') {
+    const normHold = (v: string): string | null => {
+      if (/^DEFENDER\b/.test(v)) return 'DEFENDER';
+      if (/^CHALLENGER\b/.test(v)) return 'CHALLENGER';
+      if (/^NEITHER\b/.test(v)) return 'NEITHER';
+      if (/^UNDERDETERMINED\b/.test(v)) return 'UNDERDETERMINED';
+      return null;
+    };
+    const fromLineM = cleanLine.match(/^WHICH\s+HOLDS\s*:\s*(DEFENDER|CHALLENGER|NEITHER|UNDERDETERMINED)\b/i);
+    const nj = normHold(explicitGrade) || (fromLineM ? normHold(fromLineM[1].toUpperCase()) : null);
+    const nr = normHold(rawRight);
+    if (nj && nr && nj === nr) {
+      return {
+        suppress: true,
+        norm_judge: nj,
+        norm_right: nr,
+        reason: `ENFORCER HELD (same-grade E-HOLD: judge already graded ${nj}, not sent back)`,
+      };
+    }
+    return { suppress: false, norm_judge: nj, norm_right: nr, reason: null };
+  }
+
+  if (r === 'E-RES') {
+    const normRes = (v: string): string | null => {
+      if (/\bDEFENDER\s+WINS\b/.test(v)) return 'DEFENDER WINS';
+      if (/\bCHALLENGER\s+WINS\b/.test(v)) return 'CHALLENGER WINS';
+      if (/\bUNDERDETERMINED\b/.test(v)) return 'UNDERDETERMINED';
+      return null;
+    };
+    const fromLineM = cleanLine.match(/^RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
+    const nj = normRes(explicitGrade) || (fromLineM ? normRes(fromLineM[1].toUpperCase()) : null);
+    const nr = normRes(rawRight);
+    if (nj && nr && nj === nr) {
+      return {
+        suppress: true,
+        norm_judge: nj,
+        norm_right: nr,
+        reason: `ENFORCER HELD (same-grade E-RES: judge already graded ${nj}, not sent back)`,
+      };
+    }
+    return { suppress: false, norm_judge: nj, norm_right: nr, reason: null };
+  }
+
+  return { suppress: false, norm_judge: explicitGrade || null, norm_right: rawRight, reason: null };
+}
+
 export interface DefenderKeystoneSyncResult {
   stale_defender_break: boolean;
   updated_line: string;
@@ -1366,20 +1495,27 @@ export function disambiguateBarePremiseCardSide(
     if (cm) cl = cm[1];
   }
   const combined = `${nb} ${cl}`;
-  // Wave H (`BUG-TS7-PKGRCD-1`): in live ODV1 RULING cards, `NAMED BY:` cites the pressing round:
-  // `[DR1-4]` (Challenger rounds, e.g. `pressed in [DR2]`) press premises against the DEFENDER,
-  // while `[CR1-4]` (Defender rounds, e.g. `ASSUMES: ... (CR3)` or `pressed in [CR2]`) press
-  // premises against the CHALLENGER. Explicit `pressed in [DR*]`/`[CR*]` takes precedence when both appear.
+  // Wave H (`BUG-TS7-PKGRCD-1`) + Wave P (`BUG-TS13-6`): in live ODV1 RULING cards, `NAMED BY:` cites
+  // pressing rounds (`[DR1-3]` Challenger rounds press premises against the DEFENDER; `[CR1-3]` Defender
+  // rounds press premises against the CHALLENGER) AND may quote a side's Close Round answer (`(CR4)` is
+  // Defender's closing answer on a DEFENDER premise, Run 13 seat 1404 L66-70; `(DR4)` is Challenger's
+  // closing answer on a CHALLENGER premise). Explicit `pressed in [DR*]`/`[CR*]` takes precedence when present.
   const pressedInDr = /\bpressed\s+in\s+\[?\s*DR[1-4]\s*\]?/i.test(nb);
   const pressedInCr = /\bpressed\s+in\s+\[?\s*CR[1-4]\s*\]?/i.test(nb);
+  const hasDrPress = /\bDR[1-3]\b/i.test(combined);
+  const hasCrPress = /\bCR[1-3]\b/i.test(combined);
+  const hasDefCloseAns = !pressedInCr && /\bCR4\b/i.test(combined);
+  const hasChCloseAns = !pressedInDr && /\bDR4\b/i.test(combined);
+  const defSignal = hasDrPress || hasDefCloseAns;
+  const chSignal = hasCrPress || hasChCloseAns;
   const isDef =
     cardSaysDef ||
     pressedInDr ||
-    (!cardSaysCh && !pressedInCr && /\bDR[1-4]\b/i.test(combined) && !/\bCR[1-4]\b/i.test(combined));
+    (!cardSaysCh && !pressedInCr && defSignal && !chSignal);
   const isCh =
     cardSaysCh ||
     pressedInCr ||
-    (!cardSaysDef && !pressedInDr && /\bCR[1-4]\b/i.test(combined) && !/\bDR[1-4]\b/i.test(combined));
+    (!cardSaysDef && !pressedInDr && chSignal && !defSignal);
 
   if (cands.length === 1) {
     if (!explicitSide && cands[0] === 'CHALLENGER' && (hasChSibling || isDef)) return null;
@@ -1437,8 +1573,30 @@ export function syncOpeningVerdictProse(
       } else if (tr && !/^(?:SUPERSEDED BY |CONTRADICTIONS\s*:)/i.test(tr.replace(/[*_`]+/g, ''))) {
         seen++;
       }
+      // Wave P (`BUG-TS13-3`): also refresh an existing `VERDICT SUMMARY: <OLD>` line when a
+      // later recompute (e.g. `E-GATE` moving `PARTIAL -> HELD` on Run 13 seat 1405 L1) updates
+      // `newVerdict`, preserving any prior `(superseded original ...)` note and line ending idempotently.
+      const vsM = l.match(/^([ \t*_]*VERDICT\s+SUMMARY\s*:\s*[*_]*)(HELD|BROKEN|PARTIAL)\b([^\r\n]*)(\r?)$/i);
+      if (vsM) {
+        const curVerdict = vsM[2].toUpperCase();
+        const tail = vsM[3] || '';
+        const cr = vsM[4] || '';
+        const alreadySuperseded =
+          /\(\s*superseded\s+original\s+(?:held|broken|partial)\s+summary\s+after\s+recompute\b/i.test(
+            tail,
+          );
+        if (curVerdict !== nv && (alreadySuperseded || ov || seen === 1)) {
+          const nw = alreadySuperseded
+            ? `VERDICT SUMMARY: ${nv}${tail}${cr}`
+            : `VERDICT SUMMARY: ${nv} (superseded original ${curVerdict.toLowerCase()} summary after recompute; see RESULT and KEYSTONE)${cr}`;
+          replacements.push([l, nw]);
+          changed = true;
+          return nw;
+        }
+        return l;
+      }
       const m = rx.exec(l);
-      if (m && !/^\s*VERDICT\s+SUMMARY\s*:/i.test(l) && (ov || seen === 1)) {
+      if (m && (ov || seen === 1)) {
         const nw = `VERDICT SUMMARY: ${nv} (superseded original ${m[1].toLowerCase()} summary after recompute; see RESULT and KEYSTONE)`;
         replacements.push([l, nw]);
         changed = true;

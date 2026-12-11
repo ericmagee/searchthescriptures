@@ -945,8 +945,12 @@ export function runDeterministicCureAudit(
 
   // ---------------------------------------------------------------------------
   // 9. K-SU (LIVE) / K-SU-AC (TRIAL): Multi-verse sentence unit check (optional)
+  //    Wave P (`BUG-TS13-9`): when debate rounds are provided, never demand a companion
+  //    verse (e.g. Matthew 1:22) that was never cited or quoted in ANY debate round.
   // ---------------------------------------------------------------------------
   if (Array.isArray(opts.sentenceUnits) && opts.sentenceUnits.length > 0) {
+    const allRoundTextForKsu = Object.values(rounds || {}).filter(Boolean).join('\n');
+    const enforceInRecordKsu = allRoundTextForKsu.trim().length > 0;
     for (const line of lines) {
       const clean = line.replace(/[*_`]+/g, '').trim();
       let label: string | null = null;
@@ -960,6 +964,7 @@ export function runDeterministicCureAudit(
       }
       if (!label) continue;
       for (const unit of opts.sentenceUnits) {
+        if (enforceInRecordKsu && !hasKsuCompanionInRound(allRoundTextForKsu, unit)) continue;
         const refPat = new RegExp(`\\b${unit.b}\\.?\\s+${unit.c}:${unit.v1}\\b`, 'i');
         if (!refPat.test(clean)) continue;
         if (!hasKsuCompanionInRound(clean, unit)) {
@@ -1401,8 +1406,8 @@ export function runDeterministicCureAudit(
     const subj = rm[1].trim();
     const rGrade = rm[2].trim().replace(/\s+/g, ' ').toUpperCase();
 
-    // 1. Stale RULING -- [P<n>, ] [Collision|Pair] D<i> vs C<j> -- DEFENDER/CHALLENGER LINK BROKEN contradicting non-broken collision line
-    const colSubj = subj.match(/^(?:P\d+,\s*)?(?:(?:Collision|Pair)\s+)?(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    // 1. Stale RULING -- [P<n>, | P<n> (] [Collision|Pair] D<i> vs C<j> -- DEFENDER/CHALLENGER LINK BROKEN contradicting non-broken collision line
+    const colSubj = subj.match(/^(?:P\d+(?:,\s*|\s*\(\s*|\s+))?(?:(?:Collision|Pair)\s+)?(D\d+)\s+vs\.?\s+(C\d+)\b/i);
     if (colSubj && (rGrade.includes('DEFENDER LINK BROKEN') || rGrade.includes('CHALLENGER LINK BROKEN'))) {
       const pairId = `${colSubj[1].toUpperCase()} vs ${colSubj[2].toUpperCase()}`;
       const actualGrade = collisionGradeByPair.get(pairId.toUpperCase());

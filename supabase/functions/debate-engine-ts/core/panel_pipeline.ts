@@ -101,6 +101,7 @@ import {
   filterSameVerdictEAns,
   formatB7MultiVerseTarget,
   formatRechkAuditTag,
+  isSameGradeEnforcerDisagree,
   isSendBackSilenceExempt,
   isUndBroken,
   parseRetractedForcedLine,
@@ -694,21 +695,46 @@ export function extractJudgeEnforcerItems(
         });
       } else if (/^D\d+\s+vs\.?\s+C\d+\b/i.test(ln)) {
         if (shouldSkipCollisionForCloseCon(ln)) continue;
+        const colGm = ln.match(
+          /^D\d+\s+vs\.?\s+C\d+\b(?:\s*\([^)]*\))?[^:\n]*:\s*(?:WITHDRAWN\s+AFTER\s+AN\s+UNANSWERED\s+WITNESS\s*(?:--|\u2014|\u2013)\s*)?(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b/i,
+        );
         out.push({
           id: `B${++seq}.1`,
           seat: j.seat,
           rule: 'E-COL',
           line: ln,
+          grade: colGm ? colGm[1].replace(/\s+/g, ' ').toUpperCase() : undefined,
           at_issue_lines: atIssueLines,
         });
       } else if (/^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:/i.test(ln)) {
         out.push({ id: `P${++seq}.1`, seat: j.seat, rule: 'E-PREM', line: ln });
       } else if (/^WHICH\s+HOLDS\s*:/i.test(ln)) {
-        out.push({ id: `H${++seq}.1`, seat: j.seat, rule: 'E-HOLD', line: ln });
+        const holdGm = ln.match(/^WHICH\s+HOLDS\s*:\s*(DEFENDER|CHALLENGER|NEITHER|UNDERDETERMINED)\b/i);
+        out.push({
+          id: `H${++seq}.1`,
+          seat: j.seat,
+          rule: 'E-HOLD',
+          line: ln,
+          grade: holdGm ? holdGm[1].toUpperCase() : undefined,
+        });
       } else if (/^KEYSTONE\s*:/i.test(ln)) {
-        out.push({ id: `Z${++seq}.1`, seat: j.seat, rule: 'E-KEY', line: ln });
+        const keyGm = ln.match(/^KEYSTONE\s*:\s*(?:D\d+\s*(?:--|\u2014|\u2013|-|:)\s*)?(STANDS|BROKEN|WITHDRAWN)\b/i);
+        out.push({
+          id: `Z${++seq}.1`,
+          seat: j.seat,
+          rule: 'E-KEY',
+          line: ln,
+          grade: keyGm ? keyGm[1].toUpperCase() : undefined,
+        });
       } else if (/^RESULT\s*:/i.test(ln)) {
-        out.push({ id: `R${++seq}.1`, seat: j.seat, rule: 'E-RES', line: ln });
+        const resGm = ln.match(/^RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b/i);
+        out.push({
+          id: `R${++seq}.1`,
+          seat: j.seat,
+          rule: 'E-RES',
+          line: ln,
+          grade: resGm ? resGm[1].replace(/\s+/g, ' ').toUpperCase() : undefined,
+        });
       } else if (/^P\d+\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||$))/i.test(ln)) {
         out.push({ id: `T${++seq}.1`, seat: j.seat, rule: 'E-TALLY', line: ln });
       }
@@ -1239,9 +1265,20 @@ export function runEnforcerAudit(
         missingIds.push(it.id);
         continue;
       }
-      let ecwHeld = false;
       let cureReason = hit.why;
-      if (hit.v === 'DISAGREE' && roundsText) {
+      // Wave P (`BUG-TS13-8`): suppress same-grade `DISAGREE` (e.g. Run 13 row 78061 where judge
+      // already graded `UNDERDETERMINED` and Enforcer wrote `DISAGREE -- RIGHT: UNDERDETERMINED`)
+      // before running downstream checks or queueing a redundant send-back.
+      let sameGradeHeld = false;
+      if (hit.v === 'DISAGREE') {
+        const sg = isSameGradeEnforcerDisagree(it.rule, it.grade, it.line, hit.right);
+        if (sg.suppress && sg.reason) {
+          sameGradeHeld = true;
+          cureReason = `${sg.reason}: ${hit.why}`;
+        }
+      }
+      let ecwHeld = false;
+      if (hit.v === 'DISAGREE' && !sameGradeHeld && roundsText) {
         const ecw = ecwGateCheck({
           rule: it.rule,
           enforcerRight: hit.right,
@@ -1260,6 +1297,7 @@ export function runEnforcerAudit(
       // DOES NOT FOLLOW`) is held and never pushed to Send-Back.
       let tallyVoteHeld = false;
       if (
+        !sameGradeHeld &&
         it.rule === 'E-TALLY' &&
         hit.v === 'DISAGREE' &&
         (/\bRIGHT\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)\b/i.test(hit.why) ||
@@ -1273,14 +1311,21 @@ export function runEnforcerAudit(
       // held (same fail-safe as pkgECW) and is never pushed to Send-Back; pkgES2 only rewrites rows whose
       // reason starts `ENFORCER DISAGREE`, so it cannot resurrect an E-4L hold.
       let e4lHeld = false;
-      if (hit.v === 'DISAGREE' && roundsText && !ecwHeld && !tallyVoteHeld && explicitItemIds.has(it.id)) {
+      if (
+        hit.v === 'DISAGREE' &&
+        roundsText &&
+        !sameGradeHeld &&
+        !ecwHeld &&
+        !tallyVoteHeld &&
+        explicitItemIds.has(it.id)
+      ) {
         const e4l = checkEnforcerFourLayerDisagree(hit.why, it.rule, roundsText, opts?.kjvMap || null);
         if (!e4l.ok) {
           e4lHeld = true;
           cureReason = `${e4l.reason}: ${hit.why}`;
         }
       }
-      const heldNow = ecwHeld || tallyVoteHeld || e4lHeld;
+      const heldNow = sameGradeHeld || ecwHeld || tallyVoteHeld || e4lHeld;
 
       // Exact Rev 49 UND.isUndBroken (`E-HOLD-UND`, `ASK 515`) & `pkgUNA` (`E-HOLD-UNA`) tagging
       const undMeta: { kind: 'E-HOLD-UND' | 'E-HOLD-UNA' } | undefined =
@@ -1707,6 +1752,9 @@ export const STALE_TAIL_NO_SUBJECT_NEGATION_RE = /\b(?:no|nothing)\s+(?:[\w-]+\s
 /** Wave L Item 7: spelled-out UNEXHIBITED/CONCEDED grade count on a CHAIN MARK line. */
 export const STALE_TAIL_GRADE_COUNT_RE =
   /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)\b/i;
+/** Wave P (`BUG-TS13-2`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute. */
+export const STALE_TAIL_ZERO_CONCEDED_PROSE_RE =
+  /\b(?:(?:premise|link|gap)\s+(?:is|was|remains)\s+counted(?:\s+as)?\s+(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above)\b/i;
 
 const STALE_TAIL_COUNT_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -1926,8 +1974,9 @@ export function syncPostSendBackJudgmentLines(
     const rGrade = rHeader[2].trim().replace(/\s+/g, ' ').toUpperCase();
 
     // 2. Stale collision RULING card contradicting COLLISION POINTS (incl. compound KEYSTONE cards via REV49-6,
-    //    Wave H `BUG-TS7-PKGRCD-2` optional `Collision `/`Pair ` prefix, and Wave N `BUG-TS12-2` optional `P<n>, ` prefix)
-    const colM = subj.match(/^(?:P\d+,\s*)?(?:(?:Collision|Pair)\s+)?(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    //    Wave H `BUG-TS7-PKGRCD-2` optional `Collision `/`Pair ` prefix, Wave N `BUG-TS12-2` optional `P<n>, ` prefix,
+    //    and Wave P `BUG-TS13-1` parenthesized `P<n> (D<i> vs C<j>)` headers on Run 13 seat 1403 L67/L72/L77/L82)
+    const colM = subj.match(/^(?:P\d+(?:,\s*|\s*\(\s*|\s+))?(?:(?:Collision|Pair)\s+)?(D\d+)\s+vs\.?\s+(C\d+)\b/i);
     if (colM && /\(PKGRCD\)/.test(rGrade) && !/\bBROKEN\b/.test(rGrade)) {
       const dId = colM[1].toUpperCase();
       const cId = colM[2].toUpperCase();
@@ -2041,16 +2090,23 @@ export function syncPostSendBackJudgmentLines(
         const cands: Array<'DEFENDER' | 'CHALLENGER'> = [];
         if (defCounted && !defCounted.has(pNum)) cands.push('DEFENDER');
         if (chalCounted && !chalCounted.has(pNum)) cands.push('CHALLENGER');
+        // Wave P (`BUG-TS13-6`): when `movedConcededSides` identifies the side(s) whose conceded
+        // count actually moved (e.g. Run 13 seat 1404 DEFENDER 1 -> 0 while CHALLENGER stayed 0 -> 0),
+        // prefer moved side(s) so an untouched opposite side never competes on a bare `Premise N` card.
+        const effectiveCands =
+          movedConcededSides.size > 0 && cands.some(s => movedConcededSides.has(s))
+            ? cands.filter(s => movedConcededSides.has(s))
+            : cands;
         const otherSideStillCounted =
-          cands.length === 1 &&
-          ((cands[0] === 'DEFENDER' && Boolean(chalCounted?.has(pNum))) ||
-            (cands[0] === 'CHALLENGER' && Boolean(defCounted?.has(pNum))));
-        if (cands.length > 0) {
+          effectiveCands.length === 1 &&
+          ((effectiveCands[0] === 'DEFENDER' && Boolean(chalCounted?.has(pNum))) ||
+            (effectiveCands[0] === 'CHALLENGER' && Boolean(defCounted?.has(pNum))));
+        if (effectiveCands.length > 0) {
           side = disambiguateBarePremiseCardSide(
             textLines,
             idx,
             pNum,
-            cands,
+            effectiveCands,
             null,
             otherSideStillCounted,
           );
@@ -2142,6 +2198,15 @@ export function syncPostSendBackJudgmentLines(
     }
   }
 
+  const sideHasAnyRemainingBrokenLink = (side: 'DEFENDER' | 'CHALLENGER'): boolean => {
+    const wantBroken = side === 'DEFENDER' ? 'DEFENDER LINK BROKEN' : 'CHALLENGER LINK BROKEN';
+    if (Object.values(finalPairGrades).some(gr => gr === wantBroken)) return true;
+    if (side === 'DEFENDER' && textLines.some(l => /^\s*[*_`]*D\d+\s*:\s*WITHDRAWN\b/i.test(l))) {
+      return true;
+    }
+    return false;
+  };
+
   // 3b. Wave K (`WALL-14925 P3`): mark stale link-failure tails on DEFENDER/CHALLENGER CHAIN MARK,
   //     KEYSTONE: D<n> -- STANDS, RULING -- KEYSTONE ... CLAIM:, and RESULT: lines when pkgRCD/send-back
   //     recompute cleared that link so it is no longer broken (preserving original judge prose verbatim).
@@ -2187,13 +2252,14 @@ export function syncPostSendBackJudgmentLines(
       /[.;]|--|\u2014|,\s*(?=(?:even\s+though|although|though|while|whereas|yet|but)\b)|\s+(?=even\s+though\b)/i,
     );
     for (const cl of clauses) {
-      // Wave L Item 7 (BUG-TS9-STALE-TAIL) + Wave M (BUG-TS11-GATE-STALE-LINES): catch noun-phrase
-      // failure tails (`D6's collision failure`) and whole-chain exclusion tails (`the chain is
-      // excluded at its collisions`, qwen4max 1397 L158) as well as `broken at its own collision` (L149).
+      // Wave L Item 7 (BUG-TS9-STALE-TAIL) + Wave M (BUG-TS11-GATE-STALE-LINES) + Wave P (BUG-TS13-2):
+      // catch noun-phrase failure tails (`D6's collision failure`), whole-chain exclusion tails
+      // (`the chain is excluded at its collisions`), adjective-modified collision tails
+      // (`fails at its textual collision`), and pressed-row failure tails (`fails at the pressed rows`).
       const hasWholeChainExcluded =
         /\b(?:(?:the\s+)?chain\s+is\s+)?excluded\s+at\s+(?:its|the)\s+collisions?\b/i.test(cl);
       const hasFailVerb =
-        /\b(?:breaks?(?:\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?)?|is\s+broken|broken\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|loses?\s+on|fails?\s+on|fit\s+fails?|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|proposed\s+proof\s+fails?)\b/i.test(
+        /\b(?:breaks?(?:\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?)?|is\s+broken|broken\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?|loses?\s+on|fails?\s+on|fit\s+fails?|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}(?:collisions?|pressed\s+rows?)|proposed\s+proof\s+fails?)\b/i.test(
           cl,
         ) ||
         hasWholeChainExcluded ||
@@ -2215,8 +2281,14 @@ export function syncPostSendBackJudgmentLines(
         checkLinkId(lm[1]);
       }
       // Also catch `"although its fit fails at the collision"`, `"but it fails on the meaning..."`,
-      // or `"even though its temporal reconciliation fails at collision P6"` when the link ID appeared in the preceding clause
-      if (staleRefs.length === 0 && /\b(?:its\s+fit\s+fails?|(?:it\s+)?fails?\s+on|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?|breaks?\s+at\s+(?:(?:its\s+own|its|the)\s+)?collisions?)\b/i.test(cl)) {
+      // `"even though its temporal reconciliation fails at collision P6"`, or
+      // `"even though its conclusion fails at the pressed rows"` when the link ID appeared in the preceding clause.
+      if (
+        staleRefs.length === 0 &&
+        /\b(?:its\s+fit\s+fails?|(?:it\s+)?fails?\s+on|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}(?:collisions?|pressed\s+rows?)|breaks?\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?)\b/i.test(
+          cl,
+        )
+      ) {
         const lineIds = [...clean.matchAll(/\b([DC]\d+)\b/gi)].map(m => m[1].toUpperCase());
         const filteredIds = lineIds.filter(id =>
           sideFilter === 'DEFENDER' ? id.startsWith('D') : sideFilter === 'CHALLENGER' ? id.startsWith('C') : true,
@@ -2231,39 +2303,48 @@ export function syncPostSendBackJudgmentLines(
       if (staleRefs.length === 0 && implicitLinkId) {
         checkLinkId(implicitLinkId);
       }
-      // Wave M (`BUG-TS11-GATE-STALE-LINES`): on CHAIN MARK lines asserting `"the chain is excluded
-      // at its collisions"` (`qwen4max 1397` L158), bind all cleared movedLinks on that side when
-      // no link on that side remains broken/withdrawn.
-      if (staleRefs.length === 0 && chainMarkSide && hasWholeChainExcluded) {
+      // Wave M (`BUG-TS11-GATE-STALE-LINES`) + Wave P (`BUG-TS13-2`): on CHAIN MARK lines asserting
+      // an un-numbered failure clause (e.g. `"the chain is excluded at its collisions"`, Run 11 seat 1397 L158,
+      // or `"though it fails at collision"`, Run 13 seat 1405 L113) without naming a specific link ID in the
+      // clause, bind all cleared movedLinks on that side strictly when recompute moved at least one link on
+      // that side AND 0 links on that side remain broken/withdrawn (`WALL-14956 N1`).
+      if (staleRefs.length === 0 && chainMarkSide && (hasWholeChainExcluded || !/\b[DC]\d+\b/i.test(cl))) {
         const sidePrefix = chainMarkSide === 'DEFENDER' ? 'D' : 'C';
         const sortedMoved = [...movedLinks]
           .filter(id => id.startsWith(sidePrefix))
           .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
-        const anySideStillBroken = sortedMoved.some(id => {
-          const g = getLinkActualGrade(id);
-          return sidePrefix === 'D'
-            ? g === 'DEFENDER LINK BROKEN' || g === 'WITHDRAWN'
-            : g === 'CHALLENGER LINK BROKEN';
-        });
-        if (!anySideStillBroken) {
+        if (sortedMoved.length > 0 && !sideHasAnyRemainingBrokenLink(chainMarkSide)) {
           for (const id of sortedMoved) checkLinkId(id);
         }
       }
     }
 
-    // Wave L Item 7: on a CHAIN MARK line, a spelled-out UNEXHIBITED/CONCEDED grade count that no
-    // longer matches that side's post-recompute CONCEDED LINKS count is stale (ergo 1392 L165
-    // `the four UNEXHIBITED grades` after recompute left 3). Only tagged when recompute actually moved
-    // a link on that side, so an unmoved judge self-contradiction is never stamped (WALL-14956 N1).
+    // Wave L Item 7 + Wave P (`BUG-TS13-2`): on a CHAIN MARK line, a spelled-out UNEXHIBITED/CONCEDED
+    // grade count that disagrees with that side's post-recompute CONCEDED LINKS count -- OR singular
+    // counted-premise prose (`"the house gap counted above"`, `"premise is counted unexhibited"`) when
+    // that side's conceded count is now 0 -- is stale. Strictly gated on recompute actually moving a link
+    // or conceded count on that side so an unmoved raw judge self-contradiction is never stamped (`WALL-14956 N1`).
     let staleCount: { actual: number } | null = null;
     if (chainMarkSide) {
       const cm = clean.match(STALE_TAIL_GRADE_COUNT_RE);
       const stated = cm ? staleTailWordToCount(cm[1]) : null;
       const actual = chainMarkSide === 'DEFENDER' ? defConcededTotal : chalConcededTotal;
       const sidePrefix = chainMarkSide === 'DEFENDER' ? 'D' : 'C';
-      const sideMoved = [...movedLinks].some(id => id.startsWith(sidePrefix));
+      const sideMoved =
+        [...movedLinks].some(id => id.startsWith(sidePrefix)) || movedConcededSides.has(chainMarkSide);
       if (stated !== null && actual !== null && stated !== actual && sideMoved) {
         staleCount = { actual };
+      } else if (actual === 0 && sideMoved) {
+        for (const cl of clauses) {
+          if (!STALE_TAIL_ZERO_CONCEDED_PROSE_RE.test(cl)) continue;
+          if (
+            /\b(?:not\s+counted|(?:no|zero|neither)\b[^.;\n]{0,30}\bcounted)\b/i.test(cl)
+          ) {
+            continue;
+          }
+          staleCount = { actual: 0 };
+          break;
+        }
       }
     }
 
@@ -2471,6 +2552,11 @@ export function syncPostSendBackJudgmentLines(
   const tallyCheck5c = parsedTally5c.present
     ? checkKTally(text, { allowMissingForLegacy: false })
     : null;
+  const hasSupersededTallyLine5c = textLines.some(l =>
+    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*P\d+\b[^\n]*\[superseded\s+original\s+(?:DEFENDER|CHALLENGER|SPLIT)\s+after\s+send-back\s+recompute/i.test(
+      l,
+    ),
+  );
   if (
     parsedTally5c.present &&
     (movedLinks.size > 0 ||
@@ -2480,6 +2566,7 @@ export function syncPostSendBackJudgmentLines(
       clauseSynced ||
       keystoneCardSynced ||
       retractedForced > 0 ||
+      hasSupersededTallyLine5c ||
       (tallyCheck5c && !tallyCheck5c.ok))
   ) {
     const pointToPair5c = new Map<string, string>();
@@ -2534,7 +2621,7 @@ export function syncPostSendBackJudgmentLines(
     };
 
     const pLineRe5c =
-      /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*P(\d+)\s*(?:\(\s*(D\d+\s+vs\.?\s+C\d+)\s*\))?\s*[*_`]*:\s*[*_`]*)(DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||\[|$))(.*)$/i;
+      /^(\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*P(\d+)\s*(?:\(\s*(D\d+\s+vs\.?\s+C\d+)\s*\))?\s*[*_`]*:\s*[*_`]*)(DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||\[|\r?$))([^\r\n]*)(\r?)$/i;
     let dCnt = 0;
     let cCnt = 0;
     let sCnt = 0;
@@ -2553,6 +2640,7 @@ export function syncPostSendBackJudgmentLines(
         : pointToPair5c.get(ptKey) || null;
       const curAward = pm[4].toUpperCase() as 'DEFENDER' | 'CHALLENGER' | 'SPLIT';
       const tail = pm[5] || '';
+      const cr = pm[6] || '';
       const resolvedGr = (pairKey ? gradeByPair5c.get(pairKey) : null) || gradeByPoint5c.get(ptKey) || null;
       const wantAward = pureAwardForGrade(resolvedGr) || curAward;
       if (wantAward !== curAward) {
@@ -2567,8 +2655,42 @@ export function syncPostSendBackJudgmentLines(
             : ` -- ${restNorm}`
           : '';
         textLines[i] =
-          `${prefix}${wantAward} -- [superseded original ${curAward} after send-back recompute (pkgRCD)]${restSuffix}`;
+          `${prefix}${wantAward} -- [superseded original ${curAward} after send-back recompute (pkgRCD)]${restSuffix}${cr}`;
         tallyChanged = true;
+      }
+      // Wave P (`BUG-TS13-2` extension): when a recomputed `P<n>` line is now non-broken
+      // (`UNDERDETERMINED` / `STANDS`) and its `BASIS:` clause still asserts a link break or
+      // `FORCED line` (Run 13 seats 1403 L60-64, 1404 L88, 1405 L57-62), append a trailing
+      // superseded note idempotently while preserving `-- BASIS: <original>` verbatim.
+      if (resolvedGr === 'UNDERDETERMINED' || resolvedGr === 'STANDS') {
+        const pairParts = pairKey ? pairKey.split(/\s+VS\s+/i) : [];
+        const pLineMoved =
+          wantAward !== curAward ||
+          /\[superseded\s+original\s+(?:DEFENDER|CHALLENGER|SPLIT)\s+after\s+send-back\s+recompute/i.test(
+            textLines[i],
+          ) ||
+          pairParts.some(id => movedLinks.has(id.toUpperCase()));
+        if (pLineMoved && !/\[superseded\s+after\s+send-back\s+recompute/i.test(textLines[i])) {
+          const lineNoCr = textLines[i].replace(/\r$/, '');
+          const basisM = lineNoCr.match(
+            /(?:--|\u2014|\u2013)\s*[*_`]*BASIS[*_`]*\s*:\s*([\s\S]+)$/i,
+          );
+          if (basisM) {
+            const basisBody = basisM[1];
+            const saysBroken =
+              /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|(?:[DC]\d+|link)\s+(?:is|was|graded)\s+(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+)?broken|with\s+a\s+FORCED\s+line)\b/i.test(
+                basisBody,
+              );
+            const negatedBroken =
+              /\b(?:no\s+link\s+(?:is\s+)?broken|not\s+broken|neither\b[^.;\n]*\bbroken)\b/i.test(basisBody);
+            if (saysBroken && !negatedBroken) {
+              const pairDisp = pairKey ? pairKey.replace(/\s+VS\s+/i, ' vs ') : ptKey;
+              textLines[i] =
+                `${lineNoCr.trimEnd()} [superseded after send-back recompute (pkgRCD): ${pairDisp} is now ${resolvedGr}]${cr}`;
+              tallyChanged = true;
+            }
+          }
+        }
       }
       if (wantAward === 'DEFENDER') dCnt++;
       else if (wantAward === 'CHALLENGER') cCnt++;
@@ -2747,8 +2869,37 @@ export function syncPostSendBackJudgmentLines(
     }
   }
 
-  if (derivedVerdict) {
-    const openRes = syncOpeningVerdictProse(text, opts?.origVerdict || null, derivedVerdict);
+  // Wave P (`BUG-TS13-3`): also derive `effectiveOpeningVerdict` when a judgment omits a `CLAUSE:`
+  // line (e.g. Run 13 seat 1405) so an already-superseded or post-send-back `VERDICT SUMMARY: PARTIAL`
+  // line updates to `HELD` cleanly after `E-GATE` moves `DEFENSE STANDING: COLLAPSED -> SELF-SUPPORTED`.
+  const hasSupersededOpeningSummary =
+    /^\s*[*_`]*VERDICT\s+SUMMARY\s*:\s*[*_`]*(?:HELD|BROKEN|PARTIAL)\b[^\n]*\(\s*superseded\s+original\b/im.test(
+      text,
+    );
+  const effectiveOpeningVerdict: 'BROKEN' | 'PARTIAL' | 'HELD' | null =
+    derivedVerdict ||
+    ((movedLinks.size > 0 ||
+      movedConcededSides.size > 0 ||
+      standingSynced ||
+      resultSynced ||
+      keystoneCardSynced ||
+      retractedForced > 0 ||
+      Boolean(opts?.origVerdict) ||
+      hasSupersededOpeningSummary) &&
+    (Object.keys(finalPairGrades).length > 0 || Boolean(defStand))
+      ? actualDefBroken > 0 || keyState === 'WITHDRAWN'
+        ? 'BROKEN'
+        : actualWithdrawn > 0 || defStand === 'COLLAPSED'
+          ? 'PARTIAL'
+          : 'HELD'
+      : null);
+
+  if (effectiveOpeningVerdict) {
+    const openRes = syncOpeningVerdictProse(
+      text,
+      opts?.origVerdict || null,
+      effectiveOpeningVerdict,
+    );
     if (openRes.changed) {
       text = openRes.text;
       openingSynced = true;

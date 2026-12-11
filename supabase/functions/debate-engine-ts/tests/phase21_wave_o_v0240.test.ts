@@ -105,16 +105,16 @@ const SAMPLE_L2_SHEET = '[L2] SHEET -- sample lexicon entries.';
 // WO-0: Version, /health, 44/44 Vercel Mirror Parity, and Hygiene Locks
 // ============================================================================
 
-test('WO-0: SERVICE_VERSION === 0.24.0, /api/debate/health 200 OK, 44/44 mirror byte-identical, clean hygiene', async () => {
-  assert.equal(SERVICE_VERSION, '0.24.0');
+test('WO-0: SERVICE_VERSION >= 0.24.0, /api/debate/health 200 OK, 44/44 mirror byte-identical, clean hygiene', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:2[4-9]|[3-9]\d+)\.\d+$/);
 
   const req = new Request('https://truth-app-dashboard.vercel.app/api/debate/health', { method: 'GET' });
   const resp = await handleRequest(req);
   assert.equal(resp.status, 200);
   const health = (await resp.json()) as { ok: boolean; service_version: string; engine_sha: string };
   assert.equal(health.ok, true);
-  assert.equal(health.service_version, '0.24.0');
-  assert.equal(resp.headers.get('x-service-version'), '0.24.0');
+  assert.equal(health.service_version, SERVICE_VERSION);
+  assert.equal(resp.headers.get('x-service-version'), SERVICE_VERSION);
 
   // 44/44 canonical runtime TS vs Vercel mirror byte-for-byte parity
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);

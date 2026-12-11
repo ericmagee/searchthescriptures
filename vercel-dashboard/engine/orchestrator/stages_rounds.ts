@@ -2462,6 +2462,39 @@ export function auditSynthesisChecksSK(
       .trim();
   const defLow = normSynthQuote(defRaw);
   const chalLow = normSynthQuote(chalRaw);
+  // Wave P (`BUG-TS13-4` `S-J` ellipsis extension): support Unicode `...` / `\u2026` splits inside
+  // synthesis quotes (e.g. Run 13 `SYN L36` `"60 verses ... 33 narrate ... the act is told in 21 and left untold in 12"`)
+  // by verifying that every normalized non-empty segment appears in order within a bounded span.
+  const synthQuoteInCorpus = (qRaw: string, corpusLow: string): boolean => {
+    const ql = normSynthQuote(qRaw).slice(0, 48).replace(/[.,;:!?]+$/g, '').trim();
+    if (ql && corpusLow.includes(ql)) return true;
+    if (!/\u2026|\.{3}|\.\s+\.\s+\./.test(qRaw)) return false;
+    const segs = qRaw
+      .split(/\s*(?:\u2026|\.{3}|\.\s+\.\s+\.)\s*/)
+      .map(part => normSynthQuote(part).replace(/[.,;:!?]+$/g, '').trim())
+      .filter(s => s.length >= 2);
+    if (segs.length < 2) return false;
+    const totalLen = segs.reduce((acc, s) => acc + s.length, 0);
+    if (totalLen < 12) return false;
+    let searchFrom = 0;
+    while (searchFrom < corpusLow.length) {
+      const startPos = corpusLow.indexOf(segs[0], searchFrom);
+      if (startPos < 0) return false;
+      let cursor = startPos + segs[0].length;
+      let allMatched = true;
+      for (let k = 1; k < segs.length; k++) {
+        const nextPos = corpusLow.indexOf(segs[k], cursor);
+        if (nextPos < 0 || nextPos - cursor > 500) {
+          allMatched = false;
+          break;
+        }
+        cursor = nextPos + segs[k].length;
+      }
+      if (allMatched) return true;
+      searchFrom = startPos + 1;
+    }
+    return false;
+  };
   const stripObjectSideRe =
     /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|against|by|from|in|of|to)\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b/gi;
   const verseBeforeQuoteRe = /\b\d+:\d+\s*[:,-]?\s*$/;
@@ -2472,6 +2505,8 @@ export function auditSynthesisChecksSK(
   const speakerVerbRe =
     /\b(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b[^.\n]{0,45}\b(?:said|says|wrote|writes|claimed|claims|answered|answers|quoted|quotes|asserted|asserts|stated|states|replied|replies|argued|argues|formulation|own\s+r[1-4])\b/i;
   // Split a synthesis line into sentence spans without breaking inside quotation marks.
+  // Wave P (`BUG-TS13-4`): also split sentences ending inside closing quotes (`begetter." Defender,`,
+  // Run 13 `SYN L51`) so two-sentence lines stay separated cleanly.
   const splitSentencesWithOffsets = (line: string): Array<{ start: number; end: number; text: string }> => {
     const out: Array<{ start: number; end: number; text: string }> = [];
     let inQuote = false;
@@ -2479,7 +2514,21 @@ export function auditSynthesisChecksSK(
     for (let i = 0; i < line.length; i++) {
       const ch = line[i];
       if (ch === '"' || ch === '\u201c' || ch === '\u201d') {
-        inQuote = !inQuote;
+        const wasInQuote = inQuote;
+        inQuote = ch === '\u201c' ? true : ch === '\u201d' ? false : !inQuote;
+        if (wasInQuote && !inQuote && i > 0 && (line[i - 1] === '.' || line[i - 1] === '!' || line[i - 1] === '?')) {
+          let j = i + 1;
+          while (j < line.length && (line[j] === '*' || line[j] === ')')) j++;
+          if (j < line.length && /\s/.test(line[j])) {
+            let k = j;
+            while (k < line.length && /\s/.test(line[k])) k++;
+            if (k < line.length && /[A-Z*\[(#"\u201c]/.test(line[k])) {
+              out.push({ start, end: j, text: line.slice(start, j) });
+              start = k;
+              i = k - 1;
+            }
+          }
+        }
         continue;
       }
       if (!inQuote && (ch === '.' || ch === '!' || ch === '?')) {
@@ -2496,6 +2545,8 @@ export function auditSynthesisChecksSK(
     if (start < line.length) out.push({ start, end: line.length, text: line.slice(start) });
     return out.length ? out : [{ start: 0, end: line.length, text: line }];
   };
+  const stripObjectRoundTagRe =
+    /\b(?:against|rebut(?:ted|s|ting)?|answer(?:ed|s|ing)?|challeng(?:ed|es|ing)?|directed\s+against|targeting)\s+\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]/gi;
   let currentSectionSide: 'DEFENDER' | 'CHALLENGER' | null = null;
   for (const l of lines) {
     const hm = l.match(/^\s*#{2,4}\s+(.+)$/);
@@ -2522,9 +2573,8 @@ export function auditSynthesisChecksSK(
     for (const qm of l.matchAll(/["\u201c]([^"\u201d\n]+)["\u201d]/g)) {
       const q = qm[1].trim();
       if (q.length < 24 || q.length > 140) continue;
-      const ql = normSynthQuote(q).slice(0, 48).replace(/[.,;:!?]+$/g, '').trim();
-      const inD = defLow.includes(ql);
-      const inC = chalLow.includes(ql);
+      const inD = synthQuoteInCorpus(q, defLow);
+      const inC = synthQuoteInCorpus(q, chalLow);
       const qIdx = typeof qm.index === 'number' ? qm.index : 0;
       const qEnd = qIdx + qm[0].length;
       const sent = sentences.find(s => qIdx >= s.start && qIdx < s.end) || { start: 0, end: l.length, text: l };
@@ -2534,12 +2584,14 @@ export function auditSynthesisChecksSK(
       const sChal =
         /\bchalleng(?:er|e)\b/i.test(sentForSide) &&
         !/\bno\s+(?:item|press)\b[^.\n]{0,30}\bchallenger\b/i.test(sent.text);
-      // Wave N (`BUG-TS12-4` / `BUG-TS9-SI-FP` residual): check nearest preceding explicit round tag
-      // (`[CR1-4]` -> DEFENDER, `[DR1-4]` -> CHALLENGER) before falling back to `bulletSide` /
-      // `currentSectionSide` so Defender `[CR3]`/`[CR4]` quotes inside Challenger `- **C<n>**`
-      // bullets (Run 12 `SYN L42, L46, L47`) never produce false `S-I` warnings.
+      // Wave N (`BUG-TS12-4` / `BUG-TS9-SI-FP` residual) + Wave P (`BUG-TS13-4`):
+      // Check nearest preceding subject-position round tag (`[CR1-4]` -> DEFENDER, `[DR1-4]` -> CHALLENGER),
+      // stripping object-position round tags (`against [DR3]`, `answering [DR3]`, Run 13 `SYN L53`) so
+      // target rounds never override the subject round (`**What [CR4] answered.** ... against [DR3]`).
       const nearestRoundTagSide = (seg: string): 'DEFENDER' | 'CHALLENGER' | null => {
-        const cleaned = seg.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
+        const cleaned = seg
+          .replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ')
+          .replace(stripObjectRoundTagRe, ' ');
         let last: 'DEFENDER' | 'CHALLENGER' | null = null;
         for (const tm of cleaned.matchAll(/\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]/gi)) {
           last = /^CR$/i.test(tm[1]) ? 'DEFENDER' : 'CHALLENGER';
@@ -2548,18 +2600,23 @@ export function auditSynthesisChecksSK(
       };
       const beforeInSent = l.slice(sent.start, qIdx);
       const sentRoundTagSide = nearestRoundTagSide(beforeInSent);
+      const linePrecedingRoundTagSide =
+        sent.start > 0 ? nearestRoundTagSide(l.slice(0, sent.start)) : null;
       const sentSide: 'DEFENDER' | 'CHALLENGER' | null =
         sDef && !sChal
           ? 'DEFENDER'
           : sChal && !sDef
             ? 'CHALLENGER'
             : !sDef && !sChal
-              ? sentRoundTagSide || bulletSide || currentSectionSide
+              ? sentRoundTagSide || linePrecedingRoundTagSide || bulletSide || currentSectionSide
               : sentRoundTagSide;
 
-      // Determine quote-local attribution: a quote immediately introduced by a KJV verse reference
-      // (or immediately followed by `(Book Ch:V)`) with no speaker verb in its local clause is a
-      // direct scripture citation rather than a wrong-side prose attribution.
+      // Determine quote-local attribution: mask quoted spans across the full sentence prefix
+      // starting at `sent.start` BEFORE slicing the local clause so `qIdx - 140` can never cut
+      // mid-quote and invert `"` parity (Run 13 `SYN L51`).
+      const unquotedBeforeInSent = beforeInSent.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
+      const unquotedLocalClause =
+        unquotedBeforeInSent.split(/(?:\.\s+|;\s+|\|\s+|\[L[1-4]\])/).pop() || unquotedBeforeInSent;
       const beforeQuote = l.slice(Math.max(sent.start, qIdx - 140), qIdx);
       const afterQuote = l.slice(qEnd, Math.min(l.length, qEnd + 60));
       const localClause = beforeQuote.split(/(?:\.["\u201d]?\s+|;\s+|\|\s+|\[L[1-4]\])/).pop() || beforeQuote;
@@ -2567,19 +2624,31 @@ export function auditSynthesisChecksSK(
         (verseBeforeQuoteRe.test(localClause) ||
           verseAfterQuoteRe.test(afterQuote) ||
           quoteStartsWithVerseRefRe.test(q)) &&
-        !speakerVerbRe.test(localClause);
-      const directOwnerMatch = localClause.match(directRoundOwnerRe);
+        !speakerVerbRe.test(unquotedLocalClause);
+      const directOwnerMatch = unquotedLocalClause.match(directRoundOwnerRe);
       const directOwnerSide: 'DEFENDER' | 'CHALLENGER' | null = directOwnerMatch
         ? /^defen/i.test(directOwnerMatch[1])
           ? 'DEFENDER'
           : 'CHALLENGER'
         : null;
-      const clauseForSide = localClause.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ').replace(stripObjectSideRe, ' ');
+      // Wave P (`BUG-TS13-4`): explicit inline round tag immediately following the quote
+      // (e.g. `("the withholding the account states is from the taking to the birth," [CR4])`,
+      // Run 13 `SYN L69`), excluding `; [DR1] "..."` next-quote introductions (`SYN L12`).
+      const trailingRoundTagMatch = afterQuote.match(
+        /^\s*(?:(?:,|--|\u2014|\u2013)\s*)?(?:\(\s*)?\[\s*(CR|DR)\s*[1-4]\b[^\]]*\](?!\s*["\u201c])/i,
+      );
+      const trailingRoundTagSide: 'DEFENDER' | 'CHALLENGER' | null = trailingRoundTagMatch
+        ? /^CR$/i.test(trailingRoundTagMatch[1])
+          ? 'DEFENDER'
+          : 'CHALLENGER'
+        : null;
+      const clauseForSide = unquotedLocalClause.replace(stripObjectSideRe, ' ');
       const cDef = /\bdefen(?:der|se)\b/i.test(clauseForSide);
       const cChal = /\bchalleng(?:er|e)\b/i.test(clauseForSide);
-      const localRoundTagSide = nearestRoundTagSide(localClause);
+      const localRoundTagSide = nearestRoundTagSide(unquotedLocalClause);
       const effectiveSide: 'DEFENDER' | 'CHALLENGER' | null =
         directOwnerSide ??
+        trailingRoundTagSide ??
         (cDef && !cChal
           ? 'DEFENDER'
           : cChal && !cDef
@@ -3191,6 +3260,21 @@ export function scanAndVerifyCitations(
           continue;
         }
         const gap = m[5] || '';
+        // Wave P (`BUG-TS13-7`): never let a parenthesized reverse citation belonging to a
+        // preceding quote (`"quote1" (Ref1), "quote2" (Ref2)`, Run 13 `d4.txt L875, L881, L885`)
+        // bridge across `), ` into `"quote2"`, misassigning Ref1 to `"quote2"` and blocking
+        // `REVERSE_CITE_RE` from pairing `"quote2"` with `(Ref2)`.
+        const beforeRef = scanLine.slice(0, m.index);
+        const closeParenRel = gap.indexOf(')');
+        const isParenthesizedReverseCite =
+          closeParenRel >= 0 &&
+          !gap.slice(0, closeParenRel).includes('(') &&
+          /["\u201d][ \t]*\**[ \t]*\([^()\n]{0,80}$/.test(beforeRef);
+        if (isParenthesizedReverseCite) {
+          const gapStart = openQuoteIdx - gap.length;
+          FORWARD_CITE_RE.lastIndex = gapStart + closeParenRel + 1;
+          continue;
+        }
         const citeForm = isValidCiteGap(gap);
         const book = normBookName(m[1]);
         const ch = Number(m[2]);

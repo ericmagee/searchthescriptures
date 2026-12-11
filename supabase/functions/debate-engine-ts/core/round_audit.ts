@@ -627,12 +627,21 @@ function extractL2StrongGlossQuotesFromLine(
 
     const tail = seg.slice(afterTagStart);
 
-    // Locate the gloss quote bound to this Strong's tag before the next Strong's tag.
+    // Locate the gloss quote bound to this Strong's tag before the next Strong's tag or
+    // layer/citation boundary (`|`, `[L1]`/`[L3]`/`[L4]`, or a new clause `; Book ch:v` / `-- Book ch:v`,
+    // Wave P `BUG-TS13-5`: Run 13 `[DR2]` `ginosko (G1097) (to know) | [L3] Genesis 4:1: "..."`,
+    // while keeping inline `, at Matthew 1:18: "..."` gloss locators intact).
     // Prefer an explicit gloss introducer (`:`, `=`, `means`, `meaning`, `glossed`) before the quote;
     // otherwise allow an immediate quote after `(G1234)` (e.g. `G4905 ("...")` or `G4905, "..."`)
     // provided no verse reference (`ch:v`) sits uncolonized between the tag and the quote.
-    const nextTagRel = tail.search(/\b[GH]0*\d{1,5}\b/);
-    const searchWindow = nextTagRel >= 0 ? tail.slice(0, nextTagRel) : tail;
+    const boundaryRel = tail.search(
+      /\b[GH]0*\d{1,5}\b|\||\[L[134]\]|(?:;|--|\u2014)\s*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}\b/i,
+    );
+    const searchWindow = boundaryRel >= 0 ? tail.slice(0, boundaryRel) : tail;
+    // Wave P (`BUG-TS13-5` CR1 `G2596/G4561` joint tag): when this tag is the trailing member of a
+    // compound multi-tag phrase (`G2596/G4561`, `G2596+G4561`), a bare weak quote like
+    // `, "according to the flesh,"` translates the combined phrase rather than the second tag alone.
+    const isCompoundTrailingTag = /[GH]0*\d{1,5}\s*[/+]\s*$/i.test(seg.slice(0, m.index));
 
     let openRel = -1;
     let isWeakDirectQuote = false;
@@ -666,15 +675,18 @@ function extractL2StrongGlossQuotesFromLine(
       const span = extractQuotedSpanAt(seg, afterTagStart + openRel);
       if (span) {
         const q = span.quote.trim();
-        // Wave H (`BUG-TS7-L2BIND`): when no explicit gloss introducer (`:`, `=`, `means`, etc.)
-        // preceded the quote, skip KJV verse quotes immediately followed by a verse locator
-        // (e.g. `[L2] aner (G435), "Joseph her husband" at Matthew 1:19` or `"... " (Matthew 1:19)`).
+        // Wave H (`BUG-TS7-L2BIND`) + Wave P (`BUG-TS13-5` CR1 `G2596/G4561`): when no explicit
+        // gloss introducer (`:`, `=`, `means`, etc.) preceded the quote, skip KJV verse phrases
+        // followed by a verse locator (`[L2] aner (G435), "Joseph her husband" at Matthew 1:19`,
+        // `kata sarka (G2596/G4561), "according to the flesh," stands at Romans 1:3`) or shared
+        // multi-word phrases trailing a compound `Gxxxx/Gyyyy` tag.
         const afterClose = seg.slice(span.endIdx, span.endIdx + 64);
         const isAdjacentKjvQuote =
           isWeakDirectQuote &&
-          /^\s*(?:(?:at|in|from|of)\s+|\(\s*)[1-3]?\s*[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+\b/.test(
-            afterClose,
-          );
+          (isCompoundTrailingTag ||
+            /^\s*(?:(?:(?:stands?|appears?|occurs?|is|used|found|reads?)\s+)?(?:at|in|from|of)\s+|\(\s*)[1-3]?\s*[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+\b/i.test(
+              afterClose,
+            ));
         if (q.length >= 3 && !L2_GLOSS_GRAMMAR_ONLY_RE.test(q) && !isAdjacentKjvQuote) {
           out.push({ strong, word, quoted: q });
         }

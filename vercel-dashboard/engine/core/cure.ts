@@ -2706,6 +2706,22 @@ export function mlsCure(
       trial_only_retraction: trialOnly && !hasLive,
     };
   }
+  // Wave P (`BUG-TS13-9` row 77980, tightened v2 `DEF-WP-1`): never stamp `CURED: companion verse
+  // cited` when the judge's cure reply explicitly refuses/declines to supply an out-of-record
+  // companion verse (e.g. `"Matthew 1:22 was not quoted in any debate round, so I cannot supply it
+  // as evidence"`), while NEVER false-failing valid in-record cures that quote the companion verse
+  // and say e.g. `"supplies no ground to reverse"` or `"was not quoted in my initial line"`.
+  const ksuRefusalRe =
+    /\b(?:(?:was\s+|were\s+)?not\s+(?:quoted|cited|laid|exhibited)\s+in\s+(?:any|the)\s+(?:debate\s+)?(?:rounds?|record|transcript)|(?:cannot|will\s+not|refus(?:e|es|ed|ing)\s+to|declin(?:e|es|ed|ing)\s+to)\s+(?:supply|cite|add|import|use|quote|introduce)\s+(?:it|them|that\s+verse|the\s+(?:missing\s+|unexhibited\s+)?companion\s+verse)|unexhibited\s+companion\s+verse|missing\s+companion\s+verse\s+is\s+not\s+evidence)\b/i;
+  const isKsuRefusal = (rule === 'K-SU' || rule === 'K-SU-AC') && ksuRefusalRe.test(matching);
+  if (isKsuRefusal) {
+    return {
+      st: 'UNCURED',
+      why: enfTrialWhy(item, `${rule} reply declined/refused companion verse instead of citing it`),
+      line: matching,
+      retracted: false,
+    };
+  }
   if ((rule === 'K-SU' || rule === 'K-SU-AC') && Array.isArray(opts?.sentenceUnits) && opts!.sentenceUnits!.length > 0) {
     const itemContext = `${String(item?.line || '')} ${String(item?.why || '')}`;
     const scopedUnits = itemContext.trim()

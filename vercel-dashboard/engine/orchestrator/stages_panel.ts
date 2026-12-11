@@ -2,6 +2,7 @@ import { CURE_CALL_TIMEOUT_MS, DIRECT_CALL_TIMEOUT_MS } from '../core/contracts.
 import {
   buildCureCacheKey,
   filterCurePromptItems,
+  hasKsuCompanionInRound,
   isSoftCureQuestion,
   type CureRuleItemLike,
   type KsuSentenceUnit,
@@ -313,8 +314,23 @@ export function buildSentenceUnitsFromVerseSheets(
     units.push({ b, c, v1, v2, a, z });
   };
 
+  const allRoundText = rounds ? Object.values(rounds).filter(Boolean).join('\n') : '';
+  const hasRoundFilter = allRoundText.trim().length > 0;
+  const verseTextMap: Record<string, string> | null = hasRoundFilter ? {} : null;
+  if (verseTextMap) {
+    for (const r of index.values()) verseTextMap[`${r.b}|${r.c}|${r.v}`] = r.text;
+  }
+  // Wave P (`BUG-TS13-9`): when debate rounds are provided, never emit a K-SU sentence unit
+  // demanding a companion verse (e.g. Matthew 1:22) that was never cited or quoted in ANY round.
+  const isVerseInDebateRounds = (b: string, c: number, v: number): boolean => {
+    if (!hasRoundFilter) return true;
+    const probe: KsuSentenceUnit = { b, c, v1: -1, v2: -1, a: v, z: v };
+    return hasKsuCompanionInRound(allRoundText, probe, verseTextMap);
+  };
+
   // Exact mlsUnit punctuation walk across chapter verses (max span 6 verses)
   for (const row of index.values()) {
+    if (hasRoundFilter && !isVerseInDebateRounds(row.b, row.c, row.v)) continue;
     let a = row.v;
     let back = 0;
     while (back < 5) {
@@ -336,6 +352,10 @@ export function buildSentenceUnitsFromVerseSheets(
       if (!index.has(`${row.b}|${row.c}|${z + 1}`)) break;
       z++;
       fwd++;
+    }
+    if (hasRoundFilter) {
+      while (a < row.v && !isVerseInDebateRounds(row.b, row.c, a)) a++;
+      while (z > row.v && !isVerseInDebateRounds(row.b, row.c, z)) z--;
     }
     if (a < row.v || z > row.v) {
       pushUnit(row.b, row.c, row.v, row.v, a, z);
