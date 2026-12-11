@@ -1189,3 +1189,72 @@ Hebrew or Greek of that 1 scripture from L1, L3 is supporting scripture.
 
 THIS needs to be fixed.... and debate reran.   prompts for debators, judges and enforcers needs to be adjusted with this understanding
 ```
+
+## 2026-12-11 05:33:37 CST | Confirming Four-Layer Prompt & Enforcement Correction and Rerun Order (`md_notes_hermes_rulings id = 41`)
+```text
+okay, I'm glad we identified that oversight.  please correct and rerun the debate.  i think that will have a positive impact.
+```
+
+## 2026-12-11 05:45:00 CST | Z.AI GLM Payment Resolution Notice
+```text
+GLM payment issue resolved
+```
+
+## 2026-12-11 05:50:13 CST | Explicit Approval of All Run 15 AAR Suggested Improvements / Wave R `v0.27.0` (`md_notes_hermes_rulings id = 42`)
+```text
+all suggested improvement approved.
+```
+
+## 2026-12-11 05:54:57 CST & 06:00:54 CST | Enforcer Copy 2 & Failover 7-Seat Priority Roster (`md_notes_hermes_rulings id = 43`)
+```text
+can we use amazon Ergo as the secordary backup for Enforcer copy 2 ... and make Grok 4.7 the 3rd option?
+```
+```text
+also add to Enforcer copy 2:  Meta Muse Spark, qwen 4, minimax 4 ... place grok last on the list.
+```
+
+## 2026-12-11 06:15 CST & 06:23 CST | Follow the Precepts Chapter 2 ("The Four Layers") Sync Notice (`kb_book_chapters id = 3`, `md5 f29b110b`)
+```text
+I'm working with Claude now to update chapter 2 from the book ... so that we are all update and sync'd to 1 understanding.
+```
+```text
+chapter is how update .. please review with the team
+```
+
+## 2026-12-11 08:15:10 CST | Option 1 Approval on `WALL-15228` Team Note `N4` (Round 4 `Matthew 1:23` / `Isaiah 7:14` Split; `md_notes_hermes_rulings id = 45`, `v0.27.1`)
+```text
+1
+```
+
+## 2026-12-11 08:17:22 CST | Option 1 Confirmation Unifying 7-Seat Priority Order Across Both Primary Enforcer & Copy 2 (`md_notes_hermes_rulings id = 46`, `v0.27.1` + `WALL-15230`)
+```text
+1
+```
+
+## 2026-12-11 09:50:16 CST | Approval of All 5 Suggested Process Improvements (`md_notes_hermes_rulings id = 47`: 4-Point Pre-Submission Audit, `verify_ts_engine.mjs`, `preflight_providers.mjs`, `dump_run_audit.py`, Staggered 10-Min Wall Checks)
+```text
+i approve all suggested improvements
+```
+
+## 2026-12-11 10:57:43 CST | Swap MiniMax M4 with Meta Muse Spark 1.3 as Debate Oracle Defender (`md_notes_hermes_rulings id = 48`)
+```text
+swap with must spark 1.3
+```
+```text
+muse spark 1.3
+```
+
+## 2026-12-11 12:38:25 CST | Approval of `v0.27.3` Omitting Unsupported Bedrock `temperature` Field for Amazon Ergo 1.0 (`md_notes_hermes_rulings id = 49`)
+```text
+set as the documentation require
+```
+
+## 2026-12-11 14:27:36 CST | Approval of `v0.27.4` (11-Min Reserve Timeout) & Switch Debate Oracle Defender to Opus 5.5 (`md_notes_hermes_rulings id = 50`)
+```text
+option 1.  Switch the Oracle to Opus 5.5
+```
+
+## 2026-12-11 14:39 CST | Confirm Primary Judge Panel (`Qwen 4 Max`, `GPT-6.1 Sol`, `GPT-6.1 Terra`) for Live TS Run 16
+```text
+let's go with Already on the Primary Panel
+```
