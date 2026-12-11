@@ -30,10 +30,10 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
 
 const JUDGE_EXCLUDED_SEATS = new Set(['qwen', 'deepseek', 'mimo']);
 const SYNTHESIS_SEAT_NAME = 'deepseek_debate';
-/** Live ASK 608 primary Enforcer priority roster (`['sol62', 'grok', 'neon']`, unchanged). */
-export const PRIMARY_ENFORCER_ROSTER = ['sol62', 'grok', 'neon'] as const;
-/** Wave R v2 (operator 05:54/06:00 CST; WALL-15223 FIX 4): Enforcer Copy 2 and failover priority roster (`grok` last). */
-export const BACKUP_ENFORCER_ROSTER = ['sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'] as const;
+/** Wave R v0.27.1 (operator 05:54/06:00/08:17 CST; WALL-15230 Option 1): unified Enforcer primary, Copy 2, and failover priority roster (`grok` last). */
+export const PRIMARY_ENFORCER_ROSTER = ['sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'] as const;
+/** Wave R v0.27.1 (operator 05:54/06:00/08:17 CST; WALL-15230 Option 1): Enforcer Copy 2 and failover priority roster (`grok` last). */
+export const BACKUP_ENFORCER_ROSTER = PRIMARY_ENFORCER_ROSTER;
 const DEBATER_SEAT_ALIAS: Readonly<Record<string, string>> = {
   claude: 'claude_synthesis',
   deepseek: 'deepseek_debate',
@@ -555,7 +555,8 @@ function pickPanelWithFamilyDiversity(
 /**
  * Stage 4 (`RESOLVE_SEATS`): enforces `BB-6993` (no judge shares a debater family unless
  * both debaters are `anthropic`), `ASK 601` (no judge shares a debater model), `ASK 608`
- * (enforcer roster `['sol62','grok','neon']` + `enforcer2`), live `jfl_move` ordering,
+ * (unified v0.27.1 enforcer roster `['sol62','ergo','spark','qwen4max','minimax4','neon','grok']`
+ * for primary `enforcer`, post-panel `enforcer2`, and failover), live `jfl_move` ordering,
  * explicit configured `panelSet` priority (honoring same-family explicit panel seats such
  * as Roster v18 `[sol, qwen4max, chatgpt]`), one-per-family diversity when filling remaining
  * slots from alternates, and `deepseek_debate` synthesis resolution.
@@ -614,7 +615,7 @@ export function stageResolveSeats(cp: DebateCheckpoint): DebateCheckpoint {
 
   const bySeat = new Map(catalog.map(m => [m.seat, m]));
 
-  // Live ASK 608 primary enforcer selection (Resolve Seats L24): strictly `PRIMARY_ENFORCER_ROSTER` (`['sol62','grok','neon']`) non-debating; fail closed!
+  // Live ASK 608 primary enforcer selection (Resolve Seats L24; WALL-15230 Option 1): unified 7-seat `PRIMARY_ENFORCER_ROSTER` non-debating; fail closed!
   let enforcer: ModelSeatConfig | null = null;
   const enfReasons: string[] = [];
   for (const seatName of PRIMARY_ENFORCER_ROSTER) {

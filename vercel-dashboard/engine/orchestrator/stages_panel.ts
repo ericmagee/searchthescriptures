@@ -422,10 +422,10 @@ export function buildSentenceUnitsFromVerseSheets(
 }
 
 /**
- * Resolves the ASK 608 enforcer failover chain (`primary [from PRIMARY_ENFORCER_ROSTER] ->
- * enforcer2 [from BACKUP_ENFORCER_ROSTER] -> remaining BACKUP_ENFORCER_ROSTER`),
+ * Resolves the ASK 608 enforcer failover chain (`primary -> enforcer2 -> remaining BACKUP_ENFORCER_ROSTER`),
+ * using the unified 7-seat roster `['sol62','ergo','spark','qwen4max','minimax4','neon','grok']`,
  * excluding any debater model or family (unless both debaters are Anthropic) AND skipping any seat
- * currently seated as a primary/active panel judge (Wave R v2 operator 05:54/06:00 CST; WALL-15223 FIX 4).
+ * currently seated as a primary/active panel judge (Wave R v0.27.1; operator 05:54/06:00/08:17 CST; WALL-15230 Option 1).
  */
 export function resolveEnforcerFailoverChain(cp: DebateCheckpoint): ModelSeatConfig[] {
   const out: ModelSeatConfig[] = [];

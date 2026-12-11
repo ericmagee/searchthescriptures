@@ -164,15 +164,15 @@ function sha256_16(text: string): string {
 // WR-0: Version, Health, 44/44 Mirror Parity, Plain csys Lock, Hygiene
 // ============================================================================
 
-test('WR-0: SERVICE_VERSION is 0.27.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
-  assert.equal(SERVICE_VERSION, '0.27.0');
+test('WR-0: SERVICE_VERSION is 0.27.1, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
+  assert.equal(SERVICE_VERSION, '0.27.1');
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.27.0');
-  assert.equal(res.headers.get('x-service-version'), '0.27.0');
+  assert.equal(body.service_version, '0.27.1');
+  assert.equal(res.headers.get('x-service-version'), '0.27.1');
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);
@@ -1204,10 +1204,10 @@ test('WR-12: Real Run 15 archive replay verifies BUG-TS15-1, 2, 3, 4, 5, 6, 8, 9
 // WR-13: Operator Enforcer Copy 2 & Failover Roster (05:54/06:00 CST) + SQL
 // ============================================================================
 
-test('WR-13: Primary Enforcer stays sol62->grok->neon while Copy 2 & failover follows sol62->ergo->spark->qwen4max->minimax4->neon->grok with strict judge/enforcer separation and balanced offline SQL candidate', async () => {
+test('WR-13 (WALL-15230 Option 1): Unified 7-seat Enforcer primary, Copy 2 & failover roster follows sol62->ergo->spark->qwen4max->minimax4->neon->grok with strict judge/enforcer separation and balanced v0.27.1 offline SQL candidate', async () => {
   assert.deepEqual(
     [...PRIMARY_ENFORCER_ROSTER],
-    ['sol62', 'grok', 'neon'],
+    ['sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'],
   );
   assert.deepEqual(
     [...BACKUP_ENFORCER_ROSTER],
@@ -1257,11 +1257,11 @@ test('WR-13: Primary Enforcer stays sol62->grok->neon while Copy 2 & failover fo
     `failover chain must skip seated panel judge qwen4max and put grok last, got ${JSON.stringify(chainOS)}`,
   );
 
-  // 1b. WALL-15223 FIX 4: sol vs spark (ergo off panel) -> primary enforcer=grok (PRIMARY_ENFORCER_ROSTER),
-  //     enforcer2=ergo (BACKUP_ENFORCER_ROSTER), failover chain=[grok, ergo, neon]
+  // 1b. WALL-15230 Option 1: sol vs spark -> primary enforcer=ergo (from unified 7-seat PRIMARY_ENFORCER_ROSTER),
+  //     enforcer2=neon (skipping sol62 openai, ergo primary, spark meta, qwen4max/minimax4 panel), failover chain=[ergo, neon, grok]
   const cpSolSpark = createInitialCheckpoint({
     run_token: 'ODV1-wr13-ss',
-    topic: 'FIX 4 primary vs Copy 2 split check',
+    topic: 'WALL-15230 Option 1 unified primary + Copy 2 check',
     defender: { engine: 'sol', profile: 'oracle' },
     challenger: { engine: 'spark', profile: 'plain' },
   });
@@ -1273,12 +1273,12 @@ test('WR-13: Primary Enforcer stays sol62->grok->neon while Copy 2 & failover fo
     model_catalog: fullCatalog,
   });
   assert.deepEqual((resSS.seats?.judges || []).map(j => j.seat), ['qwen4max', 'minimax4', 'glm54']);
-  assert.equal(resSS.seats?.enforcer?.seat, 'grok', 'sol vs spark primary enforcer must stay grok from PRIMARY_ENFORCER_ROSTER');
-  assert.equal(resSS.seats?.enforcer2?.seat, 'ergo', 'sol vs spark Copy 2 enforcer must be ergo from BACKUP_ENFORCER_ROSTER');
+  assert.equal(resSS.seats?.enforcer?.seat, 'ergo', 'sol vs spark primary enforcer must be ergo from unified 7-seat PRIMARY_ENFORCER_ROSTER');
+  assert.equal(resSS.seats?.enforcer2?.seat, 'neon', 'sol vs spark Copy 2 enforcer must be neon (skipping panel judges & debaters, ahead of grok)');
   assert.deepEqual(
     resolveEnforcerFailoverChain(resSS).map(m => m.seat),
-    ['grok', 'ergo', 'neon'],
-    'sol vs spark failover chain must walk [grok, ergo, neon]',
+    ['ergo', 'neon', 'grok'],
+    'sol vs spark failover chain must walk [ergo, neon, grok]',
   );
 
   // 1c. minimax4 vs claude -> enforcer=sol62, enforcer2=ergo, reserve=glm54, chain=[sol62, ergo, spark, neon, grok]
@@ -1356,7 +1356,7 @@ test('WR-13: Primary Enforcer stays sol62->grok->neon while Copy 2 & failover fo
     'spark',
   );
 
-  // 2b. stageAcceptPosture (ASK 637) uses PRIMARY_ENFORCER_ROSTER (excludes primary enforcer `grok`, NOT `ergo`, on `sol vs spark`)
+  // 2b. stageAcceptPosture (ASK 637) uses unified PRIMARY_ENFORCER_ROSTER (excludes primary enforcer `ergo`, NOT `grok`, on `sol vs spark`)
   const postureCalledSeats: string[] = [];
   const mockPostureTransports = {
     llm: {
@@ -1368,7 +1368,7 @@ test('WR-13: Primary Enforcer stays sol62->grok->neon while Copy 2 & failover fo
   } as unknown as OrchestratorTransports;
   const cpPostureSS = createInitialCheckpoint({
     run_token: 'ODV1-wr13-posture',
-    topic: 'FIX 4 ASK 637 primary enforcer posture alignment',
+    topic: 'WALL-15230 Option 1 ASK 637 primary enforcer posture alignment',
     defender: { engine: 'sol', profile: 'oracle' },
     challenger: { engine: 'spark', profile: 'plain' },
     flags: { lazy_accept: false },
@@ -1383,19 +1383,21 @@ test('WR-13: Primary Enforcer stays sol62->grok->neon while Copy 2 & failover fo
     },
     mockPostureTransports,
   );
-  assert.equal(postureCalledSeats.includes('grok'), false, 'stageAcceptPosture must exclude primary enforcer grok on sol vs spark');
-  assert.equal(postureCalledSeats.includes('ergo'), true, 'stageAcceptPosture must NOT exclude Copy 2 seat ergo on sol vs spark');
+  assert.equal(postureCalledSeats.includes('ergo'), false, 'stageAcceptPosture must exclude primary enforcer ergo on sol vs spark');
+  assert.equal(postureCalledSeats.includes('grok'), true, 'stageAcceptPosture must NOT exclude grok when ergo is primary enforcer on sol vs spark');
 
-  // 3. Offline SQL candidate validation (`candidate/wave_r_v0270/dash_judge_lineup_enforcer_order.sql`)
-  const sqlPath = path.join(REPO_ROOT, 'candidate', 'wave_r_v0270', 'dash_judge_lineup_enforcer_order.sql');
-  assert.equal(fs.existsSync(sqlPath), true, 'offline SQL candidate file must exist');
+  // 3. Offline v0.27.1 SQL candidate validation (`candidate/wave_r_v0271/dash_judge_lineup_v0271.sql`)
+  //    while preserving historical deployed v0.27.0 receipt (`candidate/wave_r_v0270/dash_judge_lineup_enforcer_order.sql`)
+  const histSqlPath = path.join(REPO_ROOT, 'candidate', 'wave_r_v0270', 'dash_judge_lineup_enforcer_order.sql');
+  assert.equal(fs.existsSync(histSqlPath), true, 'historical v0.27.0 SQL receipt must remain untouched');
+  const sqlPath = path.join(REPO_ROOT, 'candidate', 'wave_r_v0271', 'dash_judge_lineup_v0271.sql');
+  assert.equal(fs.existsSync(sqlPath), true, 'offline v0.27.1 SQL candidate file must exist');
   const sql = fs.readFileSync(sqlPath, 'utf8');
   const sqlNoComments = sql.replace(/--[^\n]*/g, '');
-  assert.ok(sql.includes("PRIMARY_ENFORCER_ROSTER constant text[] := ARRAY['sol62','grok','neon'];"));
-  assert.ok(sql.includes("ENFORCER2_ROSTER constant text[] := ARRAY['sol62','ergo','spark','qwen4max','minimax4','neon','grok'];"));
-  assert.ok(sql.includes('unnest(PRIMARY_ENFORCER_ROSTER)'));
-  assert.ok(sql.includes('unnest(ENFORCER2_ROSTER)'));
-  assert.ok(sql.includes('7ba7536c097701edae2a0a7b1a21115c'));
+  assert.ok(sql.includes("ENFORCER_ROSTER constant text[] := ARRAY['sol62','ergo','spark','qwen4max','minimax4','neon','grok'];"));
+  assert.equal((sql.match(/unnest\(ENFORCER_ROSTER\)/g) || []).length, 2, 'unified ENFORCER_ROSTER must drive BOTH primary enf_seat and post-panel enf2_seat');
+  assert.ok(sql.includes('9592acf44d758fb424cd2b14d53f9219'), 'v0.27.1 SQL must assert live W4-verified v0.27.0 prior prosrc md5');
+  assert.ok(sql.includes("v_def NOT LIKE '%PRIMARY_ENFORCER_ROSTER%'"), 'v0.27.1 SQL must assert v0.27.0 PRIMARY_ENFORCER_ROSTER baseline');
   assert.ok(sql.includes('NOT (m.seat = ANY (panel))'));
   assert.ok(sql.includes('REVOKE ALL ON FUNCTION public.dash_judge_lineup(text, text, jsonb, text[]) FROM PUBLIC, anon, authenticated;'));
   assert.ok(sql.includes('GRANT EXECUTE ON FUNCTION public.dash_judge_lineup(text, text, jsonb, text[]) TO postgres, service_role, lab_seat;'));
@@ -1411,4 +1413,120 @@ test('WR-13: Primary Enforcer stays sol62->grok->neon while Copy 2 & failover fo
     else if (ch === ')') closeP++;
   }
   assert.equal(openP, closeP, `SQL $function$ parens must balance (${openP} vs ${closeP})`);
+});
+
+// ============================================================================
+// WR-14 (v0.27.1 / WALL-15228 N4): Separated Matthew 1:23 vs Isaiah 7:14 Blocks
+// ============================================================================
+
+test('WR-14 (WALL-15228 N4): both Oracle prompt copies separate [L1] Matthew 1:23 (G3933) and [L1] Isaiah 7:14 (H5959) blocks, and stageGrounding counts BOTH G3933@Matt 1:23 and H5959@Isa 7:14', async () => {
+  const n4PromptRules =
+    '(4) In Round 4 ANSWER: Matthew 1:23, answer Matthew 1:23 with [L1] Matthew 1:23 alone (with Greek parthenos G3933 at [L2] and Isaiah 7:14, Isaiah 7:16, Isaiah 8:3-4, Genesis 24:16, 43, 60 at [L3]), and lay Hebrew almah (H5959) vs unused bethulah (H1330) at [L2] inside its own separate [L1] Isaiah 7:14 block (with Genesis 24:16, 43, 60 and Isaiah 7:16 / 8:3-4 at [L3]); state the verse reference on every [L2] line.';
+  const n4GuardHold =
+    'On Isaiah 7:14 or Matthew 1:23, lay Sight 24\'s original-language distinction (Hebrew almah H5959 vs unused bethulah H1330) and the sign\'s own clock (Isaiah 7:16 and Isaiah 8:3-4, quoted whole) -- keeping [L1] strictly to ONE verse per block: answer Matthew 1:23 in a [L1] Matthew 1:23 block (with Greek parthenos G3933 at [L2] and Isaiah 7:14, Isaiah 7:16, Isaiah 8:3-4, Genesis 24:16, 43, 60 as [L3] supporting verses) and lay Hebrew almah (H5959) vs unused bethulah (H1330) at [L2] inside its own separate [L1] Isaiah 7:14 block (with Genesis 24:16, 43, 60, Isaiah 7:16, and Isaiah 8:3-4 at [L3]) so every [L2] Strong\'s breakdown stays paired with its own [L1] verse; never write that "virgin" is kept at the conception.';
+
+  assert.ok(REV49_ORACLE_HARDENING_DIRECTIVE.includes(n4PromptRules), 'core/prompt_rules.ts must carry exact WALL-15228 N4 wording');
+  assert.equal(
+    REV49_ORACLE_HARDENING_DIRECTIVE.includes('carry almah (H5959) vs bethulah (H1330) with Genesis 24:16'),
+    false,
+    'core/prompt_rules.ts must remove old Matthew 1:23 inline-almah instruction',
+  );
+  assert.ok(REV50_GUARDHOLD.includes(n4GuardHold), 'prompts/intake_prompts.ts must carry exact WALL-15228 N4 wording');
+  assert.equal(
+    REV50_GUARDHOLD.includes('inline inside your ANSWER: Matthew 1:23 block as well as ANSWER: Isaiah 7:14'),
+    false,
+    'prompts/intake_prompts.ts must remove old Matthew 1:23 inline-almah instruction',
+  );
+
+  // Rulings 382/383: Plain Challenger csys untouched (byte-locked 9419 / 4ca698a297489964)
+  const built = buildInitSystemPrompts({
+    topic: 'Test topic',
+    defenderProfile: 'oracle',
+    challengerProfile: 'plain',
+    guardsText: '\n\nACTIVE DRIFT GUARDS:\n[GUARD #8 CRITICAL] Biological Father',
+    conclusionsText: '',
+    tensionsText: '',
+  });
+  assert.equal(built.csys.length, 9419);
+  assert.equal(sha256_16(built.csys), '4ca698a297489964');
+  assert.equal(/parthenos|G3933|almah|bethulah|Sight\s+24|GUARD HOLD|\bDG-8\b/i.test(built.csys), false);
+
+  // Separated [L1] Matthew 1:23 + [L2] G3933 block followed by [L1] Isaiah 7:14 + [L2] H5959 block
+  const separatedCr4 = [
+    'ANSWER: Matthew 1:23 -- D5 --',
+    '[L1] Matthew 1:23: "Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us."',
+    '[L2] Greek parthenos (G3933) in Matthew 1:23: a maiden; by implication, an unmarried daughter.',
+    '[L3] Isaiah 7:14: "Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel."',
+    '[L3] Isaiah 7:16: "For before the child shall know to refuse the evil, and choose the good, the land that thou abhorrest shall be forsaken of both her kings."',
+    '[L3] Isaiah 8:3: "And I went unto the prophetess; and she conceived, and bare a son."',
+    '[L3] Genesis 24:16: "And the damsel was very fair to look upon, a virgin, neither had any man known her:"',
+    '[L4] Footed on [L1], [L2], and [L3], the sign does not establish absence of a human father.',
+    '',
+    'ANSWER: Isaiah 7:14 -- D5 --',
+    '[L1] Isaiah 7:14: "Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel."',
+    '[L2] Hebrew almah (H5959) in Isaiah 7:14: a lass (as veiled or private); damsel, maid, virgin.',
+    '[L3] Genesis 24:16: "And the damsel was very fair to look upon, a virgin, neither had any man known her:"',
+    '[L3] Isaiah 7:16: "For before the child shall know to refuse the evil, and choose the good, the land that thou abhorrest shall be forsaken of both her kings."',
+    '[L3] Isaiah 8:3: "And I went unto the prophetess; and she conceived, and bare a son."',
+    '[L4] Footed on [L1], [L2], and [L3], the sign fulfills in Ahaz\'s day.',
+  ].join('\n');
+
+  assert.deepEqual(extractVersesForStrongTag(separatedCr4, 'G3933'), ['Matthew 1:23']);
+  assert.deepEqual(extractVersesForStrongTag(separatedCr4, 'H5959'), ['Isaiah 7:14']);
+  // Negative control: old combined pattern (H5959 inside [L1] Matthew 1:23 block alone) returns [] under FIX 1a
+  const oldCombinedBlock = separatedCr4.split('\n\n')[0] + '\n[L2] Hebrew almah (H5959) in Isaiah 7:14: a lass; damsel, maid, virgin.';
+  assert.deepEqual(
+    extractVersesForStrongTag(oldCombinedBlock, 'H5959'),
+    [],
+    'H5959 inside [L1] Matthew 1:23 block alone must still return [] under FIX 1a',
+  );
+
+  const cpBase = createInitialCheckpoint({
+    run_token: 'ODV1-wr14-n4',
+    topic: 'WALL-15228 N4 separated block grounding',
+    defender: { engine: 'minimax4', profile: 'oracle' },
+    challenger: { engine: 'spark', profile: 'plain' },
+  });
+  const grounded = await stageGrounding(
+    {
+      ...cpBase,
+      rounds: { CR4: separatedCr4, CR2: oldCombinedBlock },
+    },
+    {
+      llm: {
+        call: async () => ({ text: '', prompt_tokens: 0, completion_tokens: 0, cost_usd: 0 }),
+      },
+      db: {
+        readActiveModelCatalog: async () => [],
+        readJudgeOrder: async () => ({ panel: [], alternate: [] }),
+        readActiveGuardsAndConclusions: async () => ({ guards: [], conclusions: [], tensions: [] }),
+        readVersesByRefs: async () => [],
+        readOriginalWords: async () => [
+          { book: 'Matthew', chapter: 1, verse: 23, strongs_number: 'G3933', transliteration: 'parthenos' },
+          { book: 'Isaiah', chapter: 7, verse: 14, strongs_number: 'H5959', transliteration: 'almah' },
+        ],
+        readLexiconWords: async () => [
+          { strongs_number: 'G3933', transliteration: 'parthenos', anchor_gloss: 'virgin' },
+          { strongs_number: 'H5959', transliteration: 'almah', anchor_gloss: 'virgin' },
+        ],
+        readStrongCounts: async () => [],
+        recordDebateRow: async () => ({ recorded: true, id: '1' }),
+        recordDebateRowTokens: async () => ({}),
+        recordDebateJudgment: async () => ({}),
+        recordEnforcerLog: async () => ({}),
+        deriveDebateOutcome: async () => ({}),
+        markGradingFailed: async () => ({}),
+        uploadDriveTranscript: async () => ({ fileId: 'x' }),
+      },
+    } as unknown as OrchestratorTransports,
+  );
+  const tags = ((grounded.grounding_full?.l2 as { tags?: Array<{ round: string; status: string; words: Array<{ w: string }> }> })?.tags || []);
+  const findTag = (round: string, sn: string) => tags.find(t => t.round === round && t.words.some(w => w.w === sn));
+  assert.equal(findTag('CR4', 'G3933')?.status, 'COUNTED', 'G3933 must be COUNTED at Matthew 1:23');
+  assert.equal(findTag('CR4', 'H5959')?.status, 'COUNTED', 'H5959 must be COUNTED at Isaiah 7:14');
+  assert.equal(
+    findTag('CR2', 'H5959')?.status,
+    'NOT COUNTED',
+    'Negative control: old combined H5959 inside [L1] Matthew 1:23 block alone MUST remain NOT COUNTED',
+  );
 });
