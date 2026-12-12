@@ -37,6 +37,7 @@ import {
   isMatt118SpiritOriginBlock,
   parseDeclaredLinks,
   parsePlyAnswerBlocks,
+  stripCloseRoundOpponentGrantQuotes,
   stripStrongGlossParenRefs,
   type L2TagAuditItem,
 } from '../core/round_audit.ts';
@@ -878,13 +879,21 @@ export function extractVersesForStrongTag(
 }
 
 /**
- * Wave R (`BUG-TS15-6`): masks `C4G` grant IDs (`G1..G7`, `By G6`, `G1 grants`, `G1-G7`, `(G3, G4)`)
- * so grant labels in closing rounds are never parsed as Greek Strong's numbers (`DR4: G1..G7`),
- * while preserving genuine Strong's numbers (including 1-digit Strong's like `Abba (G5)`).
+ * Wave R (`BUG-TS15-6`) + Wave V (`BUG-TS18-2`): masks `C4G` grant IDs (`G1..G7`, `By G6`,
+ * `G1 grants`, `G1-G7`, `(G3, G4)`, and inline parenthesized grant refs like `granted this (G12)`)
+ * so grant labels in closing rounds are never parsed as Greek Strong's numbers (`DR4: G1..G12`),
+ * while preserving genuine Strong's numbers (including 1-2 digit Strong's like `Abba (G5)` and
+ * `abyssos (G12)`).
  */
 export function stripGrantLabelsForStrongs(text: string): string {
   const lines = String(text || '').split(/\r?\n/);
   let inGrantsSection = false;
+  const grantClauseVerbRe =
+    /\b(?:grants?|granted|granting|concedes?|conceded|conceding|concessions?|withdraws?|withdrew|withdrawn|withdrawals?|drops?|dropped|dropping|admits?|admitted|admitting|narrows?|narrowed|opponent['\u2019]?s\s+grants?)\b/i;
+  const grantImmediatePrevRe =
+    /\b(?:grants?|granted|granting|concedes?|conceded|concessions?|withdraws?|withdrew|withdrawn|withdrawals?|drops?|dropped|admits?|admitted|this|that|it|here|there|above|below|earlier|outright|explicitly|expressly|directly|verbatim)\s*$/i;
+  const grantClauseNounPrevRe =
+    /\b(?:point|link|step|claim|premise|inference|reading|meaning|clause|sentence|limb|item|fact|charge|line|position)\s*$/i;
   const out = lines.map(ln => {
     if (/^\s*#+\s*OPPONENT['\u2019]?S\s+GRANTS\b/i.test(ln)) {
       inGrantsSection = true;
@@ -912,7 +921,29 @@ export function stripGrantLabelsForStrongs(text: string): string {
         '  ',
       )
       .replace(/\bG\d{1,2}\s*[-\u2013]\s*G\d{1,2}\b/gi, '   ')
-      .replace(/\(\s*G\d{1,2}(?:\s*[,\/-]\s*G\d{1,2})+\s*\)/gi, '(   )');
+      .replace(/\(\s*G\d{1,2}(?:\s*[,\/-]\s*G\d{1,2})+\s*\)/gi, '(   )')
+      .replace(/\(\s*G\d{1,2}\s*[,;:\-]?\s*\[(?:CR|DR)[1-4]\]\s*\)/gi, '(   )')
+      .replace(/\(\s*\[(?:CR|DR)[1-4]\]\s*[,;:\-]?\s*G\d{1,2}\s*\)/gi, '(   )');
+    const isL2Line = /^\s*(?:[-*\u2022]\s*)?\**\s*\[L2\]/i.test(s);
+    s = s.replace(/\(\s*G\d{1,2}\s*\)/gi, (full, offset: number) => {
+      const before = s.slice(0, offset);
+      const clauseStart = Math.max(
+        before.lastIndexOf('.'),
+        before.lastIndexOf('!'),
+        before.lastIndexOf('?'),
+        before.lastIndexOf(';'),
+      );
+      const clause = before.slice(clauseStart + 1);
+      if (grantImmediatePrevRe.test(clause)) {
+        return '(  )';
+      }
+      if (!isL2Line && grantClauseVerbRe.test(clause)) {
+        if (grantClauseNounPrevRe.test(clause) || /["\u201d\)]\s*$/.test(clause)) {
+          return '(  )';
+        }
+      }
+      return full;
+    });
     return s;
   });
   return out.join('\n');
@@ -1553,6 +1584,17 @@ export function computeRoundPromptExtras(
     extras.owb = ownGrants.length
       ? 'YOUR OWN EARLIER GRANTS / WITHDRAWALS (rounds 1 to 3; do not contradict these in your close):\n' +
         ownGrants.map(g => `[${g.round}] "${g.text}"`).join('\n')
+      : '';
+    // Wave V v2 (two-team agreed `WALL-15360`/`15361`, operator approved 21:34 CST):
+    // Defender Close opponent-withdrawals block (`{{OGRB_D}}`) harvested from Challenger rounds 1-3.
+    const oppGrants = harvestSideGrants([
+      ['DR1', rounds.DR1],
+      ['DR2', rounds.DR2],
+      ['DR3', rounds.DR3],
+    ]);
+    extras.ogrb_d = oppGrants.length
+      ? "OPPONENT'S EARLIER GRANTS / WITHDRAWALS (rounds 1 to 3 -- harvested by the system from the challenger's rounds 1 to 3; you may quote these verbatim in your close to pin every limb the challenger already conceded, narrowed, or dropped, without pressing any new verse or premise):\n" +
+        oppGrants.map(g => `G${g.g} [${g.round}] "${g.text}"`).join('\n')
       : '';
   } else if (roundKey === 'C4') {
     extras.own = buildCitedRoundsBlock(
@@ -2549,22 +2591,7 @@ export async function stageRoundsD1C4(
  * grants/contradictions do not trigger false `C4P` new-verse flags.
  */
 function stripOpponentGrantsAndContradictionsQuotes(text: string): string {
-  const stripBlock = (T: string, headingRe: RegExp, lineRe: RegExp): string => {
-    const i = T.search(headingRe);
-    if (i < 0) return T;
-    const L = T.slice(i).split('\n');
-    let n = 1;
-    while (n < L.length && (lineRe.test(L[n]) || (!L[n].trim() && n + 1 < L.length && lineRe.test(L[n + 1])))) {
-      n++;
-    }
-    const sec = L.slice(0, n).join('\n');
-    return T.slice(0, i) + sec.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, '""') + T.slice(i + sec.length);
-  };
-  return stripBlock(
-    stripBlock(String(text || ''), /OPPONENT['\u2019]?S\s+GRANTS\s*:/i, /^\s*[-*]?\s*\**\s*G(?:\d+|\+)/),
-    /OPPONENT['\u2019]?S\s+CONTRADICTIONS\s*:/i,
-    /^\s*[-*]?\s*\**\s*X\d+/,
-  );
+  return stripCloseRoundOpponentGrantQuotes(text);
 }
 
 /**
@@ -2745,7 +2772,8 @@ export function auditSynthesisChecksSK(
   const sec1 = sec1End > 0 ? sy.slice(0, sec1End) : '';
   const pressedList = new Set(extractPressedVerses([rounds.DR2, rounds.CR3]));
   if (sec1 && pressedList.size) {
-    const overlap = extractScopedVerseKeys(sec1, 12).filter(r => pressedList.has(r));
+    // Wave V (`BUG-TS18-4`): deduplicate overlapping verse keys in S-C audit output.
+    const overlap = [...new Set(extractScopedVerseKeys(sec1, 12).filter(r => pressedList.has(r)))];
     if (overlap.length) {
       checks.push(
         `[AUDIT: SYNTHESIS CHECK (S-C) -- item(s) listed as uncontested in section 1 name verses carried in a closing premise list: ${overlap.slice(0, 6).join(', ')}]`,
@@ -2773,13 +2801,45 @@ export function auditSynthesisChecksSK(
   }
 
   // S-F: synthesis claims close pressed nothing new while C4P found new press(es)
-  if (
-    (c4pSafe.new_verses.length > 0 || c4pSafe.new_press_lines.length > 0) &&
-    /\b(?:close|closing\s+round)\b[^.\n]{0,60}\b(?:pressed\s+nothing\s+new|no\s+new\s+press|no\s+new\s+verses)\b/i.test(sy)
-  ) {
-    checks.push(
-      `[AUDIT: SYNTHESIS CHECK (S-F) -- synthesis says the close pressed nothing new while C4P found ${c4pSafe.new_verses.length} new verse(s) and ${c4pSafe.new_press_lines.length} press line(s).]`,
-    );
+  // Wave V (`BUG-TS18-4`): when `new_press_lines.length === 0` and synthesis explicitly
+  // acknowledges the C4P new-in-close verse count/verses in the SAME sentence (without claiming
+  // "no new verses"), do not false-fire S-F (Run 18 `synthesis.txt:L74`).
+  if (c4pSafe.new_verses.length > 0 || c4pSafe.new_press_lines.length > 0) {
+    const sfRe =
+      /\b(?:close|closing\s+round)\b[^.\n]{0,60}\b(?:pressed\s+nothing\s+new|no\s+new\s+press|no\s+new\s+verses)\b/gi;
+    const ackNewVersesRe =
+      /\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:new\s+)?verses?|new\s+verses?|not\s+cited\s+in\s+DR1|earlier\s+rounds\s+had\s+not\s+named|NOT\s+COUNTED)\b/i;
+    let shouldFireSf = false;
+    for (const m of sy.matchAll(sfRe)) {
+      const mIdx = m.index ?? 0;
+      const sentStart = Math.max(sy.lastIndexOf('\n', mIdx), sy.lastIndexOf('.', mIdx)) + 1;
+      const nextNl = sy.indexOf('\n', mIdx + m[0].length);
+      const nextDot = sy.indexOf('.', mIdx + m[0].length);
+      const sentEnd =
+        nextNl >= 0 && nextDot >= 0
+          ? Math.min(nextNl, nextDot)
+          : nextNl >= 0
+            ? nextNl
+            : nextDot >= 0
+              ? nextDot
+              : sy.length;
+      const sentence = sy.slice(sentStart, sentEnd);
+      const deniedNewVerses = /\bno\s+new\s+verses\b/i.test(m[0]);
+      const namesC4pVerse = c4pSafe.new_verses.some(v => sentence.toLowerCase().includes(v.toLowerCase()));
+      const acknowledgedInSameSentence =
+        c4pSafe.new_press_lines.length === 0 &&
+        !deniedNewVerses &&
+        (ackNewVersesRe.test(sentence) || namesC4pVerse);
+      if (!acknowledgedInSameSentence) {
+        shouldFireSf = true;
+        break;
+      }
+    }
+    if (shouldFireSf) {
+      checks.push(
+        `[AUDIT: SYNTHESIS CHECK (S-F) -- synthesis says the close pressed nothing new while C4P found ${c4pSafe.new_verses.length} new verse(s) and ${c4pSafe.new_press_lines.length} press line(s).]`,
+      );
+    }
   }
 
   // S-G: Psalm 2:7 without its 3 NT occasions on Oracle side

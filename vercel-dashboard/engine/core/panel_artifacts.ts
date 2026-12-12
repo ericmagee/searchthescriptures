@@ -12,6 +12,8 @@
  * Pure Web Standard TypeScript (zero node:* imports, zero raw em/en dashes, zero CRLF).
  */
 
+import { stripCloseRoundOpponentGrantQuotes } from './round_audit.ts';
+
 export interface PressedWitnessLedgerEntry {
   side: 'DEFENDER' | 'CHALLENGER';
   premise: number;
@@ -67,16 +69,125 @@ export interface PanelPreCheckInput {
 
 const MAX_WITNESSES_PER_PREMISE = 8;
 
-// Wave N v2 (`BUG-TS12-5` / `NEW-TS12-2` / `DEF-WN-1`) + Wave T v3 (`BUG-TS17-8` / Claude `WALL-15323 B4`):
-// restrict `of` book-name matches strictly to actual canonical `of` books (`Song of Solomon`,
-// `Wisdom of Solomon`, `Prayer of Manasses`, `Song of the Three Children`, `History of Susanna`) so
-// phrases like `"The Hebrew of Isaiah 7:14"` or `"The Greek of Matthew 1:18"` parse as `Isaiah 7:14` /
-// `Matthew 1:18` rather than fake book names triggering false `NEW PRESS` notes.
-const CANONICAL_OF_BOOKS_SRC =
-  'Song of Solomon|Wisdom of Solomon|Prayer of Manasses|Song of the Three Children|History of Susanna';
-const BOOK_NAME_SRC = `(?:[1-3]\\s)?(?:${CANONICAL_OF_BOOKS_SRC}|[A-Z][a-z]+)`;
+// Wave N v2 (`BUG-TS12-5` / `NEW-TS12-2` / `DEF-WN-1`) + Wave T v3 (`BUG-TS17-8` / Claude `WALL-15323 B4`)
+// + Wave V (`BUG-TS18-1`): restrict `BOOK_NAME_SRC` strictly to canonical 80/81 KJV+Apocrypha books
+// (and standard KJV abbreviations) so English words like `"In 1:18"` or `"The Hebrew of Isaiah 7:14"`
+// never parse as fake Bible books, and normalize singular/plural/alias book keys (`Psalm` -> `Psalms`).
+const NUMBERED_12_BOOK_SUFFIX_SRC =
+  'Chronicles|Chron|Chr|Corinthians|Cor|Esdras|Esd|Kings|Kgs|Maccabees|Macc|Peter|Pet|Samuel|Sam|Thessalonians|Thess|Timothy|Tim';
+const CANONICAL_BOOK_NAME_SRC = [
+  `[12]\\s+(?:${NUMBERED_12_BOOK_SUFFIX_SRC})`,
+  '[1-3]\\s+John',
+  'Prayer of Azariah and the Song of the Three Jews',
+  'Song of the Three Children',
+  'Sirach \\(Ecclesiasticus\\)',
+  'Bel and the Dragon',
+  'Letter of Jeremiah',
+  'History of Susanna',
+  'Prayer of Manass(?:ah|eh|es)',
+  'Wisdom of Solomon',
+  'Song of Solomon',
+  'Song of Songs',
+  'Rest of Esther',
+  'Ecclesiasticus',
+  'Deuteronomy', 'Ecclesiastes', 'Lamentations', 'Philippians',
+  'Colossians', 'Galatians', 'Ephesians', 'Leviticus', 'Nehemiah',
+  'Revelations?', 'Zechariah', 'Zephaniah',
+  'Habakkuk', 'Jeremiah', 'Proverbs', 'Canticles',
+  'Ezekiel', 'Genesis', 'Hebrews', 'Malachi', 'Matthew', 'Numbers', 'Obadiah', 'Philemon', 'Susanna',
+  'Baruch', 'Daniel', 'Esther', 'Exodus', 'Haggai', 'Isaiah', 'Joshua', 'Judges', 'Judith', 'Psalms?', 'Romans', 'Sirach', 'Wisdom',
+  'Hosea', 'James', 'Jonah', 'Micah', 'Nahum', 'Titus', 'Tobit',
+  'Acts', 'Amos', 'Ezra', 'Joel', 'John', 'Jude', 'Luke', 'Mark', 'Ruth', 'Job',
+  'Ecclus', 'Eccles', 'Deut', 'Exod', 'Josh', 'Judg', 'Esth', 'Prov', 'Eccl', 'Ezek', 'Obad', 'Zeph', 'Zech', 'Matt', 'Phil', 'Phlm',
+  'Gen', 'Exo', 'Lev', 'Num', 'Neh', 'Psa', 'Isa', 'Jer', 'Lam', 'Dan', 'Hos', 'Mic', 'Nah', 'Hab', 'Hag', 'Mal', 'Rom', 'Gal', 'Eph', 'Col', 'Heb', 'Jas', 'Rev', 'Wis', 'Sir', 'Bar', 'Tob', 'Jdt', 'Ps',
+].join('|');
+const BOOK_NAME_SRC = `(?:${CANONICAL_BOOK_NAME_SRC})`;
 export const BOOK_REF_SRC =
-  `${BOOK_NAME_SRC}\\s+\\d+:\\d+(?:\\s*[-\\u2013,]\\s*(?:\\d+:\\d+(?!\\d)|\\d+(?!\\d)(?!:\\d)(?!(?<=\\b[1-3])\\s+(?:${CANONICAL_OF_BOOKS_SRC}|[A-Z][a-z]+)\\s+\\d+:\\d+)))*`;
+  `${BOOK_NAME_SRC}\\s+\\d+:\\d+(?:\\s*[-\\u2013,]\\s*(?:\\d+:\\d+(?!\\d)|\\d+(?!\\d)(?!:\\d)(?!(?<=\\b[1-3])\\s+(?:${NUMBERED_12_BOOK_SUFFIX_SRC}|John)\\s+\\d+:\\d+)))*`;
+
+const PANEL_BOOK_ALIASES: Readonly<Record<string, string>> = {
+  psalm: 'psalms',
+  ps: 'psalms',
+  psa: 'psalms',
+  revelations: 'revelation',
+  rev: 'revelation',
+  'song of songs': 'song of solomon',
+  canticles: 'song of solomon',
+  'wisdom of solomon': 'wisdom',
+  wis: 'wisdom',
+  sirach: 'sirach (ecclesiasticus)',
+  ecclesiasticus: 'sirach (ecclesiasticus)',
+  ecclus: 'sirach (ecclesiasticus)',
+  sir: 'sirach (ecclesiasticus)',
+  'prayer of manasseh': 'prayer of manassah',
+  'prayer of manasses': 'prayer of manassah',
+  'history of susanna': 'susanna',
+  'song of the three children': 'prayer of azariah and the song of the three jews',
+  gen: 'genesis',
+  exod: 'exodus',
+  exo: 'exodus',
+  lev: 'leviticus',
+  num: 'numbers',
+  deut: 'deuteronomy',
+  josh: 'joshua',
+  judg: 'judges',
+  '1 sam': '1 samuel',
+  '2 sam': '2 samuel',
+  '1 kgs': '1 kings',
+  '2 kgs': '2 kings',
+  '1 chr': '1 chronicles',
+  '2 chr': '2 chronicles',
+  '1 chron': '1 chronicles',
+  '2 chron': '2 chronicles',
+  neh: 'nehemiah',
+  esth: 'esther',
+  prov: 'proverbs',
+  eccl: 'ecclesiastes',
+  eccles: 'ecclesiastes',
+  isa: 'isaiah',
+  jer: 'jeremiah',
+  lam: 'lamentations',
+  ezek: 'ezekiel',
+  dan: 'daniel',
+  hos: 'hosea',
+  obad: 'obadiah',
+  mic: 'micah',
+  nah: 'nahum',
+  hab: 'habakkuk',
+  zeph: 'zephaniah',
+  hag: 'haggai',
+  zech: 'zechariah',
+  mal: 'malachi',
+  matt: 'matthew',
+  rom: 'romans',
+  '1 cor': '1 corinthians',
+  '2 cor': '2 corinthians',
+  gal: 'galatians',
+  eph: 'ephesians',
+  phil: 'philippians',
+  col: 'colossians',
+  '1 thess': '1 thessalonians',
+  '2 thess': '2 thessalonians',
+  '1 tim': '1 timothy',
+  '2 tim': '2 timothy',
+  phlm: 'philemon',
+  heb: 'hebrews',
+  jas: 'james',
+  '1 pet': '1 peter',
+  '2 pet': '2 peter',
+  '1 esd': '1 esdras',
+  '2 esd': '2 esdras',
+  '1 macc': '1 maccabees',
+  '2 macc': '2 maccabees',
+  bar: 'baruch',
+  tob: 'tobit',
+  jdt: 'judith',
+};
+
+function normalizePanelBookKey(rawBook: string): string {
+  const low = String(rawBook || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return PANEL_BOOK_ALIASES[low] || low;
+}
 
 /**
  * Splits a `PRESSED WITH:` body into individual press items, handling BOTH newline-delimited
@@ -734,7 +845,7 @@ export function extractNormalizedVerseRefs(text: string): Array<{ label: string;
       continue;
     }
     const book = headM[1];
-    const bookLow = book.toLowerCase();
+    const bookLow = normalizePanelBookKey(book);
     let curChap = Number(headM[2]);
     const parts = headM[3]
       .split(/\s*,\s*/)
@@ -752,7 +863,7 @@ export function extractNormalizedVerseRefs(text: string): Array<{ label: string;
         const v1 = Number(rngM[1]);
         const v2 = Math.max(v1, Math.min(Number(rngM[2]), v1 + 30));
         const label = `${book} ${curChap}:${v1}-${rngM[2]}`;
-        const keys = [label.toLowerCase()];
+        const keys = [`${bookLow} ${curChap}:${v1}-${rngM[2]}`];
         for (let v = v1; v <= v2; v++) {
           keys.push(`${bookLow} ${curChap}:${v}`);
         }
@@ -761,11 +872,12 @@ export function extractNormalizedVerseRefs(text: string): Array<{ label: string;
         const vNum = Number(seg);
         if (Number.isFinite(vNum) && vNum > 0) {
           const label = `${book} ${curChap}:${vNum}`;
-          out.push({ label, keys: [label.toLowerCase()] });
+          out.push({ label, keys: [`${bookLow} ${curChap}:${vNum}`] });
         } else {
           const label = `${book} ${curChap}:${seg}`;
-          const base = label.replace(/[-\u2013,].*$/, '').trim().toLowerCase();
-          out.push({ label, keys: [...new Set([label.toLowerCase(), base])] });
+          const normSeg = `${bookLow} ${curChap}:${seg.toLowerCase()}`;
+          const base = normSeg.replace(/[-\u2013,].*$/, '').trim();
+          out.push({ label, keys: [...new Set([normSeg, base])] });
         }
       }
     }
@@ -808,13 +920,16 @@ export function buildCloseRoundInlineNotes(
   let out = '';
 
   // 1. C4P.noteD (Defender: new verse vs ALL prior rounds) / C4P.note (Challenger: new press vs prior challenger rounds)
+  // Wave V v2 (Claude `BUG F5`): strip quoted opponent grant/contradiction strings before extracting
+  // close-round verses so quoting harvested opponent grants never triggers false `NEW IN CLOSE` flags.
+  const closeForVerseCheck = stripCloseRoundOpponentGrantQuotes(closeText);
   const priorSet =
     side === 'D'
       ? collectKeys([cr1, dr1, cr2, dr2, cr3, dr3])
       : collectKeys([dr1, dr2, dr3]);
   const fresh: string[] = [];
   const seenFresh = new Set<string>();
-  for (const r of extractNormalizedVerseRefs(closeText)) {
+  for (const r of extractNormalizedVerseRefs(closeForVerseCheck)) {
     if (r.keys.some(k => priorSet.has(k))) continue;
     if (seenFresh.has(r.label)) continue;
     seenFresh.add(r.label);
@@ -844,7 +959,7 @@ export function buildCloseRoundInlineNotes(
   // 3. C4X.note (new-to-side opponent verses + grant-reversal TRIAL check)
   const ownKeys = collectKeys(side === 'D' ? [cr1, cr2, cr3] : [dr1, dr2, dr3]);
   const othKeys = collectKeys(side === 'D' ? [dr1, dr2, dr3] : [cr1, cr2, cr3]);
-  const nonAnswerBody = closeText
+  const nonAnswerBody = closeForVerseCheck
     .split('\n')
     .filter(l => !/^\s*[-*\u2022>]*\s*\**\s*ANSWER\s*:/i.test(l))
     .join('\n');

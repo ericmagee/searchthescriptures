@@ -442,11 +442,71 @@ export function stripStrongGlossParenRefs(text: string): string {
  * before extracting scoped verse keys via `extractScopedVerseKeys`.
  * Returns sorted unique `newRefs` present in `closeText` and absent from `priorRounds`.
  */
+/**
+ * Wave V v2 (Claude `BUG F5` + two-team `{{OGRB_D}}`): strips quoted opponent grant and
+ * contradiction strings from close rounds (`DR4` `OPPONENT'S GRANTS` / `OPPONENT'S CONTRADICTIONS`
+ * and symmetric `CR4` `G<n> [DR1-3]` grant-quote lines) BEFORE close-round new-verse scanning
+ * (`C4P`, `C4X`, `auditCloseNewVerses`). Handles nested double quotes inside a `G<n>` / `G+`
+ * grant line, optional `:` on section headings (`## OPPONENT'S GRANTS`), and preserves trailing
+ * `SUPPORTS:` / prose commentary so genuinely new close verses STILL fire.
+ */
+export function stripCloseRoundOpponentGrantQuotes(text: string): string {
+  const lines = String(text || '').split(/\r?\n/);
+  let inGrantsSec = false;
+  let inContraSec = false;
+
+  const stripOuterQuoteSpan = (s: string): string => {
+    const first = s.search(/["\u201c]/);
+    if (first < 0) return s;
+    const last = Math.max(s.lastIndexOf('"'), s.lastIndexOf('\u201d'));
+    if (last <= first) return s;
+    return s.slice(0, first) + '""' + s.slice(last + 1);
+  };
+
+  const out = lines.map(ln => {
+    const trimmed = ln.trim();
+    if (/^(?:#{1,6}\s+|\*{1,2}\s*)?OPPONENT['\u2019]?S\s+(?:EARLIER\s+)?GRANTS\b/i.test(trimmed)) {
+      inGrantsSec = true;
+      inContraSec = false;
+      return ln;
+    }
+    if (/^(?:#{1,6}\s+|\*{1,2}\s*)?OPPONENT['\u2019]?S\s+CONTRADICTIONS\b/i.test(trimmed)) {
+      inContraSec = true;
+      inGrantsSec = false;
+      return ln;
+    }
+    if (/^#{1,6}\s+/.test(trimmed)) {
+      inGrantsSec = false;
+      inContraSec = false;
+      return ln;
+    }
+    const isGrantQuoteLine =
+      /^\s*(?:[-*\u2022]\s*)?\*{0,2}\s*G(?:\d+|\+)\b\s*(?:\[(?:CR|DR)[1-4]\]|[:\-]|\s+["\u201c])/i.test(ln) ||
+      (inGrantsSec && /^\s*(?:[-*\u2022]\s*)?\*{0,2}\s*G(?:\d+|\+)\b/i.test(ln));
+    if (isGrantQuoteLine) {
+      const supIdx = ln.search(/\s*(?:--|\|)\s*SUPPORTS\s*:/i);
+      if (supIdx >= 0) {
+        return stripOuterQuoteSpan(ln.slice(0, supIdx)) + ln.slice(supIdx);
+      }
+      return stripOuterQuoteSpan(ln);
+    }
+    if (inContraSec && /^\s*(?:[-*\u2022]\s*)?\*{0,2}\s*X\d+\b/i.test(ln)) {
+      return ln.replace(
+        /(\b(?:EARLIER|CLOSING)\s*\[(?:CR|DR)[1-4]\]\s*)["\u201c][^|\n]*["\u201d]/gi,
+        '$1""',
+      );
+    }
+    return ln;
+  });
+
+  return out.join('\n');
+}
+
 export function auditCloseNewVerses(
   closeText: string,
   priorRounds: string[],
 ): { newRefs: string[] } {
-  const closeCleaned = stripStrongGlossParenRefs(String(closeText || ''));
+  const closeCleaned = stripStrongGlossParenRefs(stripCloseRoundOpponentGrantQuotes(String(closeText || '')));
   if (!closeCleaned.trim()) return { newRefs: [] };
 
   const priorSet = new Set<string>();
@@ -1021,6 +1081,34 @@ export function isL2LinkHead(slice: string): boolean {
 }
 
 /**
+ * Wave V (`BUG-TS18-3`): returns true for explicit inline Strong's lexicon-gloss lines/bullets
+ * that sit outside an `[L2]` block (e.g. Run 18 `claude_r1.txt:L80` nested under `[L4]`:
+ * `- "Loins" is osphys (G3751) at Acts 2:30: "the loin ... internally (by extension) procreative power".`),
+ * so lexicon definitions following `(G/H<num>) at <Ref>:` are never checked as KJV scripture quotes.
+ * Lines carrying explicit `[L1]`, `[L3]`, `ROWS GIVE:`, or `PRESSED WITH:` markers are NEVER skipped.
+ */
+export function isInlineStrongLexiconGlossLine(line: string): boolean {
+  const s = String(line || '').trim();
+  if (!s) return false;
+  if (/\[L[13]\]|\b(?:ROWS\s+GIVE|PRESSED\s+WITH)\s*:/i.test(s)) return false;
+  if (
+    /\(\s*[GH]\d{1,5}\s*\)\s+(?:at|in|of)\s+(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]{1,42}?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s*:\s*["\u201c]/i.test(
+      s,
+    )
+  ) {
+    return true;
+  }
+  if (
+    /^(?:[-*\u2022]\s*)?["\u201c][^"\u201d\n]{1,40}["\u201d]\s+(?:at|in|of)\s+(?:[1-3]\s+)?[A-Za-z][A-Za-z\s()]{1,42}?\s+\d{1,3}:\d{1,3}(?:\s*[-\u2013]\s*\d{1,3})?\s+(?:is|means|renders|translates)\s+[^\n:]{1,60}\(\s*[GH]\d{1,5}\s*\)\s*:\s*["\u201c]/i.test(
+      s,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Pure TypeScript port of live Rev 43 v3 `BUG-45270-6` / `WALL-14265 2a, 5b`
  * (`Citation Scan` `isL2Line(t, pos)`): returns true when `pos` sits on an `[L2]` header line
  * OR on a contiguous bullet/indented continuation line beneath an `[L2]` header (stopping at
@@ -1035,6 +1123,7 @@ export function isL2CitationSkipLine(text: string, pos: number): boolean {
   if (le < 0) le = t.length;
   const cur = t.slice(ls, le);
   if (/^[ \t>]*(?:[-*\u2022]|\d+[.)])?[ \t]*\**[ \t]*\[L(?:1|3|4)\]/i.test(cur)) return false;
+  if (isInlineStrongLexiconGlossLine(cur)) return true;
   const isCont = (s: string): boolean =>
     /^[ \t>]*(?:[-*\u2022]|\d+[.)])[ \t]+\S/.test(s) || /^[ \t]{2,}\S/.test(s);
   if (!isCont(cur)) return false;
@@ -2673,7 +2762,14 @@ export function auditLayerFormTelemetry(roundText: unknown): LayerFormTelemetryR
     if (l1StartRe.test(ln)) {
       totalL1++;
       const l1Segment = ln.split(/\[L[234]\]/i)[0] || ln;
-      const expandedRefs = extractVerseRefsInText(l1Segment).flatMap(r => expandRangeKeys(r));
+      // Wave V (`BUG-TS18-5`): strip subordinate inline answer-title back-references before counting
+      // `[L1]` verse refs (e.g. Run 18 `D2 L155`: `as laid in Matthew 1:18's answer` and `D4 L370`:
+      // `as given in full in the Hebrews 7:10 answer`) while keeping true multi-verse `[L1]` lines caught.
+      const l1ForRefCount = l1Segment.replace(
+        /(?:,?\s*(?:in\s+its\s+whole\s+form\s+)?)?\bas\s+(?:laid|given|quoted|cited|shown|set\s+out|stated)(?:\s+(?:out|in\s+full|in\s+its\s+whole\s+form|above|earlier))?\s+in\s+(?:the\s+)?(?:(?!:\s)[^"\u201c\u201d\n]){1,64}?(?:['\u2019]s\s+|\s+)(?:answer|block|section|link)\b/gi,
+        '',
+      );
+      const expandedRefs = extractVerseRefsInText(l1ForRefCount).flatMap(r => expandRangeKeys(r));
       const refs = [...new Set(expandedRefs.map(r => r.toLowerCase()))];
       if (refs.length > 1) {
         multiVerseL1++;

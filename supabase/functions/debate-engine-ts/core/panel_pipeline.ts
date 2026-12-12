@@ -1927,6 +1927,21 @@ export function syncPostSendBackJudgmentLines(
   let tallySynced = false;
   const doSyncStandingAndResult = opts?.syncStandingAndResult !== false;
   const movedConcededSides = new Set<'DEFENDER' | 'CHALLENGER'>(opts?.movedConcededSides || []);
+  // Wave V v2 (Claude `BUG F2`): track premises moved to `SPARED (pkgRCD)` (both freshly flipped
+  // and already-spared on idempotent re-runs) so stale non-header prose asserting that spared
+  // premise is still counted gets annotated cleanly without touching protected header/card lines.
+  const sparedPremises = new Map<string, { side: 'DEFENDER' | 'CHALLENGER'; pNum: number; linkId: string | null }>();
+  const recordSparedPremise = (
+    side: 'DEFENDER' | 'CHALLENGER',
+    pNum: number,
+    linkId: string | null,
+  ): void => {
+    const key = `${side}:${pNum}`;
+    const prev = sparedPremises.get(key);
+    if (!prev || (!prev.linkId && linkId)) {
+      sparedPremises.set(key, { side, pNum, linkId });
+    }
+  };
 
   const movedPairs = opts?.movedPairs || [];
   // Wave K v3 (`WALL-14956 N1`): track links actually moved off BROKEN/UNEXHIBITED by send-back,
@@ -2381,24 +2396,37 @@ export function syncPostSendBackJudgmentLines(
           syncCardAppliedLine(idx, sparedLabel);
           updatedCards++;
           movedConcededSides.add(side);
+          recordSparedPremise(side, pNum, resolvedLink ? resolvedLink.toUpperCase() : null);
           if (resolvedLink) movedLinks.add(resolvedLink.toUpperCase());
           if (compoundLinkId) movedLinks.add(compoundLinkId);
         }
       }
     } else if (/SPARED\s*\(pkgRCD\)/i.test(raw)) {
-      const mPremSparedA = subj.match(/^(defender|challenger)\s+Premise\s+(\d+)\b/i);
+      const mPremSparedA = subj.match(/^(defender|challenger)(?:-listed|\s+listed)?\s+Premise\s+(\d+)\b/i);
       const mPremSparedB = subj.match(
         /^Premise\s+(\d+)\s*\((?:[^)]*\bagainst\s+the\s+|[^)]*\bfor\s+the\s+|\s*)?(defender|challenger)\b[^)]*\)/i,
       );
+      const mPremSparedC = subj.match(/^Premise\s+(\d+)\b[^(\n.;]{0,40}\bagainst\s+the\s+(defender|challenger)\b/i);
       if (mPremSparedA) {
         const spSide: 'DEFENDER' | 'CHALLENGER' = /^d/i.test(mPremSparedA[1]) ? 'DEFENDER' : 'CHALLENGER';
+        const spNum = Number(mPremSparedA[2]);
         movedConcededSides.add(spSide);
         const spResolved = resolvePremiseCardLinkId(subj, spSide, spSide === 'DEFENDER' ? defPremToLink : chalPremToLink);
+        recordSparedPremise(spSide, spNum, spResolved ? spResolved.toUpperCase() : null);
         if (spResolved) movedLinks.add(spResolved.toUpperCase());
       } else if (mPremSparedB) {
         const spSide: 'DEFENDER' | 'CHALLENGER' = /^d/i.test(mPremSparedB[2]) ? 'DEFENDER' : 'CHALLENGER';
+        const spNum = Number(mPremSparedB[1]);
         movedConcededSides.add(spSide);
         const spResolved = resolvePremiseCardLinkId(subj, spSide, spSide === 'DEFENDER' ? defPremToLink : chalPremToLink);
+        recordSparedPremise(spSide, spNum, spResolved ? spResolved.toUpperCase() : null);
+        if (spResolved) movedLinks.add(spResolved.toUpperCase());
+      } else if (mPremSparedC) {
+        const spSide: 'DEFENDER' | 'CHALLENGER' = /^d/i.test(mPremSparedC[2]) ? 'DEFENDER' : 'CHALLENGER';
+        const spNum = Number(mPremSparedC[1]);
+        movedConcededSides.add(spSide);
+        const spResolved = resolvePremiseCardLinkId(subj, spSide, spSide === 'DEFENDER' ? defPremToLink : chalPremToLink);
+        recordSparedPremise(spSide, spNum, spResolved ? spResolved.toUpperCase() : null);
         if (spResolved) movedLinks.add(spResolved.toUpperCase());
       }
       if (/SPARED\s*\(pkgRCD\)\s*(?:and|&|\/|,)\s*SPARED\s*\(pkgRCD\)/i.test(raw)) {
@@ -2767,6 +2795,93 @@ export function syncPostSendBackJudgmentLines(
       const marked = markSupersededStaleLinkTail(raw, sideForTail, chainMarkSide);
       if (marked) {
         textLines[idx] = marked;
+        updatedCards++;
+      }
+    }
+  }
+
+  // 3c. Wave V v2 (Claude `BUG F2`): annotate remaining non-header prose lines that explicitly
+  //     assert a `pkgRCD`-spared premise is still counted/unexhibited (e.g. Run 18 `sol 1421`
+  //     `L21/70/104/121` and `chatgpt 1422` `L1/23/72`), idempotently, without mutating
+  //     `CONCEDED LINKS`, `CHALLENGER CONCEDED LINKS`, `STANDING`, `RULING`/`APPLIED`, `AUDIT`,
+  //     or lines referring solely to a premise that remains genuinely counted.
+  if (sparedPremises.size > 0) {
+    const sparedList = [...sparedPremises.values()];
+    const protectedLineRe =
+      /^(?:(?:CHALLENGER\s+)?CONCEDED\s+LINKS|(?:DEFENSE|CHALLENGE)\s+STANDING|(?:[-\u2022]|\d+[.)])?\s*RULING\b|CLAIM\s*:|RECORD\s*:|RULE\s*:|APPLIED\b|CLAUSE\s*:|KEYSTONE\s*:|VERDICT\s*:|RESULT\s*:|\[AUDIT\b|CITATION\s+CHECK\s*:|TALLY\s+TOTAL\s*:|FINAL\s*:|POINTS\s+AT\s+ISSUE\b|ROUND\s+TALLY\b|(?:DEFENDER|CHALLENGER)\s*\|\s*(?:CR|DR)[1-4]\b)/i;
+    const staleCountAssertionRe =
+      /\b(?:(?:is|are|was|were)\s+(?:separately\s+|independently\s+)?counted(?:\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP))?|counted\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP)|remained\s+unexhibited|remains?\s+unexhibited|is\s+unexhibited)\b/i;
+    const narrowingOrUnxAssertionRe =
+      /\b(?:counted\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP)|(?:separately|independently)\s+counted|remained\s+unexhibited|remains?\s+unexhibited|is\s+unexhibited)\b/i;
+
+    // Wave V v3 (`DEF-WV2-1`): evaluate `staleCountAssertionRe` clause-by-clause so a line pairing
+    // a still-counted premise in clause 1 with an already-spared premise in clause 2 (e.g.
+    // `CONTRADICTIONS: Premise 1 is counted under CONCEDED (stated); Premise 5 is spared.`)
+    // NEVER cross-matches `Premise 5` onto clause 1's `is counted` assertion.
+    const clauseSplitRe =
+      /(?:[.;]|--|\u2014|\u2013|\s+(?:but|while|whereas|although|though)\s+|\s+and\s+(?=(?:its|the|premise|link|[dc]\d+|that)\b))/i;
+    const negatedCountRe =
+      /\b(?:not|never|no\s+longer|neither)\s+(?:separately\s+|independently\s+)?(?:counted|unexhibited)\b/i;
+
+    for (let idx = 0; idx < textLines.length; idx++) {
+      const raw = textLines[idx];
+      if (!raw.trim() || /\[superseded\b/i.test(raw)) continue;
+      const clean = raw.replace(/[*_`]+/g, '').trim();
+      if (protectedLineRe.test(clean)) continue;
+      if (!staleCountAssertionRe.test(clean)) continue;
+
+      const lineHeadMatch = clean.match(/^(?:P\d+\s*\([^)]+\)|ANSWER\s+CHECK\s*:[^-\n]{0,120})/i);
+      const lineHead = lineHeadMatch ? lineHeadMatch[0] : '';
+      const clauses = clean
+        .split(clauseSplitRe)
+        .map(c => c.trim())
+        .filter(Boolean);
+
+      const matchedLabels: string[] = [];
+      for (const cl of clauses) {
+        if (!staleCountAssertionRe.test(cl)) continue;
+        if (negatedCountRe.test(cl)) continue;
+
+        const clPremNums = [...cl.matchAll(/\bPremise\s+(\d+)\b/gi)].map(m => Number(m[1]));
+        const clLinks = [...cl.matchAll(/\b(?:LINK\s+(\d+)|([DC]\d+))\b/gi)];
+
+        for (const sp of sparedList) {
+          const stillCountedSet = sp.side === 'DEFENDER' ? defCounted : chalCounted;
+          if (stillCountedSet && stillCountedSet.has(sp.pNum)) continue;
+
+          const sidePrefix = sp.side === 'DEFENDER' ? 'D' : 'C';
+          if (clPremNums.length > 0) {
+            if (clPremNums.includes(sp.pNum)) {
+              const lbl = `Premise ${sp.pNum}`;
+              if (!matchedLabels.includes(lbl)) matchedLabels.push(lbl);
+            }
+            continue;
+          }
+
+          const targetLinkRe = new RegExp(`\\b(?:LINK\\s+${sp.pNum}|${sidePrefix}${sp.pNum})\\b`, 'i');
+          const resolvedLinkRe = sp.linkId ? new RegExp(`\\b${sp.linkId}\\b`, 'i') : null;
+          const matchesTargetLink = (s: string): boolean =>
+            targetLinkRe.test(s) || Boolean(resolvedLinkRe && resolvedLinkRe.test(s));
+
+          const clauseLinkMatch = matchesTargetLink(cl);
+          const clauseNamesOnlyOtherLink = clLinks.length > 0 && !clauseLinkMatch;
+          if (clauseNamesOnlyOtherLink) continue;
+
+          const headLinkMatch = Boolean(lineHead) && matchesTargetLink(lineHead);
+          const sideHintPresent =
+            sp.side === 'CHALLENGER'
+              ? !/\bdefender(?:'s)?\s+(?:premise|answer|link)\s+(?:is|was|remained)\s+(?:counted|unexhibited)\b/i.test(cl)
+              : !/\bchallenger(?:'s)?\s+(?:premise|answer|link)\s+(?:is|was|remained)\s+(?:counted|unexhibited)\b/i.test(cl);
+
+          if (clauseLinkMatch || headLinkMatch || (narrowingOrUnxAssertionRe.test(cl) && sideHintPresent)) {
+            const lbl = `Premise ${sp.pNum}`;
+            if (!matchedLabels.includes(lbl)) matchedLabels.push(lbl);
+          }
+        }
+      }
+
+      if (matchedLabels.length > 0) {
+        textLines[idx] = `${raw.trimEnd()} [superseded -- ${matchedLabels.join(', ')} SPARED (pkgRCD)]`;
         updatedCards++;
       }
     }
