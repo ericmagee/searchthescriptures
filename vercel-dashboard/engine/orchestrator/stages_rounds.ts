@@ -412,9 +412,44 @@ export function extractExplicitVersesForStrongTag(
     }
   }
 
+  const EXPLICIT_VERSE_UNIT_PAT = `(?:${CANONICAL_BOOK_REGEX_PAT})\\.?\\s+\\d{1,3}:\\d{1,3}(?:\\s*[-\\u2013]\\s*\\d{1,3})?`;
+  const AT_IN_VERSE_LIST_RE = new RegExp(
+    `\\b(?:at|in)\\s+(?:(?:the\\s+)?verses?\\s+|\\[L[13]\\]\\s+)*(${EXPLICIT_VERSE_UNIT_PAT}(?:\\s*(?:,\\s*(?:and\\s+)?|\\band\\s+)${EXPLICIT_VERSE_UNIT_PAT})*)`,
+    'gi',
+  );
+  // Wave X (`WALL-15406 B4-A2`): split coordinate independent clauses starting with a new Bible verse
+  // subject/opener (e.g. Run 20 `CR3 L72` / `CR4 L91`: `Luke 1:37 (..., adunateo, G101, ...) answers
+  // an impossibility, and Luke 1:35 names ...`) so a sibling verse in a coordinate clause is never
+  // bound onto `sn` by logical-AND explicit-verse checking, while preserving verse lists like
+  // `At Ruth 4:13, Genesis 21:2, Genesis 25:21 and Genesis 29:32` and `at ... in Genesis 24:16, and at ... in Genesis 24:43`.
+  const COORD_NEW_VERSE_CLAUSE_RE = new RegExp(
+    `,\\s+(?:and|but|while|whereas)\\s+(?=(?:(?:at|in)\\s+)?${EXPLICIT_VERSE_UNIT_PAT}\\s+(?:names?|says?|saith|states?|records?|tells?|gives?|shows?|places?|sets?|calls?|uses?|carries?|reads?|speaks?|links?|ties?|answers?|comes?|puts?|marks?|joins?|opens?|closes?|follows?|adds?|holds?|the\\b|his\\b|her\\b|is\\b|was\\b|has\\b|hath\\b))`,
+    'i',
+  );
+  const DIRECT_LEADING_VERSE_RE = new RegExp(
+    `(${EXPLICIT_VERSE_UNIT_PAT})\\s*(?:[,:(]|\\s)+(?:[*_\`\\s,()]*[A-Za-z\\u00C0-\\u024F\\u1E00-\\u1EFF'\\u2019\\\`-]+[*_\`\\s,()]*){0,4}$`,
+    'i',
+  );
+  const hasOtherStrongInLine = (seg: string): boolean => {
+    ANY_STRONG_RE.lastIndex = 0;
+    let tm: RegExpExecArray | null;
+    while ((tm = ANY_STRONG_RE.exec(seg)) !== null) {
+      if (!snRe.test(tm[0])) return true;
+    }
+    return false;
+  };
+
   for (const ln of lines) {
     if (!snRe.test(ln)) continue;
-    const contrastExcl = extractContrastExcludedVerseRefs(ln);
+    // Wave X (`WALL-15406 B4-A1`): scope contrast exclusion strictly to `sn`'s own contrast sub-clause
+    // so `bethulah (H1330) ... unused at Isaiah 7:14` never excludes `Isaiah 7:14` for `almah (H5959)`.
+    const contrastSubScopes = splitContrastSubClauses(ln).filter(sub => snRe.test(sub));
+    const contrastScanTargets =
+      contrastSubScopes.length > 0 ? contrastSubScopes : !hasOtherStrongInLine(ln) ? [ln] : [];
+    const contrastExcl = new Set<string>();
+    for (const cTarget of contrastScanTargets) {
+      for (const ex of extractContrastExcludedVerseRefs(cTarget)) contrastExcl.add(ex);
+    }
     const filterContrast = (refs: string[]): string[] =>
       contrastExcl.size === 0
         ? refs
@@ -430,25 +465,139 @@ export function extractExplicitVersesForStrongTag(
       // Wave R (`BUG-TS15-6`): strip cross-testament analogy tails (`as Genesis 4:1 uses it`,
       // Run 15 `DR1 L48` `G1097`) so `"in the sense ..., as Genesis 4:1 uses it"` never binds OT
       // `Genesis 4:1` onto Greek `G1097`.
-      const noAnalogy = unquoted.replace(/\b(?:as|like)\s+(?:in\s+)?[^,.;\n]{0,60}\s+uses?\s+it\b/gi, ' ');
-      // Skip mixed clauses carrying a separate Strong's tag (unless compound slash pair like `(G2596/G4561)`)
-      const otherTags = [...noAnalogy.matchAll(ANY_STRONG_RE)].filter(m => !snRe.test(m[0]));
-      if (otherTags.length > 0) {
-        const isSingleCompoundGroup = /\(\s*[GH]0*\d{1,5}(?:\s*\/\s*[GH]0*\d{1,5})+\s*\)/i.test(noAnalogy);
-        if (!isSingleCompoundGroup) continue;
+      const noAnalogyFull = unquoted.replace(/\b(?:as|like)\s+(?:in\s+)?[^,.;\n]{0,60}\s+uses?\s+it\b/gi, ' ');
+      const coordParts = noAnalogyFull.split(COORD_NEW_VERSE_CLAUSE_RE).filter(part => snRe.test(part));
+      for (const noAnalogy of coordParts) {
+        // Skip mixed clauses carrying a separate Strong's tag (unless compound slash pair like `(G2596/G4561)`)
+        const otherTags = [...noAnalogy.matchAll(ANY_STRONG_RE)].filter(m => !snRe.test(m[0]));
+        if (otherTags.length > 0) {
+          const isSingleCompoundGroup = /\(\s*[GH]0*\d{1,5}(?:\s*\/\s*[GH]0*\d{1,5})+\s*\)/i.test(noAnalogy);
+          if (!isSingleCompoundGroup) continue;
+        }
+        // Wave X (`WALL-15406 B4-A2`): require `at`/`in` directly governing a Bible verse list
+        // (never incidental prose prepositions like `"in it"` or `"at work"`), OR an immediately
+        // governing leading `<Verse>` introducing `sn` (`Luke 1:37 (..., adunateo, G101)` /
+        // `Luke 1:37, adunateo (G101)`), so sibling verses in the same sentence never pollute `sn`.
+        const atInMatches = [...noAnalogy.matchAll(AT_IN_VERSE_LIST_RE)];
+        let rawRefs: string[] = [];
+        let hasDirectAtInVerse = false;
+        if (atInMatches.length > 0) {
+          hasDirectAtInVerse = true;
+          rawRefs = filterContrast(extractScopedVerseKeys(noAnalogy, MAX_TAG_VERSES));
+        } else {
+          const snIdx = noAnalogy.search(snRe);
+          if (snIdx > 0) {
+            const beforeSn = noAnalogy.slice(Math.max(0, snIdx - 90), snIdx);
+            const leadM = beforeSn.match(DIRECT_LEADING_VERSE_RE);
+            if (leadM) {
+              rawRefs = filterContrast(extractScopedVerseKeys(leadM[1], MAX_TAG_VERSES));
+            }
+          }
+        }
+        if (rawRefs.length === 0) continue;
+        const tRefs = filterTestament(rawRefs);
+        const chosen = tRefs.length > 0 ? tRefs : hasDirectAtInVerse ? rawRefs : [];
+        for (const r of chosen) {
+          if (!seen.has(r)) {
+            seen.add(r);
+            out.push(r);
+            if (out.length >= MAX_TAG_VERSES) return out;
+          }
+        }
       }
-      if (!/\b(?:at|in)\b/i.test(noAnalogy)) continue;
-      const rawRefs = filterContrast(extractScopedVerseKeys(noAnalogy, MAX_TAG_VERSES));
-      const tRefs = filterTestament(rawRefs);
-      const hasDirectAtInVerse = /\b(?:at|in)\s+(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+/i.test(
-        noAnalogy,
-      );
-      const chosen = tRefs.length > 0 ? tRefs : hasDirectAtInVerse ? rawRefs : [];
-      for (const r of chosen) {
-        if (!seen.has(r)) {
-          seen.add(r);
-          out.push(r);
-          if (out.length >= MAX_TAG_VERSES) return out;
+    }
+  }
+  return out;
+}
+
+/**
+ * Wave X (`BUG-TS20-6`): splits an `[L2]` line on contrast connectors that introduce a second
+ * Strong's tag (e.g. `, with bethulah (H1330) ... unused at Isaiah 7:14`, `... with bethulah (H1330)`)
+ * so `"unused at Isaiah 7:14"` only excludes `Isaiah 7:14` for the contrasted tag (`H1330`),
+ * never poisoning the positive tag (`H5959`) on the same line.
+ */
+function splitContrastSubClauses(line: string): string[] {
+  const s = String(line || '');
+  const parts = s.split(
+    /(?:\.\.\.|\u2026|,\s*|\s+--\s+|\s+)(?=(?:with|not|whereas|while|rather\s+than|instead\s+of|contrasted\s+with|versus|vs\.?)\s+(?:(?:the\s+(?:word|noun|verb|term)\s+)?(?:[*_`]*[A-Za-z\u00C0-\u024F\u1E00-\u1EFF'\u2019`-]+[*_`]*\s*\(\s*[GH]0*\d{1,5}\s*\)|[*_`]*[GH]0*\d{1,5}[*_`]*\b)))/i,
+  );
+  return parts.map(p => p.trim()).filter(Boolean);
+}
+
+/**
+ * Wave X (`BUG-TS20-6`): extracts governing `[L1]` verse(s) explicitly declared as contrasted/unused
+ * for `strongNum` on an `[L2]` line (e.g. `with bethulah (H1330) meaning "virgin" unused at Isaiah 7:14`
+ * directly under `[L1] Isaiah 7:14: "..."`) so `stageGrounding` can empirically verify absence in
+ * `original_words` + presence in `lexicon_words` instead of false-flagging `NOT COUNTED`.
+ */
+export function extractContrastUnusedVersesForStrongTag(
+  roundText: string,
+  strongNum: string,
+): string[] {
+  const MAX_TAG_VERSES = 24;
+  const normSn = String(strongNum || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+  const mParts = normSn.match(/^([GH])(\d+)$/);
+  if (!mParts) return [];
+  const snRe = new RegExp(`\\b${mParts[1]}0*${mParts[2]}\\b`, 'i');
+  const ANY_STRONG_RE = /\b[GH]0*\d{1,5}\b/gi;
+  const hasOtherStrongTag = (seg: string): boolean => {
+    ANY_STRONG_RE.lastIndex = 0;
+    let tm: RegExpExecArray | null;
+    while ((tm = ANY_STRONG_RE.exec(seg)) !== null) {
+      if (!snRe.test(tm[0])) return true;
+    }
+    return false;
+  };
+  const cleanedRoundText = stripStrongGlossParenRefs(String(roundText || ''));
+  const lines = cleanedRoundText.split(/\r?\n/);
+  const headingStopRe = /^\s*(?:#+\s+|LINK\s+\d+\b|\d+[.)]\s+)/i;
+  const l1LineRe =
+    /^\s*(?:[*_`>\u2022-]+\s*)*(?:(?:LINK|PREMISE|[DC])\s*\d+\s*[:.)-]?\s*|\d+[.)]\s+)?(?:[*_`]+\s*)*\[L1\]/i;
+  const l2LineRe = /^\s*[*_`>-]*\s*\[L2\]/i;
+  const l3LineRe = /^\s*[*_`>-]*\s*\[L3\]/i;
+  const l4LineRe = /^\s*[*_`>-]*\s*\[L4\]/i;
+  const normVk = (r: string): string =>
+    r.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase();
+
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (!l2LineRe.test(ln) || !snRe.test(ln)) continue;
+    const blockL1Map = new Map<string, string>();
+    let sawL1 = false;
+    let nonBlankCount = 0;
+    for (let b = i - 1; b >= 0 && nonBlankCount < 24; b--) {
+      const bl = lines[b];
+      if (!bl.trim()) {
+        if (b > 0 && !lines[b - 1].trim()) break;
+        continue;
+      }
+      nonBlankCount++;
+      if (l1LineRe.test(bl)) {
+        for (const r of extractScopedVerseKeys(bl, MAX_TAG_VERSES)) {
+          const nk = normVk(r);
+          if (!blockL1Map.has(nk)) blockL1Map.set(nk, r);
+        }
+        sawL1 = true;
+        if (headingStopRe.test(bl)) break;
+        continue;
+      }
+      if (headingStopRe.test(bl) || l3LineRe.test(bl) || l4LineRe.test(bl)) break;
+      if (!sawL1 && l2LineRe.test(bl)) continue;
+      break;
+    }
+    if (blockL1Map.size === 0) continue;
+
+    const subs = splitContrastSubClauses(ln);
+    const matchingSubs = subs.filter(sub => snRe.test(sub));
+    const scopes = matchingSubs.length > 0 ? matchingSubs : !hasOtherStrongTag(ln) ? [ln] : [];
+    for (const sc of scopes) {
+      for (const exKey of extractContrastExcludedVerseRefs(sc)) {
+        const display = blockL1Map.get(exKey);
+        if (display && isBookMatchingTagTestament(display, normSn) && !seen.has(exKey)) {
+          seen.add(exKey);
+          out.push(display);
         }
       }
     }
@@ -616,11 +765,17 @@ export function extractVersesForStrongTag(
       blockContrastExcl.clear();
     }
     if (!snRe.test(ln)) continue;
-    // Wave N (`WALL-15088 T4(b)`): detect explicit contrast-word refs (e.g. `H1330 bethulah ... Isaiah 7:14 uses almah`)
-    // so the contrasted verse is NOT treated as an inline verse binding for the contrasting Strong's tag
-    // (or carried onto a later `[L4]` summary line inside the same `ANSWER:`/`LINK` block).
-    const contrastExcl = extractContrastExcludedVerseRefs(ln);
-    for (const ex of contrastExcl) blockContrastExcl.add(ex);
+    // Wave N (`WALL-15088 T4(b)`) + Wave X (`BUG-TS20-6`): detect explicit contrast-word refs
+    // ONLY within `sn`'s own contrast sub-clause (e.g. `, with bethulah (H1330) ... unused at Isaiah 7:14`)
+    // so an unused contrast tag on the second half of an `[L2]` line never poisons the positive tag
+    // (`almah (H5959) ... at Isaiah 7:14`) on the first half of the same line!
+    const contrastSubScopes = splitContrastSubClauses(ln).filter(sub => snRe.test(sub));
+    const contrastScanTargets =
+      contrastSubScopes.length > 0 ? contrastSubScopes : !hasOtherStrongTag(ln) ? [ln] : [];
+    for (const cTarget of contrastScanTargets) {
+      const contrastExcl = extractContrastExcludedVerseRefs(cTarget);
+      for (const ex of contrastExcl) blockContrastExcl.add(ex);
+    }
     const filterContrast = (refs: string[]): string[] =>
       blockContrastExcl.size === 0
         ? refs
@@ -1918,9 +2073,13 @@ export async function stageSingleRound(
   }
   const sheetHead =
     roundKey === 'D1'
-      ? 'the KJV text of the verses your served record rows cite.'
+      ? isOracle
+        ? 'the KJV text of the verses your served record rows cite.'
+        : 'the KJV text of the verses for this topic.'
       : roundKey === 'C1'
-        ? "the KJV text of the verses cited in the defender's opening."
+        ? isOracle
+          ? "the KJV text of the verses cited in the defender's opening and your served record rows."
+          : "the KJV text of the verses cited in the defender's opening."
         : 'the KJV text of every verse cited so far in this debate.';
   const verseSheetText = formatVerseSheet(
     sheetRows,
@@ -2037,12 +2196,14 @@ export async function stageSingleRound(
   const c4g = roundKey === 'C4' && !isTruncated ? checkC4Grants(finalText, grants, cp.rounds) : { pass: true, section: true, missing: [], misquoted: [], ok: [] };
 
   if (spec.hasGateB && !isTruncated) {
-    // Wave K (`WALL-14925 P1` + `WALL-14956 N5`): promote `matt12425_joined_missing` to a bounded
-    // 1-retry resend trigger on Oracle rounds D2, D3, and D4 ONLY (never D1, never Challenger, zero dsys edits).
-    // On Round 4 (`D4`, closing statement), ONLY trigger the retry if Matthew 1:24 was ALREADY laid in
-    // R1..R3 or already appears in the D4 draft so the retry never forces the close to introduce a new verse.
-    const d4AllowsMatt12425Retry =
-      roundKey !== 'D4' ||
+    // Wave K (`WALL-14925 P1` + `WALL-14956 N5`) + Wave X (`BUG-TS20-1`): promote `matt12425_joined_missing`
+    // to a bounded 1-retry resend trigger on Oracle rounds R2, R3, and R4 on whichever side is Oracle
+    // (`D2/D3/D4` when Defender is Oracle; `C2/C3/C4` when Challenger is Oracle; never R1, never Plain).
+    // On Round 4 (`D4`/`C4`, closing statement), ONLY trigger the retry if Matthew 1:24 was ALREADY laid in
+    // R1..R3 or already appears in the R4 draft so the retry never forces the close to introduce a new verse.
+    const isCloseRound = roundKey === 'D4' || roundKey === 'C4';
+    const r4AllowsMatt12425Retry =
+      !isCloseRound ||
       extractVerseRefsFromTexts(
         [
           cp.rounds.CR1 || '',
@@ -2057,8 +2218,13 @@ export async function stageSingleRound(
       ).some(r => r.book === 'Matthew' && r.chapter === 1 && r.verse === 24);
     const matt12425Resend =
       isOracle &&
-      (roundKey === 'D2' || roundKey === 'D3' || roundKey === 'D4') &&
-      d4AllowsMatt12425Retry &&
+      (roundKey === 'D2' ||
+        roundKey === 'D3' ||
+        roundKey === 'D4' ||
+        roundKey === 'C2' ||
+        roundKey === 'C3' ||
+        roundKey === 'C4') &&
+      r4AllowsMatt12425Retry &&
       oraclePly.matt12425JoinedFindings.length > 0;
     const gate = evaluateDebaterResendGate({
       bar_pass: barCheck.pass,
@@ -2457,15 +2623,17 @@ export async function stageSingleRoundRetry(
       ? pending.resend_reasons.join(',')
       : 'unspecified';
   postRetryNotes.push(`[AUDIT: ROUND RETRY (${roundKey}B) -- reasons=${retryReasonsCsv}]`);
+  // Wave X (`BUG-TS20-1`): determine `retryIsOracle` strictly from `cp.arsenal?.oracle_side === pending.side`
+  // (falling back to the side's own profile when `oracle_side` is unset in minimal unit mocks) so
+  // Plain Defender retries (`D3B`/`D4B`) NEVER fire `ORACLE PLY TELEMETRY` on side-swap runs, while
+  // Oracle Challenger retries (`C1B..C4B`) DO receive post-retry telemetry.
   const retryIsOracle =
-    pending.side === 'defender' &&
-    Boolean(
-      cp.request.defender.profile === 'oracle' ||
-        cp.request.defender.profile === 'oracle_full' ||
-        cp.arsenal?.conclusions?.length ||
-        cp.arsenal?.guards?.length,
-    );
-  if (retryIsOracle && (roundKey === 'D1' || roundKey === 'D2' || roundKey === 'D3' || roundKey === 'D4')) {
+    cp.arsenal?.oracle_side != null
+      ? cp.arsenal.oracle_side === pending.side
+      : pending.side === 'defender'
+        ? cp.request.defender.profile === 'oracle' || cp.request.defender.profile === 'oracle_full'
+        : cp.request.challenger.profile === 'oracle' || cp.request.challenger.profile === 'oracle_full';
+  if (retryIsOracle) {
     // Wave E v3 (`WALL-14792 Note (c)`) + Wave L (`WALL-14960 L1`): broaden `priorPrefix` match
     // so both `(D3, list-only)` and `(D2, 1-retry on ...; other checks list-only)` get marked superseded.
     const priorPrefix = `[AUDIT: ORACLE PLY TELEMETRY (${roundKey}, `;
@@ -2558,8 +2726,19 @@ export function computeOraclePlyTelemetry(
   let d4UnaddressedCount = 0;
   let telemetryNote: string | null = null;
 
-  if ((roundKey === 'D1' || roundKey === 'D2' || roundKey === 'D3' || roundKey === 'D4') && isOracle) {
-    // Wave I (`WALL-14866 P1 & P2`, strictly list-only across all 4 Oracle rounds D1..D4)
+  const isOracleRoundKey =
+    roundKey === 'D1' ||
+    roundKey === 'D2' ||
+    roundKey === 'D3' ||
+    roundKey === 'D4' ||
+    roundKey === 'C1' ||
+    roundKey === 'C2' ||
+    roundKey === 'C3' ||
+    roundKey === 'C4';
+  if (isOracleRoundKey && isOracle) {
+    const isChalOracleRound = roundKey.startsWith('C');
+    const roundNum = roundKey.slice(1) as '1' | '2' | '3' | '4';
+    // Wave I (`WALL-14866 P1 & P2`, strictly list-only across all 4 Oracle rounds D1..D4 / C1..C4)
     matt12425JoinedFindings = checkMatt12425JoinedSentence(finalText);
     g4905ConjugalL4Findings = checkG4905ConjugalL4Answer(finalText);
 
@@ -2568,7 +2747,7 @@ export function computeOraclePlyTelemetry(
     let matt118SpiritCount = 0;
     let closeNewRefs: string[] = [];
 
-    if (roundKey === 'D1' || roundKey === 'D3' || roundKey === 'D4') {
+    if (roundNum === '1' || roundNum === '3' || roundNum === '4') {
       const servedGuardNums = (cp.arsenal?.guards || [])
         .map(g => Number(g.rule_num))
         .filter(Number.isFinite);
@@ -2595,10 +2774,13 @@ export function computeOraclePlyTelemetry(
       sight1826Findings = checkSight1826Luke134(finalText, servedSightIds);
       sight32SpanFindings = checkSight32LukeSpan(finalText, servedSightIds);
 
-      if (roundKey === 'D3' || roundKey === 'D4') {
-        const oppRounds = [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3];
+      if (roundNum === '3' || roundNum === '4') {
+        const oppRounds = isChalOracleRound
+          ? [cp.rounds.CR1, cp.rounds.CR2, cp.rounds.CR3]
+          : [cp.rounds.DR1, cp.rounds.DR2, cp.rounds.DR3];
+        const ownR3 = isChalOracleRound ? cp.rounds.DR3 || '' : cp.rounds.CR3 || '';
         oracleReqTelemetry = evaluateOracleRequiredVerseResend(finalText, {
-          round: roundKey,
+          round: roundNum === '3' ? 'D3' : 'D4',
           oracle: true,
           ply_resend: cp.flags.ply_resend,
           enforceResend: false,
@@ -2616,17 +2798,17 @@ export function computeOraclePlyTelemetry(
           cr3OverreachFindings = checkCr3PremiseOverreach(finalText);
         }
 
-        if (roundKey === 'D4') {
-          const pressedAll = computePressedWithR3(oppRounds, cp.rounds.CR3 || '');
-          const openAfterD4 = computeOpenPressesWithR3(oppRounds, finalText, cp.rounds.CR3 || '');
-          if (pressedAll.length > 0 && openAfterD4.length > 0 && cp.flags.ply_resend) {
-            d4UnaddressedCount = openAfterD4.length;
+        if (roundNum === '4') {
+          const pressedAll = computePressedWithR3(oppRounds, ownR3);
+          const openAfterClose = computeOpenPressesWithR3(oppRounds, finalText, ownR3);
+          if (pressedAll.length > 0 && openAfterClose.length > 0 && cp.flags.ply_resend) {
+            d4UnaddressedCount = openAfterClose.length;
           }
         }
       }
 
-      // Wave E v2 (`WALL-14784 P3`, strictly list-only `resend: false`): detect new verses introduced in D4
-      if (roundKey === 'D4') {
+      // Wave E v2 (`WALL-14784 P3`, strictly list-only `resend: false`): detect new verses introduced in R4 close
+      if (roundNum === '4') {
         closeNewRefs = auditCloseNewVerses(finalText, [
           cp.rounds.CR1 || '',
           cp.rounds.CR2 || '',
@@ -2686,8 +2868,8 @@ export function computeOraclePlyTelemetry(
       if (closeNewRefs.length) {
         extraParts.push(`close_new_verses=${closeNewRefs.length} [${closeNewRefs.join(',')}]`);
       }
-      const d4Matt124Present =
-        roundKey !== 'D4' ||
+      const closeMatt124Present =
+        roundNum !== '4' ||
         extractVerseRefsFromTexts(
           [
             cp.rounds.CR1 || '',
@@ -2704,13 +2886,13 @@ export function computeOraclePlyTelemetry(
       const matt12425RetryEligible =
         !isPostRetry &&
         matt12425JoinedFindings.length > 0 &&
-        (roundKey === 'D2' || roundKey === 'D3' || (roundKey === 'D4' && d4Matt124Present));
+        (roundNum === '2' || roundNum === '3' || (roundNum === '4' && closeMatt124Present));
       if (matt12425JoinedFindings.length) {
         const det = matt12425JoinedFindings.flatMap(f => f.answering_blocks).join('; ');
         const tag = matt12425RetryEligible
-          ? '(1-retry Oracle D2-D4)'
-          : roundKey === 'D4'
-            ? '(list-only; D4 skipped retry -- Matt 1:24 not laid in R1-R3/D4)'
+          ? `(1-retry Oracle ${isChalOracleRound ? 'C2-C4' : 'D2-D4'})`
+          : roundNum === '4'
+            ? `(list-only; ${roundKey} skipped retry -- Matt 1:24 not laid in R1-R3/${roundKey})`
             : '(list-only)';
         extraParts.push(`matt12425_joined_missing=${matt12425JoinedFindings.length} ${tag} [${det}]`);
       }
@@ -3174,8 +3356,11 @@ export function auditSynthesisChecksSK(
     if (start < line.length) out.push({ start, end: line.length, text: line.slice(start) });
     return out.length ? out : [{ start: 0, end: line.length, text: line }];
   };
+  // Wave X (`BUG-TS20-2`): exempt `Answered [CRn]:` / `[CRn]:` / `[DRn]:` when immediately
+  // followed by `:` introducing a quote so Defender quotes inside Challenger summaries keep
+  // `DEFENDER` attribution (`Run 20 SYN L52`), while preserving genuine `S-I` misattribution catches.
   const stripObjectRoundTagRe =
-    /\b(?:against|rebut(?:ted|s|ting)?|answer(?:ed|s|ing)?(?:\s+to)?|challeng(?:ed|es|ing)?|directed\s+against|targeting|took\s+each\s+of(?:\s+the)?(?:\s+(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?)?|each\s+of\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?)\s+(?:(?:the|each|every|all|both|one|two|three|four|five|six|seven|eight|nine|ten|forty-eight|\d+|its|his|her|their|that|this|those|these)\s+){0,3}\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]/gi;
+    /\b(?:against|rebut(?:ted|s|ting)?|answer(?:ed|s|ing)?(?:\s+to)?|challeng(?:ed|es|ing)?|directed\s+against|targeting|took\s+each\s+of(?:\s+the)?(?:\s+(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?)?|each\s+of\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?)\s+(?:(?:the|each|every|all|both|one|two|three|four|five|six|seven|eight|nine|ten|forty-eight|\d+|its|his|her|their|that|this|those|these)\s+){0,3}\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\](?!\s*:)/gi;
   // Wave Q (`BUG-TS14-3` / `SYN L22`): strip sentence-level charge tags (`Charged at [DR2]`,
   // `Pressed at [CR2]`, `Raised at [DR2]`) ONLY from sentence-wide `sentRoundTagSide` so Quote 1
   // inside `Charged at [DR2] ("...")` still inherits `[DR2]` locally while a trailing clause
@@ -3901,19 +4086,88 @@ export function scanAndVerifyCitations(
     opts?.isSynthesis && Array.isArray(opts.allRoundTexts)
       ? opts.allRoundTexts.map(t => foldKjvCitation(t)).filter(Boolean)
       : [];
+  // Wave X (`BUG-TS20-7`): ellipsis-aware debater round matching + Strong's lexicon gloss &
+  // first-person debater grant skip in `isSynthesis` mode so `SYNTHESIS CITATION CHECK` never
+  // false-flags `*yada'* (H3045)...`, `"properly, to do by law..."`, or `"I grant that 2 Samuel 7:14..."`,
+  // while keeping genuine misquoted KJV scripture flagged.
+  const quoteInFoldedAllRounds = (rawQuote: string): boolean => {
+    if (!foldedAllRounds.length) return false;
+    const fq = foldKjvCitation(rawQuote);
+    if (fq.length >= 12 && foldedAllRounds.some(rt => rt.includes(fq))) return true;
+    const segs = String(rawQuote)
+      .split(/(?:\u2026|\.\.\.)(?!:)/)
+      .map(p => foldKjvCitation(p).replace(/^[\s.,;:!?]+|[\s.,;:!?]+$/g, ''))
+      .filter(p => p.length >= 4);
+    if (segs.length < 2 || segs.join(' ').length < 12) return false;
+    return foldedAllRounds.some(rt => {
+      let at = 0;
+      for (let si = 0; si < segs.length; si++) {
+        const k = rt.indexOf(segs[si], at);
+        if (k < 0) return false;
+        if (si > 0 && k - at > 500) return false;
+        at = k + segs[si].length;
+      }
+      return true;
+    });
+  };
+  const isSynthesisNonKjvGlossOrGrant = (rawQuote: string, linePrefix?: string): boolean => {
+    const q = String(rawQuote || '').trim();
+    if (!q) return false;
+    // Strong's lexicon gloss quotes (`*yada'* (H3045)...`, `*ginosko* (G1097)...`, `properly, to do by law...`)
+    if (/^\s*[*_`]*[A-Za-z\u00C0-\u024F\u1E00-\u1EFF'\u2019`-]+[*_`]*\s*\(\s*[GH]0*\d{1,5}\s*\)/i.test(q)) {
+      return true;
+    }
+    if (
+      /^\s*(?:properly|strictly|literally|figuratively|metaphorically|by\s+extension|by\s+implication|from\s+[GH]0*\d{1,5})\b/i.test(
+        q,
+      )
+    ) {
+      return true;
+    }
+    // First-person debater grant/concession quotes (`"I grant that 2 Samuel 7:14 ... is a covenant declaration."`)
+    if (/^\s*I\s+(?:grant|concede|withdraw|narrow|do\s+not\s+rest)\b/i.test(q)) {
+      return true;
+    }
+    // Explicit gloss introducer directly before the verse/quote (`The gloss of *nomizo* G3543 at Luke 3:23 -- "..."`)
+    // Wave X v2 (`DEF-WX1-2`): scope strictly to the CURRENT clause after `;`, sentence-ending `.`/`?`/`!`,
+    // closed prior quote + clause joiner, or `, and/but/while/whereas <Book> <ch>:<v>`, so a gloss mention
+    // in a preceding clause NEVER suppresses a genuine KJV misquote in the following clause.
+    if (linePrefix) {
+      let clause = linePrefix;
+      const semiIdx = clause.lastIndexOf(';');
+      if (semiIdx >= 0) clause = clause.slice(semiIdx + 1);
+      const sentSplit = clause.split(
+        /(?<!\b(?:e\.g|i\.e|cf|v|vv|ch|vs|no|st|gen|ex|exod|lev|num|deut|josh|judg|sam|kgs|chr|ps|psa|prov|isa|jer|ezek|dan|hos|matt|mt|mk|lk|jn|rom|cor|gal|eph|phil|col|thess|tim|heb|jas|pet|rev))[.!?]\s+/i,
+      );
+      clause = sentSplit[sentSplit.length - 1] || '';
+      const afterClosedQuote = clause.split(
+        /["\u201d]\s*(?:,\s*(?:and|but|while|whereas)\b|,\s+|\b(?:and|but|while|whereas)\b)/i,
+      );
+      clause = afterClosedQuote[afterClosedQuote.length - 1] || '';
+      const afterCoordVerse = clause.split(
+        /,\s+(?:and|but|while|whereas)\s+(?=(?:[1-3]\s+)?[A-Z][a-z]+\s+\d+:\d+)/i,
+      );
+      clause = afterCoordVerse[afterCoordVerse.length - 1] || '';
+      const tail = clause.slice(-90);
+      if (/\b(?:gloss|lexicon|definition|entry)\s+(?:of|for)\b/i.test(tail)) return true;
+      if (/\b[GH]0*\d{1,5}\b/.test(tail) && /\b(?:gloss|lexicon|meaning|means|defined|definition)\b/i.test(tail)) {
+        return true;
+      }
+    }
+    return false;
+  };
   const shouldKeepClassifiedItem = (
     ri: number,
     quote: string,
     status: string,
     citeForm: boolean,
     loadBearing: boolean,
+    linePrefix?: string,
   ): boolean => {
     if (status.startsWith('MATCHES') || status === 'NOT CHECKED') return true;
-    if (opts?.isSynthesis && foldedAllRounds.length > 0) {
-      const fq = foldKjvCitation(quote);
-      if (fq.length >= 12 && foldedAllRounds.some(rt => rt.includes(fq))) {
-        return false;
-      }
+    if (opts?.isSynthesis) {
+      if (quoteInFoldedAllRounds(quote)) return false;
+      if (isSynthesisNonKjvGlossOrGrant(quote, linePrefix)) return false;
     }
     if (!citeForm && !loadBearing) return false;
     if (checkOppWords(ri, quote)) return false;
@@ -4050,7 +4304,7 @@ export function scanAndVerifyCitations(
             }
           }
         }
-        if (!shouldKeepClassifiedItem(ri, quote, status, citeForm, lbInfo.load_bearing)) continue;
+        if (!shouldKeepClassifiedItem(ri, quote, status, citeForm, lbInfo.load_bearing, scanLine.slice(0, openQuoteIdx))) continue;
 
         const dedup = `${re.round}|${ref.toLowerCase()}|${foldKjvCitation(quote).slice(0, 60)}`;
         if (seenPairs.has(dedup)) continue;
@@ -4101,7 +4355,7 @@ export function scanAndVerifyCitations(
           const lbInfo = computeLoadBearing(re.text, re.roundLabel, lineBasePos + m.index + 1);
           const citeForm = !/\d/.test(quote);
           const { status, bookQuery } = classifyQuote(book, ch, v1, v2, ref, quote, kjv);
-          if (!shouldKeepClassifiedItem(ri, quote, status, citeForm, lbInfo.load_bearing)) continue;
+          if (!shouldKeepClassifiedItem(ri, quote, status, citeForm, lbInfo.load_bearing, scanLine.slice(0, m.index))) continue;
 
           const dedup = `${re.round}|${ref.toLowerCase()}|${foldKjvCitation(quote).slice(0, 60)}`;
           if (seenPairs.has(dedup)) continue;
@@ -4484,6 +4738,7 @@ export async function stageGrounding(
       let skelMatch = false;
       let status: 'COUNTED' | 'NOT COUNTED' | 'NOT CHECKED';
       let reason = '';
+      let verifiedContrastUnusedVerses: string[] = [];
 
       if (localVerses.length > 0) {
         const unfetchedLocal = localVerses.filter(v => !fetchedVerseKeys.has(normVerseKey(v)));
@@ -4511,11 +4766,35 @@ export async function stageGrounding(
           reason = `Strong number not found in original_words at cited verse(s): ${localVerses.join(', ')}`;
         }
       } else if (appearsOnL2Line) {
-        // Wave R v2 (`WALL-15214` Fix 1 / `DECISION-TS15-1`): an `[L2]` Strong's tag with no governing
-        // `[L1]` verse in its block (e.g., standing beside `[L3]` supporting verses only, such as Run 15
-        // `DR1 G2675` at `[L3] Hebrews 10:5` or `DR2 H226` at `[L3] Isaiah 7:11`) MUST NOT fall back to
-        // round-wide `owByStrong` across `[L3]` verses.
-        if (!owQueried) {
+        // Wave X (`BUG-TS20-6`): verify explicitly declared negative lexical contrasts under a
+        // governing `[L1]` verse (e.g. `bethulah (H1330) ... unused at Isaiah 7:14` under `[L1] Isaiah 7:14`)
+        // against `original_words` + `lexicon_words`: COUNTED only when the tag is a real lexicon entry
+        // and is empirically absent from the governing `[L1]` verse(s).
+        const contrastUnused = extractContrastUnusedVersesForStrongTag(txt, sn);
+        if (contrastUnused.length > 0) {
+          const unfetchedContrast = contrastUnused.filter(v => !fetchedVerseKeys.has(normVerseKey(v)));
+          if (!owQueried) {
+            status = 'NOT CHECKED';
+            reason = 'original_words read not available';
+          } else if (unfetchedContrast.length > 0) {
+            status = 'NOT CHECKED';
+            reason = `cited verse(s) outside fetched verse set: ${unfetchedContrast.join(', ')}`;
+          } else if (!lxByStrong.has(sn)) {
+            status = 'NOT COUNTED';
+            reason = 'Strong number not found in lexicon_words';
+          } else {
+            const actuallyPresent = contrastUnused.filter(v => Boolean(owByVerse.get(normVerseKey(v))?.strongs.has(sn)));
+            if (actuallyPresent.length === 0) {
+              status = 'COUNTED';
+              verifiedContrastUnusedVerses = contrastUnused;
+            } else {
+              status = 'NOT COUNTED';
+              reason = `Strong number claimed unused actually appears in original_words at: ${actuallyPresent.join(', ')}`;
+            }
+          }
+        } else if (!owQueried) {
+          // Wave R v2 (`WALL-15214` Fix 1 / `DECISION-TS15-1`): an `[L2]` Strong's tag with no governing
+          // `[L1]` verse in its block MUST NOT fall back to round-wide `owByStrong` across `[L3]` verses.
           status = 'NOT CHECKED';
           reason = 'original_words read not available';
         } else {
@@ -4542,7 +4821,7 @@ export async function stageGrounding(
         round: rk,
         status,
         words: [{ w: sn, ok: status === 'COUNTED' }],
-        verses: displayVerses,
+        verses: verifiedContrastUnusedVerses.length ? verifiedContrastUnusedVerses : displayVerses,
         reason,
       };
       l2TagItems.push(tagItem);
@@ -4555,7 +4834,10 @@ export async function stageGrounding(
       // rather than pushing a duplicate entry so `"tags checked"` stays exact and the wrong tag is
       // not left inside `COUNTED`.
       if (status === 'COUNTED' && owQueried) {
-        const explicitVerses = extractExplicitVersesForStrongTag(txt, sn);
+        const verifiedContrastSet = new Set(verifiedContrastUnusedVerses.map(normVerseKey));
+        const explicitVerses = extractExplicitVersesForStrongTag(txt, sn).filter(
+          ev => !verifiedContrastSet.has(normVerseKey(ev)),
+        );
         const multiVerseGroups = extractPressedWithL2VerseGroupsForStrongTag(txt, sn).filter(g => g.length > 1);
         const verseHasStrong = (ev: string): boolean => {
           const vk = normVerseKey(ev);

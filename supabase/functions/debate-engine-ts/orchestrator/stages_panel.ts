@@ -3260,17 +3260,15 @@ async function runSeatRereadAndGateFromPending(
   ): EnforcerLogEntry[] => {
     const out = rows.map(r => ({ ...r }));
     if (sbPromptSent || pending.sb_reply) {
-      const sbRow = out.find(
-        r =>
-          r.kind === 'send_back' &&
-          r.rule !== 'E-REREAD' &&
-          r.rule !== 'E-GATE' &&
-          r.rule !== 'E-RECHK' &&
-          r.rule !== 'K-RECHK',
+      // Wave X (`BUG-TS20-8`): ALWAYS persist a canonical `E-SENDBACK item=REPLY` row for every
+      // seat receiving a send-back (even when `pkgECW keep3` also wrote `E-HOLD`/`E-COL` send_back
+      // rows on the same seat, e.g. Run 20 `qwen4max` rows `81071-81073`).
+      const existingReplyRow = out.find(
+        r => r.kind === 'send_back' && r.rule === 'E-SENDBACK' && r.item === 'REPLY',
       );
-      if (sbRow) {
-        if (!sbRow.prompt_sent) sbRow.prompt_sent = sbPromptSent;
-        if (!sbRow.full_reply) sbRow.full_reply = pending.sb_reply || null;
+      if (existingReplyRow) {
+        if (!existingReplyRow.prompt_sent) existingReplyRow.prompt_sent = sbPromptSent;
+        if (!existingReplyRow.full_reply) existingReplyRow.full_reply = pending.sb_reply || null;
       } else {
         out.unshift({
           run_token: cp.run_token,

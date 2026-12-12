@@ -97,15 +97,16 @@ function readRun19(name: string): string {
 // WW-0: Version 0.32.0, Health, 44/44 Vercel Mirror, Plain csys Lock, Hygiene
 // ============================================================================
 
-test('WW-0: SERVICE_VERSION is 0.32.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, 04.0 & hygiene clean', async () => {
-  assert.equal(SERVICE_VERSION, '0.32.0');
+test('WW-0: SERVICE_VERSION is >= 0.32.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, 04.0 & hygiene clean', async () => {
+  const [maj, min] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(maj > 0 || (maj === 0 && min >= 32), `expected SERVICE_VERSION >= 0.32.0, got ${SERVICE_VERSION}`);
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.32.0');
-  assert.equal(res.headers.get('x-service-version'), '0.32.0');
+  assert.equal(body.service_version, SERVICE_VERSION);
+  assert.equal(res.headers.get('x-service-version'), SERVICE_VERSION);
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);

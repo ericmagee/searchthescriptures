@@ -48,6 +48,7 @@ import {
   EXPECTED_PLAIN_CSYS_SHA256_16,
   ORACLE_R23_NEW_SUPPORT_NOTE,
   ORACLE_R4_CLOSE_RETENTION_NOTE,
+  REV50_CHAL_DD_DISCIPLINE,
   REV50_DD_DISCIPLINE,
   REV50_PROVE9,
 } from '../prompts/intake_prompts.ts';
@@ -234,15 +235,13 @@ test('WO-2: Exact Wave O gating matrix across D1..D4 and C1..C4 (isOracle true v
   assert.equal(d3Plain.includes(ORACLE_R23_NEW_SUPPORT_NOTE.trim()), false);
   assert.equal(d3Plain.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()), false);
   assert.equal(d3Plain.includes(REV50_DD_DISCIPLINE.trim()), false);
-  assert.equal(
-    d3Oracle.length - d3Plain.length,
-    ORACLE_R23_NEW_SUPPORT_NOTE.length,
-    'D3 Oracle delta must equal ORACLE_R23_NEW_SUPPORT_NOTE.length exactly',
-  );
-  assert.equal(
-    d3Oracle.replace(ORACLE_R23_NEW_SUPPORT_NOTE, ''),
-    d3Plain,
-    'D3 plain output must stay 100% byte-identical',
+  // Wave X (`BUG-TS20-11`): Plain Defender D3 strips Oracle-only `REPEATED-PRESS FRESHNESS` & `from your served sights`
+  assert.equal(d3Oracle.includes('REPEATED-PRESS FRESHNESS'), true);
+  assert.equal(d3Plain.includes('REPEATED-PRESS FRESHNESS'), false);
+  assert.equal(/served sights/i.test(d3Plain), false);
+  assert.ok(
+    d3Oracle.length - d3Plain.length >= ORACLE_R23_NEW_SUPPORT_NOTE.length,
+    'D3 Oracle delta must include ORACLE_R23_NEW_SUPPORT_NOTE plus stripped Oracle-only served-sight clauses',
   );
 
   // D4: Oracle gets ORACLE_R4_CLOSE_RETENTION_NOTE ONLY; plain preserves !isOracle slice before ANSWER AT THE PRESSED VERSE.
@@ -264,14 +263,18 @@ test('WO-2: Exact Wave O gating matrix across D1..D4 and C1..C4 (isOracle true v
   const l2Idx = d4Oracle.indexOf(SAMPLE_L2_SHEET);
   assert.ok(noteIdx > 0 && sheetIdx > noteIdx && proveIdx > sheetIdx && l2Idx > proveIdx, 'D4 section ordering violated');
 
-  // C1..C4: Neither Wave O note, neither DD block, and isOracle true/false byte-identical
+  // C1..C4: Plain Challenger receives ZERO Oracle blocks; Wave X v2 (`BUG-TS20-10` + `DEF-WX1-3`) gives Oracle Challenger Challenger-framed discipline
   for (const ck of ['C1', 'C2', 'C3', 'C4'] as const) {
     const cOracle = build(ck, true, true);
     const cPlain = build(ck, false, true);
-    assert.equal(cOracle, cPlain, `${ck} must be 100% byte-identical regardless of isOracle`);
-    assert.equal(cPlain.includes(ORACLE_R23_NEW_SUPPORT_NOTE.trim()), false, `${ck} must not include R2-R3 note`);
-    assert.equal(cPlain.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()), false, `${ck} must not include R4 note`);
-    assert.equal(cPlain.includes(REV50_DD_DISCIPLINE.trim()), false, `${ck} must not include REV50_DD_DISCIPLINE`);
+    assert.equal(cPlain.includes(ORACLE_R23_NEW_SUPPORT_NOTE.trim()), false, `${ck} plain must not include R2-R3 note`);
+    assert.equal(cPlain.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()), false, `${ck} plain must not include R4 note`);
+    assert.equal(cPlain.includes(REV50_DD_DISCIPLINE.trim()), false, `${ck} plain must not include REV50_DD_DISCIPLINE`);
+    assert.equal(cPlain.includes(REV50_CHAL_DD_DISCIPLINE.trim()), false, `${ck} plain must not include REV50_CHAL_DD_DISCIPLINE`);
+    assert.equal(cOracle.includes(REV50_DD_DISCIPLINE.trim()), false, `${ck} Oracle must not carry Defender-framed REV50_DD_DISCIPLINE`);
+    assert.equal(cOracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()), ck === 'C1' || ck === 'C2', `${ck} Oracle Challenger DD gating`);
+    assert.equal(cOracle.includes(ORACLE_R23_NEW_SUPPORT_NOTE.trim()), ck === 'C2' || ck === 'C3', `${ck} Oracle R23 gating`);
+    assert.equal(cOracle.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()), ck === 'C4', `${ck} Oracle R4 gating`);
   }
 });
 

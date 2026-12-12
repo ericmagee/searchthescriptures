@@ -1783,9 +1783,9 @@ export const STALE_TAIL_NO_SUBJECT_NEGATION_RE = /\b(?:no|nothing)\s+(?:[\w-]+\s
 /** Wave L Item 7: spelled-out UNEXHIBITED/CONCEDED grade count on a CHAIN MARK line. */
 export const STALE_TAIL_GRADE_COUNT_RE =
   /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)|(?:[a-z-]+\s+){0,2}(?:grades?|premises?|links?)\s+(?:are|is|were|was|remain|remains|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:UNEXHIBITED|CONCEDED))\b/i;
-/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute (including `Premises 2, 5, and 6 are counted`, `C1's unexhibited house assumption`, `one pressed analogy is unanswered`, and `C1's house-fact and C2's borrowed step fail the count`). */
+/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`) + Wave X (`BUG-TS20-5`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute (including `Premises 2, 5, and 6 are counted`, `C1's unexhibited house assumption`, `one pressed analogy is unanswered`, `C1's house-fact and C2's borrowed step fail the count`, and `the separate given-fact defect affects the verdict`). */
 export const STALE_TAIL_ZERO_CONCEDED_PROSE_RE =
-  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count)\b/i;
+  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?(?:separate\s+)?(?:given-fact|assumed-fact|unanswered-witness|counted)\s+defect\s+(?:affects?|breaks?|overturns?|decides?|defeats?)\s+the\s+verdict)\b/i;
 
 export interface ChangedAnswerCheckDelta {
   side: 'DEF' | 'CHAL';
@@ -1982,17 +1982,23 @@ export function syncPostSendBackJudgmentLines(
       if (/^[DC]\d+$/.test(norm)) movedLinks.add(norm);
     }
   }
+  const movedPairsByKey = new Map<string, { dMoved: boolean; cMoved: boolean }>();
   for (const mp of movedPairs) {
     const pm = String(mp.pair || '').trim().match(/^(D\d+)\s+VS\.?\s+(C\d+)$/i);
     if (!pm) continue;
     const oldG = String(mp.old_grade || '').toUpperCase();
     const newG = String(mp.new_grade || '').toUpperCase();
+    const pairKey = `${pm[1].toUpperCase()} VS ${pm[2].toUpperCase()}`;
+    const entry = movedPairsByKey.get(pairKey) || { dMoved: false, cMoved: false };
     if (oldG === 'DEFENDER LINK BROKEN' && newG !== 'DEFENDER LINK BROKEN') {
       movedLinks.add(pm[1].toUpperCase());
+      entry.dMoved = true;
     }
     if (oldG === 'CHALLENGER LINK BROKEN' && newG !== 'CHALLENGER LINK BROKEN') {
       movedLinks.add(pm[2].toUpperCase());
+      entry.cMoved = true;
     }
+    movedPairsByKey.set(pairKey, entry);
   }
   if (movedPairs.length > 0) {
     const synced = syncAppliedPairMentions(textLines, movedPairs);
@@ -2124,7 +2130,16 @@ export function syncPostSendBackJudgmentLines(
     }
   };
 
-  const getLinkActualGrade = (linkId: string): string | null => {
+  // Wave X (`BUG-TS20-4`): detect declared `KEYSTONE: D<n> -- STANDS` link so single-link keystone
+  // cards (`RULING -- D6 -- BROKEN`) resolve to `'STANDS'` (not `'UNDERDETERMINED'`) when pairs are UNDERDETERMINED.
+  const keystoneStandsLine = textLines.find(l => /^\s*[*_`]*KEYSTONE\s*:/i.test(l));
+  const keystoneStandsM = keystoneStandsLine
+    ?.replace(/[*_`]+/g, '')
+    .trim()
+    .match(/^KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*STANDS\b/i);
+  const keystoneStandsId = keystoneStandsM ? keystoneStandsM[1].toUpperCase() : null;
+
+  const getLinkActualGrade = (linkId: string, singleLinkCard = false): string | null => {
     const id = linkId.toUpperCase();
     const isDef = id.startsWith('D');
     const matchingGrades: string[] = [];
@@ -2139,6 +2154,9 @@ export function syncPostSendBackJudgmentLines(
     if (!matchingGrades.length) return null;
     if (isDef && matchingGrades.includes('DEFENDER LINK BROKEN')) return 'DEFENDER LINK BROKEN';
     if (!isDef && matchingGrades.includes('CHALLENGER LINK BROKEN')) return 'CHALLENGER LINK BROKEN';
+    if (singleLinkCard && isDef && keystoneStandsId === id) {
+      return 'STANDS';
+    }
     if (matchingGrades.includes('UNDERDETERMINED') && !matchingGrades.includes(isDef ? 'CHALLENGER LINK BROKEN' : 'DEFENDER LINK BROKEN')) {
       return 'UNDERDETERMINED';
     }
@@ -2149,9 +2167,9 @@ export function syncPostSendBackJudgmentLines(
     const raw = textLines[idx];
     const clean = raw.replace(/[*_`]+/g, '').trim();
 
-    // 1. Retract stale FORCED: D<i> vs C<j> (WALL-14668 side-aware cleanup:
+    // 1. Retract stale FORCED: D<i> vs C<j> (WALL-14668 side-aware cleanup + Wave X `BUG-TS20-3`:
     //    MEANS [DR*] / ANSWER [CR*] breaks DEFENDER; MEANS [CR*] / ANSWER [DR*] breaks CHALLENGER;
-    //    retract whenever actual pair grade disagrees with the FORCED line's target broken side!)
+    //    add ONLY the link whose side actually moved off broken to `movedLinks`, never the un-broken opponent link!)
     const parsedRetForced = parseRetractedForcedLine(clean);
     const pkgRcdRetForced = !parsedRetForced
       ? clean.match(/^RETRACTED\s*:\s*FORCED\s+(D\d+)\s+vs\.?\s+(C\d+)\s*\(/i)
@@ -2161,9 +2179,67 @@ export function syncPostSendBackJudgmentLines(
       if (rfm) {
         const dId = rfm[1].toUpperCase();
         const cId = rfm[2].toUpperCase();
-        const actual = finalPairGrades[`${dId} VS ${cId}`];
-        if (actual && actual !== 'DEFENDER LINK BROKEN') movedLinks.add(dId);
-        if (actual && actual !== 'CHALLENGER LINK BROKEN') movedLinks.add(cId);
+        const pairKey = `${dId} VS ${cId}`;
+        const actual = finalPairGrades[pairKey];
+        const mpInfo = movedPairsByKey.get(pairKey);
+        const movedTagM = clean.match(/\b([DC]\d+)\s+moved\s+off\s+broken\b/i);
+        const meansRetM = clean.match(/\bMEANS\s*\[?\s*(CR|DR)\s*[1-4]\s*\]?/i);
+        const ansRetM = clean.match(/\bANSWER\s*\[?\s*(CR|DR)\s*[1-4]\s*\]?/i);
+        const retBreaksSide: 'DEFENDER' | 'CHALLENGER' | null = movedTagM
+          ? movedTagM[1].toUpperCase().startsWith('D')
+            ? 'DEFENDER'
+            : 'CHALLENGER'
+          : meansRetM
+            ? meansRetM[1].toUpperCase() === 'CR'
+              ? 'CHALLENGER'
+              : 'DEFENDER'
+            : ansRetM
+              ? ansRetM[1].toUpperCase() === 'CR'
+                ? 'DEFENDER'
+                : 'CHALLENGER'
+              : null;
+        if (mpInfo) {
+          if (mpInfo.dMoved) movedLinks.add(dId);
+          if (mpInfo.cMoved) movedLinks.add(cId);
+        } else if (retBreaksSide === 'DEFENDER') {
+          if (actual && actual !== 'DEFENDER LINK BROKEN') movedLinks.add(dId);
+        } else if (retBreaksSide === 'CHALLENGER') {
+          if (actual && actual !== 'CHALLENGER LINK BROKEN') movedLinks.add(cId);
+        } else if (actual) {
+          // Fallback for already-retracted legacy lines: check explicit `original <SIDE> LINK BROKEN`
+          // annotations first (`1426 qwen4max` `D6 vs C5` -> `CHALLENGER` only, never `D6`), then
+          // side-specific failure prose, falling back to both sides only when original side is unknown.
+          const origPairRe = new RegExp(
+            `\\b${dId}\\s+vs\\.?\\s+${cId}\\b[^\\n]*\\boriginal\\s+(DEFENDER|CHALLENGER)\\s+LINK\\s+BROKEN\\b`,
+            'i',
+          );
+          const origSideM = text.match(origPairRe);
+          if (origSideM) {
+            if (/^D/i.test(origSideM[1])) movedLinks.add(dId);
+            else movedLinks.add(cId);
+          } else if (actual === 'CHALLENGER LINK BROKEN') {
+            movedLinks.add(dId);
+          } else if (actual === 'DEFENDER LINK BROKEN') {
+            movedLinks.add(cId);
+          } else {
+            const chalHasForcedRef = textLines.some(l =>
+              new RegExp(`\\b${cId}\\b[^\\n]{0,120}\\b(?:FORCED|fails?\\s+at|broken\\s+at)\\b`, 'i').test(l),
+            );
+            const defHasForcedRef = textLines.some(
+              l =>
+                !/^\s*[*_`]*KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*STANDS\b/i.test(l) &&
+                new RegExp(`\\b${dId}\\b[^\\n]{0,120}\\b(?:FORCED|fails?\\s+at|broken\\s+at)\\b`, 'i').test(l),
+            );
+            if (chalHasForcedRef && !defHasForcedRef) {
+              movedLinks.add(cId);
+            } else if (defHasForcedRef && !chalHasForcedRef) {
+              movedLinks.add(dId);
+            } else {
+              movedLinks.add(dId);
+              movedLinks.add(cId);
+            }
+          }
+        }
       }
       continue;
     }
@@ -2228,8 +2304,24 @@ export function syncPostSendBackJudgmentLines(
     if (resolvedPair && /\(PKGRCD\)/.test(rGrade) && !/\bBROKEN\b/.test(rGrade)) {
       const { dId, cId, pairKey } = resolvedPair;
       const actual = finalPairGrades[pairKey];
-      if (actual && actual !== 'DEFENDER LINK BROKEN') movedLinks.add(dId);
-      if (actual && actual !== 'CHALLENGER LINK BROKEN') movedLinks.add(cId);
+      const mpInfo = movedPairsByKey.get(pairKey);
+      if (mpInfo) {
+        if (mpInfo.dMoved) movedLinks.add(dId);
+        if (mpInfo.cMoved) movedLinks.add(cId);
+      } else {
+        const origPairRe = new RegExp(
+          `\\b${dId}\\s+vs\\.?\\s+${cId}\\b[^\\n]*\\boriginal\\s+(DEFENDER|CHALLENGER)\\s+LINK\\s+BROKEN\\b`,
+          'i',
+        );
+        const origSideM = text.match(origPairRe);
+        if (origSideM) {
+          if (/^D/i.test(origSideM[1])) movedLinks.add(dId);
+          else movedLinks.add(cId);
+        } else {
+          if (actual && actual !== 'DEFENDER LINK BROKEN') movedLinks.add(dId);
+          if (actual && actual !== 'CHALLENGER LINK BROKEN') movedLinks.add(cId);
+        }
+      }
       continue;
     }
     if (resolvedPair && /\bBROKEN\b/.test(rGrade)) {
@@ -2268,17 +2360,39 @@ export function syncPostSendBackJudgmentLines(
       continue;
     }
 
-    // 2b. WALL-14668: Stale bare single-link RULING card (e.g. `RULING -- D1 -- BROKEN`,
-    //     `RULING -- Link D1 -- DEFENDER LINK BROKEN`, `RULING -- C1 -- CHALLENGER LINK BROKEN`)
+    // 2b. WALL-14668 + Wave X (`BUG-TS20-4`): Stale bare single-link RULING card (e.g. `RULING -- D1 -- BROKEN`,
+    //     `RULING -- D6 -- BROKEN`, `RULING -- Link D1 -- DEFENDER LINK BROKEN`, `RULING -- C1 -- CHALLENGER LINK BROKEN`)
     const bareLinkM = subj.match(/^(?:(?:defender|challenger)\s+)?(?:link\s+)?(D\d+|C\d+)(?:\s*\([^)]*\))?$/i);
     if (bareLinkM && /\(PKGRCD\)/.test(rGrade) && !/\bBROKEN\b/.test(rGrade)) {
-      movedLinks.add(bareLinkM[1].toUpperCase());
+      const linkId = bareLinkM[1].toUpperCase();
+      movedLinks.add(linkId);
+      // Wave X (`BUG-TS20-4`): normalize pre-v0.33.0 `RULING -- D6 -- UNDERDETERMINED (pkgRCD)` to
+      // `STANDS (pkgRCD)` when `KEYSTONE: D6 -- STANDS` is intact (`1428 chatgpt L94/L98`).
+      if (keystoneStandsId === linkId && /\bUNDERDETERMINED\s*\(PKGRCD\)/i.test(rGrade)) {
+        const fixedHead = raw.replace(/\bUNDERDETERMINED\s*\(pkgRCD\)/i, 'STANDS (pkgRCD)');
+        if (fixedHead !== raw) {
+          textLines[idx] = fixedHead;
+          updatedCards++;
+          for (let j = idx + 1; j < textLines.length && j <= idx + 6; j++) {
+            const al = textLines[j];
+            if (!al.trim() || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(al.replace(/[*_`]+/g, '').trim())) break;
+            if (/^[*_`]*APPLIED\b/i.test(al.trim())) {
+              const fixedApp = al.replace(
+                new RegExp(`(grade\\s+moved\\s+to\\s+${linkId}\\s+)UNDERDETERMINED\\b`, 'i'),
+                '$1STANDS',
+              );
+              if (fixedApp !== al) textLines[j] = fixedApp;
+              break;
+            }
+          }
+        }
+      }
       continue;
     }
     if (bareLinkM && /\bBROKEN\b/.test(rGrade)) {
       const linkId = bareLinkM[1].toUpperCase();
       const isDefLink = linkId.startsWith('D');
-      const actualLink = getLinkActualGrade(linkId);
+      const actualLink = getLinkActualGrade(linkId, true);
       const stillBroken = isDefLink
         ? actualLink === 'DEFENDER LINK BROKEN'
         : actualLink === 'CHALLENGER LINK BROKEN';
@@ -2517,32 +2631,49 @@ export function syncPostSendBackJudgmentLines(
       }
     };
 
-    // Split into clause segments (including concessive `, although/though/while/whereas/yet/but` and `even though`)
+    // Split into clause segments (including concessive `, although/though/while/whereas/yet/but`, `, where`, and `even though`)
     // so negated assertions (`neither withdrawn nor broken`, `does not refute`) never mask a trailing stale break clause
     // and unrelated healthy links in earlier clauses are never tagged.
     const clauses = clean.split(
-      /[.;]|--|\u2014|,\s*(?=(?:even\s+though|although|though|while|whereas|yet|but|notwithstanding)\b)|\s+(?=even\s+though\b)/i,
+      /[.;]|--|\u2014|,\s*(?=(?:where|even\s+though|although|though|while|whereas|yet|but|notwithstanding)\b)|\s+(?=even\s+though\b)/i,
     );
     for (const cl of clauses) {
-      // Wave L Item 7 (BUG-TS9-STALE-TAIL) + Wave M (BUG-TS11-GATE-STALE-LINES) + Wave P (BUG-TS13-2):
+      // Wave L Item 7 (BUG-TS9-STALE-TAIL) + Wave M (BUG-TS11-GATE-STALE-LINES) + Wave P (BUG-TS13-2) + Wave X (BUG-TS20-5):
       // catch noun-phrase failure tails (`D6's collision failure`), whole-chain exclusion tails
       // (`the chain is excluded at its collisions`), adjective-modified collision tails
-      // (`fails at its textual collision`), and pressed-row failure tails (`fails at the pressed rows`).
+      // (`fails at its textual collision`), and pressed-row failure tails (`fail at the meaning of the pressed rows`).
       const hasWholeChainExcluded =
         /\b(?:(?:the\s+)?chain\s+is\s+)?excluded\s+at\s+(?:its|the)\s+collisions?\b/i.test(cl);
       const hasFailVerb =
-        /\b(?:breaks?(?:\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?)?|is\s+broken|both\s+broken|broken\s+at\s+(?:(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?|P\d+)|notwithstanding\s+(?:the\s+)?broken\s+(?:supporting\s+)?links?|loses?\s+(?:on|at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?)|fails?\s+on|fails?\s+with\b|fit\s+fails?|links?\s+fail(?:\s+under\b)?|failure\s+(?:is|was)\s+a\s+failure\s+of\s+fit\b|fails?\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}(?:collisions?|pressed\s+rows?)|proposed\s+proof\s+fails?|both\s+fail|is\s+not\s+fitted\s+to|cannot\s+take\b)\b/i.test(
+        /\b(?:breaks?(?:\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?)?|is\s+broken|both\s+broken|broken\s+at\s+(?:(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?|P\d+)|notwithstanding\s+(?:the\s+)?broken\s+(?:supporting\s+)?links?|loses?\s+(?:on|at\s+(?:(?:its\s+own|its|the)\s+)?(?:[a-z]+\s+){0,2}collisions?)|fails?\s+on|fails?\s+with\b|fit\s+fails?|links?\s+fail(?:\s+under\b)?|failure\s+(?:is|was)\s+a\s+failure\s+of\s+fit\b|fail(?:s|ed)?\s+at\s+(?:(?:its\s+own|its|the)\s+)?(?:(?:meaning|text|wording)\s+of\s+(?:the\s+)?)?(?:[a-z]+\s+){0,2}(?:collisions?|pressed\s+rows?)|proposed\s+proof\s+fails?|both\s+fail|is\s+not\s+fitted\s+to|cannot\s+take\b)\b/i.test(
           cl,
         ) ||
         hasWholeChainExcluded ||
         STALE_TAIL_NOUN_FAILURE_RE.test(cl);
       if (!hasFailVerb) continue;
+      // Wave X (`BUG-TS20-3`): on a Defender-scoped line (such as `KEYSTONE: D6 -- STANDS`), never attribute
+      // an explicitly Challenger-possessive failure clause (`where the challenger's loins-fixing limb fails`)
+      // to Defender `D6` (and symmetrically for Challenger-scoped lines).
+      if (
+        sideFilter === 'DEFENDER' &&
+        /\bchallenger(?:'s|\u2019s)?\b/i.test(cl) &&
+        !/\b(?:defender(?:'s|\u2019s)?|D\d+)\b/i.test(cl)
+      ) {
+        continue;
+      }
+      if (
+        sideFilter === 'CHALLENGER' &&
+        /\bdefender(?:'s|\u2019s)?\b/i.test(cl) &&
+        !/\b(?:challenger(?:'s|\u2019s)?|C\d+)\b/i.test(cl)
+      ) {
+        continue;
+      }
       // Concessive `does not change/alter/affect ...` keeps the failure note asserted, so it is not a
       // negation of the failure (ergo 1392 L164). `no <rule/collision> ... breaks` IS a negation
       // (ergo 1392 L15 `so no collision or conceded-link rule breaks the keystone`).
       const negScan = cl.replace(STALE_TAIL_CONCESSIVE_RE, ' ');
       if (
-        /\b(?:neither|nor|does\s+not|do\s+not|did\s+not|cannot\s+(?:break|refute|overturn|defeat|exclude|invalidate|undermine)|not\s+broken|not\s+excluded|not\s+refuted|fails?\s+to\s+break|unrefuted|survives?)\b/i.test(
+        /\b(?:neither|nor|does\s+not|do\s+not|did\s+not|cannot\s+(?:break|refute|overturn|defeat|exclude|invalidate|undermine)|not\s+(?:(?:graded|ruled|found|marked)\s+)?broken|not\s+excluded|not\s+refuted|fails?\s+to\s+break|unrefuted|survives?)\b/i.test(
           negScan,
         ) ||
         STALE_TAIL_NO_SUBJECT_NEGATION_RE.test(negScan)
@@ -2632,7 +2763,7 @@ export function syncPostSendBackJudgmentLines(
         for (const cl of clauses) {
           if (!STALE_TAIL_ZERO_CONCEDED_PROSE_RE.test(cl)) continue;
           if (
-            /\b(?:(?:not|never|no\s+longer)\s+(?:counted|unexhibited|conceded|fail(?:s|ed|ing)?\s+the\s+count)|(?:does|do|did)\s+not\s+fail\s+the\s+count|(?:no|zero|neither|none(?:\s+of)?)\b[^.;\n]{0,35}\b(?:counted|unexhibited|conceded|fail(?:s|ed)?\s+the\s+count))\b/i.test(
+            /\b(?:(?:not|never|no\s+longer)\s+(?:counted|unexhibited|conceded|fail(?:s|ed|ing)?\s+the\s+count)|(?:does|do|did)\s+not\s+(?:fail\s+the\s+count|affect\s+the\s+verdict)|(?:no|zero|neither|none(?:\s+of)?)\b[^.;\n]{0,35}\b(?:counted|unexhibited|conceded|fail(?:s|ed)?\s+the\s+count|defect\s+affects?\s+the\s+verdict))\b/i.test(
               cl,
             )
           ) {
@@ -2706,6 +2837,12 @@ export function syncPostSendBackJudgmentLines(
     if (/^DEFENDER\s+CHAIN\s+MARK\s*:/i.test(clean)) {
       sideForTail = 'DEFENDER';
     } else if (/^CHALLENGER\s+CHAIN\s+MARK\s*:/i.test(clean)) {
+      sideForTail = 'CHALLENGER';
+    } else if (/^DEFENSE\s+STANDING\s*:/i.test(clean)) {
+      // Wave X (`BUG-TS20-5`): also stamp stale retracted link failure prose on standalone STANDING lines
+      // (e.g. `1426 qwen4max L20`: `C1, C2 and C5 fail at the meaning of the pressed rows` after C5 moved to UNDERDETERMINED).
+      sideForTail = 'DEFENDER';
+    } else if (/^CHALLENGE\s+STANDING\s*:/i.test(clean)) {
       sideForTail = 'CHALLENGER';
     } else if (/^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:STANDS|BROKEN)\b/i.test(clean)) {
       sideForTail = 'DEFENDER';
@@ -2841,12 +2978,12 @@ export function syncPostSendBackJudgmentLines(
     const protectedLineRe =
       /^(?:(?:CHALLENGER\s+)?CONCEDED\s+LINKS|(?:DEFENSE|CHALLENGE)\s+STANDING|(?:[-\u2022]|\d+[.)])?\s*RULING\b|CLAIM\s*:|RECORD\s*:|RULE\s*:|APPLIED\b|CLAUSE\s*:|KEYSTONE\s*:|VERDICT\s*:|RESULT\s*:|\[AUDIT\b|CITATION\s+CHECK\s*:|TALLY\s+TOTAL\s*:|FINAL\s*:|POINTS\s+AT\s+ISSUE\b|ROUND\s+TALLY\b|(?:DEFENDER|CHALLENGER)\s*\|\s*(?:CR|DR)[1-4]\b)/i;
     const staleCountAssertionRe =
-      /\b(?:(?:is|are|was|were)\s+(?:separately\s+|independently\s+)?counted(?:\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP))?|counted\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP)|remained\s+unexhibited|remains?\s+unexhibited|is\s+unexhibited|fail(?:s|ed)?\s+the\s+count)\b/i;
+      /\b(?:(?:is|are|was|were)\s+(?:separately\s+|independently\s+)?counted(?:\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP))?|counted\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP)|remained\s+unexhibited|remains?\s+unexhibited|is\s+unexhibited|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?counted\s+(?:defect|gap|failure)\s+(?:in|on|at|for)\s+(?:(?:defender|challenger)(?:'s|-listed|\s+listed)?\s+)?(?:premise|link)\s+\d+)\b/i;
 
     const clauseSplitRe =
       /(?:[.;]|--|\u2014|\u2013|\s+(?:but|while|whereas|even\s+though|although|though)\s+|\s+and\s+(?=(?:its|the|premise|link|[dc]\d+|that)\b))/i;
     const negatedCountRe =
-      /\b(?:(?:not|never|no\s+longer|neither)\s+(?:separately\s+|independently\s+)?(?:counted|unexhibited|fail(?:s|ed|ing)?\s+the\s+count)|(?:does|do|did)\s+not\s+fail\s+the\s+count|(?:no|zero|neither|none(?:\s+of)?)\b[^.;\n]{0,35}\bfail(?:s|ed)?\s+the\s+count)\b/i;
+      /\b(?:(?:not|never|no\s+longer|neither)\s+(?:a\s+)?(?:separately\s+|independently\s+)?(?:counted|unexhibited|fail(?:s|ed|ing)?\s+the\s+count)|no\s+counted\s+(?:defect|gap|failure)|(?:does|do|did)\s+not\s+fail\s+the\s+count|(?:no|zero|neither|none(?:\s+of)?)\b[^.;\n]{0,35}\bfail(?:s|ed)?\s+the\s+count)\b/i;
 
     for (let idx = 0; idx < textLines.length; idx++) {
       const raw = textLines[idx];
@@ -2989,6 +3126,139 @@ export function syncPostSendBackJudgmentLines(
       if (matchedLabels.length > 0) {
         textLines[idx] = `${raw.trimEnd()} [superseded -- ${matchedLabels.join(', ')} SPARED (pkgRCD)]`;
         updatedCards++;
+      }
+    }
+  }
+
+  // 3d. Wave X (`WALL-15400 N1`/`T1`): advisory-only flag on `ANSWER CHECK: ... -- MISSES|FAILS` lines
+  //     whose verse/premise is linked to a `pkgRCD`-spared premise or retracted collision on THAT SAME
+  //     side (`grok 1423 L78`, `chatgpt 1428 L48`). Strictly NEVER regrades `MISSES`/`FAILS` to `MEETS`
+  //     so `TALLY TOTAL` / `ANSWER CHECKS` and `checkKTally` stay 100% intact and idempotent.
+  if (sparedPremises.size > 0 || movedLinks.size > 0) {
+    const AC_VERSE_RE =
+      /\b((?:[1-3]\s+)?(?:Song of Solomon|[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?))\s+(\d{1,3}):(\d{1,3})\b/g;
+    const normAcVerse = (s: string): string =>
+      s.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase();
+    const extractAcVerses = (s: string): string[] => {
+      const outV: string[] = [];
+      AC_VERSE_RE.lastIndex = 0;
+      let vm: RegExpExecArray | null;
+      while ((vm = AC_VERSE_RE.exec(s)) !== null) {
+        outV.push(normAcVerse(`${vm[1]} ${vm[2]}:${vm[3]}`));
+      }
+      return outV;
+    };
+
+    const sparedEntries: Array<{
+      side: 'DEFENDER' | 'CHALLENGER';
+      label: string;
+      pNum: number | null;
+      linkId: string | null;
+      verses: Set<string>;
+    }> = [];
+    for (const sp of sparedPremises.values()) {
+      const stillCountedSet = sp.side === 'DEFENDER' ? defCounted : chalCounted;
+      if (stillCountedSet && stillCountedSet.has(sp.pNum)) continue;
+      const sidePrefix = sp.side === 'DEFENDER' ? 'D' : 'C';
+      const resolvedLinkId = sp.linkId ? sp.linkId.toUpperCase() : `${sidePrefix}${sp.pNum}`;
+      const actual = getLinkActualGrade(resolvedLinkId);
+      const stillBroken =
+        sp.side === 'DEFENDER'
+          ? actual === 'DEFENDER LINK BROKEN' || actual === 'WITHDRAWN'
+          : actual === 'CHALLENGER LINK BROKEN';
+      if (stillBroken) continue;
+      sparedEntries.push({
+        side: sp.side,
+        label: `${sp.side === 'DEFENDER' ? 'Defender' : 'Challenger'} Premise ${sp.pNum} (${resolvedLinkId})`,
+        pNum: sp.pNum,
+        linkId: resolvedLinkId,
+        verses: new Set<string>(),
+      });
+    }
+    for (const ml of movedLinks) {
+      const side: 'DEFENDER' | 'CHALLENGER' = ml.startsWith('D') ? 'DEFENDER' : 'CHALLENGER';
+      const actual = getLinkActualGrade(ml);
+      const stillBroken =
+        side === 'DEFENDER'
+          ? actual === 'DEFENDER LINK BROKEN' || actual === 'WITHDRAWN'
+          : actual === 'CHALLENGER LINK BROKEN';
+      if (stillBroken) continue;
+      if (!sparedEntries.some(e => e.side === side && e.linkId === ml)) {
+        sparedEntries.push({
+          side,
+          label: ml,
+          pNum: null,
+          linkId: ml,
+          verses: new Set<string>(),
+        });
+      }
+    }
+
+    // Populate verse anchors for each spared/moved entry from POINTS AT ISSUE, COLLISION POINTS, and spared RULING cards
+    for (let li = 0; li < textLines.length; li++) {
+      const cl = textLines[li].replace(/[*_`]+/g, '').trim();
+      const pairM =
+        cl.match(/^P\d+\s*(?::|--|\u2014|\u2013|\()\s*(D\d+)\s+vs\.?\s+(C\d+)\b/i) ||
+        cl.match(/^(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+      if (pairM) {
+        const dId = pairM[1].toUpperCase();
+        const cId = pairM[2].toUpperCase();
+        const lineVerses = extractAcVerses(cl);
+        for (const e of sparedEntries) {
+          if (e.linkId === dId || e.linkId === cId) {
+            for (const v of lineVerses) e.verses.add(v);
+          }
+        }
+        continue;
+      }
+      const rCardM = cl.match(/^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)\s*(.+?)\s*(?:--|\u2014|\u2013)\s*(.+)$/i);
+      if (rCardM && /SPARED\s*\(pkgRCD\)/i.test(rCardM[2])) {
+        const cardBlock = textLines.slice(li, Math.min(textLines.length, li + 6)).join(' ');
+        const cardVerses = extractAcVerses(cardBlock);
+        const pm = rCardM[1].match(/\bPremise\s+(\d+)\b/i);
+        const pNumCard = pm ? Number(pm[1]) : null;
+        for (const e of sparedEntries) {
+          if (pNumCard !== null && e.pNum === pNumCard) {
+            const sideHint = /\bchallenger\b/i.test(rCardM[1])
+              ? 'CHALLENGER'
+              : /\bdefender\b/i.test(rCardM[1])
+                ? 'DEFENDER'
+                : null;
+            if (!sideHint || sideHint === e.side) {
+              for (const v of cardVerses) e.verses.add(v);
+            }
+          }
+        }
+      }
+    }
+
+    for (let idx = 0; idx < textLines.length; idx++) {
+      const raw = textLines[idx];
+      if (!raw.trim() || /\[(?:NOTE|superseded)\b/i.test(raw)) continue;
+      const cl = raw.replace(/[*_`]+/g, '').trim();
+      if (!/^ANSWER\s+CHECK\s*:/i.test(cl)) continue;
+      if (!/(?:--|\u2014|\u2013)\s*(?:MISSES|FAILS)\b/i.test(cl)) continue;
+      const roundM = cl.match(/\[\s*(CR|DR)\s*[1-4]\b/i);
+      if (!roundM) continue;
+      const acSide: 'DEFENDER' | 'CHALLENGER' = roundM[1].toUpperCase() === 'CR' ? 'DEFENDER' : 'CHALLENGER';
+      const headVerseM = cl.match(
+        /^ANSWER\s+CHECK\s*:\s*((?:[1-3]\s+)?(?:Song of Solomon|[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\s+\d{1,3}:\d{1,3})/i,
+      );
+      const acVerse = headVerseM ? normAcVerse(headVerseM[1]) : null;
+      const explicitPremM = cl.match(/\bPremise\s+(\d+)\b/i);
+      const explicitPremNum = explicitPremM ? Number(explicitPremM[1]) : null;
+      const explicitLinkM = cl.match(new RegExp(`\\b(${acSide === 'DEFENDER' ? 'D' : 'C'}\\d+)\\b`, 'i'));
+      const explicitLink = explicitLinkM ? explicitLinkM[1].toUpperCase() : null;
+
+      const hit = sparedEntries.find(e => {
+        if (e.side !== acSide) return false;
+        if (explicitPremNum !== null && e.pNum === explicitPremNum) return true;
+        if (explicitLink && e.linkId === explicitLink) return true;
+        if (acVerse && e.verses.has(acVerse)) return true;
+        return false;
+      });
+      if (hit) {
+        textLines[idx] = `${raw.trimEnd()} [NOTE (pkgRCD): linked ${hit.label} was spared/retracted after send-back; ANSWER CHECK grade left unchanged]`;
       }
     }
   }

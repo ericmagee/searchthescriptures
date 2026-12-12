@@ -1866,11 +1866,29 @@ export function auditL2VerseBinding(roundText: unknown): L2VerseBindingAuditResu
     const l2Matches = [...p.matchAll(/\[L2\]/gi)];
     if (l2Matches.length === 0) continue;
 
-    // 1. Direct non-contrast verse ref in same paragraph (lexicon gloss parens already stripped)
+    // 1. Direct non-contrast verse ref in same paragraph (lexicon gloss parens already stripped).
+    //    Wave X (`WALL-15406 B4-A1`): evaluate contrast exclusions per line and per contrast
+    //    sub-clause so an `[L1] Isaiah 7:14` line or positive `almah (H5959) at Isaiah 7:14`
+    //    sub-clause in the same paragraph is never wiped out by a trailing `, with bethulah (H1330)
+    //    ... unused at Isaiah 7:14` contrast sub-clause.
     const contrastExcl = extractContrastExcludedVerseRefs(p);
-    let refs = extractVerseRefsInText(p).filter(
-      r => !contrastExcl.has(r.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase()),
-    );
+    const pSubParts = p
+      .split(/\n/)
+      .flatMap(ln =>
+        ln.split(
+          /(?:\.\.\.|\u2026|,\s*|\s+--\s+|\s+)(?=(?:with|not|whereas|while|rather\s+than|instead\s+of|contrasted\s+with|versus|vs\.?)\s+(?:(?:the\s+(?:word|noun|verb|term)\s+)?(?:[*_`]*[A-Za-z\u00C0-\u024F\u1E00-\u1EFF'\u2019`-]+[*_`]*\s*\(\s*[GH]0*\d{1,5}\s*\)|[*_`]*[GH]0*\d{1,5}[*_`]*\b)))/i,
+        ),
+      )
+      .map(s => s.trim())
+      .filter(Boolean);
+    let refs: string[] = [];
+    for (const sub of pSubParts) {
+      const subExcl = extractContrastExcludedVerseRefs(sub);
+      for (const r of extractVerseRefsInText(sub)) {
+        const nk = r.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase();
+        if (!subExcl.has(nk) && !refs.includes(r)) refs.push(r);
+      }
+    }
 
     // 2. Walk back across sibling [L2]-only paragraphs and preceding [L1] / ANSWER: / MEANS: header
     // Check block-header / [L4] boundary FIRST so scan NEVER bleeds across into a prior block.
@@ -1975,17 +1993,20 @@ export function extractUnquotedLayerFooting(
   const raw = String(blockText || '').replace(/\r\n/g, '\n');
 
   for (const ln of raw.split('\n')) {
-    const lm = ln.match(/^\s*(?:[-*\u2022>]\s*)?\[L([13])\]\s*(.*)$/i);
+    // Wave X (`BUG-TS20-8`): allow bold/italic markdown wrappers around `[L1]`/`[L3]` and the verse ref
+    // (e.g. Run 20 Plain Defender `CR3`: `**[L1] Matthew 1:20:** "..."`) so `K-LB` never false-fires on bolded layers.
+    const lm = ln.match(/^\s*(?:[-*\u2022>]\s*)?(?:[*_`]+\s*)?\[L([13])\](?:\s*[*_`]+)?\s*(.*)$/i);
     if (!lm) continue;
-    const rm = lm[2].match(
+    const afterTag = lm[2].replace(/^[*_`]+\s*/, '');
+    const rm = afterTag.match(
       /^(?:(?:[1-3]\s)?(?:Song of Solomon|[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\.?\s+\d{1,3}:\d{1,3})/i,
     );
     if (!rm) continue;
     const rk = rm[0].replace(/\.\s/, ' ');
-    const rs = lm[2]
+    const rs = afterTag
       .slice(rm[0].length)
       .replace(/\[L[1-4]\]/gi, ' ')
-      .replace(/^\s*(?:margin\s*)?(?:[:\-\u2013\u2014]|--)?\s*/, '')
+      .replace(/^\s*(?:[*_`]+\s*)*(?:margin\s*)?(?:[:\-\u2013\u2014]|--)?\s*(?:[*_`]+\s*)*/, '')
       .trim();
     if (
       rs.length < 18 ||

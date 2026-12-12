@@ -133,6 +133,37 @@ const RETIRED_STATING_VERSE_RE =
 
 const COMMITMENT_TAG_RE = /\(\s*Commitment\s+\d+\s*(?:(?:,|and|&)\s*\d+\s*)*\)|\(\s*Commitments?\s+\d+/i;
 
+/**
+ * Wave X (`WALL-15406 B1`, hardened in v2 `DEF-WX1-1`): strips debater/scripture quotations via
+ * `drvStripQ` while preserving the judge's own `DECIDES` / `DECIDES [L4]` clause text when the
+ * ENTIRE `DECIDES` payload is framed by ONE matching outer quote pair (e.g. Run 20 `chatgpt 1428`
+ * Pass 0 cure `80860`: `DECIDES [L4]: "The answer leaves that press unanswered..."`).
+ *
+ * Unwraps ONLY a single outer quote pair (`"[^"\n]+"` or `\u201c[^\u201c\u201d\n]+\u201d`) ending
+ * right before a trailing field delimiter (`-- <LABEL>:`, `-- Commitment N`, `(Commitment N`, or
+ * end-of-line), so two separate quoted spans separated by unquoted prose (`"He quotes Matthew 1:18"
+ * and cites "the press is unanswered"`) NEVER unwrap or invert straight-quote parity, and all
+ * scripture quotes, `PRESSED:` quotes, `MEETS:` quotes, and nested inner quotes stay stripped.
+ */
+export function stripQuotesKeepingDecides(line: string): string {
+  const s = String(line || '').replace(/\\+"/g, '"');
+  const DECIDES_END_LOOKAHEAD =
+    '(?=\\.?\\s*(?:--\\s*[A-Za-z][A-Za-z0-9 /_-]{0,32}\\s*:|--\\s*Commitments?\\s+\\d+\\b|\\(\\s*Commitments?\\s+\\d+|$))';
+  const unwrapped = s
+    .replace(
+      new RegExp(`(\\bDECIDES(?:\\s*\\[L[1-4]\\])?\\s*:\\s*)"([^"\\n]+)"${DECIDES_END_LOOKAHEAD}`, 'gi'),
+      '$1$2',
+    )
+    .replace(
+      new RegExp(
+        `(\\bDECIDES(?:\\s*\\[L[1-4]\\])?\\s*:\\s*)\u201c([^\u201c\u201d\\n]+)\u201d${DECIDES_END_LOOKAHEAD}`,
+        'gi',
+      ),
+      '$1$2',
+    );
+  return drvStripQ(unwrapped);
+}
+
 function foldKjv(s: unknown): string {
   return String(s == null ? '' : s)
     .replace(/\[[^\]]*:[^\]]*\]/g, ' ')
@@ -686,9 +717,13 @@ export function runDeterministicCureAudit(
     }
 
     // K-G1 (LIVE) & K-G4 (LIVE)
+    // Wave X (`WALL-15406 B1`): unwrap outer quotes on the judge's own `DECIDES [L4]: "..."` clause
+    // before `drvStripQ` so valid unanswered-press grounds inside `DECIDES` are never hidden into a
+    // false `K-G4` cure trigger (Run 20 `chatgpt 1428` row `80860`), while keeping scripture quotes,
+    // `PRESSED:` quotes, `MEETS:` quotes, and nested inner quotes stripped.
     const sideConc = brokenSide === 'DEFENDER' ? dConc : cConc;
     const hasForced = forcedPairs.has(pairKey);
-    const unquoted = drvStripQ(line);
+    const unquoted = stripQuotesKeepingDecides(line);
     if (!hasForced) {
       if (sideConc === 0 && DRV_UNANS_WORDS_RE.test(unquoted)) {
         pushItem(

@@ -937,6 +937,13 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     const l3Count = (cp.rounds.CR4.match(/\[L3\]/gi) || []).length;
     const l4Count = (cp.rounds.CR4.match(/\[L4\]/gi) || []).length;
     auditLines.push(`[AUDIT: ORACLE LAYERS (CR4) -- L1=${l1Count}; L2=${l2Count}; L3=${l3Count}; L4=${l4Count}]`);
+  } else if (cp.request.challenger.profile === 'oracle' && cp.rounds.DR4) {
+    // Wave X (`BUG-TS20-10`): symmetric side-swap Oracle close-layer telemetry on DR4 when Challenger is Oracle.
+    const l1Count = (cp.rounds.DR4.match(/\[L1\]/gi) || []).length;
+    const l2Count = (cp.rounds.DR4.match(/\[L2\]/gi) || []).length;
+    const l3Count = (cp.rounds.DR4.match(/\[L3\]/gi) || []).length;
+    const l4Count = (cp.rounds.DR4.match(/\[L4\]/gi) || []).length;
+    auditLines.push(`[AUDIT: ORACLE LAYERS (DR4) -- L1=${l1Count}; L2=${l2Count}; L3=${l3Count}; L4=${l4Count}]`);
   }
   if (cp.rounds.CR4) {
     const closePresses = (cp.rounds.CR4.match(/^\s*(?:#+\s*)?[*_`]*\s*ANSWER\s*:/gim) || []).length;
