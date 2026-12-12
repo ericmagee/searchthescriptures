@@ -1412,3 +1412,26 @@ we need to make it required for enforcers to acknowledge each flag.. to accept o
 ```text
 Pay attention to what I'm saying. I didn't say that they had the same prompts, I had said similar. In closing, there's certain things that the defense oracle says that wraps things up, it points out contradictions. That's what I mean by similar, they're doing certain things for that stage and we're not making sure that the challenger oracle is doing certain things at certain stages. Pay attention, stop trying to be so literal with everything, that's why you get confused so quickly. 
 ```
+
+## 2026-12-12 12:53:50 CST | Strict Corpus Hold Until Core Engine Issues Are Resolved (`WALL-15479`, `md_notes_hermes_rulings id = 52`)
+```text
+no corpus updates until the core issues are resolved 
+```
+
+## 2026-12-12 13:02:22 CST | Authorization to Launch Live TS Run 24 After Claude Team Acceptance of Wave AA (`ODV1-mxkvgbex-o98h7jws`, `odv1_launches id = 136`, `request_id = 2841`, `audit 47442`, `WALL-15489`, `md_notes_hermes_rulings id = 53`)
+```text
+launch next run after you get acceptance feedback from Claude
+```
+
+## 2026-12-12 13:40:06 CST | Option 1 Selection on `WALL-15483 F2` (Keep Wave AA Strictly Within Existing Commitment 10 Counting Rules, `md_notes_hermes_rulings id = 54`)
+```text
+option 1
+```
+
+## 2026-12-12 14:32 CST | Wave AA v2.2 (`debate-engine-ts v0.36.0`) Standing Two-Team Mutual-Agreement Pre-Approval Deployment Notice (`audit 47440`, `WALL-15487`/`15488`/`15491 MATCH`)
+*(Standing authority note: Wave AA v2.2 [`debate-engine-ts v0.36.0`, commit `9fc4ff2f2a391dbda8266d8e244bc87d30d18d8c`, `dpl_4aP4b2K7TyXVVmCnEiixeu7K7QWW`, `manifest_sha256_16 = ba604ca0a2a87162`, `audit 47440`, `0` SQL/n8n/corpus/Sight 32/`SENDBACK`-policy changes] was deployed under the standing Two-Team Mutual-Agreement Pre-Approval of 2026-12-02 14:34-14:35 CST & 2026-12-09 13:52-13:54 CST [`operational_doc v152 §2`/`§32`] following AG `@grader #3037 PASS` under the new `#3035` 3-point checklist and Claude One-Voice `WALL-15487 VERDICT: AGREED TO PUBLISH`, with explicit operator notification in this thread, verified by W4 fresh live readback `WALL-15491 MATCH`, immediately before launching operator-released Live TS Run 24 `ODV1-mxkvgbex-o98h7jws` [`audit 47442`].)*
+
+## 2026-12-12 15:22:07 CST | Acceptance of Two-Team Agreed Correction for Run 24's Single Point of Failure (`BUG-TS24-ES2` / `WALL-15493 B1`, Offline Wave AB `v0.37.0`, `md_notes_hermes_rulings id = 55`)
+```text
+good progress.   1 single point of failure is good.  i will accepted the correction agreed upon by the two teams
+```
