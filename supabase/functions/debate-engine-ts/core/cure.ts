@@ -3771,14 +3771,19 @@ export function evaluateCureReplySubstance(
       continue;
     }
 
-    // K-N / K-K (LIB[1253..1256])
+    // K-N / K-K (LIB[1253..1256] + Wave U DEF-WU-1)
     if (rule === 'K-N') {
       const keepsNonKjv = /\b(?:NIV|ESV|NASB|NRSV|NLT|RSV|CSB|ASV|Septuagint|LXX)\b/i.test(drvStripQ(activeLine)) &&
         !/\b(?:not\s+evidence|barred|refuse|disregard|excluded)\b/i.test(activeLine);
+      const invokesLoadBearingDrop =
+        /\b(?:load[\s-]*bearing(?:\s+drop)?|R1\s+position|stated\s+position|position\s+(?:line|sentence)|dropped\s+limb|needs?\s+(?:that|the)\s+(?:dropped\s+)?limb|still\s+carries|carr(?:y|ies)\s+(?:the|its|their)\s+position|kept\s+(?:limb|words)\b[^.;\n]{0,60}\b(?:carry|carries|position))\b/i.test(
+          activeLine,
+        );
       const keepsNarrowConc =
         /\bCONCEDED\s*\(\s*stated\s*\)/i.test(activeLine) &&
         /\bnarrow/i.test(activeLine) &&
-        !/\b(?:withdraw|concede|surrender|drop|retract)\b/i.test(activeLine);
+        !/\b(?:withdraw|concede|surrender|drop|retract)\b/i.test(activeLine) &&
+        !invokesLoadBearingDrop;
       const ok = /^(?:RESTATED|CHANGE\s+TO|CORRECTED)\b/i.test(activeLine) && !keepsNonKjv && !keepsNarrowConc;
       results.push({
         rule,

@@ -115,7 +115,7 @@ async function main(): Promise<void> {
       'lathra (G2977, "privily")',
       'aner (G435, "Joseph her husband")',
       'Matthew 1:19 names no sin and no sentence of law, and no row states the ground of the intent in its own words',
-      'stigma of the broken tradition of waiting for the ceremony strictly as an explicitly labeled [L4] reading footed on those rows',
+      'that a wife found with child before the taking is what that tradition would scorn strictly as an explicitly labeled [L4] reading footed on those rows',
       'Mark 7:7-9, 13',
       'Mark 7:13',
       'Colossians 2:8',
@@ -126,7 +126,7 @@ async function main(): Promise<void> {
     const missP2 = requiredP2.filter(s => !REV50_GUARDHOLD.includes(s));
 
     check(
-      'WE-W2: P2 + W3 S2 Matthew 1:19 GUARD HOLD leads with [L1]/[L2] coordinate grounds (G1342, G3361/G2309, G3856, G2977, G435), marks ceremony-tradition strictly [L4], bans L1 locate/state claim, and keeps Deut/Num/LXX bar',
+      'WE-W2: P2 + W3 S2 + Wave U (WALL-15332) Matthew 1:19 GUARD HOLD leads with [L1]/[L2] coordinate grounds (G1342, G3361/G2309, G3856, G2977, G435), marks tradition-scorn strictly [L4], bans L1 locate/state claim, and keeps Deut/Num/LXX bar',
       oldP2Removed && missP2.length === 0,
       `oldRemoved=${oldP2Removed} miss=${missP2.join('|') || 'none'}`,
     );

@@ -131,15 +131,15 @@ function loadRun17Rounds(): DebateCheckpoint['rounds'] {
 // WT-0: Version, Health, 44/44 Mirror Parity, Plain csys Lock, Hygiene
 // ============================================================================
 
-test('WT-0: SERVICE_VERSION is 0.29.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene', async () => {
-  assert.equal(SERVICE_VERSION, '0.29.0');
+test('WT-0: SERVICE_VERSION is >= 0.29.0, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked, clean hygiene', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:29|[3-9]\d+)\.\d+$/);
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.29.0');
-  assert.equal(res.headers.get('x-service-version'), '0.29.0');
+  assert.equal(body.service_version, SERVICE_VERSION);
+  assert.equal(res.headers.get('x-service-version'), SERVICE_VERSION);
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);

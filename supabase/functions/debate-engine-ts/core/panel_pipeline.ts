@@ -1907,8 +1907,8 @@ export function syncPostSendBackJudgmentLines(
     whichHoldsChanged?: boolean;
     /** Wave Q (`BUG-TS14-2`): `ANSWER CHECK:` lines whose `MEETS`/`MISSES`/`FAILS` grade changed in this step. */
     changedAnswerChecks?: ChangedAnswerCheckDelta[];
-    /** Wave T v3 (`BUG-TS17-5` / Claude `WALL-15323 B2(a)`): rounds map (`DR2`/`CR3`) or explicit premise->link maps so bare `Premise N` cards map to their true link ID instead of blindly assuming `Premise n === Link n`. */
-    rounds?: { DR2?: string; CR3?: string; [key: string]: string | undefined };
+    /** Wave T v3 (`BUG-TS17-5` / Claude `WALL-15323 B2(a)`) + Wave U (`W4 N1`): rounds map (`DR2`/`CR3`/`CR2`) or explicit premise->link maps so bare `Premise N` cards map to their true link ID instead of blindly assuming `Premise n === Link n`. */
+    rounds?: { DR2?: string; CR3?: string; CR2?: string; [key: string]: string | undefined };
     defPremiseToLink?: Map<number, number> | Record<number, number>;
     chalPremiseToLink?: Map<number, number> | Record<number, number>;
   },
@@ -2004,22 +2004,31 @@ export function syncPostSendBackJudgmentLines(
       ? null
       : rawChalCounted;
 
-  // Wave T v3 (`BUG-TS17-5` / Claude `WALL-15323 B2(a)`): build premise->link lookup maps from
-  // `CONCEDED LINKS` inline `(LINK N)` hints, `rounds.DR2`/`rounds.CR3` premise lists, and explicit opts.
+  // Wave T v3 (`BUG-TS17-5` / Claude `WALL-15323 B2(a)`) + Wave U (`W4 N1` / `WALL-15337`/`15340`):
+  // build premise->link lookup maps from `CONCEDED LINKS` inline `(LINK N)` / `(D/C<k>)` hints,
+  // fallback round (`CR2` when `CR3` items carry no `LINK n`), primary round (`DR2`/`CR3`), and explicit opts.
   const buildPremiseMap = (
     concLine: string | undefined,
-    roundText: string | undefined,
+    primaryRoundText: string | undefined,
+    fallbackRoundText: string | undefined,
+    expectedPrefix: 'D' | 'C',
     explicitMap: Map<number, number> | Record<number, number> | undefined,
   ): Map<number, number> => {
     const out = new Map<number, number>();
     if (concLine) {
       const cleanConc = concLine.replace(/[*_`]+/g, '');
-      for (const m of cleanConc.matchAll(/\bPremise\s+(\d+)\s*\(\s*(?:LINK\s+|[DC])(\d+)\b/gi)) {
+      const concRe = new RegExp(`\\bPremise\\s+(\\d+)\\s*\\(\\s*(?:LINK\\s+|${expectedPrefix})(\\d+)\\b`, 'gi');
+      for (const m of cleanConc.matchAll(concRe)) {
         out.set(Number(m[1]), Number(m[2]));
       }
     }
-    if (roundText) {
-      for (const [p, l] of parsePremiseToLinkMap(roundText).entries()) {
+    if (fallbackRoundText) {
+      for (const [p, l] of parsePremiseToLinkMap(fallbackRoundText, expectedPrefix).entries()) {
+        out.set(p, l);
+      }
+    }
+    if (primaryRoundText) {
+      for (const [p, l] of parsePremiseToLinkMap(primaryRoundText, expectedPrefix).entries()) {
         out.set(p, l);
       }
     }
@@ -2036,8 +2045,8 @@ export function syncPostSendBackJudgmentLines(
     }
     return out;
   };
-  const defPremToLink = buildPremiseMap(dConcLine, opts?.rounds?.DR2, opts?.defPremiseToLink);
-  const chalPremToLink = buildPremiseMap(cConcLine, opts?.rounds?.CR3, opts?.chalPremiseToLink);
+  const defPremToLink = buildPremiseMap(dConcLine, opts?.rounds?.DR2, undefined, 'D', opts?.defPremiseToLink);
+  const chalPremToLink = buildPremiseMap(cConcLine, opts?.rounds?.CR3, opts?.rounds?.CR2, 'C', opts?.chalPremiseToLink);
 
   const syncCardAppliedLine = (cardIdx: number, newGrade: string): void => {
     const isNonAdverse = /\b(?:SPARED|UNDERDETERMINED|STANDS)\b/i.test(newGrade);

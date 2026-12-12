@@ -331,32 +331,87 @@ function extractForcedPairs(lines: string[]): Set<string> {
 }
 
 /**
- * Wave T v3 (`BUG-TS17-5` / Claude `WALL-15323 B2(a)`): extracts `premiseNum -> linkNum` mappings
- * from an `UNSUPPORTED-[L4] PREMISES` section (e.g. `DR2` for Defender premises, `CR3` for
- * Challenger premises), anchoring on the heading line rather than incidental prose mentions.
+ * Wave T v3 (`BUG-TS17-5` / Claude `WALL-15323 B2(a)`) + Wave U (`W4 N1` / `WALL-15337`/`15340`):
+ * extracts `premiseNum -> linkNum` mappings from an `UNSUPPORTED-[L4] PREMISES` section (e.g.
+ * `DR2` for Defender premises, `CR3` with `CR2` fallback for Challenger premises), anchoring on
+ * the heading line rather than incidental prose mentions. Parses both `n. LINK <k>` / `(LINK <k>)`
+ * and `n. C<k>` / `n. C<k> / Point m` / `n. **C<k>**` (and symmetrically `n. D<k>`), respecting
+ * `expectedPrefix` when provided so opposite-side link tokens (e.g. `D1` inside a Challenger
+ * premise quote) never pollute the map. Returns empty Map / leaves unmapped premises absent
+ * (fail-safe `null`, never synthesizing `Premise n === Link n`).
  */
-export function parsePremiseToLinkMap(roundText: string | undefined): Map<number, number> {
+export function parsePremiseToLinkMap(
+  roundText: string | undefined,
+  expectedPrefix?: 'D' | 'C' | null,
+): Map<number, number> {
   const map = new Map<number, number>();
   const txt = String(roundText || '');
   if (!txt) return map;
   let startIdx = -1;
+  let usedHeadingAnchor = false;
   const headingMatch = txt.match(
     /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:(?:CHALLENGER(?:'S|\u2019S)?|DEFENDER(?:'S|\u2019S)?)\s+)?UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES\b/im,
   );
   if (headingMatch && typeof headingMatch.index === 'number') {
     startIdx = headingMatch.index;
+    usedHeadingAnchor = true;
   } else {
     for (const m of txt.matchAll(/UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi)) {
-      if (typeof m.index === 'number') startIdx = m.index;
+      if (typeof m.index === 'number') {
+        startIdx = m.index;
+        usedHeadingAnchor = true;
+      }
     }
   }
-  if (startIdx < 0) return map;
-  const section = txt.slice(startIdx);
+  if (startIdx < 0) {
+    const altHeading = txt.match(
+      /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:CHARGE\s+THE\s+ASSUMPTION|PREMISES\s+OF\s+THE\s+(?:CHALLENGER|DEFENDER)[^\n]*LACK\s+FOOTING)\b/im,
+    );
+    if (altHeading && typeof altHeading.index === 'number') {
+      startIdx = altHeading.index;
+      usedHeadingAnchor = true;
+    }
+  }
+  if (startIdx < 0 && !expectedPrefix) return map;
+  const section = startIdx >= 0 ? txt.slice(startIdx) : txt;
+  const pfxClass = expectedPrefix === 'C' ? 'C' : expectedPrefix === 'D' ? 'D' : '[DC]';
+  const sideAnchoredRe = new RegExp(
+    `^(?:#{1,6}\\s*)?(\\d{1,2})[.)]\\s*(?:Point\\s+\\d+\\s*\\/\\s*)?${pfxClass}(\\d+)\\b(?:\\s*(?:\\/|:|--|-|\\(|$|\\s))`,
+  );
+  const sideParenRe = new RegExp(
+    `^(?:#{1,6}\\s*)?(\\d{1,2})[.)]\\s*[^\\n]{0,120}\\(\\s*${pfxClass}(\\d+)(?:\\s*\\/\\s*Point\\s+\\d+)?\\s*\\)`,
+  );
+  let pastHeading = !usedHeadingAnchor;
   for (const rawLine of section.split(/\r?\n/)) {
-    if (/^\s*[*_`]*PREMISE\s+COUNT\s*:/i.test(rawLine)) break;
+    const clean = rawLine.replace(/[*_`]+/g, '').trim();
+    if (/^PREMISE\s+COUNT\s*:/i.test(clean)) break;
+    if (
+      pastHeading &&
+      /^(?:#{1,6}\s*)?(?:DECLARED\s+CHAIN|GAPS\s+LEFT\s+OPEN|ANSWERS\s+TO\s+THE\s+PRESSES)\b/i.test(clean)
+    ) {
+      break;
+    }
+    if (!pastHeading) {
+      pastHeading = true;
+      continue;
+    }
+    if (!usedHeadingAnchor) {
+      // Unheaded fallback (e.g. CR2 `n. C<k> / Point m` list): require strict anchored side-prefixed
+      // `n. C<k>` / `n. D<k>` with delimiter (`/`, `:`, `--`, `-`, `(`) so ordinary prose never matches.
+      const strictUnheadedRe = new RegExp(
+        `^(?:#{1,6}\\s*)?(\\d{1,2})[.)]\\s*(?:Point\\s+\\d+\\s*\\/\\s*)?${pfxClass}(\\d+)\\b\\s*(?:\\/|:|--|-|\\()`,
+      );
+      const mu = clean.match(strictUnheadedRe);
+      if (mu) {
+        map.set(Number(mu[1]), Number(mu[2]));
+      }
+      continue;
+    }
     const m =
-      rawLine.match(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s*(?:\*\*)?\s*LINK\s+(\d+)\b/i) ||
-      rawLine.match(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s*[^\n]{0,120}\(\s*LINK\s+(\d+)\s*\)/i);
+      clean.match(/^(?:#{1,6}\s*)?(\d{1,2})[.)]\s*LINK\s+(\d+)\b/i) ||
+      clean.match(sideAnchoredRe) ||
+      clean.match(/^(?:#{1,6}\s*)?(\d{1,2})[.)]\s*[^\n]{0,120}\(\s*LINK\s+(\d+)\s*\)/i) ||
+      (expectedPrefix ? clean.match(sideParenRe) : null);
     if (m) {
       map.set(Number(m[1]), Number(m[2]));
     }
@@ -365,7 +420,7 @@ export function parsePremiseToLinkMap(roundText: string | undefined): Map<number
 }
 
 function parseLinkCountFromDr2(dr2: string | undefined): Map<number, number> {
-  return parsePremiseToLinkMap(dr2);
+  return parsePremiseToLinkMap(dr2, 'D');
 }
 
 export function extractCountedPremiseNumsFromLine(line: string): number[] {
@@ -1027,29 +1082,80 @@ export function runDeterministicCureAudit(
   //     exact Rev 49 LIB[2912] placement, AFTER PANEL_CURING & ENFORCERS -- never here.)
   // ---------------------------------------------------------------------------
 
-  // K-N (LIVE, LIB[711] knLines + Commitment 12 non-KJV/LXX footing):
+  // K-N (LIVE, LIB[711] knLines + Commitment 12 non-KJV/LXX footing + Wave U DEF-WU-1):
   // (a) Premise counted CONCEDED (stated) on words that only narrow a limb without surrendering it
+  //     AND without invoking Wave U's (1) LOAD-BEARING DROP / R1-position test on the line or matching RULING card.
   const KN_NARROW_RE = /\b(?:narrow(?:s|ed|ing)?|qualif(?:y|ies|ied)|limit(?:s|ed|ing)?|clarif(?:y|ies|ied)|refin(?:e|es|ed)|bound(?:s|ed)?\s+(?:the|its|my)|in\s+part\s+only|only\s+as\s+to)\b/i;
   const KN_SURR_RE = /\b(?:withdraw(?:s|n|ing)?|withdrew|conced(?:e|es|ed|ing)|surrender(?:s|ed)?|abandon(?:s|ed)?|drop(?:s|ped)?|retract(?:s|ed)?|give[sn]?\s+up|gave\s+up|cannot\s+sustain|no\s+longer\s+claim)\b/i;
+  const KN_LOAD_BEARING_DROP_RE =
+    /\b(?:load[\s-]*bearing(?:\s+drop)?|R1\s+position|stated\s+position|position\s+(?:line|sentence)|dropped\s+limb|needs?\s+(?:that|the)\s+(?:dropped\s+)?limb|still\s+carries|carr(?:y|ies)\s+(?:the|its|their)\s+position|kept\s+(?:limb|words)\b[^.;\n]{0,60}\b(?:carry|carries|position))\b/i;
+  const hasMatchingLoadBearingCard = (
+    side: 'DEFENDER' | 'CHALLENGER',
+    premiseNum: number | undefined,
+    linkNum: number | undefined,
+  ): boolean => {
+    const oppRe = side === 'DEFENDER' ? /\bchallenger\b/i : /\bdefender\b/i;
+    const pfx = side === 'DEFENDER' ? 'D' : 'C';
+    for (let li = 0; li < lines.length; li++) {
+      const hdr = lines[li].replace(/[*_`]+/g, '').trim();
+      if (!/^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(hdr)) continue;
+      if (!/\bCONCEDED\s*\(\s*stated\s*\)/i.test(hdr)) continue;
+      if (oppRe.test(hdr)) continue;
+      if (premiseNum !== undefined || linkNum !== undefined) {
+        const matchPrem =
+          premiseNum !== undefined && new RegExp(`\\bPremise\\s+${premiseNum}\\b`, 'i').test(hdr);
+        const matchLink =
+          linkNum !== undefined &&
+          (new RegExp(`\\b${pfx}${linkNum}\\b`).test(hdr) || new RegExp(`\\bLINK\\s+${linkNum}\\b`, 'i').test(hdr));
+        if (!matchPrem && !matchLink) continue;
+      }
+      const blockLines = [hdr];
+      for (let lj = li + 1; lj < lines.length && lj <= li + 8; lj++) {
+        const sub = lines[lj].replace(/[*_`]+/g, '').trim();
+        if (!sub || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(sub) || /^\[AUDIT\b/.test(sub)) break;
+        blockLines.push(sub);
+      }
+      if (KN_LOAD_BEARING_DROP_RE.test(blockLines.join(' '))) return true;
+    }
+    return false;
+  };
   for (const [sd, cLine] of [
     ['DEFENDER', dConcLine],
     ['CHALLENGER', cConcLine],
   ] as const) {
     if (!cLine) continue;
     const label = sd === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS';
-    for (const seg of cLine.split(/;|\.(?=\s|$)/)) {
+    const segs = cLine.split(/;|\.(?=\s|$)/);
+    for (let si = 0; si < segs.length; si++) {
+      const seg = segs[si];
       if (!/\bCONCEDED\s*\(\s*stated\s*\)/i.test(seg)) continue;
       const qs = [...seg.matchAll(/["\u201c]([^"\u201d\n]{4,300})["\u201d]/g)].map(m => m[1]);
       if (qs.length > 0 && qs.every(q => KN_NARROW_RE.test(q) && !KN_SURR_RE.test(q))) {
         const pm = seg.match(/\bpremise\s+(\d+)\b/i);
+        const premNum = pm ? Number(pm[1]) : undefined;
+        const lm = seg.match(sd === 'DEFENDER' ? /\bD(\d+)\b|\bLINK\s+(\d+)\b/i : /\bC(\d+)\b|\bLINK\s+(\d+)\b/i);
+        const linkNum = lm ? Number(lm[1] || lm[2]) : undefined;
+        // Include companion follow-on segments explaining this same premise (until another premise/ruling begins)
+        const windowSegs = [seg];
+        for (let sj = si + 1; sj < segs.length; sj++) {
+          const nxt = segs[sj];
+          const nxtPrem = nxt.match(/\bpremise\s+(\d+)\b/i);
+          if (nxtPrem && (premNum === undefined || Number(nxtPrem[1]) !== premNum)) break;
+          if (!nxtPrem && /\b(?:CONCEDED\s*\(|UNEXHIBITED|SPARED|VOID)\b/i.test(nxt)) break;
+          windowSegs.push(nxt);
+        }
+        const segWindow = windowSegs.join(' ');
+        if (KN_LOAD_BEARING_DROP_RE.test(segWindow) || hasMatchingLoadBearingCard(sd, premNum, linkNum)) {
+          continue;
+        }
         pushItem(
           'K-N',
           {
             side: sd,
             link: label,
-            premise: pm ? Number(pm[1]) : undefined,
+            premise: premNum,
             line: cLine,
-            why: `${label} counts premise ${pm ? pm[1] : '?'} CONCEDED (stated) on words that narrow a limb; a narrowing is not a concession (LIB[711])`,
+            why: `${label} counts premise ${pm ? pm[1] : '?'} CONCEDED (stated) on words that narrow a limb without invoking the Wave U load-bearing-drop test: a narrowing is spared only when the kept limb by itself still carries the side's stated R1 position; to count a narrowed link as CONCEDED (stated), quote the R1 position sentence and show why the dropped limb is needed, otherwise re-classify or drop the concession (LIB[711] / Wave U NARROWING)`,
           },
           `[AUDIT v23: DEBATE RULE VIOLATION (K-N) -- ${label} counts narrowing as CONCEDED (stated)]`,
         );

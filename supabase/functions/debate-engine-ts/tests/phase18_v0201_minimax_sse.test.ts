@@ -73,7 +73,7 @@ function listTsFiles(dir: string, out: string[] = []): string[] {
 // ============================================================================
 
 test('MM-0: SERVICE_VERSION >= 0.20.1, /api/debate/health matches, 44/44 mirror byte-identical, plain csys locked, clean hygiene', async () => {
-  assert.match(SERVICE_VERSION, /^0\.2\d\.\d+$/);
+  assert.match(SERVICE_VERSION, /^0\.[2-9]\d\.\d+$/);
   assert.equal(DEFAULT_SSE_IDLE_TIMEOUT_MS, 120_000);
 
   const resp = await handleRequest(new Request('https://example.test/api/debate/health'), {
