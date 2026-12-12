@@ -1304,3 +1304,18 @@ I have another idea. The Oracle model was already tracking contradictions, but I
 ```text
 yes. approved 
 ```
+
+## Transcript Line 48270 | 2026-12-11 23:13:48 CST (UTC 2026-12-12T05:13:48Z) | Experimental Reasoning-Strength Benchmark Test: Amazon Ergo 1.0 Defending as Debate Oracle vs. Sonnet 5.5 Challenger (TS Run 19)
+```text
+on the next run, try Amazon Ergo as the Oracle defending.  This is mostly an experiment to test the reasoning strength of Ergo. 
+
+my home tested benchmarks shows low performance... but benchmark marks aren't always accurate.  This will let me know if i can trust it going forward 
+```
+
+## 2026-12-11 23:40 CST | Wave V v6 (`debate-engine-ts v0.31.0`) Standing Two-Team Mutual-Agreement Pre-Approval Deployment Notice (`audit 47263`, `WALL-15379..15383 MATCH`)
+*(Standing authority note: Wave V v6 [`debate-engine-ts v0.31.0`, commit `89a8022f8d43e7f6a8f1b69d0e4afd9aeef59c3b`, `dpl_5s1d7SuzG3ftBMMEpF7V2wCLZeAw`, `manifest_sha256_16 = b9f04061dbc89fe0`, `audit 47263`, `0` SQL/corpus edits] was deployed under the standing Two-Team Mutual-Agreement Pre-Approval of 2026-12-02 14:34-14:35 CST & 2026-12-09 13:52-13:54 CST [`operational_doc v152 §2`/`§32`] following AG `#2888 PASS`, Claude W4 `WALL-15380 MATCH`, and Claude One-Voice `WALL-15381 VALIDATED, AGREED TO PUBLISH`, with explicit operator notification in this thread at `23:41 CST`, verified by W4 fresh live readback `WALL-15383 MATCH`.)*
+
+## Transcript Line 48380 | 2026-12-11 23:56:56 CST (UTC 2026-12-12T05:56:56Z) | Authorization to Launch Experimental Live TS Run 19 (`ODV1-mxk07vj0-sfuekzsa`, Amazon Ergo 1.0 Oracle Defender vs. Sonnet 5.5 Plain Challenger on `v0.31.0`, `audit 47274`, `WALL-15389`)
+```text
+launch next live run 
+```
