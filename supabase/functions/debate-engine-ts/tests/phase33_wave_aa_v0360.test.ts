@@ -507,10 +507,34 @@ test('WAA-8a (BUG-TS23-8a): Judge Contradiction & Close Enforcer reach 2-of-2 co
   // Part B: Pre-panel Close Enforcer (`stagePrePanelCloseChal`, Run 23 rows 81910/81927 X1: LINK 6 vs LINK 5)
   const enfSeat: SeatRuntimeConfig = { seat: 'enforcer', fam: 'openai', api_model: 'gpt-test', max_tokens: 4000 };
   const enfSeat2: SeatRuntimeConfig = { seat: 'enforcer2', fam: 'grok', api_model: 'grok-test', max_tokens: 4000 };
+  const roundsWithVerses = {
+    ...rounds,
+    CR1:
+      `${rounds.CR1} Romans 1:3 "made of the seed of David according to the flesh" ` +
+      'Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David"',
+  };
+  const waaCloseFourLayerNote =
+    '[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David" | [L4] Reading Romans 1:3 alongside Luke 1:27, CR2 disclaimed resting on Mary\'s lineage while CR4 claims Mary\'s flesh is of David\'s seed.';
   const cp = {
     run_token: 'test-waa-8a-pre',
     topic: 'Test topic',
-    rounds,
+    rounds: roundsWithVerses,
+    verse_sheets: {
+      D1: [
+        {
+          book: 'Romans',
+          chapter: 1,
+          verse: 3,
+          text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;',
+        },
+        {
+          book: 'Luke',
+          chapter: 1,
+          verse: 27,
+          text: 'To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin\'s name was Mary.',
+        },
+      ],
+    },
     flags: { close_enforcer_llm: true, regrade: false } as DebateCheckpoint['flags'],
     seats: { enforcer: enfSeat, enforcer2: enfSeat2 } as DebateCheckpoint['seats'],
     call_costs: [],
@@ -518,9 +542,9 @@ test('WAA-8a (BUG-TS23-8a): Judge Contradiction & Close Enforcer reach 2-of-2 co
     enforcer_state: { review_notes: [], cec_log: [] },
     close_enforcer_partial: {
       def_r1_text:
-        'CLOSE-CONTRADICTION: X1 -- DEFENDER -- LINK 6 -- CONFIRMED -- EARLIER [CR2] "I rest neither on the challenger\'s "Mary alone" nor on a claim about Mary\'s tribe." -- CLOSING [CR4] "From those two rows it follows that Mary\'s flesh is of David\'s seed." -- CR4 contradicts CR2 disclaimer on Mary\'s Davidic descent.',
+        `CLOSE-CONTRADICTION: X1 -- DEFENDER -- LINK 6 -- CONFIRMED -- EARLIER [CR2] "I rest neither on the challenger's "Mary alone" nor on a claim about Mary's tribe." -- CLOSING [CR4] "From those two rows it follows that Mary's flesh is of David's seed." -- ${waaCloseFourLayerNote}`,
       def_r2_text:
-        'CLOSE-CONTRADICTION: X1 -- DEFENDER -- LINK 5 -- CONFIRMED -- EARLIER [CR2] "I rest neither on the challenger\'s "Mary alone" nor on a claim about Mary\'s tribe." -- CLOSING [CR4] "From those two rows it follows that Mary\'s flesh is of David\'s seed." -- CR4 restores disclaimed maternal lineage claim from CR2.',
+        `CLOSE-CONTRADICTION: X1 -- DEFENDER -- LINK 5 -- CONFIRMED -- EARLIER [CR2] "I rest neither on the challenger's "Mary alone" nor on a claim about Mary's tribe." -- CLOSING [CR4] "From those two rows it follows that Mary's flesh is of David's seed." -- ${waaCloseFourLayerNote}`,
       cands: [
         {
           id: 'X1',
@@ -908,21 +932,41 @@ test('WAA-11 (8d/8e/8f + Run 23 Replay Proof): 8d recognizes CONTRADICTIONS: CON
     const row82003 = byId(82003);
     const row82027 = byId(82027);
 
-    // 1. Pre-panel Close Enforcer replay on stored 81910 (LINK 2) + 81927 (LINK 6) -> confirmed=1 (LINK 2)
+    // 1. Pre-panel Close Enforcer replay on stored 81910 (LINK 2) + 81927 (LINK 6):
+    // Wave AC v2 (`DEF-WAC1-5`): stored pre-Wave-AC plain-prose notes HOLD cleanly, while
+    // four-layer notes reach confirmed=1 (LINK 2) proving BOTH BUG-TS23-8a AND Wave AC E-CLOSECON!
     const enfSeat: SeatRuntimeConfig = { seat: 'enforcer', fam: 'openai', api_model: 'gpt-test', max_tokens: 4000 };
     const enfSeat2: SeatRuntimeConfig = { seat: 'enforcer2', fam: 'grok', api_model: 'grok-test', max_tokens: 4000 };
+    const r23FourLayerNote =
+      ' [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690; KJV: seed) | [L3] Luke 1:27 "of the house of David" | [L4] Reading Romans 1:3 alongside Luke 1:27 and G4690, CR4 restores the maternal Davidic descent claim explicitly disclaimed in CR2.';
     const preCp = {
       run_token: 'replay-run23-x1',
       topic: 'Did Christ have a biological father?',
       rounds: r23,
+      verse_sheets: {
+        D1: [
+          {
+            book: 'Romans',
+            chapter: 1,
+            verse: 3,
+            text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;',
+          },
+          {
+            book: 'Luke',
+            chapter: 1,
+            verse: 27,
+            text: 'To a virgin espoused to a man whose name was Joseph, of the house of David; and the virgin\'s name was Mary.',
+          },
+        ],
+      },
       flags: { close_enforcer_llm: true, regrade: false } as DebateCheckpoint['flags'],
       seats: { enforcer: enfSeat, enforcer2: enfSeat2 } as DebateCheckpoint['seats'],
       call_costs: [],
       enforcer_log: [],
       enforcer_state: { review_notes: [], cec_log: [] },
       close_enforcer_partial: {
-        def_r1_text: String(row81910.response_line || ''),
-        def_r2_text: String(row81927.response_line || ''),
+        def_r1_text: `${String(row81910.response_line || '')}${r23FourLayerNote}`,
+        def_r2_text: `${String(row81927.response_line || '')}${r23FourLayerNote}`,
         cands: [
           {
             id: 'X1',
@@ -948,7 +992,7 @@ test('WAA-11 (8d/8e/8f + Run 23 Replay Proof): 8d recognizes CONTRADICTIONS: CON
       } as unknown as OrchestratorTransports,
       { grokSettleDelayMs: 0, sleepFn: async () => {} },
     );
-    assert.equal(preRes.close_enforcer?.confirmed?.length, 1, 'Run 23 replay: 81910 (LINK 2) + 81927 (LINK 6) must reach confirmed=1');
+    assert.equal(preRes.close_enforcer?.confirmed?.length, 1, 'Run 23 replay: 81910 (LINK 2) + 81927 (LINK 6) with 4-layer proof must reach confirmed=1');
     const preConf = preRes.close_enforcer!.confirmed![0] as Record<string, unknown>;
     assert.equal(preConf.side, 'DEFENDER');
     assert.equal(Number(preConf.link), 2);

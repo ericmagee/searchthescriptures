@@ -1997,6 +1997,57 @@ export function formatUnsupportedSeatReason(
 }
 
 /**
+ * Wave AC (`v0.38.0`, `WALL-15495..15498` `E2`): groups `public.kjv_word_map` rows
+ * (`kjv_word`, `strongs_number` exact or `+`-delimited compound tags) into sorted distinct
+ * lowercase KJV rendering arrays keyed by normalized Strong's number (`G4905`, `H5959`, etc.).
+ */
+export function extractKjvWordMapRenderings(
+  rows: Array<Record<string, unknown>>,
+  targetStrongs?: string[],
+): Record<string, string[]> {
+  const normSn = (raw: string): string =>
+    String(raw || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+  const wanted =
+    Array.isArray(targetStrongs) && targetStrongs.length > 0
+      ? new Set(targetStrongs.map(normSn).filter(s => /^[GH]\d{1,5}$/.test(s)))
+      : null;
+  const sets = new Map<string, Set<string>>();
+  for (const row of rows || []) {
+    if (!row || typeof row !== 'object') continue;
+    const rawSn = String((row as { strongs_number?: unknown }).strongs_number || '').trim();
+    const rawWord = String((row as { kjv_word?: unknown }).kjv_word || '').trim();
+    if (!rawSn || !rawWord) continue;
+    const cleanWord = rawWord
+      .toLowerCase()
+      .replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleanWord) continue;
+    const tags = rawSn
+      .split('+')
+      .map(normSn)
+      .filter(s => /^[GH]\d{1,5}$/.test(s));
+    for (const tag of tags) {
+      if (wanted && !wanted.has(tag)) continue;
+      let s = sets.get(tag);
+      if (!s) {
+        s = new Set<string>();
+        sets.set(tag, s);
+      }
+      s.add(cleanWord);
+      for (const tok of cleanWord.split(/[^a-z0-9']+/).filter(w => w.length >= 2)) {
+        s.add(tok);
+      }
+    }
+  }
+  const out: Record<string, string[]> = {};
+  for (const [k, s] of sets.entries()) {
+    out[k] = [...s].sort();
+  }
+  return out;
+}
+
+/**
  * Live Supabase REST/RPC adapter honoring ASK 466 / ASK 494 A2:
  * read queries use `anonKey`; all engine write RPCs use `serviceRoleKey`.
  */
@@ -2360,6 +2411,31 @@ export function createLiveDbTransport(config: LiveSupabaseDbConfig): DbTransport
         out.push(...rows);
       }
       return out;
+    },
+    async readKjvWordMapByStrongs(strongs: string[]) {
+      const uniq = [
+        ...new Set(
+          strongs
+            .map(s => String(s || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2'))
+            .filter(s => /^[GH]\d{1,5}$/.test(s)),
+        ),
+      ];
+      if (!uniq.length) return {};
+      const allRows: Array<Record<string, unknown>> = [];
+      for (let i = 0; i < uniq.length; i += 12) {
+        const batch = uniq.slice(i, i + 12);
+        const clauses: string[] = [];
+        for (const sn of batch) {
+          clauses.push(`strongs_number.eq.${sn}`);
+          clauses.push(`strongs_number.ilike.*+${sn}`);
+          clauses.push(`strongs_number.ilike.${sn}+*`);
+          clauses.push(`strongs_number.ilike.*+${sn}+*`);
+        }
+        const path = `kjv_word_map?select=kjv_word,strongs_number&or=${encodeURIComponent('(' + clauses.join(',') + ')')}`;
+        const rows = await restGetPaginated(path, false, 1000, 15);
+        allRows.push(...rows);
+      }
+      return extractKjvWordMapRenderings(allRows, uniq);
     },
     async readStrongCounts(strongs: string[]) {
       const uniq = [

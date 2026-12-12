@@ -784,7 +784,7 @@ test('WP-8 (BUG-TS13-8): same-grade DISAGREE across E-COL/E-KEY/E-HOLD/E-RES/E-A
 
   const enforcerReply = [
     `ENFORCER: ${bUnd.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Luke 1:34 "How shall this be, seeing I know not a man?" | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Rather than refer the sign and withholding to another point, weigh both witnesses together here.`,
-    `ENFORCER: ${bBrk.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son" | [L3] Genesis 4:1 "And Adam knew Eve his wife; and she conceived" | [L4] Both sides exhibit scripture and cross-references on this collision, so neither link is excluded by the quoted text.`,
+    `ENFORCER: ${bBrk.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son" | [L3] Genesis 4:1 "And Adam knew Eve his wife; and she conceived" | [L4] Reading Matthew 1:23 virgin sign alongside Genesis 4:1 Adam knew Eve, both quoted passages stand open in the record.`,
   ].join('\n');
   const roundsText =
     'Luke 1:34 "How shall this be, seeing I know not a man?" Matthew 1:25 "And knew her not till she had brought forth her firstborn son" Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son" Genesis 4:1 "And Adam knew Eve his wife; and she conceived"';
@@ -1154,8 +1154,8 @@ test('WP-12 (N2): ENF_RIGHT_WORDS parses E-HOLD/E-RES/E-COL multi-word grades gr
 
   // 3. Positive controls: genuine different-grade E-HOLD & E-RES still enter disagreements, and E-TALLY RIGHT: DEFENDER stays WALL-15075 HELD
   const diffGradeReply = [
-    `ENFORCER: ${eHold!.id} -- DISAGREE -- RIGHT: CHALLENGER -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Weighing both passages together on the exhibited record overturns the holding to Challenger rather than Defender.`,
-    `ENFORCER: ${eRes!.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Reading both quoted passages together leaves the competing readings open, so the result is undetermined.`,
+    `ENFORCER: ${eHold!.id} -- DISAGREE -- RIGHT: CHALLENGER -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Weighing Romans 1:3 seed of David alongside Acts 2:30 fruit of his loins overturns the holding to Challenger rather than Defender.`,
+    `ENFORCER: ${eRes!.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Reading Romans 1:3 seed of David alongside Acts 2:30 fruit of his loins shows the competing readings stay open so the result is undetermined.`,
     `ENFORCER: ${eTally!.id} -- DISAGREE -- RIGHT: DEFENDER -- Enforcer attempts vote override on E-TALLY.`,
   ].join('\n');
   const diffAudit = runEnforcerAudit([outcome], [eHold!, eRes!, eTally!], diffGradeReply, 'WP12-DIFF', 'panel', roundsText, {

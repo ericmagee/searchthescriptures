@@ -303,7 +303,9 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
   const hits: Array<{ n: number; start: number; end: number }> = [];
   let m: RegExpExecArray | null;
   while ((m = tagRe.exec(s)) !== null) {
-    hits.push({ n: Number(m[1]), start: m.index, end: m.index + m[0].length });
+    const n = Number(m[1]);
+    hits.push({ n, start: m.index, end: m.index + m[0].length });
+    if (n === 4 && hits.some(x => x.n === 1 || x.n === 3)) break;
   }
   hits.forEach((h, i) => {
     const stop = i + 1 < hits.length ? hits[i + 1].start : s.length;

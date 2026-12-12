@@ -541,11 +541,12 @@ async function main(): Promise<void> {
           if (req.stage === 'ALTERNATE_PASS_1') {
             return { text: neon1361, prompt_tokens: 50000, completion_tokens: 15000 };
           }
-          if (req.stage === 'ALTERNATE_PASS_1_ENFORCER') {
+          if (req.stage === 'ALTERNATE_PASS_1_ENFORCER' || /ALTERNATE_PASS_1_ENFORCER_ES2_SEM/i.test(req.stage)) {
+            const entPrefix = /ES2_SEM/i.test(req.stage) ? 'ENTAILMENT: SUPPORTED -- ' : '';
             const lines = neonItems.map(it =>
               it.id === resItem.id
-                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] The record leaves the outcome open on these quoted rows.`
-                : `ENFORCER: ${it.id} -- AGREE -- Matches the quoted round text.`,
+                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${entPrefix}[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] G4690 sperma ("seed") | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] Reading Romans 1:3 seed of David alongside Luke 2:48 thy father keeps the outcome undetermined on these quoted rows.`
+                : `ENFORCER: ${it.id} -- AGREE -- ${entPrefix}[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] G4690 sperma ("seed") | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] Reading Romans 1:3 alongside Luke 2:48 matches the quoted round text.`,
             );
             return { text: lines.join('\n'), prompt_tokens: 68000, cached_tokens: 66000, completion_tokens: 1200 };
           }
@@ -556,9 +557,10 @@ async function main(): Promise<void> {
               completion_tokens: 200,
             };
           }
-          if (req.stage === 'ALTERNATE_PASS_1_REREAD') {
+          if (req.stage === 'ALTERNATE_PASS_1_REREAD' || req.stage === 'ALTERNATE_PASS_1_REREAD_ES2_SEM') {
+            const entPrefix = /ES2_SEM/i.test(req.stage) ? 'ENTAILMENT: SUPPORTED -- ' : '';
             return {
-              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:18 "before they came together" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Replaced line still claims DEFENDER WINS without engaging Matthew 1:18.`,
+              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${entPrefix}[L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai ("come together") | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Replaced line still claims DEFENDER WINS without engaging Matthew 1:18 alongside Romans 1:3.`,
               prompt_tokens: 68000,
               cached_tokens: 66000,
               completion_tokens: 150,

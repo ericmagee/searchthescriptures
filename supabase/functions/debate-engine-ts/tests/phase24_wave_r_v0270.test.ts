@@ -1045,7 +1045,7 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
   assert.ok(PANEL_JUDGE_SYS_BASE.includes('ONE single quoted KJV verse given with its book, chapter and verse is [L1]'));
   assert.ok(ENFORCER_FOLLOWUP_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures.'));
   assert.ok(JUDGE_ENFORCER_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures.'));
-  assert.ok(JUDGE_ENFORCER_USER_ROLE_REMINDER.includes('[L1] one primary KJV scripture, [L2] Hebrew/Greek of that single [L1] verse & full gloss, [L3] supporting scriptures across the record'));
+  assert.ok(JUDGE_ENFORCER_USER_ROLE_REMINDER.includes('[L1] one primary KJV scripture, [L2] Hebrew/Greek of that single [L1] verse using KJV renderings from the record, [L3] supporting scriptures across the record'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('Put only ONE scripture in [L1]; place every additional supporting verse (same chapter or other passages) in [L3]. Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
   assert.ok(REV50_PROVE9.includes('Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
   assert.ok(REV50_GUARDHOLD.includes('beside [L3] "Mary thy wife" (Matthew 1:20);'));
@@ -1091,7 +1091,7 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
   assert.ok(multiL1.missing.some(m => m.includes('[L1] carries multiple scriptures')));
 
   const singleL1 = checkEnforcerFourLayerDisagree(
-    '[L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:24 "took unto him his wife" and Acts 21:22 "the multitude must needs come together" | [L4] the supporting verses show coming together under one roof so the break does not follow.',
+    '[L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:24 "took unto him his wife" and Acts 21:22 "the multitude must needs come together" | [L4] Reading Matthew 1:18 alongside Matthew 1:24 and Acts 21:22 shows coming together under one roof rather than a break.',
     'E-COL',
     roundsText,
     kjvMap,

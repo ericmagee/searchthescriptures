@@ -222,7 +222,7 @@ const WL_FOUR_LAYER_VERSE_SHEETS = {
   ],
 };
 const WL_FOUR_LAYER_WHY =
-  '[L1] Genesis 2:24 "they shall be one flesh" | [L3] Matthew 19:5 "shall cleave to his wife" | [L4] the replaced RESULT line contradicts the graded collision lines read with these rows.';
+  '[L1] Genesis 2:24 "they shall be one flesh" | [L3] Matthew 19:5 "shall cleave to his wife" | [L4] Reading Genesis 2:24 one flesh alongside Matthew 19:5 cleave to his wife shows the replaced RESULT line contradicts the graded collision lines.';
 
 async function runTests(): Promise<void> {
   console.log(`=== Phase 6d: v0.10.0 TS Engine Parity & Run TS1 Replay Suite (v${SERVICE_VERSION}) ===`);
@@ -641,30 +641,36 @@ async function runTests(): Promise<void> {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
           callOrder.push(`${req.stage}:${req.seat}`);
           callKeys.push({ stage: req.stage, key: req.cache_key, conv: req.conv_id });
-          if (req.stage === 'PANEL_REREAD') {
-            activeRereads++;
+          if (req.stage === 'PANEL_REREAD' || req.stage === 'PANEL_REREAD_ES2_SEM') {
+            const isEs2 = req.stage === 'PANEL_REREAD_ES2_SEM';
+            const entPrefix = isEs2 ? 'ENTAILMENT: SUPPORTED -- ' : '';
+            if (!isEs2) activeRereads++;
             const userMsg = req.messages[req.messages.length - 1]?.content || '';
             if (userMsg.includes('S1.1')) {
-              await new Promise(r => setTimeout(r, 15));
-              firstRereadDone = true;
-              activeRereads--;
+              if (!isEs2) {
+                await new Promise(r => setTimeout(r, 15));
+                firstRereadDone = true;
+                activeRereads--;
+              }
               return {
-                text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${WL_FOUR_LAYER_WHY}`,
+                text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${entPrefix}${WL_FOUR_LAYER_WHY}`,
                 prompt_tokens: 100,
                 completion_tokens: 40,
               };
             }
-            if (firstRereadDone) firstSeatFinishedBeforeSecondStarted = true;
-            activeRereads--;
+            if (!isEs2) {
+              if (firstRereadDone) firstSeatFinishedBeforeSecondStarted = true;
+              activeRereads--;
+            }
             if (userMsg.includes('S2.1')) {
               return {
-                text: 'ENFORCER: S2.1 -- AGREE -- RIGHT: FOLLOWS -- Clean revision.',
+                text: `ENFORCER: S2.1 -- AGREE -- RIGHT: FOLLOWS -- ${entPrefix}${WL_FOUR_LAYER_WHY}`,
                 prompt_tokens: 100,
                 completion_tokens: 20,
               };
             }
             return {
-              text: 'ENFORCER: S3.1 -- AGREE -- RIGHT: FOLLOWS -- Clean revision.',
+              text: `ENFORCER: S3.1 -- AGREE -- RIGHT: FOLLOWS -- ${entPrefix}${WL_FOUR_LAYER_WHY}`,
               prompt_tokens: 100,
               completion_tokens: 20,
             };
@@ -794,6 +800,12 @@ async function runTests(): Promise<void> {
         CR4: 'Close defender.',
         DR4: 'Close challenger.',
       },
+      verse_sheets: {
+        D1: [
+          { book: 'Matthew', chapter: 1, verse: 18, text: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.' },
+          { book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.' },
+        ],
+      },
       synthesis: 'The defender conceded Link 1 during cross-examination.',
     });
     const afterPre = await stagePrePanelEnforcers(cpPre, {
@@ -811,7 +823,7 @@ async function runTests(): Promise<void> {
           }
           if (req.stage === 'SYNTHESIS_ENFORCER') {
             return {
-              text: 'ENFORCER: Y1.1 -- DISAGREE -- RIGHT: OVERSTATED -- Defender never conceded Link 1.',
+              text: 'ENFORCER: Y1.1 -- DISAGREE -- RIGHT: OVERSTATED -- [L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:25 "knew her not till" | [L4] Reading Matthew 1:18 alongside Matthew 1:25 in CR3 shows Defender maintained Link 1 and never conceded it.',
               prompt_tokens: 80,
               completion_tokens: 30,
             };
@@ -1032,9 +1044,10 @@ async function runTests(): Promise<void> {
       db: {} as OrchestratorTransports['db'],
       llm: {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
-          if (req.stage === 'PANEL_REREAD') {
+          if (req.stage === 'PANEL_REREAD' || req.stage === 'PANEL_REREAD_ES2_SEM') {
+            const entPrefix = req.stage === 'PANEL_REREAD_ES2_SEM' ? 'ENTAILMENT: SUPPORTED -- ' : '';
             return {
-              text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${WL_FOUR_LAYER_WHY}`,
+              text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${entPrefix}${WL_FOUR_LAYER_WHY}`,
               prompt_tokens: 50,
               completion_tokens: 20,
             };

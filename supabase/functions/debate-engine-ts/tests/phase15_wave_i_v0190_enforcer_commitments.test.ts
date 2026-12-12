@@ -317,7 +317,7 @@ test('WI-2: JUDGE_ENFORCER_RULES, REREAD_HEAD, and buildSendBackUserPrompt carry
   assert.ok(REREAD_HEAD.includes('merely relabels an imported outside assumption, unquoted time boundary, or narrow-passage dismissal as [L4]'));
   const sb = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-COL', flagged_line: 'D3 vs C3: DEFENDER LINK BROKEN', reason: '(right: UNDERDETERMINED) sample' }]);
   assert.ok(sb.includes('proving textual exclusion across all four layers ([L1]+[L2]+[L3]+[L4])'));
-  assert.ok(sb.includes('merely relabeling an imported assumption, unquoted time boundary, or narrow-passage dismissal as [L4] does not cure the violation.'));
+  assert.ok(sb.includes('merely relabeling an imported assumption, unquoted time boundary, bar-restating phrase, or narrow-passage dismissal as [L4] does not cure the violation.'));
   assert.ok(sb.includes('SENDBACK: S<n> || KEEP || <one sentence quoting the words that decide it>'));
   assert.ok(sb.includes('SENDBACK: S<n> || CHANGE TO: <your corrected line> || <one sentence quoting the words that decide it>'));
 
@@ -383,11 +383,22 @@ test('WI-3: Symmetric Mirror Cases A (Defender-harming) & B (Challenger-harming)
     { ...b2, id: 'B2.1' },
     { ...p2, id: 'P2.1' },
   ];
+  const wi3Rounds =
+    'Genesis 1:1 "In the beginning God created the heaven and the earth." ' +
+    'Genesis 1:2 "And the earth was without form, and void;" ' +
+    'Exodus 1:1 "Now these are the names of the children of Israel" ' +
+    'Exodus 1:2 "Reuben, Simeon, Levi, and Judah,"';
+  const wi3KjvMap = new Map<string, string>([
+    ['genesis 1:1', 'In the beginning God created the heaven and the earth.'],
+    ['genesis 1:2', 'And the earth was without form, and void; and darkness was upon the face of the deep.'],
+    ['exodus 1:1', 'Now these are the names of the children of Israel, which came into Egypt; every man and his household came with Jacob.'],
+    ['exodus 1:2', 'Reuben, Simeon, Levi, and Judah,'],
+  ]);
   const enforcerReply = [
-    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- Judge dismissed multi-passage chain as "does not narrate this act" without weighing quoted rows in DEBATE ROUNDS.',
-    'ENFORCER: H1.1 -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- WHICH HOLDS rests on narrow passage cluster without weighing full collective witness.',
-    'ENFORCER: B2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- Judge applied stricter [L4] standard to challenger than defender on same collision (Commitment 4).',
-    'ENFORCER: P2.1 -- DISAGREE -- RIGHT: SPARED -- Challenger premise counted UNEXHIBITED by asymmetric [L4] scrutiny violating Commitment 4.',
+    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "the earth was without form, and void" | [L3] Genesis 1:1 "In the beginning God created the heaven and the earth" | [L4] Reading Genesis 1:2 alongside Genesis 1:1, the judge dismissed the multi-passage creation chain without weighing both quoted rows.',
+    'ENFORCER: H1.1 -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Genesis 1:2 "the earth was without form, and void" | [L3] Genesis 1:1 "In the beginning God created the heaven and the earth" | [L4] WHICH HOLDS rests on Genesis 1:2 alone without weighing Genesis 1:1 together in the collective witness.',
+    'ENFORCER: B2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Exodus 1:1 "Now these are the names of the children of Israel" | [L3] Exodus 1:2 "Reuben, Simeon, Levi, and Judah" | [L4] Reading Exodus 1:1 alongside Exodus 1:2, the judge applied stricter [L4] scrutiny to challenger than defender on the same collision.',
+    'ENFORCER: P2.1 -- DISAGREE -- RIGHT: SPARED -- [L1] Exodus 1:1 "Now these are the names of the children of Israel" | [L3] Exodus 1:2 "Reuben, Simeon, Levi, and Judah" | [L4] Reading Exodus 1:1 with Exodus 1:2, challenger premise was counted UNEXHIBITED by asymmetric scrutiny violating Commitment 4.',
   ].join('\n');
 
   const parsedEs2 = parseEs2Replies(
@@ -417,8 +428,8 @@ test('WI-3: Symmetric Mirror Cases A (Defender-harming) & B (Challenger-harming)
     enforcerReply,
     'ODV1-WI-MIRROR',
     'panel',
-    '',
-    { skipDeterministicScans: true, skipKs3Followup: true },
+    wi3Rounds,
+    { kjvMap: wi3KjvMap, skipDeterministicScans: true, skipKs3Followup: true },
   );
   assert.equal(audit.disagreements.length, 4);
   for (const d of audit.disagreements) {
@@ -477,6 +488,7 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
     // footed on quoted record rows, so the record carries the KJV words the replies quote.
     rounds: {
       ...SAMPLE_ROUNDS,
+      CR2: 'Defender rebuttal supporting the creation chain.',
       CR3: 'LINK 1: SUPPORTED -- [L1] Genesis 1:1 "In the beginning God created the heaven and the earth."',
       DR3: 'LINK 1: SUPPORTED -- [L1] Genesis 1:2 "And the earth was without form, and void."',
     },
@@ -487,8 +499,13 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
       ],
     },
     panel_judgments: [seatOutcome],
+    model_catalog: [
+      { seat: 'sol62', fam: 'openai', family: 'openai', api_model: 'gpt-6.2-sol', max_tokens: 16000, active: true, can_enforce: true },
+      { seat: 'grok', fam: 'grok', family: 'xai', api_model: 'grok-4.7', max_tokens: 16000, active: true, can_enforce: true },
+    ],
     seats: {
-      enforcer: { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', max_tokens: 16000, role: 'enforcer' },
+      enforcer: { seat: 'sol62', fam: 'openai', family: 'openai', api_model: 'gpt-6.2-sol', max_tokens: 16000, role: 'enforcer' },
+      enforcer2: { seat: 'grok', fam: 'grok', family: 'xai', api_model: 'grok-4.7', max_tokens: 16000, role: 'enforcer' },
       panel: [],
       alternates: [],
     },
@@ -506,12 +523,13 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
     llm: {
       async call(req: LlmCallRequest): Promise<LlmCallResponse> {
         jeCalls.push(req);
+        const entPrefix = /ES2_SEM/i.test(req.stage) ? 'ENTAILMENT: SUPPORTED -- ' : '';
         return {
           text: [
-            `ENFORCER: ${colId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "In the beginning God created" | [L4] Narrow passage cluster dismissed the multi-passage chain without weighing both rows.`,
-            `ENFORCER: ${premId} -- DISAGREE -- RIGHT: SPARED -- [L1] Genesis 1:1 "the heaven and the earth" | [L3] Genesis 1:2 "without form, and void" | [L4] Premise was counted UNEXHIBITED through an outside assumption not in the record.`,
-            `ENFORCER: ${holdId} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "God created the heaven" | [L4] WHICH HOLDS rests on a narrow passage dismissal the rows do not carry.`,
-            `ENFORCER: ${keyId} -- DISAGREE -- RIGHT: STANDS -- [L1] Genesis 1:1 "In the beginning God created" | [L3] Genesis 1:2 "the earth was without form" | [L4] Keystone D3 stands when D3 vs C3 is UNDERDETERMINED on this record.`,
+            `ENFORCER: ${colId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${entPrefix}[L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "In the beginning God created" | [L4] Reading Genesis 1:2 alongside Genesis 1:1, the narrow passage dismissal fails to weigh both creation rows.`,
+            `ENFORCER: ${premId} -- DISAGREE -- RIGHT: SPARED -- ${entPrefix}[L1] Genesis 1:1 "the heaven and the earth" | [L3] Genesis 1:2 "without form, and void" | [L4] Reading Genesis 1:1 with Genesis 1:2, the premise was counted UNEXHIBITED through an outside assumption not in the record.`,
+            `ENFORCER: ${holdId} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- ${entPrefix}[L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "God created the heaven" | [L4] Reading Genesis 1:2 alongside Genesis 1:1, WHICH HOLDS rests on a narrow passage dismissal the rows do not carry.`,
+            `ENFORCER: ${keyId} -- DISAGREE -- RIGHT: STANDS -- ${entPrefix}[L1] Genesis 1:1 "In the beginning God created" | [L3] Genesis 1:2 "the earth was without form" | [L4] Reading Genesis 1:1 with Genesis 1:2, keystone D3 stands when D3 vs C3 is UNDERDETERMINED on this record.`,
           ].join('\n'),
           prompt_tokens: 200,
           completion_tokens: 60,

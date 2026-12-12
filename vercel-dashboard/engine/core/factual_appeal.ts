@@ -10,6 +10,7 @@
  */
 
 import type { DebateRoundsMap } from './cure.ts';
+import { checkEnforcerFourLayerSubstance } from './panel_pipeline.ts';
 
 export const MAX_FACTUAL_APPEAL_CLAIMS_PER_SIDE = 3;
 
@@ -647,6 +648,12 @@ export function applyFactualAppealResponse<
   outcome: T,
   preFilter: FactualAppealPreFilterReport,
   responseText: string,
+  opts?: {
+    roundsText?: string | null;
+    kjvMap?: Map<string, string> | Record<string, string> | null;
+    kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null;
+    originalWords?: Array<{ book?: string; chapter?: number; verse?: number; strongs_number?: string | null }> | null;
+  },
 ): { updated: T; result: JudgeFactualAppealResult } {
   const before = {
     framework_verdict: outcome.framework_verdict,
@@ -670,12 +677,50 @@ export function applyFactualAppealResponse<
   }
 
   const acceptedClaimIds = new Set<string>(preFilter.accepted_claims.map(c => c.claim_id));
-  const upheldCount = rulings.filter(
+  const upheldRulings = rulings.filter(
     r => r.ruling === 'UPHELD' && acceptedClaimIds.has(r.claim_id),
-  ).length;
+  );
+  let upheldCount = upheldRulings.length;
   let updated: T = { ...outcome };
 
-  if (upheldCount > 0 && parsed) {
+  // Wave AC (`WALL-15498 E4a`): when `kjvMap` + `roundsText` are supplied on an upheld factual
+  // appeal that mutates a verdict/standing/conceded field, require substantive four-layer grounding
+  // in the appeal's reasoning/reasons; otherwise fail closed and hold the mutation.
+  let e4aAppealHeld = false;
+  if (upheldCount > 0 && parsed && opts?.kjvMap && String(opts?.roundsText || '').trim()) {
+    const appealProofText = [
+      typeof parsed.reasoning === 'string' ? parsed.reasoning : '',
+      ...upheldRulings.map(r => r.reason),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const e4a = checkEnforcerFourLayerSubstance(
+      appealProofText,
+      'E-RES',
+      String(opts.roundsText || ''),
+      opts.kjvMap,
+      {
+        verdict: 'JUDGE_REPLY',
+        kjvWordMap: opts.kjvWordMap || null,
+        originalWords: opts.originalWords || null,
+      },
+    );
+    if (!e4a.ok) {
+      e4aAppealHeld = true;
+      upheldCount = 0;
+      rulings = rulings.map(r =>
+        r.ruling === 'UPHELD' && acceptedClaimIds.has(r.claim_id)
+          ? {
+              ...r,
+              ruling: 'REJECTED',
+              reason: `E4a FACTUAL_APPEAL HELD (${e4a.missing.join('; ')}): ${r.reason}`,
+            }
+          : r,
+      );
+    }
+  }
+
+  if (upheldCount > 0 && parsed && !e4aAppealHeld) {
     const candVerdict =
       typeof parsed.verdict_tag === 'string' ? parsed.verdict_tag.trim().toUpperCase() : '';
     const nextVerdict = ALLOWED_VERDICT_TAGS.has(candVerdict)

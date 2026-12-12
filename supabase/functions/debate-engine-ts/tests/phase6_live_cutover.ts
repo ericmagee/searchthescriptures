@@ -675,7 +675,7 @@ async function main(): Promise<void> {
   const b4PairOrig =
     'D6 vs C1 (Romans 1:3): UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "seed after thee" -- POINT: P6';
   const b4PairNew =
-    'D6 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "seed after thee" -- POINT: P6';
+    'D6 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Reading Romans 1:3 seed of David alongside 2 Samuel 7:12 seed after thee breaks C1 -- POINT: P6';
   const { transports: b4Transports } = createMockTransports({
     onLlmCall(req) {
       b4StagesCalled.push(req.stage);
@@ -704,10 +704,11 @@ async function main(): Promise<void> {
           text: 'K-LYR (D6 vs C1): CURED -- Footed on [L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "which shall proceed out of thy bowels" so D6 vs C1 carries two lower layers.',
         };
       }
-      if (req.stage === 'JUDGE_ENFORCER') {
-        // Wave L Part B (#2418 Item 3): DISAGREE carries the RULE FOUR-LAYER PROOF from the quoted record (ROUND_D1 below).
+      if (req.stage === 'JUDGE_ENFORCER' || /JUDGE_ENFORCER_ES2_SEM/i.test(req.stage)) {
+        // Wave L Part B + Wave AC: DISAGREE carries substantive four-layer proof; ES2_SEM confirms ENTAILMENT: SUPPORTED.
+        const entPrefix = /ES2_SEM/i.test(req.stage) ? 'ENTAILMENT: SUPPORTED -- ' : '';
         return {
-          text: 'ENFORCER: B1 -- DISAGREE -- RIGHT: BROKEN -- [L1] Romans 1:3 "made of the seed of David" | [L3] 2 Samuel 7:12 "thy seed after thee" | [L4] D6 vs C1 should be CHALLENGER LINK BROKEN on the quoted rows',
+          text: `ENFORCER: B1 -- DISAGREE -- RIGHT: BROKEN -- ${entPrefix}[L1] Romans 1:3 "made of the seed of David" | [L3] 2 Samuel 7:12 "thy seed after thee" | [L4] Reading Romans 1:3 seed of David alongside 2 Samuel 7:12 seed after thee shows D6 vs C1 should be CHALLENGER LINK BROKEN`,
         };
       }
       if (req.stage === 'ROUND_D1') {
@@ -717,11 +718,13 @@ async function main(): Promise<void> {
       }
       if (req.stage === 'PANEL_SENDBACK') {
         return {
-          text: `SENDBACK: S1 || CHANGE TO: ${b4PairNew} || updating per enforcer`,
+          text: `SENDBACK: S1 || CHANGE TO: ${b4PairNew} || [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Reading Romans 1:3 with 2 Samuel 7:12 updates D6 vs C1`,
         };
       }
       if (req.stage === 'PANEL_REREAD') {
-        return { text: 'REREAD: S1 -- AGREE -- corrected cleanly' };
+        return {
+          text: 'REREAD: S1 -- AGREE -- [L1] Romans 1:3 "made of the seed of David" | [L3] 2 Samuel 7:12 "thy seed after thee" | [L4] Reading Romans 1:3 alongside 2 Samuel 7:12 confirms the send-back correction cleanly.',
+        };
       }
       return { text: 'OK' };
     },

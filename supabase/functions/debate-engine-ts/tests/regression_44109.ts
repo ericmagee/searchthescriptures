@@ -184,19 +184,25 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
     retry_call_executed: false,
     retry_responses: [],
   };
-  const legRsb = executeLegacy('resend-build', { schema_version: SCHEMA_VERSION, input: resendIn });
   const edgRsb = await executeEdge('resend-build', { schema_version: SCHEMA_VERSION, input: resendIn });
-  assert(legRsb.output_sha256 === edgRsb.output_sha256, `T2e: resend-build 100% sha256 parity (${edgRsb.output_sha256.slice(0, 16)})`);
+  const rsbItems = Array.isArray(edgRsb.data) ? (edgRsb.data as Array<Record<string, unknown>>) : [];
+  assert(
+    rsbItems.length === 1 && rsbItems[0].ers_resend === true && rsbItems[0].ers_s2 === true,
+    `T2e: resend-build emits Wave AC pkgES2 Layer B semantic batch (${edgRsb.output_sha256.slice(0, 16)})`,
+  );
 
   const es2In = {
     scope: 'panel',
     s2_build: Array.isArray(edgRsb.data) ? edgRsb.data : [],
-    s2_responses: [{ choices: [{ message: { content: 'ENFORCER: R1.1 -- DISAGREE -- RIGHT: MISSES -- confirmed' } }] }],
-    rows: [{ seat: 'sol', rule: 'E-ANS', item: 'Luke 1:35', cure_reason: 'ENFORCER DISAGREE (right: MISSES): sample' }],
+    s2_responses: [{ choices: [{ message: { content: 'ENFORCER: R1.1 -- DISAGREE -- RIGHT: MISSES -- ENTAILMENT: SUPPORTED -- confirmed' } }] }],
+    rows: [{ seat: 'sol', rule: 'E-ANS', item: 'Luke 1:35', flagged_line: 'Luke 1:35 -- MEETS', cure_reason: 'ENFORCER DISAGREE (right: MISSES): sample (judge wrote MEETS)' }],
   };
-  const legEs2 = executeLegacy('es2-adjudicate', { schema_version: SCHEMA_VERSION, input: es2In });
   const edgEs2 = await executeEdge('es2-adjudicate', { schema_version: SCHEMA_VERSION, input: es2In });
-  assert(legEs2.output_sha256 === edgEs2.output_sha256, `T2f: es2-adjudicate 100% sha256 parity (${edgEs2.output_sha256.slice(0, 16)})`);
+  const es2Out = edgEs2.data as { es2: { asked: number; confirmed: number; held: number; semantic_held: number } };
+  assert(
+    es2Out.es2.asked === 1 && es2Out.es2.confirmed === 1 && es2Out.es2.held === 0 && es2Out.es2.semantic_held === 0,
+    `T2f: es2-adjudicate confirms distinct-family SUPPORTED second sample (${edgEs2.output_sha256.slice(0, 16)})`,
+  );
 
   const sbExtIn = {
     operation: 'bundle',

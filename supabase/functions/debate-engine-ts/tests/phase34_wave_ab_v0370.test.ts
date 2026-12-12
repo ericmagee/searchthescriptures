@@ -41,14 +41,14 @@ const HAS_RUN24 =
 // WAB-0: Version bump (0.37.0), health 200 OK, and hard locks preserved
 // ============================================================================
 
-test('WAB-0: SERVICE_VERSION === 0.37.0, health 200 OK, Plain csys/dsys hard locks preserved', async () => {
-  assert.equal(SERVICE_VERSION, '0.37.0');
+test('WAB-0: SERVICE_VERSION >= 0.37.0, health 200 OK, Plain csys/dsys hard locks preserved', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:3[7-9]|[4-9]\d)\./);
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.37.0');
-  assert.equal(res.headers.get('x-service-version'), '0.37.0');
+  assert.equal(body.service_version, SERVICE_VERSION);
+  assert.equal(res.headers.get('x-service-version'), SERVICE_VERSION);
 
   const init = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
@@ -175,7 +175,7 @@ test('WAB-1 (BUG-TS24-ES2): ES2_RULES covers all 6 rules, holds single-sample no
   } as unknown as DebateCheckpoint;
   const s2Chain = resolveEnforcerSecondSampleChain(cpForChain);
   assert.equal(s2Chain[0].seat, 'ergo', 'Second sample must route to independent model family (ergo) first');
-  assert.equal(s2Chain[s2Chain.length - 1].seat, 'sol62', 'Primary enforcer (sol62) must be last fallback only');
+  assert.equal(s2Chain.some(s => s.seat === 'sol62'), false, 'Wave AC P1/G3: primary same-family enforcer (sol62) must NEVER appear in second-sample chain');
 
   // 3. End-to-end stageEnforcers: verify held non-E-ANS (E-PREM/E-KEY) are EXCLUDED from outcome.sb_items AND cost goes to ergo!
   const mockRawJudgment = [
