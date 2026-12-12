@@ -2004,16 +2004,26 @@ export function applyCureReplyEdits(
         });
       if (!hasExplicitAcceptance) continue;
 
-      // F2 (Commitment 10 Option 1): record/replace `CONTRADICTIONS: NONE FOUND` ONLY -- NEVER mutate CONCEDED LINKS
+      // F2 (Commitment 10 Option 1) + FIX A (WALL-15485): record/replace `CONTRADICTIONS: NONE FOUND` ONLY --
+      // NEVER mutate CONCEDED LINKS, and emit exact served `CONTRADICTION -- <SIDE> -- EARLIER (...) -- LATER (...)`
+      // form matching `JUDGE_CONTRADICTION_LINE_RE` (LINK <n> strictly AFTER `LATER (...)`).
       const er = String(kc.earlier_round || (sideUp === 'DEFENDER' ? 'CR2' : 'DR2')).toUpperCase();
       const cr = String(kc.closing_round || (sideUp === 'DEFENDER' ? 'CR4' : 'DR4')).toUpperCase();
       const eq = String(kc.earlier_q || '').trim();
       const cq = String(kc.closing_q || '').trim();
+      const canonicalReplyConLine =
+        replyConLine &&
+        new RegExp(
+          `CONTRADICTION\\s*(?:--|\\u2014|\\u2013)\\s*${sideUp}\\s*(?:--|\\u2014|\\u2013)\\s*EARLIER\\s*\\(`,
+          'i',
+        ).test(replyConLine)
+          ? replyConLine
+          : null;
       const synthConLine =
-        replyConLine ||
+        canonicalReplyConLine ||
         (eq && cq
-          ? `CONTRADICTION -- ${sideUp} -- LINK ${linkNum || '1'} -- EARLIER (${er}, "${eq}") -- LATER (${cr}, "${cq}")`
-          : `CONTRADICTION -- ${sideUp} -- LINK ${linkNum || '1'}`);
+          ? `CONTRADICTION -- ${sideUp} -- EARLIER (${er}, "${eq}") -- LATER (${cr}, "${cq}") -- LINK ${linkNum || '1'}`
+          : replyConLine || `CONTRADICTION -- ${sideUp} -- LINK ${linkNum || '1'}`);
       if (/^\s*[*_`]*CONTRADICTIONS\s*:\s*NONE\s+FOUND\b[^\n]*$/im.test(text)) {
         text = text.replace(/^\s*[*_`]*CONTRADICTIONS\s*:\s*NONE\s+FOUND\b[^\n]*$/im, `CONTRADICTIONS: ${synthConLine}`);
         appliedCount++;

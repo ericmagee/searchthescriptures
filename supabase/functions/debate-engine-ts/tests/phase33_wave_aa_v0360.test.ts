@@ -636,6 +636,14 @@ test('WAA-8b & WAA-8c (BUG-TS23-8b/8c): K-CON carries full quotes, rejects off-t
   const editRes = applyCureReplyEdits(baseJudgment, acceptedReply, [{ ...kconItem, status: 'CURED' }]);
   assert.ok(editRes.applied_count >= 1, 'applyCureReplyEdits must record confirmed CONTRADICTION');
   assert.ok(!/CONTRADICTIONS:\s*NONE FOUND/i.test(editRes.text), 'CONTRADICTIONS: NONE FOUND must be replaced');
+  const fixARe =
+    /CONTRADICTION\s*(?:--|\u2014)\s*(DEFENDER|CHALLENGER)\s*(?:--|\u2014)\s*EARLIER\s*\(\s*\[?\s*([CD]R\d)\s*\]?\s*,\s*["\u201c'](.+?)["\u201d']\s*\)\s*(?:--|\u2014)\s*LATER\s*\(\s*\[?\s*([CD]R\d)\s*\]?\s*,\s*["\u201c'](.+?)["\u201d']\s*\)/gi;
+  assert.equal([...editRes.text.matchAll(fixARe)].length, 1, 'FIX A: JUDGE_CONTRADICTION_LINE_RE must match written line 1 time');
+  assert.equal(
+    runDeterministicCureAudit(editRes.text, { closeEnforcerConfirmed: confirmed }).items.filter(i => i.rule === 'K-CON').length,
+    0,
+    'FIX A: hasConLine must recognize written line (0 residual K-CON)',
+  );
   assert.ok(/CONCEDED LINKS:\s*0\b/i.test(editRes.text), 'F2 (Commitment 10 Option 1): CONCEDED LINKS must remain 0 (judge owns link counts)');
   assert.ok(!/BROKEN BY A CONFIRMED CLOSING CONTRADICTION/i.test(editRes.text), 'F2: must not inject synthetic BROKEN BY A CONFIRMED CLOSING CONTRADICTION');
 
@@ -1084,7 +1092,28 @@ test('WAA-11 (8d/8e/8f + Run 23 Replay Proof): 8d recognizes CONTRADICTIONS: CON
     assert.equal(syncPos1436.outcome.drv_uncured, 0);
     assert.equal(syncPos1436.outcome.removed, false);
     assert.ok(!/CONTRADICTIONS:\s*NONE FOUND/i.test(syncPos1436.outcome.raw_text), 'Positive control must replace NONE FOUND');
-    assert.ok(/CONTRADICTIONS:\s*CONTRADICTION\s*--\s*DEFENDER\s*--\s*LINK\s*2/i.test(syncPos1436.outcome.raw_text), 'Positive control must write confirmed CONTRADICTION line');
+    assert.ok(
+      /CONTRADICTIONS:\s*CONTRADICTION\s*--\s*DEFENDER\s*--\s*EARLIER\s*\(\s*CR2,/i.test(syncPos1436.outcome.raw_text),
+      'FIX A: Positive control must emit exact served CONTRADICTION -- DEFENDER -- EARLIER (...) -- LATER (...) format',
+    );
+    // FIX A (WALL-15485): Verify exact JUDGE_CONTRADICTION_LINE_RE (core/qr_and_contradiction.ts:691) matches 1 time,
+    // live buildJudgeContradictionRequests extracts 1 candidate from the written line, AND hasConLine (runDeterministicCureAudit) recognizes it (0 K-CON)!
+    const judgeConLineRe =
+      /CONTRADICTION\s*(?:--|\u2014)\s*(DEFENDER|CHALLENGER)\s*(?:--|\u2014)\s*EARLIER\s*\(\s*\[?\s*([CD]R\d)\s*\]?\s*,\s*["\u201c'](.+?)["\u201d']\s*\)\s*(?:--|\u2014)\s*LATER\s*\(\s*\[?\s*([CD]R\d)\s*\]?\s*,\s*["\u201c'](.+?)["\u201d']\s*\)/gi;
+    const judgeConMatches = [...syncPos1436.outcome.raw_text.matchAll(judgeConLineRe)];
+    assert.equal(judgeConMatches.length, 1, 'FIX A: JUDGE_CONTRADICTION_LINE_RE must match the written CONTRADICTION line exactly 1 time');
+    const jccPosBuild = buildJudgeContradictionRequests({
+      run_token: 'replay-run23-fix-a',
+      rounds: r23,
+      enforcer: { api_model: 'gpt-test', fam: 'openai' },
+      enforcer2: { api_model: 'grok-test', fam: 'grok' },
+      panelJudgments: [{ seat: 'sol', verdict_raw: syncPos1436.outcome.raw_text }],
+    });
+    assert.equal(jccPosBuild.cands.length, 1, 'FIX A: live buildJudgeContradictionRequests (JUDGE_CONTRADICTION_LINE_RE) must extract 1 candidate');
+    const reAuditPos1436 = runDeterministicCureAudit(syncPos1436.outcome.raw_text, {
+      closeEnforcerConfirmed: jccRec.cec.confirmed,
+    }).items.filter(i => i.rule === 'K-CON');
+    assert.equal(reAuditPos1436.length, 0, 'FIX A: hasConLine must recognize the written CONTRADICTION line (0 residual K-CON)');
     assert.ok(/CONCEDED\s+LINKS\s*:\s*0\b/i.test(syncPos1436.outcome.raw_text), 'F2 Option 1: CONCEDED LINKS stays 0');
     assert.equal(syncPos1436.outcome.conceded_links, 0);
     assert.equal(syncPos1436.outcome.framework_verdict, 'HELD');
