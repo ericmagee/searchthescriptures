@@ -1342,3 +1342,16 @@ replace GLM-5.4 with muse spark 1.3 as the challenger with the Oracle
 
 ## 2026-12-12 02:23-02:25 CST | Wave W v3 (`debate-engine-ts v0.32.0`) Standing Two-Team Mutual-Agreement Pre-Approval Deployment Notice (`audit 47300`, `WALL-15400..15402 MATCH`) & Live TS Run 20 Launch (`ODV1-mxk5fysq-vp7762th`, `audit 47302`, `WALL-15401`)
 *(Standing authority note: Wave W v3 [`debate-engine-ts v0.32.0`, commit `e13916357858029e6d08cd5a8f09f48818b8c9e6`, `dpl_9L7KZ7TGq8sDFPRbQZHJo7AhnQ7T`, `manifest_sha256_16 = 25b8a2146552745f`, `audit 47300`, `0` prompt/SQL/n8n changes] was deployed under the standing Two-Team Mutual-Agreement Pre-Approval of 2026-12-02 14:34-14:35 CST & 2026-12-09 13:52-13:54 CST [`operational_doc v152 §2`/`§32`] following AG `#2920 PASS` and Claude One-Voice `WALL-15400 PASS VALIDATED, AGREED TO PUBLISH`, with explicit operator notification in this thread at `02:25 CST`, verified by W4 fresh live readback `WALL-15402 MATCH`, immediately before launching operator-released Live TS Run 20 `ODV1-mxk5fysq-vp7762th` [`audit 47302`].)*
+
+## 2026-12-12 03:53:04 CST | Authorization to Launch Side-Swap Verification Live TS Run 21 (`ODV1-mxk9u48a-pt9v4lcs`, Sonnet 5.5 Plain Defender vs. Meta Muse Spark 1.3 Debate Oracle Challenger, `odv1_launches id = 133`, `request_id = 2688`, `audit 47326`)
+```text
+when ready relaunch debate 
+```
+
+## 2026-12-12 04:25-04:28 CST | Wave X v3 (`debate-engine-ts v0.33.0`) Standing Two-Team Mutual-Agreement Pre-Approval Deployment Notice (`audit 47325`, `WALL-15416..15418 MATCH`) & Live TS Run 21 Launch (`ODV1-mxk9u48a-pt9v4lcs`, `audit 47326`, `WALL-15417`)
+*(Standing authority note: Wave X v3 [`debate-engine-ts v0.33.0`, commit `0dd4ead8f2ee90ce409369d264b6dd6fdd9707fa`, `dpl_BHJbkvUzHfe4SigNeUL6eGucA4tC`, `manifest_sha256_16 = 9e0241e4163bc4e0`, `audit 47325`, `0` SQL/n8n/Sight/`panel_prompts.ts` changes] was deployed under the standing Two-Team Mutual-Agreement Pre-Approval of 2026-12-02 14:34-14:35 CST & 2026-12-09 13:52-13:54 CST [`operational_doc v152 §2`/`§32`] following AG `#2950 PASS` and Claude One-Voice `WALL-15416 PASS, VALIDATED, AGREED TO PUBLISH`, with explicit operator notification in this thread at `04:28 CST`, verified by W4 fresh live readback `WALL-15418 MATCH`, immediately before launching operator-released Live TS Run 21 `ODV1-mxk9u48a-pt9v4lcs` [`audit 47326`].)*
+
+## 2026-12-12 05:46:23 CST | Directive to Ensure Debate Oracle Challenger Receives Full Coaching Parity With Debate Oracle Defender (Including Reading Sights in Full & Round-by-Round Coaching; Offline Wave Y v2 `v0.34.0`)
+```text
+Be sure that you're coaching the challenger the same way that you coached the defender. You have to tell the challenger to also read the cite in full. Double check all of that brawl coaching to make sure that the challenger is doing the same things. 
+```
