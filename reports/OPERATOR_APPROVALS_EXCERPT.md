@@ -1287,3 +1287,20 @@ here is what is odd.  christ is considered human, the challenger says christ doe
 ```text
 forbids *
 ```
+
+## 2026-12-11 20:49 CST | Wave T v4 (`debate-engine-ts v0.29.0`) Standing Two-Team Mutual-Agreement Pre-Approval Deployment Notice (`audit 47212`, `WALL-15343..15345`, `WALL-15349`, `WALL-15350`, `WALL-15352 MATCH`)
+*(Standing authority note: Wave T v4 [`debate-engine-ts v0.29.0`, commit `bf0ad38a09cb11cc05bf46f01fdcdde812e1a42c`, `dpl_2HnHe1wLbTrPJb78LxrJRFmiB4Xf`, `audit 47212`, `0` SQL changes, `0` prompt changes] was deployed under the standing Two-Team Mutual-Agreement Pre-Approval of 2026-12-02 14:34-14:35 CST & 2026-12-09 13:52-13:54 CST [`operational_doc v152 §2`/`§32`] following AG `#2844 PASS` and Claude One-Voice `WALL-15344`/`15349 VALIDATED, AGREED TO PUBLISH`, with explicit operator notification in this thread at `20:49 CST`.)*
+
+## 2026-12-11 20:58-21:02 CST | Wave U v3 (`debate-engine-ts v0.30.0`) Standing Two-Team Mutual-Agreement Pre-Approval Deployment Notice (`audit 47218`, `WALL-15352..15355`, `WALL-15357 MATCH`) & Explicit Authorization to Launch Live TS Run 18 (`ODV1-mxjtwgbj-a2kestp4`, `audit 47220`, `WALL-15356`)
+*(Standing authority note: Wave U v3 [`debate-engine-ts v0.30.0`, commit `5ecc3bac85ee300c84e7dcb939f8cbc4c50ba0bf`, `dpl_JDPmzZP5V2TbyuAsGxbF19g9EMDB`, `audit 47218`, `0` SQL/corpus edits] was deployed under the standing Two-Team Mutual-Agreement Pre-Approval [`operational_doc v152 §2`/`§32`] following AG `#2856 PASS` and Claude One-Voice `WALL-15354 VALIDATED, AGREED TO PUBLISH`, with explicit operator notification in this thread at `21:02 CST`, immediately before executing the operator's live run launch below.)*
+```text
+start live run
+```
+
+## 2026-12-11 21:30-21:34 CST | Operator Idea & Explicit Approval to Propose and Build Symmetric Opponent-Withdrawals Block (`{{OGRB_D}}`) for Defender Close (`WALL-15360`, Claude Concurrence `WALL-15361`)
+```text
+I have another idea. The Oracle model was already tracking contradictions, but I also think that the model should also track those items the opponent withdrew. That way they can't bring it back up in closing as if they claimed it. I think that could be a good tactic. What are your thoughts? 
+```
+```text
+yes. approved 
+```
