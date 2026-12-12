@@ -1319,3 +1319,26 @@ my home tested benchmarks shows low performance... but benchmark marks aren't al
 ```text
 launch next live run 
 ```
+
+
+## 2026-12-12 01:50:30 CST | Operator Satisfaction With Run 19 & Launch Release for Side-Swap Live TS Run 20 (Sonnet 5.5 Plain Defender vs. Debate Oracle Challenger)
+```text
+It was a bit of a struggle, but it made it against the odds.  I'm proud of it.
+
+It shows the team's programming and corpus is very strong to allow a weak model to sweep the hardest rival we have.  That's a major victory.   I'm 100% satisfied with the results. 
+
+now let's make sonnet 5.5 the defender and the oracle the challenger as GLM 5.4 (or the next run... launch when ready...
+```
+
+## 2026-12-12 02:08:17 CST | Policy Lock: Zero Changes to Enforcer Send-Back Policy, Judge Panel Order, or Sights 32 & 266 (Closes Carried `WALL-15113` / `WALL-15392` Item 4)
+```text
+No we're not allowed to change anything it worked great for the prior to run and those same two judges had send backs every single time so I see no reason to change anything based off this one 
+```
+
+## 2026-12-12 02:15:34 CST | Swap Run 20 Debate Oracle Challenger From GLM 5.4 to Meta Muse Spark 1.3 (`odv1_launches id = 132`, `request_id = 2645`, `audit 47302`)
+```text
+replace GLM-5.4 with muse spark 1.3 as the challenger with the Oracle 
+```
+
+## 2026-12-12 02:23-02:25 CST | Wave W v3 (`debate-engine-ts v0.32.0`) Standing Two-Team Mutual-Agreement Pre-Approval Deployment Notice (`audit 47300`, `WALL-15400..15402 MATCH`) & Live TS Run 20 Launch (`ODV1-mxk5fysq-vp7762th`, `audit 47302`, `WALL-15401`)
+*(Standing authority note: Wave W v3 [`debate-engine-ts v0.32.0`, commit `e13916357858029e6d08cd5a8f09f48818b8c9e6`, `dpl_9L7KZ7TGq8sDFPRbQZHJo7AhnQ7T`, `manifest_sha256_16 = 25b8a2146552745f`, `audit 47300`, `0` prompt/SQL/n8n changes] was deployed under the standing Two-Team Mutual-Agreement Pre-Approval of 2026-12-02 14:34-14:35 CST & 2026-12-09 13:52-13:54 CST [`operational_doc v152 §2`/`§32`] following AG `#2920 PASS` and Claude One-Voice `WALL-15400 PASS VALIDATED, AGREED TO PUBLISH`, with explicit operator notification in this thread at `02:25 CST`, verified by W4 fresh live readback `WALL-15402 MATCH`, immediately before launching operator-released Live TS Run 20 `ODV1-mxk5fysq-vp7762th` [`audit 47302`].)*
