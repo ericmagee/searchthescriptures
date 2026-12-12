@@ -583,7 +583,8 @@ export function auditCloseNewVerses(
 }
 
 /**
- * Wave Z (`WALL-15443 K2`): list-only per-D-link press coverage telemetry on Oracle Challenger `C2` (`DR2`).
+ * Wave Z (`WALL-15443 K2`, clarified `WALL-15452 G5` as `chal_dr2_dlinks_pressed=<k>/<n>`):
+ * list-only per-D-link `DR2` label-coverage telemetry on Oracle Challenger `C2` (`DR2`).
  * Counts how many of the defender's `DECLARED CHAIN` links (`D1..Dn` from `CR1`) are targeted by numbered
  * `LINK <k>` premise lines inside `UNSUPPORTED-L4 PREMISES` in `DR2`.
  */

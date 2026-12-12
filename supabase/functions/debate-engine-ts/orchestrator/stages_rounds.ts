@@ -1617,7 +1617,53 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
             startAt = afterPos;
           }
         }
-        const anchored = candidate.slice(startAt).trim();
+        let anchored = candidate.slice(startAt).trim();
+        // Wave Z v3 (`WALL-15452 N1`): when the anchored grant sentence opens with a pronoun object
+        // (`"I grant it."` / `"I grant that."` / `"I grant this."`, e.g., Run 22 `CR3 L15`), preserve
+        // the immediately preceding verse-reference lead from the prior sentence/clause without
+        // splitting mid-quote or dropping `"I grant ..."` past `maxLen`.
+        if (/^I\s+(?:grant|concede)\s+(?:it|that|this)\b/i.test(anchored) && startAt > 0) {
+          const prevLimit = Math.max(0, startAt - 2);
+          const prevStrippedAll = beforeStripped.slice(0, prevLimit);
+          const prevSplit = Math.max(
+            prevStrippedAll.lastIndexOf('. '),
+            prevStrippedAll.lastIndexOf('! '),
+            prevStrippedAll.lastIndexOf('? '),
+            prevStrippedAll.lastIndexOf('; '),
+            prevStrippedAll.lastIndexOf('| '),
+          );
+          let prevStart = prevSplit >= 0 ? prevSplit + 2 : 0;
+          const prevRawAll = beforeRaw.slice(0, prevLimit);
+          for (const qEndM of prevRawAll.matchAll(/[.!?]["\u201d]\s+/g)) {
+            if (typeof qEndM.index !== 'number') continue;
+            const afterPos = qEndM.index + qEndM[0].length;
+            if (afterPos > prevStart && prevStrippedAll[afterPos - 1] === ' ') {
+              prevStart = afterPos;
+            }
+          }
+          const prevUnquoted = beforeStripped.slice(prevStart, startAt);
+          const prevRefs = extractVerseRefsFromTexts([prevUnquoted], 20);
+          if (prevRefs.length > 0) {
+            const lastRef = prevRefs[prevRefs.length - 1];
+            const lastRefLabel = `${lastRef.book} ${lastRef.chapter}:${lastRef.verse}`;
+            const refRe = new RegExp(
+              `(?:(?:[1-3]\\s+)?[A-Za-z]+\\.?(?:\\s+of\\s+[A-Za-z]+)?)\\s+${lastRef.chapter}:${lastRef.verse}\\b`,
+              'gi',
+            );
+            let localRefIdx = -1;
+            for (const rm of prevUnquoted.matchAll(refRe)) {
+              if (typeof rm.index === 'number') localRefIdx = rm.index;
+            }
+            const leadStart = localRefIdx >= 0 ? prevStart + localRefIdx : prevStart;
+            const leadChunk = candidate.slice(leadStart, startAt);
+            const leadQuotes = (leadChunk.match(/"/g) || []).length;
+            if (leadQuotes % 2 === 0 && grantSentEnd - leadStart <= maxLen) {
+              anchored = candidate.slice(leadStart).trim();
+            } else if (`${lastRefLabel}: ${anchored}`.length >= 16) {
+              anchored = `${lastRefLabel}: ${anchored}`;
+            }
+          }
+        }
         if (anchored.length >= 16) candidate = anchored;
       }
     }
@@ -1627,9 +1673,21 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
   const head = candidate.slice(0, maxLen);
   const minSentenceBreak = Math.floor(maxLen * 0.45);
   let sentEnd = -1;
-  for (const m of head.matchAll(/[.!?](?=\s|$)/g)) {
+  const headStripped = stripQuotesForGrantCheck(head);
+  for (const m of headStripped.matchAll(/[.!?](?=\s|$)/g)) {
     if (typeof m.index === 'number' && m.index + 1 >= minSentenceBreak) {
       sentEnd = m.index + 1;
+    }
+  }
+  for (const qm of head.matchAll(/[.!?]["\u201d](?=\s|$)/g)) {
+    if (typeof qm.index === 'number') {
+      const endPos = qm.index + qm[0].length;
+      if (endPos >= minSentenceBreak && endPos > sentEnd) {
+        const sliceSoFar = head.slice(0, endPos);
+        if ((sliceSoFar.match(/"/g) || []).length % 2 === 0) {
+          sentEnd = endPos;
+        }
+      }
     }
   }
   if (sentEnd > 0) {
@@ -3063,7 +3121,7 @@ export function computeOraclePlyTelemetry(
         extraParts.push(`chal_attack_sights_laid=${chalAttackSightsLaid.laid}/${chalAttackSightsLaid.total}`);
       }
       if (chalDlinksPressed !== null) {
-        extraParts.push(`chal_dlinks_pressed=${chalDlinksPressed.pressed}/${chalDlinksPressed.total}`);
+        extraParts.push(`chal_dr2_dlinks_pressed=${chalDlinksPressed.pressed}/${chalDlinksPressed.total}`);
       }
       const closeMatt124Present =
         roundNum !== '4' ||

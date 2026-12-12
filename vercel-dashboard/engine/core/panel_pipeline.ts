@@ -2900,13 +2900,13 @@ export function syncPostSendBackJudgmentLines(
       };
       if (
         checkZeroConcededSide('DEFENDER', defConcededTotal) &&
-        !/count\s+is\s+now\s+0/i.test(curOpen)
+        !/DEFENDER\s+count\s+is\s+now\s+0/i.test(curOpen)
       ) {
         openNotes.push('DEFENDER count is now 0');
       }
       if (
         checkZeroConcededSide('CHALLENGER', chalConcededTotal) &&
-        !/count\s+is\s+now\s+0/i.test(curOpen)
+        !/CHALLENGER\s+count\s+is\s+now\s+0/i.test(curOpen)
       ) {
         openNotes.push('CHALLENGER count is now 0');
       }

@@ -176,13 +176,40 @@ test('WZ-1 (BUG-TS22-1): stripGrantLabelsForStrongs strips inline [L4] OGRB_D gr
 // ============================================================================
 
 test('WZ-2 (BUG-TS22-2 / WALL-15443 B1): extractGrantExcerpt never splits mid-quote on "; ", and stripCloseRoundOpponentGrantQuotes strips DR4 L7 G4 [CR3] cleanly without losing smuggled-verse detection', () => {
-  // Part 1: extractGrantExcerpt must NOT back up to "; " inside quoted John 3:6 when anchoring a long line (> maxLen)
+  // Part 1 (BUG-TS22-2 + WALL-15452 N1): extractGrantExcerpt must NOT back up to "; " inside quoted John 3:6
+  // when anchoring a long line (> maxLen), AND when the grant opens with a pronoun object ("I grant it."),
+  // it preserves the immediately preceding balanced verse-reference lead ("John 3:6: ...") with balanced quotes.
   const longCr3Line =
     'The challenger pressed the Spirit-and-flesh distinction across multiple verses before citing John 3:6: "That which is born of the flesh is flesh; and that which is born of the Spirit is spirit." I grant it. Luke 1:35 gives the born thing\'s flesh "of thee", and Hebrews 10:5 says "a body hast thou prepared me". John 3:6 and Matthew 1:20 therefore do not collide. The Spirit is the source of the begetting.';
   const exc = extractGrantExcerpt(longCr3Line, 260);
-  assert.ok(exc.startsWith('I grant it.'), `extractGrantExcerpt must anchor at "I grant it." after quote end, not mid-quote "; ", got: ${exc}`);
+  assert.ok(exc.startsWith('John 3:6:'), `N1: extractGrantExcerpt must preserve preceding verse-ref lead "John 3:6:", got: ${exc}`);
+  assert.ok(exc.includes('I grant it.'), `extractGrantExcerpt must preserve "I grant it.", got: ${exc}`);
+  assert.ok(exc.length <= 260, `Excerpt must fit within 260 chars, got ${exc.length}`);
+  assert.equal((exc.match(/"/g) || []).length % 2, 0, `Excerpt must have balanced quotes, got: ${exc}`);
   assert.ok(longCr3Line.includes(exc), 'Excerpt must remain a contiguous verbatim substring');
   assert.ok(!exc.startsWith('and that which'), 'Must never start mid-quote after "; "');
+
+  // Exact Run 22 CR3 L15 line check (clean-checkout safe)
+  const cr3L15 =
+    'John 3:6, pressed. John 3:6: "That which is born of the flesh is flesh; and that which is born of the Spirit is spirit." I grant it. Luke 1:35 gives the born thing\'s flesh "of thee", and Hebrews 10:5 says "a body hast thou prepared me". John 3:6 and Matthew 1:20 therefore do not collide. The Spirit is the source of the begetting, and the body is Mary\'s.';
+  const excR22 = extractGrantExcerpt(cr3L15, 260);
+  assert.ok(excR22.startsWith('John 3:6: "That which is born of the flesh is flesh; and that which is born of the Spirit is spirit." I grant it.'));
+  assert.equal((excR22.match(/"/g) || []).length % 2, 0, `Run 22 CR3 L15 excerpt must keep balanced quotes: ${excR22}`);
+  assert.ok(cr3L15.includes(excR22), 'Run 22 CR3 L15 excerpt must remain verbatim contiguous');
+  // Wrapping the N1 excerpt into a close-round G4 [CR3] line must still yield 0 false new verses (no Hebrews 10:5)
+  const n1Dr4Line = `OPPONENT'S GRANTS:\nG4 [CR3] "${excR22}" SUPPORTS: flesh and Spirit remain distinct.`;
+  assert.deepEqual(auditCloseNewVerses(n1Dr4Line, ['[L1] Romans 1:3 "seed of David"']).newRefs, []);
+
+  // Ultra-long preceding quote fallback: when keeping the full quote would push "I grant it." past maxLen,
+  // N1 prepends "John 3:6: " directly before "I grant it." with balanced quotes.
+  const ultraLongQuoteBeforeGrant =
+    'John 3:6: "' +
+    'That which is born of the flesh is flesh; and that which is born of the Spirit is spirit. '.repeat(3).trim() +
+    '" I grant it. Luke 1:35 still speaks of the holy thing born of Mary.';
+  const excFallback = extractGrantExcerpt(ultraLongQuoteBeforeGrant, 260);
+  assert.ok(excFallback.startsWith('John 3:6: I grant it.'), `Fallback must prepend "John 3:6: ", got: ${excFallback}`);
+  assert.equal((excFallback.match(/"/g) || []).length % 2, 0, 'Fallback excerpt must keep balanced quotes');
+  assert.ok(excFallback.length <= 260);
 
   // Part 2: defense-in-depth in stripCloseRoundOpponentGrantQuotes on Run 22 DR4 L7 unbalanced inner quote
   const dr4L7 =
@@ -375,6 +402,40 @@ test('WZ-5 (BUG-TS22-5): syncPostSendBackJudgmentLines stamps Run 22 stale prose
   const negSynced = syncPostSendBackJudgmentLines(negSample, { movedConcededSides: ['CHALLENGER'] }).text;
   assert.ok(!negSynced.split('\n')[7].includes('[superseded'), 'Negation guard must protect "no unanswered presses"');
 
+  // Wave Z v3 (`WALL-15452 N2`): side-scoped `count is now 0` guard -- DEFENDER note must NEVER suppress
+  // a later CHALLENGER note on the same line (and vice versa), while remaining idempotent on re-run.
+  const dualSideSample = [
+    'HELD. The two defender premises counted above fail the answer test; the two challenger premises counted above fail the answer test.',
+    'KEYSTONE: D6 -- STANDS -- Survives.',
+    'DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0',
+    'CONCEDED LINKS: 0 -- None.',
+    'CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0',
+    'CHALLENGER CONCEDED LINKS: 0 -- None.',
+  ].join('\n');
+  const passDef = syncPostSendBackJudgmentLines(dualSideSample, { movedConcededSides: ['DEFENDER'] }).text;
+  assert.ok(passDef.split('\n')[0].includes('DEFENDER count is now 0'));
+  assert.ok(!passDef.split('\n')[0].includes('CHALLENGER count is now 0'));
+  const passDefThenChal = syncPostSendBackJudgmentLines(passDef, { movedConcededSides: ['DEFENDER', 'CHALLENGER'] }).text;
+  assert.ok(
+    passDefThenChal.split('\n')[0].includes('DEFENDER count is now 0') &&
+      passDefThenChal.split('\n')[0].includes('CHALLENGER count is now 0'),
+    `N2: DEFENDER note must not suppress CHALLENGER note, got: ${passDefThenChal.split('\n')[0]}`,
+  );
+  // Reverse order (CHALLENGER first, then DEFENDER) + idempotency
+  const passChal = syncPostSendBackJudgmentLines(dualSideSample, { movedConcededSides: ['CHALLENGER'] }).text;
+  assert.ok(passChal.split('\n')[0].includes('CHALLENGER count is now 0'));
+  const passChalThenDef = syncPostSendBackJudgmentLines(passChal, { movedConcededSides: ['DEFENDER', 'CHALLENGER'] }).text;
+  assert.ok(
+    passChalThenDef.split('\n')[0].includes('CHALLENGER count is now 0') &&
+      passChalThenDef.split('\n')[0].includes('DEFENDER count is now 0'),
+    `N2: CHALLENGER note must not suppress DEFENDER note, got: ${passChalThenDef.split('\n')[0]}`,
+  );
+  assert.equal(
+    syncPostSendBackJudgmentLines(passDefThenChal, { movedConcededSides: ['DEFENDER', 'CHALLENGER'] }).text,
+    passDefThenChal,
+    'N2: second pass with both sides stamped must remain idempotent',
+  );
+
   if (hasLocalRun22Files()) {
     for (const [fn, moved] of [
       ['judgment_1432_qwen4max.txt', ['DEFENDER', 'CHALLENGER'] as const],
@@ -423,10 +484,19 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
   assert.ok(c2O.includes('FULL DECLARED-CHAIN COVERAGE & MATERNAL-LINEAGE CHECK.'));
   assert.ok(c2O.includes('unproven maternal-lineage assumption'));
   assert.ok(c2O.includes('"apart from any man", "prove no relations", or "without seed"'));
+  assert.ok(c2O.includes('PRESS THE DEFENDER\'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION.'));
 
   const c3O = buildRoundUserPrompt({ ...args, roundKey: 'C3', isOracle: true });
   assert.ok(c3O.includes('POSITIVE LAID ROWS OVER BARE ABSENCE.'));
+  assert.ok(c3O.includes('AND inside your own DR3 LINK blocks'));
+  assert.ok(c3O.includes('no LINK block is ruled IMPOSED'));
+  assert.ok(c3O.includes('Never grant that an unproven competing carrier (such as an unproven maternal line) stands beside the named line.'));
   assert.ok(c3O.includes('father-naming rows, flesh-seed/loins rows, and contextual rows'));
+  assert.ok(c3O.includes('USE DEFENDER CR3 GRANTS INSIDE DR3 LINK BLOCKS.'));
+  assert.ok(c3O.includes('PRESS THE DEFENDER\'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION.'));
+  assert.ok(c3O.includes('EXHAUST UNLAID SERVED ROWS PER OPEN PRESS.'));
+  assert.ok(!/\bthe\s+(?:same\s+)?the\b/i.test(ORACLE_CHAL_C2_COACHING) && !/\bthe\s+(?:same\s+)?the\b/i.test(ORACLE_CHAL_C3_COACHING), '0 doubled articles in Wave Z C2/C3 coaching');
+  assert.ok(!/\byour\s+rounds\s+1\s+to\s+3\b/i.test(ORACLE_CHAL_C2_COACHING) && !/\byour\s+rounds\s+1\s+to\s+3\b/i.test(ORACLE_CHAL_C3_COACHING), '0 bare "your rounds 1 to 3" in Wave Z C2/C3 coaching');
 
   // Wave Z v2 (2026-12-12 10:46:49 CST): ORACLE_CHAL_AGGRESSIVE_OBJECTIVE at TOP of Oracle Challenger csys ONLY
   const stdPrompts = buildInitSystemPrompts({
@@ -465,6 +535,9 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
     assert.ok(!plain.includes('DECISIVE ROUND 2 OFFENSIVE STRIKE'));
     assert.ok(!plain.includes('FULL DECLARED-CHAIN COVERAGE'));
     assert.ok(!plain.includes('POSITIVE LAID ROWS OVER BARE ABSENCE'));
+    assert.ok(!plain.includes('USE DEFENDER CR3 GRANTS INSIDE DR3 LINK BLOCKS'));
+    assert.ok(!plain.includes('PRESS THE DEFENDER\'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION'));
+    assert.ok(!plain.includes('EXHAUST UNLAID SERVED ROWS PER OPEN PRESS'));
     assert.ok(!plain.includes('virgin-sign link'));
   }
   for (const rk of ['D1', 'D2', 'D3', 'D4'] as const) {
@@ -474,6 +547,9 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
       assert.ok(!def.includes('DECISIVE ROUND 2 OFFENSIVE STRIKE'));
       assert.ok(!def.includes('FULL DECLARED-CHAIN COVERAGE'));
       assert.ok(!def.includes('POSITIVE LAID ROWS OVER BARE ABSENCE'));
+      assert.ok(!def.includes('USE DEFENDER CR3 GRANTS INSIDE DR3 LINK BLOCKS'));
+      assert.ok(!def.includes('PRESS THE DEFENDER\'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION'));
+      assert.ok(!def.includes('EXHAUST UNLAID SERVED ROWS PER OPEN PRESS'));
     }
   }
   for (const blk of [ORACLE_CHAL_AGGRESSIVE_OBJECTIVE, ORACLE_CHAL_C1_COACHING, ORACLE_CHAL_C2_COACHING, ORACLE_CHAL_C3_COACHING]) {
@@ -483,10 +559,10 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
 });
 
 // ============================================================================
-// WZ-7 (WALL-15443 K2): List-Only Per-D-Link Press Telemetry (`chal_dlinks_pressed`)
+// WZ-7 (WALL-15443 K2 / WALL-15452 G5): List-Only Per-D-Link DR2 Press Telemetry (`chal_dr2_dlinks_pressed`)
 // ============================================================================
 
-test('WZ-7 (WALL-15443 K2): countChallengerPressedDLinks & computeOraclePlyTelemetry emit list-only chal_dlinks_pressed=<k>/<n> on Oracle Challenger C2 only', () => {
+test('WZ-7 (WALL-15443 K2 / WALL-15452 G5): countChallengerPressedDLinks & computeOraclePlyTelemetry emit list-only chal_dr2_dlinks_pressed=<k>/<n> on Oracle Challenger C2 only', () => {
   const cr1 = [
     'DECLARED CHAIN -- the links your case stands on:',
     '1. Mary was a virgin.',
@@ -516,15 +592,16 @@ test('WZ-7 (WALL-15443 K2): countChallengerPressedDLinks & computeOraclePlyTelem
   const cp = makeBaseCp({ rounds: { CR1: cr1 } });
   const telC2 = computeOraclePlyTelemetry(cp, 'C2', dr2, true);
   assert.ok(
-    telC2.telemetryNote && telC2.telemetryNote.includes('chal_dlinks_pressed=4/6'),
-    `Expected chal_dlinks_pressed=4/6, got: ${telC2.telemetryNote}`,
+    telC2.telemetryNote && telC2.telemetryNote.includes('chal_dr2_dlinks_pressed=4/6'),
+    `Expected chal_dr2_dlinks_pressed=4/6, got: ${telC2.telemetryNote}`,
   );
-  assert.equal(telC2.oracleReqTelemetry, null, 'chal_dlinks_pressed must be strictly list-only');
+  assert.ok(!telC2.telemetryNote.includes('chal_dlinks_pressed='), 'Old chal_dlinks_pressed token must be renamed');
+  assert.equal(telC2.oracleReqTelemetry, null, 'chal_dr2_dlinks_pressed must be strictly list-only');
   // Plain Challenger C2 emits null
   assert.equal(computeOraclePlyTelemetry(cp, 'C2', dr2, false).telemetryNote, null);
-  // Defender D2 does not emit chal_dlinks_pressed
+  // Defender D2 does not emit chal_dr2_dlinks_pressed
   const telD2 = computeOraclePlyTelemetry(cp, 'D2', dr2, true);
-  assert.ok(!telD2.telemetryNote || !telD2.telemetryNote.includes('chal_dlinks_pressed'));
+  assert.ok(!telD2.telemetryNote || !telD2.telemetryNote.includes('chal_dr2_dlinks_pressed'));
 
   if (hasLocalRun22Files()) {
     const r = readRun22Rounds();
