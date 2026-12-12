@@ -4736,7 +4736,7 @@ export async function stageGrounding(
 
       let inOw = false;
       let skelMatch = false;
-      let status: 'COUNTED' | 'NOT COUNTED' | 'NOT CHECKED';
+      let status: 'COUNTED' | 'NOT COUNTED' | 'NOT CHECKED' | 'CONTRAST VERIFIED';
       let reason = '';
       let verifiedContrastUnusedVerses: string[] = [];
 
@@ -4765,11 +4765,14 @@ export async function stageGrounding(
           status = 'NOT COUNTED';
           reason = `Strong number not found in original_words at cited verse(s): ${localVerses.join(', ')}`;
         }
-      } else if (appearsOnL2Line) {
-        // Wave X (`BUG-TS20-6`): verify explicitly declared negative lexical contrasts under a
-        // governing `[L1]` verse (e.g. `bethulah (H1330) ... unused at Isaiah 7:14` under `[L1] Isaiah 7:14`)
-        // against `original_words` + `lexicon_words`: COUNTED only when the tag is a real lexicon entry
-        // and is empirically absent from the governing `[L1]` verse(s).
+      } else {
+        // Wave X v3 (`BUG-TS20-6` + Claude `WALL-15414 F2`): verify explicitly declared negative
+        // lexical contrasts (e.g. `bethulah (H1330) ... unused at Isaiah 7:14`) against
+        // `original_words` + `lexicon_words`. Per Follow the Precepts Ch. 2, `[L2]` is strictly
+        // the Hebrew/Greek word OF THAT ONE `[L1]` verse, so an empirically absent contrast word
+        // emits neutral `CONTRAST VERIFIED` (neither `COUNTED` `[L2]` nor `NOT COUNTED`), while a
+        // false unused claim (word actually appears in `original_words`) or missing lexicon entry
+        // still fails closed as `NOT COUNTED`.
         const contrastUnused = extractContrastUnusedVersesForStrongTag(txt, sn);
         if (contrastUnused.length > 0) {
           const unfetchedContrast = contrastUnused.filter(v => !fetchedVerseKeys.has(normVerseKey(v)));
@@ -4785,35 +4788,38 @@ export async function stageGrounding(
           } else {
             const actuallyPresent = contrastUnused.filter(v => Boolean(owByVerse.get(normVerseKey(v))?.strongs.has(sn)));
             if (actuallyPresent.length === 0) {
-              status = 'COUNTED';
+              status = 'CONTRAST VERIFIED';
               verifiedContrastUnusedVerses = contrastUnused;
+              reason = `contrast word verified absent from ${contrastUnused.join(', ')} in original_words (lexicon verified; not an [L2] word of that verse)`;
             } else {
               status = 'NOT COUNTED';
               reason = `Strong number claimed unused actually appears in original_words at: ${actuallyPresent.join(', ')}`;
             }
           }
-        } else if (!owQueried) {
+        } else if (appearsOnL2Line) {
           // Wave R v2 (`WALL-15214` Fix 1 / `DECISION-TS15-1`): an `[L2]` Strong's tag with no governing
           // `[L1]` verse in its block MUST NOT fall back to round-wide `owByStrong` across `[L3]` verses.
-          status = 'NOT CHECKED';
-          reason = 'original_words read not available';
+          if (!owQueried) {
+            status = 'NOT CHECKED';
+            reason = 'original_words read not available';
+          } else {
+            status = 'NOT COUNTED';
+            reason = 'Strong number on [L2] line has no governing [L1] verse in its block (only [L1] verses count for [L2])';
+          }
         } else {
-          status = 'NOT COUNTED';
-          reason = 'Strong number on [L2] line has no governing [L1] verse in its block (only [L1] verses count for [L2])';
-        }
-      } else {
-        inOw = owByStrong.has(sn);
-        skelMatch =
-          lxTerm.length >= 3 &&
-          [...owLemmas].some(ol => editDistLe1(ol, lxTerm) || (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)));
-        if (inOw || skelMatch) {
-          status = 'COUNTED';
-        } else if (!owQueried) {
-          status = 'NOT CHECKED';
-          reason = 'original_words read not available';
-        } else {
-          status = 'NOT COUNTED';
-          reason = 'Strong number not found in original_words of cited verses';
+          inOw = owByStrong.has(sn);
+          skelMatch =
+            lxTerm.length >= 3 &&
+            [...owLemmas].some(ol => editDistLe1(ol, lxTerm) || (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)));
+          if (inOw || skelMatch) {
+            status = 'COUNTED';
+          } else if (!owQueried) {
+            status = 'NOT CHECKED';
+            reason = 'original_words read not available';
+          } else {
+            status = 'NOT COUNTED';
+            reason = 'Strong number not found in original_words of cited verses';
+          }
         }
       }
 
@@ -5061,9 +5067,15 @@ export async function stageGrounding(
 
   const notCountedL2 = formatNotCountedL2Tags(l2TagItems);
   const countedL2 = l2TagItems.filter(t => t.status === 'COUNTED').length;
+  const contrastVerifiedItems = l2TagItems.filter(t => t.status === 'CONTRAST VERIFIED');
+  const contrastVerifiedL2 = contrastVerifiedItems.map(t => {
+    const ws = t.words.map(w => String(w.w || '')).filter(Boolean).join(',');
+    const vs = t.verses.join(', ');
+    return `${t.round}: ${ws}${vs ? ` (${vs})` : ''}${t.reason ? ` -- ${t.reason}` : ''}`;
+  });
   const notCheckedL2 = l2TagItems.filter(t => t.status === 'NOT CHECKED').length;
   const l2chkLines: string[] = [
-    `L2 WORD CHECK (computed by the system from original_words and lexicon_words): ${l2TagItems.length} tags checked (${countedL2} COUNTED, ${notCountedL2.length} NOT COUNTED${notCheckedL2 > 0 ? `, ${notCheckedL2} NOT CHECKED` : ''}; ${owRows.length} source words, ${lxRows.length} lexicon entries, ${strongCountsValidCount} Strong counts${failedStrongTags.length ? `, ${failedStrongTags.length} failed` : ''}${l2OverCap ? '; OVER_CAP' : ''}).`,
+    `L2 WORD CHECK (computed by the system from original_words and lexicon_words): ${l2TagItems.length} tags checked (${countedL2} COUNTED${contrastVerifiedL2.length > 0 ? `, ${contrastVerifiedL2.length} CONTRAST VERIFIED` : ''}, ${notCountedL2.length} NOT COUNTED${notCheckedL2 > 0 ? `, ${notCheckedL2} NOT CHECKED` : ''}; ${owRows.length} source words, ${lxRows.length} lexicon entries, ${strongCountsValidCount} Strong counts${failedStrongTags.length ? `, ${failedStrongTags.length} failed` : ''}${l2OverCap ? '; OVER_CAP' : ''}).`,
   ];
   if (owFetchError != null) {
     l2chkLines.push(`L2 WORD CHECK: NOT CHECKED (readOriginalWords fetch failed: ${owFetchError})`);
@@ -5073,6 +5085,9 @@ export async function stageGrounding(
   }
   if (notCountedL2.length) {
     l2chkLines.push('NOT COUNTED [L2] TAGS:\n' + notCountedL2.map(s => '- ' + s).join('\n'));
+  }
+  if (contrastVerifiedL2.length) {
+    l2chkLines.push('CONTRAST VERIFIED TAGS (not [L2] of the verse):\n' + contrastVerifiedL2.map(s => '- ' + s).join('\n'));
   }
   if (glossAudit.addedLines.length) {
     l2chkLines.push(
@@ -5218,6 +5233,7 @@ export async function stageGrounding(
         ...({
           l2chk_block: l2chkBlock,
           not_counted: notCountedL2,
+          ...(contrastVerifiedL2.length ? { contrast_verified: contrastVerifiedL2 } : {}),
           not_checked: notCheckedL2,
           pkg_spc: pkgSpcFindings,
           tags: l2TagItems.map(t => ({

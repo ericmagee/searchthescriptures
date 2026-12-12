@@ -44,6 +44,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { SERVICE_VERSION } from '../core/contracts.ts';
+import { buildL2WordCheckBlock } from '../core/panel_artifacts.ts';
 import { runDeterministicCureAudit, stripQuotesKeepingDecides } from '../core/panel_cure_audit.ts';
 import { checkKTally, syncPostSendBackJudgmentLines } from '../core/panel_pipeline.ts';
 import { extractUnquotedLayerFooting } from '../core/round_audit.ts';
@@ -669,16 +670,52 @@ test('WX-7 (BUG-TS20-6 + WALL-15406 B4-A1/A2): H5959/H1330 contrast sub-clause &
     readStrongCounts: async () => [],
   };
 
-  // End-to-end stageGrounding on clean B4-A1 + B4-A2 rounds -> 0 NOT COUNTED!
+  // End-to-end stageGrounding on clean B4-A1 + B4-A2 rounds -> 0 NOT COUNTED,
+  // H5959 COUNTED as [L2] of Isaiah 7:14, H1330 emitted as neutral CONTRAST VERIFIED (WALL-15414 F2)!
   const cpClean = makeBaseCheckpoint({
     rounds: { DR1: dr1Synth, DR2: dr2Synth, CR3: cr3Synth, CR4: cr4Synth },
   });
   const gClean = await stageGrounding(cpClean, { db: mockDb } as unknown as OrchestratorTransports);
-  const ncClean = ((gClean.grounding_full?.l2 as Record<string, unknown> | undefined)?.not_counted || []) as string[];
-  assert.ok(Array.isArray((gClean.grounding_full?.l2 as Record<string, unknown> | undefined)?.not_counted));
+  const l2Clean = gClean.grounding_full?.l2 as {
+    not_counted?: string[];
+    contrast_verified?: string[];
+    l2chk_block?: string;
+    tags?: Array<{ side?: string; round?: string; status?: string; why?: string; words?: Array<{ w?: string }> }>;
+    items?: Array<{ round?: string; status?: string; reason?: string; words?: Array<{ w?: string; ok?: boolean }> }>;
+  };
+  const ncClean = l2Clean?.not_counted || [];
+  assert.ok(Array.isArray(l2Clean?.not_counted));
   assert.deepEqual(ncClean, [], `B4-A1 + B4-A2 clean rounds must yield 0 NOT COUNTED, got: ${JSON.stringify(ncClean)}`);
 
-  // Negative control 1 (B4-A1): falsely claiming H1330 is unused at Genesis 24:16 (where H1330 IS in original_words) -> NOT COUNTED!
+  // WALL-15414 F2 (FTP Ch. 2): H5959 is COUNTED as [L2] of Isaiah 7:14; H1330 is CONTRAST VERIFIED
+  // (NOT COUNTED as [L2] of Isaiah 7:14, NOT in NOT COUNTED, honest absence reason).
+  const dr1H5959 = (l2Clean.items || []).find(it => it.round === 'DR1' && it.words?.some(w => w.w === 'H5959'));
+  const dr1H1330 = (l2Clean.items || []).find(it => it.round === 'DR1' && it.words?.some(w => w.w === 'H1330'));
+  assert.ok(dr1H5959 && dr1H5959.status === 'COUNTED' && dr1H5959.words?.[0]?.ok === true, `DR1 H5959 must be COUNTED: ${JSON.stringify(dr1H5959)}`);
+  assert.ok(
+    dr1H1330 && dr1H1330.status === 'CONTRAST VERIFIED' && dr1H1330.words?.[0]?.ok === false,
+    `DR1 H1330 must be CONTRAST VERIFIED (ok=false, no [L2] credit): ${JSON.stringify(dr1H1330)}`,
+  );
+  assert.ok(
+    String(dr1H1330?.reason || '').includes('verified absent from Isaiah 7:14 in original_words') &&
+      String(dr1H1330?.reason || '').includes('not an [L2] word of that verse'),
+    `DR1 H1330 reason must honestly explain absence & non-[L2] status: ${dr1H1330?.reason}`,
+  );
+  assert.equal((l2Clean.contrast_verified || []).length, 2, `DR1 + DR2 H1330 must yield 2 contrast_verified entries`);
+  assert.ok(String(l2Clean.l2chk_block || '').includes('CONTRAST VERIFIED'));
+  assert.ok(!String(l2Clean.l2chk_block || '').includes('NOT COUNTED [L2] TAGS'));
+  const judgeBlock = buildL2WordCheckBlock({ tags: l2Clean.tags });
+  assert.ok(
+    judgeBlock.includes('CHALLENGER [DR1] [L2] H5959: COUNTED'),
+    `Judge L2 block must show H5959 COUNTED: ${judgeBlock}`,
+  );
+  assert.ok(
+    judgeBlock.includes('CHALLENGER [DR1] [contrast] H1330: CONTRAST VERIFIED'),
+    `Judge L2 block must show H1330 as [contrast] CONTRAST VERIFIED (no [L2] credit): ${judgeBlock}`,
+  );
+  assert.ok(judgeBlock.includes('0 NOT COUNTED; 0 UNVERIFIABLE; 2 CONTRAST VERIFIED'));
+
+  // Negative control 1a (B4-A1 / F2): falsely claiming H1330 is unused at Genesis 24:16 (where H1330 IS in original_words) -> NOT COUNTED!
   const cpFalseUnused = makeBaseCheckpoint({
     rounds: {
       DR1: '[L1] Genesis 24:16: "And the damsel was very fair to look upon, a virgin"\n[L2] bethulah (H1330) unused at Genesis 24:16.',
@@ -689,6 +726,19 @@ test('WX-7 (BUG-TS20-6 + WALL-15406 B4-A1/A2): H5959/H1330 contrast sub-clause &
   assert.ok(
     ncFalseUnused.some(x => x.includes('DR1: H1330') && x.includes('actually appears in original_words at: Genesis 24:16')),
     `False unused H1330 at Genesis 24:16 must fail closed, got: ${JSON.stringify(ncFalseUnused)}`,
+  );
+
+  // Negative control 1b (WALL-15414 F2): falsely claiming H5959 is unused at Isaiah 7:14 (where H5959 IS in original_words) -> NOT COUNTED!
+  const cpFalseUnusedH5959 = makeBaseCheckpoint({
+    rounds: {
+      DR1: '[L1] Isaiah 7:14: "Behold, a virgin shall conceive, and bear a son"\n[L2] almah (H5959) unused at Isaiah 7:14.',
+    },
+  });
+  const gFalseUnusedH5959 = await stageGrounding(cpFalseUnusedH5959, { db: mockDb } as unknown as OrchestratorTransports);
+  const ncFalseUnusedH5959 = ((gFalseUnusedH5959.grounding_full?.l2 as Record<string, unknown> | undefined)?.not_counted || []) as string[];
+  assert.ok(
+    ncFalseUnusedH5959.some(x => x.includes('DR1: H5959') && x.includes('actually appears in original_words at: Isaiah 7:14')),
+    `False unused H5959 at Isaiah 7:14 must fail closed as NOT COUNTED, got: ${JSON.stringify(ncFalseUnusedH5959)}`,
   );
 
   // Negative control 2 (B4-A2): genuinely misattributing G101 to Luke 1:35 with sibling Luke 1:37 -> NOT COUNTED!
@@ -912,22 +962,52 @@ test('WX-9 (BUG-TS20-8): bold markdown [L1]/[L3] footing fixes K-LB AND stageRer
 // ============================================================================
 
 test('WX-10 (BUG-TS20-9..11): side-swap Oracle Challenger csys/C1..C4/DR4 audit & Plain Defender D3/D4 served-sight gating', () => {
-  // BUG-TS20-9: side-swap Oracle Challenger csys
-  const swap = buildInitSystemPrompts({
-    topic: 'Did Jesus have a biological human father?',
-    defenderProfile: 'plain',
-    challengerProfile: 'oracle',
-    guardsText: '\n\nDRIFT GUARDS:\n- DG-8: Joseph is father.',
-    conclusionsText: 'HELD CONCLUSIONS:\n- S-32: Sight 32.',
-    includeRev50SummaryTag: true,
-  });
-  assert.ok(swap.csys.startsWith(ORACLE_OPERATOR_ANCHOR) && swap.csys.endsWith(ORACLE_OPERATOR_ANCHOR));
-  assert.ok(swap.csys.includes(adaptOraclePromptForChallenger(REV50_DEF_R22).trim()));
-  const badCrLines = swap.csys
-    .split('\n')
-    .filter(ln => /\bCR[1-4]\b/.test(ln) && !/Run 331(?:07|49|60)/.test(ln));
-  assert.deepEqual(badCrLines, [], `Side-swap Oracle csys must have 0 self-directed CR1..4 tokens, got: ${JSON.stringify(badCrLines)}`);
-  assert.ok(swap.csys.includes('DR1 through DR4') && swap.csys.includes('before finalizing DR4'));
+  // BUG-TS20-9 + WALL-15414 F-W1-1: side-swap Oracle Challenger csys (default, Rev 49, Rev 50)
+  for (const extraOpts of [
+    {},
+    { includeRev49SummaryTag: true },
+    { includeRev50SummaryTag: true },
+  ]) {
+    const swap = buildInitSystemPrompts({
+      topic: 'Did Jesus have a biological human father?',
+      defenderProfile: 'plain',
+      challengerProfile: 'oracle',
+      guardsText: '\n\nDRIFT GUARDS:\n- DG-8: Joseph is father.',
+      conclusionsText: 'HELD CONCLUSIONS:\n- S-32: Sight 32.',
+      ...extraOpts,
+    });
+    assert.ok(swap.csys.startsWith(ORACLE_OPERATOR_ANCHOR) && swap.csys.endsWith(ORACLE_OPERATOR_ANCHOR));
+    assert.ok(swap.csys.includes(adaptOraclePromptForChallenger(REV50_DEF_R22).trim()));
+    assert.ok(
+      swap.csys.includes('DR1 through DR3 and CR1 through CR3'),
+      `F-W1-1: side-swap Oracle csys must preserve "DR1 through DR3 and CR1 through CR3" (${JSON.stringify(extraOpts)})`,
+    );
+    assert.ok(
+      !swap.csys.includes('DR1 through DR3 and DR1 through DR3'),
+      `F-W1-1: side-swap Oracle csys must NEVER double-replace to "DR1 through DR3 and DR1 through DR3" (${JSON.stringify(extraOpts)})`,
+    );
+    const badCrLines = swap.csys
+      .split('\n')
+      .map(ln => ln.replaceAll('DR1 through DR3 and CR1 through CR3', ''))
+      .filter(ln => /\bCR[1-4]\b/.test(ln) && !/Run 331(?:07|49|60)/.test(ln));
+    assert.deepEqual(badCrLines, [], `Side-swap Oracle csys must have 0 self-directed CR1..4 tokens, got: ${JSON.stringify(badCrLines)}`);
+    assert.ok(swap.csys.includes('DR1 through DR4'));
+    if (extraOpts.includeRev49SummaryTag || extraOpts.includeRev50SummaryTag) {
+      assert.ok(swap.csys.includes('before finalizing DR4, check every verse reference against DR1 through DR3 and CR1 through CR3'));
+    }
+  }
+
+  // WALL-15414 F1: REV50_CHAL_DD_DISCIPLINE header & DD-3 wording
+  assert.ok(
+    REV50_CHAL_DD_DISCIPLINE.includes('=== ORACLE DISCIPLINE (side-adapted for Challenger from protocol_debate_engine DD-1..DD-3) ==='),
+    'F1: REV50_CHAL_DD_DISCIPLINE must use side-adapted header (not operator-ruled 2026-07-18)',
+  );
+  assert.ok(!REV50_CHAL_DD_DISCIPLINE.includes('operator-ruled 2026-07-18'), 'F1: adapted block must not claim operator-ruled 2026-07-18');
+  assert.ok(
+    REV50_CHAL_DD_DISCIPLINE.includes('and as challenger you must break the CHAIN, not one link.'),
+    'F1: DD-3 must preserve original "break the CHAIN, not one link." wording',
+  );
+  assert.ok(!REV50_CHAL_DD_DISCIPLINE.includes('and its keystone'), 'F1: DD-3 must not add extra "and its keystone" condition');
 
   // BUG-TS20-10 + DEF-WX1-3: Oracle Challenger C1..C4 receive Challenger-framed discipline (0 Defender-self text);
   // standard Defender D1/D2 remain 100% byte-identical with REV50_DD_DISCIPLINE; Plain Challenger has 0 leak.

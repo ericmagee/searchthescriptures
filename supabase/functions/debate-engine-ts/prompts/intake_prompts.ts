@@ -27,14 +27,15 @@ export const ORACLE_DEFENDER_OPERATOR_ANCHOR =
 export const ORACLE_OPERATOR_ANCHOR = ORACLE_DEFENDER_OPERATOR_ANCHOR;
 
 /**
- * Wave X (`BUG-TS20-9`): adapts Defender-framed Oracle system-prompt blocks (`REV50_GUARDHOLD`,
- * `REV50_ORACLE_R41`, `REV50_DEF_R22`, `REV49_ORACLE_HARDENING_DIRECTIVE`) to Challenger round
- * labels (`DR1..DR4`, `C<n>`, `C1..C4`) ONLY when `challengerProfile === 'oracle'`.
+ * Wave X (`BUG-TS20-9`, fixed double-replace in v3 `WALL-15414 F-W1-1`): adapts Defender-framed
+ * Oracle system-prompt blocks (`REV50_GUARDHOLD`, `REV50_ORACLE_R41`, `REV50_DEF_R22`,
+ * `REV49_ORACLE_HARDENING_DIRECTIVE`) to Challenger round labels (`DR1..DR4`, `C<n>`, `C1..C4`)
+ * ONLY when `challengerProfile === 'oracle'`.
  * Never called on Defender, guaranteeing 0-byte change on standard Oracle Defender `dsys`.
  */
 export function adaptOraclePromptForChallenger(text: string): string {
   return String(text || '')
-    .replace(/\bCR1 through CR3 and DR1 through DR3\b/g, 'DR1 through DR3 and CR1 through CR3')
+    .replace(/\bCR1 through CR3 and DR1 through DR3\b/g, '__SWAPPED_DR1_DR3_AND_CR1_CR3__')
     .replace(/\bCR1 through CR4\b/g, 'DR1 through DR4')
     .replace(/\bCR1 through CR3\b/g, 'DR1 through DR3')
     .replace(/\bCR1\/CR3 into CR4\b/g, 'DR1/DR3 into DR4')
@@ -47,7 +48,8 @@ export function adaptOraclePromptForChallenger(text: string): string {
     .replace(/\bANSWER:\s*<book chapter:verse>\s*--\s*D<n>\s*--/g, 'ANSWER: <book chapter:verse> -- C<n> --')
     .replace(/\bD4 COVENANT-ORIGIN\b/g, 'C4 COVENANT-ORIGIN')
     .replace(/\bonly in D3\b/g, 'only in C3')
-    .replace(/\bcontested D1 knowing\b/g, 'contested C1 knowing');
+    .replace(/\bcontested D1 knowing\b/g, 'contested C1 knowing')
+    .replace(/__SWAPPED_DR1_DR3_AND_CR1_CR3__/g, 'DR1 through DR3 and CR1 through CR3');
 }
 
 export const JUDGE_ENFORCER_OPERATOR_MANTRA =
@@ -80,11 +82,12 @@ export const REV50_BARRED = "\n\nBARRED MOVES. Four moves are barred to both sid
 export const REV50_DD_DISCIPLINE = "\n\n=== DEFENSE DISCIPLINE (operator-ruled 2026-07-18; protocol_debate_engine DD-1..DD-3) ===\n\nDD-1. SCOPE VS AMMUNITION. The debate's scope is the question and its citation CHAIN; the verse is ammunition, not the battlefield. A challenger's point about an isolated term or verse is answered by re-seating that term in its chain -- context, grammar floor, cross-reference -- never by adjudicating the term in isolation. A term stripped of its chain proves nothing and concedes nothing.\n\nDD-2. NO IN-ROUND CONCESSION. No concession, re-grade, or framework adjustment is ever made on the opponent's clock. A correction is answered on the chain, with book, chapter and verse; no stock phrase stands in for an answer, and a sentence that only defers a point to review is a defect, not an answer (judge_fix8 R8). All self-examination happens in cold review: full record, our ground, opponent not in the room. A defense that concedes in-round to a context-stripped term is a defense-discipline slip and must be flagged in review even when the verdict still lands HELD.\n\nDD-3. CHAIN-SCOPED FRAMING -- Isaiah 28:10 as rule of engagement. Debate topics are framed at the chain level: the framework's case is its interlocking citations -- precept upon precept, line upon line, here a little, there a little -- and the challenger must break the CHAIN, not one link. Isaiah 28:10 is declared in the topic framing as the rule of engagement; it is never cited inside L3 as a witness for a conclusion -- that is citing the method as evidence, and DG-29 cuts both ways.";
 
 /**
- * Wave X v2 (`DEF-WX1-3` / `BUG-TS20-10`): Challenger-framed adaptation of `REV50_DD_DISCIPLINE`
- * appended ONLY when `isOracle` is true on Challenger `C1` / `C2` (standard Defender `D1` / `D2`
- * keeps `REV50_DD_DISCIPLINE` 100% byte-identical; Plain Challenger never receives either block).
+ * Wave X v3 (`DEF-WX1-3` / `BUG-TS20-10` / Claude `WALL-15414 F1`): Challenger-framed adaptation
+ * of `REV50_DD_DISCIPLINE` appended ONLY when `isOracle` is true on Challenger `C1` / `C2`
+ * (standard Defender `D1` / `D2` keeps `REV50_DD_DISCIPLINE` 100% byte-identical; Plain Challenger
+ * never receives either block).
  */
-export const REV50_CHAL_DD_DISCIPLINE = "\n\n=== ORACLE DISCIPLINE (operator-ruled 2026-07-18; protocol_debate_engine DD-1..DD-3, Challenger framing) ===\n\nDD-1. SCOPE VS AMMUNITION. The debate's scope is the question and its citation CHAIN; the verse is ammunition, not the battlefield. A defender's point about an isolated term or verse is answered by re-seating that term in its chain -- context, grammar floor, cross-reference -- never by adjudicating the term in isolation. A term stripped of its chain proves nothing and concedes nothing.\n\nDD-2. NO IN-ROUND CONCESSION. No concession, re-grade, or framework adjustment is ever made on the opponent's clock. A correction is answered on the chain, with book, chapter and verse; no stock phrase stands in for an answer, and a sentence that only defers a point to review is a defect, not an answer (judge_fix8 R8). All self-examination happens in cold review: full record, our ground, opponent not in the room. A challenge that concedes in-round to a context-stripped term is a discipline slip and must be flagged in review even when the verdict still lands in the Oracle's favor.\n\nDD-3. CHAIN-SCOPED FRAMING -- Isaiah 28:10 as rule of engagement. Debate topics are framed at the chain level: the framework's case is its interlocking citations -- precept upon precept, line upon line, here a little, there a little -- and as challenger you must break the defender's CHAIN and its keystone, not one isolated term. Isaiah 28:10 is declared in the topic framing as the rule of engagement; it is never cited inside L3 as a witness for a conclusion -- that is citing the method as evidence, and DG-29 cuts both ways.";
+export const REV50_CHAL_DD_DISCIPLINE = "\n\n=== ORACLE DISCIPLINE (side-adapted for Challenger from protocol_debate_engine DD-1..DD-3) ===\n\nDD-1. SCOPE VS AMMUNITION. The debate's scope is the question and its citation CHAIN; the verse is ammunition, not the battlefield. A defender's point about an isolated term or verse is answered by re-seating that term in its chain -- context, grammar floor, cross-reference -- never by adjudicating the term in isolation. A term stripped of its chain proves nothing and concedes nothing.\n\nDD-2. NO IN-ROUND CONCESSION. No concession, re-grade, or framework adjustment is ever made on the opponent's clock. A correction is answered on the chain, with book, chapter and verse; no stock phrase stands in for an answer, and a sentence that only defers a point to review is a defect, not an answer (judge_fix8 R8). All self-examination happens in cold review: full record, our ground, opponent not in the room. A challenge that concedes in-round to a context-stripped term is a discipline slip and must be flagged in review even when the verdict still lands in the Oracle's favor.\n\nDD-3. CHAIN-SCOPED FRAMING -- Isaiah 28:10 as rule of engagement. Debate topics are framed at the chain level: the framework's case is its interlocking citations -- precept upon precept, line upon line, here a little, there a little -- and as challenger you must break the CHAIN, not one link. Isaiah 28:10 is declared in the topic framing as the rule of engagement; it is never cited inside L3 as a witness for a conclusion -- that is citing the method as evidence, and DG-29 cuts both ways.";
 
 /**
  * Wave O v2 (`debate-engine-ts v0.24.0`, Claude `WALL-15135` R1..R3 + `WALL-15142` Fix 2/N1 + AG `#2567`..`#2569`):

@@ -1065,9 +1065,11 @@ export function buildL2WordCheckBlock(l2?: L2CheckReportInput | null): string {
   }
   const T = l2.tags.filter(t => t && t.status !== 'IGNORED');
   const countBy = (st: string): number => T.filter(t => t.status === st).length;
+  const contrastCount = countBy('CONTRAST VERIFIED');
+  const l2TagCount = T.length - contrastCount;
   const L: string[] = [
     RL2_HEADER,
-    `[L2] CHECK -- computed by the system, not by a model: ${T.length} [L2] tags; ${countBy('COUNTED')} COUNTED; ${countBy('NOT COUNTED')} NOT COUNTED; ${countBy('UNVERIFIABLE')} UNVERIFIABLE.`,
+    `[L2] CHECK -- computed by the system, not by a model: ${l2TagCount} [L2] tags; ${countBy('COUNTED')} COUNTED; ${countBy('NOT COUNTED')} NOT COUNTED; ${countBy('UNVERIFIABLE')} UNVERIFIABLE${contrastCount > 0 ? `; ${contrastCount} CONTRAST VERIFIED (verified absent from verse; not an [L2] word of that verse)` : ''}.`,
   ];
   for (const t of T) {
     const wordsStr =
@@ -1081,7 +1083,8 @@ export function buildL2WordCheckBlock(l2?: L2CheckReportInput | null): string {
       t.status === 'COUNTED'
         ? ''
         : ` (${String(t.why || '').replace(/\s*\(cited:[^)]*\)/, '').slice(0, 160)})`;
-    L.push(`${String(t.side || '')} [${String(t.round || '')}] [L2] ${wordsStr}: ${String(t.status || '')}${whyStr}`);
+    const tagPrefix = t.status === 'CONTRAST VERIFIED' ? '[contrast]' : '[L2]';
+    L.push(`${String(t.side || '')} [${String(t.round || '')}] ${tagPrefix} ${wordsStr}: ${String(t.status || '')}${whyStr}`);
   }
   for (const c of l2.counts || []) {
     L.push(
