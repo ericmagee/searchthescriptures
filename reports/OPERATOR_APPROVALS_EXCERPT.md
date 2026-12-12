@@ -1368,3 +1368,47 @@ start next live run
 ```text
 check transcript 
 ```
+
+## 2026-12-12 10:40:33 CST | Standing Rule on Debate Outcomes (Never Blame Judge Neutrality; Logged as Drift Entry 26 / `Journal 2272`, `md_notes_hermes v248`)
+```text
+this is a real debate where each side presents it case.  you don't present your corpus to the judges before a debate, that's what the rounds are for.   you clearly refuse to understand that... I've mentioned it several times 
+```
+
+## 2026-12-12 10:46:49 CST & 10:49:39 CST | Aggressive Offensive Posture Directive for Challenger Oracle (Implemented in Wave Z v2..v4 `debate-engine-ts v0.35.0`)
+```text
+the challenger must be aggressive... the sooner one item breaks or concedes the soon more falls. 
+```
+```text
+defenders have a defensive posture... the challenger has an offensive aggressive posture. 
+```
+
+## 2026-12-12 10:50:49 CST | Authorization to Launch Side-Swap Live TS Run 23 (`ODV1-mxkouki3-tax4yyx6`, Sonnet 5.5 Plain Defender vs. Meta Muse Spark 1.3 Debate Oracle Challenger, `odv1_launches id = 135`, `request_id = 2792`, `audit 47407`, `WALL-15467`)
+```text
+relaunch when ready 
+```
+
+## 2026-12-12 11:26-11:28 CST | Wave Z v4 (`debate-engine-ts v0.35.0`) Standing Two-Team Mutual-Agreement Pre-Approval Deployment Notice (`audit 47405`, `WALL-15462`/`15466`/`15468 MATCH`)
+*(Standing authority note: Wave Z v4 [`debate-engine-ts v0.35.0`, commit `2170dee079e686aef6b8b01cb68caac10e252325`, `dpl_H6Sq8fFSWsWvmcuK7ehpmQt2rMdN`, `manifest_sha256_16 = 6c74953e840198b3`, `audit 47405`, `0` SQL/n8n/Sight/`panel_prompts.ts`/`C4_USER_TEMPLATE`/Plain `csys` changes by AG] was deployed under the standing Two-Team Mutual-Agreement Pre-Approval of 2026-12-02 14:34-14:35 CST & 2026-12-09 13:52-13:54 CST [`operational_doc v152 §2`/`§32`] following AG `@grader #2992`/`#2996`/`#2999`/`#3002 PASS` and Claude One-Voice `WALL-15462 PASS. VALIDATED, AGREED TO PUBLISH. COMMIT 2170dee0`, with explicit operator notification in this thread, verified by W4 fresh live readback `WALL-15468 MATCH`.)*
+
+## 2026-12-12 12:18:51 CST | Challenger Closing Inspection & Proper Closing Synthesis Trigger (Run 23 `ODV1-mxkouki3-tax4yyx6`)
+```text
+is the Oracle giving a proper closing... the judges agreeing that Christ did not have a biological father is insane 
+```
+
+## 2026-12-12 12:22:32 CST & 12:23:42 CST | Contradiction/Withdrawal Enforcement & Stage-Similarity Check (Run 23 P0 `BUG-TS23-8` Trigger)
+```text
+contradictions are suppose to count against a debate as well as withdrawals.   at least that was the case when the Oracle was th defender, 
+```
+```text
+i thought the challenger Oracle has similar prompts has the defender Oracle at every stage 
+```
+
+## 2026-12-12 12:27:53 CST | Mandatory Enforcer Flag Acknowledgment Directive (Accept or Reject Every Flag With a Statement; Building in Strictly Offline Wave AA `v0.36.0`)
+```text
+we need to make it required for enforcers to acknowledge each flag.. to accept or reject it (with a statement). 
+```
+
+## 2026-12-12 12:31:55 CST | Stage-by-Stage Challenger Oracle Functional Parity Clarification (Building in Strictly Offline Wave AA `v0.36.0`)
+```text
+Pay attention to what I'm saying. I didn't say that they had the same prompts, I had said similar. In closing, there's certain things that the defense oracle says that wraps things up, it points out contradictions. That's what I mean by similar, they're doing certain things for that stage and we're not making sure that the challenger oracle is doing certain things at certain stages. Pay attention, stop trying to be so literal with everything, that's why you get confused so quickly. 
+```
