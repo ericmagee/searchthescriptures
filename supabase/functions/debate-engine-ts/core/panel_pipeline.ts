@@ -28,6 +28,7 @@ import {
   filterEnforcerFollowupRows,
   isCureItemBlockingCorrectedCount,
   isSoftCureQuestion,
+  kconReplyEngagesFlaggedPair,
   krulText,
   mergeRevisedTallyForCureCheck,
   parseRoundTally,
@@ -501,12 +502,14 @@ export function runCureEvaluate(
         }
         const low = ln.toLowerCase();
         if (isKConRule) {
-          return (
+          // Wave AA v2 (`WALL-15483 F4`): a K-CON retraction MUST also quote/engage the flagged
+          // EARLIER/CLOSING pair so an off-target retraction (Run 23 `81975`) stays UNCURED!
+          const namesKcon =
             /\bk-con\b|\bcontradiction\b/i.test(low) ||
             (Boolean(linkTok) && low.includes(linkTok)) ||
             (Boolean(kconNumM) && new RegExp(`\\blink\\s+${kconNumM![1]}\\b`, 'i').test(low)) ||
-            (Boolean(kconLinkTag) && new RegExp(`\\b${kconLinkTag}\\b`, 'i').test(low))
-          );
+            (Boolean(kconLinkTag) && new RegExp(`\\b${kconLinkTag}\\b`, 'i').test(low));
+          return namesKcon && kconReplyEngagesFlaggedPair(it, ln);
         }
         return !linkTok || low.includes(linkTok);
       });
@@ -525,8 +528,24 @@ export function runCureEvaluate(
     };
   });
 
-  // Apply structured CHANGE TO / RESTATED / CORRECTED rewrites from cure reply (`NEW-TS1-1`)
-  const editRes = applyCureReplyEdits(outcome.raw_text, reply, filtered.liveItems);
+  // Apply structured CHANGE TO / RESTATED / CORRECTED rewrites from cure reply (`NEW-TS1-1`).
+  // Wave AA v2 (`WALL-15483 F1`): filter `filtered.liveItems` (preserving `WALL-15099 V1` K-TALLY-only
+  // isolation!) so K-CON items pass ONLY when evaluated `CURED` -- an `UNCURED` off-target reply
+  // (e.g. Run 23 `sol 82003` / `chatgpt 82027`) NEVER mutates `outcome.raw_text`!
+  const curedKconKeys = new Set(
+    graded
+      .filter(it => String(it?.rule || '').toUpperCase() === 'K-CON' && it.status === 'CURED')
+      .map(it => `${String(it.side || '').toUpperCase()}|${String(it.link || '').toUpperCase()}`),
+  );
+  const editableItems = filtered.liveItems
+    .filter(it => {
+      if (String(it?.rule || '').toUpperCase() !== 'K-CON') return true;
+      return curedKconKeys.has(`${String(it.side || '').toUpperCase()}|${String(it.link || '').toUpperCase()}`);
+    })
+    .map(it =>
+      String(it?.rule || '').toUpperCase() === 'K-CON' ? { ...it, status: 'CURED' } : it,
+    );
+  const editRes = applyCureReplyEdits(outcome.raw_text, reply, editableItems);
   let updatedRaw = editRes.text;
   for (const n of editRes.notes) syncNotes.push(n);
 

@@ -2028,53 +2028,51 @@ export function checkC4Grants(
 }
 
 /**
- * Wave AA (`BUG-TS23-7`): deterministically auto-cures misquoted `G<k>` lines inside `OPPONENT'S GRANTS`
- * after `C4B` retry (e.g. Run 23 `DR4 L9 G6` inserting `"three"` into `"for years"`) by replacing ONLY
- * the misquoted quote body with the exact verbatim harvested `g.text` excerpt while preserving the round
- * tag and trailing `SUPPORTS:` commentary.
+ * Wave AA v2 (`BUG-TS23-7` / Claude `WALL-15483 F6` -- ZERO debater round rewrite!):
+ * Builds a bounded targeted retry prompt (`CLOSE_GRANT_RETRY`) asking the debater itself to fix ONLY
+ * its misquoted `G<k>` grant quote(s) using the exact verbatim harvested excerpt(s), introducing zero
+ * new verses or charges.
  */
-export function autoCureC4MisquotedGrants(
-  text: string,
+export function buildC4MisquotedGrantRetryPrompt(
   grants: HarvestedGrantItem[],
   misquoted: string[],
-): { text: string; cured_ids: string[] } {
-  if (!text || !grants.length || !misquoted.length) return { text, cured_ids: [] };
-  const targetNums = new Set<number>();
+): { prompt: string; target_ids: string[] } {
+  if (!grants.length || !misquoted.length) return { prompt: '', target_ids: [] };
+  const grantByNum = new Map<number, HarvestedGrantItem>(grants.map(g => [g.g, g]));
+  const lines: string[] = [];
+  const targetIds: string[] = [];
   for (const m of misquoted) {
     const idM = String(m || '').match(/^G(\d+)\b/i);
-    if (idM) targetNums.add(Number(idM[1]));
-  }
-  if (targetNums.size === 0) return { text, cured_ids: [] };
-  const grantByNum = new Map<number, HarvestedGrantItem>(grants.map(g => [g.g, g]));
-  const lines = String(text).split('\n');
-  const curedIds: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const ln = lines[i];
-    const headM = ln.match(/^(\s*[-*\u2022]?\s*[*_`]*\s*G(\d+)\b[^\n]*?\[CR[1-4]\][^\n]*?)(["\u201c])([\s\S]*)$/);
-    if (!headM) continue;
-    const gNum = Number(headM[2]);
-    if (!targetNums.has(gNum)) continue;
+    if (!idM) continue;
+    const gNum = Number(idM[1]);
     const g = grantByNum.get(gNum);
     if (!g || !g.text.trim()) continue;
-    const prefix = headM[1];
-    const openQ = headM[3];
-    const rest = headM[4];
-    const supIdx = rest.search(/\s+(?:--|\u2014|\u2013)?\s*(?:\*\*|__)?SUPPORTS\s*:/i);
-    let tail = '';
-    if (supIdx >= 0) {
-      tail = rest.slice(supIdx);
-    } else {
-      const lastClose = Math.max(rest.lastIndexOf('"'), rest.lastIndexOf('\u201d'));
-      tail = lastClose >= 0 ? rest.slice(lastClose + 1) : '';
-    }
-    const closeQ = openQ === '\u201c' ? '\u201d' : '"';
-    const nextLine = `${prefix}${openQ}${g.text}${closeQ}${tail}`;
-    if (nextLine !== ln) {
-      lines[i] = nextLine;
-      curedIds.push(`G${gNum}`);
-    }
+    const gid = `G${gNum}`;
+    if (targetIds.includes(gid)) continue;
+    targetIds.push(gid);
+    lines.push(`${gid} [${g.round}] "${g.text}"`);
   }
-  return { text: lines.join('\n'), cured_ids: curedIds };
+  if (!targetIds.length) return { prompt: '', target_ids: [] };
+  const prompt =
+    `CLOSE GRANT QUOTATION RETRY (C4G): The following OPPONENT'S GRANTS entry/entries in your closing round did not match the opponent's exact words verbatim (${targetIds.join(', ')}). ` +
+    `Re-output your full closing round keeping your entire argument intact and fixing ONLY the misquoted quotation(s) below so each stands word-for-word as harvested (introduce ZERO new verses and ZERO new presses or charges):\n` +
+    lines.join('\n');
+  return { prompt, target_ids: targetIds };
+}
+
+/**
+ * Wave AA v2 (`BUG-TS23-7` / Claude `WALL-15483 F6`): formats judge-visible NOT COUNTED audit notes
+ * when a misquoted `G<k>` grant still fails verbatim verification after the bounded retry, leaving
+ * the debater's stored round text 100% authentic and untouched.
+ */
+export function formatC4MisquotedGrantNotCountedNotes(misquoted: string[]): string[] {
+  const ids: string[] = [];
+  for (const m of misquoted) {
+    const idM = String(m || '').match(/^(G(?:\d+|\+))\b/i);
+    const gid = idM ? idM[1].toUpperCase() : null;
+    if (gid && !ids.includes(gid)) ids.push(gid);
+  }
+  return ids.map(gid => `[AUDIT: C4G MISQUOTED GRANT -- ${gid} NOT COUNTED]`);
 }
 
 export function computeRoundPromptExtras(
@@ -2952,17 +2950,81 @@ export async function stageSingleRoundRetry(
       ['CR4', cp.rounds.CR4],
     ]);
     let postC4g = checkC4Grants(finalText, postGrants, cp.rounds);
-    // Wave AA (`BUG-TS23-7`): if C4G still reports a misquoted G<k> grant after C4B retry
-    // (e.g. Run 23 DR4 L9 G6 inserting "three"), deterministically replace the misquoted
-    // substring on that G<k> line with the exact verbatim harvested excerpt (preserving SUPPORTS:).
+    // Wave AA v2 (`BUG-TS23-7` / Claude `WALL-15483 F6` -- ZERO debater round rewrite):
+    // If C4G still reports misquoted G<k> grant(s) after C4B retry, issue at most 1 bounded
+    // targeted retry (`CLOSE_GRANT_RETRY`) back to the debater itself quoting the exact verbatim
+    // harvested excerpt(s). If STILL misquoted after retry, leave the debater's round text 100%
+    // untouched as written and mark each remaining misquoted G<k> NOT COUNTED in audit notes.
     if (!postC4g.pass && postC4g.misquoted.length > 0) {
-      const cured = autoCureC4MisquotedGrants(finalText, postGrants, postC4g.misquoted);
-      if (cured.cured_ids.length > 0 && cured.text !== finalText) {
-        finalText = cured.text;
-        rounds[slotKey] = finalText;
-        roundRecords[slotKey] = finalText;
-        postRetryNotes.push(`[AUDIT: C4G AUTO-CURED -- ${cured.cured_ids.join(',')}]`);
-        postC4g = checkC4Grants(finalText, postGrants, cp.rounds);
+      const grantRetry = buildC4MisquotedGrantRetryPrompt(postGrants, postC4g.misquoted);
+      if (grantRetry.target_ids.length > 0 && grantRetry.prompt) {
+        try {
+          const grantRetryRes = await transports.llm.call({
+            stage: 'CLOSE_GRANT_RETRY',
+            seat: seatCfg.seat,
+            fam: seatCfg.fam,
+            model: seatCfg.api_model,
+            max_tokens: maxTok,
+            cache_key: `${cp.run_token}:${pending.side}:${seatCfg.seat}`,
+            conv_id: `${cp.run_token}:${pending.side}:${seatCfg.seat}`,
+            messages: [
+              ...retryMsgs,
+              { role: 'assistant', content: finalText },
+              { role: 'user', content: grantRetry.prompt },
+            ],
+            stepDeadlineMs: Date.now() + ROUND_STEP_DEADLINE_MS,
+          });
+          callCosts.push(toCallCostEntry('CLOSE_GRANT_RETRY', seatCfg.seat, seatCfg.api_model, grantRetryRes));
+          const grantGuarded = guardRetryRoundReplacement(roundKey, finalText, grantRetryRes.text);
+          let retriedGrantText = grantGuarded.text;
+          const postGrantBar = runBarCheck(retriedGrantText, cp.rounds);
+          if (!postGrantBar.pass) {
+            for (const h of postGrantBar.hits) {
+              if (h.sentence && retriedGrantText.includes(h.sentence)) {
+                retriedGrantText = retriedGrantText.replace(h.sentence, BAR_MARK);
+              }
+            }
+          }
+          const recheckC4g = checkC4Grants(retriedGrantText, postGrants, cp.rounds);
+          const stripGrantsBody = (s: string) =>
+            s
+              .split('\n')
+              .filter(
+                l =>
+                  !/^\s*[*#>\-_`]*OPPONENT['\u2019]S\s+GRANTS\s*:/i.test(l) &&
+                  !/^\s*[-*\u2022]?\s*\[?G\d+\]?\s*(?:\(|--|:)/i.test(l) &&
+                  !/^\s*NONE\.?\s*$/i.test(l),
+              )
+              .join('\n')
+              .trim();
+          const origBodyLen = stripGrantsBody(finalText).length;
+          const retryBodyLen = stripGrantsBody(retriedGrantText).length;
+          const preservesLengthAndBody =
+            retriedGrantText.trim().length >= Math.floor(finalText.trim().length * 0.5) &&
+            (origBodyLen < 30 || retryBodyLen >= Math.floor(origBodyLen * 0.5));
+          const retryImprovedWithoutRegression =
+            recheckC4g.misquoted.length < postC4g.misquoted.length &&
+            (!postC4g.section || recheckC4g.section) &&
+            recheckC4g.missing.length <= postC4g.missing.length &&
+            preservesLengthAndBody;
+          if (retryImprovedWithoutRegression) {
+            finalText = retriedGrantText;
+            rounds[pending.map_key] = finalText;
+            nextSideHist[nextSideHist.length - 1] = { role: 'assistant', content: finalText };
+            roundRecords[roundRecords.length - 1] = {
+              ...roundRecords[roundRecords.length - 1],
+              text: finalText,
+            };
+            postC4g = recheckC4g;
+          }
+        } catch {
+          // Bounded CLOSE_GRANT_RETRY failed; preserve authentic debater text and log NOT COUNTED below
+        }
+      }
+      if (!postC4g.pass && postC4g.misquoted.length > 0) {
+        for (const ncNote of formatC4MisquotedGrantNotCountedNotes(postC4g.misquoted)) {
+          postRetryNotes.push(ncNote);
+        }
       }
     }
     if (!postC4g.pass) {

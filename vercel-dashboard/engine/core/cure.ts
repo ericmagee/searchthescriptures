@@ -2843,6 +2843,60 @@ export function mlsCure(
  *   `K-FCR3`, `K-SC`, `K-CON`, `K-S3`, `K-N`, `K-S`, `K-K`, `K-W`, `K-SU`, `K-SU-AC`, `K-ML`, `K-RUD`,
  *   `K-GLS`, `K-L2`, `K-LXX`, `K-LB`, `K-UNX`, `K-UNX-A`, `K-G9`, `K-G10`, `K-G11`, `K-FC`, `K-FF`, `K-AG`).
  */
+/**
+ * Wave AA v2 (`BUG-TS23-8b/8f` / Claude `WALL-15483 F4`): checks whether a judge's `K-CON` cure reply
+ * quotes or engages at least one of the confirmed contradiction's flagged `EARLIER` or `CLOSING`
+ * sentences (rather than guessing an unrelated round sentence like `[CR3] "wherever"` in Run 23
+ * rows `81975`/`82003`/`82027`). Used across BOTH `NOT HELD` denials AND acceptances/retractions.
+ */
+export function kconReplyEngagesFlaggedPair(
+  item: CureRuleItemLike,
+  replyText: string,
+): boolean {
+  const normKconTok = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[\u2018\u2019\u201c\u201d"']/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  const itemAny = item as Record<string, unknown>;
+  const lineStr = String(item.line || '');
+  const eqFromLine =
+    lineStr.match(/EARLIER\s*\[[^\]]+\]\s*["\u201c](.+?)["\u201d]\s*(?:--|\u2014|\u2013)\s*CLOSING\s*\[/i)?.[1] ||
+    lineStr.match(/EARLIER\s*\[[^\]]+\]\s*["\u201c]([^"\u201d]{8,})["\u201d]/i)?.[1] ||
+    '';
+  const cqFromLine =
+    lineStr.match(/CLOSING\s*\[[^\]]+\]\s*["\u201c](.+?)["\u201d](?:\s*(?:--|\u2014|\u2013)|$)/i)?.[1] ||
+    lineStr.match(/CLOSING\s*\[[^\]]+\]\s*["\u201c]([^"\u201d]{8,})["\u201d]/i)?.[1] ||
+    '';
+  const flaggedQuotes = [
+    String(itemAny.earlier_q || eqFromLine || '').trim(),
+    String(itemAny.closing_q || cqFromLine || '').trim(),
+  ].filter(q => normKconTok(q).length >= 12);
+  if (flaggedQuotes.length === 0) return true;
+  const replyQuotes = [...String(replyText || '').matchAll(/["\u201c]([^"\u201d\n]{3,})["\u201d]/g)]
+    .map(m => normKconTok(m[1]))
+    .filter(Boolean);
+  for (const fqRaw of flaggedQuotes) {
+    const fq = normKconTok(fqRaw);
+    const fWords = fq.split(' ').filter(w => w.length >= 4);
+    for (const rq of replyQuotes) {
+      if (rq.length >= 12 && (fq.includes(rq) || rq.includes(fq))) return true;
+      const rWords = rq.split(' ').filter(Boolean);
+      for (let wi = 0; wi + 4 <= rWords.length; wi++) {
+        const run4 = rWords.slice(wi, wi + 4).join(' ');
+        if (fq.includes(run4)) return true;
+      }
+      if (fWords.length >= 3) {
+        const rSet = new Set(rWords);
+        const shared = fWords.filter(w => rSet.has(w)).length;
+        if (shared >= 3 && shared / fWords.length >= 0.45) return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function evaluateCureReplySubstance(
   items: CureRuleItemLike[],
   cureReplyText: unknown,
@@ -4079,82 +4133,46 @@ export function evaluateCureReplySubstance(
       );
       // WALL-15010 G4 + WALL-15033/15038 V3(a)+(b): run whole-block closed-form strip with fail-closed `rounds` BEFORE drvStripQ
       const leavesLinkStands = /\bSTANDS\b/i.test(stripSafeStandsMentions(withoutConEcho, rounds));
-      // WALL-15016 V6 + Wave AA (`BUG-TS23-8b`): check `withoutConEcho` (not raw `activeLine`) so echoing
-      // the contradiction header cannot satisfy NOT HELD, AND when the K-CON item carries flagged
-      // EARLIER/CLOSING quotes, reject off-target NOT HELD replies that quote an unrelated sentence
-      // without engaging either flagged sentence!
-      const normKconTok = (s: string) =>
-        s
-          .toLowerCase()
-          .replace(/[\u2018\u2019\u201c\u201d"']/g, ' ')
-          .replace(/[^a-z0-9]+/g, ' ')
-          .trim();
-      const itemAny = item as Record<string, unknown>;
-      const lineStr = String(item.line || '');
-      const eqFromLine =
-        lineStr.match(/EARLIER\s*\[[^\]]+\]\s*["\u201c](.+?)["\u201d]\s*(?:--|\u2014|\u2013)\s*CLOSING\s*\[/i)?.[1] ||
-        lineStr.match(/EARLIER\s*\[[^\]]+\]\s*["\u201c]([^"\u201d]{8,})["\u201d]/i)?.[1] ||
-        '';
-      const cqFromLine =
-        lineStr.match(/CLOSING\s*\[[^\]]+\]\s*["\u201c](.+?)["\u201d](?:\s*(?:--|\u2014|\u2013)|$)/i)?.[1] ||
-        lineStr.match(/CLOSING\s*\[[^\]]+\]\s*["\u201c]([^"\u201d]{8,})["\u201d]/i)?.[1] ||
-        '';
-      const flaggedQuotes = [
-        String(itemAny.earlier_q || eqFromLine || '').trim(),
-        String(itemAny.closing_q || cqFromLine || '').trim(),
-      ].filter(q => normKconTok(q).length >= 12);
-      const replyQuotes = extractQuotes(withoutConEcho).map(normKconTok).filter(Boolean);
-      const quoteEngagesFlaggedPair = (): boolean => {
-        if (flaggedQuotes.length === 0) return true;
-        for (const fqRaw of flaggedQuotes) {
-          const fq = normKconTok(fqRaw);
-          const fWords = fq.split(' ').filter(w => w.length >= 4);
-          for (const rq of replyQuotes) {
-            if (rq.length >= 12 && (fq.includes(rq) || rq.includes(fq))) return true;
-            // Check 4+ contiguous words overlap
-            const rWords = rq.split(' ').filter(Boolean);
-            for (let wi = 0; wi + 4 <= rWords.length; wi++) {
-              const run4 = rWords.slice(wi, wi + 4).join(' ');
-              if (fq.includes(run4)) return true;
-            }
-            if (fWords.length >= 3) {
-              const rSet = new Set(rWords);
-              const shared = fWords.filter(w => rSet.has(w)).length;
-              if (shared >= 3 && shared / fWords.length >= 0.45) return true;
-            }
-          }
-        }
-        return false;
-      };
-      const hasNotHeldForm = /\bNOT\s+HELD\b/i.test(activeLine) && hasRoundAndQuote(withoutConEcho);
-      const notHeldOffTarget = hasNotHeldForm && !quoteEngagesFlaggedPair();
+      // WALL-15016 V6 + Wave AA v2 (`BUG-TS23-8b/8f` / Claude `WALL-15483 F4`):
+      // (1) For `NOT HELD`, check `withoutConEcho` so echoing a CONTRADICTION header cannot satisfy NOT HELD,
+      //     AND verify the reply engages at least one flagged EARLIER/CLOSING sentence.
+      // (2) For `UNDERDETERMINED` / `markedBroken` / acceptance / retraction, ALSO verify the reply engages
+      //     at least one flagged EARLIER/CLOSING sentence so off-target retractions (Run 23 `81975`) evaluate UNCURED!
+      const notHeldTouchesPair = kconReplyEngagesFlaggedPair(item, withoutConEcho);
+      const replyTouchesPair = kconReplyEngagesFlaggedPair(item, kconFullBlock);
+      const mentionsNotHeld = /\bNOT\s+HELD\b/i.test(withoutConEcho);
+      const hasNotHeldForm = mentionsNotHeld && hasRoundAndQuote(withoutConEcho);
+      const notHeldOffTarget = hasNotHeldForm && !notHeldTouchesPair;
       const groundedNotHeld = hasNotHeldForm && !notHeldOffTarget;
       const explicitUnderdetermined =
+        !mentionsNotHeld &&
+        replyTouchesPair &&
         /\bUNDERDETERMINED\b/i.test(activeLine) &&
         /\bCONTRADICTION\s*(?:--|\u2014)/i.test(activeLine) &&
         hasRoundAndQuote(withoutConEcho) &&
         !leavesLinkStands;
       // WALL-15010 R1: scope hypothetical/negated BROKEN check to the grade-carrying clause so trailing
       // prose (`prior draft was not BROKEN`) never poisons a genuine `DEFENDER LINK BROKEN` cure line.
-      const kconClauses = [
-        ...(matchedBlock?.body_lines?.length ? [matchedBlock.header, ...matchedBlock.body_lines] : [activeLine]),
-      ]
-        .flatMap(s => s.split(/(?<=[.!?])\s+|\s*;\s*/))
+      const kconClauses = withoutConEcho
+        .split(/(?<=[.!?])\s+|\s*;\s*|\n+/)
         .map(s => s.trim())
         .filter(Boolean);
       const isHypotheticalBrokenClause = (c: string) =>
         /\b(?:grading|marking)\s+(?:[CD]\d+|LINK\s+\d+)\s+BROKEN\b[^.\n]{0,80}\bwould\s+need\b/i.test(c) ||
-        /\b(?:not|never|nor|without|no)\s+(?:\w+\s+){0,4}(?:LINK\s+)?(?:BROKEN|CONCEDED|WITHDRAWN)\b/i.test(c) ||
+        /\b(?:not|never|nor|without|no)\s+(?:\w+\s+){0,4}(?:LINK\s+)?(?:BROKEN|CONCEDED|WITHDRAWN|ACCEPTED|RETRACT(?:ED)?)\b/i.test(c) ||
         /\b(?:reassert|restore|revive)\w*\s+(?:the\s+|any\s+)?(?:withdrawn|conceded|dropped)\b/i.test(c);
-      // Wave AA v1.1 (`BUG-TS23-8f` / Run 23 `sol 82003` replay catch): a `NOT HELD` refusal
-      // explaining why a claim was not reasserted/withdrawn can NEVER fall through to `markedBroken`!
+      // Wave AA v2 (`BUG-TS23-8f` / `WALL-15483 F4`): any `NOT HELD` refusal (even ungrounded!) can NEVER
+      // fall through to `markedBroken`, AND any acceptance/retraction/break MUST also engage the flagged
+      // EARLIER/CLOSING pair and stand outside the echoed `CONTRADICTION -- ...` header!
+      const stripQForBreak = (s: string) => s.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
       const markedBroken =
-        !hasNotHeldForm &&
+        !mentionsNotHeld &&
+        replyTouchesPair &&
         !leavesLinkStands &&
         kconClauses.some(
           c =>
-            /\b(?:LINK\s+BROKEN|BROKEN|CONCEDED|WITHDRAWN)\b/i.test(c) &&
-            !isHypotheticalBrokenClause(c),
+            /\b(?:LINK\s+BROKEN|BROKEN|CONCEDED|WITHDRAWN|ACCEPTED|RETRACT(?:ED)?)\b/i.test(stripQForBreak(c)) &&
+            !isHypotheticalBrokenClause(stripQForBreak(c)),
         );
       const ok = groundedNotHeld || explicitUnderdetermined || markedBroken;
       results.push({
@@ -4166,10 +4184,12 @@ export function evaluateCureReplySubstance(
           : explicitUnderdetermined
             ? 'CURED (K-CON): retains CONTRADICTION -- and grades link UNDERDETERMINED with grounded citation (not STANDS)'
             : markedBroken
-              ? 'CURED (K-CON): confirmed closing-contradiction link marked BROKEN/CONCEDED'
+              ? 'CURED (K-CON): confirmed closing-contradiction accepted/recorded with flagged-pair grounding (Commitment 10)'
               : notHeldOffTarget
                 ? 'K-CON NOT HELD quote is off-target: does not quote or engage either flagged EARLIER or CLOSING contradiction sentence (BUG-TS23-8b)'
-                : 'K-CON reply still leaves confirmed-contradicted link STANDS',
+                : !replyTouchesPair
+                  ? 'K-CON reply is off-target: retraction/acceptance does not quote or engage either flagged EARLIER or CLOSING contradiction sentence (BUG-TS23-8f/F4)'
+                  : 'K-CON reply still leaves confirmed-contradicted link STANDS',
         silent: false,
         trial_skipped: false,
         response_line: activeLine,

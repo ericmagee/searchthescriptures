@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { SERVICE_VERSION, type DebateCheckpoint, type SeatRuntimeConfig } from '../core/contracts.ts';
 import { handleRequest } from '../index.ts';
+import { runScorePanel } from '../handlers/score_panel.ts';
 import { checkKTally, evaluateCureReplySubstance } from '../core/cure.ts';
 import { parseEs2Replies } from '../core/enforcer_parse.ts';
 import { applyCureReplyEdits, runDeterministicCureAudit } from '../core/panel_cure_audit.ts';
@@ -24,13 +25,15 @@ import { checkG4905ConjugalL4Answer } from '../core/round_audit.ts';
 import { buildRecordDebateRowBody, dedupeEnforcerLogRows } from '../orchestrator/stages_persist.ts';
 import {
   auditSynthesisChecksSK,
-  autoCureC4MisquotedGrants,
+  buildC4MisquotedGrantRetryPrompt,
   checkC4Grants,
   extractGrantExcerpt,
   extractVersesForStrongTag,
+  formatC4MisquotedGrantNotCountedNotes,
   harvestSideGrants,
   stagePrePanelAssumeAndSyn,
   stagePrePanelCloseChal,
+  stageSingleRoundRetry,
 } from '../orchestrator/stages_rounds.ts';
 import type { OrchestratorTransports } from '../orchestrator/transports.ts';
 import {
@@ -295,10 +298,10 @@ test('WAA-5 & WAA-6 (BUG-TS23-5 & BUG-TS23-6): Premise C4 card spared cleanly, L
 });
 
 // ============================================================================
-// WAA-7 (BUG-TS23-7 & WALL-15462 N5): C4G auto-cure + verbatim grant fallback
+// WAA-7 (BUG-TS23-7 / WALL-15483 F6 & WALL-15462 N5): CLOSE_GRANT_RETRY (ZERO debater rewrite!) + verbatim grant fallback
 // ============================================================================
 
-test('WAA-7 (BUG-TS23-7 & WALL-15462 N5): autoCureC4MisquotedGrants repairs misquoted G6 verbatim and preserves SUPPORTS tail', () => {
+test('WAA-7 (BUG-TS23-7 F6 & WALL-15462 N5): C4G issues bounded CLOSE_GRANT_RETRY to the Oracle (never rewrites debater text) and marks persistent misquotes NOT COUNTED', async () => {
   const cr3 = 'I withdraw my earlier claim about that passage. I grant that Mary abode with her for years is not stated.';
   const grants = harvestSideGrants([['CR3', cr3]]);
   assert.ok(grants.length >= 1);
@@ -308,11 +311,137 @@ test('WAA-7 (BUG-TS23-7 & WALL-15462 N5): autoCureC4MisquotedGrants repairs misq
   assert.equal(preChk.pass, false);
   assert.ok(preChk.misquoted.length >= 1);
 
-  const cured = autoCureC4MisquotedGrants(dr4Misquoted, grants, preChk.misquoted);
-  assert.deepEqual(cured.cured_ids, [`G${g1.g}`]);
-  assert.ok(cured.text.includes('SUPPORTS: confirms C2 timeline.'), 'SUPPORTS tail must be preserved');
-  const postChk = checkC4Grants(cured.text, grants, { CR3: cr3 });
-  assert.equal(postChk.pass, true, `Auto-cured DR4 must pass checkC4Grants, got misquoted=${postChk.misquoted.join('; ')}`);
+  const retryPromptObj = buildC4MisquotedGrantRetryPrompt(grants, preChk.misquoted);
+  assert.deepEqual(retryPromptObj.target_ids, [`G${g1.g}`]);
+  assert.ok(retryPromptObj.prompt.includes(g1.text), 'CLOSE_GRANT_RETRY prompt must quote exact verbatim harvested grant');
+  assert.deepEqual(formatC4MisquotedGrantNotCountedNotes(preChk.misquoted), [
+    `[AUDIT: C4G MISQUOTED GRANT -- G${g1.g} NOT COUNTED]`,
+  ]);
+
+  // Verify stageSingleRoundRetry (`C4B`) runs 1 bounded CLOSE_GRANT_RETRY and NEVER mutates debater text if still misquoted
+  let grantRetryCalled = 0;
+  const baseC4Cp = {
+    run_token: 'test-waa-7-f6',
+    topic: 'Test topic',
+    flags: { ply_resend: false, layb_resend: false } as DebateCheckpoint['flags'],
+    request: {
+      topic: 'Test topic',
+      defender: { seat: 'def', profile: 'plain', model: 'm-def' },
+      challenger: { seat: 'chal', profile: 'oracle', model: 'm-chal' },
+    },
+    rounds: { CR1: 'D1', CR2: 'D2', CR3: cr3, CR4: 'D4', DR1: 'C1', DR2: 'C2', DR3: 'C3' },
+    verse_sheets: {},
+    l2_sheets: {},
+    round_records: [],
+    conversation_history: { defender: [], challenger: [] },
+    call_costs: [],
+    enforcer_log: [],
+    enforcer_state: { review_notes: [] },
+    seats: {
+      defender: { seat: 'def', fam: 'anthropic', api_model: 'm-def', max_tokens: 8192 },
+      challenger: { seat: 'chal', fam: 'meta', api_model: 'm-chal', max_tokens: 8192 },
+    },
+    pending_round_retry: {
+      round_key: 'C4',
+      side: 'challenger',
+      map_key: 'DR4',
+      first_text: dr4Misquoted,
+      user_prompt: 'Close prompt',
+      call_messages: [{ role: 'user', content: 'Close prompt' }],
+      retry_user_msg: { role: 'user', content: 'Fix C4G' },
+      side_hist: [],
+      sheet_rows: [],
+      resend_reasons: ['C4G'],
+      lay_suppressed: false,
+      lay_check: null,
+      bar_check: null,
+      pin_misses: [],
+    },
+  } as unknown as DebateCheckpoint;
+
+  const persistMisquoteRes = await stageSingleRoundRetry(
+    baseC4Cp,
+    {
+      llm: {
+        call: async (req: { stage: string }) => {
+          if (req.stage === 'CLOSE_GRANT_RETRY') grantRetryCalled++;
+          // Debater still misquotes on both C4B and CLOSE_GRANT_RETRY -> stored DR4 MUST remain untouched!
+          return { text: dr4Misquoted, finish_reason: 'stop', usage: { input_tokens: 10, output_tokens: 10 } };
+        },
+      },
+    } as unknown as OrchestratorTransports,
+    'C4',
+  );
+  assert.equal(grantRetryCalled, 1, 'F6: must invoke exactly 1 bounded CLOSE_GRANT_RETRY');
+  assert.equal(persistMisquoteRes.rounds.DR4, dr4Misquoted, 'F6: debater stored DR4 must NEVER be rewritten by engine code');
+  assert.ok(
+    (persistMisquoteRes.enforcer_state?.review_notes || []).includes(`[AUDIT: C4G MISQUOTED GRANT -- G${g1.g} NOT COUNTED]`),
+    'F6: persistent misquoted grant must be logged as NOT COUNTED',
+  );
+
+  // DEF-WAA2-1 adversarial cases: CLOSE_GRANT_RETRY must REJECT degraded retries that:
+  // (1) drop OPPONENT'S GRANTS: section, (2) delete G<k> via NONE., or (3) return grants-only snippet wiping closing body
+  const dr4WithRichBody = `${dr4Misquoted}\n\nC1 -- Full closing synthesis tying Matthew 1:18-25 and Romans 1:3 to the declared chain without abandoning any charged premise.\nC2 -- Final closing conclusion preserving every exhibited witness and rebutting the defender's shift.`;
+  const mkC4CpWithBody = () =>
+    ({
+      ...baseC4Cp,
+      enforcer_state: { review_notes: [] },
+      pending_round_retry: { ...baseC4Cp.pending_round_retry!, first_text: dr4WithRichBody },
+    }) as unknown as DebateCheckpoint;
+  const degradedReplies: Array<{ label: string; text: string }> = [
+    {
+      label: 'drops OPPONENT\'S GRANTS section completely',
+      text: 'C1 -- Full closing synthesis tying Matthew 1:18-25 and Romans 1:3 to the declared chain without abandoning any charged premise.\nC2 -- Final closing conclusion preserving every exhibited witness and rebutting the defender\'s shift.',
+    },
+    {
+      label: 'deletes G1 via OPPONENT\'S GRANTS: NONE.',
+      text: 'OPPONENT\'S GRANTS:\nNONE.\n\nC1 -- Full closing synthesis tying Matthew 1:18-25 and Romans 1:3 to the declared chain without abandoning any charged premise.\nC2 -- Final closing conclusion preserving every exhibited witness and rebutting the defender\'s shift.',
+    },
+    {
+      label: 'grants-only snippet wiping closing body',
+      text: `OPPONENT'S GRANTS:\nG${g1.g} (${g1.round}): "${g1.text}"`,
+    },
+  ];
+  for (const deg of degradedReplies) {
+    const degRes = await stageSingleRoundRetry(
+      mkC4CpWithBody(),
+      {
+        llm: {
+          call: async (req: { stage: string }) => ({
+            text: req.stage === 'CLOSE_GRANT_RETRY' ? deg.text : dr4WithRichBody,
+            finish_reason: 'stop',
+            usage: { input_tokens: 10, output_tokens: 10 },
+          }),
+        },
+      } as unknown as OrchestratorTransports,
+      'C4',
+    );
+    assert.equal(degRes.rounds.DR4, dr4WithRichBody, `DEF-WAA2-1: degraded CLOSE_GRANT_RETRY (${deg.label}) must be REJECTED`);
+    assert.ok(
+      (degRes.enforcer_state?.review_notes || []).includes(`[AUDIT: C4G MISQUOTED GRANT -- G${g1.g} NOT COUNTED]`),
+      `DEF-WAA2-1: rejected degraded retry (${deg.label}) must log NOT COUNTED`,
+    );
+  }
+  // Positive control: CLOSE_GRANT_RETRY preserving full closing body AND quoting G1 verbatim is ACCEPTED
+  const dr4ValidRetry = `OPPONENT'S GRANTS:\nG${g1.g} [${g1.round}] "${g1.text}" SUPPORTS: confirms C2 timeline.\n\nC1 -- closing text.\n\nC1 -- Full closing synthesis tying Matthew 1:18-25 and Romans 1:3 to the declared chain without abandoning any charged premise.\nC2 -- Final closing conclusion preserving every exhibited witness and rebutting the defender's shift.`;
+  const validRetryRes = await stageSingleRoundRetry(
+    mkC4CpWithBody(),
+    {
+      llm: {
+        call: async (req: { stage: string }) => ({
+          text: req.stage === 'CLOSE_GRANT_RETRY' ? dr4ValidRetry : dr4WithRichBody,
+          finish_reason: 'stop',
+          usage: { input_tokens: 10, output_tokens: 10 },
+        }),
+      },
+    } as unknown as OrchestratorTransports,
+    'C4',
+  );
+  assert.equal(validRetryRes.rounds.DR4, dr4ValidRetry, 'DEF-WAA2-1 positive control: complete non-degraded retry must be accepted');
+  assert.ok(
+    !(validRetryRes.enforcer_state?.review_notes || []).some(n => n.includes('NOT COUNTED')),
+    'DEF-WAA2-1 positive control: cured grant must emit 0 NOT COUNTED notes',
+  );
 
   // WALL-15462 N5: ultra-long quote before pronoun grant never injects synthetic "Book Ch:V: " prefix
   const ultraLong =
@@ -497,14 +626,27 @@ test('WAA-8b & WAA-8c (BUG-TS23-8b/8c): K-CON carries full quotes, rejects off-t
     'Unrelated RETRACT for D2 vs C1 must NOT mark K-CON DEFENDER LINK 6 CURED',
   );
 
-  // 8c: Explicit K-CON acceptance/retraction MUST mutate outcome.raw_text (CONTRADICTIONS + CONCEDED LINKS 0 -> 1)
+  // 8c + F1/F2: On-target accepted K-CON cure replaces CONTRADICTIONS: NONE FOUND ONLY (never synthetically mutates CONCEDED LINKS!)
   const acceptedReply =
-    'K-CON (DEFENDER LINK 6): RETRACT prior NONE FOUND; DEFENDER LINK 6 BROKEN BY A CONFIRMED CLOSING CONTRADICTION.';
-  const editRes = applyCureReplyEdits(baseJudgment, acceptedReply, [kconItem]);
-  assert.ok(editRes.applied_count >= 1, 'applyCureReplyEdits must apply K-CON break');
+    'K-CON (DEFENDER LINK 6): CONTRADICTION -- DEFENDER -- LINK 6 -- EARLIER (CR2, "I rest neither on the challenger\'s \\"Mary alone\\" nor on a claim about Mary\'s tribe.") -- LATER (CR4, "From those two rows it follows that Mary\'s flesh is of David\'s seed.") -- accepted and prior NONE FOUND retracted.';
+  const evalAccepted = evaluateCureReplySubstance([kconItem], acceptedReply, {
+    rounds: { CR2: confirmed[0].earlier_q, CR4: confirmed[0].closing_q },
+  }).items[0];
+  assert.equal(evalAccepted.status, 'CURED');
+  const editRes = applyCureReplyEdits(baseJudgment, acceptedReply, [{ ...kconItem, status: 'CURED' }]);
+  assert.ok(editRes.applied_count >= 1, 'applyCureReplyEdits must record confirmed CONTRADICTION');
   assert.ok(!/CONTRADICTIONS:\s*NONE FOUND/i.test(editRes.text), 'CONTRADICTIONS: NONE FOUND must be replaced');
-  assert.ok(/CONCEDED LINKS:\s*1\b/i.test(editRes.text), `CONCEDED LINKS must increment 0 -> 1, got:\n${editRes.text}`);
-  assert.ok(/D6 \(LINK 6 BROKEN BY A CONFIRMED CLOSING CONTRADICTION\)/.test(editRes.text));
+  assert.ok(/CONCEDED LINKS:\s*0\b/i.test(editRes.text), 'F2 (Commitment 10 Option 1): CONCEDED LINKS must remain 0 (judge owns link counts)');
+  assert.ok(!/BROKEN BY A CONFIRMED CLOSING CONTRADICTION/i.test(editRes.text), 'F2: must not inject synthetic BROKEN BY A CONFIRMED CLOSING CONTRADICTION');
+
+  // F1: UNCURED K-CON item must apply 0 edits even if reply text mentions "withdrawn" or "retract"
+  const uncuredEditRes = applyCureReplyEdits(
+    baseJudgment,
+    'NOT HELD: [CR3] "I drop wherever" -- it does not restore the withdrawn scope.',
+    [{ ...kconItem, status: 'UNCURED' }],
+  );
+  assert.equal(uncuredEditRes.applied_count, 0, 'F1: UNCURED K-CON must apply 0 edits');
+  assert.equal(uncuredEditRes.text, baseJudgment, 'F1: UNCURED K-CON must leave judgment text byte-identical');
 });
 
 // ============================================================================
@@ -832,41 +974,119 @@ test('WAA-11 (8d/8e/8f + Run 23 Replay Proof): 8d recognizes CONTRADICTIONS: CON
     assert.equal(k1436.length, 1, 'Run 23 1436 (sol) wrote NONE FOUND -> 1 LIVE K-CON');
     assert.equal(k1437.length, 1, 'Run 23 1437 (chatgpt) wrote NONE FOUND -> 1 LIVE K-CON');
 
-    // 4. Cure replay on stored 82003 (sol) & 82027 (chatgpt) -> BOTH UNCURED (8f)
-    const eval82003 = evaluateCureReplySubstance(k1436, String(row82003.response_line || ''), { rounds: r23 }).items[0];
-    const eval82027 = evaluateCureReplySubstance(k1437, String(row82027.response_line || ''), { rounds: r23 }).items[0];
-    assert.equal(eval82003.status, 'UNCURED', `Run 23 82003 (sol) off-target "wherever" must be UNCURED, got: ${eval82003.why}`);
-    assert.equal(eval82027.status, 'UNCURED', `Run 23 82027 (chatgpt) off-target "wherever" must be UNCURED, got: ${eval82027.why}`);
+    // 4. Own-reply §27 replay per Run 23 seat (F1/F2/F3/F4 -- ZERO reply transplanting!):
+    // (a) qwen4max 1435 + own reply 81975: 0 K-CON via 8d; AND if evaluated on K-CON under F4, off-target 81975 is UNCURED!
+    const eval81975OnKcon = evaluateCureReplySubstance(k1436, String(row81975.response_line || ''), { rounds: r23 }).items[0];
+    assert.equal(
+      eval81975OnKcon.status,
+      'UNCURED',
+      `F4: Run 23 81975 off-target retraction (quotes neither CR2 nor CR4 flagged pair) must be UNCURED, got: ${eval81975OnKcon.why}`,
+    );
 
-    // 5. Cure mutation replay on stored 81975 (qwen4max retracting STANDS on LINK 2) against a NONE FOUND judgment -> CONCEDED LINKS 0 -> 1
-    const qwenBase = j1436; // has CONCEDED LINKS: 0 and CONTRADICTIONS: NONE FOUND
-    const sync81975 = runCureEvaluate(
+    // (b) sol 1436 + own reply 82003 -> K-CON UNCURED, 0 edits, CONCEDED LINKS stays 0, framework_verdict stays HELD!
+    const syncSol1436 = runCureEvaluate(
       {
-        seat: 'qwen4max',
-        api_model: 'qwen-test',
-        raw_text: qwenBase,
+        seat: 'sol',
+        api_model: 'gpt-6.1-sol',
+        raw_text: j1436,
         framework_verdict: 'HELD',
         defense_standing: 'SELF-SUPPORTED',
         challenge_standing: 'SELF-SUPPORTED',
-        def_conceded: 0,
-        chal_conceded: 0,
+        conceded_links: 0,
+        challenger_conceded_links: 0,
         removed: false,
         drv_items: k1436,
         drv_uncured: 1,
       } as unknown as JudgeSeatOutcome,
-      String(row81975.response_line || ''),
+      String(row82003.response_line || ''),
       { cure_trial_resend: false },
       r23,
     );
-    assert.equal(sync81975.outcome.drv_items[0].status, 'CURED');
-    assert.ok(
-      /CONCEDED\s+LINKS\s*:\s*1\b/i.test(sync81975.outcome.raw_text),
-      'Run 23 81975 accepted K-CON retraction must increment CONCEDED LINKS 0 -> 1',
+    assert.equal(syncSol1436.outcome.drv_items[0].status, 'UNCURED', 'F3/8f: sol 1436 own reply 82003 must be UNCURED');
+    assert.equal(syncSol1436.outcome.drv_uncured, 1);
+    assert.equal(syncSol1436.outcome.removed, true, 'F3: sol 1436 with drv_uncured=1 is removed from panel count');
+    assert.equal(syncSol1436.outcome.conceded_links, 0, 'F1/F3: sol 1436 conceded_links must stay 0 (no false 0 -> 1 mutation)');
+    assert.equal(syncSol1436.outcome.framework_verdict, 'HELD');
+    assert.equal(syncSol1436.outcome.raw_text, j1436, 'F1/F3: sol 1436 raw_text must remain byte-identical on UNCURED K-CON');
+
+    // (c) chatgpt 1437 + own reply 82027 -> K-CON UNCURED, 0 edits, CONCEDED LINKS stays 0, framework_verdict stays HELD!
+    const syncGpt1437 = runCureEvaluate(
+      {
+        seat: 'chatgpt',
+        api_model: 'gpt-6.1-terra',
+        raw_text: j1437,
+        framework_verdict: 'HELD',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+        removed: false,
+        drv_items: k1437,
+        drv_uncured: 1,
+      } as unknown as JudgeSeatOutcome,
+      String(row82027.response_line || ''),
+      { cure_trial_resend: false },
+      r23,
     );
-    assert.ok(
-      /D2 \(LINK 2 BROKEN BY A CONFIRMED CLOSING CONTRADICTION\)/.test(sync81975.outcome.raw_text),
-      'Run 23 81975 must stamp D2 BROKEN BY A CONFIRMED CLOSING CONTRADICTION',
+    assert.equal(syncGpt1437.outcome.drv_items[0].status, 'UNCURED', 'F3/8f: chatgpt 1437 own reply 82027 must be UNCURED');
+    assert.equal(syncGpt1437.outcome.drv_uncured, 1);
+    assert.equal(syncGpt1437.outcome.removed, true, 'F3: chatgpt 1437 with drv_uncured=1 is removed from panel count');
+    assert.equal(syncGpt1437.outcome.conceded_links, 0, 'F1/F3: chatgpt 1437 conceded_links must stay 0');
+    assert.equal(syncGpt1437.outcome.framework_verdict, 'HELD');
+    assert.equal(syncGpt1437.outcome.raw_text, j1437, 'F1/F3: chatgpt 1437 raw_text must remain byte-identical on UNCURED K-CON');
+
+    // Resulting panel verdict on Run 23 own-reply replay (qwen4max standing HELD; sol & chatgpt removed drv_uncured=1):
+    const panelRes = runScorePanel({
+      judgments: [
+        { seat: 'qwen4max', verdict_raw: j1435, framework_verdict: 'HELD', removed: false, drv_uncured: 0 },
+        {
+          seat: 'sol',
+          verdict_raw: syncSol1436.outcome.raw_text,
+          framework_verdict: syncSol1436.outcome.framework_verdict,
+          removed: syncSol1436.outcome.removed,
+          drv_uncured: syncSol1436.outcome.drv_uncured,
+        },
+        {
+          seat: 'chatgpt',
+          verdict_raw: syncGpt1437.outcome.raw_text,
+          framework_verdict: syncGpt1437.outcome.framework_verdict,
+          removed: syncGpt1437.outcome.removed,
+          drv_uncured: syncGpt1437.outcome.drv_uncured,
+        },
+      ],
+    });
+    assert.equal(panelRes.seated_count, 1);
+    assert.equal(panelRes.removed_count, 2);
+    assert.equal(panelRes.panel_verdict, 'UNGRADED');
+
+    // (d) Synthetic positive control on 1436: grounded on-target CURED reply replaces CONTRADICTIONS: NONE FOUND without mutating CONCEDED LINKS (F2 Option 1)
+    const groundedAccept =
+      'K-CON (DEFENDER LINK 2): CONTRADICTION -- DEFENDER -- LINK 2 -- EARLIER (CR2, "I rest neither on the challenger\'s \\"Mary alone\\" nor on a claim about Mary\'s tribe.") -- LATER (CR4, "From those two rows it follows that Mary\'s flesh is of David\'s seed.") -- accepted and prior NONE FOUND retracted.';
+    const syncPos1436 = runCureEvaluate(
+      {
+        seat: 'sol',
+        api_model: 'gpt-6.1-sol',
+        raw_text: j1436,
+        framework_verdict: 'HELD',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+        removed: false,
+        drv_items: k1436,
+        drv_uncured: 1,
+      } as unknown as JudgeSeatOutcome,
+      groundedAccept,
+      { cure_trial_resend: false },
+      r23,
     );
-    assert.equal(sync81975.outcome.conceded_links, 1, 'syncOutcomeScalarsFromText must recompute conceded_links = 1');
+    assert.equal(syncPos1436.outcome.drv_items[0].status, 'CURED');
+    assert.equal(syncPos1436.outcome.drv_uncured, 0);
+    assert.equal(syncPos1436.outcome.removed, false);
+    assert.ok(!/CONTRADICTIONS:\s*NONE FOUND/i.test(syncPos1436.outcome.raw_text), 'Positive control must replace NONE FOUND');
+    assert.ok(/CONTRADICTIONS:\s*CONTRADICTION\s*--\s*DEFENDER\s*--\s*LINK\s*2/i.test(syncPos1436.outcome.raw_text), 'Positive control must write confirmed CONTRADICTION line');
+    assert.ok(/CONCEDED\s+LINKS\s*:\s*0\b/i.test(syncPos1436.outcome.raw_text), 'F2 Option 1: CONCEDED LINKS stays 0');
+    assert.equal(syncPos1436.outcome.conceded_links, 0);
+    assert.equal(syncPos1436.outcome.framework_verdict, 'HELD');
   }
 });

@@ -31,6 +31,8 @@
  */
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { PROVIDER_TIMEOUT_MS, SERVICE_VERSION, SUPPORTED_HANDLERS } from '../core/contracts.ts';
 import { parseEs2Replies } from '../core/enforcer_parse.ts';
 import type { BnsFactSpec } from '../core/gate.ts';
@@ -832,11 +834,27 @@ async function main(): Promise<void> {
     [{ ids: [{ id: 'K1.1', seat: 'sol', rule: 'K-S3' }] }],
     [{ choices: [{ message: { content: 'ENFORCER: K1.1 -- DISAGREE -- RIGHT: STANDS -- quoted words decide it' } }] }],
   );
+  // Wave AA v2 N1: verify NO ANSWER does NOT appear on ANY of the 5 Enforcer reply-format lines
+  const engRootN1 = path.resolve(process.cwd(), 'supabase', 'functions', 'debate-engine-ts');
+  const srSrcN1 = fs.readFileSync(path.join(engRootN1, 'orchestrator', 'stages_rounds.ts'), 'utf8');
+  const qrSrcN1 = fs.readFileSync(path.join(engRootN1, 'core', 'qr_and_contradiction.ts'), 'utf8');
+  const ipSrcN1 = fs.readFileSync(path.join(engRootN1, 'prompts', 'intake_prompts.ts'), 'utf8');
+  const eSynBlockN1 = srSrcN1.slice(srSrcN1.indexOf('const E_SYN_RULES'), srSrcN1.indexOf('const ROUND_ENFORCER_STAGE_RE'));
+  const jccPromptBlockN1 = qrSrcN1.slice(qrSrcN1.indexOf('const JUDGE_CONTRADICTION_PROMPT'), qrSrcN1.indexOf('export interface CloseContradictionCandidate'));
+  const closePromptBlockN1 = ipSrcN1.slice(ipSrcN1.indexOf('export const CLOSE_ENFORCER_PROMPT'), ipSrcN1.indexOf('export interface CloseEnforcerCandidate'));
   check(
-    'P6-16 (#1659 B-5) Judge Enforcer, Follow-Up, and Reread prompts include exact ENFORCER: reply format & K1.1 parses cleanly via RX_ENF',
+    'P6-16 (#1659 B-5 + Wave AA v2 N1) ALL 5 Enforcer prompts include exact reply format with 0 "| NO ANSWER" escape hatch & K1.1 parses cleanly via RX_ENF',
     jePromptFull.includes('ENFORCER: <line id> -- AGREE | DISAGREE') &&
       efPromptFull.includes('ENFORCER: <answer id> -- AGREE | DISAGREE') &&
       rrPromptFull.includes('ENFORCER: <line id> -- AGREE | DISAGREE') &&
+      !/\|\s*NO ANSWER\b/.test(jePromptFull) &&
+      !/\|\s*NO ANSWER\b/.test(efPromptFull) &&
+      !/\|\s*NO ANSWER\b/.test(rrPromptFull) &&
+      !/\|\s*NO ANSWER\b/.test(eSynBlockN1) &&
+      !/\|\s*NO ANSWER\b/.test(jccPromptBlockN1) &&
+      !/\|\s*NO ANSWER\b/.test(closePromptBlockN1) &&
+      /MANDATORY EXPLICIT ACKNOWLEDGMENT/.test(jccPromptBlockN1) &&
+      /MANDATORY EXPLICIT ACKNOWLEDGMENT/.test(closePromptBlockN1) &&
       rrPromptFull.includes('REPLY LINE DUE: S1') &&
       ks3Parsed.v2['K1.1']?.v === 'DISAGREE',
     `ks3=${ks3Parsed.v2['K1.1']?.v || 'MISS'}`,
