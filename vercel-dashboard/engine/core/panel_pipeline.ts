@@ -2800,24 +2800,21 @@ export function syncPostSendBackJudgmentLines(
     }
   }
 
-  // 3c. Wave V v2 (Claude `BUG F2`): annotate remaining non-header prose lines that explicitly
-  //     assert a `pkgRCD`-spared premise is still counted/unexhibited (e.g. Run 18 `sol 1421`
-  //     `L21/70/104/121` and `chatgpt 1422` `L1/23/72`), idempotently, without mutating
-  //     `CONCEDED LINKS`, `CHALLENGER CONCEDED LINKS`, `STANDING`, `RULING`/`APPLIED`, `AUDIT`,
-  //     or lines referring solely to a premise that remains genuinely counted.
+  // 3c. Wave V v2/v3/v4 (Claude `BUG F2` + `DEF-WV2-1` + `DEF-WV3-3`): annotate remaining
+  //     non-header prose lines that explicitly assert a `pkgRCD`-spared premise is still
+  //     counted/unexhibited, idempotently, with ZERO unlabeled fallback:
+  //     - Every stamped line MUST explicitly anchor to the spared premise (`Premise <sp.pNum>`)
+  //       or its mapped link (`<D|C><linkNum>`, `P<k> (D<i> vs C<j>)`, or bracketed
+  //       `[CR/DR/R<n>, ... LINK <linkNum>]` parsed across the full line) with matching side.
+  //     - Enforces strict side matching (`defender` vs `challenger`) across BOTH premise-named
+  //       and link-named clauses so opposite-side lines are NEVER stamped.
   if (sparedPremises.size > 0) {
     const sparedList = [...sparedPremises.values()];
     const protectedLineRe =
       /^(?:(?:CHALLENGER\s+)?CONCEDED\s+LINKS|(?:DEFENSE|CHALLENGE)\s+STANDING|(?:[-\u2022]|\d+[.)])?\s*RULING\b|CLAIM\s*:|RECORD\s*:|RULE\s*:|APPLIED\b|CLAUSE\s*:|KEYSTONE\s*:|VERDICT\s*:|RESULT\s*:|\[AUDIT\b|CITATION\s+CHECK\s*:|TALLY\s+TOTAL\s*:|FINAL\s*:|POINTS\s+AT\s+ISSUE\b|ROUND\s+TALLY\b|(?:DEFENDER|CHALLENGER)\s*\|\s*(?:CR|DR)[1-4]\b)/i;
     const staleCountAssertionRe =
       /\b(?:(?:is|are|was|were)\s+(?:separately\s+|independently\s+)?counted(?:\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP))?|counted\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP)|remained\s+unexhibited|remains?\s+unexhibited|is\s+unexhibited)\b/i;
-    const narrowingOrUnxAssertionRe =
-      /\b(?:counted\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP)|(?:separately|independently)\s+counted|remained\s+unexhibited|remains?\s+unexhibited|is\s+unexhibited)\b/i;
 
-    // Wave V v3 (`DEF-WV2-1`): evaluate `staleCountAssertionRe` clause-by-clause so a line pairing
-    // a still-counted premise in clause 1 with an already-spared premise in clause 2 (e.g.
-    // `CONTRADICTIONS: Premise 1 is counted under CONCEDED (stated); Premise 5 is spared.`)
-    // NEVER cross-matches `Premise 5` onto clause 1's `is counted` assertion.
     const clauseSplitRe =
       /(?:[.;]|--|\u2014|\u2013|\s+(?:but|while|whereas|although|though)\s+|\s+and\s+(?=(?:its|the|premise|link|[dc]\d+|that)\b))/i;
     const negatedCountRe =
@@ -2830,26 +2827,80 @@ export function syncPostSendBackJudgmentLines(
       if (protectedLineRe.test(clean)) continue;
       if (!staleCountAssertionRe.test(clean)) continue;
 
-      const lineHeadMatch = clean.match(/^(?:P\d+\s*\([^)]+\)|ANSWER\s+CHECK\s*:[^-\n]{0,120})/i);
-      const lineHead = lineHeadMatch ? lineHeadMatch[0] : '';
+      // Parse full-line bracketed `[CR/DR/R<n>, ... LINK <k>]` tags (without stopping at `-`)
+      // and `P<n> (D<i> vs C<j>)` line headers cleanly.
+      const bracketLinks: Array<{ side: 'DEFENDER' | 'CHALLENGER' | null; linkNum: number }> = [];
+      for (const bm of clean.matchAll(/\[\s*(CR|DR|R)[1-4][^\]\n]*?\bLINK\s+(\d+)\b[^\]]*\]/gi)) {
+        const rp = bm[1].toUpperCase();
+        bracketLinks.push({
+          side: rp === 'CR' ? 'DEFENDER' : rp === 'DR' ? 'CHALLENGER' : null,
+          linkNum: Number(bm[2]),
+        });
+      }
+      const pointHeadM = clean.match(/^P\d+\s*\(\s*(D\d+)\s+vs\.?\s+(C\d+)\s*\)/i);
+      const headDefLink = pointHeadM ? pointHeadM[1].toUpperCase() : null;
+      const headChalLink = pointHeadM ? pointHeadM[2].toUpperCase() : null;
+
       const clauses = clean
         .split(clauseSplitRe)
         .map(c => c.trim())
         .filter(Boolean);
 
       const matchedLabels: string[] = [];
-      for (const cl of clauses) {
+      for (let ci = 0; ci < clauses.length; ci++) {
+        const cl = clauses[ci];
         if (!staleCountAssertionRe.test(cl)) continue;
         if (negatedCountRe.test(cl)) continue;
 
+        const prevCl = ci > 0 ? clauses[ci - 1] : '';
+        const anaphoricPrev = /^(?:that|it|this|which)\b/i.test(cl) ? prevCl : '';
         const clPremNums = [...cl.matchAll(/\bPremise\s+(\d+)\b/gi)].map(m => Number(m[1]));
-        const clLinks = [...cl.matchAll(/\b(?:LINK\s+(\d+)|([DC]\d+))\b/gi)];
 
         for (const sp of sparedList) {
           const stillCountedSet = sp.side === 'DEFENDER' ? defCounted : chalCounted;
           if (stillCountedSet && stillCountedSet.has(sp.pNum)) continue;
 
           const sidePrefix = sp.side === 'DEFENDER' ? 'D' : 'C';
+          const oppPrefix = sp.side === 'CHALLENGER' ? 'D' : 'C';
+          const oppWord = sp.side === 'CHALLENGER' ? 'defender' : 'challenger';
+          const ownWord = sp.side === 'CHALLENGER' ? 'challenger' : 'defender';
+          const oppSideRe = new RegExp(`\\b${oppWord}(?:'s|-listed|\\s+listed)?\\b`, 'i');
+          const ownSideRe = new RegExp(`\\b${ownWord}(?:'s|-listed|\\s+listed)?\\b`, 'i');
+          const oppLinkRe = new RegExp(`\\b${oppPrefix}\\d+\\b`, 'i');
+          const ownLinkRe = new RegExp(`\\b${sidePrefix}\\d+\\b`, 'i');
+          const explicitOppPremRe = new RegExp(
+            `\\b${oppWord}(?:'s|-listed|\\s+listed)?\\s+(?:premise|link|answer)\\b`,
+            'i',
+          );
+
+          // Strict side guard (`DEF-WV3-3` + `DEF-WV4-1(a)`): if the asserting clause (or its
+          // anaphoric antecedent / subject prefix) explicitly names the OPPOSITE side word or
+          // opposite-side link (`D<n>` vs `C<n>`) without naming this spared premise's own side
+          // word or link, skip so `P5 (D5 vs C5): ... BASIS: D5 remains unexhibited` is NEVER stamped!
+          const sideContext = anaphoricPrev ? `${anaphoricPrev} ${cl}` : cl;
+          if (explicitOppPremRe.test(sideContext)) continue;
+          if (oppSideRe.test(cl) && !ownSideRe.test(cl)) continue;
+          if (oppLinkRe.test(cl) && !ownSideRe.test(cl) && !ownLinkRe.test(cl)) continue;
+          if (
+            anaphoricPrev &&
+            oppLinkRe.test(anaphoricPrev) &&
+            !ownSideRe.test(anaphoricPrev) &&
+            !ownLinkRe.test(anaphoricPrev) &&
+            !ownSideRe.test(cl) &&
+            !ownLinkRe.test(cl)
+          ) {
+            continue;
+          }
+          if (
+            clPremNums.length > 0 &&
+            !ownSideRe.test(cl) &&
+            oppSideRe.test(prevCl) &&
+            !ownSideRe.test(prevCl)
+          ) {
+            continue;
+          }
+
+          // Case 1: Clause explicitly names one or more `Premise <k>` numbers.
           if (clPremNums.length > 0) {
             if (clPremNums.includes(sp.pNum)) {
               const lbl = `Premise ${sp.pNum}`;
@@ -2858,22 +2909,49 @@ export function syncPostSendBackJudgmentLines(
             continue;
           }
 
-          const targetLinkRe = new RegExp(`\\b(?:LINK\\s+${sp.pNum}|${sidePrefix}${sp.pNum})\\b`, 'i');
-          const resolvedLinkRe = sp.linkId ? new RegExp(`\\b${sp.linkId}\\b`, 'i') : null;
-          const matchesTargetLink = (s: string): boolean =>
-            targetLinkRe.test(s) || Boolean(resolvedLinkRe && resolvedLinkRe.test(s));
+          // Case 2: Clause explicitly names the spared premise's mapped link (`<D|C><k>` / `LINK <k>`),
+          //         anaphorically continues a preceding clause naming that link (`The C5 narrowing ...; that is counted`),
+          //         or sits on a line anchored to that exact link via `[CR/DR/R<n>, ... LINK <k>]` or `P<n> (D<i> vs C<j>)`.
+          const targetLinkNum = sp.linkId ? Number(sp.linkId.replace(/^[DC]/i, '')) : sp.pNum;
+          const targetLinkId = sp.linkId ? sp.linkId.toUpperCase() : `${sidePrefix}${sp.pNum}`;
+          const targetLinkRe = new RegExp(`\\b(?:LINK\\s+${targetLinkNum}|${targetLinkId})\\b`, 'i');
+          const sameSideAnyLinkRe = new RegExp(`\\b(?:LINK\\s+\\d+|${sidePrefix}\\d+)\\b`, 'gi');
 
-          const clauseLinkMatch = matchesTargetLink(cl);
-          const clauseNamesOnlyOtherLink = clLinks.length > 0 && !clauseLinkMatch;
-          if (clauseNamesOnlyOtherLink) continue;
-
-          const headLinkMatch = Boolean(lineHead) && matchesTargetLink(lineHead);
-          const sideHintPresent =
+          // Strip bracketed `[CR/DR/R<n>, ...]` tags before testing bare `LINK <k>` on `cl` so an
+          // opposite-side `[CR3, LINK 5]` tag inside `cl` never masquerades as Challenger `LINK 5`.
+          const clNoBracket = cl.replace(/\[\s*(?:CR|DR|R)[1-4][^\]\n]*\]/gi, ' ');
+          const clOppBracketRe =
             sp.side === 'CHALLENGER'
-              ? !/\bdefender(?:'s)?\s+(?:premise|answer|link)\s+(?:is|was|remained)\s+(?:counted|unexhibited)\b/i.test(cl)
-              : !/\bchallenger(?:'s)?\s+(?:premise|answer|link)\s+(?:is|was|remained)\s+(?:counted|unexhibited)\b/i.test(cl);
+              ? /\[\s*CR[1-4][^\]\n]*\bLINK\s+\d+\b[^\]]*\]/i
+              : /\[\s*DR[1-4][^\]\n]*\bLINK\s+\d+\b[^\]]*\]/i;
+          if (clOppBracketRe.test(cl) && !ownSideRe.test(clNoBracket) && !targetLinkRe.test(clNoBracket)) {
+            continue;
+          }
 
-          if (clauseLinkMatch || headLinkMatch || (narrowingOrUnxAssertionRe.test(cl) && sideHintPresent)) {
+          const clSameSideLinks = [...clNoBracket.matchAll(sameSideAnyLinkRe)];
+          const clauseLinkMatch = targetLinkRe.test(clNoBracket);
+          if (clSameSideLinks.length > 0 && !clauseLinkMatch) continue;
+
+          const anaphoricPrevNoBracket = anaphoricPrev.replace(/\[\s*(?:CR|DR|R)[1-4][^\]\n]*\]/gi, ' ');
+          const anaphoricLinkMatch =
+            Boolean(anaphoricPrev) &&
+            targetLinkRe.test(anaphoricPrevNoBracket) &&
+            !(oppSideRe.test(anaphoricPrev) && !ownSideRe.test(anaphoricPrev));
+
+          const bracketLinkMatch = bracketLinks.some(
+            b =>
+              b.linkNum === targetLinkNum &&
+              (b.side === null || b.side === sp.side),
+          );
+          // `DEF-WV4-1(b)`: only let an opposite-side bracket tag elsewhere on the line block stamping
+          // when the asserting clause itself does NOT explicitly name the spared side's target link!
+          const bracketHasOnlyOtherLink = bracketLinks.length > 0 && !bracketLinkMatch;
+          if (bracketHasOnlyOtherLink && !clauseLinkMatch && !anaphoricLinkMatch) continue;
+
+          const pointHeadLink = sp.side === 'DEFENDER' ? headDefLink : headChalLink;
+          const pointHeadMatch = Boolean(pointHeadLink && pointHeadLink === targetLinkId);
+
+          if (clauseLinkMatch || anaphoricLinkMatch || bracketLinkMatch || pointHeadMatch) {
             const lbl = `Premise ${sp.pNum}`;
             if (!matchedLabels.includes(lbl)) matchedLabels.push(lbl);
           }

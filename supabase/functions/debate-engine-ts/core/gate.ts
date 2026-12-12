@@ -19,6 +19,7 @@ import {
   type ParsedReplyEntry,
   type SendBackItemSpec,
 } from './sendback.ts';
+import { allUnexhibitedSegmentsSatisfyNarrowingRule } from './panel_cure_audit.ts';
 
 export interface KjvVerseRow {
   book: string;
@@ -1809,6 +1810,12 @@ export function eLayGateCure2024(
   if (kind === 'ADVERSE-PREM') {
     if (!/\bUNEXHIBITED\b/i.test(to)) {
       return { cured: true, why: 'E-LAY ADVERSE-PREM cured: spared unlayered UNEXHIBITED premise(s)' };
+    }
+    if (allUnexhibitedSegmentsSatisfyNarrowingRule(to, whyPart)) {
+      return {
+        cured: true,
+        why: 'E-LAY ADVERSE-PREM cured via narrowing-rule quote test (NARROWING (1)/(2)/(3))',
+      };
     }
     const r4 = gateLayLyr4(combined, opts?.kjvMap);
     return {

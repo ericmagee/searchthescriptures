@@ -37,10 +37,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SERVICE_VERSION } from '../core/contracts.ts';
+import { eLayGateCure2024 } from '../core/gate.ts';
 import {
   buildCloseRoundInlineNotes,
   extractNormalizedVerseRefs,
 } from '../core/panel_artifacts.ts';
+import {
+  allUnexhibitedSegmentsSatisfyNarrowingRule,
+  scanPkgLayFourLayerProof,
+} from '../core/panel_cure_audit.ts';
 import {
   auditCloseNewVerses,
   auditLayerFormTelemetry,
@@ -513,7 +518,13 @@ test('WV-6: {{OGRB_D}} harvests Challenger R1-R3 withdrawals/grants into D4 only
 // WV-7: Claude `BUG F1` (Symmetric Narrowing-Rule Exception in RULE E-PREM & Send-Back Header)
 // ============================================================================
 
-test('WV-7: BUG F1 adds symmetric narrowing-rule exception to BOTH JUDGE_ENFORCER_RULES (RULE E-PREM) and buildSendBackUserPrompt header', () => {
+test('WV-7: BUG F1 + DEF-WV3-1 adds symmetric narrowing-rule exception to RULE COMMITMENT ENFORCEMENT (2), RULE E-PREM, and buildSendBackUserPrompt header', () => {
+  assert.ok(
+    JUDGE_ENFORCER_RULES.includes(
+      ', except a premise counted under NARROWING (1), (2) or (3), which RULE E-PREM\'s narrowing exception governs.',
+    ),
+    'DEF-WV3-1 exact W4/W1 exception clause must stand in RULE COMMITMENT ENFORCEMENT point (2)',
+  );
   assert.ok(JUDGE_ENFORCER_RULES.includes('EXCEPTION FOR NARROWING-RULE COUNTS (either side alike):'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('NARROWING (1) LOAD-BEARING DROP'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('NARROWING (2) STILL-ASSERT'));
@@ -589,6 +600,33 @@ test('WV-8: BUG F5 strips quoted opponent grant lines (incl. nested quotes & ## 
   ].join('\n');
   const c4pSmuggled = auditChallengerCloseC4P({ DR1: dr1, CR3: cr3, DR4: dr4SmuggledInSupports });
   assert.deepEqual(c4pSmuggled.new_verses, ['Micah 5:2'], 'new verse smuggled in SUPPORTS must still fire C4P');
+
+  // Wave V v4 (`DEF-WV3-4` / Claude W1 exact smuggling probe): trailing commentary + second quote after
+  // the first balanced grant quote MUST stay intact so smuggled `Luke 2:52` IS caught by C4P!
+  const dr4W1Smuggle =
+    'G3 [DR3] "I grant the meaning." So Luke 2:52 "increased in wisdom and stature" pins it.';
+  const strippedW1 = stripCloseRoundOpponentGrantQuotes(dr4W1Smuggle);
+  assert.ok(strippedW1.includes('Luke 2:52'), `DEF-WV3-4: trailing Luke 2:52 must survive stripping; got: ${strippedW1}`);
+  const c4pW1 = auditChallengerCloseC4P({ DR1: dr1, CR3: cr3, DR4: dr4W1Smuggle });
+  assert.deepEqual(c4pW1.new_verses, ['Luke 2:52'], 'DEF-WV3-4: smuggled Luke 2:52 must fire C4P');
+  const noteCW1 = buildCloseRoundInlineNotes({ DR1: dr1, CR3: cr3, DR4: dr4W1Smuggle }, 'C');
+  assert.ok(noteCW1.includes('CLOSE-ROUND PRESS CHECK') && noteCW1.includes('Luke 2:52'));
+
+  // Nested quote inside grant followed by smuggled verse in trailing commentary + quote
+  const dr4NestedThenSmuggle =
+    'G5 [CR3] "He said "the throne" at 1 Kings 8:19." And Micah 5:2 "Beth-lehem" proves it.';
+  const c4pNestedSmuggle = auditChallengerCloseC4P({ DR1: dr1, CR3: cr3, DR4: dr4NestedThenSmuggle });
+  assert.deepEqual(c4pNestedSmuggle.new_verses, ['Micah 5:2']);
+
+  // Wave V v5 (`DEF-WV4-3`): bold Markdown grant tag (`**G3 [DR3]:**`) must strip the quoted
+  // opponent grant (`Matthew 1:18`) while keeping trailing smuggled `Luke 2:52` intact!
+  const dr4BoldGrantSmuggle =
+    '**G3 [DR3]:** "I grant Matthew 1:18." So Luke 2:52 "increased" pins it.';
+  const strippedBold = stripCloseRoundOpponentGrantQuotes(dr4BoldGrantSmuggle);
+  assert.ok(!strippedBold.includes('Matthew 1:18'), `DEF-WV4-3: bold grant quote must be stripped; got: ${strippedBold}`);
+  assert.ok(strippedBold.includes('Luke 2:52'), `DEF-WV4-3: trailing Luke 2:52 must survive; got: ${strippedBold}`);
+  const c4pBold = auditChallengerCloseC4P({ DR1: dr1, CR3: cr3, DR4: dr4BoldGrantSmuggle });
+  assert.deepEqual(c4pBold.new_verses, ['Luke 2:52']);
 });
 
 // ============================================================================
@@ -630,13 +668,11 @@ test('WV-9: BUG F2 annotates stale non-header counted/unexhibited prose for pkgR
   // Premise 5 RULING card flipped cleanly to SPARED (pkgRCD)
   assert.ok(lines1.some(l => /^RULING -- Challenger Premise 5 -- SPARED \(pkgRCD\)/.test(l)));
 
-  // All 5 stale non-header prose lines annotated with `[superseded -- Premise 5 SPARED (pkgRCD)]`
+  // Explicitly-anchored stale non-header prose lines annotated with `[superseded -- Premise 5 SPARED (pkgRCD)]`
   for (const prefix of [
-    'HELD. The defender keeps its chain',
     'CONTRADICTIONS: NONE FOUND',
     'ANSWER CHECK: Numbers 1:18',
     'P7 (D6 vs C5): SPLIT',
-    'WITHDRAWAL CHECK: Challenger G14',
   ]) {
     const ln = lines1.find(l => l.startsWith(prefix));
     assert.ok(ln, `missing line starting with ${prefix}`);
@@ -646,18 +682,20 @@ test('WV-9: BUG F2 annotates stale non-header counted/unexhibited prose for pkgR
     );
   }
 
-  // Protected headers, cards, AUDIT, and STILL-COUNTED Premise 1 lines MUST NOT be mutated!
+  // Protected headers, cards, AUDIT, STILL-COUNTED Premise 1 lines, AND unlabeled prose lines (ZERO unlabeled fallback!) MUST NOT be stamped!
   for (const prefix of [
+    'HELD. The defender keeps its chain',
     'CONCEDED LINKS: 0',
     'CHALLENGER CONCEDED LINKS: 1',
     'RULING -- Challenger Premise 1 -- CONCEDED (stated)',
     'CHALLENGER | DR4 | "C1 stays CONCEDED."',
     'WITHDRAWAL CHECK: Challenger G4-G5 -- CONCEDED; Premise 1 is counted.',
+    'WITHDRAWAL CHECK: Challenger G14 -- REASSERTED IN DR3.',
     '[AUDIT v61:',
   ]) {
     const ln = lines1.find(l => l.startsWith(prefix));
-    assert.ok(ln, `missing protected line ${prefix}`);
-    assert.ok(!ln!.includes('[superseded'), `protected/still-counted line must NOT be stamped: ${ln}`);
+    assert.ok(ln, `missing protected/unlabeled line ${prefix}`);
+    assert.ok(!ln!.includes('[superseded'), `protected/still-counted/unlabeled line must NOT be stamped: ${ln}`);
   }
 
   // Strict idempotency: a second pass produces byte-identical output and 0 additional updates
@@ -666,19 +704,175 @@ test('WV-9: BUG F2 annotates stale non-header counted/unexhibited prose for pkgR
   });
   assert.equal(pass2.text, pass1.text, 'BUG F2 annotation must be strictly idempotent across re-runs');
 
-  // Wave V v3 (`DEF-WV2-1` regression): already-clean lines naming a still-counted Premise 1
-  // alongside an already-spared Premise 5 MUST receive 0 stamps!
-  const defWv21Clean = [
-    'CHALLENGER CONCEDED LINKS: 1 -- Premise 1: CONCEDED (stated).',
+  // Wave V v3 (`DEF-WV2-1`) + Wave V v4 (`DEF-WV3-3` Claude W1 probes (a), (b), (c) + wrong-side Premise 5):
+  // ZERO false stamps when challenger Premise 5 is SPARED (pkgRCD) while Premise 3 is still counted UNEXHIBITED!
+  const defWv33Probes = [
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 3: UNEXHIBITED (no footing).',
     'RULING -- Challenger Premise 5 -- SPARED (pkgRCD)',
     'CONTRADICTIONS: Premise 1 is counted under CONCEDED (stated); Premise 5 is spared.',
     'WITHDRAWAL CHECK: Premise 5 is spared; Premise 1 is counted.',
     'WITHDRAWAL CHECK: Premise 1 is counted under CONCEDED (stated) and Premise 5 is not counted.',
+    // W1 probe (a): unlabeled line about still-counted Premise 3
+    'NOTE: The challenger inference on the angel announcement remained unexhibited.',
+    // W1 probe (b): ANSWER CHECK with `[DR3, LINK 2]` after `--` (different link from spared Premise 5)
+    'ANSWER CHECK: Luke 1:27 -- [DR3, LINK 2] -- FAILS -- the answer remains unexhibited.',
+    // W1 probe (c): wrong-side defender premise line
+    'NOTE: the defender premise on the loins remained unexhibited.',
+    // Wrong-side explicit Premise 5 line
+    'CONTRADICTIONS: defender Premise 5 is counted under STILL-ASSERT.',
+    'ANSWER CHECK: Matthew 1:20 -- [CR3, LINK 5] -- FAILS -- the step is counted under STILL-ASSERT.',
+    // Wave V v5 (`DEF-WV4-1(a)`): opposite-side link token `D5` on standard `P5 (D5 vs C5)` tally line MUST NOT be stamped!
+    'P5 (D5 vs C5): CHALLENGER -- BASIS: D5 remains unexhibited under the record.',
+    'P5 (D5 vs C5): SPLIT -- [CR3, LINK 5] is counted under STILL-ASSERT.',
   ].join('\n');
-  const defWv21Res = syncPostSendBackJudgmentLines(defWv21Clean, {
+  const defWv33Res = syncPostSendBackJudgmentLines(defWv33Probes, {
     movedConcededSides: ['CHALLENGER'],
   });
-  for (const ln of defWv21Res.text.split('\n')) {
-    assert.ok(!ln.includes('[superseded'), `DEF-WV2-1 clean line must NOT be stamped: ${ln}`);
+  for (const ln of defWv33Res.text.split('\n')) {
+    assert.ok(!ln.includes('[superseded'), `DEF-WV2-1/DEF-WV3-3/DEF-WV4-1(a) probe line must NOT be stamped: ${ln}`);
   }
+
+  // Wave V v5 (`DEF-WV4-1(b)`): opposite-side bracket tag earlier on the same line MUST NOT suppress
+  // an explicit spared-side `Challenger C5 is counted` clause!
+  const defWv41bProbe = [
+    'CHALLENGER CONCEDED LINKS: 0 -- Premises 1-6 are spared.',
+    'RULING -- Challenger Premise 5 -- SPARED (pkgRCD)',
+    'P5 (D5 vs C5): SPLIT -- Defender [CR3, LINK 5] stands; Challenger C5 is counted under STILL-ASSERT.',
+  ].join('\n');
+  const defWv41bRes = syncPostSendBackJudgmentLines(defWv41bProbe, {
+    movedConcededSides: ['CHALLENGER'],
+  });
+  const p5Line = defWv41bRes.text.split('\n').find(l => l.startsWith('P5 (D5 vs C5): SPLIT'));
+  assert.ok(
+    p5Line && p5Line.includes('[superseded -- Premise 5 SPARED (pkgRCD)]'),
+    `DEF-WV4-1(b): explicit Challenger C5 clause must be stamped despite earlier [CR3, LINK 5]; got: ${p5Line}`,
+  );
+});
+
+// ============================================================================
+// WV-10: Claude `DEF-WV3-2` (`E-LAY ADVERSE-PREM` + `eLayGateCure2024` Narrowing Exemption)
+// ============================================================================
+
+test('WV-10: DEF-WV3-2 exempts valid narrowing-rule UNEXHIBITED counts in LIVE E-LAY ADVERSE-PREM and eLayGateCure2024 while still enforcing [L1]-[L4] on ordinary/unquoted UNEXHIBITED', () => {
+  // Run 18 `sol` (1421)-style pre-sendback STILL-ASSERT UNEXHIBITED count (with quoted dropped & kept words)
+  const solStillAssertJudgment = [
+    'VERDICT: HELD',
+    'CONCEDED LINKS: 0 -- Premises 1-6 are spared.',
+    'CHALLENGER CONCEDED LINKS: 2 -- Premise 1: CONCEDED (stated), "I withdraw the Mary\'s-line inference." Premise 5: UNEXHIBITED (STILL-ASSERT) -- dropped "It was the supposition of the legal father\'s house, not a claim of begetting" yet kept "Luke 3:23 gives the son\'s place in it as one deemed."',
+    'RULING -- Challenger Premise 5 -- UNEXHIBITED (STILL-ASSERT; Commitment 2)',
+    'NAMED BY: "I drop the sentence \'It was the supposition of the legal father\'s house, not a claim of begetting\' as an answer to Numbers 1:18." and "It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed." ([DR3])',
+  ].join('\n');
+
+  const findingsSol = scanPkgLayFourLayerProof(solStillAssertJudgment, new Map(), null);
+  assert.equal(
+    findingsSol.filter(f => f.kind === 'ADVERSE-PREM').length,
+    0,
+    `valid STILL-ASSERT UNEXHIBITED must NOT trigger E-LAY ADVERSE-PREM; got ${JSON.stringify(findingsSol)}`,
+  );
+
+  // Exact Run 18 `sol` pre-send-back ROW 80131 line (contains `(STILL-ASSERT; Commitment 2)` semicolon
+  // inside parentheses AND `"## LINK 1: CONCEDED"` inside quotes): MUST pass with 0 ADVERSE-PREM findings!
+  const run18SolRow80131 =
+    'CHALLENGER CONCEDED LINKS: 2 -- Premise 1: CONCEDED (stated), challenger G4-G5 [DR3], "## LINK 1: CONCEDED" and "I withdraw the Mary\'s-line inference." Premise 5: UNEXHIBITED (STILL-ASSERT; Commitment 2), because DR3 drops "It was the supposition of the legal father\'s house, not a claim of begetting" as an answer to Numbers 1:18, but its retained answer says "It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed." This reinstates the supposed-house substitution rather than merely identifying a public enrollment. Premises 2, 3, 4, and 6 are spared. For C4\'s narrowing, the position is [DR1] "The standard reading is that Jesus was begotten in Mary by the Holy Ghost and that Joseph did not beget him." The kept words "Luke gives Joseph\'s sonship as supposed", joined to its retained conception argument, carry that position without requiring two fatherhoods to exclude each other; dropping "corrects" is therefore not counted. C5 is counted for its actual retained step, not for conceding that its opponent\'s conclusion is true.';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(run18SolRow80131), true);
+  assert.equal(
+    scanPkgLayFourLayerProof(run18SolRow80131, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    0,
+    'exact Run 18 sol ROW 80131 STILL-ASSERT line must NOT trigger E-LAY ADVERSE-PREM',
+  );
+
+  // `eLayGateCure2024` accepts a narrowing-rule CHANGE TO with quotes (including Run 18 sol ROW 80131)
+  const gateCureStillAssert = eLayGateCure2024(
+    { gid: 'G1', key: 'LAYERS', lines: [run18SolRow80131], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
+    {
+      ans: 'CHANGE',
+      to: run18SolRow80131,
+      why: 'Narrowing (2) STILL-ASSERT proven by the challenger\'s own [DR3] quotes.',
+    },
+  );
+  assert.equal(gateCureStillAssert.cured, true, `expected cured=true, got ${JSON.stringify(gateCureStillAssert)}`);
+
+  // OUTSIDE APPEAL (NARROWING (3)) also accepted with quote
+  const outsideAppealJudgment =
+    'CONCEDED LINKS: 1 -- Premise 3: UNEXHIBITED (NARROWING (3) OUTSIDE APPEAL) -- rests on "the standard reading" naming no row in the record.';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(outsideAppealJudgment), true);
+  assert.equal(
+    scanPkgLayFourLayerProof(outsideAppealJudgment, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    0,
+  );
+
+  // Exact Run 18 `chatgpt` pre-send-back ROW 80179 (bare unquoted `still-assert` on Premise 5 followed
+  // by an unrelated quote for Premise 4): MUST STILL FAIL E-LAY ADVERSE-PREM & eLayGateCure2024!
+  const run18ChatgptRow80179 =
+    'CHALLENGER CONCEDED LINKS: 2 -- Premise 1: CONCEDED (stated), challenger grants G4-G5; Premise 5: UNEXHIBITED, still-assert and unanswered Hebrews 7:14 press. Premises 2, 3, 4 and 6 are spared. For premise 4 the position was "Jesus was begotten in Mary by the Holy Ghost and that Joseph did not beget him"; the retained conception and origin arguments can carry that position without the dropped claim that the two fathers cannot stand in one scene.';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(run18ChatgptRow80179), false);
+  assert.equal(
+    scanPkgLayFourLayerProof(run18ChatgptRow80179, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    1,
+    'exact Run 18 chatgpt ROW 80179 unquoted still-assert on Premise 5 must still fire ADVERSE-PREM',
+  );
+  const gateFailChatgpt80179 = eLayGateCure2024(
+    { gid: 'G1', key: 'LAYERS', lines: [run18ChatgptRow80179], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
+    { ans: 'CHANGE', to: run18ChatgptRow80179, why: 'No narrowing quotes for Premise 5.' },
+  );
+  assert.equal(gateFailChatgpt80179.cured, false);
+
+  // Negative control 1: ordinary non-narrowing UNEXHIBITED lacking [L1]-[L4] MUST STILL FAIL E-LAY ADVERSE-PREM & Gate!
+  const ordinaryUnxJudgment =
+    'CONCEDED LINKS: 1 -- Premise 2: UNEXHIBITED -- the defender failed to prove Joseph knew Mary within the espousal.';
+  const findingsOrd = scanPkgLayFourLayerProof(ordinaryUnxJudgment, new Map(), null);
+  assert.equal(
+    findingsOrd.filter(f => f.kind === 'ADVERSE-PREM').length,
+    1,
+    'ordinary non-narrowing UNEXHIBITED without [L1]-[L4] must still fire ADVERSE-PREM',
+  );
+  const gateFailOrd = eLayGateCure2024(
+    { gid: 'G1', key: 'LAYERS', lines: [ordinaryUnxJudgment], lay: { kind: 'ADVERSE-PREM', link: 'CONCEDED LINKS' } },
+    { ans: 'CHANGE', to: ordinaryUnxJudgment, why: 'No four-layer proof given.' },
+  );
+  assert.equal(gateFailOrd.cured, false, 'ordinary UNEXHIBITED without [L1]-[L4] must fail eLayGateCure2024');
+
+  // Negative control 2: bare unquoted STILL-ASSERT label (0 record quotes) MUST STILL FAIL!
+  const bareUnquotedNarrow =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (STILL-ASSERT) -- still asserts it without footing.';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(bareUnquotedNarrow), false);
+  assert.equal(
+    scanPkgLayFourLayerProof(bareUnquotedNarrow, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    1,
+  );
+  const gateFailBare = eLayGateCure2024(
+    { gid: 'G1', key: 'LAYERS', lines: [bareUnquotedNarrow], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
+    { ans: 'CHANGE', to: bareUnquotedNarrow, why: 'Unquoted bare claim.' },
+  );
+  assert.equal(gateFailBare.cured, false);
+
+  // Wave V v5 (`DEF-WV4-2(a)` & `(b)`): mid-sentence self-mention (`in [DR4] Premise 5 re-asserted "..."`)
+  // and post-semicolon quote explanation (`... (NARROWING (2) STILL-ASSERT); [DR2] dropped "..." and [DR4] re-asserted "..."`)
+  // MUST NOT split Premise 5's narrowing proof or trigger LIVE E-LAY ADVERSE-PREM!
+  const defWv42aMidMention =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT) -- in [DR2] Challenger dropped "no man could beget him" and in [DR4] Premise 5 re-asserted "virgin without a man".';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(defWv42aMidMention), true);
+  assert.equal(
+    scanPkgLayFourLayerProof(defWv42aMidMention, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    0,
+    'DEF-WV4-2(a): mid-sentence Premise 5 self-mention must not split narrowing proof',
+  );
+
+  const defWv42bSemicolonProof =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT); [DR2] dropped "no man could beget him" and [DR4] re-asserted "virgin without a man".';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(defWv42bSemicolonProof), true);
+  assert.equal(
+    scanPkgLayFourLayerProof(defWv42bSemicolonProof, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    0,
+    'DEF-WV4-2(b): post-semicolon narrowing proof must stay attached to Premise 5',
+  );
+
+  // Negative control 3: mixed line (Premise 3 ordinary UNEXHIBITED + Premise 5 valid STILL-ASSERT) MUST STILL FAIL!
+  const mixedJudgment =
+    'CHALLENGER CONCEDED LINKS: 2 -- Premise 3: UNEXHIBITED -- no support shown. Premise 5: UNEXHIBITED (STILL-ASSERT) -- dropped "supposition of the house" and kept "gives the son\'s place in it as one deemed."';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(mixedJudgment), false);
+  assert.equal(
+    scanPkgLayFourLayerProof(mixedJudgment, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    1,
+  );
 });

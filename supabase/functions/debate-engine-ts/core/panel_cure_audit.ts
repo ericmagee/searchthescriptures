@@ -2219,6 +2219,135 @@ function layLyr4(
   return { ok: !f.length, why: f.join('; ') };
 }
 
+const NARROWING_RULE_CITE_RE =
+  /\b(?:NARROWING\s*\(\s*[123]\s*\)|LOAD-BEARING\s+DROP|STILL-ASSERT|OUTSIDE\s+APPEAL)\b/i;
+
+function hasValidNarrowingRuleQuoteTest(text: string): boolean {
+  const s = String(text || '');
+  if (!NARROWING_RULE_CITE_RE.test(s)) return false;
+  const dqSpans = [...s.matchAll(/["\u201c]([^"\u201d\n]{3,})["\u201d]/g)]
+    .map(m => m[1].trim())
+    .filter(q => q.split(/\s+/).filter(Boolean).length >= 2 || q.length >= 6);
+  const sqSpans = [...s.matchAll(/(?:^|[\s(])'([^'\n]{4,})'/g)]
+    .map(m => m[1].trim())
+    .filter(q => q.split(/\s+/).filter(Boolean).length >= 2 || q.length >= 6);
+  const quotes = [...dqSpans, ...sqSpans];
+  if (quotes.length === 0) return false;
+
+  const isOutsideAppeal = /\b(?:NARROWING\s*\(\s*3\s*\)|OUTSIDE\s+APPEAL)\b/i.test(s);
+  if (isOutsideAppeal) {
+    return true;
+  }
+  // NARROWING (1) LOAD-BEARING DROP requires R1 Position + dropped/kept quotes;
+  // NARROWING (2) STILL-ASSERT requires dropped + kept/close re-asserted quotes (>= 2 record quotes).
+  return quotes.length >= 2;
+}
+
+function splitConcededSegments(lineBody: string): string[] {
+  const s = String(lineBody || '');
+  const out: string[] = [];
+  let start = 0;
+  let parenDepth = 0;
+  let inDq = false;
+  let inCurlyDq = false;
+  // `DEF-WV4-2`: split at `;` or sentence/delimiter boundary ONLY when the next token begins a
+  // genuinely new premise/link/spared clause (NOT a mid-sentence self-mention like
+  // `in [DR4] Premise 5 re-asserted "..."` and NOT a post-semicolon proof clause like
+  // `Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT); [DR2] dropped "..." and [DR4] re-asserted "..."`).
+  const newEntryRe =
+    /^(?:For\s+(?:Premise\s+\d+|[DC]\d+)\b|Premises\s+\d+\b|Premise\s+\d+\s*(?::|--|\u2014|\u2013|\b(?:is|was|are|were|remains?)\s+(?:CONCEDED|UNEXHIBITED|SPARED|COUNTED|WITHDRAWN)\b|\b(?:CONCEDED|UNEXHIBITED|SPARED)\b)|LINK\s+\d+\s*(?::|--|\u2014|\u2013)|(?:also\s+)?[DC]\d+\s+(?:(?:is|was|remains?)\s+)?(?:spared|counted|conceded|unexhibited)\b|(?:all\s+)?other\s+premises?\s+(?:are|were)\s+spared\b)/i;
+  const delimBeforeRe = /(?:[.!?;:,]|--|\u2014|\u2013|["\u201d])\s+$/;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\u201c') {
+      inCurlyDq = true;
+      continue;
+    }
+    if (ch === '\u201d') {
+      inCurlyDq = false;
+      continue;
+    }
+    if (ch === '"' && !inCurlyDq) {
+      inDq = !inDq;
+      continue;
+    }
+    const inQ = inDq || inCurlyDq;
+    if (!inQ) {
+      if (ch === '(') {
+        parenDepth++;
+        continue;
+      }
+      if (ch === ')' && parenDepth > 0) {
+        parenDepth--;
+        continue;
+      }
+      if (ch === '\n') {
+        const piece = s.slice(start, i).trim();
+        if (piece) out.push(piece);
+        start = i + 1;
+        continue;
+      }
+      if (ch === ';' && parenDepth === 0) {
+        const restAfterSemi = s.slice(i + 1).trimStart();
+        if (newEntryRe.test(restAfterSemi)) {
+          const piece = s.slice(start, i).trim();
+          if (piece) out.push(piece);
+          start = i + 1;
+        }
+        continue;
+      }
+      if (parenDepth === 0 && i > start && delimBeforeRe.test(s.slice(start, i))) {
+        if (newEntryRe.test(s.slice(i))) {
+          const piece = s.slice(start, i).trim();
+          if (piece) out.push(piece);
+          start = i;
+        }
+      }
+    }
+  }
+  const tail = s.slice(start).trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
+/**
+ * Wave V v4 (`DEF-WV3-2` / Claude `WALL-15369`/`15370` `F1`): returns true ONLY when EVERY
+ * `UNEXHIBITED` premise segment on a `CONCEDED LINKS` / `CHALLENGER CONCEDED LINKS` line
+ * invokes `NARROWING (1)/(2)/(3)` (`LOAD-BEARING DROP` / `STILL-ASSERT` / `OUTSIDE APPEAL`)
+ * AND satisfies that narrowing rule's own record-quote test (either inline or via its matching
+ * `RULING` card). Any ordinary non-narrowing `UNEXHIBITED` segment (or bare unquoted narrowing
+ * label) returns false so `E-LAY ADVERSE-PREM` and `eLayGateCure2024` still enforce `[L1]-[L4]`.
+ */
+export function allUnexhibitedSegmentsSatisfyNarrowingRule(
+  concededLine: string,
+  supportingText = '',
+  cards: string[] = [],
+): boolean {
+  const lineBody = String(concededLine || '').replace(/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*/i, '');
+  if (!/\bUNEXHIBITED\b/i.test(lineBody)) return false;
+
+  const segs = splitConcededSegments(lineBody);
+  const unxSegs = segs.filter(seg => /\bUNEXHIBITED\b/i.test(seg));
+  if (unxSegs.length === 0) return false;
+
+  for (const seg of unxSegs) {
+    const pm = seg.match(/\bPremise\s+(\d+)\b/i);
+    let extra = '';
+    if (pm && cards.length > 0) {
+      const pRe = new RegExp(`\\bPremise\\s+${pm[1]}\\b`, 'i');
+      extra = cards.filter(c => pRe.test(c)).join(' | ');
+    } else if (cards.length > 0 && unxSegs.length === 1) {
+      extra = cards.join(' | ');
+    }
+    const sup = !extra && unxSegs.length === 1 ? supportingText : '';
+    const candidate = [seg, extra, sup].filter(Boolean).join(' | ');
+    if (!hasValidNarrowingRuleQuoteTest(candidate)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Full verbatim TypeScript port of live Rev 49 `LIB[3497]` `LAY` (`pkgLAY` / Phase 3 `K-LYR` Promotion):
  * enforces all 6 LIVE kinds (`STANDS-L1`, `ADVERSE-COL`, `ADVERSE-AC`, `ADVERSE-PREM`, `KEYSTONE`, `RESULT`)
@@ -2356,6 +2485,9 @@ export function scanPkgLayFourLayerProof(
     if (cm && /\bUNEXHIBITED\b/i.test(cm[2])) {
       const sd = cm[1] ? cm[1].toUpperCase() : 'DEFENDER';
       const cards = layRulCards(judgeText, sd);
+      if (allUnexhibitedSegmentsSatisfyNarrowingRule(cm[2], '', cards)) {
+        continue;
+      }
       const r4 = layLyr4(lc + (cards.length ? ' | ' + cards.join(' | ') : ''), kjvMap, false, G);
       if (!r4.ok) {
         out.push({

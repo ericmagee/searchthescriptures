@@ -455,12 +455,52 @@ export function stripCloseRoundOpponentGrantQuotes(text: string): string {
   let inGrantsSec = false;
   let inContraSec = false;
 
-  const stripOuterQuoteSpan = (s: string): string => {
-    const first = s.search(/["\u201c]/);
-    if (first < 0) return s;
-    const last = Math.max(s.lastIndexOf('"'), s.lastIndexOf('\u201d'));
-    if (last <= first) return s;
-    return s.slice(0, first) + '""' + s.slice(last + 1);
+  // Wave V v4 (`DEF-WV3-4` / Claude `WALL-15370`): blank ONLY the FIRST balanced quote span
+  // immediately following the `G<n> [Rn]` / `G+` tag (handling nested quotes inside Run 18
+  // harvested grant lines like `G5`/`G9`/`G11`), leaving ALL trailing commentary and subsequent
+  // quotes intact for `C4P` so smuggled verses (`G3 [DR3] "I grant..." So Luke 2:52 "..." pins it.`)
+  // are strictly caught!
+  const stripFirstBalancedGrantQuote = (s: string): string => {
+    const leadM = s.match(
+      /^(\s*(?:[-*\u2022]\s*)?\*{0,2}\s*(?:G\d+\b|G\+)\*{0,2}(?:\s*\[(?:CR|DR)[1-4]\])?\*{0,2}\s*(?:[:\-]\s*)?\*{0,2}\s*)(["\u201c])/,
+    );
+    if (!leadM) return s;
+    const startIdx = leadM[1].length;
+    let depth = 1;
+    let endIdx = -1;
+    for (let i = startIdx + 1; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '\u201c') {
+        depth++;
+        continue;
+      }
+      if (ch === '\u201d') {
+        depth--;
+        if (depth === 0) {
+          endIdx = i;
+          break;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        const prev = s[i - 1] || '';
+        const next = i + 1 < s.length ? s[i + 1] : '';
+        const isInnerOpen =
+          /[\s(\[\u2014-]/.test(prev) &&
+          /[A-Za-z0-9\u00c0-\u024f\['(\u2018]/.test(next);
+        if (isInnerOpen) {
+          depth++;
+        } else {
+          depth--;
+          if (depth === 0) {
+            endIdx = i;
+            break;
+          }
+        }
+      }
+    }
+    if (endIdx <= startIdx) return s;
+    return s.slice(0, startIdx) + '""' + s.slice(endIdx + 1);
   };
 
   const out = lines.map(ln => {
@@ -486,9 +526,9 @@ export function stripCloseRoundOpponentGrantQuotes(text: string): string {
     if (isGrantQuoteLine) {
       const supIdx = ln.search(/\s*(?:--|\|)\s*SUPPORTS\s*:/i);
       if (supIdx >= 0) {
-        return stripOuterQuoteSpan(ln.slice(0, supIdx)) + ln.slice(supIdx);
+        return stripFirstBalancedGrantQuote(ln.slice(0, supIdx)) + ln.slice(supIdx);
       }
-      return stripOuterQuoteSpan(ln);
+      return stripFirstBalancedGrantQuote(ln);
     }
     if (inContraSec && /^\s*(?:[-*\u2022]\s*)?\*{0,2}\s*X\d+\b/i.test(ln)) {
       return ln.replace(
