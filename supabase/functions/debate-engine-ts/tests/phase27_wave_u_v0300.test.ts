@@ -43,7 +43,9 @@ import {
   REV50_GUARDHOLD,
 } from '../prompts/intake_prompts.ts';
 import {
+  buildEnforcerFollowupMessages,
   buildNeutralPanelJudgeMessages,
+  ENFORCER_FOLLOWUP_RULES,
   ENFORCER_FOLLOWUP_SYS,
   JUDGE_ENFORCER_SYS,
   PANEL_JUDGE_SYS_BASE,
@@ -683,4 +685,67 @@ test('WU-6 (DEF-WU-1): K-N suppresses compliant Wave U LOAD-BEARING DROP rulings
     `Bare ungrounded K-N restatement must remain UNCURED, got: ${JSON.stringify(cureBare.items[0])}`,
   );
   assert.equal(cureBare.uncured_count, 1);
+});
+
+// ============================================================================
+// WU-7: DEF-W1-U1 (WALL-15347/15348/15349) -- RULE K-W Load-Bearing Drop
+//       Exception in ENFORCER_FOLLOWUP_RULES & Deterministic K-W Verification
+// ============================================================================
+
+test('WU-7 (DEF-W1-U1): ENFORCER_FOLLOWUP_RULES RULE K-W carries exact WALL-15348 load-bearing-drop exception before "If the side no longer claims the fact", renders in buildEnforcerFollowupMessages, and deterministic K-W accepts load-bearing CONCEDED cleanly', () => {
+  const EXACT_KW_CLAUSE =
+    "When the withdrawn or granted fact is one the side's stated R1 Position needs (NARROWING (1) LOAD-BEARING DROP), " +
+    'CONCEDED is right and STANDS WITHOUT IT is wrong: AGREE with CONCEDED, and DISAGREE with STANDS WITHOUT IT, quoting the position sentence. ';
+
+  // 1. Exact verbatim placement immediately before "If the side no longer claims the fact"
+  assert.ok(
+    ENFORCER_FOLLOWUP_RULES.includes(EXACT_KW_CLAUSE + 'If the side no longer claims the fact'),
+    'ENFORCER_FOLLOWUP_RULES RULE K-W must carry the exact WALL-15348 clause immediately before "If the side no longer claims the fact"',
+  );
+
+  // 2. Enforcer followup prompt builder injects the exact clause cleanly
+  const followupMsgs = buildEnforcerFollowupMessages('ITEM KW-1: Premise 2 -- CONCEDED');
+  const userMsg = followupMsgs.find(m => m.role === 'user')?.content || '';
+  const sysMsg = followupMsgs.find(m => m.role === 'system')?.content || '';
+  assert.ok(
+    userMsg.includes(EXACT_KW_CLAUSE + 'If the side no longer claims the fact'),
+    'buildEnforcerFollowupMessages must include the exact WALL-15348 RULE K-W load-bearing-drop clause',
+  );
+  assert.ok(!sysMsg.includes('GUARD HOLD') && !userMsg.includes('GUARD HOLD'), 'Rulings 382/383 isolation on Enforcer Follow-Up prompt');
+
+  // 3. Deterministic cure/audit handling accepts load-bearing CONCEDED without pushing to STANDS WITHOUT IT
+  const kwItem = [
+    {
+      rule: 'K-W',
+      link: 'D3',
+      side: 'DEFENDER',
+      premise: 2,
+      live: false,
+      line: 'CONCEDED LINKS: 1 -- Premise 2 (D3): CONCEDED (stated) -- R1 Position needs dropped limb.',
+      why: 'TRIAL K-W check',
+    },
+  ];
+  const kwCure = evaluateCureReplySubstance(
+    kwItem,
+    'CONCEDED -- R1 Position "Joseph was the biological father of Jesus" needs the dropped limb (NARROWING (1) LOAD-BEARING DROP).',
+  );
+  assert.equal(kwCure.items[0]?.status, 'CURED', `Deterministic K-W must accept load-bearing CONCEDED as CURED, got: ${JSON.stringify(kwCure.items[0])}`);
+  assert.equal(kwCure.uncured_count, 0);
+
+  const loadBearingJudgment = [
+    'HELD. The chain stands.',
+    'RESULT: UNDERDETERMINED -- One premise counted.',
+    'CLAUSE: HELD-1 -- n=5 w=0 k=0',
+    'KEYSTONE: D5 -- STANDS',
+    'DEFENSE STANDING: PROP-DEPENDENT -- L=3 c=1',
+    'CONCEDED LINKS: 1 -- Premise 2 (D3): CONCEDED (stated) -- "LINK 3: NARROWED TO: kept wording only" (R1 Position needs the dropped limb).',
+    'CHALLENGE STANDING: SELF-SUPPORTED -- L=3 c=0',
+    'CHALLENGER CONCEDED LINKS: 0',
+  ].join('\n');
+  const auditItems = runDeterministicCureAudit(loadBearingJudgment, { rounds: {} }).items;
+  assert.equal(
+    auditItems.filter(it => it.rule === 'K-W' || it.rule === 'K-N').length,
+    0,
+    'Deterministic audit must emit 0 K-W / K-N hits on a compliant load-bearing CONCEDED ruling',
+  );
 });
