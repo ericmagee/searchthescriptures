@@ -1082,16 +1082,62 @@ test('WY-8 (GAP-SYS-1 & GAP-SYS-2): Oracle Challenger csys fixes C4P DR1..DR3 tr
     'WALL-15422 G9: Plain Challenger csys must remain 9,419 B untouched',
   );
 
+  // Wave Y v3 (`WALL-15430 Y-1` & `A2`): zero doubled-article phrases & DR1..DR3 fence parity on both Rev49 & Rev50 tags
+  const swapRev50 = buildInitSystemPrompts({
+    topic: 'Did Jesus have a biological human father?',
+    defenderProfile: 'plain',
+    challengerProfile: 'oracle',
+    guardsText: '\n\nACTIVE DRIFT GUARDS:\n- DG-8: Joseph is father.',
+    conclusionsText: 'HELD CONCLUSIONS:\n- S-32: Sight 32.',
+    includeRev50SummaryTag: true,
+  });
+  for (const [label, csys] of [
+    ['Rev49', swap.csys],
+    ['Rev50', swapRev50.csys],
+  ] as const) {
+    assert.ok(
+      !/\bthe\s+(?:same\s+)?the\b/i.test(csys),
+      `Y-1 (${label}): rendered Oracle Challenger csys must contain zero doubled-article phrases ("the same the" / "the the")`,
+    );
+    assert.ok(
+      !/\b(?:a\s+the|the\s+a|(?:corresponding|any)\s+the)\b/i.test(csys),
+      `Y-1 (${label}): rendered Oracle Challenger csys must contain zero malformed article pairs`,
+    );
+    assert.ok(
+      csys.includes('In the same DR3 LINK block and ANSWER: Matthew 1:18 block'),
+      `Y-1 (${label}): expected clean "In the same DR3 LINK block and ANSWER: Matthew 1:18 block"`,
+    );
+    assert.ok(
+      !csys.includes('In the same the corresponding DR3 LINK block'),
+      `Y-1 (${label}): doubled-article text must not appear`,
+    );
+    assert.ok(
+      csys.includes('not already cited in your rounds DR1 through DR3'),
+      `A2 (${label}): CLOSE NEW-VERSE GUARD must end with "not already cited in your rounds DR1 through DR3"`,
+    );
+    assert.ok(
+      !csys.includes('not already cited in rounds 1 to 3'),
+      `A2 (${label}): bare "not already cited in rounds 1 to 3" must not appear`,
+    );
+    assert.ok(
+      !/\brounds\s+1\s+to\s+3\b/i.test(csys),
+      `A2 (${label}): zero unqualified "rounds 1 to 3" references may remain in rendered Oracle Challenger csys`,
+    );
+  }
+
   // Direct unit check on adaptOraclePromptForChallenger
   const adapted = adaptOraclePromptForChallenger(
-    'Check CR1 through CR3 and DR1 through DR3; in CR3 LINK 4 and CR3 LINK 6 avoid only in D3 and contested D1 knowing; Round 2/3 UNSUPPORTED-L4 PREMISES.',
+    'Check CR1 through CR3 and DR1 through DR3; inside CR3 LINK 4 and in the same CR3 LINK 4 and CR3 LINK 6 avoid only in D3 and contested D1 knowing; Round 2/3 UNSUPPORTED-L4 PREMISES; remove any verse not already cited in rounds 1 to 3.',
   );
   assert.ok(adapted.includes('your rounds DR1 through DR3'));
-  assert.ok(adapted.includes('the corresponding DR3 LINK block'));
+  assert.ok(adapted.includes('inside the corresponding DR3 LINK block'));
+  assert.ok(adapted.includes('in the same DR3 LINK block'));
+  assert.ok(!/\bthe\s+(?:same\s+)?the\b/i.test(adapted));
   assert.ok(adapted.includes('any DR3 LINK block'));
   assert.ok(adapted.includes('only in another link'));
   assert.ok(adapted.includes('contested knowing from another link'));
   assert.ok(adapted.includes('Round 2 UNSUPPORTED-L4 PREMISES'));
+  assert.ok(adapted.includes('not already cited in your rounds DR1 through DR3'));
 });
 
 // ============================================================================

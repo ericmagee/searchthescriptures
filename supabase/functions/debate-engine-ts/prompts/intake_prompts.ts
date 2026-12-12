@@ -27,12 +27,14 @@ export const ORACLE_DEFENDER_OPERATOR_ANCHOR =
 export const ORACLE_OPERATOR_ANCHOR = ORACLE_DEFENDER_OPERATOR_ANCHOR;
 
 /**
- * Wave X (`BUG-TS20-9`, v3 `WALL-15414 F-W1-1`) + Wave Y v2 (`GAP-SYS-1` / `GAP-SYS-2`):
+ * Wave X (`BUG-TS20-9`, v3 `WALL-15414 F-W1-1`) + Wave Y v2 (`GAP-SYS-1` / `GAP-SYS-2`) + Wave Y v3 (`WALL-15430 Y-1` / `A2`):
  * adapts Defender-framed Oracle system-prompt blocks (`REV50_GUARDHOLD`, `REV50_ORACLE_R41`,
  * `REV50_DEF_R22`, `REV49_ORACLE_HARDENING_DIRECTIVE`, `REV50_ORACLE_HARDENING_DIRECTIVE`)
  * to Challenger round labels (`DR1..DR4`, `C<n>`) ONLY when `challengerProfile === 'oracle'`:
- * - Fixes the `C4P` new-verse trap (`DR4` is checked strictly against `DR1..DR3`, never `CR1..CR3`).
- * - Removes hardcoded Defender chain-slot numbers (`CR3 LINK 4`/`CR3 LINK 6`/`only in D3`/`contested D1 knowing`)
+ * - Fixes the `C4P` new-verse trap (`DR4` is checked strictly against `DR1..DR3`, never `CR1..CR3`,
+ *   including `not already cited in your rounds DR1 through DR3`).
+ * - Removes hardcoded Defender chain-slot numbers (`the same CR3 LINK 4` -> `the same DR3 LINK block`,
+ *   `CR3 LINK 4`/`CR3 LINK 6`/`only in D3`/`contested D1 knowing`) with zero doubled articles,
  *   and Defender-only `Round 2/3 UNSUPPORTED-L4 PREMISES`.
  * - Clarifies `DR3` `MEANS [CR3] P<k>:` vs `DR2`/`DR4` `ANSWER: <book chapter:verse> -- C<n> --`.
  * Never called on Defender, guaranteeing 0-byte change on standard Oracle Defender `dsys`.
@@ -43,11 +45,14 @@ export function adaptOraclePromptForChallenger(text: string): string {
     .replace(/\bappeared in \[CR1\]-\[CR3\] or \[DR1\]-\[DR3\]\b/g, 'appeared in your rounds [DR1]-[DR3]')
     .replace(/\balready introduced in rounds 1 to 3\b/g, 'already introduced in your rounds DR1 through DR3')
     .replace(/\balready named in rounds 1 to 3\b/g, 'already named in your rounds DR1 through DR3')
+    .replace(/\bnot already cited in rounds 1 to 3\b/g, 'not already cited in your rounds DR1 through DR3')
     .replace(/\bfrom rounds 1 to 3\b/g, 'from your rounds DR1 through DR3')
     .replace(/\bCR1 through CR4\b/g, 'DR1 through DR4')
     .replace(/\bCR1 through CR3\b/g, 'DR1 through DR3')
     .replace(/\bCR1\/CR3 into CR4\b/g, 'DR1/DR3 into DR4')
     .replace(/\bCR1 and CR3\b/g, 'DR1 and DR3')
+    .replace(/\bthe same CR3 LINK 4\b/g, 'the same DR3 LINK block')
+    .replace(/\bthe same CR3 LINK (\d+)\b/g, 'the same DR3 LINK block')
     .replace(/\bCR3 LINK 4\b/g, 'the corresponding DR3 LINK block')
     .replace(/\bCR3 LINK 6\b/g, 'any DR3 LINK block')
     .replace(/\bCR3 LINK (\d+)\b/g, 'the corresponding DR3 LINK block')
