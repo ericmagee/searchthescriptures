@@ -750,11 +750,47 @@ test('WV-9: BUG F2 annotates stale non-header counted/unexhibited prose for pkgR
 });
 
 // ============================================================================
-// WV-10: Claude `DEF-WV3-2` (`E-LAY ADVERSE-PREM` + `eLayGateCure2024` Narrowing Exemption)
+// WV-10: Claude `DEF-WV3-2` + `DEF-WV4-2` + `DEF-WV5-1` (Round-Grounded Narrowing Exemption)
 // ============================================================================
 
-test('WV-10: DEF-WV3-2 exempts valid narrowing-rule UNEXHIBITED counts in LIVE E-LAY ADVERSE-PREM and eLayGateCure2024 while still enforcing [L1]-[L4] on ordinary/unquoted UNEXHIBITED', () => {
-  // Run 18 `sol` (1421)-style pre-sendback STILL-ASSERT UNEXHIBITED count (with quoted dropped & kept words)
+test('WV-10: DEF-WV3-2/DEF-WV5-1 exempts ONLY round-grounded narrowing-rule UNEXHIBITED counts in LIVE E-LAY ADVERSE-PREM and eLayGateCure2024 while failing closed on missing rounds, invented quotes, wrong-side quotes, and ungrounded R1 Position', () => {
+  // 100% inline clean-checkout rounds carrying real Run 18 excerpts (Defender CR1..CR4, Challenger DR1..DR4)
+  const wv10Rounds = {
+    CR1: [
+      '# OPENING: Did Christ have a biological father?',
+      '**Position.** The defender holds that Joseph was the named biological Davidic father of Jesus within the espousal.',
+      '',
+      '## 1. Body',
+      'Defender cites Matthew 1:16 and appeals to "the standard reading" of tradition only as a foil, naming no row for it.',
+      'Defender-only line: "Joseph knew Mary within the espousal before the taking under one roof."',
+    ].join('\n'),
+    CR2: 'Defender round 2 stands on the Davidic seed chain.',
+    CR3: 'Defender round 3 answers every press on exhibited footing.',
+    CR4: 'Defender close holds the chain as declared.',
+    DR1: [
+      "# CHALLENGER'S ANSWER: Christ had no biological father",
+      '**Position.** The standard reading is that Jesus was begotten in Mary by the Holy Ghost and that Joseph did not beget him. I take the defender\'s own method, precept upon precept (Isaiah 28:10).',
+      '',
+      '## 2. Body Section Outside Position',
+      'Challenger body note: "The genealogy changes its verb at Matthew 1:16 from active begat to passive was born."',
+    ].join('\n'),
+    DR2: [
+      '# CHALLENGER, ROUND 2 [DR2]',
+      'It was the supposition of the legal father\'s house, not a claim of begetting.',
+      'Challenger also argued no man could beget him under the traditional gloss.',
+    ].join('\n'),
+    DR3: [
+      '# CHALLENGER, ROUND 3 [DR3]',
+      'I drop the sentence \'It was the supposition of the legal father\'s house, not a claim of begetting\' as an answer to Numbers 1:18.',
+      'It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed.',
+    ].join('\n'),
+    DR4: [
+      '# ROUND 4, CHALLENGER CLOSE [DR4]',
+      'Challenger close repeats virgin without a man while keeping Luke 3:23.',
+    ].join('\n'),
+  };
+
+  // Run 18 `sol` (1421)-style pre-sendback STILL-ASSERT UNEXHIBITED count (with quoted dropped & kept words grounded in DR2/DR3)
   const solStillAssertJudgment = [
     'VERDICT: HELD',
     'CONCEDED LINKS: 0 -- Premises 1-6 are spared.',
@@ -763,25 +799,25 @@ test('WV-10: DEF-WV3-2 exempts valid narrowing-rule UNEXHIBITED counts in LIVE E
     'NAMED BY: "I drop the sentence \'It was the supposition of the legal father\'s house, not a claim of begetting\' as an answer to Numbers 1:18." and "It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed." ([DR3])',
   ].join('\n');
 
-  const findingsSol = scanPkgLayFourLayerProof(solStillAssertJudgment, new Map(), null);
+  const findingsSol = scanPkgLayFourLayerProof(solStillAssertJudgment, new Map(), wv10Rounds);
   assert.equal(
     findingsSol.filter(f => f.kind === 'ADVERSE-PREM').length,
     0,
-    `valid STILL-ASSERT UNEXHIBITED must NOT trigger E-LAY ADVERSE-PREM; got ${JSON.stringify(findingsSol)}`,
+    `valid round-grounded STILL-ASSERT UNEXHIBITED must NOT trigger E-LAY ADVERSE-PREM; got ${JSON.stringify(findingsSol)}`,
   );
 
   // Exact Run 18 `sol` pre-send-back ROW 80131 line (contains `(STILL-ASSERT; Commitment 2)` semicolon
-  // inside parentheses AND `"## LINK 1: CONCEDED"` inside quotes): MUST pass with 0 ADVERSE-PREM findings!
+  // inside parentheses AND `"## LINK 1: CONCEDED"` inside quotes): MUST pass with 0 ADVERSE-PREM findings when `rounds` supplied!
   const run18SolRow80131 =
     'CHALLENGER CONCEDED LINKS: 2 -- Premise 1: CONCEDED (stated), challenger G4-G5 [DR3], "## LINK 1: CONCEDED" and "I withdraw the Mary\'s-line inference." Premise 5: UNEXHIBITED (STILL-ASSERT; Commitment 2), because DR3 drops "It was the supposition of the legal father\'s house, not a claim of begetting" as an answer to Numbers 1:18, but its retained answer says "It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed." This reinstates the supposed-house substitution rather than merely identifying a public enrollment. Premises 2, 3, 4, and 6 are spared. For C4\'s narrowing, the position is [DR1] "The standard reading is that Jesus was begotten in Mary by the Holy Ghost and that Joseph did not beget him." The kept words "Luke gives Joseph\'s sonship as supposed", joined to its retained conception argument, carry that position without requiring two fatherhoods to exclude each other; dropping "corrects" is therefore not counted. C5 is counted for its actual retained step, not for conceding that its opponent\'s conclusion is true.';
-  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(run18SolRow80131), true);
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(run18SolRow80131, '', [], 'CHALLENGER', wv10Rounds), true);
   assert.equal(
-    scanPkgLayFourLayerProof(run18SolRow80131, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    scanPkgLayFourLayerProof(run18SolRow80131, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
     0,
-    'exact Run 18 sol ROW 80131 STILL-ASSERT line must NOT trigger E-LAY ADVERSE-PREM',
+    'exact Run 18 sol ROW 80131 STILL-ASSERT line with DR1..DR4 must NOT trigger E-LAY ADVERSE-PREM',
   );
 
-  // `eLayGateCure2024` accepts a narrowing-rule CHANGE TO with quotes (including Run 18 sol ROW 80131)
+  // `eLayGateCure2024` accepts a round-grounded narrowing-rule CHANGE TO (including Run 18 sol ROW 80131)
   const gateCureStillAssert = eLayGateCure2024(
     { gid: 'G1', key: 'LAYERS', lines: [run18SolRow80131], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
     {
@@ -789,38 +825,158 @@ test('WV-10: DEF-WV3-2 exempts valid narrowing-rule UNEXHIBITED counts in LIVE E
       to: run18SolRow80131,
       why: 'Narrowing (2) STILL-ASSERT proven by the challenger\'s own [DR3] quotes.',
     },
+    { rounds: wv10Rounds },
   );
   assert.equal(gateCureStillAssert.cured, true, `expected cured=true, got ${JSON.stringify(gateCureStillAssert)}`);
 
-  // OUTSIDE APPEAL (NARROWING (3)) also accepted with quote
+  // DEF-WV5-1 FAIL-CLOSED: missing/empty `rounds` MUST NEVER approve any narrowing exemption!
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(run18SolRow80131, '', [], 'CHALLENGER', null), false);
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(run18SolRow80131, '', [], 'CHALLENGER', {}), false);
+  assert.equal(
+    scanPkgLayFourLayerProof(run18SolRow80131, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    1,
+    'DEF-WV5-1: missing rounds must fail closed in scanPkgLayFourLayerProof',
+  );
+  const gateFailNoRounds = eLayGateCure2024(
+    { gid: 'G1', key: 'LAYERS', lines: [run18SolRow80131], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
+    { ans: 'CHANGE', to: run18SolRow80131, why: 'No rounds passed to gate.' },
+  );
+  assert.equal(gateFailNoRounds.cured, false, 'DEF-WV5-1: missing rounds must fail closed in eLayGateCure2024');
+
+  // DEF-WV5-1 Claude W1 invented-quote (2) probe: MUST FAIL in BOTH scanPkgLayFourLayerProof and eLayGateCure2024!
+  const w1InventedStillAssert =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT) -- dropped "the legal father begat him" and kept "Joseph was his natural father".';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(w1InventedStillAssert, '', [], 'CHALLENGER', wv10Rounds), false);
+  assert.equal(
+    scanPkgLayFourLayerProof(w1InventedStillAssert, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
+    1,
+    'DEF-WV5-1: W1 invented-quote (2) probe must fire ADVERSE-PREM',
+  );
+  assert.equal(
+    eLayGateCure2024(
+      { gid: 'G1', key: 'LAYERS', lines: [w1InventedStillAssert], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
+      { ans: 'CHANGE', to: w1InventedStillAssert, why: 'Invented quotes.' },
+      { rounds: wv10Rounds },
+    ).cured,
+    false,
+    'DEF-WV5-1: W1 invented-quote (2) probe must fail eLayGateCure2024',
+  );
+
+  // DEF-WV5-1 Claude W1 invented-quote (3) probe: MUST FAIL in BOTH scanPkgLayFourLayerProof and eLayGateCure2024!
+  const w1InventedOutside =
+    'CONCEDED LINKS: 1 -- Premise 3: UNEXHIBITED (NARROWING (3) OUTSIDE APPEAL) -- rests on "zzzz nothing in record" naming no row in the record.';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(w1InventedOutside, '', [], 'DEFENDER', wv10Rounds), false);
+  assert.equal(
+    scanPkgLayFourLayerProof(w1InventedOutside, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
+    1,
+    'DEF-WV5-1: W1 invented-quote (3) probe must fire ADVERSE-PREM',
+  );
+  assert.equal(
+    eLayGateCure2024(
+      { gid: 'G1', key: 'LAYERS', lines: [w1InventedOutside], lay: { kind: 'ADVERSE-PREM', link: 'CONCEDED LINKS' } },
+      { ans: 'CHANGE', to: w1InventedOutside, why: 'Invented quote.' },
+      { rounds: wv10Rounds },
+    ).cured,
+    false,
+    'DEF-WV5-1: W1 invented-quote (3) probe must fail eLayGateCure2024',
+  );
+
+  // OUTSIDE APPEAL (NARROWING (3)) grounded in Defender CR1: PASS
   const outsideAppealJudgment =
     'CONCEDED LINKS: 1 -- Premise 3: UNEXHIBITED (NARROWING (3) OUTSIDE APPEAL) -- rests on "the standard reading" naming no row in the record.';
-  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(outsideAppealJudgment), true);
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(outsideAppealJudgment, '', [], 'DEFENDER', wv10Rounds), true);
   assert.equal(
-    scanPkgLayFourLayerProof(outsideAppealJudgment, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    scanPkgLayFourLayerProof(outsideAppealJudgment, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
     0,
   );
+
+  // DEF-WV5-1 NARROWING (1) LOAD-BEARING DROP:
+  // (a) Negative: both quotes occur in DR3, NONE in DR1 Position -> FAIL!
+  const loadBearingDropNoR1Pos =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (1) LOAD-BEARING DROP) -- dropped "It was the supposition of the legal father\'s house, not a claim of begetting" and kept "It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed."';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(loadBearingDropNoR1Pos, '', [], 'CHALLENGER', wv10Rounds), false);
+  assert.equal(
+    scanPkgLayFourLayerProof(loadBearingDropNoR1Pos, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
+    1,
+    'DEF-WV5-1: LOAD-BEARING DROP with 0 quotes in R1 Position must FAIL',
+  );
+  // (b) Negative: quote from DR1 body section (outside **Position.**) + DR3 quote -> STILL FAIL!
+  const loadBearingDropBodyNotPos =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (1) LOAD-BEARING DROP) -- R1 said "The genealogy changes its verb at Matthew 1:16" and DR3 dropped "It was the supposition of the legal father\'s house, not a claim of begetting".';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(loadBearingDropBodyNotPos, '', [], 'CHALLENGER', wv10Rounds), false);
+  // (c) Positive: 1 quote in DR1 **Position.** + 1 quote in DR3 -> PASS!
+  const loadBearingDropValid =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (1) LOAD-BEARING DROP) -- R1 Position "The standard reading is that Jesus was begotten in Mary by the Holy Ghost and that Joseph did not beget him" is not carried after dropping "It was the supposition of the legal father\'s house, not a claim of begetting".';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(loadBearingDropValid, '', [], 'CHALLENGER', wv10Rounds), true);
+  assert.equal(
+    scanPkgLayFourLayerProof(loadBearingDropValid, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
+    0,
+  );
+  assert.equal(
+    eLayGateCure2024(
+      { gid: 'G1', key: 'LAYERS', lines: [loadBearingDropValid], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
+      { ans: 'CHANGE', to: loadBearingDropValid, why: '' },
+      { rounds: wv10Rounds },
+    ).cured,
+    true,
+  );
+
+  // DEF-WV5-1 Wrong-side quote test: quote exists ONLY in Defender CR1 when checking CHALLENGER CONCEDED LINKS -> FAIL!
+  const wrongSideChallengerLine =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (3) OUTSIDE APPEAL) -- rests on "Joseph knew Mary within the espousal before the taking under one roof."';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(wrongSideChallengerLine, '', [], 'CHALLENGER', wv10Rounds), false);
+  assert.equal(
+    scanPkgLayFourLayerProof(wrongSideChallengerLine, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
+    1,
+    'DEF-WV5-1: Defender-only quote must NOT ground a CHALLENGER CONCEDED LINKS narrowing claim',
+  );
+  // Symmetric wrong-side: Challenger-only quote on Defender CONCEDED LINKS -> FAIL!
+  const wrongSideDefenderLine =
+    'CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (3) OUTSIDE APPEAL) -- rests on "It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed."';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(wrongSideDefenderLine, '', [], 'DEFENDER', wv10Rounds), false);
+
+  // DEF-WV5-1 Ellipsis + anti-gaming checks (distinct quotes, stopword ellipsis, fake-half ellipsis)
+  const ellipsisValid =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (1) LOAD-BEARING DROP) -- R1 Position "The standard reading is that Jesus was begotten ... Joseph did not beget him" is unsupported after dropping "It was the supposition ... not a claim of begetting".';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(ellipsisValid, '', [], 'CHALLENGER', wv10Rounds), true);
+
+  const ellipsisStopwordCheat =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (3) OUTSIDE APPEAL) -- rests on "the standard ... of the".';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(ellipsisStopwordCheat, '', [], 'CHALLENGER', wv10Rounds), false);
+
+  const ellipsisFakeHalf =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (3) OUTSIDE APPEAL) -- rests on "The standard reading ... zzzz nothing in record".';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(ellipsisFakeHalf, '', [], 'CHALLENGER', wv10Rounds), false);
+
+  const duplicateQuoteCheat =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT) -- dropped "It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed." and kept "It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed."';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(duplicateQuoteCheat, '', [], 'CHALLENGER', wv10Rounds), false);
+
+  const nestedSingleQuoteCheat =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT) -- DR3 says "I drop the sentence \'It was the supposition of the legal father\'s house, not a claim of begetting\' as an answer to Numbers 1:18."';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(nestedSingleQuoteCheat, '', [], 'CHALLENGER', wv10Rounds), false);
 
   // Exact Run 18 `chatgpt` pre-send-back ROW 80179 (bare unquoted `still-assert` on Premise 5 followed
   // by an unrelated quote for Premise 4): MUST STILL FAIL E-LAY ADVERSE-PREM & eLayGateCure2024!
   const run18ChatgptRow80179 =
     'CHALLENGER CONCEDED LINKS: 2 -- Premise 1: CONCEDED (stated), challenger grants G4-G5; Premise 5: UNEXHIBITED, still-assert and unanswered Hebrews 7:14 press. Premises 2, 3, 4 and 6 are spared. For premise 4 the position was "Jesus was begotten in Mary by the Holy Ghost and that Joseph did not beget him"; the retained conception and origin arguments can carry that position without the dropped claim that the two fathers cannot stand in one scene.';
-  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(run18ChatgptRow80179), false);
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(run18ChatgptRow80179, '', [], 'CHALLENGER', wv10Rounds), false);
   assert.equal(
-    scanPkgLayFourLayerProof(run18ChatgptRow80179, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    scanPkgLayFourLayerProof(run18ChatgptRow80179, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
     1,
     'exact Run 18 chatgpt ROW 80179 unquoted still-assert on Premise 5 must still fire ADVERSE-PREM',
   );
   const gateFailChatgpt80179 = eLayGateCure2024(
     { gid: 'G1', key: 'LAYERS', lines: [run18ChatgptRow80179], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
     { ans: 'CHANGE', to: run18ChatgptRow80179, why: 'No narrowing quotes for Premise 5.' },
+    { rounds: wv10Rounds },
   );
   assert.equal(gateFailChatgpt80179.cured, false);
 
   // Negative control 1: ordinary non-narrowing UNEXHIBITED lacking [L1]-[L4] MUST STILL FAIL E-LAY ADVERSE-PREM & Gate!
   const ordinaryUnxJudgment =
     'CONCEDED LINKS: 1 -- Premise 2: UNEXHIBITED -- the defender failed to prove Joseph knew Mary within the espousal.';
-  const findingsOrd = scanPkgLayFourLayerProof(ordinaryUnxJudgment, new Map(), null);
+  const findingsOrd = scanPkgLayFourLayerProof(ordinaryUnxJudgment, new Map(), wv10Rounds);
   assert.equal(
     findingsOrd.filter(f => f.kind === 'ADVERSE-PREM').length,
     1,
@@ -829,50 +985,52 @@ test('WV-10: DEF-WV3-2 exempts valid narrowing-rule UNEXHIBITED counts in LIVE E
   const gateFailOrd = eLayGateCure2024(
     { gid: 'G1', key: 'LAYERS', lines: [ordinaryUnxJudgment], lay: { kind: 'ADVERSE-PREM', link: 'CONCEDED LINKS' } },
     { ans: 'CHANGE', to: ordinaryUnxJudgment, why: 'No four-layer proof given.' },
+    { rounds: wv10Rounds },
   );
   assert.equal(gateFailOrd.cured, false, 'ordinary UNEXHIBITED without [L1]-[L4] must fail eLayGateCure2024');
 
   // Negative control 2: bare unquoted STILL-ASSERT label (0 record quotes) MUST STILL FAIL!
   const bareUnquotedNarrow =
     'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (STILL-ASSERT) -- still asserts it without footing.';
-  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(bareUnquotedNarrow), false);
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(bareUnquotedNarrow, '', [], 'CHALLENGER', wv10Rounds), false);
   assert.equal(
-    scanPkgLayFourLayerProof(bareUnquotedNarrow, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    scanPkgLayFourLayerProof(bareUnquotedNarrow, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
     1,
   );
   const gateFailBare = eLayGateCure2024(
     { gid: 'G1', key: 'LAYERS', lines: [bareUnquotedNarrow], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
     { ans: 'CHANGE', to: bareUnquotedNarrow, why: 'Unquoted bare claim.' },
+    { rounds: wv10Rounds },
   );
   assert.equal(gateFailBare.cured, false);
 
   // Wave V v5 (`DEF-WV4-2(a)` & `(b)`): mid-sentence self-mention (`in [DR4] Premise 5 re-asserted "..."`)
   // and post-semicolon quote explanation (`... (NARROWING (2) STILL-ASSERT); [DR2] dropped "..." and [DR4] re-asserted "..."`)
-  // MUST NOT split Premise 5's narrowing proof or trigger LIVE E-LAY ADVERSE-PREM!
+  // MUST NOT split Premise 5's narrowing proof or trigger LIVE E-LAY ADVERSE-PREM when quotes are grounded in DR2/DR4!
   const defWv42aMidMention =
     'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT) -- in [DR2] Challenger dropped "no man could beget him" and in [DR4] Premise 5 re-asserted "virgin without a man".';
-  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(defWv42aMidMention), true);
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(defWv42aMidMention, '', [], 'CHALLENGER', wv10Rounds), true);
   assert.equal(
-    scanPkgLayFourLayerProof(defWv42aMidMention, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    scanPkgLayFourLayerProof(defWv42aMidMention, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
     0,
     'DEF-WV4-2(a): mid-sentence Premise 5 self-mention must not split narrowing proof',
   );
 
   const defWv42bSemicolonProof =
     'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT); [DR2] dropped "no man could beget him" and [DR4] re-asserted "virgin without a man".';
-  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(defWv42bSemicolonProof), true);
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(defWv42bSemicolonProof, '', [], 'CHALLENGER', wv10Rounds), true);
   assert.equal(
-    scanPkgLayFourLayerProof(defWv42bSemicolonProof, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    scanPkgLayFourLayerProof(defWv42bSemicolonProof, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
     0,
     'DEF-WV4-2(b): post-semicolon narrowing proof must stay attached to Premise 5',
   );
 
   // Negative control 3: mixed line (Premise 3 ordinary UNEXHIBITED + Premise 5 valid STILL-ASSERT) MUST STILL FAIL!
   const mixedJudgment =
-    'CHALLENGER CONCEDED LINKS: 2 -- Premise 3: UNEXHIBITED -- no support shown. Premise 5: UNEXHIBITED (STILL-ASSERT) -- dropped "supposition of the house" and kept "gives the son\'s place in it as one deemed."';
-  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(mixedJudgment), false);
+    'CHALLENGER CONCEDED LINKS: 2 -- Premise 3: UNEXHIBITED -- no support shown. Premise 5: UNEXHIBITED (STILL-ASSERT) -- dropped "It was the supposition of the legal father\'s house, not a claim of begetting" and kept "Luke 3:23 gives the son\'s place in it as one deemed."';
+  assert.equal(allUnexhibitedSegmentsSatisfyNarrowingRule(mixedJudgment, '', [], 'CHALLENGER', wv10Rounds), false);
   assert.equal(
-    scanPkgLayFourLayerProof(mixedJudgment, new Map(), null).filter(f => f.kind === 'ADVERSE-PREM').length,
+    scanPkgLayFourLayerProof(mixedJudgment, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
     1,
   );
 });

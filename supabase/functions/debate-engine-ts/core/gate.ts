@@ -1811,10 +1811,15 @@ export function eLayGateCure2024(
     if (!/\bUNEXHIBITED\b/i.test(to)) {
       return { cured: true, why: 'E-LAY ADVERSE-PREM cured: spared unlayered UNEXHIBITED premise(s)' };
     }
-    if (allUnexhibitedSegmentsSatisfyNarrowingRule(to, whyPart)) {
+    const gateSide: 'DEFENDER' | 'CHALLENGER' =
+      /^\s*CHALLENGER\s+CONCEDED\s+LINKS\s*:/i.test(to) ||
+      (/\bCHALLENGER\b/i.test(String(item?.lay?.link || '')) && !/^\s*DEFENDER\s+CONCEDED\s+LINKS\s*:/i.test(to))
+        ? 'CHALLENGER'
+        : 'DEFENDER';
+    if (allUnexhibitedSegmentsSatisfyNarrowingRule(to, whyPart, [], gateSide, opts?.rounds)) {
       return {
         cured: true,
-        why: 'E-LAY ADVERSE-PREM cured via narrowing-rule quote test (NARROWING (1)/(2)/(3))',
+        why: 'E-LAY ADVERSE-PREM cured via round-grounded narrowing-rule quote test (NARROWING (1)/(2)/(3))',
       };
     }
     const r4 = gateLayLyr4(combined, opts?.kjvMap);

@@ -2222,25 +2222,159 @@ function layLyr4(
 const NARROWING_RULE_CITE_RE =
   /\b(?:NARROWING\s*\(\s*[123]\s*\)|LOAD-BEARING\s+DROP|STILL-ASSERT|OUTSIDE\s+APPEAL)\b/i;
 
-function hasValidNarrowingRuleQuoteTest(text: string): boolean {
+const NARROWING_STOPWORDS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'but', 'by', 'for', 'from', 'had', 'has', 'have',
+  'he', 'her', 'his', 'i', 'in', 'is', 'it', 'its', 'not', 'of', 'on', 'or', 'she', 'so',
+  'that', 'the', 'their', 'them', 'there', 'they', 'this', 'to', 'was', 'we', 'were', 'with',
+]);
+
+function normNarrowingText(s: string): string {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/[\u2018\u2019`]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[*_]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripNarrowingEdgePunct(s: string): string {
+  return s.replace(/^[.,;:!?\-\u2014\u2013\s]+|[.,;:!?\-\u2014\u2013\s]+$/g, '').trim();
+}
+
+function isSubstantiveQuoteFragment(normFrag: string): boolean {
+  const clean = stripNarrowingEdgePunct(normFrag);
+  if (clean.length < 8) return false;
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length < 2) return false;
+  return words.some(w => {
+    const bare = w.replace(/[^a-z0-9]/g, '');
+    return bare.length >= 3 && !NARROWING_STOPWORDS.has(bare);
+  });
+}
+
+function quoteOccursInNormalizedText(rawQuote: string, normHaystack: string): boolean {
+  if (!normHaystack) return false;
+  const hasEllipsis = /(?:\[\s*(?:\.\.\.|\u2026)\s*\]|\.\.\.|\u2026)/.test(rawQuote);
+  if (!hasEllipsis) {
+    const clean = stripNarrowingEdgePunct(normNarrowingText(rawQuote));
+    if (!isSubstantiveQuoteFragment(clean)) return false;
+    return normHaystack.includes(clean);
+  }
+  const parts = rawQuote
+    .split(/(?:\[\s*(?:\.\.\.|\u2026)\s*\]|\.\.\.|\u2026)/)
+    .map(p => stripNarrowingEdgePunct(normNarrowingText(p)))
+    .filter(Boolean);
+  if (parts.length < 2) return false;
+  if (!parts.every(isSubstantiveQuoteFragment)) return false;
+  // Require all ellipsis segments to appear in order within a bounded span (<= 600 chars between
+  // adjacent segments) inside the same round so distant words cannot be spliced into fake quotes.
+  let firstIdx = normHaystack.indexOf(parts[0]);
+  while (firstIdx !== -1) {
+    let cursor = firstIdx + parts[0].length;
+    let allMatched = true;
+    for (let i = 1; i < parts.length; i++) {
+      const nextIdx = normHaystack.indexOf(parts[i], cursor);
+      if (nextIdx === -1 || nextIdx - cursor > 600) {
+        allMatched = false;
+        break;
+      }
+      cursor = nextIdx + parts[i].length;
+    }
+    if (allMatched) return true;
+    firstIdx = normHaystack.indexOf(parts[0], firstIdx + 1);
+  }
+  return false;
+}
+
+function extractR1PositionNormalized(r1Raw: string): string {
+  const raw = String(r1Raw || '');
+  if (!raw.trim()) return '';
+  // Case A: inline label (`**Position.** The standard reading...` or `Position: ...`) -- capture that paragraph only.
+  const inlinePos = raw.match(
+    /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*|\*{1,2})?Position\b[*.\s:\-\u2014\u2013]*([^\n]+(?:\n(?![ \t]*(?:\n|#{1,6}[ \t]|---+|\*\*[A-Z]))[^\n]+)*)/i,
+  );
+  if (inlinePos && inlinePos[1] && inlinePos[1].replace(/[*.\s:\-\u2014\u2013]+/g, '').length > 0) {
+    return normNarrowingText(inlinePos[0]);
+  }
+  // Case B: standalone heading (`## Position\n\nThe standard reading...`) -- capture the immediately following paragraph.
+  const headingPos = raw.match(
+    /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*|\*{1,2})?Position\b[*.\s:\-\u2014\u2013]*\n(?:[ \t]*\n)?([^\n]+(?:\n(?![ \t]*(?:\n|#{1,6}[ \t]|---+|\*\*[A-Z]))[^\n]+)*)/i,
+  );
+  if (headingPos && headingPos[1]) {
+    return normNarrowingText(headingPos[1]);
+  }
+  return normNarrowingText(raw);
+}
+
+function extractDistinctQuotedSpans(text: string): string[] {
+  const s = String(text || '');
+  const rawQuotes: string[] = [];
+  // Extract double-quoted spans first and mask them before scanning single-quoted spans so an
+  // inner single-quoted phrase inside one double-quoted span is never double-counted as 2 quotes.
+  const masked = s.replace(/["\u201c]([^"\u201d\n]{3,})["\u201d]/g, (m, inner: string) => {
+    const t = inner.trim();
+    if (t) rawQuotes.push(t);
+    return ' '.repeat(m.length);
+  });
+  for (const sm of masked.matchAll(
+    /(?:^|[\s(\[])'((?:[^'\n]|(?<=[A-Za-z])'(?=[A-Za-z])){4,})'(?=$|[\s.,;:!?)\]])/g,
+  )) {
+    const t = sm[1].trim();
+    if (t) rawQuotes.push(t);
+  }
+  const seen = new Set<string>();
+  const distinct: string[] = [];
+  for (const q of rawQuotes) {
+    const key = stripNarrowingEdgePunct(normNarrowingText(q));
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    distinct.push(q);
+  }
+  return distinct;
+}
+
+function hasValidNarrowingRuleQuoteTest(
+  text: string,
+  side: 'DEFENDER' | 'CHALLENGER' | null,
+  rounds: DebateRoundsMap | null | undefined,
+): boolean {
   const s = String(text || '');
   if (!NARROWING_RULE_CITE_RE.test(s)) return false;
-  const dqSpans = [...s.matchAll(/["\u201c]([^"\u201d\n]{3,})["\u201d]/g)]
-    .map(m => m[1].trim())
-    .filter(q => q.split(/\s+/).filter(Boolean).length >= 2 || q.length >= 6);
-  const sqSpans = [...s.matchAll(/(?:^|[\s(])'([^'\n]{4,})'/g)]
-    .map(m => m[1].trim())
-    .filter(q => q.split(/\s+/).filter(Boolean).length >= 2 || q.length >= 6);
-  const quotes = [...dqSpans, ...sqSpans];
-  if (quotes.length === 0) return false;
+  // Wave V v6 (`DEF-WV5-1` / Claude `WALL-15377..15378`): fail CLOSED whenever `rounds` or `side`
+  // is missing/empty so neither `E-LAY ADVERSE-PREM` nor `eLayGateCure2024` can approve invented quotes.
+  if (!rounds || (side !== 'DEFENDER' && side !== 'CHALLENGER')) return false;
+  const roundKeys: ReadonlyArray<keyof DebateRoundsMap> =
+    side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
+  const normRounds = roundKeys
+    .map(k => normNarrowingText(String(rounds[k] || '')))
+    .filter(Boolean);
+  if (normRounds.length === 0) return false;
 
-  const isOutsideAppeal = /\b(?:NARROWING\s*\(\s*3\s*\)|OUTSIDE\s+APPEAL)\b/i.test(s);
-  if (isOutsideAppeal) {
-    return true;
+  const normR1Pos = extractR1PositionNormalized(String(rounds[roundKeys[0]] || ''));
+  const quotes = extractDistinctQuotedSpans(s);
+  const groundedQuotes = quotes.filter(q => normRounds.some(nr => quoteOccursInNormalizedText(q, nr)));
+  if (groundedQuotes.length === 0) return false;
+
+  const isRule1 = /\b(?:NARROWING\s*\(\s*1\s*\)|LOAD-BEARING\s+DROP)\b/i.test(s);
+  const isRule2 = /\b(?:NARROWING\s*\(\s*2\s*\)|STILL-ASSERT)\b/i.test(s);
+  const isRule3 = /\b(?:NARROWING\s*\(\s*3\s*\)|OUTSIDE\s+APPEAL)\b/i.test(s);
+
+  // Strictest cited narrowing rule governs:
+  // (1) LOAD-BEARING DROP: >= 2 distinct grounded quotes in side rounds, with >= 1 in side's R1 Position.
+  // (2) STILL-ASSERT: >= 2 distinct grounded quotes in side rounds.
+  // (3) OUTSIDE APPEAL: >= 1 grounded quote in side rounds.
+  if (isRule1) {
+    if (groundedQuotes.length < 2) return false;
+    return Boolean(normR1Pos) && groundedQuotes.some(q => quoteOccursInNormalizedText(q, normR1Pos));
   }
-  // NARROWING (1) LOAD-BEARING DROP requires R1 Position + dropped/kept quotes;
-  // NARROWING (2) STILL-ASSERT requires dropped + kept/close re-asserted quotes (>= 2 record quotes).
-  return quotes.length >= 2;
+  if (isRule2) {
+    return groundedQuotes.length >= 2;
+  }
+  if (isRule3) {
+    return groundedQuotes.length >= 1;
+  }
+  return false;
 }
 
 function splitConcededSegments(lineBody: string): string[] {
@@ -2311,19 +2445,35 @@ function splitConcededSegments(lineBody: string): string[] {
 }
 
 /**
- * Wave V v4 (`DEF-WV3-2` / Claude `WALL-15369`/`15370` `F1`): returns true ONLY when EVERY
- * `UNEXHIBITED` premise segment on a `CONCEDED LINKS` / `CHALLENGER CONCEDED LINKS` line
- * invokes `NARROWING (1)/(2)/(3)` (`LOAD-BEARING DROP` / `STILL-ASSERT` / `OUTSIDE APPEAL`)
- * AND satisfies that narrowing rule's own record-quote test (either inline or via its matching
- * `RULING` card). Any ordinary non-narrowing `UNEXHIBITED` segment (or bare unquoted narrowing
- * label) returns false so `E-LAY ADVERSE-PREM` and `eLayGateCure2024` still enforce `[L1]-[L4]`.
+ * Wave V v4/v5/v6 (`DEF-WV3-2` + `DEF-WV4-2` + `DEF-WV5-1` / Claude `WALL-15369..15378`):
+ * returns true ONLY when EVERY `UNEXHIBITED` premise segment on a `CONCEDED LINKS` /
+ * `CHALLENGER CONCEDED LINKS` line invokes `NARROWING (1)/(2)/(3)` (`LOAD-BEARING DROP` /
+ * `STILL-ASSERT` / `OUTSIDE APPEAL`) AND every counted quote ACTUALLY OCCURS in the target
+ * side's debate `rounds` (`CR1..CR4` for Defender, `DR1..DR4` for Challenger; failing CLOSED
+ * whenever `rounds` is missing/empty). Any ordinary non-narrowing `UNEXHIBITED` segment, bare
+ * unquoted narrowing label, invented quote, or wrong-side quote returns false so `E-LAY ADVERSE-PREM`
+ * and `eLayGateCure2024` still enforce `[L1]-[L4]`.
  */
 export function allUnexhibitedSegmentsSatisfyNarrowingRule(
   concededLine: string,
   supportingText = '',
   cards: string[] = [],
+  side?: 'DEFENDER' | 'CHALLENGER' | null,
+  rounds?: DebateRoundsMap | null,
 ): boolean {
-  const lineBody = String(concededLine || '').replace(/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*/i, '');
+  const rawLine = String(concededLine || '');
+  const resolvedSide: 'DEFENDER' | 'CHALLENGER' | null =
+    side === 'DEFENDER' || side === 'CHALLENGER'
+      ? side
+      : /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:/i.test(rawLine)
+        ? 'CHALLENGER'
+        : /^\s*[*_`]*DEFENDER\s+CONCEDED\s+LINKS\s*:/i.test(rawLine) ||
+            /^\s*[*_`]*CONCEDED\s+LINKS\s*:/i.test(rawLine)
+          ? 'DEFENDER'
+          : null;
+  if (!resolvedSide || !rounds) return false;
+
+  const lineBody = rawLine.replace(/^\s*[*_`]*((?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*/i, '');
   if (!/\bUNEXHIBITED\b/i.test(lineBody)) return false;
 
   const segs = splitConcededSegments(lineBody);
@@ -2341,7 +2491,7 @@ export function allUnexhibitedSegmentsSatisfyNarrowingRule(
     }
     const sup = !extra && unxSegs.length === 1 ? supportingText : '';
     const candidate = [seg, extra, sup].filter(Boolean).join(' | ');
-    if (!hasValidNarrowingRuleQuoteTest(candidate)) {
+    if (!hasValidNarrowingRuleQuoteTest(candidate, resolvedSide, rounds)) {
       return false;
     }
   }
@@ -2483,9 +2633,9 @@ export function scanPkgLayFourLayerProof(
     // 4. ADVERSE-PREM (CONCEDED LINKS / CHALLENGER CONCEDED LINKS with UNEXHIBITED)
     const cm = lc.match(/^(?:(DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:(.*)$/i);
     if (cm && /\bUNEXHIBITED\b/i.test(cm[2])) {
-      const sd = cm[1] ? cm[1].toUpperCase() : 'DEFENDER';
+      const sd: 'DEFENDER' | 'CHALLENGER' = cm[1] && /^CHALLENGER$/i.test(cm[1]) ? 'CHALLENGER' : 'DEFENDER';
       const cards = layRulCards(judgeText, sd);
-      if (allUnexhibitedSegmentsSatisfyNarrowingRule(cm[2], '', cards)) {
+      if (allUnexhibitedSegmentsSatisfyNarrowingRule(cm[2], '', cards, sd, rounds)) {
         continue;
       }
       const r4 = layLyr4(lc + (cards.length ? ' | ' + cards.join(' | ') : ''), kjvMap, false, G);
