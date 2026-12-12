@@ -805,6 +805,60 @@ function extractL2StrongGlossQuotesFromLine(
         break;
       }
     }
+    // Wave Y (`BUG-TS21-3`): also stop gloss quote binding at top-level sentence boundaries (`. `, `! `, `? `)
+    // and non-locator semicolons (`; `) outside parentheses and quotes, while preserving standard abbreviations
+    // (`i.e.`, `e.g.`, `cf.`, `v.`, `vv.`, `etc.`, `lit.`, `fig.`, `esp.`, `spec.`, `prop.`, book abbreviations)
+    // and multi-verse locators (`at Matthew 1:25; Luke 1:34 -- means "..."`).
+    // Fixes Run 21 `CR1 L11` (`*Synerchomai* (G4905) means ... union. *Ek pneumatos hagiou* (...) means "out of Holy Spirit".`).
+    const ABBREV_DOT_RE =
+      /(?:^|[\s(\[])(?:i\.e|e\.g|cf|vs?|vv|etc|lit|fig|esp|spec|prop|gr|heb|aram|lxx|chs?|no|st|gen|exod?|lev|num|deut|josh|judg|sam|kgs|chr|neh|est|ps|psa|prov|eccl|isa|jer|lam|ezek|dan|hos|obad|mic|nah|hab|zeph|hag|zech|mal|matt?|mk|lk|jn|rom|cor|gal|eph|phil|col|thess|tim|tit|phlm|heb|jas|pet|rev)\.$/i;
+    const MULTI_REF_SEMI_AFTER_RE =
+      /^\s*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}\b/;
+    {
+      const scanEnd = boundaryRel >= 0 ? boundaryRel : tail.length;
+      let pDepth = 0;
+      let inStraightQ = false;
+      let curlyQDepth = 0;
+      for (let ti = 0; ti < scanEnd; ti++) {
+        const ch = tail[ti];
+        if (ch === '"') {
+          inStraightQ = !inStraightQ;
+          continue;
+        }
+        if (ch === '\u201c') {
+          curlyQDepth++;
+          continue;
+        }
+        if (ch === '\u201d') {
+          if (curlyQDepth > 0) curlyQDepth--;
+          continue;
+        }
+        if (inStraightQ || curlyQDepth > 0) continue;
+        if (ch === '(') {
+          pDepth++;
+          continue;
+        }
+        if (ch === ')') {
+          if (pDepth > 0) pDepth--;
+          continue;
+        }
+        if (pDepth > 0) continue;
+        if ((ch === '.' || ch === '!' || ch === '?') && ti + 1 < scanEnd && /\s/.test(tail[ti + 1])) {
+          if (ch === '.' && ABBREV_DOT_RE.test(tail.slice(0, ti + 1))) continue;
+          boundaryRel = ti;
+          break;
+        }
+        if (ch === ';' && ti + 1 < scanEnd && /\s/.test(tail[ti + 1])) {
+          const beforeSemi = tail.slice(Math.max(0, ti - 32), ti);
+          const afterSemi = tail.slice(ti + 1);
+          if (/\d+:\d+(?:\s*[-\u2013]\s*\d+)?\s*$/.test(beforeSemi) && MULTI_REF_SEMI_AFTER_RE.test(afterSemi)) {
+            continue;
+          }
+          boundaryRel = ti;
+          break;
+        }
+      }
+    }
     const searchWindow = boundaryRel >= 0 ? tail.slice(0, boundaryRel) : tail;
     // Wave P (`BUG-TS13-5` CR1 `G2596/G4561` joint tag): when this tag is the trailing member of a
     // compound multi-tag phrase (`G2596/G4561`, `G2596+G4561`), a bare weak quote like
@@ -2171,11 +2225,15 @@ const CR3_OVERREACH_TOKEN_RE =
  * `solely`, `exclusively`, `no other`) added in the charge sentence that does NOT appear
  * (case-insensitive word-boundary match) in the immediate quoted opponent sentence.
  */
-export function checkCr3PremiseOverreach(cr3Text: unknown): Cr3OverreachFinding[] {
+export function checkCr3PremiseOverreach(
+  cr3Text: unknown,
+  opts?: { allowBareHeading?: boolean },
+): Cr3OverreachFinding[] {
   const raw = String(cr3Text || '').replace(/\r\n/g, '\n');
-  const secIdx = raw.search(
-    /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?CHALLENGER['\u2019]S[ \t]+UNSUPPORTED[- ]?\[?L4\]?[ \t]+PREMISES\b/i,
-  );
+  const secRe = opts?.allowBareHeading
+    ? /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?(?:CHALLENGER['\u2019]S[ \t]+)?UNSUPPORTED[- ]?\[?L4\]?[ \t]+PREMISES\b/i
+    : /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?CHALLENGER['\u2019]S[ \t]+UNSUPPORTED[- ]?\[?L4\]?[ \t]+PREMISES\b/i;
+  const secIdx = raw.search(secRe);
   if (secIdx < 0) return [];
   const sec = raw.slice(secIdx);
   const lines = sec.split('\n');
@@ -2190,6 +2248,7 @@ export function checkCr3PremiseOverreach(cr3Text: unknown): Cr3OverreachFinding[
 
   for (let i = 1; i < lines.length; i++) {
     const ln = lines[i];
+    if (/^[ \t]*(?:\*\*|__)?PREMISE[ \t]+COUNT\s*:/i.test(ln)) break;
     const headM = ln.match(/^[ \t]{0,2}(?:\*\*|__)?(\d+)[.)][ \t]+(.*)$/);
     if (headM) {
       inPressedWith = false;
@@ -2638,11 +2697,13 @@ export function checkMatt12425JoinedSentence(ownText: unknown): Matt12425JoinedF
   }
 
   if (answeringHeads.length === 0) {
-    // Also detect CR3 LINK answer blocks answering Matthew 1:18 or Matthew 1:25 directly
+    // Also detect CR3 LINK answer blocks answering Matthew 1:18 or Matthew 1:25 directly.
+    // Wave Y (`BUG-TS21-5(b)`): stop LINK block collection at `ANSWERS TO THE PRESSES` as well as
+    // `UNSUPPORTED-L4 PREMISES` so the final LINK block (Run 21 `DR3 LINK 6`) does not swallow `P16 Matthew 1:18`.
     const lines = raw.split('\n');
     const linkHeadRe = /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?LINK\s+\d+\b.*$/i;
     const premStopRe =
-      /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?CHALLENGER['\u2019]S\s+UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES\b/i;
+      /^\s*(?:#{1,6}\s*)?(?:\*\*|__)?(?:(?:CHALLENGER|DEFENDER)['\u2019]?S\s+)?(?:UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES|ANSWERS?\s+TO\s+(?:THE\s+)?PRESSES)\b/i;
     let curHead = '';
     let curBuf: string[] = [];
     const flushLink = () => {
@@ -2697,37 +2758,75 @@ export function checkG4905ConjugalL4Answer(ownText: unknown): G4905ConjugalL4Fin
   const pressedWithHeadRe = /^\s*(?:\*\*|__)?PRESSED\s+WITH\s*:/i;
   const l4LineRe = /^\s*(?:[-*+]\s+|>\s*)?(?:\*\*|__)?\[L4\]/i;
   const nonL4LayerStartRe = /^\s*(?:[-*+]\s+|>\s*)?(?:\*\*|__)?\[L[123]\]/i;
+  // Wave Y (`BUG-TS21-5(a)`): skip `OPPONENT'S GRANTS` section (both `#` and bold `**OPPONENT'S GRANTS**`)
+  // and standalone `G<n> [CR/DR1-4]` quoted opponent-grant lines (Run 21 `DR4 L12` `G9 [CR3]`),
+  // and track `PRESSED WITH:` witness-list entries so compact press rows without an `[L4]` slot
+  // (Run 21 `DR2 L84`) are covered when the same round already explicitly answered `cohabit (conjugally)` in `[L4]`.
+  const oppGrantsStartRe = /^\s*(?:#{1,6}\s+)?(?:\*\*|__)?OPPONENT['\u2019]?S\s+GRANTS\b/i;
+  const oppGrantsEndRe =
+    /^\s*(?:[-*_]{3,}\s*$|#{1,6}\s+|(?:\*\*|__)[^*_\n]{2,80}(?:\*\*|__)\s*:?\s*$|(?:\*\*|__)?(?:OPPONENT['\u2019]?S\s+CONTRADICTIONS|C\d+\s*[:.\-]|D\d+\s*[:.\-]|LINK\s+\d+\b|ANSWER\s*:|GAPS\s+LEFT\s+OPEN|ANSWERS?\s+TO\s+(?:THE\s+)?PRESSES|UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES|\[L[1-4]\]))/i;
+  const oppGrantQuoteLineRe = /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?G(?:\d+|\+)\b(?:\*\*|__)?\s*\[\s*(?:CR|DR)[1-4]\s*\]/i;
 
   interface AuditBlock {
     head: string;
     isPremise: boolean;
-    entries: Array<{ lineNum: number; text: string }>;
+    entries: Array<{ lineNum: number; text: string; inPressedWith: boolean }>;
   }
 
   const blocks: AuditBlock[] = [];
   let cur: AuditBlock | null = null;
+  let inOppGrants = false;
+  let curInPressedWith = false;
 
   for (let i = 0; i < lines.length; i++) {
     const ln = lines[i];
     const trimmed = ln.trim();
+    if (oppGrantsStartRe.test(ln)) {
+      inOppGrants = true;
+      cur = null;
+      curInPressedWith = false;
+      continue;
+    }
+    if (inOppGrants) {
+      if (oppGrantsEndRe.test(ln) && !oppGrantsStartRe.test(ln)) {
+        inOppGrants = false;
+      } else {
+        continue;
+      }
+    }
+    if (oppGrantQuoteLineRe.test(ln)) {
+      continue;
+    }
+
     const isBlockStart = blockStartRe.test(ln);
     const isPressedWith = pressedWithHeadRe.test(ln);
 
     if (isBlockStart) {
       const isPrem = /^\s*(?:(?:\*\*|__)?Premise\s+\d+\b|\d+[.)]\s+)/i.test(ln);
-      cur = { head: trimmed.slice(0, 96), isPremise: isPrem, entries: [{ lineNum: i + 1, text: ln }] };
+      curInPressedWith = false;
+      cur = {
+        head: trimmed.slice(0, 96),
+        isPremise: isPrem,
+        entries: [{ lineNum: i + 1, text: ln, inPressedWith: false }],
+      };
       blocks.push(cur);
     } else if (isPressedWith && (!cur || !cur.isPremise)) {
       // Standalone PRESSED WITH block outside a numbered premise entry
-      cur = { head: trimmed.slice(0, 96), isPremise: true, entries: [{ lineNum: i + 1, text: ln }] };
+      curInPressedWith = true;
+      cur = {
+        head: trimmed.slice(0, 96),
+        isPremise: true,
+        entries: [{ lineNum: i + 1, text: ln, inPressedWith: true }],
+      };
       blocks.push(cur);
     } else {
+      if (isPressedWith) curInPressedWith = true;
       if (!cur) {
         if (!trimmed) continue;
         cur = { head: trimmed.slice(0, 96), isPremise: false, entries: [] };
         blocks.push(cur);
       }
-      cur.entries.push({ lineNum: i + 1, text: ln });
+      cur.entries.push({ lineNum: i + 1, text: ln, inPressedWith: curInPressedWith });
     }
   }
 
@@ -2736,15 +2835,17 @@ export function checkG4905ConjugalL4Answer(ownText: unknown): G4905ConjugalL4Fin
   // in the same round already explicitly answered `"cohabit (conjugally)"` in `[L4]` while a
   // secondary `1 Corinthians 7:5` block answers the marital/union sense in its own `[L4]` lines (`CR4`).
   const blockEval = blocks.map(blk => {
-    const hitLineNums = blk.entries
-      .filter(e => G4905_COHABIT_CONJUGALLY_RE.test(e.text))
-      .map(e => e.lineNum);
+    const hitEntries = blk.entries.filter(e => G4905_COHABIT_CONJUGALLY_RE.test(e.text));
+    const hitLineNums = hitEntries.map(e => e.lineNum);
+    const allHitsInPressedWith = hitEntries.length > 0 && hitEntries.every(e => e.inPressedWith);
     let inL4 = false;
+    let hasAnyL4 = false;
     let hasConjugalL4 = false;
     let hasMaritalUnionL4 = false;
     for (const e of blk.entries) {
       if (l4LineRe.test(e.text)) {
         inL4 = true;
+        hasAnyL4 = true;
       } else if (nonL4LayerStartRe.test(e.text)) {
         inL4 = false;
       }
@@ -2755,18 +2856,20 @@ export function checkG4905ConjugalL4Answer(ownText: unknown): G4905ConjugalL4Fin
         }
       }
     }
-    return { blk, hitLineNums, hasConjugalL4, hasMaritalUnionL4 };
+    return { blk, hitLineNums, allHitsInPressedWith, hasAnyL4, hasConjugalL4, hasMaritalUnionL4 };
   });
   const roundHasExplicitConjugalL4 = blockEval.some(b => b.hasConjugalL4);
 
   const out: G4905ConjugalL4Finding[] = [];
-  for (const { blk, hitLineNums, hasConjugalL4, hasMaritalUnionL4 } of blockEval) {
+  for (const { blk, hitLineNums, allHitsInPressedWith, hasAnyL4, hasConjugalL4, hasMaritalUnionL4 } of blockEval) {
     if (hitLineNums.length === 0) continue;
     const isSecondary1Cor75Covered =
       roundHasExplicitConjugalL4 &&
       hasMaritalUnionL4 &&
       /1\s+Corinthians\s+7:5/i.test(blk.head);
-    if (!hasConjugalL4 && !isSecondary1Cor75Covered) {
+    const isPressedWithWitnessListCovered =
+      roundHasExplicitConjugalL4 && allHitsInPressedWith && !hasAnyL4;
+    if (!hasConjugalL4 && !isSecondary1Cor75Covered && !isPressedWithWitnessListCovered) {
       out.push({
         block_head: blk.head,
         line_numbers: hitLineNums,

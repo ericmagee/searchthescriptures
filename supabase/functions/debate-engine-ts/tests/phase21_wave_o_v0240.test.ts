@@ -46,6 +46,9 @@ import {
   buildRoundUserPrompt,
   EXPECTED_PLAIN_CSYS_LENGTH,
   EXPECTED_PLAIN_CSYS_SHA256_16,
+  ORACLE_CHAL_R2_NEW_SUPPORT_NOTE,
+  ORACLE_CHAL_R3_NEW_SUPPORT_NOTE,
+  ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE,
   ORACLE_R23_NEW_SUPPORT_NOTE,
   ORACLE_R4_CLOSE_RETENTION_NOTE,
   REV50_CHAL_DD_DISCIPLINE,
@@ -263,18 +266,22 @@ test('WO-2: Exact Wave O gating matrix across D1..D4 and C1..C4 (isOracle true v
   const l2Idx = d4Oracle.indexOf(SAMPLE_L2_SHEET);
   assert.ok(noteIdx > 0 && sheetIdx > noteIdx && proveIdx > sheetIdx && l2Idx > proveIdx, 'D4 section ordering violated');
 
-  // C1..C4: Plain Challenger receives ZERO Oracle blocks; Wave X v2 (`BUG-TS20-10` + `DEF-WX1-3`) gives Oracle Challenger Challenger-framed discipline
+  // C1..C4: Plain Challenger receives ZERO Oracle blocks; Wave X v2 + Wave Y v2 (`WALL-15422 G3`) give Oracle Challenger Challenger-specific discipline & notes
   for (const ck of ['C1', 'C2', 'C3', 'C4'] as const) {
     const cOracle = build(ck, true, true);
     const cPlain = build(ck, false, true);
     assert.equal(cPlain.includes(ORACLE_R23_NEW_SUPPORT_NOTE.trim()), false, `${ck} plain must not include R2-R3 note`);
     assert.equal(cPlain.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()), false, `${ck} plain must not include R4 note`);
+    assert.equal(cPlain.includes(ORACLE_CHAL_R2_NEW_SUPPORT_NOTE.trim()), false, `${ck} plain must not include Chal R2 note`);
+    assert.equal(cPlain.includes(ORACLE_CHAL_R3_NEW_SUPPORT_NOTE.trim()), false, `${ck} plain must not include Chal R3 note`);
+    assert.equal(cPlain.includes(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.trim()), false, `${ck} plain must not include Chal R4 note`);
     assert.equal(cPlain.includes(REV50_DD_DISCIPLINE.trim()), false, `${ck} plain must not include REV50_DD_DISCIPLINE`);
     assert.equal(cPlain.includes(REV50_CHAL_DD_DISCIPLINE.trim()), false, `${ck} plain must not include REV50_CHAL_DD_DISCIPLINE`);
     assert.equal(cOracle.includes(REV50_DD_DISCIPLINE.trim()), false, `${ck} Oracle must not carry Defender-framed REV50_DD_DISCIPLINE`);
     assert.equal(cOracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()), ck === 'C1' || ck === 'C2', `${ck} Oracle Challenger DD gating`);
-    assert.equal(cOracle.includes(ORACLE_R23_NEW_SUPPORT_NOTE.trim()), ck === 'C2' || ck === 'C3', `${ck} Oracle R23 gating`);
-    assert.equal(cOracle.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()), ck === 'C4', `${ck} Oracle R4 gating`);
+    assert.equal(cOracle.includes(ORACLE_CHAL_R2_NEW_SUPPORT_NOTE.trim()), ck === 'C2', `${ck} Oracle Chal R2 gating`);
+    assert.equal(cOracle.includes(ORACLE_CHAL_R3_NEW_SUPPORT_NOTE.trim()), ck === 'C3', `${ck} Oracle Chal R3 gating`);
+    assert.equal(cOracle.includes(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.trim()), ck === 'C4', `${ck} Oracle Chal R4 gating`);
   }
 });
 

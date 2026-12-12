@@ -736,8 +736,30 @@ export function gateEvaluateReply(
     }
 
     const ok = appliedSet.has(x.gid);
-    if (ok && x.kind === 'STANDING VS COUNT' && x.src === 'E-SCK') {
-      const targetSide: 'DEFENDER' | 'CHALLENGER' = x.key.endsWith('|CHALLENGER') ? 'CHALLENGER' : 'DEFENDER';
+    const isStandingVsCountItem =
+      (x.kind === 'STANDING VS COUNT' && x.src === 'E-SCK') ||
+      (x.src === 'E-RECHK' && String(x.key || '').startsWith('E-RECHK|K-G7|'));
+    if (ok && isStandingVsCountItem) {
+      // Wave Y v2 (`DEF-WY1-2`): derive side strictly from structured key or line-start headers
+      // (never free-text prose inside `lines`, so a DEFENDER line mentioning `CHALLENGE STANDING`
+      // never fail-opens by checking `GCA_STAND|CHALLENGER`).
+      const resolveStandingTargetSide = (): 'DEFENDER' | 'CHALLENGER' => {
+        const k = String(x.key || '');
+        if (/\|CHALLENGER\b/i.test(k)) return 'CHALLENGER';
+        if (/\|DEFENDER\b/i.test(k)) return 'DEFENDER';
+        const glines = Array.isArray(x.lines) ? x.lines : [];
+        if (glines.length > 0) {
+          if (glines.some(l => /^\s*[*_`]*\s*(?:CHALLENGE(?:R)?\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS)\s*:/i.test(l))) {
+            return 'CHALLENGER';
+          }
+          if (glines.some(l => /^\s*[*_`]*\s*(?:DEFENSE\s+STANDING|CONCEDED\s+LINKS)\s*:/i.test(l))) {
+            return 'DEFENDER';
+          }
+        }
+        if (/\bCHALLENGER\s+STANDING\s+(?:is|reports)\b/i.test(String(x.why || ''))) return 'CHALLENGER';
+        return 'DEFENDER';
+      };
+      const targetSide = resolveStandingTargetSide();
       const stillOpen = scanSck624SelfCheck(T2).find(
         rem => rem.rule === 'E-GCA' && rem.key === `GCA_STAND|${targetSide}`,
       );

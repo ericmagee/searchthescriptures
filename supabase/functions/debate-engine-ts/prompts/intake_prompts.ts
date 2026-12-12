@@ -27,29 +27,43 @@ export const ORACLE_DEFENDER_OPERATOR_ANCHOR =
 export const ORACLE_OPERATOR_ANCHOR = ORACLE_DEFENDER_OPERATOR_ANCHOR;
 
 /**
- * Wave X (`BUG-TS20-9`, fixed double-replace in v3 `WALL-15414 F-W1-1`): adapts Defender-framed
- * Oracle system-prompt blocks (`REV50_GUARDHOLD`, `REV50_ORACLE_R41`, `REV50_DEF_R22`,
- * `REV49_ORACLE_HARDENING_DIRECTIVE`) to Challenger round labels (`DR1..DR4`, `C<n>`, `C1..C4`)
- * ONLY when `challengerProfile === 'oracle'`.
+ * Wave X (`BUG-TS20-9`, v3 `WALL-15414 F-W1-1`) + Wave Y v2 (`GAP-SYS-1` / `GAP-SYS-2`):
+ * adapts Defender-framed Oracle system-prompt blocks (`REV50_GUARDHOLD`, `REV50_ORACLE_R41`,
+ * `REV50_DEF_R22`, `REV49_ORACLE_HARDENING_DIRECTIVE`, `REV50_ORACLE_HARDENING_DIRECTIVE`)
+ * to Challenger round labels (`DR1..DR4`, `C<n>`) ONLY when `challengerProfile === 'oracle'`:
+ * - Fixes the `C4P` new-verse trap (`DR4` is checked strictly against `DR1..DR3`, never `CR1..CR3`).
+ * - Removes hardcoded Defender chain-slot numbers (`CR3 LINK 4`/`CR3 LINK 6`/`only in D3`/`contested D1 knowing`)
+ *   and Defender-only `Round 2/3 UNSUPPORTED-L4 PREMISES`.
+ * - Clarifies `DR3` `MEANS [CR3] P<k>:` vs `DR2`/`DR4` `ANSWER: <book chapter:verse> -- C<n> --`.
  * Never called on Defender, guaranteeing 0-byte change on standard Oracle Defender `dsys`.
  */
 export function adaptOraclePromptForChallenger(text: string): string {
   return String(text || '')
-    .replace(/\bCR1 through CR3 and DR1 through DR3\b/g, '__SWAPPED_DR1_DR3_AND_CR1_CR3__')
+    .replace(/\bCR1 through CR3 and DR1 through DR3\b/g, 'your rounds DR1 through DR3')
+    .replace(/\bappeared in \[CR1\]-\[CR3\] or \[DR1\]-\[DR3\]\b/g, 'appeared in your rounds [DR1]-[DR3]')
+    .replace(/\balready introduced in rounds 1 to 3\b/g, 'already introduced in your rounds DR1 through DR3')
+    .replace(/\balready named in rounds 1 to 3\b/g, 'already named in your rounds DR1 through DR3')
+    .replace(/\bfrom rounds 1 to 3\b/g, 'from your rounds DR1 through DR3')
     .replace(/\bCR1 through CR4\b/g, 'DR1 through DR4')
     .replace(/\bCR1 through CR3\b/g, 'DR1 through DR3')
     .replace(/\bCR1\/CR3 into CR4\b/g, 'DR1/DR3 into DR4')
     .replace(/\bCR1 and CR3\b/g, 'DR1 and DR3')
-    .replace(/\bCR3 LINK (\d+)\b/g, 'DR3 LINK $1')
+    .replace(/\bCR3 LINK 4\b/g, 'the corresponding DR3 LINK block')
+    .replace(/\bCR3 LINK 6\b/g, 'any DR3 LINK block')
+    .replace(/\bCR3 LINK (\d+)\b/g, 'the corresponding DR3 LINK block')
     .replace(/\bCR4 close\b/g, 'DR4 close')
     .replace(/\bCR2 opponent-rebuttal\b/g, 'DR2 opponent-rebuttal')
     .replace(/\b(in|enter|every|finalizing|into|of|for)\s+CR4\b/g, '$1 DR4')
     .replace(/\(CR([1-4])\)/g, '(DR$1)')
+    .replace(
+      /\bHead each answer ANSWER:\s*<book chapter:verse>\s*--\s*D<n>\s*--,\s*in the link round as in the close\./g,
+      'In DR2/DR4 head each answer ANSWER: <book chapter:verse> -- C<n> -- (and in DR3 under Answers to the presses use the exact MEANS [CR3] P<k>: "<verbatim MEANS>" format beside your LINK blocks).',
+    )
     .replace(/\bANSWER:\s*<book chapter:verse>\s*--\s*D<n>\s*--/g, 'ANSWER: <book chapter:verse> -- C<n> --')
-    .replace(/\bD4 COVENANT-ORIGIN\b/g, 'C4 COVENANT-ORIGIN')
-    .replace(/\bonly in D3\b/g, 'only in C3')
-    .replace(/\bcontested D1 knowing\b/g, 'contested C1 knowing')
-    .replace(/__SWAPPED_DR1_DR3_AND_CR1_CR3__/g, 'DR1 through DR3 and CR1 through CR3');
+    .replace(/\bD4 COVENANT-ORIGIN\b/g, 'COVENANT-ORIGIN')
+    .replace(/\bonly in D3\b/g, 'only in another link')
+    .replace(/\bcontested D1 knowing\b/g, 'contested knowing from another link')
+    .replace(/\bRound 2\/3 UNSUPPORTED-L4 PREMISES\b/g, 'Round 2 UNSUPPORTED-L4 PREMISES');
 }
 
 export const JUDGE_ENFORCER_OPERATOR_MANTRA =
@@ -82,12 +96,12 @@ export const REV50_BARRED = "\n\nBARRED MOVES. Four moves are barred to both sid
 export const REV50_DD_DISCIPLINE = "\n\n=== DEFENSE DISCIPLINE (operator-ruled 2026-07-18; protocol_debate_engine DD-1..DD-3) ===\n\nDD-1. SCOPE VS AMMUNITION. The debate's scope is the question and its citation CHAIN; the verse is ammunition, not the battlefield. A challenger's point about an isolated term or verse is answered by re-seating that term in its chain -- context, grammar floor, cross-reference -- never by adjudicating the term in isolation. A term stripped of its chain proves nothing and concedes nothing.\n\nDD-2. NO IN-ROUND CONCESSION. No concession, re-grade, or framework adjustment is ever made on the opponent's clock. A correction is answered on the chain, with book, chapter and verse; no stock phrase stands in for an answer, and a sentence that only defers a point to review is a defect, not an answer (judge_fix8 R8). All self-examination happens in cold review: full record, our ground, opponent not in the room. A defense that concedes in-round to a context-stripped term is a defense-discipline slip and must be flagged in review even when the verdict still lands HELD.\n\nDD-3. CHAIN-SCOPED FRAMING -- Isaiah 28:10 as rule of engagement. Debate topics are framed at the chain level: the framework's case is its interlocking citations -- precept upon precept, line upon line, here a little, there a little -- and the challenger must break the CHAIN, not one link. Isaiah 28:10 is declared in the topic framing as the rule of engagement; it is never cited inside L3 as a witness for a conclusion -- that is citing the method as evidence, and DG-29 cuts both ways.";
 
 /**
- * Wave X v3 (`DEF-WX1-3` / `BUG-TS20-10` / Claude `WALL-15414 F1`): Challenger-framed adaptation
- * of `REV50_DD_DISCIPLINE` appended ONLY when `isOracle` is true on Challenger `C1` / `C2`
- * (standard Defender `D1` / `D2` keeps `REV50_DD_DISCIPLINE` 100% byte-identical; Plain Challenger
- * never receives either block).
+ * Wave X v3 (`DEF-WX1-3` / `BUG-TS20-10` / Claude `WALL-15414 F1`) + Wave Y v2 (`WALL-15422 G6`):
+ * Challenger-framed adaptation of `REV50_DD_DISCIPLINE` appended ONLY when `isOracle` is true on
+ * Challenger `C1` / `C2` (standard Defender `D1` / `D2` keeps `REV50_DD_DISCIPLINE` 100% byte-identical;
+ * Plain Challenger never receives either block).
  */
-export const REV50_CHAL_DD_DISCIPLINE = "\n\n=== ORACLE DISCIPLINE (side-adapted for Challenger from protocol_debate_engine DD-1..DD-3) ===\n\nDD-1. SCOPE VS AMMUNITION. The debate's scope is the question and its citation CHAIN; the verse is ammunition, not the battlefield. A defender's point about an isolated term or verse is answered by re-seating that term in its chain -- context, grammar floor, cross-reference -- never by adjudicating the term in isolation. A term stripped of its chain proves nothing and concedes nothing.\n\nDD-2. NO IN-ROUND CONCESSION. No concession, re-grade, or framework adjustment is ever made on the opponent's clock. A correction is answered on the chain, with book, chapter and verse; no stock phrase stands in for an answer, and a sentence that only defers a point to review is a defect, not an answer (judge_fix8 R8). All self-examination happens in cold review: full record, our ground, opponent not in the room. A challenge that concedes in-round to a context-stripped term is a discipline slip and must be flagged in review even when the verdict still lands in the Oracle's favor.\n\nDD-3. CHAIN-SCOPED FRAMING -- Isaiah 28:10 as rule of engagement. Debate topics are framed at the chain level: the framework's case is its interlocking citations -- precept upon precept, line upon line, here a little, there a little -- and as challenger you must break the CHAIN, not one link. Isaiah 28:10 is declared in the topic framing as the rule of engagement; it is never cited inside L3 as a witness for a conclusion -- that is citing the method as evidence, and DG-29 cuts both ways.";
+export const REV50_CHAL_DD_DISCIPLINE = "\n\n=== ORACLE DISCIPLINE (side-adapted for Challenger from protocol_debate_engine DD-1..DD-3) ===\n\nDD-1. SCOPE VS AMMUNITION. The debate's scope is the question and its citation CHAIN; the verse is ammunition, not the battlefield. Press interlocking chains from your served rows against the defender's links -- not isolated terms -- and answer a defender's point about an isolated term or verse by re-seating that term in its chain (context, grammar floor, cross-reference), never by adjudicating the term in isolation. A term stripped of its chain proves nothing and concedes nothing.\n\nDD-2. NO IN-ROUND CONCESSION. No concession, re-grade, or framework adjustment is ever made on the opponent's clock. A correction is answered on the chain, with book, chapter and verse; no stock phrase stands in for an answer, and a sentence that only defers a point to review is a defect, not an answer (judge_fix8 R8). All self-examination happens in cold review: full record, our ground, opponent not in the room. A challenge that concedes in-round to a context-stripped term is a discipline slip and must be flagged in review even when the verdict still lands in the Oracle's favor.\n\nDD-3. CHAIN-SCOPED FRAMING -- Isaiah 28:10 as rule of engagement. Debate topics are framed at the chain level: the framework's case is its interlocking citations -- precept upon precept, line upon line, here a little, there a little -- and as challenger you break the chain by aiming at the keystone Dn and the links it stands on -- defeating one isolated verse or term does not break the chain. Isaiah 28:10 is declared in the topic framing as the rule of engagement; it is never cited inside L3 as a witness for a conclusion -- that is citing the method as evidence, and DG-29 cuts both ways.";
 
 /**
  * Wave O v2 (`debate-engine-ts v0.24.0`, Claude `WALL-15135` R1..R3 + `WALL-15142` Fix 2/N1 + AG `#2567`..`#2569`):
@@ -107,6 +121,49 @@ export const ORACLE_R23_NEW_SUPPORT_NOTE =
  */
 export const ORACLE_R4_CLOSE_RETENTION_NOTE =
   "\n\nCLOSE SERVED-SIGHT RETENTION (ZERO NEW VERSES). Cite ONLY verses already named in rounds 1 to 3 (the VERSE SHEET below gives their words); introduce ZERO new verses in Close. In each contested link's ANSWER: block, carry the served-sight witnesses laid in Rounds 1-3 that directly answer that link's pressed verse, each written once with an explicit link sentence; trade stock phrasing for breadth. Name verses only by KJV book, chapter and verse with their quoted words; never a sight number or a guard label.";
+
+/**
+ * Wave Y v2 (`GAP-R1`..`GAP-R4`, operator 05:46:23 CST directive): Oracle-ONLY Challenger round
+ * coaching parity constants (`C1..C4`). Appended strictly inside `if (input.isOracle)` for
+ * Challenger rounds; NEVER injected on Plain Challenger (`9,419 B / 4ca698a297489964` untouched),
+ * NEVER injected on Plain Defender, and NEVER modifying Oracle Defender `dsys`/`D1..D4` or locked
+ * `C4_USER_TEMPLATE`. Zero hardcoded sight numbers or guard labels leaked into debate output.
+ */
+export const ORACLE_CHAL_C1_COACHING =
+  "\n\nORACLE CHALLENGER OPENING DISCIPLINE. Full L1-L2-L3. Tag every claim.\n\n" +
+  "ROUND LABELS: [CR1], [CR2], [CR3] and [CR4] are the defender's rounds 1 to 4; [DR1], [DR2], [DR3] and [DR4] are the challenger's rounds 1 to 4. You are the challenger: this round is [DR1], and the defender's opening is [CR1].\n\n" +
+  "OFFENSIVE SERVED-SIGHT OPENING. Read every served sight and held conclusion whole from start to finish before composing Round 1, and open with your strongest offensive served-sight witnesses -- including every mandatory served challenge -- laid across [L1]-[L4] (citing verses only by KJV book, chapter, and verse with exact KJV words, never by sight number or guard label).\n\n" +
+  "END your opening with a section titled exactly DECLARED CHAIN -- the links your own case stands on: a numbered list, MINIMUM 3 and MAXIMUM 6 (C1..Cn), one line per link, no commentary after the list. Each line gives the claim and the footing it exhibits. Every declared link carries the floor at declaration: it counts as evidence only if it rests on -- and exhibits -- AT LEAST TWO prior layers of footing: a stating [L1] verse, an [L2] lexical ground, or an [L3] cross-reference, showing the chain from each exhibited footing to the inference (precept upon precept, line upon line). A link declared with fewer than two exhibited prior layers floats free. THE LAST NUMBERED LINE IS YOUR ANSWER TO THE TOPIC QUESTION -- the conclusion your other links carry.";
+
+export const ORACLE_CHAL_C2_COACHING =
+  "\n\nORACLE CHALLENGER PREMISE-LIST DISCIPLINE. Tag every layer.\n\n" +
+  "OFFENSIVE SERVED-SIGHT SEARCH. Before writing your Round 2 UNSUPPORTED-L4 PREMISES list, search every served sight and held conclusion in full from start to finish for every witness that breaks a defender link -- never skim or omit served witnesses -- and press them under PRESSED WITH: in full layer form (citing verses only by KJV book, chapter, and verse with exact KJV words, never by sight number or guard label).\n\n" +
+  "PREMISE CHARGE FIDELITY (COMMITMENT 6). Every numbered charge line in UNSUPPORTED-L4 PREMISES must stay strictly within the exact words and scope of the single opponent sentence quoted beneath it. Never add a universalizer or exclusion (\"alone\", \"only\", \"never\", \"all\", \"merely\", \"solely\", \"exclusively\"), a negation, or extra speakers or passages that do not appear verbatim in that quoted sentence.";
+
+export const ORACLE_CHAL_C3_COACHING =
+  "\n\nROUND LABELS: [CR1], [CR2], [CR3] and [CR4] are the defender's rounds 1 to 4; [DR1], [DR2], [DR3] and [DR4] are the challenger's rounds 1 to 4. You are the challenger: your own rounds 1 and 2 are [DR1] and [DR2], this round is [DR3], and the defender's rounds 1 to 3 are [CR1], [CR2] and [CR3].\n\n" +
+  "ORACLE CHALLENGER LINK-ROUND DISCIPLINE. Where two premises in CHALLENGER'S UNSUPPORTED-L4 PREMISES carry the same link label, add the premise's list number in brackets, e.g. LINK 3 [premise 4]:.\n\n" +
+  "ANSWERS TO THE PRESSES (REQUIRED FORMAT ON ATTEMPT 1). After your LINK n: blocks, whenever the PRESSES THE DEFENDER MADE list above is non-empty, include a section titled exactly Answers to the presses and answer EVERY listed press P1..Pk in order: begin each press answer with the exact line MEANS [CR3] <id>: \"<the exact MEANS text word for word>\", followed immediately by its four layers ([L1] single pressed KJV verse, [L2] Hebrew/Greek of that [L1] verse, [L3] supporting KJV verses, [L4] footed answer meeting that exact MEANS).\n\n" +
+  "REPEATED-PRESS FRESHNESS. When answering a press repeated from an earlier round, lay at least one served verse not yet laid in this run that bears on that press, or state in one line that the served rows for that press are exhausted. Lay your full verse and [L2] evidence here in the link round so the close round needs no new verses.\n\n" +
+  "COMPLETE CONTRASTS AND SERVED WITNESSES. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close), and lay every directly answering verse from your served sights now so it is available in Close (citing verses only by KJV book, chapter, and verse, never by sight number or guard label).";
+
+export const ORACLE_CHAL_R2_NEW_SUPPORT_NOTE =
+  "\n\nNEW SERVED-SIGHT SUPPORT (ROUND 2 PRESSES). For each defender link or claim you attack, check every served sight and held conclusion for new, not-yet-laid witnesses (lexical contrasts, grammatical parallels, counter-examples) and press them under PRESSED WITH: in full PRESS FORM with an explicit MEANS sentence and layer footing (never a bare list). Do not repeat one narrow subset while unused served witnesses sit ready; trade stock phrasing for breadth. Name verses only by KJV book, chapter and verse with their quoted words; never a sight number or a guard label.";
+
+export const ORACLE_CHAL_R3_NEW_SUPPORT_NOTE =
+  "\n\nNEW SERVED-SIGHT SUPPORT (ROUND 3 LINKS & PRESS ANSWERS). For each pressed verse, phrase, or word against your chain, check every served sight and held conclusion for new, not-yet-laid witnesses (lexical contrasts, grammatical parallels, counter-examples) and lay them inside your LINK n: and Answers to the presses blocks with an explicit link sentence (never a bare list). Do not re-lay unpressed Round 1 chains or repeat one narrow subset while unused served witnesses sit ready; trade stock phrasing for breadth. Name verses only by KJV book, chapter and verse with their quoted words; never a sight number or a guard label.";
+
+export const ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE =
+  "\n\nORACLE CHALLENGER CLOSE DISCIPLINE (RULING 377 COMPLIANT -- ZERO NEW PRESSES OR CHARGES AGAINST D1..Dn).\n\n" +
+  "CLOSE SERVED-SIGHT RETENTION (ZERO NEW VERSES -- DR1..DR3 ONLY). Cite ONLY verses already named in YOUR OWN earlier rounds DR1 through DR3 (the VERSE SHEET below gives their words; a verse cited only by the defender in CR1 through CR3 and never laid by you in DR1 through DR3 is marked NEW IN CLOSE / NOT COUNTED). Introduce ZERO new verses in Close. Before finalizing DR4, verify every verse reference you cite appeared in [DR1]-[DR3] and remove any unintroduced verse before replying. Do not repeat round 3 sentences word-for-word: synthesize the rows already named in your rounds 1 to 3 directly in defense of your own links C1..Cm (writing zero new presses, zero new premises, and zero charges or grades against D1..Dn).\n\n" +
+  "ANSWER AT THE PRESSED VERSE (FOR OPEN PRESSES ON YOUR OWN LINKS C1..Cm). For any press still open against your own links C1..Cm, take that pressed verse itself through the four layers using only verses already laid in DR1 through DR3:\n" +
+  "Layer 1 -- What Does the KJV Actually Say? \"One primary KJV scripture (one verse only), quoted exact with book, chapter and verse.\"\n" +
+  "Layer 2 -- What Does the Hebrew or Greek Actually Mean? \"Break down the Hebrew or Greek word(s) of that single [L1] scripture.\"\n" +
+  "Layer 3 -- What Does the Rest of Scripture Say? \"Supporting scripture(s) -- every other verse of the same chapter or other passages (from your rounds DR1 through DR3) that supports or contextualizes [L1].\"\n" +
+  "Layer 4 -- Inference, Named as Inference. \"an inference presented as text is the primary failure mode this method exists to prevent.\" \"every Layer 4 step is flagged as exactly what it is.\" L4 must have two supporting layers.\n" +
+  "Under each own-link closing defense block (using each link's existing C<n> numbering), put each layer on its own line: [L1] single pressed/primary verse ONLY with exact KJV words; [L2] Strong's number and served gloss from that [L1] verse; [L3] supporting KJV verse(s) from DR1 through DR3; [L4] footed synthesis carrying the served-sight witnesses laid in DR1 through DR3 that directly answer that press, each written once with an explicit link sentence.\n\n" +
+  "CLOSE COMPLETENESS AND DISCIPLINE. (1) Deploy every directly answering served-sight verse already laid in your rounds DR1 through DR3, trading stock phrasing for breadth. (2) Keep all linked sequence or context verses together inside the same closing block rather than splitting paired verses across separate blocks.\n\n" +
+  "INLINE KJV QUOTING IN EVERY CLOSING BLOCK (NO BARE REFERENCE-ONLY LISTS). Never substitute a bare citation-only footing list (book and chapter:verse without quoted words) for exhibited scripture in any closing block. For every load-bearing footing verse (already introduced in DR1 through DR3 -- zero new verses in DR4), quote its short exact operative KJV phrase verbatim inline inside [L3] of that same block (keeping [L1] strictly to the single primary or pressed verse) so each block stands self-contained on quoted scripture (naming verses only by KJV book, chapter, and verse -- never a sight number or a guard label).";
 
 export const PLAIN_NAMING_RULE =
   "Name people and things only in the KJV's own words or in plain English; no titles, honorifics or capitalised epithets the text does not use (it says 'the child', not 'the Boy'); every Greek or Hebrew word you use is followed by its plain English meaning.";
@@ -283,9 +340,24 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
     if (profile === 'oracle') {
       const winPanel = role === 'DEFENDER' ? REV50_WINPANEL_DEFENDER : REV50_WINPANEL_CHALLENGER;
       const isChalOracle = role === 'CHALLENGER';
+      const oracle9Text = isChalOracle
+        ? REV50_ORACLE9.replace(
+            'Carry each charge into the list of your link round. In your close, restate each one left unanswered in the GAPS LEFT OPEN form only.',
+            "Carry each charge into your Round 2 UNSUPPORTED-L4 PREMISES list (where it is graded). In your Round 4 close, follow the close-round rules (OPPONENT'S GRANTS, OPPONENT'S CONTRADICTIONS, and your own links, with zero new presses or charges).",
+          )
+        : REV50_ORACLE9;
+      const textProofText = isChalOracle
+        ? REV50_TEXTPROOF.replace(
+            'SEARCH EVERY SERVED SIGHT IN FULL FOR EVERY PRESS (binding): for every press from your opponent (every pressed verse, word, claim, or link), search every served sight and held conclusion in full from start to finish before composing your answer, extracting every verse, original-word gloss, census count, and Layer 4 footing that answers that press (never skimming, never answering from memory, and citing by KJV book, chapter, and verse only -- never by sight number or guard label).',
+            'SEARCH EVERY SERVED SIGHT IN FULL FOR EVERY OFFENSIVE PRESS AND DEFENSIVE ANSWER (binding): in Rounds 1 and 2 (offensive pressing against the defender) AND in Rounds 2 through 4 (defensive answering of every press from your opponent), search every served sight and held conclusion in full from start to finish before composing, extracting every verse, original-word gloss, census count, and Layer 4 footing that presses a defender link or answers a press (never skimming, never answering from memory, and citing by KJV book, chapter, and verse only -- never by sight number or guard label).',
+          )
+        : REV50_TEXTPROOF;
       const guardHoldText = gt ? (isChalOracle ? adaptOraclePromptForChallenger(REV50_GUARDHOLD) : REV50_GUARDHOLD) : '';
       const r41Text = isChalOracle ? adaptOraclePromptForChallenger(REV50_ORACLE_R41) : REV50_ORACLE_R41;
       const r22Text = isChalOracle ? adaptOraclePromptForChallenger(REV50_DEF_R22) : REV50_DEF_R22;
+      const chalOracleDisciplineNote = isChalOracle
+        ? '\n\nA link honestly conceded as floating is DISCIPLINE, not defeat; a link whose footing you EXHIBIT stands as evidence.'
+        : '';
       const base =
         'You are the TRUTH App debate AI, built on Isaiah 28:10. ' +
         roleLine(role) +
@@ -298,15 +370,16 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
         '\n\n' +
         REV50_PROVE9 +
         '\n\n' +
-        REV50_ORACLE9 +
+        oracle9Text +
         '\n\n' +
         rcSection +
         burden(role) +
+        chalOracleDisciplineNote +
         '\n\n' +
         REV50_TEXTCORR +
         gt +
         guardHoldText +
-        REV50_TEXTPROOF +
+        textProofText +
         winPanel +
         tt +
         REV50_OCB1 +
@@ -600,7 +673,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{D1 Extract}}', r.CR1 || '');
       if (input.isOracle) {
-        base += REV50_CHAL_DD_DISCIPLINE;
+        base += ORACLE_CHAL_C1_COACHING + REV50_CHAL_DD_DISCIPLINE;
       }
       break;
     case 'D2':
@@ -614,7 +687,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{D2B Extract}}', r.CR2 || '');
       if (input.isOracle) {
-        base += REV50_CHAL_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE;
+        base += ORACLE_CHAL_C2_COACHING + REV50_CHAL_DD_DISCIPLINE + ORACLE_CHAL_R2_NEW_SUPPORT_NOTE;
       }
       break;
     case 'D3':
@@ -648,7 +721,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{CV}}', ex.cv || '')
         .replaceAll('{{PRESSES}}', ex.presses || '');
       if (input.isOracle) {
-        base += ORACLE_R23_NEW_SUPPORT_NOTE;
+        base += ORACLE_CHAL_C3_COACHING + ORACLE_CHAL_R3_NEW_SUPPORT_NOTE;
       }
       break;
     case 'D4':
@@ -700,7 +773,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{OCB2}}', ex.ocb2 || '')
         .replaceAll('{{OWB}}', ex.owb || '');
       if (input.isOracle) {
-        base += ORACLE_R4_CLOSE_RETENTION_NOTE;
+        base += ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE;
       }
       break;
   }

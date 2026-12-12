@@ -67,6 +67,9 @@ import {
   adaptOraclePromptForChallenger,
   buildInitSystemPrompts,
   buildRoundUserPrompt,
+  ORACLE_CHAL_R2_NEW_SUPPORT_NOTE,
+  ORACLE_CHAL_R3_NEW_SUPPORT_NOTE,
+  ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE,
   ORACLE_DEFENDER_OPERATOR_ANCHOR,
   ORACLE_OPERATOR_ANCHOR,
   ORACLE_R23_NEW_SUPPORT_NOTE,
@@ -167,15 +170,16 @@ function makeBaseCheckpoint(overrides: Partial<DebateCheckpoint> = {}): DebateCh
 // WX-0: Version 0.33.0, Health, 44/44 Mirror, Standard Byte-Identity, R382/383
 // ============================================================================
 
-test('WX-0: SERVICE_VERSION === 0.33.0, health 200 OK, 44/44 Vercel mirror, standard byte-identity, Rulings 382/383 BOTH orientations, 04.0 & hygiene clean', async () => {
-  assert.equal(SERVICE_VERSION, '0.33.0');
+test('WX-0: SERVICE_VERSION >= 0.33.0, health 200 OK, 44/44 Vercel mirror, standard byte-identity, Rulings 382/383 BOTH orientations, 04.0 & hygiene clean', async () => {
+  const [maj, min] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(maj > 0 || min >= 33, `expected SERVICE_VERSION >= 0.33.0, got ${SERVICE_VERSION}`);
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.33.0');
-  assert.equal(res.headers.get('x-service-version'), '0.33.0');
+  assert.equal(body.service_version, SERVICE_VERSION);
+  assert.equal(res.headers.get('x-service-version'), SERVICE_VERSION);
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);
@@ -979,8 +983,8 @@ test('WX-10 (BUG-TS20-9..11): side-swap Oracle Challenger csys/C1..C4/DR4 audit 
     assert.ok(swap.csys.startsWith(ORACLE_OPERATOR_ANCHOR) && swap.csys.endsWith(ORACLE_OPERATOR_ANCHOR));
     assert.ok(swap.csys.includes(adaptOraclePromptForChallenger(REV50_DEF_R22).trim()));
     assert.ok(
-      swap.csys.includes('DR1 through DR3 and CR1 through CR3'),
-      `F-W1-1: side-swap Oracle csys must preserve "DR1 through DR3 and CR1 through CR3" (${JSON.stringify(extraOpts)})`,
+      swap.csys.includes('your rounds DR1 through DR3'),
+      `Wave Y v2 GAP-SYS-1: side-swap Oracle csys must restrict DR4 verse check to "your rounds DR1 through DR3" (${JSON.stringify(extraOpts)})`,
     );
     assert.ok(
       !swap.csys.includes('DR1 through DR3 and DR1 through DR3'),
@@ -988,12 +992,12 @@ test('WX-10 (BUG-TS20-9..11): side-swap Oracle Challenger csys/C1..C4/DR4 audit 
     );
     const badCrLines = swap.csys
       .split('\n')
-      .map(ln => ln.replaceAll('DR1 through DR3 and CR1 through CR3', ''))
+      .map(ln => ln.replaceAll('MEANS [CR3] P<k>:', ''))
       .filter(ln => /\bCR[1-4]\b/.test(ln) && !/Run 331(?:07|49|60)/.test(ln));
     assert.deepEqual(badCrLines, [], `Side-swap Oracle csys must have 0 self-directed CR1..4 tokens, got: ${JSON.stringify(badCrLines)}`);
     assert.ok(swap.csys.includes('DR1 through DR4'));
     if (extraOpts.includeRev49SummaryTag || extraOpts.includeRev50SummaryTag) {
-      assert.ok(swap.csys.includes('before finalizing DR4, check every verse reference against DR1 through DR3 and CR1 through CR3'));
+      assert.ok(swap.csys.includes('before finalizing DR4, check every verse reference against your rounds DR1 through DR3'));
     }
   }
 
@@ -1004,10 +1008,9 @@ test('WX-10 (BUG-TS20-9..11): side-swap Oracle Challenger csys/C1..C4/DR4 audit 
   );
   assert.ok(!REV50_CHAL_DD_DISCIPLINE.includes('operator-ruled 2026-07-18'), 'F1: adapted block must not claim operator-ruled 2026-07-18');
   assert.ok(
-    REV50_CHAL_DD_DISCIPLINE.includes('and as challenger you must break the CHAIN, not one link.'),
-    'F1: DD-3 must preserve original "break the CHAIN, not one link." wording',
+    REV50_CHAL_DD_DISCIPLINE.includes('and as challenger you break the chain by aiming at the keystone Dn and the links it stands on -- defeating one isolated verse or term does not break the chain.'),
+    'WALL-15422 G6: DD-3 must align with WINPANEL_CHALLENGER + Commitment 8',
   );
-  assert.ok(!REV50_CHAL_DD_DISCIPLINE.includes('and its keystone'), 'F1: DD-3 must not add extra "and its keystone" condition');
 
   // BUG-TS20-10 + DEF-WX1-3: Oracle Challenger C1..C4 receive Challenger-framed discipline (0 Defender-self text);
   // standard Defender D1/D2 remain 100% byte-identical with REV50_DD_DISCIPLINE; Plain Challenger has 0 leak.
@@ -1029,9 +1032,9 @@ test('WX-10 (BUG-TS20-9..11): side-swap Oracle Challenger csys/C1..C4/DR4 audit 
   const c3Oracle = buildRoundUserPrompt({ ...commonPromptArgs, roundKey: 'C3', isOracle: true });
   const c4Oracle = buildRoundUserPrompt({ ...commonPromptArgs, roundKey: 'C4', isOracle: true });
   assert.ok(c1Oracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()), 'Oracle Challenger C1 must carry Challenger-framed DD discipline');
-  assert.ok(c2Oracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()) && c2Oracle.includes(ORACLE_R23_NEW_SUPPORT_NOTE.trim()));
-  assert.ok(!c3Oracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()) && c3Oracle.includes(ORACLE_R23_NEW_SUPPORT_NOTE.trim()));
-  assert.ok(c4Oracle.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()));
+  assert.ok(c2Oracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()) && c2Oracle.includes(ORACLE_CHAL_R2_NEW_SUPPORT_NOTE.trim()));
+  assert.ok(!c3Oracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()) && c3Oracle.includes(ORACLE_CHAL_R3_NEW_SUPPORT_NOTE.trim()));
+  assert.ok(c4Oracle.includes(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.trim()));
   for (const [label, txt] of [['C1', c1Oracle], ['C2', c2Oracle], ['C3', c3Oracle], ['C4', c4Oracle]] as const) {
     assert.ok(!txt.includes('DEFENSE DISCIPLINE'), `${label} Oracle Challenger must NOT contain "DEFENSE DISCIPLINE"`);
     assert.ok(!txt.includes("A challenger's point"), `${label} Oracle Challenger must NOT contain "A challenger's point"`);

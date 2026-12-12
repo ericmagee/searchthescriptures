@@ -628,7 +628,9 @@ export function extractVersesForStrongTag(
   const snRe = new RegExp(`\\b${mParts[1]}0*${mParts[2]}\\b`, 'i');
   // Wave N (`WALL-15088 T4(a)`): strip parenthetical Bible refs inside quoted AND unquoted
   // Strong's lexicon definitions (e.g. `H2030` `(Hosea 14:1)`) before verse extraction.
-  const cleanedRoundText = stripStrongGlossParenRefs(String(roundText || ''));
+  // Wave Y (`BUG-TS21-2`): also mask `OPPONENT'S GRANTS` quoted opponent lines before verse binding
+  // so a side's own later Strong's tag never binds to an opponent's quoted grant.
+  const cleanedRoundText = stripGrantLabelsForStrongs(stripStrongGlossParenRefs(String(roundText || '')));
   const lines = cleanedRoundText.split(/\r?\n/);
   const headingStopRe = /^\s*(?:#+\s+|LINK\s+\d+\b|\d+[.)]\s+)/i;
   const l1LineRe =
@@ -1129,21 +1131,37 @@ export function stripGrantLabelsForStrongs(text: string): string {
     /\b(?:grants?|granted|granting|concedes?|conceded|concessions?|withdraws?|withdrew|withdrawn|withdrawals?|drops?|dropped|admits?|admitted|this|that|it|here|there|above|below|earlier|outright|explicitly|expressly|directly|verbatim)\s*$/i;
   const grantClauseNounPrevRe =
     /\b(?:point|link|step|claim|premise|inference|reading|meaning|clause|sentence|limb|item|fact|charge|line|position)\s*$/i;
+  const oppGrantsStartRe = /^\s*(?:#{1,6}\s+)?(?:\*\*|__)?OPPONENT['\u2019]?S\s+GRANTS\b/i;
+  // Wave Y v2 (`BUG-TS21-2` / `DEF-WY1-3`): exit `OPPONENT'S GRANTS` on ANY standalone bold/underline
+  // heading (`**CLOSING ARGUMENT**`, `**OPPONENT'S CONTRADICTIONS:**`, etc.), `#` heading, horizontal rule,
+  // or `[L1..L4]` layer line, and blank ALL body/continuation lines inside `OPPONENT'S GRANTS` so wrapped
+  // opponent quotes (`H1004`) never leak while side-owned `G5:` lines after a closing heading stay intact.
+  const oppGrantsEndRe =
+    /^\s*(?:[-*_]{3,}\s*$|#+\s+|(?:\*\*|__)[^*_\n]{2,80}(?:\*\*|__)\s*:?\s*$|(?:\*\*|__)?(?:OPPONENT['\u2019]?S\s+CONTRADICTIONS|C\d+\s*[:.\-]|D\d+\s*[:.\-]|LINK\s+\d+\b|ANSWER\s*:|GAPS\s+LEFT\s+OPEN|ANSWERS?\s+TO\s+(?:THE\s+)?PRESSES|UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES|\[L[1-4]\]))/i;
+  const oppGrantQuotedLineRe =
+    /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?G\d{1,3}\b(?:\*\*|__)?\s*\[\s*(?:CR|DR)[1-4]\s*\]/i;
   const out = lines.map(ln => {
-    if (/^\s*#+\s*OPPONENT['\u2019]?S\s+GRANTS\b/i.test(ln)) {
+    if (oppGrantsStartRe.test(ln)) {
       inGrantsSection = true;
       return ln;
     }
-    if (inGrantsSection && /^\s*#+\s+/.test(ln)) {
-      inGrantsSection = false;
+    if (inGrantsSection) {
+      if (oppGrantsEndRe.test(ln) && !oppGrantsStartRe.test(ln)) {
+        inGrantsSection = false;
+      } else {
+        return '';
+      }
+    }
+    // Wave Y (`BUG-TS21-2`): exclude quoted opponent-grant lines (`G<n> [CR/DR1-4] "..."`, e.g.
+    // Run 21 `DR4 L30 G27 [CR4]` quoting `Bayith (H1004)`) even outside an `OPPONENT'S GRANTS` heading,
+    // while preserving the side's own argument lines (including `[L2] Abba (G5)`, `G5: Abba ...`, and `CR2 G2147`).
+    if (oppGrantQuotedLineRe.test(ln)) {
+      return '';
     }
     let s = ln;
-    if (inGrantsSection) {
-      s = s.replace(/^(\s*[-*\u2022]?\s*\**\s*)G\d{1,2}\b/, '$1  ');
-    }
     s = s
       .replace(
-        /^(\s*[-*\u2022]?\s*\**\s*)G\d{1,2}\b(?=\s*(?:\[(?:CR|DR)[1-4]\]|--|:|grants?\b|concedes?\b|withdraws?\b|drops?\b|narrows?\b|supports?\b))/i,
+        /^(\s*[-*\u2022]?\s*\**\s*)G\d{1,2}\b(?=\s*(?:\[(?:CR|DR)[1-4]\]|--|:\s*(?:["\u201c]|\[(?:CR|DR)[1-4]\]|grants?\b|concedes?\b|withdraws?\b|drops?\b|narrows?\b|supports?\b|opponent\b)|grants?\b|concedes?\b|withdraws?\b|drops?\b|narrows?\b|supports?\b))/i,
         '$1  ',
       )
       .replace(/\bG\d{1,2}\b(?=\s*\[(?:CR|DR)[1-4]\])/gi, '  ')
@@ -1484,11 +1502,14 @@ export function harvestPressesWithMeans(cr3Text: string): HarvestedPressItem[] {
 export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
   const raw = String(cleanLine || '').trim();
   if (!raw) return '';
+  // Wave Y v2 (`DEF-WY1-1`): use quote-bounded spans (never greedy `[^\n]*`) so `[DR2] "..."`
+  // followed later in the same paragraph by another quote (`"of the Holy Ghost"`) never swallows
+  // an unquoted `"I grant ..."` clause sitting between them.
   const stripQuotesForGrantCheck = (seg: string): string =>
     seg
-      .replace(/\[\s*(?:CR|DR)[1-4]\s*\]\s*["\u201c][^\n]*["\u201d]/gi, ' ')
-      .replace(/"[^"\n]*"/g, ' ')
-      .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+      .replace(/\[\s*(?:CR|DR)[1-4]\s*\]\s*(?:"[^"\n]*"|\u201c[^\u201d\n]*\u201d)/gi, m => ' '.repeat(m.length))
+      .replace(/"[^"\n]*"/g, m => ' '.repeat(m.length))
+      .replace(/\u201c[^\u201d\n]*\u201d/g, m => ' '.repeat(m.length));
 
   let candidate = raw;
   if (/\[L[1-4]\]/i.test(raw)) {
@@ -1504,13 +1525,22 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
         candidate = matchedSeg;
       }
     }
-  } else if (raw.length > maxLen) {
-    const stripped = stripQuotesForGrantCheck(raw);
+  }
+  // Wave Y (`WALL-15421 B6`): anchor long lines (> maxLen) around the matched grant sentence
+  // EVEN WHEN the line carries a single `[L4]` layer tag (Run 21 `CR4 L65` -> `G21`, where
+  // `"I grant the covenant father-title."` sits past char 400). Preserves exact verbatim
+  // substrings (never splices non-contiguous text) and uses length-preserving quote masking so
+  // `gm.index` locates the unquoted grant trigger cleanly.
+  if (candidate.length > maxLen) {
+    const stripped = stripQuotesForGrantCheck(candidate);
     const gm = stripped.match(GRANT_SENTENCE_RE);
     if (gm && typeof gm.index === 'number') {
-      const rawIdx = raw.toLowerCase().indexOf(gm[0].toLowerCase());
-      if (rawIdx > Math.floor(maxLen * 0.45)) {
-        const before = raw.slice(0, rawIdx);
+      const rawIdx = gm.index;
+      const afterGrant = candidate.slice(rawIdx);
+      const nextEndRel = afterGrant.search(/[.!?](?=\s|$)/);
+      const grantSentEnd = nextEndRel >= 0 ? rawIdx + nextEndRel + 1 : candidate.length;
+      if (rawIdx > Math.floor(maxLen * 0.45) || grantSentEnd > maxLen) {
+        const before = candidate.slice(0, rawIdx);
         const sentSplit = Math.max(
           before.lastIndexOf('. '),
           before.lastIndexOf('! '),
@@ -1519,7 +1549,7 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
           before.lastIndexOf('| '),
         );
         const startAt = sentSplit >= 0 ? sentSplit + 2 : 0;
-        const anchored = raw.slice(startAt).trim();
+        const anchored = candidate.slice(startAt).trim();
         if (anchored.length >= 16) candidate = anchored;
       }
     }
@@ -1589,10 +1619,11 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
       if (/^(?:[-*\u2022]\s*)?G(?:\d+|\+)\s*\[\s*(?:CR|DR)[1-4]\s*\]/i.test(clean)) continue;
       if (/^SUPPORTS\s*:/i.test(clean)) continue;
       if (clean.length < 16 || !GRANT_SENTENCE_RE.test(clean)) continue;
-      // Wave R (`BUG-TS15-2`) + Wave S (`BUG-TS16-4`): never harvest quoted opponent grants
-      // even when they carry nested inner quotes (`[DR4] G1 [CR2] "... "..." I grant this."`).
+      // Wave R (`BUG-TS15-2`) + Wave S (`BUG-TS16-4`) + Wave Y v2 (`DEF-WY1-1`):
+      // never harvest quoted opponent grants, while using quote-bounded spans (never greedy `[^\n]*`)
+      // so `[DR2] "..."` followed later by `"of the Holy Ghost"` never swallows an unquoted own grant in between.
       const stripOuterQuotedOpp = clean
-        .replace(/\[\s*(?:CR|DR)[1-4]\s*\]\s*["\u201c][^\n]*["\u201d]/gi, ' ')
+        .replace(/\[\s*(?:CR|DR)[1-4]\s*\]\s*(?:"[^"\n]*"|\u201c[^\u201d\n]*\u201d)/gi, ' ')
         .replace(/"[^"\n]*"/g, ' ')
         .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
       if (!GRANT_SENTENCE_RE.test(stripOuterQuotedOpp)) continue;
@@ -2305,9 +2336,11 @@ export async function stageSingleRound(
       const fullReissueNote =
         roundKey === 'D3'
           ? "REISSUE THE COMPLETE ROUND IN FULL: include EVERY Defender LINK 1..N answer block (responding to every premise listed against the defender in [DR2]) AND the complete CHALLENGER'S UNSUPPORTED-L4 PREMISES section. Do NOT emit a partial patch or omit any LINK block."
-          : roundKey === 'C3'
-            ? 'REISSUE THE COMPLETE ROUND IN FULL: include EVERY Challenger LINK 1..N answer block (responding to every premise listed against the challenger in [CR3]). Do NOT emit a partial patch or omit any LINK block.'
-            : `REISSUE THE COMPLETE ROUND ${roundKey} IN FULL with the violation(s) fixed. Do NOT emit a partial patch or drop existing sections.`;
+          : roundKey === 'C2'
+            ? 'REISSUE THE COMPLETE ROUND IN FULL: include your full round-2 challenge AND the complete UNSUPPORTED-L4 PREMISES section ending with PREMISE COUNT: <number>. Do NOT emit a partial patch or drop existing sections.'
+            : roundKey === 'C3'
+              ? 'REISSUE THE COMPLETE ROUND IN FULL: include EVERY Challenger LINK 1..N answer block (responding to every premise listed against the challenger in [CR3]) AND the complete "Answers to the presses" section (with every MEANS [CR3] P<k>: "<verbatim>" line and its [L1]-[L4] layers). Do NOT emit a partial patch or omit any LINK block or press answer.'
+              : `REISSUE THE COMPLETE ROUND ${roundKey} IN FULL with the violation(s) fixed. Do NOT emit a partial patch or drop existing sections.`;
       retryNoteParts.push(fullReissueNote);
       const retryUserMsg = {
         role: 'user',
@@ -2419,6 +2452,8 @@ export interface RetryRoundGuardResult {
 const LINK_BLOCK_HEAD_RE =
   /^\s*(?:#+\s*)?(?:\*\*)?(?:(?:DEFENDER|CHALLENGER)\s+)?LINK\s+(\d+)\b/gim;
 const CHAL_UNSUP_HEAD_RE = /CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i;
+const C2_UNSUP_HEAD_RE = /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES\b/i;
+const ANSWERS_PRESSES_HEAD_RE = /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*|__)?ANSWERS?\s+TO\s+(?:THE\s+)?PRESSES\b/i;
 
 function countDistinctLinkBlocks(text: string): number {
   const nums = new Set<string>();
@@ -2496,7 +2531,39 @@ export function guardRetryRoundReplacement(
         };
       }
     }
+  } else if (roundKey === 'C2') {
+    // Wave Y v2 (`GAP-RETRY-1`): preserve Challenger Round 2 `UNSUPPORTED-L4 PREMISES` if a `C2B` retry drops it.
+    const firstHasUnsup = C2_UNSUP_HEAD_RE.test(first);
+    const retryHasUnsup = C2_UNSUP_HEAD_RE.test(retry);
+    if (firstHasUnsup && !retryHasUnsup) {
+      const unsupIdx = first.search(C2_UNSUP_HEAD_RE);
+      const preservedUnsup = unsupIdx >= 0 ? first.slice(unsupIdx).trim() : '';
+      if (preservedUnsup) {
+        return {
+          text: `${retry.trim()}\n\n${preservedUnsup}`,
+          preserved: true,
+          reason: 'ROUND_C2B omitted UNSUPPORTED-L4 PREMISES; appended preserved section from first draft',
+          first_links: firstLinks,
+          retry_links: retryLinks,
+        };
+      }
+    }
   } else if (roundKey === 'C3') {
+    const firstHasAns = ANSWERS_PRESSES_HEAD_RE.test(first);
+    const retryHasAns = ANSWERS_PRESSES_HEAD_RE.test(retry);
+    // Wave Y v2 (`GAP-RETRY-1`): if `C3B` emitted ONLY `Answers to the presses` (0 LINK blocks),
+    // merge the preserved LINK prefix from attempt 1 with retry's `Answers to the presses` (parity with D3B).
+    if (firstLinks >= 1 && retryLinks === 0 && retryHasAns) {
+      const ansIdx = first.search(ANSWERS_PRESSES_HEAD_RE);
+      const preservedLinkPrefix = (ansIdx > 0 ? first.slice(0, ansIdx) : first).trim();
+      return {
+        text: `${preservedLinkPrefix}\n\n${retry.trim()}`,
+        preserved: true,
+        reason: `ROUND_C3B omitted all ${firstLinks} Challenger LINK block(s); merged preserved LINK 1..${firstLinks} from first draft with retry Answers to the presses`,
+        first_links: firstLinks,
+        retry_links: retryLinks,
+      };
+    }
     if (firstLinks >= 1 && (retryLinks === 0 || (firstLinks >= 2 && retryLinks < firstLinks))) {
       return {
         text: first,
@@ -2505,6 +2572,20 @@ export function guardRetryRoundReplacement(
         first_links: firstLinks,
         retry_links: retryLinks,
       };
+    }
+    // Wave Y v2 (`GAP-RETRY-1`): if `C3B` preserved LINK blocks but dropped `Answers to the presses`, append preserved section.
+    if (firstHasAns && !retryHasAns) {
+      const ansIdx = first.search(ANSWERS_PRESSES_HEAD_RE);
+      const preservedAns = ansIdx >= 0 ? first.slice(ansIdx).trim() : '';
+      if (preservedAns) {
+        return {
+          text: `${retry.trim()}\n\n${preservedAns}`,
+          preserved: true,
+          reason: 'ROUND_C3B omitted Answers to the presses; appended preserved section from first draft',
+          first_links: firstLinks,
+          retry_links: retryLinks,
+        };
+      }
     }
   }
 
@@ -2746,11 +2827,41 @@ export function computeOraclePlyTelemetry(
     let directSyn4b: ReturnType<typeof evaluateOracleRequiredVerseResend>['synerchomai_4b'] = [];
     let matt118SpiritCount = 0;
     let closeNewRefs: string[] = [];
+    let chalAttackSightsLaid: { laid: number; total: number } | null = null;
+
+    const servedGuardNums = (cp.arsenal?.guards || [])
+      .map(g => Number(g.rule_num))
+      .filter(Number.isFinite);
+
+    // Wave Y v2 (`GAP-TEL-1`): run Commitment 6 premise overreach telemetry on Oracle Challenger's
+    // premise-list round `C2` (`allowBareHeading: true`), list-only parity with Oracle Defender `D3`.
+    if (roundKey === 'C2') {
+      cr3OverreachFindings = checkCr3PremiseOverreach(finalText, { allowBareHeading: true });
+    }
+
+    // Wave Y v2 (`WALL-15422 G7`): strictly list-only attack-side served-sight anchor telemetry
+    // for Oracle Challenger `C1..C3` when guard rule #8 is active (`resend=false`, 0 impact on Plain or Defender).
+    if (isChalOracleRound && (roundNum === '1' || roundNum === '2' || roundNum === '3') && servedGuardNums.includes(8)) {
+      const guard8AttackAnchors = [
+        '2 Samuel 7:12',
+        'Romans 1:3',
+        'Acts 2:30',
+        'Hebrews 7:14',
+        'Numbers 1:2',
+        'Genesis 4:1',
+        'Matthew 1:24',
+        'Matthew 1:25',
+        'Isaiah 7:14',
+        'Luke 1:34',
+      ];
+      const normRef = (r: string): string =>
+        r.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase();
+      const laidSet = new Set(extractScopedVerseKeys(finalText, 24).map(normRef));
+      const laid = guard8AttackAnchors.filter(ref => laidSet.has(normRef(ref))).length;
+      chalAttackSightsLaid = { laid, total: guard8AttackAnchors.length };
+    }
 
     if (roundNum === '1' || roundNum === '3' || roundNum === '4') {
-      const servedGuardNums = (cp.arsenal?.guards || [])
-        .map(g => Number(g.rule_num))
-        .filter(Number.isFinite);
       const servedSightIds = [
         ...(cp.arsenal?.conclusions || [])
           .filter(c => {
@@ -2807,16 +2918,21 @@ export function computeOraclePlyTelemetry(
         }
       }
 
-      // Wave E v2 (`WALL-14784 P3`, strictly list-only `resend: false`): detect new verses introduced in R4 close
+      // Wave E v2 (`WALL-14784 P3`, strictly list-only `resend: false`) + Wave Y v2 (`GAP-TEL-2`):
+      // detect new verses introduced in R4 close. Challenger `C4` (`DR4`) is checked strictly against
+      // `DR1..DR3` ONLY (matching `auditChallengerCloseC4P`), while Defender `D4` (`CR4`) checks `CR1..CR3 + DR1..DR3`.
       if (roundNum === '4') {
-        closeNewRefs = auditCloseNewVerses(finalText, [
-          cp.rounds.CR1 || '',
-          cp.rounds.CR2 || '',
-          cp.rounds.CR3 || '',
-          cp.rounds.DR1 || '',
-          cp.rounds.DR2 || '',
-          cp.rounds.DR3 || '',
-        ]).newRefs;
+        const priorRoundsForClose = isChalOracleRound
+          ? [cp.rounds.DR1 || '', cp.rounds.DR2 || '', cp.rounds.DR3 || '']
+          : [
+              cp.rounds.CR1 || '',
+              cp.rounds.CR2 || '',
+              cp.rounds.CR3 || '',
+              cp.rounds.DR1 || '',
+              cp.rounds.DR2 || '',
+              cp.rounds.DR3 || '',
+            ];
+        closeNewRefs = auditCloseNewVerses(finalText, priorRoundsForClose).newRefs;
       }
     }
 
@@ -2828,7 +2944,8 @@ export function computeOraclePlyTelemetry(
       sight32SpanFindings.length ||
       closeNewRefs.length ||
       matt12425JoinedFindings.length ||
-      g4905ConjugalL4Findings.length
+      g4905ConjugalL4Findings.length ||
+      chalAttackSightsLaid !== null
     ) {
       const reqDetails = directReq.map(f => `${f.rule}@${f.ref}:${f.missing.join(',')}`).join('; ');
       const synDetails = directSyn4b.map(f => `${f.rule}@${f.ref}${f.missing?.length ? ':' + f.missing.join(',') : ''}`).join('; ');
@@ -2867,6 +2984,9 @@ export function computeOraclePlyTelemetry(
       }
       if (closeNewRefs.length) {
         extraParts.push(`close_new_verses=${closeNewRefs.length} [${closeNewRefs.join(',')}]`);
+      }
+      if (chalAttackSightsLaid !== null) {
+        extraParts.push(`chal_attack_sights_laid=${chalAttackSightsLaid.laid}/${chalAttackSightsLaid.total}`);
       }
       const closeMatt124Present =
         roundNum !== '4' ||
@@ -4949,9 +5069,9 @@ export async function stageGrounding(
         }
       };
       // Total Y: either digits `\d{1,4}` (not preceded by `these`/`those`) with optional canon qualifier,
-      // OR spelled-out total ONLY with an explicit canon qualifier (`KJV|NT|OT|canon|Bible|total`).
+      // OR spelled-out total ONLY with an explicit canon qualifier (`KJV|NT|OT|canon|Bible|scripture|record|total`).
       const UNIT_PAT = '(verses?|rows?|occurrences?|times?|tokens?)';
-      const QUAL_PAT = '(?:KJV|NT|OT|canon(?:ical)?|Bible|total)';
+      const QUAL_PAT = '(?:KJV|NT|OT|New\\s+Testament|Old\\s+Testament|canon(?:ical)?|Bible|scripture|record|total)';
       const countTailPat =
         `(?:\\b${SUBSET_NUM_PAT}\\s+of\\s+(?:the\\s+)?)?` +
         `(?<!\\b(?:these|those)\\s+)` +
@@ -4961,14 +5081,51 @@ export async function stageGrounding(
       // book name (e.g. Run 16 `claude_r2.txt:167` `"the Genesis 24 verses"` -> `24` is a chapter,
       // not a Strong's verse count for `H5959`/`H1330`). Applied uniformly across Passes 1, 2, and 3.
       const BOOK_CHAPTER_BEFORE_RE = new RegExp(`(?:^|[^A-Za-z0-9])(?:${CANONICAL_BOOK_REGEX_PAT})\\.?\\s+$`, 'i');
-      const isBookChapterCountMatch = (source: string, match: RegExpMatchArray, numRaw: string | undefined): boolean => {
-        if (!numRaw || !/^\d+$/.test(numRaw)) return false;
+      // Wave Y (`BUG-TS21-4`): distinguish canon-wide Strong's token/occurrence counts from local
+      // passage/genealogy/voice counts (e.g. Run 21 `DR1 L66` `"begat 39 times active and was born passive once"`
+      // in Matthew 1). Bare `times` requires a canon scope qualifier in the clause, and any match directly
+      // followed by a voice/local-passage qualifier without an explicit inline canon qualifier is skipped.
+      const CANON_SCOPE_RE =
+        /\b(?:KJV|NT|OT|New\s+Testament|Old\s+Testament|canon(?:ical)?|Bible|scripture|record|concordance|lexicon|Strong['\u2019]?s|total)\b/i;
+      const LOCAL_SCOPE_AFTER_RE = new RegExp(
+        `^\\s*(?:(?:in\\s+)?(?:active|passive|middle)(?:\\s+voice)?\\b|in\\s+(?:this|that|the)\\s+(?:chapter|passage|verse|genealogy|list|account|section|pericope)\\b|in\\s+(?:the\\s+)?(?:${CANONICAL_BOOK_REGEX_PAT})\\s+\\d+\\b|here\\b)`,
+        'i',
+      );
+      const isNonCanonCountMatch = (
+        source: string,
+        match: RegExpMatchArray,
+        numRaw: string | undefined,
+        unitRaw: string | undefined,
+      ): boolean => {
         const mIdx = match.index ?? 0;
-        const relNum = match[0].search(new RegExp(`\\b${numRaw}\\s+(?:${QUAL_PAT}\\s+)?${UNIT_PAT}\\b`, 'i'));
-        if (relNum < 0) return false;
-        const absNum = mIdx + relNum;
-        const beforeNum = source.slice(Math.max(0, absNum - 48), absNum);
-        return BOOK_CHAPTER_BEFORE_RE.test(beforeNum);
+        const mEnd = mIdx + match[0].length;
+        if (numRaw && /^\d+$/.test(numRaw)) {
+          const relNum = match[0].search(new RegExp(`\\b${numRaw}\\s+(?:${QUAL_PAT}\\s+)?${UNIT_PAT}\\b`, 'i'));
+          if (relNum >= 0) {
+            const absNum = mIdx + relNum;
+            const beforeNum = source.slice(Math.max(0, absNum - 48), absNum);
+            if (BOOK_CHAPTER_BEFORE_RE.test(beforeNum)) return true;
+          }
+        }
+        const afterTail = source.slice(mEnd, Math.min(source.length, mEnd + 56));
+        if (LOCAL_SCOPE_AFTER_RE.test(afterTail) && !CANON_SCOPE_RE.test(match[0])) {
+          return true;
+        }
+        if (/^times?$/i.test(String(unitRaw || ''))) {
+          const clauseBefore = source.slice(Math.max(0, mIdx - 80), mIdx);
+          const prevSep = Math.max(
+            clauseBefore.lastIndexOf('\n'),
+            clauseBefore.lastIndexOf(';'),
+            clauseBefore.lastIndexOf('. '),
+          );
+          const clauseHead = prevSep >= 0 ? clauseBefore.slice(prevSep + 1) : clauseBefore;
+          const afterFull = source.slice(mEnd, Math.min(source.length, mEnd + 80));
+          const nextSep = afterFull.search(/[.;\n]/);
+          const clauseTail = nextSep >= 0 ? afterFull.slice(0, nextSep) : afterFull;
+          const clauseWindow = `${clauseHead}${match[0]}${clauseTail}`;
+          if (!CANON_SCOPE_RE.test(clauseWindow)) return true;
+        }
+        return false;
       };
       // Pass 1: explicit Strong's number within same clause (never crossing `;` or another Strong's tag)
       const p1Re = new RegExp(`\\b([GH]\\d{2,5})\\b${safeGap}${countTailPat}`, 'gi');
@@ -4976,7 +5133,7 @@ export async function stageGrounding(
         const sn = cm[1].toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
         const numRaw = cm[2] || cm[4];
         const unitRaw = cm[3] || cm[5];
-        if (isBookChapterCountMatch(txt, cm, numRaw)) continue;
+        if (isNonCanonCountMatch(txt, cm, numRaw, unitRaw)) continue;
         recordCountClaim(sn, parseNumOrWord(numRaw), unitRaw);
       }
       // Pass 2: lemma-only count claim resolved via roundLemmaToStrong within same clause
@@ -4989,7 +5146,7 @@ export async function stageGrounding(
           for (const lm of txt.matchAll(lemRe)) {
             const numRaw = lm[1] || lm[3];
             const unitRaw = lm[2] || lm[4];
-            if (isBookChapterCountMatch(txt, lm, numRaw)) continue;
+            if (isNonCanonCountMatch(txt, lm, numRaw, unitRaw)) continue;
             recordCountClaim(sn, parseNumOrWord(numRaw), unitRaw);
           }
         }
@@ -5024,7 +5181,7 @@ export async function stageGrounding(
               for (const pm of bln.matchAll(p3Re)) {
                 const numRaw = pm[1] || pm[3];
                 const unitRaw = pm[2] || pm[4];
-                if (isBookChapterCountMatch(bln, pm, numRaw)) continue;
+                if (isNonCanonCountMatch(bln, pm, numRaw, unitRaw)) continue;
                 recordCountClaim(lastL2Strong, parseNumOrWord(numRaw), unitRaw);
               }
             }

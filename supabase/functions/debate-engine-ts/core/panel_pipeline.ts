@@ -1783,9 +1783,9 @@ export const STALE_TAIL_NO_SUBJECT_NEGATION_RE = /\b(?:no|nothing)\s+(?:[\w-]+\s
 /** Wave L Item 7: spelled-out UNEXHIBITED/CONCEDED grade count on a CHAIN MARK line. */
 export const STALE_TAIL_GRADE_COUNT_RE =
   /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)|(?:[a-z-]+\s+){0,2}(?:grades?|premises?|links?)\s+(?:are|is|were|was|remain|remains|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:UNEXHIBITED|CONCEDED))\b/i;
-/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`) + Wave X (`BUG-TS20-5`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute (including `Premises 2, 5, and 6 are counted`, `C1's unexhibited house assumption`, `one pressed analogy is unanswered`, `C1's house-fact and C2's borrowed step fail the count`, and `the separate given-fact defect affects the verdict`). */
+/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`) + Wave X (`BUG-TS20-5`) + Wave Y (`BUG-TS21-1`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute (including `Premises 2, 5, and 6 are counted`, `C1's unexhibited house assumption`, `one pressed analogy is unanswered`, `C1's house-fact and C2's borrowed step fail the count`, `the separate given-fact defect affects the verdict`, and `the separate tradition assumption is unexhibited`). */
 export const STALE_TAIL_ZERO_CONCEDED_PROSE_RE =
-  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?(?:separate\s+)?(?:given-fact|assumed-fact|unanswered-witness|counted)\s+defect\s+(?:affects?|breaks?|overturns?|decides?|defeats?)\s+the\s+verdict)\b/i;
+  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?|assumptions?|assertions?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?(?:separate\s+)?(?:given-fact|assumed-fact|unanswered-witness|counted)\s+defect\s+(?:affects?|breaks?|overturns?|decides?|defeats?)\s+the\s+verdict)\b/i;
 
 export interface ChangedAnswerCheckDelta {
   side: 'DEF' | 'CHAL';
@@ -4718,6 +4718,28 @@ export function runRereadAndGate(
   // NEW-TS1-4b + Wave 2C SCK624 (`LIB[3858]`, ASK 624.5) + Wave B (`WALL-14653` W1 `(b)`):
   // Split E-SCK into HARD (`E-GCA(a)` GCA_PAIR, `E-RTL RETRACTION`, `E-WHL`, `E-KSC`) vs
   // SOFT (standing-vs-count `E-GCA(b)` and `E-RTL` non-retraction ruling mismatch: asked once, recorded, never evicts).
+  // Wave Y v2 (`BUG-TS21-5(c)` / `DEF-WY1-2`): deduplicate identical standing-vs-count mismatch items when
+  // K-RECHK (`K-G7`) already emitted an `E-RECHK|K-G7|*` Gate item for the same side (`DEFENDER` or `CHALLENGER`),
+  // deriving side strictly from structured key or line-start headers (never free-text prose inside `lines`),
+  // upgrading that single item with both lines and symmetric two-way cure options.
+  const getRechkKG7Side = (g: GateItemSpec): 'DEFENDER' | 'CHALLENGER' => {
+    const k = String(g.key || '');
+    if (/\|CHALLENGER\b/i.test(k)) return 'CHALLENGER';
+    if (/\|DEFENDER\b/i.test(k)) return 'DEFENDER';
+    const glines = Array.isArray(g.lines) ? g.lines : [];
+    if (glines.length > 0) {
+      if (glines.some(l => /^\s*[*_`]*\s*(?:CHALLENGE(?:R)?\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS)\s*:/i.test(l))) {
+        return 'CHALLENGER';
+      }
+      if (glines.some(l => /^\s*[*_`]*\s*(?:DEFENSE\s+STANDING|CONCEDED\s+LINKS)\s*:/i.test(l))) {
+        return 'DEFENDER';
+      }
+    }
+    if (/\bCHALLENGER\s+STANDING\s+(?:is|reports)\b/i.test(String(g.why || ''))) return 'CHALLENGER';
+    return 'DEFENDER';
+  };
+  const matchesRechkKG7Side = (g: GateItemSpec, side: 'DEFENDER' | 'CHALLENGER'): boolean =>
+    g.src === 'E-RECHK' && String(g.key || '').startsWith('E-RECHK|K-G7|') && getRechkKG7Side(g) === side;
   const sck624Items: Sck624Item[] = [];
   const hasExtraResultGate = (opts?.extraGateItems || []).some(
     eg => /E-RES|RESULT/i.test(String(eg.key || '')) || /RESULT/i.test(String(eg.kind || '')),
@@ -4726,9 +4748,20 @@ export function runRereadAndGate(
     const sckMismatches = checkStandingCountSync(text);
     for (const mm of sckMismatches) {
       const sckKey = `E-SCK|${mm.side}`;
+      const standLbl = mm.side === 'DEFENDER' ? 'DEFENSE STANDING' : 'CHALLENGE STANDING';
+      const concLbl = mm.side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS';
+      const symmetricWhy =
+        `${mm.why}. Decide which of the two disagreeing lines reflects your actual reading and CHANGE TO that corrected line so ${standLbl} and ${concLbl} agree: ` +
+        `(1) CHANGE TO your ${concLbl} line (naming the counted premise(s) and count that justify ${mm.standing}), OR ` +
+        `(2) CHANGE TO your ${standLbl} line (setting standing to ${mm.expected_standing} with c=${mm.conceded_count} to match ${concLbl}: ${mm.conceded_count}). ` +
+        `A KEEP does not cure this disagreement.`;
+      const existingKG7 = gateItems.find(g => matchesRechkKG7Side(g, mm.side));
+      if (existingKG7) {
+        existingKG7.lines = [mm.standing_line, mm.conceded_line];
+        existingKG7.why = `K-RECHK (K-G7) newly introduced by send-back change: ${symmetricWhy}`;
+        continue;
+      }
       if (!gateItems.some(g => g.key === sckKey)) {
-        const standLbl = mm.side === 'DEFENDER' ? 'DEFENSE STANDING' : 'CHALLENGE STANDING';
-        const concLbl = mm.side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS';
         gateItems.push({
           gid: `G${gateItems.length + 1}`,
           kind: 'STANDING VS COUNT',
@@ -4738,11 +4771,7 @@ export function runRereadAndGate(
           live: true,
           soft: true,
           eviction_tier: 'SOFT',
-          why:
-            `${mm.why}. Decide which of the two disagreeing lines reflects your actual reading and CHANGE TO that corrected line so ${standLbl} and ${concLbl} agree: ` +
-            `(1) CHANGE TO your ${concLbl} line (naming the counted premise(s) and count that justify ${mm.standing}), OR ` +
-            `(2) CHANGE TO your ${standLbl} line (setting standing to ${mm.expected_standing} with c=${mm.conceded_count} to match ${concLbl}: ${mm.conceded_count}). ` +
-            `A KEEP does not cure this disagreement.`,
+          why: symmetricWhy,
         });
       }
     }
@@ -4753,8 +4782,13 @@ export function runRereadAndGate(
       if (sck.rule === 'E-RTL' && !isHardSck624Item(sck) && (hasExtraResultGate || gateItems.some(g => g.kind === 'RESULT DIFFERS'))) {
         continue;
       }
-      // Avoid duplicating E-GCA(b) when checkStandingCountSync already emitted E-SCK|DEFENDER
-      if (sck.rule === 'E-GCA' && !isHardSck624Item(sck) && gateItems.some(g => g.key === `E-SCK|${sck.side || 'DEFENDER'}`)) {
+      // Avoid duplicating E-GCA(b) when checkStandingCountSync or E-RECHK|K-G7 already emitted that side's item
+      const sckSide: 'DEFENDER' | 'CHALLENGER' = sck.side === 'CHALLENGER' ? 'CHALLENGER' : 'DEFENDER';
+      if (
+        sck.rule === 'E-GCA' &&
+        !isHardSck624Item(sck) &&
+        gateItems.some(g => g.key === `E-SCK|${sckSide}` || matchesRechkKG7Side(g, sckSide))
+      ) {
         continue;
       }
       const sckKey = `SCK624|${sck.rule}|${sck.sid}`;
