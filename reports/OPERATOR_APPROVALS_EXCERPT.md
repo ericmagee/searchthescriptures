@@ -1258,3 +1258,32 @@ option 1.  Switch the Oracle to Opus 5.5
 ```text
 let's go with Already on the Primary Panel
 ```
+
+## 2026-12-11 16:39 CST | Consolidate Shared AAR Format ("WHAT WENT RIGHT" + "IMPROVEMENTS SINCE THE LAST RUN" -> 14 Sections in `the_wall_manual v26`, `audit 47142`, `WALL-15303..15305`)
+```text
+consolidated "What went right"  and "improvements since last run".    the are the same 
+```
+
+## 2026-12-11 17:17-17:21 CST | Wave S v2 (`debate-engine-ts v0.28.0`) Standing Two-Team Mutual-Agreement Pre-Approval Deployment Notice (`audit 47154`, `WALL-15315..15317`)
+*(Standing authority note: Wave S v2 [`debate-engine-ts v0.28.0`, commit `7805e3c0e667412fc0e42a3062fddb33657ec47f`, `dpl_FbFNECuku2R5AJBCyHweZPXXQWaX`, `audit 47154`, `0` SQL changes, `0` prompt changes] was deployed under the standing Two-Team Mutual-Agreement Pre-Approval of 2026-12-02 14:34-14:35 CST & 2026-12-09 13:52-13:54 CST [`operational_doc v152 §2`/`§32`] following AG `#2805 PASS` and Claude One-Voice `WALL-15315 VALIDATED, AGREED TO PUBLISH`, with explicit operator notification in this thread at `17:21 CST`.)*
+
+## 2026-12-11 17:59 CST | Authorization to Launch Live TS Verification Run 17 (`ODV1-mxjnh2sx-si1bq4m4`, Opus 5.5 Oracle Defender vs. Sonnet 5.5 Plain Challenger on `v0.28.0` + Updated Sight 32, `audit 47158`, `WALL-15318..15319`)
+```text
+release run
+```
+
+## 2026-12-11 18:53 CST | Operator Preference for Actionable Live Run Status Updates (Elapsed Runtime First, No Filler)
+```text
+If you're going to post information, post something that I can use. Tell me how long the job has been running. All this other stuff I already know. 
+```
+
+## 2026-12-11 19:33-19:35 CST | Operator Inquiries on Run 17 Outcome (`3-0 HELD` vs `UNDERDETERMINED`) and Challenger `SELF-SUPPORTED (0)` Scoring (Questions, Not Code/Policy Orders)
+```text
+the defender link wasn't broken... i thought that was a win for the defender  in a 3-0 or 2-1
+```
+```text
+here is what is odd.  christ is considered human, the challenger says christ doesn't have a human father... and is a product of the Holy spirit which the scriptures probids.  but has all fully supported remarks.. something is wrong
+```
+```text
+forbids *
+```
