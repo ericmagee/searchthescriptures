@@ -74,6 +74,14 @@ export type ResendBuildOutputItem =
  * Pure TypeScript equivalent of Judge Enforcer Resend Build (Panel / Alt / R2 Alt),
  * including failed retry-half resend AND Package B bidirectional 1C second-sample (pkgES2) build.
  */
+/**
+ * Wave AB (`BUG-TS24-ES2` / `WALL-15493 B1`): substantive Judge Enforcer rules guarded by
+ * dual-model second-sample consensus (`pkgES2`). Widened from `E-ANS`-only to all 6 substantive
+ * rules (`E-ANS`, `E-COL`, `E-PREM`, `E-KEY`, `E-HOLD`, `E-RES`) so no single-sample Enforcer
+ * model can unilaterally override panel judge breaks.
+ */
+export const ES2_RULES = new Set(['E-ANS', 'E-COL', 'E-PREM', 'E-KEY', 'E-HOLD', 'E-RES']);
+
 export function runResendBuild(input: ResendBuildInput): ResendBuildOutputItem[] {
   if (!input || typeof input !== 'object') {
     throw new ContractError(422, 'MISSING_INPUT', 'resend-build input must be an object');
@@ -166,13 +174,18 @@ export function runResendBuild(input: ResendBuildInput): ResendBuildOutputItem[]
           if (m) blks[m[1]] = p;
         }
         for (const x of b.ids) {
-          if (!x || x.rule !== 'E-ANS') continue;
+          const rule = String(x?.rule || '');
+          if (!x || !ES2_RULES.has(rule)) continue;
           const id = String(x.id || '').toUpperCase();
           const v = V1[id];
           if (!v || v.v !== 'DISAGREE') continue;
-          const g0 = String(x.grade || '').toUpperCase();
-          const g = g0 === 'FAILS' ? 'MISSES' : g0;
-          if (!((g === 'MEETS' && v.right === 'MISSES') || (g === 'MISSES' && v.right === 'MEETS'))) continue;
+          if (rule === 'E-ANS') {
+            const g0 = String(x.grade || '').toUpperCase();
+            const g = g0 === 'FAILS' ? 'MISSES' : g0;
+            if (!((g === 'MEETS' && v.right === 'MISSES') || (g === 'MISSES' && v.right === 'MEETS'))) continue;
+          } else {
+            if (!String(v.right || '').trim()) continue;
+          }
           const bk = id.split('.')[0];
           const blk = blks[bk];
           if (!blk) continue;
@@ -305,13 +318,13 @@ export function runEs2Adjudicate(input: Es2AdjudicateInput): Es2AdjudicateOutput
     __es2.asked = __s2Ask.size;
 
     for (const r of rows) {
-      if (r.rule !== 'E-ANS') continue;
+      if (!ES2_RULES.has(String(r.rule || ''))) continue;
       const ask = __s2Ask.get(String(r.seat) + '|' + String(r.item) + '|' + String(r.flagged_line));
       if (!ask) continue;
       const cr = String(r.cure_reason || '');
-      const rm = cr.match(/^ENFORCER DISAGREE \(right: (MEETS|MISSES)\): ([\s\S]*?) \(judge wrote /);
+      const rm = cr.match(/^ENFORCER DISAGREE \(right: ([^)]+)\): ([\s\S]*?) \(judge wrote /);
       if (!rm) continue;
-      const r1Right = rm[1];
+      const r1Right = rm[1].trim();
       const v2 = __V2[ask.id];
       if (!v2) {
         __es2.fallback++;
@@ -322,7 +335,7 @@ export function runEs2Adjudicate(input: Es2AdjudicateInput): Es2AdjudicateOutput
         );
         continue;
       }
-      if (v2.v === 'DISAGREE' && v2.right === r1Right) {
+      if (v2.v === 'DISAGREE' && String(v2.right || '').trim().toUpperCase() === r1Right.toUpperCase()) {
         __es2.confirmed++;
         const n2 = String(v2.why || '').replace(/[()]/g, ' ').slice(0, 300);
         r.cure_reason = cr.replace(

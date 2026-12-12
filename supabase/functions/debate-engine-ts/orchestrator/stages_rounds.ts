@@ -1180,6 +1180,7 @@ export function extractVersesForStrongTag(
 export function stripGrantLabelsForStrongs(text: string): string {
   const lines = String(text || '').split(/\r?\n/);
   let inGrantsSection = false;
+  let inContraSection = false;
   const grantClauseVerbRe =
     /\b(?:grants?|granted|granting|concedes?|conceded|conceding|concessions?|withdraws?|withdrew|withdrawn|withdrawals?|drops?|dropped|dropping|admits?|admitted|admitting|narrows?|narrowed|opponent['\u2019]?s\s+grants?)\b/i;
   const grantImmediatePrevRe =
@@ -1187,6 +1188,7 @@ export function stripGrantLabelsForStrongs(text: string): string {
   const grantClauseNounPrevRe =
     /\b(?:point|link|step|claim|premise|inference|reading|meaning|clause|sentence|limb|item|fact|charge|line|position)\s*$/i;
   const oppGrantsStartRe = /^\s*(?:#{1,6}\s+)?(?:\*\*|__)?OPPONENT['\u2019]?S\s+GRANTS\b/i;
+  const oppContraStartRe = /^\s*(?:#{1,6}\s+)?(?:\*\*|__)?OPPONENT['\u2019]?S\s+CONTRADICTIONS\b/i;
   // Wave Y v2 (`BUG-TS21-2` / `DEF-WY1-3`): exit `OPPONENT'S GRANTS` on ANY standalone bold/underline
   // heading (`**CLOSING ARGUMENT**`, `**OPPONENT'S CONTRADICTIONS:**`, etc.), `#` heading, horizontal rule,
   // or `[L1..L4]` layer line, and blank ALL body/continuation lines inside `OPPONENT'S GRANTS` so wrapped
@@ -1195,9 +1197,52 @@ export function stripGrantLabelsForStrongs(text: string): string {
     /^\s*(?:[-*_]{3,}\s*$|#+\s+|(?:\*\*|__)[^*_\n]{2,80}(?:\*\*|__)\s*:?\s*$|(?:\*\*|__)?(?:OPPONENT['\u2019]?S\s+CONTRADICTIONS|C\d+\s*[:.\-]|D\d+\s*[:.\-]|LINK\s+\d+\b|ANSWER\s*:|GAPS\s+LEFT\s+OPEN|ANSWERS?\s+TO\s+(?:THE\s+)?PRESSES|UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES|\[L[1-4]\]))/i;
   const oppGrantQuotedLineRe =
     /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?G\d{1,3}\b(?:\*\*|__)?\s*\[\s*(?:CR|DR)[1-4]\s*\]/i;
+  // Wave AB (`BUG-TS24-L2-GRANT`): collect declared opponent grant IDs (`G1..G30`) from
+  // `OPPONENT'S GRANTS` lines so inline refs like `with G4` on non-`[L2]` lines (`DR4 L45`)
+  // are never misparsed as Greek Strong's numbers, while `[L2]` lines remain 100% untouched.
+  const declaredGrantIds = new Set<string>();
+  {
+    let scanInGrants = false;
+    for (const ln of lines) {
+      if (oppGrantsStartRe.test(ln)) {
+        scanInGrants = true;
+        continue;
+      }
+      if (scanInGrants && oppGrantsEndRe.test(ln) && !oppGrantsStartRe.test(ln)) {
+        scanInGrants = false;
+      }
+      const gm = ln.match(
+        /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?(G(?:[1-9]|[12]\d|30))\b(?:\*\*|__)?\s*(?:\[\s*(?:CR|DR)[1-4]\s*\]|[:\-])/i,
+      );
+      if (gm && (scanInGrants || oppGrantQuotedLineRe.test(ln))) {
+        declaredGrantIds.add(gm[1].toUpperCase());
+      }
+    }
+  }
+  const declaredGrantRe =
+    declaredGrantIds.size > 0
+      ? new RegExp(`\\b(?:${[...declaredGrantIds].join('|')})\\b`, 'gi')
+      : null;
+  const contraSpanStripRe = /(\b(?:EARLIER|CLOSING|LATER)\s*\[{1,2}\s*(?:CR|DR)[1-4]\s*\]{1,2}\s*)/i;
+  const stripFirstQuoteInSeg = (seg: string): string => {
+    const startIdx = seg.search(/["\u201c]/);
+    if (startIdx < 0) return seg;
+    let lastEnd = -1;
+    for (let i = startIdx + 1; i < seg.length; i++) {
+      if (seg[i] === '"' || seg[i] === '\u201d') lastEnd = i;
+    }
+    if (lastEnd < 0) return seg;
+    return seg.slice(0, startIdx) + '""' + seg.slice(lastEnd + 1);
+  };
   const out = lines.map(ln => {
     if (oppGrantsStartRe.test(ln)) {
       inGrantsSection = true;
+      inContraSection = false;
+      return ln;
+    }
+    if (oppContraStartRe.test(ln)) {
+      inGrantsSection = false;
+      inContraSection = true;
       return ln;
     }
     if (inGrantsSection) {
@@ -1207,13 +1252,33 @@ export function stripGrantLabelsForStrongs(text: string): string {
         return '';
       }
     }
+    if (inContraSection && oppGrantsEndRe.test(ln) && !oppContraStartRe.test(ln)) {
+      inContraSection = false;
+    }
     // Wave Y (`BUG-TS21-2`): exclude quoted opponent-grant lines (`G<n> [CR/DR1-4] "..."`, e.g.
     // Run 21 `DR4 L30 G27 [CR4]` quoting `Bayith (H1004)`) even outside an `OPPONENT'S GRANTS` heading,
     // while preserving the side's own argument lines (including `[L2] Abba (G5)`, `G5: Abba ...`, and `CR2 G2147`).
     if (oppGrantQuotedLineRe.test(ln)) {
       return '';
     }
+    // Wave AB (`BUG-TS24-L2-GRANT`): blank opponent quotes on `OPPONENT'S CONTRADICTIONS` `X<n>` lines
+    // (including double brackets `[[CR3]]` and nested inner quotes) so quoted opponent verses/Strong's
+    // (e.g. Run 24 `DR4 L13 X1` quoting `Luke 3:23-31`) never leak into `[L2]` verse binding.
     let s = ln;
+    if (
+      (inContraSection && /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?X\d+\b/i.test(s)) ||
+      /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?X\d+\s+(?:LINK|PREMISE)\s+\d+\s*\|/i.test(s)
+    ) {
+      s = s
+        .split('|')
+        .map(seg => {
+          const m = seg.match(contraSpanStripRe);
+          if (!m || m.index == null) return seg;
+          const afterIdx = m.index + m[0].length;
+          return seg.slice(0, afterIdx) + stripFirstQuoteInSeg(seg.slice(afterIdx));
+        })
+        .join('|');
+    }
     const isL2Line = /^\s*(?:[-*\u2022]\s*)?\**\s*\[L2\]/i.test(s);
     const isL4Line = /^\s*(?:[-*\u2022]\s*)?\**\s*\[L4\]/i.test(s);
     s = s
@@ -1223,7 +1288,7 @@ export function stripGrantLabelsForStrongs(text: string): string {
       )
       .replace(/\bG\d{1,2}\b(?=\s*\[(?:CR|DR)[1-4]\])/gi, '  ')
       .replace(
-        /\b(by|from|under|per|see|grant|grants)\s+G\d{1,2}\b(?:\s*(?:\/|,|\band\b|[-\u2013])\s*G\d{1,2}\b)*/gi,
+        /\b(by|from|under|per|see|with|as|through|using|citing|quoting|grant|grants)\s+G\d{1,2}\b(?:\s*(?:\/|,|\band\b|[-\u2013])\s*G\d{1,2}\b)*/gi,
         '$1   ',
       )
       .replace(
@@ -1234,20 +1299,22 @@ export function stripGrantLabelsForStrongs(text: string): string {
       .replace(/\(\s*G\d{1,2}(?:\s*[,\/-]\s*G\d{1,2})+\s*\)/gi, '(   )')
       .replace(/\(\s*G\d{1,2}\s*[,;:\-]?\s*\[(?:CR|DR)[1-4]\]\s*\)/gi, '(   )')
       .replace(/\(\s*\[(?:CR|DR)[1-4]\]\s*[,;:\-]?\s*G\d{1,2}\s*\)/gi, '(   )');
-    // Wave Z (`BUG-TS22-1`): on non-`[L2]` lines (especially `[L4]` lines referencing `OGRB`/`OGRB_D`
-    // grant IDs `G1..G30` like `CR4 L43` `"Luke 1:35 and G2 give"`, `CR4 L63` `"own G1 grant"`,
-    // `CR4 L133/L163` `"grants ... in G1"`), strip inline grant IDs WITHOUT ever touching legitimate
-    // Greek Strong's numbers on `[L2]` lines (`G1` Alpha, `G2` Aaron, `G5` Abba, `G12` abyssos).
+    // Wave Z (`BUG-TS22-1`) + Wave AB (`BUG-TS24-L2-GRANT`): on non-`[L2]` lines, strip declared
+    // opponent grant IDs and inline grant-ID prepositional refs WITHOUT ever touching legitimate
+    // Greek Strong's numbers on `[L2]` lines (`G1` Alpha, `G2` Aaron, `G4` abares, `G5` Abba, `G12` abyssos).
     if (!isL2Line) {
       s = s
         .replace(
-          /\b(in|at|via|own|challenger['\u2019]?s|defender['\u2019]?s|opponent['\u2019]?s|granted)\s+G(?:[1-9]|[12]\d|30)\b(?:\s*(?:\/|,|\band\b|\bor\b|[-\u2013])\s*G(?:[1-9]|[12]\d|30)\b)*/gi,
+          /\b(in|at|via|with|as|through|using|citing|quoting|own|challenger['\u2019]?s|defender['\u2019]?s|opponent['\u2019]?s|granted)\s+G(?:[1-9]|[12]\d|30)\b(?:\s*(?:\/|,|\band\b|\bor\b|[-\u2013])\s*G(?:[1-9]|[12]\d|30)\b)*/gi,
           '$1   ',
         )
         .replace(
           /\bG(?:[1-9]|[12]\d|30)\b(?=\s+(?:grant|grants|granted|give|gives|gave|state|states|stated|admit|admits|admitted|keep|keeps|pin|pins|confirm|confirms|establish|establishes|show|shows)\b)/gi,
           '  ',
         );
+      if (declaredGrantRe) {
+        s = s.replace(declaredGrantRe, '  ');
+      }
       if (isL4Line) {
         s = s.replace(
           /(\b(?:and|or)\b|,)\s+G(?:[1-9]|[12]\d|30)\b(?=\s+(?:give|gives|gave|grant|grants|show|shows|keep|keeps|confirm|confirms|establish|state|states|support|supports|pin|pins|leave|leaves|carry|carries|are|is)\b|[.,;:)\]])/gi,
@@ -5796,8 +5863,10 @@ export function harvestCloseEnforcerCandidates(
     for (const rawLine of lines) {
       const s = st(rawLine);
       if (!s) continue;
+      // Wave AB (`WALL-15493 B2`): accept 1-2 brackets (`[CR3]` and `[[CR3]]`) and nested inner
+      // quotes inside `EARLIER`/`CLOSING` spans so Run 24 `DR4 L13 X1` extracts cleanly!
       const mPipe = s.match(
-        /^(?:[-\u2022]\s*)?(X\d+)\s+(LINK|PREMISE)\s+(\d+)\s*\|\s*EARLIER\s*\[\s*([CD]R[1-3])\s*\]\s*["\u201c](.+?)["\u201d]\s*\|\s*CLOSING\s*\[\s*([CD]R4)\s*\]\s*["\u201c](.+?)["\u201d](?:\s*\|\s*(.*))?$/i,
+        /^(?:[-\u2022]\s*)?(X\d+)\s+(LINK|PREMISE)\s+(\d+)\s*\|\s*EARLIER\s*\[{1,2}\s*([CD]R[1-3])\s*\]{1,2}\s*["\u201c](.+?)["\u201d]\s*\|\s*CLOSING\s*\[{1,2}\s*([CD]R4)\s*\]{1,2}\s*["\u201c](.+?)["\u201d](?:\s*\|\s*(.*))?$/i,
       );
       if (mPipe) {
         const er = mPipe[4].toUpperCase();
@@ -5817,7 +5886,7 @@ export function harvestCloseEnforcerCandidates(
         continue;
       }
       const mLoose = s.match(
-        /(?:(LINK|PREMISE)\s+(\d+)[\s\S]{0,60})?EARLIER\s*\[((?:CR|DR)[1-3])\]\s*["\u201c]([^"\u201d]{8,240})["\u201d][\s\S]{0,120}CLOSING\s*\[((?:CR|DR)4)\]\s*["\u201c]([^"\u201d]{8,240})["\u201d]/i,
+        /(?:(LINK|PREMISE)\s+(\d+)[\s\S]{0,60})?EARLIER\s*\[{1,2}\s*((?:CR|DR)[1-3])\s*\]{1,2}\s*["\u201c](.{8,360}?)["\u201d]\s*(?:\||--|\u2014|,|;)?\s*[\s\S]{0,120}?CLOSING\s*\[{1,2}\s*((?:CR|DR)4)\s*\]{1,2}\s*["\u201c](.{8,360}?)["\u201d](?:\s*\||$)/i,
       );
       if (mLoose) {
         const er = mLoose[3].toUpperCase();
@@ -5950,10 +6019,39 @@ export function harvestCloseEnforcerCandidates(
   }
 
   // 4. cecWvr: closing withdraws/narrowed/drops a link or verse claim in R4 vs earlier assertion
+  // Wave AB (`WALL-15493 B2`): strip `OPPONENT'S GRANTS` / `OPPONENT'S CONTRADICTIONS` sections,
+  // `G<n>` / `X<n>` lines, and quoted spans before checking `wvrRe` so quoting an opponent's
+  // `"I withdraw ..."` (e.g. Run 24 `DR4 L7 G4` / `L13 X1`) NEVER builds a bogus `CHALLENGER X1 LINK 1`!
   const wvrRe = /\b(?:I|we)\s+(?:now\s+)?(?:withdraw|narrow|concede|drop|give\s+up|retract|no\s+longer\s+rest|do\s+not\s+rest)\b/i;
+  const stripOwnOnlyForWvr = (closeTxt: string): string[] => {
+    const outLines: string[] = [];
+    let inOppSec = false;
+    const oppSecStart = /^\s*(?:#{1,6}\s+)?[*_`]*OPPONENT['\u2019]?S\s+(?:GRANTS|CONTRADICTIONS)\b/i;
+    const oppSecEnd =
+      /^\s*(?:[-*_]{3,}\s*$|#+\s+|(?:\*\*|__)[^*_\n]{2,80}(?:\*\*|__)\s*:?\s*$|(?:CLOSING\s+SYNTHESIS|CLOSING\s+ARGUMENT|C\d+\s*[:.\-]|D\d+\s*[:.\-]|LINK\s+\d+\b|\[L[1-4]\]))/i;
+    for (const rawL of closeTxt.split(/\r?\n/)) {
+      if (oppSecStart.test(rawL)) {
+        inOppSec = true;
+        continue;
+      }
+      if (inOppSec) {
+        if (oppSecEnd.test(rawL) && !oppSecStart.test(rawL)) {
+          inOppSec = false;
+        } else {
+          continue;
+        }
+      }
+      const cleanedL = st(rawL);
+      if (!cleanedL) continue;
+      if (/^(?:[-\u2022]\s*)?(?:G\d+\s*\[|X\d+\s+(?:LINK|PREMISE)\s+\d+)/i.test(cleanedL)) continue;
+      outLines.push(cleanedL);
+    }
+    return outLines;
+  };
   for (const sp of sideSpecs) {
-    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
-      if (!wvrRe.test(x) || sp.O.test(x)) continue;
+    for (const x of stripOwnOnlyForWvr(sp.r[2]).flatMap(l => l.split(SE)).map(st)) {
+      const unquotedX = x.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
+      if (!wvrRe.test(unquotedX) || sp.O.test(unquotedX)) continue;
       const lm = x.match(/\b(?:LINK\s+|D|C)(\d+)\b/i);
       const n = lm ? lm[1] : String(linksBySide[sp.sd][0] || 1);
       const earlierLine = (sp.r1.split('\n').find(l => new RegExp(`\\b(?:LINK\\s+|D|C)?${n}\\b`, 'i').test(l)) || sp.r1.slice(0, 180)).trim();

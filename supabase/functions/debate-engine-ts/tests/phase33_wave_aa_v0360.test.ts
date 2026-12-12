@@ -66,14 +66,15 @@ function sha16(s: string): string {
 // WAA-0: Version bump (0.36.0), health 200 OK, and hard locks
 // ============================================================================
 
-test('WAA-0: SERVICE_VERSION === 0.36.0, health 200 OK, Plain csys/dsys & C4_USER_TEMPLATE hard locks preserved', async () => {
-  assert.equal(SERVICE_VERSION, '0.36.0');
+test('WAA-0: SERVICE_VERSION >= 0.36.0, health 200 OK, Plain csys/dsys & C4_USER_TEMPLATE hard locks preserved', async () => {
+  const [maj, min] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(maj > 0 || min >= 36, `Expected SERVICE_VERSION >= 0.36.0, got ${SERVICE_VERSION}`);
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const hBody = (await res.json()) as Record<string, unknown>;
   assert.equal(hBody.ok, true);
-  assert.equal(hBody.service_version, '0.36.0');
-  assert.equal(res.headers.get('x-service-version'), '0.36.0');
+  assert.equal(hBody.service_version, SERVICE_VERSION);
+  assert.equal(res.headers.get('x-service-version'), SERVICE_VERSION);
 
   const plainStd = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',

@@ -1827,9 +1827,9 @@ export const STALE_TAIL_NO_SUBJECT_NEGATION_RE = /\b(?:no|nothing)\s+(?:[\w-]+\s
 /** Wave L Item 7: spelled-out UNEXHIBITED/CONCEDED grade count on a CHAIN MARK line. */
 export const STALE_TAIL_GRADE_COUNT_RE =
   /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)|(?:[a-z-]+\s+){0,2}(?:grades?|premises?|links?)\s+(?:are|is|were|was|remain|remains|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:UNEXHIBITED|CONCEDED))\b/i;
-/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`) + Wave X (`BUG-TS20-5`) + Wave Y (`BUG-TS21-1`) + Wave Z (`BUG-TS22-5`) + Wave AA (`BUG-TS23-4`): singular/uncounted stale conceded-premise and unanswered-press prose on a summary/CHAIN MARK/FLOATING line whose side now has 0 conceded links after recompute (including `answer to one listed press fails` and `does not fit that account as answered`, Run 23 `1437 L1/L107`). */
+/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`) + Wave X (`BUG-TS20-5`) + Wave Y (`BUG-TS21-1`) + Wave Z (`BUG-TS22-5`) + Wave AA (`BUG-TS23-4`) + Wave AB (`WALL-15493 B4`): singular/uncounted stale conceded-premise and unanswered-press prose on a summary/CHAIN MARK/FLOATING line whose side now has 0 conceded links after recompute (including `answer to one listed press fails`, `does not fit that account as answered`, and `the failed press`). */
 export const STALE_TAIL_ZERO_CONCEDED_PROSE_RE =
-  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?|assumptions?|assertions?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?(?:separate\s+)?(?:given-fact|assumed-fact|unanswered-witness|counted)\s+defect\s+(?:affects?|breaks?|overturns?|decides?|defeats?)\s+the\s+verdict|(?:notwithstanding|despite)\s+(?:(?:the|its|those|these|one|two|three|four|five|six|\d+)\s+){0,2}unanswered\s+(?:press(?:es)?|witness(?:es)?|premises?)|(?:the\s+)?(?:one|two|three|four|five|six|\d+)\s+(?:challenger|defender)\s+(?:premises?|links?)\s+counted\s+above\s+fail(?:s|ed)?|answers?\s+to\s+(?:(?:the|one|two|three|four|five|six|\d+)\s+){0,2}(?:listed|pressed)\s+(?:press(?:es)?|witness(?:es)?)\s+(?:do|did)\s+not\s+(?:meet|show\s+the\s+fit)|(?:the\s+)?answers?\s+to\s+(?:(?:one|a|the|two|three|four|five|six|\d+)\s+){0,2}(?:listed\s+|pressed\s+)?press(?:es)?\s+fail(?:s|ed)?|does\s+not\s+fit\s+(?:that|the)\s+account\s+as\s+answered|links?\s+cannot\s+take\s+(?:these|those|the)\s+rows?)\b/i;
+  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?|assumptions?|assertions?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?failed\s+(?:press(?:es)?|witness(?:es)?|answer(?:s)?)|(?:the\s+)?(?:separate\s+)?(?:given-fact|assumed-fact|unanswered-witness|counted)\s+defect\s+(?:affects?|breaks?|overturns?|decides?|defeats?)\s+the\s+verdict|(?:notwithstanding|despite)\s+(?:(?:the|its|those|these|one|two|three|four|five|six|\d+)\s+){0,2}unanswered\s+(?:press(?:es)?|witness(?:es)?|premises?)|(?:the\s+)?(?:one|two|three|four|five|six|\d+)\s+(?:challenger|defender)\s+(?:premises?|links?)\s+counted\s+above\s+fail(?:s|ed)?|answers?\s+to\s+(?:(?:the|one|two|three|four|five|six|\d+)\s+){0,2}(?:listed|pressed)\s+(?:press(?:es)?|witness(?:es)?)\s+(?:do|did)\s+not\s+(?:meet|show\s+the\s+fit)|(?:the\s+)?answers?\s+to\s+(?:(?:one|a|the|two|three|four|five|six|\d+)\s+){0,2}(?:listed\s+|pressed\s+)?press(?:es)?\s+fail(?:s|ed)?|does\s+not\s+fit\s+(?:that|the)\s+account\s+as\s+answered|links?\s+cannot\s+take\s+(?:these|those|the)\s+rows?)\b/i;
 
 export interface ChangedAnswerCheckDelta {
   side: 'DEF' | 'CHAL';
@@ -2829,6 +2829,20 @@ export function syncPostSendBackJudgmentLines(
           staleCount = { actual: 0 };
           break;
         }
+        // Wave AB (`BUG-TS23-4` residual / `WALL-15493 B4`): on a `CHAIN MARK: STRAINED` line whose
+        // side actually moved `c > 0 -> c === 0` (`sideMoved && actual === 0`) and has 0 remaining
+        // broken links, mark stale moved-link charity/unrowed failure tails (`1438 L155-156`) while
+        // leaving unmoved `STRAINED` controls untouched!
+        if (
+          !staleCount &&
+          !sideHasAnyRemainingBrokenLink(chainMarkSide) &&
+          /\bCHAIN\s+MARK\s*:\s*STRAINED\b/i.test(clean) &&
+          /\b(?:only\s+under\s+charity|exhibit(?:s)?\s+no\s+row|takes?\s+[^.\n]{1,40}\s+as\s+given|after\s+the\s+withdrawal|LINK\s+\d+|keystone)\b/i.test(
+            clean,
+          )
+        ) {
+          staleCount = { actual: 0 };
+        }
       }
     }
 
@@ -2980,14 +2994,21 @@ export function syncPostSendBackJudgmentLines(
       }
       continue;
     } else if (
-      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)(?:[^\n]*\bKEYSTONE\b.*|\s*D\d+\s*)(?:--|\u2014|\u2013)\s*(?:STANDS|UNDERDETERMINED)\b/i.test(
+      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)[^\n]*(?:--|\u2014|\u2013)\s*(?:STANDS|SPARED|UNDERDETERMINED)\b/i.test(
         clean,
-      )
+      ) &&
+      (/\((?:pkgRCD|derived\s+by\s+the\s+engine\s+from\s+KEYSTONE)\)/i.test(clean) ||
+        /\bKEYSTONE\b|\bRULING\s*(?:--|\u2014|\u2013|:)\s*D\d+\b/i.test(clean))
     ) {
+      const isMovedCard = /\((?:pkgRCD|derived\s+by\s+the\s+engine\s+from\s+KEYSTONE)\)/i.test(clean);
       const rKeyM =
         clean.match(/\bKEYSTONE\s+(D\d+)\b/i) ||
         clean.match(/\bRULING\s*(?:--|\u2014|\u2013|:)\s*(D\d+)\b/i);
       const rKeyId = rKeyM ? rKeyM[1].toUpperCase() : undefined;
+      const rTargetGradeM = clean.match(/(?:--|\u2014|\u2013)\s*(STANDS|SPARED|UNDERDETERMINED)\b/i);
+      const rTargetGrade = rTargetGradeM ? rTargetGradeM[1].toUpperCase() : 'SPARED';
+      const staleMovedClaimRe =
+        /\b(?:cannot\s+stand|counted\s+unexhibited|unanswered\s+witness|without\s+any\s+quoted\s+row|needs?\s+(?:the\s+)?bearer['\u2019]?s\s+\w+\s+descent|requires?\s+Mary['\u2019]?s\s+\w+\s+descent|must\s+also\s+fit\s+the\s+pressed|which\s+the\s+rows\s+do\s+not\s+give|cannot\s+be\s+fitted|do\s+not\s+give\s+a\s+husband['\u2019]?s\s+act)\b/i;
       for (let j = idx + 1; j < textLines.length && j <= idx + 6; j++) {
         const subClean = textLines[j].replace(/[*_`]+/g, '').trim();
         if (!subClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(subClean)) break;
@@ -2995,6 +3016,17 @@ export function syncPostSendBackJudgmentLines(
           const markedClaim = markSupersededStaleLinkTail(textLines[j], 'DEFENDER', undefined, rKeyId);
           if (markedClaim) {
             textLines[j] = markedClaim;
+            updatedCards++;
+          } else if (
+            isMovedCard &&
+            !/\[superseded\s+after\s+send-back\s+recompute/i.test(textLines[j]) &&
+            staleMovedClaimRe.test(subClean)
+          ) {
+            // Wave AB (`WALL-15493 B4`): stamp stale adverse `CLAIM:` prose inside a card whose
+            // header itself moved to `STANDS`/`SPARED`/`UNDERDETERMINED` (`(pkgRCD)` or derived
+            // from KEYSTONE), e.g. Run 24 `1438 L138` (`cannot stand`) & `1440 L106` (`needs the bearer's Judah descent`).
+            const label = rKeyId ? `${rKeyId} is now ${rTargetGrade}` : `card grade moved to ${rTargetGrade}`;
+            textLines[j] = `${textLines[j].trimEnd()} [superseded after send-back recompute (pkgRCD): ${label}]`;
             updatedCards++;
           }
         } else if (/^APPLIED\s*:/i.test(subClean) && movedLinks.size > 0) {

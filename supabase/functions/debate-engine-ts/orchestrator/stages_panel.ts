@@ -63,7 +63,7 @@ import { REV49_ASK517_STANDING_RULE } from '../core/prompt_rules.ts';
 import { routeBatchRestItem } from '../core/r398.ts';
 import { parseSendBackReply, sweepDuplicateGroundMarkersInText, type SendBackItemSpec } from '../core/sendback.ts';
 import { md5Hex } from '../core/text_utils.ts';
-import { runEs2Adjudicate, runResendBuild, type EnforcerBuildBatch } from '../handlers/enforcer_resend.ts';
+import { ES2_RULES, runEs2Adjudicate, runResendBuild, type EnforcerBuildBatch } from '../handlers/enforcer_resend.ts';
 import { collectPanelEmptyRetries, planPanelEmptyRetries } from '../handlers/panel_empty_retry.ts';
 import { runParseJudgment } from '../handlers/parse_judgment.ts';
 import { checkRereadValidity, isFirstReadingRestated } from '../handlers/reread.ts';
@@ -476,20 +476,41 @@ export function resolveEnforcerFailoverChain(cp: DebateCheckpoint): ModelSeatCon
   return out;
 }
 
+/**
+ * Wave AB (`BUG-TS24-ES2` / `WALL-15493 B1`): orders the second-sample Enforcer (`pkgES2`)
+ * chain so an independent second model family (distinct from `enfChain[0]`, matching
+ * `CLOSE_ENFORCER_COPY2` / `JUDGE_CONTRADICTION_COPY_2`) runs FIRST, falling back to other
+ * backup enforcers and finally `enfChain[0]` ONLY on transport/empty-reply failure.
+ */
+export function resolveEnforcerSecondSampleChain(cp: DebateCheckpoint): ModelSeatConfig[] {
+  const base = resolveEnforcerFailoverChain(cp);
+  if (base.length <= 1) return base;
+  const primary = base[0];
+  const primaryFam = String(primary.family || primary.fam || '').toLowerCase();
+  const distinctFamIdx = base.findIndex(
+    (s, idx) => idx > 0 && String(s.family || s.fam || '').toLowerCase() !== primaryFam,
+  );
+  const pickIdx = distinctFamIdx > 0 ? distinctFamIdx : 1;
+  const picked = base[pickIdx];
+  return [picked, ...base.filter((_, idx) => idx !== pickIdx && idx !== 0), primary];
+}
+
 async function callEnforcerWithFailover(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
   stage: string,
   cacheSuffix: string,
   messages: Array<{ role: string; content: string }>,
-  opts?: { temperature?: number; timeoutMs?: number },
+  opts?: { temperature?: number; timeoutMs?: number; preferIndependentSecond?: boolean },
 ): Promise<{
   res: LlmCallResponse;
   seat: ModelSeatConfig;
   failoverUsed: boolean;
   costs: CallCostEntry[];
 }> {
-  const chain = resolveEnforcerFailoverChain(cp);
+  const chain = opts?.preferIndependentSecond
+    ? resolveEnforcerSecondSampleChain(cp)
+    : resolveEnforcerFailoverChain(cp);
   if (chain.length === 0) {
     throw new Error(`${stage}: no active enforcer seat configured`);
   }
@@ -2567,7 +2588,7 @@ async function runJudgeEnforcerForSeats(
     heldByEs2: Set<string>,
   ) => {
     for (const d of disagreements) {
-      if (d.rule === 'E-ANS' && heldByEs2.has(`${d.seat}|${d.id}`)) continue;
+      if (ES2_RULES.has(String(d.rule || '')) && heldByEs2.has(`${d.seat}|${d.id}`)) continue;
       const list = seatSbMap.get(d.seat) || [];
       list.push({
         sid: `S${list.length + 1}`,
@@ -2790,9 +2811,9 @@ async function runJudgeEnforcerForSeats(
               cp,
               transports,
               `${enfStage}_ES2_${ti + 1}`,
-              'judge_enforcer',
+              'judge_enforcer_es2',
               task.body.messages,
-              { temperature: 0 },
+              { temperature: 0, preferIndependentSecond: true },
             );
             for (const c of s2Call.costs) newCosts.push(c);
             return { choices: [{ message: { content: s2Call.res.text }, finish_reason: s2Call.res.finish_reason || 'stop' }] };
@@ -2809,7 +2830,7 @@ async function runJudgeEnforcerForSeats(
       });
       jeRows = adj.rows as unknown as EnforcerLogEntry[];
       for (const r of jeRows) {
-        if (r.rule === 'E-ANS' && /^ENFORCER HELD \(pkgES2/i.test(String(r.cure_reason || ''))) {
+        if (ES2_RULES.has(String(r.rule || '')) && /^ENFORCER HELD \(pkgES2/i.test(String(r.cure_reason || ''))) {
           heldByEs2.add(`${r.seat}|${r.item}`);
         }
       }

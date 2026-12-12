@@ -2873,7 +2873,14 @@ export function kconReplyEngagesFlaggedPair(
     String(itemAny.earlier_q || eqFromLine || '').trim(),
     String(itemAny.closing_q || cqFromLine || '').trim(),
   ].filter(q => normKconTok(q).length >= 12);
-  if (flaggedQuotes.length === 0) return true;
+  // Wave AB (`WALL-15483 N-a`): fail closed when a confirmed contradiction row carries quote slots
+  // (`earlier_q`/`closing_q` or `EARLIER [`/`CLOSING [` in `line`) but neither reaches >= 12 chars,
+  // while preserving legacy quote-less synthetic unit fixtures that carry no quote slots.
+  const hasConfirmedQuoteSlot =
+    Object.prototype.hasOwnProperty.call(itemAny, 'earlier_q') ||
+    Object.prototype.hasOwnProperty.call(itemAny, 'closing_q') ||
+    /\b(?:EARLIER|CLOSING)\s*\[/i.test(lineStr);
+  if (flaggedQuotes.length === 0) return !hasConfirmedQuoteSlot;
   const replyQuotes = [...String(replyText || '').matchAll(/["\u201c]([^"\u201d\n]{3,})["\u201d]/g)]
     .map(m => normKconTok(m[1]))
     .filter(Boolean);

@@ -2011,10 +2011,12 @@ export function applyCureReplyEdits(
       const cr = String(kc.closing_round || (sideUp === 'DEFENDER' ? 'CR4' : 'DR4')).toUpperCase();
       const eq = String(kc.earlier_q || '').trim();
       const cq = String(kc.closing_q || '').trim();
+      // Wave AB (`WALL-15485 N-b`): require BOTH `-- EARLIER (` AND `-- LATER (` on `canonicalReplyConLine`
+      // so any malformed reply omitting `LATER (...)` falls back to the canonical `eq && cq` synthesis.
       const canonicalReplyConLine =
         replyConLine &&
         new RegExp(
-          `CONTRADICTION\\s*(?:--|\\u2014|\\u2013)\\s*${sideUp}\\s*(?:--|\\u2014|\\u2013)\\s*EARLIER\\s*\\(`,
+          `CONTRADICTION\\s*(?:--|\\u2014|\\u2013)\\s*${sideUp}\\s*(?:--|\\u2014|\\u2013)\\s*EARLIER\\s*\\([^\\n]+?(?:--|\\u2014|\\u2013)\\s*LATER\\s*\\(`,
           'i',
         ).test(replyConLine)
           ? replyConLine
