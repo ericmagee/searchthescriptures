@@ -168,14 +168,15 @@ async function main(): Promise<void> {
     );
   }
 
-  // P5b-4 (BUG-45606-2): pkgRCD 6.4e-1b (LINK k) header resolution before Premise p fallback
+  // P5b-4 (BUG-45606-2 + Wave T v3 BUG-TS17-5): pkgRCD 6.4e-1b (LINK k) header resolution & explicit premiseToLinkMap (no blind Premise p -> D/C p fabrication)
   {
     assert(
       resolvePremiseCardLinkId('RULING -- Premise 3 (LINK 5) -- UNEXHIBITED', 'DEFENDER') === 'D5' &&
         resolvePremiseCardLinkId('RULING -- Premise 6 (LINK 4) -- UNEXHIBITED', 'DEFENDER') === 'D4' &&
-        resolvePremiseCardLinkId('RULING -- Premise 2 -- UNEXHIBITED', 'CHALLENGER') === 'C2' &&
+        resolvePremiseCardLinkId('RULING -- Premise 2 -- UNEXHIBITED', 'CHALLENGER') === null &&
+        resolvePremiseCardLinkId('RULING -- Premise 2 -- UNEXHIBITED', 'CHALLENGER', new Map([[2, 4]])) === 'C4' &&
         resolvePremiseCardLinkId('RULING -- KEYSTONE -- STANDS', 'DEFENDER') === null,
-      'P5b-4 (BUG-45606-2): resolvePremiseCardLinkId resolves explicit (LINK k) before Premise p fallback',
+      'P5b-4 (BUG-45606-2 / BUG-TS17-5): resolvePremiseCardLinkId resolves explicit (LINK k) and premiseToLinkMap without fabricating Premise n -> Link n',
     );
   }
 

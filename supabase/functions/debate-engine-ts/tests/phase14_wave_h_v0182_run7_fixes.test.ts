@@ -313,7 +313,10 @@ test('WH-2 (BUG-TS7-PKGRCD-1 & -2): parenthetical side labels never invert, bare
   assert.ok(bareSynced.text.includes('RULING -- Premise 1 -- UNEXHIBITED'), 'bare Defender P1 [DR2] stays UNEXHIBITED');
   assert.ok(bareSynced.text.includes('RULING -- Premise 6 -- UNEXHIBITED'), 'bare untagged P6 stays UNEXHIBITED while Challenger counts 6');
   assert.ok(bareSynced.text.includes('RULING -- Premise 4 -- SPARED (pkgRCD)'), 'bare P4 spares when neither side counts 4');
-  assert.ok(bareSynced.text.includes('grade moved to SPARED (D4)'), 'bare P4 [DR2] resolves to DEFENDER D4');
+  assert.ok(
+    bareSynced.text.includes('grade moved to SPARED (defender Premise 4)'),
+    'bare P4 [DR2] resolves to DEFENDER without fabricating D4 when unmapped (Wave T BUG-TS17-5)',
+  );
 
   // Unit check on disambiguateBarePremiseCardSide corrected direction
   assert.equal(

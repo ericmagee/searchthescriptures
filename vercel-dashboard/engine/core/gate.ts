@@ -464,6 +464,17 @@ function gateAcKey(s: unknown): { full: string; verse: string } | null {
 }
 
 /**
+ * Wave T (`BUG-TS17-1`): strip synthetic card-field suffixes (` | NAMED BY: ...`, ` | CLAIM: ...`, etc.)
+ * from a `RULING -- ...` gate target line so `sbApply` can match the real single `RULING` line in `T1`.
+ */
+function stripSyntheticRulingCardSuffix(line: string): string {
+  const s = String(line || '');
+  if (!/^\s*[*_`]*\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013|:)/i.test(s)) return s;
+  const idx = s.search(/\s*\|\s*(?:CLAIM|NAMED\s+BY|RULE|APPLIED)\s*:/i);
+  return idx >= 0 ? s.slice(0, idx).trim() : s;
+}
+
+/**
  * Port of live gateLineFor2024 (LIB[1764..1766]): selects the matching target line from a
  * multi-line gate item's `lines[]` by header/label or ANSWER CHECK verse+round, preventing
  * an ANSWER CHECK replacement from clobbering a CONCEDED LINKS line.
@@ -474,16 +485,16 @@ export function gateLineFor(item: { lines?: string[] }, to: string): string {
   const lab = gateLineLabel(to);
   if (lab) {
     const hit = L.find(l => gateLineLabel(l) === lab);
-    if (hit) return hit;
+    if (hit) return stripSyntheticRulingCardSuffix(hit);
   }
   const ac = gateAcKey(to);
   if (ac) {
     const exact = L.find(l => gateAcKey(l)?.full === ac.full);
-    if (exact) return exact;
+    if (exact) return stripSyntheticRulingCardSuffix(exact);
     const byVerse = L.find(l => gateAcKey(l)?.verse === ac.verse);
-    if (byVerse) return byVerse;
+    if (byVerse) return stripSyntheticRulingCardSuffix(byVerse);
   }
-  return L[0] || '';
+  return stripSyntheticRulingCardSuffix(L[0] || '');
 }
 
 /**

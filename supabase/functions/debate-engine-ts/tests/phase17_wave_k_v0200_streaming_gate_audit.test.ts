@@ -1403,11 +1403,13 @@ test('WK-9 (WALL-14925 P3 & BUG-TS8-PKGRCD-COSMETIC): collapses double SPARED (p
     movedPairs: [
       { pair: 'D2 VS C6', old_grade: 'CHALLENGER LINK BROKEN', new_grade: 'UNDERDETERMINED', sid: 'S2' },
     ],
+    defPremiseToLink: new Map([[1, 1]]),
   });
   const r2 = syncPostSendBackJudgmentLines(r1.text, {
     movedPairs: [
       { pair: 'D2 VS C6', old_grade: 'CHALLENGER LINK BROKEN', new_grade: 'UNDERDETERMINED', sid: 'S2' },
     ],
+    defPremiseToLink: new Map([[1, 1]]),
   });
   assert.equal(r1.text, r2.text, 'syncPostSendBackJudgmentLines must be strictly idempotent');
   assert.ok(r1.text.includes('RULING -- Defender Premise 1 / P1 -- SPARED (pkgRCD)'));

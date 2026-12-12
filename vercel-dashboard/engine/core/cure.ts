@@ -872,6 +872,7 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-RUD': 'TRIAL',
   'K-GLS': 'TRIAL',
   'K-TALLY': 'LIVE',
+  'K-CNT': 'TRIAL',
 };
 
 export interface CureRuleItemLike {

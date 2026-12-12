@@ -67,12 +67,16 @@ export interface PanelPreCheckInput {
 
 const MAX_WITNESSES_PER_PREMISE = 8;
 
-// Wave N v2 (`BUG-TS12-5` / `NEW-TS12-2` / `DEF-WN-1`): prevent `\d+` backtracking with `(?!\d)`
-// and scope the negative lookahead strictly to numbered Bible book prefixes (`[1-3] <BookName> <ch>:<v>`)
-// so `"Romans 1:3, 2 Samuel 7:12"` never eats `, 2` while `"Matthew 1:24-25 KJV"`, `"Matthew 1:18, 25 KJV"`,
-// `"Romans 1:3-4 Concerning his Son"`, and `"Genesis 1:1, 2:4"` all stay intact.
+// Wave N v2 (`BUG-TS12-5` / `NEW-TS12-2` / `DEF-WN-1`) + Wave T v3 (`BUG-TS17-8` / Claude `WALL-15323 B4`):
+// restrict `of` book-name matches strictly to actual canonical `of` books (`Song of Solomon`,
+// `Wisdom of Solomon`, `Prayer of Manasses`, `Song of the Three Children`, `History of Susanna`) so
+// phrases like `"The Hebrew of Isaiah 7:14"` or `"The Greek of Matthew 1:18"` parse as `Isaiah 7:14` /
+// `Matthew 1:18` rather than fake book names triggering false `NEW PRESS` notes.
+const CANONICAL_OF_BOOKS_SRC =
+  'Song of Solomon|Wisdom of Solomon|Prayer of Manasses|Song of the Three Children|History of Susanna';
+const BOOK_NAME_SRC = `(?:[1-3]\\s)?(?:${CANONICAL_OF_BOOKS_SRC}|[A-Z][a-z]+)`;
 export const BOOK_REF_SRC =
-  '(?:[1-3]\\s)?(?:Song of Solomon|[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?)\\s+\\d+:\\d+(?:\\s*[-\\u2013,]\\s*(?:\\d+:\\d+(?!\\d)|\\d+(?!\\d)(?!:\\d)(?!(?<=\\b[1-3])\\s+(?:Song of Solomon|[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?)\\s+\\d+:\\d+)))*';
+  `${BOOK_NAME_SRC}\\s+\\d+:\\d+(?:\\s*[-\\u2013,]\\s*(?:\\d+:\\d+(?!\\d)|\\d+(?!\\d)(?!:\\d)(?!(?<=\\b[1-3])\\s+(?:${CANONICAL_OF_BOOKS_SRC}|[A-Z][a-z]+)\\s+\\d+:\\d+)))*`;
 
 /**
  * Splits a `PRESSED WITH:` body into individual press items, handling BOTH newline-delimited
@@ -332,7 +336,7 @@ export function buildGrantsLists(
   rounds: Record<string, string | null | undefined>,
 ): GrantsListsResult {
   const grantRe =
-    /\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|yield)\b|\b(?:LINK\s+\d+\s*:\s*CONCEDED|I\s+concede\s+that|I\s+grant\s+that)\b/i;
+    /^\s*Limb\s+dropped\s*:|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|yield)\b|\b(?:LINK\s+\d+\s*:\s*CONCEDED|I\s+concede\s+that|I\s+grant\s+that)\b/i;
 
   const scanSide = (
     side: 'DEFENDER' | 'CHALLENGER',
@@ -723,7 +727,7 @@ export function extractNormalizedVerseRefs(text: string): Array<{ label: string;
   const out: Array<{ label: string; keys: string[] }> = [];
   for (const m of String(text || '').matchAll(re)) {
     const raw = m[1].replace(/\s+/g, ' ').trim();
-    const headM = raw.match(/^((?:[1-3]\s)?(?:Song of Solomon|[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?))\s+(\d+):(.+)$/);
+    const headM = raw.match(new RegExp(`^(${BOOK_NAME_SRC})\\s+(\\d+):(.+)$`));
     if (!headM) {
       const base = raw.replace(/[-\u2013,].*$/, '').trim().toLowerCase();
       out.push({ label: raw, keys: [raw.toLowerCase(), base] });

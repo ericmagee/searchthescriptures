@@ -375,21 +375,46 @@ export function sbApply(
   const T0 = __RL.judgeText(cureUnwrap(rawJudgment)).text;
   const lines = T0.split('\n');
   const map = new Map<string, { sid: string; to: string }>();
+  const indexMap = new Map<number, { sid: string; to: string }>();
   const prevTo = new Map<string, string>();
+  const prevIndexTo = new Map<string, number>();
   const applied: string[] = [];
   const issues: SbApplyIssue[] = [];
   let resultLineChanged = false;
 
-  const findLine = (target: string | undefined): string | null => {
-    const n = nrm(target);
+  const findLineExact = (n: string): string | null => {
     if (!n) return null;
     const direct = lines.find(x => nrm(x) === n);
     if (direct !== undefined) return direct;
+    for (const [idx, cur] of indexMap.entries()) {
+      if (nrm(cur.to) === n) return lines[idx];
+    }
     for (const [orig, cur] of map.entries()) {
       if (nrm(cur.to) === n) return orig;
     }
+    const priorIdx = prevIndexTo.get(n);
+    if (priorIdx !== undefined && indexMap.has(priorIdx) && nrm(indexMap.get(priorIdx)!.to) !== '') {
+      return lines[priorIdx];
+    }
     const prior = prevTo.get(n);
     if (prior && map.has(prior) && nrm(map.get(prior)!.to) !== '') return prior;
+    return null;
+  };
+
+  const findLine = (target: string | undefined): string | null => {
+    const n = nrm(target);
+    if (!n) return null;
+    const exact = findLineExact(n);
+    if (exact !== null) return exact;
+    // Wave T (`BUG-TS17-1`): fallback for synthetic pipe-joined `RULING -- ... | NAMED BY: ...`
+    // targets so a real single `RULING -- ...` card head line still matches instead of failing NOT APPLIED.
+    if (/^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)/i.test(n)) {
+      const pipeIdx = n.search(/\s*\|\s*(?:CLAIM|NAMED\s+BY|RULE|APPLIED)\s*:/i);
+      if (pipeIdx > 0) {
+        const headHit = findLineExact(n.slice(0, pipeIdx).trim());
+        if (headHit !== null) return headHit;
+      }
+    }
     return null;
   };
 
@@ -488,7 +513,11 @@ export function sbApply(
         });
         continue;
       }
-      const candText = lines.map(l => (l === orig ? to : map.has(l) ? map.get(l)!.to : l)).join('\n');
+      const candText = lines
+        .map((l, idx) =>
+          l === orig ? to : indexMap.has(idx) ? indexMap.get(idx)!.to : map.has(l) ? map.get(l)!.to : l,
+        )
+        .join('\n');
       const candCheck = checkKTally(candText, { allowMissingForLegacy: false });
       const cleanTo = to.replace(/[*_`]+/g, '').trim();
       const ptM = cleanTo.match(/^P(\d+)\b/i);
@@ -538,6 +567,75 @@ export function sbApply(
       }
     }
 
+    // Wave T (`BUG-TS17-1`): when a judge's CHANGE TO targets a `RULING -- ...` head line with a
+    // pipe-delimited full card (`RULING -- ... | CLAIM: ... | NAMED BY: ... | RULE: ... | APPLIED: ...`),
+    // split and apply the head line plus each sibling card sub-line cleanly in place so no duplicate
+    // sub-lines or unapplied pipe strings remain.
+    const origNormClean = orig.replace(/[*_`]+/g, '').trim();
+    const toNormClean = to.replace(/[*_`]+/g, '').trim();
+    if (
+      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)/i.test(origNormClean) &&
+      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)[^|]+\|\s*(?:CLAIM|NAMED\s+BY|RULE|APPLIED)\s*:/i.test(
+        toNormClean,
+      )
+    ) {
+      const cardParts = to
+        .split(/\s*\|\s*(?=(?:[*_`]*\s*)?(?:CLAIM|NAMED\s+BY|RULE|APPLIED)\s*[*_`]*:)/i)
+        .map(p => p.trim())
+        .filter(Boolean);
+      const headTo = cardParts[0] || to;
+      const fieldParts = cardParts.slice(1);
+      const origIdx = lines.indexOf(orig);
+      // Wave T v2 (`DEF-WT-1`): key pipe-card head and sibling replacements by line index
+      // (`indexMap`) so cards sharing an identical `RULE:` line never cross-corrupt each other.
+      if (origIdx >= 0) {
+        if (indexMap.has(origIdx)) {
+          prevIndexTo.set(nrm(indexMap.get(origIdx)!.to), origIdx);
+        }
+        indexMap.set(origIdx, { sid: x.sid, to: headTo });
+        if (fieldParts.length > 0) {
+          const subLines: Array<{ label: string; lineIdx: number }> = [];
+          for (let k = origIdx + 1; k < lines.length && k <= origIdx + 8; k++) {
+            const cl = lines[k].replace(/[*_`]+/g, '').trim();
+            if (!cl || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(cl) || /^\[AUDIT\b/.test(cl)) break;
+            const fm = cl.match(/^(?:[-\u2022]|\d+[.)])?\s*(CLAIM|NAMED\s+BY|RULE|APPLIED)\b[^:]{0,60}:/i);
+            if (fm) {
+              subLines.push({ label: fm[1].toUpperCase().replace(/\s+/g, ' '), lineIdx: k });
+            }
+          }
+          const unmatchedFields: string[] = [];
+          let lastMatchedIdx: number = origIdx;
+          for (const fp of fieldParts) {
+            const fm = fp.replace(/[*_`]+/g, '').trim().match(/^(CLAIM|NAMED\s+BY|RULE|APPLIED)\s*:/i);
+            const lbl = fm ? fm[1].toUpperCase().replace(/\s+/g, ' ') : '';
+            const hit = lbl ? subLines.find(s => s.label === lbl) : undefined;
+            if (hit) {
+              if (indexMap.has(hit.lineIdx)) {
+                prevIndexTo.set(nrm(indexMap.get(hit.lineIdx)!.to), hit.lineIdx);
+              }
+              indexMap.set(hit.lineIdx, { sid: x.sid, to: fp });
+              lastMatchedIdx = hit.lineIdx;
+            } else {
+              unmatchedFields.push(fp);
+            }
+          }
+          if (unmatchedFields.length > 0) {
+            const curLast = indexMap.has(lastMatchedIdx)
+              ? indexMap.get(lastMatchedIdx)!.to
+              : lines[lastMatchedIdx];
+            indexMap.set(lastMatchedIdx, { sid: x.sid, to: `${curLast}\n${unmatchedFields.join('\n')}` });
+          }
+        }
+      } else {
+        if (map.has(orig)) {
+          prevTo.set(nrm(map.get(orig)!.to), orig);
+        }
+        map.set(orig, { sid: x.sid, to: headTo });
+      }
+      applied.push(x.sid);
+      continue;
+    }
+
     if (map.has(orig)) {
       prevTo.set(nrm(map.get(orig)!.to), orig);
     }
@@ -549,7 +647,11 @@ export function sbApply(
   }
 
   let T1 = lines
-    .map(l => {
+    .map((l, idx) => {
+      if (indexMap.has(idx)) {
+        const v = indexMap.get(idx)!.to;
+        return v === '__OOR_STRUCK__' ? null : v;
+      }
       if (!map.has(l)) return l;
       const v = map.get(l)!.to;
       return v === '__OOR_STRUCK__' ? null : v;
@@ -1029,14 +1131,17 @@ export function checkEcwQuoteGrounded(quote: unknown, sources: EcwQuoteSources):
 }
 
 /**
- * Pure TypeScript port of Rev 46 `BUG-45606-2` (`pkgRCD` `6.4e-1b` `LIB[1478]`) + Wave D `WALL-14742 B4`:
+ * Pure TypeScript port of Rev 46 `BUG-45606-2` (`pkgRCD` `6.4e-1b` `LIB[1478]`) + Wave D `WALL-14742 B4`
+ * + Wave T v3 (`BUG-TS17-5` / Claude `WALL-15323 B2(a)`):
  * parses explicit `(LINK <k>)` / `LINK <k>` OR explicit side link token (`D<k>` for DEFENDER,
- * `C<k>` for CHALLENGER, e.g. `Defender Premise 1 / D4 vs C1` -> `D4`) BEFORE falling back to
- * `Premise <p>` so `sol 1380` ordinal cards never mislabel `D4` as `D1` or `D6` as `D2`.
+ * `C<k>` for CHALLENGER, e.g. `Defender Premise 1 / D4 vs C1` -> `D4`), then looks up `Premise <p>`
+ * in `premiseToLinkMap` (built from `DR2`/`CR3`/`CONCEDED LINKS`). Never blindly assumes `Premise n === Link n`;
+ * returns `null` when unmapped.
  */
 export function resolvePremiseCardLinkId(
   header: unknown,
   side: 'DEFENDER' | 'CHALLENGER',
+  premiseToLinkMap?: Map<number, number> | Record<number, number> | null,
 ): string | null {
   const clean = String(header || '').replace(/[*_`]+/g, '').trim();
   const prefix = side === 'DEFENDER' ? 'D' : 'C';
@@ -1046,7 +1151,16 @@ export function resolvePremiseCardLinkId(
   const explicitSideLink = clean.match(sideLinkRe);
   if (explicitSideLink) return `${prefix}${explicitSideLink[1]}`;
   const premiseNum = clean.match(/\bPREMISE\s+(\d+)\b/i);
-  if (premiseNum) return `${prefix}${premiseNum[1]}`;
+  if (premiseNum && premiseToLinkMap) {
+    const pNum = Number(premiseNum[1]);
+    const mapped =
+      premiseToLinkMap instanceof Map
+        ? premiseToLinkMap.get(pNum)
+        : premiseToLinkMap[pNum];
+    if (typeof mapped === 'number' && Number.isInteger(mapped) && mapped > 0) {
+      return `${prefix}${mapped}`;
+    }
+  }
   return null;
 }
 
@@ -1509,31 +1623,35 @@ export function disambiguateBarePremiseCardSide(
     if (cm) cl = cm[1];
   }
   const combined = `${nb} ${cl}`;
-  // Wave H (`BUG-TS7-PKGRCD-1`) + Wave P (`BUG-TS13-6`) + Wave S (`BUG-TS16-1`): in live ODV1 RULING cards,
-  // explicit `pressed/ASSUMES/charged/listed/MEANS in [DR*]` presses DEFENDER while `[CR*]` presses CHALLENGER.
-  // A quoted round answer (`"..." [CR3]` or `CR3's` without an explicit press/charge keyword, e.g. Run 16
-  // `sol 1415 L129-133`) names DEFENDER's own answer on a DEFENDER premise (and symmetrically `"..." [DR3]`
-  // names CHALLENGER's own answer on a CHALLENGER premise), NOT a press against the opposite side.
+  // Wave H (`BUG-TS7-PKGRCD-1`) + Wave P (`BUG-TS13-6`) + Wave S (`BUG-TS16-1`) + Wave T (`BUG-TS17-3`):
+  // in live ODV1 RULING cards, explicit `pressed/ASSUMES/charged/listed/MEANS in [DR*]` presses DEFENDER
+  // while `[CR*]` presses CHALLENGER. A quoted round answer (`"..." [CR3]`, `"..." ([CR3])`,
+  // `"..." (Mark 7:8, [CR3])`, or `CR3's` without an explicit press/charge keyword, e.g. Run 16 seat 1415
+  // and Run 17 panel seat Premise 2/3) names DEFENDER's own answer on a DEFENDER premise (and symmetrically
+  // `"..." (Verse, [DR3])` names CHALLENGER's own answer on a CHALLENGER premise), NOT a press against
+  // the opposite side.
   const pressedInDr = /\b(?:pressed|charged|listed|ASSUMES|MEANS)\s+(?:in\s+)?[\[(]?\s*DR[1-4]\s*[\])]?/i.test(combined);
   const pressedInCr = /\b(?:pressed|charged|listed|ASSUMES|MEANS)\s+(?:in\s+)?[\[(]?\s*CR[1-4]\s*[\])]?/i.test(combined);
   const hasDefQuotedCr3Ans =
     !pressedInCr &&
-    (/(?:["\u201d]\s*[\[(]?\s*CR3\s*[\])]?|\bCR3['\u2019]s\b|\bCR3\s+(?:block|answer|link|text|explanation)\b)/i.test(
+    (/(?:["\u201d]\s*(?:\(\s*(?:[^()\n]{0,48},\s*)?)?[\[(]?\s*CR3\s*[\])]?(?:\s*\))?|\bCR3['\u2019]s\b|\bCR3\s+(?:block|answer|link|text|explanation)\b)/i.test(
       combined,
     ) &&
       !/\bchallenger\b/i.test(combined));
   const hasChQuotedDr3Ans =
     !pressedInDr &&
-    (/(?:["\u201d]\s*[\[(]?\s*DR3\s*[\])]?|\bDR3['\u2019]s\b|\bDR3\s+(?:block|answer|link|text|explanation)\b)/i.test(
+    (/(?:["\u201d]\s*(?:\(\s*(?:[^()\n]{0,48},\s*)?)?[\[(]?\s*DR3\s*[\])]?(?:\s*\))?|\bDR3['\u2019]s\b|\bDR3\s+(?:block|answer|link|text|explanation)\b)/i.test(
       combined,
     ) &&
       !/\bdefender\b/i.test(combined));
+  const claimOnlyDef = /\bdefender(?:'s|\u2019s)?\b/i.test(cl) && !/\bchallenger(?:'s|\u2019s)?\b/i.test(cl);
+  const claimOnlyCh = /\bchallenger(?:'s|\u2019s)?\b/i.test(cl) && !/\bdefender(?:'s|\u2019s)?\b/i.test(cl);
   const hasDrPress = !hasChQuotedDr3Ans && /\bDR[1-3]\b/i.test(combined);
   const hasCrPress = !hasDefQuotedCr3Ans && /\bCR[1-3]\b/i.test(combined);
   const hasDefCloseAns = !pressedInCr && (/\bCR4\b/i.test(combined) || hasDefQuotedCr3Ans);
   const hasChCloseAns = !pressedInDr && (/\bDR4\b/i.test(combined) || hasChQuotedDr3Ans);
-  const defSignal = hasDrPress || hasDefCloseAns;
-  const chSignal = hasCrPress || hasChCloseAns;
+  const defSignal = hasDrPress || hasDefCloseAns || (!hasCrPress && !hasChCloseAns && claimOnlyDef);
+  const chSignal = hasCrPress || hasChCloseAns || (!hasDrPress && !hasDefCloseAns && claimOnlyCh);
   const isDef =
     cardSaysDef ||
     pressedInDr ||

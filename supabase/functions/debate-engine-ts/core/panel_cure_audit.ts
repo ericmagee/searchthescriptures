@@ -330,16 +330,42 @@ function extractForcedPairs(lines: string[]): Set<string> {
   return pairs;
 }
 
-function parseLinkCountFromDr2(dr2: string | undefined): Map<number, number> {
+/**
+ * Wave T v3 (`BUG-TS17-5` / Claude `WALL-15323 B2(a)`): extracts `premiseNum -> linkNum` mappings
+ * from an `UNSUPPORTED-[L4] PREMISES` section (e.g. `DR2` for Defender premises, `CR3` for
+ * Challenger premises), anchoring on the heading line rather than incidental prose mentions.
+ */
+export function parsePremiseToLinkMap(roundText: string | undefined): Map<number, number> {
   const map = new Map<number, number>();
-  const txt = String(dr2 || '');
-  const idx = txt.search(/UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
-  if (idx < 0) return map;
-  const section = txt.slice(idx);
-  for (const m of section.matchAll(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s*(?:\*\*)?\s*LINK\s+(\d+)\b/gim)) {
-    map.set(Number(m[1]), Number(m[2]));
+  const txt = String(roundText || '');
+  if (!txt) return map;
+  let startIdx = -1;
+  const headingMatch = txt.match(
+    /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:(?:CHALLENGER(?:'S|\u2019S)?|DEFENDER(?:'S|\u2019S)?)\s+)?UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES\b/im,
+  );
+  if (headingMatch && typeof headingMatch.index === 'number') {
+    startIdx = headingMatch.index;
+  } else {
+    for (const m of txt.matchAll(/UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/gi)) {
+      if (typeof m.index === 'number') startIdx = m.index;
+    }
+  }
+  if (startIdx < 0) return map;
+  const section = txt.slice(startIdx);
+  for (const rawLine of section.split(/\r?\n/)) {
+    if (/^\s*[*_`]*PREMISE\s+COUNT\s*:/i.test(rawLine)) break;
+    const m =
+      rawLine.match(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s*(?:\*\*)?\s*LINK\s+(\d+)\b/i) ||
+      rawLine.match(/^\s*(?:\*\*)?\s*(\d{1,2})[.)]\s*[^\n]{0,120}\(\s*LINK\s+(\d+)\s*\)/i);
+    if (m) {
+      map.set(Number(m[1]), Number(m[2]));
+    }
   }
   return map;
+}
+
+function parseLinkCountFromDr2(dr2: string | undefined): Map<number, number> {
+  return parsePremiseToLinkMap(dr2);
 }
 
 export function extractCountedPremiseNumsFromLine(line: string): number[] {
@@ -358,24 +384,34 @@ export function extractCountedPremiseNumsFromLine(line: string): number[] {
   const clauses = body.split(/;\s*|(?=\b(?:SPARED|VOID)\s*:)/i);
   for (const rawClause of clauses) {
     if (/^\s*(?:SPARED|VOID)\s*:/i.test(rawClause)) continue;
-    const clauseClean = rawClause.replace(
-      /\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED)\b[^.;\n]*/gi,
-      '',
-    );
+    const clauseClean = rawClause
+      .replace(
+        /\b(?:no\s+(?:link|premise)|none)\s+(?:is|are|remains?|stands?)\s+(?:still\s+)?(?:CONCEDED|UNEXHIBITED|counted)\b[^.;\n]*/gi,
+        '',
+      )
+      .replace(
+        /\b(?:not|no\s+longer|never)\s+(?:still\s+)?(?:CONCEDED|UNEXHIBITED|counted)\b/gi,
+        'SPARED',
+      );
     const segments = clauseClean.split(/(?=\bPremises?\s+\d)/i);
-    // Track whether a shared trailing plural (`each`/`all`/`both` + `UNEXHIBITED`/`CONCEDED`)
+    // Track whether a shared trailing plural (`each`/`all`/`both` + `UNEXHIBITED`/`CONCEDED`/`counted`)
     // applies to unmarked comma-joined items (`WALL-14755 A3`: NEVER back-propagate from singular
     // "Premise 5 (LINK 1) holds, Premise 6 (LINK 2) is UNEXHIBITED").
+    // Wave T (`BUG-TS17-2`): also recognize positive counted prose (`Premise 2 alone remains counted`,
+    // `Premise 2 stands counted`, `Premise 2 is counted`) while still excluding negated phrases above.
+    const POSITIVE_COUNTED_RE =
+      /\b(?:UNEXHIBITED|CONCEDED|(?:alone\s+)?(?:remains?|stands?|is|are)(?:\s+(?:still|alone|both|all))?\s+counted)\b|(?::|--|\u2014)\s*counted\b/i;
     const segStates = segments.map(seg => {
       const head = seg.match(/^Premises?\s+([\d,\s]+(?:and\s+\d+)?)/i);
-      const countedIdx = seg.search(/\b(?:UNEXHIBITED|CONCEDED)\b/i);
+      const countedIdx = seg.search(POSITIVE_COUNTED_RE);
       const hasCounted = countedIdx >= 0;
       const preCounted = hasCounted ? seg.slice(0, countedIdx) : seg;
-      const hasPluralCounted = /\b(?:each|all|both)\b[^.;\n]{0,24}\b(?:UNEXHIBITED|CONCEDED)\b/i.test(seg);
+      const hasPluralCounted = /\b(?:each|all|both)\b[^.;\n]{0,24}\b(?:UNEXHIBITED|CONCEDED|counted)\b/i.test(seg);
       const hasSpared = /\b(?:SPARED|VOID)\b/i.test(preCounted);
       // Wave D v3 (`WALL-14758 A3`): test other-status words ONLY on text BEFORE the first
-      // `UNEXHIBITED`/`CONCEDED` so trailing reason prose ("because the pressed meaning is not
-      // answered" / "because the step stands on no row") NEVER blocks plural back-propagation.
+      // `UNEXHIBITED`/`CONCEDED`/positive counted phrase so trailing reason prose ("because the
+      // pressed meaning is not answered" / "because the step stands on no row") NEVER blocks
+      // plural back-propagation and "stands counted" never self-excludes.
       const hasExplicitOtherStatus = /\b(?:HOLDS?|STANDS?|SUPPORTED|FOOTED|ANSWERED|MET)\b/i.test(preCounted);
       return { seg, head, hasCounted, hasPluralCounted, hasSpared, hasExplicitOtherStatus };
     });
@@ -1287,7 +1323,25 @@ export function runDeterministicCureAudit(
         why: 'TRIAL C4-RENUM: close-round renumbering flagged',
       });
     }
-    if (/PRESSED\s+WITH[^.\n]*\[DR4\]|\[DR4\][^.\n]*new\s+press/i.test(judgeText)) {
+    // Wave T v3 (`BUG-TS17-8`): evaluate C4-PRESS line-by-line so CITATION CHECK dismissals
+    // explicitly noting a `[DR4]` new press is not counted / excluded / supplies no evidence
+    // do not falsely trip `C4-PRESS`, while genuinely credited `[DR4]` new presses still fire.
+    const hasCreditedDr4Press = lines.some(rawL => {
+      const cl = rawL.replace(/[*_`]+/g, '').trim();
+      if (/PRESSED\s+WITH[^.\n]*\[DR4\]/i.test(cl)) return true;
+      if (/\[DR4\][^.\n]*new\s+press/i.test(cl)) {
+        if (
+          /\b(?:not\s+counted|is\s+not\s+counted|supplies?\s+no\s+evidence|disregarded|excluded|carries?\s+no\s+weight|no\s+evidence)\b/i.test(
+            cl,
+          )
+        ) {
+          return false;
+        }
+        return true;
+      }
+      return false;
+    });
+    if (hasCreditedDr4Press) {
       pushItem('C4-PRESS', {
         side: 'CHALLENGER',
         link: 'DR4',
@@ -2407,16 +2461,16 @@ export function runRechk2024(
       const mv = moved.get(keyOf(vs[0])!)!;
       seq++;
       const id = `R${seq}`;
-      const whyStr = `${tg} is still counted UNEXHIBITED, but its NAMED BY line names only ${vs.join(', ')}, and this change moved that grade (${mv.now}); the count is not re-derived (pkgACT, ASK 274)`;
-      const lineStr = `RULING -- ${tg} -- ${gr} | NAMED BY: ${nb}`;
+      const actualRulingLine = newLines[i];
+      const whyStr = `${tg} is still counted UNEXHIBITED, but its NAMED BY line (${nb.slice(0, 160)}) names only ${vs.join(', ')}, and this change moved that grade (${mv.now}); the count is not re-derived (pkgACT, ASK 274)`;
       out.push({
         id,
         rule: 'K-CNT',
         status: 'NEW',
         why: whyStr,
-        line: lineStr,
+        line: actualRulingLine,
         original: mv.orig,
-        audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: K-CNT; NEW: ${whyStr}; LINE: ${lineStr.slice(0, 300)}; ORIGINAL: ${mv.orig.slice(0, 300)}; TRIAL rule, record-only ; END]`,
+        audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: K-CNT; NEW: ${whyStr}; LINE: ${actualRulingLine.slice(0, 300)}; ORIGINAL: ${mv.orig.slice(0, 300)}; TRIAL rule, record-only ; END]`,
       });
     }
   }

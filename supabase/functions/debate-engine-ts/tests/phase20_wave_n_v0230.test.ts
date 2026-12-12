@@ -226,8 +226,8 @@ test('WN-1a (BUG-TS12-1 B1): Step 5c recomputes Run 12 judgments 1400, 1401, 140
   assert.equal(t1400.final_side, 'CHALLENGER');
   assert.ok(t1400.stated_total?.raw_line.includes('DEFENDER 0 | CHALLENGER 2 | SPLIT 3'));
   assert.ok(t1400.stated_total?.raw_line.includes('DEF 10/18 MEETS (8 MISSES, 0 FAILS) | CHAL 44/48 MEETS (4 MISSES, 0 FAILS)'));
-  assert.ok(s1400.text.includes('P2 (D2 vs C5): SPLIT -- [superseded original DEFENDER after send-back recompute (pkgRCD)] -- ANSWER CHECKS: DEF 3/3 MEETS, CHAL 5/8 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: CHALLENGER LINK BROKEN'));
-  assert.ok(s1400.text.includes('P5 (D5 vs C4): SPLIT -- [superseded original CHALLENGER after send-back recompute (pkgRCD)] -- ANSWER CHECKS: DEF 0/3 MEETS, CHAL 6/8 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: DEFENDER LINK BROKEN'));
+  assert.ok(s1400.text.includes('P2 (D2 vs C5): SPLIT -- [superseded original DEFENDER after send-back recompute (pkgRCD)] -- ANSWER CHECKS: DEF 3/3 MEETS, CHAL 5/8 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: UNDERDETERMINED (pkgRCD; original CHALLENGER LINK BROKEN)'));
+  assert.ok(s1400.text.includes('P5 (D5 vs C4): SPLIT -- [superseded original CHALLENGER after send-back recompute (pkgRCD)] -- ANSWER CHECKS: DEF 0/3 MEETS, CHAL 6/8 MEETS -- LAYERS: [L1][L2][L3][L4] -- BASIS: UNDERDETERMINED (pkgRCD; original DEFENDER LINK BROKEN)'));
   const s1400Again = syncPostSendBackJudgmentLines(s1400.text, { rescoreOnMovedLinks: true });
   assert.equal(s1400Again.text, s1400.text, '1400 Step 5c must be 100% idempotent');
 

@@ -694,10 +694,11 @@ test('WP-7 (BUG-TS13-6): bare Premise 6 citing Defender close-round answer (CR4)
   const syncedNoMoved = syncPostSendBackJudgmentLines(solFull);
   assert.ok(syncedNoMoved.text.includes('RULING -- Premise 6 -- SPARED (pkgRCD) (Commitments 3 and 5)'));
   assert.ok(
-    syncedNoMoved.text.includes('grade moved to SPARED (D6)]'),
-    `expected SPARED (D6), got:\n${syncedNoMoved.text}`,
+    syncedNoMoved.text.includes('grade moved to SPARED (defender Premise 6)]'),
+    `expected SPARED (defender Premise 6), got:\n${syncedNoMoved.text}`,
   );
   assert.equal(syncedNoMoved.text.includes('SPARED (C6)'), false, 'must NEVER stamp SPARED (C6)');
+  assert.equal(syncedNoMoved.text.includes('SPARED (challenger'), false, 'must NEVER stamp challenger');
 
   // Also test with movedConcededSides=['DEFENDER'] when NAMED BY has zero round tags at all
   const bareNoRound = [
@@ -716,8 +717,8 @@ test('WP-7 (BUG-TS13-6): bare Premise 6 citing Defender close-round answer (CR4)
     movedConcededSides: ['DEFENDER'],
   });
   assert.ok(
-    syncedMovedDef.text.includes('grade moved to SPARED (D6)]'),
-    'movedConcededSides=[DEFENDER] must disambiguate untagged bare Premise 6 to D6',
+    syncedMovedDef.text.includes('grade moved to SPARED (defender Premise 6)]'),
+    'movedConcededSides=[DEFENDER] must disambiguate untagged bare Premise 6 to defender without fabricating D6',
   );
 });
 

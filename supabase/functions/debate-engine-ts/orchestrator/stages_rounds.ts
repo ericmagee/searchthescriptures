@@ -1127,7 +1127,7 @@ export interface HarvestedGrantItem {
 }
 
 const GRANT_SENTENCE_RE =
-  /\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b|\bLINK\s+\d+\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
+  /^\s*Limb\s+dropped\s*:|\b(?:I|we)\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:grant|concede|withdraw|drop|narrow|accept\s+that)\b|\bLINK\s+\d+\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b/i;
 
 function parsePremiseVerseListBlock(pressingText: string, headingRe: RegExp): string {
   const txt = String(pressingText || '');
@@ -1207,27 +1207,41 @@ export function harvestPressesWithMeans(cr3Text: string): HarvestedPressItem[] {
 }
 
 export function harvestSideGrants(roundPairs: Array<[string, string | undefined]>): HarvestedGrantItem[] {
-  const out: HarvestedGrantItem[] = [];
+  // Wave T v3 (`BUG-TS17-6` / Claude `WALL-15323 F2 IN PART`): prioritize structural link-block
+  // narrowings (`LINK N: CONCEDED|NARROWED TO`), `Limb dropped:` lines, and link-block grants
+  // ahead of `## Answers to the presses` and raise the harvest cap from 12 to 30 so later
+  // link blocks (`LINK 5`/`LINK 6`) are never truncated out of the closing prompt.
+  const priorityItems: Array<{ round: string; text: string }> = [];
+  const secondaryItems: Array<{ round: string; text: string }> = [];
   const seen = new Set<string>();
   const SKIP_SECTION_RE =
     /^(?:#{1,6}\s+)?(?:OPPONENT['\u2019]?S\s+(?:GRANTS|CONTRADICTIONS)|GAPS\s+LEFT\s+OPEN)\b/i;
+  const ANSWERS_SECTION_RE = /^(?:#{1,6}\s+)?Answers?\s+to\s+(?:the\s+)?presses\b/i;
+  const PRIORITY_GRANT_RE =
+    /^(?:#{1,6}\s+)?(?:LINK\s+\d+\s*:\s*(?:CONCEDED|NARROWED\s+TO)\b|Limb\s+dropped\s*:)/i;
   for (const [rd, txt] of roundPairs) {
     const isDefRound = /^CR/i.test(String(rd || ''));
     const oppTagRe = isDefRound ? /\[\s*DR[1-4]\s*\]/i : /\[\s*CR[1-4]\s*\]/i;
     let inSkipSection = false;
+    let inAnswersSection = false;
     for (const ln of String(txt || '').split(/\r?\n/)) {
       const trimmed = ln.trim();
       const clean = ln.replace(/[*_`]+/g, '').trim();
       if (/^[-*_]{3,}$/.test(trimmed)) {
         inSkipSection = false;
+        inAnswersSection = false;
         continue;
       }
       if (/^#{1,6}\s+/.test(trimmed)) {
         inSkipSection = SKIP_SECTION_RE.test(clean);
+        inAnswersSection = !inSkipSection && ANSWERS_SECTION_RE.test(clean);
         if (inSkipSection) continue;
       } else if (SKIP_SECTION_RE.test(clean)) {
         inSkipSection = true;
+        inAnswersSection = false;
         continue;
+      } else if (ANSWERS_SECTION_RE.test(clean)) {
+        inAnswersSection = true;
       }
       if (inSkipSection) continue;
       // Wave S (`BUG-TS16-4`): skip `G<n> [CR1-4]` / `G<n> [DR1-4]` opponent-grant quote lines
@@ -1251,11 +1265,17 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
       const key = clean.toLowerCase().slice(0, 80);
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ g: out.length + 1, round: rd, text: clean.slice(0, 260) });
-      if (out.length >= 12) return out;
+      const entry = { round: rd, text: clean.slice(0, 260) };
+      if (!inAnswersSection || PRIORITY_GRANT_RE.test(clean)) {
+        priorityItems.push(entry);
+      } else {
+        secondaryItems.push(entry);
+      }
     }
   }
-  return out;
+  return [...priorityItems, ...secondaryItems]
+    .slice(0, 30)
+    .map((item, idx) => ({ g: idx + 1, round: item.round, text: item.text }));
 }
 
 function parseChallengerLinkBlocks(dr3Text: string): Array<{ idx: number; head: string }> {
@@ -2644,6 +2664,7 @@ export function auditSynthesisChecksSK(
   rounds: DebateCheckpoint['rounds'],
   oracleSide: 'defender' | 'challenger' | null,
   c4p?: ReturnType<typeof auditChallengerCloseC4P>,
+  referenceCorpus?: string,
 ): { synth_verdict: string[]; checks: string[] } {
   const c4pSafe = c4p ?? auditChallengerCloseC4P(rounds);
   const sy = String(synthText || '');
@@ -2847,7 +2868,10 @@ export function auditSynthesisChecksSK(
     return false;
   };
   const stripObjectSideRe =
-    /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|against|by|from|in|of|on|to)\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b/gi;
+    /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|against|by|from|in|of|on|to)\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b|(?:(?:\b(?:that|which|when|where|as)\s+|\bthe\s+(?:exact\s+)?(?:lexeme|verse|point|text|opening|press|phrase|reading)\s+)(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))\s+(?:pressed|offered|raised|charged|cited|proposed)\b)/gi;
+  const directRoundTagRe =
+    /\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]\s*(?:\([^)\n]{0,40}\)\s*)?(?::|--|\u2014|\u2013|,)?\s*$/i;
+  const refLow = referenceCorpus ? normSynthQuote(referenceCorpus) : '';
   const verseBeforeQuoteRe = /\b\d+:\d+\s*[:,-]?\s*$/;
   const verseAfterQuoteRe = /^\s*\(\s*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+/;
   const quoteStartsWithVerseRefRe =
@@ -2905,6 +2929,7 @@ export function auditSynthesisChecksSK(
   const stripChargeRoundTagRe =
     /\b(?:charged|pressed|raised)\s+(?:at|in|by)\s+\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]/gi;
   let currentSectionSide: 'DEFENDER' | 'CHALLENGER' | null = null;
+  let inDriftGuardSection = false;
   for (const l of lines) {
     const hm = l.match(/^\s*#{2,4}\s+(.+)$/);
     if (hm) {
@@ -2912,6 +2937,7 @@ export function auditSynthesisChecksSK(
       const hDef = /\bdefen(?:der|se)\b/i.test(ht);
       const hChal = /\bchalleng(?:er|e)\b/i.test(ht);
       currentSectionSide = hDef && !hChal ? 'DEFENDER' : hChal && !hDef ? 'CHALLENGER' : null;
+      inDriftGuardSection = /\bDRIFT\s+GUARD\b/i.test(ht);
       continue;
     }
     // Wave L (`BUG-TS9-SI-FP`): detect explicit bullet side prefixes (`- **D4 -- ...**` / `- **C3 -- ...**`)
@@ -3005,12 +3031,24 @@ export function auditSynthesisChecksSK(
           ? 'DEFENDER'
           : 'CHALLENGER'
         : null;
+      const directRoundTagMatch = unquotedLocalClause
+        .replace(stripObjectRoundTagRe, ' ')
+        .match(directRoundTagRe);
+      const directRoundTagSide: 'DEFENDER' | 'CHALLENGER' | null = directRoundTagMatch
+        ? /^CR$/i.test(directRoundTagMatch[1])
+          ? 'DEFENDER'
+          : 'CHALLENGER'
+        : null;
       const clauseForSide = unquotedLocalClause.replace(stripObjectSideRe, ' ');
       const cDef = /\bdefen(?:der|se)\b/i.test(clauseForSide);
       const cChal = /\bchalleng(?:er|e)\b/i.test(clauseForSide);
       const localRoundTagSide = nearestRoundTagSide(unquotedLocalClause);
+      // Wave T (`BUG-TS17-4`): an immediately-preceding explicit round tag (`[CR3]: "..."`, `[CR2]: "..."`)
+      // takes precedence over generic opponent-action clause mentions (`the Challenger pressed, [CR3]: "..."`,
+      // `when the Challenger offered it -- [CR2]: "..."`) while preserving S-I when the tag itself mismatches.
       const effectiveSide: 'DEFENDER' | 'CHALLENGER' | null =
         directOwnerSide ??
+        directRoundTagSide ??
         trailingRoundTagSide ??
         (cDef && !cChal
           ? 'DEFENDER'
@@ -3018,6 +3056,26 @@ export function auditSynthesisChecksSK(
             ? 'CHALLENGER'
             : localRoundTagSide ?? sentSide);
       if (!effectiveSide) continue;
+
+      const inRefCorpus = Boolean(refLow && synthQuoteInCorpus(q, refLow));
+      const hasDirectQuoteRoundAttribution = Boolean(
+        directOwnerSide || directRoundTagSide || trailingRoundTagSide,
+      );
+      // Wave T v2 (`DEF-WT-2`): when `referenceCorpus` (`initPrompts.fref`, carrying served Drift Guards)
+      // is provided, exempt ONLY quotes actually standing in `refLow`. When `referenceCorpus` is omitted
+      // (standalone offline replay), restrict fallback suppression strictly to explicit Drift Guard policy
+      // citations lacking combatant claim attribution so fabricated quotes inside Section 3 ALWAYS fire S-J.
+      const driftGuardPolicyCueRe =
+        /(?:\b(?:DG-\d+|drift\s+guard|guard(?:'s|\u2019s)?\s+(?:form|rule|text|prohibition|forbidden|item|list|addition)|forbidden\s+(?:list|item|proposition)|rule\s+addition)\b[^.\n]{0,80}$|^\s*[-*]\s*On\s*$)/i;
+      const combatantQuoteAttributionRe =
+        /\b(?:defen(?:der|se)|challeng(?:er|e)|seat)\b[^.\n]{0,45}\b(?:said|says|wrote|writes|claimed|claims|answered|answers|quoted|quotes|asserted|asserts|stated|states|replied|replies|argued|argues|held|holds|maintained|maintains|contended|contends)\s*(?::)?\s*$/i;
+      const isDriftGuardPolicyQuote = inDriftGuardSection
+        ? refLow
+          ? inRefCorpus
+          : !hasDirectQuoteRoundAttribution &&
+            driftGuardPolicyCueRe.test(unquotedLocalClause) &&
+            !combatantQuoteAttributionRe.test(unquotedLocalClause)
+        : false;
 
       if (!isBareVerseCitation && effectiveSide === 'DEFENDER' && !inD && inC) {
         checks.push(`[AUDIT: SYNTHESIS CHECK (S-I) -- synthesis attributes challenger words to defender: "${cut(q)}"]`);
@@ -3027,6 +3085,7 @@ export function auditSynthesisChecksSK(
         !inD &&
         !inC &&
         !isNegatedAbsence &&
+        !isDriftGuardPolicyQuote &&
         !/\b(?:UNVERIFIED|KJV)\b/i.test(l) &&
         !extractScopedVerseKeys(l, 4).length
       ) {
@@ -3114,6 +3173,7 @@ export async function stageSynthesis(
     cp.rounds,
     cp.arsenal?.oracle_side ?? null,
     c4p,
+    initPrompts.fref,
   );
   const synthChecks = [
     ...skAudit.checks,

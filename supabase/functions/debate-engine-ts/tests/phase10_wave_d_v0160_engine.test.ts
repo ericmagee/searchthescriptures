@@ -281,8 +281,10 @@ test('WD-4 (BUG-TS5-1 / W4 B4): pkgRCD comma-list extraction + sol 1380 ordinal 
   assert.equal(resolvePremiseCardLinkId('RULING -- Defender Premise 1 / D4 vs C1', 'DEFENDER'), 'D4');
   assert.equal(resolvePremiseCardLinkId('RULING -- Defender Premise 2 / D6 vs C2 / KEYSTONE D6', 'DEFENDER'), 'D6');
   assert.equal(resolvePremiseCardLinkId('RULING -- Challenger Premise 1 / C4 vs D1', 'CHALLENGER'), 'C4');
-  // Preserve fallback when neither LINK nor D/C token exists
-  assert.equal(resolvePremiseCardLinkId('RULING -- Premise 2 -- UNEXHIBITED', 'CHALLENGER'), 'C2');
+  // Wave T v3 (`BUG-TS17-5` / Claude `WALL-15323 B2(a)`): never blindly assume `Premise n === Link n`;
+  // return null when unmapped, and resolve via explicit premiseToLinkMap when provided.
+  assert.equal(resolvePremiseCardLinkId('RULING -- Premise 2 -- UNEXHIBITED', 'CHALLENGER'), null);
+  assert.equal(resolvePremiseCardLinkId('RULING -- Premise 2 -- UNEXHIBITED', 'CHALLENGER', new Map([[2, 4]])), 'C4');
 
   // Stored Run 5 qwen4max replay: syncPostSendBackJudgmentLines must NOT stamp SPARED (pkgRCD) on counted P1..P4
   if (hasRun5) {
