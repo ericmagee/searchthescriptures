@@ -450,7 +450,7 @@ test('Wave C v2 Fix N6: regrade with stale prior close_enforcer.skipped=true cle
   assert.equal(cp2.stage_cursor, 'PANEL_BUILD');
   assert.equal(cp2.close_enforcer_partial, null);
   assert.equal(cp2.close_enforcer?.skipped, false);
-  assert.equal(seenStages.filter(s => s.startsWith('CLOSE_ENFORCER')).length, 4);
+  assert.equal(seenStages.filter(s => /^CLOSE_ENFORCER(?:_COPY2|_CHAL|_CHAL_COPY2)?$/.test(s)).length, 4);
 });
 
 // ============================================================================

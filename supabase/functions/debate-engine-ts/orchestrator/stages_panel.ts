@@ -2737,6 +2737,28 @@ async function runJudgeEnforcerForSeats(
               });
               jeRows = [...jeRows, ...rAudit.logs.filter(l => l.item !== 'ENFORCER_FOLLOWUP')];
               for (const d of rAudit.disagreements) jeAudit.disagreements.push(d);
+              // Wave AA (`OP-ENF-ACK`): log any flag ID STILL omitted, answered NO ANSWER, or given a blank/under-grounded
+              // statement after 1 bounded retry as `cure_status: 'UNACKNOWLEDGED'`.
+              if (rAudit.missing_ids.length > 0) {
+                const stillMiss = new Set(rAudit.missing_ids);
+                const nowIsoAck = new Date().toISOString();
+                for (const it of chunk) {
+                  if (!stillMiss.has(it.id)) continue;
+                  jeRows.push({
+                    run_token: cp.run_token,
+                    seat: it.seat,
+                    seat_role: seatRole,
+                    kind: 'enforcer_check',
+                    rule: it.rule,
+                    item: it.id,
+                    flagged_line: it.line || null,
+                    response_line: null,
+                    cure_status: 'UNACKNOWLEDGED',
+                    cure_reason: `UNACKNOWLEDGED (OP-ENF-ACK): ${it.id} omitted, answered NO ANSWER, or lacked grounded statement after 1 bounded retry`,
+                    at: nowIsoAck,
+                  });
+                }
+              }
             } catch (retryErr) {
               logSlotProgress(enfStage, enf.seat, 'retry_fail', 0, false, String(retryErr).slice(0, 120));
             }
@@ -3123,46 +3145,102 @@ async function runSeatRereadAndGateFromPending(
     logSlotProgress(`${stagePrefix}_REREAD`, rrCalled.seat.seat, 'reread', Date.now() - rrT0, true, `for=${outcome.seat}`);
     for (const c of rrCalled.costs) costs.push(c);
 
-    // Parse per-item E-REREAD replies via parseRereadReplyMap + fallback parseEs2Replies
-    const rrMap = parseRereadReplyMap(rrRes.text);
-    const es2Fallback = parseEs2Replies(
-      [
-        {
-          ids: stagedRr.map(
+    // Parse per-item E-REREAD replies via parseRereadReplyMap + fallback parseEs2Replies.
+    // Wave AA (`OP-ENF-ACK`): if any REPLY LINE DUE is omitted, answered NO ANSWER, or lacks a grounded
+    // statement (>= 12 chars & >= 3 words), run 1 bounded targeted retry for ONLY those unacknowledged IDs
+    // and log any still-unacknowledged ID with `cure_status: 'UNACKNOWLEDGED'`.
+    const isGroundedRrWhy = (why: string | null | undefined): boolean => {
+      const w = String(why || '').trim();
+      return w.length >= 6 && !/^(?:ok|yes|no|none|n\/a|skip|skipped|blank|no\s+answer|-+)$/i.test(w);
+    };
+    const parseRrCombined = (txt: string, items: typeof stagedRr) => {
+      const rMap = parseRereadReplyMap(txt);
+      const eMap = parseEs2Replies(
+        [
+          {
+            ids: items.map(
+              x =>
+                ({
+                  id: x.rrId,
+                  seat: outcome.seat,
+                  rule: x.it.rule,
+                }) as EnforcerItemMeta,
+            ),
+          },
+        ],
+        [{ choices: [{ message: { content: txt } }] }],
+      );
+      const out = new Map<string, RereadParsedVerdict>();
+      for (const x of items) {
+        const fromRr = rMap[x.rrId] || null;
+        const fromEs2 = eMap.v2[x.rrId] || null;
+        const v: RereadParsedVerdict | null =
+          fromRr ||
+          (fromEs2
+            ? {
+                v: fromEs2.v,
+                right: fromEs2.right,
+                why: fromEs2.why,
+                line: `ENFORCER: ${x.rrId} -- ${fromEs2.v}${fromEs2.right ? ` -- RIGHT: ${fromEs2.right}` : ''} -- ${fromEs2.why}`,
+              }
+            : null);
+        if (v) out.set(x.rrId, v);
+      }
+      return out;
+    };
+    const rrVerdicts = parseRrCombined(rrRes.text, stagedRr);
+    const unackRr = stagedRr.filter(x => {
+      const v = rrVerdicts.get(x.rrId);
+      return !v || v.v === 'NO ANSWER' || !isGroundedRrWhy(v.why);
+    });
+    let rrFullReply = rrRes.text;
+    if (unackRr.length > 0) {
+      const retryRrBlock =
+        paiHeader +
+        `MANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted, wrote NO ANSWER, or gave an ungrounded statement for the following REPLY LINE DUE id(s). Explicitly accept (AGREE) or reject (DISAGREE) EVERY listed id with a grounded statement.\n\n` +
+        unackRr
+          .map(
             x =>
-              ({
-                id: x.rrId,
-                seat: outcome.seat,
-                rule: x.it.rule,
-              }) as EnforcerItemMeta,
-          ),
-        },
-      ],
-      [{ choices: [{ message: { content: rrRes.text } }] }],
-    );
+              `ITEM ${x.rrId.split('.')[0]} (${x.it.rule}; seat ${outcome.seat}):\n` +
+              `REPLY LINE DUE: ${x.rrId}\n` +
+              `ORIGINAL FLAGGED LINE: ${String(x.it.line || '')}\n` +
+              `THE FIRST READING: ${String(x.it.why || '')}\n` +
+              `THE REPLACED LINE: ${x.to}`,
+          )
+          .join('\n\n');
+      try {
+        const rrRetryCall = await callEnforcerWithFailover(
+          cp,
+          transports,
+          `${stagePrefix}_REREAD_RETRY`,
+          'judge_enforcer',
+          buildRereadMessages(cp.rounds, retryRrBlock),
+        );
+        for (const c of rrRetryCall.costs) costs.push(c);
+        rrFullReply = `${rrRes.text}\n\n[REREAD RETRY]\n${rrRetryCall.res.text}`;
+        const retryMap = parseRrCombined(rrRetryCall.res.text, unackRr);
+        for (const [k, v] of retryMap.entries()) {
+          if (v.v !== 'NO ANSWER' && isGroundedRrWhy(v.why)) {
+            rrVerdicts.set(k, v);
+          }
+        }
+      } catch (rrRetryErr) {
+        logSlotProgress(`${stagePrefix}_REREAD`, rrCalled.seat.seat, 'reread_retry_fail', 0, false, String(rrRetryErr).slice(0, 120));
+      }
+    }
     const nowIso = new Date().toISOString();
     const rrRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
     const rrKjvMap = await populateMissingEnforcerKjvMap(
       buildAuditOptsForCheckpoint(cp).kjvMap instanceof Map
         ? (buildAuditOptsForCheckpoint(cp).kjvMap as Map<string, string>)
         : new Map<string, string>(),
-      rrRes.text,
+      rrFullReply,
       transports,
     );
 
     stagedRr.forEach((x, idx) => {
-      const fromRr: RereadParsedVerdict | null = rrMap[x.rrId] || null;
-      const fromEs2 = es2Fallback.v2[x.rrId] || null;
-      const v: RereadParsedVerdict | null =
-        fromRr ||
-        (fromEs2
-          ? {
-              v: fromEs2.v,
-              right: fromEs2.right,
-              why: fromEs2.why,
-              line: `ENFORCER: ${x.rrId} -- ${fromEs2.v}${fromEs2.right ? ` -- RIGHT: ${fromEs2.right}` : ''} -- ${fromEs2.why}`,
-            }
-          : null);
+      const v: RereadParsedVerdict | null = rrVerdicts.get(x.rrId) || null;
+      const isUnack = !v || v.v === 'NO ANSWER' || !isGroundedRrWhy(v.why);
       const st = v ? v.v : 'NO VERDICT';
       const validity = checkRereadValidity(
         {
@@ -3185,11 +3263,11 @@ async function runSeatRereadAndGateFromPending(
       // prove its right grade in [L1] + [L3] (+ [L2] when given) + [L4] validated against the quoted
       // record and fail-closed kjvMap (hydrated from public.kjv_verses above), or it is held.
       const rrFourLayer =
-        st === 'DISAGREE' && v
+        !isUnack && st === 'DISAGREE' && v
           ? checkEnforcerFourLayerDisagree(v.why, 'E-REREAD', rrRoundsText, rrKjvMap)
           : null;
       const rrE4lHeld = Boolean(rrFourLayer && !rrFourLayer.ok);
-      const isDluActionable = st === 'DISAGREE' && isDecidingRule && !isRestated && !validity && !rrE4lHeld;
+      const isDluActionable = !isUnack && st === 'DISAGREE' && isDecidingRule && !isRestated && !validity && !rrE4lHeld;
 
       extraLogs.push({
         run_token: cp.run_token,
@@ -3201,21 +3279,30 @@ async function runSeatRereadAndGateFromPending(
         item: `${x.it.sid} ${String(x.it.rule || 'E-ANS')}`,
         flagged_line: x.to,
         response_line: v ? v.line.slice(0, 1500) : null,
-        full_reply: idx === 0 ? rrRes.text : null,
-        cure_status: st === 'AGREE' ? 'CURED' : rrE4lHeld ? 'HELD' : isDluActionable ? 'UNCURED' : 'RECORD-ONLY',
-        cure_reason:
-          (rrE4lHeld && rrFourLayer ? `${rrFourLayer.reason} -- ` : '') +
-          `SECOND READING (${x.rrId}; ` +
-          (isDluActionable
-            ? 'DECIDING LINE pkgDLU routed to Gate'
-            : validity
-              ? `RECORD-ONLY NOT COUNTED (${validity})`
-              : isDecidingRule && isRestated
-                ? 'RECORD-ONLY NOT COUNTED (C2: first reading restated)'
-                : 'RECORD-ONLY') +
-          `): ENFORCER ${st}` +
-          (v?.right ? ` (RIGHT: ${v.right})` : '') +
-          (v?.why ? ` -- ${v.why.slice(0, ENFORCER_WHY_LOG_SLICE)}` : ''),
+        full_reply: idx === 0 ? rrFullReply : null,
+        cure_status: isUnack
+          ? 'UNACKNOWLEDGED'
+          : st === 'AGREE'
+            ? 'CURED'
+            : rrE4lHeld
+              ? 'HELD'
+              : isDluActionable
+                ? 'UNCURED'
+                : 'RECORD-ONLY',
+        cure_reason: isUnack
+          ? `UNACKNOWLEDGED (OP-ENF-ACK): SECOND READING (${x.rrId}) omitted, answered NO ANSWER, or lacked grounded statement after 1 bounded retry`
+          : (rrE4lHeld && rrFourLayer ? `${rrFourLayer.reason} -- ` : '') +
+            `SECOND READING (${x.rrId}; ` +
+            (isDluActionable
+              ? 'DECIDING LINE pkgDLU routed to Gate'
+              : validity
+                ? `RECORD-ONLY NOT COUNTED (${validity})`
+                : isDecidingRule && isRestated
+                  ? 'RECORD-ONLY NOT COUNTED (C2: first reading restated)'
+                  : 'RECORD-ONLY') +
+            `): ENFORCER ${st}` +
+            (v?.right ? ` (RIGHT: ${v.right})` : '') +
+            (v?.why ? ` -- ${v.why.slice(0, ENFORCER_WHY_LOG_SLICE)}` : ''),
         at: nowIso,
       });
 
@@ -4967,7 +5054,70 @@ export async function stageJudgeContradiction(
     }),
   );
 
-  const rec = recordJudgeContradictionResults(build, cp.rounds, replies);
+  // Wave AA (`OP-ENF-ACK`): check each copy for omitted / NO ANSWER / blank-statement candidate IDs;
+  // if any copy left candidate(s) unacknowledged, run 1 bounded targeted retry per copy for those IDs.
+  const findUnackJccIds = (txt: string | null): string[] => {
+    if (txt == null) return [];
+    const acked = new Set<string>();
+    const rx =
+      /^[\s>*_-]*CLOSE-CONTRADICTION\s*:\s*\**\s*(X\d+|J\d+|NEW\s*\d*)\s*\**\s*--\s*(DEFENDER|CHALLENGER)\s*--\s*LINK\s*(\d+)\s*--\s*(CONFIRMED|NOT A CONTRADICTION)\s*--\s*EARLIER\s*\[?\s*([CD]R\d)\s*\]?\s*["\u201c](.*?)["\u201d]\s*--\s*CLOSING\s*\[?\s*([CD]R\d)\s*\]?\s*["\u201c](.*?)["\u201d]\s*(?:--\s*(.*?))?[\s*_]*$/i;
+    for (const ln of txt.split('\n')) {
+      const m = ln.trim().match(rx);
+      if (!m) continue;
+      const why = String(m[9] || '').trim();
+      if (why.length >= 6 && !/^(?:ok|yes|no|none|n\/a|skip|skipped|blank|no\s+answer|-+)$/i.test(why)) {
+        acked.add(m[1].replace(/\s+/g, '').toUpperCase());
+      }
+    }
+    return build.cands.map(c => c.id.toUpperCase()).filter(id => !acked.has(id));
+  };
+
+  const finalReplies: JudgeContradictionReplyInput[] = await Promise.all(
+    replies.map(async rep => {
+      if (rep.error || rep.text == null) return rep;
+      const unackIds = findUnackJccIds(rep.text);
+      if (unackIds.length === 0) return rep;
+      const copySpec = build.copies.find(c => c.copy === rep.copy);
+      if (!copySpec) return rep;
+      const targetSeat = rep.copy === 2 && secondEnf ? secondEnf : primaryEnf!;
+      const cacheKey =
+        rep.copy === 2
+          ? `${cp.run_token}:close_enforcer_c2:${targetSeat.seat}`
+          : `${cp.run_token}:close_enforcer:${targetSeat.seat}`;
+      const retryMsgs = [
+        ...copySpec.messages,
+        { role: 'assistant' as const, content: rep.text },
+        {
+          role: 'user' as const,
+          content:
+            `MANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or gave an ungrounded/blank statement for candidate ID(s): ${unackIds.join(', ')}. ` +
+            `Explicitly answer EVERY missing candidate ID above with CONFIRMED or NOT A CONTRADICTION plus a grounded one-sentence statement (never NO ANSWER).`,
+        },
+      ];
+      try {
+        const retryRes = await transports.llm.call({
+          stage: `JUDGE_CONTRADICTION_COPY_${rep.copy}_RETRY`,
+          seat: targetSeat.seat,
+          fam: targetSeat.fam,
+          model: targetSeat.api_model,
+          max_tokens: copySpec.max_tokens,
+          temperature: copySpec.temperature,
+          timeout_ms: PANEL_CALL_TIMEOUT_MS,
+          cache_key: cacheKey,
+          conv_id: cacheKey,
+          messages: retryMsgs,
+        });
+        newCosts.push(
+          toCallCostEntry(`JUDGE_CONTRADICTION_COPY_${rep.copy}_RETRY`, targetSeat.seat, targetSeat.api_model, retryRes),
+        );
+        return { ...rep, text: `${rep.text}\n${retryRes.text}` };
+      } catch {
+        return rep;
+      }
+    }),
+  );
+
+  const rec = recordJudgeContradictionResults(build, cp.rounds, finalReplies);
   for (const row of rec.cec_log) {
     newLogs.push({
       run_token: cp.run_token,

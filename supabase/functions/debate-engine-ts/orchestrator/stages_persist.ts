@@ -845,8 +845,27 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     );
   }
   if (cp.close_enforcer) {
+    const closeUnack = Array.isArray((cp.close_enforcer as unknown as Record<string, unknown>).unacknowledged)
+      ? ((cp.close_enforcer as unknown as Record<string, unknown>).unacknowledged as unknown[]).length
+      : (cp.close_enforcer.no_answer || []).length;
     auditLines.push(
-      `[AUDIT: CLOSE ENFORCER -- skipped=${String(cp.close_enforcer.skipped)}; confirmed=${(cp.close_enforcer.confirmed || []).length}; reversed=${(cp.close_enforcer.reversed || []).length}; no_answer=${(cp.close_enforcer.no_answer || []).length}]`,
+      `[AUDIT: CLOSE ENFORCER -- skipped=${String(cp.close_enforcer.skipped)}; confirmed=${(cp.close_enforcer.confirmed || []).length}; reversed=${(cp.close_enforcer.reversed || []).length}; no_answer=${(cp.close_enforcer.no_answer || []).length}; unacknowledged=${closeUnack}]`,
+    );
+  }
+  const unackLogRows = (cp.enforcer_log || []).filter(
+    e =>
+      String(e.cure_status || '').toUpperCase() === 'UNACKNOWLEDGED' ||
+      /^UNACKNOWLEDGED\b/i.test(String(e.cure_reason || '').trim()),
+  );
+  if (unackLogRows.length > 0) {
+    const byRule = new Map<string, number>();
+    for (const r of unackLogRows) {
+      const rk = String(r.rule || 'UNKNOWN');
+      byRule.set(rk, (byRule.get(rk) || 0) + 1);
+    }
+    const ruleSummary = [...byRule.entries()].map(([k, v]) => `${k}=${v}`).join(', ');
+    auditLines.push(
+      `[AUDIT: ENFORCER ACKNOWLEDGMENT (OP-ENF-ACK) -- unacknowledged=${unackLogRows.length}; by_rule=(${ruleSummary})]`,
     );
   }
   if (cp.assume_check) {

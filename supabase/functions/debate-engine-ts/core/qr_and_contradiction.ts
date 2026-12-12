@@ -78,6 +78,7 @@ const JUDGE_CONTRADICTION_PROMPT =
   'Read a withdrawal by its meaning, not its words: a closing sentence that says again in other words what the earlier sentence withdrew, dropped or gave up, or rests its reason on it, asserts it again. "Differs only in wording" clears two sentences that make the same claim; it never clears a closing sentence that makes again a claim the debater withdrew. A closing sentence that states only what the debater kept, or rests the same conclusion on other rows, does not assert it again. When the earlier sentence rests no weight on a verse or row, a closing sentence that uses that verse or row as a footing for the same link or the same purpose asserts it again.\n' +
   'Read each candidate\'s closing sentence together with the rows of its CLOSING BLOCK: a closing sentence that draws its point from a row ("So", "Therefore", "Thus") asserts what that row says, so if the earlier sentence withdrew, dropped or rested nothing on that row, the close asserts it again.\n' +
   "For each contradiction, quote both sentences word for word, each from the round it stands in, and name the link it belongs to: the link whose block in the closing round holds the closing sentence, or, where the block names no link, the link the earlier sentence supports. The defender's links are the numbers of its DECLARED CHAIN in [CR1]; the challenger's links are the numbers of its LINK blocks in [DR3].\n" +
+  'MANDATORY EXPLICIT ACKNOWLEDGMENT: You MUST explicitly answer EVERY listed candidate ID with either CONFIRMED or NOT A CONTRADICTION plus a grounded one-sentence statement explaining why both cannot be true or why they can. Do NOT skip any candidate ID, do NOT leave any statement blank, and do NOT write NO ANSWER.\n' +
   'Reply with one line per contradiction and per candidate, and nothing else:\n' +
   'CLOSE-CONTRADICTION: <candidate id or NEW> -- <DEFENDER|CHALLENGER> -- LINK <n> -- CONFIRMED | NOT A CONTRADICTION -- EARLIER [<round>] "<words>" -- CLOSING [<round 4>] "<words>" -- <one sentence: why both cannot be true, or why they can>\n' +
   'If you find none and there is no candidate, reply: CLOSE-CONTRADICTION: NONE';
@@ -1568,20 +1569,50 @@ export function recordJudgeContradictionResults(
     }
   });
 
-  // pkgJC2 rev 2: require 2-of-2 independent confirmations when two copies ran
+  // pkgJC2 rev 2 + Wave AA (`BUG-TS23-8a`): require 2-of-2 independent confirmations when two copies ran.
+  // Match across copies when BOTH copies confirm the same side AND EITHER (1) same non-NEW candidate ID
+  // (e.g. `J1` where Copy 1 said LINK 6 and Copy 2 said LINK 5), (2) overlapping normalized EARLIER+CLOSING
+  // quote pair, OR (3) same `(side, link)`. When copies agree on candidate/quote pair with different link
+  // numbers, resolve deterministically via closing-block owner (`cecR4Owner`), else Copy 1's link.
+  const quotePairOverlaps = (a: CloseContradictionRow, b: CloseContradictionRow): boolean => {
+    const ae = cecNormalize(a.earlier_q);
+    const be = cecNormalize(b.earlier_q);
+    const ac = cecNormalize(a.closing_q);
+    const bc = cecNormalize(b.closing_q);
+    if (!ae || !be || !ac || !bc) return false;
+    return (ae.includes(be) || be.includes(ae)) && (ac.includes(bc) || bc.includes(ac));
+  };
   if (twoCopies) {
     rows.forEach(x => {
       if (x.status !== 'CONFIRMED') return;
-      const paired = rows.some(
+      const partner = rows.find(
         y =>
           y !== x &&
           y.copy !== x.copy &&
           y.status === 'CONFIRMED' &&
-          y.id === x.id &&
           y.side === x.side &&
-          y.link === x.link,
+          ((!/^NEW\b/i.test(x.id) && y.id === x.id) ||
+            quotePairOverlaps(x, y) ||
+            y.link === x.link),
       );
-      if (paired) return;
+      if (partner) {
+        if (partner.link != null && x.link != null && partner.link !== x.link && x.side && x.closing_round) {
+          const cRk = CEC_ROUND_KEY[x.closing_round];
+          const cRaw = cRk ? rounds[cRk] : null;
+          let resolvedLink = x.copy === 1 ? x.link : partner.link;
+          if (typeof cRaw === 'string' && x.closing_q) {
+            const cLines = cRaw.split(/\r?\n/);
+            const hits = cecSrcLine(x.closing_q, cRaw);
+            const owners = hits.map(i => cecR4Owner(x.side!, i, cLines)).filter((n): n is number => n != null);
+            if (owners.length > 0 && (links[x.side] || []).includes(owners[0])) {
+              resolvedLink = owners[0];
+            }
+          }
+          x.link = resolvedLink;
+          x.note = (x.note ? x.note + '; ' : '') + `resolved consensus link across copies -> LINK ${resolvedLink} (BUG-TS23-8a)`;
+        }
+        return;
+      }
       x.status = 'NOT CONFIRMED (one check of two)';
       x.note =
         (x.note ? x.note + '; ' : '') +
@@ -1614,8 +1645,15 @@ export function recordJudgeContradictionResults(
     });
   }
 
-  const answered = new Set(rows.map(x => x.id));
-  const no_answer = cands.map(c => c.id).filter(id => !answered.has(id));
+  const isGroundedWhy = (why: string | null | undefined): boolean => {
+    const w = String(why || '').trim();
+    return w.length >= 6 && !/^(?:ok|yes|no|none|n\/a|skip|skipped|blank|no\s+answer|-+)$/i.test(w);
+  };
+  const answeredCopy1 = new Set(rows.filter(x => x.copy === 1 && isGroundedWhy(x.why)).map(x => x.id));
+  const answeredCopy2 = new Set(rows.filter(x => x.copy === 2 && isGroundedWhy(x.why)).map(x => x.id));
+  const no_answer = cands
+    .map(c => c.id)
+    .filter(id => !answeredCopy1.has(id) || (twoCopies && !answeredCopy2.has(id)));
   RP.forEach(rp => {
     if (rp.txt != null && !rp.n && !rp.none) {
       errors.push((twoCopies ? `${rp.lab}: ` : '') + 'the reply holds no CLOSE-CONTRADICTION line');
@@ -1640,8 +1678,8 @@ export function recordJudgeContradictionResults(
       no_answer.map(id =>
         makeLog({
           item: id,
-          cure_status: 'NO ANSWER',
-          cure_reason: 'the enforcer did not answer this candidate',
+          cure_status: 'UNACKNOWLEDGED',
+          cure_reason: 'UNACKNOWLEDGED (OP-ENF-ACK): the enforcer omitted this candidate or gave a blank/under-grounded statement',
         }),
       ),
     )

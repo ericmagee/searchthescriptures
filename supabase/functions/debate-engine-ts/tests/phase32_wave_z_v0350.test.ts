@@ -94,14 +94,15 @@ function makeBaseCp(overrides: Partial<DebateCheckpoint> = {}): DebateCheckpoint
 // WZ-0: Version bump, health, Plain csys lock, Rulings 382/383, static hygiene
 // ============================================================================
 
-test('WZ-0: SERVICE_VERSION === 0.35.0, health 200 OK, Plain csys 9419 B / 4ca698a297489964, Rulings 382/383 BOTH orientations, zero DG-* in non-Oracle modules', async () => {
-  assert.equal(SERVICE_VERSION, '0.35.0');
+test('WZ-0: SERVICE_VERSION >= 0.35.0, health 200 OK, Plain csys 9419 B / 4ca698a297489964, Rulings 382/383 BOTH orientations, zero DG-* in non-Oracle modules', async () => {
+  const verParts = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(verParts[0] > 0 || verParts[1] >= 35, `SERVICE_VERSION must be >= 0.35.0, got ${SERVICE_VERSION}`);
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const hBody = (await res.json()) as Record<string, unknown>;
   assert.equal(hBody.ok, true);
-  assert.equal(hBody.service_version, '0.35.0');
-  assert.equal(res.headers.get('x-service-version'), '0.35.0');
+  assert.equal(hBody.service_version, SERVICE_VERSION);
+  assert.equal(res.headers.get('x-service-version'), SERVICE_VERSION);
 
   const std = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
@@ -200,14 +201,16 @@ test('WZ-2 (BUG-TS22-2 / WALL-15443 B1): extractGrantExcerpt never splits mid-qu
   const n1Dr4Line = `OPPONENT'S GRANTS:\nG4 [CR3] "${excR22}" SUPPORTS: flesh and Spirit remain distinct.`;
   assert.deepEqual(auditCloseNewVerses(n1Dr4Line, ['[L1] Romans 1:3 "seed of David"']).newRefs, []);
 
-  // Ultra-long preceding quote fallback: when keeping the full quote would push "I grant it." past maxLen,
-  // N1 prepends "John 3:6: " directly before "I grant it." with balanced quotes.
+  // Ultra-long preceding quote fallback (updated Wave AA `WALL-15462 N5`): when keeping the full quote
+  // would push "I grant it." past maxLen, NEVER inject a synthetic "John 3:6: " prefix -- keep the
+  // fallback 100% verbatim inside the source line with balanced quotes so C4G never rejects it.
   const ultraLongQuoteBeforeGrant =
     'John 3:6: "' +
     'That which is born of the flesh is flesh; and that which is born of the Spirit is spirit. '.repeat(3).trim() +
     '" I grant it. Luke 1:35 still speaks of the holy thing born of Mary.';
   const excFallback = extractGrantExcerpt(ultraLongQuoteBeforeGrant, 260);
-  assert.ok(excFallback.startsWith('John 3:6: I grant it.'), `Fallback must prepend "John 3:6: ", got: ${excFallback}`);
+  assert.ok(excFallback.startsWith('I grant it.'), `WALL-15462 N5 fallback must stay verbatim without synthetic prefix, got: ${excFallback}`);
+  assert.ok(ultraLongQuoteBeforeGrant.includes(excFallback), 'WALL-15462 N5 fallback must remain a verbatim contiguous substring');
   assert.equal((excFallback.match(/"/g) || []).length % 2, 0, 'Fallback excerpt must keep balanced quotes');
   assert.ok(excFallback.length <= 260);
 

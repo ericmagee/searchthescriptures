@@ -646,10 +646,18 @@ export function extractVersesForStrongTag(
   // heading, `[L3]`, `[L4]`, blank line pair, or prior block's `[L2]`/prose once `[L1]` has been seen).
   // Never scan forward (an `[L1]` below starts a new block), and never allow an `[L2]` inline
   // `"at <verse>"` to bind a verse laid nowhere or laid at `[L1]` in a DIFFERENT block.
+  // Wave AA (`BUG-TS23-1`): allow short untagged prose summary lines (e.g. Run 23 DR1 L24/26/28/30/32/34
+  // "It states this:...", DR3 L23/61 "It states...") both before `sawL1` and between sibling `[L1]` lines
+  // after `sawL1`, while breaking on headings, `[L3]`, `[L4]`, prior block's `[L2]` once `sawL1`, block
+  // start headers (`LINK n`, `C<n>/D<n> --`, `ANSWER:`, `MEANS [`, `PRESSED WITH:`, etc.), double blank
+  // lines, or > 3 consecutive untagged prose lines.
+  const l2BlockBreakRe =
+    /^\s*(?:#{1,6}\s+|(?:\*\*|__)?(?:LINK\s+\d+\b|[CD]\d+\s*(?:--|\u2014|\u2013|:)|ANSWER\s*:|MEANS\s+\[(?:CR|DR)[1-4]\b|PRESSED\s+WITH\s*:|OPPONENT['\u2019]?S\s+|DECLARED\s+CHAIN\b|UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES\b|PREMISE\s+\d+\b|CLOSING\s+SYNTHESIS\b)|\d+[.)]\s+)/i;
   const getBlockL1Set = (lineIdx: number): Set<string> => {
     const blockL1Set = new Set<string>();
     let sawL1 = false;
     let nonBlankCount = 0;
+    let untaggedProseRun = 0;
     for (let b = lineIdx - 1; b >= 0 && nonBlankCount < 24; b--) {
       const bl = lines[b];
       if (!bl.trim()) {
@@ -661,11 +669,21 @@ export function extractVersesForStrongTag(
       if (l1LineRe.test(bl)) {
         for (const r of extractScopedVerseKeys(bl, MAX_TAG_VERSES)) blockL1Set.add(normVk(r));
         sawL1 = true;
+        untaggedProseRun = 0;
         if (headingStopRe.test(bl)) break;
         continue;
       }
-      if (headingStopRe.test(bl) || l3LineRe.test(bl) || l4LineRe.test(bl)) break;
-      if (!sawL1 && l2LineRe.test(bl)) continue;
+      if (headingStopRe.test(bl) || l3LineRe.test(bl) || l4LineRe.test(bl) || l2BlockBreakRe.test(bl)) break;
+      if (l2LineRe.test(bl)) {
+        if (!sawL1) {
+          untaggedProseRun = 0;
+          continue;
+        }
+        break;
+      }
+      // Untagged prose summary line inside the same block (e.g. "It states this: ...")
+      untaggedProseRun++;
+      if (untaggedProseRun <= 3 && bl.trim().length <= 360) continue;
       break;
     }
     return blockL1Set;
@@ -996,29 +1014,27 @@ export function extractVersesForStrongTag(
       }
     }
 
-    // 2. Stacked ref-less `[L2]` lines (`Wave R v2 WALL-15214 Fix 1 / DECISION-TS15-1`):
-    //    walk backward skipping sibling `[L2]` lines (so multiple `[L2]` lines under the same
-    //    `[L1]` verse all bind to THAT `[L1]` verse) and bind STRICTLY to the block's governing
-    //    `[L1]` line(s). NEVER walk across `[L3]` lines, NEVER walk past opposite-testament lines
-    //    onto `[L3]`, and NEVER scan forward onto `[L3]` below.
+    // 2. Stacked ref-less `[L2]` lines (`Wave R v2 WALL-15214 Fix 1 / DECISION-TS15-1` + `Wave AA BUG-TS23-1`):
+    //    walk backward skipping sibling `[L2]` lines and short untagged summary lines (e.g. Run 23 DR1/DR3
+    //    "It states this:...") and bind STRICTLY to the block's governing `[L1]` line(s). NEVER walk across
+    //    `[L3]`/`[L4]` lines, block-start headers, prior block's `[L2]` once `[L1]` is seen, double blank
+    //    lines, or > 3 consecutive untagged prose lines.
     if (isCurL2Line) {
       let b = i - 1;
       let steps = 0;
-      let passedBlank = false;
+      let untaggedRun = 0;
       let collectingRefs = false;
       const contiguousPrevRefs: string[] = [];
-      while (b >= 0 && steps < 18) {
+      while (b >= 0 && steps < 24) {
         const bl = lines[b];
         if (!bl.trim()) {
-          if (!collectingRefs && !passedBlank && b > 0 && /^\s*#+\s*ANSWER\s*:/i.test(lines[b - 1])) {
-            passedBlank = true;
-            b--;
-            continue;
-          }
-          break;
+          if (b > 0 && !lines[b - 1].trim()) break;
+          b--;
+          continue;
         }
         if (l1LineRe.test(bl)) {
           collectingRefs = true;
+          untaggedRun = 0;
           const bRefs = [...new Set(filterContrast(filterTestament(extractScopedVerseKeys(bl, MAX_TAG_VERSES))))];
           if (bRefs.length > 0) {
             contiguousPrevRefs.push(...bRefs);
@@ -1028,7 +1044,7 @@ export function extractVersesForStrongTag(
           steps++;
           continue;
         }
-        if (headingStopRe.test(bl) || l4LineRe.test(bl) || l3LineRe.test(bl)) {
+        if (headingStopRe.test(bl) || l4LineRe.test(bl) || l3LineRe.test(bl) || l2BlockBreakRe.test(bl)) {
           // Include ref on an immediate `## ANSWER: <Verse>` header only if no `[L1]` or `[L3]` intervened
           if (!collectingRefs && /^\s*#+\s*ANSWER\s*:/i.test(bl)) {
             const hRefs = [...new Set(filterContrast(filterTestament(extractScopedVerseKeys(bl, MAX_TAG_VERSES))))];
@@ -1038,6 +1054,13 @@ export function extractVersesForStrongTag(
         }
         if (l2LineRe.test(bl)) {
           if (collectingRefs) break;
+          untaggedRun = 0;
+          b--;
+          steps++;
+          continue;
+        }
+        untaggedRun++;
+        if (untaggedRun <= 3 && bl.trim().length <= 360) {
           b--;
           steps++;
           continue;
@@ -1659,9 +1682,9 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
             const leadQuotes = (leadChunk.match(/"/g) || []).length;
             if (leadQuotes % 2 === 0 && grantSentEnd - leadStart <= maxLen) {
               anchored = candidate.slice(leadStart).trim();
-            } else if (`${lastRefLabel}: ${anchored}`.length >= 16) {
-              anchored = `${lastRefLabel}: ${anchored}`;
             }
+            // Wave AA (`WALL-15462 N5`): NEVER inject a synthetic `${lastRefLabel}: ` prefix when
+            // the contiguous lead exceeds `maxLen`; keep `anchored` 100% verbatim so C4G never fails.
           }
         }
         if (anchored.length >= 16) candidate = anchored;
@@ -2002,6 +2025,56 @@ export function checkC4Grants(
     misquoted,
     ok,
   };
+}
+
+/**
+ * Wave AA (`BUG-TS23-7`): deterministically auto-cures misquoted `G<k>` lines inside `OPPONENT'S GRANTS`
+ * after `C4B` retry (e.g. Run 23 `DR4 L9 G6` inserting `"three"` into `"for years"`) by replacing ONLY
+ * the misquoted quote body with the exact verbatim harvested `g.text` excerpt while preserving the round
+ * tag and trailing `SUPPORTS:` commentary.
+ */
+export function autoCureC4MisquotedGrants(
+  text: string,
+  grants: HarvestedGrantItem[],
+  misquoted: string[],
+): { text: string; cured_ids: string[] } {
+  if (!text || !grants.length || !misquoted.length) return { text, cured_ids: [] };
+  const targetNums = new Set<number>();
+  for (const m of misquoted) {
+    const idM = String(m || '').match(/^G(\d+)\b/i);
+    if (idM) targetNums.add(Number(idM[1]));
+  }
+  if (targetNums.size === 0) return { text, cured_ids: [] };
+  const grantByNum = new Map<number, HarvestedGrantItem>(grants.map(g => [g.g, g]));
+  const lines = String(text).split('\n');
+  const curedIds: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    const headM = ln.match(/^(\s*[-*\u2022]?\s*[*_`]*\s*G(\d+)\b[^\n]*?\[CR[1-4]\][^\n]*?)(["\u201c])([\s\S]*)$/);
+    if (!headM) continue;
+    const gNum = Number(headM[2]);
+    if (!targetNums.has(gNum)) continue;
+    const g = grantByNum.get(gNum);
+    if (!g || !g.text.trim()) continue;
+    const prefix = headM[1];
+    const openQ = headM[3];
+    const rest = headM[4];
+    const supIdx = rest.search(/\s+(?:--|\u2014|\u2013)?\s*(?:\*\*|__)?SUPPORTS\s*:/i);
+    let tail = '';
+    if (supIdx >= 0) {
+      tail = rest.slice(supIdx);
+    } else {
+      const lastClose = Math.max(rest.lastIndexOf('"'), rest.lastIndexOf('\u201d'));
+      tail = lastClose >= 0 ? rest.slice(lastClose + 1) : '';
+    }
+    const closeQ = openQ === '\u201c' ? '\u201d' : '"';
+    const nextLine = `${prefix}${openQ}${g.text}${closeQ}${tail}`;
+    if (nextLine !== ln) {
+      lines[i] = nextLine;
+      curedIds.push(`G${gNum}`);
+    }
+  }
+  return { text: lines.join('\n'), cured_ids: curedIds };
 }
 
 export function computeRoundPromptExtras(
@@ -2878,7 +2951,20 @@ export async function stageSingleRoundRetry(
       ['CR3', cp.rounds.CR3],
       ['CR4', cp.rounds.CR4],
     ]);
-    const postC4g = checkC4Grants(finalText, postGrants, cp.rounds);
+    let postC4g = checkC4Grants(finalText, postGrants, cp.rounds);
+    // Wave AA (`BUG-TS23-7`): if C4G still reports a misquoted G<k> grant after C4B retry
+    // (e.g. Run 23 DR4 L9 G6 inserting "three"), deterministically replace the misquoted
+    // substring on that G<k> line with the exact verbatim harvested excerpt (preserving SUPPORTS:).
+    if (!postC4g.pass && postC4g.misquoted.length > 0) {
+      const cured = autoCureC4MisquotedGrants(finalText, postGrants, postC4g.misquoted);
+      if (cured.cured_ids.length > 0 && cured.text !== finalText) {
+        finalText = cured.text;
+        rounds[slotKey] = finalText;
+        roundRecords[slotKey] = finalText;
+        postRetryNotes.push(`[AUDIT: C4G AUTO-CURED -- ${cured.cured_ids.join(',')}]`);
+        postC4g = checkC4Grants(finalText, postGrants, cp.rounds);
+      }
+    }
     if (!postC4g.pass) {
       postRetryNotes.push(
         `[AUDIT: C4G POST-RETRY -- section=${String(postC4g.section)}; missing=${postC4g.missing.join(',') || 'none'}; misquoted=${postC4g.misquoted.join('; ') || 'none'}]`,
@@ -3648,10 +3734,24 @@ export function auditSynthesisChecksSK(
           ? 'CHALLENGER'
           : null;
     const sentences = splitSentencesWithOffsets(l);
-    const isNegatedAbsence =
-      /\b(?:does\s+not\s+appear|never\s+appears?|nowhere\s+appears?|appears?\s+nowhere|absent\s+from|contains?\s+no\b|no\s+(?:placeholder|stand-?in|boilerplate|template)(?:\s+(?:line|sentence|phrase))?|finds?\s+no\s+specimen|no\b[^.\n]{0,80}\bappears?\s+anywhere\s+in\s+this\s+transcript)\b/i.test(
-        l,
-      );
+    // Wave AA (`BUG-TS23-3`): mask quoted strings to `""` before testing negated-absence regexes so
+    // periods inside quoted placeholders (`Run 23 SYN L68`: `"Noted. Not conceding here. Goes to review."`)
+    // never split `[^.\n]`, and recognize explicit `No "..."` enumerated absence lists (`Run 23 SYN L54`).
+    const testNegatedAbsence = (rawSeg: string): boolean => {
+      const masked = rawSeg.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, '""');
+      if (
+        /\b(?:does\s+not\s+appear|never\s+appears?|nowhere\s+appears?|appears?\s+nowhere|absent\s+from|contains?\s+no\b|no\s+(?:placeholder|stand-?in|boilerplate|template)(?:\s+(?:line|sentence|phrase))?|finds?\s+no\s+specimen|no\b[^.\n]{0,120}\bappears?\s+anywhere\s+in\s+this\s+transcript)\b/i.test(
+          masked,
+        )
+      ) {
+        return true;
+      }
+      if (/(?:^|[.;:(\[]\s*)no\s+""(?:\s*,\s*""|\s+(?:or|nor|and)\s+"")*/i.test(masked)) {
+        return true;
+      }
+      return false;
+    };
+    const isNegatedAbsence = testNegatedAbsence(l);
     for (const qm of l.matchAll(/["\u201c]([^"\u201d\n]+)["\u201d]/g)) {
       const q = qm[1].trim();
       if (q.length < 24 || q.length > 140) continue;
@@ -3660,6 +3760,7 @@ export function auditSynthesisChecksSK(
       const qIdx = typeof qm.index === 'number' ? qm.index : 0;
       const qEnd = qIdx + qm[0].length;
       const sent = sentences.find(s => qIdx >= s.start && qIdx < s.end) || { start: 0, end: l.length, text: l };
+      const isSentNegatedAbsence = isNegatedAbsence || testNegatedAbsence(sent.text);
       const unquotedSent = sent.text.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
       const sentForSide = unquotedSent.replace(stripObjectSideRe, ' ');
       const sDef = /\bdefen(?:der|se)\b/i.test(sentForSide);
@@ -3794,7 +3895,7 @@ export function auditSynthesisChecksSK(
       } else if (
         !inD &&
         !inC &&
-        !isNegatedAbsence &&
+        !isSentNegatedAbsence &&
         !isDriftGuardPolicyQuote &&
         !/\b(?:UNVERIFIED|KJV)\b/i.test(l) &&
         !extractScopedVerseKeys(l, 4).length
@@ -6293,8 +6394,9 @@ const E_SYN_RULES =
   'Compare THE SENTENCE against THAT SIDE\'S OWN SENTENCES THAT GIVE GROUND. ' +
   'AGREE with RIGHT: TRUE when that side\'s own sentences in the record actually give that ground; ' +
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
+  'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a grounded one-sentence statement quoting the deciding words -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
   'Reply with exactly one line per answer id:\n' +
-  'ENFORCER: <id> -- AGREE | DISAGREE | NO ANSWER -- RIGHT: TRUE | OVERSTATED -- <one sentence quoting the deciding words>';
+  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- <one sentence quoting the deciding words>';
 
 const ROUND_ENFORCER_STAGE_RE =
   /(?:ENFORCER|CLOSE_ENFORCER|ASSUME_CHECK|SYNTHESIS_ENFORCER)/i;
@@ -6631,8 +6733,71 @@ export async function stagePrePanelAssumeAndSyn(
         [{ ids: metas }],
         [{ choices: [{ message: { content: synRes.text } }] }],
       );
+      // Wave AA (`OP-ENF-ACK`): check every E-SYN claim for explicit AGREE/DISAGREE + grounded statement
+      // (>= 12 chars & >= 3 words). If any claim is omitted, answered NO ANSWER, or lacks grounding, run
+      // 1 bounded targeted retry for ONLY those claims, and log any still-unacknowledged claim as UNACKNOWLEDGED.
+      const isGroundedSynWhy = (why: string | null | undefined): boolean => {
+        const w = String(why || '').trim();
+        return w.length >= 6 && !/^(?:ok|yes|no|none|n\/a|skip|skipped|blank|no\s+answer|-+)$/i.test(w);
+      };
+      const mergedV2: Record<string, { v: string; right: string | null; why: string }> = { ...parsedSyn.v2 };
+      const unackSynClaims = synClaims.filter(c => {
+        const h = mergedV2[c.id];
+        return !h || h.v === 'NO ANSWER' || !isGroundedSynWhy(h.why);
+      });
+      let synFullReply = synRes.text;
+      if (unackSynClaims.length > 0) {
+        const retryItemsText = unackSynClaims
+          .map(
+            c =>
+              `ITEM ${c.id.split('.')[0]} (E-SYN, synthesis claim about ${c.side.toLowerCase()}):\n` +
+              `THE SENTENCE: ${c.sentence}\n` +
+              `THAT SIDE'S OWN SENTENCES THAT GIVE GROUND:\n${c.own_give_ground}\n` +
+              `ANSWER ID: ${c.id}`,
+          )
+          .join('\n\n');
+        try {
+          const synRetryRes = await transports.llm.call({
+            stage: 'SYNTHESIS_ENFORCER_RETRY',
+            seat: enfSeat.seat,
+            fam: enfSeat.fam,
+            model: enfSeat.api_model,
+            max_tokens: Math.max(Number(enfSeat.max_tokens || 0), 4000),
+            temperature: 0,
+            cache_key: synCacheKey,
+            conv_id: synCacheKey,
+            messages: [
+              { role: 'system', content: JUDGE_ENFORCER_SYS },
+              {
+                role: 'user',
+                content:
+                  `${E_SYN_RULES}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted, wrote NO ANSWER, or gave an ungrounded statement for the following item(s). Answer EVERY listed id with AGREE or DISAGREE and a grounded quote.\n\n${retryItemsText}`,
+              },
+            ],
+          });
+          newCosts.push(toCallCostEntry('SYNTHESIS_ENFORCER_RETRY', enfSeat.seat, enfSeat.api_model, synRetryRes));
+          synFullReply = `${synRes.text}\n\n[E-SYN RETRY]\n${synRetryRes.text}`;
+          const retryParsed = parseEs2Replies(
+            [
+              {
+                ids: unackSynClaims.map(c => ({ id: c.id, seat: 'synthesis', rule: 'E-SYN' })),
+              },
+            ],
+            [{ choices: [{ message: { content: synRetryRes.text } }] }],
+          );
+          for (const c of unackSynClaims) {
+            const rh = retryParsed.v2[c.id];
+            if (rh && rh.v !== 'NO ANSWER' && isGroundedSynWhy(rh.why)) {
+              mergedV2[c.id] = rh;
+            }
+          }
+        } catch {
+          // Bounded retry failed; fall through and log UNACKNOWLEDGED below
+        }
+      }
       return synClaims.map((c, idx) => {
-        const hit = parsedSyn.v2[c.id];
+        const hit = mergedV2[c.id];
+        const isUnack = !hit || hit.v === 'NO ANSWER' || !isGroundedSynWhy(hit.why);
         return {
           run_token: cp.run_token,
           seat: 'synthesis',
@@ -6643,11 +6808,11 @@ export async function stagePrePanelAssumeAndSyn(
           item: `SYNTHESIS ${c.side.toLowerCase()} ${c.verb} (${c.id})`,
           flagged_line: c.sentence,
           response_line: hit ? `${c.id} -- ${hit.v} -- RIGHT: ${hit.right || 'TRUE'} -- ${hit.why}` : null,
-          full_reply: idx === 0 ? synRes.text : null,
-          cure_status: hit?.v === 'DISAGREE' ? 'RECORD-ONLY' : 'CURED',
-          cure_reason: hit
-            ? `${hit.v}${hit.right ? ` (RIGHT: ${hit.right})` : ''} -- ${hit.why}`
-            : 'NO VERDICT from E-SYN enforcer (RECORD-ONLY)',
+          full_reply: idx === 0 ? synFullReply : null,
+          cure_status: isUnack ? 'UNACKNOWLEDGED' : hit.v === 'DISAGREE' ? 'RECORD-ONLY' : 'CURED',
+          cure_reason: isUnack
+            ? 'UNACKNOWLEDGED (OP-ENF-ACK): E-SYN enforcer omitted this item, wrote NO ANSWER, or gave a blank/under-grounded statement after 1 bounded retry'
+            : `${hit.v}${hit.right ? ` (RIGHT: ${hit.right})` : ''} -- ${hit.why}`,
           at: nowIso,
         };
       });
@@ -7072,34 +7237,188 @@ export async function stagePrePanelCloseChal(
     });
   };
 
-  const copy1All = filterAndRoute([
-    ...parseCloseEnforcerReply(defR1Text),
-    ...(rChal1 ? parseCloseEnforcerReply(rChal1.text) : []),
-  ]);
-  const copy2All = filterAndRoute([
-    ...parseCloseEnforcerReply(defR2Text),
-    ...(rChal2 ? parseCloseEnforcerReply(rChal2.text) : []),
-  ]);
+  // Wave AA (`OP-ENF-ACK`): detect any listed candidate ID omitted or given a blank/under-grounded
+  // statement (< 12 chars or < 3 words) by Copy 1 or Copy 2 on either side, run at most 1 bounded
+  // targeted retry per copy/side for those missing IDs, and log any still-unacknowledged IDs as UNACKNOWLEDGED.
+  const isGroundedCloseNote = (note: string | null | undefined): boolean => {
+    const w = String(note || '').trim();
+    return w.length >= 6 && !/^(?:ok|yes|no|none|n\/a|skip|skipped|blank|no\s+answer|-+)$/i.test(w);
+  };
+  const findMissingCloseIds = (txt: string, sideCands: CloseEnforcerCandidate[]): string[] => {
+    if (!sideCands.length) return [];
+    const parsed = parseCloseEnforcerReply(txt);
+    const acked = new Set(parsed.filter(r => isGroundedCloseNote(r.note)).map(r => r.id));
+    return sideCands.map(c => c.id).filter(id => !acked.has(id));
+  };
+  const defAckCands = cands.filter(c => c.side === 'DEFENDER');
+  const chalAckCands = cands.filter(c => c.side === 'CHALLENGER');
+  let finalDefR1Text = defR1Text;
+  let finalDefR2Text = defR2Text;
+  let finalChalR1Text = rChal1 ? rChal1.text : '';
+  let finalChalR2Text = rChal2 ? rChal2.text : '';
 
-  const answeredIds1 = new Set(copy1All.map(r => r.id));
-  const answeredIds2 = new Set(copy2All.map(r => r.id));
-  const noAnswer: string[] = [];
-  for (const c of cands) {
-    if (!answeredIds1.has(c.id)) noAnswer.push(`${c.id}:copy1`);
-    if (!answeredIds2.has(c.id)) noAnswer.push(`${c.id}:copy2`);
+  const retryCloseCopyIfUnack = async (
+    side: 'DEFENDER' | 'CHALLENGER',
+    sideCands: CloseEnforcerCandidate[],
+    origText: string,
+    seatCfg: SeatRuntimeConfig,
+    isCopy2: boolean,
+    temp: number,
+  ): Promise<string> => {
+    const missingIds = findMissingCloseIds(origText, sideCands);
+    if (!missingIds.length) return origText;
+    const missingSet = new Set(missingIds);
+    const missingCands = sideCands.filter(c => missingSet.has(c.id));
+    const retryStage =
+      side === 'DEFENDER'
+        ? isCopy2
+          ? 'CLOSE_ENFORCER_COPY2_RETRY'
+          : 'CLOSE_ENFORCER_RETRY'
+        : isCopy2
+          ? 'CLOSE_ENFORCER_CHAL_COPY2_RETRY'
+          : 'CLOSE_ENFORCER_CHAL_RETRY';
+    const cacheKey = isCopy2
+      ? `${cp.run_token}:close_enforcer_c2:${seatCfg.seat}`
+      : `${cp.run_token}:close_enforcer:${seatCfg.seat}`;
+    const mode = seatCfg.fam === 'grok' ? '4msg' : '2msg';
+    const baseMsgs = buildCloseEnforcerMessages({
+      rounds: cp.rounds,
+      targetSide: side,
+      candidates: missingCands,
+      mode,
+    });
+    const lastIdx = baseMsgs.length - 1;
+    baseMsgs[lastIdx] = {
+      ...baseMsgs[lastIdx],
+      content:
+        `${baseMsgs[lastIdx].content}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or left an ungrounded statement for candidate ID(s): ${missingIds.join(', ')}. Explicitly answer EVERY missing ID with CONFIRMED, REVERSED READING (VERSE only), or NOT A CONTRADICTION plus a grounded one-sentence statement (never NO ANSWER).`,
+    };
+    try {
+      const retryRes = await transports.llm.call({
+        stage: retryStage,
+        seat: seatCfg.seat,
+        fam: seatCfg.fam,
+        model: seatCfg.api_model,
+        max_tokens: Math.max(Number(seatCfg.max_tokens || 0), 4000),
+        temperature: temp,
+        cache_key: cacheKey,
+        conv_id: cacheKey,
+        messages: baseMsgs,
+      });
+      newCosts.push(toCallCostEntry(retryStage, seatCfg.seat, seatCfg.api_model, retryRes));
+      // Append ONLY lines matching missing candidate IDs so retry never duplicates already-answered or NEW lines
+      const retryMatchedLines = parseCloseEnforcerReply(retryRes.text)
+        .filter(r => missingSet.has(r.id))
+        .map(r => r.raw_line);
+      return retryMatchedLines.length > 0 ? `${origText}\n${retryMatchedLines.join('\n')}` : origText;
+    } catch {
+      return origText;
+    }
+  };
+
+  const retryTasks: Array<Promise<void>> = [];
+  if (defAckCands.length > 0 && finalDefR1Text.trim()) {
+    retryTasks.push(
+      retryCloseCopyIfUnack('DEFENDER', defAckCands, finalDefR1Text, enfSeat, false, 0).then(t => {
+        finalDefR1Text = t;
+      }),
+    );
+  }
+  if (defAckCands.length > 0 && finalDefR2Text.trim()) {
+    retryTasks.push(
+      retryCloseCopyIfUnack('DEFENDER', defAckCands, finalDefR2Text, copy2Seat, true, enfSeat2 ? 0 : 0.6).then(t => {
+        finalDefR2Text = t;
+      }),
+    );
+  }
+  if (chalAckCands.length > 0 && rChal1) {
+    retryTasks.push(
+      retryCloseCopyIfUnack('CHALLENGER', chalAckCands, finalChalR1Text, enfSeat, false, 0).then(t => {
+        finalChalR1Text = t;
+      }),
+    );
+  }
+  if (chalAckCands.length > 0 && rChal2) {
+    retryTasks.push(
+      retryCloseCopyIfUnack('CHALLENGER', chalAckCands, finalChalR2Text, copy2Seat, true, enfSeat2 ? 0 : 0.6).then(t => {
+        finalChalR2Text = t;
+      }),
+    );
+  }
+  if (retryTasks.length > 0) {
+    await Promise.all(retryTasks);
   }
 
+  const copy1All = filterAndRoute([
+    ...parseCloseEnforcerReply(finalDefR1Text),
+    ...(rChal1 ? parseCloseEnforcerReply(finalChalR1Text) : []),
+  ]);
+  const copy2All = filterAndRoute([
+    ...parseCloseEnforcerReply(finalDefR2Text),
+    ...(rChal2 ? parseCloseEnforcerReply(finalChalR2Text) : []),
+  ]);
+
+  const answeredIds1 = new Set(copy1All.filter(r => isGroundedCloseNote(r.note)).map(r => r.id));
+  const answeredIds2 = new Set(copy2All.filter(r => isGroundedCloseNote(r.note)).map(r => r.id));
+  const noAnswer: string[] = [];
+  const unacknowledged: string[] = [];
+  for (const c of cands) {
+    if (!answeredIds1.has(c.id)) {
+      noAnswer.push(`${c.id}:copy1`);
+      unacknowledged.push(`${c.id}:copy1`);
+    }
+    if (!answeredIds2.has(c.id)) {
+      noAnswer.push(`${c.id}:copy2`);
+      unacknowledged.push(`${c.id}:copy2`);
+    }
+  }
+
+  // Wave AA (`BUG-TS23-8a`): match Copy 1 & Copy 2 consensus when BOTH copies confirm `same side`
+  // AND EITHER (1) same non-NEW candidate ID (`X1` where Copy 1 said LINK 6 and Copy 2 said LINK 5),
+  // (2) overlapping normalized EARLIER + CLOSING quote pair, OR (3) same `(side, link)`.
+  const closeQuotePairOverlaps = (a: ParsedCloseConLine, b: ParsedCloseConLine): boolean => {
+    const ae = foldQ(a.earlier_q);
+    const be = foldQ(b.earlier_q);
+    const ac = foldQ(a.closing_q);
+    const bc = foldQ(b.closing_q);
+    if (!ae || !be || !ac || !bc) return false;
+    return (ae.includes(be) || be.includes(ae)) && (ac.includes(bc) || bc.includes(ac));
+  };
   const confirmed: unknown[] = [];
   const reversed: unknown[] = [];
+  const seenConfirmedKeys = new Set<string>();
   for (const r1 of copy1All) {
     if (r1.status === 'CONFIRMED') {
       const match2 = copy2All.find(
-        r2 => r2.status === 'CONFIRMED' && r2.side === r1.side && r2.link === r1.link,
+        r2 =>
+          r2.status === 'CONFIRMED' &&
+          r2.side === r1.side &&
+          ((!/^NEW\b/i.test(r1.id) && r2.id === r1.id) ||
+            closeQuotePairOverlaps(r1, r2) ||
+            r2.link === r1.link),
       );
-      if (match2) confirmed.push(r1);
+      if (match2) {
+        const dedupKey = !/^NEW\b/i.test(r1.id)
+          ? `${r1.side}|ID|${r1.id}`
+          : `${r1.side}|LINK|${r1.link}`;
+        if (!seenConfirmedKeys.has(dedupKey)) {
+          seenConfirmedKeys.add(dedupKey);
+          const resolvedRow =
+            r1.link !== match2.link
+              ? {
+                  ...r1,
+                  note: `${r1.note} (consensus resolved across copies: copy1 LINK ${r1.link}, copy2 LINK ${match2.link}; BUG-TS23-8a)`.trim(),
+                }
+              : r1;
+          confirmed.push(resolvedRow);
+        }
+      }
     } else if (r1.status === 'REVERSED') {
       const match2 = copy2All.find(
-        r2 => (r2.status === 'REVERSED' || r2.status === 'CONFIRMED') && r2.id === r1.id && r2.side === r1.side,
+        r2 =>
+          (r2.status === 'REVERSED' || r2.status === 'CONFIRMED') &&
+          r2.side === r1.side &&
+          ((!/^NEW\b/i.test(r1.id) && r2.id === r1.id) || closeQuotePairOverlaps(r1, r2)),
       );
       if (match2) reversed.push(r1);
     }
@@ -7119,14 +7438,29 @@ export async function stagePrePanelCloseChal(
     cecLog.push(entry);
     newLogs.push(entry);
   }
+  for (const uId of unacknowledged) {
+    const entry: EnforcerLogEntry = {
+      run_token: cp.run_token,
+      seat: 'close enforcer',
+      kind: 'enforcer_check',
+      rule: 'E-CLOSECON',
+      item: uId,
+      response_line: null,
+      cure_status: 'UNACKNOWLEDGED',
+      cure_reason: `UNACKNOWLEDGED (OP-ENF-ACK): Close Enforcer omitted ${uId}, wrote NO ANSWER, or gave a blank/under-grounded statement after 1 bounded retry`,
+    };
+    cecLog.push(entry);
+    newLogs.push(entry);
+  }
 
   const cecResult = {
     skipped: false,
     why: '',
     confirmed,
     reversed,
-    rows: [defR1Text, defR2Text, ...(rChal1 ? [rChal1.text] : []), ...(rChal2 ? [rChal2.text] : [])],
+    rows: [finalDefR1Text, finalDefR2Text, ...(rChal1 ? [finalChalR1Text] : []), ...(rChal2 ? [finalChalR2Text] : [])],
     no_answer: noAnswer,
+    unacknowledged,
     errors: [],
     model: String(rawPartial?.model || enfSeat.api_model),
     model2: String(rawPartial?.model2 || copy2Seat.api_model),

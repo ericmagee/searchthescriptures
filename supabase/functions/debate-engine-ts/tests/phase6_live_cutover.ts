@@ -834,9 +834,9 @@ async function main(): Promise<void> {
   );
   check(
     'P6-16 (#1659 B-5) Judge Enforcer, Follow-Up, and Reread prompts include exact ENFORCER: reply format & K1.1 parses cleanly via RX_ENF',
-    jePromptFull.includes('ENFORCER: <line id> -- AGREE | DISAGREE | NO ANSWER') &&
-      efPromptFull.includes('ENFORCER: <answer id> -- AGREE | DISAGREE | NO ANSWER') &&
-      rrPromptFull.includes('ENFORCER: <line id> -- AGREE | DISAGREE | NO ANSWER') &&
+    jePromptFull.includes('ENFORCER: <line id> -- AGREE | DISAGREE') &&
+      efPromptFull.includes('ENFORCER: <answer id> -- AGREE | DISAGREE') &&
+      rrPromptFull.includes('ENFORCER: <line id> -- AGREE | DISAGREE') &&
       rrPromptFull.includes('REPLY LINE DUE: S1') &&
       ks3Parsed.v2['K1.1']?.v === 'DISAGREE',
     `ks3=${ks3Parsed.v2['K1.1']?.v || 'MISS'}`,

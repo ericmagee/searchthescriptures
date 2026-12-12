@@ -2294,6 +2294,65 @@ export function checkKTally(
         why: `TALLY TOTAL (${st.defender}/${st.challenger}/${st.split}) disagrees with ROUND TALLY entries (${parsed.defender}/${parsed.challenger}/${parsed.split})`,
       });
     }
+    // Wave AA (`BUG-TS23-6`): verify per-point `ANSWER CHECKS: DEF m/t MEETS, CHAL a/b MEETS` sums
+    // agree with `TALLY TOTAL ... ANSWER CHECKS: DEF M/T MEETS ... | CHAL A/B MEETS` when both are present.
+    const totDefAc = st.raw_line.match(/\bDEF(?:ENDER)?\s+(\d+)\s*\/\s*(\d+)\s+MEETS\b/i);
+    const totChalAc = st.raw_line.match(/\bCHAL(?:LENGER)?\s+(\d+)\s*\/\s*(\d+)\s+MEETS\b/i);
+    if ((totDefAc || totChalAc) && parsed.entries.length > 0) {
+      let defSumM = 0;
+      let defSumT = 0;
+      let defPts = 0;
+      let chalSumM = 0;
+      let chalSumT = 0;
+      let chalPts = 0;
+      for (const e of parsed.entries) {
+        const seg = e.raw_line.match(
+          /ANSWER\s+CHECKS?\s*:\s*([\s\S]+?)(?=\s*(?:(?:--|\u2014|\u2013)\s*(?:LAYERS|BASIS)\s*:|\[superseded\b)|$)/i,
+        );
+        if (!seg) continue;
+        const dm = seg[1].match(/\bDEF(?:ENDER)?\s+(\d+)\s*\/\s*(\d+)\s+MEETS\b/i);
+        if (dm) {
+          defSumM += Number(dm[1]);
+          defSumT += Number(dm[2]);
+          defPts++;
+        }
+        const cm = seg[1].match(/\bCHAL(?:LENGER)?\s+(\d+)\s*\/\s*(\d+)\s+MEETS\b/i);
+        if (cm) {
+          chalSumM += Number(cm[1]);
+          chalSumT += Number(cm[2]);
+          chalPts++;
+        }
+      }
+      // Wave AA (`BUG-TS23-6` / Run 23 `1435 L75-81`): flag any impossible per-point `ANSWER CHECKS:`
+      // over-count where `sum(P1..Pn MEETS) > TALLY TOTAL MEETS` (preserving historical Run 12 `sol 77890`
+      // partial-subset points where `sum(P1..Pn) < TALLY TOTAL`).
+      if (
+        totDefAc &&
+        defPts === parsed.entries.length &&
+        defSumT === Number(totDefAc[2]) &&
+        defSumM > Number(totDefAc[1])
+      ) {
+        violations.push({
+          code: 'COUNT_MISMATCH',
+          link: 'TALLY TOTAL',
+          line: st.raw_line,
+          why: `TALLY TOTAL ANSWER CHECKS DEF ${totDefAc[1]}/${totDefAc[2]} MEETS disagrees with per-point P1..P${parsed.entries.length} sum DEF ${defSumM}/${defSumT} MEETS (BUG-TS23-6)`,
+        });
+      }
+      if (
+        totChalAc &&
+        chalPts === parsed.entries.length &&
+        chalSumT === Number(totChalAc[2]) &&
+        chalSumM > Number(totChalAc[1])
+      ) {
+        violations.push({
+          code: 'COUNT_MISMATCH',
+          link: 'TALLY TOTAL',
+          line: st.raw_line,
+          why: `TALLY TOTAL ANSWER CHECKS CHAL ${totChalAc[1]}/${totChalAc[2]} MEETS disagrees with per-point P1..P${parsed.entries.length} sum CHAL ${chalSumM}/${chalSumT} MEETS (BUG-TS23-6)`,
+        });
+      }
+    }
   }
 
   for (const e of parsed.entries) {
@@ -4020,8 +4079,56 @@ export function evaluateCureReplySubstance(
       );
       // WALL-15010 G4 + WALL-15033/15038 V3(a)+(b): run whole-block closed-form strip with fail-closed `rounds` BEFORE drvStripQ
       const leavesLinkStands = /\bSTANDS\b/i.test(stripSafeStandsMentions(withoutConEcho, rounds));
-      // WALL-15016 V6: check `withoutConEcho` (not raw `activeLine`) so echoing the contradiction header cannot satisfy NOT HELD
-      const groundedNotHeld = /\bNOT\s+HELD\b/i.test(activeLine) && hasRoundAndQuote(withoutConEcho);
+      // WALL-15016 V6 + Wave AA (`BUG-TS23-8b`): check `withoutConEcho` (not raw `activeLine`) so echoing
+      // the contradiction header cannot satisfy NOT HELD, AND when the K-CON item carries flagged
+      // EARLIER/CLOSING quotes, reject off-target NOT HELD replies that quote an unrelated sentence
+      // without engaging either flagged sentence!
+      const normKconTok = (s: string) =>
+        s
+          .toLowerCase()
+          .replace(/[\u2018\u2019\u201c\u201d"']/g, ' ')
+          .replace(/[^a-z0-9]+/g, ' ')
+          .trim();
+      const itemAny = item as Record<string, unknown>;
+      const lineStr = String(item.line || '');
+      const eqFromLine =
+        lineStr.match(/EARLIER\s*\[[^\]]+\]\s*["\u201c](.+?)["\u201d]\s*(?:--|\u2014|\u2013)\s*CLOSING\s*\[/i)?.[1] ||
+        lineStr.match(/EARLIER\s*\[[^\]]+\]\s*["\u201c]([^"\u201d]{8,})["\u201d]/i)?.[1] ||
+        '';
+      const cqFromLine =
+        lineStr.match(/CLOSING\s*\[[^\]]+\]\s*["\u201c](.+?)["\u201d](?:\s*(?:--|\u2014|\u2013)|$)/i)?.[1] ||
+        lineStr.match(/CLOSING\s*\[[^\]]+\]\s*["\u201c]([^"\u201d]{8,})["\u201d]/i)?.[1] ||
+        '';
+      const flaggedQuotes = [
+        String(itemAny.earlier_q || eqFromLine || '').trim(),
+        String(itemAny.closing_q || cqFromLine || '').trim(),
+      ].filter(q => normKconTok(q).length >= 12);
+      const replyQuotes = extractQuotes(withoutConEcho).map(normKconTok).filter(Boolean);
+      const quoteEngagesFlaggedPair = (): boolean => {
+        if (flaggedQuotes.length === 0) return true;
+        for (const fqRaw of flaggedQuotes) {
+          const fq = normKconTok(fqRaw);
+          const fWords = fq.split(' ').filter(w => w.length >= 4);
+          for (const rq of replyQuotes) {
+            if (rq.length >= 12 && (fq.includes(rq) || rq.includes(fq))) return true;
+            // Check 4+ contiguous words overlap
+            const rWords = rq.split(' ').filter(Boolean);
+            for (let wi = 0; wi + 4 <= rWords.length; wi++) {
+              const run4 = rWords.slice(wi, wi + 4).join(' ');
+              if (fq.includes(run4)) return true;
+            }
+            if (fWords.length >= 3) {
+              const rSet = new Set(rWords);
+              const shared = fWords.filter(w => rSet.has(w)).length;
+              if (shared >= 3 && shared / fWords.length >= 0.45) return true;
+            }
+          }
+        }
+        return false;
+      };
+      const hasNotHeldForm = /\bNOT\s+HELD\b/i.test(activeLine) && hasRoundAndQuote(withoutConEcho);
+      const notHeldOffTarget = hasNotHeldForm && !quoteEngagesFlaggedPair();
+      const groundedNotHeld = hasNotHeldForm && !notHeldOffTarget;
       const explicitUnderdetermined =
         /\bUNDERDETERMINED\b/i.test(activeLine) &&
         /\bCONTRADICTION\s*(?:--|\u2014)/i.test(activeLine) &&
@@ -4037,8 +4144,12 @@ export function evaluateCureReplySubstance(
         .filter(Boolean);
       const isHypotheticalBrokenClause = (c: string) =>
         /\b(?:grading|marking)\s+(?:[CD]\d+|LINK\s+\d+)\s+BROKEN\b[^.\n]{0,80}\bwould\s+need\b/i.test(c) ||
-        /\b(?:not|never|nor|without)\s+(?:\w+\s+){0,4}(?:LINK\s+)?BROKEN\b/i.test(c);
+        /\b(?:not|never|nor|without|no)\s+(?:\w+\s+){0,4}(?:LINK\s+)?(?:BROKEN|CONCEDED|WITHDRAWN)\b/i.test(c) ||
+        /\b(?:reassert|restore|revive)\w*\s+(?:the\s+|any\s+)?(?:withdrawn|conceded|dropped)\b/i.test(c);
+      // Wave AA v1.1 (`BUG-TS23-8f` / Run 23 `sol 82003` replay catch): a `NOT HELD` refusal
+      // explaining why a claim was not reasserted/withdrawn can NEVER fall through to `markedBroken`!
       const markedBroken =
+        !hasNotHeldForm &&
         !leavesLinkStands &&
         kconClauses.some(
           c =>
@@ -4056,7 +4167,9 @@ export function evaluateCureReplySubstance(
             ? 'CURED (K-CON): retains CONTRADICTION -- and grades link UNDERDETERMINED with grounded citation (not STANDS)'
             : markedBroken
               ? 'CURED (K-CON): confirmed closing-contradiction link marked BROKEN/CONCEDED'
-              : 'K-CON reply still leaves confirmed-contradicted link STANDS',
+              : notHeldOffTarget
+                ? 'K-CON NOT HELD quote is off-target: does not quote or engage either flagged EARLIER or CLOSING contradiction sentence (BUG-TS23-8b)'
+                : 'K-CON reply still leaves confirmed-contradicted link STANDS',
         silent: false,
         trial_skipped: false,
         response_line: activeLine,

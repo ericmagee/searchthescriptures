@@ -83,7 +83,7 @@ function seat(seatName: string, raw: string): JudgeSeatOutcome {
 test('WL-B1a: JUDGE_ENFORCER_RULES + REREAD_HEAD carry a symmetric RULE FOUR-LAYER PROOF (G2 single-verse ban, WALL-15016 V4 wording) with 0 corpus/topic leaks and 0 em/en dashes', () => {
   assert.ok(JUDGE_ENFORCER_RULES.includes('RULE FOUR-LAYER PROOF'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('for either side alike'));
-  assert.ok(JUDGE_ENFORCER_RULES.includes('An AGREE or NO ANSWER line stays one short sentence.'));
+  assert.ok(JUDGE_ENFORCER_RULES.includes('An AGREE line stays one short grounded sentence.'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('never from one verse alone (RULE ONE VERSE, Isaiah 28:10)'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('Write each ENFORCER: line whole on one line; inside a DISAGREE, separate the layers with |.'));
   assert.ok(!JUDGE_ENFORCER_RULES.includes('Write the ENTIRE ENFORCER: reply on ONE single line'));

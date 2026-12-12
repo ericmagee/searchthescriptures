@@ -1013,23 +1013,43 @@ export function runDeterministicCureAudit(
   // ---------------------------------------------------------------------------
   // 6. K-CON (LIVE): Contradiction capture vs confirmed E-CLOSECON (Commitment 10)
   // ---------------------------------------------------------------------------
+  // Wave AA v1.1 (`BUG-TS23-8d` / Claude `WALL-15474`): recognize `CONTRADICTIONS: CONTRADICTION -- ...`
+  // (Run 23 `qwen4max 1435 L84`) and `CONTRADICTIONS: NOT HELD -- ...` in addition to bare `CONTRADICTION -- ...`
+  // so a judge that already captured the confirmed contradiction on a `CONTRADICTIONS:` header line does NOT
+  // trigger a spurious `K-CON`.
   const hasConLine = lines.some(l =>
-    /^(?:CONTRADICTION\s*(?:--|\u2014|\u2013)|NOT\s+HELD\s*(?:--|\u2014|\u2013)|CONTRADICTIONS\s*:\s*NONE\s+FOUND)/i.test(
-      l.replace(/[*_`]+/g, ''),
+    /^(?:(?:CONTRADICTIONS\s*:\s*)?(?:CONTRADICTION|NOT\s+HELD)\s*(?:--|\u2014|\u2013)|CONTRADICTIONS\s*:\s*NONE\s+FOUND)/i.test(
+      l.replace(/[*_`]+/g, '').trim(),
     ),
   );
   const wroteNoneFound = lines.some(l => /^CONTRADICTIONS\s*:\s*NONE\s+FOUND\b/i.test(l.replace(/[*_`]+/g, '')));
   const confirmedClose = (opts.closeEnforcerConfirmed || []).filter(Boolean);
   if (confirmedClose.length > 0 && (wroteNoneFound || !hasConLine)) {
     for (const cc of confirmedClose) {
-      const label = `${String(cc.side || 'DEFENDER').toUpperCase()} LINK ${String(cc.link || '1')}`;
+      const sideUp = String(cc.side || 'DEFENDER').toUpperCase();
+      const linkNum = String(cc.link || '1');
+      const label = `${sideUp} LINK ${linkNum}`;
+      const er = String(cc.earlier_round || (sideUp === 'DEFENDER' ? 'CR2' : 'DR2')).toUpperCase();
+      const cr = String(cc.closing_round || (sideUp === 'DEFENDER' ? 'CR4' : 'DR4')).toUpperCase();
+      const eq = String(cc.earlier_q || '').trim();
+      const cq = String(cc.closing_q || '').trim();
+      const quotePair = eq && cq ? ` -- EARLIER [${er}] "${eq}" -- CLOSING [${cr}] "${cq}"` : '';
+      const rawLine = String(cc.raw_line || '').trim();
+      const kconLine =
+        rawLine && /EARLIER\s*\[/i.test(rawLine) && /CLOSING\s*\[/i.test(rawLine)
+          ? rawLine.slice(0, 600)
+          : `${label} (${er} -> ${cr})${quotePair || (cq ? ` -- "${cq}"` : '')}`.slice(0, 600);
       pushItem(
         'K-CON',
         {
-          side: String(cc.side || 'DEFENDER').toUpperCase(),
+          side: sideUp,
           link: label,
-          line: String(cc.raw_line || cc.closing_q || label).slice(0, 400),
-          why: `CONTRADICTIONS: NONE FOUND (or omitted) while E-CLOSECON confirmed a closing contradiction on ${label} (Commitment 10)`,
+          line: kconLine,
+          earlier_round: er,
+          closing_round: cr,
+          earlier_q: eq,
+          closing_q: cq,
+          why: `CONTRADICTIONS: NONE FOUND (or omitted) while E-CLOSECON confirmed a closing contradiction on ${label}${quotePair ? ` (${quotePair.slice(4, 240)})` : ''} (Commitment 10)`,
         },
         `[AUDIT v50: DEBATE RULE VIOLATION (K-CON) -- missed confirmed closing contradiction on ${label}]`,
       );
@@ -1935,7 +1955,97 @@ export function applyCureReplyEdits(
     }
   }
 
-  // 4. Apply verified K-TALLY cure updates (full ROUND TALLY rewrite or targeted P<n>/TALLY TOTAL/FINAL edit)
+  // 4. Apply verified K-CON confirmed closing-contradiction updates (`BUG-TS23-8c`):
+  // When a live K-CON item is accepted/retracted/marked BROKEN/CONCEDED (not NOT HELD), ensure
+  // `CONTRADICTION -- ...` and the broken/conceded link record are reflected in `text` so
+  // downstream scalar/standing/verdict recomputation sees the confirmed break.
+  const kconLiveItems = (items || []).filter(it => String(it?.rule || '').toUpperCase() === 'K-CON');
+  if (kconLiveItems.length > 0) {
+    const kconReplyLines = reply
+      .split('\n')
+      .map(l => l.trim())
+      .filter(Boolean);
+    const negRetRx = /\b(?:do\s+not|does\s+not|did\s+not|will\s+not|cannot|can't|won't|never|not|no)\s+retract(?:ed|ion)?\b/i;
+    for (const kc of kconLiveItems) {
+      const sideUp = String(kc.side || (/CHALLENGER/i.test(String(kc.link || '')) ? 'CHALLENGER' : 'DEFENDER')).toUpperCase();
+      const linkNumM = String(kc.link || '').match(/\b(?:LINK\s+|[DC])(\d+)\b/i);
+      const linkNum = linkNumM ? linkNumM[1] : null;
+      const linkTag = `${sideUp === 'DEFENDER' ? 'D' : 'C'}${linkNum || '1'}`;
+      const relevantReplyLines = kconReplyLines.filter(rl => {
+        if (/\bK-CON\b/i.test(rl) || /\bCONTRADICTION\b/i.test(rl)) return true;
+        if (linkNum && new RegExp(`\\b(?:LINK\\s+${linkNum}|${linkTag})\\b`, 'i').test(rl)) return true;
+        return false;
+      });
+      if (relevantReplyLines.length === 0) continue;
+      const isNotHeldOnly =
+        relevantReplyLines.some(rl => /\bNOT\s+HELD\b/i.test(rl)) &&
+        !relevantReplyLines.some(
+          rl =>
+            (/\b(?:LINK\s+BROKEN|BROKEN|CONCEDED|WITHDRAWN)\b/i.test(rl) &&
+              !/\b(?:not|never|nor|without)\s+(?:\w+\s+){0,4}(?:LINK\s+)?BROKEN\b/i.test(rl)) ||
+            (/\bRETRACT(?:ED)?\b/i.test(rl) && !negRetRx.test(rl)),
+        );
+      if (isNotHeldOnly) continue;
+
+      // (a) Insert or replace `CONTRADICTIONS: NONE FOUND` with the judge's `CONTRADICTION -- ...` line
+      const replyConLine = kconReplyLines.find(rl =>
+        new RegExp(`^\\s*[*_\`]*CONTRADICTION\\s*(?:--|\\u2014|\\u2013)\\s*${sideUp}\\b`, 'i').test(rl),
+      );
+      const er = String(kc.earlier_round || (sideUp === 'DEFENDER' ? 'CR2' : 'DR2')).toUpperCase();
+      const cr = String(kc.closing_round || (sideUp === 'DEFENDER' ? 'CR4' : 'DR4')).toUpperCase();
+      const eq = String(kc.earlier_q || '').trim();
+      const cq = String(kc.closing_q || '').trim();
+      const synthConLine =
+        replyConLine ||
+        (eq && cq
+          ? `CONTRADICTION -- ${sideUp} -- EARLIER (${er}, "${eq}") -- LATER (${cr}, "${cq}") -- ${linkTag} BROKEN BY A CONFIRMED CLOSING CONTRADICTION`
+          : `CONTRADICTION -- ${sideUp} -- ${linkTag} BROKEN BY A CONFIRMED CLOSING CONTRADICTION`);
+      if (/^\s*[*_`]*CONTRADICTIONS\s*:\s*NONE\s+FOUND\b[^\n]*$/im.test(text)) {
+        text = text.replace(/^\s*[*_`]*CONTRADICTIONS\s*:\s*NONE\s+FOUND\b[^\n]*$/im, `CONTRADICTIONS: ${synthConLine}`);
+        appliedCount++;
+        notes.push(`Cure replaced CONTRADICTIONS: NONE FOUND for K-CON (${sideUp} ${linkTag})`);
+      } else if (
+        !/BROKEN\s+BY\s+A\s+CONFIRMED\s+CLOSING\s+CONTRADICTION/i.test(text) &&
+        !new RegExp(`CONTRADICTION\\s*(?:--|\\u2014|\\u2013)\\s*${sideUp}\\b`, 'i').test(text)
+      ) {
+        text = `${text.trimEnd()}\nCONTRADICTIONS: ${synthConLine}`;
+        appliedCount++;
+        notes.push(`Cure appended confirmed K-CON CONTRADICTION (${sideUp} ${linkTag})`);
+      }
+
+      // (b) If the reply explicitly accepts/retracts/breaks the K-CON link, ensure CONCEDED LINKS counts it
+      const acceptedBreak = relevantReplyLines.some(
+        rl =>
+          (/\bRETRACT(?:ED)?\b/i.test(rl) && !negRetRx.test(rl)) ||
+          (/\b(?:LINK\s+BROKEN|BROKEN|CONCEDED|WITHDRAWN)\b/i.test(rl) &&
+            !/\b(?:not|never|nor|without)\s+(?:\w+\s+){0,4}(?:LINK\s+)?BROKEN\b/i.test(rl)),
+      );
+      if (acceptedBreak && linkNum) {
+        const concHead = sideUp === 'DEFENDER' ? 'CONCEDED\\s+LINKS' : 'CHALLENGER\\s+CONCEDED\\s+LINKS';
+        const concRx = new RegExp(`^(\\s*[*_\`]*${concHead}\\s*:\\s*)(\\d+)([^\\n]*)$`, 'im');
+        const cm = text.match(concRx);
+        if (cm) {
+          const curN = Number(cm[2]);
+          const tail = cm[3] || '';
+          const alreadyListed =
+            /BROKEN\s+BY\s+A\s+CONFIRMED\s+CLOSING\s+CONTRADICTION/i.test(tail) ||
+            (curN > 0 && new RegExp(`\\b(?:LINK\\s+${linkNum}|${linkTag}|Premise\\s+${linkNum})\\b`, 'i').test(tail));
+          if (!alreadyListed) {
+            const newN = curN + 1;
+            const sep = curN === 0 || !tail.trim() || /^\s*(?:\(\s*none\s*\)|none\.?)\s*$/i.test(tail) ? ' -- ' : '; ';
+            const cleanTail =
+              curN === 0 && /^\s*(?:\(\s*none\s*\)|none\.?|--\s*none\.?)\s*$/i.test(tail.trim()) ? '' : tail;
+            const addTag = `${linkTag} (LINK ${linkNum} BROKEN BY A CONFIRMED CLOSING CONTRADICTION)`;
+            text = text.replace(concRx, `${cm[1]}${newN}${cleanTail}${sep}${addTag}`);
+            appliedCount++;
+            notes.push(`Cure updated ${sideUp} CONCEDED LINKS ${curN} -> ${newN} for K-CON (${linkTag})`);
+          }
+        }
+      }
+    }
+  }
+
+  // 5. Apply verified K-TALLY cure updates (full ROUND TALLY rewrite or targeted P<n>/TALLY TOTAL/FINAL edit)
   // only when deterministic checkKTally passes on the merged text (`WALL-15093 G6` + `WALL-15099 V1`).
   if (hasKTally) {
     const parsedOrig = krulText(text);

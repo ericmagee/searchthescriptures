@@ -2830,7 +2830,7 @@ export function checkG4905ConjugalL4Answer(ownText: unknown): G4905ConjugalL4Fin
 
   const lines = raw.split('\n');
   const blockStartRe =
-    /^\s*(?:#{1,6}\s+|(?:\*\*|__)?ANSWER\s*:|(?:\*\*|__)?LINK\s+\d+\b|(?:\*\*|__)?Premise\s+\d+\b|\d+[.)]\s+)/i;
+    /^\s*(?:#{1,6}\s+|(?:\*\*|__)?ANSWER\s*:|(?:\*\*|__)?LINK\s+\d+\b|(?:\*\*|__)?Premise\s+\d+\b|(?:\*\*|__)?MEANS\s+\[(?:CR|DR)[1-4]\b|(?:\*\*|__)?[CD]\d+\s*(?:--|\u2014|\u2013|:)|(?:\*\*|__)?OPPONENT['\u2019]?S\s+CONTRADICTIONS\b|\d+[.)]\s+)/i;
   const pressedWithHeadRe = /^\s*(?:\*\*|__)?PRESSED\s+WITH\s*:/i;
   const l4LineRe = /^\s*(?:[-*+]\s+|>\s*)?(?:\*\*|__)?\[L4\]/i;
   const nonL4LayerStartRe = /^\s*(?:[-*+]\s+|>\s*)?(?:\*\*|__)?\[L[123]\]/i;
@@ -2926,7 +2926,7 @@ export function checkG4905ConjugalL4Answer(ownText: unknown): G4905ConjugalL4Fin
         inL4 = false;
       }
       if (inL4) {
-        if (/conjugal/i.test(e.text)) hasConjugalL4 = true;
+        if (/\b(?:conjugal|cohabit(?:ing|ation)?)\b/i.test(e.text)) hasConjugalL4 = true;
         if (/\b(?:marital|marriage\s+union|union\s+its\s+own\s+word|knew\b[^.\n]{0,30}\bMatthew\s+1:25)\b/i.test(e.text)) {
           hasMaritalUnionL4 = true;
         }
