@@ -500,6 +500,22 @@ export function stripCloseRoundOpponentGrantQuotes(text: string): string {
       }
     }
     if (endIdx <= startIdx) return s;
+    // Wave Z (`BUG-TS22-2` / Claude `WALL-15443 B1`): if an excerpt started mid-quote with an
+    // unmatched inner closing `"` (Run 22 `DR4 L7` `G4 [CR3] "and ... spirit." I grant it. ... begetting,"`),
+    // `depth` hits 0 early at `spirit."` while the remainder carries an ODD number of straight `"`
+    // (or extra unmatched `\u201d`). In that unbalanced case ONLY, advance `endIdx` to the final
+    // closing quote of `s` so opponent-cited verses (`Hebrews 10:5`) never leak into `C4P`, while
+    // preserving balanced smuggled-verse attacks (`G3 [DR3] "I grant..." So Luke 2:52 "..." pins it.`).
+    const remAfter = s.slice(endIdx + 1);
+    const remStraight = (remAfter.match(/"/g) || []).length;
+    const remOpenCurly = (remAfter.match(/\u201c/g) || []).length;
+    const remCloseCurly = (remAfter.match(/\u201d/g) || []).length;
+    if (remStraight % 2 === 1 || remCloseCurly > remOpenCurly) {
+      const lastClose = Math.max(s.lastIndexOf('"'), s.lastIndexOf('\u201d'));
+      if (lastClose > endIdx) {
+        endIdx = lastClose;
+      }
+    }
     return s.slice(0, startIdx) + '""' + s.slice(endIdx + 1);
   };
 
@@ -524,7 +540,10 @@ export function stripCloseRoundOpponentGrantQuotes(text: string): string {
       /^\s*(?:[-*\u2022]\s*)?\*{0,2}\s*G(?:\d+|\+)\b\s*(?:\[(?:CR|DR)[1-4]\]|[:\-]|\s+["\u201c])/i.test(ln) ||
       (inGrantsSec && /^\s*(?:[-*\u2022]\s*)?\*{0,2}\s*G(?:\d+|\+)\b/i.test(ln));
     if (isGrantQuoteLine) {
-      const supIdx = ln.search(/\s*(?:--|\|)\s*SUPPORTS\s*:/i);
+      // Wave Z (`BUG-TS22-2`): match both ` -- SUPPORTS:` / ` | SUPPORTS:` AND bare `" SUPPORTS:`
+      // (the exact `C4` format `G4 [CR3] "..." SUPPORTS: <claim>`) so trailing `SUPPORTS:` commentary
+      // is preserved verbatim for `C4P` while the full opponent grant quote before `SUPPORTS:` is stripped.
+      const supIdx = ln.search(/(?:\s*(?:--|\|)\s*|\s+)SUPPORTS\s*:/i);
       if (supIdx >= 0) {
         return stripFirstBalancedGrantQuote(ln.slice(0, supIdx)) + ln.slice(supIdx);
       }
@@ -561,6 +580,62 @@ export function auditCloseNewVerses(
   const closeKeys = new Set<string>(extractScopedVerseKeys(closeCleaned, 12));
   const newRefs = [...closeKeys].filter(k => !priorSet.has(k)).sort();
   return { newRefs };
+}
+
+/**
+ * Wave Z (`WALL-15443 K2`): list-only per-D-link press coverage telemetry on Oracle Challenger `C2` (`DR2`).
+ * Counts how many of the defender's `DECLARED CHAIN` links (`D1..Dn` from `CR1`) are targeted by numbered
+ * `LINK <k>` premise lines inside `UNSUPPORTED-L4 PREMISES` in `DR2`.
+ */
+export function countChallengerPressedDLinks(
+  defenderR1: string,
+  challengerR2: string,
+): { pressed: number; total: number; pressed_links: string[]; missing_links: string[] } {
+  const cr1 = String(defenderR1 || '');
+  const declIdx = cr1.search(/DECLARED\s+CHAIN\b/i);
+  const declNums = new Set<number>();
+  if (declIdx >= 0) {
+    const tail = cr1.slice(declIdx).split(/\r?\n/).slice(1);
+    for (const raw of tail) {
+      const t = raw.replace(/[*_`]+/g, '').trim();
+      if (!t) continue;
+      if (/^(?:#{1,6}\s+|---+|UNSUPPORTED|CHALLENGER|OPPONENT|PREMISE\s+COUNT|GAPS\b)/i.test(t)) break;
+      const m = t.match(/^(?:D\s*)?(\d{1,2})\s*[.):\-]/i);
+      if (m) {
+        const n = Number(m[1]);
+        if (n >= 1 && n <= 20) declNums.add(n);
+      }
+    }
+  }
+  const sortedDecl = [...declNums].sort((a, b) => a - b);
+  if (!sortedDecl.length) {
+    return { pressed: 0, total: 0, pressed_links: [], missing_links: [] };
+  }
+
+  const dr2 = String(challengerR2 || '');
+  const premIdx = dr2.search(/(?:^|\n)\s*(?:#{1,6}\s*)?(?:\*\*|__)?UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES\b/i);
+  const pressedNums = new Set<number>();
+  if (premIdx >= 0) {
+    const premTail = dr2.slice(premIdx).split(/\r?\n/);
+    for (const raw of premTail) {
+      const t = raw.replace(/[*_`]+/g, '').trim();
+      if (/^PREMISE\s+COUNT\s*:/i.test(t)) break;
+      const m = t.match(/^\d{1,2}\s*[.)]\s*LINK\s+(\d{1,2})\b/i);
+      if (m) {
+        const n = Number(m[1]);
+        if (declNums.has(n)) pressedNums.add(n);
+      }
+    }
+  }
+
+  const pressedLinks = sortedDecl.filter(n => pressedNums.has(n)).map(n => `D${n}`);
+  const missingLinks = sortedDecl.filter(n => !pressedNums.has(n)).map(n => `D${n}`);
+  return {
+    pressed: pressedLinks.length,
+    total: sortedDecl.length,
+    pressed_links: pressedLinks,
+    missing_links: missingLinks,
+  };
 }
 
 export interface L2LexiconEntryLike {

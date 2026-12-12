@@ -1783,9 +1783,9 @@ export const STALE_TAIL_NO_SUBJECT_NEGATION_RE = /\b(?:no|nothing)\s+(?:[\w-]+\s
 /** Wave L Item 7: spelled-out UNEXHIBITED/CONCEDED grade count on a CHAIN MARK line. */
 export const STALE_TAIL_GRADE_COUNT_RE =
   /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)|(?:[a-z-]+\s+){0,2}(?:grades?|premises?|links?)\s+(?:are|is|were|was|remain|remains|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:UNEXHIBITED|CONCEDED))\b/i;
-/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`) + Wave X (`BUG-TS20-5`) + Wave Y (`BUG-TS21-1`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute (including `Premises 2, 5, and 6 are counted`, `C1's unexhibited house assumption`, `one pressed analogy is unanswered`, `C1's house-fact and C2's borrowed step fail the count`, `the separate given-fact defect affects the verdict`, and `the separate tradition assumption is unexhibited`). */
+/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`) + Wave X (`BUG-TS20-5`) + Wave Y (`BUG-TS21-1`) + Wave Z (`BUG-TS22-5`): singular/uncounted stale conceded-premise and unanswered-press prose on a summary/CHAIN MARK/FLOATING line whose side now has 0 conceded links after recompute (including `Premises 2, 5, and 6 are counted`, `C1's unexhibited house assumption`, `one pressed analogy is unanswered`, `C1's house-fact and C2's borrowed step fail the count`, `the separate given-fact defect affects the verdict`, `the separate tradition assumption is unexhibited`, `notwithstanding the unanswered presses`, `The two challenger premises counted above fail the answer test`, `answers to two listed presses do not meet their meanings`, `answers to the pressed witnesses do not show the fit`, and `links cannot take these rows`). */
 export const STALE_TAIL_ZERO_CONCEDED_PROSE_RE =
-  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?|assumptions?|assertions?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?(?:separate\s+)?(?:given-fact|assumed-fact|unanswered-witness|counted)\s+defect\s+(?:affects?|breaks?|overturns?|decides?|defeats?)\s+the\s+verdict)\b/i;
+  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?|assumptions?|assertions?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?(?:separate\s+)?(?:given-fact|assumed-fact|unanswered-witness|counted)\s+defect\s+(?:affects?|breaks?|overturns?|decides?|defeats?)\s+the\s+verdict|(?:notwithstanding|despite)\s+(?:(?:the|its|those|these|one|two|three|four|five|six|\d+)\s+){0,2}unanswered\s+(?:press(?:es)?|witness(?:es)?|premises?)|(?:the\s+)?(?:one|two|three|four|five|six|\d+)\s+(?:challenger|defender)\s+(?:premises?|links?)\s+counted\s+above\s+fail(?:s|ed)?|answers?\s+to\s+(?:(?:the|one|two|three|four|five|six|\d+)\s+){0,2}(?:listed|pressed)\s+(?:press(?:es)?|witness(?:es)?)\s+(?:do|did)\s+not\s+(?:meet|show\s+the\s+fit)|links?\s+cannot\s+take\s+(?:these|those|the)\s+rows?)\b/i;
 
 export interface ChangedAnswerCheckDelta {
   side: 'DEF' | 'CHAL';
@@ -2849,16 +2849,18 @@ export function syncPostSendBackJudgmentLines(
     } else if (/^RESULT\s*:/i.test(clean)) {
       sideForTail = 'BOTH';
     } else if (
-      /^(?:BROKEN|HELD|PARTIAL)\s*\./i.test(clean) &&
+      /^(?:(?:BROKEN|HELD|PARTIAL)\s*(?:\.|--|\u2014|\u2013)|FLOATING\s*\[L4\]\s*:)/i.test(clean) &&
       (movedLinks.size > 0 || movedConcededSides.size > 0)
     ) {
-      // Wave S (`BUG-TS16-2`): stamp stale retracted link AND/OR standing prose on opening summary
-      // lines when recompute cleared that link/standing (`qwen4max 1414 L13`: `D4` + `prop-dependent`).
+      // Wave S (`BUG-TS16-2`) + Wave Z (`BUG-TS22-5`): stamp stale retracted link, standing, AND
+      // zero-conceded failure prose on opening summary (`HELD.` / `HELD --` / `BROKEN.` / `PARTIAL.`)
+      // and `FLOATING [L4]:` lines when recompute cleared that side (`1432 L12`, `1434 L1`, `1434 L21`).
       let curOpen = raw;
       const markedOpen = markSupersededStaleLinkTail(raw, 'BOTH');
       if (markedOpen) {
         curOpen = markedOpen;
       }
+      const openNotes: string[] = [];
       const staleChalProp =
         movedConcededSides.has('CHALLENGER') &&
         chalConcededTotal === 0 &&
@@ -2867,20 +2869,52 @@ export function syncPostSendBackJudgmentLines(
         movedConcededSides.has('DEFENDER') &&
         defConcededTotal === 0 &&
         /\bdefender[^.\n]{0,160}\bprop-dependent\b/i.test(clean);
-      if (staleChalProp || staleDefProp) {
-        const standNotes: string[] = [];
-        if (staleDefProp && !/DEFENSE\s+STANDING\s+is\s+now\s+SELF-SUPPORTED/i.test(curOpen)) {
-          standNotes.push('DEFENSE STANDING is now SELF-SUPPORTED');
-        }
-        if (staleChalProp && !/CHALLENGE\s+STANDING\s+is\s+now\s+SELF-SUPPORTED/i.test(curOpen)) {
-          standNotes.push('CHALLENGE STANDING is now SELF-SUPPORTED');
-        }
-        if (standNotes.length > 0) {
-          if (/\[superseded\s+after\s+send-back\s+recompute\s*\(pkgRCD\):[^\]]+\]$/i.test(curOpen)) {
-            curOpen = curOpen.replace(/\]$/, `; ${standNotes.join('; ')}]`);
-          } else if (!/\[superseded\s+after\s+send-back\s+recompute/i.test(curOpen)) {
-            curOpen = `${curOpen.trimEnd()} [superseded after send-back recompute (pkgRCD): ${standNotes.join('; ')}]`;
+      if (staleDefProp && !/DEFENSE\s+STANDING\s+is\s+now\s+SELF-SUPPORTED/i.test(curOpen)) {
+        openNotes.push('DEFENSE STANDING is now SELF-SUPPORTED');
+      }
+      if (staleChalProp && !/CHALLENGE\s+STANDING\s+is\s+now\s+SELF-SUPPORTED/i.test(curOpen)) {
+        openNotes.push('CHALLENGE STANDING is now SELF-SUPPORTED');
+      }
+      // Wave Z (`BUG-TS22-5`): check side-scoped zero-conceded stale failure prose on opening summary
+      // and `FLOATING [L4]:` lines strictly when that side moved AND now has 0 conceded & 0 broken links.
+      const zeroConcededNegRe =
+        /\b(?:(?:not|never|no\s+longer)\s+(?:counted|unexhibited|conceded|fail(?:s|ed|ing)?\s+the\s+count)|(?:does|do|did)\s+not\s+(?:fail\s+the\s+count|affect\s+the\s+verdict)|(?:no|zero|neither|none(?:\s+of)?)\b[^.;\n]{0,35}\b(?:counted|unexhibited|conceded|unanswered|fail(?:s|ed)?\s+the\s+count|defect\s+affects?\s+the\s+verdict))\b/i;
+      const openClauses = clean.split(
+        /[.;]|--|\u2014|,\s*(?=(?:where|even\s+though|although|though|while|whereas|yet|but|notwithstanding)\b)|\s+(?=even\s+though\b)/i,
+      );
+      const checkZeroConcededSide = (side: 'DEFENDER' | 'CHALLENGER', total: number | null): boolean => {
+        if (total !== 0 || sideHasAnyRemainingBrokenLink(side)) return false;
+        const prefix = side === 'DEFENDER' ? 'D' : 'C';
+        const moved = movedConcededSides.has(side) || [...movedLinks].some(id => id.startsWith(prefix));
+        if (!moved) return false;
+        const sideWordRe = side === 'DEFENDER' ? /\bdefen(?:der|se)\b/i : /\bchalleng(?:er|e)\b/i;
+        const otherWordRe = side === 'DEFENDER' ? /\bchalleng(?:er|e)\b/i : /\bdefen(?:der|se)\b/i;
+        for (const cl of openClauses) {
+          if (!STALE_TAIL_ZERO_CONCEDED_PROSE_RE.test(cl)) continue;
+          if (zeroConcededNegRe.test(cl)) continue;
+          if (sideWordRe.test(cl) || (!otherWordRe.test(cl) && movedConcededSides.size === 1)) {
+            return true;
           }
+        }
+        return false;
+      };
+      if (
+        checkZeroConcededSide('DEFENDER', defConcededTotal) &&
+        !/count\s+is\s+now\s+0/i.test(curOpen)
+      ) {
+        openNotes.push('DEFENDER count is now 0');
+      }
+      if (
+        checkZeroConcededSide('CHALLENGER', chalConcededTotal) &&
+        !/count\s+is\s+now\s+0/i.test(curOpen)
+      ) {
+        openNotes.push('CHALLENGER count is now 0');
+      }
+      if (openNotes.length > 0) {
+        if (/\[superseded\s+after\s+send-back\s+recompute\s*\(pkgRCD\):[^\]]+\]$/i.test(curOpen)) {
+          curOpen = curOpen.replace(/\]$/, `; ${openNotes.join('; ')}]`);
+        } else if (!/\[superseded\s+after\s+send-back\s+recompute/i.test(curOpen)) {
+          curOpen = `${curOpen.trimEnd()} [superseded after send-back recompute (pkgRCD): ${openNotes.join('; ')}]`;
         }
       }
       if (curOpen !== raw) {

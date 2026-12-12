@@ -182,15 +182,16 @@ function makeOutcome(overrides: Partial<JudgeSeatOutcome> = {}): JudgeSeatOutcom
 // WY-0: Version 0.34.0, Health, 44/44 Mirror, Plain csys Byte-Identity, R382/383
 // ============================================================================
 
-test('WY-0: SERVICE_VERSION === 0.34.0, health 200 OK, 44/44 Vercel mirror, Plain csys 9419 B / 4ca698a297489964, Rulings 382/383 BOTH orientations, 04.0 & hygiene clean', async () => {
-  assert.equal(SERVICE_VERSION, '0.34.0');
+test('WY-0: SERVICE_VERSION >= 0.34.0, health 200 OK, 44/44 Vercel mirror, Plain csys 9419 B / 4ca698a297489964, Rulings 382/383 BOTH orientations, 04.0 & hygiene clean', async () => {
+  const [maj, min] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(maj > 0 || min >= 34, `expected SERVICE_VERSION >= 0.34.0, got ${SERVICE_VERSION}`);
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
   assert.equal(res.status, 200);
   const body = (await res.json()) as Record<string, unknown>;
   assert.equal(body.ok, true);
-  assert.equal(body.service_version, '0.34.0');
-  assert.equal(res.headers.get('x-service-version'), '0.34.0');
+  assert.equal(body.service_version, SERVICE_VERSION);
+  assert.equal(res.headers.get('x-service-version'), SERVICE_VERSION);
 
   const srcFiles = walkRuntimeTs(ENGINE_ROOT);
   const dstFiles = walkRuntimeTs(VERCEL_ENGINE_ROOT);

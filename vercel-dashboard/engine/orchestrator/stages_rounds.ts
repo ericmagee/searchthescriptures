@@ -19,6 +19,7 @@ import {
   checkSight32LukeSpan,
   computeOpenPressesWithR3,
   computePressedWithR3,
+  countChallengerPressedDLinks,
   countStraightDoubleQuotesBefore,
   evaluateDebaterResendGate,
   evaluateOracleRequiredVerseResend,
@@ -680,14 +681,17 @@ export function extractVersesForStrongTag(
     }
   };
 
-  // Wave K (`BUG-TS7-L2BIND`): split a line on `;`, `--`, `|`, or sentence-ending `. `
-  // OUTSIDE double quotes so semicolons inside Strong's glosses (e.g. `G3361: "...; (adverb) not..."`)
-  // never cleave a clause away from its KJV target phrase (`"not willing"` -> `G2309`).
+  // Wave K (`BUG-TS7-L2BIND`) + Wave Z (`BUG-TS22-3b`): split a line on `;`, `--`, `|`, or sentence-ending `. `
+  // OUTSIDE double quotes and (for `;`) outside balanced parentheses `(...)` so semicolons inside
+  // Strong's glosses (`G3361: "...; (adverb) not..."`) or multi-word parentheticals
+  // (`Leviticus 19:19 ... (*raba'*, H7250, ...; *kil'ayim*, H3610, ...)`) never sever a Strong's tag
+  // from its own sentence's verse reference.
   const splitUnquotedClauses = (s: string, includePipeDash: boolean): string[] => {
     const parts: string[] = [];
     let cur = '';
     let inStraight = false;
     let curlyDepth = 0;
+    let parenDepth = 0;
     for (let p = 0; p < s.length; p++) {
       const ch = s[p];
       if (ch === '"') {
@@ -718,7 +722,12 @@ export function extractVersesForStrongTag(
       }
       const inQuotes = inStraight || curlyDepth > 0;
       if (!inQuotes) {
-        if (ch === ';') {
+        if (ch === '(') {
+          parenDepth++;
+        } else if (ch === ')' && parenDepth > 0) {
+          parenDepth--;
+        }
+        if (ch === ';' && parenDepth === 0) {
           parts.push(cur.trim());
           cur = '';
           while (p + 1 < s.length && s[p + 1] === ' ') p++;
@@ -807,12 +816,35 @@ export function extractVersesForStrongTag(
     // if the tag's OWN clause explicitly cites ONLY a wrong-testament verse (e.g. `H3045` on `Matthew 1:25`),
     // preserve that explicit inline error so L2 WORD CHECK marks it NOT COUNTED rather than falling back.
     const rawBoundClauseRefs = testamentClauseRefs.length > 0 ? testamentClauseRefs : rawClauseRefs;
-    // Wave R v3 (`WALL-15223` FIX 1a): on `[L2]` lines, an inline `"at <verse>"` reference MUST
-    // bind ONLY when it is in THAT SAME BLOCK'S governing `[L1]` verse set; otherwise drop it -> `[]`
-    // (`NOT COUNTED`, never binding an unlaid verse or an `[L1]` from a different block).
+    // Wave R v3 (`WALL-15223` FIX 1a) + Wave Z (`BUG-TS22-3a`): on `[L2]` lines, an explicit inline
+    // `"at/in/from <verse>"`, leading `<verse>`-before-tag, parenthesized `(<verse>)`, or wrong-testament
+    // binding MUST bind ONLY when it is in THAT SAME BLOCK'S governing `[L1]` verse set (`continue` ->
+    // `NOT COUNTED` for genuine violations like `CR2 L103` `G3543 in Luke 3:23` under `[L1] Luke 2:48`).
+    // Trailing contextual/comparative references (`CR3 L43 G1760 ... of Matthew 1:19` under `[L1] Matthew 1:20`;
+    // `CR4 L209 H5959, the same word Genesis 24:43 renders` under `[L1] Isaiah 7:14`) do NOT trigger the
+    // hard-drop and fall through to the valid governing `blockL1Set`.
     const clauseRefs = filterToBlockL1(rawBoundClauseRefs);
     if (isCurL2Line && rawBoundClauseRefs.length > 0 && clauseRefs.length === 0) {
-      continue;
+      const isWrongTestamentInline = testamentClauseRefs.length === 0;
+      const escReg = (x: string): string => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const hasExplicitNonL1Binding =
+        isWrongTestamentInline ||
+        matchingClauseIdxs.some(ci => {
+          const clause = allClauses[ci];
+          const snMatch = clause.match(snRe);
+          const snPos = snMatch && typeof snMatch.index === 'number' ? snMatch.index : -1;
+          return rawBoundClauseRefs.some(ref => {
+            const refPat = escReg(ref).replace(/\s+/g, '\\s+');
+            if (new RegExp(`\\b(?:at|in|from)\\s+${refPat}\\b`, 'i').test(clause)) return true;
+            if (new RegExp(`\\(\\s*${refPat}\\s*\\)`, 'i').test(clause)) return true;
+            const rm = clause.match(new RegExp(`\\b${refPat}\\b`, 'i'));
+            if (rm && typeof rm.index === 'number' && snPos >= 0 && rm.index < snPos) return true;
+            return false;
+          });
+        });
+      if (hasExplicitNonL1Binding) {
+        continue;
+      }
     }
 
     let lineRefs: string[] = [];
@@ -1159,6 +1191,8 @@ export function stripGrantLabelsForStrongs(text: string): string {
       return '';
     }
     let s = ln;
+    const isL2Line = /^\s*(?:[-*\u2022]\s*)?\**\s*\[L2\]/i.test(s);
+    const isL4Line = /^\s*(?:[-*\u2022]\s*)?\**\s*\[L4\]/i.test(s);
     s = s
       .replace(
         /^(\s*[-*\u2022]?\s*\**\s*)G\d{1,2}\b(?=\s*(?:\[(?:CR|DR)[1-4]\]|--|:\s*(?:["\u201c]|\[(?:CR|DR)[1-4]\]|grants?\b|concedes?\b|withdraws?\b|drops?\b|narrows?\b|supports?\b|opponent\b)|grants?\b|concedes?\b|withdraws?\b|drops?\b|narrows?\b|supports?\b))/i,
@@ -1177,7 +1211,27 @@ export function stripGrantLabelsForStrongs(text: string): string {
       .replace(/\(\s*G\d{1,2}(?:\s*[,\/-]\s*G\d{1,2})+\s*\)/gi, '(   )')
       .replace(/\(\s*G\d{1,2}\s*[,;:\-]?\s*\[(?:CR|DR)[1-4]\]\s*\)/gi, '(   )')
       .replace(/\(\s*\[(?:CR|DR)[1-4]\]\s*[,;:\-]?\s*G\d{1,2}\s*\)/gi, '(   )');
-    const isL2Line = /^\s*(?:[-*\u2022]\s*)?\**\s*\[L2\]/i.test(s);
+    // Wave Z (`BUG-TS22-1`): on non-`[L2]` lines (especially `[L4]` lines referencing `OGRB`/`OGRB_D`
+    // grant IDs `G1..G30` like `CR4 L43` `"Luke 1:35 and G2 give"`, `CR4 L63` `"own G1 grant"`,
+    // `CR4 L133/L163` `"grants ... in G1"`), strip inline grant IDs WITHOUT ever touching legitimate
+    // Greek Strong's numbers on `[L2]` lines (`G1` Alpha, `G2` Aaron, `G5` Abba, `G12` abyssos).
+    if (!isL2Line) {
+      s = s
+        .replace(
+          /\b(in|at|via|own|challenger['\u2019]?s|defender['\u2019]?s|opponent['\u2019]?s|granted)\s+G(?:[1-9]|[12]\d|30)\b(?:\s*(?:\/|,|\band\b|\bor\b|[-\u2013])\s*G(?:[1-9]|[12]\d|30)\b)*/gi,
+          '$1   ',
+        )
+        .replace(
+          /\bG(?:[1-9]|[12]\d|30)\b(?=\s+(?:grant|grants|granted|give|gives|gave|state|states|stated|admit|admits|admitted|keep|keeps|pin|pins|confirm|confirms|establish|establishes|show|shows)\b)/gi,
+          '  ',
+        );
+      if (isL4Line) {
+        s = s.replace(
+          /(\b(?:and|or)\b|,)\s+G(?:[1-9]|[12]\d|30)\b(?=\s+(?:give|gives|gave|grant|grants|show|shows|keep|keeps|confirm|confirms|establish|state|states|support|supports|pin|pins|leave|leaves|carry|carries|are|is)\b|[.,;:)\]])/gi,
+          '$1   ',
+        );
+      }
+    }
     s = s.replace(/\(\s*G\d{1,2}\s*\)/gi, (full, offset: number) => {
       const before = s.slice(0, offset);
       const clauseStart = Math.max(
@@ -1540,15 +1594,29 @@ export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
       const nextEndRel = afterGrant.search(/[.!?](?=\s|$)/);
       const grantSentEnd = nextEndRel >= 0 ? rawIdx + nextEndRel + 1 : candidate.length;
       if (rawIdx > Math.floor(maxLen * 0.45) || grantSentEnd > maxLen) {
-        const before = candidate.slice(0, rawIdx);
-        const sentSplit = Math.max(
-          before.lastIndexOf('. '),
-          before.lastIndexOf('! '),
-          before.lastIndexOf('? '),
-          before.lastIndexOf('; '),
-          before.lastIndexOf('| '),
+        // Wave Z (`BUG-TS22-2` / Claude `WALL-15443 B1`): search sentence boundaries strictly on
+        // `stripped.slice(0, rawIdx)` (where quoted spans are space-masked) so `extractGrantExcerpt`
+        // NEVER backs up to `"; "` inside a quoted scripture (`John 3:6` `"flesh; and that which..."`),
+        // plus recognize quote-closing sentence ends (`." `, `!" `, `?" `) right after a full quote.
+        const beforeStripped = stripped.slice(0, rawIdx);
+        let sentSplit = Math.max(
+          beforeStripped.lastIndexOf('. '),
+          beforeStripped.lastIndexOf('! '),
+          beforeStripped.lastIndexOf('? '),
+          beforeStripped.lastIndexOf('; '),
+          beforeStripped.lastIndexOf('| '),
         );
-        const startAt = sentSplit >= 0 ? sentSplit + 2 : 0;
+        let startAt = sentSplit >= 0 ? sentSplit + 2 : 0;
+        const beforeRaw = candidate.slice(0, rawIdx);
+        for (const qEndM of beforeRaw.matchAll(/[.!?]["\u201d]\s+/g)) {
+          if (typeof qEndM.index !== 'number') continue;
+          const afterPos = qEndM.index + qEndM[0].length;
+          // Accept quote-final sentence boundary only when the character right after the closing quote
+          // is outside quotes (i.e. space in both `beforeRaw` and `beforeStripped`).
+          if (afterPos > startAt && beforeStripped[afterPos - 1] === ' ') {
+            startAt = afterPos;
+          }
+        }
         const anchored = candidate.slice(startAt).trim();
         if (anchored.length >= 16) candidate = anchored;
       }
@@ -2828,15 +2896,20 @@ export function computeOraclePlyTelemetry(
     let matt118SpiritCount = 0;
     let closeNewRefs: string[] = [];
     let chalAttackSightsLaid: { laid: number; total: number } | null = null;
+    let chalDlinksPressed: { pressed: number; total: number; missing_links: string[] } | null = null;
 
     const servedGuardNums = (cp.arsenal?.guards || [])
       .map(g => Number(g.rule_num))
       .filter(Number.isFinite);
 
-    // Wave Y v2 (`GAP-TEL-1`): run Commitment 6 premise overreach telemetry on Oracle Challenger's
-    // premise-list round `C2` (`allowBareHeading: true`), list-only parity with Oracle Defender `D3`.
+    // Wave Y v2 (`GAP-TEL-1`) + Wave Z (`WALL-15443 K2`): run Commitment 6 premise overreach AND
+    // list-only per-D-link press coverage telemetry on Oracle Challenger's premise-list round `C2`.
     if (roundKey === 'C2') {
       cr3OverreachFindings = checkCr3PremiseOverreach(finalText, { allowBareHeading: true });
+      const dl = countChallengerPressedDLinks(cp.rounds.CR1 || '', finalText);
+      if (dl.total > 0) {
+        chalDlinksPressed = { pressed: dl.pressed, total: dl.total, missing_links: dl.missing_links };
+      }
     }
 
     // Wave Y v2 (`WALL-15422 G7`): strictly list-only attack-side served-sight anchor telemetry
@@ -2945,7 +3018,8 @@ export function computeOraclePlyTelemetry(
       closeNewRefs.length ||
       matt12425JoinedFindings.length ||
       g4905ConjugalL4Findings.length ||
-      chalAttackSightsLaid !== null
+      chalAttackSightsLaid !== null ||
+      chalDlinksPressed !== null
     ) {
       const reqDetails = directReq.map(f => `${f.rule}@${f.ref}:${f.missing.join(',')}`).join('; ');
       const synDetails = directSyn4b.map(f => `${f.rule}@${f.ref}${f.missing?.length ? ':' + f.missing.join(',') : ''}`).join('; ');
@@ -2987,6 +3061,9 @@ export function computeOraclePlyTelemetry(
       }
       if (chalAttackSightsLaid !== null) {
         extraParts.push(`chal_attack_sights_laid=${chalAttackSightsLaid.laid}/${chalAttackSightsLaid.total}`);
+      }
+      if (chalDlinksPressed !== null) {
+        extraParts.push(`chal_dlinks_pressed=${chalDlinksPressed.pressed}/${chalDlinksPressed.total}`);
       }
       const closeMatt124Present =
         roundNum !== '4' ||
@@ -3415,7 +3492,7 @@ export function auditSynthesisChecksSK(
   // (`set against the defender's grant "..."`, `set against the challenger's press on the same row: "..."`,
   // `, and the defender's answer, "..."`) via `directPossessiveSpeakerRe` BEFORE object stripping.
   const stripObjectSideRe =
-    /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|flag(?:ged|s|ging)?|against|by|from|in|of|on|to)\s+(?:(?:the|each|every|all|both|one|two|three|four|five|six|seven|eight|nine|ten|\d+|its|his|her|their|that|this|those|these)\s+){0,3}(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b|(?:(?:\b(?:that|which|when|where|as)\s+|\bthe\s+(?:exact\s+)?(?:lexeme|verse|point|text|opening|press|phrase|reading)\s+)(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))\s+(?:pressed|offered|raised|charged|cited|proposed)\b)/gi;
+    /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|flag(?:ged|s|ging)?|against|by|from|in|of|on|to)\s+(?:(?:the|each|every|all|both|one|two|three|four|five|six|seven|eight|nine|ten|\d+|its|his|her|their|that|this|those|these)\s+){0,3}(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b|(?:(?:\b(?:that|which|when|where|as)\s+|\bthe\s+(?:exact\s+)?(?:lexeme|verse|point|text|opening|press|phrase|reading)\s+)(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))\s+(?:pressed|offered|raised|charged|cited|proposed|answered|rebutted|met|addressed|challenged|granted|dropped)\b)/gi;
   const directPossessiveSpeakerRe =
     /\b(defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)\s+(?:(?:own|kept|prior|close|opening|stated)\s+){0,2}(?:grant|press|answer|limit|words|statement|claim|reading|counter|withdrawal|reply|rebuttal|formulation|line|position|response|argument)(?:\s+(?:on\s+the\s+same\s+row|in\s+the\s+record|here|there|above|below|at\s+\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]))?\s*(?::|,|--|\u2014|\u2013)?\s*$/i;
   // Wave W v2 (`DEF-WW1-1`): block both verb objects (`answered the defender's press:`) AND
@@ -3425,8 +3502,11 @@ export function auditSynthesisChecksSK(
   // remains protected.
   const directPossessiveVerbBlockRe =
     /\b(?:(?:answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|refut(?:ed|s|ting)?|flag(?:ged|s|ging)?|met|declin(?:ed|es|ing)?|reject(?:ed|s|ing)?|oppos(?:ed|es|ing)?|challeng(?:ed|es|ing)?|charg(?:ed|es|ing)?|address(?:ed|es|ing)?|counter(?:ed|s|ing)?)|(?:answer|reply|response|rebuttal|counter|objection|challenge|critique|rejoinder|refutation|case|argument|point)\s+(?:to|of|against|on|for))\s+(?:(?:the|each|every|all|both|one|two|same|that|this)\s+){0,3}$/i;
+  // Wave Z (`BUG-TS22-4`): allow intervening `LINK <n>` / `premise <n>` (NOT `P<n>` press IDs like
+  // Run 11 `Challenger [CR3] P46:`) between a round tag and `:` (`answered [DR3] LINK 5: "..."`,
+  // Run 22 `SYN L41`) AND match unbracketed `DR2 premise 3:` / `CR3 LINK 2:` (`SYN L25`) before `:`.
   const directRoundTagRe =
-    /\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]\s*(?:\([^)\n]{0,40}\)\s*)?(?::|--|\u2014|\u2013|,)?\s*$/i;
+    /(?:\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]\s*(?:\([^)\n]{0,40}\)\s*)?(?:(?:LINK|PREMISE)\s*\d+\b\s*)?(?::|--|\u2014|\u2013|,)?|\b(CR|DR)[1-4]\b\s+(?:LINK|PREMISE)\s*\d+\s*:)\s*$/i;
   const refLow = referenceCorpus ? normSynthQuote(referenceCorpus) : '';
   const verseBeforeQuoteRe = /\b\d+:\d+\s*[:,-]?\s*$/;
   const verseAfterQuoteRe = /^\s*\(\s*(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+/;
@@ -3476,11 +3556,13 @@ export function auditSynthesisChecksSK(
     if (start < line.length) out.push({ start, end: line.length, text: line.slice(start) });
     return out.length ? out : [{ start: 0, end: line.length, text: line }];
   };
-  // Wave X (`BUG-TS20-2`): exempt `Answered [CRn]:` / `[CRn]:` / `[DRn]:` when immediately
-  // followed by `:` introducing a quote so Defender quotes inside Challenger summaries keep
-  // `DEFENDER` attribution (`Run 20 SYN L52`), while preserving genuine `S-I` misattribution catches.
+  // Wave X (`BUG-TS20-2`) + Wave Z (`BUG-TS22-4`): exempt `Answered [CRn]:` / `[DR3] LINK 5:` / `[CRn]:`
+  // when followed by optional `LINK/PREMISE/P/C/D <n>` + `:` introducing a quote so both Defender and
+  // Challenger quotes keep their explicit tag attribution (`Run 20 SYN L52`, `Run 22 SYN L41`), AND strip
+  // object-position `MEANS [CR3]` / `MEANS [DR3]` press labels (`Run 22 SYN L66`) so an earlier sentence's
+  // `answers to MEANS [CR3] P1 through P17` never flips a subsequent `**Challenger.**` sentence to DEFENDER.
   const stripObjectRoundTagRe =
-    /\b(?:against|rebut(?:ted|s|ting)?|answer(?:ed|s|ing)?(?:\s+to)?|challeng(?:ed|es|ing)?|directed\s+against|targeting|took\s+each\s+of(?:\s+the)?(?:\s+(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?)?|each\s+of\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?)\s+(?:(?:the|each|every|all|both|one|two|three|four|five|six|seven|eight|nine|ten|forty-eight|\d+|its|his|her|their|that|this|those|these)\s+){0,3}\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\](?!\s*:)/gi;
+    /(?:\b(?:against|rebut(?:ted|s|ting)?|answer(?:ed|s|ing)?(?:\s+to)?|challeng(?:ed|es|ing)?|directed\s+against|targeting|took\s+each\s+of(?:\s+the)?(?:\s+(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?)?|each\s+of\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?)\s+(?:(?:the|each|every|all|both|one|two|three|four|five|six|seven|eight|nine|ten|forty-eight|\d+|its|his|her|their|that|this|those|these)\s+){0,3}|\bMEANS\s+)\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\](?!\s*(?:(?:LINK|PREMISE)\s*\d+\b\s*)?:)/gi;
   // Wave Q (`BUG-TS14-3` / `SYN L22`): strip sentence-level charge tags (`Charged at [DR2]`,
   // `Pressed at [CR2]`, `Raised at [DR2]`) ONLY from sentence-wide `sentRoundTagSide` so Quote 1
   // inside `Charged at [DR2] ("...")` still inherits `[DR2]` locally while a trailing clause
@@ -3499,14 +3581,14 @@ export function auditSynthesisChecksSK(
       inDriftGuardSection = /\bDRIFT\s+GUARD\b/i.test(ht);
       continue;
     }
-    // Wave L (`BUG-TS9-SI-FP`): detect explicit bullet side prefixes (`- **D4 -- ...**` / `- **C3 -- ...**`)
-    // and determine attribution per quote from the sentence containing the quote (never letting a trailing
-    // sentence like `The challenger's own press words it as ...` flip earlier sentences on the same line).
-    const bulletSide: 'DEFENDER' | 'CHALLENGER' | null = /^\s*[-*]\s*\**\s*D\d+\b/.test(l)
-      ? 'DEFENDER'
-      : /^\s*[-*]\s*\**\s*C\d+\b/.test(l)
-        ? 'CHALLENGER'
-        : null;
+    // Wave L (`BUG-TS9-SI-FP`) + Wave Z (`BUG-TS22-4`): detect explicit bullet AND bold paragraph side
+    // prefixes (`- **D4 -- ...**`, `- **C3 -- ...**`, `**Challenger.**`, `**Defense.**` `Run 22 SYN L66`).
+    const bulletSide: 'DEFENDER' | 'CHALLENGER' | null =
+      /^\s*(?:[-*]\s*\**\s*D\d+\b|\*{1,2}\s*Defen(?:der|se)\b)/i.test(l)
+        ? 'DEFENDER'
+        : /^\s*(?:[-*]\s*\**\s*C\d+\b|\*{1,2}\s*Challeng(?:er|e)\b)/i.test(l)
+          ? 'CHALLENGER'
+          : null;
     const sentences = splitSentencesWithOffsets(l);
     const isNegatedAbsence =
       /\b(?:does\s+not\s+appear|never\s+appears?|nowhere\s+appears?|appears?\s+nowhere|absent\s+from|contains?\s+no\b|no\s+(?:placeholder|stand-?in|boilerplate|template)(?:\s+(?:line|sentence|phrase))?|finds?\s+no\s+specimen|no\b[^.\n]{0,80}\bappears?\s+anywhere\s+in\s+this\s+transcript)\b/i.test(
@@ -3605,7 +3687,7 @@ export function auditSynthesisChecksSK(
         .replace(stripObjectRoundTagRe, ' ')
         .match(directRoundTagRe);
       const directRoundTagSide: 'DEFENDER' | 'CHALLENGER' | null = directRoundTagMatch
-        ? /^CR$/i.test(directRoundTagMatch[1])
+        ? /^CR$/i.test(directRoundTagMatch[1] || directRoundTagMatch[2] || '')
           ? 'DEFENDER'
           : 'CHALLENGER'
         : null;
