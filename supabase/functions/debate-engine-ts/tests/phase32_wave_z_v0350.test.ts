@@ -19,9 +19,12 @@ import { checkKTally } from '../core/cure.ts';
 import {
   EXPECTED_PLAIN_CSYS_LENGTH,
   EXPECTED_PLAIN_CSYS_SHA256_16,
+  ORACLE_CHAL_AGGRESSIVE_OBJECTIVE,
   ORACLE_CHAL_C1_COACHING,
   ORACLE_CHAL_C2_COACHING,
   ORACLE_CHAL_C3_COACHING,
+  REV50_GUARDHOLD,
+  REV50_TEXTAUTH,
   buildInitSystemPrompts,
   buildRoundUserPrompt,
 } from '../prompts/intake_prompts.ts';
@@ -407,10 +410,16 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
     rounds: { CR1: 'D1', DR1: 'C1', CR2: 'D2', DR2: 'C2', CR3: 'D3', DR3: 'C3', CR4: 'D4' },
   };
   const c1O = buildRoundUserPrompt({ ...args, roundKey: 'C1', isOracle: true });
+  assert.ok(c1O.includes('AGGRESSIVE ROUND 1 OFFENSIVE STRIKE.'));
+  assert.ok(c1O.includes('the sooner one link breaks or concedes, the sooner dependent links and the keystone Dn fall'));
+  assert.ok(c1O.includes('false factual claim, trimmed or selective original-language lexicon gloss'));
   assert.ok(c1O.includes('Inspect EVERY link D1..Dn in the defender\'s DECLARED CHAIN'));
   assert.ok(c1O.includes('virgin-sign link'));
 
   const c2O = buildRoundUserPrompt({ ...args, roundKey: 'C2', isOracle: true });
+  assert.ok(c2O.includes('DECISIVE ROUND 2 OFFENSIVE STRIKE.'));
+  assert.ok(c2O.includes('Commitment 7 rules a meaning shown by cutting a lexicon line fails'));
+  assert.ok(c2O.includes('breaking even one foundational link collapses dependent links and the keystone Dn'));
   assert.ok(c2O.includes('FULL DECLARED-CHAIN COVERAGE & MATERNAL-LINEAGE CHECK.'));
   assert.ok(c2O.includes('unproven maternal-lineage assumption'));
   assert.ok(c2O.includes('"apart from any man", "prove no relations", or "without seed"'));
@@ -419,9 +428,41 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
   assert.ok(c3O.includes('POSITIVE LAID ROWS OVER BARE ABSENCE.'));
   assert.ok(c3O.includes('father-naming rows, flesh-seed/loins rows, and contextual rows'));
 
+  // Wave Z v2 (2026-12-12 10:46:49 CST): ORACLE_CHAL_AGGRESSIVE_OBJECTIVE at TOP of Oracle Challenger csys ONLY
+  const stdPrompts = buildInitSystemPrompts({
+    topic: 'Did Christ have a biological father?',
+    defenderProfile: 'oracle',
+    challengerProfile: 'plain',
+    guardsText: '\n\nACTIVE DRIFT GUARDS:\n- DG-8: Joseph.',
+    conclusionsText: 'HELD CONCLUSIONS:\n- S-32: Sight 32.',
+    includeRev49SummaryTag: true,
+  });
+  const swapPrompts = buildInitSystemPrompts({
+    topic: 'Did Christ have a biological father?',
+    defenderProfile: 'plain',
+    challengerProfile: 'oracle',
+    guardsText: '\n\nACTIVE DRIFT GUARDS:\n- DG-8: Joseph.',
+    conclusionsText: 'HELD CONCLUSIONS:\n- S-32: Sight 32.',
+    includeRev49SummaryTag: true,
+  });
+  const objIdx = swapPrompts.csys.indexOf(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE);
+  const textAuthIdx = swapPrompts.csys.indexOf(REV50_TEXTAUTH);
+  const guardHoldIdx = swapPrompts.csys.indexOf('GUARD HOLD (binding on you as The Oracle');
+  assert.ok(objIdx > 0, 'ORACLE_CHAL_AGGRESSIVE_OBJECTIVE must appear in Oracle Challenger csys');
+  assert.ok(objIdx < textAuthIdx, 'ORACLE_CHAL_AGGRESSIVE_OBJECTIVE must precede REV50_TEXTAUTH');
+  assert.ok(objIdx < guardHoldIdx, 'ORACLE_CHAL_AGGRESSIVE_OBJECTIVE must precede REV50_GUARDHOLD');
+  assert.ok(!stdPrompts.dsys.includes(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE), 'Oracle Defender dsys must NOT contain ORACLE_CHAL_AGGRESSIVE_OBJECTIVE');
+  assert.ok(!stdPrompts.csys.includes(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE), 'Plain Challenger csys must NOT contain ORACLE_CHAL_AGGRESSIVE_OBJECTIVE');
+  assert.ok(!swapPrompts.dsys.includes(ORACLE_CHAL_AGGRESSIVE_OBJECTIVE), 'Plain Defender dsys must NOT contain ORACLE_CHAL_AGGRESSIVE_OBJECTIVE');
+  assert.ok(!/\bthe\s+(?:same\s+)?the\b/i.test(swapPrompts.csys), 'Oracle Challenger csys must keep 0 doubled articles');
+  assert.ok(!/\brounds\s+1\s+to\s+3\b/i.test(swapPrompts.csys), 'Oracle Challenger csys must keep 0 bare "rounds 1 to 3"');
+  assert.ok(REV50_GUARDHOLD.length > 0);
+
   // Plain Challenger C1..C4 & ALL Defender D1..D4 must NEVER receive any of these Oracle Challenger lines
   for (const rk of ['C1', 'C2', 'C3', 'C4'] as const) {
     const plain = buildRoundUserPrompt({ ...args, roundKey: rk, isOracle: false });
+    assert.ok(!plain.includes('AGGRESSIVE ROUND 1 OFFENSIVE STRIKE'));
+    assert.ok(!plain.includes('DECISIVE ROUND 2 OFFENSIVE STRIKE'));
     assert.ok(!plain.includes('FULL DECLARED-CHAIN COVERAGE'));
     assert.ok(!plain.includes('POSITIVE LAID ROWS OVER BARE ABSENCE'));
     assert.ok(!plain.includes('virgin-sign link'));
@@ -429,11 +470,13 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
   for (const rk of ['D1', 'D2', 'D3', 'D4'] as const) {
     for (const isO of [true, false]) {
       const def = buildRoundUserPrompt({ ...args, roundKey: rk, isOracle: isO });
+      assert.ok(!def.includes('AGGRESSIVE ROUND 1 OFFENSIVE STRIKE'));
+      assert.ok(!def.includes('DECISIVE ROUND 2 OFFENSIVE STRIKE'));
       assert.ok(!def.includes('FULL DECLARED-CHAIN COVERAGE'));
       assert.ok(!def.includes('POSITIVE LAID ROWS OVER BARE ABSENCE'));
     }
   }
-  for (const blk of [ORACLE_CHAL_C1_COACHING, ORACLE_CHAL_C2_COACHING, ORACLE_CHAL_C3_COACHING]) {
+  for (const blk of [ORACLE_CHAL_AGGRESSIVE_OBJECTIVE, ORACLE_CHAL_C1_COACHING, ORACLE_CHAL_C2_COACHING, ORACLE_CHAL_C3_COACHING]) {
     assert.ok(!/[\u2013\u2014]/.test(blk), 'No raw em/en dashes');
     assert.ok(!/\b(?:Sight\s+\d+|DG-\d+|S-\d+)\b/i.test(blk), 'No hardcoded sight/guard numbers');
   }
