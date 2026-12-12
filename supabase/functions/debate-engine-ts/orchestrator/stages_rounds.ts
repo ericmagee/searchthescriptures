@@ -246,6 +246,72 @@ export function isBookMatchingTagTestament(bookOrRef: string, strongNum: string)
 }
 
 /**
+ * Wave W v2/v3 (`BUG-TS19-6` / `WALL-15392 B4` + `DEF-WW2-1`): extracts verse groups bound to
+ * an inline `[L2]` Strong's tag on `PRESSED WITH:` lines (`<Book ch:v(-v2)> "<quote>" -- MEANS:
+ * ... -- [L2] <word> (<Strong>) | [L3] ...`). Single-verse groups (`len === 1`) bind directly
+ * inside `extractExplicitVersesForStrongTag`, while multi-verse range leads (`len > 1`, e.g.
+ * `Luke 1:34-35` or `Matthew 1:24-25`) are evaluated with logical OR across the range in
+ * `stageGrounding` so a valid Strong's tag standing in one verse of the range is never false-flagged.
+ */
+export function extractPressedWithL2VerseGroupsForStrongTag(
+  roundText: string,
+  strongNum: string,
+): string[][] {
+  const normSn = String(strongNum || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
+  const mParts = normSn.match(/^([GH])(\d+)$/);
+  if (!mParts) return [];
+  const snRe = new RegExp(`\\b${mParts[1]}0*${mParts[2]}\\b`, 'i');
+  const cleanedRoundText = stripStrongGlossParenRefs(String(roundText || ''));
+  const groups: string[][] = [];
+  const seenKeys = new Set<string>();
+
+  for (const ln of cleanedRoundText.split(/\r?\n/)) {
+    if (!snRe.test(ln)) continue;
+    const pwMeansMatch = ln.match(/^(.*?)(?:--|\u2014|\u2013)\s*MEANS\s*:/i);
+    if (!pwMeansMatch || !/\[L2\]/i.test(ln)) continue;
+    const contrastExcl = extractContrastExcludedVerseRefs(ln);
+    const filterContrast = (refs: string[]): string[] =>
+      contrastExcl.size === 0
+        ? refs
+        : refs.filter(
+            r => !contrastExcl.has(r.trim().replace(/^Psalm\b/i, 'Psalms').replace(/\s+/g, ' ').toLowerCase()),
+          );
+    const leadNoQuotes = pwMeansMatch[1]
+      .replace(/"[^"\n]*"/g, ' ')
+      .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+    const afterMeans = ln.slice(pwMeansMatch[0].length);
+    const l2SegM = afterMeans.match(/\[L2\]([\s\S]*?)(?=\||\[L[134]\]|PROVEN\s+IN\b|$)/i);
+    if (!l2SegM || !snRe.test(l2SegM[1])) continue;
+    const snSubclauses = l2SegM[1].split(';').filter(sc => snRe.test(sc));
+    const hasDirectBind = snSubclauses.some(sc => {
+      const unquotedSub = sc
+        .replace(/"[^"\n]*"/g, ' ')
+        .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+      const snPos = unquotedSub.search(snRe);
+      if (snPos < 0) return false;
+      const isContrastTag =
+        /\b(?:not|never|distinct\s+from|rather\s+than|instead\s+of|unlike|unused|absent)\b[^,.;\n]{0,40}$/i.test(
+          unquotedSub.slice(0, snPos),
+        ) || /^[^,;.\n]{0,40}\b(?:unused|not\s+used|absent)\b/i.test(unquotedSub.slice(snPos));
+      const hasInnerExplicitVerse =
+        /\b(?:at|in)\s+(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)*\.?\s+\d+:\d+/i.test(
+          unquotedSub,
+        );
+      return !isContrastTag && !hasInnerExplicitVerse;
+    });
+    if (!hasDirectBind) continue;
+    const leadRefs = filterContrast(extractScopedVerseKeys(leadNoQuotes, 4));
+    if (leadRefs.length === 0) continue;
+    const gKey = leadRefs.map(r => r.toLowerCase()).join('|');
+    if (seenKeys.has(gKey)) continue;
+    seenKeys.add(gKey);
+    groups.push(leadRefs);
+    if (groups.length >= 12) break;
+  }
+  return groups;
+}
+
+/**
  * Wave Q (`BUG-TS14-9`): extracts verses EXPLICITLY attributed to a Strong's tag (`sn`) via
  * `at <Verse(s)>` or `in <Verse(s)>` inside an unquoted single-tag clause (e.g., `CR4 L475`
  * `harah (H2029), at Ruth 4:13:` or `CR1 L333` `At Ruth 4:13, Genesis 21:2, ... is harah (H2029)`).
@@ -331,6 +397,20 @@ export function extractExplicitVersesForStrongTag(
     if (cur.trim()) parts.push(cur.trim());
     return parts.filter(Boolean);
   };
+
+  // Wave W v2/v3 (`BUG-TS19-6` / `DEF-WW2-1`): bind single-verse `PRESSED WITH:` inline `[L2]`
+  // leads directly (e.g. Run 19 `CR3 L242` `Luke 2:27` `G3962`). Multi-verse range leads
+  // (`leadRefs.length > 1`, e.g. `Luke 1:34-35`, `Matthew 1:24-25`) are checked via range-OR in
+  // `stageGrounding` so a valid Strong's tag in one verse of a range never triggers a false positive.
+  for (const grp of extractPressedWithL2VerseGroupsForStrongTag(cleanedRoundText, normSn)) {
+    if (grp.length !== 1) continue;
+    const r = grp[0];
+    if (!seen.has(r)) {
+      seen.add(r);
+      out.push(r);
+      if (out.length >= MAX_TAG_VERSES) return out;
+    }
+  }
 
   for (const ln of lines) {
     if (!snRe.test(ln)) continue;
@@ -1237,6 +1317,80 @@ export function harvestPressesWithMeans(cr3Text: string): HarvestedPressItem[] {
   return out;
 }
 
+/**
+ * Wave W v2 (`BUG-TS19-7`): extracts a clean, verbatim grant/concession/narrowing excerpt from a
+ * harvested round line before applying the 260-char cap:
+ * - When a single line carries multiple layer tags (`[L1]...[L2]...[L3]...[L4] I grant...`, Run 19
+ *   Sonnet `DR3`), isolates the layer segment carrying the grant trigger (`[L4]`) so `[L1]..[L3]`
+ *   never consume the budget and truncate the concession.
+ * - For long unlayered lines, anchors at the start of the sentence carrying the grant trigger.
+ * - Truncates cleanly at a sentence or word boundary (never mid-word like `"I grant it is flesh an"`).
+ */
+export function extractGrantExcerpt(cleanLine: string, maxLen = 260): string {
+  const raw = String(cleanLine || '').trim();
+  if (!raw) return '';
+  const stripQuotesForGrantCheck = (seg: string): string =>
+    seg
+      .replace(/\[\s*(?:CR|DR)[1-4]\s*\]\s*["\u201c][^\n]*["\u201d]/gi, ' ')
+      .replace(/"[^"\n]*"/g, ' ')
+      .replace(/\u201c[^\u201d\n]*\u201d/g, ' ');
+
+  let candidate = raw;
+  if (/\[L[1-4]\]/i.test(raw)) {
+    const layerSegs = raw
+      .split(/(?=\[L[1-4]\])/i)
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (layerSegs.length > 1) {
+      const matchedSeg = [...layerSegs]
+        .reverse()
+        .find(seg => GRANT_SENTENCE_RE.test(stripQuotesForGrantCheck(seg)));
+      if (matchedSeg) {
+        candidate = matchedSeg;
+      }
+    }
+  } else if (raw.length > maxLen) {
+    const stripped = stripQuotesForGrantCheck(raw);
+    const gm = stripped.match(GRANT_SENTENCE_RE);
+    if (gm && typeof gm.index === 'number') {
+      const rawIdx = raw.toLowerCase().indexOf(gm[0].toLowerCase());
+      if (rawIdx > Math.floor(maxLen * 0.45)) {
+        const before = raw.slice(0, rawIdx);
+        const sentSplit = Math.max(
+          before.lastIndexOf('. '),
+          before.lastIndexOf('! '),
+          before.lastIndexOf('? '),
+          before.lastIndexOf('; '),
+          before.lastIndexOf('| '),
+        );
+        const startAt = sentSplit >= 0 ? sentSplit + 2 : 0;
+        const anchored = raw.slice(startAt).trim();
+        if (anchored.length >= 16) candidate = anchored;
+      }
+    }
+  }
+
+  if (candidate.length <= maxLen) return candidate;
+  const head = candidate.slice(0, maxLen);
+  const minSentenceBreak = Math.floor(maxLen * 0.45);
+  let sentEnd = -1;
+  for (const m of head.matchAll(/[.!?](?=\s|$)/g)) {
+    if (typeof m.index === 'number' && m.index + 1 >= minSentenceBreak) {
+      sentEnd = m.index + 1;
+    }
+  }
+  if (sentEnd > 0) {
+    const sentSlice = head.slice(0, sentEnd).trim();
+    if (GRANT_SENTENCE_RE.test(stripQuotesForGrantCheck(sentSlice))) {
+      return sentSlice;
+    }
+  }
+  const nextCh = candidate[maxLen] || '';
+  if (!nextCh || /\s/.test(nextCh)) return head.trimEnd();
+  const lastWs = head.lastIndexOf(' ');
+  return lastWs >= Math.floor(maxLen * 0.35) ? head.slice(0, lastWs).trimEnd() : head.trimEnd();
+}
+
 export function harvestSideGrants(roundPairs: Array<[string, string | undefined]>): HarvestedGrantItem[] {
   // Wave T v3 (`BUG-TS17-6` / Claude `WALL-15323 F2 IN PART`): prioritize structural link-block
   // narrowings (`LINK N: CONCEDED|NARROWED TO`), `Limb dropped:` lines, and link-block grants
@@ -1293,10 +1447,11 @@ export function harvestSideGrants(roundPairs: Array<[string, string | undefined]
       ) {
         continue;
       }
-      const key = clean.toLowerCase().slice(0, 80);
+      const excerpt = extractGrantExcerpt(clean, 260);
+      const key = excerpt.toLowerCase().slice(0, 80);
       if (seen.has(key)) continue;
       seen.add(key);
-      const entry = { round: rd, text: clean.slice(0, 260) };
+      const entry = { round: rd, text: excerpt };
       if (!inAnswersSection || PRIORITY_GRANT_RE.test(clean)) {
         priorityItems.push(entry);
       } else {
@@ -1368,8 +1523,22 @@ export function checkC3Presses(
     const scopeText = sec ? sec.text : T;
     const probeWords = barNormWords(p.means).split(' ').filter(Boolean);
     const probeShort = probeWords.slice(0, Math.min(6, probeWords.length)).join(' ');
-    const locatePressInText = (hay: string): { idx: number; qEnd: number; text: string } | null => {
-      // Locate quoted or MEANS [CR3] mention inside `hay`
+    const locateByExplicitId = (hay: string): { idx: number; qEnd: number; text: string } | null => {
+      // Wave W (`BUG-TS19-4`) + `WALL-14679 (B)`: check explicit `MEANS [CR3] P<n>` anchor FIRST
+      // before fuzzy quote fallback so earlier inline prose quotes (e.g. Run 19 `challenger_r3.txt:L121`
+      // `"shall be called the Son of God"` 4 lines before `L125 MEANS [CR3] P25:`) never hijack `seg`
+      // and false-flag a fully answered press as `unanswered`.
+      const idEsc = String(p.id || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (idEsc) {
+        const idM = hay.match(new RegExp(`MEANS\\s*\\[\\s*CR3\\s*\\]\\s*(?:[-:]\\s*)?${idEsc}\\b`, 'i'));
+        if (idM && idM.index !== undefined) {
+          return { idx: idM.index, qEnd: idM.index + idM[0].length, text: hay };
+        }
+      }
+      return null;
+    };
+    const locateByFuzzyMeans = (hay: string): { idx: number; qEnd: number; text: string } | null => {
+      // Fallback: locate quoted or verbatim `p.means` mention inside `hay` when explicit `P<n>` is absent
       const quotes = [...hay.matchAll(/["\u201c]([^"\u201d\n]{8,})["\u201d]/g)].map(m => ({
         q: m[1],
         at: m.index ?? 0,
@@ -1382,20 +1551,16 @@ export function checkC3Presses(
       if (hitQ) return { idx: hitQ.at, qEnd: hitQ.end, text: hay };
       const subIdx = hay.toLowerCase().indexOf(p.means.toLowerCase().slice(0, 28));
       if (subIdx >= 0) return { idx: subIdx, qEnd: subIdx + Math.min(28, p.means.length), text: hay };
-      // WALL-14679 (B): explicit `MEANS [CR3] P<n>` anchor (e.g. consolidated P1..P48 answer block)
-      const idEsc = String(p.id || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      if (idEsc) {
-        const idM = hay.match(new RegExp(`MEANS\\s*\\[\\s*CR3\\s*\\]\\s*(?:[-:]\\s*)?${idEsc}\\b`, 'i'));
-        if (idM && idM.index !== undefined) {
-          return { idx: idM.index, qEnd: idM.index + idM[0].length, text: hay };
-        }
-      }
       return null;
     };
 
-    // Search LINK n section first; if absent (e.g. consolidated MEANS [CR3] P1..P48 block after LINK 6,
-    // WALL-14679 (B)), fall back cleanly to full round text `T`.
-    const found = locatePressInText(scopeText) || (sec ? locatePressInText(T) : null);
+    // Search explicit `MEANS [CR3] P<n>` in LINK n section first, then full round text `T`
+    // (consolidated P1..P48 block, WALL-14679 (B)), before falling back to fuzzy quote/substring match.
+    const found =
+      locateByExplicitId(scopeText) ||
+      (sec ? locateByExplicitId(T) : null) ||
+      locateByFuzzyMeans(scopeText) ||
+      (sec ? locateByFuzzyMeans(T) : null);
     if (!found) {
       missing.push(p.id);
       continue;
@@ -1489,7 +1654,20 @@ export function checkC4Grants(
     }
     const wq = barNormWords(q);
     const wt = barNormWords(g.text);
-    const same = wq.includes(wt) || (wt.includes(wq) && wq.split(' ').length >= 6);
+    // Wave W v2 (`BUG-TS19-7` backwards compatibility on stored pre-v0.32.0 transcripts):
+    // When `harvestSideGrants` now preserves the clean complete grant sentence (`"I grant that it names origin."`),
+    // a stored historical DR4 (e.g. Run 16 `G2`) that quoted a legacy 260-char mid-word slice ending in
+    // `"I grant that it names origi"` still matches strictly if `wq` ends with a >=16c prefix of `wt`
+    // missing <=8 trailing chars (while `inRound` still enforces 100% verbatim round grounding).
+    const legacyTailCutMatch = (() => {
+      if (wq.length < 24 || wt.length < 18) return false;
+      const minKeep = Math.max(16, wt.length - 8);
+      for (let cut = wt.length - 1; cut >= minKeep; cut--) {
+        if (wq.endsWith(wt.slice(0, cut))) return true;
+      }
+      return false;
+    })();
+    const same = wq.includes(wt) || (wt.includes(wq) && wq.split(' ').length >= 6) || legacyTailCutMatch;
     if (rounds) {
       const inRound = barNormWords(String(rounds[rk] || '')).includes(wq);
       if (!inRound) {
@@ -2916,7 +3094,10 @@ export function auditSynthesisChecksSK(
       let allMatched = true;
       for (let k = 1; k < segs.length; k++) {
         const nextPos = corpusLow.indexOf(segs[k], cursor);
-        if (nextPos < 0 || nextPos - cursor > 500) {
+        // Wave W (`BUG-TS19-2`): allow up to 1500 chars between ellipsis halves within the same
+        // side's answer block (e.g. Run 19 `CR2 L67..L69` 1,108c apart) while still requiring both
+        // halves verbatim in forward order on that side.
+        if (nextPos < 0 || nextPos - cursor > 1500) {
           allMatched = false;
           break;
         }
@@ -2927,8 +3108,21 @@ export function auditSynthesisChecksSK(
     }
     return false;
   };
+  // Wave W (`BUG-TS19-2`): allow intervening quantifiers (`the one challenger narrowing`), `flag(?:ged|s|ging)?`
+  // (`flagged the challenger's step`), and protect immediately-preceding possessive speaker introducers
+  // (`set against the defender's grant "..."`, `set against the challenger's press on the same row: "..."`,
+  // `, and the defender's answer, "..."`) via `directPossessiveSpeakerRe` BEFORE object stripping.
   const stripObjectSideRe =
-    /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|against|by|from|in|of|on|to)\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b|(?:(?:\b(?:that|which|when|where|as)\s+|\bthe\s+(?:exact\s+)?(?:lexeme|verse|point|text|opening|press|phrase|reading)\s+)(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))\s+(?:pressed|offered|raised|charged|cited|proposed)\b)/gi;
+    /\b(?:charged|press(?:ed|es|ing)?|challeng(?:ed|es|ing)?|listed|named|raised|cited|answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|flag(?:ged|s|ging)?|against|by|from|in|of|on|to)\s+(?:(?:the|each|every|all|both|one|two|three|four|five|six|seven|eight|nine|ten|\d+|its|his|her|their|that|this|those|these)\s+){0,3}(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b|(?:(?:\b(?:that|which|when|where|as)\s+|\bthe\s+(?:exact\s+)?(?:lexeme|verse|point|text|opening|press|phrase|reading)\s+)(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))\s+(?:pressed|offered|raised|charged|cited|proposed)\b)/gi;
+  const directPossessiveSpeakerRe =
+    /\b(defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)\s+(?:(?:own|kept|prior|close|opening|stated)\s+){0,2}(?:grant|press|answer|limit|words|statement|claim|reading|counter|withdrawal|reply|rebuttal|formulation|line|position|response|argument)(?:\s+(?:on\s+the\s+same\s+row|in\s+the\s+record|here|there|above|below|at\s+\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]))?\s*(?::|,|--|\u2014|\u2013)?\s*$/i;
+  // Wave W v2 (`DEF-WW1-1`): block both verb objects (`answered the defender's press:`) AND
+  // noun-phrase object prepositions (`answer/reply/response/rebuttal/counter/objection to/of/against
+  // the challenger's press:`) so `The defender's answer to the challenger's press: "<defender quote>"`
+  // falls through to `stripObjectSideRe` while `set against the challenger's press: "<challenger quote>"`
+  // remains protected.
+  const directPossessiveVerbBlockRe =
+    /\b(?:(?:answer(?:ed|s|ing)?|rebut(?:ted|s|ting)?|refut(?:ed|s|ting)?|flag(?:ged|s|ging)?|met|declin(?:ed|es|ing)?|reject(?:ed|s|ing)?|oppos(?:ed|es|ing)?|challeng(?:ed|es|ing)?|charg(?:ed|es|ing)?|address(?:ed|es|ing)?|counter(?:ed|s|ing)?)|(?:answer|reply|response|rebuttal|counter|objection|challenge|critique|rejoinder|refutation|case|argument|point)\s+(?:to|of|against|on|for))\s+(?:(?:the|each|every|all|both|one|two|same|that|this)\s+){0,3}$/i;
   const directRoundTagRe =
     /\[\s*(CR|DR)\s*[1-4]\b[^\]]*\]\s*(?:\([^)\n]{0,40}\)\s*)?(?::|--|\u2014|\u2013|,)?\s*$/i;
   const refLow = referenceCorpus ? normSynthQuote(referenceCorpus) : '';
@@ -2981,7 +3175,7 @@ export function auditSynthesisChecksSK(
     return out.length ? out : [{ start: 0, end: line.length, text: line }];
   };
   const stripObjectRoundTagRe =
-    /\b(?:against|rebut(?:ted|s|ting)?|answer(?:ed|s|ing)?|challeng(?:ed|es|ing)?|directed\s+against|targeting)\s+\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]/gi;
+    /\b(?:against|rebut(?:ted|s|ting)?|answer(?:ed|s|ing)?(?:\s+to)?|challeng(?:ed|es|ing)?|directed\s+against|targeting|took\s+each\s+of(?:\s+the)?(?:\s+(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?)?|each\s+of\s+(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?)\s+(?:(?:the|each|every|all|both|one|two|three|four|five|six|seven|eight|nine|ten|forty-eight|\d+|its|his|her|their|that|this|those|these)\s+){0,3}\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]/gi;
   // Wave Q (`BUG-TS14-3` / `SYN L22`): strip sentence-level charge tags (`Charged at [DR2]`,
   // `Pressed at [CR2]`, `Raised at [DR2]`) ONLY from sentence-wide `sentRoundTagSide` so Quote 1
   // inside `Charged at [DR2] ("...")` still inherits `[DR2]` locally while a trailing clause
@@ -3065,7 +3259,9 @@ export function auditSynthesisChecksSK(
       // mid-quote and invert `"` parity (Run 13 `SYN L51`).
       const unquotedBeforeInSent = beforeInSent.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
       const unquotedLocalClause =
-        unquotedBeforeInSent.split(/(?:\.\s+|;\s+|\|\s+|\[L[1-4]\])/).pop() || unquotedBeforeInSent;
+        unquotedBeforeInSent
+          .split(/(?:\.\s+|;\s+|\|\s+|\[L[1-4]\]|,\s+(?:and|while|whereas|but)\s+(?=(?:the\s+)?(?:defen(?:der|se)|challeng(?:er|e))(?:'s|\u2019s)?\b))/i)
+          .pop() || unquotedBeforeInSent;
       const beforeQuote = l.slice(Math.max(sent.start, qIdx - 140), qIdx);
       const afterQuote = l.slice(qEnd, Math.min(l.length, qEnd + 60));
       const localClause = beforeQuote.split(/(?:\.["\u201d]?\s+|;\s+|\|\s+|\[L[1-4]\])/).pop() || beforeQuote;
@@ -3075,11 +3271,20 @@ export function auditSynthesisChecksSK(
           quoteStartsWithVerseRefRe.test(q)) &&
         !speakerVerbRe.test(unquotedLocalClause);
       const directOwnerMatch = unquotedLocalClause.match(directRoundOwnerRe);
-      const directOwnerSide: 'DEFENDER' | 'CHALLENGER' | null = directOwnerMatch
+      let directOwnerSide: 'DEFENDER' | 'CHALLENGER' | null = directOwnerMatch
         ? /^defen/i.test(directOwnerMatch[1])
           ? 'DEFENDER'
           : 'CHALLENGER'
         : null;
+      if (!directOwnerSide) {
+        const possMatch = unquotedLocalClause.match(directPossessiveSpeakerRe);
+        if (possMatch && typeof possMatch.index === 'number') {
+          const beforePoss = unquotedLocalClause.slice(0, possMatch.index);
+          if (!directPossessiveVerbBlockRe.test(beforePoss)) {
+            directOwnerSide = /^defen/i.test(possMatch[1]) ? 'DEFENDER' : 'CHALLENGER';
+          }
+        }
+      }
       // Wave P (`BUG-TS13-4`) + Wave R (`BUG-TS15-9`): explicit inline round tag immediately following
       // the quote (e.g. `("the withholding...", [CR4])`, Run 13 `SYN L69`), excluding both `; [DR1] "..."`
       // (`SYN L12`) AND same-line `[DR3] (challenger): "..."` next-quote introductions (`SYN L70`).
@@ -4351,26 +4556,37 @@ export async function stageGrounding(
       // not left inside `COUNTED`.
       if (status === 'COUNTED' && owQueried) {
         const explicitVerses = extractExplicitVersesForStrongTag(txt, sn);
-        if (explicitVerses.length > 0) {
+        const multiVerseGroups = extractPressedWithL2VerseGroupsForStrongTag(txt, sn).filter(g => g.length > 1);
+        const verseHasStrong = (ev: string): boolean => {
+          const vk = normVerseKey(ev);
+          const bucket = owByVerse.get(vk);
+          const hasExact = Boolean(bucket && bucket.strongs.has(sn));
+          if (hasExact) return true;
+          if (lxTerm.length < 3 || !bucket) return false;
+          return [...bucket.lemmas].some(
+            ol =>
+              editDistLe1(ol, lxTerm) ||
+              (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)),
+          );
+        };
+        if (explicitVerses.length > 0 || multiVerseGroups.length > 0) {
           const missingExplicitVerses: string[] = [];
           for (const ev of explicitVerses) {
             const vk = normVerseKey(ev);
             if (!fetchedVerseKeys.has(vk)) continue;
-            const bucket = owByVerse.get(vk);
-            const hasExact = Boolean(bucket && bucket.strongs.has(sn));
-            const hasSkel =
-              !hasExact &&
-              lxTerm.length >= 3 &&
-              Boolean(
-                bucket &&
-                  [...bucket.lemmas].some(
-                    ol =>
-                      editDistLe1(ol, lxTerm) ||
-                      (consonantSkel(ol).length >= 3 && consonantSkel(ol) === consonantSkel(lxTerm)),
-                  ),
-              );
-            if (!hasExact && !hasSkel) {
+            if (!verseHasStrong(ev) && !missingExplicitVerses.includes(ev)) {
               missingExplicitVerses.push(ev);
+            }
+          }
+          // Wave W v3 (`DEF-WW2-1`): evaluate multi-verse `PRESSED WITH:` ranges (e.g. `Luke 1:34-35`,
+          // `Matthew 1:24-25`) with logical OR across the range -- COUNTED if `sn` stands in any
+          // verse of the range; NOT COUNTED only when every verse in the range is fetched and none carries `sn`.
+          for (const grp of multiVerseGroups) {
+            if (!grp.every(ev => fetchedVerseKeys.has(normVerseKey(ev)))) continue;
+            if (!grp.some(ev => verseHasStrong(ev))) {
+              for (const ev of grp) {
+                if (!missingExplicitVerses.includes(ev)) missingExplicitVerses.push(ev);
+              }
             }
           }
           if (missingExplicitVerses.length > 0) {

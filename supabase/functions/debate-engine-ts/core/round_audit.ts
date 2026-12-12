@@ -2786,7 +2786,7 @@ export function auditLayerFormTelemetry(roundText: unknown): LayerFormTelemetryR
   const lines = raw.split('\n');
   const l1StartRe = /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?\[L1\]/i;
   const otherLayerOrHeadRe =
-    /^\s*(?:#{1,6}\s+|(?:[-*\u2022]\s*)?(?:\*\*|__)?(?:ANSWER\s*:|LINK\s+(?:\d+|none)\b|\[L[234]\]|PRESSED\s+WITH\s*:|DECLARED\s+CHAIN\b|(?:CHALLENGER['\u2019]S\s+)?UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES\b))/i;
+    /^\s*(?:#{1,6}\s+|(?:[-*\u2022]\s*)?(?:\*\*|__)?(?:ANSWER\s*:|LINK\s+(?:\d+|none)\b|MEANS\s*\[(?:CR|DR)[1-4]\b[^\]]*\]|\[L[234]\]|PRESSED\s+WITH\s*:|DECLARED\s+CHAIN\b|(?:CHALLENGER['\u2019]S\s+)?UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES\b))/i;
 
   let totalL1 = 0;
   let multiVerseL1 = 0;
@@ -2823,7 +2823,9 @@ export function auditLayerFormTelemetry(roundText: unknown): LayerFormTelemetryR
           samples.push(`L${i + 1} stacked [L1]: ${tr.slice(0, 96)}`);
         }
       }
-      prevWasL1 = true;
+      // Wave W (`BUG-TS19-3`): a single-line `[L1] ... [L2] ... [L3] ... [L4]` row already
+      // transitions out of `[L1]` on the same line, so do not flag the next block's `[L1]` as stacked.
+      prevWasL1 = !/\[L[234]\]/i.test(ln);
       continue;
     }
 

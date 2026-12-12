@@ -804,6 +804,21 @@ export function formatDebateMarkdown(
   return [mdHead, agreementSec, sentSec, costSec].filter(Boolean).join('\n\n');
 }
 
+/**
+ * Wave W (`BUG-TS19-1`): checks whether a close-round (`D4`/`C4`) line grades or presses the
+ * opponent's links. Ordinary lowercase English prose (`"Governor and signet are not collapsed."`,
+ * Run 19 `defender_r4.txt:L215`) is NOT a standing grade; standing tokens (`SELF-SUPPORTED`,
+ * `PROP-DEPENDENT`, `COLLAPSED`) flag only when ALL-CAPS or paired with an explicit `STANDING:`
+ * label, while structural link-grading/verdict patterns remain case-insensitive.
+ */
+export function matchesCloseRoundGradingLine(line: string): boolean {
+  const s = String(line || '');
+  const structuralRe =
+    /\b(?:LINK\s+\d+\s+IS\s+BROKEN\b|CONCEDED\s+BY\s+(?:DEFENDER|CHALLENGER)\b|PRESSED\s+WITH\s*:|DEFENDER\s+CONCEDES\b|CHALLENGER\s+CONCEDES\b|LINK\s+\d+\s+FAILS\b|LINK\s+\d+\s+COLLAPSES\b|LINK\s+\d+\s+STANDS\b|VERDICT\s*:|RULING\s*:|UNSUPPORTED-L4\b|KEYSTONE\s*:|(?:(?:DEFENSE|CHALLENGE)\s+)?STANDING\s*:?\s*(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b)/i;
+  const upperStandingRe = /\b(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/;
+  return structuralRe.test(s) || upperStandingRe.test(s);
+}
+
 export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean, errMsg?: string): Record<string, unknown> {
   const tokens = buildDebateRowTokensPayload(cp.run_token, cp.call_costs);
   const date = String(cp.created_at || new Date().toISOString()).slice(0, 10);
@@ -859,10 +874,8 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
       `[AUDIT: QUESTION ROUND (ASK 588) -- ran=${String(cp.qr_result.ran)}; ${cp.qr_result.summary || 'none'}]`,
     );
   }
-  // Build Save Body audit lines (P1-7 + P1-S5-6):
+  // Build Save Body audit lines (P1-7 + P1-S5-6 + Wave W BUG-TS19-1):
   // (a) CLOSE-ROUND GRADING CHECK (D4/C4) -- 13-pattern C4P.press check
-  const c4pPressRe =
-    /\b(?:LINK\s+\d+\s+IS\s+BROKEN|CONCEDED\s+BY\s+(?:DEFENDER|CHALLENGER)|PRESSED\s+WITH\s*:|DEFENDER\s+CONCEDES|CHALLENGER\s+CONCEDES|LINK\s+\d+\s+FAILS|LINK\s+\d+\s+COLLAPSES|LINK\s+\d+\s+STANDS|VERDICT\s*:|RULING\s*:|UNSUPPORTED-L4|SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED|KEYSTONE\s*:)\b/i;
   for (const [sd, txt] of [
     ['D', cp.rounds.CR4 || ''],
     ['C', cp.rounds.DR4 || ''],
@@ -871,7 +884,7 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     const gradingHits = txt
       .split('\n')
       .map(l => l.trim())
-      .filter(l => c4pPressRe.test(l));
+      .filter(l => matchesCloseRoundGradingLine(l));
     auditLines.push(
       `[AUDIT v27: CLOSE-ROUND GRADING CHECK (${sd}4) -- STORED, computed once from every round; a TRIAL check: the ${sd === 'D' ? 'defender' : 'challenger'}'s close round holds ${gradingHits.length} sentence(s) that grade or press the ${sd === 'D' ? 'challenger' : 'defender'}'s links; each is marked DISREGARDED for the judges${gradingHits.length ? ': ' + gradingHits.slice(0, 3).map((x, i) => `(${i + 1}) "${x.replace(/[\[\]"]/g, '').slice(0, 120)}"`).join(' ') + '. REVIEW THIS ROW.]' : '.]'}`,
     );

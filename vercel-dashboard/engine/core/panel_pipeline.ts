@@ -1783,9 +1783,9 @@ export const STALE_TAIL_NO_SUBJECT_NEGATION_RE = /\b(?:no|nothing)\s+(?:[\w-]+\s
 /** Wave L Item 7: spelled-out UNEXHIBITED/CONCEDED grade count on a CHAIN MARK line. */
 export const STALE_TAIL_GRADE_COUNT_RE =
   /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)|(?:[a-z-]+\s+){0,2}(?:grades?|premises?|links?)\s+(?:are|is|were|was|remain|remains|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:UNEXHIBITED|CONCEDED))\b/i;
-/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute (including `Premises 2, 5, and 6 are counted`, `C1's unexhibited house assumption`, and `one pressed analogy is unanswered`). */
+/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`): singular/uncounted stale conceded-premise prose on a CHAIN MARK line whose side now has 0 conceded links after recompute (including `Premises 2, 5, and 6 are counted`, `C1's unexhibited house assumption`, `one pressed analogy is unanswered`, and `C1's house-fact and C2's borrowed step fail the count`). */
 export const STALE_TAIL_ZERO_CONCEDED_PROSE_RE =
-  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered)\b/i;
+  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count)\b/i;
 
 export interface ChangedAnswerCheckDelta {
   side: 'DEF' | 'CHAL';
@@ -1795,12 +1795,17 @@ export interface ChangedAnswerCheckDelta {
   delta_meets: number;
   /** Optional nearest same-side `ANSWER CHECK:` verses around this line for block-aware per-point routing. */
   neighbor_verses?: string[];
+  /** Wave W (`BUG-TS19-5`): explicit premise number tagged on the `ANSWER CHECK:` line (e.g. `[CR4, defender Premise 3]` -> `3`) for exact premise->link->point routing before verse heuristics. */
+  premise_num?: number | null;
+  /** Wave W (`BUG-TS19-5`): explicit link ID (`D<n>`/`C<n>`) tagged on the `ANSWER CHECK:` line, when present. */
+  link_id?: string | null;
 }
 
 /**
- * Wave Q (`BUG-TS14-2`): detects `ANSWER CHECK:` lines whose grade (`MEETS`/`MISSES`/`FAILS`)
- * changed between `beforeText` and `afterText` (e.g. after `E-ANS` send-back or Gate edits),
- * returning exact side + verse + `delta_meets` (`+1` / `-1`) + neighbor verses for Step `5c` tally sync.
+ * Wave Q (`BUG-TS14-2`) + Wave W (`BUG-TS19-5`): detects `ANSWER CHECK:` lines whose grade
+ * (`MEETS`/`MISSES`/`FAILS`) changed between `beforeText` and `afterText` (e.g. after `E-ANS`
+ * send-back or Gate edits), returning exact side + verse + `delta_meets` (`+1` / `-1`) +
+ * explicit `premise_num`/`link_id` (when tagged) + neighbor verses for Step `5c` tally sync.
  */
 export function collectChangedAnswerChecksBetweenTexts(
   beforeText: string,
@@ -1808,8 +1813,20 @@ export function collectChangedAnswerChecksBetweenTexts(
 ): ChangedAnswerCheckDelta[] {
   const parseLines = (
     txt: string,
-  ): Array<{ side: 'DEF' | 'CHAL'; verse: string; grade: 'MEETS' | 'MISSES' | 'FAILS' }> => {
-    const out: Array<{ side: 'DEF' | 'CHAL'; verse: string; grade: 'MEETS' | 'MISSES' | 'FAILS' }> = [];
+  ): Array<{
+    side: 'DEF' | 'CHAL';
+    verse: string;
+    grade: 'MEETS' | 'MISSES' | 'FAILS';
+    premise_num: number | null;
+    link_id: string | null;
+  }> => {
+    const out: Array<{
+      side: 'DEF' | 'CHAL';
+      verse: string;
+      grade: 'MEETS' | 'MISSES' | 'FAILS';
+      premise_num: number | null;
+      link_id: string | null;
+    }> = [];
     for (const rawL of String(txt || '').split('\n')) {
       const cl = rawL
         .replace(/[*_`]+/g, '')
@@ -1825,7 +1842,16 @@ export function collectChangedAnswerChecksBetweenTexts(
       const vm = cl.match(/^ANSWER\s+CHECK\s*:\s*(.+?)\s*(?:--|\u2014|\u2013)/i);
       const side: 'DEF' | 'CHAL' = /^CR/i.test(sm[1]) ? 'DEF' : 'CHAL';
       const grade = gm[1].toUpperCase() as 'MEETS' | 'MISSES' | 'FAILS';
-      out.push({ side, verse: (vm ? vm[1] : '').trim(), grade });
+      const headerPart = cl.split(/(?:--|\u2014|\u2013)\s*MEANS\s*:/i)[0] || sm[0];
+      const premM = headerPart.match(/\b(?:(defender|challenger)\s+)?Premise\s+(\d+)\b/i);
+      const premSideOk =
+        !premM ||
+        !premM[1] ||
+        (side === 'DEF' ? /^d/i.test(premM[1]) : /^c/i.test(premM[1]));
+      const premiseNum = premM && premSideOk ? Number(premM[2]) : null;
+      const linkM = headerPart.match(side === 'DEF' ? /\b(D\d+)\b/i : /\b(C\d+)\b/i);
+      const linkId = linkM ? linkM[1].toUpperCase() : null;
+      out.push({ side, verse: (vm ? vm[1] : '').trim(), grade, premise_num: premiseNum, link_id: linkId });
     }
     return out;
   };
@@ -1855,6 +1881,8 @@ export function collectChangedAnswerChecksBetweenTexts(
           new_grade: newG,
           delta_meets: deltaMeets,
           neighbor_verses: neighbors,
+          premise_num: aSide[i].premise_num ?? bSide[i].premise_num ?? null,
+          link_id: aSide[i].link_id ?? bSide[i].link_id ?? null,
         });
       }
     }
@@ -2604,7 +2632,7 @@ export function syncPostSendBackJudgmentLines(
         for (const cl of clauses) {
           if (!STALE_TAIL_ZERO_CONCEDED_PROSE_RE.test(cl)) continue;
           if (
-            /\b(?:not\s+(?:counted|unexhibited|conceded)|(?:no|zero|neither|none(?:\s+of)?)\b[^.;\n]{0,35}\b(?:counted|unexhibited|conceded))\b/i.test(
+            /\b(?:(?:not|never|no\s+longer)\s+(?:counted|unexhibited|conceded|fail(?:s|ed|ing)?\s+the\s+count)|(?:does|do|did)\s+not\s+fail\s+the\s+count|(?:no|zero|neither|none(?:\s+of)?)\b[^.;\n]{0,35}\b(?:counted|unexhibited|conceded|fail(?:s|ed)?\s+the\s+count))\b/i.test(
               cl,
             )
           ) {
@@ -2813,12 +2841,12 @@ export function syncPostSendBackJudgmentLines(
     const protectedLineRe =
       /^(?:(?:CHALLENGER\s+)?CONCEDED\s+LINKS|(?:DEFENSE|CHALLENGE)\s+STANDING|(?:[-\u2022]|\d+[.)])?\s*RULING\b|CLAIM\s*:|RECORD\s*:|RULE\s*:|APPLIED\b|CLAUSE\s*:|KEYSTONE\s*:|VERDICT\s*:|RESULT\s*:|\[AUDIT\b|CITATION\s+CHECK\s*:|TALLY\s+TOTAL\s*:|FINAL\s*:|POINTS\s+AT\s+ISSUE\b|ROUND\s+TALLY\b|(?:DEFENDER|CHALLENGER)\s*\|\s*(?:CR|DR)[1-4]\b)/i;
     const staleCountAssertionRe =
-      /\b(?:(?:is|are|was|were)\s+(?:separately\s+|independently\s+)?counted(?:\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP))?|counted\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP)|remained\s+unexhibited|remains?\s+unexhibited|is\s+unexhibited)\b/i;
+      /\b(?:(?:is|are|was|were)\s+(?:separately\s+|independently\s+)?counted(?:\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP))?|counted\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP)|remained\s+unexhibited|remains?\s+unexhibited|is\s+unexhibited|fail(?:s|ed)?\s+the\s+count)\b/i;
 
     const clauseSplitRe =
-      /(?:[.;]|--|\u2014|\u2013|\s+(?:but|while|whereas|although|though)\s+|\s+and\s+(?=(?:its|the|premise|link|[dc]\d+|that)\b))/i;
+      /(?:[.;]|--|\u2014|\u2013|\s+(?:but|while|whereas|even\s+though|although|though)\s+|\s+and\s+(?=(?:its|the|premise|link|[dc]\d+|that)\b))/i;
     const negatedCountRe =
-      /\b(?:not|never|no\s+longer|neither)\s+(?:separately\s+|independently\s+)?(?:counted|unexhibited)\b/i;
+      /\b(?:(?:not|never|no\s+longer|neither)\s+(?:separately\s+|independently\s+)?(?:counted|unexhibited|fail(?:s|ed|ing)?\s+the\s+count)|(?:does|do|did)\s+not\s+fail\s+the\s+count|(?:no|zero|neither|none(?:\s+of)?)\b[^.;\n]{0,35}\bfail(?:s|ed)?\s+the\s+count)\b/i;
 
     for (let idx = 0; idx < textLines.length; idx++) {
       const raw = textLines[idx];
@@ -3515,8 +3543,47 @@ export function syncPostSendBackJudgmentLines(
         const moveBonus = ent.pLineMoved ? 2 : 0;
         return { total: evidence + moveBonus, evidence, exact: vScore >= 10 };
       };
-      const remainingFlips: Array<{ fl: ChangedAnswerCheckDelta; neighbors: string[] }> = [];
+      // Wave W (`BUG-TS19-5`): Pass 0 routes `ANSWER CHECK:` flips that carry an explicit
+      // `link_id` or `premise_num` mapped via `defPremToLink`/`chalPremToLink` (e.g. Run 19
+      // `sol 1424` `[CR4, defender Premise 2]` -> `D6` -> `P6` and `[CR4, defender Premise 3]`
+      // -> `D5` -> `P5`) DIRECTLY to their exact `P<n>` entry BEFORE verse/neighbor heuristics
+      // so shared verses (`Luke 1:35`, `Matthew 1:18`) can never cross-contaminate adjacent points.
+      const resolveFlipTargetLink = (fl: ChangedAnswerCheckDelta): string | null => {
+        if (fl.link_id && /^[DC]\d+$/i.test(fl.link_id)) return fl.link_id.toUpperCase();
+        if (typeof fl.premise_num === 'number' && fl.premise_num > 0) {
+          const pMap = fl.side === 'DEF' ? defPremToLink : chalPremToLink;
+          const mappedNum = pMap.get(fl.premise_num);
+          if (typeof mappedNum === 'number' && mappedNum > 0) {
+            return `${fl.side === 'DEF' ? 'D' : 'C'}${mappedNum}`;
+          }
+        }
+        return null;
+      };
+      const pass0Rem: Array<{ fl: ChangedAnswerCheckDelta; neighbors: string[] }> = [];
       for (const item of enrichedFlips) {
+        const targetLink = resolveFlipTargetLink(item.fl);
+        if (targetLink) {
+          const exactLinkEntries = pEntries5c.filter(ent => {
+            if (!ent.pairKey) return false;
+            const parts = ent.pairKey.split(/\s+VS\s+/i).map(s => s.trim().toUpperCase());
+            if (!parts.includes(targetLink)) return false;
+            const cur = getPointSideCount(ent.lineIdx, item.fl.side);
+            return Boolean(cur && cur.t > 0 && cur.m + item.fl.delta_meets >= 0 && cur.m + item.fl.delta_meets <= cur.t);
+          });
+          if (exactLinkEntries.length === 1) {
+            const chosen = exactLinkEntries[0];
+            const cur = getPointSideCount(chosen.lineIdx, item.fl.side)!;
+            if (setPointSideCount(chosen.lineIdx, item.fl.side, cur.m + item.fl.delta_meets)) {
+              tallyChanged = true;
+            }
+            continue;
+          }
+        }
+        pass0Rem.push(item);
+      }
+
+      const remainingFlips: Array<{ fl: ChangedAnswerCheckDelta; neighbors: string[] }> = [];
+      for (const item of pass0Rem) {
         const scored = pEntries5c
           .map(ent => ({ ent, sc: scoreFlipForEntry(item.fl, item.neighbors, ent) }))
           .filter(x => x.sc.total >= 0 && x.sc.exact);
