@@ -628,6 +628,25 @@ test('WT-3 (BUG-TS17-3): disambiguateBarePremiseCardSide resolves parenthesized 
     'explicit challenger in CLAIM must prevent Defender CR3 answer match',
   );
 
+  // DEF-W1-1 (Claude W1 WALL-15337): bare Challenger Premise N CLAIM naming only "contradicts the defender's rows"
+  // (with no press/close round tag) must stay CHALLENGER (`defSignal = false`), while `([CR3])` / `(Mark 7:8, [CR3])`
+  // above still resolve cleanly to DEFENDER.
+  const chBareNoRoundTagCard = [
+    'RULING -- Premise 5 -- UNEXHIBITED',
+    "CLAIM: contradicts the defender's rows on the genealogy register.",
+    'NAMED BY: "the register gives no bridge for that step" (Matthew 1:16).',
+  ];
+  assert.equal(
+    disambiguateBarePremiseCardSide(chBareNoRoundTagCard, 0, 5, ['CHALLENGER']),
+    'CHALLENGER',
+    'DEF-W1-1: bare Challenger card mentioning "contradicts the defender\'s rows" with no press/close tag stays CHALLENGER',
+  );
+  assert.equal(
+    disambiguateBarePremiseCardSide(chBareNoRoundTagCard, 0, 5, ['DEFENDER'], null, true),
+    null,
+    'DEF-W1-1: bare card naming "contradicts the defender\'s rows" with no press/close tag must NOT emit positive DEFENDER signal',
+  );
+
   // End-to-end syncPostSendBackJudgmentLines: Challenger spares Premise 2 while Defender keeps Premise 2 -> bare qwen card MUST STAY UNEXHIBITED
   const postChSpares2 = [
     'CONCEDED LINKS: 1 -- Premise 2 (LINK 3): UNEXHIBITED.',

@@ -1644,14 +1644,12 @@ export function disambiguateBarePremiseCardSide(
       combined,
     ) &&
       !/\bdefender\b/i.test(combined));
-  const claimOnlyDef = /\bdefender(?:'s|\u2019s)?\b/i.test(cl) && !/\bchallenger(?:'s|\u2019s)?\b/i.test(cl);
-  const claimOnlyCh = /\bchallenger(?:'s|\u2019s)?\b/i.test(cl) && !/\bdefender(?:'s|\u2019s)?\b/i.test(cl);
   const hasDrPress = !hasChQuotedDr3Ans && /\bDR[1-3]\b/i.test(combined);
   const hasCrPress = !hasDefQuotedCr3Ans && /\bCR[1-3]\b/i.test(combined);
   const hasDefCloseAns = !pressedInCr && (/\bCR4\b/i.test(combined) || hasDefQuotedCr3Ans);
   const hasChCloseAns = !pressedInDr && (/\bDR4\b/i.test(combined) || hasChQuotedDr3Ans);
-  const defSignal = hasDrPress || hasDefCloseAns || (!hasCrPress && !hasChCloseAns && claimOnlyDef);
-  const chSignal = hasCrPress || hasChCloseAns || (!hasDrPress && !hasDefCloseAns && claimOnlyCh);
+  const defSignal = hasDrPress || hasDefCloseAns;
+  const chSignal = hasCrPress || hasChCloseAns;
   const isDef =
     cardSaysDef ||
     pressedInDr ||
