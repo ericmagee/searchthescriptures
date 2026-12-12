@@ -1355,3 +1355,16 @@ when ready relaunch debate
 ```text
 Be sure that you're coaching the challenger the same way that you coached the defender. You have to tell the challenger to also read the cite in full. Double check all of that brawl coaching to make sure that the challenger is doing the same things. 
 ```
+
+## 2026-12-12 06:55-06:58 CST | Wave Y v3 (`debate-engine-ts v0.34.0`) Standing Two-Team Mutual-Agreement Pre-Approval Deployment Notice (`audit 47356`, `WALL-15432..15434 MATCH`)
+*(Standing authority note: Wave Y v3 [`debate-engine-ts v0.34.0`, commit `307b341cddc1a7949bb1d8bdc838a4ccaad6ad38`, `dpl_HQuoPSAoKwyx1NgfUQo6b7ap18Bw`, `manifest_sha256_16 = ef5084b101aac26a`, `audit 47356`, `0` SQL/n8n/Sight/`panel_prompts.ts`/`C4_USER_TEMPLATE`/Plain `csys` changes] was deployed under the standing Two-Team Mutual-Agreement Pre-Approval of 2026-12-02 14:34-14:35 CST & 2026-12-09 13:52-13:54 CST [`operational_doc v152 §2`/`§32`] following AG `@grader #2971`/`#2979 PASS` and Claude One-Voice `WALL-15432 PASS, VALIDATED, AGREED TO PUBLISH`, with explicit operator notification in this thread at `06:58 CST`, verified by W4 fresh live readback `WALL-15434 MATCH`.)*
+
+## 2026-12-12 09:19:41 CST | Authorization to Launch Side-Swap Verification Live TS Run 22 (`ODV1-mxkkb5fp-xuk611q2`, Sonnet 5.5 Plain Defender vs. Meta Muse Spark 1.3 Debate Oracle Challenger, `odv1_launches id = 134`, `request_id = 2741`, `audit 47364`, `WALL-15439`)
+```text
+start next live run
+```
+
+## 2026-12-12 10:07:07 CST | Transcript Inspection Request After Live TS Run 22 Completion (`ODV1-mxkkb5fp-xuk611q2`, `audit 47366`, `WALL-15440`)
+```text
+check transcript 
+```
