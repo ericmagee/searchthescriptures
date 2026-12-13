@@ -293,41 +293,81 @@ export function normalizeFourLayerWhy(why: unknown): string {
 }
 
 /**
- * Splits a (normalized) four-layer Enforcer reason into its `[L1]`..`[L4]` segments. Segments are
- * separated by the next layer tag; a trailing `|` or `;` separator and surrounding spaces are trimmed.
+ * Splits a (normalized) four-layer Enforcer or judge reason into its `[L1]`..`[L4]` segments.
+ * Handles canonical order (`[L1]->[L2]->[L3]->[L4]`), arbitrary orderings (`[L1]->[L4]->[L3]`),
+ * and Commitment 13 leading-`[L4]` order (`DECIDES [L4]: ... -- FROM: [L1] ... | [L3] ...`)
+ * while distinguishing real layer block tags from inline prose back-references (e.g.
+ * `"The [L1] witness ... while [L3] ..."` or `"Comparing [L1] with [L3]"`) and stopping `[L1]`
+ * at pipe boundaries (`|` / `||`) so post-pipe explanation prose cannot bleed verses into `[L1]`
+ * (`Wave AD v1 / D1 / BUG-TS25-1A / DEF-WAD1-3`).
  */
 export function parseFourLayerWhy(why: unknown): FourLayerWhy {
   const s = normalizeFourLayerWhy(why);
   const out: FourLayerWhy = { l1: null, l2: [], l3: [], l4: null };
+  if (!s) return out;
   const tagRe = /\[L([1-4])\]/g;
-  const hits: Array<{ n: number; start: number; end: number }> = [];
+  const allHits: Array<{ n: number; start: number; end: number }> = [];
   let m: RegExpExecArray | null;
   while ((m = tagRe.exec(s)) !== null) {
-    hits.push({ n: Number(m[1]), start: m.index, end: m.index + m[0].length });
+    allHits.push({ n: Number(m[1]), start: m.index, end: m.index + m[0].length });
   }
+  const structuralBeforeRe = /(?:^|[\r\n|;:]|--|\u2014|\u2013|\bDECIDES|\bFROM\s*:?|\bGROUND\s*:?)\s*$/i;
+  const clauseCommaBeforeRe = /(?:,\s*(?:and\s+)?|\b(?:support|supports|supporting|ground|grounds|grounding)\s+)$/i;
+  const bookRefHeadRe = /^(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+/;
+  const quotedSoonRe = /^[^|\r\n]{0,80}["\u201c][^"\u201c\u201d]{3,}["\u201d]/;
+  const isBlockLayerTag = (h: { n: number; start: number; end: number }): boolean => {
+    const before = s.slice(0, h.start);
+    const after = s.slice(h.end).trimStart();
+    if (!after || /^[,.)\]]/.test(after)) return false;
+    if (structuralBeforeRe.test(before)) return true;
+    if (after.startsWith(':')) return true;
+    if (h.n === 1 || h.n === 3) {
+      return bookRefHeadRe.test(after) && (clauseCommaBeforeRe.test(before) || quotedSoonRe.test(after));
+    }
+    if (h.n === 2) {
+      return clauseCommaBeforeRe.test(before) || /^[^|\r\n]{0,60}\b[GH]\d{1,5}\b/i.test(after);
+    }
+    return !/\[L[1-4]\]\s*$/i.test(before) && !/\b(?:missing|lacks?|absent|no|without|requires?)\s*$/i.test(before);
+  };
+  const hits = allHits.filter(isBlockLayerTag);
+  const hasQuotedSpan = (seg: string): boolean =>
+    /["\u201c][^"\u201c\u201d]{3,}["\u201d]/.test(seg);
+  let leadingL4: string | null = null;
   for (let i = 0; i < hits.length; i++) {
     const h = hits[i];
-    if (h.n === 4 && out.l4 === null) {
-      // Once [L4] begins, preserve inline [L1]..[L3] back-references inside [L4] instead of
-      // truncating the inference sentence; only stop if another [L4] tag appears later.
-      const nextL4 = hits.slice(i + 1).find(x => x.n === 4);
-      const stop = nextL4 ? nextL4.start : s.length;
-      out.l4 = s
-        .slice(h.end, stop)
-        .replace(/^[\s:|;,-]+/, '')
-        .replace(/[\s|;,]+$/, '')
-        .trim();
-      break;
+    let stop = i + 1 < hits.length ? hits[i + 1].start : s.length;
+    if (h.n === 1) {
+      const pipeIdx = s.indexOf('|', h.end);
+      if (pipeIdx !== -1 && pipeIdx < stop) stop = pipeIdx;
     }
-    const stop = i + 1 < hits.length ? hits[i + 1].start : s.length;
-    const seg = s
-      .slice(h.end, stop)
+    const rawSeg = s.slice(h.end, stop);
+    const seg = (h.n === 4
+      ? rawSeg.replace(/\s*(?:--|\u2014|\u2013)\s*FROM\s*:?\s*$/i, '')
+      : rawSeg
+    )
       .replace(/^[\s:|;,-]+/, '')
       .replace(/[\s|;,]+$/, '')
       .trim();
-    if (h.n === 1 && out.l1 === null) out.l1 = seg;
-    else if (h.n === 2) out.l2.push(seg);
-    else if (h.n === 3) out.l3.push(seg);
+    if (!seg) continue;
+    if (h.n === 1) {
+      if (out.l1 === null) out.l1 = seg;
+      else if (!hasQuotedSpan(out.l1) && hasQuotedSpan(seg)) out.l1 = seg;
+    } else if (h.n === 2) {
+      out.l2.push(seg);
+    } else if (h.n === 3) {
+      out.l3.push(seg);
+    } else if (h.n === 4) {
+      const hasLaterEvidence =
+        out.l1 === null && hits.slice(i + 1).some(x => x.n === 1 || x.n === 2 || x.n === 3);
+      if (hasLaterEvidence) {
+        if (leadingL4 === null) leadingL4 = seg;
+      } else if (out.l4 === null) {
+        out.l4 = seg;
+      }
+    }
+  }
+  if (out.l4 === null && leadingL4 !== null) {
+    out.l4 = leadingL4;
   }
   return out;
 }

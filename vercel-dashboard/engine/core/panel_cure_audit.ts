@@ -2239,11 +2239,12 @@ const RULING_421_ABSENCE_RE =
   /\b(?:scripture,\s*read\s+precept\s+upon\s+precept,\s*does\s+not\s+give|the\s+quoted\s+(?:1611\s+)?rows,\s*read\s+together(?:\s+line\s+upon\s+line)?,\s*do\s+not\s+give)\b/i;
 
 const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = [
-  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+establish(?:es|ed|ing)?\b/i,
+  /^(?:the(?:se)?\s+(?:(?:quoted|cited|stated|named)\s+)?(?:rows?|verses?|passages?|texts?|witnesses?|scriptures?|lines?)|this\s+(?:(?:quoted|cited|stated|named)\s+)?(?:row|verse|passage|text|witness|scripture|line))\s+(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+(?:establish(?:es|ed|ing)?|defeat|refute)\b(?![\s\S]*\b(?:because|since|while|whereas|although|though|but|yet|distinguish|contrast|unlike|instead)\b)/i,
   /\bneither\b[^.;]{1,90}\bnor\b[^.;]{1,90}\bestablish(?:es|ed|ing)?\b/i,
   /\bwithout\s+(?:[^.;,]{0,60}\bor\s+)?(?:establishing|showing(?:\s+that)?|proving(?:\s+that)?|requiring)\b/i,
   /\bleav(?:e|es|ing)\s+room\s+for\b/i,
-  /\b(?:do(?:es)?\s+not|did\s+not)\s+(?:break|overturn|defeat|refute)\b/i,
+  /\b(?:fits?\s+both|both\s+(?:[a-z-]+\s+){0,3}fit(?:s)?)\b/i,
+  /\b(?:do(?:es)?\s+not|did\s+not)\s+(?:break|overturn)\b/i,
   /\b(?:do(?:es)?\s+not|did\s+not)\s+make\b[^.;]{1,80}\b(?:contradict|necessary|incompatible)\b/i,
   /\bshows?\s+no\s+(?:textual\s+)?(?:conflict|contradiction|exclusion|break)\b/i,
   /\b(?:none\s+of\s+[^.;]{1,40}\s+follows?|does\s+not\s+follow|do\s+not\s+follow|cannot\s+stand\s+because)\b/i,
@@ -2299,11 +2300,11 @@ export function isAdverseJudgeRewriteLine(line: string): boolean {
     .replace(/^\s*(?:[-\u2022>]\s*|\d+[.)]\s+)/, '')
     .trim();
   if (!clean || /^RETRACTED\b/i.test(clean)) return false;
-  if (/^D\d+\s+vs\.?\s+C\d+[^:\n]*:\s*(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b/i.test(clean)) return true;
+  if (/^D\d+\s+vs\.?\s+C\d+(?:\s*\([^)]*\))?[^:\n]*:\s*(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b/i.test(clean)) return true;
   if (/^FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:/i.test(clean)) return true;
   if (/^ANSWER\s+CHECK\s*:[\s\S]*?(?:--|\u2014)\s*(?:MISSES|FAILS)\b/i.test(clean)) return true;
-  if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:[^\n]*\bUNEXHIBITED\b/i.test(clean)) return true;
-  if (/^KEYSTONE\s*:\s*D\d+\b[^\n]*\b(?:BROKEN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i.test(clean)) return true;
+  if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*(?=\S)(?!0\b|NONE\b)[^\n]*\b(?:UNEXHIBITED|CONCEDED)\b/i.test(clean)) return true;
+  if (/^KEYSTONE\s*:\s*D\d+\b(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)?\s*(?:BROKEN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i.test(clean)) return true;
   if (/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(?:CHALLENGER\s+WINS|UNDERDETERMINED|BROKEN|PARTIAL)\b/i.test(clean)) return true;
   if (/^(?:DEFENSE|CHALLENGE(?:R)?)\s+STANDING\s*:\s*(?:PROP-DEPENDENT|COLLAPSED)\b/i.test(clean)) return true;
   if (/^WHICH\s+HOLDS\s*:\s*(?:DEFENDER|CHALLENGER)\b/i.test(clean)) return true;

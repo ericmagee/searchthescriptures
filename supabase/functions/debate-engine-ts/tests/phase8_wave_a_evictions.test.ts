@@ -780,6 +780,8 @@ async function main(): Promise<void> {
     const wa5Kjv = new Map<string, string>([
       ['isaiah 28:10', 'For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:'],
       ['malachi 3:6', 'For I am the LORD, I change not; therefore ye sons of Jacob are not consumed.'],
+      ['luke 1:34', 'Then said Mary unto the angel, How shall this be, seeing I know not a man?'],
+      ['luke 1:35', 'And the angel answered and said unto her, The Holy Ghost shall come upon thee, and the power of the Highest shall overshadow thee: therefore also that holy thing which shall be born of thee shall be called the Son of God.'],
     ]);
     const addWa5Why = (reply: string): string =>
       reply

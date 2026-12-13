@@ -603,7 +603,7 @@ export function buildGateUserPrompt(
     .map(x => {
       if (x.src === 'E-SCK' && x.text) return `ITEM ${x.gid} (SELF-CHECK; ${x.kind}):\n${x.text}`;
       const lns = x.lines && x.lines.length ? `\nYOUR LINE: ${x.lines.join(' / ')}` : '';
-      return `ITEM ${x.gid} (${x.kind}; ${x.src}):\nTHE ENGINE: ${x.why.slice(0, 900)}${lns}`;
+      return `ITEM ${x.gid} (${x.kind}; ${x.src}):\nTHE ENGINE: ${x.why}${lns}`;
     })
     .join('\n\n');
   return `${intro}\n\n${body}\n\n${form}${agreementTail}`;

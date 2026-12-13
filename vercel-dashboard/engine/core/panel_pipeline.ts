@@ -1258,7 +1258,22 @@ export interface EnforcerFourLayerSubstanceOptions {
   flaggedLine?: string;
 }
 
-const E4L_WORD_AT_ISSUE_RE = /\b[GH]\d{1,5}\b|[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]|\[L2\]/i;
+// Wave AD v1 (`BUG-TS25-3` + `DEF-WAD1-2`): 100% topic-neutral word-at-issue detector.
+// Requires `[L2]` on Hebrew Strong's (`H1..H99999`), Greek Strong's >= 31 (`G31..G99999`),
+// `G1..G30` with Strong's/lexical context or parenthetical gloss `G12 (...)`, Greek/Hebrew Unicode,
+// non-badge `[L2]`, or generic original-language lexical phrases -- NEVER on `LAYERS: [L1][L2][L3][L4]`
+// tally badges or bare Gate/Grant IDs like `in G3` (`G1..G30` without lexical context).
+const E4L_WORD_AT_ISSUE_RE =
+  /\bH[1-9]\d{0,4}\b|\bG(?:[3-9]\d|[1-9]\d{2,4})\b|\bG(?:[1-9]|[12]\d|30)\s*\(|\b(?:Strong'?s?|Hebrew|Greek|Aramaic|lexicon|gloss)\b[^.\n]{0,40}\bG(?:[1-9]|[12]\d|30)\b|\bG(?:[1-9]|[12]\d|30)\b[^.\n]{0,30}\b(?:Strong'?s?|Hebrew|Greek|Aramaic|lexicon|gloss)\b|[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]|\[L2\]|\b(?:meaning\s+of\s+the\s+word|original\s+(?:Hebrew|Greek|Aramaic)|(?:Hebrew|Greek|Aramaic)\s+(?:word|verb|noun|term|phrase|preposition)|lexicon\s+gloss|Strong'?s?\s+number)\b/i;
+
+function stripE4lLayerBadges(text: string): string {
+  return String(text || '')
+    .replace(/\bLAYERS\s*:\s*(?:\[L[1-4]\]\s*)+/gi, ' ')
+    .replace(
+      /\b(?:exhibits?|has|have|with|carry|carries)\s+\[L1\](?:\s*[,\/&]\s*|\s+and\s+)\[L2\](?:(?:\s*[,\/&]\s*|\s+and\s+)\[L[34]\])*/gi,
+      ' ',
+    );
+}
 
 /**
  * Unified fail-closed substantive four-layer validator (`WALL-15510/15511/15514`, Rulings 382/383 neutral):
@@ -1333,9 +1348,9 @@ export function checkEnforcerFourLayerSubstance(
   // [L2]: strictly validated whenever present, AND required whenever a Hebrew/Greek/Strong's word is pressed
   const nonEmptyL2 = layers.l2.filter(seg => Boolean(seg && seg.trim()));
   const wordAtIssue =
-    E4L_WORD_AT_ISSUE_RE.test(String(opts?.flaggedLine || '')) ||
-    E4L_WORD_AT_ISSUE_RE.test(String(layers.l1 || '')) ||
-    E4L_WORD_AT_ISSUE_RE.test(String(layers.l4 || ''));
+    E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(opts?.flaggedLine || ''))) ||
+    E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l1 || ''))) ||
+    E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l4 || '')));
   if (nonEmptyL2.length > 0) {
     if (!nonEmptyL2.some(seg => e4lCheckL2Segment(seg, rt))) {
       missing.push('[L2] cites no Strongs number or lexical term standing in the record');

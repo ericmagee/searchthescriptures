@@ -174,8 +174,8 @@ async function main(): Promise<void> {
   console.log('=== Phase 35: Wave AC v3 Four-Layer Enforcement & Run 24 Empirical Suite ===');
 
   // 1. SERVICE_VERSION and ENFORCER_FOUR_LAYER_RULES completeness
-  await runTest('1. SERVICE_VERSION is 0.39.0 and ENFORCER_FOUR_LAYER_RULES covers all 25 rules', () => {
-    assert(SERVICE_VERSION === '0.39.0', `Expected SERVICE_VERSION=0.39.0, got ${SERVICE_VERSION}`);
+  await runTest('1. SERVICE_VERSION is >= 0.39.0 (0.40.0) and ENFORCER_FOUR_LAYER_RULES covers all 25 rules', () => {
+    assert(SERVICE_VERSION === '0.40.0', `Expected SERVICE_VERSION=0.40.0, got ${SERVICE_VERSION}`);
     const required = [
       'E-ANS', 'E-COL', 'E-PREM', 'E-HOLD', 'E-RES', 'E-KEY', 'E-TALLY', 'E-REREAD',
       'E-SYN', 'E-ASSUME', 'E-PRESS', 'E-CLOSECON', 'K-S3',
@@ -187,8 +187,8 @@ async function main(): Promise<void> {
     }
   });
 
-  // 2. Run 24 Empirical 18 DISAGREE rows: exact 3/18 PASS (82348, 82349, 82438), 15/18 HOLD (incl. 82350)
-  await runTest('2. Run 24 empirical 18 DISAGREE rows: 3/18 PASS (82348/82349/82438) & 15/18 HOLD (incl. 82350)', () => {
+  // 2. Run 24 Empirical 18 DISAGREE rows: exact 6/18 PASS (82343/82348/82349/82434/82435/82438 after Wave AD D2 removed broad "does not establish" ban) & 12/18 HOLD (incl. 82350, 82352)
+  await runTest('2. Run 24 empirical 18 DISAGREE rows: 6/18 PASS & 12/18 HOLD (incl. 82350, 82352)', () => {
     const disagreeRows = fixture.rows.filter(
       r => r.response_line && /--\s*DISAGREE\b/i.test(r.response_line),
     );
@@ -210,10 +210,10 @@ async function main(): Promise<void> {
     }
     for (const ln of wrongIfLog) console.log(`    ${ln}`);
     assert(
-      JSON.stringify(passIds.sort((a, b) => a - b)) === JSON.stringify([82348, 82349, 82438]),
-      `Expected exact PASS set [82348, 82349, 82438], got ${JSON.stringify(passIds)}`,
+      JSON.stringify(passIds.sort((a, b) => a - b)) === JSON.stringify([82343, 82348, 82349, 82434, 82435, 82438]),
+      `Expected exact PASS set [82343, 82348, 82349, 82434, 82435, 82438], got ${JSON.stringify(passIds)}`,
     );
-    assert(holdIds.length === 15, `Expected 15 HOLD rows, got ${holdIds.length}`);
+    assert(holdIds.length === 12, `Expected 12 HOLD rows, got ${holdIds.length}`);
     assert(holdIds.includes(82350), 'Expected Run 24 row 82350 to HOLD via bar-restatement filter');
     assert(holdIds.includes(82352), 'Expected Run 24 row 82352 to HOLD');
   });
