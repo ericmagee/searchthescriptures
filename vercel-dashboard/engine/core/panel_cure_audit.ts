@@ -31,7 +31,7 @@ import {
   type KsuSentenceUnit,
 } from './cure.ts';
 export { computeEffectivePremiseDenominator, countVoidPremisesForSide } from './cure.ts';
-import { parseFourLayerWhy } from './enforcer_parse.ts';
+import { parseFourLayerWhy, type FourLayerWhy } from './enforcer_parse.ts';
 import { gateForcedCheck } from './gate.ts';
 import { __RL } from './rl.ts';
 import { auditL2VerseBinding, extractUnquotedLayerFooting } from './round_audit.ts';
@@ -2262,13 +2262,11 @@ const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = [
   /\b(?:draws?\s+on|rests?\s+on|stands?\s+on)\b[^.;]{1,85}\brather\s+than\s+on\s+(?:the\s+)?(?:conceded|withdrawn|dropped|abandoned|surrendered)\b/i,
   /\bsurvives?\s+(?:the\s+)?(?:(?:challenger(?:'s)?|defender(?:'s)?|defense(?:'s)?|challenge(?:'s)?|chain-breaking|proof|evidentiary|unbroken-chain)\s+){0,3}burden\b/i,
   /\b(?:can|may|could|still)\s+stand\s+alongside\b/i,
-  // Wave AE v6 (`WALL-15553` G1, 100% topic-neutral): hold "weigh ... alongside" (`82923`),
-  // "alongside the competing/rival readings" (`82884`), and concluding clauses that state ONLY
-  // grade/standing/count labels (`SPARED`, `SELF-SUPPORTED`/`PROP-DEPENDENT`/`COLLAPSED`, `c=N`,
-  // `KEYSTONE ... STANDS`, `RESULT ...`) with no scriptural step drawn (`83181`).
-  /\bweigh(?:s|ing)?\b[^.;]{1,90}\balongside\b/i,
+  // Wave AE v6/v7 (`WALL-15553` G1; `WALL-15555` H1, 100% topic-neutral): hold weighing one side's
+  // reading/appeal/position/claim alongside the other side's (`82923`, while allowing weighing verses/rows!),
+  // "alongside the competing/rival readings" (`82884`), and standalone grade-only conclusions.
+  /\bweigh(?:s|ing)?\s+(?:[a-z0-9'-]+\s+){0,4}(?:D\d+|C\d+|(?:the\s+)?defender(?:'s)?|(?:the\s+)?challenger(?:'s)?|(?:the\s+)?defense(?:'s)?|(?:the\s+)?challenge(?:'s)?|one\s+side(?:'s)?|both\s+sides?(?:'s)?|a\s+competing|rival)\b[^.;]{0,60}\b(?:reading|appeal|position|claim|view|account|interpretation|distinction|case|argument|limb)s?\b[^.;]{0,45}\balongside\s+(?:[a-z0-9'-]+\s+){0,4}(?:D\d+|C\d+|(?:the\s+)?defender(?:'s)?|(?:the\s+)?challenger(?:'s)?|(?:the\s+)?defense(?:'s)?|(?:the\s+)?challenge(?:'s)?|(?:the\s+)?other\s+side(?:'s)?|competing|rival)\b[^.;]{0,60}\b(?:reading|appeal|position|claim|view|account|interpretation|distinction|case|argument|limb)s?\b/i,
   /\balongside\s+(?:the\s+)?(?:competing|rival|opposing)\s+(?:readings?|accounts?|claims?|views?|positions?|interpretations?)\b/i,
-  /\b(?:so|therefore|thus|hence)\b[^.;]{0,120}\b(?:premises?\s+\d+(?:\s*(?:,|and|-)\s*\d+)*\s+(?:is|are)\s+spared|(?:the\s+)?(?:defense|challenge|challenger)?\s*standing\s+is\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)|(?:with\s+)?c\s*=\s*\d+)\b(?![^.;]*\b(?:because|since|contradicts?|excludes?|forbids?|refutes?|violates?)\b)/i,
   /\b(?:so|therefore|thus|hence)\b\s+(?:(?:KEYSTONE\s+D\d+\s+(?:STANDS|BROKEN)|RESULT\s+(?:is\s+)?(?:DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)|WHICH\s+HOLDS\s+(?:is\s+)?(?:DEFENDER|CHALLENGER))(?:\s+and\s+)?){1,3}\.?$/i,
   /\b(?:do(?:es)?\s+not|did\s+not)\s+(?:break|overturn)\b/i,
   /\b(?:do(?:es)?\s+not|did\s+not)\s+make\b[^.;]{1,80}\b(?:contradict|necessary|incompatible)\b/i,
@@ -2631,14 +2629,22 @@ export function checkL4TwoLayerFooting(
   };
 }
 
+// Wave AE v7 (`WALL-15555` H2): concluding clause declaring ONLY grade/standing/count labels
+// (`SPARED`, `SELF-SUPPORTED`/`PROP-DEPENDENT`/`COLLAPSED`, `c=N`). A bare `because`/`since`
+// alone NEVER lifts this hold; the clause after it must explicitly quote a non-stopword word
+// or phrase from the shown `[L1]`, `[L2]`, or `[L3]` layer.
+const L4_GRADE_ONLY_CONCLUSION_RE =
+  /\b(?:so|therefore|thus|hence)\b[^.;]{0,120}\b(?:premises?\s+\d+(?:\s*(?:,|and|-)\s*\d+)*\s+(?:is|are)\s+spared|(?:the\s+)?(?:defense|challenge|challenger)?\s*standing\s+is\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)|(?:with\s+)?c\s*=\s*\d+)\b/i;
+
 /**
- * Shared `[L4]` substance check (`WALL-15510` 3.2 item 2, Commitments 3/8/13):
+ * Shared `[L4]` substance check (`WALL-15510` 3.2 item 2, Commitments 3/8/13; `WALL-15555` H1/H2):
  * rejects bare bar-restating `[L4]` prose while preserving the lawful Ruling 421 / Commitment 8
  * absence form when `>= 2` speaking rows are exhibited and the absent fact is explicitly named.
  */
 export function checkSubstantiveL4Inference(
   l4Text: string,
   exhibitedVerseCount = 2,
+  layers?: FourLayerWhy | null,
 ): { ok: boolean; reason: string } {
   const s = String(l4Text || '')
     .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
@@ -2655,6 +2661,44 @@ export function checkSubstantiveL4Inference(
       ok: false,
       reason: '[L4] restates the evidentiary bar rather than proving a substantive inference from the layers',
     };
+  }
+  const gradeConcM = s.match(L4_GRADE_ONLY_CONCLUSION_RE);
+  if (gradeConcM) {
+    const tailStart = (gradeConcM.index ?? 0) + gradeConcM[0].length;
+    const tail = s.slice(tailStart);
+    const causeM = tail.match(/\b(?:because|since)\s+((?:"[^"\n]*"|(?<![A-Za-z])'[^'\n]*'(?![A-Za-z])|[^.;])+)/i);
+    let liftedByQuotedLayer = false;
+    if (causeM && layers) {
+      const afterCause = causeM[1];
+      const causeQuotes = [
+        ...afterCause.matchAll(/"([^"\n]{2,}?)"/g),
+        ...afterCause.matchAll(/(?<![A-Za-z])'([^'\n]{2,}?)'(?![A-Za-z])/g),
+      ].map(m => m[1].trim());
+      if (causeQuotes.length > 0) {
+        const l1Q = l4ExtractQuotes(String(layers.l1 || ''));
+        const l3Q = (layers.l3 || []).flatMap(l4ExtractQuotes);
+        const l2Gloss = (layers.l2 || [])
+          .join(' ; ')
+          .replace(L4_CANON_REF_RE, ' ')
+          .replace(L4_CANON_BOOK_WORD_RE, ' ');
+        const layerPoolNorm =
+          ' ' +
+          [...l1Q, ...l3Q, l2Gloss]
+            .map(seg => l4PhraseTokens(seg).join(' '))
+            .filter(Boolean)
+            .join(' | ') +
+          ' ';
+        if (l4QuotedWordsMatchSource(causeQuotes, layerPoolNorm)) {
+          liftedByQuotedLayer = true;
+        }
+      }
+    }
+    if (!liftedByQuotedLayer) {
+      return {
+        ok: false,
+        reason: '[L4] restates the evidentiary bar rather than proving a substantive inference from the layers',
+      };
+    }
   }
   if (RULING_421_ABSENCE_RE.test(s)) {
     const afterGive = (s.split(/\bdo(?:es)?\s+not\s+give\b/i)[1] || '').trim();
@@ -2735,11 +2779,11 @@ function layL4Ok(line: string): { ok: boolean; why?: string } {
   const l1Refs = layTags(s, 1);
   const l3Refs = layTags(s, 3);
   const exhibitedCount = new Set([...l1Refs, ...l3Refs]).size;
-  const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount);
+  const parsed = parseFourLayerWhy(s);
+  const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount, parsed);
   if (!sub.ok) return { ok: false, why: sub.reason };
   // Wave AE v3 (`WALL-15548` Item 1): verify `[L4]` actually draws on >= 2 shown lower layers
   // when `[L1]` and `[L3]` segments are present on the line.
-  const parsed = parseFourLayerWhy(s);
   const l4Combined = parsed.l4Blocks && parsed.l4Blocks.length > 0 ? parsed.l4Blocks.join(' ') : l4Text;
   if (parsed.l1 && parsed.l3.length > 0) {
     const twoLayer = checkL4TwoLayerFooting(l4Combined, {

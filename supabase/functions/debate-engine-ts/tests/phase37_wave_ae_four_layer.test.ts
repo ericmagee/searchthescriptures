@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { SERVICE_VERSION } from '../core/contracts.ts';
 import { parseFourLayerWhy } from '../core/enforcer_parse.ts';
-import { gateEvaluateReply, type GateItemSpec } from '../core/gate.ts';
+import { eLayGateCure2024, gateEvaluateReply, type GateItemSpec } from '../core/gate.ts';
 import {
   checkL4TwoLayerFooting,
   checkSubstantiveL4Inference,
@@ -98,7 +98,7 @@ async function main(): Promise<void> {
     console.log(`  PASS: ${name}`);
   };
 
-  console.log('=== Phase 37: Wave AE v6 (v0.41.0) WALL-15548 + WALL-15551 (F1..F8) + WALL-15553 (G1) Four-Layer Suite ===');
+  console.log('=== Phase 37: Wave AE v8 (v0.41.0) WALL-15548 + WALL-15551 (F1..F8) + WALL-15553 (G1) + WALL-15555 (H1/H2) + DEF-WAE7-1/2 Suite ===');
 
   // 1. Version & fixture integrity
   await runTest('1. SERVICE_VERSION is 0.41.0 and wall15548_replay_rows.json holds all 44 verbatim rows', () => {
@@ -594,6 +594,9 @@ async function main(): Promise<void> {
       "The timing inference assumes the very sense it needs to decide alongside the competing readings.",
       "The loins comparison supports descent across generations, so premise 6 is spared and the standing is SELF-SUPPORTED with c=0.",
       "The cited witnesses support the lineage limb, therefore KEYSTONE D6 STANDS and RESULT is DEFENDER WINS.",
+      // WALL-15555 H2 probes: bare `because` without quoted [L1]/[L2]/[L3] words MUST HOLD!
+      "Mary's bearing supplies the maternal limb, so premise 6 is spared because the defender says so.",
+      "Mary's bearing supplies the maternal limb, so premise 6 is spared because Mary bore the child.",
     ];
     for (const s of blockedSamples) {
       const r = checkSubstantiveL4Inference(s, 2);
@@ -617,11 +620,100 @@ async function main(): Promise<void> {
       'Matthew 1:20 and Luke 1:35 name the Holy Ghost, and both passages affirm the child is anointed rather than removing the husband.',
       'The full answer joins Davidic flesh in Paul to Mary bearing the child and uses remote loins to explain how those descriptions fit together.',
       'Scripture, read precept upon precept, does not give a maternal tribe for Mary when Numbers 1:18 and Luke 2:4 are read together.',
+      // WALL-15555 H1 probes: weighing VERSES/ROWS alongside one another MUST PASS!
+      'Weighing Matthew 1:20 "for that which is conceived in her is of the Holy Ghost" alongside Matthew 1:18 "before they came together" shows the child was found of the Holy Ghost before any coming together.',
+      "When we weigh Numbers 1:18 'by the house of their fathers' alongside Luke 2:4 'of the house and lineage of David', the pedigree runs through the father, so the defender link breaks.",
     ];
     for (const s of allowedPositive) {
       const r = checkSubstantiveL4Inference(s, 2);
       assert(r.ok, `Expected valid substantive [L4] to PASS: "${s}" -> got: ${r.reason}`);
     }
+
+    // WALL-15555 H2 end-to-end probes with full [L1]/[L3] layers:
+    // Both bare `because` probes HOLD even with real layers; quoting a genuine [L1]/[L3] word after `because` PASSES!
+    const h2Layers = parseFourLayerWhy(
+      '[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] placeholder',
+    );
+    for (const h2Bad of [
+      "Mary's bearing supplies the maternal limb, so premise 6 is spared because the defender says so.",
+      "Mary's bearing supplies the maternal limb, so premise 6 is spared because Mary bore the child.",
+      'Mary\'s bearing supplies the maternal limb, so premise 6 is spared because "the" appears in the text.',
+    ]) {
+      const rBad = checkSubstantiveL4Inference(h2Bad, 2, h2Layers);
+      assert(!rBad.ok, `WALL-15555 H2: bare/stopword because MUST HOLD: "${h2Bad}"`);
+      console.log(`    REPLAY H2 HOLD: "${h2Bad.slice(0, 80)}..." -> HOLD`);
+    }
+    const h2Good =
+      'The loins comparison supports descent across generations, so premise 6 is spared because Romans 1:3 states "made of the seed of David according to the flesh" and Acts 2:30 states "of the fruit of his loins".';
+    const rH2Good = checkSubstantiveL4Inference(h2Good, 2, h2Layers);
+    assert(rH2Good.ok, `WALL-15555 H2 positive control (quoted [L1]/[L3] words after because) MUST PASS, got: ${rH2Good.reason}`);
+    console.log(`    REPLAY H2 PASS (quoted layer words after because): PASS`);
+
+    // DEF-WAE7-2: Verbatim KJV quotes containing `;` or `.` inside quotes after `because` MUST STAY INTACT and PASS,
+    // while an apostrophe possessive (`Mary's`) before an unquoted `.` MUST NOT bleed into a later sentence's quote!
+    const h2SemiLayers = parseFourLayerWhy(
+      '[L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L2] G4690 sperma (seed, offspring) | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh;" | [L4] placeholder',
+    );
+    const h2SemiGood =
+      'The loins comparison supports descent across generations, so premise 6 is spared because Romans 1:3 states "made of the seed of David according to the flesh;" and Acts 2:30 states "of the fruit of his loins, according to the flesh;".';
+    const rH2Semi = checkSubstantiveL4Inference(h2SemiGood, 2, h2SemiLayers);
+    assert(rH2Semi.ok, `DEF-WAE7-2: verbatim KJV quote containing ';' after because MUST PASS, got: ${rH2Semi.reason}`);
+    const h2DotLayers = parseFourLayerWhy(
+      '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." | [L3] Matthew 1:18 "before they came together," | [L4] placeholder',
+    );
+    const h2DotGood =
+      'The conception texts govern the parentage claim, so premise 6 is spared because Matthew 1:20 states "for that which is conceived in her is of the Holy Ghost." and Matthew 1:18 states "before they came together,".';
+    const rH2Dot = checkSubstantiveL4Inference(h2DotGood, 2, h2DotLayers);
+    assert(rH2Dot.ok, `DEF-WAE7-2: verbatim KJV quote containing '.' after because MUST PASS, got: ${rH2Dot.reason}`);
+    const h2PossessiveBleed =
+      'The loins comparison supports descent across generations, so premise 6 is spared because Mary\'s claim holds. Joseph\'s verse mentions "seed of David".';
+    const rH2Poss = checkSubstantiveL4Inference(h2PossessiveBleed, 2, h2SemiLayers);
+    assert(!rH2Poss.ok, `DEF-WAE7-2: bare possessive before unquoted '.' MUST NOT bleed into next sentence quote`);
+    console.log(`    REPLAY DEF-WAE7-2 (KJV ';' and '.' inside quotes PASS; possessive bleed HOLD): PASS`);
+
+    // DEF-WAE7-1: eLayGateCure2024 (core/gate.ts gateLayCheckL4) MUST pass layers to checkSubstantiveL4Inference
+    // so the H2 positive control (with KJV ';') CURES, while bare-because H2 probes stay HELD!
+    const h2GateKjv = new Map<string, string>([
+      [
+        'romans 1:3',
+        'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;',
+      ],
+      [
+        'acts 2:30',
+        'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;',
+      ],
+    ]);
+    const h2GateItem = {
+      gid: 'G-H2',
+      key: 'D6 vs C6',
+      lines: ['D6 vs C6: LINK BROKEN'],
+      lay: { kind: 'ADVERSE-COL' },
+    };
+    const h2GateGoodAns = {
+      id: 'G-H2',
+      ans: 'CHANGE TO' as const,
+      to: 'D6 vs C6: LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L2] G4690 sperma (seed, offspring) | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh;" | [L4] The loins comparison supports descent across generations, so premise 6 is spared because Romans 1:3 states "made of the seed of David according to the flesh;" and Acts 2:30 states "of the fruit of his loins, according to the flesh;".',
+      why: '',
+    };
+    const rGateGood = eLayGateCure2024(h2GateItem, h2GateGoodAns, { kjvMap: h2GateKjv });
+    assert(rGateGood.cured, `DEF-WAE7-1: eLayGateCure2024 MUST CURE valid H2 positive control, got: ${rGateGood.why}`);
+    for (const badL4 of [
+      "Mary's bearing supplies the maternal limb, so premise 6 is spared because the defender says so.",
+      "Mary's bearing supplies the maternal limb, so premise 6 is spared because Mary bore the child.",
+    ]) {
+      const rGateBad = eLayGateCure2024(
+        h2GateItem,
+        {
+          id: 'G-H2',
+          ans: 'CHANGE TO',
+          to: `D6 vs C6: LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L2] G4690 sperma (seed, offspring) | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh;" | [L4] ${badL4}`,
+          why: '',
+        },
+        { kjvMap: h2GateKjv },
+      );
+      assert(!rGateBad.cured, `DEF-WAE7-1: eLayGateCure2024 MUST HOLD bare-because H2 probe: "${badL4}"`);
+    }
+    console.log(`    REPLAY DEF-WAE7-1 (eLayGateCure2024 H2 positive CURE + bare-because HOLD): PASS`);
 
     // 6d. Item 1 + WALL-15551 F4 unit controls: W4 bare-ref attack MUST yield 0 linked layers (HOLD);
     //     word-grounded 2-layer ([L1]+[L3], [L2]+[L3]) PASS; 0-layer & 1-layer HOLD; invalid [L2] cannot count!
@@ -673,7 +765,7 @@ async function main(): Promise<void> {
     );
   });
 
-  console.log(`\n=== Phase 37 Wave AE v6 Suite: ${passed}/${passed} PASS ===`);
+  console.log(`\n=== Phase 37 Wave AE v8 Suite: ${passed}/${passed} PASS ===`);
 }
 
 main().catch(err => {

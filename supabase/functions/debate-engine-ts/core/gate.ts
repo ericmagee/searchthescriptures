@@ -19,6 +19,7 @@ import {
   type ParsedReplyEntry,
   type SendBackItemSpec,
 } from './sendback.ts';
+import { parseFourLayerWhy } from './enforcer_parse.ts';
 import { checkSubstantiveL4Inference, isSubstantiveJudgeRewriteLine } from './panel_cure_audit.ts';
 
 export interface KjvVerseRow {
@@ -1766,7 +1767,7 @@ function gateLayCheckL4(line: string): { ok: boolean; why?: string } {
   const m = dec || s.match(/[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
   const l4Text = m ? m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim() : '';
   if (!l4Text) return { ok: false, why: 'no [L4] step' };
-  const sub = checkSubstantiveL4Inference(l4Text, 2);
+  const sub = checkSubstantiveL4Inference(l4Text, 2, parseFourLayerWhy(s));
   return sub.ok ? { ok: true } : { ok: false, why: sub.reason };
 }
 

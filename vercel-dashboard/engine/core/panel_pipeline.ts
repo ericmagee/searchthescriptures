@@ -1414,16 +1414,16 @@ export function checkEnforcerFourLayerSubstance(
   // `>= 2` distinct shown lower layers among `[L1]`, `[L2]` (when shown & valid), and `[L3]`.
   const exhibitedCount = l1Keys.size + matchedL3Keys.size;
   const l4Primary = String(layers.l4 || '');
-  const l4Sub = checkSubstantiveL4Inference(l4Primary, exhibitedCount);
+  const l4Sub = checkSubstantiveL4Inference(l4Primary, exhibitedCount, layers);
   if (!l4Sub.ok) {
     missing.push(l4Sub.reason);
   } else {
     const l4Blocks = layers.l4Blocks && layers.l4Blocks.length > 0 ? layers.l4Blocks : [l4Primary];
     const barFailOther = l4Blocks.find(
-      blk => blk !== l4Primary && !checkSubstantiveL4Inference(blk, exhibitedCount).ok,
+      blk => blk !== l4Primary && !checkSubstantiveL4Inference(blk, exhibitedCount, layers).ok,
     );
     if (barFailOther) {
-      missing.push(checkSubstantiveL4Inference(barFailOther, exhibitedCount).reason);
+      missing.push(checkSubstantiveL4Inference(barFailOther, exhibitedCount, layers).reason);
     } else if (l1Keys.size > 0 && verifiedL3Segs.length > 0) {
       const twoLayer = checkL4TwoLayerFooting(l4Blocks.join(' '), {
         l1: layers.l1,
