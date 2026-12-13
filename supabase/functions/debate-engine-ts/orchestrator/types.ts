@@ -614,8 +614,6 @@ export interface DbTransport {
   searchKjvVersesByBookPatterns?(queries: Array<{ book: string; pattern: string }>): Promise<VerseRow[]>;
   readOriginalWords?(refs: VerseRef[]): Promise<Array<Record<string, unknown>>>;
   readLexiconWords?(strongs: string[]): Promise<Array<Record<string, unknown>>>;
-  /** Wave AC (`v0.38.0`, `WALL-15495..15498` `E2`): read distinct lowercase KJV renderings per Strong's tag from `public.kjv_word_map` (exact + `+`-compound tags). */
-  readKjvWordMapByStrongs?(strongs: string[]): Promise<Record<string, string[]>>;
   readStrongCounts?(strongs: string[]): Promise<Array<Record<string, unknown>>>;
   readSightLinks?(ids: number[], limit?: number): Promise<Array<Record<string, unknown>>>;
   readModelPrices?(): Promise<Array<Record<string, unknown>>>;

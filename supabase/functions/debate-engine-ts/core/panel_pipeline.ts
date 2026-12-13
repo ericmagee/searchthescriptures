@@ -81,8 +81,10 @@ import {
   applyCureReplyEdits,
   auditPostRecomputeContradictions,
   checkStandingCountSync,
+  checkSubstantiveL4Inference,
   expectedStandingForCount,
   extractCountedPremiseNumsFromLine,
+  isAdverseJudgeRewriteLine,
   parsePremiseToLinkMap,
   runDeterministicCureAudit,
   runRechk2024,
@@ -360,6 +362,7 @@ export function runPanelPayloadsForSeat(
           r398: true,
           line: h.line,
           why: `UNPROVEN press (${h.verse_key}) graded ${h.grade} instead of UNPROVEN (ruling 398)`,
+          four_layer_ok: false,
         });
       }
     }
@@ -430,8 +433,6 @@ export function runCureEvaluate(
   opts?: {
     sentenceUnits?: KsuSentenceUnit[] | null;
     kjvMap?: Map<string, string> | Record<string, string> | null;
-    kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null;
-    originalWords?: Array<{ book?: string; chapter?: number; verse?: number; strongs_number?: string | null }> | null;
   },
 ): CureEvaluateResult {
   const filtered = filterCurePromptItems(outcome.drv_items, flags.cure_trial_resend);
@@ -472,6 +473,7 @@ export function runCureEvaluate(
   });
 
   const replyLines = reply.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
+  const cureRoundsText = rounds ? Object.values(rounds).filter(Boolean).join('\n\n') : '';
   const graded = filtered.allItems.map((it, idx) => {
     const sub = substance.items[idx];
     if (!sub) return it;
@@ -524,30 +526,53 @@ export function runCureEvaluate(
         respLine = retractLine;
       }
     }
-    // Wave AC (`WALL-15498 E4a`): when `kjvMap` + rounds are supplied, any judge Cure `CHANGE TO` /
-    // `RESTATED` reply that asserts an adverse grade (`LINK BROKEN`, `FORCED`, `MISSES`, `FAILS`,
-    // `UNEXHIBITED`) MUST satisfy substantive four-layer proof (rejecting ungrounded/bar-restating rewrites).
-    const cureRoundsText = rounds ? Object.values(rounds).filter(Boolean).join('\n\n') : '';
-    if (
-      status === 'CURED' &&
-      respLine &&
-      !/\bRETRACT(?:ED)?\b/i.test(respLine) &&
-      opts?.kjvMap &&
-      cureRoundsText.trim() &&
-      /\b(?:CHANGE\s+TO|RESTATED|CORRECTED)\b/i.test(respLine) &&
-      /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|FORCED(?:\s*\(|:)|--\s*(?:MISSES|FAILS)\b|UNEXHIBITED)\b/i.test(
-        respLine,
-      )
-    ) {
-      const e4aCure = checkEnforcerFourLayerSubstance(respLine, 'E-COL', cureRoundsText, opts.kjvMap, {
-        verdict: 'JUDGE_REPLY',
-        flaggedLine: String(it.line || respLine),
-        kjvWordMap: opts.kjvWordMap || null,
-        originalWords: opts.originalWords || null,
-      });
-      if (!e4aCure.ok) {
-        status = 'UNCURED';
-        why = `E4a Cure adverse CHANGE TO lacks substantive four-layer proof: ${e4aCure.missing.join('; ')}`;
+    // Wave AC v3.1 (`DEF-WAC3-3`, `WALL-15510/15514`): ALL adverse Cure rewrites (whether prefixed
+    // with `CHANGE TO:`, `RESTATED:`, `CORRECTED:`, or written directly -- even when
+    // `evaluateCureReplySubstance` leaves `sub.response_line` null as on `K-G7`) MUST carry
+    // substantive four-layer proof when hydrated `kjvMap` and debate rounds are available.
+    let rejectedByE4l = false;
+    let e4lMatchedRawLine: string | null = null;
+    if (status === 'CURED' && opts?.kjvMap && cureRoundsText) {
+      let effectiveResp = respLine;
+      if (!effectiveResp && replyLines.length > 0) {
+        const linkKey = String(it.link || it.pair || '').trim().toLowerCase();
+        const lineHeadM = String(it.line || '')
+          .replace(/[*_`]+/g, '')
+          .trim()
+          .match(/^(DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|KEYSTONE|RESULT|CLAUSE|WHICH\s+HOLDS|D\d+\s+vs\.?\s+C\d+)\b/i);
+        const headTok = lineHeadM ? lineHeadM[1].replace(/\s+/g, ' ').toLowerCase() : '';
+        effectiveResp =
+          replyLines.find(ln => {
+            const low = ln.toLowerCase();
+            return (Boolean(linkKey) && low.includes(linkKey)) || (Boolean(headTok) && low.includes(headTok));
+          }) ||
+          (replyLines.length === 1 ? replyLines[0] : null);
+      }
+      if (effectiveResp) {
+        const changeM = effectiveResp.match(/\bCHANGE\s+TO\s*:\s*([\s\S]+)$/i);
+        const strippedPrefix = effectiveResp
+          .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*\s*/i, '')
+          .replace(/^(?:ITEM|SENDBACK)\s*#?\s*\d+\s*(?:\([^)]*\))?\s*(?::|\|\||--)?\s*/i, '')
+          .replace(/^(?:RESTATED|CORRECTED|REVISED|CURED)(?:\s*\([^)]*\))?\s*(?::|\|\||--)?\s*/i, '')
+          .replace(/^CHANGE\s+TO\s*:\s*/i, '')
+          .trim();
+        const candLine = changeM ? changeM[1].trim() : strippedPrefix;
+        const isRetraction = /^\s*(?:RETRACTED|WITHDRAWN)\b/i.test(candLine);
+        if (!isRetraction && isAdverseJudgeRewriteLine(candLine)) {
+          const fl = checkEnforcerFourLayerSubstance(
+            candLine,
+            'E-LAY',
+            cureRoundsText,
+            opts.kjvMap,
+            { verdict: 'DISAGREE', flaggedLine: String(it.line || '') },
+          );
+          if (!fl.ok) {
+            status = 'UNCURED';
+            why = `adverse Cure rewrite lacks substantive four-layer proof (E-4L): ${fl.reason}`;
+            rejectedByE4l = true;
+            e4lMatchedRawLine = effectiveResp;
+          }
+        }
       }
     }
     return {
@@ -556,27 +581,46 @@ export function runCureEvaluate(
       why,
       response_line: respLine,
       silent: !reply.trim(),
+      ...(rejectedByE4l ? { e4l_rejected: true, e4l_matched_line: e4lMatchedRawLine } : {}),
     };
   });
 
   // Apply structured CHANGE TO / RESTATED / CORRECTED rewrites from cure reply (`NEW-TS1-1`).
-  // Wave AA v2 (`WALL-15483 F1`): filter `filtered.liveItems` (preserving `WALL-15099 V1` K-TALLY-only
-  // isolation!) so K-CON items pass ONLY when evaluated `CURED` -- an `UNCURED` off-target reply
-  // (e.g. Run 23 `sol 82003` / `chatgpt 82027`) NEVER mutates `outcome.raw_text`!
+  // Wave AA v2 (`WALL-15483 F1`) + Wave AC v3.1 (`DEF-WAC3-3`): exclude BOTH uncured `K-CON` items
+  // AND any E-4L-rejected Cure items (and strip their rejected reply lines) so an `UNCURED` or
+  // unlayered adverse rewrite NEVER mutates `outcome.raw_text`!
   const curedKconKeys = new Set(
     graded
       .filter(it => String(it?.rule || '').toUpperCase() === 'K-CON' && it.status === 'CURED')
       .map(it => `${String(it.side || '').toUpperCase()}|${String(it.link || '').toUpperCase()}`),
   );
+  const e4lRejectedIndices = new Set<number>();
+  const e4lRejectedRespLines = new Set<string>();
+  graded.forEach((g, idx) => {
+    const rec = g as { e4l_rejected?: boolean; e4l_matched_line?: string | null };
+    if (rec.e4l_rejected) {
+      e4lRejectedIndices.add(idx);
+      if (g.response_line) e4lRejectedRespLines.add(String(g.response_line).trim());
+      if (rec.e4l_matched_line) e4lRejectedRespLines.add(String(rec.e4l_matched_line).trim());
+    }
+  });
   const editableItems = filtered.liveItems
-    .filter(it => {
+    .filter((it, idx) => {
+      if (e4lRejectedIndices.has(idx)) return false;
       if (String(it?.rule || '').toUpperCase() !== 'K-CON') return true;
       return curedKconKeys.has(`${String(it.side || '').toUpperCase()}|${String(it.link || '').toUpperCase()}`);
     })
     .map(it =>
       String(it?.rule || '').toUpperCase() === 'K-CON' ? { ...it, status: 'CURED' } : it,
     );
-  const editRes = applyCureReplyEdits(outcome.raw_text, reply, editableItems);
+  const safeReplyForEdits =
+    e4lRejectedRespLines.size > 0
+      ? reply
+          .split('\n')
+          .filter(ln => !e4lRejectedRespLines.has(ln.trim()))
+          .join('\n')
+      : reply;
+  const editRes = applyCureReplyEdits(outcome.raw_text, safeReplyForEdits, editableItems);
   let updatedRaw = editRes.text;
   for (const n of editRes.notes) syncNotes.push(n);
 
@@ -825,16 +869,18 @@ export interface EnforcerAuditResult {
     ecw_held?: boolean;
     und?: { kind: 'E-HOLD-UND' | 'E-HOLD-UNA' };
     lay?: { kind: string; trial: boolean; link?: string };
+    /** Wave AC v3 (`WALL-15510/15514`): MUST be true before any item may be sent to a judge. */
+    four_layer_ok: boolean;
   }>;
   missing_ids: string[];
+  unacknowledged_ids?: string[];
 }
 
 // ============================================================================
-// Wave L (`v0.21.0`) + Wave AC (`v0.38.0`, `WALL-15495..15498` `E1..E8`):
-// Unified deterministic Four-Layer Substance Gate (`Layer A`) + Code Send-Back Assembler
+// Wave AC v3 (`v0.39.0`, `WALL-15510/15511/15514`): unified fail-closed four-layer substance validator
 // ============================================================================
 
-/** Substantive Enforcer rules whose AGREE & DISAGREE must carry substantive four-layer proof. */
+/** All Enforcer and Gate rules subject to substantive four-layer proof (`AGREE` and `DISAGREE` alike). */
 export const ENFORCER_FOUR_LAYER_RULES: ReadonlySet<string> = new Set([
   'E-ANS',
   'E-COL',
@@ -845,33 +891,47 @@ export const ENFORCER_FOUR_LAYER_RULES: ReadonlySet<string> = new Set([
   'E-TALLY',
   'E-REREAD',
   'E-SYN',
-  'E-PRESS',
   'E-ASSUME',
+  'E-PRESS',
   'E-CLOSECON',
   'K-S3',
+  'E-HOLD-UNA',
+  'E-HOLD-UND',
+  'E-OOR',
+  'E-CHAIN',
+  'E-LAY',
+  'E-R398',
+  'E-GATE',
+  'E-SCK',
+  'E-RECHK',
+  'K-G7',
+  'K-CNT',
+  'E-LATE-GATE',
+  'E-VOID',
+  'K-W',
+  'E-GCA',
+  'E-RTL',
+  'E-WHL',
+  'E-KSC',
+  'E-CON',
+  'E-APPLY',
+  'E-GATE B7',
+  'E-GATE B',
+  'E-GATE M',
+  'K-RECHK',
+  'E-REVCLOSE',
 ]);
 
 export const ENFORCER_FOUR_LAYER_HOLD_PREFIX =
-  'ENFORCER HELD (E-4L: DISAGREE lacks substantive [L1]+[L3]+[L4] from quoted record)';
+  'ENFORCER HELD (E-4L: lacks substantive [L1]+[L3]+[L4] from quoted record)';
 
 export const ENFORCER_FOUR_LAYER_AGREE_HOLD_PREFIX =
   'ENFORCER HELD (E-4L-AGREE-HELD: AGREE lacks substantive [L1]+[L3]+[L4] from quoted record)';
-
-export interface EnforcerFourLayerSubstanceOptions {
-  verdict?: 'AGREE' | 'DISAGREE' | 'JUDGE_REPLY' | 'CODE_SB';
-  flaggedLine?: string | null;
-  contextText?: string | null;
-  atIssueLines?: string[] | null;
-  kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null;
-  originalWords?: Array<{ book?: string; chapter?: number; verse?: number; strongs_number?: string | null }> | null;
-  requireL2?: boolean;
-}
 
 export interface EnforcerFourLayerCheck {
   ok: boolean;
   exempt: boolean;
   missing: string[];
-  codes: string[];
   reason: string;
 }
 
@@ -1161,466 +1221,88 @@ function e4lQuotesMatchNamedVerse(
   return { ok: allInRecord, mismatchNamedVerse: false, missingFromKjvMap: false };
 }
 
-const E4L_BAR_RESTATING_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
-  { label: 'leaves room', re: /\b(?:leave|leaves|leaving)\s+room\b/i },
-  {
-    label: 'does not force/break/contradict',
-    re: /\b(?:does|do|did)\s+not\s+(?:themselves\s+)?(?:force|break|make\b[^.;]{0,70}\b(?:necessary|contradict|incompatible))\b/i,
-  },
-  {
-    label: 'permissive bar restatement (does not establish break/exclusion)',
-    re: /\b(?:does|do|did)\s+not\s+(?:themselves\s+)?establish\s+(?:a\s+break|the\s+broken|the\s+(?:two\s+)?chain\s+failures?|its\s+textual\s+exclusion|textual\s+exclusion|contradiction|incompatibility|chain\s+failure)\b/i,
-  },
-  { label: 'neither establishes', re: /\bneither\b[^.;]{0,90}\bestablishes?\b/i },
-  {
-    label: 'without establishing/showing contradiction/requiring',
-    re: /\bwithout\s+(?:showing\s+that\b[^.;]{0,90}\bcontradicts?|establishing\b|[^.;]{0,90}\brequiring\b)/i,
-  },
-  { label: 'shows no textual conflict', re: /\bshows?\s+no\s+textual\s+(?:conflict|contradiction|exclusion)\b/i },
-  { label: 'none follows', re: /\bnone\s+of\b[^.;]{0,45}\bfollows?\b/i },
-  { label: 'not made incompatible', re: /\b(?:is|are)\s+not\s+made\s+incompatible\b/i },
-  {
-    label: 'allows without establishing/contradicting',
-    re: /\ballows?\b[^.;]{0,80}\bwithout\s+(?:establishing|forcing|contradicting|requiring|breaking)\b/i,
-  },
-  {
-    label: 'lets fit without establishing',
-    re: /\blets?\b[^.;]{0,90}\bfit\b[^.;]{0,90}\b(?:without\s+establishing|leaving\s+room|do\s+not\s+break)\b/i,
-  },
-];
-
-const E4L_GENERIC_DOES_NOT_ESTABLISH_RE = /\b(?:does|do|did)\s+not\s+(?:themselves\s+)?establish\b/i;
-
-const E4L_BACKWARD_L4_RE =
-  /\b(?:\[L4\]|this\s+inference|my\s+inference)\s+(?:proves?|justif(?:y|ies)|establishes?|forces?|dictates?)\s+(?:\[L1\]|the\s+verse|scripture)\b|\btherefore\s+\[L1\]\s+must\s+mean\b/i;
-
-const E4L_WORD_PRESSED_RE =
-  /\b[GH]\d{1,5}\b|\b(?:Hebrew|Greek|Aramaic|lexicon|Strong'?s|word'?s?\s+meaning|preposition|participle|infinitive|passive|aorist|imperfect|present\s+tense|synerchomai|gennao|sperma|prodelos|osphys|episkiazo|eperchomai|paralambano|ginosko|nomizo|almah|parthenos|bethulah|zera|koite|monogenes|echad|dabaq|raba|kil'?ayim|nephesh|ruach|pneuma)\b/i;
-
-const E4L_OUTSIDE_GLOSS_MARK_RE =
-  /\b(?:outside(?:\s+the)?\s+(?:text|kjv|lexicon|source)|not\s+(?:a\s+)?kjv\s+rendering|no\s+kjv\s+row|outside\s+gloss|editorial\s+gloss)\b/i;
-
-const E4L_L4_LINK_STOPWORDS: ReadonlySet<string> = new Set([
-  ...E4L_L2_STOPWORDS,
-  'support', 'supports', 'supported', 'reading', 'readings', 'argument', 'arguments',
-  'distinction', 'chain', 'chains', 'ruling', 'rulings', 'witness', 'witnesses', 'point', 'points',
-  'line', 'lines', 'grade', 'grades', 'item', 'items', 'side', 'sides', 'both', 'each', 'other',
-  'alone', 'together', 'competing', 'construction', 'answer', 'answers', 'answered', 'press',
-  'pressed', 'left', 'unanswered', 'remains', 'remain', 'stands', 'stand', 'broken', 'follows',
-  'follow', 'therefore', 'thus', 'hence', 'because', 'while', 'whereas', 'rather', 'instead',
-  'between', 'whether', 'either', 'neither', 'first', 'second', 'third', 'fourth', 'layer', 'layers',
-]);
-
-function e4lNormStrongsTag(raw: string): string {
-  return String(raw || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
-}
-
-function e4lNormalizeKjvWordMap(
-  kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null,
-): Map<string, Set<string>> {
-  const out = new Map<string, Set<string>>();
-  if (!kjvWordMap) return out;
-  const entries =
-    kjvWordMap instanceof Map ? [...kjvWordMap.entries()] : Object.entries(kjvWordMap);
-  for (const [k, vals] of entries) {
-    const tag = e4lNormStrongsTag(k);
-    if (!/^[GH]\d{1,5}$/.test(tag) || !Array.isArray(vals)) continue;
-    let set = out.get(tag);
-    if (!set) {
-      set = new Set<string>();
-      out.set(tag, set);
-    }
-    for (const v of vals) {
-      const clean = String(v || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
-      if (!clean) continue;
-      set.add(clean);
-      for (const tok of clean.split(/\s+/).filter(w => w.length >= 2)) {
-        set.add(tok);
-      }
-    }
-  }
-  return out;
-}
-
-function e4lWordMatchesKjvSet(word: string, allowed: Set<string>): boolean {
-  const w = String(word || '').toLowerCase().replace(/[^a-z]/g, '');
-  if (!w || w.length < 3) return false;
-  if (allowed.has(w)) return true;
-  const stem = w.length >= 5 ? w.slice(0, 5) : w.slice(0, 4);
-  for (const a of allowed) {
-    if (a === w) return true;
-    if (a.length >= 4 && w.length >= 4 && (a.startsWith(stem) || w.startsWith(a.slice(0, Math.min(5, a.length))))) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /**
- * Shared `[L2]` substance check (`WALL-15495..15498` `E2`/`E6`):
- * rejects outside-lexicon non-KJV glosses (such as `G4905 "cohabit (conjugally)"`) unless explicitly
- * flagged as outside commentary alongside KJV renderings, and validates Strong's tags against
- * `originalWords` and `kjvWordMap` whenever supplied.
- */
-export function checkL2GlossSubstance(
-  l2Segs: string[],
-  l4Seg: string,
-  opts?: {
-    kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null;
-    originalWords?: Array<{ book?: string; chapter?: number; verse?: number; strongs_number?: string | null }> | null;
-    l1Refs?: Array<{ canonBook: string; ch: string; v: string }>;
-  },
-): { ok: boolean; missing: string[]; codes: string[] } {
-  const missing: string[] = [];
-  const codes: string[] = [];
-  const kjvWordMapNorm = e4lNormalizeKjvWordMap(opts?.kjvWordMap);
-  const l4Low = String(l4Seg || '').toLowerCase();
-
-  // Optional live original_words verse-tag check on [L1]
-  if (opts?.originalWords && opts.originalWords.length > 0 && opts.l1Refs && opts.l1Refs.length > 0) {
-    const l1VerseTags = new Set<string>();
-    let matchedL1VerseInOw = false;
-    for (const ref of opts.l1Refs) {
-      const wantBook = ref.canonBook.toLowerCase();
-      const wantCh = Number(ref.ch);
-      const wantV = Number(ref.v);
-      for (const row of opts.originalWords) {
-        const rb = e4lNormBook(String(row.book || ''));
-        if (rb === wantBook && Number(row.chapter) === wantCh && Number(row.verse) === wantV) {
-          matchedL1VerseInOw = true;
-          const rawSn = String(row.strongs_number || '');
-          for (const part of rawSn.split('+')) {
-            const norm = e4lNormStrongsTag(part);
-            if (/^[GH]\d{1,5}$/.test(norm)) l1VerseTags.add(norm);
-          }
-        }
-      }
-    }
-    if (matchedL1VerseInOw && l1VerseTags.size > 0) {
-      const citedTags = l2Segs
-        .flatMap(seg => [...String(seg).matchAll(/\b([GH]\d{1,5})\b/gi)].map(m => e4lNormStrongsTag(m[1])));
-      if (citedTags.length > 0 && !citedTags.some(t => l1VerseTags.has(t))) {
-        codes.push('l2_strongs_not_in_l1_verse');
-        missing.push(`[L2] Strong's tag(s) ${citedTags.join(', ')} do not stand in [L1] verse original_words`);
-      }
-    }
-  }
-
-  for (const seg of l2Segs) {
-    if (!seg || !seg.trim()) continue;
-    const marksOutside = E4L_OUTSIDE_GLOSS_MARK_RE.test(seg) || E4L_OUTSIDE_GLOSS_MARK_RE.test(l4Seg);
-    if (marksOutside) continue;
-
-    // Split multi-Strong's [L2] segments cleanly on semicolon before a new Strong's tag
-    const subParts = seg.split(/;\s*(?=(?:[A-Za-z]+\s*\()?[GH]\d{1,5}\b)/i);
-    for (const part of subParts) {
-      const tagMatches = [...part.matchAll(/\b([GH]\d{1,5})\b/gi)].map(m => e4lNormStrongsTag(m[1]));
-      if (tagMatches.length === 0) continue;
-      for (const sn of [...new Set(tagMatches)]) {
-        const allowed = kjvWordMapNorm.get(sn);
-
-        // 1) Strong's editorial `(specially), <gloss>` clause (e.g. `or (specially), cohabit (conjugally):--...`)
-        const specM = part.match(/\b(?:or\s+)?\(\s*specially\s*\)\s*,?\s*([^:;"\u201d\n]{3,80})/i);
-        if (specM) {
-          const specWords = (specM[1].match(/[A-Za-z]{4,}/g) || [])
-            .map(w => w.toLowerCase())
-            .filter(w => !E4L_L2_STOPWORDS.has(w) && !/^(?:figuratively|literally|specially|implication|extension|properly)$/.test(w));
-          const hasNonKjvSpec =
-            specWords.length > 0 &&
-            (allowed && allowed.size > 0
-              ? specWords.every(w => !e4lWordMatchesKjvSet(w, allowed))
-              : sn === 'G4905' && specWords.some(w => /^cohab|^conjug/i.test(w)));
-          const l4AdoptsSpec = specWords.some(w => {
-            const stem = w.slice(0, Math.min(5, w.length));
-            return stem.length >= 4 && l4Low.includes(stem);
-          });
-          if (hasNonKjvSpec && (l4AdoptsSpec || !/:--/.test(part) || (sn === 'G4905' && /cohab|conjug/i.test(specM[1])))) {
-            if (!codes.includes('non_kjv_gloss')) {
-              codes.push('non_kjv_gloss');
-              missing.push(
-                `[L2] ${sn} invokes outside-lexicon gloss "${specM[1].trim()}" not rendered in KJV (kjv_word_map)`,
-              );
-            }
-          }
-        }
-
-        // 2) Short quoted or parenthetical gloss WITHOUT Strong's `:--` KJV list: check against kjv_word_map
-        if (!/:--/.test(part)) {
-          const glossChunks: string[] = [];
-          for (const qm of part.matchAll(/["\u201c]([^"\u201d\n]{3,80})["\u201d]/g)) {
-            glossChunks.push(qm[1]);
-          }
-          for (const pm of part.matchAll(/\(\s*(?:[GH]\d{1,5}\s*[,:=]\s*)?([^()\n]{3,80})\s*\)/g)) {
-            const inner = pm[1].trim();
-            if (!/^[GH]\d{1,5}$/i.test(inner) && !/^(?:aorist|present|imperfect|passive|active|middle|plural|singular|feminine|masculine|neuter|infinitive|participle|indicative|subjunctive|hebrew|greek|aramaic|verb|noun|pronoun|preposition)\b/i.test(inner)) {
-              glossChunks.push(inner);
-            }
-          }
-          const glossWords = glossChunks
-            .flatMap(ch => ch.match(/[A-Za-z]{3,}/g) || [])
-            .map(w => w.toLowerCase())
-            .filter(w => !E4L_L2_STOPWORDS.has(w) && !/^[gh]\d+$/.test(w));
-
-          if (glossWords.length > 0) {
-            if (allowed && allowed.size > 0) {
-              const anyKjvMatch = glossWords.some(w => e4lWordMatchesKjvSet(w, allowed));
-              if (!anyKjvMatch) {
-                if (!codes.includes('non_kjv_gloss')) {
-                  codes.push('non_kjv_gloss');
-                  missing.push(
-                    `[L2] ${sn} gloss "${glossChunks[0].trim()}" is not a KJV rendering in kjv_word_map`,
-                  );
-                }
-              }
-            } else if (sn === 'G4905' && glossWords.some(w => /^cohab|^conjug/i.test(w))) {
-              if (!codes.includes('non_kjv_gloss')) {
-                codes.push('non_kjv_gloss');
-                missing.push(
-                  `[L2] G4905 gloss "${glossChunks[0].trim()}" is an outside-lexicon gloss not rendered in KJV`,
-                );
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-
-  return { ok: codes.length === 0, missing, codes };
-}
-
-function e4lExtractAnchorTokens(text: string): string[] {
-  const words = String(text || '')
-    .toLowerCase()
-    .replace(/[\u2018\u2019']/g, ' ')
-    .match(/[a-z]{3,}/g) || [];
-  const out = new Set<string>();
-  for (const w of words) {
-    if (E4L_L4_LINK_STOPWORDS.has(w)) continue;
-    if (w.length >= 4 || /^(?:son|man|god|one|ek|new|old|law|sin|day|way|she|him|her)$/.test(w)) {
-      out.add(w);
-    }
-  }
-  return [...out];
-}
-
-function e4lLayerMatchesL4(layerText: string, l4Text: string, l4Tokens: string[]): boolean {
-  if (!layerText || !layerText.trim()) return false;
-  const l4Low = l4Text.toLowerCase();
-  const layerTokens = e4lExtractAnchorTokens(layerText);
-  for (const lt of layerTokens) {
-    if (lt.length >= 5) {
-      const stem = lt.slice(0, 5);
-      if (l4Tokens.some(t => t === lt || t.includes(lt) || lt.includes(t) || (t.length >= 5 && t.startsWith(stem)))) {
-        return true;
-      }
-    } else if (lt.length >= 4) {
-      if (l4Tokens.some(t => t === lt || (t.length >= 5 && (t.startsWith(lt) || t.includes(lt))))) {
-        return true;
-      }
-    } else if (lt.length === 3 && /^(?:son|man|god|law|sin)$/.test(lt)) {
-      if (l4Tokens.includes(lt)) return true;
-    }
-  }
-  // Question-mark verse anchor (e.g., Luke 1:34 "How shall this be...?" <-> [L4] "question")
-  if (/\?/.test(layerText) && /\bquestion\b/i.test(l4Low)) return true;
-  // Direct book-name anchor in [L4] (e.g., "Romans", "Matthew", "Luke", "John", "Hebrews")
-  const layerRefs = e4lRefs(layerText);
-  for (const r of layerRefs) {
-    const bName = r.book.toLowerCase().replace(/^[1-3]\s+/, '');
-    if (bName.length >= 4 && new RegExp(`\\b${bName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(l4Low)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Shared `[L4]` substance check (`WALL-15495..15498` `E2`/`E6`/`E7`):
- * - Minimum 6 words
- * - Rejects bar-restating non-inferences (`bar_restating_l4`)
- * - Rejects backward `[L4]` justifying `[L1]` (`backward_l4`)
- * - Requires `[L4]` linkage to `>= 2` shown lower layers (`[L1]`/`[L2]`/`[L3]`) or `>= 2` distinct
- *   shown `Book Ch:V` references (`unlinked_l4`).
- */
-export function checkSubstantiveL4(
-  l4Seg: string,
-  l1Seg: string,
-  l2Segs: string[],
-  l3Segs: string[],
-): { ok: boolean; missing: string[]; codes: string[] } {
-  const missing: string[] = [];
-  const codes: string[] = [];
-  const l4 = String(l4Seg || '').trim();
-  const l4Words = l4.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
-  if (l4Words < 6) {
-    codes.push('short_l4');
-    missing.push('[L4] absent or under 6 words');
-    return { ok: false, missing, codes };
-  }
-  if (E4L_BACKWARD_L4_RE.test(l4)) {
-    codes.push('backward_l4');
-    missing.push('[L4] backward direction (Layers 1 to 3 justify Layer 4; Layer 4 does not justify Layer 1)');
-  }
-  let hitBarRestating = false;
-  for (const pat of E4L_BAR_RESTATING_PATTERNS) {
-    if (pat.re.test(l4)) {
-      hitBarRestating = true;
-      codes.push('bar_restating_l4');
-      missing.push(`[L4] bar-restating non-inference ("${pat.label}") instead of substantive derivation from shown lower layers`);
-      break;
-    }
-  }
-
-  // Lower-layer linkage check: accept >= 2 distinct shown Book Ch:V refs inside [L4],
-  // OR >= 2 explicit shown layer tags ([L1]/[L2]/[L3]) inside [L4],
-  // OR anchor overlap with >= 2 distinct shown lower layers (L1, L2, L3).
-  const shownRefKeys = new Set<string>([
-    ...e4lRefs(l1Seg).map(r => r.key),
-    ...l3Segs.flatMap(s => e4lRefs(s).map(r => r.key)),
-  ]);
-  const l4RefKeys = new Set(e4lRefs(l4).map(r => r.key).filter(k => shownRefKeys.has(k)));
-  // Wave AC (`WALL-15506 P3`): preserve lawful Ruling 421 / Commitment 8 absence grades ("does not
-  // establish <named absent fact>") ONLY when [L4] explicitly names the absent fact AND exhibits
-  // >= 2 distinct speaking Book Ch:V rows from [L1]/[L3]; otherwise reject generic "does not establish".
-  if (!hitBarRestating && E4L_GENERIC_DOES_NOT_ESTABLISH_RE.test(l4)) {
-    const namesSpecificFact =
-      /\b(?:does|do|did)\s+not\s+(?:themselves\s+)?establish\s+(?:that\s+[^.;]{8,}|(?:a|an|the)\s+(?!break\b|broken\b|chain\s+failure|textual\s+exclusion|contradiction\b|incompatibility\b)[a-z][^.;]{8,})/i.test(
-        l4,
-      );
-    if (!namesSpecificFact || l4RefKeys.size < 2) {
-      codes.push('bar_restating_l4');
-      missing.push(
-        '[L4] bar-restating "does not establish" lacks a named absent fact with >= 2 exhibited speaking Book Ch:V rows (Ruling 421 / Commitment 8)',
-      );
-    }
-  }
-  const explicitLayerTags = new Set<string>();
-  if (l1Seg && /\[L1\]/i.test(l4)) explicitLayerTags.add('L1');
-  if (l2Segs.length > 0 && /\[L2\]/i.test(l4)) explicitLayerTags.add('L2');
-  if (l3Segs.length > 0 && /\[L3\]/i.test(l4)) explicitLayerTags.add('L3');
-
-  let linked = l4RefKeys.size >= 2 || explicitLayerTags.size >= 2;
-  if (!linked) {
-    const l4Tokens = e4lExtractAnchorTokens(l4);
-    let matchedLayers = 0;
-    if (l1Seg && e4lLayerMatchesL4(l1Seg, l4, l4Tokens)) matchedLayers++;
-    if (l2Segs.length > 0 && e4lLayerMatchesL4(l2Segs.join(' '), l4, l4Tokens)) matchedLayers++;
-    if (l3Segs.length > 0 && e4lLayerMatchesL4(l3Segs.join(' '), l4, l4Tokens)) matchedLayers++;
-    linked = matchedLayers >= 2;
-  }
-  if (!linked) {
-    codes.push('unlinked_l4');
-    missing.push('[L4] fails to link to at least 2 shown lower layers ([L1]/[L2]/[L3])');
-  }
-
-  return { ok: codes.length === 0, missing, codes };
-}
-
-function e4lIsWordPressedOnL1(
-  why: string,
-  l1Refs: Array<{ book: string; canonBook: string; ch: string; v: string; key: string }>,
-  rt: string,
-  opts?: EnforcerFourLayerSubstanceOptions,
-): boolean {
-  if (opts?.requireL2) return true;
-  const ctxParts = [opts?.flaggedLine || '', opts?.contextText || '', ...(opts?.atIssueLines || []), why];
-  if (E4L_WORD_PRESSED_RE.test(ctxParts.join(' '))) return true;
-  // Also check if the debate record itself attaches a Strong's tag or [L2] within 350 chars of the [L1] verse ref
-  for (const r of l1Refs) {
-    const escBook = r.book.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-    const refRe = new RegExp(`\\b${escBook}\\.?\\s+${r.ch}:${r.v}\\b`, 'gi');
-    let m: RegExpExecArray | null;
-    while ((m = refRe.exec(rt)) !== null) {
-      const win = rt.slice(Math.max(0, m.index - 120), Math.min(rt.length, m.index + 350));
-      if (/\b[GH]\d{1,5}\b|\[L2\]/i.test(win)) return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Wave AC (`v0.38.0`, `WALL-15495..15498` `E1..E8`): unified deterministic Four-Layer Substance
- * validator (`Layer A`) gating BOTH `AGREE` and `DISAGREE` across ALL substantive Enforcer rules,
- * Reread, E-SYN, code-made send-backs, and judge adverse rewrites (100% Rulings 382/383 neutral):
- * - Fails closed on empty/null `why` or empty `roundsText`
- * - `[L1]` names strictly 1 canonical 1611 KJV `Book Ch:V` standing in the record and quotes exact
- *   KJV words standing in BOTH that named verse (`kjvMap` fail-closed) AND the record
- * - `[L2]` is MANDATORY when a word or Strong's term is pressed (`missing_l2_word_pressed`), validated
- *   against the record, `original_words` (when supplied), and `kjv_word_map` (`non_kjv_gloss`)
+ * Checks that an Enforcer DISAGREE reason proves its right grade in the four layers, from the quoted
+ * debate record (`roundsText`) and KJV verse text (`kjvMap`), for either side alike (Rulings 382/383
+ * neutral: no corpus text is used, only the debaters' own rounds and 1611 KJV text):
+ * - `[L1]` names a canonical 1611 KJV `Book Ch:V` standing in the record and quotes exact KJV words
+ *   (2+ words) standing in that named verse and in the record;
  * - `[L3]` names at least one distinct second canonical `Book Ch:V` standing in the record and quotes
- *   exact KJV words standing in BOTH that named verse (`kjvMap` fail-closed) AND the record
- * - `[L4]` is a substantive forward inference (`>= 6` words, non-bar-restating, linked to `>= 2` shown
- *   lower layers or `>= 2` distinct shown `Book Ch:V` refs).
+ *   exact KJV words (2+ words) standing in that named verse and in the record (enforcing RULE ONE VERSE /
+ *   Isaiah 28:10 -- no single-verse `[L1]+[L2]+[L4]` override, WALL-15010 G2 & G3);
+ * - `[L2]` when present (word meaning at issue) is validated against the record (Strong's number when
+ *   cited, or non-stopword lexical headword when no Strong's is cited);
+ * - `[L4]` is a footed sentence of at least 6 words.
+ * Rules outside `ENFORCER_FOUR_LAYER_RULES` are exempt (`ok: true, exempt: true`).
+ */
+export interface EnforcerFourLayerSubstanceOptions {
+  /** Enforcer verdict (`AGREE` | `DISAGREE` | etc.); used for hold-prefix tagging. */
+  verdict?: string;
+  /** Optional flagged judge line being reviewed; triggers mandatory `[L2]` when a Greek/Hebrew/Strong's word is pressed. */
+  flaggedLine?: string;
+}
+
+const E4L_WORD_AT_ISSUE_RE = /\b[GH]\d{1,5}\b|[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]|\[L2\]/i;
+
+/**
+ * Unified fail-closed substantive four-layer validator (`WALL-15510/15511/15514`, Rulings 382/383 neutral):
+ * - Covers BOTH `DISAGREE` and `AGREE` across ALL Enforcer and Gate rules in `ENFORCER_FOUR_LAYER_RULES`;
+ * - Fails closed on empty `roundsText` or missing `kjvMap`;
+ * - `[L1]`: 1 canonical 1611 KJV `Book Ch:V` standing in `roundsText` + quoted KJV words standing in BOTH that verse and `roundsText`;
+ * - `[L2]`: validated against `roundsText` whenever present, AND REQUIRED whenever a Hebrew/Greek/Strong's word is pressed;
+ * - `[L3]`: at least 1 distinct second canonical `Book Ch:V` standing in `roundsText` + quoted KJV words standing in BOTH that verse and `roundsText`;
+ * - `[L4]`: substantive forward inference (`checkSubstantiveL4Inference`, rejecting bar-restating prose while preserving lawful Ruling 421 absence form).
  */
 export function checkEnforcerFourLayerSubstance(
   why: string,
-  rule: string,
+  _rule: string,
   roundsText: string,
   kjvMap?: Map<string, string> | Record<string, string> | null,
   opts?: EnforcerFourLayerSubstanceOptions,
 ): EnforcerFourLayerCheck {
-  if (!ENFORCER_FOUR_LAYER_RULES.has(String(rule || '').toUpperCase())) {
-    return { ok: true, exempt: true, missing: [], codes: [], reason: '' };
-  }
-  const rt = String(roundsText || '');
-  const missing: string[] = [];
-  const codes: string[] = [];
+  // Wave AC v3.1 (`DEF-WAC3-2`, `WALL-15510/15514`): ZERO silent unknown-rule exemption --
+  // EVERY rule (including `E-APPLY S<n>`, `E-GATE B7`, `E-GATE B`, `E-GATE M`, `K-RECHK`,
+  // `E-REVCLOSE`, etc.) fails closed on substantive four-layer validation.
+  const verdictUp = String(opts?.verdict || 'DISAGREE').toUpperCase();
   const holdPrefix =
-    opts?.verdict === 'AGREE' ? ENFORCER_FOUR_LAYER_AGREE_HOLD_PREFIX : ENFORCER_FOUR_LAYER_HOLD_PREFIX;
-
+    verdictUp === 'AGREE' ? ENFORCER_FOUR_LAYER_AGREE_HOLD_PREFIX : ENFORCER_FOUR_LAYER_HOLD_PREFIX;
+  const rt = String(roundsText || '');
   if (!rt.trim()) {
-    codes.push('empty_rounds_text');
-    missing.push('roundsText absent (fail-closed)');
-    return { ok: false, exempt: false, missing, codes, reason: `${holdPrefix}: ${missing.join('; ')}` };
+    const missing = ['roundsText absent (fail-closed)'];
+    return {
+      ok: false,
+      exempt: false,
+      missing,
+      reason: `${holdPrefix}: ${missing.join('; ')}`,
+    };
   }
-  if (!String(why || '').trim()) {
-    codes.push('empty_why');
-    missing.push('[L1] absent');
-    return { ok: false, exempt: false, missing, codes, reason: `${holdPrefix}: ${missing.join('; ')}` };
-  }
-
   const rtFold = e4lFold(rt);
   const recordRefKeys = new Set(e4lRefs(rt).map(r => r.key));
   const layers = parseFourLayerWhy(why);
+  const missing: string[] = [];
 
-  // [L1]: strictly 1 canonical verse in the record + quoted words standing in that named verse & the record
+  // [L1]: a canonical verse in the record + quoted words standing in that named verse & the record
   const l1Keys = new Set<string>();
-  let l1RefsList: Array<{ book: string; canonBook: string; ch: string; v: string; key: string }> = [];
   if (layers.l1 === null || !layers.l1) {
-    codes.push('missing_l1');
     missing.push('[L1] absent');
   } else {
     const refs = e4lRefs(layers.l1);
-    l1RefsList = refs;
     const distinctL1Keys = new Set(refs.map(r => r.key));
     const inRecRefs = refs.filter(r => recordRefKeys.has(r.key));
-    if (!refs.length) {
-      codes.push('l1_no_ref');
-      missing.push('[L1] names no Book Ch:V');
-    } else if (distinctL1Keys.size > 1) {
-      codes.push('l1_multi_verse');
+    if (!refs.length) missing.push('[L1] names no Book Ch:V');
+    else if (distinctL1Keys.size > 1) {
       missing.push('[L1] carries multiple scriptures (keep 1 scripture in [L1] and move supporting verses to [L3])');
     } else if (!inRecRefs.length) {
-      codes.push('l1_not_in_record');
       missing.push(`[L1] ${refs[0].book} ${refs[0].ch}:${refs[0].v} not in the record`);
     } else {
       for (const r of inRecRefs) l1Keys.add(r.key);
     }
     const quotes = e4lQuotes(layers.l1);
     if (!quotes.length) {
-      codes.push('l1_no_quote');
       missing.push('[L1] quotes no KJV words');
     } else {
       const qChk = e4lQuotesMatchNamedVerse(quotes, inRecRefs.length ? inRecRefs : refs, rtFold, kjvMap);
       if (!qChk.ok) {
-        codes.push(
-          qChk.missingFromKjvMap
-            ? 'l1_missing_kjv_map'
-            : qChk.mismatchNamedVerse
-              ? 'l1_mismatch_kjv'
-              : 'l1_not_in_record_quote',
-        );
         missing.push(
           qChk.missingFromKjvMap
             ? '[L1] named verse not loaded in kjvMap (fail-closed)'
@@ -1632,34 +1314,25 @@ export function checkEnforcerFourLayerSubstance(
     }
   }
 
-  // [L2]: MANDATORY when a word or Strong's term is pressed; strictly validated whenever present
+  // [L2]: strictly validated whenever present, AND required whenever a Hebrew/Greek/Strong's word is pressed
   const nonEmptyL2 = layers.l2.filter(seg => Boolean(seg && seg.trim()));
-  const wordPressed = e4lIsWordPressedOnL1(why, l1RefsList, rt, opts);
-  if (nonEmptyL2.length === 0) {
-    if (wordPressed) {
-      codes.push('missing_l2_word_pressed');
-      missing.push('[L2] required when a word or Strong\'s term is pressed');
-    }
-  } else {
+  const wordAtIssue =
+    E4L_WORD_AT_ISSUE_RE.test(String(opts?.flaggedLine || '')) ||
+    E4L_WORD_AT_ISSUE_RE.test(String(layers.l1 || '')) ||
+    E4L_WORD_AT_ISSUE_RE.test(String(layers.l4 || ''));
+  if (nonEmptyL2.length > 0) {
     if (!nonEmptyL2.some(seg => e4lCheckL2Segment(seg, rt))) {
-      codes.push('l2_not_in_record');
       missing.push('[L2] cites no Strongs number or lexical term standing in the record');
     }
-    const l2Sub = checkL2GlossSubstance(nonEmptyL2, String(layers.l4 || ''), {
-      kjvWordMap: opts?.kjvWordMap,
-      originalWords: opts?.originalWords,
-      l1Refs: l1RefsList,
-    });
-    if (!l2Sub.ok) {
-      for (const c of l2Sub.codes) codes.push(c);
-      for (const m of l2Sub.missing) missing.push(m);
-    }
+  } else if (wordAtIssue) {
+    missing.push('[L2] absent when a Hebrew/Greek or Strongs word is at issue');
   }
 
   // [L3]: REQUIRED distinct second canonical Book Ch:V standing in the record + quoted KJV words
+  // standing in that named verse & the record (WALL-15010 G2/G3, WALL-15016 V1/V2)
   const nonEmptyL3 = layers.l3.filter(seg => Boolean(seg && seg.trim()));
+  const matchedL3Keys = new Set<string>();
   if (nonEmptyL3.length === 0) {
-    codes.push('missing_l3');
     missing.push('[L3] absent (single-verse override prohibited)');
   } else {
     let l3Ok = false;
@@ -1677,214 +1350,34 @@ export function checkEnforcerFourLayerSubstance(
       const qChk = e4lQuotesMatchNamedVerse(qs, distinctInRec, rtFold, kjvMap);
       if (qChk.ok) {
         l3Ok = true;
+        for (const r of distinctInRec) matchedL3Keys.add(r.key);
         break;
       }
       if (qChk.mismatchNamedVerse) l3MismatchNamedVerse = true;
       if (qChk.missingFromKjvMap) l3MissingFromKjvMap = true;
     }
     if (!l3Ok) {
-      if (!l3HasDistinctRef) {
-        codes.push('l3_no_distinct_ref');
-        missing.push('[L3] names no distinct Book Ch:V from the record');
-      } else if (!l3HasQuote) {
-        codes.push('l3_no_quote');
-        missing.push('[L3] quotes no KJV words');
-      } else if (l3MissingFromKjvMap && !l3MismatchNamedVerse) {
-        codes.push('l3_missing_kjv_map');
-        missing.push('[L3] named verse not loaded in kjvMap (fail-closed)');
-      } else if (l3MismatchNamedVerse) {
-        codes.push('l3_mismatch_kjv');
-        missing.push('[L3] quoted words do not stand in the named KJV verse');
-      } else {
-        codes.push('l3_not_in_record_quote');
-        missing.push('[L3] quoted words do not stand in the record');
-      }
+      if (!l3HasDistinctRef) missing.push('[L3] names no distinct Book Ch:V from the record');
+      else if (!l3HasQuote) missing.push('[L3] quotes no KJV words');
+      else if (l3MissingFromKjvMap && !l3MismatchNamedVerse) missing.push('[L3] named verse not loaded in kjvMap (fail-closed)');
+      else if (l3MismatchNamedVerse) missing.push('[L3] quoted words do not stand in the named KJV verse');
+      else missing.push('[L3] quoted words do not stand in the record');
     }
   }
 
-  // [L4]: substantive forward inference (>= 6 words, non-bar-restating, linked to >= 2 lower layers)
-  const l4Sub = checkSubstantiveL4(String(layers.l4 || ''), String(layers.l1 || ''), nonEmptyL2, nonEmptyL3);
+  // [L4]: substantive forward inference (rejects bar-restating prose; preserves lawful Ruling 421 absence form)
+  const exhibitedCount = l1Keys.size + matchedL3Keys.size;
+  const l4Sub = checkSubstantiveL4Inference(String(layers.l4 || ''), exhibitedCount);
   if (!l4Sub.ok) {
-    for (const c of l4Sub.codes) codes.push(c);
-    for (const m of l4Sub.missing) missing.push(m);
+    missing.push(l4Sub.reason);
   }
 
-  if (!missing.length) return { ok: true, exempt: false, missing, codes, reason: '' };
+  if (!missing.length) return { ok: true, exempt: false, missing, reason: '' };
   return {
     ok: false,
     exempt: false,
     missing,
-    codes,
     reason: `${holdPrefix}: ${missing.join('; ')}`,
-  };
-}
-
-/**
- * Backwards-compatible alias delegating directly to `checkEnforcerFourLayerSubstance`.
- */
-export function checkEnforcerFourLayerDisagree(
-  why: string,
-  rule: string,
-  roundsText: string,
-  kjvMap?: Map<string, string> | Record<string, string> | null,
-  opts?: EnforcerFourLayerSubstanceOptions,
-): EnforcerFourLayerCheck {
-  return checkEnforcerFourLayerSubstance(why, rule, roundsText, kjvMap, {
-    verdict: 'DISAGREE',
-    ...opts,
-  });
-}
-
-export interface CodeSendBackAssembleInput {
-  rule: string;
-  flaggedLine?: string | null;
-  reason: string;
-  rounds?: DebateRoundsMap | null;
-  roundsText?: string | null;
-  kjvMap?: Map<string, string> | Record<string, string> | null;
-  kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null;
-}
-
-export interface CodeSendBackAssembleResult {
-  response_line: string;
-  four_layer_ok: boolean;
-  missing: string[];
-}
-
-function e4lFindVerbatimRecordSnippet(kjvText: string, rtFold: string): string | null {
-  const clean = String(kjvText || '')
-    .replace(/\[[^\]]*\]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const words = clean.split(' ').filter(Boolean);
-  if (words.length < 2) return null;
-  // Try longest contiguous window (up to 10 words, down to 3 words) that appears in rtFold
-  const maxWin = Math.min(10, words.length);
-  for (let len = maxWin; len >= 3; len--) {
-    for (let i = 0; i + len <= words.length; i++) {
-      const cand = words.slice(i, i + len).join(' ');
-      if (e4lQuoteInRecord(cand, rtFold)) {
-        return cand.replace(/^[,;:.!?]+|[,;:.!?]+$/g, '').trim();
-      }
-    }
-  }
-  for (let i = 0; i + 2 <= words.length; i++) {
-    const cand = words.slice(i, i + 2).join(' ');
-    if (e4lQuoteInRecord(cand, rtFold)) {
-      return cand.replace(/^[,;:.!?]+|[,;:.!?]+$/g, '').trim();
-    }
-  }
-  return null;
-}
-
-/**
- * Wave AC (`v0.38.0`, `WALL-15498` `E4c`): shared four-layer assembler for ALL code-made send-backs
- * (`pkgUNA` / `E-HOLD-UNA`, `E-HOLD-UND`, `E-OOR`, `E-CHAIN`, `E-LAY`, `E-B7`, `E-R398`, `E-SCK`).
- * Guarantees `response_line` is never null/prose-only and carries grounded `[L1]`, `[L2]` (when a
- * word/Strong's term is pressed), `[L3]`, and forward-linked `[L4]` tagged `[E-4L-CODE-SB]`.
- */
-export function assembleCodeSendBackFourLayers(
-  input: CodeSendBackAssembleInput,
-): CodeSendBackAssembleResult {
-  const rule = String(input.rule || 'E-HOLD').toUpperCase();
-  const flaggedLine = String(input.flaggedLine || '').trim();
-  const rawReason = String(input.reason || 'deterministic rule check failed')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 320);
-  const rt =
-    String(input.roundsText || '').trim() ||
-    Object.values(input.rounds || {})
-      .filter(Boolean)
-      .join('\n\n');
-  const rtFold = e4lFold(rt);
-  const recRefs = e4lRefs(rt);
-  const recRefKeys = new Set(recRefs.map(r => r.key));
-  const kjvWordMapNorm = e4lNormalizeKjvWordMap(input.kjvWordMap);
-
-  const candidateRefs = [...e4lRefs(flaggedLine), ...recRefs];
-  const verified: Array<{
-    ref: { book: string; canonBook: string; ch: string; v: string; key: string };
-    display: string;
-    quote: string;
-  }> = [];
-  const seenKeys = new Set<string>();
-
-  for (const r of candidateRefs) {
-    if (seenKeys.has(r.key) || !recRefKeys.has(r.key)) continue;
-    seenKeys.add(r.key);
-    const vt = e4lLookupKjvMap(input.kjvMap, r);
-    if (!vt) continue;
-    const snip = e4lFindVerbatimRecordSnippet(vt, rtFold);
-    if (!snip) continue;
-    const canonBook = E4L_CANON_DB_BOOKS[r.canonBook] || r.book;
-    verified.push({ ref: r, display: `${canonBook} ${r.ch}:${r.v}`, quote: snip });
-    if (verified.length >= 2) break;
-  }
-
-  const l1 = verified[0] || null;
-  const l3 = verified[1] || null;
-
-  // Detect any Strong's tag near [L1] in flaggedLine or roundsText for mandatory [L2]
-  let l2Part = '';
-  const strongsPool: string[] = [];
-  for (const m of flaggedLine.matchAll(/\b([GH]\d{1,5})\b/gi)) strongsPool.push(e4lNormStrongsTag(m[1]));
-  if (l1 && strongsPool.length === 0) {
-    const escBook = l1.ref.book.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
-    const nearRe = new RegExp(`\\b${escBook}\\.?\\s+${l1.ref.ch}:${l1.ref.v}\\b`, 'gi');
-    for (const nm of rt.matchAll(nearRe)) {
-      if (nm.index === undefined) continue;
-      const win = rt.slice(Math.max(0, nm.index - 120), Math.min(rt.length, nm.index + 350));
-      for (const sm of win.matchAll(/\b([GH]\d{1,5})\b/gi)) strongsPool.push(e4lNormStrongsTag(sm[1]));
-      if (strongsPool.length > 0) break;
-    }
-  }
-  const uniqStrongs = [...new Set(strongsPool)].filter(sn => new RegExp(`\\b${sn}\\b`, 'i').test(rt));
-  if (uniqStrongs.length > 0) {
-    const sn = uniqStrongs[0];
-    const kjvRends = kjvWordMapNorm.get(sn);
-    const glossStr =
-      kjvRends && kjvRends.size > 0
-        ? `KJV: ${[...kjvRends].slice(0, 6).join(', ')}`
-        : 'record lexical tag';
-    l2Part = ` | [L2] ${sn} (${glossStr})`;
-  } else if (l1 && E4L_WORD_PRESSED_RE.test(`${flaggedLine} ${rawReason}`)) {
-    const lexM = `${flaggedLine} ${rawReason}`.match(
-      /\b(synerchomai|gennao|sperma|prodelos|osphys|episkiazo|eperchomai|paralambano|ginosko|nomizo|almah|parthenos|bethulah|zera|koite|monogenes|echad|dabaq|raba|nephesh|ruach|pneuma)\b/i,
-    );
-    if (lexM && new RegExp(`\\b${lexM[1]}\\b`, 'i').test(rt)) {
-      l2Part = ` | [L2] ${lexM[1]} (record lexical term)`;
-    }
-  }
-
-  // Sanitize any bar-restating words out of code-assembled [L4] reason while keeping rule details clear
-  const cleanReason = rawReason
-    .replace(/\b(?:leave|leaves|leaving)\s+room\b/gi, 'keeps open')
-    .replace(/\bdoes not establish\b/gi, 'fails to show')
-    .replace(/\bdo not establish\b/gi, 'fail to show');
-
-  const l1Str = l1
-    ? `[L1] ${l1.display} "${l1.quote}"`
-    : `[L1] record verse required (${rule})`;
-  const l3Str = l3
-    ? `[L3] ${l3.display} "${l3.quote}"`
-    : `[L3] supporting record scripture required (${rule})`;
-  const l4Str =
-    l1 && l3
-      ? `[L4] Reading ${l1.display} alongside ${l3.display} under ${rule}, the flagged line requires grounded revision because ${cleanReason} [E-4L-CODE-SB].`
-      : `[L4] Under ${rule}, the flagged line requires grounded four-layer revision because ${cleanReason} [E-4L-CODE-SB].`;
-
-  const responseLine = `${l1Str}${l2Part} | ${l3Str} | ${l4Str}`;
-  const chk = checkEnforcerFourLayerSubstance(responseLine, ENFORCER_FOUR_LAYER_RULES.has(rule) ? rule : 'E-HOLD', rt, input.kjvMap || null, {
-    verdict: 'CODE_SB',
-    flaggedLine,
-    kjvWordMap: input.kjvWordMap,
-  });
-
-  return {
-    response_line: responseLine,
-    four_layer_ok: chk.ok,
-    missing: chk.missing,
   };
 }
 
@@ -1906,8 +1399,6 @@ export function runEnforcerAudit(
   opts?: {
     rounds?: DebateRoundsMap | null;
     kjvMap?: Map<string, string> | Record<string, string> | null;
-    kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null;
-    originalWords?: Array<{ book?: string; chapter?: number; verse?: number; strongs_number?: string | null }> | null;
     closeConfirmed?: Array<{ side?: string; link?: number | string; why?: string }> | null;
     /** P1-S3-3: skip deterministic seat scans (`pkgUNA`/`E-OOR`/`E-CHAIN`/`E-LAY`/`E-REVCLOSE`) on retry/K-S3 helper passes. */
     skipDeterministicScans?: boolean;
@@ -1955,18 +1446,11 @@ export function runEnforcerAudit(
   }
 
   const missingIds: string[] = [];
-  // Wave AC (`WALL-15495..15498` `E1`/`E5`): bare string IDs (`K-S3` follow-up) are NO LONGER
-  // exempt from the four-layer gate; every substantive Enforcer item passes through Layer A.
   const normalizedItems: JudgeEnforcerExtractedItem[] = expectedItems.map(x =>
     typeof x === 'string'
-      ? { id: x, seat: outcomes[0]?.seat || 'panel', rule: 'K-S3', line: '' }
+      ? { id: x, seat: outcomes[0]?.seat || 'panel', rule: 'E-ANS', line: '' }
       : x,
   );
-  const effectiveRoundsText =
-    String(roundsText || '').trim() ||
-    Object.values(opts?.rounds || {})
-      .filter(Boolean)
-      .join('\n\n');
 
   const replyStr =
     typeof enforcerReplyText === 'string'
@@ -2044,10 +1528,9 @@ export function runEnforcerAudit(
         tallyVoteHeld = true;
         cureReason = `ENFORCER HELD (E-TALLY vote-preservation, WALL-15075: use RIGHT: FOLLOWS | DOES NOT FOLLOW only, never tell a judge how to vote): ${hit.why}`;
       }
-      // Wave AC (`WALL-15495..15498` `E1`/`E2`/`E5`/`E7`): gate BOTH `DISAGREE` AND `AGREE`
-      // across ALL substantive rules (`ENFORCER_FOUR_LAYER_RULES`), failing closed when
-      // `effectiveRoundsText` or `kjvMap` is missing, `[L2]` is omitted on a pressed word or
-      // cites a non-KJV outside gloss, or `[L4]` is bar-restating/unlinked.
+      // Wave AC v3 (`WALL-15510/15511/15514`): EVERY Enforcer verdict (`DISAGREE` AND `AGREE` alike)
+      // must prove its ground across substantive four layers ([L1]+[L2 when word at issue]+[L3]+[L4])
+      // against the quoted debate record and fail-closed kjvMap (failing closed on empty roundsText too!).
       let e4lHeld = false;
       if (
         (hit.v === 'DISAGREE' || hit.v === 'AGREE') &&
@@ -2055,13 +1538,13 @@ export function runEnforcerAudit(
         !ecwHeld &&
         !tallyVoteHeld
       ) {
-        const e4l = checkEnforcerFourLayerSubstance(hit.why, it.rule, effectiveRoundsText, opts?.kjvMap || null, {
-          verdict: hit.v === 'AGREE' ? 'AGREE' : 'DISAGREE',
-          flaggedLine: it.line,
-          atIssueLines: it.at_issue_lines || null,
-          kjvWordMap: opts?.kjvWordMap || null,
-          originalWords: opts?.originalWords || null,
-        });
+        const e4l = checkEnforcerFourLayerSubstance(
+          hit.why,
+          it.rule,
+          roundsText || '',
+          opts?.kjvMap || null,
+          { verdict: hit.v, flaggedLine: it.line },
+        );
         if (!e4l.ok) {
           e4lHeld = true;
           cureReason = `${e4l.reason}: ${hit.why}`;
@@ -2104,6 +1587,7 @@ export function runEnforcerAudit(
           reason: hit.why,
           right: hit.right,
           judge_grade: it.grade,
+          four_layer_ok: true,
           ...(undMeta ? { und: undMeta } : {}),
         });
       }
@@ -2131,23 +1615,14 @@ export function runEnforcerAudit(
         continue;
       }
       const id = `UNA${++detSeq}.1`;
-      const codeSb = assembleCodeSendBackFourLayers({
-        rule: 'E-HOLD',
-        flaggedLine: u.flagged_line,
-        reason: u.why,
-        rounds: opts?.rounds || null,
-        roundsText: effectiveRoundsText,
-        kjvMap: opts?.kjvMap || null,
-        kjvWordMap: opts?.kjvWordMap || null,
-      });
-      const enrichedWhy = `${u.why} -- ${codeSb.response_line}`;
       disagreements.push({
         seat: j.seat,
         id,
         rule: 'E-HOLD',
         flagged_line: u.flagged_line,
-        reason: enrichedWhy,
+        reason: u.why,
         und: { kind: 'E-HOLD-UNA' },
+        four_layer_ok: false,
       });
       logs.push({
         run_token: runToken,
@@ -2158,9 +1633,8 @@ export function runEnforcerAudit(
         rule: 'E-HOLD',
         item: u.item,
         flagged_line: u.flagged_line,
-        response_line: codeSb.response_line,
-        cure_status: 'DISAGREE',
-        cure_reason: `ENFORCER DISAGREE (E-4L-CODE-SB): ${enrichedWhy}`,
+        cure_status: 'HELD',
+        cure_reason: `ENFORCER CANDIDATE HELD (E-4L: awaiting Enforcer four-layer grounding): ${u.why}`,
         at: nowIso,
       });
     }
@@ -2170,22 +1644,13 @@ export function runEnforcerAudit(
         const oorLine = oor.flagged_line || oor.snippet;
         if (hasDisagreement(j.seat, 'E-OOR', oorLine)) continue;
         const id = `OOR${++detSeq}.1`;
-        const codeSb = assembleCodeSendBackFourLayers({
-          rule: 'E-OOR',
-          flaggedLine: oorLine,
-          reason: oor.why,
-          rounds: opts?.rounds || null,
-          roundsText: effectiveRoundsText,
-          kjvMap: opts?.kjvMap || null,
-          kjvWordMap: opts?.kjvWordMap || null,
-        });
-        const enrichedWhy = `${oor.why} -- ${codeSb.response_line}`;
         disagreements.push({
           seat: j.seat,
           id,
           rule: 'E-OOR',
           flagged_line: oorLine,
-          reason: enrichedWhy,
+          reason: oor.why,
+          four_layer_ok: false,
         });
         logs.push({
           run_token: runToken,
@@ -2196,31 +1661,21 @@ export function runEnforcerAudit(
           rule: 'E-OOR',
           item: `${oor.side} [${oor.round}]`,
           flagged_line: oorLine,
-          response_line: codeSb.response_line,
-          cure_status: 'DISAGREE',
-          cure_reason: `${oor.why} (E-4L-CODE-SB)`,
+          cure_status: 'HELD',
+          cure_reason: `ENFORCER CANDIDATE HELD (E-4L: awaiting Enforcer four-layer grounding): ${oor.why}`,
           at: nowIso,
         });
       }
       for (const ch of scanEChainFootedMark(j.raw_text, opts.rounds)) {
         if (hasDisagreement(j.seat, 'E-CHAIN', ch.line)) continue;
         const id = `CHN${++detSeq}.1`;
-        const codeSb = assembleCodeSendBackFourLayers({
-          rule: 'E-CHAIN',
-          flaggedLine: ch.line,
-          reason: ch.why,
-          rounds: opts?.rounds || null,
-          roundsText: effectiveRoundsText,
-          kjvMap: opts?.kjvMap || null,
-          kjvWordMap: opts?.kjvWordMap || null,
-        });
-        const enrichedWhy = `${ch.why} -- ${codeSb.response_line}`;
         disagreements.push({
           seat: j.seat,
           id,
           rule: 'E-CHAIN',
           flagged_line: ch.line,
-          reason: enrichedWhy,
+          reason: ch.why,
+          four_layer_ok: false,
         });
         logs.push({
           run_token: runToken,
@@ -2231,9 +1686,8 @@ export function runEnforcerAudit(
           rule: 'E-CHAIN',
           item: `${ch.side} LINK ${ch.link_num}`,
           flagged_line: ch.line,
-          response_line: codeSb.response_line,
-          cure_status: 'DISAGREE',
-          cure_reason: `${ch.why} (E-4L-CODE-SB)`,
+          cure_status: 'HELD',
+          cure_reason: `ENFORCER CANDIDATE HELD (E-4L: awaiting Enforcer four-layer grounding): ${ch.why}`,
           at: nowIso,
         });
       }
@@ -2241,10 +1695,7 @@ export function runEnforcerAudit(
 
     // Exact Rev 49 LIB[2912] / LIB[3497] pkgLAY (`E-LAY`) in Send-Back/Enforcer stage (AFTER PANEL_CURING & ENFORCERS)
     if (opts?.rounds || opts?.kjvMap) {
-      const layHits = scanPkgLayFourLayerProof(j.raw_text, opts?.kjvMap || null, opts?.rounds || null, {
-        kjvWordMap: opts?.kjvWordMap || null,
-        originalWords: opts?.originalWords || null,
-      });
+      const layHits = scanPkgLayFourLayerProof(j.raw_text, opts?.kjvMap || null, opts?.rounds || null);
       for (const y of layHits) {
         const layMeta = { kind: y.kind, trial: Boolean(y.trial), link: y.link, ...(y.nocol ? { nocol: true } : {}) };
         const layWhy = `LAYERS (pkgLAY, Commitment 13, ${y.trial ? 'TRIAL' : 'ENFORCED'}): ${y.why}`;
@@ -2275,23 +1726,14 @@ export function runEnforcerAudit(
           continue;
         }
         const id = `LAY${++detSeq}.1`;
-        const codeSb = assembleCodeSendBackFourLayers({
-          rule: 'E-LAY',
-          flaggedLine: y.line,
-          reason: layWhy,
-          rounds: opts?.rounds || null,
-          roundsText: effectiveRoundsText,
-          kjvMap: opts?.kjvMap || null,
-          kjvWordMap: opts?.kjvWordMap || null,
-        });
-        const enrichedLayWhy = `${layWhy} -- ${codeSb.response_line}`;
         disagreements.push({
           seat: j.seat,
           id,
           rule: 'E-LAY',
           flagged_line: y.line,
-          reason: enrichedLayWhy,
+          reason: layWhy,
           lay: layMeta,
+          four_layer_ok: false,
         });
         logs.push({
           run_token: runToken,
@@ -2302,9 +1744,8 @@ export function runEnforcerAudit(
           rule: 'E-LAY',
           item: `LAYERS ${y.kind} ${y.link || ''}`.trim(),
           flagged_line: y.line,
-          response_line: codeSb.response_line,
-          cure_status: 'DISAGREE',
-          cure_reason: `ENFORCER DISAGREE (E-4L-CODE-SB): ${enrichedLayWhy}`,
+          cure_status: 'HELD',
+          cure_reason: `ENFORCER CANDIDATE HELD (E-4L: awaiting Enforcer four-layer grounding): ${layWhy}`,
           at: nowIso,
         });
       }
@@ -2334,6 +1775,8 @@ export function runEnforcerAudit(
 
 export interface SendBackBuildResult {
   items: SendBackItemSpec[];
+  /** Wave AC v3 (`WALL-15510/15514`): ungrounded items (`four_layer_ok !== true`) dropped fail-closed. */
+  held_ungrounded: SendBackItemSpec[];
   overflow_count: number;
   assume_injected: boolean;
   assume_silence_exempt: boolean;
@@ -2375,6 +1818,7 @@ export function runSendBackBuild(
         rule: 'E-ASSUME',
         line: ax.line,
         why: `E-ASSUME (${ax.side} Premise ${ax.n}): fact "${ax.fact}" was BOTH NOT STATED (pkgACX)`,
+        four_layer_ok: false,
       });
     }
   }
@@ -2391,10 +1835,21 @@ export function runSendBackBuild(
         rule: 'E-LAY',
         line: y.line,
         why: `LAYERS (pkgLAY, Commitment 13, ENFORCED): ${y.why}`,
+        four_layer_ok: false,
         ...({ lay: { kind: y.kind, trial: false, link: y.link, ...(y.nocol ? { nocol: true } : {}) } } as Record<string, unknown>),
       });
     }
   }
+
+  // Wave AC v3 (`WALL-15510/15514`): fail-closed four-layer gate -- ONLY items explicitly grounded
+  // with `four_layer_ok === true` may enter the outgoing Send-Back queue; every ungrounded candidate
+  // (`four_layer_ok !== true`) is dropped and surfaced in `held_ungrounded`.
+  const heldUngrounded: SendBackItemSpec[] = [];
+  filtered = filtered.filter(it => {
+    if (it.four_layer_ok === true) return true;
+    heldUngrounded.push(it);
+    return false;
+  });
 
   // P0-S3-4: deduplicate deterministic/repeated items by (rule, normalized line) before prioritizing
   const seenRuleLine = new Set<string>();
@@ -2455,6 +1910,7 @@ export function runSendBackBuild(
     );
     return {
       items: ensureCanonicalSids(selected as unknown as SendBackItemSpec[]),
+      held_ungrounded: heldUngrounded,
       overflow_count: Math.max(0, filtered.length - selected.length),
       assume_injected: assumeInjected,
       assume_silence_exempt: assumeSilenceExempt,
@@ -2468,6 +1924,7 @@ export function runSendBackBuild(
   );
   return {
     items: ensureCanonicalSids(selected as unknown as SendBackItemSpec[]),
+    held_ungrounded: heldUngrounded,
     overflow_count: overflow.length,
     assume_injected: assumeInjected,
     assume_silence_exempt: assumeSilenceExempt,
@@ -2545,9 +2002,9 @@ export const STALE_TAIL_NO_SUBJECT_NEGATION_RE = /\b(?:no|nothing)\s+(?:[\w-]+\s
 /** Wave L Item 7: spelled-out UNEXHIBITED/CONCEDED grade count on a CHAIN MARK line. */
 export const STALE_TAIL_GRADE_COUNT_RE =
   /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(?:(?:UNEXHIBITED|CONCEDED)\s+(?:grades?|premises?|links?)|(?:[a-z-]+\s+){0,2}(?:grades?|premises?|links?)\s+(?:are|is|were|was|remain|remains|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:UNEXHIBITED|CONCEDED))\b/i;
-/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`) + Wave X (`BUG-TS20-5`) + Wave Y (`BUG-TS21-1`) + Wave Z (`BUG-TS22-5`) + Wave AA (`BUG-TS23-4`) + Wave AB (`WALL-15493 B4`): singular/uncounted stale conceded-premise and unanswered-press prose on a summary/CHAIN MARK/FLOATING line whose side now has 0 conceded links after recompute (including `answer to one listed press fails`, `does not fit that account as answered`, and `the failed press`). */
+/** Wave P (`BUG-TS13-2`) + Wave Q (`BUG-TS14-2`) + Wave R (`BUG-TS15-4`) + Wave S (`BUG-TS16-2`) + Wave W (`BUG-TS19-5`) + Wave X (`BUG-TS20-5`) + Wave Y (`BUG-TS21-1`) + Wave Z (`BUG-TS22-5`) + Wave AA (`BUG-TS23-4`): singular/uncounted stale conceded-premise and unanswered-press prose on a summary/CHAIN MARK/FLOATING line whose side now has 0 conceded links after recompute (including `answer to one listed press fails` and `does not fit that account as answered`, Run 23 `1437 L1/L107`). */
 export const STALE_TAIL_ZERO_CONCEDED_PROSE_RE =
-  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?|assumptions?|assertions?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?failed\s+(?:press(?:es)?|witness(?:es)?|answer(?:s)?)|(?:the\s+)?(?:separate\s+)?(?:given-fact|assumed-fact|unanswered-witness|counted)\s+defect\s+(?:affects?|breaks?|overturns?|decides?|defeats?)\s+the\s+verdict|(?:notwithstanding|despite)\s+(?:(?:the|its|those|these|one|two|three|four|five|six|\d+)\s+){0,2}unanswered\s+(?:press(?:es)?|witness(?:es)?|premises?)|(?:the\s+)?(?:one|two|three|four|five|six|\d+)\s+(?:challenger|defender)\s+(?:premises?|links?)\s+counted\s+above\s+fail(?:s|ed)?|answers?\s+to\s+(?:(?:the|one|two|three|four|five|six|\d+)\s+){0,2}(?:listed|pressed)\s+(?:press(?:es)?|witness(?:es)?)\s+(?:do|did)\s+not\s+(?:meet|show\s+the\s+fit)|(?:the\s+)?answers?\s+to\s+(?:(?:one|a|the|two|three|four|five|six|\d+)\s+){0,2}(?:listed\s+|pressed\s+)?press(?:es)?\s+fail(?:s|ed)?|does\s+not\s+fit\s+(?:that|the)\s+account\s+as\s+answered|links?\s+cannot\s+take\s+(?:these|those|the)\s+rows?)\b/i;
+  /\b(?:(?:[DC]\d+(?:['\u2019]s)?\s+(?:[a-z-]+\s+){0,3})?(?:premises?|links?|gaps?|steps?|claims?|readings?|assumptions?|assertions?)\s+(?:is|was|remains|are|were|remain|stand|stands)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|premises?\s+\d+(?:\s*,\s*\d+)*(?:\s*,?\s*and\s+\d+)?\s+(?:is|was|remains|are|were|remain)\s+counted|[DC]\d+(?:['\u2019]s)?\s+(?:unexhibited|conceded)\s+[a-z][a-z-]*|[DC]\d+\s+(?:is|was|remains)\s+(?:counted\s+(?:as\s+)?)?(?:unexhibited|conceded)|counted\s+(?:as\s+)?(?:unexhibited|conceded)|(?:gap|premise|link)\s+counted\s+above|(?:one|\d+|a)\s+(?:pressed\s+)?(?:analogy|witness|press|premise)\s+(?:is|was|remains)\s+unanswered|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?(?:separate\s+)?(?:given-fact|assumed-fact|unanswered-witness|counted)\s+defect\s+(?:affects?|breaks?|overturns?|decides?|defeats?)\s+the\s+verdict|(?:notwithstanding|despite)\s+(?:(?:the|its|those|these|one|two|three|four|five|six|\d+)\s+){0,2}unanswered\s+(?:press(?:es)?|witness(?:es)?|premises?)|(?:the\s+)?(?:one|two|three|four|five|six|\d+)\s+(?:challenger|defender)\s+(?:premises?|links?)\s+counted\s+above\s+fail(?:s|ed)?|answers?\s+to\s+(?:(?:the|one|two|three|four|five|six|\d+)\s+){0,2}(?:listed|pressed)\s+(?:press(?:es)?|witness(?:es)?)\s+(?:do|did)\s+not\s+(?:meet|show\s+the\s+fit)|(?:the\s+)?answers?\s+to\s+(?:(?:one|a|the|two|three|four|five|six|\d+)\s+){0,2}(?:listed\s+|pressed\s+)?press(?:es)?\s+fail(?:s|ed)?|does\s+not\s+fit\s+(?:that|the)\s+account\s+as\s+answered|links?\s+cannot\s+take\s+(?:these|those|the)\s+rows?)\b/i;
 
 export interface ChangedAnswerCheckDelta {
   side: 'DEF' | 'CHAL';
@@ -2701,9 +2158,6 @@ export function syncPostSendBackJudgmentLines(
     rounds?: { DR2?: string; CR3?: string; CR2?: string; [key: string]: string | undefined };
     defPremiseToLink?: Map<number, number> | Record<number, number>;
     chalPremiseToLink?: Map<number, number> | Record<number, number>;
-    /** Wave AC (`WALL-15504 G1` / `WALL-15506 N2`): when true (or when `verifiedFourLayerOverride === false`), `B4` NEVER stamps `CLAIM:` with `[superseded after send-back recompute (pkgRCD): ...]`. */
-    heldOverride?: boolean;
-    verifiedFourLayerOverride?: boolean;
   },
 ): PostSendBackSyncResult {
   // Wave Q (`BUG-TS14-1`): sweep untouched pass-1 / K-SU collision lines so 0 duplicate `GROUND:`
@@ -2869,7 +2323,6 @@ export function syncPostSendBackJudgmentLines(
       const alClean = al.replace(/[*_`]+/g, '').trim();
       if (!alClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(alClean) || /^\[AUDIT\b/.test(al)) break;
       if (/^APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*:/i.test(alClean)) {
-        if (opts?.heldOverride === true || opts?.verifiedFourLayerOverride === false) break;
         if (isNonAdverse) {
           // Wave E v3 (`WALL-14792 Item 4 / B3`): preserve judge's verbatim original APPLIED reasoning
           // text and prefix-mark the label idempotently so re-running never double-prefixes.
@@ -3551,20 +3004,6 @@ export function syncPostSendBackJudgmentLines(
           staleCount = { actual: 0 };
           break;
         }
-        // Wave AB (`BUG-TS23-4` residual / `WALL-15493 B4`): on a `CHAIN MARK: STRAINED` line whose
-        // side actually moved `c > 0 -> c === 0` (`sideMoved && actual === 0`) and has 0 remaining
-        // broken links, mark stale moved-link charity/unrowed failure tails (`1438 L155-156`) while
-        // leaving unmoved `STRAINED` controls untouched!
-        if (
-          !staleCount &&
-          !sideHasAnyRemainingBrokenLink(chainMarkSide) &&
-          /\bCHAIN\s+MARK\s*:\s*STRAINED\b/i.test(clean) &&
-          /\b(?:only\s+under\s+charity|exhibit(?:s)?\s+no\s+row|takes?\s+[^.\n]{1,40}\s+as\s+given|after\s+the\s+withdrawal|LINK\s+\d+|keystone)\b/i.test(
-            clean,
-          )
-        ) {
-          staleCount = { actual: 0 };
-        }
       }
     }
 
@@ -3716,43 +3155,21 @@ export function syncPostSendBackJudgmentLines(
       }
       continue;
     } else if (
-      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)[^\n]*(?:--|\u2014|\u2013)\s*(?:STANDS|SPARED|UNDERDETERMINED)\b/i.test(
+      /^(?:[-\u2022]|\d+[.)])?\s*RULING\s*(?:--|\u2014|\u2013|:)(?:[^\n]*\bKEYSTONE\b.*|\s*D\d+\s*)(?:--|\u2014|\u2013)\s*(?:STANDS|UNDERDETERMINED)\b/i.test(
         clean,
-      ) &&
-      (/\((?:pkgRCD|derived\s+by\s+the\s+engine\s+from\s+KEYSTONE)\)/i.test(clean) ||
-        /\bKEYSTONE\b|\bRULING\s*(?:--|\u2014|\u2013|:)\s*D\d+\b/i.test(clean))
+      )
     ) {
-      const isMovedCard = /\((?:pkgRCD|derived\s+by\s+the\s+engine\s+from\s+KEYSTONE)\)/i.test(clean);
       const rKeyM =
         clean.match(/\bKEYSTONE\s+(D\d+)\b/i) ||
         clean.match(/\bRULING\s*(?:--|\u2014|\u2013|:)\s*(D\d+)\b/i);
       const rKeyId = rKeyM ? rKeyM[1].toUpperCase() : undefined;
-      const rTargetGradeM = clean.match(/(?:--|\u2014|\u2013)\s*(STANDS|SPARED|UNDERDETERMINED)\b/i);
-      const rTargetGrade = rTargetGradeM ? rTargetGradeM[1].toUpperCase() : 'SPARED';
-      const staleMovedClaimRe =
-        /\b(?:cannot\s+stand|counted\s+unexhibited|unanswered\s+witness|without\s+any\s+quoted\s+row|needs?\s+(?:the\s+)?bearer['\u2019]?s\s+\w+\s+descent|requires?\s+Mary['\u2019]?s\s+\w+\s+descent|must\s+also\s+fit\s+the\s+pressed|which\s+the\s+rows\s+do\s+not\s+give|cannot\s+be\s+fitted|do\s+not\s+give\s+a\s+husband['\u2019]?s\s+act)\b/i;
       for (let j = idx + 1; j < textLines.length && j <= idx + 6; j++) {
         const subClean = textLines[j].replace(/[*_`]+/g, '').trim();
         if (!subClean || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(subClean)) break;
         if (/^CLAIM\s*:/i.test(subClean)) {
-          // Wave AC (`WALL-15504 G1` / `WALL-15506 N2`): NEVER stamp a judge's `CLAIM:` line after a
-          // held or unverified override -- stamp ONLY when the moving override passed substantive four-layer checks.
-          const allowClaimStamp = opts?.heldOverride !== true && opts?.verifiedFourLayerOverride !== false;
-          if (!allowClaimStamp) continue;
           const markedClaim = markSupersededStaleLinkTail(textLines[j], 'DEFENDER', undefined, rKeyId);
           if (markedClaim) {
             textLines[j] = markedClaim;
-            updatedCards++;
-          } else if (
-            isMovedCard &&
-            !/\[superseded\s+after\s+send-back\s+recompute/i.test(textLines[j]) &&
-            staleMovedClaimRe.test(subClean)
-          ) {
-            // Wave AB (`WALL-15493 B4`): stamp stale adverse `CLAIM:` prose inside a card whose
-            // header itself moved to `STANDS`/`SPARED`/`UNDERDETERMINED` (`(pkgRCD)` or derived
-            // from KEYSTONE), e.g. Run 24 `1438 L138` (`cannot stand`) & `1440 L106` (`needs the bearer's Judah descent`).
-            const label = rKeyId ? `${rKeyId} is now ${rTargetGrade}` : `card grade moved to ${rTargetGrade}`;
-            textLines[j] = `${textLines[j].trimEnd()} [superseded after send-back recompute (pkgRCD): ${label}]`;
             updatedCards++;
           }
         } else if (/^APPLIED\s*:/i.test(subClean) && movedLinks.size > 0) {
@@ -5061,9 +4478,9 @@ export interface SendBackApplyAndGateResult {
 export interface RereadAndGateOptions {
   rounds?: DebateRoundsMap | null;
   kjvMap?: Map<string, string> | Record<string, string> | null;
-  kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null;
-  originalWords?: Array<{ book?: string; chapter?: number; verse?: number; strongs_number?: string | null }> | null;
   extraGateItems?: Array<Omit<GateItemSpec, 'gid'>>;
+  /** Wave AC v3 (`WALL-15514` Item 2): exact grounded (`four_layer_ok === true`) Gate items sent to the judge. */
+  groundedGateItems?: GateItemSpec[];
   sendbackError?: string | null;
   acxSourceQuotes?: string[];
   assumeEnforce?: boolean;
@@ -5094,6 +4511,17 @@ export function runRereadAndGate(
   const nowIso = new Date().toISOString();
   const rounds = opts?.rounds || {};
   const T0 = krulText(outcome.raw_text).T;
+  const roundsTextJoined = Object.values(rounds || {}).filter(Boolean).join('\n\n');
+  const sbFourLayerCheck =
+    opts?.kjvMap && roundsTextJoined
+      ? (candText: string, rule: string, flaggedLine?: string) => {
+          const chk = checkEnforcerFourLayerSubstance(candText, rule, roundsTextJoined, opts.kjvMap, {
+            verdict: 'DISAGREE',
+            flaggedLine,
+          });
+          return { ok: chk.ok, reason: chk.reason };
+        }
+      : undefined;
   let text = outcome.raw_text;
   const notAppliedCandidates: NotAppliedCandidate[] = [];
   const allMovedLinksAcrossSbAndGate = new Set<string>();
@@ -5317,12 +4745,7 @@ export function runRereadAndGate(
               lay: itLay || undefined,
             },
             { ans: 'CHANGE', to: ans.to, why: ans.why, line: ans.line },
-            {
-              rounds,
-              kjvMap: opts?.kjvMap || null,
-              kjvWordMap: opts?.kjvWordMap || null,
-              originalWords: opts?.originalWords || null,
-            },
+            { rounds, kjvMap: opts?.kjvMap || null },
           );
           if (!layGateRes.cured) {
             const whyLay = layGateRes.why || 'E-LAY CHANGE TO still lacks required layers';
@@ -5380,29 +4803,14 @@ export function runRereadAndGate(
             continue;
           }
         }
-        const sbRoundsTextForHold = Object.values(rounds || {}).filter(Boolean).join('\n\n');
         const holdCheck = evaluateHoldUnaUnd(
           it as unknown as { rule?: string; item?: string; und?: { kind?: string } | null },
           ans.to,
           {
             ans: 'CHANGE',
             why: ans.why,
-            ...(opts?.kjvMap && sbRoundsTextForHold.trim()
-              ? {
-                  fourLayerCheck: (combinedText: string) =>
-                    checkEnforcerFourLayerSubstance(
-                      combinedText,
-                      ENFORCER_FOUR_LAYER_RULES.has(String(it.rule || '').toUpperCase()) ? String(it.rule) : 'E-COL',
-                      sbRoundsTextForHold,
-                      opts.kjvMap,
-                      {
-                        verdict: 'JUDGE_REPLY',
-                        flaggedLine: String(it.line || ans.to),
-                        kjvWordMap: opts.kjvWordMap || null,
-                        originalWords: opts.originalWords || null,
-                      },
-                    ),
-                }
+            ...(sbFourLayerCheck
+              ? { fourLayerCheck: (txt: string) => sbFourLayerCheck(txt, String(it.rule || 'E-HOLD'), it.line) }
               : {}),
           },
         );
@@ -5429,55 +4837,6 @@ export function runRereadAndGate(
           });
           continue;
         }
-        // Wave AC (`WALL-15498 E4a`): an adverse judge Send-Back `CHANGE TO` (`LINK BROKEN`,
-        // `FORCED`, `MISSES`, `FAILS`, `UNEXHIBITED`) MUST satisfy substantive four-layer proof
-        // when `kjvMap` + roundsText are available (preventing ungrounded or bar-restating adverse rewrites).
-        const sbRoundsText = Object.values(rounds || {}).filter(Boolean).join('\n\n');
-        const isAdverseSbChange =
-          !/^RETRACTED\b/i.test(ans.to.trim()) &&
-          /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|FORCED(?:\s*\(|:)|--\s*(?:MISSES|FAILS)\b|UNEXHIBITED)\b/i.test(
-            ans.to,
-          );
-        if (isAdverseSbChange && opts?.kjvMap && sbRoundsText.trim()) {
-          const combinedSb = ans.why ? `${ans.to} ${ans.why}` : ans.to;
-          const e4aChk = checkEnforcerFourLayerSubstance(
-            combinedSb,
-            ENFORCER_FOUR_LAYER_RULES.has(String(it.rule || '').toUpperCase()) ? String(it.rule) : 'E-COL',
-            sbRoundsText,
-            opts.kjvMap,
-            {
-              verdict: 'JUDGE_REPLY',
-              flaggedLine: it.line || ans.to,
-              kjvWordMap: opts.kjvWordMap || null,
-              originalWords: opts.originalWords || null,
-            },
-          );
-          if (!e4aChk.ok) {
-            const e4aWhy = `E4a Send-Back adverse CHANGE TO lacks substantive four-layer proof: ${e4aChk.missing.join('; ')}`;
-            notAppliedCandidates.push({
-              kind: 'NOT APPLIED',
-              sid: it.sid,
-              why: `${e4aWhy}${recLabel}`,
-              lines: it.line ? [it.line] : [],
-              to: ans.to,
-            });
-            logs.push({
-              run_token: runToken,
-              seat: outcome.seat,
-              seat_role: seatRole,
-              judge_model: outcome.api_model,
-              kind: 'send_back',
-              rule: String(it.rule || 'E-LAY'),
-              item: it.sid,
-              flagged_line: it.line || null,
-              response_line: ans.line || ans.to,
-              cure_status: 'UNCURED',
-              cure_reason: e4aWhy,
-              at: nowIso,
-            });
-            continue;
-          }
-        }
         const bnsWhy = bnsRefuse(ans.to, bnsFacts);
         if (bnsWhy) {
           notAppliedCandidates.push({
@@ -5502,6 +4861,44 @@ export function runRereadAndGate(
             at: nowIso,
           });
           continue;
+        }
+        // Wave AC v3 (`WALL-15510/15514`): EVERY adverse Send-Back `CHANGE TO` rewrite MUST carry
+        // substantive four-layer proof before mutating `T1`.
+        if (
+          sbFourLayerCheck &&
+          String(it.rule || '').toUpperCase() !== 'E-TALLY' &&
+          String(it.rule || '').toUpperCase() !== 'E-LAY' &&
+          isAdverseJudgeRewriteLine(ans.to)
+        ) {
+          const fl = sbFourLayerCheck(
+            [ans.to, ans.why].filter(Boolean).join(' | '),
+            String(it.rule || 'E-COL'),
+            it.line,
+          );
+          if (!fl.ok) {
+            const flWhy = `adverse Send-Back CHANGE TO lacks substantive four-layer proof (E-4L): ${fl.reason}`;
+            notAppliedCandidates.push({
+              kind: 'NOT APPLIED',
+              sid: it.sid,
+              why: flWhy,
+              lines: it.line ? [it.line] : [],
+              to: ans.to,
+            });
+            logs.push({
+              run_token: runToken,
+              seat: outcome.seat,
+              seat_role: seatRole,
+              judge_model: outcome.api_model,
+              kind: 'send_back',
+              rule: String(it.rule || 'E-APPLY'),
+              item: it.sid,
+              flagged_line: it.line || null,
+              cure_status: 'UNCURED',
+              cure_reason: flWhy,
+              at: nowIso,
+            });
+            continue;
+          }
         }
         changes.push({ ...it, ans: 'CHANGE', to: ans.to });
         // WALL-15099 V1: E-TALLY send-backs can NEVER emit FORCED additions onto prior rulings
@@ -5613,8 +5010,10 @@ export function runRereadAndGate(
   }
 
   // REV50-1d: deduplicate same-line NOT APPLIED gate items + emit E-LAY Gate items (`LIB[3950]` `gbEmit2024`)
+  // Wave AC v3 (`WALL-15514` Item 2): deterministic Gate items start with `four_layer_ok: false` until
+  // grounded via `groundSendBackCandidatesWithEnforcer` (zero bookkeeping exemption for E-SCK/K-G7/K-CNT!).
   const deduped = dedupNotAppliedGateItems(notAppliedCandidates);
-  const gateItems: GateItemSpec[] = deduped.map((d, idx) => ({
+  let gateItems: GateItemSpec[] = deduped.map((d, idx) => ({
     gid: `G${idx + 1}`,
     kind: d.kind,
     src: d.src,
@@ -5624,10 +5023,11 @@ export function runRereadAndGate(
     bns: d.bns,
     ...(d.origRule ? { origRule: d.origRule } : {}),
     why: d.why,
+    four_layer_ok: false,
   }));
   if (eLayGateQueue.length > 0) {
     for (const lg of gbEmit2024(eLayGateQueue, gateItems.length + 1)) {
-      if (!gateItems.some(g => g.key === lg.key)) gateItems.push(lg);
+      if (!gateItems.some(g => g.key === lg.key)) gateItems.push({ ...lg, four_layer_ok: false });
     }
   }
 
@@ -5646,6 +5046,7 @@ export function runRereadAndGate(
           live: b7Item.live,
           b7: b7Item.b7,
           why: b7Item.why,
+          four_layer_ok: false,
         });
       }
     }
@@ -5686,7 +5087,7 @@ export function runRereadAndGate(
       if (!gateItems.some(g => g.key === rKey)) {
         if (rh.rule === 'K-LYR') {
           const layGate = gbEmit2024([{ sid: rh.id, key: rKey, line: rh.line, why: `E-LAY (${rh.rule}): ${rh.why}` }], gateItems.length + 1);
-          for (const lg of layGate) gateItems.push(lg);
+          for (const lg of layGate) gateItems.push({ ...lg, four_layer_ok: false });
         } else {
           gateItems.push({
             gid: `G${gateItems.length + 1}`,
@@ -5698,6 +5099,7 @@ export function runRereadAndGate(
             soft: isSoftRechk,
             eviction_tier: isSoftRechk ? 'SOFT' : 'HARD',
             why: `K-RECHK (${rh.rule}) newly introduced by send-back change: ${rh.why}. CHANGE TO a compliant line or RETRACTED.`,
+            four_layer_ok: false,
           });
         }
       }
@@ -5710,6 +5112,7 @@ export function runRereadAndGate(
       gateItems.push({
         ...extra,
         gid: `G${gateItems.length + 1}`,
+        four_layer_ok: extra.four_layer_ok === true,
       });
     }
   }
@@ -5771,6 +5174,7 @@ export function runRereadAndGate(
           soft: true,
           eviction_tier: 'SOFT',
           why: symmetricWhy,
+          four_layer_ok: false,
         });
       }
     }
@@ -5805,6 +5209,7 @@ export function runRereadAndGate(
           soft: !hardSck,
           eviction_tier: hardSck ? 'HARD' : 'SOFT',
           why: `${sck.why}. A KEEP does not cure this item (ASK 624.5).`,
+          four_layer_ok: false,
         });
       }
     }
@@ -5819,6 +5224,20 @@ export function runRereadAndGate(
   let resultCuredByGate = false;
   const lateGateItems: GateItemSpec[] = [];
 
+  // Wave AC v3 (`WALL-15514` Item 2): when the orchestrator supplies the grounded (`four_layer_ok === true`)
+  // Gate subset actually sent to the judge, evaluate ONLY those grounded items so held items NEVER cause
+  // false `no answer to gate item` penalties or stale SCK624 overrides!
+  const sentSck624Items = opts?.groundedGateItems
+    ? (() => {
+        const verifiedGrounded = opts.groundedGateItems.filter(g => g.four_layer_ok === true);
+        gateItems = verifiedGrounded;
+        const gidByKey = new Map(verifiedGrounded.map(g => [g.key, g.gid]));
+        return sck624Items
+          .filter(s => gidByKey.has(`SCK624|${s.rule}|${s.sid}`))
+          .map(s => ({ ...s, gid: gidByKey.get(`SCK624|${s.rule}|${s.sid}`)! }));
+      })()
+    : sck624Items;
+
   if (gateItems.length > 0 && gateReplyText) {
     const preGateTextForSync = text;
     const evalRes = gateEvaluateReply(
@@ -5828,7 +5247,7 @@ export function runRereadAndGate(
       rounds,
       bnsFacts,
       opts?.kjvMap || null,
-      opts?.kjvWordMap || null,
+      sbFourLayerCheck,
     );
     text = evalRes.T1;
     if (evalRes.res.some(r => r.cured)) {
@@ -5850,10 +5269,13 @@ export function runRereadAndGate(
       }).text;
     }
 
-    // P0-S3-1: Evaluate SCK624 items via exact LIB[3946-3947] evaluateSck624Reply on the ALREADY-UPDATED
-    // post-Gate `text` (using each item's assigned `gid`), NEVER overwriting prior Gate edits from `preGateText`!
+    // P0-S3-1 + Wave AC v3.1 (`DEF-WAC3-1`): Evaluate SCK624 items via exact LIB[3946-3947] evaluateSck624Reply
+    // with `sbFourLayerCheck` and `kjvMap` on the ALREADY-UPDATED post-Gate `text` (using each item's assigned `gid`),
+    // NEVER overwriting prior Gate edits or applying unlayered adverse SCK624 rewrites!
     const sckEval =
-      sck624Items.length > 0 ? evaluateSck624Reply(sck624Items, gateReplyText, text) : null;
+      sentSck624Items.length > 0
+        ? evaluateSck624Reply(sentSck624Items, gateReplyText, text, sbFourLayerCheck, opts?.kjvMap || null)
+        : null;
     const sckByRule = new Map((sckEval?.results || []).map(r => [`SCK624|${r.rule}|${r.sid}`, r]));
     if (sckEval?.updatedText && sckEval.updatedText !== text) {
       const sckMovedLinks = collectMovedLinksBetweenTexts(text, sckEval.updatedText);
@@ -5889,6 +5311,7 @@ export function runRereadAndGate(
               b7: b7Item.b7,
               ...(lateEntry.g ? { parent_gid: lateEntry.g } : {}),
               why: b7Item.why,
+              four_layer_ok: false,
             });
           }
         }
@@ -5937,6 +5360,7 @@ export function runRereadAndGate(
               eviction_tier: 'HARD',
               ...(matchedParentGid ? { parent_gid: matchedParentGid } : {}),
               why: `${postSck.why}. A KEEP does not cure this item (ASK 624.5).`,
+              four_layer_ok: false,
             });
           }
         }
@@ -5955,8 +5379,9 @@ export function runRereadAndGate(
     for (const r of evalRes.res) {
       const srcItem = gateItems.find(g => g.gid === r.gid);
       const sckOverride = srcItem ? sckByRule.get(srcItem.key) : undefined;
-      const isCured = sckOverride ? sckOverride.cured : r.cured;
-      const whyStr = sckOverride ? sckOverride.why : r.why;
+      const e4lGateRejected = !r.cured && /\bE-4L\b/i.test(String(r.why || ''));
+      const isCured = e4lGateRejected ? false : sckOverride ? sckOverride.cured : r.cured;
+      const whyStr = e4lGateRejected ? r.why : sckOverride ? sckOverride.why : r.why;
       const softItem = isSoftGateItem(srcItem);
       if (isCured) {
         gateCured++;

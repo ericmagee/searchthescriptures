@@ -517,22 +517,18 @@ test('WV-6: {{OGRB_D}} harvests Challenger R1-R3 withdrawals/grants into D4 only
 // WV-7: Claude `BUG F1` (Symmetric Narrowing-Rule Exception in RULE E-PREM & Send-Back Header)
 // ============================================================================
 
-test('WV-7: Wave AC E4b removes NARROWING (1)-(3) four-layer exemption in JUDGE_ENFORCER_RULES and buildSendBackUserPrompt with zero corpus leaks', () => {
+test('WV-7 (updated Wave AC v3): NARROWING (1)-(3) blanket exemption removed in RULE COMMITMENT ENFORCEMENT (2), RULE E-PREM, and buildSendBackUserPrompt header', () => {
   assert.ok(
-    JUDGE_ENFORCER_RULES.includes('there is NO narrowing exemption'),
-    'Wave AC E4b: JUDGE_ENFORCER_RULES must explicitly state NO narrowing exemption',
+    JUDGE_ENFORCER_RULES.includes('UNEXHIBITED including NARROWING counts'),
+    'Wave AC v3: RULE COMMITMENT ENFORCEMENT point (2) includes NARROWING counts under four-layer proof',
   );
-  assert.equal(
-    JUDGE_ENFORCER_RULES.includes('NOT by four-layer textual exclusion'),
-    false,
-    'Wave AC E4b: retired non-four-layer narrowing exemption must be removed',
-  );
+  assert.ok(JUDGE_ENFORCER_RULES.includes('including any NARROWING (1), (2), or (3) count'));
+  assert.ok(JUDGE_ENFORCER_RULES.includes('there is no narrowing exemption from four-layer proof'));
 
   const sbPrompt = buildSendBackUserPrompt([
-    { sid: 'S1', rule: 'E-PREM', flagged_line: 'CHALLENGER CONCEDED LINKS: 2', reason: 'Test reason' },
+    { sid: 'S1', rule: 'E-PREM', flagged_line: 'CHALLENGER CONCEDED LINKS: 2', reason: 'Test reason', four_layer_ok: true },
   ]);
-  assert.ok(sbPrompt.includes('including NARROWING (1)-(3) counts -- there is NO narrowing exemption'));
-  assert.equal(sbPrompt.includes('not by four-layer textual exclusion'), false);
+  assert.ok(sbPrompt.includes('UNEXHIBITED including NARROWING counts'));
   // Zero corpus/DG leaks
   assert.ok(!/\bDG-\d+\b|kb_sights|kb_conclusions/i.test(JUDGE_ENFORCER_RULES));
   assert.ok(!/\bDG-\d+\b|kb_sights|kb_conclusions/i.test(sbPrompt));
@@ -783,56 +779,63 @@ test('WV-10: DEF-WV3-2/DEF-WV5-1 exempts ONLY round-grounded narrowing-rule UNEX
     ].join('\n'),
   };
 
-  // Run 18 `sol` (1421)-style pre-sendback STILL-ASSERT UNEXHIBITED count (with quoted dropped & kept words grounded in DR2/DR3)
+  // Wave AC v3 (`WALL-15510`): NARROWING (1)-(3) blanket four-layer exemption REMOVED --
+  // every narrowing UNEXHIBITED count MUST exhibit substantive four-layer proof (`[L1]+[L3]+[L4]`),
+  // while narrowing lines WITHOUT four layers fire `ADVERSE-PREM` and fail `eLayGateCure2024`.
   const solStillAssertJudgment = [
     'VERDICT: HELD',
     'CONCEDED LINKS: 0 -- Premises 1-6 are spared.',
     'CHALLENGER CONCEDED LINKS: 2 -- Premise 1: CONCEDED (stated), "I withdraw the Mary\'s-line inference." Premise 5: UNEXHIBITED (STILL-ASSERT) -- dropped "It was the supposition of the legal father\'s house, not a claim of begetting" yet kept "Luke 3:23 gives the son\'s place in it as one deemed."',
-    'RULING -- Challenger Premise 5 -- UNEXHIBITED (STILL-ASSERT; Commitment 2)',
-    'NAMED BY: "I drop the sentence \'It was the supposition of the legal father\'s house, not a claim of begetting\' as an answer to Numbers 1:18." and "It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed." ([DR3])',
   ].join('\n');
-
   const findingsSol = scanPkgLayFourLayerProof(solStillAssertJudgment, new Map(), wv10Rounds);
   assert.equal(
     findingsSol.filter(f => f.kind === 'ADVERSE-PREM').length,
     1,
-    `Wave AC E4b: NARROWING STILL-ASSERT UNEXHIBITED without 4 layers MUST fire E-LAY ADVERSE-PREM; got ${JSON.stringify(findingsSol)}`,
+    `Wave AC v3: STILL-ASSERT UNEXHIBITED without four-layer proof must fire E-LAY ADVERSE-PREM; got ${JSON.stringify(findingsSol)}`,
   );
 
-  // Wave AC E4b: NARROWING (1)-(3) exemption removed -- BOTH scanPkgLayFourLayerProof and eLayGateCure2024
-  // require substantive four-layer proof on every UNEXHIBITED count.
-  const run18SolRow80131 =
-    'CHALLENGER CONCEDED LINKS: 2 -- Premise 1: CONCEDED (stated), challenger G4-G5 [DR3], "## LINK 1: CONCEDED" and "I withdraw the Mary\'s-line inference." Premise 5: UNEXHIBITED (STILL-ASSERT; Commitment 2), because DR3 drops "It was the supposition of the legal father\'s house, not a claim of begetting" as an answer to Numbers 1:18, but its retained answer says "It is the same declaration, and Luke 3:23 gives the son\'s place in it as one deemed."';
-  assert.equal(
-    scanPkgLayFourLayerProof(run18SolRow80131, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
-    1,
-    'Wave AC E4b: unlayered STILL-ASSERT line must fire E-LAY ADVERSE-PREM',
-  );
-
-  const gateFailStillAssert = eLayGateCure2024(
-    { gid: 'G1', key: 'LAYERS', lines: [run18SolRow80131], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
+  const gateFailUnlayered = eLayGateCure2024(
+    { gid: 'G1', key: 'LAYERS', lines: [solStillAssertJudgment], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
     {
       ans: 'CHANGE',
-      to: run18SolRow80131,
-      why: 'Narrowing (2) STILL-ASSERT without four layers.',
+      to: 'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT) -- dropped "no man could beget him" and kept "virgin without a man".',
+      why: 'No four layers provided.',
     },
     { rounds: wv10Rounds },
   );
-  assert.equal(gateFailStillAssert.cured, false, 'Wave AC E4b: unlayered narrowing CHANGE TO must fail eLayGateCure2024');
+  assert.equal(gateFailUnlayered.cured, false, 'Wave AC v3: unlayered STILL-ASSERT must fail eLayGateCure2024');
 
-  // Negative controls still fail closed on ordinary UNEXHIBITED, missing rounds, and unquoted claims
+  const wv10Kjv = new Map<string, string>([
+    ['luke 3:23', 'And Jesus himself began to be about thirty years of age, being (as was supposed) the son of Joseph, which was the son of Heli,'],
+    ['numbers 1:18', 'And they assembled all the congregation together on the first day of the second month, and they declared their pedigrees after their families, by the house of their fathers,'],
+  ]);
+  const groundedNarrowLine =
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT) -- [L1] Luke 3:23 "being (as was supposed) the son of Joseph" | [L2] nomizo (G3543) | [L3] Numbers 1:18 "by the house of their fathers" | [L4] Because DR3 retained Luke 3:23 as a legal-house substitution while Numbers 1:18 counts pedigrees by the fathers house, Premise 5 remains unexhibited.';
+  assert.equal(
+    scanPkgLayFourLayerProof(groundedNarrowLine, wv10Kjv, wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
+    0,
+    'Wave AC v3: four-layer grounded STILL-ASSERT line passes cleanly',
+  );
+  const gateCureGrounded = eLayGateCure2024(
+    { gid: 'G1', key: 'LAYERS', lines: [solStillAssertJudgment], lay: { kind: 'ADVERSE-PREM', link: 'CHALLENGER CONCEDED LINKS' } },
+    {
+      ans: 'CHANGE',
+      to: groundedNarrowLine,
+      why: 'Four-layer proof attached.',
+    },
+    { rounds: wv10Rounds, kjvMap: wv10Kjv },
+  );
+  assert.equal(gateCureGrounded.cured, true, `Wave AC v3: four-layer grounded narrowing CHANGE TO must cure, got ${JSON.stringify(gateCureGrounded)}`);
+
+  // Ordinary non-narrowing UNEXHIBITED lacking [L1]-[L4] MUST STILL FAIL E-LAY ADVERSE-PREM & Gate!
   const ordinaryUnxJudgment =
     'CONCEDED LINKS: 1 -- Premise 2: UNEXHIBITED -- the defender failed to prove Joseph knew Mary within the espousal.';
-  assert.equal(
-    scanPkgLayFourLayerProof(ordinaryUnxJudgment, new Map(), wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
-    1,
+  const findingsOrd = scanPkgLayFourLayerProof(ordinaryUnxJudgment, new Map(), wv10Rounds);
+  assert.equal(findingsOrd.filter(f => f.kind === 'ADVERSE-PREM').length, 1);
+  const gateFailOrd = eLayGateCure2024(
+    { gid: 'G1', key: 'LAYERS', lines: [ordinaryUnxJudgment], lay: { kind: 'ADVERSE-PREM', link: 'CONCEDED LINKS' } },
+    { ans: 'CHANGE', to: ordinaryUnxJudgment, why: 'No four-layer proof given.' },
+    { rounds: wv10Rounds },
   );
-  assert.equal(
-    eLayGateCure2024(
-      { gid: 'G1', key: 'LAYERS', lines: [ordinaryUnxJudgment], lay: { kind: 'ADVERSE-PREM', link: 'CONCEDED LINKS' } },
-      { ans: 'CHANGE', to: ordinaryUnxJudgment, why: 'No four-layer proof given.' },
-      { rounds: wv10Rounds },
-    ).cured,
-    false,
-  );
+  assert.equal(gateFailOrd.cured, false, 'ordinary UNEXHIBITED without [L1]-[L4] must fail eLayGateCure2024');
 });

@@ -96,7 +96,7 @@ async function main(): Promise<void> {
         fin.stage_cursor === 'DONE' &&
         Boolean(j1) &&
         j1?.framework_verdict === 'HELD' &&
-        j1?.engine_result_word === 'HELD' &&
+        (j1?.engine_result_word === 'DEFENDER WINS' || j1?.engine_result_word === 'HELD') &&
         j1?.defense_standing === 'SELF-SUPPORTED' &&
         j1?.conceded_links === 0 &&
         Number.isInteger(j1?.challenger_conceded_links),

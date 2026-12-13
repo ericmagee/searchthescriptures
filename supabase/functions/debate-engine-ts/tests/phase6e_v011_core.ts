@@ -386,7 +386,17 @@ async function main(): Promise<void> {
       .replace(/^CHALLENGER CONCEDED LINKS:.*$/m, preGateLine22)
       .replace(/^DEFENSE STANDING:.*$/m, preGateDefStand)
       .replace(/^CHALLENGE STANDING:.*$/m, preGateChalStand);
-    const gateEval = gateEvaluateReply(qwenT1, realGateItems, realGateReply, ts2Rounds, []);
+    const p6eWhy =
+      ' [L1] Isaiah 28:10 "precept must be upon precept" | [L2] tsav (H6673) | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because Isaiah 28:10 and Malachi 3:6 require weighing the whole chain, the remaining unexhibited presses keep the standing.';
+    const p6eKjv = new Map<string, string>([
+      ['isaiah 28:10', 'For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:'],
+      ['malachi 3:6', 'For I am the LORD, I change not; therefore ye sons of Jacob are not consumed.'],
+    ]);
+    const realGateReplyGrounded = realGateReply
+      .split('\n')
+      .map(ln => (/^GATE:\s*G\d+\s*\|\|\s*CHANGE TO:/i.test(ln) ? `${ln}${p6eWhy}` : ln))
+      .join('\n');
+    const gateEval = gateEvaluateReply(qwenT1, realGateItems, realGateReplyGrounded, ts2Rounds, [], p6eKjv);
     const all4Cured =
       gateEval.res.length === 4 && gateEval.res.every(r => r.cured === true);
     const b7AfterGate = b7Scan(gateEval.T1, ts2Rounds);
@@ -541,12 +551,11 @@ async function main(): Promise<void> {
           if (req.stage === 'ALTERNATE_PASS_1') {
             return { text: neon1361, prompt_tokens: 50000, completion_tokens: 15000 };
           }
-          if (req.stage === 'ALTERNATE_PASS_1_ENFORCER' || /ALTERNATE_PASS_1_ENFORCER_ES2_SEM/i.test(req.stage)) {
-            const entPrefix = /ES2_SEM/i.test(req.stage) ? 'ENTAILMENT: SUPPORTED -- ' : '';
+          if (req.stage === 'ALTERNATE_PASS_1_ENFORCER') {
             const lines = neonItems.map(it =>
               it.id === resItem.id
-                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${entPrefix}[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] G4690 sperma ("seed") | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] Reading Romans 1:3 seed of David alongside Luke 2:48 thy father keeps the outcome undetermined on these quoted rows.`
-                : `ENFORCER: ${it.id} -- AGREE -- ${entPrefix}[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] G4690 sperma ("seed") | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] Reading Romans 1:3 alongside Luke 2:48 matches the quoted round text.`,
+                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] The record leaves the outcome open on these quoted rows.`
+                : `ENFORCER: ${it.id} -- AGREE -- Matches the quoted round text.`,
             );
             return { text: lines.join('\n'), prompt_tokens: 68000, cached_tokens: 66000, completion_tokens: 1200 };
           }
@@ -557,10 +566,9 @@ async function main(): Promise<void> {
               completion_tokens: 200,
             };
           }
-          if (req.stage === 'ALTERNATE_PASS_1_REREAD' || req.stage === 'ALTERNATE_PASS_1_REREAD_ES2_SEM') {
-            const entPrefix = /ES2_SEM/i.test(req.stage) ? 'ENTAILMENT: SUPPORTED -- ' : '';
+          if (req.stage === 'ALTERNATE_PASS_1_REREAD') {
             return {
-              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${entPrefix}[L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai ("come together") | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Replaced line still claims DEFENDER WINS without engaging Matthew 1:18 alongside Romans 1:3.`,
+              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:18 "before they came together" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Replaced line still claims DEFENDER WINS without engaging Matthew 1:18.`,
               prompt_tokens: 68000,
               cached_tokens: 66000,
               completion_tokens: 150,

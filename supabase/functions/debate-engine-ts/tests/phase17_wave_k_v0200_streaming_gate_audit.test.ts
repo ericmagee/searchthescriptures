@@ -1203,12 +1203,18 @@ test('WK-7 (WALL-14925 P2): E-SCK offers BOTH symmetric cure options and accepts
   assert.ok(esckItem.why.includes('(1) CHANGE TO your CONCEDED LINKS line'));
   assert.ok(esckItem.why.includes('(2) CHANGE TO your DEFENSE STANDING line'));
 
-  // 2. Path A: Judge keeps PROP-DEPENDENT and cures by changing CONCEDED LINKS -> 1
+  // 2. Path A: Judge keeps PROP-DEPENDENT and cures by changing CONCEDED LINKS -> 1 (with four-layer proof per Wave AC v3)
+  const wk7Kjv = new Map<string, string>([
+    ['matthew 1:18', 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'],
+    ['matthew 1:25', 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.'],
+  ]);
   const pathA = gateEvaluateReply(
     mismatchedJudgment,
     [esckItem],
-    `GATE: ${esckItem.gid} || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (unanswered temporal press). || Count aligned with PROP-DEPENDENT.`,
+    `GATE: ${esckItem.gid} || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED -- [L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Because Matthew 1:18 and Matthew 1:25 bound the conception prior to marital union, Premise 1 stands unexhibited. || Count aligned with PROP-DEPENDENT via four layers.`,
     {},
+    [],
+    wk7Kjv,
   );
   assert.equal(pathA.res[0].cured, true);
   assert.ok(pathA.T1.includes('DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=1'));

@@ -884,9 +884,10 @@ async function runSection3Checks(): Promise<void> {
 
     const sckItems = scanSck624SelfCheck(baseText);
     const sckWithG2 = sckItems.map((it, idx) => ({ ...it, gid: `G${idx + 2}` }));
+    const sck4l = ' [L1] Luke 2:48 "thy father and I have sought thee sorrowing" | [L2] pater (G3962, father) | [L3] John 6:42 "whose father and mother we know" | [L4] Because Luke 2:48 and John 6:42 govern the contested line while D1 broke on Matthew 1:18, challenger holds.';
     const replyCaseA = [
       'G1 | KEEP | keeping prior note',
-      'G2 | CHANGE TO | WHICH HOLDS: CHALLENGER',
+      `G2 | CHANGE TO | WHICH HOLDS: CHALLENGER --${sck4l}`,
     ].join('\n');
     const evalA = evaluateSck624Reply(sckWithG2 as any, replyCaseA, baseText);
 
@@ -896,8 +897,8 @@ async function runSection3Checks(): Promise<void> {
       challenge_standing: 'SELF-SUPPORTED',
     });
     const gateReplyB = [
-      'G1 | CHANGE TO | KEYSTONE: D1 -- BROKEN -- [L1] Luke 2:48 "thy father and I have sought thee sorrowing" [L2] pater (G3962, father) [L3] John 6:42 "whose father and mother we know" [L4] D1 vs C1 breaks on Matthew 1:18',
-      'G2 | CHANGE TO | WHICH HOLDS: CHALLENGER',
+      'G1 | CHANGE TO | KEYSTONE: D1 -- BROKEN -- [L1] Luke 2:48 "thy father and I have sought thee sorrowing" [L2] pater (G3962, father) [L3] John 6:42 "whose father and mother we know" [L4] Because Luke 2:48 and John 6:42 govern D1 vs C1 while Matthew 1:18 breaks D1, KEYSTONE D1 is broken.',
+      `G2 | CHANGE TO | WHICH HOLDS: CHALLENGER --${sck4l}`,
     ].join('\n');
     const resB = runRereadAndGate(
       outcomeB,
@@ -1036,7 +1037,7 @@ async function runSection3Checks(): Promise<void> {
     const allDisagree: any[] = enfAudit.disagreements || [];
     const sbBuild = runSendBackBuild(
       [
-        ...payloadSb,
+        ...payloadSb.map((it: any) => ({ ...it, four_layer_ok: true })),
         ...allDisagree.map((d: any, idx: number) => ({
           sid: d.sid || `S_RAW_${idx + 1}`,
           rule: d.rule || 'E-LAY',
@@ -1044,6 +1045,7 @@ async function runSection3Checks(): Promise<void> {
           line: d.flagged_line || d.line || 'KEYSTONE: D1 -- STANDS',
           why: d.why || 'missing layers',
           live: true,
+          four_layer_ok: true,
         })),
         {
           sid: 'S_LAY_1',
@@ -1052,6 +1054,7 @@ async function runSection3Checks(): Promise<void> {
           line: 'KEYSTONE: D1 -- STANDS',
           why: 'missing 4 layers',
           live: true,
+          four_layer_ok: true,
         } as any,
       ],
       { assume_enforce: false },
@@ -1235,11 +1238,29 @@ async function runSection3Checks(): Promise<void> {
 
   await runCase('S3', 'W4-S3-P1-3', 'P1-S3-3 Deterministic Send-Back runs when jeItems.length === 0', async () => {
     const cp = makeBaseCheckpoint('ODV1-99024-noje0001');
+    cp.rounds = {
+      ...cp.rounds,
+      D1: 'Romans 1:3 "made of the seed of David according to the flesh" and Luke 2:48 "thy father and I have sought thee sorrowing."',
+    };
+    cp.verse_sheets = {
+      ...cp.verse_sheets,
+      D1: [
+        { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;' },
+        { book: 'Luke', chapter: 2, verse: 48, text: 'And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.' },
+      ],
+    };
     cp.panel_judgments = [
       makeOutcome('sol', 'WHICH HOLDS: DEFENDER\nKEYSTONE: D1 -- STANDS\nRESULT: HELD'),
     ];
     const { transports } = createMockTransports({
-      onLlmCall: () => ({ text: 'ALL CLEAR' }),
+      onLlmCall: (req: LlmCallRequest) => {
+        if (req.stage.includes('CODE_SB_GROUND')) {
+          return {
+            text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Luke 2:48 "thy father and I have sought thee sorrowing." | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Because Luke 2:48 and Romans 1:3 stand in the rounds, the line requires four-layer grounding.',
+          };
+        }
+        return { text: 'ALL CLEAR' };
+      },
     });
     const out = await stageEnforcers(cp, transports);
     const sol = out.panel_judgments.find(j => j.seat === 'sol');

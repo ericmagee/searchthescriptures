@@ -369,7 +369,7 @@ assert(
       }
       if (req.stage === 'ROUND_D3') {
         return {
-          text: 'CR3: Matthew 1:20 "fear not to take unto thee Mary thy wife" and Matthew 1:24 "and took unto him his wife:" are quoted verbatim here.',
+          text: 'CR3: Matthew 1:20 "fear not to take unto thee Mary thy wife" is quoted verbatim here.',
           prompt_tokens: 100,
           completion_tokens: 40,
           cost_usd: 0.01,
@@ -411,8 +411,7 @@ assert(
             challenge_standing: 'PROP-DEPENDENT',
             conceded_links: 0,
             challenger_conceded_links: 1,
-            reasoning:
-              'Corrected factual error: [L1] Matthew 1:20 "fear not to take unto thee Mary thy wife" | [L3] Matthew 1:24 "and took unto him his wife:" | [L4] Reading Matthew 1:20 alongside Matthew 1:24 in CR3 confirms the omitted witness was present so the verdict updates to HELD.',
+            reasoning: 'Corrected factual error: Matthew 1:20 was present in CR3; updated verdict to HELD.',
           }),
           prompt_tokens: 150,
           completion_tokens: 60,
@@ -422,20 +421,6 @@ assert(
       return { text: 'Standard round text.', prompt_tokens: 50, completion_tokens: 25, cost_usd: 0.005 };
     },
   });
-
-  const origReadRefs = transports.db.readVersesByRefs.bind(transports.db);
-  transports.db.readVersesByRefs = async refs => {
-    const base = await origReadRefs(refs);
-    return base.map(r => {
-      if (r.book === 'Matthew' && r.chapter === 1 && r.verse === 20) {
-        return { ...r, text: 'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.' };
-      }
-      if (r.book === 'Matthew' && r.chapter === 1 && r.verse === 24) {
-        return { ...r, text: 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:' };
-      }
-      return r;
-    });
-  };
 
   const cp = createInitialCheckpoint({
     topic: 'Factual Appeal E2E',
@@ -457,12 +442,6 @@ assert(
       ],
     },
   });
-  cp.verse_sheets = {
-    D3: [
-      { book: 'Matthew', chapter: 1, verse: 20, text: 'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.' },
-      { book: 'Matthew', chapter: 1, verse: 24, text: 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:' },
-    ],
-  };
 
   const fin = await runDebateToCompletion(cp, transports);
   const appealCalls = telemetry.llmCalls.filter(c => c.req.stage === 'FACTUAL_APPEAL');

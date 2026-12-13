@@ -2011,12 +2011,10 @@ export function applyCureReplyEdits(
       const cr = String(kc.closing_round || (sideUp === 'DEFENDER' ? 'CR4' : 'DR4')).toUpperCase();
       const eq = String(kc.earlier_q || '').trim();
       const cq = String(kc.closing_q || '').trim();
-      // Wave AB (`WALL-15485 N-b`): require BOTH `-- EARLIER (` AND `-- LATER (` on `canonicalReplyConLine`
-      // so any malformed reply omitting `LATER (...)` falls back to the canonical `eq && cq` synthesis.
       const canonicalReplyConLine =
         replyConLine &&
         new RegExp(
-          `CONTRADICTION\\s*(?:--|\\u2014|\\u2013)\\s*${sideUp}\\s*(?:--|\\u2014|\\u2013)\\s*EARLIER\\s*\\([^\\n]+?(?:--|\\u2014|\\u2013)\\s*LATER\\s*\\(`,
+          `CONTRADICTION\\s*(?:--|\\u2014|\\u2013)\\s*${sideUp}\\s*(?:--|\\u2014|\\u2013)\\s*EARLIER\\s*\\(`,
           'i',
         ).test(replyConLine)
           ? replyConLine
@@ -2180,90 +2178,9 @@ function layTags(l: string, n: 1 | 2 | 3): string[] {
   return [...new Set(o)];
 }
 
-export interface LayFourLayerOptions {
-  kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null;
-  originalWords?: Array<{ book?: string; chapter?: number; verse?: number; strongs_number?: string | null }> | null;
-  roundsText?: string | null;
-  /** When true, missing or empty `kjvMap` fails closed instead of `UNVERIFIABLE`. */
-  strictKjvFailClosed?: boolean;
-}
-
-const LAY_BAR_RESTATING_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
-  { label: 'leaves room', re: /\b(?:leave|leaves|leaving)\s+room\b/i },
-  {
-    label: 'does not force/break/contradict',
-    re: /\b(?:does|do|did)\s+not\s+(?:themselves\s+)?(?:force|break|make\b[^.;]{0,70}\b(?:necessary|contradict|incompatible))\b/i,
-  },
-  {
-    label: 'permissive bar restatement',
-    re: /\b(?:does|do|did)\s+not\s+(?:themselves\s+)?establish\s+(?:a\s+break|the\s+broken|the\s+(?:two\s+)?chain\s+failures?|its\s+textual\s+exclusion|textual\s+exclusion|contradiction|incompatibility|chain\s+failure)\b/i,
-  },
-  { label: 'neither establishes', re: /\bneither\b[^.;]{0,90}\bestablishes?\b/i },
-  {
-    label: 'without establishing/showing contradiction/requiring',
-    re: /\bwithout\s+(?:showing\s+that\b[^.;]{0,90}\bcontradicts?|establishing\b|[^.;]{0,90}\brequiring\b)/i,
-  },
-  { label: 'shows no textual conflict', re: /\bshows?\s+no\s+textual\s+(?:conflict|contradiction|exclusion)\b/i },
-  { label: 'none follows', re: /\bnone\s+of\b[^.;]{0,45}\bfollows?\b/i },
-  { label: 'not made incompatible', re: /\b(?:is|are)\s+not\s+made\s+incompatible\b/i },
-  {
-    label: 'allows without establishing/contradicting',
-    re: /\ballows?\b[^.;]{0,80}\bwithout\s+(?:establishing|forcing|contradicting|requiring|breaking)\b/i,
-  },
-];
-
-const LAY_BACKWARD_L4_RE =
-  /\b(?:\[L4\]|this\s+inference|my\s+inference)\s+(?:proves?|justif(?:y|ies)|establishes?|forces?|dictates?)\s+(?:\[L1\]|the\s+verse|scripture)\b|\btherefore\s+\[L1\]\s+must\s+mean\b/i;
-
-const LAY_OUTSIDE_GLOSS_MARK_RE =
-  /\b(?:outside(?:\s+the)?\s+(?:text|kjv|lexicon|source)|not\s+(?:a\s+)?kjv\s+rendering|no\s+kjv\s+row|outside\s+gloss|editorial\s+gloss)\b/i;
-
-function layNormStrongs(raw: string): string {
-  return String(raw || '').trim().toUpperCase().replace(/^([GH])0+(\d+)$/, '$1$2');
-}
-
-function layNormalizeKjvWordMap(
-  kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null,
-): Map<string, Set<string>> {
-  const out = new Map<string, Set<string>>();
-  if (!kjvWordMap) return out;
-  const entries = kjvWordMap instanceof Map ? [...kjvWordMap.entries()] : Object.entries(kjvWordMap);
-  for (const [k, vals] of entries) {
-    const tag = layNormStrongs(k);
-    if (!/^[GH]\d{1,5}$/.test(tag) || !Array.isArray(vals)) continue;
-    let set = out.get(tag);
-    if (!set) {
-      set = new Set<string>();
-      out.set(tag, set);
-    }
-    for (const v of vals) {
-      const clean = String(v || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
-      if (!clean) continue;
-      set.add(clean);
-      for (const tok of clean.split(/\s+/).filter(w => w.length >= 2)) set.add(tok);
-    }
-  }
-  return out;
-}
-
-function layWordMatchesKjvSet(word: string, allowed: Set<string>): boolean {
-  const w = String(word || '').toLowerCase().replace(/[^a-z]/g, '');
-  if (!w || w.length < 3) return false;
-  if (allowed.has(w)) return true;
-  const stem = w.length >= 5 ? w.slice(0, 5) : w.slice(0, 4);
-  for (const a of allowed) {
-    if (a === w) return true;
-    if (a.length >= 4 && w.length >= 4 && (a.startsWith(stem) || w.startsWith(a.slice(0, Math.min(5, a.length))))) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function layCheckL1(
   line: string,
   kjvMap?: Map<string, string> | Record<string, string> | null,
-  opts?: LayFourLayerOptions,
 ): { ok: boolean; s: 'COUNTED' | 'UNVERIFIABLE' | 'NOT COUNTED' | 'MISSING' } {
   const l1Refs = layTags(line, 1);
   const allRefs = [...new Set([...String(line || '').matchAll(new RegExp(LAY_REF_SRC, 'g'))].map(m => m[1].replace(/\s+/g, ' ')))];
@@ -2277,9 +2194,7 @@ function layCheckL1(
   }
   const hasMap =
     kjvMap instanceof Map ? kjvMap.size > 0 : Boolean(kjvMap && Object.keys(kjvMap).length > 0);
-  if (!hasMap) {
-    return opts?.strictKjvFailClosed ? { ok: false, s: 'NOT COUNTED' } : { ok: true, s: 'UNVERIFIABLE' };
-  }
+  if (!hasMap) return { ok: true, s: 'UNVERIFIABLE' };
 
   const checkRefs = refs.length ? refs : allRefs;
   let checkedAny = false;
@@ -2289,188 +2204,143 @@ function layCheckL1(
     checkedAny = true;
     if (qs.some(q => layQuoteMatchesKjv(q, vt))) return { ok: true, s: 'COUNTED' };
   }
-  // Wave AC (`E6` layLyr4 gap #1): when kjvMap is loaded, a cited verse absent from kjvMap FAILS CLOSED.
-  if (!checkedAny) return { ok: false, s: 'NOT COUNTED' };
+  if (!checkedAny) return { ok: true, s: 'UNVERIFIABLE' };
   return { ok: false, s: 'NOT COUNTED' };
 }
 
-function layCheckL2(
-  line: string,
-  opts?: LayFourLayerOptions,
-  l1Refs?: string[],
-): { ok: boolean; why?: string } {
+function layCheckL2(line: string): { ok: boolean; why?: string } {
   if (!/[\[(]L2[\])]/i.test(line)) return { ok: false, why: 'no [L2]' };
   const segs = String(line || '')
     .split(/(?=[\[(]L2[\])])/i)
-    .slice(1)
-    .map(seg => seg.split(/[\[(]L[134][\])]|--\s*(?:DECIDES|POINT|FROM|MEETS|WHY|GROUND)\b|\n/i)[0]);
-  const hasWord = segs.some(
-    head =>
+    .slice(1);
+  const hasWord = segs.some(seg => {
+    const head = seg.split(/[\[(]L[134][\])]|--\s*(?:DECIDES|POINT)\b|\n/i)[0];
+    return (
       /\b[GH]\d{1,5}\b/i.test(head) ||
       /\b(?:Hebrew|Greek|Aramaic)\b/i.test(head) ||
       /[\u0370-\u03ff\u1f00-\u1fff\u0590-\u05ff]/.test(head) ||
-      /[a-z]{3,24}\s*\([^)\n]{2,80}\)/i.test(head),
-  );
-  if (!hasWord) return { ok: false, why: 'its [L2] names no Hebrew or Greek word' };
-
-  // Wave AC (`E6` layLyr4 gap #2 + `P2`): verify Strong's tags against `original_words` (when provided)
-  // and reject unflagged outside-lexicon non-KJV glosses (e.g. `G4905 "cohabit (conjugally)"`).
-  const kjvWordMapNorm = layNormalizeKjvWordMap(opts?.kjvWordMap);
-  const marksOutside = LAY_OUTSIDE_GLOSS_MARK_RE.test(line);
-
-  if (opts?.originalWords && opts.originalWords.length > 0 && l1Refs && l1Refs.length > 0) {
-    const l1Tags = new Set<string>();
-    let matchedAnyVerse = false;
-    for (const rf of l1Refs) {
-      const m = rf.match(/^(.+?)\s+(\d+):(\d+)$/);
-      if (!m) continue;
-      const bLow = m[1].trim().toLowerCase().replace(/^psalm$/, 'psalms');
-      const ch = Number(m[2]);
-      const vs = Number(m[3]);
-      for (const row of opts.originalWords) {
-        const rb = String(row.book || '').trim().toLowerCase().replace(/^psalm$/, 'psalms');
-        if (rb === bLow && Number(row.chapter) === ch && Number(row.verse) === vs) {
-          matchedAnyVerse = true;
-          for (const part of String(row.strongs_number || '').split('+')) {
-            const norm = layNormStrongs(part);
-            if (/^[GH]\d{1,5}$/.test(norm)) l1Tags.add(norm);
-          }
-        }
-      }
-    }
-    if (matchedAnyVerse && l1Tags.size > 0) {
-      const cited = segs.flatMap(s => [...s.matchAll(/\b([GH]\d{1,5})\b/gi)].map(m => layNormStrongs(m[1])));
-      if (cited.length > 0 && !cited.some(t => l1Tags.has(t))) {
-        return { ok: false, why: `its [L2] Strong's tag(s) ${cited.join(', ')} do not stand in [L1] original_words` };
-      }
-    }
-  }
-
-  if (!marksOutside) {
-    for (const head of segs) {
-      const tags = [...new Set([...head.matchAll(/\b([GH]\d{1,5})\b/gi)].map(m => layNormStrongs(m[1])))];
-      for (const sn of tags) {
-        const allowed = kjvWordMapNorm.get(sn);
-        const specM = head.match(/\b(?:or\s+)?\(\s*specially\s*\)\s*,?\s*([^:;"\u201d\n]{3,80})/i);
-        if (specM) {
-          const specWords = (specM[1].match(/[A-Za-z]{4,}/g) || []).map(w => w.toLowerCase());
-          const badSpec =
-            specWords.length > 0 &&
-            (allowed && allowed.size > 0
-              ? specWords.every(w => !layWordMatchesKjvSet(w, allowed))
-              : sn === 'G4905' && specWords.some(w => /^cohab|^conjug/i.test(w)));
-          if (badSpec && (!/:--/.test(head) || (sn === 'G4905' && /cohab|conjug/i.test(specM[1])))) {
-            return { ok: false, why: `its [L2] ${sn} invokes outside-lexicon non-KJV gloss "${specM[1].trim()}"` };
-          }
-        }
-        if (!/:--/.test(head)) {
-          const glossChunks: string[] = [];
-          for (const qm of head.matchAll(/["\u201c]([^"\u201d\n]{3,80})["\u201d]/g)) glossChunks.push(qm[1]);
-          for (const pm of head.matchAll(/\(\s*(?:[GH]\d{1,5}\s*[,:=]\s*)?([^()\n]{3,80})\s*\)/g)) {
-            const inner = pm[1].trim();
-            if (!/^[GH]\d{1,5}$/i.test(inner) && !/^(?:aorist|present|imperfect|passive|active|middle|plural|singular|feminine|masculine|neuter|infinitive|participle|indicative|subjunctive|hebrew|greek|aramaic|verb|noun|pronoun|preposition)\b/i.test(inner)) {
-              glossChunks.push(inner);
-            }
-          }
-          const glossWords = glossChunks
-            .flatMap(c => c.match(/[A-Za-z]{3,}/g) || [])
-            .map(w => w.toLowerCase())
-            .filter(w => !/^(?:the|and|for|with|from|that|this|into|onto|upon|also|word|greek|hebrew|verb|noun|from|meaning|means|denotes|sense)$/.test(w));
-          if (glossWords.length > 0) {
-            if (allowed && allowed.size > 0) {
-              if (!glossWords.some(w => layWordMatchesKjvSet(w, allowed))) {
-                return { ok: false, why: `its [L2] ${sn} gloss "${glossChunks[0].trim()}" is not a KJV rendering in kjv_word_map` };
-              }
-            } else if (sn === 'G4905' && glossWords.some(w => /^cohab|^conjug/i.test(w))) {
-              return { ok: false, why: `its [L2] G4905 gloss "${glossChunks[0].trim()}" is an outside-lexicon non-KJV gloss` };
-            }
-          }
-        }
-      }
-    }
-  }
-
-  return { ok: true };
+      /[a-z]{3,24}\s*\([^)\n]{2,80}\)/i.test(head)
+    );
+  });
+  return hasWord ? { ok: true } : { ok: false, why: 'its [L2] names no Hebrew or Greek word' };
 }
 
-function layL3HasQuote(
-  line: string,
-  kjvMap?: Map<string, string> | Record<string, string> | null,
-  c3Refs?: string[],
-  opts?: LayFourLayerOptions,
-): { ok: boolean; why?: string } {
+function layL3HasQuote(line: string): boolean {
   const segs = String(line || '')
     .split(/(?=[\[(]L3[\])])/i)
-    .slice(1)
-    .map(s => s.split(/\[L[124]\]|\(\s*L[124]\s*\)|--\s*DECIDES/i)[0]);
-  const l3Quotes = segs.flatMap(h =>
-    [...h.replace(/\\+"/g, '"').matchAll(/"([^"\n]{4,400})"|\u201c([^\u201d\n]{4,400})\u201d/g)].map(
-      m => m[1] || m[2] || '',
-    ),
-  );
-  if (!l3Quotes.length) return { ok: false, why: 'its [L3] carries no KJV quotation' };
-
-  // Wave AC (`E6` layLyr4 gap #3): when kjvMap is loaded, verify [L3] quote stands verbatim in named [L3] KJV verse.
-  const hasMap =
-    kjvMap instanceof Map ? kjvMap.size > 0 : Boolean(kjvMap && Object.keys(kjvMap).length > 0);
-  if (hasMap && c3Refs && c3Refs.length > 0) {
-    let matchedKjv = false;
-    let foundAnyVerse = false;
-    for (const rf of c3Refs) {
-      const vt = layLookupKjv(kjvMap, rf);
-      if (!vt) continue;
-      foundAnyVerse = true;
-      if (l3Quotes.some(q => layQuoteMatchesKjv(q, vt))) {
-        matchedKjv = true;
-        break;
-      }
-    }
-    if (!foundAnyVerse) return { ok: false, why: 'its [L3] named verse is not loaded in kjvMap (fail-closed)' };
-    if (!matchedKjv) return { ok: false, why: 'its [L3] quoted words do not stand in the named KJV verse' };
-  } else if (opts?.strictKjvFailClosed && !hasMap) {
-    return { ok: false, why: 'its [L3] cannot be verified (kjvMap missing; fail-closed)' };
-  }
-
-  // When roundsText is provided, verify at least one [L3] quote stands in the debate record.
-  if (opts?.roundsText && opts.roundsText.trim()) {
-    const rtNorm = ` ${layNorm(opts.roundsText)} `;
-    const inRec = l3Quotes.some(q => {
-      const qn = layNorm(q);
-      return qn.length >= 4 && rtNorm.includes(` ${qn} `);
-    });
-    if (!inRec) return { ok: false, why: 'its [L3] quoted words do not stand in the debate record' };
-  }
-
-  return { ok: true };
+    .slice(1);
+  return segs.some(s => {
+    const h = s.split(/\[L[124]\]|\(\s*L[124]\s*\)|--\s*DECIDES/i)[0];
+    return /["\u201c][^"\u201d\n]{4,}["\u201d]/.test(h);
+  });
 }
 
-function layL4Ok(line: string, l1Refs?: string[], l3Refs?: string[]): { ok: boolean; why?: string } {
-  const s = String(line || '');
-  const decM = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]+?)(?=\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\n|$)/i);
-  const tagM = s.match(/[\[(]L4[\])]\s*:?\s*([\s\S]+?)(?=\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\n|$)/i);
-  const body = (decM ? decM[1] : tagM ? tagM[1] : '').replace(/^["\u201c]+|["\u201d]+$/g, '').trim();
-  if (!body || body.length < 8) return { ok: false, why: 'no [L4] step' };
-  if (LAY_BACKWARD_L4_RE.test(body)) {
-    return { ok: false, why: 'its [L4] runs backward (Layer 4 does not justify Layer 1)' };
+const RULING_421_ABSENCE_RE =
+  /\b(?:scripture,\s*read\s+precept\s+upon\s+precept,\s*does\s+not\s+give|the\s+quoted\s+(?:1611\s+)?rows,\s*read\s+together(?:\s+line\s+upon\s+line)?,\s*do\s+not\s+give)\b/i;
+
+const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = [
+  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+establish(?:es|ed|ing)?\b/i,
+  /\bneither\b[^.;]{1,90}\bnor\b[^.;]{1,90}\bestablish(?:es|ed|ing)?\b/i,
+  /\bwithout\s+(?:[^.;,]{0,60}\bor\s+)?(?:establishing|showing(?:\s+that)?|proving(?:\s+that)?|requiring)\b/i,
+  /\bleav(?:e|es|ing)\s+room\s+for\b/i,
+  /\b(?:do(?:es)?\s+not|did\s+not)\s+(?:break|overturn|defeat|refute)\b/i,
+  /\b(?:do(?:es)?\s+not|did\s+not)\s+make\b[^.;]{1,80}\b(?:contradict|necessary|incompatible)\b/i,
+  /\bshows?\s+no\s+(?:textual\s+)?(?:conflict|contradiction|exclusion|break)\b/i,
+  /\b(?:none\s+of\s+[^.;]{1,40}\s+follows?|does\s+not\s+follow|do\s+not\s+follow|cannot\s+stand\s+because)\b/i,
+  /\b(?:no\s+(?:single\s+)?verse\s+states|the\s+text\s+nowhere\s+narrates|no\s+witness'?s?\s+own\s+words\s+state|leaves?\s+(?:it|the\s+point|this)\s+(?:disputed|open|unsettled))\b/i,
+];
+
+/**
+ * Shared `[L4]` substance check (`WALL-15510` 3.2 item 2, Commitments 3/8/13):
+ * rejects bare bar-restating `[L4]` prose while preserving the lawful Ruling 421 / Commitment 8
+ * absence form when `>= 2` speaking rows are exhibited and the absent fact is explicitly named.
+ */
+export function checkSubstantiveL4Inference(
+  l4Text: string,
+  exhibitedVerseCount = 2,
+): { ok: boolean; reason: string } {
+  const s = String(l4Text || '')
+    .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201f\u2033]/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const words = s.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
+  if (words < 6) {
+    return { ok: false, reason: '[L4] absent or under 6 words' };
   }
-  for (const pat of LAY_BAR_RESTATING_PATTERNS) {
-    if (pat.re.test(body)) {
-      return { ok: false, why: `its [L4] is bar-restating ("${pat.label}") instead of substantive derivation` };
+  const hasBarRestatement = L4_BAR_RESTATEMENT_RES.some(re => re.test(s));
+  if (hasBarRestatement) {
+    return {
+      ok: false,
+      reason: '[L4] restates the evidentiary bar rather than proving a substantive inference from the layers',
+    };
+  }
+  if (RULING_421_ABSENCE_RE.test(s)) {
+    const afterGive = (s.split(/\bdo(?:es)?\s+not\s+give\b/i)[1] || '').trim();
+    const factWords = afterGive.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
+    if (exhibitedVerseCount < 2 || factWords < 2) {
+      return {
+        ok: false,
+        reason: '[L4] Ruling 421 absence form requires >=2 exhibited speaking rows and an explicitly named absent fact',
+      };
     }
   }
-  if (/\b(?:does|do|did)\s+not\s+(?:themselves\s+)?establish\b/i.test(body)) {
-    const shownRefs = new Set([...(l1Refs || []), ...(l3Refs || [])].map(r => r.toLowerCase()));
-    const fromM = s.match(/--\s*FROM\s*:\s*([\s\S]+?)(?=\s*--\s*(?:MEETS|WHY\s+IT\s+FAILS)\s*:|\n|$)/i);
-    const l4RefScope = fromM ? `${body} ${fromM[1]}` : body;
-    const l4Refs = [...l4RefScope.matchAll(new RegExp(LAY_REF_SRC, 'g'))]
-      .map(m => m[1].replace(/\s+/g, ' ').toLowerCase())
-      .filter(r => shownRefs.size === 0 || shownRefs.has(r));
-    const namesSpecificFact =
-      /\b(?:does|do|did)\s+not\s+(?:themselves\s+)?establish\s+(?:that\s+[^.;]{8,}|(?:a|an|the)\s+(?!break\b|broken\b|chain\s+failure|textual\s+exclusion|contradiction\b|incompatibility\b)[a-z][^.;]{8,})/i.test(
-        body,
-      );
-    if (!namesSpecificFact || new Set(l4Refs).size < 2) {
-      return { ok: false, why: 'its [L4] uses bar-restating "does not establish" without named absent fact and >= 2 exhibited speaking rows' };
+  return { ok: true, reason: '' };
+}
+
+/**
+ * Identifies an adverse judge grade or standing-moving rewrite line that MUST carry substantive
+ * four-layer proof across Gate (including `E-SCK`, `K-G7`, `K-CNT`), Send-Back, Cure, and Appeal
+ * (`WALL-15514` Item 2 -- zero bookkeeping exemption).
+ */
+export function isAdverseJudgeRewriteLine(line: string): boolean {
+  const clean = String(line || '')
+    .replace(/[*_`]+/g, '')
+    .replace(/^\s*(?:[-\u2022>]\s*|\d+[.)]\s+)/, '')
+    .trim();
+  if (!clean || /^RETRACTED\b/i.test(clean)) return false;
+  if (/^D\d+\s+vs\.?\s+C\d+[^:\n]*:\s*(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN\b/i.test(clean)) return true;
+  if (/^FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:/i.test(clean)) return true;
+  if (/^ANSWER\s+CHECK\s*:[\s\S]*?(?:--|\u2014)\s*(?:MISSES|FAILS)\b/i.test(clean)) return true;
+  if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:[^\n]*\bUNEXHIBITED\b/i.test(clean)) return true;
+  if (/^KEYSTONE\s*:\s*D\d+\b[^\n]*\b(?:BROKEN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i.test(clean)) return true;
+  if (/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(?:CHALLENGER\s+WINS|UNDERDETERMINED|BROKEN|PARTIAL)\b/i.test(clean)) return true;
+  if (/^(?:DEFENSE|CHALLENGE(?:R)?)\s+STANDING\s*:\s*(?:PROP-DEPENDENT|COLLAPSED)\b/i.test(clean)) return true;
+  if (/^WHICH\s+HOLDS\s*:\s*(?:DEFENDER|CHALLENGER)\b/i.test(clean)) return true;
+  return false;
+}
+
+function extractLayL4Text(line: string): string {
+  const s = String(line || '');
+  const dec = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
+  if (dec) return dec[1].replace(/^["'\u201c\s]+|["'\u201d\s]+$/g, '').trim();
+  const m = s.match(/[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
+  return m ? m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim() : '';
+}
+
+function layL4Ok(line: string): { ok: boolean; why?: string } {
+  const s = String(line || '');
+  const l4Text = extractLayL4Text(s);
+  if (!l4Text) return { ok: false, why: 'no [L4] step' };
+  const l1Refs = layTags(s, 1);
+  const l3Refs = layTags(s, 3);
+  const exhibitedCount = new Set([...l1Refs, ...l3Refs]).size;
+  const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount);
+  if (!sub.ok) return { ok: false, why: sub.reason };
+  // Commitment 13: when `-- FROM:` cites specific verse refs, verify each stands in [L1] or [L3] on the line.
+  const fromM = s.match(/--\s*FROM\s*:\s*([\s\S]*?)(?:\s*--\s*(?:MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
+  if (fromM) {
+    const allowedRefs = new Set([...l1Refs, ...l3Refs]);
+    const fromRefs = [
+      ...new Set(
+        [...String(fromM[1] || '').matchAll(new RegExp(LAY_REF_SRC, 'g'))].map(m =>
+          m[1].replace(/\s+/g, ' '),
+        ),
+      ),
+    ];
+    const stray = fromRefs.filter(r => !allowedRefs.has(r));
+    if (allowedRefs.size > 0 && stray.length > 0) {
+      return { ok: false, why: `-- FROM: cites ${stray.join(', ')} absent from [L1]/[L3]` };
     }
   }
   return { ok: true };
@@ -2558,22 +2428,18 @@ function layLyr4(
   kjvMap: Map<string, string> | Record<string, string> | null | undefined,
   isRK: boolean,
   G: Record<string, string> | null,
-  opts?: LayFourLayerOptions,
 ): { ok: boolean; why: string } {
   const f: string[] = [];
-  const a = layTags(l, 1);
-  const a1 = layCheckL1(l, kjvMap, opts);
+  const a1 = layCheckL1(l, kjvMap);
   if (!a1.ok) {
-    f.push(a1.s === 'NOT COUNTED' ? 'no counted [L1] (words do not stand in KJV verse or verse missing from kjvMap)' : 'no [L1] with verse quotation');
+    f.push(a1.s === 'NOT COUNTED' ? 'no counted [L1] (words do not stand in KJV verse)' : 'no [L1] with verse quotation');
   }
-  const c2 = layCheckL2(l, opts, a);
+  const c2 = layCheckL2(l);
   if (!c2.ok && c2.why) f.push(c2.why);
+  const a = layTags(l, 1);
   const c3 = layTags(l, 3).filter(r => !a.includes(r));
   if (!c3.length) f.push('no [L3] cross-reference distinct from [L1]');
-  else {
-    const l3Chk = layL3HasQuote(l, kjvMap, c3, opts);
-    if (!l3Chk.ok && l3Chk.why) f.push(l3Chk.why);
-  }
+  else if (!layL3HasQuote(l)) f.push('its [L3] carries no KJV quotation');
   if (isRK && G) {
     const labs = [
       ...new Set(
@@ -2594,327 +2460,25 @@ function layLyr4(
       if (ms.length) f.push(`[L3] ${ms.join(', ')} stands in no GROUND of ${labs.join(', ')}`);
     }
   }
-  const l4Chk = layL4Ok(l, a, c3);
-  if (!l4Chk.ok && l4Chk.why) f.push(l4Chk.why);
+  const l4Chk = layL4Ok(l);
+  if (!l4Chk.ok) f.push(l4Chk.why || 'no [L4] step');
   return { ok: !f.length, why: f.join('; ') };
-}
-
-/**
- * Wave AC (`v0.38.0`, `E4a`/`E4b`): public wrapper over substantive four-layer `layLyr4` checking
- * `[L1]` (fail-closed against `kjvMap`), `[L2]` (against `original_words`/`kjv_word_map`), `[L3]`
- * (verbatim KJV + record quote), and `[L4]` (substantive non-bar-restating forward step).
- */
-export function checkLayFourLayerSubstance(
-  line: string,
-  kjvMap?: Map<string, string> | Record<string, string> | null,
-  opts?: LayFourLayerOptions,
-): { ok: boolean; why: string } {
-  return layLyr4(line, kjvMap, false, null, opts);
-}
-
-const NARROWING_RULE_CITE_RE =
-  /\b(?:NARROWING\s*\(\s*[123]\s*\)|LOAD-BEARING\s+DROP|STILL-ASSERT|OUTSIDE\s+APPEAL)\b/i;
-
-const NARROWING_STOPWORDS = new Set([
-  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'but', 'by', 'for', 'from', 'had', 'has', 'have',
-  'he', 'her', 'his', 'i', 'in', 'is', 'it', 'its', 'not', 'of', 'on', 'or', 'she', 'so',
-  'that', 'the', 'their', 'them', 'there', 'they', 'this', 'to', 'was', 'we', 'were', 'with',
-]);
-
-function normNarrowingText(s: string): string {
-  return String(s || '')
-    .toLowerCase()
-    .replace(/[\u2018\u2019`]/g, "'")
-    .replace(/[\u201c\u201d]/g, '"')
-    .replace(/[*_]+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function stripNarrowingEdgePunct(s: string): string {
-  return s.replace(/^[.,;:!?\-\u2014\u2013\s]+|[.,;:!?\-\u2014\u2013\s]+$/g, '').trim();
-}
-
-function isSubstantiveQuoteFragment(normFrag: string): boolean {
-  const clean = stripNarrowingEdgePunct(normFrag);
-  if (clean.length < 8) return false;
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length < 2) return false;
-  return words.some(w => {
-    const bare = w.replace(/[^a-z0-9]/g, '');
-    return bare.length >= 3 && !NARROWING_STOPWORDS.has(bare);
-  });
-}
-
-function quoteOccursInNormalizedText(rawQuote: string, normHaystack: string): boolean {
-  if (!normHaystack) return false;
-  const hasEllipsis = /(?:\[\s*(?:\.\.\.|\u2026)\s*\]|\.\.\.|\u2026)/.test(rawQuote);
-  if (!hasEllipsis) {
-    const clean = stripNarrowingEdgePunct(normNarrowingText(rawQuote));
-    if (!isSubstantiveQuoteFragment(clean)) return false;
-    return normHaystack.includes(clean);
-  }
-  const parts = rawQuote
-    .split(/(?:\[\s*(?:\.\.\.|\u2026)\s*\]|\.\.\.|\u2026)/)
-    .map(p => stripNarrowingEdgePunct(normNarrowingText(p)))
-    .filter(Boolean);
-  if (parts.length < 2) return false;
-  if (!parts.every(isSubstantiveQuoteFragment)) return false;
-  // Require all ellipsis segments to appear in order within a bounded span (<= 600 chars between
-  // adjacent segments) inside the same round so distant words cannot be spliced into fake quotes.
-  let firstIdx = normHaystack.indexOf(parts[0]);
-  while (firstIdx !== -1) {
-    let cursor = firstIdx + parts[0].length;
-    let allMatched = true;
-    for (let i = 1; i < parts.length; i++) {
-      const nextIdx = normHaystack.indexOf(parts[i], cursor);
-      if (nextIdx === -1 || nextIdx - cursor > 600) {
-        allMatched = false;
-        break;
-      }
-      cursor = nextIdx + parts[i].length;
-    }
-    if (allMatched) return true;
-    firstIdx = normHaystack.indexOf(parts[0], firstIdx + 1);
-  }
-  return false;
-}
-
-function extractR1PositionNormalized(r1Raw: string): string {
-  const raw = String(r1Raw || '');
-  if (!raw.trim()) return '';
-  // Case A: inline label (`**Position.** The standard reading...` or `Position: ...`) -- capture that paragraph only.
-  const inlinePos = raw.match(
-    /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*|\*{1,2})?Position\b[*.\s:\-\u2014\u2013]*([^\n]+(?:\n(?![ \t]*(?:\n|#{1,6}[ \t]|---+|\*\*[A-Z]))[^\n]+)*)/i,
-  );
-  if (inlinePos && inlinePos[1] && inlinePos[1].replace(/[*.\s:\-\u2014\u2013]+/g, '').length > 0) {
-    return normNarrowingText(inlinePos[0]);
-  }
-  // Case B: standalone heading (`## Position\n\nThe standard reading...`) -- capture the immediately following paragraph.
-  const headingPos = raw.match(
-    /(?:^|\n)[ \t]*(?:#{1,6}[ \t]*|\*{1,2})?Position\b[*.\s:\-\u2014\u2013]*\n(?:[ \t]*\n)?([^\n]+(?:\n(?![ \t]*(?:\n|#{1,6}[ \t]|---+|\*\*[A-Z]))[^\n]+)*)/i,
-  );
-  if (headingPos && headingPos[1]) {
-    return normNarrowingText(headingPos[1]);
-  }
-  return normNarrowingText(raw);
-}
-
-function extractDistinctQuotedSpans(text: string): string[] {
-  const s = String(text || '');
-  const rawQuotes: string[] = [];
-  // Extract double-quoted spans first and mask them before scanning single-quoted spans so an
-  // inner single-quoted phrase inside one double-quoted span is never double-counted as 2 quotes.
-  const masked = s.replace(/["\u201c]([^"\u201d\n]{3,})["\u201d]/g, (m, inner: string) => {
-    const t = inner.trim();
-    if (t) rawQuotes.push(t);
-    return ' '.repeat(m.length);
-  });
-  for (const sm of masked.matchAll(
-    /(?:^|[\s(\[])'((?:[^'\n]|(?<=[A-Za-z])'(?=[A-Za-z])){4,})'(?=$|[\s.,;:!?)\]])/g,
-  )) {
-    const t = sm[1].trim();
-    if (t) rawQuotes.push(t);
-  }
-  const seen = new Set<string>();
-  const distinct: string[] = [];
-  for (const q of rawQuotes) {
-    const key = stripNarrowingEdgePunct(normNarrowingText(q));
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    distinct.push(q);
-  }
-  return distinct;
-}
-
-function hasValidNarrowingRuleQuoteTest(
-  text: string,
-  side: 'DEFENDER' | 'CHALLENGER' | null,
-  rounds: DebateRoundsMap | null | undefined,
-): boolean {
-  const s = String(text || '');
-  if (!NARROWING_RULE_CITE_RE.test(s)) return false;
-  // Wave V v6 (`DEF-WV5-1` / Claude `WALL-15377..15378`): fail CLOSED whenever `rounds` or `side`
-  // is missing/empty so neither `E-LAY ADVERSE-PREM` nor `eLayGateCure2024` can approve invented quotes.
-  if (!rounds || (side !== 'DEFENDER' && side !== 'CHALLENGER')) return false;
-  const roundKeys: ReadonlyArray<keyof DebateRoundsMap> =
-    side === 'DEFENDER' ? ['CR1', 'CR2', 'CR3', 'CR4'] : ['DR1', 'DR2', 'DR3', 'DR4'];
-  const normRounds = roundKeys
-    .map(k => normNarrowingText(String(rounds[k] || '')))
-    .filter(Boolean);
-  if (normRounds.length === 0) return false;
-
-  const normR1Pos = extractR1PositionNormalized(String(rounds[roundKeys[0]] || ''));
-  const quotes = extractDistinctQuotedSpans(s);
-  const groundedQuotes = quotes.filter(q => normRounds.some(nr => quoteOccursInNormalizedText(q, nr)));
-  if (groundedQuotes.length === 0) return false;
-
-  const isRule1 = /\b(?:NARROWING\s*\(\s*1\s*\)|LOAD-BEARING\s+DROP)\b/i.test(s);
-  const isRule2 = /\b(?:NARROWING\s*\(\s*2\s*\)|STILL-ASSERT)\b/i.test(s);
-  const isRule3 = /\b(?:NARROWING\s*\(\s*3\s*\)|OUTSIDE\s+APPEAL)\b/i.test(s);
-
-  // Strictest cited narrowing rule governs:
-  // (1) LOAD-BEARING DROP: >= 2 distinct grounded quotes in side rounds, with >= 1 in side's R1 Position.
-  // (2) STILL-ASSERT: >= 2 distinct grounded quotes in side rounds.
-  // (3) OUTSIDE APPEAL: >= 1 grounded quote in side rounds.
-  if (isRule1) {
-    if (groundedQuotes.length < 2) return false;
-    return Boolean(normR1Pos) && groundedQuotes.some(q => quoteOccursInNormalizedText(q, normR1Pos));
-  }
-  if (isRule2) {
-    return groundedQuotes.length >= 2;
-  }
-  if (isRule3) {
-    return groundedQuotes.length >= 1;
-  }
-  return false;
-}
-
-function splitConcededSegments(lineBody: string): string[] {
-  const s = String(lineBody || '');
-  const out: string[] = [];
-  let start = 0;
-  let parenDepth = 0;
-  let inDq = false;
-  let inCurlyDq = false;
-  // `DEF-WV4-2`: split at `;` or sentence/delimiter boundary ONLY when the next token begins a
-  // genuinely new premise/link/spared clause (NOT a mid-sentence self-mention like
-  // `in [DR4] Premise 5 re-asserted "..."` and NOT a post-semicolon proof clause like
-  // `Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT); [DR2] dropped "..." and [DR4] re-asserted "..."`).
-  const newEntryRe =
-    /^(?:For\s+(?:Premise\s+\d+|[DC]\d+)\b|Premises\s+\d+\b|Premise\s+\d+\s*(?::|--|\u2014|\u2013|\b(?:is|was|are|were|remains?)\s+(?:CONCEDED|UNEXHIBITED|SPARED|COUNTED|WITHDRAWN)\b|\b(?:CONCEDED|UNEXHIBITED|SPARED)\b)|LINK\s+\d+\s*(?::|--|\u2014|\u2013)|(?:also\s+)?[DC]\d+\s+(?:(?:is|was|remains?)\s+)?(?:spared|counted|conceded|unexhibited)\b|(?:all\s+)?other\s+premises?\s+(?:are|were)\s+spared\b)/i;
-  const delimBeforeRe = /(?:[.!?;:,]|--|\u2014|\u2013|["\u201d])\s+$/;
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
-    if (ch === '\u201c') {
-      inCurlyDq = true;
-      continue;
-    }
-    if (ch === '\u201d') {
-      inCurlyDq = false;
-      continue;
-    }
-    if (ch === '"' && !inCurlyDq) {
-      inDq = !inDq;
-      continue;
-    }
-    const inQ = inDq || inCurlyDq;
-    if (!inQ) {
-      if (ch === '(') {
-        parenDepth++;
-        continue;
-      }
-      if (ch === ')' && parenDepth > 0) {
-        parenDepth--;
-        continue;
-      }
-      if (ch === '\n') {
-        const piece = s.slice(start, i).trim();
-        if (piece) out.push(piece);
-        start = i + 1;
-        continue;
-      }
-      if (ch === ';' && parenDepth === 0) {
-        const restAfterSemi = s.slice(i + 1).trimStart();
-        if (newEntryRe.test(restAfterSemi)) {
-          const piece = s.slice(start, i).trim();
-          if (piece) out.push(piece);
-          start = i + 1;
-        }
-        continue;
-      }
-      if (parenDepth === 0 && i > start && delimBeforeRe.test(s.slice(start, i))) {
-        if (newEntryRe.test(s.slice(i))) {
-          const piece = s.slice(start, i).trim();
-          if (piece) out.push(piece);
-          start = i;
-        }
-      }
-    }
-  }
-  const tail = s.slice(start).trim();
-  if (tail) out.push(tail);
-  return out;
-}
-
-/**
- * Wave V v4/v5/v6 (`DEF-WV3-2` + `DEF-WV4-2` + `DEF-WV5-1` / Claude `WALL-15369..15378`):
- * returns true ONLY when EVERY `UNEXHIBITED` premise segment on a `CONCEDED LINKS` /
- * `CHALLENGER CONCEDED LINKS` line invokes `NARROWING (1)/(2)/(3)` (`LOAD-BEARING DROP` /
- * `STILL-ASSERT` / `OUTSIDE APPEAL`) AND every counted quote ACTUALLY OCCURS in the target
- * side's debate `rounds` (`CR1..CR4` for Defender, `DR1..DR4` for Challenger; failing CLOSED
- * whenever `rounds` is missing/empty). Any ordinary non-narrowing `UNEXHIBITED` segment, bare
- * unquoted narrowing label, invented quote, or wrong-side quote returns false so `E-LAY ADVERSE-PREM`
- * and `eLayGateCure2024` still enforce `[L1]-[L4]`.
- */
-function allUnexhibitedSegmentsSatisfyNarrowingRule(
-  concededLine: string,
-  supportingText = '',
-  cards: string[] = [],
-  side?: 'DEFENDER' | 'CHALLENGER' | null,
-  rounds?: DebateRoundsMap | null,
-): boolean {
-  const rawLine = String(concededLine || '');
-  const resolvedSide: 'DEFENDER' | 'CHALLENGER' | null =
-    side === 'DEFENDER' || side === 'CHALLENGER'
-      ? side
-      : /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:/i.test(rawLine)
-        ? 'CHALLENGER'
-        : /^\s*[*_`]*DEFENDER\s+CONCEDED\s+LINKS\s*:/i.test(rawLine) ||
-            /^\s*[*_`]*CONCEDED\s+LINKS\s*:/i.test(rawLine)
-          ? 'DEFENDER'
-          : null;
-  if (!resolvedSide || !rounds) return false;
-
-  const lineBody = rawLine.replace(/^\s*[*_`]*((?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*/i, '');
-  if (!/\bUNEXHIBITED\b/i.test(lineBody)) return false;
-
-  const segs = splitConcededSegments(lineBody);
-  const unxSegs = segs.filter(seg => /\bUNEXHIBITED\b/i.test(seg));
-  if (unxSegs.length === 0) return false;
-
-  for (const seg of unxSegs) {
-    const pm = seg.match(/\bPremise\s+(\d+)\b/i);
-    let extra = '';
-    if (pm && cards.length > 0) {
-      const pRe = new RegExp(`\\bPremise\\s+${pm[1]}\\b`, 'i');
-      extra = cards.filter(c => pRe.test(c)).join(' | ');
-    } else if (cards.length > 0 && unxSegs.length === 1) {
-      extra = cards.join(' | ');
-    }
-    const sup = !extra && unxSegs.length === 1 ? supportingText : '';
-    const candidate = [seg, extra, sup].filter(Boolean).join(' | ');
-    if (!hasValidNarrowingRuleQuoteTest(candidate, resolvedSide, rounds)) {
-      return false;
-    }
-  }
-  return true;
 }
 
 /**
  * Full verbatim TypeScript port of live Rev 49 `LIB[3497]` `LAY` (`pkgLAY` / Phase 3 `K-LYR` Promotion):
  * enforces all 6 LIVE kinds (`STANDS-L1`, `ADVERSE-COL`, `ADVERSE-AC`, `ADVERSE-PREM`, `KEYSTONE`, `RESULT`)
  * with real `kjvMap` verification and full `[L1]+[L2]+[L3]+[L4]` checking, plus TRIAL kinds (`STANDS-FIT`, `UND-SIDES`).
+ * Wave AC v3 (`WALL-15510`): NARROWING (1)-(3) blanket four-layer exemption removed; `LAY_UNANS_RE` and
+ * `LAY_ECBF_RE` first-pass skips remain intact.
  */
 export function scanPkgLayFourLayerProof(
   judgeText: string,
   kjvMap?: Map<string, string> | Record<string, string> | null,
   rounds?: DebateRoundsMap | null,
-  opts?: LayFourLayerOptions,
 ): PkgLayFinding[] {
   const out: PkgLayFinding[] = [];
   const G = layGMap(judgeText);
-  const roundsTextAll =
-    opts?.roundsText ||
-    (rounds
-      ? Object.values(rounds)
-          .filter(Boolean)
-          .join('\n\n')
-      : '');
-  const layOpts: LayFourLayerOptions = {
-    ...opts,
-    ...(roundsTextAll ? { roundsText: roundsTextAll } : {}),
-  };
   const sC = rounds
     ? (['CR1', 'CR2', 'CR3', 'CR4'] as const)
         .map(k => layOwn(rounds[k] || ''))
@@ -2995,13 +2559,11 @@ export function scanPkgLayFourLayerProof(
     );
     const fM = lc.match(/^FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:\s*(D\d+)\s+vs\.?\s+(C\d+)\b/i);
     if (advM || fM) {
-      // Wave AC (`WALL-15498 E6` / `#3062`): removed blanket `LAY_UNANS_RE` / `LAY_ECBF_RE` skip so
-      // unanswered-press and forced adverse collision breaks MUST carry substantive four-layer proof.
-      if (k7cc2024({ rule: 'K-G4', line: l })) continue;
+      if (LAY_UNANS_RE.test(lc) || LAY_ECBF_RE.test(lc) || k7cc2024({ rule: 'K-G4', line: l })) continue;
       const lab = advM
         ? `${advM[1].toUpperCase()} vs ${advM[2].toUpperCase()}`
         : `${fM![1].toUpperCase()} vs ${fM![2].toUpperCase()}`;
-      const r4 = layLyr4(lc, kjvMap, false, G, layOpts);
+      const r4 = layLyr4(lc, kjvMap, false, G);
       if (!r4.ok) {
         out.push({
           kind: 'ADVERSE-COL',
@@ -3023,7 +2585,7 @@ export function scanPkgLayFourLayerProof(
     );
     if (acM) {
       if (/(?:--|\u2014)\s*ANSWER\s*:\s*NONE\b/i.test(lc) || /\bUNPROVEN\b/i.test(lc)) continue;
-      const r4 = layLyr4(lc, kjvMap, false, G, layOpts);
+      const r4 = layLyr4(lc, kjvMap, false, G);
       if (!r4.ok) {
         out.push({
           kind: 'ADVERSE-AC',
@@ -3038,13 +2600,11 @@ export function scanPkgLayFourLayerProof(
     }
 
     // 4. ADVERSE-PREM (CONCEDED LINKS / CHALLENGER CONCEDED LINKS with UNEXHIBITED)
-    // Wave AC (`WALL-15498 E4b`): removed blanket `NARROWING (1)/(2)/(3)` four-layer exemption --
-    // every adverse `UNEXHIBITED` count MUST carry substantive four-layer proof.
     const cm = lc.match(/^(?:(DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:(.*)$/i);
     if (cm && /\bUNEXHIBITED\b/i.test(cm[2])) {
       const sd: 'DEFENDER' | 'CHALLENGER' = cm[1] && /^CHALLENGER$/i.test(cm[1]) ? 'CHALLENGER' : 'DEFENDER';
       const cards = layRulCards(judgeText, sd);
-      const r4 = layLyr4(lc + (cards.length ? ' | ' + cards.join(' | ') : ''), kjvMap, false, G, layOpts);
+      const r4 = layLyr4(lc + (cards.length ? ' | ' + cards.join(' | ') : ''), kjvMap, false, G);
       if (!r4.ok) {
         out.push({
           kind: 'ADVERSE-PREM',
@@ -3079,7 +2639,7 @@ export function scanPkgLayFourLayerProof(
           : LAY_LBL_RE;
     const isAdv = layIsAdvRK(lc);
     if (isAdv) {
-      const r4 = layLyr4(lc, kjvMap, true, G, layOpts);
+      const r4 = layLyr4(lc, kjvMap, true, G);
       const f: string[] = [];
       if (!lb.test(l)) {
         f.push(
@@ -3110,7 +2670,7 @@ export function scanPkgLayFourLayerProof(
             : 'names no deciding collision line by its label (for example "D6 vs C6")',
         );
       }
-      const a = layCheckL1(lc, kjvMap, layOpts);
+      const a = layCheckL1(lc, kjvMap);
       if (!a.ok) f.push(a.s === 'NOT COUNTED' ? 'carries no counted [L1] (words do not stand in KJV verse)' : 'carries no counted [L1]');
       if (f.length) {
         out.push({

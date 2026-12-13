@@ -10,7 +10,6 @@
  */
 
 import type { DebateRoundsMap } from './cure.ts';
-import { checkEnforcerFourLayerSubstance } from './panel_pipeline.ts';
 
 export const MAX_FACTUAL_APPEAL_CLAIMS_PER_SIDE = 3;
 
@@ -648,12 +647,7 @@ export function applyFactualAppealResponse<
   outcome: T,
   preFilter: FactualAppealPreFilterReport,
   responseText: string,
-  opts?: {
-    roundsText?: string | null;
-    kjvMap?: Map<string, string> | Record<string, string> | null;
-    kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null;
-    originalWords?: Array<{ book?: string; chapter?: number; verse?: number; strongs_number?: string | null }> | null;
-  },
+  fourLayerCheck?: (text: string) => { ok: boolean; reason: string },
 ): { updated: T; result: JudgeFactualAppealResult } {
   const before = {
     framework_verdict: outcome.framework_verdict,
@@ -677,50 +671,12 @@ export function applyFactualAppealResponse<
   }
 
   const acceptedClaimIds = new Set<string>(preFilter.accepted_claims.map(c => c.claim_id));
-  const upheldRulings = rulings.filter(
+  const upheldCount = rulings.filter(
     r => r.ruling === 'UPHELD' && acceptedClaimIds.has(r.claim_id),
-  );
-  let upheldCount = upheldRulings.length;
+  ).length;
   let updated: T = { ...outcome };
 
-  // Wave AC (`WALL-15498 E4a`): when `kjvMap` + `roundsText` are supplied on an upheld factual
-  // appeal that mutates a verdict/standing/conceded field, require substantive four-layer grounding
-  // in the appeal's reasoning/reasons; otherwise fail closed and hold the mutation.
-  let e4aAppealHeld = false;
-  if (upheldCount > 0 && parsed && opts?.kjvMap && String(opts?.roundsText || '').trim()) {
-    const appealProofText = [
-      typeof parsed.reasoning === 'string' ? parsed.reasoning : '',
-      ...upheldRulings.map(r => r.reason),
-    ]
-      .filter(Boolean)
-      .join(' ');
-    const e4a = checkEnforcerFourLayerSubstance(
-      appealProofText,
-      'E-RES',
-      String(opts.roundsText || ''),
-      opts.kjvMap,
-      {
-        verdict: 'JUDGE_REPLY',
-        kjvWordMap: opts.kjvWordMap || null,
-        originalWords: opts.originalWords || null,
-      },
-    );
-    if (!e4a.ok) {
-      e4aAppealHeld = true;
-      upheldCount = 0;
-      rulings = rulings.map(r =>
-        r.ruling === 'UPHELD' && acceptedClaimIds.has(r.claim_id)
-          ? {
-              ...r,
-              ruling: 'REJECTED',
-              reason: `E4a FACTUAL_APPEAL HELD (${e4a.missing.join('; ')}): ${r.reason}`,
-            }
-          : r,
-      );
-    }
-  }
-
-  if (upheldCount > 0 && parsed && !e4aAppealHeld) {
+  if (upheldCount > 0 && parsed) {
     const candVerdict =
       typeof parsed.verdict_tag === 'string' ? parsed.verdict_tag.trim().toUpperCase() : '';
     const nextVerdict = ALLOWED_VERDICT_TAGS.has(candVerdict)
@@ -756,21 +712,42 @@ export function applyFactualAppealResponse<
         : anyFieldChanged
           ? null
           : outcome.engine_result_word;
+    const isAdverseAppealMove =
+      nextDefConceded > outcome.conceded_links ||
+      nextChalConceded > outcome.challenger_conceded_links ||
+      (nextVerdict === 'BROKEN' && outcome.framework_verdict !== 'BROKEN') ||
+      (nextDefStanding !== 'SELF-SUPPORTED' && outcome.defense_standing === 'SELF-SUPPORTED') ||
+      (nextChalStanding !== 'SELF-SUPPORTED' && outcome.challenge_standing === 'SELF-SUPPORTED');
+    let appealBlockedByFourLayer = false;
+    if (isAdverseAppealMove && fourLayerCheck) {
+      const proofText = [
+        typeof parsed.reasoning === 'string' ? parsed.reasoning : '',
+        ...rulings.filter(r => r.ruling === 'UPHELD').map(r => r.reason),
+      ]
+        .filter(Boolean)
+        .join(' | ');
+      const fl = fourLayerCheck(proofText);
+      if (!fl.ok) {
+        appealBlockedByFourLayer = true;
+      }
+    }
 
-    updated = {
-      ...outcome,
-      verdict_tag: nextVerdict,
-      framework_verdict: nextVerdict,
-      defense_standing: nextDefStanding,
-      challenge_standing: nextChalStanding,
-      conceded_links: nextDefConceded,
-      challenger_conceded_links: nextChalConceded,
-      engine_result_word: nextEngineWord,
-      raw_text:
-        typeof parsed.reasoning === 'string' && parsed.reasoning.trim()
-          ? `${outcome.raw_text}\n\n[FACTUAL_APPEAL_UPDATE]\n${parsed.reasoning.trim()}`
-          : outcome.raw_text,
-    };
+    if (!appealBlockedByFourLayer) {
+      updated = {
+        ...outcome,
+        verdict_tag: nextVerdict,
+        framework_verdict: nextVerdict,
+        defense_standing: nextDefStanding,
+        challenge_standing: nextChalStanding,
+        conceded_links: nextDefConceded,
+        challenger_conceded_links: nextChalConceded,
+        engine_result_word: nextEngineWord,
+        raw_text:
+          typeof parsed.reasoning === 'string' && parsed.reasoning.trim()
+            ? `${outcome.raw_text}\n\n[FACTUAL_APPEAL_UPDATE]\n${parsed.reasoning.trim()}`
+            : outcome.raw_text,
+      };
+    }
   }
 
   const after = {

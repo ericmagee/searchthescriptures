@@ -212,7 +212,7 @@ function makeJudgeOutcome(
 // on when it proves its right grade in [L1] + ([L2] | [L3]) + [L4] from the quoted rounds, so the
 // E-REREAD pkgDLU fixtures below carry rounds with quotable rows and a four-layer reason.
 const WL_FOUR_LAYER_ROUNDS = {
-  CR1: 'R1 LINK 1: [L1] Genesis 2:24 "they shall be one flesh"',
+  CR1: 'R1 LINK 1: [L1] Genesis 2:24 "they shall be one flesh" [L2] sarx (G4561)',
   DR1: 'R1 PRESS: [L1] Matthew 19:5 "shall cleave to his wife"',
 };
 const WL_FOUR_LAYER_VERSE_SHEETS = {
@@ -222,7 +222,7 @@ const WL_FOUR_LAYER_VERSE_SHEETS = {
   ],
 };
 const WL_FOUR_LAYER_WHY =
-  '[L1] Genesis 2:24 "they shall be one flesh" | [L3] Matthew 19:5 "shall cleave to his wife" | [L4] Reading Genesis 2:24 one flesh alongside Matthew 19:5 cleave to his wife shows the replaced RESULT line contradicts the graded collision lines.';
+  '[L1] Genesis 2:24 "they shall be one flesh" | [L2] sarx (G4561) | [L3] Matthew 19:5 "shall cleave to his wife" | [L4] Because Genesis 2:24 and Matthew 19:5 govern the contested link, the replaced RESULT line contradicts the graded collisions and requires UNDERDETERMINED.';
 
 async function runTests(): Promise<void> {
   console.log(`=== Phase 6d: v0.10.0 TS Engine Parity & Run TS1 Replay Suite (v${SERVICE_VERSION}) ===`);
@@ -489,11 +489,17 @@ async function runTests(): Promise<void> {
       solStart,
       sbItems,
       'SENDBACK: S1 || KEEP || Keeping updated 5 conceded premises.',
-      'GATE: G1 || CHANGE TO: CHALLENGE STANDING: COLLAPSED -- L=6 c=5 -- Premises 2-6 are unexhibited (5 of 6). || Updated standing to match count 5.',
+      'GATE: G1 || CHANGE TO: CHALLENGE STANDING: COLLAPSED -- L=6 c=5 -- Premises 2-6 are unexhibited (5 of 6) -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690) | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Because Romans 1:3 and 2 Samuel 7:12 establish the Davidic seed chain while five challenger premises remain unexhibited, challenge standing is COLLAPSED. || Updated standing to match count 5.',
       [],
       'ODV1-test',
       'panel',
-      { rounds: run1Rounds },
+      {
+        rounds: run1Rounds,
+        kjvMap: new Map<string, string>([
+          ['romans 1:3', 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;'],
+          ['2 samuel 7:12', 'And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.'],
+        ]),
+      },
     );
     check(
       'P6d-3b (NEW-TS1-4 Run 1 1354 Gate cure): E-SCK Gate cure updates challenge_standing -> COLLAPSED & drv_uncured=0',
@@ -611,23 +617,24 @@ async function runTests(): Promise<void> {
               rule: 'E-RES',
               line: 'RESULT: DEFENDER WINS -- Holds.',
               why: '(right: UNDERDETERMINED) clashes with broken keystone',
+              four_layer_ok: true,
             },
           ],
-          sb_reply: 'SENDBACK: S1 || CHANGE TO: RESULT: CHALLENGER WINS -- Changed without self-supported challenger. || Revised.',
+          sb_reply: `SENDBACK: S1 || CHANGE TO: RESULT: CHALLENGER WINS -- Changed without self-supported challenger. || ${WL_FOUR_LAYER_WHY}`,
           sb_messages: [],
           tail: '',
         },
         {
           seat: 'sol',
-          sb_items: [{ sid: 'S2', rule: 'E-ANS', line: 'RESULT: UNDERDETERMINED -- Open.', why: '(right: MEETS) check' }],
-          sb_reply: 'SENDBACK: S2 || CHANGE TO: RESULT: UNDERDETERMINED -- Revised cleanly. || Revised.',
+          sb_items: [{ sid: 'S2', rule: 'E-ANS', line: 'RESULT: UNDERDETERMINED -- Open.', why: '(right: MEETS) check', four_layer_ok: true }],
+          sb_reply: `SENDBACK: S2 || CHANGE TO: RESULT: UNDERDETERMINED -- Revised cleanly. || ${WL_FOUR_LAYER_WHY}`,
           sb_messages: [],
           tail: '',
         },
         {
           seat: 'chatgpt',
-          sb_items: [{ sid: 'S3', rule: 'E-ANS', line: 'RESULT: UNDERDETERMINED -- Open.', why: '(right: MEETS) check' }],
-          sb_reply: 'SENDBACK: S3 || CHANGE TO: RESULT: UNDERDETERMINED -- Revised cleanly. || Revised.',
+          sb_items: [{ sid: 'S3', rule: 'E-ANS', line: 'RESULT: UNDERDETERMINED -- Open.', why: '(right: MEETS) check', four_layer_ok: true }],
+          sb_reply: `SENDBACK: S3 || CHANGE TO: RESULT: UNDERDETERMINED -- Revised cleanly. || ${WL_FOUR_LAYER_WHY}`,
           sb_messages: [],
           tail: '',
         },
@@ -641,43 +648,37 @@ async function runTests(): Promise<void> {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
           callOrder.push(`${req.stage}:${req.seat}`);
           callKeys.push({ stage: req.stage, key: req.cache_key, conv: req.conv_id });
-          if (req.stage === 'PANEL_REREAD' || req.stage === 'PANEL_REREAD_ES2_SEM') {
-            const isEs2 = req.stage === 'PANEL_REREAD_ES2_SEM';
-            const entPrefix = isEs2 ? 'ENTAILMENT: SUPPORTED -- ' : '';
-            if (!isEs2) activeRereads++;
+          if (req.stage === 'PANEL_REREAD') {
+            activeRereads++;
             const userMsg = req.messages[req.messages.length - 1]?.content || '';
             if (userMsg.includes('S1.1')) {
-              if (!isEs2) {
-                await new Promise(r => setTimeout(r, 15));
-                firstRereadDone = true;
-                activeRereads--;
-              }
+              await new Promise(r => setTimeout(r, 15));
+              firstRereadDone = true;
+              activeRereads--;
               return {
-                text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${entPrefix}${WL_FOUR_LAYER_WHY}`,
+                text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${WL_FOUR_LAYER_WHY}`,
                 prompt_tokens: 100,
                 completion_tokens: 40,
               };
             }
-            if (!isEs2) {
-              if (firstRereadDone) firstSeatFinishedBeforeSecondStarted = true;
-              activeRereads--;
-            }
+            if (firstRereadDone) firstSeatFinishedBeforeSecondStarted = true;
+            activeRereads--;
             if (userMsg.includes('S2.1')) {
               return {
-                text: `ENFORCER: S2.1 -- AGREE -- RIGHT: FOLLOWS -- ${entPrefix}${WL_FOUR_LAYER_WHY}`,
+                text: `ENFORCER: S2.1 -- AGREE -- RIGHT: FOLLOWS -- ${WL_FOUR_LAYER_WHY}`,
                 prompt_tokens: 100,
                 completion_tokens: 20,
               };
             }
             return {
-              text: `ENFORCER: S3.1 -- AGREE -- RIGHT: FOLLOWS -- ${entPrefix}${WL_FOUR_LAYER_WHY}`,
+              text: `ENFORCER: S3.1 -- AGREE -- RIGHT: FOLLOWS -- ${WL_FOUR_LAYER_WHY}`,
               prompt_tokens: 100,
               completion_tokens: 20,
             };
           }
           if (req.stage === 'PANEL_GATE') {
             return {
-              text: 'GATE: G1 || CHANGE TO: RESULT: UNDERDETERMINED -- Corrected to UNDERDETERMINED. || Fixed deciding line.',
+              text: `GATE: G1 || CHANGE TO: RESULT: UNDERDETERMINED -- Corrected to UNDERDETERMINED -- ${WL_FOUR_LAYER_WHY} || Fixed deciding line.`,
               prompt_tokens: 100,
               completion_tokens: 30,
             };
@@ -740,8 +741,10 @@ async function runTests(): Promise<void> {
       db: {} as OrchestratorTransports['db'],
       llm: {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
-          jeSysSent = req.messages[0]?.content || '';
-          jePromptSent = req.messages[req.messages.length - 1]?.content || '';
+          if (req.stage === 'JUDGE_ENFORCER') {
+            jeSysSent = req.messages[0]?.content || '';
+            jePromptSent = req.messages[req.messages.length - 1]?.content || '';
+          }
           return { text: 'ENFORCER: Z1.1 -- AGREE -- RIGHT: BROKEN -- Matches D6 vs C4.', prompt_tokens: 50, completion_tokens: 20 };
         },
       },
@@ -800,12 +803,6 @@ async function runTests(): Promise<void> {
         CR4: 'Close defender.',
         DR4: 'Close challenger.',
       },
-      verse_sheets: {
-        D1: [
-          { book: 'Matthew', chapter: 1, verse: 18, text: 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.' },
-          { book: 'Matthew', chapter: 1, verse: 25, text: 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.' },
-        ],
-      },
       synthesis: 'The defender conceded Link 1 during cross-examination.',
     });
     const afterPre = await stagePrePanelEnforcers(cpPre, {
@@ -823,7 +820,7 @@ async function runTests(): Promise<void> {
           }
           if (req.stage === 'SYNTHESIS_ENFORCER') {
             return {
-              text: 'ENFORCER: Y1.1 -- DISAGREE -- RIGHT: OVERSTATED -- [L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:25 "knew her not till" | [L4] Reading Matthew 1:18 alongside Matthew 1:25 in CR3 shows Defender maintained Link 1 and never conceded it.',
+              text: 'ENFORCER: Y1.1 -- DISAGREE -- RIGHT: OVERSTATED -- Defender never conceded Link 1.',
               prompt_tokens: 80,
               completion_tokens: 30,
             };
@@ -1044,10 +1041,9 @@ async function runTests(): Promise<void> {
       db: {} as OrchestratorTransports['db'],
       llm: {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
-          if (req.stage === 'PANEL_REREAD' || req.stage === 'PANEL_REREAD_ES2_SEM') {
-            const entPrefix = req.stage === 'PANEL_REREAD_ES2_SEM' ? 'ENTAILMENT: SUPPORTED -- ' : '';
+          if (req.stage === 'PANEL_REREAD') {
             return {
-              text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${entPrefix}${WL_FOUR_LAYER_WHY}`,
+              text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${WL_FOUR_LAYER_WHY}`,
               prompt_tokens: 50,
               completion_tokens: 20,
             };

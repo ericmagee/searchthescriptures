@@ -646,8 +646,8 @@ test('WM-A7 (#2494 + #2495 P1, P2, P4, B7): Grok 15s delay, Oracle P1/P2 (isolat
     fum_called: false,
     removed: false,
     sb_items: [
-      { sid: 'S1', rule: 'E-COL', line: 'D2 vs C1 (Matthew 1:18): UNDERDETERMINED', why: 'check S1' },
-      { sid: 'S2', rule: 'E-COL', line: 'D3 vs C1 (Matthew 1:24): UNDERDETERMINED', why: 'check S2' },
+      { sid: 'S1', rule: 'E-COL', line: 'D2 vs C1 (Matthew 1:18): UNDERDETERMINED', why: 'check S1', four_layer_ok: true },
+      { sid: 'S2', rule: 'E-COL', line: 'D3 vs C1 (Matthew 1:24): UNDERDETERMINED', why: 'check S2', four_layer_ok: true },
     ],
     conversation_messages: [{ role: 'user', content: 'judge prompt' }],
   };

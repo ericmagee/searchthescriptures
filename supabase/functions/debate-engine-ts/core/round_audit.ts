@@ -549,30 +549,11 @@ export function stripCloseRoundOpponentGrantQuotes(text: string): string {
       }
       return stripFirstBalancedGrantQuote(ln);
     }
-    const isContraQuoteLine =
-      (inContraSec && /^\s*(?:[-*\u2022]\s*)?\*{0,2}\s*X\d+\b/i.test(ln)) ||
-      /^\s*(?:[-*\u2022]\s*)?\*{0,2}\s*X\d+\s+(?:LINK|PREMISE)\s+\d+\s*\|/i.test(ln);
-    if (isContraQuoteLine) {
-      // Wave AB (`BUG-TS24-CLOSE-QUOTE-NV`): accept 1-2 brackets (`[CR3]` and `[[CR3]]`),
-      // `EARLIER`/`CLOSING`/`LATER`, and nested inner straight quotes inside each `|`-delimited
-      // `EARLIER`/`CLOSING` span (first quote to last quote within the segment) so verbatim quotes
-      // of opponent `CR1-CR3` text (e.g. Run 24 `DR4 L13 X1` quoting `Luke 3:23-31`) never leak
-      // into `close_new_verses`, while trailing unquoted `|` commentary segments stay audited.
-      const contraSpanRe = /(\b(?:EARLIER|CLOSING|LATER)\s*\[{1,2}\s*(?:CR|DR)[1-4]\s*\]{1,2}\s*)/i;
-      return ln
-        .split('|')
-        .map(seg => {
-          const m = seg.match(contraSpanRe);
-          if (!m || m.index == null) return seg;
-          const afterIdx = m.index + m[0].length;
-          const tail = seg.slice(afterIdx);
-          const qStart = tail.search(/["\u201c]/);
-          if (qStart < 0) return seg;
-          const qEnd = Math.max(tail.lastIndexOf('"'), tail.lastIndexOf('\u201d'));
-          if (qEnd <= qStart) return seg;
-          return seg.slice(0, afterIdx) + tail.slice(0, qStart) + '""' + tail.slice(qEnd + 1);
-        })
-        .join('|');
+    if (inContraSec && /^\s*(?:[-*\u2022]\s*)?\*{0,2}\s*X\d+\b/i.test(ln)) {
+      return ln.replace(
+        /(\b(?:EARLIER|CLOSING)\s*\[(?:CR|DR)[1-4]\]\s*)["\u201c][^|\n]*["\u201d]/gi,
+        '$1""',
+      );
     }
     return ln;
   });

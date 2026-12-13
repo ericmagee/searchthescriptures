@@ -777,10 +777,7 @@ test('WQ-8 (BUG-TS14-8): stagePrePanelCloseChal unconditionally rejects intra-ro
   });
   cp.flags.regrade = true;
   cp.rounds = {
-    CR1:
-      'LINK 4: Joseph begat the child during the espousal before the taking. ' +
-      'Matthew 1:20 "Joseph, thou son of David, fear not to take unto thee Mary thy wife" ' +
-      'Luke 2:48 "thy father and I have sought thee sorrowing."',
+    CR1: 'LINK 4: Joseph begat the child during the espousal before the taking. [L1] Romans 1:3 "made of the seed of David according to the flesh" [L3] Acts 2:30 "of the fruit of his loins, according to the flesh".',
     CR2: 'DEFENDER R2 answer.',
     CR3: 'LINK 3: Matthew 1:16 uses the seed and espousal rows for Joseph paternity.',
     CR4:
@@ -794,18 +791,8 @@ test('WQ-8 (BUG-TS14-8): stagePrePanelCloseChal unconditionally rejects intra-ro
   };
   cp.verse_sheets = {
     D1: [
-      {
-        book: 'Matthew',
-        chapter: 1,
-        verse: 20,
-        text: 'But while he thought on these things, behold, the angel of the Lord appeared unto him in a dream, saying, Joseph, thou son of David, fear not to take unto thee Mary thy wife: for that which is conceived in her is of the Holy Ghost.',
-      },
-      {
-        book: 'Luke',
-        chapter: 2,
-        verse: 48,
-        text: 'And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.',
-      },
+      { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;' },
+      { book: 'Acts', chapter: 2, verse: 30, text: 'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;' },
     ],
   };
   cp.seats = {
@@ -821,7 +808,7 @@ test('WQ-8 (BUG-TS14-8): stagePrePanelCloseChal unconditionally rejects intra-ro
     // Intra-round [CR4] vs [CR4] with DIFFERENT quotes (Run 14 rows 78228/78229) -> MUST BE REJECTED!
     'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 3 -- CONFIRMED -- EARLIER [CR4] "The Matthew 1:16 block uses the seed and espousal rows for Joseph paternity." -- CLOSING [CR4] "The further exclusion of Joseph is supplied by the seed and espousal rows, not by this sentence." -- Intra-round wording clash.',
     // Genuine cross-round [CR1] vs [CR4] with substantive four-layer proof -> MUST STAY CONFIRMED!
-    'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR1] "Joseph begat the child during the espousal before the taking." -- CLOSING [CR4] "Joseph did not beget the child at all in this closing rewrite." -- [L1] Matthew 1:20 "Joseph, thou son of David, fear not to take unto thee Mary thy wife" | [L3] Luke 2:48 "thy father and I have sought thee sorrowing." | [L4] Reading Matthew 1:20 alongside Luke 2:48, CR1 affirms Joseph begat the child while CR4 flatly denies Joseph begat the child.',
+    'CLOSE-CONTRADICTION: NEW -- DEFENDER -- LINK 4 -- CONFIRMED -- EARLIER [CR1] "Joseph begat the child during the espousal before the taking." -- CLOSING [CR4] "Joseph did not beget the child at all in this closing rewrite." -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because CR1 rested the Davidic seed on Joseph begetting the child while CR4 denied Joseph begat the child, CR4 reverses CR1.',
   ].join('\n');
   const chalReply =
     'CLOSE-CONTRADICTION: NEW -- CHALLENGER -- LINK 1 -- CONFIRMED -- EARLIER [DR4] "Challenger close first sentence." -- CLOSING [DR4] "Challenger close second sentence." -- Intra-round challenger pair.';

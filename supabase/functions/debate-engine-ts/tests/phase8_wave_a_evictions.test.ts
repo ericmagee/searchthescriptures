@@ -602,9 +602,15 @@ async function main(): Promise<void> {
       why: 'Apply S1 revision to CONCEDED LINKS.',
       lines: ['CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered).'],
     };
+    const wa4lWhy =
+      ' [L1] Isaiah 28:10 "precept must be upon precept" | [L2] tsav (H6673) | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because Isaiah 28:10 and Malachi 3:6 govern weighing every pressed witness, the revised line stands.';
+    const wa4lKjv = new Map<string, string>([
+      ['isaiah 28:10', 'For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:'],
+      ['malachi 3:6', 'For I am the LORD, I change not; therefore ye sons of Jacob are not consumed.'],
+    ]);
     // Primary Gate CHANGE TO introduces a brand-new post-Gate E-B7 on Luke 1:27 (MEETS)
     const primaryGateReply =
-      'GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Luke 1:27 pressed and unanswered). || changed to Luke 1:27';
+      `GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Luke 1:27 pressed and unanswered). || changed to Luke 1:27.${wa4lWhy}`;
     const rPrim = runRereadAndGate(
       makeOutcome({ raw_text: baseText }),
       [],
@@ -615,8 +621,9 @@ async function main(): Promise<void> {
       'panel',
       {
         extraGateItems: [primaryItem],
+        kjvMap: wa4lKjv,
         rounds: {
-          DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"',
+          DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"\nIsaiah 28:10 "precept must be upon precept" tsav (H6673)\nMalachi 3:6 "For I am the LORD, I change not"',
         },
       },
     );
@@ -634,7 +641,7 @@ async function main(): Promise<void> {
     );
 
     const lateReplyCures =
-      'GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered; Luke 1:27 is answered and is no part of this count). || removed met Luke 1:27';
+      `GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered; Luke 1:27 is answered and is no part of this count). || removed met Luke 1:27.${wa4lWhy}`;
     const rLateCured = runLateGateEvaluate(
       rPrim.outcome,
       rPrim.late_gate_items,
@@ -643,8 +650,9 @@ async function main(): Promise<void> {
       'ODV1-bug-e-late-ok',
       'panel',
       {
-        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"',
+        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"\nIsaiah 28:10 "precept must be upon precept" tsav (H6673)\nMalachi 3:6 "For I am the LORD, I change not"',
       },
+      wa4lKjv,
     );
     check(
       'WA-12',
@@ -697,8 +705,9 @@ async function main(): Promise<void> {
       'ODV1-bug-e-unrelated',
       'panel',
       {
-        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"',
+        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"\nIsaiah 28:10 "precept must be upon precept" tsav (H6673)\nMalachi 3:6 "For I am the LORD, I change not"',
       },
+      wa4lKjv,
     );
     check(
       'WA-14',
@@ -766,11 +775,25 @@ async function main(): Promise<void> {
         .includes('luke 1:27'),
     );
 
+    const wa5Why =
+      ' [L1] Isaiah 28:10 "precept must be upon precept" | [L2] tsav (H6673) | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because Isaiah 28:10 and Malachi 3:6 govern weighing every pressed witness, the revised line stands.';
+    const wa5Kjv = new Map<string, string>([
+      ['isaiah 28:10', 'For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:'],
+      ['malachi 3:6', 'For I am the LORD, I change not; therefore ye sons of Jacob are not consumed.'],
+    ]);
+    const addWa5Why = (reply: string): string =>
+      reply
+        .split('\n')
+        .map(ln => (/^GATE:\s*G\d+\s*\|\|\s*CHANGE TO:/i.test(ln) ? `${ln}${wa5Why}` : ln))
+        .join('\n');
+
     const ts2Eval = gateEvaluateReply(
       restorePreGateLines(ts2Fix.raw_text_post_sendback, ts2Fix.gate_items),
       ts2Fix.gate_items,
-      ts2Fix.gate_reply,
+      addWa5Why(ts2Fix.gate_reply),
       {},
+      [],
+      wa5Kjv,
     );
     const ts2G1 = ts2Eval.res.find(r => r.gid === 'G1');
     const ts2G2 = ts2Eval.res.find(r => r.gid === 'G2');
@@ -788,8 +811,10 @@ async function main(): Promise<void> {
     const ts3Eval = gateEvaluateReply(
       restorePreGateLines(ts3Fix.raw_text_post_sendback, ts3Fix.gate_items),
       ts3Fix.gate_items,
-      ts3Fix.gate_reply,
+      addWa5Why(ts3Fix.gate_reply),
       {},
+      [],
+      wa5Kjv,
     );
     const ts3G3 = ts3Eval.res.find(r => r.gid === 'G3');
     const ts3Uncured = ts3Eval.res.filter(r => !r.cured).length;
@@ -826,8 +851,10 @@ async function main(): Promise<void> {
     const negNoMissEval = gateEvaluateReply(
       negNoMiss.raw_text_all_meets_for_p4,
       [alignedGateItem],
-      negNoMiss.gate_reply,
+      addWa5Why(negNoMiss.gate_reply),
       {},
+      [],
+      wa5Kjv,
     );
     check(
       'WA-19',
@@ -840,13 +867,15 @@ async function main(): Promise<void> {
 
     // Negative control 5c: ungraded phantom verse dodge (no ANSWER CHECK row for cited remaining verse)
     const phantomReply =
-      'GATE: G1 || CHANGE TO: CHALLENGER CONCEDED LINKS: 1 -- Premise 4 (LINK 4, C4): UNEXHIBITED (Malachi 3:6 unanswered; Acts 1:8 is answered and is no part of this count). || kept on Malachi 3:6';
+      `GATE: G1 || CHANGE TO: CHALLENGER CONCEDED LINKS: 1 -- Premise 4 (LINK 4, C4): UNEXHIBITED (Malachi 3:6 unanswered; Acts 1:8 is answered and is no part of this count). || kept on Malachi 3:6.${wa5Why}`;
     const phantomChk = b7HasRemainingMissesPress(negNoMiss.raw_text_all_meets_for_p4, 'CHALLENGER', ['malachi 3:6']);
     const phantomEval = gateEvaluateReply(
       negNoMiss.raw_text_all_meets_for_p4,
       [alignedGateItem],
       phantomReply,
       {},
+      [],
+      wa5Kjv,
     );
     check(
       'WA-20',
@@ -871,8 +900,10 @@ async function main(): Promise<void> {
     const noAcEval = gateEvaluateReply(
       noAcRaw,
       [noAcGateItem],
-      'GATE: G1 || CHANGE TO: CHALLENGER CONCEDED LINKS: 1 -- Premise 4 (LINK 4, C4): UNEXHIBITED (John 3:6 unanswered; Acts 1:8 is answered and is no part of this count). || kept',
+      `GATE: G1 || CHANGE TO: CHALLENGER CONCEDED LINKS: 1 -- Premise 4 (LINK 4, C4): UNEXHIBITED (John 3:6 unanswered; Acts 1:8 is answered and is no part of this count). || kept.${wa5Why}`,
       {},
+      [],
+      wa5Kjv,
     );
     check(
       'WA-20b',
@@ -1979,15 +2010,46 @@ async function main(): Promise<void> {
 
     // WA-49: ALT_SENDBACK, ALT_REREAD_GATE, and ALT_LATE_GATE provider timeouts fail soft -> ALT_FINALIZE
     {
+      const wa49Why =
+        ' [L1] Isaiah 28:10 "precept must be upon precept" | [L2] tsav (H6673) | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because Isaiah 28:10 and Malachi 3:6 govern weighing every pressed witness, the revised line stands.';
+      const wa49Kjv = new Map<string, string>([
+        ['isaiah 28:10', 'For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:'],
+        ['malachi 3:6', 'For I am the LORD, I change not; therefore ye sons of Jacob are not consumed.'],
+      ]);
       const trThrow: OrchestratorTransports = {
         ...baseMock,
         llm: {
-          async call(): Promise<LlmCallResponse> {
+          async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+            if (req.stage.includes('GATE_GROUND')) {
+              return {
+                text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED --${wa49Why}`,
+                raw: {},
+                prompt_tokens: 50,
+                completion_tokens: 20,
+                cost_usd: 0.0005,
+                finish_reason: 'stop',
+                model: req.model,
+              };
+            }
             throw new Error('Provider sendback/gate timed out after 540000ms');
           },
         },
       };
-      const baseAlt = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
+      const baseAltRaw = await stageAltAccept(buildAltCheckpoint(), baseMock, 1);
+      const baseAlt: DebateCheckpoint = {
+        ...baseAltRaw,
+        rounds: {
+          ...baseAltRaw.rounds,
+          D1: 'Isaiah 28:10 "precept must be upon precept" tsav (H6673) and Malachi 3:6 "For I am the LORD, I change not"',
+        },
+        verse_sheets: {
+          ...baseAltRaw.verse_sheets,
+          D1: [
+            { book: 'Isaiah', chapter: 28, verse: 10, text: 'For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:' },
+            { book: 'Malachi', chapter: 3, verse: 6, text: 'For I am the LORD, I change not; therefore ye sons of Jacob are not consumed.' },
+          ],
+        },
+      };
       const outcomeWithSb = makeOutcome({
         seat: 'ergo',
         fam: 'openrouter',
@@ -1995,7 +2057,7 @@ async function main(): Promise<void> {
         role: 'alternate',
         raw_text: makeCleanAlternateVerdict(),
         removed: false,
-        sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'D1 vs C1: STANDS', why: 'recheck' }],
+        sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'D1 vs C1: STANDS', why: 'recheck', four_layer_ok: true }],
       });
       const cpSbIn: DebateCheckpoint = {
         ...baseAlt,
@@ -2018,7 +2080,7 @@ async function main(): Promise<void> {
           pending_sb: [
             {
               seat: 'ergo',
-              sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'NON_EXISTENT_LINE_FOR_GATE', why: 'forces gate' }],
+              sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'NON_EXISTENT_LINE_FOR_GATE', why: 'forces gate', four_layer_ok: true }],
               sb_reply: 'SENDBACK: S1 || CHANGE TO: D1 vs C1: DEFENDER LINK BROKEN || updated',
               sb_messages: [],
               tail: '',
@@ -2032,7 +2094,7 @@ async function main(): Promise<void> {
 
       // Realistic BUG-E deferred alternate outcome entering ALT_LATE_GATE with removed: true, parse_failed: false
       const bugERounds = {
-        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"',
+        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"\nIsaiah 28:10 "precept must be upon precept" tsav (H6673)\nMalachi 3:6 "For I am the LORD, I change not"',
       };
       const bugEBaseText = [
         'CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered).',
@@ -2052,7 +2114,7 @@ async function main(): Promise<void> {
         }),
         [],
         null,
-        'GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Luke 1:27 pressed and unanswered). || changed to Luke 1:27',
+        `GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Luke 1:27 pressed and unanswered). || changed to Luke 1:27.${wa49Why}`,
         [],
         'ODV1-alt-bug-e',
         'alternate',
@@ -2068,6 +2130,7 @@ async function main(): Promise<void> {
               lines: ['CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered).'],
             },
           ],
+          kjvMap: wa49Kjv,
           rounds: bugERounds,
         },
       );
@@ -2094,7 +2157,7 @@ async function main(): Promise<void> {
               role: 'alternate',
               stage_prefix: 'ALTERNATE_PASS_1',
               tail: '',
-              late_items: bugEPrim.late_gate_items as unknown as Array<Record<string, unknown>>,
+              late_items: bugEPrim.late_gate_items.map(it => ({ ...it, four_layer_ok: true })) as unknown as Array<Record<string, unknown>>,
             },
           ],
           completed_sub_stages: ['ALT_ACCEPT', 'ALT_JUDGE', 'ALT_CURE', 'ALT_ENFORCE', 'ALT_SENDBACK', 'ALT_REREAD_GATE'],
@@ -2133,7 +2196,7 @@ async function main(): Promise<void> {
           async call(req: LlmCallRequest): Promise<LlmCallResponse> {
             lgCureCalls++;
             return {
-              text: 'GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered; Luke 1:27 is answered and is no part of this count). || removed met Luke 1:27',
+              text: `GATE: G1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered; Luke 1:27 is answered and is no part of this count). || removed met Luke 1:27.${wa49Why}`,
               raw: {},
               prompt_tokens: 100,
               completion_tokens: 40,

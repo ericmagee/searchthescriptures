@@ -108,7 +108,7 @@ async function main(): Promise<void> {
     'D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- bare claim without layers.\n' +
     'D2 vs C2 (Romans 1:3): STANDS -- bare assertion without KJV quote.';
   const goodCol =
-    'D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai ("come together") | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "Reading Matthew 1:18 alongside Matthew 1:24 shows coming together names household taking." -- FROM: [L1] Matthew 1:18 | [L2] G4905 -- MEETS: [CR3] "came together means cohabitation" -- WHY IT FAILS: [L1] Matthew 1:18\n' +
+    'D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "Because Matthew 1:18 dates the finding before they came together and Matthew 1:24 names the taking, the defender link breaks." -- FROM: [L1] Matthew 1:18 | [L2] G4905 -- MEETS: [CR3] "came together means cohabitation" -- WHY IT FAILS: [L1] Matthew 1:18\n' +
     'D2 vs C2 (Romans 1:3): STANDS -- GROUND: [L1] Romans 1:3 "made of the seed of David according to the flesh"';
   const badLay = scanPkgLayFourLayerProof(badCol);
   const goodLay = scanPkgLayFourLayerProof(goodCol);
@@ -263,9 +263,10 @@ async function main(): Promise<void> {
   const sckItems = scanSck624SelfCheck(badSckText);
   const sckRules = sckItems.map(x => x.rule);
   const sckKeepEval = evaluateSck624Reply(sckItems, 'GATE: G1 || KEEP || keeping original\nGATE: G2 || KEEP || keeping\nGATE: G3 || KEEP || keeping');
+  const sck4l = ' [L1] Matthew 1:18 "before they came together" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "knew her not till" | [L4] Because Matthew 1:18 and Matthew 1:25 constrain the union timing, the standing aligns with the broken link.';
   const sckChangeEval = evaluateSck624Reply(
     sckItems,
-    'GATE: G1 || CHANGE TO: DEFENSE STANDING: PROP-DEPENDENT || synced\nGATE: G2 || CHANGE TO: RESULT: BROKEN || synced\nGATE: G3 || CHANGE TO: WHICH HOLDS: CHALLENGER || synced',
+    `GATE: G1 || CHANGE TO: DEFENSE STANDING: PROP-DEPENDENT || synced.${sck4l}\nGATE: G2 || CHANGE TO: RESULT: BROKEN || synced.${sck4l}\nGATE: G3 || CHANGE TO: WHICH HOLDS: CHALLENGER || synced.${sck4l}`,
   );
   check(
     'W2C-06',

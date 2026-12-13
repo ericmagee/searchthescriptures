@@ -761,7 +761,7 @@ async function main(): Promise<void> {
         flags: { ...cpAfterSub.flags, reread_enabled: true },
         stage_cursor: 'SENDBACK_REREAD_GATE',
         panel_judgments: cpAfterSub.panel_judgments.map((j, i) =>
-          i === 0 ? { ...j, sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'old line', why: '(right: MEETS) missing Romans 1:3' }] } : j,
+          i === 0 ? { ...j, sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'old line', why: '(right: MEETS) missing Romans 1:3', four_layer_ok: true }] } : j,
         ),
       };
       const beforeSB = v10Calls.length;

@@ -303,11 +303,22 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
   const hits: Array<{ n: number; start: number; end: number }> = [];
   let m: RegExpExecArray | null;
   while ((m = tagRe.exec(s)) !== null) {
-    const n = Number(m[1]);
-    hits.push({ n, start: m.index, end: m.index + m[0].length });
-    if (n === 4 && hits.some(x => x.n === 1 || x.n === 3)) break;
+    hits.push({ n: Number(m[1]), start: m.index, end: m.index + m[0].length });
   }
-  hits.forEach((h, i) => {
+  for (let i = 0; i < hits.length; i++) {
+    const h = hits[i];
+    if (h.n === 4 && out.l4 === null) {
+      // Once [L4] begins, preserve inline [L1]..[L3] back-references inside [L4] instead of
+      // truncating the inference sentence; only stop if another [L4] tag appears later.
+      const nextL4 = hits.slice(i + 1).find(x => x.n === 4);
+      const stop = nextL4 ? nextL4.start : s.length;
+      out.l4 = s
+        .slice(h.end, stop)
+        .replace(/^[\s:|;,-]+/, '')
+        .replace(/[\s|;,]+$/, '')
+        .trim();
+      break;
+    }
     const stop = i + 1 < hits.length ? hits[i + 1].start : s.length;
     const seg = s
       .slice(h.end, stop)
@@ -317,7 +328,6 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
     if (h.n === 1 && out.l1 === null) out.l1 = seg;
     else if (h.n === 2) out.l2.push(seg);
     else if (h.n === 3) out.l3.push(seg);
-    else if (h.n === 4 && out.l4 === null) out.l4 = seg;
-  });
+  }
   return out;
 }

@@ -39,7 +39,7 @@
  *   - `WR-11`: `BUG-TS15-11` / `DECISION-TS15-1` -- Symmetric Four-Layer alignment across debater, judge,
  *              posture, enforcer, reread, and send-back prompts (`[L1]` = 1 scripture, `[L2]` = Hebrew/Greek
  *              of that `[L1]` scripture, `[L3]` = supporting scriptures, `[L4]` = footed inference),
- *              Triple-Copy Mirror Lock, `applyDraftRulebookPatches`, `checkEnforcerFourLayerDisagree`
+ *              Triple-Copy Mirror Lock, `applyDraftRulebookPatches`, `checkEnforcerFourLayerSubstance`
  *              multi-verse `[L1]` rejection, and `auditLayerFormTelemetry` list-only telemetry.
  *   - `WR-12`: Optional full on-disk Run 15 archive replay (`inputs/run_ts15/*`, skipped only if absent).
  *
@@ -63,7 +63,7 @@ import {
   type GateItemSpec,
 } from '../core/gate.ts';
 import {
-  checkEnforcerFourLayerDisagree,
+  checkEnforcerFourLayerSubstance,
   collectChangedAnswerChecksBetweenTexts,
   collectMovedConcededSidesBetweenTexts,
   collectMovedLinksBetweenTexts,
@@ -1045,12 +1045,12 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
   assert.ok(PANEL_JUDGE_SYS_BASE.includes('ONE single quoted KJV verse given with its book, chapter and verse is [L1]'));
   assert.ok(ENFORCER_FOLLOWUP_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures.'));
   assert.ok(JUDGE_ENFORCER_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures.'));
-  assert.ok(JUDGE_ENFORCER_USER_ROLE_REMINDER.includes('[L1] one primary KJV scripture, [L2] Hebrew/Greek of that single [L1] verse using KJV renderings from the record, [L3] supporting scriptures across the record'));
+  assert.ok(JUDGE_ENFORCER_USER_ROLE_REMINDER.includes('[L1] one primary KJV scripture, [L2] Hebrew/Greek of that single [L1] verse & full gloss, [L3] supporting scriptures across the record'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('Put only ONE scripture in [L1]; place every additional supporting verse (same chapter or other passages) in [L3]. Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
   assert.ok(REV50_PROVE9.includes('Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
   assert.ok(REV50_GUARDHOLD.includes('beside [L3] "Mary thy wife" (Matthew 1:20);'));
   assert.ok(REREAD_HEAD.includes('[L1] one primary verse with quoted KJV words'));
-  const sbPrompt = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-COL', reason: 'sample' }]);
+  const sbPrompt = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-COL', reason: 'sample', four_layer_ok: true }]);
   assert.ok(sbPrompt.includes('Keep [L1] strictly to one primary KJV verse'));
 
   // Draft rulebook patch anchor stays 100% intact
@@ -1073,7 +1073,7 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
     assert.equal(leakRe.test(txt), false, `Rulings 382/383 violation in ${label}`);
   }
 
-  // 3. Code enforcement: checkEnforcerFourLayerDisagree rejects multi-scripture [L1] and accepts single-scripture [L1]
+  // 3. Code enforcement: checkEnforcerFourLayerSubstance rejects multi-scripture [L1] and accepts single-scripture [L1]
   const roundsText =
     '[CR1]\nMatthew 1:18 "before they came together, she was found with child"\nMatthew 1:24 "took unto him his wife"\nActs 21:22 "the multitude must needs come together"';
   const kjvMap = new Map<string, string>([
@@ -1081,7 +1081,7 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
     ['matthew 1:24', 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:'],
     ['acts 21:22', 'What is it therefore? the multitude must needs come together: for they will hear that thou art come.'],
   ]);
-  const multiL1 = checkEnforcerFourLayerDisagree(
+  const multiL1 = checkEnforcerFourLayerSubstance(
     '[L1] Matthew 1:18 "before they came together" and Matthew 1:24 "took unto him his wife" | [L3] Acts 21:22 "the multitude must needs come together" | [L4] both verses stand together so the adverse break does not follow.',
     'E-COL',
     roundsText,
@@ -1090,8 +1090,8 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
   assert.equal(multiL1.ok, false, 'multi-verse [L1] enforcer DISAGREE must be HELD');
   assert.ok(multiL1.missing.some(m => m.includes('[L1] carries multiple scriptures')));
 
-  const singleL1 = checkEnforcerFourLayerDisagree(
-    '[L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:24 "took unto him his wife" and Acts 21:22 "the multitude must needs come together" | [L4] Reading Matthew 1:18 alongside Matthew 1:24 and Acts 21:22 shows coming together under one roof rather than a break.',
+  const singleL1 = checkEnforcerFourLayerSubstance(
+    '[L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:24 "took unto him his wife" and Acts 21:22 "the multitude must needs come together" | [L4] Because Matthew 1:24 names taking her into his house and Acts 21:22 uses the same verb for gathering in one place, Matthew 1:18 dates the household coming together rather than denying marital union.',
     'E-COL',
     roundsText,
     kjvMap,

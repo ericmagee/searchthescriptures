@@ -269,10 +269,10 @@ check(
       'G3: RULE E-TALLY must NOT contain SPLIT-basis clause',
     );
     assert.ok(
-      JUDGE_ENFORCER_RULES.includes('RULE FOUR-LAYER PROOF (it binds EVERY AGREE AND EVERY DISAGREE you write on E-ANS, E-COL, E-PREM, E-HOLD, E-RES, E-KEY, E-TALLY, E-REREAD, E-SYN, and K-S3, for either side alike).'),
-      'Wave AC: RULE FOUR-LAYER PROOF binds every AGREE and DISAGREE including E-TALLY',
+      JUDGE_ENFORCER_RULES.includes('RULE FOUR-LAYER PROOF (it binds EVERY AGREE and EVERY DISAGREE you write on E-ANS, E-COL, E-PREM, E-HOLD, E-RES, E-KEY, E-TALLY, and on the second reading, for either side alike).'),
+      'Wave AC v3: RULE FOUR-LAYER PROOF binds BOTH AGREE and DISAGREE including E-TALLY',
     );
-    assert.equal(ENFORCER_FOUR_LAYER_RULES.has('E-TALLY'), true, 'Wave AC: ENFORCER_FOUR_LAYER_RULES includes E-TALLY');
+    assert.equal(ENFORCER_FOUR_LAYER_RULES.has('E-TALLY'), true, 'Wave AC v3: ENFORCER_FOUR_LAYER_RULES includes E-TALLY');
     const rceStart = JUDGE_ENFORCER_RULES.indexOf('RULE COMMITMENT ENFORCEMENT');
     const rceEnd = JUDGE_ENFORCER_RULES.indexOf('RULE E-ANS');
     assert.ok(rceStart >= 0 && rceEnd > rceStart);
@@ -622,8 +622,8 @@ check(
     assert.equal(v2.v2['T1.1']?.v, 'DISAGREE');
     assert.equal(v2.v2['T1.1']?.right, 'DOES NOT FOLLOW');
 
-    // Wave AC (`WALL-15495..15498`): E-TALLY is gated by E-4L AND WALL-15075 structural vote preservation
-    // STILL holds any enforcer attempt to dictate RIGHT: CHALLENGER/DEFENDER/SPLIT.
+    // Wave AC v3 (`WALL-15510`): E-TALLY is inside ENFORCER_FOUR_LAYER_RULES
+    // while WALL-15075 structural vote preservation STILL holds any enforcer attempt to dictate RIGHT: CHALLENGER/DEFENDER/SPLIT.
     assert.equal(ENFORCER_FOUR_LAYER_RULES.has('E-TALLY'), true);
     const roundsText =
       'Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;" ' +
@@ -647,11 +647,11 @@ check(
     assert.ok(String(heldVoteOverride.logs[0].cure_reason || '').includes('WALL-15075'));
     assert.equal(heldVoteOverride.disagreements.length, 0);
 
-    // Wave AC: Non-vote format/alignment E-TALLY DISAGREE with RIGHT: DOES NOT FOLLOW passes cleanly with 4 layers
+    // Wave AC v3: Non-vote format/alignment E-TALLY DISAGREE with RIGHT: DOES NOT FOLLOW and four-layer proof passes cleanly
     const validDisagree = runEnforcerAudit(
       [makeOutcome({ seat: 'sol', raw_text: rawWithTally })],
       [tallyItems[0]],
-      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Reading Romans 1:3 alongside Acts 2:30, collision grade DEFENDER LINK BROKEN requires tally CHALLENGER rather than DEFENDER.`,
+      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because the collision on Romans 1:3 and Acts 2:30 was graded DEFENDER LINK BROKEN, the pure tally line must record CHALLENGER.`,
       'TEST-TOKEN',
       'panel',
       roundsText,

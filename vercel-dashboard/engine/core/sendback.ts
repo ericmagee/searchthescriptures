@@ -21,6 +21,8 @@ export interface SendBackItemSpec {
   /** Wave B (`WALL-14653` W1 `(a)-(c)`): SOFT items are sent back once, recorded, and silence never evicts. */
   soft?: boolean;
   eviction_tier?: 'HARD' | 'SOFT';
+  /** Wave AC v3 (`WALL-15510/15514`): fail-closed four-layer grounding flag (MUST be true to send to judge). */
+  four_layer_ok?: boolean;
 }
 
 export interface SbApplyIssue {
@@ -1946,8 +1948,7 @@ export function evaluateHoldUnaUnd(
   opts?: {
     ans?: 'KEEP' | 'CHANGE' | 'NO ANSWER';
     why?: string;
-    /** Wave AC (`WALL-15498 E4a`): optional four-layer substance validator applied to adverse `LINK BROKEN` / `FORCED` `CHANGE TO` rewrites. */
-    fourLayerCheck?: (combinedText: string) => { ok: boolean; reason?: string; missing?: string[] };
+    fourLayerCheck?: (text: string) => { ok: boolean; reason: string };
   },
 ): HoldUnaUndEvalResult {
   const ruleUp = String(item?.rule || '').toUpperCase();
@@ -1976,20 +1977,6 @@ export function evaluateHoldUnaUnd(
     };
   }
 
-  const checkAdverseChangeFourLayer = (kindTag: HoldUnaUndEvalResult['kind']): HoldUnaUndEvalResult | null => {
-    if (!opts?.fourLayerCheck) return null;
-    const combined = opts.why ? `${to} ${opts.why}` : to;
-    const chk = opts.fourLayerCheck(combined);
-    if (chk && !chk.ok) {
-      return {
-        cured: false,
-        kind: kindTag,
-        why: `E4a adverse CHANGE TO lacks substantive four-layer proof (${(chk.missing || [chk.reason || 'failed']).join('; ')})`,
-      };
-    }
-    return null;
-  };
-
   if (kindRaw === 'E-UNG') {
     const nM = String(item?.item || '').match(/\bD(\d+)\b/i);
     const dNum = nM ? nM[1] : '\\d+';
@@ -2003,10 +1990,6 @@ export function evaluateHoldUnaUnd(
       const u = undOk(to, opts?.why);
       return { cured: u.ok, kind: 'E-UNG', why: `graded UNDERDETERMINED; ${u.why}` };
     }
-    if (/LINK\s+BROKEN/i.test(gr)) {
-      const e4aFail = checkAdverseChangeFourLayer('E-UNG');
-      if (e4aFail) return e4aFail;
-    }
     return { cured: true, kind: 'E-UNG', why: `graded ${gr}` };
   }
 
@@ -2019,8 +2002,12 @@ export function evaluateHoldUnaUnd(
       };
     }
     if (/\bLINK\s+BROKEN\b/i.test(to) || /^\s*FORCED\b/i.test(to)) {
-      const e4aFail = checkAdverseChangeFourLayer('E-HOLD-UND');
-      if (e4aFail) return e4aFail;
+      if (opts?.fourLayerCheck) {
+        const fl = opts.fourLayerCheck([to, opts.why || ''].filter(Boolean).join(' | '));
+        if (!fl.ok) {
+          return { cured: false, kind: 'E-HOLD-UND', why: `adverse CHANGE TO lacks four-layer proof (E-4L): ${fl.reason}` };
+        }
+      }
       return { cured: true, kind: 'E-HOLD-UND', why: 'regraded BROKEN / FORCED (pkgUND)' };
     }
     if (/\b(?:STANDS|MEETS)\b/i.test(to)) {
@@ -2047,8 +2034,12 @@ export function evaluateHoldUnaUnd(
       return { cured: true, kind: 'E-HOLD-UNA', why: `kept UNDERDETERMINED with grounds; ${u.why}` };
     }
     if (/\bLINK\s+BROKEN\b/i.test(to) || /^\s*FORCED\b/i.test(to)) {
-      const e4aFail = checkAdverseChangeFourLayer('E-HOLD-UNA');
-      if (e4aFail) return e4aFail;
+      if (opts?.fourLayerCheck) {
+        const fl = opts.fourLayerCheck([to, opts.why || ''].filter(Boolean).join(' | '));
+        if (!fl.ok) {
+          return { cured: false, kind: 'E-HOLD-UNA', why: `adverse CHANGE TO lacks four-layer proof (E-4L): ${fl.reason}` };
+        }
+      }
       return { cured: true, kind: 'E-HOLD-UNA', why: 'regraded BROKEN / FORCED (pkgUNA)' };
     }
     if (/\b(?:STANDS|MEETS)\b/i.test(to)) {

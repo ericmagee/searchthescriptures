@@ -1045,13 +1045,33 @@ async function main(): Promise<void> {
     // WB-17: WALL-14658 (a) failed_stage across ALT_JUDGE vs post-parse stages
     const trFailAll = makeMockTransports({
       llm: {
-        async call(): Promise<LlmCallResponse> {
+        async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+          if (req.stage.includes('GATE_GROUND')) {
+            return {
+              text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Isaiah 28:10 "precept must be upon precept" | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because Isaiah 28:10 and Malachi 3:6 govern weighing every pressed witness, the line requires Gate review.',
+              raw: {},
+              prompt_tokens: 50,
+              completion_tokens: 20,
+              cost_usd: 0.0005,
+              finish_reason: 'stop',
+              model: req.model,
+            };
+          }
           throw new Error('simulated timeout');
         },
       },
     });
     const cpAltBase = makeBaseCheckpoint({
       stage_cursor: 'ALTERNATE_PASS_1',
+      rounds: {
+        D1: 'Isaiah 28:10 "precept must be upon precept" and Malachi 3:6 "For I am the LORD, I change not"',
+      },
+      verse_sheets: {
+        D1: [
+          { book: 'Isaiah', chapter: 28, verse: 10, text: 'For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:' },
+          { book: 'Malachi', chapter: 3, verse: 6, text: 'For I am the LORD, I change not; therefore ye sons of Jacob are not consumed.' },
+        ],
+      },
       panel_judgments: [
         makeOutcome({ seat: 'qwen4max', removed: true, drv_uncured: 1 }),
         makeOutcome({ seat: 'sol', removed: false }),
@@ -1071,7 +1091,7 @@ async function main(): Promise<void> {
       parse_failed: false,
       drv_items: [{ rule: 'K-F', link: 'D1', line: 'D1', why: 'w', status: 'UNCURED', live: true }],
       drv_uncured: 1,
-      sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'D1', why: 'w' }],
+      sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'D1', why: 'w', four_layer_ok: true }],
     });
     const cFail = await stageAltCure(
       { ...acc1, stage_cursor: 'ALT_CURE', active_alt_pass: { ...acc1.active_alt_pass!, outcomes: [parsedAlt] } },
@@ -1104,7 +1124,7 @@ async function main(): Promise<void> {
         active_alt_pass: {
           ...acc1.active_alt_pass!,
           outcomes: [parsedAlt],
-          pending_sb: [{ seat: 'ergo', sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'MISSING', why: 'w' }], sb_reply: 'SENDBACK: S1 || CHANGE TO: X || y', sb_messages: [], tail: '' }],
+          pending_sb: [{ seat: 'ergo', sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'MISSING', why: 'w', four_layer_ok: true }], sb_reply: 'SENDBACK: S1 || CHANGE TO: X || y', sb_messages: [], tail: '' }],
         },
       },
       trFailAll,
@@ -1116,7 +1136,7 @@ async function main(): Promise<void> {
         active_alt_pass: {
           ...acc1.active_alt_pass!,
           outcomes: [parsedAlt],
-          pending_late: [{ seat: 'ergo', role: 'alternate', stage_prefix: 'ALTERNATE_PASS_1', tail: '', late_items: [{ gid: 'G1', key: 'K', src: 'E-APPLY', kind: 'NOT APPLIED', live: true, why: 'w', lines: ['X'] }] }],
+          pending_late: [{ seat: 'ergo', role: 'alternate', stage_prefix: 'ALTERNATE_PASS_1', tail: '', late_items: [{ gid: 'G1', key: 'K', src: 'E-APPLY', kind: 'NOT APPLIED', live: true, why: 'w', lines: ['X'], four_layer_ok: true }] }],
         },
       },
       trFailAll,

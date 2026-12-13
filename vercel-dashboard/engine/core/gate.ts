@@ -19,10 +19,7 @@ import {
   type ParsedReplyEntry,
   type SendBackItemSpec,
 } from './sendback.ts';
-import {
-  checkLayFourLayerSubstance,
-  type LayFourLayerOptions,
-} from './panel_cure_audit.ts';
+import { checkSubstantiveL4Inference, isAdverseJudgeRewriteLine } from './panel_cure_audit.ts';
 
 export interface KjvVerseRow {
   book: string;
@@ -68,6 +65,8 @@ export interface GateItemSpec {
   parent_gid?: string;
   lay?: { kind?: string; trial?: boolean; link?: string; nocol?: boolean };
   why?: string;
+  /** Wave AC v3 (`WALL-15514` Item 2): fail-closed four-layer grounding flag (MUST be true to send to judge). */
+  four_layer_ok?: boolean;
 }
 
 export interface BnsFactSpec {
@@ -516,63 +515,27 @@ export function gateEvaluateReply(
   rounds: DebateRoundsMap,
   bnsFacts: BnsFactSpec[] = [],
   kjvMap: Map<string, string> | Record<string, string> | null = null,
-  kjvWordMap: Map<string, string[]> | Record<string, string[]> | null = null,
+  fourLayerCheck?: (text: string, rule: string, flaggedLine?: string) => { ok: boolean; reason: string },
 ): GateCureResult {
   const A = gateRead(replyText);
   const gateChanges: SendBackItemSpec[] = [];
-  const gateRoundsText = rounds ? Object.values(rounds).filter(Boolean).join('\n\n') : '';
-  const gateLaySubOpts: LayFourLayerOptions = {
-    kjvWordMap: kjvWordMap || null,
-    ...(gateRoundsText ? { roundsText: gateRoundsText } : {}),
-  };
-  const isAdverseGateChangeTo = (toStr: string): boolean => {
-    const s = String(toStr || '').trim();
-    if (!s || /^RETRACTED\b/i.test(s)) return false;
-    return /\b(?:(?:DEFENDER|CHALLENGER)\s+LINK\s+BROKEN|FORCED(?:\s*\(|:)|--\s*(?:MISSES|FAILS)\b|UNEXHIBITED)\b/i.test(s);
-  };
-  // Structural bookkeeping Gate items (`E-GATE B7`, `E-SCK` standing-vs-count, `K-G7`, `K-CNT`
-  // `RULING --` header alignment, and `CONCEDED LINKS` count updates) are checked by their own
-  // dedicated evaluators (while `E-LAY ADVERSE-PREM` enforces four layers on unlayered `UNEXHIBITED`).
-  const isBookkeepingGateItem = (x: GateItemSpec, toStr: string): boolean => {
-    if (x.b7) return true;
-    const srcUp = String(x.src || '').toUpperCase();
-    const kindUp = String(x.kind || '').toUpperCase();
-    const keyStr = String(x.key || '');
-    if (
-      srcUp === 'E-SCK' ||
-      kindUp === 'STANDING VS COUNT' ||
-      keyStr.startsWith('E-RECHK|K-G7|') ||
-      keyStr.startsWith('E-RECHK|K-CNT|')
-    ) {
-      return true;
-    }
-    const cleanTo = String(toStr || '').replace(/[*_`]+/g, '').trim();
-    if (/^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:/i.test(cleanTo)) return true;
-    if (/^RULING\s*(?:--|\u2014|\u2013|:)/i.test(cleanTo)) return true;
-    return false;
-  };
   // Wave R (`BUG-TS15-7`): validate `E-OOR` Gate `CHANGE TO` items via `vp1Oor2024` BEFORE applying
   // onto `T2`, preventing non-verbatim `[CR2]`/`[DR2]` lines from slipping through Gate (Run 15 row `78914`).
   const isOorGateItem = (x: GateItemSpec): boolean =>
     String(x.origRule || '').toUpperCase() === 'E-OOR' ||
     (x.kind === 'NOT APPLIED' && /\bE-OOR\b|\bvp1Oor2024\b/i.test(String(x.why || '')));
   const oorGateRejectWhy = new Map<string, string>();
-  const e4aGateRejectWhy = new Map<string, string>();
+  const adverseFourLayerRejectWhy = new Map<string, string>();
   for (const x of gateItems) {
     const a = A[x.gid];
     if (!a) continue;
-    const isELayItem = x.kind === 'LAYERS' || x.src === 'E-LAY';
     if (x.kind === 'RULE K-G4') {
       const fc = gateForcedCheck(x, a, rounds);
       if (fc && fc.cured) {
-        if (isAdverseGateChangeTo(fc.line)) {
-          const combinedKg4 = a.why ? `${fc.line} ${a.why}` : fc.line;
-          const e4aKg4 = gateLayLyr4(combinedKg4, kjvMap, gateLaySubOpts);
-          if (!e4aKg4.ok) {
-            e4aGateRejectWhy.set(
-              x.gid,
-              `E4a Gate adverse CHANGE TO lacks substantive four-layer proof: ${e4aKg4.why}`,
-            );
+        if (fourLayerCheck) {
+          const fl = fourLayerCheck([fc.line, a.why].filter(Boolean).join(' | '), 'E-GATE', x.lines?.[0]);
+          if (!fl.ok) {
+            adverseFourLayerRejectWhy.set(x.gid, `adverse Gate CHANGE TO lacks substantive four-layer proof (E-4L): ${fl.reason}`);
             continue;
           }
         }
@@ -596,15 +559,20 @@ export function gateEvaluateReply(
           continue;
         }
       }
-      // Wave AC v2 (`DEF-WAC1-4` / `WALL-15498 E4a`): gate ALL substantive non-`E-LAY` adverse Gate
-      // `CHANGE TO` rewrites (`NOT APPLIED`, `REREAD DISAGREE`, etc.) through four-layer proof.
-      if (!isELayItem && !isBookkeepingGateItem(x, a.to) && isAdverseGateChangeTo(a.to)) {
-        const combinedGate = a.why ? `${a.to} ${a.why}` : a.to;
-        const e4aGate = gateLayLyr4(combinedGate, kjvMap, gateLaySubOpts);
-        if (!e4aGate.ok) {
-          e4aGateRejectWhy.set(
+      // Wave AC v3 (`WALL-15514` Item 2): ZERO bookkeeping exemption (`E-SCK`, `K-G7`, `K-CNT` included).
+      // EVERY adverse Gate `CHANGE TO` reply MUST pass substantive four-layer proof before applying onto `T2`.
+      if (x.kind !== 'LAYERS' && x.src !== 'E-LAY' && isAdverseJudgeRewriteLine(a.to)) {
+        const combined = [a.to, a.why].filter(Boolean).join(' | ');
+        const fl = fourLayerCheck
+          ? fourLayerCheck(combined, x.src || 'E-GATE', x.lines?.[0])
+          : (() => {
+              const r4 = gateLayLyr4(combined, kjvMap);
+              return { ok: r4.ok, reason: r4.why };
+            })();
+        if (!fl.ok) {
+          adverseFourLayerRejectWhy.set(
             x.gid,
-            `E4a Gate adverse CHANGE TO lacks substantive four-layer proof: ${e4aGate.why}`,
+            `adverse Gate CHANGE TO (${x.src || 'E-GATE'}/${x.kind}) lacks substantive four-layer proof (E-4L): ${fl.reason}`,
           );
           continue;
         }
@@ -664,11 +632,6 @@ export function gateEvaluateReply(
       continue;
     }
 
-    if (e4aGateRejectWhy.has(x.gid)) {
-      res.push({ gid: x.gid, key: x.key, cured: false, why: e4aGateRejectWhy.get(x.gid)! });
-      continue;
-    }
-
     if (x.kind === 'RULE K-G4') {
       const fc = gateForcedCheck(x, a, rounds);
       if (fc) {
@@ -678,8 +641,18 @@ export function gateEvaluateReply(
     }
 
     if (x.kind === 'LAYERS' || x.src === 'E-LAY') {
-      const lc = eLayGateCure2024(x, a, { rounds, kjvMap, kjvWordMap });
+      const lc = eLayGateCure2024(x, a, { rounds, kjvMap });
       res.push({ gid: x.gid, key: x.key, cured: lc.cured && (a.ans !== 'CHANGE' || appliedSet.has(x.gid) || /^RETRACTED\b/i.test(String(a.to || '').trim())), why: lc.why });
+      continue;
+    }
+
+    if (adverseFourLayerRejectWhy.has(x.gid)) {
+      res.push({
+        gid: x.gid,
+        key: x.key,
+        cured: false,
+        why: adverseFourLayerRejectWhy.get(x.gid)!,
+      });
       continue;
     }
 
@@ -1464,6 +1437,8 @@ export function evaluateSck624Reply(
   sckItems: Sck624Item[],
   replyText: unknown,
   origText?: string | null,
+  fourLayerCheck?: (text: string, rule: string, flaggedLine?: string) => { ok: boolean; reason: string },
+  kjvMap?: Map<string, string> | Record<string, string> | null,
 ): { results: Sck624EvalEntry[]; uncured: number; updatedText?: string } {
   const A = parseSckReplyMap(replyText);
   const results: Sck624EvalEntry[] = [];
@@ -1475,9 +1450,34 @@ export function evaluateSck624Reply(
   const lookupSckAns = (it: Sck624Item, idx: number): GateParsedReply | undefined =>
     (it.gid ? A[it.gid] : undefined) || A[it.sid] || (!it.gid ? A[`G${idx + 1}`] : undefined);
 
+  // Wave AC v3.1 (`DEF-WAC3-1`, `WALL-15514` Item 2): reject ANY adverse SCK624 `CHANGE TO`
+  // lacking substantive four-layer proof BEFORE applying onto `workingText`.
+  const adverseRejectBySid = new Map<string, string>();
+  for (let i = 0; i < (sckItems || []).length; i++) {
+    const it = sckItems[i];
+    const ans = lookupSckAns(it, i);
+    const to = ans && ans.ans === 'CHANGE' ? String(ans.to || '').trim() : '';
+    if (to && isAdverseJudgeRewriteLine(to)) {
+      const combined = [to, ans?.why].filter(Boolean).join(' | ');
+      const fl = fourLayerCheck
+        ? fourLayerCheck(combined, it.rule || 'E-SCK', it.lines?.[0])
+        : (() => {
+            const r4 = gateLayLyr4(combined, kjvMap);
+            return { ok: r4.ok, reason: r4.why };
+          })();
+      if (!fl.ok) {
+        adverseRejectBySid.set(
+          it.sid,
+          `adverse SCK624 ${it.rule} CHANGE TO lacks substantive four-layer proof (E-4L): ${fl.reason}`,
+        );
+      }
+    }
+  }
+
   if (workingText) {
     for (let i = 0; i < (sckItems || []).length; i++) {
       const it = sckItems[i];
+      if (adverseRejectBySid.has(it.sid)) continue;
       const ans = lookupSckAns(it, i);
       if (ans && ans.ans === 'CHANGE' && ans.to && ans.to.trim()) {
         workingText = applySckReplacement(workingText, it, ans.to.trim());
@@ -1507,6 +1507,16 @@ export function evaluateSck624Reply(
     const to = String(ans.to || '').trim();
     if (!to) {
       results.push({ sid: it.sid, rule: it.rule, cured: false, action: 'CHANGE', why: `empty CHANGE TO on SCK624 ${it.rule}` });
+      continue;
+    }
+    if (adverseRejectBySid.has(it.sid)) {
+      results.push({
+        sid: it.sid,
+        rule: it.rule,
+        cured: false,
+        action: 'CHANGE',
+        why: adverseRejectBySid.get(it.sid)!,
+      });
       continue;
     }
 
@@ -1750,8 +1760,14 @@ function gateLayCheckL3(line: string): { ok: boolean; why?: string } {
   return { ok: true };
 }
 
-function gateLayCheckL4(line: string): boolean {
-  return /--\s*DECIDES\s*\[L4\]\s*:|[\[(]L4[\])]\s*[^\[\n]{8,}/i.test(String(line || ''));
+function gateLayCheckL4(line: string): { ok: boolean; why?: string } {
+  const s = String(line || '');
+  const dec = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
+  const m = dec || s.match(/[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
+  const l4Text = m ? m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim() : '';
+  if (!l4Text) return { ok: false, why: 'no [L4] step' };
+  const sub = checkSubstantiveL4Inference(l4Text, 2);
+  return sub.ok ? { ok: true } : { ok: false, why: sub.reason };
 }
 
 function gateLayRun6(line: string, rounds?: DebateRoundsMap | null): boolean {
@@ -1777,12 +1793,17 @@ function gateLayRun6(line: string, rounds?: DebateRoundsMap | null): boolean {
 function gateLayLyr4(
   line: string,
   kjvMap?: Map<string, string> | Record<string, string> | null,
-  opts?: LayFourLayerOptions,
 ): { ok: boolean; why: string } {
-  // Wave AC (`v0.38.0`, `E4a`/`E6`): delegate to unified substantive `checkLayFourLayerSubstance`
-  // (fail-closed `[L1]` against loaded `kjvMap`, `[L2]` against `original_words`/`kjv_word_map`,
-  // `[L3]` verbatim KJV + record quote, and `[L4]` non-bar-restating substantive step).
-  return checkLayFourLayerSubstance(line, kjvMap, opts);
+  const faults: string[] = [];
+  const c1 = gateLayCheckL1(line, kjvMap, true);
+  if (!c1.ok) faults.push(c1.why);
+  const c2 = gateLayCheckL2(line);
+  if (!c2.ok && c2.why) faults.push(c2.why);
+  const c3 = gateLayCheckL3(line);
+  if (!c3.ok && c3.why) faults.push(c3.why);
+  const c4 = gateLayCheckL4(line);
+  if (!c4.ok) faults.push(c4.why || 'no [L4] step');
+  return { ok: faults.length === 0, why: faults.join('; ') };
 }
 
 function inferELayKind(item: { key?: string; lines?: string[]; lay?: { kind?: string } }): string {
@@ -1809,12 +1830,7 @@ function inferELayKind(item: { key?: string; lines?: string[]; lay?: { kind?: st
 export function eLayGateCure2024(
   item: { gid?: string; key?: string; lines?: string[]; lay?: { kind?: string; trial?: boolean; link?: string; nocol?: boolean } },
   ans: GateParsedReply | null | undefined,
-  opts?: {
-    rounds?: DebateRoundsMap | null;
-    kjvMap?: Map<string, string> | Record<string, string> | null;
-    kjvWordMap?: Map<string, string[]> | Record<string, string[]> | null;
-    originalWords?: Array<{ book?: string; chapter?: number; verse?: number; strongs_number?: string | null }> | null;
-  },
+  opts?: { rounds?: DebateRoundsMap | null; kjvMap?: Map<string, string> | Record<string, string> | null },
 ): { cured: boolean; why: string } {
   if (!ans) return { cured: false, why: 'no answer to E-LAY gate item' };
   if (ans.ans === 'KEEP') {
@@ -1825,12 +1841,6 @@ export function eLayGateCure2024(
   const whyPart = sckNorm(ans.why || '');
   const combined = whyPart ? `${to} ${whyPart}` : to;
   const kind = inferELayKind(item);
-  const roundsText = opts?.rounds ? Object.values(opts.rounds).filter(Boolean).join('\n\n') : '';
-  const laySubOpts: LayFourLayerOptions = {
-    kjvWordMap: opts?.kjvWordMap || null,
-    originalWords: opts?.originalWords || null,
-    ...(roundsText ? { roundsText } : {}),
-  };
 
   if (/^RETRACTED\b/i.test(to)) {
     if (GATE_LAY_FORBIDDEN_RETRACT.has(kind)) {
@@ -1873,7 +1883,7 @@ export function eLayGateCure2024(
           : `E-LAY ADVERSE-COL STANDS downgrade lacks ${c1.ok ? '>=6-word answer fit quote' : c1.why}`,
       };
     }
-    const r4 = gateLayLyr4(combined, opts?.kjvMap, laySubOpts);
+    const r4 = gateLayLyr4(combined, opts?.kjvMap);
     return {
       cured: r4.ok,
       why: r4.ok ? 'E-LAY cured with all four layers ([L1]+[L2]+[L3]+[L4])' : `E-LAY still missing: ${r4.why}`,
@@ -1895,7 +1905,7 @@ export function eLayGateCure2024(
     if (!/--\s*(?:MISSES|FAILS)\b/i.test(to)) {
       return { cured: false, why: 'E-LAY ADVERSE-AC CHANGE TO is not graded MISSES, FAILS, or MEETS' };
     }
-    const r4 = gateLayLyr4(combined, opts?.kjvMap, laySubOpts);
+    const r4 = gateLayLyr4(combined, opts?.kjvMap);
     return {
       cured: r4.ok,
       why: r4.ok ? 'E-LAY ADVERSE-AC cured with all four layers ([L1]+[L2]+[L3]+[L4])' : `E-LAY ADVERSE-AC still missing: ${r4.why}`,
@@ -1906,9 +1916,7 @@ export function eLayGateCure2024(
     if (!/\bUNEXHIBITED\b/i.test(to)) {
       return { cured: true, why: 'E-LAY ADVERSE-PREM cured: spared unlayered UNEXHIBITED premise(s)' };
     }
-    // Wave AC (`WALL-15498 E4b`): removed blanket `NARROWING (1)/(2)/(3)` four-layer exemption --
-    // keeping an adverse `UNEXHIBITED` count MUST satisfy substantive four-layer proof.
-    const r4 = gateLayLyr4(combined, opts?.kjvMap, laySubOpts);
+    const r4 = gateLayLyr4(combined, opts?.kjvMap);
     return {
       cured: r4.ok,
       why: r4.ok ? 'E-LAY ADVERSE-PREM cured with all four layers ([L1]+[L2]+[L3]+[L4])' : `E-LAY ADVERSE-PREM still missing: ${r4.why}`,
@@ -1931,7 +1939,7 @@ export function eLayGateCure2024(
       : GATE_LAY_ADV_RK_RE.test((to.match(/^KEYSTONE\s*:?\s*D\d+\b\s*(?:\([^)]*\)\s*)?(?:--|\u2014|\u2013|-|:)?\s*(STANDS|BROKEN|WITHDRAWN|DEFENDER\s+LINK\s+BROKEN|PARTIAL)\b/i) || [, headLead])[1] || headLead);
 
   if (isAdv) {
-    const r4 = gateLayLyr4(combined, opts?.kjvMap, laySubOpts);
+    const r4 = gateLayLyr4(combined, opts?.kjvMap);
     const ok = hasLabel && r4.ok;
     return {
       cured: ok,

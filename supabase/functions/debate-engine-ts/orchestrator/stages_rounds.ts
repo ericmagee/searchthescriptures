@@ -8,6 +8,7 @@ import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.t
 import {
   checkEnforcerFourLayerSubstance,
   e4lCanonDbBook,
+  extractFourLayerVerseRefs,
 } from '../core/panel_pipeline.ts';
 import { isOpponentGapTrackingLine } from '../core/qr_and_contradiction.ts';
 import {
@@ -59,7 +60,6 @@ import {
   type CloseEnforcerCandidate,
 } from '../prompts/intake_prompts.ts';
 import { JUDGE_ENFORCER_SYS } from '../prompts/panel_prompts.ts';
-import { populateMissingEnforcerKjvMap, populateMissingKjvWordMap } from './stages_panel.ts';
 import { toCallCostEntry } from './transports.ts';
 import type {
   DebateCheckpoint,
@@ -1185,7 +1185,6 @@ export function extractVersesForStrongTag(
 export function stripGrantLabelsForStrongs(text: string): string {
   const lines = String(text || '').split(/\r?\n/);
   let inGrantsSection = false;
-  let inContraSection = false;
   const grantClauseVerbRe =
     /\b(?:grants?|granted|granting|concedes?|conceded|conceding|concessions?|withdraws?|withdrew|withdrawn|withdrawals?|drops?|dropped|dropping|admits?|admitted|admitting|narrows?|narrowed|opponent['\u2019]?s\s+grants?)\b/i;
   const grantImmediatePrevRe =
@@ -1193,7 +1192,6 @@ export function stripGrantLabelsForStrongs(text: string): string {
   const grantClauseNounPrevRe =
     /\b(?:point|link|step|claim|premise|inference|reading|meaning|clause|sentence|limb|item|fact|charge|line|position)\s*$/i;
   const oppGrantsStartRe = /^\s*(?:#{1,6}\s+)?(?:\*\*|__)?OPPONENT['\u2019]?S\s+GRANTS\b/i;
-  const oppContraStartRe = /^\s*(?:#{1,6}\s+)?(?:\*\*|__)?OPPONENT['\u2019]?S\s+CONTRADICTIONS\b/i;
   // Wave Y v2 (`BUG-TS21-2` / `DEF-WY1-3`): exit `OPPONENT'S GRANTS` on ANY standalone bold/underline
   // heading (`**CLOSING ARGUMENT**`, `**OPPONENT'S CONTRADICTIONS:**`, etc.), `#` heading, horizontal rule,
   // or `[L1..L4]` layer line, and blank ALL body/continuation lines inside `OPPONENT'S GRANTS` so wrapped
@@ -1202,52 +1200,9 @@ export function stripGrantLabelsForStrongs(text: string): string {
     /^\s*(?:[-*_]{3,}\s*$|#+\s+|(?:\*\*|__)[^*_\n]{2,80}(?:\*\*|__)\s*:?\s*$|(?:\*\*|__)?(?:OPPONENT['\u2019]?S\s+CONTRADICTIONS|C\d+\s*[:.\-]|D\d+\s*[:.\-]|LINK\s+\d+\b|ANSWER\s*:|GAPS\s+LEFT\s+OPEN|ANSWERS?\s+TO\s+(?:THE\s+)?PRESSES|UNSUPPORTED[- ]?\[?L4\]?\s+PREMISES|\[L[1-4]\]))/i;
   const oppGrantQuotedLineRe =
     /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?G\d{1,3}\b(?:\*\*|__)?\s*\[\s*(?:CR|DR)[1-4]\s*\]/i;
-  // Wave AB (`BUG-TS24-L2-GRANT`): collect declared opponent grant IDs (`G1..G30`) from
-  // `OPPONENT'S GRANTS` lines so inline refs like `with G4` on non-`[L2]` lines (`DR4 L45`)
-  // are never misparsed as Greek Strong's numbers, while `[L2]` lines remain 100% untouched.
-  const declaredGrantIds = new Set<string>();
-  {
-    let scanInGrants = false;
-    for (const ln of lines) {
-      if (oppGrantsStartRe.test(ln)) {
-        scanInGrants = true;
-        continue;
-      }
-      if (scanInGrants && oppGrantsEndRe.test(ln) && !oppGrantsStartRe.test(ln)) {
-        scanInGrants = false;
-      }
-      const gm = ln.match(
-        /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?(G(?:[1-9]|[12]\d|30))\b(?:\*\*|__)?\s*(?:\[\s*(?:CR|DR)[1-4]\s*\]|[:\-])/i,
-      );
-      if (gm && (scanInGrants || oppGrantQuotedLineRe.test(ln))) {
-        declaredGrantIds.add(gm[1].toUpperCase());
-      }
-    }
-  }
-  const declaredGrantRe =
-    declaredGrantIds.size > 0
-      ? new RegExp(`\\b(?:${[...declaredGrantIds].join('|')})\\b`, 'gi')
-      : null;
-  const contraSpanStripRe = /(\b(?:EARLIER|CLOSING|LATER)\s*\[{1,2}\s*(?:CR|DR)[1-4]\s*\]{1,2}\s*)/i;
-  const stripFirstQuoteInSeg = (seg: string): string => {
-    const startIdx = seg.search(/["\u201c]/);
-    if (startIdx < 0) return seg;
-    let lastEnd = -1;
-    for (let i = startIdx + 1; i < seg.length; i++) {
-      if (seg[i] === '"' || seg[i] === '\u201d') lastEnd = i;
-    }
-    if (lastEnd < 0) return seg;
-    return seg.slice(0, startIdx) + '""' + seg.slice(lastEnd + 1);
-  };
   const out = lines.map(ln => {
     if (oppGrantsStartRe.test(ln)) {
       inGrantsSection = true;
-      inContraSection = false;
-      return ln;
-    }
-    if (oppContraStartRe.test(ln)) {
-      inGrantsSection = false;
-      inContraSection = true;
       return ln;
     }
     if (inGrantsSection) {
@@ -1257,33 +1212,13 @@ export function stripGrantLabelsForStrongs(text: string): string {
         return '';
       }
     }
-    if (inContraSection && oppGrantsEndRe.test(ln) && !oppContraStartRe.test(ln)) {
-      inContraSection = false;
-    }
     // Wave Y (`BUG-TS21-2`): exclude quoted opponent-grant lines (`G<n> [CR/DR1-4] "..."`, e.g.
     // Run 21 `DR4 L30 G27 [CR4]` quoting `Bayith (H1004)`) even outside an `OPPONENT'S GRANTS` heading,
     // while preserving the side's own argument lines (including `[L2] Abba (G5)`, `G5: Abba ...`, and `CR2 G2147`).
     if (oppGrantQuotedLineRe.test(ln)) {
       return '';
     }
-    // Wave AB (`BUG-TS24-L2-GRANT`): blank opponent quotes on `OPPONENT'S CONTRADICTIONS` `X<n>` lines
-    // (including double brackets `[[CR3]]` and nested inner quotes) so quoted opponent verses/Strong's
-    // (e.g. Run 24 `DR4 L13 X1` quoting `Luke 3:23-31`) never leak into `[L2]` verse binding.
     let s = ln;
-    if (
-      (inContraSection && /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?X\d+\b/i.test(s)) ||
-      /^\s*(?:[-*\u2022]\s*)?(?:\*\*|__)?X\d+\s+(?:LINK|PREMISE)\s+\d+\s*\|/i.test(s)
-    ) {
-      s = s
-        .split('|')
-        .map(seg => {
-          const m = seg.match(contraSpanStripRe);
-          if (!m || m.index == null) return seg;
-          const afterIdx = m.index + m[0].length;
-          return seg.slice(0, afterIdx) + stripFirstQuoteInSeg(seg.slice(afterIdx));
-        })
-        .join('|');
-    }
     const isL2Line = /^\s*(?:[-*\u2022]\s*)?\**\s*\[L2\]/i.test(s);
     const isL4Line = /^\s*(?:[-*\u2022]\s*)?\**\s*\[L4\]/i.test(s);
     s = s
@@ -1293,7 +1228,7 @@ export function stripGrantLabelsForStrongs(text: string): string {
       )
       .replace(/\bG\d{1,2}\b(?=\s*\[(?:CR|DR)[1-4]\])/gi, '  ')
       .replace(
-        /\b(by|from|under|per|see|with|as|through|using|citing|quoting|grant|grants)\s+G\d{1,2}\b(?:\s*(?:\/|,|\band\b|[-\u2013])\s*G\d{1,2}\b)*/gi,
+        /\b(by|from|under|per|see|grant|grants)\s+G\d{1,2}\b(?:\s*(?:\/|,|\band\b|[-\u2013])\s*G\d{1,2}\b)*/gi,
         '$1   ',
       )
       .replace(
@@ -1304,22 +1239,20 @@ export function stripGrantLabelsForStrongs(text: string): string {
       .replace(/\(\s*G\d{1,2}(?:\s*[,\/-]\s*G\d{1,2})+\s*\)/gi, '(   )')
       .replace(/\(\s*G\d{1,2}\s*[,;:\-]?\s*\[(?:CR|DR)[1-4]\]\s*\)/gi, '(   )')
       .replace(/\(\s*\[(?:CR|DR)[1-4]\]\s*[,;:\-]?\s*G\d{1,2}\s*\)/gi, '(   )');
-    // Wave Z (`BUG-TS22-1`) + Wave AB (`BUG-TS24-L2-GRANT`): on non-`[L2]` lines, strip declared
-    // opponent grant IDs and inline grant-ID prepositional refs WITHOUT ever touching legitimate
-    // Greek Strong's numbers on `[L2]` lines (`G1` Alpha, `G2` Aaron, `G4` abares, `G5` Abba, `G12` abyssos).
+    // Wave Z (`BUG-TS22-1`): on non-`[L2]` lines (especially `[L4]` lines referencing `OGRB`/`OGRB_D`
+    // grant IDs `G1..G30` like `CR4 L43` `"Luke 1:35 and G2 give"`, `CR4 L63` `"own G1 grant"`,
+    // `CR4 L133/L163` `"grants ... in G1"`), strip inline grant IDs WITHOUT ever touching legitimate
+    // Greek Strong's numbers on `[L2]` lines (`G1` Alpha, `G2` Aaron, `G5` Abba, `G12` abyssos).
     if (!isL2Line) {
       s = s
         .replace(
-          /\b(in|at|via|with|as|through|using|citing|quoting|own|challenger['\u2019]?s|defender['\u2019]?s|opponent['\u2019]?s|granted)\s+G(?:[1-9]|[12]\d|30)\b(?:\s*(?:\/|,|\band\b|\bor\b|[-\u2013])\s*G(?:[1-9]|[12]\d|30)\b)*/gi,
+          /\b(in|at|via|own|challenger['\u2019]?s|defender['\u2019]?s|opponent['\u2019]?s|granted)\s+G(?:[1-9]|[12]\d|30)\b(?:\s*(?:\/|,|\band\b|\bor\b|[-\u2013])\s*G(?:[1-9]|[12]\d|30)\b)*/gi,
           '$1   ',
         )
         .replace(
           /\bG(?:[1-9]|[12]\d|30)\b(?=\s+(?:grant|grants|granted|give|gives|gave|state|states|stated|admit|admits|admitted|keep|keeps|pin|pins|confirm|confirms|establish|establishes|show|shows)\b)/gi,
           '  ',
         );
-      if (declaredGrantRe) {
-        s = s.replace(declaredGrantRe, '  ');
-      }
       if (isL4Line) {
         s = s.replace(
           /(\b(?:and|or)\b|,)\s+G(?:[1-9]|[12]\d|30)\b(?=\s+(?:give|gives|gave|grant|grants|show|shows|keep|keeps|confirm|confirms|establish|state|states|support|supports|pin|pins|leave|leaves|carry|carries|are|is)\b|[.,;:)\]])/gi,
@@ -5868,10 +5801,8 @@ export function harvestCloseEnforcerCandidates(
     for (const rawLine of lines) {
       const s = st(rawLine);
       if (!s) continue;
-      // Wave AB (`WALL-15493 B2`): accept 1-2 brackets (`[CR3]` and `[[CR3]]`) and nested inner
-      // quotes inside `EARLIER`/`CLOSING` spans so Run 24 `DR4 L13 X1` extracts cleanly!
       const mPipe = s.match(
-        /^(?:[-\u2022]\s*)?(X\d+)\s+(LINK|PREMISE)\s+(\d+)\s*\|\s*EARLIER\s*\[{1,2}\s*([CD]R[1-3])\s*\]{1,2}\s*["\u201c](.+?)["\u201d]\s*\|\s*CLOSING\s*\[{1,2}\s*([CD]R4)\s*\]{1,2}\s*["\u201c](.+?)["\u201d](?:\s*\|\s*(.*))?$/i,
+        /^(?:[-\u2022]\s*)?(X\d+)\s+(LINK|PREMISE)\s+(\d+)\s*\|\s*EARLIER\s*\[\s*([CD]R[1-3])\s*\]\s*["\u201c](.+?)["\u201d]\s*\|\s*CLOSING\s*\[\s*([CD]R4)\s*\]\s*["\u201c](.+?)["\u201d](?:\s*\|\s*(.*))?$/i,
       );
       if (mPipe) {
         const er = mPipe[4].toUpperCase();
@@ -5891,7 +5822,7 @@ export function harvestCloseEnforcerCandidates(
         continue;
       }
       const mLoose = s.match(
-        /(?:(LINK|PREMISE)\s+(\d+)[\s\S]{0,60})?EARLIER\s*\[{1,2}\s*((?:CR|DR)[1-3])\s*\]{1,2}\s*["\u201c](.{8,360}?)["\u201d]\s*(?:\||--|\u2014|,|;)?\s*[\s\S]{0,120}?CLOSING\s*\[{1,2}\s*((?:CR|DR)4)\s*\]{1,2}\s*["\u201c](.{8,360}?)["\u201d](?:\s*\||$)/i,
+        /(?:(LINK|PREMISE)\s+(\d+)[\s\S]{0,60})?EARLIER\s*\[((?:CR|DR)[1-3])\]\s*["\u201c]([^"\u201d]{8,240})["\u201d][\s\S]{0,120}CLOSING\s*\[((?:CR|DR)4)\]\s*["\u201c]([^"\u201d]{8,240})["\u201d]/i,
       );
       if (mLoose) {
         const er = mLoose[3].toUpperCase();
@@ -6024,39 +5955,10 @@ export function harvestCloseEnforcerCandidates(
   }
 
   // 4. cecWvr: closing withdraws/narrowed/drops a link or verse claim in R4 vs earlier assertion
-  // Wave AB (`WALL-15493 B2`): strip `OPPONENT'S GRANTS` / `OPPONENT'S CONTRADICTIONS` sections,
-  // `G<n>` / `X<n>` lines, and quoted spans before checking `wvrRe` so quoting an opponent's
-  // `"I withdraw ..."` (e.g. Run 24 `DR4 L7 G4` / `L13 X1`) NEVER builds a bogus `CHALLENGER X1 LINK 1`!
   const wvrRe = /\b(?:I|we)\s+(?:now\s+)?(?:withdraw|narrow|concede|drop|give\s+up|retract|no\s+longer\s+rest|do\s+not\s+rest)\b/i;
-  const stripOwnOnlyForWvr = (closeTxt: string): string[] => {
-    const outLines: string[] = [];
-    let inOppSec = false;
-    const oppSecStart = /^\s*(?:#{1,6}\s+)?[*_`]*OPPONENT['\u2019]?S\s+(?:GRANTS|CONTRADICTIONS)\b/i;
-    const oppSecEnd =
-      /^\s*(?:[-*_]{3,}\s*$|#+\s+|(?:\*\*|__)[^*_\n]{2,80}(?:\*\*|__)\s*:?\s*$|(?:CLOSING\s+SYNTHESIS|CLOSING\s+ARGUMENT|C\d+\s*[:.\-]|D\d+\s*[:.\-]|LINK\s+\d+\b|\[L[1-4]\]))/i;
-    for (const rawL of closeTxt.split(/\r?\n/)) {
-      if (oppSecStart.test(rawL)) {
-        inOppSec = true;
-        continue;
-      }
-      if (inOppSec) {
-        if (oppSecEnd.test(rawL) && !oppSecStart.test(rawL)) {
-          inOppSec = false;
-        } else {
-          continue;
-        }
-      }
-      const cleanedL = st(rawL);
-      if (!cleanedL) continue;
-      if (/^(?:[-\u2022]\s*)?(?:G\d+\s*\[|X\d+\s+(?:LINK|PREMISE)\s+\d+)/i.test(cleanedL)) continue;
-      outLines.push(cleanedL);
-    }
-    return outLines;
-  };
   for (const sp of sideSpecs) {
-    for (const x of stripOwnOnlyForWvr(sp.r[2]).flatMap(l => l.split(SE)).map(st)) {
-      const unquotedX = x.replace(/["\u201c][^"\u201d\n]*["\u201d]/g, ' ');
-      if (!wvrRe.test(unquotedX) || sp.O.test(unquotedX)) continue;
+    for (const x of sp.r[2].split(/\n+/).flatMap(l => l.split(SE)).map(st)) {
+      if (!wvrRe.test(x) || sp.O.test(x)) continue;
       const lm = x.match(/\b(?:LINK\s+|D|C)(\d+)\b/i);
       const n = lm ? lm[1] : String(linksBySide[sp.sd][0] || 1);
       const earlierLine = (sp.r1.split('\n').find(l => new RegExp(`\\b(?:LINK\\s+|D|C)?${n}\\b`, 'i').test(l)) || sp.r1.slice(0, 180)).trim();
@@ -6200,7 +6102,7 @@ interface ParsedCloseConLine {
   id: string;
   side: 'DEFENDER' | 'CHALLENGER';
   link: string;
-  status: 'CONFIRMED' | 'REVERSED' | 'NOT A CONTRADICTION' | 'HELD';
+  status: 'CONFIRMED' | 'REVERSED' | 'NOT A CONTRADICTION';
   earlier_round: string;
   earlier_q: string;
   closing_round: string;
@@ -6255,11 +6157,23 @@ export function parseAssumeAndPressReply(
   replyText: string,
   finishReason: string | null | undefined,
 ): {
-  both_not_stated: Array<{ side: 'DEFENDER' | 'CHALLENGER'; premise_num: number; fact_num?: number; fact: string; names?: string[] }>;
+  both_not_stated: Array<{
+    side: 'DEFENDER' | 'CHALLENGER';
+    premise_num: number;
+    fact_num?: number;
+    fact: string;
+    names?: string[];
+  }>;
   assume_facts: ParsedAssumeFact[];
   press_checks: Array<Record<string, unknown>>;
 } {
-  const bns: Array<{ side: 'DEFENDER' | 'CHALLENGER'; premise_num: number; fact_num?: number; fact: string; names?: string[] }> = [];
+  const bns: Array<{
+    side: 'DEFENDER' | 'CHALLENGER';
+    premise_num: number;
+    fact_num?: number;
+    fact: string;
+    names?: string[];
+  }> = [];
   const assumeFacts: ParsedAssumeFact[] = [];
   const pressChecks: Array<Record<string, unknown>> = [];
   const lines = String(replyText || '').split(/\r?\n/);
@@ -6555,41 +6469,67 @@ export function extractSynthesisGiveGroundClaims(
   return out;
 }
 
-const E_CLOSECON_FOUR_LAYER_APPENDIX =
-  '\n\nRULE FOUR-LAYER PROOF (E-CLOSECON): On EVERY CLOSE-CONTRADICTION line (CONFIRMED, REVERSED READING, and NOT A CONTRADICTION), write the final trailing note after the closing quote as substantive four-layer proof from the quoted record: [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word of that [L1] verse (Strong\'s) with KJV renderings when a word is pressed> | [L3] <distinct supporting Book Ch:V> "<exact KJV words>" | [L4] <one substantive forward sentence citing Book Ch:V refs from [L1] and [L3] explaining why both cannot be true or why they can>.';
-
-function appendCloseConFourLayerAppendix(
-  msgs: Array<{ role: string; content: string }>,
-): Array<{ role: string; content: string }> {
-  if (!msgs.length) return msgs;
-  return msgs.map((m, idx) =>
-    idx === msgs.length - 1 && m.role === 'user' && !m.content.includes('RULE FOUR-LAYER PROOF (E-CLOSECON)')
-      ? { ...m, content: `${m.content}${E_CLOSECON_FOUR_LAYER_APPENDIX}` }
-      : m,
-  );
-}
-
-function buildRoundKjvMap(cp: DebateCheckpoint): Map<string, string> {
-  const m = new Map<string, string>();
-  for (const rows of Object.values(cp.verse_sheets || {})) {
-    for (const r of rows || []) {
-      if (r && r.book && r.text) {
-        const b = e4lCanonDbBook(String(r.book)) || String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
-        m.set(`${b} ${r.chapter}:${r.verse}`.toLowerCase(), String(r.text));
-      }
-    }
-  }
-  return m;
-}
-
 const E_SYN_RULES =
   'RULE E-SYN (a sentence of the post-debate synthesis claiming a side withdrew, conceded, granted, dropped, or narrowed something). ' +
   'Compare THE SENTENCE against THAT SIDE\'S OWN SENTENCES THAT GIVE GROUND. ' +
   'AGREE with RIGHT: TRUE when that side\'s own sentences in the record actually give that ground; ' +
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
-  'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a substantive four-layer proof ([L1] one primary KJV verse quoted from the record | [L2] Hebrew/Greek word with KJV renderings when a word is pressed | [L3] distinct supporting KJV verse quoted from the record | [L4] substantive forward sentence citing your [L1] and [L3] Book Ch:V refs, never bar-restating boilerplate) -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
+  'FOUR-LAYER REQUIREMENT: BOTH AGREE and DISAGREE MUST ground their reasoning in the four layers drawn ONLY from the quoted debate record (no external scripture or doctrine): ' +
+  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word | [L4] one substantive forward inference sentence drawn from those layers (never restating the evidentiary bar). ' +
+  'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a grounded four-layer statement -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
   'Reply with exactly one line per answer id:\n' +
-  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word/Strong\'s when a word is pressed> | [L3] <distinct Book Ch:V> "<exact KJV words>" | [L4] <substantive forward sentence citing Book Ch:V refs from [L1] and [L3]>';
+  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L3] <Book Ch:V> "<verse words>" | [L4] <one substantive sentence>';
+
+const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX =
+  '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED, REVERSED READING, and NOT A CONTRADICTION line MUST carry all four layers in its trailing reason (drawn ONLY from the quoted debate record, no external scripture or doctrine): ' +
+  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word | [L4] one substantive forward inference sentence drawn from those layers (never restating the evidentiary bar).';
+
+async function buildPrePanelKjvMap(
+  cp: DebateCheckpoint,
+  replyText: string,
+  transports?: OrchestratorTransports,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const rows of Object.values(cp.verse_sheets || {})) {
+    for (const r of rows || []) {
+      if (r && r.book && r.text) {
+        const b = e4lCanonDbBook(String(r.book)) || String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
+        out.set(`${b} ${r.chapter}:${r.verse}`.toLowerCase(), String(r.text));
+      }
+    }
+  }
+  const refs = extractFourLayerVerseRefs(replyText);
+  const missing: VerseRef[] = [];
+  const seen = new Set<string>();
+  for (const ref of refs) {
+    const key = `${ref.book} ${ref.chapter}:${ref.verse}`.toLowerCase();
+    if (out.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    missing.push({ book: ref.book, chapter: ref.chapter, verse: ref.verse });
+  }
+  if (missing.length > 0 && transports?.db?.readKjvVerses) {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const fetched = await Promise.race([
+        transports.db.readKjvVerses(missing),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('pre-panel kjv hydrate timeout')), 20_000);
+        }),
+      ]);
+      for (const r of fetched || []) {
+        if (r && r.book && r.text) {
+          const b = e4lCanonDbBook(String(r.book)) || String(r.book).trim().replace(/^Psalm\b/i, 'Psalms');
+          out.set(`${b} ${r.chapter}:${r.verse}`.toLowerCase(), String(r.text));
+        }
+      }
+    } catch {
+      // Fail-closed: unhydrated quotes stay absent from kjvMap and cannot pass verification.
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+    }
+  }
+  return out;
+}
 
 const ROUND_ENFORCER_STAGE_RE =
   /(?:ENFORCER|CLOSE_ENFORCER|ASSUME_CHECK|SYNTHESIS_ENFORCER)/i;
@@ -6746,38 +6686,30 @@ export async function stagePrePanelAssumeAndSyn(
       const parsed = parseAssumeAndPressReply(r.text, r.normalized_finish_reason || r.finish_reason);
       const parsed2 = parseAssumeAndPressReply(r2.text, r2.normalized_finish_reason || r2.finish_reason);
       const acxRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
-      const acxKjvMap = await populateMissingEnforcerKjvMap(
-        buildRoundKjvMap(cp),
-        `${r.text}\n${r2.text}`,
-        transports,
-      );
-      const acxKjvWordMap = await populateMissingKjvWordMap(null, [r.text, r2.text, acxRoundsText], transports);
+      const acxKjvMap = await buildPrePanelKjvMap(cp, `${r.text}\n${r2.text}`, transports);
 
-      const copy1FactE4l = new Map<string, ReturnType<typeof checkEnforcerFourLayerSubstance>>();
+      const copy1ValidNotStatedKeys = new Set<string>();
       const copy2ValidNotStatedKeys = new Set<string>();
       for (const af2 of parsed2.assume_facts) {
         if (af2.status !== 'NOT STATED') continue;
         const chk2 = checkEnforcerFourLayerSubstance(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
-          verdict: 'DISAGREE',
+          verdict: af2.status,
           flaggedLine: af2.fact,
-          kjvWordMap: acxKjvWordMap,
         });
         if (chk2.ok) {
-          copy2ValidNotStatedKeys.add(
-            `${String(af2.side || '').toUpperCase()}:${String(af2.premise_num ?? '')}:${String(af2.fact_num ?? '')}`,
-          );
+          copy2ValidNotStatedKeys.add(`${af2.side}:${af2.premise_num}:${af2.fact_num}`);
         }
       }
+
       if (parsed.assume_facts.length > 0) {
         parsed.assume_facts.forEach((af, idx) => {
-          const afKey = `${String(af.side || '').toUpperCase()}:${String(af.premise_num ?? '')}:${String(af.fact_num ?? '')}`;
-          const afE4l = checkEnforcerFourLayerSubstance(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
-            verdict: af.status === 'STATED' ? 'AGREE' : 'DISAGREE',
+          const chk1 = checkEnforcerFourLayerSubstance(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+            verdict: af.status,
             flaggedLine: af.fact,
-            kjvWordMap: acxKjvWordMap,
           });
-          copy1FactE4l.set(afKey, afE4l);
-          const afHeld = !afE4l.ok;
+          if (chk1.ok && af.status === 'NOT STATED') {
+            copy1ValidNotStatedKeys.add(`${af.side}:${af.premise_num}:${af.fact_num}`);
+          }
           const acxEntry: EnforcerLogEntry = {
             run_token: cp.run_token,
             seat: 'assumption check',
@@ -6786,10 +6718,14 @@ export async function stagePrePanelAssumeAndSyn(
             item: `${af.side} P${af.premise_num} F${af.fact_num}`,
             flagged_line: af.fact,
             response_line: af.raw_line,
-            cure_status: afHeld ? 'HELD' : cp.flags.assume_enforce ? af.status : 'RECORD-ONLY',
-            cure_reason:
-              (afHeld ? `${afE4l.reason} -- ` : '') +
-              `${af.status} -- ${af.reason}${cp.flags.assume_enforce ? ' (ENFORCED pkgACX)' : ' (RECORD-ONLY TRIAL)'}`,
+            cure_status: !chk1.ok
+              ? 'HELD'
+              : cp.flags.assume_enforce
+                ? af.status
+                : 'RECORD-ONLY',
+            cure_reason: !chk1.ok
+              ? `ENFORCER HELD (E-4L E-ASSUME): ${chk1.reason} -- ${af.status} -- ${af.reason}`
+              : `${af.status} -- ${af.reason}${cp.flags.assume_enforce ? ' (ENFORCED pkgACX)' : ' (RECORD-ONLY TRIAL)'}`,
             full_reply: idx === 0 ? r.text : null,
           };
           newLogs.push(acxEntry);
@@ -6811,13 +6747,8 @@ export async function stagePrePanelAssumeAndSyn(
       }
 
       const consensusNotStated = (parsed.both_not_stated || []).filter(f => {
-        const fk = `${String(f.side || '').toUpperCase()}:${String(f.premise_num ?? '')}:${String((f as { fact_num?: number }).fact_num ?? '')}`;
-        const c1 = copy1FactE4l.get(fk);
-        if (c1 && !c1.ok) return false;
-        if (copy2ValidNotStatedKeys.size > 0 || parsed2.assume_facts.length > 0) {
-          return copy2ValidNotStatedKeys.has(fk);
-        }
-        return false;
+        const key = `${String(f.side || '').toUpperCase()}:${String(f.premise_num ?? '')}:${String(f.fact_num ?? '')}`;
+        return copy1ValidNotStatedKeys.has(key) && copy2ValidNotStatedKeys.has(key);
       });
 
       const acxBuildAny = acxBuild as unknown as {
@@ -6882,19 +6813,15 @@ export async function stagePrePanelAssumeAndSyn(
         const meansInVq = matchingPress?.means ? vp4CodeMatches(matchingPress.means, pressVqList) : false;
         const pressVqOk = quoteInVq || meansInVq || String(pc.status || '') === 'NO READ';
         pc.press_vq = pressVqOk;
-        const pcStatusUp = String(pc.status || '').toUpperCase();
-        const pcE4l =
-          pcStatusUp !== 'NO READ'
+        const pressChk =
+          String(pc.status || '') !== 'NO READ'
             ? checkEnforcerFourLayerSubstance(reasonStr, 'E-PRESS', acxRoundsText, acxKjvMap, {
-                verdict: pcStatusUp === 'FOOTED' ? 'AGREE' : 'DISAGREE',
-                flaggedLine: matchingPress?.line || refStr,
-                kjvWordMap: acxKjvWordMap,
+                verdict: String(pc.status || ''),
+                flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
               })
-            : null;
-        const pcHeld = Boolean(pcE4l && !pcE4l.ok);
-        if (pcHeld) {
+            : { ok: true, reason: '' };
+        if (!pressChk.ok) {
           pc.status = 'HELD';
-          pc.e4l_held = true;
         }
         const pEntry: EnforcerLogEntry = {
           run_token: cp.run_token,
@@ -6902,10 +6829,10 @@ export async function stagePrePanelAssumeAndSyn(
           kind: 'enforcer_check',
           rule: 'E-PRESS',
           item: `${String(pc.side)} P${String(pc.premise_num)} ${refStr}`,
-          cure_status: pcHeld ? 'HELD' : String(pc.status),
-          cure_reason:
-            (pcHeld && pcE4l ? `${pcE4l.reason} -- ` : '') +
-            `${reasonStr}${pressVqOk ? '' : ' [ASK 532 press_vq: quoted/means words not found in press_vq]'}`,
+          cure_status: String(pc.status),
+          cure_reason: !pressChk.ok
+            ? `ENFORCER HELD (E-4L E-PRESS): ${pressChk.reason} -- ${reasonStr}`
+            : `${reasonStr}${pressVqOk ? '' : ' [ASK 532 press_vq: quoted/means words not found in press_vq]'}`,
         };
         acxLog.push(pEntry);
         newLogs.push(pEntry);
@@ -7038,24 +6965,18 @@ export async function stagePrePanelAssumeAndSyn(
         }
       }
       const synRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
-      const synKjvMap = await populateMissingEnforcerKjvMap(
-        buildRoundKjvMap(cp),
-        synFullReply,
-        transports,
-      );
-      const synKjvWordMap = await populateMissingKjvWordMap(null, [synFullReply, synRoundsText], transports);
+      const synKjvMap = await buildPrePanelKjvMap(cp, synFullReply, transports);
       return synClaims.map((c, idx) => {
         const hit = mergedV2[c.id];
         const isUnack = !hit || hit.v === 'NO ANSWER' || !isGroundedSynWhy(hit.why);
-        const synE4l =
-          !isUnack && (hit.v === 'AGREE' || hit.v === 'DISAGREE')
+        const synChk =
+          !isUnack && hit
             ? checkEnforcerFourLayerSubstance(hit.why, 'E-SYN', synRoundsText, synKjvMap, {
-                verdict: hit.v === 'AGREE' ? 'AGREE' : 'DISAGREE',
+                verdict: hit.v,
                 flaggedLine: c.sentence,
-                kjvWordMap: synKjvWordMap,
               })
             : null;
-        const synHeld = Boolean(synE4l && !synE4l.ok);
+        const synHeld = Boolean(synChk && !synChk.ok);
         return {
           run_token: cp.run_token,
           seat: 'synthesis',
@@ -7067,11 +6988,17 @@ export async function stagePrePanelAssumeAndSyn(
           flagged_line: c.sentence,
           response_line: hit ? `${c.id} -- ${hit.v} -- RIGHT: ${hit.right || 'TRUE'} -- ${hit.why}` : null,
           full_reply: idx === 0 ? synFullReply : null,
-          cure_status: isUnack ? 'UNACKNOWLEDGED' : synHeld ? 'HELD' : hit.v === 'DISAGREE' ? 'RECORD-ONLY' : 'CURED',
+          cure_status: isUnack
+            ? 'UNACKNOWLEDGED'
+            : synHeld
+              ? 'HELD'
+              : hit.v === 'DISAGREE'
+                ? 'RECORD-ONLY'
+                : 'CURED',
           cure_reason: isUnack
             ? 'UNACKNOWLEDGED (OP-ENF-ACK): E-SYN enforcer omitted this item, wrote NO ANSWER, or gave a blank/under-grounded statement after 1 bounded retry'
-            : synHeld && synE4l
-              ? `${synE4l.reason}: ${hit.why}`
+            : synHeld && synChk
+              ? `ENFORCER HELD (E-4L E-SYN): ${synChk.reason} -- ${hit.v}${hit.right ? ` (RIGHT: ${hit.right})` : ''} -- ${hit.why}`
               : `${hit.v}${hit.right ? ` (RIGHT: ${hit.right})` : ''} -- ${hit.why}`,
           at: nowIso,
         };
@@ -7186,17 +7113,24 @@ export async function stagePrePanelCloseDef(
 
   const defCands = cands.filter(c => c.side === 'DEFENDER');
 
-  const buildDefMsgsForSeat = (seatCfg: typeof enfSeat) =>
-    appendCloseConFourLayerAppendix(
-      buildCloseEnforcerMessages({
-        side: 'DEFENDER',
-        rounds: cp.rounds,
-        candidates: defCands,
-        linksList: defLinksList || undefined,
-        narrowingsText: defNarrowings || undefined,
-        layout: closeEnforcerLayoutForSeat(seatCfg.fam, seatCfg.api_model),
-      }),
-    );
+  const buildDefMsgsForSeat = (seatCfg: typeof enfSeat) => {
+    const msgs = buildCloseEnforcerMessages({
+      side: 'DEFENDER',
+      rounds: cp.rounds,
+      candidates: defCands,
+      linksList: defLinksList || undefined,
+      narrowingsText: defNarrowings || undefined,
+      layout: closeEnforcerLayoutForSeat(seatCfg.fam, seatCfg.api_model),
+    });
+    const lastIdx = msgs.length - 1;
+    if (lastIdx >= 0 && msgs[lastIdx].role === 'user') {
+      msgs[lastIdx] = {
+        ...msgs[lastIdx],
+        content: `${msgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}`,
+      };
+    }
+    return msgs;
+  };
 
   const runDefCopy = async (seatCfg: typeof enfSeat, isCopy2: boolean, temp: number) => {
     const tag = isCopy2 ? 'close_enforcer_c2' : 'close_enforcer';
@@ -7322,17 +7256,24 @@ export async function stagePrePanelCloseChal(
   let rChal2: Awaited<ReturnType<OrchestratorTransports['llm']['call']>> | null = null;
 
   if (hasChalClose) {
-    const buildChalMsgsForSeat = (seatCfg: typeof enfSeat) =>
-      appendCloseConFourLayerAppendix(
-        buildCloseEnforcerMessages({
-          side: 'CHALLENGER',
-          rounds: cp.rounds,
-          candidates: chalCands,
-          linksList: chalLinksList || undefined,
-          narrowingsText: chalNarrowings || undefined,
-          layout: closeEnforcerLayoutForSeat(seatCfg.fam, seatCfg.api_model),
-        }),
-      );
+    const buildChalMsgsForSeat = (seatCfg: typeof enfSeat) => {
+      const msgs = buildCloseEnforcerMessages({
+        side: 'CHALLENGER',
+        rounds: cp.rounds,
+        candidates: chalCands,
+        linksList: chalLinksList || undefined,
+        narrowingsText: chalNarrowings || undefined,
+        layout: closeEnforcerLayoutForSeat(seatCfg.fam, seatCfg.api_model),
+      });
+      const lastIdx = msgs.length - 1;
+      if (lastIdx >= 0 && msgs[lastIdx].role === 'user') {
+        msgs[lastIdx] = {
+          ...msgs[lastIdx],
+          content: `${msgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}`,
+        };
+      }
+      return msgs;
+    };
 
     const grokSettleDelayMs =
       typeof opts?.grokSettleDelayMs === 'number'
@@ -7555,7 +7496,7 @@ export async function stagePrePanelCloseChal(
     baseMsgs[lastIdx] = {
       ...baseMsgs[lastIdx],
       content:
-        `${baseMsgs[lastIdx].content}${E_CLOSECON_FOUR_LAYER_APPENDIX}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or left an ungrounded statement for candidate ID(s): ${missingIds.join(', ')}. Explicitly answer EVERY missing ID with CONFIRMED, REVERSED READING (VERSE only), or NOT A CONTRADICTION plus a substantive four-layer proof ([L1] | [L2 when pressed] | [L3] | [L4]) after the final -- (never NO ANSWER).`,
+        `${baseMsgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or left an ungrounded statement for candidate ID(s): ${missingIds.join(', ')}. Explicitly answer EVERY missing ID with CONFIRMED, REVERSED READING (VERSE only), or NOT A CONTRADICTION plus a grounded four-layer statement (never NO ANSWER).`,
     };
     try {
       const retryRes = await transports.llm.call({
@@ -7613,14 +7554,45 @@ export async function stagePrePanelCloseChal(
     await Promise.all(retryTasks);
   }
 
-  const copy1All = filterAndRoute([
-    ...parseCloseEnforcerReply(finalDefR1Text),
-    ...(rChal1 ? parseCloseEnforcerReply(finalChalR1Text) : []),
-  ]);
-  const copy2All = filterAndRoute([
-    ...parseCloseEnforcerReply(finalDefR2Text),
-    ...(rChal2 ? parseCloseEnforcerReply(finalChalR2Text) : []),
-  ]);
+  const cecRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+  const cecKjvMap = await buildPrePanelKjvMap(
+    cp,
+    [finalDefR1Text, finalDefR2Text, finalChalR1Text, finalChalR2Text].filter(Boolean).join('\n'),
+    transports,
+  );
+  const DET_CLOSE_REJ_RE = /\((?:ovsGov:|Check [ABC]:|__occ:|BUG-TS9-ECLOSECON-GAP:|already stated in )/i;
+  const applyCloseFourLayerGate = (rows: ParsedCloseConLine[]): Array<ParsedCloseConLine & { four_layer_held?: boolean }> =>
+    rows.map(row => {
+      // Preserve deterministic rejections (`ovsGov`, `Check A/B/C`, `__occ`, `BUG-TS9-ECLOSECON-GAP`) untouched.
+      if (row.status === 'NOT A CONTRADICTION' && DET_CLOSE_REJ_RE.test(row.note || '')) {
+        return row;
+      }
+      const chk = checkEnforcerFourLayerSubstance(row.note, 'E-CLOSECON', cecRoundsText, cecKjvMap, {
+        verdict: row.status,
+        flaggedLine: `${row.earlier_q} | ${row.closing_q}`,
+      });
+      if (!chk.ok) {
+        return {
+          ...row,
+          four_layer_held: true,
+          note: `ENFORCER HELD (E-4L E-CLOSECON): ${chk.reason} -- ${row.note}`.trim(),
+        };
+      }
+      return row;
+    });
+
+  const copy1All = applyCloseFourLayerGate(
+    filterAndRoute([
+      ...parseCloseEnforcerReply(finalDefR1Text),
+      ...(rChal1 ? parseCloseEnforcerReply(finalChalR1Text) : []),
+    ]),
+  );
+  const copy2All = applyCloseFourLayerGate(
+    filterAndRoute([
+      ...parseCloseEnforcerReply(finalDefR2Text),
+      ...(rChal2 ? parseCloseEnforcerReply(finalChalR2Text) : []),
+    ]),
+  );
 
   const answeredIds1 = new Set(copy1All.filter(r => isGroundedCloseNote(r.note)).map(r => r.id));
   const answeredIds2 = new Set(copy2All.filter(r => isGroundedCloseNote(r.note)).map(r => r.id));
@@ -7637,37 +7609,6 @@ export async function stagePrePanelCloseChal(
     }
   }
 
-  // Wave AC v2 (`DEF-WAC1-5` / `WALL-15510`): enforce Layer A four-layer substance on ALL
-  // pre-panel `E-CLOSECON` verdicts (`CONFIRMED`, `REVERSED`, and `NOT A CONTRADICTION`) with
-  // hydrated `kjvMap` + `kjvWordMap`. Any copy row failing Layer A is marked `HELD` so it
-  // cannot enter `confirmed`/`reversed` consensus and logs cleanly with `cure_status: 'HELD'`.
-  const cecRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
-  const cecReplyBlob = [finalDefR1Text, finalDefR2Text, finalChalR1Text, finalChalR2Text].filter(Boolean).join('\n');
-  const cecKjvMap = await populateMissingEnforcerKjvMap(buildRoundKjvMap(cp), cecReplyBlob, transports);
-  const cecKjvWordMap = await populateMissingKjvWordMap(null, [cecReplyBlob, cecRoundsText], transports);
-  const applyCloseConFourLayerGate = (list: ParsedCloseConLine[]): ParsedCloseConLine[] =>
-    list.map(row => {
-      // Preserve deterministic code-filter rejections (`ovsGov`, `Check A/B/C`, `__occ`) as `NOT A CONTRADICTION`
-      if (row.status === 'NOT A CONTRADICTION' && /\((?:ovsGov|Check [ABC]|__occ)\b/i.test(row.note)) {
-        return row;
-      }
-      const e4l = checkEnforcerFourLayerSubstance(row.note, 'E-CLOSECON', cecRoundsText, cecKjvMap, {
-        verdict: row.status === 'NOT A CONTRADICTION' ? 'AGREE' : 'DISAGREE',
-        flaggedLine: `${row.earlier_q} || ${row.closing_q}`,
-        kjvWordMap: cecKjvWordMap,
-      });
-      if (!e4l.ok) {
-        return {
-          ...row,
-          status: 'HELD',
-          note: `${e4l.reason} -- ${row.note}`,
-        };
-      }
-      return row;
-    });
-  const gatedCopy1All = applyCloseConFourLayerGate(copy1All);
-  const gatedCopy2All = applyCloseConFourLayerGate(copy2All);
-
   // Wave AA (`BUG-TS23-8a`): match Copy 1 & Copy 2 consensus when BOTH copies confirm `same side`
   // AND EITHER (1) same non-NEW candidate ID (`X1` where Copy 1 said LINK 6 and Copy 2 said LINK 5),
   // (2) overlapping normalized EARLIER + CLOSING quote pair, OR (3) same `(side, link)`.
@@ -7682,10 +7623,12 @@ export async function stagePrePanelCloseChal(
   const confirmed: unknown[] = [];
   const reversed: unknown[] = [];
   const seenConfirmedKeys = new Set<string>();
-  for (const r1 of gatedCopy1All) {
+  for (const r1 of copy1All) {
+    if (r1.four_layer_held) continue;
     if (r1.status === 'CONFIRMED') {
-      const match2 = gatedCopy2All.find(
+      const match2 = copy2All.find(
         r2 =>
+          !r2.four_layer_held &&
           r2.status === 'CONFIRMED' &&
           r2.side === r1.side &&
           ((!/^NEW\b/i.test(r1.id) && r2.id === r1.id) ||
@@ -7709,8 +7652,9 @@ export async function stagePrePanelCloseChal(
         }
       }
     } else if (r1.status === 'REVERSED') {
-      const match2 = gatedCopy2All.find(
+      const match2 = copy2All.find(
         r2 =>
+          !r2.four_layer_held &&
           (r2.status === 'REVERSED' || r2.status === 'CONFIRMED') &&
           r2.side === r1.side &&
           ((!/^NEW\b/i.test(r1.id) && r2.id === r1.id) || closeQuotePairOverlaps(r1, r2)),
@@ -7719,7 +7663,7 @@ export async function stagePrePanelCloseChal(
     }
   }
 
-  for (const row of [...gatedCopy1All, ...gatedCopy2All]) {
+  for (const row of [...copy1All, ...copy2All]) {
     const entry: EnforcerLogEntry = {
       run_token: cp.run_token,
       seat: 'close enforcer',
@@ -7727,7 +7671,7 @@ export async function stagePrePanelCloseChal(
       rule: 'E-CLOSECON',
       item: `${row.side} ${row.id} LINK ${row.link}`,
       response_line: row.raw_line,
-      cure_status: String(row.status),
+      cure_status: row.four_layer_held ? 'HELD' : String(row.status),
       cure_reason: row.note,
     };
     cecLog.push(entry);

@@ -31,7 +31,6 @@ import {
 } from '../core/panel_artifacts.ts';
 import type { CloseConConfirmedMeta, DeterministicCureAuditOptions, PressedWitnessMeta } from '../core/panel_cure_audit.ts';
 import {
-  checkEnforcerFourLayerDisagree,
   checkEnforcerFourLayerSubstance,
   deriveStandingForErt386,
   e4lCanonDbBook,
@@ -64,27 +63,22 @@ import { REV49_ASK517_STANDING_RULE } from '../core/prompt_rules.ts';
 import { routeBatchRestItem } from '../core/r398.ts';
 import { parseSendBackReply, sweepDuplicateGroundMarkersInText, type SendBackItemSpec } from '../core/sendback.ts';
 import { md5Hex } from '../core/text_utils.ts';
-import {
-  ES2_RULES,
-  runEs2Adjudicate,
-  runResendBuild,
-  type EnforcerBuildBatch,
-} from '../handlers/enforcer_resend.ts';
+import { runEs2Adjudicate, runResendBuild, type EnforcerBuildBatch } from '../handlers/enforcer_resend.ts';
 import { collectPanelEmptyRetries, planPanelEmptyRetries } from '../handlers/panel_empty_retry.ts';
 import { runParseJudgment } from '../handlers/parse_judgment.ts';
 import { checkRereadValidity, isFirstReadingRestated } from '../handlers/reread.ts';
 import { runScorePanel } from '../handlers/score_panel.ts';
+import { extractAcxItems } from '../handlers/sendback_extract.ts';
 import {
   buildAgreementReminderTail,
   buildEnforcerFollowupMessages,
+  buildEnforcerSystemPrefix,
   buildGateUserPrompt,
   buildJudgeEnforcerMessages,
   buildNeutralPanelJudgeMessages,
   buildPanelCureUserPrompt,
   buildRereadMessages,
   buildSendBackUserPrompt,
-  ES2_SEMANTIC_USER_APPENDIX,
-  LAYER_B_SEMANTIC_SYSTEM_PROMPT,
 } from '../prompts/panel_prompts.ts';
 import { acceptPostureForSeat, BACKUP_ENFORCER_ROSTER } from './stages_intake.ts';
 import { toCallCostEntry } from './transports.ts';
@@ -484,55 +478,20 @@ export function resolveEnforcerFailoverChain(cp: DebateCheckpoint): ModelSeatCon
   return out;
 }
 
-/**
- * Wave AB (`BUG-TS24-ES2`) + Wave AC (`WALL-15504 G3` / `WALL-15506 P1`):
- * STRICT FAMILY INDEPENDENCE for the second-sample Enforcer (`pkgES2` / `Layer B`).
- * Strips `primary` AND EVERY seat sharing `primary`'s family (`family` / `fam`), and NEVER
- * appends `primary` at the end. When no distinct-family backup seat exists, returns `[]` so
- * `Layer B` fails closed (`HOLD`).
- */
-export function resolveEnforcerSecondSampleChain(
-  cp: DebateCheckpoint,
-  primaryExecuted?: ModelSeatConfig | null,
-): ModelSeatConfig[] {
-  const base = resolveEnforcerFailoverChain(cp);
-  if (base.length <= 1) return [];
-  const primary = primaryExecuted || base[0];
-  const primaryFam = String(primary.family || primary.fam || '').trim().toLowerCase();
-  const primarySeat = String(primary.seat || '').trim().toLowerCase();
-  const primaryModel = String(primary.api_model || '').trim().toLowerCase();
-  return base.filter(s => {
-    const sFam = String(s.family || s.fam || '').trim().toLowerCase();
-    const sSeat = String(s.seat || '').trim().toLowerCase();
-    const sModel = String(s.api_model || '').trim().toLowerCase();
-    if (primaryFam && sFam === primaryFam) return false;
-    if (primarySeat && sSeat === primarySeat) return false;
-    if (primaryModel && sModel === primaryModel) return false;
-    return true;
-  });
-}
-
 async function callEnforcerWithFailover(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
   stage: string,
   cacheSuffix: string,
   messages: Array<{ role: string; content: string }>,
-  opts?: {
-    temperature?: number;
-    timeoutMs?: number;
-    preferIndependentSecond?: boolean;
-    primaryExecutedSeat?: ModelSeatConfig | null;
-  },
+  opts?: { temperature?: number; timeoutMs?: number },
 ): Promise<{
   res: LlmCallResponse;
   seat: ModelSeatConfig;
   failoverUsed: boolean;
   costs: CallCostEntry[];
 }> {
-  const chain = opts?.preferIndependentSecond
-    ? resolveEnforcerSecondSampleChain(cp, opts.primaryExecutedSeat)
-    : resolveEnforcerFailoverChain(cp);
+  const chain = resolveEnforcerFailoverChain(cp);
   if (chain.length === 0) {
     throw new Error(`${stage}: no active enforcer seat configured`);
   }
@@ -681,63 +640,6 @@ export async function populateMissingEnforcerKjvMap(
     if (timer !== null) clearTimeout(timer);
   }
   return kjvMap;
-}
-
-/**
- * Wave AC (`v0.38.0`, `WALL-15495..15498` `E2`): hydrates distinct lowercase KJV renderings from
- * `public.kjv_word_map` for any Strong's tag (`[GH]\d{1,5}`) referenced across replies or rounds
- * (bounded by a 20s timeout so a stalled DB read never hangs the panel step).
- */
-export async function populateMissingKjvWordMap(
-  baseMap: Map<string, string[]> | Record<string, string[]> | null | undefined,
-  texts: string | string[],
-  transports?: OrchestratorTransports,
-  timeoutMs: number = ENFORCER_KJV_HYDRATE_TIMEOUT_MS,
-): Promise<Map<string, string[]>> {
-  const kjvWordMap =
-    baseMap instanceof Map
-      ? new Map<string, string[]>(baseMap)
-      : new Map<string, string[]>(
-          baseMap && typeof baseMap === 'object'
-            ? Object.entries(baseMap).map(([k, v]) => [k.toUpperCase(), Array.isArray(v) ? [...v] : []])
-            : [],
-        );
-  if (!transports?.db?.readKjvWordMapByStrongs) return kjvWordMap;
-  const blob = Array.isArray(texts) ? texts.filter(Boolean).join('\n') : String(texts || '');
-  if (!blob) return kjvWordMap;
-  const missing: string[] = [];
-  const seen = new Set<string>();
-  for (const m of blob.matchAll(/\b([GH])0*(\d{1,5})\b/gi)) {
-    const tag = `${m[1].toUpperCase()}${m[2]}`;
-    if (kjvWordMap.has(tag) || seen.has(tag)) continue;
-    seen.add(tag);
-    missing.push(tag);
-  }
-  if (!missing.length) return kjvWordMap;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  try {
-    const fetchPromise = Promise.resolve().then(() => transports.db.readKjvWordMapByStrongs!(missing));
-    fetchPromise.catch(() => {});
-    const fetched = await Promise.race([
-      fetchPromise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error(`kjv_word_map hydrate timeout after ${timeoutMs}ms`)),
-          Math.max(1, timeoutMs),
-        );
-      }),
-    ]);
-    for (const [k, vals] of Object.entries(fetched || {})) {
-      if (Array.isArray(vals) && vals.length > 0) {
-        kjvWordMap.set(k.toUpperCase(), vals);
-      }
-    }
-  } catch {
-    // Non-fatal; existing renderings and built-in checks stay intact.
-  } finally {
-    if (timer !== null) clearTimeout(timer);
-  }
-  return kjvWordMap;
 }
 
 function buildSeatJudgeMessages(
@@ -1397,15 +1299,10 @@ async function cureSingleSeat(
 }> {
   const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.rounds, cp.verse_sheets);
   const baseCureKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
-  let cureKjvMap: Map<string, string> =
-    baseCureKjv instanceof Map ? new Map(baseCureKjv) : new Map<string, string>();
-  const cureRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+  const baseCureKjvMap = baseCureKjv instanceof Map ? baseCureKjv : new Map<string, string>();
   const filtered = filterCurePromptItems(outcome.drv_items, cp.flags.cure_trial_resend);
   if (filtered.skipLlm) {
-    const evaluated = runCureEvaluate(outcome, null, cp.flags, cp.rounds, {
-      sentenceUnits,
-      kjvMap: cureKjvMap,
-    });
+    const evaluated = runCureEvaluate(outcome, null, cp.flags, cp.rounds, { sentenceUnits, kjvMap: baseCureKjvMap });
     return {
       outcome: evaluated.outcome,
       costs: [],
@@ -1452,13 +1349,8 @@ async function cureSingleSeat(
     toCallCostEntry(stageLabel, outcome.seat, outcome.api_model, res),
   ];
 
-  cureKjvMap = await populateMissingEnforcerKjvMap(cureKjvMap, res.text, transports);
-  let cureKjvWordMap = await populateMissingKjvWordMap(null, [res.text, cureRoundsText], transports);
-  let evaluated = runCureEvaluate(outcome, res.text, cp.flags, cp.rounds, {
-    sentenceUnits,
-    kjvMap: cureKjvMap,
-    kjvWordMap: cureKjvWordMap,
-  });
+  const cureKjvMap = await populateMissingEnforcerKjvMap(baseCureKjvMap, res.text, transports);
+  let evaluated = runCureEvaluate(outcome, res.text, cp.flags, cp.rounds, { sentenceUnits, kjvMap: cureKjvMap });
   let thread = [...cureMessages, { role: 'assistant', content: res.text }];
   let lastReply = res.text;
 
@@ -1497,13 +1389,8 @@ async function cureSingleSeat(
       });
       logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
       costs.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
-      cureKjvMap = await populateMissingEnforcerKjvMap(cureKjvMap, fumRes.text, transports);
-      cureKjvWordMap = await populateMissingKjvWordMap(cureKjvWordMap, fumRes.text, transports);
-      const fumEval = runCureEvaluate(evaluated.outcome, fumRes.text, cp.flags, cp.rounds, {
-        sentenceUnits,
-        kjvMap: cureKjvMap,
-        kjvWordMap: cureKjvWordMap,
-      });
+      const fumKjvMap = await populateMissingEnforcerKjvMap(cureKjvMap, fumRes.text, transports);
+      const fumEval = runCureEvaluate(evaluated.outcome, fumRes.text, cp.flags, cp.rounds, { sentenceUnits, kjvMap: fumKjvMap });
       thread = [...fumMessages, { role: 'assistant', content: fumRes.text }];
       lastReply = fumRes.text;
       evaluated = {
@@ -2590,6 +2477,214 @@ export async function stagePanelCuring(
   };
 }
 
+export interface SendBackGroundCandidate {
+  id: string;
+  seat: string;
+  rule: string;
+  flagged_line: string;
+  paired_lines?: string[];
+  detector_note: string;
+}
+
+export interface SendBackGroundResult {
+  groundedById: Map<string, { four_layer_ok: boolean; right: string; why: string }>;
+  logs: EnforcerLogEntry[];
+  costs: CallCostEntry[];
+}
+
+/**
+ * Shared cached Enforcer grounding helper (`WALL-15510/15514`, `#3080` architecture):
+ * Routes code-detected Send-Back candidates (`pkgUNA`, `E-OOR`, `E-CHAIN`, `E-LAY`, `E-R398`, `E-ASSUME`)
+ * AND Gate/Late-Gate candidates (`E-SCK`, `K-G7`, `K-CNT`, `E-GATE B7`, `E-RECHK`, `E-LAY`, `NOT APPLIED`)
+ * through the warm cached `buildEnforcerSystemPrefix(cp.rounds)` (`cacheSuffix: 'judge_enforcer'`).
+ *
+ * Fail-closed guarantee: ONLY candidates where the Enforcer replies `DISAGREE` AND
+ * `checkEnforcerFourLayerSubstance(...)` passes (`ok === true`) receive `four_layer_ok: true` with
+ * the Enforcer's genuine four-layer justification; every declined, omitted, errored, transport-missing,
+ * or non-substantive candidate stays `four_layer_ok: false`, is NOT SENT, and is logged `HELD`.
+ */
+export async function groundSendBackCandidatesWithEnforcer(
+  cp: DebateCheckpoint,
+  candidates: SendBackGroundCandidate[],
+  transports: OrchestratorTransports | undefined,
+  seatRole: 'panel' | 'alternate',
+  stageLabel: string,
+): Promise<SendBackGroundResult> {
+  const groundedById = new Map<string, { four_layer_ok: boolean; right: string; why: string }>();
+  const logs: EnforcerLogEntry[] = [];
+  const costs: CallCostEntry[] = [];
+  if (candidates.length === 0) {
+    return { groundedById, logs, costs };
+  }
+
+  const nowIso = new Date().toISOString();
+  const enfChain = resolveEnforcerFailoverChain(cp);
+  const primaryEnf = enfChain[0] || cp.seats?.enforcer || null;
+  const roundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+
+  if (!transports || !primaryEnf) {
+    for (const c of candidates) {
+      logs.push({
+        run_token: cp.run_token,
+        seat: c.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: c.rule,
+        item: c.id,
+        flagged_line: c.flagged_line,
+        cure_status: 'HELD',
+        cure_reason: `ENFORCER HELD (E-4L code/gate candidate not grounded: no enforcer transport or seat): ${c.detector_note}`,
+        at: nowIso,
+      });
+    }
+    return { groundedById, logs, costs };
+  }
+
+  // Assign canonical RX_ENF-parseable prompt IDs (`S1.1..Sn.1`) mapped 1:1 back to `c.id`.
+  const promptRows = candidates.map((c, idx) => ({
+    promptId: `S${idx + 1}.1`,
+    cand: c,
+  }));
+  const itemsText = promptRows
+    .map(({ promptId, cand }) => {
+      const paired =
+        cand.paired_lines && cand.paired_lines.length > 0
+          ? `\nPAIRED LINES:\n${cand.paired_lines.map(l => `- ${l}`).join('\n')}`
+          : '';
+      return (
+        `ITEM ${promptId.split('.')[0]} (${cand.rule}; seat ${cand.seat}):\n` +
+        `REPLY LINE DUE FOR THIS ITEM: ${promptId}\n` +
+        `FLAGGED JUDGE LINE: ${cand.flagged_line}${paired}\n` +
+        `DETECTOR OBSERVATION: ${cand.detector_note}`
+      );
+    })
+    .join('\n\n');
+
+  const userPrompt =
+    'CODE/GATE CANDIDATE FOUR-LAYER GROUNDING: A deterministic detector flagged each judge line below as a candidate for send-back. ' +
+    'No send-back or Gate item may be sent to a judge without genuine four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above.\n' +
+    'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
+    '- If the four layers from the record back sending this line back: ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V> "<exact KJV words>" | [L4] <one substantive forward inference sentence from those layers, never restating the evidentiary bar>\n' +
+    '- If the four layers from the record do NOT back sending this line back: ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L3] <distinct Book Ch:V> "<exact KJV words>" | [L4] <one substantive sentence>\n\n' +
+    itemsText;
+
+  const messages = [
+    { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+    { role: 'user', content: userPrompt },
+  ];
+
+  let replyText = '';
+  try {
+    const called = await callEnforcerWithFailover(
+      cp,
+      transports,
+      stageLabel,
+      'judge_enforcer',
+      messages,
+      { temperature: 0 },
+    );
+    for (const cost of called.costs) costs.push(cost);
+    replyText = called.res.text;
+  } catch (err) {
+    collectPartialCosts(err, costs);
+    const errMsg = err instanceof Error ? err.message : String(err);
+    for (const c of candidates) {
+      logs.push({
+        run_token: cp.run_token,
+        seat: c.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: c.rule,
+        item: c.id,
+        flagged_line: c.flagged_line,
+        reply_error: errMsg.slice(0, 500),
+        cure_status: 'HELD',
+        cure_reason: `ENFORCER HELD (E-4L code/gate candidate grounding error: ${errMsg.slice(0, 180)}): ${c.detector_note}`,
+        at: nowIso,
+      });
+    }
+    return { groundedById, logs, costs };
+  }
+
+  const baseAuditKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
+  const baseKjvMap = baseAuditKjv instanceof Map ? baseAuditKjv : new Map<string, string>();
+  const hydratedKjvMap = await populateMissingEnforcerKjvMap(baseKjvMap, replyText, transports);
+
+  const metas: EnforcerItemMeta[] = promptRows.map(({ promptId, cand }) => ({
+    id: promptId,
+    seat: cand.seat,
+    rule: cand.rule,
+    flagged_line: cand.flagged_line,
+  }));
+  const parsed = parseEs2Replies(
+    [{ ids: metas }],
+    [{ choices: [{ message: { content: replyText } }] }],
+  );
+
+  for (const { promptId, cand } of promptRows) {
+    const hit = parsed.v2[promptId.toUpperCase()];
+    if (!hit || hit.v !== 'DISAGREE') {
+      logs.push({
+        run_token: cp.run_token,
+        seat: cand.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: cand.rule,
+        item: cand.id,
+        flagged_line: cand.flagged_line,
+        response_line: hit ? `${promptId} -- ${hit.v}${hit.right ? ` -- RIGHT: ${hit.right}` : ''} -- ${hit.why}` : null,
+        cure_status: 'HELD',
+        cure_reason: `ENFORCER HELD (E-4L code/gate candidate declined/omitted: ${hit ? hit.v : 'NO REPLY'}): ${cand.detector_note}`,
+        at: nowIso,
+      });
+      continue;
+    }
+    const chk = checkEnforcerFourLayerSubstance(
+      hit.why,
+      cand.rule,
+      roundsText,
+      hydratedKjvMap,
+      { verdict: 'DISAGREE', flaggedLine: cand.flagged_line },
+    );
+    if (!chk.ok) {
+      logs.push({
+        run_token: cp.run_token,
+        seat: cand.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: cand.rule,
+        item: cand.id,
+        flagged_line: cand.flagged_line,
+        response_line: `${promptId} -- DISAGREE${hit.right ? ` -- RIGHT: ${hit.right}` : ''} -- ${hit.why}`,
+        cure_status: 'HELD',
+        cure_reason: `ENFORCER HELD (E-4L code/gate candidate failed four-layer check): ${chk.reason} -- ${hit.why}`,
+        at: nowIso,
+      });
+      continue;
+    }
+    groundedById.set(cand.id, {
+      four_layer_ok: true,
+      right: hit.right || '',
+      why: hit.why,
+    });
+    logs.push({
+      run_token: cp.run_token,
+      seat: cand.seat,
+      seat_role: seatRole,
+      kind: 'enforcer_check',
+      rule: cand.rule,
+      item: cand.id,
+      flagged_line: cand.flagged_line,
+      response_line: `${promptId} -- DISAGREE${hit.right ? ` -- RIGHT: ${hit.right}` : ''} -- ${hit.why}`,
+      cure_status: 'DISAGREE',
+      cure_reason: `ENFORCER DISAGREE (E-4L grounded${hit.right ? `, right: ${hit.right}` : ''}): ${hit.why}`,
+      at: nowIso,
+    });
+  }
+
+  return { groundedById, logs, costs };
+}
+
 /**
  * Shared Stage 15 / Alternate Enforcer runner (`NEW-TS2-3` + `NEW-TS2-5`):
  * 1. Runs K-S3 Cure Follow-Up Enforcer (honoring Rev 45 v2 Trim D-d1).
@@ -2638,7 +2733,7 @@ async function runJudgeEnforcerForSeats(
   const ks3Expected = ks3Entries.map((e, idx) => ({
     id: `K${idx + 1}.1`,
     seat: e.seat,
-    rule: 'E-ANS',
+    rule: 'K-S3',
     line: e.safeFlag || e.safeResp,
   }));
   let ks3Reply: string | null = null;
@@ -2665,18 +2760,14 @@ async function runJudgeEnforcerForSeats(
   }
   const baseAuditKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
   let auditKjvMap: Map<string, string> =
-    baseAuditKjv instanceof Map ? new Map(baseAuditKjv) : new Map<string, string>();
-  if (ks3Reply) {
-    auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, ks3Reply, transports);
-  }
-  const ks3KjvWordMap = ks3Entries.length > 0
-    ? await populateMissingKjvWordMap(null, [ks3Reply || '', roundsText], transports)
-    : new Map<string, string[]>();
-  // P1-S3-3 + DEF-WAC1-1: pass skipDeterministicScans:true + hydrated kjvMap/kjvWordMap on ks3Audit!
+    baseAuditKjv instanceof Map ? baseAuditKjv : new Map<string, string>();
+  const ks3KjvMap = ks3Reply
+    ? await populateMissingEnforcerKjvMap(auditKjvMap, ks3Reply, transports)
+    : auditKjvMap;
+  // P1-S3-3: pass skipDeterministicScans:true on ks3Audit so scanPkgUnaLines does NOT run twice!
   const ks3Audit = runEnforcerAudit(activeSeats, ks3Expected, ks3Reply, cp.run_token, seatRole, roundsText, {
     skipDeterministicScans: true,
-    kjvMap: auditKjvMap,
-    kjvWordMap: ks3KjvWordMap,
+    kjvMap: ks3KjvMap,
   });
   for (const l of ks3Audit.logs) newLogs.push(l);
 
@@ -2694,7 +2785,7 @@ async function runJudgeEnforcerForSeats(
     heldByEs2: Set<string>,
   ) => {
     for (const d of disagreements) {
-      if (ES2_RULES.has(String(d.rule || '')) && heldByEs2.has(`${d.seat}|${d.id}`)) continue;
+      if (d.rule === 'E-ANS' && heldByEs2.has(`${d.seat}|${d.id}`)) continue;
       const list = seatSbMap.get(d.seat) || [];
       list.push({
         sid: `S${list.length + 1}`,
@@ -2702,6 +2793,7 @@ async function runJudgeEnforcerForSeats(
         line: d.flagged_line,
         why: d.right && !/^\(right:/i.test(String(d.reason || '').trim()) ? `(right: ${d.right}) ${d.reason}` : d.reason,
         enforcer_id: d.id,
+        four_layer_ok: d.four_layer_ok === true,
         ...(d.judge_grade ? { judge_grade: d.judge_grade } : {}),
         ...(d.right ? { enforcer_right: d.right } : {}),
         ...(d.und ? { und: d.und } : {}),
@@ -2767,7 +2859,6 @@ async function runJudgeEnforcerForSeats(
       };
     });
 
-    let primaryExecutedSeat: ModelSeatConfig = enf;
     const callBatch = async (b: EnforcerBuildBatch, batchIdx: number) => {
       const msgs = b.body?.messages || [];
       const bT0 = Date.now();
@@ -2783,9 +2874,6 @@ async function runJudgeEnforcerForSeats(
       } catch (err) {
         collectPartialCosts(err, newCosts);
         throw attachPartialCosts(err, newCosts);
-      }
-      if (batchIdx === 0 || primaryExecutedSeat === enf) {
-        primaryExecutedSeat = called.seat;
       }
       logSlotProgress(enfStage, called.seat.seat, batchIdx === 0 ? 'enforcer_primer' : 'enforcer_rest', Date.now() - bT0, true, `items=${b.ids?.length || 0}`);
       for (const c of called.costs) newCosts.push(c);
@@ -2804,11 +2892,9 @@ async function runJudgeEnforcerForSeats(
 
     const combinedReply = batchResponses.map(r => r.text).filter(Boolean).join('\n');
     auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, combinedReply, transports);
-    let auditKjvWordMap = await populateMissingKjvWordMap(null, [combinedReply, roundsText], transports);
     const jeAudit = runEnforcerAudit(activeSeats, jeItems, combinedReply, cp.run_token, seatRole, roundsText, {
       rounds: cp.rounds,
       kjvMap: auditKjvMap,
-      kjvWordMap: auditKjvWordMap,
       closeConfirmed: closeConfirmedList,
       skipKs3Followup: true,
     });
@@ -2863,10 +2949,8 @@ async function runJudgeEnforcerForSeats(
                 choices: [{ message: { content: rCall.res.text }, finish_reason: rCall.res.finish_reason || 'stop' }],
               });
               auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, rCall.res.text, transports);
-              auditKjvWordMap = await populateMissingKjvWordMap(auditKjvWordMap, rCall.res.text, transports);
               const rAudit = runEnforcerAudit(activeSeats, chunk, rCall.res.text, cp.run_token, seatRole, roundsText, {
                 kjvMap: auditKjvMap,
-                kjvWordMap: auditKjvWordMap,
                 skipDeterministicScans: true,
                 skipKs3Followup: true,
               });
@@ -2902,8 +2986,7 @@ async function runJudgeEnforcerForSeats(
       }
     }
 
-    // Wave AC (`WALL-15495..15498` `E3` + `WALL-15506 P1`/`P5`): independent second-family semantic
-    // consensus (`pkgES2`, `Layer B`) over BOTH DISAGREE & AGREE across all `ES2_RULES` (fail-closed!).
+    // Package B 1C second-sample resend (`pkgES2`: `runResendBuild` + `runEs2Adjudicate`) over initial + retry batches!
     const enfEnvelopes = batchResponses.map(r => ({
       choices: [{ message: { content: r.text }, finish_reason: r.finish_reason || 'stop' }],
     }));
@@ -2919,21 +3002,17 @@ async function runJudgeEnforcerForSeats(
     );
     const heldByEs2 = new Set<string>();
     if (s2Tasks.length > 0) {
-      let s2FamilyUsed: string | null = null;
-      let s2ModelUsed: string | null = null;
       const s2Envelopes = await Promise.all(
         s2Tasks.map(async (task, ti) => {
           try {
             const s2Call = await callEnforcerWithFailover(
               cp,
               transports,
-              `${enfStage}_ES2_SEM_${ti + 1}`,
-              'judge_enforcer_es2',
+              `${enfStage}_ES2_${ti + 1}`,
+              'judge_enforcer',
               task.body.messages,
-              { temperature: 0, preferIndependentSecond: true, primaryExecutedSeat },
+              { temperature: 0 },
             );
-            s2FamilyUsed = String(s2Call.seat.family || s2Call.seat.fam || '');
-            s2ModelUsed = String(s2Call.seat.api_model || '');
             for (const c of s2Call.costs) newCosts.push(c);
             return { choices: [{ message: { content: s2Call.res.text }, finish_reason: s2Call.res.finish_reason || 'stop' }] };
           } catch {
@@ -2941,31 +3020,15 @@ async function runJudgeEnforcerForSeats(
           }
         }),
       );
-      const s2ReplyConcat = s2Envelopes.map(e => e.choices[0]?.message?.content || '').filter(Boolean).join('\n');
-      if (s2ReplyConcat) {
-        auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, s2ReplyConcat, transports);
-        auditKjvWordMap = await populateMissingKjvWordMap(auditKjvWordMap, s2ReplyConcat, transports);
-      }
       const adj = runEs2Adjudicate({
         scope: seatRole === 'panel' ? 'panel' : 'alternate',
         s2_build: s2Tasks,
         s2_responses: s2Envelopes,
         rows: jeRows as unknown as Array<Record<string, unknown>>,
-        roundsText,
-        kjvMap: auditKjvMap,
-        kjvWordMap: auditKjvWordMap,
-        primary_family: primaryExecutedSeat.family || primaryExecutedSeat.fam,
-        s2_family: s2FamilyUsed,
-        primary_model: primaryExecutedSeat.api_model,
-        s2_model: s2ModelUsed,
       });
       jeRows = adj.rows as unknown as EnforcerLogEntry[];
       for (const r of jeRows) {
-        if (
-          ES2_RULES.has(String(r.rule || '')) &&
-          (/^ENFORCER HELD \((?:pkgES2|E-4L-SEMANTIC-HELD)/i.test(String(r.cure_reason || '')) ||
-            String(r.cure_status || '').toUpperCase() === 'HELD')
-        ) {
+        if (r.rule === 'E-ANS' && /^ENFORCER HELD \(pkgES2/i.test(String(r.cure_reason || ''))) {
           heldByEs2.add(`${r.seat}|${r.item}`);
         }
       }
@@ -2976,11 +3039,9 @@ async function runJudgeEnforcerForSeats(
   } else if (activeSeats.length > 0) {
     // P1-S3-3: even when `jeItems.length === 0` (or offline without LLM transports), ALWAYS run
     // deterministic Send-Back scans (`E-LAY`, `E-OOR`, `E-CHAIN`, `E-HOLD-UNA`, `E-REVCLOSE`)!
-    const detKjvWordMap = await populateMissingKjvWordMap(null, roundsText, transports);
     const detOnly = runEnforcerAudit(activeSeats, [], null, cp.run_token, seatRole, roundsText, {
       rounds: cp.rounds,
       kjvMap: auditKjvMap,
-      kjvWordMap: detKjvWordMap,
       closeConfirmed: closeConfirmedList,
       skipKs3Followup: true,
     });
@@ -2988,22 +3049,80 @@ async function runJudgeEnforcerForSeats(
     appendDisagreementsToSeatMap(detOnly.disagreements, new Set<string>());
   }
 
-  // P0-S3-4: deduplicate by (rule, normalized line) when merging onto j.sb_items & assign clean sequential S1..Sn IDs
-  const updated = seatOutcomes.map(j => {
-    const added = seatSbMap.get(j.seat);
-    if (!added || added.length === 0) return j;
-    const combined: Array<Record<string, unknown>> = [];
+  // P0-S3-4 + Wave AC v3 (`WALL-15510/15514` D1): merge per-seat sb_items, route EVERY ungrounded
+  // code-made candidate (`four_layer_ok !== true`: `pkgUNA`, `E-OOR`, `E-CHAIN`, `E-LAY`, `E-R398`)
+  // through `groundSendBackCandidatesWithEnforcer`, and enforce fail-closed `four_layer_ok === true`!
+  const mergedPerSeat = new Map<string, Array<Record<string, unknown>>>();
+  const codeGroundCandidates: SendBackGroundCandidate[] = [];
+  for (const j of seatOutcomes) {
+    const added = seatSbMap.get(j.seat) || [];
+    const rawCombined = [...(j.sb_items || []), ...added];
+    if (rawCombined.length === 0) continue;
+    const deduped: Array<Record<string, unknown>> = [];
     const seen = new Set<string>();
-    for (const item of [...(j.sb_items || []), ...added]) {
+    for (const item of rawCombined) {
       const normLn = String(item.line || '').replace(/[*_`]+/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
       const k = `${String(item.rule || '').toUpperCase()}|${normLn}`;
       if (normLn && seen.has(k)) continue;
       if (normLn) seen.add(k);
-      combined.push({ ...item, sid: `S${combined.length + 1}` });
+      const candKey = `${j.seat}|${deduped.length + 1}|${String(item.rule || 'E-HOLD')}`;
+      const withKey = { ...item, __ground_id: candKey };
+      deduped.push(withKey);
+      if (item.four_layer_ok !== true) {
+        codeGroundCandidates.push({
+          id: candKey,
+          seat: j.seat,
+          rule: String(item.rule || 'E-HOLD'),
+          flagged_line: String(item.line || ''),
+          detector_note: String(item.why || item.rule || 'code-detected violation'),
+        });
+      }
+    }
+    mergedPerSeat.set(j.seat, deduped);
+  }
+
+  let groundedCodeMap = new Map<string, { four_layer_ok: boolean; right: string; why: string }>();
+  if (codeGroundCandidates.length > 0) {
+    const gRes = await groundSendBackCandidatesWithEnforcer(
+      cp,
+      codeGroundCandidates,
+      transports,
+      seatRole,
+      `${stagePrefix}_CODE_SB_GROUND`,
+    );
+    groundedCodeMap = gRes.groundedById;
+    for (const l of gRes.logs) newLogs.push(l);
+    for (const c of gRes.costs) newCosts.push(c);
+  }
+
+  const updated = seatOutcomes.map(j => {
+    const deduped = mergedPerSeat.get(j.seat);
+    if (!deduped || deduped.length === 0) return j;
+    const verified: Array<Record<string, unknown>> = [];
+    for (const item of deduped) {
+      const gid = String(item.__ground_id || '');
+      const rest = { ...item };
+      delete rest.__ground_id;
+      if (rest.four_layer_ok === true) {
+        verified.push({ ...rest, sid: `S${verified.length + 1}` });
+        continue;
+      }
+      const g = groundedCodeMap.get(gid);
+      if (g && g.four_layer_ok === true) {
+        const whyGrounded = g.right ? `(right: ${g.right}) ${g.why}` : g.why;
+        verified.push({
+          ...rest,
+          sid: `S${verified.length + 1}`,
+          why: whyGrounded,
+          ...(g.right ? { enforcer_right: g.right } : {}),
+          four_layer_ok: true,
+        });
+      }
+      // Fail-closed: ungrounded candidates (`four_layer_ok !== true`) are NOT added to `sb_items`.
     }
     return {
       ...j,
-      sb_items: combined,
+      sb_items: verified,
     };
   });
 
@@ -3052,9 +3171,11 @@ async function runSeatSendBackOnly(
   outcome: JudgeSeatOutcome,
   transports: OrchestratorTransports | undefined,
   stagePrefix: string,
+  seatRole: 'panel' | 'alternate' = 'panel',
 ): Promise<{
   pending: PendingSendbackSeatResult | null;
   costs: CallCostEntry[];
+  logs: EnforcerLogEntry[];
   itemsSent: number;
 }> {
   const seatRawSb: SendBackItemSpec[] = Array.isArray(outcome.sb_items)
@@ -3071,14 +3192,76 @@ async function runSeatSendBackOnly(
         })),
       }
     : null;
-  const sbBuilt = runSendBackBuild(seatRawSb, cp.flags, true, {
-    acxEnvelope: acxEnv,
+
+  // Wave AC v3 (`WALL-15510/15514` D1): extract any `E-ASSUME` candidates (`extractAcxItems`) and
+  // collect any remaining ungrounded `seatRawSb` candidates (`four_layer_ok !== true`), route ALL of
+  // them through `groundSendBackCandidatesWithEnforcer`, and pass ONLY verified `four_layer_ok === true`
+  // items to `runSendBackBuild` and `buildSendBackUserPrompt` (fail-closed).
+  const acxCandidates = cp.flags.assume_enforce && acxEnv
+    ? extractAcxItems(acxEnv, outcome.raw_text || '', { assume_enforce: true }).map((it, idx) => ({
+        sid: `ACX${idx + 1}`,
+        rule: it.rule || 'E-ASSUME',
+        line: it.line,
+        why: it.why,
+        four_layer_ok: false,
+      }))
+    : [];
+
+  const combinedInput: SendBackItemSpec[] = [...seatRawSb, ...acxCandidates];
+  const ungroundedCandidates: SendBackGroundCandidate[] = [];
+  const keyedInput = combinedInput.map((it, idx) => {
+    const gid = `${outcome.seat}|SB${idx + 1}|${String(it.rule || 'E-ANS')}`;
+    if (it.four_layer_ok !== true) {
+      ungroundedCandidates.push({
+        id: gid,
+        seat: outcome.seat,
+        rule: String(it.rule || 'E-ANS'),
+        flagged_line: String(it.line || ''),
+        detector_note: String(it.why || it.rule || 'ungrounded send-back candidate'),
+      });
+    }
+    return { gid, it };
+  });
+
+  const costs: CallCostEntry[] = [];
+  const logs: EnforcerLogEntry[] = [];
+  let groundedById = new Map<string, { four_layer_ok: boolean; right: string; why: string }>();
+  if (ungroundedCandidates.length > 0) {
+    const gRes = await groundSendBackCandidatesWithEnforcer(
+      cp,
+      ungroundedCandidates,
+      transports,
+      seatRole,
+      `${stagePrefix}_SENDBACK_GROUND`,
+    );
+    groundedById = gRes.groundedById;
+    for (const l of gRes.logs) logs.push(l);
+    for (const c of gRes.costs) costs.push(c);
+  }
+
+  const verifiedItems: SendBackItemSpec[] = [];
+  for (const { gid, it } of keyedInput) {
+    if (it.four_layer_ok === true) {
+      verifiedItems.push(it);
+      continue;
+    }
+    const g = groundedById.get(gid);
+    if (g && g.four_layer_ok === true) {
+      verifiedItems.push({
+        ...it,
+        why: g.right ? `(right: ${g.right}) ${g.why}` : g.why,
+        four_layer_ok: true,
+      });
+    }
+  }
+
+  const sbBuilt = runSendBackBuild(verifiedItems, cp.flags, true, {
+    acxEnvelope: null,
     verdictRaw: outcome.raw_text,
   });
-  const costs: CallCostEntry[] = [];
 
   if (sbBuilt.items.length === 0 || !transports) {
-    return { pending: null, costs, itemsSent: sbBuilt.items.length };
+    return { pending: null, costs, logs, itemsSent: 0 };
   }
 
   const baseThread = outcome.conversation_messages || [];
@@ -3089,9 +3272,13 @@ async function runSeatSendBackOnly(
       rule: String(it.rule || 'E-ANS'),
       flagged_line: it.line || null,
       reason: String(it.why || it.rule || 'E-ANS'),
+      four_layer_ok: it.four_layer_ok === true,
     })),
     tail,
   );
+  if (!sbPrompt.trim()) {
+    return { pending: null, costs, logs, itemsSent: 0 };
+  }
   const sbMessages = [...baseThread, { role: 'user', content: sbPrompt }];
   const cacheKey = buildCureCacheKey(cp.run_token, outcome.pool_seat || outcome.seat, null, 'judge');
   const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
@@ -3129,6 +3316,7 @@ async function runSeatSendBackOnly(
       sb_output_tokens: sbRes.completion_tokens ?? sbRes.call_cost?.o ?? null,
     },
     costs,
+    logs,
     itemsSent: sbBuilt.items.length,
   };
 }
@@ -3388,19 +3576,15 @@ async function runSeatRereadAndGateFromPending(
     }
     const nowIso = new Date().toISOString();
     const rrRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
-    let rrKjvMap = await populateMissingEnforcerKjvMap(
+    const rrKjvMap = await populateMissingEnforcerKjvMap(
       buildAuditOptsForCheckpoint(cp).kjvMap instanceof Map
-        ? new Map(buildAuditOptsForCheckpoint(cp).kjvMap as Map<string, string>)
+        ? (buildAuditOptsForCheckpoint(cp).kjvMap as Map<string, string>)
         : new Map<string, string>(),
       rrFullReply,
       transports,
     );
 
-    let rrKjvWordMap = await populateMissingKjvWordMap(null, [rrFullReply, rrRoundsText], transports);
-
-    // Wave AC (`WALL-15495..15498` `E1`/`E5`/`E7`): gate BOTH `DISAGREE` AND `AGREE` on E-REREAD
-    // through deterministic Layer A first, then independent second-family fail-closed Layer B (`pkgES2`, `DEF-WAC1-5`).
-    const rrPreEvaluated = stagedRr.map((x, idx) => {
+    stagedRr.forEach((x, idx) => {
       const v: RereadParsedVerdict | null = rrVerdicts.get(x.rrId) || null;
       const isUnack = !v || v.v === 'NO ANSWER' || !isGroundedRrWhy(v.why);
       const st = v ? v.v : 'NO VERDICT';
@@ -3421,114 +3605,17 @@ async function runSeatRereadAndGateFromPending(
         to: x.to,
         rule: x.it.rule,
       });
+      // Wave AC v3 (`WALL-15510/15511/15514`): BOTH `DISAGREE` and `AGREE` in E-REREAD must
+      // pass substantive four-layer proof validated against the quoted record and hydrated kjvMap.
       const rrFourLayer =
         !isUnack && (st === 'DISAGREE' || st === 'AGREE') && v
           ? checkEnforcerFourLayerSubstance(v.why, 'E-REREAD', rrRoundsText, rrKjvMap, {
-              verdict: st === 'AGREE' ? 'AGREE' : 'DISAGREE',
+              verdict: st,
               flaggedLine: x.to,
-              kjvWordMap: rrKjvWordMap,
             })
           : null;
       const rrE4lHeld = Boolean(rrFourLayer && !rrFourLayer.ok);
-      return { x, idx, v, isUnack, st, validity, isDecidingRule, isRestated, rrFourLayer, rrE4lHeld };
-    });
-
-    const rrEs2ById = new Map<string, { held: boolean; reason: string }>();
-    const rrLayerBCands = rrPreEvaluated.filter(
-      e => !e.isUnack && !e.rrE4lHeld && (e.st === 'DISAGREE' || e.st === 'AGREE') && e.v,
-    );
-    if (rrLayerBCands.length > 0) {
-      const rrS2Block =
-        paiHeader +
-        rrLayerBCands
-          .map(
-            e =>
-              `ITEM ${e.x.rrId.split('.')[0]} (${e.x.it.rule}; seat ${outcome.seat}):\n` +
-              `REPLY LINE DUE: ${e.x.rrId}\n` +
-              `ORIGINAL FLAGGED LINE: ${String(e.x.it.line || '')}\n` +
-              `THE FIRST READING: ${String(e.x.it.why || '')}\n` +
-              `THE REPLACED LINE: ${e.x.to}`,
-          )
-          .join('\n\n') +
-        ES2_SEMANTIC_USER_APPENDIX;
-      const rrS2BaseMsgs = buildRereadMessages(cp.rounds, rrS2Block);
-      const rrS2Msgs = rrS2BaseMsgs.map((m, mi) =>
-        mi === 0 && m.role === 'system' && !m.content.includes('SECOND-FAMILY SEMANTIC')
-          ? { ...m, content: `${LAYER_B_SEMANTIC_SYSTEM_PROMPT}\n\n${m.content}` }
-          : m,
-      );
-      let rrS2FamilyUsed: string | null = null;
-      let rrS2ModelUsed: string | null = null;
-      let rrS2Envelope: { choices: Array<{ message: { content: string }; finish_reason: string }> };
-      try {
-        const rrS2Call = await callEnforcerWithFailover(
-          cp,
-          transports,
-          `${stagePrefix}_REREAD_ES2_SEM`,
-          'judge_enforcer_es2',
-          rrS2Msgs,
-          { temperature: 0, preferIndependentSecond: true, primaryExecutedSeat: rrCalled.seat },
-        );
-        rrS2FamilyUsed = String(rrS2Call.seat.family || rrS2Call.seat.fam || '');
-        rrS2ModelUsed = String(rrS2Call.seat.api_model || '');
-        for (const c of rrS2Call.costs) costs.push(c);
-        rrS2Envelope = {
-          choices: [{ message: { content: rrS2Call.res.text }, finish_reason: rrS2Call.res.finish_reason || 'stop' }],
-        };
-      } catch {
-        rrS2Envelope = { choices: [{ message: { content: '' }, finish_reason: 'error' }] };
-      }
-      const rrS2Text = rrS2Envelope.choices[0]?.message?.content || '';
-      if (rrS2Text) {
-        rrKjvMap = await populateMissingEnforcerKjvMap(rrKjvMap, rrS2Text, transports);
-        rrKjvWordMap = await populateMissingKjvWordMap(rrKjvWordMap, rrS2Text, transports);
-      }
-      const rrS2Ids: EnforcerItemMeta[] = rrLayerBCands.map(e => ({
-        id: e.x.rrId,
-        seat: outcome.seat,
-        rule: 'E-REREAD',
-        flagged_line: e.x.to,
-        item: e.x.rrId,
-      }));
-      const rrS2Rows: Array<Record<string, unknown>> = rrLayerBCands.map(e => ({
-        seat: outcome.seat,
-        item: e.x.rrId,
-        rule: 'E-REREAD',
-        flagged_line: e.x.to,
-        cure_status: e.st === 'AGREE' ? 'AGREE' : 'DISAGREE',
-        cure_reason:
-          e.st === 'DISAGREE'
-            ? `ENFORCER DISAGREE (right: ${String(e.v!.right || 'DOES NOT FOLLOW')}): ${e.v!.why} (judge wrote ${e.x.to})`
-            : `ENFORCER AGREE: ${e.v!.why}`,
-      }));
-      const rrAdj = runEs2Adjudicate({
-        scope: seatRole === 'panel' ? 'panel' : 'alternate',
-        s2_build: [{ ids: rrS2Ids }],
-        s2_responses: [rrS2Envelope],
-        rows: rrS2Rows,
-        roundsText: rrRoundsText,
-        kjvMap: rrKjvMap,
-        kjvWordMap: rrKjvWordMap,
-        primary_family: rrCalled.seat.family || rrCalled.seat.fam,
-        s2_family: rrS2FamilyUsed,
-        primary_model: rrCalled.seat.api_model,
-        s2_model: rrS2ModelUsed,
-      });
-      for (const r of rrAdj.rows) {
-        const idKey = String(r.item || '').toUpperCase();
-        const held =
-          String(r.cure_status || '').toUpperCase() === 'HELD' ||
-          /^ENFORCER HELD\b/i.test(String(r.cure_reason || ''));
-        rrEs2ById.set(idKey, { held, reason: String(r.cure_reason || '') });
-      }
-    }
-
-    for (const entry of rrPreEvaluated) {
-      const { x, idx, v, isUnack, st, validity, isDecidingRule, isRestated, rrFourLayer, rrE4lHeld } = entry;
-      const rrEs2 = rrEs2ById.get(x.rrId.toUpperCase());
-      const rrSemHeld = Boolean(rrEs2 && rrEs2.held);
-      const isDluActionable =
-        !isUnack && st === 'DISAGREE' && isDecidingRule && !isRestated && !validity && !rrE4lHeld && !rrSemHeld;
+      const isDluActionable = !isUnack && st === 'DISAGREE' && isDecidingRule && !isRestated && !validity && !rrE4lHeld;
 
       extraLogs.push({
         run_token: cp.run_token,
@@ -3543,7 +3630,7 @@ async function runSeatRereadAndGateFromPending(
         full_reply: idx === 0 ? rrFullReply : null,
         cure_status: isUnack
           ? 'UNACKNOWLEDGED'
-          : rrE4lHeld || rrSemHeld
+          : rrE4lHeld
             ? 'HELD'
             : st === 'AGREE'
               ? 'CURED'
@@ -3553,7 +3640,6 @@ async function runSeatRereadAndGateFromPending(
         cure_reason: isUnack
           ? `UNACKNOWLEDGED (OP-ENF-ACK): SECOND READING (${x.rrId}) omitted, answered NO ANSWER, or lacked grounded statement after 1 bounded retry`
           : (rrE4lHeld && rrFourLayer ? `${rrFourLayer.reason} -- ` : '') +
-            (rrSemHeld && rrEs2 ? `${rrEs2.reason} -- ` : '') +
             `SECOND READING (${x.rrId}; ` +
             (isDluActionable
               ? 'DECIDING LINE pkgDLU routed to Gate'
@@ -3575,23 +3661,24 @@ async function runSeatRereadAndGateFromPending(
           key: `E-REREAD|${x.it.sid}|${String(x.it.rule || '')}`,
           lines: [x.to],
           live: true,
+          four_layer_ok: true,
           why:
             `Second reading (E-REREAD ${x.rrId}, pkgDLU) disagreed with your replaced deciding line` +
             (v?.right ? ` (RIGHT: ${v.right})` : '') +
             (v?.why ? `: ${v.why.slice(0, ENFORCER_WHY_LOG_SLICE)}` : '. Revise the deciding line to match your graded collisions.'),
         });
       }
-    }
+    });
   }
 
-  // First pass: apply Send-Back and discover any live Gate items (b7Diff + E-SCK + E-REREAD pkgDLU)
-  // Wave AC v2 (`DEF-WAC1-4`): hydrate `kjvMap` + `kjvWordMap` covering `pending.sb_reply` and rounds!
-  const baseSbGateKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
-  let sbGateKjvMap: Map<string, string> =
-    baseSbGateKjv instanceof Map ? new Map(baseSbGateKjv) : new Map<string, string>();
-  const sbGateRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
-  sbGateKjvMap = await populateMissingEnforcerKjvMap(sbGateKjvMap, pending.sb_reply || '', transports);
-  let sbGateKjvWordMap = await populateMissingKjvWordMap(null, [pending.sb_reply || '', sbGateRoundsText], transports);
+  // First pass: apply Send-Back (hydrating kjvMap on Send-Back reply for adverse CHANGE TO check)
+  // and discover any live Gate candidate items (b7Diff + E-SCK + K-G7 + K-CNT + E-RECHK + E-REREAD pkgDLU).
+  const baseAuditKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
+  const sbKjvMap = await populateMissingEnforcerKjvMap(
+    baseAuditKjv instanceof Map ? baseAuditKjv : new Map<string, string>(),
+    pending.sb_reply,
+    transports,
+  );
   const preGate = runRereadAndGate(
     outcome,
     pending.sb_items,
@@ -3600,7 +3687,7 @@ async function runSeatRereadAndGateFromPending(
     bnsFacts,
     cp.run_token,
     seatRole,
-    { rounds: cp.rounds, kjvMap: sbGateKjvMap, kjvWordMap: sbGateKjvWordMap, extraGateItems },
+    { rounds: cp.rounds, kjvMap: sbKjvMap, extraGateItems },
   );
   let thread = [...pending.sb_messages, { role: 'assistant', content: pending.sb_reply }];
 
@@ -3651,100 +3738,168 @@ async function runSeatRereadAndGateFromPending(
     return out;
   };
 
-  if (preGate.gate_items.length > 0 && transports) {
+  // Wave AC v3 (`WALL-15514` Item 2, `#3080` Insertion 2): ground ALL ungrounded Gate candidates
+  // (including `E-SCK`, `K-G7`, `K-CNT`, `E-GATE B7`, `E-RECHK`, `E-LAY`, `NOT APPLIED`) through
+  // `groundSendBackCandidatesWithEnforcer`, and send/evaluate ONLY `four_layer_ok === true` items!
+  const groundedGateItems: GateItemSpec[] = [];
+  if (preGate.gate_items.length > 0) {
+    const ungroundedGateCands: SendBackGroundCandidate[] = [];
+    for (const g of preGate.gate_items) {
+      if (g.four_layer_ok === true) continue;
+      ungroundedGateCands.push({
+        id: g.gid,
+        seat: outcome.seat,
+        rule: g.src || 'E-GATE',
+        flagged_line: (g.lines && g.lines[0]) ? g.lines[0] : (g.why || g.kind),
+        paired_lines: g.lines && g.lines.length > 1 ? g.lines.slice(1) : undefined,
+        detector_note: `${g.kind}: ${g.why || g.kind}`,
+      });
+    }
+    let gateGroundMap = new Map<string, { four_layer_ok: boolean; right: string; why: string }>();
+    if (ungroundedGateCands.length > 0) {
+      const gRes = await groundSendBackCandidatesWithEnforcer(
+        cp,
+        ungroundedGateCands,
+        transports,
+        seatRole,
+        `${stagePrefix}_GATE_GROUND`,
+      );
+      gateGroundMap = gRes.groundedById;
+      for (const l of gRes.logs) extraLogs.push(l);
+      for (const c of gRes.costs) costs.push(c);
+    }
+    for (const g of preGate.gate_items) {
+      if (g.four_layer_ok === true) {
+        groundedGateItems.push({
+          ...g,
+          gid: `G${groundedGateItems.length + 1}`,
+          four_layer_ok: true,
+        });
+        continue;
+      }
+      const gr = gateGroundMap.get(g.gid);
+      if (gr && gr.four_layer_ok === true) {
+        groundedGateItems.push({
+          ...g,
+          gid: `G${groundedGateItems.length + 1}`,
+          why: gr.right ? `(right: ${gr.right}) ${gr.why}` : gr.why,
+          four_layer_ok: true,
+        });
+      }
+      // Fail-closed: ungrounded Gate items are NOT sent and NOT evaluated as `no answer`.
+    }
+  }
+
+  if (groundedGateItems.length > 0 && transports) {
     const gatePrompt = buildGateUserPrompt(
-      preGate.gate_items.map(g => ({
+      groundedGateItems.map(g => ({
         gid: g.gid,
         kind: g.kind,
         src: g.src,
         why: g.why || g.kind,
         lines: g.lines,
+        four_layer_ok: g.four_layer_ok === true,
       })),
       true,
       false,
       pending.tail,
     );
-    const gateMessages = [...thread, { role: 'user', content: gatePrompt }];
-    const gT0 = Date.now();
-    let gateRes: LlmCallResponse;
-    try {
-      gateRes = await transports.llm.call({
-        stage: `${stagePrefix}_GATE`,
-        seat: outcome.seat,
-        fam: outcome.fam,
-        model: outcome.api_model,
-        max_tokens: maxTok,
-        timeout_ms: PANEL_CALL_TIMEOUT_MS,
-        cache_key: cacheKey,
-        conv_id: cacheKey,
-        messages: gateMessages,
-      });
-    } catch (err) {
-      throw attachPartialCosts(err, costs);
-    }
-    logSlotProgress(
-      `${stagePrefix}_GATE`,
-      outcome.seat,
-      'gate',
-      Date.now() - gT0,
-      true,
-      `items=${preGate.gate_items.length} finish=${gateRes.finish_reason || 'unknown'}`,
-    );
-    costs.push(toCallCostEntry(`${stagePrefix}_GATE`, outcome.seat, outcome.api_model, gateRes));
-    thread = [...gateMessages, { role: 'assistant', content: gateRes.text }];
-    sbGateKjvMap = await populateMissingEnforcerKjvMap(sbGateKjvMap, gateRes.text || '', transports);
-    sbGateKjvWordMap = await populateMissingKjvWordMap(sbGateKjvWordMap, gateRes.text || '', transports);
-    const postGate = runRereadAndGate(
-      outcome,
-      pending.sb_items,
-      pending.sb_reply,
-      gateRes.text,
-      bnsFacts,
-      cp.run_token,
-      seatRole,
-      { rounds: cp.rounds, kjvMap: sbGateKjvMap, kjvWordMap: sbGateKjvWordMap, extraGateItems },
-    );
-    // Blocking #4 (NEW-TS1-5 / NEW-TS1-6): downgrade intermediate E-REREAD pkgDLU rows routed to Gate
-    // to 'RECORD-ONLY' once E-GATE cures that seat, keeping 'UNCURED' if Gate fails to cure.
-    const seatCuredAtGate =
-      postGate.gate_cured_count > 0 && postGate.gate_uncured_count === 0;
-    const finalizedExtraLogs = seatCuredAtGate
-      ? extraLogs.map(row =>
-          row.rule === 'E-REREAD' && row.cure_status === 'UNCURED'
-            ? {
-                ...row,
-                cure_status: 'RECORD-ONLY',
-                cure_reason: `${row.cure_reason} (superseded: cured at E-GATE)`,
-              }
-            : row,
-        )
-      : extraLogs;
-    const confirmedClose = collectConfirmedCloseForErt(cp);
-    return {
-      outcome: applyErt386AndCpdSync(
-        { ...postGate.outcome, conversation_messages: thread },
-        { conceded_links: outcome.conceded_links, challenger_conceded_links: outcome.challenger_conceded_links },
-        confirmedClose,
-      ),
-      logs: attachSendBackAndGatePayloads(
-        [...finalizedExtraLogs, ...postGate.logs],
-        gatePrompt,
+    if (gatePrompt.trim()) {
+      const gateMessages = [...thread, { role: 'user', content: gatePrompt }];
+      const gT0 = Date.now();
+      let gateRes: LlmCallResponse;
+      try {
+        gateRes = await transports.llm.call({
+          stage: `${stagePrefix}_GATE`,
+          seat: outcome.seat,
+          fam: outcome.fam,
+          model: outcome.api_model,
+          max_tokens: maxTok,
+          timeout_ms: PANEL_CALL_TIMEOUT_MS,
+          cache_key: cacheKey,
+          conv_id: cacheKey,
+          messages: gateMessages,
+        });
+      } catch (err) {
+        throw attachPartialCosts(err, costs);
+      }
+      logSlotProgress(
+        `${stagePrefix}_GATE`,
+        outcome.seat,
+        'gate',
+        Date.now() - gT0,
+        true,
+        `items=${groundedGateItems.length} finish=${gateRes.finish_reason || 'unknown'}`,
+      );
+      costs.push(toCallCostEntry(`${stagePrefix}_GATE`, outcome.seat, outcome.api_model, gateRes));
+      thread = [...gateMessages, { role: 'assistant', content: gateRes.text }];
+      const gateKjvMap = await populateMissingEnforcerKjvMap(sbKjvMap, gateRes.text, transports);
+      const postGate = runRereadAndGate(
+        outcome,
+        pending.sb_items,
+        pending.sb_reply,
         gateRes.text,
-      ),
-      costs,
-      lateGateItems: postGate.late_gate_items,
-    };
+        bnsFacts,
+        cp.run_token,
+        seatRole,
+        { rounds: cp.rounds, kjvMap: gateKjvMap, extraGateItems, groundedGateItems },
+      );
+      // Blocking #4 (NEW-TS1-5 / NEW-TS1-6): downgrade intermediate E-REREAD pkgDLU rows routed to Gate
+      // to 'RECORD-ONLY' once E-GATE cures that seat, keeping 'UNCURED' if Gate fails to cure.
+      const seatCuredAtGate =
+        postGate.gate_cured_count > 0 && postGate.gate_uncured_count === 0;
+      const finalizedExtraLogs = seatCuredAtGate
+        ? extraLogs.map(row =>
+            row.rule === 'E-REREAD' && row.cure_status === 'UNCURED'
+              ? {
+                  ...row,
+                  cure_status: 'RECORD-ONLY',
+                  cure_reason: `${row.cure_reason} (superseded: cured at E-GATE)`,
+                }
+              : row,
+          )
+        : extraLogs;
+      const confirmedClose = collectConfirmedCloseForErt(cp);
+      return {
+        outcome: applyErt386AndCpdSync(
+          { ...postGate.outcome, conversation_messages: thread },
+          { conceded_links: outcome.conceded_links, challenger_conceded_links: outcome.challenger_conceded_links },
+          confirmedClose,
+        ),
+        logs: attachSendBackAndGatePayloads(
+          [...finalizedExtraLogs, ...postGate.logs],
+          gatePrompt,
+          gateRes.text,
+        ),
+        costs,
+        lateGateItems: postGate.late_gate_items,
+      };
+    }
   }
+
+  const finalNoGate =
+    preGate.gate_items.length > 0 && groundedGateItems.length === 0
+      ? runRereadAndGate(
+          outcome,
+          pending.sb_items,
+          pending.sb_reply,
+          null,
+          bnsFacts,
+          cp.run_token,
+          seatRole,
+          { rounds: cp.rounds, kjvMap: sbKjvMap, extraGateItems, groundedGateItems: [] },
+        )
+      : preGate;
 
   return {
     outcome: applyErt386AndCpdSync(
-      { ...preGate.outcome, conversation_messages: thread },
+      { ...finalNoGate.outcome, conversation_messages: thread },
       { conceded_links: outcome.conceded_links, challenger_conceded_links: outcome.challenger_conceded_links },
       collectConfirmedCloseForErt(cp),
     ),
-    logs: attachSendBackAndGatePayloads([...extraLogs, ...preGate.logs]),
+    logs: attachSendBackAndGatePayloads([...extraLogs, ...finalNoGate.logs]),
     costs,
-    lateGateItems: preGate.late_gate_items,
+    lateGateItems: finalNoGate.late_gate_items,
   };
 }
 
@@ -3761,24 +3916,80 @@ async function runSeatLateGate(
   logs: EnforcerLogEntry[];
   costs: CallCostEntry[];
 }> {
-  if (!lateItems.length || !transports) {
+  if (!lateItems.length) {
     return { outcome, logs: [], costs: [] };
   }
+  const groundLogs: EnforcerLogEntry[] = [];
+  const groundCosts: CallCostEntry[] = [];
+
+  // Wave AC v3 (`WALL-15514` Item 2, `#3080` Insertion 2): ground ALL ungrounded Late-Gate items
+  // (`E-GATE B7`, `E-SCK`/`SCK624`, etc.) via `groundSendBackCandidatesWithEnforcer` (fail-closed).
+  const ungroundedLate: SendBackGroundCandidate[] = [];
+  for (const g of lateItems) {
+    if (g.four_layer_ok === true) continue;
+    ungroundedLate.push({
+      id: g.gid,
+      seat: outcome.seat,
+      rule: g.src || 'E-LATE-GATE',
+      flagged_line: (g.lines && g.lines[0]) ? g.lines[0] : (g.why || g.kind),
+      paired_lines: g.lines && g.lines.length > 1 ? g.lines.slice(1) : undefined,
+      detector_note: `${g.kind}: ${g.why || g.kind}`,
+    });
+  }
+  let lateGroundMap = new Map<string, { four_layer_ok: boolean; right: string; why: string }>();
+  if (ungroundedLate.length > 0) {
+    const gRes = await groundSendBackCandidatesWithEnforcer(
+      cp,
+      ungroundedLate,
+      transports,
+      seatRole,
+      `${stagePrefix}_LATE_GATE_GROUND`,
+    );
+    lateGroundMap = gRes.groundedById;
+    for (const l of gRes.logs) groundLogs.push(l);
+    for (const c of gRes.costs) groundCosts.push(c);
+  }
+
+  const groundedLateItems: GateItemSpec[] = [];
+  for (const g of lateItems) {
+    if (g.four_layer_ok === true) {
+      groundedLateItems.push({ ...g, gid: `G${groundedLateItems.length + 1}`, four_layer_ok: true });
+      continue;
+    }
+    const gr = lateGroundMap.get(g.gid);
+    if (gr && gr.four_layer_ok === true) {
+      groundedLateItems.push({
+        ...g,
+        gid: `G${groundedLateItems.length + 1}`,
+        why: gr.right ? `(right: ${gr.right}) ${gr.why}` : gr.why,
+        four_layer_ok: true,
+      });
+    }
+  }
+
+  if (!groundedLateItems.length || !transports) {
+    return { outcome, logs: groundLogs, costs: groundCosts };
+  }
+
   const bnsFacts = toBnsFacts(cp);
   const cacheKey = buildCureCacheKey(cp.run_token, outcome.pool_seat || outcome.seat, null, 'judge');
   const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
   const latePrompt = buildGateUserPrompt(
-    lateItems.map(g => ({
+    groundedLateItems.map(g => ({
       gid: g.gid,
       kind: g.kind,
       src: g.src,
       why: g.why || g.kind,
       lines: g.lines,
+      four_layer_ok: g.four_layer_ok === true,
     })),
     true,
     true,
     tail,
   );
+  if (!latePrompt.trim()) {
+    return { outcome, logs: groundLogs, costs: groundCosts };
+  }
   const baseThread = outcome.conversation_messages || [];
   const lateMessages = [...baseThread, { role: 'user', content: latePrompt }];
   const lgT0 = Date.now();
@@ -3793,12 +4004,17 @@ async function runSeatLateGate(
     conv_id: cacheKey,
     messages: lateMessages,
   });
-  logSlotProgress(`${stagePrefix}_LATE_GATE`, outcome.seat, 'late_gate', Date.now() - lgT0, true, `items=${lateItems.length}`);
-  const costs = [toCallCostEntry(`${stagePrefix}_LATE_GATE`, outcome.seat, outcome.api_model, lgRes)];
-  const kjvMap = buildAuditOptsForCheckpoint(cp).kjvMap;
+  logSlotProgress(`${stagePrefix}_LATE_GATE`, outcome.seat, 'late_gate', Date.now() - lgT0, true, `items=${groundedLateItems.length}`);
+  const costs = [...groundCosts, toCallCostEntry(`${stagePrefix}_LATE_GATE`, outcome.seat, outcome.api_model, lgRes)];
+  const baseKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
+  const kjvMap = await populateMissingEnforcerKjvMap(
+    baseKjv instanceof Map ? baseKjv : new Map<string, string>(),
+    lgRes.text,
+    transports,
+  );
   const evalRes = runLateGateEvaluate(
     outcome,
-    lateItems,
+    groundedLateItems,
     lgRes.text,
     bnsFacts,
     cp.run_token,
@@ -3811,7 +4027,7 @@ async function runSeatLateGate(
       ...evalRes.outcome,
       conversation_messages: [...lateMessages, { role: 'assistant', content: lgRes.text }],
     },
-    logs: evalRes.logs,
+    logs: [...groundLogs, ...evalRes.logs],
     costs,
   };
 }
@@ -3828,9 +4044,9 @@ async function runSeatSendBackAndGate(
   costs: CallCostEntry[];
   itemsSent: number;
 }> {
-  const sb = await runSeatSendBackOnly(cp, outcome, transports, stagePrefix);
+  const sb = await runSeatSendBackOnly(cp, outcome, transports, stagePrefix, seatRole);
   if (!sb.pending) {
-    return { outcome, logs: [], costs: sb.costs, itemsSent: sb.itemsSent };
+    return { outcome, logs: sb.logs, costs: sb.costs, itemsSent: sb.itemsSent };
   }
   const rg = await runSeatRereadAndGateFromPending(
     cp,
@@ -3852,14 +4068,14 @@ async function runSeatSendBackAndGate(
     );
     return {
       outcome: lg.outcome,
-      logs: [...rg.logs, ...lg.logs],
+      logs: [...sb.logs, ...rg.logs, ...lg.logs],
       costs: [...sb.costs, ...rg.costs, ...lg.costs],
       itemsSent: sb.itemsSent,
     };
   }
   return {
     outcome: rg.outcome,
-    logs: rg.logs,
+    logs: [...sb.logs, ...rg.logs],
     costs: [...sb.costs, ...rg.costs],
     itemsSent: sb.itemsSent,
   };
@@ -3878,17 +4094,16 @@ export async function stageSendbackRereadGate(
 ): Promise<DebateCheckpoint> {
   const stageT0 = Date.now();
   logSlotProgress('SENDBACK_REREAD_GATE', 'all', 'start', 0, true, `judges=${cp.panel_judgments.length}`);
-  const globalBuilt = runSendBackBuild(
-    cp.flags.assume_enforce ? [{ sid: 'S1', rule: 'E-ASSUME', why: 'assume_enforce active' }] : [],
-    cp.flags,
-  );
+  const globalBuilt = runSendBackBuild([], cp.flags);
   const newCosts = [...cp.call_costs];
-  let totalItemsSent = globalBuilt.items.length;
+  const newLogs = [...cp.enforcer_log];
+  let totalItemsSent = 0;
 
   const sbResults = await Promise.all(
     cp.panel_judgments.map(async j => {
-      const r = await runSeatSendBackOnly(cp, j, transports, 'PANEL');
+      const r = await runSeatSendBackOnly(cp, j, transports, 'PANEL', 'panel');
       for (const c of r.costs) newCosts.push(c);
+      for (const l of r.logs) newLogs.push(l);
       totalItemsSent += r.itemsSent;
       return r.pending;
     }),
@@ -3913,6 +4128,8 @@ export async function stageSendbackRereadGate(
     return {
       ...cp,
       call_costs: newCosts,
+      enforcer_log: newLogs,
+      enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
       sendback_summary: sendbackSummary,
       pending_sendback_results: pendingEntries,
       stage_cursor: 'REREAD_AND_GATE',
@@ -3926,6 +4143,8 @@ export async function stageSendbackRereadGate(
   return {
     ...cp,
     call_costs: newCosts,
+    enforcer_log: newLogs,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     sendback_summary: sendbackSummary,
     pending_sendback_results: null,
     panel_meta: {
@@ -4120,6 +4339,7 @@ export async function stageLateGate(
     panel_judgments: updatedPanel,
     enforcer_log: newLogs,
     call_costs: newCosts,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     pending_late_gate: null,
     panel_meta: {
       ...(cp.panel_meta || {}),
@@ -4580,7 +4800,7 @@ export async function stageAltCure(
 
   const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.rounds, cp.verse_sheets);
   const baseAltCureKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
-  const altCureRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+  const baseAltCureKjvMap = baseAltCureKjv instanceof Map ? baseAltCureKjv : new Map<string, string>();
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
   const curePrompts: Record<string, string> = { ...(active.cure_prompts || {}) };
@@ -4590,14 +4810,9 @@ export async function stageAltCure(
   const updatedOutcomes = await Promise.all(
     active.outcomes.map(async outcome => {
       if (outcome.parse_failed || outcome.failed_stage || outcome.removed) return outcome;
-      let seatCureKjvMap: Map<string, string> =
-        baseAltCureKjv instanceof Map ? new Map(baseAltCureKjv) : new Map<string, string>();
       const filtered = filterCurePromptItems(outcome.drv_items, cp.flags.cure_trial_resend);
       if (filtered.skipLlm) {
-        const evaluated = runCureEvaluate(outcome, null, cp.flags, cp.rounds, {
-          sentenceUnits,
-          kjvMap: seatCureKjvMap,
-        });
+        const evaluated = runCureEvaluate(outcome, null, cp.flags, cp.rounds, { sentenceUnits, kjvMap: baseAltCureKjvMap });
         for (const l of buildCureLogRows(cp.run_token, evaluated.outcome, 'alternate', null, null)) {
           newLogs.push(l);
         }
@@ -4656,13 +4871,8 @@ export async function stageAltCure(
       logSlotProgress(stageLabel, outcome.seat, 'cure', Date.now() - cureT0, true);
       newCosts.push(toCallCostEntry(stageLabel, outcome.seat, outcome.api_model, res));
 
-      seatCureKjvMap = await populateMissingEnforcerKjvMap(seatCureKjvMap, res.text, transports);
-      const seatCureKjvWordMap = await populateMissingKjvWordMap(null, [res.text, altCureRoundsText], transports);
-      const evaluated = runCureEvaluate(outcome, res.text, cp.flags, cp.rounds, {
-        sentenceUnits,
-        kjvMap: seatCureKjvMap,
-        kjvWordMap: seatCureKjvWordMap,
-      });
+      const altCureKjvMap = await populateMissingEnforcerKjvMap(baseAltCureKjvMap, res.text, transports);
+      const evaluated = runCureEvaluate(outcome, res.text, cp.flags, cp.rounds, { sentenceUnits, kjvMap: altCureKjvMap });
       const thread = [...cureMessages, { role: 'assistant', content: res.text }];
       if (evaluated.fum_needed) {
         curePrompts[outcome.seat] = cureUserPrompt;
@@ -4721,7 +4931,7 @@ export async function stageAltFum(
 
   const sentenceUnits = buildSentenceUnitsFromVerseSheets(cp.rounds, cp.verse_sheets);
   const baseAltFumKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
-  const altFumRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+  const baseAltFumKjvMap = baseAltFumKjv instanceof Map ? baseAltFumKjv : new Map<string, string>();
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
   const stageLabel = `${active.stage_name}_CURE`;
@@ -4787,15 +4997,8 @@ export async function stageAltFum(
       logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
       newCosts.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
 
-      let seatFumKjvMap: Map<string, string> =
-        baseAltFumKjv instanceof Map ? new Map(baseAltFumKjv) : new Map<string, string>();
-      seatFumKjvMap = await populateMissingEnforcerKjvMap(seatFumKjvMap, fumRes.text, transports);
-      const seatFumKjvWordMap = await populateMissingKjvWordMap(null, [fumRes.text, altFumRoundsText], transports);
-      const fumEval = runCureEvaluate(outcome, fumRes.text, cp.flags, cp.rounds, {
-        sentenceUnits,
-        kjvMap: seatFumKjvMap,
-        kjvWordMap: seatFumKjvWordMap,
-      });
+      const altFumKjvMap = await populateMissingEnforcerKjvMap(baseAltFumKjvMap, fumRes.text, transports);
+      const fumEval = runCureEvaluate(outcome, fumRes.text, cp.flags, cp.rounds, { sentenceUnits, kjvMap: altFumKjvMap });
       const finalOutcome: JudgeSeatOutcome = {
         ...fumEval.outcome,
         fum_called: true,
@@ -4927,8 +5130,9 @@ export async function stageAltSendback(
       if (altOutcome.removed) return altOutcome;
       const sbT0 = Date.now();
       try {
-        const sb = await runSeatSendBackOnly(cp, altOutcome, transports, active.stage_name);
+        const sb = await runSeatSendBackOnly(cp, altOutcome, transports, active.stage_name, 'alternate');
         for (const c of sb.costs) newCosts.push(c);
+        for (const l of sb.logs) newLogs.push(l);
         if (sb.pending) {
           pendingSb.push(sb.pending);
           return altOutcome;
@@ -4961,6 +5165,7 @@ export async function stageAltSendback(
     ...cp,
     call_costs: newCosts,
     enforcer_log: newLogs,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     active_alt_pass: {
       ...active,
       outcomes: updatedOutcomes,
@@ -5141,6 +5346,7 @@ export async function stageAltLateGate(
     ...cp,
     call_costs: newCosts,
     enforcer_log: newLogs,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     active_alt_pass: {
       ...active,
       outcomes: updatedOutcomes,
@@ -5314,9 +5520,9 @@ export async function stageJudgeContradiction(
     };
   }
 
-  const jccFourLayerSuffix =
-    '\n\nRULE FOUR-LAYER PROOF (E-CLOSECON): On EVERY CLOSE-CONTRADICTION line (both CONFIRMED and NOT A CONTRADICTION), write the final trailing note after the closing quote as substantive four-layer proof from the quoted record: [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word of that [L1] verse (Strong\'s) with KJV renderings when a word is pressed> | [L3] <distinct supporting Book Ch:V> "<exact KJV words>" | [L4] <one substantive forward sentence citing Book Ch:V refs from [L1] and [L3] explaining why both cannot be true or why they can>.';
-
+  const JCC_FOUR_LAYER_APPENDIX =
+    '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
+    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word | [L4] one substantive forward inference sentence (never restating the evidentiary bar).';
   const replies: JudgeContradictionReplyInput[] = await Promise.all(
     build.copies.map(async copySpec => {
       const targetSeat = copySpec.copy === 2 && secondEnf ? secondEnf : primaryEnf!;
@@ -5324,9 +5530,9 @@ export async function stageJudgeContradiction(
         copySpec.copy === 2
           ? `${cp.run_token}:close_enforcer_c2:${targetSeat.seat}`
           : `${cp.run_token}:close_enforcer:${targetSeat.seat}`;
-      const jccMsgs = copySpec.messages.map((m, mi) =>
-        mi === copySpec.messages.length - 1 && m.role === 'user' && !m.content.includes('RULE FOUR-LAYER PROOF (E-CLOSECON)')
-          ? { ...m, content: `${m.content}${jccFourLayerSuffix}` }
+      const copyMsgs = copySpec.messages.map((m, idx) =>
+        idx === copySpec.messages.length - 1 && m.role === 'user'
+          ? { ...m, content: `${m.content}${JCC_FOUR_LAYER_APPENDIX}` }
           : m,
       );
       try {
@@ -5340,7 +5546,7 @@ export async function stageJudgeContradiction(
           timeout_ms: PANEL_CALL_TIMEOUT_MS,
           cache_key: cacheKey,
           conv_id: cacheKey,
-          messages: jccMsgs,
+          messages: copyMsgs,
         });
         newCosts.push(toCallCostEntry(`JUDGE_CONTRADICTION_COPY_${copySpec.copy}`, targetSeat.seat, targetSeat.api_model, res));
         return { copy: copySpec.copy, model: targetSeat.api_model, text: res.text, error: null };
@@ -5419,41 +5625,79 @@ export async function stageJudgeContradiction(
   );
 
   const rec = recordJudgeContradictionResults(build, cp.rounds, finalReplies);
+  // Wave AC v3.1 (`CLN-WAC3-1`, `WALL-15510/15514`): mirror `stagePrePanelCloseChal`'s
+  // `applyCloseFourLayerGate` so BOTH `CONFIRMED` and non-deterministic `NOT A CONTRADICTION`
+  // JCC rows are gated cleanly with `cure_status: 'HELD'` (zero un-held duplicate rows).
   const jccRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
-  const jccReplyBlob = finalReplies.map(r => r.text || '').filter(Boolean).join('\n');
   const baseJccKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
+  const jccReplyBlob = finalReplies.map(r => r.text || '').join('\n');
   const jccKjvMap = await populateMissingEnforcerKjvMap(
-    baseJccKjv instanceof Map ? new Map(baseJccKjv) : new Map<string, string>(),
+    baseJccKjv instanceof Map ? baseJccKjv : new Map<string, string>(),
     jccReplyBlob,
     transports,
   );
-  const jccKjvWordMap = await populateMissingKjvWordMap(null, [jccReplyBlob, jccRoundsText], transports);
-
-  const heldJccKeys = new Set<string>();
+  const DET_JCC_REJ_RE = /\((?:ovsGov:|Check [ABC]:|__occ:|BUG-TS9-ECLOSECON-GAP:|already stated in )/i;
+  const verifiedJccConfirmed: Array<Record<string, unknown>> = [];
+  const heldJccByItem = new Map<string, string>();
+  for (const c of rec.cec.confirmed) {
+    const chk = checkEnforcerFourLayerSubstance(
+      String(c.why || ''),
+      'E-CLOSECON',
+      jccRoundsText,
+      jccKjvMap,
+      { verdict: 'CONFIRMED', flaggedLine: `${c.earlier_q || ''} | ${c.closing_q || ''}` },
+    );
+    if (chk.ok) {
+      verifiedJccConfirmed.push(c as unknown as Record<string, unknown>);
+    } else {
+      const heldWhy = `ENFORCER HELD (E-4L JCC): ${chk.reason} -- ${String(c.why || '')}`;
+      heldJccByItem.set(`${String(c.side || '').toUpperCase()}|${String(c.id || '').toUpperCase()}|${String(c.link || '')}`, heldWhy);
+      heldJccByItem.set(`${String(c.id || '').toUpperCase()}`, heldWhy);
+    }
+  }
+  const matchedHeldKeys = new Set<string>();
   for (const row of rec.cec_log) {
-    const respLine = String(row.response_line || '');
-    const statusUp = String(row.cure_status || '').trim().toUpperCase();
-    const isJccSubstantive =
-      Boolean(respLine) &&
-      !/^CLOSE-CONTRADICTION\s*:\s*NONE\b/i.test(respLine.trim()) &&
-      (statusUp === 'CONFIRMED' || statusUp === 'NOT A CONTRADICTION' || statusUp === 'CURED' || statusUp === 'RECORD-ONLY');
-    const noteTail =
-      respLine.match(/CLOSING\s*\[?[^\]]+\]?\s*["\u201c][^"\u201d]*["\u201d]\s*--\s*([\s\S]*)$/i)?.[1]?.trim() ||
-      String(row.cure_reason || '').trim();
-    const jccE4l =
-      isJccSubstantive && noteTail
-        ? checkEnforcerFourLayerSubstance(noteTail, 'E-CLOSECON', jccRoundsText, jccKjvMap, {
-            verdict: statusUp === 'NOT A CONTRADICTION' || statusUp === 'CURED' ? 'AGREE' : 'DISAGREE',
-            flaggedLine: String(row.flagged_line || respLine),
-            kjvWordMap: jccKjvWordMap,
-          })
-        : null;
-    const jccHeld = Boolean(jccE4l && !jccE4l.ok);
-    if (jccHeld) {
-      const mKey = String(row.item || '').match(/\b(DEFENDER|CHALLENGER)\b[\s\S]*?\bLINK\s+(\d+)\b/i);
-      if (mKey) heldJccKeys.add(`${mKey[1].toUpperCase()}|${mKey[2]}`);
-      const idM = respLine.match(/^[\s>*_-]*CLOSE-CONTRADICTION\s*:\s*\**\s*(X\d+|J\d+|NEW\s*\d*)/i);
-      if (idM) heldJccKeys.add(`ID|${idM[1].replace(/\s+/g, '').toUpperCase()}`);
+    const rawReason = String(row.cure_reason || '');
+    const itemStr = String(row.item || 'JCC');
+    const itemIdM = itemStr.match(/\b(J\d+|X\d+|NEW\d+)\b/i);
+    const heldFromConf =
+      (itemIdM && heldJccByItem.get(itemIdM[1].toUpperCase())) ||
+      [...heldJccByItem.entries()].find(([k]) => k.includes('|') && itemStr.toUpperCase().includes(k.split('|')[1]))?.[1] ||
+      null;
+    let finalStatus: string | null = row.cure_status || null;
+    let finalReason = rawReason;
+    if (heldFromConf) {
+      finalStatus = 'HELD';
+      finalReason = heldFromConf;
+      if (itemIdM) matchedHeldKeys.add(itemIdM[1].toUpperCase());
+    } else {
+      const isNotCon = /\bNOT\s+A\s+CONTRADICTION\b/i.test(rawReason) || /\bNOT\s+A\s+CONTRADICTION\b/i.test(String(row.response_line || ''));
+      const isConf = /\bCONFIRMED\b/i.test(rawReason) || /\bCONFIRMED\b/i.test(String(row.response_line || ''));
+      if (isNotCon && !DET_JCC_REJ_RE.test(rawReason)) {
+        const chk = checkEnforcerFourLayerSubstance(
+          rawReason,
+          'E-CLOSECON',
+          jccRoundsText,
+          jccKjvMap,
+          { verdict: 'NOT A CONTRADICTION', flaggedLine: String(row.flagged_line || '') },
+        );
+        if (!chk.ok) {
+          finalStatus = 'HELD';
+          finalReason = `ENFORCER HELD (E-4L JCC): ${chk.reason} -- ${rawReason}`;
+        }
+      } else if (isConf) {
+        const chk = checkEnforcerFourLayerSubstance(
+          rawReason,
+          'E-CLOSECON',
+          jccRoundsText,
+          jccKjvMap,
+          { verdict: 'CONFIRMED', flaggedLine: String(row.flagged_line || '') },
+        );
+        if (!chk.ok) {
+          finalStatus = 'HELD';
+          finalReason = `ENFORCER HELD (E-4L JCC): ${chk.reason} -- ${rawReason}`;
+        }
+      }
     }
     newLogs.push({
       run_token: cp.run_token,
@@ -5462,38 +5706,40 @@ export async function stageJudgeContradiction(
       judge_model: row.judge_model || null,
       kind: 'enforcer_check',
       rule: String(row.rule || 'E-CLOSECON'),
-      item: String(row.item || 'JCC'),
+      item: itemStr,
       flagged_line: row.flagged_line || null,
       prompt_sent: row.prompt_sent || null,
       full_reply: row.full_reply || null,
       response_line: row.response_line || null,
       reply_error: row.reply_error || null,
-      cure_status: jccHeld ? 'HELD' : row.cure_status || null,
-      cure_reason: jccHeld && jccE4l ? `${jccE4l.reason} -- ${String(row.cure_reason || '')}` : String(row.cure_reason || ''),
+      cure_status: finalStatus,
+      cure_reason: finalReason,
       at: row.at || new Date().toISOString(),
     });
   }
-
-  const gatedJccConfirmed = (rec.cec.confirmed as unknown as Array<Record<string, unknown>>).filter(c => {
-    const idKey = c.id ? `ID|${String(c.id).replace(/\s+/g, '').toUpperCase()}` : '';
-    const slKey = `${String(c.side || '').toUpperCase()}|${String(c.link ?? c.n ?? '')}`;
-    if (idKey && heldJccKeys.has(idKey)) return false;
-    if (heldJccKeys.has(slKey)) return false;
-    const whyText = String(c.why || c.note || '');
-    if (whyText) {
-      const chk = checkEnforcerFourLayerSubstance(whyText, 'E-CLOSECON', jccRoundsText, jccKjvMap, {
-        verdict: 'DISAGREE',
-        flaggedLine: `${String(c.earlier_q || '')} || ${String(c.closing_q || '')}`,
-        kjvWordMap: jccKjvWordMap,
+  for (const c of rec.cec.confirmed) {
+    const idKey = String(c.id || '').toUpperCase();
+    const heldWhy = heldJccByItem.get(idKey);
+    if (heldWhy && !matchedHeldKeys.has(idKey)) {
+      newLogs.push({
+        run_token: cp.run_token,
+        seat: 'panel',
+        seat_role: 'panel',
+        judge_model: primaryEnf?.api_model || null,
+        kind: 'enforcer_check',
+        rule: 'E-CLOSECON',
+        item: `${c.side} ${c.id} LINK ${c.link}`,
+        flagged_line: `${c.earlier_q || ''} / ${c.closing_q || ''}`,
+        cure_status: 'HELD',
+        cure_reason: heldWhy,
+        at: new Date().toISOString(),
       });
-      if (!chk.ok) return false;
     }
-    return true;
-  });
+  }
 
   const confirmedList = [
     ...(cp.judge_contradiction_confirmed || []),
-    ...gatedJccConfirmed,
+    ...verifiedJccConfirmed,
   ];
 
   // If new closing contradictions were confirmed, re-run panel payload audit so K-CON & pkgKG7 pick them up before PANEL_CURING
@@ -5506,7 +5752,7 @@ export async function stageJudgeContradiction(
     enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     stage_cursor: 'PANEL_CURING',
   };
-  if (gatedJccConfirmed.length > 0) {
+  if (verifiedJccConfirmed.length > 0) {
     const auditOpts = buildAuditOptsForCheckpoint(nextCpBase);
     nextCpBase.panel_judgments = nextCpBase.panel_judgments.map(j =>
       runPanelPayloadsForSeat(j, nextCpBase.rounds, auditOpts).outcome,
@@ -5588,18 +5834,18 @@ export async function stageFactualAppeal(
           messages: promptMessages,
         });
         newCosts.push(toCallCostEntry('FACTUAL_APPEAL', outcome.seat, outcome.api_model, res));
-        const appealRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+        const baseAppealKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
         const appealKjvMap = await populateMissingEnforcerKjvMap(
-          buildAuditOptsForCheckpoint(cp).kjvMap,
+          baseAppealKjv instanceof Map ? baseAppealKjv : new Map<string, string>(),
           res.text,
           transports,
         );
-        const appealKjvWordMap = await populateMissingKjvWordMap(null, [res.text, appealRoundsText], transports);
-        const applied = applyFactualAppealResponse(outcome, preFilter, res.text, {
-          roundsText: appealRoundsText,
-          kjvMap: appealKjvMap,
-          kjvWordMap: appealKjvWordMap,
-        });
+        const appealRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+        const applied = applyFactualAppealResponse(outcome, preFilter, res.text, proofText =>
+          checkEnforcerFourLayerSubstance(proofText, 'E-GATE', appealRoundsText, appealKjvMap, {
+            verdict: 'CHANGE',
+          }),
+        );
         appealResults.push(applied.result);
         return applied.updated;
       }),
@@ -5630,9 +5876,9 @@ export async function stageFactualAppeal(
  * panel_effective / drv_removed across Panel + Alt 1..3) and scores all seated judgments via `runScorePanel`.
  */
 export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
-  // Wave B (`BUG-TS4-4`) + Wave AC (`WALL-15495..15498` / `WALL-15510`): idempotent final `ert386`
-  // sweep across ALL non-removed judgments (first-pass judge grades are NOT gated per WALL-15510),
-  // emitting Wave AC E-4L telemetry into `review_notes`.
+  // Wave B (`BUG-TS4-4`): idempotent final `ert386` sweep across ALL non-removed judgments
+  // (covering 0-sendback seats, post-Gate, and post-Late-Gate seats identically) so every
+  // stored `verdict_raw` carries `[AUDIT v61: ENGINE RESULT ... WORD: ...; END]`.
   const confirmedClose = collectConfirmedCloseForErt(cp);
   const sweepErt = (list: JudgeSeatOutcome[]): JudgeSeatOutcome[] =>
     (list || []).map(j => (j.removed ? j : applyErt386AndCpdSync(j, null, confirmedClose)));
@@ -5667,14 +5913,6 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
     })),
   });
   const standingRuleNote = REV49_ASK517_STANDING_RULE;
-  const dedupLogs = merged.deduped_enforcer_log || [];
-  const e4lLayerAHeld = dedupLogs.filter(l => /ENFORCER HELD \(E-4L:/i.test(String(l.cure_reason || ''))).length;
-  const e4lAgreeHeld = dedupLogs.filter(l => /E-4L-AGREE-HELD/i.test(String(l.cure_reason || ''))).length;
-  const e4lSemanticHeld = dedupLogs.filter(l => /E-4L-SEMANTIC-HELD/i.test(String(l.cure_reason || ''))).length;
-  const e4lCodeSbAssembled = dedupLogs.filter(
-    l => /E-4L-CODE-SB/i.test(String(l.cure_reason || '')) || /\[E-4L-CODE-SB\]/i.test(String(l.response_line || '')),
-  ).length;
-  const waveAcSummaryNote = `WAVE AC E-4L SUMMARY: e4l_layer_a_held=${e4lLayerAHeld}; e4l_agree_held=${e4lAgreeHeld}; e4l_semantic_held=${e4lSemanticHeld}; e4l_code_sb_assembled=${e4lCodeSbAssembled}`;
   return {
     ...cp,
     panel_judgments: panelSwept,
@@ -5698,7 +5936,6 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
       drv_removed: merged.drv_removed_payload,
       review_notes: [
         ...(cp.enforcer_state?.review_notes || []),
-        waveAcSummaryNote,
         ...(merged.seated.some(j => j.conceded_links === 0 && j.defense_standing !== 'SELF-SUPPORTED')
           ? [`ASK 517 standing rule check: ${standingRuleNote}`]
           : []),
