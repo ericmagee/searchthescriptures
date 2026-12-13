@@ -3913,7 +3913,7 @@ export function evaluateCureReplySubstance(
             : tnlOk
               ? 'answered: touches no declared link or listed premise, with reason'
               : 'answered NOT HELD with reason quoting flagged sentence'
-          : 'K-S3 RESPONSE neither counts the close concession (COUNTED) nor gives TOUCHES NO LINK: <5+ words> or quoted NOT HELD',
+          : 'K-S3 RESPONSE neither counts the close concession (COUNTED) nor gives TOUCHES NO LINK: <5+ words> or quoted NOT HELD backed by all four layers ([L1] one primary KJV verse quoted verbatim, [L2] Hebrew/Greek word when at issue, [L3] distinct supporting KJV verse(s), and substantive [L4] inference footed on at least two shown lower layers)',
         silent: false,
         trial_skipped: false,
         response_line: activeLine,

@@ -23,6 +23,7 @@ import {
   buildEnforcerFollowupMessages,
   buildJudgeEnforcerMessages,
   buildRereadMessages,
+  CURE_RULE_GENERAL,
   REREAD_HEAD,
 } from '../prompts/panel_prompts.ts';
 
@@ -652,7 +653,32 @@ async function main(): Promise<void> {
     }
   });
 
-  console.log(`\n=== Phase 38 Wave AF v2 Suite: ${passed}/${passed} PASS ===`);
+  // 7. WALL-15570 F1: CURE_RULE_GENERAL names K-S3 TOUCHES NO LINK & NOT HELD; cure.ts K-S3 rejection names [L1]-[L4]
+  await runTest('7. WALL-15570 F1: CURE_RULE_GENERAL & cure.ts K-S3 rejection explicitly name four-layer proof for K-S3 TOUCHES NO LINK and NOT HELD', () => {
+    assert(
+      /FOUR-LAYER REWRITE PROOF[\s\S]*K-S3 TOUCHES NO LINK and NOT HELD answers/i.test(CURE_RULE_GENERAL),
+      `CURE_RULE_GENERAL missing K-S3 TOUCHES NO LINK and NOT HELD in FOUR-LAYER REWRITE PROOF`,
+    );
+    const ev = runCureEvaluate(
+      makeOutcome('chatgpt', 'DEFENDER | CR4 | "I concede X."', [
+        { rule: 'K-S3', link: 'DEFENDER CR4', line: 'DEFENDER | CR4 | "I concede X."', why: 'K-S3', status: 'OPEN', live: true },
+      ]),
+      'DEFENDER | CR4 | "I concede X." -- Keeping my judgment unchanged.',
+      { cure_trial_resend: false },
+      fix27.run27_rounds,
+      { kjvMap: kjv27 },
+    );
+    const g = ev.outcome.drv_items[0] as Record<string, unknown>;
+    assert(g && g.status === 'UNCURED', `Expected K-S3 UNCURED, got: ${JSON.stringify(g)}`);
+    const why = String(g.why || '');
+    assert(
+      /\[L1\]/.test(why) && /\[L2\]/.test(why) && /\[L3\]/.test(why) && /\[L4\]/.test(why),
+      `cure.ts K-S3 rejection reason MUST name all four layers ([L1]-[L4]), got: ${why}`,
+    );
+    console.log(`    F1 K-S3 why: ${why}`);
+  });
+
+  console.log(`\n=== Phase 38 Wave AF v3 Suite: ${passed}/${passed} PASS ===`);
 }
 
 main().catch(err => {
