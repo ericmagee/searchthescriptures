@@ -546,7 +546,7 @@ export function runCureEvaluate(
     // substantive four-layer proof when hydrated `kjvMap` and debate rounds are available.
     let rejectedByE4l = false;
     let e4lMatchedRawLine: string | null = null;
-    if (status === 'CURED' && opts?.kjvMap && cureRoundsText) {
+    if (opts?.kjvMap && cureRoundsText) {
       let effectiveResp = respLine;
       if (!effectiveResp && replyLines.length > 0) {
         const linkKey = String(it.link || it.pair || '').trim().toLowerCase();
@@ -581,8 +581,10 @@ export function runCureEvaluate(
             { verdict: 'DISAGREE', flaggedLine: String(it.line || '') },
           );
           if (!fl.ok) {
-            status = 'UNCURED';
-            why = `adverse Cure rewrite lacks substantive four-layer proof (E-4L): ${fl.reason}`;
+            if (status === 'CURED') {
+              status = 'UNCURED';
+              why = `adverse Cure rewrite lacks substantive four-layer proof (E-4L): ${fl.reason}`;
+            }
             rejectedByE4l = true;
             e4lMatchedRawLine = effectiveResp;
           }
@@ -600,20 +602,21 @@ export function runCureEvaluate(
   });
 
   // Apply structured CHANGE TO / RESTATED / CORRECTED rewrites from cure reply (`NEW-TS1-1`).
-  // Wave AA v2 (`WALL-15483 F1`) + Wave AC v3.1 (`DEF-WAC3-3`) + Wave AC v3.2 (`DEF-WAC32-1`):
-  // build `editableItems` directly from `graded` keeping ONLY cured, non-HELD, non-trial,
-  // non-E-4L-rejected items, and strip markdown-normalized blocked reply lines so NO `HELD`
-  // or `UNCURED` / unlayered adverse rewrite can EVER mutate `outcome.raw_text`!
+  // Wave AA v2 (`WALL-15483 F1`) + Wave AC v3.1 (`DEF-WAC3-3`) + Wave AC v3.3 (`WALL-15518 X1`):
+  // build `editableItems` directly from `graded` excluding ONLY `HELD`, `trial_skipped`,
+  // `e4l_rejected`, and uncured `K-CON` items (preserving exact live `d385479` editability for
+  // non-`K-CON`, non-`HELD`, non-`e4l_rejected` items) and strip markdown-normalized blocked lines.
   const normMdLine = (s: string): string => s.replace(/[*_`]+/g, '').trim();
   const blockedRespLines = new Set<string>();
   const editableItems: typeof graded = [];
   for (const g of graded) {
     const rec = g as { e4l_rejected?: boolean; e4l_matched_line?: string | null };
+    const isKcon = String(g?.rule || '').toUpperCase() === 'K-CON';
     const eligible =
       !isHeldCureItem(g) &&
       !g.trial_skipped &&
-      g.status === 'CURED' &&
-      !rec.e4l_rejected;
+      !rec.e4l_rejected &&
+      (!isKcon || g.status === 'CURED');
     if (eligible) {
       editableItems.push(g);
     } else {

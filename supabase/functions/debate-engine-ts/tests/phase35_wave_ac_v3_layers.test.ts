@@ -1446,15 +1446,16 @@ async function main(): Promise<void> {
     } as unknown as JudgeSeatOutcome;
     const proof2bRes = runCureEvaluate(
       trialOffsetOutcome,
-      '**CHANGE TO: DEFENSE STANDING: NOT SELF-SUPPORTED -- Bare assertion without verses.**',
+      '**CHANGE TO: DEFENSE STANDING: PROP-DEPENDENT -- Bare assertion without verses.**',
       { cure_trial_resend: false },
       fixture.rounds,
       { kjvMap: run24KjvMap },
     );
     assert(
       proof2bRes.outcome.raw_text.includes('DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All premises spared.') &&
-        !proof2bRes.outcome.raw_text.includes('NOT SELF-SUPPORTED') &&
-        proof2bRes.outcome.drv_items[1]?.status === 'UNCURED',
+        !proof2bRes.outcome.raw_text.includes('PROP-DEPENDENT') &&
+        proof2bRes.outcome.drv_items[1]?.status === 'UNCURED' &&
+        Boolean((proof2bRes.outcome.drv_items[1] as { e4l_rejected?: boolean })?.e4l_rejected),
       `DEF-WAC32-1 Proof 2b: K-ML trial offset + bold unlayered K-G7 must NEVER mutate raw_text; got raw=${proof2bRes.outcome.raw_text}`,
     );
 
@@ -1493,6 +1494,36 @@ async function main(): Promise<void> {
     assert(
       !proof3Res.outcome.raw_text.includes('RETRACTED --'),
       `DEF-WAC32-1 Proof 3: HELD non-tally item must NOT enable hasNonTallyLive retraction on K-TALLY-only Cure; got raw=${proof3Res.outcome.raw_text}`,
+    );
+
+    // Proof 4 (`WALL-15518 X1`): non-K-CON, non-HELD, non-e4l_rejected item graded UNCURED for a non-E-4L reason
+    // (e.g. non-adverse K-F rewrite missing PRESSED/FORCED fields) REMAINS editable per exact live d385479 parity!
+    const x1Outcome = {
+      ...makeCureOutcome('sol', 'panel'),
+      raw_text: heldMixRaw,
+      drv_items: [
+        {
+          rule: 'K-F',
+          link: 'D2 vs C2',
+          line: 'D2 vs C2: DEFENDER LINK BROKEN -- Original broken line.',
+          why: 'missing witness',
+          live: true,
+          four_layer_ok: true,
+        },
+      ],
+    } as unknown as JudgeSeatOutcome;
+    const proof4Res = runCureEvaluate(
+      x1Outcome,
+      'CHANGE TO: D2 vs C2: DEFENDER LINK HELD -- Benign non-adverse revision without PRESSED/FORCED fields.',
+      { cure_trial_resend: false },
+      fixture.rounds,
+      { kjvMap: run24KjvMap },
+    );
+    assert(
+      proof4Res.outcome.drv_items[0]?.status === 'UNCURED' &&
+        !(proof4Res.outcome.drv_items[0] as { e4l_rejected?: boolean })?.e4l_rejected &&
+        proof4Res.outcome.raw_text.includes('D2 vs C2: DEFENDER LINK HELD -- Benign non-adverse revision without PRESSED/FORCED fields.'),
+      `WALL-15518 X1 Proof 4: non-K-CON non-HELD non-e4l_rejected UNCURED item must remain editable; got status=${proof4Res.outcome.drv_items[0]?.status} raw=${proof4Res.outcome.raw_text}`,
     );
   });
 
