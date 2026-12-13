@@ -122,8 +122,9 @@ async function main(): Promise<void> {
   const judgeAllText = judgeMsgs.map(m => m.content).join('\n');
   const dgLeak = judgeAllText.match(/\bDG-\d+\b|kb_sights|kb_conclusions|open_tensions|guard_served_sets/gi) || [];
   check(
-    'P6-1a Wave R v0.27.0 PANEL_METHOD_TOP, PANEL_JUDGE_SYS_BASE, POSTURE_PART2, and 17 Commitments loaded',
-    PANEL_METHOD_TOP.length === 2658 &&
+    'P6-1a Wave AG v0.43.0 PANEL_METHOD_TOP, PANEL_JUDGE_SYS_BASE, POSTURE_PART2, and 17 Commitments loaded',
+    PANEL_METHOD_TOP.length >= 2658 &&
+      PANEL_METHOD_TOP.includes('suspend all outside training knowledge') &&
       PANEL_JUDGE_SYS_BASE.length > 45000 &&
       POSTURE_PART2.length === 19807 &&
       POSTURE_HEADS.length === 17,

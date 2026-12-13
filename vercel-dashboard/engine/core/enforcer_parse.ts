@@ -334,19 +334,31 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
   const hits = allHits.filter(isBlockLayerTag);
   const hasQuotedSpan = (seg: string): boolean =>
     /["\u201c][^"\u201c\u201d]{3,}["\u201d]/.test(seg);
-  // Wave AE v3 (`BUG-TS26-1`, `WALL-15548` Item 4): terminate `[L1]`, `[L2]`, and `[L3]` at BOTH
-  // Commitment 13 structured field delimiters (`-- MEETS:`, `-- WHY IT FAILS:`, `-- MEANS:`,
-  // `-- ANSWER:`, `-- POINT:`, `-- GROUND:`, `-- FROM:`, `-- DECIDES`, or `||`) AND single pipe
-  // `|` (the engine `[ans.to, ans.why].join(' | ')` joiner) so debater prose quotes inside
-  // `-- MEETS:` or post-pipe `ans.why` never bleed into `[L1]`/`[L2]`/`[L3]` verification.
+  // Wave AE v3 (`BUG-TS26-1`, `WALL-15548` Item 4) + Wave AG (`#3237` `qwen4max 84153`): terminate
+  // `[L1]`, `[L2]`, and `[L3]` at Commitment 13 structured field delimiters (`-- MEETS:`,
+  // `-- WHY IT FAILS:`, `-- MEANS:`, `-- ANSWER:`, `-- POINT:`, `-- GROUND:`, `-- FROM:`,
+  // `-- DECIDES`, `||`), debater round-citation clauses (`defender [CR3]`, `challenger [DR3]`),
+  // AND single pipe `|` so debater prose quotes never bleed into `[L1]`/`[L2]`/`[L3]` verification.
   // Negative lookbehind `(?<!:)` preserves Strong's `:--` gloss delimiters.
   const c13FieldStopRe =
-    /(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*(?:MEETS|WHY\s+IT\s+FAILS|MEANS|ANSWER|POINT|GROUND|FROM)\s*:|(?<!:)\s+(?:--|\u2014|\u2013)\s*DECIDES\b|\|\|)/i;
+    /(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*(?:MEETS|WHY\s+IT\s+FAILS|MEANS|ANSWER|POINT|GROUND|FROM)\s*:|(?<!:)\s+(?:--|\u2014|\u2013)\s*DECIDES\b|\|\||(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*|\s+)\b(?:defender|challenger)\s+\[(?:CR|DR)[1-4]\])/i;
   let leadingL4: string | null = null;
   const l4Blocks: string[] = [];
   for (let i = 0; i < hits.length; i++) {
     const h = hits[i];
     let stop = i + 1 < hits.length ? hits[i + 1].start : s.length;
+    if (h.n === 1) {
+      // Wave AG (`#3237` `opus 84418`/`84426`): ALWAYS stop `[L1]` at ANY subsequent `[L2]`/`[L3]`/`[L4]`
+      // tag (even an inline unquoted `read with [L3] Luke 2:4.`) unless preceded by a missing/lacks negation.
+      const nextRawTag = allHits.find(
+        x =>
+          x.start >= h.end &&
+          x.start < stop &&
+          x.n >= 2 &&
+          !/\b(?:missing|lacks?|absent|no|without|requires?)\s*$/i.test(s.slice(h.end, x.start)),
+      );
+      if (nextRawTag) stop = nextRawTag.start;
+    }
     if (h.n === 1 || h.n === 2 || h.n === 3) {
       const fieldMatch = c13FieldStopRe.exec(s.slice(h.end, stop));
       if (fieldMatch && h.end + fieldMatch.index < stop) {

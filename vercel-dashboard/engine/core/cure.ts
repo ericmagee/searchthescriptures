@@ -318,33 +318,80 @@ const B7_POST_EXCLUDE_B_RE = new RegExp(
 );
 
 const B7_PRE_EXCLUDE_RE = new RegExp(
-  `\\b(?:not(?:\\s+(?:on|from|because\\s+of|over|counting|counted\\s+on|relying\\s+on))?|rather\\s+than(?:\\s+(?:on|from))?|instead\\s+of(?:\\s+(?:on|from))?|apart\\s+from|excluding|without\\s+(?:counting|relying\\s+on)|spared\\s+on)\\s+${B7_REF_LIST_PAT}`,
+  `\\b(?:not(?:\\s+(?:on|from|because\\s+of|over|counting|counted\\s+on|relying\\s+on))?|rather\\s+than(?:\\s+(?:on|from))?|instead\\s+of(?:\\s+(?:on|from))?|apart\\s+from|excluding|without\\s+(?:counting|relying\\s+on)|spared\\s+on)\\s+(?:the\\s+)?${B7_REF_LIST_PAT}`,
   'gi',
 );
 
+// Wave AG (`#3237` `opus 84432 G8` pkgEB7): strip factual `-- ROWS GIVE: ...` card clauses
+// (preserving quoted text inside the clause and stopping cleanly at sentence period or delimiter)
+// so descriptive factual card verses are never misread as counted UNEXHIBITED press refs.
+const B7_ROWS_GIVE_RE =
+  /(?:^|(?:--|\u2014|\u2013|;)\s*)ROWS\s+GIVE\s*:\s*(?:"[^"\n]*"|[^.\n|])*(?:\.(?=\s|$)|(?=\s*(?:--|\u2014|\u2013|\||$)))/gi;
+
+const B7_CONCESSIVE_MEETS_RE =
+  /,?\s*\b(?:while|whereas|although|though)\b(?![^.;\n\u2014\u2013]*\b(?:not|never|no|misses|fails|unanswered)\b)[^.;\n\u2014\u2013]*?\b(?:meet|meets|answered|stands?)\b[^.;\n\u2014\u2013]*/gi;
+
+function collectB7ExcludedRefs(norm: string): Set<string> {
+  const excluded = new Set<string>();
+  const scan = (re: RegExp) => {
+    const r = new RegExp(re.source, re.flags);
+    for (const m of norm.matchAll(r)) {
+      for (const ref of b7Refs(m[0])) {
+        excluded.add(ref);
+      }
+    }
+  };
+  scan(B7_CONCESSIVE_MEETS_RE);
+  scan(B7_POST_EXCLUDE_A_RE);
+  scan(B7_POST_EXCLUDE_B_RE);
+  scan(B7_PRE_EXCLUDE_RE);
+  return excluded;
+}
+
 /**
- * Matches live Rev 41 `LIB[2493]` `segClean` / `gRefs` + NEW-TS2-2 post-verse exclusion fix:
- * strips concessive `while/whereas/although/though ... meets/answered/stands` clauses,
- * pre-verse negative qualifiers (`not/rather than/instead of/apart from <ref>`), and
- * post-verse exclusion clauses (`Acts 1:8 answered, not counted`,
- * `Acts 1:8 is answered and is no part of this count`,
- * `Luke 2:27 and Luke 2:33 answered, not counted`) before extracting counted verse refs.
+ * Matches live Rev 41 `LIB[2493]` `segClean` / `gRefs` + NEW-TS2-2 post-verse exclusion fix
+ * + Wave AG (`opus 84432`) optional `the` in `B7_PRE_EXCLUDE_RE` and scoped `ROWS GIVE:` card
+ * strip: strips concessive `while/whereas/although/though ... meets/answered/stands` clauses,
+ * pre-verse negative qualifiers (`not on [the] <ref>`), post-verse exclusion clauses, and
+ * descriptive `ROWS GIVE: ...` factual card clauses whenever another counted verse or an
+ * explicit exclusion of a `ROWS GIVE:` verse is present (preserving Run 44109/45137 `C|5`
+ * parity where `ROWS GIVE:` holds the sole counted ref with no exclusion).
  */
 export function b7SegClean(s: unknown): string {
-  return String(s || '')
+  const norm = String(s || '')
     .replace(/\\+"/g, '"')
-    .replace(/[*_`]+/g, '')
-    .replace(
-      /,?\s*\b(?:while|whereas|although|though)\b(?![^.;\n\u2014\u2013]*\b(?:not|never|no|misses|fails|unanswered)\b)[^.;\n\u2014\u2013]*?\b(?:meet|meets|answered|stands?)\b[^.;\n\u2014\u2013]*/gi,
-      '',
-    )
+    .replace(/[*_`]+/g, '');
+  const excluded = collectB7ExcludedRefs(norm);
+  let out = norm
+    .replace(B7_CONCESSIVE_MEETS_RE, '')
     .replace(B7_POST_EXCLUDE_A_RE, '')
     .replace(B7_POST_EXCLUDE_B_RE, '')
     .replace(B7_PRE_EXCLUDE_RE, '');
+  if (B7_ROWS_GIVE_RE.test(out)) {
+    B7_ROWS_GIVE_RE.lastIndex = 0;
+    const rowsGiveRefs = new Set<string>();
+    const rgRe = new RegExp(B7_ROWS_GIVE_RE.source, B7_ROWS_GIVE_RE.flags);
+    for (const m of out.matchAll(rgRe)) {
+      for (const ref of b7Refs(m[0])) rowsGiveRefs.add(ref);
+    }
+    const excludesRowsGiveRef = [...rowsGiveRefs].some(ref => excluded.has(ref));
+    if (excludesRowsGiveRef) {
+      out = out.replace(B7_ROWS_GIVE_RE, ' ');
+    }
+  }
+  return out;
 }
 
 export function b7GRefs(s: unknown): Set<string> {
-  return b7Refs(b7SegClean(s));
+  const norm = String(s || '')
+    .replace(/\\+"/g, '"')
+    .replace(/[*_`]+/g, '');
+  const excluded = collectB7ExcludedRefs(norm);
+  const refs = b7Refs(b7SegClean(norm));
+  for (const ex of excluded) {
+    refs.delete(ex);
+  }
+  return refs;
 }
 
 /**

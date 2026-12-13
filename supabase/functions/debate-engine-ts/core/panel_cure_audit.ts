@@ -2271,6 +2271,10 @@ const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = [
   /\b(?:do(?:es)?\s+not|did\s+not)\s+(?:break|overturn)\b/i,
   /\b(?:do(?:es)?\s+not|did\s+not)\s+make\b[^.;]{1,80}\b(?:contradict|necessary|incompatible)\b/i,
   /\bshows?\s+no\s+(?:textual\s+)?(?:conflict|contradiction|exclusion|break)\b/i,
+  // Wave AG (`WALL-15587` Item 3 `sol 1450 84156`): close `"leaves-room"` synonym bypasses
+  // ("establish a substantial alternative rather than a demonstrated exclusion").
+  /\b(?:substantial|viable|plausible)\s+alternative\s+rather\s+than\s+(?:a\s+)?(?:demonstrated|proven|textual)\s+exclusion\b/i,
+  /\brather\s+than\s+(?:a\s+)?(?:demonstrated|proven|textual)\s+exclusion\b/i,
   /\b(?:none\s+of\s+[^.;]{1,40}\s+follows?|does\s+not\s+follow|do\s+not\s+follow|cannot\s+stand\s+because)\b/i,
   /\b(?:no\s+(?:single\s+)?verse\s+states|the\s+text\s+nowhere\s+narrates|no\s+witness'?s?\s+own\s+words\s+state|leaves?\s+(?:it|the\s+point|this)\s+(?:disputed|open|unsettled))\b/i,
   // Wave AF (`WALL-15564` N1 + `WALL-15568` both-readings / B3 judge-line parity, 100% topic-neutral):
@@ -2374,6 +2378,8 @@ function l4NormAscii(s: string): string {
 
 function l4StemWord(w: string): string {
   let s = w.toLowerCase().replace(/'s$/i, '');
+  if (s === 'women') return 'woman';
+  if (s === 'children') return 'child';
   if (s.length <= 4) return s;
   if (s.endsWith('hood') && s.length > 7) s = s.slice(0, -4);
   else if (s.endsWith('ness') && s.length > 7) s = s.slice(0, -4);
@@ -2442,18 +2448,69 @@ function l4NormRefKeys(bookRaw: string, chRaw: string, vStartRaw: string, vEndRa
   return out;
 }
 
+// Wave AG (`#3237` `qwen4max 84155 G2`): escape-aware per-`|`-segment quote scanner so JSON-style
+// `\"` inner quotes never invert quote parity, quotes NEVER cross `|` segment joiners, and inverted
+// parity garbage spans starting with `),`/`)`/`]`/`;` or containing `[CRn]`/`[DRn]`/`|` are dropped.
 function l4ExtractQuotesWithSpans(text: string): Array<{ text: string; start: number; end: number }> {
   const s = l4NormQuoteChars(text);
   const out: Array<{ text: string; start: number; end: number }> = [];
-  for (const m of s.matchAll(/"([^"\n]{2,}?)"/g)) {
-    out.push({ text: m[1].trim(), start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
-  }
-  for (const m of s.matchAll(/(?<![A-Za-z])'([^'\n]{2,}?)'(?![A-Za-z])/g)) {
-    const start = m.index ?? 0;
-    const end = start + m[0].length;
-    if (!out.some(q => start >= q.start && end <= q.end)) {
-      out.push({ text: m[1].trim(), start, end });
+  const isGarbageSpan = (raw: string): boolean =>
+    /^\s*[),\]\;]/.test(raw) || /\|/.test(raw) || /\[(?:CR|DR)[1-4]\]/i.test(raw);
+  let segStart = 0;
+  while (segStart <= s.length) {
+    const nextPipe = s.indexOf('|', segStart);
+    const segEnd = nextPipe === -1 ? s.length : nextPipe;
+    const segOut: Array<{ text: string; start: number; end: number }> = [];
+    // Escape-aware double-quote scan inside `[segStart, segEnd)`
+    let i = segStart;
+    while (i < segEnd) {
+      if (s[i] === '\\' && i + 1 < segEnd && s[i + 1] === '"') {
+        i += 2;
+        continue;
+      }
+      if (s[i] === '"') {
+        const open = i;
+        let j = i + 1;
+        let closed = -1;
+        while (j < segEnd && s[j] !== '\n') {
+          if (s[j] === '\\' && j + 1 < segEnd && s[j + 1] === '"') {
+            j += 2;
+            continue;
+          }
+          if (s[j] === '"') {
+            closed = j;
+            break;
+          }
+          j++;
+        }
+        if (closed !== -1) {
+          const inner = s.slice(open + 1, closed).replace(/\\"/g, '"').trim();
+          if (inner.length >= 2 && !isGarbageSpan(inner)) {
+            segOut.push({ text: inner, start: open, end: closed + 1 });
+          }
+          i = closed + 1;
+          continue;
+        }
+        // Wave AG (`DEF-WAG-3`): unclosed `"` ends at `\n` or `segEnd`; resume scanning
+        // subsequent lines in the same `|` segment so an unclosed quote never blinds `K1`.
+        i = j < segEnd && s[j] === '\n' ? j + 1 : segEnd;
+        continue;
+      }
+      i++;
     }
+    // Single-quote scan inside `[segStart, segEnd)` excluding spans nested inside double quotes
+    const segSlice = s.slice(segStart, segEnd);
+    for (const m of segSlice.matchAll(/(?<![A-Za-z])'([^'\n]{2,}?)'(?![A-Za-z])/g)) {
+      const start = segStart + (m.index ?? 0);
+      const end = start + m[0].length;
+      const inner = m[1].trim();
+      if (!isGarbageSpan(inner) && !segOut.some(q => start >= q.start && end <= q.end)) {
+        segOut.push({ text: inner, start, end });
+      }
+    }
+    out.push(...segOut);
+    if (nextPipe === -1) break;
+    segStart = nextPipe + 1;
   }
   out.sort((a, b) => a.start - b.start);
   return out;
@@ -2729,10 +2786,15 @@ const L4_K1_PREV_ATTRIB_RE =
 const L4_K1_DIRECT_LEX_GLOSS_RE =
   /(?:\b[GH]\d{1,5}\b|\b(?:gloss|lexicon|margin|strong(?:'s)?)\b)[^"'\n]{0,20}$/i;
 
+const L4_K1_META_NEGATION_QUOTE_RE =
+  /^does\s+not\s+(?:name|state|say|mention|exclude|establish|give|show|require)\b/i;
+
 /**
- * Wave AF (`WALL-15564` K1; hardened v2 `DEF-WAF1-2`): verifies EVERY quote inside `[L4]` that
- * is directly bound to a named canonical verse reference stands verbatim in that named verse's
- * KJV text (`kjvMap`). Fails closed when `kjvMap` is absent or lacks the named verse.
+ * Wave AF (`WALL-15564` K1; hardened v2 `DEF-WAF1-2` + Wave AG `#3237`/`DEF-WAG-2` `84155`/`83737`):
+ * verifies EVERY quote inside `[L4]` that is directly bound to a named canonical verse reference
+ * stands verbatim in that named verse's KJV text (`kjvMap`). Fails closed when `kjvMap` is absent
+ * or lacks the named verse. Never binds on empty `between === ""` (closing quote touching ref) or
+ * meta-negation predicate quotes (`"does not name ..."`) separated only by whitespace.
  */
 export function verifyL4RefBoundQuotesAgainstKjv(
   l4Text: string,
@@ -2761,7 +2823,7 @@ export function verifyL4RefBoundQuotesAgainstKjv(
     let ownerRef: (typeof refs)[number] | null = null;
     if (nextRef && nextRef.start <= nextQStart && nextRef.start - q.end <= 30) {
       const between = s.slice(q.end, nextRef.start);
-      if (L4_K1_NEXT_ATTRIB_RE.test(between)) {
+      if (between.length > 0 && L4_K1_NEXT_ATTRIB_RE.test(between)) {
         ownerRef = nextRef;
       }
     }
@@ -2769,10 +2831,14 @@ export function verifyL4RefBoundQuotesAgainstKjv(
       const between = s.slice(prevRef.end, q.start);
       const isDirectLexGloss =
         L4_K1_DIRECT_LEX_GLOSS_RE.test(between) && !L4_K1_ATTR_VERB_RE.test(between);
+      const isPureSpaceMetaNegation =
+        /^\s+$/.test(between) && L4_K1_META_NEGATION_QUOTE_RE.test(q.text.trim());
       if (
+        between.length > 0 &&
         !/[.;|]/.test(between) &&
         !/\[(?:CR|DR)[1-4]\]/i.test(between) &&
         !isDirectLexGloss &&
+        !isPureSpaceMetaNegation &&
         L4_K1_PREV_ATTRIB_RE.test(between)
       ) {
         ownerRef = prevRef;
@@ -3013,6 +3079,17 @@ export function checkL4TwoLayerFooting(
     if (l4HasVerbatimMultiWordPhrase(l4Norm, l3Quotes)) {
       l3Linked = true;
       linkedLayers.push('[L3]');
+    }
+  } else if (linkedLayers.length === 0 && l1Seg.trim() && l3Segs.length > 0) {
+    // Wave AG (`#3237` `opus 84430 G6`): when `[L1]` and `[L3]` are both genuinely quoted layers
+    // sharing `>= 2` KJV content stems that `[L4]` ALSO draws on (measured on `l4NoRefs` after
+    // stripping all verse refs/book names so bare-ref `F4` and single-word `DEF-WAE4-1` NEVER pass),
+    // credit shared-anchor footing across `[L1]` and `[L3]`.
+    const sharedUsedInL4 = [...l1Stems].filter(st => l3Stems.has(st) && l4Stems.has(st));
+    if (l1Quotes.length > 0 && l3Quotes.length > 0 && sharedUsedInL4.length >= 2) {
+      l1Linked = true;
+      l3Linked = true;
+      linkedLayers.push('[L1]', '[L3]');
     }
   }
 
@@ -3334,7 +3411,7 @@ function layGMap(text: string): Record<string, string> {
   return G;
 }
 
-function layRulCards(text: string, side: string): string[] {
+export function layRulCards(text: string, side: string): string[] {
   const L = String(text || '').replace(/\\n/g, '\n').replace(/\\"/g, '"').split('\n');
   const out: string[] = [];
   let cur: string | null = null;
@@ -3354,8 +3431,55 @@ function layRulCards(text: string, side: string): string[] {
   }
   if (cur) out.push(cur);
   return out.filter(
-    c => /\bUNEXHIBITED\b/i.test(c) && (side === 'CHALLENGER' ? /CHALLENGER/i.test(c) : !/CHALLENGER/i.test(c)),
+    c =>
+      /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(c) &&
+      (side === 'CHALLENGER' ? /CHALLENGER/i.test(c) : !/CHALLENGER/i.test(c)),
   );
+}
+
+/**
+ * Wave AG (`WALL-15572` / `W4 N1`): extracts ALL `RULING -- ...` premise cards for `side`
+ * (`UNEXHIBITED`, `CONCEDED`, and `SPARED`) so `E-PREM` Send-Back/Gate `KEEP` checks evaluate the
+ * `CONCEDED LINKS:` summary line joined with its supporting `RULING` cards.
+ */
+export function layAllRulCards(text: string, side: string): string[] {
+  const L = String(text || '').replace(/\\n/g, '\n').replace(/\\"/g, '"').split('\n');
+  const out: string[] = [];
+  let cur: string | null = null;
+  for (const r of L) {
+    const t = r.replace(/[*_`]+/g, '').trim();
+    if (/^RULING\s*(?:--|:)/i.test(t)) {
+      if (cur) out.push(cur);
+      cur = t;
+    } else if (cur) {
+      if (!t || /^\[?(?:COLLISION|KEYSTONE|RESULT|CHALLENGER|DEFENDER)\b/i.test(t)) {
+        out.push(cur);
+        cur = null;
+      } else {
+        cur += ' ' + t;
+      }
+    }
+  }
+  if (cur) out.push(cur);
+  return out.filter(
+    c =>
+      /\b(?:UNEXHIBITED|CONCEDED|SPARED|PREMISE)\b/i.test(c) &&
+      (side === 'CHALLENGER' ? /CHALLENGER/i.test(c) : !/CHALLENGER/i.test(c)),
+  );
+}
+
+/**
+ * Wave AG (`#3237` / `#3239` Item 4): recognizes a PURE `CONCEDED (stated)` record-citation line
+ * quoting a verbatim `[CRn]`/`[DRn]` concession string with ZERO `UNEXHIBITED` or `SPARED`
+ * substantive reasoning rulings on the line. Never exempts `UNEXHIBITED` or `SPARED` rulings.
+ */
+export function isPureStatedConcessionLine(line: string, why = ''): boolean {
+  const s = String(line || '').replace(/[*_`]+/g, '').trim();
+  if (!/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(s)) return false;
+  if (!/\bCONCEDED\s*\(\s*stated\s*\)/i.test(s)) return false;
+  if (/\b(?:UNEXHIBITED|SPARED|VOID)\b/i.test(s)) return false;
+  const combined = `${s} ${String(why || '')}`;
+  return /\[(?:CR|DR)[1-4]\]/i.test(combined) && /["\u201c][^"\u201c\u201d]{6,}["\u201d]/.test(combined);
 }
 
 function layRun6(line: string, txt: string): string | null {
@@ -3586,9 +3710,14 @@ export function scanPkgLayFourLayerProof(
       continue;
     }
 
-    // 4. ADVERSE-PREM (CONCEDED LINKS / CHALLENGER CONCEDED LINKS with UNEXHIBITED)
+    // 4. ADVERSE-PREM (CONCEDED LINKS / CHALLENGER CONCEDED LINKS with UNEXHIBITED or CONCEDED > 0; WALL-15572)
     const cm = lc.match(/^(?:(DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:(.*)$/i);
-    if (cm && /\bUNEXHIBITED\b/i.test(cm[2])) {
+    if (
+      cm &&
+      !/^\s*0\b/.test(cm[2].trim()) &&
+      /\b(?:UNEXHIBITED|CONCEDED)\b/i.test(cm[2]) &&
+      !isPureStatedConcessionLine(lc)
+    ) {
       const sd: 'DEFENDER' | 'CHALLENGER' = cm[1] && /^CHALLENGER$/i.test(cm[1]) ? 'CHALLENGER' : 'DEFENDER';
       const cards = layRulCards(judgeText, sd);
       const r4 = layLyr4(lc + (cards.length ? ' | ' + cards.join(' | ') : ''), kjvMap, false, G);
@@ -3599,13 +3728,13 @@ export function scanPkgLayFourLayerProof(
           side: sd,
           link: `${sd} CONCEDED LINKS`,
           line: l,
-          why: `an UNEXHIBITED count missing required layer(s): ${r4.why} (Commitment 13, K-LYR)`,
+          why: `an UNEXHIBITED/CONCEDED count missing required layer(s): ${r4.why} (Commitment 13, K-LYR)`,
         });
       }
       continue;
     }
 
-    // 5. KEYSTONE & RESULT (adverse -> full 4-layer + collision label; non-adverse -> counted [L1] + collision label)
+    // 5. KEYSTONE & RESULT (symmetric full 4-layer proof + collision label in BOTH directions, Wave AF B3 / WALL-15572)
     const kM = lc.match(/^KEYSTONE\s*:\s*(D\d+)\b/i);
     const isR = /^RESULT\s*:/i.test(lc);
     if (!kM && !isR) continue;

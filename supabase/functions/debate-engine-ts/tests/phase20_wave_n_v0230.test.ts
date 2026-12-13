@@ -645,7 +645,9 @@ test('WN-6 (BUG-TS12-6 B3): buildSynthesisG3, buildSynthesisUserPrompt, and stag
   assert.ok(synDef.includes('[CR3] [DEFENDER R3 -- LINK ROUND (defender cite-or-concede & defender MEANS presses answered in [DR3])]'));
   assert.ok(!/[\u2014\u2013]/.test(synDef), 'Synthesis prompt must have 0 em/en dashes');
 
-  // Verify stageSynthesis passes oracleSide from cp.request.*.profile into buildSynthesisUserPrompt
+  // Wave AG (`Item 12` / `B1`): stageSynthesis now uses strictly agnostic MEMBER_SYNTHESIS_SYS +
+  // buildMemberSynthesisUserPrompt (ZERO drift guards / corpus sights / oracle-side leaks)
+  let capturedSysPrompt = '';
   let capturedUserPrompt = '';
   const cp: DebateCheckpoint = {
     ...createInitialCheckpoint({
@@ -668,13 +670,17 @@ test('WN-6 (BUG-TS12-6 B3): buildSynthesisG3, buildSynthesisUserPrompt, and stag
   const { transports } = createMockTransports({});
   const origCall = transports.llm.call.bind(transports.llm);
   transports.llm.call = async req => {
+    capturedSysPrompt = String(req.messages?.[0]?.content || '');
     capturedUserPrompt = String(req.messages?.[1]?.content || '');
     return origCall(req);
   };
   await stageSynthesis(cp, transports);
   assert.ok(
-    capturedUserPrompt.includes('3. Drift guard violations by the DEFENDER only:'),
-    'stageSynthesis must forward oracleSide=defender to buildSynthesisUserPrompt',
+    capturedUserPrompt.includes('DEBATE COMPLETE -- MEMBER FOUR-LAYER SYNTHESIS') &&
+      capturedUserPrompt.includes('## 1. How to Read This Debate (The Four-Layer Method)') &&
+      !capturedUserPrompt.includes('3. Drift guard violations by the DEFENDER only:') &&
+      !/\bDG-\d+\b/.test(capturedSysPrompt + capturedUserPrompt),
+    'stageSynthesis must emit strictly agnostic Four-Layer Member Synthesis with 0 drift-guard/corpus leaks',
   );
 });
 

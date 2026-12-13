@@ -24,10 +24,12 @@ export type StageId =
   | 'ROUND_D2B'
   | 'ROUND_C2'
   | 'ROUND_C2B'
+  | 'MID_DEBATE_GRANTS_R2'
   | 'ROUND_D3'
   | 'ROUND_D3B'
   | 'ROUND_C3'
   | 'ROUND_C3B'
+  | 'MID_DEBATE_GRANTS_R3'
   | 'ROUND_D4'
   | 'ROUND_D4B'
   | 'ROUND_C4'
@@ -205,6 +207,28 @@ export interface RoundRecord {
   pin_check?: unknown;
   c3g_retried?: boolean;
   c4g_retried?: boolean;
+}
+
+export interface MidDebateGrantEntry {
+  side: 'DEFENDER' | 'CHALLENGER';
+  round: string;
+  kind: 'GRANT' | 'CONCESSION' | 'NARROWING' | 'WITHDRAWAL' | 'REASSERTION';
+  quote: string;
+  detail?: string;
+}
+
+export interface MidDebateGrantsStageResult {
+  seat: string;
+  model: string;
+  entries: MidDebateGrantEntry[];
+  raw_text: string;
+  skipped?: boolean;
+  error?: string | null;
+}
+
+export interface MidDebateGrantsCheckpoint {
+  after_r2?: MidDebateGrantsStageResult | null;
+  after_r3?: MidDebateGrantsStageResult | null;
 }
 
 export interface PendingRoundRetry {
@@ -444,6 +468,8 @@ export interface DebateCheckpoint {
   pending_round_retry?: PendingRoundRetry | null;
   verse_sheets: Record<string, Array<{ book: string; chapter: number; verse: number; text: string }>>;
   l2_sheets?: Record<string, string>;
+  /** Wave AG (`Item 9`): Amazon Ergo 1.0 transcript-only mid-debate grants/withdrawals backfill after R2 & R3. */
+  mid_debate_grants?: MidDebateGrantsCheckpoint | null;
   synthesis: string | null;
   grounding_summary: {
     citations_found: number;

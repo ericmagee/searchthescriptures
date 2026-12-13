@@ -497,7 +497,7 @@ async function runTests(): Promise<void> {
     const solPostGate = runRereadAndGate(
       solStart,
       sbItems,
-      'SENDBACK: S1 || KEEP || Keeping updated 5 conceded premises.',
+      'SENDBACK: S1 || KEEP || [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690) | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Because Romans 1:3 ("seed of David", G4690) and 2 Samuel 7:12 ("set up thy seed after thee") stand unanswered by five unexhibited challenger premises, the five counted premises remain kept.',
       'GATE: G1 || CHANGE TO: CHALLENGE STANDING: COLLAPSED -- L=6 c=5 -- Premises 2-6 are unexhibited (5 of 6) -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690) | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Because "seed of David" (G4690) and "set up thy seed after thee" establish the Davidic seed chain while five challenger premises remain unexhibited, challenge standing is COLLAPSED. || Updated standing to match count 5.',
       [],
       'ODV1-test',

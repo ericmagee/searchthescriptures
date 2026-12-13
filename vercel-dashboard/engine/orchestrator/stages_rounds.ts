@@ -49,21 +49,27 @@ import {
 } from '../core/round_audit.ts';
 import { runAssumeCheckBuild } from '../handlers/assume_check_build.ts';
 import {
+  auditMemberSynthesisLeaks,
   buildCloseEnforcerMessages,
   buildInitSystemPrompts,
+  buildMemberSynthesisUserPrompt,
+  buildMidDebateGrantsMessages,
   buildRoundUserPrompt,
-  buildSynthesisUserPrompt,
   closeEnforcerLayoutForSeat,
   formatArsenalBlocks,
   formatL2Sheet,
   formatVerseSheet,
+  MEMBER_SYNTHESIS_SYS,
   type CloseEnforcerCandidate,
 } from '../prompts/intake_prompts.ts';
 import { JUDGE_ENFORCER_SYS } from '../prompts/panel_prompts.ts';
 import { toCallCostEntry } from './transports.ts';
 import type {
+  CallCostEntry,
   DebateCheckpoint,
   EnforcerLogEntry,
+  MidDebateGrantEntry,
+  MidDebateGrantsCheckpoint,
   OrchestratorTransports,
   PendingRoundRetry,
   RoundKey,
@@ -83,9 +89,9 @@ const ROUND_SPECS: ReadonlyArray<{
   { key: 'D1', mapKey: 'CR1', side: 'defender', hasGateB: false, nextStage: 'ROUND_C1' },
   { key: 'C1', mapKey: 'DR1', side: 'challenger', hasGateB: true, nextStage: 'ROUND_D2' },
   { key: 'D2', mapKey: 'CR2', side: 'defender', hasGateB: true, nextStage: 'ROUND_C2' },
-  { key: 'C2', mapKey: 'DR2', side: 'challenger', hasGateB: true, nextStage: 'ROUND_D3' },
+  { key: 'C2', mapKey: 'DR2', side: 'challenger', hasGateB: true, nextStage: 'MID_DEBATE_GRANTS_R2' },
   { key: 'D3', mapKey: 'CR3', side: 'defender', hasGateB: true, nextStage: 'ROUND_C3' },
-  { key: 'C3', mapKey: 'DR3', side: 'challenger', hasGateB: true, nextStage: 'ROUND_D4' },
+  { key: 'C3', mapKey: 'DR3', side: 'challenger', hasGateB: true, nextStage: 'MID_DEBATE_GRANTS_R3' },
   { key: 'D4', mapKey: 'CR4', side: 'defender', hasGateB: true, nextStage: 'ROUND_C4' },
   { key: 'C4', mapKey: 'DR4', side: 'challenger', hasGateB: true, nextStage: 'SYNTHESIS' },
 ];
@@ -1259,6 +1265,22 @@ export function stripGrantLabelsForStrongs(text: string): string {
           '$1   ',
         );
       }
+      // Wave AG (`B7` / Run 27-28): on non-`[L2]` lines, strip `G1..G30` followed by a quoted grant
+      // (`G1, "..."`, `G2 -- "..."`, `G3: "..."`) AND strip any remaining unparenthesized bare
+      // `G1..G30` grant ID unless the line carries explicit Greek/Strong's lexical context.
+      // Parenthesized `(G<n>)` (like `Abba (G5)` or `granted this (G12)`) continues to flow through
+      // the targeted clause check below; `[L2]` lines and `G31+`/`H*` tags remain untouched.
+      s = s.replace(
+        /\bG(?:[1-9]|[12]\d|30)\b(?=\s*(?:[,;:\-]|--)?\s*["\u201c])/gi,
+        '  ',
+      );
+      const hasLexicalContext =
+        /\b(?:Strong['\u2019]?s|Greek|lexicon|gloss|means|meaning|renders?|rendered|transliterat(?:ed|ion)|lemma)\b|[\u0370-\u03ff\u1f00-\u1fff]/i.test(
+          s,
+        );
+      if (!hasLexicalContext) {
+        s = s.replace(/(?<![(\w])G(?:[1-9]|[12]\d|30)\b(?!\s*\))/g, '  ');
+      }
     }
     s = s.replace(/\(\s*G\d{1,2}\s*\)/gi, (full, offset: number) => {
       const before = s.slice(0, offset);
@@ -2085,6 +2107,7 @@ export function computeRoundPromptExtras(
   rounds: DebateCheckpoint['rounds'],
   csys: string,
   isOracle: boolean,
+  midDebateGrants?: MidDebateGrantsCheckpoint | null,
 ): {
   extras: NonNullable<Parameters<typeof buildRoundUserPrompt>[0]['extras']>;
   presses: HarvestedPressItem[];
@@ -2205,6 +2228,20 @@ export function computeRoundPromptExtras(
       ? 'YOUR OWN EARLIER GRANTS / WITHDRAWALS (rounds 1 to 3; do not contradict these in your close):\n' +
         ownGrants.map(g => `[${g.round}] "${g.text}"`).join('\n')
       : '';
+  }
+
+  if (roundKey === 'D3' || roundKey === 'C3') {
+    const r2Entries = midDebateGrants?.after_r2?.entries || [];
+    if (r2Entries.length > 0) {
+      extras.mdg = formatMidDebateGrantsBlock(r2Entries, 'R2');
+    }
+  } else if (roundKey === 'D4' || roundKey === 'C4') {
+    const r3Entries = midDebateGrants?.after_r3?.entries || [];
+    const r2Entries = midDebateGrants?.after_r2?.entries || [];
+    const combined = mergeMidDebateGrantEntries(r2Entries, r3Entries);
+    if (combined.length > 0) {
+      extras.mdg = formatMidDebateGrantsBlock(combined, 'R3');
+    }
   }
 
   return { extras, presses, grants };
@@ -2342,8 +2379,14 @@ export async function stageSingleRound(
     }
   }
 
-  // P0-1: Compute ALL Round 3 & Round 4 system-computed extras (PV, CV, PRESSES, G1DECL, G1CL, OPEN, OWB, OWN, OGRB, OCB2)
-  const { extras, presses, grants } = computeRoundPromptExtras(roundKey, cp.rounds, initPrompts.csys, isOracle);
+  // P0-1: Compute ALL Round 3 & Round 4 system-computed extras (PV, CV, PRESSES, G1DECL, G1CL, OPEN, OWB, OWN, OGRB, OCB2, MDG)
+  const { extras, presses, grants } = computeRoundPromptExtras(
+    roundKey,
+    cp.rounds,
+    initPrompts.csys,
+    isOracle,
+    cp.mid_debate_grants,
+  );
 
   const userPrompt = buildRoundUserPrompt({
     roundKey,
@@ -3331,8 +3374,241 @@ export function computeOraclePlyTelemetry(
 }
 
 /**
+ * Wave AG (`Item 9`): Amazon Ergo 1.0 transcript-only Mid-Debate Grant/Withdrawal Backfill.
+ */
+export const MID_DEBATE_GRANTS_TIMEOUT_MS = 120_000;
+
+export function parseMidDebateGrantsReply(replyText: string): MidDebateGrantEntry[] {
+  const out: MidDebateGrantEntry[] = [];
+  const seen = new Set<string>();
+  const lines = String(replyText || '').split(/\r?\n/);
+  const re =
+    /^\s*(?:[-*]\s*)?GRANT-LEDGER:\s*(DEFENDER|CHALLENGER)\s*--\s*\[?(CR[1-3]|DR[1-3])\]?\s*--\s*(GRANT|CONCESSION|NARROWING|WITHDRAWAL|REASSERTION)\s*--\s*["\u201c]([^"\u201d\n]{6,600})["\u201d](?:\s*--\s*(.*))?$/i;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || /^GRANT-LEDGER:\s*NONE\b/i.test(line)) continue;
+    const m = line.match(re);
+    if (!m) continue;
+    const side = m[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
+    const round = m[2].toUpperCase();
+    const kind = m[3].toUpperCase() as MidDebateGrantEntry['kind'];
+    const quote = m[4].trim();
+    const detail = String(m[5] || '').trim();
+    const key = `${side}|${round}|${kind}|${quote.toLowerCase().replace(/\s+/g, ' ')}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ side, round, kind, quote, ...(detail ? { detail } : {}) });
+  }
+  return out;
+}
+
+function mergeMidDebateGrantEntries(
+  a: MidDebateGrantEntry[],
+  b: MidDebateGrantEntry[],
+): MidDebateGrantEntry[] {
+  const out: MidDebateGrantEntry[] = [];
+  const seen = new Set<string>();
+  for (const e of [...a, ...b]) {
+    const key = `${e.side}|${e.round}|${e.kind}|${e.quote.toLowerCase().replace(/\s+/g, ' ')}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(e);
+  }
+  return out;
+}
+
+export function formatMidDebateGrantsBlock(
+  entries: MidDebateGrantEntry[],
+  phase: 'R2' | 'R3',
+): string {
+  if (!entries || entries.length === 0) return '';
+  const heading =
+    phase === 'R2'
+      ? 'MID-DEBATE GRANTS, NARROWINGS & WITHDRAWALS LEDGER (Rounds 1-2 -- transcript-only audit; quote verbatim if cited):'
+      : 'MID-DEBATE GRANTS, NARROWINGS & WITHDRAWALS LEDGER (Rounds 1-3 -- transcript-only audit; includes any flagged reassertions of withdrawn claims; quote verbatim if cited):';
+  const body = entries
+    .map(
+      e =>
+        `- ${e.side} [${e.round}] (${e.kind}): "${e.quote}"` +
+        (e.detail ? ` -- ${e.detail}` : ''),
+    )
+    .join('\n');
+  return `${heading}\n${body}`;
+}
+
+export function mergeErgoNarrowingsIntoText(
+  baseText: string,
+  side: 'DEFENDER' | 'CHALLENGER',
+  midDebateGrants?: MidDebateGrantsCheckpoint | null,
+): string {
+  const baseLines = String(baseText || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
+  const normQuotes = new Set<string>(
+    baseLines.map(l => l.toLowerCase().replace(/\s+/g, ' ')),
+  );
+  const allEntries = mergeMidDebateGrantEntries(
+    midDebateGrants?.after_r2?.entries || [],
+    midDebateGrants?.after_r3?.entries || [],
+  );
+  for (const e of allEntries) {
+    if (e.side !== side) continue;
+    if (
+      e.kind !== 'NARROWING' &&
+      e.kind !== 'WITHDRAWAL' &&
+      e.kind !== 'CONCESSION' &&
+      e.kind !== 'GRANT'
+    ) {
+      continue;
+    }
+    const qNorm = e.quote.toLowerCase().replace(/\s+/g, ' ');
+    const alreadyPresent = [...normQuotes].some(existing => existing.includes(qNorm));
+    if (alreadyPresent) continue;
+    const line = `[${e.round}] "${e.quote}" (${e.kind} -- mid-debate audit)`;
+    baseLines.push(line);
+    normQuotes.add(line.toLowerCase().replace(/\s+/g, ' '));
+  }
+  return baseLines.join('\n');
+}
+
+/**
+ * Wave AG (`Item 9`): Dedicated checkpointed mid-debate grant/withdrawal backfill stage
+ * (`MID_DEBATE_GRANTS_R2` after C2/C2B -> `ROUND_D3`; `MID_DEBATE_GRANTS_R3` after C3/C3B -> `ROUND_D4`).
+ * Runs Amazon Ergo 1.0 (`enforcer2`, fallback `enforcer`) on transcript-only rounds with a bounded
+ * 120s timeout and graceful fail-open fallback to deterministic `harvestSideGrants`.
+ */
+export async function stageMidDebateGrants(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+  phase: 'R2' | 'R3',
+  opts?: { timeoutMs?: number },
+): Promise<DebateCheckpoint> {
+  const stageId: StageId = phase === 'R2' ? 'MID_DEBATE_GRANTS_R2' : 'MID_DEBATE_GRANTS_R3';
+  const nextStage: StageId = phase === 'R2' ? 'ROUND_D3' : 'ROUND_D4';
+  const ergoSeat = cp.seats?.enforcer2 || cp.seats?.enforcer || null;
+  const prevState = defaultEnforcerState(cp);
+  const prevMdg: MidDebateGrantsCheckpoint = cp.mid_debate_grants || {};
+
+  if (!ergoSeat) {
+    const note = `[AUDIT: ${stageId} SKIPPED -- no enforcer2/enforcer seat configured; falling back to deterministic harvestSideGrants]`;
+    const skippedRes = {
+      seat: 'deterministic',
+      model: 'deterministic',
+      entries: [] as MidDebateGrantEntry[],
+      raw_text: '',
+      skipped: true,
+      error: 'no enforcer seat configured',
+    };
+    return {
+      ...cp,
+      mid_debate_grants:
+        phase === 'R2'
+          ? { ...prevMdg, after_r2: skippedRes }
+          : { ...prevMdg, after_r3: skippedRes },
+      enforcer_state: {
+        ...prevState,
+        review_notes: [...prevState.review_notes, note],
+      },
+      stage_cursor: nextStage,
+    };
+  }
+
+  const priorEntriesText =
+    phase === 'R3' && prevMdg.after_r2?.entries?.length
+      ? formatMidDebateGrantsBlock(prevMdg.after_r2.entries, 'R2')
+      : undefined;
+  const messages = buildMidDebateGrantsMessages({
+    phase,
+    topic: cp.request.topic,
+    rounds: {
+      CR1: cp.rounds.CR1,
+      DR1: cp.rounds.DR1,
+      CR2: cp.rounds.CR2,
+      DR2: cp.rounds.DR2,
+      ...(phase === 'R3' ? { CR3: cp.rounds.CR3, DR3: cp.rounds.DR3 } : {}),
+    },
+    priorEntriesText,
+  });
+
+  const timeoutMs = Math.max(50, opts?.timeoutMs ?? MID_DEBATE_GRANTS_TIMEOUT_MS);
+  const newCosts = [...cp.call_costs];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const llmPromise = transports.llm.call({
+      stage: stageId,
+      seat: ergoSeat.seat,
+      fam: ergoSeat.fam,
+      model: ergoSeat.api_model,
+      max_tokens: Math.min(Math.max(Number(ergoSeat.max_tokens || 0), 4096), 8192),
+      temperature: 0,
+      timeout_ms: timeoutMs,
+      stepDeadlineMs: Date.now() + timeoutMs,
+      cache_key: `${cp.run_token}:${stageId.toLowerCase()}:${ergoSeat.seat}`,
+      messages,
+    });
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${stageId} timed out after ${timeoutMs}ms`)), timeoutMs);
+    });
+    const res = await Promise.race([llmPromise, timeoutPromise]);
+    const entries = parseMidDebateGrantsReply(res.text);
+    newCosts.push(toCallCostEntry(stageId, ergoSeat.seat, ergoSeat.api_model, res));
+    const stageRes = {
+      seat: ergoSeat.seat,
+      model: ergoSeat.api_model,
+      entries,
+      raw_text: res.text,
+      skipped: false,
+      error: null,
+    };
+    return {
+      ...cp,
+      mid_debate_grants:
+        phase === 'R2'
+          ? { ...prevMdg, after_r2: stageRes }
+          : { ...prevMdg, after_r3: stageRes },
+      call_costs: newCosts,
+      enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
+      stage_cursor: nextStage,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const partialCost = (err as { call_cost?: CallCostEntry } | null)?.call_cost;
+    if (partialCost && typeof partialCost === 'object') {
+      newCosts.push(partialCost);
+    }
+    const note = `[AUDIT: ${stageId} SKIPPED -- ${msg}; falling back to deterministic harvestSideGrants]`;
+    const skippedRes = {
+      seat: ergoSeat.seat,
+      model: ergoSeat.api_model,
+      entries: [] as MidDebateGrantEntry[],
+      raw_text: '',
+      skipped: true,
+      error: msg,
+    };
+    return {
+      ...cp,
+      mid_debate_grants:
+        phase === 'R2'
+          ? { ...prevMdg, after_r2: skippedRes }
+          : { ...prevMdg, after_r3: skippedRes },
+      enforcer_state: {
+        ...prevState,
+        review_notes: [...prevState.review_notes, note],
+      },
+      call_costs: newCosts,
+      enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
+      stage_cursor: nextStage,
+    };
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
+/**
  * Legacy helper executing all 8 rounds sequentially via `stageSingleRound`
- * (and `stageSingleRoundRetry` whenever a `*B` retry stage is queued).
+ * (and `stageSingleRoundRetry` whenever a `*B` retry stage is queued, plus
+ * Wave AG `MID_DEBATE_GRANTS_R2`/`R3` after C2/C3).
  */
 export async function stageRoundsD1C4(
   cp: DebateCheckpoint,
@@ -3343,6 +3619,11 @@ export async function stageRoundsD1C4(
     cur = await stageSingleRound(cur, transports, spec.key);
     if (cur.stage_cursor === (`ROUND_${spec.key}B` as StageId)) {
       cur = await stageSingleRoundRetry(cur, transports, spec.key);
+    }
+    if (cur.stage_cursor === 'MID_DEBATE_GRANTS_R2') {
+      cur = await stageMidDebateGrants(cur, transports, 'R2');
+    } else if (cur.stage_cursor === 'MID_DEBATE_GRANTS_R3') {
+      cur = await stageMidDebateGrants(cur, transports, 'R3');
     }
   }
   return cur;
@@ -3989,10 +4270,12 @@ export function auditSynthesisChecksSK(
 }
 
 /**
- * Stage 7 (`SYNTHESIS`): calls `RS.synthesis` (`deepseek_debate`, `max_tokens >= 20000`,
- * falling back to enforcer/judge[0] only when `deepseek_debate` is absent in minimal mocks)
- * with verbatim Rev 50 `I.fref` + formatted 8-round transcript + `C4P` notes + `__SYNTH9`,
- * then runs full deterministic `AUDIT v28` / `synth_verdict` + `S-A..S-K` post-synthesis checks.
+ * Stage 7 (`SYNTHESIS` -- Wave AG `Item 12` / `B1` Agnostic Four-Layer Member Synthesis):
+ * calls `RS.synthesis` (`deepseek_debate`, `max_tokens >= 20000`, falling back to enforcer/judge[0]
+ * only when `deepseek_debate` is absent in minimal mocks) with corpus-free `MEMBER_SYNTHESIS_SYS`
+ * + `buildMemberSynthesisUserPrompt` (ZERO Sights, Held Conclusions, Drift Guards, or internal
+ * corpus text), then runs deterministic `auditMemberSynthesisLeaks` + `AUDIT v28` / `S-A..S-K`
+ * post-synthesis checks (followed by `GROUNDING` KJV verification and `GPT-6.2 Sol` `E-SYN`).
  */
 export async function stageSynthesis(
   cp: DebateCheckpoint,
@@ -4013,23 +4296,12 @@ export async function stageSynthesis(
       ? `\n\n${p6b.audit_line}`
       : '';
   const c4p = auditChallengerCloseC4P(cp.rounds);
-  const defIsOracle = cp.request?.defender?.profile === 'oracle';
-  const chalIsOracle = cp.request?.challenger?.profile === 'oracle';
-  const synthOracleSide: 'defender' | 'challenger' | 'both' | null =
-    defIsOracle && chalIsOracle
-      ? 'both'
-      : defIsOracle
-        ? 'defender'
-        : chalIsOracle
-          ? 'challenger'
-          : (cp.arsenal?.oracle_side ?? null);
-  const userContent = buildSynthesisUserPrompt({
+  const userContent = buildMemberSynthesisUserPrompt({
     topic: cp.request.topic,
     posline: initPrompts.posline,
     rounds: cp.rounds,
     cr4Notes,
     dr4Notes: c4p.dr4_notes,
-    oracleSide: synthOracleSide,
   });
 
   const res = await transports.llm.call({
@@ -4040,20 +4312,27 @@ export async function stageSynthesis(
     max_tokens: Math.max(Number(synthSeat.max_tokens || 0), 20000),
     cache_key: `${cp.run_token}:synthesis:${synthSeat.seat}`,
     messages: [
-      { role: 'system', content: initPrompts.fref },
+      { role: 'system', content: MEMBER_SYNTHESIS_SYS },
       { role: 'user', content: userContent },
     ],
   });
 
-  // Deterministic post-synthesis AUDIT v28 + S-A..S-K checks
+  // Deterministic post-synthesis leak audit + AUDIT v28 / S-A..S-K checks (corpus-free)
+  const memberLeaks = auditMemberSynthesisLeaks(res.text);
+  const leakNotes = memberLeaks.length
+    ? [
+        `[AUDIT: MEMBER SYNTHESIS LEAK -- synthesis leaked internal corpus/lab label(s): ${memberLeaks.join('; ')}]`,
+      ]
+    : [];
   const skAudit = auditSynthesisChecksSK(
     res.text,
     cp.rounds,
-    cp.arsenal?.oracle_side ?? null,
+    null,
     c4p,
-    initPrompts.fref,
+    undefined,
   );
   const synthChecks = [
+    ...leakNotes,
     ...skAudit.checks,
     ...(c4p.dr4_notes ? c4p.dr4_notes.trim().split('\n') : []),
   ];
@@ -6532,7 +6811,7 @@ async function buildPrePanelKjvMap(
 }
 
 const ROUND_ENFORCER_STAGE_RE =
-  /(?:ENFORCER|CLOSE_ENFORCER|ASSUME_CHECK|SYNTHESIS_ENFORCER)/i;
+  /(?:ENFORCER|CLOSE_ENFORCER|ASSUME_CHECK|SYNTHESIS_ENFORCER|MID_DEBATE_GRANTS_R[23])/i;
 
 function mergeRoundEnforcerSeatsUsed(
   existing: string[] | undefined,
@@ -7090,20 +7369,28 @@ export async function stagePrePanelCloseDef(
   const copy2Seat = enfSeat2 || enfSeat;
   const cands = harvestCloseEnforcerCandidates(cp.rounds);
 
-  const defNarrowings = harvestSideGrants([
-    ['CR1', cp.rounds.CR1],
-    ['CR2', cp.rounds.CR2],
-    ['CR3', cp.rounds.CR3],
-  ])
-    .map(g => `[${g.round}] "${g.text}"`)
-    .join('\n');
-  const chalNarrowings = harvestSideGrants([
-    ['DR1', cp.rounds.DR1],
-    ['DR2', cp.rounds.DR2],
-    ['DR3', cp.rounds.DR3],
-  ])
-    .map(g => `[${g.round}] "${g.text}"`)
-    .join('\n');
+  const defNarrowings = mergeErgoNarrowingsIntoText(
+    harvestSideGrants([
+      ['CR1', cp.rounds.CR1],
+      ['CR2', cp.rounds.CR2],
+      ['CR3', cp.rounds.CR3],
+    ])
+      .map(g => `[${g.round}] "${g.text}"`)
+      .join('\n'),
+    'DEFENDER',
+    cp.mid_debate_grants,
+  );
+  const chalNarrowings = mergeErgoNarrowingsIntoText(
+    harvestSideGrants([
+      ['DR1', cp.rounds.DR1],
+      ['DR2', cp.rounds.DR2],
+      ['DR3', cp.rounds.DR3],
+    ])
+      .map(g => `[${g.round}] "${g.text}"`)
+      .join('\n'),
+    'CHALLENGER',
+    cp.mid_debate_grants,
+  );
   const defLinksList = parseDeclaredLinks(cp.rounds.CR1 || '', 'D')
     .map(l => `D${l.n}: ${l.text.slice(0, 120)}`)
     .join('; ');
@@ -7235,13 +7522,17 @@ export async function stagePrePanelCloseChal(
   const chalNarrowings =
     typeof rawPartial?.chal_narrowings === 'string'
       ? rawPartial.chal_narrowings
-      : harvestSideGrants([
-          ['DR1', cp.rounds.DR1],
-          ['DR2', cp.rounds.DR2],
-          ['DR3', cp.rounds.DR3],
-        ])
-          .map(g => `[${g.round}] "${g.text}"`)
-          .join('\n');
+      : mergeErgoNarrowingsIntoText(
+          harvestSideGrants([
+            ['DR1', cp.rounds.DR1],
+            ['DR2', cp.rounds.DR2],
+            ['DR3', cp.rounds.DR3],
+          ])
+            .map(g => `[${g.round}] "${g.text}"`)
+            .join('\n'),
+          'CHALLENGER',
+          cp.mid_debate_grants,
+        );
   const chalLinksList =
     typeof rawPartial?.chal_links === 'string'
       ? rawPartial.chal_links

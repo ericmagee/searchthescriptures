@@ -39,6 +39,7 @@ import {
 export { resolveStageErrorEngine };
 import {
   stageGrounding,
+  stageMidDebateGrants,
   stagePrePanelAssumeAndSyn,
   stagePrePanelCloseChal,
   stagePrePanelCloseDef,
@@ -65,10 +66,12 @@ const POST_ROUND_STAGES = new Set<StageId>([
   'ROUND_D2B',
   'ROUND_C2',
   'ROUND_C2B',
+  'MID_DEBATE_GRANTS_R2',
   'ROUND_D3',
   'ROUND_D3B',
   'ROUND_C3',
   'ROUND_C3B',
+  'MID_DEBATE_GRANTS_R3',
   'ROUND_D4',
   'ROUND_D4B',
   'ROUND_C4',
@@ -182,6 +185,7 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
     pending_round_retry: null,
     verse_sheets: {},
     l2_sheets: {},
+    mid_debate_grants: null,
     synthesis: null,
     grounding_summary: null,
     grounding_full: null,
@@ -282,6 +286,12 @@ export async function stepDebate(
           break;
         case 'GUARD_OR_REGRADE_LOAD':
           next = await stageGuardOrRegradeLoad(cp, transports);
+          break;
+        case 'MID_DEBATE_GRANTS_R2':
+          next = await stageMidDebateGrants(cp, transports, 'R2');
+          break;
+        case 'MID_DEBATE_GRANTS_R3':
+          next = await stageMidDebateGrants(cp, transports, 'R3');
           break;
         case 'SYNTHESIS':
           next = await stageSynthesis(cp, transports);

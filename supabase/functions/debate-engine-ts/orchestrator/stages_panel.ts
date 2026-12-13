@@ -1057,17 +1057,104 @@ function collectEnforcerSeatsUsed(cp: DebateCheckpoint): Set<string> {
  * - Debater models and families excluded (matching `stages_intake.ts` rules);
  * - Posture-refused seats (`postureAccepted[seat] === false`) excluded.
  */
-function buildAvailableAlternateCandidates(
+/**
+ * Wave AG (`#3237` / `#3239` Item 5): Single Targeted Mechanical-Feedback Retry helpers.
+ * Strictly mechanical validator error ONLY (ZERO substantive argument/verdict steering),
+ * max 1 retry per seat per stage, ONLY for failed item IDs (preserving all passing items),
+ * appended to the same warm `thread` + `cacheKey`, skipped if step elapsed `>= 480_000ms`.
+ */
+export const FORMAT_RETRY_MAX_ELAPSED_MS = 480_000;
+
+export function isMechanicalValidatorRejection(reason: string, rule?: string): boolean {
+  const r = String(reason || '');
+  const rl = String(rule || '').toUpperCase();
+  if (!r.trim()) return false;
+  if (/\b(?:no\s+answer|silent|omitted|not\s+answered|pkgBNS|BNS)\b/i.test(r)) return false;
+  if (rl === 'E-HOLD-UNA' || rl === 'E-OOR' || rl === 'E-LAY') return true;
+  return /\b(?:E-4L|E-LAY|pkgEB7|pkgUNA|vp1Oor2024|E-OOR|lacks\s+complete\s+FORCED|FORCED\s+line\s+failed\s+K-F\s+test|did\s+not\s+clear\s+the\s+self-contradiction|LAYERS|four-layer)\b/i.test(
+    r,
+  );
+}
+
+export function overlayItemReplyLines(
+  originalReply: string,
+  retryReply: string,
+  prefix: 'SENDBACK' | 'GATE',
+  allowedIds: ReadonlySet<string>,
+): string {
+  const unwrapText = (raw: string): string => {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (s.startsWith('{')) {
+      try {
+        const obj = JSON.parse(s) as { reasoning?: unknown };
+        if (typeof obj?.reasoning === 'string' && obj.reasoning.trim()) return obj.reasoning;
+      } catch {
+        // plain text fallback
+      }
+    }
+    return s;
+  };
+  const idPrefix = prefix === 'SENDBACK' ? 'S' : 'G';
+  const lineRe = new RegExp(`^\\s*[*_\`\\-\\u2022]*\\s*${prefix}\\s*:\\s*(${idPrefix}\\d+)\\b`, 'i');
+  const retryLines = unwrapText(retryReply).split(/\r?\n/);
+  const updates = new Map<string, string>();
+  for (const ln of retryLines) {
+    const m = ln.match(lineRe);
+    if (!m) continue;
+    const id = m[1].toUpperCase();
+    if (!allowedIds.has(id)) continue;
+    updates.set(id, ln.trim());
+  }
+  if (updates.size === 0) return originalReply;
+
+  const origLines = unwrapText(originalReply).split(/\r?\n/);
+  const replaced = new Set<string>();
+  const merged = origLines.map(ln => {
+    const m = ln.match(lineRe);
+    if (!m) return ln;
+    const id = m[1].toUpperCase();
+    const rep = updates.get(id);
+    if (!rep) return ln;
+    replaced.add(id);
+    return rep;
+  });
+  for (const [id, rep] of updates.entries()) {
+    if (!replaced.has(id)) merged.push(rep);
+  }
+  return merged.join('\n');
+}
+
+export function buildMechanicalFormatRetryPrompt(
+  prefix: 'SENDBACK' | 'GATE',
+  failedItems: Array<{ id: string; reason: string }>,
+): string {
+  const lines = failedItems.map(f => `- ${f.id}: ${f.reason}`);
+  return (
+    `MECHANICAL FORMAT RETRY (${prefix}): Your previous ${prefix} reply had deterministic validator format error(s) on the item(s) listed below. ` +
+    `Keep your own substantive verdict and position unchanged; fix ONLY the mechanical format/layer error reported verbatim below and resend ONLY those ${prefix}: <id> line(s) in exact ${prefix}: <id> || KEEP | CHANGE TO: <line> || <reason> format (all other passing items are already preserved).\n` +
+    `Suspend all outside training knowledge; cite ONLY 1611 KJV verses and exact words placed in the debate record.\n\n` +
+    lines.join('\n')
+  );
+}
+
+export function buildAvailableAlternateCandidates(
   cp: DebateCheckpoint,
   postureAccepted: Record<string, boolean>,
 ): ModelSeatConfig[] {
   if (!cp.seats) return [];
   const alt3List = cp.alt3_judgments || [];
+  // Wave AG (`#3223` Item 6): include `cp.enforcer_state.alt_tried` seats (e.g. failed/timed-out
+  // `PANEL_RESERVE_SUB` candidates) so they are NEVER retried in Alternate Pass 1..3.
+  const altTriedSeats = (cp.enforcer_state?.alt_tried || [])
+    .map(x => String((x as { seat?: string })?.seat || '').trim())
+    .filter(Boolean);
   const usedSeats = new Set<string>([
     ...cp.panel_judgments.map(j => j.seat),
     ...cp.alt1_judgments.map(j => j.seat),
     ...cp.alt2_judgments.map(j => j.seat),
     ...alt3List.map(j => j.seat),
+    ...altTriedSeats,
     cp.seats.defender.seat,
     cp.seats.challenger.seat,
     ...collectEnforcerSeatsUsed(cp),
@@ -1461,7 +1548,11 @@ async function cureSingleSeat(
     outcome.conversation_messages && outcome.conversation_messages.length > 0
       ? outcome.conversation_messages
       : [
-          { role: 'system', content: 'Address each flagged live debate-rule defect below.' },
+          {
+            role: 'system',
+            content:
+              'Address each flagged live debate-rule defect below. EXPLICIT TRAINING-KNOWLEDGE BAN: Suspend all outside training knowledge, pre-trained theological defaults, creeds, and commentaries; decide strictly from the 1611 KJV verses and layer proofs placed in the debate record.',
+          },
           { role: 'assistant', content: outcome.raw_text },
         ];
   const cureMessages = [...baseThread, { role: 'user', content: cureUserPrompt }];
@@ -1515,9 +1606,17 @@ async function cureSingleSeat(
           kjvMap: cureKjvMap,
         });
       } else {
+        const e4lFeedbackLines = fumGround.groundedItems
+          .filter(it => (it as { e4l_rejected?: boolean }).e4l_rejected === true && it.why)
+          .map(it => `- ${String(it.rule || 'K-B')} (${String(it.link || 'item')}): ${String(it.why)}`);
+        const mechBlock =
+          e4lFeedbackLines.length > 0
+            ? `MECHANICAL VALIDATOR ERRORS FROM YOUR PREVIOUS CURE REPLY (verbatim; fix ONLY these format/layer errors without changing your substantive judgment):\n${e4lFeedbackLines.join('\n')}\n\n`
+            : '';
         const fumPrompt =
           'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
           'Provide a direct CURED answer or retract the flagged line.\n\n' +
+          mechBlock +
           buildPanelCureUserPrompt(
             fumGround.groundedItems.map(it => ({
               rule: String(it.rule || 'K-B'),
@@ -2375,21 +2474,44 @@ export async function stagePanelReserveSub(
   const rejectedSubs: string[] = [...(pending.rejected_subs || [])];
   const reserveSkipNotes: string[] = [];
 
-  const appendSkipNotes = (): DebateCheckpoint['enforcer_state'] => {
-    if (reserveSkipNotes.length === 0) return cp.enforcer_state;
+  const appendSkipNotes = (excludeSeated?: string): DebateCheckpoint['enforcer_state'] => {
+    const prevState = cp.enforcer_state || {
+      cec_log: [],
+      jcc_log: [],
+      acx_log: [],
+      press_checks: [],
+      m524_vq: [],
+      sb_items: [],
+      alt_tried: [],
+      drv_removed: [],
+      review_notes: [],
+    };
+    const existingAltTried = prevState.alt_tried || [];
+    const seenAlt = new Set<string>(
+      existingAltTried.map(x => String((x as { seat?: string })?.seat || '').trim()).filter(Boolean),
+    );
+    const reasonBySeat = new Map<string, string>();
+    for (const entry of rejectedSubs) {
+      const idx = entry.indexOf(':');
+      if (idx > 0) reasonBySeat.set(entry.slice(0, idx), entry.slice(idx + 1));
+    }
+    const addedAltTried: Array<Record<string, unknown>> = [];
+    const nowIso = new Date().toISOString();
+    for (const s of triedSeats) {
+      if (!s || s === excludeSeated || seenAlt.has(s)) continue;
+      seenAlt.add(s);
+      addedAltTried.push({
+        seat: s,
+        stage: 'PANEL_RESERVE_SUB',
+        reason: reasonBySeat.get(s) || 'RESERVE_SUB_FAILED',
+        at: nowIso,
+      });
+    }
+    if (reserveSkipNotes.length === 0 && addedAltTried.length === 0) return cp.enforcer_state;
     return {
-      ...(cp.enforcer_state || {
-        cec_log: [],
-        jcc_log: [],
-        acx_log: [],
-        press_checks: [],
-        m524_vq: [],
-        sb_items: [],
-        alt_tried: [],
-        drv_removed: [],
-        review_notes: [],
-      }),
-      review_notes: [...(cp.enforcer_state?.review_notes || []), ...reserveSkipNotes],
+      ...prevState,
+      alt_tried: [...existingAltTried, ...addedAltTried],
+      review_notes: [...(prevState.review_notes || []), ...reserveSkipNotes],
     };
   };
 
@@ -2582,7 +2704,7 @@ export async function stagePanelReserveSub(
     ...cp,
     posture_exchanges: updatedPostureExchanges,
     posture_accepted: updatedPostureAccepted,
-    enforcer_state: appendSkipNotes(),
+    enforcer_state: appendSkipNotes(targetCand.seat),
     panel_judgments: outcomes,
     panel_substitution: subRecord,
     pending_panel_sub: null,
@@ -3495,6 +3617,7 @@ async function runSeatRereadAndGateFromPending(
   costs: CallCostEntry[];
   lateGateItems: GateItemSpec[];
 }> {
+  const stageStartMs = Date.now();
   const bnsFacts = toBnsFacts(cp);
   const costs: CallCostEntry[] = [];
   const extraLogs: EnforcerLogEntry[] = [];
@@ -3835,22 +3958,95 @@ async function runSeatRereadAndGateFromPending(
   // First pass: apply Send-Back (hydrating kjvMap on Send-Back reply for adverse CHANGE TO check)
   // and discover any live Gate candidate items (b7Diff + E-SCK + K-G7 + K-CNT + E-RECHK + E-REREAD pkgDLU).
   const baseAuditKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
-  const sbKjvMap = await populateMissingEnforcerKjvMap(
+  let effectiveSbReply = pending.sb_reply;
+  let sbKjvMap = await populateMissingEnforcerKjvMap(
     baseAuditKjv instanceof Map ? baseAuditKjv : new Map<string, string>(),
-    pending.sb_reply,
+    effectiveSbReply,
     transports,
   );
-  const preGate = runRereadAndGate(
+  let preGate = runRereadAndGate(
     outcome,
     pending.sb_items,
-    pending.sb_reply,
+    effectiveSbReply,
     null,
     bnsFacts,
     cp.run_token,
     seatRole,
     { rounds: cp.rounds, kjvMap: sbKjvMap, extraGateItems },
   );
-  let thread = [...pending.sb_messages, { role: 'assistant', content: pending.sb_reply }];
+  let thread = [...pending.sb_messages, { role: 'assistant', content: effectiveSbReply }];
+
+  // Wave AG (`#3237` / `#3239` Item 5): Single bounded `SENDBACK_FORMAT_RETRY` for answered Send-Back
+  // items failing deterministic mechanical checks (`E-4L`, `E-HOLD-UNA`, `E-OOR`, `E-LAY`).
+  // Strictly verbatim validator error ONLY; max 1 retry; same warm `thread` + `cacheKey`; skipped if >= 480s.
+  if (transports && Date.now() - stageStartMs < FORMAT_RETRY_MAX_ELAPSED_MS) {
+    const answeredMap = parseSendBackReply(effectiveSbReply, pending.sb_items);
+    const failedSbMech: Array<{ id: string; reason: string }> = [];
+    const seenSbId = new Set<string>();
+    for (const lg of preGate.logs) {
+      if (lg.kind !== 'send_back' || lg.cure_status !== 'UNCURED') continue;
+      const sid = String(lg.item || '').trim().toUpperCase();
+      if (!/^S\d+$/.test(sid) || seenSbId.has(sid)) continue;
+      if (!answeredMap[sid]) continue;
+      if (!isMechanicalValidatorRejection(String(lg.cure_reason || ''), lg.rule)) continue;
+      seenSbId.add(sid);
+      failedSbMech.push({ id: sid, reason: String(lg.cure_reason || '') });
+    }
+    if (failedSbMech.length > 0) {
+      const retryPrompt = buildMechanicalFormatRetryPrompt('SENDBACK', failedSbMech);
+      const retryMessages = [...thread, { role: 'user', content: retryPrompt }];
+      const rT0 = Date.now();
+      try {
+        const retryRes = await transports.llm.call({
+          stage: `${stagePrefix}_SENDBACK_FORMAT_RETRY`,
+          seat: outcome.seat,
+          fam: outcome.fam,
+          model: outcome.api_model,
+          max_tokens: maxTok,
+          timeout_ms: PANEL_CALL_TIMEOUT_MS,
+          cache_key: cacheKey,
+          conv_id: cacheKey,
+          messages: retryMessages,
+        });
+        logSlotProgress(
+          `${stagePrefix}_SENDBACK_FORMAT_RETRY`,
+          outcome.seat,
+          'sb_format_retry',
+          Date.now() - rT0,
+          true,
+          `items=${failedSbMech.map(x => x.id).join(',')}`,
+        );
+        costs.push(toCallCostEntry(`${stagePrefix}_SENDBACK_FORMAT_RETRY`, outcome.seat, outcome.api_model, retryRes));
+        thread = [...retryMessages, { role: 'assistant', content: retryRes.text }];
+        effectiveSbReply = overlayItemReplyLines(
+          effectiveSbReply,
+          retryRes.text,
+          'SENDBACK',
+          new Set(failedSbMech.map(x => x.id)),
+        );
+        sbKjvMap = await populateMissingEnforcerKjvMap(sbKjvMap, retryRes.text, transports);
+        preGate = runRereadAndGate(
+          outcome,
+          pending.sb_items,
+          effectiveSbReply,
+          null,
+          bnsFacts,
+          cp.run_token,
+          seatRole,
+          { rounds: cp.rounds, kjvMap: sbKjvMap, extraGateItems },
+        );
+      } catch (sbRetryErr) {
+        logSlotProgress(
+          `${stagePrefix}_SENDBACK_FORMAT_RETRY`,
+          outcome.seat,
+          'sb_format_retry_fail',
+          Date.now() - rT0,
+          false,
+          String(sbRetryErr).slice(0, 120),
+        );
+      }
+    }
+  }
 
   // Wave D (`WALL-14742 B5`): persist send-back prompt_sent + full_reply on the first send_back
   // row (and E-GATE prompt_sent + full_reply on the first E-GATE row) for post-run auditability.
@@ -3862,16 +4058,15 @@ async function runSeatRereadAndGateFromPending(
     gateFullReply?: string | null,
   ): EnforcerLogEntry[] => {
     const out = rows.map(r => ({ ...r }));
-    if (sbPromptSent || pending.sb_reply) {
-      // Wave X (`BUG-TS20-8`): ALWAYS persist a canonical `E-SENDBACK item=REPLY` row for every
-      // seat receiving a send-back (even when `pkgECW keep3` also wrote `E-HOLD`/`E-COL` send_back
-      // rows on the same seat, e.g. Run 20 `qwen4max` rows `81071-81073`).
+    if (sbPromptSent || effectiveSbReply) {
+      // Wave X (`BUG-TS20-8`) + Wave AG (`DEF-WAG-6`): ALWAYS persist a canonical `E-SENDBACK item=REPLY`
+      // row with the final merged `effectiveSbReply` (including any `SENDBACK_FORMAT_RETRY` overlay).
       const existingReplyRow = out.find(
         r => r.kind === 'send_back' && r.rule === 'E-SENDBACK' && r.item === 'REPLY',
       );
       if (existingReplyRow) {
         if (!existingReplyRow.prompt_sent) existingReplyRow.prompt_sent = sbPromptSent;
-        if (!existingReplyRow.full_reply) existingReplyRow.full_reply = pending.sb_reply || null;
+        if (!existingReplyRow.full_reply) existingReplyRow.full_reply = effectiveSbReply || null;
       } else {
         out.unshift({
           run_token: cp.run_token,
@@ -3882,7 +4077,7 @@ async function runSeatRereadAndGateFromPending(
           rule: 'E-SENDBACK',
           item: 'REPLY',
           prompt_sent: sbPromptSent,
-          full_reply: pending.sb_reply || null,
+          full_reply: effectiveSbReply || null,
           cure_status: 'CURED',
           cure_reason: 'SEND-BACK PROMPT AND REPLY RECORDED (B5)',
           at: new Date().toISOString(),
@@ -3993,18 +4188,89 @@ async function runSeatRereadAndGateFromPending(
         `items=${groundedGateItems.length} finish=${gateRes.finish_reason || 'unknown'}`,
       );
       costs.push(toCallCostEntry(`${stagePrefix}_GATE`, outcome.seat, outcome.api_model, gateRes));
-      thread = [...gateMessages, { role: 'assistant', content: gateRes.text }];
-      const gateKjvMap = await populateMissingEnforcerKjvMap(sbKjvMap, gateRes.text, transports);
-      const postGate = runRereadAndGate(
+      let effectiveGateReply = gateRes.text;
+      thread = [...gateMessages, { role: 'assistant', content: effectiveGateReply }];
+      let gateKjvMap = await populateMissingEnforcerKjvMap(sbKjvMap, effectiveGateReply, transports);
+      let postGate = runRereadAndGate(
         outcome,
         pending.sb_items,
-        pending.sb_reply,
-        gateRes.text,
+        effectiveSbReply,
+        effectiveGateReply,
         bnsFacts,
         cp.run_token,
         seatRole,
         { rounds: cp.rounds, kjvMap: gateKjvMap, extraGateItems, groundedGateItems },
       );
+
+      // Wave AG (`#3237` / `#3239` Item 5): Single bounded `GATE_FORMAT_RETRY` for answered Gate
+      // items failing deterministic mechanical checks (`E-4L`, `pkgEB7`, `E-OOR`, `LAYERS`, `FORCED`).
+      if (postGate.gate_uncured_count > 0 && Date.now() - stageStartMs < FORMAT_RETRY_MAX_ELAPSED_MS) {
+        const failedGateMech: Array<{ id: string; reason: string }> = [];
+        const seenGid = new Set<string>();
+        for (const lg of postGate.logs) {
+          if (lg.rule !== 'E-GATE' || lg.cure_status !== 'UNCURED') continue;
+          const gid = String(lg.item || '').trim().toUpperCase();
+          if (!/^G\d+$/.test(gid) || seenGid.has(gid)) continue;
+          if (!isMechanicalValidatorRejection(String(lg.cure_reason || ''), lg.rule)) continue;
+          seenGid.add(gid);
+          failedGateMech.push({ id: gid, reason: String(lg.cure_reason || '') });
+        }
+        if (failedGateMech.length > 0) {
+          const retryPrompt = buildMechanicalFormatRetryPrompt('GATE', failedGateMech);
+          const retryMessages = [...thread, { role: 'user', content: retryPrompt }];
+          const rT0 = Date.now();
+          try {
+            const retryRes = await transports.llm.call({
+              stage: `${stagePrefix}_GATE_FORMAT_RETRY`,
+              seat: outcome.seat,
+              fam: outcome.fam,
+              model: outcome.api_model,
+              max_tokens: maxTok,
+              timeout_ms: PANEL_CALL_TIMEOUT_MS,
+              cache_key: cacheKey,
+              conv_id: cacheKey,
+              messages: retryMessages,
+            });
+            logSlotProgress(
+              `${stagePrefix}_GATE_FORMAT_RETRY`,
+              outcome.seat,
+              'gate_format_retry',
+              Date.now() - rT0,
+              true,
+              `items=${failedGateMech.map(x => x.id).join(',')}`,
+            );
+            costs.push(toCallCostEntry(`${stagePrefix}_GATE_FORMAT_RETRY`, outcome.seat, outcome.api_model, retryRes));
+            thread = [...retryMessages, { role: 'assistant', content: retryRes.text }];
+            effectiveGateReply = overlayItemReplyLines(
+              effectiveGateReply,
+              retryRes.text,
+              'GATE',
+              new Set(failedGateMech.map(x => x.id)),
+            );
+            gateKjvMap = await populateMissingEnforcerKjvMap(gateKjvMap, retryRes.text, transports);
+            postGate = runRereadAndGate(
+              outcome,
+              pending.sb_items,
+              effectiveSbReply,
+              effectiveGateReply,
+              bnsFacts,
+              cp.run_token,
+              seatRole,
+              { rounds: cp.rounds, kjvMap: gateKjvMap, extraGateItems, groundedGateItems },
+            );
+          } catch (gRetryErr) {
+            logSlotProgress(
+              `${stagePrefix}_GATE_FORMAT_RETRY`,
+              outcome.seat,
+              'gate_format_retry_fail',
+              Date.now() - rT0,
+              false,
+              String(gRetryErr).slice(0, 120),
+            );
+          }
+        }
+      }
+
       // Blocking #4 (NEW-TS1-5 / NEW-TS1-6): downgrade intermediate E-REREAD pkgDLU rows routed to Gate
       // to 'RECORD-ONLY' once E-GATE cures that seat, keeping 'UNCURED' if Gate fails to cure.
       const seatCuredAtGate =
@@ -4030,7 +4296,7 @@ async function runSeatRereadAndGateFromPending(
         logs: attachSendBackAndGatePayloads(
           [...finalizedExtraLogs, ...postGate.logs],
           gatePrompt,
-          gateRes.text,
+          effectiveGateReply,
         ),
         costs,
         lateGateItems: postGate.late_gate_items,
@@ -4043,7 +4309,7 @@ async function runSeatRereadAndGateFromPending(
       ? runRereadAndGate(
           outcome,
           pending.sb_items,
-          pending.sb_reply,
+          effectiveSbReply,
           null,
           bnsFacts,
           cp.run_token,
@@ -4080,6 +4346,7 @@ async function runSeatLateGate(
   if (!lateItems.length) {
     return { outcome, logs: [], costs: [] };
   }
+  const stageStartMs = Date.now();
   const groundLogs: EnforcerLogEntry[] = [];
   const groundCosts: CallCostEntry[] = [];
 
@@ -4168,25 +4435,93 @@ async function runSeatLateGate(
   logSlotProgress(`${stagePrefix}_LATE_GATE`, outcome.seat, 'late_gate', Date.now() - lgT0, true, `items=${groundedLateItems.length}`);
   const costs = [...groundCosts, toCallCostEntry(`${stagePrefix}_LATE_GATE`, outcome.seat, outcome.api_model, lgRes)];
   const baseKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
-  const kjvMap = await populateMissingEnforcerKjvMap(
+  let effectiveLateReply = lgRes.text;
+  let lateThread = [...lateMessages, { role: 'assistant', content: effectiveLateReply }];
+  let kjvMap = await populateMissingEnforcerKjvMap(
     baseKjv instanceof Map ? baseKjv : new Map<string, string>(),
-    lgRes.text,
+    effectiveLateReply,
     transports,
   );
-  const evalRes = runLateGateEvaluate(
+  let evalRes = runLateGateEvaluate(
     outcome,
     groundedLateItems,
-    lgRes.text,
+    effectiveLateReply,
     bnsFacts,
     cp.run_token,
     seatRole,
     cp.rounds,
     kjvMap,
   );
+  if (evalRes.uncured_count > 0 && Date.now() - stageStartMs < FORMAT_RETRY_MAX_ELAPSED_MS) {
+    const failedLateMech: Array<{ id: string; reason: string }> = [];
+    const seenLGid = new Set<string>();
+    for (const lg of evalRes.logs) {
+      if (lg.rule !== 'E-GATE' || lg.cure_status !== 'UNCURED') continue;
+      const gid = String(lg.item || '').trim().toUpperCase();
+      if (!/^G\d+$/.test(gid) || seenLGid.has(gid)) continue;
+      if (!isMechanicalValidatorRejection(String(lg.cure_reason || ''), lg.rule)) continue;
+      seenLGid.add(gid);
+      failedLateMech.push({ id: gid, reason: String(lg.cure_reason || '') });
+    }
+    if (failedLateMech.length > 0) {
+      const retryPrompt = buildMechanicalFormatRetryPrompt('GATE', failedLateMech);
+      const retryMessages = [...lateThread, { role: 'user', content: retryPrompt }];
+      const rT0 = Date.now();
+      try {
+        const retryRes = await transports.llm.call({
+          stage: `${stagePrefix}_LATE_GATE_FORMAT_RETRY`,
+          seat: outcome.seat,
+          fam: outcome.fam,
+          model: outcome.api_model,
+          max_tokens: maxTok,
+          timeout_ms: PANEL_CALL_TIMEOUT_MS,
+          cache_key: cacheKey,
+          conv_id: cacheKey,
+          messages: retryMessages,
+        });
+        logSlotProgress(
+          `${stagePrefix}_LATE_GATE_FORMAT_RETRY`,
+          outcome.seat,
+          'late_gate_format_retry',
+          Date.now() - rT0,
+          true,
+          `items=${failedLateMech.map(x => x.id).join(',')}`,
+        );
+        costs.push(toCallCostEntry(`${stagePrefix}_LATE_GATE_FORMAT_RETRY`, outcome.seat, outcome.api_model, retryRes));
+        lateThread = [...retryMessages, { role: 'assistant', content: retryRes.text }];
+        effectiveLateReply = overlayItemReplyLines(
+          effectiveLateReply,
+          retryRes.text,
+          'GATE',
+          new Set(failedLateMech.map(x => x.id)),
+        );
+        kjvMap = await populateMissingEnforcerKjvMap(kjvMap, retryRes.text, transports);
+        evalRes = runLateGateEvaluate(
+          outcome,
+          groundedLateItems,
+          effectiveLateReply,
+          bnsFacts,
+          cp.run_token,
+          seatRole,
+          cp.rounds,
+          kjvMap,
+        );
+      } catch (lgRetryErr) {
+        logSlotProgress(
+          `${stagePrefix}_LATE_GATE_FORMAT_RETRY`,
+          outcome.seat,
+          'late_gate_format_retry_fail',
+          Date.now() - rT0,
+          false,
+          String(lgRetryErr).slice(0, 120),
+        );
+      }
+    }
+  }
   return {
     outcome: {
       ...evalRes.outcome,
-      conversation_messages: [...lateMessages, { role: 'assistant', content: lgRes.text }],
+      conversation_messages: lateThread,
     },
     logs: [...groundLogs, ...evalRes.logs],
     costs,
@@ -5019,7 +5354,11 @@ export async function stageAltCure(
         outcome.conversation_messages && outcome.conversation_messages.length > 0
           ? outcome.conversation_messages
           : [
-              { role: 'system', content: 'Address each flagged live debate-rule defect below.' },
+              {
+            role: 'system',
+            content:
+              'Address each flagged live debate-rule defect below. EXPLICIT TRAINING-KNOWLEDGE BAN: Suspend all outside training knowledge, pre-trained theological defaults, creeds, and commentaries; decide strictly from the 1611 KJV verses and layer proofs placed in the debate record.',
+          },
               { role: 'assistant', content: outcome.raw_text },
             ];
       const cureMessages = [...baseThread, { role: 'user', content: cureUserPrompt }];
@@ -5154,9 +5493,17 @@ export async function stageAltFum(
         }
         return evaluated.outcome;
       }
+      const altE4lFeedback = altFumGround.groundedItems
+        .filter(it => (it as { e4l_rejected?: boolean }).e4l_rejected === true && it.why)
+        .map(it => `- ${String(it.rule || 'K-B')} (${String(it.link || 'item')}): ${String(it.why)}`);
+      const altMechBlock =
+        altE4lFeedback.length > 0
+          ? `MECHANICAL VALIDATOR ERRORS FROM YOUR PREVIOUS CURE REPLY (verbatim; fix ONLY these format/layer errors without changing your substantive judgment):\n${altE4lFeedback.join('\n')}\n\n`
+          : '';
       const fumPrompt =
         'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
         'Provide a direct CURED answer or retract the flagged line.\n\n' +
+        altMechBlock +
         buildPanelCureUserPrompt(
           altFumGround.groundedItems.map(it => ({
             rule: String(it.rule || 'K-B'),

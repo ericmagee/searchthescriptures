@@ -564,14 +564,17 @@ async function main(): Promise<void> {
     // Simulate Supabase jsonb persistence round-trip before ROUND_C2B
     const cpC2Reloaded = JSON.parse(JSON.stringify(cpAfterC2));
 
-    // Step 2: ROUND_C2B makes EXACTLY 1 LLM call, clears pending_round_retry, and advances to ROUND_D3
+    // Step 2: ROUND_C2B makes EXACTLY 1 LLM call, clears pending_round_retry, and advances to MID_DEBATE_GRANTS_R2
     const beforeC2B = v9Calls.length;
     const cpAfterC2B = await stepDebate(cpC2Reloaded, v9Transports);
     const c2bStepCalls = v9Calls.slice(beforeC2B);
 
+    // Step 2b (Wave AG Item 9): MID_DEBATE_GRANTS_R2 advances cleanly to ROUND_D3
+    const cpAfterMdgR2 = await stepDebate(cpAfterC2B, v9Transports);
+
     // Step 3: ROUND_D3 makes EXACTLY 1 LLM call and checkpoints ROUND_D3B
     const beforeD3 = v9Calls.length;
-    const cpAfterD3 = await stepDebate(cpAfterC2B, v9Transports);
+    const cpAfterD3 = await stepDebate(cpAfterMdgR2, v9Transports);
     const d3StepCalls = v9Calls.slice(beforeD3);
     const cpD3Reloaded = JSON.parse(JSON.stringify(cpAfterD3));
 
@@ -627,7 +630,8 @@ async function main(): Promise<void> {
         c2bStepCalls.length === 1 &&
         c2bStepCalls[0].stage === 'ROUND_C2B' &&
         c2bStepCalls[0].msgCount === c2StepCalls[0].msgCount + 2 &&
-        cpAfterC2B.stage_cursor === 'ROUND_D3' &&
+        cpAfterC2B.stage_cursor === 'MID_DEBATE_GRANTS_R2' &&
+        cpAfterMdgR2.stage_cursor === 'ROUND_D3' &&
         cpAfterC2B.pending_round_retry === null &&
         cpAfterC2B.rounds.DR2 === '[L1] Challenger R2 clean revised answer from Luke 1:34.' &&
         c2Rec?.retried === true &&

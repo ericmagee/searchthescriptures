@@ -1161,6 +1161,9 @@ export function resolveStageErrorEngine(cp: DebateCheckpoint, stage: string): st
   if (s === 'SYNTHESIS') {
     return cp.seats?.synthesis?.seat || cp.seats?.synthesis?.api_model || 'deepseek-flash';
   }
+  if (s === 'MID_DEBATE_GRANTS_R2' || s === 'MID_DEBATE_GRANTS_R3') {
+    return cp.seats?.enforcer2?.seat || cp.seats?.enforcer?.seat || 'enforcer2';
+  }
   if (
     s === 'PRE_PANEL_ENFORCERS' ||
     s === 'PRE_PANEL_ASSUME_AND_SYN' ||

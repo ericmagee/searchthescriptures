@@ -49,6 +49,7 @@ import {
   ORACLE_CHAL_R2_NEW_SUPPORT_NOTE,
   ORACLE_CHAL_R3_NEW_SUPPORT_NOTE,
   ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE,
+  ORACLE_DEF_R23_FAULT_TRACKING_NOTE,
   ORACLE_R23_NEW_SUPPORT_NOTE,
   ORACLE_R4_CLOSE_RETENTION_NOTE,
   REV50_CHAL_DD_DISCIPLINE,
@@ -219,11 +220,11 @@ test('WO-2: Exact Wave O gating matrix across D1..D4 and C1..C4 (isOracle true v
   assert.equal(d2Plain.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()), false);
   assert.equal(
     d2Oracle.length - d2Plain.length,
-    REV50_DD_DISCIPLINE.length + ORACLE_R23_NEW_SUPPORT_NOTE.length,
-    'D2 Oracle delta must be exact REV50_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE',
+    REV50_DD_DISCIPLINE.length + ORACLE_R23_NEW_SUPPORT_NOTE.length + ORACLE_DEF_R23_FAULT_TRACKING_NOTE.length,
+    'D2 Oracle delta must be exact REV50_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE + ORACLE_DEF_R23_FAULT_TRACKING_NOTE',
   );
   assert.equal(
-    d2Oracle.replace(REV50_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE, ''),
+    d2Oracle.replace(REV50_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE + ORACLE_DEF_R23_FAULT_TRACKING_NOTE, ''),
     d2Plain,
     'D2 plain output must be byte-identical when Oracle block is removed',
   );

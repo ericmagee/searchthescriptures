@@ -1324,9 +1324,9 @@ test('WK-8 (WALL-14925 P1): matt12425_joined_missing triggers bounded 1-retry re
   assert.equal(outD1.stage_cursor, 'ROUND_C1');
   assert.equal(outD1.pending_round_retry, null);
 
-  // C2 (Plain Challenger) never resends on Oracle P1
+  // C2 (Plain Challenger) never resends on Oracle P1 (advances to MID_DEBATE_GRANTS_R2 in Wave AG)
   const outC2 = await stageSingleRound(makeCpForRound('ROUND_C2'), mkTr(badSplit), 'C2');
-  assert.equal(outC2.stage_cursor, 'ROUND_D3');
+  assert.equal(outC2.stage_cursor, 'MID_DEBATE_GRANTS_R2');
   assert.equal(outC2.pending_round_retry, null);
 
   // D2, D3, D4 trigger bounded 1-retry resend naming exact joined string

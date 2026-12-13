@@ -85,7 +85,9 @@ import {
   checkSubstantiveL4Inference,
   expectedStandingForCount,
   extractCountedPremiseNumsFromLine,
+  isPureStatedConcessionLine,
   isSubstantiveJudgeRewriteLine,
+  layAllRulCards,
   parsePremiseToLinkMap,
   runDeterministicCureAudit,
   runRechk2024,
@@ -4870,24 +4872,43 @@ export function runRereadAndGate(
         }
       }
 
-      // Wave AF (`WALL-15568` B3 / Run 26 B2): symmetric four-layer check on the judge's own kept line!
-      // When a judge answers `KEEP` to a Send-Back item challenging a substantive judge line (e.g.
-      // `1447` / `1448` `KEYSTONE: D6 -- STANDS` with `"does not compel"` or `"remains disputed"`),
-      // run the EXACT same four-layer test on `[it.line, ans.why]` when `kjvMap` and `rounds` are present.
+      // Wave AF (`WALL-15568` B3 / Run 26 B2) + Wave AG (`#3237` `opus 84418` / `WALL-15572` `W4 N1`):
+      // symmetric four-layer check on the judge's own kept line (`E-PREM` included via `layAllRulCards`!).
+      // Evaluate `ans.why` FIRST when `ans.why` carries `[L1]`..`[L4]`, falling back to `[it.line, ...cards, ans.why]`.
+      // Pure verbatim `CONCEDED (stated)` record-citation lines are exempt.
       if (
         ans &&
         ans.ans === 'KEEP' &&
         it.rule !== 'E-TALLY' &&
         it.rule !== 'E-ASSUME' &&
         it.rule !== 'E-LAY' &&
-        it.rule !== 'E-PREM' &&
         it.line &&
         isSubstantiveJudgeRewriteLine(it.line) &&
+        !isPureStatedConcessionLine(it.line, ans.why) &&
         opts?.kjvMap &&
         roundsTextJoined
       ) {
+        const whyParsed = parseFourLayerWhy(ans.why || '');
+        const whyHasFullLayers = Boolean(whyParsed.l1 && whyParsed.l3.length > 0 && whyParsed.l4);
+        let keepPayload: string;
+        if (whyHasFullLayers) {
+          keepPayload = ans.why || '';
+        } else {
+          const isPremKeep =
+            it.rule === 'E-PREM' ||
+            /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(
+              it.line.replace(/[*_`]+/g, '').trim(),
+            );
+          const cards = isPremKeep
+            ? layAllRulCards(
+                outcome.raw_text || '',
+                /\bCHALLENGER\b/i.test(it.line) ? 'CHALLENGER' : 'DEFENDER',
+              )
+            : [];
+          keepPayload = [it.line, ...cards, ans.why].filter(Boolean).join(' | ');
+        }
         const keepFl = sbFourLayerCheck(
-          [it.line, ans.why].filter(Boolean).join(' | '),
+          keepPayload,
           String(it.rule || 'E-KEY'),
           it.line,
         );
@@ -5006,8 +5027,9 @@ export function runRereadAndGate(
         }
         // Wave AE v3/v4 (`WALL-15548` Item 5; `WALL-15551` F3): EVERY substantive Send-Back
         // `CHANGE TO` rewrite in EITHER direction (zero `E-TALLY`/`E-LAY` exemption, fail-closed
-        // when `kjvMap` or `rounds` absent) MUST carry substantive four-layer proof before mutating `T1`.
-        if (isSubstantiveJudgeRewriteLine(ans.to)) {
+        // when `kjvMap` or `rounds` absent) MUST carry substantive four-layer proof before mutating `T1`,
+        // except pure verbatim `CONCEDED (stated)` record-citation lines (`#3239` Item 4).
+        if (isSubstantiveJudgeRewriteLine(ans.to) && !isPureStatedConcessionLine(ans.to, ans.why)) {
           const fl = sbFourLayerCheck(
             [ans.to, ans.why].filter(Boolean).join(' | '),
             String(it.rule || 'E-COL'),

@@ -22,7 +22,9 @@ import {
 import { parseFourLayerWhy } from './enforcer_parse.ts';
 import {
   checkSubstantiveL4Inference,
+  isPureStatedConcessionLine,
   isSubstantiveJudgeRewriteLine,
+  layAllRulCards,
   verifyL4RefBoundQuotesAgainstKjv,
 } from './panel_cure_audit.ts';
 
@@ -556,9 +558,12 @@ export function gateEvaluateReply(
         continue;
       }
     }
-    // Wave AF (`WALL-15568` B3 / Run 26 B2): symmetric four-layer check on Gate `KEEP` when the
-    // judge's own target line is substantive (e.g. `1447` / `1448` `KEYSTONE: D6 -- STANDS`),
-    // `fourLayerCheck` + `kjvMap` are supplied, and the item is not already rejected by `pkgBNS`.
+    // Wave AF (`WALL-15568` B3 / Run 26 B2) + Wave AG (`#3237` `opus 84426` / `WALL-15572` `W4 N1`):
+    // symmetric four-layer check on Gate `KEEP` when the judge's own target line is substantive.
+    // Evaluate `a.why` FIRST when `a.why` itself carries `[L1]`..`[L4]` (preventing legacy inline
+    // formatting on `x.lines[0]` from poisoning a clean `KEEP` reply), and join `layAllRulCards`
+    // for `CONCEDED LINKS:` (`E-PREM`) summary lines. Pure verbatim `CONCEDED (stated)` record-citation
+    // lines (quoting `[CRn]`/`[DRn]` with zero `UNEXHIBITED`/`SPARED` rulings) are exempt.
     if (
       a.ans === 'KEEP' &&
       fourLayerCheck &&
@@ -567,9 +572,24 @@ export function gateEvaluateReply(
       x.kind !== 'LAYERS' &&
       x.src !== 'E-LAY' &&
       x.lines?.[0] &&
-      isSubstantiveJudgeRewriteLine(x.lines[0])
+      isSubstantiveJudgeRewriteLine(x.lines[0]) &&
+      !isPureStatedConcessionLine(x.lines[0], a.why)
     ) {
-      const keepFl = fourLayerCheck([x.lines[0], a.why].filter(Boolean).join(' | '), x.src || 'E-GATE', x.lines[0]);
+      const whyParsed = parseFourLayerWhy(a.why || '');
+      const whyHasFullLayers = Boolean(whyParsed.l1 && whyParsed.l3.length > 0 && whyParsed.l4);
+      let keepPayload: string;
+      if (whyHasFullLayers) {
+        keepPayload = a.why || '';
+      } else {
+        const isConcededLine = /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(
+          x.lines[0].replace(/[*_`]+/g, '').trim(),
+        );
+        const cards = isConcededLine
+          ? layAllRulCards(baseTextT1, /\bCHALLENGER\b/i.test(x.lines[0]) ? 'CHALLENGER' : 'DEFENDER')
+          : [];
+        keepPayload = [x.lines[0], ...cards, a.why].filter(Boolean).join(' | ');
+      }
+      const keepFl = fourLayerCheck(keepPayload, x.src || 'E-GATE', x.lines[0]);
       if (!keepFl.ok) {
         adverseFourLayerRejectWhy.set(
           x.gid,
@@ -587,8 +607,14 @@ export function gateEvaluateReply(
         }
       }
       // Wave AE v3 (`WALL-15548` Item 5): ZERO bookkeeping exemption (`E-SCK`, `K-G7`, `K-CNT` included).
-      // EVERY substantive Gate `CHANGE TO` reply in EITHER direction MUST pass four-layer proof before applying onto `T2`.
-      if (x.kind !== 'LAYERS' && x.src !== 'E-LAY' && isSubstantiveJudgeRewriteLine(a.to)) {
+      // EVERY substantive Gate `CHANGE TO` reply in EITHER direction MUST pass four-layer proof before
+      // applying onto `T2`, except pure verbatim `CONCEDED (stated)` record-citation lines (`#3239` Item 4).
+      if (
+        x.kind !== 'LAYERS' &&
+        x.src !== 'E-LAY' &&
+        isSubstantiveJudgeRewriteLine(a.to) &&
+        !isPureStatedConcessionLine(a.to, a.why)
+      ) {
         const combined = [a.to, a.why].filter(Boolean).join(' | ');
         const fl = fourLayerCheck
           ? fourLayerCheck(combined, x.src || 'E-GATE', x.lines?.[0])

@@ -129,8 +129,11 @@ async function main(): Promise<void> {
   console.log('=== Phase 38: Wave AF v2 (v0.42.0) WALL-15564 (N1/K1) + WALL-15568 (B1/B2/B3/B5) Four-Layer Suite ===');
 
   // 1. Version & fixture integrity
-  await runTest('1. SERVICE_VERSION is 0.42.0 and wall15568_run27_replay_rows.json holds all required Run 27 rows', () => {
-    assert(SERVICE_VERSION === '0.42.0', `Expected SERVICE_VERSION=0.42.0, got ${SERVICE_VERSION}`);
+  await runTest('1. SERVICE_VERSION is >= 0.42.0 and wall15568_run27_replay_rows.json holds all required Run 27 rows', () => {
+    assert(
+      /^0\.(?:4[2-9]|[5-9]\d)\.\d+$/.test(SERVICE_VERSION),
+      `Expected SERVICE_VERSION >= 0.42.0, got ${SERVICE_VERSION}`,
+    );
     assert(fix27.rows.length === 39, `Expected 39 Run 27 rows in fixture, got ${fix27.rows.length}`);
     assert(kjv27.size >= 150, `Expected Run 27 kjvMap loaded (>=150 verses), got ${kjv27.size}`);
     assert(Boolean(fix27.judge_stands_lines['1447_sol']), 'Missing 1447_sol judge STANDS line');

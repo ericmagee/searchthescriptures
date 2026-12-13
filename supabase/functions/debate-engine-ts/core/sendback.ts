@@ -1824,8 +1824,12 @@ export function syncAppliedPairMentions(
 // ECW (`LIB[3496]`), pkgACX (`LIB[3563..3565]`), & rechk2024 (`LIB[613, 1562, 2451]`)
 // ============================================================================
 
+// Wave AG (`WALL-15587` Item 8): aligned with `L4_BAR_RESTATEMENT_RES` so `pkgUNA` never endorses
+// phrases (`fits both`, `neither reading is excluded`, bare `leaves it open` / `leaves the point
+// disputed`) that `L4_BAR_RESTATEMENT_RES` rejects in `[L4]`. Keeps `"the record leaves open
+// whether ..."` and `"both readings agree with ..."` consistent across `UND_OPEN_RE` and `undOk`.
 export const UND_OPEN_RE =
-  /\b(?:leaves?\s+(?:(?!--)[^\s.;:,!?()\u2014\u2013]+\s+){0,8}(?:open|disputed|undecided|unsettled|unresolved|contested|in\s+dispute)|leaves?\s+(?:\w+\s+){1,4}to\s+(?:the\s+)?other|disputed?|disputes|disputing|differ(?:s|ed|ing)?\s+(?:on|over|about|as\s+to)|in\s+dispute|unsettled|unresolved|contested|left\s+open|open\s+(?:question|point|whether)|(?:does|do|did)\s+not\s+(?:decide|settle|determine|say|state|show|fix)|neither\s+(?:reading|side|one)|both\s+readings|either\s+reading|consistent\s+with\s+both|agrees?\s+with\s+both|fits?\s+both|undecided|silent\s+(?:on|about|as\s+to)|not\s+stated)\b/i;
+  /\b(?:the\s+record\s+leaves?\s+(?:(?!--)[^\s.;:,!?()\u2014\u2013]+\s+){0,6}(?:open|undecided|unsettled|unresolved)|leaves?\s+open\s+whether|leaves?\s+(?:\w+\s+){1,4}to\s+(?:the\s+)?other|disputed?|disputes|disputing|differ(?:s|ed|ing)?\s+(?:on|over|about|as\s+to)|in\s+dispute|unsettled|unresolved|contested|left\s+open|open\s+(?:question|point|whether)|(?:does|do|did)\s+not\s+(?:decide|settle|determine|say|state|show|fix)|both\s+readings\s+agree\s+with|both\s+readings|either\s+reading|consistent\s+with\s+both|agrees?\s+with\s+both|undecided|silent\s+(?:on|about|as\s+to)|not\s+stated)\b/i;
 
 const UND_L1_VERSE_QUOTE_RE =
   /\[L1\][^\n"“]{0,80}(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}[^\n"“]{0,40}["\u201c][^"\u201d]{4,}["\u201d]/;

@@ -128,6 +128,23 @@ export const ORACLE_R4_CLOSE_RETENTION_NOTE =
   "\n\nCLOSE SERVED-SIGHT RETENTION (ZERO NEW VERSES). Cite ONLY verses already named in rounds 1 to 3 (the VERSE SHEET below gives their words); introduce ZERO new verses in Close. In each contested link's ANSWER: block, carry the served-sight witnesses laid in Rounds 1-3 that directly answer that link's pressed verse, each written once with an explicit link sentence; trade stock phrasing for breadth. Name verses only by KJV book, chapter and verse with their quoted words; never a sight number or a guard label.";
 
 /**
+ * Wave AG (`Item 10`, strictly Oracle-only, 100% topic-neutral): Defender Oracle cross-round
+ * opponent fault tracking (appended to Oracle Defender D2/D3 only; never Plain Defender or Challenger).
+ */
+export const ORACLE_DEF_R23_FAULT_TRACKING_NOTE =
+  "\n\nOPPONENT FAULT & GRANT TRACKING (ALL ROUNDS). Track and carry forward across every round (R1 through R4) every grant, narrowing, withdrawal, broken or unexhibited link, misquotation, and self-contradiction your opponent commits, quoting their exact round tag and verbatim words so nothing conceded or broken in an earlier round is dropped.";
+
+/**
+ * Wave AG (`Item 10`, strictly Oracle-only, 100% topic-neutral): Defender Oracle Round 4 closing
+ * upgrade (full opponent fault wrap-up, foundational Round 1 opening witness stamp with zero new
+ * verses, and respectful panel reminder to suspend external training knowledge).
+ */
+export const ORACLE_DEF_R4_CLOSING_UPGRADE_NOTE =
+  "\n\nFULL OPPONENT FAULT WRAP-UP (ZERO NEW VERSES OR PRESSES). Summarize every grant, narrowing, withdrawal, broken or unexhibited link, and self-contradiction your opponent committed across Rounds 1 to 3, quoting their exact round tags and verbatim words from the already-laid record (introducing ZERO new verses and ZERO new presses or premises).\n\n" +
+  "FOUNDATIONAL ROUND 1 CLOSING STAMP (ZERO NEW VERSES). Close with a concise final stamp that fully restates your Round 1 core foundational opening witness set (quoting verbatim only verses already laid in Rounds 1 to 3, with zero new verses) showing how your declared chain D1..Dn stands whole on the text.\n\n" +
+  "CLOSING REMINDER TO THE PANEL. End your closing round with a brief, respectful 1-2 sentence reminder asking the judges to suspend any outside training knowledge, doctrine, or prior assumptions and decide this debate strictly from the 1611 King James text and the four-layer record laid in these rounds.";
+
+/**
  * Wave Y v2 (`GAP-R1`..`GAP-R4`, operator 05:46:23 CST directive): Oracle-ONLY Challenger round
  * coaching parity constants (`C1..C4`). Appended strictly inside `if (input.isOracle)` for
  * Challenger rounds; NEVER injected on Plain Challenger (`9,419 B / 4ca698a297489964` untouched),
@@ -156,7 +173,8 @@ export const ORACLE_CHAL_C2_COACHING =
   "OFFENSIVE SERVED-SIGHT SEARCH. Before writing your Round 2 UNSUPPORTED-L4 PREMISES list, search every served sight and held conclusion in full from start to finish for every witness that breaks a defender link -- never skim or omit served witnesses -- and press them under PRESSED WITH: in full layer form (citing verses only by KJV book, chapter, and verse with exact KJV words, never by sight number or guard label).\n\n" +
   "FULL DECLARED-CHAIN COVERAGE & MATERNAL-LINEAGE CHECK. Inspect EVERY declared link D1..Dn of the defender's DECLARED CHAIN (including any virgin-sign or genealogy link) so zero declared links go unpressed; whenever the defender declares a virgin-sign link, press the served Hebrew/Greek original-word contrast and contextual bounds under PRESSED WITH:. Check EVERY defender link for (a) unstated assumptions (including any unproven maternal-lineage assumption), charging each in exact STEP: ... -- ASSUMES: ... -- ROWS GIVE: ... form using the defender's verbatim sentence, and (b) trimmed or selective original-language glosses, charging each directly in UNSUPPORTED-L4 PREMISES by quoting the defender verbatim and exhibiting the full served [L2] entry under PRESSED WITH:.\n\n" +
   "PREMISE CHARGE FIDELITY (COMMITMENT 6). Every numbered charge line in UNSUPPORTED-L4 PREMISES must stay strictly within the exact words and scope of the single opponent sentence quoted beneath it. Never add a universalizer or exclusion (\"alone\", \"only\", \"never\", \"all\", \"merely\", \"solely\", \"exclusively\"), a negation, stronger paraphrased wording (such as \"apart from any man\", \"prove no relations\", or \"without seed\"), or extra speakers or passages that do not appear verbatim in that quoted sentence.\n\n" +
-  "PRESS THE DEFENDER'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION. Once the defender has answered a served challenge question, do NOT repeat that same bare question in later rounds (DR2, DR3, or DR4): instead, press the footing and exact step of the defender's answer, showing what rows that answer lacks and laying your counter-rows in full layer form.";
+  "PRESS THE DEFENDER'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION. Once the defender has answered a served challenge question, do NOT repeat that same bare question in later rounds (DR2, DR3, or DR4): instead, press the footing and exact step of the defender's answer, showing what rows that answer lacks and laying your counter-rows in full layer form.\n\n" +
+  "OPPONENT FAULT & GRANT TRACKING (ALL ROUNDS). Track and carry forward across every round (R1 through R4) every grant, narrowing, withdrawal, broken or unexhibited link, misquotation, and self-contradiction the defender commits, quoting the defender's exact round tag and verbatim words so nothing conceded or broken in an earlier round is dropped.";
 
 export const ORACLE_CHAL_C3_COACHING =
   "\n\nROUND LABELS: [CR1], [CR2], [CR3] and [CR4] are the defender's rounds 1 to 4; [DR1], [DR2], [DR3] and [DR4] are the challenger's rounds 1 to 4. You are the challenger: your own rounds 1 and 2 are [DR1] and [DR2], this round is [DR3], and the defender's rounds 1 to 3 are [CR1], [CR2] and [CR3].\n\n" +
@@ -168,7 +186,8 @@ export const ORACLE_CHAL_C3_COACHING =
   "PRESS THE DEFENDER'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION. Once the defender has answered a served challenge question, do NOT repeat that same bare question in DR3 or DR4: instead, press the footing and exact step of the defender's answer, showing what rows that answer lacks and laying your counter-rows.\n\n" +
   "EXHAUST UNLAID SERVED ROWS PER OPEN PRESS. For every open press against your chain or contested issue, inspect every served sight and lay EVERY relevant served witness row not yet laid in DR1 through DR2 so zero bearing served rows go unlaid across DR1 through DR3 (citing verses only by KJV book, chapter, and verse with exact KJV words, never by sight number or guard label).\n\n" +
   "REPEATED-PRESS FRESHNESS. When answering a press repeated from an earlier round, lay at least one served verse not yet laid in this run that bears on that press, or state in one line that the served rows for that press are exhausted. Lay your full verse and [L2] evidence here in the link round so the close round needs no new verses.\n\n" +
-  "COMPLETE CONTRASTS AND SERVED WITNESSES. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close), and lay every directly answering verse from your served sights now so it is available in Close (citing verses only by KJV book, chapter, and verse, never by sight number or guard label).";
+  "COMPLETE CONTRASTS AND SERVED WITNESSES. Whenever a link or answer rests on a two-sided contrast or paired witness, state both halves completely here in Round 3 (never defer the paired half to Close), and lay every directly answering verse from your served sights now so it is available in Close (citing verses only by KJV book, chapter, and verse, never by sight number or guard label).\n\n" +
+  "OPPONENT FAULT & GRANT TRACKING (ALL ROUNDS). Track and carry forward across every round (R1 through R4) every grant, narrowing, withdrawal, broken or unexhibited link, misquotation, and self-contradiction the defender commits, quoting the defender's exact round tag and verbatim words so nothing conceded or broken in an earlier round is dropped.";
 
 export const ORACLE_CHAL_R2_NEW_SUPPORT_NOTE =
   "\n\nNEW SERVED-SIGHT SUPPORT (ROUND 2 PRESSES). For each defender link or claim you attack, check every served sight and held conclusion for new, not-yet-laid witnesses (lexical contrasts, grammatical parallels, counter-examples) and press them under PRESSED WITH: in full PRESS FORM with an explicit MEANS sentence and layer footing (never a bare list). Do not repeat one narrow subset while unused served witnesses sit ready; trade stock phrasing for breadth. Name verses only by KJV book, chapter and verse with their quoted words; never a sight number or a guard label.";
@@ -189,7 +208,8 @@ export const ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE =
   "Under each own-link closing defense block (using each link's existing C<n> numbering), put each layer on its own line: [L1] single pressed/primary verse ONLY with exact KJV words; [L2] Strong's number and served gloss from that [L1] verse (immediately after [L1], with no untagged line between them); [L3] supporting KJV verse(s) from DR1 through DR3; [L4] footed synthesis carrying the served-sight witnesses laid in DR1 through DR3 that directly answer that press, each written once with an explicit link sentence.\n\n" +
   "CLOSE COMPLETENESS AND DISCIPLINE. (1) Deploy every directly answering served-sight verse already laid in your rounds DR1 through DR3, trading stock phrasing for breadth. (2) Keep all linked sequence or context verses together inside the same closing block rather than splitting paired verses across separate blocks.\n\n" +
   "INLINE KJV QUOTING IN EVERY CLOSING BLOCK (NO BARE REFERENCE-ONLY LISTS). Never substitute a bare citation-only footing list (book and chapter:verse without quoted words) for exhibited scripture in any closing block. For every load-bearing footing verse (already introduced in DR1 through DR3 -- zero new verses in DR4), quote its short exact operative KJV phrase verbatim inline inside [L3] of that same block (keeping [L1] strictly to the single primary or pressed verse) so each block stands self-contained on quoted scripture (naming verses only by KJV book, chapter, and verse -- never a sight number or a guard label).\n\n" +
-  "MANDATORY CLOSING SYNTHESIS (ANSWERING THE TOPIC QUESTION). After your final C<m> block, end [DR4] with a concise section titled exactly CLOSING SYNTHESIS (ANSWERING THE TOPIC QUESTION) that weaves together (i) your already-laid DR1..DR3 proofs across all links C1..Cm, (ii) what the defender granted, narrowed, or withdrew across CR1..CR3, and (iii) any closing contradictions the defender committed in CR4, culminating in a clear, direct, complete-sentence, layer-footed final answer to the topic question (introducing ZERO new verses and ZERO new presses, premises, or charges/grades against D1..Dn).";
+  "MANDATORY CLOSING SYNTHESIS (ANSWERING THE TOPIC QUESTION). After your final C<m> block, end [DR4] with a concise section titled exactly CLOSING SYNTHESIS (ANSWERING THE TOPIC QUESTION) that weaves together (i) your already-laid DR1..DR3 proofs across all links C1..Cm, (ii) a complete wrap-up of every grant, narrowing, withdrawal, broken or unexhibited link, misquotation, and closing contradiction the defender committed across [CR1]-[CR4] (quoting exact round tags and verbatim words), and (iii) a full restatement of your Round 1 core foundational opening witness set (quoting verbatim only verses already laid in your rounds DR1 through DR3, with zero new verses) as your final closing stamp, culminating in a clear, direct, complete-sentence, layer-footed final answer to the topic question (introducing ZERO new verses and ZERO new presses, premises, or charges/grades against D1..Dn).\n\n" +
+  "CLOSING REMINDER TO THE PANEL. End your closing round with a brief, respectful 1-2 sentence reminder asking the judges to suspend any outside training knowledge, doctrine, or prior assumptions and decide this debate strictly from the 1611 King James text and the four-layer record laid in these rounds.";
 
 export const PLAIN_NAMING_RULE =
   "Name people and things only in the KJV's own words or in plain English; no titles, honorifics or capitalised epithets the text does not use (it says 'the child', not 'the Boy'); every Greek or Hebrew word you use is followed by its plain English meaning.";
@@ -682,6 +702,8 @@ export interface RoundPromptBuildInput {
     ogrb?: string;
     ogrb_d?: string;
     ocb2?: string;
+    /** Wave AG (`Item 9`): Amazon Ergo 1.0 mid-debate grants/withdrawals ledger injected symmetrically into D3/C3/D4/C4. */
+    mdg?: string;
   };
 }
 
@@ -707,7 +729,12 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
       base = D2_USER_TEMPLATE
         .replaceAll('{{TOPIC}}', input.topic)
         .replaceAll('{{C1B Extract}}', r.DR1 || '')
-        .replaceAll('{{DD}}', input.isOracle ? REV50_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE : '');
+        .replaceAll(
+          '{{DD}}',
+          input.isOracle
+            ? REV50_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE + ORACLE_DEF_R23_FAULT_TRACKING_NOTE
+            : '',
+        );
       break;
     case 'C2':
       base = C2_USER_TEMPLATE
@@ -725,7 +752,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{PV}}', ex.pv || '')
         .replaceAll('{{CV}}', ex.cv || '');
       if (input.isOracle) {
-        base += ORACLE_R23_NEW_SUPPORT_NOTE;
+        base += ORACLE_R23_NEW_SUPPORT_NOTE + ORACLE_DEF_R23_FAULT_TRACKING_NOTE;
       } else {
         // Wave X (`BUG-TS20-11`): gate Oracle-only served-sight/served-row clauses out of Plain Defender D3.
         base = base
@@ -785,7 +812,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
           )
           .replace(' from your served sights.', '.');
       } else {
-        base += ORACLE_R4_CLOSE_RETENTION_NOTE;
+        base += ORACLE_R4_CLOSE_RETENTION_NOTE + ORACLE_DEF_R4_CLOSING_UPGRADE_NOTE;
       }
       break;
     case 'C4':
@@ -803,6 +830,10 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         base += ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE;
       }
       break;
+  }
+
+  if (ex.mdg && (input.roundKey === 'D3' || input.roundKey === 'C3' || input.roundKey === 'D4' || input.roundKey === 'C4')) {
+    base += '\n\n' + ex.mdg;
   }
 
   base = base.replace(/\n{3,}/g, '\n\n');
@@ -1117,6 +1148,150 @@ export function buildSynthesisUserPrompt(params: {
     '4. How did the challenger engage, and did the defense hold its ground? A sentence that stands in for an answer, such as the defender placeholder "Noted. Not conceding here. Goes to review.", is a defect of method, not discipline: name it as a defect, and never credit it as method (judge_fix8 R8). 5. Most vulnerable? Do NOT deliver a verdict.' +
     REV50_SYNTHESIS_TAIL
   );
+}
+
+/**
+ * Wave AG (`Item 12` / `B1`): Strictly agnostic, corpus-free Four-Layer Member Synthesis system
+ * prompt. Replaces the internal debug synthesis prompt in `stageSynthesis` (ZERO mention of
+ * Sights, Held Conclusions, Drift Guards, or internal labels; explicit training-knowledge ban;
+ * strict no-verdict neutrality; checked by `E-SYN` + KJV grounding + `auditMemberSynthesisLeaks`).
+ */
+export const MEMBER_SYNTHESIS_SYS =
+  JUDGE_ENFORCER_OPERATOR_MANTRA +
+  '\n\n' +
+  'You are an impartial, strictly agnostic scriptural debate synthesizer writing a clear, member-facing Four-Layer summary of a completed debate.\n\n' +
+  'STRICT NEUTRALITY & TRAINING-KNOWLEDGE BAN:\n' +
+  '- Bring NOTHING from outside training knowledge, doctrine, commentaries, creeds, or prior assumptions. Work ONLY from the 1611 King James text and the exact words laid in the debate transcript below.\n' +
+  '- Give NO verdict of any kind: do not say which side won, prevailed, held, broke, or should be believed; do not grade any link; and do not state a doctrinal conclusion of your own.\n' +
+  '- Treat both debaters symmetrically as DEFENDER and CHALLENGER. NEVER mention internal lab terms, Sights, Held Conclusions, Drift Guards, guard numbers, or system personas.\n' +
+  '- Every scripture quotation MUST be exact 1611 KJV wording with book, chapter, and verse; every attributed concession, grant, narrowing, or withdrawal MUST quote that side\'s own verbatim words with its exact round tag ([CR1]-[CR4] for Defender, [DR1]-[DR4] for Challenger). NEVER use the word "unanswered" anywhere in your summary.';
+
+/**
+ * Wave AG (`Item 12` / `B1`): Builds the strictly agnostic Four-Layer Member Synthesis user prompt
+ * (ZERO corpus/drift-guard/oracle-side leaks; 5 member-facing sections).
+ */
+export function buildMemberSynthesisUserPrompt(params: {
+  topic: string;
+  posline: string;
+  rounds: Partial<Record<'CR1' | 'DR1' | 'CR2' | 'DR2' | 'CR3' | 'DR3' | 'CR4' | 'DR4', string>>;
+  cr4Notes?: string;
+  dr4Notes?: string;
+}): string {
+  const r = params.rounds;
+  return (
+    'DEBATE COMPLETE -- MEMBER FOUR-LAYER SYNTHESIS\n\n' +
+    params.posline +
+    ' Both debaters operated under the same Four-Layer Method (Isaiah 28:10, precept upon precept, line upon line): [L1] one primary 1611 KJV verse quoted verbatim; [L2] Hebrew or Greek word(s) behind that single [L1] verse; [L3] supporting 1611 KJV verse(s) quoted verbatim; [L4] inference explicitly named and footed on at least two prior layers.\n\n' +
+    'TOPIC: ' +
+    params.topic +
+    "\n\nROUND LABELS (strict -- never swap [CR*] and [DR*]): [CR1], [CR2], [CR3] and [CR4] are ALWAYS the DEFENDER's rounds 1 to 4 ([CR2] = Defender rebuttal, [CR3] = Defender link round answering [DR2] presses and issuing Defender MEANS presses, [CR4] = Defender close round); [DR1], [DR2], [DR3] and [DR4] are ALWAYS the CHALLENGER's rounds 1 to 4 ([DR2] = Challenger rebuttal issuing Challenger MEANS presses, [DR3] = Challenger link round answering [CR3] MEANS presses, [DR4] = Challenger close round). When citing a round tag, use [CR3] only for Defender R3 (never label [CR3] MEANS blocks as [CR2]) and [DR3] only for Challenger R3." +
+    '\n\n[CR1] [DEFENDER R1]\n' +
+    (r.CR1 || '') +
+    '\n\n[DR1] [CHALLENGER R1]\n' +
+    (r.DR1 || '') +
+    '\n\n[CR2] [DEFENDER R2 -- REBUTTAL]\n' +
+    (r.CR2 || '') +
+    '\n\n[DR2] [CHALLENGER R2 -- REBUTTAL (challenger MEANS presses answered in [CR3])]\n' +
+    (r.DR2 || '') +
+    '\n\n[CR3] [DEFENDER R3 -- LINK ROUND (defender cite-or-concede & defender MEANS presses answered in [DR3])]\n' +
+    (r.CR3 || '') +
+    '\n\n[DR3] [CHALLENGER R3 -- LINK ROUND (challenger cite-or-concede answering [CR3] MEANS presses)]\n' +
+    (r.DR3 || '') +
+    '\n\n[CR4] [DEFENDER R4 -- CLOSE ROUND (defender final defense)]\n' +
+    (r.CR4 || '') +
+    (params.cr4Notes || '') +
+    '\n\n[DR4] [CHALLENGER R4 -- CLOSE ROUND (challenger final words; no new press)]\n' +
+    (r.DR4 || '') +
+    (params.dr4Notes || '') +
+    '\n\nWrite a clear, neutral, member-facing Four-Layer Markdown synthesis using EXACTLY these five headings:\n' +
+    '## 1. How to Read This Debate (The Four-Layer Method)\n' +
+    'Briefly explain in plain English how [L1], [L2], [L3], and [L4] work under Isaiah 28:10 so a first-time reader can follow the summary.\n\n' +
+    '## 2. Opening Chains (Defender & Challenger)\n' +
+    'Summarize the Defender\'s declared chain (D1..Dn from [CR1]) and the Challenger\'s opposing chain (C1..Cm from [DR1]/[DR3]) symmetrically, naming each side\'s anchor verses with exact 1611 KJV quotations.\n\n' +
+    '## 3. Agreements, Grants, Narrowings, and Withdrawals\n' +
+    'Record what both sides agreed on and every explicit grant, concession, narrowing, or withdrawal made by either side across [CR1]-[CR4] and [DR1]-[DR4]. Quote each side\'s own verbatim words and round tag for every grant, concession, narrowing, or withdrawal you report. Never attribute a concession that does not appear verbatim in that side\'s own rounds, and NEVER use the word "unanswered" anywhere in this document (the challenger close [DR4] is structurally last, so defender silence after [DR4] is procedural).\n\n' +
+    '## 4. Key Scriptural Collisions ([L1]-[L4])\n' +
+    'Walk through the main passages where the two chains collided, laying out [L1] the primary KJV verse, [L2] any contested Hebrew or Greek word(s) behind that verse as cited in the rounds, [L3] the supporting KJV verses each side brought alongside it, and [L4] each side\'s named inference side by side without declaring a winner.\n\n' +
+    '## 5. Open Questions Left on the Record\n' +
+    'Summarize the key unresolved textual questions left open between the two readings on the debate record. Mention ZERO internal lab terms (no Sights, no Held Conclusions, no Drift Guards, no guard IDs, no Oracle labels).' +
+    REV50_SYNTHESIS_TAIL
+  );
+}
+
+/**
+ * Wave AG (`Item 12` / `B1`): Deterministic leak audit for Member Synthesis.
+ * Flags any mention of internal lab/corpus labels (`DG-*`, `drift guard(s)`, `Sight #*`,
+ * `S-##`, `held conclusion(s)`, `Conclusion #*`, `Debate Oracle`).
+ */
+export function auditMemberSynthesisLeaks(text: string): string[] {
+  const s = String(text || '');
+  const hits: string[] = [];
+  const patterns: Array<[string, RegExp]> = [
+    ['DG-id', /\bDG-\d+\b/gi],
+    ['drift-guard', /\bdrift\s+guards?\b/gi],
+    ['sight-number', /\bSight\s*#?\d+\b/gi],
+    ['sight-code', /\bS-\d{2,4}\b/g],
+    ['held-conclusion', /\bheld\s+conclusions?\b/gi],
+    ['conclusion-number', /\bConclusion\s*#\d+\b/gi],
+    ['debate-oracle', /\bDebate\s+Oracle\b/gi],
+  ];
+  for (const [label, re] of patterns) {
+    const m = s.match(re);
+    if (m && m.length > 0) {
+      hits.push(`${label}: ${[...new Set(m)].slice(0, 4).join(', ')}`);
+    }
+  }
+  return hits;
+}
+
+/**
+ * Wave AG (`Item 9`): Amazon Ergo 1.0 transcript-only Mid-Debate Grants/Withdrawals Backfill
+ * system & user prompt builders (ZERO corpus sights, conclusions, tensions, or drift guards).
+ */
+export const MID_DEBATE_GRANTS_SYS =
+  JUDGE_ENFORCER_OPERATOR_MANTRA +
+  '\n\n' +
+  'You are an impartial, transcript-only mid-debate grant and withdrawal extractor. ' +
+  'Bring NOTHING from outside training knowledge, doctrine, or prior assumptions. ' +
+  'Read ONLY the completed debate rounds provided below and extract every explicit grant, concession, narrowing, withdrawal, or dropped limb made by EITHER side (DEFENDER or CHALLENGER), quoting that side\'s exact verbatim words with its round tag. ' +
+  'When prior-round entries are provided, also flag any REASSERTION where the same side later re-asserts a claim or limb it previously withdrew, narrowed, or dropped.\n\n' +
+  'Reply with ONE line per extracted entry and nothing else, in this exact format:\n' +
+  'GRANT-LEDGER: <DEFENDER|CHALLENGER> -- [<CR1|CR2|CR3|DR1|DR2|DR3>] -- <GRANT|CONCESSION|NARROWING|WITHDRAWAL|REASSERTION> -- "<exact verbatim quote from that round>" -- <one concise sentence naming what was granted, narrowed, withdrawn, or reasserted>\n' +
+  'If neither side made any explicit grant, concession, narrowing, withdrawal, or reassertion in the rounds provided, reply exactly: GRANT-LEDGER: NONE';
+
+export function buildMidDebateGrantsMessages(params: {
+  phase: 'R2' | 'R3';
+  topic: string;
+  rounds: Partial<Record<'CR1' | 'DR1' | 'CR2' | 'DR2' | 'CR3' | 'DR3', string>>;
+  priorEntriesText?: string;
+}): Array<{ role: string; content: string }> {
+  const r = params.rounds || {};
+  const blocks: string[] = [
+    `TOPIC: ${params.topic}`,
+    `PHASE: After Round ${params.phase === 'R2' ? '2' : '3'} (transcript-only audit)`,
+    `=== [CR1] (DEFENDER R1) ===\n${String(r.CR1 || '').trim() || '(no text)'}`,
+    `=== [DR1] (CHALLENGER R1) ===\n${String(r.DR1 || '').trim() || '(no text)'}`,
+    `=== [CR2] (DEFENDER R2) ===\n${String(r.CR2 || '').trim() || '(no text)'}`,
+    `=== [DR2] (CHALLENGER R2) ===\n${String(r.DR2 || '').trim() || '(no text)'}`,
+  ];
+  if (params.phase === 'R3') {
+    blocks.push(
+      `=== [CR3] (DEFENDER R3) ===\n${String(r.CR3 || '').trim() || '(no text)'}`,
+      `=== [DR3] (CHALLENGER R3) ===\n${String(r.DR3 || '').trim() || '(no text)'}`,
+    );
+    if (params.priorEntriesText && params.priorEntriesText.trim()) {
+      blocks.push(
+        `=== PRIOR ROUND 1-2 GRANT LEDGER (also flag any REASSERTION in [CR3] or [DR3] of a previously withdrawn/narrowed/dropped claim) ===\n${params.priorEntriesText.trim()}`,
+      );
+    }
+  }
+  blocks.push(
+    'Extract every explicit GRANT, CONCESSION, NARROWING, WITHDRAWAL, or REASSERTION from BOTH sides in exact GRANT-LEDGER: lines (or GRANT-LEDGER: NONE). Quote verbatim only.',
+  );
+  return [
+    { role: 'system', content: MID_DEBATE_GRANTS_SYS },
+    { role: 'user', content: blocks.join('\n\n') },
+  ];
 }
 
 export const CLOSE_ENFORCER_SYS =
