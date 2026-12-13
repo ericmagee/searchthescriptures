@@ -98,7 +98,7 @@ async function main(): Promise<void> {
     console.log(`  PASS: ${name}`);
   };
 
-  console.log('=== Phase 37: Wave AE v8 (v0.41.0) WALL-15548 + WALL-15551 (F1..F8) + WALL-15553 (G1) + WALL-15555 (H1/H2) + DEF-WAE7-1/2 Suite ===');
+  console.log('=== Phase 37: Wave AE v9 (v0.41.0) WALL-15548 + WALL-15551 (F1..F8) + WALL-15553 (G1) + WALL-15555 (H1/H2) + WALL-15557 (J1) Suite ===');
 
   // 1. Version & fixture integrity
   await runTest('1. SERVICE_VERSION is 0.41.0 and wall15548_replay_rows.json holds all 44 verbatim rows', () => {
@@ -763,9 +763,74 @@ async function main(): Promise<void> {
       !checkL4TwoLayerFooting('Luke 2:4 ties Joseph to the Davidic lineage and public household reckoning.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
       '[L3]-only footing MUST HOLD',
     );
+
+    // 6e. WALL-15557 J1: ref+quote pairing credits each named layer even when the quoted words also appear
+    //     in another layer (82884's layers), while keeping single-quote double-credit and stopword attacks HELD!
+    const j1Ev82884 = {
+      l1: 'Matthew 1:18 "before they came together, she was found with child of the Holy Ghost"',
+      l2: [],
+      l3: [
+        'Matthew 1:20 "for that which is conceived in her is of the Holy Ghost"; Matthew 1:24 "took unto him his wife"; Matthew 1:25 "knew her not till she had brought forth her firstborn son"',
+      ],
+      l2Valid: false,
+    };
+    const j1Probe1 =
+      'Weighing Matthew 1:20 "of the Holy Ghost" alongside Matthew 1:18 "before they came together" shows the child was found of the Holy Ghost before any coming together.';
+    const rJ1P1 = checkL4TwoLayerFooting(j1Probe1, j1Ev82884);
+    assert(
+      rJ1P1.ok && rJ1P1.linkedLayers.includes('[L1]') && rJ1P1.linkedLayers.includes('[L3]'),
+      `WALL-15557 J1 probe 1 MUST PASS with [L1]+[L3], got ${JSON.stringify(rJ1P1)}`,
+    );
+    const j1Probe1Full = checkEnforcerFourLayerSubstance(
+      `[L1] ${j1Ev82884.l1} | [L3] ${j1Ev82884.l3[0]} | [L4] ${j1Probe1}`,
+      'K-SU',
+      rt26,
+      kjv26,
+      { verdict: 'DISAGREE' },
+    );
+    assert(j1Probe1Full.ok, `WALL-15557 J1 probe 1 end-to-end MUST PASS, got: ${j1Probe1Full.reason}`);
+
+    const j1Probe2 =
+      'Weighing Matthew 1:20 "that which is conceived in her is of the Holy Ghost" alongside Matthew 1:18 "before they came together" shows the child was found of the Holy Ghost before any coming together.';
+    const rJ1P2 = checkL4TwoLayerFooting(j1Probe2, j1Ev82884);
+    assert(
+      rJ1P2.ok && rJ1P2.linkedLayers.includes('[L1]') && rJ1P2.linkedLayers.includes('[L3]'),
+      `WALL-15557 J1 probe 2 MUST PASS with [L1]+[L3], got ${JSON.stringify(rJ1P2)}`,
+    );
+    const j1Probe2Full = checkEnforcerFourLayerSubstance(
+      `[L1] ${j1Ev82884.l1} | [L3] ${j1Ev82884.l3[0]} | [L4] ${j1Probe2}`,
+      'K-SU',
+      rt26,
+      kjv26,
+      { verdict: 'DISAGREE' },
+    );
+    assert(j1Probe2Full.ok, `WALL-15557 J1 probe 2 end-to-end MUST PASS, got: ${j1Probe2Full.reason}`);
+
+    // J1 anti-bypass guards: single shared quote cannot double-credit two layers (both with and without [L2]),
+    // and stopword-only ref+quote earns zero credit!
+    for (const bypassText of [
+      'Numbers 1:18 and Luke 2:4 both mention "house", so the defender wins.',
+      'Numbers 1:18 "house" Luke 2:4 proves the defender wins.',
+    ]) {
+      const rNoL2 = checkL4TwoLayerFooting(bypassText, { l1: l1Sample, l2: [], l3: [l3Sample], l2Valid: false });
+      assert(!rNoL2.ok, `WALL-15557 J1 anti-bypass (no L2) MUST HOLD: "${bypassText}" -> ${JSON.stringify(rNoL2)}`);
+      const rWithL2 = checkL4TwoLayerFooting(bypassText, { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true });
+      assert(!rWithL2.ok, `WALL-15557 J1 anti-bypass (with L2) MUST HOLD: "${bypassText}" -> ${JSON.stringify(rWithL2)}`);
+    }
+    const j1Stop = checkL4TwoLayerFooting(
+      'Weighing Matthew 1:20 "of the" alongside Matthew 1:18 "the" shows the defender wins.',
+      j1Ev82884,
+    );
+    assert(
+      !j1Stop.ok && j1Stop.linkedLayers.length === 0,
+      `WALL-15557 J1 stopword ref+quote MUST HOLD with 0 layers, got ${JSON.stringify(j1Stop)}`,
+    );
+    console.log(
+      `    REPLAY J1 (probe1=${JSON.stringify(rJ1P1.linkedLayers)} PASS, probe2=${JSON.stringify(rJ1P2.linkedLayers)} PASS, single-quote & stopword anti-bypass HOLD): PASS`,
+    );
   });
 
-  console.log(`\n=== Phase 37 Wave AE v8 Suite: ${passed}/${passed} PASS ===`);
+  console.log(`\n=== Phase 37 Wave AE v9 Suite: ${passed}/${passed} PASS ===`);
 }
 
 main().catch(err => {

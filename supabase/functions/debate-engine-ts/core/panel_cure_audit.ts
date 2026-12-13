@@ -2402,6 +2402,141 @@ function l4ExtractQuotes(seg: string): string[] {
   return [...s.matchAll(/["\u201c]([^"\u201c\u201d]{2,}?)["\u201d]/g)].map(m => m[1].trim());
 }
 
+function l4NormQuoteChars(s: string): string {
+  return String(s || '')
+    .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201f\u2033]/g, '"');
+}
+
+function l4NormRefKeys(bookRaw: string, chRaw: string, vStartRaw: string, vEndRaw?: string): string[] {
+  const bk = bookRaw.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^psalms$/, 'psalm');
+  const ch = Number(chRaw);
+  const v1 = Number(vStartRaw);
+  const v2 = vEndRaw ? Number(vEndRaw) : v1;
+  const out: string[] = [`${bk} ${ch}:${v1}`];
+  if (Number.isFinite(v2) && v2 > v1 && v2 - v1 <= 20) {
+    for (let v = v1 + 1; v <= v2; v++) out.push(`${bk} ${ch}:${v}`);
+  }
+  return out;
+}
+
+function l4ExtractQuotesWithSpans(text: string): Array<{ text: string; start: number; end: number }> {
+  const s = l4NormQuoteChars(text);
+  const out: Array<{ text: string; start: number; end: number }> = [];
+  for (const m of s.matchAll(/"([^"\n]{2,}?)"/g)) {
+    out.push({ text: m[1].trim(), start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
+  }
+  for (const m of s.matchAll(/(?<![A-Za-z])'([^'\n]{2,}?)'(?![A-Za-z])/g)) {
+    const start = m.index ?? 0;
+    const end = start + m[0].length;
+    if (!out.some(q => start >= q.start && end <= q.end)) {
+      out.push({ text: m[1].trim(), start, end });
+    }
+  }
+  out.sort((a, b) => a.start - b.start);
+  return out;
+}
+
+function l4BuildRefQuoteMap(segs: string[]): Map<string, string> {
+  const map = new Map<string, string[]>();
+  for (const rawSeg of segs) {
+    const seg = l4NormQuoteChars(rawSeg);
+    const refs = [...seg.matchAll(L4_CANON_REF_RE)];
+    for (let i = 0; i < refs.length; i++) {
+      const r = refs[i];
+      const rStart = r.index ?? 0;
+      const rEnd = rStart + r[0].length;
+      const nextStart = i + 1 < refs.length ? (refs[i + 1].index ?? seg.length) : seg.length;
+      const prevEnd = i > 0 ? (refs[i - 1].index ?? 0) + refs[i - 1][0].length : 0;
+      let qs = l4ExtractQuotesWithSpans(seg.slice(rEnd, nextStart)).map(q => q.text);
+      if (qs.length === 0) {
+        qs = l4ExtractQuotesWithSpans(seg.slice(prevEnd, rStart)).map(q => q.text);
+      }
+      if (qs.length === 0) continue;
+      for (const key of l4NormRefKeys(r[1], r[2], r[3], r[4])) {
+        const cur = map.get(key) || [];
+        cur.push(...qs);
+        map.set(key, cur);
+      }
+    }
+  }
+  const normMap = new Map<string, string>();
+  for (const [key, qs] of map.entries()) {
+    const body = qs.map(q => l4PhraseTokens(q).join(' ')).filter(Boolean).join(' | ');
+    if (body) normMap.set(key, ` ${body} `);
+  }
+  return normMap;
+}
+
+function l4MatchRefBoundQuotes(
+  l4Text: string,
+  l1RefMap: ReadonlyMap<string, string>,
+  l3RefMap: ReadonlyMap<string, string>,
+): { l1Matched: boolean; l3Matched: boolean; consumedQuoteStarts: Set<number> } {
+  const s = l4NormQuoteChars(l4Text);
+  const quotes = l4ExtractQuotesWithSpans(s);
+  const consumedQuoteStarts = new Set<number>();
+  if (quotes.length === 0) return { l1Matched: false, l3Matched: false, consumedQuoteStarts };
+  const refs = [...s.matchAll(L4_CANON_REF_RE)].map(m => ({
+    keys: l4NormRefKeys(m[1], m[2], m[3], m[4]),
+    start: m.index ?? 0,
+    end: (m.index ?? 0) + m[0].length,
+  }));
+  if (refs.length === 0) return { l1Matched: false, l3Matched: false, consumedQuoteStarts };
+
+  let l1Matched = false;
+  let l3Matched = false;
+  for (let qi = 0; qi < quotes.length; qi++) {
+    const q = quotes[qi];
+    const toks = l4PhraseTokens(q.text);
+    if (toks.length === 0 || !toks.some(l4IsContentToken)) continue;
+    const phrase = toks.join(' ');
+
+    // Bind each explicit quote span in [L4] to AT MOST ONE nearby canonical verse reference
+    // (preventing a single shared quote occurrence from ever double-crediting two layers).
+    const prevRef = [...refs].reverse().find(r => r.end <= q.start);
+    const nextRef = refs.find(r => r.start >= q.end);
+    const prevQEnd = qi > 0 ? quotes[qi - 1].end : 0;
+    const nextQStart = qi + 1 < quotes.length ? quotes[qi + 1].start : s.length;
+
+    let ownerRef: (typeof refs)[number] | null = null;
+    if (nextRef && nextRef.start <= nextQStart && nextRef.start - q.end <= 15) {
+      const between = s.slice(q.end, nextRef.start);
+      if (/^\s*(?:\(\s*|,?\s*(?:in|at|from|of|per)\s+)$/i.test(between)) {
+        ownerRef = nextRef;
+      }
+    }
+    if (!ownerRef && prevRef && q.start - prevRef.end <= 40) {
+      const between = s.slice(prevRef.end, q.start);
+      if (!/[.;|]/.test(between)) {
+        ownerRef = prevRef;
+      }
+    }
+    if (!ownerRef && nextRef && nextRef.start <= nextQStart && nextRef.start - q.end <= 40) {
+      const between = s.slice(q.end, nextRef.start);
+      if (!/[.;|]/.test(between) && (!prevRef || prevRef.end <= prevQEnd)) {
+        ownerRef = nextRef;
+      }
+    }
+    if (!ownerRef) continue;
+
+    const inL1 = ownerRef.keys.some(k => l1RefMap.has(k) && !l3RefMap.has(k));
+    const inL3 = ownerRef.keys.some(k => l3RefMap.has(k) && !l1RefMap.has(k));
+    if (inL1 && !inL3) {
+      if (ownerRef.keys.some(k => l1RefMap.get(k)?.includes(` ${phrase} `))) {
+        l1Matched = true;
+        consumedQuoteStarts.add(q.start);
+      }
+    } else if (inL3 && !inL1) {
+      if (ownerRef.keys.some(k => l3RefMap.get(k)?.includes(` ${phrase} `))) {
+        l3Matched = true;
+        consumedQuoteStarts.add(q.start);
+      }
+    }
+  }
+  return { l1Matched, l3Matched, consumedQuoteStarts };
+}
+
 function l4PhraseTokens(q: string): string[] {
   return l4NormAscii(q).replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
 }
@@ -2521,10 +2656,19 @@ export function checkL4TwoLayerFooting(
     ' ';
   const l4Toks = l4PhraseTokens(l4NoRefs);
   const l4Stems = l4ContentStems(l4NoRefs);
-  const l4Quotes = l4ExtractQuotes(l4);
+  const l4QuoteSpans = l4ExtractQuotesWithSpans(l4);
+  const l4Quotes = l4QuoteSpans.map(q => q.text);
 
   const l1Quotes = l4ExtractQuotes(l1Seg);
   const l3Quotes = l3Segs.flatMap(l4ExtractQuotes);
+  const l1RefMap = l4BuildRefQuoteMap(l1Seg.trim() ? [l1Seg] : []);
+  const l3RefMap = l4BuildRefQuoteMap(l3Segs);
+  // WALL-15557 J1: explicit verse ref + content-word quote from that named verse credits its layer
+  // even when those words also appear in another layer (each quote span binds to at most one ref).
+  const refBound = l4MatchRefBoundQuotes(l4, l1RefMap, l3RefMap);
+  const l4UnconsumedQuotes = l4QuoteSpans
+    .filter(q => !refBound.consumedQuoteStarts.has(q.start))
+    .map(q => q.text);
   const l1QuotesNorm = ' ' + l1Quotes.map(q => l4PhraseTokens(q).join(' ')).join(' | ') + ' ';
   const l3QuotesNorm = ' ' + l3Quotes.map(q => l4PhraseTokens(q).join(' ')).join(' | ') + ' ';
   const l1Stems = l4ContentStems(l1Quotes.join(' '));
@@ -2534,12 +2678,13 @@ export function checkL4TwoLayerFooting(
 
   const linkedLayers: Array<'[L1]' | '[L2]' | '[L3]'> = [];
 
-  // 1. `[L1]` link (F4 + DEF-WAE4-1): explicit `[L1]`-exclusive content quote, exclusive phrase from `[L1]`,
-  //    adjacent `[L1]` collocation anchored by an `[L1]`-exclusive stem, or distinct `[L1]`-exclusive
-  //    content stems (>= 2; or >= 1 when `[L1]` has <= 3 exclusive content stems).
+  // 1. `[L1]` link (F4 + DEF-WAE4-1 + WALL-15557 J1): explicit `[L1]` ref+quote pairing, explicit
+  //    `[L1]`-exclusive content quote, exclusive phrase from `[L1]`, adjacent `[L1]` collocation
+  //    anchored by an `[L1]`-exclusive stem, or distinct `[L1]`-exclusive content stems.
   let l1Linked = false;
   if (l1Seg.trim()) {
-    if (l4QuotedWordsMatchSource(l4Quotes, l1QuotesNorm, l3QuotesNorm)) l1Linked = true;
+    if (refBound.l1Matched) l1Linked = true;
+    else if (l4QuotedWordsMatchSource(l4Quotes, l1QuotesNorm, l3QuotesNorm)) l1Linked = true;
     else if (l4HasExclusivePhrase(l4Norm, l1Quotes, l3QuotesNorm)) l1Linked = true;
     else {
       const l1Hits = l1ExclStems.filter(st => l4Stems.has(st));
@@ -2590,7 +2735,7 @@ export function checkL4TwoLayerFooting(
       // mention inside `[L2]` prose can never falsely credit `[L2]`.
       const l2GlossOnly = l2All.replace(L4_CANON_REF_RE, ' ').replace(L4_CANON_BOOK_WORD_RE, ' ');
       const l2GlossNorm = ' ' + l4PhraseTokens(l2GlossOnly).join(' ') + ' ';
-      if (l4QuotedWordsMatchSource(l4Quotes, l2GlossNorm)) {
+      if (l4QuotedWordsMatchSource(l4UnconsumedQuotes, l2GlossNorm)) {
         l2Linked = true;
       } else {
         const l2Stems = l4ContentStems(l2GlossOnly);
@@ -2603,12 +2748,13 @@ export function checkL4TwoLayerFooting(
   }
   if (l2Linked) linkedLayers.push('[L2]');
 
-  // 3. `[L3]` link (F4 + DEF-WAE4-1): explicit `[L3]`-exclusive content quote, exclusive phrase from `[L3]`,
-  //    or distinct content stems from `[L3]`'s quoted KJV text (>= 2; or >= 1 when `[L3]` has <= 4 stems)
-  //    with at least 1 stem exclusive to `[L3]` (not shared with `[L1]`).
+  // 3. `[L3]` link (F4 + DEF-WAE4-1 + WALL-15557 J1): explicit `[L3]` ref+quote pairing, explicit
+  //    `[L3]`-exclusive content quote, exclusive phrase from `[L3]`, or distinct content stems from
+  //    `[L3]`'s quoted KJV text (>= 2; or >= 1 when `[L3]` has <= 4 stems) with >= 1 `[L3]`-exclusive stem.
   let l3Linked = false;
   if (l3Segs.length > 0) {
-    if (l4QuotedWordsMatchSource(l4Quotes, l3QuotesNorm, l1QuotesNorm)) l3Linked = true;
+    if (refBound.l3Matched) l3Linked = true;
+    else if (l4QuotedWordsMatchSource(l4Quotes, l3QuotesNorm, l1QuotesNorm)) l3Linked = true;
     else if (l4HasExclusivePhrase(l4Norm, l3Quotes, l1QuotesNorm)) l3Linked = true;
     else {
       const l3Hits = [...l3Stems].filter(st => l4Stems.has(st));
