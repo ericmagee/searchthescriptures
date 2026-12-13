@@ -2273,6 +2273,28 @@ const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = [
   /\bshows?\s+no\s+(?:textual\s+)?(?:conflict|contradiction|exclusion|break)\b/i,
   /\b(?:none\s+of\s+[^.;]{1,40}\s+follows?|does\s+not\s+follow|do\s+not\s+follow|cannot\s+stand\s+because)\b/i,
   /\b(?:no\s+(?:single\s+)?verse\s+states|the\s+text\s+nowhere\s+narrates|no\s+witness'?s?\s+own\s+words\s+state|leaves?\s+(?:it|the\s+point|this)\s+(?:disputed|open|unsettled))\b/i,
+  // Wave AF (`WALL-15564` N1 + `WALL-15568` both-readings / B3 judge-line parity, 100% topic-neutral):
+  // bare both-readings-possible, "fix/exclude neither", "to the exclusion of the other", "does not compel",
+  // "remains disputed", "can be read as X or ... as/compatible with Y", and single-sentence symmetric
+  // two-side reading restatements (`D<n>`/`defender` vs `C<n>`/`challenger`) without an adverse/refuting verb.
+  /\bboth\s+(?:readings?|sides?|views?|positions?|accounts?|interpretations?|links?|constructions?)\s+(?:remain|stay|are|stand)\s+(?:possible|open|viable|compatible|supported|available|tenable|unsettled|disputed)\b/i,
+  /\b(?:fix(?:es)?|exclud(?:e|es)|rul(?:e|es)\s+out|settl(?:e|es)|decid(?:e|es)|establish(?:es)?|prov(?:e|es)|compel(?:s)?|eliminat(?:e|es))\s+neither\b/i,
+  /\bto\s+the\s+exclusion\s+of\s+the\s+other\b/i,
+  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+compel\b/i,
+  /\b(?:remains?|stays?)\s+(?:disputed|unsettled|unresolved|contested|undetermined)\b/i,
+  /\b(?:can|may|could)\s+be\s+read\s+(?:either\s+)?as\b[^.;]{1,160}\bor\b[^.;]{1,160}\b(?:as\b|compatible\s+with)\b/i,
+  // Single-sentence symmetric D<n>/defender vs C<n>/challenger both-readings restatements (never matching
+  // adverse winner-picking contrasts where the second side omits/fails/breaks/lacks/drops/carries nothing).
+  /\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b[^.;]{0,150}\b(?:while|but|yet|as\s+well\s+as)\b[^.;]{0,180}\b(?:(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)|(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b(?![^.;]{0,80}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|carries\s+nothing)\b)[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)))\b/i,
+  /\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b[^.;]{0,150}\b(?:while|but|yet|as\s+well\s+as)\b[^.;]{0,180}\b(?:(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)|(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b(?![^.;]{0,80}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|carries\s+nothing)\b)[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)))\b/i,
+  /\bfit(?:s|ting)?\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b[^.;]{0,120}\bas\s+well\s+as\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b/i,
+  /\bfit(?:s|ting)?\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b[^.;]{0,120}\bas\s+well\s+as\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b/i,
+  /\bgiv(?:e|es|ing)\s+(?:the\s+)?(?:(?:defender|defense)|D\d+)\b[^.;]{0,90}\b(?:while|but|yet)\b[^.;]{0,90}(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)\b/i,
+  /\bgiv(?:e|es|ing)\s+(?:the\s+)?(?:(?:challenger|challenge)|C\d+)\b[^.;]{0,90}\b(?:while|but|yet)\b[^.;]{0,90}(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)\b/i,
+  /\bas\s+(?:(?:the\s+)?(?:defender|defense)|D\d+)\s+(?:argues?|reads?|claims?|contends?)\b[^.;]{0,150}\b(?:while|but|yet)\b[^.;]{0,180}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b/i,
+  /\bas\s+(?:(?:the\s+)?(?:challenger|challenge)|C\d+)\s+(?:argues?|reads?|claims?|contends?)\b[^.;]{0,150}\b(?:while|but|yet)\b[^.;]{0,180}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b/i,
+  /\bD\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)\b[^.;]{0,160}\bwhile\s+C\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)\b/i,
+  /\bC\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)\b[^.;]{0,160}\bwhile\s+D\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)\b/i,
 ];
 
 // Wave AE v3 (`WALL-15548` Item 1, Follow the Precepts Ch. 2, 100% topic-neutral):
@@ -2615,6 +2637,191 @@ function l4HasAdjacentCollocation(
   return false;
 }
 
+function l4HasVerbatimMultiWordPhrase(l4Norm: string, quotes: string[]): boolean {
+  for (const q of quotes) {
+    const toks = l4PhraseTokens(q);
+    for (let i = 0; i < toks.length; i++) {
+      if (!l4IsContentToken(toks[i])) continue;
+      for (let len = 2; len <= 4 && i + len <= toks.length; len++) {
+        if (!l4IsContentToken(toks[i + len - 1])) continue;
+        const slice = toks.slice(i, i + len);
+        const contentCount = slice.filter(l4IsContentToken).length;
+        if (contentCount < 2) continue;
+        const phrase = slice.join(' ');
+        if (l4Norm.includes(` ${phrase} `)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+const L4_KJV_BOOK_ALIASES: Readonly<Record<string, string>> = {
+  psalm: 'psalms',
+  'song of songs': 'song of solomon',
+  canticles: 'song of solomon',
+  sirach: 'sirach (ecclesiasticus)',
+  ecclesiasticus: 'sirach (ecclesiasticus)',
+  'wisdom of solomon': 'wisdom',
+  revelations: 'revelation',
+  'prayer of manasseh': 'prayer of manassah',
+};
+
+function l4LookupKjvText(
+  kjvMap: Map<string, string> | Record<string, string>,
+  normKey: string,
+): string | null {
+  const m = normKey.match(/^(.+?)\s+(\d+:\d+)$/);
+  if (!m) return null;
+  const rawBook = m[1].toLowerCase().trim();
+  const cv = m[2];
+  const canonBook = L4_KJV_BOOK_ALIASES[rawBook] || rawBook;
+  const titleCanon = canonBook.replace(/(^|\s)([a-z])/g, (_, sp: string, ch: string) => `${sp}${ch.toUpperCase()}`);
+  const titleRaw = rawBook.replace(/(^|\s)([a-z])/g, (_, sp: string, ch: string) => `${sp}${ch.toUpperCase()}`);
+  const cands = [
+    `${canonBook} ${cv}`,
+    `${titleCanon} ${cv}`,
+    `${rawBook} ${cv}`,
+    `${titleRaw} ${cv}`,
+  ];
+  if (canonBook === 'psalms') cands.push(`psalm ${cv}`, `Psalm ${cv}`);
+  if (kjvMap instanceof Map) {
+    for (const c of cands) {
+      const hit = kjvMap.get(c);
+      if (hit) return hit;
+    }
+    const want = new Set(cands.map(c => c.toLowerCase()));
+    for (const [k, v] of kjvMap.entries()) {
+      if (want.has(String(k).toLowerCase()) && v) return v;
+    }
+    return null;
+  }
+  for (const c of cands) {
+    const hit = kjvMap[c];
+    if (hit) return hit;
+  }
+  const want = new Set(cands.map(c => c.toLowerCase()));
+  for (const [k, v] of Object.entries(kjvMap)) {
+    if (want.has(String(k).toLowerCase()) && v) return v;
+  }
+  return null;
+}
+
+function l4FoldKjvForMatch(s: string, stripMargins = false): string {
+  const base = stripMargins ? String(s || '').replace(/\[[^\]\n]*:[^\]\n]*\]/g, ' ') : String(s || '');
+  return l4NormAscii(base)
+    .replace(/[^a-z0-9'\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const L4_K1_NEXT_ATTRIB_RE =
+  /^\s*(?:\(\s*|,?\s*(?:in|at|from|of|per|from\s+the\s+words\s+of)\s+)$/i;
+
+// Wave AF v2 (`DEF-WAF1-2`): direct verse->quote attribution allowlist. Never crosses clause
+// boundaries (`, while`, `, whereas`, `, but`, `, yet`, etc.), while catching `Ref (G1080) says "..."`
+// (`K1-NEG4`) and still exempting direct lexicon/margin glosses (`Ref (G1080, "gloss")`, `Ref margin "gloss"`).
+const L4_K1_ATTR_VERB_RE =
+  /(?:explicitly\s+|directly\s+|plainly\s+|itself\s+|also\s+)?(?:states?|says?|said|reads?|declares?|writes?|wrote|records?|names?|uses?|used|has|hath|carries?|calls?|called|asks?|asked|answers?|answered|speaks?\s+of|tells?|told|adds?|puts?|places?|dates?|links?|joins?|describes?|renders?|predicates?|attributes?|assigns?)(?:\s+(?:of|that|the\s+(?:words?|phrase|clause)|as))?\s*(?::\s*)?$/i;
+
+const L4_K1_PREV_ATTRIB_RE =
+  /^(?:(?:'s)?\s*(?:[:(\u2014\u2013-]\s*|--\s*)?|(?:(?:'s)?\s+(?:own\s+)?(?:words?|phrase|clause|text|saying|statement|question|answer|promise|declaration|account|description|language|form|rendering|verb|noun|preposition|title|formula|name|expression)s?\s*(?::\s*)?)|(?:\s*\([^)\n]{1,35}\))?\s+(?:explicitly\s+|directly\s+|plainly\s+|itself\s+|also\s+)?(?:states?|says?|said|reads?|declares?|writes?|wrote|records?|names?|uses?|used|has|hath|carries?|calls?|called|asks?|asked|answers?|answered|speaks?\s+of|tells?|told|adds?|puts?|places?|dates?|links?|joins?|describes?|renders?|predicates?|attributes?|assigns?)(?:\s+(?:of|that|the\s+(?:words?|phrase|clause)|as))?\s*(?::\s*)?)$/i;
+
+const L4_K1_DIRECT_LEX_GLOSS_RE =
+  /(?:\b[GH]\d{1,5}\b|\b(?:gloss|lexicon|margin|strong(?:'s)?)\b)[^"'\n]{0,20}$/i;
+
+/**
+ * Wave AF (`WALL-15564` K1; hardened v2 `DEF-WAF1-2`): verifies EVERY quote inside `[L4]` that
+ * is directly bound to a named canonical verse reference stands verbatim in that named verse's
+ * KJV text (`kjvMap`). Fails closed when `kjvMap` is absent or lacks the named verse.
+ */
+export function verifyL4RefBoundQuotesAgainstKjv(
+  l4Text: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+): { ok: boolean; reason: string; checkedCount: number } {
+  const s = l4NormQuoteChars(l4Text);
+  const quotes = l4ExtractQuotesWithSpans(s);
+  if (quotes.length === 0) return { ok: true, reason: '', checkedCount: 0 };
+  const refs = [...s.matchAll(L4_CANON_REF_RE)].map(m => ({
+    raw: m[0].replace(/\s+/g, ' ').trim(),
+    keys: l4NormRefKeys(m[1], m[2], m[3], m[4]),
+    start: m.index ?? 0,
+    end: (m.index ?? 0) + m[0].length,
+  }));
+  if (refs.length === 0) return { ok: true, reason: '', checkedCount: 0 };
+
+  let checkedCount = 0;
+  for (let qi = 0; qi < quotes.length; qi++) {
+    const q = quotes[qi];
+    if (!/[a-z0-9]/i.test(q.text)) continue;
+    const prevRef = [...refs].reverse().find(r => r.end <= q.start);
+    const nextRef = refs.find(r => r.start >= q.end);
+    const prevQEnd = qi > 0 ? quotes[qi - 1].end : 0;
+    const nextQStart = qi + 1 < quotes.length ? quotes[qi + 1].start : s.length;
+
+    let ownerRef: (typeof refs)[number] | null = null;
+    if (nextRef && nextRef.start <= nextQStart && nextRef.start - q.end <= 30) {
+      const between = s.slice(q.end, nextRef.start);
+      if (L4_K1_NEXT_ATTRIB_RE.test(between)) {
+        ownerRef = nextRef;
+      }
+    }
+    if (!ownerRef && prevRef && prevRef.start >= prevQEnd && q.start - prevRef.end <= 60) {
+      const between = s.slice(prevRef.end, q.start);
+      const isDirectLexGloss =
+        L4_K1_DIRECT_LEX_GLOSS_RE.test(between) && !L4_K1_ATTR_VERB_RE.test(between);
+      if (
+        !/[.;|]/.test(between) &&
+        !/\[(?:CR|DR)[1-4]\]/i.test(between) &&
+        !isDirectLexGloss &&
+        L4_K1_PREV_ATTRIB_RE.test(between)
+      ) {
+        ownerRef = prevRef;
+      }
+    }
+    if (!ownerRef) continue;
+
+    if (!kjvMap) {
+      return {
+        ok: false,
+        reason: `[L4] verse-bound quote "${q.text}" on ${ownerRef.raw} cannot be verified because kjvMap is absent (K1 fail-closed)`,
+        checkedCount,
+      };
+    }
+    const verseTexts: string[] = [];
+    for (const k of ownerRef.keys) {
+      const vt = l4LookupKjvText(kjvMap, k);
+      if (vt) verseTexts.push(vt);
+    }
+    if (verseTexts.length === 0) {
+      return {
+        ok: false,
+        reason: `[L4] named verse ${ownerRef.raw} not loaded in kjvMap (K1 fail-closed)`,
+        checkedCount,
+      };
+    }
+    checkedCount++;
+    const fullJoined = verseTexts.join(' ');
+    const verseFold = ` ${l4FoldKjvForMatch(fullJoined, false)} `;
+    const verseNoMarginFold = ` ${l4FoldKjvForMatch(fullJoined, true)} `;
+    const parts = q.text
+      .split(/\.{3}|\u2026/)
+      .map(p => l4FoldKjvForMatch(p, false))
+      .filter(Boolean);
+    if (parts.length === 0) continue;
+    const matchesVerse = parts.every(
+      p => verseFold.includes(` ${p} `) || verseNoMarginFold.includes(` ${p} `),
+    );
+    if (!matchesVerse) {
+      return {
+        ok: false,
+        reason: `[L4] quote "${q.text}" does not stand in named KJV verse ${ownerRef.raw} (K1)`,
+        checkedCount,
+      };
+    }
+  }
+  return { ok: true, reason: '', checkedCount };
+}
+
 export interface L4TwoLayerFootingEvidence {
   l1: string | null;
   l2: string[];
@@ -2765,6 +2972,50 @@ export function checkL4TwoLayerFooting(
   }
   if (l3Linked) linkedLayers.push('[L3]');
 
+  // Wave AF v2 (`BUG-R27-4L-1` / `WALL-15568` B2; `DEF-WAF1-1` 100% topic-neutral):
+  // Zero-double-crediting footing recovery ONLY when the companion layer is ALREADY independently
+  // linked on exclusive tokens:
+  //   (a) verbatim multi-word KJV phrase (`>= 2` content tokens);
+  //   (b) short `[L1]` (`<= 4` content stems) whose shared stem is explicitly named in a plural witness
+  //       label (`"the <stem> rows|witnesses|verses|passages|texts"`);
+  //   (c) `[L1]`-exclusive stem explicitly coordinated with an `[L3]` stem in a plural witness label
+  //       (`"the <L1-word> and <L3-word> rows|witnesses|verses|passages|texts"`).
+  const l4HasPluralSharedStem = (sharedStems: string[]): boolean => {
+    for (const m of l4Norm.matchAll(/\b([a-z]{3,20})\s+(?:rows|witnesses|verses|passages|texts)\b/g)) {
+      if (sharedStems.includes(l4StemWord(m[1]))) return true;
+    }
+    return false;
+  };
+  const l4HasCoordinatedL1L3Label = (): boolean => {
+    for (const m of l4Norm.matchAll(
+      /\b([a-z]{3,20})\s+and\s+([a-z]{3,20})\s+(?:rows|witnesses|verses|passages|texts)\b/g,
+    )) {
+      const s1 = l4StemWord(m[1]);
+      const s2 = l4StemWord(m[2]);
+      if ((l1ExclSet.has(s1) && l3Stems.has(s2)) || (l1ExclSet.has(s2) && l3Stems.has(s1))) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  if (!l1Linked && l3Linked && l1Seg.trim()) {
+    const sharedL1L3 = [...l1Stems].filter(st => l3Stems.has(st));
+    if (
+      l4HasVerbatimMultiWordPhrase(l4Norm, l1Quotes) ||
+      (l1Stems.size <= 4 && sharedL1L3.length > 0 && l4HasPluralSharedStem(sharedL1L3)) ||
+      l4HasCoordinatedL1L3Label()
+    ) {
+      l1Linked = true;
+      linkedLayers.unshift('[L1]');
+    }
+  } else if (!l3Linked && l1Linked && l3Segs.length > 0) {
+    if (l4HasVerbatimMultiWordPhrase(l4Norm, l3Quotes)) {
+      l3Linked = true;
+      linkedLayers.push('[L3]');
+    }
+  }
+
   if (linkedLayers.length >= 2) {
     return { ok: true, linkedLayers, reason: '' };
   }
@@ -2775,17 +3026,55 @@ export function checkL4TwoLayerFooting(
   };
 }
 
-// Wave AE v7 (`WALL-15555` H2): concluding clause declaring ONLY grade/standing/count labels
-// (`SPARED`, `SELF-SUPPORTED`/`PROP-DEPENDENT`/`COLLAPSED`, `c=N`). A bare `because`/`since`
-// alone NEVER lifts this hold; the clause after it must explicitly quote a non-stopword word
-// or phrase from the shown `[L1]`, `[L2]`, or `[L3]` layer.
+// Wave AE v7 (`WALL-15555` H2) + Wave AF v2 (`WALL-15564` N1 / `DEF-WAF1-3`): concluding OR
+// verdict-first clause declaring ONLY grade/standing/count labels (`SPARED`, `SELF-SUPPORTED`/
+// `PROP-DEPENDENT`/`COLLAPSED`, `c=N`). A bare `because`/`since` alone NEVER lifts this hold;
+// the clause after it must explicitly quote a non-stopword word or phrase from `[L1]`/`[L2]`/`[L3]`
+// AND state a substantive step (not a bare occurrence assertion like `because "seed" is used`).
 const L4_GRADE_ONLY_CONCLUSION_RE =
-  /\b(?:so|therefore|thus|hence)\b[^.;]{0,120}\b(?:premises?\s+\d+(?:\s*(?:,|and|-)\s*\d+)*\s+(?:is|are)\s+spared|(?:the\s+)?(?:defense|challenge|challenger)?\s*standing\s+is\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)|(?:with\s+)?c\s*=\s*\d+)\b/i;
+  /(?:(?:^|[.;]\s*)(?:the\s+)?|\b(?:so|therefore|thus|hence)\b[^.;]{0,120}\b)(?:premises?\s+\d+(?:\s*(?:,|and|-)\s*\d+)*\s+(?:is|are)\s+spared|(?:the\s+)?(?:defense|challenge|challenger)?\s*standing\s+is\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)|(?:with\s+)?c\s*=\s*\d+)\b/i;
+
+// Wave AF (`WALL-15564` N1): meta/verdict/word-occurrence tokens that NEVER constitute a
+// substantive reasoning step from quoted layer words to a verdict.
+const L4_N1_META_VERDICT_WORDS: ReadonlySet<string> = new Set([
+  'decide', 'decides', 'decided', 'deciding', 'settle', 'settles', 'settled', 'settling',
+  'prove', 'proves', 'proved', 'proven', 'proving', 'establish', 'establishes', 'established',
+  'establishing', 'confirm', 'confirms', 'confirmed', 'confirming', 'win', 'wins', 'winning',
+  'prevail', 'prevails', 'prevailed', 'break', 'breaks', 'broke', 'broken', 'breaking',
+  'spare', 'spares', 'spared', 'sparing', 'count', 'counts', 'counted', 'counting',
+  'grade', 'grades', 'graded', 'grading', 'verdict', 'verdicts', 'result', 'results',
+  'standing', 'standings', 'keystone', 'possible', 'open', 'remain', 'remains', 'remained',
+  'remaining', 'stay', 'stays', 'stayed', 'staying', 'appear', 'appears', 'appeared',
+  'appearing', 'occur', 'occurs', 'occurred', 'occurring', 'present', 'mention', 'mentions',
+  'mentioned', 'mentioning', 'void', 'underdetermined', 'meets', 'misses', 'fails', 'fail',
+  'follow', 'follows', 'followed', 'following', 'weigh', 'weighs', 'weighed', 'weighing',
+  'alongside', 'together', 'true', 'false', 'valid', 'invalid', 'right', 'wrong',
+]);
+
+// Wave AF v2 (`DEF-WAF1-3`): trigger on BOTH concluding (`so/therefore/thus/hence <verdict>`)
+// AND verdict-first (`The defender link is broken because ...`, `Premise 6 is spared because ...`) assertions!
+const L4_N1_VERDICT_JUMP_TRIGGER_RE =
+  /(?:^|[\s,;])(?:so|therefore|thus|hence)\b[^.;]{0,120}\b(?:(?:the\s+)?(?:defender|challenger|defense|challenge)?\s*(?:link|chain|premise|grade|verdict|result|keystone|standing)\b|(?:is|are)\s+(?:broken|spared|counted|held|underdetermined|void)\b|(?:defender|challenger)\s+(?:wins|prevails|holds)\b)|\b(?:decide|decides|settle|settles|prove|proves)\s+(?:it|this|the\s+(?:grade|verdict|link|point|debate|issue|case))\b|(?:^|[.;]\s*)(?:the\s+)?(?:(?:defender|challenger|defense|challenge)\s+(?:link|chain)|premises?\s+\d+(?:\s*(?:,|and|-)\s*\d+)*|(?:the\s+)?(?:grade|verdict|result|keystone|standing))\s+(?:is|are)\s+(?:broken|spared|counted|held|underdetermined|void)\b/i;
+
+const L4_N1_BARE_OCCURRENCE_CLAUSE_RE =
+  /^\s*(?:the\s+(?:word|term|phrase)\s+)?(?:is\s+)?(?:used|present|mentioned|cited|quoted|found|stated|written|there|here|in\s+the\s+(?:text|verse|row|record)|appears?|occurs?|stands?)(?:\s+in\s+(?:the\s+)?(?:text|verse|row|record|passage|scripture))?\s*\.?\s*$/i;
+
+function l4N1SubstantiveTokens(proseWithoutQuotesOrRefs: string): string[] {
+  const toks = l4PhraseTokens(proseWithoutQuotesOrRefs);
+  const out: string[] = [];
+  for (const t of toks) {
+    const base = t.replace(/^'+|'+$/g, '').replace(/'s$/, '');
+    if (!l4IsContentToken(base)) continue;
+    if (L4_N1_META_VERDICT_WORDS.has(base)) continue;
+    out.push(base);
+  }
+  return out;
+}
 
 /**
- * Shared `[L4]` substance check (`WALL-15510` 3.2 item 2, Commitments 3/8/13; `WALL-15555` H1/H2):
- * rejects bare bar-restating `[L4]` prose while preserving the lawful Ruling 421 / Commitment 8
- * absence form when `>= 2` speaking rows are exhibited and the absent fact is explicitly named.
+ * Shared `[L4]` substance check (`WALL-15510` 3.2 item 2, Commitments 3/8/13; `WALL-15555` H1/H2;
+ * Wave AF `WALL-15564` N1): rejects bare bar-restating prose AND verdict jumps that lack a
+ * concrete reasoning step from the quoted layer words, while preserving lawful Ruling 421 absence form.
  */
 export function checkSubstantiveL4Inference(
   l4Text: string,
@@ -2835,7 +3124,23 @@ export function checkSubstantiveL4Inference(
             .join(' | ') +
           ' ';
         if (l4QuotedWordsMatchSource(causeQuotes, layerPoolNorm)) {
-          liftedByQuotedLayer = true;
+          // Wave AF (`WALL-15564` N1): a bare word-occurrence assertion (`because "seed" is used`)
+          // NEVER lifts a grade-only conclusion; require either a multi-word stating clause quote
+          // (>=3 tokens with >=2 content tokens) OR >=2 substantive explanatory tokens in the cause clause.
+          const afterCauseNoQuotes = afterCause
+            .replace(/"[^"\n]*"/g, ' ')
+            .replace(/(?<![A-Za-z])'[^'\n]*'(?![A-Za-z])/g, ' ')
+            .replace(L4_CANON_REF_RE, ' ')
+            .replace(L4_CANON_BOOK_WORD_RE, ' ');
+          const isBareOccurrence = L4_N1_BARE_OCCURRENCE_CLAUSE_RE.test(afterCauseNoQuotes);
+          const hasSubstantiveQuoteClause = causeQuotes.some(q => {
+            const qt = l4PhraseTokens(q);
+            return qt.length >= 3 && qt.filter(l4IsContentToken).length >= 2;
+          });
+          const causeExplToks = l4N1SubstantiveTokens(afterCauseNoQuotes);
+          if (!isBareOccurrence && (hasSubstantiveQuoteClause || causeExplToks.length >= 2)) {
+            liftedByQuotedLayer = true;
+          }
         }
       }
     }
@@ -2843,6 +3148,33 @@ export function checkSubstantiveL4Inference(
       return {
         ok: false,
         reason: '[L4] restates the evidentiary bar rather than proving a substantive inference from the layers',
+      };
+    }
+  }
+  // Wave AF (`WALL-15564` N1; refined v2 `DEF-WAF1-3`): when `[L4]` asserts a verdict/grade conclusion
+  // (`so the defender link is broken`, `The defender link is broken because ...`, `decide it`, etc.),
+  // verify that the non-verdict prose (PRESERVING any `because`/`since`/`for`/`given that`/`inasmuch as`
+  // reasoning clause!) states an actual reasoning step (>=2 substantive explanatory tokens outside
+  // refs, quotes, and bare verdict/occurrence words).
+  if (L4_N1_VERDICT_JUMP_TRIGGER_RE.test(s)) {
+    const withoutVerdictTail = s
+      .replace(
+        /(?:^|[\s,;])(?:so|therefore|thus|hence)\b(?:(?!\b(?:because|since|for|given\s+that|inasmuch\s+as)\b)[^.;])*/gi,
+        ' ',
+      )
+      .replace(
+        /(?:^|[.;]\s*)(?:the\s+)?(?:(?:defender|challenger|defense|challenge)\s+(?:link|chain)|premises?\s+\d+(?:\s*(?:,|and|-)\s*\d+)*|(?:the\s+)?(?:grade|verdict|result|keystone|standing))\s+(?:is|are)\s+(?:broken|spared|counted|held|underdetermined|void)\b/gi,
+        ' ',
+      )
+      .replace(/"[^"\n]*"/g, ' ')
+      .replace(/(?<![A-Za-z])'[^'\n]*'(?![A-Za-z])/g, ' ')
+      .replace(L4_CANON_REF_RE, ' ')
+      .replace(L4_CANON_BOOK_WORD_RE, ' ');
+    const explToks = l4N1SubstantiveTokens(withoutVerdictTail);
+    if (explToks.length < 2) {
+      return {
+        ok: false,
+        reason: '[L4] jumps to a verdict without stating a substantive reasoning step from the quoted layer words (N1)',
       };
     }
   }
@@ -2907,6 +3239,11 @@ export function isSubstantiveJudgeRewriteLine(line: string): boolean {
   if (/^TALLY\s+TOTAL\s*:/i.test(clean)) return true;
   if (/^(?:RULING\b[^\n]*\bSPARED|PREMISES?\s+(?:\d+(?:\s*[-,]\s*\d+)*\s*)?(?::|\b)[^\n]*\bSPARED)\b/i.test(clean)) return true;
   if (/^VERDICT\s*:/i.test(clean)) return true;
+  // Wave AF (`BUG-R27-4L-2` / `WALL-15568` B5): K-S3 `TOUCHES NO LINK` / `NOT HELD` dismissals of
+  // out-of-round grants AND bare `CHANGE TO <GRADE>` regrades (with or without colon) are substantive!
+  if (/\bTOUCHES\s+NO\s+LINK\b/i.test(clean)) return true;
+  if (/^(?:Line\s*:\s*)?(?:DEFENDER|CHALLENGER)\s*\|\s*\[?(?:CR|DR)[1-4]\]?\s*\|[\s\S]*\bNOT\s+HELD\b/i.test(clean)) return true;
+  if (/\bCHANGE\s+TO\s+(?:UNDERDETERMINED|STANDS|BROKEN|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|HELD|SPARED|DEFENDER\s+WINS|CHALLENGER\s+WINS)\b/i.test(clean)) return true;
   return false;
 }
 
@@ -2918,7 +3255,10 @@ function extractLayL4Text(line: string): string {
   return m ? m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim() : '';
 }
 
-function layL4Ok(line: string): { ok: boolean; why?: string } {
+function layL4Ok(
+  line: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+): { ok: boolean; why?: string } {
   const s = String(line || '');
   const l4Text = extractLayL4Text(s);
   if (!l4Text) return { ok: false, why: 'no [L4] step' };
@@ -2928,9 +3268,11 @@ function layL4Ok(line: string): { ok: boolean; why?: string } {
   const parsed = parseFourLayerWhy(s);
   const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount, parsed);
   if (!sub.ok) return { ok: false, why: sub.reason };
-  // Wave AE v3 (`WALL-15548` Item 1): verify `[L4]` actually draws on >= 2 shown lower layers
-  // when `[L1]` and `[L3]` segments are present on the line.
+  // Wave AE v3 (`WALL-15548` Item 1) + Wave AF (`WALL-15564` K1): verify `[L4]` actually draws on
+  // `>= 2` shown lower layers AND every verse-bound quote in `[L4]` stands verbatim in `kjvMap`.
   const l4Combined = parsed.l4Blocks && parsed.l4Blocks.length > 0 ? parsed.l4Blocks.join(' ') : l4Text;
+  const k1Chk = verifyL4RefBoundQuotesAgainstKjv(l4Combined, kjvMap);
+  if (!k1Chk.ok) return { ok: false, why: k1Chk.reason };
   if (parsed.l1 && parsed.l3.length > 0) {
     const twoLayer = checkL4TwoLayerFooting(l4Combined, {
       l1: parsed.l1,
@@ -3073,7 +3415,7 @@ function layLyr4(
       if (ms.length) f.push(`[L3] ${ms.join(', ')} stands in no GROUND of ${labs.join(', ')}`);
     }
   }
-  const l4Chk = layL4Ok(l);
+  const l4Chk = layL4Ok(l, kjvMap);
   if (!l4Chk.ok) f.push(l4Chk.why || 'no [L4] step');
   return { ok: !f.length, why: f.join('; ') };
 }
@@ -3133,6 +3475,23 @@ export function scanPkgLayFourLayerProof(
           });
           continue;
         }
+        // Wave AF (`WALL-15568` B3): when a STANDS collision line states `[L4]` / `DECIDES [L4]`,
+        // enforce the same substantive [L4] + N1 + K1 + both-readings check symmetrically.
+        if (/[\[(]L4[\])]|--\s*DECIDES\s*\[L4\]/i.test(lc)) {
+          const l4Chk = layL4Ok(lc, kjvMap);
+          if (!l4Chk.ok) {
+            out.push({
+              kind: 'STANDS-L1',
+              trial: false,
+              side: 'JUDGE',
+              link: lab,
+              pair: lab,
+              line: l,
+              why: `a STANDS line whose [L4] fails substantive four-layer check: ${l4Chk.why || 'no [L4] step'} (Commitment 13)`,
+            });
+            continue;
+          }
+        }
         if (hasRounds && !layRun6(l, `${sC} | ${sD}`)) {
           out.push({
             kind: 'STANDS-FIT',
@@ -3145,6 +3504,21 @@ export function scanPkgLayFourLayerProof(
           });
         }
         continue;
+      }
+      if (/[\[(]L4[\])]|--\s*DECIDES\s*\[L4\]/i.test(lc)) {
+        const l4Chk = layL4Ok(lc, kjvMap);
+        if (!l4Chk.ok) {
+          out.push({
+            kind: 'STANDS-L1',
+            trial: false,
+            side: 'JUDGE',
+            link: lab,
+            pair: lab,
+            line: l,
+            why: `an UNDERDETERMINED line whose [L4] fails substantive four-layer check: ${l4Chk.why || 'no [L4] step'} (Commitment 13)`,
+          });
+          continue;
+        }
       }
       if (hasRounds) {
         const c = layRun6(l, sC);
@@ -3275,6 +3649,10 @@ export function scanPkgLayFourLayerProof(
         });
       }
     } else {
+      // Wave AF (`WALL-15568` B3 / Run 26 B2): enforce the SAME full four-layer check (`layLyr4`
+      // including N1, K1, two-layer footing, and both-readings / "does not compel" / "remains disputed")
+      // symmetrically on non-adverse `KEYSTONE: D<n> -- STANDS` and `RESULT:` judge lines!
+      const r4 = layLyr4(lc, kjvMap, true, G);
       const f: string[] = [];
       if (!lb.test(l)) {
         f.push(
@@ -3283,8 +3661,7 @@ export function scanPkgLayFourLayerProof(
             : 'names no deciding collision line by its label (for example "D6 vs C6")',
         );
       }
-      const a = layCheckL1(lc, kjvMap);
-      if (!a.ok) f.push(a.s === 'NOT COUNTED' ? 'carries no counted [L1] (words do not stand in KJV verse)' : 'carries no counted [L1]');
+      if (!r4.ok) f.push(`is missing required layer(s): ${r4.why}`);
       if (f.length) {
         out.push({
           kind: kM ? 'KEYSTONE' : 'RESULT',

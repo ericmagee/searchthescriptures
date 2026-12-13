@@ -6475,14 +6475,14 @@ const E_SYN_RULES =
   'AGREE with RIGHT: TRUE when that side\'s own sentences in the record actually give that ground; ' +
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
   'FOUR-LAYER REQUIREMENT: BOTH AGREE and DISAGREE MUST ground their reasoning in the four layers drawn ONLY from the quoted debate record (no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word | [L4] one substantive forward inference sentence drawn from those layers (never restating the evidentiary bar). ' +
+  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (separate multiple [L3] verses with ;) | [L4] one substantive forward inference sentence that explicitly quotes exact short operative words/phrases from at least two shown lower layers ([L1]/[L2]/[L3]) -- verifying every verse-bound quote stands verbatim in the verse named -- and explains what those words establish and why the grade follows (never bare bar-restating prose or bare-word verdict jumps). ' +
   'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a grounded four-layer statement -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
   'Reply with exactly one line per answer id:\n' +
   'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L3] <Book Ch:V> "<verse words>" | [L4] <one substantive sentence>';
 
 const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX =
   '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED, REVERSED READING, and NOT A CONTRADICTION line MUST carry all four layers in its trailing reason (drawn ONLY from the quoted debate record, no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word | [L4] one substantive forward inference sentence drawn from those layers (never restating the evidentiary bar).';
+  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (separate multiple [L3] verses with ;) | [L4] one substantive forward inference sentence that explicitly quotes exact short operative words/phrases from at least two shown lower layers ([L1]/[L2]/[L3]) -- verifying every verse-bound quote stands verbatim in the verse named -- and explains what those words establish and why the contradiction holds or fails (never bare bar-restating prose, never paraphrasing without layer words, and never bare-word verdict jumps).';
 
 async function buildPrePanelKjvMap(
   cp: DebateCheckpoint,

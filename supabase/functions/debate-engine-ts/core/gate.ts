@@ -20,7 +20,11 @@ import {
   type SendBackItemSpec,
 } from './sendback.ts';
 import { parseFourLayerWhy } from './enforcer_parse.ts';
-import { checkSubstantiveL4Inference, isSubstantiveJudgeRewriteLine } from './panel_cure_audit.ts';
+import {
+  checkSubstantiveL4Inference,
+  isSubstantiveJudgeRewriteLine,
+  verifyL4RefBoundQuotesAgainstKjv,
+} from './panel_cure_audit.ts';
 
 export interface KjvVerseRow {
   book: string;
@@ -552,6 +556,28 @@ export function gateEvaluateReply(
         continue;
       }
     }
+    // Wave AF (`WALL-15568` B3 / Run 26 B2): symmetric four-layer check on Gate `KEEP` when the
+    // judge's own target line is substantive (e.g. `1447` / `1448` `KEYSTONE: D6 -- STANDS`),
+    // `fourLayerCheck` + `kjvMap` are supplied, and the item is not already rejected by `pkgBNS`.
+    if (
+      a.ans === 'KEEP' &&
+      fourLayerCheck &&
+      kjvMap &&
+      !x.bns &&
+      x.kind !== 'LAYERS' &&
+      x.src !== 'E-LAY' &&
+      x.lines?.[0] &&
+      isSubstantiveJudgeRewriteLine(x.lines[0])
+    ) {
+      const keepFl = fourLayerCheck([x.lines[0], a.why].filter(Boolean).join(' | '), x.src || 'E-GATE', x.lines[0]);
+      if (!keepFl.ok) {
+        adverseFourLayerRejectWhy.set(
+          x.gid,
+          `Gate KEEP (${x.src || 'E-GATE'}/${x.kind}) rejected: kept judge line lacks substantive four-layer proof (E-4L): ${keepFl.reason}`,
+        );
+        continue;
+      }
+    }
     if (a.ans === 'CHANGE' && a.to) {
       if (isOorGateItem(x)) {
         const oorCheck = vp1Oor2024(a.to, rounds);
@@ -627,6 +653,16 @@ export function gateEvaluateReply(
       continue;
     }
 
+    if (adverseFourLayerRejectWhy.has(x.gid)) {
+      res.push({
+        gid: x.gid,
+        key: x.key,
+        cured: false,
+        why: adverseFourLayerRejectWhy.get(x.gid)!,
+      });
+      continue;
+    }
+
     const r428 = evaluateResultDiffersKeep(x.kind, a);
     if (r428.handled) {
       res.push({ gid: x.gid, key: x.key, cured: r428.cured, why: r428.why });
@@ -644,16 +680,6 @@ export function gateEvaluateReply(
     if (x.kind === 'LAYERS' || x.src === 'E-LAY') {
       const lc = eLayGateCure2024(x, a, { rounds, kjvMap });
       res.push({ gid: x.gid, key: x.key, cured: lc.cured && (a.ans !== 'CHANGE' || appliedSet.has(x.gid) || /^RETRACTED\b/i.test(String(a.to || '').trim())), why: lc.why });
-      continue;
-    }
-
-    if (adverseFourLayerRejectWhy.has(x.gid)) {
-      res.push({
-        gid: x.gid,
-        key: x.key,
-        cured: false,
-        why: adverseFourLayerRejectWhy.get(x.gid)!,
-      });
       continue;
     }
 
@@ -1761,14 +1787,20 @@ function gateLayCheckL3(line: string): { ok: boolean; why?: string } {
   return { ok: true };
 }
 
-function gateLayCheckL4(line: string): { ok: boolean; why?: string } {
+function gateLayCheckL4(
+  line: string,
+  kjvMap?: Map<string, string> | Record<string, string> | null,
+): { ok: boolean; why?: string } {
   const s = String(line || '');
   const dec = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
   const m = dec || s.match(/[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
   const l4Text = m ? m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim() : '';
   if (!l4Text) return { ok: false, why: 'no [L4] step' };
   const sub = checkSubstantiveL4Inference(l4Text, 2, parseFourLayerWhy(s));
-  return sub.ok ? { ok: true } : { ok: false, why: sub.reason };
+  if (!sub.ok) return { ok: false, why: sub.reason };
+  const k1Chk = verifyL4RefBoundQuotesAgainstKjv(l4Text, kjvMap);
+  if (!k1Chk.ok) return { ok: false, why: k1Chk.reason };
+  return { ok: true };
 }
 
 function gateLayRun6(line: string, rounds?: DebateRoundsMap | null): boolean {
@@ -1802,7 +1834,7 @@ function gateLayLyr4(
   if (!c2.ok && c2.why) faults.push(c2.why);
   const c3 = gateLayCheckL3(line);
   if (!c3.ok && c3.why) faults.push(c3.why);
-  const c4 = gateLayCheckL4(line);
+  const c4 = gateLayCheckL4(line, kjvMap);
   if (!c4.ok) faults.push(c4.why || 'no [L4] step');
   return { ok: faults.length === 0, why: faults.join('; ') };
 }

@@ -101,8 +101,11 @@ async function main(): Promise<void> {
   console.log('=== Phase 37: Wave AE v9 (v0.41.0) WALL-15548 + WALL-15551 (F1..F8) + WALL-15553 (G1) + WALL-15555 (H1/H2) + WALL-15557 (J1) Suite ===');
 
   // 1. Version & fixture integrity
-  await runTest('1. SERVICE_VERSION is 0.41.0 and wall15548_replay_rows.json holds all 44 verbatim rows', () => {
-    assert(SERVICE_VERSION === '0.41.0', `Expected SERVICE_VERSION=0.41.0, got ${SERVICE_VERSION}`);
+  await runTest('1. SERVICE_VERSION >= 0.41.0 and wall15548_replay_rows.json holds all 44 verbatim rows', () => {
+    assert(
+      /^0\.(?:4[1-9]|[5-9]\d+)\.\d+$/.test(SERVICE_VERSION),
+      `Expected SERVICE_VERSION >= 0.41.0, got ${SERVICE_VERSION}`,
+    );
     assert(wall15548.rows.length === 44, `Expected 44 verbatim WALL-15548/15549/15551 rows, got ${wall15548.rows.length}`);
     const required = [
       82342, 82343, 82344, 82345, 82352, 82434, 82435, 82436, 82437, 82439, 82440, 82444,

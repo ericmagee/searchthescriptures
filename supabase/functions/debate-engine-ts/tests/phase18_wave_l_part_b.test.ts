@@ -890,7 +890,7 @@ test('WL-B5d (WALL-15016 V1 & V2): EVERY quoted span must match named KJV verse;
     });
   };
   const sirachReply =
-    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Sirach 1:1 "All wisdom cometh from the Lord" | [L3] Numbers 1:2 "by the house of their fathers" | [L4] "All wisdom cometh from the Lord" and "by the house of their fathers" both stand in the quoted record, so the link collision remains open.';
+    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Sirach 1:1 "All wisdom cometh from the Lord" | [L3] Numbers 1:2 "by the house of their fathers" | [L4] Sirach 1:1 attributes "All wisdom cometh from the Lord" to divine origin while Numbers 1:2 reckons Israel "by the house of their fathers", so comparing divine wisdom against ancestral house reckoning leaves the contested claim open.';
   const hydrated = await populateMissingEnforcerKjvMap(new Map<string, string>(), sirachReply, mock);
   assert.ok(fetchedKeys.includes('Sirach (Ecclesiasticus) 1:1'), `V2 must fetch canonical Sirach (Ecclesiasticus) 1:1, got ${JSON.stringify(fetchedKeys)}`);
   assert.ok(hydrated.has('sirach (ecclesiasticus) 1:1'), 'V2 must store lowercase "sirach (ecclesiasticus) 1:1" key');

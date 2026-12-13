@@ -2601,32 +2601,39 @@ export function cureReasoned(replyText: unknown, flaggedLines: Array<unknown> = 
 }
 
 const CURE_HEADER_RE =
-  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s*(?:--|:|\|\|)?\s*|ITEM\s+\d+\s*(?:--|:|\|\|)\s*)?((?:K|E)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\|\|)/i;
+  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s*(?:--|\u2014|\u2013|:|\|\|)?\s*|ITEM\s+\d+\s*(?:--|\u2014|\u2013|:|\|\|)\s*)?((?:K|E)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\u2014|\u2013|\|\|)/i;
+
+// Wave AF (`BUG-R27-4L-2` / `WALL-15568` B5): also capture `Item <N> -- ...` / `Item <N> \u2014 ...`
+// headers that name a pair (`D1 vs C1`) or multiple cure rules (`+ K-G4 + K-SU`) without placing a
+// single rule token first (e.g. Run 27 `glm54` `83596..83611` full_reply).
+const CURE_ITEM_HEADER_RE =
+  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?ITEM\s+\d+\s*(?:--|\u2014|\u2013|:|\|\|)\s*\S/i;
 
 const CURE_BLOCK_BOUNDARY_RE =
-  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s+(?!line\s*:)(?:K-|E-|[A-Z])|CURED\s*(?:--|:|\|\|)\s*(?:K|E)-|ITEM\s+\d+\s*(?:--|:|\|\|)|(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\|\|))/i;
+  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s+(?!line\s*:)(?:K-|E-|[A-Z])|CURED\s*(?:--|\u2014|\u2013|:|\|\|)\s*(?:K|E)-|ITEM\s+\d+\s*(?:--|\u2014|\u2013|:|\|\|)|(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\u2014|\u2013|\|\|))/i;
 
 const CURE_CONTINUATION_LINE_RE =
-  /^(?:[-\u2022>]\s*)?(?:FORCED(?:\s*\([^)]*\))?\s*:|PRESSED\s*:|STATEMENT\s*:|CORRECTED\s+(?:COUNT|STANDING|RESULT)\s*:|ANSWER\s+CHECK\s*:|Cured\s+line\s*:|\[L[1-4]\]|D\d+\s+vs\.?\s+C\d+\b|KEYSTONE\s*:|RESULT\s*:|WHICH\s+HOLDS\s*:|DEFENDER\s+LINK\b|CHALLENGER\s+LINK\b|RESTATED\b|CHANGE\s+TO\b|RETRACTED\b|NOT\s+HELD\b)/i;
+  /^(?:[-\u2022>]\s*)?(?:FORCED(?:\s*\([^)]*\))?\s*:|PRESSED\s*:|STATEMENT\s*:|CORRECTED\s+(?:COUNT|STANDING|RESULT)\s*:|ANSWER\s+CHECK\s*:|Cured\s+line\s*:|Line\s*:|\[L[1-4]\]|D\d+\s+vs\.?\s+C\d+\b|(?:DEFENDER|CHALLENGER)\s*\||KEYSTONE\s*:|RESULT\s*:|WHICH\s+HOLDS\s*:|DEFENDER\s+LINK\b|CHALLENGER\s+LINK\b|RESTATED\b|CHANGE\s+TO\b|RETRACTED\b|NOT\s+HELD\b)/i;
 
 const CURE_INLINE_WRAPPER_RE =
-  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s*(?:--|:|\|\|)?\s*|ITEM\s+\d+\s*(?:--|:|\|\|)\s*)?(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\|\|)\s*(\S[\s\S]*)$/i;
+  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s*(?:--|\u2014|\u2013|:|\|\|)?\s*|ITEM\s+\d+\s*(?:--|\u2014|\u2013|:|\|\|)\s*)?(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\u2014|\u2013|\|\|)\s*(\S[\s\S]*)$/i;
 
 export interface MultilineCureBlock {
   header: string;
   body: string;
   body_lines: string[];
   rule?: string;
+  rules?: string[];
   line_indices?: number[];
 }
 
 /**
- * Wave A + Wave L (`BUG-TS9-MULTILINE-CURE`) multi-line cure block capture:
- * matches BOTH empty-tail (`CURED K-F (D4 vs C4):`) AND non-empty headers
- * (`**K-G4 (D2 vs C1) -- CURED, grade kept: ...**`, `K-FCR3 (D3 vs C4) -- ... corrected lines:`,
- * `K-SU (SENTENCE D6 vs C2): CURED ...`), allows up to ONE blank line immediately after the
- * header before body lines start, and continues past a single internal blank line when followed
- * by a cure payload continuation line (`FORCED:`, `PRESSED:`, `[L1]-[L4]`, `D<n> vs C<n>`, etc.).
+ * Wave A + Wave L (`BUG-TS9-MULTILINE-CURE`) + Wave AF (`BUG-R27-4L-2`) multi-line cure block capture:
+ * matches empty-tail (`CURED K-F (D4 vs C4):`), non-empty rule headers (`**K-G4 (D2 vs C1) -- ...**`),
+ * and `Item <N> --/\u2014` headers (single-rule, multi-rule, or pair-scoped like `Item 1 \u2014 D1 vs C1 (E-4L cure):`),
+ * allows up to ONE blank line immediately after the header before body lines start, and continues
+ * past a single internal blank line when followed by a cure payload continuation line (`FORCED:`,
+ * `PRESSED:`, `[L1]-[L4]`, `D<n> vs C<n>`, `DEFENDER | CR4 |`, etc.).
  * Empty bodies stay empty (`body: ''`, fail-closed).
  */
 export function extractMultilineCureBlocks(replyText: unknown): MultilineCureBlock[] {
@@ -2639,8 +2646,28 @@ export function extractMultilineCureBlocks(replyText: unknown): MultilineCureBlo
     const hdr = rawLines[i];
     if (!hdr) continue;
     const hm = hdr.match(CURE_HEADER_RE);
-    if (!hm) continue;
-    const blockRule = hm[1].toUpperCase();
+    const isItemHdr = !hm && CURE_ITEM_HEADER_RE.test(hdr);
+    if (!hm && !isItemHdr) continue;
+    const kRulesInHdr = [
+      ...new Set((hdr.toUpperCase().match(/\bK-[A-Z0-9]+(?:-[A-Z0-9]+)*\b/g) || [])),
+    ];
+    if (/\brule\s+B\b/i.test(hdr) && !kRulesInHdr.includes('K-B')) {
+      kRulesInHdr.push('K-B');
+    }
+    let blockRule: string | undefined;
+    let blockRules: string[] | undefined;
+    if (hm) {
+      const leadRule = hm[1].toUpperCase();
+      if (kRulesInHdr.length > 1) {
+        blockRules = [...new Set([leadRule, ...kRulesInHdr])];
+      } else {
+        blockRule = leadRule;
+      }
+    } else if (kRulesInHdr.length === 1) {
+      blockRule = kRulesInHdr[0];
+    } else if (kRulesInHdr.length > 1) {
+      blockRules = kRulesInHdr;
+    }
     const bodyLines: string[] = [];
     const lineIndices: number[] = [i];
     let leadingBlanks = 0;
@@ -2666,7 +2693,8 @@ export function extractMultilineCureBlocks(replyText: unknown): MultilineCureBlo
       header: hdr,
       body: bodyLines.join(' ').trim(),
       body_lines: bodyLines,
-      rule: blockRule,
+      ...(blockRule ? { rule: blockRule } : {}),
+      ...(blockRules ? { rules: blockRules } : {}),
       line_indices: lineIndices,
     });
   }
@@ -2680,15 +2708,25 @@ function buildLineIndexMap(replyText: unknown): string[] {
     .map(l => l.replace(/[*_`]+/g, '').trim());
 }
 
+function cureBlockMatchesRule(b: MultilineCureBlock, targetRule: string): boolean {
+  const rk = targetRule.toUpperCase();
+  if (b.rule) return b.rule.toUpperCase() === rk;
+  if (b.rules && b.rules.length > 0) return b.rules.includes(rk);
+  return matchCureResponseRule(b.header, rk);
+}
+
 function isLineOwnedByOtherCureRule(
   lineIdx: number,
   targetRule: string,
   blocks: MultilineCureBlock[],
 ): boolean {
   const rk = targetRule.toUpperCase();
-  return blocks.some(
-    b => Boolean(b.rule && b.rule.toUpperCase() !== rk && b.line_indices && b.line_indices.includes(lineIdx)),
-  );
+  return blocks.some(b => {
+    if (!b.line_indices || !b.line_indices.includes(lineIdx)) return false;
+    if (b.rule) return b.rule.toUpperCase() !== rk;
+    if (b.rules && b.rules.length > 0) return !b.rules.includes(rk);
+    return false;
+  });
 }
 
 function combineMultilineBlock(b: MultilineCureBlock): string {
@@ -2719,7 +2757,7 @@ export function mlsCure(
   const matchedBlock =
     blocks.find(
       b =>
-        (b.rule ? b.rule === rule : matchCureResponseRule(b.header, rule)) &&
+        cureBlockMatchesRule(b, rule) &&
         (normPair ? normCurePairCompare(b.header).includes(normPair) : true),
     ) || null;
   const rawLines = buildLineIndexMap(txt);
@@ -2817,7 +2855,19 @@ export function mlsCure(
       };
     }
   }
-  if (/\b(?:RESTATED|CHANGE\s+TO)\b/i.test(matching) && /\[L[1-4]\]|["\u201c][^"\u201d]{6,}["\u201d]/.test(matching)) {
+  // Wave AF (`BUG-R27-4L-2` / `WALL-15568` B5): never stamp `CURED` on a bare 0-layer
+  // `CHANGE TO UNDERDETERMINED` heading merely because it quotes a pair label like `"D1 vs C1"`
+  // (Run 27 `glm54` `83611`). Require either genuine multi-layer footing (`[L1]`+`[L3]`+`[L4]`) OR
+  // a canonical verse reference paired with a non-label quotation >= 6 chars.
+  const hasFullLayerTags =
+    /\[L1\]/i.test(matching) && /\[L3\]/i.test(matching) && /\[L4\]/i.test(matching);
+  const nonLabelQuotes = [...matching.matchAll(/["\u201c]([^"\u201d\n]{6,})["\u201d]/g)]
+    .map(m => m[1].trim())
+    .filter(q => q.length >= 6 && !/^\s*(?:SENTENCE\s+)?D\d+\s+vs\.?\s+C\d+\s*$/i.test(q));
+  const hasVerseAndScriptureQuote =
+    /\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}\b/.test(matching) &&
+    nonLabelQuotes.length > 0;
+  if (/\b(?:RESTATED|CHANGE\s+TO)\b/i.test(matching) && (hasFullLayerTags || hasVerseAndScriptureQuote)) {
     return {
       st: 'CURED',
       why: `CURED (${rule}): restated with quoted scripture / layer footing`,
@@ -3184,8 +3234,7 @@ export function evaluateCureReplySubstance(
     }
 
     const normPairKey = normCurePairCompare(pairKey);
-    const blockMatchesRule = (b: MultilineCureBlock) =>
-      b.rule ? b.rule === rule : matchCureResponseRule(b.header, rule);
+    const blockMatchesRule = (b: MultilineCureBlock) => cureBlockMatchesRule(b, rule);
     const matchedBlock =
       multilineBlocks.find(
         b => blockMatchesRule(b) && normPairKey && normCurePairCompare(b.header).includes(normPairKey),
@@ -3226,10 +3275,22 @@ export function evaluateCureReplySubstance(
         if (!l || /^RULING\b/i.test(l)) continue;
         if (isLineOwnedByOtherCureRule(li, rule, multilineBlocks)) continue;
         if (!matchCureResponseRule(l, rule)) continue;
-        const isOorShape = /^(?:(?:K-S3\b[^:\n]*:\s*)?(?:CURED\s*(?:--|:)\s*)?)?(?:DEFENDER|CHALLENGER)\s*\|\s*\[?(?:CR|DR)[1-4]\]?\s*\|/i.test(l);
+        const isOorShape = /^(?:(?:Line\s*:\s*)?(?:K-S3\b[^:\n]*:\s*)?(?:CURED\s*(?:--|\u2014|\u2013|:)\s*)?)?(?:DEFENDER|CHALLENGER)\s*\|\s*\[?(?:CR|DR)[1-4]\]?\s*\|/i.test(l);
         const isKs3AnswerShape = /\b(?:TOUCHES\s+NO\s+LINK|COUNTED|NOT\s+HELD)\b/i.test(l);
         if (!isOorShape && !isKs3AnswerShape) continue;
-        if (ks3TargetSide && /^(?:DEFENDER|CHALLENGER)\s*\|/i.test(l) && !new RegExp(`^${ks3TargetSide}\\s*\\|`, 'i').test(l)) {
+        // Wave AF (`BUG-R27-4L-2`): skip bare `Item N --/\u2014 K-S3 (...): CURED, TOUCHES NO LINK with reason.`
+        // summary headers when they have a multi-line body (or lack an OOR payload pipe `|`), so
+        // `83605` matches its real `DEFENDER | CR4 | "I grant that 'born of women'..."` body line
+        // instead of `Item 4`'s bare heading line!
+        const isBareItemSummaryHdr =
+          CURE_ITEM_HEADER_RE.test(l) &&
+          !isOorShape &&
+          !/\[L[1-4]\]/i.test(l) &&
+          rawIndexedLines.some(other =>
+            /^(?:Line\s*:\s*)?(?:DEFENDER|CHALLENGER)\s*\|\s*\[?(?:CR|DR)[1-4]\]?\s*\|/i.test(other),
+          );
+        if (isBareItemSummaryHdr) continue;
+        if (ks3TargetSide && /^(?:Line\s*:\s*)?(?:DEFENDER|CHALLENGER)\s*\|/i.test(l) && !new RegExp(`^(?:Line\\s*:\\s*)?${ks3TargetSide}\\s*\\|`, 'i').test(l)) {
           continue;
         }
         if (ks3TargetRound && /\[\s*(?:CR|DR)[1-4]\s*\]/i.test(l) && !new RegExp(`\\[?${ks3TargetRound}\\]?`, 'i').test(l)) {
@@ -3240,7 +3301,7 @@ export function evaluateCureReplySubstance(
         for (const w of itemWords) if (lw.has(w)) overlap++;
         const explicitKs3Bonus = /\bK-S3\b/i.test(l) ? 2 : 0;
         const unusedBonus = usedKs3LineIdxs.has(li) ? 0 : 100;
-        const oorBonus = isOorShape ? 5 : 0;
+        const oorBonus = isOorShape ? 15 : 0;
         candidates.push({ li, l, score: unusedBonus + overlap * 10 + oorBonus + explicitKs3Bonus });
       }
       if (candidates.length === 0) return null;
@@ -3723,7 +3784,15 @@ export function evaluateCureReplySubstance(
         /\bMEANS\s*\[/i.test(activeLine) &&
         /\bANSWER\s*\[/i.test(activeLine) &&
         /\bFAILS\s*:/i.test(activeLine);
-      const downgraded = /\b(?:STANDS|UNDERDETERMINED)\b/i.test(activeLine) && !/\bLINK\s+BROKEN\b/i.test(activeLine);
+      // Wave AF (`BUG-R27-4L-2` / `WALL-15568` B5): a bare 0-layer `CHANGE TO UNDERDETERMINED`
+      // heading (Run 27 `glm54` `83597`/`83600`) MUST NOT bypass four-layer checks as `CURED`!
+      // Require `[L1]`, `[L3]`, and `[L4]` footing on `STANDS`/`UNDERDETERMINED` regrades off `LINK BROKEN`.
+      const hasFourLayerDowngradeFooting =
+        /\[L1\]/i.test(activeLine) && /\[L3\]/i.test(activeLine) && /\[L4\]/i.test(activeLine);
+      const downgraded =
+        /\b(?:STANDS|UNDERDETERMINED)\b/i.test(activeLine) &&
+        !/\bLINK\s+BROKEN\b/i.test(activeLine) &&
+        hasFourLayerDowngradeFooting;
       const hasPressedLine =
         /^PRESSED\s*:/i.test(activeLine) ||
         Boolean(matchedBlock?.body_lines.some(l => /^(?:[-\u2022]\s*)?PRESSED\s*:/i.test(l)));

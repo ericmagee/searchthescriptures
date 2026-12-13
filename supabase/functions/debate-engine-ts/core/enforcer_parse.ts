@@ -348,14 +348,39 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
     const h = hits[i];
     let stop = i + 1 < hits.length ? hits[i + 1].start : s.length;
     if (h.n === 1 || h.n === 2 || h.n === 3) {
-      const pipeIdx = s.indexOf('|', h.end);
-      if (pipeIdx !== -1 && pipeIdx < stop) stop = pipeIdx;
       const fieldMatch = c13FieldStopRe.exec(s.slice(h.end, stop));
       if (fieldMatch && h.end + fieldMatch.index < stop) {
         stop = h.end + fieldMatch.index;
       }
+      if (h.n === 1 || h.n === 2) {
+        const pipeIdx = s.indexOf('|', h.end);
+        if (pipeIdx !== -1 && pipeIdx < stop) stop = pipeIdx;
+      }
     }
     const rawSeg = s.slice(h.end, stop);
+    if (h.n === 3 && rawSeg.includes('|')) {
+      // Wave AF (`BUG-R27-4L-1`): when an Enforcer separates multiple `[L3]` verses with single
+      // pipes (`[L3] Acts 2:30 "..." | Luke 2:4 "..." | Matthew 1:18 "..."`), retain every
+      // pipe-delimited segment that begins with a canonical `Book Ch:V` ref + quote, while STILL
+      // stopping immediately at any non-verse pipe segment (`| trailing note`, `| The timing sense...`,
+      // preserving `BUG-TS26-1`).
+      const parts = rawSeg.split('|');
+      for (let pi = 0; pi < parts.length; pi++) {
+        const pClean = parts[pi]
+          .replace(/^[\s:|;,-]+/, '')
+          .replace(/[\s|;,]+$/, '')
+          .trim();
+        if (!pClean) {
+          if (pi > 0) break;
+          continue;
+        }
+        if (pi > 0 && !(bookRefHeadRe.test(pClean) && hasQuotedSpan(pClean))) {
+          break;
+        }
+        out.l3.push(pClean);
+      }
+      continue;
+    }
     const seg = (h.n === 4
       ? rawSeg.replace(/\s*(?:--|\u2014|\u2013)\s*FROM\s*:?\s*$/i, '')
       : rawSeg

@@ -90,6 +90,7 @@ import {
   runDeterministicCureAudit,
   runRechk2024,
   scanPkgLayFourLayerProof,
+  verifyL4RefBoundQuotesAgainstKjv,
   type DeterministicCureAuditOptions,
 } from './panel_cure_audit.ts';
 import { isR398UnprovenPrefixLine, scanR398UnprovenPress, type R398PressItem } from './r398.ts';
@@ -563,19 +564,35 @@ export function runCureEvaluate(
           (replyLines.length === 1 ? replyLines[0] : null);
       }
       if (effectiveResp) {
+        // Wave AF (`BUG-R27-4L-2` / `WALL-15568` B5): extract full embedded collision / OOR / ruling
+        // payload lines from combined multi-line cure blocks (e.g. `Item 1 \u2014 D1 vs C1 ... D1 vs C1 (Matthew 1:18): UNDERDETERMINED ...`)
+        // AND handle bare `CHANGE TO <GRADE>` (with or without colon) after `Item N \u2014 ...` headers!
+        const embeddedPayloadM = effectiveResp.match(
+          /(?:^|\s)((?:D\d+\s+vs\.?\s+C\d+(?:\s*\([^)]*\))?\s*:\s*(?:UNDERDETERMINED|STANDS|HOLDS|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|LINK\s+BROKEN|BROKEN|SPLIT)\b|(?:Line\s*:\s*)?(?:DEFENDER|CHALLENGER)\s*\|\s*\[?(?:CR|DR)[1-4]\]?\s*\|)[\s\S]+)$/i,
+        );
         const changeM = effectiveResp.match(/\bCHANGE\s+TO\s*:\s*([\s\S]+)$/i);
         const kChangeM = effectiveResp.match(
           /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*\s*K-[A-Z0-9-]+(?:\s*\([^)]*\))?\s*:\s*CHANGE(?:\s+TO)?\s*(?:--|:|\|\||\u2014|\u2013)\s*([\s\S]+)$/i,
         );
         const strippedPrefix = effectiveResp
           .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*\s*/i, '')
-          .replace(/^(?:ITEM|SENDBACK)\s*#?\s*\d+\s*(?:\([^)]*\))?\s*(?::|\|\||--)?\s*/i, '')
-          .replace(/^K-[A-Z0-9-]+(?:\s*\([^)]*\))?\s*(?::|\|\||--)?\s*/i, '')
+          .replace(/^(?:ITEM|SENDBACK)\s*#?\s*\d+\s*(?:\([^)]*\))?\s*(?::|\|\||--|\u2014|\u2013)?\s*/i, '')
+          .replace(/^K-[A-Z0-9-]+(?:\s*\([^)]*\))?\s*(?::|\|\||--|\u2014|\u2013)?\s*/i, '')
           .replace(/^(?:CHANGE(?:\s+TO)?|RESTATED|CORRECTED|REVISED|CURED)(?:\s*\([^)]*\))?\s*(?::|\|\||--|\u2014|\u2013)?\s*/i, '')
           .trim();
-        const candLine = changeM ? changeM[1].trim() : kChangeM ? kChangeM[1].trim() : strippedPrefix;
+        const candLine = embeddedPayloadM
+          ? embeddedPayloadM[1].trim()
+          : changeM
+            ? changeM[1].trim()
+            : kChangeM
+              ? kChangeM[1].trim()
+              : strippedPrefix;
         const isRetraction = /^\s*(?:RETRACTED|WITHDRAWN)\b/i.test(candLine);
-        if (!isRetraction && isSubstantiveJudgeRewriteLine(candLine)) {
+        const isSubstantiveCure =
+          !isRetraction &&
+          (isSubstantiveJudgeRewriteLine(candLine) ||
+            (String(it.rule || '').toUpperCase() === 'K-S3' && /\bTOUCHES\s+NO\s+LINK\b/i.test(effectiveResp)));
+        if (isSubstantiveCure) {
           const fl =
             opts?.kjvMap && cureRoundsText
               ? checkEnforcerFourLayerSubstance(
@@ -1078,9 +1095,10 @@ export function extractFourLayerVerseRefs(
   const seen = new Set<string>();
   const lines = String(replyText || '').split(/\r?\n/);
   for (const ln of lines) {
-    if (!/\[L[13]\]/i.test(ln)) continue;
+    if (!/\[L[134]\]/i.test(ln)) continue;
     const layers = parseFourLayerWhy(ln);
-    const segs = [layers.l1 || '', ...layers.l3].filter(Boolean);
+    const l4Segs = layers.l4Blocks && layers.l4Blocks.length > 0 ? layers.l4Blocks : layers.l4 ? [layers.l4] : [];
+    const segs = [layers.l1 || '', ...layers.l3, ...l4Segs].filter(Boolean);
     for (const seg of segs) {
       for (const r of e4lRefs(seg)) {
         const dbBook = E4L_CANON_DB_BOOKS[r.canonBook];
@@ -1424,15 +1442,23 @@ export function checkEnforcerFourLayerSubstance(
     );
     if (barFailOther) {
       missing.push(checkSubstantiveL4Inference(barFailOther, exhibitedCount, layers).reason);
-    } else if (l1Keys.size > 0 && verifiedL3Segs.length > 0) {
-      const twoLayer = checkL4TwoLayerFooting(l4Blocks.join(' '), {
-        l1: layers.l1,
-        l2: nonEmptyL2,
-        l3: verifiedL3Segs,
-        l2Valid,
-      });
-      if (!twoLayer.ok) {
-        missing.push(twoLayer.reason);
+    } else {
+      const l4Joined = l4Blocks.join(' ');
+      // Wave AF (`WALL-15564` K1): verify EVERY verse-bound quote inside `[L4]` stands verbatim in
+      // that named verse's KJV text (`kjvMap`), failing closed when `kjvMap` is absent.
+      const k1Chk = verifyL4RefBoundQuotesAgainstKjv(l4Joined, kjvMap);
+      if (!k1Chk.ok) {
+        missing.push(k1Chk.reason);
+      } else if (l1Keys.size > 0 && verifiedL3Segs.length > 0) {
+        const twoLayer = checkL4TwoLayerFooting(l4Joined, {
+          l1: layers.l1,
+          l2: nonEmptyL2,
+          l3: verifiedL3Segs,
+          l2Valid,
+        });
+        if (!twoLayer.ok) {
+          missing.push(twoLayer.reason);
+        }
       }
     }
   }
@@ -4841,6 +4867,52 @@ export function runRereadAndGate(
             });
             continue;
           }
+        }
+      }
+
+      // Wave AF (`WALL-15568` B3 / Run 26 B2): symmetric four-layer check on the judge's own kept line!
+      // When a judge answers `KEEP` to a Send-Back item challenging a substantive judge line (e.g.
+      // `1447` / `1448` `KEYSTONE: D6 -- STANDS` with `"does not compel"` or `"remains disputed"`),
+      // run the EXACT same four-layer test on `[it.line, ans.why]` when `kjvMap` and `rounds` are present.
+      if (
+        ans &&
+        ans.ans === 'KEEP' &&
+        it.rule !== 'E-TALLY' &&
+        it.rule !== 'E-ASSUME' &&
+        it.rule !== 'E-LAY' &&
+        it.rule !== 'E-PREM' &&
+        it.line &&
+        isSubstantiveJudgeRewriteLine(it.line) &&
+        opts?.kjvMap &&
+        roundsTextJoined
+      ) {
+        const keepFl = sbFourLayerCheck(
+          [it.line, ans.why].filter(Boolean).join(' | '),
+          String(it.rule || 'E-KEY'),
+          it.line,
+        );
+        if (!keepFl.ok) {
+          const keepFlWhy = `Send-Back KEEP rejected: kept judge line lacks substantive four-layer proof (E-4L): ${keepFl.reason}`;
+          notAppliedCandidates.push({
+            kind: 'NOT APPLIED',
+            sid: it.sid,
+            why: `${keepFlWhy}${recLabel}`,
+            lines: [it.line],
+          });
+          logs.push({
+            run_token: runToken,
+            seat: outcome.seat,
+            seat_role: seatRole,
+            judge_model: outcome.api_model,
+            kind: 'send_back',
+            rule: String(it.rule || 'E-APPLY'),
+            item: it.sid,
+            flagged_line: it.line,
+            cure_status: 'UNCURED',
+            cure_reason: keepFlWhy,
+            at: nowIso,
+          });
+          continue;
         }
       }
 

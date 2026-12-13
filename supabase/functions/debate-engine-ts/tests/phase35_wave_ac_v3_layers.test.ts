@@ -187,10 +187,10 @@ async function main(): Promise<void> {
     }
   });
 
-  // 2. Run 24 Empirical 18 DISAGREE rows: Wave AE v3 (`WALL-15548` Item 1 two-lower-layer footing)
-  // yields exact 2/18 PASS (82348, 82438) & 16/18 HOLD (82349 now HELD with 0/3 lower layers linked in [L4],
-  // alongside all 15 prior holds incl. 82343, 82350, 82352, 82434, 82435).
-  await runTest('2. Run 24 empirical 18 DISAGREE rows: 2/18 PASS (82348, 82438) & 16/18 HOLD (incl. 82349 0-layer + 82343/82350/82352/82434/82435)', () => {
+  // 2. Run 24 Empirical 18 DISAGREE rows: Wave AF (`WALL-15568` both-readings bar) additionally
+  // holds `82348` ("support D2's distinction ..., while ... support C3's naming argument"), yielding
+  // exact 1/18 PASS (82438) & 17/18 HOLD (incl. 82348, 82349, 82343, 82350, 82352, 82434, 82435).
+  await runTest('2. Run 24 empirical 18 DISAGREE rows: 1/18 PASS (82438) & 17/18 HOLD (incl. 82348/82349/82343/82350/82352/82434/82435)', () => {
     const disagreeRows = fixture.rows.filter(
       r => r.response_line && /--\s*DISAGREE\b/i.test(r.response_line),
     );
@@ -212,11 +212,11 @@ async function main(): Promise<void> {
     }
     for (const ln of wrongIfLog) console.log(`    ${ln}`);
     assert(
-      JSON.stringify(passIds.sort((a, b) => a - b)) === JSON.stringify([82348, 82438]),
-      `Expected exact PASS set [82348, 82438], got ${JSON.stringify(passIds)}`,
+      JSON.stringify(passIds.sort((a, b) => a - b)) === JSON.stringify([82438]),
+      `Expected exact PASS set [82438], got ${JSON.stringify(passIds)}`,
     );
-    assert(holdIds.length === 16, `Expected 16 HOLD rows, got ${holdIds.length}`);
-    for (const mustHold of [82343, 82349, 82350, 82352, 82434, 82435]) {
+    assert(holdIds.length === 17, `Expected 17 HOLD rows, got ${holdIds.length}`);
+    for (const mustHold of [82343, 82348, 82349, 82350, 82352, 82434, 82435]) {
       assert(holdIds.includes(mustHold), `Expected Run 24 row ${mustHold} to HOLD`);
     }
   });
