@@ -1120,7 +1120,16 @@ async function main(): Promise<void> {
             stepCount++;
             stepSeats.push(req.seat);
             let text = verdictText;
-            if (currentSteppingStage === 'ALT_CURE') {
+            if (req.stage.endsWith('_GROUND')) {
+              const allText = req.messages.map(m => String(m.content || '')).join('\n');
+              const ids = [...new Set([...allText.matchAll(/\b(S\d+\.\d+)\b/g)].map(m => m[1]))];
+              text = (ids.length ? ids : ['S1.1'])
+                .map(
+                  id =>
+                    `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] Because Romans 1:3 and 2 Samuel 7:12 anchor the biological Davidic seed chain, the flagged Cure line must be sent back.`,
+                )
+                .join('\n');
+            } else if (currentSteppingStage === 'ALT_CURE') {
               cureCallNum++;
               if (opts?.triggerFum && cureCallNum === 1) {
                 text = 'CURED K-F (D1 vs C1): incomplete cure missing required PRESSED/FORCED fields';
@@ -1220,7 +1229,24 @@ async function main(): Promise<void> {
       _resetStepCounter: () => void;
       _flushStepCounter: (st: StageId) => void;
     };
-    let cpFum = buildAltCheckpoint();
+    let cpFum = buildAltCheckpoint({
+      rounds: {
+        CR1: 'D1: Romans 1:3 "made of the seed of David according to the flesh" and 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels".',
+        DR1: 'C1: Luke 1:27 states Mary was a virgin espoused to Joseph.',
+        CR2: 'D1 stands on Romans 1:3 and 2 Samuel 7:12.',
+        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.',
+        CR3: 'CHALLENGER UNSUPPORTED-L4 PREMISES:\n1. LINK 1: No human father was involved.',
+        DR3: 'Answers on Luke 1:27.',
+        CR4: 'I keep D1 as declared.',
+        DR4: 'Closing statement.',
+      },
+      verse_sheets: {
+        CR1: [
+          { book: 'Romans', chapter: 1, verse: 3, text: 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;' },
+          { book: '2 Samuel', chapter: 7, verse: 12, text: 'And when thy days be fulfilled, and thou shalt sleep with thy fathers, I will set up thy seed after thee, which shall proceed out of thy bowels, and I will establish his kingdom.' },
+        ],
+      },
+    });
     const fumStages: StageId[] = [];
     for (let guard = 0; guard < 20; guard++) {
       if (cpFum.stage_cursor === 'SCORE_PANEL' || cpFum.stage_cursor === 'DONE' || cpFum.stage_cursor === 'FAILED') {
@@ -1906,7 +1932,7 @@ async function main(): Promise<void> {
         api_model: 'amazon/ergo-1.0',
         role: 'alternate',
         removed: false,
-        drv_items: [{ rule: 'K-F', link: 'D4 vs C4', line: 'D4 vs C4: DEFENDER LINK BROKEN', why: 'missing witness', status: 'UNCURED', live: true }],
+        drv_items: [{ rule: 'K-F', link: 'D4 vs C4', line: 'D4 vs C4: DEFENDER LINK BROKEN', why: 'missing witness', status: 'UNCURED', live: true, four_layer_ok: true }],
         drv_uncured: 1,
       });
       const cpCureIn: DebateCheckpoint = {

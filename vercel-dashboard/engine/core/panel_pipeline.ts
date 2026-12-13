@@ -368,7 +368,7 @@ export function runPanelPayloadsForSeat(
     }
   }
 
-  const initialUncured = enfUncured(existingItems);
+  const initialUncured = countNonHeldUncured(existingItems);
   const s = parsed.summary;
   const frameworkVerdict =
     outcome.framework_verdict ||
@@ -425,6 +425,14 @@ export interface CureEvaluateResult {
  * - Checks BB-7417 (isCureItemBlockingCorrectedCount exact LIB[1270]/LIB[1282] parity)
  * - Runs REV50-5a/5b/5c sync (retraction -- POINT: P<n>, WHICH HOLDS, opening verdict prose)
  */
+function isHeldCureItem(item: { status?: string | null } | null | undefined): boolean {
+  return String(item?.status || '').trim().toUpperCase() === 'HELD';
+}
+
+function countNonHeldUncured(items: Array<{ rule?: string | null; status?: string | null; silent?: boolean | null; trial_skipped?: boolean | null } | null | undefined> | null | undefined): number {
+  return enfUncured((items || []).filter(x => !isHeldCureItem(x)));
+}
+
 export function runCureEvaluate(
   outcome: JudgeSeatOutcome,
   cureReplyText: string | null,
@@ -440,10 +448,13 @@ export function runCureEvaluate(
 
   if (filtered.skipLlm || cureReplyText === null) {
     const graded = filtered.allItems.map(it => {
+      if (String(it.status || '').toUpperCase() === 'HELD') {
+        return { ...it, live: false, silent: false, status: 'HELD' as unknown as typeof it.status };
+      }
       const short = evaluateTrialSkippedCureItem(it, flags.cure_trial_resend, filtered.liveItems.length);
       return short.handled ? { ...it, ...short } : it;
     });
-    const uncured = enfUncured(graded);
+    const uncured = countNonHeldUncured(graded);
     const blocking = graded.some(it => isCureItemBlockingCorrectedCount(it));
     return {
       outcome: {
@@ -475,6 +486,9 @@ export function runCureEvaluate(
   const replyLines = reply.split('\n').map(l => l.replace(/[*_`]+/g, '').trim()).filter(Boolean);
   const cureRoundsText = rounds ? Object.values(rounds).filter(Boolean).join('\n\n') : '';
   const graded = filtered.allItems.map((it, idx) => {
+    if (String(it.status || '').toUpperCase() === 'HELD') {
+      return { ...it, live: false, silent: false, status: 'HELD' as unknown as typeof it.status };
+    }
     const sub = substance.items[idx];
     if (!sub) return it;
     if (sub.trial_skipped) {
@@ -586,41 +600,38 @@ export function runCureEvaluate(
   });
 
   // Apply structured CHANGE TO / RESTATED / CORRECTED rewrites from cure reply (`NEW-TS1-1`).
-  // Wave AA v2 (`WALL-15483 F1`) + Wave AC v3.1 (`DEF-WAC3-3`): exclude BOTH uncured `K-CON` items
-  // AND any E-4L-rejected Cure items (and strip their rejected reply lines) so an `UNCURED` or
-  // unlayered adverse rewrite NEVER mutates `outcome.raw_text`!
-  const curedKconKeys = new Set(
-    graded
-      .filter(it => String(it?.rule || '').toUpperCase() === 'K-CON' && it.status === 'CURED')
-      .map(it => `${String(it.side || '').toUpperCase()}|${String(it.link || '').toUpperCase()}`),
-  );
-  const e4lRejectedIndices = new Set<number>();
-  const e4lRejectedRespLines = new Set<string>();
-  graded.forEach((g, idx) => {
+  // Wave AA v2 (`WALL-15483 F1`) + Wave AC v3.1 (`DEF-WAC3-3`) + Wave AC v3.2 (`DEF-WAC32-1`):
+  // build `editableItems` directly from `graded` keeping ONLY cured, non-HELD, non-trial,
+  // non-E-4L-rejected items, and strip markdown-normalized blocked reply lines so NO `HELD`
+  // or `UNCURED` / unlayered adverse rewrite can EVER mutate `outcome.raw_text`!
+  const normMdLine = (s: string): string => s.replace(/[*_`]+/g, '').trim();
+  const blockedRespLines = new Set<string>();
+  const editableItems: typeof graded = [];
+  for (const g of graded) {
     const rec = g as { e4l_rejected?: boolean; e4l_matched_line?: string | null };
-    if (rec.e4l_rejected) {
-      e4lRejectedIndices.add(idx);
-      if (g.response_line) e4lRejectedRespLines.add(String(g.response_line).trim());
-      if (rec.e4l_matched_line) e4lRejectedRespLines.add(String(rec.e4l_matched_line).trim());
+    const eligible =
+      !isHeldCureItem(g) &&
+      !g.trial_skipped &&
+      g.status === 'CURED' &&
+      !rec.e4l_rejected;
+    if (eligible) {
+      editableItems.push(g);
+    } else {
+      if (g.response_line) blockedRespLines.add(normMdLine(String(g.response_line)));
+      if (rec.e4l_matched_line) blockedRespLines.add(normMdLine(String(rec.e4l_matched_line)));
     }
-  });
-  const editableItems = filtered.liveItems
-    .filter((it, idx) => {
-      if (e4lRejectedIndices.has(idx)) return false;
-      if (String(it?.rule || '').toUpperCase() !== 'K-CON') return true;
-      return curedKconKeys.has(`${String(it.side || '').toUpperCase()}|${String(it.link || '').toUpperCase()}`);
-    })
-    .map(it =>
-      String(it?.rule || '').toUpperCase() === 'K-CON' ? { ...it, status: 'CURED' } : it,
-    );
+  }
   const safeReplyForEdits =
-    e4lRejectedRespLines.size > 0
+    blockedRespLines.size > 0
       ? reply
           .split('\n')
-          .filter(ln => !e4lRejectedRespLines.has(ln.trim()))
+          .filter(ln => !blockedRespLines.has(normMdLine(ln)))
           .join('\n')
       : reply;
-  const editRes = applyCureReplyEdits(outcome.raw_text, safeReplyForEdits, editableItems);
+  const editRes =
+    editableItems.length > 0
+      ? applyCureReplyEdits(outcome.raw_text, safeReplyForEdits, editableItems)
+      : { text: outcome.raw_text, applied_count: 0, notes: [] as string[] };
   let updatedRaw = editRes.text;
   for (const n of editRes.notes) syncNotes.push(n);
 
@@ -674,7 +685,9 @@ export function runCureEvaluate(
   // Apply REV50-5a synthetic retraction line ONLY for explicitly retracted collision pair(s)
   // when at least one non-K-TALLY live item was cured (`WALL-15099 V1`: K-TALLY-only cures
   // can NEVER retract or mutate prior collision rulings).
-  const hasNonTallyLive = filtered.liveItems.some(it => String(it?.rule || '').toUpperCase() !== 'K-TALLY');
+  const hasNonTallyLive = graded.some(
+    it => !isHeldCureItem(it) && !it.trial_skipped && String(it?.rule || '').toUpperCase() !== 'K-TALLY',
+  );
   const retractedPairs = new Set<string>();
   const NEG_RETRACT_RE = /\b(?:do\s+not|does\s+not|did\s+not|will\s+not|cannot|can't|won't|never|not|no)\s+retract(?:ed|ion)?\b/i;
   if (hasNonTallyLive) {
@@ -733,17 +746,17 @@ export function runCureEvaluate(
     }
   }
 
-  const uncured = enfUncured(graded);
+  const uncured = countNonHeldUncured(graded);
   const uncuredCureRules = [
     ...new Set(
       graded
-        .filter(it => !it.trial_skipped && enfUncured([it]) > 0)
+        .filter(it => !it.trial_skipped && !isHeldCureItem(it) && countNonHeldUncured([it]) > 0)
         .map(it => String(it.rule || 'CURE').trim())
         .filter(Boolean),
     ),
   ];
   const blocking = graded.some(it => isCureItemBlockingCorrectedCount(it));
-  const fumNeeded = graded.some(it => !it.trial_skipped && enfUncured([it]) > 0 && !it.silent);
+  const fumNeeded = graded.some(it => !it.trial_skipped && !isHeldCureItem(it) && countNonHeldUncured([it]) > 0 && !it.silent);
 
   return {
     outcome: {

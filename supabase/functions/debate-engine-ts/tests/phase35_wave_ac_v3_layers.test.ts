@@ -21,9 +21,12 @@ import {
 import { evaluateHoldUnaUnd, type SendBackItemSpec } from '../core/sendback.ts';
 import {
   groundSendBackCandidatesWithEnforcer,
+  stageAltCure,
+  stageAltFum,
   stageEnforcers,
   stageJudgeContradiction,
   stageLateGate,
+  stagePanelCuring,
   stageRereadAndGate,
   stageSendbackRereadGate,
 } from '../orchestrator/stages_panel.ts';
@@ -33,7 +36,7 @@ import {
   stagePrePanelCloseDef,
 } from '../orchestrator/stages_rounds.ts';
 import type { DebateCheckpoint, JudgeSeatOutcome, LlmCallRequest, LlmCallResponse, OrchestratorTransports } from '../orchestrator/types.ts';
-import { buildGateUserPrompt, buildSendBackUserPrompt } from '../prompts/panel_prompts.ts';
+import { buildGateUserPrompt, buildPanelCureUserPrompt, buildSendBackUserPrompt } from '../prompts/panel_prompts.ts';
 
 function assert(cond: unknown, msg: string): void {
   if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
@@ -1102,7 +1105,398 @@ async function main(): Promise<void> {
     );
   });
 
-  console.log(`\n=== Phase 35 Wave AC v3 Suite: ${passed}/10 PASS ===`);
+  // 11. Wave AC v3.2 (`WALL-15516 C1`): Panel/Reserve & Alternate Cure/FUM Enforcer Four-Layer Grounding
+  await runTest('11. WALL-15516 C1: Panel/Reserve & Alternate Cure/FUM route drv_items through Enforcer grounding fail-closed', async () => {
+    // 11a. Defense-in-depth buildPanelCureUserPrompt drops ungrounded items & emits grounded K-B/K-G7 proof
+    const droppedPrompt = buildPanelCureUserPrompt([
+      { rule: 'K-B', link: 'D1 vs C1', line: 'D1 vs C1: DEFENDER LINK BROKEN', why: 'bare detector note' },
+      { rule: 'K-G7', link: 'DEFENSE STANDING', line: 'DEFENSE STANDING: SELF-SUPPORTED', why: 'ungrounded', four_layer_ok: false },
+    ]);
+    assert(droppedPrompt === '', `Expected empty Cure prompt when four_layer_ok !== true, got ${droppedPrompt.slice(0, 120)}`);
+
+    const groundedPrompt = buildPanelCureUserPrompt([
+      { rule: 'K-B', link: 'D1 vs C1', line: 'D1 vs C1: DEFENDER LINK BROKEN', why: `ENFORCER (right: HELD): ${VALID_FOUR_LAYER_WHY}`, four_layer_ok: true },
+      { rule: 'K-G7', link: 'DEFENSE STANDING', line: 'DEFENSE STANDING: SELF-SUPPORTED', why: `ENFORCER (right: PROP-DEPENDENT): ${VALID_FOUR_LAYER_WHY}`, four_layer_ok: true },
+    ]);
+    assert(
+      groundedPrompt.includes('ENFORCER (right: HELD):') &&
+        groundedPrompt.includes('[L1] Matthew 1:20') &&
+        groundedPrompt.includes('ENFORCER (right: PROP-DEPENDENT):'),
+      `Expected grounded Cure prompt to carry Enforcer four-layer proof for K-B and K-G7, got ${groundedPrompt.slice(0, 200)}`,
+    );
+
+    const makeCureOutcome = (seat: string, role: 'panel' | 'alternate' = 'panel'): JudgeSeatOutcome =>
+      ({
+        seat,
+        pool_seat: seat,
+        fam: 'openai',
+        api_model: 'gpt-6.1-sol',
+        role,
+        raw_text: [
+          'D1 vs C1: DEFENDER LINK BROKEN -- [L1] Matthew 1:18 "before they came together" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "knew her not till" | [L4] Because Matthew 1:18 and Matthew 1:25 stand, D1 breaks.',
+          'DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All premises spared.',
+          'RESULT: HELD -- Holds.',
+        ].join('\n'),
+        verdict_tag: 'HELD',
+        framework_verdict: 'HELD',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+        drv_items: [
+          {
+            rule: 'K-B',
+            link: 'D1 vs C1',
+            line: 'D1 vs C1: DEFENDER LINK BROKEN -- Bare line.',
+            why: 'bare break without four layers',
+            live: true,
+          },
+          {
+            rule: 'K-G7',
+            link: 'DEFENSE STANDING',
+            line: 'DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All premises spared.',
+            why: 'standing mismatch',
+            live: true,
+          },
+        ],
+        drv_uncured: 2,
+        removed: false,
+      }) as unknown as JudgeSeatOutcome;
+
+    // 11b. Panel stagePanelCuring: ungrounded/declined Cure items HELD record-only, judge LLM NOT called, drv_uncured=0, removed=false
+    const cpPanelHold = makeBaseCheckpoint();
+    cpPanelHold.panel_judgments = [makeCureOutcome('sol', 'panel')];
+    const panelHoldCalls: string[] = [];
+    const panelHoldTx = makeMockTransports(req => {
+      panelHoldCalls.push(req.stage);
+      if (req.stage === 'PANEL_CURING_GROUND') {
+        return {
+          text: [
+            'ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- Bare prose restating the evidentiary bar without verses or layers.',
+            `ENFORCER: S2.1 -- AGREE -- RIGHT: FOLLOWS -- ${VALID_FOUR_LAYER_WHY}`,
+          ].join('\n'),
+          finish_reason: 'stop',
+        };
+      }
+      throw new Error(`Unexpected judge/LLM call when 0 Cure items grounded: ${req.stage}`);
+    });
+    const afterPanelHold = await stagePanelCuring(cpPanelHold, panelHoldTx);
+    assert(
+      panelHoldCalls.length === 1 && panelHoldCalls[0] === 'PANEL_CURING_GROUND',
+      `Expected ONLY PANEL_CURING_GROUND call (0 judge calls), got ${JSON.stringify(panelHoldCalls)}`,
+    );
+    const heldPanelSeat = afterPanelHold.panel_judgments[0];
+    assert(
+      heldPanelSeat.drv_uncured === 0 &&
+        heldPanelSeat.removed === false &&
+        heldPanelSeat.drv_items.every(it => it.live === false && it.status === 'HELD' && (it as { four_layer_ok?: boolean }).four_layer_ok === false),
+      `Expected held Panel Cure seat drv_uncured=0 removed=false and all items HELD; got drv_uncured=${heldPanelSeat.drv_uncured} removed=${heldPanelSeat.removed} items=${JSON.stringify(heldPanelSeat.drv_items)}`,
+    );
+    assert(
+      afterPanelHold.enforcer_log.some(l => l.kind === 'cure' && l.cure_status === 'HELD') &&
+        afterPanelHold.enforcer_log.some(l => l.kind === 'enforcer_check' && l.cure_status === 'HELD'),
+      'Expected HELD logs for both enforcer_check and cure rows',
+    );
+
+    // 11c. Panel stagePanelCuring: grounded Cure 1 -> FUM sends Enforcer four-layer proof to judge (no duplicate FUM ground call)
+    const cpPanelSend = makeBaseCheckpoint();
+    const oneKbSeat = makeCureOutcome('sol', 'panel');
+    oneKbSeat.drv_items = [oneKbSeat.drv_items[0]];
+    oneKbSeat.drv_uncured = 1;
+    cpPanelSend.panel_judgments = [oneKbSeat];
+    const panelSendCalls: Array<{ stage: string; userPrompt: string }> = [];
+    const panelSendTx = makeMockTransports(req => {
+      const lastUser = [...req.messages].reverse().find(m => m.role === 'user')?.content || '';
+      panelSendCalls.push({ stage: req.stage, userPrompt: lastUser });
+      if (req.stage === 'PANEL_CURING_GROUND') {
+        return {
+          text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- ${VALID_FOUR_LAYER_WHY}`,
+          finish_reason: 'stop',
+        };
+      }
+      if (req.stage === 'PANEL_CURING') {
+        return {
+          text: 'Unresponsive reply that leaves D1 vs C1 uncured so FUM triggers.',
+          finish_reason: 'stop',
+        };
+      }
+      if (req.stage === 'PANEL_CURING_FUM') {
+        return {
+          text: `D1 vs C1: DEFENDER LINK HELD -- ${VALID_FOUR_LAYER_WHY}`,
+          finish_reason: 'stop',
+        };
+      }
+      throw new Error(`Unexpected stage in 11c: ${req.stage}`);
+    });
+    const afterPanelSend = await stagePanelCuring(cpPanelSend, panelSendTx);
+    assert(
+      panelSendCalls.map(c => c.stage).join(',') === 'PANEL_CURING_GROUND,PANEL_CURING,PANEL_CURING_FUM',
+      `Expected PANEL_CURING_GROUND -> PANEL_CURING -> PANEL_CURING_FUM (reusing four_layer_ok on FUM), got ${JSON.stringify(panelSendCalls.map(c => c.stage))}`,
+    );
+    assert(
+      panelSendCalls[1].userPrompt.includes('ENFORCER (') &&
+        panelSendCalls[1].userPrompt.includes('[L1] Matthew 1:20') &&
+        panelSendCalls[1].userPrompt.includes('[L4] Because Matthew 1:20') &&
+        panelSendCalls[2].userPrompt.includes('ENFORCER (') &&
+        panelSendCalls[2].userPrompt.includes('[L1] Matthew 1:20') &&
+        panelSendCalls[2].userPrompt.includes('[L4] Because Matthew 1:20'),
+      `Expected BOTH Cure 1 and FUM prompts to deliver Enforcer four-layer proof to judge; cure1=${panelSendCalls[1]?.userPrompt?.slice(0, 300)} || fum=${panelSendCalls[2]?.userPrompt?.slice(0, 300)}`,
+    );
+    assert(
+      afterPanelSend.panel_judgments[0].fum_called === true &&
+        (afterPanelSend.enforcer_seats_used || []).includes('sol62'),
+      `Expected fum_called=true and enforcer_seats_used to include sol62; got fum=${afterPanelSend.panel_judgments[0].fum_called} seats=${JSON.stringify(afterPanelSend.enforcer_seats_used)}`,
+    );
+
+    // 11d. Alternate stageAltCure & stageAltFum: ungrounded HELD (0 judge calls, drv_uncured=0, removed=false) AND grounded SENT
+    const makeAltCp = (outcome: JudgeSeatOutcome, fumSeats: string[] = []): DebateCheckpoint => {
+      const cp = makeBaseCheckpoint();
+      cp.active_alt_pass = {
+        pass_num: 1,
+        stage_name: 'ALTERNATE_PASS_1',
+        role: 'alternate',
+        slots_needed: 1,
+        candidates: [{ seat: outcome.seat, fam: outcome.fam, api_model: outcome.api_model }],
+        outcomes: [outcome],
+        cure_prompts: {},
+        fum_seats: fumSeats,
+        completed_sub_stages: ['ALT_JUDGE'],
+      };
+      return cp;
+    };
+
+    // 11d-i: stageAltCure ungrounded -> HELD, 0 judge calls, drv_uncured=0, removed=false
+    const altHoldCalls: string[] = [];
+    const altHoldTx = makeMockTransports(req => {
+      altHoldCalls.push(req.stage);
+      if (req.stage === 'ALTERNATE_PASS_1_CURE_GROUND') {
+        return {
+          text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- Bare prose with zero layers.\nENFORCER: S2.1 -- DISAGREE -- RIGHT: PROP-DEPENDENT -- Bare prose with zero layers.',
+          finish_reason: 'stop',
+        };
+      }
+      throw new Error(`Unexpected judge call on ungrounded Alt Cure: ${req.stage}`);
+    });
+    const afterAltCureHold = await stageAltCure(makeAltCp(makeCureOutcome('ergo', 'alternate')), altHoldTx);
+    assert(
+      altHoldCalls.length === 1 &&
+        altHoldCalls[0] === 'ALTERNATE_PASS_1_CURE_GROUND' &&
+        afterAltCureHold.stage_cursor === 'ALT_ENFORCE' &&
+        afterAltCureHold.active_alt_pass?.outcomes[0]?.drv_uncured === 0 &&
+        afterAltCureHold.active_alt_pass?.outcomes[0]?.removed === false,
+      `Expected ungrounded Alt Cure HELD with 0 judge calls & cursor=ALT_ENFORCE; calls=${JSON.stringify(altHoldCalls)} cursor=${afterAltCureHold.stage_cursor}`,
+    );
+
+    // 11d-ii: stageAltCure grounded -> SENT with Enforcer proof
+    const altSendPrompts: string[] = [];
+    const altSendTx = makeMockTransports(req => {
+      if (req.stage === 'ALTERNATE_PASS_1_CURE_GROUND') {
+        return { text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- ${VALID_FOUR_LAYER_WHY}`, finish_reason: 'stop' };
+      }
+      if (req.stage === 'ALTERNATE_PASS_1_CURE') {
+        altSendPrompts.push([...req.messages].reverse().find(m => m.role === 'user')?.content || '');
+        return { text: `D1 vs C1: DEFENDER LINK HELD -- ${VALID_FOUR_LAYER_WHY}`, finish_reason: 'stop' };
+      }
+      throw new Error(`Unexpected stage in 11d-ii: ${req.stage}`);
+    });
+    const altOneKb = makeCureOutcome('ergo', 'alternate');
+    altOneKb.drv_items = [altOneKb.drv_items[0]];
+    altOneKb.drv_uncured = 1;
+    const afterAltCureSend = await stageAltCure(makeAltCp(altOneKb), altSendTx);
+    assert(
+      altSendPrompts.length === 1 &&
+        altSendPrompts[0].includes('ENFORCER (') &&
+        altSendPrompts[0].includes('[L1] Matthew 1:20') &&
+        altSendPrompts[0].includes('[L4] Because Matthew 1:20') &&
+        (afterAltCureSend.enforcer_seats_used || []).includes('sol62'),
+      'Expected grounded Alt Cure to send Enforcer four-layer proof and track enforcer_seats_used',
+    );
+
+    // 11d-iii: stageAltFum ungrounded direct entry -> HELD, 0 judge calls, drv_uncured=0, removed=false
+    const altFumHoldOutcome = makeCureOutcome('ergo', 'alternate');
+    altFumHoldOutcome.drv_items = [{ ...altFumHoldOutcome.drv_items[0], status: 'UNCURED' }];
+    altFumHoldOutcome.drv_uncured = 1;
+    const altFumHoldCalls: string[] = [];
+    const altFumHoldTx = makeMockTransports(req => {
+      altFumHoldCalls.push(req.stage);
+      if (req.stage === 'ALTERNATE_PASS_1_CURE_FUM_GROUND') {
+        return { text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- Bare unlayered FUM note.', finish_reason: 'stop' };
+      }
+      throw new Error(`Unexpected judge call on ungrounded Alt FUM: ${req.stage}`);
+    });
+    const afterAltFumHold = await stageAltFum(makeAltCp(altFumHoldOutcome, ['ergo']), altFumHoldTx);
+    assert(
+      altFumHoldCalls.length === 1 &&
+        altFumHoldCalls[0] === 'ALTERNATE_PASS_1_CURE_FUM_GROUND' &&
+        afterAltFumHold.active_alt_pass?.outcomes[0]?.drv_uncured === 0 &&
+        afterAltFumHold.active_alt_pass?.outcomes[0]?.removed === false,
+      `Expected ungrounded Alt FUM HELD with 0 judge calls; calls=${JSON.stringify(altFumHoldCalls)}`,
+    );
+
+    // 11d-iv: stageAltFum grounded direct entry -> SENT with Enforcer four-layer proof
+    const altFumSendOutcome = makeCureOutcome('ergo', 'alternate');
+    altFumSendOutcome.drv_items = [{ ...altFumSendOutcome.drv_items[0], status: 'UNCURED' }];
+    altFumSendOutcome.drv_uncured = 1;
+    const altFumSendPrompts: string[] = [];
+    const altFumSendTx = makeMockTransports(req => {
+      if (req.stage === 'ALTERNATE_PASS_1_CURE_FUM_GROUND') {
+        return { text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- ${VALID_FOUR_LAYER_WHY}`, finish_reason: 'stop' };
+      }
+      if (req.stage === 'ALTERNATE_PASS_1_CURE_FUM') {
+        altFumSendPrompts.push([...req.messages].reverse().find(m => m.role === 'user')?.content || '');
+        return { text: `D1 vs C1: DEFENDER LINK HELD -- ${VALID_FOUR_LAYER_WHY}`, finish_reason: 'stop' };
+      }
+      throw new Error(`Unexpected stage in 11d-iv: ${req.stage}`);
+    });
+    const afterAltFumSend = await stageAltFum(makeAltCp(altFumSendOutcome, ['ergo']), altFumSendTx);
+    assert(
+      altFumSendPrompts.length === 1 &&
+        altFumSendPrompts[0].includes('ENFORCER (') &&
+        altFumSendPrompts[0].includes('[L1] Matthew 1:20') &&
+        altFumSendPrompts[0].includes('[L4] Because Matthew 1:20') &&
+        afterAltFumSend.active_alt_pass?.outcomes[0]?.fum_called === true,
+      'Expected grounded Alt FUM to send Enforcer four-layer proof to judge',
+    );
+
+    // 11e. DEF-WAC32-1: HELD item & bold/unlayered UNCURED adverse rewrite & K-ML-before-K-G7 index offset NEVER mutate raw_text; HELD item never enables hasNonTallyLive
+    const heldMixRaw = [
+      'D1 vs C1: DEFENDER LINK HELD -- Original held line.',
+      'D2 vs C2: DEFENDER LINK BROKEN -- Original broken line.',
+      'DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All premises spared.',
+      'RESULT: HELD -- Holds.',
+    ].join('\n');
+    const heldMixOutcome = {
+      ...makeCureOutcome('sol', 'panel'),
+      raw_text: heldMixRaw,
+      drv_items: [
+        {
+          rule: 'K-B',
+          link: 'D1 vs C1',
+          line: 'D1 vs C1: DEFENDER LINK HELD -- Original held line.',
+          why: 'ENFORCER HELD (E-4L cure/fum candidate not grounded)',
+          live: false,
+          silent: false,
+          status: 'HELD',
+          four_layer_ok: false,
+        },
+        {
+          rule: 'K-B',
+          link: 'D2 vs C2',
+          line: 'D2 vs C2: DEFENDER LINK BROKEN -- Original broken line.',
+          why: `ENFORCER (four-layer proof): ${VALID_FOUR_LAYER_WHY}`,
+          live: true,
+          four_layer_ok: true,
+        },
+      ],
+    } as unknown as JudgeSeatOutcome;
+    // Proof 1: HELD item0 must NEVER mutate D1 vs C1 even when item1 cures D2 vs C2
+    const proof1Res = runCureEvaluate(
+      heldMixOutcome,
+      [
+        'CHANGE TO: D1 vs C1: DEFENDER LINK BROKEN -- Bare assertion on held item.',
+        `CHANGE TO: D2 vs C2: DEFENDER LINK HELD -- ${VALID_FOUR_LAYER_WHY}`,
+      ].join('\n'),
+      { cure_trial_resend: false },
+      fixture.rounds,
+      { kjvMap: run24KjvMap },
+    );
+    assert(
+      proof1Res.outcome.raw_text.includes('D1 vs C1: DEFENDER LINK HELD -- Original held line.') &&
+        !proof1Res.outcome.raw_text.includes('Bare assertion on held item') &&
+        proof1Res.outcome.drv_items[0]?.status === 'HELD',
+      `DEF-WAC32-1 Proof 1: HELD item must NEVER mutate raw_text; got raw=${proof1Res.outcome.raw_text}`,
+    );
+
+    // Proof 2a: Bold unlayered UNCURED K-B rewrite must NEVER mutate raw_text
+    const proof2aRes = runCureEvaluate(
+      heldMixOutcome,
+      '**CHANGE TO: D2 vs C2: DEFENDER LINK BROKEN -- Bare assertion without any scripture or layers.**',
+      { cure_trial_resend: false },
+      fixture.rounds,
+      { kjvMap: run24KjvMap },
+    );
+    assert(
+      proof2aRes.outcome.raw_text.includes('D2 vs C2: DEFENDER LINK BROKEN -- Original broken line.') &&
+        !proof2aRes.outcome.raw_text.includes('Bare assertion without any scripture or layers') &&
+        proof2aRes.outcome.drv_items[1]?.status === 'UNCURED',
+      `DEF-WAC32-1 Proof 2a: bold unlayered UNCURED K-B must NEVER mutate raw_text; got raw=${proof2aRes.outcome.raw_text}`,
+    );
+
+    // Proof 2b: K-ML (trial) at idx 0 + K-G7 (grounded) at idx 1 with bold unlayered adverse CHANGE TO must NEVER mutate raw_text
+    const trialOffsetOutcome = {
+      ...makeCureOutcome('sol', 'panel'),
+      raw_text: heldMixRaw,
+      drv_items: [
+        {
+          rule: 'K-ML',
+          link: 'D1 vs C1',
+          line: 'D1 vs C1: DEFENDER LINK HELD -- Original held line.',
+          why: 'trial rule before live K-G7',
+          live: false,
+        },
+        {
+          rule: 'K-G7',
+          link: 'DEFENSE STANDING',
+          line: 'DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All premises spared.',
+          why: 'standing mismatch',
+          live: true,
+          four_layer_ok: true,
+        },
+      ],
+    } as unknown as JudgeSeatOutcome;
+    const proof2bRes = runCureEvaluate(
+      trialOffsetOutcome,
+      '**CHANGE TO: DEFENSE STANDING: NOT SELF-SUPPORTED -- Bare assertion without verses.**',
+      { cure_trial_resend: false },
+      fixture.rounds,
+      { kjvMap: run24KjvMap },
+    );
+    assert(
+      proof2bRes.outcome.raw_text.includes('DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All premises spared.') &&
+        !proof2bRes.outcome.raw_text.includes('NOT SELF-SUPPORTED') &&
+        proof2bRes.outcome.drv_items[1]?.status === 'UNCURED',
+      `DEF-WAC32-1 Proof 2b: K-ML trial offset + bold unlayered K-G7 must NEVER mutate raw_text; got raw=${proof2bRes.outcome.raw_text}`,
+    );
+
+    // Proof 3: HELD non-tally item alongside K-TALLY must NEVER allow hasNonTallyLive retraction on K-TALLY-only Cure
+    const tallyHeldOutcome = {
+      ...makeCureOutcome('sol', 'panel'),
+      raw_text: 'D1 vs C1: DEFENDER LINK BROKEN -- Original -- POINT: P1\nCONCEDED LINKS: 0\nRESULT: HELD',
+      drv_items: [
+        {
+          rule: 'K-B',
+          link: 'D1 vs C1',
+          line: 'D1 vs C1: DEFENDER LINK BROKEN -- Original -- POINT: P1',
+          why: 'ENFORCER HELD (E-4L cure/fum candidate not grounded)',
+          live: false,
+          silent: false,
+          status: 'HELD',
+          four_layer_ok: false,
+        },
+        {
+          rule: 'K-TALLY',
+          link: 'CONCEDED LINKS',
+          line: 'CONCEDED LINKS: 0',
+          why: 'tally check',
+          live: true,
+          four_layer_ok: true,
+        },
+      ],
+    } as unknown as JudgeSeatOutcome;
+    const proof3Res = runCureEvaluate(
+      tallyHeldOutcome,
+      'K-TALLY: CONCEDED LINKS: 0\nRETRACT D1 vs C1',
+      { cure_trial_resend: false },
+      fixture.rounds,
+      { kjvMap: run24KjvMap },
+    );
+    assert(
+      !proof3Res.outcome.raw_text.includes('RETRACTED --'),
+      `DEF-WAC32-1 Proof 3: HELD non-tally item must NOT enable hasNonTallyLive retraction on K-TALLY-only Cure; got raw=${proof3Res.outcome.raw_text}`,
+    );
+  });
+
+  console.log(`\n=== Phase 35 Wave AC v3 Suite: ${passed}/11 PASS ===`);
 }
 
 main().catch(err => {

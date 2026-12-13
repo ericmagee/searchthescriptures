@@ -65,7 +65,7 @@ async function main(): Promise<void> {
               challenge_standing: 'PROP-DEPENDENT',
               conceded_links: 0,
               challenger_conceded_links: 1,
-              drv_items: [{ rule: 'K-V' }, { rule: 'K-W' }, { rule: 'K-CMT' }],
+              drv_items: [{ rule: 'K-V', four_layer_ok: true }, { rule: 'K-W' }, { rule: 'K-CMT' }],
             }),
             prompt_tokens: 120,
             completion_tokens: 60,
@@ -236,7 +236,7 @@ async function main(): Promise<void> {
               challenge_standing: 'SELF-SUPPORTED',
               conceded_links: 2,
               challenger_conceded_links: 0,
-              drv_items: [{ rule: 'K-V' }],
+              drv_items: [{ rule: 'K-V', four_layer_ok: true }],
             }),
           };
         }
@@ -251,7 +251,7 @@ async function main(): Promise<void> {
               challenge_standing: 'SELF-SUPPORTED',
               conceded_links: 2,
               challenger_conceded_links: 0,
-              drv_items: [{ rule: 'K-F' }],
+              drv_items: [{ rule: 'K-F', four_layer_ok: true }],
             }),
           };
         }

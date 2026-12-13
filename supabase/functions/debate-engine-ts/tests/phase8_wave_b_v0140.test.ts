@@ -779,6 +779,7 @@ async function main(): Promise<void> {
       why: 'Name the specific verse text.',
       status: 'UNCURED' as const,
       live: true,
+      four_layer_ok: true,
     };
     const kfItem = {
       rule: 'K-F',
@@ -788,6 +789,7 @@ async function main(): Promise<void> {
       why: 'Missing witness.',
       status: 'UNCURED' as const,
       live: true,
+      four_layer_ok: true,
     };
     const promptItems = filterCurePromptItems([kg6Item]);
     let cureCalls = 0;
@@ -1089,7 +1091,7 @@ async function main(): Promise<void> {
       role: 'alternate',
       raw_text: cleanRaw,
       parse_failed: false,
-      drv_items: [{ rule: 'K-F', link: 'D1', line: 'D1', why: 'w', status: 'UNCURED', live: true }],
+      drv_items: [{ rule: 'K-F', link: 'D1', line: 'D1', why: 'w', status: 'UNCURED', live: true, four_layer_ok: true }],
       drv_uncured: 1,
       sb_items: [{ sid: 'S1', rule: 'E-ANS', line: 'D1', why: 'w', four_layer_ok: true }],
     });

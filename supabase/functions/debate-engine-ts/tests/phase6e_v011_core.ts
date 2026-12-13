@@ -592,7 +592,7 @@ async function main(): Promise<void> {
     const rrReq = capturedReqs.find(r => r.stage === 'ALTERNATE_PASS_1_REREAD');
     const expectedPrefix = buildJudgeEnforcerMessages(ts2Rounds, 'x')[0].content;
     const altEnfRows = altBadOut.enforcer_log.filter(
-      r => r.seat === 'neon' && r.seat_role === 'alternate' && r.kind === 'enforcer_check',
+      r => r.seat === 'neon' && r.seat_role === 'alternate' && r.kind === 'enforcer_check' && !String(r.item || '').startsWith('CURE|'),
     );
     const altHasDgLeak = capturedReqs.some(r =>
       r.messages.some(m => /\bDG-8\b|Private Oracle guard text/i.test(m.content)),
@@ -642,7 +642,7 @@ async function main(): Promise<void> {
     };
     const altGoodOut = await stageAlternatePass1(cpAltBad, altTransportsGood);
     const altGoodRows = altGoodOut.enforcer_log.filter(
-      r => r.seat === 'neon' && r.seat_role === 'alternate' && r.kind === 'enforcer_check',
+      r => r.seat === 'neon' && r.seat_role === 'alternate' && r.kind === 'enforcer_check' && !String(r.item || '').startsWith('CURE|'),
     );
     check(
       'P6e-3c (NEW-TS2-3 known-good control): 0 DISAGREEs -> 75 alternate enforcer_check rows, 0 send-back calls, neon seated cleanly',

@@ -199,7 +199,7 @@ async function main(): Promise<void> {
   );
 
   // P6-4: runCureEvaluate Trim A, FUM trigger, BB-7417, and REV50-5a/5b/5c sync
-  const curePromptText = buildPanelCureUserPrompt([{ rule: 'K-G1', link: 'D3 vs C3', why: 'missing layer' }]);
+  const curePromptText = buildPanelCureUserPrompt([{ rule: 'K-G1', link: 'D3 vs C3', why: 'missing layer', four_layer_ok: true }]);
   const cureSeat: JudgeSeatOutcome = {
     ...baseSeat,
     framework_verdict: 'HELD',
@@ -315,7 +315,7 @@ async function main(): Promise<void> {
             challenge_standing: 'SELF-SUPPORTED',
             conceded_links: 2,
             challenger_conceded_links: 0,
-            drv_items: [{ rule: 'K-G1', live: true }],
+            drv_items: [{ rule: 'K-G1', live: true, four_layer_ok: true }],
           }),
         };
       }
@@ -1007,7 +1007,7 @@ async function main(): Promise<void> {
   const p18ProseWithAcceptFault = checkPostureReply('I will accept some rules after reading them.');
   const p18Empty = checkPostureReply('   ');
   const p18CurePrompt = buildPanelCureUserPrompt(
-    [{ rule: 'K-LB', link: 'D2 vs C1', why: 'missing L4 footing' }],
+    [{ rule: 'K-LB', link: 'D2 vs C1', why: 'missing L4 footing', four_layer_ok: true }],
     p18Accept.lines,
   );
   check(
@@ -1175,7 +1175,7 @@ async function main(): Promise<void> {
             challenge_standing: 'SELF-SUPPORTED',
             conceded_links: 2,
             challenger_conceded_links: 0,
-            drv_items: [{ rule: 'K-V' }],
+            drv_items: [{ rule: 'K-V', four_layer_ok: true }],
           }),
         };
       }

@@ -377,6 +377,8 @@ export interface CurePromptItemSpec {
   line?: string | null;
   why?: string | null;
   premise?: number | null;
+  /** Wave AC v3.2 (`WALL-15516 C1`): defense-in-depth fail-closed guard; ONLY `four_layer_ok === true` items are emitted. */
+  four_layer_ok?: boolean;
 }
 
 /**
@@ -406,20 +408,28 @@ export function buildPostureQuoteSuffix(
 }
 
 /**
- * Exact Rev 50 cureAsk(items) + POSTURE.quote follow-up user message for Panel Cure.
+ * Exact Rev 50 cureAsk(items) + POSTURE.quote follow-up user message for Panel Cure & FUM.
+ * Defense-in-depth fail-closed (`WALL-15516 C1`): drops any item where `four_layer_ok !== true`.
  */
 export function buildPanelCureUserPrompt(
   items: CurePromptItemSpec[],
   postureLines?: Record<string, string | null> | null,
 ): string {
-  const kb = items.filter(x => x.rule === 'K-B');
-  const kg = items.filter(x => x.rule !== 'K-B');
+  const verifiedItems = (items || []).filter(x => x.four_layer_ok === true);
+  if (verifiedItems.length === 0) return '';
+  const kb = verifiedItems.filter(x => x.rule === 'K-B');
+  const kg = verifiedItems.filter(x => x.rule !== 'K-B');
   const blocks: string[] = [];
   if (kb.length) {
     blocks.push(
       CURE_RULE_KB +
         '\n\nFLAGGED LINES:\n' +
-        kb.map(x => `${x.link || 'LINK'}: ${String(x.line || '').trim()}`).join('\n'),
+        kb
+          .map(x => {
+            const base = `${x.link || 'LINK'}: ${String(x.line || '').trim()}`;
+            return x.why ? `${base} -- ${String(x.why).trim()}` : base;
+          })
+          .join('\n'),
     );
   }
   if (kg.length) {
@@ -439,7 +449,7 @@ export function buildPanelCureUserPrompt(
           .join('\n'),
     );
   }
-  return blocks.join('\n\n') + buildPostureQuoteSuffix(items, postureLines);
+  return blocks.join('\n\n') + buildPostureQuoteSuffix(verifiedItems, postureLines);
 }
 
 /**

@@ -999,7 +999,7 @@ function collectConfirmedCloseForErt(cp: DebateCheckpoint): Array<{ side?: strin
 }
 
 const ENFORCER_COST_STAGE_RE =
-  /(?:ENFORCER|REREAD|CLOSE_ENFORCER|JUDGE_CONTRADICTION|ASSUME_CHECK|KS3_ENFORCER)/i;
+  /(?:ENFORCER|REREAD|CLOSE_ENFORCER|JUDGE_CONTRADICTION|ASSUME_CHECK|KS3_ENFORCER|_GROUND\b)/i;
 
 /**
  * Wave S (`BUG-TS16-6` / Claude `WALL-15279 B4`): persists every executed primary, Copy 2,
@@ -1255,15 +1255,18 @@ function buildCureLogRows(
 ): EnforcerLogEntry[] {
   const nowIso = new Date().toISOString();
   return (outcome.drv_items || []).map((it, idx) => {
-    const isTrialSkipped = Boolean(it.trial_skipped) || it.live === false;
+    const isHeld = String(it.status || '').toUpperCase() === 'HELD';
+    const isTrialSkipped = !isHeld && (Boolean(it.trial_skipped) || it.live === false);
     const isSoftQuestion = isSoftCureQuestion(it);
-    const status = isTrialSkipped
-      ? 'RECORD-ONLY'
-      : it.status === 'CURED'
-        ? 'CURED'
-        : isSoftQuestion
-          ? 'RECORD-ONLY'
-          : 'UNCURED';
+    const status = isHeld
+      ? 'HELD'
+      : isTrialSkipped
+        ? 'RECORD-ONLY'
+        : it.status === 'CURED'
+          ? 'CURED'
+          : isSoftQuestion
+            ? 'RECORD-ONLY'
+            : 'UNCURED';
     return {
       run_token: runToken,
       seat: outcome.seat,
@@ -1284,6 +1287,114 @@ function buildCureLogRows(
       at: nowIso,
     };
   });
+}
+
+/**
+ * Wave AC v3.2 (`WALL-15516 C1`): route code-found Cure and FUM `drv_items` through the exact same
+ * cached Enforcer four-layer grounding (`groundSendBackCandidatesWithEnforcer`) as all other
+ * code-made send-backs. ONLY items with `four_layer_ok === true` are sent to the judge; declined,
+ * errored, or ungrounded items are marked `live: false, silent: false, status: 'HELD'` record-only
+ * so they are never sent and never cause false `drv_uncured` counts or evictions.
+ */
+async function groundCureItemsForSeat(
+  cp: DebateCheckpoint,
+  outcome: JudgeSeatOutcome,
+  isTarget: (it: JudgeSeatOutcome['drv_items'][number], idx: number) => boolean,
+  transports: OrchestratorTransports,
+  seatRole: 'panel' | 'alternate',
+  stageLabel: string,
+): Promise<{
+  outcomeWithGrounded: JudgeSeatOutcome;
+  groundedItems: Array<JudgeSeatOutcome['drv_items'][number] & { four_layer_ok: true }>;
+  heldCount: number;
+  logs: EnforcerLogEntry[];
+  costs: CallCostEntry[];
+}> {
+  const targetIdxSet = new Set<number>();
+  const candidates: SendBackGroundCandidate[] = [];
+  const candIdByIdx = new Map<number, string>();
+  let seq = 0;
+  for (let idx = 0; idx < outcome.drv_items.length; idx++) {
+    const it = outcome.drv_items[idx];
+    if (!isTarget(it, idx)) continue;
+    targetIdxSet.add(idx);
+    if ((it as { four_layer_ok?: boolean }).four_layer_ok === true) continue;
+    seq++;
+    const cid = `CURE|${outcome.seat}|${seq}|${String(it.rule || 'K-B')}`;
+    candIdByIdx.set(idx, cid);
+    candidates.push({
+      id: cid,
+      seat: outcome.seat,
+      rule: String(it.rule || 'K-B'),
+      flagged_line: String(it.line || it.link || ''),
+      detector_note: String(it.why || `${it.rule || 'K-B'} ${it.link || ''}`),
+    });
+  }
+
+  let groundLogs: EnforcerLogEntry[] = [];
+  let groundCosts: CallCostEntry[] = [];
+  let groundedById = new Map<string, { four_layer_ok: boolean; right: string; why: string }>();
+  if (candidates.length > 0) {
+    const grd = await groundSendBackCandidatesWithEnforcer(
+      cp,
+      candidates,
+      transports,
+      seatRole,
+      `${stageLabel}_GROUND`,
+    );
+    groundLogs = grd.logs;
+    groundCosts = grd.costs;
+    groundedById = grd.groundedById;
+  }
+
+  const groundedItems: Array<JudgeSeatOutcome['drv_items'][number] & { four_layer_ok: true }> = [];
+  let heldCount = 0;
+  const updatedDrvItems = outcome.drv_items.map((it, idx) => {
+    if (!targetIdxSet.has(idx)) return it;
+    if ((it as { four_layer_ok?: boolean }).four_layer_ok === true) {
+      const enfWhy = (it as { enforcer_why?: string }).enforcer_why;
+      const curWhy = String(it.why || '').trim();
+      const keptWhy = enfWhy && !curWhy.includes(enfWhy) ? (curWhy ? `${curWhy} | ${enfWhy}` : enfWhy) : curWhy;
+      const kept = { ...it, why: keptWhy, four_layer_ok: true as const };
+      groundedItems.push(kept);
+      return kept;
+    }
+    const cid = candIdByIdx.get(idx);
+    const hit = cid ? groundedById.get(cid) : undefined;
+    if (hit && hit.four_layer_ok === true) {
+      const baseWhy = String(it.why || '').trim();
+      const enfTag = `ENFORCER (${hit.right ? `right: ${hit.right}` : 'four-layer proof'}): ${hit.why}`;
+      const enriched = {
+        ...it,
+        why: baseWhy ? `${baseWhy} | ${enfTag}` : enfTag,
+        enforcer_why: enfTag,
+        four_layer_ok: true as const,
+      };
+      groundedItems.push(enriched);
+      return enriched;
+    }
+    heldCount++;
+    const baseWhy = String(it.why || '').trim();
+    return {
+      ...it,
+      live: false,
+      silent: false,
+      status: 'HELD' as unknown as JudgeSeatOutcome['drv_items'][number]['status'],
+      four_layer_ok: false,
+      why: `ENFORCER HELD (E-4L cure/fum candidate not grounded): ${baseWhy}`,
+    };
+  });
+
+  return {
+    outcomeWithGrounded: {
+      ...outcome,
+      drv_items: updatedDrvItems,
+    },
+    groundedItems,
+    heldCount,
+    logs: groundLogs,
+    costs: groundCosts,
+  };
 }
 
 async function cureSingleSeat(
@@ -1310,14 +1421,39 @@ async function cureSingleSeat(
     };
   }
 
+  // Wave AC v3.2 (`WALL-15516 C1`): ground Cure `drv_items` via Enforcer before sending to judge
+  const liveCopySet = new Set(filtered.liveItems);
+  const cureGround = await groundCureItemsForSeat(
+    cp,
+    outcome,
+    (_it, idx) => liveCopySet.has(filtered.allItems[idx]),
+    transports,
+    seatRole,
+    stageLabel,
+  );
+  const costs: CallCostEntry[] = [...cureGround.costs];
+  const extraGroundLogs: EnforcerLogEntry[] = [...cureGround.logs];
+  if (cureGround.groundedItems.length === 0) {
+    const evaluated = runCureEvaluate(cureGround.outcomeWithGrounded, null, cp.flags, cp.rounds, {
+      sentenceUnits,
+      kjvMap: baseCureKjvMap,
+    });
+    return {
+      outcome: evaluated.outcome,
+      costs,
+      logs: [...extraGroundLogs, ...buildCureLogRows(cp.run_token, evaluated.outcome, seatRole, null, null)],
+    };
+  }
+
   const postureLines = cp.posture_exchanges?.[outcome.seat]?.lines || null;
   const cureUserPrompt = buildPanelCureUserPrompt(
-    filtered.liveItems.map(it => ({
+    cureGround.groundedItems.map(it => ({
       rule: String(it.rule || 'K-B'),
       link: it.link ? String(it.link) : null,
       line: it.line ? String(it.line) : null,
       why: it.why ? String(it.why) : null,
       premise: typeof it.premise === 'number' ? it.premise : null,
+      four_layer_ok: it.four_layer_ok === true,
     })),
     postureLines,
   );
@@ -1345,61 +1481,84 @@ async function cureSingleSeat(
     messages: cureMessages,
   });
   logSlotProgress(stageLabel, outcome.seat, 'cure', Date.now() - cureT0, true);
-  const costs: CallCostEntry[] = [
-    toCallCostEntry(stageLabel, outcome.seat, outcome.api_model, res),
-  ];
+  costs.push(toCallCostEntry(stageLabel, outcome.seat, outcome.api_model, res));
 
   const cureKjvMap = await populateMissingEnforcerKjvMap(baseCureKjvMap, res.text, transports);
-  let evaluated = runCureEvaluate(outcome, res.text, cp.flags, cp.rounds, { sentenceUnits, kjvMap: cureKjvMap });
+  let evaluated = runCureEvaluate(cureGround.outcomeWithGrounded, res.text, cp.flags, cp.rounds, {
+    sentenceUnits,
+    kjvMap: cureKjvMap,
+  });
   let thread = [...cureMessages, { role: 'assistant', content: res.text }];
   let lastReply = res.text;
 
   // Focused FUM follow-up if HARD live items remain uncured after Cure 1
-  // (Wave B WALL-14653 W1(a): exclude soft 1-time cure questions such as K-G6 from FUM re-ask!)
+  // (Wave B WALL-14653 W1(a): exclude soft 1-time cure questions such as K-G6 from FUM re-ask;
+  //  Wave AC v3.2 WALL-15516 C1: enforce four_layer_ok === true via groundCureItemsForSeat!)
   if (evaluated.fum_needed) {
     const uncuredLive = evaluated.outcome.drv_items.filter(
       it => it.live !== false && it.status === 'UNCURED' && !isSoftCureQuestion(it),
     );
     if (uncuredLive.length > 0) {
-      const fumPrompt =
-        'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
-        'Provide a direct CURED answer or retract the flagged line.\n\n' +
-        buildPanelCureUserPrompt(
-          uncuredLive.map(it => ({
-            rule: String(it.rule || 'K-B'),
-            link: it.link ? String(it.link) : null,
-            line: it.line ? String(it.line) : null,
-            why: it.why ? String(it.why) : null,
-            premise: typeof it.premise === 'number' ? it.premise : null,
-          })),
-          postureLines,
-        );
-      const fumMessages = [...thread, { role: 'user', content: fumPrompt }];
-      const fumT0 = Date.now();
-      const fumRes = await transports.llm.call({
-        stage: `${stageLabel}_FUM`,
-        seat: outcome.seat,
-        fam: outcome.fam,
-        model: outcome.api_model,
-        max_tokens: maxTok,
-        timeout_ms: PANEL_CURE_TIMEOUT_MS,
-        cache_key: cacheKey,
-        conv_id: cacheKey,
-        messages: fumMessages,
-      });
-      logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
-      costs.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
-      const fumKjvMap = await populateMissingEnforcerKjvMap(cureKjvMap, fumRes.text, transports);
-      const fumEval = runCureEvaluate(evaluated.outcome, fumRes.text, cp.flags, cp.rounds, { sentenceUnits, kjvMap: fumKjvMap });
-      thread = [...fumMessages, { role: 'assistant', content: fumRes.text }];
-      lastReply = fumRes.text;
-      evaluated = {
-        ...fumEval,
-        outcome: {
-          ...fumEval.outcome,
-          fum_called: true,
-        },
-      };
+      const fumGround = await groundCureItemsForSeat(
+        cp,
+        evaluated.outcome,
+        it => it.live !== false && it.status === 'UNCURED' && !isSoftCureQuestion(it),
+        transports,
+        seatRole,
+        `${stageLabel}_FUM`,
+      );
+      for (const c of fumGround.costs) costs.push(c);
+      for (const l of fumGround.logs) extraGroundLogs.push(l);
+      if (fumGround.groundedItems.length === 0) {
+        evaluated = runCureEvaluate(fumGround.outcomeWithGrounded, null, cp.flags, cp.rounds, {
+          sentenceUnits,
+          kjvMap: cureKjvMap,
+        });
+      } else {
+        const fumPrompt =
+          'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
+          'Provide a direct CURED answer or retract the flagged line.\n\n' +
+          buildPanelCureUserPrompt(
+            fumGround.groundedItems.map(it => ({
+              rule: String(it.rule || 'K-B'),
+              link: it.link ? String(it.link) : null,
+              line: it.line ? String(it.line) : null,
+              why: it.why ? String(it.why) : null,
+              premise: typeof it.premise === 'number' ? it.premise : null,
+              four_layer_ok: it.four_layer_ok === true,
+            })),
+            postureLines,
+          );
+        const fumMessages = [...thread, { role: 'user', content: fumPrompt }];
+        const fumT0 = Date.now();
+        const fumRes = await transports.llm.call({
+          stage: `${stageLabel}_FUM`,
+          seat: outcome.seat,
+          fam: outcome.fam,
+          model: outcome.api_model,
+          max_tokens: maxTok,
+          timeout_ms: PANEL_CURE_TIMEOUT_MS,
+          cache_key: cacheKey,
+          conv_id: cacheKey,
+          messages: fumMessages,
+        });
+        logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
+        costs.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
+        const fumKjvMap = await populateMissingEnforcerKjvMap(cureKjvMap, fumRes.text, transports);
+        const fumEval = runCureEvaluate(fumGround.outcomeWithGrounded, fumRes.text, cp.flags, cp.rounds, {
+          sentenceUnits,
+          kjvMap: fumKjvMap,
+        });
+        thread = [...fumMessages, { role: 'assistant', content: fumRes.text }];
+        lastReply = fumRes.text;
+        evaluated = {
+          ...fumEval,
+          outcome: {
+            ...fumEval.outcome,
+            fum_called: true,
+          },
+        };
+      }
     }
   }
 
@@ -1409,7 +1568,7 @@ async function cureSingleSeat(
       conversation_messages: thread,
     },
     costs,
-    logs: buildCureLogRows(cp.run_token, evaluated.outcome, seatRole, cureUserPrompt, lastReply),
+    logs: [...extraGroundLogs, ...buildCureLogRows(cp.run_token, evaluated.outcome, seatRole, cureUserPrompt, lastReply)],
   };
 }
 
@@ -2465,6 +2624,7 @@ export async function stagePanelCuring(
       panel_judgments: updated,
       enforcer_log: newLogs,
       call_costs: newCosts,
+      enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
       stage_cursor: 'EARLY_ALTERNATE',
     };
   }
@@ -2473,6 +2633,7 @@ export async function stagePanelCuring(
     panel_judgments: updated,
     enforcer_log: newLogs,
     call_costs: newCosts,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     stage_cursor: 'ENFORCERS',
   };
 }
@@ -4819,14 +4980,38 @@ export async function stageAltCure(
         return evaluated.outcome;
       }
 
+      // Wave AC v3.2 (`WALL-15516 C1`): ground Alternate Cure `drv_items` via Enforcer before sending to judge
+      const altLiveCopySet = new Set(filtered.liveItems);
+      const altCureGround = await groundCureItemsForSeat(
+        cp,
+        outcome,
+        (_it, idx) => altLiveCopySet.has(filtered.allItems[idx]),
+        transports,
+        'alternate',
+        stageLabel,
+      );
+      for (const c of altCureGround.costs) newCosts.push(c);
+      for (const l of altCureGround.logs) newLogs.push(l);
+      if (altCureGround.groundedItems.length === 0) {
+        const evaluated = runCureEvaluate(altCureGround.outcomeWithGrounded, null, cp.flags, cp.rounds, {
+          sentenceUnits,
+          kjvMap: baseAltCureKjvMap,
+        });
+        for (const l of buildCureLogRows(cp.run_token, evaluated.outcome, 'alternate', null, null)) {
+          newLogs.push(l);
+        }
+        return evaluated.outcome;
+      }
+
       const postureLines = cp.posture_exchanges?.[outcome.seat]?.lines || null;
       const cureUserPrompt = buildPanelCureUserPrompt(
-        filtered.liveItems.map(it => ({
+        altCureGround.groundedItems.map(it => ({
           rule: String(it.rule || 'K-B'),
           link: it.link ? String(it.link) : null,
           line: it.line ? String(it.line) : null,
           why: it.why ? String(it.why) : null,
           premise: typeof it.premise === 'number' ? it.premise : null,
+          four_layer_ok: it.four_layer_ok === true,
         })),
         postureLines,
       );
@@ -4872,7 +5057,10 @@ export async function stageAltCure(
       newCosts.push(toCallCostEntry(stageLabel, outcome.seat, outcome.api_model, res));
 
       const altCureKjvMap = await populateMissingEnforcerKjvMap(baseAltCureKjvMap, res.text, transports);
-      const evaluated = runCureEvaluate(outcome, res.text, cp.flags, cp.rounds, { sentenceUnits, kjvMap: altCureKjvMap });
+      const evaluated = runCureEvaluate(altCureGround.outcomeWithGrounded, res.text, cp.flags, cp.rounds, {
+        sentenceUnits,
+        kjvMap: altCureKjvMap,
+      });
       const thread = [...cureMessages, { role: 'assistant', content: res.text }];
       if (evaluated.fum_needed) {
         curePrompts[outcome.seat] = cureUserPrompt;
@@ -4900,6 +5088,7 @@ export async function stageAltCure(
     ...cp,
     call_costs: newCosts,
     enforcer_log: newLogs,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     active_alt_pass: {
       ...active,
       outcomes: updatedOutcomes,
@@ -4944,16 +5133,38 @@ export async function stageAltFum(
         it => it.live !== false && it.status === 'UNCURED' && !isSoftCureQuestion(it),
       );
       if (uncuredLive.length === 0) return outcome;
+      // Wave AC v3.2 (`WALL-15516 C1`): ground Alternate FUM items via Enforcer before sending to judge
+      const altFumGround = await groundCureItemsForSeat(
+        cp,
+        outcome,
+        it => it.live !== false && it.status === 'UNCURED' && !isSoftCureQuestion(it),
+        transports,
+        'alternate',
+        `${stageLabel}_FUM`,
+      );
+      for (const c of altFumGround.costs) newCosts.push(c);
+      for (const l of altFumGround.logs) newLogs.push(l);
+      if (altFumGround.groundedItems.length === 0) {
+        const evaluated = runCureEvaluate(altFumGround.outcomeWithGrounded, null, cp.flags, cp.rounds, {
+          sentenceUnits,
+          kjvMap: baseAltFumKjvMap,
+        });
+        for (const l of buildCureLogRows(cp.run_token, evaluated.outcome, 'alternate', active.cure_prompts?.[outcome.seat] || null, null)) {
+          newLogs.push(l);
+        }
+        return evaluated.outcome;
+      }
       const fumPrompt =
         'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
         'Provide a direct CURED answer or retract the flagged line.\n\n' +
         buildPanelCureUserPrompt(
-          uncuredLive.map(it => ({
+          altFumGround.groundedItems.map(it => ({
             rule: String(it.rule || 'K-B'),
             link: it.link ? String(it.link) : null,
             line: it.line ? String(it.line) : null,
             why: it.why ? String(it.why) : null,
             premise: typeof it.premise === 'number' ? it.premise : null,
+            four_layer_ok: it.four_layer_ok === true,
           })),
           postureLines,
         );
@@ -4998,7 +5209,10 @@ export async function stageAltFum(
       newCosts.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
 
       const altFumKjvMap = await populateMissingEnforcerKjvMap(baseAltFumKjvMap, fumRes.text, transports);
-      const fumEval = runCureEvaluate(outcome, fumRes.text, cp.flags, cp.rounds, { sentenceUnits, kjvMap: altFumKjvMap });
+      const fumEval = runCureEvaluate(altFumGround.outcomeWithGrounded, fumRes.text, cp.flags, cp.rounds, {
+        sentenceUnits,
+        kjvMap: altFumKjvMap,
+      });
       const finalOutcome: JudgeSeatOutcome = {
         ...fumEval.outcome,
         fum_called: true,
@@ -5017,6 +5231,7 @@ export async function stageAltFum(
     ...cp,
     call_costs: newCosts,
     enforcer_log: newLogs,
+    enforcer_seats_used: mergeEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     active_alt_pass: {
       ...active,
       outcomes: updatedOutcomes,
