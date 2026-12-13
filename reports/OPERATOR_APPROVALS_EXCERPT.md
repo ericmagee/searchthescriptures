@@ -1435,3 +1435,29 @@ option 1
 ```text
 good progress.   1 single point of failure is good.  i will accepted the correction agreed upon by the two teams
 ```
+
+## 2026-12-12 15:42:24 CST | Mandatory Full Read of Live Served Sights and Conclusions Across Every Active Seat (`md_notes_hermes_rulings id = 56`)
+```text
+be sure everyone is also reading the sights and conclusions 
+```
+
+## 2026-12-12 16:06:58 CST | Direct Approval for Substantive Four-Layer Enforcement Across All Enforcer Overrides, Agreements, and Send-Backs (`WALL-15495..15498`, Live in Wave AC v3.3 `debate-engine-ts v0.39.0`, `md_notes_hermes_rulings id = 58`)
+```text
+i approve 
+```
+
+## 2026-12-12 16:20:11 CST | Authorization to Launch Live TS Run 25 Once Ready (`ODV1-mxl72qi6-iv19ftju`, `odv1_launches id = 137`, `request_id = 2884`, `audit 47499`, `WALL-15523`, `md_notes_hermes_rulings id = 59`)
+```text
+launch live run when Ready 
+```
+
+## 2026-12-12 17:30:14 CST & 17:37:00 CST | Operator Integrity Feedback After `WALL-15513`/`15514` (`Journal 2274`, `tools/audit_wave_integrity.mjs` + 6-Gate Grader) & Model Confirmation Across Active Seats
+```text
+see wall replies.  Claude feedback doesn't read good for this team.  You need to make some real changes (it seems) 
+```
+```text
+neon across the board is good 
+```
+
+## 2026-12-12 19:57 CST | Wave AC v3.3 (`debate-engine-ts v0.39.0`) Direct Approval & Standing Two-Team Mutual-Agreement Deployment Notice (`audit 47497`, `WALL-15518`/`15520`/`15521`/`15522`/`15525 MATCH`)
+*(Standing authority note: Wave AC v3.3 [`debate-engine-ts v0.39.0`, commit `84cd4ca1486e35686a00398f6f21bfb211d68a8d`, `dpl_3fMFakHv3JPvU3QdWB2ZuUNHzqoo`, `manifest_sha256_16 = c6ff745f9ba2fe49`, `audit 47497`, `0` SQL/n8n/corpus/Sight 32/Wave AB v1/`core/cure.ts`/`prompts/intake_prompts.ts` changes] was deployed under direct operator `16:06:58 CST` approval AND the standing Two-Team Mutual-Agreement Pre-Approval [`operational_doc v152 §2`/`§32`] following `tools/audit_wave_integrity.mjs` `0` failures, AG `@grader #3104 PASS` [`DEFECT_COUNT: 0`, all 6 gates], and Claude One-Voice `WALL-15518`/`15520`/`15521 AGREED TO PUBLISH`, with explicit operator notification in this thread, verified by W4 fresh live readback `WALL-15525 MATCH`, immediately before launching operator-released Live TS Run 25 `ODV1-mxl72qi6-iv19ftju` [`audit 47499`].)*
