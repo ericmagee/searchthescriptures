@@ -222,7 +222,7 @@ const WL_FOUR_LAYER_VERSE_SHEETS = {
   ],
 };
 const WL_FOUR_LAYER_WHY =
-  '[L1] Genesis 2:24 "they shall be one flesh" | [L2] sarx (G4561) | [L3] Matthew 19:5 "shall cleave to his wife" | [L4] Because Genesis 2:24 and Matthew 19:5 govern the contested link, the replaced RESULT line contradicts the graded collisions and requires UNDERDETERMINED.';
+  '[L1] Genesis 2:24 "they shall be one flesh" | [L2] sarx (G4561) | [L3] Matthew 19:5 "shall cleave to his wife" | [L4] Because "they shall be one flesh" (G4561) and "shall cleave to his wife" govern the contested link, the replaced RESULT line contradicts the graded collisions and requires UNDERDETERMINED.';
 
 async function runTests(): Promise<void> {
   console.log(`=== Phase 6d: v0.10.0 TS Engine Parity & Run TS1 Replay Suite (v${SERVICE_VERSION}) ===`);
@@ -340,24 +340,33 @@ async function runTests(): Promise<void> {
       `applied=${editRes.applied_count}`,
     );
 
-    const outcome = runPanelPayloadsForSeat(makeJudgeOutcome('sol', defectiveJudge), {
-      CR3: 'LINK 1: [L1] Matthew 1:18 "before they came together"',
+    const p6d1fRounds = {
+      CR3: 'LINK 1: [L1] Matthew 1:18 "before they came together" synerchomai (G4905) and [L3] Matthew 1:24 "took unto him his wife"',
       DR2: 'UNSUPPORTED-L4 PREMISES\n1. LINK 1: claim\n2. LINK 2: keystone claim',
-    }).outcome;
+    };
+    const p6d1fKjv = new Map<string, string>([
+      ['matthew 1:18', 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'],
+      ['matthew 1:24', 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:'],
+    ]);
+    const p6d1f4l =
+      '[L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "Because before they came together (G4905) precedes taking his wife, the link breaks on the quoted text."';
+    const outcome = runPanelPayloadsForSeat(makeJudgeOutcome('sol', defectiveJudge), p6d1fRounds).outcome;
     const curedEval = runCureEvaluate(
       outcome,
       [
-        'RESTATED (K-B): D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "fits" -- FROM: [L1] Matthew 1:18 | [L2] G4905 -- MEETS: [CR3] "before they came together" -- WHY IT FAILS: [L1] Matthew 1:18',
-        'RESTATED (K-C): D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "chain footing exhibited across layers"',
-        'RESTATED (K-LYR): D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "fits" -- FROM: [L1] Matthew 1:18 | [L2] G4905 -- MEETS: [CR3] "before they came together" -- WHY IT FAILS: [L1] Matthew 1:18',
-        'FORCED (K-G4): D1 vs C1 -- MEANS [DR2]: "claim" -- ANSWER [CR3]: "before they came together" -- FAILS: "before they came together" -- GROUND: [L1] Matthew 1:18 "before they came together"',
+        `RESTATED (K-B): D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: ${p6d1f4l} -- FROM: [L1] Matthew 1:18 | [L2] G4905 -- MEETS: [CR3] "before they came together" -- WHY IT FAILS: [L1] Matthew 1:18`,
+        `RESTATED (K-C): D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: ${p6d1f4l}`,
+        `RESTATED (K-LYR): D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: ${p6d1f4l} -- FROM: [L1] Matthew 1:18 | [L2] G4905 -- MEETS: [CR3] "before they came together" -- WHY IT FAILS: [L1] Matthew 1:18`,
+        `FORCED (K-G4): D1 vs C1 -- MEANS [DR2]: "claim" -- ANSWER [CR3]: "before they came together" -- FAILS: "before they came together" -- GROUND: ${p6d1f4l}`,
         'RESTATED (K-V): Premise 1 VOID -- "beyond quote" makes a stronger claim not in the quote.',
         'RESTATED (K-S3): DEFENDER | [CR4] | I withdraw link 1. COUNTED',
-        'CHANGE TO: KEYSTONE: D2 -- BROKEN -- D1 vs C1 -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "D2 counted unexhibited"',
+        `CHANGE TO: KEYSTONE: D2 -- BROKEN -- D1 vs C1 -- GROUND: ${p6d1f4l}`,
         'CHANGE TO: CLAUSE: BROKEN-1 -- n=2 w=0 k=1',
         'CORRECTED STANDING: DEFENDER PROP-DEPENDENT',
       ].join('\n'),
       { cure_trial_resend: false },
+      p6d1fRounds,
+      { kjvMap: p6d1fKjv },
     );
     check(
       'P6d-1f (NEW-TS1-1): runCureEvaluate applies cure rewrite and re-parses defense_standing -> PROP-DEPENDENT',
@@ -489,7 +498,7 @@ async function runTests(): Promise<void> {
       solStart,
       sbItems,
       'SENDBACK: S1 || KEEP || Keeping updated 5 conceded premises.',
-      'GATE: G1 || CHANGE TO: CHALLENGE STANDING: COLLAPSED -- L=6 c=5 -- Premises 2-6 are unexhibited (5 of 6) -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690) | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Because Romans 1:3 and 2 Samuel 7:12 establish the Davidic seed chain while five challenger premises remain unexhibited, challenge standing is COLLAPSED. || Updated standing to match count 5.',
+      'GATE: G1 || CHANGE TO: CHALLENGE STANDING: COLLAPSED -- L=6 c=5 -- Premises 2-6 are unexhibited (5 of 6) -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690) | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Because "seed of David" (G4690) and "set up thy seed after thee" establish the Davidic seed chain while five challenger premises remain unexhibited, challenge standing is COLLAPSED. || Updated standing to match count 5.',
       [],
       'ODV1-test',
       'panel',
@@ -569,15 +578,20 @@ async function runTests(): Promise<void> {
           why: 'Reconsider CR2 answer.',
         },
       ],
-      'SENDBACK: S1 || CHANGE TO: ANSWER CHECK: Matthew 1:18 -- [CR2] -- MEANS: "found with child before coming together" -- ANSWER: "espoused means married" -- MEETS -- "fits the link". || Revised to MEETS.',
+      'SENDBACK: S1 || CHANGE TO: ANSWER CHECK: Matthew 1:18 -- [CR2] -- MEANS: "found with child before coming together" -- ANSWER: "espoused means married" -- MEETS -- "fits the link". || [L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:24 "took unto him his wife" | [L4] Because "before they came together" and "took unto him his wife" appear in CR2, the answer meets the pressed verse.',
       null,
       [],
       'ODV1-test',
       'panel',
       {
         rounds: {
+          CR2: 'Matthew 1:18 "before they came together" and Matthew 1:24 "took unto him his wife".',
           DR2: 'UNSUPPORTED-L4 PREMISES\n1. LINK 1: Joseph knew Mary before Matthew 1:18.',
         },
+        kjvMap: new Map<string, string>([
+          ['matthew 1:18', 'Now the birth of Jesus Christ was on this wise: When as his mother Mary was espoused to Joseph, before they came together, she was found with child of the Holy Ghost.'],
+          ['matthew 1:24', 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:'],
+        ]),
       },
     );
     check(
@@ -1030,7 +1044,7 @@ async function runTests(): Promise<void> {
               why: '(right: UNDERDETERMINED) clashes with broken keystone',
             },
           ],
-          sb_reply: 'SENDBACK: S1 || CHANGE TO: RESULT: CHALLENGER WINS -- Bad change. || Revised.',
+          sb_reply: `SENDBACK: S1 || CHANGE TO: RESULT: CHALLENGER WINS -- Bad change. || ${WL_FOUR_LAYER_WHY}`,
           sb_messages: [],
           tail: '',
         },

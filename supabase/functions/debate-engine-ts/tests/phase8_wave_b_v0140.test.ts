@@ -1050,7 +1050,7 @@ async function main(): Promise<void> {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
           if (req.stage.includes('GATE_GROUND')) {
             return {
-              text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Isaiah 28:10 "precept must be upon precept" | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because Isaiah 28:10 and Malachi 3:6 govern weighing every pressed witness, the line requires Gate review.',
+              text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Isaiah 28:10 "precept must be upon precept" | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because "precept must be upon precept" and "For I am the LORD, I change not" govern weighing every pressed witness, the line requires Gate review.',
               raw: {},
               prompt_tokens: 50,
               completion_tokens: 20,
@@ -1475,14 +1475,21 @@ async function main(): Promise<void> {
     ].join('\n');
     const krechkRun = runRereadAndGate(
       makeOutcome({ seat: 'sol', raw_text: krechkRaw, removed: false }),
-      [{ sid: 'S1', rule: 'E-PREM', item: 'D1', line: 'D1 vs C1: STANDS', why: 'Check D1.' }],
-      'SENDBACK: S1 || CHANGE TO: D1 vs C1: DEFENDER LINK BROKEN -- GROUND: no single verse states it in its own words. || changed',
+      [{ sid: 'S1', rule: 'E-PREM', item: 'CONCEDED LINKS', line: 'CONCEDED LINKS: 0', why: 'Update conceded links.' }],
+      'SENDBACK: S1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED. || [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because "seed of David" and "fruit of his loins" leave Premise 1 unexhibited, count 1.',
       'GATE: G1 || KEEP || no change.', // uncured at Gate so E-GATE evicts
       [],
       'ODV1-wave-b-krechk',
       'panel',
       {
-        rounds: { CR1: '1. D1: Joseph is father.', DR1: '1. C1: No man.' },
+        rounds: {
+          CR1: '1. D1: Romans 1:3 "made of the seed of David according to the flesh" and Acts 2:30 "of the fruit of his loins, according to the flesh".',
+          DR1: '1. C1: No man.',
+        },
+        kjvMap: new Map<string, string>([
+          ['romans 1:3', 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;'],
+          ['acts 2:30', 'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;'],
+        ]),
       },
     );
     const krechkDetRow = krechkRun.logs.find(l => l.rule === 'K-RECHK');

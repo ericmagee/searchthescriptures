@@ -810,7 +810,7 @@ test('WV-10: DEF-WV3-2/DEF-WV5-1 exempts ONLY round-grounded narrowing-rule UNEX
     ['numbers 1:18', 'And they assembled all the congregation together on the first day of the second month, and they declared their pedigrees after their families, by the house of their fathers,'],
   ]);
   const groundedNarrowLine =
-    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT) -- [L1] Luke 3:23 "being (as was supposed) the son of Joseph" | [L2] nomizo (G3543) | [L3] Numbers 1:18 "by the house of their fathers" | [L4] Because DR3 retained Luke 3:23 as a legal-house substitution while Numbers 1:18 counts pedigrees by the fathers house, Premise 5 remains unexhibited.';
+    'CHALLENGER CONCEDED LINKS: 1 -- Premise 5: UNEXHIBITED (NARROWING (2) STILL-ASSERT) -- [L1] Luke 3:23 "being (as was supposed) the son of Joseph" | [L2] nomizo (G3543) | [L3] Numbers 1:18 "by the house of their fathers" | [L4] Because DR3 retained "son of Joseph" (G3543) as a legal-house substitution while "house of their fathers" counts pedigrees by the fathers house, Premise 5 remains unexhibited.';
   assert.equal(
     scanPkgLayFourLayerProof(groundedNarrowLine, wv10Kjv, wv10Rounds).filter(f => f.kind === 'ADVERSE-PREM').length,
     0,

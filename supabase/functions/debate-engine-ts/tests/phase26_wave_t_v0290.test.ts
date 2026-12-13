@@ -61,7 +61,7 @@ import {
   runDeterministicCureAudit,
   runRechk2024,
 } from '../core/panel_cure_audit.ts';
-import { syncPostSendBackJudgmentLines } from '../core/panel_pipeline.ts';
+import { checkEnforcerFourLayerSubstance, syncPostSendBackJudgmentLines } from '../core/panel_pipeline.ts';
 import {
   disambiguateBarePremiseCardSide,
   resolvePremiseCardLinkId,
@@ -270,8 +270,26 @@ test('WT-1 (BUG-TS17-1): K-CNT is TRIAL (non-evicting), __kcnt emits real single
     live: true,
     why: 'K-RECHK (K-CNT) newly introduced by send-back change.',
   };
-  const gateReply = `GATE: G4 || CHANGE TO: ${qwenPipeChangeTo} || The count is re-derived from Mark 7:8 now meeting.`;
-  const gateRes = gateEvaluateReply(postSbText, [g4Item], gateReply, {});
+  const wt1Kjv = new Map<string, string>([
+    ['mark 7:8', 'For laying aside the commandment of God, ye hold the tradition of men, as the washing of pots and cups: and many other such like things ye do.'],
+    ['matthew 1:19', 'Then Joseph her husband, being a just man, and not willing to make her a publick example, was minded to put her away privily.'],
+  ]);
+  const gateReply = `GATE: G4 || CHANGE TO: ${qwenPipeChangeTo} || [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Matthew 1:19 "not willing to make her a publick example" | [L4] Because "ye hold the tradition of men" (G3862) and "not willing to make her a publick example" stand answered in [CR4], the count is re-derived.`;
+  const wt1RoundsText =
+    'Mark 7:8 "ye hold the tradition of men" paradosis (G3862) and Matthew 1:19 "not willing to make her a publick example".';
+  const gateRes = gateEvaluateReply(
+    postSbText,
+    [g4Item],
+    gateReply,
+    { CR4: wt1RoundsText },
+    [],
+    wt1Kjv,
+    (txt, rule, fl) =>
+      checkEnforcerFourLayerSubstance(txt, rule, wt1RoundsText, wt1Kjv, {
+        verdict: 'CHANGE',
+        flaggedLine: fl,
+      }),
+  );
   assert.equal(gateRes.res.length, 1);
   assert.equal(gateRes.res[0].gid, 'G4');
   assert.equal(gateRes.res[0].cured, true);
@@ -345,12 +363,36 @@ test('WT-1 (BUG-TS17-1): K-CNT is TRIAL (non-evicting), __kcnt emits real single
     const gateReplyStored = msgs[msgs.length - 1]?.content || '';
     assert.ok(gateReplyStored.includes('GATE: G4 || CHANGE TO:'), 'stored qwen4max msg[12] answers G4');
     const rawText = String(qwen.raw_text || '');
-    const replayG4 = gateEvaluateReply(rawText, [g4Stored], gateReplyStored, loadRun17Rounds());
+    const r17Rounds = loadRun17Rounds();
+    // Wave AE v4 (`WALL-15551` F2): unlayered Run 17 `RULING ... SPARED` reply is caught fail-closed by E-4L;
+    // with four-layer proof attached, the pipe-card update cures cleanly to `SPARED (SUPPORTED)`.
+    const replayG4Bare = gateEvaluateReply(rawText, [g4Stored], gateReplyStored, r17Rounds);
+    assert.equal(replayG4Bare.res.length, 1);
+    assert.equal(replayG4Bare.res[0].cured, false, 'F2: bare pre-Wave-AE RULING ... SPARED must fail E-4L');
+    assert.match(String(replayG4Bare.res[0].why || ''), /E-4L/i);
+    const gateReplyLayered = gateReplyStored.replace(
+      /(GATE:\s*G4\s*\|\|[^\n]*)/i,
+      '$1 [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Matthew 1:19 "not willing to make her a publick example" | [L4] Because "ye hold the tradition of men" (G3862) and "not willing to make her a publick example" stand answered in [CR4], Premise 2 is spared.',
+    );
+    const r17RoundsText = `${Object.values(r17Rounds).join('\n\n')}\n${wt1RoundsText}`;
+    const replayG4 = gateEvaluateReply(
+      rawText,
+      [g4Stored],
+      gateReplyLayered,
+      r17Rounds,
+      [],
+      wt1Kjv,
+      (txt, rule, fl) =>
+        checkEnforcerFourLayerSubstance(txt, rule, r17RoundsText, wt1Kjv, {
+          verdict: 'CHANGE',
+          flaggedLine: fl,
+        }),
+    );
     assert.equal(replayG4.res.length, 1);
     assert.equal(
       replayG4.res[0].cured,
       true,
-      `stored Run 17 qwen4max G4 must now be CURED (got: ${JSON.stringify(replayG4.res[0])})`,
+      `stored Run 17 qwen4max G4 with four-layer proof must be CURED (got: ${JSON.stringify(replayG4.res[0])})`,
     );
     assert.ok(
       replayG4.T1.includes('RULING -- Premise 2 (LINK 3) -- SPARED (SUPPORTED)'),

@@ -170,9 +170,9 @@ test('WL-B1d: symmetric valid four-layer DISAGREE passes for a DEFENDER-side and
     { id: 'S3.1', seat: 'sol', rule: 'E-ANS', line: agreeLine, grade: 'MEETS' },
   ];
   const reply = [
-    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:24 "took unto him his wife" | [L2] synerchomai (G4905) to convene or cohabit | [L3] Acts 21:22 "the multitude must needs come together" | [L4] Matthew 1:24 and Acts 21:22 with synerchomai (G4905) establish household taking alongside convening, so the break fails to exclude the defender link.',
-    'ENFORCER: B2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Galatians 4:4 "made of a woman" | [L4] Romans 1:3 ("seed of David according to the flesh") and Galatians 4:4 ("made of a woman") both stand in the record and the break omits weighing them together against the challenger link.',
-    'ENFORCER: S3.1 -- AGREE -- RIGHT: MEETS -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Galatians 4:4 "made of a woman" | [L4] Because Romans 1:3 and Galatians 4:4 both appear in the quoted answer, the response engages the pressed meaning.',
+    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:24 "took unto him his wife" | [L2] synerchomai (G4905) to convene or cohabit | [L3] Acts 21:22 "the multitude must needs come together" | [L4] "took unto him his wife" and "the multitude must needs come together" with synerchomai (G4905) establish household taking alongside convening, so the break fails to exclude the defender link.',
+    'ENFORCER: B2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Galatians 4:4 "made of a woman" | [L4] "seed of David according to the flesh" and "made of a woman" both stand in the record and the break omits weighing them together against the challenger link.',
+    'ENFORCER: S3.1 -- AGREE -- RIGHT: MEETS -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Galatians 4:4 "made of a woman" | [L4] Because "seed of David" and "made of a woman" both appear in the quoted answer, the response engages the pressed meaning.',
   ].join('\n');
   const audit = runEnforcerAudit(
     [seat('sol', [defLine, chalLine, agreeLine].join('\n'))],
@@ -196,7 +196,7 @@ test('WL-B1e: gate fail cases (verse absent from the record, quote absent, no L2
     ['matthew 1:24', 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:'],
     ['acts 21:22', 'What is it therefore? the multitude must needs come together: for they will hear that thou art come.'],
   ]);
-  const good = '[L1] Matthew 1:24 "took unto him his wife" | [L3] Acts 21:22 "the multitude must needs come together" | [L4] Because Matthew 1:24 names taking into one house while Acts 21:22 uses the verb for convening, both senses stand in the record.';
+  const good = '[L1] Matthew 1:24 "took unto him his wife" | [L3] Acts 21:22 "the multitude must needs come together" | [L4] Because "took unto him his wife" names taking into one house while "the multitude must needs come together" uses the verb for convening, both senses stand in the record.';
   assert.equal(checkEnforcerFourLayerSubstance(good, 'E-COL', rt, kjvMap).ok, true);
   assert.equal(checkEnforcerFourLayerSubstance(good, 'E-REREAD', rt, kjvMap).ok, true);
 
@@ -593,7 +593,7 @@ test('WL-B5a (DEF-WL-1): Canonical KJV book extraction ignores leading prose wor
   const rec = [
     'Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" synerchomai (G4905)',
     'Matthew 1:24-25 "took unto him his wife: And knew her not till she had brought forth her firstborn son"',
-    'Numbers 1:2, 18 "by the house of their fathers" bayith (H1004)',
+    'Numbers 1:2, 18 "Take ye the sum of all the congregation ... declared their pedigrees ... by the house of their fathers" bayith (H1004)',
     'Acts 2:30 "of the fruit of his loins, according to the flesh"',
     'Psalms 132:11 "Of the fruit of thy body will I set upon thy throne"',
   ].join('\n');
@@ -627,7 +627,7 @@ test('WL-B5a (DEF-WL-1): Canonical KJV book extraction ignores leading prose wor
 
   // ADV-1d: Matthew 1:25 matched against enclosing joined range Matthew 1:24-25 in record
   const adv1d = checkEnforcerFourLayerSubstance(
-    '[L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L3] Matthew 1:18 "before they came together" | [L4] Matthew 1:25 and Matthew 1:18 ("before they came together") bound withholding after taking so RIGHT: UNDERDETERMINED follows.',
+    '[L1] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L3] Matthew 1:18 "before they came together" | [L4] "knew her not till she had brought forth her firstborn son" and "before they came together" bound withholding after taking so RIGHT: UNDERDETERMINED follows.',
     'E-COL',
     rec,
     kjvMap,
@@ -636,7 +636,7 @@ test('WL-B5a (DEF-WL-1): Canonical KJV book extraction ignores leading prose wor
 
   // ADV-1e: comma-listed verse Numbers 1:18 matched against "Numbers 1:2, 18" in record (with quoted [L3] per G3)
   const adv1e = checkEnforcerFourLayerSubstance(
-    '[L1] Read Numbers 1:18 "by the house of their fathers" | [L3] See Numbers 1:2 "by the house of their fathers" | [L4] Numbers 1:18 and Numbers 1:2 place tribal house under the fathers so RIGHT: COUNTED follows.',
+    '[L1] Read Numbers 1:18 "declared their pedigrees" | [L3] See Numbers 1:2 "Take ye the sum of all the congregation" | [L4] "declared their pedigrees" alongside "sum of all the congregation" places tribal house under the fathers so RIGHT: COUNTED follows.',
     'E-PREM',
     rec,
     kjvMap,
@@ -685,7 +685,7 @@ test('WL-B5b (DEF-WL-2): Fabricated Strongs numbers and stopword/prose-only [L2]
 
   // Positive control: genuine non-Strong's lexical headword standing in record with [L1]+[L3]+[L4] -> PASSES
   const adv2Pos = checkEnforcerFourLayerSubstance(
-    '[L1] Matthew 1:18 "before they came together" | [L2] the Greek word synerchomai means to come together | [L3] Acts 2:30 "of the fruit of his loins" | [L4] Matthew 1:18, synerchomai, and Acts 2:30 allow taking under one roof alongside bodily descent so RIGHT: UNDERDETERMINED follows.',
+    '[L1] Matthew 1:18 "before they came together" | [L2] the Greek word synerchomai means to come together | [L3] Acts 2:30 "of the fruit of his loins" | [L4] "before they came together", synerchomai, and "fruit of his loins" allow taking under one roof alongside bodily descent so RIGHT: UNDERDETERMINED follows.',
     'E-COL',
     rec,
     kjvMap,
@@ -890,7 +890,7 @@ test('WL-B5d (WALL-15016 V1 & V2): EVERY quoted span must match named KJV verse;
     });
   };
   const sirachReply =
-    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Sirach 1:1 "All wisdom cometh from the Lord" | [L3] Numbers 1:2 "by the house of their fathers" | [L4] Sirach 1:1 and Numbers 1:2 both stand in the quoted record, so the link collision remains open.';
+    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Sirach 1:1 "All wisdom cometh from the Lord" | [L3] Numbers 1:2 "by the house of their fathers" | [L4] "All wisdom cometh from the Lord" and "by the house of their fathers" both stand in the quoted record, so the link collision remains open.';
   const hydrated = await populateMissingEnforcerKjvMap(new Map<string, string>(), sirachReply, mock);
   assert.ok(fetchedKeys.includes('Sirach (Ecclesiasticus) 1:1'), `V2 must fetch canonical Sirach (Ecclesiasticus) 1:1, got ${JSON.stringify(fetchedKeys)}`);
   assert.ok(hydrated.has('sirach (ecclesiasticus) 1:1'), 'V2 must store lowercase "sirach (ecclesiasticus) 1:1" key');

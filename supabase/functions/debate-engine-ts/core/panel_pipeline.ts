@@ -541,20 +541,19 @@ export function runCureEvaluate(
         respLine = retractLine;
       }
     }
-    // Wave AC v3.1 (`DEF-WAC3-3`, `WALL-15510/15514`): ALL adverse Cure rewrites (whether prefixed
-    // with `CHANGE TO:`, `RESTATED:`, `CORRECTED:`, or written directly -- even when
-    // `evaluateCureReplySubstance` leaves `sub.response_line` null as on `K-G7`) MUST carry
-    // substantive four-layer proof when hydrated `kjvMap` and debate rounds are available.
+    // Wave AC v3.1 (`DEF-WAC3-3`, `WALL-15510/15514`) + Wave AE v4 (`WALL-15551` F3): ALL
+    // substantive Cure rewrites in EITHER direction (zero `K-TALLY`/`K-F` exemption) MUST carry
+    // substantive four-layer proof; missing `kjvMap` or debate rounds FAILS CLOSED.
     let rejectedByE4l = false;
     let e4lMatchedRawLine: string | null = null;
-    if (opts?.kjvMap && cureRoundsText) {
+    {
       let effectiveResp = respLine;
       if (!effectiveResp && replyLines.length > 0) {
         const linkKey = String(it.link || it.pair || '').trim().toLowerCase();
         const lineHeadM = String(it.line || '')
           .replace(/[*_`]+/g, '')
           .trim()
-          .match(/^(DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|KEYSTONE|RESULT|CLAUSE|WHICH\s+HOLDS|D\d+\s+vs\.?\s+C\d+)\b/i);
+          .match(/^(DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|KEYSTONE|RESULT|CLAUSE|WHICH\s+HOLDS|D\d+\s+vs\.?\s+C\d+|FINAL|TALLY\s+TOTAL|RULING|PREMISES?|VERDICT)\b/i);
         const headTok = lineHeadM ? lineHeadM[1].replace(/\s+/g, ' ').toLowerCase() : '';
         effectiveResp =
           replyLines.find(ln => {
@@ -576,16 +575,20 @@ export function runCureEvaluate(
           .trim();
         const candLine = changeM ? changeM[1].trim() : kChangeM ? kChangeM[1].trim() : strippedPrefix;
         const isRetraction = /^\s*(?:RETRACTED|WITHDRAWN)\b/i.test(candLine);
-        const ruleUp = String(it.rule || '').toUpperCase();
-        const isPureFormatTallyRule = ruleUp === 'K-TALLY' || ruleUp === 'K-F';
-        if (!isRetraction && !isPureFormatTallyRule && isSubstantiveJudgeRewriteLine(candLine)) {
-          const fl = checkEnforcerFourLayerSubstance(
-            candLine,
-            'E-LAY',
-            cureRoundsText,
-            opts.kjvMap,
-            { verdict: 'DISAGREE', flaggedLine: String(it.line || '') },
-          );
+        if (!isRetraction && isSubstantiveJudgeRewriteLine(candLine)) {
+          const fl =
+            opts?.kjvMap && cureRoundsText
+              ? checkEnforcerFourLayerSubstance(
+                  candLine,
+                  'E-LAY',
+                  cureRoundsText,
+                  opts.kjvMap,
+                  { verdict: 'DISAGREE', flaggedLine: String(it.line || '') },
+                )
+              : {
+                  ok: false,
+                  reason: 'ENFORCER HELD (E-4L): kjvMap or roundsText absent (fail-closed)',
+                };
           if (!fl.ok) {
             if (status === 'CURED') {
               status = 'UNCURED';
@@ -1421,11 +1424,7 @@ export function checkEnforcerFourLayerSubstance(
     );
     if (barFailOther) {
       missing.push(checkSubstantiveL4Inference(barFailOther, exhibitedCount).reason);
-    } else if (
-      String(_rule || '').toUpperCase() !== 'E-TALLY' &&
-      l1Keys.size > 0 &&
-      verifiedL3Segs.length > 0
-    ) {
+    } else if (l1Keys.size > 0 && verifiedL3Segs.length > 0) {
       const twoLayer = checkL4TwoLayerFooting(l4Blocks.join(' '), {
         l1: layers.l1,
         l2: nonEmptyL2,
@@ -4578,16 +4577,21 @@ export function runRereadAndGate(
   const rounds = opts?.rounds || {};
   const T0 = krulText(outcome.raw_text).T;
   const roundsTextJoined = Object.values(rounds || {}).filter(Boolean).join('\n\n');
-  const sbFourLayerCheck =
-    opts?.kjvMap && roundsTextJoined
-      ? (candText: string, rule: string, flaggedLine?: string) => {
-          const chk = checkEnforcerFourLayerSubstance(candText, rule, roundsTextJoined, opts.kjvMap, {
-            verdict: 'DISAGREE',
-            flaggedLine,
-          });
-          return { ok: chk.ok, reason: chk.reason };
-        }
-      : undefined;
+  // Wave AE v4 (`WALL-15551` F3): ALWAYS define `sbFourLayerCheck` and FAIL CLOSED when `kjvMap`
+  // or `roundsTextJoined` is absent.
+  const sbFourLayerCheck = (candText: string, rule: string, flaggedLine?: string) => {
+    if (!opts?.kjvMap || !roundsTextJoined) {
+      return {
+        ok: false,
+        reason: 'ENFORCER HELD (E-4L): kjvMap or roundsText absent (fail-closed)',
+      };
+    }
+    const chk = checkEnforcerFourLayerSubstance(candText, rule, roundsTextJoined, opts.kjvMap, {
+      verdict: 'DISAGREE',
+      flaggedLine,
+    });
+    return { ok: chk.ok, reason: chk.reason };
+  };
   let text = outcome.raw_text;
   const notAppliedCandidates: NotAppliedCandidate[] = [];
   const allMovedLinksAcrossSbAndGate = new Set<string>();
@@ -4928,14 +4932,10 @@ export function runRereadAndGate(
           });
           continue;
         }
-        // Wave AE v3 (`WALL-15548` Item 5): EVERY substantive Send-Back `CHANGE TO` rewrite in
-        // EITHER direction (Defender or Challenger) MUST carry substantive four-layer proof before mutating `T1`.
-        if (
-          sbFourLayerCheck &&
-          String(it.rule || '').toUpperCase() !== 'E-TALLY' &&
-          String(it.rule || '').toUpperCase() !== 'E-LAY' &&
-          isSubstantiveJudgeRewriteLine(ans.to)
-        ) {
+        // Wave AE v3/v4 (`WALL-15548` Item 5; `WALL-15551` F3): EVERY substantive Send-Back
+        // `CHANGE TO` rewrite in EITHER direction (zero `E-TALLY`/`E-LAY` exemption, fail-closed
+        // when `kjvMap` or `rounds` absent) MUST carry substantive four-layer proof before mutating `T1`.
+        if (isSubstantiveJudgeRewriteLine(ans.to)) {
           const fl = sbFourLayerCheck(
             [ans.to, ans.why].filter(Boolean).join(' | '),
             String(it.rule || 'E-COL'),

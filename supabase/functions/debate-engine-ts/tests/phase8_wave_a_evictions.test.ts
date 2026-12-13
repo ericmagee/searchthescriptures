@@ -438,9 +438,15 @@ async function main(): Promise<void> {
       why: 'Restate keystone line cleanly.',
       line: 'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3 [CR1]',
     };
+    const waBugBKjv = new Map<string, string>([
+      ['romans 1:3', 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;'],
+      ['acts 2:30', 'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;'],
+    ]);
+    const waBugBWhy =
+      '[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because "seed of David" and "fruit of his loins" stand in the quoted record, the restated line applies cleanly.';
     // Rewrite introduces NEW TRIAL K-K (reason >=3 words with no verse/round/link/layer/grounding word)
     const sbReplyTrial =
-      'SENDBACK: S1 || CHANGE TO: KEYSTONE: D1 -- STANDS -- the overall thesis remains fully intact today || restated briefly';
+      `SENDBACK: S1 || CHANGE TO: KEYSTONE: D1 -- STANDS -- the overall thesis remains fully intact today || ${waBugBWhy}`;
     const rTrial = runRereadAndGate(
       makeOutcome({ raw_text: tBefore }),
       [sbItemTrial],
@@ -449,6 +455,12 @@ async function main(): Promise<void> {
       [],
       'ODV1-bug-b-trial',
       'panel',
+      {
+        rounds: {
+          CR1: 'Romans 1:3 "made of the seed of David according to the flesh" and Acts 2:30 "of the fruit of his loins, according to the flesh".',
+        },
+        kjvMap: waBugBKjv,
+      },
     );
     const kkRecLog = rTrial.logs.find(
       l => l.rule === 'K-RECHK' && String(l.cure_reason || '').includes('(K-K, TRIAL)'),
@@ -480,7 +492,7 @@ async function main(): Promise<void> {
       line: 'CONCEDED LINKS: 0',
     };
     const sbReplyLive =
-      'SENDBACK: S1 || CHANGE TO: CONCEDED LINKS: 4 -- Premise 1: UNEXHIBITED. Premise 2: UNEXHIBITED. Premise 3: UNEXHIBITED. Premise 4: UNEXHIBITED. || counted 4 premises';
+      `SENDBACK: S1 || CHANGE TO: CONCEDED LINKS: 4 -- Premise 1: UNEXHIBITED. Premise 2: UNEXHIBITED. Premise 3: UNEXHIBITED. Premise 4: UNEXHIBITED. || ${waBugBWhy}`;
     const rLive = runRereadAndGate(
       makeOutcome({ raw_text: tBeforeLive }),
       [sbItemLive],
@@ -491,8 +503,10 @@ async function main(): Promise<void> {
       'panel',
       {
         rounds: {
+          CR1: 'Romans 1:3 "made of the seed of David according to the flesh" and Acts 2:30 "of the fruit of his loins, according to the flesh".',
           DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: A\n2. LINK 2: B\n3. LINK 3: C\n4. LINK 4: D',
         },
+        kjvMap: waBugBKjv,
       },
     );
     const liveRechkGate = rLive.gate_items.find(
@@ -527,7 +541,7 @@ async function main(): Promise<void> {
     };
     const sbReplySilent = 'No matching SENDBACK S1 line in this reply.';
     const gateReplyCures =
-      'GATE: G1 || CHANGE TO: ANSWER CHECK: Luke 1:34 -- [CR4] -- MEANS: "Mary knows not a man" -- ANSWER: "Joseph is named" -- MEETS -- [L1] Luke 1:34 "seeing I know not a man" | [L2] ginosko (G1097) | [L3] Luke 2:48 "thy father and I have sought thee sorrowing" | [L4] Because Luke 1:34 states her present condition while Luke 2:48 names Joseph as father, the answer engages the verb directly. || corrected grading';
+      'GATE: G1 || CHANGE TO: ANSWER CHECK: Luke 1:34 -- [CR4] -- MEANS: "Mary knows not a man" -- ANSWER: "Joseph is named" -- MEETS -- [L1] Luke 1:34 "seeing I know not a man" | [L2] ginosko (G1097) | [L3] Luke 2:48 "thy father and I have sought thee sorrowing" | [L4] Because "seeing I know not a man" (G1097) states her present condition while "thy father and I have sought thee sorrowing" names Joseph as father, the answer engages the verb directly. || corrected grading';
     const rCured = runRereadAndGate(
       makeOutcome({ raw_text: tOrig }),
       [sbItem],
@@ -536,6 +550,15 @@ async function main(): Promise<void> {
       [],
       'ODV1-bug-c-cured',
       'panel',
+      {
+        rounds: {
+          CR4: 'Luke 1:34 "seeing I know not a man" ginosko (G1097) and Luke 2:48 "thy father and I have sought thee sorrowing".',
+        },
+        kjvMap: new Map<string, string>([
+          ['luke 1:34', 'Then said Mary unto the angel, How shall this be, seeing I know not a man?'],
+          ['luke 2:48', 'And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.'],
+        ]),
+      },
     );
     check(
       'WA-08',
@@ -603,7 +626,7 @@ async function main(): Promise<void> {
       lines: ['CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED (Matthew 1:25 pressed and unanswered).'],
     };
     const wa4lWhy =
-      ' [L1] Isaiah 28:10 "precept must be upon precept" | [L2] tsav (H6673) | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because Isaiah 28:10 and Malachi 3:6 govern weighing every pressed witness, the revised line stands.';
+      ' [L1] Isaiah 28:10 "precept must be upon precept" | [L2] tsav (H6673) | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because "precept must be upon precept" (H6673) and "For I am the LORD, I change not" govern weighing every pressed witness, the revised line stands.';
     const wa4lKjv = new Map<string, string>([
       ['isaiah 28:10', 'For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:'],
       ['malachi 3:6', 'For I am the LORD, I change not; therefore ye sons of Jacob are not consumed.'],
@@ -730,8 +753,9 @@ async function main(): Promise<void> {
       'ODV1-bug-e-nomarker-empty',
       'panel',
       {
-        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"',
+        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"\nIsaiah 28:10 "precept must be upon precept" tsav (H6673)\nMalachi 3:6 "For I am the LORD, I change not"',
       },
+      wa4lKjv,
     );
     const outcomeProseOnly: JudgeSeatOutcome = {
       ...rPrim.outcome,
@@ -748,8 +772,9 @@ async function main(): Promise<void> {
       'ODV1-bug-e-prose-only',
       'panel',
       {
-        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"',
+        DR2: 'UNSUPPORTED-L4 PREMISES:\n1. LINK 1: Joseph knew Mary.\nPRESSED WITH:\nLuke 1:27 "To a virgin espoused"\nMatthew 1:25 "knew her not till"\nIsaiah 28:10 "precept must be upon precept" tsav (H6673)\nMalachi 3:6 "For I am the LORD, I change not"',
       },
+      wa4lKjv,
     );
     check(
       'WA-14b',
@@ -1128,7 +1153,7 @@ async function main(): Promise<void> {
               text = (ids.length ? ids : ['S1.1'])
                 .map(
                   id =>
-                    `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] Because Romans 1:3 and 2 Samuel 7:12 anchor the biological Davidic seed chain, the flagged Cure line must be sent back.`,
+                    `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] Because "seed of David according to the flesh" and "proceed out of thy bowels" anchor the biological Davidic seed chain, the flagged Cure line must be sent back.`,
                 )
                 .join('\n');
             } else if (currentSteppingStage === 'ALT_CURE') {
@@ -2039,7 +2064,7 @@ async function main(): Promise<void> {
     // WA-49: ALT_SENDBACK, ALT_REREAD_GATE, and ALT_LATE_GATE provider timeouts fail soft -> ALT_FINALIZE
     {
       const wa49Why =
-        ' [L1] Isaiah 28:10 "precept must be upon precept" | [L2] tsav (H6673) | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because Isaiah 28:10 and Malachi 3:6 govern weighing every pressed witness, the revised line stands.';
+        ' [L1] Isaiah 28:10 "precept must be upon precept" | [L2] tsav (H6673) | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because "precept must be upon precept" (H6673) and "For I am the LORD, I change not" govern weighing every pressed witness, the revised line stands.';
       const wa49Kjv = new Map<string, string>([
         ['isaiah 28:10', 'For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:'],
         ['malachi 3:6', 'For I am the LORD, I change not; therefore ye sons of Jacob are not consumed.'],

@@ -331,7 +331,11 @@ async function main(): Promise<void> {
 
   // 5. BUG-TS25-3: E4L_WORD_AT_ISSUE_RE ignores LAYERS badges & Gate/Grant G1..G30 IDs while enforcing real L2 words
   await runTest('5. BUG-TS25-3: Run 25 E-TALLY 82720 PASSES & E-SYN 82530 drops false [L2]; genuine Strongs/Greek/Hebrew words still require [L2]', () => {
-    // 5a. Verbatim Run 25 sol 82720 E-TALLY AGREE (had LAYERS: [L1][L2][L3][L4] in flagged_line) -> MUST PASS!
+    // 5a. Verbatim Run 25 sol 82720 E-TALLY AGREE (had LAYERS: [L1][L2][L3][L4] in flagged_line):
+    // BUG-TS25-3 stays fixed (ZERO false `[L2] absent when a word is at issue`), while under Wave AE v4
+    // (`WALL-15551` F3: zero `E-TALLY` exemption from `checkL4TwoLayerFooting`), 82720's `[L4]` shares
+    // 0 words with Matt 1:20 or Rom 1:3 (`linked: none`) and holds honestly, whereas a word-footed E-TALLY
+    // with the identical `LAYERS: [L1][L2][L3][L4]` flagged_line PASSES cleanly!
     const r82720 = getRow(82720);
     const tallyWhy = extractWhyFromResponseLine(r82720.response_line || '');
     const chk82720 = checkEnforcerFourLayerSubstance(
@@ -341,8 +345,27 @@ async function main(): Promise<void> {
       run25KjvMap,
       { verdict: 'AGREE', flaggedLine: r82720.flagged_line || '' },
     );
-    console.log(`    WRONG-IF Run 25 E-TALLY 82720 (was E-4L-AGREE-HELD): ${chk82720.ok ? 'PASS' : 'HOLD'} -- ${chk82720.reason}`);
-    assert(chk82720.ok, `Expected Run 25 E-TALLY 82720 to PASS, got: ${chk82720.reason}`);
+    console.log(`    INFO Run 25 E-TALLY 82720 (F3 no E-TALLY exemption; 0 false L2): ${chk82720.ok ? 'PASS' : 'HOLD'} -- ${chk82720.reason}`);
+    assert(
+      !chk82720.missing.some(m => /\[L2\]/i.test(m)),
+      `BUG-TS25-3: 82720 must NEVER false-trip [L2] on LAYERS badge, got: ${chk82720.reason}`,
+    );
+    assert(
+      !chk82720.ok && chk82720.missing.some(m => /fewer than 2 shown lower layers/i.test(m)),
+      `WALL-15551 F3: 82720 (0 layer words in [L4]) must hold honestly on two-layer footing, got: ${chk82720.reason}`,
+    );
+    const footedTallyWhy =
+      '[L1] Matthew 1:20 "that which is conceived in her is of the Holy Ghost" | ' +
+      '[L3] Romans 1:3 "made of the seed of David according to the flesh" | ' +
+      '[L4] The seat records the collision between "conceived in her is of the Holy Ghost" and "seed of David according to the flesh" as UNDERDETERMINED, which maps to one SPLIT regardless of answer counts.';
+    const chkFootedTally = checkEnforcerFourLayerSubstance(
+      footedTallyWhy,
+      'E-TALLY',
+      run25RoundsText,
+      run25KjvMap,
+      { verdict: 'AGREE', flaggedLine: r82720.flagged_line || '' },
+    );
+    assert(chkFootedTally.ok, `BUG-TS25-3 + F3: word-footed E-TALLY with LAYERS badge must PASS, got: ${chkFootedTally.reason}`);
 
     // 5b. Verbatim Run 25 E-SYN 82530 ("in G3" in [L4]) -> MUST NOT report [L2] absent (still catches 1-word [L3] "virgin")
     const r82530 = getRow(82530);

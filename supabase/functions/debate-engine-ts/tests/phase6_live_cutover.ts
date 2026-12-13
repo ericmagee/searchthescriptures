@@ -675,7 +675,7 @@ async function main(): Promise<void> {
   const b4PairOrig =
     'D6 vs C1 (Romans 1:3): UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "seed after thee" -- POINT: P6';
   const b4PairNew =
-    'D6 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Because Romans 1:3 requires Davidic seed according to the flesh and 2 Samuel 7:12 promises seed out of David\'s bowels, the challenger link breaks. -- POINT: P6';
+    'D6 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] Because "seed of David according to the flesh" and "proceed out of thy bowels" require bodily descent, the challenger link breaks. -- POINT: P6';
   const { transports: b4Transports } = createMockTransports({
     onLlmCall(req) {
       b4StagesCalled.push(req.stage);
@@ -707,12 +707,12 @@ async function main(): Promise<void> {
       if (req.stage === 'JUDGE_ENFORCER') {
         // Wave L Part B (#2418 Item 3) + Wave AC v3: DISAGREE carries substantive four-layer proof from the quoted record.
         return {
-          text: 'ENFORCER: B1 -- DISAGREE -- RIGHT: BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Because Romans 1:3 requires Davidic seed according to the flesh and 2 Samuel 7:12 promises seed after David, D6 vs C1 breaks the challenger link.',
+          text: 'ENFORCER: B1 -- DISAGREE -- RIGHT: BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] Because "seed of David according to the flesh" and "proceed out of thy bowels" require bodily descent, D6 vs C1 breaks the challenger link.',
         };
       }
       if (req.stage === 'ROUND_D1') {
         return {
-          text: 'OK\n[L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "I will set up thy seed after thee"',
+          text: 'OK\n[L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels"',
         };
       }
       if (req.stage === 'PANEL_SENDBACK') {
@@ -722,7 +722,7 @@ async function main(): Promise<void> {
       }
       if (req.stage === 'PANEL_REREAD') {
         return {
-          text: 'ENFORCER: S1.1 -- AGREE -- RIGHT: FOLLOWS -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Because the revised line cites Romans 1:3 and 2 Samuel 7:12 accurately, the revision cures S1.',
+          text: 'ENFORCER: S1.1 -- AGREE -- RIGHT: FOLLOWS -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] Because the revised line grounds "seed of David according to the flesh" alongside "proceed out of thy bowels", the revision cures S1.',
         };
       }
       return { text: 'OK' };

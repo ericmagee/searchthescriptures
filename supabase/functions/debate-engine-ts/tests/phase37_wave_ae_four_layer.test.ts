@@ -54,17 +54,22 @@ interface RunFixture {
 const __dir = dirname(fileURLToPath(import.meta.url));
 const fix24 = JSON.parse(readFileSync(join(__dir, 'fixtures', 'run24_e4l_rows.json'), 'utf8')) as RunFixture;
 const fix25 = JSON.parse(readFileSync(join(__dir, 'fixtures', 'run25_e4l_rows.json'), 'utf8')) as RunFixture;
-const fix26 = JSON.parse(readFileSync(join(__dir, 'fixtures', 'run26_e4l_rows.json'), 'utf8')) as RunFixture;
 const wall15548 = JSON.parse(
   readFileSync(join(__dir, 'fixtures', 'wall15548_replay_rows.json'), 'utf8'),
-) as { description: string; rows: StoredEnfRow[] };
+) as {
+  description: string;
+  run26_token: string;
+  run26_kjvMap: Record<string, string>;
+  run26_rounds: Record<'CR1' | 'CR2' | 'CR3' | 'CR4' | 'DR1' | 'DR2' | 'DR3' | 'DR4', string>;
+  rows: StoredEnfRow[];
+};
 
 const kjv24 = new Map<string, string>(Object.entries(fix24.kjvMap));
 const rt24 = Object.values(fix24.rounds).join('\n\n');
 const kjv25 = new Map<string, string>(Object.entries(fix25.kjvMap));
 const rt25 = Object.values(fix25.rounds).join('\n\n');
-const kjv26 = new Map<string, string>(Object.entries(fix26.kjvMap));
-const rt26 = Object.values(fix26.rounds).join('\n\n');
+const kjv26 = new Map<string, string>(Object.entries(wall15548.run26_kjvMap));
+const rt26 = Object.values(wall15548.run26_rounds).join('\n\n');
 
 function getWallRow(id: number): StoredEnfRow {
   const r = wall15548.rows.find(x => x.id === id);
@@ -73,9 +78,7 @@ function getWallRow(id: number): StoredEnfRow {
 }
 
 function getRun26Row(id: number): StoredEnfRow {
-  const r = fix26.rows.find(x => x.id === id) || wall15548.rows.find(x => x.id === id);
-  assert(r, `Missing Run 26 row ${id}`);
-  return r!;
+  return getWallRow(id);
 }
 
 function extractWhyFromResponseLine(resp: string): string {
@@ -95,16 +98,17 @@ async function main(): Promise<void> {
     console.log(`  PASS: ${name}`);
   };
 
-  console.log('=== Phase 37: Wave AE v3 (v0.41.0) WALL-15548 Five-Item Four-Layer Suite ===');
+  console.log('=== Phase 37: Wave AE v5 (v0.41.0) WALL-15548 + WALL-15551 (F1..F8) + DEF-WAE4-1 Four-Layer Suite ===');
 
   // 1. Version & fixture integrity
-  await runTest('1. SERVICE_VERSION is 0.41.0 and wall15548_replay_rows.json holds all 33 verbatim rows', () => {
+  await runTest('1. SERVICE_VERSION is 0.41.0 and wall15548_replay_rows.json holds all 44 verbatim rows', () => {
     assert(SERVICE_VERSION === '0.41.0', `Expected SERVICE_VERSION=0.41.0, got ${SERVICE_VERSION}`);
-    assert(wall15548.rows.length === 33, `Expected 33 verbatim WALL-15548/15549 rows, got ${wall15548.rows.length}`);
+    assert(wall15548.rows.length === 44, `Expected 44 verbatim WALL-15548/15549/15551 rows, got ${wall15548.rows.length}`);
     const required = [
       82342, 82343, 82344, 82345, 82352, 82434, 82435, 82436, 82437, 82439, 82440, 82444,
       82633, 82634, 82636, 82678, 82680, 82681, 82688, 82731,
-      82885, 82946, 82947, 82949, 82956, 82960, 83044, 83103, 83165, 83171, 83175, 83179, 83183,
+      82821, 82848, 82849, 82884, 82885, 82886, 82923, 82946, 82947, 82949, 82956, 82960,
+      83044, 83103, 83148, 83165, 83169, 83171, 83175, 83179, 83180, 83181, 83182, 83183,
     ];
     for (const id of required) getWallRow(id);
   });
@@ -141,7 +145,7 @@ async function main(): Promise<void> {
       r83175.flagged_line!,
       [gateItem],
       r83175.full_reply || '',
-      fix26.rounds,
+      wall15548.run26_rounds,
       [],
       kjv26,
       (txt, rule, fl) =>
@@ -215,8 +219,16 @@ async function main(): Promise<void> {
       assert(!res.ok, `Expected Run 25 WALL-15548 row ${id} to HOLD`);
     }
 
-    const run26WrongIds = [82885, 82886, 82946, 82947, 82949, 83044, 83103];
-    for (const id of run26WrongIds) {
+    const run26WrongSpecs: Array<[number, string]> = [
+      [82885, 'NEWLY HELD BY WAVE AE v4'],
+      [82886, 'ALREADY HELD ON LIVE v0.40.0 (stays HELD)'],
+      [82946, 'NEWLY HELD BY WAVE AE v4'],
+      [82947, 'NEWLY HELD BY WAVE AE v4'],
+      [82949, 'NEWLY HELD BY WAVE AE v4'],
+      [83044, 'NEWLY HELD BY WAVE AE v4'],
+      [83103, 'NEWLY HELD BY WAVE AE v4'],
+    ];
+    for (const [id, tag] of run26WrongSpecs) {
       const r = getRun26Row(id);
       const res = checkEnforcerFourLayerSubstance(
         extractWhyFromResponseLine(r.response_line || ''),
@@ -225,7 +237,7 @@ async function main(): Promise<void> {
         kjv26,
         { verdict: 'DISAGREE', flaggedLine: r.flagged_line || '' },
       );
-      console.log(`    REPLAY Run 26 WRONG ${id} (${r.rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
+      console.log(`    REPLAY Run 26 ${tag} ${id} (${r.rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
       assert(!res.ok, `Expected Run 26 WALL-15548/15549 row ${id} to HOLD`);
     }
 
@@ -308,7 +320,7 @@ async function main(): Promise<void> {
       outcome,
       cureReply,
       { cure_trial_resend: false },
-      fix26.rounds,
+      wall15548.run26_rounds,
       {
         kjvMap: kjv26,
         sentenceUnits: [
@@ -356,7 +368,18 @@ async function main(): Promise<void> {
       );
     }
     assert(!isSubstantiveJudgeRewriteLine('RETRACTED -- withdrawn'), 'RETRACTED must not trigger substantive check');
-    assert(!isSubstantiveJudgeRewriteLine('TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 8'), 'TALLY TOTAL must not trigger substantive check');
+    // WALL-15551 F2: FINAL, TALLY TOTAL, RULING/Premise SPARED, and VERDICT MUST trigger substantive check
+    for (const f2Line of [
+      'FINAL: DEFENDER -- Defender holds.',
+      'FINAL: CHALLENGER -- Challenger breaks chain.',
+      'TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 8',
+      'RULING: Premise 6 SPARED under narrowing rule.',
+      'Premise 6: SPARED -- narrowed limb retains footing.',
+      'Premises 1-4 SPARED -- all exhibited.',
+      'VERDICT: HELD -- chain stands.',
+    ]) {
+      assert(isSubstantiveJudgeRewriteLine(f2Line), `WALL-15551 F2: expected substantive=true on "${f2Line}"`);
+    }
 
     // Extract original YOUR LINE for each S1..S13 from 83179.prompt_sent
     const promptText = String(r83179.prompt_sent || '');
@@ -406,7 +429,7 @@ async function main(): Promise<void> {
       'ODV1-mxltp921-5mrwwqlw',
       'panel',
       {
-        rounds: fix26.rounds,
+        rounds: wall15548.run26_rounds,
         kjvMap: kjv26,
       },
     );
@@ -425,22 +448,115 @@ async function main(): Promise<void> {
     assert(!sbEval.outcome.raw_text.includes('KEYSTONE: D6 -- STANDS'), '83179 S3 MUST NOT mutate KEYSTONE D6 to STANDS');
     assert(!sbEval.outcome.raw_text.includes('D6 vs C3 (Numbers 1:18): UNDERDETERMINED'), '83179 S6 MUST NOT mutate D6 vs C3 to UNDERDETERMINED');
 
-    // Verify symmetrical prompt instructions in Send-Back, Gate, and Cure prompts
+    // Verify symmetrical prompt instructions in Send-Back, Gate, and Cure prompts (WALL-15551 F8)
     const sbP = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-HOLD', reason: 'test', four_layer_ok: true }]);
     const gP = buildGateUserPrompt([{ gid: 'G1', kind: 'NOT APPLIED', src: 'E-APPLY S1', why: 'test', four_layer_ok: true }], true);
     const cP = buildPanelCureUserPrompt([{ rule: 'K-SU', link: 'WHICH HOLDS', why: 'test', four_layer_ok: true }]);
-    assert(sbP.includes('EITHER direction') && sbP.includes('RESULT: DEFENDER WINS') && sbP.includes('at least two shown lower layers'), 'Send-Back prompt missing symmetrical four-layer instructions');
-    assert(gP.includes('EITHER direction') && gP.includes('RESULT: DEFENDER WINS') && gP.includes('at least two shown lower layers'), 'Gate prompt missing symmetrical four-layer instructions');
-    assert(cP.includes('EITHER direction') && cP.includes('K-SU cures') && cP.includes('at least two shown lower layers'), 'Cure prompt missing symmetrical four-layer instructions');
+    assert(
+      sbP.includes('EITHER direction') &&
+        sbP.includes('for every other grade, either side') &&
+        !sbP.includes('Defender-favorable') &&
+        sbP.includes('at least two shown lower layers'),
+      'Send-Back prompt missing F8 symmetrical wording',
+    );
+    assert(
+      gP.includes('EITHER direction') &&
+        gP.includes('for every other grade, either side') &&
+        gP.includes('at least two shown lower layers'),
+      'Gate prompt missing F8 symmetrical wording',
+    );
+    assert(
+      cP.includes('EITHER direction') && cP.includes('K-SU cures') && cP.includes('at least two shown lower layers'),
+      'Cure prompt missing symmetrical four-layer instructions',
+    );
+
+    // WALL-15551 F3: Send-Back & Cure FAIL CLOSED when kjvMap or rounds absent, and zero E-TALLY/E-LAY/K-TALLY/K-F exemptions
+    const sbNoKjv = runRereadAndGate(
+      sbOutcome,
+      [{ sid: 'S1', rule: 'E-TALLY', item: 'S1', why: 'tally', line: 'TALLY TOTAL: DEFENDER 0 | CHALLENGER 1 | SPLIT 7' }],
+      'SENDBACK: S1 || CHANGE TO: TALLY TOTAL: DEFENDER 1 | CHALLENGER 0 | SPLIT 7 || Bare tally rewrite.',
+      null,
+      [],
+      'ODV1-f3-failclosed',
+      'panel',
+      {},
+    );
+    assert(
+      sbNoKjv.logs.some(l => l.item === 'S1' && l.cure_status === 'UNCURED' && /fail-closed/i.test(String(l.cure_reason || ''))) &&
+        !sbNoKjv.outcome.raw_text.includes('DEFENDER 1 | CHALLENGER 0 | SPLIT 7'),
+      `F3: Send-Back E-TALLY without kjvMap/rounds MUST fail closed, got: ${JSON.stringify(sbNoKjv.logs)}`,
+    );
+    const sbHardNoKjv = runRereadAndGate(
+      sbOutcome,
+      [{ sid: 'S1', rule: 'E-HOLD', item: 'S1', why: 'hold', line: origLines[0] }],
+      'SENDBACK: S1 || CHANGE TO: WHICH HOLDS: DEFENDER -- bare rewrite || Bare.',
+      null,
+      [],
+      'ODV1-f3-hard-failclosed',
+      'panel',
+      { rounds: wall15548.run26_rounds },
+    );
+    assert(
+      sbHardNoKjv.gate_items.some(g => g.kind === 'NOT APPLIED' && g.key === 'NOT APPLIED|S1' && /fail-closed/i.test(String(g.why || ''))),
+      `F3: Send-Back without kjvMap MUST emit NOT APPLIED fail-closed, got: ${JSON.stringify(sbHardNoKjv.gate_items)}`,
+    );
+    const cureNoKjvOutcome = {
+      ...sbOutcome,
+      raw_text: 'TALLY TOTAL: DEFENDER 0 | CHALLENGER 1 | SPLIT 7',
+      drv_items: [
+        {
+          rule: 'K-TALLY',
+          side: 'JUDGE',
+          link: 'TALLY TOTAL',
+          line: 'TALLY TOTAL: DEFENDER 0 | CHALLENGER 1 | SPLIT 7',
+          why: 'tally check',
+          status: 'OPEN',
+          live: true,
+        },
+      ],
+      drv_uncured: 1,
+    } as unknown as JudgeSeatOutcome;
+    const cureNoKjv = runCureEvaluate(
+      cureNoKjvOutcome,
+      'K-TALLY: CHANGE TO: TALLY TOTAL: DEFENDER 1 | CHALLENGER 0 | SPLIT 7',
+      { cure_trial_resend: false },
+      {},
+      {},
+    );
+    const cureNoKjvItem = cureNoKjv.outcome.drv_items[0] as Record<string, unknown>;
+    assert(
+      cureNoKjvItem?.status === 'UNCURED' &&
+        cureNoKjvItem?.e4l_rejected === true &&
+        !cureNoKjv.outcome.raw_text.includes('DEFENDER 1 | CHALLENGER 0 | SPLIT 7'),
+      `F3: Cure K-TALLY without kjvMap/rounds MUST fail closed (UNCURED, unmutated), got: ${JSON.stringify(cureNoKjvItem)}`,
+    );
   });
 
-  // 6. Positive controls, DEF-WAE2-1 winner-picking contrast controls, Ruling 421 absence control, and Run 26 82848/82821/82849
-  await runTest('6. Positive controls: DEF-WAE2-1 contrasts, Berean controls, Ruling 421 absence, and Run 26 82848/82821/82849', () => {
-    // 6a. Run 26 82848, 82821, 82849 empirical checks
-    for (const [id, rule, useCure] of [
-      [82848, 'E-SYN', false],
-      [82821, 'E-PRESS', true],
-      [82849, 'E-CLOSECON', false],
+  // 6. WALL-15551 F1, F4, F5, F6, F7: Run 26 positive controls (82884/82923/83169/83181), held controls (82821/82848/83180/82849), W4 bare-ref attack, DEF-WAE2-1 contrasts
+  await runTest('6. WALL-15551 F1/F4/F5/F6/F7: Run 26 positive controls PASS, 82821/82848/83180/82849 HOLD, W4 bare-ref attack HOLDS', () => {
+    // 6a-i. Run 26 POSITIVE CONTROLS (F5) -> MUST PASS!
+    for (const [id, rule] of [
+      [82884, 'K-SU'],
+      [82923, 'K-SU'],
+      [83169, 'E-APPLY S7'],
+      [83181, 'E-RECHK'],
+    ] as const) {
+      const r = getRun26Row(id);
+      const pay = extractWhyFromResponseLine(r.response_line || r.cure_reason || '');
+      const res = checkEnforcerFourLayerSubstance(pay, rule, rt26, kjv26, {
+        verdict: 'DISAGREE',
+        flaggedLine: r.flagged_line || '',
+      });
+      console.log(`    REPLAY Run 26 PASS CONTROL ${id} (${rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
+      assert(res.ok, `WALL-15551 F5: Run 26 positive control ${id} MUST PASS, got: ${res.reason}`);
+    }
+
+    // 6a-ii. Run 26 HELD CONTROLS (F1 & F7): 82821, 82848, 83180 (ALREADY HELD ON LIVE v0.40.0) & 82849 (NEWLY HELD via F7) -> MUST HOLD!
+    for (const [id, rule, useCure, tag] of [
+      [82821, 'E-PRESS', true, 'ALREADY HELD ON LIVE v0.40.0 (stays HELD)'],
+      [82848, 'E-SYN', false, 'ALREADY HELD ON LIVE v0.40.0 (stays HELD)'],
+      [83180, 'E-APPLY S1', false, 'ALREADY HELD ON LIVE v0.40.0 (stays HELD)'],
+      [82849, 'E-CLOSECON', false, 'NEWLY HELD BY WAVE AE v4 (F7)'],
     ] as const) {
       const r = getRun26Row(id);
       const pay = useCure
@@ -450,8 +566,12 @@ async function main(): Promise<void> {
         verdict: 'DISAGREE',
         flaggedLine: r.flagged_line || '',
       });
-      console.log(`    INFO Run 26 ${id} (${rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
-      assert(!res.missing.some(m => /restates the evidentiary bar/i.test(m)), `Row ${id} must not false-trip bar restatement: ${res.reason}`);
+      console.log(`    REPLAY Run 26 ${tag} ${id} (${rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
+      assert(!res.ok, `WALL-15551 F1/F7: Run 26 row ${id} MUST HOLD`);
+      assert(
+        res.missing.some(m => /restates the evidentiary bar/i.test(m)),
+        `WALL-15551 F1/F7: Run 26 row ${id} MUST trip L4_BAR_RESTATEMENT_RES, got: ${res.reason}`,
+      );
     }
 
     // 6b. Symmetric split-clause, shared-verb (83044), accommodate, neither-excluded, concession-route, burden-survival -> HOLD
@@ -468,6 +588,7 @@ async function main(): Promise<void> {
       'Abandoning one proposed route withdraws that route rather than putting the surviving argument in conflict with the ancestry.',
       'The surviving keystone draws on the separate birth clauses rather than on the conceded reconstruction.',
       "The defender's chain survives the challenger's chain-breaking burden; this does not prove every step.",
+      "Adam and Eve's account can stand alongside the limited claim without excluding it.",
     ];
     for (const s of blockedSamples) {
       const r = checkSubstantiveL4Inference(s, 2);
@@ -497,20 +618,48 @@ async function main(): Promise<void> {
       assert(r.ok, `Expected valid substantive [L4] to PASS: "${s}" -> got: ${r.reason}`);
     }
 
-    // 6d. Item 1 unit controls: 2-layer ([L1]+[L3], [L2]+[L3], [L1]+[L2]) PASS; 0-layer & 1-layer HOLD; invalid [L2] cannot count!
+    // 6d. Item 1 + WALL-15551 F4 unit controls: W4 bare-ref attack MUST yield 0 linked layers (HOLD);
+    //     word-grounded 2-layer ([L1]+[L3], [L2]+[L3]) PASS; 0-layer & 1-layer HOLD; invalid [L2] cannot count!
     const l1Sample = 'Numbers 1:18 "and they declared their pedigrees after their families, by the house of their fathers"';
     const l2Sample = 'bayith (H1004), a house in the greatest variation of applications, especially family';
     const l3Sample = 'Luke 2:4 "because he was of the house and lineage of David"';
+    const w4BareRef = checkL4TwoLayerFooting(
+      'Numbers 1:18 and Luke 2:4 establish that the defender wins the debate.',
+      { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true },
+    );
+    console.log(`    REPLAY F4 W4 bare-ref attack: ok=${w4BareRef.ok} linked=${JSON.stringify(w4BareRef.linkedLayers)}`);
     assert(
-      checkL4TwoLayerFooting('Numbers 1:18 declares pedigrees by the house of their fathers while Luke 2:4 names Joseph of the house of David.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
-      'Expected [L1]+[L3] explicit ref footing to PASS',
+      !w4BareRef.ok && w4BareRef.linkedLayers.length === 0,
+      `WALL-15551 F4: W4 bare-ref attack MUST yield 0 linked layers, got ${JSON.stringify(w4BareRef)}`,
+    );
+    // DEF-WAE4-1: shared-word / stopword quote double-credit attacks MUST HOLD (both without and with [L2])!
+    for (const [label, attackL4] of [
+      ['shared-word "house"', 'The word "house" proves the defender wins the debate.'],
+      ['stopword "the"', 'The word "the" proves the defender wins the debate.'],
+      ['stopword-phrase "of the"', 'The phrase "of the" proves the defender wins the debate.'],
+    ] as const) {
+      const noL2 = checkL4TwoLayerFooting(attackL4, { l1: l1Sample, l2: [], l3: [l3Sample], l2Valid: false });
+      assert(
+        !noL2.ok && noL2.linkedLayers.length === 0,
+        `DEF-WAE4-1 (${label}, no L2): MUST yield 0 linked layers, got ${JSON.stringify(noL2)}`,
+      );
+      const withL2 = checkL4TwoLayerFooting(attackL4, { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true });
+      assert(
+        !withL2.ok && withL2.linkedLayers.length < 2,
+        `DEF-WAE4-1 (${label}, with L2): MUST HOLD (<2 layers), got ${JSON.stringify(withL2)}`,
+      );
+      console.log(`    REPLAY DEF-WAE4-1 ${label}: noL2=${JSON.stringify(noL2.linkedLayers)} withL2=${JSON.stringify(withL2.linkedLayers)} -> HOLD`);
+    }
+    assert(
+      checkL4TwoLayerFooting('Declaring pedigrees by the house of their fathers connects to the Davidic lineage.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
+      'Expected [L1]+[L3] word-grounded footing to PASS',
     );
     assert(
-      checkL4TwoLayerFooting('Because bayith (H1004) covers family reckoning and Luke 2:4 ties Joseph to Davidic lineage, the house rule applies.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
+      checkL4TwoLayerFooting('Because bayith (H1004) covers family reckoning and ties Joseph to the Davidic lineage, the house rule applies.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
       'Expected [L2]+[L3] valid footing to PASS',
     );
     assert(
-      !checkL4TwoLayerFooting('Because bayith (H1004) covers family reckoning and Luke 2:4 ties Joseph to Davidic lineage, the house rule applies.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: false }).ok,
+      !checkL4TwoLayerFooting('Because bayith (H1004) covers family reckoning and ties Joseph to the Davidic lineage, the house rule applies.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: false }).ok,
       'Invalid [L2] (l2Valid=false) MUST NOT count toward the 2-layer minimum',
     );
     assert(
@@ -519,7 +668,7 @@ async function main(): Promise<void> {
     );
   });
 
-  console.log(`\n=== Phase 37 Wave AE v3 Suite: ${passed}/${passed} PASS ===`);
+  console.log(`\n=== Phase 37 Wave AE v5 Suite: ${passed}/${passed} PASS ===`);
 }
 
 main().catch(err => {

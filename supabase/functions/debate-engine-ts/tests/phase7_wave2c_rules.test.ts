@@ -108,7 +108,7 @@ async function main(): Promise<void> {
     'D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- bare claim without layers.\n' +
     'D2 vs C2 (Romans 1:3): STANDS -- bare assertion without KJV quote.';
   const goodCol =
-    'D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "Because Matthew 1:18 dates the finding before they came together and Matthew 1:24 names the taking, the defender link breaks." -- FROM: [L1] Matthew 1:18 | [L2] G4905 -- MEETS: [CR3] "came together means cohabitation" -- WHY IT FAILS: [L1] Matthew 1:18\n' +
+    'D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- GROUND: [L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "Because Matthew 1:18 dates the finding before they came together and Matthew 1:24 names taking his wife, the defender link breaks." -- FROM: [L1] Matthew 1:18 | [L2] G4905 -- MEETS: [CR3] "came together means cohabitation" -- WHY IT FAILS: [L1] Matthew 1:18\n' +
     'D2 vs C2 (Romans 1:3): STANDS -- GROUND: [L1] Romans 1:3 "made of the seed of David according to the flesh"';
   const badLay = scanPkgLayFourLayerProof(badCol);
   const goodLay = scanPkgLayFourLayerProof(goodCol);

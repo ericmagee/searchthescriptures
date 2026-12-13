@@ -492,10 +492,19 @@ check(
     );
 
     // End-to-end runCureEvaluate: verified K-TALLY cure persists into raw_text; broken reply leaves removed=false & fum_needed=false
+    const tallyKjv = new Map<string, string>([
+      ['romans 1:3', 'Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;'],
+      ['acts 2:30', 'Therefore being a prophet, and knowing that God had sworn with an oath to him, that of the fruit of his loins, according to the flesh, he would raise up Christ to sit on his throne;'],
+    ]);
+    const tallyRounds = {
+      CR1: 'Romans 1:3 "made of the seed of David according to the flesh" and Acts 2:30 "of the fruit of his loins, according to the flesh".',
+    };
     const curedRun = runCureEvaluate(
       payRes.outcome,
-      'CHANGE TO: TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 3',
+      'CHANGE TO: TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 3 -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because "seed of David" and "fruit of his loins" leave all three collisions open, the pure tally records 0 defender, 0 challenger, and 3 split.',
       { cure_trial_resend: false },
+      tallyRounds,
+      { kjvMap: tallyKjv },
     );
     assert.equal(curedRun.outcome.removed, false);
     assert.equal(curedRun.fum_needed, false);
@@ -651,7 +660,7 @@ check(
     const validDisagree = runEnforcerAudit(
       [makeOutcome({ seat: 'sol', raw_text: rawWithTally })],
       [tallyItems[0]],
-      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because the collision on Romans 1:3 and Acts 2:30 was graded DEFENDER LINK BROKEN, the pure tally line must record CHALLENGER.`,
+      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because the collision on "seed of David" and "fruit of his loins" was graded DEFENDER LINK BROKEN, the pure tally line must record CHALLENGER.`,
       'TEST-TOKEN',
       'panel',
       roundsText,
@@ -740,13 +749,17 @@ check(
     assert.equal(sbAttackDirect.issues.filter(i => i.kind === 'NOT APPLIED').length, 5);
     assert.equal(sbAttackDirect.T1, sbAttackDirect.T0, 'V1: sbApply E-TALLY refusal must leave T1 === T0');
 
+    const sbTallyWhy =
+      '[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because "seed of David" and "fruit of his loins" stand open on this collision, the tally records SPLIT.';
     const sbAttackPipeline = runRereadAndGate(
       makeOutcome({ seat: 'sol', raw_text: sbBaseJudgment }),
       [{ sid: 'S1', rule: 'E-TALLY', line: 'P1 (D1 vs C1): DEFENDER -- BASIS: misaligned pre-send-back tally.', why: 'UNDERDETERMINED must tally SPLIT' }],
-      'SENDBACK: S1 || CHANGE TO: D1 vs C1 (Romans 1:3): DEFENDER LINK BROKEN -- sneak rewrite. || FORCED: D1 vs C1 -- sneak forced.',
+      `SENDBACK: S1 || CHANGE TO: D1 vs C1 (Romans 1:3): DEFENDER LINK BROKEN -- sneak rewrite. || ${sbTallyWhy} FORCED: D1 vs C1 -- sneak forced.`,
       null,
       [],
       'TEST-TOKEN',
+      'panel',
+      { rounds: { CR1: roundsText }, kjvMap },
     );
     assert.equal(sbAttackPipeline.outcome.removed, false, 'V1+G6: rejected E-TALLY send-back must stay SOFT non-evicting');
     assert.equal(sbAttackPipeline.gate_items.length, 0, 'V1+G6: rejected SOFT E-TALLY must NOT emit hard Gate items');
@@ -764,12 +777,14 @@ check(
         { sid: 'S2', rule: 'E-TALLY', line: 'TALLY TOTAL: DEFENDER 1 | CHALLENGER 0 | SPLIT 0', why: 'Update total' },
       ],
       [
-        'SENDBACK: S1 || CHANGE TO: P1 (D1 vs C1): SPLIT -- BASIS: Collision graded UNDERDETERMINED. || fixed pure tally',
-        'SENDBACK: S2 || CHANGE TO: TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 1 || fixed total',
+        `SENDBACK: S1 || CHANGE TO: P1 (D1 vs C1): SPLIT -- BASIS: Collision graded UNDERDETERMINED. || ${sbTallyWhy}`,
+        `SENDBACK: S2 || CHANGE TO: TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 1 || ${sbTallyWhy}`,
       ].join('\n'),
       null,
       [],
       'TEST-TOKEN',
+      'panel',
+      { rounds: { CR1: roundsText }, kjvMap },
     );
     assert.equal(sbValidTally.outcome.removed, false);
     assert.equal(checkKTally(sbValidTally.outcome.raw_text).ok, true, 'V1: valid E-TALLY send-back updates tally cleanly');
