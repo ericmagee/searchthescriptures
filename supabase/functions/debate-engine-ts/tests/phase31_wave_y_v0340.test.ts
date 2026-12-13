@@ -745,18 +745,20 @@ test('WY-5 (BUG-TS21-5): (a) checkG4905ConjugalL4Answer skips OPPONENT\'S GRANTS
     'CHALLENGER CONCEDED LINKS: 1 -- Premise 4: UNEXHIBITED.',
     'CHALLENGER CONCEDED LINKS: 0 -- Premise 4 is spared.',
   );
-  const cureStanding = gateEvaluateReply(
-    textAfterSb,
-    [singleItem],
-    `GATE: ${singleItem.gid} || CHANGE TO: CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All six premises spared. || Matches c=0.`,
-    {},
-  );
-  assert.equal(cureStanding.res[0].cured, true, 'Changing CHALLENGE STANDING to SELF-SUPPORTED L=6 c=0 must cure');
-
   const wy5Kjv = new Map<string, string>([
     ['mark 7:8', 'For laying aside the commandment of God, ye hold the tradition of men, as the washing of pots and cups: and many other such like things ye do.'],
     ['colossians 2:8', 'Beware lest any man spoil you through philosophy and vain deceit, after the tradition of men, after the rudiments of the world, and not after Christ.'],
   ]);
+  const cureStanding = gateEvaluateReply(
+    textAfterSb,
+    [singleItem],
+    `GATE: ${singleItem.gid} || CHANGE TO: CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All six premises spared -- [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Colossians 2:8 "after the tradition of men" | [L4] Because Mark 7:8 and Colossians 2:8 both exhibit the tradition distinction across all six premises, CHALLENGE STANDING aligns with c=0. || Matches c=0 via four layers.`,
+    {},
+    [],
+    wy5Kjv,
+  );
+  assert.equal(cureStanding.res[0].cured, true, 'Changing CHALLENGE STANDING to SELF-SUPPORTED L=6 c=0 must cure');
+
   const cureCount = gateEvaluateReply(
     textAfterSb,
     [singleItem],

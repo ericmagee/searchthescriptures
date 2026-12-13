@@ -1134,10 +1134,16 @@ test('WK-6 (BUG-TS8-GATE-PIPE): GATE_PIPE_RE & parseSckReplyMap preserve single-
   ].join('\n');
   const sckItems = scanSck624SelfCheck(sckText);
   assert.equal(sckItems.length, 1);
+  const wk6Kjv = new Map<string, string>([
+    ['matthew 1:24', 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:'],
+    ['matthew 1:25', 'And knew her not till she had brought forth her firstborn son: and he called his name JESUS.'],
+  ]);
   const sckEval = evaluateSck624Reply(
     sckItems,
-    'SCK1 || CHANGE TO: DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- GROUND: [L1] Matthew 1:24 | [L2] G3880 | [L3] Matthew 1:25 || Standing aligned.',
+    'SCK1 || CHANGE TO: DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- GROUND: [L1] Matthew 1:24 "took unto him his wife" | [L2] G3880 | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Because Matthew 1:24 (G3880) and Matthew 1:25 align all premises, DEFENSE STANDING is SELF-SUPPORTED. || Standing aligned.',
     sckText,
+    undefined,
+    wk6Kjv,
   );
   assert.equal(sckEval.uncured, 0);
   assert.ok(sckEval.updatedText?.includes('| [L2] G3880 | [L3] Matthew 1:25'));
@@ -1220,22 +1226,26 @@ test('WK-7 (WALL-14925 P2): E-SCK offers BOTH symmetric cure options and accepts
   assert.ok(pathA.T1.includes('DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=1'));
   assert.ok(pathA.T1.includes('CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED'));
 
-  // 3. Path B: Judge keeps CONCEDED LINKS: 0 and cures by changing DEFENSE STANDING -> SELF-SUPPORTED
+  // 3. Path B: Judge keeps CONCEDED LINKS: 0 and cures by changing DEFENSE STANDING -> SELF-SUPPORTED (with symmetrical four-layer proof per Wave AE v3)
   const pathB = gateEvaluateReply(
     mismatchedJudgment,
     [esckItem],
-    `GATE: ${esckItem.gid} || CHANGE TO: DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All six premises spared. || Standing aligned with c=0.`,
+    `GATE: ${esckItem.gid} || CHANGE TO: DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All six premises spared -- [L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Because Matthew 1:18 and Matthew 1:25 exhibit the stated timing chain across all premises, DEFENSE STANDING aligns with c=0. || Standing aligned with c=0 via four layers.`,
     {},
+    [],
+    wk7Kjv,
   );
   assert.equal(pathB.res[0].cured, true);
   assert.ok(pathB.T1.includes('DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0'));
 
-  // 4. Negative control: Non-resolving CHANGE TO still disagrees -> cured === false
+  // 4. Negative control: Non-resolving CHANGE TO still disagrees even with valid four-layer proof -> cured === false
   const pathBad = gateEvaluateReply(
     mismatchedJudgment,
     [esckItem],
-    `GATE: ${esckItem.gid} || CHANGE TO: CONCEDED LINKS: 0 -- restated zero without aligning standing. || Still zero.`,
+    `GATE: ${esckItem.gid} || CHANGE TO: CONCEDED LINKS: 0 -- [L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Because Matthew 1:18 and Matthew 1:25 bound the timing, zero links are conceded, without aligning standing. || Still zero.`,
     {},
+    [],
+    wk7Kjv,
   );
   assert.equal(pathBad.res[0].cured, false);
   assert.match(pathBad.res[0].why, /still stands/i);

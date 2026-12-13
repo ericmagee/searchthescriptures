@@ -676,13 +676,15 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
 
   const g1To = gateRead(E44109.find(r => r.id === 62803)!.response_line).G1.to;
   const g5To = gateRead(E44109.find(r => r.id === 62807)!.response_line).G5.to;
+  const p24FourLayer =
+    '[L1] Luke 1:35 "that holy thing which shall be born of thee" | [L2] episkiazo (G1982) | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Because Luke 1:35 and Romans 1:3 stand together in the record, the corrected line reflects the quoted witness.';
   const postGate = gateEvaluateReply(
     postSb.T1,
     [
       { gid: 'G1', kind: 'NOT APPLIED', src: 'E-APPLY S20', key: 'NOT APPLIED|S20', lines: [supCL], live: true },
       { gid: 'G5', kind: 'CONTRADICTION', src: 'E-GATE M', key: 'M|CR4|Luke 1:35', lines: [acLuke35Cr4Orig], live: true },
     ],
-    `GATE: G1 || CHANGE TO: ${g1To} || Premise 4 counts Luke 1:35.\nGATE: G5 || CHANGE TO: ${g5To} || The CR3 answer fits Luke 1:35.`,
+    `GATE: G1 || CHANGE TO: ${g1To} || ${p24FourLayer} Premise 4 counts Luke 1:35.\nGATE: G5 || CHANGE TO: ${g5To} || ${p24FourLayer} The CR3 answer fits Luke 1:35.`,
     R44109,
   );
   const d4Late = postGate.late.flatMap(z => z.items).find(x => x.key === 'E-B7|D|4');

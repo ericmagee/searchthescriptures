@@ -554,21 +554,21 @@ async function main(): Promise<void> {
           if (req.stage === 'ALTERNATE_PASS_1_ENFORCER') {
             const lines = neonItems.map(it =>
               it.id === resItem.id
-                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] The record leaves the outcome open on these quoted rows.`
+                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] Because Romans 1:3 and Luke 2:48 stand together in tension on the record, the outcome remains open.`
                 : `ENFORCER: ${it.id} -- AGREE -- Matches the quoted round text.`,
             );
             return { text: lines.join('\n'), prompt_tokens: 68000, cached_tokens: 66000, completion_tokens: 1200 };
           }
           if (req.stage === 'ALTERNATE_PASS_1_SENDBACK') {
             return {
-              text: 'SENDBACK: S1 || CHANGE TO: RESULT: DEFENDER WINS -- Restated after send-back with Romans 1:3 and Luke 2:48. || Quoted deciding words stand.',
+              text: 'SENDBACK: S1 || CHANGE TO: RESULT: DEFENDER WINS -- Restated after send-back -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] Romans 1:3 and Luke 2:48 together uphold the restated chain. || Quoted deciding words stand.',
               prompt_tokens: 60000,
               completion_tokens: 200,
             };
           }
           if (req.stage === 'ALTERNATE_PASS_1_REREAD') {
             return {
-              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:18 "before they came together" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Replaced line still claims DEFENDER WINS without engaging Matthew 1:18.`,
+              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:18 "before they came together" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Replaced line still claims DEFENDER WINS by separating Romans 1:3 from Matthew 1:18.`,
               prompt_tokens: 68000,
               cached_tokens: 66000,
               completion_tokens: 150,

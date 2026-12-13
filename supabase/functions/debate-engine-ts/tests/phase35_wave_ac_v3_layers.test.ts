@@ -174,8 +174,8 @@ async function main(): Promise<void> {
   console.log('=== Phase 35: Wave AC v3 Four-Layer Enforcement & Run 24 Empirical Suite ===');
 
   // 1. SERVICE_VERSION and ENFORCER_FOUR_LAYER_RULES completeness
-  await runTest('1. SERVICE_VERSION is >= 0.39.0 (0.40.0) and ENFORCER_FOUR_LAYER_RULES covers all 25 rules', () => {
-    assert(SERVICE_VERSION === '0.40.0', `Expected SERVICE_VERSION=0.40.0, got ${SERVICE_VERSION}`);
+  await runTest('1. SERVICE_VERSION is >= 0.39.0 and ENFORCER_FOUR_LAYER_RULES covers all 25 rules', () => {
+    assert(/^0\.(?:39|[4-9]\d+)\.\d+$/.test(SERVICE_VERSION), `Expected SERVICE_VERSION >= 0.39.0, got ${SERVICE_VERSION}`);
     const required = [
       'E-ANS', 'E-COL', 'E-PREM', 'E-HOLD', 'E-RES', 'E-KEY', 'E-TALLY', 'E-REREAD',
       'E-SYN', 'E-ASSUME', 'E-PRESS', 'E-CLOSECON', 'K-S3',
@@ -187,8 +187,10 @@ async function main(): Promise<void> {
     }
   });
 
-  // 2. Run 24 Empirical 18 DISAGREE rows: exact 3/18 PASS (82348/82349/82438) & 15/18 HOLD (incl. 82343, 82350, 82352, 82434, 82435)
-  await runTest('2. Run 24 empirical 18 DISAGREE rows: 3/18 PASS & 15/18 HOLD (incl. 82343, 82350, 82352, 82434, 82435)', () => {
+  // 2. Run 24 Empirical 18 DISAGREE rows: Wave AE v3 (`WALL-15548` Item 1 two-lower-layer footing)
+  // yields exact 2/18 PASS (82348, 82438) & 16/18 HOLD (82349 now HELD with 0/3 lower layers linked in [L4],
+  // alongside all 15 prior holds incl. 82343, 82350, 82352, 82434, 82435).
+  await runTest('2. Run 24 empirical 18 DISAGREE rows: 2/18 PASS (82348, 82438) & 16/18 HOLD (incl. 82349 0-layer + 82343/82350/82352/82434/82435)', () => {
     const disagreeRows = fixture.rows.filter(
       r => r.response_line && /--\s*DISAGREE\b/i.test(r.response_line),
     );
@@ -210,12 +212,12 @@ async function main(): Promise<void> {
     }
     for (const ln of wrongIfLog) console.log(`    ${ln}`);
     assert(
-      JSON.stringify(passIds.sort((a, b) => a - b)) === JSON.stringify([82348, 82349, 82438]),
-      `Expected exact PASS set [82348, 82349, 82438], got ${JSON.stringify(passIds)}`,
+      JSON.stringify(passIds.sort((a, b) => a - b)) === JSON.stringify([82348, 82438]),
+      `Expected exact PASS set [82348, 82438], got ${JSON.stringify(passIds)}`,
     );
-    assert(holdIds.length === 15, `Expected 15 HOLD rows, got ${holdIds.length}`);
-    for (const mustHold of [82343, 82350, 82352, 82434, 82435]) {
-      assert(holdIds.includes(mustHold), `Expected Run 24 row ${mustHold} to HOLD via bar-restatement filter`);
+    assert(holdIds.length === 16, `Expected 16 HOLD rows, got ${holdIds.length}`);
+    for (const mustHold of [82343, 82349, 82350, 82352, 82434, 82435]) {
+      assert(holdIds.includes(mustHold), `Expected Run 24 row ${mustHold} to HOLD`);
     }
   });
 
@@ -944,7 +946,7 @@ async function main(): Promise<void> {
     const sckSb: SendBackItemSpec[] = [
       { sid: 'S1', rule: 'E-RES', line: 'RESULT: HELD -- Holds.', why: VALID_FOUR_LAYER_WHY, four_layer_ok: true },
     ];
-    const sckSbReply = 'SENDBACK: S1 || CHANGE TO: RESULT: HELD -- Revised held line. || Kept non-adverse held line.';
+    const sckSbReply = `SENDBACK: S1 || CHANGE TO: RESULT: HELD -- ${VALID_FOUR_LAYER_WHY} || Kept held line with four-layer proof.`;
     const sckPre = runRereadAndGate(sckOutcome, sckSb, sckSbReply, null, [], fixture.run_token, 'panel', {
       rounds: fixture.rounds,
       kjvMap: run24KjvMap,

@@ -19,7 +19,7 @@ import {
   type ParsedReplyEntry,
   type SendBackItemSpec,
 } from './sendback.ts';
-import { checkSubstantiveL4Inference, isAdverseJudgeRewriteLine } from './panel_cure_audit.ts';
+import { checkSubstantiveL4Inference, isSubstantiveJudgeRewriteLine } from './panel_cure_audit.ts';
 
 export interface KjvVerseRow {
   book: string;
@@ -559,9 +559,9 @@ export function gateEvaluateReply(
           continue;
         }
       }
-      // Wave AC v3 (`WALL-15514` Item 2): ZERO bookkeeping exemption (`E-SCK`, `K-G7`, `K-CNT` included).
-      // EVERY adverse Gate `CHANGE TO` reply MUST pass substantive four-layer proof before applying onto `T2`.
-      if (x.kind !== 'LAYERS' && x.src !== 'E-LAY' && isAdverseJudgeRewriteLine(a.to)) {
+      // Wave AE v3 (`WALL-15548` Item 5): ZERO bookkeeping exemption (`E-SCK`, `K-G7`, `K-CNT` included).
+      // EVERY substantive Gate `CHANGE TO` reply in EITHER direction MUST pass four-layer proof before applying onto `T2`.
+      if (x.kind !== 'LAYERS' && x.src !== 'E-LAY' && isSubstantiveJudgeRewriteLine(a.to)) {
         const combined = [a.to, a.why].filter(Boolean).join(' | ');
         const fl = fourLayerCheck
           ? fourLayerCheck(combined, x.src || 'E-GATE', x.lines?.[0])
@@ -572,7 +572,7 @@ export function gateEvaluateReply(
         if (!fl.ok) {
           adverseFourLayerRejectWhy.set(
             x.gid,
-            `adverse Gate CHANGE TO (${x.src || 'E-GATE'}/${x.kind}) lacks substantive four-layer proof (E-4L): ${fl.reason}`,
+            `Gate CHANGE TO (${x.src || 'E-GATE'}/${x.kind}) lacks substantive four-layer proof (E-4L): ${fl.reason}`,
           );
           continue;
         }
@@ -1450,14 +1450,14 @@ export function evaluateSck624Reply(
   const lookupSckAns = (it: Sck624Item, idx: number): GateParsedReply | undefined =>
     (it.gid ? A[it.gid] : undefined) || A[it.sid] || (!it.gid ? A[`G${idx + 1}`] : undefined);
 
-  // Wave AC v3.1 (`DEF-WAC3-1`, `WALL-15514` Item 2): reject ANY adverse SCK624 `CHANGE TO`
+  // Wave AE v3 (`WALL-15548` Item 5): reject ANY substantive SCK624 `CHANGE TO` in EITHER direction
   // lacking substantive four-layer proof BEFORE applying onto `workingText`.
   const adverseRejectBySid = new Map<string, string>();
   for (let i = 0; i < (sckItems || []).length; i++) {
     const it = sckItems[i];
     const ans = lookupSckAns(it, i);
     const to = ans && ans.ans === 'CHANGE' ? String(ans.to || '').trim() : '';
-    if (to && isAdverseJudgeRewriteLine(to)) {
+    if (to && isSubstantiveJudgeRewriteLine(to)) {
       const combined = [to, ans?.why].filter(Boolean).join(' | ');
       const fl = fourLayerCheck
         ? fourLayerCheck(combined, it.rule || 'E-SCK', it.lines?.[0])
@@ -1468,7 +1468,7 @@ export function evaluateSck624Reply(
       if (!fl.ok) {
         adverseRejectBySid.set(
           it.sid,
-          `adverse SCK624 ${it.rule} CHANGE TO lacks substantive four-layer proof (E-4L): ${fl.reason}`,
+          `SCK624 ${it.rule} CHANGE TO lacks substantive four-layer proof (E-4L): ${fl.reason}`,
         );
       }
     }

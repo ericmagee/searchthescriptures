@@ -31,6 +31,7 @@ import {
   type KsuSentenceUnit,
 } from './cure.ts';
 export { computeEffectivePremiseDenominator, countVoidPremisesForSide } from './cure.ts';
+import { parseFourLayerWhy } from './enforcer_parse.ts';
 import { gateForcedCheck } from './gate.ts';
 import { __RL } from './rl.ts';
 import { auditL2VerseBinding, extractUnquotedLayerFooting } from './round_audit.ts';
@@ -2239,18 +2240,353 @@ const RULING_421_ABSENCE_RE =
   /\b(?:scripture,\s*read\s+precept\s+upon\s+precept,\s*does\s+not\s+give|the\s+quoted\s+(?:1611\s+)?rows,\s*read\s+together(?:\s+line\s+upon\s+line)?,\s*do\s+not\s+give)\b/i;
 
 const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = [
-  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+establish(?:es|ed|ing)?\s+(?:[a-z0-9'-]+\s+){0,4}(?:break|broken|chain|failure|failures|premise|premises|claim|claims|conclusion|conclusions|verdict|result|concession|concessions|collapse|standing|defense|challenge|defender|challenger|override|refutation)\b/i,
-  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+(?:defeat|refute)\s+(?:[a-z0-9'-]+\s+){0,3}(?:break|broken|chain|failure|failures|premise|premises|claim|claims|conclusion|conclusions|verdict|result|standing|defense|challenge|defender|challenger)\b/i,
+  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+establish(?:es|ed|ing)?(?!\s+(?:the\s+)?synthesis(?:'s)?\b)\s+(?:[a-z0-9'-]+\s+){0,4}(?:break|broken|chain|failure|failures|premise|premises|claim|claims|conclusion|conclusions|verdict|result|concession|concessions|collapse|standing|defense|challenge|defender|challenger|override|refutation)\b/i,
+  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+(?:defeat|refute)\s+(?:[a-z0-9'-]+\s+){0,3}(?:break|broken|chain|failure|failures|premise|premises|claim|claims|conclusion(?:s)?(?!\s+on\b)|verdict|result|standing|defense|challenge|defender|challenger)\b/i,
+  /^(?:the(?:se)?\s+(?:(?:quoted|cited|stated|named)\s+)?(?:rows?|verses?|passages?|texts?|witnesses?)|this\s+(?:(?:quoted|cited|stated|named)\s+)?(?:row|verse|passage|text|witness))\s+(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+(?:defeat|refute)\s+(?:the\s+)?conclusion(?:s)?\b/i,
   /\bneither\b[^.;]{1,90}\bnor\b[^.;]{1,90}\bestablish(?:es|ed|ing)?\b/i,
-  /\bwithout\s+(?:[^.;,]{0,60}\bor\s+)?(?:establishing|showing(?:\s+that)?|proving(?:\s+that)?|requiring)\b/i,
+  /\bwithout\s+(?:[^.;,]{0,60}\bor\s+)?(?:establishing|showing(?:\s+that)?|proving(?:\s+that)?)\b/i,
+  /(?:\b(?:break|broken|chain|failure|failures|premise|premises|claim|claims|conclusion|conclusions|inference|verdict|result|concession|concessions|collapse|standing|exclusion|contradiction|defense|challenge|defender|challenger|reading|readings|D\d+|C\d+|P\d+)\b[\s\S]*\bwithout\s+(?:[^.;,]{0,60}\bor\s+)?requiring\b|\bwithout\s+(?:[^.;,]{0,60}\bor\s+)?requiring\b[\s\S]*\b(?:break|broken|chain|failure|failures|premise|premises|claim|claims|conclusion|conclusions|inference|verdict|result|concession|concessions|collapse|standing|exclusion|contradiction|defense|challenge|defender|challenger|reading|readings|D\d+|C\d+|P\d+)\b)/i,
   /\bleav(?:e|es|ing)\s+room\s+for\b/i,
   /\b(?:fits?\s+both|both\s+(?:[a-z-]+\s+){0,3}(?:can\s+)?(?:still\s+)?fit(?:s)?|both\s+(?:(?:links?|sides?|chains?|claims?|readings?|positions?|accounts?|parties?|views?)\s+)?(?:(?:can|may|could)\s+(?:still\s+)?|to\s+)affirm(?:s)?|both\s+(?:links?|sides?|chains?|claims?|readings?|positions?)\s+(?:still\s+)?affirm(?:s)?)\b/i,
+  /\bfit(?:s|ting)?\s+(?:(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\b[^.;]{1,90}\b(?:and|while|yet|but)\s+(?:(?:they|it|both)\s+)?(?:(?:also|still|equally)\s+)?fit(?:s|ting)?\s+(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\b|(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\b[^.;]{1,90}\b(?:and|while|yet|but)\s+(?:(?:they|it|both)\s+)?(?:(?:also|still|equally)\s+)?fit(?:s|ting)?\s+(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\b|one\s+(?:side|reading|position|account|claim|chain|view|party)(?:'s)?\b[^.;]{1,90}\b(?:and|while|yet|but)\s+(?:(?:they|it|both)\s+)?(?:(?:also|still|equally)\s+)?fit(?:s|ting)?\s+(?:the\s+)?other(?:\s+(?:side|reading|position|account|claim|chain|view|party))?(?:'s)?\b)/i,
+  /\bfit(?:s|ting)?\s+(?:(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\b[^.;,]{1,90}\band\s+(?:also\s+)?(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\s+(?:[a-z'-]+\s+){0,2}(?:reading|account|distinction|claim|chain|position|view|limb|case|interpretation)(?!\s+[^.;]{0,60}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|rests?\s+on|depends?\s+on)\b)(?:\s+(?:of|between|about|on|for)\b|[.,;]|$)|(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\b[^.;,]{1,90}\band\s+(?:also\s+)?(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\s+(?:[a-z'-]+\s+){0,2}(?:reading|account|distinction|claim|chain|position|view|limb|case|interpretation)(?!\s+[^.;]{0,60}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|rests?\s+on|depends?\s+on)\b)(?:\s+(?:of|between|about|on|for)\b|[.,;]|$))/i,
+  // Wave AE v3 (`WALL-15548` / `WALL-15549` Items 2 & 3, 100% topic-neutral):
+  // "accommodate ... as well as" / "accommodate both", "neither reading is excluded" / "not excluded by",
+  // "account for both readings", "both ... while differing", "rather than excluding", concession-route
+  // evasions ("withdraws/removes/abandons ... rather than ...", "draws on/rests on ... rather than on
+  // the conceded/withdrawn ..."), and bare burden-survival restatements ("survives ... burden").
+  /\baccommodat(?:e|es|ed|ing)\s+(?:both\b|[^.;]{1,95}\bas\s+well\s+as\b)/i,
+  /\bneither\s+(?:reading|side|link|claim|chain|account|view|position|interpretation|construction)\s+(?:is|are|can\s+be)\s+(?:excluded|ruled\s+out|refuted|broken|defeated)\b/i,
+  /\bnot\s+excluded\s+by\s+(?:the\s+)?(?:[a-z0-9'-]+\s+){0,3}(?:rows?|verses?|passages?|texts?|witnesses?|evidence|record)\b/i,
+  /\baccount(?:s|ed|ing)?\s+for\s+both\s+(?:readings?|sides?|links?|claims?|accounts?|views?|positions?|constructions?|interpretations?)\b/i,
+  /\bboth\s+(?:(?:sides?|links?|chains?|claims?|readings?|accounts?|views?|positions?)\s+)?(?:put|hold|accept|share|agree|retain|allow|support|keep|adopt|acknowledge)\b[^.;]{1,120}\bwhile\s+(?:differing|disagreeing|disputing|contesting|dividing)\b/i,
+  /\brather\s+than\s+(?:excluding\b|a\s+(?:reading|claim|view|position|distinction|construction|account)\b[^.;]{0,60}\bexcludes?\b)/i,
+  /\b(?:withdraws?|removes?|abandons?|drops?|surrenders?)\b[^.;]{1,75}\brather\s+than\s+(?:putting|the\s+footing|breaking|overturning|excluding|defeating|removing|surrendering|leaving)\b/i,
+  /\b(?:draws?\s+on|rests?\s+on|stands?\s+on)\b[^.;]{1,85}\brather\s+than\s+on\s+(?:the\s+)?(?:conceded|withdrawn|dropped|abandoned|surrendered)\b/i,
+  /\bsurvives?\s+(?:the\s+)?(?:(?:challenger(?:'s)?|defender(?:'s)?|defense(?:'s)?|challenge(?:'s)?|chain-breaking|proof|evidentiary|unbroken-chain)\s+){0,3}burden\b/i,
   /\b(?:do(?:es)?\s+not|did\s+not)\s+(?:break|overturn)\b/i,
   /\b(?:do(?:es)?\s+not|did\s+not)\s+make\b[^.;]{1,80}\b(?:contradict|necessary|incompatible)\b/i,
   /\bshows?\s+no\s+(?:textual\s+)?(?:conflict|contradiction|exclusion|break)\b/i,
   /\b(?:none\s+of\s+[^.;]{1,40}\s+follows?|does\s+not\s+follow|do\s+not\s+follow|cannot\s+stand\s+because)\b/i,
   /\b(?:no\s+(?:single\s+)?verse\s+states|the\s+text\s+nowhere\s+narrates|no\s+witness'?s?\s+own\s+words\s+state|leaves?\s+(?:it|the\s+point|this)\s+(?:disputed|open|unsettled))\b/i,
 ];
+
+// Wave AE v3 (`WALL-15548` Item 1, Follow the Precepts Ch. 2, 100% topic-neutral):
+// Generic English function + debate-meta stopwords excluded from two-lower-layer content matching.
+// Grammatical descriptors (`feminine`, `passive`, `imperfect`, `aorist`, etc.) are intentionally
+// retained because they are genuine `[L2]` grammatical evidence per Follow the Precepts Ch. 2.
+const L4_TWO_LAYER_STOPWORDS: ReadonlySet<string> = new Set([
+  'the', 'and', 'that', 'this', 'with', 'from', 'have', 'hath', 'they', 'them', 'their', 'there',
+  'these', 'those', 'which', 'what', 'when', 'where', 'while', 'shall', 'shalt', 'should', 'would',
+  'could', 'will', 'were', 'been', 'being', 'into', 'unto', 'upon', 'also', 'only', 'even', 'then',
+  'than', 'both', 'each', 'some', 'such', 'more', 'most', 'many', 'much', 'very', 'same', 'other',
+  'another', 'after', 'before', 'over', 'under', 'between', 'through', 'because', 'therefore',
+  'wherefore', 'however', 'although', 'though', 'since', 'until', 'till', 'against', 'about',
+  'without', 'within', 'along', 'among', 'around', 'above', 'below', 'still', 'already', 'does',
+  'cannot', 'must', 'says', 'said', 'saying', 'states', 'stated', 'stating', 'reads', 'read',
+  'reading', 'gives', 'gave', 'given', 'giving', 'shows', 'showed', 'shown', 'showing', 'names',
+  'named', 'naming', 'cites', 'cited', 'citing', 'quotes', 'quoted', 'quoting', 'uses', 'used',
+  'using', 'makes', 'made', 'making', 'takes', 'took', 'taken', 'taking', 'puts', 'putting',
+  'holds', 'held', 'holding', 'stands', 'stood', 'standing', 'leaves', 'left', 'comes', 'came',
+  'coming', 'goes', 'went', 'going', 'calls', 'called', 'calling', 'keeps', 'kept', 'keeping',
+  'rests', 'rested', 'resting', 'turns', 'turned', 'turning', 'ties', 'tied', 'tying', 'adds',
+  'added', 'adding', 'sets', 'setting', 'lets', 'letting', 'brings', 'brought', 'bringing',
+  'carries', 'carried', 'carrying', 'words', 'word', 'verse', 'verses', 'text', 'texts', 'rows',
+  'row', 'line', 'lines', 'link', 'links', 'side', 'sides', 'claim', 'claims', 'chain', 'chains',
+  'case', 'cases', 'step', 'steps', 'point', 'points', 'part', 'parts', 'form', 'forms', 'sense',
+  'senses', 'meaning', 'meanings', 'record', 'defender', 'challenger', 'defense', 'challenge',
+  'judge', 'judges', 'enforcer', 'premise', 'premises', 'answer', 'answers', 'answered', 'press',
+  'pressed', 'presses', 'witness', 'witnesses', 'readings', 'inference', 'inferences', 'conclusion',
+  'conclusions', 'account', 'accounts', 'passage', 'passages', 'scripture', 'scriptures', 'bible',
+  'kjv', 'greek', 'hebrew', 'aramaic', 'strongs', 'lexicon', 'gloss', 'properly', 'especially',
+  'figuratively', 'literally', 'extension', 'implication', 'primary', 'particle', 'preposition',
+  'direct', 'remote', 'varied', 'various', 'great', 'variety', 'applications', 'application',
+  'including', 'specially', 'regarding', 'concerning', 'rather', 'alone', 'itself', 'himself',
+  'herself', 'themselves', 'ourselves', 'yourselves', 'mine', 'thine', 'thee', 'thou', 'your',
+  'ours', 'one', 'two', 'three', 'four', 'first', 'second', 'third', 'own', 'here', 'thus',
+  'hence', 'just', 'ever', 'never', 'none', 'neither', 'either', 'whether', 'behold', 'verily',
+  'down', 'back', 'away', 'again', 'once', 'every', 'well', 'thing', 'things', 'place', 'time',
+  'cause', 'man', 'men',
+]);
+
+const L4_SHORT_FUNC_WORDS: ReadonlySet<string> = new Set([
+  'a', 'an', 'as', 'at', 'be', 'by', 'do', 'go', 'he', 'if', 'in', 'is', 'it', 'me', 'my', 'no',
+  'of', 'on', 'or', 'so', 'to', 'up', 'us', 'we', 'am', 'are', 'but', 'can', 'did', 'for', 'had',
+  'has', 'her', 'him', 'his', 'how', 'its', 'let', 'may', 'not', 'now', 'off', 'one', 'our', 'out',
+  'own', 'put', 'say', 'see', 'she', 'the', 'thy', 'too', 'two', 'use', 'was', 'way', 'who', 'why',
+  'yet', 'you',
+]);
+
+const L4_CANON_BOOKS_PAT =
+  '(?:1\\s+Chronicles|2\\s+Chronicles|1\\s+Corinthians|2\\s+Corinthians|1\\s+Esdras|2\\s+Esdras|' +
+  '1\\s+John|2\\s+John|3\\s+John|1\\s+Kings|2\\s+Kings|1\\s+Maccabees|2\\s+Maccabees|' +
+  '1\\s+Peter|2\\s+Peter|1\\s+Samuel|2\\s+Samuel|1\\s+Thessalonians|2\\s+Thessalonians|' +
+  '1\\s+Timothy|2\\s+Timothy|Song\\s+of\\s+Solomon|Letter\\s+of\\s+Jeremiah|Rest\\s+of\\s+Esther|' +
+  'Bel\\s+and\\s+the\\s+Dragon|Prayer\\s+of\\s+Manassah|Sirach|Ecclesiasticus|' +
+  'Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Ezra|Nehemiah|Esther|' +
+  'Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|' +
+  'Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|' +
+  'Matthew|Mark|Luke|John|Acts|Romans|Galatians|Ephesians|Philippians|Colossians|Titus|' +
+  'Philemon|Hebrews|James|Jude|Revelation|Tobit|Judith|Wisdom|Baruch|Susanna)';
+
+const L4_CANON_REF_RE = new RegExp(
+  `(?<![A-Za-z0-9])(${L4_CANON_BOOKS_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?`,
+  'gi',
+);
+
+const L4_CANON_BOOK_WORD_RE = new RegExp(`(?<![A-Za-z0-9])(?:${L4_CANON_BOOKS_PAT})(?![A-Za-z0-9])`, 'gi');
+
+function l4NormAscii(s: string): string {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201f\u2033]/g, '"')
+    .replace(/[\[\]]/g, ' ');
+}
+
+function l4StemWord(w: string): string {
+  let s = w.toLowerCase().replace(/'s$/i, '');
+  if (s.length <= 4) return s;
+  if (s.endsWith('hood') && s.length > 7) s = s.slice(0, -4);
+  else if (s.endsWith('ness') && s.length > 7) s = s.slice(0, -4);
+  else if (s.endsWith('ment') && s.length > 7) s = s.slice(0, -4);
+  else if (s.endsWith('ation') && s.length > 8) s = s.slice(0, -5);
+  else if (s.endsWith('tion') && s.length > 7) s = s.slice(0, -4);
+  else if (s.endsWith('sion') && s.length > 7) s = s.slice(0, -4);
+  else if (s.endsWith('ing') && s.length > 6) s = s.slice(0, -3);
+  else if (s.endsWith('ied') && s.length > 5) s = s.slice(0, -3) + 'y';
+  else if (s.endsWith('ies') && s.length > 5) s = s.slice(0, -3) + 'y';
+  else if (s.endsWith('ed') && s.length > 5) s = s.slice(0, -2);
+  else if (s.endsWith('es') && s.length > 5) s = s.slice(0, -2);
+  else if (s.endsWith('ly') && s.length > 5) s = s.slice(0, -2);
+  else if (s.endsWith('al') && s.length > 5) s = s.slice(0, -2);
+  else if (s.endsWith('s') && !s.endsWith('ss') && s.length > 4) s = s.slice(0, -1);
+  if (s.length > 4 && s.endsWith('e')) s = s.slice(0, -1);
+  s = s.replace(/ceiv$/, 'cep').replace(/cept$/, 'cep');
+  s = s.replace(/([bcdfghjklmnpqrstvwxz])\1$/, '$1');
+  return s;
+}
+
+function l4IsContentToken(tok: string): boolean {
+  const base = tok.replace(/^'+|'+$/g, '').replace(/'s$/, '');
+  return (
+    base.length >= 4 &&
+    !/^\d+$/.test(base) &&
+    !L4_TWO_LAYER_STOPWORDS.has(base) &&
+    !L4_SHORT_FUNC_WORDS.has(base)
+  );
+}
+
+function l4ContentStems(text: string): Set<string> {
+  const clean = l4NormAscii(text).replace(/[^a-z0-9'\s]/g, ' ');
+  const out = new Set<string>();
+  for (const tok of clean.split(/\s+/)) {
+    if (!tok) continue;
+    const base = tok.replace(/^'+|'+$/g, '').replace(/'s$/, '');
+    if (!l4IsContentToken(base)) continue;
+    const st = l4StemWord(base);
+    if (st.length >= 3 && !L4_TWO_LAYER_STOPWORDS.has(st)) out.add(st);
+  }
+  return out;
+}
+
+function l4ExtractQuotes(seg: string): string[] {
+  const s = String(seg || '');
+  return [...s.matchAll(/["\u201c]([^"\u201c\u201d]{3,}?)["\u201d]/g)].map(m => m[1].trim());
+}
+
+function l4ExtractRefs(seg: string): Array<{ book: string; cv: string; key: string }> {
+  const refs: Array<{ book: string; cv: string; key: string }> = [];
+  for (const m of String(seg || '').matchAll(L4_CANON_REF_RE)) {
+    const book = m[1].replace(/\s+/g, ' ').trim().toLowerCase().replace(/^psalm$/, 'psalms');
+    const ch = m[2];
+    const v1 = Number(m[3]);
+    const v2 = m[4] ? Number(m[4]) : v1;
+    const hi = v2 >= v1 && v2 - v1 <= 20 ? v2 : v1;
+    for (let v = v1; v <= hi; v++) {
+      refs.push({ book, cv: `${ch}:${v}`, key: `${book} ${ch}:${v}` });
+    }
+  }
+  return refs;
+}
+
+function l4PhraseTokens(q: string): string[] {
+  return l4NormAscii(q).replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
+}
+
+function l4HasExclusivePhrase(l4Norm: string, quotes: string[], otherQuotesNorm: string): boolean {
+  for (const q of quotes) {
+    const toks = l4PhraseTokens(q);
+    for (let i = 0; i + 2 <= toks.length; i++) {
+      const a = toks[i];
+      const b = toks[i + 1];
+      if (!l4IsContentToken(a) && !l4IsContentToken(b)) continue;
+      if (l4IsContentToken(a) && l4IsContentToken(b)) {
+        const bi = `${a} ${b}`;
+        if (l4Norm.includes(` ${bi} `) && !otherQuotesNorm.includes(` ${bi} `)) return true;
+      } else if (i + 3 <= toks.length) {
+        const c = toks[i + 2];
+        const tri = `${a} ${b} ${c}`;
+        if (l4Norm.includes(` ${tri} `) && !otherQuotesNorm.includes(` ${tri} `)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+export interface L4TwoLayerFootingEvidence {
+  l1: string | null;
+  l2: string[];
+  l3: string[];
+  l2Valid: boolean;
+}
+
+/**
+ * Deterministic, 100% topic-neutral two-lower-layer `[L4]` footing check
+ * (Follow the Precepts Ch. 2; `WALL-15548` Item 1):
+ * verifies that `[L4]` actually draws on `>= 2` distinct shown lower layers among
+ * `[L1]`, `[L2]` (only when shown and valid), and `[L3]`.
+ */
+export function checkL4TwoLayerFooting(
+  l4Text: string,
+  evidence: L4TwoLayerFootingEvidence,
+): { ok: boolean; linkedLayers: Array<'[L1]' | '[L2]' | '[L3]'>; reason: string } {
+  const l4 = String(l4Text || '').trim();
+  if (!l4) {
+    return {
+      ok: false,
+      linkedLayers: [],
+      reason: '[L4] stands on fewer than 2 shown lower layers (linked: none)',
+    };
+  }
+  const l1Seg = String(evidence.l1 || '');
+  const l2Segs = (evidence.l2 || []).filter(seg => Boolean(seg && seg.trim()));
+  const l3Segs = (evidence.l3 || []).filter(seg => Boolean(seg && seg.trim()));
+  const l4Norm =
+    ' ' +
+    l4NormAscii(l4)
+      .replace(/[^a-z0-9':\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim() +
+    ' ';
+  const l4Stems = l4ContentStems(l4);
+
+  const l1Refs = l4ExtractRefs(l1Seg);
+  const l3Refs = l3Segs.flatMap(l4ExtractRefs);
+  const l1RefKeys = new Set(l1Refs.map(r => r.key));
+  const l3RefKeys = new Set(l3Refs.map(r => r.key));
+  const l1Books = new Set(l1Refs.map(r => r.book));
+  const l3Books = new Set(l3Refs.map(r => r.book));
+  const l1Cvs = new Set(l1Refs.map(r => r.cv));
+  const l3Cvs = new Set(l3Refs.map(r => r.cv));
+
+  const l1Quotes = l4ExtractQuotes(l1Seg);
+  const l3Quotes = l3Segs.flatMap(l4ExtractQuotes);
+  const l1QuotesNorm = ' ' + l1Quotes.map(q => l4PhraseTokens(q).join(' ')).join(' | ') + ' ';
+  const l3QuotesNorm = ' ' + l3Quotes.map(q => l4PhraseTokens(q).join(' ')).join(' | ') + ' ';
+  const l1Stems = l4ContentStems(l1Quotes.join(' '));
+  const l3Stems = l4ContentStems(l3Quotes.join(' '));
+  const l1ExclStems = [...l1Stems].filter(st => !l3Stems.has(st));
+  const l3ExclStems = [...l3Stems].filter(st => !l1Stems.has(st));
+
+  const l4Refs = l4ExtractRefs(l4);
+  const l4RefKeys = new Set(l4Refs.map(r => r.key));
+
+  const bookMentioned = (book: string): boolean => {
+    const pat = book.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/s$/, 's?');
+    return new RegExp(`(?<![a-z0-9])${pat}(?![a-z0-9])`).test(l4Norm);
+  };
+
+  const linkedLayers: Array<'[L1]' | '[L2]' | '[L3]'> = [];
+
+  // 1. `[L1]` link: exact ref, unique Ch:V, book name absent from `[L3]`, exclusive quoted phrase,
+  //    or >= 2 distinct content stems exclusive to `[L1]`.
+  let l1Linked = false;
+  if (l1Seg.trim()) {
+    if ([...l1RefKeys].some(k => l4RefKeys.has(k))) l1Linked = true;
+    else if ([...l1Cvs].some(cv => !l3Cvs.has(cv) && new RegExp(`(?<!\\d)${cv}(?!\\d)`).test(l4Norm))) l1Linked = true;
+    else if ([...l1Books].some(b => !l3Books.has(b) && bookMentioned(b))) l1Linked = true;
+    else if (l4HasExclusivePhrase(l4Norm, l1Quotes, l3QuotesNorm)) l1Linked = true;
+    else {
+      const l1Hits = l1ExclStems.filter(st => l4Stems.has(st));
+      if (l1Hits.length >= 2) l1Linked = true;
+    }
+  }
+  if (l1Linked) linkedLayers.push('[L1]');
+
+  // 2. `[L2]` link (ONLY when shown & valid!): Strong's number, normalized original-language
+  //    headword/transliteration, or distinctive gloss content word exclusive to `[L2]`.
+  let l2Linked = false;
+  if (evidence.l2Valid && l2Segs.length > 0) {
+    const l2All = l2Segs.join(' ; ');
+    const strongs = [...new Set((l2All.match(/\b[GH]\d{1,5}\b/gi) || []).map(x => x.toUpperCase()))];
+    if (strongs.some(sn => new RegExp(`\\b${sn}\\b`, 'i').test(l4))) {
+      l2Linked = true;
+    }
+    if (!l2Linked) {
+      const headwords = new Set<string>();
+      for (const part of l2All.split(/[;|]/)) {
+        const cleaned = l4NormAscii(part).replace(L4_CANON_REF_RE, ' ');
+        for (const m of cleaned.matchAll(/(?:^|[;,(\s])([a-z]{2,20})\s*\(\s*[gh]\d{1,5}\b/gi)) {
+          const w = m[1];
+          if (!L4_TWO_LAYER_STOPWORDS.has(w) && !L4_SHORT_FUNC_WORDS.has(w)) headwords.add(w);
+        }
+        for (const m of cleaned.matchAll(/\b[gh]\d{1,5}\s+([a-z]{2,20})\b/gi)) {
+          const w = m[1];
+          if (!L4_TWO_LAYER_STOPWORDS.has(w) && !L4_SHORT_FUNC_WORDS.has(w)) headwords.add(w);
+        }
+        for (const m of cleaned.matchAll(/(?:^|;\s*)([a-z]{3,20})(?=\s*[,:(])/g)) {
+          const w = m[1];
+          if (!L4_TWO_LAYER_STOPWORDS.has(w) && !L4_SHORT_FUNC_WORDS.has(w)) headwords.add(w);
+        }
+      }
+      for (const hw of headwords) {
+        if (new RegExp(`(?<![a-z0-9])${hw}(?![a-z0-9])`).test(l4Norm)) {
+          l2Linked = true;
+          break;
+        }
+      }
+    }
+    if (!l2Linked) {
+      // Strip canonical refs and book names from `[L2]` before extracting gloss stems so a book
+      // mention inside `[L2]` prose can never falsely credit `[L2]`.
+      const l2GlossOnly = l2All.replace(L4_CANON_REF_RE, ' ').replace(L4_CANON_BOOK_WORD_RE, ' ');
+      const l2Stems = l4ContentStems(l2GlossOnly);
+      const l2Excl = [...l2Stems].filter(st => !l1Stems.has(st) && !l3Stems.has(st));
+      if (l2Excl.some(st => l4Stems.has(st))) {
+        l2Linked = true;
+      }
+    }
+  }
+  if (l2Linked) linkedLayers.push('[L2]');
+
+  // 3. `[L3]` link: exact ref, unique Ch:V, book name absent from `[L1]`, exclusive quoted phrase,
+  //    or >= 2 distinct content stems exclusive to `[L3]` (>= 1 when `[L3]` has <= 4 exclusive stems).
+  let l3Linked = false;
+  if (l3Segs.length > 0) {
+    if ([...l3RefKeys].some(k => l4RefKeys.has(k))) l3Linked = true;
+    else if ([...l3Cvs].some(cv => !l1Cvs.has(cv) && new RegExp(`(?<!\\d)${cv}(?!\\d)`).test(l4Norm))) l3Linked = true;
+    else if ([...l3Books].some(b => !l1Books.has(b) && bookMentioned(b))) l3Linked = true;
+    else if (l4HasExclusivePhrase(l4Norm, l3Quotes, l1QuotesNorm)) l3Linked = true;
+    else {
+      const l3Hits = l3ExclStems.filter(st => l4Stems.has(st));
+      const needL3 = l3ExclStems.length <= 4 ? 1 : 2;
+      if (l3Hits.length >= needL3) l3Linked = true;
+    }
+  }
+  if (l3Linked) linkedLayers.push('[L3]');
+
+  if (linkedLayers.length >= 2) {
+    return { ok: true, linkedLayers, reason: '' };
+  }
+  return {
+    ok: false,
+    linkedLayers,
+    reason: `[L4] stands on fewer than 2 shown lower layers (linked: ${linkedLayers.length ? linkedLayers.join('+') : 'none'})`,
+  };
+}
 
 /**
  * Shared `[L4]` substance check (`WALL-15510` 3.2 item 2, Commitments 3/8/13):
@@ -2312,6 +2648,30 @@ export function isAdverseJudgeRewriteLine(line: string): boolean {
   return false;
 }
 
+/**
+ * Identifies ANY substantive judge grade or standing rewrite line in EITHER direction
+ * (Defender OR Challenger: `DEFENDER WINS`, `CHALLENGER WINS`, `UNDERDETERMINED`, `STANDS`,
+ * `HOLDS`, `MEETS`, `MISSES`, `FAILS`, `CONCEDED LINKS: 0`, `SELF-SUPPORTED`, `PROP-DEPENDENT`,
+ * `COLLAPSED`, etc.) that MUST carry substantive four-layer proof across Send-Back, Cure,
+ * Gate, and SCK624 (`WALL-15548` Item 5; Operator `15:53 CST` symmetrical four-layer lock).
+ */
+export function isSubstantiveJudgeRewriteLine(line: string): boolean {
+  if (isAdverseJudgeRewriteLine(line)) return true;
+  const clean = String(line || '')
+    .replace(/[*_`]+/g, '')
+    .replace(/^\s*(?:[-\u2022>]\s*|\d+[.)]\s+)/, '')
+    .trim();
+  if (!clean || /^(?:RETRACTED|WITHDRAWN)\b/i.test(clean)) return false;
+  if (/^D\d+\s+vs\.?\s+C\d+(?:\s*\([^)]*\))?[^:\n]*:\s*(?:UNDERDETERMINED|SPLIT|STANDS|HOLDS)\b/i.test(clean)) return true;
+  if (/^ANSWER\s+CHECK\s*:[\s\S]*?(?:--|\u2014|\u2013)\s*MEETS\b/i.test(clean)) return true;
+  if (/^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:\s*(?:0\b|NONE\b|\d+\b)/i.test(clean)) return true;
+  if (/^KEYSTONE\s*:\s*D\d+\b(?:\s*\([^)]*\))?\s*(?:--|\u2014|\u2013|-|:)?\s*(?:STANDS|HOLDS)\b/i.test(clean)) return true;
+  if (/^RESULT\s*:\s*(?:\([^)]*\)\s*)?(?:DEFENDER\s+WINS|HELD)\b/i.test(clean)) return true;
+  if (/^(?:DEFENSE|CHALLENGE(?:R)?)\s+STANDING\s*:\s*SELF-SUPPORTED\b/i.test(clean)) return true;
+  if (/^WHICH\s+HOLDS\s*:\s*(?:UNDERDETERMINED|NEITHER|SPLIT)\b/i.test(clean)) return true;
+  return false;
+}
+
 function extractLayL4Text(line: string): string {
   const s = String(line || '');
   const dec = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
@@ -2329,6 +2689,19 @@ function layL4Ok(line: string): { ok: boolean; why?: string } {
   const exhibitedCount = new Set([...l1Refs, ...l3Refs]).size;
   const sub = checkSubstantiveL4Inference(l4Text, exhibitedCount);
   if (!sub.ok) return { ok: false, why: sub.reason };
+  // Wave AE v3 (`WALL-15548` Item 1): verify `[L4]` actually draws on >= 2 shown lower layers
+  // when `[L1]` and `[L3]` segments are present on the line.
+  const parsed = parseFourLayerWhy(s);
+  const l4Combined = parsed.l4Blocks && parsed.l4Blocks.length > 0 ? parsed.l4Blocks.join(' ') : l4Text;
+  if (parsed.l1 && parsed.l3.length > 0) {
+    const twoLayer = checkL4TwoLayerFooting(l4Combined, {
+      l1: parsed.l1,
+      l2: parsed.l2,
+      l3: parsed.l3,
+      l2Valid: parsed.l2.length > 0 && layCheckL2(s).ok,
+    });
+    if (!twoLayer.ok) return { ok: false, why: twoLayer.reason };
+  }
   // Commitment 13: when `-- FROM:` cites specific verse refs, verify each stands in [L1] or [L3] on the line.
   const fromM = s.match(/--\s*FROM\s*:\s*([\s\S]*?)(?:\s*--\s*(?:MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
   if (fromM) {

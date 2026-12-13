@@ -527,7 +527,7 @@ async function main(): Promise<void> {
     };
     const sbReplySilent = 'No matching SENDBACK S1 line in this reply.';
     const gateReplyCures =
-      'GATE: G1 || CHANGE TO: ANSWER CHECK: Luke 1:34 -- [CR4] -- MEANS: "Mary knows not a man" -- ANSWER: "Joseph is named" -- MEETS -- answers the verb directly. || corrected grading';
+      'GATE: G1 || CHANGE TO: ANSWER CHECK: Luke 1:34 -- [CR4] -- MEANS: "Mary knows not a man" -- ANSWER: "Joseph is named" -- MEETS -- [L1] Luke 1:34 "seeing I know not a man" | [L2] ginosko (G1097) | [L3] Luke 2:48 "thy father and I have sought thee sorrowing" | [L4] Because Luke 1:34 states her present condition while Luke 2:48 names Joseph as father, the answer engages the verb directly. || corrected grading';
     const rCured = runRereadAndGate(
       makeOutcome({ raw_text: tOrig }),
       [sbItem],

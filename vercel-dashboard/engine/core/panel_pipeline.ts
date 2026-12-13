@@ -80,11 +80,12 @@ import {
 import {
   applyCureReplyEdits,
   auditPostRecomputeContradictions,
+  checkL4TwoLayerFooting,
   checkStandingCountSync,
   checkSubstantiveL4Inference,
   expectedStandingForCount,
   extractCountedPremiseNumsFromLine,
-  isAdverseJudgeRewriteLine,
+  isSubstantiveJudgeRewriteLine,
   parsePremiseToLinkMap,
   runDeterministicCureAudit,
   runRechk2024,
@@ -564,15 +565,20 @@ export function runCureEvaluate(
       }
       if (effectiveResp) {
         const changeM = effectiveResp.match(/\bCHANGE\s+TO\s*:\s*([\s\S]+)$/i);
+        const kChangeM = effectiveResp.match(
+          /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*\s*K-[A-Z0-9-]+(?:\s*\([^)]*\))?\s*:\s*CHANGE(?:\s+TO)?\s*(?:--|:|\|\||\u2014|\u2013)\s*([\s\S]+)$/i,
+        );
         const strippedPrefix = effectiveResp
           .replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*\s*/i, '')
           .replace(/^(?:ITEM|SENDBACK)\s*#?\s*\d+\s*(?:\([^)]*\))?\s*(?::|\|\||--)?\s*/i, '')
-          .replace(/^(?:RESTATED|CORRECTED|REVISED|CURED)(?:\s*\([^)]*\))?\s*(?::|\|\||--)?\s*/i, '')
-          .replace(/^CHANGE\s+TO\s*:\s*/i, '')
+          .replace(/^K-[A-Z0-9-]+(?:\s*\([^)]*\))?\s*(?::|\|\||--)?\s*/i, '')
+          .replace(/^(?:CHANGE(?:\s+TO)?|RESTATED|CORRECTED|REVISED|CURED)(?:\s*\([^)]*\))?\s*(?::|\|\||--|\u2014|\u2013)?\s*/i, '')
           .trim();
-        const candLine = changeM ? changeM[1].trim() : strippedPrefix;
+        const candLine = changeM ? changeM[1].trim() : kChangeM ? kChangeM[1].trim() : strippedPrefix;
         const isRetraction = /^\s*(?:RETRACTED|WITHDRAWN)\b/i.test(candLine);
-        if (!isRetraction && isAdverseJudgeRewriteLine(candLine)) {
+        const ruleUp = String(it.rule || '').toUpperCase();
+        const isPureFormatTallyRule = ruleUp === 'K-TALLY' || ruleUp === 'K-F';
+        if (!isRetraction && !isPureFormatTallyRule && isSubstantiveJudgeRewriteLine(candLine)) {
           const fl = checkEnforcerFourLayerSubstance(
             candLine,
             'E-LAY',
@@ -583,7 +589,7 @@ export function runCureEvaluate(
           if (!fl.ok) {
             if (status === 'CURED') {
               status = 'UNCURED';
-              why = `adverse Cure rewrite lacks substantive four-layer proof (E-4L): ${fl.reason}`;
+              why = `Cure rewrite lacks substantive four-layer proof (E-4L): ${fl.reason}`;
             }
             rejectedByE4l = true;
             e4lMatchedRawLine = effectiveResp;
@@ -1351,8 +1357,10 @@ export function checkEnforcerFourLayerSubstance(
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(opts?.flaggedLine || ''))) ||
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l1 || ''))) ||
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l4 || '')));
+  let l2Valid = false;
   if (nonEmptyL2.length > 0) {
-    if (!nonEmptyL2.some(seg => e4lCheckL2Segment(seg, rt))) {
+    l2Valid = nonEmptyL2.some(seg => e4lCheckL2Segment(seg, rt));
+    if (!l2Valid) {
       missing.push('[L2] cites no Strongs number or lexical term standing in the record');
     }
   } else if (wordAtIssue) {
@@ -1363,6 +1371,7 @@ export function checkEnforcerFourLayerSubstance(
   // standing in that named verse & the record (WALL-15010 G2/G3, WALL-15016 V1/V2)
   const nonEmptyL3 = layers.l3.filter(seg => Boolean(seg && seg.trim()));
   const matchedL3Keys = new Set<string>();
+  const verifiedL3Segs: string[] = [];
   if (nonEmptyL3.length === 0) {
     missing.push('[L3] absent (single-verse override prohibited)');
   } else {
@@ -1381,8 +1390,9 @@ export function checkEnforcerFourLayerSubstance(
       const qChk = e4lQuotesMatchNamedVerse(qs, distinctInRec, rtFold, kjvMap);
       if (qChk.ok) {
         l3Ok = true;
+        verifiedL3Segs.push(seg);
         for (const r of distinctInRec) matchedL3Keys.add(r.key);
-        break;
+        continue;
       }
       if (qChk.mismatchNamedVerse) l3MismatchNamedVerse = true;
       if (qChk.missingFromKjvMap) l3MissingFromKjvMap = true;
@@ -1397,10 +1407,35 @@ export function checkEnforcerFourLayerSubstance(
   }
 
   // [L4]: substantive forward inference (rejects bar-restating prose; preserves lawful Ruling 421 absence form)
+  // plus Wave AE v3 (`WALL-15548` Item 1, Follow the Precepts Ch. 2): `[L4]` must actually stand on
+  // `>= 2` distinct shown lower layers among `[L1]`, `[L2]` (when shown & valid), and `[L3]`.
   const exhibitedCount = l1Keys.size + matchedL3Keys.size;
-  const l4Sub = checkSubstantiveL4Inference(String(layers.l4 || ''), exhibitedCount);
+  const l4Primary = String(layers.l4 || '');
+  const l4Sub = checkSubstantiveL4Inference(l4Primary, exhibitedCount);
   if (!l4Sub.ok) {
     missing.push(l4Sub.reason);
+  } else {
+    const l4Blocks = layers.l4Blocks && layers.l4Blocks.length > 0 ? layers.l4Blocks : [l4Primary];
+    const barFailOther = l4Blocks.find(
+      blk => blk !== l4Primary && !checkSubstantiveL4Inference(blk, exhibitedCount).ok,
+    );
+    if (barFailOther) {
+      missing.push(checkSubstantiveL4Inference(barFailOther, exhibitedCount).reason);
+    } else if (
+      String(_rule || '').toUpperCase() !== 'E-TALLY' &&
+      l1Keys.size > 0 &&
+      verifiedL3Segs.length > 0
+    ) {
+      const twoLayer = checkL4TwoLayerFooting(l4Blocks.join(' '), {
+        l1: layers.l1,
+        l2: nonEmptyL2,
+        l3: verifiedL3Segs,
+        l2Valid,
+      });
+      if (!twoLayer.ok) {
+        missing.push(twoLayer.reason);
+      }
+    }
   }
 
   if (!missing.length) return { ok: true, exempt: false, missing, reason: '' };
@@ -4893,13 +4928,13 @@ export function runRereadAndGate(
           });
           continue;
         }
-        // Wave AC v3 (`WALL-15510/15514`): EVERY adverse Send-Back `CHANGE TO` rewrite MUST carry
-        // substantive four-layer proof before mutating `T1`.
+        // Wave AE v3 (`WALL-15548` Item 5): EVERY substantive Send-Back `CHANGE TO` rewrite in
+        // EITHER direction (Defender or Challenger) MUST carry substantive four-layer proof before mutating `T1`.
         if (
           sbFourLayerCheck &&
           String(it.rule || '').toUpperCase() !== 'E-TALLY' &&
           String(it.rule || '').toUpperCase() !== 'E-LAY' &&
-          isAdverseJudgeRewriteLine(ans.to)
+          isSubstantiveJudgeRewriteLine(ans.to)
         ) {
           const fl = sbFourLayerCheck(
             [ans.to, ans.why].filter(Boolean).join(' | '),
@@ -4907,7 +4942,7 @@ export function runRereadAndGate(
             it.line,
           );
           if (!fl.ok) {
-            const flWhy = `adverse Send-Back CHANGE TO lacks substantive four-layer proof (E-4L): ${fl.reason}`;
+            const flWhy = `Send-Back CHANGE TO lacks substantive four-layer proof (E-4L): ${fl.reason}`;
             notAppliedCandidates.push({
               kind: 'NOT APPLIED',
               sid: it.sid,

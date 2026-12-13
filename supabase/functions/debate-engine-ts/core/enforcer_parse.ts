@@ -275,6 +275,8 @@ export interface FourLayerWhy {
   l3: string[];
   /** Text after the first `[L4]` tag, separators trimmed. */
   l4: string | null;
+  /** All parsed `[L4]` blocks (including both leading `DECIDES [L4]` and trailing `[L4]` when both exist). */
+  l4Blocks?: string[];
 }
 
 /**
@@ -312,7 +314,7 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
     allHits.push({ n: Number(m[1]), start: m.index, end: m.index + m[0].length });
   }
   const structuralBeforeRe = /(?:^|[\r\n|;:]|--|\u2014|\u2013|\bDECIDES|\bFROM\s*:?|\bGROUND\s*:?)\s*$/i;
-  const clauseCommaBeforeRe = /(?:,\s*(?:and\s+)?|\b(?:support|supports|supporting|ground|grounds|grounding)\s+)$/i;
+  const clauseCommaBeforeRe = /(?:,\s*(?:and\s+)?|[.?!]["'\u201d\u2019\)]*\s+|\b(?:support|supports|supporting|ground|grounds|grounding)\s+)$/i;
   const bookRefHeadRe = /^(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+/;
   const quotedSoonRe = /^[^|\r\n]{0,80}["\u201c][^"\u201c\u201d]{3,}["\u201d]/;
   const isBlockLayerTag = (h: { n: number; start: number; end: number }): boolean => {
@@ -332,13 +334,26 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
   const hits = allHits.filter(isBlockLayerTag);
   const hasQuotedSpan = (seg: string): boolean =>
     /["\u201c][^"\u201c\u201d]{3,}["\u201d]/.test(seg);
+  // Wave AE v3 (`BUG-TS26-1`, `WALL-15548` Item 4): terminate `[L1]`, `[L2]`, and `[L3]` at BOTH
+  // Commitment 13 structured field delimiters (`-- MEETS:`, `-- WHY IT FAILS:`, `-- MEANS:`,
+  // `-- ANSWER:`, `-- POINT:`, `-- GROUND:`, `-- FROM:`, `-- DECIDES`, or `||`) AND single pipe
+  // `|` (the engine `[ans.to, ans.why].join(' | ')` joiner) so debater prose quotes inside
+  // `-- MEETS:` or post-pipe `ans.why` never bleed into `[L1]`/`[L2]`/`[L3]` verification.
+  // Negative lookbehind `(?<!:)` preserves Strong's `:--` gloss delimiters.
+  const c13FieldStopRe =
+    /(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*(?:MEETS|WHY\s+IT\s+FAILS|MEANS|ANSWER|POINT|GROUND|FROM)\s*:|(?<!:)\s+(?:--|\u2014|\u2013)\s*DECIDES\b|\|\|)/i;
   let leadingL4: string | null = null;
+  const l4Blocks: string[] = [];
   for (let i = 0; i < hits.length; i++) {
     const h = hits[i];
     let stop = i + 1 < hits.length ? hits[i + 1].start : s.length;
-    if (h.n === 1) {
+    if (h.n === 1 || h.n === 2 || h.n === 3) {
       const pipeIdx = s.indexOf('|', h.end);
       if (pipeIdx !== -1 && pipeIdx < stop) stop = pipeIdx;
+      const fieldMatch = c13FieldStopRe.exec(s.slice(h.end, stop));
+      if (fieldMatch && h.end + fieldMatch.index < stop) {
+        stop = h.end + fieldMatch.index;
+      }
     }
     const rawSeg = s.slice(h.end, stop);
     const seg = (h.n === 4
@@ -357,6 +372,7 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
     } else if (h.n === 3) {
       out.l3.push(seg);
     } else if (h.n === 4) {
+      l4Blocks.push(seg);
       const hasLaterEvidence =
         out.l1 === null && hits.slice(i + 1).some(x => x.n === 1 || x.n === 2 || x.n === 3);
       if (hasLaterEvidence) {
@@ -368,6 +384,9 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
   }
   if (out.l4 === null && leadingL4 !== null) {
     out.l4 = leadingL4;
+  }
+  if (l4Blocks.length > 0) {
+    out.l4Blocks = l4Blocks;
   }
   return out;
 }

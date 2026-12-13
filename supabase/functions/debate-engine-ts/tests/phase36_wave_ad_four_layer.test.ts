@@ -61,8 +61,8 @@ async function main(): Promise<void> {
   console.log('=== Phase 36: Wave AD v1 (v0.40.0) Four-Layer Run 25 Regression Suite ===');
 
   // 1. Version and Run 25 fixture integrity
-  await runTest('1. SERVICE_VERSION is 0.40.0 and Run 25 verbatim fixture holds all 17 rows', () => {
-    assert(SERVICE_VERSION === '0.40.0', `Expected SERVICE_VERSION=0.40.0, got ${SERVICE_VERSION}`);
+  await runTest('1. SERVICE_VERSION is >= 0.40.0 and Run 25 verbatim fixture holds all 17 rows', () => {
+    assert(/^0\.(?:4\d+|[5-9]\d+)\.\d+$/.test(SERVICE_VERSION), `Expected SERVICE_VERSION >= 0.40.0, got ${SERVICE_VERSION}`);
     assert(fixture.run_token === 'ODV1-mxl72qi6-iv19ftju', `Unexpected run_token ${fixture.run_token}`);
     const requiredIds = [
       82521, 82530, 82633, 82634, 82636, 82720, 82731,

@@ -1,0 +1,528 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { SERVICE_VERSION } from '../core/contracts.ts';
+import { parseFourLayerWhy } from '../core/enforcer_parse.ts';
+import { gateEvaluateReply, type GateItemSpec } from '../core/gate.ts';
+import {
+  checkL4TwoLayerFooting,
+  checkSubstantiveL4Inference,
+  isSubstantiveJudgeRewriteLine,
+} from '../core/panel_cure_audit.ts';
+import {
+  checkEnforcerFourLayerSubstance,
+  runCureEvaluate,
+  runRereadAndGate,
+} from '../core/panel_pipeline.ts';
+import { parseSendBackReply, type SendBackItemSpec } from '../core/sendback.ts';
+import type { JudgeSeatOutcome } from '../orchestrator/types.ts';
+import {
+  buildGateUserPrompt,
+  buildPanelCureUserPrompt,
+  buildSendBackUserPrompt,
+} from '../prompts/panel_prompts.ts';
+
+function assert(cond: unknown, msg: string): void {
+  if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
+}
+
+interface StoredEnfRow {
+  id: number;
+  debate_id: string;
+  run_token: string;
+  seat: string;
+  seat_role: string;
+  kind: string;
+  rule: string;
+  item: string;
+  flagged_line: string | null;
+  prompt_sent: string | null;
+  full_reply: string | null;
+  response_line: string | null;
+  cure_status: string | null;
+  cure_reason: string | null;
+}
+
+interface RunFixture {
+  run_token: string;
+  rows: StoredEnfRow[];
+  kjvMap: Record<string, string>;
+  rounds: Record<'CR1' | 'CR2' | 'CR3' | 'CR4' | 'DR1' | 'DR2' | 'DR3' | 'DR4', string>;
+}
+
+const __dir = dirname(fileURLToPath(import.meta.url));
+const fix24 = JSON.parse(readFileSync(join(__dir, 'fixtures', 'run24_e4l_rows.json'), 'utf8')) as RunFixture;
+const fix25 = JSON.parse(readFileSync(join(__dir, 'fixtures', 'run25_e4l_rows.json'), 'utf8')) as RunFixture;
+const fix26 = JSON.parse(readFileSync(join(__dir, 'fixtures', 'run26_e4l_rows.json'), 'utf8')) as RunFixture;
+const wall15548 = JSON.parse(
+  readFileSync(join(__dir, 'fixtures', 'wall15548_replay_rows.json'), 'utf8'),
+) as { description: string; rows: StoredEnfRow[] };
+
+const kjv24 = new Map<string, string>(Object.entries(fix24.kjvMap));
+const rt24 = Object.values(fix24.rounds).join('\n\n');
+const kjv25 = new Map<string, string>(Object.entries(fix25.kjvMap));
+const rt25 = Object.values(fix25.rounds).join('\n\n');
+const kjv26 = new Map<string, string>(Object.entries(fix26.kjvMap));
+const rt26 = Object.values(fix26.rounds).join('\n\n');
+
+function getWallRow(id: number): StoredEnfRow {
+  const r = wall15548.rows.find(x => x.id === id);
+  assert(r, `Missing wall15548_replay_rows.json row ${id}`);
+  return r!;
+}
+
+function getRun26Row(id: number): StoredEnfRow {
+  const r = fix26.rows.find(x => x.id === id) || wall15548.rows.find(x => x.id === id);
+  assert(r, `Missing Run 26 row ${id}`);
+  return r!;
+}
+
+function extractWhyFromResponseLine(resp: string): string {
+  const m = resp.match(/--\s*(?:DISAGREE|AGREE)\s*(?:--\s*RIGHT\s*:\s*[^-]+)?--\s*([\s\S]+)$/i);
+  return m ? m[1].trim() : resp.trim();
+}
+
+function extractPayloadAfterHeld(cureReason: string): string {
+  return String(cureReason || '').replace(/^[\s\S]*--\s*(?=\[L1\])/, '').trim();
+}
+
+async function main(): Promise<void> {
+  let passed = 0;
+  const runTest = async (name: string, fn: () => Promise<void> | void) => {
+    await fn();
+    passed++;
+    console.log(`  PASS: ${name}`);
+  };
+
+  console.log('=== Phase 37: Wave AE v3 (v0.41.0) WALL-15548 Five-Item Four-Layer Suite ===');
+
+  // 1. Version & fixture integrity
+  await runTest('1. SERVICE_VERSION is 0.41.0 and wall15548_replay_rows.json holds all 33 verbatim rows', () => {
+    assert(SERVICE_VERSION === '0.41.0', `Expected SERVICE_VERSION=0.41.0, got ${SERVICE_VERSION}`);
+    assert(wall15548.rows.length === 33, `Expected 33 verbatim WALL-15548/15549 rows, got ${wall15548.rows.length}`);
+    const required = [
+      82342, 82343, 82344, 82345, 82352, 82434, 82435, 82436, 82437, 82439, 82440, 82444,
+      82633, 82634, 82636, 82678, 82680, 82681, 82688, 82731,
+      82885, 82946, 82947, 82949, 82956, 82960, 83044, 83103, 83165, 83171, 83175, 83179, 83183,
+    ];
+    for (const id of required) getWallRow(id);
+  });
+
+  // 2. Item 4 (BUG-TS26-1): parseFourLayerWhy terminates [L1]/[L2]/[L3] at C13 field delimiters & single pipe |
+  await runTest('2. Item 4 (BUG-TS26-1): qwen4max 83171 (S1) & 83175 (Gate G1) PASS while 83148/83182/83183 HOLD', () => {
+    // 2a. Verbatim Run 26 qwen4max 83165 S1 (was 83171 UNCURED due to -- MEETS: bleed into [L3])
+    const qSb = parseSendBackReply(getWallRow(83165).full_reply || '');
+    assert(qSb.S1 && qSb.S1.ans === 'CHANGE', 'Expected qwen4max 83165 S1 CHANGE');
+    const s1Comb = [qSb.S1.to, qSb.S1.why].filter(Boolean).join(' | ');
+    const pS1 = parseFourLayerWhy(s1Comb);
+    assert(pS1.l3.length >= 1, 'Expected [L3] parsed on 83165 S1');
+    assert(!/--\s*MEETS\s*:/i.test(pS1.l3[0]), `Expected [L3] to stop before -- MEETS:, got: ${pS1.l3[0]}`);
+    assert(!pS1.l3.some(seg => seg.includes('The timing sense')), 'Expected [L3] to stop at engine pipe joiner |');
+    const chkS1 = checkEnforcerFourLayerSubstance(s1Comb, 'E-HOLD', rt26, kjv26, {
+      verdict: 'CHANGE',
+      flaggedLine: getWallRow(83171).flagged_line || '',
+    });
+    console.log(`    REPLAY Run 26 RIGHT 83171 (83165 S1): ${chkS1.ok ? 'PASS' : 'HOLD'} -- ${chkS1.reason}`);
+    assert(chkS1.ok, `Expected qwen4max 83165/83171 S1 to PASS E-4L, got: ${chkS1.reason}`);
+
+    // 2b. Verbatim Run 26 qwen4max 83175 Gate G1 (direct eviction cause!) -> MUST PASS E-4L AND CURE in gateEvaluateReply!
+    const r83175 = getWallRow(83175);
+    const gateItem: GateItemSpec = {
+      gid: 'G1',
+      kind: 'NOT APPLIED',
+      src: 'E-APPLY S1',
+      key: 'E-APPLY|S1',
+      lines: [r83175.flagged_line!],
+      live: true,
+      four_layer_ok: true,
+    };
+    const evalGate = gateEvaluateReply(
+      r83175.flagged_line!,
+      [gateItem],
+      r83175.full_reply || '',
+      fix26.rounds,
+      [],
+      kjv26,
+      (txt, rule, fl) =>
+        checkEnforcerFourLayerSubstance(txt, rule, rt26, kjv26, {
+          verdict: 'CHANGE',
+          flaggedLine: fl,
+        }),
+    );
+    const g1Res = evalGate.res.find(x => x.gid === 'G1');
+    console.log(`    REPLAY Run 26 RIGHT 83175 (Gate G1): cured=${g1Res?.cured} -- ${g1Res?.why}`);
+    assert(g1Res?.cured === true, `Expected qwen4max 83175 Gate G1 to CURE, got: ${g1Res?.why}`);
+
+    // 2c. Strong's :-- inside [L2] preserved; single pipe | stops [L1], [L2], and [L3]
+    const strongsLex =
+      '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost" | ' +
+      '[L2] ek (G1537): a primary preposition denoting origin:--from, out of | ' +
+      '[L3] Romans 1:3 "made of the seed of David according to the flesh" -- MEETS: [DR3] "debater quote" | trailing note without tag';
+    const pLex = parseFourLayerWhy(strongsLex);
+    assert(pLex.l2.length === 1 && pLex.l2[0].includes(':--from, out of'), `Expected Strong's :-- preserved in [L2], got: ${JSON.stringify(pLex.l2)}`);
+    assert(pLex.l3.length === 1 && !pLex.l3[0].includes('debater quote') && !pLex.l3[0].includes('trailing note'), `Expected [L3] stopped cleanly, got: ${JSON.stringify(pLex.l3)}`);
+
+    // 2d. Genuine Run 26 E-4L catches 83148, 83182, 83183 MUST still HOLD fail-closed
+    const r83148 = getRun26Row(83148);
+    const chk83148 = checkEnforcerFourLayerSubstance(
+      extractWhyFromResponseLine(r83148.response_line || ''),
+      'E-TALLY',
+      rt26,
+      kjv26,
+      { verdict: 'AGREE', flaggedLine: r83148.flagged_line || '' },
+    );
+    assert(!chk83148.ok && chk83148.missing.some(m => /\[L3\] quoted words do not stand in the named KJV verse/i.test(m)), `Expected 83148 to HOLD, got: ${chk83148.reason}`);
+
+    const r83182 = getRun26Row(83182);
+    const chk83182 = checkEnforcerFourLayerSubstance(
+      extractWhyFromResponseLine(r83182.response_line || ''),
+      'E-SCK',
+      rt26,
+      kjv26,
+      { verdict: 'DISAGREE', flaggedLine: r83182.flagged_line || '' },
+    );
+    assert(!chk83182.ok && chk83182.missing.some(m => /\[L1\] quoted words do not stand in the named KJV verse/i.test(m)), `Expected 83182 to HOLD, got: ${chk83182.reason}`);
+  });
+
+  // 3. Items 1, 2, 3: FULL WALL-15548 + WALL-15549 Enforcer/K-SU Replay Table across Runs 24 (12), 25 (8), 26 (8)
+  await runTest('3. Items 1-3: ALL 28 wrong Enforcer/K-SU rows across Run 24 (12), Run 25 (8), and Run 26 (8) HOLD', () => {
+    const run24WrongIds = [82342, 82343, 82344, 82345, 82352, 82434, 82435, 82436, 82437, 82439, 82440, 82444];
+    for (const id of run24WrongIds) {
+      const r = getWallRow(id);
+      const res = checkEnforcerFourLayerSubstance(
+        extractWhyFromResponseLine(r.response_line || ''),
+        r.rule,
+        rt24,
+        kjv24,
+        { verdict: 'DISAGREE', flaggedLine: r.flagged_line || '' },
+      );
+      console.log(`    REPLAY Run 24 WRONG ${id} (${r.rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
+      assert(!res.ok, `Expected Run 24 WALL-15548 row ${id} to HOLD`);
+    }
+
+    const run25WrongIds = [82633, 82634, 82636, 82678, 82680, 82681, 82688, 82731];
+    for (const id of run25WrongIds) {
+      const r = getWallRow(id);
+      const res = checkEnforcerFourLayerSubstance(
+        extractWhyFromResponseLine(r.response_line || ''),
+        r.rule,
+        rt25,
+        kjv25,
+        { verdict: 'DISAGREE', flaggedLine: r.flagged_line || '' },
+      );
+      console.log(`    REPLAY Run 25 WRONG ${id} (${r.rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
+      assert(!res.ok, `Expected Run 25 WALL-15548 row ${id} to HOLD`);
+    }
+
+    const run26WrongIds = [82885, 82886, 82946, 82947, 82949, 83044, 83103];
+    for (const id of run26WrongIds) {
+      const r = getRun26Row(id);
+      const res = checkEnforcerFourLayerSubstance(
+        extractWhyFromResponseLine(r.response_line || ''),
+        r.rule,
+        rt26,
+        kjv26,
+        { verdict: 'DISAGREE', flaggedLine: r.flagged_line || '' },
+      );
+      console.log(`    REPLAY Run 26 WRONG ${id} (${r.rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
+      assert(!res.ok, `Expected Run 26 WALL-15548/15549 row ${id} to HOLD`);
+    }
+
+    // Explicit Item 1 assertion on 82946, 82949, 82678, 82680: each MUST report fewer than 2 shown lower layers
+    for (const [id, rt, kjv] of [
+      [82946, rt26, kjv26],
+      [82949, rt26, kjv26],
+      [82678, rt25, kjv25],
+      [82680, rt25, kjv25],
+    ] as const) {
+      const r = getWallRow(id);
+      const parsed = parseFourLayerWhy(extractWhyFromResponseLine(r.response_line || ''));
+      const twoLayer = checkL4TwoLayerFooting(String(parsed.l4 || ''), {
+        l1: parsed.l1,
+        l2: parsed.l2,
+        l3: parsed.l3,
+        l2Valid: parsed.l2.length > 0,
+      });
+      assert(!twoLayer.ok && twoLayer.linkedLayers.length < 2, `Expected Item 1 <2 layers on ${id}, got ${JSON.stringify(twoLayer)}`);
+    }
+  });
+
+  // 4. Items 2 & 3: REAL Cure pipeline (`runCureEvaluate`) rejects verbatim Run 26 K-SU rows 82956 & 82960
+  await runTest('4. Items 2 & 3 (Cure pipeline): Run 26 K-SU 82956 & 82960 fail E-4L (UNCURED) and NEVER mutate judgment', () => {
+    const r82956 = getWallRow(82956);
+    const r82960 = getWallRow(82960);
+    const origRaw = [
+      'VERDICT: BROKEN',
+      'RESULT: CHALLENGER WINS -- P8 breaks D6.',
+      'KEYSTONE: D6 -- BROKEN -- P8 breaks D6.',
+      'DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=1',
+      'CONCEDED LINKS: 1 -- Premise 6: UNEXHIBITED.',
+      'CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0',
+      'CHALLENGER CONCEDED LINKS: 0',
+      r82956.flagged_line!,
+      r82960.flagged_line!,
+    ].join('\n');
+
+    const outcome = {
+      seat: 'chatgpt',
+      pool_seat: 'chatgpt',
+      fam: 'openai',
+      api_model: 'openai/gpt-6.1-terra',
+      role: 'panel',
+      raw_text: origRaw,
+      framework_verdict: 'BROKEN',
+      defense_standing: 'PROP-DEPENDENT',
+      challenge_standing: 'SELF-SUPPORTED',
+      conceded_links: 1,
+      challenger_conceded_links: 0,
+      drv_items: [
+        {
+          rule: 'K-SU',
+          side: 'JUDGE',
+          link: 'SENTENCE WHICH HOLDS',
+          line: r82956.flagged_line!,
+          why: 'K-SU sentence-unit check on WHICH HOLDS',
+          status: 'OPEN',
+          live: true,
+        },
+        {
+          rule: 'K-SU',
+          side: 'JUDGE',
+          link: 'SENTENCE D6 vs C3',
+          line: r82960.flagged_line!,
+          why: 'K-SU sentence-unit check on D6 vs C3',
+          status: 'OPEN',
+          live: true,
+        },
+      ],
+      drv_uncured: 2,
+      cure_skipped_trial_only: false,
+      cure_llm_called: false,
+      fum_called: false,
+      removed: false,
+    } as unknown as JudgeSeatOutcome;
+
+    const cureReply = [r82956.response_line!, r82960.response_line!].join('\n');
+    const cureRes = runCureEvaluate(
+      outcome,
+      cureReply,
+      { cure_trial_resend: false },
+      fix26.rounds,
+      {
+        kjvMap: kjv26,
+        sentenceUnits: [
+          {
+            b: 'Luke',
+            c: 2,
+            v1: 4,
+            v2: 4,
+            a: 4,
+            z: 5,
+            s: 'The answer [CR4] reads them together.',
+          },
+        ],
+      },
+    );
+
+    const g82956 = cureRes.outcome.drv_items.find(x => x.link === 'SENTENCE WHICH HOLDS') as Record<string, unknown> | undefined;
+    const g82960 = cureRes.outcome.drv_items.find(x => x.link === 'SENTENCE D6 vs C3') as Record<string, unknown> | undefined;
+    console.log(`    REPLAY Run 26 CURE WRONG 82956 (K-SU WHICH HOLDS): status=${g82956?.status} e4l_rejected=${g82956?.e4l_rejected} -- ${g82956?.why}`);
+    console.log(`    REPLAY Run 26 CURE WRONG 82960 (K-SU D6 vs C3):    status=${g82960?.status} e4l_rejected=${g82960?.e4l_rejected} -- ${g82960?.why}`);
+    assert(
+      g82956 && g82956.status === 'UNCURED' && g82956.e4l_rejected === true && /Cure rewrite lacks substantive four-layer proof \(E-4L\)/i.test(String(g82956.why || '')),
+      `Expected 82956 K-SU to be overturned by E-4L from CURED->UNCURED, got: ${JSON.stringify(g82956)}`,
+    );
+    assert(
+      g82960 && g82960.status === 'UNCURED' && g82960.e4l_rejected === true && /Cure rewrite lacks substantive four-layer proof \(E-4L\)/i.test(String(g82960.why || '')),
+      `Expected 82960 K-SU to be overturned by E-4L from CURED->UNCURED, got: ${JSON.stringify(g82960)}`,
+    );
+    assert(cureRes.outcome.raw_text.includes('WHICH HOLDS: CHALLENGER'), '82956 MUST NOT overwrite WHICH HOLDS: CHALLENGER');
+    assert(!cureRes.outcome.raw_text.includes('RESULT: DEFENDER WINS'), '82960 MUST NOT inject RESULT: DEFENDER WINS');
+    assert(cureRes.outcome.drv_uncured >= 2, `Expected drv_uncured >= 2, got ${cureRes.outcome.drv_uncured}`);
+  });
+
+  // 5. Item 5: Symmetrical four-layer check on ALL 12 unchecked CHANGE TO lines of Run 26 83179 + S1 (83183)
+  await runTest('5. Item 5 (Send-Back pipeline): ALL 12 CHANGE TO lines of Run 26 83179 (S1-S4, S6-S13) HELD & never mutate 1445', () => {
+    const r83179 = getWallRow(83179);
+    const parsedSb = parseSendBackReply(r83179.full_reply || '');
+    const changeSids = ['S1', 'S2', 'S3', 'S4', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13'] as const;
+    for (const sid of changeSids) {
+      const entry = parsedSb[sid];
+      assert(entry && entry.ans === 'CHANGE' && entry.to, `Expected CHANGE TO on 83179 ${sid}`);
+      assert(
+        isSubstantiveJudgeRewriteLine(entry.to),
+        `Expected isSubstantiveJudgeRewriteLine=true on 83179 ${sid}: ${entry.to.slice(0, 80)}`,
+      );
+    }
+    assert(!isSubstantiveJudgeRewriteLine('RETRACTED -- withdrawn'), 'RETRACTED must not trigger substantive check');
+    assert(!isSubstantiveJudgeRewriteLine('TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 8'), 'TALLY TOTAL must not trigger substantive check');
+
+    // Extract original YOUR LINE for each S1..S13 from 83179.prompt_sent
+    const promptText = String(r83179.prompt_sent || '');
+    const sbItems: SendBackItemSpec[] = [];
+    const origLines: string[] = [];
+    for (const sid of changeSids) {
+      const m = promptText.match(
+        new RegExp(`ITEM\\s+${sid}\\s+\\(([^)]+)\\):\\s*\\nYOUR LINE:\\s*([^\\n]+)`),
+      );
+      assert(m, `Could not extract ${sid} YOUR LINE from 83179 prompt_sent`);
+      sbItems.push({
+        sid,
+        rule: m![1].trim(),
+        item: sid,
+        why: `Enforcer item ${sid}`,
+        line: m![2].trim(),
+      });
+      origLines.push(m![2].trim());
+    }
+    const baseText = origLines.join('\n');
+    const sbOutcome = {
+      seat: 'chatgpt',
+      pool_seat: 'chatgpt',
+      fam: 'openai',
+      api_model: 'openai/gpt-6.1-terra',
+      role: 'panel',
+      raw_text: baseText,
+      framework_verdict: 'BROKEN',
+      defense_standing: 'PROP-DEPENDENT',
+      challenge_standing: 'SELF-SUPPORTED',
+      conceded_links: 1,
+      challenger_conceded_links: 0,
+      drv_items: [],
+      drv_uncured: 0,
+      cure_skipped_trial_only: false,
+      cure_llm_called: false,
+      fum_called: false,
+      removed: false,
+    } as unknown as JudgeSeatOutcome;
+
+    const sbEval = runRereadAndGate(
+      sbOutcome,
+      sbItems,
+      r83179.full_reply || '',
+      null,
+      [],
+      'ODV1-mxltp921-5mrwwqlw',
+      'panel',
+      {
+        rounds: fix26.rounds,
+        kjvMap: kjv26,
+      },
+    );
+
+    const e4lRejectLogs = sbEval.logs.filter(
+      l => l.kind === 'send_back' && l.cure_status === 'UNCURED' && /E-4L/i.test(String(l.cure_reason || '')),
+    );
+    for (const sid of changeSids) {
+      const hit = e4lRejectLogs.find(l => l.item === sid);
+      console.log(`    REPLAY Run 26 83179 ${sid} (${hit?.rule || 'MISSING'}): ${hit ? 'HOLD (UNCURED E-4L)' : 'APPLIED'} -- ${String(hit?.cure_reason || '').slice(0, 110)}`);
+      assert(Boolean(hit), `Expected 83179 ${sid} CHANGE TO to be HELD (UNCURED E-4L)`);
+    }
+    assert(e4lRejectLogs.length === 12, `Expected all 12 CHANGE TO lines of 83179 rejected by E-4L, got ${e4lRejectLogs.length}`);
+    assert(!sbEval.outcome.raw_text.includes('RESULT: DEFENDER WINS'), '83179 S2 MUST NOT mutate RESULT to DEFENDER WINS');
+    assert(!sbEval.outcome.raw_text.includes('CONCEDED LINKS: 0'), '83179 S4 MUST NOT mutate CONCEDED LINKS to 0');
+    assert(!sbEval.outcome.raw_text.includes('KEYSTONE: D6 -- STANDS'), '83179 S3 MUST NOT mutate KEYSTONE D6 to STANDS');
+    assert(!sbEval.outcome.raw_text.includes('D6 vs C3 (Numbers 1:18): UNDERDETERMINED'), '83179 S6 MUST NOT mutate D6 vs C3 to UNDERDETERMINED');
+
+    // Verify symmetrical prompt instructions in Send-Back, Gate, and Cure prompts
+    const sbP = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-HOLD', reason: 'test', four_layer_ok: true }]);
+    const gP = buildGateUserPrompt([{ gid: 'G1', kind: 'NOT APPLIED', src: 'E-APPLY S1', why: 'test', four_layer_ok: true }], true);
+    const cP = buildPanelCureUserPrompt([{ rule: 'K-SU', link: 'WHICH HOLDS', why: 'test', four_layer_ok: true }]);
+    assert(sbP.includes('EITHER direction') && sbP.includes('RESULT: DEFENDER WINS') && sbP.includes('at least two shown lower layers'), 'Send-Back prompt missing symmetrical four-layer instructions');
+    assert(gP.includes('EITHER direction') && gP.includes('RESULT: DEFENDER WINS') && gP.includes('at least two shown lower layers'), 'Gate prompt missing symmetrical four-layer instructions');
+    assert(cP.includes('EITHER direction') && cP.includes('K-SU cures') && cP.includes('at least two shown lower layers'), 'Cure prompt missing symmetrical four-layer instructions');
+  });
+
+  // 6. Positive controls, DEF-WAE2-1 winner-picking contrast controls, Ruling 421 absence control, and Run 26 82848/82821/82849
+  await runTest('6. Positive controls: DEF-WAE2-1 contrasts, Berean controls, Ruling 421 absence, and Run 26 82848/82821/82849', () => {
+    // 6a. Run 26 82848, 82821, 82849 empirical checks
+    for (const [id, rule, useCure] of [
+      [82848, 'E-SYN', false],
+      [82821, 'E-PRESS', true],
+      [82849, 'E-CLOSECON', false],
+    ] as const) {
+      const r = getRun26Row(id);
+      const pay = useCure
+        ? extractPayloadAfterHeld(r.cure_reason || '')
+        : extractWhyFromResponseLine(r.response_line || r.cure_reason || '');
+      const res = checkEnforcerFourLayerSubstance(pay, rule, rt26, kjv26, {
+        verdict: 'DISAGREE',
+        flaggedLine: r.flagged_line || '',
+      });
+      console.log(`    INFO Run 26 ${id} (${rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
+      assert(!res.missing.some(m => /restates the evidentiary bar/i.test(m)), `Row ${id} must not false-trip bar restatement: ${res.reason}`);
+    }
+
+    // 6b. Symmetric split-clause, shared-verb (83044), accommodate, neither-excluded, concession-route, burden-survival -> HOLD
+    const blockedSamples = [
+      "Together they fit the challenger's pedigree claim and also fit the defender's origin account.",
+      "The quoted lines fit the defense chain while still fitting the challenge reading.",
+      "These witnesses fit one reading while they also fit the other reading on this record.",
+      "Their divine-sonship and origin language fits the defender's distinction between father-role and begetting and the challenger's distinction between covenant sonship and the paternity people assume.",
+      "The cited rows accommodate a distinction between public reckoning and begetting as well as the challenger's appeal to ancestry.",
+      'Neither reading is excluded by the exhibited rows.',
+      'The open timing grade must account for both readings rather than citing the endpoint alone.',
+      'Both put the finding before the event they identify while differing about what that reason says.',
+      'The contrast answers a mere analogy rather than excluding the competing distinction.',
+      'Abandoning one proposed route withdraws that route rather than putting the surviving argument in conflict with the ancestry.',
+      'The surviving keystone draws on the separate birth clauses rather than on the conceded reconstruction.',
+      "The defender's chain survives the challenger's chain-breaking burden; this does not prove every step.",
+    ];
+    for (const s of blockedSamples) {
+      const r = checkSubstantiveL4Inference(s, 2);
+      assert(!r.ok, `Expected hollow [L4] to HOLD: "${s}"`);
+    }
+
+    // 6c. DEF-WAE2-1 winner-picking contrasts, same-side two-limb fits, Berean convergence, and Ruling 421 absence -> PASS
+    const allowedPositive = [
+      "Remote fatherhood fits the challenger's account because the throne belongs to the same David whose fleshly seed Paul names.",
+      "These verses fit the defender's Davidic-house limb and also fit the defender's maternal-birth limb.",
+      "These rows fit the challenger's seed limb while still fitting the challenger's pedigree limb.",
+      'The lexicon sense fits one verse in Matthew and also fits the other verse in Luke.',
+      "The answer fits the defender's reading and refutes the challenger's objection.",
+      "These verses fit the defender's account while the challenger's claim omits Matthew 1:20.",
+      "These verses fit the defender's account, but the challenger's reading breaks on Romans 1:3.",
+      "The grammar fits the defender's reading, yet the challenger's premise adds an unquoted event.",
+      "The rows fit the challenger's seed limb while the defender's claim drops Acts 2:30.",
+      "These verses fit the defender's account and the challenger's claim fails on Matthew 1:20.",
+      "These verses fit the defender's account and the challenger's reading on Matthew 1:20 breaks the chain.",
+      'Because Romans 1:3 names Davidic flesh and Acts 2:30 names fruit of his loins, both verses affirm bodily Davidic descent.',
+      'Matthew 1:20 and Luke 1:35 name the Holy Ghost, and both passages affirm the child is anointed rather than removing the husband.',
+      'The full answer joins Davidic flesh in Paul to Mary bearing the child and uses remote loins to explain how those descriptions fit together.',
+      'Scripture, read precept upon precept, does not give a maternal tribe for Mary when Numbers 1:18 and Luke 2:4 are read together.',
+    ];
+    for (const s of allowedPositive) {
+      const r = checkSubstantiveL4Inference(s, 2);
+      assert(r.ok, `Expected valid substantive [L4] to PASS: "${s}" -> got: ${r.reason}`);
+    }
+
+    // 6d. Item 1 unit controls: 2-layer ([L1]+[L3], [L2]+[L3], [L1]+[L2]) PASS; 0-layer & 1-layer HOLD; invalid [L2] cannot count!
+    const l1Sample = 'Numbers 1:18 "and they declared their pedigrees after their families, by the house of their fathers"';
+    const l2Sample = 'bayith (H1004), a house in the greatest variation of applications, especially family';
+    const l3Sample = 'Luke 2:4 "because he was of the house and lineage of David"';
+    assert(
+      checkL4TwoLayerFooting('Numbers 1:18 declares pedigrees by the house of their fathers while Luke 2:4 names Joseph of the house of David.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
+      'Expected [L1]+[L3] explicit ref footing to PASS',
+    );
+    assert(
+      checkL4TwoLayerFooting('Because bayith (H1004) covers family reckoning and Luke 2:4 ties Joseph to Davidic lineage, the house rule applies.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
+      'Expected [L2]+[L3] valid footing to PASS',
+    );
+    assert(
+      !checkL4TwoLayerFooting('Because bayith (H1004) covers family reckoning and Luke 2:4 ties Joseph to Davidic lineage, the house rule applies.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: false }).ok,
+      'Invalid [L2] (l2Valid=false) MUST NOT count toward the 2-layer minimum',
+    );
+    assert(
+      !checkL4TwoLayerFooting('Luke 2:4 ties Joseph to the Davidic lineage and public household reckoning.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
+      '[L3]-only footing MUST HOLD',
+    );
+  });
+
+  console.log(`\n=== Phase 37 Wave AE v3 Suite: ${passed}/${passed} PASS ===`);
+}
+
+main().catch(err => {
+  console.error(err);
+  process.exit(1);
+});
