@@ -2239,11 +2239,12 @@ const RULING_421_ABSENCE_RE =
   /\b(?:scripture,\s*read\s+precept\s+upon\s+precept,\s*does\s+not\s+give|the\s+quoted\s+(?:1611\s+)?rows,\s*read\s+together(?:\s+line\s+upon\s+line)?,\s*do\s+not\s+give)\b/i;
 
 const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = [
-  /^(?:the(?:se)?\s+(?:(?:quoted|cited|stated|named)\s+)?(?:rows?|verses?|passages?|texts?|witnesses?|scriptures?|lines?)|this\s+(?:(?:quoted|cited|stated|named)\s+)?(?:row|verse|passage|text|witness|scripture|line))\s+(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+(?:establish(?:es|ed|ing)?|defeat|refute)\b(?![\s\S]*\b(?:because|since|while|whereas|although|though|but|yet|distinguish|contrast|unlike|instead)\b)/i,
+  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+establish(?:es|ed|ing)?\s+(?:[a-z0-9'-]+\s+){0,4}(?:break|broken|chain|failure|failures|premise|premises|claim|claims|conclusion|conclusions|verdict|result|concession|concessions|collapse|standing|defense|challenge|defender|challenger|override|refutation)\b/i,
+  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+(?:defeat|refute)\s+(?:[a-z0-9'-]+\s+){0,3}(?:break|broken|chain|failure|failures|premise|premises|claim|claims|conclusion|conclusions|verdict|result|standing|defense|challenge|defender|challenger)\b/i,
   /\bneither\b[^.;]{1,90}\bnor\b[^.;]{1,90}\bestablish(?:es|ed|ing)?\b/i,
   /\bwithout\s+(?:[^.;,]{0,60}\bor\s+)?(?:establishing|showing(?:\s+that)?|proving(?:\s+that)?|requiring)\b/i,
   /\bleav(?:e|es|ing)\s+room\s+for\b/i,
-  /\b(?:fits?\s+both|both\s+(?:[a-z-]+\s+){0,3}fit(?:s)?)\b/i,
+  /\b(?:fits?\s+both|both\s+(?:[a-z-]+\s+){0,3}(?:can\s+)?(?:still\s+)?fit(?:s)?|both\s+(?:(?:links?|sides?|chains?|claims?|readings?|positions?|accounts?|parties?|views?)\s+)?(?:(?:can|may|could)\s+(?:still\s+)?|to\s+)affirm(?:s)?|both\s+(?:links?|sides?|chains?|claims?|readings?|positions?)\s+(?:still\s+)?affirm(?:s)?)\b/i,
   /\b(?:do(?:es)?\s+not|did\s+not)\s+(?:break|overturn)\b/i,
   /\b(?:do(?:es)?\s+not|did\s+not)\s+make\b[^.;]{1,80}\b(?:contradict|necessary|incompatible)\b/i,
   /\bshows?\s+no\s+(?:textual\s+)?(?:conflict|contradiction|exclusion|break)\b/i,

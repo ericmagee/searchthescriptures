@@ -241,12 +241,37 @@ async function main(): Promise<void> {
       console.log(`    INFO Run 25 E-COL row ${id} (${r.rule} ${r.item}): ${chk.ok ? 'PASS' : 'HOLD'} -- ${chk.reason}`);
     }
 
-    // 3e. Symmetric K5 + DEF-WAD1-1 bare bar-restatement controls in BOTH directions + "leaves room" still blocked
+    // 3e. WALL-15538 F1: Run 24 wrong overrides 82343, 82434, 82435 MUST stay HOLD on real stored rows!
+    const run24Fix = JSON.parse(readFileSync(join(__dir, 'fixtures', 'run24_e4l_rows.json'), 'utf8')) as {
+      rows: Array<{ id: number; rule: string; item: string; flagged_line: string | null; response_line: string | null }>;
+      kjvMap: Record<string, string>;
+      rounds: Record<string, string>;
+    };
+    const r24Kjv = new Map<string, string>(Object.entries(run24Fix.kjvMap));
+    const r24Rounds = Object.values(run24Fix.rounds).join('\n\n');
+    for (const id of [82343, 82434, 82435]) {
+      const r24 = run24Fix.rows.find(x => x.id === id);
+      assert(r24, `Missing Run 24 fixture row ${id}`);
+      const chk = checkEnforcerFourLayerSubstance(
+        extractWhyFromResponseLine(r24!.response_line || ''),
+        r24!.rule,
+        r24Rounds,
+        r24Kjv,
+        { verdict: 'DISAGREE', flaggedLine: r24!.flagged_line || '' },
+      );
+      console.log(`    WRONG-IF WALL-15538 F1 Run 24 row ${id} (${r24!.rule} ${r24!.item}): ${chk.ok ? 'PASS' : 'HOLD'} -- ${chk.reason}`);
+      assert(!chk.ok, `Expected Run 24 wrong override ${id} to HOLD under WALL-15538 F1`);
+      assert(chk.missing.some(m => /restates the evidentiary bar/i.test(m)), `Expected bar-restatement HOLD on ${id}, got: ${chk.reason}`);
+    }
+
+    // 3f. Symmetric K5 + N1 ("both ... can still affirm") + F1 bare bar-restatement controls in BOTH directions
     const k5BlockedSamples = [
       'The verse grammar fits both the defender and the challenger claims on this record.',
       'These quoted witnesses fit both readings equally without excluding either position.',
       'Read alongside Luke, both readings fit the stated chronology.',
       'Both competing chains fit the quoted words of the gospel.',
+      'The concession removes one genealogy and both links can still affirm the stated tribal origin.',
+      'Both can affirm the stated ancestry while disputing its implication for the immediate conception.',
       'The text leaves room for the alternative interpretation to stand.',
       'These rows do not break the defender chain.',
       'These rows do not overturn the challenger premise.',
@@ -259,11 +284,16 @@ async function main(): Promise<void> {
       const r = checkSubstantiveL4Inference(sample, 2);
       assert(!r.ok, `Expected hollow bar-restatement/K5 sample to HOLD: "${sample}"`);
     }
-    const allowedFooted = checkSubstantiveL4Inference(
+    const allowedFootedSamples = [
       'The concession of one proposed pedigree does not establish a contradiction and does not defeat or refute the retained origin testimony.',
-      2,
-    );
-    assert(allowedFooted.ok, `Expected footed inference without bar-restatement to PASS, got: ${allowedFooted.reason}`);
+      'Because Romans 1:3 names Davidic flesh and Acts 2:30 names fruit of his loins, both verses affirm bodily Davidic descent.',
+      'Matthew 1:20 and Luke 1:35 name the Holy Ghost, and both passages affirm the child is anointed rather than removing the husband.',
+      'Numbers 1:2 and Hebrews 7:10 reckon descent through the father, so both witnesses affirm paternal tribal reckoning.',
+    ];
+    for (const sample of allowedFootedSamples) {
+      const r = checkSubstantiveL4Inference(sample, 2);
+      assert(r.ok, `Expected footed substantive [L4] sample to PASS: "${sample}" -> got: ${r.reason}`);
+    }
   });
 
   // 4. BUG-TS25-2: isAdverseJudgeRewriteLine anchors to verdict slot (ignores prose tail)

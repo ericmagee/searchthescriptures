@@ -187,8 +187,8 @@ async function main(): Promise<void> {
     }
   });
 
-  // 2. Run 24 Empirical 18 DISAGREE rows: exact 6/18 PASS (82343/82348/82349/82434/82435/82438 after Wave AD D2 removed broad "does not establish" ban) & 12/18 HOLD (incl. 82350, 82352)
-  await runTest('2. Run 24 empirical 18 DISAGREE rows: 6/18 PASS & 12/18 HOLD (incl. 82350, 82352)', () => {
+  // 2. Run 24 Empirical 18 DISAGREE rows: exact 3/18 PASS (82348/82349/82438) & 15/18 HOLD (incl. 82343, 82350, 82352, 82434, 82435)
+  await runTest('2. Run 24 empirical 18 DISAGREE rows: 3/18 PASS & 15/18 HOLD (incl. 82343, 82350, 82352, 82434, 82435)', () => {
     const disagreeRows = fixture.rows.filter(
       r => r.response_line && /--\s*DISAGREE\b/i.test(r.response_line),
     );
@@ -204,18 +204,19 @@ async function main(): Promise<void> {
       });
       if (res.ok) passIds.push(row.id);
       else holdIds.push(row.id);
-      if ([82348, 82349, 82350, 82352, 82438].includes(row.id)) {
+      if ([82343, 82348, 82349, 82350, 82352, 82434, 82435, 82438].includes(row.id)) {
         wrongIfLog.push(`WRONG-IF DISAGREE row ${row.id} (${row.rule} ${row.item}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
       }
     }
     for (const ln of wrongIfLog) console.log(`    ${ln}`);
     assert(
-      JSON.stringify(passIds.sort((a, b) => a - b)) === JSON.stringify([82343, 82348, 82349, 82434, 82435, 82438]),
-      `Expected exact PASS set [82343, 82348, 82349, 82434, 82435, 82438], got ${JSON.stringify(passIds)}`,
+      JSON.stringify(passIds.sort((a, b) => a - b)) === JSON.stringify([82348, 82349, 82438]),
+      `Expected exact PASS set [82348, 82349, 82438], got ${JSON.stringify(passIds)}`,
     );
-    assert(holdIds.length === 12, `Expected 12 HOLD rows, got ${holdIds.length}`);
-    assert(holdIds.includes(82350), 'Expected Run 24 row 82350 to HOLD via bar-restatement filter');
-    assert(holdIds.includes(82352), 'Expected Run 24 row 82352 to HOLD');
+    assert(holdIds.length === 15, `Expected 15 HOLD rows, got ${holdIds.length}`);
+    for (const mustHold of [82343, 82350, 82352, 82434, 82435]) {
+      assert(holdIds.includes(mustHold), `Expected Run 24 row ${mustHold} to HOLD via bar-restatement filter`);
+    }
   });
 
   // 3. Run 24 Empirical 4 Bare AGREE rows (82351, 82387..82389): ALL 4 HOLD; substantive AGREE PASSES
