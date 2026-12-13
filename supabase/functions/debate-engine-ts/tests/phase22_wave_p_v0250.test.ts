@@ -1154,7 +1154,7 @@ test('WP-12 (N2): ENF_RIGHT_WORDS parses E-HOLD/E-RES/E-COL multi-word grades gr
 
   // 3. Positive controls: genuine different-grade E-HOLD & E-RES still enter disagreements, and E-TALLY RIGHT: DEFENDER stays WALL-15075 HELD
   const diffGradeReply = [
-    `ENFORCER: ${eHold!.id} -- DISAGREE -- RIGHT: CHALLENGER -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Weighing "seed of David" alongside "fruit of his loins" on the exhibited record overturns the holding to Challenger rather than Defender.`,
+    `ENFORCER: ${eHold!.id} -- DISAGREE -- RIGHT: CHALLENGER -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Weighing "seed of David" with "fruit of his loins" on the exhibited record overturns the holding to Challenger rather than Defender.`,
     `ENFORCER: ${eRes!.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Reading "seed of David" alongside "fruit of his loins" places both flesh-descent claims in direct tension, so the result is undetermined.`,
     `ENFORCER: ${eTally!.id} -- DISAGREE -- RIGHT: DEFENDER -- Enforcer attempts vote override on E-TALLY.`,
   ].join('\n');

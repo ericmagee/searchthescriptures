@@ -2262,6 +2262,14 @@ const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = [
   /\b(?:draws?\s+on|rests?\s+on|stands?\s+on)\b[^.;]{1,85}\brather\s+than\s+on\s+(?:the\s+)?(?:conceded|withdrawn|dropped|abandoned|surrendered)\b/i,
   /\bsurvives?\s+(?:the\s+)?(?:(?:challenger(?:'s)?|defender(?:'s)?|defense(?:'s)?|challenge(?:'s)?|chain-breaking|proof|evidentiary|unbroken-chain)\s+){0,3}burden\b/i,
   /\b(?:can|may|could|still)\s+stand\s+alongside\b/i,
+  // Wave AE v6 (`WALL-15553` G1, 100% topic-neutral): hold "weigh ... alongside" (`82923`),
+  // "alongside the competing/rival readings" (`82884`), and concluding clauses that state ONLY
+  // grade/standing/count labels (`SPARED`, `SELF-SUPPORTED`/`PROP-DEPENDENT`/`COLLAPSED`, `c=N`,
+  // `KEYSTONE ... STANDS`, `RESULT ...`) with no scriptural step drawn (`83181`).
+  /\bweigh(?:s|ing)?\b[^.;]{1,90}\balongside\b/i,
+  /\balongside\s+(?:the\s+)?(?:competing|rival|opposing)\s+(?:readings?|accounts?|claims?|views?|positions?|interpretations?)\b/i,
+  /\b(?:so|therefore|thus|hence)\b[^.;]{0,120}\b(?:premises?\s+\d+(?:\s*(?:,|and|-)\s*\d+)*\s+(?:is|are)\s+spared|(?:the\s+)?(?:defense|challenge|challenger)?\s*standing\s+is\s+(?:SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)|(?:with\s+)?c\s*=\s*\d+)\b(?![^.;]*\b(?:because|since|contradicts?|excludes?|forbids?|refutes?|violates?)\b)/i,
+  /\b(?:so|therefore|thus|hence)\b\s+(?:(?:KEYSTONE\s+D\d+\s+(?:STANDS|BROKEN)|RESULT\s+(?:is\s+)?(?:DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)|WHICH\s+HOLDS\s+(?:is\s+)?(?:DEFENDER|CHALLENGER))(?:\s+and\s+)?){1,3}\.?$/i,
   /\b(?:do(?:es)?\s+not|did\s+not)\s+(?:break|overturn)\b/i,
   /\b(?:do(?:es)?\s+not|did\s+not)\s+make\b[^.;]{1,80}\b(?:contradict|necessary|incompatible)\b/i,
   /\bshows?\s+no\s+(?:textual\s+)?(?:conflict|contradiction|exclusion|break)\b/i,

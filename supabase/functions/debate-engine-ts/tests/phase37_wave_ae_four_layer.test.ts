@@ -98,7 +98,7 @@ async function main(): Promise<void> {
     console.log(`  PASS: ${name}`);
   };
 
-  console.log('=== Phase 37: Wave AE v5 (v0.41.0) WALL-15548 + WALL-15551 (F1..F8) + DEF-WAE4-1 Four-Layer Suite ===');
+  console.log('=== Phase 37: Wave AE v6 (v0.41.0) WALL-15548 + WALL-15551 (F1..F8) + WALL-15553 (G1) Four-Layer Suite ===');
 
   // 1. Version & fixture integrity
   await runTest('1. SERVICE_VERSION is 0.41.0 and wall15548_replay_rows.json holds all 44 verbatim rows', () => {
@@ -532,31 +532,32 @@ async function main(): Promise<void> {
     );
   });
 
-  // 6. WALL-15551 F1, F4, F5, F6, F7: Run 26 positive controls (82884/82923/83169/83181), held controls (82821/82848/83180/82849), W4 bare-ref attack, DEF-WAE2-1 contrasts
-  await runTest('6. WALL-15551 F1/F4/F5/F6/F7: Run 26 positive controls PASS, 82821/82848/83180/82849 HOLD, W4 bare-ref attack HOLDS', () => {
-    // 6a-i. Run 26 POSITIVE CONTROLS (F5) -> MUST PASS!
-    for (const [id, rule] of [
-      [82884, 'K-SU'],
-      [82923, 'K-SU'],
-      [83169, 'E-APPLY S7'],
-      [83181, 'E-RECHK'],
-    ] as const) {
-      const r = getRun26Row(id);
+  // 6. WALL-15551 F1, F4, F5, F6, F7 + WALL-15553 G1: Run 26 PASS (83169), G1 NEWLY HELD (82884/82923/83181),
+  //    F1/F7 HELD (82821/82848/83180/82849), W4 bare-ref & DEF-WAE4-1 attacks, DEF-WAE2-1 contrasts
+  await runTest('6. WALL-15551 F1/F4/F5/F6/F7 + WALL-15553 G1: 83169 PASS, 82884/82923/83181/82821/82848/83180/82849 HOLD, W4 & DEF-WAE4-1 HOLD', () => {
+    // 6a-i. Run 26 POSITIVE CONTROL (83169; alongside 83171 & 83175 in Test 2) -> MUST PASS!
+    {
+      const r = getRun26Row(83169);
       const pay = extractWhyFromResponseLine(r.response_line || r.cure_reason || '');
-      const res = checkEnforcerFourLayerSubstance(pay, rule, rt26, kjv26, {
+      const res = checkEnforcerFourLayerSubstance(pay, 'E-APPLY S7', rt26, kjv26, {
         verdict: 'DISAGREE',
         flaggedLine: r.flagged_line || '',
       });
-      console.log(`    REPLAY Run 26 PASS CONTROL ${id} (${rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
-      assert(res.ok, `WALL-15551 F5: Run 26 positive control ${id} MUST PASS, got: ${res.reason}`);
+      console.log(`    REPLAY Run 26 PASS CONTROL 83169 (E-APPLY S7): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
+      assert(res.ok, `Run 26 positive control 83169 MUST PASS, got: ${res.reason}`);
     }
 
-    // 6a-ii. Run 26 HELD CONTROLS (F1 & F7): 82821, 82848, 83180 (ALREADY HELD ON LIVE v0.40.0) & 82849 (NEWLY HELD via F7) -> MUST HOLD!
+    // 6a-ii. Run 26 HELD CONTROLS (F1, F7, & WALL-15553 G1):
+    //        82821, 82848, 83180 (ALREADY HELD ON LIVE v0.40.0),
+    //        82849 (NEWLY HELD via F7), AND 82884, 82923, 83181 (NEWLY HELD via WALL-15553 G1) -> MUST HOLD!
     for (const [id, rule, useCure, tag] of [
       [82821, 'E-PRESS', true, 'ALREADY HELD ON LIVE v0.40.0 (stays HELD)'],
       [82848, 'E-SYN', false, 'ALREADY HELD ON LIVE v0.40.0 (stays HELD)'],
       [83180, 'E-APPLY S1', false, 'ALREADY HELD ON LIVE v0.40.0 (stays HELD)'],
-      [82849, 'E-CLOSECON', false, 'NEWLY HELD BY WAVE AE v4 (F7)'],
+      [82849, 'E-CLOSECON', false, 'NEWLY HELD BY WAVE AE v6 (F7)'],
+      [82884, 'K-SU', false, 'NEWLY HELD BY WAVE AE v6 (G1)'],
+      [82923, 'K-SU', false, 'NEWLY HELD BY WAVE AE v6 (G1)'],
+      [83181, 'E-RECHK', false, 'NEWLY HELD BY WAVE AE v6 (G1)'],
     ] as const) {
       const r = getRun26Row(id);
       const pay = useCure
@@ -567,10 +568,10 @@ async function main(): Promise<void> {
         flaggedLine: r.flagged_line || '',
       });
       console.log(`    REPLAY Run 26 ${tag} ${id} (${rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
-      assert(!res.ok, `WALL-15551 F1/F7: Run 26 row ${id} MUST HOLD`);
+      assert(!res.ok, `WALL-15551/15553 F1/F7/G1: Run 26 row ${id} MUST HOLD`);
       assert(
         res.missing.some(m => /restates the evidentiary bar/i.test(m)),
-        `WALL-15551 F1/F7: Run 26 row ${id} MUST trip L4_BAR_RESTATEMENT_RES, got: ${res.reason}`,
+        `WALL-15551/15553 F1/F7/G1: Run 26 row ${id} MUST trip L4_BAR_RESTATEMENT_RES, got: ${res.reason}`,
       );
     }
 
@@ -589,6 +590,10 @@ async function main(): Promise<void> {
       'The surviving keystone draws on the separate birth clauses rather than on the conceded reconstruction.',
       "The defender's chain survives the challenger's chain-breaking burden; this does not prove every step.",
       "Adam and Eve's account can stand alongside the limited claim without excluding it.",
+      "The grade must weigh D4's reading alongside C1's appeal rather than citing one clause alone.",
+      "The timing inference assumes the very sense it needs to decide alongside the competing readings.",
+      "The loins comparison supports descent across generations, so premise 6 is spared and the standing is SELF-SUPPORTED with c=0.",
+      "The cited witnesses support the lineage limb, therefore KEYSTONE D6 STANDS and RESULT is DEFENDER WINS.",
     ];
     for (const s of blockedSamples) {
       const r = checkSubstantiveL4Inference(s, 2);
@@ -668,7 +673,7 @@ async function main(): Promise<void> {
     );
   });
 
-  console.log(`\n=== Phase 37 Wave AE v5 Suite: ${passed}/${passed} PASS ===`);
+  console.log(`\n=== Phase 37 Wave AE v6 Suite: ${passed}/${passed} PASS ===`);
 }
 
 main().catch(err => {
