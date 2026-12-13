@@ -85,7 +85,7 @@ renderQueue=function(isAuto){
    }
    if(r.run_token&&st!=='COMPLETE')subParts.push(esc(r.run_token));
    var errHtml=(st==='FAILED'&&r.error)?'<span class="sub" style="display:block;white-space:normal;color:var(--red,#e06c75)">Error: '+esc(r.error)+'</span>':'';
-   return '<div class="item"'+click+'><div class="g"><span class="ttl">'+esc(r.topic||'')+'</span><span class="sub">'+subParts.filter(Boolean).join(' &middot; ')+'</span>'+errHtml+'</div><span class="tag '+cls+'">'+esc(lab)+'</span>'+(r.result_id?'<span class="chev">&rsaquo;</span>':'')+'</div>';
+   return '<div class="item q-item'+(st==='RUNNING'?' q-run':'')+'"'+click+'><div class="g"><span class="ttl">'+esc(r.topic||'')+'</span><span class="sub">'+subParts.filter(Boolean).join(' &middot; ')+'</span>'+errHtml+'</div><span class="tag '+cls+'">'+esc(lab)+'</span>'+(r.result_id?'<span class="chev">&rsaquo;</span>':'')+'</div>';
   }).join('')+'</div>';
   listHTML(h);
  }).catch(function(e){
