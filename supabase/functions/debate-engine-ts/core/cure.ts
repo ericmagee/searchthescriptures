@@ -968,9 +968,42 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
     const beforeTag = clean.slice(0, hm.index);
     const tagLen = (hm[0].match(/^(?:DECIDES\s+)?\[L4\]/i)?.[0] || '[L4]').length;
     const afterTag = clean.slice(hm.index + tagLen);
-    // Wave AK (`W-AK-1b`, `BUG-R32-1b`): reject trailing clause markers like `...to the birth [L4].`
-    // (matching `parseFourLayerWhy` `enforcer_parse.ts:378`) so subsequent sentences are never captured.
-    if (!afterTag.trimStart() || /^[,.)\]]/.test(afterTag.trimStart())) continue;
+    // Wave AK v2 (`WALL-15667 R1`): when `[L4]` is immediately followed by trailing punctuation
+    // (`/^[.,)\]]/`) or end-of-line, do NOT drop it silently -- extract the trailing-tagged clause
+    // BEFORE `[L4]` back to its nearest preceding delimiter (`[L1]`..`[L4]`, `|`, `--`, `;`, `: `,
+    // or sentence break) so a >130c inference ending with `... [L4].` is still caught by `K-L4LEN`,
+    // while short clauses (e.g. Run 32 L17 `117c <= 130c`) pass cleanly and bare tag lists are skipped.
+    const afterTrim = afterTag.trimStart();
+    if (!afterTrim || /^[,.)\]]/.test(afterTrim)) {
+      if (!/^DECIDES\s+/i.test(hm[0]) && !isInlineProseL4Mention(beforeTag, afterTag)) {
+        const isTrailingTagListOrProse =
+          /(?:\[L[1-4]\]|[+/(]|\b(?:missing|lacks?|absent|no|without|requires?|labeled|labelled|named|called|marked|tagged|this|that|these|those|the|a|an|my|our|its|their|his|her))\s*$/i.test(
+            beforeTag,
+          );
+        if (!isTrailingTagListOrProse) {
+          const delimRe = /(?:\[L[1-4]\]|\r?\n|\||(?:--|\u2014|\u2013)|;|:\s+|[.!?]["'\u201d]?\s+)/gi;
+          let segStart = 0;
+          let dm: RegExpExecArray | null;
+          while ((dm = delimRe.exec(beforeTag)) !== null) {
+            segStart = dm.index + dm[0].length;
+          }
+          const preRaw = beforeTag
+            .slice(segStart)
+            .replace(/^[\s:|;,-]+/, '')
+            .replace(/[\s|;,-]+$/, '')
+            .trim();
+          const preWords = preRaw.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w));
+          if (preWords.length >= 3 && !/^(?:--|[\u2014\u2013|;:,.\s])*$/.test(preRaw)) {
+            const unquoted = preRaw.replace(/^["']+|["']+$/g, '').replace(/\s+/g, ' ').trim();
+            const measured = stripL4TrailingMetaForLength(unquoted);
+            if (measured) {
+              out.push({ raw: preRaw, measured });
+            }
+          }
+        }
+      }
+      continue;
+    }
     if (!/^DECIDES\s+/i.test(hm[0]) && isInlineProseL4Mention(beforeTag, afterTag)) continue;
     const bodyStart = hm.index + hm[0].length;
     if (bodyStart >= clean.length) break;

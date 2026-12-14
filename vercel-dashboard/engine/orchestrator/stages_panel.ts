@@ -1439,10 +1439,12 @@ export function isDeterministicLengthCureRule(rule: unknown): boolean {
 }
 
 /**
- * Wave AK (`W-AK-4`, `BUG-R32-4`): deterministic arithmetic/tally rules (`K-G6`, `K-G7`, `K-G8`,
- * `K-CNT`, `E-TALLY`, and `E-RECHK` standing/count mismatches like Run 32 `chatgpt G3` `86389`)
- * are mechanical count checks rather than substantive interpretive overrides -- exempt them from
- * substantive `E-ERGO-OVERSIGHT` veto while preserving primary Enforcer grounding.
+ * Wave AK (`W-AK-4`, `BUG-R32-4`) + Wave AK v2 (`WALL-15667 R3`):
+ * Exempts ONLY pure mechanical arithmetic/tally rules (`K-G6`, `K-G7`, `K-G8`, `K-CNT`, `E-TALLY`,
+ * and `E-RECHK` explicitly carrying pure arithmetic/tally sub-rules or integer/sum count mismatches)
+ * from substantive `E-ERGO-OVERSIGHT` veto. Substantive `E-RECHK` concession-eligibility overrides
+ * (e.g., whether a narrowed or unexhibited premise counts as a concession, even when `c=` appears in
+ * the note) MUST STILL flow through `E-ERGO-OVERSIGHT`.
  */
 export function isDeterministicTallyRule(rule: unknown, detectorNote?: unknown): boolean {
   const r = String(rule || '').trim().toUpperCase();
@@ -1450,7 +1452,14 @@ export function isDeterministicTallyRule(rule: unknown, detectorNote?: unknown):
   if (r === 'E-RECHK') {
     const note = String(detectorNote || '');
     if (
-      /\b(?:K-G6|K-G7|K-G8|K-CNT|TALLY|COUNT\s+MISMATCH|STANDING\s+VS\s+COUNT|COLLAPSED\b[^\n]*\bc\s*=|\bc\s*=\s*\d+)/i.test(
+      /\b(?:what\s+counts\s+as\s+a?\s*concession|concession\s+eligibility|narrow(?:ed|ing)|load[\s-]*bearing|unexhibited\s+under|K-N\b|K-C\b|K-S\b|K-SU\b|K-F\b|K-CON\b|K-SC\b)/i.test(
+        note,
+      )
+    ) {
+      return false;
+    }
+    if (
+      /\b(?:K-RECHK\s*\(\s*(?:K-G6|K-G7|K-G8|K-CNT|K-TALLY|E-TALLY)\s*\)|RULE\s+(?:K-G6|K-G7|K-G8|K-CNT|K-TALLY|E-TALLY)|(?:stated|integer)\s+count\s+vs\.?\s+itemized|sum\s+arithmetic|tally\s+mismatch|count\s+mismatch|standing\s+vs\.?\s+count\s+tally)\b/i.test(
         note,
       )
     ) {

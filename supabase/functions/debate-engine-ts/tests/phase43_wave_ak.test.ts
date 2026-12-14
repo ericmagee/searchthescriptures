@@ -209,16 +209,43 @@ test('WAK-0: SERVICE_VERSION is 0.47.0, Plain csys locked (9419 B / 4ca698a29748
 // ============================================================================
 
 test('WAK-1 (BUG-R32-1a/1b/1c): qwen4max 1464 L17 trailing [L4]. & L22 ([L4] footing) yield 0 spans; sol 1465 L14 158c K-L4LEN bypasses sol62/ergo directly to judge & validates cured reply dynamically', async () => {
-  // 1b: Verbatim Run 32 qwen4max 1464 L17 trailing clause marker `[L4].` -> 0 spans
+  // 1b + Wave AK v2 (`WALL-15667 R1`): Verbatim Run 32 qwen4max 1464 L17 trailing `[L4].`
+  // MUST measure ONLY the short preceding clause before `[L4].` (<= 130c -> 0 K-L4LEN FP),
+  // NEVER the 462 chars after `[L4].`, while a >130c trailing-tagged clause ending in `... [L4].`
+  // MUST be measured at >= 131c and caught by `K-L4LEN`!
   const qwen1464L17 =
     'HELD -- the defender\'s chain survives: [L1] Matthew 1:18 "she was found with child of the Holy Ghost" with [L2] ek (G1537, origin) and [L3] Matthew 1:20, Luke 1:34-35 and Matthew 1:25 state a conception whose source is God and a knowing withheld to the birth [L4]. The challenger\'s knowing within the espousal is footed as a reading but cannot take that source clause, so C2 fails at P1 while no defender link is refuted.';
-  assert.deepEqual(extractLineL4Spans(qwen1464L17), [], 'W-AK-1b: trailing `[L4].` must yield 0 spans');
+  const qwenL17Spans = extractLineL4Spans(qwen1464L17);
+  assert.equal(qwenL17Spans.length, 1, `R1: trailing [L4]. must measure preceding clause; got ${JSON.stringify(qwenL17Spans)}`);
+  assert.equal(qwenL17Spans[0].measured.length <= L4_MAX_CHARS, true, `R1: qwen4max L17 clause before [L4]. must be <= 130c, got ${qwenL17Spans[0].measured.length}`);
+  assert.equal(qwenL17Spans[0].measured.includes('challenger'), false, 'R1: must NOT capture sentences after trailing [L4].');
+  assert.equal(runDeterministicCureAudit(qwen1464L17, { rounds: ROUNDS_R32_SAMPLE }).items.filter(it => it.rule === 'K-L4LEN').length, 0);
 
-  // 1c: Verbatim Run 32 qwen4max 1464 L22 `([L4] footing borrowed from contested Links 6)` -> 0 spans
+  // R1 adversarial test: 180+ char inference ending in `... [L4].` MUST be caught by K-L4LEN!
+  const longTrailingL4 =
+    '[L1] Matthew 1:18 "she was found with child of the Holy Ghost" | [L3] Luke 1:35 "The Holy Ghost shall come upon thee" | ' +
+    'This extended inference chains multiple premises across the entire chapter and adds a long doctrinal explanation about why neither side can resolve the birth timing without extra testimony [L4].';
+  const longTrailSpans = extractLineL4Spans(longTrailingL4);
+  assert.equal(longTrailSpans.length, 1);
+  assert.ok(longTrailSpans[0].measured.length >= 180, `R1 adversarial: expected >= 180c before [L4]., got ${longTrailSpans[0].measured.length}`);
+  assert.equal(runDeterministicCureAudit(longTrailingL4, { rounds: ROUNDS_R32_SAMPLE }).items.filter(it => it.rule === 'K-L4LEN').length, 1, 'R1 adversarial: >130c trailing [L4]. MUST trigger K-L4LEN');
+
+  // R1 negative control: bare layer lists `[L1]+[L2]+[L3]+[L4].` and `This [L4].` stay 0 spans
+  assert.deepEqual(extractLineL4Spans('across all four layers ([L1]+[L2]+[L3]+[L4]).'), []);
+  assert.deepEqual(extractLineL4Spans('This [L4].'), []);
+
+  // 1c + R2 preservation: `([L4] footing ...)` stays 0 FP, while real `| [L4] Links ...` / `| [L4] Ground ...` stay measured!
   const qwen1464L22 =
     'CONCEDED LINKS: 1 -- Premise 4: UNEXHIBITED ([L4] footing borrowed from contested Links 6) -- step quoted: "The tribe is carried by Link 6 (Romans 1:3 with Galatians 4:4)." [CR3]; the challenger has not granted that the woman carries David\'s seed.';
   assert.equal(isInlineProseL4Mention('Premise 4: UNEXHIBITED (', ' footing borrowed from contested Links 6)'), true);
   assert.deepEqual(extractLineL4Spans(qwen1464L22), [], 'W-AK-1c: `([L4] footing ...)` must yield 0 spans');
+
+  const realPipeLinksL4 =
+    '[L1] Romans 1:3 "seed of David" | [L4] Links across the entire declared chain remain unproved when the stated premises omit every required witness and borrow contested steps from later links in the debate record.';
+  const realPipeGroundL4 =
+    '[L1] Romans 1:3 "seed of David" | [L4] Ground for the declared chain fails when every supporting witness in the debate record points strictly to Davidic bodily descent through Joseph and offers zero maternal pedigree.';
+  assert.ok(extractLineL4Spans(realPipeLinksL4)[0].measured.length > L4_MAX_CHARS, 'R2: real `| [L4] Links ...` must still be measured > 130c');
+  assert.ok(extractLineL4Spans(realPipeGroundL4)[0].measured.length > L4_MAX_CHARS, 'R2: real `| [L4] Ground ...` must still be measured > 130c');
 
   // 1a: Verbatim Run 32 sol 1465 L14 (`158c > 130c` genuine violation) -> LIVE K-L4LEN -> bypasses sol62/ergo!
   const sol1465L14 =
@@ -397,16 +424,35 @@ test('WAK-3 (BUG-R32-3): [L2] N/A sentinels pass when wordAtIssue=false, but fai
 // WAK-4 (W-AK-4 / BUG-R32-4 + WALL-15655 Item 3b): Tally/arithmetic bypasses Ergo Oversight + tighter APPROVE prompt
 // ============================================================================
 
-test('WAK-4 (BUG-R32-4 + WALL-15655 Item 3b): K-G7/E-RECHK count mismatches bypass substantive E-ERGO-OVERSIGHT veto, while K-SU still goes to Ergo with tightened APPROVE prompt', async () => {
+test('WAK-4 (BUG-R32-4 + WALL-15655 Item 3b + WALL-15667 R3): pure arithmetic K-G7/E-RECHK bypasses Ergo Oversight, while substantive concession E-RECHK (even with c=) & K-SU STILL route to Ergo with tightened APPROVE prompt', async () => {
+  assert.equal(isDeterministicTallyRule('K-G6'), true);
   assert.equal(isDeterministicTallyRule('K-G7'), true);
+  assert.equal(isDeterministicTallyRule('K-G8'), true);
   assert.equal(isDeterministicTallyRule('K-CNT'), true);
   assert.equal(isDeterministicTallyRule('E-TALLY'), true);
-  assert.equal(isDeterministicTallyRule('E-RECHK', 'RULE K-G7: DEFENSE STANDING COLLAPSED c=4 vs CONCEDED LINKS 3'), true);
+  assert.equal(
+    isDeterministicTallyRule('E-RECHK', 'K-RECHK (K-G7) newly introduced by send-back change: DEFENSE STANDING c=4 vs CONCEDED LINKS: 3 (count mismatch)'),
+    true,
+  );
+  // WALL-15667 R3: substantive E-RECHK concession-eligibility override mentioning `c=` (like G3 86389) MUST NOT bypass Ergo!
+  assert.equal(
+    isDeterministicTallyRule(
+      'E-RECHK',
+      'DEFENSE STANDING: COLLAPSED -- L=6 c=4 -- Four listed premises are conceded, narrowed beyond their load-bearing claim, or unexhibited under the witness rule.',
+    ),
+    false,
+    'R3: substantive E-RECHK concession-eligibility override mentioning c=4 must NOT bypass Ergo Oversight',
+  );
+  assert.equal(
+    isDeterministicTallyRule('E-RECHK', 'K-RECHK (K-N) newly introduced: Premise 4 narrowing drops load-bearing limb (c=2)'),
+    false,
+    'R3: substantive E-RECHK K-N override must NOT bypass Ergo Oversight',
+  );
   assert.equal(isDeterministicTallyRule('K-SU'), false);
   assert.equal(isDeterministicTallyRule('E-COL'), false);
 
   const cp = makeBaseCp();
-  const ovSeenRules: string[] = [];
+  const ovSeenIds: string[] = [];
   let ovPromptText = '';
   const tx = {
     db: makeMockDb(),
@@ -416,22 +462,25 @@ test('WAK-4 (BUG-R32-4 + WALL-15655 Item 3b): K-G7/E-RECHK count mismatches bypa
           return {
             text:
               `ENFORCER: S1.1 -- DISAGREE -- RIGHT: PROP-DEPENDENT -- ${VALID_4L_WHY}\n` +
-              `ENFORCER: S2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${VALID_4L_WHY}`,
+              `ENFORCER: S2.1 -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- ${VALID_4L_WHY}\n` +
+              `ENFORCER: S3.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${VALID_4L_WHY}`,
             finish_reason: 'stop',
             prompt_tokens: 500,
-            completion_tokens: 90,
+            completion_tokens: 120,
             cost_usd: 0.002,
           };
         }
         if (req.stage === 'PANEL_GATE_GROUND_OVERSIGHT') {
           ovPromptText = req.messages.map(m => m.content).join('\n');
-          if (ovPromptText.includes('E-RECHK')) ovSeenRules.push('E-RECHK');
-          if (ovPromptText.includes('K-SU')) ovSeenRules.push('K-SU');
+          if (ovPromptText.includes('RULE K-G7')) ovSeenIds.push('G_ARITH');
+          if (ovPromptText.includes('narrowed beyond their load-bearing claim')) ovSeenIds.push('G3_SUBSTANTIVE');
+          if (ovPromptText.includes('K-SU')) ovSeenIds.push('G4_KSU');
+          const ids = [...new Set([...ovPromptText.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(O\d+\.\d+)/g)].map(m => m[1]))];
           return {
-            text: `OVERSIGHT: O1.1 -- APPROVE -- ${VALID_4L_WHY}`,
+            text: ids.map(id => `OVERSIGHT: ${id} -- APPROVE -- ${VALID_4L_WHY}`).join('\n'),
             finish_reason: 'stop',
             prompt_tokens: 500,
-            completion_tokens: 60,
+            completion_tokens: 90,
             cost_usd: 0.001,
           };
         }
@@ -444,14 +493,21 @@ test('WAK-4 (BUG-R32-4 + WALL-15655 Item 3b): K-G7/E-RECHK count mismatches bypa
     cp,
     [
       {
-        id: 'G3',
+        id: 'G_ARITH',
         seat: 'chatgpt',
         rule: 'E-RECHK',
         flagged_line: 'DEFENSE STANDING: COLLAPSED -- L=6 c=4',
-        detector_note: 'RULE K-G7: DEFENSE STANDING COLLAPSED c=4 disagrees with CONCEDED LINKS: 3',
+        detector_note: 'RULE K-G7: DEFENSE STANDING COLLAPSED c=4 disagrees with CONCEDED LINKS: 3 (count mismatch)',
       },
       {
-        id: 'G4',
+        id: 'G3_SUBSTANTIVE',
+        seat: 'chatgpt',
+        rule: 'E-RECHK',
+        flagged_line: 'DEFENSE STANDING: COLLAPSED -- L=6 c=4 -- Four listed premises are conceded, narrowed beyond their load-bearing claim, or unexhibited under the witness rule.',
+        detector_note: 'Disputed concession eligibility: Four listed premises are conceded, narrowed beyond their load-bearing claim (c=4)',
+      },
+      {
+        id: 'G4_KSU',
         seat: 'chatgpt',
         rule: 'K-SU',
         flagged_line: 'WHICH HOLDS: DEFENDER',
@@ -462,9 +518,14 @@ test('WAK-4 (BUG-R32-4 + WALL-15655 Item 3b): K-G7/E-RECHK count mismatches bypa
     'panel',
     'PANEL_GATE_GROUND',
   );
-  assert.equal(grd.groundedById.has('G3'), true, 'W-AK-4: E-RECHK count mismatch must stay grounded without Ergo veto');
-  assert.equal(grd.groundedById.has('G4'), true, 'Substantive K-SU approved by Ergo stays grounded');
-  assert.deepEqual(ovSeenRules, ['K-SU'], 'W-AK-4: ONLY substantive K-SU (not E-RECHK count mismatch) reaches Ergo Oversight');
+  assert.equal(grd.groundedById.has('G_ARITH'), true, 'W-AK-4: pure arithmetic E-RECHK count mismatch stays grounded without Ergo veto');
+  assert.equal(grd.groundedById.has('G3_SUBSTANTIVE'), true, 'R3: substantive concession E-RECHK approved by Ergo stays grounded');
+  assert.equal(grd.groundedById.has('G4_KSU'), true, 'Substantive K-SU approved by Ergo stays grounded');
+  assert.deepEqual(
+    ovSeenIds,
+    ['G3_SUBSTANTIVE', 'G4_KSU'],
+    'R3: substantive concession E-RECHK (G3) AND K-SU reach Ergo Oversight, while pure arithmetic K-G7 E-RECHK bypasses',
+  );
 
   // WALL-15655 Item 3b: tightened OVERSIGHT APPROVE [L4] prompt instruction
   assert.ok(
