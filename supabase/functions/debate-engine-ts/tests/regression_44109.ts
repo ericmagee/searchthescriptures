@@ -677,14 +677,14 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
   const g1To = gateRead(E44109.find(r => r.id === 62803)!.response_line).G1.to;
   const g5To = gateRead(E44109.find(r => r.id === 62807)!.response_line).G5.to;
   const p24FourLayer =
-    '[L1] Luke 1:35 "that holy thing which shall be born of thee" | [L2] episkiazo (G1982) | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Because Luke 1:35 and Romans 1:3 stand together in the record, the corrected line reflects the quoted witness.';
+    '[L1] Luke 1:35 "that holy thing which shall be born of thee" | [L2] episkiazo (G1982) | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] "born of thee" (G1982) and "seed of David" ground the corrected line together.';
   const postGate = gateEvaluateReply(
     postSb.T1,
     [
       { gid: 'G1', kind: 'NOT APPLIED', src: 'E-APPLY S20', key: 'NOT APPLIED|S20', lines: [supCL], live: true },
       { gid: 'G5', kind: 'CONTRADICTION', src: 'E-GATE M', key: 'M|CR4|Luke 1:35', lines: [acLuke35Cr4Orig], live: true },
     ],
-    `GATE: G1 || CHANGE TO: ${g1To} || ${p24FourLayer} Premise 4 counts Luke 1:35.\nGATE: G5 || CHANGE TO: ${g5To} || ${p24FourLayer} The CR3 answer fits Luke 1:35.`,
+    `GATE: G1 || CHANGE TO: ${g1To} || ${p24FourLayer} | Premise 4 counts Luke 1:35.\nGATE: G5 || CHANGE TO: ${g5To} || ${p24FourLayer} | The CR3 answer fits Luke 1:35.`,
     R44109,
   );
   const d4Late = postGate.late.flatMap(z => z.items).find(x => x.key === 'E-B7|D|4');
@@ -847,7 +847,7 @@ const judgments = JSON.parse(fs.readFileSync(path.join(ROOT, 'scratch/run_44109/
   // B2 (gateLineFor + forced_add): multi-line E-GATE B7 ANSWER CHECK change must preserve CONCEDED LINKS and replace ANSWER CHECK
   const b2Base = `${supCL}\n${r62749}`;
   const b2AcChange =
-    'ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: "Coming upon and overshadowing toward called Son of God names divine cause at birth." -- ANSWER: "which operates alongside biological Davidic fatherhood" -- MISSES -- [L1] Luke 1:35 "the power of the Highest shall overshadow thee" | [L2] episkiazo (G1982) | [L3] Acts 1:8 "after that the Holy Ghost is come upon you" | [L4] Because Luke 1:35 and Acts 1:8 use empowerment language rather than paternal denial, the answer fails to meet the press.';
+    'ANSWER CHECK: Luke 1:35 -- [CR3] -- MEANS: "Coming upon and overshadowing toward called Son of God names divine cause at birth." -- ANSWER: "which operates alongside biological Davidic fatherhood" -- MISSES -- [L1] Luke 1:35 "the power of the Highest shall overshadow thee" | [L2] episkiazo (G1982) | [L3] Acts 1:8 "after that the Holy Ghost is come upon you" | [L4] "overshadow thee" (G1982) and "come upon you" express divine power, not fatherhood.';
   const b2Eval = gateEvaluateReply(
     b2Base,
     [{ gid: 'G1', kind: 'SELF-CONTRADICTION', src: 'E-GATE B7', key: 'E-B7|D|4', lines: [supCL, r62749], live: true, b7: g1B7 }],

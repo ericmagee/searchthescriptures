@@ -3,8 +3,8 @@ import {
   buildPostureReturnPrompt,
   checkPostureReply,
   formatArsenalBlocks,
-  POSTURE_PROMPT,
 } from '../prompts/intake_prompts.ts';
+import { PANEL_POSTURE_PROMPT } from '../prompts/panel_prompts.ts';
 import { formatUnsupportedSeatReason, toCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
@@ -244,7 +244,7 @@ export async function acceptPostureForSeat(
   const costs: CallCostEntry[] = [];
   const temp = postureTemperature(m);
   const maxTok = postureMaxTokens(m);
-  const firstUserMsg = { role: 'user', content: POSTURE_PROMPT };
+  const firstUserMsg = { role: 'user', content: PANEL_POSTURE_PROMPT };
   const acceptSessionId = `${cp.run_token}:accept:${m.seat}`.slice(0, 128);
   const acceptConvId = `odv1-${cp.run_token}`;
 

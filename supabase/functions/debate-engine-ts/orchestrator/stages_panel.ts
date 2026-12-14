@@ -1071,7 +1071,7 @@ export function isMechanicalValidatorRejection(reason: string, rule?: string): b
   if (!r.trim()) return false;
   if (/\b(?:no\s+answer|silent|omitted|not\s+answered|pkgBNS|BNS)\b/i.test(r)) return false;
   if (rl === 'E-HOLD-UNA' || rl === 'E-OOR' || rl === 'E-LAY') return true;
-  return /\b(?:E-4L|E-LAY|pkgEB7|pkgUNA|vp1Oor2024|E-OOR|lacks\s+complete\s+FORCED|FORCED\s+line\s+failed\s+K-F\s+test|did\s+not\s+clear\s+the\s+self-contradiction|LAYERS|four-layer)\b/i.test(
+  return /\b(?:E-4L|E-LAY|pkgEB7|pkgUNA|vp1Oor2024|E-OOR|lacks\s+complete\s+FORCED|FORCED\s+line\s+failed\s+K-F\s+test|did\s+not\s+clear\s+the\s+self-contradiction|LAYERS|four-layer|exceeds\s+100-character\s+maximum|100-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b/i.test(
     r,
   );
 }
@@ -2847,8 +2847,8 @@ export async function groundSendBackCandidatesWithEnforcer(
     'CODE/GATE CANDIDATE FOUR-LAYER GROUNDING: A deterministic detector flagged each judge line below as a candidate for send-back. ' +
     'No send-back or Gate item may be sent to a judge without genuine four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above.\n' +
     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
-    '- If the four layers from the record back sending this line back: ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V> "<exact KJV words>" | [L4] <one substantive forward inference sentence from those layers, never restating the evidentiary bar>\n' +
-    '- If the four layers from the record do NOT back sending this line back: ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L3] <distinct Book Ch:V> "<exact KJV words>" | [L4] <one substantive sentence>\n\n' +
+    '- If the four layers from the record back sending this line back: ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp inference sentence <= 100 characters MAX linking at least two shown lower layers, never restating the evidentiary bar>\n' +
+    '- If the four layers from the record do NOT back sending this line back: ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence <= 100 characters MAX>\n\n' +
     itemsText;
 
   const messages = [
@@ -4035,6 +4035,29 @@ async function runSeatRereadAndGateFromPending(
           seatRole,
           { rounds: cp.rounds, kjvMap: sbKjvMap, extraGateItems },
         );
+        const retryIds = failedSbMech.map(x => x.id);
+        const remainingIds = retryIds.filter(id =>
+          preGate.logs.some(
+            lg =>
+              lg.kind === 'send_back' &&
+              lg.cure_status === 'UNCURED' &&
+              String(lg.item || '').trim().toUpperCase() === id,
+          ),
+        );
+        extraLogs.push({
+          run_token: cp.run_token,
+          seat: outcome.seat,
+          seat_role: seatRole,
+          judge_model: outcome.api_model,
+          kind: 'send_back',
+          rule: 'E-SENDBACK-RETRY',
+          item: retryIds.join(','),
+          prompt_sent: retryPrompt,
+          full_reply: retryRes.text || null,
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `${stagePrefix}_SENDBACK_FORMAT_RETRY retried ${retryIds.length} item(s) (${retryIds.join(',')}); recovered=${retryIds.length - remainingIds.length}, still_uncured=${remainingIds.length}`,
+          at: new Date().toISOString(),
+        });
       } catch (sbRetryErr) {
         logSlotProgress(
           `${stagePrefix}_SENDBACK_FORMAT_RETRY`,
@@ -4044,6 +4067,21 @@ async function runSeatRereadAndGateFromPending(
           false,
           String(sbRetryErr).slice(0, 120),
         );
+        extraLogs.push({
+          run_token: cp.run_token,
+          seat: outcome.seat,
+          seat_role: seatRole,
+          judge_model: outcome.api_model,
+          kind: 'send_back',
+          rule: 'E-SENDBACK-RETRY',
+          item: failedSbMech.map(x => x.id).join(','),
+          prompt_sent: retryPrompt,
+          full_reply: null,
+          reply_error: String(sbRetryErr).slice(0, 300),
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `${stagePrefix}_SENDBACK_FORMAT_RETRY failed: ${String(sbRetryErr).slice(0, 200)}`,
+          at: new Date().toISOString(),
+        });
       }
     }
   }
@@ -4208,7 +4246,7 @@ async function runSeatRereadAndGateFromPending(
         const failedGateMech: Array<{ id: string; reason: string }> = [];
         const seenGid = new Set<string>();
         for (const lg of postGate.logs) {
-          if (lg.rule !== 'E-GATE' || lg.cure_status !== 'UNCURED') continue;
+          if ((lg.rule !== 'E-GATE' && lg.rule !== 'E-SCK') || lg.cure_status !== 'UNCURED') continue;
           const gid = String(lg.item || '').trim().toUpperCase();
           if (!/^G\d+$/.test(gid) || seenGid.has(gid)) continue;
           if (!isMechanicalValidatorRejection(String(lg.cure_reason || ''), lg.rule)) continue;
@@ -4258,6 +4296,29 @@ async function runSeatRereadAndGateFromPending(
               seatRole,
               { rounds: cp.rounds, kjvMap: gateKjvMap, extraGateItems, groundedGateItems },
             );
+            const gRetryIds = failedGateMech.map(x => x.id);
+            const gRemainingIds = gRetryIds.filter(id =>
+              postGate.logs.some(
+                lg =>
+                  (lg.rule === 'E-GATE' || lg.rule === 'E-SCK') &&
+                  lg.cure_status === 'UNCURED' &&
+                  String(lg.item || '').trim().toUpperCase() === id,
+              ),
+            );
+            extraLogs.push({
+              run_token: cp.run_token,
+              seat: outcome.seat,
+              seat_role: seatRole,
+              judge_model: outcome.api_model,
+              kind: 'send_back',
+              rule: 'E-GATE-RETRY',
+              item: gRetryIds.join(','),
+              prompt_sent: retryPrompt,
+              full_reply: retryRes.text || null,
+              cure_status: 'RECORD-ONLY',
+              cure_reason: `${stagePrefix}_GATE_FORMAT_RETRY retried ${gRetryIds.length} item(s) (${gRetryIds.join(',')}); recovered=${gRetryIds.length - gRemainingIds.length}, still_uncured=${gRemainingIds.length}`,
+              at: new Date().toISOString(),
+            });
           } catch (gRetryErr) {
             logSlotProgress(
               `${stagePrefix}_GATE_FORMAT_RETRY`,
@@ -4267,6 +4328,21 @@ async function runSeatRereadAndGateFromPending(
               false,
               String(gRetryErr).slice(0, 120),
             );
+            extraLogs.push({
+              run_token: cp.run_token,
+              seat: outcome.seat,
+              seat_role: seatRole,
+              judge_model: outcome.api_model,
+              kind: 'send_back',
+              rule: 'E-GATE-RETRY',
+              item: failedGateMech.map(x => x.id).join(','),
+              prompt_sent: retryPrompt,
+              full_reply: null,
+              reply_error: String(gRetryErr).slice(0, 300),
+              cure_status: 'RECORD-ONLY',
+              cure_reason: `${stagePrefix}_GATE_FORMAT_RETRY failed: ${String(gRetryErr).slice(0, 200)}`,
+              at: new Date().toISOString(),
+            });
           }
         }
       }
@@ -4452,11 +4528,11 @@ async function runSeatLateGate(
     cp.rounds,
     kjvMap,
   );
-  if (evalRes.uncured_count > 0 && Date.now() - stageStartMs < FORMAT_RETRY_MAX_ELAPSED_MS) {
+  if (evalRes.gate_uncured_count > 0 && Date.now() - stageStartMs < FORMAT_RETRY_MAX_ELAPSED_MS) {
     const failedLateMech: Array<{ id: string; reason: string }> = [];
     const seenLGid = new Set<string>();
     for (const lg of evalRes.logs) {
-      if (lg.rule !== 'E-GATE' || lg.cure_status !== 'UNCURED') continue;
+      if ((lg.rule !== 'E-LATE-GATE' && lg.rule !== 'E-GATE' && lg.rule !== 'E-SCK') || lg.cure_status !== 'UNCURED') continue;
       const gid = String(lg.item || '').trim().toUpperCase();
       if (!/^G\d+$/.test(gid) || seenLGid.has(gid)) continue;
       if (!isMechanicalValidatorRejection(String(lg.cure_reason || ''), lg.rule)) continue;
@@ -4506,6 +4582,29 @@ async function runSeatLateGate(
           cp.rounds,
           kjvMap,
         );
+        const lgRetryIds = failedLateMech.map(x => x.id);
+        const lgRemainingIds = lgRetryIds.filter(id =>
+          evalRes.logs.some(
+            lg =>
+              (lg.rule === 'E-LATE-GATE' || lg.rule === 'E-GATE' || lg.rule === 'E-SCK') &&
+              lg.cure_status === 'UNCURED' &&
+              String(lg.item || '').trim().toUpperCase() === id,
+          ),
+        );
+        groundLogs.push({
+          run_token: cp.run_token,
+          seat: outcome.seat,
+          seat_role: seatRole,
+          judge_model: outcome.api_model,
+          kind: 'send_back',
+          rule: 'E-LATE-GATE-RETRY',
+          item: lgRetryIds.join(','),
+          prompt_sent: retryPrompt,
+          full_reply: retryRes.text || null,
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `${stagePrefix}_LATE_GATE_FORMAT_RETRY retried ${lgRetryIds.length} item(s) (${lgRetryIds.join(',')}); recovered=${lgRetryIds.length - lgRemainingIds.length}, still_uncured=${lgRemainingIds.length}`,
+          at: new Date().toISOString(),
+        });
       } catch (lgRetryErr) {
         logSlotProgress(
           `${stagePrefix}_LATE_GATE_FORMAT_RETRY`,
@@ -4515,6 +4614,21 @@ async function runSeatLateGate(
           false,
           String(lgRetryErr).slice(0, 120),
         );
+        groundLogs.push({
+          run_token: cp.run_token,
+          seat: outcome.seat,
+          seat_role: seatRole,
+          judge_model: outcome.api_model,
+          kind: 'send_back',
+          rule: 'E-LATE-GATE-RETRY',
+          item: failedLateMech.map(x => x.id).join(','),
+          prompt_sent: retryPrompt,
+          full_reply: null,
+          reply_error: String(lgRetryErr).slice(0, 300),
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `${stagePrefix}_LATE_GATE_FORMAT_RETRY failed: ${String(lgRetryErr).slice(0, 200)}`,
+          at: new Date().toISOString(),
+        });
       }
     }
   }
@@ -6084,7 +6198,7 @@ export async function stageJudgeContradiction(
 
   const JCC_FOUR_LAYER_APPENDIX =
     '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
-    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word | [L4] one substantive forward inference sentence (never restating the evidentiary bar).';
+    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] one crisp inference sentence <= 100 characters MAX (never a multi-sentence paragraph, never restating the evidentiary bar).';
   const replies: JudgeContradictionReplyInput[] = await Promise.all(
     build.copies.map(async copySpec => {
       const targetSeat = copySpec.copy === 2 && secondEnf ? secondEnf : primaryEnf!;

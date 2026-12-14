@@ -1794,9 +1794,21 @@ export function applyCureReplyEdits(
   items: CureRuleItemLike[],
 ): { text: string; applied_count: number; notes: string[] } {
   const reply = String(cureReplyText || '').replace(/\\n/g, '\n');
-  let text = String(rawText || '');
+  const rawInput = String(rawText || '');
+  // Wave AH (`v0.44.0`, Run 29 SEV-1 `grok 1454` minified-JSON `verdict_raw` wipe):
+  // unwrap JSON-encoded `reasoning` BEFORE running line-level edits (`sbApply`, `pairRx`, `headRx`,
+  // `K-CON`, `K-TALLY`) so a single-line minified JSON judgment (`{"verdict_tag":...,"reasoning":"...\n..."}`)
+  // is edited cleanly line-by-line instead of replacing the entire 39 KB JSON blob with 1 line.
+  const auditTrailMatch = rawInput.match(/(\n\n\[AUDIT v[\s\S]*)$/);
+  const auditTrail = auditTrailMatch ? auditTrailMatch[1] : '';
+  const bodyInput = auditTrail ? rawInput.slice(0, rawInput.length - auditTrail.length) : rawInput;
+  const parsedInput = krulText(bodyInput);
+  const hasJsonWrapper = Boolean(parsedInput.J && typeof parsedInput.J.reasoning === 'string');
+  let text = hasJsonWrapper ? parsedInput.T : bodyInput;
   let appliedCount = 0;
   const notes: string[] = [];
+  const isSafeSingleLineTarget = (matched: string | undefined): boolean =>
+    Boolean(matched && matched.length <= 4000 && !/^\s*\{\s*"verdict_tag"\b/i.test(matched));
 
   // WALL-15099 V1 + N2: separate K-TALLY from non-tally items.
   // When `items` contains ONLY K-TALLY, skip Steps 1-3 completely and run ONLY verified Step 4
@@ -1894,13 +1906,17 @@ export function applyCureReplyEdits(
       if (pairM) {
         const pairKey = normPairKey(pairM[1]);
         if (!allowedPairs.has(pairKey)) continue;
-        const pairRx = new RegExp(
-          `^[^\\n]*${pairM[1].replace(/\s+vs\.?\s+/i, '\\s+vs\\.?\\s+')}\\b[^\\n]*$`,
-          'im',
-        );
-        if (pairRx.test(text)) {
+        const pairPat = pairM[1].replace(/\s+vs\.?\s+/i, '\\s+vs\\.?\\s+');
+        // Wave AH (`v0.44.0`, Run 29 `grok 1454`): prefer line-leading collision line (`D1 vs C1 ...`)
+        // over `POINTS AT ISSUE` (`P1: D1 vs C1 ...`), and refuse to replace any oversized (>4000c)
+        // or minified JSON (`{"verdict_tag"`) line so a single-line regex can NEVER wipe a judgment.
+        const pairLineRx = new RegExp(`^\\s*(?:[-\\u2022*]|\\d+[.)])?\\s*[*_\`]*${pairPat}\\b[^\\n]*$`, 'im');
+        const pairFallbackRx = new RegExp(`^[^\\n]*${pairPat}\\b[^\\n]*$`, 'im');
+        const activePairRx = pairLineRx.test(text) ? pairLineRx : pairFallbackRx;
+        const pairMatched = text.match(activePairRx);
+        if (pairMatched && isSafeSingleLineTarget(pairMatched[0])) {
           const cleanedRep = collapseDuplicateGroundMarkers(replacement);
-          text = text.replace(pairRx, cleanedRep);
+          text = text.replace(activePairRx, cleanedRep);
           appliedCount++;
           notes.push(`Cure replaced ${pairM[1]}`);
         }
@@ -1915,7 +1931,8 @@ export function applyCureReplyEdits(
         if (!allowedHeads.has(headNorm)) continue;
         const headKey = headM[1].replace(/\s+/g, '\\s+');
         const lineRx = new RegExp(`^\\s*[*_\`]*${headKey}\\s*:[^\\n]*$`, 'im');
-        if (lineRx.test(text)) {
+        const headMatched = text.match(lineRx);
+        if (headMatched && isSafeSingleLineTarget(headMatched[0])) {
           text = text.replace(lineRx, replacement);
           appliedCount++;
           notes.push(`Cure replaced ${headNorm}`);
@@ -2042,16 +2059,9 @@ export function applyCureReplyEdits(
   // 5. Apply verified K-TALLY cure updates (full ROUND TALLY rewrite or targeted P<n>/TALLY TOTAL/FINAL edit)
   // only when deterministic checkKTally passes on the merged text (`WALL-15093 G6` + `WALL-15099 V1`).
   if (hasKTally) {
-    const parsedOrig = krulText(text);
-    const mergedT = mergeRevisedTallyForCureCheck(parsedOrig.T, reply);
-    if (mergedT !== parsedOrig.T && checkKTally(mergedT, { allowMissingForLegacy: false }).ok) {
-      const trailMatch = text.match(/(\n\n\[AUDIT v[\s\S]*)$/);
-      const trail = trailMatch ? trailMatch[1] : '';
-      if (parsedOrig.J && typeof parsedOrig.J.reasoning === 'string') {
-        text = JSON.stringify({ ...parsedOrig.J, reasoning: mergedT }) + trail;
-      } else {
-        text = mergedT + trail;
-      }
+    const mergedT = mergeRevisedTallyForCureCheck(text, reply);
+    if (mergedT !== text && checkKTally(mergedT, { allowMissingForLegacy: false }).ok) {
+      text = mergedT;
       appliedCount++;
       notes.push('Cure applied verified ROUND TALLY update');
     }
@@ -2060,12 +2070,16 @@ export function applyCureReplyEdits(
   // Wave Q (`BUG-TS14-1`): sweep untouched pass-1 / non-CHANGE-TO K-SU collision lines so duplicate
   // `GROUND:` markers are collapsed idempotently before send-back/persist.
   const swept = sweepDuplicateGroundMarkersInText(text);
-  if (swept !== text) {
+  const sweptChanged = swept !== text;
+  if (sweptChanged) {
     text = swept;
     notes.push('Swept duplicate GROUND: markers on collision lines');
   }
 
-  return { text, applied_count: appliedCount, notes };
+  if (appliedCount === 0 && !sweptChanged) {
+    return { text: rawInput, applied_count: 0, notes };
+  }
+  return { text: text + auditTrail, applied_count: appliedCount, notes };
 }
 
 // ============================================================================
@@ -2799,6 +2813,7 @@ const L4_K1_META_NEGATION_QUOTE_RE =
 export function verifyL4RefBoundQuotesAgainstKjv(
   l4Text: string,
   kjvMap?: Map<string, string> | Record<string, string> | null,
+  l2Segs?: readonly string[] | null,
 ): { ok: boolean; reason: string; checkedCount: number } {
   const s = l4NormQuoteChars(l4Text);
   const quotes = l4ExtractQuotesWithSpans(s);
@@ -2810,6 +2825,30 @@ export function verifyL4RefBoundQuotesAgainstKjv(
     end: (m.index ?? 0) + m[0].length,
   }));
   if (refs.length === 0) return { ok: true, reason: '', checkedCount: 0 };
+
+  // Wave AH (`v0.44.0`, Run 29 `opus 85029`: `the sperma, "offspring," of Romans 1:3`):
+  // prepare verified `[L2]` lexicon gloss pool + headwords ONLY when `l2Segs` are supplied so
+  // an appositive `[L2]` Strong's gloss (`<headword>, "<gloss>" of <Ref>`) is not misclassified as
+  // a KJV misquote of `<Ref>`. Never exempts any quote absent from `[L2]` or lacking a headword prefix.
+  const l2All = Array.isArray(l2Segs) ? l2Segs.filter(Boolean).join(' ; ') : '';
+  const l2GlossFold = l2All ? ` ${l4FoldKjvForMatch(l2All, false)} ` : '';
+  const l2Headwords = new Set<string>();
+  if (l2All) {
+    const l2Ascii = l4NormAscii(l2All);
+    for (const hm of l2Ascii.matchAll(/(?:^|[;,(\s])([a-z]{3,24})\s*\(\s*[gh]\d{1,5}\b/gi)) {
+      l2Headwords.add(hm[1].toLowerCase());
+    }
+    for (const hm of l2Ascii.matchAll(/\b[gh]\d{1,5}\s+([a-z]{3,24})\b/gi)) {
+      l2Headwords.add(hm[1].toLowerCase());
+    }
+  }
+  const isAppositiveL2GlossQuote = (qStart: number, qParts: string[]): boolean => {
+    if (!l2GlossFold || l2Headwords.size === 0 || qParts.length === 0) return false;
+    if (!qParts.every(p => l2GlossFold.includes(` ${p} `))) return false;
+    const beforeQ = l4NormAscii(s.slice(Math.max(0, qStart - 40), qStart));
+    const hwM = beforeQ.match(/\b([a-z]{3,24})\s*(?:[,:(]|--|=)\s*$/);
+    return Boolean(hwM && l2Headwords.has(hwM[1].toLowerCase()));
+  };
 
   let checkedCount = 0;
   for (let qi = 0; qi < quotes.length; qi++) {
@@ -2878,6 +2917,9 @@ export function verifyL4RefBoundQuotesAgainstKjv(
       p => verseFold.includes(` ${p} `) || verseNoMarginFold.includes(` ${p} `),
     );
     if (!matchesVerse) {
+      if (isAppositiveL2GlossQuote(q.start, parts)) {
+        continue;
+      }
       return {
         ok: false,
         reason: `[L4] quote "${q.text}" does not stand in named KJV verse ${ownerRef.raw} (K1)`,
@@ -3148,10 +3190,126 @@ function l4N1SubstantiveTokens(proseWithoutQuotesOrRefs: string): string[] {
   return out;
 }
 
+const L4_TRAILING_WITNESS_NOTE_RE =
+  /^(?:the\s+)?witness(?:es)?\s+(?:was|were)\s+answered\s+in\s+\[(?:CR|DR)[1-4]\]\.?$/i;
+
+function splitL4Sentences(text: string, allowSemicolon = false): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuote = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') inQuote = !inQuote;
+    cur += ch;
+    const isSentenceEnd = !inQuote && (ch === '.' || ch === '!' || ch === '?');
+    const isSemiEnd = !inQuote && allowSemicolon && ch === ';';
+    if (isSentenceEnd || isSemiEnd) {
+      const next = text.slice(i + 1);
+      if (isSemiEnd ? /^\s+\S/.test(next) : /^\s+(?=[A-Z0-9"(\[])/.test(next)) {
+        const trimmed = cur.trim();
+        if (trimmed) out.push(trimmed);
+        cur = '';
+      }
+    }
+  }
+  const tail = cur.trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
+/**
+ * Wave AH (`v0.44.0`, `#3270` operator directive `2026-12-13 19:20 CST`):
+ * strict 100-character maximum on `[L4]` so `[L4]` stays one crisp, single-sentence inference.
+ */
+export const L4_MAX_CHARS = 100;
+
+/**
+ * Wave AH v2 (`2026-12-13 19:48 CST`, Operator directive): hard maximum of 6 distinct supporting
+ * KJV verses inside `[L3]` (keeping full KJV quotes in `[L3]` while preventing unbounded dumps).
+ */
+export const L3_MAX_VERSES = 6;
+
+const L3_NUM_BOOK_NEXT_PAT =
+  '(?:Chronicles|Corinthians|Esdras|John|Kings|Maccabees|Peter|Samuel|Thessalonians|Timothy)';
+
+const L3_REF_WITH_LIST_RE = new RegExp(
+  `(?<![A-Za-z0-9])(${L4_CANON_BOOKS_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?((?:(?:\\s*,\\s*(?:\\d{1,3}:\\d{1,3}|\\d{1,3}(?!\\s*(?::|${L3_NUM_BOOK_NEXT_PAT}\\b)))|\\s*;\\s*\\d{1,3}:\\d{1,3})(?:\\s*[-\\u2013]\\s*\\d{1,3})?)*)`,
+  'gi',
+);
+
+function normL3BookKey(rawBook: string): string {
+  const b = String(rawBook || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (b === 'psalm') return 'psalms';
+  return b;
+}
+
+/**
+ * Counts distinct canonical verse references inside `[L3]` segment(s) (expanding verse ranges
+ * `Ch:V1-V2` and comma lists `Ch:V1, V2`, excluding any verse key already placed in `l1ExcludeRefs`)
+ * and enforces `<= L3_MAX_VERSES` (`6`).
+ */
+export function checkL3VerseCap(
+  l3Input: string | readonly string[],
+  l1ExcludeRefs?: Iterable<string>,
+): { ok: boolean; count: number; reason: string } {
+  const segs = Array.isArray(l3Input) ? l3Input : [String(l3Input || '')];
+  const exclude = new Set<string>();
+  if (l1ExcludeRefs) {
+    for (const r of l1ExcludeRefs) {
+      const m = String(r || '').match(new RegExp(`(${L4_CANON_BOOKS_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})`, 'i'));
+      if (m) exclude.add(`${normL3BookKey(m[1])} ${m[2]}:${Number(m[3])}`);
+      else {
+        const s = String(r || '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/^psalm\s+/, 'psalms ');
+        if (s) exclude.add(s);
+      }
+    }
+  }
+  const seen = new Set<string>();
+  const addRange = (bk: string, ch: string, v1: number, v2: number) => {
+    // Wave AH v3 (`DEF-WAH2-1`): cap expansion at 176 verses (Psalm 119:176, longest KJV chapter)
+    // instead of collapsing >20-verse ranges to 1 verse.
+    const hi = v2 >= v1 ? Math.min(v2, v1 + 176) : v1;
+    for (let v = v1; v <= hi; v++) {
+      const key = `${bk} ${ch}:${v}`;
+      if (!exclude.has(key)) seen.add(key);
+    }
+  };
+  for (const seg of segs) {
+    const text = String(seg || '');
+    for (const m of text.matchAll(L3_REF_WITH_LIST_RE)) {
+      const bk = normL3BookKey(m[1]);
+      let curCh = m[2];
+      const v1 = Number(m[3]);
+      const v2 = m[4] ? Number(m[4]) : v1;
+      addRange(bk, curCh, v1, v2);
+      const tail = m[5] || '';
+      if (tail) {
+        for (const tm of tail.matchAll(/[,;]\s*(?:(\d{1,3}):)?(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?/g)) {
+          if (tm[1]) curCh = tm[1];
+          const tv1 = Number(tm[2]);
+          const tv2 = tm[3] ? Number(tm[3]) : tv1;
+          addRange(bk, curCh, tv1, tv2);
+        }
+      }
+    }
+  }
+  const count = seen.size;
+  if (count > L3_MAX_VERSES) {
+    return {
+      ok: false,
+      count,
+      reason: `[L3] exceeds ${L3_MAX_VERSES}-verse maximum (${count} verses); keep only the strongest <= ${L3_MAX_VERSES} supporting verses`,
+    };
+  }
+  return { ok: true, count, reason: '' };
+}
+
 /**
  * Shared `[L4]` substance check (`WALL-15510` 3.2 item 2, Commitments 3/8/13; `WALL-15555` H1/H2;
- * Wave AF `WALL-15564` N1): rejects bare bar-restating prose AND verdict jumps that lack a
- * concrete reasoning step from the quoted layer words, while preserving lawful Ruling 421 absence form.
+ * Wave AF `WALL-15564` N1; Wave AH `v0.44.0` `#3270` 100-char `[L4]` cap): enforces `<= 100` chars,
+ * rejects bare bar-restating prose AND verdict jumps that lack a concrete reasoning step from the
+ * quoted layer words, while preserving lawful Ruling 421 absence form and crisp two-layer `[L4]`
+ * inferences whose only bar-restatement match is a trailing concluding clause.
  */
 export function checkSubstantiveL4Inference(
   l4Text: string,
@@ -3167,17 +3325,74 @@ export function checkSubstantiveL4Inference(
   if (words < 6) {
     return { ok: false, reason: '[L4] absent or under 6 words' };
   }
+  let evalS = s;
   const hasBarRestatement = L4_BAR_RESTATEMENT_RES.some(re => re.test(s));
   if (hasBarRestatement) {
-    return {
-      ok: false,
-      reason: '[L4] restates the evidentiary bar rather than proving a substantive inference from the layers',
-    };
+    // Wave AH (`v0.44.0`): strip ONLY a trailing concluding bar-restatement sentence/clause
+    // (plus any trailing witness-answered note), and accept ONLY when the remaining preceding
+    // `[L4]` text has 0 bar-restatement hits, >= 6 words, >= 4 substantive non-meta content words,
+    // AND >= 2 shown lower layers via `checkL4TwoLayerFooting`. Single-clause restatements
+    // (`sol 84156`), leading/mid-line bar restatements (`chatgpt 84167`/`84172`), and short or
+    // single-layer prefixes continue to fail strictly.
+    let salvagedPrefix: string | null = null;
+    if (layers) {
+      const rawSents = splitL4Sentences(s, false);
+      const sents = rawSents.length >= 2 ? rawSents : splitL4Sentences(s, true);
+      if (sents.length >= 2) {
+        let end = sents.length;
+        while (end > 0 && L4_TRAILING_WITNESS_NOTE_RE.test(sents[end - 1])) {
+          end--;
+        }
+        let peeledBar = 0;
+        while (end > 0 && L4_BAR_RESTATEMENT_RES.some(re => re.test(sents[end - 1]))) {
+          end--;
+          peeledBar++;
+        }
+        if (peeledBar > 0 && end >= 1) {
+          const prefix = sents.slice(0, end).join(' ').trim();
+          const prefixHasBar = L4_BAR_RESTATEMENT_RES.some(re => re.test(prefix));
+          const prefixWordCount = prefix.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
+          if (!prefixHasBar && prefixWordCount >= 6) {
+            // Wave AH v2 (`DEF-WAH-2`): strip quoted spans alongside verse refs/book names BEFORE
+            // counting non-quote explanatory tokens so zero-inference quote shells cannot bypass.
+            const prefixNoRefs = prefix
+              .replace(/"[^"\n]*"/g, ' ')
+              .replace(/(?<![A-Za-z])'[^'\n]*'(?![A-Za-z])/g, ' ')
+              .replace(/\u201c[^\u201d\n]*\u201d/g, ' ')
+              .replace(L4_CANON_REF_RE, ' ')
+              .replace(L4_CANON_BOOK_WORD_RE, ' ');
+            const prefixSubstantive = l4N1SubstantiveTokens(prefixNoRefs);
+            if (prefixSubstantive.length >= 3) {
+              const l2ValidForPrefix =
+                Array.isArray(layers.l2) &&
+                layers.l2.length > 0 &&
+                layers.l2.some(seg => /\b[GH]\d{1,5}\b/i.test(seg));
+              const prefixFooting = checkL4TwoLayerFooting(prefix, {
+                l1: layers.l1,
+                l2: layers.l2 || [],
+                l3: layers.l3 || [],
+                l2Valid: l2ValidForPrefix,
+              });
+              if (prefixFooting.ok) {
+                salvagedPrefix = prefix;
+              }
+            }
+          }
+        }
+      }
+    }
+    if (!salvagedPrefix) {
+      return {
+        ok: false,
+        reason: '[L4] restates the evidentiary bar rather than proving a substantive inference from the layers',
+      };
+    }
+    evalS = salvagedPrefix;
   }
-  const gradeConcM = s.match(L4_GRADE_ONLY_CONCLUSION_RE);
+  const gradeConcM = evalS.match(L4_GRADE_ONLY_CONCLUSION_RE);
   if (gradeConcM) {
     const tailStart = (gradeConcM.index ?? 0) + gradeConcM[0].length;
-    const tail = s.slice(tailStart);
+    const tail = evalS.slice(tailStart);
     const causeM = tail.match(/\b(?:because|since)\s+((?:"[^"\n]*"|(?<![A-Za-z])'[^'\n]*'(?![A-Za-z])|[^.;])+)/i);
     let liftedByQuotedLayer = false;
     if (causeM && layers) {
@@ -3233,8 +3448,8 @@ export function checkSubstantiveL4Inference(
   // verify that the non-verdict prose (PRESERVING any `because`/`since`/`for`/`given that`/`inasmuch as`
   // reasoning clause!) states an actual reasoning step (>=2 substantive explanatory tokens outside
   // refs, quotes, and bare verdict/occurrence words).
-  if (L4_N1_VERDICT_JUMP_TRIGGER_RE.test(s)) {
-    const withoutVerdictTail = s
+  if (L4_N1_VERDICT_JUMP_TRIGGER_RE.test(evalS)) {
+    const withoutVerdictTail = evalS
       .replace(
         /(?:^|[\s,;])(?:so|therefore|thus|hence)\b(?:(?!\b(?:because|since|for|given\s+that|inasmuch\s+as)\b)[^.;])*/gi,
         ' ',
@@ -3255,8 +3470,8 @@ export function checkSubstantiveL4Inference(
       };
     }
   }
-  if (RULING_421_ABSENCE_RE.test(s)) {
-    const afterGive = (s.split(/\bdo(?:es)?\s+not\s+give\b/i)[1] || '').trim();
+  if (RULING_421_ABSENCE_RE.test(evalS)) {
+    const afterGive = (evalS.split(/\bdo(?:es)?\s+not\s+give\b/i)[1] || '').trim();
     const factWords = afterGive.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
     if (exhibitedVerseCount < 2 || factWords < 2) {
       return {
@@ -3264,6 +3479,12 @@ export function checkSubstantiveL4Inference(
         reason: '[L4] Ruling 421 absence form requires >=2 exhibited speaking rows and an explicitly named absent fact',
       };
     }
+  }
+  if (s.length > L4_MAX_CHARS) {
+    return {
+      ok: false,
+      reason: `[L4] exceeds ${L4_MAX_CHARS}-character maximum (${s.length} chars); tighten to one crisp sentence <= ${L4_MAX_CHARS} chars`,
+    };
   }
   return { ok: true, reason: '' };
 }
@@ -3326,9 +3547,9 @@ export function isSubstantiveJudgeRewriteLine(line: string): boolean {
 
 function extractLayL4Text(line: string): string {
   const s = String(line || '');
-  const dec = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
+  const dec = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\s*\||$)/i);
   if (dec) return dec[1].replace(/^["'\u201c\s]+|["'\u201d\s]+$/g, '').trim();
-  const m = s.match(/[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
+  const m = s.match(/[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\s*\||$)/i);
   return m ? m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim() : '';
 }
 
@@ -3348,7 +3569,7 @@ function layL4Ok(
   // Wave AE v3 (`WALL-15548` Item 1) + Wave AF (`WALL-15564` K1): verify `[L4]` actually draws on
   // `>= 2` shown lower layers AND every verse-bound quote in `[L4]` stands verbatim in `kjvMap`.
   const l4Combined = parsed.l4Blocks && parsed.l4Blocks.length > 0 ? parsed.l4Blocks.join(' ') : l4Text;
-  const k1Chk = verifyL4RefBoundQuotesAgainstKjv(l4Combined, kjvMap);
+  const k1Chk = verifyL4RefBoundQuotesAgainstKjv(l4Combined, kjvMap, parsed.l2);
   if (!k1Chk.ok) return { ok: false, why: k1Chk.reason };
   if (parsed.l1 && parsed.l3.length > 0) {
     const twoLayer = checkL4TwoLayerFooting(l4Combined, {
@@ -3519,6 +3740,19 @@ function layLyr4(
   const c3 = layTags(l, 3).filter(r => !a.includes(r));
   if (!c3.length) f.push('no [L3] cross-reference distinct from [L1]');
   else if (!layL3HasQuote(l)) f.push('its [L3] carries no KJV quotation');
+  else {
+    const l3Segs = String(l || '')
+      .split(/(?=[\[(]L3[\])])/i)
+      .slice(1)
+      .map(
+        seg =>
+          seg.split(
+            /\[(?:L[124])\]|\(\s*L[124]\s*\)|--\s*(?:DECIDES|FROM|MEETS|ANSWER|FAILS|WHY\s+IT\s+FAILS|POINT|CARRIED\s+BY|(?:DEFENDER|CHALLENGER)\s+WORDS)\b|\|\||\n/i,
+          )[0],
+      );
+    const l3Cap = checkL3VerseCap(l3Segs, a);
+    if (!l3Cap.ok) f.push(l3Cap.reason);
+  }
   if (isRK && G) {
     const labs = [
       ...new Set(

@@ -387,7 +387,7 @@ async function main(): Promise<void> {
       .replace(/^DEFENSE STANDING:.*$/m, preGateDefStand)
       .replace(/^CHALLENGE STANDING:.*$/m, preGateChalStand);
     const p6eWhy =
-      ' [L1] Isaiah 28:10 "precept must be upon precept" | [L2] tsav (H6673) | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because Isaiah 28:10 and Malachi 3:6 require weighing the whole chain, the remaining unexhibited presses keep the standing.';
+      ' [L1] Isaiah 28:10 "precept must be upon precept" | [L2] tsav (H6673) | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] "precept upon precept" (H6673) and "I change not" preserve the standing.';
     const p6eKjv = new Map<string, string>([
       ['isaiah 28:10', 'For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little:'],
       ['malachi 3:6', 'For I am the LORD, I change not; therefore ye sons of Jacob are not consumed.'],
@@ -554,21 +554,21 @@ async function main(): Promise<void> {
           if (req.stage === 'ALTERNATE_PASS_1_ENFORCER') {
             const lines = neonItems.map(it =>
               it.id === resItem.id
-                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] Because "seed of David according to the flesh" and "thy father and I have sought thee" stand together in tension on the record, the outcome remains open.`
+                ? `ENFORCER: ${it.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] "seed of David" and "thy father and I" place both claims in textual tension.`
                 : `ENFORCER: ${it.id} -- AGREE -- Matches the quoted round text.`,
             );
             return { text: lines.join('\n'), prompt_tokens: 68000, cached_tokens: 66000, completion_tokens: 1200 };
           }
           if (req.stage === 'ALTERNATE_PASS_1_SENDBACK') {
             return {
-              text: 'SENDBACK: S1 || CHANGE TO: RESULT: DEFENDER WINS -- Restated after send-back -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] "seed of David according to the flesh" and "thy father and I have sought thee" together uphold the restated chain. || Quoted deciding words stand.',
+              text: 'SENDBACK: S1 || CHANGE TO: RESULT: DEFENDER WINS -- Restated after send-back -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] "seed of David" and "thy father and I" uphold the restated defender chain. || Quoted deciding words stand.',
               prompt_tokens: 60000,
               completion_tokens: 200,
             };
           }
           if (req.stage === 'ALTERNATE_PASS_1_REREAD') {
             return {
-              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:18 "before they came together" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Replaced line still claims DEFENDER WINS by separating "seed of David according to the flesh" from "before they came together".`,
+              text: `ENFORCER: ${resItem.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:18 "before they came together" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Separating "seed of David" from "before they came together" breaks the claim.`,
               prompt_tokens: 68000,
               cached_tokens: 66000,
               completion_tokens: 150,
@@ -788,7 +788,7 @@ async function main(): Promise<void> {
           line: 'CHALLENGER CONCEDED LINKS: 6 -- Premises 1, 2, 3, 4, 5 and 6: UNEXHIBITED.',
         },
       ],
-      'SENDBACK: S66 || CHANGE TO: CHALLENGER CONCEDED LINKS: 4 -- Premises 2, 4, 5 and 6: UNEXHIBITED because a proven press was left without an explained fit; premises 1 and 3 are spared. || [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] Because "seed of David according to the flesh" and "thy father and I have sought thee" are answered on premises 1 and 3, only 4 premises stay unexhibited.',
+      'SENDBACK: S66 || CHANGE TO: CHALLENGER CONCEDED LINKS: 4 -- Premises 2, 4, 5 and 6: UNEXHIBITED because a proven press was left without an explained fit; premises 1 and 3 are spared. || [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] "seed of David" and "thy father and I" answer premises 1 and 3, sparing both.',
       null,
       [],
       'ODV1-v011-test-run',

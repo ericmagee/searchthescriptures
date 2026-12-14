@@ -507,7 +507,7 @@ test('WAA-8a (BUG-TS23-8a): Judge Contradiction & Close Enforcer reach 2-of-2 co
   const enfSeat: SeatRuntimeConfig = { seat: 'enforcer', fam: 'openai', api_model: 'gpt-test', max_tokens: 4000 };
   const enfSeat2: SeatRuntimeConfig = { seat: 'enforcer2', fam: 'grok', api_model: 'grok-test', max_tokens: 4000 };
   const waa8aFourLayer =
-    '[L1] Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Because CR2 disclaimed "a virgin espoused to a man whose name was Joseph" house lineage for Mary while CR4 assigned "seed of David according to the flesh" through Marys flesh, CR4 contradicts CR2.';
+    '[L1] Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] CR2 disclaimed "virgin espoused to... Joseph" while CR4 claimed "seed of David", reversing CR2.';
   const roundsWithVerses = {
     ...rounds,
     CR1: 'Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David" and Romans 1:3 "made of the seed of David according to the flesh"',
@@ -925,7 +925,7 @@ test('WAA-11 (8d/8e/8f + Run 23 Replay Proof): 8d recognizes CONTRADICTIONS: CON
     const enfSeat: SeatRuntimeConfig = { seat: 'enforcer', fam: 'openai', api_model: 'gpt-test', max_tokens: 4000 };
     const enfSeat2: SeatRuntimeConfig = { seat: 'enforcer2', fam: 'grok', api_model: 'grok-test', max_tokens: 4000 };
     const r23FourLayer =
-      '[L1] Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Because CR2 disclaimed "a virgin espoused to a man whose name was Joseph" house lineage for Mary while CR4 assigned "seed of David according to the flesh" through Marys flesh, CR4 contradicts CR2.';
+      '[L1] Luke 1:27 "To a virgin espoused to a man whose name was Joseph, of the house of David" | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] CR2 disclaimed "virgin espoused to... Joseph" while CR4 claimed "seed of David", reversing CR2.';
     const preCp = {
       run_token: 'replay-run23-x1',
       topic: 'Did Christ have a biological father?',

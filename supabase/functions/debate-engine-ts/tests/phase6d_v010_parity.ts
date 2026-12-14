@@ -222,7 +222,7 @@ const WL_FOUR_LAYER_VERSE_SHEETS = {
   ],
 };
 const WL_FOUR_LAYER_WHY =
-  '[L1] Genesis 2:24 "they shall be one flesh" | [L2] sarx (G4561) | [L3] Matthew 19:5 "shall cleave to his wife" | [L4] Because "they shall be one flesh" (G4561) and "shall cleave to his wife" govern the contested link, the replaced RESULT line contradicts the graded collisions and requires UNDERDETERMINED.';
+  '[L1] Genesis 2:24 "they shall be one flesh" | [L2] sarx (G4561) | [L3] Matthew 19:5 "shall cleave to his wife" | [L4] "one flesh" (G4561) and "cleave to his wife" require RESULT: UNDERDETERMINED.';
 
 async function runTests(): Promise<void> {
   console.log(`=== Phase 6d: v0.10.0 TS Engine Parity & Run TS1 Replay Suite (v${SERVICE_VERSION}) ===`);
@@ -349,7 +349,7 @@ async function runTests(): Promise<void> {
       ['matthew 1:24', 'Then Joseph being raised from sleep did as the angel of the Lord had bidden him, and took unto him his wife:'],
     ]);
     const p6d1f4l =
-      '[L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "Because before they came together (G4905) precedes taking his wife, the link breaks on the quoted text."';
+      '[L1] Matthew 1:18 "before they came together" | [L2] G4905 synerchomai | [L3] Matthew 1:24 "took unto him his wife" -- DECIDES [L4]: "Before coming together (G4905) precedes taking his wife, breaking the link."';
     const outcome = runPanelPayloadsForSeat(makeJudgeOutcome('sol', defectiveJudge), p6d1fRounds).outcome;
     const curedEval = runCureEvaluate(
       outcome,
@@ -497,8 +497,8 @@ async function runTests(): Promise<void> {
     const solPostGate = runRereadAndGate(
       solStart,
       sbItems,
-      'SENDBACK: S1 || KEEP || [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690) | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Because Romans 1:3 ("seed of David", G4690) and 2 Samuel 7:12 ("set up thy seed after thee") stand unanswered by five unexhibited challenger premises, the five counted premises remain kept.',
-      'GATE: G1 || CHANGE TO: CHALLENGE STANDING: COLLAPSED -- L=6 c=5 -- Premises 2-6 are unexhibited (5 of 6) -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690) | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] Because "seed of David" (G4690) and "set up thy seed after thee" establish the Davidic seed chain while five challenger premises remain unexhibited, challenge standing is COLLAPSED. || Updated standing to match count 5.',
+      'SENDBACK: S1 || KEEP || [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690) | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] "seed of David" (G4690) and "set up thy seed" leave five premises unexhibited.',
+      'GATE: G1 || CHANGE TO: CHALLENGE STANDING: COLLAPSED -- L=6 c=5 -- Premises 2-6 are unexhibited (5 of 6) -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L2] sperma (G4690) | [L3] 2 Samuel 7:12 "I will set up thy seed after thee" | [L4] "seed of David" (G4690) and "set up thy seed" leave five premises unexhibited, collapsing it. || Updated standing to match count 5.',
       [],
       'ODV1-test',
       'panel',
@@ -578,7 +578,7 @@ async function runTests(): Promise<void> {
           why: 'Reconsider CR2 answer.',
         },
       ],
-      'SENDBACK: S1 || CHANGE TO: ANSWER CHECK: Matthew 1:18 -- [CR2] -- MEANS: "found with child before coming together" -- ANSWER: "espoused means married" -- MEETS -- "fits the link". || [L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:24 "took unto him his wife" | [L4] Because "before they came together" and "took unto him his wife" appear in CR2, the answer meets the pressed verse.',
+      'SENDBACK: S1 || CHANGE TO: ANSWER CHECK: Matthew 1:18 -- [CR2] -- MEANS: "found with child before coming together" -- ANSWER: "espoused means married" -- MEETS -- "fits the link". || [L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:24 "took unto him his wife" | [L4] "before they came together" and "took unto him his wife" in CR2 meet the press.',
       null,
       [],
       'ODV1-test',

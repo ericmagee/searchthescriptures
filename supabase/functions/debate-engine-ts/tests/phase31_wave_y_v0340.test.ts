@@ -719,7 +719,7 @@ test('WY-5 (BUG-TS21-5): (a) checkG4905ConjugalL4Answer skips OPPONENT\'S GRANTS
     DR3: 'Mark 7:8 "ye hold the tradition of men" and Colossians 2:8 "after the tradition of men" answer Premise 4.',
   };
   const sbReply =
-    'SENDBACK: S1 || CHANGE TO: CHALLENGER CONCEDED LINKS: 0 -- Premise 4 is spared. || [L1] Mark 7:8 "ye hold the tradition of men" | [L3] Colossians 2:8 "after the tradition of men" | [L4] Because "ye hold the tradition of men" and "after the tradition of men" stand exhibited in DR3, Premise 4 is spared.';
+    'SENDBACK: S1 || CHANGE TO: CHALLENGER CONCEDED LINKS: 0 -- Premise 4 is spared. || [L1] Mark 7:8 "ye hold the tradition of men" | [L3] Colossians 2:8 "after the tradition of men" | [L4] "ye hold the tradition of men" and "after the tradition of men" in DR3 spare Premise 4.';
 
   const dedupPreGate = runRereadAndGate(
     makeOutcome({ raw_text: jBefore }),
@@ -759,7 +759,7 @@ test('WY-5 (BUG-TS21-5): (a) checkG4905ConjugalL4Answer skips OPPONENT\'S GRANTS
   const cureStanding = gateEvaluateReply(
     textAfterSb,
     [singleItem],
-    `GATE: ${singleItem.gid} || CHANGE TO: CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All six premises spared -- [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Colossians 2:8 "after the tradition of men" | [L4] Because "ye hold the tradition of men" (G3862) and "after the tradition of men" exhibit the tradition distinction across all six premises, CHALLENGE STANDING aligns with c=0. || Matches c=0 via four layers.`,
+    `GATE: ${singleItem.gid} || CHANGE TO: CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All six premises spared -- [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Colossians 2:8 "after the tradition of men" | [L4] "tradition of men" (G3862) and "after the tradition of men" align standing with c=0. || Matches c=0 via four layers.`,
     {},
     [],
     wy5Kjv,
@@ -769,7 +769,7 @@ test('WY-5 (BUG-TS21-5): (a) checkG4905ConjugalL4Answer skips OPPONENT\'S GRANTS
   const cureCount = gateEvaluateReply(
     textAfterSb,
     [singleItem],
-    `GATE: ${singleItem.gid} || CHANGE TO: CHALLENGER CONCEDED LINKS: 1 -- Premise 4: UNEXHIBITED -- [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Colossians 2:8 "after the tradition of men" | [L4] Because "ye hold the tradition of men" (G3862) and "after the tradition of men" do not apply to espousal, Premise 4 stands unexhibited. || Matches PROP-DEPENDENT c=1 with four layers.`,
+    `GATE: ${singleItem.gid} || CHANGE TO: CHALLENGER CONCEDED LINKS: 1 -- Premise 4: UNEXHIBITED -- [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Colossians 2:8 "after the tradition of men" | [L4] "tradition of men" (G3862) and "after the tradition of men" leave Premise 4 unexhibited. || Matches PROP-DEPENDENT c=1 with four layers.`,
     {},
     [],
     wy5Kjv,
@@ -828,7 +828,7 @@ test('WY-5 (BUG-TS21-5): (a) checkG4905ConjugalL4Answer skips OPPONENT\'S GRANTS
     line: 'CONCEDED LINKS: 1 -- Premise 6: UNEXHIBITED.',
   };
   const sbDefReply =
-    'SENDBACK: S1 || CHANGE TO: CONCEDED LINKS: 0 -- Premise 6 is spared. || [L1] Mark 7:8 "ye hold the tradition of men" | [L3] Colossians 2:8 "after the tradition of men" | [L4] Because "ye hold the tradition of men" and "after the tradition of men" stand exhibited, Premise 6 is spared.';
+    'SENDBACK: S1 || CHANGE TO: CONCEDED LINKS: 0 -- Premise 6 is spared. || [L1] Mark 7:8 "ye hold the tradition of men" | [L3] Colossians 2:8 "after the tradition of men" | [L4] "ye hold the tradition of men" and "after the tradition of men" spare Premise 6.';
   const adv3PreGate = runRereadAndGate(
     makeOutcome({
       raw_text: jDefMentionsChal,

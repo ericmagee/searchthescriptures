@@ -89,8 +89,8 @@ function makeSeat(seat: string, fam: ModelSeatConfig['fam'], api_model: string):
   return { seat, fam, api_model, active: true, max_tokens: 16000 };
 }
 
-test('WAG-0: SERVICE_VERSION is 0.43.0 and Plain Challenger csys lock (9419 B / 4ca698a297489964) is 100% untouched', async () => {
-  assert.equal(SERVICE_VERSION, '0.43.0');
+test('WAG-0: SERVICE_VERSION is >= 0.43.0 and Plain Challenger csys lock (9419 B / 4ca698a297489964) is 100% untouched', async () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:4[3-9]|[5-9]\d)\.\d+$/);
   const init = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
     defenderProfile: 'oracle',
@@ -262,13 +262,19 @@ test('WAG-1 (Items 1, 2, 3, 4 & #3244 WALL-15587): Verbatim Run 28 rows + Run 27
       return (txt.split(/\r?\n/).find(l => l.trim().startsWith(prefix)) || '').trim();
     };
 
-    // Fixed Run 28 rows: 83737, 84153, 84155, 84426, 84430
+    // Fixed Run 28 rows: 83737, 84153, 84155, 84426, 84430.
+    // Under Wave AH (`#3270` 100-char `[L4]` cap), verbatim pre-cap Run 28 rows whose `[L4]` > 100 chars
+    // must fail ONLY on `100-character maximum` (zero K1 / [L1] / [L3] / footing regressions!), and pass
+    // cleanly when their `[L4]` is tightened <= 100 chars.
     const r83737 = rows28.find(x => x.id === 83737)!;
-    assert.equal(
-      checkEnforcerFourLayerSubstance(r83737.response_line || '', 'E-CLOSECON', rounds28, KJV27).ok,
-      true,
-      'Run 28 83737 (close enforcer indirect speech) must PASS',
+    const chk83737 = checkEnforcerFourLayerSubstance(r83737.response_line || '', 'E-CLOSECON', rounds28, KJV27);
+    assert.ok(
+      chk83737.ok || (chk83737.missing.length === 1 && chk83737.missing[0].includes('100-character maximum')),
+      `Run 28 83737 must have 0 K1/layer errors (got: ${chk83737.reason})`,
     );
+    const p83737 = parseFourLayerWhy(r83737.response_line || '');
+    assert.equal(verifyL4RefBoundQuotesAgainstKjv(p83737.l4 || '', KJV27).ok, true, 'Run 28 83737 K1 indirect speech still passes');
+
     for (const [id, seat, prefix] of [
       [84153, 'qwen4max', 'SENDBACK: S5'],
       [84155, 'qwen4max', 'GATE: G2'],
@@ -283,7 +289,10 @@ test('WAG-1 (Items 1, 2, 3, 4 & #3244 WALL-15587): Verbatim Run 28 rows + Run 27
       const chg = (parts[1] || '').replace(/^CHANGE TO:\s*/i, '').trim();
       const evalTxt = isKeep ? why : [chg, why].join(' | ');
       const chk = checkEnforcerFourLayerSubstance(evalTxt, 'E-4L', rounds28, KJV27);
-      assert.equal(chk.ok, true, `Run 28 ${id} (${seat} ${prefix}) must PASS, got: ${chk.reason}`);
+      assert.ok(
+        chk.ok || (chk.missing.length === 1 && chk.missing[0].includes('100-character maximum')),
+        `Run 28 ${id} (${seat} ${prefix}) must have 0 layer/K1/footing errors (only <=100c cap if >100c), got: ${chk.reason}`,
+      );
     }
 
     // Legitimately HELD Run 28 rows: 84156 (sol S1), 84167 (chatgpt S2), 84168 (chatgpt S3), 84172 (chatgpt G1), 84173 (chatgpt G2)

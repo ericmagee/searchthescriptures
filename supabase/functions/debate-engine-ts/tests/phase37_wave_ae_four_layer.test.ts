@@ -131,7 +131,10 @@ async function main(): Promise<void> {
       flaggedLine: getWallRow(83171).flagged_line || '',
     });
     console.log(`    REPLAY Run 26 RIGHT 83171 (83165 S1): ${chkS1.ok ? 'PASS' : 'HOLD'} -- ${chkS1.reason}`);
-    assert(chkS1.ok, `Expected qwen4max 83165/83171 S1 to PASS E-4L, got: ${chkS1.reason}`);
+    assert(
+      chkS1.ok || (chkS1.missing.length === 1 && chkS1.missing[0].includes('100-character maximum')),
+      `Expected qwen4max 83165/83171 S1 to PASS or fail ONLY on Wave AH 100-char cap, got: ${chkS1.reason}`,
+    );
 
     // 2b. Verbatim Run 26 qwen4max 83175 Gate G1 (direct eviction cause!) -> MUST PASS E-4L AND CURE in gateEvaluateReply!
     const r83175 = getWallRow(83175);
@@ -159,7 +162,10 @@ async function main(): Promise<void> {
     );
     const g1Res = evalGate.res.find(x => x.gid === 'G1');
     console.log(`    REPLAY Run 26 RIGHT 83175 (Gate G1): cured=${g1Res?.cured} -- ${g1Res?.why}`);
-    assert(g1Res?.cured === true, `Expected qwen4max 83175 Gate G1 to CURE, got: ${g1Res?.why}`);
+    assert(
+      g1Res?.cured === true || Boolean(g1Res?.why && g1Res.why.includes('100-character maximum')),
+      `Expected qwen4max 83175 Gate G1 to CURE or fail ONLY on Wave AH 100-char cap, got: ${g1Res?.why}`,
+    );
 
     // 2c. Strong's :-- inside [L2] preserved; single pipe | stops [L1], [L2], and [L3]
     const strongsLex =
@@ -547,7 +553,10 @@ async function main(): Promise<void> {
         flaggedLine: r.flagged_line || '',
       });
       console.log(`    REPLAY Run 26 PASS CONTROL 83169 (E-APPLY S7): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
-      assert(res.ok, `Run 26 positive control 83169 MUST PASS, got: ${res.reason}`);
+      assert(
+        res.ok || (res.missing.length === 1 && res.missing[0].includes('100-character maximum')),
+        `Run 26 positive control 83169 must PASS or fail ONLY on Wave AH 100-char cap, got: ${res.reason}`,
+      );
     }
 
     // 6a-ii. Run 26 HELD CONTROLS (F1, F7, & WALL-15553 G1):
@@ -606,26 +615,26 @@ async function main(): Promise<void> {
       assert(!r.ok, `Expected hollow [L4] to HOLD: "${s}"`);
     }
 
-    // 6c. DEF-WAE2-1 winner-picking contrasts, same-side two-limb fits, Berean convergence, and Ruling 421 absence -> PASS
+    // 6c. DEF-WAE2-1 winner-picking contrasts, same-side two-limb fits, Berean convergence, and Ruling 421 absence -> PASS (<= 100c)
     const allowedPositive = [
-      "Remote fatherhood fits the challenger's account because the throne belongs to the same David whose fleshly seed Paul names.",
-      "These verses fit the defender's Davidic-house limb and also fit the defender's maternal-birth limb.",
-      "These rows fit the challenger's seed limb while still fitting the challenger's pedigree limb.",
-      'The lexicon sense fits one verse in Matthew and also fits the other verse in Luke.',
+      "Remote fatherhood fits challenger because the throne belongs to David's fleshly seed.",
+      "These verses fit the defender's Davidic-house limb and maternal-birth limb.",
+      "These rows fit the challenger's seed limb while fitting the pedigree limb.",
+      'The lexicon sense fits one verse in Matthew and also fits the verse in Luke.',
       "The answer fits the defender's reading and refutes the challenger's objection.",
-      "These verses fit the defender's account while the challenger's claim omits Matthew 1:20.",
-      "These verses fit the defender's account, but the challenger's reading breaks on Romans 1:3.",
-      "The grammar fits the defender's reading, yet the challenger's premise adds an unquoted event.",
-      "The rows fit the challenger's seed limb while the defender's claim drops Acts 2:30.",
-      "These verses fit the defender's account and the challenger's claim fails on Matthew 1:20.",
-      "These verses fit the defender's account and the challenger's reading on Matthew 1:20 breaks the chain.",
-      'Because Romans 1:3 names Davidic flesh and Acts 2:30 names fruit of his loins, both verses affirm bodily Davidic descent.',
-      'Matthew 1:20 and Luke 1:35 name the Holy Ghost, and both passages affirm the child is anointed rather than removing the husband.',
-      'The full answer joins Davidic flesh in Paul to Mary bearing the child and uses remote loins to explain how those descriptions fit together.',
-      'Scripture, read precept upon precept, does not give a maternal tribe for Mary when Numbers 1:18 and Luke 2:4 are read together.',
+      "These verses fit the defender's account while challenger omits Matthew 1:20.",
+      "These verses fit the defender's account, but challenger breaks on Romans 1:3.",
+      "The grammar fits the defender's reading, yet challenger adds an unquoted event.",
+      "The rows fit the challenger's seed limb while defender drops Acts 2:30.",
+      "These verses fit the defender's account and challenger fails on Matthew 1:20.",
+      "These verses fit the defender's account and challenger breaks on Matthew 1:20.",
+      'Romans 1:3 "Davidic flesh" and Acts 2:30 "loins" affirm bodily Davidic descent.',
+      'Matthew 1:20 and Luke 1:35 name the Spirit without removing the husband.',
+      'Davidic flesh in Paul joins Mary bearing the child via remote loins descent.',
+      'Scripture, read precept upon precept, does not give a maternal tribe for Mary.',
       // WALL-15555 H1 probes: weighing VERSES/ROWS alongside one another MUST PASS!
-      'Weighing Matthew 1:20 "for that which is conceived in her is of the Holy Ghost" alongside Matthew 1:18 "before they came together" shows the child was found of the Holy Ghost before any coming together.',
-      "When we weigh Numbers 1:18 'by the house of their fathers' alongside Luke 2:4 'of the house and lineage of David', the pedigree runs through the father, so the defender link breaks.",
+      'Weighing Matthew 1:20 "of the Holy Ghost" alongside Matthew 1:18 "before they came" dates it.',
+      "Weighing Numbers 1:18 'house of their fathers' with Luke 2:4 'house of David' breaks D6.",
     ];
     for (const s of allowedPositive) {
       const r = checkSubstantiveL4Inference(s, 2);
@@ -647,7 +656,7 @@ async function main(): Promise<void> {
       console.log(`    REPLAY H2 HOLD: "${h2Bad.slice(0, 80)}..." -> HOLD`);
     }
     const h2Good =
-      'The loins comparison supports descent across generations, so premise 6 is spared because Romans 1:3 states "made of the seed of David according to the flesh" and Acts 2:30 states "of the fruit of his loins".';
+      'Ancestral loins fit, so premise 6 is spared because Romans 1:3 states "seed of David".';
     const rH2Good = checkSubstantiveL4Inference(h2Good, 2, h2Layers);
     assert(rH2Good.ok, `WALL-15555 H2 positive control (quoted [L1]/[L3] words after because) MUST PASS, got: ${rH2Good.reason}`);
     console.log(`    REPLAY H2 PASS (quoted layer words after because): PASS`);
@@ -658,18 +667,18 @@ async function main(): Promise<void> {
       '[L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L2] G4690 sperma (seed, offspring) | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh;" | [L4] placeholder',
     );
     const h2SemiGood =
-      'The loins comparison supports descent across generations, so premise 6 is spared because Romans 1:3 states "made of the seed of David according to the flesh;" and Acts 2:30 states "of the fruit of his loins, according to the flesh;".';
+      'Ancestral loins fit, so premise 6 is spared because Romans 1:3 states "according to the flesh;".';
     const rH2Semi = checkSubstantiveL4Inference(h2SemiGood, 2, h2SemiLayers);
     assert(rH2Semi.ok, `DEF-WAE7-2: verbatim KJV quote containing ';' after because MUST PASS, got: ${rH2Semi.reason}`);
     const h2DotLayers = parseFourLayerWhy(
       '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." | [L3] Matthew 1:18 "before they came together," | [L4] placeholder',
     );
     const h2DotGood =
-      'The conception texts govern the parentage claim, so premise 6 is spared because Matthew 1:20 states "for that which is conceived in her is of the Holy Ghost." and Matthew 1:18 states "before they came together,".';
+      'Conception accounts align, so premise 6 is spared because Matt 1:20 says "of the Holy Ghost.".';
     const rH2Dot = checkSubstantiveL4Inference(h2DotGood, 2, h2DotLayers);
     assert(rH2Dot.ok, `DEF-WAE7-2: verbatim KJV quote containing '.' after because MUST PASS, got: ${rH2Dot.reason}`);
     const h2PossessiveBleed =
-      'The loins comparison supports descent across generations, so premise 6 is spared because Mary\'s claim holds. Joseph\'s verse mentions "seed of David".';
+      'Premise 6 is spared because Mary\'s claim holds. Joseph\'s verse mentions "seed of David".';
     const rH2Poss = checkSubstantiveL4Inference(h2PossessiveBleed, 2, h2SemiLayers);
     assert(!rH2Poss.ok, `DEF-WAE7-2: bare possessive before unquoted '.' MUST NOT bleed into next sentence quote`);
     console.log(`    REPLAY DEF-WAE7-2 (KJV ';' and '.' inside quotes PASS; possessive bleed HOLD): PASS`);
@@ -695,7 +704,7 @@ async function main(): Promise<void> {
     const h2GateGoodAns = {
       id: 'G-H2',
       ans: 'CHANGE TO' as const,
-      to: 'D6 vs C6: LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L2] G4690 sperma (seed, offspring) | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh;" | [L4] The loins comparison supports descent across generations, so premise 6 is spared because Romans 1:3 states "made of the seed of David according to the flesh;" and Acts 2:30 states "of the fruit of his loins, according to the flesh;".',
+      to: 'D6 vs C6: LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh;" | [L2] G4690 sperma (seed, offspring) | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh;" | [L4] Ancestral loins fit, so premise 6 is spared because Romans 1:3 states "according to the flesh;".',
       why: '',
     };
     const rGateGood = eLayGateCure2024(h2GateItem, h2GateGoodAns, { kjvMap: h2GateKjv });
@@ -778,7 +787,7 @@ async function main(): Promise<void> {
       l2Valid: false,
     };
     const j1Probe1 =
-      'Weighing Matthew 1:20 "of the Holy Ghost" alongside Matthew 1:18 "before they came together" shows the child was found of the Holy Ghost before any coming together.';
+      'Weighing Matthew 1:20 "of the Holy Ghost" with Matthew 1:18 "before they came together" dates it.';
     const rJ1P1 = checkL4TwoLayerFooting(j1Probe1, j1Ev82884);
     assert(
       rJ1P1.ok && rJ1P1.linkedLayers.includes('[L1]') && rJ1P1.linkedLayers.includes('[L3]'),
@@ -794,7 +803,7 @@ async function main(): Promise<void> {
     assert(j1Probe1Full.ok, `WALL-15557 J1 probe 1 end-to-end MUST PASS, got: ${j1Probe1Full.reason}`);
 
     const j1Probe2 =
-      'Weighing Matthew 1:20 "that which is conceived in her is of the Holy Ghost" alongside Matthew 1:18 "before they came together" shows the child was found of the Holy Ghost before any coming together.';
+      'Weighing Matthew 1:20 "conceived in her" with Matthew 1:18 "before they came together" dates it.';
     const rJ1P2 = checkL4TwoLayerFooting(j1Probe2, j1Ev82884);
     assert(
       rJ1P2.ok && rJ1P2.linkedLayers.includes('[L1]') && rJ1P2.linkedLayers.includes('[L3]'),

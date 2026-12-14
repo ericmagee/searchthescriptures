@@ -884,7 +884,7 @@ async function runSection3Checks(): Promise<void> {
 
     const sckItems = scanSck624SelfCheck(baseText);
     const sckWithG2 = sckItems.map((it, idx) => ({ ...it, gid: `G${idx + 2}` }));
-    const sck4l = ' [L1] Luke 2:48 "thy father and I have sought thee sorrowing" | [L2] pater (G3962, father) | [L3] John 6:42 "whose father and mother we know" | [L4] Because "thy father and I have sought thee sorrowing" (G3962) and "whose father and mother we know" govern the contested line while D1 broke on Matthew 1:18, challenger holds.';
+    const sck4l = ' [L1] Luke 2:48 "thy father and I have sought thee sorrowing" | [L2] pater (G3962, father) | [L3] John 6:42 "whose father and mother we know" | [L4] "thy father" (G3962) and "father and mother we know" sustain the challenger.';
     const sckKjv = new Map<string, string>([
       ['luke 2:48', 'And when they saw him, they were amazed: and his mother said unto him, Son, why hast thou thus dealt with us? behold, thy father and I have sought thee sorrowing.'],
       ['john 6:42', 'And they said, Is not this Jesus, the son of Joseph, whose father and mother we know? how is it then that he saith, I came down from heaven?'],
@@ -904,7 +904,7 @@ async function runSection3Checks(): Promise<void> {
       challenge_standing: 'SELF-SUPPORTED',
     });
     const gateReplyB = [
-      'G1 | CHANGE TO | KEYSTONE: D1 -- BROKEN -- [L1] Luke 2:48 "thy father and I have sought thee sorrowing" [L2] pater (G3962, father) [L3] John 6:42 "whose father and mother we know" [L4] Because "thy father and I have sought thee sorrowing" (G3962) and "whose father and mother we know" govern D1 vs C1 while Matthew 1:18 breaks D1, KEYSTONE D1 is broken.',
+      'G1 | CHANGE TO | KEYSTONE: D1 -- BROKEN -- [L1] Luke 2:48 "thy father and I have sought thee sorrowing" [L2] pater (G3962, father) [L3] John 6:42 "whose father and mother we know" [L4] "thy father" (G3962) and "father and mother we know" break KEYSTONE D1.',
       `G2 | CHANGE TO | WHICH HOLDS: CHALLENGER --${sck4l}`,
     ].join('\n');
     const resB = runRereadAndGate(
@@ -1265,7 +1265,7 @@ async function runSection3Checks(): Promise<void> {
       onLlmCall: (req: LlmCallRequest) => {
         if (req.stage.includes('CODE_SB_GROUND')) {
           return {
-            text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Luke 2:48 "thy father and I have sought thee sorrowing." | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] Because "thy father and I have sought thee sorrowing" and "seed of David according to the flesh" stand in the rounds, the line requires four-layer grounding.',
+            text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Luke 2:48 "thy father and I have sought thee sorrowing." | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] "thy father" and "seed of David" in the rounds require four-layer grounding.',
           };
         }
         return { text: 'ALL CLEAR' };

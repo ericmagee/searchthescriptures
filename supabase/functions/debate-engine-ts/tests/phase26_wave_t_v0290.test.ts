@@ -274,7 +274,7 @@ test('WT-1 (BUG-TS17-1): K-CNT is TRIAL (non-evicting), __kcnt emits real single
     ['mark 7:8', 'For laying aside the commandment of God, ye hold the tradition of men, as the washing of pots and cups: and many other such like things ye do.'],
     ['matthew 1:19', 'Then Joseph her husband, being a just man, and not willing to make her a publick example, was minded to put her away privily.'],
   ]);
-  const gateReply = `GATE: G4 || CHANGE TO: ${qwenPipeChangeTo} || [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Matthew 1:19 "not willing to make her a publick example" | [L4] Because "ye hold the tradition of men" (G3862) and "not willing to make her a publick example" stand answered in [CR4], the count is re-derived.`;
+  const gateReply = `GATE: G4 || CHANGE TO: ${qwenPipeChangeTo} || [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Matthew 1:19 "not willing to make her a publick example" | [L4] "tradition of men" (G3862) and "publick example" stand answered in [CR4]; count updated.`;
   const wt1RoundsText =
     'Mark 7:8 "ye hold the tradition of men" paradosis (G3862) and Matthew 1:19 "not willing to make her a publick example".';
   const gateRes = gateEvaluateReply(
@@ -372,7 +372,7 @@ test('WT-1 (BUG-TS17-1): K-CNT is TRIAL (non-evicting), __kcnt emits real single
     assert.match(String(replayG4Bare.res[0].why || ''), /E-4L/i);
     const gateReplyLayered = gateReplyStored.replace(
       /(GATE:\s*G4\s*\|\|[^\n]*)/i,
-      '$1 [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Matthew 1:19 "not willing to make her a publick example" | [L4] Because "ye hold the tradition of men" (G3862) and "not willing to make her a publick example" stand answered in [CR4], Premise 2 is spared.',
+      '$1 [L1] Mark 7:8 "ye hold the tradition of men" | [L2] paradosis (G3862) | [L3] Matthew 1:19 "not willing to make her a publick example" | [L4] "tradition of men" (G3862) and "publick example" stand answered in [CR4], sparing it.',
     );
     const r17RoundsText = `${Object.values(r17Rounds).join('\n\n')}\n${wt1RoundsText}`;
     const replayG4 = gateEvaluateReply(

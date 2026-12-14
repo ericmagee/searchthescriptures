@@ -501,7 +501,7 @@ check(
     };
     const curedRun = runCureEvaluate(
       payRes.outcome,
-      'CHANGE TO: TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 3 -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because "seed of David" and "fruit of his loins" leave all three collisions open, the pure tally records 0 defender, 0 challenger, and 3 split.',
+      'CHANGE TO: TALLY TOTAL: DEFENDER 0 | CHALLENGER 0 | SPLIT 3 -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] "seed of David" and "fruit of his loins" leave all three collisions open (3 split).',
       { cure_trial_resend: false },
       tallyRounds,
       { kjvMap: tallyKjv },
@@ -660,7 +660,7 @@ check(
     const validDisagree = runEnforcerAudit(
       [makeOutcome({ seat: 'sol', raw_text: rawWithTally })],
       [tallyItems[0]],
-      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because the collision on "seed of David" and "fruit of his loins" was graded DEFENDER LINK BROKEN, the pure tally line must record CHALLENGER.`,
+      `ENFORCER: ${tallyItems[0].id} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] "seed of David" and "fruit of his loins" broke the link, so the tally records CHALLENGER.`,
       'TEST-TOKEN',
       'panel',
       roundsText,
@@ -750,11 +750,11 @@ check(
     assert.equal(sbAttackDirect.T1, sbAttackDirect.T0, 'V1: sbApply E-TALLY refusal must leave T1 === T0');
 
     const sbTallyWhy =
-      '[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because "seed of David" and "fruit of his loins" stand open on this collision, the tally records SPLIT.';
+      '[L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] "seed of David" and "fruit of his loins" keep this collision open, so tally is SPLIT.';
     const sbAttackPipeline = runRereadAndGate(
       makeOutcome({ seat: 'sol', raw_text: sbBaseJudgment }),
       [{ sid: 'S1', rule: 'E-TALLY', line: 'P1 (D1 vs C1): DEFENDER -- BASIS: misaligned pre-send-back tally.', why: 'UNDERDETERMINED must tally SPLIT' }],
-      `SENDBACK: S1 || CHANGE TO: D1 vs C1 (Romans 1:3): DEFENDER LINK BROKEN -- sneak rewrite. || ${sbTallyWhy} FORCED: D1 vs C1 -- sneak forced.`,
+      `SENDBACK: S1 || CHANGE TO: D1 vs C1 (Romans 1:3): DEFENDER LINK BROKEN -- sneak rewrite. || ${sbTallyWhy} | FORCED: D1 vs C1 -- sneak forced.`,
       null,
       [],
       'TEST-TOKEN',

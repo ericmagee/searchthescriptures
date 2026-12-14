@@ -283,7 +283,7 @@ async function run(): Promise<void> {
       },
     ];
     const partialReply =
-      'GATE: G1 || CHANGE TO: ANSWER CHECK: Isaiah 7:14 -- [CR3] -- MEANS: "a virgin shall conceive" -- ANSWER: "quoted" -- MISSES -- [L1] Isaiah 7:14 "Behold, a virgin shall conceive, and bear a son" | [L2] almah (H5959) | [L3] Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son" | [L4] Because Isaiah 7:14 and Matthew 1:23 name a virgin conceiving, the answer fails to meet Isaiah 7:14. || updated one verse';
+      'GATE: G1 || CHANGE TO: ANSWER CHECK: Isaiah 7:14 -- [CR3] -- MEANS: "a virgin shall conceive" -- ANSWER: "quoted" -- MISSES -- [L1] Isaiah 7:14 "Behold, a virgin shall conceive, and bear a son" | [L2] almah (H5959) | [L3] Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son" | [L4] Isaiah 7:14 "virgin shall conceive" and Matthew 1:23 "be with child" defeat the answer. || updated one verse';
     const p4dKjv = new Map<string, string>([
       ['isaiah 7:14', 'Therefore the Lord himself shall give you a sign; Behold, a virgin shall conceive, and bear a son, and shall call his name Immanuel.'],
       ['matthew 1:23', 'Behold, a virgin shall be with child, and shall bring forth a son, and they shall call his name Emmanuel, which being interpreted is, God with us.'],

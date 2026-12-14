@@ -1249,6 +1249,8 @@ export function stripGrantLabelsForStrongs(text: string): string {
     // grant IDs `G1..G30` like `CR4 L43` `"Luke 1:35 and G2 give"`, `CR4 L63` `"own G1 grant"`,
     // `CR4 L133/L163` `"grants ... in G1"`), strip inline grant IDs WITHOUT ever touching legitimate
     // Greek Strong's numbers on `[L2]` lines (`G1` Alpha, `G2` Aaron, `G5` Abba, `G12` abyssos).
+    const lexicalContextRe =
+      /\b(?:Strong['\u2019]?s|Greek|lexicon|gloss|meaning|renders?|rendered|transliterat(?:ed|ion)|lemma)\b|(?<!\b(?:a|the|stated|bodily|human|its|their|this|that|other|only|own)\s+)\bmeans\b|[\u0370-\u03ff\u1f00-\u1fff]/i;
     if (!isL2Line) {
       s = s
         .replace(
@@ -1265,24 +1267,22 @@ export function stripGrantLabelsForStrongs(text: string): string {
           '$1   ',
         );
       }
-      // Wave AG (`B7` / Run 27-28): on non-`[L2]` lines, strip `G1..G30` followed by a quoted grant
-      // (`G1, "..."`, `G2 -- "..."`, `G3: "..."`) AND strip any remaining unparenthesized bare
-      // `G1..G30` grant ID unless the line carries explicit Greek/Strong's lexical context.
-      // Parenthesized `(G<n>)` (like `Abba (G5)` or `granted this (G12)`) continues to flow through
-      // the targeted clause check below; `[L2]` lines and `G31+`/`H*` tags remain untouched.
-      s = s.replace(
-        /\bG(?:[1-9]|[12]\d|30)\b(?=\s*(?:[,;:\-]|--)?\s*["\u201c])/gi,
-        '  ',
-      );
-      const hasLexicalContext =
-        /\b(?:Strong['\u2019]?s|Greek|lexicon|gloss|means|meaning|renders?|rendered|transliterat(?:ed|ion)|lemma)\b|[\u0370-\u03ff\u1f00-\u1fff]/i.test(
-          s,
-        );
+      // Wave AG (`B7` / Run 27-28) + Wave AH (`v0.44.0`, Run 29 `9` grant-ID `[L2]` FPs):
+      // on non-`[L2]` lines, strip `G1..G30` followed by a quoted grant (`G1, "..."`, `G2 -- "..."`,
+      // `G3: "..."`), parenthetical grant lists (`(G2, G6, G18: "...")`, `(G29, 1 Chronicles 28:6)`),
+      // AND any remaining unparenthesized bare `G1..G30` grant ID unless the line carries explicit
+      // Greek/Strong's lexical context. `[L2]` lines and `G31+`/`H*` tags remain untouched.
+      s = s
+        .replace(/\(\s*G(?:[1-9]|[12]\d|30)(?:\s*[,\/-]\s*G(?:[1-9]|[12]\d|30))+(?=\s*[:;,\)])/gi, '(   ')
+        .replace(/\bG(?:[1-9]|[12]\d|30)\b(?=\s*(?:[,;:\-]|--)?\s*["\u201c])/gi, '  ');
+      const hasLexicalContext = lexicalContextRe.test(s);
       if (!hasLexicalContext) {
         s = s.replace(/(?<![(\w])G(?:[1-9]|[12]\d|30)\b(?!\s*\))/g, '  ');
       }
     }
-    s = s.replace(/\(\s*G\d{1,2}\s*\)/gi, (full, offset: number) => {
+    s = s.replace(/\(\s*G(\d{1,2})(?:\s*\)|(?=\s*[,;:]))/gi, (full, numStr: string, offset: number) => {
+      const hasClosingParen = full.trimEnd().endsWith(')');
+      const blank = hasClosingParen ? '(  )' : '(  ';
       const before = s.slice(0, offset);
       const clauseStart = Math.max(
         before.lastIndexOf('.'),
@@ -1292,11 +1292,26 @@ export function stripGrantLabelsForStrongs(text: string): string {
       );
       const clause = before.slice(clauseStart + 1);
       if (grantImmediatePrevRe.test(clause)) {
-        return '(  )';
+        return blank;
       }
-      if (!isL2Line && grantClauseVerbRe.test(clause)) {
-        if (grantClauseNounPrevRe.test(clause) || /["\u201d\)]\s*$/.test(clause)) {
-          return '(  )';
+      if (!isL2Line) {
+        const gNum = Number(numStr);
+        // Wave AH (`v0.44.0`, Run 29 `B7` `9` DR4/CR4 parenthesized `(G1..G30)` grant-ID leaks):
+        // on non-`[L2]` lines, strip `(G1..G30)` and `(G1..G30, ...)` whenever the surrounding
+        // sentence lacks explicit Greek/Strong's lexical context (preserving `Abba (G5)` / `abyssos (G12)`
+        // on lexical sentences, all `[L2]` lines, and all `G31+`/`H*` tags).
+        if (gNum >= 1 && gNum <= 30) {
+          const rest = s.slice(offset + full.length);
+          const sentEndMatch = rest.match(/[.!?;]/);
+          const sentence = clause + full + (sentEndMatch ? rest.slice(0, sentEndMatch.index) : rest);
+          if (!lexicalContextRe.test(sentence)) {
+            return blank;
+          }
+        }
+        if (grantClauseVerbRe.test(clause)) {
+          if (grantClauseNounPrevRe.test(clause) || /["\u201d\)]\s*$/.test(clause)) {
+            return blank;
+          }
         }
       }
       return full;
@@ -3540,7 +3555,9 @@ export async function stageMidDebateGrants(
       seat: ergoSeat.seat,
       fam: ergoSeat.fam,
       model: ergoSeat.api_model,
-      max_tokens: Math.min(Math.max(Number(ergoSeat.max_tokens || 0), 4096), 8192),
+      // Wave AH (`v0.44.0`, `#3270` operator directive "increase Ergo to max tokens"):
+      // use full Amazon Ergo 1.0 max_tokens (>= 131072; `04.0` provider-default reasoning untouched).
+      max_tokens: Math.max(Number(ergoSeat.max_tokens || 0), 131072),
       temperature: 0,
       timeout_ms: timeoutMs,
       stepDeadlineMs: Date.now() + timeoutMs,
@@ -3551,8 +3568,39 @@ export async function stageMidDebateGrants(
       timer = setTimeout(() => reject(new Error(`${stageId} timed out after ${timeoutMs}ms`)), timeoutMs);
     });
     const res = await Promise.race([llmPromise, timeoutPromise]);
-    const entries = parseMidDebateGrantsReply(res.text);
     newCosts.push(toCallCostEntry(stageId, ergoSeat.seat, ergoSeat.api_model, res));
+    const finishReason = String(res.normalized_finish_reason || res.finish_reason || '').toLowerCase();
+    const rawTrimmed = String(res.text || '').trim();
+    if (finishReason === 'max_tokens' || finishReason === 'length' || rawTrimmed.length === 0) {
+      const reason =
+        rawTrimmed.length === 0
+          ? `empty response (finish_reason=${finishReason || 'unknown'})`
+          : `truncated at max_tokens (finish_reason=${finishReason}, chars=${rawTrimmed.length})`;
+      const note = `[AUDIT: ${stageId} TRUNCATED/EMPTY -- ${reason}; falling back to deterministic harvestSideGrants]`;
+      const skippedRes = {
+        seat: ergoSeat.seat,
+        model: ergoSeat.api_model,
+        entries: [] as MidDebateGrantEntry[],
+        raw_text: res.text,
+        skipped: true,
+        error: reason,
+      };
+      return {
+        ...cp,
+        mid_debate_grants:
+          phase === 'R2'
+            ? { ...prevMdg, after_r2: skippedRes }
+            : { ...prevMdg, after_r3: skippedRes },
+        enforcer_state: {
+          ...prevState,
+          review_notes: [...prevState.review_notes, note],
+        },
+        call_costs: newCosts,
+        enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
+        stage_cursor: nextStage,
+      };
+    }
+    const entries = parseMidDebateGrantsReply(res.text);
     const stageRes = {
       seat: ergoSeat.seat,
       model: ergoSeat.api_model,
@@ -6754,14 +6802,14 @@ const E_SYN_RULES =
   'AGREE with RIGHT: TRUE when that side\'s own sentences in the record actually give that ground; ' +
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
   'FOUR-LAYER REQUIREMENT: BOTH AGREE and DISAGREE MUST ground their reasoning in the four layers drawn ONLY from the quoted debate record (no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (separate multiple [L3] verses with ;) | [L4] one substantive forward inference sentence that explicitly quotes exact short operative words/phrases from at least two shown lower layers ([L1]/[L2]/[L3]) -- verifying every verse-bound quote stands verbatim in the verse named -- and explains what those words establish and why the grade follows (never bare bar-restating prose or bare-word verdict jumps). ' +
+  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp substantive forward inference sentence (100 characters MAX, never a paragraph) that explicitly quotes exact short operative words/phrases from at least two shown lower layers ([L1]/[L2]/[L3]) -- verifying every verse-bound quote stands verbatim in the verse named -- and explains what those words establish and why the grade follows (never bare bar-restating prose or bare-word verdict jumps). ' +
   'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a grounded four-layer statement -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
   'Reply with exactly one line per answer id:\n' +
-  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L3] <Book Ch:V> "<verse words>" | [L4] <one substantive sentence>';
+  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <one crisp sentence, 100 characters MAX>';
 
 const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX =
   '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED, REVERSED READING, and NOT A CONTRADICTION line MUST carry all four layers in its trailing reason (drawn ONLY from the quoted debate record, no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (separate multiple [L3] verses with ;) | [L4] one substantive forward inference sentence that explicitly quotes exact short operative words/phrases from at least two shown lower layers ([L1]/[L2]/[L3]) -- verifying every verse-bound quote stands verbatim in the verse named -- and explains what those words establish and why the contradiction holds or fails (never bare bar-restating prose, never paraphrasing without layer words, and never bare-word verdict jumps).';
+  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp substantive forward inference sentence (100 characters MAX, never a paragraph) that explicitly quotes exact short operative words/phrases from at least two shown lower layers ([L1]/[L2]/[L3]) -- verifying every verse-bound quote stands verbatim in the verse named -- and explains what those words establish and why the contradiction holds or fails (never bare bar-restating prose, never paraphrasing without layer words, and never bare-word verdict jumps).';
 
 async function buildPrePanelKjvMap(
   cp: DebateCheckpoint,

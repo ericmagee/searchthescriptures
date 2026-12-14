@@ -1140,7 +1140,7 @@ test('WK-6 (BUG-TS8-GATE-PIPE): GATE_PIPE_RE & parseSckReplyMap preserve single-
   ]);
   const sckEval = evaluateSck624Reply(
     sckItems,
-    'SCK1 || CHANGE TO: DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- GROUND: [L1] Matthew 1:24 "took unto him his wife" | [L2] G3880 | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Because Matthew 1:24 (G3880) and Matthew 1:25 align all premises, DEFENSE STANDING is SELF-SUPPORTED. || Standing aligned.',
+    'SCK1 || CHANGE TO: DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- GROUND: [L1] Matthew 1:24 "took unto him his wife" | [L2] G3880 | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] "took unto him his wife" (G3880) and "knew her not till" align all premises. || Standing aligned.',
     sckText,
     undefined,
     wk6Kjv,
@@ -1217,7 +1217,7 @@ test('WK-7 (WALL-14925 P2): E-SCK offers BOTH symmetric cure options and accepts
   const pathA = gateEvaluateReply(
     mismatchedJudgment,
     [esckItem],
-    `GATE: ${esckItem.gid} || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED -- [L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Because Matthew 1:18 and Matthew 1:25 bound the conception prior to marital union, Premise 1 stands unexhibited. || Count aligned with PROP-DEPENDENT via four layers.`,
+    `GATE: ${esckItem.gid} || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED -- [L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Matthew 1:18 and Matthew 1:25 bound conception before union, leaving Premise 1 unexhibited. || Count aligned with PROP-DEPENDENT via four layers.`,
     {},
     [],
     wk7Kjv,
@@ -1230,7 +1230,7 @@ test('WK-7 (WALL-14925 P2): E-SCK offers BOTH symmetric cure options and accepts
   const pathB = gateEvaluateReply(
     mismatchedJudgment,
     [esckItem],
-    `GATE: ${esckItem.gid} || CHANGE TO: DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All six premises spared -- [L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Because Matthew 1:18 and Matthew 1:25 exhibit the stated timing chain across all premises, DEFENSE STANDING aligns with c=0. || Standing aligned with c=0 via four layers.`,
+    `GATE: ${esckItem.gid} || CHANGE TO: DEFENSE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All six premises spared -- [L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Matthew 1:18 and Matthew 1:25 exhibit the timing chain across premises, aligning c=0. || Standing aligned with c=0 via four layers.`,
     {},
     [],
     wk7Kjv,
@@ -1242,7 +1242,7 @@ test('WK-7 (WALL-14925 P2): E-SCK offers BOTH symmetric cure options and accepts
   const pathBad = gateEvaluateReply(
     mismatchedJudgment,
     [esckItem],
-    `GATE: ${esckItem.gid} || CHANGE TO: CONCEDED LINKS: 0 -- [L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Because Matthew 1:18 and Matthew 1:25 bound the timing, zero links are conceded, without aligning standing. || Still zero.`,
+    `GATE: ${esckItem.gid} || CHANGE TO: CONCEDED LINKS: 0 -- [L1] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost" | [L2] synerchomai (G4905) | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Matthew 1:18 and Matthew 1:25 bound timing with zero conceded links. || Still zero.`,
     {},
     [],
     wk7Kjv,

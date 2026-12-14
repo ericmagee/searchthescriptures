@@ -78,8 +78,10 @@ import {
   type Sck624Item,
 } from './gate.ts';
 import {
+  L3_MAX_VERSES,
   applyCureReplyEdits,
   auditPostRecomputeContradictions,
+  checkL3VerseCap,
   checkL4TwoLayerFooting,
   checkStandingCountSync,
   checkSubstantiveL4Inference,
@@ -1403,7 +1405,16 @@ export function checkEnforcerFourLayerSubstance(
     let l3HasQuote = false;
     let l3MismatchNamedVerse = false;
     let l3MissingFromKjvMap = false;
+    const allL3DistinctKeys = new Set<string>();
+    const cleanL3CapSegs: string[] = [];
     for (const seg of nonEmptyL3) {
+      const segForCap = seg.split(
+        /--\s*(?:DECIDES|FROM|MEETS|ANSWER|FAILS|WHY\s+IT\s+FAILS|POINT|CARRIED\s+BY|(?:DEFENDER|CHALLENGER)\s+WORDS)\b|\|\||\n/i,
+      )[0];
+      cleanL3CapSegs.push(segForCap);
+      for (const r of e4lRefs(segForCap)) {
+        if (!l1Keys.has(r.key)) allL3DistinctKeys.add(r.key);
+      }
       const distinctInRec = e4lRefs(seg).filter(r => !l1Keys.has(r.key) && recordRefKeys.has(r.key));
       if (!distinctInRec.length) continue;
       l3HasDistinctRef = true;
@@ -1419,6 +1430,13 @@ export function checkEnforcerFourLayerSubstance(
       }
       if (qChk.mismatchNamedVerse) l3MismatchNamedVerse = true;
       if (qChk.missingFromKjvMap) l3MissingFromKjvMap = true;
+    }
+    const l3Cap = checkL3VerseCap(cleanL3CapSegs, l1Keys);
+    const totalL3VerseCount = Math.max(l3Cap.count, allL3DistinctKeys.size);
+    if (totalL3VerseCount > L3_MAX_VERSES) {
+      missing.push(
+        `[L3] exceeds ${L3_MAX_VERSES}-verse maximum (${totalL3VerseCount} verses); keep only the strongest <= ${L3_MAX_VERSES} supporting verses`,
+      );
     }
     if (!l3Ok) {
       if (!l3HasDistinctRef) missing.push('[L3] names no distinct Book Ch:V from the record');
@@ -1448,7 +1466,7 @@ export function checkEnforcerFourLayerSubstance(
       const l4Joined = l4Blocks.join(' ');
       // Wave AF (`WALL-15564` K1): verify EVERY verse-bound quote inside `[L4]` stands verbatim in
       // that named verse's KJV text (`kjvMap`), failing closed when `kjvMap` is absent.
-      const k1Chk = verifyL4RefBoundQuotesAgainstKjv(l4Joined, kjvMap);
+      const k1Chk = verifyL4RefBoundQuotesAgainstKjv(l4Joined, kjvMap, layers.l2);
       if (!k1Chk.ok) {
         missing.push(k1Chk.reason);
       } else if (l1Keys.size > 0 && verifiedL3Segs.length > 0) {

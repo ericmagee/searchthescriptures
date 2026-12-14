@@ -21,6 +21,7 @@ import {
 } from './sendback.ts';
 import { parseFourLayerWhy } from './enforcer_parse.ts';
 import {
+  checkL3VerseCap,
   checkSubstantiveL4Inference,
   isPureStatedConcessionLine,
   isSubstantiveJudgeRewriteLine,
@@ -1805,11 +1806,16 @@ function gateLayCheckL3(line: string): { ok: boolean; why?: string } {
   const segs = String(line || '')
     .split(/(?=[\[(]L3[\])])/i)
     .slice(1);
-  const hasQ = segs.some(s => {
-    const h = s.split(/\[L[124]\]|\(\s*L[124]\s*\)|--\s*DECIDES/i)[0];
-    return /["\u201c][^"\u201d\n]{4,}["\u201d]/.test(h);
-  });
+  const heads = segs.map(
+    s =>
+      s.split(
+        /\[(?:L[124])\]|\(\s*L[124]\s*\)|--\s*(?:DECIDES|FROM|MEETS|ANSWER|FAILS|WHY\s+IT\s+FAILS|POINT|CARRIED\s+BY|(?:DEFENDER|CHALLENGER)\s+WORDS)\b|\|\||\n/i,
+      )[0],
+  );
+  const hasQ = heads.some(h => /["\u201c][^"\u201d\n]{4,}["\u201d]/.test(h));
   if (!hasQ) return { ok: false, why: 'its [L3] carries no KJV quotation' };
+  const l3Cap = checkL3VerseCap(heads, l1Refs);
+  if (!l3Cap.ok) return { ok: false, why: l3Cap.reason };
   return { ok: true };
 }
 
@@ -1818,13 +1824,14 @@ function gateLayCheckL4(
   kjvMap?: Map<string, string> | Record<string, string> | null,
 ): { ok: boolean; why?: string } {
   const s = String(line || '');
-  const dec = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
-  const m = dec || s.match(/[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|$)/i);
+  const dec = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\s*\||$)/i);
+  const m = dec || s.match(/[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\s*\||$)/i);
   const l4Text = m ? m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim() : '';
   if (!l4Text) return { ok: false, why: 'no [L4] step' };
-  const sub = checkSubstantiveL4Inference(l4Text, 2, parseFourLayerWhy(s));
+  const parsed = parseFourLayerWhy(s);
+  const sub = checkSubstantiveL4Inference(l4Text, 2, parsed);
   if (!sub.ok) return { ok: false, why: sub.reason };
-  const k1Chk = verifyL4RefBoundQuotesAgainstKjv(l4Text, kjvMap);
+  const k1Chk = verifyL4RefBoundQuotesAgainstKjv(l4Text, kjvMap, parsed.l2);
   if (!k1Chk.ok) return { ok: false, why: k1Chk.reason };
   return { ok: true };
 }
@@ -1898,7 +1905,7 @@ export function eLayGateCure2024(
   const to = sckNorm(ans.to || '');
   if (!to) return { cured: false, why: 'empty CHANGE TO on E-LAY gate item' };
   const whyPart = sckNorm(ans.why || '');
-  const combined = whyPart ? `${to} ${whyPart}` : to;
+  const combined = whyPart ? `${to} | ${whyPart}` : to;
   const kind = inferELayKind(item);
 
   if (/^RETRACTED\b/i.test(to)) {

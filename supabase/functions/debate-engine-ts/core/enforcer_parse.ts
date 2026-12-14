@@ -304,14 +304,26 @@ export function normalizeFourLayerWhy(why: unknown): string {
  * (`Wave AD v1 / D1 / BUG-TS25-1A / DEF-WAD1-3`).
  */
 export function parseFourLayerWhy(why: unknown): FourLayerWhy {
-  const s = normalizeFourLayerWhy(why);
+  const sWithNl = String(why == null ? '' : why)
+    .replace(/(?:\*\*|__|`)+\s*(\[\s*L[1-4]\s*\])\s*(?:\*\*|__|`)*/gi, '$1')
+    .replace(/(\[\s*L[1-4]\s*\])\s*(?:\*\*|__|`)+/gi, '$1')
+    .replace(/\[\s*L\s*([1-4])\s*\]/gi, '[L$1]');
+  const s = normalizeFourLayerWhy(sWithNl);
   const out: FourLayerWhy = { l1: null, l2: [], l3: [], l4: null };
   if (!s) return out;
   const tagRe = /\[L([1-4])\]/g;
-  const allHits: Array<{ n: number; start: number; end: number }> = [];
+  const rawNewlineBefore: boolean[] = [];
+  let rm: RegExpExecArray | null;
+  while ((rm = tagRe.exec(sWithNl)) !== null) {
+    rawNewlineBefore.push(/\r?\n[ \t]*$/.test(sWithNl.slice(0, rm.index)));
+  }
+  tagRe.lastIndex = 0;
+  const allHits: Array<{ n: number; start: number; end: number; nlBefore: boolean }> = [];
   let m: RegExpExecArray | null;
+  let occ = 0;
   while ((m = tagRe.exec(s)) !== null) {
-    allHits.push({ n: Number(m[1]), start: m.index, end: m.index + m[0].length });
+    allHits.push({ n: Number(m[1]), start: m.index, end: m.index + m[0].length, nlBefore: Boolean(rawNewlineBefore[occ]) });
+    occ++;
   }
   const structuralBeforeRe = /(?:^|[\r\n|;:]|--|\u2014|\u2013|\bDECIDES|\bFROM\s*:?|\bGROUND\s*:?)\s*$/i;
   const clauseCommaBeforeRe = /(?:,\s*(?:and\s+)?|[.?!]["'\u201d\u2019\)]*\s+|\b(?:support|supports|supporting|ground|grounds|grounding)\s+)$/i;
@@ -331,7 +343,29 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
     }
     return !/\[L[1-4]\]\s*$/i.test(before) && !/\b(?:missing|lacks?|absent|no|without|requires?)\s*$/i.test(before);
   };
-  const hits = allHits.filter(isBlockLayerTag);
+  // Wave AH (`v0.44.0`, Run 29 `qwen4max 84948..84959`): once `[L4]` has started AFTER canonical
+  // `[L1]` and `[L3]` are already captured, NEVER terminate `[L4]` on an inline `[L1]`/`[L2]`/`[L3]`
+  // back-reference (e.g. `in [L1] Matthew 1:20 ... while [L3] Matthew 1:16 ...`) unless preceded by
+  // a structural section break (`\n`, `|`, `||`, or `-- FROM` / `FROM:`).
+  const l4StructuralBreakBeforeRe = /(?:\||(?:--|\u2014|\u2013)\s*FROM\b|\bFROM\s*:)\s*$/i;
+  const hits: Array<{ n: number; start: number; end: number; nlBefore: boolean }> = [];
+  let seenL1 = false;
+  let seenL3 = false;
+  let inPostCanonicalL4 = false;
+  for (const h of allHits) {
+    if (!isBlockLayerTag(h)) continue;
+    if (inPostCanonicalL4 && h.n >= 1 && h.n <= 3) {
+      const before = s.slice(0, h.start);
+      if (!h.nlBefore && !l4StructuralBreakBeforeRe.test(before)) {
+        continue;
+      }
+      inPostCanonicalL4 = false;
+    }
+    hits.push(h);
+    if (h.n === 1) seenL1 = true;
+    else if (h.n === 3) seenL3 = true;
+    else if (h.n === 4 && seenL1 && seenL3) inPostCanonicalL4 = true;
+  }
   const hasQuotedSpan = (seg: string): boolean =>
     /["\u201c][^"\u201c\u201d]{3,}["\u201d]/.test(seg);
   // Wave AE v3 (`BUG-TS26-1`, `WALL-15548` Item 4) + Wave AG (`#3237` `qwen4max 84153`): terminate
@@ -359,15 +393,13 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
       );
       if (nextRawTag) stop = nextRawTag.start;
     }
-    if (h.n === 1 || h.n === 2 || h.n === 3) {
-      const fieldMatch = c13FieldStopRe.exec(s.slice(h.end, stop));
-      if (fieldMatch && h.end + fieldMatch.index < stop) {
-        stop = h.end + fieldMatch.index;
-      }
-      if (h.n === 1 || h.n === 2) {
-        const pipeIdx = s.indexOf('|', h.end);
-        if (pipeIdx !== -1 && pipeIdx < stop) stop = pipeIdx;
-      }
+    const fieldMatch = c13FieldStopRe.exec(s.slice(h.end, stop));
+    if (fieldMatch && h.end + fieldMatch.index < stop) {
+      stop = h.end + fieldMatch.index;
+    }
+    if (h.n === 1 || h.n === 2 || h.n === 4) {
+      const pipeIdx = s.indexOf('|', h.end);
+      if (pipeIdx !== -1 && pipeIdx < stop) stop = pipeIdx;
     }
     const rawSeg = s.slice(h.end, stop);
     if (h.n === 3 && rawSeg.includes('|')) {

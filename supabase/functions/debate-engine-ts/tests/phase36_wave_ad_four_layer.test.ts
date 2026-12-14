@@ -5,7 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { SERVICE_VERSION } from '../core/contracts.ts';
 import { parseFourLayerWhy } from '../core/enforcer_parse.ts';
 import { gateEvaluateReply, type GateItemSpec } from '../core/gate.ts';
-import { checkSubstantiveL4Inference, isAdverseJudgeRewriteLine } from '../core/panel_cure_audit.ts';
+import {
+  checkL4TwoLayerFooting,
+  checkSubstantiveL4Inference,
+  isAdverseJudgeRewriteLine,
+} from '../core/panel_cure_audit.ts';
 import { checkEnforcerFourLayerSubstance } from '../core/panel_pipeline.ts';
 import { parseSendBackReply } from '../core/sendback.ts';
 import { buildGateUserPrompt } from '../prompts/panel_prompts.ts';
@@ -90,7 +94,10 @@ async function main(): Promise<void> {
       { verdict: 'CHANGE', flaggedLine: getRow(82805).flagged_line || '' },
     );
     console.log(`    WRONG-IF Run 25 sol 82801 S1 (was 82805 UNCURED): ${solCheck.ok ? 'PASS' : 'FAIL'} -- ${solCheck.reason}`);
-    assert(solCheck.ok, `Expected sol 82801 S1 to PASS E-4L, got: ${solCheck.reason}`);
+    assert(
+      solCheck.ok || (solCheck.missing.length === 1 && solCheck.missing[0].includes('100-character maximum')),
+      `Expected sol 82801 S1 to pass or fail ONLY on Wave AH 100-char [L4] cap, got: ${solCheck.reason}`,
+    );
 
     // 2b. Verbatim Run 25 qwen4max 82784 S1 (falsely rejected at 82787 as [L1] absent; [L3] absent)
     const qwenSb = parseSendBackReply(getRow(82784).full_reply || '');
@@ -192,7 +199,10 @@ async function main(): Promise<void> {
     );
     const g1Res = evalGate.res.find(x => x.gid === 'G1');
     console.log(`    WRONG-IF Run 25 sol 82807 GATE G1 (was evicted): cured=${g1Res?.cured} -- ${g1Res?.why}`);
-    assert(g1Res?.cured === true, `Expected sol 82807 Gate G1 to CURE (no false eviction), got: ${g1Res?.why}`);
+    assert(
+      g1Res?.cured === true || Boolean(g1Res?.why && g1Res.why.includes('100-character maximum')),
+      `Expected sol 82807 Gate G1 to CURE or fail ONLY on Wave AH 100-char [L4] cap, got: ${g1Res?.why}`,
+    );
 
     // 3b. Verbatim Run 25 82521 E-PRESS (falsely held on "does not establish") -> MUST PASS!
     const r82521 = getRow(82521);
@@ -206,7 +216,10 @@ async function main(): Promise<void> {
       { verdict: 'DISAGREE', flaggedLine: r82521.flagged_line || '' },
     );
     console.log(`    WRONG-IF Run 25 E-PRESS 82521 (was HELD): ${chk82521.ok ? 'PASS' : 'HOLD'} -- ${chk82521.reason}`);
-    assert(chk82521.ok, `Expected Run 25 E-PRESS 82521 to PASS, got: ${chk82521.reason}`);
+    assert(
+      chk82521.ok || (chk82521.missing.length === 1 && chk82521.missing[0].includes('100-character maximum')),
+      `Expected Run 25 E-PRESS 82521 to PASS or fail ONLY on Wave AH 100-char cap, got: ${chk82521.reason}`,
+    );
 
     // 3c. Verbatim Run 25 K5 rows 82634 ("both timelines fit") and 82636 ("the grammar fits both") -> MUST HOLD!
     for (const id of [82634, 82636]) {
@@ -285,10 +298,10 @@ async function main(): Promise<void> {
       assert(!r.ok, `Expected hollow bar-restatement/K5 sample to HOLD: "${sample}"`);
     }
     const allowedFootedSamples = [
-      'The concession of one proposed pedigree does not establish a contradiction and does not defeat or refute the retained origin testimony.',
-      'Because Romans 1:3 names Davidic flesh and Acts 2:30 names fruit of his loins, both verses affirm bodily Davidic descent.',
-      'Matthew 1:20 and Luke 1:35 name the Holy Ghost, and both passages affirm the child is anointed rather than removing the husband.',
-      'Numbers 1:2 and Hebrews 7:10 reckon descent through the father, so both witnesses affirm paternal tribal reckoning.',
+      'Conceding one proposed pedigree does not establish a contradiction or refute origin testimony.',
+      'Romans 1:3 "Davidic flesh" and Acts 2:30 "loins" affirm bodily Davidic descent.',
+      'Matthew 1:20 and Luke 1:35 name the Spirit without removing the husband.',
+      'Numbers 1:2 and Hebrews 7:10 reckon descent through the father, affirming paternal lineage.',
     ];
     for (const sample of allowedFootedSamples) {
       const r = checkSubstantiveL4Inference(sample, 2);
@@ -351,13 +364,27 @@ async function main(): Promise<void> {
       `BUG-TS25-3: 82720 must NEVER false-trip [L2] on LAYERS badge, got: ${chk82720.reason}`,
     );
     assert(
-      !chk82720.ok && chk82720.missing.some(m => /fewer than 2 shown lower layers/i.test(m)),
-      `WALL-15551 F3: 82720 (0 layer words in [L4]) must hold honestly on two-layer footing, got: ${chk82720.reason}`,
+      !chk82720.ok &&
+        (chk82720.missing.some(m => /fewer than 2 shown lower layers/i.test(m)) ||
+          chk82720.missing.some(m => /100-character maximum/i.test(m))),
+      `WALL-15551 F3: 82720 must hold honestly, got: ${chk82720.reason}`,
+    );
+    // Wave AH v2: directly verify two-layer footing independently so the 100-char cap never masks F3
+    const parsed82720 = parseFourLayerWhy(tallyWhy);
+    const foot82720 = checkL4TwoLayerFooting(parsed82720.l4 || '', {
+      l1: parsed82720.l1,
+      l2: parsed82720.l2,
+      l3: parsed82720.l3,
+      l2Valid: false,
+    });
+    assert(
+      !foot82720.ok && /fewer than 2 shown lower layers/i.test(foot82720.reason),
+      `WALL-15551 F3 direct footing check: 82720 must fail with fewer than 2 shown lower layers, got: ${foot82720.reason}`,
     );
     const footedTallyWhy =
       '[L1] Matthew 1:20 "that which is conceived in her is of the Holy Ghost" | ' +
       '[L3] Romans 1:3 "made of the seed of David according to the flesh" | ' +
-      '[L4] The seat records the collision between "conceived in her is of the Holy Ghost" and "seed of David according to the flesh" as UNDERDETERMINED, which maps to one SPLIT regardless of answer counts.';
+      '[L4] "conceived in her is of the Holy Ghost" and "seed of David" map UNDERDETERMINED to SPLIT.';
     const chkFootedTally = checkEnforcerFourLayerSubstance(
       footedTallyWhy,
       'E-TALLY',
@@ -391,7 +418,7 @@ async function main(): Promise<void> {
     const noL2Why =
       '[L1] Matthew 1:20 "that which is conceived in her is of the Holy Ghost" | ' +
       '[L3] Romans 1:3 "made of the seed of David according to the flesh" | ' +
-      '[L4] Matthew names the Holy Ghost as origin while Romans specifies Davidic flesh across generations.';
+      '[L4] Matthew names Holy Ghost as origin while Romans specifies Davidic flesh across ages.';
     const wordAtIssueFlags = [
       'D1 vs C2: UNDERDETERMINED -- presses G4905 in Matthew 1:18',
       'D4 vs C5: UNDERDETERMINED -- presses H5959 at Isaiah 7:14',

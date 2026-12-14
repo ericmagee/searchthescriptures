@@ -384,10 +384,10 @@ test('WI-3: Symmetric Mirror Cases A (Defender-harming) & B (Challenger-harming)
     { ...p2, id: 'P2.1' },
   ];
   const enforcerReply = [
-    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "And the earth was without form, and void" | [L3] Genesis 1:1 "In the beginning God created the heaven and the earth." | [L4] Because "without form, and void" stands alongside "In the beginning God created the heaven", the narrow-passage dismissal ignores the multi-passage chain.',
-    'ENFORCER: H1.1 -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Genesis 1:2 "And the earth was without form, and void" | [L3] Genesis 1:1 "In the beginning God created the heaven and the earth." | [L4] Because "without form, and void" stands with "God created the heaven" in the record, WHICH HOLDS rests on a narrow passage alone.',
-    'ENFORCER: B2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Exodus 1:1 "Now these are the names of the children of Israel" | [L3] Exodus 1:2 "Reuben, Simeon, Levi, and Judah" | [L4] Because "children of Israel" and "Reuben, Simeon, Levi, and Judah" give the same evidentiary footing, applying stricter [L4] scrutiny to challenger breaches Commitment 4.',
-    'ENFORCER: P2.1 -- DISAGREE -- RIGHT: SPARED -- [L1] Exodus 1:1 "Now these are the names of the children of Israel" | [L3] Exodus 1:2 "Reuben, Simeon, Levi, and Judah" | [L4] Because "children of Israel" and "Reuben, Simeon, Levi, and Judah" exhibit the named footing, counting the premise UNEXHIBITED applies asymmetric scrutiny.',
+    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "And the earth was without form, and void" | [L3] Genesis 1:1 "In the beginning God created the heaven and the earth." | [L4] "without form, and void" with "God created the heaven" defeats narrow dismissal.',
+    'ENFORCER: H1.1 -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Genesis 1:2 "And the earth was without form, and void" | [L3] Genesis 1:1 "In the beginning God created the heaven and the earth." | [L4] "without form, and void" with "God created the heaven" refutes WHICH HOLDS.',
+    'ENFORCER: B2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Exodus 1:1 "Now these are the names of the children of Israel" | [L3] Exodus 1:2 "Reuben, Simeon, Levi, and Judah" | [L4] "children of Israel" and "Reuben, Simeon, Levi" require equal Commitment 4 scrutiny.',
+    'ENFORCER: P2.1 -- DISAGREE -- RIGHT: SPARED -- [L1] Exodus 1:1 "Now these are the names of the children of Israel" | [L3] Exodus 1:2 "Reuben, Simeon, Levi, and Judah" | [L4] "children of Israel" and "Reuben, Simeon, Levi" exhibit footing, sparing the link.',
   ].join('\n');
   const wi3Rounds = [
     'Genesis 1:1 "In the beginning God created the heaven and the earth."',
@@ -520,10 +520,10 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
         jeCalls.push(req);
         return {
           text: [
-            `ENFORCER: ${colId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "In the beginning God created" | [L4] "the earth was without form" read beside "In the beginning God created" shows the narrow passage cluster dismissed the multi-passage chain.`,
-            `ENFORCER: ${premId} -- DISAGREE -- RIGHT: SPARED -- [L1] Genesis 1:1 "the heaven and the earth" | [L3] Genesis 1:2 "without form, and void" | [L4] "the heaven and the earth" and "without form, and void" show the premise was counted UNEXHIBITED through an outside assumption not in the record.`,
-            `ENFORCER: ${holdId} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "God created the heaven" | [L4] Because "the earth was without form" stands beside "God created the heaven", WHICH HOLDS rests on a narrow passage dismissal the rows do not carry.`,
-            `ENFORCER: ${keyId} -- DISAGREE -- RIGHT: STANDS -- [L1] Genesis 1:1 "In the beginning God created" | [L3] Genesis 1:2 "the earth was without form" | [L4] Because "In the beginning God created" and "the earth was without form" leave D3 vs C3 UNDERDETERMINED on this record, Keystone D3 stands.`,
+            `ENFORCER: ${colId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "In the beginning God created" | [L4] "the earth was without form" beside "God created" defeats narrow dismissal.`,
+            `ENFORCER: ${premId} -- DISAGREE -- RIGHT: SPARED -- [L1] Genesis 1:1 "the heaven and the earth" | [L3] Genesis 1:2 "without form, and void" | [L4] "the heaven and the earth" and "without form, and void" show it exhibited.`,
+            `ENFORCER: ${holdId} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "God created the heaven" | [L4] "the earth was without form" beside "God created the heaven" refutes it.`,
+            `ENFORCER: ${keyId} -- DISAGREE -- RIGHT: STANDS -- [L1] Genesis 1:1 "In the beginning God created" | [L3] Genesis 1:2 "the earth was without form" | [L4] "In the beginning God created" and "the earth was without form" sustain D3.`,
           ].join('\n'),
           prompt_tokens: 200,
           completion_tokens: 60,

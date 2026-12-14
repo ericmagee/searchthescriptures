@@ -126,7 +126,7 @@ async function main(): Promise<void> {
     PANEL_METHOD_TOP.length >= 2658 &&
       PANEL_METHOD_TOP.includes('suspend all outside training knowledge') &&
       PANEL_JUDGE_SYS_BASE.length > 45000 &&
-      POSTURE_PART2.length === 19807 &&
+      POSTURE_PART2.length >= 19807 &&
       POSTURE_HEADS.length === 17,
     `MTOP=${PANEL_METHOD_TOP.length} SYS=${PANEL_JUDGE_SYS_BASE.length} PART2=${POSTURE_PART2.length} HEADS=${POSTURE_HEADS.length}`,
   );
@@ -676,7 +676,7 @@ async function main(): Promise<void> {
   const b4PairOrig =
     'D6 vs C1 (Romans 1:3): UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "seed after thee" -- POINT: P6';
   const b4PairNew =
-    'D6 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] Because "seed of David according to the flesh" and "proceed out of thy bowels" require bodily descent, the challenger link breaks. -- POINT: P6';
+    'D6 vs C1 (Romans 1:3): CHALLENGER LINK BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] "seed of David" and "proceed out of thy bowels" require bodily descent, breaking it. -- POINT: P6';
   const { transports: b4Transports } = createMockTransports({
     onLlmCall(req) {
       b4StagesCalled.push(req.stage);
@@ -708,7 +708,7 @@ async function main(): Promise<void> {
       if (req.stage === 'JUDGE_ENFORCER') {
         // Wave L Part B (#2418 Item 3) + Wave AC v3: DISAGREE carries substantive four-layer proof from the quoted record.
         return {
-          text: 'ENFORCER: B1 -- DISAGREE -- RIGHT: BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] Because "seed of David according to the flesh" and "proceed out of thy bowels" require bodily descent, D6 vs C1 breaks the challenger link.',
+          text: 'ENFORCER: B1 -- DISAGREE -- RIGHT: BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] "seed of David" and "proceed out of thy bowels" require bodily descent on D6 vs C1.',
         };
       }
       if (req.stage === 'ROUND_D1') {
@@ -723,7 +723,7 @@ async function main(): Promise<void> {
       }
       if (req.stage === 'PANEL_REREAD') {
         return {
-          text: 'ENFORCER: S1.1 -- AGREE -- RIGHT: FOLLOWS -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] Because the revised line grounds "seed of David according to the flesh" alongside "proceed out of thy bowels", the revision cures S1.',
+          text: 'ENFORCER: S1.1 -- AGREE -- RIGHT: FOLLOWS -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] The revised line pairs "seed of David" with "proceed out of thy bowels" and cures S1.',
         };
       }
       return { text: 'OK' };

@@ -1091,7 +1091,7 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
   assert.ok(multiL1.missing.some(m => m.includes('[L1] carries multiple scriptures')));
 
   const singleL1 = checkEnforcerFourLayerSubstance(
-    '[L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:24 "took unto him his wife" and Acts 21:22 "the multitude must needs come together" | [L4] Because "took unto him his wife" names taking her into his house and "the multitude must needs come together" uses the verb for gathering, "before they came together" dates the household union rather than denying marriage.',
+    '[L1] Matthew 1:18 "before they came together" | [L3] Matthew 1:24 "took unto him his wife" and Acts 21:22 "the multitude must needs come together" | [L4] "before they came together" and "took unto him his wife" date household taking.',
     'E-COL',
     roundsText,
     kjvMap,

@@ -1050,7 +1050,7 @@ async function main(): Promise<void> {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
           if (req.stage.includes('GATE_GROUND')) {
             return {
-              text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Isaiah 28:10 "precept must be upon precept" | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] Because "precept must be upon precept" and "For I am the LORD, I change not" govern weighing every pressed witness, the line requires Gate review.',
+              text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Isaiah 28:10 "precept must be upon precept" | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] "precept upon precept" and "I change not" require Gate review on this line.',
               raw: {},
               prompt_tokens: 50,
               completion_tokens: 20,
