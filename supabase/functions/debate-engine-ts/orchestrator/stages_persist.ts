@@ -1293,13 +1293,18 @@ export function dedupeEnforcerLogRows(rows: EnforcerLogEntry[]): EnforcerLogEntr
       out.cure_status = null;
     }
 
-    const tag = `row ${idx + 1} of the run log: seat ${out.seat}, kind ${out.kind}, rule ${out.rule}, item ${out.item}`;
-    if (typeof out.prompt_sent === 'string' && out.prompt_sent.length >= 2000) {
+    // Wave AK (`W-AK-7`, `B7`): omit `, item null` when `item` is empty and keep `E-*-RETRY`
+    // audit rows self-contained so send-back/gate/enforcer retry logs never replace their own
+    // verbatim `prompt_sent`/`full_reply` with an ambiguous cross-row dedupe pointer.
+    const itemTag = out.item ? `, item ${out.item}` : '';
+    const tag = `row ${idx + 1} of the run log: seat ${out.seat}, kind ${out.kind}, rule ${out.rule}${itemTag}`;
+    const isRetryAuditRow = /-RETRY$/i.test(String(out.rule || ''));
+    if (!isRetryAuditRow && typeof out.prompt_sent === 'string' && out.prompt_sent.length >= 2000) {
       const prev = seenPrompt.get(out.prompt_sent);
       if (prev) out.prompt_sent = `[SAME prompt_sent AS ${prev}]`;
       else seenPrompt.set(out.prompt_sent, tag);
     }
-    if (typeof out.full_reply === 'string' && out.full_reply.length >= 2000) {
+    if (!isRetryAuditRow && typeof out.full_reply === 'string' && out.full_reply.length >= 2000) {
       const prev = seenReply.get(out.full_reply);
       if (prev) out.full_reply = `[SAME full_reply AS ${prev}]`;
       else seenReply.set(out.full_reply, tag);

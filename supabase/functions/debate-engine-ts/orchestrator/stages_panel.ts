@@ -34,6 +34,7 @@ import {
   checkEnforcerFourLayerSubstance,
   deriveStandingForErt386,
   e4lCanonDbBook,
+  enforceCommitment15Keystone,
   ert386,
   extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
@@ -44,6 +45,7 @@ import {
   runPanelPayloadsForSeat,
   runRereadAndGate,
   runSendBackBuild,
+  syncPostSendBackJudgmentLines,
 } from '../core/panel_pipeline.ts';
 import {
   buildJudgeContradictionRequests,
@@ -1426,6 +1428,38 @@ function buildCureLogRows(
  * errored, or ungrounded items are marked `live: false, silent: false, status: 'HELD'` record-only
  * so they are never sent and never cause false `drv_uncured` counts or evictions.
  */
+/**
+ * Wave AK (`W-AK-1a`, `BUG-R32-1a`): deterministic length lint `K-L4LEN` (`>130c` `[L4]`)
+ * bypasses substantive `sol62`/`ergo` grounding and goes directly to the judge cure prompt
+ * (which trims ONLY `[L4]` to `<= 130c` while `runCureEvaluate` dynamically validates the cured
+ * line via `checkEnforcerFourLayerSubstance` under `F3`).
+ */
+export function isDeterministicLengthCureRule(rule: unknown): boolean {
+  return String(rule || '').trim().toUpperCase() === 'K-L4LEN';
+}
+
+/**
+ * Wave AK (`W-AK-4`, `BUG-R32-4`): deterministic arithmetic/tally rules (`K-G6`, `K-G7`, `K-G8`,
+ * `K-CNT`, `E-TALLY`, and `E-RECHK` standing/count mismatches like Run 32 `chatgpt G3` `86389`)
+ * are mechanical count checks rather than substantive interpretive overrides -- exempt them from
+ * substantive `E-ERGO-OVERSIGHT` veto while preserving primary Enforcer grounding.
+ */
+export function isDeterministicTallyRule(rule: unknown, detectorNote?: unknown): boolean {
+  const r = String(rule || '').trim().toUpperCase();
+  if (r === 'K-G6' || r === 'K-G7' || r === 'K-G8' || r === 'K-CNT' || r === 'E-TALLY') return true;
+  if (r === 'E-RECHK') {
+    const note = String(detectorNote || '');
+    if (
+      /\b(?:K-G6|K-G7|K-G8|K-CNT|TALLY|COUNT\s+MISMATCH|STANDING\s+VS\s+COUNT|COLLAPSED\b[^\n]*\bc\s*=|\bc\s*=\s*\d+)/i.test(
+        note,
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 async function groundCureItemsForSeat(
   cp: DebateCheckpoint,
   outcome: JudgeSeatOutcome,
@@ -1433,6 +1467,10 @@ async function groundCureItemsForSeat(
   transports: OrchestratorTransports,
   seatRole: 'panel' | 'alternate',
   stageLabel: string,
+  preGrounded?: {
+    groundedById: Map<string, { four_layer_ok: boolean; right: string; why: string }>;
+    vetoedById: Map<string, string>;
+  },
 ): Promise<{
   outcomeWithGrounded: JudgeSeatOutcome;
   groundedItems: Array<JudgeSeatOutcome['drv_items'][number] & { four_layer_ok: true }>;
@@ -1449,6 +1487,7 @@ async function groundCureItemsForSeat(
     if (!isTarget(it, idx)) continue;
     targetIdxSet.add(idx);
     if ((it as { four_layer_ok?: boolean }).four_layer_ok === true) continue;
+    if (isDeterministicLengthCureRule(it.rule)) continue;
     seq++;
     const cid = `CURE|${outcome.seat}|${seq}|${String(it.rule || 'K-B')}`;
     candIdByIdx.set(idx, cid);
@@ -1466,23 +1505,34 @@ async function groundCureItemsForSeat(
   let groundedById = new Map<string, { four_layer_ok: boolean; right: string; why: string }>();
   let vetoedById = new Map<string, string>();
   if (candidates.length > 0) {
-    const grd = await groundSendBackCandidatesWithEnforcer(
-      cp,
-      candidates,
-      transports,
-      seatRole,
-      `${stageLabel}_GROUND`,
-    );
-    groundLogs = grd.logs;
-    groundCosts = grd.costs;
-    groundedById = grd.groundedById;
-    vetoedById = grd.vetoedById;
+    if (preGrounded) {
+      groundedById = preGrounded.groundedById;
+      vetoedById = preGrounded.vetoedById;
+    } else {
+      const grd = await groundSendBackCandidatesWithEnforcer(
+        cp,
+        candidates,
+        transports,
+        seatRole,
+        `${stageLabel}_GROUND`,
+      );
+      groundLogs = grd.logs;
+      groundCosts = grd.costs;
+      groundedById = grd.groundedById;
+      vetoedById = grd.vetoedById;
+    }
   }
 
   const groundedItems: Array<JudgeSeatOutcome['drv_items'][number] & { four_layer_ok: true }> = [];
   let heldCount = 0;
   const updatedDrvItems = outcome.drv_items.map((it, idx) => {
     if (!targetIdxSet.has(idx)) return it;
+    if (isDeterministicLengthCureRule(it.rule)) {
+      // Wave AK (`W-AK-1a`): deterministic `K-L4LEN` length lint reaches the judge cure prompt directly;
+      // `runCureEvaluate` still dynamically validates the cured reply via `checkEnforcerFourLayerSubstance` (`F3`).
+      groundedItems.push({ ...it, four_layer_ok: true as const });
+      return it;
+    }
     if ((it as { four_layer_ok?: boolean }).four_layer_ok === true) {
       const enfWhy = (it as { enforcer_why?: string }).enforcer_why;
       const curWhy = String(it.why || '').trim();
@@ -1548,6 +1598,10 @@ async function cureSingleSeat(
   transports: OrchestratorTransports,
   stageLabel: string,
   seatRole: 'panel' | 'alternate' = 'panel',
+  preGrounded?: {
+    groundedById: Map<string, { four_layer_ok: boolean; right: string; why: string }>;
+    vetoedById: Map<string, string>;
+  },
 ): Promise<{
   outcome: JudgeSeatOutcome;
   costs: CallCostEntry[];
@@ -1575,6 +1629,7 @@ async function cureSingleSeat(
     transports,
     seatRole,
     stageLabel,
+    preGrounded,
   );
   const costs: CallCostEntry[] = [...cureGround.costs];
   const extraGroundLogs: EnforcerLogEntry[] = [...cureGround.logs];
@@ -2784,8 +2839,53 @@ export async function stagePanelCuring(
   logSlotProgress('PANEL_CURING', 'all', 'start', 0, true, `judges=${cp.panel_judgments.length}`);
   const newCosts = [...cp.call_costs];
   const newLogs = [...cp.enforcer_log];
+  // Wave AK (`W-AK-5`, `BUG-R32-5`): batch `PANEL_CURING_GROUND` across ALL seated judges into
+  // a single `sol62` + single `ergo` call BEFORE dispatching per-seat judge cure calls in parallel
+  // (eliminating redundant calls and parallel cold-cache misses).
+  const batchCandidates: SendBackGroundCandidate[] = [];
+  for (const j of cp.panel_judgments) {
+    const flt = filterCurePromptItems(j.drv_items, cp.flags.cure_trial_resend);
+    if (flt.skipLlm) continue;
+    const liveCopySet = new Set(flt.liveItems);
+    let seq = 0;
+    for (let idx = 0; idx < j.drv_items.length; idx++) {
+      const it = j.drv_items[idx];
+      if (!liveCopySet.has(flt.allItems[idx])) continue;
+      if ((it as { four_layer_ok?: boolean }).four_layer_ok === true) continue;
+      if (isDeterministicLengthCureRule(it.rule)) continue;
+      seq++;
+      batchCandidates.push({
+        id: `CURE|${j.seat}|${seq}|${String(it.rule || 'K-B')}`,
+        seat: j.seat,
+        rule: String(it.rule || 'K-B'),
+        flagged_line: String(it.line || it.link || ''),
+        detector_note: String(it.why || `${it.rule || 'K-B'} ${it.link || ''}`),
+      });
+    }
+  }
+  let preGrounded:
+    | {
+        groundedById: Map<string, { four_layer_ok: boolean; right: string; why: string }>;
+        vetoedById: Map<string, string>;
+      }
+    | undefined;
+  if (batchCandidates.length > 0) {
+    const batchGrd = await groundSendBackCandidatesWithEnforcer(
+      cp,
+      batchCandidates,
+      transports,
+      'panel',
+      'PANEL_CURING_GROUND',
+    );
+    for (const c of batchGrd.costs) newCosts.push(c);
+    for (const l of batchGrd.logs) newLogs.push(l);
+    preGrounded = {
+      groundedById: batchGrd.groundedById,
+      vetoedById: batchGrd.vetoedById,
+    };
+  }
   const curedResults = await Promise.all(
-    cp.panel_judgments.map(j => cureSingleSeat(cp, j, transports, 'PANEL_CURING', 'panel')),
+    cp.panel_judgments.map(j => cureSingleSeat(cp, j, transports, 'PANEL_CURING', 'panel', preGrounded)),
   );
 
   const updated: JudgeSeatOutcome[] = [];
@@ -2999,7 +3099,7 @@ export async function runErgoOversightGate(
     '2. Does the Primary Enforcer override respect tensions honestly (A tension between two texts is not harmonized; it is held.) with zero outside training defaults or self-contradiction?\n' +
     '3. Do the Primary Enforcer layers satisfy [L3] <= 6 distinct verses and [L4] <= 130 characters?\n\n' +
     'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
-    '- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp verification sentence <= 130 characters MAX>\n' +
+    '- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp substantive sentence <= 130 characters MAX stating the grounded link standing on [L1]-[L3] from the record, never boilerplate like "limits hold">\n' +
     '- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp justification <= 130 characters MAX explaining why the primary override fails>\n\n' +
     itemsText;
 
@@ -3568,14 +3668,18 @@ export async function groundSendBackCandidatesWithEnforcer(
   }
 
   // Wave AJ (`W-AJ-6`): Second-Enforcer Oversight Gate (`E-ERGO-OVERSIGHT`) reviews EVERY
-  // Primary Enforcer `DISAGREE` before returning; any Ergo `VETO` strips the item so it NEVER
-  // reaches the judge cure/send-back/gate prompt.
+  // substantive Primary Enforcer `DISAGREE` before returning; any Ergo `VETO` strips the item so it
+  // NEVER reaches the judge cure/send-back/gate prompt.
+  // Wave AK (`W-AK-4`, `BUG-R32-4`): deterministic arithmetic/tally rules (`K-G6`/`K-G7`/`K-G8`/
+  // `K-CNT`/`E-TALLY` & `E-RECHK` count mismatches like Run 32 `chatgpt G3` `86389`) bypass
+  // substantive `E-ERGO-OVERSIGHT` veto.
   if (groundedById.size > 0) {
     const candById = new Map(candidates.map(c => [c.id, c]));
     const ovItems: ErgoOversightItem[] = [];
     for (const [id, g] of groundedById.entries()) {
       const c = candById.get(id);
       if (!c) continue;
+      if (isDeterministicTallyRule(c.rule, c.detector_note)) continue;
       ovItems.push({
         id,
         seat: c.seat,
@@ -4207,7 +4311,10 @@ async function runJudgeEnforcerForSeats(
     // reaches the judge send-back prompt! (Code-made candidates with `four_layer_ok !== true` go
     // through `groundSendBackCandidatesWithEnforcer` below, which runs its own Oversight Gate.)
     const livePrimaryDisagrees = jeAudit.disagreements.filter(
-      d => d.four_layer_ok === true && !(d.rule === 'E-ANS' && heldByEs2.has(`${d.seat}|${d.id}`)),
+      d =>
+        d.four_layer_ok === true &&
+        !(d.rule === 'E-ANS' && heldByEs2.has(`${d.seat}|${d.id}`)) &&
+        !isDeterministicTallyRule(d.rule),
     );
     let finalDisagreements = jeAudit.disagreements;
     if (livePrimaryDisagrees.length > 0) {
@@ -7577,7 +7684,29 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
   // stored `verdict_raw` carries `[AUDIT v61: ENGINE RESULT ... WORD: ...; END]`.
   const confirmedClose = collectConfirmedCloseForErt(cp);
   const sweepErt = (list: JudgeSeatOutcome[]): JudgeSeatOutcome[] =>
-    (list || []).map(j => (j.removed ? j : applyErt386AndCpdSync(j, null, confirmedClose)));
+    (list || []).map(j => {
+      if (j.removed) return j;
+      let cur = j;
+      // Wave AK (`W-AK-8`): deterministic Commitment 15 keystone consistency enforcement before
+      // final `ert386` and `runScorePanel` (prevents `KEYSTONE: D<n> -- STANDS` surviving alongside
+      // explicitly counted `Premise <p>` / `LINK <n>` as on Run 32 `chatgpt 1466`).
+      const c15 = enforceCommitment15Keystone(String(cur.raw_text || ''), cp.rounds);
+      if (c15.changed) {
+        const synced = syncPostSendBackJudgmentLines(cur.raw_text, {
+          origVerdict: cur.framework_verdict,
+          syncStandingAndResult: true,
+          rounds: cp.rounds,
+        });
+        const reparsed = runParseJudgment({ raw_payload: synced.text, seat: cur.seat });
+        cur = {
+          ...cur,
+          raw_text: synced.text,
+          framework_verdict: reparsed.framework_verdict || 'BROKEN',
+          verdict_tag: reparsed.framework_verdict || 'BROKEN',
+        };
+      }
+      return applyErt386AndCpdSync(cur, null, confirmedClose);
+    });
   const panelSwept = sweepErt(cp.panel_judgments);
   const alt1Swept = sweepErt(cp.alt1_judgments);
   const alt2Swept = sweepErt(cp.alt2_judgments);

@@ -63,6 +63,7 @@ import {
   type CloseEnforcerCandidate,
 } from '../prompts/intake_prompts.ts';
 import {
+  buildEnforcerSystemPrefix,
   injectEnforcerFourLayerCoreIntoMessages,
   injectEnforcerPostureTurns,
   JUDGE_ENFORCER_OPERATOR_MANTRA,
@@ -7512,8 +7513,11 @@ export async function stagePrePanelAssumeAndSyn(
             `ANSWER ID: ${c.id}`,
         )
         .join('\n\n');
-      const synCacheKey = `${cp.run_token}:synthesis_enforcer:${enfSeat.seat}`;
-      const synSysPrompt = JUDGE_ENFORCER_OPERATOR_MANTRA + '\n\n' + JUDGE_ENFORCER_SYS;
+      // Wave AK (`W-AK-2`, `BUG-R32-2`): build `SYNTHESIS_ENFORCER` system prefix via
+      // `buildEnforcerSystemPrefix(cp.rounds)` on the shared `judge_enforcer` warm-cache key
+      // so `sol62` has full KJV verse text from the rounds in context (`85939-85941`) and hits warm cache.
+      const synCacheKey = `${cp.run_token}:judge_enforcer:${enfSeat.seat}`;
+      const synSysPrompt = buildEnforcerSystemPrefix(cp.rounds);
       const synBaseMsgs = injectEnforcerPostureTurns(
         [
           { role: 'system', content: synSysPrompt },

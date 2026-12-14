@@ -968,6 +968,9 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
     const beforeTag = clean.slice(0, hm.index);
     const tagLen = (hm[0].match(/^(?:DECIDES\s+)?\[L4\]/i)?.[0] || '[L4]').length;
     const afterTag = clean.slice(hm.index + tagLen);
+    // Wave AK (`W-AK-1b`, `BUG-R32-1b`): reject trailing clause markers like `...to the birth [L4].`
+    // (matching `parseFourLayerWhy` `enforcer_parse.ts:378`) so subsequent sentences are never captured.
+    if (!afterTag.trimStart() || /^[,.)\]]/.test(afterTag.trimStart())) continue;
     if (!/^DECIDES\s+/i.test(hm[0]) && isInlineProseL4Mention(beforeTag, afterTag)) continue;
     const bodyStart = hm.index + hm[0].length;
     if (bodyStart >= clean.length) break;
@@ -991,7 +994,7 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
           const innerTagPos = sm.index + sm[0].toUpperCase().indexOf('[L4]');
           const innerBefore = clean.slice(0, innerTagPos);
           const innerAfter = clean.slice(innerTagPos + 4);
-          if (isInlineProseL4Mention(innerBefore, innerAfter)) {
+          if (/^[,.)\]]/.test(innerAfter.trimStart()) || isInlineProseL4Mention(innerBefore, innerAfter)) {
             continue;
           }
         }
@@ -3529,6 +3532,26 @@ export function evaluateCureReplySubstance(
           link,
           status: 'UNCURED',
           why: `RETRACTED for ${link} lacks a reason naming the round and its words or verse (LIB[1107])`,
+          silent: false,
+          trial_skipped: false,
+          response_line: respLine,
+          retracted: false,
+        });
+        continue;
+      }
+      // Wave AK (`W-AK-8`, Run 32 row `86071`): bare `RETRACTED: KEYSTONE: D6 -- STANDS` on `K-SC`
+      // without an explicit replacement `KEYSTONE: D<n> -- BROKEN|WITHDRAWN` or updated `CONCEDED LINKS:`
+      // leaves the Commitment 15 contradiction unresolved and MUST stay `UNCURED`.
+      if (
+        rule === 'K-SC' &&
+        !/\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:BROKEN|WITHDRAWN)\b/i.test(lines.join('\n')) &&
+        !/\bCONCEDED\s+LINKS\s*:\s*\d+/i.test(lines.join('\n'))
+      ) {
+        results.push({
+          rule,
+          link,
+          status: 'UNCURED',
+          why: `RETRACTED for ${link} (K-SC) requires an explicit replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS line (Commitment 15)`,
           silent: false,
           trial_skipped: false,
           response_line: respLine,

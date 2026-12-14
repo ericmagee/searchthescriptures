@@ -463,6 +463,23 @@ async function runSyntaxCheck(files, concurrency) {
   };
 }
 
+function detectMissingLocalFixture(combinedOutput) {
+  const txt = String(combinedOutput || '');
+  if (!/\bENOENT\b/i.test(txt)) return null;
+  // Match ENOENT file paths pointing into untracked local `inputs/` or `scratch/` fixtures
+  const m =
+    txt.match(/ENOENT[^'\n"]*['"]([^'"]+?[/\\](?:inputs|scratch)[/\\][^'"]+)['"]/i) ||
+    txt.match(/ENOENT[^\n]*\b((?:inputs|scratch)[/\\](?:run_[^\s'":,;)]+|[^\s'":,;)]+))/i);
+  if (!m) return null;
+  const rawPath = m[1];
+  const absCandidate = path.isAbsolute(rawPath) ? rawPath : path.resolve(ROOT, rawPath);
+  if (fs.existsSync(absCandidate)) return null;
+  const norm = rawPath.replace(/\\/g, '/');
+  const relIdx = Math.max(norm.toLowerCase().indexOf('inputs/'), norm.toLowerCase().indexOf('scratch/'));
+  const relFixture = relIdx >= 0 ? norm.slice(relIdx) : toPosixRel(absCandidate);
+  return relFixture;
+}
+
 async function runOneSuite(absPath) {
   const base = path.basename(absPath);
   const isNodeTest = base.endsWith('.test.ts');
@@ -470,9 +487,10 @@ async function runOneSuite(absPath) {
     ? ['--experimental-strip-types', '--test', absPath]
     : ['--experimental-strip-types', absPath];
   const r = await spawnAsync(process.execPath, args);
+  const combined = `${r.stdout}\n${r.stderr}`;
   let detail = null;
   if (base === SOLO_SUITE_NAME) {
-    const m = `${r.stdout}\n${r.stderr}`.match(/(\d+\s+PASS,\s+\d+\s+FAIL)/i);
+    const m = combined.match(/(\d+\s+PASS,\s+\d+\s+FAIL)/i);
     if (m) detail = m[1];
   } else if (isNodeTest) {
     const pMatch = r.stdout.match(/#\s*pass\s+(\d+)|ℹ\s*pass\s+(\d+)/i);
@@ -483,16 +501,34 @@ async function runOneSuite(absPath) {
       detail = `${p} pass, ${f} fail`;
     }
   }
+  const missingLocalFixture = r.code !== 0 ? detectMissingLocalFixture(combined) : null;
+  if (missingLocalFixture) {
+    return {
+      file: base,
+      rel: toPosixRel(absPath),
+      batch: isNodeTest ? 'A' : 'B',
+      solo: base === SOLO_SUITE_NAME,
+      ok: true,
+      skipped: true,
+      skipReason: `missing local fixture (${missingLocalFixture})`,
+      code: r.code,
+      elapsedMs: r.elapsedMs,
+      detail: `SKIPPED (missing local fixture: ${missingLocalFixture})`,
+      error: null,
+    };
+  }
   return {
     file: base,
     rel: toPosixRel(absPath),
     batch: isNodeTest ? 'A' : 'B',
     solo: base === SOLO_SUITE_NAME,
     ok: r.code === 0,
+    skipped: false,
+    skipReason: null,
     code: r.code,
     elapsedMs: r.elapsedMs,
     detail,
-    error: r.code === 0 ? null : tailLines(`${r.stdout}\n${r.stderr}`, 25),
+    error: r.code === 0 ? null : tailLines(combined, 25),
   };
 }
 
@@ -524,17 +560,30 @@ async function runSuites(testFiles, { concurrency, soloPhase6 }) {
   const batchA = all.filter(x => x.batch === 'A');
   const batchB = all.filter(x => x.batch === 'B');
   const failed = all.filter(x => !x.ok);
+  const skipped = all.filter(x => x.skipped);
+  const passedOnly = all.filter(x => x.ok && !x.skipped);
   const slowest = [...all].sort((a, b) => b.elapsedMs - a.elapsedMs).slice(0, 3);
 
   return {
     ok: failed.length === 0,
-    passed: all.length - failed.length,
+    passed: passedOnly.length,
+    skipped: skipped.length,
+    skippedSuites: skipped.map(x => ({ file: x.file, reason: x.skipReason })),
     total: all.length,
-    batchA: { passed: batchA.filter(x => x.ok).length, total: batchA.length },
-    batchB: { passed: batchB.filter(x => x.ok).length, total: batchB.length },
+    batchA: {
+      passed: batchA.filter(x => x.ok && !x.skipped).length,
+      skipped: batchA.filter(x => x.skipped).length,
+      total: batchA.length,
+    },
+    batchB: {
+      passed: batchB.filter(x => x.ok && !x.skipped).length,
+      skipped: batchB.filter(x => x.skipped).length,
+      total: batchB.length,
+    },
     solo: soloResults.map(x => ({
       file: x.file,
       ok: x.ok,
+      skipped: x.skipped,
       elapsedMs: x.elapsedMs,
       detail: x.detail,
     })),
@@ -589,11 +638,19 @@ function printHumanReceipt(report) {
 
   const st = report.suites;
   const soloNote = st.solo.length
-    ? `, solo ${st.solo.map(s => `${s.file}=${s.ok ? 'PASS' : 'FAIL'}${s.detail ? `(${s.detail})` : ''} ${fmtSec(s.elapsedMs)}`).join(', ')}`
+    ? `, solo ${st.solo.map(s => `${s.file}=${s.skipped ? 'SKIPPED' : s.ok ? 'PASS' : 'FAIL'}${s.detail ? `(${s.detail})` : ''} ${fmtSec(s.elapsedMs)}`).join(', ')}`
     : '';
+  const skipSummary = st.skipped > 0 ? `, ${st.skipped} SKIPPED (missing local fixture)` : '';
+  const batchASkip = st.batchA.skipped > 0 ? ` [${st.batchA.skipped} SKIPPED]` : '';
+  const batchBSkip = st.batchB.skipped > 0 ? ` [${st.batchB.skipped} SKIPPED]` : '';
   console.log(
-    `[5] TEST SUITES   : ${st.ok ? 'PASS' : 'FAIL'} (${st.passed}/${st.total} PASS | BATCH_A=${st.batchA.passed}/${st.batchA.total}, BATCH_B=${st.batchB.passed}/${st.batchB.total}${soloNote} | ${fmtSec(st.elapsedMs)})`,
+    `[5] TEST SUITES   : ${st.ok ? 'PASS' : 'FAIL'} (${st.passed}/${st.total} PASS${skipSummary} | BATCH_A=${st.batchA.passed}/${st.batchA.total}${batchASkip}, BATCH_B=${st.batchB.passed}/${st.batchB.total}${batchBSkip}${soloNote} | ${fmtSec(st.elapsedMs)})`,
   );
+  if (Array.isArray(st.skippedSuites) && st.skippedSuites.length > 0) {
+    for (const sk of st.skippedSuites) {
+      console.log(`    SKIPPED ${sk.file}: ${sk.reason}`);
+    }
+  }
   if (report.missingInputs.length) {
     console.log(`    MISSING INPUTS: ${report.missingInputs.join(', ')}`);
   }

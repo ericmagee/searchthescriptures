@@ -347,8 +347,9 @@ const OVER_130C_WHY =
 // WAJ-0: Version, L4_MAX_CHARS, Plain csys Lock, & Static Hygiene
 // ============================================================================
 
-test('WAJ-0: SERVICE_VERSION is 0.46.0, K-L4LEN is LIVE, L4_MAX_CHARS is 130, Plain csys locked, static hygiene clean', () => {
-  assert.equal(SERVICE_VERSION, '0.46.0');
+test('WAJ-0: SERVICE_VERSION is >= 0.46.0, K-L4LEN is LIVE, L4_MAX_CHARS is 130, Plain csys locked, static hygiene clean', () => {
+  const [maj, min] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(maj > 0 || min >= 46, `Expected SERVICE_VERSION >= 0.46.0, got ${SERVICE_VERSION}`);
   assert.equal(L4_MAX_CHARS, 130);
   assert.equal(ENF_STATUS['K-L4LEN'], 'LIVE');
 

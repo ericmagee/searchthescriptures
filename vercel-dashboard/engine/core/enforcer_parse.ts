@@ -316,9 +316,11 @@ export function isInlineProseL4Mention(before: string, after: string): boolean {
   const straightQuotes = (localBefore.match(/"/g) || []).length;
   if (straightQuotes % 2 === 1) return true;
 
-  // 2) Immediately followed by a prose meta-noun (`[L4] reading`, `[L4] claim`, `[L4] step`, `[L4] inference`, `[L4] tag`, etc.)
+  // 2) Immediately followed by a prose meta-noun (`[L4] reading`, `[L4] claim`, `[L4] footing`, `[L4] scope`, etc.)
+  //    Wave AK (`W-AK-1c`, `BUG-R32-1c`): includes `footing|footings|ground|grounds|basis|link|links|scope`
+  //    so `([L4] footing borrowed from contested Links 6)` (`qwen4max 1464` L22) is never misread as `[L4]`.
   if (
-    /^(?:reading|readings|claim|claims|step|steps|inference|inferences|tag|tags|label|labels|layer|layers|line|lines|block|blocks|sentence|sentences|statement|statements|premise|premises|reason|reasons|note|notes|section|sections|marker|markers|gloss|glosses|extension|extensions|point|points|conclusion|conclusions)\b/i.test(
+    /^(?:reading|readings|claim|claims|step|steps|inference|inferences|tag|tags|label|labels|layer|layers|line|lines|block|blocks|sentence|sentences|statement|statements|premise|premises|reason|reasons|note|notes|section|sections|marker|markers|gloss|glosses|extension|extensions|point|points|conclusion|conclusions|footing|footings|ground|grounds|basis|link|links|scope)\b/i.test(
       a,
     )
   ) {

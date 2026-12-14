@@ -541,9 +541,19 @@ export function runCureEvaluate(
         return !linkTok || low.includes(linkTok);
       });
       if (retractLine) {
-        status = 'CURED';
-        why = `retracted (${String(it.rule || 'K-B')})`;
-        respLine = retractLine;
+        // Wave AK (`W-AK-8`): on `K-SC` (Commitment 15 keystone conflict), a bare `RETRACTED: KEYSTONE: D6 -- STANDS`
+        // that neither supplies a replacement `KEYSTONE: D<n> -- BROKEN|WITHDRAWN` nor updates `CONCEDED LINKS`
+        // MUST NOT silently mark `K-SC` `CURED` while leaving `KEYSTONE: D<n> -- STANDS` intact (Run 32 `chatgpt 86071`).
+        const isKscRule = String(it.rule || '').toUpperCase() === 'K-SC';
+        const kscHasConcreteFix =
+          !isKscRule ||
+          /\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:BROKEN|WITHDRAWN)\b/i.test(reply) ||
+          /\bCONCEDED\s+LINKS\s*:\s*\d+/i.test(reply);
+        if (kscHasConcreteFix) {
+          status = 'CURED';
+          why = `retracted (${String(it.rule || 'K-B')})`;
+          respLine = retractLine;
+        }
       }
     }
     // Wave AC v3.1 (`DEF-WAC3-3`, `WALL-15510/15514`) + Wave AE v4 (`WALL-15551` F3): ALL
@@ -1413,15 +1423,23 @@ export function checkEnforcerFourLayerSubstance(
     }
   }
 
-  // [L2]: strictly validated whenever present, AND required whenever a Hebrew/Greek/Strong's word is pressed
+  // [L2]: strictly validated whenever present, AND required whenever a Hebrew/Greek/Strong's word is pressed.
+  // Wave AK (`W-AK-3`, `BUG-R32-3`): when `wordAtIssue === false`, treat explicit N/A sentinels
+  // (e.g. `[L2] No lexical point at issue`, `[L2] none`, `[L2] n/a`, `[L2] not at issue`) as omitted `[L2]`
+  // rather than failing E-4L (eliminating the 74-item Run 32 `ASSUME_CHECK` retry storm `85862/85863`).
+  const E4L_L2_NA_SENTINEL_RE =
+    /^(?:(?:no\s+(?:lexical|greek|hebrew|greek\/hebrew|hebrew\/greek|source[- ]language|original[- ]language|word)\s+(?:point|term|word|issue|matter)?\s*(?:at\s+issue|is\s+at\s+issue|required|applicable|in\s+dispute|contested|pressed)?)|(?:none(?:\s+(?:at\s+issue|required|applicable))?)|(?:n\/a|na|not\s+applicable|not\s+at\s+issue|no\s+word\s+at\s+issue|no\s+lexical\s+issue))\.?$/i;
   const nonEmptyL2 = layers.l2.filter(seg => Boolean(seg && seg.trim()));
   const wordAtIssue =
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(opts?.flaggedLine || ''))) ||
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l1 || ''))) ||
     E4L_WORD_AT_ISSUE_RE.test(stripE4lLayerBadges(String(layers.l4 || '')));
+  const effectiveL2 = wordAtIssue
+    ? nonEmptyL2
+    : nonEmptyL2.filter(seg => !E4L_L2_NA_SENTINEL_RE.test(seg.trim()));
   let l2Valid = false;
-  if (nonEmptyL2.length > 0) {
-    l2Valid = nonEmptyL2.some(seg => e4lCheckL2Segment(seg, rt));
+  if (effectiveL2.length > 0) {
+    l2Valid = effectiveL2.some(seg => e4lCheckL2Segment(seg, rt));
     if (!l2Valid) {
       missing.push('[L2] cites no Strongs number or lexical term standing in the record');
     }
@@ -2107,6 +2125,79 @@ export interface PostSendBackSyncResult {
  *    prose against actual post-send-back `k`, `w`, `n`, keystone, and defense standing
  *    (Qwen 4 Max L1 & L17).
  */
+/**
+ * Wave AK (`W-AK-8`, Run 32 `chatgpt 1466` Commitment 15 Keystone Guard):
+ * Deterministic Commitment 15 consistency enforcement: a judge CANNOT keep `KEYSTONE: D<n> -- STANDS`
+ * while its own `CONCEDED LINKS` line explicitly counts `LINK <n>` (or a Premise `<p>` mapped to `LINK <n>`
+ * in `DR2`, or Premise `<n>` explicitly ruled `CONCEDED` when `DR2` is absent). Rewrites the keystone
+ * line to `BROKEN` with full non-destructive `[superseded original STANDS under Commitment 15 (pkgRCD): ...]`
+ * provenance and syncs any stale `RULING -- D<n> keystone -- STANDS` card.
+ */
+export function enforceCommitment15Keystone(
+  rawText: string,
+  rounds?: { DR2?: string | null } | null,
+): {
+  text: string;
+  changed: boolean;
+  keyNum: number | null;
+  mappedPrem: number | null;
+} {
+  const input = String(rawText || '');
+  if (!input.trim()) return { text: input, changed: false, keyNum: null, mappedPrem: null };
+  const lines = input.split('\n');
+  const kIdx = lines.findIndex(l => /^\s*[*_`]*KEYSTONE\s*:/i.test(l));
+  const dConcLine = lines.find(l => /^\s*[*_`]*CONCEDED\s+LINKS\s*:/i.test(l));
+  if (kIdx < 0 || !dConcLine) return { text: input, changed: false, keyNum: null, mappedPrem: null };
+  const kRaw = lines[kIdx];
+  const kClean = kRaw.replace(/[*_`]+/g, '').trim();
+  const km = kClean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b(.*)$/i);
+  if (!km || km[2].toUpperCase() !== 'STANDS') {
+    return { text: input, changed: false, keyNum: null, mappedPrem: null };
+  }
+  const keyNum = Number(km[1]);
+  const dConcClean = dConcLine.replace(/[*_`]+/g, '').trim();
+  const dConcM = dConcClean.match(/^CONCEDED\s+LINKS\s*:\s*(\d+)/i);
+  const dConc = dConcM ? Number(dConcM[1]) : 0;
+  if (dConc <= 0) return { text: input, changed: false, keyNum: null, mappedPrem: null };
+
+  const countedPrems = extractCountedPremiseNumsFromLine(dConcLine);
+  const dConcStripped = dConcClean.replace(
+    /\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED|WITHDRAWN)\b[^.;\n]*/gi,
+    '',
+  );
+  const directLinkHit = new RegExp(
+    `\\bLINK\\s+${keyNum}\\b[^;\\n]*\\b(?:UNEXHIBITED|CONCEDED|WITHDRAWN)\\b`,
+    'i',
+  ).test(dConcStripped);
+  const premToLink = rounds?.DR2 ? parsePremiseToLinkMap(rounds.DR2) : new Map<number, number>();
+  let mappedPrem: number | null = null;
+  if (premToLink.size > 0) {
+    const found = countedPrems.find(p => premToLink.get(p) === keyNum);
+    if (found !== undefined) mappedPrem = found;
+  } else if (countedPrems.includes(keyNum)) {
+    const hasExplicitConcededPrem =
+      /\b(?:CONCEDED|express\s+withdrawals?)\b/i.test(dConcStripped) ||
+      new RegExp(
+        `^\\s*[*_\`]*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*(?:defender\\s+)?premise\\s+${keyNum}\\b[^\\n]*(?:--|\\u2014|\\u2013)\\s*CONCEDED\\b`,
+        'im',
+      ).test(input);
+    if (hasExplicitConcededPrem) mappedPrem = keyNum;
+  }
+  if (!directLinkHit && mappedPrem === null) {
+    return { text: input, changed: false, keyNum: null, mappedPrem: null };
+  }
+
+  const leadWs = (kRaw.match(/^(\s*)/) || ['', ''])[1];
+  const origTail = (km[3] || '').replace(/^\s*(?:--|\u2014|\u2013|:)\s*/, '').trim();
+  const premLabel = mappedPrem !== null ? ` (Premise ${mappedPrem})` : '';
+  const origSuffix = origTail ? `; original: ${origTail}` : '';
+  lines[kIdx] =
+    `${leadWs}KEYSTONE: D${keyNum} -- BROKEN -- [superseded original STANDS under Commitment 15 (pkgRCD): CONCEDED LINKS counts LINK ${keyNum}${premLabel} as CONCEDED/UNEXHIBITED${origSuffix}]`;
+  let outText = lines.join('\n');
+  outText = syncKeystoneRulingCard(outText, `D${keyNum}`, 'BROKEN');
+  return { text: outText, changed: true, keyNum, mappedPrem };
+}
+
 export function collectMovedLinksBetweenTexts(beforeText: string, afterText: string): string[] {
   const moved = new Set<string>();
   // Wave R (`BUG-TS15-4`): unwrap JSON-wrapped raw judge payloads via `krulText` so diff helpers
@@ -3701,7 +3792,19 @@ export function syncPostSendBackJudgmentLines(
 
   text = textLines.join('\n');
 
-  // 4. Re-verify stale RULING -- KEYSTONE D<n> card against KEYSTONE line (idempotent)
+  // 4. Wave AK (`W-AK-8`): Commitment 15 deterministic keystone consistency guard BEFORE
+  //    re-verifying stale `RULING -- KEYSTONE D<n>` cards and Step 5 `CLAUSE`/`RESULT` recompute.
+  if (doSyncStandingAndResult) {
+    const c15 = enforceCommitment15Keystone(text, opts?.rounds);
+    if (c15.changed) {
+      text = c15.text;
+      textLines = text.split('\n');
+      keystoneCardSynced = true;
+      updatedCards++;
+    }
+  }
+
+  // 4a. Re-verify stale RULING -- KEYSTONE D<n> card against KEYSTONE line (idempotent)
   const keystoneLine = textLines.find(l => /^\s*[*_`]*KEYSTONE\s*:/i.test(l));
   const km = keystoneLine
     ?.replace(/[*_`]+/g, '')
@@ -3803,7 +3906,7 @@ export function syncPostSendBackJudgmentLines(
       const oldK = Number(km2[1]);
       let wantTag: 'BROKEN-1' | 'BROKEN-2' | 'PARTIAL-1' | 'PARTIAL-2' | 'HELD-1';
       if (kVal >= 1) wantTag = 'BROKEN-1';
-      else if ((nVal > 0 && 2 * wVal > nVal) || keyState === 'WITHDRAWN') wantTag = 'BROKEN-2';
+      else if ((nVal > 0 && 2 * wVal > nVal) || keyState === 'WITHDRAWN' || keyState === 'BROKEN') wantTag = 'BROKEN-2';
       else if (wVal >= 1) wantTag = 'PARTIAL-1';
       else if (defStand === 'COLLAPSED') wantTag = 'PARTIAL-2';
       else wantTag = 'HELD-1';
@@ -4501,7 +4604,7 @@ export function syncPostSendBackJudgmentLines(
       retractedForced > 0)
   ) {
     const resIdx5b = textLines.findIndex(l => /^\s*[*_`]*RESULT\s*:/i.test(l));
-    if (resIdx5b >= 0 && !/\[superseded\s+original\b/i.test(textLines[resIdx5b])) {
+    if (resIdx5b >= 0) {
       const resRawLine = textLines[resIdx5b];
       const resCleanLine = resRawLine.replace(/[*_`]+/g, '').trim();
       const rwM = resCleanLine.match(
@@ -4509,16 +4612,23 @@ export function syncPostSendBackJudgmentLines(
       );
       if (rwM) {
         const writtenWord = rwM[1].replace(/\s+/g, ' ').toUpperCase();
+        const prevSupM = resCleanLine.match(
+          /\[superseded\s+original\s+(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]/i,
+        );
+        const origWrittenWord = prevSupM ? prevSupM[1].replace(/\s+/g, ' ').toUpperCase() : writtenWord;
         const chalStandLine5b = textLines.find(l => /^\s*[*_`]*CHALLENGE\s+STANDING\s*:/i.test(l));
         const chalStand5b =
           chalStandLine5b
             ?.replace(/[*_`]+/g, '')
             .match(/CHALLENGE\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i)?.[1]
             ?.toUpperCase() || null;
+        // Wave AK (`W-AK-7`, `B5`): align `effectiveVerdict5b` with `effectiveOpeningVerdict` (include
+        // `keyState === 'WITHDRAWN' || keyState === 'BROKEN'`) and update existing `[superseded original ...]`
+        // labels cleanly without double-stamping or leaving a no-op superseded tag when moving back to original.
         const effectiveVerdict5b =
           derivedVerdict ||
-          (Object.keys(finalPairGrades).length > 0
-            ? actualDefBroken > 0
+          (Object.keys(finalPairGrades).length > 0 || keyState === 'WITHDRAWN' || keyState === 'BROKEN'
+            ? actualDefBroken > 0 || keyState === 'WITHDRAWN' || keyState === 'BROKEN'
               ? 'BROKEN'
               : actualWithdrawn > 0 || defStand === 'COLLAPSED'
                 ? 'PARTIAL'
@@ -4549,11 +4659,17 @@ export function syncPostSendBackJudgmentLines(
           const leadWs = (resRawLine.match(/^(\s*)/) || ['', ''])[1];
           const tailAfterWord = resCleanLine
             .slice(rwM[0].length)
+            .replace(
+              /^\s*\[superseded\s+original\s+(?:DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\s+after\s+send-back\s+recompute\s*\(pkgRCD\)\]\s*/i,
+              '',
+            )
             .replace(/^\s*(?:--|\u2014|\u2013|:)\s*/, '')
             .trim();
           const tailPart = tailAfterWord ? ` -- ${tailAfterWord}` : '';
           textLines[resIdx5b] =
-            `${leadWs}RESULT: ${r5b.word} [superseded original ${writtenWord} after send-back recompute (pkgRCD)]${tailPart}`;
+            r5b.word === origWrittenWord
+              ? `${leadWs}RESULT: ${r5b.word}${tailPart}`
+              : `${leadWs}RESULT: ${r5b.word} [superseded original ${origWrittenWord} after send-back recompute (pkgRCD)]${tailPart}`;
           text = textLines.join('\n');
           resultSynced = true;
           updatedCards++;
