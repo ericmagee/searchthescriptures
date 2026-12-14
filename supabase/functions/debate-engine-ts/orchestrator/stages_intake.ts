@@ -610,6 +610,7 @@ export async function stageAcceptPosture(
   const exchanges: Record<string, PostureExchange> = { ...(cp.posture_exchanges || {}) };
   const enforcerExchanges: Record<string, PostureExchange> = { ...(cp.enforcer_posture_exchanges || {}) };
   const newCosts = [...cp.call_costs];
+  const newLogs = [...(cp.enforcer_log || [])];
   for (const r of results) {
     accepted[r.exchange.seat] = r.exchange.placed;
     exchanges[r.exchange.seat] = r.exchange;
@@ -618,6 +619,25 @@ export async function stageAcceptPosture(
   for (const er of enforcerResults) {
     enforcerExchanges[er.exchange.seat] = er.exchange;
     newCosts.push(...er.costs);
+    // Wave AJ v3 (`F4`): record one `RECORD-ONLY` `enforcer_log` row for EVERY Enforcer
+    // posture outcome (`ACCEPT`, `FAULT`, `REFUSE`, `ERROR`) for BOTH primary & backup enforcers.
+    const enfModel = bySeat.get(er.exchange.seat)?.api_model || null;
+    const rawReply = String(er.exchange.return_reply || er.exchange.first_reply || '');
+    newLogs.push({
+      run_token: cp.run_token,
+      seat: er.exchange.seat,
+      seat_role: 'enforcer',
+      judge_model: enfModel,
+      kind: 'enforcer_check',
+      rule: 'E-POSTURE',
+      item: `ENFORCER_POSTURE:${er.exchange.seat}`,
+      flagged_line: null,
+      response_line: rawReply ? rawReply.slice(0, 1500) : null,
+      reply_error: er.exchange.status === 'ERROR' ? (er.exchange.faults?.join('; ') || 'posture call error') : null,
+      cure_status: 'RECORD-ONLY',
+      cure_reason: `ENFORCER POSTURE (${er.exchange.seat}, model=${enfModel || 'unknown'}): status=${er.exchange.status}, placed=${String(er.exchange.placed)}${er.exchange.faults?.length ? `, faults=${er.exchange.faults.join('; ')}` : ''}`,
+      at: new Date().toISOString(),
+    });
   }
 
   return {
@@ -626,6 +646,7 @@ export async function stageAcceptPosture(
     posture_exchanges: exchanges,
     enforcer_posture_exchanges: enforcerExchanges,
     call_costs: newCosts,
+    enforcer_log: newLogs,
     stage_cursor: 'RESOLVE_SEATS',
   };
 }

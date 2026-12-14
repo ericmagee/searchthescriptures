@@ -480,7 +480,7 @@ async function main(): Promise<void> {
       ['CLOSE_ENFORCER_FOUR_LAYER_APPENDIX', closeAppM![1]],
     ] as const) {
       assert(
-        /lower layers\s*(?:\(\[L1\]|stacked below)|two shown lower layers|at least two shown lower layers/i.test(promptText),
+        /lower layers\s*(?:\(\[L1\]|stacked below)|at least two (?:of the )?lower layers|Layers 1 to 3 are there only to justify Layer 4/i.test(promptText),
         `Prompt ${name} missing stack-on-[L1] lower-layer [L4] guidance`,
       );
       assert(

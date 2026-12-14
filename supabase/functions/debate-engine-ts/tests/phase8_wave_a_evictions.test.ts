@@ -1154,7 +1154,16 @@ async function main(): Promise<void> {
             stepCount++;
             stepSeats.push(req.seat);
             let text = verdictText;
-            if (req.stage.endsWith('_GROUND')) {
+            if (req.stage.includes('_OVERSIGHT')) {
+              const allText = req.messages.map(m => String(m.content || '')).join('\n');
+              const ids = [...new Set([...allText.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(O\d+\.\d+)/g)].map(m => m[1]))];
+              text = (ids.length ? ids : ['O1.1'])
+                .map(
+                  id =>
+                    `OVERSIGHT: ${id} -- APPROVE -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] "seed of David" and "proceed out of thy bowels" confirm this Cure line.`,
+                )
+                .join('\n');
+            } else if (req.stage.endsWith('_GROUND')) {
               const allText = req.messages.map(m => String(m.content || '')).join('\n');
               const ids = [...new Set([...allText.matchAll(/\b(S\d+\.\d+)\b/g)].map(m => m[1]))];
               text = (ids.length ? ids : ['S1.1'])
@@ -2080,6 +2089,17 @@ async function main(): Promise<void> {
         ...baseMock,
         llm: {
           async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+            if (req.stage.includes('_OVERSIGHT')) {
+              return {
+                text: `OVERSIGHT: O1.1 -- APPROVE --${wa49Why}`,
+                raw: {},
+                prompt_tokens: 50,
+                completion_tokens: 20,
+                cost_usd: 0.0005,
+                finish_reason: 'stop',
+                model: req.model,
+              };
+            }
             if (req.stage.includes('GATE_GROUND')) {
               return {
                 text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED --${wa49Why}`,

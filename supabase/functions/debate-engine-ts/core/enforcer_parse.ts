@@ -295,10 +295,10 @@ export function normalizeFourLayerWhy(why: unknown): string {
 }
 
 /**
- * Wave AJ (`W-AJ-9`, `WALL-15628 #3`, Run 31 `sol` `S5` `id=85820`):
+ * Wave AJ (`W-AJ-9`, `WALL-15628 #3`, Run 31 `sol` `S5` `id=85820`) + Wave AJ v3 (`F7`):
  * Detects inline/quoted prose mentions of `[L4]` (e.g. `“a labeled [L4] reading”`, `"a labeled [L4]"`,
- * `as an [L4] reading`, `own [L4]`) so `[L4]` extractors and length validators NEVER mistake a quoted
- * prose reference to `[L4]` for a structural `[L4]` layer tag.
+ * `this [L4] claim`, `my own [L4] and ...`) while NEVER misreading a structural `[L4]` payload
+ * placed after `"as"`, `"the"`, `"of"` (e.g. `"[L3] Luke 1:35 read as [L4] The Holy Ghost ..."`).
  */
 export function isInlineProseL4Mention(before: string, after: string): boolean {
   const b = String(before || '');
@@ -307,13 +307,7 @@ export function isInlineProseL4Mention(before: string, after: string): boolean {
   if (/(?:^|[\r\n|;:]|--|\u2014|\u2013|(?:^|\s)[-\u2022]\s+|\bDECIDES|\bFROM\s*:?|\bGROUND\s*:?)\s*$/i.test(b)) {
     return false;
   }
-  if (
-    /\b(?:labeled|labelled|named|called|marked|tagged|explicit|own|disputed|claimed|its|their|his|her|my|our|an?|the|this|that|such|another|as|of|for|in|into|with|on|at)\s+$/i.test(
-      b,
-    )
-  ) {
-    return true;
-  }
+  // 1) Inside an unclosed quotation span since the last pipe/newline (`“a labeled [L4] reading”` or `"a labeled [L4]"`)
   const segStart = Math.max(b.lastIndexOf('\n'), b.lastIndexOf('|'));
   const localBefore = segStart >= 0 ? b.slice(segStart + 1) : b;
   const openCurly = (localBefore.match(/\u201c/g) || []).length;
@@ -321,6 +315,25 @@ export function isInlineProseL4Mention(before: string, after: string): boolean {
   if (openCurly > closeCurly) return true;
   const straightQuotes = (localBefore.match(/"/g) || []).length;
   if (straightQuotes % 2 === 1) return true;
+
+  // 2) Immediately followed by a prose meta-noun (`[L4] reading`, `[L4] claim`, `[L4] step`, `[L4] inference`, `[L4] tag`, etc.)
+  if (
+    /^(?:reading|readings|claim|claims|step|steps|inference|inferences|tag|tags|label|labels|layer|layers|line|lines|block|blocks|sentence|sentences|statement|statements|premise|premises|reason|reasons|note|notes|section|sections|marker|markers|gloss|glosses|extension|extensions|point|points|conclusion|conclusions)\b/i.test(
+      a,
+    )
+  ) {
+    return true;
+  }
+
+  // 3) Preceded by an explicit meta-adjective (`labeled`, `labelled`, `named`, `called`, `marked`, `tagged`, `own`, `explicit`)
+  //    AND followed by end-of-clause punctuation or lowercase prose continuation (`and`, `or`, `that`, `which`, etc.)
+  if (
+    /\b(?:labeled|labelled|named|called|marked|tagged|explicit|own|disputed|claimed)\s+$/i.test(b) &&
+    (!a || /^[.,;:!?)\]\u201d"']|^(?:and|or|nor|but|so|that|which|where|when|while|if|as|of|for|in|into|on|at|to|with|from|by|is|are|was|were|stands?|holds?|fails?)\b/i.test(a))
+  ) {
+    return true;
+  }
+
   return false;
 }
 

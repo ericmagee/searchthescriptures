@@ -1247,6 +1247,13 @@ async function runSection3Checks(): Promise<void> {
 
   await runCase('S3', 'W4-S3-P1-3', 'P1-S3-3 Deterministic Send-Back runs when jeItems.length === 0', async () => {
     const cp = makeBaseCheckpoint('ODV1-99024-noje0001');
+    cp.seats.enforcer2 = cp.seats.backup_enforcer || {
+      seat: 'grok',
+      fam: 'grok',
+      api_model: 'grok-4.7',
+      max_tokens: 16000,
+      role: 'enforcer',
+    };
     cp.rounds = {
       ...cp.rounds,
       D1: 'Romans 1:3 "made of the seed of David according to the flesh" and Luke 2:48 "thy father and I have sought thee sorrowing."',
@@ -1263,6 +1270,18 @@ async function runSection3Checks(): Promise<void> {
     ];
     const { transports } = createMockTransports({
       onLlmCall: (req: LlmCallRequest) => {
+        if (req.stage.includes('CODE_SB_GROUND_OVERSIGHT')) {
+          const u = req.messages.map(m => String(m.content || '')).join('\n');
+          const ids = [...new Set([...u.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(O\d+\.\d+)/g)].map(m => m[1]))];
+          return {
+            text: (ids.length ? ids : ['O1.1'])
+              .map(
+                id =>
+                  `OVERSIGHT: ${id} -- APPROVE -- [L1] Luke 2:48 "thy father and I have sought thee sorrowing." | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] "thy father" and "seed of David" confirm four-layer grounding.`,
+              )
+              .join('\n'),
+          };
+        }
         if (req.stage.includes('CODE_SB_GROUND')) {
           return {
             text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Luke 2:48 "thy father and I have sought thee sorrowing." | [L3] Romans 1:3 "made of the seed of David according to the flesh" | [L4] "thy father" and "seed of David" in the rounds require four-layer grounding.',

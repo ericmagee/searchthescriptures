@@ -783,6 +783,7 @@ test('WAH-5 (SEV-3 B7 + Retry Telemetry): Run 29 DR4/CR4 yield 0 G1..G30 grant l
       challenger: makeSeat('spark', 'meta', 'muse-spark'),
       judges: [makeSeat('qwen4max', 'qwen', 'qwen4-max')],
       enforcer: makeSeat('sol62', 'openai', 'gpt-6.2-sol'),
+      enforcer2: makeSeat('ergo', 'openrouter', 'amazon/ergo-1.0'),
       alternates: [],
     },
     rounds: {
@@ -843,6 +844,14 @@ test('WAH-5 (SEV-3 B7 + Retry Telemetry): Run 29 DR4/CR4 yield 0 G1..G30 grant l
         if (req.stage.endsWith('_GATE_GROUND')) {
           return {
             text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- ${valid4L}`,
+            prompt_tokens: 50,
+            completion_tokens: 40,
+            cost_usd: 0.001,
+          };
+        }
+        if (req.stage.includes('_OVERSIGHT')) {
+          return {
+            text: `OVERSIGHT: O1.1 -- APPROVE -- ${valid4L}`,
             prompt_tokens: 50,
             completion_tokens: 40,
             cost_usd: 0.001,

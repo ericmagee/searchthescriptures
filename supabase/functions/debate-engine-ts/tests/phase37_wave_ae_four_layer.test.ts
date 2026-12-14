@@ -466,17 +466,19 @@ async function main(): Promise<void> {
       sbP.includes('EITHER direction') &&
         sbP.includes('for every other grade, either side') &&
         !sbP.includes('Defender-favorable') &&
-        sbP.includes('lower layers stacked below it'),
+        sbP.includes('at least two of the lower layers, shown, with the link from each to the inference'),
       'Send-Back prompt missing F8 symmetrical wording',
     );
     assert(
       gP.includes('EITHER direction') &&
         gP.includes('for every other grade, either side') &&
-        gP.includes('lower layers stacked below it'),
+        gP.includes('at least two of the lower layers, shown, with the link from each to the inference'),
       'Gate prompt missing F8 symmetrical wording',
     );
     assert(
-      cP.includes('EITHER direction') && cP.includes('K-SU cures') && cP.includes('lower layers stacked below it'),
+      cP.includes('EITHER direction') &&
+        cP.includes('K-SU cures') &&
+        cP.includes('at least two of the lower layers, shown, with the link from each to the inference'),
       'Cure prompt missing symmetrical four-layer instructions',
     );
 

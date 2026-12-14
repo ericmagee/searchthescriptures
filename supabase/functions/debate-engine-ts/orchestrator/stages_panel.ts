@@ -2931,7 +2931,10 @@ export async function runErgoOversightGate(
     kjvMap?: Map<string, string> | null;
   },
 ): Promise<ErgoOversightResult> {
-  const approvedIds = new Set<string>(items.map(it => it.id));
+  // Wave AJ v3 (`F2`): FAIL CLOSED by default -- `approvedIds` starts EMPTY.
+  // A Primary Enforcer override reaches the judge ONLY on an explicit Ergo `APPROVE`
+  // whose own four layers pass `checkEnforcerFourLayerSubstance` (`chk.ok === true`).
+  const approvedIds = new Set<string>();
   const vetoedById = new Map<string, string>();
   const logs: EnforcerLogEntry[] = [];
   const costs: CallCostEntry[] = [];
@@ -2942,17 +2945,22 @@ export async function runErgoOversightGate(
   const nowIso = new Date().toISOString();
   const oversightSeat = resolveOversightEnforcerSeat(cp, opts?.primarySeatUsed);
   if (!transports || !oversightSeat) {
-    logs.push({
-      run_token: cp.run_token,
-      seat: items[0].seat,
-      seat_role: seatRole,
-      kind: 'enforcer_check',
-      rule: 'E-ERGO-OVERSIGHT',
-      item: items.map(i => i.id).join(',').slice(0, 200),
-      cure_status: 'RECORD-ONLY',
-      cure_reason: `OVERSIGHT SKIPPED (${stageLabel}): ${!oversightSeat ? 'enforcer2 not configured' : 'no transport'} (passed=${items.length}/${items.length})`,
-      at: nowIso,
-    });
+    const skipWhy = `OVERSIGHT_FAIL_CLOSED_SKIPPED (${stageLabel}): ${!oversightSeat ? 'enforcer2 not configured' : 'no transport'} (held=${items.length}/${items.length}; judge original line stands)`;
+    for (const it of items) {
+      vetoedById.set(it.id, skipWhy);
+      logs.push({
+        run_token: cp.run_token,
+        seat: it.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: 'E-ERGO-OVERSIGHT',
+        item: it.id,
+        flagged_line: it.flagged_line,
+        cure_status: 'HELD',
+        cure_reason: skipWhy,
+        at: nowIso,
+      });
+    }
     return { approvedIds, vetoedById, logs, costs, oversightSeat: null };
   }
 
@@ -2975,18 +2983,22 @@ export async function runErgoOversightGate(
     })
     .join('\n\n');
 
+  // Wave AJ v3 (`F1` + `F6`, `WALL-15643 #1/#2`): exact verbatim Follow the Precepts Vol 1 Ch. 2
+  // sentences ONLY -- ZERO revamped clauses.
   const userPrompt =
     'SECOND-ENFORCER OVERSIGHT GATE (E-ERGO-OVERSIGHT): A Primary Enforcer issued DISAGREE override(s) below. ' +
-    'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and theological harmonization). ' +
+    'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
     'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
-    'A tension between two texts is not harmonized; it is held -- never harmonize away [L1] or [L2], and never push a judge to reconcile or soften a literal [L1]/[L2] tension via outside theological harmonization.\n' +
+    'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
+    'A scope or a reading that the rounds do not state is not an inference. ' +
+    'A tension between two texts is not harmonized; it is held.\n' +
     'For EACH item, verify ALL THREE checks:\n' +
-    '1. Does the Primary Enforcer [L4] inference follow logically from its cited [L1]-[L3] verses and the exact DEBATE ROUNDS record without misrepresenting the judge or debaters?\n' +
-    '2. Is the Primary Enforcer override free of imported outside theological harmonization, training-knowledge defaults, or self-contradiction?\n' +
+    '1. Does the Primary Enforcer [L4] step stand on at least two of the lower layers, shown, with the link from each to the inference, strictly from the DEBATE ROUNDS record without importing any unstated scope or reading?\n' +
+    '2. Does the Primary Enforcer override respect tensions honestly (A tension between two texts is not harmonized; it is held.) with zero outside training defaults or self-contradiction?\n' +
     '3. Do the Primary Enforcer layers satisfy [L3] <= 6 distinct verses and [L4] <= 130 characters?\n\n' +
     'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
     '- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp verification sentence <= 130 characters MAX>\n' +
-    '- If the Primary Enforcer override fails ANY check (imported harmonization, unsupported [L4], self-contradiction, or cap failure): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp justification <= 130 characters MAX explaining why the primary override fails>\n\n' +
+    '- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp justification <= 130 characters MAX explaining why the primary override fails>\n\n' +
     itemsText;
 
   const messages = injectEnforcerPostureTurns(
@@ -3028,18 +3040,23 @@ export async function runErgoOversightGate(
     collectPartialCosts(err, costs);
     const errMsg = err instanceof Error ? err.message : String(err);
     logSlotProgress(ovStage, oversightSeat.seat, 'ergo_oversight_err', 0, false, errMsg.slice(0, 120));
-    logs.push({
-      run_token: cp.run_token,
-      seat: items[0].seat,
-      seat_role: seatRole,
-      kind: 'enforcer_check',
-      rule: 'E-ERGO-OVERSIGHT',
-      item: items.map(i => i.id).join(',').slice(0, 200),
-      reply_error: errMsg.slice(0, 500),
-      cure_status: 'RECORD-ONLY',
-      cure_reason: `OVERSIGHT FALLBACK (${stageLabel}, seat=${oversightSeat.seat}): transport error (${errMsg.slice(0, 160)}); primary grounded items preserved`,
-      at: nowIso,
-    });
+    const fbWhy = `OVERSIGHT_FAIL_CLOSED_FALLBACK (${stageLabel}, seat=${oversightSeat.seat}): transport error (${errMsg.slice(0, 160)}); override held (judge original line stands)`;
+    for (const it of items) {
+      vetoedById.set(it.id, fbWhy);
+      logs.push({
+        run_token: cp.run_token,
+        seat: it.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: 'E-ERGO-OVERSIGHT',
+        item: it.id,
+        flagged_line: it.flagged_line,
+        reply_error: errMsg.slice(0, 500),
+        cure_status: 'HELD',
+        cure_reason: fbWhy,
+        at: nowIso,
+      });
+    }
     return { approvedIds, vetoedById, logs, costs, oversightSeat: oversightSeat.seat };
   }
 
@@ -3148,13 +3165,29 @@ export async function runErgoOversightGate(
 
   let vetoedCount = 0;
   let approvedCount = 0;
+  let heldCount = 0;
   for (const { promptId, item } of promptRows) {
     const key = promptId.toUpperCase();
     const hit = parsedMap.get(key);
     const chk = checks.get(key);
-    if (hit && hit.decision === 'VETO' && chk?.ok) {
+    if (hit && hit.decision === 'APPROVE' && chk?.ok) {
+      approvedCount++;
+      approvedIds.add(item.id);
+      logs.push({
+        run_token: cp.run_token,
+        seat: item.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: 'E-ERGO-OVERSIGHT',
+        item: item.id,
+        flagged_line: item.flagged_line,
+        response_line: hit.raw_line,
+        cure_status: 'APPROVE',
+        cure_reason: `ERGO OVERSIGHT APPROVE (${stageLabel}, seat=${oversightSeat.seat}, rule=${item.rule}): ${hit.why}`,
+        at: nowIso,
+      });
+    } else if (hit && hit.decision === 'VETO' && chk?.ok) {
       vetoedCount++;
-      approvedIds.delete(item.id);
       vetoedById.set(item.id, hit.why);
       logs.push({
         run_token: cp.run_token,
@@ -3170,7 +3203,9 @@ export async function runErgoOversightGate(
         at: nowIso,
       });
     } else if (hit && hit.decision === 'VETO' && !chk?.ok) {
-      approvedCount++;
+      heldCount++;
+      const holdWhy = `OVERSIGHT_FAIL_CLOSED_VETO_FORMAT_FAIL (${stageLabel}, seat=${oversightSeat.seat}, rule=${item.rule}; E-4L failed: ${chk?.reason || 'ungrounded'}; override held, judge original line stands): ${hit.why}`;
+      vetoedById.set(item.id, holdWhy);
       logs.push({
         run_token: cp.run_token,
         seat: item.seat,
@@ -3180,12 +3215,14 @@ export async function runErgoOversightGate(
         item: item.id,
         flagged_line: item.flagged_line,
         response_line: hit.raw_line,
-        cure_status: 'RECORD-ONLY',
-        cure_reason: `ERGO OVERSIGHT VETO HELD (E-4L failed: ${chk?.reason || 'ungrounded'}; primary override preserved): ${hit.why}`,
+        cure_status: 'HELD',
+        cure_reason: holdWhy,
         at: nowIso,
       });
-    } else if (hit && hit.decision === 'APPROVE') {
-      approvedCount++;
+    } else if (hit && hit.decision === 'APPROVE' && !chk?.ok) {
+      heldCount++;
+      const holdWhy = `OVERSIGHT_FAIL_CLOSED_APPROVE_FORMAT_FAIL (${stageLabel}, seat=${oversightSeat.seat}, rule=${item.rule}; E-4L failed: ${chk?.reason || 'ungrounded'}; override held, judge original line stands): ${hit.why}`;
+      vetoedById.set(item.id, holdWhy);
       logs.push({
         run_token: cp.run_token,
         seat: item.seat,
@@ -3195,12 +3232,14 @@ export async function runErgoOversightGate(
         item: item.id,
         flagged_line: item.flagged_line,
         response_line: hit.raw_line,
-        cure_status: 'APPROVE',
-        cure_reason: `ERGO OVERSIGHT APPROVE (${stageLabel}, seat=${oversightSeat.seat}, rule=${item.rule}): ${hit.why}`,
+        cure_status: 'HELD',
+        cure_reason: holdWhy,
         at: nowIso,
       });
     } else {
-      approvedCount++;
+      heldCount++;
+      const omitWhy = `OVERSIGHT_FAIL_CLOSED_OMITTED (${stageLabel}, seat=${oversightSeat.seat}, rule=${item.rule}): no reply for ${promptId}; override held (judge original line stands)`;
+      vetoedById.set(item.id, omitWhy);
       logs.push({
         run_token: cp.run_token,
         seat: item.seat,
@@ -3210,8 +3249,8 @@ export async function runErgoOversightGate(
         item: item.id,
         flagged_line: item.flagged_line,
         response_line: null,
-        cure_status: 'RECORD-ONLY',
-        cure_reason: `ERGO OVERSIGHT OMITTED (${stageLabel}, seat=${oversightSeat.seat}, rule=${item.rule}): no reply for ${promptId}; primary grounded override preserved`,
+        cure_status: 'HELD',
+        cure_reason: omitWhy,
         at: nowIso,
       });
     }
@@ -3227,7 +3266,7 @@ export async function runErgoOversightGate(
     prompt_sent: userPrompt,
     full_reply: replyText,
     cure_status: 'RECORD-ONLY',
-    cure_reason: `ERGO OVERSIGHT SUMMARY (${stageLabel}, seat=${oversightSeat.seat}): reviewed=${items.length} approved=${approvedCount} vetoed=${vetoedCount}`,
+    cure_reason: `ERGO OVERSIGHT SUMMARY (${stageLabel}, seat=${oversightSeat.seat}): reviewed=${items.length} approved=${approvedCount} vetoed=${vetoedCount} held=${heldCount}`,
     at: nowIso,
   });
 
@@ -3307,9 +3346,10 @@ export async function groundSendBackCandidatesWithEnforcer(
     'CODE/GATE CANDIDATE FOUR-LAYER GROUNDING: A deterministic detector flagged each judge line below as a candidate for send-back. ' +
     'No send-back or Gate item may be sent to a judge without genuine four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above. ' +
     'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
-    'A tension between two texts is not harmonized; it is held -- never harmonize away [L1] or [L2], and never push a judge to reconcile or soften a literal [L1]/[L2] tension via outside theological harmonization.\n' +
+    'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
+    'A tension between two texts is not harmonized; it is held.\n' +
     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
-    '- If the four layers from the record back sending this line back: ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp position/inference sentence on [L1], <= 130 characters MAX, supported by the lower layers below it, never restating the evidentiary bar>\n' +
+    '- If the four layers from the record back sending this line back: ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp position/inference sentence on [L1], <= 130 characters MAX, never restating the evidentiary bar>\n' +
     '- If the four layers from the record do NOT back sending this line back: ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence <= 130 characters MAX>\n\n' +
     itemsText;
 
@@ -7124,9 +7164,10 @@ export async function stageJudgeContradiction(
 
   const JCC_FOUR_LAYER_APPENDIX =
     '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
-    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] one crisp position/inference sentence on [L1], <= 130 characters MAX, supported by the lower layers below it (never a multi-sentence paragraph, never restating the evidentiary bar). ' +
+    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] one crisp position/inference sentence on [L1], <= 130 characters MAX (never a multi-sentence paragraph, never restating the evidentiary bar). ' +
     'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
-    'A tension between two texts is not harmonized; it is held -- never harmonize away [L1] or [L2].';
+    'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
+    'A tension between two texts is not harmonized; it is held.';
   const buildJccCopyMessages = (copySpec: (typeof build.copies)[number], targetSeat: ModelSeatConfig) => {
     const withAppendix = copySpec.messages.map((m, idx) =>
       idx === copySpec.messages.length - 1 && m.role === 'user'

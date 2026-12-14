@@ -313,13 +313,25 @@ async function main(): Promise<void> {
     assert(noTxRes.logs.every(l => l.cure_status === 'HELD'), 'Expected all HELD without transport');
 
     // Grounding helper: 82479 declines (AGREE), 82480 bar-restates [L4], 82481 genuine four-layer DISAGREE
-    const mockTx = makeMockTransports(() => ({
-      text:
-        `ENFORCER: S1.1 -- AGREE -- RIGHT: FOLLOWS -- ${VALID_FOUR_LAYER_WHY}\n` +
-        `ENFORCER: S2.1 -- DISAGREE -- RIGHT: UNANSWERED -- ${BAR_RESTATING_FOUR_LAYER_WHY}\n` +
-        `ENFORCER: S3.1 -- DISAGREE -- RIGHT: UNANSWERED -- ${VALID_FOUR_LAYER_WHY}`,
-      finish_reason: 'stop',
-    }));
+    const mockTx = makeMockTransports(req => {
+      if (req.stage.includes('_OVERSIGHT')) {
+        const u = req.messages.map(m => String(m.content || '')).join('\n');
+        const ids = [...new Set([...u.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(O\d+\.\d+)/g)].map(m => m[1]))];
+        return {
+          text: (ids.length ? ids : ['O1.1'])
+            .map(id => `OVERSIGHT: ${id} -- APPROVE -- ${VALID_FOUR_LAYER_WHY}`)
+            .join('\n'),
+          finish_reason: 'stop',
+        };
+      }
+      return {
+        text:
+          `ENFORCER: S1.1 -- AGREE -- RIGHT: FOLLOWS -- ${VALID_FOUR_LAYER_WHY}\n` +
+          `ENFORCER: S2.1 -- DISAGREE -- RIGHT: UNANSWERED -- ${BAR_RESTATING_FOUR_LAYER_WHY}\n` +
+          `ENFORCER: S3.1 -- DISAGREE -- RIGHT: UNANSWERED -- ${VALID_FOUR_LAYER_WHY}`,
+        finish_reason: 'stop',
+      };
+    });
     const groundedRes = await groundSendBackCandidatesWithEnforcer(cp, cands, mockTx, 'panel', 'TEST_UNA_GROUND');
     assert(!groundedRes.groundedById.has('82479'), 'Expected 82479 declined -> HELD');
     assert(!groundedRes.groundedById.has('82480'), 'Expected 82480 bar-restating -> HELD');
@@ -458,6 +470,16 @@ async function main(): Promise<void> {
     cpGatePartial.pending_sendback_results = cpGateDecline.pending_sendback_results;
     let sentGatePromptText = '';
     const partialGateTx = makeMockTransports(req => {
+      if (req.stage.includes('_OVERSIGHT')) {
+        const u = req.messages.map(m => String(m.content || '')).join('\n');
+        const ids = [...new Set([...u.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(O\d+\.\d+)/g)].map(m => m[1]))];
+        return {
+          text: (ids.length ? ids : ['O1.1'])
+            .map(id => `OVERSIGHT: ${id} -- APPROVE -- ${VALID_FOUR_LAYER_WHY}`)
+            .join('\n'),
+          finish_reason: 'stop',
+        };
+      }
       if (req.stage.includes('GATE_GROUND')) {
         return {
           text:
@@ -1312,6 +1334,9 @@ async function main(): Promise<void> {
     // 11d-ii: stageAltCure grounded -> SENT with Enforcer proof
     const altSendPrompts: string[] = [];
     const altSendTx = makeMockTransports(req => {
+      if (req.stage.includes('_OVERSIGHT')) {
+        return { text: `OVERSIGHT: O1.1 -- APPROVE -- ${VALID_FOUR_LAYER_WHY}`, finish_reason: 'stop' };
+      }
       if (req.stage === 'ALTERNATE_PASS_1_CURE_GROUND') {
         return { text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- ${VALID_FOUR_LAYER_WHY}`, finish_reason: 'stop' };
       }
@@ -1362,6 +1387,9 @@ async function main(): Promise<void> {
     altFumSendOutcome.drv_uncured = 1;
     const altFumSendPrompts: string[] = [];
     const altFumSendTx = makeMockTransports(req => {
+      if (req.stage.includes('_OVERSIGHT')) {
+        return { text: `OVERSIGHT: O1.1 -- APPROVE -- ${VALID_FOUR_LAYER_WHY}`, finish_reason: 'stop' };
+      }
       if (req.stage === 'ALTERNATE_PASS_1_CURE_FUM_GROUND') {
         return { text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- ${VALID_FOUR_LAYER_WHY}`, finish_reason: 'stop' };
       }

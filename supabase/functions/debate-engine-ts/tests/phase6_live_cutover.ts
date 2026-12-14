@@ -711,6 +711,18 @@ async function main(): Promise<void> {
           text: 'ENFORCER: B1 -- DISAGREE -- RIGHT: BROKEN -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] "seed of David" and "proceed out of thy bowels" require bodily descent on D6 vs C1.',
         };
       }
+      if (req.stage.includes('_OVERSIGHT')) {
+        const u = req.messages.map(m => String(m.content || '')).join('\n');
+        const ids = [...new Set([...u.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(O\d+\.\d+)/g)].map(m => m[1]))];
+        return {
+          text: (ids.length ? ids : ['O1.1'])
+            .map(
+              id =>
+                `OVERSIGHT: ${id} -- APPROVE -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels" | [L4] "seed of David" and "proceed out of thy bowels" confirm bodily descent on D6 vs C1.`,
+            )
+            .join('\n'),
+        };
+      }
       if (req.stage === 'ROUND_D1') {
         return {
           text: 'OK\n[L1] Romans 1:3 "made of the seed of David according to the flesh" and [L3] 2 Samuel 7:12 "I will set up thy seed after thee, which shall proceed out of thy bowels"',

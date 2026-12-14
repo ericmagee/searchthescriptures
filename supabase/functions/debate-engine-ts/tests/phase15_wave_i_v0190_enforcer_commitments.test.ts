@@ -501,6 +501,7 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
     panel_judgments: [seatOutcome],
     seats: {
       enforcer: { seat: 'sol62', fam: 'openai', api_model: 'gpt-6.2-sol', max_tokens: 16000, role: 'enforcer' },
+      enforcer2: { seat: 'ergo', fam: 'openrouter', api_model: 'amazon/ergo-1.0', max_tokens: 16000, role: 'enforcer' },
       panel: [],
       alternates: [],
     },
@@ -518,6 +519,20 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
     llm: {
       async call(req: LlmCallRequest): Promise<LlmCallResponse> {
         jeCalls.push(req);
+        if (req.stage.includes('_OVERSIGHT')) {
+          const u = req.messages.map(m => String(m.content || '')).join('\n');
+          const ids = [...new Set([...u.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(O\d+\.\d+)/g)].map(m => m[1]))];
+          return {
+            text: (ids.length ? ids : ['O1.1'])
+              .map(
+                id =>
+                  `OVERSIGHT: ${id} -- APPROVE -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "In the beginning God created" | [L4] "the earth was without form" beside "God created" confirms the override.`,
+              )
+              .join('\n'),
+            prompt_tokens: 100,
+            completion_tokens: 40,
+          };
+        }
         return {
           text: [
             `ENFORCER: ${colId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "In the beginning God created" | [L4] "the earth was without form" beside "God created" defeats narrow dismissal.`,

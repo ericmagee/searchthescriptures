@@ -630,7 +630,11 @@ test('WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, f
   const l4Items = audit.items.filter(it => it.rule === 'K-L4LEN');
   assert.equal(l4Items.length, 1, `Expected 1 K-L4LEN flag on >130c line; got ${JSON.stringify(audit.items)}`);
   assert.equal(l4Items[0].live, true);
-  assert.equal((l4Items[0] as { four_layer_ok?: boolean }).four_layer_ok, true);
+  // Wave AJ v3 (`F3`): K-L4LEN MUST NOT hardcode `four_layer_ok: true` or say "MECHANICAL FORMAT ONLY";
+  // it must instruct the judge to keep [L1]-[L3] and keep trimmed [L4] standing on >=2 shown lower layers.
+  assert.equal((l4Items[0] as { four_layer_ok?: boolean }).four_layer_ok, undefined);
+  assert.equal(/MECHANICAL FORMAT ONLY/i.test(String(l4Items[0].why || '')), false);
+  assert.ok(String(l4Items[0].why || '').includes('with the link from each to the inference'));
 
   const outcome: JudgeSeatOutcome = {
     seat: 'sol',
@@ -676,8 +680,29 @@ test('WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, f
     { kjvMap: KJV_MAP },
   );
   assert.equal(cured.outcome.drv_uncured, 0, `Tightened <=130c K-L4LEN reply must CURE; got ${JSON.stringify(cured.outcome.drv_items)}`);
+  assert.equal((cured.outcome.drv_items[0] as { four_layer_ok?: boolean }).four_layer_ok, true, 'F3: dynamically computed four_layer_ok must be true when >=2 shown lower layers pass E-4L');
   assert.ok(cured.outcome.raw_text.includes(tightL4), 'Cured K-L4LEN must rewrite raw_text in place');
   assert.equal(cured.outcome.raw_text.includes(longL4), false, 'Old >130c [L4] must be replaced in raw_text');
+
+  // Wave AJ v3 (`F3`): K-L4LEN negative control -- when judge's cured line shows FEWER than 2 lower layers
+  // (e.g. ONLY [L1], NO [L3]), dynamic `checkEnforcerFourLayerSubstance` MUST hold it as ordinary E-4L!
+  const oneLayerRaw =
+    'D1 vs C4 (Matthew 1:20): CHALLENGER LINK BROKEN -- POINT: P1 -- GROUND: [L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." | [L4] ' +
+    longL4 +
+    '\nFRAMEWORK VERDICT: HELD';
+  const oneLayerAudit = runDeterministicCureAudit(oneLayerRaw, { rounds: ROUNDS_FIXTURE, kjvMap: KJV_MAP });
+  const oneLayerItems = oneLayerAudit.items.filter(it => it.rule === 'K-L4LEN');
+  assert.equal(oneLayerItems.length, 1);
+  const oneLayerEval = runCureEvaluate(
+    { ...outcome, raw_text: oneLayerRaw, drv_items: oneLayerItems, drv_uncured: 1 },
+    `K-L4LEN (D1 vs C4): CURED -- [L4] ${tightL4}`,
+    { cure_trial_resend: false },
+    ROUNDS_FIXTURE,
+    { kjvMap: KJV_MAP },
+  );
+  assert.equal(oneLayerEval.outcome.drv_uncured, 1, 'F3: K-L4LEN cure with <2 lower layers MUST stay UNCURED (E-4L hold)');
+  assert.equal((oneLayerEval.outcome.drv_items[0] as { four_layer_ok?: boolean }).four_layer_ok, false);
+  assert.match(String(oneLayerEval.outcome.drv_items[0].why || ''), /E-4L/);
 
   // DEF-WAJ-1 regression (a): >1300c collision line (matching real Run 31 judgment_1459_sol.txt where [L4] starts at char 867!)
   const longSolPrefix =
@@ -692,7 +717,16 @@ test('WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, f
     'Matthew 1:20 names the Holy Ghost as origin while Acts 2:30 and Romans 1:3 affirm fleshly Davidic seed from his loins so both passages stand in unresolved tension and neither side eliminates the other without outside harmonization across the quoted record.';
   assert.ok(longSolL4.length > 200);
   const longSolRaw = `${longSolPrefix}${longSolL4}" -- FROM: [L1] Matthew 1:20 | [L3] Acts 2:30\nFRAMEWORK VERDICT: BROKEN`;
-  const longSolAudit = runDeterministicCureAudit(longSolRaw, { rounds: ROUNDS_FIXTURE, kjvMap: KJV_MAP });
+  const longSolRounds = {
+    ...ROUNDS_FIXTURE,
+    CR1:
+      ROUNDS_FIXTURE.CR1 +
+      '\nMatthew 1:20 "' + MATT_1_20_KJV + '"' +
+      '\nActs 2:30 "' + ACTS_2_30_KJV + '"' +
+      '\nRomans 1:3 "' + ROM_1_3_KJV + '"' +
+      '\nLuke 1:35 "' + LUKE_1_35_KJV + '"',
+  };
+  const longSolAudit = runDeterministicCureAudit(longSolRaw, { rounds: longSolRounds, kjvMap: KJV_MAP });
   const longSolL4Items = longSolAudit.items.filter(it => it.rule === 'K-L4LEN');
   assert.equal(longSolL4Items.length, 1);
   assert.ok(String(longSolL4Items[0].line || '').length > 800, 'K-L4LEN item must NOT truncate >600c line before [L4]');
@@ -701,7 +735,7 @@ test('WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, f
     { ...outcome, raw_text: longSolRaw, drv_items: longSolL4Items, drv_uncured: 1 },
     `K-L4LEN (D6 vs C4): CURED -- [L4] ${longSolTight}`,
     { cure_trial_resend: false },
-    ROUNDS_FIXTURE,
+    longSolRounds,
     { kjvMap: KJV_MAP },
   );
   assert.equal(longSolCured.outcome.drv_uncured, 0);
@@ -712,7 +746,8 @@ test('WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, f
   const curlyLongL4 =
     'Matthew 1:20\u2019s conception clause and Luke 1:35\u2019s overshadowing promise both attribute Mary\u2019s child to the Spirit\u2019s power without any human paternal agency anywhere in the cited verses.';
   const curlyRaw =
-    `WHICH HOLDS: DEFENDER -- DECIDES **[L4]**: \u201c${curlyLongL4}\u201d -- FROM: [L1] Matthew 1:20 | [L3] Luke 1:35\nFRAMEWORK VERDICT: HELD`;
+    'WHICH HOLDS: DEFENDER -- [L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." | [L3] Luke 1:35 "The Holy Ghost shall come upon thee" -- ' +
+    `DECIDES **[L4]**: \u201c${curlyLongL4}\u201d -- FROM: [L1] Matthew 1:20 | [L3] Luke 1:35\nFRAMEWORK VERDICT: HELD`;
   const curlyAudit = runDeterministicCureAudit(curlyRaw, { rounds: ROUNDS_FIXTURE, kjvMap: KJV_MAP });
   const curlyItems = curlyAudit.items.filter(it => it.rule === 'K-L4LEN');
   assert.equal(curlyItems.length, 1);
@@ -733,7 +768,7 @@ test('WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, f
 });
 
 test('WAJ-4b (W-AJ-4): stageEnforcers fires single batched warm-cache E-ENF-FORMAT-RETRY for >130c-held Primary Enforcer rows', async () => {
-  const cp = makeBaseCp({ includeEnforcer2: false });
+  const cp = makeBaseCp({ includeEnforcer2: true });
   cp.panel_judgments = [
     {
       seat: 'sol',
@@ -799,6 +834,15 @@ test('WAJ-4b (W-AJ-4): stageEnforcers fires single batched warm-cache E-ENF-FORM
             cost_usd: 0.01,
           };
         }
+        if (req.stage === 'JUDGE_ENFORCER_OVERSIGHT') {
+          return {
+            text: ids.map(id => `OVERSIGHT: ${id} -- APPROVE -- ${VALID_ERGO_APPROVE_WHY}`).join('\n'),
+            finish_reason: 'stop',
+            prompt_tokens: 1000,
+            completion_tokens: 120,
+            cost_usd: 0.005,
+          };
+        }
         throw new Error(`Unexpected stage in WAJ-4b: ${req.stage}`);
       },
     },
@@ -859,17 +903,162 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
   assert.equal(parsedOv.get('O1.1')?.decision, 'VETO');
   assert.equal(parsedOv.get('O2.1')?.decision, 'APPROVE');
 
-  // 1. Clean fallback when enforcer2 is NOT configured
+  // 1. Wave AJ v3 (`F1` + `F2`): FAIL-CLOSED verification across ALL 5 fail-closed cases + positive APPROVE!
+  const sampleOvItem = [
+    {
+      id: 'X1',
+      seat: 'sol',
+      rule: 'K-SU',
+      flagged_line: 'WHICH HOLDS: CHALLENGER',
+      right: 'DOES NOT FOLLOW',
+      why: VALID_SOL62_HARMONIZATION_DISAGREE,
+    },
+  ];
+  // 1a. OVERSIGHT_FAIL_CLOSED_SKIPPED (enforcer2 absent) -> HELD, approvedIds empty!
   const skipRes = await runErgoOversightGate(
     cpNoErgo,
-    [{ id: 'X1', seat: 'sol', rule: 'K-SU', flagged_line: 'WHICH HOLDS: CHALLENGER', right: 'DOES NOT FOLLOW', why: VALID_SOL62_HARMONIZATION_DISAGREE }],
+    sampleOvItem,
     { db: makeMockDb(), llm: { call: async () => { throw new Error('must not call LLM'); } } } as unknown as OrchestratorTransports,
     'panel',
     'PANEL_CURING_GROUND',
   );
-  assert.equal(skipRes.vetoedById.size, 0);
-  assert.equal(skipRes.approvedIds.has('X1'), true);
-  assert.ok(skipRes.logs.some(l => l.rule === 'E-ERGO-OVERSIGHT' && /OVERSIGHT SKIPPED/i.test(String(l.cure_reason || ''))));
+  assert.equal(skipRes.approvedIds.size, 0, 'F2: missing enforcer2 MUST fail closed (approvedIds empty)');
+  assert.equal(skipRes.vetoedById.has('X1'), true);
+  assert.ok(
+    skipRes.logs.some(
+      l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_SKIPPED/.test(String(l.cure_reason || '')),
+    ),
+  );
+
+  // 1b. OVERSIGHT_FAIL_CLOSED_FALLBACK (transport error) -> HELD, approvedIds empty!
+  const fbRes = await runErgoOversightGate(
+    cpWithErgo,
+    sampleOvItem,
+    { db: makeMockDb(), llm: { call: async () => { throw new Error('Bedrock 503'); } } } as unknown as OrchestratorTransports,
+    'panel',
+    'PANEL_CURING_GROUND',
+  );
+  assert.equal(fbRes.approvedIds.size, 0, 'F2: transport error MUST fail closed');
+  assert.equal(fbRes.vetoedById.has('X1'), true);
+  assert.ok(
+    fbRes.logs.some(
+      l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_FALLBACK/.test(String(l.cure_reason || '')),
+    ),
+  );
+
+  // 1c. OVERSIGHT_FAIL_CLOSED_OMITTED (missing reply even after retry) -> HELD, approvedIds empty!
+  let capturedOvPrompt = '';
+  const omitRes = await runErgoOversightGate(
+    cpWithErgo,
+    sampleOvItem,
+    {
+      db: makeMockDb(),
+      llm: {
+        call: async (req: LlmCallRequest) => {
+          if (!capturedOvPrompt) capturedOvPrompt = req.messages[req.messages.length - 1]?.content || '';
+          return { text: 'No matching ID line here.', finish_reason: 'stop', prompt_tokens: 500, completion_tokens: 20, cost_usd: 0.001 };
+        },
+      },
+    } as unknown as OrchestratorTransports,
+    'panel',
+    'PANEL_CURING_GROUND',
+  );
+  assert.equal(omitRes.approvedIds.size, 0, 'F2: omitted reply MUST fail closed');
+  assert.equal(omitRes.vetoedById.has('X1'), true);
+  assert.ok(
+    omitRes.logs.some(
+      l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_OMITTED/.test(String(l.cure_reason || '')),
+    ),
+  );
+  // F1: Verify EXACT Follow the Precepts Vol 1 Ch. 2 book sentences in runErgoOversightGate prompt!
+  assert.ok(
+    capturedOvPrompt.includes('A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference.'),
+    'F1: oversight prompt must carry exact verbatim book Layer 4 test',
+  );
+  assert.ok(
+    capturedOvPrompt.includes('A scope or a reading that the rounds do not state is not an inference.'),
+    'F1: oversight prompt must carry exact verbatim book unstated-scope sentence',
+  );
+  assert.ok(capturedOvPrompt.includes('Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
+  assert.ok(capturedOvPrompt.includes('A tension between two texts is not harmonized; it is held.'));
+  assert.equal(/never harmonize|never push a judge to reconcile/i.test(capturedOvPrompt), false);
+
+  // 1d. OVERSIGHT_FAIL_CLOSED_VETO_FORMAT_FAIL (Ergo VETO fails E-4L after retry) -> HELD, approvedIds empty!
+  const vetoBadRes = await runErgoOversightGate(
+    cpWithErgo,
+    sampleOvItem,
+    {
+      db: makeMockDb(),
+      llm: {
+        call: async () => ({
+          text: `OVERSIGHT: O1.1 -- VETO -- ${OVER_130C_WHY}`,
+          finish_reason: 'stop',
+          prompt_tokens: 500,
+          completion_tokens: 80,
+          cost_usd: 0.001,
+        }),
+      },
+    } as unknown as OrchestratorTransports,
+    'panel',
+    'PANEL_CURING_GROUND',
+  );
+  assert.equal(vetoBadRes.approvedIds.size, 0, 'F2: VETO with failed E-4L MUST fail closed (hold override)');
+  assert.equal(vetoBadRes.vetoedById.has('X1'), true);
+  assert.ok(
+    vetoBadRes.logs.some(
+      l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_VETO_FORMAT_FAIL/.test(String(l.cure_reason || '')),
+    ),
+  );
+
+  // 1e. OVERSIGHT_FAIL_CLOSED_APPROVE_FORMAT_FAIL (Ergo APPROVE fails E-4L after retry) -> HELD, approvedIds empty!
+  const appBadRes = await runErgoOversightGate(
+    cpWithErgo,
+    sampleOvItem,
+    {
+      db: makeMockDb(),
+      llm: {
+        call: async () => ({
+          text: `OVERSIGHT: O1.1 -- APPROVE -- ${OVER_130C_WHY}`,
+          finish_reason: 'stop',
+          prompt_tokens: 500,
+          completion_tokens: 80,
+          cost_usd: 0.001,
+        }),
+      },
+    } as unknown as OrchestratorTransports,
+    'panel',
+    'PANEL_CURING_GROUND',
+  );
+  assert.equal(appBadRes.approvedIds.size, 0, 'F2: APPROVE with failed E-4L MUST fail closed (hold override)');
+  assert.equal(appBadRes.vetoedById.has('X1'), true);
+  assert.ok(
+    appBadRes.logs.some(
+      l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_APPROVE_FORMAT_FAIL/.test(String(l.cure_reason || '')),
+    ),
+  );
+
+  // 1f. Positive control: Ergo APPROVE with valid 4L proof -> approvedIds has X1, vetoedById empty!
+  const appGoodRes = await runErgoOversightGate(
+    cpWithErgo,
+    sampleOvItem,
+    {
+      db: makeMockDb(),
+      llm: {
+        call: async () => ({
+          text: `OVERSIGHT: O1.1 -- APPROVE -- ${VALID_ERGO_APPROVE_WHY}`,
+          finish_reason: 'stop',
+          prompt_tokens: 500,
+          completion_tokens: 80,
+          cost_usd: 0.001,
+        }),
+      },
+    } as unknown as OrchestratorTransports,
+    'panel',
+    'PANEL_CURING_GROUND',
+  );
+  assert.equal(appGoodRes.approvedIds.has('X1'), true, 'F2: valid grounded APPROVE must pass through');
+  assert.equal(appGoodRes.vetoedById.size, 0);
+  assert.ok(appGoodRes.logs.some(l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'APPROVE'));
 
   // 2. Run 31 K-SU cure path (`stagePanelCuring`): sol62 issues harmonization DISAGREE -> Ergo >130c first ->
   //    E-ERGO-OVERSIGHT-RETRY fires once -> Ergo VETO -> judge cure call NEVER fires, BROKEN stands untouched!
@@ -1263,6 +1452,39 @@ test('WAJ-7 (W-AJ-7): stageAcceptPosture runs Enforcer Posture for BOTH sol62 & 
   assert.equal('ergo' in afterAccept.posture_accepted, false, 'ergo must NEVER enter judge posture_accepted');
   assert.equal(afterAccept.enforcer_posture_exchanges?.sol62?.placed, true);
   assert.equal(afterAccept.enforcer_posture_exchanges?.ergo?.placed, true);
+  // Wave AJ v3 (`F4` + `F5`): E-POSTURE RECORD-ONLY logs emitted for BOTH sol62 & ergo; E5 cleaned!
+  assert.equal(/never override or substitute/i.test(ENFORCER_POSTURE_PROMPT), false, 'F5: E5 must drop "never override or substitute"');
+  assert.ok(/equal scrutiny both sides/i.test(ENFORCER_POSTURE_PROMPT), 'F5: E5 must keep "equal scrutiny both sides"');
+  const postureLogs = afterAccept.enforcer_log.filter(l => l.rule === 'E-POSTURE');
+  assert.equal(postureLogs.length, 2, `F4: expected 2 E-POSTURE rows (sol62 + ergo), got ${postureLogs.length}`);
+  assert.ok(postureLogs.every(l => l.cure_status === 'RECORD-ONLY'));
+  assert.deepEqual(postureLogs.map(l => l.seat).sort(), ['ergo', 'sol62']);
+  // Verify FAULT / REFUSE / ERROR outcomes are ALSO recorded in enforcer_log (`F4`)!
+  const cpPostureFault = makeBaseCp({ includeEnforcer2: true });
+  cpPostureFault.stage_cursor = 'ACCEPT_POSTURE';
+  const faultTx = {
+    db: makeMockDb(),
+    llm: {
+      call: async (req: LlmCallRequest) => {
+        if (req.stage.startsWith('ACCEPT_ENFORCER_POSTURE')) {
+          if (req.seat === 'sol62') throw new Error('Simulated timeout');
+          return { text: 'I refuse to accept this enforcer posture.', finish_reason: 'stop', prompt_tokens: 100, completion_tokens: 10, cost_usd: 0.001 };
+        }
+        return {
+          text: Array.from({ length: 17 }, (_, i) => `Commitment ${i + 1}: accepted.`).join('\n') + '\nI ACCEPT THIS POSTURE AND WILL BE HELD TO IT.',
+          finish_reason: 'stop',
+          prompt_tokens: 100,
+          completion_tokens: 50,
+          cost_usd: 0.001,
+        };
+      },
+    },
+  } as unknown as OrchestratorTransports;
+  const afterFault = await stageAcceptPosture(cpPostureFault, faultTx);
+  const faultPostureLogs = afterFault.enforcer_log.filter(l => l.rule === 'E-POSTURE');
+  assert.equal(faultPostureLogs.length, 2, 'F4: ERROR and REFUSE posture outcomes must also log E-POSTURE rows');
+  assert.ok(faultPostureLogs.some(l => l.seat === 'sol62' && l.cure_status === 'RECORD-ONLY' && /status=ERROR/.test(String(l.cure_reason || ''))));
+  assert.ok(faultPostureLogs.some(l => l.seat === 'ergo' && l.cure_status === 'RECORD-ONLY' && /status=REFUSE/.test(String(l.cure_reason || ''))));
 
   // Cache-stable injection: messages[0] stays system, messages[1..2] hold accepted Enforcer Posture turns, messages[3] holds user task
   const injected = injectEnforcerPostureTurns(
@@ -1355,11 +1577,34 @@ test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and 
   const L4_NOT_L1 = 'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.';
   const HOLD_TENSION = 'A tension between two texts is not harmonized; it is held';
 
-  // 1. Verify ENFORCER_FOUR_LAYER_CORE, JUDGE_ENFORCER_JAGR update, and ALL Enforcer + Judge prompt surfaces
+  // 1. Verify ENFORCER_FOUR_LAYER_CORE, verbatim book sentences (`F6`), and ZERO revamped clauses across ALL runtime TS files!
+  const BOOK_L4_TWO_LAYERS =
+    'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference.';
   assert.ok(ENFORCER_FOUR_LAYER_CORE.includes(L4_NOT_L1));
-  assert.ok(ENFORCER_FOUR_LAYER_CORE.includes(HOLD_TENSION));
+  assert.ok(ENFORCER_FOUR_LAYER_CORE.includes(BOOK_L4_TWO_LAYERS));
+  assert.ok(ENFORCER_FOUR_LAYER_CORE.includes('A tension between two texts is not harmonized; it is held.'));
   assert.equal(JUDGE_ENFORCER_JAGR.includes('not your posture'), false, 'Stale "not your posture" must be removed from JUDGE_ENFORCER_JAGR');
   assert.ok(JUDGE_ENFORCER_JAGR.includes('your own accepted Enforcer Posture above binds you'));
+
+  // F6 global runtime scan: ZERO "never harmonize", ZERO "never push a judge to reconcile or soften",
+  // ZERO "supported by the lower layers" across the entire runtime TS engine!
+  const engineRootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const bannedF6Hits: string[] = [];
+  const walkRuntime = (dir: string) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        if (ent.name !== 'tests') walkRuntime(full);
+      } else if (ent.name.endsWith('.ts')) {
+        const src = fs.readFileSync(full, 'utf8');
+        if (/never\s+harmonize/i.test(src)) bannedF6Hits.push(`never harmonize: ${path.relative(engineRootDir, full)}`);
+        if (/never\s+push\s+a\s+judge\s+to\s+reconcile/i.test(src)) bannedF6Hits.push(`never push a judge: ${path.relative(engineRootDir, full)}`);
+        if (/supported\s+by\s+the\s+lower\s+layers/i.test(src)) bannedF6Hits.push(`supported by lower layers: ${path.relative(engineRootDir, full)}`);
+      }
+    }
+  };
+  walkRuntime(engineRootDir);
+  assert.deepEqual(bannedF6Hits, [], `F6: banned revamped clauses found in runtime TS: ${JSON.stringify(bannedF6Hits)}`);
 
   const mdgMsgs = injectEnforcerFourLayerCoreIntoMessages(
     buildMidDebateGrantsMessages({ phase: 'R2', topic: 'Test', rounds: ROUNDS_FIXTURE }),
@@ -1529,6 +1774,12 @@ test('WAJ-9 (W-AJ-9 / WALL-15628 #3): Quoted "a labeled [L4] reading" in Sol S5 
   assert.equal(isInlineProseL4Mention('DR3 calls the retained extension \u201ca labeled ', ' reading\u201d'), true);
   assert.equal(isInlineProseL4Mention('quoting DR3 "a labeled ', ' reading"'), true);
   assert.equal(isInlineProseL4Mention('Luke 1:35 "the power of the Highest shall overshadow thee" ', ' C3 joins'), false);
+  // Wave AJ v3 (`F7`): structural [L4] placed after "as", "the", "of" MUST NOT be misread as prose!
+  assert.equal(isInlineProseL4Mention('[L3] Luke 1:35 read as ', ' The Holy Ghost shall overshadow Mary.'), false);
+  const readAsParsed = parseFourLayerWhy(
+    '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." | [L3] Luke 1:35 "The Holy Ghost shall come upon thee" read as [L4] The Holy Ghost is the stated origin of conception.',
+  );
+  assert.equal(readAsParsed.l4, 'The Holy Ghost is the stated origin of conception.');
 
   const parsed = parseFourLayerWhy(combined);
   assert.equal(

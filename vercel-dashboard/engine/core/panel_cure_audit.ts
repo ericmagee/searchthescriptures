@@ -1295,11 +1295,12 @@ export function runDeterministicCureAudit(
   // K-G3 on answered-witness collisions omitted (live Panel Payloads handles answered-witness
   // breaks via K-G4 only; avoids duplicate K-G3 + K-G4 on the same collision line -- P2-S3-2).
 
-  // Wave AJ (`W-AJ-4`, Operator directive): mechanical full-pipeline 130-char `[L4]` enforcement
-  // on initial judgments (`PANEL_JUDGING`, `PANEL_RESERVE_SUB`, `ALT_JUDGE`). Scans EVERY non-audit
-  // line for `[L4]` / `DECIDES [L4]:` spans exceeding `L4_MAX_CHARS = 130` (after stripping trailing
-  // meta footnotes via `stripL4TrailingMetaForLength`) and emits a LIVE `K-L4LEN` mechanical trim item
-  // (`four_layer_ok: true` because it demands ONLY length tightening, never a substantive ruling change).
+  // Wave AJ (`W-AJ-4`) + Wave AJ v3 (`F3`): full-pipeline 130-char `[L4]` enforcement
+  // on initial judgments (`PANEL_JUDGING`, `PANEL_RESERVE_SUB`, `ALT_JUDGE`) INSIDE the layers ruling.
+  // Scans EVERY non-audit line for `[L4]` / `DECIDES [L4]:` spans exceeding `L4_MAX_CHARS = 130`
+  // (after stripping trailing meta footnotes via `stripL4TrailingMetaForLength`). Does NOT hardcode
+  // `four_layer_ok: true` -- `K-L4LEN` flows through normal Enforcer grounding and `runCureEvaluate`
+  // computes `four_layer_ok` dynamically via `checkEnforcerFourLayerSubstance` on the cured line.
   let l4LenSeq = 0;
   for (const line of lines) {
     const clean = line.replace(/[*_`]+/g, '').trim();
@@ -1324,8 +1325,7 @@ export function runDeterministicCureAudit(
         link: label,
         ...(pairM ? { pair: pairM[1].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase().replace(' VS ', ' vs ') } : {}),
         line: line.length <= 4000 ? line : line.slice(0, 4000),
-        why: `MECHANICAL FORMAT ONLY (K-L4LEN): [L4] inference is ${offending.measured.length} chars (> ${L4_MAX_CHARS} chars MAX). Keep your substantive ruling and [L1]-[L3] footing unchanged; tighten ONLY the [L4] inference sentence to <= ${L4_MAX_CHARS} characters.`,
-        four_layer_ok: true,
+        why: `K-L4LEN: [L4] inference is ${offending.measured.length} chars (> ${L4_MAX_CHARS} chars MAX). Keep your own [L1]-[L3] footing and trim ONLY [L4] to <= ${L4_MAX_CHARS} characters while keeping the trimmed [L4] standing on at least two shown lower layers, with the link from each to the inference.`,
       },
       `[AUDIT v50: DEBATE RULE VIOLATION (K-L4LEN) -- ${label} is ${offending.measured.length} chars (> ${L4_MAX_CHARS})]`,
     );

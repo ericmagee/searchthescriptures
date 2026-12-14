@@ -592,31 +592,43 @@ export function runCureEvaluate(
               ? kChangeM[1].trim()
               : strippedPrefix;
         const isRetraction = /^\s*(?:RETRACTED|WITHDRAWN)\b/i.test(candLine);
-        const isMechanicalL4TrimOnly =
-          String(it.rule || '').toUpperCase() === 'K-L4LEN' &&
-          !isSubstantiveJudgeRewriteLine(candLine);
+        const isKL4Len = String(it.rule || '').toUpperCase() === 'K-L4LEN';
         const isSubstantiveCure =
           !isRetraction &&
-          !isMechanicalL4TrimOnly &&
-          (isSubstantiveJudgeRewriteLine(candLine) ||
+          (isKL4Len ||
+            isSubstantiveJudgeRewriteLine(candLine) ||
             (String(it.rule || '').toUpperCase() === 'K-S3' && /\bTOUCHES\s+NO\s+LINK\b/i.test(effectiveResp)));
+        let computedFourLayerOk: boolean | undefined;
         if (isSubstantiveCure) {
           // Wave AJ (`W-AJ-2`, Run 31 `grok K-F id=85457`): never let `embeddedPayloadM` (or
           // `changeM`/`kChangeM`) slice off a valid `[L1]..[L4]` proof block placed before a
           // trailing `D<n> vs C<m>: <GRADE>` summary line within the same matched cure item.
           const countLayerTags = (s: string): number =>
             (['[L1]', '[L2]', '[L3]', '[L4]'] as const).filter(t => s.toUpperCase().includes(t)).length;
-          const e4lSubject =
+          let e4lSubject =
             countLayerTags(effectiveResp) > countLayerTags(candLine)
               ? embeddedPayloadM && typeof embeddedPayloadM.index === 'number' && embeddedPayloadM.index > 0
                 ? effectiveResp.slice(0, embeddedPayloadM.index).trim()
                 : effectiveResp
               : candLine;
+          // Wave AJ v3 (`F3`): K-L4LEN runs inside the layers ruling. When the judge keeps its own
+          // `[L1]`-`[L3]` and sends only the trimmed `[L4]` in its reply, combine the original line's
+          // `[L1]`-`[L3]` footing with the judge's trimmed `[L4]` and validate dynamically via
+          // `checkEnforcerFourLayerSubstance` (if <2 lower layers or E-4L fails, hold as ordinary E-4L!).
+          if (isKL4Len && !/\[L1\]/i.test(e4lSubject)) {
+            const origLine = String(it.line || '').trim();
+            if (origLine) {
+              const merged = applyCureReplyEdits(origLine, effectiveResp, [
+                { ...it, status: 'CURED', response_line: effectiveResp },
+              ]);
+              e4lSubject = merged.applied_count > 0 ? merged.text : `${origLine} | ${effectiveResp}`;
+            }
+          }
           const fl =
             opts?.kjvMap && cureRoundsText
               ? checkEnforcerFourLayerSubstance(
                   e4lSubject,
-                  'E-LAY',
+                  isKL4Len ? 'K-L4LEN' : 'E-LAY',
                   cureRoundsText,
                   opts.kjvMap,
                   { verdict: 'DISAGREE', flaggedLine: String(it.line || '') },
@@ -625,6 +637,7 @@ export function runCureEvaluate(
                   ok: false,
                   reason: 'ENFORCER HELD (E-4L): kjvMap or roundsText absent (fail-closed)',
                 };
+          computedFourLayerOk = fl.ok;
           if (!fl.ok) {
             if (status === 'CURED') {
               status = 'UNCURED';
@@ -634,6 +647,15 @@ export function runCureEvaluate(
             e4lMatchedRawLine = effectiveResp;
           }
         }
+        return {
+          ...it,
+          status,
+          why,
+          response_line: respLine,
+          silent: !reply.trim(),
+          ...(computedFourLayerOk !== undefined ? { four_layer_ok: computedFourLayerOk } : {}),
+          ...(rejectedByE4l ? { e4l_rejected: true, e4l_matched_line: e4lMatchedRawLine } : {}),
+        };
       }
     }
     return {

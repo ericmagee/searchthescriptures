@@ -690,6 +690,17 @@ async function runTests(): Promise<void> {
               completion_tokens: 20,
             };
           }
+          if (req.stage.includes('_OVERSIGHT')) {
+            const u = req.messages.map(m => String(m.content || '')).join('\n');
+            const ids = [...new Set([...u.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(O\d+\.\d+)/g)].map(m => m[1]))];
+            return {
+              text: (ids.length ? ids : ['O1.1'])
+                .map(id => `OVERSIGHT: ${id} -- APPROVE -- ${WL_FOUR_LAYER_WHY}`)
+                .join('\n'),
+              prompt_tokens: 50,
+              completion_tokens: 20,
+            };
+          }
           if (req.stage === 'PANEL_GATE') {
             return {
               text: `GATE: G1 || CHANGE TO: RESULT: UNDERDETERMINED -- Corrected to UNDERDETERMINED -- ${WL_FOUR_LAYER_WHY} || Fixed deciding line.`,
@@ -1058,6 +1069,13 @@ async function runTests(): Promise<void> {
           if (req.stage === 'PANEL_REREAD') {
             return {
               text: `ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${WL_FOUR_LAYER_WHY}`,
+              prompt_tokens: 50,
+              completion_tokens: 20,
+            };
+          }
+          if (req.stage.includes('_OVERSIGHT')) {
+            return {
+              text: `OVERSIGHT: O1.1 -- APPROVE -- ${WL_FOUR_LAYER_WHY}`,
               prompt_tokens: 50,
               completion_tokens: 20,
             };

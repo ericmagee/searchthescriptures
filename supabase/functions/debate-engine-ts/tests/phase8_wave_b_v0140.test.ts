@@ -1048,6 +1048,17 @@ async function main(): Promise<void> {
     const trFailAll = makeMockTransports({
       llm: {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
+          if (req.stage.includes('_OVERSIGHT')) {
+            return {
+              text: 'OVERSIGHT: O1.1 -- APPROVE -- [L1] Isaiah 28:10 "precept must be upon precept" | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] "precept upon precept" and "I change not" confirm Gate review on this line.',
+              raw: {},
+              prompt_tokens: 50,
+              completion_tokens: 20,
+              cost_usd: 0.0005,
+              finish_reason: 'stop',
+              model: req.model,
+            };
+          }
           if (req.stage.includes('GATE_GROUND')) {
             return {
               text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Isaiah 28:10 "precept must be upon precept" | [L3] Malachi 3:6 "For I am the LORD, I change not" | [L4] "precept upon precept" and "I change not" require Gate review on this line.',
@@ -1080,6 +1091,7 @@ async function main(): Promise<void> {
         makeOutcome({ seat: 'chatgpt', removed: false }),
       ],
     });
+    cpAltBase.seats.enforcer2 = makeSeat('grok', 'xai', 'grok-4.7', 'xai');
     const acc1 = await stageAltAccept(cpAltBase, trFailAll, 1);
     const jFail = await stageAltJudge(acc1, trFailAll);
     const outJ = jFail.active_alt_pass?.outcomes?.[0];
