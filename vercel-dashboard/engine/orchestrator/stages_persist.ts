@@ -460,14 +460,14 @@ export function formatDebateMarkdown(
       '# TRUTH App Debate (RUN INCOMPLETE)',
       `> **RUN INCOMPLETE:** ${cp.error || 'unknown failure'} (stage: ${cp.stage_cursor})`,
       `**Run Token:** ${cp.run_token}\n**Date:** ${date}\n**Topic:** ${cp.request?.topic || 'untitled'}\n**Defender:** ${D} (${cp.request?.defender?.profile || 'unknown'})\n**Challenger:** ${C} (${cp.request?.challenger?.profile || 'unknown'})`,
-      `## Round 1 - Defender\n${r.CR1 ? demoteHeadings(r.CR1) : '(not produced)'}`,
-      `## Round 1 - Challenger\n${r.DR1 ? demoteHeadings(r.DR1) : '(not produced)'}`,
-      `## Round 2 - Defender\n${r.CR2 ? demoteHeadings(r.CR2) : '(not produced)'}`,
-      `## Round 2 - Challenger\n${r.DR2 ? demoteHeadings(r.DR2) : '(not produced)'}`,
-      `## Round 3 - Defender\n${r.CR3 ? demoteHeadings(r.CR3) : '(not produced)'}`,
-      `## Round 3 - Challenger\n${r.DR3 ? demoteHeadings(r.DR3) : '(not produced)'}`,
-      `## Round 4 - Defender\n${r.CR4 ? demoteHeadings(r.CR4) : '(not produced)'}`,
-      `## Round 4 - Challenger\n${r.DR4 ? demoteHeadings(r.DR4) : '(not produced)'}`,
+      `## Constructive - Defender [CR1]\n${r.CR1 ? demoteHeadings(r.CR1) : '(not produced)'}`,
+      `## Constructive - Challenger [DR1]\n${r.DR1 ? demoteHeadings(r.DR1) : '(not produced)'}`,
+      `## Rebuttal - Defender [CR2]\n${r.CR2 ? demoteHeadings(r.CR2) : '(not produced)'}`,
+      `## Rebuttal - Challenger [DR2]\n${r.DR2 ? demoteHeadings(r.DR2) : '(not produced)'}`,
+      `## Link Examination - Defender [CR3]\n${r.CR3 ? demoteHeadings(r.CR3) : '(not produced)'}`,
+      `## Link Examination - Challenger [DR3]\n${r.DR3 ? demoteHeadings(r.DR3) : '(not produced)'}`,
+      `## Closing Statement - Defender [CR4]\n${r.CR4 ? demoteHeadings(r.CR4) : '(not produced)'}`,
+      `## Closing Statement - Challenger [DR4]\n${r.DR4 ? demoteHeadings(r.DR4) : '(not produced)'}`,
       `## Synthesis\n${cp.synthesis ? demoteHeadings(cp.synthesis) : '(not produced)'}`,
       singleJudgeSec,
       partialJudgeSec,
@@ -486,8 +486,28 @@ export function formatDebateMarkdown(
   ];
   const seated = allJudgments.filter(j => !j.removed);
   const removed = allJudgments.filter(j => j.removed);
-  const outcome = cp.panel_meta?.derived_outcome?.outcome || cp.score_result?.outcome || 'NO VERDICT';
-  const panelVerdict = cp.panel_meta?.derived_outcome?.panel_verdict || cp.score_result?.panel_verdict || 'NO VERDICT';
+  const forfeitRec = cp.mid_debate_forfeit || null;
+  const outcome =
+    forfeitRec?.outcome || cp.panel_meta?.derived_outcome?.outcome || cp.score_result?.outcome || 'NO VERDICT';
+  const panelVerdict =
+    forfeitRec?.framework_verdict ||
+    cp.panel_meta?.derived_outcome?.panel_verdict ||
+    cp.score_result?.panel_verdict ||
+    'NO VERDICT';
+  const forfeitSec = forfeitRec
+    ? [
+        '## Whole-Debate Forfeit (Conceded Ground)',
+        `**Offending Side(s):** ${forfeitRec.offending_sides.join(', ')} | **Stage:** ${forfeitRec.stage} | **Verdict:** ${forfeitRec.framework_verdict} | **Outcome:** ${forfeitRec.outcome} | **Split:** ${forfeitRec.panel_split}`,
+        ...forfeitRec.findings.map(
+          (f, idx) =>
+            `### Finding ${idx + 1} (${f.side})\n` +
+            `- **Prior Withdrawal/Concession [${f.prior_round}]:** "${f.prior_concession_quote}"\n` +
+            `- **Later Affirmative Reliance [${f.later_round}]:** "${f.later_reliance_quote}"\n` +
+            `- **Primary Enforcer (${f.enforcer_seat}):** ${f.enforcer_why}\n` +
+            `- **Oversight Enforcer (${f.oversight_seat}):** ${f.oversight_why}`,
+        ),
+      ].join('\n\n')
+    : '';
 
   // 1. Header
   const headerLines = [
@@ -591,20 +611,20 @@ export function formatDebateMarkdown(
     '## How to read this debate',
     'Isaiah 28:10 KJV: "For precept must be upon precept, precept upon precept; line upon line, line upon line; here a little, and there a little."',
     'Layers: [L1] KJV text, [L2] Hebrew/Greek original word and lexicon gloss, [L3] cross-reference scripture, [L4] inference resting on at least two lower layers.',
-    'Standings follow conceded link count c: c=0 SELF-SUPPORTED, c=1..2 PROP-DEPENDENT, c>=3 COLLAPSED.',
+    'Standings follow conceded link count c (two-strike collapse): c=0 SELF-SUPPORTED, c=1 (with L>=2) PROP-DEPENDENT, c>=2 (or c>=L) COLLAPSED.',
   ].join('\n\n');
 
-  // 8. Rounds 1..4
+  // 8. Debate Speeches (Constructive, Rebuttal, Link Examination, Closing Statement)
   const r = cp.rounds;
   const roundsSec = [
-    `## Round 1 - Defender\n\n${demoteHeadings(r.CR1 || '(no text)')}`,
-    `## Round 1 - Challenger\n\n${demoteHeadings(r.DR1 || '(no text)')}`,
-    `## Round 2 - Defender\n\n${demoteHeadings(r.CR2 || '(no text)')}`,
-    `## Round 2 - Challenger\n\n${demoteHeadings(r.DR2 || '(no text)')}`,
-    `## Round 3 - Defender\n\n${demoteHeadings(r.CR3 || '(no text)')}`,
-    `## Round 3 - Challenger\n\n${demoteHeadings(r.DR3 || '(no text)')}`,
-    `## Round 4 - Defender\n\n${demoteHeadings(r.CR4 || '(no text)')}`,
-    `## Round 4 - Challenger\n\n${demoteHeadings(r.DR4 || '(no text)')}`,
+    `## Constructive - Defender [CR1]\n\n${demoteHeadings(r.CR1 || '(no text)')}`,
+    `## Constructive - Challenger [DR1]\n\n${demoteHeadings(r.DR1 || '(no text)')}`,
+    `## Rebuttal - Defender [CR2]\n\n${demoteHeadings(r.CR2 || '(no text)')}`,
+    `## Rebuttal - Challenger [DR2]\n\n${demoteHeadings(r.DR2 || '(no text)')}`,
+    `## Link Examination - Defender [CR3]\n\n${demoteHeadings(r.CR3 || '(no text)')}`,
+    `## Link Examination - Challenger [DR3]\n\n${demoteHeadings(r.DR3 || '(no text)')}`,
+    `## Closing Statement - Defender [CR4]\n\n${demoteHeadings(r.CR4 || '(no text)')}`,
+    `## Closing Statement - Challenger [DR4]\n\n${demoteHeadings(r.DR4 || '(no text)')}`,
   ].join('\n\n');
 
   // 9. Synthesis
@@ -646,7 +666,7 @@ export function formatDebateMarkdown(
       String(j.framework_verdict || '').toUpperCase() === 'HELD' &&
       Number(j.conceded_links || 0) === 0 &&
       Number(j.challenger_conceded_links || 0) === 0
-        ? '\n\n*Unbroken-chain tie rule (Wave M / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and WHICH HOLDS: DEFENDER resolves to DEFENDER WINS (pure ROUND TALLY records 0-0 / all SPLIT; draft EXCLUSIVITY BAR overrides to UNDERDETERMINED when applicable).*'
+        ? '\n\n*Unbroken-chain tie rule (Wave M / Commitment 8): both sides have 0 conceded links and 0 broken links; a HELD seat with KEYSTONE: STANDS and WHICH HOLDS: DEFENDER resolves to DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT; draft EXCLUSIVITY BAR overrides to UNDERDETERMINED when applicable).*'
         : '';
     return (
       cleaned +
@@ -782,6 +802,7 @@ export function formatDebateMarkdown(
     titleLine,
     `## Result\n\n${resultRows}`,
     metaBody,
+    forfeitSec,
     citationSec,
     drvSec,
     altSec,
@@ -1131,6 +1152,17 @@ export function buildRecordDebateRowBody(cp: DebateCheckpoint, salvage: boolean,
     cache_write_tokens: tokens.p_cache_write ?? 0,
     cache_read_tokens: tokens.p_cache_read ?? 0,
   };
+  if (!salvage && cp.mid_debate_forfeit) {
+    const mf = cp.mid_debate_forfeit;
+    body.framework_verdict = mf.framework_verdict;
+    body.outcome = mf.outcome;
+    body.panel_split = mf.panel_split;
+    body.panel_expected = null;
+    body.panel_verdict = null;
+    body.panel_fingerprint = null;
+    const fNote = `W-AL-1 WHOLE-DEBATE FORFEIT (${mf.stage}): ${mf.offending_sides.join('+')} -> ${mf.framework_verdict} / ${mf.outcome} (${mf.panel_split})`;
+    body.review_notes = body.review_notes ? `${String(body.review_notes)}\n${fNote}` : fNote;
+  }
   if (!salvage && cp.request.queue_id) {
     body.queue_id = cp.request.queue_id;
   }
@@ -1609,7 +1641,19 @@ export async function stagePersistAndDrive(
     panel_split?: string;
     judged_by?: string[];
   };
-  if (seated.length === 0) {
+  if (seated.length === 0 && cp.mid_debate_forfeit) {
+    // Wave AL (`W-AL-1`): Mid-debate conceded-ground forfeit short-circuited before Panel Judging.
+    // `record_debate_row` already persisted exact DB-safe forfeit vocabulary (`framework_verdict`,
+    // `outcome`, `panel_split`, `panel_expected=null`, `panel_verdict=null`, `panel_fingerprint=null`).
+    // Skip `derive_debate_outcome` and `markGradingFailed` cleanly.
+    derived = {
+      panel_verdict: cp.mid_debate_forfeit.framework_verdict,
+      outcome: cp.mid_debate_forfeit.outcome,
+      written: true,
+      panel_split: cp.mid_debate_forfeit.panel_split,
+      judged_by: [],
+    };
+  } else if (seated.length === 0) {
     const rawDerived = (await transports.db.deriveDebateOutcome({
       p_debate_id: debateId,
     })) as typeof derived | null;

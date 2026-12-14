@@ -291,6 +291,29 @@ export interface PendingSendbackSeatResult {
   sb_output_tokens?: number | null;
 }
 
+export interface MidDebateForfeitFinding {
+  side: 'DEFENDER' | 'CHALLENGER';
+  stage: string;
+  prior_round: string;
+  prior_concession_quote: string;
+  later_round: string;
+  later_reliance_quote: string;
+  enforcer_seat: string;
+  enforcer_why: string;
+  oversight_seat: string;
+  oversight_why: string;
+}
+
+export interface MidDebateForfeitRecord {
+  offending_sides: Array<'DEFENDER' | 'CHALLENGER'>;
+  stage: string;
+  framework_verdict: 'BROKEN' | 'HELD' | 'PARTIAL';
+  outcome: 'CHALLENGER PREVAILS' | 'DEFENDER PREVAILS' | 'UNDERDETERMINED';
+  panel_split: 'FORFEIT (CONCEDED GROUND)' | 'FORFEIT (BOTH SIDES)';
+  findings: MidDebateForfeitFinding[];
+  at: string;
+}
+
 export interface JudgeSeatOutcome {
   seat: string;
   pool_seat?: string;
@@ -550,6 +573,8 @@ export interface DebateCheckpoint {
   drive_config?: { folder_id: string; enabled?: boolean } | null;
   drive_file_id: string | null;
   drive_file_name: string | null;
+  /** Wave AL (`W-AL-1`): confirmed live mid-debate conceded-ground forfeit record (short-circuits to PERSIST_AND_DRIVE). */
+  mid_debate_forfeit?: MidDebateForfeitRecord | null;
   salvage_written: boolean;
   done: boolean;
   error: string | null;

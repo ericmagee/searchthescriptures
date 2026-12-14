@@ -680,6 +680,150 @@ export function b7Scan(T: string, R?: DebateRoundsMap | null): B7ScanHit[] {
   return out;
 }
 
+export interface AnswerCheckContradictionHit {
+  key: string;
+  verse: string;
+  round: string;
+  means: string;
+  answer: string;
+  adverse_grades: Array<'MISSES' | 'FAILS'>;
+  meets_lines: string[];
+  adverse_lines: string[];
+  lines: string[];
+  why: string;
+}
+
+function normAcField(s: unknown): string {
+  return String(s == null ? '' : s)
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201c\u201d"'`*_]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function extractAcMeansAndAnswer(line: string): { means: string; answer: string } {
+  const s = String(line || '');
+  const meansM = s.match(
+    /\bMEANS\s*:\s*(?:["\u201c]([\s\S]*?)["\u201d]|([\s\S]*?))(?=\s*(?:--|\u2014|\u2013)\s*ANSWER\s*:)/i,
+  );
+  const rawMeans = (meansM ? meansM[1] ?? meansM[2] ?? '' : '').trim();
+
+  const ansNoneM = s.match(
+    /\bANSWER\s*:\s*NONE\b(?=\s*(?:--|\u2014|\u2013)\s*(?:MEETS|MISSES|FAILS)\b)/i,
+  );
+  let rawAnswer = '';
+  if (ansNoneM) {
+    rawAnswer = 'NONE';
+  } else {
+    const ansM = s.match(
+      /\bANSWER\s*:\s*(?:["\u201c]([\s\S]*?)["\u201d]|([\s\S]*?))(?=\s*(?:--|\u2014|\u2013)\s*(?:MEETS|MISSES|FAILS)\b)/i,
+    );
+    rawAnswer = (ansM ? ansM[1] ?? ansM[2] ?? '' : '').trim();
+  }
+  return { means: rawMeans, answer: rawAnswer };
+}
+
+/**
+ * Wave AL (`W-AL-4` / `B6` / `E-ACCON`, `R4`): deterministic detector flagging when ONE judge
+ * grades the exact same witness tuple `(verse, roundTag, normalizedMeans, normalizedAnswer)`
+ * BOTH `MEETS` and `MISSES`/`FAILS` across `ANSWER CHECK:` lines within the same judgment.
+ * Skips `[AUDIT ... SUPERSEDED LINE ...]` and `ORIGINAL:` lines; zero false positives on
+ * different round tags, different `MEANS` quotes, different `ANSWER` quotes, or matching grades.
+ */
+export function scanAnswerCheckContradictions(rawText: unknown): AnswerCheckContradictionHit[] {
+  const unwrapped = krulText(rawText).T;
+  const ls = String(unwrapped || '')
+    .split('\n')
+    .map(l0 => l0.replace(/^[\s*\u2022\-]+/, '').replace(/[*_`]+/g, '').trim())
+    .filter(
+      l =>
+        Boolean(l) &&
+        !/^\[(?:AUDIT|EXTRACTOR)\b/i.test(l) &&
+        !/\bSUPERSEDED\s+LINE\b/i.test(l) &&
+        !/^ORIGINAL\s*:/i.test(l),
+    );
+
+  const buckets = new Map<
+    string,
+    {
+      verseUpper: string;
+      round: string;
+      means: string;
+      answer: string;
+      meetsLines: string[];
+      adverseLines: string[];
+      adverseGrades: Set<'MISSES' | 'FAILS'>;
+    }
+  >();
+
+  for (const line of ls) {
+    const hm = line.match(
+      /^ANSWER\s+CHECK\s*:\s*(.+?)\s*(?:--|\u2014|\u2013)\s*\[\s*((?:CR|DR)[1-4])\s*\]/i,
+    );
+    if (!hm) continue;
+    const roundTag = hm[2].toUpperCase();
+    const parsed = b7ParseAc(line);
+    const grade =
+      parsed?.g ||
+      [...line.matchAll(/(?:--|\u2014|\u2013)\s*(MEETS|MISSES|FAILS)\b(?!\s*:)/gi)]
+        .map(m => m[1].toUpperCase())
+        .pop() ||
+      null;
+    if (grade !== 'MEETS' && grade !== 'MISSES' && grade !== 'FAILS') continue;
+
+    const { means, answer } = extractAcMeansAndAnswer(line);
+    const normMeans = normAcField(means);
+    const normAnswer = normAcField(answer);
+    if (!normMeans || !normAnswer) continue;
+
+    const refs = [...b7Refs(hm[1])];
+    const refKeys = refs.length > 0 ? refs : [hm[1].replace(/\s+/g, ' ').trim().toLowerCase()];
+    for (const rk of refKeys) {
+      if (!rk) continue;
+      const key = `${rk}|${roundTag}|${normMeans}|${normAnswer}`;
+      let b = buckets.get(key);
+      if (!b) {
+        b = {
+          verseUpper: rk.toUpperCase(),
+          round: roundTag,
+          means,
+          answer,
+          meetsLines: [],
+          adverseLines: [],
+          adverseGrades: new Set(),
+        };
+        buckets.set(key, b);
+      }
+      if (grade === 'MEETS') {
+        if (!b.meetsLines.includes(line)) b.meetsLines.push(line);
+      } else {
+        b.adverseGrades.add(grade);
+        if (!b.adverseLines.includes(line)) b.adverseLines.push(line);
+      }
+    }
+  }
+
+  const hits: AnswerCheckContradictionHit[] = [];
+  for (const b of buckets.values()) {
+    if (b.meetsLines.length > 0 && b.adverseLines.length > 0) {
+      const adv = [...b.adverseGrades].sort();
+      hits.push({
+        key: `E-ACCON|${b.verseUpper}|${b.round}|${normAcField(b.means).slice(0, 48)}`,
+        verse: b.verseUpper,
+        round: b.round,
+        means: b.means,
+        answer: b.answer,
+        adverse_grades: adv,
+        meets_lines: b.meetsLines,
+        adverse_lines: b.adverseLines,
+        lines: [...b.meetsLines, ...b.adverseLines],
+        why: `Contradictory ANSWER CHECK on ${b.verseUpper} [${b.round}]: identical witness, MEANS, and ANSWER graded BOTH MEETS and ${adv.join('/')} within one judgment (E-ACCON). Reconcile with CHANGE TO: ANSWER CHECK: ${b.verseUpper} -- [${b.round}] ...`,
+      });
+    }
+  }
+  return hits;
+}
+
 /**
  * Rev 18 OBJ-18D (LIB[2508]): diff T0 -> T1 to raise ONLY newly introduced E-B7
  * self-contradictions for Gate / Late Gate routing.
@@ -921,6 +1065,7 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-GLS': 'TRIAL',
   'K-TALLY': 'LIVE',
   'K-L4LEN': 'LIVE',
+  'E-ACCON': 'LIVE',
   'K-CNT': 'TRIAL',
 };
 
@@ -982,7 +1127,11 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
             beforeTag,
           );
         if (!isTrailingTagListOrProse) {
-          const delimRe = /(?:\[L[1-4]\]|\r?\n|\||(?:--|\u2014|\u2013)|;|:\s+)/gi;
+          // Wave AL (`W-AL-4` / `N1`): match ONLY known segment-start field labels before `: ` so
+          // an arbitrary mid-sentence colon (`"... two points: first ..."`) inside a trailing `[L4].`
+          // sentence never truncates or undercounts its true length.
+          const delimRe =
+            /(?:\[L[1-4]\]|\r?\n|\||(?:--|\u2014|\u2013)|;|(?:GROUND|DECIDES(?:\s*\[L4\])?|RULING|ANSWER|MEANS|STEP|FROM|WHY\s+IT\s+FAILS|POINT|CLAUSE|RESULT|KEYSTONE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CONCEDED\s+LINKS|CHALLENGER\s+CONCEDED\s+LINKS|RESTS\s+ON|AT\s+ISSUE|WHICH\s+HOLDS)\s*:\s+)/gi;
           let segStart = 0;
           let dm: RegExpExecArray | null;
           while ((dm = delimRe.exec(beforeTag)) !== null) {
@@ -2248,7 +2397,7 @@ export function parseRoundTally(rawText: unknown): ParsedRoundTally {
     if (!clean) continue;
     if (/^\[AUDIT\b/i.test(clean)) continue;
 
-    if (/^#*\s*ROUND\s+TALLY\b/i.test(clean)) {
+    if (/^#*\s*(?:ROUND|LINK)\s+TALLY\b/i.test(clean)) {
       hasTallyHeader = true;
       inTallyBlock = true;
       continue;
@@ -2601,7 +2750,7 @@ export function isPureTallyLine(rawLine: unknown): boolean {
     .trim();
   if (!cl) return false;
   return (
-    /^#*\s*ROUND\s+TALLY\b/i.test(cl) ||
+    /^#*\s*(?:ROUND|LINK)\s+TALLY\b/i.test(cl) ||
     /^P\d+\s*(?:\(\s*D\d+\s+vs\.?\s+C\d+\s*\))?\s*:\s*(?:DEFENDER|CHALLENGER|SPLIT)(?=\s*(?:--|\u2014|\u2013|\||\[|$))/i.test(
       cl,
     ) ||
@@ -2623,7 +2772,7 @@ export function mergeRevisedTallyForCureCheck(originalJudgmentText: string | nul
     // Wave N (`BUG-TS12-1`, `sol 77890`): expand inline semicolon-delimited
     // `CORRECTED ROUND TALLY: P1 SPLIT; P2 SPLIT; ...` into targeted `P<n>: <AWARD>` updates
     // without wiping existing `ANSWER CHECKS:` / `LAYERS:` / `BASIS:` metadata.
-    const inlineTallyM = cleaned.match(/^CORRECTED\s+ROUND\s+TALLY\s*:\s*(.+)$/i);
+    const inlineTallyM = cleaned.match(/^CORRECTED\s+(?:ROUND|LINK)\s+TALLY\s*:\s*(.+)$/i);
     if (inlineTallyM) {
       for (const seg of inlineTallyM[1].split(/\s*[;,]\s*/)) {
         const pm = seg
@@ -2646,7 +2795,7 @@ export function mergeRevisedTallyForCureCheck(originalJudgmentText: string | nul
 
   const tallyReplyLines = cleanedReplyLines.filter(
     l =>
-      /^#*\s*ROUND\s+TALLY\b/i.test(l) ||
+      /^#*\s*(?:ROUND|LINK)\s+TALLY\b/i.test(l) ||
       tallyEntryRe.test(l) ||
       /^TALLY\s+TOTAL\s*:/i.test(l) ||
       /^FINAL\s*:/i.test(l),
@@ -2658,12 +2807,12 @@ export function mergeRevisedTallyForCureCheck(originalJudgmentText: string | nul
   const orig = krulText(originalJudgmentText).T;
   if (tallyReplyLines.length === 0) return orig;
 
-  const hasFullRewrite = tallyReplyLines.some(l => /^#*\s*ROUND\s+TALLY\b/i.test(l));
+  const hasFullRewrite = tallyReplyLines.some(l => /^#*\s*(?:ROUND|LINK)\s+TALLY\b/i.test(l));
   if (hasFullRewrite) {
     const kept = orig.split('\n').filter(l => {
       const cl = l.replace(/[*_`]+/g, '').replace(/^\s*(?:[-\u2022]|\d+[.)])?\s*/, '').trim();
       return !(
-        /^#*\s*ROUND\s+TALLY\b/i.test(cl) ||
+        /^#*\s*(?:ROUND|LINK)\s+TALLY\b/i.test(cl) ||
         tallyEntryRe.test(cl) ||
         /^TALLY\s+TOTAL\s*:/i.test(cl) ||
         /^FINAL\s*:/i.test(cl)
@@ -4580,7 +4729,7 @@ export function evaluateCureReplySubstance(
         status: ok ? 'CURED' : 'UNCURED',
         why: ok
           ? `CURED (K-TALLY): deterministic checkKTally passed (${recheck.parsed.defender}/${recheck.parsed.challenger}/${recheck.parsed.split}, FINAL=${recheck.parsed.final_side || 'n/a'})`
-          : `UNCURED (K-TALLY, soft non-evicting): ${failSummary || 'revised reply does not satisfy deterministic ROUND TALLY / TALLY TOTAL checks'}`,
+          : `UNCURED (K-TALLY, soft non-evicting): ${failSummary || 'revised reply does not satisfy deterministic LINK TALLY / ROUND TALLY / TALLY TOTAL checks'}`,
         silent: false,
         trial_skipped: false,
         response_line: activeLine,
@@ -4774,6 +4923,34 @@ export function evaluateCureReplySubstance(
         why: ok
           ? 'CURED (E-B7): resolved MEETS vs UNEXHIBITED self-contradiction'
           : 'E-B7 reply neither changes ANSWER CHECK to MISSES/FAILS nor spares the UNEXHIBITED premise',
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted: false,
+      });
+      continue;
+    }
+
+    if (rule === 'E-ACCON') {
+      const hasChangeAc =
+        /\bANSWER\s+CHECK\s*:/i.test(activeLine) &&
+        /\b(?:MEETS|MISSES|FAILS)\b/i.test(activeLine) &&
+        /\[L[1-3]\]/i.test(activeLine);
+      const distinctMeansQuotes = [...activeLine.matchAll(/"([^"\n]{12,})"/g)].map(m => m[1].trim());
+      const hasKeepDistinctMeans =
+        /\bKEEP\b/i.test(activeLine) &&
+        distinctMeansQuotes.length >= 2 &&
+        distinctMeansQuotes[0].toLowerCase() !== distinctMeansQuotes[1].toLowerCase();
+      const ok = hasChangeAc || hasKeepDistinctMeans;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? hasChangeAc
+            ? 'CURED (E-ACCON): reconciled contradictory ANSWER CHECK grade with layer footing'
+            : 'CURED (E-ACCON): KEEP distinguished two separate pressed MEANS clauses on the witness'
+          : 'E-ACCON reply neither reconciles the contradictory ANSWER CHECK grade with [L1]-[L3] footing nor quotes two distinct pressed MEANS clauses',
         silent: false,
         trial_skipped: false,
         response_line: activeLine,

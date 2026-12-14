@@ -175,8 +175,9 @@ function makeBaseCp(): DebateCheckpoint {
 // WAK-0: Version bump, Plain csys lock, hygiene, and global F6 zero-hit check
 // ============================================================================
 
-test('WAK-0: SERVICE_VERSION is 0.47.0, Plain csys locked (9419 B / 4ca698a297489964), hygiene clean, and F6 banned hits = 0', () => {
-  assert.equal(SERVICE_VERSION, '0.47.0');
+test('WAK-0: SERVICE_VERSION >= 0.47.0, Plain csys locked (9419 B / 4ca698a297489964), hygiene clean, and F6 banned hits = 0', () => {
+  const [maj, min] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(maj > 0 || (maj === 0 && min >= 47), `expected SERVICE_VERSION >= 0.47.0, got ${SERVICE_VERSION}`);
   const prompts = buildInitSystemPrompts({ topic: 'Test topic', defenderIsOracle: false, challengerIsOracle: false });
   const csys = prompts.csys;
   assert.equal(Buffer.byteLength(csys, 'utf8'), 9419);

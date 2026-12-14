@@ -239,6 +239,7 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
     drive_config: { folder_id: '1r2expT2tdtkutuc0hmCdqrA8r2g3n-AO', enabled: true },
     drive_file_id: null,
     drive_file_name: null,
+    mid_debate_forfeit: null,
     salvage_written: false,
     done: false,
     error: null,

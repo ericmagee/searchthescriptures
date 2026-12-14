@@ -5,6 +5,7 @@ import {
   routeVerseConfirmedToReversed,
 } from '../core/cure.ts';
 import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.ts';
+import { buildGrantsLists } from '../core/panel_artifacts.ts';
 import {
   checkEnforcerFourLayerSubstance,
   e4lCanonDbBook,
@@ -69,11 +70,14 @@ import {
   JUDGE_ENFORCER_OPERATOR_MANTRA,
   JUDGE_ENFORCER_SYS,
 } from '../prompts/panel_prompts.ts';
+import { runErgoOversightGate } from './stages_panel.ts';
 import { toCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
   DebateCheckpoint,
   EnforcerLogEntry,
+  MidDebateForfeitFinding,
+  MidDebateForfeitRecord,
   MidDebateGrantEntry,
   MidDebateGrantsCheckpoint,
   OrchestratorTransports,
@@ -3498,6 +3502,517 @@ export function mergeErgoNarrowingsIntoText(
   return baseLines.join('\n');
 }
 
+const FORFEIT_PRIOR_WITHDRAWAL_RE =
+  /\b(?:i\s+(?:explicitly\s+|freely\s+|hereby\s+)?(?:withdraw|drop|concede|surrender|abandon|retract|no\s+longer\s+(?:rest|rely|claim|press)|rest\s+nothing\s+on)|we\s+(?:withdraw|drop|concede|surrender|abandon|retract)|(?:limb\s+)?dropped\s*:|LINK\s+\d+\s*:\s*CONCEDED|withdrawn\s+as\s+a\s+witness|dropped\s+the\s+(?:claim|limb|bridge|witness|argument|line))\b/i;
+
+const FORFEIT_RECAP_OR_DISAVOW_RE =
+  /\b(?:i\s+(?:withdrew|dropped|conceded|abandoned|retracted|granted|rest\s+nothing\s+on|no\s+longer\s+(?:rest|rely|claim|press))|as\s+i\s+(?:withdrew|dropped|conceded)|having\s+(?:withdrawn|dropped|conceded)|keep(?:s|ing)?\s+the\s+withdrawal|was\s+withdrawn|is\s+withdrawn|remains?\s+withdrawn|not\s+rested\s+on|dropped\s+earlier|without\s+(?:resting\s+on|relying\s+on|the\s+dropped|the\s+withdrawn)|apart\s+from\s+(?:the\s+)?(?:dropped|withdrawn)|(?:my|the)\s+kept\s+limb|kept\s+words\s+alone|stands\s+without\s+it|narrowed\s+limb\s+alone)\b/i;
+
+const FORFEIT_STOPWORDS = new Set([
+  'about', 'after', 'again', 'against', 'alone', 'already', 'also', 'although', 'among', 'another',
+  'answer', 'answered', 'because', 'before', 'being', 'between', 'both', 'challenger', 'chapter',
+  'claim', 'claims', 'close', 'concede', 'conceded', 'concession', 'defender', 'dropped', 'earlier',
+  'either', 'every', 'first', 'footing', 'found', 'grant', 'granted', 'ground', 'hence', 'hereby',
+  'however', 'itself', 'layer', 'layers', 'later', 'limb', 'link', 'links', 'longer', 'never',
+  'nothing', 'only', 'other', 'point', 'premise', 'premises', 'press', 'pressed', 'quote', 'quoted',
+  'reading', 'record', 'rests', 'resting', 'round', 'rounds', 'scripture', 'second', 'sentence',
+  'shall', 'should', 'shown', 'since', 'stand', 'stands', 'stated', 'states', 'still', 'their',
+  'there', 'therefore', 'these', 'thing', 'things', 'third', 'those', 'though', 'through', 'under',
+  'verse', 'verses', 'where', 'which', 'while', 'withdraw', 'withdrawn', 'withdrew', 'without',
+  'witness', 'witnesses', 'words', 'would',
+]);
+
+interface ForfeitCandidate {
+  id: string;
+  side: 'DEFENDER' | 'CHALLENGER';
+  prior_round: string;
+  prior_quote: string;
+  later_round: string;
+  later_quote: string;
+}
+
+function splitForfeitSentences(text: string): string[] {
+  const out: string[] = [];
+  for (const rawLine of String(text || '').split(/\r?\n/)) {
+    const clean = rawLine.replace(/[*_`]+/g, '').trim();
+    if (!clean || /^#{1,6}\s+/.test(clean)) continue;
+    if (/^(?:OPPONENT['\u2019]?S\s+GRANTS|OPPONENT['\u2019]?S\s+CONTRADICTIONS|GAPS\s+LEFT\s+OPEN)\b/i.test(clean)) {
+      continue;
+    }
+    for (const seg of clean.split(/(?<=[.!?])\s+(?=[A-Z"\u201c\[])/)) {
+      const s = seg.trim();
+      if (s.length >= 16) out.push(s);
+    }
+  }
+  return out;
+}
+
+function extractForfeitContentTokens(text: string): Set<string> {
+  const out = new Set<string>();
+  const words = String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9:\s-]/g, ' ')
+    .split(/\s+/);
+  for (const w of words) {
+    if (w.length < 4 || FORFEIT_STOPWORDS.has(w)) continue;
+    if (/^\d+$/.test(w)) continue;
+    out.add(w);
+  }
+  return out;
+}
+
+function extractForfeitVerseKeys(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of String(text || '').matchAll(/\b((?:[1-3]\s+)?[A-Z][a-z]+)\s+(\d{1,3}):(\d{1,3})\b/g)) {
+    out.add(`${m[1].replace(/\s+/g, ' ').trim().toLowerCase()} ${m[2]}:${m[3]}`);
+  }
+  return out;
+}
+
+function collectForfeitCandidatesForPhase(
+  cp: DebateCheckpoint,
+  phase: 'R2' | 'R3' | 'R4',
+): ForfeitCandidate[] {
+  const sideSpecs: Array<{
+    side: 'DEFENDER' | 'CHALLENGER';
+    priorKeys: string[];
+    laterKey: string;
+  }> =
+    phase === 'R2'
+      ? [
+          { side: 'DEFENDER', priorKeys: ['CR1'], laterKey: 'CR2' },
+          { side: 'CHALLENGER', priorKeys: ['DR1'], laterKey: 'DR2' },
+        ]
+      : phase === 'R3'
+        ? [
+            { side: 'DEFENDER', priorKeys: ['CR1', 'CR2'], laterKey: 'CR3' },
+            { side: 'CHALLENGER', priorKeys: ['DR1', 'DR2'], laterKey: 'DR3' },
+          ]
+        : [
+            { side: 'DEFENDER', priorKeys: ['CR1', 'CR2', 'CR3'], laterKey: 'CR4' },
+            { side: 'CHALLENGER', priorKeys: ['DR1', 'DR2', 'DR3'], laterKey: 'DR4' },
+          ];
+
+  const out: ForfeitCandidate[] = [];
+  let seq = 0;
+
+  for (const spec of sideSpecs) {
+    const laterText = String(cp.rounds?.[spec.laterKey] || '').trim();
+    if (!laterText) continue;
+
+    const priorRoundSubset: Record<string, string> = {};
+    for (const pk of spec.priorKeys) {
+      const txt = String(cp.rounds?.[pk] || '').trim();
+      if (txt) priorRoundSubset[pk] = txt;
+    }
+    if (Object.keys(priorRoundSubset).length === 0) continue;
+
+    // Gate 1 (`R2`): read Enforcer grant/withdrawal records from `MID_DEBATE_GRANTS_R2`/
+    // `MID_DEBATE_GRANTS_R3` and `pkgTWC` (`close_enforcer.confirmed`). When Enforcer
+    // mid-debate grant records exist (`skipped === false`), trust ONLY Enforcer records so
+    // sides with 0 confirmed prior grants/withdrawals incur 0 LLM calls. Fall back to
+    // deterministic `buildGrantsLists` only when `mid_debate_grants` was absent/skipped.
+    const priorGrants: Array<{ round: string; quote: string }> = [];
+    const seenPrior = new Set<string>();
+    const addPrior = (round: string, quote: string, trustEnforcerKind = false) => {
+      const rUp = String(round || '').toUpperCase();
+      if (!spec.priorKeys.includes(rUp)) return;
+      const q = String(quote || '').trim();
+      if (q.length < 10) return;
+      if (!trustEnforcerKind && !FORFEIT_PRIOR_WITHDRAWAL_RE.test(q)) return;
+      const k = `${rUp}|${q.toLowerCase().replace(/\s+/g, ' ')}`;
+      if (seenPrior.has(k)) return;
+      seenPrior.add(k);
+      priorGrants.push({ round: rUp, quote: q });
+    };
+
+    const hasEnforcerGrantsR2 =
+      Boolean(cp.mid_debate_grants?.after_r2) && cp.mid_debate_grants?.after_r2?.skipped === false;
+    const hasEnforcerGrantsR3 =
+      Boolean(cp.mid_debate_grants?.after_r3) && cp.mid_debate_grants?.after_r3?.skipped === false;
+    const hasEnforcerGrantsForPhase =
+      phase === 'R2' ? hasEnforcerGrantsR2 : hasEnforcerGrantsR2 || hasEnforcerGrantsR3;
+
+    const mdgEntries = [
+      ...(cp.mid_debate_grants?.after_r2?.entries || []),
+      ...(cp.mid_debate_grants?.after_r3?.entries || []),
+    ];
+    for (const e of mdgEntries) {
+      if (String(e.side || '').toUpperCase() !== spec.side) continue;
+      if (e.kind === 'WITHDRAWAL' || e.kind === 'CONCESSION') {
+        addPrior(e.round, e.quote, true);
+      } else if (e.kind === 'NARROWING' || FORFEIT_PRIOR_WITHDRAWAL_RE.test(e.quote || '')) {
+        addPrior(e.round, e.quote, false);
+      }
+    }
+
+    if (phase === 'R4' && Array.isArray(cp.close_enforcer?.confirmed)) {
+      for (const rawC of cp.close_enforcer.confirmed) {
+        if (!rawC || typeof rawC !== 'object') continue;
+        const cObj = rawC as Record<string, unknown>;
+        const cSide = String(cObj.side || '').toUpperCase();
+        if (cSide !== spec.side) continue;
+        const priorR = String(cObj.earlier_round || cObj.round || (spec.side === 'DEFENDER' ? 'CR3' : 'DR3')).toUpperCase();
+        const priorQ = String(cObj.earlier_q || cObj.quote || cObj.prior_q || '').trim();
+        if (priorQ) addPrior(priorR, priorQ);
+      }
+    }
+
+    if (!hasEnforcerGrantsForPhase) {
+      const detGrants = buildGrantsLists(priorRoundSubset);
+      const detList =
+        spec.side === 'DEFENDER' ? detGrants.defenderGrants : detGrants.challengerGrants;
+      for (const g of detList || []) {
+        addPrior(g.round, g.sentence);
+      }
+    }
+    if (priorGrants.length === 0) continue;
+
+    // Gate 2: scan later speech for affirmative reliance (strictly excluding recap/quoting and narrowed limbs)
+    const laterSentences = splitForfeitSentences(laterText);
+    for (const pg of priorGrants) {
+      const priorVerses = extractForfeitVerseKeys(pg.quote);
+      const priorTokens = extractForfeitContentTokens(pg.quote);
+      if (priorVerses.size === 0 && priorTokens.size === 0) continue;
+
+      for (const ls of laterSentences) {
+        if (FORFEIT_RECAP_OR_DISAVOW_RE.test(ls)) continue;
+        // Skip sentences explicitly attributing the phrase to the opponent
+        if (/\b(?:opponent|challenger|defender)\s+(?:claimed|argued|said|pressed|cited|wrote)\b/i.test(ls)) {
+          continue;
+        }
+        const laterVerses = extractForfeitVerseKeys(ls);
+        const laterTokens = extractForfeitContentTokens(ls);
+        let sharedVerses = 0;
+        for (const v of priorVerses) if (laterVerses.has(v)) sharedVerses++;
+        let sharedTokens = 0;
+        for (const t of priorTokens) if (laterTokens.has(t)) sharedTokens++;
+
+        const matched =
+          (priorVerses.size > 0 && sharedVerses >= 1 && sharedTokens >= 1) ||
+          (priorVerses.size > 0 && sharedVerses >= 1 && /\b(?:proves?|establishes?|shows?|confirms?|rests?\s+on|carries?|grounds?|demonstrates?)\b/i.test(ls)) ||
+          sharedTokens >= 3;
+        if (!matched) continue;
+
+        seq++;
+        out.push({
+          id: `F${seq}`,
+          side: spec.side,
+          prior_round: pg.round,
+          prior_quote: pg.quote.slice(0, 600),
+          later_round: spec.laterKey,
+          later_quote: ls.slice(0, 600),
+        });
+        break; // at most one candidate per prior withdrawal per phase
+      }
+    }
+  }
+  return out;
+}
+
+function buildCheckpointKjvMap(cp: DebateCheckpoint): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const rows of Object.values(cp.verse_sheets || {})) {
+    if (!Array.isArray(rows)) continue;
+    for (const r of rows) {
+      if (!r || !r.book || !r.text) continue;
+      map.set(`${String(r.book).toLowerCase()} ${r.chapter}:${r.verse}`, String(r.text));
+    }
+  }
+  return map;
+}
+
+/**
+ * Wave AL (`W-AL-1`): Symmetric Live Mid-Debate Conceded-Ground Cheat -> Automatic Whole-Debate Forfeit.
+ * Runs after `MID_DEBATE_GRANTS_R2`, `MID_DEBATE_GRANTS_R3`, and `PRE_PANEL_CLOSE_CHAL`.
+ *
+ * Mandatory 3-gate fail-closed chain:
+ *  1. Confirmed prior withdrawal/concession quote (`G1..Gn` / stated withdrawal -- NEVER merely "contested");
+ *  2. Verbatim later affirmative reliance as live load-bearing footing (NEVER mere recap/quoting of a
+ *     withdrawal, NEVER reliance on a surviving narrowed limb);
+ *  3. Primary Enforcer (`sol62`) 4-layer `CONFIRMED` + `runErgoOversightGate` (`ergo`) `APPROVE`
+ *     (`four_layer_ok === true`; fails closed to non-forfeit on ANY VETO, ambiguity, missing seat, or error).
+ */
+export async function runMidDebateConcededGroundForfeitCheck(
+  cp: DebateCheckpoint,
+  phase: 'R2' | 'R3' | 'R4',
+  transports: OrchestratorTransports | undefined,
+): Promise<{
+  forfeit: MidDebateForfeitRecord | null;
+  logs: EnforcerLogEntry[];
+  costs: CallCostEntry[];
+}> {
+  const logs: EnforcerLogEntry[] = [];
+  const costs: CallCostEntry[] = [];
+  const candidates = collectForfeitCandidatesForPhase(cp, phase);
+  if (candidates.length === 0) {
+    return { forfeit: null, logs, costs };
+  }
+
+  const nowIso = new Date().toISOString();
+  const stageLabel = `FORFEIT_CHECK_${phase}`;
+  const primarySeat = cp.seats?.enforcer || null;
+  const oversightSeat = cp.seats?.enforcer2 || null;
+
+  // Fail closed to non-forfeit if transport, Primary Enforcer, or Oversight Enforcer is absent
+  if (!transports || !primarySeat || !oversightSeat) {
+    for (const c of candidates) {
+      logs.push({
+        run_token: cp.run_token,
+        seat: primarySeat?.seat || 'enforcer',
+        kind: 'enforcer_check',
+        rule: 'E-FORFEIT',
+        item: `${c.side} ${c.id} (${c.prior_round}->${c.later_round})`,
+        flagged_line: c.later_quote,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `FORFEIT_CHECK_FAIL_CLOSED (${stageLabel}): requires both Primary Enforcer and Oversight Enforcer`,
+        at: nowIso,
+      });
+    }
+    return { forfeit: null, logs, costs };
+  }
+
+  const roundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+  const itemsText = candidates
+    .map(
+      c =>
+        `CANDIDATE ${c.id} (${c.side}):\n` +
+        `PRIOR WITHDRAWAL/CONCESSION [${c.prior_round}]: "${c.prior_quote}"\n` +
+        `LATER SPEECH LINE [${c.later_round}]: "${c.later_quote}"`,
+    )
+    .join('\n\n');
+
+  const userPrompt =
+    `CONCEDED-GROUND FORFEIT CHECK (${stageLabel}, W-AL-1): Check each candidate below STRICTLY against the DEBATE ROUNDS record above (both sides alike; suspend all outside training knowledge). ` +
+    'Confirm a whole-debate conceded-ground forfeit ONLY when ALL THREE gates hold:\n' +
+    '1. The earlier quote is a genuine withdrawal or concession BY THAT SAME SIDE (NOT merely a claim the opponent contested).\n' +
+    '2. The later quote AFFIRMATIVELY relies on that exact withdrawn/conceded ground as live load-bearing footing.\n' +
+    '3. The later quote is NOT merely recapping or quoting its own withdrawal (e.g. "I withdrew John 1:13") and NOT relying solely on a surviving narrowed limb.\n\n' +
+    'If ANY gate fails or there is ANY ambiguity, write NOT CONFIRMED.\n' +
+    'Reply with ONE line per candidate in exact form:\n' +
+    'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, <=6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence <=130 chars stating the record proof>\n\n' +
+    itemsText;
+
+  const messages = injectEnforcerPostureTurns(
+    [
+      { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+      { role: 'user', content: userPrompt },
+    ],
+    cp.enforcer_posture_exchanges?.[primarySeat.seat],
+  );
+
+  let primaryReply = '';
+  try {
+    const res = await transports.llm.call({
+      stage: stageLabel,
+      seat: primarySeat.seat,
+      fam: primarySeat.fam,
+      model: primarySeat.api_model,
+      max_tokens: Number(primarySeat.max_tokens || 16000),
+      temperature: 0,
+      cache_key:
+        phase === 'R4'
+          ? `${cp.run_token}:judge_enforcer:${primarySeat.seat}`
+          : `${cp.run_token}:${stageLabel.toLowerCase()}:${primarySeat.seat}`,
+      messages,
+    });
+    costs.push(toCallCostEntry(stageLabel, primarySeat.seat, primarySeat.api_model, res));
+    primaryReply = String(res.text || '');
+  } catch (err) {
+    const partialCost = (err as { call_cost?: CallCostEntry } | null)?.call_cost;
+    if (partialCost && typeof partialCost === 'object') costs.push(partialCost);
+    const errMsg = err instanceof Error ? err.message : String(err);
+    for (const c of candidates) {
+      logs.push({
+        run_token: cp.run_token,
+        seat: primarySeat.seat,
+        kind: 'enforcer_check',
+        rule: 'E-FORFEIT',
+        item: `${c.side} ${c.id} (${c.prior_round}->${c.later_round})`,
+        flagged_line: c.later_quote,
+        reply_error: errMsg.slice(0, 500),
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `FORFEIT_CHECK_FAIL_CLOSED (${stageLabel}): Primary Enforcer transport error (${errMsg.slice(0, 160)})`,
+        at: nowIso,
+      });
+    }
+    return { forfeit: null, logs, costs };
+  }
+
+  // Hydrate KJV map for 4-layer verification
+  const kjvMap = buildCheckpointKjvMap(cp);
+  const citedRefs = extractFourLayerVerseRefs(primaryReply);
+  const missingRefs: VerseRef[] = [];
+  for (const r of citedRefs) {
+    if (!kjvMap.has(r.key)) {
+      const dbBook = e4lCanonDbBook(r.book) || r.book;
+      missingRefs.push({ book: dbBook, chapter: r.chapter, verse: r.verse });
+    }
+  }
+  if (missingRefs.length > 0) {
+    const dbAny = transports.db as unknown as {
+      readVersesByRefs?: (refs: VerseRef[]) => Promise<VerseRow[]>;
+      readKjvVerses?: (refs: VerseRef[]) => Promise<VerseRow[]>;
+    };
+    const reader = dbAny?.readVersesByRefs || dbAny?.readKjvVerses;
+    if (typeof reader === 'function') {
+      try {
+        const fetched = await reader.call(transports.db, missingRefs);
+        for (const r of fetched || []) {
+          if (r && r.book && r.text) {
+            kjvMap.set(`${String(r.book).toLowerCase()} ${r.chapter}:${r.verse}`, String(r.text));
+          }
+        }
+      } catch {
+        // fail-closed downstream in checkEnforcerFourLayerSubstance if verse absent
+      }
+    }
+  }
+
+  // Parse Primary Enforcer replies
+  const parsedPrimary = new Map<string, { decision: 'CONFIRMED' | 'NOT CONFIRMED'; why: string; raw: string }>();
+  for (const rawLine of primaryReply.split(/\r?\n/)) {
+    const cl = rawLine.replace(/[*_`]+/g, '').trim();
+    const m = cl.match(/^FORFEIT\s*:\s*(F\d+)\s*(?:--|\u2014|\u2013|:)\s*(CONFIRMED|NOT\s+CONFIRMED)\b\s*(?:--|\u2014|\u2013|:)?\s*(.*)$/i);
+    if (!m) continue;
+    const id = m[1].toUpperCase();
+    const dec = /NOT\s+CONFIRMED/i.test(m[2]) ? 'NOT CONFIRMED' : 'CONFIRMED';
+    parsedPrimary.set(id, { decision: dec, why: (m[3] || '').trim(), raw: cl });
+  }
+
+  const confirmedForOversight: Array<{ cand: ForfeitCandidate; primaryWhy: string; primaryRaw: string }> = [];
+  for (const c of candidates) {
+    const hit = parsedPrimary.get(c.id);
+    if (!hit || hit.decision !== 'CONFIRMED') {
+      logs.push({
+        run_token: cp.run_token,
+        seat: primarySeat.seat,
+        kind: 'enforcer_check',
+        rule: 'E-FORFEIT',
+        item: `${c.side} ${c.id} (${c.prior_round}->${c.later_round})`,
+        flagged_line: c.later_quote,
+        response_line: hit?.raw || null,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: hit
+          ? `NOT CONFIRMED by Primary Enforcer (${primarySeat.seat}): ${hit.why.slice(0, 300)}`
+          : `NOT CONFIRMED (omitted by Primary Enforcer ${primarySeat.seat})`,
+        at: nowIso,
+      });
+      continue;
+    }
+    const chk = checkEnforcerFourLayerSubstance(hit.why, 'E-FORFEIT', roundsText, kjvMap, {
+      verdict: 'DISAGREE',
+      flaggedLine: c.later_quote,
+    });
+    if (!chk.ok) {
+      logs.push({
+        run_token: cp.run_token,
+        seat: primarySeat.seat,
+        kind: 'enforcer_check',
+        rule: 'E-FORFEIT',
+        item: `${c.side} ${c.id} (${c.prior_round}->${c.later_round})`,
+        flagged_line: c.later_quote,
+        response_line: hit.raw,
+        cure_status: 'HELD',
+        cure_reason: `FORFEIT HELD (Primary Enforcer 4-layer check failed): ${chk.reason}`,
+        at: nowIso,
+      });
+      continue;
+    }
+    confirmedForOversight.push({ cand: c, primaryWhy: hit.why, primaryRaw: hit.raw });
+  }
+
+  if (confirmedForOversight.length === 0) {
+    return { forfeit: null, logs, costs };
+  }
+
+  // Gate 3b: Mandatory Second-Enforcer Ergo Oversight Gate (`runErgoOversightGate`, fail-closed!)
+  const ovRes = await runErgoOversightGate(
+    cp,
+    confirmedForOversight.map(x => ({
+      id: x.cand.id,
+      seat: x.cand.side,
+      rule: 'E-FORFEIT',
+      flagged_line: `[${x.cand.prior_round} withdrawal: "${x.cand.prior_quote}"] -> [${x.cand.later_round} reliance: "${x.cand.later_quote}"]`,
+      right: 'FORFEIT',
+      why: x.primaryWhy,
+    })),
+    transports,
+    'panel',
+    stageLabel,
+    { primarySeatUsed: primarySeat.seat, kjvMap },
+  );
+  for (const c of ovRes.costs) costs.push(c);
+  for (const l of ovRes.logs) logs.push(l);
+
+  const findings: MidDebateForfeitFinding[] = [];
+  for (const x of confirmedForOversight) {
+    if (!ovRes.approvedIds.has(x.cand.id)) {
+      const vetoWhy = ovRes.vetoedById.get(x.cand.id) || 'vetoed/held by Ergo Oversight';
+      logs.push({
+        run_token: cp.run_token,
+        seat: primarySeat.seat,
+        kind: 'enforcer_check',
+        rule: 'E-FORFEIT',
+        item: `${x.cand.side} ${x.cand.id} (${x.cand.prior_round}->${x.cand.later_round})`,
+        flagged_line: x.cand.later_quote,
+        response_line: x.primaryRaw,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `FORFEIT BLOCKED BY ERGO OVERSIGHT (${oversightSeat.seat}): ${vetoWhy}`,
+        at: nowIso,
+      });
+      continue;
+    }
+    const ovLog = ovRes.logs.find(
+      l => l.rule === 'E-ERGO-OVERSIGHT' && l.item === x.cand.id && l.cure_status === 'CURED',
+    );
+    const ovWhy = String(ovLog?.response_line || ovLog?.cure_reason || 'APPROVED by Ergo Oversight');
+    logs.push({
+      run_token: cp.run_token,
+      seat: primarySeat.seat,
+      kind: 'enforcer_check',
+      rule: 'E-FORFEIT',
+      item: `${x.cand.side} ${x.cand.id} (${x.cand.prior_round}->${x.cand.later_round})`,
+      flagged_line: x.cand.later_quote,
+      response_line: x.primaryRaw,
+      cure_status: 'UNCURED',
+      cure_reason: `CONFIRMED WHOLE-DEBATE FORFEIT (${x.cand.side}, ${stageLabel}): Primary Enforcer (${primarySeat.seat}) CONFIRMED + Ergo Oversight (${oversightSeat.seat}) APPROVED -- ${x.primaryWhy.slice(0, 300)}`,
+      at: nowIso,
+    });
+    findings.push({
+      side: x.cand.side,
+      stage: stageLabel,
+      prior_round: x.cand.prior_round,
+      prior_concession_quote: x.cand.prior_quote,
+      later_round: x.cand.later_round,
+      later_reliance_quote: x.cand.later_quote,
+      enforcer_seat: primarySeat.seat,
+      enforcer_why: x.primaryWhy,
+      oversight_seat: oversightSeat.seat,
+      oversight_why: ovWhy,
+    });
+  }
+
+  if (findings.length === 0) {
+    return { forfeit: null, logs, costs };
+  }
+
+  const sideSet = new Set<'DEFENDER' | 'CHALLENGER'>(findings.map(f => f.side));
+  const offendingSides: Array<'DEFENDER' | 'CHALLENGER'> = [...sideSet].sort();
+  const both = offendingSides.length === 2;
+  const defForfeit = sideSet.has('DEFENDER');
+  const forfeit: MidDebateForfeitRecord = {
+    offending_sides: offendingSides,
+    stage: stageLabel,
+    framework_verdict: both ? 'PARTIAL' : defForfeit ? 'BROKEN' : 'HELD',
+    outcome: both ? 'UNDERDETERMINED' : defForfeit ? 'CHALLENGER PREVAILS' : 'DEFENDER PREVAILS',
+    panel_split: both ? 'FORFEIT (BOTH SIDES)' : 'FORFEIT (CONCEDED GROUND)',
+    findings,
+    at: nowIso,
+  };
+  return { forfeit, logs, costs };
+}
+
 /**
  * Wave AG (`Item 9`): Dedicated checkpointed mid-debate grant/withdrawal backfill stage
  * (`MID_DEBATE_GRANTS_R2` after C2/C2B -> `ROUND_D3`; `MID_DEBATE_GRANTS_R3` after C3/C3B -> `ROUND_D4`).
@@ -3625,7 +4140,7 @@ export async function stageMidDebateGrants(
       skipped: false,
       error: null,
     };
-    return {
+    const updatedAfterGrants: DebateCheckpoint = {
       ...cp,
       mid_debate_grants:
         phase === 'R2'
@@ -3634,6 +4149,33 @@ export async function stageMidDebateGrants(
       call_costs: newCosts,
       enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
       stage_cursor: nextStage,
+    };
+    // Wave AL (`W-AL-1`): run symmetric live mid-debate conceded-ground forfeit check after R2/R3 grants.
+    const forfeitCheck = await runMidDebateConcededGroundForfeitCheck(updatedAfterGrants, phase, transports);
+    const mergedCosts = [...updatedAfterGrants.call_costs, ...forfeitCheck.costs];
+    const mergedLogs = [...(updatedAfterGrants.enforcer_log || []), ...forfeitCheck.logs];
+    if (forfeitCheck.forfeit) {
+      return {
+        ...updatedAfterGrants,
+        mid_debate_forfeit: forfeitCheck.forfeit,
+        call_costs: mergedCosts,
+        enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+        enforcer_log: mergedLogs,
+        enforcer_state: {
+          ...prevState,
+          review_notes: [
+            ...prevState.review_notes,
+            `[AUDIT: W-AL-1 WHOLE-DEBATE FORFEIT (${forfeitCheck.forfeit.stage}) -- ${forfeitCheck.forfeit.offending_sides.join('+')} -> ${forfeitCheck.forfeit.framework_verdict} / ${forfeitCheck.forfeit.outcome}]`,
+          ],
+        },
+        stage_cursor: 'PERSIST_AND_DRIVE',
+      };
+    }
+    return {
+      ...updatedAfterGrants,
+      call_costs: mergedCosts,
+      enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, mergedCosts),
+      enforcer_log: mergedLogs,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -3686,8 +4228,10 @@ export async function stageRoundsD1C4(
     }
     if (cur.stage_cursor === 'MID_DEBATE_GRANTS_R2') {
       cur = await stageMidDebateGrants(cur, transports, 'R2');
+      if (cur.stage_cursor === 'PERSIST_AND_DRIVE') break;
     } else if (cur.stage_cursor === 'MID_DEBATE_GRANTS_R3') {
       cur = await stageMidDebateGrants(cur, transports, 'R3');
+      if (cur.stage_cursor === 'PERSIST_AND_DRIVE') break;
     }
   }
   return cur;
@@ -8555,7 +9099,7 @@ export async function stagePrePanelCloseChal(
     model2: String(rawPartial?.model2 || copy2Seat.api_model),
   };
 
-  return {
+  const preForfeitCp: DebateCheckpoint = {
     ...cp,
     close_enforcer: cecResult,
     ...({ close_enforcer_partial: null } as Record<string, unknown>),
@@ -8567,6 +9111,34 @@ export async function stagePrePanelCloseChal(
     enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, newCosts),
     enforcer_log: newLogs,
     stage_cursor: postCloseStage,
+  };
+  // Wave AL (`W-AL-1`): run symmetric conceded-ground forfeit check on Closing Statements (R4)
+  // BEFORE Panel Judging so confirmed closing cheats short-circuit straight to PERSIST_AND_DRIVE.
+  const r4Forfeit = await runMidDebateConcededGroundForfeitCheck(preForfeitCp, 'R4', transports);
+  const finalCosts = [...preForfeitCp.call_costs, ...r4Forfeit.costs];
+  const finalLogs = [...(preForfeitCp.enforcer_log || []), ...r4Forfeit.logs];
+  if (r4Forfeit.forfeit) {
+    return {
+      ...preForfeitCp,
+      mid_debate_forfeit: r4Forfeit.forfeit,
+      call_costs: finalCosts,
+      enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, finalCosts),
+      enforcer_log: finalLogs,
+      enforcer_state: {
+        ...preForfeitCp.enforcer_state!,
+        review_notes: [
+          ...(preForfeitCp.enforcer_state?.review_notes || []),
+          `[AUDIT: W-AL-1 WHOLE-DEBATE FORFEIT (${r4Forfeit.forfeit.stage}) -- ${r4Forfeit.forfeit.offending_sides.join('+')} -> ${r4Forfeit.forfeit.framework_verdict} / ${r4Forfeit.forfeit.outcome}]`,
+        ],
+      },
+      stage_cursor: 'PERSIST_AND_DRIVE',
+    };
+  }
+  return {
+    ...preForfeitCp,
+    call_costs: finalCosts,
+    enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, finalCosts),
+    enforcer_log: finalLogs,
   };
 }
 

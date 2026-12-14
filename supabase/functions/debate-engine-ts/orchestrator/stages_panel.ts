@@ -1,6 +1,7 @@
 import { CURE_CALL_TIMEOUT_MS, DIRECT_CALL_TIMEOUT_MS } from '../core/contracts.ts';
 import {
   buildCureCacheKey,
+  extractLineL4Spans,
   filterCurePromptItems,
   hasKsuCompanionInRound,
   isSoftCureQuestion,
@@ -9,6 +10,7 @@ import {
 } from '../core/cure.ts';
 import {
   parseEs2Replies,
+  parseFourLayerWhy,
   parseRereadReplyMap,
   type EnforcerItemMeta,
   type RereadParsedVerdict,
@@ -35,6 +37,7 @@ import {
   deriveStandingForErt386,
   e4lCanonDbBook,
   enforceCommitment15Keystone,
+  enforcePostPanelConcededGroundForfeit,
   ert386,
   extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
@@ -1170,14 +1173,120 @@ export function overlayItemReplyLines(
   return merged.join('\n');
 }
 
+/**
+ * Wave AL (`W-AL-4` / `B7` / `R6`): extracts the judge's locked decision (`KEEP` | `CHANGE`)
+ * and substantive grade token from a single `SENDBACK:` or `GATE:` reply line so format-cap
+ * retries NEVER silently flip a judge's substantive grade.
+ */
+export function extractGradeLockSignature(replyLine: string): {
+  decision: 'KEEP' | 'CHANGE' | null;
+  grade: string | null;
+} {
+  const s = String(replyLine || '').replace(/[*_`]+/g, '').trim();
+  const decM = s.match(/\|\|\s*(KEEP|CHANGE(?:\s+TO)?)\b/i);
+  const decision = decM ? (/^KEEP$/i.test(decM[1]) ? 'KEEP' : 'CHANGE') : null;
+  if (decision === 'KEEP') {
+    return { decision: 'KEEP', grade: 'KEEP' };
+  }
+  const changeBody = (s.split(/\|\|/)[1] || s).trim();
+  const gradePatterns: Array<[RegExp, string]> = [
+    [/\bDEFENDER\s+LINK\s+BROKEN\b/i, 'DEFENDER LINK BROKEN'],
+    [/\bCHALLENGER\s+LINK\s+BROKEN\b/i, 'CHALLENGER LINK BROKEN'],
+    [/\bDEFENDER\s+WINS\b/i, 'DEFENDER WINS'],
+    [/\bCHALLENGER\s+WINS\b/i, 'CHALLENGER WINS'],
+    [/\bUNDERDETERMINED\b/i, 'UNDERDETERMINED'],
+    [/\bWITHDRAWN\b/i, 'WITHDRAWN'],
+    [/\bSTANDS\b/i, 'STANDS'],
+    [/\bMEETS\b/i, 'MEETS'],
+    [/\bMISSES\b/i, 'MISSES'],
+    [/\bFAILS\b/i, 'FAILS'],
+    [/\bBROKEN\b/i, 'BROKEN'],
+    [/\bHELD\b/i, 'HELD'],
+    [/\bPARTIAL\b/i, 'PARTIAL'],
+  ];
+  for (const [rx, label] of gradePatterns) {
+    if (rx.test(changeBody)) return { decision, grade: label };
+  }
+  return { decision, grade: null };
+}
+
+/**
+ * Wave AL (`W-AL-4` / `B7` / `R6`): overlays format-trim retry lines onto `originalReply` while
+ * enforcing grade-lock on every cap-only retry item -- rejecting any retry line that flips
+ * `KEEP`/`CHANGE` or flips the judge's grade (`MEETS`/`MISSES`/`BROKEN`/`STANDS`/`UNDERDETERMINED`).
+ */
+export function overlayGradeLockedFormatRetry(
+  originalReply: string,
+  retryReply: string,
+  prefix: 'SENDBACK' | 'GATE',
+  allowedIds: ReadonlySet<string>,
+  gradeLockedIds: ReadonlySet<string>,
+): { merged: string; rejectedGradeFlips: Array<{ id: string; orig: string; got: string }> } {
+  const idPrefix = prefix === 'SENDBACK' ? 'S' : 'G';
+  const lineRe = new RegExp(`^\\s*[*_\`\\-\\u2022]*\\s*${prefix}\\s*:\\s*(${idPrefix}\\d+)\\b`, 'i');
+
+  const origById = new Map<string, string>();
+  for (const ln of String(originalReply || '').split(/\r?\n/)) {
+    const m = ln.match(lineRe);
+    if (m) origById.set(m[1].toUpperCase(), ln.trim());
+  }
+
+  const rejectedGradeFlips: Array<{ id: string; orig: string; got: string }> = [];
+  const acceptedIds = new Set<string>();
+  for (const ln of String(retryReply || '').split(/\r?\n/)) {
+    const m = ln.match(lineRe);
+    if (!m) continue;
+    const id = m[1].toUpperCase();
+    if (!allowedIds.has(id)) continue;
+    if (gradeLockedIds.has(id)) {
+      const origLine = origById.get(id) || '';
+      const origSig = extractGradeLockSignature(origLine);
+      const retrySig = extractGradeLockSignature(ln);
+      const decFlipped = origSig.decision !== null && retrySig.decision !== origSig.decision;
+      const gradeFlipped = origSig.grade !== null && retrySig.grade !== origSig.grade;
+      if (decFlipped || gradeFlipped) {
+        rejectedGradeFlips.push({
+          id,
+          orig: `${origSig.decision || '?'}/${origSig.grade || '?'}`,
+          got: `${retrySig.decision || '?'}/${retrySig.grade || '?'}`,
+        });
+        continue;
+      }
+    }
+    acceptedIds.add(id);
+  }
+
+  const merged =
+    acceptedIds.size > 0
+      ? overlayItemReplyLines(originalReply, retryReply, prefix, acceptedIds)
+      : originalReply;
+  return { merged, rejectedGradeFlips };
+}
+
+export function isMechanicalCapOnlyRejection(reason: string): boolean {
+  const r = String(reason || '');
+  if (!r.trim()) return false;
+  return /\b(?:exceeds\s+(?:100|130|\d+)-character\s+maximum|(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b/i.test(
+    r,
+  );
+}
+
 export function buildMechanicalFormatRetryPrompt(
   prefix: 'SENDBACK' | 'GATE',
-  failedItems: Array<{ id: string; reason: string }>,
+  failedItems: Array<{ id: string; reason: string; keepCapOnly?: boolean }>,
 ): string {
-  const lines = failedItems.map(f => `- ${f.id}: ${f.reason}`);
+  const lines = failedItems.map(f =>
+    f.keepCapOnly
+      ? `- ${f.id} (KEEP format cap trim ONLY): ${f.reason}`
+      : `- ${f.id}: ${f.reason}`,
+  );
+  const hasKeepCapOnly = failedItems.some(f => f.keepCapOnly === true);
+  const keepCapClause = hasKeepCapOnly
+    ? ` For any item marked (KEEP format cap trim ONLY), KEEP your exact substantive grade (${prefix}: <id> || KEEP || ...) unchanged and trim ONLY the mechanical cap ([L3] <= 6 distinct supporting KJV verses and/or [L4] <= 130 characters) -- do NOT flip your grade over a length or verse-count cap.`
+    : '';
   return (
     `MECHANICAL FORMAT RETRY (${prefix}): Your previous ${prefix} reply had deterministic validator format error(s) on the item(s) listed below. ` +
-    `Keep your own substantive verdict and position unchanged; fix ONLY the mechanical format/layer error reported verbatim below and resend ONLY those ${prefix}: <id> line(s) in exact ${prefix}: <id> || KEEP | CHANGE TO: <line> || <reason> format (all other passing items are already preserved).\n` +
+    `Keep your own substantive verdict and position unchanged; fix ONLY the mechanical format/layer error reported verbatim below and resend ONLY those ${prefix}: <id> line(s) in exact ${prefix}: <id> || KEEP | CHANGE TO: <line> || <reason> format (all other passing items are already preserved).${keepCapClause}\n` +
     `Suspend all outside training knowledge; cite ONLY 1611 KJV verses and exact words placed in the debate record.\n\n` +
     lines.join('\n')
   );
@@ -3029,6 +3138,36 @@ export function parseErgoOversightReplies(
  *    BLOCK / STRIP the primary override BEFORE any cure/send-back prompt reaches the judge.
  *  - `APPROVE`: primary override proceeds to the judge.
  */
+const ERGO_APPROVE_BOTH_READINGS_RE =
+  /\b(?:does\s+not\s+(?:by\s+itself\s+|itself\s+)?(?:exclude|force|compel|establish|settle|overturn)|leaves\s+(?:the\s+\w+\s+|both\s+|open\b)|both\s+readings)\b/i;
+
+/**
+ * Wave AL (`W-AL-4` / `B2` / `WALL-15664`): detects Ergo `OVERSIGHT APPROVE` `[L4]` lines written
+ * in "both-readings" boilerplate form that fail to prove the override grade. Triggers
+ * `E-ERGO-OVERSIGHT-RETRY` and fails closed to `VETO`/`HELD` if still uncured.
+ */
+export function detectErgoApproveBothReadingsBoilerplate(why: string): {
+  matched: boolean;
+  reason: string;
+} {
+  const spans = extractLineL4Spans(why);
+  const parsed = parseFourLayerWhy(why);
+  const l4Candidates = [
+    ...spans.map(s => s.measured),
+    ...(parsed.l4 ? [parsed.l4] : []),
+  ].filter(Boolean);
+  for (const l4 of l4Candidates) {
+    if (ERGO_APPROVE_BOTH_READINGS_RE.test(l4)) {
+      return {
+        matched: true,
+        reason:
+          'OVERSIGHT APPROVE [L4] uses "both-readings" boilerplate that fails to reach the override grade; prove the override grade directly from [L1]-[L3] (<= 130 chars) or VETO the override',
+      };
+    }
+  }
+  return { matched: false, reason: '' };
+}
+
 export async function runErgoOversightGate(
   cp: DebateCheckpoint,
   items: ErgoOversightItem[],
@@ -3190,26 +3329,37 @@ export async function runErgoOversightGate(
       retryTargets.push({ promptId, item, reason: 'missing OVERSIGHT reply line for this ID' });
       continue;
     }
-    const chk = checkEnforcerFourLayerSubstance(
+    let chk = checkEnforcerFourLayerSubstance(
       hit.why,
       'E-ERGO-OVERSIGHT',
       roundsText,
       ovKjvMap,
       { verdict: hit.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: item.flagged_line },
     );
+    if (chk.ok && hit.decision === 'APPROVE') {
+      const bp = detectErgoApproveBothReadingsBoilerplate(hit.why);
+      if (bp.matched) {
+        chk = { ...chk, ok: false, missing: [...chk.missing, bp.reason], reason: bp.reason };
+      }
+    }
     checks.set(key, chk);
     if (!chk.ok) {
       retryTargets.push({ promptId, item, reason: chk.reason });
     }
   }
 
-  // At most 1 single batched warm-cache mechanical format retry if Ergo's own reply failed E-4L / >130c or omitted an ID.
+  // At most 1 single batched warm-cache mechanical format retry if Ergo's own reply failed E-4L / >130c,
+  // used "both-readings" boilerplate on APPROVE (`B2`), or omitted an ID.
   if (retryTargets.length > 0) {
+    const hasBoilerplateTarget = retryTargets.some(r => /both-readings/i.test(r.reason));
     const retryLines = retryTargets.map(r => `- ${r.promptId} (${r.item.rule}): ${r.reason}`).join('\n');
     const retryUserPrompt =
       'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Your previous OVERSIGHT reply had deterministic four-layer/cap error(s) or omission(s) on ONLY the item(s) below. ' +
       'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
-      'Keep your own APPROVE/VETO decision unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 verses MAX distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n' +
+      (hasBoilerplateTarget
+        ? 'Where your OVERSIGHT APPROVE [L4] used "both-readings" boilerplate (e.g., "does not exclude/force/establish", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (<= 130 chars) OR switch your decision to VETO. '
+        : 'Keep your own APPROVE/VETO decision unchanged; ') +
+      'Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 verses MAX distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n' +
       retryLines;
     const retryMsgs = [
       ...messages,
@@ -3243,13 +3393,19 @@ export async function runErgoOversightGate(
           const key = t.promptId.toUpperCase();
           const rh = retryParsed.get(key);
           if (!rh) continue;
-          const rChk = checkEnforcerFourLayerSubstance(
+          let rChk = checkEnforcerFourLayerSubstance(
             rh.why,
             'E-ERGO-OVERSIGHT',
             roundsText,
             ovKjvMap,
             { verdict: rh.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: t.item.flagged_line },
           );
+          if (rChk.ok && rh.decision === 'APPROVE') {
+            const rBp = detectErgoApproveBothReadingsBoilerplate(rh.why);
+            if (rBp.matched) {
+              rChk = { ...rChk, ok: false, missing: [...rChk.missing, rBp.reason], reason: rBp.reason };
+            }
+          }
           if (rChk.ok) {
             parsedMap.set(key, rh);
             checks.set(key, rChk);
@@ -5063,21 +5219,30 @@ async function runSeatRereadAndGateFromPending(
   );
   let thread = [...pending.sb_messages, { role: 'assistant', content: effectiveSbReply }];
 
-  // Wave AG (`#3237` / `#3239` Item 5): Single bounded `SENDBACK_FORMAT_RETRY` for answered Send-Back
-  // items failing deterministic mechanical checks (`E-4L`, `E-HOLD-UNA`, `E-OOR`, `E-LAY`).
-  // Strictly verbatim validator error ONLY; max 1 retry; same warm `thread` + `cacheKey`; skipped if >= 480s.
+  // Wave AG (`#3237` / `#3239` Item 5) + Wave AL (`W-AL-4` / `B7`): Single bounded
+  // `SENDBACK_FORMAT_RETRY` for answered Send-Back items (including `KEEP` replies failing ONLY
+  // on mechanical format caps `>6` `[L3]` verses or `>130c` `[L4]`) BEFORE Gate can flip a grade.
   if (transports && Date.now() - stageStartMs < FORMAT_RETRY_MAX_ELAPSED_MS) {
     const answeredMap = parseSendBackReply(effectiveSbReply, pending.sb_items);
-    const failedSbMech: Array<{ id: string; reason: string }> = [];
+    const failedSbMech: Array<{ id: string; reason: string; keepCapOnly?: boolean }> = [];
     const seenSbId = new Set<string>();
     for (const lg of preGate.logs) {
-      if (lg.kind !== 'send_back' || lg.cure_status !== 'UNCURED') continue;
-      const sid = String(lg.item || '').trim().toUpperCase();
-      if (!/^S\d+$/.test(sid) || seenSbId.has(sid)) continue;
-      if (!answeredMap[sid]) continue;
-      if (!isMechanicalValidatorRejection(String(lg.cure_reason || ''), lg.rule)) continue;
+      if (
+        lg.kind !== 'send_back' ||
+        (lg.cure_status !== 'UNCURED' && lg.cure_status !== 'NOT APPLIED')
+      ) {
+        continue;
+      }
+      const sidM = String(lg.item || '').trim().toUpperCase().match(/^(S\d+)\b/);
+      const sid = sidM ? sidM[1] : '';
+      if (!sid || seenSbId.has(sid)) continue;
+      const parsedAns = answeredMap[sid];
+      if (!parsedAns) continue;
+      const reasonStr = String(lg.cure_reason || '');
+      if (!isMechanicalValidatorRejection(reasonStr, lg.rule)) continue;
       seenSbId.add(sid);
-      failedSbMech.push({ id: sid, reason: String(lg.cure_reason || '') });
+      const keepCapOnly = parsedAns.ans === 'KEEP' && isMechanicalCapOnlyRejection(reasonStr);
+      failedSbMech.push({ id: sid, reason: reasonStr, keepCapOnly });
     }
     if (failedSbMech.length > 0) {
       const retryPrompt = buildMechanicalFormatRetryPrompt('SENDBACK', failedSbMech);
@@ -5105,12 +5270,19 @@ async function runSeatRereadAndGateFromPending(
         );
         costs.push(toCallCostEntry(`${stagePrefix}_SENDBACK_FORMAT_RETRY`, outcome.seat, outcome.api_model, retryRes));
         thread = [...retryMessages, { role: 'assistant', content: retryRes.text }];
-        effectiveSbReply = overlayItemReplyLines(
+        const gradeLockedIds = new Set(
+          failedSbMech
+            .filter(x => x.keepCapOnly || isMechanicalCapOnlyRejection(x.reason))
+            .map(x => x.id),
+        );
+        const lockedOverlay = overlayGradeLockedFormatRetry(
           effectiveSbReply,
           retryRes.text,
           'SENDBACK',
           new Set(failedSbMech.map(x => x.id)),
+          gradeLockedIds,
         );
+        effectiveSbReply = lockedOverlay.merged;
         sbKjvMap = await populateMissingEnforcerKjvMap(sbKjvMap, retryRes.text, transports);
         preGate = runRereadAndGate(
           outcome,
@@ -5131,6 +5303,9 @@ async function runSeatRereadAndGateFromPending(
               String(lg.item || '').trim().toUpperCase() === id,
           ),
         );
+        const flipNote = lockedOverlay.rejectedGradeFlips.length
+          ? `; grade_flip_rejected=${lockedOverlay.rejectedGradeFlips.map(f => `${f.id}(${f.orig}->${f.got})`).join(',')}`
+          : '';
         extraLogs.push({
           run_token: cp.run_token,
           seat: outcome.seat,
@@ -5142,7 +5317,7 @@ async function runSeatRereadAndGateFromPending(
           prompt_sent: retryPrompt,
           full_reply: retryRes.text || null,
           cure_status: 'RECORD-ONLY',
-          cure_reason: `${stagePrefix}_SENDBACK_FORMAT_RETRY retried ${retryIds.length} item(s) (${retryIds.join(',')}); recovered=${retryIds.length - remainingIds.length}, still_uncured=${remainingIds.length}`,
+          cure_reason: `${stagePrefix}_SENDBACK_FORMAT_RETRY retried ${retryIds.length} item(s) (${retryIds.join(',')}); recovered=${retryIds.length - remainingIds.length}, still_uncured=${remainingIds.length}${flipNote}`,
           at: new Date().toISOString(),
         });
       } catch (sbRetryErr) {
@@ -7696,22 +7871,24 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
     (list || []).map(j => {
       if (j.removed) return j;
       let cur = j;
-      // Wave AK (`W-AK-8`): deterministic Commitment 15 keystone consistency enforcement before
-      // final `ert386` and `runScorePanel` (prevents `KEYSTONE: D<n> -- STANDS` surviving alongside
-      // explicitly counted `Premise <p>` / `LINK <n>` as on Run 32 `chatgpt 1466`).
+      // Wave AK (`W-AK-8`) + Wave AL (`W-AL-1`): deterministic symmetric Commitment 15 keystone guard
+      // (BOTH Defender & Challenger) plus post-curing conceded-ground forfeit guard BEFORE final
+      // `ert386` and `runScorePanel`.
       const c15 = enforceCommitment15Keystone(String(cur.raw_text || ''), cp.rounds);
-      if (c15.changed) {
+      const postForfeit = enforcePostPanelConcededGroundForfeit(c15.text);
+      if (c15.changed || postForfeit.changed || postForfeit.forfeiting_sides.length > 0) {
         const synced = syncPostSendBackJudgmentLines(cur.raw_text, {
           origVerdict: cur.framework_verdict,
           syncStandingAndResult: true,
           rounds: cp.rounds,
         });
         const reparsed = runParseJudgment({ raw_payload: synced.text, seat: cur.seat });
+        const forcedVerdict = postForfeit.framework_verdict || reparsed.framework_verdict || 'BROKEN';
         cur = {
           ...cur,
           raw_text: synced.text,
-          framework_verdict: reparsed.framework_verdict || 'BROKEN',
-          verdict_tag: reparsed.framework_verdict || 'BROKEN',
+          framework_verdict: forcedVerdict,
+          verdict_tag: forcedVerdict,
         };
       }
       return applyErt386AndCpdSync(cur, null, confirmedClose);

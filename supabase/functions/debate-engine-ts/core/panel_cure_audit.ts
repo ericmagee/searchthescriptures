@@ -27,8 +27,10 @@ import {
   krulText,
   L4_MAX_CHARS,
   mergeRevisedTallyForCureCheck,
+  scanAnswerCheckContradictions,
   scanForcedR3WhenR4Answers,
   stripL4TrailingMetaForLength,
+  type AnswerCheckContradictionHit,
   type CureRuleItemLike,
   type DebateRoundsMap,
   type KsuSentenceUnit,
@@ -38,7 +40,9 @@ export {
   countVoidPremisesForSide,
   extractLineL4Spans,
   L4_MAX_CHARS,
+  scanAnswerCheckContradictions,
   stripL4TrailingMetaForLength,
+  type AnswerCheckContradictionHit,
 } from './cure.ts';
 import { isInlineProseL4Mention, parseFourLayerWhy, type FourLayerWhy } from './enforcer_parse.ts';
 import { gateForcedCheck } from './gate.ts';
@@ -230,11 +234,12 @@ export function countFootingLayerKinds(text: string): Array<'[L1]' | '[L2]' | '[
 }
 
 /**
- * Computes legal standing from `(concededCount, L, voidCount)` under ASK 517 (`engine_manual s8`)
- * and Wave B (`L_eff = L_raw - void_count`):
- * - `c === 0` -> `SELF-SUPPORTED`
- * - `c >= 1 && L_eff > 0 && 2 * c > L_eff` -> `COLLAPSED`
- * - `c >= 1` (tie `2 * c === L_eff` or `2 * c < L_eff`) -> `PROP-DEPENDENT`
+ * Computes legal standing from `(concededCount, L, voidCount)` under the Wave AL (`W-AL-2`)
+ * Two-Strike Collapse Rule (Operator Option #2, symmetric both sides) and Wave B
+ * (`L_eff = L_raw - void_count`):
+ * - `c <= 0` -> `SELF-SUPPORTED`
+ * - `c >= 2 || (L_eff > 0 && c >= L_eff)` -> `COLLAPSED`
+ * - `c === 1` (with `L_eff === null || L_eff >= 2`) -> `PROP-DEPENDENT`
  */
 export function expectedStandingForCount(
   concededCount: number,
@@ -243,7 +248,9 @@ export function expectedStandingForCount(
 ): 'SELF-SUPPORTED' | 'PROP-DEPENDENT' | 'COLLAPSED' {
   if (concededCount <= 0) return 'SELF-SUPPORTED';
   const effL = L !== null ? Math.max(0, L - Math.max(0, voidCount)) : null;
-  if (effL !== null && effL > 0 && 2 * concededCount > effL) return 'COLLAPSED';
+  if (concededCount >= 2 || (effL !== null && effL > 0 && concededCount >= effL)) {
+    return 'COLLAPSED';
+  }
   return 'PROP-DEPENDENT';
 }
 
@@ -302,11 +309,10 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
       (concededCount === 0 && standing !== 'SELF-SUPPORTED') ||
       (concededCount >= 1 && standing === 'SELF-SUPPORTED');
     const cMismatch = c !== null && c !== concededCount;
-    const majorityMissed = effL !== null && effL > 0 && 2 * concededCount > effL && standing !== 'COLLAPSED';
-    const minorityCollapsed =
-      effL !== null && effL > 0 && concededCount >= 1 && 2 * concededCount <= effL && standing === 'COLLAPSED';
+    const twoStrikeMissed = expected === 'COLLAPSED' && standing !== 'COLLAPSED';
+    const singleStrikeCollapsed = expected === 'PROP-DEPENDENT' && standing === 'COLLAPSED';
 
-    if (standingIllegal || cMismatch || majorityMissed || minorityCollapsed) {
+    if (standingIllegal || cMismatch || twoStrikeMissed || singleStrikeCollapsed) {
       const reasons: string[] = [];
       if (standingIllegal) {
         reasons.push(
@@ -318,14 +324,14 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
           `${sp.side} STANDING reports c=${c} while ${sp.side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS'} is ${concededCount}`,
         );
       }
-      if (majorityMissed && !standingIllegal) {
+      if (twoStrikeMissed && !standingIllegal) {
         reasons.push(
-          `${sp.side} STANDING is ${standing} while ${concededCount}/${effL}${voidCount > 0 ? ` (L_raw=${L}, void=${voidCount})` : ''} (>50%) premises are conceded/unexhibited (expected ${expected})`,
+          `${sp.side} STANDING is ${standing} while ${concededCount}${effL !== null ? `/${effL}` : ''}${voidCount > 0 ? ` (L_raw=${L}, void=${voidCount})` : ''} premises are conceded/unexhibited (two-strike collapse: c >= 2 or c >= L requires ${expected})`,
         );
       }
-      if (minorityCollapsed && !standingIllegal) {
+      if (singleStrikeCollapsed && !standingIllegal) {
         reasons.push(
-          `${sp.side} STANDING is COLLAPSED while only ${concededCount}/${effL}${voidCount > 0 ? ` (L_raw=${L}, void=${voidCount})` : ''} (<=50%) premises are conceded/unexhibited (expected ${expected})`,
+          `${sp.side} STANDING is COLLAPSED while only ${concededCount}${effL !== null ? `/${effL}` : ''}${voidCount > 0 ? ` (L_raw=${L}, void=${voidCount})` : ''} premise is conceded/unexhibited (single strike with L >= 2 requires ${expected})`,
         );
       }
       out.push({
@@ -339,7 +345,7 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
         void_count: voidCount,
         c,
         expected_standing: expected,
-        standing_illegal: standingIllegal || majorityMissed || minorityCollapsed,
+        standing_illegal: standingIllegal || twoStrikeMissed || singleStrikeCollapsed,
         c_mismatch: cMismatch,
         why: reasons.join('; '),
       });
@@ -1098,6 +1104,22 @@ export function runDeterministicCureAudit(
   const b7Hits = b7Scan(judgeText, rounds);
   for (const hit of b7Hits) {
     marks.push(`[AUDIT v50: E-B7 self-contradiction on ${hit.side} Premise ${hit.n} (${hit.verses})]`);
+  }
+
+  // Wave AL (`W-AL-4` / `B6` / `E-ACCON`): flag when ONE judge grades the exact same
+  // witness (`<Book Ch:V> [<round>]`) BOTH `MEETS` and `MISSES`/`FAILS` within one judgment.
+  const acconHits = scanAnswerCheckContradictions(judgeText);
+  for (const hit of acconHits) {
+    pushItem(
+      'E-ACCON',
+      {
+        side: hit.round.startsWith('CR') ? 'DEFENDER' : 'CHALLENGER',
+        link: `${hit.verse} [${hit.round}]`,
+        line: hit.lines.join(' || ').slice(0, 4000),
+        why: hit.why,
+      },
+      `[AUDIT v50: E-ACCON contradictory ANSWER CHECK on ${hit.verse} [${hit.round}] (MEETS vs ${hit.adverse_grades.join('/')})]`,
+    );
   }
 
   // ---------------------------------------------------------------------------

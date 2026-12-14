@@ -136,11 +136,11 @@ check(
   'Triple-Copy Mirror Lock (PANEL_METHOD_TOP/POSTURE_PART2/JUDGE_ENFORCER_JAGR), Draft Anchor, E-TALLY rules, & Rulings 382/383 neutrality',
   () => {
     const c7Phrase =
-      "In my ROUND TALLY, each contested point P1..Pn strictly records my own collision grade for that point (DEFENDER LINK BROKEN tallies CHALLENGER, CHALLENGER LINK BROKEN tallies DEFENDER, and UNDERDETERMINED or STANDS tallies SPLIT, with no second award on open collisions; Commitment 8's standard of a fact that the quoted rows, read together, do not give stays on the collision and answer grades themselves). ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.";
+      "In my LINK TALLY, each contested point P1..Pn strictly records my own collision grade for that point (DEFENDER LINK BROKEN tallies CHALLENGER, CHALLENGER LINK BROKEN tallies DEFENDER, and UNDERDETERMINED or STANDS tallies SPLIT, with no second award on open collisions; Commitment 8's standard of a fact that the quoted rows, read together, do not give stays on the collision and answer grades themselves). ANSWER CHECK counts are recorded for visibility only and do not mechanically decide a point.";
     const c8Phrase =
-      "When neither chain breaks and both standings and conceded counts are equal, the defender's unbroken chain stands under this chain-breaking burden, and ROUND TALLY across P1..Pn records the collision-grade tally on the locked record (with WHICH HOLDS naming that seat's deciding vote).";
+      "When neither chain breaks and both standings and conceded counts are equal, the defender's unbroken chain stands under this chain-breaking burden, and LINK TALLY across P1..Pn records the collision-grade tally on the locked record (with WHICH HOLDS naming that seat's deciding vote).";
     const c17Phrase =
-      'At the verdict I set the two whole positions side by side, read each with all its witnesses together, and name the one that holds; my grades and ROUND TALLY FINAL line agree with it, and on an unbroken tied seat my WHICH HOLDS line is my deciding vote.';
+      'At the verdict I set the two whole positions side by side, read each with all its witnesses together, and name the one that holds; my grades and LINK TALLY FINAL line agree with it, and on an unbroken tied seat my WHICH HOLDS line is my deciding vote.';
 
     // Commitment 7 mirrored across POSTURE_PART2 & JUDGE_ENFORCER_JAGR (G2 Pure Tally)
     assert.ok(POSTURE_PART2.includes(c7Phrase), 'POSTURE_PART2 missing G2 Pure Tally Commitment 7');
@@ -191,8 +191,8 @@ check(
 
     // PANEL_JUDGE_SYS_BASE JSON schema & ROUND TALLY / TALLY TOTAL / FINAL format
     assert.ok(
-      PANEL_JUDGE_SYS_BASE.includes('COLLISION POINTS, ANSWER CHECK, ROUND TALLY (and TALLY TOTAL), the citation check,'),
-      'PANEL_JUDGE_SYS_BASE reasoning field list must include ANSWER CHECK, ROUND TALLY (and TALLY TOTAL)',
+      PANEL_JUDGE_SYS_BASE.includes('COLLISION POINTS, ANSWER CHECK, LINK TALLY (and TALLY TOTAL), the citation check,'),
+      'PANEL_JUDGE_SYS_BASE reasoning field list must include ANSWER CHECK, LINK TALLY (and TALLY TOTAL)',
     );
     assert.ok(PANEL_JUDGE_SYS_BASE.includes('TALLY TOTAL: DEFENDER <d> | CHALLENGER <c> | SPLIT <s>'));
     assert.ok(PANEL_JUDGE_SYS_BASE.includes('FINAL: DEFENDER | CHALLENGER'));
@@ -208,7 +208,7 @@ check(
     const draftSys = applyDraftRulebookPatches(`${PANEL_METHOD_TOP}\n\n${PANEL_JUDGE_SYS_BASE}`);
     assert.ok(draftSys.includes('BAR, applied first:'), 'Draft rulebook must inject BAR clause');
     assert.ok(
-      draftSys.includes('COLLISION POINTS, EXCLUSIVITY, ANSWER CHECK, ROUND TALLY (and TALLY TOTAL), the citation check,'),
+      draftSys.includes('COLLISION POINTS, EXCLUSIVITY, ANSWER CHECK, LINK TALLY (and TALLY TOTAL), the citation check,'),
       'Draft rulebook must inject EXCLUSIVITY directly after COLLISION POINTS',
     );
     const draftMsgs = buildNeutralPanelJudgeMessages({
@@ -236,7 +236,7 @@ check(
     );
     assert.ok(
       PANEL_JUDGE_SYS_BASE.includes(
-        'the defender\'s chain survived the challenger\'s chain-breaking burden (Commitment 8), so RESULT is DEFENDER WINS (pure ROUND TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote).',
+        'the defender\'s chain survived the challenger\'s chain-breaking burden (Commitment 8), so RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote).',
       ),
       'V2: Line 2 RESULT must state crisp unbroken 0v0 HELD -> DEFENDER WINS pure-tally rule',
     );

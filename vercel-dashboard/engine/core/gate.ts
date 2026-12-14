@@ -23,6 +23,7 @@ import { isInlineProseL4Mention, parseFourLayerWhy } from './enforcer_parse.ts';
 import {
   checkL3VerseCap,
   checkSubstantiveL4Inference,
+  expectedStandingForCount,
   isPureStatedConcessionLine,
   isSubstantiveJudgeRewriteLine,
   layAllRulCards,
@@ -1151,7 +1152,7 @@ export function whl507Verdict(text: unknown, tag?: string | null): 'HELD' | 'PAR
  * - `E-GCA`: (a) two conflicting grades on one `D<i> vs C<j>` pair, AND (b) standing vs conceded
  *   count disagreement for BOTH `DEFENSE STANDING` (`CONCEDED LINKS`) and `CHALLENGE STANDING`
  *   (`CHALLENGER CONCEDED LINKS`), including `SELF-SUPPORTED` vs `c >= 1`, `c === 0` vs non-`SELF-SUPPORTED`,
- *   and `COLLAPSED` on a tie or `c <= L/2`
+ *   and Wave AL two-strike collapse (`c >= 2 || c >= L_eff -> COLLAPSED`; `c === 1 && L_eff >= 2 -> PROP-DEPENDENT`)
  * - `E-RTL`: `RESULT:` vs `DEFENDER LINK BROKEN` / `KEYSTONE` / `RETRACTION LEFT STANDING`
  * - `E-WHL`: `WHICH HOLDS:` vs verdict word / `RESULT:` (`WHL507`)
  * - `E-KSC`: `KEYSTONE: D<n>` state vs `D<n>` collision / withdrawal lines
@@ -1262,14 +1263,22 @@ export function scanSck624SelfCheck(
     const label = side === 'DEFENDER' ? 'DEFENSE STANDING' : 'CHALLENGE STANDING';
     const concLabel = side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS';
 
+    const expected = expectedStandingForCount(c, effL);
     const faults: string[] = [];
     if (c === 0 && st !== 'SELF-SUPPORTED') {
       faults.push(`${label} (${st}) disagrees with ${concLabel} (0)`);
     } else if (c > 0 && st === 'SELF-SUPPORTED') {
       faults.push(`${label} (SELF-SUPPORTED) disagrees with ${concLabel} (${c})`);
-    } else if (st === 'COLLAPSED' && effL !== null && effL > 0 && 2 * c <= effL) {
-      faults.push(`${label} (COLLAPSED) disagrees with L=${effL} c=${c} (tie or minority is not COLLAPSED)`);
-    } else if (standC !== null && standC !== c) {
+    } else if (expected === 'COLLAPSED' && st !== 'COLLAPSED') {
+      faults.push(
+        `${label} (${st}) disagrees with ${effL !== null ? `L=${effL} ` : ''}c=${c} (two-strike collapse: c >= 2 or c >= L is COLLAPSED)`,
+      );
+    } else if (expected === 'PROP-DEPENDENT' && st === 'COLLAPSED') {
+      faults.push(
+        `${label} (COLLAPSED) disagrees with ${effL !== null ? `L=${effL} ` : ''}c=${c} (single conceded/unexhibited premise with L >= 2 is PROP-DEPENDENT)`,
+      );
+    }
+    if (standC !== null && standC !== c) {
       faults.push(`${label} c=${standC} disagrees with ${concLabel} (${c})`);
     }
 

@@ -823,7 +823,7 @@ export function buildReversedCloseSentencesNote(
     list
       .map(
         x =>
-          `\n- ${SD} on ${String(x.verse || '')}: the closing round [${String(x.closing_round || '')}] says: "${String(x.closing_q || '')}". ` +
+          `\n- ${SD} on ${String(x.verse || '')}: the Closing Statement [${String(x.closing_round || '')}] says: "${String(x.closing_q || '')}". ` +
           `The same side said in [${String(x.earlier_round || '')}]: "${String(x.earlier_q || '')}". ` +
           'The close sentence is disregarded (this by itself breaks no link; only a pair listed under CONFIRMED CLOSING CONTRADICTIONS is confirmed); ' +
           `grade this side's earlier answer on ${String(x.verse || '')} on its own words, against the verse.`,
@@ -1102,7 +1102,7 @@ export function buildL2WordCheckBlock(l2?: L2CheckReportInput | null): string {
     L.push(
       "GLOSS CHECK -- computed by the system, not by a model, against the record's lexicon, the entries both debaters were served on their [L2] sheet (no gloss is given to you; md_notes_rulings 382, 383): " +
         `${GL.length} lexicon meanings quoted; ${GL.length - tr.length - pt - ad.length} WHOLE; ${ad.length} GLOSS ADDED; ${pt} one sense or one rendering quoted alone (not listed); ${tr.length} GLOSS TRIMMED, a quotation that gives the entry as a list and leaves out senses of it. ` +
-        'Trimmed lines are listed link rounds first, then closes, then rounds 2 and 1; each prints only the senses the quotation left out. A meaning shown by cutting a lexicon line fails (Commitment 7): weigh what was left out against the meaning the side drew from its quotation.',
+        'Trimmed lines are listed Link Examination first, then Closing Statements, then Rebuttals and Constructives; each prints only the senses the quotation left out. A meaning shown by cutting a lexicon line fails (Commitment 7): weigh what was left out against the meaning the side drew from its quotation.',
     );
     for (const g of tr.slice(0, 60)) {
       L.push(

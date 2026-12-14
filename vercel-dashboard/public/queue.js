@@ -27,6 +27,43 @@ if(!__qWin.__qWrapped){
   };
  }
 }
+function formatQueueStage(st){
+ var k=String(st||'').trim();
+ if(!k)return '';
+ var exact={
+  ROUND_D1:'Phase 1: Debating (Constructive Defender)',
+  ROUND_D1B:'Phase 1: Debating (Constructive (Retry) Defender)',
+  ROUND_C1:'Phase 1: Debating (Constructive Challenger)',
+  ROUND_C1B:'Phase 1: Debating (Constructive (Retry) Challenger)',
+  ROUND_D2:'Phase 1: Debating (Rebuttal Defender)',
+  ROUND_D2B:'Phase 1: Debating (Rebuttal (Retry) Defender)',
+  ROUND_C2:'Phase 1: Debating (Rebuttal Challenger)',
+  ROUND_C2B:'Phase 1: Debating (Rebuttal (Retry) Challenger)',
+  MID_DEBATE_GRANTS_R2:'Phase 1: Conceded-Ground Check (After Rebuttal)',
+  ROUND_D3:'Phase 1: Debating (Link Examination Defender)',
+  ROUND_D3B:'Phase 1: Debating (Link Examination (Retry) Defender)',
+  ROUND_C3:'Phase 1: Debating (Link Examination Challenger)',
+  ROUND_C3B:'Phase 1: Debating (Link Examination (Retry) Challenger)',
+  MID_DEBATE_GRANTS_R3:'Phase 1: Conceded-Ground Check (After Link Examination)',
+  ROUND_D4:'Phase 1: Debating (Closing Statement Defender)',
+  ROUND_D4B:'Phase 1: Debating (Closing Statement (Retry) Defender)',
+  ROUND_C4:'Phase 1: Debating (Closing Statement Challenger)',
+  ROUND_C4B:'Phase 1: Debating (Closing Statement (Retry) Challenger)'
+ };
+ if(exact[k])return exact[k];
+ return k
+  .replace(/\bMID_DEBATE_GRANTS_R2\b/g,'Phase 1: Conceded-Ground Check (After Rebuttal)')
+  .replace(/\bMID_DEBATE_GRANTS_R3\b/g,'Phase 1: Conceded-Ground Check (After Link Examination)')
+  .replace(/\bRound\s+1B\b/gi,'Constructive (Retry)')
+  .replace(/\bRound\s+1\b/gi,'Constructive')
+  .replace(/\bRound\s+2B\b/gi,'Rebuttal (Retry)')
+  .replace(/\bRound\s+2\b/gi,'Rebuttal')
+  .replace(/\bRound\s+3B\b/gi,'Link Examination (Retry)')
+  .replace(/\bRound\s+3\b/gi,'Link Examination')
+  .replace(/\bRound\s+4B\b/gi,'Closing Statement (Retry)')
+  .replace(/\bRound\s+4\b/gi,'Closing Statement')
+  .replace(/\bQuestion\s+Round\b/gi,'Clarification Check');
+}
 renderQueue=function(isAuto){
  if(__qWin.__qbusy)return Promise.resolve();
  var ctl=document.getElementById('ctl');
@@ -69,7 +106,7 @@ renderQueue=function(isAuto){
    var lab=st;
    if(st==='RUNNING'){
     var parts=['RUNNING'];
-    if(r.stage)parts.push(String(r.stage));
+    if(r.stage)parts.push(formatQueueStage(r.stage));
     if(r.calls_done!==null&&r.calls_done!==undefined&&Number(r.calls_done)>=0)parts.push(Number(r.calls_done)+' calls');
     lab=parts.join(' \u00b7 ');
    }else if(st==='FAILED'){

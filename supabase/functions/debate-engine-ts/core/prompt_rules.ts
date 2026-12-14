@@ -64,12 +64,13 @@ export const REV49_ORACLE_PROMPT_RULES = {
 } as const;
 
 /**
- * Pure TypeScript port of Rev 49 `REV49-6` (`Panel Build L441` ASK 517 alignment):
- * standing follows conceded count `c` only (`0` = SELF-SUPPORTED, `1..2` = PROP-DEPENDENT,
- * `>=3` = COLLAPSED); omits the retired sentence claiming a BROKEN link bars SELF-SUPPORTED.
+ * Pure TypeScript port of Rev 49 `REV49-6` (`Panel Build L441` ASK 517 alignment)
+ * updated in Wave AL (`W-AL-2` Two-Strike Collapse, Operator Option #2, symmetric both sides):
+ * standing follows conceded count `c` only (`0` = SELF-SUPPORTED, `1` with `L >= 2` = PROP-DEPENDENT,
+ * `>= 2` or `c >= L` = COLLAPSED); omits the retired sentence claiming a BROKEN link bars SELF-SUPPORTED.
  */
 export const REV49_ASK517_STANDING_RULE =
-  'DEFENSE STANDING and CHALLENGE STANDING follow the conceded-premise count c alone (c = 0: SELF-SUPPORTED; c = 1 or 2: PROP-DEPENDENT; c >= 3: COLLAPSED); link-collision breaks are graded on RESULT and KEYSTONE separately.';
+  'DEFENSE STANDING and CHALLENGE STANDING follow the conceded-premise count c alone (c = 0: SELF-SUPPORTED; c = 1 with L >= 2: PROP-DEPENDENT; c >= 2 or c >= L: COLLAPSED); link-collision breaks are graded on RESULT and KEYSTONE separately.';
 
 export const REV42_CHALLENGER_PROMPT_RULES = {
   /** Init with Guards (non-Oracle frame): forward "quoted above" guard. */

@@ -106,12 +106,14 @@ function odOpen(id){
    +row('Date',esc(ctm(d.created_at))+(d.run_token?' &middot; run '+esc(d.run_token):''))
    +'</div>';
   h+='<div class="h2">Judges</div><div class="card"><div class="item"><div class="g"><span class="sub" style="white-space:normal">Every grade on this card is '+esc(odVSideT(d))+'.</span></div></div>'+J.map(function(j,i){return '<div class="item"><div class="g"><span class="ttl">Panel judge '+(i+1)+' &middot; '+esc(odJName(j.seat,j.model))+'</span><span class="sub">'+esc(j.model||'')+(j.defense_standing?' &middot; defense '+esc(j.defense_standing):'')+(j.challenge_standing?' &middot; challenge '+esc(j.challenge_standing):'')+'</span></div><span class="tag '+odTagCls(j.verdict)+'">'+esc(j.verdict||'?')+'</span></div>';}).join('')+(J.length?'':'<div class="item"><div class="g"><span class="ttl">No panel judgments recorded</span></div></div>')+'<div class="item"><div class="g"><span class="ttl">Panel result</span><span class="sub">'+esc(d.panel_split||'')+'</span></div><span class="tag '+odTagCls(d.panel_verdict)+'">'+esc(d.panel_verdict||'?')+'</span></div></div>';
-  h+=turn('Defender &mdash; '+esc(D)+' &middot; R1','who-def',odSAN(d.def_r1));
-  h+=turn('Challenger &mdash; '+esc(C)+' &middot; R1','who-cha',odSAN(d.cha_r1));
-  h+=turn('Defender &mdash; '+esc(D)+' &middot; R2','who-def',odSAN(d.def_r2));
-  h+=turn('Challenger &mdash; '+esc(C)+' &middot; R2','who-cha',odSAN(d.cha_r2));
-  h+=turn('Defender &mdash; '+esc(D)+' &middot; R3 link round','who-def',odSAN(d.def_r3));
-  h+=turn('Challenger &mdash; '+esc(C)+' &middot; R3 link round','who-cha',odSAN(d.cha_r3));
+  h+=turn('Defender &mdash; '+esc(D)+' &middot; Constructive [CR1]','who-def',odSAN(d.def_r1));
+  h+=turn('Challenger &mdash; '+esc(C)+' &middot; Constructive [DR1]','who-cha',odSAN(d.cha_r1));
+  h+=turn('Defender &mdash; '+esc(D)+' &middot; Rebuttal [CR2]','who-def',odSAN(d.def_r2));
+  h+=turn('Challenger &mdash; '+esc(C)+' &middot; Rebuttal [DR2]','who-cha',odSAN(d.cha_r2));
+  h+=turn('Defender &mdash; '+esc(D)+' &middot; Link Examination [CR3]','who-def',odSAN(d.def_r3));
+  h+=turn('Challenger &mdash; '+esc(C)+' &middot; Link Examination [DR3]','who-cha',odSAN(d.cha_r3));
+  if(d.def_r4) h+=turn('Defender &mdash; '+esc(D)+' &middot; Closing Statement [CR4]','who-def',odSAN(d.def_r4));
+  if(d.cha_r4) h+=turn('Challenger &mdash; '+esc(C)+' &middot; Closing Statement [DR4]','who-cha',odSAN(d.cha_r4));
   J.forEach(function(j,i){h+=turn('Panel judge '+(i+1)+' &mdash; '+esc(odJName(j.seat,j.model))+' &middot; '+esc(j.verdict||'?'),'who-syn',odSAN(j.verdict_raw));});
   sh.innerHTML=h;
  }).catch(sheetFail);

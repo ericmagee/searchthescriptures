@@ -1063,8 +1063,11 @@ const E4L_BOOK_ALIASES: Readonly<Record<string, string>> = {
   'prayer of manasseh': 'prayer of manassah',
 };
 
+const E4L_NUM_BOOK_NEXT_PAT =
+  '(?:Chronicles|Corinthians|Esdras|John|Kings|Maccabees|Peter|Samuel|Thessalonians|Timothy)';
+
 const E4L_VERSE_REF_RE = new RegExp(
-  `(?<![A-Za-z0-9])(${E4L_CANONICAL_BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?((?:\\s*,\\s*\\d{1,3}(?!\\s*:)(?:\\s*[-\\u2013]\\s*\\d{1,3})?)*)`,
+  `(?<![A-Za-z0-9])(${E4L_CANONICAL_BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?((?:\\s*,\\s*\\d{1,3}(?!\\s*(?::|${E4L_NUM_BOOK_NEXT_PAT}\\b))(?:\\s*[-\\u2013]\\s*\\d{1,3})?)*)`,
   'gi',
 );
 
@@ -2135,67 +2138,418 @@ export interface PostSendBackSyncResult {
  */
 export function enforceCommitment15Keystone(
   rawText: string,
-  rounds?: { DR2?: string | null } | null,
+  rounds?: { DR2?: string | null; CR3?: string | null; DR3?: string | null } | null,
 ): {
   text: string;
   changed: boolean;
   keyNum: number | null;
   mappedPrem: number | null;
+  challengerKeyNum: number | null;
+  challengerMappedPrem: number | null;
+  challengerChanged: boolean;
 } {
   const input = String(rawText || '');
-  if (!input.trim()) return { text: input, changed: false, keyNum: null, mappedPrem: null };
-  const lines = input.split('\n');
+  if (!input.trim()) {
+    return {
+      text: input,
+      changed: false,
+      keyNum: null,
+      mappedPrem: null,
+      challengerKeyNum: null,
+      challengerMappedPrem: null,
+      challengerChanged: false,
+    };
+  }
+  let lines = input.split('\n');
+  let changed = false;
+  let defKeyNum: number | null = null;
+  let defMappedPrem: number | null = null;
+
+  // 1. Defender Commitment 15 keystone guard (`KEYSTONE: D<n> -- STANDS` vs `CONCEDED LINKS`)
   const kIdx = lines.findIndex(l => /^\s*[*_`]*KEYSTONE\s*:/i.test(l));
   const dConcLine = lines.find(l => /^\s*[*_`]*CONCEDED\s+LINKS\s*:/i.test(l));
-  if (kIdx < 0 || !dConcLine) return { text: input, changed: false, keyNum: null, mappedPrem: null };
-  const kRaw = lines[kIdx];
-  const kClean = kRaw.replace(/[*_`]+/g, '').trim();
-  const km = kClean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b(.*)$/i);
-  if (!km || km[2].toUpperCase() !== 'STANDS') {
-    return { text: input, changed: false, keyNum: null, mappedPrem: null };
+  if (kIdx >= 0 && dConcLine) {
+    const kRaw = lines[kIdx];
+    const kClean = kRaw.replace(/[*_`]+/g, '').trim();
+    const km = kClean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b(.*)$/i);
+    if (km && km[2].toUpperCase() === 'STANDS') {
+      const keyNum = Number(km[1]);
+      const dConcClean = dConcLine.replace(/[*_`]+/g, '').trim();
+      const dConcM = dConcClean.match(/^CONCEDED\s+LINKS\s*:\s*(\d+)/i);
+      const dConc = dConcM ? Number(dConcM[1]) : 0;
+      if (dConc > 0) {
+        const countedPrems = extractCountedPremiseNumsFromLine(dConcLine);
+        const dConcStripped = dConcClean.replace(
+          /\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED|WITHDRAWN)\b[^.;\n]*/gi,
+          '',
+        );
+        const directLinkHit = new RegExp(
+          `\\bLINK\\s+${keyNum}\\b[^;\\n]*\\b(?:UNEXHIBITED|CONCEDED|WITHDRAWN)\\b`,
+          'i',
+        ).test(dConcStripped);
+        const premToLink = rounds?.DR2 ? parsePremiseToLinkMap(rounds.DR2) : new Map<number, number>();
+        let mappedPrem: number | null = null;
+        if (premToLink.size > 0) {
+          const found = countedPrems.find(p => premToLink.get(p) === keyNum);
+          if (found !== undefined) mappedPrem = found;
+        } else if (countedPrems.includes(keyNum)) {
+          const hasExplicitConcededPrem =
+            /\b(?:CONCEDED|express\s+withdrawals?)\b/i.test(dConcStripped) ||
+            new RegExp(
+              `^\\s*[*_\`]*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*(?:defender\\s+)?premise\\s+${keyNum}\\b[^\\n]*(?:--|\\u2014|\\u2013)\\s*CONCEDED\\b`,
+              'im',
+            ).test(input);
+          if (hasExplicitConcededPrem) mappedPrem = keyNum;
+        }
+        if (directLinkHit || mappedPrem !== null) {
+          const leadWs = (kRaw.match(/^(\s*)/) || ['', ''])[1];
+          const origTail = (km[3] || '').replace(/^\s*(?:--|\u2014|\u2013|:)\s*/, '').trim();
+          const premLabel = mappedPrem !== null ? ` (Premise ${mappedPrem})` : '';
+          const origSuffix = origTail ? `; original: ${origTail}` : '';
+          lines[kIdx] =
+            `${leadWs}KEYSTONE: D${keyNum} -- BROKEN -- [superseded original STANDS under Commitment 15 (pkgRCD): CONCEDED LINKS counts LINK ${keyNum}${premLabel} as CONCEDED/UNEXHIBITED${origSuffix}]`;
+          const syncedText = syncKeystoneRulingCard(lines.join('\n'), `D${keyNum}`, 'BROKEN');
+          lines = syncedText.split('\n');
+          changed = true;
+          defKeyNum = keyNum;
+          defMappedPrem = mappedPrem;
+        }
+      }
+    }
   }
-  const keyNum = Number(km[1]);
-  const dConcClean = dConcLine.replace(/[*_`]+/g, '').trim();
-  const dConcM = dConcClean.match(/^CONCEDED\s+LINKS\s*:\s*(\d+)/i);
-  const dConc = dConcM ? Number(dConcM[1]) : 0;
-  if (dConc <= 0) return { text: input, changed: false, keyNum: null, mappedPrem: null };
 
-  const countedPrems = extractCountedPremiseNumsFromLine(dConcLine);
-  const dConcStripped = dConcClean.replace(
-    /\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED|WITHDRAWN)\b[^.;\n]*/gi,
-    '',
-  );
-  const directLinkHit = new RegExp(
-    `\\bLINK\\s+${keyNum}\\b[^;\\n]*\\b(?:UNEXHIBITED|CONCEDED|WITHDRAWN)\\b`,
-    'i',
-  ).test(dConcStripped);
-  const premToLink = rounds?.DR2 ? parsePremiseToLinkMap(rounds.DR2) : new Map<number, number>();
-  let mappedPrem: number | null = null;
-  if (premToLink.size > 0) {
-    const found = countedPrems.find(p => premToLink.get(p) === keyNum);
-    if (found !== undefined) mappedPrem = found;
-  } else if (countedPrems.includes(keyNum)) {
-    const hasExplicitConcededPrem =
-      /\b(?:CONCEDED|express\s+withdrawals?)\b/i.test(dConcStripped) ||
-      new RegExp(
-        `^\\s*[*_\`]*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*(?:defender\\s+)?premise\\s+${keyNum}\\b[^\\n]*(?:--|\\u2014|\\u2013)\\s*CONCEDED\\b`,
-        'im',
-      ).test(input);
-    if (hasExplicitConcededPrem) mappedPrem = keyNum;
-  }
-  if (!directLinkHit && mappedPrem === null) {
-    return { text: input, changed: false, keyNum: null, mappedPrem: null };
+  // 2. Wave AL (`W-AL-1`): Symmetric Challenger Commitment 15 guard (`CHALLENGER CONCEDED LINKS`
+  //    counting Challenger keystone `C<m>` while `CHALLENGER KEYSTONE: C<m> -- STANDS` or
+  //    `RESULT: CHALLENGER WINS` survives uncured).
+  let challengerKeyNum: number | null = null;
+  let challengerMappedPrem: number | null = null;
+  let challengerChanged = false;
+  const cConcLine = lines.find(l => /^\s*[*_`]*CHALLENGER\s+CONCEDED\s+LINKS\s*:/i.test(l));
+  if (cConcLine) {
+    const cConcClean = cConcLine.replace(/[*_`]+/g, '').trim();
+    const cConcM = cConcClean.match(/^CHALLENGER\s+CONCEDED\s+LINKS\s*:\s*(\d+)/i);
+    const cConc = cConcM ? Number(cConcM[1]) : 0;
+    if (cConc > 0) {
+      const ckIdx = lines.findIndex(l => /^\s*[*_`]*CHALLENGER\s+KEYSTONE\s*:/i.test(l));
+      const ckMatch =
+        ckIdx >= 0
+          ? lines[ckIdx]
+              .replace(/[*_`]+/g, '')
+              .trim()
+              .match(/^CHALLENGER\s+KEYSTONE\s*:\s*C(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b(.*)$/i)
+          : null;
+      const cr3PremMap = rounds?.CR3 ? parsePremiseToLinkMap(rounds.CR3) : new Map<number, number>();
+      let cKeyNum: number | null = ckMatch ? Number(ckMatch[1]) : null;
+      if (cKeyNum === null && cr3PremMap.size > 0) {
+        cKeyNum = Math.max(...cr3PremMap.values());
+      }
+      if (cKeyNum === null && rounds?.DR3) {
+        const dr3Links = [...String(rounds.DR3).matchAll(/\b(?:LINK|C)\s*(\d+)\b/gi)].map(m => Number(m[1]));
+        if (dr3Links.length > 0) cKeyNum = Math.max(...dr3Links);
+      }
+      if (cKeyNum === null) {
+        const csLine = lines.find(l => /^\s*[*_`]*CHALLENGE\s+STANDING\s*:/i.test(l));
+        const lm = csLine?.replace(/[*_`]+/g, '').match(/\bL\s*=\s*(\d+)/i);
+        if (lm && Number(lm[1]) > 0) cKeyNum = Number(lm[1]);
+      }
+      if (cKeyNum !== null && cKeyNum > 0) {
+        const countedCPrems = extractCountedPremiseNumsFromLine(cConcLine);
+        const cConcStripped = cConcClean.replace(
+          /\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED|WITHDRAWN)\b[^.;\n]*/gi,
+          '',
+        );
+        const directCLinkHit = new RegExp(
+          `\\b(?:LINK\\s+${cKeyNum}|C${cKeyNum})\\b[^;\\n]*\\b(?:UNEXHIBITED|CONCEDED|WITHDRAWN)\\b`,
+          'i',
+        ).test(cConcStripped);
+        let cMapped: number | null = null;
+        if (cr3PremMap.size > 0) {
+          const found = countedCPrems.find(p => cr3PremMap.get(p) === cKeyNum);
+          if (found !== undefined) cMapped = found;
+        } else if (countedCPrems.includes(cKeyNum)) {
+          const hasExplicitCConceded =
+            /\b(?:CONCEDED|UNEXHIBITED|WITHDRAWN|express\s+withdrawals?)\b/i.test(cConcStripped) ||
+            new RegExp(
+              `^\\s*[*_\`]*RULING\\s*(?:--|\\u2014|\\u2013|:)\\s*challenger\\s+premise\\s+${cKeyNum}\\b[^\\n]*(?:--|\\u2014|\\u2013)\\s*(?:CONCEDED|UNEXHIBITED)\\b`,
+              'im',
+            ).test(input);
+          if (hasExplicitCConceded) cMapped = cKeyNum;
+        }
+        if (directCLinkHit || cMapped !== null) {
+          const premLabel = cMapped !== null ? ` (Premise ${cMapped})` : '';
+          if (ckIdx >= 0 && ckMatch && ckMatch[2].toUpperCase() === 'STANDS') {
+            const leadWs = (lines[ckIdx].match(/^(\s*)/) || ['', ''])[1];
+            const origTail = (ckMatch[3] || '').replace(/^\s*(?:--|\u2014|\u2013|:)\s*/, '').trim();
+            const origSuffix = origTail ? `; original: ${origTail}` : '';
+            lines[ckIdx] =
+              `${leadWs}CHALLENGER KEYSTONE: C${cKeyNum} -- BROKEN -- [superseded original STANDS under Commitment 15 (pkgRCD): CHALLENGER CONCEDED LINKS counts LINK ${cKeyNum}${premLabel} as CONCEDED/UNEXHIBITED${origSuffix}]`;
+            challengerChanged = true;
+          }
+          const resIdx = lines.findIndex(l => /^\s*[*_`]*RESULT\s*:\s*CHALLENGER\s+WINS\b/i.test(l));
+          if (resIdx >= 0 && !/\[superseded\s+original\b/i.test(lines[resIdx])) {
+            const leadWs = (lines[resIdx].match(/^(\s*)/) || ['', ''])[1];
+            const resRest = lines[resIdx]
+              .replace(/[*_`]+/g, '')
+              .replace(/^\s*RESULT\s*:\s*CHALLENGER\s+WINS\b\s*(?:--|\u2014|\u2013|:)?\s*/i, '')
+              .trim();
+            lines[resIdx] =
+              `${leadWs}RESULT: UNDERDETERMINED -- [superseded original CHALLENGER WINS under Commitment 15 (pkgRCD): CHALLENGER CONCEDED LINKS counts challenger keystone C${cKeyNum}${premLabel}${resRest ? `; original: ${resRest}` : ''}]`;
+            challengerChanged = true;
+          }
+          if (challengerChanged) {
+            changed = true;
+            challengerKeyNum = cKeyNum;
+            challengerMappedPrem = cMapped;
+          }
+        }
+      }
+    }
   }
 
-  const leadWs = (kRaw.match(/^(\s*)/) || ['', ''])[1];
-  const origTail = (km[3] || '').replace(/^\s*(?:--|\u2014|\u2013|:)\s*/, '').trim();
-  const premLabel = mappedPrem !== null ? ` (Premise ${mappedPrem})` : '';
-  const origSuffix = origTail ? `; original: ${origTail}` : '';
-  lines[kIdx] =
-    `${leadWs}KEYSTONE: D${keyNum} -- BROKEN -- [superseded original STANDS under Commitment 15 (pkgRCD): CONCEDED LINKS counts LINK ${keyNum}${premLabel} as CONCEDED/UNEXHIBITED${origSuffix}]`;
+  return {
+    text: changed ? lines.join('\n') : input,
+    changed,
+    keyNum: defKeyNum,
+    mappedPrem: defMappedPrem,
+    challengerKeyNum,
+    challengerMappedPrem,
+    challengerChanged,
+  };
+}
+
+const POST_PANEL_FORFEIT_NEGATED_RE =
+  /\b(?:did\s+not|does\s+not|do\s+not|never|(?:not|without)\s+(?:relying|resting|building|reasserting|rested))\s+(?:rely|rest|build|reassert|invoke|relying|resting|building|reasserting|on|upon)\b|\b(?:keeps?|kept|maintains?)\s+the\s+withdrawal\b|\bnot\s+rested\s+on\b/i;
+
+const POST_PANEL_CONCEDED_GROUND_RE =
+  /\bREASSERTED\s+IN\s+\[?(?:CR|DR)[2-4]\]?\b|\b(?:re-?assert(?:ed|s|ing)?)\s+(?:[^.;\n]{0,50}\b)?(?:what\s+(?:it|they|he|she|was)\s+|its\s+own\s+|the\s+|that\s+|a\s+)?(?:previously\s+|earlier\s+)?(?:withdrawn|dropped|conceded|granted)\b|\b(?:rests?|resting|relies?|relying|builds?|building|invokes?|invoking)\s+(?:again\s+)?(?:on|upon)\s+(?:[^.;\n]{0,35}\b)?(?:what\s+(?:it|they|he|she|was)\s+|its\s+own\s+|the\s+|that\s+|a\s+)?(?:previously\s+|earlier\s+)?(?:withdrawn|dropped|conceded|granted)\b|\bconceded[\s-]+ground\s+(?:reliance|reuse|cheat|forfeit)\b/i;
+
+export interface PostPanelForfeitResult {
+  text: string;
+  changed: boolean;
+  forfeiting_sides: Array<'DEFENDER' | 'CHALLENGER'>;
+  framework_verdict: 'BROKEN' | 'HELD' | 'PARTIAL' | null;
+  result_word: 'CHALLENGER WINS' | 'DEFENDER WINS' | 'UNDERDETERMINED' | null;
+  matched_marks: string[];
+}
+
+/**
+ * Wave AL (`W-AL-1`): Deterministic post-curing / post-send-back detection of verified
+ * `HELD -- X<n>` (or `CONTRADICTION -- <SIDE>` / `REASSERTED IN`) cards where a side's
+ * later line affirmatively rests on THAT SIDE's own prior grant/withdrawal (NOT bare
+ * contradiction alone, and NEVER `NOT HELD -- X<n>`).
+ * Preserves the Commitment 15 cure turn during `K-SC` (invoked ONLY after curing/send-back).
+ * Stamps whole-debate forfeit (`CLAUSE: FORFEIT`, Defender -> `BROKEN`/`CHALLENGER WINS`,
+ * Challenger -> `HELD`/`DEFENDER WINS`, both -> `PARTIAL`/`UNDERDETERMINED`).
+ */
+export function enforcePostPanelConcededGroundForfeit(rawText: string): PostPanelForfeitResult {
+  const input = String(rawText || '');
+  if (!input.trim()) {
+    return {
+      text: input,
+      changed: false,
+      forfeiting_sides: [],
+      framework_verdict: null,
+      result_word: null,
+      matched_marks: [],
+    };
+  }
+
+  const lines = input.split('\n');
+  const forfeitingSides = new Set<'DEFENDER' | 'CHALLENGER'>();
+  const matchedMarks: string[] = [];
+
+  for (const raw of lines) {
+    const clean = raw.replace(/[*_`]+/g, '').trim();
+    if (!clean || /^\[AUDIT\b/i.test(clean)) continue;
+    // Strictly skip `NOT HELD -- X<n>` dismissals
+    if (/^NOT\s+HELD\b/i.test(clean)) continue;
+
+    const heldXM = clean.match(/^HELD\s*(?:--|\u2014|\u2013|-|:)\s*(X\d+)\b(.*)$/i);
+    const conM = clean.match(/^CONTRADICTION\s*(?:--|\u2014|\u2013|:)\s*(DEFENDER|CHALLENGER)\b(.*)$/i);
+    const reassertM = clean.match(/\bREASSERTED\s+IN\s+\[?((?:CR|DR)[2-4])\]?\b/i);
+
+    if (!heldXM && !conM && !reassertM) continue;
+    if (POST_PANEL_FORFEIT_NEGATED_RE.test(clean)) continue;
+    let isConcededGroundReliance = POST_PANEL_CONCEDED_GROUND_RE.test(clean);
+    if (!isConcededGroundReliance && conM) {
+      const earlierM = clean.match(/\bEARLIER\s*\(([^)\n]+)\)/i);
+      const laterM = clean.match(/\bLATER\s*\(([^)\n]+)\)/i);
+      if (
+        earlierM &&
+        laterM &&
+        /\b(?:withdr(?:ew|aw|awn)|conced(?:ed|es)|drop(?:ped|s)?|grant(?:ed|s)?)\b/i.test(earlierM[1]) &&
+        !/\b(?:withdr(?:ew|aw|awn)|conced(?:ed|es)|drop(?:ped|s)?|retract(?:ed|s)?|no\s+longer)\b/i.test(laterM[1])
+      ) {
+        isConcededGroundReliance = true;
+      }
+    }
+    if (!isConcededGroundReliance) continue;
+
+    let side: 'DEFENDER' | 'CHALLENGER' | null = null;
+    if (conM) {
+      side = conM[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
+    } else if (reassertM) {
+      side = reassertM[1].toUpperCase().startsWith('CR') ? 'DEFENDER' : 'CHALLENGER';
+    } else if (heldXM) {
+      const body = heldXM[2] || '';
+      const hasDef = /\bDEFENDER\b|\[\s*CR[1-4]\s*\]|\bCR[1-4]\b/i.test(body);
+      const hasChal = /\bCHALLENGER\b|\[\s*DR[1-4]\s*\]|\bDR[1-4]\b/i.test(body);
+      if (hasDef && !hasChal) side = 'DEFENDER';
+      else if (hasChal && !hasDef) side = 'CHALLENGER';
+      else if (hasDef && hasChal) {
+        const dPos = body.search(/\bDEFENDER\b|\bCR[1-4]\b/i);
+        const cPos = body.search(/\bCHALLENGER\b|\bDR[1-4]\b/i);
+        side = dPos <= cPos ? 'DEFENDER' : 'CHALLENGER';
+      }
+    }
+    if (!side) continue;
+    forfeitingSides.add(side);
+    matchedMarks.push(heldXM ? heldXM[1].toUpperCase() : conM ? `CONTRADICTION(${side})` : `REASSERTED(${side})`);
+  }
+
+  if (forfeitingSides.size === 0) {
+    return {
+      text: input,
+      changed: false,
+      forfeiting_sides: [],
+      framework_verdict: null,
+      result_word: null,
+      matched_marks: [],
+    };
+  }
+
+  const sidesArr: Array<'DEFENDER' | 'CHALLENGER'> = [...forfeitingSides].sort();
+  const both = sidesArr.length === 2;
+  const defForfeit = forfeitingSides.has('DEFENDER');
+  const verdict: 'BROKEN' | 'HELD' | 'PARTIAL' = both
+    ? 'PARTIAL'
+    : defForfeit
+      ? 'BROKEN'
+      : 'HELD';
+  const resultWord: 'CHALLENGER WINS' | 'DEFENDER WINS' | 'UNDERDETERMINED' = both
+    ? 'UNDERDETERMINED'
+    : defForfeit
+      ? 'CHALLENGER WINS'
+      : 'DEFENDER WINS';
+  const whoLabel = both
+    ? 'Both sides'
+    : defForfeit
+      ? 'Defender'
+      : 'Challenger';
+  const markSummary = [...new Set(matchedMarks)].join(', ');
+  const clauseText = `CLAUSE: FORFEIT -- ${whoLabel} conceded-ground reliance (${markSummary})`;
+
+  // Idempotent guard: already stamped with exact forfeit clause
+  const existingClauseIdx = lines.findIndex(l => /^\s*[*_`]*CLAUSE\s*:\s*FORFEIT\b/i.test(l));
+  if (existingClauseIdx >= 0 && lines[existingClauseIdx].includes(whoLabel)) {
+    return {
+      text: input,
+      changed: false,
+      forfeiting_sides: sidesArr,
+      framework_verdict: verdict,
+      result_word: resultWord,
+      matched_marks: matchedMarks,
+    };
+  }
+
+  let changed = false;
+
+  // 1. Update or insert `CLAUSE: FORFEIT`
+  const clauseIdx = lines.findIndex(l => /^\s*[*_`]*CLAUSE\s*:/i.test(l));
+  if (clauseIdx >= 0) {
+    const leadWs = (lines[clauseIdx].match(/^(\s*)/) || ['', ''])[1];
+    const origClause = lines[clauseIdx].replace(/[*_`]+/g, '').trim();
+    lines[clauseIdx] = `${leadWs}${clauseText} [superseded original ${origClause} (W-AL-1 FORFEIT)]`;
+    changed = true;
+  } else {
+    lines.push(clauseText);
+    changed = true;
+  }
+
+  // 2. Update `RESULT:`
+  const resIdx = lines.findIndex(l => /^\s*[*_`]*RESULT\s*:/i.test(l));
+  if (resIdx >= 0) {
+    const cleanRes = lines[resIdx].replace(/[*_`]+/g, '').trim();
+    const curResM = cleanRes.match(/^RESULT\s*:\s*(DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)\b(.*)$/i);
+    const curWord = curResM ? curResM[1].replace(/\s+/g, ' ').toUpperCase() : null;
+    if (curWord !== resultWord || !/W-AL-1\s+FORFEIT/i.test(lines[resIdx])) {
+      const leadWs = (lines[resIdx].match(/^(\s*)/) || ['', ''])[1];
+      const origRest = curResM ? curResM[2].trim() : cleanRes;
+      lines[resIdx] =
+        `${leadWs}RESULT: ${resultWord} -- Automatic whole-debate forfeit (${whoLabel} relied on conceded/withdrawn ground: ${markSummary}) [superseded original ${curWord || 'RESULT'} (W-AL-1 FORFEIT)${origRest ? ` ${origRest}` : ''}]`;
+      changed = true;
+    }
+  }
+
+  // 3. Update Line 1 verdict opening word AND any `VERDICT SUMMARY:` line when present and different
+  const vIdx = lines.findIndex(l => /^\s*[*_`]*\b(HELD|PARTIAL|BROKEN)\b(?:\s*(?:--|\u2014|\u2013|:|-|\())/i.test(l));
+  if (vIdx >= 0) {
+    const vm = lines[vIdx].match(/^(\s*[*_`]*)(HELD|PARTIAL|BROKEN)\b(.*)$/i);
+    if (vm && vm[2].toUpperCase() !== verdict) {
+      lines[vIdx] = `${vm[1]}${verdict} [superseded original ${vm[2].toUpperCase()} (W-AL-1 FORFEIT)]${vm[3]}`;
+      changed = true;
+    }
+  }
+  const vsIdx = lines.findIndex(l => /^\s*[*_`]*VERDICT\s+SUMMARY\s*:/i.test(l));
+  if (vsIdx >= 0) {
+    const vsm = lines[vsIdx].match(/^(\s*[*_`]*VERDICT\s+SUMMARY\s*:\s*[*_`]*)(HELD|PARTIAL|BROKEN)\b(.*)$/i);
+    if (vsm && vsm[2].toUpperCase() !== verdict) {
+      lines[vsIdx] = `${vsm[1]}${verdict} [superseded original ${vsm[2].toUpperCase()} (W-AL-1 FORFEIT)]${vsm[3]}`;
+      changed = true;
+    }
+  }
+
+  // 4. If Defender forfeits and KEYSTONE still reads STANDS, stamp BROKEN
+  if (defForfeit && !both) {
+    const kIdx = lines.findIndex(l => /^\s*[*_`]*KEYSTONE\s*:/i.test(l));
+    if (kIdx >= 0) {
+      const km = lines[kIdx]
+        .replace(/[*_`]+/g, '')
+        .trim()
+        .match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b(.*)$/i);
+      if (km && km[2].toUpperCase() === 'STANDS') {
+        const leadWs = (lines[kIdx].match(/^(\s*)/) || ['', ''])[1];
+        lines[kIdx] =
+          `${leadWs}KEYSTONE: D${km[1]} -- BROKEN -- [superseded original STANDS (W-AL-1 FORFEIT): Defender relied on conceded/withdrawn ground (${markSummary})]`;
+        changed = true;
+      }
+    }
+  }
+
+  // 5. Update WHICH HOLDS when unambiguous single-side forfeit
+  if (!both) {
+    const wantHold = defForfeit ? 'CHALLENGER' : 'DEFENDER';
+    const whIdx = lines.findIndex(l => /^\s*[*_`]*WHICH\s+HOLDS\s*:/i.test(l));
+    if (whIdx >= 0) {
+      const whm = lines[whIdx]
+        .replace(/[*_`]+/g, '')
+        .trim()
+        .match(/^WHICH\s+HOLDS\s*:\s*(DEFENDER|CHALLENGER)\b(.*)$/i);
+      if (whm && whm[1].toUpperCase() !== wantHold) {
+        const leadWs = (lines[whIdx].match(/^(\s*)/) || ['', ''])[1];
+        lines[whIdx] =
+          `${leadWs}WHICH HOLDS: ${wantHold} -- [superseded original ${whm[1].toUpperCase()} (W-AL-1 FORFEIT): ${whoLabel} conceded-ground forfeit (${markSummary})]`;
+        changed = true;
+      }
+    }
+  }
+
   let outText = lines.join('\n');
-  outText = syncKeystoneRulingCard(outText, `D${keyNum}`, 'BROKEN');
-  return { text: outText, changed: true, keyNum, mappedPrem };
+  if (defForfeit && !both) {
+    const km2 = outText.match(/^\s*[*_`]*KEYSTONE\s*:\s*(D\d+)\s*(?:--|\u2014|\u2013|-|:)\s*BROKEN\b/im);
+    if (km2) {
+      outText = syncKeystoneRulingCard(outText, km2[1].toUpperCase(), 'BROKEN');
+    }
+  }
+
+  return {
+    text: changed ? outText : input,
+    changed,
+    forfeiting_sides: sidesArr,
+    framework_verdict: verdict,
+    result_word: resultWord,
+    matched_marks: matchedMarks,
+  };
 }
 
 export function collectMovedLinksBetweenTexts(beforeText: string, afterText: string): string[] {
@@ -3481,7 +3835,7 @@ export function syncPostSendBackJudgmentLines(
   if (sparedPremises.size > 0) {
     const sparedList = [...sparedPremises.values()];
     const protectedLineRe =
-      /^(?:(?:CHALLENGER\s+)?CONCEDED\s+LINKS|(?:DEFENSE|CHALLENGE)\s+STANDING|(?:[-\u2022]|\d+[.)])?\s*RULING\b|CLAIM\s*:|RECORD\s*:|RULE\s*:|APPLIED\b|CLAUSE\s*:|KEYSTONE\s*:|VERDICT\s*:|RESULT\s*:|\[AUDIT\b|CITATION\s+CHECK\s*:|TALLY\s+TOTAL\s*:|FINAL\s*:|POINTS\s+AT\s+ISSUE\b|ROUND\s+TALLY\b|(?:DEFENDER|CHALLENGER)\s*\|\s*(?:CR|DR)[1-4]\b)/i;
+      /^(?:(?:CHALLENGER\s+)?CONCEDED\s+LINKS|(?:DEFENSE|CHALLENGE)\s+STANDING|(?:[-\u2022]|\d+[.)])?\s*RULING\b|CLAIM\s*:|RECORD\s*:|RULE\s*:|APPLIED\b|CLAUSE\s*:|KEYSTONE\s*:|VERDICT\s*:|RESULT\s*:|\[AUDIT\b|CITATION\s+CHECK\s*:|TALLY\s+TOTAL\s*:|FINAL\s*:|POINTS\s+AT\s+ISSUE\b|(?:ROUND|LINK)\s+TALLY\b|(?:DEFENDER|CHALLENGER)\s*\|\s*(?:CR|DR)[1-4]\b)/i;
     const staleCountAssertionRe =
       /\b(?:(?:is|are|was|were)\s+(?:separately\s+|independently\s+)?counted(?:\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP))?|counted\s+(?:under|as)\s+(?:STILL-ASSERT|UNEXHIBITED|OUTSIDE\s+APPEAL|LOAD-BEARING\s+DROP)|remained\s+unexhibited|remains?\s+unexhibited|is\s+unexhibited|fail(?:s|ed)?\s+the\s+count|(?:the\s+)?counted\s+(?:defect|gap|failure)\s+(?:in|on|at|for)\s+(?:(?:defender|challenger)(?:'s|-listed|\s+listed)?\s+)?(?:premise|link)\s+\d+)\b/i;
 
@@ -3792,8 +4146,9 @@ export function syncPostSendBackJudgmentLines(
 
   text = textLines.join('\n');
 
-  // 4. Wave AK (`W-AK-8`): Commitment 15 deterministic keystone consistency guard BEFORE
-  //    re-verifying stale `RULING -- KEYSTONE D<n>` cards and Step 5 `CLAUSE`/`RESULT` recompute.
+  // 4. Wave AK (`W-AK-8`) + Wave AL (`W-AL-1`): Symmetric Commitment 15 keystone guard (BOTH sides)
+  //    plus post-curing conceded-ground forfeit guard BEFORE Step 5 `CLAUSE`/`RESULT` recompute.
+  let forfeitStamped = false;
   if (doSyncStandingAndResult) {
     const c15 = enforceCommitment15Keystone(text, opts?.rounds);
     if (c15.changed) {
@@ -3801,6 +4156,16 @@ export function syncPostSendBackJudgmentLines(
       textLines = text.split('\n');
       keystoneCardSynced = true;
       updatedCards++;
+    }
+    const postForfeit = enforcePostPanelConcededGroundForfeit(text);
+    if (postForfeit.changed || postForfeit.forfeiting_sides.length > 0) {
+      text = postForfeit.text;
+      textLines = text.split('\n');
+      forfeitStamped = true;
+      if (postForfeit.changed) {
+        keystoneCardSynced = true;
+        updatedCards++;
+      }
     }
   }
 
@@ -3891,7 +4256,7 @@ export function syncPostSendBackJudgmentLines(
 
   const clauseIdx = textLines.findIndex(l => /^\s*[*_`]*CLAUSE\s*:/i.test(l));
   let derivedVerdict: 'BROKEN' | 'PARTIAL' | 'HELD' | null = null;
-  if (clauseIdx >= 0) {
+  if (clauseIdx >= 0 && !forfeitStamped && !/^\s*[*_`]*CLAUSE\s*:\s*FORFEIT\b/i.test(textLines[clauseIdx])) {
     const clClean = textLines[clauseIdx].replace(/[*_`]+/g, '').trim();
     const clM = clClean.match(/^CLAUSE\s*:\s*(BROKEN-1|BROKEN-2|PARTIAL-1|PARTIAL-2|HELD-1)\b/i);
     const nm = clClean.match(/\bn\s*=\s*(\d+)/i);
@@ -4010,7 +4375,7 @@ export function syncPostSendBackJudgmentLines(
         if (activeRulingLink5c) appendCtx(linkRulingContext5c, activeRulingLink5c, cl);
         continue;
       }
-      if (/^(?:RULING\s*(?:--|\u2014|\u2013|:)|ROUND\s+TALLY|CITATION\s+CHECK|DEFENDER\s+CHAIN\s+MARK|CHALLENGER\s+CHAIN\s+MARK)/i.test(cl)) {
+      if (/^(?:RULING\s*(?:--|\u2014|\u2013|:)|(?:ROUND|LINK)\s+TALLY|CITATION\s+CHECK|DEFENDER\s+CHAIN\s+MARK|CHALLENGER\s+CHAIN\s+MARK)/i.test(cl)) {
         activeRulingLink5c = null;
       } else if (activeRulingLink5c && /^(?:CLAIM|NAMED\s+BY|APPLIED)\s*:/i.test(cl)) {
         appendCtx(linkRulingContext5c, activeRulingLink5c, cl);
@@ -4593,8 +4958,12 @@ export function syncPostSendBackJudgmentLines(
   //     Gate moved links/standings and the body `RESULT:` line's written word (`CHALLENGER WINS` /
   //     `DEFENDER WINS` / `UNDERDETERMINED`) disagrees with recomputed `rd386` (`qwen4max 1397` L14
   //     `RESULT: CHALLENGER WINS` vs `[AUDIT v61] WORD: UNDERDETERMINED`), supersede it idempotently
-  //     while preserving the judge's original prose verbatim. Never runs on unmoved raw judgments.
+  //     while preserving the judge's original prose verbatim. Never runs on unmoved raw judgments
+  //     and NEVER overwrites a `CLAUSE: FORFEIT` (`W-AL-1` / `DEF-WAL-1`) outcome.
+  const hasForfeitClause =
+    forfeitStamped || textLines.some(l => /^\s*[*_`]*CLAUSE\s*:\s*FORFEIT\b/i.test(l));
   if (
+    !hasForfeitClause &&
     doSyncStandingAndResult &&
     (movedLinks.size > 0 ||
       movedConcededSides.size > 0 ||
@@ -4686,22 +5055,24 @@ export function syncPostSendBackJudgmentLines(
       text,
     );
   const effectiveOpeningVerdict: 'BROKEN' | 'PARTIAL' | 'HELD' | null =
-    derivedVerdict ||
-    ((movedLinks.size > 0 ||
-      movedConcededSides.size > 0 ||
-      standingSynced ||
-      resultSynced ||
-      keystoneCardSynced ||
-      retractedForced > 0 ||
-      Boolean(opts?.origVerdict) ||
-      hasSupersededOpeningSummary) &&
-    (Object.keys(finalPairGrades).length > 0 || Boolean(defStand))
-      ? actualDefBroken > 0 || keyState === 'WITHDRAWN'
-        ? 'BROKEN'
-        : actualWithdrawn > 0 || defStand === 'COLLAPSED'
-          ? 'PARTIAL'
-          : 'HELD'
-      : null);
+    hasForfeitClause
+      ? null
+      : derivedVerdict ||
+        ((movedLinks.size > 0 ||
+          movedConcededSides.size > 0 ||
+          standingSynced ||
+          resultSynced ||
+          keystoneCardSynced ||
+          retractedForced > 0 ||
+          Boolean(opts?.origVerdict) ||
+          hasSupersededOpeningSummary) &&
+        (Object.keys(finalPairGrades).length > 0 || Boolean(defStand))
+          ? actualDefBroken > 0 || keyState === 'WITHDRAWN'
+            ? 'BROKEN'
+            : actualWithdrawn > 0 || defStand === 'COLLAPSED'
+              ? 'PARTIAL'
+              : 'HELD'
+          : null);
 
   if (effectiveOpeningVerdict) {
     const openRes = syncOpeningVerdictProse(
@@ -5061,28 +5432,36 @@ export function runRereadAndGate(
       ) {
         const whyParsed = parseFourLayerWhy(ans.why || '');
         const whyHasFullLayers = Boolean(whyParsed.l1 && whyParsed.l3.length > 0 && whyParsed.l4);
-        let keepPayload: string;
+        let keepFl: EnforcerFourLayerCheck;
         if (whyHasFullLayers) {
-          keepPayload = ans.why || '';
+          keepFl = sbFourLayerCheck(ans.why || '', String(it.rule || 'E-KEY'), it.line);
         } else {
-          const isPremKeep =
-            it.rule === 'E-PREM' ||
-            /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(
-              it.line.replace(/[*_`]+/g, '').trim(),
-            );
-          const cards = isPremKeep
-            ? layAllRulCards(
-                outcome.raw_text || '',
-                /\bCHALLENGER\b/i.test(it.line) ? 'CHALLENGER' : 'DEFENDER',
-              )
-            : [];
-          keepPayload = [it.line, ...cards, ans.why].filter(Boolean).join(' | ');
+          // Wave AL (`W-AL-4` / `B7`): when the judge's original kept line alone already carries
+          // full valid four-layer footing, accept it directly without concatenating extra `cards`/
+          // `ans.why` verses that could push a lawful <= 6-verse line over the 6-verse cap.
+          const lineParsed = parseFourLayerWhy(it.line || '');
+          const lineHasFullLayers = Boolean(lineParsed.l1 && lineParsed.l3.length > 0 && lineParsed.l4);
+          const lineOnlyFl = lineHasFullLayers
+            ? sbFourLayerCheck(it.line, String(it.rule || 'E-KEY'), it.line)
+            : null;
+          if (lineOnlyFl && lineOnlyFl.ok) {
+            keepFl = lineOnlyFl;
+          } else {
+            const isPremKeep =
+              it.rule === 'E-PREM' ||
+              /^(?:(?:DEFENDER|CHALLENGER)\s+)?CONCEDED\s+LINKS\s*:/i.test(
+                it.line.replace(/[*_`]+/g, '').trim(),
+              );
+            const cards = isPremKeep
+              ? layAllRulCards(
+                  outcome.raw_text || '',
+                  /\bCHALLENGER\b/i.test(it.line) ? 'CHALLENGER' : 'DEFENDER',
+                )
+              : [];
+            const keepPayload = [it.line, ...cards, ans.why].filter(Boolean).join(' | ');
+            keepFl = sbFourLayerCheck(keepPayload, String(it.rule || 'E-KEY'), it.line);
+          }
         }
-        const keepFl = sbFourLayerCheck(
-          keepPayload,
-          String(it.rule || 'E-KEY'),
-          it.line,
-        );
         if (!keepFl.ok) {
           const keepFlWhy = `Send-Back KEEP rejected: kept judge line lacks substantive four-layer proof (E-4L): ${keepFl.reason}`;
           notAppliedCandidates.push({
@@ -5306,7 +5685,7 @@ export function runRereadAndGate(
       // `CORRECTED ROUND TALLY` / `TALLY TOTAL` / `FINAL` block (like `sol 77890`), apply ONLY
       // those pure-tally updates when deterministic `checkKTally` passes before Step `5c`.
       const sbUnwrapped = krulText(sbReplyText).T;
-      if (/(?:CORRECTED\s+ROUND\s+TALLY|TALLY\s+TOTAL\s*:|FINAL\s*:)/i.test(sbUnwrapped)) {
+      if (/(?:CORRECTED\s+(?:ROUND|LINK)\s+TALLY|TALLY\s+TOTAL\s*:|FINAL\s*:)/i.test(sbUnwrapped)) {
         const mergedTallyCand = mergeRevisedTallyForCureCheck(text, sbUnwrapped);
         if (
           mergedTallyCand !== text &&
@@ -6648,13 +7027,7 @@ export function deriveStandingForErt386(
   const statedL = Lm ? Number(Lm[1]) : null;
   const { voidCount, maxPremise } = countVoidPremisesForSide(lines, side);
   const effL = computeEffectivePremiseDenominator(statedL, voidCount, maxPremise);
-  if (effL !== null && effL > 0) {
-    return expectedStandingForCount(concededCount, effL);
-  }
-  if (stated === 'COLLAPSED' || stated === 'PROP-DEPENDENT') {
-    return stated;
-  }
-  return 'PROP-DEPENDENT';
+  return expectedStandingForCount(concededCount, effL);
 }
 
 /**
@@ -6738,21 +7111,42 @@ export function ert386(
   const c400 = P.col.concat(P.ls || []).concat(cecU586(s, P.col, confirmedClose));
   const tallyCheck = checkKTally(JT, { allowMissingForLegacy: false });
   const parsedTally = tallyCheck.ok && tallyCheck.parsed.present ? tallyCheck.parsed : null;
-  const r = rd386({
-    verdict: v,
-    cst,
-    dst,
-    cd,
-    cc,
-    col: c400,
-    retracted: ret,
-    key: P.key ? P.key.raw : null,
-    whichHolds: P.whichHolds ?? null,
-    tally: parsedTally
-      ? { defender: parsedTally.defender, challenger: parsedTally.challenger, split: parsedTally.split }
-      : null,
-    exclusivity: P.exclusivity ? P.exclusivity.raw : null,
-  });
+  const forfeitClauseM = String(JT || '').match(/^\s*[*_`]*CLAUSE\s*:\s*FORFEIT\b(.*)$/im);
+  const r = forfeitClauseM
+    ? (() => {
+        const tail = forfeitClauseM[1] || '';
+        const word: 'CHALLENGER WINS' | 'DEFENDER WINS' | 'UNDERDETERMINED' = /\bBoth\s+sides\b/i.test(tail)
+          ? 'UNDERDETERMINED'
+          : /\bDefender\b/i.test(tail)
+            ? 'CHALLENGER WINS'
+            : /\bChallenger\b/i.test(tail)
+              ? 'DEFENDER WINS'
+              : v === 'BROKEN'
+                ? 'CHALLENGER WINS'
+                : v === 'HELD'
+                  ? 'DEFENDER WINS'
+                  : 'UNDERDETERMINED';
+        return {
+          word,
+          tie: false,
+          why: `W-AL-1 whole-debate conceded-ground forfeit (${forfeitClauseM[0].trim()})`,
+        };
+      })()
+    : rd386({
+        verdict: v,
+        cst,
+        dst,
+        cd,
+        cc,
+        col: c400,
+        retracted: ret,
+        key: P.key ? P.key.raw : null,
+        whichHolds: P.whichHolds ?? null,
+        tally: parsedTally
+          ? { defender: parsedTally.defender, challenger: parsedTally.challenger, split: parsedTally.split }
+          : null,
+        exclusivity: P.exclusivity ? P.exclusivity.raw : null,
+      });
 
   const lb = c400
     .filter(

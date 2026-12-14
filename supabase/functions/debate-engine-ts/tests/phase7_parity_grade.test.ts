@@ -1071,7 +1071,7 @@ async function runWave1Gates(): Promise<void> {
     const hasBothTails = md.includes('PROMPT_A_TAIL_MARKER_8811') && md.includes('PROMPT_B_TAIL_MARKER_9922');
     const promptACount = (md.match(/PROMPT_A_TAIL_MARKER_8811/g) || []).length;
     const idxResult = md.indexOf('## Result');
-    const idxR1 = md.indexOf('## Round 1');
+    const idxR1 = md.indexOf('## Constructive - Defender [CR1]');
     check(
       1,
       'W1-10a',
