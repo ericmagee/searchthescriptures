@@ -263,13 +263,13 @@ test('WAG-1 (Items 1, 2, 3, 4 & #3244 WALL-15587): Verbatim Run 28 rows + Run 27
     };
 
     // Fixed Run 28 rows: 83737, 84153, 84155, 84426, 84430.
-    // Under Wave AH (`#3270` 100-char `[L4]` cap), verbatim pre-cap Run 28 rows whose `[L4]` > 100 chars
-    // must fail ONLY on `100-character maximum` (zero K1 / [L1] / [L3] / footing regressions!), and pass
-    // cleanly when their `[L4]` is tightened <= 100 chars.
+    // Under Wave AI (`130`-char `[L4]` cap), verbatim pre-cap Run 28 rows whose `[L4]` > 130 chars
+    // must fail ONLY on `130-character maximum` (zero K1 / [L1] / [L3] / footing regressions!), and pass
+    // cleanly when their `[L4]` is tightened <= 130 chars.
     const r83737 = rows28.find(x => x.id === 83737)!;
     const chk83737 = checkEnforcerFourLayerSubstance(r83737.response_line || '', 'E-CLOSECON', rounds28, KJV27);
     assert.ok(
-      chk83737.ok || (chk83737.missing.length === 1 && chk83737.missing[0].includes('100-character maximum')),
+      chk83737.ok || (chk83737.missing.length === 1 && chk83737.missing[0].includes('130-character maximum')),
       `Run 28 83737 must have 0 K1/layer errors (got: ${chk83737.reason})`,
     );
     const p83737 = parseFourLayerWhy(r83737.response_line || '');
@@ -290,8 +290,8 @@ test('WAG-1 (Items 1, 2, 3, 4 & #3244 WALL-15587): Verbatim Run 28 rows + Run 27
       const evalTxt = isKeep ? why : [chg, why].join(' | ');
       const chk = checkEnforcerFourLayerSubstance(evalTxt, 'E-4L', rounds28, KJV27);
       assert.ok(
-        chk.ok || (chk.missing.length === 1 && chk.missing[0].includes('100-character maximum')),
-        `Run 28 ${id} (${seat} ${prefix}) must have 0 layer/K1/footing errors (only <=100c cap if >100c), got: ${chk.reason}`,
+        chk.ok || (chk.missing.length === 1 && chk.missing[0].includes('130-character maximum')),
+        `Run 28 ${id} (${seat} ${prefix}) must have 0 layer/K1/footing errors (only <=130c cap if >130c), got: ${chk.reason}`,
       );
     }
 

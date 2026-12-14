@@ -110,8 +110,9 @@ function makeSeat(seat: string, fam: ModelSeatConfig['fam'], api_model: string, 
 // WAH-0: Version & Plain Challenger csys lock
 // ============================================================================
 
-test('WAH-0: SERVICE_VERSION is 0.44.0 and Plain Challenger csys lock (9419 B / 4ca698a297489964) is untouched', async () => {
-  assert.equal(SERVICE_VERSION, '0.44.0');
+test('WAH-0: SERVICE_VERSION is >= 0.44.0 and Plain Challenger csys lock (9419 B / 4ca698a297489964) is untouched', async () => {
+  const [maj, min] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(maj > 0 || min >= 44, `Expected SERVICE_VERSION >= 0.44.0, got ${SERVICE_VERSION}`);
   const init = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
     defenderProfile: 'oracle',
@@ -301,9 +302,9 @@ test('WAH-2 (SEV-1 qwen4max): parseFourLayerWhy preserves inline [L1]/[L2]/[L3] 
       const p = parseFourLayerWhy([chg, why].join(' | '));
       assert.ok((p.l4 || '').split(/\s+/).length >= 100, `${parts[0]} must preserve full >100-word [L4] without chopping`);
       const chk = checkEnforcerFourLayerSubstance([chg, why].join(' | '), 'E-GATE', rounds29, KJV_BASE);
-      assert.equal(chk.ok, false, `Run 29 qwen4max ${parts[0]} (>100 chars) must fail the new 100-char [L4] cap`);
-      assert.ok(chk.reason.includes('100-character maximum'), `Expected 100-char cap error (not <6 words), got: ${chk.reason}`);
-      assert.equal(isMechanicalValidatorRejection(chk.reason, 'E-GATE'), true, '100-char cap error routes to single mechanical retry');
+      assert.equal(chk.ok, false, `Run 29 qwen4max ${parts[0]} (>130 chars) must fail the 130-char [L4] cap`);
+      assert.ok(chk.reason.includes('130-character maximum'), `Expected 130-char cap error (not <6 words), got: ${chk.reason}`);
+      assert.equal(isMechanicalValidatorRejection(chk.reason, 'E-GATE'), true, '130-char cap error routes to single mechanical retry');
     }
   }
 });
@@ -400,10 +401,10 @@ test('WAH-3 (SEV-2 Ergo 131072 max_tokens): stageMidDebateGrants uses >= 131072 
 // ============================================================================
 
 test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2 quote-shell fix + #3265 strict controls): <=100c passes, >100c fails & routes to retry, 88c quote-shell FAILS, and strict controls STAY HELD', async () => {
-  // 0. Prompt verification (DEF-WAH-1 + L3 6-verse cap): ALL Judge, Posture, Cure, Send-Back,
+  // 0. Prompt verification (DEF-WAH-1 + L3 6-verse cap + Wave AI 130-char [L4] cap): ALL Judge, Posture, Cure, Send-Back,
   //    Gate, Enforcer, Follow-Up, Reread, Assume-Check, Press-Check, E-SYN, and Close Enforcer prompts
-  //    carry BOTH 100 characters MAX ([L4]) and 6 verses MAX ([L3]).
-  assert.equal(L4_MAX_CHARS, 100);
+  //    carry BOTH 130 characters MAX ([L4]) and 6 verses MAX ([L3]).
+  assert.equal(L4_MAX_CHARS, 130);
   assert.equal(L3_MAX_VERSES, 6);
   const promptChecks: Array<[string, string]> = [
     ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
@@ -420,7 +421,7 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     ['Gate', buildGateUserPrompt([{ gid: 'G1', kind: 'K', src: 'S', why: 'W', four_layer_ok: true }], true)],
   ];
   for (const [label, txt] of promptChecks) {
-    assert.ok(txt.includes('100 characters MAX'), `${label} must carry 100 characters MAX [L4] cap`);
+    assert.ok(txt.includes('130 characters MAX'), `${label} must carry 130 characters MAX [L4] cap`);
     assert.ok(txt.includes('6 verses MAX'), `${label} must carry 6 verses MAX [L3] cap`);
   }
   assert.ok(
@@ -432,7 +433,7 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
   const replyIdx = JUDGE_ENFORCER_RULES.indexOf('Reply with one line per LINE id');
   assert.ok(r4lIdx >= 0 && replyIdx > r4lIdx);
   const r4lBody = JUDGE_ENFORCER_RULES.slice(r4lIdx, replyIdx);
-  assert.ok(r4lBody.includes('100 characters MAX'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry 100 characters MAX');
+  assert.ok(r4lBody.includes('130 characters MAX'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry 130 characters MAX');
   assert.ok(r4lBody.includes('6 verses MAX'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry 6 verses MAX');
 
   // ASSUME_CHECK_PROMPT & TASK 2 PRESS-CHECK
@@ -454,16 +455,16 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     const userPrompt = String(assumePayload.body.messages[1]?.content || '');
     assert.ok(userPrompt.includes('TASK 2, PRESS-CHECK'), 'Must include TASK 2, PRESS-CHECK');
     const [task1Part, task2Part] = userPrompt.split('TASK 2, PRESS-CHECK');
-    assert.ok(task1Part.includes('100 characters MAX') && task1Part.includes('6 verses MAX'), 'ASSUME_CHECK_PROMPT must carry both caps');
-    assert.ok(task2Part.includes('100 characters MAX') && task2Part.includes('6 verses MAX'), 'TASK 2 PRESS-CHECK must carry both caps');
+    assert.ok(task1Part.includes('130 characters MAX') && task1Part.includes('6 verses MAX'), 'ASSUME_CHECK_PROMPT must carry both caps');
+    assert.ok(task2Part.includes('130 characters MAX') && task2Part.includes('6 verses MAX'), 'TASK 2 PRESS-CHECK must carry both caps');
   }
 
   // E_SYN_RULES & CLOSE_ENFORCER_FOUR_LAYER_APPENDIX in orchestrator/stages_rounds.ts
   const roundsSrc = fs.readFileSync(path.join(THIS_DIR, '..', 'orchestrator', 'stages_rounds.ts'), 'utf8');
   const eSynBlock = roundsSrc.slice(roundsSrc.indexOf('const E_SYN_RULES'), roundsSrc.indexOf('const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX'));
   const closeAppBlock = roundsSrc.slice(roundsSrc.indexOf('const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX'), roundsSrc.indexOf('async function buildPrePanelKjvMap'));
-  assert.ok(eSynBlock.includes('100 characters MAX') && eSynBlock.includes('6 verses MAX'), 'E_SYN_RULES must carry both caps');
-  assert.ok(closeAppBlock.includes('100 characters MAX') && closeAppBlock.includes('6 verses MAX'), 'CLOSE_ENFORCER_FOUR_LAYER_APPENDIX must carry both caps');
+  assert.ok(eSynBlock.includes('130 characters MAX') && eSynBlock.includes('6 verses MAX'), 'E_SYN_RULES must carry both caps');
+  assert.ok(closeAppBlock.includes('130 characters MAX') && closeAppBlock.includes('6 verses MAX'), 'CLOSE_ENFORCER_FOUR_LAYER_APPENDIX must carry both caps');
 
   // Live ACCEPT_POSTURE sends PANEL_POSTURE_PROMPT carrying both caps (while locked intake_prompts.ts stays untouched)
   let capturedPostureSent = '';
@@ -480,28 +481,28 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     } as unknown as OrchestratorTransports,
   );
   assert.ok(
-    capturedPostureSent.includes('100 characters MAX') && capturedPostureSent.includes('6 verses MAX'),
-    'Live acceptPostureForSeat prompt must carry both 100 characters MAX and 6 verses MAX',
+    capturedPostureSent.includes('130 characters MAX') && capturedPostureSent.includes('6 verses MAX'),
+    'Live acceptPostureForSeat prompt must carry both 130 characters MAX and 6 verses MAX',
   );
 
-  // 1. Exact 100-char boundary check: <= 100 chars PASSES, 101 chars FAILS and routes into mechanical retry!
+  // 1. Exact 130-char boundary check: <= 130 chars PASSES, 131 chars FAILS and routes into mechanical retry!
   const romLayers = parseFourLayerWhy(
     '[L1] Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;" | ' +
     '[L2] sperma (G4690) "something sown, i.e. seed; by implication, offspring" | ' +
     '[L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] placeholder',
   );
-  const exact100 =
-    'Romans 1:3 "seed of David" and Acts 2:30 "fruit of his loins" confirm Davidic descent across ages..!';
-  assert.equal(exact100.length, 100, `Fixture must be exactly 100 chars, got ${exact100.length}`);
-  const r100 = checkSubstantiveL4Inference(exact100, 2, romLayers);
-  assert.equal(r100.ok, true, `Exact 100-char [L4] must PASS, got: ${r100.reason}`);
+  const exact130 =
+    'Romans 1:3 "seed of David" and Acts 2:30 "fruit of his loins" confirm Davidic descent across generations in the quoted text alone.';
+  assert.equal(exact130.length, 130, `Fixture must be exactly 130 chars, got ${exact130.length}`);
+  const r130 = checkSubstantiveL4Inference(exact130, 2, romLayers);
+  assert.equal(r130.ok, true, `Exact 130-char [L4] must PASS, got: ${r130.reason}`);
 
-  const over101 = `${exact100}!`;
-  assert.equal(over101.length, 101);
-  const r101 = checkSubstantiveL4Inference(over101, 2, romLayers);
-  assert.equal(r101.ok, false, '101-char [L4] MUST FAIL');
-  assert.ok(r101.reason.includes('100-character maximum (101 chars)'), `Expected exact char count error, got: ${r101.reason}`);
-  assert.equal(isMechanicalValidatorRejection(r101.reason), true, '100-char error MUST trigger mechanical retry');
+  const over131 = `${exact130}!`;
+  assert.equal(over131.length, 131);
+  const r131 = checkSubstantiveL4Inference(over131, 2, romLayers);
+  assert.equal(r131.ok, false, '131-char [L4] MUST FAIL');
+  assert.ok(r131.reason.includes('130-character maximum (131 chars)'), `Expected exact char count error, got: ${r131.reason}`);
+  assert.equal(isMechanicalValidatorRejection(r131.reason), true, '130-char error MUST trigger mechanical retry');
 
   // 1b. Crisp <= 100-char 2-layer [L4] with trailing bar summary PASSES
   const crispTrailingBar =
@@ -536,17 +537,16 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     `DEF-WAH-2: 88c zero-inference quote shell + trailing bar clause MUST FAIL strictly, got ok=true`,
   );
 
-  // 4. Single-layer prefix (ONLY [L1] linked; [L3] is Hebrews 7:5 loins) + trailing bar restatement MUST STILL HOLD
+  // 4. Single-layer stack (ONLY [L1]; no [L2]/[L3]) + trailing bar restatement MUST STILL HOLD
   const singleLayerFixture = parseFourLayerWhy(
-    '[L1] Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;" | ' +
-    '[L3] Hebrews 7:5 "though they come out of the loins of Abraham:" | [L4] placeholder',
+    '[L1] Romans 1:3 "Concerning his Son Jesus Christ our Lord, which was made of the seed of David according to the flesh;" | [L4] placeholder',
   );
   const singleLayerBar = checkSubstantiveL4Inference(
     'Romans 1:3 names David as forefather in fleshly seed; neither link is excluded.',
     2,
     singleLayerFixture,
   );
-  assert.equal(singleLayerBar.ok, false, 'Single-layer prefix (< 2 lower layers) must STILL HOLD');
+  assert.equal(singleLayerBar.ok, false, 'Single-layer stack (< 2 lower layers) must STILL HOLD');
 
   // 4. Appositive [L2] gloss K1 exemption MUST NEVER exempt fabricated KJV quotes
   const k1FabWithL2 = verifyL4RefBoundQuotesAgainstKjv(
@@ -630,8 +630,8 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
 
     const op29 = el29.find(x => x.id === 85029)!;
     const opChk = checkEnforcerFourLayerSubstance(op29.response_line || '', 'K-SU', rounds29, KJV_BASE);
-    assert.equal(opChk.ok, false, 'Run 29 opus 85029 180-word paragraph exceeds 100-char [L4] cap');
-    assert.ok(opChk.reason.includes('100-character maximum'), `Expected 100-char cap error, got: ${opChk.reason}`);
+    assert.equal(opChk.ok, false, 'Run 29 opus 85029 180-word paragraph exceeds 130-char [L4] cap');
+    assert.ok(opChk.reason.includes('130-character maximum'), `Expected 130-char cap error, got: ${opChk.reason}`);
 
     const cgBatch = el29.find(x => x.id === 84728)!;
     const cgWhichHolds = String(cgBatch.full_reply || '').split('\n').find(l => l.includes('WHICH HOLDS:')) || '';

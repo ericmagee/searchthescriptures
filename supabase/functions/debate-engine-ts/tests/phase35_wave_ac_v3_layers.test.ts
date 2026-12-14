@@ -211,16 +211,16 @@ async function main(): Promise<void> {
       }
     }
     for (const ln of wrongIfLog) console.log(`    ${ln}`);
-    // Under Wave AH (`#3270` 100-char `[L4]` cap), Run 24 row 82438 (pre-cap 170c `[L4]`) fails ONLY
-    // on `100-character maximum` (0 layer/substance defects), while all 17 bad rows still HOLD.
+    // Under Wave AI (`130`-char `[L4]` cap), Run 24 row 82438 (pre-cap 241c `[L4]`) fails ONLY
+    // on `130-character maximum` (0 layer/substance defects), while all 17 bad rows still HOLD.
     const r82438 = disagreeRows.find(r => r.id === 82438)!;
     const chk82438 = checkEnforcerFourLayerSubstance(extractWhyFromResponseLine(r82438.response_line!), r82438.rule, run24RoundsText, run24KjvMap, {
       verdict: 'DISAGREE',
       flaggedLine: r82438.flagged_line || '',
     });
     assert(
-      chk82438.ok || (chk82438.missing.length === 1 && chk82438.missing[0].includes('100-character maximum')),
-      `Expected Run 24 row 82438 to pass or fail ONLY on 100-char cap, got: ${chk82438.reason}`,
+      chk82438.ok || (chk82438.missing.length === 1 && chk82438.missing[0].includes('130-character maximum')),
+      `Expected Run 24 row 82438 to pass or fail ONLY on 130-char cap, got: ${chk82438.reason}`,
     );
     assert(holdIds.length >= 17, `Expected >=17 HOLD rows (17 bad + pre-cap 82438), got ${holdIds.length}`);
     for (const mustHold of [82343, 82348, 82349, 82350, 82352, 82434, 82435]) {
@@ -1179,7 +1179,7 @@ async function main(): Promise<void> {
     const panelHoldCalls: string[] = [];
     const panelHoldTx = makeMockTransports(req => {
       panelHoldCalls.push(req.stage);
-      if (req.stage === 'PANEL_CURING_GROUND') {
+      if (req.stage === 'PANEL_CURING_GROUND' || req.stage === 'PANEL_CURING_GROUND_FORMAT_RETRY') {
         return {
           text: [
             'ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- Bare prose restating the evidentiary bar without verses or layers.',
@@ -1192,8 +1192,10 @@ async function main(): Promise<void> {
     });
     const afterPanelHold = await stagePanelCuring(cpPanelHold, panelHoldTx);
     assert(
-      panelHoldCalls.length === 1 && panelHoldCalls[0] === 'PANEL_CURING_GROUND',
-      `Expected ONLY PANEL_CURING_GROUND call (0 judge calls), got ${JSON.stringify(panelHoldCalls)}`,
+      panelHoldCalls.length >= 1 &&
+        panelHoldCalls.length <= 2 &&
+        panelHoldCalls.every(c => c.startsWith('PANEL_CURING_GROUND')),
+      `Expected ONLY PANEL_CURING_GROUND (+ at most 1 FORMAT_RETRY, 0 judge calls), got ${JSON.stringify(panelHoldCalls)}`,
     );
     const heldPanelSeat = afterPanelHold.panel_judgments[0];
     assert(
@@ -1279,7 +1281,7 @@ async function main(): Promise<void> {
     const altHoldCalls: string[] = [];
     const altHoldTx = makeMockTransports(req => {
       altHoldCalls.push(req.stage);
-      if (req.stage === 'ALTERNATE_PASS_1_CURE_GROUND') {
+      if (req.stage === 'ALTERNATE_PASS_1_CURE_GROUND' || req.stage === 'ALTERNATE_PASS_1_CURE_GROUND_FORMAT_RETRY') {
         return {
           text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- Bare prose with zero layers.\nENFORCER: S2.1 -- DISAGREE -- RIGHT: PROP-DEPENDENT -- Bare prose with zero layers.',
           finish_reason: 'stop',
@@ -1289,8 +1291,9 @@ async function main(): Promise<void> {
     });
     const afterAltCureHold = await stageAltCure(makeAltCp(makeCureOutcome('ergo', 'alternate')), altHoldTx);
     assert(
-      altHoldCalls.length === 1 &&
-        altHoldCalls[0] === 'ALTERNATE_PASS_1_CURE_GROUND' &&
+      altHoldCalls.length >= 1 &&
+        altHoldCalls.length <= 2 &&
+        altHoldCalls.every(c => c.startsWith('ALTERNATE_PASS_1_CURE_GROUND')) &&
         afterAltCureHold.stage_cursor === 'ALT_ENFORCE' &&
         afterAltCureHold.active_alt_pass?.outcomes[0]?.drv_uncured === 0 &&
         afterAltCureHold.active_alt_pass?.outcomes[0]?.removed === false,
@@ -1329,15 +1332,16 @@ async function main(): Promise<void> {
     const altFumHoldCalls: string[] = [];
     const altFumHoldTx = makeMockTransports(req => {
       altFumHoldCalls.push(req.stage);
-      if (req.stage === 'ALTERNATE_PASS_1_CURE_FUM_GROUND') {
+      if (req.stage === 'ALTERNATE_PASS_1_CURE_FUM_GROUND' || req.stage === 'ALTERNATE_PASS_1_CURE_FUM_GROUND_FORMAT_RETRY') {
         return { text: 'ENFORCER: S1.1 -- DISAGREE -- RIGHT: HELD -- Bare unlayered FUM note.', finish_reason: 'stop' };
       }
       throw new Error(`Unexpected judge call on ungrounded Alt FUM: ${req.stage}`);
     });
     const afterAltFumHold = await stageAltFum(makeAltCp(altFumHoldOutcome, ['ergo']), altFumHoldTx);
     assert(
-      altFumHoldCalls.length === 1 &&
-        altFumHoldCalls[0] === 'ALTERNATE_PASS_1_CURE_FUM_GROUND' &&
+      altFumHoldCalls.length >= 1 &&
+        altFumHoldCalls.length <= 2 &&
+        altFumHoldCalls.every(c => c.startsWith('ALTERNATE_PASS_1_CURE_FUM_GROUND')) &&
         afterAltFumHold.active_alt_pass?.outcomes[0]?.drv_uncured === 0 &&
         afterAltFumHold.active_alt_pass?.outcomes[0]?.removed === false,
       `Expected ungrounded Alt FUM HELD with 0 judge calls; calls=${JSON.stringify(altFumHoldCalls)}`,

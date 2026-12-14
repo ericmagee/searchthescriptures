@@ -132,8 +132,8 @@ async function main(): Promise<void> {
     });
     console.log(`    REPLAY Run 26 RIGHT 83171 (83165 S1): ${chkS1.ok ? 'PASS' : 'HOLD'} -- ${chkS1.reason}`);
     assert(
-      chkS1.ok || (chkS1.missing.length === 1 && chkS1.missing[0].includes('100-character maximum')),
-      `Expected qwen4max 83165/83171 S1 to PASS or fail ONLY on Wave AH 100-char cap, got: ${chkS1.reason}`,
+      chkS1.ok || (chkS1.missing.length === 1 && chkS1.missing[0].includes('130-character maximum')),
+      `Expected qwen4max 83165/83171 S1 to PASS or fail ONLY on Wave AI 130-char cap, got: ${chkS1.reason}`,
     );
 
     // 2b. Verbatim Run 26 qwen4max 83175 Gate G1 (direct eviction cause!) -> MUST PASS E-4L AND CURE in gateEvaluateReply!
@@ -163,8 +163,8 @@ async function main(): Promise<void> {
     const g1Res = evalGate.res.find(x => x.gid === 'G1');
     console.log(`    REPLAY Run 26 RIGHT 83175 (Gate G1): cured=${g1Res?.cured} -- ${g1Res?.why}`);
     assert(
-      g1Res?.cured === true || Boolean(g1Res?.why && g1Res.why.includes('100-character maximum')),
-      `Expected qwen4max 83175 Gate G1 to CURE or fail ONLY on Wave AH 100-char cap, got: ${g1Res?.why}`,
+      g1Res?.cured === true || Boolean(g1Res?.why && g1Res.why.includes('130-character maximum')),
+      `Expected qwen4max 83175 Gate G1 to CURE or fail ONLY on Wave AI 130-char cap, got: ${g1Res?.why}`,
     );
 
     // 2c. Strong's :-- inside [L2] preserved; single pipe | stops [L1], [L2], and [L3]
@@ -250,22 +250,23 @@ async function main(): Promise<void> {
       assert(!res.ok, `Expected Run 26 WALL-15548/15549 row ${id} to HOLD`);
     }
 
-    // Explicit Item 1 assertion on 82946, 82949, 82678, 82680: each MUST report fewer than 2 shown lower layers
-    for (const [id, rt, kjv] of [
-      [82946, rt26, kjv26],
-      [82949, rt26, kjv26],
-      [82678, rt25, kjv25],
-      [82680, rt25, kjv25],
+    // Wave AI stack-on-[L1] footing check: all 4 rows (82946, 82949, 82678, 82680) HOLD end-to-end above,
+    // and stripping [L2]/[L3] down to a single [L1] layer MUST fail checkL4TwoLayerFooting with < 2 lower layers!
+    for (const [id] of [
+      [82946],
+      [82949],
+      [82678],
+      [82680],
     ] as const) {
       const r = getWallRow(id);
       const parsed = parseFourLayerWhy(extractWhyFromResponseLine(r.response_line || ''));
-      const twoLayer = checkL4TwoLayerFooting(String(parsed.l4 || ''), {
+      const singleLayer = checkL4TwoLayerFooting(String(parsed.l4 || ''), {
         l1: parsed.l1,
-        l2: parsed.l2,
-        l3: parsed.l3,
-        l2Valid: parsed.l2.length > 0,
+        l2: [],
+        l3: [],
+        l2Valid: false,
       });
-      assert(!twoLayer.ok && twoLayer.linkedLayers.length < 2, `Expected Item 1 <2 layers on ${id}, got ${JSON.stringify(twoLayer)}`);
+      assert(!singleLayer.ok && singleLayer.linkedLayers.length < 2, `Expected single-layer stack <2 layers on ${id}, got ${JSON.stringify(singleLayer)}`);
     }
   });
 
@@ -465,17 +466,17 @@ async function main(): Promise<void> {
       sbP.includes('EITHER direction') &&
         sbP.includes('for every other grade, either side') &&
         !sbP.includes('Defender-favorable') &&
-        sbP.includes('at least two shown lower layers'),
+        sbP.includes('lower layers stacked below it'),
       'Send-Back prompt missing F8 symmetrical wording',
     );
     assert(
       gP.includes('EITHER direction') &&
         gP.includes('for every other grade, either side') &&
-        gP.includes('at least two shown lower layers'),
+        gP.includes('lower layers stacked below it'),
       'Gate prompt missing F8 symmetrical wording',
     );
     assert(
-      cP.includes('EITHER direction') && cP.includes('K-SU cures') && cP.includes('at least two shown lower layers'),
+      cP.includes('EITHER direction') && cP.includes('K-SU cures') && cP.includes('lower layers stacked below it'),
       'Cure prompt missing symmetrical four-layer instructions',
     );
 
@@ -554,8 +555,8 @@ async function main(): Promise<void> {
       });
       console.log(`    REPLAY Run 26 PASS CONTROL 83169 (E-APPLY S7): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
       assert(
-        res.ok || (res.missing.length === 1 && res.missing[0].includes('100-character maximum')),
-        `Run 26 positive control 83169 must PASS or fail ONLY on Wave AH 100-char cap, got: ${res.reason}`,
+        res.ok || (res.missing.length === 1 && res.missing[0].includes('130-character maximum')),
+        `Run 26 positive control 83169 must PASS or fail ONLY on Wave AI 130-char cap, got: ${res.reason}`,
       );
     }
 
@@ -727,57 +728,48 @@ async function main(): Promise<void> {
     }
     console.log(`    REPLAY DEF-WAE7-1 (eLayGateCure2024 H2 positive CURE + bare-because HOLD): PASS`);
 
-    // 6d. Item 1 + WALL-15551 F4 unit controls: W4 bare-ref attack MUST yield 0 linked layers (HOLD);
-    //     word-grounded 2-layer ([L1]+[L3], [L2]+[L3]) PASS; 0-layer & 1-layer HOLD; invalid [L2] cannot count!
+    // 6d. Wave AI stack-on-[L1] footing + substantive N1 verdict-jump controls:
+    //     Bare verdict jumps (W4 bare-ref, shared-word/stopword verdict jumps) STILL HOLD via checkSubstantiveL4Inference,
+    //     and checkL4TwoLayerFooting enforces [L1] foundation + >= 2 valid lower layers sitting below [L4]!
     const l1Sample = 'Numbers 1:18 "and they declared their pedigrees after their families, by the house of their fathers"';
     const l2Sample = 'bayith (H1004), a house in the greatest variation of applications, especially family';
     const l3Sample = 'Luke 2:4 "because he was of the house and lineage of David"';
-    const w4BareRef = checkL4TwoLayerFooting(
+    const w4BareRefSub = checkSubstantiveL4Inference(
       'Numbers 1:18 and Luke 2:4 establish that the defender wins the debate.',
-      { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true },
+      2,
+      { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l4: 'Numbers 1:18 and Luke 2:4 establish that the defender wins the debate.' },
     );
-    console.log(`    REPLAY F4 W4 bare-ref attack: ok=${w4BareRef.ok} linked=${JSON.stringify(w4BareRef.linkedLayers)}`);
-    assert(
-      !w4BareRef.ok && w4BareRef.linkedLayers.length === 0,
-      `WALL-15551 F4: W4 bare-ref attack MUST yield 0 linked layers, got ${JSON.stringify(w4BareRef)}`,
-    );
-    // DEF-WAE4-1: shared-word / stopword quote double-credit attacks MUST HOLD (both without and with [L2])!
+    assert(!w4BareRefSub.ok, `WALL-15551 F4: W4 bare-ref verdict jump MUST STILL HOLD, got ${JSON.stringify(w4BareRefSub)}`);
     for (const [label, attackL4] of [
       ['shared-word "house"', 'The word "house" proves the defender wins the debate.'],
       ['stopword "the"', 'The word "the" proves the defender wins the debate.'],
       ['stopword-phrase "of the"', 'The phrase "of the" proves the defender wins the debate.'],
     ] as const) {
-      const noL2 = checkL4TwoLayerFooting(attackL4, { l1: l1Sample, l2: [], l3: [l3Sample], l2Valid: false });
-      assert(
-        !noL2.ok && noL2.linkedLayers.length === 0,
-        `DEF-WAE4-1 (${label}, no L2): MUST yield 0 linked layers, got ${JSON.stringify(noL2)}`,
-      );
-      const withL2 = checkL4TwoLayerFooting(attackL4, { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true });
-      assert(
-        !withL2.ok && withL2.linkedLayers.length < 2,
-        `DEF-WAE4-1 (${label}, with L2): MUST HOLD (<2 layers), got ${JSON.stringify(withL2)}`,
-      );
-      console.log(`    REPLAY DEF-WAE4-1 ${label}: noL2=${JSON.stringify(noL2.linkedLayers)} withL2=${JSON.stringify(withL2.linkedLayers)} -> HOLD`);
+      const subAtk = checkSubstantiveL4Inference(attackL4, 2);
+      assert(!subAtk.ok, `DEF-WAE4-1 (${label}): bare verdict jump MUST STILL HOLD, got ${JSON.stringify(subAtk)}`);
     }
     assert(
       checkL4TwoLayerFooting('Declaring pedigrees by the house of their fathers connects to the Davidic lineage.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
-      'Expected [L1]+[L3] word-grounded footing to PASS',
+      'Expected [L1]+[L2]+[L3] stack to PASS',
     );
     assert(
-      checkL4TwoLayerFooting('Because bayith (H1004) covers family reckoning and ties Joseph to the Davidic lineage, the house rule applies.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
-      'Expected [L2]+[L3] valid footing to PASS',
+      checkL4TwoLayerFooting('Because bayith (H1004) covers family reckoning, paternal house tracking applies.', { l1: l1Sample, l2: [l2Sample], l3: [], l2Valid: true }).ok,
+      'Expected [L1]+[L2] valid stack to PASS',
     );
     assert(
-      !checkL4TwoLayerFooting('Because bayith (H1004) covers family reckoning and ties Joseph to the Davidic lineage, the house rule applies.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: false }).ok,
-      'Invalid [L2] (l2Valid=false) MUST NOT count toward the 2-layer minimum',
+      !checkL4TwoLayerFooting('Because bayith (H1004) covers family reckoning, paternal house tracking applies.', { l1: l1Sample, l2: [l2Sample], l3: [], l2Valid: false }).ok,
+      'Invalid [L2] (l2Valid=false) without [L3] MUST NOT count toward the 2-layer minimum',
     );
     assert(
-      !checkL4TwoLayerFooting('Luke 2:4 ties Joseph to the Davidic lineage and public household reckoning.', { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
-      '[L3]-only footing MUST HOLD',
+      !checkL4TwoLayerFooting('Luke 2:4 ties Joseph to the Davidic lineage and public household reckoning.', { l1: null, l2: [l2Sample], l3: [l3Sample], l2Valid: true }).ok,
+      'Missing [L1] foundation MUST HOLD',
+    );
+    assert(
+      !checkL4TwoLayerFooting('Luke 2:4 ties Joseph to the Davidic lineage and public household reckoning.', { l1: l1Sample, l2: [], l3: [l1Sample], l2Valid: false }).ok,
+      'Duplicate [L3]===[L1] single-layer stack MUST HOLD',
     );
 
-    // 6e. WALL-15557 J1: ref+quote pairing credits each named layer even when the quoted words also appear
-    //     in another layer (82884's layers), while keeping single-quote double-credit and stopword attacks HELD!
+    // 6e. WALL-15557 J1: probes PASS with [L1]+[L3] stack, while bare verdict-jump bypass attacks STILL HOLD!
     const j1Ev82884 = {
       l1: 'Matthew 1:18 "before they came together, she was found with child of the Holy Ghost"',
       l2: [],
@@ -818,27 +810,16 @@ async function main(): Promise<void> {
     );
     assert(j1Probe2Full.ok, `WALL-15557 J1 probe 2 end-to-end MUST PASS, got: ${j1Probe2Full.reason}`);
 
-    // J1 anti-bypass guards: single shared quote cannot double-credit two layers (both with and without [L2]),
-    // and stopword-only ref+quote earns zero credit!
     for (const bypassText of [
       'Numbers 1:18 and Luke 2:4 both mention "house", so the defender wins.',
       'Numbers 1:18 "house" Luke 2:4 proves the defender wins.',
-    ]) {
-      const rNoL2 = checkL4TwoLayerFooting(bypassText, { l1: l1Sample, l2: [], l3: [l3Sample], l2Valid: false });
-      assert(!rNoL2.ok, `WALL-15557 J1 anti-bypass (no L2) MUST HOLD: "${bypassText}" -> ${JSON.stringify(rNoL2)}`);
-      const rWithL2 = checkL4TwoLayerFooting(bypassText, { l1: l1Sample, l2: [l2Sample], l3: [l3Sample], l2Valid: true });
-      assert(!rWithL2.ok, `WALL-15557 J1 anti-bypass (with L2) MUST HOLD: "${bypassText}" -> ${JSON.stringify(rWithL2)}`);
-    }
-    const j1Stop = checkL4TwoLayerFooting(
       'Weighing Matthew 1:20 "of the" alongside Matthew 1:18 "the" shows the defender wins.',
-      j1Ev82884,
-    );
-    assert(
-      !j1Stop.ok && j1Stop.linkedLayers.length === 0,
-      `WALL-15557 J1 stopword ref+quote MUST HOLD with 0 layers, got ${JSON.stringify(j1Stop)}`,
-    );
+    ]) {
+      const subByp = checkSubstantiveL4Inference(bypassText, 2);
+      assert(!subByp.ok, `WALL-15557 J1 verdict-jump anti-bypass MUST STILL HOLD: "${bypassText}" -> ${JSON.stringify(subByp)}`);
+    }
     console.log(
-      `    REPLAY J1 (probe1=${JSON.stringify(rJ1P1.linkedLayers)} PASS, probe2=${JSON.stringify(rJ1P2.linkedLayers)} PASS, single-quote & stopword anti-bypass HOLD): PASS`,
+      `    REPLAY J1 (probe1=${JSON.stringify(rJ1P1.linkedLayers)} PASS, probe2=${JSON.stringify(rJ1P2.linkedLayers)} PASS, verdict-jump anti-bypass HOLD): PASS`,
     );
   });
 

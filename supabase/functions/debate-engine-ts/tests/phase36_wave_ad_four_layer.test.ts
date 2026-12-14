@@ -95,8 +95,8 @@ async function main(): Promise<void> {
     );
     console.log(`    WRONG-IF Run 25 sol 82801 S1 (was 82805 UNCURED): ${solCheck.ok ? 'PASS' : 'FAIL'} -- ${solCheck.reason}`);
     assert(
-      solCheck.ok || (solCheck.missing.length === 1 && solCheck.missing[0].includes('100-character maximum')),
-      `Expected sol 82801 S1 to pass or fail ONLY on Wave AH 100-char [L4] cap, got: ${solCheck.reason}`,
+      solCheck.ok || (solCheck.missing.length === 1 && solCheck.missing[0].includes('130-character maximum')),
+      `Expected sol 82801 S1 to pass or fail ONLY on Wave AI 130-char [L4] cap, got: ${solCheck.reason}`,
     );
 
     // 2b. Verbatim Run 25 qwen4max 82784 S1 (falsely rejected at 82787 as [L1] absent; [L3] absent)
@@ -200,8 +200,8 @@ async function main(): Promise<void> {
     const g1Res = evalGate.res.find(x => x.gid === 'G1');
     console.log(`    WRONG-IF Run 25 sol 82807 GATE G1 (was evicted): cured=${g1Res?.cured} -- ${g1Res?.why}`);
     assert(
-      g1Res?.cured === true || Boolean(g1Res?.why && g1Res.why.includes('100-character maximum')),
-      `Expected sol 82807 Gate G1 to CURE or fail ONLY on Wave AH 100-char [L4] cap, got: ${g1Res?.why}`,
+      g1Res?.cured === true || Boolean(g1Res?.why && g1Res.why.includes('130-character maximum')),
+      `Expected sol 82807 Gate G1 to CURE or fail ONLY on Wave AI 130-char [L4] cap, got: ${g1Res?.why}`,
     );
 
     // 3b. Verbatim Run 25 82521 E-PRESS (falsely held on "does not establish") -> MUST PASS!
@@ -217,8 +217,8 @@ async function main(): Promise<void> {
     );
     console.log(`    WRONG-IF Run 25 E-PRESS 82521 (was HELD): ${chk82521.ok ? 'PASS' : 'HOLD'} -- ${chk82521.reason}`);
     assert(
-      chk82521.ok || (chk82521.missing.length === 1 && chk82521.missing[0].includes('100-character maximum')),
-      `Expected Run 25 E-PRESS 82521 to PASS or fail ONLY on Wave AH 100-char cap, got: ${chk82521.reason}`,
+      chk82521.ok || (chk82521.missing.length === 1 && chk82521.missing[0].includes('130-character maximum')),
+      `Expected Run 25 E-PRESS 82521 to PASS or fail ONLY on Wave AI 130-char cap, got: ${chk82521.reason}`,
     );
 
     // 3c. Verbatim Run 25 K5 rows 82634 ("both timelines fit") and 82636 ("the grammar fits both") -> MUST HOLD!
@@ -363,23 +363,23 @@ async function main(): Promise<void> {
       !chk82720.missing.some(m => /\[L2\]/i.test(m)),
       `BUG-TS25-3: 82720 must NEVER false-trip [L2] on LAYERS badge, got: ${chk82720.reason}`,
     );
+    // Under Wave AI (stack-on-[L1] footing + 130c [L4] cap), 82720 has valid [L1]+[L3] and crisp <=130c [L4]
+    // with 0 false [L2] trips, so it PASSES cleanly; a single-layer stack ([L1] only) MUST STILL HOLD!
     assert(
-      !chk82720.ok &&
-        (chk82720.missing.some(m => /fewer than 2 shown lower layers/i.test(m)) ||
-          chk82720.missing.some(m => /100-character maximum/i.test(m))),
-      `WALL-15551 F3: 82720 must hold honestly, got: ${chk82720.reason}`,
+      chk82720.ok,
+      `Wave AI + BUG-TS25-3: 82720 (valid [L1]+[L3], <=130c [L4], 0 false [L2]) must PASS, got: ${chk82720.reason}`,
     );
-    // Wave AH v2: directly verify two-layer footing independently so the 100-char cap never masks F3
+    // Wave AI: stack-on-[L1] footing verifies 2 valid lower layers sit below [L4]; single-layer stack MUST fail!
     const parsed82720 = parseFourLayerWhy(tallyWhy);
-    const foot82720 = checkL4TwoLayerFooting(parsed82720.l4 || '', {
+    const foot82720Single = checkL4TwoLayerFooting(parsed82720.l4 || '', {
       l1: parsed82720.l1,
-      l2: parsed82720.l2,
-      l3: parsed82720.l3,
+      l2: [],
+      l3: [],
       l2Valid: false,
     });
     assert(
-      !foot82720.ok && /fewer than 2 shown lower layers/i.test(foot82720.reason),
-      `WALL-15551 F3 direct footing check: 82720 must fail with fewer than 2 shown lower layers, got: ${foot82720.reason}`,
+      !foot82720Single.ok && /fewer than 2 shown lower layers/i.test(foot82720Single.reason),
+      `Wave AI stack-on-[L1] footing check: single-layer stack must fail, got: ${foot82720Single.reason}`,
     );
     const footedTallyWhy =
       '[L1] Matthew 1:20 "that which is conceived in her is of the Holy Ghost" | ' +

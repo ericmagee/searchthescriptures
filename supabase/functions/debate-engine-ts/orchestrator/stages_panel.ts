@@ -1071,7 +1071,7 @@ export function isMechanicalValidatorRejection(reason: string, rule?: string): b
   if (!r.trim()) return false;
   if (/\b(?:no\s+answer|silent|omitted|not\s+answered|pkgBNS|BNS)\b/i.test(r)) return false;
   if (rl === 'E-HOLD-UNA' || rl === 'E-OOR' || rl === 'E-LAY') return true;
-  return /\b(?:E-4L|E-LAY|pkgEB7|pkgUNA|vp1Oor2024|E-OOR|lacks\s+complete\s+FORCED|FORCED\s+line\s+failed\s+K-F\s+test|did\s+not\s+clear\s+the\s+self-contradiction|LAYERS|four-layer|exceeds\s+100-character\s+maximum|100-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b/i.test(
+  return /\b(?:E-4L|E-LAY|pkgEB7|pkgUNA|vp1Oor2024|E-OOR|lacks\s+complete\s+FORCED|FORCED\s+line\s+failed\s+K-F\s+test|did\s+not\s+clear\s+the\s+self-contradiction|LAYERS|four-layer|exceeds\s+(?:100|130|\d+)-character\s+maximum|(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b/i.test(
     r,
   );
 }
@@ -2847,8 +2847,8 @@ export async function groundSendBackCandidatesWithEnforcer(
     'CODE/GATE CANDIDATE FOUR-LAYER GROUNDING: A deterministic detector flagged each judge line below as a candidate for send-back. ' +
     'No send-back or Gate item may be sent to a judge without genuine four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above.\n' +
     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
-    '- If the four layers from the record back sending this line back: ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp inference sentence <= 100 characters MAX linking at least two shown lower layers, never restating the evidentiary bar>\n' +
-    '- If the four layers from the record do NOT back sending this line back: ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence <= 100 characters MAX>\n\n' +
+    '- If the four layers from the record back sending this line back: ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp position/inference sentence on [L1], <= 130 characters MAX, supported by the lower layers below it, never restating the evidentiary bar>\n' +
+    '- If the four layers from the record do NOT back sending this line back: ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence <= 130 characters MAX>\n\n' +
     itemsText;
 
   const messages = [
@@ -2904,8 +2904,101 @@ export async function groundSendBackCandidatesWithEnforcer(
     [{ choices: [{ message: { content: replyText } }] }],
   );
 
+  // Wave AI (`WALL-15609` F1): evaluate first-pass DISAGREE lines and run AT MOST 1 single
+  // batched warm-cache mechanical format retry for ONLY items failing four-layer/cap validation.
+  const firstChecks = new Map<string, ReturnType<typeof checkEnforcerFourLayerSubstance>>();
+  const retryFailed: Array<{ promptId: string; cand: SendBackGroundCandidate; reason: string }> = [];
   for (const { promptId, cand } of promptRows) {
     const hit = parsed.v2[promptId.toUpperCase()];
+    if (!hit || hit.v !== 'DISAGREE') continue;
+    const chk = checkEnforcerFourLayerSubstance(
+      hit.why,
+      cand.rule,
+      roundsText,
+      hydratedKjvMap,
+      { verdict: 'DISAGREE', flaggedLine: cand.flagged_line },
+    );
+    firstChecks.set(promptId.toUpperCase(), chk);
+    if (!chk.ok) {
+      retryFailed.push({ promptId, cand, reason: chk.reason });
+    }
+  }
+
+  let effectiveKjvMap = hydratedKjvMap;
+  const effectiveV2: Record<string, { v: string; right: string; why: string }> = { ...parsed.v2 };
+  if (retryFailed.length > 0) {
+    const retryLines = retryFailed.map(f => `- ${f.promptId} (${f.cand.rule}): ${f.reason}`).join('\n');
+    const retryUserPrompt =
+      'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous ENFORCER reply had deterministic four-layer/cap error(s) on ONLY the item(s) below. ' +
+      'Keep your own substantive ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONE ENFORCER: <id> line per listed ID:\n\n' +
+      retryLines;
+    try {
+      const retryCalled = await callEnforcerWithFailover(
+        cp,
+        transports,
+        `${stageLabel}_FORMAT_RETRY`,
+        'judge_enforcer',
+        [
+          ...messages,
+          { role: 'assistant', content: replyText },
+          { role: 'user', content: retryUserPrompt },
+        ],
+        { temperature: 0 },
+      );
+      for (const cost of retryCalled.costs) costs.push(cost);
+      const retryText = String(retryCalled.res.text || '');
+      if (retryText.trim()) {
+        effectiveKjvMap = await populateMissingEnforcerKjvMap(hydratedKjvMap, retryText, transports);
+        const retryMetas: EnforcerItemMeta[] = retryFailed.map(({ promptId, cand }) => ({
+          id: promptId,
+          seat: cand.seat,
+          rule: cand.rule,
+          flagged_line: cand.flagged_line,
+        }));
+        const retryParsed = parseEs2Replies(
+          [{ ids: retryMetas }],
+          [{ choices: [{ message: { content: retryText } }] }],
+        );
+        let recovered = 0;
+        for (const f of retryFailed) {
+          const key = f.promptId.toUpperCase();
+          const rh = retryParsed.v2[key];
+          if (!rh || rh.v !== 'DISAGREE') continue;
+          const rChk = checkEnforcerFourLayerSubstance(
+            rh.why,
+            f.cand.rule,
+            roundsText,
+            effectiveKjvMap,
+            { verdict: 'DISAGREE', flaggedLine: f.cand.flagged_line },
+          );
+          if (rChk.ok) {
+            effectiveV2[key] = rh;
+            firstChecks.set(key, rChk);
+            recovered++;
+          }
+        }
+        logs.push({
+          run_token: cp.run_token,
+          seat: retryFailed[0].cand.seat,
+          seat_role: seatRole,
+          kind: 'enforcer_check',
+          rule: 'E-ENF-GROUND-RETRY',
+          item: retryFailed.map(f => f.promptId).join(','),
+          prompt_sent: retryUserPrompt,
+          full_reply: retryText,
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `ENFORCER FORMAT RETRY (${stageLabel}): attempted=${retryFailed.length} recovered=${recovered}`,
+          at: nowIso,
+        });
+      }
+    } catch (err) {
+      collectPartialCosts(err, costs);
+    }
+  }
+
+  for (const { promptId, cand } of promptRows) {
+    const key = promptId.toUpperCase();
+    const hit = effectiveV2[key];
     if (!hit || hit.v !== 'DISAGREE') {
       logs.push({
         run_token: cp.run_token,
@@ -2922,13 +3015,15 @@ export async function groundSendBackCandidatesWithEnforcer(
       });
       continue;
     }
-    const chk = checkEnforcerFourLayerSubstance(
-      hit.why,
-      cand.rule,
-      roundsText,
-      hydratedKjvMap,
-      { verdict: 'DISAGREE', flaggedLine: cand.flagged_line },
-    );
+    const chk =
+      firstChecks.get(key) ||
+      checkEnforcerFourLayerSubstance(
+        hit.why,
+        cand.rule,
+        roundsText,
+        effectiveKjvMap,
+        { verdict: 'DISAGREE', flaggedLine: cand.flagged_line },
+      );
     if (!chk.ok) {
       logs.push({
         run_token: cp.run_token,
@@ -6198,7 +6293,7 @@ export async function stageJudgeContradiction(
 
   const JCC_FOUR_LAYER_APPENDIX =
     '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
-    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] one crisp inference sentence <= 100 characters MAX (never a multi-sentence paragraph, never restating the evidentiary bar).';
+    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] one crisp position/inference sentence on [L1], <= 130 characters MAX, supported by the lower layers below it (never a multi-sentence paragraph, never restating the evidentiary bar).';
   const replies: JudgeContradictionReplyInput[] = await Promise.all(
     build.copies.map(async copySpec => {
       const targetSeat = copySpec.copy === 2 && secondEnf ? secondEnf : primaryEnf!;

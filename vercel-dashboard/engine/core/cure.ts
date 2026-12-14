@@ -2660,7 +2660,7 @@ const CURE_BLOCK_BOUNDARY_RE =
   /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s+(?!line\s*:)(?:K-|E-|[A-Z])|CURED\s*(?:--|\u2014|\u2013|:|\|\|)\s*(?:K|E)-|ITEM\s+\d+\s*(?:--|\u2014|\u2013|:|\|\|)|(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\u2014|\u2013|\|\|))/i;
 
 const CURE_CONTINUATION_LINE_RE =
-  /^(?:[-\u2022>]\s*)?(?:FORCED(?:\s*\([^)]*\))?\s*:|PRESSED\s*:|STATEMENT\s*:|CORRECTED\s+(?:COUNT|STANDING|RESULT)\s*:|ANSWER\s+CHECK\s*:|Cured\s+line\s*:|Line\s*:|\[L[1-4]\]|D\d+\s+vs\.?\s+C\d+\b|(?:DEFENDER|CHALLENGER)\s*\||KEYSTONE\s*:|RESULT\s*:|WHICH\s+HOLDS\s*:|DEFENDER\s+LINK\b|CHALLENGER\s+LINK\b|RESTATED\b|CHANGE\s+TO\b|RETRACTED\b|NOT\s+HELD\b)/i;
+  /^(?:[-\u2022>]\s*)?(?:FORCED(?:\s*\([^)]*\))?\s*:|PRESSED\s*:|STATEMENT\s*:|CORRECTED\s+(?:COUNT|STANDING|RESULT)\s*:|ANSWER\s+CHECK\s*:|Cured\s+line\s*:|Line\s*:|POINT\s*:|GROUND\s*:|(?:DEFENDER|CHALLENGER)\s*\[|\[L[1-4]\]|D\d+\s+vs\.?\s+C\d+\b|(?:DEFENDER|CHALLENGER)\s*\||KEYSTONE\s*:|RESULT\s*:|WHICH\s+HOLDS\s*:|DEFENDER\s+LINK\b|CHALLENGER\s+LINK\b|RESTATED\b|CHANGE\s+TO\b|RETRACTED\b|NOT\s+HELD\b)/i;
 
 const CURE_INLINE_WRAPPER_RE =
   /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s*(?:--|\u2014|\u2013|:|\|\|)?\s*|ITEM\s+\d+\s*(?:--|\u2014|\u2013|:|\|\|)\s*)?(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\u2014|\u2013|\|\|)\s*(\S[\s\S]*)$/i;
@@ -3324,7 +3324,13 @@ export function evaluateCureReplySubstance(
         if (!matchCureResponseRule(l, rule)) continue;
         const isOorShape = /^(?:(?:Line\s*:\s*)?(?:K-S3\b[^:\n]*:\s*)?(?:CURED\s*(?:--|\u2014|\u2013|:)\s*)?)?(?:DEFENDER|CHALLENGER)\s*\|\s*\[?(?:CR|DR)[1-4]\]?\s*\|/i.test(l);
         const isKs3AnswerShape = /\b(?:TOUCHES\s+NO\s+LINK|COUNTED|NOT\s+HELD)\b/i.test(l);
-        if (!isOorShape && !isKs3AnswerShape) continue;
+        // Wave AI (`sol 85192..85202`): also match explicit `K-S3`-labeled cure lines carrying
+        // four-layer tags (`[L1]`..`[L4]`) that paraphrase no-additional-surrender rather than
+        // repeating `TOUCHES NO LINK` verbatim (still graded strictly downstream by E-4L!).
+        const isExplicitKs3CureLine =
+          /^(?:[-\u2022>]\s*|\d+[.)]\s*)?(?:CURED\s*(?:--|\u2014|\u2013|:)\s*)?K-S3\b/i.test(l) &&
+          /\[L[1-4]\]/i.test(l);
+        if (!isOorShape && !isKs3AnswerShape && !isExplicitKs3CureLine) continue;
         // Wave AF (`BUG-R27-4L-2`): skip bare `Item N --/\u2014 K-S3 (...): CURED, TOUCHES NO LINK with reason.`
         // summary headers when they have a multi-line body (or lack an OOR payload pipe `|`), so
         // `83605` matches its real `DEFENDER | CR4 | "I grant that 'born of women'..."` body line
@@ -3949,7 +3955,18 @@ export function evaluateCureReplySubstance(
           nh[1].split(/\s+/).filter(Boolean).length >= 5 &&
           (extractQuotes(activeLine).length > 0 || (item.line && quoteFoundIn(String(item.line).slice(0, 60), activeLine))),
       );
-      const ok = isCounted || tnlOk || nhOk;
+      // Wave AI (`sol 85192..85202`): accept explicit `K-S3` cure lines that state no additional
+      // declared-link surrender/concession in plain words while carrying `[L1]` + `[L4]` and quoting
+      // text (still verified strictly downstream by E-4L!).
+      const noSurrenderOk = Boolean(
+        /\b(?:no\s+(?:additional\s+|new\s+|further\s+)?(?:declared[- ]link\s+)?(?:surrender|concession|withdrawal)|touches?\s+no\s+(?:declared\s+)?(?:link|premise)|does\s+not\s+(?:surrender|concede|withdraw|touch)\s+(?:a|any)\s+(?:declared\s+)?(?:link|premise))\b/i.test(
+          activeLine,
+        ) &&
+          /\[L1\]/i.test(activeLine) &&
+          /\[L4\]/i.test(activeLine) &&
+          (extractQuotes(activeLine).length > 0 || (item.line && quoteFoundIn(String(item.line).slice(0, 60), activeLine))),
+      );
+      const ok = isCounted || tnlOk || nhOk || noSurrenderOk;
       results.push({
         rule,
         link,
@@ -3957,10 +3974,10 @@ export function evaluateCureReplySubstance(
         why: ok
           ? isCounted
             ? 'answered: the close concession is counted'
-            : tnlOk
+            : tnlOk || noSurrenderOk
               ? 'answered: touches no declared link or listed premise, with reason'
               : 'answered NOT HELD with reason quoting flagged sentence'
-          : 'K-S3 RESPONSE neither counts the close concession (COUNTED) nor gives TOUCHES NO LINK: <5+ words> or quoted NOT HELD backed by all four layers ([L1] one primary KJV verse quoted verbatim, [L2] Hebrew/Greek word when at issue, [L3] distinct supporting KJV verse(s), and substantive [L4] inference footed on at least two shown lower layers)',
+          : 'K-S3 RESPONSE neither counts the close concession (COUNTED) nor gives TOUCHES NO LINK: <5+ words> or quoted NOT HELD backed by all four layers ([L1] one primary KJV verse quoted verbatim, [L2] Hebrew/Greek word when at issue, [L3] distinct supporting KJV verse(s), and substantive [L4] inference on [L1] <= 130 characters MAX)',
         silent: false,
         trial_skipped: false,
         response_line: activeLine,

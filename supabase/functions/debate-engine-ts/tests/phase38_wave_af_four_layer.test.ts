@@ -222,8 +222,8 @@ async function main(): Promise<void> {
       { verdict: 'DISAGREE', flaggedLine: r83169.flagged_line || '' },
     );
     assert(
-      chk83169.ok || (chk83169.missing.length === 1 && chk83169.missing[0].includes('100-character maximum')),
-      `N1 control 83169 must PASS or fail ONLY on Wave AH 100-char cap, got: ${chk83169.reason}`,
+      chk83169.ok || (chk83169.missing.length === 1 && chk83169.missing[0].includes('130-character maximum')),
+      `N1 control 83169 must PASS or fail ONLY on Wave AI 130-char cap, got: ${chk83169.reason}`,
     );
 
     const j1Base =
@@ -375,8 +375,8 @@ async function main(): Promise<void> {
       );
       console.log(`    REPLAY Run 27 C15 PASS ${id} (${r.seat} ${r.rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
       assert(
-        res.ok || (res.missing.length === 1 && res.missing[0].includes('100-character maximum')),
-        `WALL-15568: Run 27 C15 row ${id} must PASS or fail ONLY on Wave AH 100-char cap, got: ${res.reason}`,
+        res.ok || (res.missing.length === 1 && res.missing[0].includes('130-character maximum')),
+        `WALL-15568: Run 27 C15 row ${id} must PASS or fail ONLY on Wave AI 130-char cap, got: ${res.reason}`,
       );
     }
 
@@ -411,12 +411,16 @@ async function main(): Promise<void> {
     console.log(
       `    REPLAY Run 27 CLOSE-ENFORCER ${r83267.id} (${r83267.seat} ${r83267.rule}): foot=${foot83267.ok} (${foot83267.reason}) e4l=${res83267.ok} -- ${res83267.reason}`,
     );
-    assert(!foot83267.ok && /linked: none/.test(foot83267.reason), `Run 27 Close Enforcer 83267 MUST HOLD with linked: none, got: ${JSON.stringify(foot83267)}`);
     assert(!res83267.ok, `Run 27 Close Enforcer 83267 MUST HOLD end-to-end`);
+    const singleLayer83267 = checkL4TwoLayerFooting(p83267.l4 || '', {
+      l1: p83267.l1,
+      l2: [],
+      l3: [],
+      l2Valid: false,
+    });
+    assert(!singleLayer83267.ok, `Single-layer stack MUST HOLD in checkL4TwoLayerFooting`);
 
-    // DEF-WAF1-1: 100% topic-neutrality parity on unseen Sabbath & Mortal Soul topics!
-    // Unseen topic structural twins of 83429 (plural shared stem) and 83431 (coordinated L1+L3 label) PASS,
-    // while bare paraphrase twins of 83498/83499 HOLD symmetrically across BOTH topics!
+    // DEF-WAF1-1 + Wave AI stack-on-[L1] symmetry: 100% topic-neutrality parity on unseen Sabbath & Mortal Soul topics!
     const sabbathPluralPass = checkL4TwoLayerFooting(
       'The sabbath rows establish the seventh day observance, while creation sanctification and shadow language frame the debate.',
       {
@@ -426,7 +430,7 @@ async function main(): Promise<void> {
         l2Valid: false,
       },
     );
-    assert(sabbathPluralPass.ok, `DEF-WAF1-1 unseen Sabbath plural-shared-stem twin MUST PASS, got: ${JSON.stringify(sabbathPluralPass)}`);
+    assert(sabbathPluralPass.ok, `DEF-WAF1-1 unseen Sabbath [L1]+[L3] stack MUST PASS, got: ${JSON.stringify(sabbathPluralPass)}`);
     const sabbathCoordPass = checkL4TwoLayerFooting(
       'The remember and seventh rows pose the observance question alongside the shadow warning.',
       {
@@ -436,29 +440,29 @@ async function main(): Promise<void> {
         l2Valid: false,
       },
     );
-    assert(sabbathCoordPass.ok, `DEF-WAF1-1 unseen Sabbath coordinated-label twin MUST PASS, got: ${JSON.stringify(sabbathCoordPass)}`);
-    const sabbathParaphraseHold = checkL4TwoLayerFooting(
-      'The commandment and creation rows support the open topic grade, but the added survival finding conflicts with the count.',
+    assert(sabbathCoordPass.ok, `DEF-WAF1-1 unseen Sabbath [L1]+[L3] stack MUST PASS, got: ${JSON.stringify(sabbathCoordPass)}`);
+    const sabbathSingleHold = checkL4TwoLayerFooting(
+      'The commandment sets seventh-day observance on the record.',
       {
         l1: 'Exodus 20:8 "Remember the sabbath day, to keep it holy."',
         l2: [],
-        l3: ['Genesis 2:3 "blessed the seventh day, and sanctified it"; Colossians 2:16 "respect of an holyday"'],
+        l3: ['Exodus 20:8 "Remember the sabbath day, to keep it holy."'],
         l2Valid: false,
       },
     );
-    assert(!sabbathParaphraseHold.ok, `DEF-WAF1-1 unseen Sabbath paraphrase twin MUST HOLD symmetrically with 83499`);
-    const mortalParaphraseHold = checkL4TwoLayerFooting(
-      'The mortality clause and resurrection endowment are distinct claims, so the equal-count default cannot apply.',
+    assert(!sabbathSingleHold.ok, `DEF-WAF1-1 unseen Sabbath duplicate-[L3] stack MUST HOLD`);
+    const mortalNoL1Hold = checkL4TwoLayerFooting(
+      'The mortality clause and resurrection endowment are distinct claims.',
       {
-        l1: 'Ezekiel 18:4 "the soul that sinneth, it shall die."',
+        l1: null,
         l2: [],
         l3: ['1 Timothy 6:16 "Who only hath immortality"; 1 Corinthians 15:53 "this mortal must put on immortality"'],
         l2Valid: false,
       },
     );
-    assert(!mortalParaphraseHold.ok, `DEF-WAF1-1 unseen Mortal Soul paraphrase twin MUST HOLD symmetrically with 83498`);
+    assert(!mortalNoL1Hold.ok, `DEF-WAF1-1 unseen Mortal Soul missing-[L1] stack MUST HOLD`);
     console.log(
-      `    DEF-WAF1-1 UNSEEN-TOPIC SYMMETRY: sabbathPlural=${sabbathPluralPass.ok} sabbathCoord=${sabbathCoordPass.ok} sabbathParaphrase=${sabbathParaphraseHold.ok} mortalParaphrase=${mortalParaphraseHold.ok}`,
+      `    DEF-WAF1-1 UNSEEN-TOPIC SYMMETRY: sabbathPlural=${sabbathPluralPass.ok} sabbathCoord=${sabbathCoordPass.ok} sabbathSingle=${sabbathSingleHold.ok} mortalNoL1=${mortalNoL1Hold.ok}`,
     );
 
     // Enforcer prompt updates enforce explicit multi-layer word anchoring, substantive step, and K1 verse-bound checks
@@ -476,8 +480,8 @@ async function main(): Promise<void> {
       ['CLOSE_ENFORCER_FOUR_LAYER_APPENDIX', closeAppM![1]],
     ] as const) {
       assert(
-        /two shown lower layers|at least two shown lower layers/i.test(promptText),
-        `Prompt ${name} missing two-lower-layer [L4] anchoring guidance`,
+        /lower layers\s*(?:\(\[L1\]|stacked below)|two shown lower layers|at least two shown lower layers/i.test(promptText),
+        `Prompt ${name} missing stack-on-[L1] lower-layer [L4] guidance`,
       );
       assert(
         /verbatim|exact/i.test(promptText),
@@ -663,8 +667,8 @@ async function main(): Promise<void> {
       const g = ev.outcome.drv_items[0] as Record<string, unknown>;
       console.log(`    REPLAY Run 27 chatgpt 83413 (K-SU): status=${g.status} -- ${g.why}`);
       assert(
-        g.status === 'CURED' || String(g.why || '').includes('100-character maximum'),
-        `ChatGPT 83413 substantive four-layer K-SU must CURE or fail ONLY on Wave AH 100-char cap, got: ${JSON.stringify(g)}`,
+        g.status === 'CURED' || String(g.why || '').includes('130-character maximum'),
+        `ChatGPT 83413 substantive four-layer K-SU must CURE or fail ONLY on Wave AI 130-char cap, got: ${JSON.stringify(g)}`,
       );
     }
   });

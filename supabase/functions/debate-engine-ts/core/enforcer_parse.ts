@@ -325,7 +325,7 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
     allHits.push({ n: Number(m[1]), start: m.index, end: m.index + m[0].length, nlBefore: Boolean(rawNewlineBefore[occ]) });
     occ++;
   }
-  const structuralBeforeRe = /(?:^|[\r\n|;:]|--|\u2014|\u2013|\bDECIDES|\bFROM\s*:?|\bGROUND\s*:?)\s*$/i;
+  const structuralBeforeRe = /(?:^|[\r\n|;:]|--|\u2014|\u2013|(?:^|\s)[-\u2022]\s+|\bDECIDES|\bFROM\s*:?|\bGROUND\s*:?)\s*$/i;
   const clauseCommaBeforeRe = /(?:,\s*(?:and\s+)?|[.?!]["'\u201d\u2019\)]*\s+|\b(?:support|supports|supporting|ground|grounds|grounding)\s+)$/i;
   const bookRefHeadRe = /^(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d+:\d+/;
   const quotedSoonRe = /^[^|\r\n]{0,80}["\u201c][^"\u201c\u201d]{3,}["\u201d]/;

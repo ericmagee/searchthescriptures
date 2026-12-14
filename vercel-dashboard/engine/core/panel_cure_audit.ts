@@ -2390,32 +2390,6 @@ function l4NormAscii(s: string): string {
     .replace(/[\[\]]/g, ' ');
 }
 
-function l4StemWord(w: string): string {
-  let s = w.toLowerCase().replace(/'s$/i, '');
-  if (s === 'women') return 'woman';
-  if (s === 'children') return 'child';
-  if (s.length <= 4) return s;
-  if (s.endsWith('hood') && s.length > 7) s = s.slice(0, -4);
-  else if (s.endsWith('ness') && s.length > 7) s = s.slice(0, -4);
-  else if (s.endsWith('ment') && s.length > 7) s = s.slice(0, -4);
-  else if (s.endsWith('ation') && s.length > 8) s = s.slice(0, -5);
-  else if (s.endsWith('tion') && s.length > 7) s = s.slice(0, -4);
-  else if (s.endsWith('sion') && s.length > 7) s = s.slice(0, -4);
-  else if (s.endsWith('ing') && s.length > 6) s = s.slice(0, -3);
-  else if (s.endsWith('ied') && s.length > 5) s = s.slice(0, -3) + 'y';
-  else if (s.endsWith('ies') && s.length > 5) s = s.slice(0, -3) + 'y';
-  else if (s.endsWith('ed') && s.length > 5) s = s.slice(0, -2);
-  else if (s.endsWith('es') && s.length > 5) s = s.slice(0, -2);
-  else if (s.endsWith('ally') && s.length > 6) s = s.slice(0, -4);
-  else if (s.endsWith('ly') && s.length > 5) s = s.slice(0, -2);
-  else if (s.endsWith('al') && s.length > 5) s = s.slice(0, -2);
-  else if (s.endsWith('s') && !s.endsWith('ss') && s.length > 4) s = s.slice(0, -1);
-  if (s.length > 4 && s.endsWith('e')) s = s.slice(0, -1);
-  s = s.replace(/ceiv$/, 'cep').replace(/cept$/, 'cep');
-  s = s.replace(/([bcdfghjklmnpqrstvwxz])\1$/, '$1');
-  return s;
-}
-
 function l4IsContentToken(tok: string): boolean {
   const base = tok.replace(/^'+|'+$/g, '').replace(/'s$/, '');
   return (
@@ -2424,19 +2398,6 @@ function l4IsContentToken(tok: string): boolean {
     !L4_TWO_LAYER_STOPWORDS.has(base) &&
     !L4_SHORT_FUNC_WORDS.has(base)
   );
-}
-
-function l4ContentStems(text: string): Set<string> {
-  const clean = l4NormAscii(text).replace(/[^a-z0-9'\s]/g, ' ');
-  const out = new Set<string>();
-  for (const tok of clean.split(/\s+/)) {
-    if (!tok) continue;
-    const base = tok.replace(/^'+|'+$/g, '').replace(/'s$/, '');
-    if (!l4IsContentToken(base)) continue;
-    const st = l4StemWord(base);
-    if (st.length >= 3 && !L4_TWO_LAYER_STOPWORDS.has(st)) out.add(st);
-  }
-  return out;
 }
 
 function l4ExtractQuotes(seg: string): string[] {
@@ -2530,106 +2491,6 @@ function l4ExtractQuotesWithSpans(text: string): Array<{ text: string; start: nu
   return out;
 }
 
-function l4BuildRefQuoteMap(segs: string[]): Map<string, string> {
-  const map = new Map<string, string[]>();
-  for (const rawSeg of segs) {
-    const seg = l4NormQuoteChars(rawSeg);
-    const refs = [...seg.matchAll(L4_CANON_REF_RE)];
-    for (let i = 0; i < refs.length; i++) {
-      const r = refs[i];
-      const rStart = r.index ?? 0;
-      const rEnd = rStart + r[0].length;
-      const nextStart = i + 1 < refs.length ? (refs[i + 1].index ?? seg.length) : seg.length;
-      const prevEnd = i > 0 ? (refs[i - 1].index ?? 0) + refs[i - 1][0].length : 0;
-      let qs = l4ExtractQuotesWithSpans(seg.slice(rEnd, nextStart)).map(q => q.text);
-      if (qs.length === 0) {
-        qs = l4ExtractQuotesWithSpans(seg.slice(prevEnd, rStart)).map(q => q.text);
-      }
-      if (qs.length === 0) continue;
-      for (const key of l4NormRefKeys(r[1], r[2], r[3], r[4])) {
-        const cur = map.get(key) || [];
-        cur.push(...qs);
-        map.set(key, cur);
-      }
-    }
-  }
-  const normMap = new Map<string, string>();
-  for (const [key, qs] of map.entries()) {
-    const body = qs.map(q => l4PhraseTokens(q).join(' ')).filter(Boolean).join(' | ');
-    if (body) normMap.set(key, ` ${body} `);
-  }
-  return normMap;
-}
-
-function l4MatchRefBoundQuotes(
-  l4Text: string,
-  l1RefMap: ReadonlyMap<string, string>,
-  l3RefMap: ReadonlyMap<string, string>,
-): { l1Matched: boolean; l3Matched: boolean; consumedQuoteStarts: Set<number> } {
-  const s = l4NormQuoteChars(l4Text);
-  const quotes = l4ExtractQuotesWithSpans(s);
-  const consumedQuoteStarts = new Set<number>();
-  if (quotes.length === 0) return { l1Matched: false, l3Matched: false, consumedQuoteStarts };
-  const refs = [...s.matchAll(L4_CANON_REF_RE)].map(m => ({
-    keys: l4NormRefKeys(m[1], m[2], m[3], m[4]),
-    start: m.index ?? 0,
-    end: (m.index ?? 0) + m[0].length,
-  }));
-  if (refs.length === 0) return { l1Matched: false, l3Matched: false, consumedQuoteStarts };
-
-  let l1Matched = false;
-  let l3Matched = false;
-  for (let qi = 0; qi < quotes.length; qi++) {
-    const q = quotes[qi];
-    const toks = l4PhraseTokens(q.text);
-    if (toks.length === 0 || !toks.some(l4IsContentToken)) continue;
-    const phrase = toks.join(' ');
-
-    // Bind each explicit quote span in [L4] to AT MOST ONE nearby canonical verse reference
-    // (preventing a single shared quote occurrence from ever double-crediting two layers).
-    const prevRef = [...refs].reverse().find(r => r.end <= q.start);
-    const nextRef = refs.find(r => r.start >= q.end);
-    const prevQEnd = qi > 0 ? quotes[qi - 1].end : 0;
-    const nextQStart = qi + 1 < quotes.length ? quotes[qi + 1].start : s.length;
-
-    let ownerRef: (typeof refs)[number] | null = null;
-    if (nextRef && nextRef.start <= nextQStart && nextRef.start - q.end <= 15) {
-      const between = s.slice(q.end, nextRef.start);
-      if (/^\s*(?:\(\s*|,?\s*(?:in|at|from|of|per)\s+)$/i.test(between)) {
-        ownerRef = nextRef;
-      }
-    }
-    if (!ownerRef && prevRef && q.start - prevRef.end <= 40) {
-      const between = s.slice(prevRef.end, q.start);
-      if (!/[.;|]/.test(between)) {
-        ownerRef = prevRef;
-      }
-    }
-    if (!ownerRef && nextRef && nextRef.start <= nextQStart && nextRef.start - q.end <= 40) {
-      const between = s.slice(q.end, nextRef.start);
-      if (!/[.;|]/.test(between) && (!prevRef || prevRef.end <= prevQEnd)) {
-        ownerRef = nextRef;
-      }
-    }
-    if (!ownerRef) continue;
-
-    const inL1 = ownerRef.keys.some(k => l1RefMap.has(k) && !l3RefMap.has(k));
-    const inL3 = ownerRef.keys.some(k => l3RefMap.has(k) && !l1RefMap.has(k));
-    if (inL1 && !inL3) {
-      if (ownerRef.keys.some(k => l1RefMap.get(k)?.includes(` ${phrase} `))) {
-        l1Matched = true;
-        consumedQuoteStarts.add(q.start);
-      }
-    } else if (inL3 && !inL1) {
-      if (ownerRef.keys.some(k => l3RefMap.get(k)?.includes(` ${phrase} `))) {
-        l3Matched = true;
-        consumedQuoteStarts.add(q.start);
-      }
-    }
-  }
-  return { l1Matched, l3Matched, consumedQuoteStarts };
-}
-
 function l4PhraseTokens(q: string): string[] {
   return l4NormAscii(q).replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
 }
@@ -2648,79 +2509,6 @@ function l4QuotedWordsMatchSource(
     if (toks.length >= 2 && srcNormPadded.includes(` ${phrase} `)) return true;
     if (toks.length === 1 && l4IsContentToken(toks[0]) && srcNormPadded.includes(` ${toks[0]} `)) {
       return true;
-    }
-  }
-  return false;
-}
-
-function l4HasExclusivePhrase(l4Norm: string, quotes: string[], otherQuotesNorm: string): boolean {
-  for (const q of quotes) {
-    const toks = l4PhraseTokens(q);
-    for (let i = 0; i + 2 <= toks.length; i++) {
-      const a = toks[i];
-      const b = toks[i + 1];
-      if (!l4IsContentToken(a) && !l4IsContentToken(b)) continue;
-      if (l4IsContentToken(a) && l4IsContentToken(b)) {
-        const bi = `${a} ${b}`;
-        if (l4Norm.includes(` ${bi} `) && !otherQuotesNorm.includes(` ${bi} `)) return true;
-      } else if (i + 3 <= toks.length) {
-        const c = toks[i + 2];
-        const tri = `${a} ${b} ${c}`;
-        if (l4Norm.includes(` ${tri} `) && !otherQuotesNorm.includes(` ${tri} `)) return true;
-      }
-    }
-  }
-  return false;
-}
-
-function l4HasAdjacentCollocation(
-  l4Toks: string[],
-  quotes: string[],
-  exclSet: ReadonlySet<string>,
-): boolean {
-  const l4StemSeq = l4Toks.map(t => {
-    const base = t.replace(/^'+|'+$/g, '').replace(/'s$/, '');
-    return l4IsContentToken(base) ? l4StemWord(base) : '';
-  });
-  for (const q of quotes) {
-    const qToks = l4PhraseTokens(q);
-    const qStemSeq = qToks.map(t => {
-      const base = t.replace(/^'+|'+$/g, '').replace(/'s$/, '');
-      return l4IsContentToken(base) ? l4StemWord(base) : '';
-    });
-    for (let i = 0; i < qStemSeq.length; i++) {
-      if (!qStemSeq[i]) continue;
-      for (let j = i + 1; j < qStemSeq.length && j <= i + 3; j++) {
-        if (!qStemSeq[j] || qStemSeq[j] === qStemSeq[i]) continue;
-        if (!exclSet.has(qStemSeq[i]) && !exclSet.has(qStemSeq[j])) continue;
-        const a = qStemSeq[i];
-        const b = qStemSeq[j];
-        for (let p = 0; p < l4StemSeq.length; p++) {
-          if (l4StemSeq[p] !== a && l4StemSeq[p] !== b) continue;
-          const want = l4StemSeq[p] === a ? b : a;
-          for (let qIdx = p + 1; qIdx < l4StemSeq.length && qIdx <= p + 3; qIdx++) {
-            if (l4StemSeq[qIdx] === want) return true;
-          }
-        }
-      }
-    }
-  }
-  return false;
-}
-
-function l4HasVerbatimMultiWordPhrase(l4Norm: string, quotes: string[]): boolean {
-  for (const q of quotes) {
-    const toks = l4PhraseTokens(q);
-    for (let i = 0; i < toks.length; i++) {
-      if (!l4IsContentToken(toks[i])) continue;
-      for (let len = 2; len <= 4 && i + len <= toks.length; len++) {
-        if (!l4IsContentToken(toks[i + len - 1])) continue;
-        const slice = toks.slice(i, i + len);
-        const contentCount = slice.filter(l4IsContentToken).length;
-        if (contentCount < 2) continue;
-        const phrase = slice.join(' ');
-        if (l4Norm.includes(` ${phrase} `)) return true;
-      }
     }
   }
   return false;
@@ -2944,6 +2732,66 @@ export interface L4TwoLayerFootingEvidence {
  * layers among `[L1]`, `[L2]` (only when shown and valid), and `[L3]`.
  * Bare canonical references (`Book Ch:V`), `Ch:V`, or book names alone NEVER credit any layer (F4).
  */
+const L4_STACK_BOOK_ABBREV: Readonly<Record<string, string>> = {
+  gen: 'genesis', ex: 'exodus', exod: 'exodus', lev: 'leviticus', num: 'numbers', deut: 'deuteronomy',
+  josh: 'joshua', judg: 'judges', '1 sam': '1 samuel', '2 sam': '2 samuel', '1 kgs': '1 kings',
+  '2 kgs': '2 kings', '1 chr': '1 chronicles', '2 chr': '2 chronicles', '1 chron': '1 chronicles',
+  '2 chron': '2 chronicles', neh: 'nehemiah', ps: 'psalms', psa: 'psalms', psalm: 'psalms',
+  prov: 'proverbs', eccl: 'ecclesiastes', isa: 'isaiah', jer: 'jeremiah', lam: 'lamentations',
+  ezek: 'ezekiel', dan: 'daniel', hos: 'hosea', mic: 'micah', hab: 'habakkuk', zeph: 'zephaniah',
+  hag: 'haggai', zech: 'zechariah', mal: 'malachi', matt: 'matthew', mat: 'matthew', mk: 'mark',
+  lk: 'luke', jn: 'john', rom: 'romans', '1 cor': '1 corinthians', '2 cor': '2 corinthians',
+  gal: 'galatians', eph: 'ephesians', phil: 'philippians', col: 'colossians',
+  '1 thess': '1 thessalonians', '2 thess': '2 thessalonians', '1 tim': '1 timothy',
+  '2 tim': '2 timothy', phlm: 'philemon', heb: 'hebrews', jas: 'james', '1 pet': '1 peter',
+  '2 pet': '2 peter', '1 jn': '1 john', '2 jn': '2 john', '3 jn': '3 john', rev: 'revelation',
+};
+
+function extractL4StackRefKeys(seg: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const pushRefRange = (rawBook: string, ch: string, v1Str: string, v2Str?: string) => {
+    const low = rawBook.replace(/\s+/g, ' ').trim().toLowerCase();
+    const norm = L4_STACK_BOOK_ABBREV[low] || normL3BookKey(low);
+    const chNum = Number(ch);
+    const v1 = Number(v1Str);
+    const v2Raw = v2Str ? Number(v2Str) : v1;
+    const v2 = v2Raw >= v1 ? Math.min(v2Raw, v1 + 20) : v1;
+    for (let v = v1; v <= v2; v++) {
+      const key = `${norm} ${chNum}:${v}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(key);
+      }
+    }
+  };
+  const canonRangeRe = new RegExp(
+    `(?<![A-Za-z0-9])(${L4_CANON_BOOKS_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*(\\d{1,3}))?`,
+    'gi',
+  );
+  for (const m of String(seg || '').matchAll(canonRangeRe)) {
+    pushRefRange(m[1], m[2], m[3], m[4]);
+  }
+  const abbrevRe =
+    /(?<![A-Za-z0-9])((?:[1-3]\s+)?(?:Gen|Exod|Ex|Lev|Num|Deut|Josh|Judg|Sam|Kgs|Chron|Chr|Neh|Psa|Ps|Prov|Eccl|Isa|Jer|Lam|Ezek|Dan|Hos|Mic|Hab|Zeph|Hag|Zech|Mal|Matt|Mat|Mk|Lk|Jn|Rom|Cor|Gal|Eph|Phil|Col|Thess|Tim|Phlm|Heb|Jas|Pet|Rev))\.?\s+(\d{1,3}):(\d{1,3})(?:\s*[-\u2013]\s*(\d{1,3}))?/gi;
+  for (const m of String(seg || '').matchAll(abbrevRe)) {
+    pushRefRange(m[1], m[2], m[3], m[4]);
+  }
+  return out;
+}
+
+/**
+ * Wave AI (`v0.45.0`, Operator 2026-12-13 21:52/21:55/22:01 CST ruling):
+ * Stack-on-`[L1]` two-lower-layer support validator (`Follow the Precepts` Ch. 2).
+ *
+ * Everything stacks on top of `[L1]` (the primary KJV verse foundation): `[L2]` (Hebrew/Greek of
+ * `[L1]`) and `[L3]` (supporting KJV scripture(s), <= 6 verses) sit BELOW `[L4]` and support/validate
+ * `[L4]`; `[L4]` states the reader's concise position/inference on `[L1]` (<= 130 chars, substantive,
+ * non-bar-restating, K1-accurate). `[L4]` is NEVER required to re-mention or lexically re-link two
+ * lower layers inside its own 130-char sentence -- instead, at least TWO valid shown lower layers
+ * must sit BELOW `[L4]` (`[L1]` foundation with ref + KJV quote, plus valid `[L2]` and/or distinct
+ * quoted `[L3]`).
+ */
 export function checkL4TwoLayerFooting(
   l4Text: string,
   evidence: L4TwoLayerFootingEvidence,
@@ -2956,186 +2804,32 @@ export function checkL4TwoLayerFooting(
       reason: '[L4] stands on fewer than 2 shown lower layers (linked: none)',
     };
   }
-  const l1Seg = String(evidence.l1 || '');
+  const l1Seg = String(evidence.l1 || '').trim();
   const l2Segs = (evidence.l2 || []).filter(seg => Boolean(seg && seg.trim()));
   const l3Segs = (evidence.l3 || []).filter(seg => Boolean(seg && seg.trim()));
-  // F4: strip canonical verse refs and book names from [L4] before word/phrase matching so naming
-  // verses without drawing on their words or meaning yields 0 linked layers.
-  const l4NoRefs = l4.replace(L4_CANON_REF_RE, ' ').replace(L4_CANON_BOOK_WORD_RE, ' ');
-  const l4Norm =
-    ' ' +
-    l4NormAscii(l4NoRefs)
-      .replace(/[^a-z0-9'\s]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim() +
-    ' ';
-  const l4Toks = l4PhraseTokens(l4NoRefs);
-  const l4Stems = l4ContentStems(l4NoRefs);
-  const l4QuoteSpans = l4ExtractQuotesWithSpans(l4);
-  const l4Quotes = l4QuoteSpans.map(q => q.text);
-
-  const l1Quotes = l4ExtractQuotes(l1Seg);
-  const l3Quotes = l3Segs.flatMap(l4ExtractQuotes);
-  const l1RefMap = l4BuildRefQuoteMap(l1Seg.trim() ? [l1Seg] : []);
-  const l3RefMap = l4BuildRefQuoteMap(l3Segs);
-  // WALL-15557 J1: explicit verse ref + content-word quote from that named verse credits its layer
-  // even when those words also appear in another layer (each quote span binds to at most one ref).
-  const refBound = l4MatchRefBoundQuotes(l4, l1RefMap, l3RefMap);
-  const l4UnconsumedQuotes = l4QuoteSpans
-    .filter(q => !refBound.consumedQuoteStarts.has(q.start))
-    .map(q => q.text);
-  const l1QuotesNorm = ' ' + l1Quotes.map(q => l4PhraseTokens(q).join(' ')).join(' | ') + ' ';
-  const l3QuotesNorm = ' ' + l3Quotes.map(q => l4PhraseTokens(q).join(' ')).join(' | ') + ' ';
-  const l1Stems = l4ContentStems(l1Quotes.join(' '));
-  const l3Stems = l4ContentStems(l3Quotes.join(' '));
-  const l1ExclStems = [...l1Stems].filter(st => !l3Stems.has(st));
-  const l1ExclSet = new Set(l1ExclStems);
 
   const linkedLayers: Array<'[L1]' | '[L2]' | '[L3]'> = [];
 
-  // 1. `[L1]` link (F4 + DEF-WAE4-1 + WALL-15557 J1): explicit `[L1]` ref+quote pairing, explicit
-  //    `[L1]`-exclusive content quote, exclusive phrase from `[L1]`, adjacent `[L1]` collocation
-  //    anchored by an `[L1]`-exclusive stem, or distinct `[L1]`-exclusive content stems.
-  let l1Linked = false;
-  if (l1Seg.trim()) {
-    if (refBound.l1Matched) l1Linked = true;
-    else if (l4QuotedWordsMatchSource(l4Quotes, l1QuotesNorm, l3QuotesNorm)) l1Linked = true;
-    else if (l4HasExclusivePhrase(l4Norm, l1Quotes, l3QuotesNorm)) l1Linked = true;
-    else {
-      const l1Hits = l1ExclStems.filter(st => l4Stems.has(st));
-      const needL1 = l1ExclStems.length <= 3 ? 1 : 2;
-      if (l1Hits.length >= needL1) l1Linked = true;
-      else if (l4HasAdjacentCollocation(l4Toks, l1Quotes, l1ExclSet)) l1Linked = true;
-    }
-  }
-  if (l1Linked) linkedLayers.push('[L1]');
+  // 1. Foundation `[L1]`: must carry a canonical Book Ch:V reference AND quoted KJV words.
+  const l1Refs = extractL4StackRefKeys(l1Seg);
+  const l1RefSet = new Set(l1Refs);
+  const l1Quotes = l4ExtractQuotes(l1Seg);
+  const hasValidL1 = l1Refs.length > 0 && l1Quotes.length > 0;
+  if (hasValidL1) linkedLayers.push('[L1]');
 
-  // 2. `[L2]` link (ONLY when shown & valid; F5 + DEF-WAE4-1): Strong's number, normalized original-language
-  //    headword/transliteration, explicitly quoted non-stopword `[L2]` gloss content word (never double-
-  //    crediting `[L1]`/`[L3]` since both exclude shared words), or distinctive `[L2]` gloss content stem
-  //    NOT in `[L3]`'s KJV quote (never subtract `[L1]` since `[L2]` defines `[L1]`).
-  let l2Linked = false;
-  if (evidence.l2Valid && l2Segs.length > 0) {
-    const l2All = l2Segs.join(' ; ');
-    const strongs = [...new Set((l2All.match(/\b[GH]\d{1,5}\b/gi) || []).map(x => x.toUpperCase()))];
-    if (strongs.some(sn => new RegExp(`\\b${sn}\\b`, 'i').test(l4))) {
-      l2Linked = true;
-    }
-    if (!l2Linked) {
-      const headwords = new Set<string>();
-      for (const part of l2All.split(/[;|]/)) {
-        const cleaned = l4NormAscii(part).replace(L4_CANON_REF_RE, ' ');
-        for (const m of cleaned.matchAll(/(?:^|[;,(\s])([a-z]{2,20})\s*\(\s*[gh]\d{1,5}\b/gi)) {
-          const w = m[1];
-          if (!L4_TWO_LAYER_STOPWORDS.has(w) && !L4_SHORT_FUNC_WORDS.has(w)) headwords.add(w);
-        }
-        for (const m of cleaned.matchAll(/\b[gh]\d{1,5}\s+([a-z]{2,20})\b/gi)) {
-          const w = m[1];
-          if (!L4_TWO_LAYER_STOPWORDS.has(w) && !L4_SHORT_FUNC_WORDS.has(w)) headwords.add(w);
-        }
-        for (const m of cleaned.matchAll(/(?:^|;\s*)([a-z]{3,20})(?=\s*[,:(])/g)) {
-          const w = m[1];
-          if (!L4_TWO_LAYER_STOPWORDS.has(w) && !L4_SHORT_FUNC_WORDS.has(w)) headwords.add(w);
-        }
-      }
-      for (const hw of headwords) {
-        if (new RegExp(`(?<![a-z0-9])${hw}(?![a-z0-9])`).test(l4Norm)) {
-          l2Linked = true;
-          break;
-        }
-      }
-    }
-    if (!l2Linked) {
-      // Strip canonical refs and book names from `[L2]` before extracting gloss words/stems so a book
-      // mention inside `[L2]` prose can never falsely credit `[L2]`.
-      const l2GlossOnly = l2All.replace(L4_CANON_REF_RE, ' ').replace(L4_CANON_BOOK_WORD_RE, ' ');
-      const l2GlossNorm = ' ' + l4PhraseTokens(l2GlossOnly).join(' ') + ' ';
-      if (l4QuotedWordsMatchSource(l4UnconsumedQuotes, l2GlossNorm)) {
-        l2Linked = true;
-      } else {
-        const l2Stems = l4ContentStems(l2GlossOnly);
-        const l2NotL3 = [...l2Stems].filter(st => !l3Stems.has(st));
-        if (l2NotL3.some(st => l4Stems.has(st))) {
-          l2Linked = true;
-        }
-      }
-    }
-  }
-  if (l2Linked) linkedLayers.push('[L2]');
+  // 2. Supporting `[L2]`: shown & validated Hebrew/Greek lexical breakdown of `[L1]`.
+  const hasValidL2 = Boolean(evidence.l2Valid) && l2Segs.length > 0;
+  if (hasValidL2) linkedLayers.push('[L2]');
 
-  // 3. `[L3]` link (F4 + DEF-WAE4-1 + WALL-15557 J1): explicit `[L3]` ref+quote pairing, explicit
-  //    `[L3]`-exclusive content quote, exclusive phrase from `[L3]`, or distinct content stems from
-  //    `[L3]`'s quoted KJV text (>= 2; or >= 1 when `[L3]` has <= 4 stems) with >= 1 `[L3]`-exclusive stem.
-  let l3Linked = false;
-  if (l3Segs.length > 0) {
-    if (refBound.l3Matched) l3Linked = true;
-    else if (l4QuotedWordsMatchSource(l4Quotes, l3QuotesNorm, l1QuotesNorm)) l3Linked = true;
-    else if (l4HasExclusivePhrase(l4Norm, l3Quotes, l1QuotesNorm)) l3Linked = true;
-    else {
-      const l3Hits = [...l3Stems].filter(st => l4Stems.has(st));
-      const l3ExclHits = l3Hits.filter(st => !l1Stems.has(st));
-      const needL3 = l3Stems.size <= 4 ? 1 : 2;
-      if (l3ExclHits.length >= 1 && l3Hits.length >= needL3) l3Linked = true;
-    }
-  }
-  if (l3Linked) linkedLayers.push('[L3]');
+  // 3. Supporting `[L3]`: must carry quoted KJV words AND at least one verse ref distinct from `[L1]`.
+  const l3HasDistinctQuotedVerse = l3Segs.some(seg => {
+    if (l4ExtractQuotes(seg).length === 0) return false;
+    const segRefs = extractL4StackRefKeys(seg);
+    return segRefs.some(r => !l1RefSet.has(r));
+  });
+  if (l3HasDistinctQuotedVerse) linkedLayers.push('[L3]');
 
-  // Wave AF v2 (`BUG-R27-4L-1` / `WALL-15568` B2; `DEF-WAF1-1` 100% topic-neutral):
-  // Zero-double-crediting footing recovery ONLY when the companion layer is ALREADY independently
-  // linked on exclusive tokens:
-  //   (a) verbatim multi-word KJV phrase (`>= 2` content tokens);
-  //   (b) short `[L1]` (`<= 4` content stems) whose shared stem is explicitly named in a plural witness
-  //       label (`"the <stem> rows|witnesses|verses|passages|texts"`);
-  //   (c) `[L1]`-exclusive stem explicitly coordinated with an `[L3]` stem in a plural witness label
-  //       (`"the <L1-word> and <L3-word> rows|witnesses|verses|passages|texts"`).
-  const l4HasPluralSharedStem = (sharedStems: string[]): boolean => {
-    for (const m of l4Norm.matchAll(/\b([a-z]{3,20})\s+(?:rows|witnesses|verses|passages|texts)\b/g)) {
-      if (sharedStems.includes(l4StemWord(m[1]))) return true;
-    }
-    return false;
-  };
-  const l4HasCoordinatedL1L3Label = (): boolean => {
-    for (const m of l4Norm.matchAll(
-      /\b([a-z]{3,20})\s+and\s+([a-z]{3,20})\s+(?:rows|witnesses|verses|passages|texts)\b/g,
-    )) {
-      const s1 = l4StemWord(m[1]);
-      const s2 = l4StemWord(m[2]);
-      if ((l1ExclSet.has(s1) && l3Stems.has(s2)) || (l1ExclSet.has(s2) && l3Stems.has(s1))) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  if (!l1Linked && l3Linked && l1Seg.trim()) {
-    const sharedL1L3 = [...l1Stems].filter(st => l3Stems.has(st));
-    if (
-      l4HasVerbatimMultiWordPhrase(l4Norm, l1Quotes) ||
-      (l1Stems.size <= 4 && sharedL1L3.length > 0 && l4HasPluralSharedStem(sharedL1L3)) ||
-      l4HasCoordinatedL1L3Label()
-    ) {
-      l1Linked = true;
-      linkedLayers.unshift('[L1]');
-    }
-  } else if (!l3Linked && l1Linked && l3Segs.length > 0) {
-    if (l4HasVerbatimMultiWordPhrase(l4Norm, l3Quotes)) {
-      l3Linked = true;
-      linkedLayers.push('[L3]');
-    }
-  } else if (linkedLayers.length === 0 && l1Seg.trim() && l3Segs.length > 0) {
-    // Wave AG (`#3237` `opus 84430 G6`): when `[L1]` and `[L3]` are both genuinely quoted layers
-    // sharing `>= 2` KJV content stems that `[L4]` ALSO draws on (measured on `l4NoRefs` after
-    // stripping all verse refs/book names so bare-ref `F4` and single-word `DEF-WAE4-1` NEVER pass),
-    // credit shared-anchor footing across `[L1]` and `[L3]`.
-    const sharedUsedInL4 = [...l1Stems].filter(st => l3Stems.has(st) && l4Stems.has(st));
-    if (l1Quotes.length > 0 && l3Quotes.length > 0 && sharedUsedInL4.length >= 2) {
-      l1Linked = true;
-      l3Linked = true;
-      linkedLayers.push('[L1]', '[L3]');
-    }
-  }
-
-  if (linkedLayers.length >= 2) {
+  if (hasValidL1 && linkedLayers.length >= 2) {
     return { ok: true, linkedLayers, reason: '' };
   }
   return {
@@ -3168,12 +2862,13 @@ const L4_N1_META_VERDICT_WORDS: ReadonlySet<string> = new Set([
   'mentioned', 'mentioning', 'void', 'underdetermined', 'meets', 'misses', 'fails', 'fail',
   'follow', 'follows', 'followed', 'following', 'weigh', 'weighs', 'weighed', 'weighing',
   'alongside', 'together', 'true', 'false', 'valid', 'invalid', 'right', 'wrong',
+  'phrase', 'debate',
 ]);
 
 // Wave AF v2 (`DEF-WAF1-3`): trigger on BOTH concluding (`so/therefore/thus/hence <verdict>`)
 // AND verdict-first (`The defender link is broken because ...`, `Premise 6 is spared because ...`) assertions!
 const L4_N1_VERDICT_JUMP_TRIGGER_RE =
-  /(?:^|[\s,;])(?:so|therefore|thus|hence)\b[^.;]{0,120}\b(?:(?:the\s+)?(?:defender|challenger|defense|challenge)?\s*(?:link|chain|premise|grade|verdict|result|keystone|standing)\b|(?:is|are)\s+(?:broken|spared|counted|held|underdetermined|void)\b|(?:defender|challenger)\s+(?:wins|prevails|holds)\b)|\b(?:decide|decides|settle|settles|prove|proves)\s+(?:it|this|the\s+(?:grade|verdict|link|point|debate|issue|case))\b|(?:^|[.;]\s*)(?:the\s+)?(?:(?:defender|challenger|defense|challenge)\s+(?:link|chain)|premises?\s+\d+(?:\s*(?:,|and|-)\s*\d+)*|(?:the\s+)?(?:grade|verdict|result|keystone|standing))\s+(?:is|are)\s+(?:broken|spared|counted|held|underdetermined|void)\b/i;
+  /(?:^|[\s,;])(?:so|therefore|thus|hence)\b[^.;]{0,120}\b(?:(?:the\s+)?(?:defender|challenger|defense|challenge)?\s*(?:link|chain|premise|grade|verdict|result|keystone|standing)\b|(?:is|are)\s+(?:broken|spared|counted|held|underdetermined|void)\b|(?:defender|challenger)\s+(?:wins|prevails|holds)\b)|\b(?:decide|decides|settle|settles|prove|proves)\s+(?:it|this|the\s+(?:grade|verdict|link|point|debate|issue|case))\b|\b(?:prove|proves|establish|establishes|show|shows|confirm|confirms)\s+(?:that\s+)?(?:the\s+)?(?:defender|challenger)\s+(?:wins|prevails|holds)\b|(?:^|[.;]\s*)(?:the\s+)?(?:(?:defender|challenger|defense|challenge)\s+(?:link|chain)|premises?\s+\d+(?:\s*(?:,|and|-)\s*\d+)*|(?:the\s+)?(?:grade|verdict|result|keystone|standing))\s+(?:is|are)\s+(?:broken|spared|counted|held|underdetermined|void)\b/i;
 
 const L4_N1_BARE_OCCURRENCE_CLAUSE_RE =
   /^\s*(?:the\s+(?:word|term|phrase)\s+)?(?:is\s+)?(?:used|present|mentioned|cited|quoted|found|stated|written|there|here|in\s+the\s+(?:text|verse|row|record)|appears?|occurs?|stands?)(?:\s+in\s+(?:the\s+)?(?:text|verse|row|record|passage|scripture))?\s*\.?\s*$/i;
@@ -3218,10 +2913,27 @@ function splitL4Sentences(text: string, allowSemicolon = false): string[] {
 }
 
 /**
- * Wave AH (`v0.44.0`, `#3270` operator directive `2026-12-13 19:20 CST`):
- * strict 100-character maximum on `[L4]` so `[L4]` stays one crisp, single-sentence inference.
+ * Wave AI (`v0.45.0`, Operator `2026-12-13 21:44 CST` ruling):
+ * strict 130-character maximum on `[L4]` so `[L4]` stays one crisp, single-sentence position on `[L1]`.
  */
-export const L4_MAX_CHARS = 100;
+export const L4_MAX_CHARS = 130;
+
+/**
+ * Strips trailing non-inference metadata footnotes from `[L4]` before measuring `L4_MAX_CHARS`
+ * (e.g. `(Commitments 7, 8.)`, `- Witnesses answered in [CR4].`, `The witnesses were answered...`).
+ */
+function stripL4TrailingMetaForLength(s: string): string {
+  let out = String(s || '').trim();
+  for (let i = 0; i < 4; i++) {
+    const next = out
+      .replace(/(?:\s*[-*\u2022]?\s*(?:Witnesses?\s+answered\s+in\s+\[[^\]]+\]|The\s+witnesses?\s+(?:were|was)\s+answered[^.\n]*)\.?)\s*$/i, '')
+      .replace(/(?:\s*\(\s*Commitments?\s+[^)\n]{1,60}\)\.?)\s*$/i, '')
+      .trim();
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
 
 /**
  * Wave AH v2 (`2026-12-13 19:48 CST`, Operator directive): hard maximum of 6 distinct supporting
@@ -3306,7 +3018,7 @@ export function checkL3VerseCap(
 
 /**
  * Shared `[L4]` substance check (`WALL-15510` 3.2 item 2, Commitments 3/8/13; `WALL-15555` H1/H2;
- * Wave AF `WALL-15564` N1; Wave AH `v0.44.0` `#3270` 100-char `[L4]` cap): enforces `<= 100` chars,
+ * Wave AF `WALL-15564` N1; Wave AI `v0.45.0` 130-char `[L4]` cap): enforces `<= 130` chars,
  * rejects bare bar-restating prose AND verdict jumps that lack a concrete reasoning step from the
  * quoted layer words, while preserving lawful Ruling 421 absence form and crisp two-layer `[L4]`
  * inferences whose only bar-restatement match is a trailing concluding clause.
@@ -3480,10 +3192,11 @@ export function checkSubstantiveL4Inference(
       };
     }
   }
-  if (s.length > L4_MAX_CHARS) {
+  const lenMeasured = stripL4TrailingMetaForLength(s);
+  if (lenMeasured.length > L4_MAX_CHARS) {
     return {
       ok: false,
-      reason: `[L4] exceeds ${L4_MAX_CHARS}-character maximum (${s.length} chars); tighten to one crisp sentence <= ${L4_MAX_CHARS} chars`,
+      reason: `[L4] exceeds ${L4_MAX_CHARS}-character maximum (${lenMeasured.length} chars); tighten to one crisp sentence <= ${L4_MAX_CHARS} chars`,
     };
   }
   return { ok: true, reason: '' };

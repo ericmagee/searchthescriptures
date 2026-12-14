@@ -3397,12 +3397,17 @@ export function parseMidDebateGrantsReply(replyText: string): MidDebateGrantEntr
   const out: MidDebateGrantEntry[] = [];
   const seen = new Set<string>();
   const lines = String(replyText || '').split(/\r?\n/);
-  const re =
-    /^\s*(?:[-*]\s*)?GRANT-LEDGER:\s*(DEFENDER|CHALLENGER)\s*--\s*\[?(CR[1-3]|DR[1-3])\]?\s*--\s*(GRANT|CONCESSION|NARROWING|WITHDRAWAL|REASSERTION)\s*--\s*["\u201c]([^"\u201d\n]{6,600})["\u201d](?:\s*--\s*(.*))?$/i;
+  // Wave AI v2 (`DEF-WAI-2`): 2-step outermost quote capture so inner double quotes AND inner
+  // `" -- ` inside verbatim debater grants NEVER corrupt `quote`, while trailing `-- detail`
+  // clauses that themselves contain quotes (e.g. `-- keeps Luke 1:35 "Holy Ghost"`) stay intact!
+  const reWithDetail =
+    /^\s*(?:[-*]\s*)?GRANT-LEDGER:\s*(DEFENDER|CHALLENGER)\s*--\s*\[?(CR[1-3]|DR[1-3])\]?\s*--\s*(GRANT|CONCESSION|NARROWING|WITHDRAWAL|REASSERTION)\s*--\s*["\u201c](.{6,600})["\u201d]\s*--\s*((?:(?!\s--\s).)*)$/i;
+  const reNoDetail =
+    /^\s*(?:[-*]\s*)?GRANT-LEDGER:\s*(DEFENDER|CHALLENGER)\s*--\s*\[?(CR[1-3]|DR[1-3])\]?\s*--\s*(GRANT|CONCESSION|NARROWING|WITHDRAWAL|REASSERTION)\s*--\s*["\u201c](.{6,600})["\u201d]\s*$/i;
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line || /^GRANT-LEDGER:\s*NONE\b/i.test(line)) continue;
-    const m = line.match(re);
+    const m = line.match(reWithDetail) || line.match(reNoDetail);
     if (!m) continue;
     const side = m[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
     const round = m[2].toUpperCase();
@@ -6802,14 +6807,14 @@ const E_SYN_RULES =
   'AGREE with RIGHT: TRUE when that side\'s own sentences in the record actually give that ground; ' +
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
   'FOUR-LAYER REQUIREMENT: BOTH AGREE and DISAGREE MUST ground their reasoning in the four layers drawn ONLY from the quoted debate record (no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp substantive forward inference sentence (100 characters MAX, never a paragraph) that explicitly quotes exact short operative words/phrases from at least two shown lower layers ([L1]/[L2]/[L3]) -- verifying every verse-bound quote stands verbatim in the verse named -- and explains what those words establish and why the grade follows (never bare bar-restating prose or bare-word verdict jumps). ' +
+  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp position/inference sentence on [L1] (130 characters MAX, never a paragraph), supported by the lower layers ([L1]/[L2]/[L3]) stacked below it -- verifying every verse-bound quote stands verbatim in the verse named -- explaining why the grade follows (never bare bar-restating prose or bare-word verdict jumps). ' +
   'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a grounded four-layer statement -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
   'Reply with exactly one line per answer id:\n' +
-  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <one crisp sentence, 100 characters MAX>';
+  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <one crisp sentence, 130 characters MAX>';
 
 const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX =
   '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED, REVERSED READING, and NOT A CONTRADICTION line MUST carry all four layers in its trailing reason (drawn ONLY from the quoted debate record, no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp substantive forward inference sentence (100 characters MAX, never a paragraph) that explicitly quotes exact short operative words/phrases from at least two shown lower layers ([L1]/[L2]/[L3]) -- verifying every verse-bound quote stands verbatim in the verse named -- and explains what those words establish and why the contradiction holds or fails (never bare bar-restating prose, never paraphrasing without layer words, and never bare-word verdict jumps).';
+  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp position/inference sentence on [L1] (130 characters MAX, never a paragraph), supported by the lower layers ([L1]/[L2]/[L3]) stacked below it -- verifying every verse-bound quote stands verbatim in the verse named -- explaining why the contradiction holds or fails (never bare bar-restating prose or bare-word verdict jumps).';
 
 async function buildPrePanelKjvMap(
   cp: DebateCheckpoint,
@@ -7013,7 +7018,224 @@ export async function stagePrePanelAssumeAndSyn(
       const parsed = parseAssumeAndPressReply(r.text, r.normalized_finish_reason || r.finish_reason);
       const parsed2 = parseAssumeAndPressReply(r2.text, r2.normalized_finish_reason || r2.finish_reason);
       const acxRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
-      const acxKjvMap = await buildPrePanelKjvMap(cp, `${r.text}\n${r2.text}`, transports);
+      let acxKjvMap = await buildPrePanelKjvMap(cp, `${r.text}\n${r2.text}`, transports);
+      const acxBuildAnyPre = acxBuild as unknown as {
+        presses?: Array<{ side?: string; n?: number; ref?: string; means?: string; words?: string }>;
+      };
+      const pressListPre = Array.isArray(acxBuildAnyPre.presses) ? acxBuildAnyPre.presses : [];
+
+      // Wave AI (`WALL-15609` F1): 1 single batched warm-cache mechanical format retry for ONLY
+      // E-ASSUME / E-PRESS items failing four-layer/cap validation (Copy 1 and Copy 2 independently).
+      const c1RetryItems: Array<{ kind: 'E-ASSUME' | 'E-PRESS'; key: string; label: string; reason: string }> = [];
+      for (const af of parsed.assume_facts) {
+        const chk = checkEnforcerFourLayerSubstance(af.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+          verdict: af.status,
+          flaggedLine: af.fact,
+        });
+        if (!chk.ok) {
+          c1RetryItems.push({
+            kind: 'E-ASSUME',
+            key: `${af.side}:${af.premise_num}:${af.fact_num}`,
+            label: `ASSUME-CHECK ${af.side} PREMISE ${af.premise_num} FACT ${af.fact_num}`,
+            reason: chk.reason,
+          });
+        }
+      }
+      for (const pc of parsed.press_checks) {
+        if (String(pc.status || '') === 'NO READ') continue;
+        const refStr = String(pc.ref || '').trim();
+        const matchingPress = pressListPre.find(
+          p =>
+            String(p.side || '').toUpperCase() === String(pc.side || '').toUpperCase() &&
+            Number(p.n) === Number(pc.premise_num),
+        );
+        const chk = checkEnforcerFourLayerSubstance(String(pc.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+          verdict: String(pc.status || ''),
+          flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
+        });
+        if (!chk.ok) {
+          c1RetryItems.push({
+            kind: 'E-PRESS',
+            key: `${String(pc.side).toUpperCase()}:${String(pc.premise_num)}:${refStr.toLowerCase()}`,
+            label: `PRESS-CHECK ${String(pc.side)} PREMISE ${String(pc.premise_num)} ${refStr}`,
+            reason: chk.reason,
+          });
+        }
+      }
+      const c2RetryItems: Array<{ key: string; label: string; reason: string }> = [];
+      for (const af2 of parsed2.assume_facts) {
+        if (af2.status !== 'NOT STATED') continue;
+        const chk2 = checkEnforcerFourLayerSubstance(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+          verdict: af2.status,
+          flaggedLine: af2.fact,
+        });
+        if (!chk2.ok) {
+          c2RetryItems.push({
+            key: `${af2.side}:${af2.premise_num}:${af2.fact_num}`,
+            label: `ASSUME-CHECK ${af2.side} PREMISE ${af2.premise_num} FACT ${af2.fact_num}`,
+            reason: chk2.reason,
+          });
+        }
+      }
+
+      if (c1RetryItems.length > 0 || c2RetryItems.length > 0) {
+        const buildAcxRetryMsg = (items: Array<{ label: string; reason: string }>) =>
+          'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous reply had deterministic four-layer/cap error(s) on ONLY the item(s) below. ' +
+          'Keep your substantive STATED / NOT STATED / INFERRED ACT / FOOTED / NOT FOOTED verdict unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply ONLY with those corrected ASSUME-CHECK / PRESS-CHECK line(s):\n\n' +
+          items.map(it => `- ${it.label}: ${it.reason}`).join('\n');
+
+        const [retry1Res, retry2Res] = await Promise.all([
+          c1RetryItems.length > 0
+            ? transports.llm
+                .call({
+                  stage: 'ASSUME_CHECK_FORMAT_RETRY',
+                  seat: enfSeat.seat,
+                  fam: enfSeat.fam,
+                  model: enfSeat.api_model,
+                  max_tokens: Math.max(Number(enfSeat.max_tokens || 0), 8000),
+                  temperature: 0,
+                  cache_key: acxCacheKey1,
+                  conv_id: acxCacheKey1,
+                  messages: [
+                    ...acxBuild.body.messages,
+                    { role: 'assistant', content: r.text },
+                    { role: 'user', content: buildAcxRetryMsg(c1RetryItems) },
+                  ],
+                })
+                .catch(() => null)
+            : Promise.resolve(null),
+          c2RetryItems.length > 0
+            ? transports.llm
+                .call({
+                  stage: 'ASSUME_CHECK_COPY2_FORMAT_RETRY',
+                  seat: acxCopy2Seat.seat,
+                  fam: acxCopy2Seat.fam,
+                  model: acxCopy2Seat.api_model,
+                  max_tokens: Math.max(Number(acxCopy2Seat.max_tokens || 0), 8000),
+                  temperature: acxDualFam ? 0 : 0.6,
+                  cache_key: acxCacheKey2,
+                  conv_id: acxCacheKey2,
+                  messages: [
+                    ...acxBuild.body.messages,
+                    { role: 'assistant', content: r2.text },
+                    { role: 'user', content: buildAcxRetryMsg(c2RetryItems) },
+                  ],
+                })
+                .catch(() => null)
+            : Promise.resolve(null),
+        ]);
+
+        const retryTexts: string[] = [];
+        if (retry1Res) {
+          newCosts.push(toCallCostEntry('ASSUME_CHECK_FORMAT_RETRY', enfSeat.seat, enfSeat.api_model, retry1Res));
+          if (retry1Res.text.trim()) retryTexts.push(retry1Res.text);
+        }
+        if (retry2Res) {
+          newCosts.push(
+            toCallCostEntry('ASSUME_CHECK_COPY2_FORMAT_RETRY', acxCopy2Seat.seat, acxCopy2Seat.api_model, retry2Res),
+          );
+          if (retry2Res.text.trim()) retryTexts.push(retry2Res.text);
+        }
+        if (retryTexts.length > 0) {
+          acxKjvMap = await buildPrePanelKjvMap(cp, `${r.text}\n${r2.text}\n${retryTexts.join('\n')}`, transports);
+        }
+        if (retry1Res && retry1Res.text.trim()) {
+          const rp1 = parseAssumeAndPressReply(retry1Res.text, retry1Res.normalized_finish_reason || retry1Res.finish_reason);
+          let c1Recovered = 0;
+          const retryAssumeByKey = new Map(rp1.assume_facts.map(af => [`${af.side}:${af.premise_num}:${af.fact_num}`, af]));
+          const c1FailedAssumeKeys = new Set(c1RetryItems.filter(x => x.kind === 'E-ASSUME').map(x => x.key));
+          for (let i = 0; i < parsed.assume_facts.length; i++) {
+            const cur = parsed.assume_facts[i];
+            const k = `${cur.side}:${cur.premise_num}:${cur.fact_num}`;
+            if (!c1FailedAssumeKeys.has(k)) continue;
+            const rep = retryAssumeByKey.get(k);
+            if (!rep) continue;
+            const rChk = checkEnforcerFourLayerSubstance(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+              verdict: rep.status,
+              flaggedLine: rep.fact,
+            });
+            if (rChk.ok) {
+              parsed.assume_facts[i] = rep;
+              c1Recovered++;
+            }
+          }
+          const retryPressByKey = new Map(
+            rp1.press_checks.map(pc => [
+              `${String(pc.side).toUpperCase()}:${String(pc.premise_num)}:${String(pc.ref || '').trim().toLowerCase()}`,
+              pc,
+            ]),
+          );
+          const c1FailedPressKeys = new Set(c1RetryItems.filter(x => x.kind === 'E-PRESS').map(x => x.key));
+          for (let i = 0; i < parsed.press_checks.length; i++) {
+            const cur = parsed.press_checks[i];
+            const refStr = String(cur.ref || '').trim();
+            const k = `${String(cur.side).toUpperCase()}:${String(cur.premise_num)}:${refStr.toLowerCase()}`;
+            if (!c1FailedPressKeys.has(k)) continue;
+            const rep = retryPressByKey.get(k);
+            if (!rep || String(rep.status || '') === 'NO READ') continue;
+            const matchingPress = pressListPre.find(
+              p =>
+                String(p.side || '').toUpperCase() === String(rep.side || '').toUpperCase() &&
+                Number(p.n) === Number(rep.premise_num),
+            );
+            const rChk = checkEnforcerFourLayerSubstance(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+              verdict: String(rep.status || ''),
+              flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
+            });
+            if (rChk.ok) {
+              parsed.press_checks[i] = rep;
+              c1Recovered++;
+            }
+          }
+          const retryEntry: EnforcerLogEntry = {
+            run_token: cp.run_token,
+            seat: 'assumption check',
+            kind: 'enforcer_check',
+            rule: 'E-ASSUME-FORMAT-RETRY',
+            item: c1RetryItems.map(x => x.key).join(','),
+            prompt_sent: buildAcxRetryMsg(c1RetryItems),
+            full_reply: retry1Res.text,
+            cure_status: 'RECORD-ONLY',
+            cure_reason: `ENFORCER FORMAT RETRY (ASSUME_CHECK): attempted=${c1RetryItems.length} recovered=${c1Recovered}`,
+          };
+          newLogs.push(retryEntry);
+          acxLog.push(retryEntry);
+        }
+        if (retry2Res && retry2Res.text.trim()) {
+          const rp2 = parseAssumeAndPressReply(retry2Res.text, retry2Res.normalized_finish_reason || retry2Res.finish_reason);
+          const retry2ByKey = new Map(rp2.assume_facts.map(af => [`${af.side}:${af.premise_num}:${af.fact_num}`, af]));
+          const c2FailedKeys = new Set(c2RetryItems.map(x => x.key));
+          let c2Recovered = 0;
+          for (let i = 0; i < parsed2.assume_facts.length; i++) {
+            const cur = parsed2.assume_facts[i];
+            const k = `${cur.side}:${cur.premise_num}:${cur.fact_num}`;
+            if (!c2FailedKeys.has(k)) continue;
+            const rep = retry2ByKey.get(k);
+            if (!rep || rep.status !== 'NOT STATED') continue;
+            const rChk2 = checkEnforcerFourLayerSubstance(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
+              verdict: rep.status,
+              flaggedLine: rep.fact,
+            });
+            if (rChk2.ok) {
+              parsed2.assume_facts[i] = rep;
+              c2Recovered++;
+            }
+          }
+          const retry2Entry: EnforcerLogEntry = {
+            run_token: cp.run_token,
+            seat: 'assumption check',
+            kind: 'enforcer_check',
+            rule: 'E-ASSUME-FORMAT-RETRY',
+            item: c2RetryItems.map(x => `${x.key}:c2`).join(','),
+            prompt_sent: buildAcxRetryMsg(c2RetryItems),
+            full_reply: retry2Res.text,
+            cure_status: 'RECORD-ONLY',
+            cure_reason: `ENFORCER FORMAT RETRY (ASSUME_CHECK_COPY2): attempted=${c2RetryItems.length} recovered=${c2Recovered}`,
+          };
+          newLogs.push(retry2Entry);
+          acxLog.push(retry2Entry);
+        }
+      }
 
       const copy1ValidNotStatedKeys = new Set<string>();
       const copy2ValidNotStatedKeys = new Set<string>();
@@ -7073,10 +7295,22 @@ export async function stagePrePanelAssumeAndSyn(
         acxLog.push(acxEntry);
       }
 
-      const consensusNotStated = (parsed.both_not_stated || []).filter(f => {
-        const key = `${String(f.side || '').toUpperCase()}:${String(f.premise_num ?? '')}:${String(f.fact_num ?? '')}`;
-        return copy1ValidNotStatedKeys.has(key) && copy2ValidNotStatedKeys.has(key);
-      });
+      // Wave AI v2 (`DEF-WAI-3`): rebuild consensus `NOT STATED` facts directly from post-retry
+      // `parsed.assume_facts` intersected with `copy1ValidNotStatedKeys` & `copy2ValidNotStatedKeys`
+      // so newly recovered Copy 1 / Copy 2 facts are never dropped by stale pre-retry `both_not_stated`.
+      const consensusNotStated = parsed.assume_facts
+        .filter(af => {
+          if (af.status !== 'NOT STATED') return false;
+          const key = `${String(af.side || '').toUpperCase()}:${String(af.premise_num ?? '')}:${String(af.fact_num ?? '')}`;
+          return copy1ValidNotStatedKeys.has(key) && copy2ValidNotStatedKeys.has(key);
+        })
+        .map(af => ({
+          side: af.side,
+          premise_num: af.premise_num,
+          fact_num: af.fact_num,
+          fact: af.fact,
+          reason: af.reason,
+        }));
 
       const acxBuildAny = acxBuild as unknown as {
         prem?: Array<{ side?: string; n?: number; r2?: boolean }>;
@@ -7237,21 +7471,39 @@ export async function stagePrePanelAssumeAndSyn(
         return w.length >= 6 && !/^(?:ok|yes|no|none|n\/a|skip|skipped|blank|no\s+answer|-+)$/i.test(w);
       };
       const mergedV2: Record<string, { v: string; right: string | null; why: string }> = { ...parsedSyn.v2 };
-      const unackSynClaims = synClaims.filter(c => {
+      const synRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+      let synKjvMap = await buildPrePanelKjvMap(cp, synRes.text, transports);
+      const synRetrySpec: Array<{ claim: (typeof synClaims)[number]; reason: string; isFormat: boolean }> = [];
+      for (const c of synClaims) {
         const h = mergedV2[c.id];
-        return !h || h.v === 'NO ANSWER' || !isGroundedSynWhy(h.why);
-      });
+        if (!h || h.v === 'NO ANSWER' || !isGroundedSynWhy(h.why)) {
+          synRetrySpec.push({ claim: c, reason: 'omitted / NO ANSWER / ungrounded', isFormat: false });
+          continue;
+        }
+        const firstChk = checkEnforcerFourLayerSubstance(h.why, 'E-SYN', synRoundsText, synKjvMap, {
+          verdict: h.v,
+          flaggedLine: c.sentence,
+        });
+        if (!firstChk.ok) {
+          synRetrySpec.push({ claim: c, reason: firstChk.reason, isFormat: true });
+        }
+      }
       let synFullReply = synRes.text;
-      if (unackSynClaims.length > 0) {
-        const retryItemsText = unackSynClaims
+      const synTelemetryLogs: EnforcerLogEntry[] = [];
+      if (synRetrySpec.length > 0) {
+        const hasFormatFailures = synRetrySpec.some(s => s.isFormat);
+        const retryItemsText = synRetrySpec
           .map(
-            c =>
+            ({ claim: c, reason }) =>
               `ITEM ${c.id.split('.')[0]} (E-SYN, synthesis claim about ${c.side.toLowerCase()}):\n` +
               `THE SENTENCE: ${c.sentence}\n` +
               `THAT SIDE'S OWN SENTENCES THAT GIVE GROUND:\n${c.own_give_ground}\n` +
+              `VALIDATOR ERROR TO FIX: ${reason}\n` +
               `ANSWER ID: ${c.id}`,
           )
           .join('\n\n');
+        const synRetryUserContent =
+          `${E_SYN_RULES}\n\nMANDATORY ACKNOWLEDGMENT / FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix ONLY the omitted or four-layer/cap validator error(s) listed on the item(s) below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong's when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]). Answer EVERY listed id with AGREE or DISAGREE:\n\n${retryItemsText}`;
         try {
           const synRetryRes = await transports.llm.call({
             stage: 'SYNTHESIS_ENFORCER_RETRY',
@@ -7264,72 +7516,100 @@ export async function stagePrePanelAssumeAndSyn(
             conv_id: synCacheKey,
             messages: [
               { role: 'system', content: JUDGE_ENFORCER_SYS },
-              {
-                role: 'user',
-                content:
-                  `${E_SYN_RULES}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted, wrote NO ANSWER, or gave an ungrounded statement for the following item(s). Answer EVERY listed id with AGREE or DISAGREE and a grounded quote.\n\n${retryItemsText}`,
-              },
+              { role: 'user', content: `${E_SYN_RULES}\n\n${itemsText}` },
+              { role: 'assistant', content: synRes.text },
+              { role: 'user', content: synRetryUserContent },
             ],
           });
           newCosts.push(toCallCostEntry('SYNTHESIS_ENFORCER_RETRY', enfSeat.seat, enfSeat.api_model, synRetryRes));
           synFullReply = `${synRes.text}\n\n[E-SYN RETRY]\n${synRetryRes.text}`;
+          synKjvMap = await buildPrePanelKjvMap(cp, synFullReply, transports);
           const retryParsed = parseEs2Replies(
             [
               {
-                ids: unackSynClaims.map(c => ({ id: c.id, seat: 'synthesis', rule: 'E-SYN' })),
+                ids: synRetrySpec.map(({ claim: c }) => ({ id: c.id, seat: 'synthesis', rule: 'E-SYN' })),
               },
             ],
             [{ choices: [{ message: { content: synRetryRes.text } }] }],
           );
-          for (const c of unackSynClaims) {
+          let formatRecovered = 0;
+          for (const { claim: c, isFormat } of synRetrySpec) {
             const rh = retryParsed.v2[c.id];
-            if (rh && rh.v !== 'NO ANSWER' && isGroundedSynWhy(rh.why)) {
+            if (!rh || rh.v === 'NO ANSWER' || !isGroundedSynWhy(rh.why)) continue;
+            if (!isFormat) {
               mergedV2[c.id] = rh;
+            } else {
+              const rChk = checkEnforcerFourLayerSubstance(rh.why, 'E-SYN', synRoundsText, synKjvMap, {
+                verdict: rh.v,
+                flaggedLine: c.sentence,
+              });
+              if (rChk.ok) {
+                mergedV2[c.id] = rh;
+                formatRecovered++;
+              }
             }
           }
+          if (hasFormatFailures) {
+            const fmtItems = synRetrySpec.filter(s => s.isFormat);
+            synTelemetryLogs.push({
+              run_token: cp.run_token,
+              seat: 'synthesis',
+              seat_role: 'synthesis',
+              judge_model: cp.seats?.synthesis?.api_model || null,
+              kind: 'enforcer_check',
+              rule: 'E-SYN-FORMAT-RETRY',
+              item: fmtItems.map(s => s.claim.id).join(','),
+              prompt_sent: synRetryUserContent,
+              full_reply: synRetryRes.text,
+              cure_status: 'RECORD-ONLY',
+              cure_reason: `ENFORCER FORMAT RETRY (E-SYN): attempted=${fmtItems.length} recovered=${formatRecovered}`,
+              at: nowIso,
+            });
+          }
         } catch {
-          // Bounded retry failed; fall through and log UNACKNOWLEDGED below
+          // Bounded retry failed; fall through and log UNACKNOWLEDGED / HELD below
         }
       }
-      const synRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
-      const synKjvMap = await buildPrePanelKjvMap(cp, synFullReply, transports);
-      return synClaims.map((c, idx) => {
-        const hit = mergedV2[c.id];
-        const isUnack = !hit || hit.v === 'NO ANSWER' || !isGroundedSynWhy(hit.why);
-        const synChk =
-          !isUnack && hit
-            ? checkEnforcerFourLayerSubstance(hit.why, 'E-SYN', synRoundsText, synKjvMap, {
-                verdict: hit.v,
-                flaggedLine: c.sentence,
-              })
-            : null;
-        const synHeld = Boolean(synChk && !synChk.ok);
-        return {
-          run_token: cp.run_token,
-          seat: 'synthesis',
-          seat_role: 'synthesis',
-          judge_model: cp.seats?.synthesis?.api_model || null,
-          kind: 'enforcer_check',
-          rule: 'E-SYN',
-          item: `SYNTHESIS ${c.side.toLowerCase()} ${c.verb} (${c.id})`,
-          flagged_line: c.sentence,
-          response_line: hit ? `${c.id} -- ${hit.v} -- RIGHT: ${hit.right || 'TRUE'} -- ${hit.why}` : null,
-          full_reply: idx === 0 ? synFullReply : null,
-          cure_status: isUnack
-            ? 'UNACKNOWLEDGED'
-            : synHeld
-              ? 'HELD'
-              : hit.v === 'DISAGREE'
-                ? 'RECORD-ONLY'
-                : 'CURED',
-          cure_reason: isUnack
-            ? 'UNACKNOWLEDGED (OP-ENF-ACK): E-SYN enforcer omitted this item, wrote NO ANSWER, or gave a blank/under-grounded statement after 1 bounded retry'
-            : synHeld && synChk
-              ? `ENFORCER HELD (E-4L E-SYN): ${synChk.reason} -- ${hit.v}${hit.right ? ` (RIGHT: ${hit.right})` : ''} -- ${hit.why}`
-              : `${hit.v}${hit.right ? ` (RIGHT: ${hit.right})` : ''} -- ${hit.why}`,
-          at: nowIso,
-        };
-      });
+      return [
+        ...synClaims.map((c, idx) => {
+          const hit = mergedV2[c.id];
+          const isUnack = !hit || hit.v === 'NO ANSWER' || !isGroundedSynWhy(hit.why);
+          const synChk =
+            !isUnack && hit
+              ? checkEnforcerFourLayerSubstance(hit.why, 'E-SYN', synRoundsText, synKjvMap, {
+                  verdict: hit.v,
+                  flaggedLine: c.sentence,
+                })
+              : null;
+          const synHeld = Boolean(synChk && !synChk.ok);
+          return {
+            run_token: cp.run_token,
+            seat: 'synthesis',
+            seat_role: 'synthesis',
+            judge_model: cp.seats?.synthesis?.api_model || null,
+            kind: 'enforcer_check' as const,
+            rule: 'E-SYN',
+            item: `SYNTHESIS ${c.side.toLowerCase()} ${c.verb} (${c.id})`,
+            flagged_line: c.sentence,
+            response_line: hit ? `${c.id} -- ${hit.v} -- RIGHT: ${hit.right || 'TRUE'} -- ${hit.why}` : null,
+            full_reply: idx === 0 ? synFullReply : null,
+            cure_status: isUnack
+              ? 'UNACKNOWLEDGED'
+              : synHeld
+                ? 'HELD'
+                : hit.v === 'DISAGREE'
+                  ? 'RECORD-ONLY'
+                  : 'CURED',
+            cure_reason: isUnack
+              ? 'UNACKNOWLEDGED (OP-ENF-ACK): E-SYN enforcer omitted this item, wrote NO ANSWER, or gave a blank/under-grounded statement after 1 bounded retry'
+              : synHeld && synChk
+                ? `ENFORCER HELD (E-4L E-SYN): ${synChk.reason} -- ${hit.v}${hit.right ? ` (RIGHT: ${hit.right})` : ''} -- ${hit.why}`
+                : `${hit.v}${hit.right ? ` (RIGHT: ${hit.right})` : ''} -- ${hit.why}`,
+            at: nowIso,
+          };
+        }),
+        ...synTelemetryLogs,
+      ];
     })(),
   ]);
 
@@ -7567,6 +7847,26 @@ export async function stagePrePanelCloseChal(
     : harvestCloseEnforcerCandidates(cp.rounds);
   const defR1Text = String(rawPartial?.def_r1_text || '');
   const defR2Text = String(rawPartial?.def_r2_text || '');
+  const defNarrowings =
+    typeof rawPartial?.def_narrowings === 'string'
+      ? rawPartial.def_narrowings
+      : mergeErgoNarrowingsIntoText(
+          harvestSideGrants([
+            ['CR1', cp.rounds.CR1],
+            ['CR2', cp.rounds.CR2],
+            ['CR3', cp.rounds.CR3],
+          ])
+            .map(g => `[${g.round}] "${g.text}"`)
+            .join('\n'),
+          'DEFENDER',
+          cp.mid_debate_grants,
+        );
+  const defLinksList =
+    typeof rawPartial?.def_links === 'string'
+      ? rawPartial.def_links
+      : parseDeclaredLinks(cp.rounds.CR1 || '', 'D')
+          .map(l => `D${l.n}: ${l.text.slice(0, 120)}`)
+          .join('; ');
   const chalNarrowings =
     typeof rawPartial?.chal_narrowings === 'string'
       ? rawPartial.chal_narrowings
@@ -7801,6 +8101,32 @@ export async function stagePrePanelCloseChal(
   let finalChalR1Text = rChal1 ? rChal1.text : '';
   let finalChalR2Text = rChal2 ? rChal2.text : '';
 
+  // Wave AI v2 (`DEF-WAI-1`): shared byte-identical message builder matching `CLOSE_ENFORCER*`
+  // initial calls (`side`, `layout`, `linksList`, `narrowingsText`, full side `candidates`,
+  // and `CLOSE_ENFORCER_FOUR_LAYER_APPENDIX`) so warm-cache prefixes stay 100% identical on retries.
+  const buildCloseMsgsForSide = (
+    side: 'DEFENDER' | 'CHALLENGER',
+    seatCfg: SeatRuntimeConfig,
+    candsOverride?: CloseEnforcerCandidate[],
+  ) => {
+    const msgs = buildCloseEnforcerMessages({
+      side,
+      rounds: cp.rounds,
+      candidates: candsOverride ?? (side === 'DEFENDER' ? defAckCands : chalAckCands),
+      linksList: (side === 'DEFENDER' ? defLinksList : chalLinksList) || undefined,
+      narrowingsText: (side === 'DEFENDER' ? defNarrowings : chalNarrowings) || undefined,
+      layout: closeEnforcerLayoutForSeat(seatCfg.fam, seatCfg.api_model),
+    });
+    const lastIdx = msgs.length - 1;
+    if (lastIdx >= 0 && msgs[lastIdx].role === 'user') {
+      msgs[lastIdx] = {
+        ...msgs[lastIdx],
+        content: `${msgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}`,
+      };
+    }
+    return msgs;
+  };
+
   const retryCloseCopyIfUnack = async (
     side: 'DEFENDER' | 'CHALLENGER',
     sideCands: CloseEnforcerCandidate[],
@@ -7824,18 +8150,12 @@ export async function stagePrePanelCloseChal(
     const cacheKey = isCopy2
       ? `${cp.run_token}:close_enforcer_c2:${seatCfg.seat}`
       : `${cp.run_token}:close_enforcer:${seatCfg.seat}`;
-    const mode = seatCfg.fam === 'grok' ? '4msg' : '2msg';
-    const baseMsgs = buildCloseEnforcerMessages({
-      rounds: cp.rounds,
-      targetSide: side,
-      candidates: missingCands,
-      mode,
-    });
+    const baseMsgs = buildCloseMsgsForSide(side, seatCfg, missingCands);
     const lastIdx = baseMsgs.length - 1;
     baseMsgs[lastIdx] = {
       ...baseMsgs[lastIdx],
       content:
-        `${baseMsgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or left an ungrounded statement for candidate ID(s): ${missingIds.join(', ')}. Explicitly answer EVERY missing ID with CONFIRMED, REVERSED READING (VERSE only), or NOT A CONTRADICTION plus a grounded four-layer statement (never NO ANSWER).`,
+        `${baseMsgs[lastIdx].content}\n\nMANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or left an ungrounded statement for candidate ID(s): ${missingIds.join(', ')}. Explicitly answer EVERY missing ID with CONFIRMED, REVERSED READING (VERSE only), or NOT A CONTRADICTION plus a grounded four-layer statement (never NO ANSWER).`,
     };
     try {
       const retryRes = await transports.llm.call({
@@ -7894,19 +8214,22 @@ export async function stagePrePanelCloseChal(
   }
 
   const cecRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
-  const cecKjvMap = await buildPrePanelKjvMap(
+  let cecKjvMap = await buildPrePanelKjvMap(
     cp,
     [finalDefR1Text, finalDefR2Text, finalChalR1Text, finalChalR2Text].filter(Boolean).join('\n'),
     transports,
   );
   const DET_CLOSE_REJ_RE = /\((?:ovsGov:|Check [ABC]:|__occ:|BUG-TS9-ECLOSECON-GAP:|already stated in )/i;
-  const applyCloseFourLayerGate = (rows: ParsedCloseConLine[]): Array<ParsedCloseConLine & { four_layer_held?: boolean }> =>
+  const applyCloseFourLayerGate = (
+    rows: ParsedCloseConLine[],
+    kjvMapArg: Map<string, string>,
+  ): Array<ParsedCloseConLine & { four_layer_held?: boolean }> =>
     rows.map(row => {
       // Preserve deterministic rejections (`ovsGov`, `Check A/B/C`, `__occ`, `BUG-TS9-ECLOSECON-GAP`) untouched.
       if (row.status === 'NOT A CONTRADICTION' && DET_CLOSE_REJ_RE.test(row.note || '')) {
         return row;
       }
-      const chk = checkEnforcerFourLayerSubstance(row.note, 'E-CLOSECON', cecRoundsText, cecKjvMap, {
+      const chk = checkEnforcerFourLayerSubstance(row.note, 'E-CLOSECON', cecRoundsText, kjvMapArg, {
         verdict: row.status,
         flaggedLine: `${row.earlier_q} | ${row.closing_q}`,
       });
@@ -7920,18 +8243,115 @@ export async function stagePrePanelCloseChal(
       return row;
     });
 
-  const copy1All = applyCloseFourLayerGate(
+  let copy1All = applyCloseFourLayerGate(
     filterAndRoute([
       ...parseCloseEnforcerReply(finalDefR1Text),
       ...(rChal1 ? parseCloseEnforcerReply(finalChalR1Text) : []),
     ]),
+    cecKjvMap,
   );
-  const copy2All = applyCloseFourLayerGate(
+  let copy2All = applyCloseFourLayerGate(
     filterAndRoute([
       ...parseCloseEnforcerReply(finalDefR2Text),
       ...(rChal2 ? parseCloseEnforcerReply(finalChalR2Text) : []),
     ]),
+    cecKjvMap,
   );
+
+  // Wave AI (`WALL-15609` F1): 1 single batched warm-cache mechanical format retry per copy/side
+  // for ONLY rows held on four-layer/cap validation (`four_layer_held === true`).
+  const retryCloseCopyFormat = async (
+    rows: Array<ParsedCloseConLine & { four_layer_held?: boolean }>,
+    side: 'DEFENDER' | 'CHALLENGER',
+    origText: string,
+    seatCfg: SeatRuntimeConfig,
+    isCopy2: boolean,
+    temp: number,
+  ): Promise<Array<ParsedCloseConLine & { four_layer_held?: boolean }>> => {
+    const heldForSide = rows.filter(r => r.four_layer_held === true && r.side === side);
+    if (heldForSide.length === 0 || !origText.trim()) return rows;
+    const retryStage =
+      side === 'DEFENDER'
+        ? isCopy2
+          ? 'CLOSE_ENFORCER_COPY2_FORMAT_RETRY'
+          : 'CLOSE_ENFORCER_FORMAT_RETRY'
+        : isCopy2
+          ? 'CLOSE_ENFORCER_CHAL_COPY2_FORMAT_RETRY'
+          : 'CLOSE_ENFORCER_CHAL_FORMAT_RETRY';
+    const cacheKey = isCopy2
+      ? `${cp.run_token}:close_enforcer_c2:${seatCfg.seat}`
+      : `${cp.run_token}:close_enforcer:${seatCfg.seat}`;
+    const baseMsgs = buildCloseMsgsForSide(side, seatCfg);
+    const retryPrompt =
+      'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous CLOSE-CONTRADICTION line(s) below failed deterministic four-layer/cap validation. ' +
+      'Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n' +
+      heldForSide.map(r => `- ${r.id} (${r.side} LINK ${r.link}): ${r.note}`).join('\n');
+    try {
+      const retryRes = await transports.llm.call({
+        stage: retryStage,
+        seat: seatCfg.seat,
+        fam: seatCfg.fam,
+        model: seatCfg.api_model,
+        max_tokens: Math.max(Number(seatCfg.max_tokens || 0), 4000),
+        temperature: temp,
+        cache_key: cacheKey,
+        conv_id: cacheKey,
+        messages: [
+          ...baseMsgs,
+          { role: 'assistant', content: origText },
+          { role: 'user', content: retryPrompt },
+        ],
+      });
+      newCosts.push(toCallCostEntry(retryStage, seatCfg.seat, seatCfg.api_model, retryRes));
+      const retryText = String(retryRes.text || '');
+      if (!retryText.trim()) return rows;
+      const extraKjvMap = await buildPrePanelKjvMap(cp, retryText, transports);
+      for (const [k, v] of extraKjvMap.entries()) {
+        if (!cecKjvMap.has(k)) cecKjvMap.set(k, v);
+      }
+      const retriedGated = applyCloseFourLayerGate(filterAndRoute(parseCloseEnforcerReply(retryText)), cecKjvMap);
+      const passedByKey = new Map(
+        retriedGated.filter(r => !r.four_layer_held).map(r => [`${r.side}|${r.id}`, r]),
+      );
+      let recovered = 0;
+      const updated = rows.map(r => {
+        if (!r.four_layer_held || r.side !== side) return r;
+        const rep = passedByKey.get(`${r.side}|${r.id}`);
+        if (!rep) return r;
+        recovered++;
+        return rep;
+      });
+      const retryEntry: EnforcerLogEntry = {
+        run_token: cp.run_token,
+        seat: 'close enforcer',
+        kind: 'enforcer_check',
+        rule: 'E-CLOSECON-FORMAT-RETRY',
+        item: heldForSide.map(r => `${r.id}:${isCopy2 ? 'c2' : 'c1'}`).join(','),
+        prompt_sent: retryPrompt,
+        full_reply: retryText,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `ENFORCER FORMAT RETRY (${retryStage}): attempted=${heldForSide.length} recovered=${recovered}`,
+      };
+      newLogs.push(retryEntry);
+      cecLog.push(retryEntry);
+      return updated;
+    } catch {
+      return rows;
+    }
+  };
+
+  if (copy1All.some(r => r.four_layer_held)) {
+    copy1All = await retryCloseCopyFormat(copy1All, 'DEFENDER', finalDefR1Text, enfSeat, false, 0);
+    if (rChal1) {
+      copy1All = await retryCloseCopyFormat(copy1All, 'CHALLENGER', finalChalR1Text, enfSeat, false, 0);
+    }
+  }
+  if (copy2All.some(r => r.four_layer_held)) {
+    copy2All = await retryCloseCopyFormat(copy2All, 'DEFENDER', finalDefR2Text, copy2Seat, true, enfSeat2 ? 0 : 0.6);
+    if (rChal2) {
+      copy2All = await retryCloseCopyFormat(copy2All, 'CHALLENGER', finalChalR2Text, copy2Seat, true, enfSeat2 ? 0 : 0.6);
+    }
+  }
 
   const answeredIds1 = new Set(copy1All.filter(r => isGroundedCloseNote(r.note)).map(r => r.id));
   const answeredIds2 = new Set(copy2All.filter(r => isGroundedCloseNote(r.note)).map(r => r.id));
