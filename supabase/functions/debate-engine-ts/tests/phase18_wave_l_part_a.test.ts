@@ -34,7 +34,11 @@ import { SERVICE_VERSION } from '../core/contracts.ts';
 import { buildGrantsLists } from '../core/panel_artifacts.ts';
 import { handleRequest } from '../index.ts';
 import { ORACLE_DEFENDER_OPERATOR_ANCHOR, buildInitSystemPrompts } from '../prompts/intake_prompts.ts';
-import { JUDGE_ENFORCER_OPERATOR_MANTRA, buildJudgeEnforcerMessages } from '../prompts/panel_prompts.ts';
+import {
+  JUDGE_ENFORCER_OPERATOR_MANTRA,
+  buildJudgeEnforcerMessages,
+  injectEnforcerFourLayerCoreIntoMessages,
+} from '../prompts/panel_prompts.ts';
 import {
   evaluateCureReplySubstance,
   extractMultilineCureBlocks,
@@ -755,13 +759,14 @@ test('WL-A9 (BUG-TS7-GROK-CACHE residual): 15_000ms settle delay for Grok Copy 2
   });
   assert.equal(jBuilt.cec_skip, false);
   const jCopy2 = jBuilt.copies.find(c => c.copy === 2)!;
+  const jCopy2RuntimeMsgs = injectEnforcerFourLayerCoreIntoMessages(jCopy2.messages);
 
   const defCopy2Req = capturedCalls.find(c => c.stage === 'CLOSE_ENFORCER_COPY2')!;
   const chalCopy2Req = capturedCalls.find(c => c.stage === 'CLOSE_ENFORCER_CHAL_COPY2')!;
   assert(defCopy2Req && chalCopy2Req, 'expected CLOSE_ENFORCER_COPY2 and CLOSE_ENFORCER_CHAL_COPY2 calls');
   assert.equal(defCopy2Req.messages.length, 4, 'Grok CLOSE_ENFORCER_COPY2 must keep 4msg layout');
   assert.equal(chalCopy2Req.messages.length, 4, 'Grok CLOSE_ENFORCER_CHAL_COPY2 must keep 4msg layout');
-  assert.equal(jCopy2.messages.length, 4, 'Grok JUDGE_CONTRADICTION_COPY_2 must keep 4msg layout');
+  assert.equal(jCopy2RuntimeMsgs.length, 4, 'Grok JUDGE_CONTRADICTION_COPY_2 must keep 4msg layout');
 
   // Assert 100% byte-identical msg[0..2] across all 3 stages
   for (const idx of [0, 1, 2]) {
@@ -771,7 +776,7 @@ test('WL-A9 (BUG-TS7-GROK-CACHE residual): 15_000ms settle delay for Grok Copy 2
       `CLOSE_ENFORCER_CHAL_COPY2 msg[${idx}] must be byte-identical to CLOSE_ENFORCER_COPY2`,
     );
     assert.deepEqual(
-      jCopy2.messages[idx],
+      jCopy2RuntimeMsgs[idx],
       defCopy2Req.messages[idx],
       `JUDGE_CONTRADICTION_COPY_2 msg[${idx}] must be byte-identical to CLOSE_ENFORCER_COPY2`,
     );

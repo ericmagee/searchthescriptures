@@ -454,6 +454,8 @@ export interface DebateCheckpoint {
   judge_order_alternate?: string[];
   posture_accepted: Record<string, boolean>;
   posture_exchanges?: Record<string, PostureExchange>;
+  /** Wave AJ (`W-AJ-7`): isolated Enforcer posture exchanges (`sol62`, `ergo`) -- never mixed into `posture_accepted` (ASK 608). */
+  enforcer_posture_exchanges?: Record<string, PostureExchange>;
   seats: ResolvedSeats | null;
   arsenal: GuardedArsenalPayload | null;
   arsenal_raw?: ArsenalRawData | null;

@@ -265,13 +265,21 @@ test('Wave C Fix B2: stageJudgeContradiction reuses close_enforcer / close_enfor
 
   const next = await stageJudgeContradiction(cp, transports);
   assert.equal(next.stage_cursor, 'PANEL_CURING');
-  assert.equal(capturedCalls.length, 2);
+  const initialCalls = capturedCalls.filter(c => !c.stage.endsWith('_RETRY'));
+  assert.equal(initialCalls.length, 2);
 
-  const call1 = capturedCalls.find(c => c.stage === 'JUDGE_CONTRADICTION_COPY_1')!;
-  const call2 = capturedCalls.find(c => c.stage === 'JUDGE_CONTRADICTION_COPY_2')!;
+  const call1 = initialCalls.find(c => c.stage === 'JUDGE_CONTRADICTION_COPY_1')!;
+  const call2 = initialCalls.find(c => c.stage === 'JUDGE_CONTRADICTION_COPY_2')!;
   assert.equal(call1.cache_key, 'ODV1-wavec-test0001:close_enforcer:sol62');
   assert.equal(call1.conv_id, 'ODV1-wavec-test0001:close_enforcer:sol62');
   assert.equal(call1.msgCount, 2);
+  for (const rc of capturedCalls.filter(c => c.stage.endsWith('_RETRY'))) {
+    const expectedKey = rc.stage.includes('_COPY_2_')
+      ? 'ODV1-wavec-test0001:close_enforcer_c2:grok'
+      : 'ODV1-wavec-test0001:close_enforcer:sol62';
+    assert.equal(rc.cache_key, expectedKey);
+    assert.equal(rc.conv_id, expectedKey);
+  }
 
   assert.equal(call2.cache_key, 'ODV1-wavec-test0001:close_enforcer_c2:grok');
   assert.equal(call2.conv_id, 'ODV1-wavec-test0001:close_enforcer_c2:grok');

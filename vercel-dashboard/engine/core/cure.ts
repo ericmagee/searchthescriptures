@@ -1,3 +1,4 @@
+import { isInlineProseL4Mention } from './enforcer_parse.ts';
 import { wnOff390 } from './text_utils.ts';
 
 export interface DebateRoundsMap {
@@ -919,8 +920,63 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
   'K-RUD': 'TRIAL',
   'K-GLS': 'TRIAL',
   'K-TALLY': 'LIVE',
+  'K-L4LEN': 'LIVE',
   'K-CNT': 'TRIAL',
 };
+
+/**
+ * Wave AI (`v0.45.0`, Operator `2026-12-13 21:44 CST` ruling) / Wave AJ (`v0.46.0`, `W-AJ-4`):
+ * strict 130-character maximum on `[L4]` enforced across EVERY judge and enforcer stage.
+ */
+export const L4_MAX_CHARS = 130;
+
+/**
+ * Strips trailing non-inference metadata footnotes from `[L4]` before measuring `L4_MAX_CHARS`
+ * (e.g. `(Commitments 7, 8.)`, `- Witnesses answered in [CR4].`, `The witnesses were answered...`).
+ */
+export function stripL4TrailingMetaForLength(s: string): string {
+  let out = String(s || '').trim();
+  for (let i = 0; i < 4; i++) {
+    const next = out
+      .replace(/(?:\s*[-*\u2022]?\s*(?:Witnesses?\s+answered\s+in\s+\[[^\]]+\]|The\s+witnesses?\s+(?:were|was)\s+answered[^.\n]*)\.?)\s*$/i, '')
+      .replace(/(?:\s*\(\s*Commitments?\s+[^)\n]{1,60}\)\.?)\s*$/i, '')
+      .trim();
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+/**
+ * Extracts `[L4]` / `DECIDES [L4]:` inference spans from a single judgment or cure line so
+ * `K-L4LEN` (initial judgments) and `evaluateCureReply` measure the exact same `[L4]` text
+ * against `L4_MAX_CHARS = 130`.
+ */
+export function extractLineL4Spans(line: string): Array<{ raw: string; measured: string }> {
+  const clean = String(line || '')
+    .replace(/[*_`]+/g, '')
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'");
+  const out: Array<{ raw: string; measured: string }> = [];
+  const re = /(?:DECIDES\s+)?\[L4\]\s*:?\s*(?:"([^"\n]+)"|((?:(?!(?:\s*(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS)\s*:|\s*\||\s*\[L[1-4]\])).)+))/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(clean)) !== null) {
+    const beforeTag = clean.slice(0, m.index);
+    const tagLen = (m[0].match(/^(?:DECIDES\s+)?\[L4\]/i)?.[0] || '[L4]').length;
+    const afterTag = clean.slice(m.index + tagLen);
+    if (!/^DECIDES\s+/i.test(m[0]) && isInlineProseL4Mention(beforeTag, afterTag)) continue;
+    const body = String(m[1] !== undefined ? m[1] : m[2] || '').trim();
+    if (!body) continue;
+    // Skip bare layer-list markers such as `LAYERS: [L1] ... [L4] -- BASIS:` where `[L4]` carries no inference words
+    if (/^(?:--|[\u2014\u2013|;:,.\s])*$/.test(body)) continue;
+    const unquoted = body.replace(/^["']+|["']+$/g, '').replace(/\s+/g, ' ').trim();
+    const measured = stripL4TrailingMetaForLength(unquoted);
+    if (measured) {
+      out.push({ raw: body, measured });
+    }
+  }
+  return out;
+}
 
 export interface CureRuleItemLike {
   rule?: string;
@@ -4629,6 +4685,39 @@ export function evaluateCureReplySubstance(
         trial_skipped: false,
         response_line: activeLine,
         retracted: false,
+      });
+      continue;
+    }
+
+    if (rule === 'K-L4LEN') {
+      const retracted = /\b(?:RETRACTED|WITHDRAWN)\b/i.test(activeLine);
+      const l4Spans = extractLineL4Spans(activeLine);
+      const maxMeasured = l4Spans.reduce((mx, sp) => Math.max(mx, sp.measured.length), 0);
+      const hasValidTightL4 =
+        l4Spans.length > 0 &&
+        l4Spans.every(
+          sp =>
+            sp.measured.length <= L4_MAX_CHARS &&
+            sp.measured.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length >= 6,
+        );
+      const ok = retracted || hasValidTightL4;
+      results.push({
+        rule,
+        link,
+        status: ok ? 'CURED' : 'UNCURED',
+        why: ok
+          ? retracted
+            ? 'CURED (K-L4LEN): flagged line retracted'
+            : `CURED (K-L4LEN): tightened [L4] to ${maxMeasured} chars (<= ${L4_MAX_CHARS})`
+          : l4Spans.length === 0
+            ? `K-L4LEN reply lacks tightened [L4] / DECIDES [L4]: sentence (<= ${L4_MAX_CHARS} chars)`
+            : maxMeasured > L4_MAX_CHARS
+              ? `K-L4LEN reply [L4] still exceeds ${L4_MAX_CHARS}-char max (${maxMeasured} chars)`
+              : `K-L4LEN reply [L4] under 6 words (must be one substantive sentence <= ${L4_MAX_CHARS} chars)`,
+        silent: false,
+        trial_skipped: false,
+        response_line: activeLine,
+        retracted,
       });
       continue;
     }

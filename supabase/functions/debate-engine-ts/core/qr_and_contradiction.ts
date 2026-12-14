@@ -67,7 +67,14 @@ const CEC_STOP = new Set(
   ),
 );
 
+import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
+import { ENFORCER_FOUR_LAYER_CORE } from '../prompts/panel_prompts.ts';
+
 const JUDGE_CONTRADICTION_SYSTEM_PROMPT =
+  JUDGE_ENFORCER_OPERATOR_MANTRA +
+  '\n\n' +
+  ENFORCER_FOUR_LAYER_CORE +
+  '\n\n' +
   "You check each debater against its own earlier words. You bring nothing from outside the words given to you: no doctrine, no training knowledge, no reading of your own. You do not judge who is right, and you do not judge one side by the other side's words.";
 
 const JUDGE_CONTRADICTION_PROMPT =
@@ -78,9 +85,9 @@ const JUDGE_CONTRADICTION_PROMPT =
   'Read a withdrawal by its meaning, not its words: a closing sentence that says again in other words what the earlier sentence withdrew, dropped or gave up, or rests its reason on it, asserts it again. "Differs only in wording" clears two sentences that make the same claim; it never clears a closing sentence that makes again a claim the debater withdrew. A closing sentence that states only what the debater kept, or rests the same conclusion on other rows, does not assert it again. When the earlier sentence rests no weight on a verse or row, a closing sentence that uses that verse or row as a footing for the same link or the same purpose asserts it again.\n' +
   'Read each candidate\'s closing sentence together with the rows of its CLOSING BLOCK: a closing sentence that draws its point from a row ("So", "Therefore", "Thus") asserts what that row says, so if the earlier sentence withdrew, dropped or rested nothing on that row, the close asserts it again.\n' +
   "For each contradiction, quote both sentences word for word, each from the round it stands in, and name the link it belongs to: the link whose block in the closing round holds the closing sentence, or, where the block names no link, the link the earlier sentence supports. The defender's links are the numbers of its DECLARED CHAIN in [CR1]; the challenger's links are the numbers of its LINK blocks in [DR3].\n" +
-  'MANDATORY EXPLICIT ACKNOWLEDGMENT: You MUST explicitly answer EVERY listed candidate ID with either CONFIRMED or NOT A CONTRADICTION plus a grounded one-sentence statement explaining why both cannot be true or why they can. Do NOT skip any candidate ID, do NOT leave any statement blank, and do NOT write NO ANSWER.\n' +
+  'MANDATORY EXPLICIT ACKNOWLEDGMENT & FOUR-LAYER PROOF: You MUST explicitly answer EVERY listed candidate ID with either CONFIRMED or NOT A CONTRADICTION plus a grounded four-layer proof from the quoted debate record ONLY (Layers 1 to 3 are there only to justify Layer 4; Layer 4 does not justify Layer 1; never harmonize away a tension). Do NOT skip any candidate ID, do NOT leave any statement blank, and do NOT write NO ANSWER.\n' +
   'Reply with one line per contradiction and per candidate, and nothing else:\n' +
-  'CLOSE-CONTRADICTION: <candidate id or NEW> -- <DEFENDER|CHALLENGER> -- LINK <n> -- CONFIRMED | NOT A CONTRADICTION -- EARLIER [<round>] "<words>" -- CLOSING [<round 4>] "<words>" -- <one sentence: why both cannot be true, or why they can>\n' +
+  'CLOSE-CONTRADICTION: <candidate id or NEW> -- <DEFENDER|CHALLENGER> -- LINK <n> -- CONFIRMED | NOT A CONTRADICTION -- EARLIER [<round>] "<words>" -- CLOSING [<round 4>] "<words>" -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence, 130 characters MAX>\n' +
   'If you find none and there is no candidate, reply: CLOSE-CONTRADICTION: NONE';
 
 export interface CloseContradictionCandidate {

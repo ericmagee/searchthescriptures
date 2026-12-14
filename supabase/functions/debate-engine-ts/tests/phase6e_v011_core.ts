@@ -469,6 +469,32 @@ async function main(): Promise<void> {
     );
 
     // Case A: Alternate receives 1 E-RES DISAGREE -> Send-Back -> Reread DISAGREE -> uncured Gate -> removed & routes to ALTERNATE_PASS_2
+    // Wave AJ (`W-AJ-4a`): pre-Wave-AJ Run TS2 Neon 1361 had 11 >130c `[L4]` spans; tighten them to <=120c for
+    // the Stage 15 Enforcer -> Send-Back -> Reread -> Gate E2E replay so Cure does not rewrite `RESULT:` before Enforcer.
+    const tightenL4Str = (s: string) =>
+      s
+        .replace(
+          /(\[L4\]\s*:\s*")([^"\n]+)(")/g,
+          (_m, pfx: string, body: string, sfx: string) =>
+            body.length <= 120 ? `${pfx}${body}${sfx}` : `${pfx}${body.slice(0, 115).replace(/\s+\S*$/, '')}.${sfx}`,
+        )
+        .replace(
+          /(\[L4\]\s*:\s*|\[L4\]\s+)([^"\n]+)/g,
+          (_m, pfx: string, body: string) => {
+            const tailIdx = body.search(/\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND)\s*:/i);
+            const core = tailIdx >= 0 ? body.slice(0, tailIdx) : body;
+            const tail = tailIdx >= 0 ? body.slice(tailIdx) : '';
+            if (core.length <= 120) return `${pfx}${body}`;
+            return `${pfx}${core.slice(0, 115).replace(/\s+\S*$/, '')}.${tail}`;
+          },
+        );
+    const neon1361Tight = (() => {
+      try {
+        const j = JSON.parse(neon1361) as { reasoning?: string };
+        if (typeof j.reasoning === 'string') return JSON.stringify({ ...j, reasoning: tightenL4Str(j.reasoning) });
+      } catch { /* plain text */ }
+      return tightenL4Str(neon1361);
+    })();
     const capturedReqs: LlmCallRequest[] = [];
     const resItem = neonItems.find(x => x.rule === 'E-RES')!;
     const cpAltBad = makeCheckpoint({
@@ -549,7 +575,16 @@ async function main(): Promise<void> {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
           capturedReqs.push(req);
           if (req.stage === 'ALTERNATE_PASS_1') {
-            return { text: neon1361, prompt_tokens: 50000, completion_tokens: 15000 };
+            return { text: neon1361Tight, prompt_tokens: 50000, completion_tokens: 15000 };
+          }
+          if (req.stage.includes('_OVERSIGHT')) {
+            const promptTxt = String(req.messages[req.messages.length - 1]?.content || '');
+            const ids = [...promptTxt.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(\S+)/gm)].map(m => m[1]);
+            const ovLines = ids.map(
+              id =>
+                `OVERSIGHT: ${id} -- APPROVE -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] Primary override rests on the quoted verses.`,
+            );
+            return { text: ovLines.join('\n'), prompt_tokens: 60000, completion_tokens: 120 };
           }
           if (req.stage === 'ALTERNATE_PASS_1_ENFORCER') {
             const lines = neonItems.map(it =>
@@ -592,7 +627,14 @@ async function main(): Promise<void> {
     const rrReq = capturedReqs.find(r => r.stage === 'ALTERNATE_PASS_1_REREAD');
     const expectedPrefix = buildJudgeEnforcerMessages(ts2Rounds, 'x')[0].content;
     const altEnfRows = altBadOut.enforcer_log.filter(
-      r => r.seat === 'neon' && r.seat_role === 'alternate' && r.kind === 'enforcer_check' && !String(r.item || '').startsWith('CURE|'),
+      r =>
+        r.seat === 'neon' &&
+        r.seat_role === 'alternate' &&
+        r.kind === 'enforcer_check' &&
+        !String(r.item || '').startsWith('CURE|') &&
+        !String(r.item || '').startsWith('CODE_SB|') &&
+        r.rule !== 'E-ERGO-OVERSIGHT' &&
+        r.rule !== 'E-ENF-FORMAT-RETRY',
     );
     const altHasDgLeak = capturedReqs.some(r =>
       r.messages.some(m => /\bDG-8\b|Private Oracle guard text/i.test(m.content)),
@@ -626,7 +668,16 @@ async function main(): Promise<void> {
         async call(req: LlmCallRequest): Promise<LlmCallResponse> {
           goodStages.push(req.stage);
           if (req.stage === 'ALTERNATE_PASS_1') {
-            return { text: neon1361, prompt_tokens: 50000, completion_tokens: 15000 };
+            return { text: neon1361Tight, prompt_tokens: 50000, completion_tokens: 15000 };
+          }
+          if (req.stage.includes('_OVERSIGHT')) {
+            const promptTxt = String(req.messages[req.messages.length - 1]?.content || '');
+            const ids = [...promptTxt.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(\S+)/gm)].map(m => m[1]);
+            const ovLines = ids.map(
+              id =>
+                `OVERSIGHT: ${id} -- APPROVE -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Luke 2:48 "thy father and I have sought thee" | [L4] Primary override rests on the quoted verses.`,
+            );
+            return { text: ovLines.join('\n'), prompt_tokens: 60000, completion_tokens: 120 };
           }
           if (req.stage === 'ALTERNATE_PASS_1_ENFORCER') {
             return {
@@ -642,7 +693,14 @@ async function main(): Promise<void> {
     };
     const altGoodOut = await stageAlternatePass1(cpAltBad, altTransportsGood);
     const altGoodRows = altGoodOut.enforcer_log.filter(
-      r => r.seat === 'neon' && r.seat_role === 'alternate' && r.kind === 'enforcer_check' && !String(r.item || '').startsWith('CURE|'),
+      r =>
+        r.seat === 'neon' &&
+        r.seat_role === 'alternate' &&
+        r.kind === 'enforcer_check' &&
+        !String(r.item || '').startsWith('CURE|') &&
+        !String(r.item || '').startsWith('CODE_SB|') &&
+        r.rule !== 'E-ERGO-OVERSIGHT' &&
+        r.rule !== 'E-ENF-FORMAT-RETRY',
     );
     check(
       'P6e-3c (NEW-TS2-3 known-good control): 0 DISAGREEs -> 75 alternate enforcer_check rows, 0 send-back calls, neon seated cleanly',
@@ -715,10 +773,10 @@ async function main(): Promise<void> {
 
     // Real Run TS2 GPT-6.1 Terra 1360 stale Challenger premise 1 & 3 cards (L125, L135)
     const terraPreAudit = runDeterministicCureAudit(terra1360, { rounds: ts2Rounds });
-    const terraPreLive = terraPreAudit.items.filter(x => x.live);
+    const terraPreLive = terraPreAudit.items.filter(x => x.live && x.rule !== 'K-L4LEN');
     const terraSynced = syncPostSendBackJudgmentLines(terra1360, { origVerdict: 'BROKEN' });
     const terraPostAudit = runDeterministicCureAudit(terraSynced.text, { rounds: ts2Rounds });
-    const terraPostLive = terraPostAudit.items.filter(x => x.live);
+    const terraPostLive = terraPostAudit.items.filter(x => x.live && x.rule !== 'K-L4LEN');
     check(
       'P6e-5b (NEW-TS2-6 real Terra 1360 replay): syncs stale Challenger premise 1 & 3 cards (L125/135) -> 2 LIVE K-SC defects drop to 0',
       terraPreLive.length === 2 &&
@@ -734,7 +792,7 @@ async function main(): Promise<void> {
     // Real Run TS2 Qwen 4 Max stale L1, L17 CLAUSE, L28/30/33 FORCED, L110/116/122/128/134/140/146 RULING cards
     const qwenSynced = syncPostSendBackJudgmentLines(qwenEvicted, { origVerdict: 'BROKEN' });
     const qwenPostAudit = runDeterministicCureAudit(qwenSynced.text, { rounds: ts2Rounds });
-    const qwenPostLive = qwenPostAudit.items.filter(x => x.live);
+    const qwenPostLive = qwenPostAudit.items.filter(x => x.live && x.rule !== 'K-L4LEN');
     check(
       'P6e-5c (NEW-TS2-6 real Qwen 4 Max replay): syncs CLAUSE HELD-1 k=0, L1 VERDICT SUMMARY: HELD, retracts 3 FORCED, updates 7 stale RULING cards -> 0 LIVE defects',
       qwenSynced.clause_synced === true &&
@@ -800,8 +858,8 @@ async function main(): Promise<void> {
       rg.outcome.challenger_conceded_links === 4 &&
         /RULING -- Challenger premise 1 -- SPARED \(pkgRCD\)/.test(rg.outcome.raw_text) &&
         /RULING -- Challenger premise 3 -- SPARED \(pkgRCD\)/.test(rg.outcome.raw_text) &&
-        runDeterministicCureAudit(rg.outcome.raw_text, { rounds: ts2Rounds }).live_count === 0,
-      `cc=${rg.outcome.challenger_conceded_links} live=${runDeterministicCureAudit(rg.outcome.raw_text, { rounds: ts2Rounds }).live_count}`,
+        runDeterministicCureAudit(rg.outcome.raw_text, { rounds: ts2Rounds }).items.filter(x => x.live && x.rule !== 'K-L4LEN').length === 0,
+      `cc=${rg.outcome.challenger_conceded_links} live=${runDeterministicCureAudit(rg.outcome.raw_text, { rounds: ts2Rounds }).items.filter(x => x.live && x.rule !== 'K-L4LEN').length}`,
     );
   }
 

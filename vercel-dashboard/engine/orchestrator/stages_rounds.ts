@@ -62,7 +62,12 @@ import {
   MEMBER_SYNTHESIS_SYS,
   type CloseEnforcerCandidate,
 } from '../prompts/intake_prompts.ts';
-import { JUDGE_ENFORCER_SYS } from '../prompts/panel_prompts.ts';
+import {
+  injectEnforcerFourLayerCoreIntoMessages,
+  injectEnforcerPostureTurns,
+  JUDGE_ENFORCER_OPERATOR_MANTRA,
+  JUDGE_ENFORCER_SYS,
+} from '../prompts/panel_prompts.ts';
 import { toCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
@@ -3538,18 +3543,23 @@ export async function stageMidDebateGrants(
     phase === 'R3' && prevMdg.after_r2?.entries?.length
       ? formatMidDebateGrantsBlock(prevMdg.after_r2.entries, 'R2')
       : undefined;
-  const messages = buildMidDebateGrantsMessages({
-    phase,
-    topic: cp.request.topic,
-    rounds: {
-      CR1: cp.rounds.CR1,
-      DR1: cp.rounds.DR1,
-      CR2: cp.rounds.CR2,
-      DR2: cp.rounds.DR2,
-      ...(phase === 'R3' ? { CR3: cp.rounds.CR3, DR3: cp.rounds.DR3 } : {}),
-    },
-    priorEntriesText,
-  });
+  const messages = injectEnforcerPostureTurns(
+    injectEnforcerFourLayerCoreIntoMessages(
+      buildMidDebateGrantsMessages({
+        phase,
+        topic: cp.request.topic,
+        rounds: {
+          CR1: cp.rounds.CR1,
+          DR1: cp.rounds.DR1,
+          CR2: cp.rounds.CR2,
+          DR2: cp.rounds.DR2,
+          ...(phase === 'R3' ? { CR3: cp.rounds.CR3, DR3: cp.rounds.DR3 } : {}),
+        },
+        priorEntriesText,
+      }),
+    ),
+    cp.enforcer_posture_exchanges?.[ergoSeat.seat],
+  );
 
   const timeoutMs = Math.max(50, opts?.timeoutMs ?? MID_DEBATE_GRANTS_TIMEOUT_MS);
   const newCosts = [...cp.call_costs];
@@ -4500,9 +4510,9 @@ function matchesKjvContiguousOrMargin(
     .split(/\s*(?:\.{3}|\u2026|\[\.\.\.\])\s*/)
     .map(seg => foldKjvCitation(unGlossQuoteAgainstKjv(seg, citedKjv)))
     .filter(Boolean);
-  if (rawSegs.length === 0) return 'WORDING DIFFERS';
 
   const checkInOrder = (haystack: string, segs: string[]): boolean => {
+    if (segs.length === 0) return false;
     let pos = 0;
     for (const seg of segs) {
       const idx = haystack.indexOf(` ${seg} `, pos);
@@ -4512,17 +4522,19 @@ function matchesKjvContiguousOrMargin(
     return true;
   };
 
-  if (checkInOrder(cv, rawSegs)) return 'MATCHES';
+  if (rawSegs.length > 0 && checkInOrder(cv, rawSegs)) return 'MATCHES';
 
   // Fallback: check 1611 margin annotations `[key: alt]` (matches Quote Compare `inMargin`).
-  // Wave Q (`BUG-TS14-10` / Run 14 `CR4 L131` Hebrews 2:16): when a quote includes the 1611 margin
-  // wording BEFORE its `[key: alt]` bracket, verify every `[key: alt]` bracket present in `quote`
-  // matches a real margin bracket in `citedKjv` (blocking altered/fabricated brackets), and then
-  // also test `rawSegs` (`quoteNoMargin`) against `altClean`/`altRaw`/`swapped`.
+  // Wave Q (`BUG-TS14-10` / Run 14 `CR4 L131` Hebrews 2:16) + Wave AJ (`W-AJ-5`, Run 31
+  // `Matthew 1:20` `"[conceived: Gr. begotten]"` & `Matthew 1:23` `"[they...: or, his name shall be called]"`):
+  // allow standalone 1611 margin quotes (where `rawSegs` is empty after stripping `[key: alt]`)
+  // to reach the verified `citedMargins` check instead of returning early `WORDING DIFFERS`,
+  // while still rejecting any fabricated or altered margin bracket against `citedKjv`.
   const marginSegs = String(quote || '')
     .split(/\s*(?:\.{3}|\u2026|\[\.\.\.\])\s*/)
     .map(seg => foldKjvCitation(seg))
     .filter(Boolean);
+  if (marginSegs.length === 0) return 'WORDING DIFFERS';
   const citedMargins = [...String(citedKjv).matchAll(/\[([^\]:]*):([^\]]*)\]/g)].map(mm => ({
     keyPart: mm[1],
     altRaw: mm[2],
@@ -4544,7 +4556,8 @@ function matchesKjvContiguousOrMargin(
       checkInOrder(keyAltHay, marginSegs) ||
       checkInOrder(altRawHay, marginSegs) ||
       checkInOrder(altCleanHay, marginSegs) ||
-      (quoteBracketsValid &&
+      (rawSegs.length > 0 &&
+        quoteBracketsValid &&
         (checkInOrder(keyAltHay, rawSegs) ||
           checkInOrder(altRawHay, rawSegs) ||
           checkInOrder(altCleanHay, rawSegs)))
@@ -4554,7 +4567,10 @@ function matchesKjvContiguousOrMargin(
     const kf = foldKjvCitation(cm.keyPart);
     if (kf && cv.includes(` ${kf} `)) {
       const swapped = cv.replace(` ${kf} `, ` ${foldKjvCitation(cm.altClean)} `);
-      if (checkInOrder(swapped, marginSegs) || (quoteBracketsValid && checkInOrder(swapped, rawSegs))) {
+      if (
+        checkInOrder(swapped, marginSegs) ||
+        (rawSegs.length > 0 && quoteBracketsValid && checkInOrder(swapped, rawSegs))
+      ) {
         return 'MATCHES (MARGIN)';
       }
     }
@@ -6808,13 +6824,17 @@ const E_SYN_RULES =
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
   'FOUR-LAYER REQUIREMENT: BOTH AGREE and DISAGREE MUST ground their reasoning in the four layers drawn ONLY from the quoted debate record (no external scripture or doctrine): ' +
   '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp position/inference sentence on [L1] (130 characters MAX, never a paragraph), supported by the lower layers ([L1]/[L2]/[L3]) stacked below it -- verifying every verse-bound quote stands verbatim in the verse named -- explaining why the grade follows (never bare bar-restating prose or bare-word verdict jumps). ' +
+  'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
+  'A tension between two texts is not harmonized; it is held -- never harmonize away [L1] or [L2]. ' +
   'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a grounded four-layer statement -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
   'Reply with exactly one line per answer id:\n' +
-  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <one crisp sentence, 130 characters MAX>';
+  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <one crisp sentence, 130 characters MAX>';
 
 const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX =
   '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED, REVERSED READING, and NOT A CONTRADICTION line MUST carry all four layers in its trailing reason (drawn ONLY from the quoted debate record, no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp position/inference sentence on [L1] (130 characters MAX, never a paragraph), supported by the lower layers ([L1]/[L2]/[L3]) stacked below it -- verifying every verse-bound quote stands verbatim in the verse named -- explaining why the contradiction holds or fails (never bare bar-restating prose or bare-word verdict jumps).';
+  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp position/inference sentence on [L1] (130 characters MAX, never a paragraph), supported by the lower layers ([L1]/[L2]/[L3]) stacked below it -- verifying every verse-bound quote stands verbatim in the verse named -- explaining why the contradiction holds or fails (never bare bar-restating prose or bare-word verdict jumps). ' +
+  'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
+  'A tension between two texts is not harmonized; it is held -- never harmonize away [L1] or [L2].';
 
 async function buildPrePanelKjvMap(
   cp: DebateCheckpoint,
@@ -6988,6 +7008,14 @@ export async function stagePrePanelAssumeAndSyn(
       );
       const acxCacheKey1 = `${cp.run_token}:assume_check:${enfSeat.seat}:c1`;
       const acxCacheKey2 = `${cp.run_token}:assume_check:${acxCopy2Seat.seat}:c2`;
+      const acxMsgs1 = injectEnforcerPostureTurns(
+        acxBuild.body.messages,
+        cp.enforcer_posture_exchanges?.[enfSeat.seat],
+      );
+      const acxMsgs2 = injectEnforcerPostureTurns(
+        acxBuild.body.messages,
+        cp.enforcer_posture_exchanges?.[acxCopy2Seat.seat],
+      );
       const [r, r2] = await Promise.all([
         transports.llm.call({
           stage: 'ASSUME_CHECK',
@@ -6998,7 +7026,7 @@ export async function stagePrePanelAssumeAndSyn(
           temperature: 0,
           cache_key: acxCacheKey1,
           conv_id: acxCacheKey1,
-          messages: acxBuild.body.messages,
+          messages: acxMsgs1,
         }),
         transports.llm.call({
           stage: 'ASSUME_CHECK',
@@ -7009,7 +7037,7 @@ export async function stagePrePanelAssumeAndSyn(
           temperature: acxDualFam ? 0 : 0.6,
           cache_key: acxCacheKey2,
           conv_id: acxCacheKey2,
-          messages: acxBuild.body.messages,
+          messages: acxMsgs2,
         }),
       ]);
       newCosts.push(toCallCostEntry('ASSUME_CHECK', enfSeat.seat, enfSeat.api_model, r));
@@ -7062,17 +7090,37 @@ export async function stagePrePanelAssumeAndSyn(
           });
         }
       }
-      const c2RetryItems: Array<{ key: string; label: string; reason: string }> = [];
+      const c2RetryItems: Array<{ kind: 'E-ASSUME' | 'E-PRESS'; key: string; label: string; reason: string }> = [];
       for (const af2 of parsed2.assume_facts) {
-        if (af2.status !== 'NOT STATED') continue;
         const chk2 = checkEnforcerFourLayerSubstance(af2.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
           verdict: af2.status,
           flaggedLine: af2.fact,
         });
         if (!chk2.ok) {
           c2RetryItems.push({
+            kind: 'E-ASSUME',
             key: `${af2.side}:${af2.premise_num}:${af2.fact_num}`,
             label: `ASSUME-CHECK ${af2.side} PREMISE ${af2.premise_num} FACT ${af2.fact_num}`,
+            reason: chk2.reason,
+          });
+        }
+      }
+      for (const pc2 of parsed2.press_checks) {
+        const refStr = String(pc2.ref || '');
+        const matchingPress = pressListPre.find(
+          p =>
+            String(p.side || '').toUpperCase() === String(pc2.side || '').toUpperCase() &&
+            Number(p.n) === Number(pc2.premise_num),
+        );
+        const chk2 = checkEnforcerFourLayerSubstance(String(pc2.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+          verdict: String(pc2.status || ''),
+          flaggedLine: `${refStr} ${matchingPress?.means || ''}`,
+        });
+        if (!chk2.ok) {
+          c2RetryItems.push({
+            kind: 'E-PRESS',
+            key: `${String(pc2.side).toUpperCase()}:${String(pc2.premise_num)}:${refStr.toLowerCase()}`,
+            label: `PRESS-CHECK ${String(pc2.side)} PREMISE ${String(pc2.premise_num)} ${refStr}`,
             reason: chk2.reason,
           });
         }
@@ -7097,7 +7145,7 @@ export async function stagePrePanelAssumeAndSyn(
                   cache_key: acxCacheKey1,
                   conv_id: acxCacheKey1,
                   messages: [
-                    ...acxBuild.body.messages,
+                    ...acxMsgs1,
                     { role: 'assistant', content: r.text },
                     { role: 'user', content: buildAcxRetryMsg(c1RetryItems) },
                   ],
@@ -7116,7 +7164,7 @@ export async function stagePrePanelAssumeAndSyn(
                   cache_key: acxCacheKey2,
                   conv_id: acxCacheKey2,
                   messages: [
-                    ...acxBuild.body.messages,
+                    ...acxMsgs2,
                     { role: 'assistant', content: r2.text },
                     { role: 'user', content: buildAcxRetryMsg(c2RetryItems) },
                   ],
@@ -7204,20 +7252,44 @@ export async function stagePrePanelAssumeAndSyn(
         if (retry2Res && retry2Res.text.trim()) {
           const rp2 = parseAssumeAndPressReply(retry2Res.text, retry2Res.normalized_finish_reason || retry2Res.finish_reason);
           const retry2ByKey = new Map(rp2.assume_facts.map(af => [`${af.side}:${af.premise_num}:${af.fact_num}`, af]));
-          const c2FailedKeys = new Set(c2RetryItems.map(x => x.key));
+          const c2FailedAssumeKeys = new Set(c2RetryItems.filter(x => x.kind === 'E-ASSUME').map(x => x.key));
           let c2Recovered = 0;
           for (let i = 0; i < parsed2.assume_facts.length; i++) {
             const cur = parsed2.assume_facts[i];
             const k = `${cur.side}:${cur.premise_num}:${cur.fact_num}`;
-            if (!c2FailedKeys.has(k)) continue;
+            if (!c2FailedAssumeKeys.has(k)) continue;
             const rep = retry2ByKey.get(k);
-            if (!rep || rep.status !== 'NOT STATED') continue;
+            if (!rep) continue;
             const rChk2 = checkEnforcerFourLayerSubstance(rep.reason, 'E-ASSUME', acxRoundsText, acxKjvMap, {
               verdict: rep.status,
               flaggedLine: rep.fact,
             });
             if (rChk2.ok) {
               parsed2.assume_facts[i] = rep;
+              c2Recovered++;
+            }
+          }
+          const retry2PressByKey = new Map(
+            rp2.press_checks.map(pc => [`${String(pc.side).toUpperCase()}:${String(pc.premise_num)}:${String(pc.ref || '').toLowerCase()}`, pc]),
+          );
+          const c2FailedPressKeys = new Set(c2RetryItems.filter(x => x.kind === 'E-PRESS').map(x => x.key));
+          for (let i = 0; i < parsed2.press_checks.length; i++) {
+            const cur = parsed2.press_checks[i];
+            const k = `${String(cur.side).toUpperCase()}:${String(cur.premise_num)}:${String(cur.ref || '').toLowerCase()}`;
+            if (!c2FailedPressKeys.has(k)) continue;
+            const rep = retry2PressByKey.get(k);
+            if (!rep) continue;
+            const matchingPress = pressListPre.find(
+              p =>
+                String(p.side || '').toUpperCase() === String(rep.side || '').toUpperCase() &&
+                Number(p.n) === Number(rep.premise_num),
+            );
+            const rChk2 = checkEnforcerFourLayerSubstance(String(rep.reason || ''), 'E-PRESS', acxRoundsText, acxKjvMap, {
+              verdict: String(rep.status || ''),
+              flaggedLine: `${String(rep.ref || '')} ${matchingPress?.means || ''}`,
+            });
+            if (rChk2.ok) {
+              parsed2.press_checks[i] = rep;
               c2Recovered++;
             }
           }
@@ -7439,6 +7511,14 @@ export async function stagePrePanelAssumeAndSyn(
         )
         .join('\n\n');
       const synCacheKey = `${cp.run_token}:synthesis_enforcer:${enfSeat.seat}`;
+      const synSysPrompt = JUDGE_ENFORCER_OPERATOR_MANTRA + '\n\n' + JUDGE_ENFORCER_SYS;
+      const synBaseMsgs = injectEnforcerPostureTurns(
+        [
+          { role: 'system', content: synSysPrompt },
+          { role: 'user', content: `${E_SYN_RULES}\n\n${itemsText}` },
+        ],
+        cp.enforcer_posture_exchanges?.[enfSeat.seat],
+      );
       const synRes = await transports.llm.call({
         stage: 'SYNTHESIS_ENFORCER',
         seat: enfSeat.seat,
@@ -7448,10 +7528,7 @@ export async function stagePrePanelAssumeAndSyn(
         temperature: 0,
         cache_key: synCacheKey,
         conv_id: synCacheKey,
-        messages: [
-          { role: 'system', content: JUDGE_ENFORCER_SYS },
-          { role: 'user', content: `${E_SYN_RULES}\n\n${itemsText}` },
-        ],
+        messages: synBaseMsgs,
       });
       newCosts.push(toCallCostEntry('SYNTHESIS_ENFORCER', enfSeat.seat, enfSeat.api_model, synRes));
       const metas: EnforcerItemMeta[] = synClaims.map(c => ({
@@ -7515,8 +7592,7 @@ export async function stagePrePanelAssumeAndSyn(
             cache_key: synCacheKey,
             conv_id: synCacheKey,
             messages: [
-              { role: 'system', content: JUDGE_ENFORCER_SYS },
-              { role: 'user', content: `${E_SYN_RULES}\n\n${itemsText}` },
+              ...synBaseMsgs,
               { role: 'assistant', content: synRes.text },
               { role: 'user', content: synRetryUserContent },
             ],
@@ -7744,7 +7820,10 @@ export async function stagePrePanelCloseDef(
         content: `${msgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}`,
       };
     }
-    return msgs;
+    return injectEnforcerPostureTurns(
+      injectEnforcerFourLayerCoreIntoMessages(msgs),
+      cp.enforcer_posture_exchanges?.[seatCfg.seat],
+    );
   };
 
   const runDefCopy = async (seatCfg: typeof enfSeat, isCopy2: boolean, temp: number) => {
@@ -7911,7 +7990,10 @@ export async function stagePrePanelCloseChal(
           content: `${msgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}`,
         };
       }
-      return msgs;
+      return injectEnforcerPostureTurns(
+      injectEnforcerFourLayerCoreIntoMessages(msgs),
+      cp.enforcer_posture_exchanges?.[seatCfg.seat],
+    );
     };
 
     const grokSettleDelayMs =
@@ -8124,7 +8206,10 @@ export async function stagePrePanelCloseChal(
         content: `${msgs[lastIdx].content}${CLOSE_ENFORCER_FOUR_LAYER_APPENDIX}`,
       };
     }
-    return msgs;
+    return injectEnforcerPostureTurns(
+      injectEnforcerFourLayerCoreIntoMessages(msgs),
+      cp.enforcer_posture_exchanges?.[seatCfg.seat],
+    );
   };
 
   const retryCloseCopyIfUnack = async (

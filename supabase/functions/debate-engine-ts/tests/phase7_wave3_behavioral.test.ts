@@ -856,12 +856,19 @@ async function runGroupD(): Promise<void> {
   };
   const afterAccept = await stageAcceptPosture(cpAccept, acceptTransports);
   const acceptedSeats = Object.keys(afterAccept.posture_accepted || {});
+  const judgeAcceptCalls = acceptCalls.filter(c => c.stage === 'ACCEPT_POSTURE');
   check(
     'D',
     'W3-D1',
     'Accept Build under lazy_accept=true asks top 3 eligible primary panel seats upfront (not 0!)',
-    acceptCalls.length === 3 && acceptedSeats.length === 3 && acceptedSeats.includes('sol') && acceptedSeats.includes('qwen4max') && acceptedSeats.includes('chatgpt'),
-    `acceptCalls=${acceptCalls.length} acceptedSeats=[${acceptedSeats.join(',')}]`,
+    judgeAcceptCalls.length === 3 &&
+      acceptedSeats.length === 3 &&
+      acceptedSeats.includes('sol') &&
+      acceptedSeats.includes('qwen4max') &&
+      acceptedSeats.includes('chatgpt') &&
+      !acceptedSeats.includes('sol62') &&
+      !acceptedSeats.includes('ergo'),
+    `judgeAcceptCalls=${judgeAcceptCalls.length} totalCalls=${acceptCalls.length} acceptedSeats=[${acceptedSeats.join(',')}]`,
   );
 
   // W3-D2: selectBackupEnforcer uses normalizeApiModelId + Resolve Seats excludes sonnet from single_judge + fail-closed findDebater

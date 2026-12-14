@@ -4,7 +4,12 @@ import {
   checkPostureReply,
   formatArsenalBlocks,
 } from '../prompts/intake_prompts.ts';
-import { PANEL_POSTURE_PROMPT } from '../prompts/panel_prompts.ts';
+import {
+  checkEnforcerPostureReply,
+  ENFORCER_POSTURE_ACCEPT_LINE,
+  ENFORCER_POSTURE_PROMPT,
+  PANEL_POSTURE_PROMPT,
+} from '../prompts/panel_prompts.ts';
 import { formatUnsupportedSeatReason, toCallCostEntry } from './transports.ts';
 import type {
   CallCostEntry,
@@ -348,7 +353,128 @@ export async function acceptPostureForSeat(
 }
 
 /**
- * Stage 3 (`ACCEPT_POSTURE` -- exact n8n `Accept Build` `ASK 637` + `lazy_accept` parity):
+ * Wave AJ (`W-AJ-7`): runs compact 6-commitment neutral Enforcer Posture Acceptance
+ * (`E1`-`E6`, Rulings 382/383 clean -- ZERO corpus sights/DGs) + optional 1-return FAULT
+ * correction loop for an Enforcer seat (`sol62` or `ergo`). Stored ONLY in
+ * `cp.enforcer_posture_exchanges` (NEVER in `cp.posture_accepted` so ASK 608 judge seating
+ * stays 100% isolated).
+ */
+export async function acceptEnforcerPostureForSeat(
+  cp: DebateCheckpoint,
+  m: ModelSeatConfig,
+  transports: OrchestratorTransports,
+  timeoutMs?: number,
+  stepDeadlineMs?: number,
+): Promise<{ exchange: PostureExchange; costs: CallCostEntry[] }> {
+  const costs: CallCostEntry[] = [];
+  const temp = postureTemperature(m);
+  const maxTok = Math.min(postureMaxTokens(m), 4096);
+  const firstUserMsg = { role: 'user', content: ENFORCER_POSTURE_PROMPT };
+  const acceptSessionId = `${cp.run_token}:enforcer_accept:${m.seat}`.slice(0, 128);
+  const acceptConvId = `odv1-${cp.run_token}`;
+
+  try {
+    const r1 = await transports.llm.call({
+      stage: 'ACCEPT_ENFORCER_POSTURE',
+      seat: m.seat,
+      fam: m.fam,
+      model: m.api_model,
+      max_tokens: maxTok,
+      temperature: temp,
+      cache_key: acceptSessionId,
+      conv_id: acceptConvId,
+      extra_body: { session_id: acceptSessionId },
+      ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
+      ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
+      messages: [firstUserMsg],
+    });
+    costs.push(
+      r1.call_cost || toCallCostEntry('ACCEPT_ENFORCER_POSTURE', m.seat, m.api_model, r1),
+    );
+
+    const c1 = checkEnforcerPostureReply(r1.text);
+    const msgs: Array<{ role: string; content: string }> = [
+      firstUserMsg,
+      { role: 'assistant', content: r1.text },
+    ];
+
+    if (c1.status !== 'FAULT') {
+      return {
+        exchange: {
+          seat: m.seat,
+          status: c1.status,
+          placed: c1.placed,
+          first_reply: r1.text,
+          return_reply: null,
+          faults: c1.faults,
+          lines: c1.lines,
+          exchange: msgs,
+        },
+        costs,
+      };
+    }
+
+    const retUserMsg = {
+      role: 'user',
+      content:
+        `ENFORCER POSTURE RETURN: Your reply had format fault(s): ${c1.faults.join('; ')}. ` +
+        `Briefly affirm Commitments E1 through E6 and end with this exact line:\n${ENFORCER_POSTURE_ACCEPT_LINE}`,
+    };
+    const r2 = await transports.llm.call({
+      stage: 'ACCEPT_ENFORCER_POSTURE_RETURN',
+      seat: m.seat,
+      fam: m.fam,
+      model: m.api_model,
+      max_tokens: maxTok,
+      temperature: temp,
+      cache_key: acceptSessionId,
+      conv_id: acceptConvId,
+      extra_body: { session_id: acceptSessionId },
+      ...(timeoutMs ? { timeout_ms: timeoutMs } : {}),
+      ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
+      messages: [...msgs, retUserMsg],
+    });
+    costs.push(
+      r2.call_cost || toCallCostEntry('ACCEPT_ENFORCER_POSTURE_RETURN', m.seat, m.api_model, r2),
+    );
+
+    const c2 = checkEnforcerPostureReply(r2.text);
+    const finalStatus: PostureExchange['status'] =
+      c2.status === 'ACCEPT' ? 'ACCEPT_ON_RETURN' : c2.status;
+    return {
+      exchange: {
+        seat: m.seat,
+        status: finalStatus,
+        placed: c2.placed,
+        first_reply: r1.text,
+        return_reply: r2.text,
+        faults: c1.faults,
+        lines: c2.lines,
+        exchange: [...msgs, retUserMsg, { role: 'assistant', content: r2.text }],
+      },
+      costs,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      exchange: {
+        seat: m.seat,
+        status: 'ERROR',
+        placed: false,
+        first_reply: '',
+        return_reply: null,
+        faults: [`call failed: ${msg}`],
+        lines: {},
+        exchange: [firstUserMsg],
+      },
+      costs,
+    };
+  }
+}
+
+/**
+ * Stage 3 (`ACCEPT_POSTURE` -- exact n8n `Accept Build` `ASK 637` + `lazy_accept` parity
+ * + Wave AJ `W-AJ-7` parallel Enforcer Posture acceptance for BOTH `enforcer` & `enforcer2`):
  * - Applies `__BAR637` filter (excludes debaters, debater families unless both Anthropic,
  *   debater models via `ASK 601`, and the primary `ASK 608` enforcer seat).
  * - When `lazy_accept === true`: runs posture acceptance UPFRONT on ONLY the top 3 eligible
@@ -449,21 +575,56 @@ export async function stageAcceptPosture(
     throw new Error(`FAIL-CLOSED: Accept Build: no judge seat to ask. run_token=${cp.run_token}`);
   }
 
-  const results = await Promise.all(seatsToAsk.map(m => acceptPostureForSeat(cp, m, transports)));
+  // Wave AJ (`W-AJ-7`): resolve primary Enforcer (`enf637`, e.g. `sol62`) AND backup Enforcer
+  // (`enforcer2`, e.g. `ergo`) and run their compact 6-commitment Enforcer Posture Acceptance IN
+  // PARALLEL with panel judges (0 added wall-clock latency). Stored strictly in isolated
+  // `cp.enforcer_posture_exchanges` (NEVER in `cp.posture_accepted` so ASK 608 stays airtight!).
+  const primaryEnfSeat = enf637 ? bySeat.get(enf637) || null : null;
+  const judgeSeatNames = new Set(seatsToAsk.map(s => s.seat));
+  const backupEnfSeat = selectBackupEnforcer(
+    cp.model_catalog,
+    primaryEnfSeat,
+    debFamSet,
+    debNormModels,
+    judgeSeatNames,
+  );
+  const enforcerSeatsToAsk: ModelSeatConfig[] = [];
+  if (primaryEnfSeat && primaryEnfSeat.active !== false && primaryEnfSeat.api_model) {
+    enforcerSeatsToAsk.push(primaryEnfSeat);
+  }
+  if (
+    backupEnfSeat &&
+    backupEnfSeat.active !== false &&
+    backupEnfSeat.api_model &&
+    !enforcerSeatsToAsk.some(e => e.seat === backupEnfSeat.seat)
+  ) {
+    enforcerSeatsToAsk.push(backupEnfSeat);
+  }
+
+  const [results, enforcerResults] = await Promise.all([
+    Promise.all(seatsToAsk.map(m => acceptPostureForSeat(cp, m, transports))),
+    Promise.all(enforcerSeatsToAsk.map(m => acceptEnforcerPostureForSeat(cp, m, transports))),
+  ]);
 
   const accepted: Record<string, boolean> = { ...(cp.posture_accepted || {}) };
   const exchanges: Record<string, PostureExchange> = { ...(cp.posture_exchanges || {}) };
+  const enforcerExchanges: Record<string, PostureExchange> = { ...(cp.enforcer_posture_exchanges || {}) };
   const newCosts = [...cp.call_costs];
   for (const r of results) {
     accepted[r.exchange.seat] = r.exchange.placed;
     exchanges[r.exchange.seat] = r.exchange;
     newCosts.push(...r.costs);
   }
+  for (const er of enforcerResults) {
+    enforcerExchanges[er.exchange.seat] = er.exchange;
+    newCosts.push(...er.costs);
+  }
 
   return {
     ...cp,
     posture_accepted: accepted,
     posture_exchanges: exchanges,
+    enforcer_posture_exchanges: enforcerExchanges,
     call_costs: newCosts,
     stage_cursor: 'RESOLVE_SEATS',
   };

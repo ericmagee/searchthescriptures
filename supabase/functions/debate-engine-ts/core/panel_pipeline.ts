@@ -592,15 +592,30 @@ export function runCureEvaluate(
               ? kChangeM[1].trim()
               : strippedPrefix;
         const isRetraction = /^\s*(?:RETRACTED|WITHDRAWN)\b/i.test(candLine);
+        const isMechanicalL4TrimOnly =
+          String(it.rule || '').toUpperCase() === 'K-L4LEN' &&
+          !isSubstantiveJudgeRewriteLine(candLine);
         const isSubstantiveCure =
           !isRetraction &&
+          !isMechanicalL4TrimOnly &&
           (isSubstantiveJudgeRewriteLine(candLine) ||
             (String(it.rule || '').toUpperCase() === 'K-S3' && /\bTOUCHES\s+NO\s+LINK\b/i.test(effectiveResp)));
         if (isSubstantiveCure) {
+          // Wave AJ (`W-AJ-2`, Run 31 `grok K-F id=85457`): never let `embeddedPayloadM` (or
+          // `changeM`/`kChangeM`) slice off a valid `[L1]..[L4]` proof block placed before a
+          // trailing `D<n> vs C<m>: <GRADE>` summary line within the same matched cure item.
+          const countLayerTags = (s: string): number =>
+            (['[L1]', '[L2]', '[L3]', '[L4]'] as const).filter(t => s.toUpperCase().includes(t)).length;
+          const e4lSubject =
+            countLayerTags(effectiveResp) > countLayerTags(candLine)
+              ? embeddedPayloadM && typeof embeddedPayloadM.index === 'number' && embeddedPayloadM.index > 0
+                ? effectiveResp.slice(0, embeddedPayloadM.index).trim()
+                : effectiveResp
+              : candLine;
           const fl =
             opts?.kjvMap && cureRoundsText
               ? checkEnforcerFourLayerSubstance(
-                  candLine,
+                  e4lSubject,
                   'E-LAY',
                   cureRoundsText,
                   opts.kjvMap,

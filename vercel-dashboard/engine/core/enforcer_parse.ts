@@ -295,6 +295,36 @@ export function normalizeFourLayerWhy(why: unknown): string {
 }
 
 /**
+ * Wave AJ (`W-AJ-9`, `WALL-15628 #3`, Run 31 `sol` `S5` `id=85820`):
+ * Detects inline/quoted prose mentions of `[L4]` (e.g. `“a labeled [L4] reading”`, `"a labeled [L4]"`,
+ * `as an [L4] reading`, `own [L4]`) so `[L4]` extractors and length validators NEVER mistake a quoted
+ * prose reference to `[L4]` for a structural `[L4]` layer tag.
+ */
+export function isInlineProseL4Mention(before: string, after: string): boolean {
+  const b = String(before || '');
+  const a = String(after || '').trimStart();
+  if (a.startsWith(':')) return false;
+  if (/(?:^|[\r\n|;:]|--|\u2014|\u2013|(?:^|\s)[-\u2022]\s+|\bDECIDES|\bFROM\s*:?|\bGROUND\s*:?)\s*$/i.test(b)) {
+    return false;
+  }
+  if (
+    /\b(?:labeled|labelled|named|called|marked|tagged|explicit|own|disputed|claimed|its|their|his|her|my|our|an?|the|this|that|such|another|as|of|for|in|into|with|on|at)\s+$/i.test(
+      b,
+    )
+  ) {
+    return true;
+  }
+  const segStart = Math.max(b.lastIndexOf('\n'), b.lastIndexOf('|'));
+  const localBefore = segStart >= 0 ? b.slice(segStart + 1) : b;
+  const openCurly = (localBefore.match(/\u201c/g) || []).length;
+  const closeCurly = (localBefore.match(/\u201d/g) || []).length;
+  if (openCurly > closeCurly) return true;
+  const straightQuotes = (localBefore.match(/"/g) || []).length;
+  if (straightQuotes % 2 === 1) return true;
+  return false;
+}
+
+/**
  * Splits a (normalized) four-layer Enforcer or judge reason into its `[L1]`..`[L4]` segments.
  * Handles canonical order (`[L1]->[L2]->[L3]->[L4]`), arbitrary orderings (`[L1]->[L4]->[L3]`),
  * and Commitment 13 leading-`[L4]` order (`DECIDES [L4]: ... -- FROM: [L1] ... | [L3] ...`)
@@ -341,6 +371,7 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
     if (h.n === 2) {
       return clauseCommaBeforeRe.test(before) || /^[^|\r\n]{0,60}\b[GH]\d{1,5}\b/i.test(after);
     }
+    if (isInlineProseL4Mention(before, after)) return false;
     return !/\[L[1-4]\]\s*$/i.test(before) && !/\b(?:missing|lacks?|absent|no|without|requires?)\s*$/i.test(before);
   };
   // Wave AH (`v0.44.0`, Run 29 `qwen4max 84948..84959`): once `[L4]` has started AFTER canonical

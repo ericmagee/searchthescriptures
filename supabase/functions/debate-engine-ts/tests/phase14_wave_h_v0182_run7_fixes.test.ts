@@ -34,6 +34,7 @@ import {
   EXPECTED_PLAIN_CSYS_SHA256_16,
   REV50_TEXTPROOF,
 } from '../prompts/intake_prompts.ts';
+import { injectEnforcerFourLayerCoreIntoMessages } from '../prompts/panel_prompts.ts';
 import { sanitizeProviderRequest } from '../schemas/provider_adapter.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -141,7 +142,10 @@ test('WH-1 (BUG-TS7-GROK-CACHE): Grok uses 4msg across Close Enforcer Def/Chal &
   assert.equal(solChal.messages.length, 2, 'OpenAI stays 2msg');
   assert.equal(grokDef.messages.length, 4, 'Grok restored to 4msg');
   assert.equal(grokChal.messages.length, 4, 'Grok restored to 4msg');
-  assert.equal(grokDef.messages[0].content, CLOSE_ENFORCER_SYS);
+  const expectedCloseSys = injectEnforcerFourLayerCoreIntoMessages([
+    { role: 'system', content: CLOSE_ENFORCER_SYS },
+  ])[0].content;
+  assert.equal(grokDef.messages[0].content, expectedCloseSys);
   assert.equal(grokDef.messages[2].role, 'assistant');
   assert.equal(grokDef.messages[2].content, CLOSE_ENFORCER_4MSG_ASSISTANT_ACK);
 
@@ -180,7 +184,7 @@ test('WH-1 (BUG-TS7-GROK-CACHE): Grok uses 4msg across Close Enforcer Def/Chal &
     model: 'grok-4.7',
     stage: 'JUDGE_CONTRADICTION_COPY_2',
     cache_key: grokDef.cache_key,
-    body: { messages: jcBuild.copies[1].messages, max_tokens: 32768 },
+    body: { messages: injectEnforcerFourLayerCoreIntoMessages(jcBuild.copies[1].messages), max_tokens: 32768 },
   });
 
   // Wave K (`BUG-TS7-GROK-CACHE`): Chat Completions 4msg layout (`messages[0..2]` shared prefix + `x-grok-conv-id`)
@@ -196,7 +200,7 @@ test('WH-1 (BUG-TS7-GROK-CACHE): Grok uses 4msg across Close Enforcer Def/Chal &
   assert.equal(defMsgs.length, 4);
   assert.equal(chalMsgs.length, 4);
   assert.equal(jcMsgs.length, 4);
-  assert.deepEqual(defMsgs[0], { role: 'system', content: CLOSE_ENFORCER_SYS });
+  assert.deepEqual(defMsgs[0], { role: 'system', content: expectedCloseSys });
   assert.deepEqual(defMsgs[0], chalMsgs[0]);
   assert.deepEqual(defMsgs[0], jcMsgs[0]);
   assert.deepEqual(defMsgs[1], chalMsgs[1]);

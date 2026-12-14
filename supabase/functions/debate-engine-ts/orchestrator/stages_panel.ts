@@ -79,6 +79,8 @@ import {
   buildPanelCureUserPrompt,
   buildRereadMessages,
   buildSendBackUserPrompt,
+  injectEnforcerFourLayerCoreIntoMessages,
+  injectEnforcerPostureTurns,
 } from '../prompts/panel_prompts.ts';
 import { acceptPostureForSeat, BACKUP_ENFORCER_ROSTER } from './stages_intake.ts';
 import { toCallCostEntry } from './transports.ts';
@@ -499,12 +501,13 @@ async function callEnforcerWithFailover(
   let lastErr: unknown = null;
   for (let i = 0; i < chain.length; i++) {
     const enf = chain[i];
+    const seatedMessages = injectEnforcerPostureTurns(messages, cp.enforcer_posture_exchanges?.[enf.seat]);
     const routed = routeBatchRestItem({
       fam: enf.fam,
       model: enf.api_model,
       run_token: cp.run_token,
       cache_suffix: `${cacheSuffix}:${enf.seat}`,
-      body: { model: enf.api_model, messages },
+      body: { model: enf.api_model, messages: seatedMessages },
     });
     try {
       const req: LlmCallRequest = {
@@ -517,7 +520,7 @@ async function callEnforcerWithFailover(
         timeout_ms: opts?.timeoutMs ?? PANEL_CALL_TIMEOUT_MS,
         cache_key: routed.cache_key,
         conv_id: routed.cache_key,
-        messages,
+        messages: seatedMessages,
       };
       const res = await transports.llm.call(req);
       costs.push(toCallCostEntry(req.stage, enf.seat, enf.api_model, res));
@@ -816,8 +819,17 @@ function repairJudgeJsonReasoning(raw: string): string {
   });
 }
 
+export const TRUNCATED_FINISH_REASON_RE = /^(?:length|max_tokens|max_output_tokens|incomplete)$/i;
+
+export function isTruncatedFinishReason(finishReason?: string | null): boolean {
+  return TRUNCATED_FINISH_REASON_RE.test(String(finishReason || '').trim());
+}
+
 /**
- * Exact Rev 49 `Panel Check` (`L8-34`) fail-closed judge parser (`P0-16`):
+ * Exact Rev 49 `Panel Check` (`L8-34`) fail-closed judge parser (`P0-16`) + Wave AJ `W-AJ-1`:
+ * - Fails closed BEFORE `JSON.parse` / `runParseJudgment` whenever `finish_reason` indicates
+ *   provider truncation (`length` | `max_tokens` | `max_output_tokens` | `incomplete`), returning
+ *   `framework_verdict = 'TRUNCATED'`, `verdict_tag = 'TRUNCATED'`, `removed = true`, `parse_failed = true`.
  * - Parses JSON envelope (with `repairReasoning` newline fix) validating closed token sets
  *   (`verdict_tag` in HELD|PARTIAL|BROKEN, standings in SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED,
  *   conceded counts as non-negative integers).
@@ -826,13 +838,44 @@ function repairJudgeJsonReasoning(raw: string): string {
  * - NEVER silently defaults unparseable/garbage prose to `'HELD'` or `'SELF-SUPPORTED'`; marks
  *   fail-closed `framework_verdict = 'UNPARSEABLE'`, `verdict_tag = 'UNPARSEABLE'`, `removed = true`.
  */
-function parseJudgeSeatResponse(
+export function parseJudgeSeatResponse(
   seatCfg: ModelSeatConfig,
   role: JudgeSeatOutcome['role'],
   rawText: string,
   conversationMessages: Array<{ role: string; content: string }>,
   finishReason?: string | null,
 ): JudgeSeatOutcome & { verdict_tag: string; parse_failed?: boolean } {
+  if (isTruncatedFinishReason(finishReason)) {
+    const frNorm = String(finishReason || '').trim();
+    const truncReason = `finish_reason=${frNorm} (truncated judge output)`;
+    return {
+      seat: seatCfg.seat,
+      pool_seat: seatCfg.seat,
+      fam: seatCfg.fam,
+      api_model: seatCfg.api_model,
+      role,
+      raw_text: rawText,
+      verdict_tag: 'TRUNCATED',
+      framework_verdict: 'TRUNCATED',
+      defense_standing: 'UNKNOWN',
+      challenge_standing: 'UNKNOWN',
+      conceded_links: 0,
+      challenger_conceded_links: 0,
+      engine_result_word: null,
+      finish_reason: frNorm,
+      drv_items: [],
+      drv_uncured: 1,
+      cure_skipped_trial_only: false,
+      cure_llm_called: false,
+      fum_called: false,
+      removed: true,
+      removed_reason: `FAIL-CLOSED (Truncated): ${truncReason}`,
+      parse_failed: true,
+      audit_marks: [`[AUDIT v61: PANEL CHECK FAIL-CLOSED -- ${truncReason} ; END]`],
+      verdict_raw_before_cure: rawText,
+      conversation_messages: [...conversationMessages, { role: 'assistant', content: rawText }],
+    };
+  }
   let verdictTag: string | null = null;
   let defStanding: string | null = null;
   let chalStanding: string | null = null;
@@ -999,7 +1042,7 @@ function collectConfirmedCloseForErt(cp: DebateCheckpoint): Array<{ side?: strin
 }
 
 const ENFORCER_COST_STAGE_RE =
-  /(?:ENFORCER|REREAD|CLOSE_ENFORCER|JUDGE_CONTRADICTION|ASSUME_CHECK|KS3_ENFORCER|_GROUND\b)/i;
+  /(?:ENFORCER|REREAD|CLOSE_ENFORCER|JUDGE_CONTRADICTION|ASSUME_CHECK|KS3_ENFORCER|_GROUND\b|OVERSIGHT)/i;
 
 /**
  * Wave S (`BUG-TS16-6` / Claude `WALL-15279 B4`): persists every executed primary, Copy 2,
@@ -1421,6 +1464,7 @@ async function groundCureItemsForSeat(
   let groundLogs: EnforcerLogEntry[] = [];
   let groundCosts: CallCostEntry[] = [];
   let groundedById = new Map<string, { four_layer_ok: boolean; right: string; why: string }>();
+  let vetoedById = new Map<string, string>();
   if (candidates.length > 0) {
     const grd = await groundSendBackCandidatesWithEnforcer(
       cp,
@@ -1432,6 +1476,7 @@ async function groundCureItemsForSeat(
     groundLogs = grd.logs;
     groundCosts = grd.costs;
     groundedById = grd.groundedById;
+    vetoedById = grd.vetoedById;
   }
 
   const groundedItems: Array<JudgeSeatOutcome['drv_items'][number] & { four_layer_ok: true }> = [];
@@ -1447,6 +1492,19 @@ async function groundCureItemsForSeat(
       return kept;
     }
     const cid = candIdByIdx.get(idx);
+    const vetoReason = cid ? vetoedById.get(cid) : undefined;
+    if (vetoReason) {
+      heldCount++;
+      const baseWhy = String(it.why || '').trim();
+      return {
+        ...it,
+        live: false,
+        silent: false,
+        status: 'HELD' as unknown as JudgeSeatOutcome['drv_items'][number]['status'],
+        four_layer_ok: false,
+        why: `ENFORCER VETOED (E-ERGO-OVERSIGHT): ${vetoReason}${baseWhy ? ` | ${baseWhy}` : ''}`,
+      };
+    }
     const hit = cid ? groundedById.get(cid) : undefined;
     if (hit && hit.four_layer_ok === true) {
       const baseWhy = String(it.why || '').trim();
@@ -2771,8 +2829,409 @@ export interface SendBackGroundCandidate {
 
 export interface SendBackGroundResult {
   groundedById: Map<string, { four_layer_ok: boolean; right: string; why: string }>;
+  vetoedById: Map<string, string>;
   logs: EnforcerLogEntry[];
   costs: CallCostEntry[];
+}
+
+export interface ErgoOversightItem {
+  id: string;
+  seat: string;
+  rule: string;
+  flagged_line: string;
+  right: string;
+  why: string;
+}
+
+export interface ErgoOversightResult {
+  approvedIds: Set<string>;
+  vetoedById: Map<string, string>;
+  logs: EnforcerLogEntry[];
+  costs: CallCostEntry[];
+  oversightSeat: string | null;
+}
+
+/**
+ * Wave AJ (`W-AJ-6`): resolves the Second-Enforcer Oversight seat (`cp.seats.enforcer2`,
+ * Amazon Ergo 1.0 in live roster), ensuring it is distinct from any seated active judge AND
+ * distinct from `primarySeatUsed` (if primary failed over onto `enforcer2`, selects the next
+ * distinct seat in `resolveEnforcerFailoverChain`). Returns `null` when `enforcer2` is not
+ * configured (clean legacy fallback).
+ */
+export function resolveOversightEnforcerSeat(
+  cp: DebateCheckpoint,
+  primarySeatUsed?: string | null,
+): ModelSeatConfig | null {
+  const enf2 = cp.seats?.enforcer2 || null;
+  if (!enf2 || !enf2.api_model) return null;
+  const seatedJudgeSeats = new Set<string>([
+    ...((cp.seats?.judges || []).map(j => j.seat)),
+    ...((cp.panel_judgments || []).filter(j => !j.removed).map(j => j.seat)),
+  ]);
+  const primaryNorm = String(primarySeatUsed || cp.seats?.enforcer?.seat || '').trim();
+  if (!seatedJudgeSeats.has(enf2.seat) && enf2.seat !== primaryNorm) {
+    return enf2;
+  }
+  const chain = resolveEnforcerFailoverChain(cp);
+  const alt = chain.find(s => s.seat !== primaryNorm && !seatedJudgeSeats.has(s.seat) && Boolean(s.api_model));
+  return alt || null;
+}
+
+/**
+ * Wave AJ (`W-AJ-6`): parses single-line `OVERSIGHT: <id> -- APPROVE|VETO -- <four-layer why>`
+ * replies (also tolerating `ENFORCER:` prefix if echoed by the oversight model).
+ */
+export function parseErgoOversightReplies(
+  text: string,
+  expectedIds: readonly string[],
+): Map<string, { decision: 'APPROVE' | 'VETO'; why: string; raw_line: string }> {
+  const allowed = new Set(expectedIds.map(id => id.toUpperCase()));
+  const out = new Map<string, { decision: 'APPROVE' | 'VETO'; why: string; raw_line: string }>();
+  const lineRe =
+    /^\s*(?:[*_`>\-\u2022]+\s*)*(?:OVERSIGHT|ENFORCER)\s*:\s*(O\d+(?:\.\d+)?)\s*(?:--|\u2014|\u2013|\||:)\s*(APPROVE|VETO)\b(?:\s*(?:--|\u2014|\u2013|\||:)\s*(.*))?$/i;
+  for (const rawLine of String(text || '').split(/\r?\n/)) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const m = trimmed.match(lineRe);
+    if (!m) continue;
+    const idKey = m[1].toUpperCase();
+    if (!allowed.has(idKey)) continue;
+    const decision = m[2].toUpperCase() as 'APPROVE' | 'VETO';
+    const why = String(m[3] || '').trim();
+    out.set(idKey, { decision, why, raw_line: trimmed });
+  }
+  return out;
+}
+
+/**
+ * Wave AJ (`W-AJ-6` -- Amazon Ergo 1.0 Second-Enforcer Oversight Gate `E-ERGO-OVERSIGHT`):
+ * Reviews EVERY Primary Enforcer `DISAGREE` override & send-back in a single batched warm-cache
+ * call to `enforcer2` (`ergo`) using strictly neutral `buildEnforcerSystemPrefix(cp.rounds)`
+ * (ZERO corpus, ZERO Sight, ZERO drift-guard strings -- Rulings 382/383).
+ *
+ * Checks:
+ *  1. Primary Enforcer's `[L4]` inference follows logically from `[L1]-[L3]` + DEBATE ROUNDS;
+ *  2. Zero imported outside theological harmonization, training defaults, or self-contradiction;
+ *  3. Primary Enforcer's own `[L3]` <= 6 verses and `[L4]` <= 130 characters.
+ *
+ * Real live gate:
+ *  - `VETO` (validated via `checkEnforcerFourLayerSubstance`, with at most 1 warm-cache mechanical
+ *    format retry `E-ERGO-OVERSIGHT-RETRY` if Ergo's own reply fails `E-4L`/`>130c`): caller MUST
+ *    BLOCK / STRIP the primary override BEFORE any cure/send-back prompt reaches the judge.
+ *  - `APPROVE`: primary override proceeds to the judge.
+ */
+export async function runErgoOversightGate(
+  cp: DebateCheckpoint,
+  items: ErgoOversightItem[],
+  transports: OrchestratorTransports | undefined,
+  seatRole: 'panel' | 'alternate',
+  stageLabel: string,
+  opts?: {
+    primarySeatUsed?: string | null;
+    kjvMap?: Map<string, string> | null;
+  },
+): Promise<ErgoOversightResult> {
+  const approvedIds = new Set<string>(items.map(it => it.id));
+  const vetoedById = new Map<string, string>();
+  const logs: EnforcerLogEntry[] = [];
+  const costs: CallCostEntry[] = [];
+  if (items.length === 0) {
+    return { approvedIds, vetoedById, logs, costs, oversightSeat: null };
+  }
+
+  const nowIso = new Date().toISOString();
+  const oversightSeat = resolveOversightEnforcerSeat(cp, opts?.primarySeatUsed);
+  if (!transports || !oversightSeat) {
+    logs.push({
+      run_token: cp.run_token,
+      seat: items[0].seat,
+      seat_role: seatRole,
+      kind: 'enforcer_check',
+      rule: 'E-ERGO-OVERSIGHT',
+      item: items.map(i => i.id).join(',').slice(0, 200),
+      cure_status: 'RECORD-ONLY',
+      cure_reason: `OVERSIGHT SKIPPED (${stageLabel}): ${!oversightSeat ? 'enforcer2 not configured' : 'no transport'} (passed=${items.length}/${items.length})`,
+      at: nowIso,
+    });
+    return { approvedIds, vetoedById, logs, costs, oversightSeat: null };
+  }
+
+  const roundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+  const promptRows = items.map((it, idx) => ({
+    promptId: `O${idx + 1}.1`,
+    item: it,
+  }));
+  const expectedIds = promptRows.map(r => r.promptId);
+
+  const itemsText = promptRows
+    .map(({ promptId, item }) => {
+      const rightClause = item.right ? ` -- RIGHT: ${item.right}` : '';
+      return (
+        `ITEM ${promptId.split('.')[0]} (${item.rule}; seat ${item.seat}):\n` +
+        `REPLY LINE DUE FOR THIS ITEM: ${promptId}\n` +
+        `FLAGGED JUDGE LINE: ${item.flagged_line}\n` +
+        `PRIMARY ENFORCER OVERRIDE: DISAGREE${rightClause} -- ${item.why}`
+      );
+    })
+    .join('\n\n');
+
+  const userPrompt =
+    'SECOND-ENFORCER OVERSIGHT GATE (E-ERGO-OVERSIGHT): A Primary Enforcer issued DISAGREE override(s) below. ' +
+    'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and theological harmonization). ' +
+    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
+    'A tension between two texts is not harmonized; it is held -- never harmonize away [L1] or [L2], and never push a judge to reconcile or soften a literal [L1]/[L2] tension via outside theological harmonization.\n' +
+    'For EACH item, verify ALL THREE checks:\n' +
+    '1. Does the Primary Enforcer [L4] inference follow logically from its cited [L1]-[L3] verses and the exact DEBATE ROUNDS record without misrepresenting the judge or debaters?\n' +
+    '2. Is the Primary Enforcer override free of imported outside theological harmonization, training-knowledge defaults, or self-contradiction?\n' +
+    '3. Do the Primary Enforcer layers satisfy [L3] <= 6 distinct verses and [L4] <= 130 characters?\n\n' +
+    'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
+    '- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp verification sentence <= 130 characters MAX>\n' +
+    '- If the Primary Enforcer override fails ANY check (imported harmonization, unsupported [L4], self-contradiction, or cap failure): OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp justification <= 130 characters MAX explaining why the primary override fails>\n\n' +
+    itemsText;
+
+  const messages = injectEnforcerPostureTurns(
+    [
+      { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+      { role: 'user', content: userPrompt },
+    ],
+    cp.enforcer_posture_exchanges?.[oversightSeat.seat],
+  );
+
+  const routed = routeBatchRestItem({
+    fam: oversightSeat.fam,
+    model: oversightSeat.api_model,
+    run_token: cp.run_token,
+    cache_suffix: `ergo_oversight:${oversightSeat.seat}`,
+    body: { model: oversightSeat.api_model, messages },
+  });
+
+  const ovStage = `${stageLabel}_OVERSIGHT`;
+  let replyText = '';
+  try {
+    const ovT0 = Date.now();
+    const res = await transports.llm.call({
+      stage: ovStage,
+      seat: oversightSeat.seat,
+      fam: oversightSeat.fam,
+      model: oversightSeat.api_model,
+      max_tokens: seatMaxTokens(oversightSeat),
+      temperature: 0,
+      timeout_ms: PANEL_CALL_TIMEOUT_MS,
+      cache_key: routed.cache_key,
+      conv_id: routed.cache_key,
+      messages,
+    });
+    costs.push(toCallCostEntry(ovStage, oversightSeat.seat, oversightSeat.api_model, res));
+    replyText = String(res.text || '');
+    logSlotProgress(ovStage, oversightSeat.seat, 'ergo_oversight', Date.now() - ovT0, true, `items=${items.length}`);
+  } catch (err) {
+    collectPartialCosts(err, costs);
+    const errMsg = err instanceof Error ? err.message : String(err);
+    logSlotProgress(ovStage, oversightSeat.seat, 'ergo_oversight_err', 0, false, errMsg.slice(0, 120));
+    logs.push({
+      run_token: cp.run_token,
+      seat: items[0].seat,
+      seat_role: seatRole,
+      kind: 'enforcer_check',
+      rule: 'E-ERGO-OVERSIGHT',
+      item: items.map(i => i.id).join(',').slice(0, 200),
+      reply_error: errMsg.slice(0, 500),
+      cure_status: 'RECORD-ONLY',
+      cure_reason: `OVERSIGHT FALLBACK (${stageLabel}, seat=${oversightSeat.seat}): transport error (${errMsg.slice(0, 160)}); primary grounded items preserved`,
+      at: nowIso,
+    });
+    return { approvedIds, vetoedById, logs, costs, oversightSeat: oversightSeat.seat };
+  }
+
+  const baseKjv =
+    opts?.kjvMap instanceof Map
+      ? opts.kjvMap
+      : buildAuditOptsForCheckpoint(cp).kjvMap instanceof Map
+        ? (buildAuditOptsForCheckpoint(cp).kjvMap as Map<string, string>)
+        : new Map<string, string>();
+  let ovKjvMap = await populateMissingEnforcerKjvMap(baseKjv, replyText, transports);
+
+  const parsedMap = parseErgoOversightReplies(replyText, expectedIds);
+  const checks = new Map<string, ReturnType<typeof checkEnforcerFourLayerSubstance>>();
+  const retryTargets: Array<{ promptId: string; item: ErgoOversightItem; reason: string }> = [];
+
+  for (const { promptId, item } of promptRows) {
+    const key = promptId.toUpperCase();
+    const hit = parsedMap.get(key);
+    if (!hit) {
+      retryTargets.push({ promptId, item, reason: 'missing OVERSIGHT reply line for this ID' });
+      continue;
+    }
+    const chk = checkEnforcerFourLayerSubstance(
+      hit.why,
+      'E-ERGO-OVERSIGHT',
+      roundsText,
+      ovKjvMap,
+      { verdict: hit.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: item.flagged_line },
+    );
+    checks.set(key, chk);
+    if (!chk.ok) {
+      retryTargets.push({ promptId, item, reason: chk.reason });
+    }
+  }
+
+  // At most 1 single batched warm-cache mechanical format retry if Ergo's own reply failed E-4L / >130c or omitted an ID.
+  if (retryTargets.length > 0) {
+    const retryLines = retryTargets.map(r => `- ${r.promptId} (${r.item.rule}): ${r.reason}`).join('\n');
+    const retryUserPrompt =
+      'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Your previous OVERSIGHT reply had deterministic four-layer/cap error(s) or omission(s) on ONLY the item(s) below. ' +
+      'Keep your own APPROVE/VETO decision unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n' +
+      retryLines;
+    const retryMsgs = [
+      ...messages,
+      { role: 'assistant', content: replyText },
+      { role: 'user', content: retryUserPrompt },
+    ];
+    try {
+      const retryStage = `${ovStage}_RETRY`;
+      const retryRes = await transports.llm.call({
+        stage: retryStage,
+        seat: oversightSeat.seat,
+        fam: oversightSeat.fam,
+        model: oversightSeat.api_model,
+        max_tokens: seatMaxTokens(oversightSeat),
+        temperature: 0,
+        timeout_ms: PANEL_CALL_TIMEOUT_MS,
+        cache_key: routed.cache_key,
+        conv_id: routed.cache_key,
+        messages: retryMsgs,
+      });
+      costs.push(toCallCostEntry(retryStage, oversightSeat.seat, oversightSeat.api_model, retryRes));
+      const retryText = String(retryRes.text || '');
+      let recovered = 0;
+      if (retryText.trim()) {
+        ovKjvMap = await populateMissingEnforcerKjvMap(ovKjvMap, retryText, transports);
+        const retryParsed = parseErgoOversightReplies(
+          retryText,
+          retryTargets.map(r => r.promptId),
+        );
+        for (const t of retryTargets) {
+          const key = t.promptId.toUpperCase();
+          const rh = retryParsed.get(key);
+          if (!rh) continue;
+          const rChk = checkEnforcerFourLayerSubstance(
+            rh.why,
+            'E-ERGO-OVERSIGHT',
+            roundsText,
+            ovKjvMap,
+            { verdict: rh.decision === 'VETO' ? 'DISAGREE' : 'AGREE', flaggedLine: t.item.flagged_line },
+          );
+          if (rChk.ok) {
+            parsedMap.set(key, rh);
+            checks.set(key, rChk);
+            recovered++;
+          }
+        }
+      }
+      logs.push({
+        run_token: cp.run_token,
+        seat: retryTargets[0].item.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: 'E-ERGO-OVERSIGHT-RETRY',
+        item: retryTargets.map(t => t.promptId).join(','),
+        prompt_sent: retryUserPrompt,
+        full_reply: retryText,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `ERGO OVERSIGHT FORMAT RETRY (${stageLabel}, seat=${oversightSeat.seat}): attempted=${retryTargets.length} recovered=${recovered}`,
+        at: nowIso,
+      });
+    } catch (err) {
+      collectPartialCosts(err, costs);
+    }
+  }
+
+  let vetoedCount = 0;
+  let approvedCount = 0;
+  for (const { promptId, item } of promptRows) {
+    const key = promptId.toUpperCase();
+    const hit = parsedMap.get(key);
+    const chk = checks.get(key);
+    if (hit && hit.decision === 'VETO' && chk?.ok) {
+      vetoedCount++;
+      approvedIds.delete(item.id);
+      vetoedById.set(item.id, hit.why);
+      logs.push({
+        run_token: cp.run_token,
+        seat: item.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: 'E-ERGO-OVERSIGHT',
+        item: item.id,
+        flagged_line: item.flagged_line,
+        response_line: hit.raw_line,
+        cure_status: 'VETO',
+        cure_reason: `ERGO OVERSIGHT VETO (${stageLabel}, seat=${oversightSeat.seat}, rule=${item.rule}): ${hit.why}`,
+        at: nowIso,
+      });
+    } else if (hit && hit.decision === 'VETO' && !chk?.ok) {
+      approvedCount++;
+      logs.push({
+        run_token: cp.run_token,
+        seat: item.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: 'E-ERGO-OVERSIGHT',
+        item: item.id,
+        flagged_line: item.flagged_line,
+        response_line: hit.raw_line,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `ERGO OVERSIGHT VETO HELD (E-4L failed: ${chk?.reason || 'ungrounded'}; primary override preserved): ${hit.why}`,
+        at: nowIso,
+      });
+    } else if (hit && hit.decision === 'APPROVE') {
+      approvedCount++;
+      logs.push({
+        run_token: cp.run_token,
+        seat: item.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: 'E-ERGO-OVERSIGHT',
+        item: item.id,
+        flagged_line: item.flagged_line,
+        response_line: hit.raw_line,
+        cure_status: 'APPROVE',
+        cure_reason: `ERGO OVERSIGHT APPROVE (${stageLabel}, seat=${oversightSeat.seat}, rule=${item.rule}): ${hit.why}`,
+        at: nowIso,
+      });
+    } else {
+      approvedCount++;
+      logs.push({
+        run_token: cp.run_token,
+        seat: item.seat,
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: 'E-ERGO-OVERSIGHT',
+        item: item.id,
+        flagged_line: item.flagged_line,
+        response_line: null,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `ERGO OVERSIGHT OMITTED (${stageLabel}, seat=${oversightSeat.seat}, rule=${item.rule}): no reply for ${promptId}; primary grounded override preserved`,
+        at: nowIso,
+      });
+    }
+  }
+
+  logs.push({
+    run_token: cp.run_token,
+    seat: items[0].seat,
+    seat_role: seatRole,
+    kind: 'enforcer_check',
+    rule: 'E-ERGO-OVERSIGHT',
+    item: `${stageLabel}_SUMMARY`,
+    prompt_sent: userPrompt,
+    full_reply: replyText,
+    cure_status: 'RECORD-ONLY',
+    cure_reason: `ERGO OVERSIGHT SUMMARY (${stageLabel}, seat=${oversightSeat.seat}): reviewed=${items.length} approved=${approvedCount} vetoed=${vetoedCount}`,
+    at: nowIso,
+  });
+
+  return { approvedIds, vetoedById, logs, costs, oversightSeat: oversightSeat.seat };
 }
 
 /**
@@ -2794,10 +3253,11 @@ export async function groundSendBackCandidatesWithEnforcer(
   stageLabel: string,
 ): Promise<SendBackGroundResult> {
   const groundedById = new Map<string, { four_layer_ok: boolean; right: string; why: string }>();
+  const vetoedById = new Map<string, string>();
   const logs: EnforcerLogEntry[] = [];
   const costs: CallCostEntry[] = [];
   if (candidates.length === 0) {
-    return { groundedById, logs, costs };
+    return { groundedById, vetoedById, logs, costs };
   }
 
   const nowIso = new Date().toISOString();
@@ -2820,7 +3280,7 @@ export async function groundSendBackCandidatesWithEnforcer(
         at: nowIso,
       });
     }
-    return { groundedById, logs, costs };
+    return { groundedById, vetoedById, logs, costs };
   }
 
   // Assign canonical RX_ENF-parseable prompt IDs (`S1.1..Sn.1`) mapped 1:1 back to `c.id`.
@@ -2845,10 +3305,12 @@ export async function groundSendBackCandidatesWithEnforcer(
 
   const userPrompt =
     'CODE/GATE CANDIDATE FOUR-LAYER GROUNDING: A deterministic detector flagged each judge line below as a candidate for send-back. ' +
-    'No send-back or Gate item may be sent to a judge without genuine four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above.\n' +
+    'No send-back or Gate item may be sent to a judge without genuine four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above. ' +
+    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
+    'A tension between two texts is not harmonized; it is held -- never harmonize away [L1] or [L2], and never push a judge to reconcile or soften a literal [L1]/[L2] tension via outside theological harmonization.\n' +
     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
     '- If the four layers from the record back sending this line back: ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp position/inference sentence on [L1], <= 130 characters MAX, supported by the lower layers below it, never restating the evidentiary bar>\n' +
-    '- If the four layers from the record do NOT back sending this line back: ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence <= 130 characters MAX>\n\n' +
+    '- If the four layers from the record do NOT back sending this line back: ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence <= 130 characters MAX>\n\n' +
     itemsText;
 
   const messages = [
@@ -2857,6 +3319,7 @@ export async function groundSendBackCandidatesWithEnforcer(
   ];
 
   let replyText = '';
+  let primarySeatUsed: string = primaryEnf.seat;
   try {
     const called = await callEnforcerWithFailover(
       cp,
@@ -2868,6 +3331,7 @@ export async function groundSendBackCandidatesWithEnforcer(
     );
     for (const cost of called.costs) costs.push(cost);
     replyText = called.res.text;
+    primarySeatUsed = called.seat.seat;
   } catch (err) {
     collectPartialCosts(err, costs);
     const errMsg = err instanceof Error ? err.message : String(err);
@@ -2886,7 +3350,7 @@ export async function groundSendBackCandidatesWithEnforcer(
         at: nowIso,
       });
     }
-    return { groundedById, logs, costs };
+    return { groundedById, vetoedById, logs, costs };
   }
 
   const baseAuditKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
@@ -3060,7 +3524,47 @@ export async function groundSendBackCandidatesWithEnforcer(
     });
   }
 
-  return { groundedById, logs, costs };
+  // Wave AJ (`W-AJ-6`): Second-Enforcer Oversight Gate (`E-ERGO-OVERSIGHT`) reviews EVERY
+  // Primary Enforcer `DISAGREE` before returning; any Ergo `VETO` strips the item so it NEVER
+  // reaches the judge cure/send-back/gate prompt.
+  if (groundedById.size > 0) {
+    const candById = new Map(candidates.map(c => [c.id, c]));
+    const ovItems: ErgoOversightItem[] = [];
+    for (const [id, g] of groundedById.entries()) {
+      const c = candById.get(id);
+      if (!c) continue;
+      ovItems.push({
+        id,
+        seat: c.seat,
+        rule: c.rule,
+        flagged_line: c.flagged_line,
+        right: g.right,
+        why: g.why,
+      });
+    }
+    if (ovItems.length > 0) {
+      const ovRes = await runErgoOversightGate(cp, ovItems, transports, seatRole, stageLabel, {
+        primarySeatUsed,
+        kjvMap: effectiveKjvMap,
+      });
+      for (const l of ovRes.logs) logs.push(l);
+      for (const c of ovRes.costs) costs.push(c);
+      for (const [vid, vReason] of ovRes.vetoedById.entries()) {
+        groundedById.delete(vid);
+        vetoedById.set(vid, vReason);
+        // Wave AJ v2 (`DEF-WAJ-3`): downgrade vetoed primary `DISAGREE` log row to `HELD`
+        // (matching `ks3Logs` & `jeRows`) so Postgres never records an overturned override as active `DISAGREE`.
+        for (const lr of logs) {
+          if (lr.kind === 'enforcer_check' && lr.item === vid && lr.cure_status === 'DISAGREE') {
+            lr.cure_status = 'HELD';
+            lr.cure_reason = `ENFORCER VETOED (E-ERGO-OVERSIGHT): ${vReason} -- ${String(lr.cure_reason || '')}`;
+          }
+        }
+      }
+    }
+  }
+
+  return { groundedById, vetoedById, logs, costs };
 }
 
 /**
@@ -3115,6 +3619,9 @@ async function runJudgeEnforcerForSeats(
     line: e.safeFlag || e.safeResp,
   }));
   let ks3Reply: string | null = null;
+  let ks3PrimarySeatUsed: string | null = enf?.seat || null;
+  const ks3Stage = stagePrefix === 'PANEL' ? 'ENFORCERS' : `${stagePrefix}_KS3_ENFORCER`;
+  let ks3MsgsSent: Array<{ role: string; content: string }> | null = null;
   if (ks3Entries.length > 0 && transports && enf) {
     const itemsText = ks3Entries
       .map((e, idx) => {
@@ -3125,7 +3632,7 @@ async function runJudgeEnforcerForSeats(
       })
       .join('\n\n');
     const msgs = buildEnforcerFollowupMessages(itemsText);
-    const ks3Stage = stagePrefix === 'PANEL' ? 'ENFORCERS' : `${stagePrefix}_KS3_ENFORCER`;
+    ks3MsgsSent = msgs;
     let called: Awaited<ReturnType<typeof callEnforcerWithFailover>>;
     try {
       called = await callEnforcerWithFailover(cp, transports, ks3Stage, 'enforcer', msgs);
@@ -3134,12 +3641,13 @@ async function runJudgeEnforcerForSeats(
       throw attachPartialCosts(err, newCosts);
     }
     ks3Reply = called.res.text;
+    ks3PrimarySeatUsed = called.seat.seat;
     for (const c of called.costs) newCosts.push(c);
   }
   const baseAuditKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
   let auditKjvMap: Map<string, string> =
     baseAuditKjv instanceof Map ? baseAuditKjv : new Map<string, string>();
-  const ks3KjvMap = ks3Reply
+  let ks3KjvMap = ks3Reply
     ? await populateMissingEnforcerKjvMap(auditKjvMap, ks3Reply, transports)
     : auditKjvMap;
   // P1-S3-3: pass skipDeterministicScans:true on ks3Audit so scanPkgUnaLines does NOT run twice!
@@ -3147,7 +3655,112 @@ async function runJudgeEnforcerForSeats(
     skipDeterministicScans: true,
     kjvMap: ks3KjvMap,
   });
-  for (const l of ks3Audit.logs) newLogs.push(l);
+  let ks3Logs = [...ks3Audit.logs];
+  let ks3Disagreements = [...ks3Audit.disagreements];
+
+  // Wave AJ (`W-AJ-8`): WALL-15609 F1 single batched warm-cache mechanical format retry for K-S3
+  // rows HELD on `E-4L` / `>130c` / `>6` verses.
+  const ks3ExpectedById = new Map(ks3Expected.map(e => [e.id, e]));
+  const ks3HeldTargets = ks3Logs.filter(
+    r => r.item && ks3ExpectedById.has(r.item) && r.cure_status === 'HELD' && /^ENFORCER HELD \(E-4L\b/i.test(String(r.cure_reason || '')),
+  );
+  if (ks3HeldTargets.length > 0 && transports && enf && ks3MsgsSent && ks3Reply) {
+    const retryExpected = ks3HeldTargets.map(r => ks3ExpectedById.get(r.item!)!).filter(Boolean);
+    const retryPrompt =
+      'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1 / K-S3): Fix ONLY the four-layer/cap error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses MAX, [L4] <= 130 characters MAX substantive sentence on [L1]) while keeping your AGREE/DISAGREE ruling unchanged:\n\n' +
+      ks3HeldTargets.map(r => `- ${r.item} (${r.rule}): ${String(r.cure_reason || '')}`).join('\n');
+    try {
+      const ks3RetryCall = await callEnforcerWithFailover(
+        cp,
+        transports,
+        `${ks3Stage}_FORMAT_RETRY`,
+        'enforcer',
+        [...ks3MsgsSent, { role: 'assistant', content: ks3Reply }, { role: 'user', content: retryPrompt }],
+        { temperature: 0 },
+      );
+      for (const c of ks3RetryCall.costs) newCosts.push(c);
+      const ks3RetryText = String(ks3RetryCall.res.text || '');
+      let ks3Recovered = 0;
+      if (ks3RetryText.trim()) {
+        ks3KjvMap = await populateMissingEnforcerKjvMap(ks3KjvMap, ks3RetryText, transports);
+        const ks3RetryAudit = runEnforcerAudit(activeSeats, retryExpected, ks3RetryText, cp.run_token, seatRole, roundsText, {
+          skipDeterministicScans: true,
+          kjvMap: ks3KjvMap,
+        });
+        const recByItem = new Map<string, EnforcerLogEntry>();
+        for (const lr of ks3RetryAudit.logs) {
+          if (lr.item && lr.cure_status !== 'HELD' && lr.cure_status !== 'UNACKNOWLEDGED') {
+            recByItem.set(lr.item, lr);
+          }
+        }
+        if (recByItem.size > 0) {
+          ks3Logs = ks3Logs.map(r => (r.item && recByItem.has(r.item) && r.cure_status === 'HELD' ? recByItem.get(r.item)! : r));
+          ks3Recovered = recByItem.size;
+        }
+        const seenKs3D = new Set(ks3Disagreements.map(d => `${d.seat}|${d.id}`));
+        for (const d of ks3RetryAudit.disagreements) {
+          const dk = `${d.seat}|${d.id}`;
+          if (!seenKs3D.has(dk)) {
+            seenKs3D.add(dk);
+            ks3Disagreements.push(d);
+          }
+        }
+      }
+      ks3Logs.push({
+        run_token: cp.run_token,
+        seat: retryExpected[0]?.seat || 'enforcer',
+        seat_role: seatRole,
+        kind: 'enforcer_check',
+        rule: 'E-KS3-FORMAT-RETRY',
+        item: retryExpected.map(e => e.id).join(',').slice(0, 200),
+        prompt_sent: retryPrompt,
+        full_reply: ks3RetryText,
+        cure_status: 'RECORD-ONLY',
+        cure_reason: `ENFORCER FORMAT RETRY (${ks3Stage}): attempted=${ks3HeldTargets.length} recovered=${ks3Recovered}`,
+        at: new Date().toISOString(),
+      });
+    } catch (err) {
+      collectPartialCosts(err, newCosts);
+    }
+  }
+
+  // Wave AJ (`W-AJ-6`/`W-AJ-8`): route live K-S3 follow-up `DISAGREE`s through `runErgoOversightGate`
+  // so Amazon Ergo 1.0 oversees 100% of Primary Enforcer overrides.
+  const ks3LiveDisagrees = ks3Disagreements.filter(d => d.four_layer_ok === true);
+  if (ks3LiveDisagrees.length > 0 && transports) {
+    const ks3OvRes = await runErgoOversightGate(
+      cp,
+      ks3LiveDisagrees.map(d => ({
+        id: `${d.seat}|${d.id}`,
+        seat: d.seat,
+        rule: d.rule,
+        flagged_line: d.flagged_line,
+        right: d.right || '',
+        why: d.reason,
+      })),
+      transports,
+      seatRole,
+      ks3Stage,
+      { primarySeatUsed: ks3PrimarySeatUsed, kjvMap: ks3KjvMap },
+    );
+    for (const c of ks3OvRes.costs) newCosts.push(c);
+    if (ks3OvRes.vetoedById.size > 0) {
+      ks3Disagreements = ks3Disagreements.filter(d => !ks3OvRes.vetoedById.has(`${d.seat}|${d.id}`));
+      ks3Logs = ks3Logs.map(r => {
+        const vReason = ks3OvRes.vetoedById.get(`${r.seat}|${r.item}`);
+        if (vReason && r.cure_status === 'DISAGREE') {
+          return {
+            ...r,
+            cure_status: 'HELD',
+            cure_reason: `ENFORCER VETOED (E-ERGO-OVERSIGHT): ${vReason}`,
+          };
+        }
+        return r;
+      });
+    }
+    for (const l of ks3OvRes.logs) ks3Logs.push(l);
+  }
+  for (const l of ks3Logs) newLogs.push(l);
 
   // 2. Core Substantive Judge Enforcer (batch primer #0 + parallel rest + split retry + pkgES2 resend + ASK 608 failover)
   //    + ALWAYS run deterministic Send-Back scans (`E-LAY`/`E-OOR`/`E-CHAIN`/`E-HOLD-UNA`/`E-REVCLOSE`) even when `jeItems.length === 0` (P1-S3-3)!
@@ -3237,6 +3850,7 @@ async function runJudgeEnforcerForSeats(
       };
     });
 
+    let primaryEnfSeatUsed: string = enf.seat;
     const callBatch = async (b: EnforcerBuildBatch, batchIdx: number) => {
       const msgs = b.body?.messages || [];
       const bT0 = Date.now();
@@ -3253,6 +3867,7 @@ async function runJudgeEnforcerForSeats(
         collectPartialCosts(err, newCosts);
         throw attachPartialCosts(err, newCosts);
       }
+      if (batchIdx === 0) primaryEnfSeatUsed = called.seat.seat;
       logSlotProgress(enfStage, called.seat.seat, batchIdx === 0 ? 'enforcer_primer' : 'enforcer_rest', Date.now() - bT0, true, `items=${b.ids?.length || 0}`);
       for (const c of called.costs) newCosts.push(c);
       return called.res;
@@ -3364,6 +3979,136 @@ async function runJudgeEnforcerForSeats(
       }
     }
 
+    // Wave AJ (`W-AJ-4b`): single batched warm-cache mechanical format retry (`E-ENF-FORMAT-RETRY`)
+    // for any Primary Enforcer `E-ANS`/`E-RES`/`E-COL`/`E-PREM`/`E-KEY`/`E-HOLD` row HELD solely on
+    // `E-4L` / `>130c` `[L4]` / `>6` `[L3]` validation (fixes Run 31's 8 unretried 131-135c holds).
+    const jeItemById = new Map(jeItems.map(it => [it.id, it]));
+    const latestRowByItem = new Map<string, EnforcerLogEntry>();
+    for (const r of jeRows) {
+      if (r.item && jeItemById.has(r.item)) {
+        latestRowByItem.set(r.item, r);
+      }
+    }
+    const e4lHeldTargets: Array<{ item: (typeof jeItems)[number]; row: EnforcerLogEntry }> = [];
+    for (const [itemId, row] of latestRowByItem.entries()) {
+      if (
+        row.cure_status === 'HELD' &&
+        /^ENFORCER HELD \(E-4L\b/i.test(String(row.cure_reason || ''))
+      ) {
+        const it = jeItemById.get(itemId);
+        if (it) e4lHeldTargets.push({ item: it, row });
+      }
+    }
+    if (e4lHeldTargets.length > 0) {
+      const fmtItems = e4lHeldTargets.map(t => t.item);
+      const fmtErrorList = e4lHeldTargets
+        .map(t => {
+          const prevResp = t.row.response_line ? `\nPREVIOUS REPLY: ${t.row.response_line}` : '';
+          return (
+            `ITEM ${t.item.id.split('.')[0]} (${t.item.rule}; seat ${t.item.seat}):\n` +
+            `REPLY LINE DUE FOR THIS ITEM: ${t.item.id}\n` +
+            `FLAGGED JUDGE LINE: ${t.item.line}${prevResp}\n` +
+            `VALIDATOR ERROR: ${String(t.row.cure_reason || '')}`
+          );
+        })
+        .join('\n\n');
+      const fmtPointsAtIssue = collectBatchPointsAtIssue(fmtItems);
+      const fmtRetryUser =
+        'MECHANICAL ENFORCER FORMAT RETRY (E-ENF-FORMAT-RETRY): Your previous ENFORCER reply had deterministic four-layer/cap error(s) on ONLY the item(s) below. ' +
+        'Keep your own substantive ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONE ENFORCER: <id> line per listed ID:\n\n' +
+        (fmtPointsAtIssue ? `POINTS AT ISSUE:\n${fmtPointsAtIssue}\n\n` : '') +
+        fmtErrorList;
+      const fmtRetryMsgs = [
+        { role: 'system', content: buildEnforcerSystemPrefix(cp.rounds) },
+        { role: 'user', content: fmtRetryUser },
+      ];
+      try {
+        const fmtCall = await callEnforcerWithFailover(
+          cp,
+          transports,
+          `${enfStage}_FORMAT_RETRY`,
+          'judge_enforcer',
+          fmtRetryMsgs,
+          { temperature: 0 },
+        );
+        for (const c of fmtCall.costs) newCosts.push(c);
+        const fmtReplyText = String(fmtCall.res.text || '');
+        let fmtRecovered = 0;
+        if (fmtReplyText.trim()) {
+          retryBuiltBatches.push({
+            ids: fmtItems.map(it => ({
+              id: it.id,
+              seat: it.seat,
+              rule: it.rule,
+              grade: it.grade,
+              flagged_line: it.line,
+              item: it.id,
+            })),
+            body: {
+              model: fmtCall.seat.api_model,
+              max_tokens: seatMaxTokens(fmtCall.seat),
+              messages: fmtRetryMsgs,
+            },
+            model: fmtCall.seat.api_model,
+            run_token: cp.run_token,
+          });
+          retryEnvelopes.push({
+            choices: [{ message: { content: fmtReplyText }, finish_reason: fmtCall.res.finish_reason || 'stop' }],
+          });
+          auditKjvMap = await populateMissingEnforcerKjvMap(auditKjvMap, fmtReplyText, transports);
+          const fmtAudit = runEnforcerAudit(activeSeats, fmtItems, fmtReplyText, cp.run_token, seatRole, roundsText, {
+            kjvMap: auditKjvMap,
+            skipDeterministicScans: true,
+            skipKs3Followup: true,
+          });
+          const recoveredRowsByItem = new Map<string, EnforcerLogEntry>();
+          for (const fr of fmtAudit.logs) {
+            if (!fr.item || fr.item === 'ENFORCER_FOLLOWUP') continue;
+            if (fr.cure_status !== 'HELD' && fr.cure_status !== 'UNACKNOWLEDGED') {
+              recoveredRowsByItem.set(fr.item, fr);
+            }
+          }
+          if (recoveredRowsByItem.size > 0) {
+            jeRows = jeRows.map(r => {
+              if (
+                r.item &&
+                recoveredRowsByItem.has(r.item) &&
+                r.cure_status === 'HELD' &&
+                /^ENFORCER HELD \(E-4L\b/i.test(String(r.cure_reason || ''))
+              ) {
+                return recoveredRowsByItem.get(r.item)!;
+              }
+              return r;
+            });
+            fmtRecovered = recoveredRowsByItem.size;
+          }
+          const existingDisagreeKeys = new Set(jeAudit.disagreements.map(d => `${d.seat}|${d.id}`));
+          for (const d of fmtAudit.disagreements) {
+            const dk = `${d.seat}|${d.id}`;
+            if (!existingDisagreeKeys.has(dk)) {
+              existingDisagreeKeys.add(dk);
+              jeAudit.disagreements.push(d);
+            }
+          }
+        }
+        jeRows.push({
+          run_token: cp.run_token,
+          seat: e4lHeldTargets[0].item.seat,
+          seat_role: seatRole,
+          kind: 'enforcer_check',
+          rule: 'E-ENF-FORMAT-RETRY',
+          item: e4lHeldTargets.map(t => t.item.id).join(',').slice(0, 200),
+          prompt_sent: fmtRetryUser,
+          full_reply: fmtReplyText,
+          cure_status: 'RECORD-ONLY',
+          cure_reason: `ENFORCER FORMAT RETRY (${enfStage}): attempted=${e4lHeldTargets.length} recovered=${fmtRecovered}`,
+          at: new Date().toISOString(),
+        });
+      } catch (fmtErr) {
+        logSlotProgress(enfStage, enf.seat, 'format_retry_fail', 0, false, String(fmtErr).slice(0, 120));
+      }
+    }
+
     // Package B 1C second-sample resend (`pkgES2`: `runResendBuild` + `runEs2Adjudicate`) over initial + retry batches!
     const enfEnvelopes = batchResponses.map(r => ({
       choices: [{ message: { content: r.text }, finish_reason: r.finish_reason || 'stop' }],
@@ -3412,8 +4157,49 @@ async function runJudgeEnforcerForSeats(
       }
     }
 
+    // Wave AJ (`W-AJ-6`): Second-Enforcer Oversight Gate (`E-ERGO-OVERSIGHT`) over ALL surviving
+    // live Primary Enforcer `DISAGREE`s (`E-HOLD`/`E-RES`/`E-KEY`/`E-PREM`/`E-COL`/`E-ANS`/`E-TALLY`)
+    // BEFORE `appendDisagreementsToSeatMap`. Any Ergo `VETO` strips the disagreement so it NEVER
+    // reaches the judge send-back prompt! (Code-made candidates with `four_layer_ok !== true` go
+    // through `groundSendBackCandidatesWithEnforcer` below, which runs its own Oversight Gate.)
+    const livePrimaryDisagrees = jeAudit.disagreements.filter(
+      d => d.four_layer_ok === true && !(d.rule === 'E-ANS' && heldByEs2.has(`${d.seat}|${d.id}`)),
+    );
+    let finalDisagreements = jeAudit.disagreements;
+    if (livePrimaryDisagrees.length > 0) {
+      const ovItems: ErgoOversightItem[] = livePrimaryDisagrees.map(d => ({
+        id: `${d.seat}|${d.id}`,
+        seat: d.seat,
+        rule: d.rule,
+        flagged_line: d.flagged_line,
+        right: d.right || '',
+        why: d.reason,
+      }));
+      const ovRes = await runErgoOversightGate(cp, ovItems, transports, seatRole, enfStage, {
+        primarySeatUsed: primaryEnfSeatUsed,
+        kjvMap: auditKjvMap,
+      });
+      for (const c of ovRes.costs) newCosts.push(c);
+      if (ovRes.vetoedById.size > 0) {
+        finalDisagreements = jeAudit.disagreements.filter(d => !ovRes.vetoedById.has(`${d.seat}|${d.id}`));
+        jeRows = jeRows.map(r => {
+          const rk = `${r.seat}|${r.item}`;
+          const vReason = ovRes.vetoedById.get(rk);
+          if (vReason && r.cure_status === 'DISAGREE') {
+            return {
+              ...r,
+              cure_status: 'HELD',
+              cure_reason: `ENFORCER VETOED (E-ERGO-OVERSIGHT): ${vReason}`,
+            };
+          }
+          return r;
+        });
+      }
+      for (const l of ovRes.logs) jeRows.push(l);
+    }
+
     for (const l of jeRows) newLogs.push(l);
-    appendDisagreementsToSeatMap(jeAudit.disagreements, heldByEs2);
+    appendDisagreementsToSeatMap(finalDisagreements, heldByEs2);
   } else if (activeSeats.length > 0) {
     // P1-S3-3: even when `jeItems.length === 0` (or offline without LLM transports), ALWAYS run
     // deterministic Send-Back scans (`E-LAY`, `E-OOR`, `E-CHAIN`, `E-HOLD-UNA`, `E-REVCLOSE`)!
@@ -3767,7 +4553,7 @@ async function runSeatRereadAndGateFromPending(
   // or whenever `sb_finish_reason` indicates truncation (`length`/`max_tokens`).
   const answeredSbCount = pending.sb_items.filter(it => Boolean(parsedSb[it.sid])).length;
   const sbFin = pending.sb_finish_reason ? String(pending.sb_finish_reason) : null;
-  const isTruncFin = Boolean(sbFin && /^(?:length|max_tokens|incomplete)$/i.test(sbFin));
+  const isTruncFin = isTruncatedFinishReason(sbFin);
   if (
     pending.sb_items.length > 0 &&
     (answeredSbCount < pending.sb_items.length || isTruncFin) &&
@@ -4048,6 +4834,51 @@ async function runSeatRereadAndGateFromPending(
         });
       }
     });
+
+    // Wave AJ (`W-AJ-6`/`W-AJ-8`): route live `E-REREAD` `DISAGREE`s through `runErgoOversightGate`
+    // BEFORE they reach the Gate prompt so Ergo oversees 100% of Primary Enforcer overrides!
+    if (extraGateItems.length > 0 && transports) {
+      const rrOvRes = await runErgoOversightGate(
+        cp,
+        extraGateItems.map(g => ({
+          id: g.key,
+          seat: outcome.seat,
+          rule: g.src,
+          flagged_line: g.lines?.[0] || '',
+          right: '',
+          why: g.why,
+        })),
+        transports,
+        seatRole,
+        `${stagePrefix}_REREAD`,
+        { primarySeatUsed: enf?.seat || null, kjvMap: rrKjvMap },
+      );
+      for (const c of rrOvRes.costs) costs.push(c);
+      for (const l of rrOvRes.logs) extraLogs.push(l);
+      if (rrOvRes.vetoedById.size > 0) {
+        for (let ei = extraGateItems.length - 1; ei >= 0; ei--) {
+          const gKey = extraGateItems[ei].key;
+          if (rrOvRes.vetoedById.has(gKey)) {
+            const vReason = rrOvRes.vetoedById.get(gKey) || 'vetoed by Ergo oversight';
+            extraGateItems.splice(ei, 1);
+            // Wave AJ v2 (`DEF-WAJ-3`): downgrade vetoed `E-REREAD` log row from `UNCURED` to `RECORD-ONLY`
+            // so `dedupeEnforcerLogRows` / `openEnf` NEVER persists a false `UNCURED` defect after Gate is skipped.
+            const keyParts = gKey.split('|');
+            const expectedItem = `${keyParts[1] || ''} ${keyParts[2] || 'E-ANS'}`;
+            for (const lr of extraLogs) {
+              if (
+                lr.rule === 'E-REREAD' &&
+                lr.item === expectedItem &&
+                lr.cure_status === 'UNCURED'
+              ) {
+                lr.cure_status = 'RECORD-ONLY';
+                lr.cure_reason = `ENFORCER VETOED (E-ERGO-OVERSIGHT): ${vReason} -- ${String(lr.cure_reason || '')}`;
+              }
+            }
+          }
+        }
+      }
+    }
   }
 
   // First pass: apply Send-Back (hydrating kjvMap on Send-Back reply for adverse CHANGE TO check)
@@ -5349,7 +6180,7 @@ export async function stageAltJudge(
         !updatedEarlyAlt.used &&
         updatedEarlyAlt.seat === seatCfg.seat &&
         updatedEarlyAlt.raw_text.trim() &&
-        String(updatedEarlyAlt.finish_reason || '').toLowerCase() !== 'length' &&
+        !isTruncatedFinishReason(updatedEarlyAlt.finish_reason) &&
         seatForMatches &&
         shaMatches
       ) {
@@ -6293,7 +7124,20 @@ export async function stageJudgeContradiction(
 
   const JCC_FOUR_LAYER_APPENDIX =
     '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
-    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] one crisp position/inference sentence on [L1], <= 130 characters MAX, supported by the lower layers below it (never a multi-sentence paragraph, never restating the evidentiary bar).';
+    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] one crisp position/inference sentence on [L1], <= 130 characters MAX, supported by the lower layers below it (never a multi-sentence paragraph, never restating the evidentiary bar). ' +
+    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
+    'A tension between two texts is not harmonized; it is held -- never harmonize away [L1] or [L2].';
+  const buildJccCopyMessages = (copySpec: (typeof build.copies)[number], targetSeat: ModelSeatConfig) => {
+    const withAppendix = copySpec.messages.map((m, idx) =>
+      idx === copySpec.messages.length - 1 && m.role === 'user'
+        ? { ...m, content: `${m.content}${JCC_FOUR_LAYER_APPENDIX}` }
+        : m,
+    );
+    return injectEnforcerPostureTurns(
+      injectEnforcerFourLayerCoreIntoMessages(withAppendix),
+      cp.enforcer_posture_exchanges?.[targetSeat.seat],
+    );
+  };
   const replies: JudgeContradictionReplyInput[] = await Promise.all(
     build.copies.map(async copySpec => {
       const targetSeat = copySpec.copy === 2 && secondEnf ? secondEnf : primaryEnf!;
@@ -6301,11 +7145,7 @@ export async function stageJudgeContradiction(
         copySpec.copy === 2
           ? `${cp.run_token}:close_enforcer_c2:${targetSeat.seat}`
           : `${cp.run_token}:close_enforcer:${targetSeat.seat}`;
-      const copyMsgs = copySpec.messages.map((m, idx) =>
-        idx === copySpec.messages.length - 1 && m.role === 'user'
-          ? { ...m, content: `${m.content}${JCC_FOUR_LAYER_APPENDIX}` }
-          : m,
-      );
+      const copyMsgs = buildJccCopyMessages(copySpec, targetSeat);
       try {
         const res = await transports.llm.call({
           stage: `JUDGE_CONTRADICTION_COPY_${copySpec.copy}`,
@@ -6332,29 +7172,52 @@ export async function stageJudgeContradiction(
     }),
   );
 
-  // Wave AA (`OP-ENF-ACK`): check each copy for omitted / NO ANSWER / blank-statement candidate IDs;
-  // if any copy left candidate(s) unacknowledged, run 1 bounded targeted retry per copy for those IDs.
-  const findUnackJccIds = (txt: string | null): string[] => {
+  // Wave AA (`OP-ENF-ACK`) + Wave AJ (`W-AJ-8`, `WALL-15609 F1`): check each copy for omitted /
+  // ungrounded candidate IDs AND four-layer/cap failures (`checkEnforcerFourLayerSubstance`);
+  // run 1 bounded targeted warm-cache retry per copy preserving `JCC_FOUR_LAYER_APPENDIX` + posture turns!
+  const jccPreRoundsText = Object.values(cp.rounds || {}).filter(Boolean).join('\n\n');
+  const baseJccPreKjv = buildAuditOptsForCheckpoint(cp).kjvMap;
+  const preJccKjvMap = await populateMissingEnforcerKjvMap(
+    baseJccPreKjv instanceof Map ? baseJccPreKjv : new Map<string, string>(),
+    replies.map(r => r.text || '').join('\n'),
+    transports,
+  );
+  const findJccRetryReasons = (txt: string | null): Array<{ id: string; reason: string }> => {
     if (txt == null) return [];
-    const acked = new Set<string>();
+    const parsedById = new Map<string, { verdict: string; why: string; line: string }>();
     const rx =
       /^[\s>*_-]*CLOSE-CONTRADICTION\s*:\s*\**\s*(X\d+|J\d+|NEW\s*\d*)\s*\**\s*--\s*(DEFENDER|CHALLENGER)\s*--\s*LINK\s*(\d+)\s*--\s*(CONFIRMED|NOT A CONTRADICTION)\s*--\s*EARLIER\s*\[?\s*([CD]R\d)\s*\]?\s*["\u201c](.*?)["\u201d]\s*--\s*CLOSING\s*\[?\s*([CD]R\d)\s*\]?\s*["\u201c](.*?)["\u201d]\s*(?:--\s*(.*?))?[\s*_]*$/i;
     for (const ln of txt.split('\n')) {
       const m = ln.trim().match(rx);
       if (!m) continue;
+      const cid = m[1].replace(/\s+/g, '').toUpperCase();
       const why = String(m[9] || '').trim();
-      if (why.length >= 6 && !/^(?:ok|yes|no|none|n\/a|skip|skipped|blank|no\s+answer|-+)$/i.test(why)) {
-        acked.add(m[1].replace(/\s+/g, '').toUpperCase());
+      parsedById.set(cid, { verdict: m[4].toUpperCase(), why, line: ln.trim() });
+    }
+    const out: Array<{ id: string; reason: string }> = [];
+    for (const c of build.cands) {
+      const cid = c.id.toUpperCase();
+      const hit = parsedById.get(cid);
+      if (!hit || hit.why.length < 6 || /^(?:ok|yes|no|none|n\/a|skip|skipped|blank|no\s+answer|-+)$/i.test(hit.why)) {
+        out.push({ id: cid, reason: 'omitted or blank statement' });
+        continue;
+      }
+      const chk = checkEnforcerFourLayerSubstance(hit.why, 'E-CLOSECON', jccPreRoundsText, preJccKjvMap, {
+        verdict: hit.verdict,
+        flaggedLine: `${c.earlier_q} || ${c.closing_q}`,
+      });
+      if (!chk.ok) {
+        out.push({ id: cid, reason: chk.reason });
       }
     }
-    return build.cands.map(c => c.id.toUpperCase()).filter(id => !acked.has(id));
+    return out;
   };
 
   const finalReplies: JudgeContradictionReplyInput[] = await Promise.all(
     replies.map(async rep => {
       if (rep.error || rep.text == null) return rep;
-      const unackIds = findUnackJccIds(rep.text);
-      if (unackIds.length === 0) return rep;
+      const retryItems = findJccRetryReasons(rep.text);
+      if (retryItems.length === 0) return rep;
       const copySpec = build.copies.find(c => c.copy === rep.copy);
       if (!copySpec) return rep;
       const targetSeat = rep.copy === 2 && secondEnf ? secondEnf : primaryEnf!;
@@ -6362,14 +7225,16 @@ export async function stageJudgeContradiction(
         rep.copy === 2
           ? `${cp.run_token}:close_enforcer_c2:${targetSeat.seat}`
           : `${cp.run_token}:close_enforcer:${targetSeat.seat}`;
+      const baseCopyMsgs = buildJccCopyMessages(copySpec, targetSeat);
       const retryMsgs = [
-        ...copySpec.messages,
+        ...baseCopyMsgs,
         { role: 'assistant' as const, content: rep.text },
         {
           role: 'user' as const,
           content:
-            `MANDATORY ACKNOWLEDGMENT RETRY (OP-ENF-ACK): You omitted or gave an ungrounded/blank statement for candidate ID(s): ${unackIds.join(', ')}. ` +
-            `Explicitly answer EVERY missing candidate ID above with CONFIRMED or NOT A CONTRADICTION plus a grounded one-sentence statement (never NO ANSWER).`,
+            `MANDATORY ACKNOWLEDGMENT / MECHANICAL FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix ONLY the missing or four-layer/cap error(s) below while keeping your substantive CONFIRMED / NOT A CONTRADICTION ruling unchanged. ` +
+            `Answer EVERY listed candidate ID in exact CLOSE-CONTRADICTION four-layer form ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | [L3] <= 6 distinct supporting KJV verses MAX | [L4] <= 130 characters MAX substantive sentence on [L1]; never NO ANSWER):\n\n` +
+            retryItems.map(it => `- ${it.id}: ${it.reason}`).join('\n'),
         },
       ];
       try {
@@ -6388,7 +7253,21 @@ export async function stageJudgeContradiction(
         newCosts.push(
           toCallCostEntry(`JUDGE_CONTRADICTION_COPY_${rep.copy}_RETRY`, targetSeat.seat, targetSeat.api_model, retryRes),
         );
-        return { ...rep, text: `${rep.text}\n${retryRes.text}` };
+        // Replace superseded CLOSE-CONTRADICTION lines for any candidate ID re-answered in retryRes
+        // so retried IDs NEVER emit duplicate `enforcer_log` rows (`CLN-WAC3-1` / `WALL-15609 F1`).
+        const retryLineIdRx = /^[\s>*_-]*CLOSE-CONTRADICTION\s*:\s*\**\s*(X\d+|J\d+|NEW\s*\d*)\s*\**\s*--/i;
+        const retriedIds = new Set<string>();
+        for (const rl of String(retryRes.text || '').split('\n')) {
+          const rm = rl.trim().match(retryLineIdRx);
+          if (rm) retriedIds.add(rm[1].replace(/\s+/g, '').toUpperCase());
+        }
+        const keptOrigLines = String(rep.text || '')
+          .split('\n')
+          .filter(ln => {
+            const om = ln.trim().match(retryLineIdRx);
+            return !om || !retriedIds.has(om[1].replace(/\s+/g, '').toUpperCase());
+          });
+        return { ...rep, text: `${keptOrigLines.join('\n')}\n${retryRes.text}`.trim() };
       } catch {
         return rep;
       }

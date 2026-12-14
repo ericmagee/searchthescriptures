@@ -1226,6 +1226,12 @@ async function main(): Promise<void> {
           finish_reason: 'stop',
         };
       }
+      if (req.stage === 'PANEL_CURING_GROUND_OVERSIGHT') {
+        return {
+          text: `OVERSIGHT: O1.1 -- APPROVE -- ${VALID_FOUR_LAYER_WHY}`,
+          finish_reason: 'stop',
+        };
+      }
       if (req.stage === 'PANEL_CURING') {
         return {
           text: 'Unresponsive reply that leaves D1 vs C1 uncured so FUM triggers.',
@@ -1242,17 +1248,20 @@ async function main(): Promise<void> {
     });
     const afterPanelSend = await stagePanelCuring(cpPanelSend, panelSendTx);
     assert(
-      panelSendCalls.map(c => c.stage).join(',') === 'PANEL_CURING_GROUND,PANEL_CURING,PANEL_CURING_FUM',
-      `Expected PANEL_CURING_GROUND -> PANEL_CURING -> PANEL_CURING_FUM (reusing four_layer_ok on FUM), got ${JSON.stringify(panelSendCalls.map(c => c.stage))}`,
+      panelSendCalls.map(c => c.stage).join(',') ===
+        'PANEL_CURING_GROUND,PANEL_CURING_GROUND_OVERSIGHT,PANEL_CURING,PANEL_CURING_FUM',
+      `Expected PANEL_CURING_GROUND -> PANEL_CURING_GROUND_OVERSIGHT -> PANEL_CURING -> PANEL_CURING_FUM (reusing four_layer_ok on FUM), got ${JSON.stringify(panelSendCalls.map(c => c.stage))}`,
     );
+    const cure1Call = panelSendCalls.find(c => c.stage === 'PANEL_CURING')!;
+    const fumCall = panelSendCalls.find(c => c.stage === 'PANEL_CURING_FUM')!;
     assert(
-      panelSendCalls[1].userPrompt.includes('ENFORCER (') &&
-        panelSendCalls[1].userPrompt.includes('[L1] Matthew 1:20') &&
-        panelSendCalls[1].userPrompt.includes('[L4] Matthew 1:20') &&
-        panelSendCalls[2].userPrompt.includes('ENFORCER (') &&
-        panelSendCalls[2].userPrompt.includes('[L1] Matthew 1:20') &&
-        panelSendCalls[2].userPrompt.includes('[L4] Matthew 1:20'),
-      `Expected BOTH Cure 1 and FUM prompts to deliver Enforcer four-layer proof to judge; cure1=${panelSendCalls[1]?.userPrompt?.slice(0, 300)} || fum=${panelSendCalls[2]?.userPrompt?.slice(0, 300)}`,
+      cure1Call.userPrompt.includes('ENFORCER (') &&
+        cure1Call.userPrompt.includes('[L1] Matthew 1:20') &&
+        cure1Call.userPrompt.includes('[L4] Matthew 1:20') &&
+        fumCall.userPrompt.includes('ENFORCER (') &&
+        fumCall.userPrompt.includes('[L1] Matthew 1:20') &&
+        fumCall.userPrompt.includes('[L4] Matthew 1:20'),
+      `Expected BOTH Cure 1 and FUM prompts to deliver Enforcer four-layer proof to judge; cure1=${cure1Call?.userPrompt?.slice(0, 300)} || fum=${fumCall?.userPrompt?.slice(0, 300)}`,
     );
     assert(
       afterPanelSend.panel_judgments[0].fum_called === true &&

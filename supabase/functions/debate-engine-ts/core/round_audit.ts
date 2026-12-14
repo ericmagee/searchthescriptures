@@ -263,7 +263,21 @@ const REFP_RNG = /^\s?[\u2013\u2014-]\s?(\d{1,3})(?!\d|:\d)/;
 const REFP_FULL = /^\s?,\s?(\d{1,3}):(\d{1,3})(?!\d)/;
 const REFP_BARE =
   /^\s?(?:(?:,\s?(?:and\s)?|;)(\d{1,3})(?!\d|:\d)|\s(?:and|&)\s(\d{1,3})(?!\d|:\d)(?=\s*(?:$|[,;.:()\[\]!?'\"\u201c\u201d\u2018\u2019]|[\u2013\u2014-]|and\s+\d|&\s*\d)))/;
-const REFP_SENT = /[.!?]["\u201d'\u2019)\]]*\s+(?=["\u201c'\u2018(\[]*[A-Z])|\n/;
+// Wave AJ (`W-AJ-10`, `WALL-15628 #2`, Run 30 `DR4`): also break prior-book carry on closing-paren
+// sentence breaks (`Deuteronomy 22:19). bethulah ...`) and verse-ending sentence periods even when
+// the next sentence opens with a lowercase transliterated Hebrew/Greek word (`bethulah`, `almah`, etc.).
+const REFP_SENT =
+  /[.!?]["\u201d'\u2019)\]]*\s+(?=["\u201c'\u2018(\[]*[A-Z])|\)\s*[.!?]\s+|(?:\d+:\d+|\b[a-z]{3,})[.!?]["\u201d'\u2019)\]]*\s+(?=[A-Za-z"\u201c'\u2018(\[])|\n/;
+
+const AMBIGUOUS_BARE_BOOK_NAMES = new Set([
+  'Job',
+  'Mark',
+  'Acts',
+  'Numbers',
+  'Judges',
+  'Kings',
+  'Ruth',
+]);
 
 /**
  * Pure TypeScript 1:1 port of live `Shared Library` `REFP.keys(s, { scoped: true, cap: 12 })`:
@@ -275,10 +289,21 @@ export function extractScopedVerseKeys(text: string, cap = 12): string[] {
   const sc = true;
   const parsed: Array<{ book: string | null; ctx: string | null; c: number; v1: number; v2: number }> = [];
   const PO = [...T.matchAll(/(?<![A-Za-z0-9])((?:(?:[1-3]|First|Second|Third)\s)?[A-Z][A-Za-z]+)['\u2019]s\b/g)]
-    .map(x => ({ at: x.index ?? 0, b: resolveRefpBook(x[1]) }))
-    .filter((x): x is { at: number; b: string } => Boolean(x.b));
+    .map(x => ({ at: x.index ?? 0, b: resolveRefpBook(x[1]), possessive: true }))
+    .filter((x): x is { at: number; b: string; possessive: boolean } => Boolean(x.b));
+  // Wave AJ (`W-AJ-10`, `WALL-15628 #2`): also capture non-possessive canonical book mentions
+  // (e.g. `"bethulah is the word Isaiah did not use at 7:14"`) so a closer book name after a
+  // sentence boundary or before `at <ch>:<v>` binds the bare `ch:v` instead of carrying an older book.
+  const BM = [...T.matchAll(/(?<![A-Za-z0-9])((?:(?:[1-3]|First|Second|Third)\s)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?)\b(?![\u2019']s\b|\s+\d{1,3}:\d{1,3})/g)]
+    .map(x => {
+      const raw = x[1];
+      const b = resolveRefpBook(raw);
+      return b && !AMBIGUOUS_BARE_BOOK_NAMES.has(b) ? { at: x.index ?? 0, end: (x.index ?? 0) + raw.length, b } : null;
+    })
+    .filter((x): x is { at: number; end: number; b: string } => Boolean(x));
 
   let pi = 0;
+  let bi = 0;
   let lastBook: string | null = null;
   let lastAt = -1;
   REFP_HEAD.lastIndex = 0;
@@ -291,6 +316,23 @@ export function extractScopedVerseKeys(text: string, cap = 12): string[] {
         lastAt = PO[pi].at;
       }
       pi++;
+    }
+    while (bi < BM.length && BM[bi].at < m.index) {
+      const bm = BM[bi];
+      if (bm.at > lastAt) {
+        const crossedSentence = lastAt < 0 || REFP_SENT.test(T.slice(lastAt, bm.at));
+        const between = T.slice(bm.end, m.index);
+        const directlyIntroducesBareRef =
+          !b &&
+          between.length <= 45 &&
+          !REFP_SENT.test(between) &&
+          /\b(?:at|in|ch\.?|chapter|verse|v\.?)\s*$/i.test(between);
+        if (crossedSentence || directlyIntroducesBareRef) {
+          lastBook = bm.b;
+          lastAt = bm.at;
+        }
+      }
+      bi++;
     }
     // Wave Q (`BUG-TS14-5`): include `T[m.index]` in the slice tested by `REFP_SENT` so its uppercase
     // lookahead `(?=["\u201c'\u2018(\[]*[A-Z])` is never starved at the match boundary and `lastBook`

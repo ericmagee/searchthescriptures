@@ -113,8 +113,9 @@ function makeSeat(seat: string, fam: ModelSeatConfig['fam'], apiModel: string): 
 // WAI-0: Version, Plain Challenger csys Lock, & All 130c Prompt Surfaces
 // ============================================================================
 
-test('WAI-0: SERVICE_VERSION is 0.45.0, L4_MAX_CHARS is 130, Plain csys lock untouched, and ALL prompt surfaces carry 130 characters MAX + 6 verses MAX', async () => {
-  assert.equal(SERVICE_VERSION, '0.45.0');
+test('WAI-0: SERVICE_VERSION >= 0.45.0, L4_MAX_CHARS is 130, Plain csys lock untouched, and ALL prompt surfaces carry 130 characters MAX + 6 verses MAX', async () => {
+  const [maj, min] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(maj > 0 || min >= 45, `Expected SERVICE_VERSION >= 0.45.0, got ${SERVICE_VERSION}`);
   assert.equal(L4_MAX_CHARS, 130);
   assert.equal(L3_MAX_VERSES, 6);
 
@@ -611,6 +612,15 @@ test('WAI-5 (WALL-15609 F1): Single batched warm-cache Enforcer format retry rec
               cost_usd: 0.001,
             };
           }
+          if (req.stage === 'WAI_GROUND_OVERSIGHT') {
+            return {
+              text: `OVERSIGHT: O1.1 -- APPROVE -- ${GOOD_L1_L3_L4}`,
+              finish_reason: 'stop',
+              prompt_tokens: 110,
+              completion_tokens: 35,
+              cost_usd: 0.001,
+            };
+          }
           throw new Error(`Unexpected extra call: ${req.stage}`);
         },
       },
@@ -627,7 +637,11 @@ test('WAI-5 (WALL-15609 F1): Single batched warm-cache Enforcer format retry rec
       'panel',
       'WAI_GROUND',
     );
-    assert.deepEqual(stages, ['WAI_GROUND', 'WAI_GROUND_FORMAT_RETRY'], 'Exactly 1 batched format retry call');
+    assert.deepEqual(
+      stages,
+      ['WAI_GROUND', 'WAI_GROUND_FORMAT_RETRY', 'WAI_GROUND_OVERSIGHT'],
+      'Exactly 1 batched format retry call + 1 Ergo oversight gate call',
+    );
     assert.equal(retryUserPrompts.length, 1);
     assert.ok(retryUserPrompts[0].includes('S1.1') && retryUserPrompts[0].includes('130-character maximum'));
     assert.equal(res.groundedById.get('S1.1')?.four_layer_ok, true, 'S1.1 must recover via single batched retry');

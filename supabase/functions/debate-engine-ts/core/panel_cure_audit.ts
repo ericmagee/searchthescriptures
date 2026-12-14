@@ -20,18 +20,27 @@ import {
   drvStripQ,
   enfLive,
   enfStatus,
+  extractLineL4Spans,
   hasKsuCompanionInRound,
   isPureTallyLine,
   k7cc2024,
   krulText,
+  L4_MAX_CHARS,
   mergeRevisedTallyForCureCheck,
   scanForcedR3WhenR4Answers,
+  stripL4TrailingMetaForLength,
   type CureRuleItemLike,
   type DebateRoundsMap,
   type KsuSentenceUnit,
 } from './cure.ts';
-export { computeEffectivePremiseDenominator, countVoidPremisesForSide } from './cure.ts';
-import { parseFourLayerWhy, type FourLayerWhy } from './enforcer_parse.ts';
+export {
+  computeEffectivePremiseDenominator,
+  countVoidPremisesForSide,
+  extractLineL4Spans,
+  L4_MAX_CHARS,
+  stripL4TrailingMetaForLength,
+} from './cure.ts';
+import { isInlineProseL4Mention, parseFourLayerWhy, type FourLayerWhy } from './enforcer_parse.ts';
 import { gateForcedCheck } from './gate.ts';
 import { __RL } from './rl.ts';
 import { auditL2VerseBinding, extractUnquotedLayerFooting } from './round_audit.ts';
@@ -1286,6 +1295,42 @@ export function runDeterministicCureAudit(
   // K-G3 on answered-witness collisions omitted (live Panel Payloads handles answered-witness
   // breaks via K-G4 only; avoids duplicate K-G3 + K-G4 on the same collision line -- P2-S3-2).
 
+  // Wave AJ (`W-AJ-4`, Operator directive): mechanical full-pipeline 130-char `[L4]` enforcement
+  // on initial judgments (`PANEL_JUDGING`, `PANEL_RESERVE_SUB`, `ALT_JUDGE`). Scans EVERY non-audit
+  // line for `[L4]` / `DECIDES [L4]:` spans exceeding `L4_MAX_CHARS = 130` (after stripping trailing
+  // meta footnotes via `stripL4TrailingMetaForLength`) and emits a LIVE `K-L4LEN` mechanical trim item
+  // (`four_layer_ok: true` because it demands ONLY length tightening, never a substantive ruling change).
+  let l4LenSeq = 0;
+  for (const line of lines) {
+    const clean = line.replace(/[*_`]+/g, '').trim();
+    if (!clean || /^\[AUDIT\b/i.test(clean) || !/\[L4\]/i.test(clean)) continue;
+    const spans = extractLineL4Spans(clean);
+    const offending = spans.find(sp => sp.measured.length > L4_MAX_CHARS);
+    if (!offending) continue;
+    l4LenSeq++;
+    const pairM = clean.match(/\b(D\d+\s+vs\.?\s+C\d+)\b/i);
+    const headM = clean.match(
+      /^(FORCED|WHICH\s+HOLDS|KEYSTONE|RESULT|CLAUSE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CONCEDED\s+LINKS|CHALLENGER\s+CONCEDED\s+LINKS|RULING|ANSWER\s+CHECK)\b/i,
+    );
+    const label = pairM
+      ? `${pairM[1].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase().replace(' VS ', ' vs ')} [L4] #${l4LenSeq}`
+      : headM
+        ? `${headM[1].replace(/\s+/g, ' ').toUpperCase()} [L4] #${l4LenSeq}`
+        : `[L4] line #${l4LenSeq}`;
+    pushItem(
+      'K-L4LEN',
+      {
+        side: 'JUDGE',
+        link: label,
+        ...(pairM ? { pair: pairM[1].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase().replace(' VS ', ' vs ') } : {}),
+        line: line.length <= 4000 ? line : line.slice(0, 4000),
+        why: `MECHANICAL FORMAT ONLY (K-L4LEN): [L4] inference is ${offending.measured.length} chars (> ${L4_MAX_CHARS} chars MAX). Keep your substantive ruling and [L1]-[L3] footing unchanged; tighten ONLY the [L4] inference sentence to <= ${L4_MAX_CHARS} characters.`,
+        four_layer_ok: true,
+      },
+      `[AUDIT v50: DEBATE RULE VIOLATION (K-L4LEN) -- ${label} is ${offending.measured.length} chars (> ${L4_MAX_CHARS})]`,
+    );
+  }
+
   // K-K (TRIAL, LIB[720] kkLines): KEYSTONE line with >=3-word reason carrying no grounding reference
   const KK_GROUND_RE = /\d+:\d+|\[?\b[CD]R[1-4]\b\]?|\bround\b|\bLINK\s+\d|\[L[1-4]\]|\b(?:answered|unanswered|refuted|refutes|withdrawn|withdrew|withdraws|conceded|concedes|pressed|witness\w*|GROUND|because|since|exhibit\w*|footing|premise|chain|verse|row)\b/i;
   for (const line of lines) {
@@ -1808,7 +1853,7 @@ export function applyCureReplyEdits(
   let appliedCount = 0;
   const notes: string[] = [];
   const isSafeSingleLineTarget = (matched: string | undefined): boolean =>
-    Boolean(matched && matched.length <= 4000 && !/^\s*\{\s*"verdict_tag"\b/i.test(matched));
+    Boolean(matched && matched.length <= 4000 && !/^\s*\{\s*"verdict_tag"\s*:/i.test(matched));
 
   // WALL-15099 V1 + N2: separate K-TALLY from non-tally items.
   // When `items` contains ONLY K-TALLY, skip Steps 1-3 completely and run ONLY verified Step 4
@@ -1896,9 +1941,31 @@ export function applyCureReplyEdits(
     };
     for (const rl of replyLines) {
       if (isKTallyTaggedLine(rl)) continue;
-      const m = rl.match(/^(?:(?:[A-Z0-9-]+\s*(?:\([^)]*\))?\s*:?\s*)?CHANGE\s+TO|RESTATED)\s*:\s*(.+)$/i);
-      if (!m) continue;
-      const replacement = m[1].trim();
+      // Wave AJ (`W-AJ-3`): expand Step 2 matching to cover all live judge cure rewrite headers:
+      // 1) `[K-RULE (...):] CHANGE TO[:] <payload>` / `RESTATED[:] <payload>` (colon optional)
+      // 2) `CHANGE -- K-<RULE>[,|:] <payload>` (Run 31 `sol 85530`: `CHANGE -- K-SU, WHICH HOLDS: DEFENDER...`)
+      // 3) `[K-<RULE> (...):] CURED[:|--] <payload>` (Run 31 `chatgpt 85594`: `CURED: D6 vs C4: UNDERDETERMINED...`)
+      // 4) Standalone collision pair or allowed head line (`D6 vs C4 (Matthew 1:20): UNDERDETERMINED...` from `grok 85453`)
+      const mChangeTo = rl.match(
+        /^(?:(?:[A-Z0-9-]+\s*(?:\([^)]*\))?\s*(?::|--|\u2014|\u2013|\|\|)?\s*)?(?:CHANGE\s+TO|RESTATED))\s*(?::|--|\u2014|\u2013|\|\|)?\s*(.+)$/i,
+      );
+      const mChangeK = rl.match(
+        /^CHANGE\s*(?:--|\u2014|\u2013|:)\s*K-[A-Z0-9-]+(?:\s*\([^)]*\))?\s*(?:,|:|--|\u2014|\u2013)\s*(.+)$/i,
+      );
+      const mCured = rl.match(
+        /^(?:K-[A-Z0-9-]+(?:\s*\([^)]*\))?\s*(?::|--|\u2014|\u2013)\s*)?CURED\s*(?::|--|\u2014|\u2013)\s*(.+)$/i,
+      );
+      const mStandalone = rl.match(
+        /^((?:D\d+\s+vs\.?\s+C\d+(?:\s*\([^)]*\))?\s*:\s*(?:UNDERDETERMINED|STANDS|HOLDS|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|LINK\s+BROKEN|BROKEN|SPLIT)\b|(?:KEYSTONE|RESULT|CLAUSE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS|WHICH\s+HOLDS)\s*:).+)$/i,
+      );
+      const rawRep = (
+        mChangeTo?.[1] ||
+        mChangeK?.[1] ||
+        mCured?.[1] ||
+        mStandalone?.[1] ||
+        ''
+      ).trim();
+      const replacement = rawRep.replace(/^REGRADE\s*:\s*/i, '').trim();
       if (!replacement || isPureTallyLine(replacement)) continue;
 
       // Match collision pair, KEYSTONE, RESULT, CLAUSE, CONCEDED LINKS, STANDING (ONLY if targeted by a sent item)
@@ -1937,6 +2004,81 @@ export function applyCureReplyEdits(
           appliedCount++;
           notes.push(`Cure replaced ${headNorm}`);
         }
+      }
+    }
+
+    // 2b. Apply verified `K-L4LEN` tightened `[L4]` replacements in place (`W-AJ-4a` + `DEF-WAJ-1`):
+    // Handles `>600c` collision lines (e.g. Run 31 `judgment_1459_sol.txt` 1,313c `D6 vs C4` line)
+    // AND curly quotes (`\u201c..\u201d`), typographic apostrophes (`\u2019`), and bold `**[L4]**`.
+    const normForL4Match = (s: string): string =>
+      String(s || '')
+        .replace(/[*_`]+/g, '')
+        .replace(/[\u201c\u201d]/g, '"')
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/\s+/g, ' ')
+        .trim();
+    const rawL4SpanRe =
+      /((?:[*_`]*DECIDES\s+)?[*_`]*\[L4\][*_`]*\s*:?\s*)(?:(["\u201c])([^"\u201d\n]+)(["\u201d])|((?:(?!(?:\s*(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS)\s*:|\s*\||\s*[*_`]*\[L[1-4]\])).)+))/gi;
+    const l4LenItems = nonTallyItems.filter(
+      it => String(it?.rule || '').toUpperCase() === 'K-L4LEN' && (!it.status || String(it.status).toUpperCase() === 'CURED'),
+    );
+    const textLines = text.split('\n');
+    for (const it of l4LenItems) {
+      const respSrc = String((it as { response_line?: string }).response_line || '');
+      const tightSpans = extractLineL4Spans(respSrc).filter(sp => sp.measured.length <= L4_MAX_CHARS);
+      if (tightSpans.length === 0) continue;
+      const origLine = String(it.line || '').trim();
+      const origSpans = extractLineL4Spans(origLine).filter(sp => sp.measured.length > L4_MAX_CHARS);
+      const oldSpanNorm = origSpans.length > 0 ? normForL4Match(origSpans[0].raw) : '';
+      const origLineNorm = normForL4Match(origLine);
+      const newSpan = tightSpans[0].measured;
+
+      const targetIdx = textLines.findIndex(ln => {
+        if (!isSafeSingleLineTarget(ln)) return false;
+        if (oldSpanNorm && (ln.includes(origSpans[0].raw) || normForL4Match(ln).includes(oldSpanNorm))) return true;
+        if (origLineNorm && origLineNorm.length >= 24 && normForL4Match(ln).startsWith(origLineNorm.slice(0, 120))) {
+          return extractLineL4Spans(ln).some(sp => sp.measured.length > L4_MAX_CHARS);
+        }
+        return false;
+      });
+      if (targetIdx < 0) continue;
+      const targetLine = textLines[targetIdx];
+      let replacedLine: string | null = null;
+      if (origSpans.length > 0 && targetLine.includes(origSpans[0].raw)) {
+        replacedLine = targetLine.replace(origSpans[0].raw, newSpan);
+      } else {
+        let didReplace = false;
+        const candidate = targetLine.replace(
+          rawL4SpanRe,
+          (full, pfx: string, qOpen: string | undefined, qBody: string | undefined, qClose: string | undefined, bareBody: string | undefined, offset: number) => {
+            if (didReplace) return full;
+            const beforeRaw = targetLine.slice(0, offset);
+            const tagOnly = pfx.replace(/[*_`]+/g, '');
+            if (!/DECIDES/i.test(tagOnly) && isInlineProseL4Mention(beforeRaw, qBody ?? bareBody ?? '')) {
+              return full;
+            }
+            const rawBody = qBody !== undefined ? qBody : bareBody || '';
+            const normBody = normForL4Match(rawBody);
+            const matchesOld =
+              (oldSpanNorm && (normBody === oldSpanNorm || normBody.includes(oldSpanNorm))) ||
+              stripL4TrailingMetaForLength(normBody).length > L4_MAX_CHARS;
+            if (!matchesOld) return full;
+            didReplace = true;
+            if (qOpen && qClose) {
+              return `${pfx}${qOpen}${newSpan}${qClose}`;
+            }
+            return `${pfx}${newSpan}`;
+          },
+        );
+        if (didReplace && candidate !== targetLine) {
+          replacedLine = candidate;
+        }
+      }
+      if (replacedLine !== null) {
+        textLines[targetIdx] = replacedLine;
+        text = textLines.join('\n');
+        appliedCount++;
+        notes.push(`Cure tightened K-L4LEN (${String(it.link || 'L4')})`);
       }
     }
 
@@ -2913,29 +3055,6 @@ function splitL4Sentences(text: string, allowSemicolon = false): string[] {
 }
 
 /**
- * Wave AI (`v0.45.0`, Operator `2026-12-13 21:44 CST` ruling):
- * strict 130-character maximum on `[L4]` so `[L4]` stays one crisp, single-sentence position on `[L1]`.
- */
-export const L4_MAX_CHARS = 130;
-
-/**
- * Strips trailing non-inference metadata footnotes from `[L4]` before measuring `L4_MAX_CHARS`
- * (e.g. `(Commitments 7, 8.)`, `- Witnesses answered in [CR4].`, `The witnesses were answered...`).
- */
-function stripL4TrailingMetaForLength(s: string): string {
-  let out = String(s || '').trim();
-  for (let i = 0; i < 4; i++) {
-    const next = out
-      .replace(/(?:\s*[-*\u2022]?\s*(?:Witnesses?\s+answered\s+in\s+\[[^\]]+\]|The\s+witnesses?\s+(?:were|was)\s+answered[^.\n]*)\.?)\s*$/i, '')
-      .replace(/(?:\s*\(\s*Commitments?\s+[^)\n]{1,60}\)\.?)\s*$/i, '')
-      .trim();
-    if (next === out) break;
-    out = next;
-  }
-  return out;
-}
-
-/**
  * Wave AH v2 (`2026-12-13 19:48 CST`, Operator directive): hard maximum of 6 distinct supporting
  * KJV verses inside `[L3]` (keeping full KJV quotes in `[L3]` while preventing unbounded dumps).
  */
@@ -3262,8 +3381,16 @@ function extractLayL4Text(line: string): string {
   const s = String(line || '');
   const dec = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\s*\||$)/i);
   if (dec) return dec[1].replace(/^["'\u201c\s]+|["'\u201d\s]+$/g, '').trim();
-  const m = s.match(/[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\s*\||$)/i);
-  return m ? m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim() : '';
+  const parsed = parseFourLayerWhy(s);
+  if (parsed.l4) return parsed.l4.replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim();
+  const re = /[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\s*\||$)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s)) !== null) {
+    if (isInlineProseL4Mention(s.slice(0, m.index), s.slice(m.index + 4))) continue;
+    const val = m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim();
+    if (val) return val;
+  }
+  return '';
 }
 
 function layL4Ok(

@@ -1381,8 +1381,10 @@ test('WR-13 (WALL-15230 Option 1): Unified 7-seat Enforcer primary, Copy 2 & fai
   const postureCalledSeats: string[] = [];
   const mockPostureTransports = {
     llm: {
-      async call(req: { seat: string }) {
-        postureCalledSeats.push(req.seat);
+      async call(req: { stage?: string; seat: string }) {
+        if (!req.stage || req.stage === 'ACCEPT_POSTURE') {
+          postureCalledSeats.push(req.seat);
+        }
         return { text: 'I ACCEPT', prompt_tokens: 10, completion_tokens: 5, cost_usd: 0 };
       },
     },
@@ -1394,7 +1396,7 @@ test('WR-13 (WALL-15230 Option 1): Unified 7-seat Enforcer primary, Copy 2 & fai
     challenger: { engine: 'spark', profile: 'plain' },
     flags: { lazy_accept: false },
   });
-  await stageAcceptPosture(
+  const afterPostureSS = await stageAcceptPosture(
     {
       ...cpPostureSS,
       judge_order_panel: ['sol', 'qwen4max', 'minimax4'],
@@ -1404,7 +1406,8 @@ test('WR-13 (WALL-15230 Option 1): Unified 7-seat Enforcer primary, Copy 2 & fai
     },
     mockPostureTransports,
   );
-  assert.equal(postureCalledSeats.includes('ergo'), false, 'stageAcceptPosture must exclude primary enforcer ergo on sol vs spark');
+  assert.equal(postureCalledSeats.includes('ergo'), false, 'stageAcceptPosture must exclude primary enforcer ergo from judge ACCEPT_POSTURE on sol vs spark');
+  assert.equal('ergo' in afterPostureSS.posture_accepted, false, 'ergo must NOT enter judge posture_accepted (ASK 608)');
   assert.equal(postureCalledSeats.includes('grok'), true, 'stageAcceptPosture must NOT exclude grok when ergo is primary enforcer on sol vs spark');
 
   // 3. Offline v0.27.1 SQL candidate validation (`candidate/wave_r_v0271/dash_judge_lineup_v0271.sql`)
