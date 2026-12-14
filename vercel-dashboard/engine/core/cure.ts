@@ -968,11 +968,12 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
     const beforeTag = clean.slice(0, hm.index);
     const tagLen = (hm[0].match(/^(?:DECIDES\s+)?\[L4\]/i)?.[0] || '[L4]').length;
     const afterTag = clean.slice(hm.index + tagLen);
-    // Wave AK v2 (`WALL-15667 R1`): when `[L4]` is immediately followed by trailing punctuation
-    // (`/^[.,)\]]/`) or end-of-line, do NOT drop it silently -- extract the trailing-tagged clause
-    // BEFORE `[L4]` back to its nearest preceding delimiter (`[L1]`..`[L4]`, `|`, `--`, `;`, `: `,
-    // or sentence break) so a >130c inference ending with `... [L4].` is still caught by `K-L4LEN`,
-    // while short clauses (e.g. Run 32 L17 `117c <= 130c`) pass cleanly and bare tag lists are skipped.
+    // Wave AK v2/v3 (`WALL-15667 R1`, `WALL-15670`): when `[L4]` is immediately followed by trailing
+    // punctuation (`/^[.,)\]]/`) or end-of-line, do NOT drop it silently -- extract the trailing-tagged
+    // clause BEFORE `[L4]` back to the previous layer tag (`[L1]`..`[L4]`), `|`, `--`, `;`, field-label
+    // `: `, or line start (NOT a sentence break `. `) so multi-sentence >130c steps ending in `... [L4].`
+    // are measured in full and caught by `K-L4LEN`, while short clauses (Run 32 L17 `118c <= 130c`) pass
+    // cleanly and bare tag lists are skipped.
     const afterTrim = afterTag.trimStart();
     if (!afterTrim || /^[,.)\]]/.test(afterTrim)) {
       if (!/^DECIDES\s+/i.test(hm[0]) && !isInlineProseL4Mention(beforeTag, afterTag)) {
@@ -981,7 +982,7 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
             beforeTag,
           );
         if (!isTrailingTagListOrProse) {
-          const delimRe = /(?:\[L[1-4]\]|\r?\n|\||(?:--|\u2014|\u2013)|;|:\s+|[.!?]["'\u201d]?\s+)/gi;
+          const delimRe = /(?:\[L[1-4]\]|\r?\n|\||(?:--|\u2014|\u2013)|;|:\s+)/gi;
           let segStart = 0;
           let dm: RegExpExecArray | null;
           while ((dm = delimRe.exec(beforeTag)) !== null) {

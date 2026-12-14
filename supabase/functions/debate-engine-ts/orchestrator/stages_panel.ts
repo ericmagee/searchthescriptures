@@ -3679,9 +3679,9 @@ export async function groundSendBackCandidatesWithEnforcer(
   // Wave AJ (`W-AJ-6`): Second-Enforcer Oversight Gate (`E-ERGO-OVERSIGHT`) reviews EVERY
   // substantive Primary Enforcer `DISAGREE` before returning; any Ergo `VETO` strips the item so it
   // NEVER reaches the judge cure/send-back/gate prompt.
-  // Wave AK (`W-AK-4`, `BUG-R32-4`): deterministic arithmetic/tally rules (`K-G6`/`K-G7`/`K-G8`/
-  // `K-CNT`/`E-TALLY` & `E-RECHK` count mismatches like Run 32 `chatgpt G3` `86389`) bypass
-  // substantive `E-ERGO-OVERSIGHT` veto.
+  // Wave AK (`W-AK-4`, `BUG-R32-4`, `WALL-15667 R3`): pure mechanical arithmetic/tally rules
+  // (`K-G6`/`K-G7`/`K-G8`/`K-CNT`/`E-TALLY` & pure arithmetic `E-RECHK` count mismatches) bypass
+  // substantive `E-ERGO-OVERSIGHT` veto, while substantive concession `E-RECHK` overrides still flow to Ergo.
   if (groundedById.size > 0) {
     const candById = new Map(candidates.map(c => [c.id, c]));
     const ovItems: ErgoOversightItem[] = [];

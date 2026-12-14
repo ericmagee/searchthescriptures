@@ -221,7 +221,7 @@ test('WAK-1 (BUG-R32-1a/1b/1c): qwen4max 1464 L17 trailing [L4]. & L22 ([L4] foo
   assert.equal(qwenL17Spans[0].measured.includes('challenger'), false, 'R1: must NOT capture sentences after trailing [L4].');
   assert.equal(runDeterministicCureAudit(qwen1464L17, { rounds: ROUNDS_R32_SAMPLE }).items.filter(it => it.rule === 'K-L4LEN').length, 0);
 
-  // R1 adversarial test: 180+ char inference ending in `... [L4].` MUST be caught by K-L4LEN!
+  // R1 adversarial test 1: 180+ char single-sentence inference ending in `... [L4].` MUST be caught by K-L4LEN!
   const longTrailingL4 =
     '[L1] Matthew 1:18 "she was found with child of the Holy Ghost" | [L3] Luke 1:35 "The Holy Ghost shall come upon thee" | ' +
     'This extended inference chains multiple premises across the entire chapter and adds a long doctrinal explanation about why neither side can resolve the birth timing without extra testimony [L4].';
@@ -229,6 +229,24 @@ test('WAK-1 (BUG-R32-1a/1b/1c): qwen4max 1464 L17 trailing [L4]. & L22 ([L4] foo
   assert.equal(longTrailSpans.length, 1);
   assert.ok(longTrailSpans[0].measured.length >= 180, `R1 adversarial: expected >= 180c before [L4]., got ${longTrailSpans[0].measured.length}`);
   assert.equal(runDeterministicCureAudit(longTrailingL4, { rounds: ROUNDS_R32_SAMPLE }).items.filter(it => it.rule === 'K-L4LEN').length, 1, 'R1 adversarial: >130c trailing [L4]. MUST trigger K-L4LEN');
+
+  // R1 adversarial test 2 (`WALL-15670`): 2-sentence step (~201c) ending in `... [L4].` MUST measure BOTH
+  // sentences together back to `|` (NOT stop at `. `) and trigger K-L4LEN!
+  const multiSentTrailingL4 =
+    '[L1] Matthew 1:18 "she was found with child of the Holy Ghost" | ' +
+    'First sentence states one disputed claim across eighty-five characters in the record. ' +
+    'Second sentence adds another one hundred fifteen characters of extended explanation right before the marker [L4].';
+  const multiTrailSpans = extractLineL4Spans(multiSentTrailingL4);
+  assert.equal(multiTrailSpans.length, 1);
+  assert.ok(
+    multiTrailSpans[0].measured.length >= 190 && multiTrailSpans[0].measured.includes('First sentence'),
+    `WALL-15670 multi-sentence trailing [L4]. must measure BOTH sentences (>=190c); got ${multiTrailSpans[0].measured.length}: ${multiTrailSpans[0].measured}`,
+  );
+  assert.equal(
+    runDeterministicCureAudit(multiSentTrailingL4, { rounds: ROUNDS_R32_SAMPLE }).items.filter(it => it.rule === 'K-L4LEN').length,
+    1,
+    'WALL-15670: 2-sentence >130c trailing [L4]. MUST trigger K-L4LEN',
+  );
 
   // R1 negative control: bare layer lists `[L1]+[L2]+[L3]+[L4].` and `This [L4].` stay 0 spans
   assert.deepEqual(extractLineL4Spans('across all four layers ([L1]+[L2]+[L3]+[L4]).'), []);
