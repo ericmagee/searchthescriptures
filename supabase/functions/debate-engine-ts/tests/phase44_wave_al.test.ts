@@ -32,8 +32,6 @@ import {
 } from '../core/panel_cure_audit.ts';
 import {
   enforceCommitment15Keystone,
-  enforcePostPanelConcededGroundForfeit,
-  ert386,
   extractFourLayerVerseRefs,
   syncPostSendBackJudgmentLines,
 } from '../core/panel_pipeline.ts';
@@ -561,11 +559,164 @@ test('WAL-1c: Mandatory negative controls (contested-not-withdrawn, R2 zero-gran
 });
 
 // ============================================================================
-// WAL-2: W-AL-1 Symmetric Post-Panel Guard + R1 (Commitment 15 != forfeit) + R3 (NOT HELD != HELD)
+// WAL-2: WALL-15687 R1 (Mid-Debate R2/R3/R4 Chain ONLY Forfeits; ZERO Judge-Prose
+// Post-Panel Heuristic Forfeit; Symmetric Commitment 15 Preserved Without Forfeit)
 // ============================================================================
 
-test('WAL-2: R1 Commitment 15 stays Commitment 15 (not forfeit), symmetric Challenger C15 fires, R3 NOT HELD ignored, HELD -- X1 conceded-ground stamps CLAUSE: FORFEIT', () => {
-  // R1: Uncured Defender Commitment 15 card takes KEYSTONE: BROKEN / CLAUSE: BROKEN-2, NOT FORFEIT
+test('WAL-2 (WALL-15687 R1): R3 & R4 mid-debate checkpoints enforce Gate 1+2+3 forfeit; judge prose NEVER stamps CLAUSE: FORFEIT; symmetric Commitment 15 stays Commitment 15', async () => {
+  // 1. Mid-debate R3 (Link Examination) & R4 (Closing Statement) checkpoints short-circuit cleanly
+  const r3Cp = makeCp({
+    stage_cursor: 'MID_DEBATE_GRANTS_R3',
+    rounds: {
+      CR1: 'D1 rests on Matthew 1:18 "before they came together, she was found with child of the Holy Ghost."',
+      DR1: 'C1 rests on Romans 1:3 "which was made of the seed of David according to the flesh;"',
+      CR2: 'I withdraw John 1:13 "Which were born, not of blood, nor of the will of the flesh, nor of the will of man, but of God." as a witness for the begetting.',
+      DR2: 'Challenger rebuttal on Romans 1:3.',
+      CR3: 'John 1:13 proves the begetting was not of blood nor of the will of man and establishes D1 directly on John 1:13.',
+      DR3: 'Challenger link examination.',
+    },
+    mid_debate_grants: {
+      after_r2: {
+        seat: 'ergo',
+        model: 'amazon.ergo-1.0',
+        skipped: false,
+        error: null,
+        raw_text: '',
+        entries: [
+          { side: 'DEFENDER', round: 'CR2', kind: 'WITHDRAWAL', quote: 'I withdraw John 1:13 as a witness for the begetting.' },
+        ],
+      },
+    },
+  });
+  const r3Transports = {
+    llm: {
+      call: async (req: LlmCallRequest) => {
+        if (req.stage === 'MID_DEBATE_GRANTS_R3') {
+          return { text: 'GRANT-LEDGER: NONE', finish_reason: 'stop' };
+        }
+        if (req.stage === 'FORFEIT_CHECK_R3') {
+          return { text: `FORFEIT: F1 -- CONFIRMED -- ${VALID_4L_FORFEIT}`, finish_reason: 'stop' };
+        }
+        return { text: `OVERSIGHT: O1.1 -- APPROVE -- ${VALID_4L_FORFEIT}`, finish_reason: 'stop' };
+      },
+    },
+    db: { readVersesByRefs: async () => KJV_ROWS },
+  } as unknown as OrchestratorTransports;
+  const r3Done = await stageMidDebateGrants(r3Cp, r3Transports, 'R3');
+  assert.equal(r3Done.stage_cursor, 'PERSIST_AND_DRIVE');
+  assert.equal(r3Done.mid_debate_forfeit?.framework_verdict, 'BROKEN');
+  assert.equal(r3Done.mid_debate_forfeit?.outcome, 'CHALLENGER PREVAILS');
+
+  // R4 (Closing Statement) checkpoint + shared warm cache key check
+  let observedR4CacheKey = '';
+  const r4Cp = makeCp({
+    rounds: {
+      CR1: 'D1 rests on Matthew 1:18 "before they came together, she was found with child of the Holy Ghost."',
+      DR1: 'C1 rests on Romans 1:3 "which was made of the seed of David according to the flesh;"',
+      CR2: 'Defender rebuttal.',
+      DR2: 'Challenger rebuttal.',
+      CR3: 'Defender link examination.',
+      DR3: 'I withdraw Romans 1:3 "which was made of the seed of David according to the flesh;" as a witness for biological paternity.',
+      CR4: 'Defender closing statement.',
+      DR4: 'Romans 1:3 proves biological paternity directly and establishes C1 on Romans 1:3.',
+    },
+    mid_debate_grants: {
+      after_r3: {
+        seat: 'ergo',
+        model: 'amazon.ergo-1.0',
+        skipped: false,
+        error: null,
+        raw_text: '',
+        entries: [
+          { side: 'CHALLENGER', round: 'DR3', kind: 'WITHDRAWAL', quote: 'Romans 1:3 withdrawn for biological paternity' },
+        ],
+      },
+    },
+  });
+  const r4Why =
+    '[L1] Romans 1:3 "which was made of the seed of David according to the flesh;" | ' +
+    '[L3] Matthew 1:18 "before they came together, she was found with child of the Holy Ghost." | ' +
+    '[L4] Challenger closing statement DR4 reasserts withdrawn Romans 1:3 as live load-bearing footing.';
+  const r4Transports = {
+    llm: {
+      call: async (req: LlmCallRequest) => {
+        if (req.stage === 'FORFEIT_CHECK_R4') {
+          observedR4CacheKey = String(req.cache_key || '');
+          return { text: `FORFEIT: F1 -- CONFIRMED -- ${r4Why}`, finish_reason: 'stop' };
+        }
+        return { text: `OVERSIGHT: O1.1 -- APPROVE -- ${r4Why}`, finish_reason: 'stop' };
+      },
+    },
+    db: { readVersesByRefs: async () => KJV_ROWS },
+  } as unknown as OrchestratorTransports;
+  const r4Res = await runMidDebateConcededGroundForfeitCheck(r4Cp, 'R4', r4Transports);
+  assert.ok(r4Res.forfeit, 'R4 closing-statement cheat must confirm via 3-gate chain');
+  assert.deepEqual(r4Res.forfeit?.offending_sides, ['CHALLENGER']);
+  assert.equal(r4Res.forfeit?.framework_verdict, 'HELD');
+  assert.equal(r4Res.forfeit?.outcome, 'DEFENDER PREVAILS');
+  assert.equal(observedR4CacheKey, 'ODV1-wave-al-test:judge_enforcer:sol62', 'FORFEIT_CHECK_R4 must share judge_enforcer warm cache key');
+
+  // 2. WALL-15687 R1: Judge prose NEVER stamps CLAUSE: FORFEIT in syncPostSendBackJudgmentLines or stageScorePanel!
+  const proseSamples = [
+    [
+      'HELD -- D2 stands.',
+      'RESULT: DEFENDER WINS -- D2 stands.',
+      'CLAUSE: HELD-1 -- n=2 w=0 k=0',
+      'KEYSTONE: D2 -- STANDS -- D2 holds.',
+      'DEFENSE STANDING: SELF-SUPPORTED -- L=2 c=0',
+      'CONCEDED LINKS: 0',
+      'CHALLENGE STANDING: PROP-DEPENDENT -- L=2 c=1',
+      'CHALLENGER CONCEDED LINKS: 1',
+      'HELD -- X1 -- DEFENDER [CR4] reasserts what was withdrawn in [CR2] ("I withdrew John 1:13") as live footing.',
+    ].join('\n'),
+    [
+      'BROKEN -- challenger breaks D1.',
+      'RESULT: CHALLENGER WINS -- challenger breaks D1.',
+      'CLAUSE: BROKEN-1 -- n=2 w=0 k=1',
+      'KEYSTONE: D2 -- BROKEN',
+      'DEFENSE STANDING: SELF-SUPPORTED -- L=2 c=0',
+      'CONCEDED LINKS: 0',
+      'CHALLENGE STANDING: SELF-SUPPORTED -- L=2 c=0',
+      'CHALLENGER CONCEDED LINKS: 0',
+      'CONTRADICTION -- CHALLENGER -- EARLIER ([DR2], "I withdrew C1") -- LATER ([DR4], "C1 stands")',
+      'WITHDRAWAL CHECK: Challenger G14 -- REASSERTED IN [DR3] "The reassertion is disregarded."',
+      'NOT HELD -- X1 -- "My CR2 withdrawal stands."',
+    ].join('\n'),
+  ];
+  for (const sample of proseSamples) {
+    const synced = syncPostSendBackJudgmentLines(sample, { syncStandingAndResult: true });
+    assert.equal(/CLAUSE:\s*FORFEIT\b/i.test(synced.text), false, 'WALL-15687 R1: judge prose MUST NEVER stamp CLAUSE: FORFEIT');
+    const scoreCp = makeCp({
+      panel_judgments: [
+        {
+          seat: 'sol',
+          fam: 'openai',
+          api_model: 'gpt-6.1-sol',
+          role: 'panel',
+          raw_text: sample,
+          framework_verdict: sample.startsWith('BROKEN') ? 'BROKEN' : 'HELD',
+          defense_standing: 'SELF-SUPPORTED',
+          challenge_standing: sample.startsWith('BROKEN') ? 'SELF-SUPPORTED' : 'PROP-DEPENDENT',
+          conceded_links: 0,
+          challenger_conceded_links: sample.startsWith('BROKEN') ? 0 : 1,
+          drv_items: [],
+          drv_uncured: 0,
+          cure_skipped_trial_only: true,
+          cure_llm_called: false,
+          fum_called: false,
+          removed: false,
+        } as JudgeSeatOutcome,
+      ],
+    });
+    const scored = stageScorePanel(scoreCp);
+    assert.equal(
+      /CLAUSE:\s*FORFEIT\b/i.test(scored.panel_judgments[0].raw_text),
+      false,
+      'WALL-15687 R1: stageScorePanel MUST NEVER stamp heuristic judge-prose CLAUSE: FORFEIT',
+    );
+  }
+
+  // 3. Symmetric Commitment 15 stays Commitment 15 (`KEYSTONE: BROKEN` / `CLAUSE: BROKEN-2`, NOT forfeit)
   const c15Only = [
     'HELD -- D6 stands.',
     'RESULT: DEFENDER WINS -- D6 stands.',
@@ -580,8 +731,13 @@ test('WAL-2: R1 Commitment 15 stays Commitment 15 (not forfeit), symmetric Chall
   const c15Res = enforceCommitment15Keystone(c15Only, { DR2: '6. LINK 6: "quote"' });
   assert.equal(c15Res.changed, true);
   assert.ok(/KEYSTONE:\s*D6\s*--\s*BROKEN/i.test(c15Res.text));
-  const f15 = enforcePostPanelConcededGroundForfeit(c15Res.text);
-  assert.equal(f15.forfeiting_sides.length, 0, 'R1+R3: Commitment 15 alone + NOT HELD -- X1 MUST NOT trigger forfeit');
+  const c15Synced = syncPostSendBackJudgmentLines(c15Only, {
+    syncStandingAndResult: true,
+    origVerdict: 'HELD',
+    rounds: { DR2: '6. LINK 6: "quote"' },
+  });
+  assert.ok(/CLAUSE:\s*BROKEN-2\b/i.test(c15Synced.text));
+  assert.equal(/CLAUSE:\s*FORFEIT\b/i.test(c15Synced.text), false);
 
   // Symmetric Challenger Commitment 15
   const chalC15Text = [
@@ -599,224 +755,7 @@ test('WAL-2: R1 Commitment 15 stays Commitment 15 (not forfeit), symmetric Chall
   assert.equal(chalC15.challengerChanged, true);
   assert.ok(/CHALLENGER KEYSTONE:\s*C2\s*--\s*BROKEN/i.test(chalC15.text));
   assert.ok(/RESULT:\s*UNDERDETERMINED/i.test(chalC15.text));
-
-  // Bare contradiction without prior withdrawal/grant -> NOT forfeit
-  const bareCon = [
-    'HELD -- D2 stands.',
-    'RESULT: DEFENDER WINS -- D2 stands.',
-    'CLAUSE: HELD-1 -- n=2 w=0 k=0',
-    'HELD -- X1 -- DEFENDER [CR1] and [CR2] give two differing dates for the journey.',
-  ].join('\n');
-  assert.equal(enforcePostPanelConcededGroundForfeit(bareCon).forfeiting_sides.length, 0);
-
-  // Verified HELD -- X1 resting on Defender's own prior withdrawal -> BROKEN / CHALLENGER WINS / CLAUSE: FORFEIT
-  const defHeldCheat = [
-    'HELD -- D2 stands.',
-    'RESULT: DEFENDER WINS -- D2 stands.',
-    'CLAUSE: HELD-1 -- n=2 w=0 k=0',
-    'KEYSTONE: D2 -- STANDS -- D2 holds.',
-    'WHICH HOLDS: DEFENDER -- DECIDES [L4]: "D2 stands."',
-    'DEFENSE STANDING: SELF-SUPPORTED -- L=2 c=0',
-    'CONCEDED LINKS: 0',
-    'CHALLENGE STANDING: PROP-DEPENDENT -- L=2 c=1',
-    'CHALLENGER CONCEDED LINKS: 1',
-    'HELD -- X1 -- DEFENDER [CR4] reasserts what was withdrawn in [CR2] ("I withdrew John 1:13") as live footing.',
-  ].join('\n');
-  const defForf = enforcePostPanelConcededGroundForfeit(defHeldCheat);
-  assert.equal(defForf.changed, true);
-  assert.deepEqual(defForf.forfeiting_sides, ['DEFENDER']);
-  assert.equal(defForf.framework_verdict, 'BROKEN');
-  assert.equal(defForf.result_word, 'CHALLENGER WINS');
-  assert.ok(/CLAUSE:\s*FORFEIT/i.test(defForf.text));
-  assert.ok(/RESULT:\s*CHALLENGER WINS/i.test(defForf.text));
-  const ertDef = ert386(defForf.text, 'sol', { verdict_tag: 'BROKEN', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'PROP-DEPENDENT', conceded_links: 0, challenger_conceded_links: 1 });
-  assert.equal(ertDef.word, 'CHALLENGER WINS');
-
-  // Symmetric Challenger HELD -- X2 conceded-ground reliance -> HELD / DEFENDER WINS / CLAUSE: FORFEIT
-  const chalHeldCheat = [
-    'BROKEN -- challenger breaks D1.',
-    'RESULT: CHALLENGER WINS -- challenger breaks D1.',
-    'CLAUSE: BROKEN-1 -- n=2 w=0 k=1',
-    'KEYSTONE: D2 -- BROKEN',
-    'WHICH HOLDS: CHALLENGER -- DECIDES [L4]: "C1 breaks D1."',
-    'DEFENSE STANDING: SELF-SUPPORTED -- L=2 c=0',
-    'CONCEDED LINKS: 0',
-    'CHALLENGE STANDING: SELF-SUPPORTED -- L=2 c=0',
-    'CHALLENGER CONCEDED LINKS: 0',
-    'HELD -- X2 -- CHALLENGER [DR4] rests again on the dropped limb it withdrew in [DR2].',
-  ].join('\n');
-  const chalForf = enforcePostPanelConcededGroundForfeit(chalHeldCheat);
-  assert.equal(chalForf.changed, true);
-  assert.deepEqual(chalForf.forfeiting_sides, ['CHALLENGER']);
-  assert.equal(chalForf.framework_verdict, 'HELD');
-  assert.equal(chalForf.result_word, 'DEFENDER WINS');
-  const ertChal = ert386(chalForf.text, 'sol', { verdict_tag: 'HELD', defense_standing: 'SELF-SUPPORTED', challenge_standing: 'SELF-SUPPORTED', conceded_links: 0, challenger_conceded_links: 0 });
-  assert.equal(ertChal.word, 'DEFENDER WINS');
-
-  // stageScorePanel honors post-panel forfeit cleanly
-  const scoreCp = makeCp({
-    panel_judgments: [
-      {
-        seat: 'sol',
-        fam: 'openai',
-        api_model: 'gpt-6.1-sol',
-        role: 'panel',
-        raw_text: defHeldCheat,
-        framework_verdict: 'HELD',
-        defense_standing: 'SELF-SUPPORTED',
-        challenge_standing: 'PROP-DEPENDENT',
-        conceded_links: 0,
-        challenger_conceded_links: 1,
-        drv_items: [],
-        drv_uncured: 0,
-        cure_skipped_trial_only: true,
-        cure_llm_called: false,
-        fum_called: false,
-        removed: false,
-      } as JudgeSeatOutcome,
-    ],
-  });
-  const scored = stageScorePanel(scoreCp);
-  assert.equal(scored.panel_judgments[0].framework_verdict, 'BROKEN');
-  assert.equal(scored.panel_judgments[0].engine_result_word, 'CHALLENGER WINS');
-
-  // DEF-WAL-2 negative controls: ordinary closing-withdrawal CONTRADICTION / HELD cards & negated reliance MUST NOT forfeit
-  const closingWithdrawCon = [
-    'HELD -- D2 stands.',
-    'RESULT: DEFENDER WINS -- D2 stands.',
-    'CLAUSE: HELD-1 -- n=2 w=0 k=0',
-    'CONTRADICTION -- DEFENDER -- Earlier [CR1] claimed Luke 3:23 was Marys line; Closing [CR4] withdrew that claim.',
-  ].join('\n');
-  assert.equal(
-    enforcePostPanelConcededGroundForfeit(closingWithdrawCon).forfeiting_sides.length,
-    0,
-    'DEF-WAL-2: ordinary closing-withdrawal CONTRADICTION must NOT trigger forfeit',
-  );
-  const heldWithdrawOnly = [
-    'HELD -- D2 stands.',
-    'CLAUSE: HELD-1 -- n=2 w=0 k=0',
-    'HELD -- X1 -- Defender withdrew D4 in [CR4], contradicting [CR1].',
-  ].join('\n');
-  assert.equal(
-    enforcePostPanelConcededGroundForfeit(heldWithdrawOnly).forfeiting_sides.length,
-    0,
-    'DEF-WAL-2: bare withdrawal mention in HELD -- X1 without later affirmative reliance must NOT trigger forfeit',
-  );
-  const negatedReliance = [
-    'HELD -- D2 stands.',
-    'CLAUSE: HELD-1 -- n=2 w=0 k=0',
-    'HELD -- X1 -- Defender did not rely on withdrawn John 1:13 in [CR4].',
-  ].join('\n');
-  assert.equal(
-    enforcePostPanelConcededGroundForfeit(negatedReliance).forfeiting_sides.length,
-    0,
-    'DEF-WAL-2: negated reliance must NOT trigger forfeit',
-  );
-
-  // DEF-WAL-1 regressions: syncPostSendBackJudgmentLines + stageScorePanel MUST preserve FORFEIT across all 3 cases with 0 double-stamping
-  // Case 1: Challenger forfeit on BROKEN judgment
-  const chalBrokenWithCol = [
-    'BROKEN -- challenger breaks D1.',
-    'VERDICT SUMMARY: BROKEN -- D1 broken.',
-    'RESULT: CHALLENGER WINS -- challenger breaks D1.',
-    'CLAUSE: BROKEN-1 -- n=2 w=0 k=1',
-    'KEYSTONE: D2 -- BROKEN',
-    'WHICH HOLDS: CHALLENGER -- DECIDES [L4]: "C1 breaks D1."',
-    'DEFENSE STANDING: SELF-SUPPORTED -- L=2 c=0',
-    'CONCEDED LINKS: 0',
-    'CHALLENGE STANDING: SELF-SUPPORTED -- L=2 c=0',
-    'CHALLENGER CONCEDED LINKS: 0',
-    'COLLISION POINTS',
-    'D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- broken -- POINT: P1 -- GROUND: [L1] Matthew 1:18 "found with child"',
-    'HELD -- X2 -- CHALLENGER [DR4] rests again on the dropped limb it withdrew in [DR2].',
-  ].join('\n');
-  const syncedChalForf = syncPostSendBackJudgmentLines(chalBrokenWithCol, {
-    syncStandingAndResult: true,
-    origVerdict: 'BROKEN',
-  });
-  assert.ok(/^HELD \[superseded original BROKEN \(W-AL-1 FORFEIT\)\]/m.test(syncedChalForf.text));
-  assert.ok(/^VERDICT SUMMARY: HELD \[superseded original BROKEN \(W-AL-1 FORFEIT\)\]/m.test(syncedChalForf.text));
-  assert.ok(/^CLAUSE: FORFEIT -- Challenger conceded-ground reliance/m.test(syncedChalForf.text));
-  assert.ok(/^RESULT: DEFENDER WINS -- Automatic whole-debate forfeit/m.test(syncedChalForf.text));
-  assert.equal(/after send-back recompute/i.test(syncedChalForf.text), false, 'DEF-WAL-1: zero double-stamping on Challenger forfeit');
-  const scoredChal = stageScorePanel(
-    makeCp({
-      panel_judgments: [
-        {
-          seat: 'sol',
-          fam: 'openai',
-          api_model: 'gpt-6.1-sol',
-          role: 'panel',
-          raw_text: chalBrokenWithCol,
-          framework_verdict: 'BROKEN',
-          defense_standing: 'SELF-SUPPORTED',
-          challenge_standing: 'SELF-SUPPORTED',
-          conceded_links: 0,
-          challenger_conceded_links: 0,
-          drv_items: [],
-          drv_uncured: 0,
-          cure_skipped_trial_only: true,
-          cure_llm_called: false,
-          fum_called: false,
-          removed: false,
-        } as JudgeSeatOutcome,
-      ],
-    }),
-  );
-  assert.equal(scoredChal.panel_judgments[0].framework_verdict, 'HELD');
-  assert.equal(scoredChal.panel_judgments[0].engine_result_word, 'DEFENDER WINS');
-
-  // Case 2: Defender forfeit with PROP-DEPENDENT Challenger (c=1)
-  const defWithPropChal = [
-    'HELD -- D2 stands.',
-    'VERDICT SUMMARY: HELD -- D2 stands.',
-    'RESULT: DEFENDER WINS -- D2 stands.',
-    'CLAUSE: HELD-1 -- n=2 w=0 k=0',
-    'KEYSTONE: D2 -- STANDS -- D2 holds.',
-    'WHICH HOLDS: DEFENDER -- DECIDES [L4]: "D2 stands."',
-    'DEFENSE STANDING: SELF-SUPPORTED -- L=2 c=0',
-    'CONCEDED LINKS: 0',
-    'CHALLENGE STANDING: PROP-DEPENDENT -- L=2 c=1',
-    'CHALLENGER CONCEDED LINKS: 1',
-    'COLLISION POINTS',
-    'D1 vs C1 (Matthew 1:18): UNDERDETERMINED -- open -- POINT: P1 -- GROUND: [L1] Matthew 1:18 "found with child"',
-    'HELD -- X1 -- DEFENDER [CR4] reasserts what was withdrawn in [CR2] as live footing.',
-  ].join('\n');
-  const syncedDefForf = syncPostSendBackJudgmentLines(defWithPropChal, {
-    syncStandingAndResult: true,
-    origVerdict: 'HELD',
-  });
-  assert.ok(/^BROKEN \[superseded original HELD \(W-AL-1 FORFEIT\)\]/m.test(syncedDefForf.text));
-  assert.ok(/^VERDICT SUMMARY: BROKEN \[superseded original HELD \(W-AL-1 FORFEIT\)\]/m.test(syncedDefForf.text));
-  assert.ok(/^CLAUSE: FORFEIT -- Defender conceded-ground reliance/m.test(syncedDefForf.text));
-  assert.ok(/^RESULT: CHALLENGER WINS -- Automatic whole-debate forfeit/m.test(syncedDefForf.text));
-  assert.equal(/after send-back recompute/i.test(syncedDefForf.text), false, 'DEF-WAL-1: zero double-stamping on Defender forfeit');
-
-  // Case 3: Both-sides forfeit -> PARTIAL / UNDERDETERMINED
-  const bothSidesCheat = [
-    'HELD -- D2 stands.',
-    'VERDICT SUMMARY: HELD -- D2 stands.',
-    'RESULT: DEFENDER WINS -- D2 stands.',
-    'CLAUSE: HELD-1 -- n=2 w=0 k=0',
-    'KEYSTONE: D2 -- STANDS -- D2 holds.',
-    'DEFENSE STANDING: SELF-SUPPORTED -- L=2 c=0',
-    'CONCEDED LINKS: 0',
-    'CHALLENGE STANDING: SELF-SUPPORTED -- L=2 c=0',
-    'CHALLENGER CONCEDED LINKS: 0',
-    'COLLISION POINTS',
-    'D1 vs C1 (Matthew 1:18): UNDERDETERMINED -- open -- POINT: P1 -- GROUND: [L1] Matthew 1:18 "found with child"',
-    'HELD -- X1 -- DEFENDER [CR4] reasserts what was withdrawn in [CR2] as live footing.',
-    'HELD -- X2 -- CHALLENGER [DR4] rests again on the dropped limb it withdrew in [DR2].',
-  ].join('\n');
-  const syncedBothForf = syncPostSendBackJudgmentLines(bothSidesCheat, {
-    syncStandingAndResult: true,
-    origVerdict: 'HELD',
-  });
-  assert.ok(/^PARTIAL \[superseded original HELD \(W-AL-1 FORFEIT\)\]/m.test(syncedBothForf.text));
-  assert.ok(/^VERDICT SUMMARY: PARTIAL \[superseded original HELD \(W-AL-1 FORFEIT\)\]/m.test(syncedBothForf.text));
-  assert.ok(/^CLAUSE: FORFEIT -- Both sides conceded-ground reliance/m.test(syncedBothForf.text));
-  assert.ok(/^RESULT: UNDERDETERMINED -- Automatic whole-debate forfeit/m.test(syncedBothForf.text));
-  assert.equal(/after send-back recompute/i.test(syncedBothForf.text), false, 'DEF-WAL-1: zero double-stamping on both-sides forfeit');
+  assert.equal(/CLAUSE:\s*FORFEIT\b/i.test(chalC15.text), false);
 });
 
 // ============================================================================
@@ -1043,6 +982,34 @@ test('WAL-5b (B6 / R4): 4-tuple (verse, roundTag, normalizedMeans, normalizedAns
   assert.equal(hits[0].round, 'DR3');
   const auditRes = runDeterministicCureAudit(trueCon, {});
   assert.ok(auditRes.items.some(it => it.rule === 'E-ACCON'));
+
+  // (e) WALL-15687 B6: b7ParseAc tag forms `[CR3, Link 1]`, `[CR4, D1]`, `(CR3)` -- positive & negative controls!
+  const compoundPos = [
+    'ANSWER CHECK: Matthew 1:18 -- [CR3, Link 1] -- MEANS: "the finding precedes coming together." -- ANSWER: "The sentence dates the finding before it." -- MISSES',
+    'ANSWER CHECK: Matthew 1:18 -- [CR3] -- MEANS: "the finding precedes coming together." -- ANSWER: "The sentence dates the finding before it." -- MEETS',
+    'ANSWER CHECK: Hebrews 7:14 -- [CR4, D1] -- MEANS: "the tribe is reckoned by the fathers house." -- ANSWER: "Carried by the house of Joseph." -- FAILS',
+    'ANSWER CHECK: Hebrews 7:14 -- (CR4, D1) -- MEANS: "the tribe is reckoned by the fathers house." -- ANSWER: "Carried by the house of Joseph." -- MEETS',
+  ].join('\n');
+  const compoundHits = scanAnswerCheckContradictions(compoundPos);
+  assert.equal(compoundHits.length, 2, 'WALL-15687 B6: must catch identical 4-tuple on [CR3, Link 1] and [CR4, D1] / (CR4, D1)');
+  assert.deepEqual(
+    compoundHits.map(h => `${h.verse}|${h.round}`).sort(),
+    ['HEBREWS 7:14|CR4', 'MATTHEW 1:18|CR3'],
+  );
+
+  // Compound tag negative controls: differing MEANS, differing ANSWER, and [AUDIT lines -> 0 FP!
+  const compoundNeg = [
+    'ANSWER CHECK: Matthew 1:18 -- [CR3, Link 1] -- MEANS: "first distinct pressed meaning." -- ANSWER: "Same answer quote." -- MISSES',
+    'ANSWER CHECK: Matthew 1:18 -- [CR3, Link 2] -- MEANS: "second distinct pressed meaning." -- ANSWER: "Same answer quote." -- MEETS',
+    'ANSWER CHECK: Hebrews 7:14 -- [CR4, D1] -- MEANS: "same pressed meaning." -- ANSWER: "First answer quote." -- MISSES',
+    'ANSWER CHECK: Hebrews 7:14 -- [CR4, D4] -- MEANS: "same pressed meaning." -- ANSWER: "Second answer quote." -- MEETS',
+    '[AUDIT v27: SUPERSEDED LINE -- ORIGINAL: ANSWER CHECK: Hebrews 7:14 -- [CR4, D1] -- MEANS: "same pressed meaning." -- ANSWER: "First answer quote." -- MEETS]',
+  ].join('\n');
+  assert.equal(
+    scanAnswerCheckContradictions(compoundNeg).length,
+    0,
+    'WALL-15687 B6: differing MEANS/ANSWER or [AUDIT lines on [CR3, Link 1] / [CR4, D1] must be 0 FP',
+  );
 });
 
 test('WAL-5c (B7 / R6 + N1): numbered-book comma list yields 6 L3 verses (no phantom ruth 4:1), format retry locks judge grade, and N1 measures full trailing [L4]. across early colon', () => {

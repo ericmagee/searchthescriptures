@@ -37,7 +37,6 @@ import {
   deriveStandingForErt386,
   e4lCanonDbBook,
   enforceCommitment15Keystone,
-  enforcePostPanelConcededGroundForfeit,
   ert386,
   extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
@@ -7871,19 +7870,18 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
     (list || []).map(j => {
       if (j.removed) return j;
       let cur = j;
-      // Wave AK (`W-AK-8`) + Wave AL (`W-AL-1`): deterministic symmetric Commitment 15 keystone guard
-      // (BOTH Defender & Challenger) plus post-curing conceded-ground forfeit guard BEFORE final
-      // `ert386` and `runScorePanel`.
+      // Wave AK (`W-AK-8`) + Wave AL v3 (`WALL-15687 R1`): deterministic symmetric Commitment 15
+      // keystone guard (BOTH Defender & Challenger; Commitment 15 takes its own consequence
+      // `KEYSTONE: BROKEN` / `CLAUSE: BROKEN-2`, NEVER heuristic judge-prose forfeit).
       const c15 = enforceCommitment15Keystone(String(cur.raw_text || ''), cp.rounds);
-      const postForfeit = enforcePostPanelConcededGroundForfeit(c15.text);
-      if (c15.changed || postForfeit.changed || postForfeit.forfeiting_sides.length > 0) {
+      if (c15.changed) {
         const synced = syncPostSendBackJudgmentLines(cur.raw_text, {
           origVerdict: cur.framework_verdict,
           syncStandingAndResult: true,
           rounds: cp.rounds,
         });
         const reparsed = runParseJudgment({ raw_payload: synced.text, seat: cur.seat });
-        const forcedVerdict = postForfeit.framework_verdict || reparsed.framework_verdict || 'BROKEN';
+        const forcedVerdict = reparsed.framework_verdict || 'BROKEN';
         cur = {
           ...cur,
           raw_text: synced.text,
