@@ -2983,8 +2983,10 @@ export async function runErgoOversightGate(
     })
     .join('\n\n');
 
-  // Wave AJ v3 (`F1` + `F6`, `WALL-15643 #1/#2`): exact verbatim Follow the Precepts Vol 1 Ch. 2
-  // sentences ONLY -- ZERO revamped clauses.
+  // Wave AJ v4 (`R2`, `WALL-15645`): combines the exact verbatim `Follow the Precepts` Vol 1 Ch. 2
+  // sentences (`kb_book_chapters id=3`: "Layers 1 to 3...", "A Layer 4 step exists only...",
+  // "A tension between two texts is not harmonized; it is held.") with the team's `WALL-15642 item 1`
+  // scope sentence ("A scope or a reading that the rounds do not state is not an inference.").
   const userPrompt =
     'SECOND-ENFORCER OVERSIGHT GATE (E-ERGO-OVERSIGHT): A Primary Enforcer issued DISAGREE override(s) below. ' +
     'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
@@ -3097,7 +3099,8 @@ export async function runErgoOversightGate(
     const retryLines = retryTargets.map(r => `- ${r.promptId} (${r.item.rule}): ${r.reason}`).join('\n');
     const retryUserPrompt =
       'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Your previous OVERSIGHT reply had deterministic four-layer/cap error(s) or omission(s) on ONLY the item(s) below. ' +
-      'Keep your own APPROVE/VETO decision unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n' +
+      'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
+      'Keep your own APPROVE/VETO decision unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 verses MAX distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n' +
       retryLines;
     const retryMsgs = [
       ...messages,
@@ -3764,10 +3767,11 @@ async function runJudgeEnforcerForSeats(
     }
   }
 
-  // Wave AJ (`W-AJ-6`/`W-AJ-8`): route live K-S3 follow-up `DISAGREE`s through `runErgoOversightGate`
-  // so Amazon Ergo 1.0 oversees 100% of Primary Enforcer overrides.
+  // Wave AJ (`W-AJ-6`/`W-AJ-8`, Wave AJ v4 `R1`): ALWAYS route live K-S3 follow-up `DISAGREE`s
+  // through `runErgoOversightGate` (even when `transports` is null/absent so it executes its own
+  // fail-closed `OVERSIGHT_FAIL_CLOSED_SKIPPED` hold) so Ergo oversees 100% of Primary Enforcer overrides.
   const ks3LiveDisagrees = ks3Disagreements.filter(d => d.four_layer_ok === true);
-  if (ks3LiveDisagrees.length > 0 && transports) {
+  if (ks3LiveDisagrees.length > 0) {
     const ks3OvRes = await runErgoOversightGate(
       cp,
       ks3LiveDisagrees.map(d => ({
@@ -4875,9 +4879,10 @@ async function runSeatRereadAndGateFromPending(
       }
     });
 
-    // Wave AJ (`W-AJ-6`/`W-AJ-8`): route live `E-REREAD` `DISAGREE`s through `runErgoOversightGate`
-    // BEFORE they reach the Gate prompt so Ergo oversees 100% of Primary Enforcer overrides!
-    if (extraGateItems.length > 0 && transports) {
+    // Wave AJ (`W-AJ-6`/`W-AJ-8`, Wave AJ v4 `R1`): ALWAYS route live `E-REREAD` `DISAGREE`s
+    // through `runErgoOversightGate` (even when `transports` is null/absent so it executes its own
+    // fail-closed `OVERSIGHT_FAIL_CLOSED_SKIPPED` hold) BEFORE they reach the Gate prompt!
+    if (extraGateItems.length > 0) {
       const rrOvRes = await runErgoOversightGate(
         cp,
         extraGateItems.map(g => ({

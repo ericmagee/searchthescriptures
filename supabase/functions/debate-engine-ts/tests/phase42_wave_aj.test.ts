@@ -1148,6 +1148,16 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
       ],
     );
     assert.equal(/\bDG-\d+\b|Sight\s+32|Tension\s+\d+|private\s+guard/i.test(calls[1].prompt), false);
+    // Wave AJ v4 (`R3`, `WALL-15645`): Ergo format-retry prompt carries the exact whole Layer 4 sentence
+    // alongside `<= 6 verses MAX` and `<= 130 characters MAX`.
+    assert.ok(
+      calls[2].prompt.includes(
+        'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference.',
+      ),
+      'R3: Ergo format-retry prompt must include the exact whole Layer 4 sentence',
+    );
+    assert.ok(calls[2].prompt.includes('<= 6 verses MAX'), 'R3: Ergo format-retry prompt must include <= 6 verses MAX');
+    assert.ok(calls[2].prompt.includes('<= 130 characters MAX'), 'R3: Ergo format-retry prompt must include <= 130 characters MAX');
     const gptSeat = afterCure.panel_judgments[0];
     assert.equal(gptSeat.framework_verdict, 'BROKEN');
     assert.equal(gptSeat.drv_uncured, 0);
@@ -1385,6 +1395,216 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
     assert.ok(after.enforcer_log.some(l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'APPROVE'));
     assert.ok(after.enforcer_log.some(l => l.rule === 'E-ERGO-OVERSIGHT' && /vetoed=1/.test(String(l.cure_reason || ''))));
     assert.ok(after.call_costs.some(c => c.seat === 'ergo' && c.stage === expectedOvStage));
+  }
+
+  // 4. Wave AJ v4 (`R1`, `WALL-15645`): BOTH K-S3 (`stages_panel.ts` `ks3LiveDisagrees`) and
+  //    E-REREAD (`extraGateItems`) MUST invoke `runErgoOversightGate` WITHOUT `&& transports` so
+  //    absent/null `transports` (or missing `enforcer2`) ALWAYS executes `OVERSIGHT_FAIL_CLOSED_SKIPPED`
+  //    and NEVER lets an unreviewed override reach the judge.
+  {
+    const stagesPanelSrc = fs.readFileSync(
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'orchestrator', 'stages_panel.ts'),
+      'utf8',
+    );
+    assert.equal(
+      /if\s*\(\s*ks3LiveDisagrees\.length\s*>\s*0\s*&&\s*transports\s*\)/.test(stagesPanelSrc),
+      false,
+      'R1: K-S3 runErgoOversightGate guard must NOT gate on && transports',
+    );
+    assert.equal(
+      /if\s*\(\s*extraGateItems\.length\s*>\s*0\s*&&\s*transports\s*\)/.test(stagesPanelSrc),
+      false,
+      'R1: E-REREAD runErgoOversightGate guard must NOT gate on && transports',
+    );
+    assert.match(stagesPanelSrc, /if\s*\(\s*ks3LiveDisagrees\.length\s*>\s*0\s*\)/);
+    assert.match(stagesPanelSrc, /if\s*\(\s*extraGateItems\.length\s*>\s*0\s*\)/);
+
+    // Direct null/undefined transport fail-closed checks for BOTH K-S3 & E-REREAD stages
+    const cpWithEnf2 = makeBaseCp({ includeEnforcer2: true });
+    const ks3NoTx = await runErgoOversightGate(
+      cpWithEnf2,
+      [{ id: 'sol|K1.1', seat: 'sol', rule: 'K-S3', flagged_line: 'D6 withdrawn', right: 'CONCEDED', why: VALID_ERGO_APPROVE_WHY }],
+      undefined,
+      'panel',
+      'ENFORCERS',
+    );
+    assert.equal(ks3NoTx.approvedIds.size, 0, 'R1 K-S3 no-transport must NOT approve');
+    assert.equal(ks3NoTx.vetoedById.has('sol|K1.1'), true, 'R1 K-S3 no-transport must hold override');
+    assert.ok(ks3NoTx.logs.some(l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_SKIPPED/.test(String(l.cure_reason || ''))));
+
+    const rrNoTx = await runErgoOversightGate(
+      cpWithEnf2,
+      [{ id: 'E-REREAD|S1|E-RES', seat: 'sol', rule: 'E-REREAD', flagged_line: 'RESULT: CHALLENGER WINS', right: '', why: VALID_ERGO_APPROVE_WHY }],
+      undefined,
+      'panel',
+      'PANEL_REREAD',
+    );
+    assert.equal(rrNoTx.approvedIds.size, 0, 'R1 E-REREAD no-transport must NOT approve');
+    assert.equal(rrNoTx.vetoedById.has('E-REREAD|S1|E-RES'), true, 'R1 E-REREAD no-transport must hold override');
+    assert.ok(rrNoTx.logs.some(l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_SKIPPED/.test(String(l.cure_reason || ''))));
+
+    // End-to-end K-S3 (`stageEnforcers`) fail-closed when oversight skips (`enforcer2` absent)
+    const cpKs3Skip = makeBaseCp({ includeEnforcer2: false });
+    cpKs3Skip.panel_judgments = [
+      {
+        seat: 'sol',
+        pool_seat: 'sol',
+        fam: 'openai',
+        api_model: 'gpt-5.4',
+        role: 'panel',
+        raw_text: 'RESULT: DEFENDER WINS\nFRAMEWORK VERDICT: HELD',
+        verdict_tag: 'HELD',
+        framework_verdict: 'HELD',
+        defense_standing: 'SELF-SUPPORTED',
+        challenge_standing: 'COLLAPSED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+        engine_result_word: null,
+        finish_reason: 'stop',
+        drv_items: [
+          {
+            rule: 'K-S3',
+            link: 'D6',
+            line: 'I grant Matthew 1:18 describes conception before union.',
+            response_line: 'STANDS WITHOUT IT because [L1] Acts 2:30 "of the fruit of his loins, according to the flesh"',
+            live: true,
+          } as unknown as JudgeSeatOutcome['drv_items'][number],
+        ],
+        drv_uncured: 0,
+        cure_skipped_trial_only: false,
+        cure_llm_called: false,
+        fum_called: false,
+        removed: false,
+        removed_reason: null,
+        audit_marks: [],
+      },
+    ];
+    const ks3SkipTx = {
+      db: makeMockDb(),
+      llm: {
+        call: async (req: LlmCallRequest) => {
+          if (req.stage === 'ENFORCERS') {
+            return {
+              text: `ENFORCER: K1.1 -- DISAGREE -- NEEDS: YES -- ${VALID_ERGO_APPROVE_WHY}`,
+              finish_reason: 'stop',
+              prompt_tokens: 400,
+              completion_tokens: 60,
+              cost_usd: 0.002,
+            };
+          }
+          return { text: `ENFORCER: S1.1 -- AGREE -- ${VALID_ERGO_APPROVE_WHY}`, finish_reason: 'stop', prompt_tokens: 100, completion_tokens: 20, cost_usd: 0.001 };
+        },
+      },
+    } as unknown as OrchestratorTransports;
+    const afterKs3Skip = await stageEnforcers(cpKs3Skip, ks3SkipTx);
+    assert.equal(
+      (afterKs3Skip.panel_judgments[0].sb_items || []).some(it => it.rule === 'K-S3'),
+      false,
+      'R1: K-S3 DISAGREE must NOT reach sb_items when Oversight fails closed (SKIPPED)',
+    );
+    assert.ok(
+      afterKs3Skip.enforcer_log.some(
+        l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_SKIPPED/.test(String(l.cure_reason || '')),
+      ),
+      'R1: K-S3 must log OVERSIGHT_FAIL_CLOSED_SKIPPED HELD row',
+    );
+    assert.ok(
+      afterKs3Skip.enforcer_log.some(l => l.rule === 'K-S3' && l.cure_status === 'HELD' && /ENFORCER VETOED \(E-ERGO-OVERSIGHT\)/.test(String(l.cure_reason || ''))),
+      'R1: held K-S3 primary row must downgrade to HELD',
+    );
+
+    // End-to-end E-REREAD (`stageRereadAndGate`) fail-closed when oversight skips (`enforcer2` absent)
+    const cpRrSkip = makeBaseCp({ includeEnforcer2: false });
+    cpRrSkip.flags.reread_enabled = true;
+    cpRrSkip.stage_cursor = 'REREAD_AND_GATE';
+    cpRrSkip.panel_judgments = [
+      {
+        seat: 'sol',
+        pool_seat: 'sol',
+        fam: 'openai',
+        api_model: 'gpt-5.4',
+        role: 'panel',
+        raw_text:
+          'DEFENSE STANDING: COLLAPSED\nCHALLENGE STANDING: SELF-SUPPORTED\nCONCEDED LINKS: 0\nCHALLENGER CONCEDED LINKS: 0\n' +
+          'KEYSTONE: D6 -- BROKEN\n' +
+          'RESULT: DEFENDER WINS -- [L1] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L3] Romans 1:3 "which was made of the seed of David according to the flesh;" | [L4] Defense chain holds.\nFRAMEWORK VERDICT: HELD',
+        verdict_tag: 'HELD',
+        framework_verdict: 'HELD',
+        defense_standing: 'COLLAPSED',
+        challenge_standing: 'SELF-SUPPORTED',
+        conceded_links: 0,
+        challenger_conceded_links: 0,
+        engine_result_word: null,
+        finish_reason: 'stop',
+        drv_items: [],
+        drv_uncured: 0,
+        cure_skipped_trial_only: false,
+        cure_llm_called: false,
+        fum_called: false,
+        removed: false,
+        removed_reason: null,
+        audit_marks: [],
+      },
+    ];
+    cpRrSkip.pending_sendback_results = [
+      {
+        seat: 'sol',
+        sb_messages: [],
+        sb_reply:
+          'SENDBACK: S1 || CHANGE TO: RESULT: CHALLENGER WINS -- [L1] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L3] Romans 1:3 "which was made of the seed of David according to the flesh;" | [L4] Loins and fleshly seed break the defense chain. || Quoted deciding words stand.',
+        sb_items: [
+          {
+            sid: 'S1',
+            rule: 'E-RES',
+            line: 'RESULT: DEFENDER WINS -- [L1] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L3] Romans 1:3 "which was made of the seed of David according to the flesh;" | [L4] Defense chain holds.',
+            why: '(right: UNDERDETERMINED) Initial E-RES check',
+            enforcer_right: 'UNDERDETERMINED',
+          } as DebateCheckpoint['pending_sendback_results'][number]['sb_items'][number],
+        ],
+      },
+    ];
+    const rrSkipStages: string[] = [];
+    const rrSkipTx = {
+      db: makeMockDb(),
+      llm: {
+        call: async (req: LlmCallRequest) => {
+          rrSkipStages.push(req.stage);
+          const userTxt = String(req.messages[req.messages.length - 1]?.content || '');
+          if (req.stage === 'PANEL_REREAD') {
+            const rrId = (userTxt.match(/REPLY LINE DUE:\s*(\S+)/) || [])[1] || 'S1.1';
+            return {
+              text: `ENFORCER: ${rrId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${VALID_SOL62_HARMONIZATION_DISAGREE}`,
+              finish_reason: 'stop',
+              prompt_tokens: 400,
+              completion_tokens: 80,
+              cost_usd: 0.002,
+            };
+          }
+          if (req.stage === 'PANEL_GATE_GROUND') {
+            const ids = [...userTxt.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*(\S+)/g)].map(m => m[1]);
+            return {
+              text: ids.map(id => `ENFORCER: ${id} -- AGREE -- ${VALID_ERGO_APPROVE_WHY}`).join('\n'),
+              finish_reason: 'stop',
+              prompt_tokens: 300,
+              completion_tokens: 50,
+              cost_usd: 0.001,
+            };
+          }
+          throw new Error(`R1: PANEL_GATE must NOT fire when E-REREAD Oversight fails closed; got ${req.stage}`);
+        },
+      },
+    } as unknown as OrchestratorTransports;
+    const afterRrSkip = await stageRereadAndGate(cpRrSkip, rrSkipTx);
+    assert.equal(rrSkipStages.includes('PANEL_GATE'), false, 'R1: PANEL_GATE must NOT fire when E-REREAD Oversight skips');
+    assert.ok(
+      afterRrSkip.enforcer_log.some(
+        l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_SKIPPED/.test(String(l.cure_reason || '')),
+      ),
+      'R1: E-REREAD must log OVERSIGHT_FAIL_CLOSED_SKIPPED HELD row',
+    );
+    const rrSkipRows = afterRrSkip.enforcer_log.filter(l => l.rule === 'E-REREAD' && l.seat === 'sol');
+    assert.equal(rrSkipRows[0]?.cure_status, 'RECORD-ONLY', 'R1: held E-REREAD row must downgrade to RECORD-ONLY');
+    assert.equal(dedupeEnforcerLogRows(afterRrSkip.enforcer_log).filter(l => l.cure_status === 'UNCURED').length, 0);
   }
 });
 
@@ -1774,12 +1994,42 @@ test('WAJ-9 (W-AJ-9 / WALL-15628 #3): Quoted "a labeled [L4] reading" in Sol S5 
   assert.equal(isInlineProseL4Mention('DR3 calls the retained extension \u201ca labeled ', ' reading\u201d'), true);
   assert.equal(isInlineProseL4Mention('quoting DR3 "a labeled ', ' reading"'), true);
   assert.equal(isInlineProseL4Mention('Luke 1:35 "the power of the Highest shall overshadow thee" ', ' C3 joins'), false);
-  // Wave AJ v3 (`F7`): structural [L4] placed after "as", "the", "of" MUST NOT be misread as prose!
-  assert.equal(isInlineProseL4Mention('[L3] Luke 1:35 read as ', ' The Holy Ghost shall overshadow Mary.'), false);
-  const readAsParsed = parseFourLayerWhy(
-    '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." | [L3] Luke 1:35 "The Holy Ghost shall come upon thee" read as [L4] The Holy Ghost is the stated origin of conception.',
+  // Wave AJ v3 (`F7`) + Wave AJ v4 (`R4`, `WALL-15645`): ALL FOUR regression cases side by side!
+  // Case 1: determiner `that [L4] of ...` inside a structural `[L4]` stays intact as ONE `[L4]` (never cut at `that`)
+  const r4Case1 = '[L4] Origin is named; that [L4] of the challenger rests on one row.';
+  const r4Case1Parsed = parseFourLayerWhy(r4Case1);
+  assert.equal(
+    r4Case1Parsed.l4,
+    'Origin is named; that [L4] of the challenger rests on one row.',
+    `R4 Case 1 parseFourLayerWhy must keep full [L4] intact; got ${JSON.stringify(r4Case1Parsed.l4)}`,
   );
-  assert.equal(readAsParsed.l4, 'The Holy Ghost is the stated origin of conception.');
+  assert.equal(r4Case1Parsed.l4Blocks?.length, 1);
+  const r4Case1Spans = extractLineL4Spans(r4Case1);
+  assert.equal(r4Case1Spans.length, 1, `R4 Case 1 extractLineL4Spans must return 1 intact span; got ${JSON.stringify(r4Case1Spans)}`);
+  assert.equal(r4Case1Spans[0].measured, 'Origin is named; that [L4] of the challenger rests on one row.');
+
+  // Case 2: determiner/possessive prose mention (`This [L4] is overstated.`, `Paul's [L4] rests ...`) -> 0 structural `[L4]` spans
+  const r4Case2 = 'This [L4] is overstated.';
+  const r4Case2Parsed = parseFourLayerWhy(r4Case2);
+  assert.equal(r4Case2Parsed.l4, null, `R4 Case 2 must yield l4=null; got ${JSON.stringify(r4Case2Parsed.l4)}`);
+  assert.equal(r4Case2Parsed.l4Blocks, undefined);
+  assert.equal(extractLineL4Spans(r4Case2).length, 0, 'R4 Case 2 extractLineL4Spans must return 0 spans');
+  const r4Case2Poss = "Paul's [L4] rests on one verse.";
+  assert.equal(parseFourLayerWhy(r4Case2Poss).l4, null);
+  assert.equal(extractLineL4Spans(r4Case2Poss).length, 0);
+
+  // Case 3: structural `[L4]` after `read as` -> structural `[L4]` (37 chars)
+  assert.equal(isInlineProseL4Mention('[L3] Luke 1:35 read as ', ' The Holy Ghost is named as the power.'), false);
+  const r4Case3 = '[L3] Luke 1:35 read as [L4] The Holy Ghost is named as the power.';
+  const r4Case3Parsed = parseFourLayerWhy(r4Case3);
+  assert.equal(r4Case3Parsed.l4, 'The Holy Ghost is named as the power.');
+  assert.equal(r4Case3Parsed.l4!.length, 37, `R4 Case 3 expected 37 chars, got ${r4Case3Parsed.l4!.length}`);
+  const r4Case3Spans = extractLineL4Spans(r4Case3);
+  assert.equal(r4Case3Spans.length, 1);
+  assert.equal(r4Case3Spans[0].measured, 'The Holy Ghost is named as the power.');
+  assert.equal(r4Case3Spans[0].measured.length, 37);
+
+  // Case 4: Verbatim Run 31 Sol S5 (85816/85820) -> l4Len = 104, l4Blocks = 1 (verified immediately below)
 
   const parsed = parseFourLayerWhy(combined);
   assert.equal(

@@ -958,14 +958,50 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
     .replace(/[\u201c\u201d]/g, '"')
     .replace(/[\u2018\u2019]/g, "'");
   const out: Array<{ raw: string; measured: string }> = [];
-  const re = /(?:DECIDES\s+)?\[L4\]\s*:?\s*(?:"([^"\n]+)"|((?:(?!(?:\s*(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS)\s*:|\s*\||\s*\[L[1-4]\])).)+))/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(clean)) !== null) {
-    const beforeTag = clean.slice(0, m.index);
-    const tagLen = (m[0].match(/^(?:DECIDES\s+)?\[L4\]/i)?.[0] || '[L4]').length;
-    const afterTag = clean.slice(m.index + tagLen);
-    if (!/^DECIDES\s+/i.test(m[0]) && isInlineProseL4Mention(beforeTag, afterTag)) continue;
-    const body = String(m[1] !== undefined ? m[1] : m[2] || '').trim();
+  const headRe = /(?:DECIDES\s+)?\[L4\]\s*:?\s*/gi;
+  const stopRe =
+    /\s*(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS)\s*:|\s*\||\s*\[L([1-4])\]/gi;
+  const afterCloseQRe =
+    /^\s*(?:$|\n|\||(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS)\s*:|\[L[1-4]\])/i;
+  let hm: RegExpExecArray | null;
+  while ((hm = headRe.exec(clean)) !== null) {
+    const beforeTag = clean.slice(0, hm.index);
+    const tagLen = (hm[0].match(/^(?:DECIDES\s+)?\[L4\]/i)?.[0] || '[L4]').length;
+    const afterTag = clean.slice(hm.index + tagLen);
+    if (!/^DECIDES\s+/i.test(hm[0]) && isInlineProseL4Mention(beforeTag, afterTag)) continue;
+    const bodyStart = hm.index + hm[0].length;
+    if (bodyStart >= clean.length) break;
+    let body = '';
+    let nextPos = bodyStart;
+    if (clean[bodyStart] === '"') {
+      const closeQ = clean.indexOf('"', bodyStart + 1);
+      const nlIdx = clean.indexOf('\n', bodyStart + 1);
+      if (closeQ !== -1 && (nlIdx === -1 || closeQ < nlIdx) && afterCloseQRe.test(clean.slice(closeQ + 1))) {
+        body = clean.slice(bodyStart + 1, closeQ).trim();
+        nextPos = closeQ + 1;
+      }
+    }
+    if (!body && nextPos === bodyStart) {
+      const nlIdx = clean.indexOf('\n', bodyStart);
+      let stopIdx = nlIdx === -1 ? clean.length : nlIdx;
+      stopRe.lastIndex = bodyStart;
+      let sm: RegExpExecArray | null;
+      while ((sm = stopRe.exec(clean)) !== null && sm.index < stopIdx) {
+        if (sm[1] === '4') {
+          const innerTagPos = sm.index + sm[0].toUpperCase().indexOf('[L4]');
+          const innerBefore = clean.slice(0, innerTagPos);
+          const innerAfter = clean.slice(innerTagPos + 4);
+          if (isInlineProseL4Mention(innerBefore, innerAfter)) {
+            continue;
+          }
+        }
+        stopIdx = sm.index;
+        break;
+      }
+      body = clean.slice(bodyStart, stopIdx).trim();
+      nextPos = stopIdx;
+    }
+    headRe.lastIndex = Math.max(headRe.lastIndex, nextPos);
     if (!body) continue;
     // Skip bare layer-list markers such as `LAYERS: [L1] ... [L4] -- BASIS:` where `[L4]` carries no inference words
     if (/^(?:--|[\u2014\u2013|;:,.\s])*$/.test(body)) continue;

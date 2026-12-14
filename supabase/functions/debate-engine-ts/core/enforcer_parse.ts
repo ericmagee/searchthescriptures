@@ -334,6 +334,17 @@ export function isInlineProseL4Mention(before: string, after: string): boolean {
     return true;
   }
 
+  // 4) Wave AJ v4 (`R4`, `WALL-15645`): determiner or possessive (`this`, `that`, `these`, `those`,
+  //    `its`, `their`, `his`, `her`, `my`, `our`, or possessive `'s`) immediately before `[L4]`
+  //    followed by lowercase prose or punctuation (e.g. `that [L4] of the challenger`,
+  //    `This [L4] is overstated.`, `Paul's [L4] rests on...`) is an inline prose mention, NOT structural.
+  if (
+    /(?:\b(?:this|that|these|those|its|their|his|her|my|our)|['\u2019]s)\s+$/i.test(b) &&
+    (!a || /^[a-z.,;:!?)\]\u201d"']/.test(a))
+  ) {
+    return true;
+  }
+
   return false;
 }
 
