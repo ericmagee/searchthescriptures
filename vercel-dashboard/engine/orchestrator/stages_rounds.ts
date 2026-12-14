@@ -5,7 +5,6 @@ import {
   routeVerseConfirmedToReversed,
 } from '../core/cure.ts';
 import { parseEs2Replies, type EnforcerItemMeta } from '../core/enforcer_parse.ts';
-import { buildGrantsLists } from '../core/panel_artifacts.ts';
 import {
   checkEnforcerFourLayerSubstance,
   e4lCanonDbBook,
@@ -3600,18 +3599,15 @@ function collectForfeitCandidatesForPhase(
     const laterText = String(cp.rounds?.[spec.laterKey] || '').trim();
     if (!laterText) continue;
 
-    const priorRoundSubset: Record<string, string> = {};
-    for (const pk of spec.priorKeys) {
-      const txt = String(cp.rounds?.[pk] || '').trim();
-      if (txt) priorRoundSubset[pk] = txt;
-    }
-    if (Object.keys(priorRoundSubset).length === 0) continue;
+    const hasPriorRound = spec.priorKeys.some(pk => String(cp.rounds?.[pk] || '').trim().length > 0);
+    if (!hasPriorRound) continue;
 
-    // Gate 1 (`R2`): read Enforcer grant/withdrawal records from `MID_DEBATE_GRANTS_R2`/
-    // `MID_DEBATE_GRANTS_R3` and `pkgTWC` (`close_enforcer.confirmed`). When Enforcer
-    // mid-debate grant records exist (`skipped === false`), trust ONLY Enforcer records so
-    // sides with 0 confirmed prior grants/withdrawals incur 0 LLM calls. Fall back to
-    // deterministic `buildGrantsLists` only when `mid_debate_grants` was absent/skipped.
+    // Gate 1 (`WALL-15689 R2`): strictly Enforcer-only grant/withdrawal records from
+    // `MID_DEBATE_GRANTS_R2` / `MID_DEBATE_GRANTS_R3` (ONLY when `skipped === false`, admitting
+    // ONLY `WITHDRAWAL` or `CONCESSION` and dropping `NARROWING`/other kinds) plus `pkgTWC`
+    // (`close_enforcer.confirmed` at `R4`). No deterministic `buildGrantsLists` fallback: if
+    // Enforcer mid-debate grants are absent or skipped and no confirmed Enforcer entries exist,
+    // fail closed with 0 candidates and 0 LLM calls.
     const priorGrants: Array<{ round: string; quote: string }> = [];
     const seenPrior = new Set<string>();
     const addPrior = (round: string, quote: string, trustEnforcerKind = false) => {
@@ -3626,27 +3622,22 @@ function collectForfeitCandidatesForPhase(
       priorGrants.push({ round: rUp, quote: q });
     };
 
-    const hasEnforcerGrantsR2 =
-      Boolean(cp.mid_debate_grants?.after_r2) && cp.mid_debate_grants?.after_r2?.skipped === false;
-    const hasEnforcerGrantsR3 =
-      Boolean(cp.mid_debate_grants?.after_r3) && cp.mid_debate_grants?.after_r3?.skipped === false;
-    const hasEnforcerGrantsForPhase =
-      phase === 'R2' ? hasEnforcerGrantsR2 : hasEnforcerGrantsR2 || hasEnforcerGrantsR3;
-
-    const mdgEntries = [
-      ...(cp.mid_debate_grants?.after_r2?.entries || []),
-      ...(cp.mid_debate_grants?.after_r3?.entries || []),
+    const mdgEntries: MidDebateGrantEntry[] = [
+      ...(cp.mid_debate_grants?.after_r2?.skipped === false
+        ? cp.mid_debate_grants.after_r2.entries || []
+        : []),
+      ...(phase !== 'R2' && cp.mid_debate_grants?.after_r3?.skipped === false
+        ? cp.mid_debate_grants.after_r3.entries || []
+        : []),
     ];
     for (const e of mdgEntries) {
       if (String(e.side || '').toUpperCase() !== spec.side) continue;
       if (e.kind === 'WITHDRAWAL' || e.kind === 'CONCESSION') {
         addPrior(e.round, e.quote, true);
-      } else if (e.kind === 'NARROWING' || FORFEIT_PRIOR_WITHDRAWAL_RE.test(e.quote || '')) {
-        addPrior(e.round, e.quote, false);
       }
     }
 
-    if (phase === 'R4' && Array.isArray(cp.close_enforcer?.confirmed)) {
+    if (phase === 'R4' && cp.close_enforcer?.skipped !== true && Array.isArray(cp.close_enforcer?.confirmed)) {
       for (const rawC of cp.close_enforcer.confirmed) {
         if (!rawC || typeof rawC !== 'object') continue;
         const cObj = rawC as Record<string, unknown>;
@@ -3654,18 +3645,10 @@ function collectForfeitCandidatesForPhase(
         if (cSide !== spec.side) continue;
         const priorR = String(cObj.earlier_round || cObj.round || (spec.side === 'DEFENDER' ? 'CR3' : 'DR3')).toUpperCase();
         const priorQ = String(cObj.earlier_q || cObj.quote || cObj.prior_q || '').trim();
-        if (priorQ) addPrior(priorR, priorQ);
+        if (priorQ) addPrior(priorR, priorQ, false);
       }
     }
 
-    if (!hasEnforcerGrantsForPhase) {
-      const detGrants = buildGrantsLists(priorRoundSubset);
-      const detList =
-        spec.side === 'DEFENDER' ? detGrants.defenderGrants : detGrants.challengerGrants;
-      for (const g of detList || []) {
-        addPrior(g.round, g.sentence);
-      }
-    }
     if (priorGrants.length === 0) continue;
 
     // Gate 2: scan later speech for affirmative reliance (strictly excluding recap/quoting and narrowed limbs)

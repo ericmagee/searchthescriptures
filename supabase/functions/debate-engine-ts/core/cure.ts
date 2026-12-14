@@ -757,12 +757,13 @@ export function scanAnswerCheckContradictions(rawText: unknown): AnswerCheckCont
   >();
 
   for (const line of ls) {
-    // Wave AL v3 (`WALL-15687 B6`): match the exact same round-tag forms `b7ParseAc` reads,
-    // including `[CR3]`, `[CR3, Link 1]`, `[CR4, D1]`, `[CR3; CR4]`, `(CR3)`, extracting the
-    // normalized base round tag `CR1..CR4` / `DR1..DR4` while keying on the 4-tuple
+    // Wave AL v4 (`WALL-15689 B6`): match 100% of round-tag forms `b7ParseAc` reads,
+    // including optional leading whitespace and space-separated suffixes (`[DR3 LINK 1, P1]`,
+    // `[CR4 D1]`, `[CR3 premise 2]`, `[DR3 P4]`, `[ CR3 ]`, `[CR3, Link 1]`, `(CR4, D1)`),
+    // extracting the normalized base round tag while keying on the 4-tuple
     // `(verse, baseRoundTag, normalizedMeans, normalizedAnswer)`.
     const hm = line.match(
-      /^ANSWER\s+CHECK\s*:\s*(.+?)\s*(?:--|\u2014|\u2013)\s*[\[(]\s*((?:CR|DR)[1-4])(?:\s*[,;][^\]\)\n]*)?[\])]/i,
+      /^ANSWER\s+CHECK\s*:\s*(.+?)\s*(?:--|\u2014|\u2013)\s*[\[(]\s*((?:CR|DR)[1-4]?)\b[^\]\)\n]*[\])]/i,
     );
     if (!hm) continue;
     const roundTag = hm[2].toUpperCase();

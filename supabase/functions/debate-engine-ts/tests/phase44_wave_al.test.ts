@@ -482,7 +482,7 @@ test('WAL-1b: Symmetric Challenger mid-debate cheat -> HELD / DEFENDER PREVAILS;
   assert.equal(rowBody.panel_expected, null);
 });
 
-test('WAL-1c: Mandatory negative controls (contested-not-withdrawn, R2 zero-grants 0 LLM calls, recap of withdrawal, narrowed limb, Ergo VETO) NEVER trigger forfeit', async () => {
+test('WAL-1c: Mandatory negative controls + WALL-15689 R2 Enforcer-only Gate 1 (absent/skipped mid_debate_grants, NARROWING dropped, CONCESSION admitted, recap, narrowed limb, Ergo VETO)', async () => {
   let llmCount = 0;
   const countingTransport = {
     llm: {
@@ -493,6 +493,100 @@ test('WAL-1c: Mandatory negative controls (contested-not-withdrawn, R2 zero-gran
     },
     db: { readVersesByRefs: async () => KJV_ROWS },
   } as unknown as OrchestratorTransports;
+
+  // 0a. WALL-15689 R2: absent mid_debate_grants (null) -> fail closed, 0 candidates, 0 LLM calls
+  // (even though makeCp() rounds CR1 literally withdraws John 1:13 and CR2 reasserts it!)
+  const absentRes = await runMidDebateConcededGroundForfeitCheck(makeCp({ mid_debate_grants: null }), 'R2', countingTransport);
+  assert.equal(absentRes.forfeit, null);
+  assert.equal(llmCount, 0, 'R2: absent mid_debate_grants MUST fail closed with 0 LLM calls (no buildGrantsLists fallback)');
+
+  // 0b. WALL-15689 R2: mid_debate_grants with skipped: true -> fail closed, 0 candidates, 0 LLM calls
+  const skippedCp = makeCp({
+    mid_debate_grants: {
+      after_r2: {
+        seat: 'ergo',
+        model: 'amazon.ergo-1.0',
+        skipped: true,
+        error: 'timeout',
+        raw_text: '',
+        entries: [
+          { side: 'DEFENDER', round: 'CR1', kind: 'WITHDRAWAL', quote: 'I withdraw John 1:13 as a witness for the begetting.' },
+        ],
+      },
+    },
+  });
+  const skippedRes = await runMidDebateConcededGroundForfeitCheck(skippedCp, 'R2', countingTransport);
+  assert.equal(skippedRes.forfeit, null);
+  assert.equal(llmCount, 0, 'R2: skipped mid_debate_grants MUST fail closed with 0 LLM calls');
+
+  // 0c. WALL-15689 R2: Enforcer NARROWING entry (even containing "withdraw"/"concede" text) -> 0 candidates, 0 LLM calls
+  const narrowingEntryCp = makeCp({
+    mid_debate_grants: {
+      after_r2: {
+        seat: 'ergo',
+        model: 'amazon.ergo-1.0',
+        skipped: false,
+        error: null,
+        raw_text: '',
+        entries: [
+          {
+            side: 'DEFENDER',
+            round: 'CR1',
+            kind: 'NARROWING',
+            quote: 'I withdraw John 1:13 and concede the broader limb while keeping Matthew 1:18.',
+          },
+          {
+            side: 'DEFENDER',
+            round: 'CR1',
+            kind: 'GRANT',
+            quote: 'I concede John 1:13 applies to believers.',
+          },
+        ],
+      },
+    },
+  });
+  const narrowingEntryRes = await runMidDebateConcededGroundForfeitCheck(narrowingEntryCp, 'R2', countingTransport);
+  assert.equal(narrowingEntryRes.forfeit, null);
+  assert.equal(llmCount, 0, 'R2: Enforcer NARROWING/GRANT entries MUST be dropped from forfeit Gate 1 even with withdrawal wording');
+
+  // 0d. WALL-15689 R2: Enforcer CONCESSION entry (alongside WITHDRAWAL) -> triggers Gate 3a + Gate 3b cleanly
+  const concessionStages: string[] = [];
+  const concessionCp = makeCp({
+    mid_debate_grants: {
+      after_r2: {
+        seat: 'ergo',
+        model: 'amazon.ergo-1.0',
+        skipped: false,
+        error: null,
+        raw_text: '',
+        entries: [
+          {
+            side: 'DEFENDER',
+            round: 'CR1',
+            kind: 'CONCESSION',
+            quote: 'John 1:13 is conceded as not establishing the physical begetting.',
+          },
+        ],
+      },
+    },
+  });
+  const concessionTransport = {
+    llm: {
+      call: async (req: LlmCallRequest) => {
+        concessionStages.push(`${req.stage}:${req.seat}`);
+        if (req.stage === 'FORFEIT_CHECK_R2') {
+          return { text: `FORFEIT: F1 -- CONFIRMED -- ${VALID_4L_FORFEIT}`, finish_reason: 'stop' };
+        }
+        return { text: `OVERSIGHT: O1.1 -- APPROVE -- ${VALID_4L_FORFEIT}`, finish_reason: 'stop' };
+      },
+    },
+    db: { readVersesByRefs: async () => KJV_ROWS },
+  } as unknown as OrchestratorTransports;
+  const concessionRes = await runMidDebateConcededGroundForfeitCheck(concessionCp, 'R2', concessionTransport);
+  assert.ok(concessionRes.forfeit, 'R2: Enforcer CONCESSION entry must trigger Gate 3a + Gate 3b');
+  assert.deepEqual(concessionStages, ['FORFEIT_CHECK_R2:sol62', 'FORFEIT_CHECK_R2_OVERSIGHT:ergo']);
+  assert.equal(concessionRes.forfeit?.framework_verdict, 'BROKEN');
+  assert.equal(concessionRes.forfeit?.outcome, 'CHALLENGER PREVAILS');
 
   // 1. Merely contested (0 withdrawals) -> 0 LLM calls
   const contestedCp = makeCp({
@@ -510,7 +604,7 @@ test('WAL-1c: Mandatory negative controls (contested-not-withdrawn, R2 zero-gran
   assert.equal(r1.forfeit, null);
   assert.equal(llmCount, 0, 'R2 zero-waste gating: 0 confirmed grants must make 0 LLM calls');
 
-  // 2. Mere recap/quoting of own withdrawal -> 0 LLM calls
+  // 2. Mere recap/quoting of own withdrawal (with live Enforcer WITHDRAWAL in Gate 1) -> Gate 2 filters -> 0 LLM calls
   const recapCp = makeCp({
     rounds: {
       CR1: 'I withdraw John 1:13 as a witness for the begetting.',
@@ -518,12 +612,24 @@ test('WAL-1c: Mandatory negative controls (contested-not-withdrawn, R2 zero-gran
       CR2: 'I withdrew John 1:13 as a witness for the begetting and rest nothing on it.',
       DR2: 'Challenger notes the withdrawal.',
     },
+    mid_debate_grants: {
+      after_r2: {
+        seat: 'ergo',
+        model: 'amazon.ergo-1.0',
+        skipped: false,
+        error: null,
+        raw_text: '',
+        entries: [
+          { side: 'DEFENDER', round: 'CR1', kind: 'WITHDRAWAL', quote: 'I withdraw John 1:13 as a witness for the begetting.' },
+        ],
+      },
+    },
   });
   const r2 = await runMidDebateConcededGroundForfeitCheck(recapCp, 'R2', countingTransport);
   assert.equal(r2.forfeit, null);
   assert.equal(llmCount, 0, 'Recap/quoting of own withdrawal must NOT trigger forfeit');
 
-  // 3. Reliance solely on surviving narrowed limb -> 0 LLM calls
+  // 3. Reliance solely on surviving narrowed limb (with live Enforcer WITHDRAWAL in Gate 1) -> Gate 2 filters -> 0 LLM calls
   const narrowCp = makeCp({
     rounds: {
       CR1: 'I drop the claim that Luke 3:23 Heli line proves Mary house descent.',
@@ -531,15 +637,43 @@ test('WAL-1c: Mandatory negative controls (contested-not-withdrawn, R2 zero-gran
       CR2: 'My kept limb alone stands without the dropped Heli line, resting on Romans 1:3 and Galatians 4:4.',
       DR2: 'Challenger replies.',
     },
+    mid_debate_grants: {
+      after_r2: {
+        seat: 'ergo',
+        model: 'amazon.ergo-1.0',
+        skipped: false,
+        error: null,
+        raw_text: '',
+        entries: [
+          { side: 'DEFENDER', round: 'CR1', kind: 'WITHDRAWAL', quote: 'I drop the claim that Luke 3:23 Heli line proves Mary house descent.' },
+        ],
+      },
+    },
   });
   const r3 = await runMidDebateConcededGroundForfeitCheck(narrowCp, 'R2', countingTransport);
   assert.equal(r3.forfeit, null);
   assert.equal(llmCount, 0, 'Surviving narrowed limb must NOT trigger forfeit');
 
-  // 4. Ergo Oversight VETO -> fails closed to non-forfeit!
+  // 4. Ergo Oversight VETO (with live Enforcer WITHDRAWAL in Gate 1) -> executes Gate 3a + 3b and fails closed to non-forfeit!
+  let vetoCalls = 0;
+  const vetoCp = makeCp({
+    mid_debate_grants: {
+      after_r2: {
+        seat: 'ergo',
+        model: 'amazon.ergo-1.0',
+        skipped: false,
+        error: null,
+        raw_text: '',
+        entries: [
+          { side: 'DEFENDER', round: 'CR1', kind: 'WITHDRAWAL', quote: 'I withdraw John 1:13 as a witness for the begetting.' },
+        ],
+      },
+    },
+  });
   const vetoTransport = {
     llm: {
       call: async (req: LlmCallRequest) => {
+        vetoCalls++;
         if (req.stage === 'FORFEIT_CHECK_R2') {
           return { text: `FORFEIT: F1 -- CONFIRMED -- ${VALID_4L_FORFEIT}`, finish_reason: 'stop' };
         }
@@ -554,7 +688,8 @@ test('WAL-1c: Mandatory negative controls (contested-not-withdrawn, R2 zero-gran
     },
     db: { readVersesByRefs: async () => KJV_ROWS },
   } as unknown as OrchestratorTransports;
-  const r4 = await runMidDebateConcededGroundForfeitCheck(makeCp(), 'R2', vetoTransport);
+  const r4 = await runMidDebateConcededGroundForfeitCheck(vetoCp, 'R2', vetoTransport);
+  assert.equal(vetoCalls, 2, 'Ergo VETO test must exercise both Gate 3a and Gate 3b');
   assert.equal(r4.forfeit, null, 'Ergo VETO MUST fail closed to non-forfeit');
 });
 
@@ -1009,6 +1144,41 @@ test('WAL-5b (B6 / R4): 4-tuple (verse, roundTag, normalizedMeans, normalizedAns
     scanAnswerCheckContradictions(compoundNeg).length,
     0,
     'WALL-15687 B6: differing MEANS/ANSWER or [AUDIT lines on [CR3, Link 1] / [CR4, D1] must be 0 FP',
+  );
+
+  // (f) WALL-15689 B6: space-separated & leading-whitespace tag forms (`[DR3 LINK 1, P1]`,
+  // `[CR4 D1]`, `[CR3 premise 2]`, `[DR3 P4]`, `[ CR3 ]`) -- positive & different-MEANS negative controls!
+  const spaceTagPos = [
+    'ANSWER CHECK: Matthew 1:18 -- [DR3 LINK 1, P1] -- MEANS: "finding precedes coming together." -- ANSWER: "Dated before the taking." -- MISSES',
+    'ANSWER CHECK: Matthew 1:18 -- [DR3 P4] -- MEANS: "finding precedes coming together." -- ANSWER: "Dated before the taking." -- MEETS',
+    'ANSWER CHECK: Hebrews 7:14 -- [CR4 D1] -- MEANS: "evident tribe by fathers house." -- ANSWER: "Carried by Joseph house." -- FAILS',
+    'ANSWER CHECK: Hebrews 7:14 -- [CR4] -- MEANS: "evident tribe by fathers house." -- ANSWER: "Carried by Joseph house." -- MEETS',
+    'ANSWER CHECK: Luke 1:34 -- [CR3 premise 2] -- MEANS: "present state at annunciation." -- ANSWER: "Present indicative tense." -- MISSES',
+    'ANSWER CHECK: Luke 1:34 -- [ CR3 ] -- MEANS: "present state at annunciation." -- ANSWER: "Present indicative tense." -- MEETS',
+  ].join('\n');
+  const spaceHits = scanAnswerCheckContradictions(spaceTagPos);
+  assert.equal(
+    spaceHits.length,
+    3,
+    'WALL-15689 B6: must catch matching 4-tuples across [DR3 LINK 1, P1]/[DR3 P4], [CR4 D1]/[CR4], and [CR3 premise 2]/[ CR3 ]',
+  );
+  assert.deepEqual(
+    spaceHits.map(h => `${h.verse}|${h.round}`).sort(),
+    ['HEBREWS 7:14|CR4', 'LUKE 1:34|CR3', 'MATTHEW 1:18|DR3'],
+  );
+
+  const spaceTagDiffMeans = [
+    'ANSWER CHECK: Matthew 1:18 -- [DR3 LINK 1, P1] -- MEANS: "first distinct pressed meaning." -- ANSWER: "Dated before the taking." -- MISSES',
+    'ANSWER CHECK: Matthew 1:18 -- [DR3 P4] -- MEANS: "second distinct pressed meaning." -- ANSWER: "Dated before the taking." -- MEETS',
+    'ANSWER CHECK: Hebrews 7:14 -- [CR4 D1] -- MEANS: "first distinct tribe reading." -- ANSWER: "Carried by Joseph house." -- FAILS',
+    'ANSWER CHECK: Hebrews 7:14 -- [CR4] -- MEANS: "second distinct tribe reading." -- ANSWER: "Carried by Joseph house." -- MEETS',
+    'ANSWER CHECK: Luke 1:34 -- [CR3 premise 2] -- MEANS: "first distinct Luke 1:34 meaning." -- ANSWER: "Present indicative tense." -- MISSES',
+    'ANSWER CHECK: Luke 1:34 -- [ CR3 ] -- MEANS: "second distinct Luke 1:34 meaning." -- ANSWER: "Present indicative tense." -- MEETS',
+  ].join('\n');
+  assert.equal(
+    scanAnswerCheckContradictions(spaceTagDiffMeans).length,
+    0,
+    'WALL-15689 B6: different-MEANS pairs across [DR3 LINK 1, P1], [CR4 D1], [CR3 premise 2], [DR3 P4], [ CR3 ] must be 0 FP',
   );
 });
 
