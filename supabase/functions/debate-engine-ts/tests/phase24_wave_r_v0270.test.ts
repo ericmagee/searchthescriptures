@@ -1031,7 +1031,7 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
     '- [L1] The primary KJV scripture: ONE single KJV verse, quoted exactly with its book, chapter and verse (never stack multiple verses under [L1]).\n' +
     "- [L2] Source language: the Hebrew or Greek word(s) behind THAT single [L1] verse (with Strong's number and lexicon meaning).\n" +
     '- [L3] Supporting scripture: every further KJV verse quoted with its reference to support or contextualize [L1] (same chapter or other passages). [L3] MAX 6 verses.\n' +
-    '- [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
+    '- [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. Layers 1 to 3 are there only to justify Layer 4. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
   const fourBulletsLegacyIntake =
     '- [L1] The primary KJV scripture: ONE single KJV verse, quoted exactly with its book, chapter and verse (never stack multiple verses under [L1]).\n' +
     "- [L2] Source language: the Hebrew or Greek word(s) behind THAT single [L1] verse (with Strong's number and lexicon meaning).\n" +

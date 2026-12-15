@@ -17,6 +17,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { SERVICE_VERSION } from '../core/contracts.ts';
 import {
@@ -73,16 +74,19 @@ import {
   applyDraftRulebookPatches,
   buildGateUserPrompt,
   buildPanelCureUserPrompt,
+  CURE_RULE_GENERAL,
   ENFORCER_FOLLOWUP_RULES,
   ENFORCER_FOLLOWUP_SYS,
   JUDGE_ENFORCER_JAGR,
   JUDGE_ENFORCER_RULES,
   JUDGE_ENFORCER_SYS,
+  JUDGE_ENFORCER_USER_ROLE_REMINDER,
   PANEL_JUDGE_SYS_BASE,
   PANEL_METHOD_TOP,
   PANEL_POSTURE_PROMPT,
   POSTURE_HEADS,
   POSTURE_PART2,
+  REREAD_HEAD,
 } from '../prompts/panel_prompts.ts';
 import { createSupabaseCheckpointStore } from '../orchestrator/transports.ts';
 import type {
@@ -1167,8 +1171,9 @@ async function main(): Promise<void> {
   );
   check(
     'AM-32',
-    'Option A (#5/#24) removes 6-word [L4] floor (accepts concise 4-word [L4], rejects empty [L4]) while holding K-FC/K-FF/K-P/K-R untouched',
-    PANEL_JUDGE_SYS_BASE.includes('K-F, a TRIAL check') &&
+    'Option A (#5/#24) removes 6-word [L4] floor (accepts concise 4-word [L4], rejects empty [L4]), removes false K-F TRIAL label (S1), and holds K-FC/K-FF/K-P/K-R untouched',
+    !PANEL_JUDGE_SYS_BASE.includes('K-F, a TRIAL check') &&
+      PANEL_JUDGE_SYS_BASE.includes('a forced-link grade without the three quotations is returned for cure.') &&
       PANEL_JUDGE_SYS_BASE.includes('K-FC, a TRIAL check') &&
       PANEL_JUDGE_SYS_BASE.includes('K-FF, a TRIAL check') &&
       PANEL_JUDGE_SYS_BASE.includes('K-P, a TRIAL check') &&
@@ -1478,6 +1483,74 @@ async function main(): Promise<void> {
     'Wave AM release version bumped cleanly to SERVICE_VERSION=0.49.0',
     SERVICE_VERSION === '0.49.0',
     `SERVICE_VERSION=${SERVICE_VERSION}`,
+  );
+
+  // AM-42 (`#3489` / `WALL-15706` F1 + S1 + S3):
+  const f1Sentence = 'Layers 1 to 3 are there only to justify Layer 4.';
+  const f1RuntimeSurfaces = [
+    L4_LAYER_DEFINITION_RULE,
+    PANEL_JUDGE_SYS_BASE,
+    POSTURE_PART2,
+    PANEL_POSTURE_PROMPT,
+    ENFORCER_FOLLOWUP_RULES,
+    JUDGE_ENFORCER_JAGR,
+    JUDGE_ENFORCER_RULES,
+    PANEL_METHOD_TOP,
+    CURE_RULE_GENERAL,
+    ENFORCER_FOLLOWUP_SYS,
+    JUDGE_ENFORCER_SYS,
+    JUDGE_ENFORCER_USER_ROLE_REMINDER,
+    REREAD_HEAD,
+  ];
+  const engineRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const f1Files = [
+    'core/qr_and_contradiction.ts',
+    'handlers/assume_check_build.ts',
+    'orchestrator/stages_panel.ts',
+    'orchestrator/stages_rounds.ts',
+    'prompts/intake_prompts.ts',
+    'prompts/panel_prompts.ts',
+  ];
+  let f1TotalRuntimeSites = 0;
+  let f1MissingInlineSites = 0;
+  const f1PerFile: Record<string, number> = {};
+  const missingF1Re = /The link is shown by the layers; it is not written inside the \[L4\] field\.\s*\[L4\] does not justify \[L1\]\./g;
+  for (const rel of f1Files) {
+    const src = fs.readFileSync(path.join(engineRoot, rel), 'utf8');
+    const noImports = src.replace(/import\s+(?:type\s+)?\{[\s\S]*?\}\s*from\s+['"][^'"]+['"];?/g, '');
+    const literalHits = noImports.split(f1Sentence).length - 1;
+    const refHits = noImports
+      .split('\n')
+      .filter(l => !/^\s*(?:import\b|export\s+(?:type\s+)?\{|\*|\/\/)/.test(l))
+      .reduce((acc, l) => acc + (l.match(/\bL4_LAYER_DEFINITION_RULE\b/g) || []).length, 0);
+    f1PerFile[rel] = literalHits + refHits;
+    f1TotalRuntimeSites += literalHits + refHits;
+    f1MissingInlineSites += (noImports.match(missingF1Re) || []).length;
+  }
+  const cureSrc = fs.readFileSync(path.join(engineRoot, 'core/cure.ts'), 'utf8');
+  f1MissingInlineSites += (cureSrc.match(missingF1Re) || []).length;
+  const sendbackCode = fs
+    .readFileSync(path.join(engineRoot, 'core/sendback.ts'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const roundsSrc = fs.readFileSync(path.join(engineRoot, 'orchestrator/stages_rounds.ts'), 'utf8');
+  check(
+    'AM-42',
+    'WALL-15706 F1 restores "Layers 1 to 3 are there only to justify Layer 4." across all 31 runtime sites (0 missing inline copies; >= 27 vs base), S1 removes K-F TRIAL label, and S3 updates safe prose while keeping LINK-ROUND FORMAT CHECK token',
+    f1RuntimeSurfaces.every(s => s.includes(f1Sentence)) &&
+      f1MissingInlineSites === 0 &&
+      f1TotalRuntimeSites === 31 &&
+      f1PerFile['prompts/intake_prompts.ts'] === 3 &&
+      f1PerFile['prompts/panel_prompts.ts'] === 18 &&
+      f1PerFile['core/qr_and_contradiction.ts'] === 1 &&
+      f1PerFile['handlers/assume_check_build.ts'] === 2 &&
+      f1PerFile['orchestrator/stages_panel.ts'] === 4 &&
+      f1PerFile['orchestrator/stages_rounds.ts'] === 3 &&
+      !sendbackCode.includes('in its link round') &&
+      !sendbackCode.includes('non-close round') &&
+      !sendbackCode.includes('reversed in close round') &&
+      roundsSrc.includes('[AUDIT v27: LINK-ROUND FORMAT CHECK') &&
+      roundsSrc.includes('BEFORE THIS LINK EXAMINATION'),
+    `f1Total=${f1TotalRuntimeSites}, missingInline=${f1MissingInlineSites}, breakdown=${JSON.stringify(f1PerFile)}`,
   );
 
   console.log(`\n=== SUMMARY: ${passed}/${passed + failed} PASSED (${failed} FAILED) ===`);

@@ -1590,7 +1590,7 @@ function buildCitedRoundsBlock(roundPairs: Array<[string, string | undefined]>, 
   if (!rows.some(r => r.items.length > 0)) return '';
   const head =
     titlePrefix ||
-    `EVERY VERSE ${who} CITED BEFORE THIS LINK ROUND -- computed by the system from the transcript, not by a model; each verse is listed under the first round that cites it:`;
+    `EVERY VERSE ${who} CITED BEFORE THIS LINK EXAMINATION -- computed by the system from the transcript, not by a model; each verse is listed under the first round that cites it:`;
   return [head, ...rows.map(r => `${r.name}: ${r.items.length ? r.items.join(', ') : 'none'}`)].join('\n');
 }
 
@@ -1878,7 +1878,7 @@ export function checkLinkRoundFormat(text: string, side: 'D' | 'C'): { fault: bo
     why.push(`it is headed "${head.replace(/["\[\]]/g, '')}", as another round`);
   }
   if (!why.length) return { fault: false, why: [], audit_line: '' };
-  const audit_line = `[AUDIT v27: LINK-ROUND FORMAT CHECK (${side === 'D' ? 'D3' : 'C3'}) -- the ${side === 'D' ? 'defender' : 'challenger'}'s link round does not keep the link-round form: ${why.join('; ').replace(/[\[\]]/g, '')}. A format fault, recorded; no automatic grading. REVIEW THIS ROW.]`;
+  const audit_line = `[AUDIT v27: LINK-ROUND FORMAT CHECK (${side === 'D' ? 'D3' : 'C3'}) -- the ${side === 'D' ? 'defender' : 'challenger'}'s Link Examination does not keep the Link Examination form: ${why.join('; ').replace(/[\[\]]/g, '')}. A format fault, recorded; no automatic grading. REVIEW THIS ROW.]`;
   return { fault: true, why, audit_line };
 }
 
@@ -2105,8 +2105,8 @@ export function buildC4MisquotedGrantRetryPrompt(
   }
   if (!targetIds.length) return { prompt: '', target_ids: [] };
   const prompt =
-    `CLOSE GRANT QUOTATION RETRY (C4G): The following OPPONENT'S GRANTS entry/entries in your closing round did not match the opponent's exact words verbatim (${targetIds.join(', ')}). ` +
-    `Re-output your full closing round keeping your entire argument intact and fixing ONLY the misquoted quotation(s) below so each stands word-for-word as harvested (introduce ZERO new verses and ZERO new presses or charges):\n` +
+    `CLOSE GRANT QUOTATION RETRY (C4G): The following OPPONENT'S GRANTS entry/entries in your Closing Statement did not match the opponent's exact words verbatim (${targetIds.join(', ')}). ` +
+    `Re-output your full Closing Statement keeping your entire argument intact and fixing ONLY the misquoted quotation(s) below so each stands word-for-word as harvested (introduce ZERO new verses and ZERO new presses or charges):\n` +
     lines.join('\n');
   return { prompt, target_ids: targetIds };
 }
@@ -2175,7 +2175,7 @@ export function computeRoundPromptExtras(
     const cBlocks = parseChallengerLinkBlocks(rounds.DR3 || '');
     const cDecl = parseDeclaredLinks(rounds.DR1 || '', 'C');
     extras.g1cl = cBlocks.length
-      ? `THE C NUMBERS -- the LINK blocks of the challenger's round 3 link round, in its order, read by the system; C<j> is the j-th block and no other${cDecl.length ? ` (the challenger also declared C1..C${cDecl.length} in [DR1]; judges grade C1..Cm by [DR3] LINK blocks)` : ''}:\n` +
+      ? `THE C NUMBERS -- the LINK blocks of the challenger's Link Examination [DR3], in its order, read by the system; C<j> is the j-th block and no other${cDecl.length ? ` (the challenger also declared C1..C${cDecl.length} in [DR1]; judges grade C1..Cm by [DR3] LINK blocks)` : ''}:\n` +
         cBlocks.map(b => b.head).join('\n')
       : '';
     const openPresses = isOracle
@@ -2214,7 +2214,7 @@ export function computeRoundPromptExtras(
       [
         ['your round 1', rounds.DR1],
         ['your round 2', rounds.DR2],
-        ['your round 3, the link round', rounds.DR3],
+        ['your Link Examination [DR3]', rounds.DR3],
       ],
       'THE CHALLENGER',
       'THE VERSES YOU CITED IN YOUR EARLIER ROUNDS -- computed by the system from the transcript, not by a model; this round may name only these:',
@@ -2227,7 +2227,7 @@ export function computeRoundPromptExtras(
     const cBlocks = parseChallengerLinkBlocks(rounds.DR3 || '');
     const cDecl = parseDeclaredLinks(rounds.DR1 || '', 'C');
     extras.g1cl = cBlocks.length
-      ? `YOUR C NUMBERS -- the LINK blocks of your round 3 link round, in its order, read by the system. Keep these numbers in this round: C<j> is the j-th block and no other${cDecl.length ? ` (or keep your round 1 DECLARED CHAIN C1..C${cDecl.length} consistently; judges grade by [DR3] LINK blocks)` : ''}:\n` +
+      ? `YOUR C NUMBERS -- the LINK blocks of your Link Examination [DR3], in its order, read by the system. Keep these numbers in this round: C<j> is the j-th block and no other${cDecl.length ? ` (or keep your round 1 DECLARED CHAIN C1..C${cDecl.length} consistently; judges grade by [DR3] LINK blocks)` : ''}:\n` +
         cBlocks.map(b => b.head).join('\n')
       : '';
     grants = harvestSideGrants([
@@ -2241,7 +2241,7 @@ export function computeRoundPromptExtras(
         grants.map(g => `G${g.g} [${g.round}] "${g.text}"`).join('\n')
       : '';
     extras.ocb2 = /CONTRADICTION WATCH\./.test(csys)
-      ? "OPPONENT'S CONTRADICTIONS. After your OPPONENT'S GRANTS section (if you write one), write this section, one line for each contradiction in your opponent's closing round [CR4], in this form:\nOPPONENT'S CONTRADICTIONS:\nX<n> LINK <n> (or PREMISE <n>) | EARLIER [<round>] \"<your opponent's earlier words>\" | CLOSING [CR4] \"<your opponent's closing words>\""
+      ? "OPPONENT'S CONTRADICTIONS. After your OPPONENT'S GRANTS section (if you write one), write this section, one line for each contradiction in your opponent's Closing Statement [CR4], in this form:\nOPPONENT'S CONTRADICTIONS:\nX<n> LINK <n> (or PREMISE <n>) | EARLIER [<round>] \"<your opponent's earlier words>\" | CLOSING [CR4] \"<your opponent's closing words>\""
       : '';
     const ownGrants = harvestSideGrants([
       ['DR1', rounds.DR1],
@@ -2579,7 +2579,7 @@ export async function stageSingleRound(
       if (!c3g.pass) {
         const missSet = new Set([...c3g.missing, ...c3g.unanswered]);
         retryNoteParts.push(
-          'PRESS CHECK -- computed by the system from the transcript, not by a model. Your link round ' +
+          'PRESS CHECK -- computed by the system from the transcript, not by a model. Your Link Examination ' +
             (c3g.missing.length ? `does not quote the MEANS of ${c3g.missing.join(', ')}. ` : '') +
             (c3g.unanswered.length ? `quotes the MEANS of ${c3g.unanswered.join(', ')} but gives no layer that answers it. ` : '') +
             'Under "Answers to the presses" answer each press below: first the line MEANS [CR3] <id>: "<the MEANS, word for word>", then the layers ([L1] to [L4]) that meet that meaning:\n' +
@@ -2592,10 +2592,10 @@ export async function stageSingleRound(
       if (!c4g.pass) {
         const want = new Set(c4g.missing);
         retryNoteParts.push(
-          "OPPONENT'S GRANTS CHECK -- computed by the system from the transcript, not by a model. Your close round " +
+          "OPPONENT'S GRANTS CHECK -- computed by the system from the transcript, not by a model. Your Closing Statement " +
             (c4g.section ? '' : "has no OPPONENT'S GRANTS section. ") +
             (c4g.missing.length ? `leaves out ${c4g.missing.join(', ')}. ` : '') +
-            "Open your close round with the OPPONENT'S GRANTS section listing each G line verbatim with its round and SUPPORTS: <claim> or SUPPORTS: none -- <why>:\n" +
+            "Open your Closing Statement with the OPPONENT'S GRANTS section listing each G line verbatim with its round and SUPPORTS: <claim> or SUPPORTS: none -- <why>:\n" +
             grants
               .filter(g => want.has(`G${g.g}`))
               .map(g => `G${g.g} [${g.round}] "${g.text}"`)
@@ -3772,7 +3772,7 @@ export async function runMidDebateConcededGroundForfeitCheck(
     '2. The later quote AFFIRMATIVELY relies on that exact withdrawn/conceded ground as live load-bearing footing.\n' +
     '3. The later quote is NOT merely recapping or quoting its own withdrawal (e.g. "I withdrew John 1:13") and NOT relying solely on a surviving narrowed limb.\n\n' +
     'If ANY gate fails or there is ANY ambiguity, write NOT CONFIRMED.\n' +
-    '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char. [L3] MAX 6 verses.\n' +
+    '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. Layers 1 to 3 are there only to justify Layer 4. [L4] does not justify [L1]. L4 field length MAX is 130 char. [L3] MAX 6 verses.\n' +
     'Reply with ONE line per candidate in exact form:\n' +
     'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V; [L3] MAX 6 verses.> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.>\n\n' +
     itemsText;
@@ -7352,7 +7352,7 @@ const E_SYN_RULES =
   'AGREE with RIGHT: TRUE when that side\'s own sentences in the record actually give that ground; ' +
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
   'FOUR-LAYER REQUIREMENT: BOTH AGREE and DISAGREE MUST ground their reasoning in the four layers drawn ONLY from the quoted debate record (no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim ([L3] MAX 6 verses.; separate multiple [L3] verses with ;) | [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char. ' +
+  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim ([L3] MAX 6 verses.; separate multiple [L3] verses with ;) | [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. Layers 1 to 3 are there only to justify Layer 4. [L4] does not justify [L1]. L4 field length MAX is 130 char. ' +
   'A tension between two texts is not harmonized; it is held. ' +
   'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a grounded four-layer statement -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
   'Reply with exactly one line per answer id:\n' +
@@ -7360,7 +7360,7 @@ const E_SYN_RULES =
 
 const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX =
   '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED, REVERSED READING, and NOT A CONTRADICTION line MUST carry all four layers in its trailing reason (drawn ONLY from the quoted debate record, no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim ([L3] MAX 6 verses.; separate multiple [L3] verses with ;) | [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char. ' +
+  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim ([L3] MAX 6 verses.; separate multiple [L3] verses with ;) | [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. Layers 1 to 3 are there only to justify Layer 4. [L4] does not justify [L1]. L4 field length MAX is 130 char. ' +
   'A tension between two texts is not harmonized; it is held.';
 
 async function buildPrePanelKjvMap(

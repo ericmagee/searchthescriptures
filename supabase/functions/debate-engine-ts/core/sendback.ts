@@ -829,7 +829,7 @@ export function sbApply(
         issues.push({
           sid: x.sid,
           kind: 'NOT APPLIED',
-          why: 'E-OOR refusal (LIB[1432]): COUNTED cannot end a non-close round line (only CR4/DR4 close concessions enter counts)',
+          why: 'E-OOR refusal (LIB[1432]): COUNTED cannot end a non-Closing Statement line (only CR4/DR4 Closing Statement concessions enter counts)',
           to,
           lines: [orig],
         });
@@ -2431,7 +2431,7 @@ export function vp1Oor2024(
   if (/^(CR3|DR3)$/.test(parsed.round)) {
     return {
       status: 'UNCURED',
-      why: `the replaced line names [${parsed.round}], a link round; the section lists ground granted outside the two link rounds`,
+      why: `the replaced line names [${parsed.round}], a Link Examination; the section lists ground granted outside the two Link Examinations`,
     };
   }
   const wantPrefix = parsed.side === 'DEFENDER' ? 'CR' : 'DR';
@@ -2453,12 +2453,12 @@ export function vp1Oor2024(
   if (parsed.counted && !/^(CR4|DR4)$/.test(parsed.round)) {
     return {
       status: 'UNCURED',
-      why: `COUNTED ends a line from [${parsed.round}]; only a close-round concession enters the counts`,
+      why: `COUNTED ends a line from [${parsed.round}]; only a Closing Statement concession enters the counts`,
     };
   }
   return {
     status: 'CURED',
-    why: `the replaced line passes the code checks: its round is [${parsed.round}], its side's own and not a link round, and its sentence is found verbatim there`,
+    why: `the replaced line passes the code checks: its round is [${parsed.round}], its side's own and not a Link Examination, and its sentence is found verbatim there`,
   };
 }
 
@@ -2484,7 +2484,7 @@ export function scanPkgOorCloseConcessions(
     if (!parsed) continue;
     const faults: string[] = [];
     if (/^(CR3|DR3)$/.test(parsed.round)) {
-      faults.push(`names [${parsed.round}], a link round`);
+      faults.push(`names [${parsed.round}], a Link Examination`);
     }
     const wantPrefix = parsed.side === 'DEFENDER' ? 'CR' : 'DR';
     if (parsed.round.slice(0, 2) !== wantPrefix) {
@@ -2498,7 +2498,7 @@ export function scanPkgOorCloseConcessions(
       }
     }
     if (parsed.counted && !/^(CR4|DR4)$/.test(parsed.round)) {
-      faults.push(`COUNTED ends a non-close round [${parsed.round}] line (only CR4/DR4 close concessions enter counts)`);
+      faults.push(`COUNTED ends a non-Closing Statement [${parsed.round}] line (only CR4/DR4 Closing Statement concessions enter counts)`);
     }
     if (faults.length > 0) {
       out.push({
@@ -2625,7 +2625,7 @@ export function scanEChainFootedMark(
         link_num: ln,
         layers_found: layersFound,
         line: raw,
-        why: `${side} CHAIN MARK is FOOTED, but LINK ${ln} exhibits ${layersFound} prior layer(s) in its link round (< 2)`,
+        why: `${side} CHAIN MARK is FOOTED, but LINK ${ln} exhibits ${layersFound} prior layer(s) in its Link Examination (< 2)`,
       });
     }
   }
@@ -2763,7 +2763,7 @@ export function rev590Hits(
         side: side === 'CHALLENGER' ? 'CHALLENGER' : 'DEFENDER',
         link: linkNum,
         line: hit.trim(),
-        why: `E-REVCLOSE (pkgACX): ${prefix} was confirmed reversed in close round (${String(c.why || 'closing reversal').slice(0, 140)})`,
+        why: `E-REVCLOSE (pkgACX): ${prefix} was confirmed reversed in Closing Statement (${String(c.why || 'closing reversal').slice(0, 140)})`,
       });
     }
   }

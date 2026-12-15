@@ -978,7 +978,7 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
   );
   // F1 + Wave AM Stage 2 (Operator Item 1 + #16): Verify Operator Item 1 [L4] rule, scope rule, and tension rule in runErgoOversightGate prompt!
   assert.ok(
-    capturedOvPrompt.includes('[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.'),
+    capturedOvPrompt.includes('[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. Layers 1 to 3 are there only to justify Layer 4. [L4] does not justify [L1]. L4 field length MAX is 130 char.'),
     'F1: oversight prompt must carry exact Operator Item 1 Layer 4 test',
   );
   assert.ok(
@@ -1158,7 +1158,7 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
     // alongside `<= 6 verses MAX` and `<= 130 characters MAX`.
     assert.ok(
       calls[2].prompt.includes(
-        '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.',
+        '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. Layers 1 to 3 are there only to justify Layer 4. [L4] does not justify [L1]. L4 field length MAX is 130 char.',
       ),
       'R3: Ergo format-retry prompt must include the exact Operator Item 1 Layer 4 rule',
     );
@@ -1628,7 +1628,7 @@ test('WAJ-7 (W-AJ-7): stageAcceptPosture runs Enforcer Posture for BOTH sol62 & 
     'Commitment E4',
     'Commitment E5',
     'Commitment E6',
-    '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.',
+    '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. Layers 1 to 3 are there only to justify Layer 4. [L4] does not justify [L1]. L4 field length MAX is 130 char.',
     'A tension between two texts is not harmonized; it is held',
     ENFORCER_POSTURE_ACCEPT_LINE,
   ]) {
@@ -1805,7 +1805,7 @@ test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and 
 
   // 1. Verify ENFORCER_FOUR_LAYER_CORE, Operator Item 1 [L4] rule, and ZERO revamped clauses across ALL runtime TS files!
   const BOOK_L4_TWO_LAYERS =
-    '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
+    '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. Layers 1 to 3 are there only to justify Layer 4. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
   assert.ok(ENFORCER_FOUR_LAYER_CORE.includes(L4_NOT_L1));
   assert.ok(ENFORCER_FOUR_LAYER_CORE.includes(BOOK_L4_TWO_LAYERS));
   assert.ok(ENFORCER_FOUR_LAYER_CORE.includes('A tension between two texts is not harmonized; it is held.'));
