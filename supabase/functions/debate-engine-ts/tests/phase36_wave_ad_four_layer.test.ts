@@ -95,7 +95,7 @@ async function main(): Promise<void> {
     );
     console.log(`    WRONG-IF Run 25 sol 82801 S1 (was 82805 UNCURED): ${solCheck.ok ? 'PASS' : 'FAIL'} -- ${solCheck.reason}`);
     assert(
-      solCheck.ok || (solCheck.missing.length === 1 && solCheck.missing[0].includes('130-character maximum')),
+      solCheck.ok || (solCheck.missing.length === 1 && solCheck.missing[0].includes('L4 field length MAX is 130 char.')),
       `Expected sol 82801 S1 to pass or fail ONLY on Wave AI 130-char [L4] cap, got: ${solCheck.reason}`,
     );
 
@@ -200,7 +200,7 @@ async function main(): Promise<void> {
     const g1Res = evalGate.res.find(x => x.gid === 'G1');
     console.log(`    WRONG-IF Run 25 sol 82807 GATE G1 (was evicted): cured=${g1Res?.cured} -- ${g1Res?.why}`);
     assert(
-      g1Res?.cured === true || Boolean(g1Res?.why && g1Res.why.includes('130-character maximum')),
+      g1Res?.cured === true || Boolean(g1Res?.why && g1Res.why.includes('L4 field length MAX is 130 char.')),
       `Expected sol 82807 Gate G1 to CURE or fail ONLY on Wave AI 130-char [L4] cap, got: ${g1Res?.why}`,
     );
 
@@ -217,7 +217,7 @@ async function main(): Promise<void> {
     );
     console.log(`    WRONG-IF Run 25 E-PRESS 82521 (was HELD): ${chk82521.ok ? 'PASS' : 'HOLD'} -- ${chk82521.reason}`);
     assert(
-      chk82521.ok || (chk82521.missing.length === 1 && chk82521.missing[0].includes('130-character maximum')),
+      chk82521.ok || (chk82521.missing.length === 1 && chk82521.missing[0].includes('L4 field length MAX is 130 char.')),
       `Expected Run 25 E-PRESS 82521 to PASS or fail ONLY on Wave AI 130-char cap, got: ${chk82521.reason}`,
     );
 

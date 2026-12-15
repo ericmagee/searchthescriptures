@@ -33,7 +33,7 @@ export const DEFAULT_REV45_FLAGS: Rev45Flags = {
   regrade_dry: false,
 };
 
-const JUDGE_EXCLUDED_SEATS = new Set(['qwen', 'deepseek', 'mimo']);
+const JUDGE_EXCLUDED_SEATS = new Set(['qwen', 'mimo']);
 const SYNTHESIS_SEAT_NAME = 'deepseek_debate';
 /** Wave R v0.27.1 (operator 05:54/06:00/08:17 CST; WALL-15230 Option 1): unified Enforcer primary, Copy 2, and failover priority roster (`grok` last). */
 export const PRIMARY_ENFORCER_ROSTER = ['sol62', 'ergo', 'spark', 'qwen4max', 'minimax4', 'neon', 'grok'] as const;

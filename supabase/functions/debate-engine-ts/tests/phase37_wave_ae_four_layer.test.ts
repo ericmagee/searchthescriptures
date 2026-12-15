@@ -132,7 +132,7 @@ async function main(): Promise<void> {
     });
     console.log(`    REPLAY Run 26 RIGHT 83171 (83165 S1): ${chkS1.ok ? 'PASS' : 'HOLD'} -- ${chkS1.reason}`);
     assert(
-      chkS1.ok || (chkS1.missing.length === 1 && chkS1.missing[0].includes('130-character maximum')),
+      chkS1.ok || (chkS1.missing.length === 1 && chkS1.missing[0].includes('L4 field length MAX is 130 char.')),
       `Expected qwen4max 83165/83171 S1 to PASS or fail ONLY on Wave AI 130-char cap, got: ${chkS1.reason}`,
     );
 
@@ -163,7 +163,7 @@ async function main(): Promise<void> {
     const g1Res = evalGate.res.find(x => x.gid === 'G1');
     console.log(`    REPLAY Run 26 RIGHT 83175 (Gate G1): cured=${g1Res?.cured} -- ${g1Res?.why}`);
     assert(
-      g1Res?.cured === true || Boolean(g1Res?.why && g1Res.why.includes('130-character maximum')),
+      g1Res?.cured === true || Boolean(g1Res?.why && g1Res.why.includes('L4 field length MAX is 130 char.')),
       `Expected qwen4max 83175 Gate G1 to CURE or fail ONLY on Wave AI 130-char cap, got: ${g1Res?.why}`,
     );
 
@@ -352,11 +352,11 @@ async function main(): Promise<void> {
     console.log(`    REPLAY Run 26 CURE WRONG 82956 (K-SU WHICH HOLDS): status=${g82956?.status} e4l_rejected=${g82956?.e4l_rejected} -- ${g82956?.why}`);
     console.log(`    REPLAY Run 26 CURE WRONG 82960 (K-SU D6 vs C3):    status=${g82960?.status} e4l_rejected=${g82960?.e4l_rejected} -- ${g82960?.why}`);
     assert(
-      g82956 && g82956.status === 'UNCURED' && g82956.e4l_rejected === true && /Cure rewrite lacks substantive four-layer proof \(E-4L\)/i.test(String(g82956.why || '')),
+      g82956 && g82956.status === 'UNCURED' && g82956.e4l_rejected === true && /Cure rewrite failed four-layer check \(E-4L\)/i.test(String(g82956.why || '')),
       `Expected 82956 K-SU to be overturned by E-4L from CURED->UNCURED, got: ${JSON.stringify(g82956)}`,
     );
     assert(
-      g82960 && g82960.status === 'UNCURED' && g82960.e4l_rejected === true && /Cure rewrite lacks substantive four-layer proof \(E-4L\)/i.test(String(g82960.why || '')),
+      g82960 && g82960.status === 'UNCURED' && g82960.e4l_rejected === true && /Cure rewrite failed four-layer check \(E-4L\)/i.test(String(g82960.why || '')),
       `Expected 82960 K-SU to be overturned by E-4L from CURED->UNCURED, got: ${JSON.stringify(g82960)}`,
     );
     assert(cureRes.outcome.raw_text.includes('WHICH HOLDS: CHALLENGER'), '82956 MUST NOT overwrite WHICH HOLDS: CHALLENGER');
@@ -464,21 +464,21 @@ async function main(): Promise<void> {
     const cP = buildPanelCureUserPrompt([{ rule: 'K-SU', link: 'WHICH HOLDS', why: 'test', four_layer_ok: true }]);
     assert(
       sbP.includes('EITHER direction') &&
-        sbP.includes('for every other grade, either side') &&
+        sbP.includes('for either side') &&
         !sbP.includes('Defender-favorable') &&
-        sbP.includes('at least two of the lower layers, shown, with the link from each to the inference'),
+        sbP.includes('[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference.'),
       'Send-Back prompt missing F8 symmetrical wording',
     );
     assert(
       gP.includes('EITHER direction') &&
         gP.includes('for every other grade, either side') &&
-        gP.includes('at least two of the lower layers, shown, with the link from each to the inference'),
+        gP.includes('[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference.'),
       'Gate prompt missing F8 symmetrical wording',
     );
     assert(
       cP.includes('EITHER direction') &&
         cP.includes('K-SU cures') &&
-        cP.includes('at least two of the lower layers, shown, with the link from each to the inference'),
+        cP.includes('[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference.'),
       'Cure prompt missing symmetrical four-layer instructions',
     );
 
@@ -557,7 +557,7 @@ async function main(): Promise<void> {
       });
       console.log(`    REPLAY Run 26 PASS CONTROL 83169 (E-APPLY S7): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
       assert(
-        res.ok || (res.missing.length === 1 && res.missing[0].includes('130-character maximum')),
+        res.ok || (res.missing.length === 1 && res.missing[0].includes('L4 field length MAX is 130 char.')),
         `Run 26 positive control 83169 must PASS or fail ONLY on Wave AI 130-char cap, got: ${res.reason}`,
       );
     }

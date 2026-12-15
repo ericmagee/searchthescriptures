@@ -546,10 +546,11 @@ test('WAK-4 (BUG-R32-4 + WALL-15655 Item 3b + WALL-15667 R3): pure arithmetic K-
     'R3: substantive concession E-RECHK (G3) AND K-SU reach Ergo Oversight, while pure arithmetic K-G7 E-RECHK bypasses',
   );
 
-  // WALL-15655 Item 3b: tightened OVERSIGHT APPROVE [L4] prompt instruction
+  // WALL-15655 Item 3b + Wave AM Stage 2 (#16): first oversight prompt includes unified barred list + APPROVE ban
   assert.ok(
-    ovPromptText.includes('stating the grounded link standing on [L1]-[L3] from the record, never boilerplate like "limits hold"'),
-    'WALL-15655 Item 3b: OVERSIGHT APPROVE prompt must instruct grounded substantive [L4] link, never boilerplate',
+    ovPromptText.includes('Barred [L4] restatement phrases (code-checked):') &&
+      ovPromptText.includes('On OVERSIGHT APPROVE, [L4] also may not use'),
+    'WALL-15655 Item 3b / #16: OVERSIGHT APPROVE first prompt must carry unified barred phrase list',
   );
   assert.equal(ovPromptText.includes('one crisp verification sentence'), false);
 });

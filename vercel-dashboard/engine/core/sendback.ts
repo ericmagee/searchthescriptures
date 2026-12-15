@@ -2,7 +2,7 @@ import { checkKTally, cureUnwrap, isPureTallyLine } from './cure.ts';
 import { __RL } from './rl.ts';
 
 export interface ParsedReplyEntry {
-  ans: 'KEEP' | 'CHANGE';
+  ans: 'KEEP' | 'CHANGE' | 'DIFFERENT_POINT';
   to: string;
   why: string;
   line: string;
@@ -59,39 +59,272 @@ export const RULING_428_KEEP_WHY =
   "KEEP: the judge's written RESULT stays in its text and this item is cured; the panel counts the result derived from the corrected lines (ruling 428, WALL-13194)";
 
 const PIPE_SB_RE =
-  /^(?:[-\u2022>]\s+)?(?:(?:SEND-?BACK)\s*:?\s*)?(?:ITEM\s*)?#?\s*(S(?:\s*\d+|_[A-Z0-9_]+))\s*:?\s*\|\|\s*(KEEP\b|CHANGE\s+TO\s*:\s*([\s\S]*?))\s*(?:\|\|\s*([\s\S]*))?$/i;
+  /^(?:(?:[-\u2022>*]\s+|\d+[.)]\s+))?(?:(?:SEND-?BACK)\s*:?\s*)?(?:ITEM\s*)?#?\s*(S(?:\s*\d+|_[A-Z0-9_]+))(?:\s*\([^)\n]{1,40}\))?\s*:?\s*\|{1,2}\s*((?:KEEP|KEPT)\b[\s\S]*?|(?:CHANGE|CHANGED)(?:\s+TO\b|\s*:)\s*:?\s*([\s\S]*?))\s*(?:\|\|\s*([\s\S]*))?$/i;
 
 const COLON_SBC_RE =
-  /^SEND-?BACK\s*:?\s*(?:ITEM\s*)?#?\s*(S(?:\s*\d+|_[A-Z0-9_]+))\s*:\s*(KEEP|KEPT|CHANGED|CHANGE(?!\s+TO\b))\b(?:\s+AS\s+TO\s+THE\s+COUNT\b)?\s*(?:--|\u2014|\u2013|:)?\s*(.*)$/i;
+  /^(?:(?:[-\u2022>*]\s+|\d+[.)]\s+))?(?:SEND-?BACK\s*:?\s*)?(?:ITEM\s*)?#?\s*(S(?:\s*\d+|_[A-Z0-9_]+))(?:\s*\([^)\n]{1,40}\))?\s*:\s*(KEEP|KEPT|CHANGED(?:\s+TO)?|CHANGE(?:\s+TO)?)\b(?:\s+AS\s+TO\s+THE\s+COUNT\b)?\s*(?:--|\u2014|\u2013|:)?\s*(.*)$/i;
 
 const STRUCTURAL_FIELD_RE =
   /\s(?:--|\u2014|\u2013)\s*(?=GROUND\s*:|MEANS\s*(?:\[[^\]\n]*\])?\s*:|ANSWER\s*(?:\[[^\]\n]*\])?\s*:|FAILS\s*:|\[L[1-4]\]|\[\s*(?:CR|DR)[1-4]|(?:MEETS|MISSES|FAILS|BROKEN|STANDS|UNDERDETERMINED|WITHDRAWN|FORCED|SPARED|VOID|COUNTED|UNEXHIBITED|CONCEDED|NOT HELD|DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN)\b)/g;
 
 /**
+ * Splits a single-pipe (`|`) reason tail off a reply body ONLY when no `||` delimiter is present
+ * and the `|` does not belong to inline layer separators (`| [L2]`, `| [L3]`, `| [L4]`) or
+ * out-of-round concession rows (`DEFENDER | CR4 | "..."`).
+ */
+export function splitSafeSinglePipeTail(body: string): { main: string; tail: string } {
+  const s = String(body || '');
+  const matches = [...s.matchAll(/\s+\|\s+/g)];
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const m = matches[i];
+    if (m.index === undefined) continue;
+    const left = s.slice(0, m.index).trim();
+    const right = s.slice(m.index + m[0].length).trim();
+    if (!right) continue;
+    if (/^(?:DECIDES\s+)?\[L[1-4]\]/i.test(right)) continue;
+    if (
+      /^(?:NOT\s+HELD|HELD|TOUCHES\s+NO\s+LINK|CONCEDED|STANDS|BROKEN|UNDERDETERMINED|MEETS|MISSES|VOID|WITHDRAWN|SPARED|COUNTED|DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|DEFENDER\s+WINS|CHALLENGER\s+WINS)(?:\s*\.?\s*$|\s*(?:--|\u2014|\u2013|\||[.,;(]))/i.test(
+        right,
+      )
+    ) {
+      continue;
+    }
+    if (/^\[?(?:CR|DR)[1-4]\]?(?:\s*\||\s|$)/i.test(right)) continue;
+    if (/^["'\u201c]/.test(right) && /\[?(?:CR|DR)[1-4]\]?$/i.test(left)) continue;
+    if (/\b(?:DEFENDER|CHALLENGER)$/i.test(left)) continue;
+    return { main: left, tail: right };
+  }
+  return { main: s.trim(), tail: '' };
+}
+
+/**
+ * Shared structured reply-line parser for BOTH Send-Back (`S<n>`) and Gate (`G<n>`) lines.
+ * Supports `||`, single `|`, `--`, `:`, mixed `--`/`||`, `KEEP -- <restated> || <why>`,
+ * optional parenthetical tags (`S8 (E-ANS)`), numbered prefixes (`7. SENDBACK: S7`),
+ * bare `S7: KEEP || ...`, `CHANGE:` (no `TO`), `CHANGE TO` (no `:`), `KEPT`, `CHANGED TO:`.
+ */
+export function parseStructuredReplyLine(
+  cleanLine: string,
+  kind: 'SENDBACK' | 'GATE',
+  trimTail: (v: string) => string = v => v.trim(),
+): {
+  id: string;
+  ans: 'KEEP' | 'CHANGE' | 'DIFFERENT_POINT';
+  to: string;
+  why: string;
+  form: 'PIPE' | 'DASH' | 'COLON';
+  needsContinuation: boolean;
+} | null {
+  const s = String(cleanLine || '').trim();
+  if (!s) return null;
+  const kwPat = kind === 'SENDBACK' ? 'SEND-?BACK' : 'GATE';
+  const idPat = kind === 'SENDBACK' ? '(S(?:\\s*\\d+|_[A-Z0-9_]+))' : '(G\\s*\\d+)';
+  const actPat =
+    kind === 'GATE'
+      ? '(KEEP|KEPT|CHANGED(?:\\s+TO)?|CHANGE(?:\\s+TO)?|DIFFERENT\\s+POINT)'
+      : '(KEEP|KEPT|CHANGED(?:\\s+TO)?|CHANGE(?:\\s+TO)?)';
+  const lookActPat =
+    kind === 'GATE'
+      ? '(?:KEEP|KEPT|CHANGE(?:D)?(?:\\s+TO\\b|\\s*:)|DIFFERENT\\s+POINT\\b)'
+      : '(?:KEEP|KEPT|CHANGE(?:D)?(?:\\s+TO\\b|\\s*:))';
+  const hdrRe = new RegExp(
+    `^(?:(?:[-\\u2022>*]\\s+|\\d+[.)]\\s+))?(?:(?:${kwPat})\\s*:?\\s*)?(?:ITEM\\s*)?#?\\s*${idPat}(?:\\s*\\([^)\\n]{1,40}\\))?\\s*(:)?\\s*(\\|{1,2}|--|\\u2014|\\u2013|-(?=\\s)|(?=\\s*${lookActPat}))\\s*${actPat}\\b([\\s\\S]*)$`,
+    'i',
+  );
+  const hm = s.match(hdrRe);
+  if (!hm) return null;
+  const id = hm[1].replace(/\s+/g, '').toUpperCase();
+  const hasColonAfterId = Boolean(hm[2]);
+  const delim = hm[3] || '';
+  const actionRaw = hm[4].toUpperCase().replace(/\s+/g, ' ');
+  const restRaw = hm[5] || '';
+  const isKeep = actionRaw === 'KEEP' || actionRaw === 'KEPT';
+  const isDiffPoint = kind === 'GATE' && actionRaw === 'DIFFERENT POINT';
+  const hasExplicitPipeDelim = delim === '||' || delim === '|';
+  const hasDashDelim = /^(?:--|\u2014|\u2013|-)$/.test(delim);
+  if (!hasExplicitPipeDelim && !hasDashDelim && !hasColonAfterId) return null;
+  if (isDiffPoint) {
+    const dpForm: 'PIPE' | 'DASH' | 'COLON' = hasExplicitPipeDelim
+      ? 'PIPE'
+      : hasDashDelim
+        ? 'DASH'
+        : 'COLON';
+    const bodyDp = restRaw.replace(/^\s*(?::\s*\|{1,2}|\|{1,2}\s*:?|:)\s*/, '');
+    const dpIdx = bodyDp.indexOf('||');
+    if (dpIdx !== -1) {
+      return {
+        id,
+        ans: 'DIFFERENT_POINT',
+        to: trimTail(bodyDp.slice(0, dpIdx)),
+        why: trimTail(bodyDp.slice(dpIdx + 2)),
+        form: dpForm,
+        needsContinuation: false,
+      };
+    }
+    const spDp = splitSafeSinglePipeTail(bodyDp);
+    const dpTo = trimTail(spDp.main);
+    const dpWhy = trimTail(spDp.tail);
+    return {
+      id,
+      ans: 'DIFFERENT_POINT',
+      to: dpTo,
+      why: dpWhy,
+      form: dpForm,
+      needsContinuation: !dpTo && !dpWhy,
+    };
+  }
+  // Preserve Pass 2 (`COLON_SBC_RE`) lookup when a colon-headed `CHANGE` has no `TO`, no `:`,
+  // and no pipe delimiter (e.g. `SENDBACK S1: CHANGE -- reason` with replacement on another line).
+  if (
+    !isKeep &&
+    !hasExplicitPipeDelim &&
+    !hasDashDelim &&
+    hasColonAfterId &&
+    !/\bTO$/.test(actionRaw) &&
+    !/^\s*:/.test(restRaw) &&
+    !/\|\|/.test(restRaw)
+  ) {
+    return null;
+  }
+
+  const form: 'PIPE' | 'DASH' | 'COLON' = hasExplicitPipeDelim
+    ? 'PIPE'
+    : hasDashDelim
+      ? 'DASH'
+      : 'COLON';
+
+  if (isKeep) {
+    let tail = restRaw.trim();
+    // Handle `KEEP || reason` or `KEEP | reason` directly
+    if (/^\|{1,2}/.test(tail)) {
+      const why = trimTail(tail.replace(/^\|{1,2}\s*/, ''));
+      return { id, ans: 'KEEP', to: '', why, form, needsContinuation: false };
+    }
+    // Handle `KEEP -- <restated line> || <reason>` or `KEEP: <restated> || <reason>`
+    const dpIdx = tail.indexOf('||');
+    if (dpIdx !== -1) {
+      const left = tail
+        .slice(0, dpIdx)
+        .replace(/^\s*(?::|--|\u2014|\u2013)\s*/, '')
+        .trim();
+      const right = tail.slice(dpIdx + 2).trim();
+      const combined = [left, right].filter(Boolean).join(' || ');
+      return { id, ans: 'KEEP', to: '', why: trimTail(combined), form, needsContinuation: false };
+    }
+    tail = tail.replace(/^\s*(?::|--|\u2014|\u2013)\s*/, '').trim();
+    if (delim === '|' || form === 'COLON') {
+      const sp = splitSafeSinglePipeTail(tail);
+      const combined = [sp.main, sp.tail].filter(Boolean).join(' || ');
+      return { id, ans: 'KEEP', to: '', why: trimTail(combined), form, needsContinuation: false };
+    }
+    return { id, ans: 'KEEP', to: '', why: trimTail(tail), form, needsContinuation: false };
+  }
+
+  // CHANGE / CHANGED / CHANGE TO / CHANGED TO
+  // Require `TO` or `:` (or pipe delimiter) when coming from a dash/pipe line.
+  const hasToOrColon = /\bTO$/.test(actionRaw) || /^\s*(?::|\|{1,2})/.test(restRaw);
+  if (!hasToOrColon && !hasDashDelim) return null;
+  let body = restRaw.replace(/^\s*(?::\s*\|{1,2}|\|{1,2}\s*:?|:)\s*/, '');
+  let to = '';
+  let why = '';
+
+  const dpIdx = body.indexOf('||');
+  if (dpIdx !== -1) {
+    to = trimTail(body.slice(0, dpIdx));
+    why = trimTail(body.slice(dpIdx + 2));
+  } else if (hasDashDelim) {
+    const rtM = body.match(
+      /^\s*(RETRACTED\s*:[^|\n]*?\bD\d+\s+vs\.?\s+C\d+(?:\s+(?:replacement\s+)?forced(?:\s+line)?)?\.?)\s*(?:--|\u2014|\u2013)\s+([\s\S]+)$/i,
+    );
+    if (rtM) {
+      to = trimTail(rtM[1]);
+      why = trimTail(rtM[2]);
+    } else {
+      const fields = [...body.matchAll(STRUCTURAL_FIELD_RE)];
+      const lastField = fields.length ? fields[fields.length - 1] : null;
+      const lf = lastField && lastField.index !== undefined ? lastField.index : -1;
+      let at = -1;
+      let len = 0;
+      for (const x of body.matchAll(/\s+(?:--|\u2014|\u2013)\s+/g)) {
+        if (x.index === undefined || x.index <= lf) continue;
+        at = x.index;
+        len = x[0].length;
+        break;
+      }
+      if (at >= 0) {
+        to = trimTail(body.slice(0, at));
+        why = trimTail(body.slice(at + len));
+      } else {
+        to = trimTail(body);
+      }
+    }
+  } else {
+    const sp = splitSafeSinglePipeTail(body);
+    to = trimTail(sp.main);
+    why = trimTail(sp.tail);
+  }
+
+  return {
+    id,
+    ans: 'CHANGE',
+    to,
+    why,
+    form,
+    needsContinuation: !to,
+  };
+}
+
+export function isReplyItemHeaderLine(cleanLine: string, kind: 'SENDBACK' | 'GATE'): boolean {
+  const s = String(cleanLine || '').trim();
+  if (!s) return false;
+  const kwPat = kind === 'SENDBACK' ? 'SEND-?BACK' : 'GATE';
+  const idPat = kind === 'SENDBACK' ? 'S(?:\\s*\\d+|_[A-Z0-9_]+)' : 'G\\s*\\d+';
+  return new RegExp(
+    `^(?:(?:[-\\u2022>*]\\s+|\\d+[.)]\\s+))?(?:(?:${kwPat})\\s*:?\\s*)?(?:ITEM\\s*)?#?\\s*${idPat}(?:\\s*\\([^)\\n]{1,40}\\))?\\s*(?::|\\||--|\\u2014|\\u2013|\\s+RESPONSE\\s*:)`,
+    'i',
+  ).test(s);
+}
+
+/**
  * Port of live gdsDash2024 (pkgGDC, LIB[1754..1756]): converts a dash-delimited
  * SENDBACK/GATE reply line into canonical `||` form without splitting inside the
  * corrected line's structural `--` fields (round tags, MEANS, ANSWER, GROUND, FAILS,
- * layers, or grade words).
+ * layers, or grade words). Preserves mixed `--`/`||` lines where `||` appears AFTER
+ * `KEEP`/`CHANGE`.
  */
 export function normalizeDashReplyLine(line: unknown): string | null {
   const s = String(line == null ? '' : line);
-  if (/\|\|/.test(s)) return null;
   const m = s.match(
-    /^(\s*(?:[-\u2022>]\s+)?(?:(?:SEND-?BACK|GATE)\s*:?\s*)?(?:ITEM\s*)?#?\s*(?:[SG]\s*\d+|S_[A-Z0-9_]+)\s*:?)\s*(?:--|\u2014|\u2013|-(?=\s))\s*(KEEP\s*:?|CHANGE(?:\s+TO)?\s*:?)([\s\S]*)$/i,
+    /^(\s*(?:(?:[-\u2022>*]\s+|\d+[.)]\s+))?(?:(?:SEND-?BACK|GATE)\s*:?\s*)?(?:ITEM\s*)?#?\s*(?:[SG]\s*\d+|S_[A-Z0-9_]+)(?:\s*\([^)\n]{1,40}\))?\s*:?)\s*(?:--|\u2014|\u2013|-(?=\s))\s*(KEEP\s*:?|KEPT\s*:?|CHANGE(?:D)?(?:\s+TO)?\s*:?)([\s\S]*)$/i,
   );
   if (!m) return null;
+  if (/\|\|/.test(m[1])) return null;
   const hd = m[1].replace(/\s+$/, '');
-  if (/^KEEP/i.test(m[2])) {
-    const w = m[3].replace(/^\s*(?::|--|\u2014|\u2013)\s*/, '').trim();
+  const rest = m[3];
+  if (/^(?:KEEP|KEPT)/i.test(m[2])) {
+    const dpIdx = rest.indexOf('||');
+    if (dpIdx !== -1) {
+      const left = rest
+        .slice(0, dpIdx)
+        .replace(/^\s*(?::|--|\u2014|\u2013)\s*/, '')
+        .trim();
+      const right = rest.slice(dpIdx + 2).trim();
+      const combined = [left, right].filter(Boolean).join(' || ');
+      return `${hd} || KEEP${combined ? ` || ${combined}` : ''}`;
+    }
+    const w = rest.replace(/^\s*(?::|--|\u2014|\u2013)\s*/, '').trim();
     return `${hd} || KEEP${w ? ` || ${w}` : ''}`;
   }
-  const rtM = m[3].match(
+  const dpIdx = rest.indexOf('||');
+  if (dpIdx !== -1) {
+    return `${hd} || CHANGE TO: ${rest.slice(0, dpIdx).trim()} || ${rest.slice(dpIdx + 2).trim()}`;
+  }
+  const rtM = rest.match(
     /^\s*(RETRACTED\s*:[^|\n]*?\bD\d+\s+vs\.?\s+C\d+(?:\s+(?:replacement\s+)?forced(?:\s+line)?)?\.?)\s*(?:--|\u2014|\u2013)\s+([\s\S]+)$/i,
   );
   if (rtM) {
     return `${hd} || CHANGE TO: ${rtM[1].trim()} || ${rtM[2].trim()}`;
   }
-  const rest = m[3];
   const fields = [...rest.matchAll(STRUCTURAL_FIELD_RE)];
   const lastField = fields.length ? fields[fields.length - 1] : null;
   const lf = lastField && lastField.index !== undefined ? lastField.index : -1;
@@ -180,20 +413,61 @@ export function parseSendBackReply(
   const trimJsonTail = (v: string): string => (jsonLoose ? v.replace(/"\s*,?\s*[}\]]*\s*$/, '') : v).trim();
   const lines = text.split('\n').map(l => l.replace(/[*_`]+/g, '').trim());
 
-  // Pass 1: standard pipe (`||`) and pkgGDC-normalized dash (`--`) lines
-  for (const l0 of lines) {
+  // Pass 1: standard pipe (`||` / `|`), dash (`--`), mixed `--`/`||`, colon-prefixed `KEEP`/`CHANGE TO`,
+  // and multi-line `CHANGE TO:\n<line>` continuations.
+  for (let i = 0; i < lines.length; i++) {
+    const l0 = lines[i];
     if (!l0) continue;
+    const structured = parseStructuredReplyLine(l0, 'SENDBACK', trimJsonTail);
+    if (structured) {
+      if (A[structured.id]) continue;
+      let toVal = structured.to;
+      let whyVal = structured.why;
+      if (structured.ans === 'CHANGE' && structured.needsContinuation) {
+        let nextIdx = i + 1;
+        if (nextIdx < lines.length && !lines[nextIdx]) nextIdx++;
+        const nextLine = nextIdx < lines.length ? lines[nextIdx] : '';
+        if (nextLine && !isReplyItemHeaderLine(nextLine, 'SENDBACK')) {
+          const dpIdx = nextLine.indexOf('||');
+          if (dpIdx !== -1) {
+            toVal = trimJsonTail(nextLine.slice(0, dpIdx));
+            if (!whyVal) whyVal = trimJsonTail(nextLine.slice(dpIdx + 2));
+          } else {
+            toVal = trimJsonTail(nextLine);
+          }
+          i = nextIdx;
+        }
+      }
+      if (structured.ans === 'CHANGE' && !toVal) continue;
+      A[structured.id] = {
+        ans: structured.ans,
+        to: structured.ans === 'KEEP' ? '' : toVal,
+        why: whyVal,
+        line: l0,
+        form: structured.form,
+      };
+      continue;
+    }
     const dashNorm = normalizeDashReplyLine(l0);
     const l = dashNorm || l0;
     const pm = l.match(PIPE_SB_RE);
     if (pm) {
       const id = pm[1].replace(/\s+/g, '').toUpperCase();
       if (A[id]) continue;
-      const isKeep = /^KEEP\b/i.test(pm[2].trim());
+      const isKeep = /^(?:KEEP|KEPT)\b/i.test(pm[2].trim());
+      const keepExtra = isKeep
+        ? pm[2]
+            .trim()
+            .replace(/^(?:KEEP|KEPT)\b\s*(?:--|\u2014|\u2013|:)?\s*/i, '')
+            .trim()
+        : '';
+      const combinedWhy = isKeep
+        ? [keepExtra, trimJsonTail(pm[4] || '')].filter(Boolean).join(' || ')
+        : trimJsonTail(pm[4] || '');
       A[id] = {
         ans: isKeep ? 'KEEP' : 'CHANGE',
         to: isKeep ? '' : trimJsonTail(pm[3] || ''),
-        why: trimJsonTail(pm[4] || ''),
+        why: combinedWhy,
         line: l0,
         form: dashNorm ? 'DASH' : 'PIPE',
       };
@@ -1829,10 +2103,10 @@ export function syncAppliedPairMentions(
 // disputed`) that `L4_BAR_RESTATEMENT_RES` rejects in `[L4]`. Keeps `"the record leaves open
 // whether ..."` and `"both readings agree with ..."` consistent across `UND_OPEN_RE` and `undOk`.
 export const UND_OPEN_RE =
-  /\b(?:the\s+record\s+leaves?\s+(?:(?!--)[^\s.;:,!?()\u2014\u2013]+\s+){0,6}(?:open|undecided|unsettled|unresolved)|leaves?\s+open\s+whether|leaves?\s+(?:\w+\s+){1,4}to\s+(?:the\s+)?other|disputed?|disputes|disputing|differ(?:s|ed|ing)?\s+(?:on|over|about|as\s+to)|in\s+dispute|unsettled|unresolved|contested|left\s+open|open\s+(?:question|point|whether)|(?:does|do|did)\s+not\s+(?:decide|settle|determine|say|state|show|fix)|both\s+readings\s+agree\s+with|both\s+readings|either\s+reading|consistent\s+with\s+both|agrees?\s+with\s+both|undecided|silent\s+(?:on|about|as\s+to)|not\s+stated)\b/i;
+  /(?:\bOPEN\s*:\s*\S|\b(?:the\s+record\s+leaves?\s+(?:(?!--)[^\s.;:,!?()\u2014\u2013]+\s+){0,6}(?:open|undecided|unsettled|unresolved)|leaves?\s+open\s+whether|leaves?\s+(?:\w+\s+){1,4}to\s+(?:the\s+)?other|disputed?|disputes|disputing|differ(?:s|ed|ing)?\s+(?:on|over|about|as\s+to)|in\s+dispute|unsettled|unresolved|contested|left\s+open|open\s+(?:question|point|whether)|(?:does|do|did)\s+not\s+(?:decide|settle|determine|say|state|show|fix)|both\s+readings\s+agree\s+with|both\s+readings|either\s+reading|consistent\s+with\s+both|agrees?\s+with\s+both|undecided|silent\s+(?:on|about|as\s+to)|not\s+stated)\b)/i;
 
 const UND_L1_VERSE_QUOTE_RE =
-  /\[L1\][^\n"“]{0,80}(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}[^\n"“]{0,40}["\u201c][^"\u201d]{4,}["\u201d]/;
+  /\[L1\][^\n"\u201c]{0,80}(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}[^\n"\u201c]{0,40}?(?:["\u201c][^"\u201d]{4,}["\u201d]|(?<![A-Za-z])['\u2018](?!s\b|S\b|\s)(?:[^'\u2018\u2019\n]|['\u2019](?=[A-Za-z])){4,}?['\u2019](?![A-Za-z]))/;
 
 const UND_FIT_RE =
   /\[(?:CR|DR)[1-4]\][^"\u201c\n]{0,240}["\u201c][^"\u201d]{6,}["\u201d]|["\u201c][^"\u201d]{6,}["\u201d][^"\u201c\n]{0,60}\[(?:CR|DR)[1-4]\]|\bANSWER\b[^"\u201c\n]{0,160}["\u201c][^"\u201d]{6,}["\u201d]/;
@@ -1864,7 +2138,7 @@ export function undOk(line: unknown, why?: unknown): UndOkResult {
   const hasOpen = hasOpenInLine || UND_OPEN_RE.test(W);
   if (!hasOpen) {
     faults.push(
-      'the line does not state what the record leaves open (for example: "the record leaves open whether ...", "both readings agree with ...")',
+      'the line lacks OPEN: stating what the record leaves open (with at least 6 quoted words from each side)',
     );
   }
   const uorL1 = !hasL1InLine && hasL1;

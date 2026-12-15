@@ -12,8 +12,8 @@
  *     and any loaded env key value before emitting 160-char error summaries.
  *   - Enforces `engine_manual 04.0 NO REASONING FIELD` (`0` reasoning/thinking/effort params
  *     in `--canary` payloads).
- *   - Skips retired/inactive providers (`openrouter`, `deepseek`, `mimo`) by default
- *     (`Drift Entry 24`) unless `--include-inactive` is explicitly passed.
+ *   - Skips retired/inactive providers (`openrouter`, `mimo`) by default
+ *     (`Drift Entry 24`; `deepseek` active as panel judge per `#3459`) unless `--include-inactive` is explicitly passed.
  *
  * Usage:
  *   node tools/preflight_providers.mjs [--providers list|none] [--seats list]
@@ -39,9 +39,10 @@ export const ACTIVE_PROVIDERS = [
   'zai',
   'minimax',
   'bedrock',
+  'deepseek',
 ];
 
-export const INACTIVE_PROVIDERS = ['openrouter', 'deepseek', 'mimo'];
+export const INACTIVE_PROVIDERS = ['openrouter', 'mimo'];
 
 export const SEAT_TO_PROVIDER = Object.freeze({
   sol: { provider: 'openai', model: 'gpt-6.1-sol' },
@@ -58,6 +59,7 @@ export const SEAT_TO_PROVIDER = Object.freeze({
   glm54: { provider: 'zai', model: 'glm-5.4' },
   minimax4: { provider: 'minimax', model: 'MiniMax-M4' },
   ergo: { provider: 'bedrock', model: 'global.amazon.ergo-1.0' },
+  deepseek: { provider: 'deepseek', model: 'deepseek-flash' },
 });
 
 export const PROVIDER_SPECS = Object.freeze({
@@ -162,10 +164,10 @@ export const PROVIDER_SPECS = Object.freeze({
     allowUnverifiedGet: false,
   },
   deepseek: {
-    active: false,
+    active: true,
     keyEnvs: ['DEEPSEEK_API_KEY'],
     urlEnvs: ['DEEPSEEK_API_URL'],
-    defaultModel: 'deepseek-chat',
+    defaultModel: 'deepseek-flash',
     modelsUrl: 'https://api.deepseek.com/v1/models',
     canaryUrl: 'https://api.deepseek.com/v1/chat/completions',
     allowUnverifiedGet: false,
@@ -193,12 +195,12 @@ export function printHelp() {
     '  node tools/preflight_providers.mjs [options]',
     '',
     'Options:',
-    '  --providers <csv|none>  Provider families to check (default: all 9 active providers).',
-    '                          Active: openai,anthropic,gemini,grok,qwen,meta,zai,minimax,bedrock',
+    '  --providers <csv|none>  Provider families to check (default: all 10 active providers).',
+    '                          Active: openai,anthropic,gemini,grok,qwen,meta,zai,minimax,bedrock,deepseek',
     '                          Use "none" to skip provider probes (e.g., with --health-url).',
     '  --seats <csv>           Roster seat names (sol,sol62,chatgpt,opus,sonnet,neon,grok,',
-    '                          qwen4max,spark,glm,glm54,minimax4,ergo) mapped to providers.',
-    '  --include-inactive      Allow retired providers (openrouter,deepseek,mimo).',
+    '                          qwen4max,spark,glm,glm54,minimax4,ergo,deepseek) mapped to providers.',
+    '  --include-inactive      Allow retired providers (openrouter,mimo).',
     '  --canary                Opt-in Tier 2 minimal 16-token inference probe (OFF by default;',
     '                          catches billing 429 code 1113 / 402 / runtime Bedrock auth;',
     '                          0 reasoning/thinking fields per 04.0 NO REASONING FIELD).',

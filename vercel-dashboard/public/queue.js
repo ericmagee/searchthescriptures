@@ -115,10 +115,9 @@ renderQueue=function(isAuto){
    var click=r.result_id?' onclick="odOpen(\''+r.result_id+'\')"':'';
    var subParts=[esc(r.sides||''),esc(r.submitted_at||'')];
    if(r.verdict)subParts.push('Panel: '+esc(r.verdict));
-   if(st==='RUNNING'&&r.elapsed_min!==null&&r.elapsed_min!==undefined)subParts.push(esc(r.elapsed_min)+'m elapsed');
+   if(st==='RUNNING'&&r.elapsed_min!==null&&r.elapsed_min!==undefined)subParts.push('Total: '+esc(r.elapsed_min)+'m');
    if(st==='RUNNING'&&r.stage_updated_at){
-    var stAge=(r.stage_elapsed_min!==null&&r.stage_elapsed_min!==undefined)?(' ('+esc(r.stage_elapsed_min)+'m)'):'';
-    subParts.push('stage updated '+esc(r.stage_updated_at)+' '+esc(tzLabel)+stAge);
+    subParts.push('Stage started '+esc(r.stage_updated_at)+' '+esc(tzLabel));
    }
    if(r.run_token&&st!=='COMPLETE')subParts.push(esc(r.run_token));
    var errHtml=(st==='FAILED'&&r.error)?'<span class="sub" style="display:block;white-space:normal;color:var(--red,#e06c75)">Error: '+esc(r.error)+'</span>':'';

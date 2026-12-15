@@ -261,8 +261,8 @@ function makeCp(overrides: Partial<DebateCheckpoint> = {}): DebateCheckpoint {
 // WAL-0: Version bump, Plain csys lock, hygiene, and F6 zero-hit check
 // ============================================================================
 
-test('WAL-0: SERVICE_VERSION is 0.48.0, Plain csys locked (9419 B / 4ca698a297489964), hygiene clean, F6 banned hits = 0', () => {
-  assert.equal(SERVICE_VERSION, '0.48.0');
+test('WAL-0: SERVICE_VERSION is >= 0.48.0, Plain csys locked (9419 B / 4ca698a297489964), hygiene clean, F6 banned hits = 0', () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:4[89]|[5-9]\d)\.\d+$/);
   const prompts = buildInitSystemPrompts({
     topic: 'Test topic',
     defenderIsOracle: false,

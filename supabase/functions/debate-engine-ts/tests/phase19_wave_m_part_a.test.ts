@@ -547,10 +547,13 @@ test('WM-A6 (Operator Option 1, 15:51 CST): Judge Enforcer user-turn role remind
   const panelMsgs = buildNeutralPanelJudgeMessages({ topic: 'Sample', rounds });
   const sbPrompt = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-COL', reason: 'test' }]);
   const gatePrompt = buildGateUserPrompt([{ gid: 'G1', kind: 'K-G', src: 'E-GATE', why: 'test' }], false);
+  // Wave AM Stage 2 (`#30` Operator 16:49 CST ruling): Judge system (`PANEL_METHOD_TOP` / `panelMsgs`)
+  // intentionally carries the verbatim operator mantra, while locked debater/SB/Gate/base prompts never leak it.
+  assert.ok(PANEL_METHOD_TOP.includes('##my mind is my own.'), 'PANEL_METHOD_TOP must carry operator mantra (#30)');
+  assert.ok(!PANEL_METHOD_TOP.includes('ENFORCER ROLE REMINDER'), 'PANEL_METHOD_TOP must NOT leak enforcer role reminder');
+  assert.ok(!panelMsgs.map(m => m.content).join('\n').includes('ENFORCER ROLE REMINDER'), 'panelMsgs must NOT leak enforcer role reminder');
   for (const [label, txt] of [
-    ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
     ['PANEL_JUDGE_SYS_BASE', PANEL_JUDGE_SYS_BASE],
-    ['panelMsgs', panelMsgs.map(m => m.content).join('\n')],
     ['csys', built.csys],
     ['fref', built.fref],
     ['sbPrompt', sbPrompt],

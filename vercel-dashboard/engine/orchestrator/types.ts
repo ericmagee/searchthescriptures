@@ -577,6 +577,8 @@ export interface DebateCheckpoint {
   mid_debate_forfeit?: MidDebateForfeitRecord | null;
   salvage_written: boolean;
   done: boolean;
+  /** Wave AM (`BUG-R33-13`): true when `debate_checkpoints.status === 'cancelled'` stopped execution cleanly. */
+  cancelled?: boolean;
   error: string | null;
 }
 
@@ -729,6 +731,9 @@ export interface DriveTransport {
 export interface CheckpointStore {
   save(runToken: string, checkpoint: DebateCheckpoint): Promise<void>;
   load(runToken: string): Promise<DebateCheckpoint | null>;
+  /** Wave AM (`BUG-R33-13`): optional live DB status probe for cancel-overwrite guards. */
+  readStatus?(runToken: string): Promise<string | null>;
+  isCancelled?(runToken: string): Promise<boolean>;
 }
 
 export interface OrchestratorTransports {

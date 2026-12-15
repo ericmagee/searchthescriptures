@@ -784,7 +784,7 @@ test('WP-8 (BUG-TS13-8): same-grade DISAGREE across E-COL/E-KEY/E-HOLD/E-RES/E-A
 
   const enforcerReply = [
     `ENFORCER: ${bUnd.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Luke 1:34 "How shall this be, seeing I know not a man?" | [L3] Matthew 1:25 "And knew her not till she had brought forth her firstborn son" | [L4] Rather than refer the sign and withholding to another point, weigh both witnesses together here.`,
-    `ENFORCER: ${bBrk.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son" | [L3] Genesis 4:1 "And Adam knew Eve his wife; and she conceived" | [L4] "a virgin shall be with child" and "Adam knew Eve" describe distinct conception contexts.`,
+    `ENFORCER: ${bBrk.id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son" | [L3] Genesis 4:1 "And Adam knew Eve his wife; and she conceived" | [L4] "a virgin shall be with child" and "Adam knew Eve" describe distinct conception contexts. -- OPEN: defender cites "Behold, a virgin shall be with child, and shall bring forth a son" while challenger cites "And Adam knew Eve his wife; and she conceived".`,
   ].join('\n');
   const roundsText =
     'Luke 1:34 "How shall this be, seeing I know not a man?" Matthew 1:25 "And knew her not till she had brought forth her firstborn son" Matthew 1:23 "Behold, a virgin shall be with child, and shall bring forth a son" Genesis 4:1 "And Adam knew Eve his wife; and she conceived"';
@@ -961,7 +961,7 @@ test('WP-9 (BUG-TS13-9): K-SU never demands out-of-record Matthew 1:22 and mlsCu
 test('WP-10 (Operator Decision 2): PANEL_JUDGE_SYS_BASE carries exact neutral symmetric step-check sentence with zero C4-PRESS/C4P.noteP regression', () => {
   const anchor = '[DR4] never answers a witness pressed against the challenger.';
   const expectedInsertion =
-    " However, in either close round ([CR4] or [DR4]), a side may flag a step where an opponent's prior-round assertion lacks scriptural footing without introducing any new verse or new press: read and weigh that step check on the already-cited record rather than disregarding it.";
+    " However, in either Closing Statement ([CR4] or [DR4]), a side may flag a step where an opponent's prior-round assertion lacks scriptural footing without introducing any new verse or new press: read and weigh that step check on the already-cited record rather than disregarding it.";
 
   const idx = PANEL_JUDGE_SYS_BASE.indexOf(anchor + expectedInsertion);
   assert.ok(idx >= 0, 'PANEL_JUDGE_SYS_BASE must contain the exact Decision 2 sentence immediately after the [DR4] rule');

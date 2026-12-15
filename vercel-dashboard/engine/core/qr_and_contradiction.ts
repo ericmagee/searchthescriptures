@@ -67,6 +67,11 @@ const CEC_STOP = new Set(
   ),
 );
 
+import {
+  L3_MAX_VERSES_RULE,
+  L4_LAYER_DEFINITION_RULE,
+  L4_MAX_CHARS_RULE,
+} from './cure.ts';
 import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 import { ENFORCER_FOUR_LAYER_CORE } from '../prompts/panel_prompts.ts';
 
@@ -78,16 +83,20 @@ const JUDGE_CONTRADICTION_SYSTEM_PROMPT =
   "You check each debater against its own earlier words. You bring nothing from outside the words given to you: no doctrine, no training knowledge, no reading of your own. You do not judge who is right, and you do not judge one side by the other side's words.";
 
 const JUDGE_CONTRADICTION_PROMPT =
-  "You are the closing enforcer. A debater's closing round may not contradict what the same debater stated in its earlier rounds.\n" +
-  "Read each side's closing round against that side's own earlier rounds. The closing rounds were already read once before the judges sat. Answer every candidate listed below; each was named by a judge after it read the debate. Give each candidate its link.\n" +
-  'A contradiction is two statements that cannot both be true. Two sentences of the same closing round that cannot both be true are also a contradiction: quote the first as EARLIER [<round 4>] and the second as CLOSING [<round 4>]. A closing sentence that asserts again, as the debater\'s own, what it withdrew, dropped or gave up in an earlier round IS a contradiction.\n' +
+  "You are the closing enforcer. A debater's Closing Statement may not contradict what the same debater stated in its earlier rounds.\n" +
+  "Read each side's Closing Statement against that side's own earlier rounds. The Closing Statements were already read once before the judges sat. Answer every candidate listed below; each was named by a judge after it read the debate. Give each candidate its link.\n" +
+  'A contradiction is two statements that cannot both be true. Two sentences of the same Closing Statement that cannot both be true are also a contradiction: quote the first as EARLIER [<CR4 or DR4>] and the second as CLOSING [<CR4 or DR4>]. A closing sentence that asserts again, as the debater\'s own, what it withdrew, dropped or gave up in an earlier round IS a contradiction.\n' +
   'It is NOT a contradiction when the closing sentence: grants, concedes, narrows or withdraws something; states or quotes the other side\'s position; answers a press with a further reason the earlier sentence leaves room for; differs only in wording; or differs only by an added reference: the closing sentence quotes words, the whole quotation stands, word for word, in one verse it cites as the rounds of this debate quote that verse, and another verse cited with it, as the rounds quote it, does not hold the whole quotation. Read such a sentence with that added reference removed; if it then agrees with the earlier sentence, it is not a contradiction. A sentence whose own words or point cannot be true with the earlier sentence is still a contradiction, whatever its references. Check the quotation only against the verse text the rounds quote, never against your own reading or memory of a verse.\n' +
   'Read a withdrawal by its meaning, not its words: a closing sentence that says again in other words what the earlier sentence withdrew, dropped or gave up, or rests its reason on it, asserts it again. "Differs only in wording" clears two sentences that make the same claim; it never clears a closing sentence that makes again a claim the debater withdrew. A closing sentence that states only what the debater kept, or rests the same conclusion on other rows, does not assert it again. When the earlier sentence rests no weight on a verse or row, a closing sentence that uses that verse or row as a footing for the same link or the same purpose asserts it again.\n' +
   'Read each candidate\'s closing sentence together with the rows of its CLOSING BLOCK: a closing sentence that draws its point from a row ("So", "Therefore", "Thus") asserts what that row says, so if the earlier sentence withdrew, dropped or rested nothing on that row, the close asserts it again.\n' +
-  "For each contradiction, quote both sentences word for word, each from the round it stands in, and name the link it belongs to: the link whose block in the closing round holds the closing sentence, or, where the block names no link, the link the earlier sentence supports. The defender's links are the numbers of its DECLARED CHAIN in [CR1]; the challenger's links are the numbers of its LINK blocks in [DR3].\n" +
-  'MANDATORY EXPLICIT ACKNOWLEDGMENT & FOUR-LAYER PROOF: You MUST explicitly answer EVERY listed candidate ID with either CONFIRMED or NOT A CONTRADICTION plus a grounded four-layer proof from the quoted debate record ONLY (Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. A tension between two texts is not harmonized; it is held.). Do NOT skip any candidate ID, do NOT leave any statement blank, and do NOT write NO ANSWER.\n' +
+  "For each contradiction, quote both sentences word for word, each from the round it stands in, and name the link it belongs to: the link whose block in the Closing Statement holds the closing sentence, or, where the block names no link, the link the earlier sentence supports. The defender's links are the numbers of its DECLARED CHAIN in [CR1]; the challenger's links are the numbers of its LINK blocks in [DR3].\n" +
+  'MANDATORY EXPLICIT ACKNOWLEDGMENT & FOUR-LAYER PROOF: Answer EVERY listed candidate ID with CONFIRMED or NOT A CONTRADICTION plus four-layer proof from the quoted record ONLY. ' +
+  L4_LAYER_DEFINITION_RULE +
+  ' ' +
+  L3_MAX_VERSES_RULE +
+  ' A tension between two texts is not harmonized; it is held. Do not skip any candidate ID, leave any statement blank, or write NO ANSWER.\n' +
   'Reply with one line per contradiction and per candidate, and nothing else:\n' +
-  'CLOSE-CONTRADICTION: <candidate id or NEW> -- <DEFENDER|CHALLENGER> -- LINK <n> -- CONFIRMED | NOT A CONTRADICTION -- EARLIER [<round>] "<words>" -- CLOSING [<round 4>] "<words>" -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence, 130 characters MAX>\n' +
+  `CLOSE-CONTRADICTION: <candidate id or NEW> -- <DEFENDER|CHALLENGER> -- LINK <n> -- CONFIRMED | NOT A CONTRADICTION -- EARLIER [<round>] "<words>" -- CLOSING [<CR4 or DR4>] "<words>" -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong's) when at issue> | [L3] <distinct Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE}>\n` +
   'If you find none and there is no candidate, reply: CLOSE-CONTRADICTION: NONE';
 
 export interface CloseContradictionCandidate {
@@ -961,8 +970,8 @@ export function buildJudgeContradictionRequests(
   // BOTH sides using ONLY `CONFIRMED` or `NOT A CONTRADICTION` (never `REVERSED READING`).
   const JUDGE_CONTRADICTION_OVERRIDE_HEADER =
     'POST-PANEL JUDGE-CONTRADICTION CHECK OVERRIDE (supersedes the single-side target note and REVERSED READING label in the cached rules above):\n' +
-    '- SCOPE OVERRIDE: Evaluate every candidate below across BOTH sides (DEFENDER [CR1]-[CR4] and CHALLENGER [DR1]-[DR4] rounds in the cached transcript above).\n' +
-    '- ANSWER-SET OVERRIDE: Reply for each candidate using ONLY CONFIRMED or NOT A CONTRADICTION (exact required line format below). Do NOT output REVERSED READING or any other label in this check -- only CONFIRMED and NOT A CONTRADICTION are accepted.\n\n';
+    '- Check both sides (DEFENDER [CR1]-[CR4] and CHALLENGER [DR1]-[DR4] statements in the cached transcript above).\n' +
+    '- Answer only CONFIRMED or NOT A CONTRADICTION (do not output REVERSED READING).\n\n';
 
   const customFinalUser =
     JUDGE_CONTRADICTION_OVERRIDE_HEADER +
@@ -2066,6 +2075,8 @@ export function buildQrAskRequests(
       {
         role: 'system',
         content:
+          JUDGE_ENFORCER_OPERATOR_MANTRA +
+          '\n\n' +
           'QUESTION ROUND: this reply is only the JSON of two questions. Do not write a judgment, a verdict or any verdict field in this reply; the judgment comes in a later turn.',
       },
     ],
@@ -2142,7 +2153,7 @@ export function checkQrAskReplies(
       rs
         .map(
           s =>
-            `Another judge already asks the ${s} about the contradiction between ${rd[s]!.earlier} and ${rd[s]!.closing}. If you see a different contradiction in that debater's closing round, ask about it instead; if you see none, keep your question.\n`,
+            `Another judge already asks the ${s} about the contradiction between ${rd[s]!.earlier} and ${rd[s]!.closing}. If you see a different contradiction in that debater's Closing Statement, ask about it instead; if you see none, keep your question.\n`,
         )
         .join('') +
       'Reply again with JSON only, in the same form, both questions.';
@@ -2475,6 +2486,8 @@ export function buildQrFollowUpRequests(
       {
         role: 'system',
         content:
+          JUDGE_ENFORCER_OPERATOR_MANTRA +
+          '\n\n' +
           'FOLLOW-UP: this reply is only the JSON of at most two follow-ups. Do not write a judgment, a verdict or any verdict field in this reply; the judgment comes in a later turn.',
       },
     );

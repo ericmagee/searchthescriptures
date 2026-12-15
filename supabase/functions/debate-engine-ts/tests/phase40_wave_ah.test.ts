@@ -262,12 +262,17 @@ test('WAH-2 (SEV-1 qwen4max): parseFourLayerWhy preserves inline [L1]/[L2]/[L3] 
   assert.ok(parsedLead.l3.some(x => x.includes('Matthew 1:16')));
   assert.ok(parsedLead.l4?.includes('Matthew 1:20 names'));
 
-  // Negative control: genuinely missing/short [L4] (< 6 words) MUST STILL FAIL
-  const shortL4 =
+  // Option A (#5/#24): unstated 6-word [L4] floor removed; concise non-empty [L4] passes, empty [L4] MUST STILL FAIL
+  const conciseL4 =
     '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." | ' +
-    '[L3] Matthew 1:16 "of whom was born Jesus" | [L4] Too short.';
-  const shortChk = checkEnforcerFourLayerSubstance(shortL4, 'E-GATE', ROUNDS27_TEXT, KJV_BASE);
-  assert.equal(shortChk.ok, false, 'Short <6 word [L4] must STILL FAIL');
+    '[L3] Matthew 1:16 "of whom was born Jesus" | [L4] Divine conception excludes Joseph.';
+  const conciseChk = checkEnforcerFourLayerSubstance(conciseL4, 'E-GATE', ROUNDS27_TEXT, KJV_BASE);
+  assert.equal(conciseChk.ok, true, 'Option A (#5/#24): concise 4-word [L4] must PASS now that 6-word floor is removed');
+  const emptyL4 =
+    '[L1] Matthew 1:20 "for that which is conceived in her is of the Holy Ghost." | ' +
+    '[L3] Matthew 1:16 "of whom was born Jesus" | [L4]   ';
+  const emptyChk = checkEnforcerFourLayerSubstance(emptyL4, 'E-GATE', ROUNDS27_TEXT, KJV_BASE);
+  assert.equal(emptyChk.ok, false, 'Missing/empty [L4] must STILL FAIL');
 
   // Crisp <= 100-char [L4] with inline [L1] and [L3] tags MUST PASS end-to-end
   const crispInlineSample =
@@ -303,7 +308,7 @@ test('WAH-2 (SEV-1 qwen4max): parseFourLayerWhy preserves inline [L1]/[L2]/[L3] 
       assert.ok((p.l4 || '').split(/\s+/).length >= 100, `${parts[0]} must preserve full >100-word [L4] without chopping`);
       const chk = checkEnforcerFourLayerSubstance([chg, why].join(' | '), 'E-GATE', rounds29, KJV_BASE);
       assert.equal(chk.ok, false, `Run 29 qwen4max ${parts[0]} (>130 chars) must fail the 130-char [L4] cap`);
-      assert.ok(chk.reason.includes('130-character maximum'), `Expected 130-char cap error (not <6 words), got: ${chk.reason}`);
+      assert.ok(chk.reason.includes('L4 field length MAX is 130 char.'), `Expected 130-char cap error (not <6 words), got: ${chk.reason}`);
       assert.equal(isMechanicalValidatorRejection(chk.reason, 'E-GATE'), true, '130-char cap error routes to single mechanical retry');
     }
   }
@@ -421,8 +426,8 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     ['Gate', buildGateUserPrompt([{ gid: 'G1', kind: 'K', src: 'S', why: 'W', four_layer_ok: true }], true)],
   ];
   for (const [label, txt] of promptChecks) {
-    assert.ok(txt.includes('130 characters MAX'), `${label} must carry 130 characters MAX [L4] cap`);
-    assert.ok(txt.includes('6 verses MAX'), `${label} must carry 6 verses MAX [L3] cap`);
+    assert.ok(txt.includes('L4 field length MAX is 130 char.'), `${label} must carry L4 field length MAX is 130 char.`);
+    assert.ok(txt.includes('[L3] MAX 6 verses.'), `${label} must carry [L3] MAX 6 verses.`);
   }
   assert.ok(
     JUDGE_ENFORCER_JAGR.endsWith(POSTURE_PART2),
@@ -433,8 +438,8 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
   const replyIdx = JUDGE_ENFORCER_RULES.indexOf('Reply with one line per LINE id');
   assert.ok(r4lIdx >= 0 && replyIdx > r4lIdx);
   const r4lBody = JUDGE_ENFORCER_RULES.slice(r4lIdx, replyIdx);
-  assert.ok(r4lBody.includes('130 characters MAX'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry 130 characters MAX');
-  assert.ok(r4lBody.includes('6 verses MAX'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry 6 verses MAX');
+  assert.ok(r4lBody.includes('L4 field length MAX is 130 char.'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry L4 field length MAX is 130 char.');
+  assert.ok(r4lBody.includes('[L3] MAX 6 verses.'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry [L3] MAX 6 verses.');
 
   // ASSUME_CHECK_PROMPT & TASK 2 PRESS-CHECK
   const assumeArr = runAssumeCheckBuild({
@@ -455,16 +460,16 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     const userPrompt = String(assumePayload.body.messages[1]?.content || '');
     assert.ok(userPrompt.includes('TASK 2, PRESS-CHECK'), 'Must include TASK 2, PRESS-CHECK');
     const [task1Part, task2Part] = userPrompt.split('TASK 2, PRESS-CHECK');
-    assert.ok(task1Part.includes('130 characters MAX') && task1Part.includes('6 verses MAX'), 'ASSUME_CHECK_PROMPT must carry both caps');
-    assert.ok(task2Part.includes('130 characters MAX') && task2Part.includes('6 verses MAX'), 'TASK 2 PRESS-CHECK must carry both caps');
+    assert.ok(task1Part.includes('L4 field length MAX is 130 char.') && task1Part.includes('[L3] MAX 6 verses.'), 'ASSUME_CHECK_PROMPT must carry both caps');
+    assert.ok(task2Part.includes('L4 field length MAX is 130 char.') && task2Part.includes('[L3] MAX 6 verses.'), 'TASK 2 PRESS-CHECK must carry both caps');
   }
 
   // E_SYN_RULES & CLOSE_ENFORCER_FOUR_LAYER_APPENDIX in orchestrator/stages_rounds.ts
   const roundsSrc = fs.readFileSync(path.join(THIS_DIR, '..', 'orchestrator', 'stages_rounds.ts'), 'utf8');
   const eSynBlock = roundsSrc.slice(roundsSrc.indexOf('const E_SYN_RULES'), roundsSrc.indexOf('const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX'));
   const closeAppBlock = roundsSrc.slice(roundsSrc.indexOf('const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX'), roundsSrc.indexOf('async function buildPrePanelKjvMap'));
-  assert.ok(eSynBlock.includes('130 characters MAX') && eSynBlock.includes('6 verses MAX'), 'E_SYN_RULES must carry both caps');
-  assert.ok(closeAppBlock.includes('130 characters MAX') && closeAppBlock.includes('6 verses MAX'), 'CLOSE_ENFORCER_FOUR_LAYER_APPENDIX must carry both caps');
+  assert.ok(eSynBlock.includes('L4 field length MAX is 130 char.') && eSynBlock.includes('[L3] MAX 6 verses.'), 'E_SYN_RULES must carry both caps');
+  assert.ok(closeAppBlock.includes('L4 field length MAX is 130 char.') && closeAppBlock.includes('[L3] MAX 6 verses.'), 'CLOSE_ENFORCER_FOUR_LAYER_APPENDIX must carry both caps');
 
   // Live ACCEPT_POSTURE sends PANEL_POSTURE_PROMPT carrying both caps (while locked intake_prompts.ts stays untouched)
   let capturedPostureSent = '';
@@ -481,8 +486,8 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     } as unknown as OrchestratorTransports,
   );
   assert.ok(
-    capturedPostureSent.includes('130 characters MAX') && capturedPostureSent.includes('6 verses MAX'),
-    'Live acceptPostureForSeat prompt must carry both 130 characters MAX and 6 verses MAX',
+    capturedPostureSent.includes('L4 field length MAX is 130 char.') && capturedPostureSent.includes('[L3] MAX 6 verses.'),
+    'Live acceptPostureForSeat prompt must carry both L4 field length MAX is 130 char. and [L3] MAX 6 verses.',
   );
 
   // 1. Exact 130-char boundary check: <= 130 chars PASSES, 131 chars FAILS and routes into mechanical retry!
@@ -501,7 +506,7 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
   assert.equal(over131.length, 131);
   const r131 = checkSubstantiveL4Inference(over131, 2, romLayers);
   assert.equal(r131.ok, false, '131-char [L4] MUST FAIL');
-  assert.ok(r131.reason.includes('130-character maximum (131 chars)'), `Expected exact char count error, got: ${r131.reason}`);
+  assert.ok(r131.reason.includes('[L4] is 131 chars. L4 field length MAX is 130 char.'), `Expected exact char count error, got: ${r131.reason}`);
   assert.equal(isMechanicalValidatorRejection(r131.reason), true, '130-char error MUST trigger mechanical retry');
 
   // 1b. Crisp <= 100-char 2-layer [L4] with trailing bar summary PASSES
@@ -631,7 +636,7 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     const op29 = el29.find(x => x.id === 85029)!;
     const opChk = checkEnforcerFourLayerSubstance(op29.response_line || '', 'K-SU', rounds29, KJV_BASE);
     assert.equal(opChk.ok, false, 'Run 29 opus 85029 180-word paragraph exceeds 130-char [L4] cap');
-    assert.ok(opChk.reason.includes('130-character maximum'), `Expected 130-char cap error, got: ${opChk.reason}`);
+    assert.ok(opChk.reason.includes('L4 field length MAX is 130 char.'), `Expected 130-char cap error, got: ${opChk.reason}`);
 
     const cgBatch = el29.find(x => x.id === 84728)!;
     const cgWhichHolds = String(cgBatch.full_reply || '').split('\n').find(l => l.includes('WHICH HOLDS:')) || '';
@@ -958,7 +963,7 @@ test('WAH-6 (Operator 2026-12-13 19:48 CST [L3] 6-verse cap): <=6 verses PASS, >
   assert.equal(cap7.count, 7);
   assert.equal(
     cap7.reason,
-    '[L3] exceeds 6-verse maximum (7 verses); keep only the strongest <= 6 supporting verses',
+    '[L3] has 7 verses. [L3] MAX 6 verses.',
   );
   assert.equal(
     isMechanicalValidatorRejection(cap7.reason),
@@ -1033,7 +1038,7 @@ test('WAH-6 (Operator 2026-12-13 19:48 CST [L3] 6-verse cap): <=6 verses PASS, >
   assert.equal(enf6.ok, true, `Enforcer 6-verse [L3] must PASS, got: ${enf6.reason}`);
   const enf7 = checkEnforcerFourLayerSubstance(line7, 'E-COL', rounds7, kjv7);
   assert.equal(enf7.ok, false, 'Enforcer 7-verse [L3] MUST FAIL');
-  assert.ok(enf7.reason.includes('exceeds 6-verse maximum (7 verses)'), `Expected 6-verse error, got: ${enf7.reason}`);
+  assert.ok(enf7.reason.includes('[L3] has 7 verses. [L3] MAX 6 verses.'), `Expected 6-verse error, got: ${enf7.reason}`);
 
   // Gate (`eLayGateCure2024`)
   const gate6 = eLayGateCure2024(
@@ -1056,14 +1061,14 @@ test('WAH-6 (Operator 2026-12-13 19:48 CST [L3] 6-verse cap): <=6 verses PASS, >
     { kjvMap: kjv7 },
   );
   assert.equal(gate7.cured, false, 'Gate 7-verse [L3] MUST FAIL');
-  assert.ok(gate7.why.includes('exceeds 6-verse maximum (7 verses)'), `Expected Gate 6-verse error, got: ${gate7.why}`);
+  assert.ok(gate7.why.includes('[L3] has 7 verses. [L3] MAX 6 verses.'), `Expected Gate 6-verse error, got: ${gate7.why}`);
   assert.equal(isMechanicalValidatorRejection(gate7.why), true, 'Gate 6-verse rejection must trigger mechanical retry');
 
   // Judge scanner (`scanPkgLayFourLayerProof`)
   const judgeLine7 = `D1 vs C1 (Matthew 1:18): DEFENDER LINK BROKEN -- POINT: P1 -- GROUND: ${line7.replace('[L4]', '[L2] pneuma (G4151, spirit) | [L4]')}`;
   const layFindings = scanPkgLayFourLayerProof(judgeLine7, kjv7);
   assert.ok(
-    layFindings.some(f => f.why.includes('exceeds 6-verse maximum (7 verses)')),
+    layFindings.some(f => f.why.includes('[L3] has 7 verses. [L3] MAX 6 verses.')),
     `scanPkgLayFourLayerProof must flag 7-verse [L3], got: ${JSON.stringify(layFindings)}`,
   );
 });

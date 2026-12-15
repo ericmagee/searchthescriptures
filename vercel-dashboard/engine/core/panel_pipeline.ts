@@ -79,6 +79,7 @@ import {
 } from './gate.ts';
 import {
   L3_MAX_VERSES,
+  L3_MAX_VERSES_RULE,
   applyCureReplyEdits,
   auditPostRecomputeContradictions,
   checkL3VerseCap,
@@ -150,6 +151,16 @@ import {
 import type { EnforcerLogEntry, JudgeSeatOutcome, Rev45Flags } from '../orchestrator/types.ts';
 
 const VALID_FRAMEWORK_VERDICTS = new Set(['HELD', 'PARTIAL', 'BROKEN']);
+
+const PIPELINE_CAP_ONLY_RE =
+  /(?:\b(?:L4\s+field\s+length\s+MAX\s+is\s+130\s+char|exceeds\s+(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses)/i;
+
+function formatPipelineFourLayerReject(prefix: string, reason: string): string {
+  const kind = PIPELINE_CAP_ONLY_RE.test(String(reason || ''))
+    ? 'failed cap check (E-4L)'
+    : 'failed four-layer check (E-4L)';
+  return `${prefix} ${kind}: ${reason}`;
+}
 
 function extractFrameworkVerdictFromText(
   text: string,
@@ -651,7 +662,7 @@ export function runCureEvaluate(
           if (!fl.ok) {
             if (status === 'CURED') {
               status = 'UNCURED';
-              why = `Cure rewrite lacks substantive four-layer proof (E-4L): ${fl.reason}`;
+              why = formatPipelineFourLayerReject('Cure rewrite', fl.reason);
             }
             rejectedByE4l = true;
             e4lMatchedRawLine = effectiveResp;
@@ -1329,7 +1340,7 @@ function e4lQuotesMatchNamedVerse(
  *   Isaiah 28:10 -- no single-verse `[L1]+[L2]+[L4]` override, WALL-15010 G2 & G3);
  * - `[L2]` when present (word meaning at issue) is validated against the record (Strong's number when
  *   cited, or non-stopword lexical headword when no Strong's is cited);
- * - `[L4]` is a footed sentence of at least 6 words.
+ * - `[L4]` is a non-empty footed sentence (`L4 field length MAX is 130 char.`).
  * Rules outside `ENFORCER_FOUR_LAYER_RULES` are exempt (`ok: true, exempt: true`).
  */
 export interface EnforcerFourLayerSubstanceOptions {
@@ -1337,6 +1348,8 @@ export interface EnforcerFourLayerSubstanceOptions {
   verdict?: string;
   /** Optional flagged judge line being reviewed; triggers mandatory `[L2]` when a Greek/Hebrew/Strong's word is pressed. */
   flaggedLine?: string;
+  /** Optional Enforcer `RIGHT:` grade (used to enforce `#25` equal `OPEN:` duty on `E-COL` `RIGHT: UNDERDETERMINED`). */
+  right?: string | null;
 }
 
 // Wave AD v1 (`BUG-TS25-3` + `DEF-WAD1-2`): 100% topic-neutral word-at-issue detector.
@@ -1492,9 +1505,7 @@ export function checkEnforcerFourLayerSubstance(
     const l3Cap = checkL3VerseCap(cleanL3CapSegs, l1Keys);
     const totalL3VerseCount = Math.max(l3Cap.count, allL3DistinctKeys.size);
     if (totalL3VerseCount > L3_MAX_VERSES) {
-      missing.push(
-        `[L3] exceeds ${L3_MAX_VERSES}-verse maximum (${totalL3VerseCount} verses); keep only the strongest <= ${L3_MAX_VERSES} supporting verses`,
-      );
+      missing.push(`[L3] has ${totalL3VerseCount} verses. ${L3_MAX_VERSES_RULE}`);
     }
     if (!l3Ok) {
       if (!l3HasDistinctRef) missing.push('[L3] names no distinct Book Ch:V from the record');
@@ -1537,6 +1548,41 @@ export function checkEnforcerFourLayerSubstance(
         if (!twoLayer.ok) {
           missing.push(twoLayer.reason);
         }
+      }
+    }
+  }
+
+  // Wave AM Stage 2 (`#25` / `DEF-FC-5b`): Equal duties for Enforcers and Judges on `E-COL`
+  // `RIGHT: UNDERDETERMINED` -- require `-- OPEN: <what the record leaves open>` quoting at least
+  // 6 words from each side (the same duty that binds a judge on an `UNDERDETERMINED` collision).
+  if (
+    String(_rule || '').trim().toUpperCase() === 'E-COL' &&
+    String(opts?.right || '').trim().toUpperCase() === 'UNDERDETERMINED'
+  ) {
+    const openMatch = String(why || '').match(/\bOPEN\s*:\s*([\s\S]+)$/i);
+    if (!openMatch || !openMatch[1].trim()) {
+      missing.push(
+        'E-COL RIGHT: UNDERDETERMINED lacks -- OPEN: stating what the record leaves open (quoting at least 6 words from each side)',
+      );
+    } else {
+      const openQuotes = [
+        ...openMatch[1].matchAll(
+          /["\u201c]([^"\u201c\u201d\n]{6,400})["\u201d]|(?<![A-Za-z])['\u2018](?!s\b|S\b|\s)((?:[^'\u2018\u2019\n]|['\u2019](?=[A-Za-z])){6,400}?)['\u2019](?![A-Za-z])/g,
+        ),
+      ]
+        .map(m => String(m[1] || m[2] || '').trim())
+        .filter(Boolean);
+      const distinctSixWordQuotes = [
+        ...new Set(
+          openQuotes
+            .map(q => q.toLowerCase().replace(/[^a-z0-9']+/g, ' ').trim())
+            .filter(norm => norm.split(/\s+/).filter(Boolean).length >= 6),
+        ),
+      ];
+      if (distinctSixWordQuotes.length < 2) {
+        missing.push(
+          'E-COL RIGHT: UNDERDETERMINED OPEN: must quote at least 6 words from each side (2 distinct >=6-word quotes)',
+        );
       }
     }
   }
@@ -1712,7 +1758,7 @@ export function runEnforcerAudit(
           it.rule,
           roundsText || '',
           opts?.kjvMap || null,
-          { verdict: hit.v, flaggedLine: it.line },
+          { verdict: hit.v, flaggedLine: it.line, right: hit.right },
         );
         if (!e4l.ok) {
           e4lHeld = true;
@@ -4927,6 +4973,9 @@ export function runRereadAndGate(
   let sbTransportFailDelta = 0;
   let sbSilentUncured = 0;
   const silentGateKeys = new Set<string>();
+  const silentItemsMeta: Array<{ sid: string; key: string; rule: string }> = [];
+  const silentCuredKeys = new Set<string>();
+  const silentDroppedKeys = new Set<string>();
 
   // Fail-closed REV49-2 send-back transport error guard
   if (opts?.sendbackError && sbItems.length > 0) {
@@ -5002,9 +5051,12 @@ export function runRereadAndGate(
         });
         if (!isSoftSb) {
           sbSilentUncured++;
+          const silentSidUp = String(it.sid || '').trim().toUpperCase();
+          const silentRuleStr = String(it.rule || 'E-ANS').trim();
           if (it.rule === 'E-LAY') {
             const gKey = `E-LAY|${it.sid}`;
             silentGateKeys.add(gKey);
+            silentItemsMeta.push({ sid: silentSidUp, key: gKey, rule: silentRuleStr });
             eLayGateQueue.push({
               sid: it.sid,
               key: gKey,
@@ -5013,11 +5065,13 @@ export function runRereadAndGate(
               why: `SILENT: no written answer to E-LAY send-back ${it.sid} (${itLay?.kind || 'LAYERS'}); counted in drv_uncured (LIB[2784]). Write CHANGE TO with [L1], [L2], [L3], and [L4].`,
             });
           } else {
-            silentGateKeys.add(`SILENT|${it.sid}`);
+            const gKey = `SILENT|${it.sid}`;
+            silentGateKeys.add(gKey);
+            silentItemsMeta.push({ sid: silentSidUp, key: gKey, rule: silentRuleStr });
             notAppliedCandidates.push({
               kind: 'SILENT',
               sid: it.sid,
-              why: `SILENT: no written answer to send-back ${it.sid} (${String(it.rule || 'E-ANS')}); counted in drv_uncured (LIB[2784])${recLabel}`,
+              why: `SILENT: no written answer to send-back ${it.sid} (${silentRuleStr}); counted in drv_uncured (LIB[2784])${recLabel}`,
               lines: it.line ? [it.line] : [],
             });
           }
@@ -5213,7 +5267,10 @@ export function runRereadAndGate(
           }
         }
         if (!keepFl.ok) {
-          const keepFlWhy = `Send-Back KEEP rejected: kept judge line lacks substantive four-layer proof (E-4L): ${keepFl.reason}`;
+          const keepFlWhy = formatPipelineFourLayerReject(
+            'Send-Back KEEP rejected: kept judge line',
+            keepFl.reason,
+          );
           notAppliedCandidates.push({
             kind: 'NOT APPLIED',
             sid: it.sid,
@@ -5336,7 +5393,7 @@ export function runRereadAndGate(
             it.line,
           );
           if (!fl.ok) {
-            const flWhy = `Send-Back CHANGE TO lacks substantive four-layer proof (E-4L): ${fl.reason}`;
+            const flWhy = formatPipelineFourLayerReject('Send-Back CHANGE TO', fl.reason);
             notAppliedCandidates.push({
               kind: 'NOT APPLIED',
               sid: it.sid,
@@ -5684,12 +5741,33 @@ export function runRereadAndGate(
   let resultCuredByGate = false;
   const lateGateItems: GateItemSpec[] = [];
 
-  // Wave AC v3 (`WALL-15514` Item 2): when the orchestrator supplies the grounded (`four_layer_ok === true`)
-  // Gate subset actually sent to the judge, evaluate ONLY those grounded items so held items NEVER cause
-  // false `no answer to gate item` penalties or stale SCK624 overrides!
+  // Wave AC v3 (`WALL-15514` Item 2) + Wave AM (`1C`): when the orchestrator supplies the grounded
+  // (`four_layer_ok === true`) Gate subset actually sent to the judge, evaluate ONLY those grounded
+  // items AND credit/drop any silent Send-Back item that Gate Enforcer grounding / Ergo oversight
+  // declined to ground so a judge is NEVER evicted on an item the Enforcer itself failed to ground.
   const sentSck624Items = opts?.groundedGateItems
     ? (() => {
         const verifiedGrounded = opts.groundedGateItems.filter(g => g.four_layer_ok === true);
+        const groundedKeySet = new Set(verifiedGrounded.map(g => g.key));
+        const droppedSilentSids = new Set<string>();
+        for (const sk of silentGateKeys) {
+          if (!groundedKeySet.has(sk)) {
+            silentDroppedKeys.add(sk);
+            const sidPart = sk.split('|')[1];
+            if (sidPart) droppedSilentSids.add(sidPart.toUpperCase());
+          }
+        }
+        if (droppedSilentSids.size > 0) {
+          for (const lg of logs) {
+            if (
+              lg.kind === 'send_back' &&
+              lg.cure_status === 'UNCURED' &&
+              droppedSilentSids.has(String(lg.item || '').trim().toUpperCase())
+            ) {
+              lg.cure_status = 'RECORD-ONLY';
+            }
+          }
+        }
         gateItems = verifiedGrounded;
         const gidByKey = new Map(verifiedGrounded.map(g => [g.key, g.gid]));
         return sck624Items
@@ -5847,6 +5925,7 @@ export function runRereadAndGate(
         gateCured++;
         if (srcItem && silentGateKeys.has(srcItem.key)) {
           silentCuredInGate++;
+          silentCuredKeys.add(srcItem.key);
         }
         if (srcItem && (srcItem.kind === 'RESULT DIFFERS' || /E-RES|RESULT/i.test(srcItem.key))) {
           resultCuredByGate = true;
@@ -5941,10 +6020,14 @@ export function runRereadAndGate(
 
   // NEW-TS1-4c: ALWAYS re-parse final judgment text into structured scalars & conceded_split
   const reparsedOutcome = syncOutcomeScalarsFromText(outcome, text, rounds);
-  // Wave A (`BUG-C-SILENT`): clear cured SILENT send-back items from `finalUncured` when Gate explicitly
-  // cures them, while ALWAYS evicting if the item remains uncured or silent at Gate (LIB[2784]) and
-  // never double-counting the same silent item in both sbSilentUncured and gateUncured.
-  const effectiveSbSilentUncured = Math.max(0, sbSilentUncured - silentCuredInGate);
+  // Wave A (`BUG-C-SILENT`) + Wave AM (`1C`): clear cured SILENT send-back items AND any silent
+  // items declined by Gate Enforcer grounding / Ergo oversight from `effectiveSbSilentUncured`,
+  // while ALWAYS evicting if a grounded silent item remains uncured or silent at Gate (LIB[2784]).
+  const silentDroppedByGrounding = silentDroppedKeys.size;
+  const effectiveSbSilentUncured = Math.max(
+    0,
+    sbSilentUncured - silentCuredInGate - silentDroppedByGrounding,
+  );
   const silentOverlapInGate =
     !gateReplyText
       ? gateItems.filter(g => g.live && silentGateKeys.has(g.key)).length
@@ -6027,10 +6110,13 @@ export function runRereadAndGate(
   // Wave E v2 (`WALL-14784 P5/B3`): run deterministic post-recompute contradiction check
   const postRecomputeAudit = auditPostRecomputeContradictions(text);
   const postRecomputeMarks = postRecomputeAudit.audit_mark ? [postRecomputeAudit.audit_mark] : [];
+  // Wave AM (`1C`): build `silentRuleTags` strictly from the actual remaining uncured silent items
+  // (never from all `sbItems` including answered or grounded-dropped items).
   const silentRuleTags = [
     ...new Set(
-      (sbItems || [])
-        .map(it => String((it as { rule?: unknown }).rule || '').trim())
+      silentItemsMeta
+        .filter(m => !silentCuredKeys.has(m.key) && !silentDroppedKeys.has(m.key))
+        .map(m => m.rule)
         .filter(Boolean),
     ),
   ];
@@ -6693,10 +6779,18 @@ export function rd386(i: Rd386Input | null | undefined): Rd386Result {
     r = 'UNDERDETERMINED';
   } else {
     if (!i?.cst) return { word: null, tie: false, why: 'no challenge standing' };
-    r =
-      i.cst !== 'SELF-SUPPORTED' || col.some(z => z.grade === 'CHALLENGER LINK BROKEN')
-        ? 'DEFENDER WINS'
-        : 'UNDERDETERMINED';
+    if (i?.dst === 'COLLAPSED') {
+      // Wave AM Stage 2 (#9 two-strike engine fix): a COLLAPSED defender (c >= 2 or c >= L)
+      // cannot win on HELD even when the judge omitted a CLAUSE line (KB-0030 / two-strike rule).
+      r = 'UNDERDETERMINED';
+      k586 =
+        'DEFENSE STANDING is COLLAPSED (KB-0030 / two-strike rule: a COLLAPSED defender cannot hold DEFENDER WINS)';
+    } else {
+      r =
+        i.cst !== 'SELF-SUPPORTED' || col.some(z => z.grade === 'CHALLENGER LINK BROKEN')
+          ? 'DEFENDER WINS'
+          : 'UNDERDETERMINED';
+    }
   }
 
   const tie =

@@ -5,6 +5,9 @@ import {
   filterCurePromptItems,
   hasKsuCompanionInRound,
   isSoftCureQuestion,
+  L3_MAX_VERSES_RULE,
+  L4_LAYER_DEFINITION_RULE,
+  L4_MAX_CHARS_RULE,
   type CureRuleItemLike,
   type KsuSentenceUnit,
 } from '../core/cure.ts';
@@ -31,7 +34,13 @@ import {
   buildPressedWitnessLedger,
   buildServedLabelsCitationHeader,
 } from '../core/panel_artifacts.ts';
-import type { CloseConConfirmedMeta, DeterministicCureAuditOptions, PressedWitnessMeta } from '../core/panel_cure_audit.ts';
+import {
+  BARRED_L4_PHRASES_TEXT,
+  L4_BAR_RESTATEMENT_RES,
+  type CloseConConfirmedMeta,
+  type DeterministicCureAuditOptions,
+  type PressedWitnessMeta,
+} from '../core/panel_cure_audit.ts';
 import {
   checkEnforcerFourLayerSubstance,
   deriveStandingForErt386,
@@ -85,6 +94,7 @@ import {
   buildSendBackUserPrompt,
   injectEnforcerFourLayerCoreIntoMessages,
   injectEnforcerPostureTurns,
+  JUDGE_ENFORCER_OPERATOR_MANTRA,
 } from '../prompts/panel_prompts.ts';
 import { acceptPostureForSeat, BACKUP_ENFORCER_ROSTER } from './stages_intake.ts';
 import { toCallCostEntry } from './transports.ts';
@@ -199,8 +209,8 @@ function buildAltProviderErrorOutcome(
     api_model: seatCfg.api_model,
     role,
     raw_text: '',
-    verdict_tag: 'UNPARSEABLE',
-    framework_verdict: 'UNPARSEABLE',
+    verdict_tag: 'PROVIDER_TIMEOUT',
+    framework_verdict: 'PROVIDER_TIMEOUT',
     defense_standing: 'UNKNOWN',
     challenge_standing: 'UNKNOWN',
     conceded_links: 0,
@@ -219,6 +229,23 @@ function buildAltProviderErrorOutcome(
     audit_marks: [auditMark],
     verdict_raw_before_cure: '',
     conversation_messages: conversationMessages,
+  };
+}
+
+function toCurePromptItemSpec(it: CureRuleItemLike) {
+  const rule = String(it.rule || 'K-B');
+  const lineStr = it.line ? String(it.line).trim() : '';
+  const whyStr = it.why ? String(it.why).trim() : '';
+  // DEF-AM2-7(a): `buildPanelCureUserPrompt` already prints `FLAGGED LINE: "${x.line}"` for
+  // `K-L4LEN`, so do NOT duplicate `-- ${lineStr}` onto `why`.
+  const renderedWhy = whyStr || null;
+  return {
+    rule,
+    link: it.link ? String(it.link) : null,
+    line: lineStr || null,
+    why: renderedWhy,
+    premise: typeof it.premise === 'number' ? it.premise : null,
+    four_layer_ok: it.four_layer_ok === true,
   };
 }
 
@@ -880,6 +907,36 @@ export function parseJudgeSeatResponse(
       conversation_messages: [...conversationMessages, { role: 'assistant', content: rawText }],
     };
   }
+  if (String(rawText || '').length === 0 && String(finishReason || '').trim().toLowerCase() === 'error') {
+    const timeoutReason = 'provider timeout (empty reply with finish_reason=error)';
+    return {
+      seat: seatCfg.seat,
+      pool_seat: seatCfg.seat,
+      fam: seatCfg.fam,
+      api_model: seatCfg.api_model,
+      role,
+      raw_text: rawText,
+      verdict_tag: 'PROVIDER_TIMEOUT',
+      framework_verdict: 'PROVIDER_TIMEOUT',
+      defense_standing: 'UNKNOWN',
+      challenge_standing: 'UNKNOWN',
+      conceded_links: 0,
+      challenger_conceded_links: 0,
+      engine_result_word: null,
+      finish_reason: 'error',
+      drv_items: [],
+      drv_uncured: 1,
+      cure_skipped_trial_only: false,
+      cure_llm_called: false,
+      fum_called: false,
+      removed: true,
+      removed_reason: `FAIL-CLOSED (Panel Check): ${timeoutReason}`,
+      parse_failed: true,
+      audit_marks: [`[AUDIT v61: PANEL CHECK FAIL-CLOSED -- ${timeoutReason} ; END]`],
+      verdict_raw_before_cure: rawText,
+      conversation_messages: [...conversationMessages, { role: 'assistant', content: rawText }],
+    };
+  }
   let verdictTag: string | null = null;
   let defStanding: string | null = null;
   let chalStanding: string | null = null;
@@ -1118,7 +1175,7 @@ export function isMechanicalValidatorRejection(reason: string, rule?: string): b
   if (!r.trim()) return false;
   if (/\b(?:no\s+answer|silent|omitted|not\s+answered|pkgBNS|BNS)\b/i.test(r)) return false;
   if (rl === 'E-HOLD-UNA' || rl === 'E-OOR' || rl === 'E-LAY') return true;
-  return /\b(?:E-4L|E-LAY|pkgEB7|pkgUNA|vp1Oor2024|E-OOR|lacks\s+complete\s+FORCED|FORCED\s+line\s+failed\s+K-F\s+test|did\s+not\s+clear\s+the\s+self-contradiction|LAYERS|four-layer|exceeds\s+(?:100|130|\d+)-character\s+maximum|(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b/i.test(
+  return /\b(?:E-4L|E-LAY|pkgEB7|pkgUNA|vp1Oor2024|E-OOR|lacks\s+complete\s+FORCED|FORCED\s+line\s+failed\s+K-F\s+test|did\s+not\s+clear\s+the\s+self-contradiction|LAYERS|four-layer|L4\s+field\s+length\s+MAX\s+is\s+130\s+char|exceeds\s+(?:100|130|\d+)-character\s+maximum|(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses/i.test(
     r,
   );
 }
@@ -1143,29 +1200,63 @@ export function overlayItemReplyLines(
     return s;
   };
   const idPrefix = prefix === 'SENDBACK' ? 'S' : 'G';
-  const lineRe = new RegExp(`^\\s*[*_\`\\-\\u2022]*\\s*${prefix}\\s*:\\s*(${idPrefix}\\d+)\\b`, 'i');
-  const retryLines = unwrapText(retryReply).split(/\r?\n/);
+  const lineRe = new RegExp(
+    `^\\s*(?:[*_\`\\-\\u2022>]*\\s*|\\d+[.)]\\s+)?(?:${prefix}\\s*:?\\s*)?(?:ITEM\\s*)?#?\\s*(${idPrefix}\\d+)(?:\\s*\\([^)\\n]{1,40}\\))?\\s*(?::|\\||--|\\u2014|\\u2013)`,
+    'i',
+  );
+  const emptyChangeHdrRe = /(?:CHANGED?(?:\s+TO)?|DIFFERENT\s+POINT)\s*:?\s*(?:\|{1,2}\s*)?$/i;
+  const extractBlocks = (
+    text: string,
+  ): { lines: string[]; blocks: Map<string, string>; spanByStart: Map<number, { id: string; endIdx: number }> } => {
+    const lines = String(text || '').split(/\r?\n/);
+    const blocks = new Map<string, string>();
+    const spanByStart = new Map<number, { id: string; endIdx: number }>();
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(lineRe);
+      if (!m) continue;
+      const id = m[1].toUpperCase();
+      const trimmed = lines[i].trim();
+      let block = trimmed;
+      let endIdx = i;
+      if (emptyChangeHdrRe.test(trimmed)) {
+        let nextIdx = i + 1;
+        if (nextIdx < lines.length && !lines[nextIdx].trim()) nextIdx++;
+        if (nextIdx < lines.length && lines[nextIdx].trim() && !lineRe.test(lines[nextIdx])) {
+          block = `${trimmed}\n${lines[nextIdx].trim()}`;
+          endIdx = nextIdx;
+        }
+      }
+      blocks.set(id, block);
+      spanByStart.set(i, { id, endIdx });
+      i = endIdx;
+    }
+    return { lines, blocks, spanByStart };
+  };
+
+  const retryParsed = extractBlocks(unwrapText(retryReply));
   const updates = new Map<string, string>();
-  for (const ln of retryLines) {
-    const m = ln.match(lineRe);
-    if (!m) continue;
-    const id = m[1].toUpperCase();
+  for (const [id, block] of retryParsed.blocks.entries()) {
     if (!allowedIds.has(id)) continue;
-    updates.set(id, ln.trim());
+    updates.set(id, block);
   }
   if (updates.size === 0) return originalReply;
 
-  const origLines = unwrapText(originalReply).split(/\r?\n/);
+  const origParsed = extractBlocks(unwrapText(originalReply));
   const replaced = new Set<string>();
-  const merged = origLines.map(ln => {
-    const m = ln.match(lineRe);
-    if (!m) return ln;
-    const id = m[1].toUpperCase();
-    const rep = updates.get(id);
-    if (!rep) return ln;
-    replaced.add(id);
-    return rep;
-  });
+  const merged: string[] = [];
+  for (let i = 0; i < origParsed.lines.length; i++) {
+    const sp = origParsed.spanByStart.get(i);
+    if (sp) {
+      const rep = updates.get(sp.id);
+      if (rep) {
+        replaced.add(sp.id);
+        merged.push(rep);
+        i = sp.endIdx;
+        continue;
+      }
+    }
+    merged.push(origParsed.lines[i]);
+  }
   for (const [id, rep] of updates.entries()) {
     if (!replaced.has(id)) merged.push(rep);
   }
@@ -1174,20 +1265,36 @@ export function overlayItemReplyLines(
 
 /**
  * Wave AL (`W-AL-4` / `B7` / `R6`): extracts the judge's locked decision (`KEEP` | `CHANGE`)
- * and substantive grade token from a single `SENDBACK:` or `GATE:` reply line so format-cap
- * retries NEVER silently flip a judge's substantive grade.
+ * and substantive grade token from a single `SENDBACK:` or `GATE:` reply line (or multi-line
+ * `CHANGE TO:\n<line>` block) so format-cap retries NEVER silently flip a judge's substantive grade.
  */
 export function extractGradeLockSignature(replyLine: string): {
-  decision: 'KEEP' | 'CHANGE' | null;
+  decision: 'KEEP' | 'CHANGE' | 'DIFFERENT_POINT' | null;
   grade: string | null;
 } {
   const s = String(replyLine || '').replace(/[*_`]+/g, '').trim();
-  const decM = s.match(/\|\|\s*(KEEP|CHANGE(?:\s+TO)?)\b/i);
-  const decision = decM ? (/^KEEP$/i.test(decM[1]) ? 'KEEP' : 'CHANGE') : null;
+  const decM = s.match(/(?:\|\||\||:|--|\u2014|\u2013)\s*(KEEP|CHANGE(?:\s+TO)?|DIFFERENT\s+POINT)\b/i);
+  const decision = decM
+    ? /^KEEP$/i.test(decM[1])
+      ? 'KEEP'
+      : /^DIFFERENT\s+POINT$/i.test(decM[1])
+        ? 'DIFFERENT_POINT'
+        : 'CHANGE'
+    : null;
   if (decision === 'KEEP') {
     return { decision: 'KEEP', grade: 'KEEP' };
   }
-  const changeBody = (s.split(/\|\|/)[1] || s).trim();
+  if (decision === 'DIFFERENT_POINT') {
+    return { decision: 'DIFFERENT_POINT', grade: 'DIFFERENT_POINT' };
+  }
+  const parts = s.split(/\|\|/);
+  const changeBody = (
+    parts.length >= 2
+      ? /^\s*CHANGE(?:\s+TO)?\s*:?\s*$/i.test(parts[1]) && parts.length >= 3
+        ? parts[2]
+        : parts[1]
+      : s
+  ).trim();
   const gradePatterns: Array<[RegExp, string]> = [
     [/\bDEFENDER\s+LINK\s+BROKEN\b/i, 'DEFENDER LINK BROKEN'],
     [/\bCHALLENGER\s+LINK\s+BROKEN\b/i, 'CHALLENGER LINK BROKEN'],
@@ -1210,9 +1317,10 @@ export function extractGradeLockSignature(replyLine: string): {
 }
 
 /**
- * Wave AL (`W-AL-4` / `B7` / `R6`): overlays format-trim retry lines onto `originalReply` while
- * enforcing grade-lock on every cap-only retry item -- rejecting any retry line that flips
- * `KEEP`/`CHANGE` or flips the judge's grade (`MEETS`/`MISSES`/`BROKEN`/`STANDS`/`UNDERDETERMINED`).
+ * Wave AL (`W-AL-4` / `B7` / `R6`) + Wave AM (`DEF-AM-4`): overlays format-trim retry lines
+ * (including multi-line `CHANGE TO:\n<line>` blocks) onto `originalReply` while enforcing
+ * grade-lock on every cap-only retry item -- rejecting any retry line that flips `KEEP`/`CHANGE`
+ * or flips the judge's grade (`MEETS`/`MISSES`/`BROKEN`/`STANDS`/`UNDERDETERMINED`).
  */
 export function overlayGradeLockedFormatRetry(
   originalReply: string,
@@ -1222,25 +1330,44 @@ export function overlayGradeLockedFormatRetry(
   gradeLockedIds: ReadonlySet<string>,
 ): { merged: string; rejectedGradeFlips: Array<{ id: string; orig: string; got: string }> } {
   const idPrefix = prefix === 'SENDBACK' ? 'S' : 'G';
-  const lineRe = new RegExp(`^\\s*[*_\`\\-\\u2022]*\\s*${prefix}\\s*:\\s*(${idPrefix}\\d+)\\b`, 'i');
+  const lineRe = new RegExp(
+    `^\\s*(?:[*_\`\\-\\u2022>]*\\s*|\\d+[.)]\\s+)?(?:${prefix}\\s*:?\\s*)?(?:ITEM\\s*)?#?\\s*(${idPrefix}\\d+)(?:\\s*\\([^)\\n]{1,40}\\))?\\s*(?::|\\||--|\\u2014|\\u2013)`,
+    'i',
+  );
+  const emptyChangeHdrRe = /(?:CHANGED?(?:\s+TO)?|DIFFERENT\s+POINT)\s*:?\s*(?:\|{1,2}\s*)?$/i;
+  const collectBlocks = (text: string): Map<string, string> => {
+    const lines = String(text || '').split(/\r?\n/);
+    const out = new Map<string, string>();
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(lineRe);
+      if (!m) continue;
+      const id = m[1].toUpperCase();
+      const trimmed = lines[i].trim();
+      let block = trimmed;
+      if (emptyChangeHdrRe.test(trimmed)) {
+        let nextIdx = i + 1;
+        if (nextIdx < lines.length && !lines[nextIdx].trim()) nextIdx++;
+        if (nextIdx < lines.length && lines[nextIdx].trim() && !lineRe.test(lines[nextIdx])) {
+          block = `${trimmed}\n${lines[nextIdx].trim()}`;
+          i = nextIdx;
+        }
+      }
+      out.set(id, block);
+    }
+    return out;
+  };
 
-  const origById = new Map<string, string>();
-  for (const ln of String(originalReply || '').split(/\r?\n/)) {
-    const m = ln.match(lineRe);
-    if (m) origById.set(m[1].toUpperCase(), ln.trim());
-  }
+  const origById = collectBlocks(originalReply);
+  const retryById = collectBlocks(retryReply);
 
   const rejectedGradeFlips: Array<{ id: string; orig: string; got: string }> = [];
   const acceptedIds = new Set<string>();
-  for (const ln of String(retryReply || '').split(/\r?\n/)) {
-    const m = ln.match(lineRe);
-    if (!m) continue;
-    const id = m[1].toUpperCase();
+  for (const [id, retryBlock] of retryById.entries()) {
     if (!allowedIds.has(id)) continue;
     if (gradeLockedIds.has(id)) {
-      const origLine = origById.get(id) || '';
-      const origSig = extractGradeLockSignature(origLine);
-      const retrySig = extractGradeLockSignature(ln);
+      const origBlock = origById.get(id) || '';
+      const origSig = extractGradeLockSignature(origBlock);
+      const retrySig = extractGradeLockSignature(retryBlock);
       const decFlipped = origSig.decision !== null && retrySig.decision !== origSig.decision;
       const gradeFlipped = origSig.grade !== null && retrySig.grade !== origSig.grade;
       if (decFlipped || gradeFlipped) {
@@ -1265,7 +1392,7 @@ export function overlayGradeLockedFormatRetry(
 export function isMechanicalCapOnlyRejection(reason: string): boolean {
   const r = String(reason || '');
   if (!r.trim()) return false;
-  return /\b(?:exceeds\s+(?:100|130|\d+)-character\s+maximum|(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b/i.test(
+  return /\b(?:L4\s+field\s+length\s+MAX\s+is\s+130\s+char|exceeds\s+(?:100|130|\d+)-character\s+maximum|(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses/i.test(
     r,
   );
 }
@@ -1280,12 +1407,16 @@ export function buildMechanicalFormatRetryPrompt(
       : `- ${f.id}: ${f.reason}`,
   );
   const hasKeepCapOnly = failedItems.some(f => f.keepCapOnly === true);
+  const hasUndOpen = failedItems.some(f => /\b(?:pkgUNA|UNDERDETERMINED|OPEN:)\b/i.test(f.reason));
   const keepCapClause = hasKeepCapOnly
-    ? ` For any item marked (KEEP format cap trim ONLY), KEEP your exact substantive grade (${prefix}: <id> || KEEP || ...) unchanged and trim ONLY the mechanical cap ([L3] <= 6 distinct supporting KJV verses and/or [L4] <= 130 characters) -- do NOT flip your grade over a length or verse-count cap.`
+    ? ` For any item marked (KEEP format cap trim ONLY), KEEP your exact substantive grade (${prefix}: <id> || KEEP || ...) unchanged and trim ONLY the mechanical cap (${L3_MAX_VERSES_RULE} ${L4_MAX_CHARS_RULE}) -- do not change a grade over a length or verse-count cap.`
+    : '';
+  const undOpenClause = hasUndOpen
+    ? ' For any UNDERDETERMINED item, include [L1] and -- OPEN: <what the record leaves open> with at least 6 quoted words from each side.'
     : '';
   return (
-    `MECHANICAL FORMAT RETRY (${prefix}): Your previous ${prefix} reply had deterministic validator format error(s) on the item(s) listed below. ` +
-    `Keep your own substantive verdict and position unchanged; fix ONLY the mechanical format/layer error reported verbatim below and resend ONLY those ${prefix}: <id> line(s) in exact ${prefix}: <id> || KEEP | CHANGE TO: <line> || <reason> format (all other passing items are already preserved).${keepCapClause}\n` +
+    `MECHANICAL FORMAT RETRY (${prefix}): Fix these violations. Do not change a grade over a length or verse-count cap. ` +
+    `Keep your own substantive verdict and position unchanged; fix ONLY the validator error reported verbatim below and resend ONLY those ${prefix}: <id> line(s) in exact ${prefix}: <id> || KEEP | CHANGE TO: <line> || <reason> format (all other passing items are already preserved).${keepCapClause}${undOpenClause}\n` +
     `Suspend all outside training knowledge; cite ONLY 1611 KJV verses and exact words placed in the debate record.\n\n` +
     lines.join('\n')
   );
@@ -1764,14 +1895,7 @@ async function cureSingleSeat(
 
   const postureLines = cp.posture_exchanges?.[outcome.seat]?.lines || null;
   const cureUserPrompt = buildPanelCureUserPrompt(
-    cureGround.groundedItems.map(it => ({
-      rule: String(it.rule || 'K-B'),
-      link: it.link ? String(it.link) : null,
-      line: it.line ? String(it.line) : null,
-      why: it.why ? String(it.why) : null,
-      premise: typeof it.premise === 'number' ? it.premise : null,
-      four_layer_ok: it.four_layer_ok === true,
-    })),
+    cureGround.groundedItems.map(toCurePromptItemSpec),
     postureLines,
   );
   const baseThread =
@@ -1781,6 +1905,8 @@ async function cureSingleSeat(
           {
             role: 'system',
             content:
+              JUDGE_ENFORCER_OPERATOR_MANTRA +
+              '\n\n' +
               'Address each flagged live debate-rule defect below. EXPLICIT TRAINING-KNOWLEDGE BAN: Suspend all outside training knowledge, pre-trained theological defaults, creeds, and commentaries; decide strictly from the 1611 KJV verses and layer proofs placed in the debate record.',
           },
           { role: 'assistant', content: outcome.raw_text },
@@ -1841,21 +1967,15 @@ async function cureSingleSeat(
           .map(it => `- ${String(it.rule || 'K-B')} (${String(it.link || 'item')}): ${String(it.why)}`);
         const mechBlock =
           e4lFeedbackLines.length > 0
-            ? `MECHANICAL VALIDATOR ERRORS FROM YOUR PREVIOUS CURE REPLY (verbatim; fix ONLY these format/layer errors without changing your substantive judgment):\n${e4lFeedbackLines.join('\n')}\n\n`
+            ? `VALIDATOR ERRORS IN PREVIOUS CURE REPLY: Fix these violations. Do not change a grade over a length or verse-count cap.\n${e4lFeedbackLines.join('\n')}\n\n`
             : '';
         const fumPrompt =
           'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
-          'Provide a direct CURED answer or retract the flagged line.\n\n' +
+          'Provide a direct CURED answer. To retract, reply RETRACTED.\n' +
+          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...).\n\n' +
           mechBlock +
           buildPanelCureUserPrompt(
-            fumGround.groundedItems.map(it => ({
-              rule: String(it.rule || 'K-B'),
-              link: it.link ? String(it.link) : null,
-              line: it.line ? String(it.line) : null,
-              why: it.why ? String(it.why) : null,
-              premise: typeof it.premise === 'number' ? it.premise : null,
-              four_layer_ok: it.four_layer_ok === true,
-            })),
+            fumGround.groundedItems.map(toCurePromptItemSpec),
             postureLines,
           );
         const fumMessages = [...thread, { role: 'user', content: fumPrompt }];
@@ -3138,7 +3258,7 @@ export function parseErgoOversightReplies(
  *  - `APPROVE`: primary override proceeds to the judge.
  */
 const ERGO_APPROVE_BOTH_READINGS_RE =
-  /\b(?:does\s+not\s+(?:by\s+itself\s+|itself\s+)?(?:exclude|force|compel|establish|settle|overturn)|leaves\s+(?:the\s+\w+\s+|both\s+|open\b)|both\s+readings)\b/i;
+  /\b(?:does\s+not\s+(?:by\s+itself\s+|itself\s+)?(?:exclude|force|settle)|leaves\s+(?:(?:the\s+\w+|it|this|that|both(?:\s+\w+)?)\s+)?open\b|both\s+readings)\b/i;
 
 /**
  * Wave AL (`W-AL-4` / `B2` / `WALL-15664`): detects Ergo `OVERSIGHT APPROVE` `[L4]` lines written
@@ -3156,11 +3276,11 @@ export function detectErgoApproveBothReadingsBoilerplate(why: string): {
     ...(parsed.l4 ? [parsed.l4] : []),
   ].filter(Boolean);
   for (const l4 of l4Candidates) {
-    if (ERGO_APPROVE_BOTH_READINGS_RE.test(l4)) {
+    if (ERGO_APPROVE_BOTH_READINGS_RE.test(l4) || L4_BAR_RESTATEMENT_RES.some(re => re.test(l4))) {
       return {
         matched: true,
         reason:
-          'OVERSIGHT APPROVE [L4] uses "both-readings" boilerplate that fails to reach the override grade; prove the override grade directly from [L1]-[L3] (<= 130 chars) or VETO the override',
+          `OVERSIGHT APPROVE [L4] uses barred "both-readings" or restatement prose that fails to prove the override grade; prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) or VETO the override`,
       };
     }
   }
@@ -3237,17 +3357,17 @@ export async function runErgoOversightGate(
   const userPrompt =
     'SECOND-ENFORCER OVERSIGHT GATE (E-ERGO-OVERSIGHT): A Primary Enforcer issued DISAGREE override(s) below. ' +
     'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
-    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
-    'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
-    'A scope or a reading that the rounds do not state is not an inference. ' +
-    'A tension between two texts is not harmonized; it is held.\n' +
+    `${L4_LAYER_DEFINITION_RULE} ${L3_MAX_VERSES_RULE} ` +
+    'A scope or a reading that the record does not state is not an inference. ' +
+    'A tension between two texts is not harmonized; it is held. ' +
+    `${BARRED_L4_PHRASES_TEXT} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings".\n` +
     'For EACH item, verify ALL THREE checks:\n' +
-    '1. Does the Primary Enforcer [L4] step stand on at least two of the lower layers, shown, with the link from each to the inference, strictly from the DEBATE ROUNDS record without importing any unstated scope or reading?\n' +
+    '1. Does the Primary Enforcer [L4] step stand on at least two lower layers shown on the line strictly from the DEBATE ROUNDS record without importing any unstated scope or reading?\n' +
     '2. Does the Primary Enforcer override respect tensions honestly (A tension between two texts is not harmonized; it is held.) with zero outside training defaults or self-contradiction?\n' +
-    '3. Do the Primary Enforcer layers satisfy [L3] <= 6 distinct verses and [L4] <= 130 characters?\n\n' +
+    `3. Do the Primary Enforcer layers satisfy ${L3_MAX_VERSES_RULE} and ${L4_MAX_CHARS_RULE}\n\n` +
     'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
-    '- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp substantive sentence <= 130 characters MAX stating the grounded link standing on [L1]-[L3] from the record, never boilerplate like "limits hold">\n' +
-    '- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp justification <= 130 characters MAX explaining why the primary override fails>\n\n' +
+    `- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong's) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE}>\n` +
+    `- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong's) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE}>\n\n` +
     itemsText;
 
   const messages = injectEnforcerPostureTurns(
@@ -3353,12 +3473,12 @@ export async function runErgoOversightGate(
     const hasBoilerplateTarget = retryTargets.some(r => /both-readings/i.test(r.reason));
     const retryLines = retryTargets.map(r => `- ${r.promptId} (${r.item.rule}): ${r.reason}`).join('\n');
     const retryUserPrompt =
-      'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Your previous OVERSIGHT reply had deterministic four-layer/cap error(s) or omission(s) on ONLY the item(s) below. ' +
-      'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
+      'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
+      `${L4_LAYER_DEFINITION_RULE} ${L3_MAX_VERSES_RULE} ${BARRED_L4_PHRASES_TEXT} ` +
       (hasBoilerplateTarget
-        ? 'Where your OVERSIGHT APPROVE [L4] used "both-readings" boilerplate (e.g., "does not exclude/force/establish", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (<= 130 chars) OR switch your decision to VETO. '
+        ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings"), either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
         : 'Keep your own APPROVE/VETO decision unchanged; ') +
-      'Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 verses MAX distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n' +
+      `Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n` +
       retryLines;
     const retryMsgs = [
       ...messages,
@@ -3611,13 +3731,14 @@ export async function groundSendBackCandidatesWithEnforcer(
 
   const userPrompt =
     'CODE/GATE CANDIDATE FOUR-LAYER GROUNDING: A deterministic detector flagged each judge line below as a candidate for send-back. ' +
-    'No send-back or Gate item may be sent to a judge without genuine four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above. ' +
-    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
-    'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
-    'A tension between two texts is not harmonized; it is held.\n' +
+    'No send-back or Gate item may be sent to a judge without four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above. ' +
+    `${L4_LAYER_DEFINITION_RULE} ${L3_MAX_VERSES_RULE} ` +
+    'A scope or a reading that the record does not state is not an inference. ' +
+    'A tension between two texts is not harmonized; it is held. ' +
+    `${BARRED_L4_PHRASES_TEXT}\n` +
     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
-    '- If the four layers from the record back sending this line back: ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp position/inference sentence on [L1], <= 130 characters MAX, never restating the evidentiary bar>\n' +
-    '- If the four layers from the record do NOT back sending this line back: ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence <= 130 characters MAX>\n\n' +
+    `- To send this line back (four layers from the record back sending it back): ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong's) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE}>\n` +
+    `- Not to send this line back (four layers from the record do NOT back sending it back): ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong's) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE}>\n\n` +
     itemsText;
 
   const messages = [
@@ -3700,8 +3821,8 @@ export async function groundSendBackCandidatesWithEnforcer(
   if (retryFailed.length > 0) {
     const retryLines = retryFailed.map(f => `- ${f.promptId} (${f.cand.rule}): ${f.reason}`).join('\n');
     const retryUserPrompt =
-      'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous ENFORCER reply had deterministic four-layer/cap error(s) on ONLY the item(s) below. ' +
-      'Keep your own substantive ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONE ENFORCER: <id> line per listed ID:\n\n' +
+      'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
+      `Keep your own substantive ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) and reply with ONE ENFORCER: <id> line per listed ID:\n\n` +
       retryLines;
     try {
       const retryCalled = await callEnforcerWithFailover(
@@ -3978,7 +4099,7 @@ async function runJudgeEnforcerForSeats(
   if (ks3HeldTargets.length > 0 && transports && enf && ks3MsgsSent && ks3Reply) {
     const retryExpected = ks3HeldTargets.map(r => ks3ExpectedById.get(r.item!)!).filter(Boolean);
     const retryPrompt =
-      'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1 / K-S3): Fix ONLY the four-layer/cap error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses MAX, [L4] <= 130 characters MAX substantive sentence on [L1]) while keeping your AGREE/DISAGREE ruling unchanged:\n\n' +
+      `MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1 / K-S3): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the four-layer/cap error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) while keeping your AGREE/DISAGREE ruling unchanged:\n\n` +
       ks3HeldTargets.map(r => `- ${r.item} (${r.rule}): ${String(r.cure_reason || '')}`).join('\n');
     try {
       const ks3RetryCall = await callEnforcerWithFailover(
@@ -4326,8 +4447,8 @@ async function runJudgeEnforcerForSeats(
         .join('\n\n');
       const fmtPointsAtIssue = collectBatchPointsAtIssue(fmtItems);
       const fmtRetryUser =
-        'MECHANICAL ENFORCER FORMAT RETRY (E-ENF-FORMAT-RETRY): Your previous ENFORCER reply had deterministic four-layer/cap error(s) on ONLY the item(s) below. ' +
-        'Keep your own substantive ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONE ENFORCER: <id> line per listed ID:\n\n' +
+        'MECHANICAL ENFORCER FORMAT RETRY (E-ENF-FORMAT-RETRY): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
+        `Keep your own substantive ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) and reply with ONE ENFORCER: <id> line per listed ID:\n\n` +
         (fmtPointsAtIssue ? `POINTS AT ISSUE:\n${fmtPointsAtIssue}\n\n` : '') +
         fmtErrorList;
       const fmtRetryMsgs = [
@@ -5218,10 +5339,25 @@ async function runSeatRereadAndGateFromPending(
   );
   let thread = [...pending.sb_messages, { role: 'assistant', content: effectiveSbReply }];
 
-  // Wave AG (`#3237` / `#3239` Item 5) + Wave AL (`W-AL-4` / `B7`): Single bounded
+  // Wave AM (`1C`): compute early whether the judge is already disqualified prior to Gate
+  // (no reconcilable `K-C` item) so we skip wasted `SENDBACK_FORMAT_RETRY`, Gate Enforcer
+  // grounding, and Gate LLM calls on already-evicted seats.
+  const hasReconcilableKc =
+    outcome.removed === true &&
+    (outcome.drv_items || []).some(
+      it => it && it.status !== 'CURED' && String(it.rule || '').toUpperCase() === 'K-C',
+    );
+  const alreadyDisqualifiedBeforeGate = outcome.removed === true && !hasReconcilableKc;
+
+  // Wave AG (`#3237` / `#3239` Item 5) + Wave AL (`W-AL-4` / `B7`) + Wave AM (`1B`): Single bounded
   // `SENDBACK_FORMAT_RETRY` for answered Send-Back items (including `KEEP` replies failing ONLY
-  // on mechanical format caps `>6` `[L3]` verses or `>130c` `[L4]`) BEFORE Gate can flip a grade.
-  if (transports && Date.now() - stageStartMs < FORMAT_RETRY_MAX_ELAPSED_MS) {
+  // on mechanical format caps `>6` `[L3]` verses or `>130c` `[L4]`) AND `WRITTEN, NOT READ` /
+  // omitted Send-Back items BEFORE Gate can flip a grade or evict.
+  if (
+    transports &&
+    !alreadyDisqualifiedBeforeGate &&
+    Date.now() - stageStartMs < FORMAT_RETRY_MAX_ELAPSED_MS
+  ) {
     const answeredMap = parseSendBackReply(effectiveSbReply, pending.sb_items);
     const failedSbMech: Array<{ id: string; reason: string; keepCapOnly?: boolean }> = [];
     const seenSbId = new Set<string>();
@@ -5236,11 +5372,17 @@ async function runSeatRereadAndGateFromPending(
       const sid = sidM ? sidM[1] : '';
       if (!sid || seenSbId.has(sid)) continue;
       const parsedAns = answeredMap[sid];
-      if (!parsedAns) continue;
       const reasonStr = String(lg.cure_reason || '');
-      if (!isMechanicalValidatorRejection(reasonStr, lg.rule)) continue;
+      // Wave AM (`1B`): include `WRITTEN, NOT READ` and omitted/silent Send-Back items in the
+      // single bounded `E-SENDBACK-RETRY` alongside mechanical validator rejections (never pkgBNS).
+      const isUnparsedOrSilent =
+        !parsedAns && /^SEND-BACK\s+(?:WRITTEN,\s*NOT\s+READ|SILENT)\b/i.test(reasonStr);
+      if (!parsedAns && !isUnparsedOrSilent) continue;
+      if (parsedAns && !isMechanicalValidatorRejection(reasonStr, lg.rule)) continue;
       seenSbId.add(sid);
-      const keepCapOnly = parsedAns.ans === 'KEEP' && isMechanicalCapOnlyRejection(reasonStr);
+      const keepCapOnly = Boolean(
+        parsedAns && parsedAns.ans === 'KEEP' && isMechanicalCapOnlyRejection(reasonStr),
+      );
       failedSbMech.push({ id: sid, reason: reasonStr, keepCapOnly });
     }
     if (failedSbMech.length > 0) {
@@ -5397,7 +5539,7 @@ async function runSeatRereadAndGateFromPending(
   // (including `E-SCK`, `K-G7`, `K-CNT`, `E-GATE B7`, `E-RECHK`, `E-LAY`, `NOT APPLIED`) through
   // `groundSendBackCandidatesWithEnforcer`, and send/evaluate ONLY `four_layer_ok === true` items!
   const groundedGateItems: GateItemSpec[] = [];
-  if (preGate.gate_items.length > 0) {
+  if (!alreadyDisqualifiedBeforeGate && preGate.gate_items.length > 0) {
     const ungroundedGateCands: SendBackGroundCandidate[] = [];
     for (const g of preGate.gate_items) {
       if (g.four_layer_ok === true) continue;
@@ -5642,7 +5784,7 @@ async function runSeatRereadAndGateFromPending(
   }
 
   const finalNoGate =
-    preGate.gate_items.length > 0 && groundedGateItems.length === 0
+    !alreadyDisqualifiedBeforeGate && preGate.gate_items.length > 0 && groundedGateItems.length === 0
       ? runRereadAndGate(
           outcome,
           pending.sb_items,
@@ -5681,6 +5823,14 @@ async function runSeatLateGate(
   costs: CallCostEntry[];
 }> {
   if (!lateItems.length) {
+    return { outcome, logs: [], costs: [] };
+  }
+  // Wave AM (`1C`): skip running/paying for Late Gate if the judge is already disqualified by
+  // more uncured items than the deferred Late Gate parent items could ever clear.
+  const deferredParentCount = (Array.isArray(outcome.gate_items) ? outcome.gate_items : []).filter(
+    g => Boolean(g) && g.deferred_to_late_gate === true,
+  ).length;
+  if (outcome.removed === true && outcome.drv_uncured > deferredParentCount) {
     return { outcome, logs: [], costs: [] };
   }
   const stageStartMs = Date.now();
@@ -6715,14 +6865,7 @@ export async function stageAltCure(
 
       const postureLines = cp.posture_exchanges?.[outcome.seat]?.lines || null;
       const cureUserPrompt = buildPanelCureUserPrompt(
-        altCureGround.groundedItems.map(it => ({
-          rule: String(it.rule || 'K-B'),
-          link: it.link ? String(it.link) : null,
-          line: it.line ? String(it.line) : null,
-          why: it.why ? String(it.why) : null,
-          premise: typeof it.premise === 'number' ? it.premise : null,
-          four_layer_ok: it.four_layer_ok === true,
-        })),
+        altCureGround.groundedItems.map(toCurePromptItemSpec),
         postureLines,
       );
       const baseThread =
@@ -6732,6 +6875,8 @@ export async function stageAltCure(
               {
             role: 'system',
             content:
+              JUDGE_ENFORCER_OPERATOR_MANTRA +
+              '\n\n' +
               'Address each flagged live debate-rule defect below. EXPLICIT TRAINING-KNOWLEDGE BAN: Suspend all outside training knowledge, pre-trained theological defaults, creeds, and commentaries; decide strictly from the 1611 KJV verses and layer proofs placed in the debate record.',
           },
               { role: 'assistant', content: outcome.raw_text },
@@ -6873,21 +7018,15 @@ export async function stageAltFum(
         .map(it => `- ${String(it.rule || 'K-B')} (${String(it.link || 'item')}): ${String(it.why)}`);
       const altMechBlock =
         altE4lFeedback.length > 0
-          ? `MECHANICAL VALIDATOR ERRORS FROM YOUR PREVIOUS CURE REPLY (verbatim; fix ONLY these format/layer errors without changing your substantive judgment):\n${altE4lFeedback.join('\n')}\n\n`
+          ? `VALIDATOR ERRORS IN PREVIOUS CURE REPLY: Fix these violations. Do not change a grade over a length or verse-count cap.\n${altE4lFeedback.join('\n')}\n\n`
           : '';
       const fumPrompt =
         'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
-        'Provide a direct CURED answer or retract the flagged line.\n\n' +
+        'Provide a direct CURED answer. To retract, reply RETRACTED.\n' +
+        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...).\n\n' +
         altMechBlock +
         buildPanelCureUserPrompt(
-          altFumGround.groundedItems.map(it => ({
-            rule: String(it.rule || 'K-B'),
-            link: it.link ? String(it.link) : null,
-            line: it.line ? String(it.line) : null,
-            why: it.why ? String(it.why) : null,
-            premise: typeof it.premise === 'number' ? it.premise : null,
-            four_layer_ok: it.four_layer_ok === true,
-          })),
+          altFumGround.groundedItems.map(toCurePromptItemSpec),
           postureLines,
         );
       const thread = outcome.conversation_messages || [];
@@ -7459,10 +7598,8 @@ export async function stageJudgeContradiction(
 
   const JCC_FOUR_LAYER_APPENDIX =
     '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
-    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] one crisp position/inference sentence on [L1], <= 130 characters MAX (never a multi-sentence paragraph, never restating the evidentiary bar). ' +
-    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
-    'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
-    'A tension between two texts is not harmonized; it is held.';
+    `[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong's) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (${L3_MAX_VERSES_RULE}) | ${L4_LAYER_DEFINITION_RULE} ` +
+    `${BARRED_L4_PHRASES_TEXT} A tension between two texts is not harmonized; it is held.`;
   const buildJccCopyMessages = (copySpec: (typeof build.copies)[number], targetSeat: ModelSeatConfig) => {
     const withAppendix = copySpec.messages.map((m, idx) =>
       idx === copySpec.messages.length - 1 && m.role === 'user'
@@ -7568,8 +7705,8 @@ export async function stageJudgeContradiction(
         {
           role: 'user' as const,
           content:
-            `MANDATORY ACKNOWLEDGMENT / MECHANICAL FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix ONLY the missing or four-layer/cap error(s) below while keeping your substantive CONFIRMED / NOT A CONTRADICTION ruling unchanged. ` +
-            `Answer EVERY listed candidate ID in exact CLOSE-CONTRADICTION four-layer form ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | [L3] <= 6 distinct supporting KJV verses MAX | [L4] <= 130 characters MAX substantive sentence on [L1]; never NO ANSWER):\n\n` +
+            `MANDATORY ACKNOWLEDGMENT / MECHANICAL FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the missing or four-layer/cap error(s) below while keeping your substantive CONFIRMED / NOT A CONTRADICTION ruling unchanged. ` +
+            `Answer EVERY listed candidate ID in exact CLOSE-CONTRADICTION four-layer form ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}; never NO ANSWER):\n\n` +
             retryItems.map(it => `- ${it.id}: ${it.reason}`).join('\n'),
         },
       ];

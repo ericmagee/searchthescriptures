@@ -158,6 +158,8 @@ async function main(): Promise<void> {
             stage: 'Panel Judging',
             calls_done: 14,
             elapsed_min: 19,
+            stage_updated_at: '12:45',
+            stage_elapsed_min: 0,
             run_token: 'ODV1-LIVE-1',
             submitted_at: '2026-12-06 12:30',
           },
@@ -181,7 +183,9 @@ async function main(): Promise<void> {
     !/12 to 14 minutes|within 30 minutes/i.test(queueSrc) &&
       queueHtml.includes('RUNNING \u00b7 Panel Judging \u00b7 14 calls') &&
       queueHtml.includes('Error: Provider timeout on ROUND_D3') &&
-      queueHtml.includes('19m elapsed') &&
+      queueHtml.includes('Total: 19m') &&
+      queueHtml.includes('Stage started 12:45') &&
+      !queueHtml.includes('(0m)') &&
       judgeSrc.includes('Primary Enforcer') &&
       judgeSrc.includes('Backup Enforcer') &&
       judgeSrc.includes('r.enforcer2') &&

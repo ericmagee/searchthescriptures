@@ -12,8 +12,11 @@ import {
 } from './cure.ts';
 import {
   evaluateResultDiffersKeep,
+  isReplyItemHeaderLine,
   normalizeDashReplyLine,
+  parseStructuredReplyLine,
   sbApply,
+  splitSafeSinglePipeTail,
   undOk,
   vp1Oor2024,
   type ParsedReplyEntry,
@@ -101,8 +104,16 @@ export interface GateCureResult {
   late: Array<{ g: string; items: B7DiffItem[] }>;
 }
 
+const GATE_CAP_ONLY_RE =
+  /(?:\b(?:L4\s+field\s+length\s+MAX\s+is\s+130\s+char|exceeds\s+(?:100|130|\d+)-character\s+maximum|exceeds\s+6-verse\s+maximum|6-verse\s+maximum)\b|\[L3\]\s+MAX\s+6\s+verses)/i;
+
+function formatGateFourLayerReject(prefix: string, reason: string): string {
+  const kind = GATE_CAP_ONLY_RE.test(String(reason || '')) ? 'failed cap check (E-4L)' : 'failed four-layer check (E-4L)';
+  return `${prefix} ${kind}: ${reason}`;
+}
+
 const GATE_PIPE_RE =
-  /^(?:[-\u2022>]\s+)?(?:GATE\s*:?\s*)?(?:ITEM\s*)?#?\s*(G\s*\d+)\s*:?\s*\|{1,2}\s*(KEEP\b|CHANGE\s+TO\s*(?::|\|{1,2})\s*([\s\S]*?))\s*(?:\|\|\s*([\s\S]*))?$/i;
+  /^(?:(?:[-\u2022>*]\s+|\d+[.)]\s+))?(?:GATE\s*:?\s*)?(?:ITEM\s*)?#?\s*(G\s*\d+)(?:\s*\([^)\n]{1,40}\))?\s*:?\s*\|{1,2}\s*((?:KEEP|KEPT)\b[\s\S]*?|(?:CHANGE|CHANGED)(?:\s+TO\b|\s*:)\s*(?::\s*\|{1,2}|\|{1,2}\s*:?|:)?\s*([\s\S]*?)|DIFFERENT\s+POINT\s*:?\s*([\s\S]*?))\s*(?:\|\|\s*([\s\S]*))?$/i;
 
 const FORCED_HEAD_RE = /^FORCED(?:\s*\(\s*Commitment\s+\d+\s*\))?\s*:/i;
 
@@ -112,7 +123,7 @@ const KF_LINE_RE =
 const VERSE_REF_RE = /((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)?) (\d{1,3}):(\d{1,3})(?:[-\u2013](\d{1,3}))?/;
 const L1_PAIR_RE = new RegExp(
   VERSE_REF_RE.source +
-    '[^"\\u201c\\u201d\\n\\[]{0,40}?(?:["\\u201c]([^"\\u201c\\u201d]{6,400})["\\u201d]|(?<![A-Za-z])[\'\\u2018](?!s\\b|\\s)((?:[^\'\\u2018\\u2019\\n]|[\'\\u2019](?=[a-z])){6,400}?)[\'\\u2019](?![a-z]))',
+    '[^"\\u201c\\u201d\\n\\[]{0,40}?(?:["\\u201c]([^"\\u201c\\u201d]{6,400})["\\u201d]|(?<![A-Za-z])[\'\\u2018](?!s\\b|S\\b|\\s)((?:[^\'\\u2018\\u2019\\n]|[\'\\u2019](?=[A-Za-z])){6,400}?)[\'\\u2019](?![A-Za-z]))',
   'g',
 );
 
@@ -164,20 +175,63 @@ export function gateRead(rawText: unknown): Record<string, ParsedReplyEntry> {
   body = body.replace(/\\n/g, '\n').replace(/\\"/g, '"');
   const trimTail = (v: string): string => (jsonLoose ? v.replace(/"\s*,?\s*[}\]]*\s*$/, '') : v).trim();
 
-  for (const l0 of body.split('\n')) {
-    const clean = l0.replace(/[*_`]+/g, '').trim();
+  const rawLines = body.split('\n').map(l => l.replace(/[*_`]+/g, '').trim());
+  for (let i = 0; i < rawLines.length; i++) {
+    const clean = rawLines[i];
     if (!clean) continue;
+    const structured = parseStructuredReplyLine(clean, 'GATE', trimTail);
+    if (structured) {
+      if (A[structured.id]) continue;
+      let toVal = structured.to;
+      let whyVal = structured.why;
+      if ((structured.ans === 'CHANGE' || structured.ans === 'DIFFERENT_POINT') && structured.needsContinuation) {
+        let nextIdx = i + 1;
+        if (nextIdx < rawLines.length && !rawLines[nextIdx]) nextIdx++;
+        const nextLine = nextIdx < rawLines.length ? rawLines[nextIdx] : '';
+        if (nextLine && !isReplyItemHeaderLine(nextLine, 'GATE')) {
+          const dpIdx = nextLine.indexOf('||');
+          if (dpIdx !== -1) {
+            toVal = trimTail(nextLine.slice(0, dpIdx));
+            if (!whyVal) whyVal = trimTail(nextLine.slice(dpIdx + 2));
+          } else {
+            const spNext = splitSafeSinglePipeTail(nextLine);
+            toVal = trimTail(spNext.main);
+            if (!whyVal && spNext.tail) whyVal = trimTail(spNext.tail);
+          }
+          i = nextIdx;
+        }
+      }
+      if (structured.ans === 'CHANGE' && !toVal) continue;
+      A[structured.id] = {
+        ans: structured.ans,
+        to: structured.ans === 'KEEP' ? '' : toVal,
+        why: whyVal,
+        line: clean,
+        form: structured.form,
+      };
+      continue;
+    }
     const dashNorm = normalizeDashReplyLine(clean);
     const l = dashNorm || clean;
     const pm = l.match(GATE_PIPE_RE);
     if (pm) {
       const id = pm[1].replace(/\s+/g, '').toUpperCase();
       if (A[id]) continue;
-      const isKeep = /^KEEP\b/i.test(pm[2].trim());
+      const isKeep = /^(?:KEEP|KEPT)\b/i.test(pm[2].trim());
+      const isDiffPoint = /^DIFFERENT\s+POINT\b/i.test(pm[2].trim());
+      const keepExtra = isKeep
+        ? pm[2]
+            .trim()
+            .replace(/^(?:KEEP|KEPT)\b\s*(?:--|\u2014|\u2013|:)?\s*/i, '')
+            .trim()
+        : '';
+      const combinedWhy = isKeep
+        ? [keepExtra, trimTail(pm[5] || '')].filter(Boolean).join(' || ')
+        : trimTail(pm[5] || '');
       A[id] = {
-        ans: isKeep ? 'KEEP' : 'CHANGE',
-        to: isKeep ? '' : trimTail(pm[3] || ''),
-        why: trimTail(pm[4] || ''),
+        ans: isKeep ? 'KEEP' : isDiffPoint ? 'DIFFERENT_POINT' : 'CHANGE',
+        to: isKeep ? '' : trimTail((isDiffPoint ? pm[4] : pm[3]) || ''),
+        why: combinedWhy,
         line: clean,
         form: dashNorm ? 'DASH' : 'PIPE',
       };
@@ -544,7 +598,7 @@ export function gateEvaluateReply(
         if (fourLayerCheck) {
           const fl = fourLayerCheck([fc.line, a.why].filter(Boolean).join(' | '), 'E-GATE', x.lines?.[0]);
           if (!fl.ok) {
-            adverseFourLayerRejectWhy.set(x.gid, `adverse Gate CHANGE TO lacks substantive four-layer proof (E-4L): ${fl.reason}`);
+            adverseFourLayerRejectWhy.set(x.gid, formatGateFourLayerReject('adverse Gate CHANGE TO', fl.reason));
             continue;
           }
         }
@@ -595,7 +649,32 @@ export function gateEvaluateReply(
       if (!keepFl.ok) {
         adverseFourLayerRejectWhy.set(
           x.gid,
-          `Gate KEEP (${x.src || 'E-GATE'}/${x.kind}) rejected: kept judge line lacks substantive four-layer proof (E-4L): ${keepFl.reason}`,
+          formatGateFourLayerReject(`Gate KEEP (${x.src || 'E-GATE'}/${x.kind}) rejected: kept judge line`, keepFl.reason),
+        );
+        continue;
+      }
+    }
+    if (
+      a.ans === 'DIFFERENT_POINT' &&
+      fourLayerCheck &&
+      kjvMap &&
+      !x.bns &&
+      x.kind !== 'LAYERS' &&
+      x.src !== 'E-LAY' &&
+      x.lines?.[0] &&
+      isSubstantiveJudgeRewriteLine(x.lines[0]) &&
+      !isPureStatedConcessionLine(x.lines[0], a.why)
+    ) {
+      const whyParsed = parseFourLayerWhy(a.why || '');
+      const dpPayload =
+        whyParsed.l1 && whyParsed.l3.length > 0 && whyParsed.l4
+          ? a.why || ''
+          : [x.lines[0], a.to, a.why].filter(Boolean).join(' | ');
+      const dpFl = fourLayerCheck(dpPayload, x.src || 'E-GATE', x.lines[0]);
+      if (!dpFl.ok) {
+        adverseFourLayerRejectWhy.set(
+          x.gid,
+          formatGateFourLayerReject(`Gate DIFFERENT POINT (${x.src || 'E-GATE'}/${x.kind})`, dpFl.reason),
         );
         continue;
       }
@@ -627,7 +706,7 @@ export function gateEvaluateReply(
         if (!fl.ok) {
           adverseFourLayerRejectWhy.set(
             x.gid,
-            `Gate CHANGE TO (${x.src || 'E-GATE'}/${x.kind}) lacks substantive four-layer proof (E-4L): ${fl.reason}`,
+            formatGateFourLayerReject(`Gate CHANGE TO (${x.src || 'E-GATE'}/${x.kind})`, fl.reason),
           );
           continue;
         }
@@ -805,6 +884,21 @@ export function gateEvaluateReply(
         continue;
       }
       res.push({ gid: x.gid, key: x.key, cured: true, why: 'KEEP: the change stays unapplied' });
+      continue;
+    }
+
+    if (a.ans === 'DIFFERENT_POINT') {
+      if (x.src === 'E-GATE B' || x.src === 'E-GATE B7') {
+        const bc = b7Cure({ gid: x.gid, b7: x.b7 || {} }, a, []);
+        res.push({ gid: x.gid, key: x.key, cured: bc.status === 'CURED', why: bc.why });
+      } else {
+        res.push({
+          gid: x.gid,
+          key: x.key,
+          cured: false,
+          why: `DIFFERENT POINT does not cure a ${x.kind} (${x.src}) item: use KEEP or CHANGE TO`,
+        });
+      }
       continue;
     }
 
@@ -1229,7 +1323,7 @@ export function scanSck624SelfCheck(
         key: `GCA_PAIR|${pair}`,
         eviction_tier: 'HARD',
         lines: entries.map(e => e.line),
-        why: `SCK624 (E-GCA): TWO GRADES on ${pair} (${uniq.join(' vs ')})`,
+        why: `SCK624 (E-GCA): TWO GRADES on ${pair} (${uniq.join(' vs ')}). You keep the decision. KEEP or CHANGE TO one line so both agree.`,
       });
     }
   }
@@ -1292,8 +1386,8 @@ export function scanSck624SelfCheck(
         eviction_tier: 'SOFT',
         lines: [standLine, concLine],
         why:
-          `SCK624 (E-GCA): ${faults.join('; ')}. Decide which of the two disagreeing lines reflects your actual reading and CHANGE TO either ` +
-          `${concLabel} (with the counted premise(s) matching ${st}) OR ${label} (matching ${concLabel}: ${c})`,
+          `SCK624 (E-GCA): ${faults.join('; ')}. You keep the decision. KEEP or CHANGE TO either ` +
+          `${concLabel} OR ${label} so both agree.`,
       });
     }
   };
@@ -1531,7 +1625,7 @@ export function evaluateSck624Reply(
       if (!fl.ok) {
         adverseRejectBySid.set(
           it.sid,
-          `SCK624 ${it.rule} CHANGE TO lacks substantive four-layer proof (E-4L): ${fl.reason}`,
+          formatGateFourLayerReject(`SCK624 ${it.rule} CHANGE TO`, fl.reason),
         );
       }
     }

@@ -1391,6 +1391,19 @@ export async function stagePersistAndDrive(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
+  // Wave AM (`BUG-R33-13`): abort pre-persist cleanly if operator cancelled before DB/Drive writes.
+  if (
+    cp.cancelled === true ||
+    (typeof transports.checkpoints?.isCancelled === 'function' &&
+      (await transports.checkpoints.isCancelled(cp.run_token).catch(() => false)))
+  ) {
+    return {
+      ...cp,
+      done: true,
+      cancelled: true,
+      error: cp.error || 'cancelled by operator',
+    };
+  }
   const primaryJudgments = cp.panel_judgments || [];
   const primarySeated = primaryJudgments.filter(j => !j.removed);
   const primaryRemoved = primaryJudgments.filter(j => j.removed);

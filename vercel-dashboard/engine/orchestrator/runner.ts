@@ -252,12 +252,35 @@ export function createInitialCheckpoint(request: DebateRequestInput): DebateChec
  * Granular `ROUND_D1..ROUND_C4` stages ensure every Edge Function step executes cleanly
  * within Supabase wall-clock limits while keeping legacy `ROUNDS_D1_C4` accepted as alias to `ROUND_D1`.
  */
+async function isRunCancelled(
+  cp: DebateCheckpoint,
+  transports: OrchestratorTransports,
+): Promise<boolean> {
+  if (cp.cancelled === true) return true;
+  if (typeof transports.checkpoints?.isCancelled === 'function') {
+    try {
+      return await transports.checkpoints.isCancelled(cp.run_token);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export async function stepDebate(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
 ): Promise<DebateCheckpoint> {
-  if (cp.done || cp.stage_cursor === 'DONE' || cp.stage_cursor === 'FAILED') {
+  if (cp.done || cp.cancelled || cp.stage_cursor === 'DONE' || cp.stage_cursor === 'FAILED') {
     return cp;
+  }
+  if (await isRunCancelled(cp, transports)) {
+    return {
+      ...cp,
+      done: true,
+      cancelled: true,
+      error: cp.error || 'cancelled by operator',
+    };
   }
   const current = cp.stage_cursor;
   const stageStartMs = Date.now();
@@ -397,6 +420,14 @@ export async function stepDebate(
       }
     }
   } catch (err) {
+    if (await isRunCancelled(cp, transports)) {
+      return {
+        ...cp,
+        done: true,
+        cancelled: true,
+        error: cp.error || 'cancelled by operator',
+      };
+    }
     const msg = err instanceof Error ? err.message : String(err);
     if (transports.db.recordDebateError && !cp.flags.regrade_dry) {
       try {
@@ -485,6 +516,14 @@ export async function stepDebate(
       ...altAcceptTiming,
     },
   };
+  if (next.cancelled || (await isRunCancelled(cp, transports))) {
+    return {
+      ...cp,
+      done: true,
+      cancelled: true,
+      error: next.error || cp.error || 'cancelled by operator',
+    };
+  }
   if (transports.checkpoints) {
     await transports.checkpoints.save(stamped.run_token, stamped);
   }

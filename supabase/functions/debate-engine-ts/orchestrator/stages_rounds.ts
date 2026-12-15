@@ -3772,8 +3772,9 @@ export async function runMidDebateConcededGroundForfeitCheck(
     '2. The later quote AFFIRMATIVELY relies on that exact withdrawn/conceded ground as live load-bearing footing.\n' +
     '3. The later quote is NOT merely recapping or quoting its own withdrawal (e.g. "I withdrew John 1:13") and NOT relying solely on a surviving narrowed limb.\n\n' +
     'If ANY gate fails or there is ANY ambiguity, write NOT CONFIRMED.\n' +
+    '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char. [L3] MAX 6 verses.\n' +
     'Reply with ONE line per candidate in exact form:\n' +
-    'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, <=6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence <=130 chars stating the record proof>\n\n' +
+    'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V; [L3] MAX 6 verses.> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.>\n\n' +
     itemsText;
 
   const messages = injectEnforcerPostureTurns(
@@ -7351,19 +7352,15 @@ const E_SYN_RULES =
   'AGREE with RIGHT: TRUE when that side\'s own sentences in the record actually give that ground; ' +
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
   'FOUR-LAYER REQUIREMENT: BOTH AGREE and DISAGREE MUST ground their reasoning in the four layers drawn ONLY from the quoted debate record (no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp position/inference sentence on [L1] (130 characters MAX, never a paragraph) -- verifying every verse-bound quote stands verbatim in the verse named -- explaining why the grade follows (never bare bar-restating prose or bare-word verdict jumps). ' +
-  'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
-  'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
+  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim ([L3] MAX 6 verses.; separate multiple [L3] verses with ;) | [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char. ' +
   'A tension between two texts is not harmonized; it is held. ' +
   'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a grounded four-layer statement -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
   'Reply with exactly one line per answer id:\n' +
-  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <one crisp sentence, 130 characters MAX>';
+  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V; [L3] MAX 6 verses.> "<verse words>" | [L4] <L4 field length MAX is 130 char.>';
 
 const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX =
   '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED, REVERSED READING, and NOT A CONTRADICTION line MUST carry all four layers in its trailing reason (drawn ONLY from the quoted debate record, no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] one crisp position/inference sentence on [L1] (130 characters MAX, never a paragraph) -- verifying every verse-bound quote stands verbatim in the verse named -- explaining why the contradiction holds or fails (never bare bar-restating prose or bare-word verdict jumps). ' +
-  'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. ' +
-  'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. ' +
+  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim ([L3] MAX 6 verses.; separate multiple [L3] verses with ;) | [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char. ' +
   'A tension between two texts is not harmonized; it is held.';
 
 async function buildPrePanelKjvMap(
@@ -7658,8 +7655,8 @@ export async function stagePrePanelAssumeAndSyn(
 
       if (c1RetryItems.length > 0 || c2RetryItems.length > 0) {
         const buildAcxRetryMsg = (items: Array<{ label: string; reason: string }>) =>
-          'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous reply had deterministic four-layer/cap error(s) on ONLY the item(s) below. ' +
-          'Keep your substantive STATED / NOT STATED / INFERRED ACT / FOOTED / NOT FOOTED verdict unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply ONLY with those corrected ASSUME-CHECK / PRESS-CHECK line(s):\n\n' +
+          'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
+          'Keep your substantive STATED / NOT STATED / INFERRED ACT / FOOTED / NOT FOOTED verdict unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong\'s when at issue | [L3] MAX 6 verses. | L4 field length MAX is 130 char.) and reply ONLY with those corrected ASSUME-CHECK / PRESS-CHECK line(s):\n\n' +
           items.map(it => `- ${it.label}: ${it.reason}`).join('\n');
 
         const [retry1Res, retry2Res] = await Promise.all([
@@ -8113,7 +8110,7 @@ export async function stagePrePanelAssumeAndSyn(
           )
           .join('\n\n');
         const synRetryUserContent =
-          `${E_SYN_RULES}\n\nMANDATORY ACKNOWLEDGMENT / FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix ONLY the omitted or four-layer/cap validator error(s) listed on the item(s) below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong's when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]). Answer EVERY listed id with AGREE or DISAGREE:\n\n${retryItemsText}`;
+          `${E_SYN_RULES}\n\nMANDATORY ACKNOWLEDGMENT / FORMAT RETRY (OP-ENF-ACK / WALL-15609 F1): Fix these violations. Do not change a grade over a length or verse-count cap. Fix ONLY the omitted or four-layer/cap validator error(s) listed on the item(s) below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | [L3] MAX 6 verses. | L4 field length MAX is 130 char.). Answer EVERY listed id with AGREE or DISAGREE:\n\n${retryItemsText}`;
         try {
           const synRetryRes = await transports.llm.call({
             stage: 'SYNTHESIS_ENFORCER_RETRY',
@@ -8902,7 +8899,8 @@ export async function stagePrePanelCloseChal(
     const baseMsgs = buildCloseMsgsForSide(side, seatCfg);
     const retryPrompt =
       'MECHANICAL ENFORCER FORMAT RETRY (WALL-15609 F1): Your previous CLOSE-CONTRADICTION line(s) below failed deterministic four-layer/cap validation. ' +
-      'Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim, [L2] Hebrew/Greek & Strong\'s when at issue, [L3] <= 6 distinct supporting KJV verses quoted verbatim, [L4] <= 130 characters MAX substantive sentence on [L1]) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n' +
+      'Fix these violations. Do not change a grade over a length or verse-count cap. ' +
+      'Keep your own substantive CONFIRMED / REVERSED READING / NOT A CONTRADICTION ruling unchanged; fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong\'s when at issue | [L3] MAX 6 verses. | L4 field length MAX is 130 char.) and reply with ONLY those corrected CLOSE-CONTRADICTION line(s):\n\n' +
       heldForSide.map(r => `- ${r.id} (${r.side} LINK ${r.link}): ${r.note}`).join('\n');
     try {
       const retryRes = await transports.llm.call({

@@ -222,7 +222,7 @@ async function main(): Promise<void> {
       { verdict: 'DISAGREE', flaggedLine: r83169.flagged_line || '' },
     );
     assert(
-      chk83169.ok || (chk83169.missing.length === 1 && chk83169.missing[0].includes('130-character maximum')),
+      chk83169.ok || (chk83169.missing.length === 1 && chk83169.missing[0].includes('L4 field length MAX is 130 char.')),
       `N1 control 83169 must PASS or fail ONLY on Wave AI 130-char cap, got: ${chk83169.reason}`,
     );
 
@@ -375,7 +375,7 @@ async function main(): Promise<void> {
       );
       console.log(`    REPLAY Run 27 C15 PASS ${id} (${r.seat} ${r.rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
       assert(
-        res.ok || (res.missing.length === 1 && res.missing[0].includes('130-character maximum')),
+        res.ok || (res.missing.length === 1 && res.missing[0].includes('L4 field length MAX is 130 char.')),
         `WALL-15568: Run 27 C15 row ${id} must PASS or fail ONLY on Wave AI 130-char cap, got: ${res.reason}`,
       );
     }
@@ -667,7 +667,7 @@ async function main(): Promise<void> {
       const g = ev.outcome.drv_items[0] as Record<string, unknown>;
       console.log(`    REPLAY Run 27 chatgpt 83413 (K-SU): status=${g.status} -- ${g.why}`);
       assert(
-        g.status === 'CURED' || String(g.why || '').includes('130-character maximum'),
+        g.status === 'CURED' || String(g.why || '').includes('L4 field length MAX is 130 char.'),
         `ChatGPT 83413 substantive four-layer K-SU must CURE or fail ONLY on Wave AI 130-char cap, got: ${JSON.stringify(g)}`,
       );
     }

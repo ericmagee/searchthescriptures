@@ -303,6 +303,11 @@ export function normalizeFourLayerWhy(why: unknown): string {
 export function isInlineProseL4Mention(before: string, after: string): boolean {
   const b = String(before || '');
   const a = String(after || '').trimStart();
+  // Wave AM (`A1`): heading lines such as `FLOATING [L4] CHECK:` or `FLOATING [L4]:`
+  // are diagnostic section headers, NEVER an `[L4]` inference payload.
+  if (/\bFLOATING\s*$/i.test(b) && (a.startsWith(':') || /^CHECK\b/i.test(a))) {
+    return true;
+  }
   if (a.startsWith(':')) return false;
   if (/(?:^|[\r\n|;:]|--|\u2014|\u2013|(?:^|\s)[-\u2022]\s+|\bDECIDES|\bFROM\s*:?|\bGROUND\s*:?)\s*$/i.test(b)) {
     return false;
@@ -316,22 +321,41 @@ export function isInlineProseL4Mention(before: string, after: string): boolean {
   const straightQuotes = (localBefore.match(/"/g) || []).length;
   if (straightQuotes % 2 === 1) return true;
 
-  // 2) Immediately followed by a prose meta-noun (`[L4] reading`, `[L4] claim`, `[L4] footing`, `[L4] scope`, etc.)
-  //    Wave AK (`W-AK-1c`, `BUG-R32-1c`): includes `footing|footings|ground|grounds|basis|link|links|scope`
-  //    so `([L4] footing borrowed from contested Links 6)` (`qwen4max 1464` L22) is never misread as `[L4]`.
+  // 2) Immediately followed by a prose meta-noun (`[L4] reading`, `[L4] claim`, `[L4] footing`, `[L4] scope`, `[L4] check`, etc.)
+  //    Wave AK (`W-AK-1c`, `BUG-R32-1c`): includes `footing|footings|ground|grounds|basis|link|links|scope|check|checks`
+  //    so `([L4] footing borrowed from contested Links 6)` and `FLOATING [L4] CHECK:` are never misread as `[L4]`.
   if (
-    /^(?:reading|readings|claim|claims|step|steps|inference|inferences|tag|tags|label|labels|layer|layers|line|lines|block|blocks|sentence|sentences|statement|statements|premise|premises|reason|reasons|note|notes|section|sections|marker|markers|gloss|glosses|extension|extensions|point|points|conclusion|conclusions|footing|footings|ground|grounds|basis|link|links|scope)\b/i.test(
+    /^(?:reading|readings|claim|claims|step|steps|inference|inferences|tag|tags|label|labels|layer|layers|line|lines|block|blocks|sentence|sentences|statement|statements|premise|premises|reason|reasons|note|notes|section|sections|marker|markers|gloss|glosses|extension|extensions|point|points|conclusion|conclusions|footing|footings|ground|grounds|basis|link|links|scope|check|checks)\b/i.test(
       a,
     )
   ) {
     return true;
   }
 
-  // 3) Preceded by an explicit meta-adjective (`labeled`, `labelled`, `named`, `called`, `marked`, `tagged`, `own`, `explicit`)
-  //    AND followed by end-of-clause punctuation or lowercase prose continuation (`and`, `or`, `that`, `which`, etc.)
+  // 3) Preceded by an explicit meta-adjective (`labeled`, `replacement`, `new`, `revised`, `trimmed`, etc.)
+  //    AND followed by end-of-clause punctuation or prose verb/conjunction (`is`, `reads`, `was`, `counts`, etc.)
   if (
-    /\b(?:labeled|labelled|named|called|marked|tagged|explicit|own|disputed|claimed)\s+$/i.test(b) &&
-    (!a || /^[.,;:!?)\]\u201d"']|^(?:and|or|nor|but|so|that|which|where|when|while|if|as|of|for|in|into|on|at|to|with|from|by|is|are|was|were|stands?|holds?|fails?)\b/i.test(a))
+    /\b(?:labeled|labelled|named|called|marked|tagged|explicit|own|disputed|claimed|replacement|new|revised|trimmed|tightened|corrected|cured|updated|flagged|original|prior|previous|earlier|old|former|shortened|short|final|same|kept|retained|above|preceding|following|borrowed|overlength|overlong|quoted|stated|written)\s+$/i.test(
+      b,
+    ) &&
+    (!a ||
+      /^[.,;:!?)\]\u201d"']|^(?:and|or|nor|but|so|that|which|where|when|while|if|as|of|for|in|into|on|at|to|with|from|by|is|are|was|were|stands?|holds?|fails?|reads?|says?|states?|counts?|measures?|has|have|had|runs?|uses?|joins?|links?|ties?|gives?|remains?|stays?|contains?|carries?|totals?|sits?|equals?|falls?|comes?|fits?|exceeds?|passes?|satisfies?|meets?)\b/i.test(
+        a,
+      ))
+  ) {
+    return true;
+  }
+
+  // 3b) Wave AM (`R1` / `DEF-AM-5`): bare article (`the`, `a`, `an`) immediately before `[L4]`
+  //     followed by an optional adverb + meta-predicate verb (`The [L4] now sits at 112 chars`,
+  //     `The [L4] is 113 characters`, `The [L4] reads ...`, `A [L4] cannot...`) or punctuation
+  //     (never blocks `[L3] ... read as [L4] The Holy Ghost ...`).
+  if (
+    /\b(?:the|a|an)\s+$/i.test(b) &&
+    (!a ||
+      /^[.,;:!?)\]\u201d"']|^(?:(?:now|still|also|only|already|currently|just)\s+)?(?:is|are|was|were|reads?|says?|states?|counts?|measures?|totals?|runs?|has|have|had|remains?|stays?|exceeds?|passes?|meets?|falls?|sits?|stands?|holds?|fails?|cannot|can|must|should|does|do|did)\b/i.test(
+        a,
+      ))
   ) {
     return true;
   }
@@ -348,6 +372,77 @@ export function isInlineProseL4Mention(before: string, after: string): boolean {
   }
 
   return false;
+}
+
+const L4_STRUCTURAL_TAIL_RE =
+  /^[ \t]*(?:$|\r?\n|\||(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS|OPEN)\s*:|\[L[1-4]\])/i;
+
+const L4_EXPLICIT_META_TAIL_RE =
+  /^[ \t]*(?:(?:\(\s*(?:Commitments?\b|\d+\s*char(?:acter)?s?\b|under\s+\d+\b|<=?\s*\d+\b))|(?:(?:--|\u2014|\u2013)\s*(?:Note\b|Length\b|Trim\b|Replacement\b|Commitments?\b|All\s+previously\b|\d+\s*char(?:acter)?s?\b|under\s+\d+\b))|(?:(?:This|The|My|Its)\s+(?:(?:replacement|new|revised|trimmed|tightened|corrected|cured|updated|shortened|final|rewritten)\s+)?(?:\[L4\]|L4|sentence|inference|line|step|clause)\s+(?:(?:now|still|also|only|already|currently|just)\s+)?(?:is|reads|stays|runs|counts|measures|sits|joins|links|remains|keeps|falls|under|<=))|(?:(?:This|That|It)\s+(?:is\s+a\s+(?:length-only|mechanical|cap-only|format-only|trimmed|shortened)\b|joins\b|links\b|stays\s+(?:under|within)\b|measures\s+\d+|counts\s+\d+|runs\s+\d+|is\s+(?:under|within)\s+\d+|is\s+\d+\s+char))|(?:All\s+previously\s+(?:reported|cited|counted|exhibited)\b)|(?:Premises?\s+\d+\s+remains?\b)|(?:Counts?\s+\d+\s+char)|(?:\d+\s+char(?:acter)?s?\b)|(?:under\s+130\b)|(?:Note\s*:))/i;
+
+/**
+ * Wave AM (`A2` + `2C` + `R2` + `DEF-AM-1` + `ADV-7i`): finds the closing boundary of a
+ * leading double- or single-quoted `[L4]` segment ONLY when followed by end-of-line, a
+ * structural tail (`|`, `-- FROM:`, `[L1..4]`), or explicit meta-commentary (e.g.
+ * `"This sentence is under 130 characters"`, `"The replacement [L4] is 113 characters"`,
+ * `"Premise 1 remains counted..."`). Strictly preserves embedded verse lead-in quotes
+ * (`DECIDES [L4]: "How shall this be...?" Luke 1:34 is present indicative...`) and catches
+ * 2-sentence `>130c` overruns (`[L4] "Sentence 1." And furthermore this second sentence...`).
+ */
+export function extractQuotedL4Prefix(
+  clean: string,
+  bodyStart: number,
+): { inner: string; nextPos: number } | null {
+  const quoteCh = clean[bodyStart];
+  if (quoteCh !== '"' && quoteCh !== "'") return null;
+  const nlIdx = clean.indexOf('\n', bodyStart + 1);
+  const lineEnd = nlIdx === -1 ? clean.length : nlIdx;
+  const checkClose = (closeIdx: number): { inner: string; nextPos: number } | null => {
+    const inner = clean.slice(bodyStart + 1, closeIdx).trim();
+    const afterQOnLine = clean.slice(closeIdx + 1, lineEnd);
+    const tailAfterPunc = afterQOnLine.replace(/^[.!?]+(?=\s|$)/, '');
+    if (!tailAfterPunc.trim()) return { inner, nextPos: closeIdx + 1 };
+    if (L4_STRUCTURAL_TAIL_RE.test(tailAfterPunc)) return { inner, nextPos: closeIdx + 1 };
+    if ((/[.!?]\s*$/.test(inner) || /^[.!?](?:\s|$)/.test(afterQOnLine)) && /^[ \t]+OPEN\s*:/i.test(tailAfterPunc)) {
+      return { inner, nextPos: closeIdx + 1 };
+    }
+    const innerWords = inner.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
+    const endsSentence =
+      innerWords >= 5 && (/[.!?]\s*$/.test(inner) || /^[.!?](?:\s|$)/.test(afterQOnLine));
+    if (endsSentence && L4_EXPLICIT_META_TAIL_RE.test(tailAfterPunc)) {
+      return { inner, nextPos: closeIdx + 1 };
+    }
+    return null;
+  };
+  if (quoteCh === '"') {
+    const closeQ = clean.indexOf('"', bodyStart + 1);
+    if (closeQ === -1 || closeQ >= lineEnd) return null;
+    return checkClose(closeQ);
+  }
+  for (let i = bodyStart + 1; i < lineEnd; i++) {
+    if (clean[i] !== "'") continue;
+    const prevAlpha = i > bodyStart + 1 && /[A-Za-z]/.test(clean[i - 1]);
+    const nextAlpha = i + 1 < lineEnd && /[A-Za-z]/.test(clean[i + 1]);
+    if (prevAlpha && nextAlpha) continue;
+    const hit = checkClose(i);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/**
+ * Wave AM (`A2` + `2C` + `R2` + `DEF-AM-1` + `ADV-7i`): trims outer quotes and explicit trailing
+ * meta-commentary from a leading quoted `[L4]` segment while preserving embedded lead-in quotes
+ * and multi-sentence `[L4]` overruns.
+ */
+export function trimQuotedL4Segment(rawSeg: string): string {
+  const s = String(rawSeg || '')
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .trim();
+  const extracted = extractQuotedL4Prefix(s, 0);
+  if (extracted) return extracted.inner;
+  return s;
 }
 
 /**
@@ -389,6 +484,9 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
     const before = s.slice(0, h.start);
     const after = s.slice(h.end).trimStart();
     if (!after || /^[,.)\]]/.test(after)) return false;
+    if (h.n === 4 && /\bFLOATING\s*$/i.test(before) && (after.startsWith(':') || /^CHECK\b/i.test(after))) {
+      return false;
+    }
     if (structuralBeforeRe.test(before)) return true;
     if (after.startsWith(':')) return true;
     if (h.n === 1 || h.n === 3) {
@@ -432,7 +530,7 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
   // AND single pipe `|` so debater prose quotes never bleed into `[L1]`/`[L2]`/`[L3]` verification.
   // Negative lookbehind `(?<!:)` preserves Strong's `:--` gloss delimiters.
   const c13FieldStopRe =
-    /(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*(?:MEETS|WHY\s+IT\s+FAILS|MEANS|ANSWER|POINT|GROUND|FROM)\s*:|(?<!:)\s+(?:--|\u2014|\u2013)\s*DECIDES\b|\|\||(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*|\s+)\b(?:defender|challenger)\s+\[(?:CR|DR)[1-4]\])/i;
+    /(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*(?:MEETS|WHY\s+IT\s+FAILS|MEANS|ANSWER|POINT|GROUND|FROM|OPEN)\s*:|(?<=[.!?])\s+OPEN\s*:|(?<!:)\s+(?:--|\u2014|\u2013)\s*DECIDES\b|\|\||(?:(?<!:)\s+(?:--|\u2014|\u2013)\s*|\s+)\b(?:defender|challenger)\s+\[(?:CR|DR)[1-4]\])/i;
   let leadingL4: string | null = null;
   const l4Blocks: string[] = [];
   for (let i = 0; i < hits.length; i++) {
@@ -482,13 +580,14 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
       }
       continue;
     }
-    const seg = (h.n === 4
+    const segRaw = (h.n === 4
       ? rawSeg.replace(/\s*(?:--|\u2014|\u2013)\s*FROM\s*:?\s*$/i, '')
       : rawSeg
     )
       .replace(/^[\s:|;,-]+/, '')
       .replace(/[\s|;,]+$/, '')
       .trim();
+    const seg = h.n === 4 ? trimQuotedL4Segment(segRaw) : segRaw;
     if (!seg) continue;
     if (h.n === 1) {
       if (out.l1 === null) out.l1 = seg;

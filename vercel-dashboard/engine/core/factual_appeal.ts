@@ -10,6 +10,7 @@
  */
 
 import type { DebateRoundsMap } from './cure.ts';
+import { JUDGE_ENFORCER_OPERATOR_MANTRA } from '../prompts/intake_prompts.ts';
 
 export const MAX_FACTUAL_APPEAL_CLAIMS_PER_SIDE = 3;
 
@@ -610,10 +611,12 @@ export function buildFactualAppealPrompt(
     {
       role: 'system',
       content:
+        JUDGE_ENFORCER_OPERATOR_MANTRA +
+        '\n\n' +
         'You are an independent, neutral debate judge conducting a bounded factual appeal review. ' +
-        'Every factual pointer below has already been deterministically verified against the verbatim debate transcript. ' +
-        'Inspect ONLY the cited factual errors (omitted witness actually present, wrong side or round attribution, or top-line RESULT/STANDING/CONCEDED contradicting your own link rulings). ' +
-        'Do NOT re-argue theology or introduce new claims. Both sides are bound by identical rules. ' +
+        'Every factual pointer below is deterministically verified against the verbatim debate transcript. ' +
+        'Inspect ONLY the cited factual errors (omitted witness present, wrong side or statement attribution, or top-line RESULT/STANDING/CONCEDED contradicting your own link rulings). ' +
+        'Do not re-argue theology or introduce new claims. Identical rules bind both sides. ' +
         'Return strict JSON with keys: "appeal_rulings" (array of { "claim_id", "ruling": "UPHELD"|"REJECTED", "reason" }), ' +
         'and if any claim is UPHELD, updated "verdict_tag", "defense_standing", "challenge_standing", "conceded_links", "challenger_conceded_links", and "reasoning".',
     },

@@ -170,8 +170,8 @@ test('WL-B1d: symmetric valid four-layer DISAGREE passes for a DEFENDER-side and
     { id: 'S3.1', seat: 'sol', rule: 'E-ANS', line: agreeLine, grade: 'MEETS' },
   ];
   const reply = [
-    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:24 "took unto him his wife" | [L2] synerchomai (G4905) to convene or cohabit | [L3] Acts 21:22 "the multitude must needs come together" | [L4] "took unto him his wife" and "come together" (G4905) show taking beside convening.',
-    'ENFORCER: B2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Galatians 4:4 "made of a woman" | [L4] "seed of David" and "made of a woman" stand in the record, unweighed by the break.',
+    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Matthew 1:24 "took unto him his wife" | [L2] synerchomai (G4905) to convene or cohabit | [L3] Acts 21:22 "the multitude must needs come together" | [L4] "took unto him his wife" and "come together" (G4905) show taking beside convening. -- OPEN: defender cites "Joseph took unto him his wife in Matthew" while challenger cites "the multitude must needs come together in Acts".',
+    'ENFORCER: B2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Galatians 4:4 "made of a woman" | [L4] "seed of David" and "made of a woman" stand in the record, unweighed by the break. -- OPEN: defender cites "made of the seed of David according to the flesh" while challenger cites "God sent forth his Son, made of a woman".',
     'ENFORCER: S3.1 -- AGREE -- RIGHT: MEETS -- [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Galatians 4:4 "made of a woman" | [L4] "seed of David" and "made of a woman" in the answer engage the pressed meaning.',
   ].join('\n');
   const audit = runEnforcerAudit(
@@ -236,14 +236,30 @@ test('WL-B1e: gate fail cases (verse absent from the record, quote absent, no L2
   );
   assert.equal(sameVerseL3.ok, false, '[L3] must be a distinct verse from [L1]');
 
-  const shortL4 = checkEnforcerFourLayerSubstance(
-    '[L1] Matthew 1:24 "took unto him his wife" | [L3] Acts 21:22 "the multitude must needs come together" | [L4] so wrong.',
+  const emptyL4 = checkEnforcerFourLayerSubstance(
+    '[L1] Matthew 1:24 "took unto him his wife" | [L3] Acts 21:22 "the multitude must needs come together" | [L4]   ',
     'E-RES',
     rt,
     kjvMap,
   );
-  assert.equal(shortL4.ok, false);
-  assert.ok(shortL4.missing.includes('[L4] absent or under 6 words'));
+  assert.equal(emptyL4.ok, false);
+  assert.ok(emptyL4.missing.some(m => m.includes('[L4] absent')));
+
+  const conciseL4 = checkEnforcerFourLayerSubstance(
+    '[L1] Matthew 1:24 "took unto him his wife" | [L3] Acts 21:22 "the multitude must needs come together" | [L4] Broader sense stands.',
+    'E-RES',
+    rt,
+    kjvMap,
+  );
+  assert.equal(conciseL4.ok, true, 'Option A (#5/#24): unstated 6-word floor removed; concise non-empty [L4] with valid [L1]+[L3] passes');
+
+  const barredRestatementL4 = checkEnforcerFourLayerSubstance(
+    '[L1] Matthew 1:24 "took unto him his wife" | [L3] Acts 21:22 "the multitude must needs come together" | [L4] Both readings remain possible.',
+    'E-RES',
+    rt,
+    kjvMap,
+  );
+  assert.equal(barredRestatementL4.ok, false, 'Option A (#5/#24): barred restatement phrase in [L4] still fails');
 
   // WALL-15010 G2: single-verse [L1]+[L2]+[L4] with NO [L3] is now HELD (single-verse override prohibited)
   const l2Only = checkEnforcerFourLayerSubstance(
@@ -783,7 +799,7 @@ test('WL-B5c (WALL-15010 G2 & G3): Single-verse [L1]+[L2]+[L4] ban, named-verse 
 
   // Positive controls: valid [L1]+[L3]+[L4] (with and without [L2]) pass against kjvMap and reach disagreements
   const validWhy =
-    '[L1] Matthew 1:18 "before they came together" | [L3] Acts 2:30 "of the fruit of his loins" | [L4] "before they came together" and "fruit of his loins" both stand in the quoted record.';
+    '[L1] Matthew 1:18 "before they came together" | [L3] Acts 2:30 "of the fruit of his loins" | [L4] "before they came together" and "fruit of his loins" both stand in the quoted record. -- OPEN: defender cites "before they came together, she was found with child" while challenger cites "of the fruit of his loins, according to the flesh".';
   const auditPass = runEnforcerAudit(
     [seat('sol', flagged)],
     [item],

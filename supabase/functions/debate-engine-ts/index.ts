@@ -338,6 +338,13 @@ async function persistAsyncFailure(
   const msg = err instanceof Error ? err.message : String(err);
   try {
     const latest = (await transports.checkpoints.load(fallbackCp.run_token)) || fallbackCp;
+    if (latest.cancelled) return;
+    if (
+      typeof transports.checkpoints.isCancelled === 'function' &&
+      (await transports.checkpoints.isCancelled(fallbackCp.run_token).catch(() => false))
+    ) {
+      return;
+    }
     if (latest.done && latest.error) return;
     await transports.checkpoints.save(latest.run_token, {
       ...latest,
@@ -384,7 +391,7 @@ function summarizeCheckpoint(cp: DebateCheckpoint) {
   return {
     ok: true,
     run_token: cp.run_token,
-    status: cp.done ? (cp.error ? 'failed' : 'done') : 'running',
+    status: cp.cancelled ? 'cancelled' : cp.done ? (cp.error ? 'failed' : 'done') : 'running',
     stage_cursor: cp.stage_cursor,
     completed_stages: cp.completed_stages,
     done: cp.done,
@@ -483,8 +490,12 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
             `[debate-engine-ts] stage=${initial.stage_cursor} seat=router phase=done ms=${elapsed} ok=${!stepped.error} next=${stepped.stage_cursor} run_token=${stepped.run_token}`,
           );
           emitStageMetric(options, initial.stage_cursor, stepped.error ? 'error' : 'ok', elapsed);
+          const cancelledAfterStep =
+            stepped.cancelled === true ||
+            (typeof transports.checkpoints?.isCancelled === 'function' &&
+              (await transports.checkpoints.isCancelled(stepped.run_token).catch(() => false)));
           const chained =
-            !stepped.done && autoChain
+            !stepped.done && !cancelledAfterStep && autoChain
               ? scheduleAutoChain(req, stepped.run_token, stepped.stage_cursor, options, {
                   transports,
                   cp: stepped,
@@ -535,6 +546,28 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       if (!existing) {
         throw new ContractError(404, 'NOT_FOUND', `no checkpoint found for run_token "${runToken}"`);
       }
+      const alreadyCancelled =
+        existing.cancelled === true ||
+        (typeof transports.checkpoints.isCancelled === 'function' &&
+          (await transports.checkpoints.isCancelled(runToken).catch(() => false)));
+      if (alreadyCancelled) {
+        emitStageMetric(options, existing.stage_cursor, 'skipped', 0);
+        return jsonResponse(
+          200,
+          {
+            ...summarizeCheckpoint({
+              ...existing,
+              done: true,
+              cancelled: true,
+              error: existing.error || 'cancelled by operator',
+            }),
+            skipped: true,
+            reason: 'run_cancelled',
+            auto_chained: false,
+          },
+          engineSha,
+        );
+      }
       const expectedStage = typeof body.expected_stage === 'string' ? body.expected_stage.trim() : '';
       if (expectedStage && (existing.done || existing.stage_cursor !== expectedStage)) {
         emitStageMetric(options, existing.stage_cursor, 'skipped', 0);
@@ -566,7 +599,15 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
               `[debate-engine-ts] stage=${existing.stage_cursor} seat=router phase=done ms=${elapsed} ok=${!stepped.error} next=${stepped.stage_cursor} run_token=${stepped.run_token}`,
             );
             emitStageMetric(options, existing.stage_cursor, stepped.error ? 'error' : 'ok', elapsed);
-            if (!stepped.done && autoChain) {
+            if (
+              !stepped.done &&
+              !stepped.cancelled &&
+              autoChain &&
+              !(
+                typeof transports.checkpoints?.isCancelled === 'function' &&
+                (await transports.checkpoints.isCancelled(stepped.run_token).catch(() => false))
+              )
+            ) {
               await triggerAutoChainPost(req, stepped.run_token, stepped.stage_cursor, options);
             }
           } catch (err) {
@@ -605,8 +646,12 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
             `[debate-engine-ts] stage=${existing.stage_cursor} seat=router phase=done ms=${elapsed} ok=${!stepped.error} next=${stepped.stage_cursor} run_token=${stepped.run_token}`,
           );
           emitStageMetric(options, existing.stage_cursor, stepped.error ? 'error' : 'ok', elapsed);
+          const cancelledAfterStep =
+            stepped.cancelled === true ||
+            (typeof transports.checkpoints?.isCancelled === 'function' &&
+              (await transports.checkpoints.isCancelled(stepped.run_token).catch(() => false)));
           const chained =
-            !stepped.done && autoChain
+            !stepped.done && !cancelledAfterStep && autoChain
               ? scheduleAutoChain(req, stepped.run_token, stepped.stage_cursor, options, {
                   transports,
                   cp: stepped,
@@ -658,6 +703,28 @@ export async function handleRequest(req: Request, options: EdgeRouterOptions = {
       const existing = await transports.checkpoints.load(runToken);
       if (!existing) {
         throw new ContractError(404, 'NOT_FOUND', `no checkpoint found for run_token "${runToken}"`);
+      }
+      const alreadyCancelled =
+        existing.cancelled === true ||
+        (typeof transports.checkpoints.isCancelled === 'function' &&
+          (await transports.checkpoints.isCancelled(runToken).catch(() => false)));
+      if (alreadyCancelled) {
+        emitStageMetric(options, existing.stage_cursor, 'skipped', 0);
+        return jsonResponse(
+          200,
+          {
+            ...summarizeCheckpoint({
+              ...existing,
+              done: true,
+              cancelled: true,
+              error: existing.error || 'cancelled by operator',
+            }),
+            skipped: true,
+            reason: 'run_cancelled',
+            auto_chained: false,
+          },
+          engineSha,
+        );
       }
       return jsonResponse(200, summarizeCheckpoint(existing), engineSha);
     }

@@ -635,7 +635,7 @@ test('WAJ-4a (W-AJ-4): Initial judgment with >130c [L4] triggers LIVE K-L4LEN, f
   // it must instruct the judge to keep [L1]-[L3] and keep trimmed [L4] standing on >=2 shown lower layers.
   assert.equal((l4Items[0] as { four_layer_ok?: boolean }).four_layer_ok, undefined);
   assert.equal(/MECHANICAL FORMAT ONLY/i.test(String(l4Items[0].why || '')), false);
-  assert.ok(String(l4Items[0].why || '').includes('with the link from each to the inference'));
+  assert.ok(String(l4Items[0].why || '').includes('L4 field length MAX is 130 char.'));
 
   const outcome: JudgeSeatOutcome = {
     seat: 'sol',
@@ -812,7 +812,12 @@ test('WAJ-4b (W-AJ-4): stageEnforcers fires single batched warm-cache E-ENF-FORM
         const ids = [...userText.matchAll(/REPLY LINE DUE FOR THIS ITEM:\s*([A-Z]\d+\.\d+)/g)].map(m => m[1]);
         if (req.stage === 'JUDGE_ENFORCER') {
           return {
-            text: ids.map(id => `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${OVER_130C_WHY}`).join('\n'),
+            text: ids
+              .map(
+                id =>
+                  `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${OVER_130C_WHY} -- OPEN: defender cites "made of the seed of David according to the flesh" while challenger cites "thy father and I have sought thee sorrowing".`,
+              )
+              .join('\n'),
             finish_reason: 'stop',
             prompt_tokens: 1000,
             completion_tokens: 200,
@@ -825,8 +830,8 @@ test('WAJ-4b (W-AJ-4): stageEnforcers fires single batched warm-cache E-ENF-FORM
             text: ids
               .map((id, idx) =>
                 idx === 0
-                  ? `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${VALID_ERGO_APPROVE_WHY}`
-                  : `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${OVER_130C_WHY}`,
+                  ? `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${VALID_ERGO_APPROVE_WHY} -- OPEN: defender cites "made of the seed of David according to the flesh" while challenger cites "thy father and I have sought thee sorrowing".`
+                  : `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${OVER_130C_WHY} -- OPEN: defender cites "made of the seed of David according to the flesh" while challenger cites "thy father and I have sought thee sorrowing".`,
               )
               .join('\n'),
             finish_reason: 'stop',
@@ -852,7 +857,7 @@ test('WAJ-4b (W-AJ-4): stageEnforcers fires single batched warm-cache E-ENF-FORM
   const afterEnf = await stageEnforcers(cp, tx);
   assert.ok(stagesCalled.includes('JUDGE_ENFORCER_FORMAT_RETRY'));
   assert.equal(stagesCalled.filter(s => s === 'JUDGE_ENFORCER_FORMAT_RETRY').length, 1);
-  assert.match(retryPromptSeen, /130-character maximum/i);
+  assert.match(retryPromptSeen, /L4 field length MAX is 130 char\./i);
 
   const retryLog = afterEnf.enforcer_log.find(l => l.rule === 'E-ENF-FORMAT-RETRY' && l.cure_status === 'RECORD-ONLY');
   assert.ok(retryLog && /recovered=1/.test(String(retryLog.cure_reason || '')));
@@ -971,16 +976,16 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
       l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_OMITTED/.test(String(l.cure_reason || '')),
     ),
   );
-  // F1: Verify EXACT Follow the Precepts Vol 1 Ch. 2 book sentences in runErgoOversightGate prompt!
+  // F1 + Wave AM Stage 2 (Operator Item 1 + #16): Verify Operator Item 1 [L4] rule, scope rule, and tension rule in runErgoOversightGate prompt!
   assert.ok(
-    capturedOvPrompt.includes('A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference.'),
-    'F1: oversight prompt must carry exact verbatim book Layer 4 test',
+    capturedOvPrompt.includes('[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.'),
+    'F1: oversight prompt must carry exact Operator Item 1 Layer 4 test',
   );
   assert.ok(
-    capturedOvPrompt.includes('A scope or a reading that the rounds do not state is not an inference.'),
-    'F1: oversight prompt must carry exact verbatim book unstated-scope sentence',
+    capturedOvPrompt.includes('A scope or a reading that the record does not state is not an inference.'),
+    'F1: oversight prompt must carry unstated-scope sentence',
   );
-  assert.ok(capturedOvPrompt.includes('Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
+  assert.ok(capturedOvPrompt.includes('[L4] does not justify [L1].'));
   assert.ok(capturedOvPrompt.includes('A tension between two texts is not harmonized; it is held.'));
   assert.equal(/never harmonize|never push a judge to reconcile/i.test(capturedOvPrompt), false);
 
@@ -1153,12 +1158,12 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
     // alongside `<= 6 verses MAX` and `<= 130 characters MAX`.
     assert.ok(
       calls[2].prompt.includes(
-        'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference.',
+        '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.',
       ),
-      'R3: Ergo format-retry prompt must include the exact whole Layer 4 sentence',
+      'R3: Ergo format-retry prompt must include the exact Operator Item 1 Layer 4 rule',
     );
-    assert.ok(calls[2].prompt.includes('<= 6 verses MAX'), 'R3: Ergo format-retry prompt must include <= 6 verses MAX');
-    assert.ok(calls[2].prompt.includes('<= 130 characters MAX'), 'R3: Ergo format-retry prompt must include <= 130 characters MAX');
+    assert.ok(calls[2].prompt.includes('[L3] MAX 6 verses.'), 'R3: Ergo format-retry prompt must include [L3] MAX 6 verses.');
+    assert.ok(calls[2].prompt.includes('L4 field length MAX is 130 char.'), 'R3: Ergo format-retry prompt must include L4 field length MAX is 130 char.');
     const gptSeat = afterCure.panel_judgments[0];
     assert.equal(gptSeat.framework_verdict, 'BROKEN');
     assert.equal(gptSeat.drv_uncured, 0);
@@ -1355,7 +1360,7 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
               text: ids
                 .map((id, idx) =>
                   idx === 0
-                    ? `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${VALID_SOL62_HARMONIZATION_DISAGREE}`
+                    ? `ENFORCER: ${id} -- DISAGREE -- RIGHT: UNDERDETERMINED -- ${VALID_SOL62_HARMONIZATION_DISAGREE} -- OPEN: defender cites "made of the seed of David according to the flesh" while challenger cites "thy father and I have sought thee sorrowing".`
                     : `ENFORCER: ${id} -- DISAGREE -- RIGHT: HELD -- ${VALID_ERGO_APPROVE_WHY}`,
                 )
                 .join('\n'),
@@ -1623,7 +1628,7 @@ test('WAJ-7 (W-AJ-7): stageAcceptPosture runs Enforcer Posture for BOTH sol62 & 
     'Commitment E4',
     'Commitment E5',
     'Commitment E6',
-    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.',
+    '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.',
     'A tension between two texts is not harmonized; it is held',
     ENFORCER_POSTURE_ACCEPT_LINE,
   ]) {
@@ -1795,12 +1800,12 @@ test('WAJ-7 (W-AJ-7): stageAcceptPosture runs Enforcer Posture for BOTH sol62 & 
 // ============================================================================
 
 test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and Mantra cover ALL 9 Enforcer stages & Judge prompts; JCC retry preserves 4L appendix & fires format retry', async () => {
-  const L4_NOT_L1 = 'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.';
+  const L4_NOT_L1 = '[L4] does not justify [L1]. L4 field length MAX is 130 char.';
   const HOLD_TENSION = 'A tension between two texts is not harmonized; it is held';
 
-  // 1. Verify ENFORCER_FOUR_LAYER_CORE, verbatim book sentences (`F6`), and ZERO revamped clauses across ALL runtime TS files!
+  // 1. Verify ENFORCER_FOUR_LAYER_CORE, Operator Item 1 [L4] rule, and ZERO revamped clauses across ALL runtime TS files!
   const BOOK_L4_TWO_LAYERS =
-    'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference.';
+    '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
   assert.ok(ENFORCER_FOUR_LAYER_CORE.includes(L4_NOT_L1));
   assert.ok(ENFORCER_FOUR_LAYER_CORE.includes(BOOK_L4_TWO_LAYERS));
   assert.ok(ENFORCER_FOUR_LAYER_CORE.includes('A tension between two texts is not harmonized; it is held.'));

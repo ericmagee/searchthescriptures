@@ -1,4 +1,4 @@
-import { isInlineProseL4Mention } from './enforcer_parse.ts';
+import { extractQuotedL4Prefix, isInlineProseL4Mention, trimQuotedL4Segment } from './enforcer_parse.ts';
 import { wnOff390 } from './text_utils.ts';
 
 export interface DebateRoundsMap {
@@ -332,6 +332,11 @@ const B7_ROWS_GIVE_RE =
 const B7_CONCESSIVE_MEETS_RE =
   /,?\s*\b(?:while|whereas|although|though)\b(?![^.;\n\u2014\u2013]*\b(?:not|never|no|misses|fails|unanswered)\b)[^.;\n\u2014\u2013]*?\b(?:meet|meets|answered|stands?)\b[^.;\n\u2014\u2013]*/gi;
 
+// Wave AM (`4E`): strip descriptive background footing summaries (`The block exhibits [L1] ... [L3] ...`)
+// in `b7SegClean` so exhibited block inventories are never misread as counted UNEXHIBITED press refs.
+const B7_BLOCK_EXHIBITS_RE =
+  /(?:^|[.;\n]\s*)(?:The|This|Its|That)\s+(?:block|premise|link|answer|argument|defense|challenge)\s+(?:exhibits?|shows?|cites?|quotes?|carries?|gives?|lists?)\s+[^.;\n]*?\[L[1-3]\][^.;\n]*?(?=(?:,\s*but\b|\.|;|$))/gi;
+
 function collectB7ExcludedRefs(norm: string): Set<string> {
   const excluded = new Set<string>();
   const scan = (re: RegExp) => {
@@ -367,7 +372,8 @@ export function b7SegClean(s: unknown): string {
     .replace(B7_CONCESSIVE_MEETS_RE, '')
     .replace(B7_POST_EXCLUDE_A_RE, '')
     .replace(B7_POST_EXCLUDE_B_RE, '')
-    .replace(B7_PRE_EXCLUDE_RE, '');
+    .replace(B7_PRE_EXCLUDE_RE, '')
+    .replace(B7_BLOCK_EXHIBITS_RE, ' ');
   if (B7_ROWS_GIVE_RE.test(out)) {
     B7_ROWS_GIVE_RE.lastIndex = 0;
     const rowsGiveRefs = new Set<string>();
@@ -907,6 +913,30 @@ export function b7Cure(
   }
 
   let failWhy: string | null = null;
+  if (a.ans === 'DIFFERENT_POINT') {
+    // DEF-AM2-4(a): check DIFFERENT POINT quotes STRICTLY on `a.to` (NEVER `a.why`,
+    // where `[L1]`/`[L3]` four-layer quotes would otherwise fail-open a bare `a.to`).
+    const dpTo = String(a.to || '').trim();
+    const dpQuotes = [
+      ...dpTo.matchAll(/["\u201c]([^"\u201c\u201d]{4,240})["\u201d]/g),
+    ].map(m => m[1].trim());
+    const distinctQuotes = [
+      ...new Set(dpQuotes.map(q => b7Norm(q)).filter(q => q.split(' ').filter(Boolean).length >= 2)),
+    ];
+    const q1 = b7Six(dpTo, p.entry || '');
+    const q2 = (p.means || []).map(m => b7Six(dpTo, m)).find(Boolean) || null;
+    if ((q1 && q2) || distinctQuotes.length >= 2) {
+      return b7Result(
+        true,
+        q1 && q2
+          ? `DIFFERENT POINT quoting the premise ("${q1}") and the press MEANS ("${q2}")`
+          : `DIFFERENT POINT quoting distinct press and ground words (${distinctQuotes.length} distinct quotes)`,
+      );
+    }
+    failWhy =
+      'DIFFERENT POINT reply must quote the press words and the distinct ground words in the DIFFERENT POINT clause itself (for example: the press holds "<words>"; my ground uses "<other words>")';
+  }
+
   if (a.ans === 'KEEP') {
     const q1 = b7Six(a.why, p.entry || '');
     const q2 = (p.means || []).map(m => b7Six(a.why, m)).find(Boolean) || null;
@@ -1081,6 +1111,15 @@ export const ENF_STATUS: Readonly<Record<string, 'LIVE' | 'TRIAL'>> = {
 export const L4_MAX_CHARS = 130;
 
 /**
+ * Wave AM Stage 2 (`#2`/`#22`/`#23` + Operator Item 1): single shared rule constants
+ * referenced across prompts, validators, and cap detectors so wording never drifts again.
+ */
+export const L4_MAX_CHARS_RULE = 'L4 field length MAX is 130 char.';
+export const L3_MAX_VERSES_RULE = '[L3] MAX 6 verses.';
+export const L4_LAYER_DEFINITION_RULE =
+  '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
+
+/**
  * Strips trailing non-inference metadata footnotes from `[L4]` before measuring `L4_MAX_CHARS`
  * (e.g. `(Commitments 7, 8.)`, `- Witnesses answered in [CR4].`, `The witnesses were answered...`).
  */
@@ -1110,14 +1149,18 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
   const out: Array<{ raw: string; measured: string }> = [];
   const headRe = /(?:DECIDES\s+)?\[L4\]\s*:?\s*/gi;
   const stopRe =
-    /\s*(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS)\s*:|\s*\||\s*\[L([1-4])\]/gi;
-  const afterCloseQRe =
-    /^\s*(?:$|\n|\||(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS)\s*:|\[L[1-4]\])/i;
+    /\s*(?:--|\u2014|\u2013)\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS|POINT|GROUND|BASIS|CARRIED\s+BY|FAILS|ANSWER|PRESSED|MEANS|OPEN)\s*:|(?<=[.!?])\s+OPEN\s*:|\s*\||\s*\[L([1-4])\]/gi;
   let hm: RegExpExecArray | null;
   while ((hm = headRe.exec(clean)) !== null) {
     const beforeTag = clean.slice(0, hm.index);
     const tagLen = (hm[0].match(/^(?:DECIDES\s+)?\[L4\]/i)?.[0] || '[L4]').length;
     const afterTag = clean.slice(hm.index + tagLen);
+    // Wave AM (`A1`): skip diagnostic `FLOATING [L4] CHECK:` / `FLOATING [L4]:` heading lines.
+    const lineStartIdx = beforeTag.lastIndexOf('\n') + 1;
+    const lineStartToTag = beforeTag.slice(lineStartIdx);
+    if (/^\s*FLOATING\s*$/i.test(lineStartToTag) && (/^\s*:/.test(afterTag) || /^\s*CHECK\b/i.test(afterTag))) {
+      continue;
+    }
     // Wave AK v2/v3 (`WALL-15667 R1`, `WALL-15670`): when `[L4]` is immediately followed by trailing
     // punctuation (`/^[.,)\]]/`) or end-of-line, do NOT drop it silently -- extract the trailing-tagged
     // clause BEFORE `[L4]` back to the previous layer tag (`[L1]`..`[L4]`), `|`, `--`, `;`, field-label
@@ -1164,12 +1207,11 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
     if (bodyStart >= clean.length) break;
     let body = '';
     let nextPos = bodyStart;
-    if (clean[bodyStart] === '"') {
-      const closeQ = clean.indexOf('"', bodyStart + 1);
-      const nlIdx = clean.indexOf('\n', bodyStart + 1);
-      if (closeQ !== -1 && (nlIdx === -1 || closeQ < nlIdx) && afterCloseQRe.test(clean.slice(closeQ + 1))) {
-        body = clean.slice(bodyStart + 1, closeQ).trim();
-        nextPos = closeQ + 1;
+    if (clean[bodyStart] === '"' || clean[bodyStart] === "'") {
+      const qExtracted = extractQuotedL4Prefix(clean, bodyStart);
+      if (qExtracted) {
+        body = qExtracted.inner;
+        nextPos = qExtracted.nextPos;
       }
     }
     if (!body && nextPos === bodyStart) {
@@ -1196,7 +1238,14 @@ export function extractLineL4Spans(line: string): Array<{ raw: string; measured:
     if (!body) continue;
     // Skip bare layer-list markers such as `LAYERS: [L1] ... [L4] -- BASIS:` where `[L4]` carries no inference words
     if (/^(?:--|[\u2014\u2013|;:,.\s])*$/.test(body)) continue;
-    const unquoted = body.replace(/^["']+|["']+$/g, '').replace(/\s+/g, ' ').trim();
+    const trimmedBody = trimQuotedL4Segment(body).replace(/\s+/g, ' ').trim();
+    const unquoted =
+      trimmedBody.length >= 2 &&
+      trimmedBody.startsWith("'") &&
+      trimmedBody.endsWith("'") &&
+      !trimmedBody.slice(1, -1).includes("'")
+        ? trimmedBody.slice(1, -1).trim()
+        : trimmedBody;
     const measured = stripL4TrailingMetaForLength(unquoted);
     if (measured) {
       out.push({ raw: body, measured });
@@ -3509,6 +3558,15 @@ export function evaluateCureReplySubstance(
 
   const results: CureSubstanceItemResult[] = [];
   const usedKs3LineIdxs = new Set<number>();
+  const usedRuleBlockIdxs = new Set<number>();
+  const isSyntheticCureLink = (r: string, rawLink: string): boolean => {
+    if (r === 'K-L4LEN') return true;
+    const lk = String(rawLink || '').trim();
+    if (!lk) return false;
+    return /^(?:\[L4\]\s+line\s+#\d+|(?:(?:FORCED|WHICH\s+HOLDS|KEYSTONE|RESULT|CLAUSE|DEFENSE\s+STANDING|CHALLENGE\s+STANDING|CONCEDED\s+LINKS|CHALLENGER\s+CONCEDED\s+LINKS|RULING|ANSWER\s+CHECK|D\d+\s+vs\.?\s+C\d+)\s+)?\[L4\]\s+#\d+|L4\s+#\d+|#\d+)$/i.test(
+      lk,
+    );
+  };
   const enforcedLiveCount = (items || []).filter(
     it => Boolean(it && it.trial_skipped !== true && enfLive(it)),
   ).length;
@@ -3565,12 +3623,37 @@ export function evaluateCureReplySubstance(
 
     const normPairKey = normCurePairCompare(pairKey);
     const blockMatchesRule = (b: MultilineCureBlock) => cureBlockMatchesRule(b, rule);
+    const syntheticLink = isSyntheticCureLink(rule, pairKey);
+    const itemExplicitPair = normCurePairCompare(String((item as { pair?: unknown }).pair || ''));
+    const pickUnusedBlock = (pred: (b: MultilineCureBlock) => boolean): MultilineCureBlock | null => {
+      for (let bi = 0; bi < multilineBlocks.length; bi++) {
+        if (usedRuleBlockIdxs.has(bi)) continue;
+        if (pred(multilineBlocks[bi])) {
+          usedRuleBlockIdxs.add(bi);
+          return multilineBlocks[bi];
+        }
+      }
+      return null;
+    };
     const matchedBlock =
-      multilineBlocks.find(
-        b => blockMatchesRule(b) && normPairKey && normCurePairCompare(b.header).includes(normPairKey),
+      pickUnusedBlock(
+        b => blockMatchesRule(b) && Boolean(normPairKey) && normCurePairCompare(b.header).includes(normPairKey),
       ) ||
-      (!normPairKey ? multilineBlocks.find(b => blockMatchesRule(b)) : null) ||
-      null;
+      multilineBlocks.find(
+        b => blockMatchesRule(b) && Boolean(normPairKey) && normCurePairCompare(b.header).includes(normPairKey),
+      ) ||
+      (!normPairKey ? pickUnusedBlock(b => blockMatchesRule(b)) || multilineBlocks.find(b => blockMatchesRule(b)) || null : null) ||
+      (syntheticLink && itemExplicitPair
+        ? pickUnusedBlock(b => blockMatchesRule(b) && normCurePairCompare(b.header).includes(itemExplicitPair))
+        : null) ||
+      (syntheticLink
+        ? pickUnusedBlock(b => {
+            if (!blockMatchesRule(b)) return false;
+            if (!itemExplicitPair) return true;
+            const hdrPairM = normCurePairCompare(b.header).match(/\b(D\d+\s+VS\s+C\d+)\b/);
+            return !hdrPairM || hdrPairM[1] === itemExplicitPair;
+          }) || multilineBlocks.find(b => blockMatchesRule(b)) || null
+        : null);
 
     const findScopedLine = (pred: (l: string) => boolean): string | null => {
       for (let li = 0; li < rawIndexedLines.length; li++) {
@@ -3663,9 +3746,10 @@ export function evaluateCureReplySubstance(
           l =>
             !(rule === 'K-S3' && /^RULING\b/i.test(l)) &&
             matchCureResponseRule(l, rule) &&
-            /^(?:RESTATED|RETRACTED|CHANGE\s+TO|FORCED|CORRECTED|STATEMENT|RESPONSE|RULING|CONTRADICTION|NOT\s+HELD|PRESSED|COUNTED|TOUCHES\s+NO\s+LINK|STANDS\s+WITHOUT\s+IT|CONCEDED|REASSERTED|REFERENCE)/i.test(
+            (/^(?:RESTATED|RETRACTED|CHANGE\s+TO|FORCED|CORRECTED|STATEMENT|RESPONSE|RULING|CONTRADICTION|NOT\s+HELD|PRESSED|COUNTED|TOUCHES\s+NO\s+LINK|STANDS\s+WITHOUT\s+IT|CONCEDED|REASSERTED|REFERENCE)/i.test(
               l,
-            ),
+            ) ||
+              (syntheticLink && CURE_INLINE_WRAPPER_RE.test(l))),
         ) ||
         null;
 
@@ -3876,7 +3960,7 @@ export function evaluateCureReplySubstance(
       const layKind = String((item as Record<string, unknown>).kind || '').toUpperCase();
       const LAY_VERSE_REF_RE = /\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}\b/g;
       const LAY_UND_OPEN_RE =
-        /\b(?:leaves?\s+open|left\s+open|open\s+whether|both\s+readings?|both\s+sides?\b|neither\s+side\b|equally\s+consistent|does\s+not\s+settle|undecided|unresolved|compatib(?:le|ility)\s+with\s+both|record\s+does\s+not\s+decide)\b/i;
+        /(?:\bOPEN\s*:\s*\S|\b(?:leaves?\s+open|left\s+open|open\s+whether|both\s+readings?|both\s+sides?\b|neither\s+side\b|equally\s+consistent|does\s+not\s+settle|undecided|unresolved|compatib(?:le|ility)\s+with\s+both|record\s+does\s+not\s+decide)\b)/i;
 
       const checkKjvMatch = (text: string): boolean => {
         if (!hasKjvMap) return true;
@@ -4280,7 +4364,7 @@ export function evaluateCureReplySubstance(
             : tnlOk || noSurrenderOk
               ? 'answered: touches no declared link or listed premise, with reason'
               : 'answered NOT HELD with reason quoting flagged sentence'
-          : 'K-S3 RESPONSE neither counts the close concession (COUNTED) nor gives TOUCHES NO LINK: <5+ words> or quoted NOT HELD backed by all four layers ([L1] one primary KJV verse quoted verbatim, [L2] Hebrew/Greek word when at issue, [L3] distinct supporting KJV verse(s), and substantive [L4] inference on [L1] <= 130 characters MAX)',
+          : `K-S3 RESPONSE neither counts the close concession (COUNTED) nor gives TOUCHES NO LINK: <5+ words> or quoted NOT HELD backed by all four layers ([L1] one primary KJV verse quoted verbatim | [L2] Hebrew/Greek word when at issue | [L3] distinct supporting KJV verse(s), ${L3_MAX_VERSES_RULE} | [L4] ${L4_MAX_CHARS_RULE})`,
         silent: false,
         trial_skipped: false,
         response_line: activeLine,
@@ -4965,15 +5049,24 @@ export function evaluateCureReplySubstance(
     }
 
     if (rule === 'K-L4LEN') {
-      const retracted = /\b(?:RETRACTED|WITHDRAWN)\b/i.test(activeLine);
-      const l4Spans = extractLineL4Spans(activeLine);
+      // Wave AM (`2C`): preserve line breaks from `matchedBlock` (`[header, ...body_lines].join('\n')`)
+      // when scanning `[L4]` spans so trailing commentary on subsequent lines never merges into `[L4]`.
+      const l4ScanText = matchedBlock
+        ? [
+            matchedBlock.header.replace(CURE_INLINE_WRAPPER_RE, '$1'),
+            ...matchedBlock.body_lines,
+          ].join('\n')
+        : activeLine;
+      const retracted = /\b(?:RETRACTED|WITHDRAWN)\b/i.test(l4ScanText);
+      const l4Spans = extractLineL4Spans(l4ScanText);
       const maxMeasured = l4Spans.reduce((mx, sp) => Math.max(mx, sp.measured.length), 0);
       const hasValidTightL4 =
         l4Spans.length > 0 &&
         l4Spans.every(
           sp =>
             sp.measured.length <= L4_MAX_CHARS &&
-            sp.measured.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length >= 6,
+            sp.measured.trim().length > 0 &&
+            /[A-Za-z0-9]/.test(sp.measured),
         );
       const ok = retracted || hasValidTightL4;
       results.push({
@@ -4984,11 +5077,9 @@ export function evaluateCureReplySubstance(
           ? retracted
             ? 'CURED (K-L4LEN): flagged line retracted'
             : `CURED (K-L4LEN): tightened [L4] to ${maxMeasured} chars (<= ${L4_MAX_CHARS})`
-          : l4Spans.length === 0
-            ? `K-L4LEN reply lacks tightened [L4] / DECIDES [L4]: sentence (<= ${L4_MAX_CHARS} chars)`
-            : maxMeasured > L4_MAX_CHARS
-              ? `K-L4LEN reply [L4] still exceeds ${L4_MAX_CHARS}-char max (${maxMeasured} chars)`
-              : `K-L4LEN reply [L4] under 6 words (must be one substantive sentence <= ${L4_MAX_CHARS} chars)`,
+          : l4Spans.length === 0 || maxMeasured === 0
+            ? `K-L4LEN reply lacks [L4]. ${L4_MAX_CHARS_RULE}`
+            : `K-L4LEN reply [L4] is ${maxMeasured} chars. ${L4_MAX_CHARS_RULE}`,
         silent: false,
         trial_skipped: false,
         response_line: activeLine,

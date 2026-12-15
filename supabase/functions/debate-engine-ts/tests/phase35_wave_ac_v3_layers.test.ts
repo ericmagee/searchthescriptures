@@ -219,7 +219,7 @@ async function main(): Promise<void> {
       flaggedLine: r82438.flagged_line || '',
     });
     assert(
-      chk82438.ok || (chk82438.missing.length === 1 && chk82438.missing[0].includes('130-character maximum')),
+      chk82438.ok || (chk82438.missing.length === 1 && chk82438.missing[0].includes('L4 field length MAX is 130 char.')),
       `Expected Run 24 row 82438 to pass or fail ONLY on 130-char cap, got: ${chk82438.reason}`,
     );
     assert(holdIds.length >= 17, `Expected >=17 HOLD rows (17 bad + pre-cap 82438), got ${holdIds.length}`);

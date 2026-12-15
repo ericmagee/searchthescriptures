@@ -2922,8 +2922,41 @@ export function createSupabaseCheckpointStore(config: SupabaseCheckpointStoreCon
   const base = config.supabaseUrl.replace(/\/+$/, '');
   const key = config.serviceRoleKey;
 
+  async function readStatus(runToken: string): Promise<string | null> {
+    const res = await fetchFn(
+      `${base}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&select=status&limit=1`,
+      {
+        headers: {
+          apikey: key,
+          authorization: `Bearer ${key}`,
+        },
+      },
+    );
+    if (!res.ok) {
+      throw new Error(`Supabase checkpoint readStatus(${runToken}) failed: HTTP ${res.status}`);
+    }
+    const rows = (await res.json()) as Array<{ status?: string | null }>;
+    const raw = rows[0]?.status;
+    return typeof raw === 'string' && raw.trim() ? raw.trim().toLowerCase() : null;
+  }
+
+  async function isCancelled(runToken: string): Promise<boolean> {
+    return (await readStatus(runToken)) === 'cancelled';
+  }
+
   return {
+    readStatus,
+    isCancelled,
+
     async save(runToken: string, checkpoint: DebateCheckpoint): Promise<void> {
+      // Wave AM (`BUG-R33-13`): NEVER overwrite `status = 'cancelled'` on checkpoint save.
+      // Check current DB status first; if already `'cancelled'`, skip save cleanly. For existing
+      // rows, use conditional `PATCH ...&status=neq.cancelled` so concurrent operator cancel
+      // is atomically preserved at the database layer.
+      const existingStatus = await readStatus(runToken);
+      if (existingStatus === 'cancelled') {
+        return;
+      }
       const status = checkpoint.done ? (checkpoint.error ? 'failed' : 'done') : 'running';
       const debateIdStr = checkpoint.debate_id != null ? String(checkpoint.debate_id) : null;
       const row = {
@@ -2935,6 +2968,32 @@ export function createSupabaseCheckpointStore(config: SupabaseCheckpointStoreCon
         error: checkpoint.error,
         updated_at: new Date().toISOString(),
       };
+      if (existingStatus !== null) {
+        const res = await fetchFn(
+          `${base}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&status=neq.cancelled`,
+          {
+            method: 'PATCH',
+            headers: {
+              apikey: key,
+              authorization: `Bearer ${key}`,
+              'content-type': 'application/json',
+              prefer: 'return=minimal',
+            },
+            body: JSON.stringify({
+              status: row.status,
+              stage_cursor: row.stage_cursor,
+              debate_id: row.debate_id,
+              checkpoint: row.checkpoint,
+              error: row.error,
+              updated_at: row.updated_at,
+            }),
+          },
+        );
+        if (!res.ok) {
+          throw new Error(`Supabase checkpoint save(${runToken}) failed: HTTP ${res.status}`);
+        }
+        return;
+      }
       const res = await fetchFn(`${base}/rest/v1/debate_checkpoints?on_conflict=run_token`, {
         method: 'POST',
         headers: {
@@ -2952,7 +3011,7 @@ export function createSupabaseCheckpointStore(config: SupabaseCheckpointStoreCon
 
     async load(runToken: string): Promise<DebateCheckpoint | null> {
       const res = await fetchFn(
-        `${base}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&select=checkpoint&limit=1`,
+        `${base}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&select=checkpoint,status&limit=1`,
         {
           headers: {
             apikey: key,
@@ -2963,8 +3022,18 @@ export function createSupabaseCheckpointStore(config: SupabaseCheckpointStoreCon
       if (!res.ok) {
         throw new Error(`Supabase checkpoint load(${runToken}) failed: HTTP ${res.status}`);
       }
-      const rows = (await res.json()) as Array<{ checkpoint?: DebateCheckpoint }>;
-      return rows[0]?.checkpoint ?? null;
+      const rows = (await res.json()) as Array<{ checkpoint?: DebateCheckpoint; status?: string | null }>;
+      const cp = rows[0]?.checkpoint ?? null;
+      if (!cp) return null;
+      if (String(rows[0]?.status || '').trim().toLowerCase() === 'cancelled') {
+        return {
+          ...cp,
+          done: true,
+          cancelled: true,
+          error: cp.error || 'cancelled by operator',
+        };
+      }
+      return cp;
     },
   };
 }

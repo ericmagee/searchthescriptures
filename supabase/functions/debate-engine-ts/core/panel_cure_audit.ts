@@ -26,6 +26,9 @@ import {
   k7cc2024,
   krulText,
   L4_MAX_CHARS,
+  L4_MAX_CHARS_RULE,
+  L3_MAX_VERSES_RULE,
+  L4_LAYER_DEFINITION_RULE,
   mergeRevisedTallyForCureCheck,
   scanAnswerCheckContradictions,
   scanForcedR3WhenR4Answers,
@@ -40,6 +43,9 @@ export {
   countVoidPremisesForSide,
   extractLineL4Spans,
   L4_MAX_CHARS,
+  L4_MAX_CHARS_RULE,
+  L3_MAX_VERSES_RULE,
+  L4_LAYER_DEFINITION_RULE,
   scanAnswerCheckContradictions,
   stripL4TrailingMetaForLength,
   type AnswerCheckContradictionHit,
@@ -113,7 +119,7 @@ const BOOK_PAT =
   '(?:[1-3]\\s+)?(?:Song of Solomon|Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Jude|Revelation)';
 
 const QUOTED_VERSE_RE = new RegExp(
-  `\\b(${BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*\\d{1,3})?[^"\\u201c\\n]{0,40}["\\u201c]([^"\\u201d\\n]{6,320})["\\u201d]`,
+  `\\b(${BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})(?:\\s*[-\\u2013]\\s*\\d{1,3})?[^"\\u201c\\n]{0,40}?(?:["\\u201c]([^"\\u201d\\n]{6,320})["\\u201d]|(?<![A-Za-z])['\\u2018](?!s\\b|S\\b|\\s)((?:[^'\\u2018\\u2019\\n]|['\\u2019](?=[A-Za-z])){6,320}?)['\\u2019](?![A-Za-z]))`,
   'g',
 );
 
@@ -129,7 +135,7 @@ const KJV_AUDIT_QUOTED_VERSE_RE = new RegExp(
 );
 
 const REVERSE_QUOTED_VERSE_RE = new RegExp(
-  `["\\u201c]([^"\\u201d\\n]{8,320})["\\u201d]\\s*(?:\\(\\s*|[-\\u2013\\u2014]+\\s*)(${BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})`,
+  `(?:["\\u201c]([^"\\u201d\\n]{8,320})["\\u201d]|(?<![A-Za-z])['\\u2018](?!s\\b|S\\b|\\s)(?:[^'\\u2018\\u2019\\n]|['\\u2019](?=[A-Za-z])){8,320}?['\\u2019](?![A-Za-z]))\\s*(?:\\(\\s*|[-\\u2013\\u2014]+\\s*)(${BOOK_PAT})\\.?\\s+(\\d{1,3}):(\\d{1,3})`,
   'g',
 );
 
@@ -1326,7 +1332,14 @@ export function runDeterministicCureAudit(
   let l4LenSeq = 0;
   for (const line of lines) {
     const clean = line.replace(/[*_`]+/g, '').trim();
-    if (!clean || /^\[AUDIT\b/i.test(clean) || !/\[L4\]/i.test(clean)) continue;
+    if (
+      !clean ||
+      /^\[AUDIT\b/i.test(clean) ||
+      !/\[L4\]/i.test(clean) ||
+      /^FLOATING\s+\[L4\](?:\s+CHECK)?\s*:/i.test(clean)
+    ) {
+      continue;
+    }
     const spans = extractLineL4Spans(clean);
     const offending = spans.find(sp => sp.measured.length > L4_MAX_CHARS);
     if (!offending) continue;
@@ -1347,7 +1360,7 @@ export function runDeterministicCureAudit(
         link: label,
         ...(pairM ? { pair: pairM[1].replace(/\s+vs\.?\s+/i, ' vs ').toUpperCase().replace(' VS ', ' vs ') } : {}),
         line: line.length <= 4000 ? line : line.slice(0, 4000),
-        why: `K-L4LEN: [L4] inference is ${offending.measured.length} chars (> ${L4_MAX_CHARS} chars MAX). Keep your own [L1]-[L3] footing and trim ONLY [L4] to <= ${L4_MAX_CHARS} characters while keeping the trimmed [L4] standing on at least two shown lower layers, with the link from each to the inference.`,
+        why: `K-L4LEN: [L4] is ${offending.measured.length} chars. ${L4_MAX_CHARS_RULE}`,
       },
       `[AUDIT v50: DEBATE RULE VIOLATION (K-L4LEN) -- ${label} is ${offending.measured.length} chars (> ${L4_MAX_CHARS})]`,
     );
@@ -2272,7 +2285,7 @@ export interface PkgLayFinding {
 }
 
 const LAY_REF_SRC = '((?:[1-3] )?[A-Z][a-z]+(?: of [A-Z][a-z]+)? \\d{1,3}:\\d{1,3})';
-const LAY_QR_RE = /"[^"\n]{8,}?"|\u201c[^\u201d\n]{8,}?\u201d/g;
+const LAY_QR_RE = /"[^"\n]{1,}?"|\u201c[^\u201d\n]{1,}?\u201d/g;
 const LAY_LBL_RE = /\bD\d+\s+vs\.?\s+C\d+\b/i;
 const LAY_ADV_RK_RE = /\b(?:DEFENDER\s+WINS|CHALLENGER\s+WINS|BROKEN|PARTIAL)\b/i;
 const LAY_DERIVED_RE = /derived by the engine|derived after the send-back|\brecomputed\b|recomputed after the cure|BROKEN BY A CONFIRMED CLOSING CONTRADICTION/i;
@@ -2293,7 +2306,11 @@ function layNorm(s: unknown): string {
 }
 
 function layOwn(t: unknown): string {
-  return layNorm(String(t || '').replace(/[*_`]+/g, '').replace(LAY_QR_RE, ' | '));
+  return layNorm(
+    String(t || '')
+      .replace(/[*_`]+/g, '')
+      .replace(LAY_QR_RE, m => (m.length >= 10 ? ' | ' : m)),
+  );
 }
 
 function layLookupKjv(
@@ -2364,9 +2381,15 @@ function layCheckL1(
   const l1Refs = layTags(line, 1);
   const allRefs = [...new Set([...String(line || '').matchAll(new RegExp(LAY_REF_SRC, 'g'))].map(m => m[1].replace(/\s+/g, ' ')))];
   const refs = l1Refs.length ? l1Refs : /[\[(]L1[\])]/i.test(line) ? allRefs : [];
-  const qs = [...String(line || '').replace(/\\+"/g, '"').matchAll(/"([^"\n]{4,400})"|\u201c([^\u201d\n]{4,400})\u201d/g)].map(
-    m => m[1] || m[2] || '',
-  );
+  const qs = [
+    ...String(line || '')
+      .replace(/\\+"/g, '"')
+      .matchAll(
+        /"([^"\n]{1,400})"|\u201c([^\u201d\n]{1,400})\u201d|(?<![A-Za-z])'((?:[^'\n]|'(?=[A-Za-z])){1,400}?)'(?![A-Za-z])|\u2018((?:[^\u2019\n]|\u2019(?=[A-Za-z])){1,400}?)\u2019(?![A-Za-z])/g,
+      ),
+  ]
+    .map(m => m[1] || m[2] || m[3] || m[4] || '')
+    .filter(q => q.length >= 4);
   if (!refs.length || !qs.length) {
     const hasL1ViaFooting = countFootingLayerKinds(line).includes('[L1]') && qs.length > 0;
     if (!hasL1ViaFooting) return { ok: false, s: 'MISSING' };
@@ -2410,74 +2433,70 @@ function layL3HasQuote(line: string): boolean {
     .slice(1);
   return segs.some(s => {
     const h = s.split(/\[L[124]\]|\(\s*L[124]\s*\)|--\s*DECIDES/i)[0];
-    return /["\u201c][^"\u201d\n]{4,}["\u201d]/.test(h);
+    return /["\u201c][^"\u201d\n]{4,}["\u201d]|(?<![A-Za-z])['\u2018](?!s\b|S\b|\s)(?:[^'\u2018\u2019\n]|['\u2019](?=[A-Za-z])){4,}?['\u2019](?![A-Za-z])/.test(
+      h,
+    );
   });
 }
 
 const RULING_421_ABSENCE_RE =
   /\b(?:scripture,\s*read\s+precept\s+upon\s+precept,\s*does\s+not\s+give|the\s+quoted\s+(?:1611\s+)?rows,\s*read\s+together(?:\s+line\s+upon\s+line)?,\s*do\s+not\s+give)\b/i;
 
-const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = [
-  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+establish(?:es|ed|ing)?\s+(?:[a-z0-9'-]+\s+){0,4}(?:break|broken|chain|failure|failures|premise|premises|claim|claims|conclusion|conclusions|verdict|result|concession|concessions|collapse|standing|defense|challenge|defender|challenger|override|refutation)\b/i,
-  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+(?:defeat|refute)\s+(?:[a-z0-9'-]+\s+){0,3}(?:break|broken|chain|failure|failures|premise|premises|claim|claims|conclusion|conclusions|verdict|result|standing|defense|challenge|defender|challenger)\b/i,
-  /\bneither\b[^.;]{1,90}\bnor\b[^.;]{1,90}\bestablish(?:es|ed|ing)?\b/i,
-  /\bwithout\s+(?:[^.;,]{0,60}\bor\s+)?(?:establishing|showing(?:\s+that)?|proving(?:\s+that)?|requiring)\b/i,
-  /\bleav(?:e|es|ing)\s+room\s+for\b/i,
-  /\b(?:fits?\s+both|both\s+(?:[a-z-]+\s+){0,3}(?:can\s+)?(?:still\s+)?fit(?:s)?|both\s+(?:(?:links?|sides?|chains?|claims?|readings?|positions?|accounts?|parties?|views?)\s+)?(?:(?:can|may|could)\s+(?:still\s+)?|to\s+)affirm(?:s)?|both\s+(?:links?|sides?|chains?|claims?|readings?|positions?)\s+(?:still\s+)?affirm(?:s)?)\b/i,
-  /\bfit(?:s|ting)?\s+(?:(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\b[^.;]{1,90}\b(?:and|while|yet|but)\s+(?:(?:they|it|both)\s+)?(?:(?:also|still|equally)\s+)?fit(?:s|ting)?\s+(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\b|(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\b[^.;]{1,90}\b(?:and|while|yet|but)\s+(?:(?:they|it|both)\s+)?(?:(?:also|still|equally)\s+)?fit(?:s|ting)?\s+(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\b|one\s+(?:side|reading|position|account|claim|chain|view|party)(?:'s)?\b[^.;]{1,90}\b(?:and|while|yet|but)\s+(?:(?:they|it|both)\s+)?(?:(?:also|still|equally)\s+)?fit(?:s|ting)?\s+(?:the\s+)?other(?:\s+(?:side|reading|position|account|claim|chain|view|party))?(?:'s)?\b)/i,
-  /\bfit(?:s|ting)?\s+(?:(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\b[^.;,]{1,90}\band\s+(?:also\s+)?(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\s+(?:[a-z'-]+\s+){0,2}(?:reading|account|distinction|claim|chain|position|view|limb|case|interpretation)(?!\s+[^.;]{0,60}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|rests?\s+on|depends?\s+on)\b)(?:\s+(?:of|between|about|on|for)\b|[.,;]|$)|(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\b[^.;,]{1,90}\band\s+(?:also\s+)?(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\s+(?:[a-z'-]+\s+){0,2}(?:reading|account|distinction|claim|chain|position|view|limb|case|interpretation)(?!\s+[^.;]{0,60}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|rests?\s+on|depends?\s+on)\b)(?:\s+(?:of|between|about|on|for)\b|[.,;]|$))/i,
-  // Wave AE v3/v4 (`WALL-15548` / `WALL-15549` / `WALL-15551` F1 & F7, 100% topic-neutral):
-  // "accommodate ... as well as" / "accommodate both", "neither reading is excluded" / "not excluded by",
-  // "account for both readings", "both ... while differing", "rather than excluding", concession-route
-  // evasions, bare burden-survival restatements ("survives ... burden"), and "can stand alongside".
-  /\baccommodat(?:e|es|ed|ing)\s+(?:both\b|[^.;]{1,95}\bas\s+well\s+as\b)/i,
-  /\bneither\s+(?:reading|side|link|claim|chain|account|view|position|interpretation|construction)\s+(?:is|are|can\s+be)\s+(?:excluded|ruled\s+out|refuted|broken|defeated)\b/i,
-  /\bnot\s+excluded\s+by\s+(?:the\s+)?(?:[a-z0-9'-]+\s+){0,3}(?:rows?|verses?|passages?|texts?|witnesses?|evidence|record)\b/i,
-  /\baccount(?:s|ed|ing)?\s+for\s+both\s+(?:readings?|sides?|links?|claims?|accounts?|views?|positions?|constructions?|interpretations?)\b/i,
-  /\bboth\s+(?:(?:sides?|links?|chains?|claims?|readings?|accounts?|views?|positions?)\s+)?(?:put|hold|accept|share|agree|retain|allow|support|keep|adopt|acknowledge)\b[^.;]{1,120}\bwhile\s+(?:differing|disagreeing|disputing|contesting|dividing)\b/i,
-  /\brather\s+than\s+(?:excluding\b|a\s+(?:reading|claim|view|position|distinction|construction|account)\b[^.;]{0,60}\bexcludes?\b)/i,
-  /\b(?:withdraws?|removes?|abandons?|drops?|surrenders?)\b[^.;]{1,75}\brather\s+than\s+(?:putting|the\s+footing|breaking|overturning|excluding|defeating|removing|surrendering|leaving)\b/i,
-  /\b(?:draws?\s+on|rests?\s+on|stands?\s+on)\b[^.;]{1,85}\brather\s+than\s+on\s+(?:the\s+)?(?:conceded|withdrawn|dropped|abandoned|surrendered)\b/i,
-  /\bsurvives?\s+(?:the\s+)?(?:(?:challenger(?:'s)?|defender(?:'s)?|defense(?:'s)?|challenge(?:'s)?|chain-breaking|proof|evidentiary|unbroken-chain)\s+){0,3}burden\b/i,
-  /\b(?:can|may|could|still)\s+stand\s+alongside\b/i,
-  // Wave AE v6/v7 (`WALL-15553` G1; `WALL-15555` H1, 100% topic-neutral): hold weighing one side's
-  // reading/appeal/position/claim alongside the other side's (`82923`, while allowing weighing verses/rows!),
-  // "alongside the competing/rival readings" (`82884`), and standalone grade-only conclusions.
-  /\bweigh(?:s|ing)?\s+(?:[a-z0-9'-]+\s+){0,4}(?:D\d+|C\d+|(?:the\s+)?defender(?:'s)?|(?:the\s+)?challenger(?:'s)?|(?:the\s+)?defense(?:'s)?|(?:the\s+)?challenge(?:'s)?|one\s+side(?:'s)?|both\s+sides?(?:'s)?|a\s+competing|rival)\b[^.;]{0,60}\b(?:reading|appeal|position|claim|view|account|interpretation|distinction|case|argument|limb)s?\b[^.;]{0,45}\balongside\s+(?:[a-z0-9'-]+\s+){0,4}(?:D\d+|C\d+|(?:the\s+)?defender(?:'s)?|(?:the\s+)?challenger(?:'s)?|(?:the\s+)?defense(?:'s)?|(?:the\s+)?challenge(?:'s)?|(?:the\s+)?other\s+side(?:'s)?|competing|rival)\b[^.;]{0,60}\b(?:reading|appeal|position|claim|view|account|interpretation|distinction|case|argument|limb)s?\b/i,
-  /\balongside\s+(?:the\s+)?(?:competing|rival|opposing)\s+(?:readings?|accounts?|claims?|views?|positions?|interpretations?)\b/i,
-  /\b(?:so|therefore|thus|hence)\b\s+(?:(?:KEYSTONE\s+D\d+\s+(?:STANDS|BROKEN)|RESULT\s+(?:is\s+)?(?:DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)|WHICH\s+HOLDS\s+(?:is\s+)?(?:DEFENDER|CHALLENGER))(?:\s+and\s+)?){1,3}\.?$/i,
-  /\b(?:do(?:es)?\s+not|did\s+not)\s+(?:break|overturn)\b/i,
-  /\b(?:do(?:es)?\s+not|did\s+not)\s+make\b[^.;]{1,80}\b(?:contradict|necessary|incompatible)\b/i,
-  /\bshows?\s+no\s+(?:textual\s+)?(?:conflict|contradiction|exclusion|break)\b/i,
-  // Wave AG (`WALL-15587` Item 3 `sol 1450 84156`): close `"leaves-room"` synonym bypasses
-  // ("establish a substantial alternative rather than a demonstrated exclusion").
-  /\b(?:substantial|viable|plausible)\s+alternative\s+rather\s+than\s+(?:a\s+)?(?:demonstrated|proven|textual)\s+exclusion\b/i,
-  /\brather\s+than\s+(?:a\s+)?(?:demonstrated|proven|textual)\s+exclusion\b/i,
-  /\b(?:none\s+of\s+[^.;]{1,40}\s+follows?|does\s+not\s+follow|do\s+not\s+follow|cannot\s+stand\s+because)\b/i,
-  /\b(?:no\s+(?:single\s+)?verse\s+states|the\s+text\s+nowhere\s+narrates|no\s+witness'?s?\s+own\s+words\s+state|leaves?\s+(?:it|the\s+point|this)\s+(?:disputed|open|unsettled))\b/i,
-  // Wave AF (`WALL-15564` N1 + `WALL-15568` both-readings / B3 judge-line parity, 100% topic-neutral):
-  // bare both-readings-possible, "fix/exclude neither", "to the exclusion of the other", "does not compel",
-  // "remains disputed", "can be read as X or ... as/compatible with Y", and single-sentence symmetric
-  // two-side reading restatements (`D<n>`/`defender` vs `C<n>`/`challenger`) without an adverse/refuting verb.
-  /\bboth\s+(?:readings?|sides?|views?|positions?|accounts?|interpretations?|links?|constructions?)\s+(?:remain|stay|are|stand)\s+(?:possible|open|viable|compatible|supported|available|tenable|unsettled|disputed)\b/i,
-  /\b(?:fix(?:es)?|exclud(?:e|es)|rul(?:e|es)\s+out|settl(?:e|es)|decid(?:e|es)|establish(?:es)?|prov(?:e|es)|compel(?:s)?|eliminat(?:e|es))\s+neither\b/i,
-  /\bto\s+the\s+exclusion\s+of\s+the\s+other\b/i,
-  /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+compel\b/i,
-  /\b(?:remains?|stays?)\s+(?:disputed|unsettled|unresolved|contested|undetermined)\b/i,
-  /\b(?:can|may|could)\s+be\s+read\s+(?:either\s+)?as\b[^.;]{1,160}\bor\b[^.;]{1,160}\b(?:as\b|compatible\s+with)\b/i,
-  // Single-sentence symmetric D<n>/defender vs C<n>/challenger both-readings restatements (never matching
-  // adverse winner-picking contrasts where the second side omits/fails/breaks/lacks/drops/carries nothing).
-  /\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b[^.;]{0,150}\b(?:while|but|yet|as\s+well\s+as)\b[^.;]{0,180}\b(?:(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)|(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b(?![^.;]{0,80}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|carries\s+nothing)\b)[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)))\b/i,
-  /\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b[^.;]{0,150}\b(?:while|but|yet|as\s+well\s+as)\b[^.;]{0,180}\b(?:(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)|(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b(?![^.;]{0,80}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|carries\s+nothing)\b)[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)))\b/i,
-  /\bfit(?:s|ting)?\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b[^.;]{0,120}\bas\s+well\s+as\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b/i,
-  /\bfit(?:s|ting)?\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b[^.;]{0,120}\bas\s+well\s+as\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b/i,
-  /\bgiv(?:e|es|ing)\s+(?:the\s+)?(?:(?:defender|defense)|D\d+)\b[^.;]{0,90}\b(?:while|but|yet)\b[^.;]{0,90}(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)\b/i,
-  /\bgiv(?:e|es|ing)\s+(?:the\s+)?(?:(?:challenger|challenge)|C\d+)\b[^.;]{0,90}\b(?:while|but|yet)\b[^.;]{0,90}(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)\b/i,
-  /\bas\s+(?:(?:the\s+)?(?:defender|defense)|D\d+)\s+(?:argues?|reads?|claims?|contends?)\b[^.;]{0,150}\b(?:while|but|yet)\b[^.;]{0,180}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b/i,
-  /\bas\s+(?:(?:the\s+)?(?:challenger|challenge)|C\d+)\s+(?:argues?|reads?|claims?|contends?)\b[^.;]{0,150}\b(?:while|but|yet)\b[^.;]{0,180}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b/i,
-  /\bD\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)\b[^.;]{0,160}\bwhile\s+C\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)\b/i,
-  /\bC\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)\b[^.;]{0,160}\bwhile\s+D\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)\b/i,
+/**
+ * Wave AM Stage 2 (`#13`/`#28` + Operator Item 5): Single 1:1 synchronized table of barred
+ * `[L4]` restatement / both-readings phrases. EVERY prompt list (`BARRED_L4_PHRASES_TEXT`)
+ * and EVERY validator check (`L4_BAR_RESTATEMENT_RES`) derives directly from this exact array
+ * so prompts and code match both ways. Scoped strictly to `[L4]` (never scans `OPEN:` under `#25`).
+ */
+export const BARRED_L4_PHRASE_ENTRIES: ReadonlyArray<{ label: string; pattern: RegExp }> = [
+  {
+    label: '"does not establish/defeat/refute a break/chain/premise/claim/reading/verdict/standing" / "does not break/overturn/compel" / "neither ... nor ... establish" / "does not make ... contradict/necessary/incompatible"',
+    pattern: /\b(?:do(?:es)?\s+not|did\s+not|cannot|can't)\s+(?:by\s+itself\s+|itself\s+)?(?:establish(?:es|ed|ing)?\s+(?:[a-z0-9'-]+\s+){0,4}(?:break|broken|chain|failure|failures|premise|premises|claim|claims|reading|readings|position|positions|conclusion|conclusions|verdict|result|concession|concessions|collapse|standing|defense|challenge|defender|challenger|override|refutation)|(?:defeat|refute)\s+(?:[a-z0-9'-]+\s+){0,3}(?:break|broken|chain|failure|failures|premise|premises|claim|claims|reading|readings|position|positions|conclusion|conclusions|verdict|result|standing|defense|challenge|defender|challenger)|break|overturn|compel|make\b[^.;]{1,80}\b(?:contradict|necessary|incompatible))\b|\bneither\b[^.;]{1,90}\bnor\b[^.;]{1,90}\bestablish(?:es|ed|ing)?\b/i,
+  },
+  {
+    label: '"without establishing/showing/proving/requiring"',
+    pattern: /\bwithout\s+(?:[^.;,]{0,60}\bor\s+)?(?:establishing|showing(?:\s+that)?|proving(?:\s+that)?|requiring)\b/i,
+  },
+  {
+    label: '"leaves room for / leaves it/the point/this open/disputed/unsettled"',
+    pattern: /\bleav(?:e|es|ing)\s+(?:room\s+for|(?:it|the\s+point|this)\s+(?:disputed|open|unsettled))\b/i,
+  },
+  {
+    label: '"fits both / accommodates both / accounts for both / both readings remain possible/open/compatible / both affirm / both ... while differing"',
+    pattern: /\b(?:fits?\s+both|both\s+(?:[a-z-]+\s+){0,3}(?:can\s+)?(?:still\s+)?fit(?:s)?|both\s+(?:still\s+)?affirm(?:s)?|both\s+(?:(?:links?|sides?|chains?|claims?|readings?|positions?|accounts?|parties?|views?)\s+)?(?:(?:can|may|could)\s+(?:still\s+)?|to\s+)affirm(?:s)?|both\s+(?:links?|sides?|chains?|claims?|readings?|positions?)\s+(?:still\s+)?affirm(?:s)?|accommodat(?:e|es|ed|ing)\s+(?:both\b|[^.;]{1,95}\bas\s+well\s+as\b)|account(?:s|ed|ing)?\s+for\s+both\s+(?:readings?|sides?|links?|claims?|accounts?|views?|positions?|constructions?|interpretations?)|both\s+(?:readings?|sides?|views?|positions?|accounts?|interpretations?|links?|constructions?)\s+(?:remain|stay|are|stand)\s+(?:possible|open|viable|compatible|supported|available|tenable|unsettled|disputed)|both\s+(?:(?:sides?|links?|chains?|claims?|readings?|accounts?|views?|positions?)\s+)?(?:put|hold|accept|share|agree|retain|allow|support|keep|adopt|acknowledge)\b[^.;]{1,120}\bwhile\s+(?:differing|disagreeing|disputing|contesting|dividing))\b/i,
+  },
+  {
+    label: '"neither reading is excluded / not excluded by / excludes/fixes/rules out/settles/decides/establishes/proves/compels/eliminates neither / to the exclusion of the other / viable or plausible alternative rather than exclusion / rather than excluding"',
+    pattern: /\b(?:neither\s+(?:reading|side|link|claim|chain|account|view|position|interpretation|construction)\s+(?:is|are|can\s+be)\s+(?:excluded|ruled\s+out|refuted|broken|defeated)|not\s+excluded\s+by\s+(?:the\s+)?(?:[a-z0-9'-]+\s+){0,3}(?:rows?|verses?|passages?|texts?|witnesses?|evidence|record)|(?:fix(?:es)?|exclud(?:e|es)|rul(?:e|es)\s+out|settl(?:e|es)|decid(?:e|es)|establish(?:es)?|prov(?:e|es)|compel(?:s)?|eliminat(?:e|es))\s+neither|to\s+the\s+exclusion\s+of\s+the\s+other|(?:substantial|viable|plausible)\s+alternative\s+rather\s+than\s+(?:a\s+)?(?:demonstrated|proven|textual)\s+exclusion|rather\s+than\s+(?:excluding\b|(?:a\s+)?(?:demonstrated|proven|textual)\s+exclusion|a\s+(?:reading|claim|view|position|distinction|construction|account)\b[^.;]{0,60}\bexcludes?\b))\b/i,
+  },
+  {
+    label: '"can stand alongside / alongside competing readings / weighs one reading alongside another"',
+    pattern: /\b(?:(?:can|may|could|still)\s+stand\s+alongside|alongside\s+(?:the\s+)?(?:competing|rival|opposing)\s+(?:readings?|accounts?|claims?|views?|positions?|interpretations?)|weigh(?:s|ing)?\s+(?:[a-z0-9'-]+\s+){0,4}(?:D\d+|C\d+|(?:the\s+)?defender(?:'s)?|(?:the\s+)?challenger(?:'s)?|(?:the\s+)?defense(?:'s)?|(?:the\s+)?challenge(?:'s)?|one\s+(?:side(?:'s)?|reading|position|view|account|claim)|both\s+sides?(?:'s)?|a\s+competing|rival)\b[^.;]{0,60}(?:\b(?:reading|appeal|position|claim|view|account|interpretation|distinction|case|argument|limb)s?\b[^.;]{0,45})?\balongside\s+(?:another\b|(?:[a-z0-9'-]+\s+){0,4}(?:D\d+|C\d+|(?:the\s+)?defender(?:'s)?|(?:the\s+)?challenger(?:'s)?|(?:the\s+)?defense(?:'s)?|(?:the\s+)?challenge(?:'s)?|(?:the\s+)?other\s+side(?:'s)?|competing|rival)\b[^.;]{0,60}\b(?:reading|appeal|position|claim|view|account|interpretation|distinction|case|argument|limb)s?))\b/i,
+  },
+  {
+    label: '"remains/stays disputed/unsettled/unresolved/contested/undetermined"',
+    pattern: /\b(?:remains?|stays?)\s+(?:disputed|unsettled|unresolved|contested|undetermined)\b/i,
+  },
+  {
+    label: '"can be read as X or as/compatible with Y" / symmetric two-side "fits/supports one side while fitting the other" or "D<n> locates/reads/treats/frames/distinguishes ... while C<m> ..."',
+    pattern: /\b(?:(?:can|may|could)\s+be\s+read\s+(?:either\s+)?as\b[^.;]{1,160}\bor\b[^.;]{1,160}\b(?:as\b|compatible\s+with)|(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying))\s+(?:(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\b[^.;]{1,90}\b(?:and|while|yet|but)\s+(?:(?:they|it|both)\s+)?(?:(?:also|still|equally)\s+)?(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying))\s+(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\b|(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\b[^.;]{1,90}\b(?:and|while|yet|but)\s+(?:(?:they|it|both)\s+)?(?:(?:also|still|equally)\s+)?(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying))\s+(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\b|one\s+(?:side|reading|position|account|claim|chain|view|party)(?:'s)?\b[^.;]{1,90}\b(?:and|while|yet|but)\s+(?:(?:they|it|both)\s+)?(?:(?:also|still|equally)\s+)?(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying))\s+(?:the\s+)?other(?:\s+(?:side|reading|position|account|claim|chain|view|party))?(?:'s)?\b)|fit(?:s|ting)?\s+(?:(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\b[^.;,]{1,90}\band\s+(?:also\s+)?(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\s+(?:[a-z'-]+\s+){0,2}(?:reading|account|distinction|claim|chain|position|view|limb|case|interpretation)(?!\s+[^.;]{0,60}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|rests?\s+on|depends?\s+on)\b)(?:\s+(?:of|between|about|on|for)\b|[.,;]|$)|(?:the\s+)?(?:challenger(?:'s)?|challenge(?:'s)?)\b[^.;,]{1,90}\band\s+(?:also\s+)?(?:the\s+)?(?:defender(?:'s)?|defense(?:'s)?)\s+(?:[a-z'-]+\s+){0,2}(?:reading|account|distinction|claim|chain|position|view|limb|case|interpretation)(?!\s+[^.;]{0,60}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|rests?\s+on|depends?\s+on)\b)(?:\s+(?:of|between|about|on|for)\b|[.,;]|$))|(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b[^.;]{0,150}\b(?:while|but|yet|as\s+well\s+as)\b[^.;]{0,180}\b(?:(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)|(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b(?![^.;]{0,80}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|carries\s+nothing)\b)[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)))|(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b[^.;]{0,150}\b(?:while|but|yet|as\s+well\s+as)\b[^.;]{0,180}\b(?:(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)|let(?:s)?)\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)|(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b(?![^.;]{0,80}\b(?:omits?|fails?|breaks?|lacks?|drops?|adds?|ignores?|contradicts?|misses?|cannot|can't|does\s+not|do\s+not|is\s+not|has\s+no|carries\s+nothing)\b)[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?|carr(?:y|ies|ying)))|fit(?:s|ting)?\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b[^.;]{0,120}\bas\s+well\s+as\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)|fit(?:s|ting)?\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b[^.;]{0,120}\bas\s+well\s+as\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)|giv(?:e|es|ing)\s+(?:the\s+)?(?:(?:defender|defense)|D\d+)\b[^.;]{0,90}\b(?:while|but|yet)\b[^.;]{0,90}(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)\b[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)|giv(?:e|es|ing)\s+(?:the\s+)?(?:(?:challenger|challenge)|C\d+)\b[^.;]{0,90}\b(?:while|but|yet)\b[^.;]{0,90}(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)\b[^.;]{0,90}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)|as\s+(?:(?:the\s+)?(?:defender|defense)|D\d+)\s+(?:argues?|reads?|claims?|contends?)\b[^.;]{0,150}\b(?:while|but|yet)\b[^.;]{0,180}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)\s+(?:the\s+)?(?:(?:challenger|challenge)(?:'s)?|C\d+(?:'s)?)|as\s+(?:(?:the\s+)?(?:challenger|challenge)|C\d+)\s+(?:argues?|reads?|claims?|contends?)\b[^.;]{0,150}\b(?:while|but|yet)\b[^.;]{0,180}\b(?:fit(?:s|ting)?|support(?:s|ing)?|ground(?:s|ing)?)\s+(?:the\s+)?(?:(?:defender|defense)(?:'s)?|D\d+(?:'s)?)|D\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)\b[^.;]{0,160}\bwhile\s+C\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)|C\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?)\b[^.;]{0,160}\bwhile\s+D\d+\s+(?:locates?|reads?|treats?|takes?|frames?|places?|distinguishes?))\b/i,
+  },
+  {
+    label: '"survives the burden / shows no conflict / none of ... follows / does not follow / cannot stand because / withdraws or rests on ... rather than ... / no single verse states / text nowhere narrates / no witness\'s own words state"',
+    pattern: /\b(?:survives?\s+(?:the\s+)?(?:(?:challenger(?:'s)?|defender(?:'s)?|defense(?:'s)?|challenge(?:'s)?|chain-breaking|proof|evidentiary|unbroken-chain)\s+){0,3}burden|shows?\s+no\s+(?:textual\s+)?(?:conflict|contradiction|exclusion|break)|none\s+of\s+[^.;]{1,40}\s+follows?|does\s+not\s+follow|do\s+not\s+follow|cannot\s+stand\s+because|(?:withdraws?|removes?|abandons?|drops?|surrenders?)\b[^.;]{1,75}\brather\s+than\s+(?:putting|the\s+footing|breaking|overturning|excluding|defeating|removing|surrendering|leaving)|(?:draws?\s+on|rests?\s+on|stands?\s+on)\b[^.;]{1,85}\brather\s+than\s+on\s+(?:the\s+)?(?:conceded|withdrawn|dropped|abandoned|surrendered)|no\s+(?:single\s+)?verse\s+states|the\s+text\s+nowhere\s+narrates|no\s+witness'?s?\s+own\s+words\s+state)\b/i,
+  },
+  {
+    label: 'standalone grade-only tails ("so RESULT/KEYSTONE/WHICH HOLDS ...")',
+    pattern: /\b(?:so|therefore|thus|hence)\b\s+(?:(?:KEYSTONE\s+D\d+\s+(?:STANDS|BROKEN)|RESULT\s+(?:is\s+)?(?:DEFENDER\s+WINS|CHALLENGER\s+WINS|UNDERDETERMINED)|WHICH\s+HOLDS\s+(?:is\s+)?(?:DEFENDER|CHALLENGER))(?:\s+and\s+)?){1,3}\.?$/i,
+  },
 ];
+
+export const BARRED_L4_PHRASES_TEXT: string =
+  'Barred [L4] restatement phrases (code-checked): ' +
+  BARRED_L4_PHRASE_ENTRIES.map(e => e.label).join('; ') +
+  '.';
+
+export const L4_BAR_RESTATEMENT_RES: readonly RegExp[] = BARRED_L4_PHRASE_ENTRIES.map(e => e.pattern);
 
 // Wave AE v3 (`WALL-15548` Item 1, Follow the Precepts Ch. 2, 100% topic-neutral):
 // Generic English function + debate-meta stopwords excluded from two-lower-layer content matching.
@@ -2566,7 +2585,11 @@ function l4IsContentToken(tok: string): boolean {
 
 function l4ExtractQuotes(seg: string): string[] {
   const s = String(seg || '');
-  return [...s.matchAll(/["\u201c]([^"\u201c\u201d]{2,}?)["\u201d]/g)].map(m => m[1].trim());
+  return [
+    ...s.matchAll(
+      /["\u201c]([^"\u201c\u201d]{2,}?)["\u201d]|(?<![A-Za-z])['\u2018](?!s\b|S\b|\s)((?:[^'\u2018\u2019\n]|['\u2019](?=[A-Za-z])){2,}?)['\u2019](?![A-Za-z])/g,
+    ),
+  ].map(m => (m[1] || m[2] || '').trim());
 }
 
 function l4NormQuoteChars(s: string): string {
@@ -3151,7 +3174,7 @@ export function checkL3VerseCap(
     return {
       ok: false,
       count,
-      reason: `[L3] exceeds ${L3_MAX_VERSES}-verse maximum (${count} verses); keep only the strongest <= ${L3_MAX_VERSES} supporting verses`,
+      reason: `[L3] has ${count} verses. ${L3_MAX_VERSES_RULE}`,
     };
   }
   return { ok: true, count, reason: '' };
@@ -3169,22 +3192,29 @@ export function checkSubstantiveL4Inference(
   exhibitedVerseCount = 2,
   layers?: FourLayerWhy | null,
 ): { ok: boolean; reason: string } {
-  const s = String(l4Text || '')
+  let s = String(l4Text || '')
     .replace(/[\u2018\u2019\u201b\u2032]/g, "'")
     .replace(/[\u201c\u201d\u201f\u2033]/g, '"')
     .replace(/\s+/g, ' ')
     .trim();
+  // Wave AM (`4A`): strip one outer matching quote pair wrapping the entire `[L4]` sentence
+  // before inline-quote stripping runs so quoted `[L4]` inferences are never wiped to 0 tokens.
+  if (s.length >= 2 && s.startsWith('"') && s.endsWith('"') && !s.slice(1, -1).includes('"')) {
+    s = s.slice(1, -1).trim();
+  } else if (s.length >= 2 && s.startsWith("'") && s.endsWith("'") && !s.slice(1, -1).includes("'")) {
+    s = s.slice(1, -1).trim();
+  }
   const words = s.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
-  if (words < 6) {
-    return { ok: false, reason: '[L4] absent or under 6 words' };
+  if (words < 1) {
+    return { ok: false, reason: '[L4] absent' };
   }
   let evalS = s;
   const hasBarRestatement = L4_BAR_RESTATEMENT_RES.some(re => re.test(s));
   if (hasBarRestatement) {
-    // Wave AH (`v0.44.0`): strip ONLY a trailing concluding bar-restatement sentence/clause
-    // (plus any trailing witness-answered note), and accept ONLY when the remaining preceding
-    // `[L4]` text has 0 bar-restatement hits, >= 6 words, >= 4 substantive non-meta content words,
-    // AND >= 2 shown lower layers via `checkL4TwoLayerFooting`. Single-clause restatements
+    // Wave AH (`v0.44.0`) + Wave AM Option A (`#3461`): strip ONLY a trailing concluding
+    // bar-restatement sentence/clause (plus any trailing witness-answered note), and accept ONLY
+    // when the remaining preceding `[L4]` text has 0 bar-restatement hits, >= 1 word, >= 3
+    // substantive non-meta content words, AND >= 2 shown lower layers via `checkL4TwoLayerFooting`.
     // (`sol 84156`), leading/mid-line bar restatements (`chatgpt 84167`/`84172`), and short or
     // single-layer prefixes continue to fail strictly.
     let salvagedPrefix: string | null = null;
@@ -3205,7 +3235,7 @@ export function checkSubstantiveL4Inference(
           const prefix = sents.slice(0, end).join(' ').trim();
           const prefixHasBar = L4_BAR_RESTATEMENT_RES.some(re => re.test(prefix));
           const prefixWordCount = prefix.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
-          if (!prefixHasBar && prefixWordCount >= 6) {
+          if (!prefixHasBar && prefixWordCount >= 1) {
             // Wave AH v2 (`DEF-WAH-2`): strip quoted spans alongside verse refs/book names BEFORE
             // counting non-quote explanatory tokens so zero-inference quote shells cannot bypass.
             const prefixNoRefs = prefix
@@ -3337,7 +3367,7 @@ export function checkSubstantiveL4Inference(
   if (lenMeasured.length > L4_MAX_CHARS) {
     return {
       ok: false,
-      reason: `[L4] exceeds ${L4_MAX_CHARS}-character maximum (${lenMeasured.length} chars); tighten to one crisp sentence <= ${L4_MAX_CHARS} chars`,
+      reason: `[L4] is ${lenMeasured.length} chars. ${L4_MAX_CHARS_RULE}`,
     };
   }
   return { ok: true, reason: '' };
@@ -3399,17 +3429,23 @@ export function isSubstantiveJudgeRewriteLine(line: string): boolean {
   return false;
 }
 
-function extractLayL4Text(line: string): string {
+export function extractLayL4Text(line: string): string {
   const s = String(line || '');
+  // Wave AM (`R2`): unify with `extractLineL4Spans` so `extractLayL4Text`, `parseFourLayerWhy`,
+  // and `K-L4LEN` measure the exact same `[L4]` span and length on every line.
+  const unifiedSpans = extractLineL4Spans(s);
+  if (unifiedSpans.length > 0) {
+    return unifiedSpans[0].measured;
+  }
   const dec = s.match(/--\s*DECIDES\s*\[L4\]\s*:\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\s*\||$)/i);
-  if (dec) return dec[1].replace(/^["'\u201c\s]+|["'\u201d\s]+$/g, '').trim();
+  if (dec) return stripL4TrailingMetaForLength(dec[1].replace(/^["'\u201c\s]+|["'\u201d\s]+$/g, '').trim());
   const parsed = parseFourLayerWhy(s);
-  if (parsed.l4) return parsed.l4.replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim();
+  if (parsed.l4) return stripL4TrailingMetaForLength(parsed.l4.replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim());
   const re = /[\[(]L4[\])]\s*([\s\S]*?)(?:\s*--\s*(?:FROM|MEETS|WHY\s+IT\s+FAILS)\s*:|\s*\||$)/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(s)) !== null) {
     if (isInlineProseL4Mention(s.slice(0, m.index), s.slice(m.index + 4))) continue;
-    const val = m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim();
+    const val = stripL4TrailingMetaForLength(m[1].replace(/^[:\-\s"'\u201c]+|["'\u201d\s]+$/g, '').trim());
     if (val) return val;
   }
   return '';
@@ -3572,7 +3608,7 @@ function layRun6(line: string, txt: string): string | null {
   String(line || '')
     .replace(/\\+"/g, '"')
     .replace(LAY_QR_RE, m => {
-      qs.push(m.slice(1, -1));
+      if (m.length >= 10) qs.push(m.slice(1, -1));
       return m;
     });
   for (const q of qs) {

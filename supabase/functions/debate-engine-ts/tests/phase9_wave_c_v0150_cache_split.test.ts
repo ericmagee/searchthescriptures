@@ -192,11 +192,10 @@ test('Wave C Fix B2: buildJudgeContradictionRequests matches Close Enforcer 2msg
     c1.messages[1].content.startsWith('POST-PANEL JUDGE-CONTRADICTION CHECK OVERRIDE'),
     'copy 1 final user turn must begin with explicit override header',
   );
-  assert.ok(c1.messages[1].content.includes('SCOPE OVERRIDE') && c1.messages[1].content.includes('BOTH sides'));
+  assert.ok(c1.messages[1].content.includes('Check both sides') && c1.messages[1].content.includes('supersedes'));
   assert.ok(
-    c1.messages[1].content.includes('ANSWER-SET OVERRIDE') &&
-      c1.messages[1].content.includes('ONLY CONFIRMED or NOT A CONTRADICTION') &&
-      c1.messages[1].content.includes('Do NOT output REVERSED READING'),
+    c1.messages[1].content.includes('Answer only CONFIRMED or NOT A CONTRADICTION') &&
+      c1.messages[1].content.includes('do not output REVERSED READING'),
   );
 
   // Copy 2 (Grok, Wave H /v1/responses 4msg): short system + shared user/assistant prefix byte-identical to Def & Chal Close Enforcer
@@ -217,7 +216,7 @@ test('Wave C Fix B2: buildJudgeContradictionRequests matches Close Enforcer 2msg
     c2.messages[3].content.startsWith('POST-PANEL JUDGE-CONTRADICTION CHECK OVERRIDE'),
     'copy 2 final user turn must begin with explicit override header',
   );
-  assert.ok(c2.messages[3].content.includes('SCOPE OVERRIDE') && c2.messages[3].content.includes('ANSWER-SET OVERRIDE'));
+  assert.ok(c2.messages[3].content.includes('Check both sides') && c2.messages[3].content.includes('Answer only CONFIRMED or NOT A CONTRADICTION'));
   assert.equal(def4.length, 4);
   assert.equal(chal4.length, 4);
 });

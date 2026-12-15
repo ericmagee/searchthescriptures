@@ -145,9 +145,9 @@ test('WU-1: panel_prompts.ts carries exact 3-point narrowing rule (LOAD-BEARING 
 
   // Standing-level symmetric narrowed-limb qualifier
   const standExpectedDef =
-    "A limb the link round narrows counts in its narrowed form only when the kept limb by itself still carries the side's stated position (see CONCEDED LINKS below).";
+    "A limb the Link Examination narrows counts in its narrowed form only when the kept limb by itself still carries the side's stated position (see CONCEDED LINKS below).";
   const standExpectedChal =
-    "A limb the link round narrows counts in its narrowed form only when the kept limb by itself still carries the side's stated position (see CHALLENGER CONCEDED LINKS below).";
+    "A limb the Link Examination narrows counts in its narrowed form only when the kept limb by itself still carries the side's stated position (see CHALLENGER CONCEDED LINKS below).";
   assert.ok(defStand.includes(standExpectedDef), 'DEFENSE STANDING must carry narrowed-limb qualifier');
   assert.ok(chalStand.includes(standExpectedChal), 'CHALLENGE STANDING must carry symmetric narrowed-limb qualifier');
 

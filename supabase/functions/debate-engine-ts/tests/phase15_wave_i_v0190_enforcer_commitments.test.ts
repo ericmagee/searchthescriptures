@@ -253,10 +253,10 @@ test('WI-1: Judge Enforcer carries exact verbatim operator mantra block at char 
   ]) {
     assert.equal(txt.startsWith(EXACT_ENFORCER_MANTRA_BLOCK + '\n\n'), true, `${name} must start with exact verbatim operator mantra block (Operator Option 1, 15:51 CST)`);
   }
+  // Wave AM Stage 2 (`#30` Operator 16:49 CST ruling): PANEL_METHOD_TOP carries operator mantra on judge surfaces.
+  assert.ok(PANEL_METHOD_TOP.startsWith(EXACT_ENFORCER_MANTRA_BLOCK + '\n\n'), 'PANEL_METHOD_TOP must start with exact verbatim operator mantra (#30)');
   for (const [name, txt] of [
-    ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
     ['PANEL_JUDGE_SYS_BASE', PANEL_JUDGE_SYS_BASE],
-    ['panelMsgs', panelMsgs.map(m => m.content).join('\n')],
     ['sbPrompt', sbPrompt],
     ['gatePrompt', gatePrompt],
   ]) {
@@ -316,10 +316,10 @@ test('WI-2: JUDGE_ENFORCER_RULES, REREAD_HEAD, and buildSendBackUserPrompt carry
   // Section 1B & 1C: REREAD_HEAD and buildSendBackUserPrompt
   assert.ok(REREAD_HEAD.includes('merely relabels an imported outside assumption, unquoted time boundary, or narrow-passage dismissal as [L4]'));
   const sb = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-COL', flagged_line: 'D3 vs C3: DEFENDER LINK BROKEN', reason: '(right: UNDERDETERMINED) sample', four_layer_ok: true }]);
-  assert.ok(sb.includes('proving textual exclusion across all four layers ([L1]+[L2]+[L3]+[L4])'));
+  assert.ok(sb.includes("An adverse grade (LINK BROKEN, FORCED, MISSES, UNEXHIBITED) must show the verse words that exclude the other side's reading, for either side."));
   assert.ok(sb.includes('merely relabeling an imported assumption, unquoted time boundary, or narrow-passage dismissal as [L4] does not cure the violation.'));
-  assert.ok(sb.includes('SENDBACK: S<n> || KEEP || <one sentence quoting the words that decide it>'));
-  assert.ok(sb.includes('SENDBACK: S<n> || CHANGE TO: <your corrected line> || <one sentence quoting the words that decide it>'));
+  assert.ok(sb.includes('SENDBACK: S<n> || KEEP || [L1] <one Book Ch:V>'));
+  assert.ok(sb.includes('SENDBACK: S<n> || CHANGE TO: <your corrected line> || [L1] <one Book Ch:V>'));
 
   // Rulings 382/383 neutrality & typography across new/edited prompt surfaces
   const DOCTRINAL_NEUT_RX = /\b(?:DG-(?!61\b)\d+|drift_guards|kb_sights|kb_conclusions|Lo-ammi|Hellenistai|Biological Father)\b/i;
@@ -384,9 +384,9 @@ test('WI-3: Symmetric Mirror Cases A (Defender-harming) & B (Challenger-harming)
     { ...p2, id: 'P2.1' },
   ];
   const enforcerReply = [
-    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "And the earth was without form, and void" | [L3] Genesis 1:1 "In the beginning God created the heaven and the earth." | [L4] "without form, and void" with "God created the heaven" defeats narrow dismissal.',
+    'ENFORCER: B1.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "And the earth was without form, and void" | [L3] Genesis 1:1 "In the beginning God created the heaven and the earth." | [L4] "without form, and void" with "God created the heaven" defeats narrow dismissal. -- OPEN: defender cites "In the beginning God created the heaven and the earth" while challenger cites "And the earth was without form, and void".',
     'ENFORCER: H1.1 -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Genesis 1:2 "And the earth was without form, and void" | [L3] Genesis 1:1 "In the beginning God created the heaven and the earth." | [L4] "without form, and void" with "God created the heaven" refutes WHICH HOLDS.',
-    'ENFORCER: B2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Exodus 1:1 "Now these are the names of the children of Israel" | [L3] Exodus 1:2 "Reuben, Simeon, Levi, and Judah" | [L4] "children of Israel" and "Reuben, Simeon, Levi" require equal Commitment 4 scrutiny.',
+    'ENFORCER: B2.1 -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Exodus 1:1 "Now these are the names of the children of Israel" | [L3] Exodus 1:2 "Reuben, Simeon, Levi, and Judah" | [L4] "children of Israel" and "Reuben, Simeon, Levi" require equal Commitment 4 scrutiny. -- OPEN: defender cites "Now these are the names of the children of Israel" while challenger cites "Reuben, Simeon, Levi, and Judah in Egypt".',
     'ENFORCER: P2.1 -- DISAGREE -- RIGHT: SPARED -- [L1] Exodus 1:1 "Now these are the names of the children of Israel" | [L3] Exodus 1:2 "Reuben, Simeon, Levi, and Judah" | [L4] "children of Israel" and "Reuben, Simeon, Levi" exhibit footing, sparing the link.',
   ].join('\n');
   const wi3Rounds = [
@@ -535,7 +535,7 @@ test('WI-4 (#2289 Catches 2 & 3): stageEnforcers forwards POINTS AT ISSUE, remov
         }
         return {
           text: [
-            `ENFORCER: ${colId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "In the beginning God created" | [L4] "the earth was without form" beside "God created" defeats narrow dismissal.`,
+            `ENFORCER: ${colId} -- DISAGREE -- RIGHT: UNDERDETERMINED -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "In the beginning God created" | [L4] "the earth was without form" beside "God created" defeats narrow dismissal. -- OPEN: defender cites "In the beginning God created the heaven and the earth" while challenger cites "And the earth was without form, and void".`,
             `ENFORCER: ${premId} -- DISAGREE -- RIGHT: SPARED -- [L1] Genesis 1:1 "the heaven and the earth" | [L3] Genesis 1:2 "without form, and void" | [L4] "the heaven and the earth" and "without form, and void" show it exhibited.`,
             `ENFORCER: ${holdId} -- DISAGREE -- RIGHT: DOES NOT FOLLOW -- [L1] Genesis 1:2 "the earth was without form" | [L3] Genesis 1:1 "God created the heaven" | [L4] "the earth was without form" beside "God created the heaven" refutes it.`,
             `ENFORCER: ${keyId} -- DISAGREE -- RIGHT: STANDS -- [L1] Genesis 1:1 "In the beginning God created" | [L3] Genesis 1:2 "the earth was without form" | [L4] "In the beginning God created" and "the earth was without form" sustain D3.`,

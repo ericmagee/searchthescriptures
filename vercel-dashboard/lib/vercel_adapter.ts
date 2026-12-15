@@ -408,7 +408,7 @@ function createPgNetChainHook(
       console.error('[vercel-debate-api] failed to write debate_errors on chain relay failure:', e);
     }
     try {
-      const cpUrl = `${baseUrl}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}`;
+      const cpUrl = `${baseUrl}/rest/v1/debate_checkpoints?run_token=eq.${encodeURIComponent(runToken)}&status=neq.cancelled`;
       await fetchFn(cpUrl, {
         method: 'PATCH',
         headers: { ...headers, prefer: 'return=minimal' },
