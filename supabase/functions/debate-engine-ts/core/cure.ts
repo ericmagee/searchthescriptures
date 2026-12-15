@@ -1117,7 +1117,7 @@ export const L4_MAX_CHARS = 130;
 export const L4_MAX_CHARS_RULE = 'L4 field length MAX is 130 char.';
 export const L3_MAX_VERSES_RULE = '[L3] MAX 6 verses.';
 export const L4_LAYER_DEFINITION_RULE =
-  '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. Layers 1 to 3 are there only to justify Layer 4. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
+  'Layers 1 to 3 are there only to justify Layer 4. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
 
 /**
  * Strips trailing non-inference metadata footnotes from `[L4]` before measuring `L4_MAX_CHARS`

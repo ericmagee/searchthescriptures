@@ -1031,7 +1031,7 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
     '- [L1] The primary KJV scripture: ONE single KJV verse, quoted exactly with its book, chapter and verse (never stack multiple verses under [L1]).\n' +
     "- [L2] Source language: the Hebrew or Greek word(s) behind THAT single [L1] verse (with Strong's number and lexicon meaning).\n" +
     '- [L3] Supporting scripture: every further KJV verse quoted with its reference to support or contextualize [L1] (same chapter or other passages). [L3] MAX 6 verses.\n' +
-    '- [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. Layers 1 to 3 are there only to justify Layer 4. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
+    '- Layers 1 to 3 are there only to justify Layer 4. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
   const fourBulletsLegacyIntake =
     '- [L1] The primary KJV scripture: ONE single KJV verse, quoted exactly with its book, chapter and verse (never stack multiple verses under [L1]).\n' +
     "- [L2] Source language: the Hebrew or Greek word(s) behind THAT single [L1] verse (with Strong's number and lexicon meaning).\n" +
@@ -1055,7 +1055,7 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
   assert.ok(ENFORCER_FOLLOWUP_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures ([L3] MAX 6 verses.).'));
   assert.ok(JUDGE_ENFORCER_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures ([L3] MAX 6 verses.).'));
   assert.ok(JUDGE_ENFORCER_USER_ROLE_REMINDER.includes('[L1] one primary KJV scripture | [L2] Hebrew/Greek of that single [L1] verse & full gloss | [L3] supporting scriptures across the record'));
-  assert.ok(JUDGE_ENFORCER_RULES.includes('Put only ONE scripture in [L1]; place every additional supporting verse (same chapter or other passages) in [L3]. [L4] states your position/inference on [L1]'));
+  assert.ok(JUDGE_ENFORCER_RULES.includes('Put only ONE scripture in [L1]; place every additional supporting verse (same chapter or other passages) in [L3]. Layers 1 to 3 are there only to justify Layer 4. [L4] states your position/inference on [L1]'));
   assert.ok(REV50_PROVE9.includes('Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
   assert.ok(REV50_GUARDHOLD.includes('beside [L3] "Mary thy wife" (Matthew 1:20);'));
   assert.ok(REREAD_HEAD.includes('[L1] one primary verse with quoted KJV words'));

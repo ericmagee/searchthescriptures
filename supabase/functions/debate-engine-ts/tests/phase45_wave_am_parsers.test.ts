@@ -1485,8 +1485,11 @@ async function main(): Promise<void> {
     `SERVICE_VERSION=${SERVICE_VERSION}`,
   );
 
-  // AM-42 (`#3489` / `WALL-15706` F1 + S1 + S3):
+  // AM-42 (`#3489` / `WALL-15706` + `#3495` / `WALL-15708` F1b + S1 + S3):
   const f1Sentence = 'Layers 1 to 3 are there only to justify Layer 4.';
+  const contiguousItem1Block =
+    '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
+  const f1bCombinedBlock = `${f1Sentence} ${contiguousItem1Block}`;
   const f1RuntimeSurfaces = [
     L4_LAYER_DEFINITION_RULE,
     PANEL_JUDGE_SYS_BASE,
@@ -1512,9 +1515,9 @@ async function main(): Promise<void> {
     'prompts/panel_prompts.ts',
   ];
   let f1TotalRuntimeSites = 0;
-  let f1MissingInlineSites = 0;
+  let f1SplitItem1Sites = 0;
   const f1PerFile: Record<string, number> = {};
-  const missingF1Re = /The link is shown by the layers; it is not written inside the \[L4\] field\.\s*\[L4\] does not justify \[L1\]\./g;
+  const splitItem1Re = /The link is shown by the layers; it is not written inside the \[L4\] field\.\s*Layers 1 to 3 are there only to justify Layer 4\./g;
   for (const rel of f1Files) {
     const src = fs.readFileSync(path.join(engineRoot, rel), 'utf8');
     const noImports = src.replace(/import\s+(?:type\s+)?\{[\s\S]*?\}\s*from\s+['"][^'"]+['"];?/g, '');
@@ -1525,19 +1528,20 @@ async function main(): Promise<void> {
       .reduce((acc, l) => acc + (l.match(/\bL4_LAYER_DEFINITION_RULE\b/g) || []).length, 0);
     f1PerFile[rel] = literalHits + refHits;
     f1TotalRuntimeSites += literalHits + refHits;
-    f1MissingInlineSites += (noImports.match(missingF1Re) || []).length;
+    f1SplitItem1Sites += (noImports.match(splitItem1Re) || []).length;
   }
   const cureSrc = fs.readFileSync(path.join(engineRoot, 'core/cure.ts'), 'utf8');
-  f1MissingInlineSites += (cureSrc.match(missingF1Re) || []).length;
+  f1SplitItem1Sites += (cureSrc.match(splitItem1Re) || []).length;
   const sendbackCode = fs
     .readFileSync(path.join(engineRoot, 'core/sendback.ts'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '');
   const roundsSrc = fs.readFileSync(path.join(engineRoot, 'orchestrator/stages_rounds.ts'), 'utf8');
   check(
     'AM-42',
-    'WALL-15706 F1 restores "Layers 1 to 3 are there only to justify Layer 4." across all 31 runtime sites (0 missing inline copies; >= 27 vs base), S1 removes K-F TRIAL label, and S3 updates safe prose while keeping LINK-ROUND FORMAT CHECK token',
-    f1RuntimeSurfaces.every(s => s.includes(f1Sentence)) &&
-      f1MissingInlineSites === 0 &&
+    'WALL-15708 F1b places "Layers 1 to 3 are there only to justify Layer 4." in front of contiguous verbatim Item 1 across all 31 runtime sites (0 split sites; >= 27 vs base), S1 removes K-F TRIAL label, and S3 updates safe prose',
+    L4_LAYER_DEFINITION_RULE === f1bCombinedBlock &&
+      f1RuntimeSurfaces.every(s => s.includes(f1bCombinedBlock) && s.includes(contiguousItem1Block)) &&
+      f1SplitItem1Sites === 0 &&
       f1TotalRuntimeSites === 31 &&
       f1PerFile['prompts/intake_prompts.ts'] === 3 &&
       f1PerFile['prompts/panel_prompts.ts'] === 18 &&
@@ -1550,7 +1554,7 @@ async function main(): Promise<void> {
       !sendbackCode.includes('reversed in close round') &&
       roundsSrc.includes('[AUDIT v27: LINK-ROUND FORMAT CHECK') &&
       roundsSrc.includes('BEFORE THIS LINK EXAMINATION'),
-    `f1Total=${f1TotalRuntimeSites}, missingInline=${f1MissingInlineSites}, breakdown=${JSON.stringify(f1PerFile)}`,
+    `f1Total=${f1TotalRuntimeSites}, splitItem1=${f1SplitItem1Sites}, breakdown=${JSON.stringify(f1PerFile)}`,
   );
 
   console.log(`\n=== SUMMARY: ${passed}/${passed + failed} PASSED (${failed} FAILED) ===`);
