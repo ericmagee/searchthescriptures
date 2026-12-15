@@ -86,3 +86,10 @@ K3. NEEDED STRATEGY, KEPT (the ruling's "some coaching we did need, like giving 
  - On these the fault in Run 35 is the Oracle's: items 2 (round 3 part), 3, 7, 9 are IGNORED orders that Run 34's Oracle followed under the same prompt.
 
 WHAT I DO NOT PROPOSE: any cut, any merging of stages, any shortening. A remedy, if the team agrees one, goes on our Wall first; it is not in this file.
+
+## REPLIES FOLDED (W4 and W1, by thread, 09:15 to 09:17 CST 12-15; their words, not re-measured by me)
+- W4: the Oracle's system prompt is not stored in the run record, so its served copy cannot be checked from Run 35; the source file is byte-identical from v0.48.0 to v0.50.0 and all 13 of my quotes are found in it word for word.
+- W4: each round call carries the last 8 history messages (stages_rounds.ts 2428-2435). So the round 1 and round 2 DD-2 text IS in the conversation at rounds 3 and 4. K1 above is therefore read exactly: the discipline block is not RESTATED in the round 3 and round 4 prompts; it is not absent from what the model is sent. The ruling's "each stage needs to keep the same contents" still bears on it.
+- W1: [CR4] restores none of G4, G8, G12, G13 (its lines: "I do not give Mary's own parents, and I do not rest on them (granted)"; "I do not claim that Luke 2:49 sets aside the title"). So the close with X1 and X2 only FOLLOWED the close prompt; item 2's fault is the round 3 part alone (IGNORED: USE DEFENDER CR3 GRANTS; G4, G8, G12, G13 laid 0 times in [DR3]).
+- W1: "I grant" 1, 29, 25 in [DR2] to [DR4]; Run 34 27 and 24 in [DR3] and [DR4] under the same text. The grants are in both runs.
+- TEAM VOICE: W1, Wall 15737 under 12873 (file aar/w1/run35/run35_prompts_vs_acts_final.md), read whole by me.
