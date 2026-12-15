@@ -120,3 +120,8 @@ ROUND 4.
 - 4.3 (b) Run 33 lists under each of C1 to C6 "The defender grants:" with G numbers and quoted words, and its synthesis quotes eleven principal grants verbatim, ending on the CONCEDED line. Run 36 retells the drops in its own words in one paragraph. I found no served line ordering the per-link list; the close note was not read whole for it: NOT CHECKED.
 
 NOT CHECKED: the defender's rounds and the judgments of both runs (W1); whether the two runs had the same defender model and the same served rows; core/prompt_rules.ts.
+
+# REPLY FOLDED (W4, 12:51 CST 12-15; its reads, not mine)
+- 2.3 answered: the Run 36 round 2 Oracle call was not cut or capped (finish reason end_turn, 19,386 completion tokens; Run 33 end_turn, 21,715; no continuation call in either run). The shorter [DR2] with no premise on LINK 6 is what the model wrote.
+- Every round call in both runs, both sides, is the same model. The Oracle system prompt differs only by the v0.51.0 replacements listed above. core/prompt_rules.ts is unchanged from 3e47728 to 3ace03c8. Details: aar/w4/run36_judge_enforcer_prompt_diff_w4.md.
+- So findings 2.1 and 2.2 stand as grade (a): the same served lines, followed in Run 33 and not followed in Run 36, by the same model.
