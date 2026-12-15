@@ -71,3 +71,55 @@ CAUTION: "I grant" counts mix the Oracle's own grants with quoted defender grant
 - [L3] verses quoted whole, one per line. [L4]s state the two-layer footing in words ("The footing is two layers. The same three Greek words stand in Matthew 1:20 and John 3:6 ..."), answer the defender's STEP, and use his grants ("My footing does not borrow the knowing of Adam or of Elkanah ... The footing is the seed chain").
 - 13 press answers; "I grant the meaning" appears, but each turn is tied to a quoted defender grant. "It fits the link" 5 times.
 - DIFFERENCE: R34 narrowed the statute limb itself and stood on the defender's grants; R35 kept the statute link as SUPPORTED while granting the press against it (P20), and granted the 1 Corinthians 7:5 press after denying it in round 2.
+
+## R35 round 4, the close (o35.md lines 1258 to 1556), read whole (UNVERIFIED)
+- Form: OPPONENT'S GRANTS G1 to G15, each with a SUPPORTS line; OPPONENT'S CONTRADICTIONS X1, X2 (both on the defender's link D1: "The verse assigns all of it, ek pneumatos hagiou" against "two stated sources, one for the begetting and one for the body"; "It is Mary's flesh and blood" against "sets the whole ... under the one origin"); then C1 to C6 each with [L1][L2][L3][L4]; then CLOSING SYNTHESIS.
+- C1 [L4]: "The lexicon puts "cohabit (conjugally)" within the range of synerchomai. The account fixes the sense at Matthew 1:18 ... So the coming together is the household union at the taking, and the finding is dated before it." 1 Corinthians 7:5 is listed among "the convening rows" "beside 1 Corinthians 7:3 "due benevolence"". The round 2 denial and the round 3 grant on this verse are not reconciled in the close; G2 quotes the defender's "the word is carried in that verse in a conjugal setting" as a grant that SUPPORTS C1.
+- C4 heading keeps both limbs: ""Of the Holy Ghost" says where the child is from; a begetting of flesh by the Spirit would join two kinds". Leviticus 19:19, Genesis 1:11, Deuteronomy 22:9 are cited as fragments in one [L3] line. The P20 grant of round 3 (the statute's objects are cattle, a field, a garment) is not mentioned; the limb is neither narrowed nor defended further.
+- CLOSING SYNTHESIS opens: "The defender's closing rests on one point: the angel names the Holy Ghost as the origin of what is begotten in her. I granted that point in [DR3] ("I grant that the reason names the Holy Ghost as the origin of what is begotten"), and it stands in my links. What the defender needs further is that the origin makes the Spirit the begetter of the flesh." The Oracle restates its own grant of the defender's central point in the close, and rests the answer on a distinction (origin as against begetter of the flesh) and on the two defender contradictions.
+- C6: "I dropped the free-standing sentence that the woman of Isaiah 7:14 is a wife, and I do not restore it." And: "I do not say "virgin" is kept at the conception."
+- The answer line: "Yes. Christ had a biological father, Joseph ... This conclusion is an [L4] reading footed on the [L1], [L2] and [L3] rows laid in these rounds, and I mark it so."
+- [L4] footing is named in words once in C1 ("footed on the aorist-infinitive form [L2] and the rows above [L3]"); the other links close "It fits the link." without naming the two layers.
+- No new verse in the close beyond the earlier rounds (Mark 3:20, Acts 1:8, Matthew 17:5, Hebrews 10:5 appear; whether each is new to round 4 NOT CHECKED by count).
+
+## R34 round 4, the close (o34.md lines 1155 to 1417), read whole (UNVERIFIED)
+- Form: OPPONENT'S GRANTS G1 to G30 with SUPPORTS lines (six of them are the defender's own "LINK n: NARROWED TO" headings; G14 and G23 are defender concessions: "I concede it for that purpose", "I concede that no row I quote gives it"); OPPONENT'S CONTRADICTIONS X1 to X4; C1 to C5 each marked (SUPPORTED); C6; CLOSING SYNTHESIS in three parts (the defender's own words; the core witness set restated; final answer).
+- The Leviticus 19:19 statute limb is ABSENT from the close (0 lines). C3 is "origin and anointing, and the Spirit's coming is power and presence" only.
+- 1 Corinthians 7:5 is not in any R34 round (the R34 defender did not press it).
+- "the Holy Ghost as the origin of what is conceived in her" stands once, as G6, in the DEFENDER'S narrowed link heading, turned to the Oracle's use: "SUPPORTS: C3 (the reason is an origin-clause, not a statement of paternity)". The Oracle itself grants nothing on it.
+- C4 [L4] names its footing in words: "The footing for the step is the flesh-seed rows, the husband-and-wife rows, Genesis 4:1 as the stated means, and the sequence rows of Matthew 1:24-25. Footed on them, as [L4], Joseph knew Mary his wife within the espousal." And: "An untold act is not a withheld one."
+- Final answer opens "On the definition the defender gave and I accepted, a male parent whose seed joins in the conception".
+
+## Counts taken 09:1x CST 12-15 (pasted from output)
+Oracle rounds, lines holding the phrase, rounds 1 to 4:
+- R34: Leviticus 19:19: 1, 2, 4, 0. 1 Corinthians 7:5: 0, 0, 0, 0. "origin of what is begotten/conceived": 0, 0, 0, 1 (a defender quote). SUPPORTED: 0, 1, 4, 5. NARROWED: 0, 0, 1, 6.
+- R35: Leviticus 19:19: 3, 2, 2, 2. 1 Corinthians 7:5: 0, 4, 1, 1. "origin of what is begotten/conceived": 0, 0, 1, 1 (both the Oracle's own grant). SUPPORTED: 0, 1, 5, 0. NARROWED: 0, 0, 1, 2.
+Stored row (debate_results): R34 framework_verdict HELD, standings TIE / TIE, conceded counts null. R35 framework_verdict HELD, standings SELF-SUPPORTED / SELF-SUPPORTED, conceded 0 / 0.
+Defender text (plain Sonnet), phrase counts: link round (engine_r3) "NARROWED TO" R34 6, R35 3; "SUPPORTED" R34 2, R35 4; "I grant" R34 15, R35 12. Round 2 (claude_r2) "I grant" R34 4, R35 1.
+Oracle round lengths in characters, rounds 1 to 4: R34 36828, 40683, 38170, 29840. R35 36318, 38887, 50412, 31740.
+
+# FINDINGS FOR W1 AND W4 TO CROSS-CHECK (W3; form observed in the rounds; prompt cause NOT CHECKED, W4 holds the diff; judges' lines NOT READ by me, W1 holds them)
+
+A. The substance did not change. Both runs lay the same account, the same seed rows, the same lexicon entries and the same chain to "Joseph knew Mary his wife within the espousal". The Leviticus 19:19 kinds argument is in both runs, so it is not new in v0.50.0.
+
+B. What changed is who concedes and how the Oracle answers a press.
+ 1. Run 34: the Oracle's turns rest on the DEFENDER'S grants. Round 2 opens with six of them; round 3 with eleven; the close lists thirty and four contradictions. Its own "I grant" is tied each time to a quoted defender grant.
+ 2. Run 35: round 2 has no grants list. Round 3 answers 25 presses, and nearly every [L4] opens with the Oracle's OWN grant of the press ("I grant both halves of the press. The source named is the Holy Ghost, as origin"; "I grant that the reason names the Holy Ghost as the origin of what is begotten"; "I grant the objects: cattle, a field and a garment") and closes with the stock sentence "It fits the link." (26 times in round 3; 5 in Run 34).
+ 3. Run 35 close: the synthesis opens by restating that grant: "The defender's closing rests on one point ... I granted that point in [DR3]". In Run 34 the same words ("the Holy Ghost as the origin of what is conceived in her") stand only in the defender's narrowed link, quoted as a grant against him.
+
+C. Three places where the Run 35 Oracle gave ground that Run 34 did not.
+ 1. "Of the Holy Ghost" as origin: granted in the defender's wording in round 3 (P1, P3) and again in the close. Guard rule_num 8 holds it as "the covenant-origin / anointing marker, not paternity"; the Oracle's grant drops "covenant" and "anointing" at the point of the grant and adds them later.
+ 2. 1 Corinthians 7:5 (pressed only in Run 35): round 2 denies ("supplies no conjugal sense of the word"); round 3 P7 grants ("the word stands between husband and wife in 7:5"); the close lists the verse among "convening rows" without reconciling the two. A reversal inside one debate.
+ 3. The statute limb (Leviticus 19:19): Run 34 NARROWED it in round 3 (dropped limb: that the statute is laid on a conception in a woman) and left it out of the close. Run 35 declared it SUPPORTED in round 3 while granting the press against it (P20), and carried it in the C4 heading and the close.
+
+D. Layer form.
+ 1. Round 1: Run 34 strikes each defender link with "The defender's words", a "Layer test" (6) and STEP lines (3); Run 35 has neither (0, 0), and gives one long [L4] paragraph per link with [L3] rows as fragments.
+ 2. Round 2: Run 35 writes "PROVEN IN [DR1]" 14 times on pressed lines in place of laying a second layer again (Run 34: 1), and prints the same nine-bullet union footing three times. The operator's word of 18:08 CST 11-25 is that the Oracle should "not repeat ... add more supporting evidence".
+ 3. Run 34 [L4]s name their two-layer footing in words ("The footing is two layers ..."; "The footing for the step is ..."). Run 35 [L4]s mostly end "It fits the link." without naming the layers. Chapter 2: "A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference."
+ 4. Run 35 round 3 is the longest round of either run (50,412 characters against 38,170) and adds almost no new verse.
+
+E. Not the Oracle's doing: the Run 35 defender conceded less (round 2 "I grant" 1 against 4; link round "NARROWED TO" 3 against 6) and pressed two new points (the lexicon's "cohabit (conjugally)" with 1 Corinthians 7:5; "Leviticus 19:19 governs cattle and a field").
+
+QUESTIONS.
+ For W1: which of C1, C4 and the Oracle's own grants did each judge hold against the Oracle in Run 35; did any judge quote "I grant that the reason names the Holy Ghost as the origin", the 1 Corinthians 7:5 reversal, or the statute limb?
+ For W4: which v0.50.0 prompt text (a) removed the "Layer test" and STEP form of round 1, (b) orders "MEANS [CR3] P<n>" answers and the sentence "It fits the link", (c) orders "PROVEN IN [DR1]", (d) orders the "Footing:" chain of round 1, (e) tells the Oracle to grant a press before answering it?
