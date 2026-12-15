@@ -1598,8 +1598,18 @@ export function runDeterministicCureAudit(
     }
   }
 
-  // K-LXX (TRIAL): Septuagint / LXX referenced anywhere in judgment reasoning
-  if (/\b(?:Septuagint|LXX)\b/i.test(judgeText) && !/\b(?:not\s+evidence|not\s+footing|barred|refuse|disregard)\b/i.test(judgeText)) {
+  // K-LXX (TRIAL, Wave AO `BUG-R35-4`, Run 35 `chatgpt 1475` `88271` + `#3597`/`#3598` `AO-CODE-1`):
+  // Check EVERY line mentioning Septuagint/LXX individually (NEVER gate on whole-judgment refusal
+  // words AND require an explicit LXX/Septuagint target for bare verbs `exclude`/`refuse`/`reject`
+  // so `"The Septuagint rendering parthenos excludes a married woman."` STILL fires `K-LXX` while
+  // negative declarations like `"No cited served-label error or Septuagint footing is reported."`
+  // and explicit LXX refusals clear cleanly).
+  const LXX_REFUSAL_RE =
+    /\b(?:not\s+evidence|not\s+footing|not\s+admissible|inadmissible|barred|disregard(?:ed|s|ing)?|struck|no\s+weight|zero\s+weight|carries\s+no\s+weight|without\s+(?:relying\s+on\s+|citing\s+|using\s+)?(?:the\s+)?(?:Septuagint|LXX)|neither\s+side\s+(?:cites|cited|uses|used|relies|relied\s+on|appeals|appealed\s+to)\s+(?:the\s+)?(?:Septuagint|LXX)|(?:refus(?:e|ed|es|ing)|exclud(?:e|ed|es|ing)|reject(?:ed|s|ing)?)\s+(?:the\s+)?(?:Septuagint|LXX|it|that\s+(?:bridge|footing|claim|translation))|(?:Septuagint|LXX)\b[^.\n;]{0,30}\b(?:is|are|was|were)\s+(?:excluded|rejected|refused|barred|struck|disregarded|inadmissible))\b/i;
+  const LXX_NEG_DECL_RE =
+    /\b(?:no\b[^.\n;,]{0,60}\b(?:Septuagint|LXX)\b[^.\n;,]{0,60}\b(?:reported|cited|used|found|present|relied|offered|advanced|footing|bridge|claim|error|issue|reading|carries|support|weight|grounds?|authority)|(?:Septuagint|LXX)\b[^.\n;,]{0,30}\b(?:is|are|was|were)\s+not\s+(?:reported|cited|used|found|present|relied|offered|admissible|evidence|footing)|(?:0|zero)\s+(?:Septuagint|LXX)\b)/i;
+  const lxxLines = lines.filter(l => /\b(?:Septuagint|LXX)\b/i.test(l));
+  if (lxxLines.some(l => !LXX_REFUSAL_RE.test(l) && !LXX_NEG_DECL_RE.test(l))) {
     pushItem('K-LXX', {
       side: 'JUDGE',
       link: 'LXX',

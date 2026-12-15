@@ -1810,6 +1810,52 @@ export function isSameGradeEnforcerDisagree(
     return { suppress: false, norm_judge: nj, norm_right: nr, reason: null };
   }
 
+  // Wave AO (`BUG-R35-2`, Run 35 enforcer rows `88275`, `88276`, `88446` + `#3598` `AO-CODE-2`):
+  // suppress same-grade `E-PREM DISAGREE -- RIGHT: SPARED` when the judge's `CONCEDED LINKS: 0`
+  // (or single-premise `SPARED` line) already graded `0` conceded / all `SPARED`, while letting
+  // genuine grade-changing AND mixed multi-premise overrides (`0 -> CONCEDED/UNEXHIBITED/VOID`,
+  // `N>0 -> SPARED`, `PREMISE 1 SPARED, PREMISE 2 CONCEDED`) pass through cleanly.
+  if (r === 'E-PREM') {
+    const normPrem = (v: string): string | null => {
+      if (!v) return null;
+      const zeroCountStripped = v
+        .replace(/\b(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*0\b/gi, ' SPARED ')
+        .replace(/(?<!\d)0\s+CONCEDED\b/gi, ' SPARED ')
+        .replace(/\b(?:NOT|NO|NONE)\s+CONCEDED\b/gi, ' SPARED ');
+      const hasSpared =
+        /\b(?:ALL\s+)?SPARED\b/.test(zeroCountStripped) && !/\bNOT\s+SPARED\b/.test(zeroCountStripped);
+      const hasAdverse = /\b(?:UNEXHIBITED|CONCEDED|VOID)\b/.test(zeroCountStripped);
+      if (hasSpared && hasAdverse) return null;
+      if (hasSpared || /^0$/.test(v)) return 'SPARED';
+      if (/\bUNEXHIBITED\b/.test(zeroCountStripped)) return 'UNEXHIBITED';
+      if (/\bCONCEDED\b/.test(zeroCountStripped)) return 'CONCEDED';
+      if (/\bVOID\b/.test(zeroCountStripped)) return 'VOID';
+      return null;
+    };
+    const nr = normPrem(rawRight);
+    let nj = normPrem(explicitGrade);
+    if (!nj) {
+      const countM = cleanLine.match(/^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*(\d+)\b/i);
+      if (countM) {
+        if (Number(countM[1]) === 0) nj = 'SPARED';
+      } else {
+        const singleM = cleanLine.match(
+          /^(?:(?:DEFENDER|CHALLENGER)\s+)?(?:PREMISE|LINK)\s*\d+[^:\n-]*?(?::|--|\u2014|\u2013)\s*(SPARED|CONCEDED|UNEXHIBITED|VOID)\b/i,
+        );
+        if (singleM) nj = normPrem(singleM[1].toUpperCase());
+      }
+    }
+    if (nj && nr && nj === nr) {
+      return {
+        suppress: true,
+        norm_judge: nj,
+        norm_right: nr,
+        reason: `ENFORCER HELD (same-grade E-PREM: judge already graded ${nj}, not sent back)`,
+      };
+    }
+    return { suppress: false, norm_judge: nj, norm_right: nr, reason: null };
+  }
+
   return { suppress: false, norm_judge: explicitGrade || null, norm_right: rawRight, reason: null };
 }
 

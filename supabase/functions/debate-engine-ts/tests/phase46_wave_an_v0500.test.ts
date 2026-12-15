@@ -88,7 +88,13 @@ async function main() {
   // ---------------------------------------------------------------------------
   // AN-1: Version bump
   // ---------------------------------------------------------------------------
-  check('AN-1', 'SERVICE_VERSION bumped to 0.50.0', SERVICE_VERSION === '0.50.0', `SERVICE_VERSION=${SERVICE_VERSION}`);
+  const [anMaj, anMin] = SERVICE_VERSION.split('.').map(Number);
+  check(
+    'AN-1',
+    'SERVICE_VERSION is >= 0.50.0 (Wave AN+)',
+    anMaj > 0 || (anMaj === 0 && anMin >= 50),
+    `SERVICE_VERSION=${SERVICE_VERSION}`,
+  );
 
   // ---------------------------------------------------------------------------
   // AN-2: Approved Prompt Spot 1 (`CURE_RULE_GENERAL` + `buildPanelCureUserPrompt`)

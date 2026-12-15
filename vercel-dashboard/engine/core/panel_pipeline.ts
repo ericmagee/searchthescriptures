@@ -803,9 +803,16 @@ export function runCureEvaluate(
     const p = normRetPair(String(g.link || g.pair || ''));
     if (!p) continue;
     if (g.status === 'CURED') {
-      // Wave AN v4 (`WALL-15725 T2`): honor canonical `<RULE> (<pair>): RETRACTED ...` items
-      // that `evaluateCureReplySubstance` actually accepted as CURED via retraction.
-      if (/\bretract/i.test(String(g.why || ''))) {
+      // Wave AN v4 (`WALL-15725 T2`) + Wave AO (`BUG-R35-1`, Run 35 `qwen4max 88236`):
+      // honor canonical `<RULE> (<pair>): RETRACTED ...` items accepted as CURED via retraction,
+      // EXCEPT when the judge's cure line is a grounded substantive `CHANGE TO` rewrite carrying
+      // `[L1]`/`GROUND:` whose prose merely mentions `RETRACTED` (e.g. `OPEN: ... FORCED line is RETRACTED`).
+      const respStr = String(g.response_line || '');
+      const isGroundedChangeRewrite =
+        /\b(?:CHANGE(?:\s+TO)?|REGRADE)\s*(?:--|\u2014|\u2013|:)/i.test(respStr) &&
+        /\bGROUND\s*:/i.test(respStr) &&
+        /\[L1\]/i.test(respStr);
+      if (/\bretract/i.test(String(g.why || '')) && !isGroundedChangeRewrite) {
         retractedPairs.add(p);
       }
     } else {
@@ -844,6 +851,13 @@ export function runCureEvaluate(
     for (const blk of extractMultilineCureBlocks(reply)) {
       if (!blk.body || NEG_RETRACT_RE.test(blk.body)) continue;
       if (!/\bRETRACT(?:ED)?\b/i.test(blk.body)) continue;
+      if (
+        /\b(?:CHANGE(?:\s+TO)?|REGRADE)\s*(?:--|\u2014|\u2013|:)/i.test(blk.body) &&
+        /\bGROUND\s*:/i.test(blk.body) &&
+        /\[L1\]/i.test(blk.body)
+      ) {
+        continue;
+      }
       const hdrPair = normRetPair(blk.header);
       if (hdrPair && canRetractPair(hdrPair)) {
         retractedPairs.add(hdrPair);
@@ -855,6 +869,19 @@ export function runCureEvaluate(
     const pointRx = new RegExp(`^(${pairPat}[^\\n]*--\\s*POINT:\\s*P\\d+[^\\n]*)$`, 'im');
     const pointLine = updatedRaw.match(pointRx);
     if (pointLine) {
+      const origPointLine = String(outcome.raw_text || '').match(pointRx);
+      const alreadyRewrittenGrounded = Boolean(
+        origPointLine &&
+          origPointLine[1] !== pointLine[1] &&
+          /:\s*(?:UNDERDETERMINED|STANDS|WITHDRAWN)\b/i.test(pointLine[1]) &&
+          /\bGROUND\s*:/i.test(pointLine[1]) &&
+          /\[L1\]/i.test(pointLine[1]) &&
+          !/retracted\s+(?:in\s+the|during)\s+cure/i.test(pointLine[1]),
+      );
+      if (alreadyRewrittenGrounded) {
+        syncNotes.push(`Grounded cure rewrite preserved for ${targetPair} (synthetic retraction stub skipped)`);
+        continue;
+      }
       const syn = buildSyntheticRetractionLine(pointLine[1], targetPair, 'UNDERDETERMINED', {
         reason: 'retracted during cure',
       });

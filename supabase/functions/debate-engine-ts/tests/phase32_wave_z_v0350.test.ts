@@ -496,7 +496,7 @@ test('WZ-6 (WALL-15443 K2/K3/K4): Oracle Challenger C1..C3 carry full D1..Dn cov
   assert.ok(c3O.includes('no LINK block is ruled IMPOSED'));
   assert.ok(c3O.includes('Never grant that an unproven competing carrier (such as an unproven maternal line) stands beside the named line.'));
   assert.ok(c3O.includes('father-naming rows, flesh-seed/loins rows, and contextual rows'));
-  assert.ok(c3O.includes('USE DEFENDER CR3 GRANTS INSIDE DR3 LINK BLOCKS.'));
+  assert.ok(c3O.includes('DEFENDER CR3 GRANTS AND DROPPED LIMBS (MANDATORY IN DR3).'));
   assert.ok(c3O.includes('PRESS THE DEFENDER\'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION.'));
   assert.ok(c3O.includes('EXHAUST UNLAID SERVED ROWS PER OPEN PRESS.'));
   assert.ok(!/\bthe\s+(?:same\s+)?the\b/i.test(ORACLE_CHAL_C2_COACHING) && !/\bthe\s+(?:same\s+)?the\b/i.test(ORACLE_CHAL_C3_COACHING), '0 doubled articles in Wave Z C2/C3 coaching');

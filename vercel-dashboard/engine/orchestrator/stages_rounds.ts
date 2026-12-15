@@ -4531,12 +4531,17 @@ export function auditSynthesisChecksSK(
       .trim();
   const defLow = normSynthQuote(defRaw);
   const chalLow = normSynthQuote(chalRaw);
-  // Wave P (`BUG-TS13-4` `S-J` ellipsis extension) + Wave Q (`BUG-TS14-3` leading `[CR/DR]` quote tag strip):
-  // - Strip a leading inline round tag inside synthesis quotes (`"[DR2] the found child..."`, Run 14 `SYN L76/80`)
-  //   so `normSynthQuote` does not flatten `[DR2]` to `dr2 ` and miss the speaker's own round text.
-  // - Support Unicode `...` / `\u2026` splits inside synthesis quotes (`SYN L36`).
+  // Wave P (`BUG-TS13-4` `S-J` ellipsis extension) + Wave Q (`BUG-TS14-3` leading `[CR/DR]` quote tag strip)
+  // + Wave AO (`BUG-R35-5`, Run 35 `S-J` `"... The line to David runs by"`):
+  // - Strip leading/trailing ellipses (`...` / `\u2026`) and leading inline round tags (`[DR2]`)
+  //   before `normSynthQuote` matching so leading-ellipsis excerpts match verbatim round text
+  //   while internal-ellipsis splices still require both halves in forward order within 1,500 chars.
   const stripLeadingQuoteRoundTag = (q: string): string =>
-    String(q || '').replace(/^\s*\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]\s*/i, '');
+    String(q || '')
+      .replace(/^\s*(?:\u2026|\.{3}|\.\s+\.\s+\.)\s*/, '')
+      .replace(/^\s*\[\s*(?:CR|DR)\s*[1-4]\b[^\]]*\]\s*/i, '')
+      .replace(/^\s*(?:\u2026|\.{3}|\.\s+\.\s+\.)\s*/, '')
+      .replace(/\s*(?:\u2026|\.{3}|\.\s+\.\s+\.)\s*$/, '');
   const synthQuoteInCorpus = (qRaw: string, corpusLow: string): boolean => {
     const qClean = stripLeadingQuoteRoundTag(qRaw);
     const ql = normSynthQuote(qClean).slice(0, 48).replace(/[.,;:!?]+$/g, '').trim();
@@ -4869,6 +4874,20 @@ export function auditSynthesisChecksSK(
  * corpus text), then runs deterministic `auditMemberSynthesisLeaks` + `AUDIT v28` / `S-A..S-K`
  * post-synthesis checks (followed by `GROUNDING` KJV verification and `GPT-6.2 Sol` `E-SYN`).
  */
+/**
+ * Wave AO (`BUG-R35-5`, Run 35 DeepSeek Flash `26` em / `7` en dashes in `dr.synthesis`):
+ * normalizes raw Unicode em dashes (`U+2014`) and en dashes (`U+2013`) in Member Synthesis
+ * output to clean ASCII `--` / `-` (`0` em/en dashes) while preserving verse/tag ranges
+ * (`[CR1]-[CR4]`, `1:18-25`, `1-6`).
+ */
+export function sanitizeSynthesisDashes(text: unknown): string {
+  return String(text || '')
+    .replace(/[ \t]*\u2014[ \t]*/g, ' -- ')
+    .replace(/([A-Za-z0-9\]])\u2013([A-Za-z0-9\[])/g, '$1-$2')
+    .replace(/[ \t]*\u2013[ \t]*/g, ' -- ')
+    .replace(/[ \t]+(\r?\n)/g, '$1');
+}
+
 export async function stageSynthesis(
   cp: DebateCheckpoint,
   transports: OrchestratorTransports,
@@ -4909,15 +4928,17 @@ export async function stageSynthesis(
     ],
   });
 
+  const synthText = sanitizeSynthesisDashes(res.text);
+
   // Deterministic post-synthesis leak audit + AUDIT v28 / S-A..S-K checks (corpus-free)
-  const memberLeaks = auditMemberSynthesisLeaks(res.text);
+  const memberLeaks = auditMemberSynthesisLeaks(synthText);
   const leakNotes = memberLeaks.length
     ? [
         `[AUDIT: MEMBER SYNTHESIS LEAK -- synthesis leaked internal corpus/lab label(s): ${memberLeaks.join('; ')}]`,
       ]
     : [];
   const skAudit = auditSynthesisChecksSK(
-    res.text,
+    synthText,
     cp.rounds,
     null,
     c4p,
@@ -4943,7 +4964,7 @@ export async function stageSynthesis(
 
   return {
     ...cp,
-    synthesis: res.text,
+    synthesis: synthText,
     enforcer_state: {
       ...prevEnfState,
       review_notes: [...prevEnfState.review_notes, ...synthChecks],
@@ -7352,7 +7373,7 @@ const E_SYN_RULES =
   'AGREE with RIGHT: TRUE when that side\'s own sentences in the record actually give that ground; ' +
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
   'FOUR-LAYER REQUIREMENT: BOTH AGREE and DISAGREE MUST ground their reasoning in the four layers drawn ONLY from the quoted debate record (no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim ([L3] MAX 6 verses.; separate multiple [L3] verses with ;) | Layers 1 to 3 are there only to justify Layer 4. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char. ' +
+  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim ([L3] MAX 6 verses.; separate multiple [L3] verses with ;) | Layers 1 to 3 are there only to justify Layer 4. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char. Verify every verse-bound quote stands verbatim in the verse named, explaining why the grade follows (never bare bar-restating prose or bare-word verdict jumps). ' +
   'A tension between two texts is not harmonized; it is held. ' +
   'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a grounded four-layer statement -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
   'Reply with exactly one line per answer id:\n' +
@@ -7360,7 +7381,7 @@ const E_SYN_RULES =
 
 const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX =
   '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED, REVERSED READING, and NOT A CONTRADICTION line MUST carry all four layers in its trailing reason (drawn ONLY from the quoted debate record, no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim ([L3] MAX 6 verses.; separate multiple [L3] verses with ;) | Layers 1 to 3 are there only to justify Layer 4. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char. ' +
+  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim ([L3] MAX 6 verses.; separate multiple [L3] verses with ;) | Layers 1 to 3 are there only to justify Layer 4. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char. Verify every verse-bound quote stands verbatim in the verse named, explaining why the contradiction holds or fails (never bare bar-restating prose or bare-word verdict jumps). ' +
   'A tension between two texts is not harmonized; it is held.';
 
 async function buildPrePanelKjvMap(

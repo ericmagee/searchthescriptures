@@ -1033,7 +1033,8 @@ test('WX-10 (BUG-TS20-9..11): side-swap Oracle Challenger csys/C1..C4/DR4 audit 
   const c4Oracle = buildRoundUserPrompt({ ...commonPromptArgs, roundKey: 'C4', isOracle: true });
   assert.ok(c1Oracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()), 'Oracle Challenger C1 must carry Challenger-framed DD discipline');
   assert.ok(c2Oracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()) && c2Oracle.includes(ORACLE_CHAL_R2_NEW_SUPPORT_NOTE.trim()));
-  assert.ok(!c3Oracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()) && c3Oracle.includes(ORACLE_CHAL_R3_NEW_SUPPORT_NOTE.trim()));
+  // Wave AO (`A1`): REV50_CHAL_DD_DISCIPLINE is now attached at C3 and C4 alongside Challenger-Oracle coaching notes.
+  assert.ok(c3Oracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()) && c3Oracle.includes(ORACLE_CHAL_R3_NEW_SUPPORT_NOTE.trim()));
   assert.ok(c4Oracle.includes(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.trim()));
   for (const [label, txt] of [['C1', c1Oracle], ['C2', c2Oracle], ['C3', c3Oracle], ['C4', c4Oracle]] as const) {
     assert.ok(!txt.includes('DEFENSE DISCIPLINE'), `${label} Oracle Challenger must NOT contain "DEFENSE DISCIPLINE"`);

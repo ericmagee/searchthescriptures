@@ -331,7 +331,7 @@ const ASSUME_CHECK_PROMPT =
   L4_LAYER_DEFINITION_RULE +
   ' ' +
   BARRED_L4_PHRASES_TEXT +
-  ' A tension between two texts is not harmonized; it is held.\nRead only the words given to you. Bring no doctrine, no training knowledge and no verse that side did not quote. The side\'s own sentences are not scripture; only quoted verse words count.\nReply with one line per fact and nothing else:\n' +
+  ' ([L4]: never merely restating the evidentiary bar.) A tension between two texts is not harmonized; it is held.\nRead only the words given to you. Bring no doctrine, no training knowledge and no verse that side did not quote. The side\'s own sentences are not scripture; only quoted verse words count.\nReply with one line per fact and nothing else:\n' +
   `ASSUME-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- FACT <k> "<the fact>" -- STATED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong's) when at issue> | [L3] <Book Ch:V; ${L3_MAX_VERSES_RULE}> "<verse words>" | [L4] <${L4_MAX_CHARS_RULE}>\n` +
   `ASSUME-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- FACT <k> "<the fact>" -- NOT STATED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong's) when at issue> | [L3] <Book Ch:V; ${L3_MAX_VERSES_RULE}> "<verse words>" | [L4] <${L4_MAX_CHARS_RULE}>\n` +
   `ASSUME-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- FACT <k> "<the fact>" -- INFERRED ACT -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong's) when at issue> | [L3] <Book Ch:V; ${L3_MAX_VERSES_RULE}> "<verse words>" | [L4] <${L4_MAX_CHARS_RULE}>`;
@@ -550,7 +550,7 @@ export function runAssumeCheckBuild(input: AssumeCheckBuildInput): AssumeCheckBu
         L4_LAYER_DEFINITION_RULE +
         ' ' +
         BARRED_L4_PHRASES_TEXT +
-        ' A tension between two texts is not harmonized; it is held.\nPRESS-CHECK reply, one line per press:\n' +
+        ' ([L4]: never restating the evidentiary bar.) A tension between two texts is not harmonized; it is held.\nPRESS-CHECK reply, one line per press:\n' +
         `PRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- FOOTED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong's) when at issue> | [L3] <Book Ch:V; ${L3_MAX_VERSES_RULE}> "<verse words>" | [L4] <${L4_MAX_CHARS_RULE}>\n` +
         `PRESS-CHECK: <DEFENDER|CHALLENGER> PREMISE <n> -- <reference> -- NOT FOOTED -- FACT "<the fact no quoted verse states>" -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong's) when at issue> | [L3] <Book Ch:V; ${L3_MAX_VERSES_RULE}> "<verse words>" | [L4] <${L4_MAX_CHARS_RULE}>\n\nReply with the ASSUME-CHECK lines first, then the PRESS-CHECK lines, and nothing else.`;
       user =

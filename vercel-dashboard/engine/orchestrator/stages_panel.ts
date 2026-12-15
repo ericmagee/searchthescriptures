@@ -1702,7 +1702,9 @@ export function isDeterministicLengthCureRule(rule: unknown): boolean {
  */
 export function isDeterministicTallyRule(rule: unknown, detectorNote?: unknown): boolean {
   const r = String(rule || '').trim().toUpperCase();
-  if (r === 'K-G6' || r === 'K-G7' || r === 'K-G8' || r === 'K-CNT' || r === 'E-TALLY') return true;
+  // Wave AO (`BUG-R35-3`, closing `BUG-R34-6` residual on Run 35 `qwen4max 88213..88215`):
+  // include direct `K-TALLY` alongside `K-G6`/`K-G7`/`K-G8`/`K-CNT`/`E-TALLY`.
+  if (r === 'K-G6' || r === 'K-G7' || r === 'K-G8' || r === 'K-CNT' || r === 'K-TALLY' || r === 'E-TALLY') return true;
   if (r === 'E-RECHK') {
     const note = String(detectorNote || '');
     if (
@@ -3439,12 +3441,12 @@ export async function runErgoOversightGate(
     'A tension between two texts is not harmonized; it is held. ' +
     `${BARRED_L4_PHRASES_TEXT} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings".\n` +
     'For EACH item, verify ALL THREE checks:\n' +
-    '1. Does the Primary Enforcer [L4] step stand on at least two lower layers shown on the line strictly from the DEBATE ROUNDS record without importing any unstated scope or reading?\n' +
+    '1. Does the Primary Enforcer [L4] step stand on at least two lower layers shown on the line, each linked to the inference, strictly from the DEBATE ROUNDS record without importing any unstated scope or reading?\n' +
     '2. Does the Primary Enforcer override respect tensions honestly (A tension between two texts is not harmonized; it is held.) with zero outside training defaults or self-contradiction?\n' +
     `3. Do the Primary Enforcer layers satisfy ${L3_MAX_VERSES_RULE} and ${L4_MAX_CHARS_RULE}\n\n` +
     'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
-    `- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong's) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE}>\n` +
-    `- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong's) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE}>\n\n` +
+    `- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong's) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE} Never boilerplate like "limits hold"; state what [L1]-[L3] establish from the record.>\n` +
+    `- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong's) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE} State why the primary override fails.>\n\n` +
     itemsText;
 
   const messages = injectEnforcerPostureTurns(
@@ -3553,7 +3555,7 @@ export async function runErgoOversightGate(
       'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
       `${L4_LAYER_DEFINITION_RULE} ${L3_MAX_VERSES_RULE} ${BARRED_L4_PHRASES_TEXT} ` +
       (hasBoilerplateTarget
-        ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings"), either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
+        ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
         : 'Keep your own APPROVE/VETO decision unchanged; ') +
       `Fix ONLY the validator error(s) listed below ([L1] one KJV verse quoted verbatim | [L2] Hebrew/Greek & Strong's when at issue | ${L3_MAX_VERSES_RULE} | ${L4_MAX_CHARS_RULE}) and reply with ONE OVERSIGHT: <id> -- APPROVE|VETO -- ... line per listed ID:\n\n` +
       retryLines;
@@ -3812,7 +3814,7 @@ export async function groundSendBackCandidatesWithEnforcer(
     `${L4_LAYER_DEFINITION_RULE} ${L3_MAX_VERSES_RULE} ` +
     'A scope or a reading that the record does not state is not an inference. ' +
     'A tension between two texts is not harmonized; it is held. ' +
-    `${BARRED_L4_PHRASES_TEXT}\n` +
+    `${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.)\n` +
     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
     `- To send this line back (four layers from the record back sending it back): ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong's) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE}>\n` +
     `- Not to send this line back (four layers from the record do NOT back sending it back): ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong's) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V; ${L3_MAX_VERSES_RULE}> "<exact KJV words>" | [L4] <${L4_MAX_CHARS_RULE}>\n\n` +
@@ -7683,7 +7685,7 @@ export async function stageJudgeContradiction(
   const JCC_FOUR_LAYER_APPENDIX =
     '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
     `[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong's) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (${L3_MAX_VERSES_RULE}) | ${L4_LAYER_DEFINITION_RULE} ` +
-    `${BARRED_L4_PHRASES_TEXT} A tension between two texts is not harmonized; it is held.`;
+    `${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.) A tension between two texts is not harmonized; it is held.`;
   const buildJccCopyMessages = (copySpec: (typeof build.copies)[number], targetSeat: ModelSeatConfig) => {
     const withAppendix = copySpec.messages.map((m, idx) =>
       idx === copySpec.messages.length - 1 && m.role === 'user'

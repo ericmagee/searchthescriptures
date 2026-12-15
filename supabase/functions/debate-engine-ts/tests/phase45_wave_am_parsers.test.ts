@@ -1180,7 +1180,9 @@ async function main(): Promise<void> {
       PANEL_JUDGE_SYS_BASE.includes('K-R, a TRIAL check') &&
       !PANEL_JUDGE_SYS_BASE.includes('K-UNX') &&
       !PANEL_JUDGE_SYS_BASE.includes('judge_fix8') &&
-      PANEL_JUDGE_SYS_BASE.includes(L4_LAYER_DEFINITION_RULE) &&
+      PANEL_JUDGE_SYS_BASE.includes(
+        'Layers 1 to 3 are there only to justify Layer 4. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.',
+      ) &&
       concise4WordL4.ok === true &&
       emptyL4Chk.ok === false &&
       emptyL4Chk.reason === '[L4] absent' &&
@@ -1486,11 +1488,14 @@ async function main(): Promise<void> {
     `SERVICE_VERSION=${SERVICE_VERSION}`,
   );
 
-  // AM-42 (`#3489` / `WALL-15706` + `#3495` / `WALL-15708` F1b + S1 + S3):
+  // AM-42 (`#3489` / `WALL-15706` + `#3495` / `WALL-15708` F1b + S1 + S3; Wave AO `D1` places book sentence between F1 and Item 1 on L4_LAYER_DEFINITION_RULE):
   const f1Sentence = 'Layers 1 to 3 are there only to justify Layer 4.';
+  const d1BookSentence =
+    'A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference.';
   const contiguousItem1Block =
     '[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
   const f1bCombinedBlock = `${f1Sentence} ${contiguousItem1Block}`;
+  const f1bWithD1Block = `${f1Sentence} ${d1BookSentence} ${contiguousItem1Block}`;
   const f1RuntimeSurfaces = [
     L4_LAYER_DEFINITION_RULE,
     PANEL_JUDGE_SYS_BASE,
@@ -1540,8 +1545,8 @@ async function main(): Promise<void> {
   check(
     'AM-42',
     'WALL-15708 F1b places "Layers 1 to 3 are there only to justify Layer 4." in front of contiguous verbatim Item 1 across all 31 runtime sites (0 split sites; >= 27 vs base), S1 removes K-F TRIAL label, and S3 updates safe prose',
-    L4_LAYER_DEFINITION_RULE === f1bCombinedBlock &&
-      f1RuntimeSurfaces.every(s => s.includes(f1bCombinedBlock) && s.includes(contiguousItem1Block)) &&
+    L4_LAYER_DEFINITION_RULE === f1bWithD1Block &&
+      f1RuntimeSurfaces.every(s => (s.includes(f1bCombinedBlock) || s.includes(f1bWithD1Block)) && s.includes(contiguousItem1Block)) &&
       f1SplitItem1Sites === 0 &&
       f1TotalRuntimeSites === 31 &&
       f1PerFile['prompts/intake_prompts.ts'] === 3 &&

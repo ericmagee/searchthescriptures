@@ -279,7 +279,8 @@ test('WO-2: Exact Wave O gating matrix across D1..D4 and C1..C4 (isOracle true v
     assert.equal(cPlain.includes(REV50_DD_DISCIPLINE.trim()), false, `${ck} plain must not include REV50_DD_DISCIPLINE`);
     assert.equal(cPlain.includes(REV50_CHAL_DD_DISCIPLINE.trim()), false, `${ck} plain must not include REV50_CHAL_DD_DISCIPLINE`);
     assert.equal(cOracle.includes(REV50_DD_DISCIPLINE.trim()), false, `${ck} Oracle must not carry Defender-framed REV50_DD_DISCIPLINE`);
-    assert.equal(cOracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()), ck === 'C1' || ck === 'C2', `${ck} Oracle Challenger DD gating`);
+    // Wave AO (`A1`): REV50_CHAL_DD_DISCIPLINE is now attached across all Challenger Oracle rounds C1..C4 (Plain stays false).
+    assert.equal(cOracle.includes(REV50_CHAL_DD_DISCIPLINE.trim()), true, `${ck} Oracle Challenger DD gating`);
     assert.equal(cOracle.includes(ORACLE_CHAL_R2_NEW_SUPPORT_NOTE.trim()), ck === 'C2', `${ck} Oracle Chal R2 gating`);
     assert.equal(cOracle.includes(ORACLE_CHAL_R3_NEW_SUPPORT_NOTE.trim()), ck === 'C3', `${ck} Oracle Chal R3 gating`);
     assert.equal(cOracle.includes(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.trim()), ck === 'C4', `${ck} Oracle Chal R4 gating`);

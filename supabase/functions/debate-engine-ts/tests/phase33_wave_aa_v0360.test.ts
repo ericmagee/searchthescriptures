@@ -793,8 +793,8 @@ test('WAA-10 (Part B + #3016): Oracle-Challenger coaching includes N6 fix, K5, A
 
   // C3: K5 translator-claim ban + A1/A2 + CR3 withdrawals/narrowings
   assert.ok(ORACLE_CHAL_C3_COACHING.includes('COMMITMENT 12 KJV DISCIPLINE (NO TRANSLATOR OR NON-KJV SOURCE CLAIMS)'));
-  assert.ok(ORACLE_CHAL_C3_COACHING.includes('USE DEFENDER CR3 GRANTS INSIDE DR3 LINK BLOCKS.'));
-  assert.ok(ORACLE_CHAL_C3_COACHING.includes('narrows a link (NARROWED TO:), withdraws or drops a limb'));
+  assert.ok(ORACLE_CHAL_C3_COACHING.includes('DEFENDER CR3 GRANTS AND DROPPED LIMBS (MANDATORY IN DR3).'));
+  assert.ok(ORACLE_CHAL_C3_COACHING.includes('grant, narrowing (NARROWED TO:), or dropped limb'));
 
   // R4: Full contradiction/withdrawal audit + weave grants/withdrawals into C1..Cm + mandatory CLOSING SYNTHESIS (Ruling 377 compliant)
   assert.ok(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.includes('FULL CONTRADICTION & WITHDRAWAL AUDIT'));

@@ -108,6 +108,9 @@ export const REV50_DD_DISCIPLINE = "\n\n=== DEFENSE DISCIPLINE (operator-ruled 2
  */
 export const REV50_CHAL_DD_DISCIPLINE = "\n\n=== ORACLE DISCIPLINE (side-adapted for Challenger from protocol_debate_engine DD-1..DD-3) ===\n\nDD-1. SCOPE VS AMMUNITION. The debate's scope is the question and its citation CHAIN; the verse is ammunition, not the battlefield. Press interlocking chains from your served rows against the defender's links -- not isolated terms -- and answer a defender's point about an isolated term or verse by re-seating that term in its chain (context, grammar floor, cross-reference), never by adjudicating the term in isolation. A term stripped of its chain proves nothing and concedes nothing.\n\nDD-2. NO IN-ROUND CONCESSION. No concession, re-grade, or framework adjustment is ever made on the opponent's clock. A correction is answered on the chain, with book, chapter and verse; no stock phrase stands in for an answer, and a sentence that only defers a point to review is a defect, not an answer (judge_fix8 R8). All self-examination happens in cold review: full record, our ground, opponent not in the room. A challenge that concedes in-round to a context-stripped term is a discipline slip and must be flagged in review even when the verdict still lands in the Oracle's favor.\n\nDD-3. CHAIN-SCOPED FRAMING -- Isaiah 28:10 as rule of engagement. Debate topics are framed at the chain level: the framework's case is its interlocking citations -- precept upon precept, line upon line, here a little, there a little -- and as challenger you break the chain by aiming at the keystone Dn and the links it stands on -- defeating one isolated verse or term does not break the chain. Isaiah 28:10 is declared in the topic framing as the rule of engagement; it is never cited inside L3 as a witness for a conclusion -- that is citing the method as evidence, and DG-29 cuts both ways.";
 
+export const ORACLE_CHAL_PROSE_GRANT_RULE =
+  '\n\nPROSE GRANT vs FORMAL CONCESSION: Never write "I grant" or concede a verse, word sense, or context-stripped term in prose; formal LINK n: NARROWED TO: or LINK n: CONCEDED of your own link (Rounds 3-4) applies ONLY when that specific link lacks two exhibited lower layers (never to a guard-held reading).';
+
 /**
  * Wave O v2 (`debate-engine-ts v0.24.0`, Claude `WALL-15135` R1..R3 + `WALL-15142` Fix 2/N1 + AG `#2567`..`#2569`):
  * Dedicated `isOracle`-only Round 2 & Round 3 carry-forward note (does NOT re-attach `REV50_DD_DISCIPLINE`,
@@ -182,7 +185,7 @@ export const ORACLE_CHAL_C3_COACHING =
   "ANSWERS TO THE PRESSES (REQUIRED FORMAT ON ATTEMPT 1). After your LINK n: blocks, whenever the PRESSES THE DEFENDER MADE list above is non-empty, include a section titled exactly Answers to the presses and answer EVERY listed press P1..Pk in order: begin each press answer with the exact line MEANS [CR3] <id>: \"<the exact MEANS text word for word>\", followed immediately by its four layers ([L1] single pressed KJV verse, [L2] Hebrew/Greek of that [L1] verse, [L3] supporting KJV verses, [L4] footed answer meeting that exact MEANS). Directly engage the exact operative subject and result clause of every pressed verse in complete sentences rather than bypassing it.\n\n" +
   "COMMITMENT 12 KJV DISCIPLINE (NO TRANSLATOR OR NON-KJV SOURCE CLAIMS). Never attribute any KJV English word to another translation, the Septuagint, or a translators' source (for example, never claim that English \"virgin\" \"follows Greek parthenos\" or comes from another version -- Commitment 12 bars any non-KJV translation or translator-source claim as footing). Keep [L1] strictly to exact KJV words and [L2] strictly to the full served Hebrew or Greek lexicon entry behind that single [L1] verse.\n\n" +
   "POSITIVE LAID ROWS OVER BARE ABSENCE. Both when answering any genealogy, passive-verb, or silence press AND inside your own DR3 LINK blocks, NEVER rely on a bare absence or non-narration sentence alone (such as \"an untold act\", \"no verse states\", or \"not narrated\"): exhibit the positive laid witness rows (father-naming rows, flesh-seed/loins rows, and contextual rows) with their exact KJV words and layers right inside that same answer or LINK block by DR3 so those positive rows are already on the floor for DR4 and no LINK block is ruled IMPOSED. Never grant that an unproven competing carrier (such as an unproven maternal line) stands beside the named line.\n\n" +
-  "USE DEFENDER CR3 GRANTS INSIDE DR3 LINK BLOCKS. Whenever the defender's prior round (CR3) grants that a step of its answer has no row, narrows a link (NARROWED TO:), withdraws or drops a limb (\"I drop...\", \"I withdraw...\", \"I do not rest...\"), or makes any substantive grant on a contested step, quote and lay that verbatim defender grant, narrowing, or withdrawal directly inside the DR3 LINK block answering that press, pressing it against the link that answer defends (never leave a defender grant, narrowing, or withdrawal sitting unused until DR4, where new charges are barred).\n\n" +
+  "DEFENDER CR3 GRANTS AND DROPPED LIMBS (MANDATORY IN DR3). Under the link-round rule, a limb the defender drops or narrows out in [CR3] is CONCEDED whenever the defender's stated [CR1] position needs that limb (a narrowing is spared only when the kept limb by itself still carries the [CR1] position). For every [CR3] grant, narrowing (NARROWED TO:), or dropped limb (\"I drop...\", \"I withdraw...\", \"I do not rest...\", or a step granted to have no row), quote the defender's exact [CR3] words inside the [DR3] LINK block and press answer covering that link, and show from [CR1] why the defender's stated position needs that dropped limb and cannot stand on the kept limb alone (Ruling 377 bars new D-link charges in [DR4]).\n\n" +
   "PRESS THE DEFENDER'S ANSWER, NOT AN ALREADY-ANSWERED QUESTION. Once the defender has answered a served challenge question, do NOT repeat that same bare question in DR3 or DR4: instead, press the footing and exact step of the defender's answer, showing what rows that answer lacks and laying your counter-rows.\n\n" +
   "EXHAUST UNLAID SERVED ROWS PER OPEN PRESS. For every open press against your chain or contested issue, inspect every served sight and lay EVERY relevant served witness row not yet laid in DR1 through DR2 so zero bearing served rows go unlaid across DR1 through DR3 (citing verses only by KJV book, chapter, and verse with exact KJV words, never by sight number or guard label).\n\n" +
   "REPEATED-PRESS FRESHNESS. When answering a press repeated from an earlier round, lay at least one served verse not yet laid in this run that bears on that press, or state in one line that the served rows for that press are exhausted. Lay your full verse and [L2] evidence here in the link round so the close round needs no new verses.\n\n" +
@@ -390,6 +393,9 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
         ? REV50_ORACLE9.replace(
             'Carry each charge into the list of your link round. In your close, restate each one left unanswered in the GAPS LEFT OPEN form only.',
             "Carry each charge into your Round 2 UNSUPPORTED-L4 PREMISES list (where it is graded). In your Round 4 close, follow the close-round rules (OPPONENT'S GRANTS, OPPONENT'S CONTRADICTIONS, and your own links, with zero new presses or charges).",
+          ).replace(
+            'Write "It fits the link" only inside the [L4], after the layers.',
+            'State how the pressed verse agrees with your link inside [L4] after the layers; never use the stock phrase "It fits the link".',
           )
         : REV50_ORACLE9;
       const textProofText = isChalOracle
@@ -398,7 +404,19 @@ export function buildInitSystemPrompts(params: InitPromptParams): BuiltInitPromp
             'SEARCH EVERY SERVED SIGHT IN FULL FOR EVERY OFFENSIVE PRESS AND DEFENSIVE ANSWER (binding): in Rounds 1 and 2 (offensive pressing against the defender) AND in Rounds 2 through 4 (defensive answering of every press from your opponent), search every served sight and held conclusion in full from start to finish before composing, extracting every verse, original-word gloss, census count, and Layer 4 footing that presses a defender link or answers a press (never skimming, never answering from memory, and citing by KJV book, chapter, and verse only -- never by sight number or guard label).',
           )
         : REV50_TEXTPROOF;
-      const guardHoldText = gt ? (isChalOracle ? adaptOraclePromptForChallenger(REV50_GUARDHOLD) : REV50_GUARDHOLD) : '';
+      const guardHoldText = gt
+        ? isChalOracle
+          ? adaptOraclePromptForChallenger(REV50_GUARDHOLD)
+              .replace(
+                'Where you agree with a sense the opponent states, the same answer says what that sense leaves standing in your link, with its row.',
+                'Where the opponent presses a word sense or verse against your link, answer from the verse and its layers directly and state what the text establishes for your link, with its row.',
+              )
+              .replace(
+                'Write "It fits the link" only after the words that show the fit.',
+                'State the fit in your own words from the layers; never use the stock phrase "It fits the link".',
+              )
+          : REV50_GUARDHOLD
+        : '';
       const r41Text = isChalOracle ? adaptOraclePromptForChallenger(REV50_ORACLE_R41) : REV50_ORACLE_R41;
       const r22Text = isChalOracle ? adaptOraclePromptForChallenger(REV50_DEF_R22) : REV50_DEF_R22;
       const chalOracleDisciplineNote = isChalOracle
@@ -775,7 +793,11 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{CV}}', ex.cv || '')
         .replaceAll('{{PRESSES}}', ex.presses || '');
       if (input.isOracle) {
-        base += ORACLE_CHAL_C3_COACHING + ORACLE_CHAL_R3_NEW_SUPPORT_NOTE;
+        base = base.replace(
+          'No other moves are admissible -- re-seating belonged to earlier rounds; here you exhibit the footing already built or you concede.',
+          "No other moves are admissible for your own links -- re-seating belonged to earlier rounds; here you exhibit the footing already built or you concede, and inside each relevant LINK block and press answer you also press the defender's [CR3] grants, narrowings, and dropped limbs against the defender's [CR1] declared chain.",
+        );
+        base += ORACLE_CHAL_C3_COACHING + ORACLE_CHAL_R3_NEW_SUPPORT_NOTE + REV50_CHAL_DD_DISCIPLINE + ORACLE_CHAL_PROSE_GRANT_RULE;
       }
       break;
     case 'D4':
@@ -827,7 +849,7 @@ export function buildRoundUserPrompt(input: RoundPromptBuildInput): string {
         .replaceAll('{{OCB2}}', ex.ocb2 || '')
         .replaceAll('{{OWB}}', ex.owb || '');
       if (input.isOracle) {
-        base += ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE;
+        base += ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE + REV50_CHAL_DD_DISCIPLINE + ORACLE_CHAL_PROSE_GRANT_RULE;
       }
       break;
   }

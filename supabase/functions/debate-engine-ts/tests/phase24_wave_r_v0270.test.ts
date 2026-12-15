@@ -1038,8 +1038,14 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
     '- [L3] Supporting scripture: every further KJV verse quoted with its reference to support or contextualize [L1] (same chapter or other passages).\n' +
     '- [L4] Inference: a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.';
 
+  const fourBulletsWaveAoPanelMethod =
+    '- [L1] The primary KJV scripture: ONE single KJV verse, quoted exactly with its book, chapter and verse (never stack multiple verses under [L1]).\n' +
+    "- [L2] Source language: the Hebrew or Greek word(s) behind THAT single [L1] verse (with Strong's number and lexicon meaning).\n" +
+    '- [L3] Supporting scripture: every further KJV verse quoted with its reference to support or contextualize [L1] (same chapter or other passages). [L3] MAX 6 verses.\n' +
+    '- Layers 1 to 3 are there only to justify Layer 4. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
+
+  assert.ok(PANEL_METHOD_TOP.includes(fourBulletsWaveAoPanelMethod), 'PANEL_METHOD_TOP must carry exact Wave AO (D1 + Item 1) four-layer bullets');
   for (const [label, txt] of [
-    ['PANEL_METHOD_TOP', PANEL_METHOD_TOP],
     ['PANEL_POSTURE_PART2', PANEL_POSTURE_PART2],
     ['JUDGE_ENFORCER_JAGR', JUDGE_ENFORCER_JAGR],
   ] as const) {
