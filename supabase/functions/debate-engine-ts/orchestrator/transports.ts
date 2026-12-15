@@ -621,9 +621,10 @@ export function toCallCostEntry(
 }
 
 /**
- * Wave AN (`BUG-R34-5`): records a timed-out or provider-errored judge call into `call_costs`
- * (`f: 'none'`, `finish_reason: 'timeout' | 'error'`, `elapsed_ms`, `error`) so `s30` cost
- * accounting stays transparent and never silently drops failed/timed-out attempts.
+ * Wave AN (`BUG-R34-5`) + Wave AN v4 (`WALL-15725 T4`): records a timed-out or provider-errored
+ * judge call into `call_costs` (`cost_usd: null`, `priced: false`, `b: null`, `f: 'none'`,
+ * `finish_reason: 'timeout' | 'error'`, `elapsed_ms`, `error`) so `record_debate_row_tokens`
+ * stores `usd: null` (never `$0` from `model_prices`) and triggers `s30` unpriced-cost reporting.
  */
 export function toFailedCallCostEntry(
   stage: string,
@@ -640,7 +641,8 @@ export function toFailedCallCostEntry(
     model,
     prompt_tokens: 0,
     completion_tokens: 0,
-    cost_usd: 0,
+    cost_usd: null,
+    priced: false,
     n: stage,
     m: model,
     f: 'none',
@@ -648,6 +650,7 @@ export function toFailedCallCostEntry(
     o: 0,
     cr: 0,
     w5: 0,
+    b: null,
     response_id: null,
     elapsed_ms: Math.max(0, Math.round(elapsedMs)),
     finish_reason: isTimeout ? 'timeout' : 'error',
@@ -704,7 +707,8 @@ export function buildDebateRowTokensPayload(
       w5: Number(e.w5 ?? 0),
       ...(e.w1 != null && Number(e.w1) > 0 ? { w1: Number(e.w1) } : {}),
       ...(e.ov ? { ov: 1 as const } : {}),
-      ...(e.b != null ? { b: Number(e.b) } : {}),
+      ...(e.b != null ? { b: Number(e.b) } : e.b === null || e.priced === false ? { b: null } : {}),
+      ...(e.priced === false ? { priced: false } : {}),
       ...(e.t != null ? { t: Number(e.t) } : {}),
     });
   }
@@ -758,6 +762,8 @@ export function buildDebateRowTokensPayload(
     if (c.w1 && c.w1 > 0) item.w1 = c.w1;
     if (c.ov) item.ov = 1;
     if (c.b != null) item.b = c.b;
+    else if (c.b === null || c.priced === false) item.b = null;
+    if (c.priced === false) item.priced = false;
     if (c.t != null) item.t = c.t;
     const p4 = p4MetaByKey.get(`${c.n}|${numK}|${m}`);
     if (p4) {
@@ -1824,7 +1830,7 @@ function parseLiveProviderResponse(
       completion_tokens: outTok,
       cache_read_tokens: crTok,
       cache_write_tokens: cwTok,
-      cost_usd: callCost.cost_usd,
+      cost_usd: callCost.cost_usd ?? undefined,
       finish_reason: rawFin,
       normalized_finish_reason: normalizeFinishReason('bedrock', rawFin),
       response_id: callCost.response_id ?? null,
@@ -1886,7 +1892,7 @@ function parseLiveProviderResponse(
       cache_read_tokens: callCost.cr ?? 0,
       cache_write_tokens: callCost.w5 ?? 0,
       ...(Number.isFinite(rTok) && rTok > 0 ? { thoughts_tokens: rTok } : {}),
-      cost_usd: callCost.cost_usd,
+      cost_usd: callCost.cost_usd ?? undefined,
       billed_cost_usd: callCost.b ?? null,
       finish_reason: rawFin,
       normalized_finish_reason: normalizeFinishReason(fam, rawFin),
@@ -1919,7 +1925,7 @@ function parseLiveProviderResponse(
     cache_read_tokens: callCost.cr ?? 0,
     cache_write_tokens: callCost.w5 ?? 0,
     ...(Number.isFinite(rTok) && rTok > 0 ? { thoughts_tokens: rTok } : {}),
-    cost_usd: callCost.cost_usd,
+    cost_usd: callCost.cost_usd ?? undefined,
     billed_cost_usd: callCost.b ?? null,
     finish_reason: rawFin,
     normalized_finish_reason: normalizeFinishReason(fam, rawFin),

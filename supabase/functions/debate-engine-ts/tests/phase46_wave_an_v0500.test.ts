@@ -48,6 +48,8 @@ import {
   stageAltCure,
   stageAltFum,
 } from '../orchestrator/stages_panel.ts';
+import { runCallCostsCollect } from '../handlers/call_costs.ts';
+import { formatDebateMarkdown, resolveCallCostUsd } from '../orchestrator/stages_persist.ts';
 import {
   buildDebateRowTokensPayload,
   toFailedCallCostEntry,
@@ -92,7 +94,7 @@ async function main() {
   // AN-2: Approved Prompt Spot 1 (`CURE_RULE_GENERAL` + `buildPanelCureUserPrompt`)
   // ---------------------------------------------------------------------------
   const approvedRetractRule =
-    'Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7, and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS: <n>), K-L4LEN (shorten [L4] to <= 130 characters), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.';
+    'Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS: <n>), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (shorten [L4] to <= 130 characters), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.';
 
   check(
     'AN-2a',
@@ -959,6 +961,200 @@ async function main() {
       crossRoundEval.items[0].silent === true &&
       crossRoundEval.items[1].status === 'CURED',
     `crossSide=${crossSideEval.items[0].status}/${crossSideEval.items[1].status} crossRound=${crossRoundEval.items[0].status}/${crossRoundEval.items[1].status}`,
+  );
+
+  // ---------------------------------------------------------------------------
+  // AN-19: Wave AN v4 (`WALL-15725 T2`) runCureEvaluate forbids bare RETRACT on K-G1/K-G4/K-G7/K-C
+  // while reasoned retraction naming round + quoted words or verse still returns CURED
+  // ---------------------------------------------------------------------------
+  const t2Rules = ['K-G1', 'K-G4', 'K-G7', 'K-C'] as const;
+  let t2BareAllUncured = true;
+  let t2ReasonedAllCured = true;
+  const t2Diag: string[] = [];
+  for (const r of t2Rules) {
+    const t2Item = {
+      rule: r,
+      link: 'D2 vs C2',
+      pair: 'D2 vs C2',
+      line: 'D2 vs C2: COLLISION -- defender concedes.',
+      why: 'unsupported claim',
+      live: true,
+    };
+    const t2Outcome: JudgeSeatOutcome = {
+      ...oorRetractOutcome,
+      raw_text: 'D2 vs C2 (Matthew 1:19): DEFENDER LINK BROKEN -- old -- POINT: P2\nRESULT: CHALLENGER WINS',
+      drv_items: [t2Item],
+      drv_uncured: 1,
+    };
+    const bareRes = runCureEvaluate(
+      t2Outcome,
+      `RETRACT ${r} (D2 vs C2)`,
+      mockCp.flags,
+      mockCp.rounds,
+    );
+    const reasonedRes = runCureEvaluate(
+      t2Outcome,
+      `${r} (D2 vs C2): RETRACTED -- [DR2] "Joseph her husband" (Matthew 1:19)`,
+      mockCp.flags,
+      mockCp.rounds,
+    );
+    if (
+      bareRes.outcome.drv_items[0].status !== 'UNCURED' ||
+      /UNDERDETERMINED/.test(bareRes.outcome.raw_text)
+    ) {
+      t2BareAllUncured = false;
+    }
+    if (
+      reasonedRes.outcome.drv_items[0].status !== 'CURED' ||
+      !/UNDERDETERMINED.*POINT:\s*P2/.test(reasonedRes.outcome.raw_text)
+    ) {
+      t2ReasonedAllCured = false;
+    }
+    t2Diag.push(`${r}:bare=${bareRes.outcome.drv_items[0].status}/reasoned=${reasonedRes.outcome.drv_items[0].status}`);
+  }
+  check(
+    'AN-19',
+    'WALL-15725 T2: runCureEvaluate blocks bare RETRACT on K-G1/K-G4/K-G7/K-C while reasoned retraction cures',
+    t2BareAllUncured && t2ReasonedAllCured,
+    t2Diag.join(', '),
+  );
+  const an10MixedOutcome: JudgeSeatOutcome = {
+    ...oorRetractOutcome,
+    raw_text: 'D2 vs C2 (Matthew 1:19): DEFENDER LINK BROKEN -- old -- POINT: P2\nRESULT: CHALLENGER WINS',
+    drv_items: [
+      {
+        rule: 'K-L4LEN',
+        link: 'D2 vs C2',
+        pair: 'D2 vs C2',
+        line: 'D2 vs C2: DEFENDER LINK BROKEN',
+        why: 'shortened [L4] to <= 130 characters',
+        status: 'CURED',
+        live: true,
+      },
+      {
+        rule: 'K-G1',
+        link: 'D2 vs C2',
+        pair: 'D2 vs C2',
+        line: 'D2 vs C2: COLLISION -- defender concedes.',
+        why: 'unsupported claim',
+        status: 'UNCURED',
+        live: true,
+      },
+    ],
+    drv_uncured: 1,
+  };
+  const an10MixedRes = runCureEvaluate(
+    an10MixedOutcome,
+    'RETRACT K-G1 (D2 vs C2)',
+    mockCp.flags,
+    mockCp.rounds,
+  );
+  check(
+    'AN-19b',
+    'AN-10: same-pair non-retract CURED (K-L4LEN) + UNCURED K-G1 on bare RETRACT never mutates raw_text to UNDERDETERMINED',
+    an10MixedRes.outcome.drv_items[1].status === 'UNCURED' &&
+      !/UNDERDETERMINED/.test(an10MixedRes.outcome.raw_text) &&
+      /DEFENDER LINK BROKEN/.test(an10MixedRes.outcome.raw_text),
+    `kg1=${an10MixedRes.outcome.drv_items[1].status} raw=${JSON.stringify(an10MixedRes.outcome.raw_text)}`,
+  );
+
+  // ---------------------------------------------------------------------------
+  // AN-20: Wave AN v4 (`WALL-15725 T4`) failed/timed-out calls stay unpriced (`cost_usd: null`, `priced: false`, `b: null`)
+  // ---------------------------------------------------------------------------
+  const glmTimeout = toFailedCallCostEntry(
+    'PANEL_JUDGING',
+    'glm54',
+    'z-ai/glm-5.4',
+    480_000,
+    'GLM 5.4 SSE stream timed out after 62716 reasoning chunks',
+  );
+  const normalPriced = {
+    stage: 'PANEL_JUDGING',
+    seat: 'sol',
+    model: 'gpt-6.1-sol',
+    prompt_tokens: 1000,
+    completion_tokens: 500,
+    cost_usd: 0.05,
+    n: 'PANEL_JUDGING',
+    m: 'gpt-6.1-sol',
+    f: 'openrouter',
+    i: 1000,
+    o: 500,
+    cr: 0,
+    w5: 0,
+    b: 0.05,
+  };
+  const t4Payload = buildDebateRowTokensPayload('ODV1-t4-test', [normalPriced, glmTimeout]);
+  const t4Calls = (t4Payload.p_calls || []) as Array<Record<string, unknown>>;
+  const t4FailedCall = t4Calls.find(c => c.m === 'z-ai/glm-5.4');
+  const t4Collect = runCallCostsCollect({
+    calls: [
+      { node_name: 'PANEL_JUDGING', m: 'gpt-6.1-sol', f: 'openrouter', i: 1000, o: 500, b: 0.05 },
+      { node_name: 'PANEL_JUDGING', m: 'z-ai/glm-5.4', f: 'none', i: 0, o: 0, b: null, priced: false },
+    ],
+  });
+  const t4Resolved = resolveCallCostUsd(glmTimeout, [
+    { model: 'glm-5.4', input_per_m: 1.0, output_per_m: 3.0 },
+  ]);
+  const t4Md = formatDebateMarkdown(
+    {
+      ...mockCp,
+      call_costs: [normalPriced, glmTimeout],
+      panel_judgments: [],
+      alt1_judgments: [],
+      alt2_judgments: [],
+      score_result: null,
+    },
+    true,
+    { modelPrices: [{ model: 'glm-5.4', input_per_m: 1.0, output_per_m: 3.0 }] },
+  );
+  check(
+    'AN-20',
+    'WALL-15725 T4: timed-out calls carry cost_usd=null, priced=false, b=null (never $0 price list) and flag incomplete s30 cost',
+    glmTimeout.cost_usd === null &&
+      glmTimeout.priced === false &&
+      glmTimeout.b === null &&
+      Boolean(t4FailedCall) &&
+      t4FailedCall!.b === null &&
+      t4FailedCall!.priced === false &&
+      t4FailedCall!.m === 'z-ai/glm-5.4' &&
+      t4FailedCall!.i === 0 &&
+      t4FailedCall!.o === 0 &&
+      t4Collect.totals.unpriced_calls === 1 &&
+      t4Collect.totals.cost_complete === false &&
+      t4Collect.totals.billed_cost_usd === 0.05 &&
+      t4Resolved.usd === null &&
+      t4Resolved.src === 'unpriced' &&
+      /1 unpriced; actual cost higher than recorded figure/i.test(t4Md),
+    `entry=${JSON.stringify({ cost_usd: glmTimeout.cost_usd, priced: glmTimeout.priced, b: glmTimeout.b })} payload=${JSON.stringify(t4FailedCall)} totals=${JSON.stringify(t4Collect.totals)} resolved=${JSON.stringify(t4Resolved)}`,
+  );
+
+  // ---------------------------------------------------------------------------
+  // AN-21: Wave AN v4 (`WALL-15725 T1`) 1:1 parity between T1 prompt rule and core/cure.ts
+  // for K-G7 (DEFENDER OOR COUNTED): TOUCHES NO LINK & CORRECTED COUNT cure, while RETRACTED [CR4] "..." stays UNCURED
+  // ---------------------------------------------------------------------------
+  const t1Tnl = evaluateCureReplySubstance(
+    [oorDistinct2Item],
+    'K-G7 (DEFENDER OOR COUNTED): TOUCHES NO LINK: the closing admission concerns framing only and concedes no declared link.',
+    {},
+  );
+  const t1Count = evaluateCureReplySubstance(
+    [oorDistinct2Item],
+    'K-G7 (DEFENDER OOR COUNTED): CORRECTED COUNT: DEFENDER 2',
+    {},
+  );
+  const t1ReasonedRetract = evaluateCureReplySubstance(
+    [oorDistinct2Item],
+    'K-G7 (DEFENDER OOR COUNTED): RETRACTED -- [CR4] "I grant the point" (Matthew 1:19)',
+    {},
+  );
+  check(
+    'AN-21',
+    'WALL-15725 T1: K-G7 (DEFENDER OOR COUNTED) cures on TOUCHES NO LINK / CORRECTED COUNT and rejects RETRACTED [CR4] "..."',
+    t1Tnl.items[0].status === 'CURED' &&
+      t1Count.items[0].status === 'CURED' &&
+      t1ReasonedRetract.items[0].status === 'UNCURED',
+    `tnl=${t1Tnl.items[0].status} count=${t1Count.items[0].status} retract=${t1ReasonedRetract.items[0].status}`,
   );
 
   // ---------------------------------------------------------------------------

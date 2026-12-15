@@ -531,9 +531,12 @@ export function runCureEvaluate(
     const NEG_RET_EARLY_RE = /\b(?:do\s+not|does\s+not|did\s+not|will\s+not|cannot|can't|won't|never|not|no)\s+retract(?:ed|ion)?\b/i;
     const ruleUpEarly = String(it.rule || '').toUpperCase();
     const layKindEarly = String((it as Record<string, unknown>).kind || '').toUpperCase();
+    // Wave AN v4 (`WALL-15725 T2`): also include reasoned-retract rules `K-G1`, `K-G4`, `K-G7`, `K-C`
+    // so bare `RETRACT` without round + quoted words/verse cannot bypass `evaluateCureReplySubstance` (`core/cure.ts:4014`).
     const forbidsBareRetractEarly =
-      ['K-G6', 'K-G8', 'K-S3', 'K-L4LEN', 'K-W', 'K-V', 'K-RUL'].includes(ruleUpEarly) ||
-      (ruleUpEarly === 'K-G7' && /\bOOR\s+COUNTED\b/i.test(String(it.link || ''))) ||
+      ['K-G6', 'K-G8', 'K-S3', 'K-L4LEN', 'K-W', 'K-V', 'K-RUL', 'K-G1', 'K-G4', 'K-G7', 'K-C'].includes(
+        ruleUpEarly,
+      ) ||
       ((ruleUpEarly === 'K-LYR' || ruleUpEarly === 'E-LAY') &&
         ['RESULT', 'KEYSTONE', 'ADVERSE-AC', 'ADVERSE-PREM'].includes(layKindEarly));
     if (status !== 'CURED' && !forbidsBareRetractEarly && /\bRETRACT\b/i.test(reply)) {
@@ -790,28 +793,60 @@ export function runCureEvaluate(
   );
   const retractedPairs = new Set<string>();
   const NEG_RETRACT_RE = /\b(?:do\s+not|does\s+not|did\s+not|will\s+not|cannot|can't|won't|never|not|no)\s+retract(?:ed|ion)?\b/i;
+  const normRetPair = (raw: string): string | null => {
+    const m = String(raw || '').match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
+    return m ? `${m[1].toUpperCase()} vs ${m[2].toUpperCase()}` : null;
+  };
+  const uncuredPairs = new Set<string>();
+  for (const g of graded) {
+    if (isHeldCureItem(g) || g.trial_skipped) continue;
+    const p = normRetPair(String(g.link || g.pair || ''));
+    if (!p) continue;
+    if (g.status === 'CURED') {
+      // Wave AN v4 (`WALL-15725 T2`): honor canonical `<RULE> (<pair>): RETRACTED ...` items
+      // that `evaluateCureReplySubstance` actually accepted as CURED via retraction.
+      if (/\bretract/i.test(String(g.why || ''))) {
+        retractedPairs.add(p);
+      }
+    } else {
+      uncuredPairs.add(p);
+    }
+  }
+  // Wave AN v4.1 (`AN-10`): an UNCURED item on pair `p` blocks regex-level raw-text retraction
+  // mutation even if another non-retract item on `p` (e.g. `K-L4LEN`) was CURED; genuine
+  // retraction cures on `p` are already added directly to `retractedPairs` above.
+  const canRetractPair = (p: string): boolean => !uncuredPairs.has(p);
   if (hasNonTallyLive) {
     for (const rawReplyLine of replyLines) {
       if (NEG_RETRACT_RE.test(rawReplyLine)) continue;
       const rlParsed = __RL.readLine(rawReplyLine);
       if (rlParsed.form === 'RETRACTED' && rlParsed.f?.pair) {
-        const pNorm = String(rlParsed.f.pair).replace(/\s+vs\.?\s+/i, ' vs ').replace(/^d/i, 'D').replace(/c(\d+)$/i, 'C$1');
-        retractedPairs.add(pNorm);
+        const pNorm = normRetPair(String(rlParsed.f.pair));
+        if (pNorm && canRetractPair(pNorm)) retractedPairs.add(pNorm);
         continue;
       }
       const posRet = rawReplyLine.match(
         /^(?:(?:CURED|ITEM\s*\d+|K-[A-Z0-9-]+)(?:\s*\([^)]*\))?\s*(?:--|:|\|\|)\s*)*RETRACT(?:ED)?\b[^\n]*?\b(D\d+)\s+vs\.?\s+(C\d+)\b/i,
       );
       if (posRet) {
-        retractedPairs.add(`${posRet[1].toUpperCase()} vs ${posRet[2].toUpperCase()}`);
+        const pNorm = `${posRet[1].toUpperCase()} vs ${posRet[2].toUpperCase()}`;
+        if (canRetractPair(pNorm)) retractedPairs.add(pNorm);
+        continue;
+      }
+      const pfxRet = rawReplyLine.match(
+        /^(?:(?:CURED|ITEM\s*\d+|K-[A-Z0-9-]+)\s*)*\(?\s*(D\d+)\s+vs\.?\s+(C\d+)\s*\)?\s*(?:--|:|\|\|)\s*(?:CURED\s*(?:--|:)\s*)?RETRACT(?:ED)?\b/i,
+      );
+      if (pfxRet) {
+        const pNorm = `${pfxRet[1].toUpperCase()} vs ${pfxRet[2].toUpperCase()}`;
+        if (canRetractPair(pNorm)) retractedPairs.add(pNorm);
       }
     }
     for (const blk of extractMultilineCureBlocks(reply)) {
       if (!blk.body || NEG_RETRACT_RE.test(blk.body)) continue;
       if (!/\bRETRACT(?:ED)?\b/i.test(blk.body)) continue;
-      const hdrPair = blk.header.match(/\b(D\d+)\s+vs\.?\s+(C\d+)\b/i);
-      if (hdrPair) {
-        retractedPairs.add(`${hdrPair[1].toUpperCase()} vs ${hdrPair[2].toUpperCase()}`);
+      const hdrPair = normRetPair(blk.header);
+      if (hdrPair && canRetractPair(hdrPair)) {
+        retractedPairs.add(hdrPair);
       }
     }
   }

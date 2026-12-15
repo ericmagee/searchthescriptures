@@ -354,7 +354,7 @@ export interface CallCostEntry {
   model: string;
   prompt_tokens: number;
   completion_tokens: number;
-  cost_usd: number;
+  cost_usd: number | null;
   /** Live `record_debate_row_tokens` `p_calls` fields (`Panel Tokens` contract). */
   n?: string;
   k?: string | number;
@@ -366,9 +366,11 @@ export interface CallCostEntry {
   w5?: number;
   w1?: number;
   ov?: number | boolean;
-  b?: number;
+  b?: number | null;
   t?: number;
   usd?: number | null;
+  /** Wave AN v4 (`WALL-15725 T4`): explicit `false` on timed-out/errored unpriced calls (`s30`). */
+  priced?: boolean;
   response_id?: string | null;
   /** Wave D (`WALL-14745 P4`): per-call latency, xAI/provider reasoning tokens, and sent `x-grok-conv-id`. */
   elapsed_ms?: number | null;

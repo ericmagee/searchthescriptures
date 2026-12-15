@@ -66,9 +66,10 @@ export interface RawProviderCallEntry {
   w5?: number;
   ov?: 1 | boolean;
   t?: number | null;
-  b?: number;
-  usd?: number;
+  b?: number | null;
+  usd?: number | null;
   src?: string;
+  priced?: boolean;
 }
 
 export interface NormalizedCallCostEntry {
@@ -83,7 +84,8 @@ export interface NormalizedCallCostEntry {
   w5?: number;
   t?: number | null;
   ov?: 1;
-  b?: number;
+  b?: number | null;
+  priced?: boolean;
 }
 
 export interface CallCostsCollectInput {
@@ -104,6 +106,8 @@ export interface CallCostsCollectResult {
     output_tokens: number;
     billed_cost_usd: number;
     cache_hit_pct: number;
+    unpriced_calls: number;
+    cost_complete: boolean;
   };
 }
 
@@ -166,9 +170,15 @@ export function normalizeCallUsage(
       if (j.t != null) e.t = num(j.t) || null;
       const billed = j.b != null ? num(j.b) : j.usd != null ? num(j.usd) : undefined;
       if (billed !== undefined) e.b = billed;
+      else if (j.b === null || j.priced === false) e.b = null;
+      if (j.priced === false) e.priced = false;
       return e;
     }
     e.f = 'none';
+    if (j.b === null || j.priced === false) {
+      e.b = null;
+      e.priced = false;
+    }
     return e;
   }
   if (u.input_tokens !== undefined) {
@@ -367,6 +377,7 @@ export function runCallCostsCollect(input: CallCostsCollectInput): CallCostsColl
   let cwTok = 0;
   let outTok = 0;
   let billedUsd = 0;
+  let unpricedCalls = 0;
   for (const e of out) {
     inputTok += e.i || 0;
     crTok += e.cr || 0;
@@ -374,6 +385,7 @@ export function runCallCostsCollect(input: CallCostsCollectInput): CallCostsColl
     cwTok += (e.w1 || 0) + (e.ov ? 0 : (e.w5 || 0));
     outTok += e.o || 0;
     if (typeof e.b === 'number') billedUsd += e.b;
+    if (e.priced === false || e.b === null) unpricedCalls++;
   }
   const totalIn = inputTok + crTok + cwTok;
   const cacheHitPct = totalIn > 0 ? Number(((crTok / totalIn) * 100).toFixed(2)) : 0;
@@ -388,6 +400,8 @@ export function runCallCostsCollect(input: CallCostsCollectInput): CallCostsColl
       output_tokens: outTok,
       billed_cost_usd: Number(billedUsd.toFixed(7)),
       cache_hit_pct: cacheHitPct,
+      unpriced_calls: unpricedCalls,
+      cost_complete: unpricedCalls === 0,
     },
   };
 }

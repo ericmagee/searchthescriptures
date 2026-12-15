@@ -210,7 +210,12 @@ async function main(): Promise<void> {
     drv_items: [{ rule: 'K-G1', live: true, status: 'UNCURED', link: 'D3 vs C3' }],
   };
   const cureUncured = runCureEvaluate(cureSeat, 'UNCURED -- still stands', { cure_trial_resend: false });
-  const cureFixed = runCureEvaluate(cureSeat, 'CURED -- RETRACT D3 vs C3', { cure_trial_resend: false });
+  // Wave AN v4 (`WALL-15725 T2`): `K-G1` retraction requires naming the round and quoted words/verse (`core/cure.ts:4014`).
+  const cureFixed = runCureEvaluate(
+    cureSeat,
+    'K-G1 (D3 vs C3): RETRACTED -- [DR3] "Joseph her husband" (Matthew 1:19)',
+    { cure_trial_resend: false },
+  );
   check(
     'P6-4 runCureEvaluate triggers FUM + BB-7417 on uncured K-G1, and syncs WHICH HOLDS + opening prose + POINT on CURED',
     curePromptText.includes('Commitment 5') &&
@@ -778,7 +783,8 @@ async function main(): Promise<void> {
         { rule: 'K-G6', live: true, status: 'UNCURED', link: 'D4 vs C2' },
       ],
     },
-    'K-G1 (D3 vs C3): CURED -- RETRACT D3 vs C3\nK-G6 (D4 vs C2): UNCURED -- kept',
+    // Wave AN v4 (`WALL-15725 T2`): `K-G1` retraction requires naming the round and quoted words/verse (`core/cure.ts:4014`).
+    'K-G1 (D3 vs C3): RETRACTED -- [DR3] "Joseph her husband" (Matthew 1:19)\nK-G6 (D4 vs C2): UNCURED -- kept',
     { cure_trial_resend: false },
   );
   const j0Raw = b4Fin.panel_judgments[0]?.raw_text || '';

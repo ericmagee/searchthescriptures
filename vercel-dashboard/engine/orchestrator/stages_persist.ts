@@ -25,6 +25,11 @@ export function resolveCallCostUsd(
   c: CallCostEntry,
   priceRows?: Array<Record<string, unknown>> | null,
 ): { usd: number | null; src: 'billed' | 'price list' | 'unpriced' } {
+  // Wave AN v4 (`WALL-15725 T4`): timed-out/errored calls (`priced: false`) MUST stay unpriced
+  // (`usd: null`) and never fall through to `model_prices` as `$0.000000`.
+  if (c.priced === false) {
+    return { usd: null, src: 'unpriced' };
+  }
   if (c.b != null && Number.isFinite(Number(c.b))) {
     return { usd: Number(c.b), src: 'billed' };
   }
@@ -397,7 +402,7 @@ function buildCostSectionMarkdown(
   const breakdownParts: string[] = [];
   if (billedTotal > 0) breakdownParts.push(`billed $${billedTotal.toFixed(6)}`);
   if (priceListTotal > 0) breakdownParts.push(`price list $${priceListTotal.toFixed(6)}`);
-  if (unpricedCalls > 0) breakdownParts.push(`${unpricedCalls} unpriced`);
+  if (unpricedCalls > 0) breakdownParts.push(`${unpricedCalls} unpriced; actual cost higher than recorded figure`);
   const breakdownStr = breakdownParts.length ? ` (${breakdownParts.join('; ')})` : '';
   return (
     '## Cost of this run\n\n' +
