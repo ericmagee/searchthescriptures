@@ -307,7 +307,7 @@ test('WI-2: JUDGE_ENFORCER_RULES, REREAD_HEAD, and buildSendBackUserPrompt carry
 
   // Section 1A.3: Upgraded RULE E-COL, RULE E-PREM, RULE E-HOLD, E-RES & E-KEY (Catch 5: RIGHT: DOES NOT FOLLOW on E-HOLD!)
   assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-COL (a collision line D<n> vs C<m>). Check whether the quoted verses and all four layers'));
-  assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-PREM (a CONCEDED LINKS or CHALLENGER CONCEDED LINKS premise ruling).'));
+  assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-PREM (a single listed premise ruling from CONCEDED LINKS or CHALLENGER CONCEDED LINKS).'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('RULE E-HOLD, E-RES & E-KEY (WHICH HOLDS, RESULT, and KEYSTONE).'));
   const eHoldRule = JUDGE_ENFORCER_RULES.slice(JUDGE_ENFORCER_RULES.indexOf('RULE E-HOLD, E-RES & E-KEY'));
   assert.ok(eHoldRule.includes('RIGHT: DOES NOT FOLLOW'), 'E-HOLD/E-RES must keep RIGHT: DOES NOT FOLLOW');

@@ -1160,7 +1160,7 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
       'R3: Ergo format-retry prompt must include Run 31 Layer 4 rule',
     );
     assert.ok(calls[2].prompt.includes('6 verses MAX'), 'R3: Ergo format-retry prompt must include 6 verses MAX');
-    assert.ok(calls[2].prompt.includes('130 characters MAX'), 'R3: Ergo format-retry prompt must include 130 characters MAX');
+    assert.ok(calls[2].prompt.includes('L4 field length MAX is 130 char.'), 'R3: Ergo format-retry prompt must include L4 field length MAX is 130 char.');
     const gptSeat = afterCure.panel_judgments[0];
     assert.equal(gptSeat.framework_verdict, 'BROKEN');
     assert.equal(gptSeat.drv_uncured, 0);
@@ -1797,7 +1797,7 @@ test('WAJ-7 (W-AJ-7): stageAcceptPosture runs Enforcer Posture for BOTH sol62 & 
 // ============================================================================
 
 test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and Mantra cover ALL 9 Enforcer stages & Judge prompts; JCC retry preserves 4L appendix & fires format retry', async () => {
-  const L4_NOT_L1 = '130 characters MAX';
+  const L4_NOT_L1 = 'L4 field length MAX is 130 char.';
   const HOLD_TENSION = 'A tension between two texts is not harmonized; it is held';
 
   // 1. Wave AP (v0.52.0): Verify ENFORCER_FOUR_LAYER_CORE carries Run 31 L4 rule & ZERO anti-harmonization shield!

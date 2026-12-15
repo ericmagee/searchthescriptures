@@ -3772,9 +3772,9 @@ export async function runMidDebateConcededGroundForfeitCheck(
     '2. The later quote AFFIRMATIVELY relies on that exact withdrawn/conceded ground as live load-bearing footing.\n' +
     '3. The later quote is NOT merely recapping or quoting its own withdrawal (e.g. "I withdrew John 1:13") and NOT relying solely on a surviving narrowed limb.\n\n' +
     'If ANY gate fails or there is ANY ambiguity, write NOT CONFIRMED.\n' +
-    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]), one crisp sentence (130 characters MAX).\n' +
+    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]). L4 field length MAX is 130 char.\n' +
     'Reply with ONE line per candidate in exact form:\n' +
-    'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence, 130 characters MAX, never a paragraph>\n\n' +
+    'FORFEIT: <id> -- CONFIRMED | NOT CONFIRMED -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <word (Strong\'s) when at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n\n' +
     itemsText;
 
   const messages = injectEnforcerPostureTurns(
@@ -7373,14 +7373,14 @@ const E_SYN_RULES =
   'AGREE with RIGHT: TRUE when that side\'s own sentences in the record actually give that ground; ' +
   'DISAGREE with RIGHT: OVERSTATED when the synthesis overstates or invents a concession/withdrawal not made by that side. ' +
   'FOUR-LAYER REQUIREMENT: BOTH AGREE and DISAGREE MUST ground their reasoning in the four layers drawn ONLY from the quoted debate record (no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] a conclusion drawn from at least two prior layers ([L1]-[L3]), one crisp sentence (130 characters MAX; Layers 1 to 3 are there only to justify Layer 4; Layer 4 does not justify Layer 1). Verify every verse-bound quote stands verbatim in the verse named, explaining why the grade follows (never bare bar-restating prose or bare-word verdict jumps). ' +
+  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char. Verify every verse-bound quote stands verbatim in the verse named, explaining why the grade follows (never bare bar-restating prose or bare-word verdict jumps). ' +
   'You MUST explicitly accept (AGREE) or reject (DISAGREE) EVERY listed answer id with a grounded four-layer statement -- NEVER omit an id, NEVER leave the reason blank, and NEVER write NO ANSWER. ' +
   'Reply with exactly one line per answer id:\n' +
-  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <one crisp sentence, 130 characters MAX, never a paragraph>';
+  'ENFORCER: <id> -- AGREE | DISAGREE -- RIGHT: TRUE | OVERSTATED -- [L1] <Book Ch:V> "<verse words>" | [L2] <word (Strong\'s) when at issue> | [L3] <Book Ch:V, at most 6 verses MAX> "<verse words>" | [L4] <inference; L4 field length MAX is 130 char.>';
 
 const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX =
   '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED, REVERSED READING, and NOT A CONTRADICTION line MUST carry all four layers in its trailing reason (drawn ONLY from the quoted debate record, no external scripture or doctrine): ' +
-  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] a conclusion drawn from at least two prior layers ([L1]-[L3]), one crisp sentence (130 characters MAX; Layers 1 to 3 are there only to justify Layer 4; Layer 4 does not justify Layer 1). Verify every verse-bound quote stands verbatim in the verse named, explaining why the contradiction holds or fails (never bare bar-restating prose or bare-word verdict jumps).';
+  '[L1] one KJV verse quoted verbatim with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted verbatim (at most 6 verses MAX; separate multiple [L3] verses with ;) | [L4] a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char. Verify every verse-bound quote stands verbatim in the verse named, explaining why the contradiction holds or fails (never bare bar-restating prose or bare-word verdict jumps).';
 
 async function buildPrePanelKjvMap(
   cp: DebateCheckpoint,
@@ -9017,6 +9017,8 @@ export async function stagePrePanelCloseChal(
   const confirmed: unknown[] = [];
   const reversed: unknown[] = [];
   const seenConfirmedKeys = new Set<string>();
+  const matchedCopy1Rows = new Set<(typeof copy1All)[number]>();
+  const matchedCopy2Rows = new Set<(typeof copy2All)[number]>();
   for (const r1 of copy1All) {
     if (r1.four_layer_held) continue;
     if (r1.status === 'CONFIRMED') {
@@ -9030,6 +9032,8 @@ export async function stagePrePanelCloseChal(
             r2.link === r1.link),
       );
       if (match2) {
+        matchedCopy1Rows.add(r1);
+        matchedCopy2Rows.add(match2);
         const dedupKey = !/^NEW\b/i.test(r1.id)
           ? `${r1.side}|ID|${r1.id}`
           : `${r1.side}|LINK|${r1.link}`;
@@ -9053,23 +9057,35 @@ export async function stagePrePanelCloseChal(
           r2.side === r1.side &&
           ((!/^NEW\b/i.test(r1.id) && r2.id === r1.id) || closeQuotePairOverlaps(r1, r2)),
       );
-      if (match2) reversed.push(r1);
+      if (match2) {
+        matchedCopy1Rows.add(r1);
+        matchedCopy2Rows.add(match2);
+        reversed.push(r1);
+      }
     }
   }
 
-  for (const row of [...copy1All, ...copy2All]) {
-    const entry: EnforcerLogEntry = {
-      run_token: cp.run_token,
-      seat: 'close enforcer',
-      kind: 'enforcer_check',
-      rule: 'E-CLOSECON',
-      item: `${row.side} ${row.id} LINK ${row.link}`,
-      response_line: row.raw_line,
-      cure_status: row.four_layer_held ? 'HELD' : String(row.status),
-      cure_reason: row.note,
-    };
-    cecLog.push(entry);
-    newLogs.push(entry);
+  for (const [copyIndex, copyRows, matchedSet] of [
+    [1, copy1All, matchedCopy1Rows],
+    [2, copy2All, matchedCopy2Rows],
+  ] as const) {
+    for (const row of copyRows) {
+      const entry: EnforcerLogEntry = {
+        run_token: cp.run_token,
+        seat: 'close enforcer',
+        kind: 'enforcer_check',
+        rule: 'E-CLOSECON',
+        item: `${row.side} ${row.id} LINK ${row.link}`,
+        response_line: row.raw_line,
+        cure_status: row.four_layer_held ? 'HELD' : String(row.status),
+        cure_reason: formatCloseEnforcerCureReason(row, {
+          copyIndex,
+          reachedConsensus: matchedSet.has(row),
+        }),
+      };
+      cecLog.push(entry);
+      newLogs.push(entry);
+    }
   }
   for (const uId of unacknowledged) {
     const entry: EnforcerLogEntry = {
@@ -9140,6 +9156,28 @@ export async function stagePrePanelCloseChal(
     enforcer_seats_used: mergeRoundEnforcerSeatsUsed(cp.enforcer_seats_used, finalCosts),
     enforcer_log: finalLogs,
   };
+}
+
+/**
+ * Wave AQ (`BUG-R36-3`): distinguish single-copy Pass-1/Pass-2 `E-CLOSECON` candidate rows from
+ * 2-of-2 consensus `CONFIRMED` / `REVERSED` rows inside `enforcer_log.cure_reason`, so a single
+ * copy's `CONFIRMED` never reads as 2-of-2 consensus.
+ */
+export function formatCloseEnforcerCureReason(
+  row: { status: string; note?: string | null; four_layer_held?: boolean },
+  opts: { copyIndex: 1 | 2; reachedConsensus: boolean },
+): string {
+  const note = String(row.note || '').trim();
+  if (row.four_layer_held) return note;
+  const st = String(row.status || '').trim().toUpperCase();
+  if (st === 'CONFIRMED' || st === 'REVERSED') {
+    const tag = opts.reachedConsensus
+      ? `[E-CLOSECON copy ${opts.copyIndex}: 2-of-2 CONSENSUS]`
+      : `[E-CLOSECON copy ${opts.copyIndex}: 1-of-2 SINGLE-COPY CANDIDATE (no consensus)]`;
+    return note ? `${tag} ${note}` : tag;
+  }
+  const tag = `[E-CLOSECON copy ${opts.copyIndex}]`;
+  return note ? `${tag} ${note}` : tag;
 }
 
 /**

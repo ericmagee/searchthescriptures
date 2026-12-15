@@ -3966,7 +3966,7 @@ export function evaluateCureReplySubstance(
         rule,
         link,
         status: 'UNCURED',
-        why: `RETRACTED is not permitted on K-L4LEN; shorten [L4] to <= 130 characters (${L4_MAX_CHARS_RULE})`,
+        why: `RETRACTED is not permitted on K-L4LEN. ${L4_MAX_CHARS_RULE}`,
         silent: false,
         trial_skipped: false,
         response_line: respLine,

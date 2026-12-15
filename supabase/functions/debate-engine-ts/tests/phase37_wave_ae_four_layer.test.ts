@@ -467,19 +467,19 @@ async function main(): Promise<void> {
       sbP.includes('EITHER direction') &&
         sbP.includes('either side') &&
         !sbP.includes('Defender-favorable') &&
-        sbP.includes('position/inference sentence on [L1]'),
+        sbP.includes('position/inference on [L1]'),
       'Send-Back prompt missing F8 symmetrical wording',
     );
     assert(
       gP.includes('EITHER direction') &&
         gP.includes('for every other grade, either side') &&
-        gP.includes('position/inference sentence on [L1]'),
+        gP.includes('position/inference on [L1]'),
       'Gate prompt missing F8 symmetrical wording',
     );
     assert(
       cP.includes('EITHER direction') &&
         cP.includes('K-SU cures') &&
-        cP.includes('position/inference sentence on [L1]'),
+        cP.includes('position/inference on [L1]'),
       'Cure prompt missing symmetrical four-layer instructions',
     );
 

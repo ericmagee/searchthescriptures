@@ -541,6 +541,78 @@ function stripSyntheticRulingCardSuffix(line: string): string {
 }
 
 /**
+ * Wave AQ (`BUG-R37-1`): when a judge's Gate `CHANGE TO:` reply on a standing-vs-count item
+ * coherently emits BOTH a standing line (`DEFENSE STANDING:` / `CHALLENGE STANDING:`) AND the
+ * matching conceded-links line (`CONCEDED LINKS:` / `CHALLENGER CONCEDED LINKS:`) in one reply
+ * (e.g. Run 37 Gate `G1` `#89514` & `G2` `#89515`), split them into two distinct
+ * single-line replacements so `sbApply` updates BOTH lines cleanly instead of pasting both onto
+ * line 1 and leaving the old `CONCEDED LINKS:` line stale underneath.
+ */
+export function splitCompoundStandingConcededChange(
+  to: unknown,
+): Array<{
+  label: 'DEFENSE STANDING' | 'CHALLENGE STANDING' | 'CONCEDED LINKS' | 'CHALLENGER CONCEDED LINKS';
+  line: string;
+}> | null {
+  const raw = String(to == null ? '' : to)
+    .replace(/\\+"/g, '"')
+    .trim()
+    .replace(/^["\u201c]+([\s\S]*?)["\u201d]+$/, '$1')
+    .trim();
+  if (!raw) return null;
+
+  const pairs: ReadonlyArray<
+    [
+      'DEFENSE STANDING' | 'CHALLENGE STANDING',
+      'CONCEDED LINKS' | 'CHALLENGER CONCEDED LINKS',
+      RegExp,
+      RegExp,
+    ]
+  > = [
+    [
+      'DEFENSE STANDING',
+      'CONCEDED LINKS',
+      /(?:^|(?:[.!?;\n]|\|\|?)\s*)([*_`]*DEFENSE\s+STANDING[*_`]*\s*:[*_`]*)/i,
+      /(?:^|(?:[.!?;\n]|\|\|?)\s*)(?<!CHALLENGER\s+)([*_`]*CONCEDED\s+LINKS[*_`]*\s*:[*_`]*\s*\d+)/i,
+    ],
+    [
+      'CHALLENGE STANDING',
+      'CHALLENGER CONCEDED LINKS',
+      /(?:^|(?:[.!?;\n]|\|\|?)\s*)([*_`]*CHALLENGE\s+STANDING[*_`]*\s*:[*_`]*)/i,
+      /(?:^|(?:[.!?;\n]|\|\|?)\s*)([*_`]*CHALLENGER\s+CONCEDED\s+LINKS[*_`]*\s*:[*_`]*\s*\d+)/i,
+    ],
+  ];
+
+  for (const [standLabel, concLabel, standRe, concRe] of pairs) {
+    const sm = standRe.exec(raw);
+    const cm = concRe.exec(raw);
+    if (!sm || !cm) continue;
+    const sIdx = sm.index + sm[0].length - sm[1].length;
+    const cIdx = cm.index + cm[0].length - cm[1].length;
+    if (sIdx === cIdx) continue;
+    const first =
+      sIdx < cIdx
+        ? { label: standLabel, start: sIdx }
+        : { label: concLabel, start: cIdx };
+    const second =
+      sIdx < cIdx
+        ? { label: concLabel, start: cIdx }
+        : { label: standLabel, start: sIdx };
+    const part1 = raw
+      .slice(first.start, second.start)
+      .replace(/[\s|;]+$/, '')
+      .trim();
+    const part2 = raw.slice(second.start).trim();
+    if (!part1 || !part2) continue;
+    return [
+      { label: first.label, line: part1 },
+      { label: second.label, line: part2 },
+    ];
+  }
+  return null;
+}
+
+/**
  * Port of live gateLineFor2024 (LIB[1764..1766]): selects the matching target line from a
  * multi-line gate item's `lines[]` by header/label or ANSWER CHECK verse+round, preventing
  * an ANSWER CHECK replacement from clobbering a CONCEDED LINKS line.
@@ -712,6 +784,34 @@ export function gateEvaluateReply(
         }
       }
       const isForcedAdd = x.kind === 'RULE K-G4' && FORCED_HEAD_RE.test(a.to.trim());
+      const compoundStandingParts = !isForcedAdd ? splitCompoundStandingConcededChange(a.to) : null;
+      if (compoundStandingParts && compoundStandingParts.length === 2) {
+        const baseLines = String(cureUnwrap(baseTextT1) || baseTextT1 || '').split('\n');
+        const usedTargets = new Set<string>();
+        const compoundEntries: SendBackItemSpec[] = [];
+        for (const part of compoundStandingParts) {
+          let target = gateLineFor(x, part.line);
+          if (!target || gateLineLabel(target) !== part.label) {
+            const fromBase = baseLines.find(ln => gateLineLabel(ln) === part.label);
+            if (fromBase) target = stripSyntheticRulingCardSuffix(fromBase);
+          }
+          if (target && !usedTargets.has(target)) {
+            usedTargets.add(target);
+            compoundEntries.push({
+              sid: x.gid,
+              line: target,
+              rule: 'E-GATE',
+              ans: 'CHANGE',
+              to: part.line,
+              why: a.why,
+            });
+          }
+        }
+        if (compoundEntries.length === 2) {
+          for (const entry of compoundEntries) gateChanges.push(entry);
+          continue;
+        }
+      }
       gateChanges.push({
         sid: x.gid,
         line: gateLineFor(x, a.to),

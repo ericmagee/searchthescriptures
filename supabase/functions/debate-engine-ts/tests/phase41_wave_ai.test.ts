@@ -149,7 +149,7 @@ test('WAI-0: SERVICE_VERSION >= 0.45.0, L4_MAX_CHARS is 130, Plain csys lock unt
     ['Gate', buildGateUserPrompt([{ gid: 'G1', kind: 'K', src: 'S', why: 'W', four_layer_ok: true }], true)],
   ];
   for (const [label, txt] of surfaces) {
-    assert.ok(txt.includes('130 characters MAX'), `${label} must carry 130 characters MAX`);
+    assert.ok(txt.includes('L4 field length MAX is 130 char.'), `${label} must carry L4 field length MAX is 130 char.`);
     assert.ok(!txt.includes('100 characters MAX'), `${label} must NOT retain stale 100 characters MAX`);
     assert.ok(txt.includes('6 verses MAX'), `${label} must carry 6 verses MAX`);
   }
@@ -171,8 +171,8 @@ test('WAI-0: SERVICE_VERSION >= 0.45.0, L4_MAX_CHARS is 130, Plain csys lock unt
   if (!p0.acx_skip) {
     const u = String(p0.body.messages[1]?.content || '');
     const [t1, t2] = u.split('TASK 2, PRESS-CHECK');
-    assert.ok(t1.includes('130 characters MAX') && !t1.includes('100 characters MAX'));
-    assert.ok(t2.includes('130 characters MAX') && !t2.includes('100 characters MAX'));
+    assert.ok(t1.includes('L4 field length MAX is 130 char.') && !t1.includes('100 characters MAX'));
+    assert.ok(t2.includes('L4 field length MAX is 130 char.') && !t2.includes('100 characters MAX'));
   }
 
   // Live ACCEPT_POSTURE delivers PANEL_POSTURE_PROMPT with 130 characters MAX
@@ -189,7 +189,7 @@ test('WAI-0: SERVICE_VERSION >= 0.45.0, L4_MAX_CHARS is 130, Plain csys lock unt
       },
     } as unknown as OrchestratorTransports,
   );
-  assert.ok(captured.includes('130 characters MAX') && captured.includes('6 verses MAX'));
+  assert.ok(captured.includes('L4 field length MAX is 130 char.') && captured.includes('6 verses MAX'));
 });
 
 // ============================================================================

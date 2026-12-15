@@ -1,5 +1,6 @@
 import { ContractError, type PassScope } from '../core/contracts.ts';
 import { parseRereadReplyMap, type RereadParsedVerdict } from '../core/enforcer_parse.ts';
+import { parseConcededLinksPerPremise } from '../core/panel_pipeline.ts';
 import { roleForScope } from '../core/text_utils.ts';
 
 function assertScope(scope: unknown): PassScope {
@@ -389,13 +390,23 @@ export function extractReplacedWordGrade(rule: unknown, to: unknown, item: unkno
     return m ? (/BROKEN$/.test(m[1]) ? 'BROKEN' : m[1]) : '';
   }
   if (rule === 'E-PREM') {
-    const n = (String(item == null ? '' : item).match(/(\d+)\s*$/) || [])[1];
-    if (!n) return '';
-    const sg = t
-      .split(/(?=\bPremises?\s+\d)/i)
-      .find(s => new RegExp('^Premises?\\s+(?:\\d+\\s*(?:,|and|&)\\s*)*' + n + '\\b', 'i').test(s));
-    m = sg ? sg.match(/\b(UNEXHIBITED|CONCEDED|COUNTED|SPARED|NOT VOID|VOID)\b/) : null;
-    return m ? (/^(?:UNEXHIBITED|CONCEDED)$/.test(m[1]) ? 'COUNTED' : m[1]) : '';
+    const itemStr = String(item == null ? '' : item).trim();
+    // Grouped multi-premise Send-Back item (`DEFENDER PREMISES 2,5`) is validated per premise in checkRereadValidity
+    if (/\bPREMISES\s+\d+\s*,/i.test(itemStr)) return '';
+    const nStr = (itemStr.match(/(\d+)\s*$/) || [])[1];
+    if (!nStr) return '';
+    const nNum = Number(nStr);
+    // Wave AQ (`DEF-WAQ-5`): reuse `parseConcededLinksPerPremise` directly so `not counted`,
+    // `Spared and not counted:` prose, Oxford commas, and ranges all match 100% identically.
+    const parseInput = /^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:/i.test(t) ? t : `CONCEDED LINKS: 1 -- ${t}`;
+    const parsed = parseConcededLinksPerPremise(parseInput);
+    const hit = parsed.find(p => p.premise_num === nNum);
+    if (hit) {
+      if (hit.grade === 'SPARED' && /\bNOT\s+VOID\b/i.test(hit.clause)) return 'NOT VOID';
+      return hit.grade;
+    }
+    if (parsed.length === 0 && /^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*0\b/i.test(t)) return 'SPARED';
+    return '';
   }
   if (rule === 'E-KEY') {
     m = t.match(/^KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/);
@@ -417,6 +428,28 @@ export function checkRereadValidity(
         .replace(/[*_`]+/g, '')
         .trim()
         .toUpperCase();
+    // Wave AQ (`RULE E-PREM` + `DEF-WAQ-6`): grouped multi-premise Send-Back validation.
+    // Compare Reread `r2` strictly against the set of `right` values of the still-unfixed premises
+    // so mixed-direction groups (`Premise 2 SPARED` + `Premise 5 COUNTED`) never falsely fire T1!
+    if (x.rule === 'E-PREM' && /\bPREMISES\s+\d+\s*,/i.test(String(x.item || ''))) {
+      const reasonStr = String((x && x.reason) || '');
+      const pairs = [...reasonStr.matchAll(/Premise\s+(\d+)\s*\(\s*right:\s*(COUNTED|SPARED|VOID)\s*\)/gi)];
+      if (pairs.length > 0) {
+        const remainingRights = new Set<string>();
+        for (const pm of pairs) {
+          const pNum = pm[1];
+          const pRight = U(pm[2]);
+          const gPrem = extractReplacedWordGrade('E-PREM', x.to, `PREMISE ${pNum}`);
+          if (!(gPrem && gPrem === pRight)) {
+            remainingRights.add(pRight);
+          }
+        }
+        if (remainingRights.size === 0) return 'T2: GROUND CHANGED BY THE REPLACEMENT';
+        const r2 = U(v && v.right);
+        if (r2 && !remainingRights.has(r2)) return 'T1: FIRST READING NOT CONFIRMED';
+        return null;
+      }
+    }
     const r1 = U((String((x && x.reason) || '').match(/\(right:\s*([A-Za-z ]+?)\)/i) || [])[1]);
     const r2 = U(v && v.right);
     if (r1 && r2 && r1 !== r2) return 'T1: FIRST READING NOT CONFIRMED';

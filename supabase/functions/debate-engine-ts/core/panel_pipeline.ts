@@ -950,6 +950,199 @@ export interface JudgeEnforcerExtractedItem {
   line: string;
   grade?: string;
   at_issue_lines?: string[];
+  /** Wave AQ (`RULE E-PREM` per-premise split): exact physical `CONCEDED LINKS:` judgment line for collision-safe Send-Back grouping. */
+  target_line?: string;
+  /** Wave AQ (`RULE E-PREM` per-premise split): 1-based premise number graded by this item. */
+  premise_num?: number;
+}
+
+export interface ParsedConcededPremiseEntry {
+  side: 'DEFENDER' | 'CHALLENGER';
+  premise_num: number;
+  grade: 'COUNTED' | 'SPARED' | 'VOID';
+  clause: string;
+  header_label: 'CONCEDED LINKS' | 'CHALLENGER CONCEDED LINKS';
+  declared_count: number | null;
+}
+
+/**
+ * Wave AQ (`RULE E-PREM` per-premise split): parse individual premise clauses from a
+ * `CONCEDED LINKS:` or `CHALLENGER CONCEDED LINKS:` line, expanding grouped ranges
+ * (`Premises 1-5 are spared`), lists (`Premises 3, 4 and 5 counted`, `premises 1, 2 and 6 spared`),
+ * and `Spared:` section headers while deduplicating follow-up explanation sentences per premise.
+ * Returns `[]` when no premise numbers appear (e.g. `CONCEDED LINKS: 0 -- none.`), letting the
+ * caller fall back to one whole-line item.
+ */
+export function parseConcededLinksPerPremise(rawLine: string): ParsedConcededPremiseEntry[] {
+  const clean = String(rawLine || '').replace(/[*_`]+/g, '').trim();
+  const headM = clean.match(/^(CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS)\s*:\s*(\d+)?\s*(?:--|\u2014|\u2013|-|:)?\s*([\s\S]*)$/i);
+  if (!headM) return [];
+  const headerLabel = headM[1].replace(/\s+/g, ' ').toUpperCase() as 'CONCEDED LINKS' | 'CHALLENGER CONCEDED LINKS';
+  const side: 'DEFENDER' | 'CHALLENGER' = headerLabel.startsWith('CHALLENGER') ? 'CHALLENGER' : 'DEFENDER';
+  const declaredCount = headM[2] !== undefined ? Number(headM[2]) : null;
+  const body = (headM[3] || '').trim();
+  if (!body) return [];
+
+  const expandPremiseNums = (numSpec: string): number[] => {
+    const nums: number[] = [];
+    // Wave AQ (`DEF-WAQ-4a`): support Oxford comma (`, and`, `, &`), plain `,`, `and`, `&`, and ranges (`1-5`, `4-6`, `1 to 5`)
+    const rangeTokens = numSpec
+      .split(/\s*(?:,\s*(?:and|&)\s*|,\s*|\s+(?:and|&)\s*)\s*/i)
+      .map(s => s.trim())
+      .filter(Boolean);
+    for (const tok of rangeTokens) {
+      const rm = tok.match(/^(\d+)\s*(?:-|\u2013|\u2014|\bto\b)\s*(\d+)$/i);
+      if (rm) {
+        const a = Number(rm[1]);
+        const b = Number(rm[2]);
+        if (a >= 1 && b >= a && b <= 20) {
+          for (let k = a; k <= b; k++) nums.push(k);
+        }
+      } else {
+        const sm = tok.match(/^(\d+)$/);
+        if (sm) {
+          const v = Number(sm[1]);
+          if (v >= 1 && v <= 20) nums.push(v);
+        }
+      }
+    }
+    return [...new Set(nums)];
+  };
+
+  // Locate every `Premise <n>` / `Premises <list/range>` anchor in body (supporting Oxford comma + trailing ranges)
+  const anchorRe =
+    /\bPremises?\s+(\d+(?:\s*(?:-|\u2013|\u2014|\bto\b)\s*\d+)?(?:\s*(?:,\s*(?:and|&)\s*|,\s*|\s+(?:and|&)\s*)\d+(?:\s*(?:-|\u2013|\u2014|\bto\b)\s*\d+)?)*)/gi;
+  const matches: Array<{ start: number; end: number; numSpec: string }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = anchorRe.exec(body)) !== null) {
+    // Skip mid-quote references inside double quotes
+    const before = body.slice(0, m.index);
+    const quoteCount = (before.match(/"/g) || []).length;
+    if (quoteCount % 2 === 1) continue;
+    matches.push({ start: m.index, end: m.index + m[0].length, numSpec: m[1] });
+  }
+  if (matches.length === 0) return [];
+
+  const byNum = new Map<number, { grade: 'COUNTED' | 'SPARED' | 'VOID'; clause: string; isGrouped: boolean }>();
+  let sectionMode: 'NONE' | 'SPARED' | 'COUNTED' = 'NONE';
+  let pendingCoordinatedNums: number[] = [];
+  let pendingCoordinatedStart = -1;
+
+  for (let i = 0; i < matches.length; i++) {
+    const cur = matches[i];
+    const prevEnd = i === 0 ? 0 : matches[i - 1].end;
+    const prefixBetween = body.slice(prevEnd, cur.start).trim();
+    // Wave AQ (`DEF-WAQ-4b`): track BOTH `Spared:` and `Counted:`/`Conceded:`/`Unexhibited:` section headers
+    if (/\bSpared(?:\s+and\s+not\s+counted)?\s*:\s*$/i.test(prefixBetween)) {
+      sectionMode = 'SPARED';
+    } else if (/\b(?:Counted|Conceded|Unexhibited)\s*:\s*$/i.test(prefixBetween)) {
+      sectionMode = 'COUNTED';
+    }
+
+    const nextStart = i + 1 < matches.length ? matches[i + 1].start : body.length;
+    let seg = body.slice(cur.start, nextStart).trim();
+    // Trim trailing section header (`Spared:` / `Counted:` / `Conceded:` / `Unexhibited:`) belonging to the NEXT segment
+    const trailingSectionHead = seg.match(
+      /(?:[.;]\s*|\s+)(?:Spared(?:\s+and\s+not\s+counted)?|Counted|Conceded|Unexhibited)\s*:\s*$/i,
+    );
+    if (trailingSectionHead && trailingSectionHead.index !== undefined) {
+      seg = seg.slice(0, trailingSectionHead.index).trim();
+    }
+    const nums = expandPremiseNums(cur.numSpec);
+    if (nums.length === 0) continue;
+
+    // Wave AQ (`DEF-WAQ-4c`): detect coordinated repeated-anchor lists like
+    // `Premise 1, Premise 2, and Premise 5 are spared.` where leading anchors have only connector text
+    // after the number, deferring grade assignment until the trailing shared predicate!
+    const rawAfterNum = seg.slice(cur.end - cur.start).trim();
+    if (i + 1 < matches.length && /^(?:,\s*(?:and|&)?|and|&)?$/i.test(rawAfterNum)) {
+      if (pendingCoordinatedStart < 0) pendingCoordinatedStart = cur.start;
+      for (const n of nums) pendingCoordinatedNums.push(n);
+      continue;
+    }
+
+    seg = seg.replace(/[;,\s]+$/, '').trim();
+    const effectiveNums =
+      pendingCoordinatedNums.length > 0 ? [...new Set([...pendingCoordinatedNums, ...nums])] : nums;
+    const effectiveClause =
+      pendingCoordinatedStart >= 0
+        ? body
+            .slice(pendingCoordinatedStart, nextStart)
+            .replace(/(?:[.;]\s*|\s+)(?:Spared(?:\s+and\s+not\s+counted)?|Counted|Conceded|Unexhibited)\s*:\s*$/i, '')
+            .replace(/[;,\s]+$/, '')
+            .trim()
+        : seg;
+    const isGrouped = effectiveNums.length > 1;
+    pendingCoordinatedNums = [];
+    pendingCoordinatedStart = -1;
+
+    // Classify this segment's grade from its leading ruling wording (respecting `Spared:` / `Counted:` sections
+    // so prose mentions like "the conceded Jacob/Heli..." inside `Spared and not counted:` stay SPARED,
+    // while `Counted: Premise 5 (...)` resets sectionMode to COUNTED!)
+    const afterNum = seg.slice(cur.end - cur.start).trim();
+    const headWindow = afterNum.slice(0, 90);
+    const explicitHeadRuling = afterNum.match(
+      /^(?:\([^)]*\)\s*)?(?::|--|\u2014|\u2013)\s*(UNEXHIBITED|CONCEDED|COUNTED|SPARED|NOT\s+COUNTED|VOID)\b/i,
+    );
+    let grade: 'COUNTED' | 'SPARED' | 'VOID';
+    if (explicitHeadRuling) {
+      const tok = explicitHeadRuling[1].replace(/\s+/g, ' ').toUpperCase();
+      if (tok === 'VOID') grade = 'VOID';
+      else if (tok === 'SPARED' || tok === 'NOT COUNTED') grade = 'SPARED';
+      else grade = 'COUNTED';
+    } else if (sectionMode === 'SPARED') {
+      grade = 'SPARED';
+    } else if (sectionMode === 'COUNTED') {
+      if (/\bVOID\b/i.test(headWindow) && !/\bNOT\s+VOID\b/i.test(headWindow)) grade = 'VOID';
+      else if (/\b(?:NOT\s+COUNTED|IS\s+SPARED|ARE\s+SPARED)\b/i.test(headWindow)) grade = 'SPARED';
+      else grade = 'COUNTED';
+    } else if (/\bVOID\b/i.test(headWindow) && !/\bNOT\s+VOID\b/i.test(headWindow)) {
+      grade = 'VOID';
+    } else if (
+      /\b(?:NOT\s+COUNTED|SPARED\s+AND\s+NOT\s+COUNTED|ARE\s+SPARED|IS\s+SPARED)\b/i.test(headWindow) ||
+      /^(?:\([^)]*\)\s*)?(?::|--|-|,)?\s*SPARED\b/i.test(headWindow) ||
+      /\bSPARED\b/i.test(headWindow.slice(0, 45))
+    ) {
+      grade = 'SPARED';
+    } else if (/\b(?:UNEXHIBITED|CONCEDED|COUNTED)\b/i.test(headWindow)) {
+      grade = 'COUNTED';
+    } else if (/\b(?:SPARED|NOT\s+COUNTED)\b/i.test(afterNum)) {
+      grade = 'SPARED';
+    } else if (declaredCount === 0) {
+      grade = 'SPARED';
+    } else {
+      grade = 'COUNTED';
+    }
+
+    for (const n of effectiveNums) {
+      const existing = byNum.get(n);
+      if (!existing) {
+        byNum.set(n, { grade, clause: effectiveClause, isGrouped });
+      } else {
+        // Wave AQ (`DEF-WAQ-4d`): preserve full clause when a same-premise prose re-mention occurred
+        // mid-parenthesis (e.g. `Premise 2: UNEXHIBITED (Premise 2 did not answer Matt 1:16)`),
+        // or attach follow-up explanation sentence to a short grouped summary without duplicating the item.
+        const openParens = (existing.clause.match(/\(/g) || []).length;
+        const closeParens = (existing.clause.match(/\)/g) || []).length;
+        if (openParens > closeParens || /[(,:;-]$/.test(existing.clause)) {
+          existing.clause = `${existing.clause}${existing.clause.endsWith('(') ? '' : ' '}${effectiveClause}`.trim();
+        } else if (existing.isGrouped && effectiveClause && !existing.clause.includes(effectiveClause)) {
+          existing.clause = `${existing.clause}; ${effectiveClause}`;
+        }
+      }
+    }
+  }
+
+  return [...byNum.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([premise_num, info]) => ({
+      side,
+      premise_num,
+      grade: info.grade,
+      clause: info.clause.slice(0, 700),
+      header_label: headerLabel,
+      declared_count: declaredCount,
+    }));
 }
 
 /**
@@ -995,7 +1188,30 @@ export function extractJudgeEnforcerItems(
           at_issue_lines: atIssueLines,
         });
       } else if (/^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:/i.test(ln)) {
-        out.push({ id: `P${++seq}.1`, seat: j.seat, rule: 'E-PREM', line: ln });
+        const perPremise = parseConcededLinksPerPremise(ln);
+        if (perPremise.length > 0) {
+          for (const p of perPremise) {
+            out.push({
+              id: `P${++seq}.1`,
+              seat: j.seat,
+              rule: 'E-PREM',
+              line: `${p.side} PREMISE ${p.premise_num} (${p.grade}) -- ${p.clause} [source: ${p.header_label}: ${p.declared_count ?? '?'}]`,
+              grade: p.grade,
+              target_line: ln,
+              premise_num: p.premise_num,
+            });
+          }
+        } else {
+          const zeroM = ln.replace(/[*_`]+/g, '').trim().match(/^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*0\b/i);
+          out.push({
+            id: `P${++seq}.1`,
+            seat: j.seat,
+            rule: 'E-PREM',
+            line: ln,
+            target_line: ln,
+            ...(zeroM ? { grade: 'SPARED' } : {}),
+          });
+        }
       } else if (/^WHICH\s+HOLDS\s*:/i.test(ln)) {
         const holdGm = ln.match(/^WHICH\s+HOLDS\s*:\s*(DEFENDER|CHALLENGER|NEITHER|UNDERDETERMINED)\b/i);
         out.push({
@@ -1046,6 +1262,10 @@ export interface EnforcerAuditResult {
     lay?: { kind: string; trial: boolean; link?: string };
     /** Wave AC v3 (`WALL-15510/15514`): MUST be true before any item may be sent to a judge. */
     four_layer_ok: boolean;
+    /** Wave AQ (`RULE E-PREM` per-premise split): exact physical `CONCEDED LINKS:` judgment line. */
+    target_line?: string;
+    /** Wave AQ (`RULE E-PREM` per-premise split): 1-based premise number graded by this item. */
+    premise_num?: number;
   }>;
   missing_ids: string[];
   unacknowledged_ids?: string[];
@@ -1874,6 +2094,8 @@ export function runEnforcerAudit(
           right: hit.right,
           judge_grade: it.grade,
           four_layer_ok: true,
+          ...(it.target_line ? { target_line: it.target_line } : {}),
+          ...(typeof it.premise_num === 'number' ? { premise_num: it.premise_num } : {}),
           ...(undMeta ? { und: undMeta } : {}),
         });
       }
@@ -5646,10 +5868,19 @@ export function runRereadAndGate(
     const sbRechkPairs = rechk2024Pairs([[T0, text, 'SENDBACK']], rounds);
     const rechkTag = formatRechkAuditTag(outcome.seat, sbRechkPairs);
     if (rechkTag) rechkAuditMarks.push(rechkTag);
+    // Wave AQ (`BUG-R37-1` + `DEF-WAQ-1`): distinguish standing-vs-count `K-G7` (SOFT per Wave B
+    // `WALL-14653` W1 `(b)`) from HARD `K-G7 (<SIDE> OOR COUNTED)` (Wave AN `BUG-R34-8` / Ruling 412).
+    const isStandingVsCountKG7Rechk = (line: string, why: string, key = ''): boolean => {
+      const combined = `${key}\n${line}\n${why}`;
+      if (/OUT-OF-ROUND|OOR\s+COUNTED/i.test(combined)) return false;
+      return /\b(?:DEFENSE|CHALLENGE|DEFENDER|CHALLENGER)\s+STANDING\b/i.test(combined);
+    };
     for (const rh of sbRechkHits) {
       if (rh.status !== 'NEW') continue;
       const isLiveRechk = enfLive({ rule: rh.rule });
-      const isSoftRechk = isSoftCureQuestion({ rule: rh.rule });
+      const isSoftRechk =
+        isSoftCureQuestion({ rule: rh.rule }) ||
+        (String(rh.rule || '').toUpperCase() === 'K-G7' && isStandingVsCountKG7Rechk(rh.line, rh.why, rh.id));
       const rKey = `E-RECHK|${rh.rule}|${rh.id}`;
       // Wave B (`BUG-TS4-9`): K-RECHK itself is a non-evicting detector/router (Gate logs CURED/UNCURED
       // and decides eviction for live items), so K-RECHK always records `RECORD-ONLY`.
@@ -5728,8 +5959,16 @@ export function runRereadAndGate(
     if (/\bCHALLENGER\s+STANDING\s+(?:is|reports)\b/i.test(String(g.why || ''))) return 'CHALLENGER';
     return 'DEFENDER';
   };
+  const isStandingVsCountKG7Gate = (g: GateItemSpec): boolean => {
+    const combined = `${String(g.key || '')}\n${(g.lines || []).join('\n')}\n${String(g.why || '')}`;
+    if (/OUT-OF-ROUND|OOR\s+COUNTED/i.test(combined)) return false;
+    return /\b(?:DEFENSE|CHALLENGE|DEFENDER|CHALLENGER)\s+STANDING\b/i.test(combined);
+  };
   const matchesRechkKG7Side = (g: GateItemSpec, side: 'DEFENDER' | 'CHALLENGER'): boolean =>
-    g.src === 'E-RECHK' && String(g.key || '').startsWith('E-RECHK|K-G7|') && getRechkKG7Side(g) === side;
+    g.src === 'E-RECHK' &&
+    String(g.key || '').startsWith('E-RECHK|K-G7|') &&
+    isStandingVsCountKG7Gate(g) &&
+    getRechkKG7Side(g) === side;
   const sck624Items: Sck624Item[] = [];
   const hasExtraResultGate = (opts?.extraGateItems || []).some(
     eg => /E-RES|RESULT/i.test(String(eg.key || '')) || /RESULT/i.test(String(eg.kind || '')),
@@ -5748,6 +5987,9 @@ export function runRereadAndGate(
       const existingKG7 = gateItems.find(g => matchesRechkKG7Side(g, mm.side));
       if (existingKG7) {
         existingKG7.lines = [mm.standing_line, mm.conceded_line];
+        // Wave AQ (`BUG-R37-1`): preserve Wave B (`WALL-14653` W1 `(b)`) SOFT non-evicting tier on dedup!
+        existingKG7.soft = true;
+        existingKG7.eviction_tier = 'SOFT';
         existingKG7.why = `K-RECHK (K-G7) newly introduced by send-back change: ${symmetricWhy}`;
         continue;
       }

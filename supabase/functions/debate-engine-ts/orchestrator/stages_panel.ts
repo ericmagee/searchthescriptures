@@ -2015,7 +2015,7 @@ async function cureSingleSeat(
             : '';
         const fumPrompt =
           'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. Provide a direct CURED answer on every item.\n' +
-          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS: <n>), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (shorten [L4] to <= 130 characters), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
+          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS: <n>), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 130 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
           mechBlock +
           buildPanelCureUserPrompt(
             fumGround.groundedItems.map(toCurePromptItemSpec),
@@ -3435,16 +3435,16 @@ export async function runErgoOversightGate(
   const userPrompt =
     'SECOND-ENFORCER OVERSIGHT GATE (E-ERGO-OVERSIGHT): A Primary Enforcer issued DISAGREE override(s) below. ' +
     'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
-    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]), one crisp sentence (130 characters MAX). ' +
+    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]). L4 field length MAX is 130 char. ' +
     'A scope or a reading that the record does not state is not an inference. ' +
     `${BARRED_L4_PHRASES_TEXT} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings".\n` +
     'For EACH item, verify ALL THREE checks:\n' +
     '1. Does the Primary Enforcer [L4] step stand on at least two lower layers and the chain from them, strictly from the DEBATE ROUNDS record without importing any unstated scope or reading?\n' +
     '2. Does the Primary Enforcer override weigh the collective witness honestly (Isaiah 28:10) with zero outside training defaults or self-contradiction?\n' +
-    '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and one crisp [L4] sentence (130 characters MAX)?\n\n' +
+    '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and L4 field length MAX is 130 char.?\n\n' +
     'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
-    '- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence, 130 characters MAX; never boilerplate like "limits hold"; state what [L1]-[L3] establish from the record.>\n' +
-    '- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence, 130 characters MAX; state why the primary override fails.>\n\n' +
+    '- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; never boilerplate like "limits hold"; state what [L1]-[L3] establish from the record.>\n' +
+    '- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; state why the primary override fails.>\n\n' +
     itemsText;
 
   const messages = injectEnforcerPostureTurns(
@@ -3551,7 +3551,7 @@ export async function runErgoOversightGate(
     const retryLines = retryTargets.map(r => `- ${r.promptId} (${r.item.rule}): ${r.reason}`).join('\n');
     const retryUserPrompt =
       'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-      `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]), one crisp sentence (130 characters MAX). ${BARRED_L4_PHRASES_TEXT} ` +
+      `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]). L4 field length MAX is 130 char. ${BARRED_L4_PHRASES_TEXT} ` +
       (hasBoilerplateTarget
         ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
         : 'Keep your own APPROVE/VETO decision unchanged; ') +
@@ -3809,12 +3809,12 @@ export async function groundSendBackCandidatesWithEnforcer(
   const userPrompt =
     'CODE/GATE CANDIDATE FOUR-LAYER GROUNDING: A deterministic detector flagged each judge line below as a candidate for send-back. ' +
     'No send-back or Gate item may be sent to a judge without four-layer proof grounded in the exact words and verses at issue in THAT flagged line from the DEBATE ROUNDS record above. ' +
-    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]), one crisp sentence (130 characters MAX). ' +
+    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]). L4 field length MAX is 130 char. ' +
     'A scope or a reading that the record does not state is not an inference. ' +
     `${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.)\n` +
     'For EACH REPLY LINE DUE below, read the flagged line (and any paired lines) against the DEBATE ROUNDS record and reply with ONE line in exact ENFORCER form:\n' +
-    '- To send this line back (four layers from the record back sending it back): ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence, 130 characters MAX>\n' +
-    '- Not to send this line back (four layers from the record do NOT back sending it back): ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <one crisp sentence, 130 characters MAX>\n\n' +
+    '- To send this line back (four layers from the record back sending it back): ENFORCER: <id> -- DISAGREE -- RIGHT: <grade> -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n' +
+    '- Not to send this line back (four layers from the record do NOT back sending it back): ENFORCER: <id> -- AGREE -- RIGHT: FOLLOWS -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <inference; L4 field length MAX is 130 char.>\n\n' +
     itemsText;
 
   const messages = [
@@ -4076,6 +4076,108 @@ export async function groundSendBackCandidatesWithEnforcer(
 }
 
 /**
+ * Wave AQ (`RULE E-PREM` per-premise split): collision-safe Send-Back grouping.
+ * After Primary Enforcer and Oversight grade each individual premise independently, group all
+ * surviving `E-PREM` `DISAGREE`s sharing the same `(seat, physical CONCEDED LINKS target_line)`
+ * into ONE Send-Back item targeting that physical line and naming ONLY the challenged premise(s),
+ * guaranteeing `sbApply` edits the physical `CONCEDED LINKS:` line ONCE with zero collisions.
+ */
+export function groupEPremDisagreementsForSendBack(
+  disagreements: ReturnType<typeof runEnforcerAudit>['disagreements'],
+  heldByEs2: Set<string> = new Set<string>(),
+): Array<Record<string, unknown>> {
+  const out: Array<Record<string, unknown>> = [];
+  const ePremGroups = new Map<
+    string,
+    {
+      outIdx: number;
+      seat: string;
+      physicalLine: string;
+      items: ReturnType<typeof runEnforcerAudit>['disagreements'];
+    }
+  >();
+
+  for (const d of disagreements) {
+    if (d.rule === 'E-ANS' && heldByEs2.has(`${d.seat}|${d.id}`)) continue;
+    if (d.rule === 'E-PREM') {
+      const physicalLine = String(d.target_line || d.flagged_line || '').trim();
+      const normKey = `${d.seat}|${physicalLine.replace(/[*_`]+/g, '').replace(/\s+/g, ' ').trim().toLowerCase()}`;
+      const existing = ePremGroups.get(normKey);
+      if (existing) {
+        existing.items.push(d);
+      } else {
+        const outIdx = out.length;
+        out.push({});
+        ePremGroups.set(normKey, { outIdx, seat: d.seat, physicalLine, items: [d] });
+      }
+      continue;
+    }
+    out.push({
+      seat: d.seat,
+      rule: d.rule,
+      line: d.flagged_line,
+      why: d.right && !/^\(right:/i.test(String(d.reason || '').trim()) ? `(right: ${d.right}) ${d.reason}` : d.reason,
+      enforcer_id: d.id,
+      four_layer_ok: d.four_layer_ok === true,
+      ...(d.judge_grade ? { judge_grade: d.judge_grade } : {}),
+      ...(d.right ? { enforcer_right: d.right } : {}),
+      ...(d.und ? { und: d.und } : {}),
+      ...(d.lay ? { lay: d.lay } : {}),
+    });
+  }
+
+  for (const grp of ePremGroups.values()) {
+    const sorted = [...grp.items].sort((a, b) => (a.premise_num ?? 999) - (b.premise_num ?? 999));
+    const side = /^\s*[*_`]*\s*CHALLENGER\b/i.test(grp.physicalLine) ? 'CHALLENGER' : 'DEFENDER';
+    if (sorted.length === 1) {
+      const d = sorted[0];
+      const hasPrem = typeof d.premise_num === 'number';
+      const whyStr = hasPrem
+        ? `${d.right ? `(right: ${d.right}) ` : ''}Challenged premise ONLY: Premise ${d.premise_num}${d.right ? ` (RIGHT: ${d.right})` : ''} -- ${d.reason}. Keep all unchallenged premises unchanged.`
+        : d.right && !/^\(right:/i.test(String(d.reason || '').trim())
+          ? `(right: ${d.right}) ${d.reason}`
+          : d.reason;
+      out[grp.outIdx] = {
+        seat: grp.seat,
+        rule: 'E-PREM',
+        line: grp.physicalLine,
+        ...(hasPrem ? { item: `${side} PREMISE ${d.premise_num}`, premise_nums: [d.premise_num] } : {}),
+        why: whyStr,
+        enforcer_id: d.id,
+        four_layer_ok: d.four_layer_ok === true,
+        ...(d.judge_grade ? { judge_grade: d.judge_grade } : {}),
+        ...(d.right ? { enforcer_right: d.right } : {}),
+      };
+    } else {
+      const nums = sorted
+        .map(d => d.premise_num)
+        .filter((n): n is number => typeof n === 'number');
+      const uniqueRights = [...new Set(sorted.map(d => String(d.right || '').trim().toUpperCase()).filter(Boolean))];
+      const combinedRight =
+        uniqueRights.length === 1
+          ? uniqueRights[0]
+          : sorted.map(d => `Premise ${d.premise_num ?? '?'}: ${d.right || '?'}`).join('; ');
+      const detailParts = sorted.map(
+        d => `Premise ${d.premise_num ?? '?'}${d.right ? ` (right: ${d.right})` : ''} -- ${d.reason}`,
+      );
+      out[grp.outIdx] = {
+        seat: grp.seat,
+        rule: 'E-PREM',
+        line: grp.physicalLine,
+        item: nums.length > 0 ? `${side} PREMISES ${nums.join(',')}` : `${side} CONCEDED LINKS`,
+        ...(nums.length > 0 ? { premise_nums: nums } : {}),
+        why: `Challenged premises ONLY (${sorted.length}): ${detailParts.join(' ; ')}. Keep all unchallenged premises unchanged and update the integer count to match.`,
+        enforcer_id: sorted.map(d => d.id).join('+'),
+        four_layer_ok: sorted.every(d => d.four_layer_ok === true),
+        ...(combinedRight ? { enforcer_right: combinedRight } : {}),
+      };
+    }
+  }
+
+  return out;
+}
+
+/**
  * Shared Stage 15 / Alternate Enforcer runner (`NEW-TS2-3` + `NEW-TS2-5`):
  * 1. Runs K-S3 Cure Follow-Up Enforcer (honoring Rev 45 v2 Trim D-d1).
  * 2. Runs the 2-message cached Judge Enforcer (`buildJudgeEnforcerMessages`, shared
@@ -4284,22 +4386,16 @@ async function runJudgeEnforcerForSeats(
     disagreements: ReturnType<typeof runEnforcerAudit>['disagreements'],
     heldByEs2: Set<string>,
   ) => {
-    for (const d of disagreements) {
-      if (d.rule === 'E-ANS' && heldByEs2.has(`${d.seat}|${d.id}`)) continue;
-      const list = seatSbMap.get(d.seat) || [];
+    const grouped = groupEPremDisagreementsForSendBack(disagreements, heldByEs2);
+    for (const item of grouped) {
+      const seat = String(item.seat || '');
+      const list = seatSbMap.get(seat) || [];
+      const { seat: _omitSeat, ...sbFields } = item;
       list.push({
         sid: `S${list.length + 1}`,
-        rule: d.rule,
-        line: d.flagged_line,
-        why: d.right && !/^\(right:/i.test(String(d.reason || '').trim()) ? `(right: ${d.right}) ${d.reason}` : d.reason,
-        enforcer_id: d.id,
-        four_layer_ok: d.four_layer_ok === true,
-        ...(d.judge_grade ? { judge_grade: d.judge_grade } : {}),
-        ...(d.right ? { enforcer_right: d.right } : {}),
-        ...(d.und ? { und: d.und } : {}),
-        ...(d.lay ? { lay: d.lay } : {}),
+        ...sbFields,
       });
-      seatSbMap.set(d.seat, list);
+      seatSbMap.set(seat, list);
     }
   };
 
@@ -5271,7 +5367,7 @@ async function runSeatRereadAndGateFromPending(
           rule: x.it.rule,
           to: x.to,
           from: x.it.line,
-          item: x.it.sid,
+          item: (x.it as { item?: string }).item || x.it.sid,
         },
         v,
         st,
@@ -7102,7 +7198,7 @@ export async function stageAltFum(
           : '';
       const fumPrompt =
         'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. Provide a direct CURED answer on every item.\n' +
-        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS: <n>), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (shorten [L4] to <= 130 characters), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
+        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS: <n>), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 130 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
         altMechBlock +
         buildPanelCureUserPrompt(
           altFumGround.groundedItems.map(toCurePromptItemSpec),
@@ -7681,7 +7777,7 @@ export async function stageJudgeContradiction(
 
   const JCC_FOUR_LAYER_APPENDIX =
     '\n\nFOUR-LAYER REASONING REQUIREMENT: Every CONFIRMED or NOT A CONTRADICTION line must carry all four layers in its trailing reason (drawn ONLY from the quoted debate record): ' +
-    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] a conclusion drawn from at least two prior layers ([L1]-[L3]), one crisp sentence (130 characters MAX; Layers 1 to 3 are there only to justify Layer 4; Layer 4 does not justify Layer 1). ' +
+    '[L1] one KJV verse quoted word for word with Book Ch:V | [L2] Hebrew/Greek word (Strong\'s) and gloss when a word is at issue | [L3] distinct supporting Book Ch:V quoted word for word (at most 6 verses MAX) | [L4] a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. L4 field length MAX is 130 char. ' +
     `${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.)`;
   const buildJccCopyMessages = (copySpec: (typeof build.copies)[number], targetSeat: ModelSeatConfig) => {
     const withAppendix = copySpec.messages.map((m, idx) =>

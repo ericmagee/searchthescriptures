@@ -457,11 +457,11 @@ async function main(): Promise<void> {
       },
     ]);
     check(
-      'P6e-3a (NEW-TS2-3 real Neon 1361 extract): extracts exact 75 Judge Enforcer items (62 E-ANS, 8 E-COL, 2 E-PREM, 1 E-HOLD, 1 E-KEY, 1 E-RES)',
-      neonItems.length === 75 &&
+      'P6e-3a (NEW-TS2-3 + Wave AQ per-premise E-PREM on real Neon 1361): extracts exact 85 Judge Enforcer items (62 E-ANS, 8 E-COL, 12 per-premise E-PREM, 1 E-HOLD, 1 E-KEY, 1 E-RES)',
+      neonItems.length === 85 &&
         neonItems.filter(x => x.rule === 'E-ANS').length === 62 &&
         neonItems.filter(x => x.rule === 'E-COL').length === 8 &&
-        neonItems.filter(x => x.rule === 'E-PREM').length === 2 &&
+        neonItems.filter(x => x.rule === 'E-PREM').length === 12 &&
         neonItems.filter(x => x.rule === 'E-HOLD').length === 1 &&
         neonItems.filter(x => x.rule === 'E-KEY').length === 1 &&
         neonItems.filter(x => x.rule === 'E-RES').length === 1,
@@ -643,7 +643,7 @@ async function main(): Promise<void> {
       r => 'reasoning' in (r as unknown as Record<string, unknown>) || 'reasoning_effort' in (r as unknown as Record<string, unknown>),
     );
     check(
-      'P6e-3b (NEW-TS2-3 + NEW-TS2-5 + §27): ALTERNATE_PASS_1 runs 75-item Enforcer -> Send-Back -> Reread -> Gate with 2-msg cached prefix & removes uncured alt',
+      'P6e-3b (NEW-TS2-3 + NEW-TS2-5 + §27): ALTERNATE_PASS_1 runs 85-item Enforcer -> Send-Back -> Reread -> Gate with 2-msg cached prefix & removes uncured alt',
       Boolean(enfReq) &&
         Boolean(rrReq) &&
         enfReq!.messages.length === 2 &&
@@ -652,7 +652,7 @@ async function main(): Promise<void> {
         rrReq!.messages[0].content === expectedPrefix &&
         enfReq!.cache_key === `${cpAltBad.run_token}:judge_enforcer:sol62` &&
         rrReq!.cache_key === `${cpAltBad.run_token}:judge_enforcer:sol62` &&
-        altEnfRows.length === 75 &&
+        altEnfRows.length === 85 &&
         altBadOut.alt1_judgments[0]?.removed === true &&
         altBadOut.stage_cursor === 'ALTERNATE_PASS_2' &&
         !altHasDgLeak &&
@@ -703,8 +703,8 @@ async function main(): Promise<void> {
         r.rule !== 'E-ENF-FORMAT-RETRY',
     );
     check(
-      'P6e-3c (NEW-TS2-3 known-good control): 0 DISAGREEs -> 75 alternate enforcer_check rows, 0 send-back calls, neon seated cleanly',
-      altGoodRows.length === 75 &&
+      'P6e-3c (NEW-TS2-3 known-good control): 0 DISAGREEs -> 85 alternate enforcer_check rows, 0 send-back calls, neon seated cleanly',
+      altGoodRows.length === 85 &&
         !goodStages.includes('ALTERNATE_PASS_1_SENDBACK') &&
         altGoodOut.alt1_judgments[0]?.removed === false &&
         altGoodOut.stage_cursor === 'SCORE_PANEL',

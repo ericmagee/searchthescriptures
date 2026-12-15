@@ -522,7 +522,7 @@ test('WV-7 (updated Wave AC v3): NARROWING (1)-(3) blanket exemption removed in 
     JUDGE_ENFORCER_RULES.includes('UNEXHIBITED including NARROWING counts'),
     'Wave AC v3: RULE COMMITMENT ENFORCEMENT point (2) includes NARROWING counts under four-layer proof',
   );
-  assert.ok(JUDGE_ENFORCER_RULES.includes('including any NARROWING (1), (2), or (3) count'));
+  assert.ok(JUDGE_ENFORCER_RULES.includes('(including NARROWING (1) LOAD-BEARING DROP'));
   assert.ok(JUDGE_ENFORCER_RULES.includes('there is no narrowing exemption from four-layer proof'));
 
   const sbPrompt = buildSendBackUserPrompt([

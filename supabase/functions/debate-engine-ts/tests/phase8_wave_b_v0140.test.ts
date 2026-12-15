@@ -1476,7 +1476,7 @@ async function main(): Promise<void> {
     const rowBody = buildRecordDebateRowBody(cpReview, false);
     const notes = String(rowBody.review_notes || '');
 
-    // K-RECHK detector log row must be RECORD-ONLY while E-GATE still evicts uncured live K-RECHK
+    // K-RECHK detector log row must be RECORD-ONLY while E-GATE still evicts uncured HARD live K-RECHK (K-S3)
     const krechkRaw = [
       'D1 vs C1: STANDS',
       'CONCEDED LINKS: 0',
@@ -1484,20 +1484,23 @@ async function main(): Promise<void> {
       'DEFENSE STANDING: SELF-SUPPORTED',
       'CHALLENGE STANDING: SELF-SUPPORTED',
       'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
+      'OUT-OF-ROUND CONCESSIONS',
+      'NONE',
       'VERDICT: HELD',
       'RESULT: UNDERDETERMINED',
     ].join('\n');
     const krechkRun = runRereadAndGate(
       makeOutcome({ seat: 'sol', raw_text: krechkRaw, removed: false }),
-      [{ sid: 'S1', rule: 'E-PREM', item: 'CONCEDED LINKS', line: 'CONCEDED LINKS: 0', why: 'Update conceded links.' }],
-      'SENDBACK: S1 || CHANGE TO: CONCEDED LINKS: 1 -- Premise 1: UNEXHIBITED. || [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] Because "seed of David" and "fruit of his loins" leave Premise 1 unexhibited, count 1.',
-      'GATE: G1 || KEEP || no change.', // uncured at Gate so E-GATE evicts
+      [{ sid: 'S1', rule: 'E-OOR', item: 'OUT-OF-ROUND CONCESSIONS', line: 'NONE', why: 'Record CR4 closing concession.' }],
+      'SENDBACK: S1 || CHANGE TO: DEFENDER | CR4 | "Romans 1:3 made of the seed of David." || [L1] Romans 1:3 "made of the seed of David according to the flesh" | [L3] Acts 2:30 "of the fruit of his loins, according to the flesh" | [L4] "seed of David" and "fruit of his loins" belong in OUT-OF-ROUND CONCESSIONS.',
+      'GATE: G1 || KEEP || no change.', // uncured HARD LIVE K-S3 at Gate so E-GATE evicts
       [],
       'ODV1-wave-b-krechk',
       'panel',
       {
         rounds: {
           CR1: '1. D1: Romans 1:3 "made of the seed of David according to the flesh" and Acts 2:30 "of the fruit of his loins, according to the flesh".',
+          CR4: 'Romans 1:3 made of the seed of David.',
           DR1: '1. C1: No man.',
         },
         kjvMap: new Map<string, string>([

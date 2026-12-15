@@ -159,8 +159,9 @@ function collectAllRenderedJudgeEnforcerPrompts(): Array<[string, string]> {
   ];
 }
 
-test('WAP-1: SERVICE_VERSION is 0.52.0, test file hygiene clean, and 0 forbidden Wave AJ/AM shield clauses remain anywhere across judge/enforcer prompts', () => {
-  assert.equal(SERVICE_VERSION, '0.52.0');
+test('WAP-1: SERVICE_VERSION is >= 0.52.0, test file hygiene clean, and 0 forbidden Wave AJ/AM shield clauses remain anywhere across judge/enforcer prompts', () => {
+  const [wapMaj, wapMin] = SERVICE_VERSION.split('.').map(Number);
+  assert.ok(wapMaj > 0 || (wapMaj === 0 && wapMin >= 52), `Expected SERVICE_VERSION >= 0.52.0, got ${SERVICE_VERSION}`);
 
   const selfSrc = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
   assert.equal(selfSrc.includes('\r\n'), false, 'test file must be LF-only');
@@ -241,11 +242,11 @@ test('WAP-2: Exact Run 31 (005ac4d) Commitment 8 text restored verbatim across R
   assert.ok(JUDGE_ENFORCER_JAGR.endsWith(POSTURE_PART2), 'JUDGE_ENFORCER_JAGR must stay 100% synced with POSTURE_PART2');
   assert.ok(JUDGE_ENFORCER_RULES.includes(run31EnforcerEAns), 'JUDGE_ENFORCER_RULES E-ANS must match exact Run 31 Commitment 8');
 
-  // Verify Run 31 L3/L4 wording restored on PANEL_METHOD_TOP & POSTURE_PART2
+  // Verify Run 31 L3/L4 wording (+ Wave AQ approved concise L4 rule) on PANEL_METHOD_TOP & POSTURE_PART2
   const run31Bullets =
     '- [L3] Supporting scripture: every further KJV verse quoted with its reference to support or contextualize [L1] (same chapter or other passages).\n' +
     '- [L4] Inference: a conclusion drawn from at least two prior layers ([L1]-[L3]). Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.\n' +
-    'Keep [L3] to at most 6 supporting KJV verses (6 verses MAX) and [L4] to one crisp sentence (130 characters MAX).';
+    'Keep [L3] to at most 6 supporting KJV verses (6 verses MAX). L4 field length MAX is 130 char.';
   assert.ok(PANEL_METHOD_TOP.includes(run31Bullets), 'PANEL_METHOD_TOP must carry Run 31 L3/L4 bullets');
   assert.ok(POSTURE_PART2.includes(run31Bullets), 'POSTURE_PART2 must carry Run 31 L3/L4 bullets');
 });

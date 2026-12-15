@@ -1211,6 +1211,8 @@ export function runDeterministicCureAudit(
       if (/^(?:DEFENDER|CHALLENGER)\s+CHAIN\s+MARK\b|^NONE\b|^\[AUDIT/i.test(clean)) break;
       const om = clean.match(/^(DEFENDER|CHALLENGER)\s*\|\s*\[?\s*(CR4|DR4)\s*\]?\s*\|\s*(.*)$/i);
       if (!om) continue;
+      // Wave AQ (`BUG-R36-1`): skip explicit `NONE:` / `NONE` placeholder lines (Run 37 `sol #89123/#89154/#89188`)
+      if (/^\s*NONE(?:\s*[:.\-\u2014\u2013|]|$)/i.test(om[3])) continue;
       if (!/\b(?:COUNTED|TOUCHES\s+NO\s+LINK)\b/i.test(om[3])) {
         const sideUp = om[1].toUpperCase();
         const roundUp = om[2].toUpperCase();
@@ -1598,18 +1600,45 @@ export function runDeterministicCureAudit(
     }
   }
 
-  // K-LXX (TRIAL, Wave AO `BUG-R35-4`, Run 35 `chatgpt 1475` `88271` + `#3597`/`#3598` `AO-CODE-1`):
-  // Check EVERY line mentioning Septuagint/LXX individually (NEVER gate on whole-judgment refusal
-  // words AND require an explicit LXX/Septuagint target for bare verbs `exclude`/`refuse`/`reject`
-  // so `"The Septuagint rendering parthenos excludes a married woman."` STILL fires `K-LXX` while
-  // negative declarations like `"No cited served-label error or Septuagint footing is reported."`
-  // and explicit LXX refusals clear cleanly).
+  // K-LXX (TRIAL, Wave AO `BUG-R35-4` + Wave AQ `BUG-R37-2` & Claude `W4-LXX-1`/`W4-LXX-2`):
+  // Check EVERY sentence/clause mentioning Septuagint/LXX individually so:
+  // - leading-negation declarations like `"No reading rests on the Septuagint."` (`sol #89173`) clear cleanly;
+  // - `W4-LXX-1`: false-negative idioms `"no doubt"` / `"no question"` NEVER excuse affirmative LXX reliance;
+  // - `W4-LXX-2`: refusal verbs (`refused`, `struck`, `rejected`, `barred`, etc.) MUST govern `Septuagint`/`LXX`
+  //   as subject/object within the same clause rather than firing on an unrelated word on the same line.
   const LXX_REFUSAL_RE =
-    /\b(?:not\s+evidence|not\s+footing|not\s+admissible|inadmissible|barred|disregard(?:ed|s|ing)?|struck|no\s+weight|zero\s+weight|carries\s+no\s+weight|without\s+(?:relying\s+on\s+|citing\s+|using\s+)?(?:the\s+)?(?:Septuagint|LXX)|neither\s+side\s+(?:cites|cited|uses|used|relies|relied\s+on|appeals|appealed\s+to)\s+(?:the\s+)?(?:Septuagint|LXX)|(?:refus(?:e|ed|es|ing)|exclud(?:e|ed|es|ing)|reject(?:ed|s|ing)?)\s+(?:the\s+)?(?:Septuagint|LXX|it|that\s+(?:bridge|footing|claim|translation))|(?:Septuagint|LXX)\b[^.\n;]{0,30}\b(?:is|are|was|were)\s+(?:excluded|rejected|refused|barred|struck|disregarded|inadmissible))\b/i;
+    /\b(?:(?:Septuagint|LXX)(?:\s+(?:rendering|translation|reading|text|bridge|footing|citation|appeal|reference|clause|wording|phrase|\([^)]{1,24}\))){0,2}\s+(?:is|are|was|were|remains?)\s+(?:not\s+(?:evidence|footing|admissible|binding|controlling|canonical|scripture|counted|cited|used|relied(?:\s+on)?|reported|found|present|offered|invoked|admitted)|inadmissible|barred|disregarded|struck|excluded|rejected|refused|of\s+no\s+weight|without\s+(?:weight|authority|footing|evidentiary\s+weight))|(?:Septuagint|LXX)(?:\s+(?:rendering|translation|reading|text|bridge|footing|citation|appeal|reference|clause|wording|phrase|\([^)]{1,24}\))){0,2}\s+(?:carries?|has|holds?|gets?|receives?)\s+(?:no|zero)\s+(?:evidentiary\s+)?(?:weight|footing|authority|standing)|(?:refus(?:e|ed|es|ing)|exclud(?:e|ed|es|ing)|reject(?:ed|s|ing)?|bar(?:red|s|ring)?|strik(?:e|es|ing)|struck|disregard(?:ed|s|ing)?|declin(?:e|ed|es|ing)|set(?:s|ting)?\s+aside|rul(?:e|ed|es|ing)\s+out)\s+(?:any\s+|all\s+|the\s+|every\s+)?(?:appeal\s+to\s+|reliance\s+on\s+|use\s+of\s+|citation\s+of\s+|reference\s+to\s+)?(?:the\s+)?(?:Septuagint|LXX)\b|(?:without|not)\s+(?:relying\s+on\s+|citing\s+|using\s+|appealing\s+to\s+|resting\s+on\s+|invoking\s+|counting\s+)?(?:the\s+)?(?:Septuagint|LXX)\b|(?:neither\s+side|no\s+side|no\s+party|neither\s+party|neither\s+debater)\s+(?:cites|cited|uses|used|(?:relies|relied)\s+on|(?:appeals|appealed)\s+to|(?:rests|rested)\s+on|invokes|invoked)\s+(?:the\s+)?(?:Septuagint|LXX)\b|(?:do|does|did|will|cannot|can\s+not|may|must)\s+not\s+(?:rely\s+on|rest\s+on|cite|use|appeal\s+to|invoke|count|accept|admit|follow)\s+(?:the\s+)?(?:Septuagint|LXX)\b)/i;
   const LXX_NEG_DECL_RE =
-    /\b(?:no\b[^.\n;,]{0,60}\b(?:Septuagint|LXX)\b[^.\n;,]{0,60}\b(?:reported|cited|used|found|present|relied|offered|advanced|footing|bridge|claim|error|issue|reading|carries|support|weight|grounds?|authority)|(?:Septuagint|LXX)\b[^.\n;,]{0,30}\b(?:is|are|was|were)\s+not\s+(?:reported|cited|used|found|present|relied|offered|admissible|evidence|footing)|(?:0|zero)\s+(?:Septuagint|LXX)\b)/i;
-  const lxxLines = lines.filter(l => /\b(?:Septuagint|LXX)\b/i.test(l));
-  if (lxxLines.some(l => !LXX_REFUSAL_RE.test(l) && !LXX_NEG_DECL_RE.test(l))) {
+    /\b(?:no\s+(?!(?:doubt|question|wonder|surprise|less|more|matter|longer|other\s+than)\b)(?:[a-z0-9'.:-]+\s+){0,8}(?:rests?|relies?|relied|depends?|depended|turns?|turned|stands?|stood|draws?|drew|appeals?|appealed|cites?|cited|uses?|used|invokes?|invoked|builds?|built|is\s+based|is\s+built|is\s+founded|is\s+grounded|comes?|came)\s+(?:on|upon|to|from)\s+(?:the\s+)?(?:Septuagint|LXX)\b|no\s+(?!(?:doubt|question|wonder|surprise|less|more|matter|longer|other\s+than)\b)[^!?\n;,]{0,65}\b(?:Septuagint|LXX)\b[^!?\n;,]{0,65}\b(?:reported|cited|used|found|present|relied|offered|advanced|footing|bridge|claim|error|issue|reading|carries|support|weight|grounds?|authority|evidence|appeal|reliance|citation|translation|rendering)\b|no\s+(?:appeal|reliance|citation|use|footing|basis|ground|support|evidence|reference|bridge|reading|weight|authority)\s+(?:to|on|upon|in|from|of)\s+(?:the\s+)?(?:Septuagint|LXX)\b|(?:0|zero|none\s+of)\s+(?:the\s+)?(?:Septuagint|LXX)\b)/i;
+  // Wave AQ (`DEF-WAQ-2`): abbreviation-safe sentence/clause splitter (never splits on `.` after
+  // Bible/citation abbreviations like `Isa. 7:14`, `v. 14`, `cf.`, `e.g.`, or before digits/lowercase).
+  const LXX_ABBREV_RE =
+    /\b(?:vv?|ch|chs|cf|vs|e\.g|i\.e|et|al|gen|exod|ex|lev|num|deut|josh|judg|sam|kgs|chr|neh|esth|ps|psa|prov|eccl|isa|jer|lam|ezek|dan|hos|obad|mic|nah|hab|zeph|hag|zech|mal|matt|mt|mk|lk|jn|rom|cor|gal|eph|phil|col|thess|tim|phlm|heb|jas|pet|rev|st|dr|mr|mrs|no)$/i;
+  const splitLxxClauses = (line: string): string[] => {
+    const out: string[] = [];
+    for (const seg of line.split(/[!?;]+/)) {
+      let cur = '';
+      for (let idx = 0; idx < seg.length; idx++) {
+        const ch = seg[idx];
+        cur += ch;
+        if (ch !== '.') continue;
+        const rest = seg.slice(idx + 1);
+        // True sentence break ONLY when `.` is followed by whitespace + uppercase sentence start
+        // and NOT preceded by a known citation/book abbreviation.
+        if (/^\s+["'\u201c\u2018(\[]?[A-Z]/.test(rest) && !LXX_ABBREV_RE.test(cur.slice(0, -1).trim())) {
+          out.push(cur.slice(0, -1).trim());
+          cur = '';
+        }
+      }
+      if (cur.trim()) out.push(cur.trim());
+    }
+    return out;
+  };
+  const lxxClauses = lines
+    .filter(l => /\b(?:Septuagint|LXX)\b/i.test(l))
+    .flatMap(l => splitLxxClauses(l))
+    .filter(c => /\b(?:Septuagint|LXX)\b/i.test(c));
+  if (lxxClauses.some(c => !LXX_REFUSAL_RE.test(c) && !LXX_NEG_DECL_RE.test(c))) {
     pushItem('K-LXX', {
       side: 'JUDGE',
       link: 'LXX',

@@ -64,8 +64,15 @@ export function eplOk(ids: EnforcerItemMeta[] | undefined): boolean {
   if (!Array.isArray(ids) || ids.length < 2 || ids.some(x => x.rule !== ids[0].rule)) return false;
   const g = (x: EnforcerItemMeta): string | null => {
     if (x.rule === 'E-PREM') {
-      const r = ri12Conceded(String(x.flagged_line || ''));
-      const spared = r ? r.f.n === 0 : /CONCEDED LINKS\s*:\s*0\b/i.test(String(x.flagged_line || ''));
+      const fl = String(x.flagged_line || '');
+      // Wave AQ (`RULE E-PREM` per-premise split): key on (side, premise_num, grade) so
+      // two distinct premises on the same side NEVER collapse under bare-ID fan-out.
+      const pm = fl.match(/^(DEFENDER|CHALLENGER)\s+PREMISE\s+(\d+)\s*\((COUNTED|SPARED|VOID)\)/i);
+      if (pm) {
+        return `${pm[1].toUpperCase()}|P${pm[2]}|${pm[3].toUpperCase()}`;
+      }
+      const r = ri12Conceded(fl);
+      const spared = r ? r.f.n === 0 : /CONCEDED LINKS\s*:\s*0\b/i.test(fl);
       return spared ? 'SPARED' : null;
     }
     return String(x.grade || '') + '|' + String(x.flagged_line || '');

@@ -1821,15 +1821,15 @@ export function isSameGradeEnforcerDisagree(
       const zeroCountStripped = v
         .replace(/\b(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*0\b/gi, ' SPARED ')
         .replace(/(?<!\d)0\s+CONCEDED\b/gi, ' SPARED ')
-        .replace(/\b(?:NOT|NO|NONE)\s+CONCEDED\b/gi, ' SPARED ');
+        .replace(/\b(?:NOT|NO|NONE)\s+(?:CONCEDED|COUNTED)\b/gi, ' SPARED ');
       const hasSpared =
         /\b(?:ALL\s+)?SPARED\b/.test(zeroCountStripped) && !/\bNOT\s+SPARED\b/.test(zeroCountStripped);
-      const hasAdverse = /\b(?:UNEXHIBITED|CONCEDED|VOID)\b/.test(zeroCountStripped);
+      const hasAdverse = /\b(?:UNEXHIBITED|CONCEDED|COUNTED|VOID)\b/.test(zeroCountStripped);
       if (hasSpared && hasAdverse) return null;
       if (hasSpared || /^0$/.test(v)) return 'SPARED';
-      if (/\bUNEXHIBITED\b/.test(zeroCountStripped)) return 'UNEXHIBITED';
-      if (/\bCONCEDED\b/.test(zeroCountStripped)) return 'CONCEDED';
-      if (/\bVOID\b/.test(zeroCountStripped)) return 'VOID';
+      if (/\bVOID\b/.test(zeroCountStripped) && !/\bNOT\s+VOID\b/.test(zeroCountStripped)) return 'VOID';
+      // Wave AQ (`RULE E-PREM` per-premise split): normalize COUNTED alongside CONCEDED/UNEXHIBITED
+      if (/\b(?:COUNTED|UNEXHIBITED|CONCEDED)\b/.test(zeroCountStripped)) return 'COUNTED';
       return null;
     };
     const nr = normPrem(rawRight);
@@ -1840,9 +1840,9 @@ export function isSameGradeEnforcerDisagree(
         if (Number(countM[1]) === 0) nj = 'SPARED';
       } else {
         const singleM = cleanLine.match(
-          /^(?:(?:DEFENDER|CHALLENGER)\s+)?(?:PREMISE|LINK)\s*\d+[^:\n-]*?(?::|--|\u2014|\u2013)\s*(SPARED|CONCEDED|UNEXHIBITED|VOID)\b/i,
+          /^(?:(?:DEFENDER|CHALLENGER)\s+)?(?:PREMISE|LINK)\s*\d+\s*(?:\(\s*(SPARED|CONCEDED|UNEXHIBITED|COUNTED|VOID)\s*\)|[^:\n-]*?(?::|--|\u2014|\u2013)\s*(SPARED|CONCEDED|UNEXHIBITED|COUNTED|VOID)\b)/i,
         );
-        if (singleM) nj = normPrem(singleM[1].toUpperCase());
+        if (singleM) nj = normPrem((singleM[1] || singleM[2] || '').toUpperCase());
       }
     }
     if (nj && nr && nj === nr) {
@@ -2392,7 +2392,7 @@ export interface OorCloseConcessionItem {
 function oorNormQ(s: unknown): string {
   return String(s == null ? '' : s)
     .toLowerCase()
-    .replace(/[\u201c\u201d"\u2019\u2018'*_`[\]]/g, '')
+    .replace(/[\u201c\u201d"\u2019\u2018'*_`[\]\\]/g, '')
     .replace(/[^a-z0-9:\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -2422,6 +2422,10 @@ function extractOorSectionLines(judgeText: unknown): string[] {
       continue;
     }
     if (/^(?:[-\u2022]\s*)?none\b/i.test(clean)) continue;
+    // Wave AQ (`BUG-R36-1`): skip `<SIDE> | [round] | NONE: ...` placeholder lines (Run 37 `sol #89427`)
+    if (/^(?:[-\u2022]\s*)?(?:DEFENDER|CHALLENGER)\s*(?:\|\s*\[?(?:CR|DR)[1-4]\]?\s*\||\[?(?:CR|DR)[1-4]\]?\s*:)\s*NONE(?:\s*[:.\-\u2014\u2013|]|$)/i.test(clean)) {
+      continue;
+    }
     out.push(l.trim());
   }
   return out;
@@ -2443,10 +2447,71 @@ function parseOorEntryLine(
   const side = m[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
   const round = m[2].toUpperCase();
   let sent = m[3].trim();
-  const counted = /(?:^|\s|\||--|\u2014|\u2013)COUNTED\.?\s*$/i.test(sent);
-  sent = sent.replace(/\s*(?:\||--|\u2014|\u2013)?\s*COUNTED\.?\s*$/i, '').trim();
-  const q = sent.match(/^["\u201c]([\s\S]*?)["\u201d](?:\s*(?:--|\u2014|\u2013)\s[\s\S]*|\s+[A-Z(\[][\s\S]*)?$/);
-  sent = q ? q[1].trim() : sent.split(/\s(?:--|\u2014|\u2013)\s/)[0].trim();
+  // Wave AQ (`BUG-R36-1`): skip explicit `NONE:` / `NONE` placeholder lines
+  if (/^NONE(?:\s*[:.\-\u2014\u2013|]|$)/i.test(sent)) return null;
+  let counted = false;
+  // Wave AQ (`BUG-R36-1`): strip trailing pipe-delimited ruling column (`| TOUCHES NO LINK: ...` / `| COUNTED: ...`)
+  const pipeRuling = sent.match(/\s*\|\s*(TOUCHES\s+NO\s+LINK|COUNTED)\b[\s\S]*$/i);
+  if (pipeRuling) {
+    if (/^COUNTED$/i.test(pipeRuling[1])) counted = true;
+    sent = sent.slice(0, pipeRuling.index).trim();
+  }
+  // Strip outer double OR single quotes (`"..."` / `'...'`), handling inner nested quotes/apostrophes
+  // and trailing `TOUCHES NO LINK:` / `COUNTED:` / `-- ...` commentary after the closing quote.
+  const openChar = sent[0];
+  if (openChar === '"' || openChar === '\u201c') {
+    const closeRe = /["\u201d](?=\s*(?:$|(?:\||--|\u2014|\u2013)\s*|\b(?:TOUCHES\s+NO\s+LINK|COUNTED)\b))/g;
+    let lastCloseIdx = -1;
+    let cm: RegExpExecArray | null;
+    while ((cm = closeRe.exec(sent)) !== null) {
+      if (cm.index === 0) continue;
+      const tail = sent.slice(cm.index + 1).trim();
+      if (/^(?:(?:\||--|\u2014|\u2013)\s*)?(?:TOUCHES\s+NO\s+LINK|COUNTED)\b/i.test(tail)) {
+        lastCloseIdx = cm.index;
+        break;
+      }
+      lastCloseIdx = cm.index;
+    }
+    if (lastCloseIdx > 0) {
+      const tail = sent.slice(lastCloseIdx + 1).trim();
+      if (/(?:^|\s|\||--|\u2014|\u2013)COUNTED(?:\s*:|\.?\s*$|\b)/i.test(tail) && !/TOUCHES\s+NO\s+LINK/i.test(tail)) {
+        counted = true;
+      }
+      sent = sent.slice(1, lastCloseIdx).trim();
+    } else {
+      const fallbackQ = sent.match(/^["\u201c]([\s\S]*)["\u201d](?:\s*(?:--|\u2014|\u2013)\s[\s\S]*|\s+[A-Z(\[][\s\S]*)?$/);
+      sent = fallbackQ ? fallbackQ[1].trim() : sent.split(/\s(?:--|\u2014|\u2013)\s/)[0].trim();
+    }
+  } else if (openChar === "'" || openChar === '\u2018') {
+    const closeRe = /['\u2019](?=\s*(?:$|(?:\||--|\u2014|\u2013)\s*|\b(?:TOUCHES\s+NO\s+LINK|COUNTED)\b))/g;
+    let lastCloseIdx = -1;
+    let cm: RegExpExecArray | null;
+    while ((cm = closeRe.exec(sent)) !== null) {
+      if (cm.index === 0) continue;
+      const tail = sent.slice(cm.index + 1).trim();
+      if (/^(?:(?:\||--|\u2014|\u2013)\s*)?(?:TOUCHES\s+NO\s+LINK|COUNTED)\b/i.test(tail)) {
+        lastCloseIdx = cm.index;
+        break;
+      }
+      lastCloseIdx = cm.index;
+    }
+    if (lastCloseIdx > 0) {
+      const tail = sent.slice(lastCloseIdx + 1).trim();
+      if (/(?:^|\s|\||--|\u2014|\u2013)COUNTED(?:\s*:|\.?\s*$|\b)/i.test(tail) && !/TOUCHES\s+NO\s+LINK/i.test(tail)) {
+        counted = true;
+      }
+      sent = sent.slice(1, lastCloseIdx).trim();
+    } else {
+      const fallbackQ = sent.match(/^['\u2018]([\s\S]*)['\u2019](?:\s*(?:--|\u2014|\u2013)\s[\s\S]*|\s+[A-Z(\[][\s\S]*)?$/);
+      sent = fallbackQ ? fallbackQ[1].trim() : sent.split(/\s(?:--|\u2014|\u2013)\s/)[0].trim();
+    }
+  } else {
+    if (/(?:^|\s|\||--|\u2014|\u2013)COUNTED(?:\s*:|\.?\s*$)/i.test(sent)) {
+      counted = true;
+    }
+    sent = sent.replace(/\s*(?:\||--|\u2014|\u2013)?\s*(?:COUNTED|TOUCHES\s+NO\s+LINK)(?:\s*:[\s\S]*|\.?\s*)$/i, '').trim();
+    sent = sent.split(/\s(?:--|\u2014|\u2013)\s/)[0].trim();
+  }
   return { side, round, sent, counted };
 }
 
