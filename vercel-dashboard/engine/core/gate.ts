@@ -784,7 +784,14 @@ export function gateEvaluateReply(
         }
       }
       const isForcedAdd = x.kind === 'RULE K-G4' && FORCED_HEAD_RE.test(a.to.trim());
-      const compoundStandingParts = !isForcedAdd ? splitCompoundStandingConcededChange(a.to) : null;
+      // Wave AQ (`BUG-R37-1` + W4 `N3`): restrict compound standing+conceded splitting strictly
+      // to standing-vs-count Gate items (`E-SCK` standing-vs-count or `E-RECHK|K-G7|`).
+      const isStandingVsCountGate =
+        (x.kind === 'STANDING VS COUNT' && x.src === 'E-SCK') ||
+        (x.src === 'E-SCK' && String(x.key || '').includes('GCA_STAND|')) ||
+        (x.src === 'E-RECHK' && String(x.key || '').startsWith('E-RECHK|K-G7|'));
+      const compoundStandingParts =
+        !isForcedAdd && isStandingVsCountGate ? splitCompoundStandingConcededChange(a.to) : null;
       if (compoundStandingParts && compoundStandingParts.length === 2) {
         const baseLines = String(cureUnwrap(baseTextT1) || baseTextT1 || '').split('\n');
         const usedTargets = new Set<string>();

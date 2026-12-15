@@ -9059,7 +9059,11 @@ export async function stagePrePanelCloseChal(
       );
       if (match2) {
         matchedCopy1Rows.add(r1);
-        matchedCopy2Rows.add(match2);
+        // W4 `N4`: only tag Copy 2 as 2-of-2 consensus on the REVERSED path when Copy 2 also ruled
+        // REVERSED (never label a Copy-2 CONFIRMED row as "2-of-2 CONSENSUS" on a REVERSED match!).
+        if (match2.status === 'REVERSED') {
+          matchedCopy2Rows.add(match2);
+        }
         reversed.push(r1);
       }
     }

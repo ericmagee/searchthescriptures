@@ -4132,8 +4132,9 @@ export function groupEPremDisagreementsForSendBack(
     if (sorted.length === 1) {
       const d = sorted[0];
       const hasPrem = typeof d.premise_num === 'number';
+      // W4 `N5`: avoid doubling `(right: X)` + `(RIGHT: X)` and preserve `und`/`lay` cleanly
       const whyStr = hasPrem
-        ? `${d.right ? `(right: ${d.right}) ` : ''}Challenged premise ONLY: Premise ${d.premise_num}${d.right ? ` (RIGHT: ${d.right})` : ''} -- ${d.reason}. Keep all unchallenged premises unchanged.`
+        ? `${d.right ? `(right: ${d.right}) ` : ''}Challenged premise ONLY: Premise ${d.premise_num} -- ${d.reason}. Keep all unchallenged premises unchanged.`
         : d.right && !/^\(right:/i.test(String(d.reason || '').trim())
           ? `(right: ${d.right}) ${d.reason}`
           : d.reason;
@@ -4147,6 +4148,8 @@ export function groupEPremDisagreementsForSendBack(
         four_layer_ok: d.four_layer_ok === true,
         ...(d.judge_grade ? { judge_grade: d.judge_grade } : {}),
         ...(d.right ? { enforcer_right: d.right } : {}),
+        ...(d.und ? { und: d.und } : {}),
+        ...(d.lay ? { lay: d.lay } : {}),
       };
     } else {
       const nums = sorted
@@ -4160,6 +4163,8 @@ export function groupEPremDisagreementsForSendBack(
       const detailParts = sorted.map(
         d => `Premise ${d.premise_num ?? '?'}${d.right ? ` (right: ${d.right})` : ''} -- ${d.reason}`,
       );
+      const firstUnd = sorted.find(d => d.und)?.und;
+      const firstLay = sorted.find(d => d.lay)?.lay;
       out[grp.outIdx] = {
         seat: grp.seat,
         rule: 'E-PREM',
@@ -4170,6 +4175,8 @@ export function groupEPremDisagreementsForSendBack(
         enforcer_id: sorted.map(d => d.id).join('+'),
         four_layer_ok: sorted.every(d => d.four_layer_ok === true),
         ...(combinedRight ? { enforcer_right: combinedRight } : {}),
+        ...(firstUnd ? { und: firstUnd } : {}),
+        ...(firstLay ? { lay: firstLay } : {}),
       };
     }
   }

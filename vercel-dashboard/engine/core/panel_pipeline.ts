@@ -959,21 +959,29 @@ export interface JudgeEnforcerExtractedItem {
 export interface ParsedConcededPremiseEntry {
   side: 'DEFENDER' | 'CHALLENGER';
   premise_num: number;
-  grade: 'COUNTED' | 'SPARED' | 'VOID';
+  grade: 'COUNTED' | 'SPARED' | 'VOID' | '';
   clause: string;
   header_label: 'CONCEDED LINKS' | 'CHALLENGER CONCEDED LINKS';
   declared_count: number | null;
 }
 
 /**
- * Wave AQ (`RULE E-PREM` per-premise split): parse individual premise clauses from a
- * `CONCEDED LINKS:` or `CHALLENGER CONCEDED LINKS:` line, expanding grouped ranges
- * (`Premises 1-5 are spared`), lists (`Premises 3, 4 and 5 counted`, `premises 1, 2 and 6 spared`),
- * and `Spared:` section headers while deduplicating follow-up explanation sentences per premise.
- * Returns `[]` when no premise numbers appear (e.g. `CONCEDED LINKS: 0 -- none.`), letting the
- * caller fall back to one whole-line item.
+ * Wave AQ (`RULE E-PREM` per-premise split + `WALL-15771` F1 fail-closed parity guard):
+ * parse individual premise clauses from a `CONCEDED LINKS:` or `CHALLENGER CONCEDED LINKS:` line,
+ * expanding grouped ranges (`Premises 1-5 are spared`), lists (`Premises 3, 4 and 5 counted`,
+ * `Premises 1, 2, and 5 are spared`), and `Spared:` / `Counted:` section headers while deduplicating
+ * follow-up explanation sentences per premise.
+ *
+ * Fail-closed (`F1`): NEVER defaults an undecided premise to `'COUNTED'`. When `enforceCountParity`
+ * is true (default), returns `[]` whenever ANY premise has no decided grade OR the number of parsed
+ * `COUNTED` premises disagrees with the declared integer `N` in `CONCEDED LINKS: <N>`, so
+ * `extractJudgeEnforcerItems` safely falls back to emitting 1 whole-line `E-PREM` item.
  */
-export function parseConcededLinksPerPremise(rawLine: string): ParsedConcededPremiseEntry[] {
+export function parseConcededLinksPerPremise(
+  rawLine: string,
+  opts?: { enforceCountParity?: boolean },
+): ParsedConcededPremiseEntry[] {
+  const enforceCountParity = opts?.enforceCountParity !== false;
   const clean = String(rawLine || '').replace(/[*_`]+/g, '').trim();
   const headM = clean.match(/^(CHALLENGER\s+CONCEDED\s+LINKS|CONCEDED\s+LINKS)\s*:\s*(\d+)?\s*(?:--|\u2014|\u2013|-|:)?\s*([\s\S]*)$/i);
   if (!headM) return [];
@@ -1023,7 +1031,7 @@ export function parseConcededLinksPerPremise(rawLine: string): ParsedConcededPre
   }
   if (matches.length === 0) return [];
 
-  const byNum = new Map<number, { grade: 'COUNTED' | 'SPARED' | 'VOID'; clause: string; isGrouped: boolean }>();
+  const byNum = new Map<number, { grade: 'COUNTED' | 'SPARED' | 'VOID' | ''; clause: string; isGrouped: boolean }>();
   let sectionMode: 'NONE' | 'SPARED' | 'COUNTED' = 'NONE';
   let pendingCoordinatedNums: number[] = [];
   let pendingCoordinatedStart = -1;
@@ -1076,15 +1084,19 @@ export function parseConcededLinksPerPremise(rawLine: string): ParsedConcededPre
     pendingCoordinatedNums = [];
     pendingCoordinatedStart = -1;
 
-    // Classify this segment's grade from its leading ruling wording (respecting `Spared:` / `Counted:` sections
-    // so prose mentions like "the conceded Jacob/Heli..." inside `Spared and not counted:` stay SPARED,
-    // while `Counted: Premise 5 (...)` resets sectionMode to COUNTED!)
+    // Classify this segment's grade from its leading ruling wording (`WALL-15771` F1:
+    // NEVER default undecided text to 'COUNTED'; recognize clear positive sparing phrasing like
+    // `are footed and answered` / `is spared` / `not counted`, and leave undecided text as '').
     const afterNum = seg.slice(cur.end - cur.start).trim();
     const headWindow = afterNum.slice(0, 90);
     const explicitHeadRuling = afterNum.match(
       /^(?:\([^)]*\)\s*)?(?::|--|\u2014|\u2013)\s*(UNEXHIBITED|CONCEDED|COUNTED|SPARED|NOT\s+COUNTED|VOID)\b/i,
     );
-    let grade: 'COUNTED' | 'SPARED' | 'VOID';
+    const positiveSparedRe =
+      /\b(?:NOT\s+COUNTED|SPARED\s+AND\s+NOT\s+COUNTED|(?:ARE|IS)\s+(?:SPARED|FOOTED\s+AND\s+ANSWERED|EXHIBITED\s+AND\s+ANSWERED|EXHIBITED\s+AND\s+SPARED|HELD(?!\s+(?:(?:AS|TO\s+BE)\s+)?(?:CONCEDED|UNEXHIBITED|COUNTED|VOID|BROKEN|WITHDRAWN|UNFOOTED|UNANSWERED|FAILED)\b))|STANDS(?!\s+(?:(?:AS|TO\s+BE)\s+)?(?:CONCEDED|UNEXHIBITED|COUNTED|VOID|BROKEN|WITHDRAWN|UNFOOTED|UNANSWERED|FAILED)\b))\b/i;
+    const negatedPositiveRe =
+      /\b(?:(?:NOT|NO|NEVER|UN)\s*(?:SPARED|FOOTED|ANSWERED|HELD|STANDS)|(?:STANDS?|HELD)\s+(?:(?:AS|TO\s+BE)\s+)?(?:CONCEDED|UNEXHIBITED|COUNTED|VOID|BROKEN|WITHDRAWN|UNFOOTED|UNANSWERED|FAILED))\b/i;
+    let grade: 'COUNTED' | 'SPARED' | 'VOID' | '';
     if (explicitHeadRuling) {
       const tok = explicitHeadRuling[1].replace(/\s+/g, ' ').toUpperCase();
       if (tok === 'VOID') grade = 'VOID';
@@ -1094,24 +1106,32 @@ export function parseConcededLinksPerPremise(rawLine: string): ParsedConcededPre
       grade = 'SPARED';
     } else if (sectionMode === 'COUNTED') {
       if (/\bVOID\b/i.test(headWindow) && !/\bNOT\s+VOID\b/i.test(headWindow)) grade = 'VOID';
-      else if (/\b(?:NOT\s+COUNTED|IS\s+SPARED|ARE\s+SPARED)\b/i.test(headWindow)) grade = 'SPARED';
+      else if (positiveSparedRe.test(headWindow) && !negatedPositiveRe.test(headWindow)) grade = 'SPARED';
       else grade = 'COUNTED';
     } else if (/\bVOID\b/i.test(headWindow) && !/\bNOT\s+VOID\b/i.test(headWindow)) {
       grade = 'VOID';
     } else if (
-      /\b(?:NOT\s+COUNTED|SPARED\s+AND\s+NOT\s+COUNTED|ARE\s+SPARED|IS\s+SPARED)\b/i.test(headWindow) ||
+      (positiveSparedRe.test(headWindow) && !negatedPositiveRe.test(headWindow)) ||
       /^(?:\([^)]*\)\s*)?(?::|--|-|,)?\s*SPARED\b/i.test(headWindow) ||
-      /\bSPARED\b/i.test(headWindow.slice(0, 45))
+      (/\bSPARED\b/i.test(headWindow.slice(0, 45)) && !/\bNOT\s+SPARED\b/i.test(headWindow.slice(0, 45)))
     ) {
       grade = 'SPARED';
     } else if (/\b(?:UNEXHIBITED|CONCEDED|COUNTED)\b/i.test(headWindow)) {
       grade = 'COUNTED';
-    } else if (/\b(?:SPARED|NOT\s+COUNTED)\b/i.test(afterNum)) {
+    } else if (
+      (/\b(?:SPARED|NOT\s+COUNTED)\b/i.test(afterNum) && !/\bNOT\s+SPARED\b/i.test(afterNum)) ||
+      (positiveSparedRe.test(afterNum) && !negatedPositiveRe.test(afterNum))
+    ) {
       grade = 'SPARED';
-    } else if (declaredCount === 0) {
+    } else if (
+      declaredCount === 0 &&
+      !negatedPositiveRe.test(headWindow) &&
+      !/\b(?:NOT\s+SPARED|BROKEN|WITHDRAWN|UNFOOTED|UNANSWERED|FAILED)\b/i.test(headWindow)
+    ) {
       grade = 'SPARED';
     } else {
-      grade = 'COUNTED';
+      // Fail-closed (`WALL-15771` F1): never guess COUNTED when no explicit ruling word is present
+      grade = '';
     }
 
     for (const n of effectiveNums) {
@@ -1133,7 +1153,7 @@ export function parseConcededLinksPerPremise(rawLine: string): ParsedConcededPre
     }
   }
 
-  return [...byNum.entries()]
+  const entries: ParsedConcededPremiseEntry[] = [...byNum.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([premise_num, info]) => ({
       side,
@@ -1143,6 +1163,19 @@ export function parseConcededLinksPerPremise(rawLine: string): ParsedConcededPre
       header_label: headerLabel,
       declared_count: declaredCount,
     }));
+
+  // Fail-closed parity guard (`WALL-15771` F1): if any premise has an undecided grade OR the count of
+  // parsed COUNTED premises disagrees with the declared integer `N`, return [] so the caller falls
+  // back cleanly to 1 whole-line `E-PREM` item rather than inventing a grade the judge never wrote.
+  if (enforceCountParity) {
+    if (entries.some(e => e.grade === '')) return [];
+    if (declaredCount !== null) {
+      const countedTotal = entries.filter(e => e.grade === 'COUNTED').length;
+      if (countedTotal !== declaredCount) return [];
+    }
+  }
+
+  return entries;
 }
 
 /**

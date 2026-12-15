@@ -396,12 +396,15 @@ export function extractReplacedWordGrade(rule: unknown, to: unknown, item: unkno
     const nStr = (itemStr.match(/(\d+)\s*$/) || [])[1];
     if (!nStr) return '';
     const nNum = Number(nStr);
-    // Wave AQ (`DEF-WAQ-5`): reuse `parseConcededLinksPerPremise` directly so `not counted`,
-    // `Spared and not counted:` prose, Oxford commas, and ranges all match 100% identically.
-    const parseInput = /^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:/i.test(t) ? t : `CONCEDED LINKS: 1 -- ${t}`;
-    const parsed = parseConcededLinksPerPremise(parseInput);
+    // Wave AQ (`DEF-WAQ-5` + `WALL-15771` F1): reuse `parseConcededLinksPerPremise` directly
+    // (with `enforceCountParity: false` so bare premise fragments & partial edits still inspect
+    // individual decided premises, while undecided premises strictly return '' -- never 'COUNTED'!).
+    const hasConcededHeader = /^(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:/i.test(t);
+    const parseInput = hasConcededHeader ? t : `CONCEDED LINKS: 1 -- ${t}`;
+    const parsed = parseConcededLinksPerPremise(parseInput, { enforceCountParity: false });
     const hit = parsed.find(p => p.premise_num === nNum);
     if (hit) {
+      if (!hit.grade) return '';
       if (hit.grade === 'SPARED' && /\bNOT\s+VOID\b/i.test(hit.clause)) return 'NOT VOID';
       return hit.grade;
     }

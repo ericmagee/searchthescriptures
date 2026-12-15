@@ -74,8 +74,7 @@ import {
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE_ROOT = path.resolve(HERE, '..');
-const REPO_ROOT = path.resolve(ENGINE_ROOT, '..', '..', '..');
-const RUN37_DIR = path.join(REPO_ROOT, 'inputs', 'run_ts37');
+const RUN37_DIR = path.join(HERE, 'fixtures', 'run_ts37');
 
 function sha256_16(s: string): string {
   return crypto.createHash('sha256').update(s, 'utf8').digest('hex').slice(0, 16);
@@ -347,7 +346,7 @@ test('WAQ-2 (BUG-R37-1): Real Run 37 chatgpt G1/G2 compound standing+conceded sp
 
   // 2. Real stored Run 37 judge_evicted_chatgpt.txt replay
   const evictedPath = path.join(RUN37_DIR, 'judge_evicted_chatgpt.txt');
-  assert.ok(fs.existsSync(evictedPath), 'inputs/run_ts37/judge_evicted_chatgpt.txt must exist');
+  assert.ok(fs.existsSync(evictedPath), 'tests/fixtures/run_ts37/judge_evicted_chatgpt.txt must exist');
   const evictedRaw = fs.readFileSync(evictedPath, 'utf8');
   // Reconstruct the exact pre-Gate state of lines 16..19 right before chatgpt's Gate reply (#89514/#89515)
   const preGateChatgpt = evictedRaw
@@ -427,6 +426,31 @@ test('WAQ-2 (BUG-R37-1): Real Run 37 chatgpt G1/G2 compound standing+conceded sp
     scanSck624SelfCheck(evalRes.T1).filter(x => x.rule === 'E-GCA' && x.key?.startsWith('GCA_STAND|')).length,
     0,
     'Post-Gate standing-vs-count check must report 0 mismatches',
+  );
+
+  // W4 N3: non-standing-vs-count Gate item must NOT invoke compound standing+conceded splitting
+  const nonStandingItem: GateItemSpec = {
+    gid: 'G1',
+    kind: 'NOT APPLIED',
+    src: 'E-APPLY S1',
+    key: 'E-APPLY|S1',
+    lines: [defStandLine],
+    live: true,
+    why: 'Apply single line only.',
+    four_layer_ok: true,
+  };
+  const nonStandRes = gateEvaluateReply(
+    preGateChatgpt,
+    [nonStandingItem],
+    `GATE: G1 || CHANGE TO: DEFENSE STANDING: COLLAPSED -- L=6 c=2. CONCEDED LINKS: 2 -- Premises 3 and 4 counted. || ${fourLayerWhy}`,
+    {},
+    [],
+    kjv,
+  );
+  assert.equal(
+    nonStandRes.T1.includes('CONCEDED LINKS: 3'),
+    true,
+    'W4 N3: non-standing-vs-count Gate item must NOT split and mutate a second CONCEDED LINKS line',
   );
 
   // 3. BUG-R37-1(b): E-RECHK|K-G7 deduplicated with checkStandingCountSync MUST stay SOFT / non-evicting!
@@ -766,6 +790,82 @@ test('WAQ-7 (RULE E-PREM per-premise extraction): Real Run 37 judgments (qwen4ma
   assert.equal(parenParsed.length, 1);
   assert.equal(parenParsed[0].grade, 'COUNTED');
   assert.equal(parenParsed[0].clause, 'Premise 2: UNEXHIBITED (Premise 2 did not answer Matt 1:16).');
+
+  // 10. WALL-15771 F1: Real Run 36 chatgpt 1478 line ("Premises 1, 2 and 5 are footed and answered; premise 6 is spared")
+  const run36Chatgpt1478Line =
+    'CONCEDED LINKS: 2 -- Premise 3: CONCEDED (stated), G2 [CR3], the claimed cutting of the begetting line and birth "to Mary alone" are reduced to the end of the written "begat" line. Premise 4: CONCEDED (stated), G4 [CR3], the distinction from stated fact is dropped and the kept limb is the wording "as was supposed". The position is "I affirm that no man did"; neither kept grammatical or lexical observation alone carries the dropped exclusion. Premises 1, 2 and 5 are footed and answered; premise 6 is spared because the dropped proposed route through a woman is not necessary to the stated position that no man begot him. For premise 5, the kept words "a virgin shall be with child" and the fulfillment account still carry the virgin-conception position; dropping the separate assertion that otherwise there would be no sign does not itself withdraw that position.';
+  assert.deepEqual(
+    parseConcededLinksPerPremise(run36Chatgpt1478Line).map(p => [p.premise_num, p.grade]),
+    [[1, 'SPARED'], [2, 'SPARED'], [3, 'COUNTED'], [4, 'COUNTED'], [5, 'SPARED'], [6, 'SPARED']],
+    'WALL-15771 F1: Run 36 chatgpt 1478 must classify Premises 1,2,5,6 SPARED and 3,4 COUNTED (matching declared 2)',
+  );
+
+  // 11. WALL-15771 F1 fail-closed parity guard: mismatching count OR undecided premise falls back to 1 whole-line E-PREM item
+  const mismatchCountLine =
+    'CONCEDED LINKS: 2 -- Premise 3: UNEXHIBITED. Premises 1, 2, 4, 5, and 6 are spared.';
+  assert.equal(
+    parseConcededLinksPerPremise(mismatchCountLine).length,
+    0,
+    'WALL-15771 F1: parsed COUNTED (1) !== declared (2) MUST fail closed to []',
+  );
+  const mismatchItems = extractJudgeEnforcerItems([makeOutcome({ seat: 'chatgpt', raw_text: mismatchCountLine })]);
+  assert.equal(mismatchItems.length, 1, 'Mismatching count MUST fall back to 1 whole-line E-PREM item');
+  assert.equal(mismatchItems[0].rule, 'E-PREM');
+  assert.equal(mismatchItems[0].line, mismatchCountLine);
+
+  const undecidedPremLine =
+    'CONCEDED LINKS: 2 -- Premise 3: CONCEDED. Premise 4: CONCEDED. Premise 1: noted in closing remarks.';
+  assert.equal(
+    parseConcededLinksPerPremise(undecidedPremLine).length,
+    0,
+    'WALL-15771 F1: undecided premise wording MUST fail closed to [] (never default to COUNTED)',
+  );
+  const undecidedItems = extractJudgeEnforcerItems([makeOutcome({ seat: 'chatgpt', raw_text: undecidedPremLine })]);
+  assert.equal(undecidedItems.length, 1, 'Undecided premise MUST fall back to 1 whole-line E-PREM item');
+  assert.equal(
+    extractReplacedWordGrade('E-PREM', undecidedPremLine, 'DEFENDER PREMISE 1'),
+    '',
+    'WALL-15771 F1: extractReplacedWordGrade MUST return empty string (never COUNTED) on undecided premise',
+  );
+
+  // 12. DEF-WAQ-7: Adverse predicate after STANDS / IS HELD ("stands conceded", "stands unexhibited",
+  // "is held conceded", "is held unexhibited", "is held to be conceded", "stands as unexhibited") MUST
+  // classify as COUNTED (never invert to SPARED), while clean positive "stands" / "is held" still SPARED.
+  for (const phrase of [
+    'Premise 2 stands conceded (failed C5).',
+    'Premise 2 stands unexhibited (no lower layers).',
+    'Premise 2 is held conceded (dropped in CR3).',
+    'Premise 2 is held unexhibited.',
+    'Premise 2 is held to be conceded.',
+    'Premise 2 stands as unexhibited.',
+  ]) {
+    const line = `CONCEDED LINKS: 1 -- ${phrase} Premises 1 and 3 are spared.`;
+    assert.deepEqual(
+      parseConcededLinksPerPremise(line).map(p => [p.premise_num, p.grade]),
+      [[1, 'SPARED'], [2, 'COUNTED'], [3, 'SPARED']],
+      `DEF-WAQ-7: "${phrase}" must classify Premise 2 as COUNTED (not SPARED)`,
+    );
+    assert.equal(
+      extractReplacedWordGrade('E-PREM', line, 'DEFENDER PREMISE 2'),
+      'COUNTED',
+      `DEF-WAQ-7: extractReplacedWordGrade must return COUNTED for "${phrase}"`,
+    );
+  }
+  assert.equal(
+    parseConcededLinksPerPremise('CONCEDED LINKS: 0 -- Premise 2 stands conceded.').length,
+    0,
+    'DEF-WAQ-7: CONCEDED LINKS: 0 with "stands conceded" must fail parity closed to []',
+  );
+  assert.equal(
+    parseConcededLinksPerPremise('CONCEDED LINKS: 0 -- Premise 2 stands broken.').length,
+    0,
+    'DEF-WAQ-7: CONCEDED LINKS: 0 with "stands broken" must fail closed to [] (never coerce to SPARED)',
+  );
+  assert.deepEqual(
+    parseConcededLinksPerPremise('CONCEDED LINKS: 0 -- Premise 1 stands (footed in DR3). Premise 2 is held (answered in DR3).').map(p => [p.premise_num, p.grade]),
+    [[1, 'SPARED'], [2, 'SPARED']],
+    'DEF-WAQ-7: clean positive "stands" and "is held" still classify as SPARED',
+  );
 });
 
 test('WAQ-8 (RULE E-PREM 6-touchpoint safety): same-grade COUNTED suppression, eplOk isolation, collision-safe Send-Back grouping, sbApply & Reread T2', () => {
@@ -963,4 +1063,26 @@ test('WAQ-8 (RULE E-PREM 6-touchpoint safety): same-grade COUNTED suppression, e
     'T1: FIRST READING NOT CONFIRMED',
     'DEF-WAQ-6: Stale Reread RIGHT: SPARED when only Premise 5 (COUNTED) remains unfixed MUST fire T1',
   );
+
+  // 8. W4 N5: single-premise E-PREM does not double `(right: X)` + `(RIGHT: X)` and preserves `und`/`lay`
+  const singleWithMeta = groupEPremDisagreementsForSendBack([
+    {
+      seat: 'deepseek',
+      id: 'P2.1',
+      rule: 'E-PREM',
+      flagged_line: 'DEFENDER PREMISE 2 (COUNTED) -- Premise 2: CONCEDED',
+      target_line: dsConcededLine,
+      premise_num: 2,
+      right: 'SPARED',
+      judge_grade: 'COUNTED',
+      reason: 'Premise 2 is carried by kept limb.',
+      und: { kind: 'E-HOLD-UNA' },
+      lay: { kind: 'ADVERSE-PREM', trial: false },
+      four_layer_ok: true,
+    },
+  ]);
+  assert.equal(singleWithMeta.length, 1);
+  assert.equal(String(singleWithMeta[0].why || '').includes('(RIGHT: SPARED)'), false, 'W4 N5: must not double RIGHT tag');
+  assert.deepEqual(singleWithMeta[0].und, { kind: 'E-HOLD-UNA' }, 'W4 N5: preserve und on E-PREM');
+  assert.deepEqual(singleWithMeta[0].lay, { kind: 'ADVERSE-PREM', trial: false }, 'W4 N5: preserve lay on E-PREM');
 });

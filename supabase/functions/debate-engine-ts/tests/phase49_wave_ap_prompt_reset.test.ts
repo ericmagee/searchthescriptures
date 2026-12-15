@@ -340,15 +340,15 @@ test('WAP-4: JUDGE_ENFORCER_OPERATOR_MANTRA intact on all 5 surfaces + Enforcer 
 
 test('WAP-5: Real stored-judgment parser replay across Live Run 31 (1459..1461), Live Run 35 (1473..1475), and Live Run 36 (1476..1478) passes with 0 crashes & 0 K-S3 eviction storms', () => {
   const fixtureSpecs = [
-    { run: 'Run 31', rel: 'inputs/run_ts31/judgments.json', expectCount: 3, expectZeroKs3: false },
-    { run: 'Run 35', rel: 'inputs/run_ts35/debate_judgments.json', expectCount: 3, expectZeroKs3: true },
-    { run: 'Run 36', rel: 'inputs/run_ts36/debate_judgments.json', expectCount: 3, expectZeroKs3: true },
+    { run: 'Run 31', rel: 'tests/fixtures/run_ts31/judgments.json', expectCount: 3, expectZeroKs3: false },
+    { run: 'Run 35', rel: 'tests/fixtures/run_ts35/debate_judgments.json', expectCount: 3, expectZeroKs3: true },
+    { run: 'Run 36', rel: 'tests/fixtures/run_ts36/debate_judgments.json', expectCount: 3, expectZeroKs3: true },
   ];
 
   let totalReplayed = 0;
   for (const spec of fixtureSpecs) {
-    const full = path.join(REPO_ROOT, spec.rel);
-    assert.ok(fs.existsSync(full), `Expected stored judgment fixture at ${spec.rel}`);
+    const full = path.join(ENGINE_ROOT, spec.rel);
+    assert.ok(fs.existsSync(full), `Expected committed judgment fixture at ${spec.rel}`);
     const rows = JSON.parse(fs.readFileSync(full, 'utf8')) as Array<{
       id: number;
       judge_seat: string;
