@@ -621,6 +621,41 @@ export function toCallCostEntry(
 }
 
 /**
+ * Wave AN (`BUG-R34-5`): records a timed-out or provider-errored judge call into `call_costs`
+ * (`f: 'none'`, `finish_reason: 'timeout' | 'error'`, `elapsed_ms`, `error`) so `s30` cost
+ * accounting stays transparent and never silently drops failed/timed-out attempts.
+ */
+export function toFailedCallCostEntry(
+  stage: string,
+  seat: string,
+  model: string,
+  elapsedMs: number,
+  errMessage: string,
+): CallCostEntry {
+  const msg = String(errMessage || 'provider/transport error').replace(/\s+/g, ' ').trim().slice(0, 240);
+  const isTimeout = /timeout|timed\s*out|abort|deadline/i.test(msg);
+  return {
+    stage,
+    seat,
+    model,
+    prompt_tokens: 0,
+    completion_tokens: 0,
+    cost_usd: 0,
+    n: stage,
+    m: model,
+    f: 'none',
+    i: 0,
+    o: 0,
+    cr: 0,
+    w5: 0,
+    response_id: null,
+    elapsed_ms: Math.max(0, Math.round(elapsedMs)),
+    finish_reason: isTimeout ? 'timeout' : 'error',
+    error: msg,
+  };
+}
+
+/**
  * Deduplicates `call_costs` by provider response ID (`id`/`responseId`) and builds
  * the exact `record_debate_row_tokens` RPC payload via `handlers/call_costs.ts` (`runCallCostsCollect`),
  * enforcing `ASK 632` `ov=1` exclusion (`w1 + (ov ? 0 : w5)`) and numeric `k` index parity.
@@ -675,9 +710,9 @@ export function buildDebateRowTokensPayload(
   }
 
   const collected = runCallCostsCollect({ calls: rawCalls });
-  // Wave D (`WALL-14745 P4`) + Wave M (`WALL-15067 P4`): preserve optional `elapsed_ms`,
-  // `reasoning_tokens`, `grok_conv_id`, and `finish_reason` onto `pCalls` so
-  // `record_debate_row_tokens` persists them in `debate_results.call_costs`.
+  // Wave D (`WALL-14745 P4`) + Wave M (`WALL-15067 P4`) + Wave AN (`BUG-R34-5`): preserve optional
+  // `elapsed_ms`, `reasoning_tokens`, `grok_conv_id`, `finish_reason`, and `error` onto `pCalls`
+  // so `record_debate_row_tokens` persists them in `debate_results.call_costs`.
   const p4MetaByKey = new Map<
     string,
     {
@@ -685,18 +720,23 @@ export function buildDebateRowTokensPayload(
       reasoning_tokens?: number | null;
       grok_conv_id?: string | null;
       finish_reason?: string | null;
+      error?: string | null;
     }
   >();
+  const p4StageIdxMap = new Map<string, number>();
   for (let idx = 0; idx < (entries || []).length; idx++) {
     const e = entries[idx];
     if (!e) continue;
-    const n = e.n || e.stage || 'CALL';
-    const numK = typeof e.k === 'number' && Number.isFinite(e.k) ? e.k : idx;
+    const n = e.n || e.stage || 'call';
+    const nextIdx = p4StageIdxMap.get(n) ?? 0;
+    p4StageIdxMap.set(n, nextIdx + 1);
+    const numK = typeof e.k === 'number' && Number.isFinite(e.k) ? e.k : nextIdx;
     const meta = {
       ...(e.elapsed_ms != null ? { elapsed_ms: Number(e.elapsed_ms) } : {}),
       ...(e.reasoning_tokens != null ? { reasoning_tokens: Number(e.reasoning_tokens) } : {}),
       ...(e.grok_conv_id ? { grok_conv_id: String(e.grok_conv_id) } : {}),
       ...(e.finish_reason ? { finish_reason: String(e.finish_reason) } : {}),
+      ...(e.error ? { error: String(e.error) } : {}),
     };
     if (Object.keys(meta).length > 0) {
       p4MetaByKey.set(`${n}|${numK}|${e.m || e.model || 'unknown'}`, meta);
@@ -725,6 +765,7 @@ export function buildDebateRowTokensPayload(
       if (p4.reasoning_tokens != null) item.reasoning_tokens = p4.reasoning_tokens;
       if (p4.grok_conv_id) item.grok_conv_id = p4.grok_conv_id;
       if (p4.finish_reason) item.finish_reason = p4.finish_reason;
+      if (p4.error) item.error = p4.error;
     }
     return item;
   });

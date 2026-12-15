@@ -1477,11 +1477,12 @@ async function main(): Promise<void> {
     `posture=${POSTURE_PART2.includes(c8L4Rule)}, eAns=${JUDGE_ENFORCER_RULES.includes(c8L4Rule)}, followup=${ENFORCER_FOLLOWUP_RULES.includes(c8L4Rule)}, assume=${acUserPrompt.includes(c8L4Rule)}`,
   );
 
-  // AM-41 (`#3480` Wave AM release version bump):
+  // AM-41 (`#3480` Wave AM release version bump; Wave AN bumped to 0.50.0):
+  const [svMaj, svMin] = SERVICE_VERSION.split('.').map(Number);
   check(
     'AM-41',
-    'Wave AM release version bumped cleanly to SERVICE_VERSION=0.49.0',
-    SERVICE_VERSION === '0.49.0',
+    'SERVICE_VERSION is >= 0.49.0 (Wave AM+)',
+    svMaj > 0 || (svMaj === 0 && svMin >= 49),
     `SERVICE_VERSION=${SERVICE_VERSION}`,
   );
 

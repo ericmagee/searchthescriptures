@@ -521,13 +521,22 @@ export function runCureEvaluate(
     if (it.status === 'CURED') return it;
     let status = sub.status;
     let why = sub.why;
-    let respLine = sub.response_line || it.response_line || null;
+    // Wave AN (`BUG-R34-3`): never carry Cure 1's stale `it.response_line` onto a FUM
+    // `"no written cure response"` audit row when `sub.response_line` is `null`.
+    let respLine = sub.response_line ?? null;
     // Recognize explicit RETRACT <pair/link> lines (matching LIB[1548] synthetic retraction path;
     // P1-S3-4: reject negative phrasing like "I do not retract"; Wave AA BUG-TS23-8c: for K-CON,
     // require explicit reference to K-CON / CONTRADICTION / LINK <n> / <D|C><n> so an unrelated
     // RETRACT line never silently marks K-CON CURED without updating the verdict text).
     const NEG_RET_EARLY_RE = /\b(?:do\s+not|does\s+not|did\s+not|will\s+not|cannot|can't|won't|never|not|no)\s+retract(?:ed|ion)?\b/i;
-    if (status !== 'CURED' && /\bRETRACT\b/i.test(reply)) {
+    const ruleUpEarly = String(it.rule || '').toUpperCase();
+    const layKindEarly = String((it as Record<string, unknown>).kind || '').toUpperCase();
+    const forbidsBareRetractEarly =
+      ['K-G6', 'K-G8', 'K-S3', 'K-L4LEN', 'K-W', 'K-V', 'K-RUL'].includes(ruleUpEarly) ||
+      (ruleUpEarly === 'K-G7' && /\bOOR\s+COUNTED\b/i.test(String(it.link || ''))) ||
+      ((ruleUpEarly === 'K-LYR' || ruleUpEarly === 'E-LAY') &&
+        ['RESULT', 'KEYSTONE', 'ADVERSE-AC', 'ADVERSE-PREM'].includes(layKindEarly));
+    if (status !== 'CURED' && !forbidsBareRetractEarly && /\bRETRACT\b/i.test(reply)) {
       const linkTok = String(it.link || it.pair || '').trim().toLowerCase();
       const isKConRule = String(it.rule || '').toUpperCase() === 'K-CON';
       const kconNumM = linkTok.match(/\b(?:link\s+|[dc])(\d+)\b/i);

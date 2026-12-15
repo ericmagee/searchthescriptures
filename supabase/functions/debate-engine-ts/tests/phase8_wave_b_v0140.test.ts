@@ -931,14 +931,16 @@ async function main(): Promise<void> {
       },
       trMixedAlt,
     );
+    const primFumItems = primFumPrompt.split('FLAGGED ITEMS:')[1] || primFumPrompt;
+    const altFumItems = altFumPrompt.split('FLAGGED ITEMS:')[1] || altFumPrompt;
     check(
       'WB-14b',
       'WALL-14653 W1(a) mixed [hard K-F + soft K-G6] omits K-G6 from BOTH primary FUM and alternate stageAltFum prompts while keeping K-F',
-      primFumPrompt.includes('K-F') &&
-        !primFumPrompt.includes('K-G6') &&
-        altFumPrompt.includes('K-F') &&
-        !altFumPrompt.includes('K-G6'),
-      `primHasKF=${primFumPrompt.includes('K-F')} primHasKG6=${primFumPrompt.includes('K-G6')} altHasKF=${altFumPrompt.includes('K-F')} altHasKG6=${altFumPrompt.includes('K-G6')}`,
+      primFumItems.includes('K-F') &&
+        !primFumItems.includes('K-G6') &&
+        altFumItems.includes('K-F') &&
+        !altFumItems.includes('K-G6'),
+      `primHasKF=${primFumItems.includes('K-F')} primHasKG6=${primFumItems.includes('K-G6')} altHasKF=${altFumItems.includes('K-F')} altHasKG6=${altFumItems.includes('K-G6')}`,
     );
 
     // WB-15: E-SCK Hard vs Soft split

@@ -376,6 +376,8 @@ export interface CallCostEntry {
   grok_conv_id?: string | null;
   /** Wave M (`WALL-15067 P4` / `B2`): provider `finish_reason` persisted in `debate_results.call_costs`. */
   finish_reason?: string | null;
+  /** Wave AN (`BUG-R34-5`): timeout/provider-error message persisted in `call_costs` (`s30` transparency). */
+  error?: string | null;
 }
 
 export interface EnforcerLogEntry {

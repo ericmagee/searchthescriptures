@@ -2979,8 +2979,15 @@ export function cureReasoned(replyText: unknown, flaggedLines: Array<unknown> = 
   return [...out];
 }
 
-const CURE_HEADER_RE =
-  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s*(?:--|\u2014|\u2013|:|\|\|)?\s*|ITEM\s+\d+\s*(?:--|\u2014|\u2013|:|\|\|)\s*)?((?:K|E)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\u2014|\u2013|\|\|)/i;
+const CURE_PARENLESS_LINK_PAT =
+  '(?:SENTENCE\\s+)?(?:D\\d+\\s+vs\\.?\\s+C\\d+|WHICH\\s+HOLDS|ANSWER\\s+CHECK|RESULT|KEYSTONE|CLAUSE|DEFENDER\\s+(?:CR[1-4]|STANDING|COUNTED\\s+PREMISES|OOR\\s+COUNTED)|CHALLENGER\\s+(?:DR[1-4]|STANDING|COUNTED\\s+PREMISES|OOR\\s+COUNTED)|D\\d+|C\\d+|Premise\\s+\\d+)(?:\\s*#\\d+)?';
+
+// Wave AN (`BUG-R34-3`): also recognize `CHANGE(?: TO)? -- K-<RULE>`, `RESTATED/RETRACTED K-<RULE>`,
+// and paren-less `K-SU D4 vs C3:` / `K-SU WHICH HOLDS:` cure block headers.
+const CURE_HEADER_RE = new RegExp(
+  `^(?:[-\\u2022>]\\s*|\\d+[.)]\\s*|#+\\s*)?(?:(?:CURED|CHANGE(?:\\s+TO)?|RESTATED|RETRACTED)\\s*(?:--|\\u2014|\\u2013|:|\\|\\|)?\\s*|ITEM\\s+\\d+\\s*(?:--|\\u2014|\\u2013|:|\\|\\|)\\s*)?((?:K|E)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\\s*\\([^)\\n]*\\)|\\s+${CURE_PARENLESS_LINK_PAT})?\\s*(?::|--|\\u2014|\\u2013|\\|\\|)`,
+  'i',
+);
 
 // Wave AF (`BUG-R27-4L-2` / `WALL-15568` B5): also capture `Item <N> -- ...` / `Item <N> \u2014 ...`
 // headers that name a pair (`D1 vs C1`) or multiple cure rules (`+ K-G4 + K-SU`) without placing a
@@ -2988,14 +2995,21 @@ const CURE_HEADER_RE =
 const CURE_ITEM_HEADER_RE =
   /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?ITEM\s+\d+\s*(?:--|\u2014|\u2013|:|\|\|)\s*\S/i;
 
-const CURE_BLOCK_BOUNDARY_RE =
-  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s+(?!line\s*:)(?:K-|E-|[A-Z])|CURED\s*(?:--|\u2014|\u2013|:|\|\|)\s*(?:K|E)-|ITEM\s+\d+\s*(?:--|\u2014|\u2013|:|\|\|)|(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\u2014|\u2013|\|\|))/i;
+const CURE_BLOCK_BOUNDARY_RE = new RegExp(
+  `^(?:[-\\u2022>]\\s*|\\d+[.)]\\s*|#+\\s*)?(?:CURED\\s+(?!line\\s*:)(?:K-|E-|[A-Z])|(?:CURED|CHANGE(?:\\s+TO)?|RESTATED|RETRACTED)\\s*(?:--|\\u2014|\\u2013|:|\\|\\|)?\\s*(?:K|E)-|ITEM\\s+\\d+\\s*(?:--|\\u2014|\\u2013|:|\\|\\|)|(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\\s*\\([^)\\n]*\\)|\\s+${CURE_PARENLESS_LINK_PAT})?\\s*(?::|--|\\u2014|\\u2013|\\|\\|))`,
+  'i',
+);
 
 const CURE_CONTINUATION_LINE_RE =
   /^(?:[-\u2022>]\s*)?(?:FORCED(?:\s*\([^)]*\))?\s*:|PRESSED\s*:|STATEMENT\s*:|CORRECTED\s+(?:COUNT|STANDING|RESULT)\s*:|ANSWER\s+CHECK\s*:|Cured\s+line\s*:|Line\s*:|POINT\s*:|GROUND\s*:|(?:DEFENDER|CHALLENGER)\s*\[|\[L[1-4]\]|D\d+\s+vs\.?\s+C\d+\b|(?:DEFENDER|CHALLENGER)\s*\||KEYSTONE\s*:|RESULT\s*:|WHICH\s+HOLDS\s*:|DEFENDER\s+LINK\b|CHALLENGER\s+LINK\b|RESTATED\b|CHANGE\s+TO\b|RETRACTED\b|NOT\s+HELD\b)/i;
 
-const CURE_INLINE_WRAPPER_RE =
-  /^(?:[-\u2022>]\s*|\d+[.)]\s*|#+\s*)?(?:CURED\s*(?:--|\u2014|\u2013|:|\|\|)?\s*|ITEM\s+\d+\s*(?:--|\u2014|\u2013|:|\|\|)\s*)?(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\s*\([^)\n]*\))?\s*(?::|--|\u2014|\u2013|\|\|)\s*(\S[\s\S]*)$/i;
+// Wave AN v2 (`AN-4`): unwrap `CURED`, `CHANGE(?: TO)?`, and `RESTATED` prefixes cleanly while
+// intentionally keeping leading `RETRACTED` intact so `RETRACTED K-B (D1 vs C1): [CR2] "..."`
+// preserves its `RETRACTED` token for `isRetracted`.
+const CURE_INLINE_WRAPPER_RE = new RegExp(
+  `^(?:[-\\u2022>]\\s*|\\d+[.)]\\s*|#+\\s*)?(?:(?:CURED|CHANGE(?:\\s+TO)?|RESTATED)\\s*(?:--|\\u2014|\\u2013|:|\\|\\|)?\\s*|ITEM\\s+\\d+\\s*(?:--|\\u2014|\\u2013|:|\\|\\|)\\s*)?(?:K-[A-Z0-9]+(?:-[A-Z0-9]+)*|E-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\\s*\\([^)\\n]*\\)|\\s+${CURE_PARENLESS_LINK_PAT})?\\s*(?::|--|\\u2014|\\u2013|\\|\\|)\\s*(\\S[\\s\\S]*)$`,
+  'i',
+);
 
 export interface MultilineCureBlock {
   header: string;
@@ -3060,6 +3074,25 @@ export function extractMultilineCureBlocks(replyText: unknown): MultilineCureBlo
         }
         const peek = rawLines[j + 1];
         if (peek && !CURE_BLOCK_BOUNDARY_RE.test(peek) && CURE_CONTINUATION_LINE_RE.test(peek)) {
+          // Wave AN (`BUG-R34-3`): never swallow standalone `WHICH HOLDS:` or `D<n> vs C<m>:`
+          // lines across a blank line into a prior `K-S3`/`K-SC` block (or a block targeting a
+          // different collision pair / non-WHICH-HOLDS target).
+          const isKs3OrKscOnly =
+            blockRule === 'K-S3' ||
+            blockRule === 'K-SC' ||
+            (Boolean(blockRules && blockRules.length > 0) &&
+              blockRules!.every(r => r === 'K-S3' || r === 'K-SC'));
+          const peekIsWhichHolds = /^(?:[-\u2022>]\s*)?WHICH\s+HOLDS\s*:/i.test(peek);
+          const peekPairM = peek.match(/^(?:[-\u2022>]\s*)?(D\d+\s+vs\.?\s+C\d+)\b/i);
+          const hdrNorm = normCurePairCompare(hdr);
+          const hdrPairM = hdrNorm.match(/\b(D\d+\s+VS\s+C\d+)\b/);
+          if (
+            (isKs3OrKscOnly && (peekIsWhichHolds || Boolean(peekPairM))) ||
+            (peekIsWhichHolds && !hdrNorm.includes('WHICH HOLDS')) ||
+            (peekPairM && hdrPairM && normCurePairCompare(peekPairM[1]) !== hdrPairM[1])
+          ) {
+            break;
+          }
           continue;
         }
         break;
@@ -3117,6 +3150,20 @@ function normCurePairCompare(s: string): string {
 }
 
 /**
+ * Wave AN v2 (`AN-1`): boundary-safe target matcher enforcing `(?<![A-Z0-9])` / `(?![A-Z0-9])`
+ * around alphanumeric edges so `DEFENDER CR4 #1` NEVER substring-matches `DEFENDER CR4 #10..#19`
+ * (nor `D1 vs C1` matching `D1 vs C10`).
+ */
+function normCurePairContains(haystack: string, normTarget: string): boolean {
+  if (!normTarget) return false;
+  const h = normCurePairCompare(haystack);
+  const esc = normTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pre = /^[A-Z0-9]/.test(normTarget) ? '(?<![A-Z0-9])' : '';
+  const post = /[A-Z0-9]$/.test(normTarget) ? '(?![A-Z0-9])' : '';
+  return new RegExp(`${pre}${esc}${post}`).test(h);
+}
+
+/**
  * Pure TypeScript port of `LIB[701]` `mlsCure`:
  * evaluates cure replies for `K-SU`, `K-SU-AC`, `K-ML`, `K-RUD`, and `K-GLS` items,
  * checking for explicit retraction, restated companion-verse citation, or sentence-unit reading.
@@ -3133,12 +3180,38 @@ export function mlsCure(
   const pair = String(item?.pair || item?.link || '').replace(/^SENTENCE\s+/i, '').trim();
   const normPair = normCurePairCompare(pair);
   const blocks = extractMultilineCureBlocks(txt);
+  const extractHeaderTarget = (hdr: string): string | null => {
+    const h = normCurePairCompare(hdr);
+    const pm = h.match(/\b(D\d+\s+VS\s+C\d+)\b/);
+    if (pm) return pm[1];
+    if (/\bWHICH\s+HOLDS\b/.test(h)) return 'WHICH HOLDS';
+    if (/\bANSWER\s+CHECK\b/.test(h)) return 'ANSWER CHECK';
+    if (/\bKEYSTONE\b/.test(h)) return 'KEYSTONE';
+    if (/\bRESULT\b/.test(h)) return 'RESULT';
+    return null;
+  };
   const matchedBlock =
     blocks.find(
       b =>
         cureBlockMatchesRule(b, rule) &&
-        (normPair ? normCurePairCompare(b.header).includes(normPair) : true),
-    ) || null;
+        (normPair ? normCurePairContains(b.header, normPair) : true),
+    ) ||
+    (normPair
+      ? blocks.find(b => {
+          if (!cureBlockMatchesRule(b, rule) || !b.body) return false;
+          const hdrTarget = extractHeaderTarget(b.header);
+          if (hdrTarget && hdrTarget !== normPair) return false;
+          return normCurePairContains(b.body, normPair);
+        }) || null
+      : null);
+  const isLineOwnedByOtherTargetBlock = (lineIdx: number): boolean => {
+    if (!normPair) return false;
+    return blocks.some(b => {
+      if (!b.line_indices || !b.line_indices.includes(lineIdx)) return false;
+      const hdrTarget = extractHeaderTarget(b.header);
+      return Boolean(hdrTarget && hdrTarget !== normPair);
+    });
+  };
   const rawLines = buildLineIndexMap(txt);
   let fallbackMatch: string | undefined;
   if (!matchedBlock) {
@@ -3146,7 +3219,8 @@ export function mlsCure(
       const l = rawLines[li];
       if (!l) continue;
       if (isLineOwnedByOtherCureRule(li, rule, blocks)) continue;
-      if (matchCureResponseRule(l, rule) && (normPair ? normCurePairCompare(l).includes(normPair) : true)) {
+      if (isLineOwnedByOtherTargetBlock(li)) continue;
+      if (matchCureResponseRule(l, rule) && (normPair ? normCurePairContains(l, normPair) : true)) {
         fallbackMatch = l;
         break;
       }
@@ -3395,11 +3469,22 @@ export function evaluateCureReplySubstance(
   const correctedResultLines = lines.filter(l => /^CORRECTED\s+RESULT\s*:/i.test(l));
   const correctedResultCount = correctedResultLines.length;
 
+  const CORRECTED_RULE_PFX =
+    '(?:(?:[-\\u2022>]\\s*|\\d+[.)]\\s*)?(?:(?:CURED|CHANGE(?:\\s+TO)?|RESTATED)\\s*(?:--|\\u2014|\\u2013|:|\\|\\|)?\\s*)?(?:K|E)-[A-Z0-9-]+(?:\\s*\\([^)\\n]*\\))?\\s*(?::|--|\\|\\||\\u2014|\\u2013)\\s*)?';
+  const CORRECTED_COUNT_LINE_RE = new RegExp(
+    `^${CORRECTED_RULE_PFX}(?:CORRECTED\\s+STANDING\\s*:[^\\n]*?(?:--|\\u2014|\\u2013|;|\\|\\|)\\s*)?CORRECTED\\s+COUNT\\s*:\\s*(DEFENDER|CHALLENGER)?\\s*(?:CONCEDED\\s+LINKS\\s*[:=]?\\s*)?(\\d+)\\b`,
+    'i',
+  );
+  const CORRECTED_STANDING_LINE_RE = new RegExp(
+    `^${CORRECTED_RULE_PFX}(?:CORRECTED\\s+COUNT\\s*:[^\\n]*?(?:--|\\u2014|\\u2013|;|\\|\\|)\\s*)?CORRECTED\\s+STANDING\\s*:\\s*(DEFENDER|CHALLENGER|DEFENSE|CHALLENGE)?\\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\\b`,
+    'i',
+  );
+
   const parseCorrectedCounts = (side: string): Array<{ n: number; line: string }> => {
     const sd = String(side || '').toUpperCase();
     const out: Array<{ n: number; line: string }> = [];
     for (const l of lines) {
-      const m = l.match(/^CORRECTED\s+COUNT\s*:\s*(DEFENDER|CHALLENGER)?\s*(?:CONCEDED\s+LINKS\s*[:=]?\s*)?(\d+)\b/i);
+      const m = l.match(CORRECTED_COUNT_LINE_RE);
       if (!m) continue;
       const lineSide = (m[1] || 'DEFENDER').toUpperCase();
       if (!sd || sd === 'JUDGE' || lineSide === sd) {
@@ -3413,7 +3498,7 @@ export function evaluateCureReplySubstance(
     const sd = String(side || '').toUpperCase();
     const out: Array<{ st: string; line: string }> = [];
     for (const l of lines) {
-      const m = l.match(/^CORRECTED\s+STANDING\s*:\s*(DEFENDER|CHALLENGER|DEFENSE|CHALLENGE)?\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i);
+      const m = l.match(CORRECTED_STANDING_LINE_RE);
       if (!m) continue;
       const rawSide = (m[1] || 'DEFENDER').toUpperCase();
       const lineSide = rawSide.startsWith('CHAL') ? 'CHALLENGER' : 'DEFENDER';
@@ -3465,13 +3550,59 @@ export function evaluateCureReplySubstance(
       };
     }
 
-    // If neither CORRECTED COUNT nor CORRECTED STANDING was given, allow explicit CHANGE TO / RESTATED standing or count line
+    // Wave AN v2 (`AN-3`, Ruling 412): compute `isOorCountedItem`, minimum required count
+    // (`Math.max(1, distinctNamedLinksCount)`), and explicit `TOUCHES NO LINK: <5+ words>` retag
+    // BEFORE both the restated branch and the corrected-count branch so neither count-0/undercount
+    // escapes nor valid `TOUCHES NO LINK` retags dead-end.
+    const isOorCountedItem = /\bOOR\s+COUNTED\b/i.test(link);
+    const minRequiredOor = (() => {
+      if (!isOorCountedItem) return 0;
+      const explicitMin = Number((item as Record<string, unknown>).min_required_count || 0);
+      if (Number.isInteger(explicitMin) && explicitMin >= 1) return explicitMin;
+      const whyDistinctM = String(item.why || '').match(/\bmarks\s+(\d+)\s+distinct\b/i);
+      if (whyDistinctM) return Math.max(1, Number(whyDistinctM[1]));
+      return 1;
+    })();
+    // Wave AN v3 (`AN-6`): NEVER fall back to unscoped `lines.join('\n')` when `respLine` is null,
+    // so an unrelated `K-S3` `TOUCHES NO LINK` line cannot be stolen by a silent `K-G7 OOR COUNTED` item.
+    const oorScanText = respLine || '';
+    const oorTnlM = isOorCountedItem ? oorScanText.match(/\bTOUCHES\s+NO\s+LINK\b\s*:?\s*(.*)$/i) : null;
+    const oorTouchesNoLink = Boolean(
+      oorTnlM && oorTnlM[1].split(/\s+/).filter(Boolean).length >= 5,
+    );
+
+    // If neither CORRECTED COUNT nor CORRECTED STANDING was given, allow explicit TOUCHES NO LINK
+    // retag for OOR COUNTED items or explicit CHANGE TO / RESTATED standing or count line
     if (ns.length === 0 && sv.length === 0) {
+      if (isOorCountedItem && oorTouchesNoLink) {
+        return {
+          rule,
+          link,
+          status: 'CURED',
+          why: `CURED (${rule}): OOR closing line(s) retagged TOUCHES NO LINK with reason (Ruling 412)`,
+          silent: false,
+          trial_skipped: false,
+          response_line: respLine || oorScanText,
+          retracted: false,
+        };
+      }
       const restatedSt = respLine?.match(/\b(?:DEFENSE|CHALLENGE)\s+STANDING\s*:\s*(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i);
       const restatedCnt = respLine?.match(/\b(?:CHALLENGER\s+)?CONCEDED\s+LINKS\s*:\s*(\d+)\b/i);
       if (restatedSt || restatedCnt) {
         const cntVal = restatedCnt ? Number(restatedCnt[1]) : null;
         const stVal = restatedSt ? restatedSt[1].toUpperCase() : null;
+        if (isOorCountedItem && (cntVal === null || cntVal < minRequiredOor)) {
+          return {
+            rule,
+            link,
+            status: 'UNCURED',
+            why: `restated count ${cntVal ?? 0} is below required ${minRequiredOor} COUNTED OOR link(s) for ${side}; raise count >= ${minRequiredOor} or retag the OOR line(s) TOUCHES NO LINK: <5+ words> (Ruling 412)`,
+            silent: false,
+            trial_skipped: false,
+            response_line: respLine,
+            retracted: false,
+          };
+        }
         if (cntVal !== null && cntVal > 0 && stVal === 'SELF-SUPPORTED') {
           return {
             rule,
@@ -3518,6 +3649,18 @@ export function evaluateCureReplySubstance(
     if (effectiveCount !== null) {
       const n = effectiveCount;
       const st = sv.length === 1 ? sv[0] : null;
+      if (isOorCountedItem && n < minRequiredOor && !oorTouchesNoLink) {
+        return {
+          rule,
+          link,
+          status: 'UNCURED',
+          why: `count ${n} is below required ${minRequiredOor} COUNTED OOR link(s) for ${side}; raise count >= ${minRequiredOor} or retag the OOR line(s) TOUCHES NO LINK: <5+ words> (Ruling 412)`,
+          silent: false,
+          trial_skipped: false,
+          response_line: cs[0]?.line || ss[0]?.line || respLine,
+          retracted: false,
+        };
+      }
       if (n > 0 && st === 'SELF-SUPPORTED') {
         return {
           rule,
@@ -3637,14 +3780,14 @@ export function evaluateCureReplySubstance(
     };
     const matchedBlock =
       pickUnusedBlock(
-        b => blockMatchesRule(b) && Boolean(normPairKey) && normCurePairCompare(b.header).includes(normPairKey),
+        b => blockMatchesRule(b) && Boolean(normPairKey) && normCurePairContains(b.header, normPairKey),
       ) ||
       multilineBlocks.find(
-        b => blockMatchesRule(b) && Boolean(normPairKey) && normCurePairCompare(b.header).includes(normPairKey),
+        b => blockMatchesRule(b) && Boolean(normPairKey) && normCurePairContains(b.header, normPairKey),
       ) ||
       (!normPairKey ? pickUnusedBlock(b => blockMatchesRule(b)) || multilineBlocks.find(b => blockMatchesRule(b)) || null : null) ||
       (syntheticLink && itemExplicitPair
-        ? pickUnusedBlock(b => blockMatchesRule(b) && normCurePairCompare(b.header).includes(itemExplicitPair))
+        ? pickUnusedBlock(b => blockMatchesRule(b) && normCurePairContains(b.header, itemExplicitPair))
         : null) ||
       (syntheticLink
         ? pickUnusedBlock(b => {
@@ -3655,11 +3798,29 @@ export function evaluateCureReplySubstance(
           }) || multilineBlocks.find(b => blockMatchesRule(b)) || null
         : null);
 
+    // Wave AN v3 (`AN-9`): compare the full `(SIDE, ROUND, #N)` tuple (e.g. `DEFENDER CR4 #1` vs
+    // `CHALLENGER DR4 #1` vs `DEFENDER CR3 #1`), never only `#N`, so silent items on one side/round
+    // cannot steal multiline body lines from another side/round's `#1` block.
+    const extractKs3Tuple = (s: string): string | null => {
+      const m = s.match(/\b(DEFENDER|CHALLENGER)\s+((?:CR|DR)[1-4])\s*#(\d+)\b/i);
+      return m ? `${m[1].toUpperCase()} ${m[2].toUpperCase()} #${m[3]}` : null;
+    };
+    const itemKs3Tuple = rule === 'K-S3' ? extractKs3Tuple(normPairKey) : null;
+    const isLineOwnedByOtherIndexedKs3Block = (lineIdx: number): boolean => {
+      if (!itemKs3Tuple) return false;
+      return multilineBlocks.some(b => {
+        if (!b.line_indices || !b.line_indices.includes(lineIdx)) return false;
+        const hdrTuple = extractKs3Tuple(b.header);
+        return Boolean(hdrTuple && hdrTuple !== itemKs3Tuple);
+      });
+    };
+
     const findScopedLine = (pred: (l: string) => boolean): string | null => {
       for (let li = 0; li < rawIndexedLines.length; li++) {
         const l = rawIndexedLines[li];
         if (!l) continue;
         if (isLineOwnedByOtherCureRule(li, rule, multilineBlocks)) continue;
+        if (isLineOwnedByOtherIndexedKs3Block(li)) continue;
         if (pred(l)) return l;
       }
       return null;
@@ -3682,12 +3843,20 @@ export function evaluateCureReplySubstance(
           ? 'DEFENDER'
           : '';
       const ks3TargetRound = (normPairKey.match(/\b((?:CR|DR)[1-4])\b/i) || [])[1]?.toUpperCase() || '';
+      // Wave AN (`BUG-R34-2`) + v3 (`AN-9`): if a multi-line `K-S3` block explicitly names this
+      // item's full `(SIDE, ROUND, #N)` tuple, prefer that exact block without colliding.
+      if (itemKs3Tuple && matchedBlock && normCurePairContains(matchedBlock.header, normPairKey)) {
+        return combineMultilineBlock(matchedBlock);
+      }
       const candidates: Array<{ li: number; l: string; score: number }> = [];
       for (let li = 0; li < rawIndexedLines.length; li++) {
         const l = rawIndexedLines[li];
         if (!l || /^RULING\b/i.test(l)) continue;
         if (isLineOwnedByOtherCureRule(li, rule, multilineBlocks)) continue;
+        if (isLineOwnedByOtherIndexedKs3Block(li)) continue;
         if (!matchCureResponseRule(l, rule)) continue;
+        const lineTuple = extractKs3Tuple(l);
+        if (itemKs3Tuple && lineTuple && lineTuple !== itemKs3Tuple) continue;
         const isOorShape = /^(?:(?:Line\s*:\s*)?(?:K-S3\b[^:\n]*:\s*)?(?:CURED\s*(?:--|\u2014|\u2013|:)\s*)?)?(?:DEFENDER|CHALLENGER)\s*\|\s*\[?(?:CR|DR)[1-4]\]?\s*\|/i.test(l);
         const isKs3AnswerShape = /\b(?:TOUCHES\s+NO\s+LINK|COUNTED|NOT\s+HELD)\b/i.test(l);
         // Wave AI (`sol 85192..85202`): also match explicit `K-S3`-labeled cure lines carrying
@@ -3718,10 +3887,11 @@ export function evaluateCureReplySubstance(
         const lw = new Set(normWords(l).split(' ').filter(w => w.length >= 4));
         let overlap = 0;
         for (const w of itemWords) if (lw.has(w)) overlap++;
+        const exactIdxBonus = itemKs3Tuple && lineTuple === itemKs3Tuple ? 500 : 0;
         const explicitKs3Bonus = /\bK-S3\b/i.test(l) ? 2 : 0;
         const unusedBonus = usedKs3LineIdxs.has(li) ? 0 : 100;
         const oorBonus = isOorShape ? 15 : 0;
-        candidates.push({ li, l, score: unusedBonus + overlap * 10 + oorBonus + explicitKs3Bonus });
+        candidates.push({ li, l, score: exactIdxBonus + unusedBonus + overlap * 10 + oorBonus + explicitKs3Bonus });
       }
       if (candidates.length === 0) return null;
       candidates.sort((a, b) => b.score - a.score || a.li - b.li);
@@ -3740,14 +3910,14 @@ export function evaluateCureReplySubstance(
             !(rule === 'K-S3' && /^RULING\b/i.test(l)) &&
             matchCureResponseRule(l, rule) &&
             Boolean(normPairKey) &&
-            normCurePairCompare(l).includes(normPairKey),
+            normCurePairContains(l, normPairKey),
         ) ||
         findScopedLine(
           l =>
             !(rule === 'K-S3' && /^RULING\b/i.test(l)) &&
             matchCureResponseRule(l, rule) &&
             (/^(?:RESTATED|RETRACTED|CHANGE\s+TO|FORCED|CORRECTED|STATEMENT|RESPONSE|RULING|CONTRADICTION|NOT\s+HELD|PRESSED|COUNTED|TOUCHES\s+NO\s+LINK|STANDS\s+WITHOUT\s+IT|CONCEDED|REASSERTED|REFERENCE)/i.test(
-              l,
+              l.replace(/^["'\u201c\u2018\s]+|["'\u201d\u2019\s]+$/g, ''),
             ) ||
               (syntheticLink && CURE_INLINE_WRAPPER_RE.test(l))),
         ) ||
@@ -3761,7 +3931,7 @@ export function evaluateCureReplySubstance(
       lines.find(
         l =>
           /^STATEMENT\s*:/i.test(l) &&
-          (matchCureResponseRule(l, rule) || (normPairKey && normCurePairCompare(l).includes(normPairKey))),
+          (matchCureResponseRule(l, rule) || (normPairKey && normCurePairContains(l, normPairKey))),
       ) ||
       lines.find(l => /^STATEMENT\s*:/i.test(l) && matchCureResponseRule(l, rule)) ||
       null;
@@ -3791,7 +3961,50 @@ export function evaluateCureReplySubstance(
       });
       continue;
     }
-    if (isRetracted && !['K-G6', 'K-G8', 'K-S3', 'K-W', 'K-V', 'K-RUL'].includes(rule)) {
+    if (isRetracted && rule === 'K-L4LEN') {
+      results.push({
+        rule,
+        link,
+        status: 'UNCURED',
+        why: `RETRACTED is not permitted on K-L4LEN; shorten [L4] to <= 130 characters (${L4_MAX_CHARS_RULE})`,
+        silent: false,
+        trial_skipped: false,
+        response_line: respLine,
+        retracted: false,
+      });
+      continue;
+    }
+    // Wave AN v2 (`AN-3`, Ruling 412): exclude `K-G7 (<SIDE> OOR COUNTED)` from the generic
+    // `isRetracted` shortcut unless the reply explicitly retags the OOR line(s) `TOUCHES NO LINK: <5+ words>`.
+    if (isRetracted && rule === 'K-G7' && /\bOOR\s+COUNTED\b/i.test(link)) {
+      const tnlM = respLine!.match(/\bTOUCHES\s+NO\s+LINK\b\s*:?\s*(.*)$/i);
+      const hasTnlReason = Boolean(tnlM && tnlM[1].split(/\s+/).filter(Boolean).length >= 5);
+      if (!hasTnlReason) {
+        results.push({
+          rule,
+          link,
+          status: 'UNCURED',
+          why: `RETRACTED for ${link} (Ruling 412) requires raising count or explicitly retagging the OOR line(s) TOUCHES NO LINK: <5+ words>`,
+          silent: false,
+          trial_skipped: false,
+          response_line: respLine,
+          retracted: false,
+        });
+        continue;
+      }
+      results.push({
+        rule,
+        link,
+        status: 'CURED',
+        why: `CURED (${rule}): OOR closing line(s) retracted and retagged TOUCHES NO LINK with reason (Ruling 412)`,
+        silent: false,
+        trial_skipped: false,
+        response_line: respLine,
+        retracted: true,
+      });
+      continue;
+    }
+    if (isRetracted && !['K-G6', 'K-G8', 'K-S3', 'K-L4LEN', 'K-W', 'K-V', 'K-RUL'].includes(rule)) {
       const needsReasonedPair = Boolean(/\bD\d+\s+vs\.?\s+C\d+\b/i.test(pairKey));
       const hasReason =
         /\[(?:CR|DR)[1-4]\]/i.test(respLine!) ||
@@ -4336,7 +4549,7 @@ export function evaluateCureReplySubstance(
       const isCounted = /\bCOUNTED\b/i.test(activeLine) && !/^\s*NOT\s+COUNTED\b/i.test(activeLine) && !/\bTOUCHES\s+NO\s+LINK\b/i.test(activeLine);
       const tnl = activeLine.match(/\bTOUCHES\s+NO\s+LINK\b\s*:?\s*(.*)$/i);
       const tnlOk = Boolean(tnl && tnl[1].split(/\s+/).filter(Boolean).length >= 5);
-      const nh = activeLine.match(/^\s*NOT\s+HELD\b[^:]*:?\s*(.*)$/i);
+      const nh = activeLine.match(/^\s*NOT\s+HELD\b(?:\s*(?:--|\u2014|\u2013|:|\|\||-)\s*|\s+)(.*)$/i);
       const nhOk = Boolean(
         nh &&
           nh[1].split(/\s+/).filter(Boolean).length >= 5 &&
@@ -5049,15 +5262,15 @@ export function evaluateCureReplySubstance(
     }
 
     if (rule === 'K-L4LEN') {
-      // Wave AM (`2C`): preserve line breaks from `matchedBlock` (`[header, ...body_lines].join('\n')`)
-      // when scanning `[L4]` spans so trailing commentary on subsequent lines never merges into `[L4]`.
+      // Wave AM (`2C`) + Wave AN v2 (`AN-2`): preserve line breaks from `matchedBlock` when
+      // scanning `[L4]` spans and remove the `RETRACTED|WITHDRAWN` escape hatch so `K-L4LEN`
+      // cures strictly on a valid tightened `[L4]` (<= 130 chars) per Spots 1 & 2.
       const l4ScanText = matchedBlock
         ? [
             matchedBlock.header.replace(CURE_INLINE_WRAPPER_RE, '$1'),
             ...matchedBlock.body_lines,
           ].join('\n')
         : activeLine;
-      const retracted = /\b(?:RETRACTED|WITHDRAWN)\b/i.test(l4ScanText);
       const l4Spans = extractLineL4Spans(l4ScanText);
       const maxMeasured = l4Spans.reduce((mx, sp) => Math.max(mx, sp.measured.length), 0);
       const hasValidTightL4 =
@@ -5068,22 +5281,19 @@ export function evaluateCureReplySubstance(
             sp.measured.trim().length > 0 &&
             /[A-Za-z0-9]/.test(sp.measured),
         );
-      const ok = retracted || hasValidTightL4;
       results.push({
         rule,
         link,
-        status: ok ? 'CURED' : 'UNCURED',
-        why: ok
-          ? retracted
-            ? 'CURED (K-L4LEN): flagged line retracted'
-            : `CURED (K-L4LEN): tightened [L4] to ${maxMeasured} chars (<= ${L4_MAX_CHARS})`
+        status: hasValidTightL4 ? 'CURED' : 'UNCURED',
+        why: hasValidTightL4
+          ? `CURED (K-L4LEN): tightened [L4] to ${maxMeasured} chars (<= ${L4_MAX_CHARS})`
           : l4Spans.length === 0 || maxMeasured === 0
             ? `K-L4LEN reply lacks [L4]. ${L4_MAX_CHARS_RULE}`
             : `K-L4LEN reply [L4] is ${maxMeasured} chars. ${L4_MAX_CHARS_RULE}`,
         silent: false,
         trial_skipped: false,
         response_line: activeLine,
-        retracted,
+        retracted: false,
       });
       continue;
     }

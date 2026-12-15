@@ -115,6 +115,21 @@ export interface StandingCountMismatch {
   why: string;
 }
 
+/**
+ * Wave AN (`BUG-R34-8`, Ruling 412 / `WALL-15718`):
+ * deterministic reconciliation mismatch between `OUT-OF-ROUND CONCESSIONS` closing lines tagged
+ * `COUNTED` and the side's stated `CONCEDED LINKS` / `CHALLENGER CONCEDED LINKS` integer.
+ */
+export interface OorCountedMismatch {
+  side: 'DEFENDER' | 'CHALLENGER';
+  counted_lines: string[];
+  counted_line_count: number;
+  distinct_named_links: string[];
+  conceded_count: number;
+  conceded_line: string;
+  why: string;
+}
+
 const BOOK_PAT =
   '(?:[1-3]\\s+)?(?:Song of Solomon|Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|Samuel|Kings|Chronicles|Ezra|Nehemiah|Esther|Job|Psalms?|Proverbs|Ecclesiastes|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi|Matthew|Mark|Luke|John|Acts|Romans|Corinthians|Galatians|Ephesians|Philippians|Colossians|Thessalonians|Timothy|Titus|Philemon|Hebrews|James|Peter|Jude|Revelation)';
 
@@ -354,6 +369,95 @@ export function checkStandingCountSync(rawText: string): StandingCountMismatch[]
         standing_illegal: standingIllegal || twoStrikeMissed || singleStrikeCollapsed,
         c_mismatch: cMismatch,
         why: reasons.join('; '),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Wave AN (`BUG-R34-8`, Ruling 412 / `WALL-15718`):
+ * verifies that whenever a judge tags one or more Closing Statement (`[CR4]`/`[DR4]`) lines
+ * under `OUT-OF-ROUND CONCESSIONS` as `COUNTED`, that side's `CONCEDED LINKS` (for DEFENDER)
+ * or `CHALLENGER CONCEDED LINKS` (for CHALLENGER) cannot be `0` and cannot be lower than the
+ * number of distinct declared links/premises explicitly named across those `COUNTED` lines.
+ * Ignores negated phrases (`not counted`, `not independently counted`, `uncounted`) and
+ * `TOUCHES NO LINK` lines, and strips quoted debater text before checking for `COUNTED`.
+ */
+export function checkOorCountedReconciliation(judgeText: string): OorCountedMismatch[] {
+  const { T, J } = krulText(judgeText);
+  const lines = T.split('\n').map(l => l.trim()).filter(Boolean);
+  const oorIdx = lines.findIndex(l => /^OUT-OF-ROUND\s+CONCESSIONS\s*:?$/i.test(l.replace(/[*_`]+/g, '')));
+  if (oorIdx < 0) return [];
+
+  const dConcLine = lines.find(l => /^CONCEDED\s+LINKS\s*:/i.test(l.replace(/[*_`]+/g, ''))) || '';
+  const cConcLine = lines.find(l => /^CHALLENGER\s+CONCEDED\s+LINKS\s*:/i.test(l.replace(/[*_`]+/g, ''))) || '';
+  const parseCount = (line: string, jsonField: 'conceded_links' | 'challenger_conceded_links'): number | null => {
+    const m = line.replace(/[*_`]+/g, '').match(/:\s*(\d+)\b/);
+    if (m) return Number(m[1]);
+    if (J && typeof J[jsonField] === 'number' && Number.isFinite(J[jsonField] as number)) {
+      return Number(J[jsonField]);
+    }
+    return null;
+  };
+  const counts: Record<'DEFENDER' | 'CHALLENGER', { count: number | null; line: string }> = {
+    DEFENDER: { count: parseCount(dConcLine, 'conceded_links'), line: dConcLine || 'CONCEDED LINKS: 0' },
+    CHALLENGER: {
+      count: parseCount(cConcLine, 'challenger_conceded_links'),
+      line: cConcLine || 'CHALLENGER CONCEDED LINKS: 0',
+    },
+  };
+
+  const bySide: Record<'DEFENDER' | 'CHALLENGER', { lines: string[]; distinctLinks: Set<string> }> = {
+    DEFENDER: { lines: [], distinctLinks: new Set() },
+    CHALLENGER: { lines: [], distinctLinks: new Set() },
+  };
+
+  for (let i = oorIdx + 1; i < lines.length; i++) {
+    const clean = lines[i].replace(/[*_`]+/g, '').trim();
+    if (/^(?:DEFENDER|CHALLENGER)\s+CHAIN\s+MARK\b|^NONE\b|^\[AUDIT/i.test(clean)) break;
+    const om = clean.match(/^(DEFENDER|CHALLENGER)\s*\|\s*\[?\s*(CR4|DR4)\s*\]?\s*\|\s*(.*)$/i);
+    if (!om) continue;
+    const side = om[1].toUpperCase() as 'DEFENDER' | 'CHALLENGER';
+    const body = om[3];
+    const unquoted = drvStripQ(body)
+      .replace(/\b(?:not|never|no)\s+(?:[A-Za-z-]+\s+){0,2}counted\b/gi, '')
+      .replace(/\buncounted\b/gi, '');
+    if (/\bTOUCHES\s+NO\s+LINK\b/i.test(unquoted)) continue;
+    if (!/\bCOUNTED\b/i.test(unquoted)) continue;
+    bySide[side].lines.push(lines[i]);
+    const sidePfx = side === 'DEFENDER' ? 'D' : 'C';
+    for (const lm of unquoted.matchAll(/\b(?:(D|C)(\d+)|LINK\s+(\d+)|Premise\s+(\d+))\b/gi)) {
+      if (lm[1] && lm[2]) {
+        if (lm[1].toUpperCase() === sidePfx) bySide[side].distinctLinks.add(`${sidePfx}${lm[2]}`);
+      } else if (lm[3]) {
+        bySide[side].distinctLinks.add(`${sidePfx}${lm[3]}`);
+      } else if (lm[4]) {
+        bySide[side].distinctLinks.add(`P${lm[4]}`);
+      }
+    }
+  }
+
+  const out: OorCountedMismatch[] = [];
+  for (const side of ['DEFENDER', 'CHALLENGER'] as const) {
+    const bucket = bySide[side];
+    const stated = counts[side].count;
+    if (bucket.lines.length === 0 || stated === null) continue;
+    const distinctArr = [...bucket.distinctLinks];
+    const fieldName = side === 'DEFENDER' ? 'CONCEDED LINKS' : 'CHALLENGER CONCEDED LINKS';
+    const zeroContradiction = stated === 0;
+    const distinctUndercount = distinctArr.length > 0 && stated < distinctArr.length;
+    if (zeroContradiction || distinctUndercount) {
+      out.push({
+        side,
+        counted_lines: bucket.lines,
+        counted_line_count: bucket.lines.length,
+        distinct_named_links: distinctArr,
+        conceded_count: stated,
+        conceded_line: counts[side].line,
+        why: zeroContradiction
+          ? `OUT-OF-ROUND CONCESSIONS marks ${bucket.lines.length} ${side} closing line(s) COUNTED while ${fieldName} is 0 (Ruling 412)`
+          : `OUT-OF-ROUND CONCESSIONS marks ${distinctArr.length} distinct ${side} link(s)/premise(s) (${distinctArr.join(', ')}) COUNTED while ${fieldName} is ${stated} (Ruling 412)`,
       });
     }
   }
@@ -917,6 +1021,22 @@ export function runDeterministicCureAudit(
     }
   }
 
+  // Wave AN (`BUG-R34-8`, Ruling 412 / `WALL-15718`): reconcile `OUT-OF-ROUND CONCESSIONS`
+  // `COUNTED` closing-round lines against `CONCEDED LINKS` / `CHALLENGER CONCEDED LINKS`.
+  for (const mm of checkOorCountedReconciliation(judgeText)) {
+    pushItem(
+      'K-G7',
+      {
+        side: mm.side,
+        link: `${mm.side} OOR COUNTED`,
+        line: `${mm.conceded_line} || ${mm.counted_lines.join(' ; ')}`.slice(0, 600),
+        why: mm.why,
+        min_required_count: Math.max(1, mm.distinct_named_links.length),
+      },
+      `[AUDIT v50: DEBATE RULE VIOLATION (K-G7) -- ${mm.why}]`,
+    );
+  }
+
   // K-G8 (LIVE): JSON counted_premises length mismatch with conceded_links
   if (J) {
     if (Array.isArray(J.counted_premises_defender) && typeof J.conceded_links === 'number') {
@@ -1080,24 +1200,33 @@ export function runDeterministicCureAudit(
 
   // ---------------------------------------------------------------------------
   // 7. K-S3 (LIVE): Close-round concession in OUT-OF-ROUND CONCESSIONS missing COUNTED
+  //    Wave AN (`BUG-R34-2`): assign unique indexed labels (`DEFENDER CR4 #1`, `DEFENDER CR4 #2`,
+  //    `CHALLENGER DR4 #1`, ...) so multiple flags on the same closing round never collide.
   // ---------------------------------------------------------------------------
   const oorIdx = lines.findIndex(l => /^OUT-OF-ROUND\s+CONCESSIONS\s*:?$/i.test(l.replace(/[*_`]+/g, '')));
   if (oorIdx >= 0) {
+    const ks3SeqByKey = new Map<string, number>();
     for (let i = oorIdx + 1; i < lines.length; i++) {
       const clean = lines[i].replace(/[*_`]+/g, '').trim();
       if (/^(?:DEFENDER|CHALLENGER)\s+CHAIN\s+MARK\b|^NONE\b|^\[AUDIT/i.test(clean)) break;
       const om = clean.match(/^(DEFENDER|CHALLENGER)\s*\|\s*\[?\s*(CR4|DR4)\s*\]?\s*\|\s*(.*)$/i);
       if (!om) continue;
       if (!/\b(?:COUNTED|TOUCHES\s+NO\s+LINK)\b/i.test(om[3])) {
+        const sideUp = om[1].toUpperCase();
+        const roundUp = om[2].toUpperCase();
+        const baseKey = `${sideUp} ${roundUp}`;
+        const seqNum = (ks3SeqByKey.get(baseKey) || 0) + 1;
+        ks3SeqByKey.set(baseKey, seqNum);
+        const indexedLink = `${baseKey} #${seqNum}`;
         pushItem(
           'K-S3',
           {
-            side: om[1].toUpperCase(),
-            link: `${om[1].toUpperCase()} ${om[2].toUpperCase()}`,
+            side: sideUp,
+            link: indexedLink,
             line: lines[i],
-            why: `Close-round concession in OUT-OF-ROUND CONCESSIONS (${om[1]} ${om[2]}) is missing COUNTED or TOUCHES NO LINK (ruling 412)`,
+            why: `Close-round concession in OUT-OF-ROUND CONCESSIONS (${indexedLink}) is missing COUNTED or TOUCHES NO LINK (ruling 412)`,
           },
-          `[AUDIT v50: DEBATE RULE VIOLATION (K-S3) -- close-round concession missing COUNTED tag]`,
+          `[AUDIT v50: DEBATE RULE VIOLATION (K-S3) -- close-round concession missing COUNTED tag (${indexedLink})]`,
         );
       }
     }
@@ -2118,10 +2247,15 @@ export function applyCureReplyEdits(
     }
 
     // 3. Apply `CORRECTED STANDING: <SIDE> <STANDING>` and `CORRECTED COUNT: <SIDE> <N>`
+    //    Wave AN v3 (`AN-8`): also recognize rule-prefixed forms (e.g. `K-G7 (DEFENDER OOR COUNTED): CORRECTED COUNT: DEFENDER 2`)
+    //    and combined single-line `CORRECTED COUNT ... -- CORRECTED STANDING ...` forms.
+    const RULE_PFX_STRIP_RE =
+      /^(?:[-\u2022>]\s*|\d+[.)]\s*)?(?:(?:CURED|CHANGE(?:\s+TO)?|RESTATED)\s*(?:--|\u2014|\u2013|:|\|\|)?\s*)?(?:K|E)-[A-Z0-9-]+(?:\s*\([^)\n]*\))?\s*(?::|--|\|\||\u2014|\u2013)\s*/i;
     for (const rl of replyLines) {
       if (isKTallyTaggedLine(rl)) continue;
-      const cs = rl.match(
-        /^CORRECTED\s+STANDING\s*:\s*(DEFENDER|CHALLENGER)\s+(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i,
+      const bodyRl = rl.replace(RULE_PFX_STRIP_RE, '');
+      const cs = bodyRl.match(
+        /^(?:CORRECTED\s+COUNT\s*:[^\n]*?(?:--|\u2014|\u2013|;|\|\|)\s*)?CORRECTED\s+STANDING\s*:\s*(DEFENDER|CHALLENGER)\s+(SELF-SUPPORTED|PROP-DEPENDENT|COLLAPSED)\b/i,
       );
       if (cs) {
         const sideWord = cs[1].toUpperCase() === 'DEFENDER' ? 'DEFENSE' : 'CHALLENGE';
@@ -2136,7 +2270,9 @@ export function applyCureReplyEdits(
           notes.push(`Cure synced ${sideWord} STANDING -> ${newStand}`);
         }
       }
-      const cc = rl.match(/^CORRECTED\s+COUNT\s*:\s*(DEFENDER|CHALLENGER)\s+(\d+)\b/i);
+      const cc = bodyRl.match(
+        /^(?:CORRECTED\s+STANDING\s*:[^\n]*?(?:--|\u2014|\u2013|;|\|\|)\s*)?CORRECTED\s+COUNT\s*:\s*(DEFENDER|CHALLENGER)\s+(\d+)\b/i,
+      );
       if (cc) {
         const prefix = cc[1].toUpperCase() === 'DEFENDER' ? 'CONCEDED\\s+LINKS' : 'CHALLENGER\\s+CONCEDED\\s+LINKS';
         const newN = cc[2];

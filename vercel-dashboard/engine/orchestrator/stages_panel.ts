@@ -97,7 +97,7 @@ import {
   JUDGE_ENFORCER_OPERATOR_MANTRA,
 } from '../prompts/panel_prompts.ts';
 import { acceptPostureForSeat, BACKUP_ENFORCER_ROSTER } from './stages_intake.ts';
-import { toCallCostEntry } from './transports.ts';
+import { toCallCostEntry, toFailedCallCostEntry } from './transports.ts';
 import type {
   ActiveAlternatePassState,
   CallCostEntry,
@@ -1530,18 +1530,28 @@ async function callJudgeWithEmptyRetry(
   const t0 = Date.now();
   const budgetStartMs = opts.stepStartMs ?? t0;
   const stepDeadlineMs = opts.stepDeadlineMs;
-  const attempt1 = await transports.llm.call({
-    stage,
-    seat: seatCfg.seat,
-    fam: seatCfg.fam,
-    model: seatCfg.api_model,
-    max_tokens: maxTok,
-    timeout_ms: timeoutMs,
-    ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
-    cache_key: cacheKey,
-    conv_id: cacheKey,
-    messages,
-  });
+  let attempt1: LlmCallResponse;
+  try {
+    attempt1 = await transports.llm.call({
+      stage,
+      seat: seatCfg.seat,
+      fam: seatCfg.fam,
+      model: seatCfg.api_model,
+      max_tokens: maxTok,
+      timeout_ms: timeoutMs,
+      ...(stepDeadlineMs !== undefined ? { stepDeadlineMs } : {}),
+      cache_key: cacheKey,
+      conv_id: cacheKey,
+      messages,
+    });
+  } catch (attempt1Err) {
+    // Wave AN (`BUG-R34-5`): log timed-out / provider-errored judge attempts into `call_costs`
+    // so `s30` accounting records every attempted judge call with elapsed_ms and error metadata.
+    const errMsg = attempt1Err instanceof Error ? attempt1Err.message : String(attempt1Err);
+    throw attachPartialCosts(attempt1Err, [
+      toFailedCallCostEntry(stage, seatCfg.seat, seatCfg.api_model, Date.now() - t0, errMsg),
+    ]);
+  }
   // P0-19: ALWAYS preserve Attempt 1 billed tokens even if Attempt 2 runs!
   const costs: CallCostEntry[] = [toCallCostEntry(stage, seatCfg.seat, seatCfg.api_model, attempt1)];
 
@@ -1578,6 +1588,7 @@ async function callJudgeWithEmptyRetry(
   ) {
     retried = true;
     const emptyRetryTimeoutMs = Math.min(timeoutMs, Math.max(60_000, 740_000 - stepElapsed));
+    const retryT0 = Date.now();
     let attempt2: LlmCallResponse;
     try {
       attempt2 = await transports.llm.call({
@@ -1593,6 +1604,10 @@ async function callJudgeWithEmptyRetry(
         messages,
       });
     } catch (retryErr) {
+      const retryErrMsg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+      costs.push(
+        toFailedCallCostEntry(`${stage}_EMPTY_RETRY`, seatCfg.seat, seatCfg.api_model, Date.now() - retryT0, retryErrMsg),
+      );
       throw attachPartialCosts(retryErr, costs);
     }
     costs.push(toCallCostEntry(`${stage}_EMPTY_RETRY`, seatCfg.seat, seatCfg.api_model, attempt2));
@@ -1697,8 +1712,10 @@ export function isDeterministicTallyRule(rule: unknown, detectorNote?: unknown):
     ) {
       return false;
     }
+    // Wave AN (`BUG-R34-6`): remove broken trailing `\b` after `\)` so `K-RECHK (K-G7)` matches
+    // cleanly before whitespace/punctuation and bypasses `E-ERGO-OVERSIGHT`.
     if (
-      /\b(?:K-RECHK\s*\(\s*(?:K-G6|K-G7|K-G8|K-CNT|K-TALLY|E-TALLY)\s*\)|RULE\s+(?:K-G6|K-G7|K-G8|K-CNT|K-TALLY|E-TALLY)|(?:stated|integer)\s+count\s+vs\.?\s+itemized|sum\s+arithmetic|tally\s+mismatch|count\s+mismatch|standing\s+vs\.?\s+count\s+tally)\b/i.test(
+      /\bK-RECHK\s*\(\s*(?:K-G6|K-G7|K-G8|K-CNT|K-TALLY|E-TALLY)\s*\)|\b(?:RULE\s+(?:K-G6|K-G7|K-G8|K-CNT|K-TALLY|E-TALLY)|(?:stated|integer)\s+count\s+vs\.?\s+itemized|sum\s+arithmetic|tally\s+mismatch|count\s+mismatch|standing\s+vs\.?\s+count\s+tally)\b/i.test(
         note,
       )
     ) {
@@ -1916,17 +1933,43 @@ async function cureSingleSeat(
   const maxTok = seatMaxTokens(findSeatConfig(cp, outcome.seat));
 
   const cureT0 = Date.now();
-  const res = await transports.llm.call({
-    stage: stageLabel,
-    seat: outcome.seat,
-    fam: outcome.fam,
-    model: outcome.api_model,
-    max_tokens: maxTok,
-    timeout_ms: PANEL_CURE_TIMEOUT_MS,
-    cache_key: cacheKey,
-    conv_id: cacheKey,
-    messages: cureMessages,
-  });
+  let res: LlmCallResponse;
+  try {
+    res = await transports.llm.call({
+      stage: stageLabel,
+      seat: outcome.seat,
+      fam: outcome.fam,
+      model: outcome.api_model,
+      max_tokens: maxTok,
+      timeout_ms: PANEL_CURE_TIMEOUT_MS,
+      cache_key: cacheKey,
+      conv_id: cacheKey,
+      messages: cureMessages,
+    });
+  } catch (err) {
+    // Wave AN v2 (`AN-5` / `BUG-R34-5`): log primary Cure 1 provider/timeout failures into
+    // `call_costs` and preserve all partial grounding/sibling costs cleanly.
+    const beforeLen = costs.length;
+    collectPartialCosts(err, costs);
+    const errStr = err instanceof Error ? err.message : String(err);
+    if (costs.length === beforeLen) {
+      costs.push(toFailedCallCostEntry(stageLabel, outcome.seat, outcome.api_model, Date.now() - cureT0, errStr));
+    }
+    logSlotProgress(stageLabel, outcome.seat, 'provider_error', Date.now() - cureT0, false, errStr.slice(0, 180));
+    const failedOutcome = buildAltProviderErrorOutcome(
+      { seat: outcome.seat, fam: outcome.fam, api_model: outcome.api_model },
+      outcome.role,
+      'PANEL_CURE_PROVIDER_ERROR',
+      errStr,
+      outcome.conversation_messages || [],
+      outcome,
+    );
+    return {
+      outcome: failedOutcome,
+      costs,
+      logs: [...extraGroundLogs, ...buildCureLogRows(cp.run_token, failedOutcome, seatRole, cureUserPrompt, null)],
+    };
+  }
   logSlotProgress(stageLabel, outcome.seat, 'cure', Date.now() - cureT0, true);
   costs.push(toCallCostEntry(stageLabel, outcome.seat, outcome.api_model, res));
 
@@ -1970,9 +2013,8 @@ async function cureSingleSeat(
             ? `VALIDATOR ERRORS IN PREVIOUS CURE REPLY: Fix these violations. Do not change a grade over a length or verse-count cap.\n${e4lFeedbackLines.join('\n')}\n\n`
             : '';
         const fumPrompt =
-          'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
-          'Provide a direct CURED answer. To retract, reply RETRACTED.\n' +
-          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...).\n\n' +
+          'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. Provide a direct CURED answer on every item.\n' +
+          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7, and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS: <n>), K-L4LEN (shorten [L4] to <= 130 characters), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
           mechBlock +
           buildPanelCureUserPrompt(
             fumGround.groundedItems.map(toCurePromptItemSpec),
@@ -1980,17 +2022,52 @@ async function cureSingleSeat(
           );
         const fumMessages = [...thread, { role: 'user', content: fumPrompt }];
         const fumT0 = Date.now();
-        const fumRes = await transports.llm.call({
-          stage: `${stageLabel}_FUM`,
-          seat: outcome.seat,
-          fam: outcome.fam,
-          model: outcome.api_model,
-          max_tokens: maxTok,
-          timeout_ms: PANEL_CURE_TIMEOUT_MS,
-          cache_key: cacheKey,
-          conv_id: cacheKey,
-          messages: fumMessages,
-        });
+        let fumRes: LlmCallResponse;
+        try {
+          fumRes = await transports.llm.call({
+            stage: `${stageLabel}_FUM`,
+            seat: outcome.seat,
+            fam: outcome.fam,
+            model: outcome.api_model,
+            max_tokens: maxTok,
+            timeout_ms: PANEL_CURE_TIMEOUT_MS,
+            cache_key: cacheKey,
+            conv_id: cacheKey,
+            messages: fumMessages,
+          });
+        } catch (err) {
+          // Wave AN v2 (`AN-5` / `BUG-R34-5`): log primary FUM provider/timeout failures into
+          // `call_costs` and preserve Cure 1 + grounding partial costs cleanly.
+          const beforeLen = costs.length;
+          collectPartialCosts(err, costs);
+          const errStr = err instanceof Error ? err.message : String(err);
+          if (costs.length === beforeLen) {
+            costs.push(
+              toFailedCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, Date.now() - fumT0, errStr),
+            );
+          }
+          logSlotProgress(
+            `${stageLabel}_FUM`,
+            outcome.seat,
+            'provider_error',
+            Date.now() - fumT0,
+            false,
+            errStr.slice(0, 180),
+          );
+          const failedOutcome = buildAltProviderErrorOutcome(
+            { seat: outcome.seat, fam: outcome.fam, api_model: outcome.api_model },
+            outcome.role,
+            'PANEL_FUM_PROVIDER_ERROR',
+            errStr,
+            thread,
+            evaluated.outcome,
+          );
+          return {
+            outcome: failedOutcome,
+            costs,
+            logs: [...extraGroundLogs, ...buildCureLogRows(cp.run_token, failedOutcome, seatRole, cureUserPrompt, lastReply)],
+          };
+        }
         logSlotProgress(stageLabel, outcome.seat, 'fum', Date.now() - fumT0, true);
         costs.push(toCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, fumRes));
         const fumKjvMap = await populateMissingEnforcerKjvMap(cureKjvMap, fumRes.text, transports);
@@ -6900,8 +6977,12 @@ export async function stageAltCure(
           messages: cureMessages,
         });
       } catch (err) {
+        const beforeLen = newCosts.length;
         collectPartialCosts(err, newCosts);
         const errStr = err instanceof Error ? err.message : String(err);
+        if (newCosts.length === beforeLen) {
+          newCosts.push(toFailedCallCostEntry(stageLabel, outcome.seat, outcome.api_model, Date.now() - cureT0, errStr));
+        }
         logSlotProgress(stageLabel, outcome.seat, 'provider_error', Date.now() - cureT0, false, errStr.slice(0, 180));
         return buildAltProviderErrorOutcome(
           { seat: outcome.seat, fam: outcome.fam, api_model: outcome.api_model },
@@ -7021,9 +7102,8 @@ export async function stageAltFum(
           ? `VALIDATOR ERRORS IN PREVIOUS CURE REPLY: Fix these violations. Do not change a grade over a length or verse-count cap.\n${altE4lFeedback.join('\n')}\n\n`
           : '';
       const fumPrompt =
-        'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. ' +
-        'Provide a direct CURED answer. To retract, reply RETRACTED.\n' +
-        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...).\n\n' +
+        'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. Provide a direct CURED answer on every item.\n' +
+        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7, and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS: <n>), K-L4LEN (shorten [L4] to <= 130 characters), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
         altMechBlock +
         buildPanelCureUserPrompt(
           altFumGround.groundedItems.map(toCurePromptItemSpec),
@@ -7049,8 +7129,12 @@ export async function stageAltFum(
           messages: fumMessages,
         });
       } catch (err) {
+        const beforeLen = newCosts.length;
         collectPartialCosts(err, newCosts);
         const errStr = err instanceof Error ? err.message : String(err);
+        if (newCosts.length === beforeLen) {
+          newCosts.push(toFailedCallCostEntry(`${stageLabel}_FUM`, outcome.seat, outcome.api_model, Date.now() - fumT0, errStr));
+        }
         logSlotProgress(`${stageLabel}_FUM`, outcome.seat, 'provider_error', Date.now() - fumT0, false, errStr.slice(0, 180));
         const failedOutcome = buildAltProviderErrorOutcome(
           { seat: outcome.seat, fam: outcome.fam, api_model: outcome.api_model },
