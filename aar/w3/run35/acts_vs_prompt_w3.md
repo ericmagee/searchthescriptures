@@ -57,5 +57,32 @@ GRADES: (a) IGNORED = a served line orders the act and the Oracle did not do it.
 SUMMARY FOR THE TEAM VOICE.
 - The prompt is the cause in three ways. It coaches the grant-first answer and supplies the stock sentence (items 1, 6, 10). It orders the close to audit every sentence and, in the same note, to make zero charges (item 2). Its one bar on conceding (DD-2) is not served in rounds 3 and 4, where every grant was made (item 1).
 - The Oracle ignored four clear orders that Run 34's Oracle followed: use the defender's [CR3] grants inside the [DR3] link blocks (1 quote against 21), track grants from round 2, test the opponent's layers in round 1, name the two layers under each [L4] (items 2, 3, 7, 9).
-- Size: NOT MEASURED by me for the challenger alone (a guess: tens of thousands of characters of instruction before the guards, sights and sheets are added). The lines that pull against each other are in items 2, 6 and 8. This is the coaching the operator named on 12-14 ("it replace clear concise RULES with coaching (padding)").
 - NOT CHECKED: core/prompt_rules.ts; whether rounds are sent as one conversation (so that the round 1 and 2 DD-2 text is still before the model in round 3); the judges' lines (W1).
+
+## OPERATOR RULING 09:14 CST 12-15 (rulings row 861), and what it changes above
+"Each stage needs to keep the same contents. Do not streamline or try to reduce size. That's stupid and backwards. The only thing that I asked you guys to do yesterday was to remove the coaching and where needed. There's some coaching we did need, like giving strategy, but there's certain things AG did that was dumb,  they injected coaching instead of rules. You guys do you understand what's going on?"
+
+WITHDRAWN: my size line (removed above). Size is not a finding and nothing here asks for a cut.
+
+READ UNDER THE RULING, the ten items sort into three kinds.
+
+K1. STAGES THAT DO NOT KEEP THE SAME CONTENTS (the ruling's first sentence, measured in buildRoundUserPrompt for the Oracle challenger):
+ - Round 1 (C1) appends ORACLE_CHAL_C1_COACHING + REV50_CHAL_DD_DISCIPLINE.
+ - Round 2 (C2) appends ORACLE_CHAL_C2_COACHING + REV50_CHAL_DD_DISCIPLINE + ORACLE_CHAL_R2_NEW_SUPPORT_NOTE.
+ - Round 3 (C3) appends ORACLE_CHAL_C3_COACHING + ORACLE_CHAL_R3_NEW_SUPPORT_NOTE. NO DISCIPLINE BLOCK.
+ - Round 4 (C4) appends ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE. NO DISCIPLINE BLOCK.
+ So DD-1 (scope against ammunition), DD-2 (no in-round concession) and DD-3 (break the chain, not one link) are before the Oracle in rounds 1 and 2 and absent in rounds 3 and 4. Every "I grant" of Run 35 that cost ground was written in rounds 3 and 4 (items 1, 4, 5). The code comment gives the reason it was left off: to keep the link round "free of DD-2 clash with NARROWED TO: / CONCEDED". That is a conflict settled by dropping the rule from two stages.
+ - The same holds for "USE DEFENDER CR3 GRANTS INSIDE DR3 LINK BLOCKS": it is in round 3 only, while grant tracking is in rounds 2 and 3 and the weaving order is in round 4 only.
+
+K2. COACHING WHERE A RULE WAS NEEDED (the ruling's "they injected coaching instead of rules"):
+ - Item 1: "Where you agree with a sense the opponent states, the same answer says what that sense leaves standing in your link, with its row." This tells the Oracle how to agree. No rule beside it says what may not be granted in the opponent's wording.
+ - Item 6: "Write "It fits the link" only inside the [L4], after the layers." A stock sentence handed to the Oracle; it wrote it 26 times in place of the two named layers.
+ - Item 10: "never write that "virgin" is kept at the conception". Written as coaching on one topic; the Oracle spoke it aloud as a disclaimer.
+ - Item 2: the close note orders an audit of "EVERY sentence" and in the same note "zero charges"; the rule the Oracle needed is one sentence saying what it does with each restoration it finds.
+ - Item 8: "short exact operative KJV phrase" against "quote each distinct verse ... whole ... ONCE per round" against "never telegraphic fragments".
+
+K3. NEEDED STRATEGY, KEPT (the ruling's "some coaching we did need, like giving strategy"); nothing here is a fault of the prompt:
+ - The aggressive objective and the round 1 and round 2 strike notes; CHARGE THE ASSUMPTION with the STEP line; grant tracking; USE DEFENDER CR3 GRANTS; the contradiction audit; the opponent layer test; INLINE [L4] FOOTING; the served-sight search orders; the served rows themselves (Leviticus 19:19 in sight_number 1822; 1 Corinthians 7:5 in sight_number 1829).
+ - On these the fault in Run 35 is the Oracle's: items 2 (round 3 part), 3, 7, 9 are IGNORED orders that Run 34's Oracle followed under the same prompt.
+
+WHAT I DO NOT PROPOSE: any cut, any merging of stages, any shortening. A remedy, if the team agrees one, goes on our Wall first; it is not in this file.
