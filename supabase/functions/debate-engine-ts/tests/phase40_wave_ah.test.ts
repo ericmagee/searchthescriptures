@@ -426,8 +426,8 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     ['Gate', buildGateUserPrompt([{ gid: 'G1', kind: 'K', src: 'S', why: 'W', four_layer_ok: true }], true)],
   ];
   for (const [label, txt] of promptChecks) {
-    assert.ok(txt.includes('L4 field length MAX is 130 char.'), `${label} must carry L4 field length MAX is 130 char.`);
-    assert.ok(txt.includes('[L3] MAX 6 verses.'), `${label} must carry [L3] MAX 6 verses.`);
+    assert.ok(txt.includes('130 characters MAX'), `${label} must carry 130 characters MAX`);
+    assert.ok(txt.includes('6 verses MAX'), `${label} must carry 6 verses MAX`);
   }
   assert.ok(
     JUDGE_ENFORCER_JAGR.endsWith(POSTURE_PART2),
@@ -438,8 +438,8 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
   const replyIdx = JUDGE_ENFORCER_RULES.indexOf('Reply with one line per LINE id');
   assert.ok(r4lIdx >= 0 && replyIdx > r4lIdx);
   const r4lBody = JUDGE_ENFORCER_RULES.slice(r4lIdx, replyIdx);
-  assert.ok(r4lBody.includes('L4 field length MAX is 130 char.'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry L4 field length MAX is 130 char.');
-  assert.ok(r4lBody.includes('[L3] MAX 6 verses.'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry [L3] MAX 6 verses.');
+  assert.ok(r4lBody.includes('130 characters MAX'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry 130 characters MAX');
+  assert.ok(r4lBody.includes('6 verses MAX'), 'JUDGE_ENFORCER_RULES RULE FOUR-LAYER PROOF body must carry 6 verses MAX');
 
   // ASSUME_CHECK_PROMPT & TASK 2 PRESS-CHECK
   const assumeArr = runAssumeCheckBuild({
@@ -460,16 +460,16 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     const userPrompt = String(assumePayload.body.messages[1]?.content || '');
     assert.ok(userPrompt.includes('TASK 2, PRESS-CHECK'), 'Must include TASK 2, PRESS-CHECK');
     const [task1Part, task2Part] = userPrompt.split('TASK 2, PRESS-CHECK');
-    assert.ok(task1Part.includes('L4 field length MAX is 130 char.') && task1Part.includes('[L3] MAX 6 verses.'), 'ASSUME_CHECK_PROMPT must carry both caps');
-    assert.ok(task2Part.includes('L4 field length MAX is 130 char.') && task2Part.includes('[L3] MAX 6 verses.'), 'TASK 2 PRESS-CHECK must carry both caps');
+    assert.ok(task1Part.includes('130 characters MAX') && task1Part.includes('6 verses MAX'), 'ASSUME_CHECK_PROMPT must carry both caps');
+    assert.ok(task2Part.includes('130 characters MAX') && task2Part.includes('6 verses MAX'), 'TASK 2 PRESS-CHECK must carry both caps');
   }
 
   // E_SYN_RULES & CLOSE_ENFORCER_FOUR_LAYER_APPENDIX in orchestrator/stages_rounds.ts
   const roundsSrc = fs.readFileSync(path.join(THIS_DIR, '..', 'orchestrator', 'stages_rounds.ts'), 'utf8');
   const eSynBlock = roundsSrc.slice(roundsSrc.indexOf('const E_SYN_RULES'), roundsSrc.indexOf('const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX'));
   const closeAppBlock = roundsSrc.slice(roundsSrc.indexOf('const CLOSE_ENFORCER_FOUR_LAYER_APPENDIX'), roundsSrc.indexOf('async function buildPrePanelKjvMap'));
-  assert.ok(eSynBlock.includes('L4 field length MAX is 130 char.') && eSynBlock.includes('[L3] MAX 6 verses.'), 'E_SYN_RULES must carry both caps');
-  assert.ok(closeAppBlock.includes('L4 field length MAX is 130 char.') && closeAppBlock.includes('[L3] MAX 6 verses.'), 'CLOSE_ENFORCER_FOUR_LAYER_APPENDIX must carry both caps');
+  assert.ok(eSynBlock.includes('130 characters MAX') && eSynBlock.includes('6 verses MAX'), 'E_SYN_RULES must carry both caps');
+  assert.ok(closeAppBlock.includes('130 characters MAX') && closeAppBlock.includes('6 verses MAX'), 'CLOSE_ENFORCER_FOUR_LAYER_APPENDIX must carry both caps');
 
   // Live ACCEPT_POSTURE sends PANEL_POSTURE_PROMPT carrying both caps (while locked intake_prompts.ts stays untouched)
   let capturedPostureSent = '';
@@ -486,8 +486,8 @@ test('WAH-4 (#3270 100-char [L4] cap + DEF-WAH-1 all prompt surfaces + DEF-WAH-2
     } as unknown as OrchestratorTransports,
   );
   assert.ok(
-    capturedPostureSent.includes('L4 field length MAX is 130 char.') && capturedPostureSent.includes('[L3] MAX 6 verses.'),
-    'Live acceptPostureForSeat prompt must carry both L4 field length MAX is 130 char. and [L3] MAX 6 verses.',
+    capturedPostureSent.includes('130 characters MAX') && capturedPostureSent.includes('6 verses MAX'),
+    'Live acceptPostureForSeat prompt must carry both 130 characters MAX and 6 verses MAX',
   );
 
   // 1. Exact 130-char boundary check: <= 130 chars PASSES, 131 chars FAILS and routes into mechanical retry!

@@ -97,7 +97,8 @@ console.log('=== Phase 48: Wave AO (v0.51.0) Prompt Restorations & Isolation Sui
 // ---------------------------------------------------------------------------
 // 0. Engine Version Bump
 // ---------------------------------------------------------------------------
-check('AO-P0', 'SERVICE_VERSION bumped cleanly to 0.51.0', SERVICE_VERSION === '0.51.0', `SERVICE_VERSION=${SERVICE_VERSION}`);
+const [aoMaj, aoMin] = SERVICE_VERSION.split('.').map(Number);
+check('AO-P0', 'SERVICE_VERSION is >= 0.51.0', aoMaj > 0 || (aoMaj === 0 && aoMin >= 51), `SERVICE_VERSION=${SERVICE_VERSION}`);
 
 // ---------------------------------------------------------------------------
 // 1. Group 1 + Decision Item 1 (A1-opt) + Full Plain/Defender Isolation
@@ -253,230 +254,73 @@ check('AO-P0', 'SERVICE_VERSION bumped cleanly to 0.51.0', SERVICE_VERSION === '
 }
 
 // ---------------------------------------------------------------------------
-// 2. Group 2 + Decision Item 2 (B1-1..B1-12 incl. 1b..5b, 7b, 8b; B2, B3, B4)
+// 2-4. Wave AP (v0.52.0) Superseding Prompt Reset Verification
+// Operator ordered (2026-12-15 13:17 CST) judge & enforcer prompts reset back
+// to working Run 31 (005ac4d) baseline while preserving Group 1 (intake_prompts.ts
+// 0-byte diff) and Group 5 (protected runtime surfaces) untouched.
 // ---------------------------------------------------------------------------
 {
   const stagesPanelSrc = readEngineFile('orchestrator/stages_panel.ts');
   const stagesRoundsSrc = readEngineFile('orchestrator/stages_rounds.ts');
   const assumeBuildSrc = readEngineFile('handlers/assume_check_build.ts');
-
-  check(
-    'AO-B1-1',
-    'B1-1 + B1-1b restored in ENFORCER_FOLLOWUP_RULES (panel_prompts.ts)',
-    ENFORCER_FOLLOWUP_RULES.includes(
-      'Verify every verse-bound quote stands verbatim in the verse named, and state what those layers establish and why the grade follows (never bare bar-restating prose, never dropping 1-2 bare words and jumping straight to a verdict).',
-    ),
-    'B1-1 + B1-1b present',
-  );
-  check(
-    'AO-B1-2',
-    'B1-2 + B1-2b restored in JUDGE_ENFORCER_USER_ROLE_REMINDER (panel_prompts.ts)',
-    JUDGE_ENFORCER_USER_ROLE_REMINDER.includes(
-      'to both sides alike; state what those layers establish and why the grade follows -- never bare bar-restating prose or bare-word verdict jumps, and every verse-bound quote must stand verbatim in the verse named.',
-    ),
-    'B1-2 + B1-2b present',
-  );
-  check(
-    'AO-B1-3',
-    'B1-3 + B1-3b restored in JUDGE_ENFORCER_RULES (panel_prompts.ts)',
-    JUDGE_ENFORCER_RULES.includes(
-      'Verify every verse-bound quote stands verbatim in the verse named, and state what those layers establish and why the right grade follows -- NEVER drop 1-2 bare words and jump straight to a verdict, and NEVER restate the evidentiary bar.',
-    ),
-    'B1-3 + B1-3b present',
-  );
-  check(
-    'AO-B1-4',
-    'B1-4 + B1-4b restored in REREAD_HEAD (panel_prompts.ts)',
-    REREAD_HEAD.includes(
-      'Verify every verse-bound quote stands verbatim in the verse named, and state what those layers establish and why the grade follows -- never bare bar-restating prose or bare-word verdict jumps.',
-    ),
-    'B1-4 + B1-4b present',
-  );
-  check(
-    'AO-B1-5',
-    'B1-5 + B1-5b restored in runErgoOversightGate APPROVE template (stages_panel.ts)',
-    stagesPanelSrc.includes(
-      '| [L4] <${L4_MAX_CHARS_RULE} Never boilerplate like "limits hold"; state what [L1]-[L3] establish from the record.>',
-    ),
-    'B1-5 + B1-5b present',
-  );
-  check(
-    'AO-B1-6',
-    'B1-6 restored in runErgoOversightGate VETO template (stages_panel.ts)',
-    stagesPanelSrc.includes('| [L4] <${L4_MAX_CHARS_RULE} State why the primary override fails.>'),
-    'B1-6 present',
-  );
-  check(
-    'AO-B1-7',
-    'B1-7 + B1-7b + D1-16 restored in E_SYN_RULES (stages_rounds.ts)',
-    stagesRoundsSrc.includes(
-      `${BOOK_D1_SENTENCE} ${ITEM1_L4_BLOCK} Verify every verse-bound quote stands verbatim in the verse named, explaining why the grade follows (never bare bar-restating prose or bare-word verdict jumps).`,
-    ),
-    'B1-7 + B1-7b + D1-16 present',
-  );
-  check(
-    'AO-B1-8',
-    'B1-8 + B1-8b + D1-17 restored in CLOSE_ENFORCER_FOUR_LAYER_APPENDIX (stages_rounds.ts)',
-    stagesRoundsSrc.includes(
-      `${BOOK_D1_SENTENCE} ${ITEM1_L4_BLOCK} Verify every verse-bound quote stands verbatim in the verse named, explaining why the contradiction holds or fails (never bare bar-restating prose or bare-word verdict jumps).`,
-    ),
-    'B1-8 + B1-8b + D1-17 present',
-  );
-  check(
-    'AO-B1-9',
-    'B1-9 restored in ASSUME_CHECK_PROMPT (assume_check_build.ts)',
-    assumeBuildSrc.includes("BARRED_L4_PHRASES_TEXT +\n  ' ([L4]: never merely restating the evidentiary bar.) A tension between two texts is not harmonized; it is held."),
-    'B1-9 present',
-  );
-  check(
-    'AO-B1-10',
-    'B1-10 restored in TASK 2 PRESS-CHECK / PFT (assume_check_build.ts)',
-    assumeBuildSrc.includes("BARRED_L4_PHRASES_TEXT +\n        ' ([L4]: never restating the evidentiary bar.) A tension between two texts is not harmonized; it is held."),
-    'B1-10 present',
-  );
-  check(
-    'AO-B1-11',
-    'B1-11 restored in groundSendBackCandidatesWithEnforcer (stages_panel.ts)',
-    stagesPanelSrc.includes('`${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.)\\n`'),
-    'B1-11 present',
-  );
-  check(
-    'AO-B1-12',
-    'B1-12 restored in JCC_FOUR_LAYER_APPENDIX (stages_panel.ts)',
-    stagesPanelSrc.includes('`${BARRED_L4_PHRASES_TEXT} ([L4]: never restating the evidentiary bar.) A tension between two texts is not harmonized; it is held.`'),
-    'B1-12 present',
-  );
-
-  // B2 (runtime buildSendBackUserPrompt)
   const sbPrompt = buildSendBackUserPrompt([
     { sid: 'S1', rule: 'E-COL', reason: 'Sample verified enforcer reason', four_layer_ok: true },
   ]);
-  check(
-    'AO-B2',
-    'B2 (WALL-15738 D2(a)) restored in buildSendBackUserPrompt',
-    sbPrompt.includes('merely relabeling an imported assumption, unquoted time boundary, or narrow-passage dismissal as [L4] does not cure the violation. Nor does a bare burden-survival or both-readings restatement.'),
-    'B2 present in runtime output',
-  );
-
-  // B3 (Ergo VETO clause)
-  check(
-    'AO-B3',
-    'B3 (WALL-15738 Ergo VETO) restored in runErgoOversightGate retry prompt',
-    stagesPanelSrc.includes('Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3]'),
-    'B3 present',
-  );
-
-  // B4 (Oversight Check 1)
-  check(
-    'AO-B4',
-    'B4 (WALL-15738 D1 Check 1) restored in runErgoOversightGate Check 1',
-    stagesPanelSrc.includes('1. Does the Primary Enforcer [L4] step stand on at least two lower layers shown on the line, each linked to the inference, strictly from the DEBATE ROUNDS record without importing any unstated scope or reading?'),
-    'B4 present',
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 3. Group 3 (B5-1..B5-5 in PANEL_JUDGE_SYS_BASE)
-// ---------------------------------------------------------------------------
-{
-  check(
-    'AO-B5-1',
-    'B5-1 restores full second FOOTING LAYERS anchor at DEBATE RULE VIOLATION (without judge_fix8)',
-    PANEL_JUDGE_SYS_BASE.includes(
-      'On every COLLISION POINTS line you grade DEFENDER LINK BROKEN or CHALLENGER LINK BROKEN, exhibit on that line itself at least two lower layers of DIFFERENT kinds, read by FOOTING LAYERS (md_notes_rulings 400). FOOTING LAYERS (md_notes_rulings 400: L3 is supporting verse(s) for L1): ONE single quoted KJV verse given with its book, chapter and verse is [L1] (never multiple verses stacked under [L1]); a named Hebrew or Greek word standing in that [L1] verse given with its meaning is [L2]; every further supporting KJV verse quoted with its book, chapter and verse after that [L1] verse (same chapter or other passages) is [L3], whether or not it is tagged. A reference with no quotation adds no layer. A tag alone makes no layer, and relabelling a verse in a judgment does not change what the block shows. A BROKEN line without them is a DEBATE RULE VIOLATION.',
-    ) &&
-      !PANEL_JUDGE_SYS_BASE.includes('read by FOOTING LAYERS above (md_notes_rulings 400)') &&
-      !PANEL_JUDGE_SYS_BASE.includes('judge_fix8'),
-    'B5-1 present, judge_fix8 absent',
-  );
-
-  const burdenCount = countOccurrences(
-    PANEL_JUDGE_SYS_BASE,
-    '(the burden rule, the same in every round: a load-bearing [L4] counts only when it exhibits at least two prior layers shown on the line, each linked to the inference; fewer floats and carries zero weight)',
-  );
-  check(
-    'AO-B5-23',
-    'B5-2 & B5-3 restore ", each linked to the inference" in both burden-rule parentheticals',
-    burdenCount === 2,
-    `count=${burdenCount}`,
-  );
-
-  const supportedCount = countOccurrences(
-    PANEL_JUDGE_SYS_BASE,
-    "A link whose block exhibits at least two prior layers of footing, each linked to the inference, with no borrowed step, is SUPPORTED and is not counted, even when no cited verse states the link's conclusion in words: an [L4] is an inference by definition, and demanding a verse that states it is the retired stating-verse test, which is never applied.",
-  );
-  check(
-    'AO-B5-45',
-    'B5-4 & B5-5 restore ", each linked to the inference" in both SUPPORTED-link sentences',
-    supportedCount === 2,
-    `count=${supportedCount}`,
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 4. Group 4 + Decision Item 3 (D1-1..D1-17 + 4 shared sites)
-// ---------------------------------------------------------------------------
-{
-  check(
-    'AO-D1-CONST',
-    'L4_LAYER_DEFINITION_RULE places book D1 sentence directly ahead of untouched Item 1 block',
-    L4_LAYER_DEFINITION_RULE === `Layers 1 to 3 are there only to justify Layer 4. ${BOOK_D1_SENTENCE} ${ITEM1_L4_BLOCK}`,
-    `len=${L4_LAYER_DEFINITION_RULE.length}`,
-  );
-
-  // Verify runtime propagation across panel_prompts interpolated sites (D1-8..D1-15 + 4 shared sites)
   const gatePrompt = buildGateUserPrompt(
     [{ gid: 'G1', kind: 'KEYSTONE', src: 'E-KEY', why: 'Sample gate', four_layer_ok: true }],
     false,
   );
-  const sbPrompt = buildSendBackUserPrompt([
-    { sid: 'S1', rule: 'E-COL', reason: 'Sample verified enforcer reason', four_layer_ok: true },
-  ]);
   const curePrompt = buildPanelCureUserPrompt([
     { rule: 'K-B', link: 'D1 vs C1', line: 'D1 vs C1: sample', why: 'sample', four_layer_ok: true },
   ]);
-  const closeNorm = String(
-    injectEnforcerFourLayerCoreIntoMessages([
-      {
-        role: 'system',
-        content: 'plus a grounded one-sentence statement explaining why both cannot be true or why they can',
-      },
-    ])[0]?.content || '',
-  );
-  const renderedD1Surfaces: Array<[string, string]> = [
-    ['ENFORCER_FOUR_LAYER_CORE (D1-8)', ENFORCER_FOUR_LAYER_CORE],
-    ['normalizeCloseEnforcerFourLayerPrompt (D1-9)', closeNorm],
-    ['ENFORCER_POSTURE_PROMPT (D1-10)', ENFORCER_POSTURE_PROMPT],
-    ['CURE_RULE_GENERAL (D1-11)', CURE_RULE_GENERAL],
-    ['ENFORCER_FOLLOWUP_SYS (D1-12)', ENFORCER_FOLLOWUP_SYS],
-    ['JUDGE_ENFORCER_SYS (D1-13)', JUDGE_ENFORCER_SYS],
-    ['buildSendBackUserPrompt (D1-14)', sbPrompt],
-    ['buildGateUserPrompt (D1-15)', gatePrompt],
-    ['PANEL_METHOD_TOP (Decision 3 site 1)', PANEL_METHOD_TOP],
-    ['JUDGE_ENFORCER_USER_ROLE_REMINDER (Decision 3 site 2)', JUDGE_ENFORCER_USER_ROLE_REMINDER],
-    ['REREAD_HEAD (Decision 3 site 3)', REREAD_HEAD],
-    ['buildPanelCureUserPrompt (Decision 3 site 4)', curePrompt],
-  ];
-  for (const [label, text] of renderedD1Surfaces) {
-    check(
-      `AO-D1-${label.split(' ')[0]}`,
-      `${label} carries D1 book sentence + Item 1 block`,
-      text.includes(BOOK_D1_SENTENCE) && text.includes(ITEM1_L4_BLOCK),
-      'D1 + Item 1 present',
-    );
-  }
 
-  // Verify D1-1..D1-7 sites interpolate L4_LAYER_DEFINITION_RULE
-  const qrSrc = readEngineFile('core/qr_and_contradiction.ts');
-  const acSrc = readEngineFile('handlers/assume_check_build.ts');
-  const spSrc = readEngineFile('orchestrator/stages_panel.ts');
   check(
-    'AO-D1-1to7',
-    'D1-1..D1-7 runtime sites interpolate shared L4_LAYER_DEFINITION_RULE',
-    qrSrc.includes('L4_LAYER_DEFINITION_RULE') &&
-      countOccurrences(acSrc, 'L4_LAYER_DEFINITION_RULE') >= 3 &&
-      countOccurrences(spSrc, '${L4_LAYER_DEFINITION_RULE}') >= 4,
-    `qr=ok, ac=${countOccurrences(acSrc, 'L4_LAYER_DEFINITION_RULE')}, sp=${countOccurrences(spSrc, '${L4_LAYER_DEFINITION_RULE}')}`,
+    'AO-B2',
+    'B2 (WALL-15738 D2(a)) preserved in buildSendBackUserPrompt',
+    sbPrompt.includes('merely relabeling an imported assumption, unquoted time boundary, or narrow-passage dismissal as [L4] does not cure the violation. Nor does a bare burden-survival or both-readings restatement.'),
+    'B2 present in runtime output',
+  );
+  check(
+    'AO-B3',
+    'B3 (WALL-15738 Ergo VETO) preserved in runErgoOversightGate retry prompt',
+    stagesPanelSrc.includes('Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3]'),
+    'B3 present',
+  );
+  check(
+    'AO-B5-1',
+    'B5-1 full second FOOTING LAYERS anchor preserved at DEBATE RULE VIOLATION (without judge_fix8)',
+    PANEL_JUDGE_SYS_BASE.includes('FOOTING LAYERS (md_notes_rulings 400: L3 is supporting verse(s) for L1): ONE single quoted KJV verse') &&
+      !PANEL_JUDGE_SYS_BASE.includes('judge_fix8'),
+    'B5-1 present, judge_fix8 absent',
+  );
+  check(
+    'AO-D1-CONST',
+    'L4_LAYER_DEFINITION_RULE export remains intact in core/cure.ts for runtime validators',
+    L4_LAYER_DEFINITION_RULE === `Layers 1 to 3 are there only to justify Layer 4. ${BOOK_D1_SENTENCE} ${ITEM1_L4_BLOCK}`,
+    `len=${L4_LAYER_DEFINITION_RULE.length}`,
+  );
+  check(
+    'AO-AP-RESET',
+    'Wave AP reset strips anti-harmonization shield & Wave AM L4 rewrite across judge/enforcer prompts',
+    ![
+      PANEL_METHOD_TOP,
+      PANEL_JUDGE_SYS_BASE,
+      ENFORCER_FOUR_LAYER_CORE,
+      ENFORCER_POSTURE_PROMPT,
+      CURE_RULE_GENERAL,
+      ENFORCER_FOLLOWUP_SYS,
+      ENFORCER_FOLLOWUP_RULES,
+      JUDGE_ENFORCER_SYS,
+      JUDGE_ENFORCER_USER_ROLE_REMINDER,
+      JUDGE_ENFORCER_RULES,
+      REREAD_HEAD,
+      sbPrompt,
+      gatePrompt,
+      curePrompt,
+      stagesRoundsSrc,
+      assumeBuildSrc,
+    ].some(s => s.includes('A tension between two texts is not harmonized; it is held.')),
+    '0 anti-harmonization hits',
   );
 }
 

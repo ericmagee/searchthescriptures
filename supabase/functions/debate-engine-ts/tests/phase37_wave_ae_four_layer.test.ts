@@ -462,23 +462,24 @@ async function main(): Promise<void> {
     const sbP = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-HOLD', reason: 'test', four_layer_ok: true }]);
     const gP = buildGateUserPrompt([{ gid: 'G1', kind: 'NOT APPLIED', src: 'E-APPLY S1', why: 'test', four_layer_ok: true }], true);
     const cP = buildPanelCureUserPrompt([{ rule: 'K-SU', link: 'WHICH HOLDS', why: 'test', four_layer_ok: true }]);
+    // Wave AP (v0.52.0): Run 31 four-layer wording restored on Send-Back & Gate prompts (symmetrical both sides).
     assert(
       sbP.includes('EITHER direction') &&
-        sbP.includes('for either side') &&
+        sbP.includes('either side') &&
         !sbP.includes('Defender-favorable') &&
-        sbP.includes('[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference.'),
+        sbP.includes('position/inference sentence on [L1]'),
       'Send-Back prompt missing F8 symmetrical wording',
     );
     assert(
       gP.includes('EITHER direction') &&
         gP.includes('for every other grade, either side') &&
-        gP.includes('[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference.'),
+        gP.includes('position/inference sentence on [L1]'),
       'Gate prompt missing F8 symmetrical wording',
     );
     assert(
       cP.includes('EITHER direction') &&
         cP.includes('K-SU cures') &&
-        cP.includes('[L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference.'),
+        cP.includes('position/inference sentence on [L1]'),
       'Cure prompt missing symmetrical four-layer instructions',
     );
 

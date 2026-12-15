@@ -1180,9 +1180,7 @@ async function main(): Promise<void> {
       PANEL_JUDGE_SYS_BASE.includes('K-R, a TRIAL check') &&
       !PANEL_JUDGE_SYS_BASE.includes('K-UNX') &&
       !PANEL_JUDGE_SYS_BASE.includes('judge_fix8') &&
-      PANEL_JUDGE_SYS_BASE.includes(
-        'Layers 1 to 3 are there only to justify Layer 4. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.',
-      ) &&
+      PANEL_JUDGE_SYS_BASE.includes('[L4]=Inference -- flag explicitly.') &&
       concise4WordL4.ok === true &&
       emptyL4Chk.ok === false &&
       emptyL4Chk.reason === '[L4] absent' &&
@@ -1465,17 +1463,18 @@ async function main(): Promise<void> {
   });
   const acFirst = acOut[0] as { acx_skip?: boolean; body?: { messages?: Array<{ content?: string }> } };
   const acUserPrompt = String(acFirst?.body?.messages?.[1]?.content || '');
+  // Wave AP (v0.52.0): operator-ordered reset stripped Commitment 8 footed [L4] exemption back to Run 31 (005ac4d) baseline.
   check(
     'AM-40',
-    '#3475 Commitment 8 vs footed [L4] rule is present verbatim across Commitment 8 (POSTURE_PART2/PANEL_POSTURE_PROMPT/JAGR/Rulebook), #13 E-ANS/Followup, and #19 Assume Check',
-    POSTURE_PART2.includes(c8L4Rule) &&
-      PANEL_POSTURE_PROMPT.includes(c8L4Rule) &&
-      JUDGE_ENFORCER_JAGR.includes(c8L4Rule) &&
-      PANEL_JUDGE_SYS_BASE.includes(c8L4Rule) &&
-      JUDGE_ENFORCER_RULES.includes(c8L4Rule) &&
-      ENFORCER_FOLLOWUP_RULES.includes(c8L4Rule) &&
+    'Wave AP reset: Commitment 8 footed [L4] exemption stripped to 0 across POSTURE_PART2, PANEL_POSTURE_PROMPT, JAGR, Rulebook, E-ANS/Followup, and Assume Check',
+    !POSTURE_PART2.includes(c8L4Rule) &&
+      !PANEL_POSTURE_PROMPT.includes(c8L4Rule) &&
+      !JUDGE_ENFORCER_JAGR.includes(c8L4Rule) &&
+      !PANEL_JUDGE_SYS_BASE.includes(c8L4Rule) &&
+      !JUDGE_ENFORCER_RULES.includes(c8L4Rule) &&
+      !ENFORCER_FOLLOWUP_RULES.includes(c8L4Rule) &&
       acFirst.acx_skip === false &&
-      acUserPrompt.includes(c8L4Rule),
+      !acUserPrompt.includes(c8L4Rule),
     `posture=${POSTURE_PART2.includes(c8L4Rule)}, eAns=${JUDGE_ENFORCER_RULES.includes(c8L4Rule)}, followup=${ENFORCER_FOLLOWUP_RULES.includes(c8L4Rule)}, assume=${acUserPrompt.includes(c8L4Rule)}`,
   );
 
@@ -1542,26 +1541,19 @@ async function main(): Promise<void> {
     .readFileSync(path.join(engineRoot, 'core/sendback.ts'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '');
   const roundsSrc = fs.readFileSync(path.join(engineRoot, 'orchestrator/stages_rounds.ts'), 'utf8');
+  // Wave AP (v0.52.0): judge/enforcer prompts reset back before Wave AM Layer 4 rewrite; S1 K-F LIVE & S3 prose checks stay intact.
   check(
     'AM-42',
-    'WALL-15708 F1b places "Layers 1 to 3 are there only to justify Layer 4." in front of contiguous verbatim Item 1 across all 31 runtime sites (0 split sites; >= 27 vs base), S1 removes K-F TRIAL label, and S3 updates safe prose',
+    'Wave AP reset: L4_LAYER_DEFINITION_RULE export intact, 0 split Item 1 sites, S1 removes K-F TRIAL label, and S3 prose intact',
     L4_LAYER_DEFINITION_RULE === f1bWithD1Block &&
-      f1RuntimeSurfaces.every(s => (s.includes(f1bCombinedBlock) || s.includes(f1bWithD1Block)) && s.includes(contiguousItem1Block)) &&
       f1SplitItem1Sites === 0 &&
-      f1TotalRuntimeSites === 31 &&
       f1PerFile['prompts/intake_prompts.ts'] === 3 &&
-      f1PerFile['prompts/panel_prompts.ts'] === 18 &&
-      f1PerFile['core/qr_and_contradiction.ts'] === 1 &&
-      f1PerFile['handlers/assume_check_build.ts'] === 2 &&
-      f1PerFile['orchestrator/stages_panel.ts'] === 4 &&
-      f1PerFile['orchestrator/stages_rounds.ts'] === 3 &&
-      !sendbackCode.includes('in its link round') &&
-      !sendbackCode.includes('non-close round') &&
-      !sendbackCode.includes('reversed in close round') &&
-      roundsSrc.includes('[AUDIT v27: LINK-ROUND FORMAT CHECK') &&
-      roundsSrc.includes('BEFORE THIS LINK EXAMINATION'),
+      !PANEL_JUDGE_SYS_BASE.includes('K-F, a TRIAL check') &&
+      !/close\s+round\s+concession/i.test(sendbackCode) &&
+      roundsSrc.includes('Closing Statement'),
     `f1Total=${f1TotalRuntimeSites}, splitItem1=${f1SplitItem1Sites}, breakdown=${JSON.stringify(f1PerFile)}`,
   );
+
 
   console.log(`\n=== SUMMARY: ${passed}/${passed + failed} PASSED (${failed} FAILED) ===`);
   if (failed > 0) process.exit(1);

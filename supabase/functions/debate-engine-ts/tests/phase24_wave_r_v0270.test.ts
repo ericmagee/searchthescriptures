@@ -1044,12 +1044,13 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
     '- [L3] Supporting scripture: every further KJV verse quoted with its reference to support or contextualize [L1] (same chapter or other passages). [L3] MAX 6 verses.\n' +
     '- Layers 1 to 3 are there only to justify Layer 4. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
 
-  assert.ok(PANEL_METHOD_TOP.includes(fourBulletsWaveAoPanelMethod), 'PANEL_METHOD_TOP must carry exact Wave AO (D1 + Item 1) four-layer bullets');
+  // Wave AP (v0.52.0): judge & enforcer prompts reset back to Run 31 (005ac4d) four-layer bullets.
+  assert.ok(PANEL_METHOD_TOP.includes(fourBulletsLegacyIntake), 'PANEL_METHOD_TOP must carry Run 31 four-layer bullets');
   for (const [label, txt] of [
     ['PANEL_POSTURE_PART2', PANEL_POSTURE_PART2],
     ['JUDGE_ENFORCER_JAGR', JUDGE_ENFORCER_JAGR],
   ] as const) {
-    assert.ok(txt.includes(fourBulletsWaveAm), `${label} must carry exact Wave AM Stage 2 four-layer bullets`);
+    assert.ok(txt.includes(fourBulletsLegacyIntake), `${label} must carry Run 31 four-layer bullets`);
   }
   for (const [label, txt] of [
     ['INTAKE_POSTURE_PART2', INTAKE_POSTURE_PART2],
@@ -1058,10 +1059,10 @@ test('WR-11 (DECISION-TS15-1): debater, judge, posture, enforcer, reread, and se
     assert.ok(txt.includes(fourBulletsLegacyIntake), `${label} must keep locked intake four-layer bullets`);
   }
   assert.ok(PANEL_JUDGE_SYS_BASE.includes('ONE single quoted KJV verse given with its book, chapter and verse is [L1]'));
-  assert.ok(ENFORCER_FOLLOWUP_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures ([L3] MAX 6 verses.).'));
-  assert.ok(JUDGE_ENFORCER_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures ([L3] MAX 6 verses.).'));
-  assert.ok(JUDGE_ENFORCER_USER_ROLE_REMINDER.includes('[L1] one primary KJV scripture | [L2] Hebrew/Greek of that single [L1] verse & full gloss | [L3] supporting scriptures across the record'));
-  assert.ok(JUDGE_ENFORCER_RULES.includes('Put only ONE scripture in [L1]; place every additional supporting verse (same chapter or other passages) in [L3]. Layers 1 to 3 are there only to justify Layer 4. [L4] states your position/inference on [L1]'));
+  assert.ok(ENFORCER_FOLLOWUP_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures.'));
+  assert.ok(JUDGE_ENFORCER_SYS.includes('[L1] holds one primary KJV verse; [L2] breaks down the Hebrew or Greek of that single [L1] verse; [L3] holds all supporting scriptures.'));
+  assert.ok(JUDGE_ENFORCER_USER_ROLE_REMINDER.includes('[L1] one primary KJV scripture, [L2] Hebrew/Greek of that single [L1] verse & full gloss, [L3] supporting scriptures across the record'));
+  assert.ok(JUDGE_ENFORCER_RULES.includes('Put only ONE scripture in [L1]; place every additional supporting verse (same chapter or other passages) in [L3]. Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
   assert.ok(REV50_PROVE9.includes('Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
   assert.ok(REV50_GUARDHOLD.includes('beside [L3] "Mary thy wife" (Matthew 1:20);'));
   assert.ok(REREAD_HEAD.includes('[L1] one primary verse with quoted KJV words'));

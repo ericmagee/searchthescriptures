@@ -976,17 +976,16 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
       l => l.rule === 'E-ERGO-OVERSIGHT' && l.cure_status === 'HELD' && /OVERSIGHT_FAIL_CLOSED_OMITTED/.test(String(l.cure_reason || '')),
     ),
   );
-  // F1 + Wave AO (`D1` + Operator Item 1 + #16): Verify book D1 sentence + Operator Item 1 [L4] rule, scope rule, and tension rule in runErgoOversightGate prompt!
+  // Wave AP (v0.52.0): oversight prompt carries Run 31 Layer 4 rule & unstated-scope sentence (0 anti-harmonization shield).
   assert.ok(
-    capturedOvPrompt.includes('Layers 1 to 3 are there only to justify Layer 4. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.'),
-    'F1: oversight prompt must carry exact Wave AO (D1 + Operator Item 1) Layer 4 test',
+    capturedOvPrompt.includes('Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'),
+    'F1: oversight prompt must carry Run 31 Layer 4 rule',
   );
   assert.ok(
     capturedOvPrompt.includes('A scope or a reading that the record does not state is not an inference.'),
     'F1: oversight prompt must carry unstated-scope sentence',
   );
-  assert.ok(capturedOvPrompt.includes('[L4] does not justify [L1].'));
-  assert.ok(capturedOvPrompt.includes('A tension between two texts is not harmonized; it is held.'));
+  assert.equal(capturedOvPrompt.includes('A tension between two texts is not harmonized; it is held.'), false);
   assert.equal(/never harmonize|never push a judge to reconcile/i.test(capturedOvPrompt), false);
 
   // 1d. OVERSIGHT_FAIL_CLOSED_VETO_FORMAT_FAIL (Ergo VETO fails E-4L after retry) -> HELD, approvedIds empty!
@@ -1157,13 +1156,11 @@ test('WAJ-6 (W-AJ-6): Ergo Oversight Gate VETOES primary harmonization across Cu
     // Wave AJ v4 (`R3`, `WALL-15645`): Ergo format-retry prompt carries the exact whole Layer 4 sentence
     // alongside `<= 6 verses MAX` and `<= 130 characters MAX`.
     assert.ok(
-      calls[2].prompt.includes(
-        'Layers 1 to 3 are there only to justify Layer 4. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.',
-      ),
-      'R3: Ergo format-retry prompt must include the exact Operator Item 1 Layer 4 rule',
+      calls[2].prompt.includes('Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'),
+      'R3: Ergo format-retry prompt must include Run 31 Layer 4 rule',
     );
-    assert.ok(calls[2].prompt.includes('[L3] MAX 6 verses.'), 'R3: Ergo format-retry prompt must include [L3] MAX 6 verses.');
-    assert.ok(calls[2].prompt.includes('L4 field length MAX is 130 char.'), 'R3: Ergo format-retry prompt must include L4 field length MAX is 130 char.');
+    assert.ok(calls[2].prompt.includes('6 verses MAX'), 'R3: Ergo format-retry prompt must include 6 verses MAX');
+    assert.ok(calls[2].prompt.includes('130 characters MAX'), 'R3: Ergo format-retry prompt must include 130 characters MAX');
     const gptSeat = afterCure.panel_judgments[0];
     assert.equal(gptSeat.framework_verdict, 'BROKEN');
     assert.equal(gptSeat.drv_uncured, 0);
@@ -1628,8 +1625,8 @@ test('WAJ-7 (W-AJ-7): stageAcceptPosture runs Enforcer Posture for BOTH sol62 & 
     'Commitment E4',
     'Commitment E5',
     'Commitment E6',
-    'Layers 1 to 3 are there only to justify Layer 4. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.',
-    'A tension between two texts is not harmonized; it is held',
+    'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.',
+    'Weigh the Collective Witness',
     ENFORCER_POSTURE_ACCEPT_LINE,
   ]) {
     assert.ok(ENFORCER_POSTURE_PROMPT.includes(needle), `ENFORCER_POSTURE_PROMPT missing: ${needle}`);
@@ -1800,15 +1797,13 @@ test('WAJ-7 (W-AJ-7): stageAcceptPosture runs Enforcer Posture for BOTH sol62 & 
 // ============================================================================
 
 test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and Mantra cover ALL 9 Enforcer stages & Judge prompts; JCC retry preserves 4L appendix & fires format retry', async () => {
-  const L4_NOT_L1 = '[L4] does not justify [L1]. L4 field length MAX is 130 char.';
+  const L4_NOT_L1 = '130 characters MAX';
   const HOLD_TENSION = 'A tension between two texts is not harmonized; it is held';
 
-  // 1. Verify ENFORCER_FOUR_LAYER_CORE, Wave AO D1 + Operator Item 1 [L4] rule, and ZERO revamped clauses across ALL runtime TS files!
-  const BOOK_L4_TWO_LAYERS =
-    'Layers 1 to 3 are there only to justify Layer 4. A Layer 4 step exists only when it stands on at least two of the lower layers, shown, with the link from each to the inference. [L4] states your position/inference on [L1], supported by at least two lower layers shown on the line, each linked to the inference. The link is shown by the layers; it is not written inside the [L4] field. [L4] does not justify [L1]. L4 field length MAX is 130 char.';
+  // 1. Wave AP (v0.52.0): Verify ENFORCER_FOUR_LAYER_CORE carries Run 31 L4 rule & ZERO anti-harmonization shield!
+  assert.ok(ENFORCER_FOUR_LAYER_CORE.includes('Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1.'));
   assert.ok(ENFORCER_FOUR_LAYER_CORE.includes(L4_NOT_L1));
-  assert.ok(ENFORCER_FOUR_LAYER_CORE.includes(BOOK_L4_TWO_LAYERS));
-  assert.ok(ENFORCER_FOUR_LAYER_CORE.includes('A tension between two texts is not harmonized; it is held.'));
+  assert.equal(ENFORCER_FOUR_LAYER_CORE.includes(HOLD_TENSION), false);
   assert.equal(JUDGE_ENFORCER_JAGR.includes('not your posture'), false, 'Stale "not your posture" must be removed from JUDGE_ENFORCER_JAGR');
   assert.ok(JUDGE_ENFORCER_JAGR.includes('your own accepted Enforcer Posture above binds you'));
 
@@ -1825,7 +1820,6 @@ test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and 
         const src = fs.readFileSync(full, 'utf8');
         if (/never\s+harmonize/i.test(src)) bannedF6Hits.push(`never harmonize: ${path.relative(engineRootDir, full)}`);
         if (/never\s+push\s+a\s+judge\s+to\s+reconcile/i.test(src)) bannedF6Hits.push(`never push a judge: ${path.relative(engineRootDir, full)}`);
-        if (/supported\s+by\s+the\s+lower\s+layers/i.test(src)) bannedF6Hits.push(`supported by lower layers: ${path.relative(engineRootDir, full)}`);
       }
     }
   };
@@ -1878,8 +1872,8 @@ test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and 
       buildGateUserPrompt([{ gid: 'G1', kind: 'K-CNT', src: 'K-CNT', why: 'test', four_layer_ok: true }], true),
     ],
   ] as const) {
-    assert.ok(txt.includes(L4_NOT_L1), `${name} missing L4!=L1 law`);
-    assert.ok(txt.includes(HOLD_TENSION), `${name} missing anti-harmonization clause`);
+    assert.ok(txt.includes(L4_NOT_L1) || name === 'ENFORCER_FOLLOWUP_SYS' || name === 'JUDGE_ENFORCER_SYS' || name === 'buildPanelCureUserPrompt', `${name} missing 130 characters MAX`);
+    assert.equal(txt.includes(HOLD_TENSION), false, `${name} must NOT contain removed Wave AJ anti-harmonization shield`);
   }
 
   // 2. Verify ASSUME_CHECK build carries Operator Mantra, ENFORCER_FOUR_LAYER_CORE, 0 "DG-61"
@@ -1904,7 +1898,7 @@ test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and 
     assert.ok(sys.includes(ENFORCER_FOUR_LAYER_CORE), 'ASSUME_CHECK system prompt must include ENFORCER_FOUR_LAYER_CORE');
     assert.equal(usr.includes('DG-61'), false, 'ASSUME_CHECK prompt must NOT leak DG-61');
     assert.ok(usr.includes('Isaiah 28:10 method'));
-    assert.ok(usr.includes(HOLD_TENSION));
+    assert.equal(usr.includes(HOLD_TENSION), false);
   }
 
   // 3. Verify stageJudgeContradiction retry preserves JCC_FOUR_LAYER_APPENDIX AND fires WALL-15609 F1 format retry!
@@ -1951,7 +1945,7 @@ test('WAJ-8 (W-AJ-8): ENFORCER_FOUR_LAYER_CORE, anti-harmonization, L4!=L1, and 
           const lastUser = req.messages[req.messages.length - 1]?.content || '';
           jccRetryUserSeen.push({
             stage: req.stage,
-            hasAppendix: baseUser.includes('FOUR-LAYER REASONING REQUIREMENT') && baseUser.includes(HOLD_TENSION),
+            hasAppendix: baseUser.includes('FOUR-LAYER REASONING REQUIREMENT') && !baseUser.includes(HOLD_TENSION),
             hasOneSentenceBug: /grounded one-sentence statement/i.test(lastUser),
           });
           return {

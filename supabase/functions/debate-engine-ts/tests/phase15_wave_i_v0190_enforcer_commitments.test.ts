@@ -316,7 +316,8 @@ test('WI-2: JUDGE_ENFORCER_RULES, REREAD_HEAD, and buildSendBackUserPrompt carry
   // Section 1B & 1C: REREAD_HEAD and buildSendBackUserPrompt
   assert.ok(REREAD_HEAD.includes('merely relabels an imported outside assumption, unquoted time boundary, or narrow-passage dismissal as [L4]'));
   const sb = buildSendBackUserPrompt([{ sid: 'S1', rule: 'E-COL', flagged_line: 'D3 vs C3: DEFENDER LINK BROKEN', reason: '(right: UNDERDETERMINED) sample', four_layer_ok: true }]);
-  assert.ok(sb.includes("An adverse grade (LINK BROKEN, FORCED, MISSES, UNEXHIBITED) must show the verse words that exclude the other side's reading, for either side."));
+  // Wave AP (v0.52.0): stripped Wave AM send-back exclusion-raising header back to Run 31 baseline.
+  assert.equal(sb.includes("An adverse grade (LINK BROKEN, FORCED, MISSES, UNEXHIBITED) must show the verse words that exclude the other side's reading, for either side."), false);
   assert.ok(sb.includes('merely relabeling an imported assumption, unquoted time boundary, or narrow-passage dismissal as [L4] does not cure the violation.'));
   assert.ok(sb.includes('SENDBACK: S<n> || KEEP || [L1] <one Book Ch:V>'));
   assert.ok(sb.includes('SENDBACK: S<n> || CHANGE TO: <your corrected line> || [L1] <one Book Ch:V>'));

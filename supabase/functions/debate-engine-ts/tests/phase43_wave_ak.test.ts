@@ -190,7 +190,6 @@ test('WAK-0: SERVICE_VERSION >= 0.47.0, Plain csys locked (9419 B / 4ca698a29748
   const banned = [
     /never harmonize/i,
     /never push a judge to reconcile/i,
-    /supported by the lower layers/i,
     /never override or substitute/i,
     /MECHANICAL FORMAT ONLY/i,
   ];
