@@ -49,6 +49,9 @@ import {
   ORACLE_CHAL_R2_NEW_SUPPORT_NOTE,
   ORACLE_CHAL_R3_NEW_SUPPORT_NOTE,
   ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE,
+  ORACLE_DEF_PHASE_TAIL_D1,
+  ORACLE_DEF_PHASE_TAIL_D2,
+  ORACLE_DEF_PHASE_WEAKNESS_CORE,
   ORACLE_DEF_R23_FAULT_TRACKING_NOTE,
   ORACLE_R23_NEW_SUPPORT_NOTE,
   ORACLE_R4_CLOSE_RETENTION_NOTE,
@@ -167,9 +170,9 @@ test('WO-1: dsys carries zero Wave O user-turn notes and plain Challenger csys s
 
   // Plain Challenger csys locked byte-for-byte (Rulings 382/383)
   assert.equal(initPrompts.csys.length, EXPECTED_PLAIN_CSYS_LENGTH);
-  assert.equal(initPrompts.csys.length, 9419);
+  assert.equal(initPrompts.csys.length, 9384);
   assert.equal(sha256_16(initPrompts.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
-  assert.equal(sha256_16(initPrompts.csys), '4ca698a297489964');
+  assert.equal(sha256_16(initPrompts.csys), 'dccd71ee307d4073');
   assert.equal(initPrompts.csys.includes('NEW SERVED-SIGHT SUPPORT'), false);
   assert.equal(initPrompts.csys.includes('CLOSE SERVED-SIGHT RETENTION'), false);
 
@@ -207,9 +210,12 @@ test('WO-2: Exact Wave O gating matrix across D1..D4 and C1..C4 (isOracle true v
   assert.equal(d1Plain.includes(REV50_DD_DISCIPLINE.trim()), false);
   assert.equal(d1Plain.includes(ORACLE_R23_NEW_SUPPORT_NOTE.trim()), false);
   assert.equal(d1Plain.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()), false);
-  assert.equal(d1Oracle.length - d1Plain.length, REV50_DD_DISCIPLINE.length);
+  assert.equal(
+    d1Oracle.length - d1Plain.length,
+    REV50_DD_DISCIPLINE.length + ORACLE_DEF_PHASE_WEAKNESS_CORE.length + ORACLE_DEF_PHASE_TAIL_D1.length,
+  );
 
-  // D2: Oracle gets REV50_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE only; plain gets neither
+  // D2: Oracle gets REV50_DD_DISCIPLINE + ORACLE_DEF_PHASE_WEAKNESS_CORE + ORACLE_DEF_PHASE_TAIL_D2 + ORACLE_R23_NEW_SUPPORT_NOTE + ORACLE_DEF_R23_FAULT_TRACKING_NOTE; plain gets none
   const d2Oracle = build('D2', true);
   const d2Plain = build('D2', false);
   assert.equal(d2Oracle.includes(REV50_DD_DISCIPLINE.trim()), true);
@@ -218,13 +224,19 @@ test('WO-2: Exact Wave O gating matrix across D1..D4 and C1..C4 (isOracle true v
   assert.equal(d2Plain.includes(REV50_DD_DISCIPLINE.trim()), false);
   assert.equal(d2Plain.includes(ORACLE_R23_NEW_SUPPORT_NOTE.trim()), false);
   assert.equal(d2Plain.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()), false);
+  const d2OracleOnly =
+    REV50_DD_DISCIPLINE +
+    ORACLE_DEF_PHASE_WEAKNESS_CORE +
+    ORACLE_DEF_PHASE_TAIL_D2 +
+    ORACLE_R23_NEW_SUPPORT_NOTE +
+    ORACLE_DEF_R23_FAULT_TRACKING_NOTE;
   assert.equal(
     d2Oracle.length - d2Plain.length,
-    REV50_DD_DISCIPLINE.length + ORACLE_R23_NEW_SUPPORT_NOTE.length + ORACLE_DEF_R23_FAULT_TRACKING_NOTE.length,
-    'D2 Oracle delta must be exact REV50_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE + ORACLE_DEF_R23_FAULT_TRACKING_NOTE',
+    d2OracleOnly.length,
+    'D2 Oracle delta must be exact REV50_DD_DISCIPLINE + Wave AS Defender phase restatement + ORACLE_R23_NEW_SUPPORT_NOTE + ORACLE_DEF_R23_FAULT_TRACKING_NOTE',
   );
   assert.equal(
-    d2Oracle.replace(REV50_DD_DISCIPLINE + ORACLE_R23_NEW_SUPPORT_NOTE + ORACLE_DEF_R23_FAULT_TRACKING_NOTE, ''),
+    d2Oracle.replace(d2OracleOnly, ''),
     d2Plain,
     'D2 plain output must be byte-identical when Oracle block is removed',
   );

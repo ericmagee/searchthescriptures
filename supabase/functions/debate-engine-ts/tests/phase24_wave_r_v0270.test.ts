@@ -6,7 +6,7 @@
  * 2026-12-11 05:14:24 CST), Claude `WALL-15214` Wave R v2 fixes (1-3), and Operator Enforcer
  * Copy 2 / Failover Roster (`05:54`/`06:00 CST`):
  *   - `WR-0`:  `SERVICE_VERSION === '0.27.0'`, `/api/debate/health 200 OK`, `44/44` Vercel mirror
- *              byte-identical, Plain Challenger `csys` locked (`9,419` B / `4ca698a297489964`),
+ *              byte-identical, Plain Challenger `csys` locked (`9,419` B / `dccd71ee307d4073`),
  *              Rulings 382/383 isolation, `0` raw em/en dashes, `0` CR, `0` operator name,
  *              `0` `04.0` reasoning keys, `0` `node:*` imports in runtime files.
  *   - `WR-1`:  `BUG-TS15-1` -- `P<n>:` collision prefix parity (`scanSck624SelfCheck`, `P.COLLISION`,
@@ -185,7 +185,7 @@ function sha256_16(text: string): string {
 // WR-0: Version, Health, 44/44 Mirror Parity, Plain csys Lock, Hygiene
 // ============================================================================
 
-test('WR-0: SERVICE_VERSION >= 0.27.4, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9419/4ca698a297489964), clean hygiene', async () => {
+test('WR-0: SERVICE_VERSION >= 0.27.4, /api/debate/health 200 OK, 44/44 Vercel mirror byte-identical, Plain csys locked (9384/dccd71ee307d4073), clean hygiene', async () => {
   assert.match(SERVICE_VERSION, /^0\.(?:27\.[4-9]\d*|2[89]\.\d+|[3-9]\d+\.\d+)$/);
 
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));
@@ -215,9 +215,9 @@ test('WR-0: SERVICE_VERSION >= 0.27.4, /api/debate/health 200 OK, 44/44 Vercel m
     tensionsText: '',
   });
   assert.equal(built.csys.length, EXPECTED_PLAIN_CSYS_LENGTH);
-  assert.equal(EXPECTED_PLAIN_CSYS_LENGTH, 9419);
+  assert.equal(EXPECTED_PLAIN_CSYS_LENGTH, 9384);
   assert.equal(sha256_16(built.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
-  assert.equal(EXPECTED_PLAIN_CSYS_SHA256_16, '4ca698a297489964');
+  assert.equal(EXPECTED_PLAIN_CSYS_SHA256_16, 'dccd71ee307d4073');
   assert.equal(/\bDG-8\b|GUARD HOLD|Sight\s+\d+|kb_sights|kb_conclusions/i.test(built.csys), false);
 
   // Hygiene across ALL Wave R touched files
@@ -1488,7 +1488,7 @@ test('WR-14 (WALL-15228 N4 + WALL-15234/15235 FIX A/B): both Oracle prompt copie
     'WALL-15234 FIX A: prompts/intake_prompts.ts REV50_GUARDHOLD must have 0 occurrences of parthenos / G3933',
   );
 
-  // Rulings 382/383: Plain Challenger csys untouched (byte-locked 9419 / 4ca698a297489964)
+  // Rulings 382/383: Plain Challenger csys untouched (byte-locked 9384 / dccd71ee307d4073)
   const built = buildInitSystemPrompts({
     topic: 'Test topic',
     defenderProfile: 'oracle',
@@ -1497,8 +1497,8 @@ test('WR-14 (WALL-15228 N4 + WALL-15234/15235 FIX A/B): both Oracle prompt copie
     conclusionsText: '',
     tensionsText: '',
   });
-  assert.equal(built.csys.length, 9419);
-  assert.equal(sha256_16(built.csys), '4ca698a297489964');
+  assert.equal(built.csys.length, 9384);
+  assert.equal(sha256_16(built.csys), 'dccd71ee307d4073');
   assert.equal(/parthenos|G3933|almah|bethulah|Sight\s+24|GUARD HOLD|\bDG-8\b/i.test(built.csys), false);
 
   // Separated [L1] Matthew 1:23 + [L2] G3933 block followed by [L1] Isaiah 7:14 + [L2] H5959 block

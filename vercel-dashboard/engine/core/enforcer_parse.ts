@@ -353,14 +353,16 @@ export function isInlineProseL4Mention(before: string, after: string): boolean {
     return true;
   }
 
-  // 3b) Wave AM (`R1` / `DEF-AM-5`): bare article (`the`, `a`, `an`) immediately before `[L4]`
-  //     followed by an optional adverb + meta-predicate verb (`The [L4] now sits at 112 chars`,
-  //     `The [L4] is 113 characters`, `The [L4] reads ...`, `A [L4] cannot...`) or punctuation
-  //     (never blocks `[L3] ... read as [L4] The Holy Ghost ...`).
+  // 3b) Wave AM (`R1` / `DEF-AM-5`) + Wave AS (`BUG-R39-1`, Run 39 `qwen4max 90526`):
+  //     bare article (`the`, `a`, `an`) immediately before `[L4]` followed by punctuation, an optional
+  //     adverb + meta-predicate verb (`The [L4] now sits at 112 chars`, `The [L4] is 113 characters`),
+  //     OR a possessive/relative/prepositional/conjunctive continuer (`the [L4] its rows exhibit`,
+  //     `the [L4] that rests on ...`, `the [L4] of D6`) is an inline prose mention, NOT a structural
+  //     `[L4]` header (never blocks `[L3] ... read as [L4] The Holy Ghost ...`).
   if (
     /\b(?:the|a|an)\s+$/i.test(b) &&
     (!a ||
-      /^[.,;:!?)\]\u201d"']|^(?:(?:now|still|also|only|already|currently|just)\s+)?(?:is|are|was|were|reads?|says?|states?|counts?|measures?|totals?|runs?|has|have|had|remains?|stays?|exceeds?|passes?|meets?|falls?|sits?|stands?|holds?|fails?|cannot|can|must|should|does|do|did)\b/i.test(
+      /^[.,;:!?)\]\u201d"']|^(?:its|their|his|her|our|my|that|which|of|in|on|from|for|to|with|by|at|as|and|or|but|so)\b|^(?:(?:now|still|also|only|already|currently|just)\s+)?(?:is|are|was|were|reads?|says?|states?|counts?|measures?|totals?|runs?|has|have|had|remains?|stays?|exceeds?|passes?|meets?|falls?|sits?|stands?|holds?|fails?|cannot|can|must|should|does|do|did)\b/i.test(
         a,
       ))
   ) {
@@ -510,14 +512,21 @@ export function parseFourLayerWhy(why: unknown): FourLayerWhy {
   // back-reference (e.g. `in [L1] Matthew 1:20 ... while [L3] Matthew 1:16 ...`) unless preceded by
   // a structural section break (`\n`, `|`, `||`, or `-- FROM` / `FROM:`).
   const l4StructuralBreakBeforeRe = /(?:\||(?:--|\u2014|\u2013)\s*FROM\b|\bFROM\s*:)\s*$/i;
+  const trailingC13SubfieldRe = /(?:--|\u2014|\u2013)\s*(?:WHY\s+IT\s+FAILS|MEETS|OPEN)\s*:[^|\r\n]*$/i;
   const hits: Array<{ n: number; start: number; end: number; nlBefore: boolean }> = [];
   let seenL1 = false;
   let seenL3 = false;
   let inPostCanonicalL4 = false;
   for (const h of allHits) {
     if (!isBlockLayerTag(h)) continue;
+    const before = s.slice(0, h.start);
+    // Wave AS (`BUG-R39-1`): once a canonical `[L4]` block has been captured after `[L1]`+`[L3]`,
+    // never spawn a fake second `[L4]` block from prose inside trailing Commitment 13 subfields
+    // (`-- WHY IT FAILS:`, `-- MEETS:`, `-- OPEN:`) on the same line.
+    if (inPostCanonicalL4 && h.n === 4 && !h.nlBefore && trailingC13SubfieldRe.test(before)) {
+      continue;
+    }
     if (inPostCanonicalL4 && h.n >= 1 && h.n <= 3) {
-      const before = s.slice(0, h.start);
       if (!h.nlBefore && !l4StructuralBreakBeforeRe.test(before)) {
         continue;
       }

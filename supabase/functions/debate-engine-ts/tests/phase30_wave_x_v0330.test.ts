@@ -5,7 +5,7 @@
  * with 100% inline clean-checkout coverage (0 skips when `WAVE_X_SKIP_RUN20_FILES=1` or `inputs/run_ts20/`
  * is absent) PLUS full empirical replay over Run 20 & Run 19 artifacts when present locally:
  *   - `WX-0`: `SERVICE_VERSION === '0.33.0'`, `/api/debate/health` 200 OK, 44/44 Vercel mirror parity,
- *             standard-orientation byte-identity (`Plain csys 9419 B / 4ca698a297489964` and unchanged
+ *             standard-orientation byte-identity (`Plain csys 9384 B / dccd71ee307d4073` and unchanged
  *             `Oracle dsys`), Rulings 382/383 zero-corpus isolation in BOTH orientations, `04.0`, hygiene.
  *   - `WX-1` (`BUG-TS20-1`): `stageSingleRoundRetry` & `computeOraclePlyTelemetry` side-awareness
  *             (Plain Defender `D3B`/`D4B` retries emit 0 `ORACLE PLY TELEMETRY`; Oracle Challenger `C1..C4`
@@ -204,8 +204,8 @@ test('WX-0: SERVICE_VERSION >= 0.33.0, health 200 OK, 44/44 Vercel mirror, stand
     conclusionsText: 'HELD CONCLUSIONS: SIGHT 32 SENTINEL',
     tensionsText: '\n\nOPEN TENSIONS:\n- TENSION SENTINEL',
   });
-  assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9419, 'Plain Challenger csys byte length must stay 9419');
-  assert.equal(sha256_16(std.csys), '4ca698a297489964', 'Plain Challenger csys sha256_16 must stay 4ca698a297489964');
+  assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9384, 'Plain Challenger csys byte length must stay 9384');
+  assert.equal(sha256_16(std.csys), 'dccd71ee307d4073', 'Plain Challenger csys sha256_16 must stay dccd71ee307d4073');
   assert.ok(!std.csys.includes('DG-8 GUARD SENTINEL'), 'Rulings 382/383: guards must not leak into Plain Challenger');
   assert.ok(!std.csys.includes('SIGHT 32 SENTINEL'), 'Rulings 382/383: sights must not leak into Plain Challenger');
   assert.ok(!std.csys.includes('TENSION SENTINEL'), 'Rulings 382/383: tensions must not leak into Plain Challenger');

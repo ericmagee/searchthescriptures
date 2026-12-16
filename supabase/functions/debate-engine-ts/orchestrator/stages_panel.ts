@@ -44,7 +44,6 @@ import {
   checkEnforcerFourLayerSubstance,
   deriveStandingForErt386,
   e4lCanonDbBook,
-  enforceCommitment15Keystone,
   ert386,
   extractFourLayerVerseRefs,
   extractJudgeEnforcerItems,
@@ -1704,7 +1703,18 @@ export function isDeterministicTallyRule(rule: unknown, detectorNote?: unknown):
   const r = String(rule || '').trim().toUpperCase();
   // Wave AO (`BUG-R35-3`, closing `BUG-R34-6` residual on Run 35 `qwen4max 88213..88215`):
   // include direct `K-TALLY` alongside `K-G6`/`K-G7`/`K-G8`/`K-CNT`/`E-TALLY`.
+  // Wave AS (`BUG-R39-3`, Run 39 `spark` `E-OOR S9 UNCURED` Gate-veto bypass): deterministic
+  // `vp1Oor2024` mechanical format failures (wrong round tag `[CR3]`/`[DR3]` Link Examination or
+  // non-verbatim quote) are pure mechanical string/round checks and bypass doctrinal Oversight.
   if (r === 'K-G6' || r === 'K-G7' || r === 'K-G8' || r === 'K-CNT' || r === 'K-TALLY' || r === 'E-TALLY') return true;
+  if (
+    (r === 'E-OOR' || r.startsWith('E-APPLY')) &&
+    /\b(?:Link\s+Examination|names\s+\[(?:CR3|DR3)\]|quoted\s+sentence\s+not\s+found\s+verbatim|vp1Oor2024)\b/i.test(
+      String(detectorNote || ''),
+    )
+  ) {
+    return true;
+  }
   if (r === 'E-RECHK') {
     const note = String(detectorNote || '');
     if (
@@ -2016,7 +2026,7 @@ async function cureSingleSeat(
             : '';
         const fumPrompt =
           'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. Provide a direct CURED answer on every item.\n' +
-          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS: <n>), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 130 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
+          'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4]], or fix stale RULING card wording to match COLLISION POINTS), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 130 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
           mechBlock +
           buildPanelCureUserPrompt(
             fumGround.groundedItems.map(toCurePromptItemSpec),
@@ -3438,14 +3448,14 @@ export async function runErgoOversightGate(
     'Audit EACH Primary Enforcer override strictly against the DEBATE ROUNDS record above (suspend all outside training knowledge, creeds, commentaries, and external sources). ' +
     'Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]). L4 field length MAX is 130 char. ' +
     'A scope or a reading that the record does not state is not an inference. ' +
-    `${BARRED_L4_PHRASES_TEXT} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings".\n` +
+    `${BARRED_L4_PHRASES_TEXT} On OVERSIGHT APPROVE, [L4] also may not use "does not exclude/force/settle", "leaves open", or "both readings". Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every override, send-back, APPROVAL, and VETO alike.\n` +
     'For EACH item, verify ALL THREE checks:\n' +
     '1. Does the Primary Enforcer [L4] step stand on at least two lower layers and the chain from them, strictly from the DEBATE ROUNDS record without importing any unstated scope or reading?\n' +
     '2. Does the Primary Enforcer override weigh the collective witness honestly (Isaiah 28:10) with zero outside training defaults or self-contradiction?\n' +
     '3. Do the Primary Enforcer layers satisfy at most 6 supporting [L3] verses (6 verses MAX) and L4 field length MAX is 130 char.?\n\n' +
     'Reply with ONE line per REPLY LINE DUE in exact form:\n' +
-    '- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; never boilerplate like "limits hold"; state what [L1]-[L3] establish from the record.>\n' +
-    '- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; state why the primary override fails.>\n\n' +
+    '- If the Primary Enforcer override passes all three checks: OVERSIGHT: <id> -- APPROVE -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; never boilerplate like "limits hold" and never a rule-only/count-only/commitment-only [L4]; state what [L1]-[L3] establish from the record.>\n' +
+    '- If the Primary Enforcer override fails ANY check: OVERSIGHT: <id> -- VETO -- [L1] <one Book Ch:V> "<exact KJV words>" | [L2] <Hebrew/Greek word (Strong\'s) and gloss when a word is at issue> | [L3] <distinct supporting Book Ch:V, at most 6 verses MAX> "<exact KJV words>" | [L4] <L4 field length MAX is 130 char.; never a rule-only/count-only/commitment-only [L4]; state from [L1]-[L3] why the primary override fails.>\n\n' +
     itemsText;
 
   const messages = injectEnforcerPostureTurns(
@@ -3552,7 +3562,7 @@ export async function runErgoOversightGate(
     const retryLines = retryTargets.map(r => `- ${r.promptId} (${r.item.rule}): ${r.reason}`).join('\n');
     const retryUserPrompt =
       'MECHANICAL OVERSIGHT FORMAT RETRY (E-ERGO-OVERSIGHT-RETRY): Fix these violations. Do not change a grade over a length or verse-count cap. ' +
-      `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]). L4 field length MAX is 130 char. ${BARRED_L4_PHRASES_TEXT} ` +
+      `Layers 1 to 3 are there only to justify Layer 4. Layer 4 does not justify Layer 1. [L3] holds at most 6 supporting KJV verses (6 verses MAX); [L4] is a conclusion drawn from at least two prior layers ([L1]-[L3]). L4 field length MAX is 130 char. ${BARRED_L4_PHRASES_TEXT} Nor does a rule-only, count-only, or commitment-only [L4] (citing a rule, Commitment number, or premise/tally count without textual [L1]-[L3] exclusion or support). This binds every override, send-back, APPROVAL, and VETO alike. ` +
       (hasBoilerplateTarget
         ? `Where your OVERSIGHT APPROVE [L4] used barred "both-readings" or restatement prose (e.g., "does not exclude/force/settle", "leaves open", "both readings") that fails to reach the override grade, either prove the override grade directly from [L1]-[L3] (${L4_MAX_CHARS_RULE}) OR switch your decision to VETO. `
         : 'Keep your own APPROVE/VETO decision unchanged; ') +
@@ -4186,12 +4196,15 @@ export function groupEPremDisagreementsForSendBack(
 }
 
 /**
- * Wave AR (`BUG-R38-1`, code-only Enforcer flip-flop guard):
+ * Wave AR (`BUG-R38-1`) + Wave AS (`WALL-15804` / Run 39 `sol` symmetric contradiction guard):
  * Before queueing Stage-1 send-backs (covering BOTH primary panel AND alternate/reserve panel paths),
- * suppresses any Stage-1 `E-KEY RIGHT: STANDS` override (logging it `RECORD-ONLY`) whenever that seat
- * already counts the Defender Keystone `D<n>`'s own premise in `CONCEDED LINKS` (even if `E-PREM`
- * also proposes sparing that premise). Send-back then tests ONLY `E-PREM`, and Commitment 15
- * resolves `KEYSTONE` cleanly afterward without flipping `STANDS -> BROKEN` at Gate 1.
+ * suppresses conflicting Stage-1 `E-KEY` overrides (logging `RECORD-ONLY`) in BOTH directions:
+ * (1) `BUG-R38-1`: suppresses `E-KEY RIGHT: STANDS` whenever that seat already counts the Defender
+ *     Keystone `D<n>`'s own premise in `CONCEDED LINKS` (send-back tests `E-PREM` only);
+ * (2) Wave AS symmetric guard (Run 39 `sol`): suppresses `E-KEY RIGHT: BROKEN|WITHDRAWN` whenever
+ *     the SAME Stage-1 batch contains an `E-PREM` disagreement on that SAME seat pushing `RIGHT: SPARED`
+ *     on the Keystone `D<n>`'s premise (preventing contradictory `E-PREM SPARED` + `E-KEY BROKEN`
+ *     send-backs on the same seat in the same batch).
  */
 export function suppressStage1ConflictingEKeyStands(
   disagreements: ReturnType<typeof runEnforcerAudit>['disagreements'],
@@ -4214,23 +4227,45 @@ export function suppressStage1ConflictingEKeyStands(
   >();
   const kept: ReturnType<typeof runEnforcerAudit>['disagreements'] = [];
 
+  // Index same-batch `E-PREM RIGHT: SPARED` disagreements per seat so we detect `E-PREM SPARED`
+  // + `E-KEY BROKEN|WITHDRAWN` contradictions on the Keystone premise.
+  const sameBatchSparedEPremBySeat = new Map<
+    string,
+    Array<{ id: string; flagged_line: string; reason: string }>
+  >();
+  for (const d of disagreements || []) {
+    const isEPrem = String(d.rule || '').trim().toUpperCase() === 'E-PREM';
+    const rUp = String(d.right || '').trim().toUpperCase();
+    const isSpared =
+      rUp === 'SPARED' || (!rUp && /\bRIGHT\s*:\s*SPARED\b/i.test(String(d.reason || '')));
+    if (isEPrem && isSpared && d.seat) {
+      const arr = sameBatchSparedEPremBySeat.get(d.seat) || [];
+      arr.push({ id: d.id, flagged_line: String(d.flagged_line || ''), reason: String(d.reason || '') });
+      sameBatchSparedEPremBySeat.set(d.seat, arr);
+    }
+  }
+
   for (const d of disagreements || []) {
     const isEKey = String(d.rule || '').trim().toUpperCase() === 'E-KEY';
     const rightUp = String(d.right || '').trim().toUpperCase();
     const proposesStands =
       rightUp === 'STANDS' ||
       (!rightUp && /\bRIGHT\s*:\s*STANDS\b/i.test(String(d.reason || '')));
-    if (isEKey && proposesStands) {
+    const proposesBrokenOrWithdrawn =
+      rightUp === 'BROKEN' ||
+      rightUp === 'WITHDRAWN' ||
+      (!rightUp && /\bRIGHT\s*:\s*(?:BROKEN|WITHDRAWN)\b/i.test(String(d.reason || '')));
+    if (isEKey && (proposesStands || proposesBrokenOrWithdrawn)) {
       const outcome = seatMap.get(d.seat);
       if (outcome) {
         const hit = findDefenderKeystoneCountedPremise(outcome.raw_text, rounds, {
           fallbackKeystoneLine: d.flagged_line,
         });
-        if (hit.counted && hit.keyNum !== null) {
+        if (proposesStands && hit.counted && hit.keyNum !== null) {
           const premNote = hit.mappedPrem !== null ? ` (Premise ${hit.mappedPrem})` : '';
           const guardNote =
             `RECORD-ONLY (BUG-R38-1 Stage-1 E-KEY flip-flop guard): suppressed E-KEY RIGHT: STANDS because seat ${d.seat} ` +
-            `already counts Keystone D${hit.keyNum}${premNote} in CONCEDED LINKS (Commitment 15); send-back tests E-PREM only`;
+            `already counts Keystone D${hit.keyNum}${premNote} in CONCEDED LINKS; send-back tests E-PREM only`;
           suppressedByKey.set(`${d.seat}|${d.id}`, {
             seat: d.seat,
             id: d.id,
@@ -4240,6 +4275,44 @@ export function suppressStage1ConflictingEKeyStands(
             flagged_line: d.flagged_line,
           });
           continue;
+        }
+        if (proposesBrokenOrWithdrawn) {
+          const keyNumResolved =
+            hit.keyNum ??
+            (() => {
+              const km = String(d.flagged_line || '').match(/\bKEYSTONE\s*:\s*D(\d+)\b/i);
+              return km ? Number(km[1]) : null;
+            })();
+          const sparedList = sameBatchSparedEPremBySeat.get(d.seat) || [];
+          const matchingSpared =
+            keyNumResolved !== null && sparedList.length > 0
+              ? sparedList.find(sp => {
+                  const hay = `${sp.flagged_line} ${sp.reason}`;
+                  if (hit.mappedPrem !== null && new RegExp(`\\bPremise\\s+${hit.mappedPrem}\\b`, 'i').test(hay)) {
+                    return true;
+                  }
+                  if (new RegExp(`\\b(?:LINK\\s+${keyNumResolved}|D${keyNumResolved})\\b`, 'i').test(hay)) {
+                    return true;
+                  }
+                  return new RegExp(`\\bPremise\\s+${keyNumResolved}\\b`, 'i').test(hay);
+                })
+              : undefined;
+          if (matchingSpared && keyNumResolved !== null) {
+            const premNote = hit.mappedPrem !== null ? ` (Premise ${hit.mappedPrem})` : '';
+            const guardNote =
+              `RECORD-ONLY (Wave AS same-batch E-PREM SPARED + E-KEY ${rightUp || 'BROKEN'} contradiction guard): ` +
+              `suppressed E-KEY RIGHT: ${rightUp || 'BROKEN'} on seat ${d.seat} because same-batch E-PREM (${matchingSpared.id}) ` +
+              `pushes RIGHT: SPARED on Keystone D${keyNumResolved}${premNote}; send-back tests E-PREM only`;
+            suppressedByKey.set(`${d.seat}|${d.id}`, {
+              seat: d.seat,
+              id: d.id,
+              keyNum: keyNumResolved,
+              mappedPrem: hit.mappedPrem,
+              reason: guardNote,
+              flagged_line: d.flagged_line,
+            });
+            continue;
+          }
         }
       }
     }
@@ -5887,6 +5960,25 @@ async function runSeatRereadAndGateFromPending(
           why: gr.right ? `(right: ${gr.right}) ${gr.why}` : gr.why,
           four_layer_ok: true,
         });
+      } else if (g.kind === 'NOT APPLIED') {
+        // Wave AS (`BUG-R39-3` / `WALL-15805` item 5): when a `NOT APPLIED` Gate candidate (such as
+        // `E-APPLY S9` for `E-OOR`) is dropped/vetoed at Gate grounding/oversight, downgrade its
+        // matching `preGate.logs` `send_back UNCURED` row to `RECORD-ONLY` so a seated judge with
+        // `gateUncured = 0` never retains a dangling `send_back | E-OOR | UNCURED` defect row.
+        const sidM = `${String(g.src || '')} ${String(g.key || '')}`.match(/\b(S\d+)\b/i);
+        const sidKey = sidM ? sidM[1].toUpperCase() : '';
+        if (sidKey) {
+          for (const lr of preGate.logs) {
+            if (
+              lr.kind === 'send_back' &&
+              String(lr.item || '').trim().toUpperCase() === sidKey &&
+              (lr.cure_status === 'UNCURED' || lr.cure_status === 'NOT APPLIED')
+            ) {
+              lr.cure_status = 'RECORD-ONLY';
+              lr.cure_reason = `GATE CANDIDATE HELD/VETOED (E-ERGO-OVERSIGHT): ${String(lr.cure_reason || '')}`;
+            }
+          }
+        }
       }
       // Fail-closed: ungrounded Gate items are NOT sent and NOT evaluated as `no answer`.
     }
@@ -7331,7 +7423,7 @@ export async function stageAltFum(
           : '';
       const fumPrompt =
         'FOLLOW-UP (FUM): The items below remained uncured in your cure reply. Provide a direct CURED answer on every item.\n' +
-        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS: <n>), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 130 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
+        'Reply in plain text (NOT JSON), one line per item, beginning with the exact rule label and link (for example: K-L4LEN ([L4] line #1): ... or K-B (D1 vs C2): ...). Retraction form <RULE> (<link>): RETRACTED is permitted ONLY on retractable collision/sentence rules (K-B, K-F, K-SU, K-ML, K-RUD, K-GLS); for K-G1, K-G4, K-G7 (other than OOR COUNTED), and K-C, retraction MUST also name the round and its quoted words or verse. Retraction is NOT permitted on K-S3 (write COUNTED, TOUCHES NO LINK: <reason> with four layers, or quoted NOT HELD), K-SC (write replacement KEYSTONE: D<n> -- WITHDRAWN [only when D<n> itself is explicitly conceded/withdrawn] or -- BROKEN [only when a collision grades D<n> DEFENDER LINK BROKEN on [L1]-[L4]], or fix stale RULING card wording to match COLLISION POINTS), K-G7 (<SIDE> OOR COUNTED) (write CORRECTED COUNT: <SIDE> <n> or TOUCHES NO LINK: <reason>), K-L4LEN (L4 field length MAX is 130 char.), K-LYR/E-LAY (RESULT/KEYSTONE/ADVERSE-*), or K-G6/K-G8/K-W/K-V/K-RUL.\n\n' +
         altMechBlock +
         buildPanelCureUserPrompt(
           altFumGround.groundedItems.map(toCurePromptItemSpec),
@@ -8318,27 +8410,9 @@ export function stageScorePanel(cp: DebateCheckpoint): DebateCheckpoint {
   const sweepErt = (list: JudgeSeatOutcome[]): JudgeSeatOutcome[] =>
     (list || []).map(j => {
       if (j.removed) return j;
-      let cur = j;
-      // Wave AK (`W-AK-8`) + Wave AL v3 (`WALL-15687 R1`): deterministic symmetric Commitment 15
-      // keystone guard (BOTH Defender & Challenger; Commitment 15 takes its own consequence
-      // `KEYSTONE: BROKEN` / `CLAUSE: BROKEN-2`, NEVER heuristic judge-prose forfeit).
-      const c15 = enforceCommitment15Keystone(String(cur.raw_text || ''), cp.rounds);
-      if (c15.changed) {
-        const synced = syncPostSendBackJudgmentLines(cur.raw_text, {
-          origVerdict: cur.framework_verdict,
-          syncStandingAndResult: true,
-          rounds: cp.rounds,
-        });
-        const reparsed = runParseJudgment({ raw_payload: synced.text, seat: cur.seat });
-        const forcedVerdict = reparsed.framework_verdict || 'BROKEN';
-        cur = {
-          ...cur,
-          raw_text: synced.text,
-          framework_verdict: forcedVerdict,
-          verdict_tag: forcedVerdict,
-        };
-      }
-      return applyErt386AndCpdSync(cur, null, confirmedClose);
+      // Wave AS (`WALL-15804`): retired count-only Commitment 15 keystone rewrite sweep;
+      // keep idempotent final `ert386` + CPD sync cleanly across all non-removed seats.
+      return applyErt386AndCpdSync(j, null, confirmedClose);
     });
   const panelSwept = sweepErt(cp.panel_judgments);
   const alt1Swept = sweepErt(cp.alt1_judgments);

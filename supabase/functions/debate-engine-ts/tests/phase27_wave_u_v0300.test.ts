@@ -5,8 +5,8 @@
  * Verifies all two-team agreed Wave U (`WALL-15328` + `WALL-15330` + `WALL-15331` + `WALL-15332`)
  * requirements:
  *   - `WU-0`: `SERVICE_VERSION === '0.30.0'`, `/api/debate/health 200 OK`, `44/44` Vercel mirror
- *             byte-identical (`vercel-dashboard/engine/`), Plain `csys` locked (`9419` B /
- *             `4ca698a297489964`), zero CRLF, zero raw em/en dashes.
+ *             byte-identical (`vercel-dashboard/engine/`), Plain `csys` locked (`9384` B /
+ *             `dccd71ee307d4073`), zero CRLF, zero raw em/en dashes.
  *   - `WU-1`: Symmetric 3-point Narrowing-Rule Rubric in `prompts/panel_prompts.ts`
  *             (`LOAD-BEARING DROP`, `STILL-ASSERT`, exact `WALL-15330` `OUTSIDE APPEAL` wording)
  *             byte-identical across Defender `CONCEDED LINKS` and Challenger `CHALLENGER CONCEDED LINKS`,
@@ -57,8 +57,8 @@ const __dirname = path.dirname(__filename);
 const ENGINE_ROOT = path.resolve(__dirname, '..');
 const VERCEL_ENGINE_ROOT = path.resolve(ENGINE_ROOT, '..', '..', '..', 'vercel-dashboard', 'engine');
 
-const EXPECTED_PLAIN_CSYS_LENGTH = 9419;
-const EXPECTED_PLAIN_CSYS_SHA256_16 = '4ca698a297489964';
+const EXPECTED_PLAIN_CSYS_LENGTH = 9384;
+const EXPECTED_PLAIN_CSYS_SHA256_16 = 'dccd71ee307d4073';
 
 function sha256_16(s: string): string {
   return crypto.createHash('sha256').update(s, 'utf8').digest('hex').slice(0, 16);

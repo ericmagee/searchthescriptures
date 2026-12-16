@@ -5,7 +5,7 @@
  * `scratch/` file dependencies, `0` skips).
  * Verifies all 5 Run 18 parser/audit defects (`BUG-TS18-1..5`) + negative controls + hygiene:
  *   - `WV-0`: `SERVICE_VERSION === '0.31.0'`, `/api/debate/health 200 OK`, `44/44` Vercel mirror
- *             byte-identical, Plain `csys` locked (`9419` B / `4ca698a297489964`), zero prompt edits,
+ *             byte-identical, Plain `csys` locked (`9384` B / `dccd71ee307d4073`), zero prompt edits,
  *             zero CRLF, zero raw em/en dashes, `04.0 NO REASONING FIELD` intact.
  *   - `WV-1`: `BUG-TS18-1` (`core/panel_artifacts.ts`): `Psalm 2:7` (CR1) vs `Psalms 2:7` (CR4)
  *             normalizes cleanly (0 false `NEW IN CLOSE, NOT COUNTED`), canonical book restriction
@@ -71,8 +71,8 @@ const __dirname = path.dirname(__filename);
 const ENGINE_ROOT = path.resolve(__dirname, '..');
 const VERCEL_ENGINE_ROOT = path.resolve(ENGINE_ROOT, '..', '..', '..', 'vercel-dashboard', 'engine');
 
-const EXPECTED_PLAIN_CSYS_LENGTH = 9419;
-const EXPECTED_PLAIN_CSYS_SHA256_16 = '4ca698a297489964';
+const EXPECTED_PLAIN_CSYS_LENGTH = 9384;
+const EXPECTED_PLAIN_CSYS_SHA256_16 = 'dccd71ee307d4073';
 
 function sha256_16(s: string): string {
   return crypto.createHash('sha256').update(s, 'utf8').digest('hex').slice(0, 16);

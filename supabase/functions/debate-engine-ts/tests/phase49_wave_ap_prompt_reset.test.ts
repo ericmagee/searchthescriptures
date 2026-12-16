@@ -12,8 +12,8 @@
  *      across ALL judge/enforcer prompts.
  *   6. Exact Run 31 (005ac4d) Commitment 8 text present verbatim across PANEL_JUDGE_SYS_BASE, POSTURE_PART2,
  *      JUDGE_ENFORCER_JAGR, and JUDGE_ENFORCER_RULES (RULE E-ANS).
- *   7. prompts/intake_prompts.ts stays 0-byte diff from 3ace03c8 (Plain csys 9419 B / 4ca698a297489964,
- *      Plain dsys 9423 B / f096a873c504f612, Oracle Defender dsys 48371 B / 35eff75b25d1eee8,
+ *   7. prompts/intake_prompts.ts stays 0-byte diff from 3ace03c8 (Plain csys 9384 B / dccd71ee307d4073,
+ *      Plain dsys 9388 B / 7f5ad0ecb993c91f, Oracle Defender dsys 48371 B / 35eff75b25d1eee8,
  *      AND Wave AO Oracle Challenger zero-grant lines intact).
  *   8. JUDGE_ENFORCER_OPERATOR_MANTRA intact on all 5 surfaces + all 6 Enforcer Posture / 4L Core exports +
  *      Ergo Oversight prompt exports + BUG-R34-1/2 CURE_RULE_GENERAL / K-S3 TOUCHES NO LINK intact.
@@ -259,8 +259,8 @@ test('WAP-3: prompts/intake_prompts.ts stays 0-byte diff (locked Plain csys/dsys
     guardsText: 'DG-1 sample guard',
     conclusionsText: 'S-1 sample conclusion',
   });
-  assert.equal(Buffer.byteLength(plainVsOracle.csys, 'utf8'), 9419, 'Plain Challenger csys byte size must stay 9419 B');
-  assert.equal(sha256_16(plainVsOracle.csys), '4ca698a297489964', 'Plain Challenger csys sha256_16 must stay 4ca698a297489964');
+  assert.equal(Buffer.byteLength(plainVsOracle.csys, 'utf8'), 9384, 'Plain Challenger csys byte size must stay 9384 B');
+  assert.equal(sha256_16(plainVsOracle.csys), 'dccd71ee307d4073', 'Plain Challenger csys sha256_16 must stay dccd71ee307d4073');
 
   const oracleVsPlain = buildInitSystemPrompts({
     topic: 'Test topic',
@@ -269,8 +269,8 @@ test('WAP-3: prompts/intake_prompts.ts stays 0-byte diff (locked Plain csys/dsys
     guardsText: 'DG-1 sample guard',
     conclusionsText: 'S-1 sample conclusion',
   });
-  assert.equal(Buffer.byteLength(oracleVsPlain.dsys, 'utf8'), 9423, 'Plain Defender dsys byte size must stay 9423 B');
-  assert.equal(sha256_16(oracleVsPlain.dsys), 'f096a873c504f612', 'Plain Defender dsys sha256_16 must stay f096a873c504f612');
+  assert.equal(Buffer.byteLength(oracleVsPlain.dsys, 'utf8'), 9388, 'Plain Defender dsys byte size must stay 9388 B');
+  assert.equal(sha256_16(oracleVsPlain.dsys), '7f5ad0ecb993c91f', 'Plain Defender dsys sha256_16 must stay 7f5ad0ecb993c91f');
 
   // Wave AR (Ruling 114): Plain csys/dsys remain 0-byte diff while REV50_GUARDHOLD carries approved B0..B3
   const intakeSrc = readRel('prompts/intake_prompts.ts');

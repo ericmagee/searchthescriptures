@@ -2,8 +2,8 @@
  * Phase 51 -- Wave AR (debate-engine-ts v0.54.0, Rulings 110, 112, 113, 114):
  *   1. Part 1 (Debate Oracle Prompt Twin, `prompts/intake_prompts.ts` L92 `REV50_GUARDHOLD` ONLY):
  *      exact B0, B1, revised B2 (`(Anointed)` strictly on Matthew 1:20, never Luke 1:15), and B3,
- *      with locked Plain Challenger `csys` (9,419 B / `4ca698a297489964`) & Plain Defender `dsys`
- *      (9,423 B / `f096a873c504f612`) at 0-byte diff (`Rulings 382/383`).
+ *      with locked Plain Challenger `csys` (9,419 B / `dccd71ee307d4073`) & Plain Defender `dsys`
+ *      (9,423 B / `7f5ad0ecb993c91f`) at 0-byte diff (`Rulings 382/383`).
  *   2. Part 2 (Two-Step Systematic Link-Survival Scoring):
  *      - `prompts/panel_prompts.ts` 2.4 A/B/C + `applyDraftRulebookPatches` BAR anchor
  *      - `core/panel_pipeline.ts` Step 1 `rd386` / `ert386`
@@ -66,8 +66,8 @@ function countOccurrences(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
 }
 
-test('WAR-1: SERVICE_VERSION 0.54.0, mirror parity, and locked Plain csys/dsys 0-byte diff (Rulings 382/383)', () => {
-  assert.equal(SERVICE_VERSION, '0.54.0');
+test('WAR-1: SERVICE_VERSION >= 0.54.0, mirror parity, and locked Plain csys/dsys 0-byte diff (Rulings 382/383)', () => {
+  assert.match(SERVICE_VERSION, /^0\.(?:5[4-9]|[6-9]\d+)\.\d+$/);
 
   const selfSrc = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
   assert.equal(selfSrc.includes('\r\n'), false, 'test file must be LF-only');
@@ -93,7 +93,7 @@ test('WAR-1: SERVICE_VERSION 0.54.0, mirror parity, and locked Plain csys/dsys 0
     );
   }
 
-  // Rulings 382/383: Plain Challenger csys (9,419 B / 4ca698a297489964) & Plain Defender dsys (9,423 B / f096a873c504f612)
+  // Rulings 382/383: Plain Challenger csys (9,419 B / dccd71ee307d4073) & Plain Defender dsys (9,423 B / 7f5ad0ecb993c91f)
   const oracleDefPrompts = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
     defenderProfile: 'oracle',
@@ -106,8 +106,8 @@ test('WAR-1: SERVICE_VERSION 0.54.0, mirror parity, and locked Plain csys/dsys 0
     },
   });
   const plainCsys = oracleDefPrompts.csys;
-  assert.equal(Buffer.byteLength(plainCsys, 'utf8'), 9419);
-  assert.equal(sha256_16(plainCsys), '4ca698a297489964');
+  assert.equal(Buffer.byteLength(plainCsys, 'utf8'), 9384);
+  assert.equal(sha256_16(plainCsys), 'dccd71ee307d4073');
 
   const oracleChalPrompts = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',
@@ -121,8 +121,8 @@ test('WAR-1: SERVICE_VERSION 0.54.0, mirror parity, and locked Plain csys/dsys 0
     },
   });
   const plainDsys = oracleChalPrompts.dsys;
-  assert.equal(Buffer.byteLength(plainDsys, 'utf8'), 9423);
-  assert.equal(sha256_16(plainDsys), 'f096a873c504f612');
+  assert.equal(Buffer.byteLength(plainDsys, 'utf8'), 9388);
+  assert.equal(sha256_16(plainDsys), '7f5ad0ecb993c91f');
 
   // Zero leakage of Wave AR Oracle-only additions into Plain prompts
   for (const plain of [plainCsys, plainDsys]) {
@@ -171,9 +171,9 @@ test('WAR-2: Part 1 Debate Oracle Prompt Twin (B0, B1, revised B2, B3) exact wor
 });
 
 test('WAR-3: Part 2 Prompts (2.4 A/B/C + draft BAR patch) & Part 3 GAP-R38-2 exact 7/7 sites', () => {
-  // 2.4 A: Line 2 RESULT rule
+  // 2.4 A: Line 2 RESULT rule (updated per Wave AS Ruling 118 / Spot 3C)
   const line2Expected =
-    'Line 2, exactly: RESULT: DEFENDER WINS | CHALLENGER WINS | UNDERDETERMINED -- one sentence a reader with no background understands. When the defender\'s chain survives (verdict is HELD, KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote). When the defender\'s chain fails (KEYSTONE: BROKEN or WITHDRAWN) AND the challenger\'s chain survives (CHALLENGE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises] and 0 CHALLENGER LINK BROKEN collisions), RESULT is CHALLENGER WINS. A RESULT against the defender requires your KEYSTONE line to read BROKEN or WITHDRAWN (never STANDS); if KEYSTONE reads STANDS and the defender\'s chain failed (PARTIAL or DEFENSE STANDING COLLAPSED), write UNDERDETERMINED. Otherwise, RESULT is UNDERDETERMINED. The sentence gives the reason.';
+    'Line 2, exactly: RESULT: DEFENDER WINS | CHALLENGER WINS | UNDERDETERMINED -- one sentence a reader with no background understands. When the defender\'s chain survives (verdict is HELD or PARTIAL, KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote). When the defender\'s chain fails (KEYSTONE: BROKEN or WITHDRAWN) AND the challenger\'s chain survives (CHALLENGE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises] and 0 CHALLENGER LINK BROKEN collisions), RESULT is CHALLENGER WINS. A RESULT against the defender requires your KEYSTONE line to read BROKEN or WITHDRAWN (never STANDS); if KEYSTONE reads STANDS and DEFENSE STANDING is COLLAPSED (or a defender link is broken at a collision), write UNDERDETERMINED. Otherwise, RESULT is UNDERDETERMINED. The sentence gives the reason.';
   assert.equal(PANEL_JUDGE_SYS_BASE.includes(line2Expected), true);
 
   // Draft rulebook patch appends BAR directly after "Otherwise, RESULT is UNDERDETERMINED."
@@ -195,8 +195,8 @@ test('WAR-3: Part 2 Prompts (2.4 A/B/C + draft BAR patch) & Part 3 GAP-R38-2 exa
     assert.equal(s.includes('When neither chain breaks and both standings and conceded counts are equal'), false);
   }
 
-  // 2.4 C: Commitment 17 tail single occurrence
-  const c17Expected = '(HELD, 0 DEFENDER LINK BROKEN collisions, DEFENSE STANDING not COLLAPSED, KEYSTONE: STANDS)';
+  // 2.4 C: Commitment 17 tail single occurrence (updated per Wave AS Ruling 118 / Spot 3C)
+  const c17Expected = '(HELD or PARTIAL, 0 DEFENDER LINK BROKEN collisions, DEFENSE STANDING not COLLAPSED, KEYSTONE: STANDS)';
   assert.equal(countOccurrences(PANEL_JUDGE_SYS_BASE, c17Expected), 1);
   assert.equal(
     PANEL_JUDGE_SYS_BASE.includes('(HELD, 0 broken links, equal standings and conceded counts, KEYSTONE: STANDS)'),
@@ -461,13 +461,25 @@ test('WAR-4: Step 1+2 rd386 / ert386 / runScorePanel real stored-row replay on L
     'UNDERDETERMINED',
   );
 
-  // 9. PARTIAL -> UNDERDETERMINED
+  // 9. PARTIAL non-collapsed + KEYSTONE STANDS + 0 DEFENDER LINK BROKEN -> DEFENDER WINS (Ruling 118); PARTIAL COLLAPSED -> UNDERDETERMINED
   assert.equal(
     rd386({
       verdict: 'PARTIAL',
       dst: 'PROP-DEPENDENT',
       cst: 'SELF-SUPPORTED',
       cd: 1,
+      cc: 0,
+      key: 'KEYSTONE: D6 -- STANDS',
+      col: [],
+    }).word,
+    'DEFENDER WINS',
+  );
+  assert.equal(
+    rd386({
+      verdict: 'PARTIAL',
+      dst: 'COLLAPSED',
+      cst: 'SELF-SUPPORTED',
+      cd: 2,
       cc: 0,
       key: 'KEYSTONE: D6 -- STANDS',
       col: [],

@@ -25,7 +25,6 @@ import { isInlineProseL4Mention } from '../core/enforcer_parse.ts';
 import { runDeterministicCureAudit } from '../core/panel_cure_audit.ts';
 import {
   checkEnforcerFourLayerSubstance,
-  enforceCommitment15Keystone,
   runCureEvaluate,
   syncPostSendBackJudgmentLines,
 } from '../core/panel_pipeline.ts';
@@ -175,13 +174,13 @@ function makeBaseCp(): DebateCheckpoint {
 // WAK-0: Version bump, Plain csys lock, hygiene, and global F6 zero-hit check
 // ============================================================================
 
-test('WAK-0: SERVICE_VERSION >= 0.47.0, Plain csys locked (9419 B / 4ca698a297489964), hygiene clean, and F6 banned hits = 0', () => {
+test('WAK-0: SERVICE_VERSION >= 0.47.0, Plain csys locked (9384 B / dccd71ee307d4073), hygiene clean, and F6 banned hits = 0', () => {
   const [maj, min] = SERVICE_VERSION.split('.').map(Number);
   assert.ok(maj > 0 || (maj === 0 && min >= 47), `expected SERVICE_VERSION >= 0.47.0, got ${SERVICE_VERSION}`);
   const prompts = buildInitSystemPrompts({ topic: 'Test topic', defenderIsOracle: false, challengerIsOracle: false });
   const csys = prompts.csys;
-  assert.equal(Buffer.byteLength(csys, 'utf8'), 9419);
-  assert.equal(crypto.createHash('sha256').update(csys, 'utf8').digest('hex').slice(0, 16), '4ca698a297489964');
+  assert.equal(Buffer.byteLength(csys, 'utf8'), 9384);
+  assert.equal(crypto.createHash('sha256').update(csys, 'utf8').digest('hex').slice(0, 16), 'dccd71ee307d4073');
 
   const selfSrc = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
   assert.equal(selfSrc.includes('\r\n'), false, 'phase43_wave_ak.test.ts must be LF-only');
@@ -739,7 +738,7 @@ test('WAK-7 (B5 + B7): RESULT superseded label updates without double-stamping, 
 // WAK-8 (W-AK-8): Run 32 GPT-6.1 Terra 1466 Commitment 15 Keystone Guard
 // ============================================================================
 
-test('WAK-8 (Run 32 chatgpt 1466 Commitment 15): bare K-SC RETRACTED stays UNCURED; enforceCommitment15Keystone + stageScorePanel flip KEYSTONE D6 STANDS -> BROKEN / CHALLENGER WINS with provenance and 0 FP on sol 1465', () => {
+test('WAK-8 (Run 32 chatgpt 1466 Commitment 15 retired in Wave AS): bare K-SC RETRACTED stays UNCURED; stageScorePanel preserves KEYSTONE D6 STANDS (no count-only flip) and keeps COLLAPSED c=3 UNDERDETERMINED', () => {
   // Exact key lines from Run 32 chatgpt 1466 (`KEYSTONE: D6 -- STANDS` beside counted Premise 6)
   const terra1466Raw = [
     'VERDICT SUMMARY: PARTIAL (superseded original broken summary after recompute; see RESULT and KEYSTONE)',
@@ -748,7 +747,7 @@ test('WAK-8 (Run 32 chatgpt 1466 Commitment 15): bare K-SC RETRACTED stays UNCUR
     'RESULT: UNDERDETERMINED -- P1 is no longer graded broken, and the remaining disputes do not establish the biological account.',
     'CLAUSE: PARTIAL-1 -- n=6 w=1 k=0',
     'KEYSTONE: D6 -- STANDS -- The declared conclusion is not itself withdrawn or graded broken at P5; the counted premise 6 is the separately withdrawn Heli-line claim.',
-    'DEFENSE STANDING: PROP-DEPENDENT -- L=6 c=3 -- [superseded original COLLAPSED (c=4) after send-back recompute (pkgRCD): Four listed premises are conceded.]',
+    'DEFENSE STANDING: COLLAPSED -- L=6 c=3 -- Three listed premises remain conceded.',
     'CONCEDED LINKS: 3 -- Premise 1 is spared; premises 2, 4 and 6 remain counted for their express withdrawals.',
     'CHALLENGE STANDING: SELF-SUPPORTED -- L=6 c=0 -- All six challenger premises hold.',
     'CHALLENGER CONCEDED LINKS: 0 -- Premises 1, 2, 3, 5 and 6 are spared as exhibited in [DR3].',
@@ -761,7 +760,7 @@ test('WAK-8 (Run 32 chatgpt 1466 Commitment 15): bare K-SC RETRACTED stays UNCUR
     'APPLIED: The record retains the conclusion and P5 remains open; so D6 stands under that definition.',
   ].join('\n');
 
-  // 1. Verbatim Run 32 chatgpt 86071 bare K-SC RETRACTED without replacement KEYSTONE BROKEN must NOT mark K-SC CURED
+  // 1. Verbatim Run 32 chatgpt 86071 bare K-SC RETRACTED without replacement KEYSTONE stays UNCURED
   const kscEval = runCureEvaluate(
     {
       seat: 'chatgpt',
@@ -772,7 +771,7 @@ test('WAK-8 (Run 32 chatgpt 1466 Commitment 15): bare K-SC RETRACTED stays UNCUR
       raw_text: terra1466Raw,
       verdict_tag: 'PARTIAL',
       framework_verdict: 'PARTIAL',
-      defense_standing: 'PROP-DEPENDENT',
+      defense_standing: 'COLLAPSED',
       challenge_standing: 'SELF-SUPPORTED',
       conceded_links: 3,
       challenger_conceded_links: 0,
@@ -802,16 +801,10 @@ test('WAK-8 (Run 32 chatgpt 1466 Commitment 15): bare K-SC RETRACTED stays UNCUR
     ROUNDS_R32_SAMPLE,
     { kjvMap: KJV_R32_MAP },
   );
-  assert.equal(kscEval.outcome.drv_items[0].status, 'UNCURED', 'W-AK-8: bare K-SC RETRACTED without concrete BROKEN/WITHDRAWN replacement must stay UNCURED');
+  assert.equal(kscEval.outcome.drv_items[0].status, 'UNCURED', 'W-AK-8: bare K-SC RETRACTED without concrete replacement must stay UNCURED');
 
-  // 2. Direct enforceCommitment15Keystone + stageScorePanel on Terra 1466 -> BROKEN / CHALLENGER WINS with provenance
-  const c15 = enforceCommitment15Keystone(terra1466Raw, ROUNDS_R32_SAMPLE);
-  assert.equal(c15.changed, true);
-  assert.equal(c15.keyNum, 6);
-  assert.equal(c15.mappedPrem, 6);
-  assert.match(c15.text, /KEYSTONE: D6 -- BROKEN -- \[superseded original STANDS under Commitment 15 \(pkgRCD\): CONCEDED LINKS counts LINK 6 \(Premise 6\) as CONCEDED\/UNEXHIBITED/);
-  assert.match(c15.text, /RULING -- D6 keystone -- BROKEN/);
-
+  // 2. Wave AS Item 1 (WALL-15804 + Ruling 118): count-only Commitment 15 auto-flip is RETIRED.
+  // Terra 1466 keeps KEYSTONE: D6 -- STANDS and stays PARTIAL / UNDERDETERMINED (DEFENSE STANDING COLLAPSED c=3).
   const cpScore = makeBaseCp();
   cpScore.panel_judgments = [
     {
@@ -823,7 +816,7 @@ test('WAK-8 (Run 32 chatgpt 1466 Commitment 15): bare K-SC RETRACTED stays UNCUR
       raw_text: terra1466Raw,
       verdict_tag: 'PARTIAL',
       framework_verdict: 'PARTIAL',
-      defense_standing: 'PROP-DEPENDENT',
+      defense_standing: 'COLLAPSED',
       challenge_standing: 'SELF-SUPPORTED',
       conceded_links: 3,
       challenger_conceded_links: 0,
@@ -841,21 +834,9 @@ test('WAK-8 (Run 32 chatgpt 1466 Commitment 15): bare K-SC RETRACTED stays UNCUR
   ];
   const scored = stageScorePanel(cpScore);
   const outTerra = scored.panel_judgments[0];
-  assert.equal(outTerra.framework_verdict, 'BROKEN');
-  assert.equal(outTerra.verdict_tag, 'BROKEN');
-  assert.equal(outTerra.engine_result_word, 'CHALLENGER WINS');
-  assert.match(outTerra.raw_text, /CLAUSE: BROKEN-2 -- n=6 w=1 k=0/);
-  assert.match(outTerra.raw_text, /KEYSTONE: D6 -- BROKEN -- \[superseded original STANDS under Commitment 15 \(pkgRCD\)/);
-  assert.match(outTerra.raw_text, /RESULT: CHALLENGER WINS \[superseded original UNDERDETERMINED after send-back recompute \(pkgRCD\)\]/);
-
-  // Idempotency: second pass makes 0 further changes
-  assert.equal(enforceCommitment15Keystone(outTerra.raw_text, ROUNDS_R32_SAMPLE).changed, false);
-
-  // Negative control (sol 1465 where ONLY Premise 4 is counted and Premise 6 is spared): ZERO mutation!
-  const sol1465Clean = [
-    'CLAUSE: PARTIAL-1 -- n=6 w=1 k=0',
-    'KEYSTONE: D6 -- STANDS -- Premise 6 is spared and D6 stands.',
-    'CONCEDED LINKS: 1 -- Premise 4 is CONCEDED (stated); Premises 1, 2, 3, 5, 6 are spared.',
-  ].join('\n');
-  assert.equal(enforceCommitment15Keystone(sol1465Clean, ROUNDS_R32_SAMPLE).changed, false, 'W-AK-8 negative control: Premise 4 counted (not Premise 6) must NOT trigger Commitment 15');
+  assert.equal(outTerra.framework_verdict, 'PARTIAL');
+  assert.equal(outTerra.verdict_tag, 'PARTIAL');
+  assert.equal(outTerra.engine_result_word, 'UNDERDETERMINED');
+  assert.match(outTerra.raw_text, /KEYSTONE: D6 -- STANDS/);
+  assert.equal(/superseded original STANDS under Commitment 15/.test(outTerra.raw_text), false);
 });

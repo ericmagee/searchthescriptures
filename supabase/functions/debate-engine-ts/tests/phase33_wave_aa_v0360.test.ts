@@ -83,8 +83,8 @@ test('WAA-0: SERVICE_VERSION >= 0.36.0, health 200 OK, Plain csys/dsys & C4_USER
   });
   assert.equal(Buffer.byteLength(plainStd.csys, 'utf8'), EXPECTED_PLAIN_CSYS_LENGTH);
   assert.equal(sha16(plainStd.csys), EXPECTED_PLAIN_CSYS_SHA256_16);
-  assert.equal(Buffer.byteLength(plainStd.dsys, 'utf8'), 9423);
-  assert.equal(sha16(plainStd.dsys), '9a1d6ee36aa7f948');
+  assert.equal(Buffer.byteLength(plainStd.dsys, 'utf8'), 9388);
+  assert.equal(sha16(plainStd.dsys), '7af87c8bfa3b3a59');
   assert.ok(!/ORACLE CHALLENGER|CHALLENGER PRIMARY OBJECTIVE/i.test(plainStd.dsys));
 });
 
@@ -800,7 +800,7 @@ test('WAA-10 (Part B + #3016): Oracle-Challenger coaching includes N6 fix, K5, A
   assert.ok(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.includes('FULL CONTRADICTION & WITHDRAWAL AUDIT'));
   assert.ok(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.includes('ACTIVELY WEAVE OPPONENT GRANTS, WITHDRAWALS & CONTRADICTIONS INTO YOUR CLOSING BLOCKS'));
   assert.ok(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.includes('CLOSING SYNTHESIS (ANSWERING THE TOPIC QUESTION)'));
-  assert.ok(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.includes('introducing ZERO new verses and ZERO new presses, premises, or charges/grades against D1..Dn'));
+  assert.ok(ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.includes('introducing ZERO new verses, ZERO UNSUPPORTED-L4 PREMISES lists, ZERO PRESSED WITH: lines, and ZERO D<n>: BROKEN grade lines'));
 
   // Isolation: Plain Challenger C4 and Oracle Defender D4 get ZERO Oracle-Challenger coaching bleed
   const plainC4 = buildRoundUserPrompt({

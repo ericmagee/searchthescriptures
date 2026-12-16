@@ -2292,13 +2292,28 @@ export function syncWhichHoldsAfterCure(
 ): WhichHoldsSyncResult {
   const word = upperTrim(verdictWord);
   if (held || !word) return { changed: false, old_line: null, new_line: null, want_side: null };
+  // Wave AS (`WALL-15804`): when RESULT is explicitly UNDERDETERMINED, preserve WHICH HOLDS untouched.
+  const resUpper = upperTrim(resultLine);
+  if (/\bUNDERDETERMINED\b/.test(resUpper)) {
+    return { changed: false, old_line: null, new_line: null, want_side: null };
+  }
   const wl = String(judgmentText || '')
     .split('\n')
     .find(l => /^\s*(?:[-\u2022>]|#+)?\s*[*_`]*WHICH HOLDS\s*:/i.test(l));
   if (!wl) return { changed: false, old_line: null, new_line: null, want_side: null };
   const wm = wl.replace(/[*_`]+/g, '').match(/WHICH HOLDS\s*:\s*["\u201c]?\s*(DEFENDER|CHALLENGER)\b/i);
   const ws = wm ? wm[1].toUpperCase() : null;
-  const want: 'DEFENDER' | 'CHALLENGER' = word === 'BROKEN' ? 'CHALLENGER' : 'DEFENDER';
+  let want: 'DEFENDER' | 'CHALLENGER' | null = null;
+  if (/\bCHALLENGER\s+WINS\b/.test(resUpper)) {
+    want = 'CHALLENGER';
+  } else if (/\bDEFENDER\s+WINS\b/.test(resUpper)) {
+    want = 'DEFENDER';
+  } else if (word === 'BROKEN') {
+    want = 'CHALLENGER';
+  } else if (word === 'HELD') {
+    want = 'DEFENDER';
+  }
+  if (!want) return { changed: false, old_line: wl, new_line: null, want_side: null };
   if (ws && ws !== want) {
     return {
       changed: true,
@@ -4024,25 +4039,35 @@ export function evaluateCureReplySubstance(
         });
         continue;
       }
-      // Wave AK (`W-AK-8`, Run 32 row `86071`): bare `RETRACTED: KEYSTONE: D6 -- STANDS` on `K-SC`
-      // without an explicit replacement `KEYSTONE: D<n> -- BROKEN|WITHDRAWN` or updated `CONCEDED LINKS:`
-      // leaves the Commitment 15 contradiction unresolved and MUST stay `UNCURED`.
-      if (
-        rule === 'K-SC' &&
-        !/\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:BROKEN|WITHDRAWN)\b/i.test(lines.join('\n')) &&
-        !/\bCONCEDED\s+LINKS\s*:\s*\d+/i.test(lines.join('\n'))
-      ) {
-        results.push({
-          rule,
-          link,
-          status: 'UNCURED',
-          why: `RETRACTED for ${link} (K-SC) requires an explicit replacement KEYSTONE: D<n> -- BROKEN|WITHDRAWN or updated CONCEDED LINKS line (Commitment 15)`,
-          silent: false,
-          trial_skipped: false,
-          response_line: respLine,
-          retracted: false,
-        });
-        continue;
+      // Wave AS (`WALL-15804`): `K-SC` retraction requires an explicit replacement KEYSTONE line
+      // (`STANDS` when curing an ungrounded BROKEN/WITHDRAWN keystone; `BROKEN|WITHDRAWN` or updated
+      // `RULING` card when curing a stale RULING card contradiction).
+      if (rule === 'K-SC') {
+        const isUngroundedKeystoneBreak = /graded\s+(?:BROKEN|WITHDRAWN)\b/i.test(String(item.why || ''));
+        // Strip leading `RETRACT(ED): <old KEYSTONE line>` echo so a bare retraction echoing the old line never self-cures.
+        const replyWithoutRetractEcho = lines
+          .join('\n')
+          .replace(/\bRETRACT(?:ED)?\s*(?::|--|\u2014|\u2013|-)?\s*KEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:STANDS|BROKEN|WITHDRAWN)\b/gi, '');
+        const hasFix = isUngroundedKeystoneBreak
+          ? /\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*STANDS\b/i.test(replyWithoutRetractEcho)
+          : /\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:BROKEN|WITHDRAWN)\b/i.test(replyWithoutRetractEcho) ||
+            /\bRULING\s*(?:--|\u2014|\u2013|:)/i.test(replyWithoutRetractEcho) ||
+            /\bCONCEDED\s+LINKS\s*:\s*\d+/i.test(replyWithoutRetractEcho);
+        if (!hasFix) {
+          results.push({
+            rule,
+            link,
+            status: 'UNCURED',
+            why: isUngroundedKeystoneBreak
+              ? `RETRACTED for ${link} (K-SC) requires an explicit replacement KEYSTONE: D<n> -- STANDS line (Commitment 15)`
+              : `RETRACTED for ${link} (K-SC) requires an explicit replacement KEYSTONE or updated RULING card (Commitment 15)`,
+            silent: false,
+            trial_skipped: false,
+            response_line: respLine,
+            retracted: false,
+          });
+          continue;
+        }
       }
       results.push({
         rule,
@@ -4791,11 +4816,38 @@ export function evaluateCureReplySubstance(
         .replace(/\b(?:not|no\s+longer)\s+STANDS\b/gi, ' ');
     };
 
-    // K-SC (LIB[1257..1261] + WALL-15010 R1 + WALL-15016..15038 V3: whole-block closed-form allowlist no-STANDS check)
+    // K-SC (Wave AS `WALL-15804`: handles BOTH ungrounded BROKEN/WITHDRAWN keystone restoration to STANDS
+    // AND stale RULING card contradictions while retiring the old count-only STANDS trap)
     if (rule === 'K-SC') {
       const kscFullBlock = matchedBlock?.body_lines?.length
         ? [matchedBlock.header, ...matchedBlock.body_lines].join('\n')
         : activeLine;
+      const isUngroundedKeystoneBreak = /graded\s+(?:BROKEN|WITHDRAWN)\b/i.test(String(item.why || ''));
+      if (isUngroundedKeystoneBreak) {
+        const restoredStands = /\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*STANDS\b/i.test(kscFullBlock);
+        const stmtRd = (stmtLine?.match(/\[(CR[34])\]/i) || [])[1]?.toUpperCase() || '';
+        const stmtRdText = stmtRd ? rounds[stmtRd as keyof DebateRoundsMap] : undefined;
+        const explicitWithdrawQuoted =
+          Boolean(stmtLine && stmtRd) &&
+          /\b(?:CONCEDED|WITHDRAWN|withdraw|concede)\b/i.test(stmtLine!) &&
+          extractQuotes(stmtLine!).some(q => !stmtRdText || quoteFoundIn(q, stmtRdText));
+        const ok = restoredStands || explicitWithdrawQuoted;
+        results.push({
+          rule,
+          link,
+          status: ok ? 'CURED' : 'UNCURED',
+          why: ok
+            ? restoredStands
+              ? 'restored KEYSTONE to STANDS (Commitment 15)'
+              : `explicit [${stmtRd}] Defender withdrawal quoted (Commitment 15)`
+            : `ungrounded KEYSTONE ${link} BROKEN/WITHDRAWN requires KEYSTONE: ${link} -- STANDS or quoted [CR3]/[CR4] explicit withdrawal`,
+          silent: false,
+          trial_skipped: false,
+          response_line: stmtLine || activeLine,
+          retracted: false,
+        });
+        continue;
+      }
       const kscStripped = stripSafeStandsMentions(kscFullBlock, rounds);
       const hasAffirmativeStandsClause = /\bSTANDS\b/i.test(kscStripped);
       const kscClauses = splitClausesOutsideQuotes(kscFullBlock)

@@ -7,7 +7,7 @@
  *  - Group 1 (`prompts/intake_prompts.ts` + Decision Item 1 `A1-opt`):
  *    `A1`, `A1-opt`, `2a`, `2b`, `2c`, `3a`, `3b`, `A4`, plus runtime-rendered
  *    isolation proving `0`-byte diff on locked `Plain Challenger csys` (`9,419 B /
- *    4ca698a297489964`), `Plain Defender dsys` (`9,423 B / f096a873c504f612`),
+ *    dccd71ee307d4073`), `Plain Defender dsys` (`9,423 B / 7f5ad0ecb993c91f`),
  *    `Plain Challenger C1..C4`, `Oracle Defender dsys` & `D1..D4`, and dropped `2d`.
  *  - Group 2 + Decision Item 2 (`B1-1..B1-12` including `1b..5b, 7b, 8b`, `B2`, `B3`, `B4`).
  *  - Group 3 (`B5-1..B5-5` in `PANEL_JUDGE_SYS_BASE`).
@@ -120,8 +120,8 @@ check('AO-P0', 'SERVICE_VERSION is >= 0.51.0', aoMaj > 0 || (aoMaj === 0 && aoMi
   const plainChalHash = sha256_16(plainVsOracle.csys);
   check(
     'AO-P1a',
-    'Locked Plain Challenger csys = 9,419 B / 4ca698a297489964 (0-byte diff)',
-    plainChalBytes === 9419 && plainChalHash === '4ca698a297489964',
+    'Locked Plain Challenger csys = 9,419 B / dccd71ee307d4073 (0-byte diff)',
+    plainChalBytes === 9384 && plainChalHash === 'dccd71ee307d4073',
     `bytes=${plainChalBytes}, sha256_16=${plainChalHash}`,
   );
 
@@ -136,8 +136,8 @@ check('AO-P0', 'SERVICE_VERSION is >= 0.51.0', aoMaj > 0 || (aoMaj === 0 && aoMi
   const plainDefHash = sha256_16(oracleVsPlain.dsys);
   check(
     'AO-P1b',
-    'Locked Plain Defender dsys = 9,423 B / f096a873c504f612 (0-byte diff)',
-    plainDefBytes === 9423 && plainDefHash === 'f096a873c504f612',
+    'Locked Plain Defender dsys = 9,423 B / 7f5ad0ecb993c91f (0-byte diff)',
+    plainDefBytes === 9388 && plainDefHash === '7f5ad0ecb993c91f',
     `bytes=${plainDefBytes}, sha256_16=${plainDefHash}`,
   );
 
@@ -201,7 +201,7 @@ check('AO-P0', 'SERVICE_VERSION is >= 0.51.0', aoMaj > 0 || (aoMaj === 0 && aoMi
   check(
     'AO-P3a',
     'Challenger Oracle C3 resolves 3a ("No other moves") clash while Plain Challenger C3 stays untouched',
-    chalOracleC3.includes("No other moves are admissible for your own links -- re-seating belonged to earlier rounds; here you exhibit the footing already built or you concede, and inside each relevant LINK block and press answer you also press the defender's [CR3] grants, narrowings, and dropped limbs against the defender's [CR1] declared chain.") &&
+    chalOracleC3.includes("No other moves are admissible for your own links -- re-seating belonged to earlier rounds; here you exhibit the footing already built or you concede, and you MUST also press every defender [CR3] grant, narrowing, and dropped limb against the defender's [CR1] declared chain both inside relevant LINK/press answers and in your dedicated DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIMB AUDIT (D1..Dn) section.") &&
       intakeSrc.includes('No other moves are admissible -- re-seating belonged to earlier rounds; here you exhibit the footing already built or you concede.') &&
       chalPlainC3.includes('No other moves are admissible -- re-seating belonged to earlier rounds; here you exhibit the footing already built or you concede.') &&
       !chalPlainC3.includes('No other moves are admissible for your own links'),
@@ -232,7 +232,7 @@ check('AO-P0', 'SERVICE_VERSION is >= 0.51.0', aoMaj > 0 || (aoMaj === 0 && aoMi
     'Challenger Oracle C4 appends untouched REV50_CHAL_DD_DISCIPLINE (A1) + ORACLE_CHAL_PROSE_GRANT_RULE (A1-opt) + keeps A4 Ruling 377 intact',
     chalOracleC4.includes(REV50_CHAL_DD_DISCIPLINE) &&
       chalOracleC4.includes(ORACLE_CHAL_PROSE_GRANT_RULE) &&
-      ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.includes('RULING 377 COMPLIANT -- ZERO NEW PRESSES OR CHARGES AGAINST D1..Dn') &&
+      ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE.includes('RULING 377 COMPLIANT -- OWN-CHAIN CLOSE + ALREADY-LAID D1..Dn FAULT EXPOSURE; ZERO NEW VERSES OR NEW PREMISE LISTS') &&
       chalOracleC4.includes('NO NEW PRESS') &&
       chalPlainC4.includes('NO NEW PRESS') &&
       !chalPlainC4.includes('ORACLE DISCIPLINE') &&

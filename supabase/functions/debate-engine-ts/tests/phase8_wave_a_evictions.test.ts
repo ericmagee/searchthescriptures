@@ -477,7 +477,7 @@ async function main(): Promise<void> {
       `log=${kkRecLog?.cure_status || 'none'} gateItems=${rTrial.gate_items.length} removed=${rTrial.outcome.removed}`,
     );
 
-    // Negative control: NEW LIVE K-RECHK (K-G7 standing mismatch) MUST still enter gate_items and evict
+    // Negative control: NEW LIVE HARD K-RECHK (K-SC ungrounded KEYSTONE BROKEN with k=0) MUST still enter gate_items and evict
     const tBeforeLive = [
       'CONCEDED LINKS: 0',
       'DEFENSE STANDING: SELF-SUPPORTED',
@@ -487,12 +487,12 @@ async function main(): Promise<void> {
     const sbItemLive: SendBackItemSpec = {
       sid: 'S1',
       rule: 'E-ANS',
-      item: 'DEFENSE STANDING',
-      why: 'Update conceded links count.',
-      line: 'CONCEDED LINKS: 0',
+      item: 'KEYSTONE',
+      why: 'Verify keystone line.',
+      line: 'KEYSTONE: D1 -- STANDS -- [L1] Romans 1:3',
     };
     const sbReplyLive =
-      `SENDBACK: S1 || CHANGE TO: CONCEDED LINKS: 4 -- Premise 1: UNEXHIBITED. Premise 2: UNEXHIBITED. Premise 3: UNEXHIBITED. Premise 4: UNEXHIBITED. || ${waBugBWhy}`;
+      `SENDBACK: S1 || CHANGE TO: KEYSTONE: D1 -- BROKEN -- D1 counted unexhibited with no broken collision. || ${waBugBWhy}`;
     const rLive = runRereadAndGate(
       makeOutcome({ raw_text: tBeforeLive }),
       [sbItemLive],
@@ -510,11 +510,11 @@ async function main(): Promise<void> {
       },
     );
     const liveRechkGate = rLive.gate_items.find(
-      g => g.src === 'E-RECHK' && g.live === true && /K-G[678]/.test(String(g.key || '')),
+      g => g.src === 'E-RECHK' && g.live === true && /K-SC|K-G[678]/.test(String(g.key || '')),
     );
     check(
       'WA-07',
-      'BUG-B negative control: NEW LIVE K-RECHK (K-G7) still enters gate_items (live=true) and evicts when uncured',
+      'BUG-B negative control: NEW LIVE HARD K-RECHK (K-SC) still enters gate_items (live=true) and evicts when uncured',
       Boolean(liveRechkGate) && rLive.outcome.removed === true && rLive.outcome.drv_uncured >= 1,
       `key=${liveRechkGate?.key || 'none'} uncured=${rLive.outcome.drv_uncured} removed=${rLive.outcome.removed}`,
     );

@@ -31,7 +31,6 @@ import {
   runDeterministicCureAudit,
 } from '../core/panel_cure_audit.ts';
 import {
-  enforceCommitment15Keystone,
   extractFourLayerVerseRefs,
   syncPostSendBackJudgmentLines,
 } from '../core/panel_pipeline.ts';
@@ -261,17 +260,17 @@ function makeCp(overrides: Partial<DebateCheckpoint> = {}): DebateCheckpoint {
 // WAL-0: Version bump, Plain csys lock, hygiene, and F6 zero-hit check
 // ============================================================================
 
-test('WAL-0: SERVICE_VERSION is >= 0.48.0, Plain csys locked (9419 B / 4ca698a297489964), hygiene clean, F6 banned hits = 0', () => {
+test('WAL-0: SERVICE_VERSION is >= 0.48.0, Plain csys locked (9384 B / dccd71ee307d4073), hygiene clean, F6 banned hits = 0', () => {
   assert.match(SERVICE_VERSION, /^0\.(?:4[89]|[5-9]\d)\.\d+$/);
   const prompts = buildInitSystemPrompts({
     topic: 'Test topic',
     defenderIsOracle: false,
     challengerIsOracle: false,
   });
-  assert.equal(Buffer.byteLength(prompts.csys, 'utf8'), 9419);
+  assert.equal(Buffer.byteLength(prompts.csys, 'utf8'), 9384);
   assert.equal(
     crypto.createHash('sha256').update(prompts.csys, 'utf8').digest('hex').slice(0, 16),
-    '4ca698a297489964',
+    'dccd71ee307d4073',
   );
 
   const selfSrc = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
@@ -850,7 +849,7 @@ test('WAL-2 (WALL-15687 R1): R3 & R4 mid-debate checkpoints enforce Gate 1+2+3 f
     );
   }
 
-  // 3. Symmetric Commitment 15 stays Commitment 15 (`KEYSTONE: BROKEN` / `CLAUSE: BROKEN-2`, NOT forfeit)
+  // 3. Wave AS Item 1 (WALL-15804): count-only Commitment 15 auto-flip retired; judge prose never stamps CLAUSE: FORFEIT
   const c15Only = [
     'HELD -- D6 stands.',
     'RESULT: DEFENDER WINS -- D6 stands.',
@@ -862,34 +861,14 @@ test('WAL-2 (WALL-15687 R1): R3 & R4 mid-debate checkpoints enforce Gate 1+2+3 f
     'CHALLENGER CONCEDED LINKS: 0',
     'NOT HELD -- X1 -- "My CR2 withdrawal stands." -- keeps the withdrawal in its own words.',
   ].join('\n');
-  const c15Res = enforceCommitment15Keystone(c15Only, { DR2: '6. LINK 6: "quote"' });
-  assert.equal(c15Res.changed, true);
-  assert.ok(/KEYSTONE:\s*D6\s*--\s*BROKEN/i.test(c15Res.text));
   const c15Synced = syncPostSendBackJudgmentLines(c15Only, {
     syncStandingAndResult: true,
     origVerdict: 'HELD',
     rounds: { DR2: '6. LINK 6: "quote"' },
   });
-  assert.ok(/CLAUSE:\s*BROKEN-2\b/i.test(c15Synced.text));
+  assert.ok(/KEYSTONE:\s*D6\s*--\s*STANDS/i.test(c15Synced.text));
+  assert.equal(/CLAUSE:\s*BROKEN-2\b/i.test(c15Synced.text), false);
   assert.equal(/CLAUSE:\s*FORFEIT\b/i.test(c15Synced.text), false);
-
-  // Symmetric Challenger Commitment 15
-  const chalC15Text = [
-    'BROKEN -- challenger wins.',
-    'RESULT: CHALLENGER WINS -- challenger breaks D1.',
-    'CLAUSE: BROKEN-1 -- n=2 w=0 k=1',
-    'KEYSTONE: D2 -- BROKEN',
-    'CHALLENGER KEYSTONE: C2 -- STANDS -- C2 stands.',
-    'DEFENSE STANDING: SELF-SUPPORTED -- L=2 c=0',
-    'CONCEDED LINKS: 0',
-    'CHALLENGE STANDING: PROP-DEPENDENT -- L=2 c=1',
-    'CHALLENGER CONCEDED LINKS: 1 -- Premise 2: UNEXHIBITED LINK 2 unexhibited.',
-  ].join('\n');
-  const chalC15 = enforceCommitment15Keystone(chalC15Text, { CR3: '2. LINK 2: "quote"' });
-  assert.equal(chalC15.challengerChanged, true);
-  assert.ok(/CHALLENGER KEYSTONE:\s*C2\s*--\s*BROKEN/i.test(chalC15.text));
-  assert.ok(/RESULT:\s*UNDERDETERMINED/i.test(chalC15.text));
-  assert.equal(/CLAUSE:\s*FORFEIT\b/i.test(chalC15.text), false);
 });
 
 // ============================================================================

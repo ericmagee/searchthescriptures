@@ -620,19 +620,36 @@ export function splitCompoundStandingConcededChange(
 export function gateLineFor(item: { lines?: string[] }, to: string): string {
   const L = item.lines || [];
   if (!L.length) return '';
+  // Wave AS (`BUG-R39-2`): defensively split any legacy synthetic `" || "` composite line so real
+  // individual source lines are always searchable by `sbApply.findLine`.
+  const expanded: string[] = [];
+  for (const raw of L) {
+    const s = String(raw || '');
+    if (/\s\|\|\s/.test(s) && !/^(?:SENDBACK|GATE)\s*:/i.test(s.trim())) {
+      const parts = s.split(/\s\|\|\s/);
+      for (const p of parts) {
+        for (const sub of p.split(/\s;\s(?=(?:DEFENDER|CHALLENGER)\s*\|)/i)) {
+          if (sub.trim()) expanded.push(sub.trim());
+        }
+      }
+    } else if (s.trim()) {
+      expanded.push(s);
+    }
+  }
+  const pool = expanded.length > 0 ? expanded : L;
   const lab = gateLineLabel(to);
   if (lab) {
-    const hit = L.find(l => gateLineLabel(l) === lab);
+    const hit = pool.find(l => gateLineLabel(l) === lab);
     if (hit) return stripSyntheticRulingCardSuffix(hit);
   }
   const ac = gateAcKey(to);
   if (ac) {
-    const exact = L.find(l => gateAcKey(l)?.full === ac.full);
+    const exact = pool.find(l => gateAcKey(l)?.full === ac.full);
     if (exact) return stripSyntheticRulingCardSuffix(exact);
-    const byVerse = L.find(l => gateAcKey(l)?.verse === ac.verse);
+    const byVerse = pool.find(l => gateAcKey(l)?.verse === ac.verse);
     if (byVerse) return stripSyntheticRulingCardSuffix(byVerse);
   }
-  return stripSyntheticRulingCardSuffix(L[0] || '');
+  return stripSyntheticRulingCardSuffix(pool[0] || '');
 }
 
 /**
@@ -661,6 +678,7 @@ export function gateEvaluateReply(
     (x.kind === 'NOT APPLIED' && /\bE-OOR\b|\bvp1Oor2024\b/i.test(String(x.why || '')));
   const oorGateRejectWhy = new Map<string, string>();
   const adverseFourLayerRejectWhy = new Map<string, string>();
+  const dedupedGateTargetByGid = new Map<string, string>();
   for (const x of gateItems) {
     const a = A[x.gid];
     if (!a) continue;
@@ -819,9 +837,105 @@ export function gateEvaluateReply(
           continue;
         }
       }
+      // Wave AS (`BUG-R39-2`, Run 39 `deepseek G3`): deterministic 1-to-N OOR `COUNTED -> TOUCHES NO LINK`
+      // retraction path for `K-G7 (<SIDE> OOR COUNTED)` Gate items + `G1`/`G3` `CONCEDED LINKS:` dedup.
+      // Check `x.lines` as well as `x.key`/`x.why` because `groundSendBackCandidatesWithEnforcer`
+      // replaces `x.why` with the Enforcer's four-layer reason before Gate runs.
+      const hasOorCountedLineInItem = (x.lines || []).some(l =>
+        /\b(?:DEFENDER|CHALLENGER)\s*\|\s*\[?(?:CR|DR)[1-4]\]?\s*\|[^\n]*\bCOUNTED\b/i.test(String(l || '')),
+      );
+      const isOorCountedRechkGate =
+        x.src === 'E-RECHK' &&
+        (/OOR\s+COUNTED|OUT-OF-ROUND/i.test(String(x.key || '')) ||
+          /OUT-OF-ROUND\s+CONCESSIONS\s+marks\b/i.test(String(x.why || '')) ||
+          (hasOorCountedLineInItem && /K-G7/i.test(String(x.key || ''))));
+      if (isOorCountedRechkGate && /\bTOUCHES\s+NO\s+LINK\b/i.test(a.to)) {
+        const oorSide: 'DEFENDER' | 'CHALLENGER' =
+          /CHALLENGER\s+OOR\s+COUNTED|CHALLENGER\s+closing\s+line|CHALLENGER\s+CONCEDED\s+LINKS|\bCHALLENGER\s*\|\s*\[?DR/i.test(
+            `${String(x.key || '')}\n${String(x.why || '')}\n${(x.lines || []).join('\n')}\n${a.to}`,
+          )
+            ? 'CHALLENGER'
+            : 'DEFENDER';
+        const baseLines = String(cureUnwrap(baseTextT1) || baseTextT1 || '').split('\n');
+        const oorLineRe = new RegExp(
+          `^\\s*(?:[-\\u2022]|\\d+[.)])?\\s*[*_\`]*${oorSide}\\s*\\|\\s*\\[?(?:CR|DR)[1-4]\\]?\\b[^\\n]*\\bCOUNTED\\b`,
+          'i',
+        );
+        const rawCandidateOorLines = [
+          ...(x.lines || []).flatMap(l =>
+            String(l || '').split(/\s*\|\|\s*|\s;\s(?=(?:DEFENDER|CHALLENGER)\s*\|)/i),
+          ),
+          ...baseLines.filter(ln => oorLineRe.test(ln)),
+        ];
+        const oorTargets: string[] = [];
+        const seenOor = new Set<string>();
+        for (const cand of rawCandidateOorLines) {
+          const cleanC = stripSyntheticRulingCardSuffix(cand).trim();
+          if (!cleanC || !oorLineRe.test(cleanC) || seenOor.has(cleanC)) continue;
+          seenOor.add(cleanC);
+          oorTargets.push(cleanC);
+        }
+        const reasonM = a.to.match(/\bTOUCHES\s+NO\s+LINK\s*:\s*([^.\n]{4,180})/i);
+        const touchReason = reasonM ? reasonM[1].trim() : 'dropped limb is not load-bearing on kept chain';
+        if (oorTargets.length > 0) {
+          for (const oorTarget of oorTargets) {
+            const rewrittenOor = oorTarget.replace(
+              /\bCOUNTED\b[^\n]*/i,
+              `TOUCHES NO LINK: ${touchReason}`,
+            );
+            gateChanges.push({
+              sid: x.gid,
+              line: oorTarget,
+              rule: 'E-GATE',
+              ans: 'CHANGE',
+              to: rewrittenOor,
+              why: a.why,
+            });
+          }
+          // If the judge also updated `CONCEDED LINKS:` / `CHALLENGER CONCEDED LINKS:` in `a.to`,
+          // deduplicate against any earlier `G1`/`G2` edit targeting the exact same label so `sbApply`
+          // applies cleanly without collision.
+          const concLab = gateLineLabel(a.to);
+          if (concLab === 'CONCEDED LINKS' || concLab === 'CHALLENGER CONCEDED LINKS') {
+            const concTarget = gateLineFor(x, a.to);
+            const alreadyTargeted = gateChanges.some(gc => gateLineLabel(gc.line) === concLab);
+            if (concTarget && !alreadyTargeted) {
+              gateChanges.push({
+                sid: x.gid,
+                line: concTarget,
+                rule: 'E-GATE',
+                ans: 'CHANGE',
+                to: a.to,
+                why: a.why,
+              });
+            }
+          }
+          continue;
+        }
+      }
+      const targetLineForChange = gateLineFor(x, a.to);
+      const targetLab = gateLineLabel(targetLineForChange);
+      if (
+        !isForcedAdd &&
+        (targetLab === 'CONCEDED LINKS' || targetLab === 'CHALLENGER CONCEDED LINKS') &&
+        gateChanges.some(gc => gateLineLabel(gc.line) === targetLab)
+      ) {
+        // Deduplicate same-target `CONCEDED LINKS:` edit when `G1`/`G2` already queued a replacement;
+        // update the queued entry in place and link `x.gid` -> `prevSid` so `appliedSet` reflects it cleanly.
+        const prevIdx = gateChanges.findIndex(gc => gateLineLabel(gc.line) === targetLab);
+        if (prevIdx >= 0) {
+          gateChanges[prevIdx] = {
+            ...gateChanges[prevIdx],
+            to: a.to,
+            why: [gateChanges[prevIdx].why, a.why].filter(Boolean).join(' ; '),
+          };
+          dedupedGateTargetByGid.set(x.gid, gateChanges[prevIdx].sid);
+          continue;
+        }
+      }
       gateChanges.push({
         sid: x.gid,
-        line: gateLineFor(x, a.to),
+        line: targetLineForChange,
         rule: 'E-GATE',
         ans: 'CHANGE',
         to: a.to,
@@ -833,6 +947,9 @@ export function gateEvaluateReply(
 
   const appliedRes = sbApply(baseTextT1, gateChanges);
   const appliedSet = new Set(appliedRes.applied);
+  for (const [dupGid, mergedSid] of dedupedGateTargetByGid.entries()) {
+    if (appliedSet.has(mergedSid)) appliedSet.add(dupGid);
+  }
   const T2 = appliedRes.T1;
   const newB7AfterGate = b7Diff(baseTextT1, T2, rounds);
   const keysG = new Set(gateItems.map(x => x.key));

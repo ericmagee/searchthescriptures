@@ -94,7 +94,7 @@ function makeBaseCp(overrides: Partial<DebateCheckpoint> = {}): DebateCheckpoint
 // WZ-0: Version bump, health, Plain csys lock, Rulings 382/383, static hygiene
 // ============================================================================
 
-test('WZ-0: SERVICE_VERSION >= 0.35.0, health 200 OK, Plain csys 9419 B / 4ca698a297489964, Rulings 382/383 BOTH orientations, zero DG-* in non-Oracle modules', async () => {
+test('WZ-0: SERVICE_VERSION >= 0.35.0, health 200 OK, Plain csys 9384 B / dccd71ee307d4073, Rulings 382/383 BOTH orientations, zero DG-* in non-Oracle modules', async () => {
   const verParts = SERVICE_VERSION.split('.').map(Number);
   assert.ok(verParts[0] > 0 || verParts[1] >= 35, `SERVICE_VERSION must be >= 0.35.0, got ${SERVICE_VERSION}`);
   const res = await handleRequest(new Request('http://localhost/api/debate/health', { method: 'GET' }));

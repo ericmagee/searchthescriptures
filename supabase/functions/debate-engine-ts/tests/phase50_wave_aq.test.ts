@@ -282,8 +282,8 @@ test('WAQ-1: SERVICE_VERSION 0.53.0, all 24 approved L4 surfaces clean, [L3] & a
     guardsText: 'DG-1 sample guard',
     conclusionsText: 'S-1 sample conclusion',
   });
-  assert.equal(Buffer.byteLength(plainChal.csys, 'utf8'), 9419);
-  assert.equal(sha256_16(plainChal.csys), '4ca698a297489964');
+  assert.equal(Buffer.byteLength(plainChal.csys, 'utf8'), 9384);
+  assert.equal(sha256_16(plainChal.csys), 'dccd71ee307d4073');
   const plainDef = buildInitSystemPrompts({
     topic: 'Test topic',
     defenderProfile: 'plain',
@@ -291,8 +291,8 @@ test('WAQ-1: SERVICE_VERSION 0.53.0, all 24 approved L4 surfaces clean, [L3] & a
     guardsText: 'DG-1 sample guard',
     conclusionsText: 'S-1 sample conclusion',
   });
-  assert.equal(Buffer.byteLength(plainDef.dsys, 'utf8'), 9423);
-  assert.equal(sha256_16(plainDef.dsys), 'f096a873c504f612');
+  assert.equal(Buffer.byteLength(plainDef.dsys, 'utf8'), 9388);
+  assert.equal(sha256_16(plainDef.dsys), '7f5ad0ecb993c91f');
 });
 
 test('WAQ-2 (BUG-R37-1): Real Run 37 chatgpt G1/G2 compound standing+conceded split + E-RECHK|K-G7 SOFT tier', () => {

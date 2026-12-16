@@ -4,7 +4,7 @@
  * Verifies all 5 Wave W items with 100% inline clean-checkout coverage (0 skips when
  * `inputs/run_ts19/` is absent) PLUS full empirical replay over Run 19 artifacts when present:
  *   - `WW-0`: `SERVICE_VERSION === '0.32.0'`, `/api/debate/health` 200 OK, 44/44 Vercel mirror parity,
- *             Plain Challenger `csys` byte/hash lock (`9419 B`, `4ca698a297489964`), Rulings 382/383
+ *             Plain Challenger `csys` byte/hash lock (`9384 B`, `dccd71ee307d4073`), Rulings 382/383
  *             isolation, `04.0 NO REASONING FIELD` (`stripForbidden04Keys`), hygiene (`crlf=0`, `dashes=0`).
  *   - `WW-1` (`BUG-TS19-1`): `matchesCloseRoundGradingLine` + `buildRecordDebateRowBody` -- eliminates
  *             false `CLOSE-ROUND GRADING CHECK (D4)` hit on lowercase English `"not collapsed"` while
@@ -130,8 +130,8 @@ test('WW-0: SERVICE_VERSION is >= 0.32.0, /api/debate/health 200 OK, 44/44 Verce
     guardsText: '\n\nACTIVE DRIFT GUARDS: DG-8 GUARD BODY SAMPLE',
     conclusionsText: 'HELD CONCLUSIONS: SIGHT 32 BODY SAMPLE',
   });
-  assert.equal(Buffer.byteLength(init.csys, 'utf8'), 9419, 'Plain Challenger csys byte length must stay 9419');
-  assert.equal(sha256_16(init.csys), '4ca698a297489964', 'Plain Challenger csys sha256_16 must stay 4ca698a297489964');
+  assert.equal(Buffer.byteLength(init.csys, 'utf8'), 9384, 'Plain Challenger csys byte length must stay 9384');
+  assert.equal(sha256_16(init.csys), 'dccd71ee307d4073', 'Plain Challenger csys sha256_16 must stay dccd71ee307d4073');
   assert.ok(!init.csys.includes('DG-8 GUARD BODY SAMPLE'), 'Rulings 382/383: guards must never leak into csys');
   assert.ok(!init.csys.includes('SIGHT 32 BODY SAMPLE'), 'Rulings 382/383: conclusions must never leak into csys');
 

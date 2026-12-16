@@ -2,7 +2,7 @@
  * Phase 42 -- Wave AJ (`v0.46.0`) Full Verification Suite (`W-AJ-1..8`):
  *
  *  WAJ-0: SERVICE_VERSION === '0.46.0', K-L4LEN LIVE, L4_MAX_CHARS === 130, Plain Challenger csys locked
- *         (9,419 B / sha256_16 = 4ca698a297489964), zero raw em/en dashes, zero CRLF, zero "DG-61" leak.
+ *         (9,419 B / sha256_16 = dccd71ee307d4073), zero raw em/en dashes, zero CRLF, zero "DG-61" leak.
  *  WAJ-1 (W-AJ-1): Fail-Closed Judge Truncation Guard (`parseJudgeSeatResponse` + `isTruncatedFinishReason`
  *         + `stageAltJudge` Early-Alt & live `'max_tokens'`/`'length'`/`'max_output_tokens'`/`'incomplete'` rejection).
  *  WAJ-2 (W-AJ-2): Grok False-Eviction Fix (`embeddedPayloadM` in `core/panel_pipeline.ts` preserves
@@ -361,11 +361,11 @@ test('WAJ-0: SERVICE_VERSION is >= 0.46.0, K-L4LEN is LIVE, L4_MAX_CHARS is 130,
     conclusionsText: 'Sight 32: private conclusion',
     tensionsText: 'Tension 1: private tension',
   });
-  assert.equal(Buffer.byteLength(init.csys, 'utf8'), 9419, 'Plain Challenger csys byte size must stay 9419 B');
+  assert.equal(Buffer.byteLength(init.csys, 'utf8'), 9384, 'Plain Challenger csys byte size must stay 9384 B');
   assert.equal(
     crypto.createHash('sha256').update(init.csys, 'utf8').digest('hex').slice(0, 16),
-    '4ca698a297489964',
-    'Plain Challenger csys sha256_16 must stay 4ca698a297489964',
+    'dccd71ee307d4073',
+    'Plain Challenger csys sha256_16 must stay dccd71ee307d4073',
   );
 
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

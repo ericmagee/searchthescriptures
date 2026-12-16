@@ -6,8 +6,8 @@
  * self-contained inline fixtures unconditionally, PLUS full stored TS Run 17 replay
  * checks when `HAVE_RUN17` is true):
  *   - `WT-0`: `SERVICE_VERSION === '0.29.0'`, `/api/debate/health 200 OK`, `44/44` Vercel
- *             mirror byte-identical, Plain Challenger `csys` locked (`9419` B /
- *             `4ca698a297489964`), Rulings 382/383 isolation, hygiene (`0` CRLF, `0` raw
+ *             mirror byte-identical, Plain Challenger `csys` locked (`9384` B /
+ *             `dccd71ee307d4073`), Rulings 382/383 isolation, hygiene (`0` CRLF, `0` raw
  *             em/en dashes, `0` `04.0` reasoning keys).
  *   - `WT-1`: `BUG-TS17-1` (P0) -- `ENF_STATUS['K-CNT'] === 'TRIAL'` (never routed to hard
  *             `E-GATE` eviction), `__kcnt` emits real single `RULING` line (no synthetic

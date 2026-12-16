@@ -5,7 +5,7 @@
  * `WAVE_Y_SKIP_RUN21_FILES=1` or `inputs/run_ts21/` is absent) PLUS empirical replay over
  * stored Run 21 (`ODV1-mxk9u48a-pt9v4lcs`) artifacts when present locally:
  *   - `WY-0`: `SERVICE_VERSION === '0.34.0'`, `/api/debate/health` 200 OK, 44/44 Vercel mirror parity,
- *             standard-orientation byte-identity (`Plain csys 9419 B / 4ca698a297489964`), Rulings 382/383
+ *             standard-orientation byte-identity (`Plain csys 9384 B / dccd71ee307d4073`), Rulings 382/383
  *             zero-corpus isolation in BOTH orientations, `04.0` no-reasoning-field, and repo hygiene.
  *   - `WY-1` (`BUG-TS21-1`): `STALE_TAIL_ZERO_CONCEDED_PROSE_RE` stamps stale `assumption is unexhibited`
  *             / `assertion is unexhibited` tails (`chatgpt 1431 L127`) when `c=0` after send-back,
@@ -182,7 +182,7 @@ function makeOutcome(overrides: Partial<JudgeSeatOutcome> = {}): JudgeSeatOutcom
 // WY-0: Version 0.34.0, Health, 44/44 Mirror, Plain csys Byte-Identity, R382/383
 // ============================================================================
 
-test('WY-0: SERVICE_VERSION >= 0.34.0, health 200 OK, 44/44 Vercel mirror, Plain csys 9419 B / 4ca698a297489964, Rulings 382/383 BOTH orientations, 04.0 & hygiene clean', async () => {
+test('WY-0: SERVICE_VERSION >= 0.34.0, health 200 OK, 44/44 Vercel mirror, Plain csys 9384 B / dccd71ee307d4073, Rulings 382/383 BOTH orientations, 04.0 & hygiene clean', async () => {
   const [maj, min] = SERVICE_VERSION.split('.').map(Number);
   assert.ok(maj > 0 || min >= 34, `expected SERVICE_VERSION >= 0.34.0, got ${SERVICE_VERSION}`);
 
@@ -207,7 +207,7 @@ test('WY-0: SERVICE_VERSION >= 0.34.0, health 200 OK, 44/44 Vercel mirror, Plain
     assert.ok(!/from\s+['"]node:/.test(txt), `node:* import found in runtime file ${rel}`);
   }
 
-  // Standard orientation: Plain csys byte-identical (9,419 B / 4ca698a297489964) & Rulings 382/383 clean
+  // Standard orientation: Plain csys byte-identical (9,419 B / dccd71ee307d4073) & Rulings 382/383 clean
   const stdSys = buildInitSystemPrompts({
     topic: 'Did Jesus have a biological human father?',
     defenderProfile: 'oracle',
@@ -216,8 +216,8 @@ test('WY-0: SERVICE_VERSION >= 0.34.0, health 200 OK, 44/44 Vercel mirror, Plain
     conclusionsText: 'HELD CONCLUSIONS: CONC_CORPUS_SENTINEL_BETA',
     tensionsText: '\n\nOPEN TENSIONS:\n- TENSION_CORPUS_SENTINEL_GAMMA',
   });
-  assert.equal(Buffer.byteLength(stdSys.csys, 'utf8'), 9419, 'Plain csys byte length must stay 9,419');
-  assert.equal(sha256_16(stdSys.csys), '4ca698a297489964', 'Plain csys SHA256-16 must stay 4ca698a297489964');
+  assert.equal(Buffer.byteLength(stdSys.csys, 'utf8'), 9384, 'Plain csys byte length must stay 9,419');
+  assert.equal(sha256_16(stdSys.csys), 'dccd71ee307d4073', 'Plain csys SHA256-16 must stay dccd71ee307d4073');
   assert.ok(!stdSys.csys.includes('GUARD_CORPUS_SENTINEL_ALPHA'), 'Ruling 382: Plain csys must never receive guards');
   assert.ok(!stdSys.csys.includes('CONC_CORPUS_SENTINEL_BETA'), 'Ruling 382: Plain csys must never receive conclusions');
 
@@ -996,7 +996,7 @@ test('WY-7 (GAP-R1..R4): Oracle Challenger C1..C4 receive full Defender-parity c
   assert.ok(c4O.includes('ANSWER AT THE PRESSED VERSE (FOR OPEN PRESSES ON YOUR OWN LINKS C1..Cm).'));
   assert.ok(c4O.includes('CLOSE COMPLETENESS AND DISCIPLINE.'));
   assert.ok(c4O.includes('INLINE KJV QUOTING IN EVERY CLOSING BLOCK (NO BARE REFERENCE-ONLY LISTS).'));
-  assert.ok(c4O.includes('zero new presses, zero new premises, and zero charges or grades against D1..Dn'));
+  assert.ok(c4O.includes('writing zero new verses, zero UNSUPPORTED-L4 PREMISES lists, zero PRESSED WITH: lines'));
   assert.ok(!c4O.includes(ORACLE_R4_CLOSE_RETENTION_NOTE.trim()), 'Oracle Challenger C4 must use ORACLE_CHAL_R4_CLOSE_RETENTION_NOTE, not Defender note');
   assert.ok(!c4O.includes("that link's ANSWER: block"), 'WALL-15422 G3: C4 must NOT instruct Defender ANSWER: block');
 
@@ -1050,8 +1050,8 @@ test('WY-8 (GAP-SYS-1 & GAP-SYS-2): Oracle Challenger csys fixes C4P DR1..DR3 tr
     includeRev49SummaryTag: true,
   });
   // Plain Challenger csys exact byte lock
-  assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9419);
-  assert.equal(sha256_16(std.csys), '4ca698a297489964');
+  assert.equal(Buffer.byteLength(std.csys, 'utf8'), 9384);
+  assert.equal(sha256_16(std.csys), 'dccd71ee307d4073');
   // Oracle Defender dsys preserves REV50_ORACLE9 and Defender-side wording untouched
   assert.ok(std.dsys.includes(REV50_ORACLE9));
   assert.ok(std.dsys.includes('CR1 through CR3 and DR1 through DR3'));

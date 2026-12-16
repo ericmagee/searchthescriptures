@@ -2126,6 +2126,107 @@ export function formatC4MisquotedGrantNotCountedNotes(misquoted: string[]): stri
   return ids.map(gid => `[AUDIT: C4G MISQUOTED GRANT -- ${gid} NOT COUNTED]`);
 }
 
+/**
+ * Wave AS (`v0.55.0`, Item 4 / `WALL-15806`): zero-LLM deterministic extractor of Defender's
+ * `[CR3]` narrowings (`NARROWED TO:`), dropped limbs (`Dropped:`, `I drop`, `I withdraw`,
+ * `I do not rest`, `I concede`, `I grant`), and `LINK n: CONCEDED` entries, paired with `[CR1]`
+ * declared chain `D<n>` text so Oracle Challenger `C3` never skips a narrowed/dropped Defender link
+ * (e.g., Run 39 `LINK 3` and `LINK 4`) that lacks a matching `P1..Pk` press.
+ */
+export function extractCr3DefenderAuditBlock(cr3Text: string, cr1Text = ''): string {
+  const raw = String(cr3Text || '');
+  if (!raw.trim()) return '';
+  // Isolate Defender's LINK answers section (before CHALLENGER'S UNSUPPORTED-L4 PREMISES).
+  const chalIdx = raw.search(/CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+  const defSection = chalIdx >= 0 ? raw.slice(0, chalIdx) : raw;
+  const dLinks = parseDeclaredLinks(String(cr1Text || ''), 'D');
+  const dByNum = new Map<number, string>(dLinks.map(l => [l.n, l.text]));
+
+  const lines = defSection.split(/\r?\n/);
+  interface Cr3AuditItem {
+    linkLabel: string;
+    linkNum: number | null;
+    kind: 'NARROWED' | 'CONCEDED' | 'GRANT/DROP';
+    quotes: string[];
+  }
+  const items: Cr3AuditItem[] = [];
+  let curLinkLabel = '';
+  let curLinkNum: number | null = null;
+  let curItem: Cr3AuditItem | null = null;
+
+  const linkHdrRe =
+    /^(?:[#>*\-\u2022\s]*)(?:\*{1,2})?\s*LINK\s+(\d+|none)(?:\s*\[\s*premise\s+\d+\s*\])?\s*:\s*(.*)$/i;
+  const dropOrGrantRe =
+    /\b(?:NARROWED\s+TO\s*:|Dropped\s*:|Kept\s+limb\s*:|I\s+(?:drop|withdraw|concede|grant|do\s+not\s+rest|retreat\s+from|give\s+up)\b|no\s+(?:scriptural\s+|quoted\s+)?row\s+(?:gives|states|names))/i;
+
+  for (const rawLine of lines) {
+    const clean = rawLine.replace(/^\s*(?:[#>*\-\u2022]+\s*)/, '').replace(/\*\*/g, '').trim();
+    if (!clean) continue;
+    const hm = rawLine.match(linkHdrRe);
+    if (hm) {
+      const idTok = hm[1].toLowerCase();
+      curLinkNum = idTok === 'none' ? null : Number(idTok);
+      curLinkLabel = curLinkNum !== null ? `LINK ${curLinkNum}` : 'LINK none';
+      const rest = hm[2].replace(/\*\*/g, '').trim();
+      curItem = null;
+      if (/^NARROWED\s+TO\s*:/i.test(rest)) {
+        curItem = { linkLabel: curLinkLabel, linkNum: curLinkNum, kind: 'NARROWED', quotes: [clean.slice(0, 360)] };
+        items.push(curItem);
+      } else if (/^CONCEDED\b/i.test(rest)) {
+        curItem = { linkLabel: curLinkLabel, linkNum: curLinkNum, kind: 'CONCEDED', quotes: [clean.slice(0, 360)] };
+        items.push(curItem);
+      }
+      continue;
+    }
+    if (dropOrGrantRe.test(clean)) {
+      if (curItem && curItem.quotes.length < 4) {
+        if (!curItem.quotes.includes(clean.slice(0, 360))) {
+          curItem.quotes.push(clean.slice(0, 360));
+        }
+      } else if (curLinkLabel) {
+        const existing = items.find(it => it.linkLabel === curLinkLabel && it.kind === 'GRANT/DROP');
+        if (existing) {
+          if (existing.quotes.length < 4 && !existing.quotes.includes(clean.slice(0, 360))) {
+            existing.quotes.push(clean.slice(0, 360));
+          }
+        } else {
+          items.push({
+            linkLabel: curLinkLabel,
+            linkNum: curLinkNum,
+            kind: 'GRANT/DROP',
+            quotes: [clean.slice(0, 360)],
+          });
+        }
+      }
+    }
+  }
+
+  // Also include any general `[CR3]` grants harvested by `harvestSideGrants` not already covered.
+  const cr3Grants = harvestSideGrants([['CR3', defSection]]);
+  const allQuoteBlob = items.map(it => it.quotes.join(' ')).join(' ').toLowerCase();
+  for (const g of cr3Grants) {
+    const snippet = g.text.slice(0, 320);
+    const key = snippet.slice(0, 48).toLowerCase();
+    if (key && !allQuoteBlob.includes(key)) {
+      items.push({ linkLabel: 'CR3 PROSE', linkNum: null, kind: 'GRANT/DROP', quotes: [snippet] });
+    }
+  }
+
+  if (items.length === 0) return '';
+  const out: string[] = [
+    'DEFENDER [CR3] NARROWINGS, DROPPED LIMBS & GRANTS (SYSTEM-EXTRACTED FROM [CR3] -- AUDIT EVERY ITEM IN YOUR DEFENDER [CR3] GRANTS, NARROWINGS & DROPPED-LIMB AUDIT SECTION):',
+  ];
+  for (const it of items) {
+    const dText = it.linkNum !== null && dByNum.has(it.linkNum) ? dByNum.get(it.linkNum)!.slice(0, 260) : '';
+    const dPart = dText ? ` | [CR1] D${it.linkNum}: "${dText}"` : '';
+    out.push(`- ${it.linkLabel} (${it.kind})${dPart}`);
+    for (const q of it.quotes) {
+      out.push(`  [CR3] "${q}"`);
+    }
+  }
+  return out.join('\n');
+}
+
 export function computeRoundPromptExtras(
   roundKey: RoundKey,
   rounds: DebateCheckpoint['rounds'],
@@ -2165,6 +2266,12 @@ export function computeRoundPromptExtras(
       extras.presses =
         'PRESSES THE DEFENDER MADE AGAINST YOUR LINKS IN [CR3] -- computed by the system from the transcript, not by a model:\n' +
         presses.map(p => `${p.id} (LINK ${p.n}) ${p.ref} -- MEANS: "${p.means}"`).join('\n');
+    }
+    if (isOracle) {
+      const cr3Audit = extractCr3DefenderAuditBlock(rounds.CR3 || '', rounds.CR1 || '');
+      if (cr3Audit) {
+        extras.cr3_audit = cr3Audit;
+      }
     }
   } else if (roundKey === 'D4') {
     const dLinks = parseDeclaredLinks(rounds.CR1 || '', 'D');

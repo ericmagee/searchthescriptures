@@ -937,37 +937,85 @@ export function runDeterministicCureAudit(
   }
 
   // ---------------------------------------------------------------------------
-  // 3. K-SC (LIVE): Keystone STANDS while CONCEDED LINKS counts D<n> (Commitment 15)
+  // 3. K-SC (LIVE, Wave AS `WALL-15804` / Ruling 116):
+  //    Count-only `KEYSTONE: D<n> STANDS` vs `CONCEDED LINKS` trigger is RETIRED.
+  //    Catch ANY judge-written `KEYSTONE: D<n> -- BROKEN` with 0 textual `DEFENDER LINK BROKEN`
+  //    collisions on `D<n>`, OR `KEYSTONE: D<n> -- WITHDRAWN` with no explicit Defender withdrawal
+  //    of `D<n>` itself in `[CR3]`/`[CR4]` (catches Run 39 `deepseek 90752`!).
   // ---------------------------------------------------------------------------
   const keystoneLine = lines.find(l => /^KEYSTONE\s*:/i.test(l.replace(/[*_`]+/g, '')));
-  if (keystoneLine && dConcLine) {
+  if (keystoneLine) {
     const kClean = keystoneLine.replace(/[*_`]+/g, '');
     const km = kClean.match(/^KEYSTONE\s*:\s*D(\d+)\s*(?:--|\u2014|\u2013|-|:)\s*(STANDS|BROKEN|WITHDRAWN)\b/i);
-    if (km && km[2].toUpperCase() === 'STANDS') {
+    if (km) {
       const keyNum = Number(km[1]);
-      const premToLink = parseLinkCountFromDr2(rounds.DR2);
-      const countedPrems = extractCountedPremiseNumsFromLine(dConcLine);
-      const dConcStripped = dConcLine
-        .replace(/[*_`]+/g, '')
-        .replace(/\b(?:no\s+(?:link|premise)\s+is|none\s+(?:is|are))\s+(?:CONCEDED|UNEXHIBITED|WITHDRAWN)\b[^.;\n]*/gi, '');
-      const directLinkHit =
-        dConc > 0 &&
-        new RegExp(`\\bLINK\\s+${keyNum}\\b[^;\\n]*\\b(?:UNEXHIBITED|CONCEDED|WITHDRAWN)\\b`, 'i').test(
-          dConcStripped,
-        );
-      const mappedPrem = countedPrems.find(p => premToLink.get(p) === keyNum);
-      if (directLinkHit || mappedPrem !== undefined) {
+      const kState = km[2].toUpperCase();
+      const hasDefBrokenOnKeystone = lines.some(l => {
+        const cl = l.replace(/[*_`]+/g, '').trim();
+        return new RegExp(
+          `^(?:[-\\u2022]|\\d+[.)])?\\s*D${keyNum}(?:\\s+vs\\.?\\s+C\\d+)?(?:\\s*\\([^)]*\\))?\\s*:\\s*DEFENDER\\s+LINK\\s+BROKEN\\b`,
+          'i',
+        ).test(cl);
+      });
+      if (kState === 'STANDS' && hasDefBrokenOnKeystone) {
         pushItem(
           'K-SC',
           {
             side: 'DEFENDER',
             link: `D${keyNum}`,
-            premise: mappedPrem ?? null,
+            premise: null,
             line: keystoneLine,
-            why: `KEYSTONE D${keyNum} is graded STANDS while CONCEDED LINKS counts LINK ${keyNum}${mappedPrem !== undefined ? ` (Premise ${mappedPrem})` : ''} as UNEXHIBITED/CONCEDED (Commitment 15)`,
+            why: `KEYSTONE D${keyNum} is graded STANDS while COLLISION POINTS grades D${keyNum} DEFENDER LINK BROKEN (Commitment 15)`,
           },
-          `[AUDIT v50: DEBATE RULE VIOLATION (K-SC) -- KEYSTONE D${keyNum} STANDS while CONCEDED LINKS counts it]`,
+          `[AUDIT v50: DEBATE RULE VIOLATION (K-SC) -- KEYSTONE D${keyNum} graded STANDS despite DEFENDER LINK BROKEN collision on D${keyNum}]`,
         );
+      } else if (kState === 'BROKEN' || kState === 'WITHDRAWN') {
+        const hasWithdrawnCollisionOnKeystone = lines.some(l => {
+          const cl = l.replace(/[*_`]+/g, '').trim();
+          return new RegExp(
+            `^(?:[-\\u2022]|\\d+[.)])?\\s*D${keyNum}(?:\\s+vs\\.?\\s+C\\d+)?(?:\\s*\\([^)]*\\))?\\s*:\\s*WITHDRAWN\\b`,
+            'i',
+          ).test(cl);
+        });
+        const cr3Raw = String(rounds.CR3 || '');
+        const cr3ChalIdx = cr3Raw.search(/CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+        const cr3DefSection = cr3ChalIdx >= 0 ? cr3Raw.slice(0, cr3ChalIdx) : cr3Raw;
+        const cr4Raw = String(rounds.CR4 || '');
+        const hasDefenderRounds = Boolean(cr3DefSection.trim() || cr4Raw.trim());
+        const defCloseAndLink = `${cr3DefSection}\n${cr4Raw}`;
+        const explicitKeystoneWithdrawRe = new RegExp(
+          `(?:^|\\n)\\s*(?:[#>*\\-\\u2022\\s]*)(?:\\*{1,2})?\\s*(?:LINK\\s+${keyNum}|D${keyNum})(?:\\s*\\[\\s*premise\\s+\\d+\\s*\\])?\\s*:\\s*(?:CONCEDED|WITHDRAWN)\\b|\\bI\\s+(?:explicitly\\s+)?(?:concede|withdraw)\\s+(?:LINK\\s+${keyNum}|D${keyNum})\\b`,
+          'i',
+        );
+        const hasExplicitDefWithdrawal = hasDefenderRounds
+          ? explicitKeystoneWithdrawRe.test(defCloseAndLink)
+          : hasWithdrawnCollisionOnKeystone;
+
+        if (kState === 'BROKEN' && !hasDefBrokenOnKeystone) {
+          pushItem(
+            'K-SC',
+            {
+              side: 'DEFENDER',
+              link: `D${keyNum}`,
+              premise: null,
+              line: keystoneLine,
+              why: `KEYSTONE D${keyNum} is graded BROKEN with 0 textual DEFENDER LINK BROKEN collisions on D${keyNum} (Commitment 15: a counted premise lowers standing and does not flip KEYSTONE to BROKEN without a textual DEFENDER LINK BROKEN collision on D${keyNum})`,
+            },
+            `[AUDIT v50: DEBATE RULE VIOLATION (K-SC) -- KEYSTONE D${keyNum} graded BROKEN with 0 DEFENDER LINK BROKEN collisions on D${keyNum}]`,
+          );
+        } else if (kState === 'WITHDRAWN' && !hasExplicitDefWithdrawal) {
+          pushItem(
+            'K-SC',
+            {
+              side: 'DEFENDER',
+              link: `D${keyNum}`,
+              premise: null,
+              line: keystoneLine,
+              why: `KEYSTONE D${keyNum} is graded WITHDRAWN without an explicit Defender withdrawal/concession of D${keyNum} itself in [CR3]/[CR4] (Commitment 15: a counted premise or narrowing lowers standing and does not flip KEYSTONE to WITHDRAWN without explicit withdrawal of D${keyNum})`,
+            },
+            `[AUDIT v50: DEBATE RULE VIOLATION (K-SC) -- KEYSTONE D${keyNum} graded WITHDRAWN without explicit Defender withdrawal of D${keyNum}]`,
+          );
+        }
       }
     }
   }
@@ -1021,15 +1069,18 @@ export function runDeterministicCureAudit(
     }
   }
 
-  // Wave AN (`BUG-R34-8`, Ruling 412 / `WALL-15718`): reconcile `OUT-OF-ROUND CONCESSIONS`
-  // `COUNTED` closing-round lines against `CONCEDED LINKS` / `CHALLENGER CONCEDED LINKS`.
+  // Wave AN (`BUG-R34-8`, Ruling 412 / `WALL-15718`) + Wave AS (`BUG-R39-2`, Run 39 `deepseek G3`):
+  // reconcile `OUT-OF-ROUND CONCESSIONS` `COUNTED` closing-round lines against `CONCEDED LINKS` /
+  // `CHALLENGER CONCEDED LINKS`, keeping `line` strictly a REAL line from the judgment and passing
+  // the individual OOR `COUNTED` lines in `extra_lines` (never a synthetic `" || "` composite string).
   for (const mm of checkOorCountedReconciliation(judgeText)) {
     pushItem(
       'K-G7',
       {
         side: mm.side,
         link: `${mm.side} OOR COUNTED`,
-        line: `${mm.conceded_line} || ${mm.counted_lines.join(' ; ')}`.slice(0, 600),
+        line: mm.conceded_line,
+        extra_lines: mm.counted_lines,
         why: mm.why,
         min_required_count: Math.max(1, mm.distinct_named_links.length),
       },
@@ -1313,11 +1364,11 @@ export function runDeterministicCureAudit(
   const KN_SURR_RE = /\b(?:withdraw(?:s|n|ing)?|withdrew|conced(?:e|es|ed|ing)|surrender(?:s|ed)?|abandon(?:s|ed)?|drop(?:s|ped)?|retract(?:s|ed)?|give[sn]?\s+up|gave\s+up|cannot\s+sustain|no\s+longer\s+claim)\b/i;
   const KN_LOAD_BEARING_DROP_RE =
     /\b(?:load[\s-]*bearing(?:\s+drop)?|R1\s+position|stated\s+position|position\s+(?:line|sentence)|dropped\s+limb|needs?\s+(?:that|the)\s+(?:dropped\s+)?limb|still\s+carries|carr(?:y|ies)\s+(?:the|its|their)\s+position|kept\s+(?:limb|words)\b[^.;\n]{0,60}\b(?:carry|carries|position))\b/i;
-  const hasMatchingLoadBearingCard = (
+  const getMatchingRulingCardText = (
     side: 'DEFENDER' | 'CHALLENGER',
     premiseNum: number | undefined,
     linkNum: number | undefined,
-  ): boolean => {
+  ): string => {
     const oppRe = side === 'DEFENDER' ? /\bchallenger\b/i : /\bdefender\b/i;
     const pfx = side === 'DEFENDER' ? 'D' : 'C';
     for (let li = 0; li < lines.length; li++) {
@@ -1339,10 +1390,44 @@ export function runDeterministicCureAudit(
         if (!sub || /^(?:[-\u2022]|\d+[.)])?\s*RULING\b/i.test(sub) || /^\[AUDIT\b/.test(sub)) break;
         blockLines.push(sub);
       }
-      if (KN_LOAD_BEARING_DROP_RE.test(blockLines.join(' '))) return true;
+      return blockLines.join(' ');
     }
-    return false;
+    return '';
   };
+  const hasMatchingLoadBearingCard = (
+    side: 'DEFENDER' | 'CHALLENGER',
+    premiseNum: number | undefined,
+    linkNum: number | undefined,
+  ): boolean => {
+    const cardTxt = getMatchingRulingCardText(side, premiseNum, linkNum);
+    return Boolean(cardTxt && KN_LOAD_BEARING_DROP_RE.test(cardTxt));
+  };
+  // Wave AS (`WALL-15805` Item 4, Run 39 `chatgpt 1486` Premises 3 & 6): inspect Link Examination
+  // round (`CR3` for DEFENDER, `DR3` for CHALLENGER) to detect when a `LINK <n>` block is headed
+  // `NARROWED TO:` (dropping one limb while keeping another) rather than a full-link `CONCEDED`.
+  const extractNarrowedLinkBlockKeptLimb = (
+    side: 'DEFENDER' | 'CHALLENGER',
+    linkNum: number | undefined,
+  ): string | null => {
+    if (linkNum === undefined) return null;
+    const rdRaw = String(side === 'DEFENDER' ? rounds.CR3 || '' : rounds.DR3 || '');
+    if (!rdRaw.trim()) return null;
+    const scopedRd =
+      side === 'DEFENDER'
+        ? (() => {
+            const ci = rdRaw.search(/CHALLENGER.{0,2}S\s+UNSUPPORTED-?\s*\[?L4\]?\s*PREMISES/i);
+            return ci >= 0 ? rdRaw.slice(0, ci) : rdRaw;
+          })()
+        : rdRaw;
+    const rx = new RegExp(
+      `(?:^|\\n)\\s*(?:[#>*\\-\\u2022\\s]*)(?:\\*{1,2})?\\s*LINK\\s+${linkNum}(?:\\s*\\[\\s*premise\\s+\\d+\\s*\\])?\\s*:\\s*NARROWED\\s+TO\\s*:\\s*([^\\n]{6,260})`,
+      'i',
+    );
+    const m = scopedRd.match(rx);
+    return m ? m[1].replace(/[*_`]+/g, '').trim() : null;
+  };
+  const defPremToLinkKn = parseLinkCountFromDr2(rounds.DR2);
+  const chalPremToLinkKn = parseLinkCountFromDr2(rounds.CR3);
   for (const [sd, cLine] of [
     ['DEFENDER', dConcLine],
     ['CHALLENGER', cConcLine],
@@ -1353,12 +1438,23 @@ export function runDeterministicCureAudit(
     for (let si = 0; si < segs.length; si++) {
       const seg = segs[si];
       if (!/\bCONCEDED\s*\(\s*stated\s*\)/i.test(seg)) continue;
+      const pm = seg.match(/\bpremise\s+(\d+)\b/i);
+      const premNum = pm ? Number(pm[1]) : undefined;
+      const lm = seg.match(sd === 'DEFENDER' ? /\bD(\d+)\b|\bLINK\s+(\d+)\b/i : /\bC(\d+)\b|\bLINK\s+(\d+)\b/i);
+      const explicitLinkNum = lm ? Number(lm[1] || lm[2]) : undefined;
+      const mappedLinkNum =
+        explicitLinkNum ??
+        (premNum !== undefined ? (sd === 'DEFENDER' ? defPremToLinkKn : chalPremToLinkKn).get(premNum) : undefined);
       const qs = [...seg.matchAll(/["\u201c]([^"\u201d\n]{4,300})["\u201d]/g)].map(m => m[1]);
-      if (qs.length > 0 && qs.every(q => KN_NARROW_RE.test(q) && !KN_SURR_RE.test(q))) {
-        const pm = seg.match(/\bpremise\s+(\d+)\b/i);
-        const premNum = pm ? Number(pm[1]) : undefined;
-        const lm = seg.match(sd === 'DEFENDER' ? /\bD(\d+)\b|\bLINK\s+(\d+)\b/i : /\bC(\d+)\b|\bLINK\s+(\d+)\b/i);
-        const linkNum = lm ? Number(lm[1] || lm[2]) : undefined;
+      const inlineNarrowHit = qs.length > 0 && qs.every(q => KN_NARROW_RE.test(q) && !KN_SURR_RE.test(q));
+      const narrowedKeptLimb = extractNarrowedLinkBlockKeptLimb(sd, mappedLinkNum);
+      const cardTextForPrem = getMatchingRulingCardText(sd, premNum, mappedLinkNum);
+      const cardQuotesDropOnly =
+        Boolean(cardTextForPrem) &&
+        /\bNAMED\s+BY\s*:\s*["\u201c]\s*Dropped\b/i.test(cardTextForPrem) &&
+        !/\b(?:R1|CR1|DR1)\b/i.test(cardTextForPrem);
+      const narrowedBlockHit = Boolean(narrowedKeptLimb) || cardQuotesDropOnly;
+      if (inlineNarrowHit || narrowedBlockHit) {
         // Include companion follow-on segments explaining this same premise (until another premise/ruling begins)
         const windowSegs = [seg];
         for (let sj = si + 1; sj < segs.length; sj++) {
@@ -1369,19 +1465,26 @@ export function runDeterministicCureAudit(
           windowSegs.push(nxt);
         }
         const segWindow = windowSegs.join(' ');
-        if (KN_LOAD_BEARING_DROP_RE.test(segWindow) || hasMatchingLoadBearingCard(sd, premNum, linkNum)) {
+        const hasR1AndKeptTest =
+          (KN_LOAD_BEARING_DROP_RE.test(segWindow) || hasMatchingLoadBearingCard(sd, premNum, mappedLinkNum)) &&
+          (!narrowedBlockHit ||
+            /\b(?:CR1|DR1|R1|declared\s+(?:chain|position|link)|kept\s+limb|carries?\s+(?:the\s+)?(?:R1|stated)\s+position)\b/i.test(
+              `${segWindow} ${cardTextForPrem}`,
+            ));
+        if (hasR1AndKeptTest) {
           continue;
         }
+        const keptSnippet = narrowedKeptLimb ? ` (Link Examination NARROWED TO kept limb: "${narrowedKeptLimb.slice(0, 140)}")` : '';
         pushItem(
           'K-N',
           {
             side: sd,
-            link: label,
+            link: premNum !== undefined ? `${label} Premise ${premNum}` : label,
             premise: premNum,
             line: cLine,
-            why: `${label} counts premise ${pm ? pm[1] : '?'} CONCEDED (stated) on words that narrow a limb without invoking the Wave U load-bearing-drop test: a narrowing is spared only when the kept limb by itself still carries the side's stated R1 position; to count a narrowed link as CONCEDED (stated), quote the R1 position sentence and show why the dropped limb is needed, otherwise re-classify or drop the concession (LIB[711] / Wave U NARROWING)`,
+            why: `${label} counts premise ${pm ? pm[1] : '?'} CONCEDED (stated) on a NARROWED TO: block${keptSnippet} without applying NARROWING (1) load-bearing-drop test: a narrowing is spared whenever the kept limb by itself still carries the side's stated R1 position; to count a narrowed link as CONCEDED (stated), quote the R1 position sentence and prove why the kept limb cannot carry it without the dropped limb, otherwise spare the narrowing (LIB[711] / NARROWING (1))`,
           },
-          `[AUDIT v23: DEBATE RULE VIOLATION (K-N) -- ${label} counts narrowing as CONCEDED (stated)]`,
+          `[AUDIT v23: DEBATE RULE VIOLATION (K-N) -- ${label} counts narrowing (Premise ${pm ? pm[1] : '?'}) as CONCEDED (stated) without NARROWING (1) kept-limb test]`,
         );
       }
     }
@@ -2185,7 +2288,28 @@ export function applyCureReplyEdits(
         const activePairRx = pairLineRx.test(text) ? pairLineRx : pairFallbackRx;
         const pairMatched = text.match(activePairRx);
         if (pairMatched && isSafeSingleLineTarget(pairMatched[0])) {
-          const cleanedRep = collapseDuplicateGroundMarkers(replacement);
+          // Wave AS (`BUG-R39-3`, Run 39 `spark 1487`): normalize bare `D2 vs C5 UNDERDETERMINED`
+          // cure rewrites to preserve the original colon, verse parens, and `-- POINT: P<n>` token
+          // so downstream `LINK TALLY` / `TALLY TOTAL` / `RULING` sync recomputes cleanly.
+          let cleanedRep = collapseDuplicateGroundMarkers(replacement);
+          const barePairM = cleanedRep.match(
+            /^(D\d+\s+vs\.?\s+C\d+)\s+(DEFENDER\s+LINK\s+BROKEN|CHALLENGER\s+LINK\s+BROKEN|UNDERDETERMINED|STANDS|WITHDRAWN)\b(.*)$/i,
+          );
+          if (barePairM) {
+            const origVerseM = pairMatched[0].match(/^[^:\n]*?(\([^)\n]{3,80}\))\s*:/);
+            const versePart = origVerseM ? ` ${origVerseM[1]}` : '';
+            const tailPart = (barePairM[3] || '').trim();
+            cleanedRep = `${barePairM[1]}${versePart}: ${barePairM[2].replace(/\s+/g, ' ').toUpperCase()}${tailPart ? ` ${tailPart}` : ''}`;
+          }
+          const origPointM = pairMatched[0].match(/--\s*POINT\s*:\s*(P\d+)\b/i);
+          if (origPointM && !/\bPOINT\s*:\s*P\d+\b/i.test(cleanedRep)) {
+            const ptTok = `-- POINT: ${origPointM[1].toUpperCase()}`;
+            if (/\s--\s*GROUND\s*:/i.test(cleanedRep)) {
+              cleanedRep = cleanedRep.replace(/\s--\s*GROUND\s*:/i, ` ${ptTok} -- GROUND:`);
+            } else {
+              cleanedRep = `${cleanedRep.trimEnd()} ${ptTok}`;
+            }
+          }
           text = text.replace(activePairRx, cleanedRep);
           appliedCount++;
           notes.push(`Cure replaced ${pairM[1]}`);
@@ -3362,6 +3486,83 @@ export function checkL3VerseCap(
  * quoted layer words, while preserving lawful Ruling 421 absence form and crisp two-layer `[L4]`
  * inferences whose only bar-restatement match is a trailing concluding clause.
  */
+/**
+ * Wave AS (`v0.55.0`, Item 2 / `WALL-15805` / Ruling 120):
+ * Deterministic detector for rule-only, count-only, or commitment-only `[L4]` lines across ALL
+ * override, send-back, cure, reread, and oversight (`APPROVE` and `VETO`) paths. Rejects `[L4]`s
+ * that argue solely from Commitment numbers, `CONCEDED LINKS` / tally counts, or standing rules
+ * without proving substantive textual `[L1]-[L3]` exclusion or support, while allowing genuine
+ * textual `[L1]-[L3]` inferences that mention a premise or rule label in passing.
+ */
+const L4_RULE_COUNT_COMMITMENT_TRIGGER_RE =
+  /\b(?:commitment\s+\d+|rule\s+(?:[A-Z]-[A-Z0-9]+|\d+)|keystone\s+rule|two[\s-]+strikes?\s+rule|(?:the\s+)?judge'?s?\s+own\s+count|(?:challenger\s+)?conceded\s+links?\s+(?:counts?|lists?|bars?|forbids?|requires?|breaks?|flips?|forces?)|(?:(?:premise|link|tally)\s+)?count(?:\s+(?:alone|itself|by\s+itself))?\s+(?:bars?|forbids?|requires?|breaks?|forces?|proves?|flips?)|(?:defense|challenge)?\s*standing(?:\s+(?:collapsed|prop-dependent|self-supported))?\s+(?:bars?|forbids?|requires?|breaks?|forces?|flips?)|(?:rule|commitment|policy|clause)\s+(?:bars?|forbids?|requires?|breaks?|forces?|mandates?|flips?)|cannot\s+stand\s+on\s+a\s+(?:counted|conceded|unexhibited)\s+(?:premise|link)|(?:counted|conceded|unexhibited)\s+(?:premise|link)\s+(?:bars?|forbids?|breaks?|requires?|flips?|invalidates?)\s+(?:a\s+)?(?:stands?|keystone)|(?:conceding|counting)\s+(?:premise|link)\s+\d+(?:\s+(?:alone|itself|by\s+itself))?\s+(?:bars?|forbids?|requires?|breaks?|forces?|flips?|invalidates?|collapses?)|(?:two[\s-]+strikes?|c\s*>=\s*2)\s+(?:collapses?|bars?|forbids?|requires?)|two\s+(?:or\s+more\s+)?(?:conceded|unexhibited)\s+(?:premises?|links?)\s+(?:collapse|collapses?|bar|bars?|forbid|forbids?|break|breaks?))\b/i;
+
+const L4_RULE_COUNT_COMMITMENT_TRIGGER_GLOBAL_RE = new RegExp(L4_RULE_COUNT_COMMITMENT_TRIGGER_RE.source, 'gi');
+
+const L4_RULE_COUNT_META_WORDS_RE =
+  /\b(?:commitments?|rules?|judge'?s?|own|counts?|counted|counting|tally|tallies|standing|keystones?|premises?|links?|stands?|broken|withdrawn|underdetermined|spared|conceded|unexhibited|bars?|barred|forbids?|forbidden|requires?|required|breaks?|forces?|forced|flips?|flipped|mandates?|invalidates?|cannot|stand|verdicts?|results?|grades?|graded|clauses?|lines?|items?|scores?|scored|overrides?|veto(?:es|ed)?|approv(?:e|es|ed|al)|send-?backs?|enforcers?|defenders?|challengers?|defense|challenge|wins?|loses?|strikes?|collapses?|collapsed|self-supported|prop-dependent|held|partial|policy|policies|d\d+|c\d+|p\d+|e-[a-z0-9-]+|k-[a-z0-9-]+)\b/gi;
+
+export function isRuleOrCountOnlyL4(
+  l4Text: string,
+  layers?: FourLayerWhy | null,
+): { matched: boolean; reason: string } {
+  const s = String(l4Text || '').trim();
+  if (!s || !L4_RULE_COUNT_COMMITMENT_TRIGGER_RE.test(s)) {
+    return { matched: false, reason: '' };
+  }
+  const stripped = s
+    .replace(L4_RULE_COUNT_COMMITMENT_TRIGGER_GLOBAL_RE, ' ')
+    .replace(L4_RULE_COUNT_META_WORDS_RE, ' ')
+    .replace(/"[^"\n]*"/g, ' ')
+    .replace(/(?<![A-Za-z])'[^'\n]*'(?![A-Za-z])/g, ' ')
+    .replace(/\u201c[^\u201d\n]*\u201d/g, ' ')
+    .replace(L4_CANON_REF_RE, ' ')
+    .replace(L4_CANON_BOOK_WORD_RE, ' ');
+  const textualToks = l4N1SubstantiveTokens(stripped);
+  // Check whether `[L4]` directly quotes >= 2 verbatim scripture phrases from `[L1]`/`[L3]`
+  // alongside explanatory tokens (preventing false positives on genuine textual `[L4]`s that
+  // mention a Commitment number in passing, e.g. `"children of Israel" ... Commitment 4 scrutiny`).
+  let hasTwoLayerScriptureQuotes = false;
+  if (layers) {
+    const l4Quotes = l4ExtractQuotes(s);
+    if (l4Quotes.length >= 2) {
+      const l1Pool = ' ' + l4ExtractQuotes(String(layers.l1 || '')).map(q => l4PhraseTokens(q).join(' ')).join(' | ') + ' ';
+      const l3Pool = ' ' + (layers.l3 || []).flatMap(l4ExtractQuotes).map(q => l4PhraseTokens(q).join(' ')).join(' | ') + ' ';
+      const hitsL1 = l4Quotes.some(q => l4QuotedWordsMatchSource([q], l1Pool));
+      const hitsL3 = l4Quotes.some(q => l4QuotedWordsMatchSource([q], l3Pool));
+      hasTwoLayerScriptureQuotes = hitsL1 && hitsL3 && textualToks.length >= 2;
+    }
+  }
+  if (textualToks.length < 3 && !hasTwoLayerScriptureQuotes) {
+    return {
+      matched: true,
+      reason:
+        '[L4] cites a rule, Commitment number, or premise/tally count without proving textual [L1]-[L3] exclusion or support',
+    };
+  }
+  if (layers) {
+    const l2Valid =
+      Array.isArray(layers.l2) &&
+      layers.l2.length > 0 &&
+      layers.l2.some(seg => /\b[GH]\d{1,5}\b/i.test(seg));
+    const nonRuleText = s.replace(L4_RULE_COUNT_COMMITMENT_TRIGGER_GLOBAL_RE, ' ').trim();
+    const footing = checkL4TwoLayerFooting(nonRuleText, {
+      l1: layers.l1,
+      l2: layers.l2 || [],
+      l3: layers.l3 || [],
+      l2Valid,
+    });
+    if (!footing.ok) {
+      return {
+        matched: true,
+        reason:
+          '[L4] cites a rule, Commitment number, or premise/tally count without proving textual [L1]-[L3] exclusion or support',
+      };
+    }
+  }
+  return { matched: false, reason: '' };
+}
+
 export function checkSubstantiveL4Inference(
   l4Text: string,
   exhibitedVerseCount = 2,
@@ -3382,6 +3583,10 @@ export function checkSubstantiveL4Inference(
   const words = s.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length;
   if (words < 1) {
     return { ok: false, reason: '[L4] absent' };
+  }
+  const ruleCountHit = isRuleOrCountOnlyL4(s, layers);
+  if (ruleCountHit.matched) {
+    return { ok: false, reason: ruleCountHit.reason };
   }
   let evalS = s;
   const hasBarRestatement = L4_BAR_RESTATEMENT_RES.some(re => re.test(s));
@@ -4121,6 +4326,7 @@ export interface RechkHit {
   status: 'NEW' | 'ALREADY IN THE ORIGINAL';
   why: string;
   line: string;
+  extra_lines?: string[];
   original: string;
   audit_tag?: string;
 }
@@ -4155,12 +4361,16 @@ export function runRechk2024(
     const id = `R${seq}`;
     const lineStr = String(it.line || '');
     const whyStr = String(it.why || '');
+    const extraLines = Array.isArray((it as { extra_lines?: string[] }).extra_lines)
+      ? ((it as { extra_lines?: string[] }).extra_lines || []).map(String).filter(Boolean)
+      : undefined;
     out.push({
       id,
       rule: String(it.rule || 'K-B'),
       status: 'NEW',
       why: whyStr,
       line: lineStr,
+      ...(extraLines && extraLines.length > 0 ? { extra_lines: extraLines } : {}),
       original: matchedOrig,
       audit_tag: `[AUDIT v39: K-RECHK -- CHANGE: ${id}; RULE: ${String(it.rule || 'K-B')}; NEW: ${whyStr}; LINE: ${lineStr.slice(0, 300)}; ORIGINAL: ${matchedOrig.slice(0, 300)}; TRIAL rule, record-only ; END]`,
     });

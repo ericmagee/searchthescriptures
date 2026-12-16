@@ -5,7 +5,7 @@
  * (`BUG-TS16-1..12` / Claude `WALL-15279 B1, B2, B4`), with both targeted unit/edge-case
  * tests AND stored Run 16 replay tests over `inputs/run_ts16/*`:
  *   - `WS-0`:  `SERVICE_VERSION === '0.28.0'`, `/api/debate/health 200 OK`, `44/44` Vercel mirror
- *              byte-identical, Plain Challenger `csys` locked (`9419` B / `4ca698a297489964`),
+ *              byte-identical, Plain Challenger `csys` locked (`9384` B / `dccd71ee307d4073`),
  *              Rulings 382/383 isolation, hygiene (`0` CRLF, `0` em/en dashes, `0` `04.0` keys).
  *   - `WS-1`:  `BUG-TS16-1` -- bare premise card disambiguation (`disambiguateBarePremiseCardSide`
  *              `"(CR3)"` / `"[CR3]"` vs `ASSUMES in [CR3]`) + `mBare` restricted to

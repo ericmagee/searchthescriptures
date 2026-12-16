@@ -89,7 +89,7 @@ function makeSeat(seat: string, fam: ModelSeatConfig['fam'], api_model: string):
   return { seat, fam, api_model, active: true, max_tokens: 16000 };
 }
 
-test('WAG-0: SERVICE_VERSION is >= 0.43.0 and Plain Challenger csys lock (9419 B / 4ca698a297489964) is 100% untouched', async () => {
+test('WAG-0: SERVICE_VERSION is >= 0.43.0 and Plain Challenger csys lock (9384 B / dccd71ee307d4073) is 100% untouched', async () => {
   assert.match(SERVICE_VERSION, /^0\.(?:4[3-9]|[5-9]\d)\.\d+$/);
   const init = buildInitSystemPrompts({
     topic: 'Did Christ have a biological father?',

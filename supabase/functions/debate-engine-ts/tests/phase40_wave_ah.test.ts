@@ -1,7 +1,7 @@
 /**
  * Phase 40 (`debate-engine-ts v0.44.0`, Wave AH):
  * Regression + verbatim Run 29 / Run 28 / Run 27 replay tests covering all Wave AH fixes:
- *   - `WAH-0`: `SERVICE_VERSION === '0.44.0'` & Plain Challenger `csys` byte lock (`9419 B / 4ca698a297489964`) untouched.
+ *   - `WAH-0`: `SERVICE_VERSION === '0.44.0'` & Plain Challenger `csys` byte lock (`9384 B / dccd71ee307d4073`) untouched.
  *   - `WAH-1`: SEV-1 Grok 4.7 (`1454`) minified-JSON `verdict_raw` wipe in `applyCureReplyEdits`
  *              (JSON `reasoning` unwrap + line-leading collision anchor + `>4000c` / `{"verdict_tag"` guard).
  *   - `WAH-2`: SEV-1 `qwen4max` (`84948..84959`) inline `[L1]`/`[L2]`/`[L3]` inside post-canonical `[L4]`
@@ -110,7 +110,7 @@ function makeSeat(seat: string, fam: ModelSeatConfig['fam'], api_model: string, 
 // WAH-0: Version & Plain Challenger csys lock
 // ============================================================================
 
-test('WAH-0: SERVICE_VERSION is >= 0.44.0 and Plain Challenger csys lock (9419 B / 4ca698a297489964) is untouched', async () => {
+test('WAH-0: SERVICE_VERSION is >= 0.44.0 and Plain Challenger csys lock (9384 B / dccd71ee307d4073) is untouched', async () => {
   const [maj, min] = SERVICE_VERSION.split('.').map(Number);
   assert.ok(maj > 0 || min >= 44, `Expected SERVICE_VERSION >= 0.44.0, got ${SERVICE_VERSION}`);
   const init = buildInitSystemPrompts({

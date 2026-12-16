@@ -236,13 +236,13 @@ check(
     );
     assert.ok(
       PANEL_JUDGE_SYS_BASE.includes(
-        'When the defender\'s chain survives (verdict is HELD, KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote).',
+        'When the defender\'s chain survives (verdict is HELD or PARTIAL, KEYSTONE: STANDS, DEFENSE STANDING is not COLLAPSED [0 or 1 conceded/unexhibited premises], and 0 DEFENDER LINK BROKEN collisions), RESULT is DEFENDER WINS (pure LINK TALLY records 0-0 / all SPLIT and WHICH HOLDS: DEFENDER is that seat\'s deciding vote).',
       ),
       'Wave AR 2.4 A: Line 2 RESULT must state two-step link-survival DEFENDER WINS rule',
     );
     assert.ok(
       PANEL_JUDGE_SYS_BASE.includes(
-        'on an unbroken tied seat (HELD, 0 DEFENDER LINK BROKEN collisions, DEFENSE STANDING not COLLAPSED, KEYSTONE: STANDS), WHICH HOLDS: DEFENDER is that seat\'s deciding vote.',
+        'on an unbroken tied seat (HELD or PARTIAL, 0 DEFENDER LINK BROKEN collisions, DEFENSE STANDING not COLLAPSED, KEYSTONE: STANDS), WHICH HOLDS: DEFENDER is that seat\'s deciding vote.',
       ),
       'Wave AR 2.4 C: WHOLE POSITIONS must close cleanly on WHICH HOLDS: DEFENDER deciding vote with no dead CHALLENGER > DEFENDER clause',
     );

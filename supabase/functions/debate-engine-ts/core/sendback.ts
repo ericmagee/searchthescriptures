@@ -1169,14 +1169,14 @@ export function classifySendBackEvictionTier(
 export function syncKeystoneRulingCard(
   text: string,
   keystoneId: string,
-  newStatus: 'STANDS' | 'BROKEN',
+  newStatus: 'STANDS' | 'BROKEN' | 'WITHDRAWN',
 ): string {
   const kid = String(keystoneId || '').trim().toUpperCase();
   if (!/^D\d+$/.test(kid)) return String(text || '');
   const kmRx = new RegExp(`^(?:LINK\\s+)?${kid}(?:\\s*\\([^)]*\\))?$`, 'i');
   const lines = String(text || '').split('\n');
   const headerRe =
-    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013|:)\s*(.+?)\s*(?:--|\u2014|\u2013)\s*((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS)\b/i;
+    /^\s*(?:[-\u2022]|\d+[.)])?\s*[*_`]*RULING\s*(?:--|\u2014|\u2013|:)\s*(.+?)\s*(?:--|\u2014|\u2013)\s*((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS|WITHDRAWN)\b/i;
   const appliedTailRe =
     /;\s*so\s+(?:(?:(?:(?:Premise|Link)\s+\d+|[DC]\d+(?:['\u2019]s(?:\s+[^\s.,;]+){1,5})?|(?:the\s+)?keystone)(?:\s+(?:and|,)\s+(?:the\s+)?(?:keystone|(?:Premise|Link)\s+\d+|[DC]\d+(?:['\u2019]s(?:\s+[^\s.,;]+){1,5})?))*\s+(?:is|are|was|were|remains?|stands?)\s+))?(?:(?:(?:the\s+)?KEYSTONE(?:\s+D\d+)?\s+)?(?:STANDS|BROKEN)|UNEXHIBITED|CONCEDED|WITHDRAWN|VOID|SPARED|SUPPORTED|DEFENDER LINK BROKEN|CHALLENGER LINK BROKEN|UNDERDETERMINED)\b[^.,;]*([,;.].*)?$/i;
 
@@ -1191,19 +1191,19 @@ export function syncKeystoneRulingCard(
     const kdm = sbj.match(/\bkeystone\s+(D\d+)\b/i);
     if (kdm && kdm[1].toUpperCase() !== kid) continue;
     const curGrade = hm[2].toUpperCase();
-    const curIsBroken = curGrade === 'BROKEN' || curGrade === 'DEFENDER LINK BROKEN';
-    const wantBroken = newStatus === 'BROKEN';
-    if (curIsBroken === wantBroken) continue;
+    const curNorm = curGrade === 'DEFENDER LINK BROKEN' ? 'BROKEN' : curGrade;
+    if (curNorm === newStatus) continue;
     lines[i] = raw.replace(
-      /((?:--|\u2014|\u2013)\s*)((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS)\b/i,
+      /((?:--|\u2014|\u2013)\s*)((?:DEFENDER\s+LINK\s+)?BROKEN|STANDS|WITHDRAWN)\b/i,
       `$1${newStatus} (derived by the engine from KEYSTONE)`,
     );
     editedHeaders.push(i);
   }
 
-  // Live 6.4e-6 + Wave E v3 (`WALL-14792 Item 4 / B3`): when a Keystone RULING card flips from
-  // BROKEN to STANDS, preserve the judge's verbatim original APPLIED reasoning text and prefix-mark
-  // the label idempotently so re-running never double-prefixes.
+  // Live 6.4e-6 + Wave E v3 (`WALL-14792 Item 4 / B3`) + Wave AS (`WALL-15804`):
+  // Whenever a Keystone RULING card flips status, sync its APPLIED line cleanly and idempotently
+  // (preserving the judge's original APPLIED prose via `[superseded after send-back recompute (pkgRCD): ...]`
+  // whenever `newStatus === 'STANDS'` or when `appliedTailRe` does not match an alternate phrasing).
   for (const ri of editedHeaders) {
     for (let j = ri + 1; j < lines.length && j <= ri + 8; j++) {
       const al = lines[j];
@@ -1212,7 +1212,7 @@ export function syncKeystoneRulingCard(
         break;
       }
       if (/^\s*APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*:/i.test(alClean)) {
-        if (newStatus === 'STANDS') {
+        const prefixAppliedSupersede = () => {
           const leadWs = (al.match(/^(\s*)/) || ['', ''])[1];
           const bodyMatch = al.match(
             /^\s*[*_`]*APPLIED(?:\s*\[superseded\s+after\s+send-back\s+recompute[^\]]*\])?\s*[*_`]*:\s*[*_`]*(.*)$/i,
@@ -1224,9 +1224,16 @@ export function syncKeystoneRulingCard(
           ).trim();
           lines[j] =
             `${leadWs}APPLIED [superseded after send-back recompute (pkgRCD): grade moved to ${newStatus}]: ${originalBody}`;
+        };
+        if (newStatus === 'STANDS') {
+          prefixAppliedSupersede();
         } else {
           const nw = al.replace(appliedTailRe, (_, tl) => `; so ${newStatus}${tl || '.'}`);
-          if (nw !== al) lines[j] = nw;
+          if (nw !== al) {
+            lines[j] = nw;
+          } else {
+            prefixAppliedSupersede();
+          }
         }
         break;
       }

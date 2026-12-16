@@ -1239,7 +1239,7 @@ async function runWave1Gates(): Promise<void> {
     const oldInN8n = OLD_C12_RX.test(n8nCandRaw) || OLD_C16_3_RX.test(n8nCandRaw);
 
     // Wave R (v0.27.0, DECISION-TS15-1): Plain Challenger csys intentionally advances from the frozen
-    // n8n Layer 2 candidate (8866c / 583d67a691dd35e7) to 9419c / 4ca698a297489964 for symmetric
+    // n8n Layer 2 candidate (8866c / 583d67a691dd35e7) to 9419c / dccd71ee307d4073 for symmetric
     // 1-scripture [L1] / [L2]-of-[L1] / [L3]-supporting four-layer alignment (0 DG/corpus/sight leaks).
     const hasWaveRFourLayer =
       initBuilt.csys.includes('[L1]=1 primary KJV scripture (one verse only') &&

@@ -96,19 +96,20 @@ function extractKeystoneStateFromRaw(rawText: string | null | undefined): string
 }
 
 /**
- * Wave AR (`Rulings 110, 112, 113`): Step 1 per-seat outcome word.
+ * Wave AR (`Rulings 110, 112, 113`) + Wave AS (`Ruling 118`, `WALL-15813/15814`): Step 1 per-seat outcome word.
  * Uses authoritative `engine_result_word` when supplied; otherwise falls back to exact Step 1
- * link-survival rules (`HELD` + positive `KEYSTONE: STANDS` when raw present + Defender not
+ * link-survival rules (`HELD` or `PARTIAL` + positive `KEYSTONE: STANDS` when raw present + Defender not
  * collapsed + 0 defender broken -> `DEFENDER WINS`; `BROKEN` + positive keystone
  * `BROKEN`/`WITHDRAWN` when raw present + Challenger not collapsed + 0 challenger broken ->
- * `CHALLENGER WINS`; else `UNDERDETERMINED`).
+ * `CHALLENGER WINS`; else `UNDERDETERMINED`). Fail-safe on NULL `challenge_standing` + NULL
+ * `challenger_conceded_links` (never fabricates `CHALLENGER WINS`).
  */
 function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLENGER WINS' | 'UNDERDETERMINED' {
   const v = normVerdict(j.framework_verdict);
   const ew = normEngineWord(j.engine_result_word);
   if (ew !== null) {
     if (ew === 'CHALLENGER WINS' && v !== 'BROKEN') return 'UNDERDETERMINED';
-    if (ew === 'DEFENDER WINS' && v !== 'HELD') return 'UNDERDETERMINED';
+    if (ew === 'DEFENDER WINS' && v !== 'HELD' && v !== 'PARTIAL') return 'UNDERDETERMINED';
     return ew;
   }
   const ds = String(j.defense_standing || '').trim().toUpperCase();
@@ -121,12 +122,15 @@ function seatStep1ResultWord(j: PanelSeatScoreInput): 'DEFENDER WINS' | 'CHALLEN
   const hasRaw = Boolean(String(j.raw_text || '').trim());
   const keyState = extractKeystoneStateFromRaw(j.raw_text);
 
-  if (v === 'HELD') {
+  if (v === 'HELD' || v === 'PARTIAL') {
     const defCollapsed = ds === 'COLLAPSED' || dc >= 2;
     const keyOk = hasRaw ? keyState === 'STANDS' : true;
     return !defCollapsed && !hasDefBroken && keyOk ? 'DEFENDER WINS' : 'UNDERDETERMINED';
   }
   if (v === 'BROKEN') {
+    const hasChallengeInfo =
+      Boolean(cs) || (typeof j.challenger_conceded_links === 'number' && Number.isFinite(j.challenger_conceded_links));
+    if (!hasChallengeInfo) return 'UNDERDETERMINED';
     const chalCollapsed = cs === 'COLLAPSED' || cc >= 2;
     const keyFailedPositively = hasRaw
       ? keyState === 'BROKEN' || keyState === 'WITHDRAWN'
