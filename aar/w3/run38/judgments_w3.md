@@ -74,3 +74,9 @@ Removed at the gate: "gate uncured [G1 (E-RECHK/RECHK): KEEP does not cure a REC
 4. Panel word: "BROKEN 3-0" includes sol, whose own lines are WHICH HOLDS DEFENDER, FINAL DEFENDER, PARTIAL-2 in its keystone ruling, k=0. The removed chatgpt seat shows the same pattern (WHICH HOLDS DEFENDER, FINAL DEFENDER, verdict BROKEN).
 5. Seats disagree on the same record: premise 4 counted by qwen4max, spared by sol and (after recompute) deepseek; P1 and P2 broken against the Oracle by qwen4max only; WHICH HOLDS: CHALLENGER, DEFENDER, CHALLENGER.
 NOT READ by me: the rounds (W1), enforcer rows and send-back items (W4), panel_prompts.ts at 381887b5, Run 37.
+
+## After W1's check (W1 relay 19:24 CST 12-15; folded in aar/w1/run38/run38_why_lost_w1_d2.md, with W4 for TRUE)
+- J2 WITHDRAWN: the defender kept John 1:13 ([CR4] "In John 1:13, where God is the source, the will of man is set apart from it. That fits Matthew 1:20"); it gave up John 3:6 for the conception only.
+- qwen4max's one CHALLENGER tally point is P5, D6 vs C1 on Acts 2:30 (DEFENDER LINK BROKEN, FORCED); cross-seat line 2 applies to sol and deepseek only.
+- Prompt line confirmed by W1 at both commits; Mark 7:13 is in it and no round laid it.
+- sol: W1 reads the stored BROKEN as coming from DEFENSE COLLAPSED c=2 only.
