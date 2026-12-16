@@ -375,8 +375,13 @@ async function main(): Promise<void> {
       );
       console.log(`    REPLAY Run 27 C15 PASS ${id} (${r.seat} ${r.rule}): ${res.ok ? 'PASS' : 'HOLD'} -- ${res.reason}`);
       assert(
-        res.ok || (res.missing.length === 1 && res.missing[0].includes('L4 field length MAX is 130 char.')),
-        `WALL-15568: Run 27 C15 row ${id} must PASS or fail ONLY on Wave AI 130-char cap, got: ${res.reason}`,
+        res.ok ||
+          res.missing.every(
+            m =>
+              m.includes('L4 field length MAX is 130 char.') ||
+              m.includes('cites a rule, Commitment number, or premise/tally count'),
+          ),
+        `WALL-15568 / Wave AS: Run 27 C15 row ${id} must PASS or fail ONLY on Wave AI 130-char cap / Wave AS Commitment-15 rule-only [L4] ban, got: ${res.reason}`,
       );
     }
 

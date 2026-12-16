@@ -1703,17 +1703,25 @@ export function isDeterministicTallyRule(rule: unknown, detectorNote?: unknown):
   const r = String(rule || '').trim().toUpperCase();
   // Wave AO (`BUG-R35-3`, closing `BUG-R34-6` residual on Run 35 `qwen4max 88213..88215`):
   // include direct `K-TALLY` alongside `K-G6`/`K-G7`/`K-G8`/`K-CNT`/`E-TALLY`.
-  // Wave AS (`BUG-R39-3`, Run 39 `spark` `E-OOR S9 UNCURED` Gate-veto bypass): deterministic
-  // `vp1Oor2024` mechanical format failures (wrong round tag `[CR3]`/`[DR3]` Link Examination or
-  // non-verbatim quote) are pure mechanical string/round checks and bypass doctrinal Oversight.
+  // Wave AS (`BUG-R39-3` + Rev 3 `WALL-15820 N2`): ONLY pure mechanical `vp1Oor2024` string/round-tag
+  // checks on `E-OOR` (wrong round tag `[CR3]`/`[DR3]` or non-verbatim quote) bypass doctrinal Oversight.
+  // Never exempt substantive `E-APPLY` or concession-eligibility overrides that merely mention
+  // "Link Examination" in prose.
   if (r === 'K-G6' || r === 'K-G7' || r === 'K-G8' || r === 'K-CNT' || r === 'K-TALLY' || r === 'E-TALLY') return true;
-  if (
-    (r === 'E-OOR' || r.startsWith('E-APPLY')) &&
-    /\b(?:Link\s+Examination|names\s+\[(?:CR3|DR3)\]|quoted\s+sentence\s+not\s+found\s+verbatim|vp1Oor2024)\b/i.test(
-      String(detectorNote || ''),
-    )
-  ) {
-    return true;
+  if (r === 'E-OOR') {
+    const note = String(detectorNote || '');
+    if (
+      /\b(?:load[\s-]*bearing|narrow(?:ed|ing)|concession\s+eligibility|substantive)\b/i.test(note)
+    ) {
+      return false;
+    }
+    if (
+      /\b(?:vp1Oor2024\b|quoted\s+sentence\s+not\s+found\s+verbatim\b|names\s+\[(?:CR3|DR3)\]|Link\s+Examination\s*\(\s*\[(?:CR3|DR3)\]\s*\))/i.test(
+        note,
+      )
+    ) {
+      return true;
+    }
   }
   if (r === 'E-RECHK') {
     const note = String(detectorNote || '');

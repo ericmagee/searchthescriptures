@@ -4051,7 +4051,9 @@ export function evaluateCureReplySubstance(
         const hasFix = isUngroundedKeystoneBreak
           ? /\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*STANDS\b/i.test(replyWithoutRetractEcho)
           : /\bKEYSTONE\s*:\s*D\d+\s*(?:--|\u2014|\u2013|-|:)\s*(?:BROKEN|WITHDRAWN)\b/i.test(replyWithoutRetractEcho) ||
-            /\bRULING\s*(?:--|\u2014|\u2013|:)/i.test(replyWithoutRetractEcho) ||
+            /\bRULING\s*(?:--|\u2014|\u2013|:)\s*[^\n]{0,48}\b(?:D\d+|keystone)\b[^\n]{0,48}\b(?:STANDS|BROKEN|WITHDRAWN)\b/i.test(
+              replyWithoutRetractEcho,
+            ) ||
             /\bCONCEDED\s+LINKS\s*:\s*\d+/i.test(replyWithoutRetractEcho);
         if (!hasFix) {
           results.push({

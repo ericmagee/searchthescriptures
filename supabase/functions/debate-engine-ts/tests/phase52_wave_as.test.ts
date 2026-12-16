@@ -450,6 +450,52 @@ test('WAS-1: Ruling 118 PARTIAL non-collapsed -> DEFENDER WINS, NULL-column fail
   ].join('\n');
   assert.equal(runDeterministicCureAudit(countOnlyStands, { rounds: dsRounds }).items.filter(i => i.rule === 'K-SC').length, 0);
 
+  // [N1]: Bare `RULING --` prose without naming keystone/D<n> + valid grade MUST NOT cure K-SC retraction
+  const bareRulingReply = 'K-SC (D6): RETRACTED: KEYSTONE: D6 -- STANDS. RULING -- Premise 1 noted without changing keystone.';
+  assert.equal(evaluateCureReplySubstance([kscStandsItem], bareRulingReply, { rounds: dsRounds }).items[0].status, 'UNCURED');
+  const bareRulingPipe = runCureEvaluate(
+    {
+      seat: 'sol',
+      api_model: 'sol-test',
+      raw_text: kscStandsBase,
+      framework_verdict: 'BROKEN',
+      defense_standing: 'SELF-SUPPORTED',
+      challenge_standing: 'SELF-SUPPORTED',
+      conceded_links: 0,
+      challenger_conceded_links: 0,
+      drv_items: [kscStandsItem],
+      drv_uncured: 1,
+      removed: false,
+    } as unknown as JudgeSeatOutcome,
+    bareRulingReply,
+    { cure_trial_resend: false },
+    dsRounds,
+  );
+  assert.equal(bareRulingPipe.outcome.drv_items[0].status, 'UNCURED', 'N1: bare RULING -- without keystone/D<n>+grade must stay UNCURED');
+
+  // [F2]: Committed replay fixture check -- Run 38 row 1482 (`P5: D6 vs C1 (Acts 2:30): DEFENDER LINK BROKEN`)
+  // MUST produce 0 false K-SC hits, while Run 38 1483/1484 & Run 33 1469 count-only keystones produce 1 K-SC each!
+  const replayFixture = JSON.parse(
+    fs.readFileSync(path.join(HERE, 'fixtures', 'wave_as_ts32_ts39_replay.json'), 'utf8'),
+  ) as {
+    runs: Record<string, Array<{ id: number; judge_seat: string; verdict_raw: string }>>;
+    r39_enforcer_rows: Array<{ id: number; seat: string; rule: string; response_line: string }>;
+  };
+  const r38Row1482 = replayFixture.runs.TS38.find(r => r.id === 1482)!;
+  const r38Row1483 = replayFixture.runs.TS38.find(r => r.id === 1483)!;
+  const r38Row1484 = replayFixture.runs.TS38.find(r => r.id === 1484)!;
+  assert.equal(
+    runDeterministicCureAudit(r38Row1482.verdict_raw, {}).items.filter(i => i.rule === 'K-SC').length,
+    0,
+    'F2: Run 38 row 1482 (P5: D6 vs C1 DEFENDER LINK BROKEN) must NEVER trigger false K-SC',
+  );
+  assert.equal(runDeterministicCureAudit(r38Row1483.verdict_raw, {}).items.filter(i => i.rule === 'K-SC').length, 1);
+  assert.equal(runDeterministicCureAudit(r38Row1484.verdict_raw, {}).items.filter(i => i.rule === 'K-SC').length, 1);
+  assert.equal(
+    runDeterministicCureAudit(replayFixture.runs.TS33.find(r => r.id === 1469)!.verdict_raw, {}).items.filter(i => i.rule === 'K-SC').length,
+    1,
+  );
+
   // 1c. syncPostSendBackJudgmentLines WHICH HOLDS & FINAL supersession on DEFENDER WINS / CHALLENGER WINS;
   //     untouched on UNDERDETERMINED or missing
   const contradictWhRaw = [
@@ -566,6 +612,26 @@ test('WAS-2: isRuleOrCountOnlyL4 & checkSubstantiveL4Inference reject rule-only/
   for (const good of goodL4s) {
     assert.equal(isRuleOrCountOnlyL4(good).matched, false, `Zero FP: textual [L4] must NOT be flagged rule-only: ${good}`);
     assert.equal(checkSubstantiveL4Inference(good, 2).ok, true, `Zero FP: textual [L4] must PASS: ${good}`);
+  }
+
+  // [F1] Verbatim stored Run 39 enforcer rows (90586, 90650, 90725, 90730) from committed fixture:
+  // ALL FOUR MUST FAIL parseFourLayerWhy + isRuleOrCountOnlyL4 (with AND without layers) + checkSubstantiveL4Inference!
+  const f1Fixture = JSON.parse(
+    fs.readFileSync(path.join(HERE, 'fixtures', 'wave_as_ts32_ts39_replay.json'), 'utf8'),
+  ) as {
+    r39_enforcer_rows: Array<{ id: number; seat: string; rule: string; response_line: string }>;
+  };
+  assert.deepEqual(
+    f1Fixture.r39_enforcer_rows.map(r => r.id),
+    [90586, 90650, 90725, 90730],
+    'F1 fixture must contain exact stored Run 39 rows 90586, 90650, 90725, 90730',
+  );
+  for (const r of f1Fixture.r39_enforcer_rows) {
+    const parsed = parseFourLayerWhy(r.response_line);
+    assert.equal(isRuleOrCountOnlyL4(parsed.l4).matched, true, `F1 row ${r.id} must match isRuleOrCountOnlyL4 (no layers)`);
+    assert.equal(isRuleOrCountOnlyL4(parsed.l4, parsed).matched, true, `F1 row ${r.id} must match isRuleOrCountOnlyL4 (with layers)`);
+    assert.equal(checkSubstantiveL4Inference(parsed.l4, 2).ok, false, `F1 row ${r.id} must fail checkSubstantiveL4Inference (no layers)`);
+    assert.equal(checkSubstantiveL4Inference(parsed.l4, 2, parsed).ok, false, `F1 row ${r.id} must fail checkSubstantiveL4Inference (with layers)`);
   }
 
   // 2b. checkEnforcerFourLayerSubstance (used by primary Enforcer, cure, send-back, reread, Gate, Pre-JCC/Factual Appeal)
@@ -959,8 +1025,12 @@ test('WAS-5c (BUG-R39-3 + WALL-15805 #5 + Symmetric E-KEY + WALL-15805 #4 K-N): 
   );
   assert.match(cureOut.outcome.raw_text, /TALLY TOTAL:\s*DEFENDER 0 \| CHALLENGER 0 \| SPLIT 1/);
 
-  // Mechanical E-OOR / vp1Oor2024 check bypasses substantive Gate veto (`isDeterministicTallyRule` & `isMechanicalValidatorRejection`)
+  // Mechanical E-OOR / vp1Oor2024 check bypasses substantive Gate veto (`isDeterministicTallyRule` & `isMechanicalValidatorRejection`),
+  // while [N2] ensures substantive E-APPLY or E-OOR notes merely mentioning "Link Examination" NEVER bypass Ergo oversight!
   assert.equal(isDeterministicTallyRule('E-OOR', 'vp1Oor2024: names [CR3] Link Examination'), true);
+  assert.equal(isDeterministicTallyRule('E-OOR', 'Link Examination ([CR3]) is not a Closing Statement'), true);
+  assert.equal(isDeterministicTallyRule('E-APPLY', 'Link Examination concession eligibility override'), false, 'N2: E-APPLY mentioning Link Examination must NOT bypass Ergo');
+  assert.equal(isDeterministicTallyRule('E-OOR', 'substantive load-bearing narrowing in Link Examination'), false, 'N2: substantive E-OOR mentioning Link Examination must NOT bypass Ergo');
   assert.equal(isMechanicalValidatorRejection('vp1Oor2024: quoted sentence not found verbatim', 'E-OOR'), true);
   assert.equal(isDeterministicTallyRule('E-COL', 'D1 vs C1'), false);
 

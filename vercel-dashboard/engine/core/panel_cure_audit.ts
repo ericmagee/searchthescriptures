@@ -953,7 +953,7 @@ export function runDeterministicCureAudit(
       const hasDefBrokenOnKeystone = lines.some(l => {
         const cl = l.replace(/[*_`]+/g, '').trim();
         return new RegExp(
-          `^(?:[-\\u2022]|\\d+[.)])?\\s*D${keyNum}(?:\\s+vs\\.?\\s+C\\d+)?(?:\\s*\\([^)]*\\))?\\s*:\\s*DEFENDER\\s+LINK\\s+BROKEN\\b`,
+          `^(?:[-\\u2022]|\\d+[.)])?\\s*(?:P\\d+\\s*[:.)-]?\\s*)?D${keyNum}(?:\\s+vs\\.?\\s+C\\d+)?(?:\\s*\\([^)]*\\))?(?:[^:\\n]*:\\s*|\\s+)DEFENDER\\s+LINK\\s+BROKEN\\b`,
           'i',
         ).test(cl);
       });
@@ -972,8 +972,9 @@ export function runDeterministicCureAudit(
       } else if (kState === 'BROKEN' || kState === 'WITHDRAWN') {
         const hasWithdrawnCollisionOnKeystone = lines.some(l => {
           const cl = l.replace(/[*_`]+/g, '').trim();
+          if (/\[superseded\b|\bcommitment\s+15\b/i.test(cl)) return false;
           return new RegExp(
-            `^(?:[-\\u2022]|\\d+[.)])?\\s*D${keyNum}(?:\\s+vs\\.?\\s+C\\d+)?(?:\\s*\\([^)]*\\))?\\s*:\\s*WITHDRAWN\\b`,
+            `^(?:[-\\u2022]|\\d+[.)])?\\s*(?:P\\d+\\s*[:.)-]?\\s*)?D${keyNum}(?:\\s+vs\\.?\\s+C\\d+)?(?:\\s*\\([^)]*\\))?(?:[^:\\n]*:\\s*|\\s+)WITHDRAWN\\b`,
             'i',
           ).test(cl);
         });
@@ -3494,6 +3495,9 @@ export function checkL3VerseCap(
  * without proving substantive textual `[L1]-[L3]` exclusion or support, while allowing genuine
  * textual `[L1]-[L3]` inferences that mention a premise or rule label in passing.
  */
+const L4_DECIDING_RULE_COUNT_BAR_RE =
+  /\b(?:(?:commitment\s+\d+|rule\s+(?:[A-Z]-[A-Z0-9]+|\d+)|keystone\s+rule|two[\s-]+strikes?\s+rule)\s+(?:bars?|forbids?|breaks?|flips?|forces?|mandates?|requires?|invalidates?|collapses?)|cannot\s+(?:keep|hold|leave|grade|maintain)\s+(?:the\s+)?(?:keystone|D\d+|C\d+|link\s+\d+|it)\s+(?:standing|STANDS)\s+(?:under|by|per|given|when|on)\s+(?:commitment\s+\d+|rule\s+[A-Z0-9-]+|(?:the\s+)?judge'?s?\s+(?:own\s+)?count|a\s+counted|(?:the\s+)?judge\s+counts)|under\s+commitment\s+\d+\s+when\s+(?:the\s+)?judge\s+counts|(?:the\s+)?judge'?s?\s+(?:own\s+)?count(?:\s+(?:alone|itself|by\s+itself))?\s+(?:bars?|forbids?|breaks?|flips?|forces?|requires?|invalidates?|collapses?)|(?:(?:premise|link|tally)\s+)?count(?:\s+(?:alone|itself|by\s+itself))?\s+(?:bars?|forbids?|requires?|breaks?|forces?|proves?|flips?|invalidates?|collapses?)|(?:defense|challenge)?\s*standing(?:\s+(?:collapsed|prop-dependent|self-supported))?\s+(?:bars?|forbids?|requires?|breaks?|forces?|flips?|invalidates?)|(?:conceding|counting)\s+(?:a\s+|the\s+)?(?:premise|link)\s+\d+(?:\s+(?:alone|itself|by\s+itself))?\s+(?:bars?|forbids?|requires?|breaks?|forces?|flips?|invalidates?|collapses?)|(?:counted|conceded|unexhibited)\s+(?:premise|link)\s+(?:bars?|forbids?|breaks?|requires?|flips?|invalidates?)\s+(?:a\s+)?(?:stands?|keystone)|(?:two[\s-]+strikes?|c\s*>=\s*2)\s+(?:collapses?|bars?|forbids?|requires?)|two\s+(?:or\s+more\s+)?(?:conceded|unexhibited)\s+(?:premises?|links?)\s+(?:collapse|collapses?|bar|bars?|forbid|forbids?|break|breaks?)|(?:challenger\s+)?conceded\s+links?\s+(?:counts?|lists?|bars?|forbids?|requires?|breaks?|flips?|forces?))\b/i;
+
 const L4_RULE_COUNT_COMMITMENT_TRIGGER_RE =
   /\b(?:commitment\s+\d+|rule\s+(?:[A-Z]-[A-Z0-9]+|\d+)|keystone\s+rule|two[\s-]+strikes?\s+rule|(?:the\s+)?judge'?s?\s+own\s+count|(?:challenger\s+)?conceded\s+links?\s+(?:counts?|lists?|bars?|forbids?|requires?|breaks?|flips?|forces?)|(?:(?:premise|link|tally)\s+)?count(?:\s+(?:alone|itself|by\s+itself))?\s+(?:bars?|forbids?|requires?|breaks?|forces?|proves?|flips?)|(?:defense|challenge)?\s*standing(?:\s+(?:collapsed|prop-dependent|self-supported))?\s+(?:bars?|forbids?|requires?|breaks?|forces?|flips?)|(?:rule|commitment|policy|clause)\s+(?:bars?|forbids?|requires?|breaks?|forces?|mandates?|flips?)|cannot\s+stand\s+on\s+a\s+(?:counted|conceded|unexhibited)\s+(?:premise|link)|(?:counted|conceded|unexhibited)\s+(?:premise|link)\s+(?:bars?|forbids?|breaks?|requires?|flips?|invalidates?)\s+(?:a\s+)?(?:stands?|keystone)|(?:conceding|counting)\s+(?:premise|link)\s+\d+(?:\s+(?:alone|itself|by\s+itself))?\s+(?:bars?|forbids?|requires?|breaks?|forces?|flips?|invalidates?|collapses?)|(?:two[\s-]+strikes?|c\s*>=\s*2)\s+(?:collapses?|bars?|forbids?|requires?)|two\s+(?:or\s+more\s+)?(?:conceded|unexhibited)\s+(?:premises?|links?)\s+(?:collapse|collapses?|bar|bars?|forbid|forbids?|break|breaks?))\b/i;
 
@@ -3507,7 +3511,21 @@ export function isRuleOrCountOnlyL4(
   layers?: FourLayerWhy | null,
 ): { matched: boolean; reason: string } {
   const s = String(l4Text || '').trim();
-  if (!s || !L4_RULE_COUNT_COMMITMENT_TRIGGER_RE.test(s)) {
+  if (!s) {
+    return { matched: false, reason: '' };
+  }
+  // Wave AS Rev 3 (`WALL-15820 F1`): reject ANY `[L4]` whose operative predicate is a rule,
+  // Commitment number, or premise/standing-count bar on a verdict/keystone/standing (e.g. Run 39
+  // rows `90586`, `90650`, `90725`, `90730`), even when prefaced by a concessive/context clause
+  // naming scripture nouns or carrying `[L1]-[L3]` rows above it.
+  if (L4_DECIDING_RULE_COUNT_BAR_RE.test(s)) {
+    return {
+      matched: true,
+      reason:
+        '[L4] cites a rule, Commitment number, or premise/tally count without proving textual [L1]-[L3] exclusion or support',
+    };
+  }
+  if (!L4_RULE_COUNT_COMMITMENT_TRIGGER_RE.test(s)) {
     return { matched: false, reason: '' };
   }
   const stripped = s
